@@ -25,6 +25,12 @@ export interface CreatureLedgers {
   for(instanceId: string): DamageLedger
   /** 죽은 몬스터의 원장을 버린다. 이후 같은 id로 for()를 부르면 빈 원장이다. */
   discard(instanceId: string): void
+  /**
+   * 조회 전용 — 수명 검증용이며 원장을 만들지 않는다. `for()`는 없으면 만들어 캐시하므로 "원장이
+   * 라우터에 남았는가"를 `for()`로 확인하면 확인 행위 자체가 원장을 남긴다. 크기·목록 같은 메트릭은
+   * 노출하지 않는다(#209 운영 트랙).
+   */
+  has(instanceId: string): boolean
 }
 
 /** 몬스터별 원장 라우터를 만든다. 반환 객체가 Map을 클로저로 소유한다(전역 싱글턴 미조회). */
@@ -53,6 +59,9 @@ export function createCreatureLedgers(): CreatureLedgers {
       // 지금 닫지 못하는 이유는 `world/`가 `combat/`을 import하지 않는 규약이라 creatureTick이
       // 직접 부를 수 없고, 비사망 소멸을 바깥에 알리는 seam이 아직 없어서다. 그 seam은 **#147**이 담당한다.
       ledgers.delete(instanceId)
+    },
+    has(instanceId) {
+      return ledgers.has(instanceId)
     },
   }
 }

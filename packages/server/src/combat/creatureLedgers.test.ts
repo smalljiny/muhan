@@ -66,6 +66,34 @@ describe('createCreatureLedgers', () => {
     expect(() => ledgers.discard('missing')).not.toThrow()
   })
 
+  describe('has — 조회 전용(수명 검증용)', () => {
+    it('한 번도 만들지 않은 id는 false다', () => {
+      const ledgers = createCreatureLedgers()
+      expect(ledgers.has('a')).toBe(false)
+    })
+
+    it('for()로 원장을 만든 뒤에는 true다', () => {
+      const ledgers = createCreatureLedgers()
+      ledgers.for('a')
+      expect(ledgers.has('a')).toBe(true)
+    })
+
+    it('discard() 뒤에는 false다', () => {
+      const ledgers = createCreatureLedgers()
+      accumulateDamage(ledgers.for('a'), 'player-1', 10)
+
+      ledgers.discard('a')
+
+      expect(ledgers.has('a')).toBe(false)
+    })
+
+    it('has() 호출이 원장을 만들지 않는다 — 연달아 불러도 false다', () => {
+      const ledgers = createCreatureLedgers()
+      ledgers.has('a')
+      expect(ledgers.has('a')).toBe(false)
+    })
+  })
+
   it('팩토리 인스턴스끼리 상태를 공유하지 않는다(전역 싱글턴 미조회)', () => {
     const first = createCreatureLedgers()
     const second = createCreatureLedgers()
