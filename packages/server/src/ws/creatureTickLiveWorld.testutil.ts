@@ -12,6 +12,7 @@ import { monsterDamage, playerBaseDamage } from '../combat/attackStats.js'
 import { toCombatant } from '../combat/combatant.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
 import { createCombatTickBinding } from '../world/combatTickBinding.js'
+import { createHealthPulseBinding } from '../world/healthPulseBinding.js'
 import { combatRngScript } from './scriptedCombatRng.testutil.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import { createWorldRuntime, type WorldRuntime } from '../world/worldRuntime.js'
@@ -32,6 +33,8 @@ import {
  * boot(`index.ts`)의 조립 순서를 그대로 따른다:
  *   `createCombatTickBinding()` → `createWorldRuntime(worldGraph, { now, onCombatTick: binding.onCombatTick })`
  *   → 묶음 `bindCombatTick: (h) => binding.bind(h)` → `createLiveWorldWiring(bundle, { sendToCharacter })`.
+ * health-pulse도 boot처럼 `createHealthPulseBinding()`을 1회 만들어 묶음 `bindHealthPulse`에 `bind`를 싣고,
+ * 그 슬롯(`slot.run`)을 `runHealthPulse()`로 노출한다.
  * 묶음의 `onRoomEntered`/`onRoomLeft`·`spawnTemplates`·`alloc`도 boot처럼 worldRuntime 산출물을 싣는다 —
  * 사망 seam의 부활 이동이 실 활성 집합을 갱신해야 출발 방 동결(빈 방 시간 정지)을 관측할 수 있다.
  *
@@ -42,7 +45,7 @@ import {
  *   무엇을 싣는지 자체는 검출되지 않는다(`index.ts`는 커버리지 제외 연결 코드) — 검증 대상은 같은 순서로
  *   조립했을 때의 슬롯·worldRuntime·wiring 연결이다.
  *
- * 월드 틱은 `WorldClock` 대신 크리처 tick 슬롯의 `run(tick)`을 수동 실행한다. `now`는 하네스의 가변
+ * 월드 틱은 `WorldClock` 대신 크리처 tick·health-pulse 슬롯의 `run(tick)`을 수동 실행한다. `now`는 하네스의 가변
  * 시계 하나를 묶음·worldRuntime이 공유한다(boot의 `() => worldClock.currentTick()` 단일 출처 관례).
  *
  * 굴림은 테스트 파일의 `vi.mock('../combat/dice.js', ...)`가 `defaultCombatRng`를 스크립트 큐
@@ -154,6 +157,8 @@ export interface LiveWorldHarness {
   enter(characterId: string): Promise<void>
   /** 크리처 tick 슬롯을 현재 시각으로 1회 실행한다. */
   runCreatureTick(): void
+  /** health-pulse 슬롯을 현재 시각으로 1회 실행한다. */
+  runHealthPulse(): void
   /** 한 캐릭터가 받은 이벤트(전송 순서). */
   eventsFor(characterId: string): ServerEvent[]
   /** 모든 전송 `[수신자, 이벤트]`(전송 순서). */
@@ -198,6 +203,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
 
   // boot와 같은 조립 순서 — 슬롯 1회 생성 → worldRuntime에 onCombatTick → 묶음에 bind.
   const combatTickBinding = createCombatTickBinding()
+  const healthPulseBinding = createHealthPulseBinding()
   const worldRuntime = createWorldRuntime(worldGraph, {
     now,
     templates: new Map(),
@@ -226,6 +232,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     onRoomEntered: worldRuntime.onRoomEntered,
     onRoomLeft: worldRuntime.onRoomLeft,
     bindCombatTick: (handler) => combatTickBinding.bind(handler),
+    bindHealthPulse: (handler) => healthPulseBinding.bind(handler),
     logger,
   }
   const wiring = createLiveWorldWiring(bundle, { sendToCharacter: send })
@@ -248,6 +255,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
       wiring.liveWorldBinding.entry.place(live)
     },
     runCreatureTick: () => slot.run(clock),
+    runHealthPulse: () => healthPulseBinding.slot.run(clock),
     eventsFor: (characterId) =>
       send.mock.calls.filter(([id]) => id === characterId).map(([, event]) => event),
     allSent: () => send.mock.calls.map(([id, event]) => [id, event] as const),

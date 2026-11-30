@@ -3,6 +3,7 @@ import type { Character, CreatureInstance, RoomNode, ServerEvent } from 'shared'
 import type { CombatRng } from '../combat/dice.js'
 import type { TickAwardCollector } from './tickAwardCollector.js'
 import type { OnCombatTick } from '../world/creatureTick.js'
+import type { HealthPulseHandler } from '../world/healthPulseBinding.js'
 
 // 아래 세 mock은 `.harness/rules/testing.md` "비즈니스 로직 mock 금지"의 문서화된 예외다
 // (resolverIdentity.test.ts 관례). 셋 다 실제 구현으로 위임하는 pass-through라 기존 테스트의 동작은 같다.
@@ -671,5 +672,23 @@ describe('createLiveWorldWiring — 몬스터 전투 tick 조립', () => {
     handler(creature, room)
 
     expect(send).toHaveBeenCalledWith('char-1', expect.objectContaining({ type: 'combat:round' }))
+  })
+})
+
+describe('createLiveWorldWiring — health-pulse 조립', () => {
+  it('bindHealthPulse가 처리기 함수를 정확히 1회 받는다', () => {
+    const h = makeBundle(new Map([[4, makeRoom(4)]]), makeCharacter('char-1', 4))
+    const bind = vi.fn<(handler: HealthPulseHandler) => void>()
+
+    createLiveWorldWiring({ ...h.bundle, bindHealthPulse: bind }, { sendToCharacter: vi.fn() })
+
+    expect(bind).toHaveBeenCalledTimes(1)
+    expect(bind.mock.calls[0]?.[0]).toBeTypeOf('function')
+  })
+
+  it('bindHealthPulse 미주입 묶음도 throw 없이 조립된다', () => {
+    const h = makeBundle(new Map([[4, makeRoom(4)]]), makeCharacter('char-1', 4))
+
+    expect(() => createLiveWorldWiring(h.bundle, { sendToCharacter: vi.fn() })).not.toThrow()
   })
 })

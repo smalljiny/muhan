@@ -15,6 +15,7 @@ import { defaultCombatRng } from '../combat/dice.js'
 import { createCombatTick } from '../combat/combatTick.js'
 import { crtSpell } from '../magic/crtSpell.js'
 import type { OnCombatTick } from '../world/creatureTick.js'
+import type { HealthPulseHandler } from '../world/healthPulseBinding.js'
 import {
   CHARACTERS_COLLECTION,
   createMarkCharacterDirty,
@@ -38,6 +39,7 @@ import { assembleDeathSeams, type DeathSeams } from './assembleDeathSeams.js'
 import { createTickAwardCollector, type TickAwardCollector } from './tickAwardCollector.js'
 import { createCombatRoundNotifier, type CombatRoundNotifierDeps } from './combatRoundNotifier.js'
 import { createStatusGrant } from './statusGrant.js'
+import { createHealthPulseHandler, type HealthPulseWiringDeps } from './healthPulseWiring.js'
 import type { AttackHandlerDeps } from './handlers/attack.js'
 import type { LiveWorldBinding } from './liveWorldBinding.js'
 import type { ChannelPort, ChannelDeliveryContext } from './channelPort.js'
@@ -71,6 +73,12 @@ import type { ConnectionContext } from './connection.js'
  * 굴림 seam(defaultCombatRng)·시계(bundle.now)다. 라운드 통지기는 presence 방송기·이름 리졸버·방 리졸버·
  * markCharacterDirty·전송 함수를 진입·이동 경로와 같은 참조로 받는다. 원장이 갈리면 반격 피해가 오프너
  * 처치 보상에서 빠지고, 레지스트리가 갈리면 반격으로 깎인 hp가 공격 핸들러·세션 종료에 보이지 않는다.
+ *
+ * 플레이어 health-pulse(재생·DoT) 처리기도 1회 조립한다. 공격 핸들러·전투 tick과 **같은 인스턴스**를 공유하는
+ * 대상은 라이브·전투 레지스트리·사망 seam(firePlayerDeath)·굴림 seam(defaultCombatRng)·시계(bundle.now)이고,
+ * 부활 이동 알림은 presence 방송기·이름 리졸버·방 리졸버·전송 함수·markCharacterDirty를 진입·이동 경로와 같은
+ * 참조로 받는다. 전투상태 레지스트리가 갈리면 pulse 재생이 전투 tick이 읽는 hp에 보이지 않고, 사망 seam이
+ * 갈리면 DoT 사망만 다른 부활 규칙을 탄다.
  *
  * 이 불변식은 **이 팩토리를 거친 묶음 파생 경로에 한정**된다. `plugin.ts`가 진입 seam을
  * `liveWorld ?? wiring?.liveWorldBinding`로 해석하므로, 호출자가 `liveWorld`와 `liveWorldDeps`를 함께
@@ -156,6 +164,11 @@ export interface LiveWorldWiringBundle {
    * 말 것. 없으면(단위 테스트·부분 조립) 핸들러를 만들지만 아무 데도 꽂지 않는다 — 몬스터가 반격하지 않는다.
    */
   readonly bindCombatTick?: (handler: OnCombatTick) => void
+  /**
+   * 플레이어 health-pulse 지연 바인딩 슬롯의 `bind`(선택). 팩토리가 조립한 처리기를 1회 꽂는다 — 슬롯 생성·
+   * 등록·2회 바인딩 금지 계약은 `world/healthPulseBinding.ts` 헤더. 없으면 처리기를 꽂지 않는다(재생·DoT 없음).
+   */
+  readonly bindHealthPulse?: (handler: HealthPulseHandler) => void
 }
 
 /**
@@ -478,6 +491,15 @@ export function createLiveWorldWiring(
     },
   })
 
+  assembleAndBindHealthPulse(bundle, {
+    combatRegistry,
+    deathSeams,
+    markCharacterDirty,
+    sendToCharacter,
+    resolveRoomById,
+    revival: { resolveCharacterName, presence },
+  })
+
   return {
     liveWorldBinding,
     moveDeps,
@@ -544,6 +566,37 @@ function assembleAndBindCombatTick(bundle: LiveWorldWiringBundle, parts: CombatT
     }
   }
   bundle.bindCombatTick?.(handler)
+}
+
+/** health-pulse 조립 재료 — `createLiveWorldWiring`이 공격 핸들러·전투 tick용으로 1회씩 만든 인스턴스들이다(#3). */
+interface HealthPulseParts {
+  readonly combatRegistry: CombatRegistry
+  readonly deathSeams: DeathSeams
+  readonly markCharacterDirty: MarkCharacterDirty
+  readonly sendToCharacter: (characterId: string, event: ServerEvent) => void
+  readonly resolveRoomById: (roomId: number) => RoomNode | undefined
+  readonly revival: HealthPulseWiringDeps['revival']
+}
+
+/**
+ * 플레이어 health-pulse 처리기를 1회 조립해 묶음의 슬롯에 꽂는다(스펙 §3.3). 공격 핸들러·전투 tick과 같은
+ * 레지스트리·사망 seam·굴림 seam·시계를 쓴다. 예외 격리는 처리기 자신이 한다(`ws/healthPulseWiring.ts` 7단계).
+ */
+function assembleAndBindHealthPulse(bundle: LiveWorldWiringBundle, parts: HealthPulseParts): void {
+  const handler = createHealthPulseHandler({
+    liveRegistry: bundle.liveRegistry,
+    combatRegistry: parts.combatRegistry,
+    resolveRoomById: parts.resolveRoomById,
+    objectTemplates: bundle.objectTemplates,
+    now: bundle.now,
+    rng: defaultCombatRng,
+    markCharacterDirty: parts.markCharacterDirty,
+    sendToCharacter: parts.sendToCharacter,
+    firePlayerDeath: parts.deathSeams.firePlayerDeath,
+    revival: parts.revival,
+    logger: bundle.logger,
+  })
+  bundle.bindHealthPulse?.(handler)
 }
 
 /** assembleRoomChannelPort 의존 seam — 발화자 방 리졸버 + 세션 색인 + 소켓 리졸버 + 안전 전송. */
