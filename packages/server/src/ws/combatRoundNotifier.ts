@@ -7,9 +7,9 @@ import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacte
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
 import { projectRoomView } from '../world/roomView.js'
-import type { MoveActor } from '../world/tryMove.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
 import { computeRoundAudience, projectCombatRound } from './combatRoundProjection.js'
+import { sendRevivalNotice } from './revivalNotice.js'
 import { safeLogError, type PresenceBroadcaster, type SafeLogError } from './presenceBroadcaster.js'
 
 /**
@@ -140,25 +140,25 @@ function sendRoomViews(ctx: RoundContext, room: RoomNode, recipients: ReadonlySe
 }
 
 /**
- * (5) 사망자 이동 알림. 출발 방은 보고서의 방이다 — 사망 seam이 라이브 문서를 이미 부활 방으로
- * 옮겼으므로 도착 방은 라이브 문서의 `currentRoom`이다. 방송기는 호출 시점 점유자에서 이동자를 빼고
- * 보낸다(사망자는 이미 출발 방에 없고 부활 방에 있다).
+ * (5) 사망자 이동 알림. 출발 방은 보고서의 방, 도착 방은 다시 읽은 라이브 문서의 `currentRoom`이다.
+ * 전송은 `sendRevivalNotice`에 위임한다.
  */
-function notifyRevival(ctx: RoundContext, characterId: string, from: RoomNode): void {
+function revivalStep(ctx: RoundContext, characterId: string, from: RoomNode): void {
   const { deps } = ctx
   const live = readLive(ctx, characterId, 'revival')
   if (live === undefined) return
-  const to = deps.resolveRoomById(live.character.currentRoom)
-  if (to === undefined) {
-    ctx.logError({ characterId, roomId: live.character.currentRoom }, '부활 방을 찾을 수 없다')
-    return
-  }
-  if (to.roomId !== from.roomId) {
-    const actor: MoveActor = { characterId, currentRoomId: from.roomId }
-    deps.presence.broadcastLeave(from, actor, { change: 'exited' })
-    deps.presence.broadcastJoin(to, actor, { change: 'entered' })
-  }
-  deps.sendToCharacter(characterId, roomEvent(ctx, to))
+  sendRevivalNotice(
+    {
+      resolveRoomById: deps.resolveRoomById,
+      resolveCharacterName: deps.resolveCharacterName,
+      presence: deps.presence,
+      sendToCharacter: deps.sendToCharacter,
+      logError: ctx.logError,
+    },
+    characterId,
+    live.character,
+    from,
+  )
 }
 
 /** §3.4 1~5단계를 순서대로 실행한다. 단계 안에서는 수신자 단위로 격리한다. */
@@ -180,7 +180,7 @@ function notifyRound(ctx: RoundContext, report: CombatRoundReport): void {
   }
   if (report.monsterDied) sendRoomViews(ctx, report.room, audience.roomViewRecipients)
   for (const id of report.playerDeaths) {
-    isolate(ctx, id, 'revival', () => notifyRevival(ctx, id, report.room))
+    isolate(ctx, id, 'revival', () => revivalStep(ctx, id, report.room))
   }
 }
 
