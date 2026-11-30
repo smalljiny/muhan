@@ -359,7 +359,7 @@ describe('createLiveCharacterEntry', () => {
     /**
      * 중첩 컨테이너까지 참조가 끊겨야 한다.
      *
-     * hydrate가 돌려주는 캐릭터는 in-place로 변이되는 라이브 객체다(regen이 hpCurrent를 직접
+     * hydrate가 돌려주는 캐릭터는 in-place로 변이되는 라이브 객체다(전투·health-pulse가 hpCurrent를 직접
      * 바꾼다). 중첩 배열이 pending 스냅샷과 참조를 공유하면 그 라이브 변이가 곧 flush될 스냅샷을
      * 오염시킨다. 지금 이 성질은 safeParse가 배열·객체를 새로 만들어 주는 데서 나오므로, 검증을
      * `as Partial<Character>` 캐스트로 대체하는 "최적화"가 들어오면 여기서 잡힌다.
