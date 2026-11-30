@@ -35,6 +35,7 @@ import type { TrainHandlerDeps } from './handlers/train.js'
 import type { StudyHandlerDeps } from './handlers/study.js'
 import { createRoomChannelAdapter } from './roomChannelAdapter.js'
 import { createPresenceBroadcaster, isolateCall, safeLogError } from './presenceBroadcaster.js'
+import { reportInventoryIntegrity } from './inventoryIntegrityLog.js'
 import { createLiveSessionLifecycleAdapter } from './liveSessionLifecycleAdapter.js'
 import { assembleDeathSeams, type DeathSeams } from './assembleDeathSeams.js'
 import { createTickAwardCollector, type TickAwardCollector } from './tickAwardCollector.js'
@@ -361,6 +362,18 @@ export function createLiveWorldWiring(
       // 점유(occupants)와 레지스트리 엔트리는 `release`가 함께 지우므로 둘은 항상 같이 존재한다.
       const authoritative = bundle.liveRegistry.get(live.character._id) ?? live
       const registered = combatRegistry.get(authoritative.character._id)
+      // G3: 최초 입장일 때만 인벤 결합 실패를 경고로 남긴다(던지지 않는다). 판정은 아래 carry와 같은
+      // 기준(등록된 전투상태 없음)이다 — 재접속(멱등 조기 반환)은 전투상태가 남아 있어 반복하지 않고,
+      // 축출·종결 뒤 새 로그인은 `release`가 전투상태를 지웠으므로 다시 남긴다. 진단 대상은 실제로
+      // 등록된 기준 엔트리의 인벤토리다.
+      if (registered === undefined) {
+        reportInventoryIntegrity(
+          bundle.logger,
+          authoritative.character._id,
+          authoritative.inventory,
+          bundle.objectTemplates,
+        )
+      }
       const carry = registered === undefined ? undefined : toCarry(registered)
       const flags = composeCharacterFlags(authoritative.character, bundle.now())
       combatRegistry.register(
