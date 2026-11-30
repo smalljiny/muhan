@@ -207,7 +207,7 @@ flags 필드가 없으므로 병합하지 않고, ZERO_FLAGS에서 활성 비트
 `specialAttack` 마커의 poison·disease·blind를 표적 라이브 문서에 **무기한**(`INDEFINITE_UNTIL`, 오라클 `F_SET`은
 지속시간이 없고 해독·사망으로만 풀린다)으로 부여한다. `interval`은 0이다(DoT 주기는 health-pulse가 계산한다).
 그 라운드에 사망한 표적은 제외한다(D13 — 사망 seam이 부활·해제를 끝냈으므로 부여하면 부활한 플레이어가 다시
-중독된다). 부여한 문서로 `refreshCombatState`가 전투상태를 재조립하고(flags 재합성 + carry 보존), 재조립 상태의
+중독된다). 이미 무기한으로 걸린 마커는 재부여하지 않고, 새로 건 마커가 없으면 아래 재조립·등록·마킹을 생략한다. 부여한 문서로 `refreshCombatState`가 전투상태를 재조립하고(flags 재합성 + carry 보존), 재조립 상태의
 hp·mp를 얹은 문서 하나를 라이브 레지스트리 등록과 영속 마킹에 함께 쓴다(등록·마킹 문서 일치). 실명이 부여된
 라운드의 표적 반격 쿨다운은 부여 전 flags로 계산된다(스펙상 "다음 라운드부터" 적용). `applyPlayerDeath`는
 poison·disease를 해제하고 blind는 유지한다(D4, [progression.md](progression.md)). 사망 seam은 부활 전투상태의
@@ -263,8 +263,9 @@ interval은 음수로 클램프하지 않는다. 도래 판정이 `now > lastAt 
 - **반영**: statusEffects(RPPOIS 부여)만 라이브 문서에 반영하고 `refreshCombatState`로 재조립한다. 전투상태 hp·mp를
   결과값으로 갱신하고 쿨다운이 있으면 `nextAttackAt`을 덮어쓴다(D14).
 - **사망**: `firePlayerDeath` → 부활 이동 알림(`sendRevivalNotice`) → 부활 문서 `character:stats` 순서이고(스펙 §3.3),
-  각 단계를 격리한다. 라운드 통지기는 반대로 stats → revival 순서다. 영속 마킹은 경로당 1회(생존 경로는 pulse가,
-  사망 경로는 사망 seam이)이고, `character:stats`는 hp·mp가 바뀐 경우에만 보낸다.
+  각 단계를 격리한다. 라운드 통지기는 반대로 stats → revival 순서다. 영속 마킹은 경로당 최대 1회(생존 경로는 pulse가,
+  사망 경로는 사망 seam이)다. 생존 경로는 pulse 전 라이브 문서 대비 hp·mp·statusEffects 중 하나라도 바뀌었을
+  때만 등록·마킹한다(풀피 분기 A 같은 무변경 pulse는 쓰기 없음). `character:stats`는 hp·mp가 바뀐 경우에만 보낸다.
 - **예외**: 플레이어 단위로 격리해 `{err, characterId}`를 남기고 다음 플레이어로 넘어간다.
 
 health-pulse는 5초 주기 반복 writer라 write-behind의 field-ownership 위험 창이 상시화된다. 이는 Non-goal이며 기존

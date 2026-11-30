@@ -88,7 +88,7 @@ backfill 시딩은 level과 일치: `level<=1 ? 0 : neededExp(level-1)`(그 레�
 - `mpCurrent += MAX(4, 5 + (int>17 ? 1 : 0) + (class===도술사(5) ? 2 : 0))`
 - 각각 `resolveHpMax`/`resolveMpMax`로 클램프. con=stats[2], int=stats[3].
 
-`RHEALR`(회복실, 비트 13) 방은 정상 재생 후 hp/mp 각 **+100 가산** 적용 후 최종 클램프(순서: 정상재생 → RHEALR +100 → 클램프 1회). `RHEALR` 상수는 `world/roomFlags.ts`에 있다. 처리기는 전투상태 hp·mp를 결과로 갱신하고 라이브 문서에 `applyVitals`로 되써 등록·`markCharacterDirty`로 영속한다(생존 경로당 1회). 첫 pulse는 `INITIAL_HEAL_INTERVAL_SEC=5` 초안이며 오라클 `LT_HEALS` 초기값은 미확인이다(OQ1 유보, [combat.md](combat.md) 알려진 차이·후속). 사망 취소 상태(hp 0)도 분기 A 재생으로 회복된다.
+`RHEALR`(회복실, 비트 13) 방은 정상 재생 후 hp/mp 각 **+100 가산** 적용 후 최종 클램프(순서: 정상재생 → RHEALR +100 → 클램프 1회). `RHEALR` 상수는 `world/roomFlags.ts`에 있다. 처리기는 전투상태 hp·mp를 결과로 갱신하고 라이브 문서에 `applyVitals`로 되써 등록·`markCharacterDirty`로 영속한다(생존 경로당 최대 1회 — pulse 전 문서 대비 hp·mp·statusEffects가 바뀌었을 때만). 첫 pulse는 `INITIAL_HEAL_INTERVAL_SEC=5` 초안이며 오라클 `LT_HEALS` 초기값은 미확인이다(OQ1 유보, [combat.md](combat.md) 알려진 차이·후속). 사망 취소 상태(hp 0)도 분기 A 재생으로 회복된다.
 
 ### PvE 사망 페널티
 
