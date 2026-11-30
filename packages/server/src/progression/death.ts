@@ -1,4 +1,5 @@
 import { neededExp, resolveHpMax, resolveMpMax, type Character } from 'shared'
+import { clearDisease, clearPoison } from '../combat/statusEffects.js'
 
 /**
  * progression/death — PvE 사망 페널티(applyPlayerDeath)와 부활 방 존재 확인(assertReviveRoom).
@@ -8,7 +9,7 @@ import { neededExp, resolveHpMax, resolveMpMax, type Character } from 'shared'
  *
  * 오라클 creature.c:371-466 PLAYER 사망 분기(PvE·자살) 담당 부분:
  *   1. exp 손실 — level<20: 5%(exp/20), level≥20: exp/15(10만 캡). 이후 max(0, exp).
- *   2. 부활·회복 — 몬스터 피살은 hp/mp 풀회복, 독/질병 해제, reviveRoom 이동.
+ *   2. 부활·회복 — 몬스터 피살은 hp/mp 풀회복, 독/질병 해제(실명은 유지, creature.c:468-469), reviveRoom 이동.
  * class·level·race·stats·gold 등 정체성 필드는 불변이다.
  *
  * ## ★ 플랜 D7 의도된 차이 — down_level 미호출, 레벨 유지
@@ -72,16 +73,17 @@ export function applyPlayerDeath(char: Character, opts?: PlayerDeathOptions): Ch
   const lossExp = applyExpLoss(char.experience, char.level)
   const experience = Math.max(lossExp, expFloor(char.level))
 
-  // 2. 부활·회복 — 몬스터 피살은 hp/mp 풀회복(D4 예외). class/level 불변이라 최대치는 기존 값 기준.
-  //    DoT(독/질병) 해제는 스키마에 상태 플래그 필드가 없어 no-op이다.
-  //    #83 이관: DoT(PPOISN/PDISEA) 해제는 상태 플래그 필드 미정의라 이번 범위 밖.
-  return {
+  // 2. 부활·회복 — 몬스터 피살은 hp/mp 풀회복(#83 플랜 D4 예외). class/level 불변이라 최대치는 기존 값 기준.
+  //    독·질병은 statusEffects에서 해제한다(#189 D4, 오라클 F_CLR PPOISN·PDISEA). 실명(blind)은 오라클이
+  //    사망 시 지우지 않으므로(creature.c:468-469) 그대로 둔다.
+  const revived: Character = {
     ...char,
     experience,
     currentRoom: reviveRoom,
     hpCurrent: resolveHpMax(char),
     mpCurrent: resolveMpMax(char),
   }
+  return clearDisease(clearPoison(revived))
 }
 
 /**

@@ -1,4 +1,5 @@
 import type { RoomNode } from 'shared'
+import { composeCharacterFlags } from '../character/flags.js'
 import type { CombatRegistry } from '../combat/combatRegistry.js'
 import type { CreatureLedgers } from '../combat/creatureLedgers.js'
 import type { ResolveContext } from '../combat/resolveAttack.js'
@@ -68,10 +69,14 @@ import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
  *      오류다 — `logger.error`만 남기고 아무것도 바꾸지 않는다. 문서의 방 번호와 점유가 갈라지지 않게
  *      하려는 선행 조건이다. 라이브 엔트리가 없을 때도 같은 이유로 로그만 남긴다.
  *   1. 방 안 모든 몬스터의 `enemies`에서 사망자를 뺀다(오라클 `del_enm_crt`). 원장은 그대로 둔다.
- *   2. 라이브 문서에 `applyPlayerDeath`(경험치 손실·부활 방·hp/mp 풀회복)를 적용한다.
+ *   2. 라이브 문서에 `applyPlayerDeath`(경험치 손실·부활 방·hp/mp 풀회복·독/질병 해제)를 적용한다.
  *   3. 출발 방과 부활 방이 다르면 점유를 옮기고 `onRoomLeft`·`onRoomEntered` 훅을 부른다.
  *   4. 풀회복 값으로 **새** 전투상태 객체를 등록한다. 인자 `dead`는 바꾸지 않는다 — 이번 라운드
  *      보고서의 시전 피해 산출(D5)과 반격 자격 판정이 옛 값을 계속 봐야 한다.
+ *      새 전투상태의 `flags`는 부활 문서로 `composeCharacterFlags`를 다시 합성한다(D15). `dead.flags`를
+ *      그대로 복사하면 (2)에서 해제한 독·질병의 PPOISN·PDISEA 비트가 남아, 전투상태 flags를 읽는
+ *      소비처(명중 판정 등)가 부활한 플레이어를 여전히 독·질병 상태로 본다. 실명(PBLIND)은 부활 문서에
+ *      남아 있으므로 그대로 선다.
  *   5. 라이브 레지스트리에 재등록하고 `markCharacterDirty`를 1회 부른다.
  *
  * ## 전송하지 않는다 (D10)
@@ -230,10 +235,12 @@ function firePlayerDeathImpl(
   }
 
   // (4) 새 전투상태 — 인자 dead는 바꾸지 않는다(D5·반격 자격 판정이 옛 값을 본다).
+  //     flags는 부활 문서로 다시 합성해 해제된 독·질병 비트를 내린다(D15).
   playerDeathDeps.combatRegistry.register({
     ...dead,
     hpCurrent: character.hpCurrent,
     mpCurrent: character.mpCurrent,
+    flags: composeCharacterFlags(character, now),
   })
 
   // (5) 라이브 재등록 + 영속 마킹. applyPlayerDeath가 최대치로 풀회복했으므로 applyVitals 클램프가 필요 없다.

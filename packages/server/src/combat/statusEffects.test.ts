@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { type Character } from 'shared'
+import { characterSchema, type Character } from 'shared'
 import {
   grantPoison,
   grantDisease,
@@ -17,6 +17,7 @@ import {
   isSilenceActive,
   isFearActive,
   projectStatusFlags,
+  INDEFINITE_UNTIL,
 } from './statusEffects.js'
 import { F_ISSET, PPOISN, PDISEA, PBLIND, PSILNC, PFEARS } from '../world/hexFlags.js'
 
@@ -174,7 +175,10 @@ describe('clear* 해제 헬퍼 (Story 10 cure 소비)', () => {
   it('clearPoison은 poison만 해제하고 disease/blind는 보존한다', () => {
     const before = grantBlind(grantDisease(grantPoison(makeCharacter(), 100, 6), 200, 12), 300)
     const after = clearPoison(before)
-    expect(after.statusEffects).toEqual({ disease: { until: 200, interval: 12 }, blind: { until: 300 } })
+    expect(after.statusEffects).toEqual({
+      disease: { until: 200, interval: 12 },
+      blind: { until: 300 },
+    })
   })
 
   it('clearDisease는 disease만 해제한다', () => {
@@ -343,5 +347,24 @@ describe('projectStatusFlags — PSILNC·PFEARS 변환', () => {
     expect(F_ISSET(hex, PSILNC)).toBe(false)
     expect(F_ISSET(hex, PFEARS)).toBe(false)
     expect(hex).toBe('0000000000000000')
+  })
+})
+
+describe('INDEFINITE_UNTIL — 무기한 만료(D3)', () => {
+  it('Number.MAX_SAFE_INTEGER 값이다', () => {
+    expect(INDEFINITE_UNTIL).toBe(Number.MAX_SAFE_INTEGER)
+  })
+
+  it('무기한 poison은 임의의 큰 now에서도 활성이다', () => {
+    const poisoned = grantPoison(makeCharacter(), INDEFINITE_UNTIL, 0)
+    expect(isPoisonActive(poisoned, 0)).toBe(true)
+    expect(isPoisonActive(poisoned, 10_000_000_000)).toBe(true)
+    expect(isPoisonActive(poisoned, Number.MAX_SAFE_INTEGER)).toBe(true)
+  })
+
+  it('무기한 poison 문서가 characterSchema(z.int().min(0)) 검증을 통과한다', () => {
+    const poisoned = grantPoison(makeCharacter(), INDEFINITE_UNTIL, 0)
+    const parsed = characterSchema.parse(poisoned)
+    expect(parsed.statusEffects?.poison).toEqual({ until: INDEFINITE_UNTIL, interval: 0 })
   })
 })
