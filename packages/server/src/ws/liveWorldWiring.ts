@@ -14,7 +14,7 @@ import { createCreatureLedgers, type CreatureLedgers } from '../combat/creatureL
 import { defaultCombatRng } from '../combat/dice.js'
 import { createCombatTick } from '../combat/combatTick.js'
 import { crtSpell } from '../magic/crtSpell.js'
-import type { OnCombatTick } from '../world/creatureTick.js'
+import type { OnCombatTick, OnCreatureRemoved } from '../world/creatureTick.js'
 import type { HealthPulseHandler } from '../world/healthPulseBinding.js'
 import {
   CHARACTERS_COLLECTION,
@@ -73,6 +73,8 @@ import type { ConnectionContext } from './connection.js'
  * 굴림 seam(defaultCombatRng)·시계(bundle.now)다. 라운드 통지기는 presence 방송기·이름 리졸버·방 리졸버·
  * markCharacterDirty·전송 함수를 진입·이동 경로와 같은 참조로 받는다. 원장이 갈리면 반격 피해가 오프너
  * 처치 보상에서 빠지고, 레지스트리가 갈리면 반격으로 깎인 hp가 공격 핸들러·세션 종료에 보이지 않는다.
+ * 비사망 소멸(wander-out) 핸들러도 같은 원장 라우터를 쓴다 — 갈리면 배회로 사라진 몬스터의 원장이 공유
+ * 라우터에 남아 누수가 된다.
  *
  * 플레이어 health-pulse(재생·DoT) 처리기도 1회 조립한다. 공격 핸들러·전투 tick과 **같은 인스턴스**를 공유하는
  * 대상은 라이브·전투 레지스트리·사망 seam(firePlayerDeath)·굴림 seam(defaultCombatRng)·시계(bundle.now)이고,
@@ -169,6 +171,12 @@ export interface LiveWorldWiringBundle {
    * 등록·2회 바인딩 금지 계약은 `world/healthPulseBinding.ts` 헤더. 없으면 처리기를 꽂지 않는다(재생·DoT 없음).
    */
   readonly bindHealthPulse?: (handler: HealthPulseHandler) => void
+  /**
+   * 비사망 소멸 지연 바인딩 슬롯의 `bind`(선택). 팩토리가 공유 원장 라우터로 조립한 원장 폐기 핸들러를 1회
+   * 꽂는다 — 슬롯 생성·2회 바인딩 금지 계약은 `world/creatureRemovedBinding.ts` 헤더. 없으면 핸들러를 꽂지
+   * 않는다(배회로 사라진 몬스터의 원장이 남는다).
+   */
+  readonly bindCreatureRemoved?: (handler: OnCreatureRemoved) => void
 }
 
 /**
@@ -421,6 +429,9 @@ export function createLiveWorldWiring(
   // 기여자 게이트(`ledger.get(id) > 0`)가 전부 탈락하고 보상이 조용히 0이 된다(assembleDeathSeams 헤더).
   const ledgers = createCreatureLedgers()
 
+  // 비사망 소멸 핸들러 — 위 원장 라우터 인스턴스로 만들어 꽂는다(#3).
+  bindCreatureRemovedHandler(bundle, ledgers)
+
   // 경험치 수령자 수집기 두 인스턴스 — 각각 **1회** 생성한다(D11·OQ3). 사망 seam 관찰자가 둘 다에 기록하고
   // (fan-out), 각자 자기 범위(`begin`~`end`)에서만 남긴다: tick 인스턴스는 전투 tick 래퍼가, 오프너
   // 인스턴스는 공격 핸들러가 연다. 하나를 공유하지 않는다 — `begin()`이 집합을 비우므로 두 범위가 같은
@@ -578,6 +589,36 @@ function assembleAndBindCombatTick(bundle: LiveWorldWiringBundle, parts: CombatT
     }
   }
   bundle.bindCombatTick?.(handler)
+}
+
+/**
+ * 비사망 소멸 핸들러를 1회 조립해 묶음의 슬롯에 꽂는다(스펙 §3.3·G2a). wander-out으로 방에서 빠진 몬스터의
+ * 원장을 공유 라우터(`ledgers`)에서 폐기한다 — 사망 seam의 폐기와 같은 인스턴스다.
+ *
+ * 예외는 핸들러가 스스로 삼키고 `{ err, step: 'onCreatureRemoved', creatureInstanceId, roomId }` 로그 1건을
+ * 남긴다. creatureTick은 훅을 try/catch 없이 부르므로, 올리면 그 tick의 나머지 방·몬스터가 건너뛰어진다.
+ *
+ * 식별자(`roomId`·`instanceId`)는 `try` **안에서** 한 번씩만 읽어 지역 변수에 담고, catch는 그 변수만
+ * 로그에 싣는다. `try` 밖에서 읽거나 catch에서 다시 읽으면 던지는 getter가 핸들러 밖으로 예외를 올린다.
+ * 읽기에 실패한 식별자는 `undefined`로 남는다.
+ */
+function bindCreatureRemovedHandler(bundle: LiveWorldWiringBundle, ledgers: CreatureLedgers): void {
+  const logError = safeLogError(bundle.logger)
+  const handler: OnCreatureRemoved = (creature, room) => {
+    let roomId: number | undefined
+    let creatureInstanceId: string | undefined
+    try {
+      roomId = room.roomId
+      creatureInstanceId = creature.instanceId
+      ledgers.discard(creatureInstanceId)
+    } catch (err) {
+      logError(
+        { err, step: 'onCreatureRemoved', creatureInstanceId, roomId },
+        '비사망 소멸 원장 폐기 실패 — 이 몬스터만 건너뛴다',
+      )
+    }
+  }
+  bundle.bindCreatureRemoved?.(handler)
 }
 
 /** health-pulse 조립 재료 — `createLiveWorldWiring`이 공격 핸들러·전투 tick용으로 1회씩 만든 인스턴스들이다(#3). */

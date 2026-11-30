@@ -21,6 +21,7 @@ import { createCheckExitsSlot } from './world/checkExits.js'
 import { createWorldRuntime } from './world/worldRuntime.js'
 import { createCombatTickBinding } from './world/combatTickBinding.js'
 import { createHealthPulseBinding } from './world/healthPulseBinding.js'
+import { createCreatureRemovedBinding } from './world/creatureRemovedBinding.js'
 import { createLiveCharacterRegistry } from './world/liveCharacterRegistry.js'
 import type { LiveWorldWiringBundle } from './ws/liveWorldWiring.js'
 
@@ -87,9 +88,14 @@ async function boot(): Promise<void> {
   // 플레이어 health-pulse 지연 바인딩 슬롯 — **1회** 만든다. `slot`은 아래 슬롯 등록부에서 월드 시계에,
   // `bind`는 라이브 월드 묶음에 싣는다(바인딩 전 구간은 세션이 없어 no-op이 안전하다 — 슬롯 모듈 헤더).
   const healthPulseBinding = createHealthPulseBinding()
+  // 비사망 소멸(wander-out) 지연 바인딩 슬롯 — **1회** 만든다. `onCreatureRemoved`는 creatureTick(worldRuntime)에,
+  // `bind`는 라이브 월드 묶음에 싣는다. 원장 폐기 핸들러는 createLiveWorldWiring이 공유 원장 라우터로 꽂는다
+  // (바인딩 전 구간은 세션이 없어 폐기할 원장이 없다 — creatureRemovedBinding.ts 헤더).
+  const creatureRemovedBinding = createCreatureRemovedBinding()
   const worldRuntime = createWorldRuntime(worldGraph, {
     now,
     onCombatTick: combatTickBinding.onCombatTick,
+    onCreatureRemoved: creatureRemovedBinding.onCreatureRemoved,
   })
 
   // 라이브 월드 의존 묶음 — buildApp/registerWebsocket이 진입·이동(world:move)·세션 수명·방 채널 어댑터를
@@ -119,6 +125,8 @@ async function boot(): Promise<void> {
     bindCombatTick: (handler) => combatTickBinding.bind(handler),
     // 위 슬롯의 bind — wiring이 전투 tick과 같은 인스턴스로 조립한 health-pulse 처리기를 1회 꽂는다.
     bindHealthPulse: (handler) => healthPulseBinding.bind(handler),
+    // 위 슬롯의 bind — wiring이 공격 핸들러·사망 seam과 같은 원장 라우터로 조립한 원장 폐기 핸들러를 1회 꽂는다.
+    bindCreatureRemoved: (handler) => creatureRemovedBinding.bind(handler),
     logger: {
       warn: (context, message) => app.log.warn(context, message),
       error: (context, message) => app.log.error(context, message),

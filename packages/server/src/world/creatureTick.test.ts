@@ -3,7 +3,12 @@ import type { CreatureInstance, ItemInstance, RoomNode } from 'shared'
 import { FakeClock } from '../util/clock.testutil.js'
 import { WorldClock } from './worldClock.js'
 import { createActiveSet } from './activeSet.js'
-import { createCreatureTick, defaultOnCombatTick, type OnCombatTick } from './creatureTick.js'
+import {
+  createCreatureTick,
+  defaultOnCombatTick,
+  type OnCombatTick,
+  type OnCreatureRemoved,
+} from './creatureTick.js'
 import { alwaysFireRng, neverFireRng } from './autonomic.js'
 import { F_SET, F_ISSET, MSCAVE, MHASSC, MAGGRE } from './hexFlags.js'
 
@@ -160,6 +165,98 @@ describe('autonomic 상태 적용', () => {
     slot.run(1000)
     expect(room.creatures).toHaveLength(0)
     expect(onCombatTick).not.toHaveBeenCalled()
+  })
+})
+
+describe('onCreatureRemoved 비사망 소멸 훅', () => {
+  it('wander-out된 몬스터에 대해 (원래 몬스터 객체, room)으로 1회 호출되고, 호출 시점에 방에 없다', () => {
+    const activeSet = createActiveSet()
+    const c = makeCreature({ lastWanderAt: 0, nextActionAt: 0 })
+    const room = makeRoom({ creatures: [c], traffic: 100 })
+    activeSet.activate(room, 0)
+    const presentAtCall: boolean[] = []
+    const onCreatureRemoved = vi.fn<OnCreatureRemoved>((creature, r) => {
+      presentAtCall.push(r.creatures.includes(creature))
+    })
+    const slot = createCreatureTick({ activeSet, rng: alwaysFireRng, onCreatureRemoved })
+
+    slot.run(1000)
+
+    expect(onCreatureRemoved).toHaveBeenCalledTimes(1)
+    expect(onCreatureRemoved.mock.calls[0]?.[0]).toBe(c)
+    expect(onCreatureRemoved.mock.calls[0]?.[1]).toBe(room)
+    expect(presentAtCall).toEqual([false])
+  })
+
+  it('wander-out이 아닌 몬스터에는 호출하지 않는다', () => {
+    const activeSet = createActiveSet()
+    // 같은 방(traffic 100·alwaysFireRng)이지만 적이 있어 wander-out 조건이 성립하지 않는다.
+    const stays = makeCreature({ lastWanderAt: 0, nextActionAt: 0, enemies: ['p1'] })
+    const room = makeRoom({ creatures: [stays], traffic: 100 })
+    activeSet.activate(room, 0)
+    const onCreatureRemoved = vi.fn<OnCreatureRemoved>()
+    const slot = createCreatureTick({ activeSet, rng: alwaysFireRng, onCreatureRemoved })
+
+    slot.run(1000)
+
+    expect(room.creatures).toHaveLength(1)
+    expect(onCreatureRemoved).not.toHaveBeenCalled()
+  })
+
+  it('여러 몬스터 중 wander-out된 몬스터에만 호출한다', () => {
+    const activeSet = createActiveSet()
+    const leaves = makeCreature({ instanceId: '1:c0', lastWanderAt: 0, nextActionAt: 0 })
+    const stays = makeCreature({
+      instanceId: '1:c1',
+      lastWanderAt: 0,
+      nextActionAt: 0,
+      enemies: ['p1'],
+    })
+    const room = makeRoom({ creatures: [leaves, stays], traffic: 100 })
+    activeSet.activate(room, 0)
+    const onCreatureRemoved = vi.fn<OnCreatureRemoved>()
+    const slot = createCreatureTick({ activeSet, rng: alwaysFireRng, onCreatureRemoved })
+
+    slot.run(1000)
+
+    expect(onCreatureRemoved).toHaveBeenCalledTimes(1)
+    expect(onCreatureRemoved.mock.calls[0]?.[0]).toBe(leaves)
+    expect(room.creatures.map((c) => c.instanceId)).toEqual(['1:c1'])
+  })
+
+  it('같은 tick에 이미 방에서 빠진 몬스터는 wander-out이어도 호출하지 않는다(실제 splice했을 때만)', () => {
+    const activeSet = createActiveSet()
+    const fighter = makeCreature({ instanceId: '1:c0', nextActionAt: 0, enemies: ['p1'] })
+    const wanderer = makeCreature({ instanceId: '1:c1', lastWanderAt: 0, nextActionAt: 0 })
+    const room = makeRoom({ creatures: [fighter, wanderer], traffic: 100 })
+    activeSet.activate(room, 0)
+    // 앞 몬스터의 전투 처리가 뒤 몬스터를 방에서 뺀다(스냅샷 순회라 뒤 몬스터도 autonomic은 받는다).
+    const onCombatTick = vi.fn<OnCombatTick>((_creature, r) => {
+      r.creatures.splice(r.creatures.indexOf(wanderer), 1)
+    })
+    const onCreatureRemoved = vi.fn<OnCreatureRemoved>()
+    const slot = createCreatureTick({
+      activeSet,
+      rng: alwaysFireRng,
+      onCombatTick,
+      onCreatureRemoved,
+    })
+
+    slot.run(1000)
+
+    expect(onCombatTick).toHaveBeenCalledTimes(1)
+    expect(onCreatureRemoved).not.toHaveBeenCalled()
+  })
+
+  it('훅 미주입이면 기존 동작 그대로 wander-out 몬스터를 제거한다', () => {
+    const activeSet = createActiveSet()
+    const c = makeCreature({ lastWanderAt: 0, nextActionAt: 0 })
+    const room = makeRoom({ creatures: [c], traffic: 100 })
+    activeSet.activate(room, 0)
+    const slot = createCreatureTick({ activeSet, rng: alwaysFireRng })
+
+    expect(() => slot.run(1000)).not.toThrow()
+    expect(room.creatures).toHaveLength(0)
   })
 })
 

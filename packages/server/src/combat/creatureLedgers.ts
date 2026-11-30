@@ -67,11 +67,11 @@ export function createCreatureLedgers(): CreatureLedgers {
       // 않으면 죽은 몬스터 원장이 프로세스 수명 내내 쌓여 누수가 된다(스폰이 반복되는 월드 틱에서
       // 단조 증가). 삭제 후 같은 id를 다시 조회하면 빈 원장이 새로 만들어진다.
       //
-      // ⚠ **사망 경로만 이 함수를 부른다.** 배회로 방을 떠나는 몬스터(`world/creatureTick.ts`의
-      // wanderOut splice)는 사망 seam을 타지 않아 원장이 남는다. "죽으면 다 정리된다"고 읽으면
-      // 안 된다 — 공격받다 배회로 사라진 몬스터만큼 누수가 가동 시간에 비례해 늘어난다.
-      // 지금 닫지 못하는 이유는 `world/`가 `combat/`을 import하지 않는 규약이라 creatureTick이
-      // 직접 부를 수 없고, 비사망 소멸을 바깥에 알리는 seam이 아직 없어서다. 그 seam은 **#147**이 담당한다.
+      // 호출자는 둘이다 — 몬스터 사망 seam(`fireCreatureDeath`)과 비사망 소멸 훅이다. 배회로 방을 떠나는
+      // 몬스터(`world/creatureTick.ts`의 wanderOut splice)는 사망 seam을 타지 않으므로, creatureTick의
+      // `onCreatureRemoved` 훅 → 지연 바인딩 슬롯(`world/creatureRemovedBinding.ts`) → `ws/liveWorldWiring.ts`
+      // 핸들러가 같은 라우터 인스턴스로 이 함수를 부른다. `world/`가 `combat/`을 import하지 않는 규약 때문에
+      // creatureTick이 직접 부르지 않고 슬롯을 거친다. 방에서 몬스터를 빼는 새 경로가 생기면 같은 훅을 불러야 한다.
       ledgers.delete(instanceId)
     },
     forget(instanceId, attackerId) {
@@ -93,7 +93,7 @@ export function createCreatureLedgers(): CreatureLedgers {
  * 적 등록과 누적 피해가 함께 사라진다)에 대응한다.
  *
  * 짝 규칙을 호출 지점마다 다시 적지 않도록 한 곳에 둔다. 한쪽만 지우면 조용히 틀린 상태가 남는다 —
- * 적 목록만 지우면 재교전 때 예전 누적 피해가 보상에 합산되고(#147), 원장만 지우면 몬스터는 계속
+ * 적 목록만 지우면 재교전 때 예전 누적 피해가 보상에 합산되고, 원장만 지우면 몬스터는 계속
  * 적으로 기억하는데 기여 기록이 없다. 적이 아니던 몬스터에 불러도 안전하다(`removeEnemy`는 no-op이고
  * `forget`은 원장을 만들지 않는다).
  */

@@ -12,6 +12,7 @@ import { monsterDamage, playerBaseDamage } from '../combat/attackStats.js'
 import { toCombatant } from '../combat/combatant.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
 import { createCombatTickBinding } from '../world/combatTickBinding.js'
+import { createCreatureRemovedBinding } from '../world/creatureRemovedBinding.js'
 import { createHealthPulseBinding } from '../world/healthPulseBinding.js'
 import { combatRngScript } from './scriptedCombatRng.testutil.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
@@ -33,6 +34,8 @@ import {
  * boot(`index.ts`)의 조립 순서를 그대로 따른다:
  *   `createCombatTickBinding()` → `createWorldRuntime(worldGraph, { now, onCombatTick: binding.onCombatTick })`
  *   → 묶음 `bindCombatTick: (h) => binding.bind(h)` → `createLiveWorldWiring(bundle, { sendToCharacter })`.
+ * 비사망 소멸 슬롯도 boot처럼 `createCreatureRemovedBinding()`을 1회 만들어 `onCreatureRemoved`는 worldRuntime에,
+ * `bind`는 묶음 `bindCreatureRemoved`에 싣는다.
  * health-pulse도 boot처럼 `createHealthPulseBinding()`을 1회 만들어 묶음 `bindHealthPulse`에 `bind`를 싣고,
  * 그 슬롯(`slot.run`)을 `runHealthPulse()`로 노출한다.
  * 묶음의 `onRoomEntered`/`onRoomLeft`·`spawnTemplates`·`alloc`도 boot처럼 worldRuntime 산출물을 싣는다 —
@@ -132,6 +135,8 @@ export function player(
 export interface HarnessOptions {
   readonly arenaCreatures?: readonly CreatureInstance[]
   readonly reviveCreatures?: readonly CreatureInstance[]
+  /** 전투 방 traffic(wander-out 확률 %, 기본 0 — 배회 소멸 없음). */
+  readonly arenaTraffic?: number
   readonly seeds: readonly Character[]
 }
 
@@ -186,6 +191,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     roomId: ARENA,
     name: '전투장',
     creatures: [...(options.arenaCreatures ?? [])],
+    traffic: options.arenaTraffic ?? 0,
   })
   const revive = makeRoom({
     roomId: REVIVE,
@@ -201,14 +207,16 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
   let clock = START_TICK
   const now = (): number => clock
 
-  // boot와 같은 조립 순서 — 슬롯 1회 생성 → worldRuntime에 onCombatTick → 묶음에 bind.
+  // boot와 같은 조립 순서 — 슬롯 1회 생성 → worldRuntime에 onCombatTick·onCreatureRemoved → 묶음에 bind.
   const combatTickBinding = createCombatTickBinding()
   const healthPulseBinding = createHealthPulseBinding()
+  const creatureRemovedBinding = createCreatureRemovedBinding()
   const worldRuntime = createWorldRuntime(worldGraph, {
     now,
     templates: new Map(),
     events: [],
     onCombatTick: combatTickBinding.onCombatTick,
+    onCreatureRemoved: creatureRemovedBinding.onCreatureRemoved,
   })
 
   const liveRegistry = createLiveCharacterRegistry()
@@ -233,6 +241,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     onRoomLeft: worldRuntime.onRoomLeft,
     bindCombatTick: (handler) => combatTickBinding.bind(handler),
     bindHealthPulse: (handler) => healthPulseBinding.bind(handler),
+    bindCreatureRemoved: (handler) => creatureRemovedBinding.bind(handler),
     logger,
   }
   const wiring = createLiveWorldWiring(bundle, { sendToCharacter: send })
