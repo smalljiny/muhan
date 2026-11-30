@@ -2,10 +2,14 @@
  * roomFlags — 방 상태 플래그 비트 상수의 기준(mtype.h). room.flags는 8바이트(64비트) number[]라
  * `hasFlag`(door.ts)로 읽는다(hex-string F_ISSET 전용 hexFlags.ts와 구분).
  *
- * realm 4종(REARTH~RWATER)과 플레이어 위험방 4종(RPHARM~RPBEFU)을 여기서 단일 정의한다.
- * magic/offensiveSpell.ts(방 상성)와 combat/dot.ts(위험방 DoT)가 이 모듈을 import해 중복을 없앤다.
+ * 회복실(RHEALR)·realm 4종(REARTH~RWATER)·플레이어 위험방 4종(RPHARM~RPBEFU)을 여기서 단일 정의한다.
+ * magic/offensiveSpell.ts(방 상성)·combat/dot.ts·combat/healthPulse.ts(위험방 DoT·재생 주기)·
+ * progression/regen.ts(회복실 가산)가 이 모듈을 import해 중복을 없앤다.
  * moveGates.ts의 RNOKIL(11)·RSUVIV(36)·RONEPL(14)·RTWOPL(15)·RTHREE(16)와 비트 충돌 없음.
  */
+
+/** 회복실 방 — RHEALR bit 13(mtype.h). 재생 +100 가산(player.c:592-593)과 `LT_HEALS` interval /3 가속. */
+export const RHEALR = 13
 
 /** 땅 realm 방 — REARTH bit 19(mtype.h). EARTH 강화·WIND 약화(상성). */
 export const REARTH = 19

@@ -150,6 +150,11 @@ export function isDiseaseActive(character: Character, now: number): boolean {
   return isActive(character.statusEffects?.disease, now)
 }
 
+/** 오라클 `ill`(player.c:580) — poison 또는 disease가 활성인지. health-pulse 분기 판정 술어. */
+export function isIll(character: Character, now: number): boolean {
+  return isPoisonActive(character, now) || isDiseaseActive(character, now)
+}
+
 /** blind가 활성(만료 안 됨)인지. */
 export function isBlindActive(character: Character, now: number): boolean {
   return isActive(character.statusEffects?.blind, now)

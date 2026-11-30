@@ -16,6 +16,7 @@ import {
   isBlindActive,
   isSilenceActive,
   isFearActive,
+  isIll,
   projectStatusFlags,
   INDEFINITE_UNTIL,
 } from './statusEffects.js'
@@ -119,6 +120,15 @@ describe('is*Active 만료 판정', () => {
     expect(isDiseaseActive(c, 101)).toBe(false)
     expect(isBlindActive(c, 100)).toBe(true)
     expect(isBlindActive(c, 101)).toBe(false)
+  })
+})
+
+describe('isIll — poison·disease 활성 술어(player.c ill)', () => {
+  it('poison 또는 disease 중 하나라도 활성이면 true, 둘 다 없거나 만료면 false', () => {
+    expect(isIll(grantPoison(makeCharacter(), 100, 6), 100)).toBe(true)
+    expect(isIll(grantDisease(makeCharacter(), 100, 6), 100)).toBe(true)
+    expect(isIll(grantDisease(grantPoison(makeCharacter(), 100, 6), 100, 6), 101)).toBe(false)
+    expect(isIll(grantBlind(makeCharacter(), 100), 50)).toBe(false)
   })
 })
 

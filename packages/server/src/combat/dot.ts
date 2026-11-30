@@ -11,7 +11,13 @@ import { dice, type CombatRng } from './dice.js'
 import { hasFlag } from '../world/door.js'
 import { F_ISSET, PRFIRE, PBRWAT, PSSHLD, PRCOLD } from '../world/hexFlags.js'
 import { BARBARIAN, MAGE } from './constants.js'
-import { INDEFINITE_UNTIL, grantPoison, isPoisonActive, isDiseaseActive } from './statusEffects.js'
+import {
+  INDEFINITE_UNTIL,
+  grantPoison,
+  isPoisonActive,
+  isDiseaseActive,
+  isIll,
+} from './statusEffects.js'
 import {
   RPHARM,
   RPPOIS,
@@ -29,8 +35,8 @@ import {
  * 순수 함수로 계산한다.
  *
  * ## 책임 경계
- *   - 분기 판정·다음 `LT_HEALS` 주기·분기 A(재생, `regenVitals`)는 `combat/healthPulse.ts`의
- *     `resolveHealthPulse`가 담당한다. 이 resolver는 분기 B·C만 계산하고, 분기 A 입력은 변화 없이 돌려준다.
+ *   - 분기 디스패치 단일 출처는 resolveHealthPulse(`combat/healthPulse.ts`, 분기 A 재생·다음 `LT_HEALS`
+ *     주기 포함)다. resolvePlayerDot은 같은 술어(isIll)로 재평가하며 분기 A 입력은 방어적 무변경 반환한다.
  *   - pulse cadence(`t > ltime + interval` 도래 판정)와 쿨다운의 `nextAttackAt` 반영은
  *     `ws/healthPulseWiring.ts`가 담당한다.
  *   - 저항 플래그는 `ctx.flags`(호출자가 `composeCharacterFlags`로 합성)로 주입받는다. `combat/`은
@@ -114,7 +120,7 @@ function isBareHarm(roomFlags: number[]): boolean {
   return !NON_BARE_HARM_BITS.some((bit) => hasFlag(roomFlags, bit))
 }
 
-/** 플레이어 DoT(분기 B·C)를 계산한다. 분기 A 입력은 그대로 돌려준다(입력 불변). */
+/** 플레이어 DoT(분기 B·C)를 계산한다(입력 불변). */
 export function resolvePlayerDot(
   character: Character,
   room: RoomNode,
@@ -125,7 +131,7 @@ export function resolvePlayerDot(
   const con = bonusOf(character.stats[StatIndex.constitution])
   const poisoned = isPoisonActive(character, now)
   const diseased = isDiseaseActive(character, now)
-  const ill = poisoned || diseased
+  const ill = isIll(character, now)
   const harm = hasFlag(roomFlags, RPHARM)
 
   if (!harm && !ill) return { character, died: false, attackCooldownSec: null }

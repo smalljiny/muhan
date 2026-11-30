@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
 import { resolveHpMax, resolveMpMax, type Character } from 'shared'
 import { setFlag } from '../world/door.js'
-import { regenVitals, createRegenSlot, RHEALR, BARBARIAN, MAGE } from './regen.js'
+import { regenVitals, createRegenSlot, BARBARIAN, MAGE } from './regen.js'
+import { RHEALR } from '../world/roomFlags.js'
 
 /**
  * HP/MP 재생 슬롯 테스트 — 원본 player.c:588-604 이식.

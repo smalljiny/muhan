@@ -1,5 +1,6 @@
 import { resolveHpMax, resolveMpMax, clampVital, bonusOf, StatIndex, type Character } from 'shared'
 import { hasFlag } from '../world/door.js'
+import { RHEALR } from '../world/roomFlags.js'
 import type { WorldTickSlot } from '../world/worldClock.js'
 
 /**
@@ -39,9 +40,6 @@ import type { WorldTickSlot } from '../world/worldClock.js'
  * 스냅샷을 evict해 오히려 durability를 깬다. 정답은 field-ownership/versioning 병합 계약(X1/X2/X3와
  * 함께 연결 토픽 담당)이다. seam이 미연결인 현재는 도달 불가하다.
  */
-
-/** RHEALR(회복실) 방 플래그 비트(mtype.h). +100 재생 가산 트리거. */
-export const RHEALR = 13
 
 /** BARBARIAN(권법가) class 인덱스(mtype.h:92-105). HP 재생에 +2 보너스. */
 export const BARBARIAN = 2
