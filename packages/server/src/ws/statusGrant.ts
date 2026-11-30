@@ -15,7 +15,8 @@ import { refreshCombatState, type RefreshCombatStateDeps } from './refreshCombat
  *   `interval`은 0이다 — DoT 주기는 health-pulse가 오라클 공식으로 매번 계산한다.
  * - 그 라운드에 사망한 표적은 건너뛴다(D13). 사망 seam이 부활·해제를 끝냈으므로 부여하면 부활한 플레이어가
  *   다시 독에 걸린다. 시전 행동·마커 없음도 아무것도 하지 않는다.
- * - 재부여는 멱등이다(같은 값을 다시 세팅).
+ * - 재부여는 생략한다. 이미 무기한으로 걸린 마커는 다시 세팅하지 않고, 새로 걸 마커가 하나도 없으면 재조립·
+ *   등록·마킹을 하지 않는다(`dot.ts` `hasIndefinitePoison`과 대칭).
  * - 부여한 문서로 `refreshCombatState`가 전투상태를 재조립한다(flags 재합성 + carry 보존) — 다음
  *   라운드부터 PBLIND 명중 페널티 등이 걸린다.
  * - 재조립 상태의 hp·mp를 `applyVitals`로 얹은 문서 **하나**를 라이브 레지스트리에 등록하고 같은 문서로
@@ -33,12 +34,27 @@ export interface StatusGrantDeps extends RefreshCombatStateDeps {
   readonly markCharacterDirty: MarkCharacterDirty
 }
 
-/** 마커별 무기한 부여를 적용한 새 문서. 입력을 변형하지 않는다. */
+/** 이미 무기한으로 걸린 상태인가(재부여 생략 판정). */
+function isIndefinite(entry: { readonly until: number } | undefined): boolean {
+  return entry?.until === INDEFINITE_UNTIL
+}
+
+/**
+ * 마커별 무기한 부여를 적용한 새 문서. 입력을 변형하지 않는다. 이미 무기한인 마커는 건너뛰므로, 새로 건
+ * 마커가 없으면 입력과 같은 참조를 반환한다(호출자의 무변경 판정).
+ */
 function applyMarkers(character: Character, special: SpecialAttackResult): Character {
+  const effects = character.statusEffects
   let next = character
-  if (special.poison) next = grantPoison(next, INDEFINITE_UNTIL, 0)
-  if (special.disease) next = grantDisease(next, INDEFINITE_UNTIL, 0)
-  if (special.blind) next = grantBlind(next, INDEFINITE_UNTIL)
+  if (special.poison && !isIndefinite(effects?.poison)) {
+    next = grantPoison(next, INDEFINITE_UNTIL, 0)
+  }
+  if (special.disease && !isIndefinite(effects?.disease)) {
+    next = grantDisease(next, INDEFINITE_UNTIL, 0)
+  }
+  if (special.blind && !isIndefinite(effects?.blind)) {
+    next = grantBlind(next, INDEFINITE_UNTIL)
+  }
   return next
 }
 
@@ -59,7 +75,9 @@ export function createStatusGrant(deps: StatusGrantDeps): (report: CombatRoundRe
     if (special === null) return
     const live = deps.liveRegistry.get(report.targetId)
     if (live === undefined) return
-    const granted = { ...live, character: applyMarkers(live.character, special) }
+    const marked = applyMarkers(live.character, special)
+    if (marked === live.character) return
+    const granted = { ...live, character: marked }
     const state = refreshCombatState(deps, granted, deps.now())
     const persisted =
       state === undefined ? granted.character : applyVitals(granted.character, state)

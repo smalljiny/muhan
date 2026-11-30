@@ -149,6 +149,14 @@ function fullPlayer(id = P): Character {
   return { ...base, hpCurrent: resolveHpMax(base), mpCurrent: resolveMpMax(base) }
 }
 
+/**
+ * 빈사·빈마 — 분기 A 재생이 매 pulse hp·mp를 바꿔 등록·영속 마킹이 일어난다. 무변경 pulse는 마킹을
+ * 생략하므로, pulse 실행 여부를 마킹 횟수로 관측하는 테스트는 이 픽스처를 쓴다.
+ */
+function woundedPlayer(id = P): Character {
+  return { ...makeCharacter({ _id: id, currentRoom: PULSE_ROOM }), hpCurrent: 1, mpCurrent: 0 }
+}
+
 describe('createHealthPulseHandler', () => {
   afterEach(() => {
     vi.clearAllMocks()
@@ -156,7 +164,7 @@ describe('createHealthPulseHandler', () => {
 
   it('첫 pulse는 입장 tick+5에는 실행되지 않고 +6에 실행된다(OQ1 초안)', () => {
     const h = setup()
-    h.enter(fullPlayer())
+    h.enter(woundedPlayer())
 
     h.runAt(ENTER)
     h.runAt(ENTER + INITIAL_HEAL_INTERVAL_SEC)
@@ -168,8 +176,8 @@ describe('createHealthPulseHandler', () => {
 
   it('다음 pulse는 결과 intervalSec 기준이고, 처리기 호출마다 now를 1회만 읽는다', () => {
     const h = setup()
-    h.enter(fullPlayer())
-    h.enter(fullPlayer(Q))
+    h.enter(woundedPlayer())
+    h.enter(woundedPlayer(Q))
 
     h.runAt(ENTER)
     expect(h.deps.now).toHaveBeenCalledTimes(1)
@@ -202,25 +210,27 @@ describe('createHealthPulseHandler', () => {
     expect(h.sent).toEqual([{ to: P, event: characterStatsEvent(doc) }])
   })
 
-  it('hp·mp가 바뀌지 않으면(풀피 분기 A) stats는 0건이지만 영속 마킹은 1건이다', () => {
+  it('hp·mp·statusEffects가 바뀌지 않으면(풀피 분기 A) stats·등록·영속 마킹이 모두 0건이다', () => {
     const h = setup()
     h.enter(fullPlayer())
-
     h.runAt(ENTER)
+    const before = h.liveDoc(P)
+
     h.runAt(FIRST_DUE)
 
     expect(h.sent).toEqual([])
-    expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
+    expect(h.liveDoc(P)).toBe(before)
   })
 
   it('레지스트리에서 빠진 플레이어의 스케줄을 지우고, 재진입하면 그 tick부터 다시 초기화한다', () => {
     const h = setup()
-    h.enter(fullPlayer())
+    h.enter(woundedPlayer())
     h.runAt(ENTER)
 
     h.liveRegistry.remove(P)
     h.runAt(ENTER + 1)
-    h.enter(fullPlayer())
+    h.enter(woundedPlayer())
     h.runAt(ENTER + 2)
     // 옛 스케줄이 남았다면 FIRST_DUE에 실행됐을 것이다 — 재진입 tick(ENTER+2)으로 재초기화돼 미실행.
     h.runAt(FIRST_DUE)

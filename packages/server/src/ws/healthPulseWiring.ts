@@ -167,12 +167,20 @@ function handleDeath(
   isolate(ctx, id, 'stats', () => deps.sendToCharacter(id, characterStatsEvent(revived.character)))
 }
 
-/** (6) 최신 라이브 문서에 hp·mp를 되써 등록·마킹하고, 바뀌었을 때만 stats를 보낸다. */
+/**
+ * (6) 최신 라이브 문서에 hp·mp를 되써 등록·마킹하고, 바뀌었을 때만 stats를 보낸다.
+ *
+ * 등록·마킹은 pulse 전 라이브 문서(`stored`)와 비교해 hp·mp·statusEffects 중 하나라도 바뀌었을 때만 한다.
+ * 풀피 분기 A처럼 아무것도 바뀌지 않은 pulse가 매 주기 전체 문서를 `$set`하면 쓰기가 늘고, out-of-band
+ * DB write(`progression/regen.ts` 헤더)를 되돌릴 창이 상시로 열린다. stats는 입력(`before`, 전투상태 hp·mp)
+ * 대비 변화로 판정한다.
+ */
 function writeBackSurvivor(
   ctx: PulseContext,
   id: string,
   state: PlayerCombatState,
   before: Character,
+  stored: Character,
 ): void {
   const { deps } = ctx
   const live = deps.liveRegistry.get(id)
@@ -181,8 +189,14 @@ function writeBackSurvivor(
     return
   }
   const character = applyVitals(live.character, state)
-  deps.liveRegistry.register({ ...live, character })
-  deps.markCharacterDirty(id, character)
+  const changed =
+    character.hpCurrent !== stored.hpCurrent ||
+    character.mpCurrent !== stored.mpCurrent ||
+    character.statusEffects !== stored.statusEffects
+  if (changed) {
+    deps.liveRegistry.register({ ...live, character })
+    deps.markCharacterDirty(id, character)
+  }
   if (character.hpCurrent !== before.hpCurrent || character.mpCurrent !== before.mpCurrent) {
     deps.sendToCharacter(id, characterStatsEvent(character))
   }
@@ -229,7 +243,7 @@ function pulsePlayer(ctx: PulseContext, id: string): void {
   ctx.schedules.set(id, { lastAt: now, interval: result.intervalSec })
 
   if (result.died) handleDeath(ctx, id, state, room)
-  else writeBackSurvivor(ctx, id, state, input)
+  else writeBackSurvivor(ctx, id, state, input, live.character)
 }
 
 /** health-pulse 처리기를 만든다. 반환 함수는 `HealthPulseBinding.bind`에 꽂으며 던지지 않는다. */

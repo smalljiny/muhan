@@ -140,14 +140,25 @@ describe('createStatusGrant', () => {
     expect(h.deps.markCharacterDirty.mock.calls[0]?.[1]).toBe(liveDoc(h))
   })
 
-  it('이미 걸린 상태의 재부여는 멱등이다(같은 값)', () => {
+  it('이미 무기한으로 걸린 마커만 오면 재조립·등록·마킹을 하지 않는다', () => {
     const h = setup(grantPoison(makeCharacter({ _id: T }), INDEFINITE_UNTIL, 0))
-    const before = liveDoc(h).statusEffects
+    const before = liveDoc(h)
 
     h.grant(makeReport({ incoming: meleeHit({ poison: true }) }))
 
-    expect(liveDoc(h).statusEffects).toEqual(before)
-    // 값은 같아도 재조립·마킹은 부여 1건당 1회씩 그대로 일어난다.
+    expect(liveDoc(h)).toBe(before)
+    h.expectUntouched()
+  })
+
+  it('이미 걸린 마커는 건너뛰고 새 마커만 부여한다', () => {
+    const h = setup(grantPoison(makeCharacter({ _id: T }), INDEFINITE_UNTIL, 0))
+
+    h.grant(makeReport({ incoming: meleeHit({ poison: true, blind: true }) }))
+
+    expect(liveDoc(h).statusEffects).toEqual({
+      poison: { until: INDEFINITE_UNTIL, interval: 0 },
+      blind: { until: INDEFINITE_UNTIL },
+    })
     expect(h.stateRegister).toHaveBeenCalledTimes(1)
     expect(h.deps.markCharacterDirty).toHaveBeenCalledTimes(1)
   })
