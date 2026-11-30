@@ -89,20 +89,35 @@ import { isolateCall, safeLogError, type SafeLogError } from './presenceBroadcas
  * 줍기 명령이 연결되는 시점에 이 지점에서 투입한다.
  *
  * ## firePlayerDeath는 상태만 바꾼다 (스펙 §3.5)
- * 몬스터 반격·시전으로 플레이어 HP가 1 미만이 되면 이 seam이 다음 순서로 상태를 바꾼다:
+ * 몬스터 반격·시전으로 플레이어 HP가 1 미만이 되면 이 seam이 상태를 바꾼다. 몬스터 사망과 같이 준비·확정을
+ * 나누고 외부 호출을 격리해, 끝나면 점유·라이브 문서 `currentRoom`·전투 레지스트리 hp·mp·flags가 모두
+ * "부활 방, 풀회복"을 가리킨다(I4). 선행 조건 실패로 아무것도 바꾸지 않은 경우만 예외다.
+ *
+ * **준비** — 상태를 바꾸지 않는다:
  *   0. 부활 방을 `resolveRoom`으로 **먼저** 조회한다. 부팅이 존재를 확인하므로(D9) 실패는 조립
- *      오류다 — `logger.error`만 남기고 아무것도 바꾸지 않는다. 문서의 방 번호와 점유가 갈라지지 않게
+ *      오류다 — 로그만 남기고 아무것도 바꾸지 않는다. 문서의 방 번호와 점유가 갈라지지 않게
  *      하려는 선행 조건이다. 라이브 엔트리가 없을 때도 같은 이유로 로그만 남긴다.
- *   1. 방 안 모든 몬스터의 `enemies`에서 사망자를 뺀다(오라클 `del_enm_crt`). 원장은 그대로 둔다.
- *   2. 라이브 문서에 `applyPlayerDeath`(경험치 손실·부활 방·hp/mp 풀회복·독/질병 해제)를 적용한다.
- *   3. 출발 방과 부활 방이 다르면 점유를 옮기고 `onRoomLeft`·`onRoomEntered` 훅을 부른다.
- *   4. 풀회복 값으로 **새** 전투상태 객체를 등록한다. 인자 `dead`는 바꾸지 않는다 — 이번 라운드
+ *   0'. 라이브 문서에 `applyPlayerDeath`(경험치 손실·부활 방·hp/mp 풀회복·독/질병 해제)를 적용한 부활
+ *      문서와, 풀회복 값을 실은 **새** 전투상태 객체를 만든다. 인자 `dead`는 바꾸지 않는다 — 이번 라운드
  *      보고서의 시전 피해 산출(D5)과 반격 자격 판정이 옛 값을 계속 봐야 한다.
  *      새 전투상태의 `flags`는 부활 문서로 `composeCharacterFlags`를 다시 합성한다(D15). `dead.flags`를
- *      그대로 복사하면 (2)에서 해제한 독·질병의 PPOISN·PDISEA 비트가 남아, 전투상태 flags를 읽는
+ *      그대로 복사하면 해제한 독·질병의 PPOISN·PDISEA 비트가 남아, 전투상태 flags를 읽는
  *      소비처(명중 판정 등)가 부활한 플레이어를 여전히 독·질병 상태로 본다. 실명(PBLIND)은 부활 문서에
  *      남아 있으므로 그대로 선다.
- *   5. 라이브 레지스트리에 재등록하고 `markCharacterDirty`를 1회 부른다.
+ *
+ * **확정** — 대입은 그대로, 외부 호출 세 개(`onRoomLeft`·`onRoomEntered`·`markCharacterDirty`)는 각각
+ * 격리한다. 하나가 던져도 뒤의 대입과 호출이 실행된다:
+ *   1. 방 안 모든 몬스터의 `enemies`에서 사망자를 뺀다(오라클 `del_enm_crt`). 원장은 그대로 둔다.
+ *   2. 출발 방과 부활 방이 다르면 출발 방 점유 제거 → `onRoomLeft`(격리) → 부활 방 점유 추가 →
+ *      `onRoomEntered`(격리). `tryMove` 5b~5d와 같은 순서다. 훅이 던지면 그 훅이 맡은 방 활성화 상태는
+ *      실제 점유와 어긋난 채 남을 수 있다 — 불변식 밖이며 다음 입·퇴장 훅이 다시 맞춘다(D2).
+ *   3. 새 전투상태를 전투 레지스트리에 등록한다.
+ *   4. 라이브 레지스트리에 재등록하고 `markCharacterDirty`(격리)를 1회 부른다. 마킹이 던져도 라이브 상태는
+ *      확정된 값으로 둔다 — 같은 캐릭터의 다음 마킹이 최신 스냅샷을 다시 올린다(D3).
+ *
+ * 레지스트리 등록(3·4)을 훅보다 앞으로 옮기지 않는다 — 훅은 지금처럼 사망 전 라이브 문서·전투상태를 본다.
+ * 격리해서 삼킨 예외와 선행 조건 실패는 `safeLogError`로 로그 1건을 남긴다. 격리 로그 context는
+ * `{ err, step, characterId, roomId }`(사망한 방)이고 몬스터 id는 싣지 않는다(I5).
  *
  * ## 전송하지 않는다 (D10)
  * 이 seam은 어떤 이벤트도 보내지 않는다 — deps에 전송 함수 자체가 없다. 시전 치사는 라운드 도중에
@@ -168,7 +183,11 @@ export function assembleDeathSeams(deps: DeathSeamDeps): DeathSeams {
 
   return {
     fireCreatureDeath(dead, room, now) {
-      const site: StepSite = { creatureInstanceId: dead.instanceId, roomId: room.roomId }
+      const site: CreatureStepSite = {
+        seam: 'fireCreatureDeath',
+        creatureInstanceId: dead.instanceId,
+        roomId: room.roomId,
+      }
       try {
         // 준비 — (1) 이 몬스터에 스코핑된 원장으로 보상을 계산하고 적립 문서를 미리 만든다.
         //   deps 슬롯이 빈 인터페이스라 `{}`를 넘긴다. drops는 소비하지 않는다(D8 — 파일 상단 참조).
@@ -201,34 +220,52 @@ export function assembleDeathSeams(deps: DeathSeamDeps): DeathSeams {
     },
 
     firePlayerDeath(dead, room, now) {
-      firePlayerDeathImpl(deps, dead, room, now)
+      firePlayerDeathImpl(deps, logError, dead, room, now)
     },
   }
 }
 
-/** 격리 로그에 싣는 사망 지점 식별자(I5) — 단계 이름·예외와 함께 한 건으로 남는다. */
-interface StepSite {
-  readonly creatureInstanceId: string
-  readonly roomId: number
-  readonly characterId?: string
+/** seam별로 격리하는 단계 이름(I5 로그의 `step`) — 파일 상단 각 절의 격리 대상 목록과 같다. */
+interface DeathSteps {
+  readonly fireCreatureDeath:
+    'register' | 'markCharacterDirty' | 'onCreatureDeathAwards' | 'onCreatureDeath'
+  readonly firePlayerDeath: 'onRoomLeft' | 'onRoomEntered' | 'markCharacterDirty'
 }
 
 /**
- * 몬스터 사망 seam 확정 단계의 외부 호출 하나를 격리한다(스펙 §3.2-3). 던지면 `{ err, step, ...site }`
+ * 격리 로그에 싣는 사망 지점(I5) — 어느 seam인지와 식별자. `seam`은 메시지 접두사로만 쓰고, 나머지
+ * 필드가 단계 이름·예외와 함께 로그 context 한 건으로 남는다. 몬스터 사망은 `creatureInstanceId`(기여자
+ * 단위 단계면 `characterId`도), 플레이어 사망은 `characterId`만 싣는다. `roomId`는 사망한 방이다.
+ */
+type StepSite =
+  | {
+      readonly seam: 'fireCreatureDeath'
+      readonly creatureInstanceId: string
+      readonly roomId: number
+      readonly characterId?: string
+    }
+  | { readonly seam: 'firePlayerDeath'; readonly characterId: string; readonly roomId: number }
+
+type CreatureStepSite = Extract<StepSite, { readonly seam: 'fireCreatureDeath' }>
+type PlayerStepSite = Extract<StepSite, { readonly seam: 'firePlayerDeath' }>
+
+/**
+ * 사망 seam 확정 단계의 외부 호출 하나를 격리한다(스펙 §3.2-3). 던지면 `{ err, step, ...식별자 }`
  * 로그 1건을 남기고 삼켜 다음 단계가 계속 실행되게 한다(I5). 격리 자체는 공용 `isolateCall`이 한다.
  *
  * @returns `work`가 끝까지 실행됐으면 `true`, 던져서 삼켰으면 `false`.
  */
-function isolateStep(
+function isolateStep<S extends StepSite>(
   logError: SafeLogError,
-  site: StepSite,
-  step: string,
+  site: S,
+  step: DeathSteps[S['seam']],
   work: () => void,
 ): boolean {
+  const { seam, ...fields } = site
   return isolateCall(
     logError,
-    { step, ...site },
-    `fireCreatureDeath: 단계 실패(${step}) — 나머지 단계를 계속한다`,
+    { step, ...fields },
+    `${seam}: 단계 실패(${step}) — 나머지 단계를 계속한다`,
     work,
   )
 }
@@ -278,12 +315,12 @@ function prepareCredits(
 function commitCredits(
   deps: DeathSeamDeps,
   logError: SafeLogError,
-  site: StepSite,
+  site: CreatureStepSite,
   credits: readonly PreparedCredit[],
 ): readonly string[] {
   const awardedPlayerIds: string[] = []
   for (const { playerId: characterId, merged } of credits) {
-    const playerSite: StepSite = { ...site, characterId }
+    const playerSite: CreatureStepSite = { ...site, characterId }
     if (!isolateStep(logError, playerSite, 'register', () => deps.liveRegistry.register(merged))) {
       continue
     }
@@ -295,75 +332,111 @@ function commitCredits(
   return awardedPlayerIds
 }
 
-/** 플레이어 사망 seam 본체 — 단계 번호는 파일 상단 "firePlayerDeath는 상태만 바꾼다"와 같다. */
+/**
+ * 플레이어 사망 seam 본체 — 단계 번호는 파일 상단 "firePlayerDeath는 상태만 바꾼다"와 같다.
+ *
+ * 준비(`preparePlayerRevival`)를 상태 변경 전에 끝내고, 확정((1)~(4))에서는 외부 호출
+ * (`onRoomLeft`·`onRoomEntered`·`markCharacterDirty`)만 격리해 뒤의 대입이 반드시 실행되게 한다(I4·I5).
+ */
 function firePlayerDeathImpl(
   deps: DeathSeamDeps,
+  logError: SafeLogError,
   dead: PlayerCombatState,
   room: RoomNode,
   now: number,
 ): void {
-  const { playerDeathDeps } = deps
-  const reviveRoomId = playerDeathDeps.reviveRoom ?? DEFAULT_REVIVE_ROOM
+  const prepared = preparePlayerRevival(deps, logError, dead, room, now)
+  if (prepared === undefined) return
+  const { reviveRoom, revived, revivedCombat } = prepared
+  const characterId = dead.characterId
+  const site: PlayerStepSite = { seam: 'firePlayerDeath', characterId, roomId: room.roomId }
+
+  // 확정 (1) 방 안 몬스터 적 목록에서 사망자를 뺀다(del_enm_crt).
+  room.creatures.forEach((creature) => removeEnemy(creature, characterId))
+
+  // 확정 (2) 점유 이동 — 같은 방이면 아무것도 하지 않는다. 훅은 격리한다.
+  if (room.roomId !== reviveRoom.roomId) {
+    movePlayerToReviveRoom(deps.playerDeathDeps, logError, site, room, reviveRoom)
+  }
+
+  // 확정 (3)·(4) 레지스트리 등록은 훅 뒤다 — 훅이 보는 상태(사망 전 문서)를 바꾸지 않는다(§3.2).
+  //   applyPlayerDeath가 최대치로 풀회복했으므로 applyVitals 클램프가 필요 없다.
+  deps.playerDeathDeps.combatRegistry.register(revivedCombat)
+  deps.liveRegistry.register(revived)
+  isolateStep(logError, site, 'markCharacterDirty', () =>
+    deps.markCharacterDirty(revived.character._id, revived.character),
+  )
+}
+
+/** 준비 단계가 만든 부활 확정 재료 — 확정 단계는 이것만 대입·호출한다. */
+interface PreparedRevival {
+  readonly reviveRoom: RoomNode
+  /** 부활 문서를 실은 라이브 엔트리(등록할 그대로). */
+  readonly revived: LiveCharacter
+  readonly revivedCombat: PlayerCombatState
+}
+
+/**
+ * 준비 — 상태를 바꾸지 않는다. (0) 선행 조건(부활 방·라이브 엔트리)이 실패하면 로그 1건을 남기고
+ * `undefined`를 돌려준다(아무것도 바꾸지 않는다). 성공하면 경험치 손실·부활 방·풀회복을 적용한 부활
+ * 문서와 새 전투상태를 만든다. 인자 dead는 바꾸지 않는다(D5·반격 자격 판정이 옛 값을 본다). flags는
+ * 부활 문서로 다시 합성해 해제된 독·질병 비트를 내린다(D15).
+ */
+function preparePlayerRevival(
+  deps: DeathSeamDeps,
+  logError: SafeLogError,
+  dead: PlayerCombatState,
+  room: RoomNode,
+  now: number,
+): PreparedRevival | undefined {
+  const reviveRoomId = deps.playerDeathDeps.reviveRoom ?? DEFAULT_REVIVE_ROOM
   const characterId = dead.characterId
 
-  // (0) 선행 조건 — 부활 방과 라이브 엔트리를 상태 변경 전에 확인한다. 실패하면 아무것도 바꾸지 않는다.
-  const reviveRoom = playerDeathDeps.resolveRoom(reviveRoomId)
+  const reviveRoom = deps.playerDeathDeps.resolveRoom(reviveRoomId)
   if (reviveRoom === undefined) {
-    deps.logger.error(
+    logError(
       { characterId, roomId: room.roomId, reviveRoomId, now },
       'firePlayerDeath: 부활 방을 찾을 수 없다(조립 오류)',
     )
-    return
+    return undefined
   }
   const live = deps.liveRegistry.get(characterId)
   if (live === undefined) {
-    deps.logger.error(
+    logError(
       { characterId, roomId: room.roomId, now },
       'firePlayerDeath: 사망자의 라이브 엔트리가 없다(조립 오류)',
     )
-    return
+    return undefined
   }
 
-  // (1) 방 안 몬스터 적 목록에서 사망자를 뺀다(del_enm_crt).
-  room.creatures.forEach((creature) => removeEnemy(creature, characterId))
-
-  // (2) 경험치 손실·부활 방·풀회복.
   const character = applyPlayerDeath(live.character, { reviveRoom: reviveRoomId })
-
-  // (3) 점유 이동 — 같은 방이면 아무것도 하지 않는다.
-  if (room.roomId !== reviveRoom.roomId) {
-    movePlayerToReviveRoom(playerDeathDeps, room, reviveRoom, characterId)
-  }
-
-  // (4) 새 전투상태 — 인자 dead는 바꾸지 않는다(D5·반격 자격 판정이 옛 값을 본다).
-  //     flags는 부활 문서로 다시 합성해 해제된 독·질병 비트를 내린다(D15).
-  playerDeathDeps.combatRegistry.register({
+  const revivedCombat: PlayerCombatState = {
     ...dead,
     hpCurrent: character.hpCurrent,
     mpCurrent: character.mpCurrent,
     flags: composeCharacterFlags(character, now),
-  })
-
-  // (5) 라이브 재등록 + 영속 마킹. applyPlayerDeath가 최대치로 풀회복했으므로 applyVitals 클램프가 필요 없다.
-  deps.liveRegistry.register({ ...live, character })
-  deps.markCharacterDirty(character._id, character)
+  }
+  return { reviveRoom, revived: { ...live, character }, revivedCombat }
 }
 
 /**
- * 출발 방 점유 제거 → onRoomLeft → 부활 방 점유 추가 → onRoomEntered (점유 가변 carve-out).
+ * 출발 방 점유 제거 → onRoomLeft(격리) → 부활 방 점유 추가 → onRoomEntered(격리) (점유 가변 carve-out).
  *
  * `tryMove`(5b~5d)와 같은 순서·같은 actor 관례를 따른다 — actor는 이동 전 위치(출발 방)를 싣고, 점유
- * 제거가 `onRoomLeft`보다 먼저여야 빈 방 비활성화가 성립한다.
+ * 제거가 `onRoomLeft`보다 먼저여야 빈 방 비활성화가 성립한다. 훅이 던져도 점유 추가는 실행되므로 점유가
+ * 두 방에 걸치거나 어디에도 없는 상태로 남지 않는다(I4). 훅이 맡은 방 활성화 상태의 어긋남은 수용한다(D2).
  */
 function movePlayerToReviveRoom(
   playerDeathDeps: PlayerDeathDeps,
+  logError: SafeLogError,
+  site: PlayerStepSite,
   from: RoomNode,
   to: RoomNode,
-  characterId: string,
 ): void {
+  const { characterId } = site
   const actor: MoveActor = { characterId, currentRoomId: from.roomId }
   from.occupants.delete(characterId)
-  playerDeathDeps.onRoomLeft(from, actor)
+  isolateStep(logError, site, 'onRoomLeft', () => playerDeathDeps.onRoomLeft(from, actor))
   to.occupants.add(characterId)
-  playerDeathDeps.onRoomEntered(to, actor)
+  isolateStep(logError, site, 'onRoomEntered', () => playerDeathDeps.onRoomEntered(to, actor))
 }

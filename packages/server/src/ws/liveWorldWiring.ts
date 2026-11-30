@@ -547,7 +547,9 @@ interface CombatTickParts {
  * 나머지 방·몬스터(autonomic·전투) 전체를 건너뛰게 하고 WorldClock 슬롯 catch는 어느 몬스터인지 남기지
  * 않는다. 로깅 자체의 실패도 `safeLogError`가 삼킨다.
  *
- * 한계: 사망 seam 도중 throw하면 그 몬스터의 상태 변경이 반쯤 적용된 채 남을 수 있다(롤백 없음 — 이번 범위 밖).
+ * 사망 seam은 준비·확정 분리와 단계 격리로 I1~I5를 스스로 보장한다(`assembleDeathSeams.ts` 헤더) — 확정
+ * 단계의 외부 호출 예외는 seam 안에서 삼켜진다. 여기까지 올라오는 것은 준비 단계·대입의 예외뿐이고, 몬스터
+ * 사망이면 그때도 방 제거·원장 폐기는 끝나 있다.
  */
 function assembleAndBindCombatTick(bundle: LiveWorldWiringBundle, parts: CombatTickParts): void {
   const tick = createCombatTick({
