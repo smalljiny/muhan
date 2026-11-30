@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { createCreatureLedgers } from './creatureLedgers.js'
+import { createCreatureLedgers, forgetEnemy } from './creatureLedgers.js'
 import { accumulateDamage } from './enmity.js'
+import { makeCreature } from '../world/roomFixtures.testutil.js'
 
 /**
  * creatureLedgers 라우팅 계약 — 몬스터(defender) instanceId별 데미지 원장 분리.
@@ -94,11 +95,94 @@ describe('createCreatureLedgers', () => {
     })
   })
 
+  describe('forget — 항목 단위 제거(D8)', () => {
+    it('원장이 없는 id에 forget해도 원장을 만들지 않는다', () => {
+      const ledgers = createCreatureLedgers()
+
+      ledgers.forget('a', 'player-1')
+
+      expect(ledgers.has('a')).toBe(false)
+    })
+
+    it('항목 2개 중 1개를 지우면 다른 항목은 같은 원장 참조에 그대로 남는다', () => {
+      const ledgers = createCreatureLedgers()
+      const ledger = ledgers.for('a')
+      accumulateDamage(ledger, 'player-1', 10)
+      accumulateDamage(ledger, 'player-2', 4)
+
+      ledgers.forget('a', 'player-1')
+
+      expect(ledgers.has('a')).toBe(true)
+      expect(ledgers.for('a')).toBe(ledger)
+      expect(ledger.has('player-1')).toBe(false)
+      expect(ledger.get('player-2')).toBe(4)
+    })
+
+    it('마지막 항목을 지우면 원장을 라우터에서 지우고, 이후 for()는 새 빈 원장이다', () => {
+      const ledgers = createCreatureLedgers()
+      const before = ledgers.for('a')
+      accumulateDamage(before, 'player-1', 10)
+
+      ledgers.forget('a', 'player-1')
+
+      expect(ledgers.has('a')).toBe(false)
+      const after = ledgers.for('a')
+      expect(after).not.toBe(before)
+      expect(after.size).toBe(0)
+    })
+
+    it('원장에 없는 공격자를 forget하면 다른 항목과 원장이 그대로다', () => {
+      const ledgers = createCreatureLedgers()
+      accumulateDamage(ledgers.for('a'), 'player-2', 4)
+
+      ledgers.forget('a', 'player-1')
+
+      expect(ledgers.has('a')).toBe(true)
+      expect(ledgers.for('a').get('player-2')).toBe(4)
+    })
+
+    it('다른 몬스터의 원장은 건드리지 않는다', () => {
+      const ledgers = createCreatureLedgers()
+      accumulateDamage(ledgers.for('a'), 'player-1', 10)
+      accumulateDamage(ledgers.for('b'), 'player-1', 3)
+
+      ledgers.forget('a', 'player-1')
+
+      expect(ledgers.has('a')).toBe(false)
+      expect(ledgers.for('b').get('player-1')).toBe(3)
+    })
+  })
+
   it('팩토리 인스턴스끼리 상태를 공유하지 않는다(전역 싱글턴 미조회)', () => {
     const first = createCreatureLedgers()
     const second = createCreatureLedgers()
     accumulateDamage(first.for('a'), 'player-1', 10)
 
     expect(second.for('a').size).toBe(0)
+  })
+})
+
+describe('forgetEnemy — 적 항목과 원장 항목을 짝으로 지운다', () => {
+  it('대상 캐릭터만 enemies와 원장에서 함께 빠지고 다른 적은 남는다', () => {
+    const ledgers = createCreatureLedgers()
+    const creature = makeCreature('50:c0', '고정몹', { enemies: ['p1', 'p2'] })
+    accumulateDamage(ledgers.for('50:c0'), 'p1', 7)
+    accumulateDamage(ledgers.for('50:c0'), 'p2', 3)
+
+    forgetEnemy(ledgers, creature, 'p1')
+
+    expect(creature.enemies).toEqual(['p2'])
+    expect(ledgers.for('50:c0').has('p1')).toBe(false)
+    expect(ledgers.for('50:c0').get('p2')).toBe(3)
+  })
+
+  it('적이 아니던 몬스터에 불러도 enemies는 그대로이고 원장을 만들지 않는다', () => {
+    const ledgers = createCreatureLedgers()
+    const creature = makeCreature('50:c1', '고정몹', { enemies: ['p2'] })
+
+    forgetEnemy(ledgers, creature, 'p1')
+
+    expect(creature.enemies).toEqual(['p2'])
+    expect(ledgers.has('50:c1')).toBe(false)
   })
 })

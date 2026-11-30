@@ -1,10 +1,10 @@
-import type { RoomNode } from 'shared'
+import type { CreatureInstance, RoomNode } from 'shared'
 import { composeCharacterFlags } from '../character/flags.js'
 import type { CombatRegistry } from '../combat/combatRegistry.js'
-import type { CreatureLedgers } from '../combat/creatureLedgers.js'
+import { forgetEnemy, type CreatureLedgers } from '../combat/creatureLedgers.js'
 import type { ResolveContext } from '../combat/resolveAttack.js'
 import { distributeCreatureDeath, type DeathAward } from '../combat/deathDistribution.js'
-import { removeEnemy } from '../combat/enmity.js'
+import type { FirePlayerDeath } from '../combat/playerDeathSeam.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
 import { applyPlayerDeath, DEFAULT_REVIVE_ROOM } from '../progression/death.js'
 import type { MoveActor, TryMoveDeps } from '../world/tryMove.js'
@@ -107,7 +107,11 @@ import { isolateCall, safeLogError, type SafeLogError } from './presenceBroadcas
  *
  * **확정** — 대입은 그대로, 외부 호출 세 개(`onRoomLeft`·`onRoomEntered`·`markCharacterDirty`)는 각각
  * 격리한다. 하나가 던져도 뒤의 대입과 호출이 실행된다:
- *   1. 방 안 모든 몬스터의 `enemies`에서 사망자를 뺀다(오라클 `del_enm_crt`). 원장은 그대로 둔다.
+ *   1. 죽인 몬스터(`killer`)에서만, 원장과 짝으로 사망자 항목을 지운다 — `forgetEnemy`가 `enemies`와
+ *      원장 항목을 함께 지운다(오라클 `creature.c:400-413` `die()` → `del_enm_crt`, 스펙 D7).
+ *      같은 방의 다른 몬스터는 사망자를 계속 적으로 기억하고 누적 피해도 남는다 — 부활한 플레이어가 돌아오면
+ *      다시 공격하고, 그 몬스터를 잡으면 사망 전 피해가 보상에 들어간다(오라클 동작). `killer`가 없으면
+ *      (DoT 사망) 어느 몬스터에서도 지우지 않는다. 두 대입 모두 던지지 않으므로 격리하지 않는다.
  *   2. 출발 방과 부활 방이 다르면 출발 방 점유 제거 → `onRoomLeft`(격리) → 부활 방 점유 추가 →
  *      `onRoomEntered`(격리). `tryMove` 5b~5d와 같은 순서다. 훅이 던지면 그 훅이 맡은 방 활성화 상태는
  *      실제 점유와 어긋난 채 남을 수 있다 — 불변식 밖이며 다음 입·퇴장 훅이 다시 맞춘다(D2).
@@ -168,13 +172,19 @@ export interface PlayerDeathDeps extends Pick<TryMoveDeps, 'onRoomEntered' | 'on
 }
 
 /**
- * `ResolveContext`가 요구하는 사망 seam 쌍 — 시그니처를 다시 적지 않고 소비처에서 파생한다.
+ * 사망 seam 쌍 — 시그니처를 다시 적지 않고 단일 출처에서 가져온다. `fireCreatureDeath`는 소비처
+ * `ResolveContext`에서 파생하고, `firePlayerDeath`는 `killer`를 받는 4인자 단일 출처
+ * `combat/playerDeathSeam.ts`의 `FirePlayerDeath`를 쓴다(`CombatTickDeps.firePlayerDeath`와 같은 타입).
  *
- * 파생이 load-bearing이다. 시그니처를 복사해 두면 나중에 `ResolveContext`의 seam에 인자가 하나 붙어도
- * (예: killer) 이 조립기는 **타입 에러 없이 통과한다** — TypeScript가 인자 적은 함수를 인자 많은
- * 함수 타입에 할당하도록 허용하기 때문이다. 그러면 새 인자를 조용히 무시하는 사본이 남는다.
+ * 단일 출처가 load-bearing이다. 시그니처를 복사해 두면 나중에 출처의 seam에 인자가 하나 붙어도 이 조립기는
+ * **타입 에러 없이 통과한다** — TypeScript가 인자 적은 함수를 인자 많은 함수 타입에 할당하도록 허용하기
+ * 때문이다. 그러면 새 인자를 조용히 무시하는 사본이 남는다. `killer`가 선택 인자라 `FirePlayerDeath`는
+ * `ResolveContext['firePlayerDeath']`(3인자) 자리에 그대로 들어가므로, 공격 핸들러·health-pulse는 이 seam을
+ * 그대로 넘기고 `killer` 없이 부른다.
  */
-export type DeathSeams = Pick<ResolveContext, 'fireCreatureDeath' | 'firePlayerDeath'>
+export type DeathSeams = Pick<ResolveContext, 'fireCreatureDeath'> & {
+  readonly firePlayerDeath: FirePlayerDeath
+}
 
 /** 사망 seam 쌍을 조립한다. 반환 seam은 deps만 클로저로 쥐고 전역을 조회하지 않는다. */
 export function assembleDeathSeams(deps: DeathSeamDeps): DeathSeams {
@@ -219,8 +229,8 @@ export function assembleDeathSeams(deps: DeathSeamDeps): DeathSeams {
       }
     },
 
-    firePlayerDeath(dead, room, now) {
-      firePlayerDeathImpl(deps, logError, dead, room, now)
+    firePlayerDeath(dead, room, now, killer) {
+      firePlayerDeathImpl(deps, logError, dead, room, now, killer)
     },
   }
 }
@@ -344,6 +354,7 @@ function firePlayerDeathImpl(
   dead: PlayerCombatState,
   room: RoomNode,
   now: number,
+  killer: CreatureInstance | undefined,
 ): void {
   const prepared = preparePlayerRevival(deps, logError, dead, room, now)
   if (prepared === undefined) return
@@ -351,8 +362,11 @@ function firePlayerDeathImpl(
   const characterId = dead.characterId
   const site: PlayerStepSite = { seam: 'firePlayerDeath', characterId, roomId: room.roomId }
 
-  // 확정 (1) 방 안 몬스터 적 목록에서 사망자를 뺀다(del_enm_crt).
-  room.creatures.forEach((creature) => removeEnemy(creature, characterId))
+  // 확정 (1) 죽인 몬스터에서만 적 항목과 원장 항목을 짝으로 지운다(오라클 die() → del_enm_crt, D7).
+  //   DoT 사망(killer 없음)은 어느 몬스터에서도 지우지 않는다.
+  if (killer !== undefined) {
+    forgetEnemy(deps.ledgers, killer, characterId)
+  }
 
   // 확정 (2) 점유 이동 — 같은 방이면 아무것도 하지 않는다. 훅은 격리한다.
   if (room.roomId !== reviveRoom.roomId) {
