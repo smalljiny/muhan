@@ -37,6 +37,7 @@ import { createLiveSessionLifecycleAdapter } from './liveSessionLifecycleAdapter
 import { assembleDeathSeams, type DeathSeams } from './assembleDeathSeams.js'
 import { createTickAwardCollector, type TickAwardCollector } from './tickAwardCollector.js'
 import { createCombatRoundNotifier, type CombatRoundNotifierDeps } from './combatRoundNotifier.js'
+import { createStatusGrant } from './statusGrant.js'
 import type { AttackHandlerDeps } from './handlers/attack.js'
 import type { LiveWorldBinding } from './liveWorldBinding.js'
 import type { ChannelPort, ChannelDeliveryContext } from './channelPort.js'
@@ -465,6 +466,14 @@ export function createLiveWorldWiring(
       resolveCharacterName,
       presence,
       awardedPlayerIds: () => awardCollector.current(),
+      // 특수공격 상태 부여 — 같은 라이브·전투 레지스트리·템플릿·시계·영속 마킹 인스턴스를 싣는다(#3).
+      grantStatuses: createStatusGrant({
+        liveRegistry: bundle.liveRegistry,
+        combatRegistry,
+        objectTemplates: bundle.objectTemplates,
+        now: bundle.now,
+        markCharacterDirty,
+      }),
       logger: bundle.logger,
     },
   })
