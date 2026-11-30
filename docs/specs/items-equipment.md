@@ -19,6 +19,7 @@
 | `objectTemplate.ts` | `buildObjectTemplateIndex(raw)` → `ReadonlyMap<objnum, ObjectTemplate>`·`loadObjectTemplates(worldRoot?)` 부팅 seam |
 | `objectPairing.ts` | `pairObject`·`pairObjects` — 인스턴스↔템플릿 결합(`EquippedPair` 생성의 단일 출처) |
 | `carriedTargetResolver.ts` | `resolveCarriedObject` — 소지품 스코프 이름·서수 대상 해석(오라클 `find_obj` 2단 스캔) |
+| `inventoryIntegrity.ts` | `isSlotted`(착용 슬롯 유효성 조건의 단일 출처)·`diagnoseInventory` — 인벤토리의 데이터 정합 실패(템플릿 미해석, 착용인데 slot 무효)를 가려내는 순수 진단 |
 | `equipStats.ts` | `projectEquipStats` — 착용 객체 → `EffectiveStatContext` 기여 필드 compute-on-read 변환. **`findWieldedPair`** — 착용 WIELD 무기 선택의 단일 출처 |
 | `wear.ts` | `wearGate`(방어구)·`readyGate`(무기 장착)·`holdGate`(쥠) 다층 게이트 순수 함수 |
 | `enchant.ts` | `randEnchant(rng)` 확률 순수 함수(rng 주입) |
@@ -87,7 +88,7 @@ flags(hex string) 위에서 `world/hexFlags.js`의 `F_ISSET`으로 비트를 판
 
 인스턴스는 **런타임 가변값만**(`shotscur`·`slot`·`equipped`·`owner`) 담고 불변 스탯·이름·별칭은 템플릿이 소유한다. `pairObject`(단수)·`pairObjects`(복수)가 `objnum`으로 둘을 묶어 `EquippedPair`를 만드는 단일 출처이며, **템플릿 값을 인스턴스에 복사하지 않는다** — 복사하면 같은 값의 출처가 둘로 갈리고 템플릿 데이터가 바뀔 때 저장된 인스턴스가 조용히 stale이 된다. 두 함수 모두 입력의 동일 참조를 그대로 실어 새 쌍 객체만 만든다.
 
-미해석 정책이 둘로 갈린다: 단수형은 `undefined`를 돌려 호출자가 의미를 정하고, 복수형은 **조용히 드롭한다**. 따라서 복수형 경로에서 "템플릿 미해석"는 후보 없음과 구분되지 않는다. 착용 여부 필터는 여기서 하지 않는다 — 결합은 착용·미착용을 구분하지 않는 순수 조회이고 필터는 소비자 책임이다.
+미해석 정책이 둘로 갈린다: 단수형은 `undefined`를 돌려 호출자가 의미를 정하고, 복수형은 **조용히 드롭한다**. 따라서 복수형 경로에서 "템플릿 미해석"는 후보 없음과 구분되지 않는다. 이 드롭 자체는 조회마다 로그를 내지 않고, 세션 진입 시 진단이 한 번 경고로 남긴다(아래 "세션 진입 결합 진단"). 착용 여부 필터는 여기서 하지 않는다 — 결합은 착용·미착용을 구분하지 않는 순수 조회이고 필터는 소비자 책임이다.
 
 ### 소지품 대상 해석 (`carriedTargetResolver.ts`)
 
@@ -95,7 +96,13 @@ flags(hex string) 위에서 `world/hexFlags.js`의 `F_ISSET`으로 비트를 판
 
 서수 기준은 오라클과 divergence가 있다(인벤 순서 근거는 [`live-world-foundation.md`](live-world-foundation.md), 추적 [#142](https://github.com/smalljiny/muhan/issues/142)). 오라클 파서가 서수 미지정 시 `val[1]=1`을 넣으므로(`command1.c:505-580`) 와이어 스키마도 `ordinal`을 `min 1`로 강제한다 — `ordinal === 0` 갈래는 라이브 경로에서 도달 불가하지만 오라클 조건(`!obj_ptr || !val`)을 문자 그대로 이식해 단위 테스트가 그 동작을 고정한다.
 
-2단 스캔 자격은 `equipped === true`이면서 `0 <= slot < MAXWEAR`인 것으로 제한한다(오라클 루프가 그 밖의 번호에 도달할 수 없다). `equipped === true`인데 slot이 무효인 인스턴스는 1단에서도 빠져 **이름으로 지목 불가**가 되며, 이 드롭은 현재 무로그다([#143](https://github.com/smalljiny/muhan/issues/143)).
+2단 스캔 자격은 `equipped === true`이면서 `0 <= slot < MAXWEAR`인 것으로 제한한다(오라클 루프가 그 밖의 번호에 도달할 수 없다). `equipped === true`인데 slot이 무효인 인스턴스는 1단에서도 빠져 **이름으로 지목 불가**가 된다. 조회 동작은 그대로 두고, 세션 진입 시 진단이 경고로 남긴다(아래). 슬롯 유효성 조건 `isSlotted`는 `inventoryIntegrity.ts`에 있고 이 스캔과 진단이 같이 쓴다.
+
+### 세션 진입 결합 진단 (`inventoryIntegrity.ts`)
+
+`diagnoseInventory(instances, index)`는 인벤토리에서 두 종류의 데이터 정합 실패를 가려 `{ unresolved, invalidSlot }`으로 돌려주는 순수 함수다. `unresolved`는 템플릿 인덱스에 `objnum`이 없는 인스턴스, `invalidSlot`은 `equipped === true`인데 `slot`이 `null`이거나 `[0, MAXWEAR)` 밖인 인스턴스다. 두 목록은 독립 판정이고 입력 순서를 보존한다.
+
+호출 지점은 세션 **최초 입장** 하나다(`ws/liveWorldWiring.ts` 진입 래퍼의 `place` → `ws/inventoryIntegrityLog.ts`). 최초 입장 판정은 래퍼가 전투상태 carry에 쓰는 것과 같은 기준(등록된 전투상태 없음)이고, 진단 대상은 라이브 레지스트리에 실제로 등록된 엔트리의 인벤토리다. 종류별로 경고 로그 1건 `{ characterId, count, items: [{ _id, objnum, slot }] }`을 남기고, `items`는 앞 20개까지만 싣는다(초과분은 `count`로만 드러난다). 목록이 비면 로그가 없다. grace 안 재접속은 전투상태가 유지되므로 반복하지 않고, 축출·종결 뒤의 새 진입은 다시 남긴다. 진단이나 로그가 실패하면 `{ err, step: 'inventoryIntegrity', characterId }` error 로그 1건을 남기고 진입을 계속한다. 조회 경로(`pairObjects`의 드롭, 2단 스캔의 탈락)의 동작은 바꾸지 않으며, `objectSchema`의 slot 범위 검증도 추가하지 않았다 — 저장된 문서가 범위를 벗어나 있으면 로드 자체가 실패해 진입이 막히기 때문이다.
 
 ## 제약사항
 

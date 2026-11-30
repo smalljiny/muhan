@@ -23,8 +23,9 @@ E4 월드 상태 엔진의 세 번째 토픽이다. E4-1a(`runtime-foundation.md
 | `creatureFactory.ts` | 템플릿·embedded 데이터 → 라이브 인스턴스. `fromEmbedded`(방 내장 몬스터의 전체 필드), `fromTemplate`(몬스터 번호 조회). `creatureInstanceId(roomId, idx)` 결정적 ID 규약, `CreatureRng` gold 랜덤화 seam |
 | `activeSet.ts` | 점유 이벤트 기반 활성/비활성(`activate`/`deactivate`), 활성 방 조회(`activeRooms`) |
 | `nextAction.ts` | `cadenceSec(dexterity)`(민첩<20→3초, 그 외 2초), `scheduleNextAction`, `isDue` |
-| `creatureTick.ts` | `WorldTickSlot`(1s). 도래한 몬스터에 autonomic을 실행하고 `onCombatTick` seam을 호출. 몬스터마다 `isActive`를 확인해 tick 도중 비활성화된 방을 동결 |
+| `creatureTick.ts` | `WorldTickSlot`(1s). 도래한 몬스터에 autonomic을 실행하고 `onCombatTick` seam을 호출. wander-out으로 몬스터를 방에서 뺀 직후 `onCreatureRemoved` 훅(기본 no-op)을 부른다. 몬스터마다 `isActive`를 확인해 tick 도중 비활성화된 방을 동결 |
 | `combatTickBinding.ts` | 전투 tick 지연 바인딩 슬롯(`createCombatTickBinding`). `onCombatTick` 디스패치(바인딩 전 no-op)와 1회만 허용하는 `bind(handler)` |
+| `creatureRemovedBinding.ts` | 비사망 소멸 지연 바인딩 슬롯(`createCreatureRemovedBinding`). `onCreatureRemoved` 디스패치(바인딩 전 no-op)와 1회만 허용하는 `bind(handler)`. 계약은 `combatTickBinding.ts`와 같다 |
 | `autonomic.ts` | `runAutonomic` 순수 함수. 만료, 재생, scavenge, wander-out(A9 §3.1~3.5), `AutonomicRng` seam |
 | `spawn.ts` | perm 리스폰(`respawnPermCreatures`), `InstanceIdAllocator`(방별 monotonic idx), 스폰 템플릿 인덱스 로드 |
 | `randomSpawn.ts` | random 배회 슬롯(`intervalSec=20`), `SpawnRng` seam, `RPLWAN=23` |
@@ -127,7 +128,7 @@ perm은 스케줄러를 쓰지 않고 입장 시점에 lazy하게 재계산한�
   - invasion은 확률 게이트 없이 주기마다 무조건 `count`만큼 스폰한다. 그래서 기본 stub(항상 min)을 쓰면 고정된 방(8000·3601)에 결정적으로 누적된다. E4-2에는 전투 정리도, 해당 방 활성화도 없다.
   - 슬롯 자체는 조립되고 테스트된다. E8-2가 범위 분산 rng를 주입하면 바로 활성화된다.
 - **RNG seam 결정적 stub**: 스폰 확률(traffic), scavenge 15%, wander-out, gold 랜덤화는 주입 seam이다. E4-2 기본값은 결정적이다(동작하지 않거나 identity). `spawnRng`를 주입하지 않으면 random 슬롯은 아무것도 하지 않는다. 실제 확률과 시드 규약은 E8-2 RNG가 이 seam으로 주입한다.
-- **dormant 경계**: `onCombatTick`은 프로덕션 boot가 지연 바인딩 슬롯으로 전투 핸들러에 연결한다. 방 활성화·비활성화(entry/leave 훅)도 세션 진입·이동 경로가 연결한다. `onCreatureDeath`는 사망 seam이 호출한다. 몬스터 단위 예외는 wiring의 핸들러 래퍼가 격리한다(한 몬스터의 예외가 그 tick의 나머지를 건너뛰게 하지 않는다). 기본이 no-op인 주입 seam으로 남은 것은 broadcast이고, invasion 슬롯은 `invasionRng`가 주입될 때만 동작한다.
+- **dormant 경계**: `onCombatTick`은 프로덕션 boot가 지연 바인딩 슬롯으로 전투 핸들러에 연결한다. 방 활성화·비활성화(entry/leave 훅)도 세션 진입·이동 경로가 연결한다. `onCreatureDeath`는 사망 seam이 호출한다. 비사망 소멸 훅 `onCreatureRemoved`도 같은 방식의 지연 바인딩 슬롯(`creatureRemovedBinding.ts`)으로 연결돼, wander-out된 몬스터의 데미지 원장을 폐기한다([`combat.md`](combat.md)). 훅 예외는 바인딩된 핸들러가 스스로 삼키고 로그를 남긴다. 단, 프로덕션 boot는 creatureTick의 `rng`를 주입하지 않아(기본 `neverFireRng`) wander-out은 아직 일어나지 않는다. 몬스터 단위 예외는 wiring의 핸들러 래퍼가 격리한다(한 몬스터의 예외가 그 tick의 나머지를 건너뛰게 하지 않는다). 기본이 no-op인 주입 seam으로 남은 것은 broadcast이고, invasion 슬롯은 `invasionRng`가 주입될 때만 동작한다.
 - **전투·전술 판정 범위 밖**: 전투 실행, 어그로 타깃(piety 역가중), 특수공격(breath, 드레인, 상태이상, 아이템파괴), 주문 시전, HP<1 사망 판정은 E6이 맡는다. 사망 보상(경험치, gold 드롭, 인벤 드롭)은 E6/E8이 맡는다.
 - **명령·특수 디스패치 범위 밖**: 플레이어 WS 명령 연결, object/room `special` 디스패치, interactive talk는 명령 에픽/E5/E7이 맡는다.
 - **데드 스캐폴드 미구현**: 몬스터 도주(MFLEER)와 주기 발화(MSAYTLK)는 출시본(as-shipped)에서도 동작하지 않는 데드 코드다. 그래서 그대로 재현한다(구현하지 않음). 되살릴지는 별도 결정 게이트에서 정한다.
