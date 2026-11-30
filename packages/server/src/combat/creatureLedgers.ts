@@ -29,7 +29,7 @@ export interface CreatureLedgers {
   /**
    * 몬스터 원장에서 공격자 항목 하나를 지운다(오라클 `del_enm_crt`가 etag를 free하며 누적 피해도 함께
    * 사라지는 것에 대응). 원장이 없으면 아무것도 하지 않고 **새로 만들지 않는다** — `for()`를 경유하면 빈
-   * 원장이 캐시돼 누수가 된다. 항목을 지워 원장이 비면 라우터에서 그 원장도 지운다(D8). 적 목록
+   * 원장이 캐시돼 누수가 된다. 항목을 지워 원장이 비면 라우터에서 그 원장도 지운다(#197 D8). 적 목록
    * (`enemies`)은 건드리지 않는다 — 적 목록과 짝으로 지우는 호출자는 아래 `forgetEnemy`를 쓴다.
    *
    * ⚠ 빈 원장을 지워도 안전한 전제: `for()`로 얻은 원장 참조를 `forget` 이후까지 쥐고 누적하는 호출자가
@@ -75,7 +75,7 @@ export function createCreatureLedgers(): CreatureLedgers {
       ledgers.delete(instanceId)
     },
     forget(instanceId, attackerId) {
-      // get으로만 조회한다 — for()는 없으면 만들어 캐시하므로 "지우러 와서 남기는" 누수가 된다(D8).
+      // get으로만 조회한다 — for()는 없으면 만들어 캐시하므로 "지우러 와서 남기는" 누수가 된다(#197 D8).
       const ledger = ledgers.get(instanceId)
       if (ledger === undefined) return
       ledger.delete(attackerId)

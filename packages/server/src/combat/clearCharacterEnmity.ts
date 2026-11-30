@@ -2,13 +2,13 @@ import type { RoomNode } from 'shared'
 import { forgetEnemy, type CreatureLedgers } from './creatureLedgers.js'
 
 /**
- * clearCharacterEnmity.ts — 세션 종결 시 모든 방의 몬스터에서 캐릭터의 적 항목·원장 항목을 지운다(스펙 G2c·D6).
+ * clearCharacterEnmity.ts — 세션 종결 시 모든 방의 몬스터에서 캐릭터의 적 항목·원장 항목을 지운다(#197 스펙 G2c·D6).
  *
  * 오라클 `clear_enm_crt`(`update.c:204-219`)에 대응한다. 오라클은 접속 종료(`io.c:864-868` → `uninit_ply`)에서
  * 활성 몬스터(`first_active`)만 돌며 `del_enm_crt`로 적 항목을 지우고, 비활성 방의 몬스터는 다음에 활성화될 때
  * 지연 삭제(`update.c:337-341` — 첫 적이 접속 중이 아니면 `del_enm_crt`)로 정리한다.
  *
- * 포트는 지연 삭제를 이식하지 않고 종결 시점에 **전 방을 한 번** 돌아 같은 결과를 만든다(D6b). 지연 삭제를
+ * 포트는 지연 삭제를 이식하지 않고 종결 시점에 **전 방을 한 번** 돌아 같은 결과를 만든다(#197 D6b). 지연 삭제를
  * 옮기려면 combatTick 표적 선정에 접속 여부 조회와 `end_enm_crt`(표적 재배치)가 따라오는데, 표적 순서 변경은
  * 이 토픽의 범위 밖이다. 비용은 세션 종결마다 전 방 `creatures`를 1회 훑는 것이다.
  *

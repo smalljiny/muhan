@@ -2,7 +2,7 @@ import type { OnCreatureRemoved } from './creatureTick.js'
 
 /**
  * 비사망 소멸 지연 바인딩 슬롯 — world 레이어가 전투 레이어(combat 디렉토리)를 import하지 않고도
- * 나중에 조립된 핸들러(몬스터 원장 폐기)로 `onCreatureRemoved`를 위임하게 한다(스펙 §3.3·D5).
+ * 나중에 조립된 핸들러(몬스터 원장 폐기)로 `onCreatureRemoved`를 위임하게 한다(#197 스펙 §3.3·D5).
  *
  * ## 왜 슬롯인가
  * wander-out으로 방에서 빠진 몬스터의 데미지 원장은 전투 레이어의 공유 원장 라우터(`ledgers`)가 쥐고 있다.
@@ -27,7 +27,7 @@ import type { OnCreatureRemoved } from './creatureTick.js'
  * `onCreatureRemoved`는 바인딩 전후로 같은 함수 참조다. creatureTick은 생성 시점에 이 참조를 캡처하므로,
  * 참조가 바뀌면 바인딩이 반영되지 않는다.
  *
- * 예외 격리는 슬롯이 하지 않는다 — 바인딩된 핸들러가 스스로 삼키고 로그를 남긴다(스펙 §3.3 결정).
+ * 예외 격리는 슬롯이 하지 않는다 — 바인딩된 핸들러가 스스로 삼키고 로그를 남긴다(#197 스펙 §3.3 결정).
  */
 export interface CreatureRemovedBinding {
   /** creatureTick deps에 넘길 통지. 바인딩 전 no-op, 바인딩 후 핸들러에 그대로 위임한다. */

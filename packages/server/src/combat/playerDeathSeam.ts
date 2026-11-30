@@ -2,11 +2,11 @@ import type { CreatureInstance, RoomNode } from 'shared'
 import type { PlayerCombatState } from './playerState.js'
 
 /**
- * playerDeathSeam — 플레이어 사망 seam의 4인자 시그니처 단일 출처(스펙 §3.4, D7b).
+ * playerDeathSeam — 플레이어 사망 seam의 4인자 시그니처 단일 출처(#197 스펙 §3.4·D7b).
  *
  * `killer`는 플레이어를 죽인 몬스터다. 사망 seam은 `killer`가 있으면 **그 몬스터 하나**의 적 목록과 원장에서만
  * 사망자 항목을 짝으로 지우고(오라클 `creature.c:400-413` `die()` → `del_enm_crt`), 없으면(DoT 사망) 어느
- * 몬스터에서도 지우지 않는다(D7).
+ * 몬스터에서도 지우지 않는다(#197 D7).
  *
  * 이 타입을 쓰는 곳은 둘이다: `CombatTickDeps.firePlayerDeath`(tick의 라운드 클로저가 이번 라운드 몬스터를
  * `killer`로 넘긴다)와 `DeathSeams.firePlayerDeath`(`ws/assembleDeathSeams.ts`가 구현한다). 시그니처를 두 곳에

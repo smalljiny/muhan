@@ -30,14 +30,14 @@ import { isolateCall, safeLogError, type SafeLogError } from './presenceBroadcas
  *   4. `ledgers.discard(dead.instanceId)`로 원장을 버린다.
  *
  * ## 준비·확정 분리와 단계 격리 — 어느 단계가 던져도 I1·I2·I3·I5가 성립한다
- * 위 순서를 바꾸지 않고, 순서를 재배열하는 대신 **격리로 끝까지 실행됨을 보장**해 다음 불변식을 지킨다:
+ * 위 순서를 바꾸지 않고 **격리로 끝까지 실행됨을 보장**해 다음 불변식을 지킨다:
  * 기여자마다 경험치 최대 1회(I1), seam이 끝나면 죽은 몬스터는 방에 없고 원장은 폐기됨(I2), 한 기여자의
  * 실패가 다른 기여자를 막지 않음(I3), 삼킨 예외는 로그 1건(I5).
  *   - **준비**(`try`): (1) 분배 계산과 기여자별 "적립 후 라이브 문서" 생성. 라이브 미등록 기여자는
  *     여기서 걸러진다. 상태를 바꾸지 않으므로 여기서 던지면 아무도 적립되지 않는다.
  *   - **확정**(`try`): (2) 기여자마다 `register`와 `markCharacterDirty`를 **각각** 격리해 실행하고,
  *     (2') `onCreatureDeathAwards`를 격리해 부른다. 수령자 목록의 기준은 "적립 문서가 라이브 레지스트리에
- *     등록됐는가"다(D3) — `register`가 던진 기여자는 빠지고(영속 마킹도 하지 않는다), `markCharacterDirty`만
+ *     등록됐는가"다(#197 D3) — `register`가 던진 기여자는 빠지고(영속 마킹도 하지 않는다), `markCharacterDirty`만
  *     던진 기여자는 라이브 경험치가 실제로 올랐으므로 들어간다.
  *   - **정리**(`finally`): (3) `onCreatureDeath`를 격리해 부르고 (4) 원장을 폐기한다. `onCreatureDeath`는
  *     내부에서 방 제거를 `finally`로 보장하므로 타이머·소환이 던져도 몬스터는 방에서 빠진다.
@@ -47,9 +47,9 @@ import { isolateCall, safeLogError, type SafeLogError } from './presenceBroadcas
  *
  * **준비 단계 예외는 삼키지 않는다.** `distributeCreatureDeath` 등이 던지면 `finally`가 방 제거·원장 폐기를
  * 끝낸 뒤 예외가 그대로 올라간다(I2 우선). 그 사망의 보상은 사라지고, tick 경로에서는 tick 래퍼가 몬스터
- * 단위 로그를 남기며, 오프너 경로에서는 공격 핸들러 호출자로 올라간다. 이때 수령자 관찰자(D11)는 불리지 않는다. 같은 몬스터로 seam이 다시 불려도
- * (재진입) 원장이 이미 폐기돼 기여자가 없으므로 보상은 다시 나가지 않고, 2회차 `for()`가 만든 빈 원장도
- * `finally`가 다시 지운다.
+ * 단위 로그를 남기며, 오프너 경로에서는 공격 핸들러 호출자로 올라간다. 이때 수령자 관찰자(D11)는 불리지
+ * 않는다. 같은 몬스터로 seam이 다시 불려도(재진입) 원장이 이미 폐기돼 기여자가 없으므로 보상은 다시 나가지
+ * 않고, 2회차 `for()`가 만든 빈 원장도 `finally`가 다시 지운다.
  *
  * ## 이 seam은 턴 도중에 레지스트리 엔트리를 교체한다
  * 경험치 적립은 새 `LiveCharacter`를 `liveRegistry.register`한다. 따라서 `initiateAttack`을 부른
@@ -108,16 +108,16 @@ import { isolateCall, safeLogError, type SafeLogError } from './presenceBroadcas
  * **확정** — 대입은 그대로, 외부 호출 세 개(`onRoomLeft`·`onRoomEntered`·`markCharacterDirty`)는 각각
  * 격리한다. 하나가 던져도 뒤의 대입과 호출이 실행된다:
  *   1. 죽인 몬스터(`killer`)에서만, 원장과 짝으로 사망자 항목을 지운다 — `forgetEnemy`가 `enemies`와
- *      원장 항목을 함께 지운다(오라클 `creature.c:400-413` `die()` → `del_enm_crt`, 스펙 D7).
+ *      원장 항목을 함께 지운다(오라클 `creature.c:400-413` `die()` → `del_enm_crt`, #197 D7).
  *      같은 방의 다른 몬스터는 사망자를 계속 적으로 기억하고 누적 피해도 남는다 — 부활한 플레이어가 돌아오면
  *      다시 공격하고, 그 몬스터를 잡으면 사망 전 피해가 보상에 들어간다(오라클 동작). `killer`가 없으면
  *      (DoT 사망) 어느 몬스터에서도 지우지 않는다. 두 대입 모두 던지지 않으므로 격리하지 않는다.
  *   2. 출발 방과 부활 방이 다르면 출발 방 점유 제거 → `onRoomLeft`(격리) → 부활 방 점유 추가 →
  *      `onRoomEntered`(격리). `tryMove` 5b~5d와 같은 순서다. 훅이 던지면 그 훅이 맡은 방 활성화 상태는
- *      실제 점유와 어긋난 채 남을 수 있다 — 불변식 밖이며 다음 입·퇴장 훅이 다시 맞춘다(D2).
+ *      실제 점유와 어긋난 채 남을 수 있다 — 불변식 밖이며 다음 입·퇴장 훅이 다시 맞춘다(#197 D2).
  *   3. 새 전투상태를 전투 레지스트리에 등록한다.
  *   4. 라이브 레지스트리에 재등록하고 `markCharacterDirty`(격리)를 1회 부른다. 마킹이 던져도 라이브 상태는
- *      확정된 값으로 둔다 — 같은 캐릭터의 다음 마킹이 최신 스냅샷을 다시 올린다(D3).
+ *      확정된 값으로 둔다 — 같은 캐릭터의 다음 마킹이 최신 스냅샷을 다시 올린다(#197 D3).
  *
  * 레지스트리 등록(3·4)을 훅보다 앞으로 옮기지 않는다 — 훅은 지금처럼 사망 전 라이브 문서·전투상태를 본다.
  * 격리해서 삼킨 예외와 선행 조건 실패는 `safeLogError`로 로그 1건을 남긴다. 격리 로그 context는
@@ -224,7 +224,7 @@ export function assembleDeathSeams(deps: DeathSeamDeps): DeathSeams {
         )
 
         // (4) 원장 폐기 — 반드시 (1) 이후다(파일 상단 "처리 순서가 load-bearing이다" 참조).
-        //     격리하지 않는다: `discard`는 Map.delete라 던지지 않는 대입이다(스펙 §3.2의 분류).
+        //     격리하지 않는다: `discard`는 Map.delete라 던지지 않는 대입이다(#197 스펙 §3.2의 분류).
         deps.ledgers.discard(dead.instanceId)
       }
     },
@@ -260,7 +260,7 @@ type CreatureStepSite = Extract<StepSite, { readonly seam: 'fireCreatureDeath' }
 type PlayerStepSite = Extract<StepSite, { readonly seam: 'firePlayerDeath' }>
 
 /**
- * 사망 seam 확정 단계의 외부 호출 하나를 격리한다(스펙 §3.2-3). 던지면 `{ err, step, ...식별자 }`
+ * 사망 seam 확정 단계의 외부 호출 하나를 격리한다(#197 스펙 §3.2-3). 던지면 `{ err, step, ...식별자 }`
  * 로그 1건을 남기고 삼켜 다음 단계가 계속 실행되게 한다(I5). 격리 자체는 공용 `isolateCall`이 한다.
  *
  * @returns `work`가 끝까지 실행됐으면 `true`, 던져서 삼켰으면 `false`.
@@ -316,9 +316,9 @@ function prepareCredits(
 }
 
 /**
- * 확정 — 기여자 한 명 단위로 `register` → `markCharacterDirty`를 격리해 실행한다(D4·I3).
+ * 확정 — 기여자 한 명 단위로 `register` → `markCharacterDirty`를 격리해 실행한다(#197 D4·I3).
  *
- * 수령자 목록의 기준은 "라이브 레지스트리에 적립 문서가 등록됐는가"다(D3). `register`가 던진 기여자는
+ * 수령자 목록의 기준은 "라이브 레지스트리에 적립 문서가 등록됐는가"다(#197 D3). `register`가 던진 기여자는
  * 라이브 경험치가 오르지 않았으므로 목록에서 빼고, 등록되지 않은 문서를 영속 마킹하지도 않는다(라이브와
  * 저장본이 갈린다). `markCharacterDirty`만 던진 기여자는 라이브 경험치가 실제로 올랐으므로 목록에 넣는다
  * — `character:stats` 통지가 가야 하고, 저장본은 같은 캐릭터의 다음 마킹이 최신 스냅샷으로 다시 올린다.
@@ -363,7 +363,7 @@ function firePlayerDeathImpl(
   const characterId = dead.characterId
   const site: PlayerStepSite = { seam: 'firePlayerDeath', characterId, roomId: room.roomId }
 
-  // 확정 (1) 죽인 몬스터에서만 적 항목과 원장 항목을 짝으로 지운다(오라클 die() → del_enm_crt, D7).
+  // 확정 (1) 죽인 몬스터에서만 적 항목과 원장 항목을 짝으로 지운다(오라클 die() → del_enm_crt, #197 D7).
   //   DoT 사망(killer 없음)은 어느 몬스터에서도 지우지 않는다.
   if (killer !== undefined) {
     forgetEnemy(deps.ledgers, killer, characterId)
@@ -374,8 +374,10 @@ function firePlayerDeathImpl(
     movePlayerToReviveRoom(deps.playerDeathDeps, logError, site, room, reviveRoom)
   }
 
-  // 확정 (3)·(4) 레지스트리 등록은 훅 뒤다 — 훅이 보는 상태(사망 전 문서)를 바꾸지 않는다(§3.2).
-  //   applyPlayerDeath가 최대치로 풀회복했으므로 applyVitals 클램프가 필요 없다.
+  // 확정 (3)·(4) 레지스트리 등록은 훅 뒤다 — 훅이 보는 상태(사망 전 문서)를 바꾸지 않는다(#197 스펙 §3.2).
+  //   applyPlayerDeath가 최대치로 풀회복했으므로 applyVitals 클램프가 필요 없다. 두 `register`는 던지지
+  //   않는 Map 대입이라 격리하지 않는다 — 몬스터 seam이 `register`를 격리하는 것은 기여자 단위 독립(I3)을
+  //   위한 방어다.
   deps.playerDeathDeps.combatRegistry.register(revivedCombat)
   deps.liveRegistry.register(revived)
   isolateStep(logError, site, 'markCharacterDirty', () =>
@@ -439,7 +441,7 @@ function preparePlayerRevival(
  *
  * `tryMove`(5b~5d)와 같은 순서·같은 actor 관례를 따른다 — actor는 이동 전 위치(출발 방)를 싣고, 점유
  * 제거가 `onRoomLeft`보다 먼저여야 빈 방 비활성화가 성립한다. 훅이 던져도 점유 추가는 실행되므로 점유가
- * 두 방에 걸치거나 어디에도 없는 상태로 남지 않는다(I4). 훅이 맡은 방 활성화 상태의 어긋남은 수용한다(D2).
+ * 두 방에 걸치거나 어디에도 없는 상태로 남지 않는다(I4). 훅이 맡은 방 활성화 상태의 어긋남은 수용한다(#197 D2).
  */
 function movePlayerToReviveRoom(
   playerDeathDeps: PlayerDeathDeps,

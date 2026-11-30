@@ -171,7 +171,7 @@ fan-out 대상 결정은 `createRoomChannelAdapter`(발화자 현재 방의 occu
 - **tick 범위 경험치 수집기**(`ws/tickAwardCollector.ts`) — 사망 seam의 `onCreatureDeathAwards` 관찰자로 꽂힌다. 핸들러 래퍼가 `begin()`~`end()`로 켠 동안만 수령자를 기록하므로, 같은 seam을 쓰는 오프너 처치는 기록을 남기지 않는다. 통지기가 수령자 목록(`awardedPlayerIds`)을 읽어 `character:stats`를 보낸다.
 - **몬스터 단위 예외 격리** — 핸들러 래퍼가 예외를 잡아 `{ err, creatureInstanceId, roomId }`를 로그로 남기고 삼킨다. creatureTick이 `onCombatTick`을 try/catch 없이 부르므로, 격리하지 않으면 한 몬스터의 예외가 그 tick의 나머지 방·몬스터를 건너뛰게 한다. 사망 seam은 준비·확정 분리와 단계 격리로 사망 처리 도중의 실패를 스스로 가두므로([`combat.md`](combat.md) "사망 seam 원자성"), 이 래퍼까지 올라오는 것은 준비 단계 예외뿐이다.
 
-공격 핸들러(`attackDeps`)와 combatTick이 **같은 인스턴스**를 공유한다: 전투 레지스트리, 원장 라우터, 사망 seam, rng, `now`, 전송 함수, presence 방송기, 이름 리졸버. 원장 라우터가 둘로 갈리면 사망 시점에 읽는 원장이 비어 보상이 조용히 0이 된다. 같은 원장 라우터를 비사망 소멸 핸들러(`bindCreatureRemoved` — wander-out된 몬스터의 원장 폐기)와 진입 래퍼의 `release`(세션 종결 시 모든 몬스터에서 그 캐릭터의 적 항목·원장 항목 정리)도 쓴다. `release` 래퍼의 순서는 적대 정리(격리) → 진입 코어 `release` → 전투상태 제거이고, 정리가 실패해도 뒤 둘은 실행된다. `sendToCharacter`는 `transport?.sendToCharacter ?? sendNothing`으로 **한 번** 계산해 presence 방송기와 라운드 통지기가 같은 참조를 쓴다. 전송 인자가 없으면 둘 다 아무것도 보내지 않는다.
+공격 핸들러(`attackDeps`)와 combatTick이 **같은 인스턴스**를 공유한다: 전투 레지스트리, 원장 라우터, 사망 seam, rng, `now`, 전송 함수, presence 방송기, 이름 리졸버. 원장 라우터가 둘로 갈리면 사망 시점에 읽는 원장이 비어 보상이 조용히 0이 된다. 같은 원장 라우터를 비사망 소멸 핸들러(`bindCreatureRemoved` — wander-out된 몬스터의 원장 폐기)와 진입 래퍼의 `release`(세션 종결 시 모든 몬스터에서 그 캐릭터의 적 항목·원장 항목 정리)도 쓴다. `release` 래퍼의 순서는 적대 정리(격리) → 진입 코어 `release` → 전투상태 제거이고, 정리가 실패해도 뒤 둘은 실행된다. 두 조립 조각은 `ws/enmityLifecycleWiring.ts`에 있다. `sendToCharacter`는 `transport?.sendToCharacter ?? sendNothing`으로 **한 번** 계산해 presence 방송기와 라운드 통지기가 같은 참조를 쓴다. 전송 인자가 없으면 둘 다 아무것도 보내지 않는다.
 
 ## 제약사항
 

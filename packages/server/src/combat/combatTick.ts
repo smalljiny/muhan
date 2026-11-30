@@ -163,7 +163,7 @@ export interface CombatTickDeps {
   readonly fireCreatureDeath: (dead: CreatureInstance, room: RoomNode, now: number) => void
   /**
    * 플레이어 사망 seam — 4인자 단일 출처(`playerDeathSeam.ts`). resolveAttack·castSpell은 ctx의 3인자 seam
-   * (dead, room, now)로 부르고, 라운드 로컬 클로저가 이번 라운드 몬스터를 `killer`로 덧붙여 실행한다(D7b).
+   * (dead, room, now)로 부르고, 라운드 로컬 클로저가 이번 라운드 몬스터를 `killer`로 덧붙여 실행한다(#197 D7b).
    */
   readonly firePlayerDeath: FirePlayerDeath
   /**
@@ -244,7 +244,7 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
 
     // 플레이어 사망 seam 라운드 로컬 래퍼 — 실행된 characterId를 기록한 뒤 deps에 위임한다. 시전 치사
     // 판정(D7)과 보고서 playerDeaths가 이 기록을 쓴다. 사망 1회 실행 규칙은 기존 호출 지점 그대로다.
-    // 이번 라운드 몬스터를 killer로 넘긴다(D7b) — 근접·시전 치사가 모두 이 래퍼를 지나므로 resolveAttack·
+    // 이번 라운드 몬스터를 killer로 넘긴다(#197 D7b) — 근접·시전 치사가 모두 이 래퍼를 지나므로 resolveAttack·
     // castSpell 호출 지점은 3인자 그대로다. 래퍼 자신의 타입은 ctx가 요구하는 3인자 seam이다.
     const playerDeaths: string[] = []
     const firePlayerDeath: ResolveContext['firePlayerDeath'] = (dead, deathRoom, deathNow) => {

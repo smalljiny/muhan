@@ -11,7 +11,6 @@ import { composeCharacterFlags } from '../character/flags.js'
 import { assemblePlayerCombatState, toCarry } from '../combat/assemblePlayerCombatState.js'
 import { createCombatRegistry, type CombatRegistry } from '../combat/combatRegistry.js'
 import { createCreatureLedgers, type CreatureLedgers } from '../combat/creatureLedgers.js'
-import { clearCharacterEnmity } from '../combat/clearCharacterEnmity.js'
 import { defaultCombatRng } from '../combat/dice.js'
 import { createCombatTick } from '../combat/combatTick.js'
 import { crtSpell } from '../magic/crtSpell.js'
@@ -34,7 +33,11 @@ import type { MoveHandlerDeps } from './handlers/move.js'
 import type { TrainHandlerDeps } from './handlers/train.js'
 import type { StudyHandlerDeps } from './handlers/study.js'
 import { createRoomChannelAdapter } from './roomChannelAdapter.js'
-import { createPresenceBroadcaster, isolateCall, safeLogError } from './presenceBroadcaster.js'
+import { createPresenceBroadcaster, safeLogError } from './presenceBroadcaster.js'
+import {
+  createCreatureRemovedHandler,
+  createReleaseEnmityCleanup,
+} from './enmityLifecycleWiring.js'
 import { reportInventoryIntegrity } from './inventoryIntegrityLog.js'
 import { createLiveSessionLifecycleAdapter } from './liveSessionLifecycleAdapter.js'
 import { assembleDeathSeams, type DeathSeams } from './assembleDeathSeams.js'
@@ -323,10 +326,10 @@ export function createLiveWorldWiring(
   const ledgers = createCreatureLedgers()
 
   // 비사망 소멸 핸들러 — 위 원장 라우터 인스턴스로 만들어 꽂는다(#3).
-  bindCreatureRemovedHandler(bundle, ledgers)
+  bundle.bindCreatureRemoved?.(createCreatureRemovedHandler(ledgers, bundle.logger))
 
   // 세션 종결 적대 정리 — 같은 원장 라우터로 1회 만들어 아래 진입 래퍼의 `release`가 부른다(G2c).
-  const clearEnmity = createReleaseEnmityCleanup(bundle, ledgers)
+  const clearEnmity = createReleaseEnmityCleanup(bundle.worldGraph, ledgers, bundle.logger)
 
   /**
    * 진입 코어에 전투상태 등록을 덧씌운 entry — 배치 직후 전투상태를 조립해 레지스트리에 넣는다.
@@ -384,7 +387,7 @@ export function createLiveWorldWiring(
     // 포트 밖에서 부르는 호출자가 생겼을 때 전투상태가 남는다. `remove`는 미등록에 no-op이라
     // 어댑터의 제거와 중복돼도 무해하다.
     //
-    // 세션 완전 종결(G2c·D6)의 적대 정리도 여기서 한다 — 순서는 정리(격리) → 점유 해제 → 전투상태 제거.
+    // 세션 완전 종결(#197 G2c·D6)의 적대 정리도 여기서 한다 — 순서는 정리(격리) → 점유 해제 → 전투상태 제거.
     // `release`는 grace 만료·정상 종료·새 로그인 축출(`evictedByNewLogin`)·유휴 타임아웃·shutdown 모두에서
     // 실행되고, grace 안 재접속은 `rebind`라 여기 닿지 않는다 — link-dead 캐릭터의 적대는 유지된다.
     release: (characterId: string) => {
@@ -583,7 +586,8 @@ interface CombatTickParts {
  * 않는다. 로깅 자체의 실패도 `safeLogError`가 삼킨다.
  *
  * 사망 seam은 준비·확정 분리와 단계 격리로 I1~I5를 스스로 보장한다(`assembleDeathSeams.ts` 헤더) — 확정
- * 단계의 외부 호출 예외는 seam 안에서 삼켜진다. 여기까지 올라오는 것은 준비 단계·대입의 예외뿐이고, 몬스터
+ * 단계의 외부 호출 예외는 seam 안에서 삼켜진다. 여기까지 올라오는 것은 준비 단계의 예외뿐이고(확정 단계의
+ * 대입은 던지지 않는다), 몬스터
  * 사망이면 그때도 방 제거·원장 폐기는 끝나 있다.
  */
 function assembleAndBindCombatTick(bundle: LiveWorldWiringBundle, parts: CombatTickParts): void {
@@ -613,64 +617,6 @@ function assembleAndBindCombatTick(bundle: LiveWorldWiringBundle, parts: CombatT
     }
   }
   bundle.bindCombatTick?.(handler)
-}
-
-/**
- * 비사망 소멸 핸들러를 1회 조립해 묶음의 슬롯에 꽂는다(스펙 §3.3·G2a). wander-out으로 방에서 빠진 몬스터의
- * 원장을 공유 라우터(`ledgers`)에서 폐기한다 — 사망 seam의 폐기와 같은 인스턴스다.
- *
- * 예외는 핸들러가 스스로 삼키고 `{ err, step: 'onCreatureRemoved', creatureInstanceId, roomId }` 로그 1건을
- * 남긴다. creatureTick은 훅을 try/catch 없이 부르므로, 올리면 그 tick의 나머지 방·몬스터가 건너뛰어진다.
- *
- * 식별자(`roomId`·`instanceId`)는 `try` **안에서** 한 번씩만 읽어 지역 변수에 담고, catch는 그 변수만
- * 로그에 싣는다. `try` 밖에서 읽거나 catch에서 다시 읽으면 던지는 getter가 핸들러 밖으로 예외를 올린다.
- * 읽기에 실패한 식별자는 `undefined`로 남는다.
- */
-function bindCreatureRemovedHandler(bundle: LiveWorldWiringBundle, ledgers: CreatureLedgers): void {
-  const logError = safeLogError(bundle.logger)
-  const handler: OnCreatureRemoved = (creature, room) => {
-    let roomId: number | undefined
-    let creatureInstanceId: string | undefined
-    try {
-      roomId = room.roomId
-      creatureInstanceId = creature.instanceId
-      ledgers.discard(creatureInstanceId)
-    } catch (err) {
-      logError(
-        { err, step: 'onCreatureRemoved', creatureInstanceId, roomId },
-        '비사망 소멸 원장 폐기 실패 — 이 몬스터만 건너뛴다',
-      )
-    }
-  }
-  bundle.bindCreatureRemoved?.(handler)
-}
-
-/**
- * 세션 종결 적대 정리를 만든다(스펙 §3.4b·G2c) — 월드 그래프 전 방의 몬스터에서 그 캐릭터의 적 항목과 원장
- * 항목을 짝으로 지운다(`combat/clearCharacterEnmity.ts`). 진입 래퍼의 `release`가 점유 해제·전투상태 제거
- * **앞에서** 부른다.
- *
- * 예외는 삼키고 `{ err, step: 'clearCharacterEnmity', characterId }` 로그 1건을 남긴다 — 방 하나에 속하지
- * 않는 정리라 `roomId`가 없다. 던지게 두면 뒤따르는 점유 해제와 전투상태 제거가 건너뛰어져 종결된 캐릭터가
- * 방에 남는다.
- *
- * 격리 단위는 정리 함수 호출 **전체**다(의도). 손상된 몬스터 하나가 던지면 그 뒤에 순회할 방·몬스터는 이번
- * 종결에서 정리되지 않고 로그 1건만 남는다. 몬스터 단위로 더 잘게 격리하지 않는 이유: 정리 함수가 로거를
- * 모르는 순수 함수로 남고, 손상 데이터는 이 로그로 드러나 고칠 대상이 된다(정상 데이터에서는 던질 경로가 없다).
- */
-function createReleaseEnmityCleanup(
-  bundle: LiveWorldWiringBundle,
-  ledgers: CreatureLedgers,
-): (characterId: string) => void {
-  const logError = safeLogError(bundle.logger)
-  return (characterId) => {
-    isolateCall(
-      logError,
-      { step: 'clearCharacterEnmity', characterId },
-      '세션 종결 적대 정리 실패 — 점유 해제와 전투상태 제거는 계속한다',
-      () => clearCharacterEnmity(bundle.worldGraph.values(), ledgers, characterId),
-    )
-  }
 }
 
 /** health-pulse 조립 재료 — `createLiveWorldWiring`이 공격 핸들러·전투 tick용으로 1회씩 만든 인스턴스들이다(#3). */

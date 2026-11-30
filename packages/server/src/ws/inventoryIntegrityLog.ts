@@ -5,7 +5,7 @@ import type { EntryLogger } from '../world/liveCharacterEntry.js'
 import { isolateCall, safeLogError } from './presenceBroadcaster.js'
 
 /**
- * 세션 진입 아이템 결합 진단의 로그 형식(스펙 §3.5 G3) — 진입 래퍼(`liveWorldWiring.ts`의 `entry.place`)가
+ * 세션 진입 아이템 결합 진단의 로그 형식(#197 스펙 §3.5 G3) — 진입 래퍼(`liveWorldWiring.ts`의 `entry.place`)가
  * 라이브 엔트리를 새로 등록할 때 1회 부른다. 형식을 이 파일에 모아 래퍼에는 호출 한 줄만 남긴다.
  *
  * 로그는 종류별 1건 `warn({ characterId, count, items }, 메시지)`다. `items`는 앞 `MAX_LOGGED_ITEMS`개까지
