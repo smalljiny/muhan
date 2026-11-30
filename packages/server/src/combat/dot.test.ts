@@ -121,6 +121,15 @@ describe('resolvePlayerDot — 분기 C RPPOIS(D5)', () => {
 
     expect(result.character.hpCurrent).toBe(41)
     expect(result.character.mpCurrent).toBe(20)
+    // 유한 독은 무기한으로 덮어쓴다.
+    expect(result.character.statusEffects?.poison).toEqual({ until: INDEFINITE_UNTIL, interval: 0 })
+  })
+
+  it('이미 무기한 독이면 다시 부여하지 않아 statusEffects 참조를 보존한다', () => {
+    const char = makeChar({ statusEffects: { poison: { until: INDEFINITE_UNTIL, interval: 0 } } })
+    const result = resolvePlayerDot(char, roomWith(RPHARM, RPPOIS), ctxOf(fixedRng(10)))
+
+    expect(result.character.statusEffects).toBe(char.statusEffects)
   })
 
   it('독 피해로 hp<1이 되면 뒤이은 말단 재생과 무관하게 died(오라클 die 체크포인트)', () => {

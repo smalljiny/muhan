@@ -120,6 +120,12 @@ function isBareHarm(roomFlags: number[]): boolean {
   return !NON_BARE_HARM_BITS.some((bit) => hasFlag(roomFlags, bit))
 }
 
+/** 이미 RPPOIS 부여분과 같은 무기한 독(`until = INDEFINITE_UNTIL`, `interval = 0`)인가. */
+function hasIndefinitePoison(character: Character): boolean {
+  const poison = character.statusEffects?.poison
+  return poison?.until === INDEFINITE_UNTIL && poison.interval === 0
+}
+
 /** 플레이어 DoT(분기 B·C)를 계산한다(입력 불변). */
 export function resolvePlayerDot(
   character: Character,
@@ -137,8 +143,13 @@ export function resolvePlayerDot(
   if (!harm && !ill) return { character, died: false, attackCooldownSec: null }
 
   // 분기 C RPPOIS: 무기한 poison 부여(D5). 같은 틱 독 피해는 부여된 poison으로 들어간다.
+  // 이미 무기한 독이면 다시 부여하지 않아 statusEffects 참조를 보존한다 — 연결 계층이 참조 비교로
+  // 상태 변화를 판정하므로, 상주 중 매 pulse 전투상태 재조립이 일어나지 않게 한다(유한 독은 덮어쓴다).
   const grantsPoison = harm && hasFlag(roomFlags, RPPOIS)
-  const base = grantsPoison ? grantPoison(character, INDEFINITE_UNTIL, 0) : character
+  const base =
+    grantsPoison && !hasIndefinitePoison(character)
+      ? grantPoison(character, INDEFINITE_UNTIL, 0)
+      : character
   let hp = base.hpCurrent
   let mp = base.mpCurrent
   let died = false
