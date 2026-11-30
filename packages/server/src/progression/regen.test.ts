@@ -1,17 +1,15 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { resolveHpMax, resolveMpMax, type Character } from 'shared'
 import { setFlag } from '../world/door.js'
-import { regenVitals, createRegenSlot, BARBARIAN, MAGE } from './regen.js'
+import { regenVitals, BARBARIAN, MAGE } from './regen.js'
 import { RHEALR } from '../world/roomFlags.js'
 
 /**
- * HP/MP 재생 슬롯 테스트 — 원본 player.c:588-604 이식.
+ * HP/MP 재생 산술 테스트 — 원본 player.c:588-604 이식.
  *
- * 두 SUT를 분리해 검증한다:
- *   - `regenVitals`(순수): 입력 char를 변형하지 않고 재생 결과 새 Character를 반환.
- *   - `createRegenSlot`(슬롯): tick 계층 carve-out으로 라이브 char를 in-place 변형하되
- *     markDirty에는 distinct 스냅샷을 넘긴다.
- * 이 둘의 immutability 계약이 상반되므로(순수=무변이, 슬롯=carve-out 변이) 서로 다른 SUT에서 검증한다.
+ * SUT는 순수 함수 `regenVitals`(입력 char를 변형하지 않고 재생 결과 새 Character를 반환)다.
+ * guard·주기는 combat/healthPulse.ts, 케이던스·순회·영속화는 ws/healthPulseWiring.ts 담당이라
+ * 여기서 검증하지 않는다.
  */
 
 /** 지정 비트들을 세팅한 방 flags(number[] 바이트 배열)를 만든다. */
@@ -138,81 +136,5 @@ describe('regenVitals — 최대치 클램프', () => {
     const near = { ...char, hpCurrent: hpMax - 2, mpCurrent: 10 } // 81 + 5 = 86 → clamp 83
     const result = regenVitals(near, { flags: roomFlags() })
     expect(result.hpCurrent).toBe(hpMax)
-  })
-})
-
-describe('createRegenSlot — 슬롯 계약', () => {
-  it('intervalSec===5, name==="regen" (D5: RHEALR /=3 케이던스 가속 미구현)', () => {
-    const slot = createRegenSlot({ markDirty: vi.fn() })
-    expect(slot.intervalSec).toBe(5)
-    expect(slot.name).toBe('regen')
-  })
-
-  it('빈 provider(dormant): run이 markDirty를 호출하지 않는다', () => {
-    const markDirty = vi.fn()
-    const slot = createRegenSlot({ markDirty })
-    slot.run(5)
-    expect(markDirty).not.toHaveBeenCalled()
-  })
-
-  it('RHEALR 방이어도 슬롯 intervalSec은 5로 고정(D5 verify)', () => {
-    const char = makeChar({ class: 9, level: 20, stats: withStats(10, 10), hpCurrent: 10, mpCurrent: 10 })
-    const slot = createRegenSlot({
-      players: () => [{ character: char, room: { flags: roomFlags(RHEALR) } }],
-      markDirty: vi.fn(),
-    })
-    expect(slot.intervalSec).toBe(5)
-  })
-})
-
-describe('createRegenSlot — markDirty 스냅샷 계약 + carve-out', () => {
-  it('재생 후 markDirty가 distinct 스냅샷(재생값 반영)으로 호출', () => {
-    const char = makeChar({ class: 4, level: 10, stats: withStats(10, 10), hpCurrent: 10, mpCurrent: 10 })
-    let captured: unknown
-    const markDirty = vi.fn((_collection: string, _id: string, snapshot: unknown) => {
-      captured = snapshot
-    })
-    const slot = createRegenSlot({
-      players: () => [{ character: char, room: { flags: roomFlags() } }],
-      markDirty,
-    })
-    slot.run(5)
-
-    expect(markDirty).toHaveBeenCalledWith('characters', 'char-1', expect.anything())
-    const snap = captured as Character
-    // 스냅샷은 재생값을 담는다(stale 아님).
-    expect(snap.hpCurrent).toBe(15)
-    expect(snap.mpCurrent).toBe(15)
-    // 스냅샷은 라이브 char와 distinct 참조다.
-    expect(snap).not.toBe(char)
-  })
-
-  it('스냅샷은 이후 라이브 char 변이에 영향받지 않는다(distinct 참조)', () => {
-    const char = makeChar({ class: 4, level: 10, stats: withStats(10, 10), hpCurrent: 10, mpCurrent: 10 })
-    let captured: unknown
-    const markDirty = vi.fn((_collection: string, _id: string, snapshot: unknown) => {
-      captured = snapshot
-    })
-    const slot = createRegenSlot({
-      players: () => [{ character: char, room: { flags: roomFlags() } }],
-      markDirty,
-    })
-    slot.run(5)
-    const snap = captured as Character
-    const snapHpBefore = snap.hpCurrent
-    // 라이브 char를 이후 변이해도 스냅샷은 불변.
-    char.hpCurrent = 999
-    expect(snap.hpCurrent).toBe(snapHpBefore)
-  })
-
-  it('carve-out: 슬롯 run이 라이브 char를 in-place 갱신(누적 baseline)', () => {
-    const char = makeChar({ class: 4, level: 10, stats: withStats(10, 10), hpCurrent: 10, mpCurrent: 10 })
-    const slot = createRegenSlot({
-      players: () => [{ character: char, room: { flags: roomFlags() } }],
-      markDirty: vi.fn(),
-    })
-    slot.run(5)
-    expect(char.hpCurrent).toBe(15)
-    expect(char.mpCurrent).toBe(15)
   })
 })

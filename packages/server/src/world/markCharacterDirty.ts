@@ -12,7 +12,7 @@ import type { Character } from 'shared'
  * ## 강제 범위(과대 주장 금지)
  * 타입 강제는 이 헬퍼를 소비하는 세 라이브 경로(move 핸들러·세션 lifecycle 어댑터·`TrainDeps`)에
  * 한정된다. 하위 원시 seam `SaveEngine.markDirty(collection, id, snapshot: unknown)`은 여전히 열려
- * 있고 `progression/regen.ts`가 그것을 직접 소비한다(라이브 호출부 0건이라 본 토픽 Non-goal). 즉
+ * 있다(현재 원시 seam을 직접 소비하는 characters writer는 없다). 즉
  * 계약은 "이 헬퍼를 경유하는 코드"에서 타입으로 강제되고, 원시 seam을 직접 쓰는 신규 코드는 여전히
  * `markDirty('characters', id, {gold})` 같은 부분 스냅샷을 넣을 수 있다. characters 쓰기를 추가할
  * 때는 이 헬퍼를 경유하라.
