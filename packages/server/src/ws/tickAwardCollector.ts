@@ -1,16 +1,21 @@
 /**
- * tick 범위 경험치 수령자 수집기 (스펙 §3.4 "경험치 수령자 수집", D11).
+ * 범위 경험치 수령자 수집기 — tick 인스턴스와 오프너 인스턴스 (스펙 §3.4 "경험치 수령자 수집"·§3.5, D11).
  *
- * 사망 seam 관찰자(`onCreatureDeathAwards`)는 오프너(`ws/handlers/attack.ts`)와 combatTick이 **같은
- * 인스턴스**를 쓴다. 그래서 수집을 combatTick 호출 하나에 묶는다 — wiring의 래퍼가 호출 시작에
- * `begin()`, `finally`에서 `end()`를 부르고, 수집기는 켜져 있을 때만 기록한다. 오프너 처치에서 실행된
- * 관찰자 호출은 수집기가 꺼져 있어 아무것도 남기지 않는다(그 통지는 공격 핸들러 반환이 맡는다).
+ * 오프너(`ws/handlers/attack.ts`)와 combatTick은 **같은** 사망 seam 인스턴스를 쓰므로 관찰자
+ * (`onCreatureDeathAwards`)는 두 경로 모두에서 실행된다. wiring은 이 팩토리로 수집기를 **두 개** 만들고
+ * 관찰자가 둘 다에 `record`한다(fan-out). 각 인스턴스는 자기 범위에서만 켜진다:
+ * - **tick 인스턴스** — 전투 tick 래퍼가 combatTick 호출 시작에 `begin()`, `finally`에서 `end()`. 라운드
+ *   통지기가 `current()`로 수령자를 읽는다.
+ * - **오프너 인스턴스** — 공격 핸들러가 `initiateAttack` 직전에 `begin()`, `finally`에서 `end()`. 핸들러가
+ *   `end()` 전에 `current()`를 복사해 공격자를 뺀 수령자에게 `character:stats`를 보낸다.
+ * 범위 밖 기록은 무시되므로 오프너 처치는 tick 인스턴스에, tick 처치는 오프너 인스턴스에 남지 않는다. 한
+ * 인스턴스를 공유하지 않는다 — `begin()`이 집합을 비우므로 두 범위가 같은 가변 집합에 결합한다.
  *
  * - `begin()`: 잔여를 비우고 켠다. `end()`가 빠진 이전 호출이 있어도 이전 수령자가 새지 않는다.
  * - `end()`: 끄고 비운다 — 이후 `current()`는 빈 집합.
  * - `record(ids)`: 켜져 있을 때만 누적한다(범위 밖이면 무시). 인자 배열은 읽기만 한다.
- * - `current()`: 이번 tick 호출의 수령자 집합을 **복사 없이** 읽기 전용 뷰로 돌려준다. 통지기가
- *   `onRoundResolved` 콜백 안에서만 읽고 참조를 보관하지 말 것 — `begin()`·`end()`가 같은 집합을 비운다.
+ * - `current()`: 이번 범위의 수령자 집합을 **복사 없이** 읽기 전용 뷰로 돌려준다. 범위 안에서만 읽고
+ *   참조를 보관하지 말 것 — `begin()`·`end()`가 같은 집합을 비운다(범위 밖에서 쓰려면 `end()` 전에 복사).
  */
 export interface TickAwardCollector {
   begin(): void

@@ -7,9 +7,9 @@ import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacte
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
 import { projectRoomView } from '../world/roomView.js'
-import type { MoveActor } from '../world/tryMove.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
 import { computeRoundAudience, projectCombatRound } from './combatRoundProjection.js'
+import { sendRevivalNotice } from './revivalNotice.js'
 import { safeLogError, type PresenceBroadcaster, type SafeLogError } from './presenceBroadcaster.js'
 
 /**
@@ -19,6 +19,9 @@ import { safeLogError, type PresenceBroadcaster, type SafeLogError } from './pre
  * 사망 seam(`assembleDeathSeams`)은 상태만 바꾸고 아무것도 보내지 않는다. 시전 치사는 라운드 도중에
  * 사망 seam을 실행하므로 seam이 직접 보내면 순서가 뒤집힌다. 그래서 presence를 포함한 모든 전송을
  * 라운드가 끝난 뒤 여기서 다음 순서로 몰아서 한다:
+ *   0. 표적이 받은 몬스터 근접 특수공격 상태 부여(`grantStatuses`, 전송 없음 — `ws/statusGrant.ts`).
+ *      스펙 §3.4 순서. 두 단계 모두 최신 엔트리를 재조회하므로 서로 덮어쓰지 않는다. 앞에 두면 되쓰기의
+ *      마킹이 상태를 포함한 최종 스냅샷이 된다.
  *   1. 생존한 상태 변경자 되쓰기(전송 없음)
  *   2. 라운드 수신자 각자에게 수신자별 투영 `combat:round`
  *   3. 상태 변경자 ∪ 경험치 수령자에게 `character:stats` 1건씩(최신 라이브 문서에서 변환)
@@ -62,6 +65,8 @@ export interface CombatRoundNotifierDeps {
   readonly presence: PresenceBroadcaster
   /** 이번 tick 호출의 경험치 수령자(tick 범위 수집기의 `current`). */
   readonly awardedPlayerIds: () => ReadonlySet<string>
+  /** 0단계 특수공격 상태 부여(`createStatusGrant`). 표적 단위로 격리해 호출한다. */
+  readonly grantStatuses: (report: CombatRoundReport) => void
   readonly logger: CombatRoundNotifierLogger
 }
 
@@ -140,30 +145,31 @@ function sendRoomViews(ctx: RoundContext, room: RoomNode, recipients: ReadonlySe
 }
 
 /**
- * (5) 사망자 이동 알림. 출발 방은 보고서의 방이다 — 사망 seam이 라이브 문서를 이미 부활 방으로
- * 옮겼으므로 도착 방은 라이브 문서의 `currentRoom`이다. 방송기는 호출 시점 점유자에서 이동자를 빼고
- * 보낸다(사망자는 이미 출발 방에 없고 부활 방에 있다).
+ * (5) 사망자 이동 알림. 출발 방은 보고서의 방, 도착 방은 다시 읽은 라이브 문서의 `currentRoom`이다.
+ * 전송은 `sendRevivalNotice`에 위임한다.
  */
-function notifyRevival(ctx: RoundContext, characterId: string, from: RoomNode): void {
+function revivalStep(ctx: RoundContext, characterId: string, from: RoomNode): void {
   const { deps } = ctx
   const live = readLive(ctx, characterId, 'revival')
   if (live === undefined) return
-  const to = deps.resolveRoomById(live.character.currentRoom)
-  if (to === undefined) {
-    ctx.logError({ characterId, roomId: live.character.currentRoom }, '부활 방을 찾을 수 없다')
-    return
-  }
-  if (to.roomId !== from.roomId) {
-    const actor: MoveActor = { characterId, currentRoomId: from.roomId }
-    deps.presence.broadcastLeave(from, actor, { change: 'exited' })
-    deps.presence.broadcastJoin(to, actor, { change: 'entered' })
-  }
-  deps.sendToCharacter(characterId, roomEvent(ctx, to))
+  sendRevivalNotice(
+    {
+      resolveRoomById: deps.resolveRoomById,
+      resolveCharacterName: deps.resolveCharacterName,
+      presence: deps.presence,
+      sendToCharacter: deps.sendToCharacter,
+      logError: ctx.logError,
+    },
+    characterId,
+    live.character,
+    from,
+  )
 }
 
-/** §3.4 1~5단계를 순서대로 실행한다. 단계 안에서는 수신자 단위로 격리한다. */
+/** §3.4 0~5단계를 순서대로 실행한다. 단계 안에서는 수신자 단위로 격리한다. */
 function notifyRound(ctx: RoundContext, report: CombatRoundReport): void {
   const { deps } = ctx
+  isolate(ctx, report.targetId, 'status', () => deps.grantStatuses(report))
   const audience = computeRoundAudience(
     report,
     (id) => deps.combatRegistry.get(id),
@@ -180,7 +186,7 @@ function notifyRound(ctx: RoundContext, report: CombatRoundReport): void {
   }
   if (report.monsterDied) sendRoomViews(ctx, report.room, audience.roomViewRecipients)
   for (const id of report.playerDeaths) {
-    isolate(ctx, id, 'revival', () => notifyRevival(ctx, id, report.room))
+    isolate(ctx, id, 'revival', () => revivalStep(ctx, id, report.room))
   }
 }
 

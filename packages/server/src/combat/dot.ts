@@ -1,7 +1,23 @@
-import { bonusOf, resolveHpMax, type Character, type RoomNode } from 'shared'
-import type { CombatRng } from './dice.js'
+import {
+  StatIndex,
+  bonusOf,
+  clampVital,
+  resolveHpMax,
+  resolveMpMax,
+  type Character,
+  type RoomNode,
+} from 'shared'
+import { dice, type CombatRng } from './dice.js'
 import { hasFlag } from '../world/door.js'
-import { isPoisonActive, isDiseaseActive } from './statusEffects.js'
+import { F_ISSET, PRFIRE, PBRWAT, PSSHLD, PRCOLD } from '../world/hexFlags.js'
+import { BARBARIAN, MAGE } from './constants.js'
+import {
+  INDEFINITE_UNTIL,
+  grantPoison,
+  isPoisonActive,
+  isDiseaseActive,
+  isIll,
+} from './statusEffects.js'
 import {
   RPHARM,
   RPPOIS,
@@ -14,125 +30,166 @@ import {
 } from '../world/roomFlags.js'
 
 /**
- * dot.ts — 플레이어 DoT resolver(player.c:578~730 damage-only 이식). 독·질병·위험방 DoT·mp
- * 드레인·만료·사망판정을 순수 함수로 계산하고, progression 재생과의 xor 상호배제 계약을
- * `dotApplied` 반환으로 확정한다.
+ * dot.ts — 플레이어 DoT resolver(player.c:578~736 분기 B·C 이식). 독·질병·위험방 피해, RPMPDR mp
+ * 드레인, 분기 C 말단 재생, RPPOIS 무기한 독 부여, 공격 쿨다운(`LT_ATTCK` interval) 산출, 사망 판정을
+ * 순수 함수로 계산한다.
  *
- * ## damage-only 범위(#99 보류 명시)
- * 오라클의 healing 분기(Branch A: 비-harm·비-ill 재생)와 각 tail의 `else if(!ill)` mp/hp 재생은
- * 미이식이다 — 재생은 progression 담당이고 xor는 health-pulse 조립부가 접합한다(#99). 아래도 보류:
- *   - realm 저항 게이트(PRFIRE/PBRWAT/PSSHLD/PRCOLD): 플레이어 combat-flag substrate이고 Character에
- *     없다. realm/무형 피해는 저항 게이트 없이 적용하고, 게이팅은 #99(PlayerCombatState 연결)로 보류.
- *   - RPBEFU·모든 LT_ATTCK 쿨다운(질병 dice(1,6,3) interval 포함): combat-state 담당. 질병은 hp 차감만 이식.
- *   - status until/interval 영속화(RPPOIS의 F_SET 지속): #99 보류. RPPOIS는 이번 틱 독 피해로만 취급한다.
- *   - 외부 타이머 게이트 `if(parent_rom && t>LT_HEALS)`: 미이식. 이 resolver는 호출 시마다 DoT를
- *     적용하고 cadence(호출 주기)는 health-pulse 호출자가 담당한다(#99).
+ * ## 책임 경계
+ *   - 분기 디스패치 단일 출처는 resolveHealthPulse(`combat/healthPulse.ts`, 분기 A 재생·다음 `LT_HEALS`
+ *     주기 포함)다. resolvePlayerDot은 같은 술어(isIll)로 재평가하며 분기 A 입력은 방어적 무변경 반환한다.
+ *   - pulse cadence(`t > ltime + interval` 도래 판정)와 쿨다운의 `nextAttackAt` 반영은
+ *     `ws/healthPulseWiring.ts`가 담당한다.
+ *   - 저항 플래그는 `ctx.flags`(호출자가 `composeCharacterFlags`로 합성)로 주입받는다. `combat/`은
+ *     flags 합성 모듈을 import하지 않는다(계층 규약).
  *
- * ## Branch 구조(player.c dangling-else 체인, C ⟺ RPHARM)
- *   - !RPHARM && !ill → Branch A(재생) : 미이식 no-op.
- *   - !RPHARM && ill  → Branch B(비-harm DoT).
- *   - RPHARM          → Branch C(위험방). realm·무형 피해는 이 분기 내부에만 존재한다.
- * (오라클 Branch A의 `!PPOISN` 조건은 ill=PPOISN||PDISEA에 이미 포함돼 redundant → C는 RPHARM 단독 게이트.)
+ * ## Branch 구조(player.c dangling-else 체인)
+ *   - !RPHARM && !ill → Branch A(재생): `resolveHealthPulse` 담당.
+ *   - !RPHARM && ill  → Branch B: 독 → 질병(쿨다운 dice(1,6,3) → 피해).
+ *   - RPHARM          → Branch C: RPPOIS 무기한 독 부여 → RPBEFU 쿨다운 → 독 → 질병 → RPMPDR 드레인
+ *                       또는 `!ill` mp 재생 → realm 무저항·순수 RPHARM 피해 또는 `!ill` hp 재생.
+ * `ill`(poison||disease 활성)은 진입 시 1회만 평가한다. RPPOIS로 이번 틱 부여한 독은 같은 틱 독 피해에는
+ * 들어가지만(오라클 `F_SET` 직후 `F_ISSET(PPOISN)`) 말단 재생 판정은 부여 전 `ill`을 쓴다.
  *
- * ## 독 공식 단일화(T5.1 — 의도된 divergence)
+ * ## 굴림 순서(오라클 실행 순서 고정)
+ *   B: 독 rng(1,trunc(hpmax/5)) → 질병 쿨다운 dice(1,6,3) → 질병 rng(1,6).
+ *   C: RPBEFU dice(2,6,0) → 독 → 질병 쿨다운 → 질병 rng(1,6).
+ * 공격 쿨다운은 나중에 쓴 값이 이긴다(D14) — RPBEFU 뒤 질병이 발동하면 질병 값이 반환된다.
+ *
+ * ## 독 공식 단일화(T5.1 — 의도된 divergence, D6)
  * 오라클 harm-room 변형 `mrand(1,4)`를 축약해, 독 피해는 어느 분기든 `MAX(1, rng(1,trunc(hpmax/5)) - con)`
  * 단일 공식을 쓴다(이식 누락 아님). 질병은 `MAX(1, rng(1,6) - con)`.
  *
+ * ## RPPOIS 독 부여(D5)
+ * `grantPoison(c, INDEFINITE_UNTIL, 0)`은 기존 poison의 interval도 0으로 덮어쓴다. 오라클 `F_SET(PPOISN)`은
+ * 지속·주기 정보가 없고 poison interval을 읽는 소비처도 없으므로 의도된 동작이다.
+ *
+ * ## 사망 판정
+ * 오라클은 피해 직후마다 `if(hpcur < 1) die()`를 부른다. 이 resolver는 피해 직후 raw hp<1을 래치해
+ * `died`로 반환하고, 사망 뒤에는 같은 pulse의 질병(쿨다운·피해)과 분기 C 말단(RPMPDR·mp 재생·realm·hp 재생)을
+ * 평가하지 않는다 — 오라클 `die()`가 PDISEA를 지우고 방을 1008로 옮기기 때문이다(creature.c:468-469·520).
+ * 사망 전에 대입된 RPBEFU 쿨다운은 유지한다. 사망 seam 실행은 호출자 담당이다.
+ *
  * ## immutability
- * 입력 Character를 변형하지 않고 새 Character를 반환한다(applyPlayerDeath 선례). hpCurrent는 스키마
- * min(0)과 맞추기 위해 max(0)로 클램프하고, died는 클램프 전 raw hp<1(오라클 die 조건)로 판정한다.
+ * 입력 Character를 변형하지 않고 새 Character를 반환한다. hpCurrent는 스키마 min(0)과 맞추기 위해 max(0)로
+ * 클램프한다.
  */
 
-/** DoT resolver 컨텍스트 — 결정적 테스트를 위해 rng·now를 주입한다(Math.random/Date.now 금지). */
+/** DoT resolver 컨텍스트 — 결정적 테스트를 위해 rng·now·flags를 주입한다(Math.random/Date.now 금지). */
 export interface PlayerDotContext {
-  /** 피해 주사위 seam. 독은 rng(1,trunc(hpmax/5)), 질병은 rng(1,6)로 호출한다. */
+  /** 굴림 seam. 독 rng(1,trunc(hpmax/5)), 질병 rng(1,6), 쿨다운 dice를 이 seam으로 굴린다. */
   readonly rng: CombatRng
   /** 현재 절대 틱 — 독·질병 활성 판정(isPoisonActive/isDiseaseActive)에 쓴다. */
   readonly now: number
+  /** 플레이어 전투상태 flags hex(호출자가 `composeCharacterFlags` 결과를 주입). 저항 게이트에 쓴다. */
+  readonly flags: string
 }
 
-/** DoT resolver 반환 — 새 Character·사망 여부·xor 계약 입력(이번 틱 DoT 차감 발생 여부). */
+/** DoT resolver 반환 — 새 Character·사망 여부·이번 pulse의 공격 쿨다운. */
 export interface PlayerDotResult {
-  /** DoT를 반영한 새 Character(입력 불변). hpCurrent는 0으로 클램프된다. */
+  /** DoT·말단 재생·RPPOIS 독 부여를 반영한 새 Character(입력 불변). hpCurrent는 0으로 클램프된다. */
   readonly character: Character
-  /** raw hp<1이면 true. 사망 seam 실행은 미연결(반환만, #99). */
+  /** 피해 직후 raw hp<1이 한 번이라도 됐으면 true(오라클 die 체크포인트). */
   readonly died: boolean
-  /** 이번 틱에 hp/mp를 1건이라도 차감했으면 true. health-pulse가 재생을 skip하는 xor 계약 입력. */
-  readonly dotApplied: boolean
+  /** 이번 pulse에 마지막으로 대입된 `LT_ATTCK` interval(초). 대입이 없으면 null. */
+  readonly attackCooldownSec: number | null
 }
 
-/**
- * 플레이어 DoT를 계산한 결과를 반환한다(damage-only). 독·질병·위험방 hp DoT와 RPMPDR mp 드레인을
- * 오라클 공식으로 누적하고, died·dotApplied를 함께 반환한다. 입력 Character는 변형하지 않는다.
- */
+/** 순수 RPHARM 판정에서 하나라도 있으면 무형 흡수를 막는 방 플래그(player.c:711~717). */
+const NON_BARE_HARM_BITS: readonly number[] = [
+  RWINDR,
+  REARTH,
+  RFIRER,
+  RWATER,
+  RPPOIS,
+  RPBEFU,
+  RPMPDR,
+]
+
+/** 무저항 realm 여부 — 오라클 else-if 체인 중 피해 분기에 하나라도 걸리는지(player.c:691~710). */
+function hasUnresistedRealm(roomFlags: number[], playerFlags: string): boolean {
+  return (
+    (hasFlag(roomFlags, RFIRER) && !F_ISSET(playerFlags, PRFIRE)) ||
+    (hasFlag(roomFlags, RWATER) && !F_ISSET(playerFlags, PBRWAT)) ||
+    (hasFlag(roomFlags, REARTH) && !F_ISSET(playerFlags, PSSHLD)) ||
+    (hasFlag(roomFlags, RWINDR) && !F_ISSET(playerFlags, PRCOLD))
+  )
+}
+
+/** 순수 RPHARM 방 — realm·RPPOIS·RPBEFU·RPMPDR이 전부 없을 때만 무형 흡수가 발동한다. */
+function isBareHarm(roomFlags: number[]): boolean {
+  return !NON_BARE_HARM_BITS.some((bit) => hasFlag(roomFlags, bit))
+}
+
+/** 이미 RPPOIS 부여분과 같은 무기한 독(`until = INDEFINITE_UNTIL`, `interval = 0`)인가. */
+function hasIndefinitePoison(character: Character): boolean {
+  const poison = character.statusEffects?.poison
+  return poison?.until === INDEFINITE_UNTIL && poison.interval === 0
+}
+
+/** 플레이어 DoT(분기 B·C)를 계산한다(입력 불변). */
 export function resolvePlayerDot(
   character: Character,
   room: RoomNode,
   ctx: PlayerDotContext,
 ): PlayerDotResult {
   const { rng, now } = ctx
-  const con = bonusOf(character.stats[2]) // stats[2]=체력(constitution) 보너스.
-  const flags = room.flags
+  const roomFlags = room.flags
+  const con = bonusOf(character.stats[StatIndex.constitution])
+  const poisoned = isPoisonActive(character, now)
+  const diseased = isDiseaseActive(character, now)
+  const ill = isIll(character, now)
+  const harm = hasFlag(roomFlags, RPHARM)
 
-  const poisonActive = isPoisonActive(character, now)
-  const diseaseActive = isDiseaseActive(character, now)
-  const ill = poisonActive || diseaseActive
-  const harm = hasFlag(flags, RPHARM)
+  if (!harm && !ill) return { character, died: false, attackCooldownSec: null }
 
-  let hp = character.hpCurrent
-  let mp = character.mpCurrent
-  let dotApplied = false
+  // 분기 C RPPOIS: 무기한 poison 부여(D5). 같은 틱 독 피해는 부여된 poison으로 들어간다.
+  // 이미 무기한 독이면 다시 부여하지 않아 statusEffects 참조를 보존한다 — 연결 계층이 참조 비교로
+  // 상태 변화를 판정하므로, 상주 중 매 pulse 전투상태 재조립이 일어나지 않게 한다(유한 독은 덮어쓴다).
+  const grantsPoison = harm && hasFlag(roomFlags, RPPOIS)
+  const base =
+    grantsPoison && !hasIndefinitePoison(character)
+      ? grantPoison(character, INDEFINITE_UNTIL, 0)
+      : character
+  let hp = base.hpCurrent
+  let mp = base.mpCurrent
+  let died = false
+  let attackCooldownSec: number | null = null
 
-  // 독 피해(단일 공식). Branch B는 활성 독, Branch C(harm)는 RPPOIS source도 이번 틱 독으로 취급.
-  const poisonThisTick = harm ? poisonActive || hasFlag(flags, RPPOIS) : poisonActive
-  const branchActive = harm || ill // A(비-harm·비-ill 재생)는 미이식이라 스킵.
+  // RPBEFU 쿨다운 max(dice(2,6,0),6).
+  if (harm && hasFlag(roomFlags, RPBEFU)) attackCooldownSec = Math.max(dice(2, 6, 0, rng), 6)
 
-  if (branchActive) {
-    if (poisonThisTick) {
-      const poisonMax = Math.trunc(resolveHpMax(character) / 5)
-      hp -= Math.max(1, rng(1, poisonMax) - con)
-      dotApplied = true
-    }
-    if (diseaseActive) {
-      hp -= Math.max(1, rng(1, 6) - con) // 질병 dice(1,6,3) interval 쿨다운은 #99 보류.
-      dotApplied = true
-    }
+  if (poisoned || grantsPoison) {
+    hp -= Math.max(1, rng(1, Math.trunc(resolveHpMax(base) / 5)) - con)
+    died ||= hp < 1
+  }
+  if (!died && diseased) {
+    attackCooldownSec = dice(1, 6, 3, rng) // 질병 쿨다운이 RPBEFU 값을 덮어쓴다(D14).
+    hp -= Math.max(1, rng(1, 6) - con)
+    died ||= hp < 1
   }
 
-  if (harm) {
-    // RPMPDR mp 드레인. 오라클의 `else if(!ill)` mp 재생은 미이식(#99). 실차감(>0)만 dotApplied 계상 —
-    // 단, #99의 xor는 "RPMPDR 세팅 여부"로 재생 skip을 판정해야 할 수 있다(오라클은 drain=0이어도
-    // 재생 else 분기를 막는다). 이 seam은 #99가 연결한다.
-    if (hasFlag(flags, RPMPDR)) {
-      const drain = Math.min(mp, 3)
-      mp -= drain
-      if (drain > 0) dotApplied = true
+  if (harm && !died) {
+    if (hasFlag(roomFlags, RPMPDR)) {
+      mp -= Math.min(mp, 3)
+    } else if (!ill) {
+      const int = base.stats[StatIndex.intelligence]
+      const mpGain = Math.max(1, 2 + (int > 17 ? 1 : 0) + (base.class === MAGE ? 2 : 0))
+      mp = clampVital(mp + mpGain, resolveMpMax(base))
     }
 
-    // realm/무형 생명력 흡수(8-MIN(con,2)) — Branch C 내부에만 존재. 저항 플래그는 전부 미보유로 간주
-    // (게이팅 #99 보류)하므로, realm 플래그가 있으면 무저항 피해가 항상 발동한다.
-    const anyRealm =
-      hasFlag(flags, RFIRER) ||
-      hasFlag(flags, RWATER) ||
-      hasFlag(flags, REARTH) ||
-      hasFlag(flags, RWINDR)
-    // 무형 흡수는 realm·RPPOIS·RPBEFU·RPMPDR이 전부 없는 순수 RPHARM 방에서만 발동(오라클 else-if 말단).
-    const bareHarm =
-      !anyRealm &&
-      !hasFlag(flags, RPPOIS) &&
-      !hasFlag(flags, RPBEFU) &&
-      !hasFlag(flags, RPMPDR)
-    if (anyRealm || bareHarm) {
+    const prot = !hasUnresistedRealm(roomFlags, ctx.flags) && !isBareHarm(roomFlags)
+    if (!prot) {
       hp -= 8 - Math.min(con, 2)
-      dotApplied = true
+      died ||= hp < 1
+    } else if (!ill) {
+      const hpGain = Math.max(1, 3 + con + (base.class === BARBARIAN ? 2 : 0))
+      hp = clampVital(hp + hpGain, resolveHpMax(base))
     }
   }
 
-  const died = hp < 1 // 오라클 die 조건(hpcur<1). 실행은 미연결(#99).
-  const character2: Character = {
-    ...character,
-    hpCurrent: Math.max(0, hp), // 스키마 min(0)과 일치. died는 클램프 전 raw로 이미 판정.
-    mpCurrent: mp,
+  return {
+    character: { ...base, hpCurrent: Math.max(0, hp), mpCurrent: mp },
+    died,
+    attackCooldownSec,
   }
-  return { character: character2, died, dotApplied }
 }

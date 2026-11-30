@@ -171,7 +171,7 @@ function overlayPendingCharacter(
 
   // pending은 앞으로 영속될 라이브 참조일 수 있어 오염시키면 안 된다. merged는 stored 사본이고,
   // 얹는 값도 safeParse가 배열·객체를 전부 새로 만들어 준 것이라 중첩 컨테이너(stats·spells·
-  // realm·buffs)까지 참조가 끊긴다. 이 성질이 깨지면 라이브 캐릭터의 in-place 변이(regen이
+  // realm·buffs)까지 참조가 끊긴다. 이 성질이 깨지면 라이브 캐릭터의 in-place 변이(전투·health-pulse가
   // hpCurrent를 직접 바꾼다)가 곧 flush될 스냅샷을 오염시킨다.
   merged._id = characterId
   return merged

@@ -85,6 +85,7 @@ function setup(rooms: readonly RoomNode[]) {
       logger,
     }),
     awardedPlayerIds: () => awarded.ids,
+    grantStatuses: vi.fn<(report: CombatRoundReport) => void>(),
     logger,
   } satisfies CombatRoundNotifierDeps
   /** 라이브 문서와 전투상태를 함께 등록한다. */
@@ -130,6 +131,53 @@ function makeReport(room: RoomNode, overrides: Partial<CombatRoundReport> = {}):
 describe('createCombatRoundNotifier', () => {
   afterEach(() => {
     vi.clearAllMocks()
+  })
+
+  describe('0단계 — 특수공격 상태 부여(되쓰기 앞)', () => {
+    it('보고서로 상태 부여를 1회 실행하고, 되쓰기는 부여가 등록한 문서 위에 hp·mp를 얹는다', () => {
+      const h = setup([fightRoom('t1')])
+      h.place('t1', { hp: 50, mp: 10 })
+      h.combatRegistry.register(makeState('t1', 30, 8))
+      const blinded = { blind: { until: 999 } }
+      let hpSeenByGrant: number | undefined
+      h.deps.grantStatuses.mockImplementation(() => {
+        const live = h.liveRegistry.get('t1')!
+        hpSeenByGrant = live.character.hpCurrent
+        h.liveRegistry.register({
+          ...live,
+          character: { ...live.character, statusEffects: blinded },
+        })
+      })
+      const report = makeReport(fightRoom('t1'))
+
+      createCombatRoundNotifier(h.deps)(report)
+
+      expect(h.deps.grantStatuses).toHaveBeenCalledExactlyOnceWith(report)
+      // 부여 시점의 라이브 hp는 되쓰기 전 문서 값(50)이다 — 되쓰기(30)보다 앞에서 실행됐다.
+      expect(hpSeenByGrant).toBe(50)
+      expect(h.liveRegistry.get('t1')!.character).toMatchObject({
+        hpCurrent: 30,
+        statusEffects: blinded,
+      })
+    })
+
+    it('상태 부여가 throw하면 표적 id·step으로 로그를 남기고 되쓰기·전송을 계속한다', () => {
+      const h = setup([fightRoom('t1')])
+      h.place('t1', { hp: 50, mp: 10 })
+      h.combatRegistry.register(makeState('t1', 30, 8))
+      h.deps.grantStatuses.mockImplementation(() => {
+        throw new Error('grant failed')
+      })
+
+      createCombatRoundNotifier(h.deps)(makeReport(fightRoom('t1')))
+
+      expect(h.logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ characterId: 't1', step: 'status' }),
+        expect.any(String),
+      )
+      expect(h.liveRegistry.get('t1')!.character.hpCurrent).toBe(30)
+      expect(h.order()).toEqual(['combat:round>t1', 'character:stats>t1'])
+    })
   })
 
   describe('1단계 — 생존한 상태 변경자 되쓰기', () => {

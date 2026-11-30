@@ -128,7 +128,7 @@ function checkLocation(
  * ## 오라클 상태 guard 미구현 (전체 생략, regen/death 보류 클래스 동형)
  * 오라클 train(command7.c:551-565)은 PBLIND(장님 → 수련 불가)·PUPDMG(버프 해제·hp/mp/주사위 조정)
  * guard를 가진다. 본 이식은 두 guard를 통째로 생략한다 — characterSchema에 상태 플래그 필드가 없어
- * 구현할 입력이 없다(regen의 RPHARM/ill/PPOISN·death의 DoT와 동일 보류). 상태 플래그가 스키마에
+ * 구현할 입력이 없다(regen·DoT의 상태 guard는 #189 health-pulse가 이식했으나 이 guard는 보류). 상태 플래그가 스키마에
  * 붙는 후속 토픽에서 함께 이식한다.
  */
 export function train(char: Character, room: { flags: number[] }, deps: TrainDeps): TrainResult {

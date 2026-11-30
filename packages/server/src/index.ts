@@ -20,6 +20,7 @@ import { createGameTime } from './world/gameTime.js'
 import { createCheckExitsSlot } from './world/checkExits.js'
 import { createWorldRuntime } from './world/worldRuntime.js'
 import { createCombatTickBinding } from './world/combatTickBinding.js'
+import { createHealthPulseBinding } from './world/healthPulseBinding.js'
 import { createLiveCharacterRegistry } from './world/liveCharacterRegistry.js'
 import type { LiveWorldWiringBundle } from './ws/liveWorldWiring.js'
 
@@ -83,6 +84,9 @@ async function boot(): Promise<void> {
   // `bind`는 라이브 월드 묶음에 싣는다. 실 핸들러는 전송 함수가 생기는 registerWebsocket 조립 단계에서
   // createLiveWorldWiring이 꽂는다(바인딩 전 구간은 세션이 없어 no-op이 안전하다 — combatTickBinding.ts 헤더).
   const combatTickBinding = createCombatTickBinding()
+  // 플레이어 health-pulse 지연 바인딩 슬롯 — **1회** 만든다. `slot`은 아래 슬롯 등록부에서 월드 시계에,
+  // `bind`는 라이브 월드 묶음에 싣는다(바인딩 전 구간은 세션이 없어 no-op이 안전하다 — 슬롯 모듈 헤더).
+  const healthPulseBinding = createHealthPulseBinding()
   const worldRuntime = createWorldRuntime(worldGraph, {
     now,
     onCombatTick: combatTickBinding.onCombatTick,
@@ -113,6 +117,8 @@ async function boot(): Promise<void> {
     onRoomLeft: worldRuntime.onRoomLeft,
     // 위 슬롯의 bind — wiring이 공격 핸들러와 같은 인스턴스로 조립한 전투 tick을 1회 꽂는다.
     bindCombatTick: (handler) => combatTickBinding.bind(handler),
+    // 위 슬롯의 bind — wiring이 전투 tick과 같은 인스턴스로 조립한 health-pulse 처리기를 1회 꽂는다.
+    bindHealthPulse: (handler) => healthPulseBinding.bind(handler),
     logger: {
       warn: (context, message) => app.log.warn(context, message),
       error: (context, message) => app.log.error(context, message),
@@ -138,11 +144,12 @@ async function boot(): Promise<void> {
   app.log.info(`object templates loaded: ${objectTemplates.size} objects`)
 
   // 저장 스케줄러·월드 틱을 시작한다(구성은 buildApp 전에 끝났고, 여기서는 슬롯 등록·start만 수행한다). 게임시각
-  // 진행(150초마다 Time++)·출구 자동 재잠금(매 틱)·크리처 tick·스폰 슬롯을 등록한 뒤 start한다.
+  // 진행(150초마다 Time++)·출구 자동 재잠금(매 틱)·크리처 tick·스폰·health-pulse 슬롯을 등록한 뒤 start한다.
   saveEngine.start()
   worldClock.register(gameTime.slot)
   worldClock.register(createCheckExitsSlot(worldGraph))
   for (const slot of worldRuntime.slots) worldClock.register(slot)
+  worldClock.register(healthPulseBinding.slot)
   worldClock.start()
 
   // graceful shutdown — SaveEngine.shutdown()으로 잔여 dirty를 flush·drain한 뒤 DB 연결을 닫는다.

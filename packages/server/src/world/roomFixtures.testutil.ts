@@ -23,6 +23,9 @@ export function exitFlags(...bits: number[]): number[] {
   return flags
 }
 
+/** 지정 비트들을 세팅한 방 flags(`RoomNode.flags`). 출구와 같은 8바이트 number[] 표현이라 exitFlags 별칭이다. */
+export const roomFlags = exitFlags
+
 /** 지정 비트들을 세팅한 아이템/몬스터 flags(16자 hex string)를 만든다. */
 export function flagsHex(...bits: number[]): string {
   return bits.reduce((hex, bit) => F_SET(hex, bit), '0'.repeat(16))

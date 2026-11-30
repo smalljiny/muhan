@@ -22,6 +22,7 @@ import { applyVitals } from '../../combat/applyVitals.js'
 import { toCombatant } from '../../combat/combatant.js'
 import { initiateAttack } from '../../combat/initiateAttack.js'
 import type { DeathSeams } from '../assembleDeathSeams.js'
+import type { TickAwardCollector } from '../tickAwardCollector.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { makeErrorEvent } from '../serverEvent.js'
 
@@ -40,6 +41,13 @@ import { makeErrorEvent } from '../serverEvent.js'
  * 쿨다운 상수 단위(초)와 1Hz 틱이 일치한다. `rng`는 굴림 seam으로 프로덕션 연결이 `defaultCombatRng`를
  * 꽂는다(전투 모듈은 순수 함수로 남는다). `ledgers`는 몬스터별 데미지 원장 라우터로, 사망 seam에 준 것과
  * **같은 인스턴스**여야 보상이 0이 되지 않는다. `markCharacterDirty`는 write-behind 영속화 seam이다.
+ *
+ * `openerAwards`는 오프너 범위 경험치 수령자 수집기(`ws/tickAwardCollector.ts`의 **오프너 인스턴스**)로,
+ * 사망 seam 관찰자가 tick 인스턴스와 함께 fan-out으로 기록하는 대상이다 — tick 인스턴스와 공유하면 안 된다
+ * (`begin()`이 집합을 비우므로 두 범위가 같은 가변 집합에 결합한다). `sendToCharacter`는 기여자 통지 전송
+ * seam으로, wiring의 presence 방송기·라운드 통지기와 **같은 참조**다. **throw하지 않아야 한다**(프로덕션은
+ * `safeSend` 기반이라 전송 실패를 삼킨다) — 핸들러는 통지 루프를 격리하지 않으므로, throw하면 남은 기여자
+ * 통지와 공격자 되쓰기가 끊긴다.
  */
 export interface AttackHandlerDeps extends DeathSeams {
   readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
@@ -53,6 +61,8 @@ export interface AttackHandlerDeps extends DeathSeams {
   readonly rng: CombatRng
   readonly ledgers: CreatureLedgers
   readonly markCharacterDirty: MarkCharacterDirty
+  readonly openerAwards: Pick<TickAwardCollector, 'begin' | 'end' | 'current'>
+  readonly sendToCharacter: (characterId: string, event: ServerEvent) => void
 }
 
 /**
@@ -95,6 +105,25 @@ function toWireAttack(descriptor: AttackDescriptor): WireAttack {
 }
 
 /**
+ * 오프너 처치 기여자 통지(스펙 §3.5·G5) — 공격자를 뺀 각 수령자에게 레지스트리의 **최신** 문서로
+ * `character:stats`를 1건씩 보낸다. 사망 seam이 경험치를 올린 새 엔트리를 등록했으므로 그 문서를 읽는다.
+ * 기여자 문서는 공격자 되쓰기(공격자 엔트리만 교체)와 무관하므로, 되쓰기 앞에서 불러도 같은 최신 문서다.
+ * 미등록 id는 건너뛴다(통지할 라이브 대상이 없다). 공격자 본인은 핸들러 반환 이벤트가 맡는다.
+ */
+function notifyContributors(
+  deps: Pick<AttackHandlerDeps, 'liveRegistry' | 'sendToCharacter'>,
+  awardedIds: readonly string[],
+  attackerId: string,
+): void {
+  for (const id of awardedIds) {
+    if (id === attackerId) continue
+    const contributor = deps.liveRegistry.get(id)
+    if (contributor === undefined) continue
+    deps.sendToCharacter(id, characterStatsEvent(contributor.character))
+  }
+}
+
+/**
  * `combat:attack{target, ordinal?, id?}` 명령을 실 전투 개시로 연결하는 핸들러 팩토리.
  *
  * 게임 규칙 판정(무적 게이트·명중·피해·크리/불발·사망 실행·적대 등록)은 전부 `combat/initiateAttack`이,
@@ -132,6 +161,10 @@ function toWireAttack(descriptor: AttackDescriptor): WireAttack {
  *   - 성공 → `[combat:attacked, character:stats]`. 대상이 죽었으면 `world:room`을 세 번째로 덧붙인다
  *     (D14 — 이벤트 추가가 아니라 발생 지점 추가. 안 보내면 클라 방 목록에 죽은 몬스터가 남는다).
  *     셋 다 상태 이벤트라 correlationId를 싣지 않는다(progress:trained 선례).
+ *   - 대상이 죽어 경험치를 받은 기여자 중 **공격자를 뺀** 각자에게는 반환이 아니라 `sendToCharacter`로
+ *     `character:stats`를 1건씩 보낸다(스펙 §3.5·G5). 문서는 사망 seam이 등록한 레지스트리의 최신 문서이고,
+ *     미등록 id는 건너뛴다. 처치 직후(공격자 되쓰기 앞) 보내므로 공격자 재조회 실패(internal)와 무관하다. 수령자 id는 `initiateAttack` 직전 `begin()`~`finally` `end()`로 연 오프너 범위
+ *     수집기에서 `end()` 전에 복사한다. 공격자는 위 반환 이벤트로만 받는다(중복 전송 없음).
  *   - 쿨다운·대상 미해석·사람 지목·무적 게이트 실패 → `error{rule_rejected, message}`(id 있으면 반향).
  *   - 라이브 미등록 actor·방 미해석·되쓰기 직전 재조회 실패 → `error{internal}`(연결 격리).
  */
@@ -196,19 +229,33 @@ export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
 
     // (10) 공격 판정 일체를 오프너에 위임한다. 원장은 이 몬스터 전용이어야 한다 — 단일 원장을 쓰면
     //     다른 몬스터에 준 데미지가 합산돼 사망 보상이 부풀려진다(creatureLedgers.ts 헤더).
-    const result = initiateAttack(toCombatant(state), toCombatant(creature), {
-      rng: deps.rng,
-      room,
-      now,
-      fireCreatureDeath: deps.fireCreatureDeath,
-      firePlayerDeath: deps.firePlayerDeath,
-      ledger: deps.ledgers.for(creature.instanceId),
-    })
+    //     오프너 범위 수집기를 이 호출에만 켠다 — 사망 seam 관찰자가 여기서 기록한 수령자를 `end()`가
+    //     비우기 전에 복사한다. `finally`라 게이트 거부·예외에도 수집기가 켜진 채 남지 않는다.
+    deps.openerAwards.begin()
+    let result: ReturnType<typeof initiateAttack>
+    let awardedIds: readonly string[]
+    try {
+      result = initiateAttack(toCombatant(state), toCombatant(creature), {
+        rng: deps.rng,
+        room,
+        now,
+        fireCreatureDeath: deps.fireCreatureDeath,
+        firePlayerDeath: deps.firePlayerDeath,
+        ledger: deps.ledgers.for(creature.instanceId),
+      })
+      awardedIds = [...deps.openerAwards.current()]
+    } finally {
+      deps.openerAwards.end()
+    }
     if (!result.ok) {
       // 게이트 실패 — 문구는 게이트가 담당한다(여기서 다시 짓지 않는다). hp·경험치는 불변이고
       // 쿨다운은 (9)에서 **이미 소모됐다**(오라클 순서 — 위 참조).
       return makeErrorEvent('rule_rejected', result.reason, command.id)
     }
+
+    // 기여자 통지(G5) — 처치는 이미 확정됐고 기여자 경험치는 사망 seam이 등록했다. 공격자 되쓰기와 무관하므로
+    // 아래 공격자 재조회 실패 갈래에 묶이지 않게 여기서 보낸다.
+    notifyContributors(deps, awardedIds, actor.characterId)
 
     // (11) 게이트가 계산한 증분을 더한다 — 오라클도 PvP 분기에서 `interval += 3`으로 뒤에 더한다
     //      (`command5.c:201`). 증분이 0이 아닌 경로는 `checkPvpGate`(+3) 하나뿐인데 D5가 사람 대상을

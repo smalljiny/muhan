@@ -18,6 +18,8 @@ import { accumulateDamage } from '../combat/enmity.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
 import { createCombatRegistry } from '../combat/combatRegistry.js'
 import type { MoveActor } from '../world/tryMove.js'
+import { INDEFINITE_UNTIL } from '../combat/statusEffects.js'
+import { F_ISSET, F_SET, PBLIND, PDISEA, PPOISN } from '../world/hexFlags.js'
 
 /**
  * 사망 seam 조립기 테스트.
@@ -473,6 +475,34 @@ describe('assembleDeathSeams — firePlayerDeath 상태 처리(§3.5)', () => {
     // 옛 객체 보존(D5·반격 자격 판정 근거).
     expect(dead).toEqual(makeDeadPlayer())
     expect(dead.hpCurrent).toBe(0)
+  })
+
+  it('부활 전투상태 flags를 부활 문서로 다시 합성한다 — PPOISN·PDISEA는 내리고 PBLIND는 유지한다(D15)', () => {
+    const ctx = setup()
+    const seed = makeCharacter({
+      _id: 'char-1',
+      experience: 100_000,
+      currentRoom: 50,
+      statusEffects: {
+        poison: { until: INDEFINITE_UNTIL, interval: 0 },
+        disease: { until: INDEFINITE_UNTIL, interval: 0 },
+        blind: { until: INDEFINITE_UNTIL },
+      },
+    })
+    place(ctx.liveRegistry, seed)
+    const staleFlags = F_SET(F_SET(F_SET('0'.repeat(16), PPOISN), PDISEA), PBLIND)
+    const dead = makeDeadPlayer({ flags: staleFlags })
+    ctx.combatRegistry.register(dead)
+    const room = makeRoom({ roomId: 50, occupants: new Set(['char-1']) })
+
+    ctx.seams.firePlayerDeath(dead, room, 500)
+
+    const flags = ctx.combatRegistry.get('char-1')!.flags
+    expect(F_ISSET(flags, PPOISN)).toBe(false)
+    expect(F_ISSET(flags, PDISEA)).toBe(false)
+    expect(F_ISSET(flags, PBLIND)).toBe(true)
+    // 인자 dead는 바꾸지 않는다 — 옛 flags가 그대로 남는다.
+    expect(dead).toEqual(makeDeadPlayer({ flags: staleFlags }))
   })
 
   it('liveRegistry에 재등록하고 markCharacterDirty를 부활 문서로 1회 부른다', () => {

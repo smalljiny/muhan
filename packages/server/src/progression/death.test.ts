@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { neededExp, resolveHpMax, resolveMpMax, type Character } from 'shared'
 import { applyPlayerDeath, assertReviveRoom, DEFAULT_REVIVE_ROOM } from './death.js'
+import { INDEFINITE_UNTIL } from '../combat/statusEffects.js'
 import { loadWorldGraph } from '../world/worldGraph.js'
 
 /**
@@ -112,6 +113,38 @@ describe('applyPlayerDeath — 부활·회복', () => {
     const char = makeChar()
     const result = applyPlayerDeath(char, { reviveRoom: 0 })
     expect(result.currentRoom).toBe(0)
+  })
+})
+
+describe('applyPlayerDeath — 독·질병 해제, 실명 유지(D4)', () => {
+  it('poison·disease를 해제하고 blind는 같은 값으로 유지한다(creature.c:468-469)', () => {
+    const char = makeChar({
+      statusEffects: {
+        poison: { until: INDEFINITE_UNTIL, interval: 0 },
+        disease: { until: 900, interval: 3 },
+        blind: { until: 1200 },
+      },
+    })
+    const result = applyPlayerDeath(char)
+    expect(result.statusEffects).toEqual({ blind: { until: 1200 } })
+  })
+
+  it('statusEffects가 없는 입력이면 결과에 statusEffects 키를 새로 만들지 않는다', () => {
+    const result = applyPlayerDeath(makeChar())
+    expect('statusEffects' in result).toBe(false)
+  })
+
+  it('상태이상 해제가 입력 문서·입력 statusEffects 객체를 변형하지 않는다', () => {
+    const statusEffects = {
+      poison: { until: 500, interval: 0 },
+      disease: { until: 500, interval: 0 },
+      blind: { until: 500 },
+    }
+    const char = makeChar({ statusEffects })
+    const snapshot = structuredClone(char)
+    applyPlayerDeath(char)
+    expect(char).toEqual(snapshot)
+    expect(char.statusEffects).toBe(statusEffects)
   })
 })
 

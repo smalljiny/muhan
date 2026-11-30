@@ -3,6 +3,7 @@ import type { Character, CreatureInstance, RoomNode, ServerEvent } from 'shared'
 import type { CombatRng } from '../combat/dice.js'
 import type { TickAwardCollector } from './tickAwardCollector.js'
 import type { OnCombatTick } from '../world/creatureTick.js'
+import type { HealthPulseHandler } from '../world/healthPulseBinding.js'
 
 // 아래 세 mock은 `.harness/rules/testing.md` "비즈니스 로직 mock 금지"의 문서화된 예외다
 // (resolverIdentity.test.ts 관례). 셋 다 실제 구현으로 위임하는 pass-through라 기존 테스트의 동작은 같다.
@@ -54,7 +55,7 @@ import { accumulateDamage } from '../combat/enmity.js'
 import { defaultCombatRng } from '../combat/dice.js'
 import { composeCharacterFlags } from '../character/flags.js'
 import { createLiveWorldWiring, type LiveWorldWiringBundle } from './liveWorldWiring.js'
-import { createCommandRegistry, dispatch } from './router.js'
+import { createCommandRegistry, dispatch, normalizeHandlerEvents } from './router.js'
 import { createNoopChannelAdapter } from './noopChannelAdapter.js'
 import { createPermissivePermissionAdapter } from './permissivePermissionAdapter.js'
 
@@ -524,6 +525,28 @@ describe('createLiveWorldWiring — 몬스터 전투 tick 조립', () => {
     return { wiring, handler, bind, send, room, creature, character, h }
   }
 
+  /** 인스턴스별 `begin` spy를 걸고 `run`을 실행해, 그동안 `begin`이 불린 수집기 인스턴스를 돌려준다. */
+  function beganDuring(run: () => void): TickAwardCollector[] {
+    const spies = collectorSpy.instances.map((c) => [c, vi.spyOn(c, 'begin')] as const)
+    run()
+    const began = spies.filter(([, spy]) => spy.mock.calls.length > 0).map(([c]) => c)
+    for (const [, spy] of spies) spy.mockRestore()
+    return began
+  }
+
+  /**
+   * 행동으로 tick 수집기를 식별한다 — 정상 tick 1회 동안 `begin`이 불린 유일한 인스턴스다. 그 인스턴스가
+   * 공격 의존의 오프너 수집기와 같으면 두 범위가 한 가변 집합을 공유하는 것이다(OQ3 분리 가드).
+   */
+  function identifyTickCollector(s: Setup): TickAwardCollector {
+    const began = beganDuring(() => s.handler(s.creature, s.room))
+    expect(began).toHaveLength(1)
+    const [collector] = began
+    if (collector === undefined) throw new Error('tick 수집기 미식별')
+    expect(collector).not.toBe(s.wiring.attackDeps.openerAwards)
+    return collector
+  }
+
   beforeEach(() => {
     rngControl.impl = maxRng
     collectorSpy.instances.length = 0
@@ -616,10 +639,9 @@ describe('createLiveWorldWiring — 몬스터 전투 tick 조립', () => {
       if (nowThrows) throw new Error('시계 실패')
       return NOW_TICK
     }
-    const { wiring, handler, room, creature, h } = setup(makeTarget(), { now })
-    expect(collectorSpy.instances).toHaveLength(1)
-    const collector = collectorSpy.instances[0]
-    if (collector === undefined) throw new Error('수집기 미생성')
+    const s = setup(makeTarget(), { now })
+    const { wiring, handler, room, creature, h } = s
+    const collector = identifyTickCollector(s)
 
     nowThrows = true
     // 예외가 creatureTick으로 새면 그 tick의 나머지 방·몬스터 처리가 끊긴다 — 래퍼가 삼켜야 한다.
@@ -644,6 +666,27 @@ describe('createLiveWorldWiring — 몬스터 전투 tick 조립', () => {
 
     expect(h.liveRegistry.get('char-1')?.character.experience).toBeGreaterThan(0)
     expect(collector.current().size).toBe(0)
+  })
+
+  it('공격 핸들러는 tick 수집기의 begin을 부르지 않는다 (오프너 인스턴스만 연다)', () => {
+    const s = setup(makeTarget())
+    const attack = createAttackHandler(s.wiring.attackDeps)
+    let events: readonly ServerEvent[] = []
+
+    const attackBegan = beganDuring(() => {
+      events = normalizeHandlerEvents(
+        attack(
+          { type: 'combat:attack', target: '고블린' },
+          { accountId: 'acct-1', characterId: 'char-1' },
+        ),
+      )
+    })
+
+    // 공격이 initiateAttack까지 갔다 — 거부 갈래(begin 이전)로 빠지면 이 케이스는 공허하다.
+    expect(events[0]).toMatchObject({ type: 'combat:attacked' })
+    expect(attackBegan).toHaveLength(1)
+    expect(attackBegan[0]).toBe(s.wiring.attackDeps.openerAwards)
+    expect(attackBegan).not.toContain(identifyTickCollector(s))
   })
 
   it('로거 자체가 throw해도 핸들러는 throw하지 않는다', () => {
@@ -671,5 +714,23 @@ describe('createLiveWorldWiring — 몬스터 전투 tick 조립', () => {
     handler(creature, room)
 
     expect(send).toHaveBeenCalledWith('char-1', expect.objectContaining({ type: 'combat:round' }))
+  })
+})
+
+describe('createLiveWorldWiring — health-pulse 조립', () => {
+  it('bindHealthPulse가 처리기 함수를 정확히 1회 받는다', () => {
+    const h = makeBundle(new Map([[4, makeRoom(4)]]), makeCharacter('char-1', 4))
+    const bind = vi.fn<(handler: HealthPulseHandler) => void>()
+
+    createLiveWorldWiring({ ...h.bundle, bindHealthPulse: bind }, { sendToCharacter: vi.fn() })
+
+    expect(bind).toHaveBeenCalledTimes(1)
+    expect(bind.mock.calls[0]?.[0]).toBeTypeOf('function')
+  })
+
+  it('bindHealthPulse 미주입 묶음도 throw 없이 조립된다', () => {
+    const h = makeBundle(new Map([[4, makeRoom(4)]]), makeCharacter('char-1', 4))
+
+    expect(() => createLiveWorldWiring(h.bundle, { sendToCharacter: vi.fn() })).not.toThrow()
   })
 })

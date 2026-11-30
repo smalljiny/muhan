@@ -1,4 +1,5 @@
 import type { RoomNode } from 'shared'
+import { composeCharacterFlags } from '../character/flags.js'
 import type { CombatRegistry } from '../combat/combatRegistry.js'
 import type { CreatureLedgers } from '../combat/creatureLedgers.js'
 import type { ResolveContext } from '../combat/resolveAttack.js'
@@ -46,10 +47,12 @@ import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
  * 일은 관찰자를 소비하는 쪽(라운드 통지기)이 맡는다. 관찰자를 주지 않으면 동작은 이전과 같다.
  *
  * 오프너(`ws/handlers/attack.ts`)와 combatTick은 **같은** seam 인스턴스를 쓰므로 오프너 처치에서도
- * 관찰자가 실행된다. 프로덕션 관찰자는 tick 범위 수집기(`ws/tickAwardCollector.ts`의 `record`)이고,
- * 수집기는 wiring의 combatTick 래퍼가 `begin()`~`end()`로 켠 동안에만 기록한다. 오프너 처치 시점에는
- * 수집기가 꺼져 있어 기록이 남지 않는다 — 다음 tick 라운드의 통지기가 오프너 수령자에게 `character:stats`를
- * 덧보내지 않는다. 오프너 처치의 통지는 지금처럼 공격 핸들러 반환이 맡는다(스펙 §3.4).
+ * 관찰자가 실행된다. 프로덕션 관찰자는 범위 수집기 두 인스턴스(`ws/tickAwardCollector.ts`)에 `record`하는
+ * fan-out이다 — tick 인스턴스는 wiring의 combatTick 래퍼가, 오프너 인스턴스는 공격 핸들러가 `begin()`~
+ * `end()`로 켠 동안에만 기록한다. 공격 핸들러는 오프너 인스턴스에서 읽어 공격자를 뺀 기여자에게
+ * `character:stats`를 보낸다(공격자 본인은 핸들러 반환, 스펙 §3.4·§3.5). 오프너 처치 기록이 tick
+ * 인스턴스에 남지 않는 것은 방어적 불변식이다 — 남더라도 다음 tick의 `begin()`이 비우므로 라운드 통지에
+ * 섞이지는 않는다. 두 인스턴스를 나누는 이유는 한 가변 집합에 두 범위를 결합하지 않기 위해서다(OQ3).
  *
  * ## alignmentDelta를 적용하지 않는다 (D7)
  * `DeathAward.alignmentDelta`는 계산해 받지만 캐릭터에 더하지 않는다. 오라클의 alignment 값 범위는
@@ -68,10 +71,14 @@ import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
  *      오류다 — `logger.error`만 남기고 아무것도 바꾸지 않는다. 문서의 방 번호와 점유가 갈라지지 않게
  *      하려는 선행 조건이다. 라이브 엔트리가 없을 때도 같은 이유로 로그만 남긴다.
  *   1. 방 안 모든 몬스터의 `enemies`에서 사망자를 뺀다(오라클 `del_enm_crt`). 원장은 그대로 둔다.
- *   2. 라이브 문서에 `applyPlayerDeath`(경험치 손실·부활 방·hp/mp 풀회복)를 적용한다.
+ *   2. 라이브 문서에 `applyPlayerDeath`(경험치 손실·부활 방·hp/mp 풀회복·독/질병 해제)를 적용한다.
  *   3. 출발 방과 부활 방이 다르면 점유를 옮기고 `onRoomLeft`·`onRoomEntered` 훅을 부른다.
  *   4. 풀회복 값으로 **새** 전투상태 객체를 등록한다. 인자 `dead`는 바꾸지 않는다 — 이번 라운드
  *      보고서의 시전 피해 산출(D5)과 반격 자격 판정이 옛 값을 계속 봐야 한다.
+ *      새 전투상태의 `flags`는 부활 문서로 `composeCharacterFlags`를 다시 합성한다(D15). `dead.flags`를
+ *      그대로 복사하면 (2)에서 해제한 독·질병의 PPOISN·PDISEA 비트가 남아, 전투상태 flags를 읽는
+ *      소비처(명중 판정 등)가 부활한 플레이어를 여전히 독·질병 상태로 본다. 실명(PBLIND)은 부활 문서에
+ *      남아 있으므로 그대로 선다.
  *   5. 라이브 레지스트리에 재등록하고 `markCharacterDirty`를 1회 부른다.
  *
  * ## 전송하지 않는다 (D10)
@@ -230,10 +237,12 @@ function firePlayerDeathImpl(
   }
 
   // (4) 새 전투상태 — 인자 dead는 바꾸지 않는다(D5·반격 자격 판정이 옛 값을 본다).
+  //     flags는 부활 문서로 다시 합성해 해제된 독·질병 비트를 내린다(D15).
   playerDeathDeps.combatRegistry.register({
     ...dead,
     hpCurrent: character.hpCurrent,
     mpCurrent: character.mpCurrent,
+    flags: composeCharacterFlags(character, now),
   })
 
   // (5) 라이브 재등록 + 영속 마킹. applyPlayerDeath가 최대치로 풀회복했으므로 applyVitals 클램프가 필요 없다.
