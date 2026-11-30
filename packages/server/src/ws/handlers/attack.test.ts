@@ -25,6 +25,8 @@ import { grantBlind } from '../../combat/statusEffects.js'
 import type { CombatRng } from '../../combat/dice.js'
 import { maxRollRng, minRollRng } from '../../combat/dice.testutil.js'
 import { assembleDeathSeams } from '../assembleDeathSeams.js'
+import { characterStatsEvent } from '../characterStatsEvent.js'
+import { createTickAwardCollector, type TickAwardCollector } from '../tickAwardCollector.js'
 import { normalizeHandlerEvents } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
 import { composeCharacterFlags } from '../../character/flags.js'
@@ -96,6 +98,7 @@ interface SetupOptions {
   readonly rng?: CombatRng
   readonly roomless?: boolean
   readonly now?: number
+  readonly openerAwards?: TickAwardCollector
 }
 
 /**
@@ -123,10 +126,14 @@ function setup(options: SetupOptions = {}) {
   const ledgers = createCreatureLedgers()
   const markCharacterDirty = vi.fn<MarkCharacterDirty>()
   const logger = { error: vi.fn() }
+  // 오프너 범위 수집기 — wiring처럼 사망 seam 관찰자가 여기에 record한다(OQ3).
+  const openerAwards = options.openerAwards ?? createTickAwardCollector()
+  const sendToCharacter = vi.fn<(characterId: string, event: ServerEvent) => void>()
   const seams = assembleDeathSeams({
     liveRegistry,
     ledgers,
     markCharacterDirty,
+    onCreatureDeathAwards: (ids) => openerAwards.record(ids),
     creatureDeathDeps: {
       templates: buildSpawnTemplateIndex([]),
       alloc: createInstanceIdAllocator(),
@@ -157,6 +164,8 @@ function setup(options: SetupOptions = {}) {
     fireCreatureDeath: seams.fireCreatureDeath,
     firePlayerDeath: seams.firePlayerDeath,
     markCharacterDirty,
+    openerAwards,
+    sendToCharacter,
   }
 
   if (options.carry !== undefined) {
@@ -186,6 +195,7 @@ function setup(options: SetupOptions = {}) {
     liveGet,
     now,
     nowFn,
+    sendToCharacter,
   }
 }
 
@@ -636,5 +646,127 @@ describe('createAttackHandler — 연결 계약', () => {
     run(handler, attackCommand('고블린'))
 
     expect(logger.error).not.toHaveBeenCalled()
+  })
+})
+
+// ── 오프너 처치 기여자 통지 (G5·OQ3) ─────────────────────────────────────────
+
+describe('createAttackHandler — 오프너 처치 기여자 통지', () => {
+  /**
+   * 공격자(char-1) 외 기여자 B — 몬스터 enemies에 있고 원장에 데미지가 있어(분배 기여자 게이트) 처치 시
+   * 경험치를 나눠 받는다.
+   */
+  const contributor = (): Character =>
+    makeCharacter({ _id: 'char-2', name: '조력자', accountId: 'acc-2', experience: 7 })
+
+  it('공격자를 뺀 기여자에게 최신 라이브 문서로 character:stats를 1건씩 보낸다', () => {
+    const { handler, ledgers, liveRegistry, sendToCharacter } = setup({
+      creatures: [makeFragileCreature({ enemies: ['char-2'] })],
+      others: [contributor()],
+    })
+    ledgers.for('1:c0').set('char-2', 1)
+
+    run(handler, attackCommand('고블린'))
+
+    const latest = liveRegistry.get('char-2')?.character
+    expect(latest?.experience).toBeGreaterThan(7)
+    // 전체 호출 목록 완전 일치 — 공격자(char-1)에게 sendToCharacter로 중복 stats가 가지 않는다
+    // (공격자는 반환 이벤트로만 받는다).
+    expect(sendToCharacter.mock.calls).toEqual([
+      ['char-2', characterStatsEvent(latest as Character)],
+    ])
+  })
+
+  it('처치하지 못하면 기여자 통지를 보내지 않는다', () => {
+    const { handler, ledgers, sendToCharacter } = setup({
+      creatures: [makeToughCreature({ enemies: ['char-2'] })],
+      others: [contributor()],
+    })
+    ledgers.for('1:c0').set('char-2', 1)
+
+    const events = run(handler, attackCommand('고블린'))
+
+    expect(events[0]).toMatchObject({ type: 'combat:attacked', died: false })
+    expect(sendToCharacter).not.toHaveBeenCalled()
+  })
+
+  it('라이브 레지스트리에 없는 수령자 id는 건너뛴다', () => {
+    // 사망 seam은 미등록 기여자를 관찰자에 넘기지 않으므로, 수집 결과에 직접 끼워 넣어 갈래를 연다.
+    const real = createTickAwardCollector()
+    const openerAwards: TickAwardCollector = {
+      ...real,
+      current: () => new Set([...real.current(), 'ghost']),
+    }
+    const { handler, sendToCharacter } = setup({
+      creatures: [makeFragileCreature()],
+      openerAwards,
+    })
+
+    run(handler, attackCommand('고블린'))
+
+    expect(sendToCharacter).not.toHaveBeenCalled()
+  })
+
+  // 기여자 통지는 공격자 되쓰기 앞에 있다 — 공격자 재조회가 빈손(internal)이어도 처치는 확정이므로 보낸다.
+  it('공격자 재조회가 빈손이어도 기여자에게는 보낸다', () => {
+    const { handler, ledgers, liveRegistry, liveGet, sendToCharacter } = setup({
+      creatures: [makeFragileCreature({ enemies: ['char-2'] })],
+      others: [contributor()],
+    })
+    ledgers.for('1:c0').set('char-2', 1)
+    liveGet.mockRestore() // setup의 관측 spy를 걷어 실 get을 잡는다(spy를 bind하면 재귀한다).
+    // 공격자(char-1)는 첫 조회(핸들러 진입)만 통과시키고 되쓰기 직전 재조회를 빈손으로 만든다.
+    const real = liveRegistry.get.bind(liveRegistry)
+    let attackerCalls = 0
+    vi.spyOn(liveRegistry, 'get').mockImplementation((id) => {
+      if (id !== 'char-1') return real(id)
+      attackerCalls += 1
+      return attackerCalls === 1 ? real(id) : undefined
+    })
+
+    const events = run(handler, attackCommand('고블린'))
+
+    expect(events[0]).toMatchObject({ type: 'error', code: 'internal' })
+    expect(sendToCharacter.mock.calls).toEqual([
+      ['char-2', characterStatsEvent(real('char-2')?.character as Character)],
+    ])
+  })
+
+  it('initiateAttack(사망 seam 포함)이 throw하면 end를 부르고 예외를 전파한다', () => {
+    const openerAwards = createTickAwardCollector()
+    const end = vi.spyOn(openerAwards, 'end')
+    const { handler, sendToCharacter } = setup({
+      creatures: [makeFragileCreature()],
+      openerAwards,
+    })
+    vi.mocked(initiateAttack).mockImplementationOnce(() => {
+      throw new Error('사망 seam 실패')
+    })
+
+    expect(() => run(handler, attackCommand('고블린'))).toThrow('사망 seam 실패')
+    expect(end).toHaveBeenCalledTimes(1)
+    expect(sendToCharacter).not.toHaveBeenCalled()
+  })
+
+  // begin은 핸들러 게이트(쿨다운·대상 해석) 뒤, `initiateAttack` 직전에 부른다. 그래서 여기서 말하는
+  // "게이트"는 initiateAttack 내부 게이트(MUNKIL)다 — 범위를 연 뒤 거부되어도 finally가 닫아야 한다.
+  it('initiateAttack 게이트 실패에도 begin 뒤 end가 호출된다', () => {
+    const openerAwards = createTickAwardCollector()
+    const begin = vi.spyOn(openerAwards, 'begin')
+    const end = vi.spyOn(openerAwards, 'end')
+    const { handler, sendToCharacter } = setup({
+      creatures: [makeToughCreature({ flags: flagsHex(MUNKIL) })],
+      openerAwards,
+    })
+
+    const events = run(handler, attackCommand('고블린'))
+
+    expect(events[0]).toMatchObject({ type: 'error', code: 'rule_rejected' })
+    expect(begin).toHaveBeenCalledTimes(1)
+    expect(end).toHaveBeenCalledTimes(1)
+    expect(begin.mock.invocationCallOrder[0]).toBeLessThan(
+      end.mock.invocationCallOrder[0] ?? Number.NEGATIVE_INFINITY,
+    )
+    expect(sendToCharacter).not.toHaveBeenCalled()
   })
 })

@@ -47,10 +47,12 @@ import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
  * 일은 관찰자를 소비하는 쪽(라운드 통지기)이 맡는다. 관찰자를 주지 않으면 동작은 이전과 같다.
  *
  * 오프너(`ws/handlers/attack.ts`)와 combatTick은 **같은** seam 인스턴스를 쓰므로 오프너 처치에서도
- * 관찰자가 실행된다. 프로덕션 관찰자는 tick 범위 수집기(`ws/tickAwardCollector.ts`의 `record`)이고,
- * 수집기는 wiring의 combatTick 래퍼가 `begin()`~`end()`로 켠 동안에만 기록한다. 오프너 처치 시점에는
- * 수집기가 꺼져 있어 기록이 남지 않는다 — 다음 tick 라운드의 통지기가 오프너 수령자에게 `character:stats`를
- * 덧보내지 않는다. 오프너 처치의 통지는 지금처럼 공격 핸들러 반환이 맡는다(스펙 §3.4).
+ * 관찰자가 실행된다. 프로덕션 관찰자는 범위 수집기 두 인스턴스(`ws/tickAwardCollector.ts`)에 `record`하는
+ * fan-out이다 — tick 인스턴스는 wiring의 combatTick 래퍼가, 오프너 인스턴스는 공격 핸들러가 `begin()`~
+ * `end()`로 켠 동안에만 기록한다. 공격 핸들러는 오프너 인스턴스에서 읽어 공격자를 뺀 기여자에게
+ * `character:stats`를 보낸다(공격자 본인은 핸들러 반환, 스펙 §3.4·§3.5). 오프너 처치 기록이 tick
+ * 인스턴스에 남지 않는 것은 방어적 불변식이다 — 남더라도 다음 tick의 `begin()`이 비우므로 라운드 통지에
+ * 섞이지는 않는다. 두 인스턴스를 나누는 이유는 한 가변 집합에 두 범위를 결합하지 않기 위해서다(OQ3).
  *
  * ## alignmentDelta를 적용하지 않는다 (D7)
  * `DeathAward.alignmentDelta`는 계산해 받지만 캐릭터에 더하지 않는다. 오라클의 alignment 값 범위는
