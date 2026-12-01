@@ -69,8 +69,8 @@ export function createCreatureLedgers(): CreatureLedgers {
       //
       // 호출자는 둘이다 — 몬스터 사망 seam(`fireCreatureDeath`)과 비사망 소멸 훅이다. 배회로 방을 떠나는
       // 몬스터(`world/creatureTick.ts`의 wanderOut splice)는 사망 seam을 타지 않으므로, creatureTick의
-      // `onCreatureRemoved` 훅 → 지연 바인딩 슬롯(`world/creatureRemovedBinding.ts`) → `ws/liveWorldWiring.ts`
-      // 핸들러가 같은 라우터 인스턴스로 이 함수를 부른다. `world/`가 `combat/`을 import하지 않는 규약 때문에
+      // `onCreatureRemoved` 훅 → 지연 바인딩 슬롯(`world/creatureRemovedBinding.ts`) → `ws/enmityLifecycleWiring.ts`의
+      // `createCreatureRemovedHandler`가 같은 라우터 인스턴스로 이 함수를 부른다. `world/`가 `combat/`을 import하지 않는 규약 때문에
       // creatureTick이 직접 부르지 않고 슬롯을 거친다. 방에서 몬스터를 빼는 새 경로가 생기면 같은 훅을 불러야 한다.
       ledgers.delete(instanceId)
     },

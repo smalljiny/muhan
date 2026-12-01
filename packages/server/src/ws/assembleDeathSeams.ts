@@ -49,7 +49,8 @@ import { isolateCall, safeLogError, type SafeLogError } from './presenceBroadcas
  * 끝낸 뒤 예외가 그대로 올라간다(I2 우선). 그 사망의 보상은 사라지고, tick 경로에서는 tick 래퍼가 몬스터
  * 단위 로그를 남기며, 오프너 경로에서는 공격 핸들러 호출자로 올라간다. 이때 수령자 관찰자(D11)는 불리지
  * 않는다. 같은 몬스터로 seam이 다시 불려도(재진입) 원장이 이미 폐기돼 기여자가 없으므로 보상은 다시 나가지
- * 않고, 2회차 `for()`가 만든 빈 원장도 `finally`가 다시 지운다.
+ * 않고, 2회차 `for()`가 만든 빈 원장도 `finally`가 다시 지운다. 몬스터가 이미 방에 없으므로 (3)도 건너뛰어
+ * perm 리셋·MSUMMO 소환이 다시 일어나지 않는다.
  *
  * ## 이 seam은 턴 도중에 레지스트리 엔트리를 교체한다
  * 경험치 적립은 새 `LiveCharacter`를 `liveRegistry.register`한다. 따라서 `initiateAttack`을 부른
@@ -219,9 +220,10 @@ export function assembleDeathSeams(deps: DeathSeamDeps): DeathSeams {
       } finally {
         // (3) perm 리스폰 타이머 리셋 → MSUMMO 소환 → 방 creatures[] 제거. 제거는 onCreatureDeath
         //     내부 finally가 보장하고, 여기서는 그 예외를 삼켜 (4)까지 가게 한다.
-        isolateStep(logError, site, 'onCreatureDeath', () =>
-          onCreatureDeath(dead, room, now, deps.creatureDeathDeps),
-        )
+        //     방에 이미 없으면(재진입) 건너뛴다 — 소환·perm 리셋은 사망 1회에 1번만 일어나야 한다.
+        isolateStep(logError, site, 'onCreatureDeath', () => {
+          if (room.creatures.includes(dead)) onCreatureDeath(dead, room, now, deps.creatureDeathDeps)
+        })
 
         // (4) 원장 폐기 — 반드시 (1) 이후다(파일 상단 "처리 순서가 load-bearing이다" 참조).
         //     격리하지 않는다: `discard`는 Map.delete라 던지지 않는 대입이다(#197 스펙 §3.2의 분류).

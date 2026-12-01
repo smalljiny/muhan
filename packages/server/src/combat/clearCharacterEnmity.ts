@@ -18,7 +18,7 @@ import { forgetEnemy, type CreatureLedgers } from './creatureLedgers.js'
  *
  * 몬스터마다 `forgetEnemy`로 적 목록과 원장 항목을 짝으로 지운다. 적이 아니던 몬스터에 불러도 안전하다
  * (`removeEnemy`는 no-op이고 `forget`은 원장을 만들지 않는다). 예외는 잡지 않는다 — 로거를 모르는 순수
- * 함수로 두고, 격리와 로그는 호출자(`ws/liveWorldWiring.ts`의 `release` 래퍼)가 맡는다.
+ * 함수로 두고, 격리와 로그는 호출자(`ws/enmityLifecycleWiring.ts`의 `createReleaseEnmityCleanup`)가 맡는다.
  */
 export function clearCharacterEnmity(
   rooms: Iterable<RoomNode>,

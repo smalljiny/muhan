@@ -587,8 +587,7 @@ interface CombatTickParts {
  *
  * 사망 seam은 준비·확정 분리와 단계 격리로 I1~I5를 스스로 보장한다(`assembleDeathSeams.ts` 헤더) — 확정
  * 단계의 외부 호출 예외는 seam 안에서 삼켜진다. 여기까지 올라오는 것은 준비 단계의 예외뿐이고(확정 단계의
- * 대입은 던지지 않는다), 몬스터
- * 사망이면 그때도 방 제거·원장 폐기는 끝나 있다.
+ * 대입은 던지지 않는다), 몬스터 사망이면 그때도 방 제거·원장 폐기는 끝나 있다.
  */
 function assembleAndBindCombatTick(bundle: LiveWorldWiringBundle, parts: CombatTickParts): void {
   const tick = createCombatTick({

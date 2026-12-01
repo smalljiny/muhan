@@ -426,7 +426,9 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
     몬스터는 방에 없고 원장은 폐기돼 있다. `register`가 실패한 기여자는 수령자 목록에서 빠지고, `markCharacterDirty`만
     실패한 기여자는 라이브 경험치가 올랐으므로 목록에 남는다. `onCreatureDeath`(`world/creatureDeath.ts`)도 타이머·
     소환이 던져도 방 제거를 `finally`로 끝낸다. 준비 단계 예외(분배 계산)는 삼키지 않는다 — 방 제거와 원장 폐기를
-    끝낸 뒤 올라가고, 그 사망의 보상은 지급되지 않는다.
+    끝낸 뒤 올라가고, 그 사망의 보상은 지급되지 않는다. 같은 몬스터로 seam이 다시 불리면(재진입) 원장이 이미
+    폐기돼 보상이 나가지 않고, 몬스터가 방에 없으므로 `onCreatureDeath`도 건너뛰어 perm 리셋·MSUMMO 소환이
+    반복되지 않는다.
   - `firePlayerDeath`: `onRoomLeft`·`onRoomEntered`·`markCharacterDirty`를 격리한다. 어느 것이 던져도 사망자의
     방 점유, 라이브 문서의 `currentRoom`, 전투 레지스트리의 hp·mp·flags가 모두 "부활 방, 풀회복"을 가리킨다.
     훅이 던지면 그 훅이 맡은 방 활성화 상태는 실제 점유와 어긋난 채 남을 수 있고, 다음 입·퇴장 훅이 다시 맞춘다.

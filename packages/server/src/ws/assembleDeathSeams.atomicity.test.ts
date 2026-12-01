@@ -246,6 +246,21 @@ describe('assembleDeathSeams — fireCreatureDeath 재진입·준비 단계 예�
     expect(ctx.logger.error).not.toHaveBeenCalled()
   })
 
+  it('MSUMMO 몬스터에 seam을 두 번 불러도 소환 단계는 1회만 실행된다', () => {
+    // 템플릿 인덱스가 비어 실제 소환은 일어나지 않지만, 소환 단계는 템플릿 조회 전에 발급기를 부른다 —
+    // 발급기 호출 횟수가 곧 소환 시도 횟수다.
+    const next = vi.fn(() => 0)
+    const ctx = setup({ alloc: { next } })
+    const { dead, room } = seedKill(ctx, { flags: F_SET('0'.repeat(16), MSUMMO), special: 123 })
+
+    ctx.seams.fireCreatureDeath(dead, room, 500)
+    ctx.seams.fireCreatureDeath(dead, room, 501)
+
+    expect(next).toHaveBeenCalledTimes(1)
+    expectRemovedAndDiscarded(ctx, dead, room)
+    expect(ctx.logger.error).not.toHaveBeenCalled()
+  })
+
   it('준비 단계(분배 계산)가 던지면 예외를 다시 던지되 방 제거·원장 폐기를 끝내고 아무도 적립하지 않는다', () => {
     const ctx = setup()
     const { dead, room } = seedKill(ctx)
