@@ -23,8 +23,6 @@ export interface RoundAudience {
   readonly survivorsToWriteBack: ReadonlySet<string>
   /** `character:stats` 수신자 — 상태 변경자 ∪ 경험치 수령자, 1인 1건. */
   readonly statsRecipients: ReadonlySet<string>
-  /** `world:room` 갱신 대상 — 몬스터가 죽은 라운드에만, 그 방에 아직 있는 라운드 수신자. */
-  readonly roomViewRecipients: ReadonlySet<string>
 }
 
 /** 와이어 타격 필드 — `combat:round`의 `counter`(= melee `received`) 형태에서 파생한다. */
@@ -110,14 +108,10 @@ export function computeRoundAudience(
     [...statsChanged].filter((characterId) => !dead.has(characterId)),
   )
   const statsRecipients = new Set<string>([...statsChanged, ...awarded])
-  const roomViewRecipients = report.monsterDied
-    ? new Set([...roundRecipients].filter((characterId) => report.room.occupants.has(characterId)))
-    : new Set<string>()
   return {
     roundRecipients,
     statsChanged,
     survivorsToWriteBack,
     statsRecipients,
-    roomViewRecipients,
   }
 }

@@ -72,8 +72,8 @@ import type { ConnectionContext } from './connection.js'
  * 종료 정리(lifecyclePort.release)·발화자 방 해석(resolveRoom)이 **동일 인스턴스**를 배후에 둬야 상태가
  * 분기하지 않는다. 팩토리가 entry를 1회 생성해 네 소비자에 같은 참조를 전달한다. 같은 이유로 점유자 이름
  * 리졸버(resolveCharacterName)도 1회 생성해 진입·이동 두 world:room 생산자가 같은 참조를 공유한다.
- * 방 송신기(sendToRoom)도 전송 함수(sendToCharacter) 참조로 1회 생성해 presence 방송기에 넣는다 — 방 단위
- * 전송이 경로마다 다른 송신기를 쓰면 수신자 스냅샷·격리 규칙이 갈릴 수 있다.
+ * 방 송신기(sendToRoom)도 전송 함수(sendToCharacter) 참조로 1회 생성해 presence 방송기·라운드 통지기에
+ * 넣는다 — 방 단위 전송이 경로마다 다른 송신기를 쓰면 수신자 스냅샷·격리 규칙이 갈릴 수 있다.
  * 방 스코프 플레이어 리졸버(resolveRoomPlayer)는 그 이름 리졸버를 **재사용해** 1회 생성한다 — 지목 경로가
  * 표시 경로와 다른 클로저를 배후에 두면 "보이는 이름"과 "지목되는 이름"이 갈린다.
  *
@@ -530,6 +530,8 @@ export function createLiveWorldWiring(
       markCharacterDirty,
       // presence 방송기와 같은 참조 — 통지기와 방송기가 같은 전송 함수를 봐야 한다.
       sendToCharacter,
+      // presence 방송기에 준 것과 같은 방 송신기 — 4단계 방 뷰를 방 점유자 전원에게 보낸다.
+      sendToRoom,
       resolveRoomById,
       resolveCharacterName,
       presence,

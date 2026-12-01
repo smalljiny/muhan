@@ -401,8 +401,8 @@ describe('몬스터 전투 tick 프로덕션 조립 — 보상·방 뷰·수집 
     expect(h.live(P).experience).toBe(pStats.experience)
     expect(h.lastSaved(P)?.experience).toBe(pStats.experience)
     expect(h.lastSaved(P)?.hpCurrent).toBe(pBefore.hpCurrent)
-    // 같은 방 다른 기여자(라운드 수신자 아님): stats 1건만 받는다.
-    expect(h.eventsFor(Q).map((e) => e.type)).toEqual(['character:stats'])
+    // 같은 방 다른 기여자(라운드 수신자 아님): stats 1건과 방 점유자 전원에게 가는 사망 방 뷰를 받는다(#186).
+    expect(h.eventsFor(Q).map((e) => e.type)).toEqual(['character:stats', 'world:room'])
     expect(only(h.eventsFor(Q), 'character:stats').experience).toBeGreaterThan(qBefore.experience)
     expect(h.lastSaved(Q)?.experience).toBe(h.live(Q).experience)
   })
