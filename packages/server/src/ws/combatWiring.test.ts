@@ -442,6 +442,35 @@ describe('createLiveWorldWiring — attackDeps 파생', () => {
   })
 })
 
+describe('createLiveWorldWiring — attackDeps 방 송신기', () => {
+  it('attackDeps.sendToRoom은 transport sendToCharacter로 방 점유자에게 보낸다', () => {
+    const room = makeRoom(4, { occupants: new Set(['char-1', 'char-2', 'char-3']) })
+    const worldGraph = new Map<number, RoomNode>([[4, room]])
+    const h = makeBundle(worldGraph, makeCharacter('char-1', 4))
+    const send = vi.fn<(characterId: string, event: ServerEvent) => void>()
+
+    const wiring = createLiveWorldWiring(h.bundle, { sendToCharacter: send })
+    const event: ServerEvent = {
+      type: 'world:room',
+      roomId: 4,
+      name: '방',
+      longDesc: '',
+      exits: [],
+      occupants: [],
+      items: [],
+      creatures: [],
+    }
+    wiring.attackDeps.sendToRoom(room, event, new Set(['char-1']))
+
+    expect(send.mock.calls).toEqual([
+      ['char-2', event],
+      ['char-3', event],
+    ])
+    // 관찰자 전송 격리 로그는 묶음 logger로 남는다.
+    expect(wiring.attackDeps.logger).toBe(h.bundle.logger)
+  })
+})
+
 describe('createCommandRegistry — combat:attack 조건부 등록', () => {
   const actor = { accountId: 'acct-1', characterId: 'char-1' }
   const permission = createPermissivePermissionAdapter()
