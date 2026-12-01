@@ -114,3 +114,102 @@ describe('describeEvent combat:round', () => {
     expect(spy.mock.calls.filter(([arg]) => arg === other)).toHaveLength(1)
   })
 })
+
+describe('describeEvent combat:observed', () => {
+  type CombatObservedEvent = Extract<ServerEvent, { type: 'combat:observed' }>
+  type WireAttack = CombatObservedEvent['attacks'][number]
+
+  // 명중 타격 1건 — 각 케이스가 검증할 필드만 덮어쓴다.
+  const ATTACK: WireAttack = {
+    hit: true,
+    damage: 12,
+    critical: false,
+    fumble: false,
+    durabilityHit: false,
+    weaponDropped: false,
+  }
+  const MISS: WireAttack = { ...ATTACK, hit: false, damage: 0 }
+
+  // 기본값은 처치 없는 단일 명중이다 — 각 케이스가 검증할 필드만 덮어쓴다.
+  function observedEvent(
+    overrides: Partial<Omit<CombatObservedEvent, 'type'>> = {},
+  ): CombatObservedEvent {
+    return {
+      type: 'combat:observed',
+      attacker: { characterId: 'char-1', name: '갑돌' },
+      targetInstanceId: '3001:c7',
+      targetName: '고블린',
+      hit: true,
+      damage: 12,
+      critical: false,
+      died: false,
+      attacks: [ATTACK],
+      ...overrides,
+    }
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('renders a hit as "[전투] 갑돌 → 고블린 · 피해 12"', () => {
+    expect(describeEvent(observedEvent())).toBe('[전투] 갑돌 → 고블린 · 피해 12')
+  })
+
+  it('renders a critical hit as "피해 12 치명"', () => {
+    const event = observedEvent({ critical: true, attacks: [{ ...ATTACK, critical: true }] })
+
+    expect(describeEvent(event)).toBe('[전투] 갑돌 → 고블린 · 피해 12 치명')
+  })
+
+  it('renders "빗나감" when every attack missed', () => {
+    const event = observedEvent({ hit: false, damage: 0, attacks: [MISS, MISS] })
+
+    expect(describeEvent(event)).toBe('[전투] 갑돌 → 고블린 · 빗나감')
+  })
+
+  it('appends "무기 떨굼" when any attack has weaponDropped', () => {
+    const event = observedEvent({
+      hit: false,
+      damage: 0,
+      attacks: [MISS, { ...MISS, fumble: true, weaponDropped: true }],
+    })
+
+    expect(describeEvent(event)).toBe('[전투] 갑돌 → 고블린 · 빗나감 · 무기 떨굼')
+  })
+
+  it('appends "처치" when the target died', () => {
+    expect(describeEvent(observedEvent({ died: true }))).toBe(
+      '[전투] 갑돌 → 고블린 · 피해 12 · 처치',
+    )
+  })
+
+  it('combines critical and kill as "[전투] 갑돌 → 고블린 · 피해 12 치명 · 처치"', () => {
+    const event = observedEvent({
+      critical: true,
+      died: true,
+      attacks: [{ ...ATTACK, critical: true }],
+    })
+
+    expect(describeEvent(event)).toBe('[전투] 갑돌 → 고블린 · 피해 12 치명 · 처치')
+  })
+
+  it('ignores durabilityHit — no segment is added', () => {
+    const event = observedEvent({ attacks: [{ ...ATTACK, durabilityHit: true }] })
+
+    expect(describeEvent(event)).toBe('[전투] 갑돌 → 고블린 · 피해 12')
+  })
+
+  it('does not serialize a combat:observed event', () => {
+    const event = observedEvent({ died: true })
+    const other: ServerEvent = { type: 'debug:echo:result', text: '퐁' }
+    const spy = vi.spyOn(JSON, 'stringify')
+
+    describeEvent(event)
+    describeEvent(other)
+
+    expect(spy.mock.calls.filter(([arg]) => arg === event)).toHaveLength(0)
+    // 양성 대조: spy가 실제로 호출을 잡고 있음을 같은 테스트에서 확인한다.
+    expect(spy.mock.calls.filter(([arg]) => arg === other)).toHaveLength(1)
+  })
+})
