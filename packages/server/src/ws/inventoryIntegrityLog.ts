@@ -2,7 +2,7 @@ import type { ObjectInstance } from 'shared'
 import { diagnoseInventory, type InventoryIntegrityReport } from '../items/inventoryIntegrity.js'
 import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
 import type { EntryLogger } from '../world/liveCharacterEntry.js'
-import { isolateCall, safeLogError } from './presenceBroadcaster.js'
+import { isolateCall, safeLogError } from './isolate.js'
 
 /**
  * 세션 진입 아이템 결합 진단의 로그 형식(#197 스펙 §3.5 G3) — 진입 래퍼(`liveWorldWiring.ts`의 `entry.place`)가

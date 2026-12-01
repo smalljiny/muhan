@@ -11,7 +11,7 @@ import type { MoveActor, TryMoveDeps } from '../world/tryMove.js'
 import { onCreatureDeath, type CreatureDeathDeps } from '../world/creatureDeath.js'
 import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
-import { isolateCall, safeLogError, type SafeLogError } from './presenceBroadcaster.js'
+import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
 
 /**
  * assembleDeathSeams — `ResolveContext`의 사망 seam 두 개(`fireCreatureDeath`·`firePlayerDeath`)를

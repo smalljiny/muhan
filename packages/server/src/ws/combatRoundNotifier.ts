@@ -10,7 +10,8 @@ import { projectRoomView } from '../world/roomView.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
 import { computeRoundAudience, projectCombatRound } from './combatRoundProjection.js'
 import { sendRevivalNotice } from './revivalNotice.js'
-import { safeLogError, type PresenceBroadcaster, type SafeLogError } from './presenceBroadcaster.js'
+import { safeLogError, type SafeLogError } from './isolate.js'
+import type { PresenceBroadcaster } from './presenceBroadcaster.js'
 
 /**
  * 라운드 통지기 (스펙 §3.4) — combatTick의 `onRoundResolved` 보고서 하나를 받아 되쓰기와 전송을 한다.

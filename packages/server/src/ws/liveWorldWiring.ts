@@ -33,7 +33,8 @@ import type { MoveHandlerDeps } from './handlers/move.js'
 import type { TrainHandlerDeps } from './handlers/train.js'
 import type { StudyHandlerDeps } from './handlers/study.js'
 import { createRoomChannelAdapter } from './roomChannelAdapter.js'
-import { createPresenceBroadcaster, safeLogError } from './presenceBroadcaster.js'
+import { safeLogError } from './isolate.js'
+import { createPresenceBroadcaster } from './presenceBroadcaster.js'
 import {
   createCreatureRemovedHandler,
   createReleaseEnmityCleanup,

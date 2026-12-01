@@ -2,7 +2,8 @@ import type { Character, RoomNode, ServerEvent } from 'shared'
 import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
 import { projectRoomView } from '../world/roomView.js'
 import type { MoveActor } from '../world/tryMove.js'
-import type { PresenceBroadcaster, SafeLogError } from './presenceBroadcaster.js'
+import type { SafeLogError } from './isolate.js'
+import type { PresenceBroadcaster } from './presenceBroadcaster.js'
 
 /**
  * 부활 이동 알림 헬퍼 — 사망 seam이 라이브 문서를 부활 방으로 옮긴 뒤 보내는 알림 묶음.

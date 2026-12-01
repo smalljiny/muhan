@@ -2,7 +2,7 @@ import type { RoomNode } from 'shared'
 import { clearCharacterEnmity } from '../combat/clearCharacterEnmity.js'
 import type { CreatureLedgers } from '../combat/creatureLedgers.js'
 import type { OnCreatureRemoved } from '../world/creatureTick.js'
-import { isolateCall, safeLogError, type PresenceBroadcasterLogger } from './presenceBroadcaster.js'
+import { isolateCall, safeLogError, type IsolateLogger } from './isolate.js'
 
 /**
  * enmityLifecycleWiring — 원장·적 목록 수명의 조립 조각 두 개(#197 G2a·G2c). `createLiveWorldWiring`이 공유
@@ -26,7 +26,7 @@ import { isolateCall, safeLogError, type PresenceBroadcasterLogger } from './pre
  */
 export function createCreatureRemovedHandler(
   ledgers: Pick<CreatureLedgers, 'discard'>,
-  logger: PresenceBroadcasterLogger,
+  logger: IsolateLogger,
 ): OnCreatureRemoved {
   const logError = safeLogError(logger)
   return (creature, room) => {
@@ -63,7 +63,7 @@ export function createCreatureRemovedHandler(
 export function createReleaseEnmityCleanup(
   worldGraph: ReadonlyMap<number, RoomNode>,
   ledgers: Pick<CreatureLedgers, 'forget'>,
-  logger: PresenceBroadcasterLogger,
+  logger: IsolateLogger,
 ): (characterId: string) => void {
   const logError = safeLogError(logger)
   return (characterId) => {
