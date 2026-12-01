@@ -1,0 +1,235 @@
+import { vi, type Mock } from 'vitest'
+import type {
+  Character,
+  ClientCommand,
+  CreatureInstance,
+  ObjectInstance,
+  ServerEvent,
+} from 'shared'
+import { makeCharacter } from '../../world/characterFixtures.testutil.js'
+import { makeCreature, makeRoom } from '../../world/roomFixtures.testutil.js'
+import { makeTemplateIndex } from '../../items/objectFixtures.testutil.js'
+import {
+  createLiveCharacterRegistry,
+  type LiveCharacterRegistry,
+} from '../../world/liveCharacterRegistry.js'
+import { createRoomPlayerResolver, resolveRoomCreature } from '../../world/roomTargetResolvers.js'
+import { buildSpawnTemplateIndex, createInstanceIdAllocator } from '../../world/spawn.js'
+import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
+import { createCombatRegistry, type CombatRegistry } from '../../combat/combatRegistry.js'
+import { createCreatureLedgers, type CreatureLedgers } from '../../combat/creatureLedgers.js'
+import {
+  assemblePlayerCombatState,
+  type CombatStateCarry,
+} from '../../combat/assemblePlayerCombatState.js'
+import type { CombatRng } from '../../combat/dice.js'
+import { maxRollRng } from '../../combat/dice.testutil.js'
+import { assembleDeathSeams } from '../assembleDeathSeams.js'
+import { createTickAwardCollector, type TickAwardCollector } from '../tickAwardCollector.js'
+import { normalizeHandlerEvents } from '../router.js'
+import { createRoomBroadcast, type SendToRoom } from '../roomBroadcast.js'
+import type { ActorContext } from '../actorContext.js'
+import { composeCharacterFlags } from '../../character/flags.js'
+import { createAttackHandler, type AttackHandlerDeps } from './attack.js'
+
+/**
+ * attack 핸들러 테스트 공용 하네스 — `attack.test.ts`와 `attack.observers.test.ts`가 함께 쓴다.
+ * `vi.mock`은 각 테스트 파일이 선언한다(호이스팅이 그 파일 모듈 그래프에 적용된다).
+ */
+
+/** 현재 틱(고정). 쿨다운 비교·flags 만료 판정 기준이 이 값이다. */
+export const NOW = 100
+
+export const actor: ActorContext = { accountId: 'acc-1', characterId: 'char-1' }
+
+/** 공격 명령 팩토리 — 와이어 계약 필드만 싣는다. */
+export function attackCommand(
+  target: string,
+  extra: { ordinal?: number; id?: string } = {},
+): ClientCommand {
+  return { type: 'combat:attack', target, ...extra }
+}
+
+/**
+ * 죽일 수 있는 몬스터 — hpmax·hpcur 1, exp 100이라 한 대 맞으면 죽고 보상이 정확히 100이다
+ * (expdiv = trunc(exp * dmg / hpmax) = 100).
+ */
+export function makeFragileCreature(overrides: Partial<CreatureInstance> = {}): CreatureInstance {
+  return makeCreature('1:c0', '고블린', { hpmax: 1, hpcur: 1, experience: 100, ...overrides })
+}
+
+/** 레지스트리와 독립된 정적 이름 리졸버(T5.1) — 공격자·조력자 이름만 안다. */
+export const STATIC_NAMES: ReadonlyMap<string, string> = new Map([
+  ['char-1', '공격자'],
+  ['char-2', '조력자'],
+])
+export const staticNames = (characterId: string): string | undefined =>
+  STATIC_NAMES.get(characterId)
+
+/** 잘 버티는 몬스터 — 한 대로는 죽지 않는다(비-킬 경로 기본). */
+export function makeToughCreature(overrides: Partial<CreatureInstance> = {}): CreatureInstance {
+  return makeCreature('1:c0', '고블린', { hpmax: 500, hpcur: 500, experience: 100, ...overrides })
+}
+
+export interface SetupOptions {
+  readonly character?: Character
+  readonly inventory?: readonly ObjectInstance[]
+  readonly others?: readonly Character[]
+  readonly creatures?: readonly CreatureInstance[]
+  readonly carry?: CombatStateCarry
+  readonly rng?: CombatRng
+  readonly roomless?: boolean
+  readonly now?: number
+  readonly openerAwards?: TickAwardCollector
+  /**
+   * 방 송신기 감싸기 — 하네스가 만든 실 송신기(`createRoomBroadcast({ sendToCharacter, logger })`, wiring과
+   * 같은 결합)를 받아 핸들러에 줄 송신기를 돌려준다. 미지정이면 실 송신기를 그대로 쓴다.
+   */
+  readonly sendToRoom?: (real: SendToRoom) => SendToRoom
+  /**
+   * 레지스트리와 독립된 이름 리졸버. 주면 `resolveCharacterName`·`resolveRoomPlayer`가 이 함수를 쓴다 —
+   * 이름 조회가 `liveRegistry.get` 호출 수에 섞이지 않아 재조회 지점을 정확히 겨눌 수 있다.
+   */
+  readonly resolveCharacterName?: (characterId: string) => string | undefined
+}
+
+/** `setup`이 돌려주는 하네스 — 반환 타입을 명시해 vitest 내부 타입이 선언 추론에 새지 않게 한다. */
+export interface AttackHarness {
+  readonly handler: ReturnType<typeof createAttackHandler>
+  readonly deps: AttackHandlerDeps
+  readonly liveRegistry: LiveCharacterRegistry
+  readonly combatRegistry: CombatRegistry
+  readonly ledgers: CreatureLedgers
+  readonly room: ReturnType<typeof makeRoom>
+  readonly markCharacterDirty: Mock<MarkCharacterDirty>
+  readonly logger: { error: Mock }
+  readonly liveGet: Mock<LiveCharacterRegistry['get']>
+  readonly now: number
+  readonly nowFn: Mock<() => number>
+  readonly sendToCharacter: SendToCharacterSpy
+}
+
+/**
+ * 핸들러 하네스 — 라이브 레지스트리·전투 레지스트리·원장·사망 seam을 실 구현으로 조립하고
+ * 관측 지점(마킹·시각·방 해석·라이브 조회)만 spy로 감싼다.
+ */
+export function setup(options: SetupOptions = {}): AttackHarness {
+  const now = options.now ?? NOW
+  const nowFn = vi.fn(() => now)
+  const character = options.character ?? makeCharacter({ _id: 'char-1' })
+  const inventory = options.inventory ?? []
+
+  const liveRegistry = createLiveCharacterRegistry()
+  liveRegistry.register({ character, inventory })
+  for (const other of options.others ?? [])
+    liveRegistry.register({ character: other, inventory: [] })
+
+  const occupants = new Set<string>([
+    character._id,
+    ...(options.others ?? []).map((other) => other._id),
+  ])
+  const room = makeRoom({ roomId: 1, occupants, creatures: [...(options.creatures ?? [])] })
+
+  const combatRegistry = createCombatRegistry()
+  const ledgers = createCreatureLedgers()
+  const markCharacterDirty = vi.fn<MarkCharacterDirty>()
+  const logger = { error: vi.fn() }
+  // 오프너 범위 수집기 — wiring처럼 사망 seam 관찰자가 여기에 record한다(OQ3).
+  const openerAwards = options.openerAwards ?? createTickAwardCollector()
+  const sendToCharacter = vi.fn<(characterId: string, event: ServerEvent) => void>()
+  const seams = assembleDeathSeams({
+    liveRegistry,
+    ledgers,
+    markCharacterDirty,
+    onCreatureDeathAwards: (ids) => openerAwards.record(ids),
+    creatureDeathDeps: {
+      templates: buildSpawnTemplateIndex([]),
+      alloc: createInstanceIdAllocator(),
+    },
+    logger,
+    // 플레이어 사망 경로는 이 핸들러 테스트의 관심사가 아니다 — 부활 방 없는 스텁(조회 실패 시 로그만).
+    playerDeathDeps: {
+      resolveRoom: () => undefined,
+      combatRegistry,
+      onRoomEntered: vi.fn(),
+      onRoomLeft: vi.fn(),
+    },
+  })
+  const resolveCharacterName =
+    options.resolveCharacterName ??
+    ((characterId: string): string | undefined => liveRegistry.get(characterId)?.character.name)
+  // wiring과 같은 결합 — 같은 sendToCharacter·logger로 만든 실 방 송신기.
+  const realSendToRoom = createRoomBroadcast({ sendToCharacter, logger })
+  const sendToRoom = options.sendToRoom?.(realSendToRoom) ?? realSendToRoom
+
+  const deps: AttackHandlerDeps = {
+    liveRegistry,
+    combatRegistry,
+    objectTemplates: makeTemplateIndex([]),
+    resolveRoom: vi.fn(() => (options.roomless === true ? undefined : room)),
+    resolveRoomCreature,
+    resolveRoomPlayer: createRoomPlayerResolver(resolveCharacterName),
+    resolveCharacterName,
+    now: nowFn,
+    rng: options.rng ?? maxRollRng,
+    ledgers,
+    fireCreatureDeath: seams.fireCreatureDeath,
+    firePlayerDeath: seams.firePlayerDeath,
+    markCharacterDirty,
+    openerAwards,
+    sendToCharacter,
+    sendToRoom,
+    logger,
+  }
+
+  if (options.carry !== undefined) {
+    combatRegistry.register(
+      assemblePlayerCombatState(
+        { character, inventory },
+        deps.objectTemplates,
+        composeCharacterFlags(character, now),
+        options.carry,
+      ),
+    )
+  }
+
+  // 시드 조립에서 쓴 호출은 계수에서 제외한다(명령당 1회 단언의 기준선).
+  vi.mocked(composeCharacterFlags).mockClear()
+  const liveGet = vi.spyOn(liveRegistry, 'get')
+
+  return {
+    handler: createAttackHandler(deps),
+    deps,
+    liveRegistry,
+    combatRegistry,
+    ledgers,
+    room,
+    markCharacterDirty,
+    logger,
+    liveGet,
+    now,
+    nowFn,
+    sendToCharacter,
+  }
+}
+
+export type SendToCharacterSpy = Mock<(characterId: string, event: ServerEvent) => void>
+
+/** `sendToCharacter` 호출 중 `character:stats`만 — 기여자 통지 단언이 관찰자 이벤트와 섞이지 않게 거른다. */
+export function statsCalls(spy: SendToCharacterSpy): Array<[string, ServerEvent]> {
+  return spy.mock.calls.filter(([, event]) => event.type === 'character:stats')
+}
+
+/** 한 캐릭터가 `sendToCharacter`로 받은 이벤트를 순서대로. */
+export function receivedBy(spy: SendToCharacterSpy, characterId: string): ServerEvent[] {
+  return spy.mock.calls.filter(([id]) => id === characterId).map(([, event]) => event)
+}
+
+/** 핸들러 반환을 라우터와 같은 규칙으로 배열 정규화한다. */
+export function run(
+  handler: ReturnType<typeof createAttackHandler>,
+  command: ClientCommand,
+  who: ActorContext = actor,
+): readonly ServerEvent[] {
+  return normalizeHandlerEvents(handler(command, who))
+}
