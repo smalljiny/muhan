@@ -52,7 +52,7 @@ import { sendRevivalNotice, type RevivalNoticeDeps } from './revivalNotice.js'
  * 건너뜀·예외면 그대로 남아 다음 시도가 한 주기 뒤가 된다 — 같은 원인의 로그가 매초 반복되지 않는다.
  *
  * ## 영속 마킹은 경로당 1회
- * 생존 경로는 6단계에서 1회 마킹한다. 사망 경로는 사망 seam(`firePlayerDeath` (5))이 부활 문서를 이미
+ * 생존 경로는 6단계에서 1회 마킹한다. 사망 경로는 사망 seam(`firePlayerDeath` (4))이 부활 문서를 이미
  * 마킹하므로 여기서 다시 마킹하지 않는다(의도적 — 같은 문서의 이중 마킹은 last-write-wins라 무해하지만
  * 단일 writer를 유지한다). 4단계의 RPPOIS 등록도 마킹하지 않는다 — 어느 경로든 뒤에서 최종 문서가
  * 마킹된다(생존: 6단계, 사망: seam이 poison을 해제한 부활 문서).

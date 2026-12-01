@@ -14,7 +14,7 @@ import { createCreatureLedgers, type CreatureLedgers } from '../combat/creatureL
 import { defaultCombatRng } from '../combat/dice.js'
 import { createCombatTick } from '../combat/combatTick.js'
 import { crtSpell } from '../magic/crtSpell.js'
-import type { OnCombatTick } from '../world/creatureTick.js'
+import type { OnCombatTick, OnCreatureRemoved } from '../world/creatureTick.js'
 import type { HealthPulseHandler } from '../world/healthPulseBinding.js'
 import {
   CHARACTERS_COLLECTION,
@@ -34,6 +34,11 @@ import type { TrainHandlerDeps } from './handlers/train.js'
 import type { StudyHandlerDeps } from './handlers/study.js'
 import { createRoomChannelAdapter } from './roomChannelAdapter.js'
 import { createPresenceBroadcaster, safeLogError } from './presenceBroadcaster.js'
+import {
+  createCreatureRemovedHandler,
+  createReleaseEnmityCleanup,
+} from './enmityLifecycleWiring.js'
+import { reportInventoryIntegrity } from './inventoryIntegrityLog.js'
 import { createLiveSessionLifecycleAdapter } from './liveSessionLifecycleAdapter.js'
 import { assembleDeathSeams, type DeathSeams } from './assembleDeathSeams.js'
 import { createTickAwardCollector, type TickAwardCollector } from './tickAwardCollector.js'
@@ -73,6 +78,9 @@ import type { ConnectionContext } from './connection.js'
  * 굴림 seam(defaultCombatRng)·시계(bundle.now)다. 라운드 통지기는 presence 방송기·이름 리졸버·방 리졸버·
  * markCharacterDirty·전송 함수를 진입·이동 경로와 같은 참조로 받는다. 원장이 갈리면 반격 피해가 오프너
  * 처치 보상에서 빠지고, 레지스트리가 갈리면 반격으로 깎인 hp가 공격 핸들러·세션 종료에 보이지 않는다.
+ * 비사망 소멸(wander-out) 핸들러도 같은 원장 라우터를 쓴다 — 갈리면 배회로 사라진 몬스터의 원장이 공유
+ * 라우터에 남아 누수가 된다. 세션 종결 적대 정리(`entry.release`, G2c)도 같은 라우터를 쓴다 — 갈리면 떠난
+ * 캐릭터의 원장 항목이 남아 다음 처치 보상에 섞인다.
  *
  * 플레이어 health-pulse(재생·DoT) 처리기도 1회 조립한다. 공격 핸들러·전투 tick과 **같은 인스턴스**를 공유하는
  * 대상은 라이브·전투 레지스트리·사망 seam(firePlayerDeath)·굴림 seam(defaultCombatRng)·시계(bundle.now)이고,
@@ -169,6 +177,12 @@ export interface LiveWorldWiringBundle {
    * 등록·2회 바인딩 금지 계약은 `world/healthPulseBinding.ts` 헤더. 없으면 처리기를 꽂지 않는다(재생·DoT 없음).
    */
   readonly bindHealthPulse?: (handler: HealthPulseHandler) => void
+  /**
+   * 비사망 소멸 지연 바인딩 슬롯의 `bind`(선택). 팩토리가 공유 원장 라우터로 조립한 원장 폐기 핸들러를 1회
+   * 꽂는다 — 슬롯 생성·2회 바인딩 금지 계약은 `world/creatureRemovedBinding.ts` 헤더. 없으면 핸들러를 꽂지
+   * 않는다(배회로 사라진 몬스터의 원장이 남는다).
+   */
+  readonly bindCreatureRemoved?: (handler: OnCreatureRemoved) => void
 }
 
 /**
@@ -210,7 +224,7 @@ export interface LiveWorldWiring {
    * 세션 종료(되쓰기 후 제거)가 같은 참조를 본다. 세 소비자가 갈리면 hp가 갈래마다 다르게 보인다.
    */
   readonly combatRegistry: CombatRegistry
-  /** 세션 종료 수명 어댑터(전투상태 되쓰기 → markCharacterDirty → release → 전투상태 제거). liveWorldBinding.entry.release와 같은 인스턴스를 배후에 둔다. */
+  /** 세션 종료 수명 어댑터(전투상태 되쓰기 → markCharacterDirty → release(적대 정리 → 점유 해제 → 전투상태 제거)). liveWorldBinding.entry.release와 같은 인스턴스를 배후에 둔다. */
   readonly lifecyclePort: SessionLifecyclePort
   /**
    * characters 전체 문서 스냅샷 seam(bundle.markDirty를 1회 감싼 단일 인스턴스). moveDeps·lifecyclePort가
@@ -305,6 +319,18 @@ export function createLiveWorldWiring(
     logger: bundle.logger,
   })
 
+  // 몬스터별 데미지 원장 라우터 — **1회** 생성해 공격 누적(attackDeps.ledgers)과 사망 분배
+  // (fireCreatureDeath 내부)가 같은 참조를 쓴다. 두 인스턴스로 갈리면 사망 시점에 읽는 원장이 비어
+  // 기여자 게이트(`ledger.get(id) > 0`)가 전부 탈락하고 보상이 조용히 0이 된다(assembleDeathSeams 헤더).
+  // 진입 래퍼(`entry.release`의 G2c 정리)도 같은 인스턴스를 쓰므로 그 선언보다 앞에서 만든다.
+  const ledgers = createCreatureLedgers()
+
+  // 비사망 소멸 핸들러 — 위 원장 라우터 인스턴스로 만들어 꽂는다(#3).
+  bundle.bindCreatureRemoved?.(createCreatureRemovedHandler(ledgers, bundle.logger))
+
+  // 세션 종결 적대 정리 — 같은 원장 라우터로 1회 만들어 아래 진입 래퍼의 `release`가 부른다(G2c).
+  const clearEnmity = createReleaseEnmityCleanup(bundle.worldGraph, ledgers, bundle.logger)
+
   /**
    * 진입 코어에 전투상태 등록을 덧씌운 entry — 배치 직후 전투상태를 조립해 레지스트리에 넣는다.
    *
@@ -339,6 +365,18 @@ export function createLiveWorldWiring(
       // 점유(occupants)와 레지스트리 엔트리는 `release`가 함께 지우므로 둘은 항상 같이 존재한다.
       const authoritative = bundle.liveRegistry.get(live.character._id) ?? live
       const registered = combatRegistry.get(authoritative.character._id)
+      // G3: 최초 입장일 때만 인벤 결합 실패를 경고로 남긴다(던지지 않는다). 판정은 아래 carry와 같은
+      // 기준(등록된 전투상태 없음)이다 — 재접속(멱등 조기 반환)은 전투상태가 남아 있어 반복하지 않고,
+      // 축출·종결 뒤 새 로그인은 `release`가 전투상태를 지웠으므로 다시 남긴다. 진단 대상은 실제로
+      // 등록된 기준 엔트리의 인벤토리다.
+      if (registered === undefined) {
+        reportInventoryIntegrity(
+          bundle.logger,
+          authoritative.character._id,
+          authoritative.inventory,
+          bundle.objectTemplates,
+        )
+      }
       const carry = registered === undefined ? undefined : toCarry(registered)
       const flags = composeCharacterFlags(authoritative.character, bundle.now())
       combatRegistry.register(
@@ -348,7 +386,12 @@ export function createLiveWorldWiring(
     // 등록·제거를 같은 래퍼가 대칭으로 담당한다 — 제거를 lifecyclePort에만 두면 `entry.release`를
     // 포트 밖에서 부르는 호출자가 생겼을 때 전투상태가 남는다. `remove`는 미등록에 no-op이라
     // 어댑터의 제거와 중복돼도 무해하다.
+    //
+    // 세션 완전 종결(#197 G2c·D6)의 적대 정리도 여기서 한다 — 순서는 정리(격리) → 점유 해제 → 전투상태 제거.
+    // `release`는 grace 만료·정상 종료·새 로그인 축출(`evictedByNewLogin`)·유휴 타임아웃·shutdown 모두에서
+    // 실행되고, grace 안 재접속은 `rebind`라 여기 닿지 않는다 — link-dead 캐릭터의 적대는 유지된다.
     release: (characterId: string) => {
+      clearEnmity(characterId)
       entryCore.release(characterId)
       combatRegistry.remove(characterId)
     },
@@ -415,11 +458,6 @@ export function createLiveWorldWiring(
     markCharacterDirty,
     markObjectDeleted,
   }
-
-  // 몬스터별 데미지 원장 라우터 — **1회** 생성해 공격 누적(attackDeps.ledgers)과 사망 분배
-  // (fireCreatureDeath 내부)가 같은 참조를 쓴다. 두 인스턴스로 갈리면 사망 시점에 읽는 원장이 비어
-  // 기여자 게이트(`ledger.get(id) > 0`)가 전부 탈락하고 보상이 조용히 0이 된다(assembleDeathSeams 헤더).
-  const ledgers = createCreatureLedgers()
 
   // 경험치 수령자 수집기 두 인스턴스 — 각각 **1회** 생성한다(D11·OQ3). 사망 seam 관찰자가 둘 다에 기록하고
   // (fan-out), 각자 자기 범위(`begin`~`end`)에서만 남긴다: tick 인스턴스는 전투 tick 래퍼가, 오프너
@@ -547,7 +585,9 @@ interface CombatTickParts {
  * 나머지 방·몬스터(autonomic·전투) 전체를 건너뛰게 하고 WorldClock 슬롯 catch는 어느 몬스터인지 남기지
  * 않는다. 로깅 자체의 실패도 `safeLogError`가 삼킨다.
  *
- * 한계: 사망 seam 도중 throw하면 그 몬스터의 상태 변경이 반쯤 적용된 채 남을 수 있다(롤백 없음 — 이번 범위 밖).
+ * 사망 seam은 준비·확정 분리와 단계 격리로 I1~I5를 스스로 보장한다(`assembleDeathSeams.ts` 헤더) — 확정
+ * 단계의 외부 호출 예외는 seam 안에서 삼켜진다. 여기까지 올라오는 것은 준비 단계의 예외뿐이고(확정 단계의
+ * 대입은 던지지 않는다), 몬스터 사망이면 그때도 방 제거·원장 폐기는 끝나 있다.
  */
 function assembleAndBindCombatTick(bundle: LiveWorldWiringBundle, parts: CombatTickParts): void {
   const tick = createCombatTick({

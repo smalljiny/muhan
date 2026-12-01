@@ -79,7 +79,7 @@ interface SessionLifecyclePort {
 | 실패 정책 | 포트 throw는 `resolveDisconnect`가 catch·로깅·**삼킴** — teardown은 저장 실패와 무관하게 진행 |
 | 순서 | 레지스트리 제거(선) → 포트 호출 → transport 정리·소켓 close |
 
-기본 어댑터는 `createNoopSessionLifecycleAdapter(logger)` — 종결 사실만 구조 로깅하고 즉시 반환한다. 프로덕션 부트는 라이브 월드 의존 묶음이 주입될 때 실 어댑터(`liveSessionLifecycleAdapter.ts`)를 파생해 이 자리를 대체한다: 종료 시점 방을 `markDirty`한 뒤(dirty-before-release) 라이브 엔트리·방 점유를 해제한다. 기준 [`live-world-foundation.md`](live-world-foundation.md).
+기본 어댑터는 `createNoopSessionLifecycleAdapter(logger)` — 종결 사실만 구조 로깅하고 즉시 반환한다. 프로덕션 부트는 라이브 월드 의존 묶음이 주입될 때 실 어댑터(`liveSessionLifecycleAdapter.ts`)를 파생해 이 자리를 대체한다: 종료 시점 방을 `markDirty`한 뒤(dirty-before-release) 라이브 엔트리·방 점유를 해제한다. 해제에 앞서 월드의 모든 몬스터에서 그 캐릭터의 적 항목·원장 항목을 정리한다([`combat.md`](combat.md) "원장·적 목록 수명") — grace 안 재접속(`rebind`)은 이 경로에 닿지 않으므로 link-dead 캐릭터의 적대는 유지된다. 기준 [`live-world-foundation.md`](live-world-foundation.md).
 
 ## 동작
 

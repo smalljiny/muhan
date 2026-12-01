@@ -7,7 +7,7 @@ import {
   type SpawnTemplateIndex,
   type InstanceIdAllocator,
 } from './spawn.js'
-import { createCreatureTick, type OnCombatTick } from './creatureTick.js'
+import { createCreatureTick, type OnCombatTick, type OnCreatureRemoved } from './creatureTick.js'
 import { createRandomSpawn, type SpawnRng } from './randomSpawn.js'
 import {
   createInvasion,
@@ -41,7 +41,7 @@ import type { MoveActor } from './tryMove.js'
  *
  * 확률 seam은 각 슬롯 모듈 기본값(neverFireRng·defaultSpawnRng·defaultInvasionRng)을 그대로 쓴다 —
  * 실 확률 굴림 연결은 E6/E8 담당이고, 그 실행 경로는 슬롯 단위 테스트가 이미 검증한다. 팩토리 deps는
- * E6/E7 seam(onCombatTick·broadcast·creatureRng)과 테스트 격리용 주입(templates·events·worldRoot)만
+ * E6/E7 seam(onCombatTick·onCreatureRemoved·broadcast·creatureRng)과 테스트 격리용 주입(templates·events·worldRoot)만
  * 노출한다.
  */
 export interface WorldRuntimeDeps {
@@ -70,6 +70,11 @@ export interface WorldRuntimeDeps {
   readonly invasionRng?: InvasionRng
   /** §3.5 게이트 통과 몬스터 전투 디스패치(기본 no-op, E6이 대체). */
   readonly onCombatTick?: OnCombatTick
+  /**
+   * 비사망 소멸(wander-out) 통지(기본 no-op). boot는 `createCreatureRemovedBinding()` 슬롯의 참조를 넘기고,
+   * 원장 폐기 핸들러는 라이브 월드 조립이 나중에 꽂는다(`creatureRemovedBinding.ts` 헤더).
+   */
+  readonly onCreatureRemoved?: OnCreatureRemoved
   /** invasion 방송 seam(기본 no-op, E7이 전역 방송으로 대체). */
   readonly broadcast?: SpawnBroadcast
 }
@@ -108,6 +113,7 @@ export function createWorldRuntime(
   const creatureTick = createCreatureTick({
     activeSet,
     onCombatTick: deps.onCombatTick,
+    onCreatureRemoved: deps.onCreatureRemoved,
   })
   const randomSpawn = createRandomSpawn({
     rooms: () => activeSet.activeRooms(),

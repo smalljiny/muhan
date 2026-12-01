@@ -3,6 +3,7 @@ import type { CombatRng } from './dice.js'
 import type { CombatRegistry } from './combatRegistry.js'
 import type { CreatureLedgers } from './creatureLedgers.js'
 import type { PlayerCombatState } from './playerState.js'
+import type { FirePlayerDeath } from './playerDeathSeam.js'
 import {
   resolveAttack,
   rollHit,
@@ -72,6 +73,10 @@ export type SpellCastResult = 'cast' | 'none'
 /**
  * 주문 시전 seam — MMAGIC 몬스터가 target에게 주문을 시전한다(A6 담당). 반환값이 근접 진행 여부를 정한다.
  * update.c:348 return 2(라운드 재시작)는 #84 범위 밖이라 이식하지 않는다. 기본 seam은 'none'을 반환한다.
+ *
+ * 계약: 시전으로 target의 사망 seam을 실행했으면 반드시 'cast'를 반환해야 한다. 라운드가 거기서 끝나야
+ * 사망 seam의 `forget`으로 라우터에서 떨어진 원장 참조에 반격 피해가 쌓이지 않는다(`creatureLedgers.ts`의
+ * `forget` 전제).
  */
 export type CastSpellSeam = (
   caster: CreatureInstance,
@@ -156,8 +161,11 @@ export interface CombatTickDeps {
   readonly ledgers: Pick<CreatureLedgers, 'for'>
   /** 몬스터 사망 seam — resolveAttack이 (dead, room, now)로 실행. */
   readonly fireCreatureDeath: (dead: CreatureInstance, room: RoomNode, now: number) => void
-  /** 플레이어 사망 seam — resolveAttack이 (dead, room, now)로 실행. */
-  readonly firePlayerDeath: (dead: PlayerCombatState, room: RoomNode, now: number) => void
+  /**
+   * 플레이어 사망 seam — 4인자 단일 출처(`playerDeathSeam.ts`). resolveAttack·castSpell은 ctx의 3인자 seam
+   * (dead, room, now)로 부르고, 라운드 로컬 클로저가 이번 라운드 몬스터를 `killer`로 덧붙여 실행한다(#197 D7b).
+   */
+  readonly firePlayerDeath: FirePlayerDeath
   /**
    * tick 소스 공급자 — 실 연결에서 반드시 WorldClock/creatureTick 슬롯이 쓰는 동일 monotonic tick
    * 소스(tickSec)를 읽어야 한다. Date.now 등 다른 시계에 물리면 player nextAttackAt 쿨다운이 몬스터
@@ -236,10 +244,12 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
 
     // 플레이어 사망 seam 라운드 로컬 래퍼 — 실행된 characterId를 기록한 뒤 deps에 위임한다. 시전 치사
     // 판정(D7)과 보고서 playerDeaths가 이 기록을 쓴다. 사망 1회 실행 규칙은 기존 호출 지점 그대로다.
+    // 이번 라운드 몬스터를 killer로 넘긴다(#197 D7b) — 근접·시전 치사가 모두 이 래퍼를 지나므로 resolveAttack·
+    // castSpell 호출 지점은 3인자 그대로다. 래퍼 자신의 타입은 ctx가 요구하는 3인자 seam이다.
     const playerDeaths: string[] = []
     const firePlayerDeath: ResolveContext['firePlayerDeath'] = (dead, deathRoom, deathNow) => {
       playerDeaths.push(dead.characterId)
-      deps.firePlayerDeath(dead, deathRoom, deathNow)
+      deps.firePlayerDeath(dead, deathRoom, deathNow, creature)
     }
     const counters: { characterId: string; outcome: AttackOutcome }[] = []
     const report = (incoming: IncomingAction, monsterDied: boolean): void => {

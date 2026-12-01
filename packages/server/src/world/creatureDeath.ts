@@ -11,7 +11,8 @@ import type { SpawnTemplateIndex, InstanceIdAllocator } from './spawn.js'
  *   1. perm 리스폰 타이머 리셋(die_perm_crt, creature.c:553) — MPERMT 몬스터 사망 시 방 permMon[]에서
  *      동명·cooldown 미경과 슬롯의 ltime을 사망 시각으로 재시작한다.
  *   2. MSUMMO 소환(summon_crt, creature.c:821) — 사망 몬스터의 special 몬스터 번호로 부하 1마리를 소환한다.
- *   3. 제거 — 죽은 몬스터를 방 creatures[]에서 splice한다(활성 시뮬레이션 이탈).
+ *   3. 제거 — 죽은 몬스터를 방 creatures[]에서 splice한다(활성 시뮬레이션 이탈). 1·2단계가 던져도
+ *      `finally`로 항상 실행된다(예외는 다시 던진다 — 근거는 `onCreatureDeath` JSDoc).
  *
  * ── special 3도메인 분리 (플랜 T5.3, A11 §5) ──────────────────────────────────
  * 원본에서 `special` 필드는 세 구조체가 각기 다른 의미로 재사용한다. 무한에는 범용 스크립팅 엔진이
@@ -104,6 +105,12 @@ function resetPermRespawnTimer(dead: CreatureInstance, room: RoomNode, now: numb
 /**
  * 사망 처리 진입점 — perm 리셋 → MSUMMO 소환 → 방 creatures[] 제거 순으로 처리한다(die_perm_crt 시퀀스).
  *
+ * **제거는 `finally`로 항상 실행된다.** 1·2단계가 던지면 예외는 호출자로 그대로 올라가지만, 죽은
+ * 몬스터는 이미 방 배열에서 빠져 있다. hp<1 몬스터가 방에 남으면 다음 라운드에 재지목·재사망하기
+ * 때문이다(사망 seam 불변식 I2). 프로덕션 의존(`alloc.next`·`fromTemplate`·`templates.get`)은 지금
+ * 던질 경로가 없지만, deps가 주입 seam이라 어떤 구현이 들어올지 이 함수가 보장할 수 없어 방어한다.
+ * 예외를 삼켜 로그로 남기는 격리는 이 함수가 아니라 사망 seam(`ws/assembleDeathSeams.ts`)의 책임이다.
+ *
  * 제거는 방 creatures[] splice로 충분하다 — activeSet은 방 단위(occupants 기반) 컬렉션이라 개별 몬스터
  * 멤버십이 없다. 방 배열에서 빠지면 creatureTick이 순회하지 않아 활성 시뮬레이션에서 이탈한다(wander-out
  * applyResult "활성집합은 방 단위라 별도 처리 불요" 선례와 일치). 참조 미존재(이미 제거)여도 안전하다.
@@ -114,13 +121,16 @@ export function onCreatureDeath(
   now: number,
   deps: CreatureDeathDeps,
 ): void {
-  // 1. perm 리스폰 타이머 리셋(MPERMT).
-  resetPermRespawnTimer(dead, room, now, deps.templates)
+  try {
+    // 1. perm 리스폰 타이머 리셋(MPERMT).
+    resetPermRespawnTimer(dead, room, now, deps.templates)
 
-  // 2. MSUMMO 소환(부하 1마리).
-  onDeathSummon(dead, room, now, deps)
-
-  // 3. 제거 — 죽은 몬스터를 방 creatures[]에서 splice(참조 기반, 소환 push와 무관).
-  const idx = room.creatures.indexOf(dead)
-  if (idx >= 0) room.creatures.splice(idx, 1)
+    // 2. MSUMMO 소환(부하 1마리).
+    onDeathSummon(dead, room, now, deps)
+  } finally {
+    // 3. 제거 — 죽은 몬스터를 방 creatures[]에서 splice(참조 기반, 소환 push와 무관).
+    //    1·2가 던져도 실행한다. 예외는 삼키지 않고 그대로 올려 보낸다(격리는 사망 seam 책임).
+    const idx = room.creatures.indexOf(dead)
+    if (idx >= 0) room.creatures.splice(idx, 1)
+  }
 }

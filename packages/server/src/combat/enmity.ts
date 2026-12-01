@@ -33,6 +33,8 @@ export function registerEnemy(creature: CreatureInstance, attackerId: string): v
  *
  * `registerEnemy`와 대칭으로 라이브 가변 배열을 in-place splice해 참조를 보존하며, 남은 적의 순서는
  * 그대로다. 데미지 원장은 건드리지 않는다 — 원장 정리는 이 모듈 범위 밖이다(몬스터 사망 시 폐기).
+ * 오라클 `del_enm_crt`는 etag를 free해 누적 피해도 함께 지우므로, 플레이어를 몬스터에게서 잊게 하는
+ * 호출자는 이 함수를 직접 부르지 말고 원장 항목까지 짝으로 지우는 `forgetEnemy`(`creatureLedgers.ts`)를 쓴다.
  */
 export function removeEnemy(creature: CreatureInstance, characterId: string): void {
   const index = creature.enemies.indexOf(characterId)

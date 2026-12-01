@@ -17,7 +17,8 @@ import type { CombatRegistry } from '../combat/combatRegistry.js'
  *  1. 라이브 전투상태(hp·mp)를 캐릭터 문서로 되쓴다.
  *  2. 그 문서를 dirty로 표시해 다음 저장 주기에 영속화되게 한다(최종 방 currentRoom도 함께 실린다).
  *  3. Story 3의 release 코어로 방 점유(occupants)와 라이브 레지스트리 엔트리를 제거한다.
- *     전투상태 레지스트리 엔트리 제거도 그 release가 함께 담당한다(아래 "제거 담당자" 절).
+ *     전투상태 레지스트리 엔트리 제거도 그 release가 함께 담당한다(아래 "제거 담당자" 절). 전 방 몬스터의
+ *     적 목록·원장에서 그 캐릭터를 지우는 정리(G2c)도 같은 release 래퍼가 맡는다.
  *
  * no-op 어댑터(createNoopSessionLifecycleAdapter)와 달리 이 어댑터는 실제 도메인 상태를 변이한다.
  * 단, 실 DB write는 하지 않는다 — markDirty로 side registry에만 기록하고 실 flush는 저장 스케줄러/
@@ -140,6 +141,7 @@ export function createLiveSessionLifecycleAdapter(
       // (4) Story 3 release 코어 재사용(T6.2): broadcastLeave(exited) → occupants.delete → onRoomLeft → registry.remove.
       //     **전투상태 제거도 여기서 일어난다** — 조립 팩토리가 `place`(등록)와 `release`(제거)를
       //     같은 래퍼에 대칭으로 뒀기 때문이다. 이 어댑터가 따로 제거하면 담당자가 둘이 된다.
+      //     전 방 몬스터의 적 목록·원장 정리(G2c)도 `release` 래퍼가 맡는다 — 이 어댑터는 원장을 모른다.
       deps.release(ctx.characterId)
     },
   }

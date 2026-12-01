@@ -1,9 +1,9 @@
 import { matchTarget, type NameMatchable, type ObjectInstance } from 'shared'
 import { F_ISSET, OINVIS, PDINVI } from '../world/hexFlags.js'
 import type { EquippedPair } from './equipStats.js'
+import { isSlotted } from './inventoryIntegrity.js'
 import { pairObjects } from './objectPairing.js'
 import type { ObjectTemplateIndex } from './objectTemplate.js'
-import { MAXWEAR } from './taxonomy.js'
 
 /**
  * 인벤 스코프 대상 리졸버 — 오라클 `study`(`legacy/muhan/src/magic1.c:279-293`)의 2단 탐색을 이식한다.
@@ -61,7 +61,7 @@ import { MAXWEAR } from './taxonomy.js'
  * ## 템플릿 미해석은 별도 결과로 보고하지 않는다
  * `ObjectInstance`에 `name`·`keys`가 없어 템플릿 미해석 인스턴스는 **원리적으로 이름이 없다**. 따라서
  * 질의 시점에 "템플릿 미해석"과 "미소지"를 구분할 수단이 없고, 리졸버는 미해석을 별도 결과로 보고하지
- * 않는다 — 데이터 일치 실패를 관측하려면 결합 시점(hydrate·pairing)의 로그가 맞는 자리다.
+ * 않는다 — 데이터 일치 실패는 세션 진입 시 `diagnoseInventory`(`inventoryIntegrity.ts`)가 경고로 남긴다.
  * 미해석 인스턴스는 후보에서 빠지며 서수 슬롯도 소모하지 않는다.
  *
  * ## ⚠ 알려진 divergence — 1단 서수 기준 순서
@@ -106,27 +106,6 @@ interface CarriedCandidate extends NameMatchable {
 function isCarriedVisible(objectFlags: string, observerFlags: string): boolean {
   if (F_ISSET(observerFlags, PDINVI)) return true
   return !F_ISSET(objectFlags, OINVIS)
-}
-
-/**
- * 2단 스캔 자격 판정 — 착용 상태이면서 `ready[]`에 자리가 있는 슬롯 번호를 가진 인스턴스.
- *
- * 슬롯 범위를 `0 <= slot < MAXWEAR`로 제한하는 것은 오라클 루프 `for(n=0; n<MAXWEAR; n++)`가
- * 그 밖의 번호에 도달할 수 없기 때문이다. `objectSchema.slot`은 `z.int().nullable()`이라 음수·20 이상도
- * 통과하므로(현재 생산 경로 `wear.ts:resolveSlot`은 0..19만 낸다) `null`을 뺀 것과 같은 논리로 뺀다.
- *
- * 타입 술어를 쓰는 이유는 정렬 비교자에서 `slot`을 `number`로 좁히기 위해서다. 술어 없이
- * `.filter(...).sort((a, b) => (a.slot ?? 0) - ...)`로 쓰면 `?? 0`이 **도달 불가능한 죽은 분기**로
- * 남는다(직전 필터가 null을 이미 제거했다).
- *
- * ⚠ `equipped === true`인데 slot이 무효(`null`·음수·`>= MAXWEAR`)인 인스턴스는 여기서도 빠지고
- * 1단 스캔(`equipped === false` 필터)에서도 빠져 **이름으로 영구히 지목 불가**가 된다. 무로그라
- * 운영 중 추적 수단이 없다 — 정상 미착용 탈락과 구분해 경고를 내는 것이 후속 과제다.
- * <!-- 추적 이슈: #143 -->
- */
-function isSlotted(instance: ObjectInstance): instance is ObjectInstance & { slot: number } {
-  if (instance.equipped !== true || instance.slot === null) return false
-  return instance.slot >= 0 && instance.slot < MAXWEAR
 }
 
 /**
@@ -176,7 +155,7 @@ export const resolveCarriedObject: CarriedObjectResolver = (
   // 오라클은 `ready[]`를 인덱스 오름차순으로 훑으므로 슬롯 번호가 곧 서수 기준이다(인벤 배열 순서가 아니다).
   // `slot`이 null이거나 `[0, MAXWEAR)` 밖인 착용 인스턴스는 `ready[]`에 자리가 없어 오라클 루프가
   // 도달할 수 없으므로 후보에서 뺀다(`isSlotted` 참조) — 착용 상태와 슬롯 번호가 어긋난 데이터 일치
-  // 실패이지, 이름으로 지목 가능한 대상이 아니다.
+  // 실패이지, 이름으로 지목 가능한 대상이 아니다. 이 탈락은 세션 진입 시 `diagnoseInventory`가 경고로 남긴다.
   const wornSorted = inventory.filter(isSlotted).sort((a, b) => a.slot - b.slot)
   // 가시성 게이트를 두지 않는다 — 오라클 `ready[]` 루프 조건이 `EQUAL` 하나뿐이다(magic1.c:285).
   const worn = toCandidates(wornSorted, index)

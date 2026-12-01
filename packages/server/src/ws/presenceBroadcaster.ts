@@ -104,6 +104,30 @@ export function safeLogError(logger: PresenceBroadcasterLogger): SafeLogError {
   }
 }
 
+/**
+ * 외부 호출 하나를 격리한다 — 던지면 `{ err, ...fields }` 로그 1건을 남기고 삼켜 호출자의 다음 단계가
+ * 계속 실행되게 한다. `logError`가 `safeLogError`로 만든 것이므로 이 함수는 어떤 경우에도 던지지 않는다.
+ *
+ * `ws/healthPulseWiring.ts`·`ws/combatRoundNotifier.ts`의 파일 로컬 `isolate`와 같은 패턴이다. 그 둘은
+ * 자기 컨텍스트 객체에 묶여 있어 그대로 두었고, 새로 격리가 필요한 곳은 이 함수를 쓴다.
+ *
+ * @returns `work`가 끝까지 실행됐으면 `true`, 던져서 삼켰으면 `false`.
+ */
+export function isolateCall(
+  logError: SafeLogError,
+  fields: Record<string, unknown>,
+  msg: string,
+  work: () => void,
+): boolean {
+  try {
+    work()
+    return true
+  } catch (err) {
+    logError({ err, ...fields }, msg)
+    return false
+  }
+}
+
 export function createPresenceBroadcaster(deps: PresenceBroadcasterDeps): PresenceBroadcaster {
   // 로깅 자체의 실패도 호출자(점유 상태 갱신 경로)로 새지 않게 삼킨다.
   const logError = safeLogError(deps.logger)

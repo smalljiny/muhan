@@ -50,5 +50,6 @@ export type {
   CombatRoundReport,
   IncomingAction,
 } from './combatTick.js'
+export type { FirePlayerDeath } from './playerDeathSeam.js'
 export { initiateAttack } from './initiateAttack.js'
 export type { InitiateContext, InitiateResult } from './initiateAttack.js'

@@ -67,11 +67,15 @@ server에 두고, 순수 공식 하위 모듈로 나눠 테스트하기 쉽게 �
 | `initiateAttack.ts` | 플레이어 오프너 `initiateAttack`. 개시 게이트(pre/post 무적 분해), `resolveAttack` 1회, death ripple, 적대 등록을 묶는다. **#121이 `ws/handlers/attack.ts`에서 라이브로 호출한다.** |
 | `assemblePlayerCombatState.ts` | `LiveCharacter` → `PlayerCombatState` 조립기(순수, #121). 장비 페어링, `projectEquipStats` 변환, WIELD 무기 해석을 묶어 전투 입력을 만든다. `flags`는 합성하지 않고 주입받는다. 다음 조립으로 넘길 3필드를 만드는 `toCarry`도 함께 export한다. |
 | `applyVitals.ts` | 전투상태의 hp·mp를 캐릭터 문서에 병합한다(순수, #121). 하한 0 클램프를 담당한다. `combatant.ts`의 피해 차감에는 클램프가 없어 음수가 될 수 있다. 그런데 `characterSchema`와 와이어 `character:stats`가 둘 다 `min(0)`이라 음수 값은 조용한 flush 실패로 이어진다. 되쓰기 지점이 둘(공격 핸들러, 세션 종료)이라 별도 모듈로 뺐다. |
-| `creatureLedgers.ts` | `createCreatureLedgers()`. `Map<instanceId, DamageLedger>` 라우터다(#121). 아래 "ledger per-creature 스코핑" 문제를 해결한다. |
+| `creatureLedgers.ts` | `createCreatureLedgers()`. `Map<instanceId, DamageLedger>` 라우터다(#121). 아래 "ledger per-creature 스코핑" 문제를 해결한다. `for`(없으면 생성)·`discard`(원장 폐기)·`forget`(공격자 항목 하나 제거, 원장을 만들지 않고 비면 라우터에서 삭제)·`has`(조회 전용)와, 적 항목·원장 항목을 짝으로 지우는 `forgetEnemy`를 제공한다. |
+| `clearCharacterEnmity.ts` | `clearCharacterEnmity(rooms, ledgers, characterId)`. 주어진 방들의 모든 몬스터에서 한 캐릭터의 적 항목·원장 항목을 짝으로 지운다(세션 종결 정리, 오라클 `clear_enm_crt`). |
+| `playerDeathSeam.ts` | `FirePlayerDeath` 타입. 죽인 주체(`killer`)를 받는 플레이어 사망 seam 4인자 시그니처의 단일 출처다. |
 | `ws/statusGrant.ts` | `createStatusGrant(deps)`. 라운드 통지기 0단계(되쓰기 앞)에서 근접 `specialAttack` 마커(poison·disease·blind)를 표적 라이브 문서 `statusEffects`에 무기한(`INDEFINITE_UNTIL`) 부여한다. 그 라운드에 사망한 표적은 제외한다(D13). |
 | `ws/refreshCombatState.ts` | statusEffects 변경 뒤 flags 재합성과 carry 보존 재조립을 하는 공용 헬퍼다(`statusGrant`·`healthPulseWiring`이 공유). |
 | `ws/healthPulseWiring.ts` | 플레이어별 `LT_HEALS` 스케줄 처리기. 아래 "health-pulse 라이브 연결"에서 설명한다. 1Hz 지연 바인딩 슬롯은 `world/healthPulseBinding.ts`다. |
 | `ws/revivalNotice.ts` | `sendRevivalNotice`. 라운드 통지기와 health-pulse가 공유하는 부활 이동 알림 전송이다(stats 전송은 호출자 책임). |
+| `ws/enmityLifecycleWiring.ts` | 원장·적 목록 수명의 조립 조각. `createCreatureRemovedHandler`(wander-out된 몬스터의 원장 폐기)와 `createReleaseEnmityCleanup`(세션 종결 시 전 방 적대 정리)이다. 둘 다 예외를 스스로 삼키고 로그 1건을 남긴다. |
+| `ws/presenceBroadcaster.ts` | (전투 관련) `safeLogError`와 `isolateCall` — 외부 호출 하나를 격리해 실패를 로그 1건으로 삼키는 공용 헬퍼. 사망 seam의 단계 격리와 위 조립 조각이 쓴다. |
 | `index.ts` | 공개 배럴. dice(+`defaultCombatRng`)/constants/playerState/combatRegistry/combatant/attackStats/pvp/enmity/resolveAttack/combatTick/initiateAttack에 #121이 더한 assemblePlayerCombatState·applyVitals·creatureLedgers를 내보낸다. `combatTick` 계열은 `createCombatTick`과 타입 `CombatTickDeps`·`CastSpellSeam`·`SpellCastResult`·`CombatRoundReport`·`IncomingAction`을 내보낸다. `rollHit`·`noDamageOutcome`은 `resolveAttack.ts`에서 export하지만 배럴에는 없다(`combatTick.ts`가 파일에서 직접 import). specialAttack·statusEffects·dot·aggro·flee는 여전히 내부에서만 쓴다(소비처 조립은 후속). |
 
 이 토픽에서 두 모듈에 새 상수를 추가했다.
@@ -385,8 +389,8 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
   조립) 핸들러를 만들지만 어디에도 꽂지 않아 몬스터가 반격하지 않는다.
 - **몬스터 단위 예외 격리**: 핸들러 래퍼가 tick 호출을 try/catch로 감싸 `{ err, creatureInstanceId, roomId }`를
   로그로 남기고 삼킨다. `creatureTick`이 `onCombatTick`을 try/catch 없이 부르므로, 격리가 없으면 한 몬스터의
-  예외가 그 tick의 나머지 방·몬스터를 건너뛰게 한다. 사망 seam 도중 예외가 나면 그 몬스터의 상태 변경이 반쯤
-  적용된 채 남을 수 있다(롤백 없음).
+  예외가 그 tick의 나머지 방·몬스터를 건너뛰게 한다. 사망 seam은 스스로 단계 격리를 하므로(아래 "사망 seam
+  원자성") 사망 처리 도중의 외부 호출 실패는 이 래퍼까지 올라오지 않는다. 올라오는 것은 준비 단계 예외뿐이다.
 - **tick 범위 경험치 수집기**: 래퍼가 호출 시작에 수집기 `begin()`, `finally`에서 `end()`를 부른다. 수집기가 켜진
   동안 사망 seam의 경험치 수령자 관찰자(`onCreatureDeathAwards`)가 기록하고, 통지기가 라운드 수신자 밖의
   기여자에게도 `character:stats`를 보낸다. 이 tick 인스턴스는 오프너 처치 시점에는 꺼져 있다.
@@ -400,12 +404,43 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
   사망 seam·rng·시계로 조립해 1Hz 슬롯에 꽂는다. 상태 부여기 `createStatusGrant`는 라운드 통지기 0단계에서
   호출된다. 부활 알림 전송은 통지기와 health-pulse가 `sendRevivalNotice`를 공유한다.
 - **사망 seam(`firePlayerDeath`) 실처리**: `ws/assembleDeathSeams.ts`가 상태만 바꾸고 아무것도 전송하지 않는다.
-  순서는 (0) 부활 방(`DEFAULT_REVIVE_ROOM` 1008 또는 주입값)과 라이브 엔트리를 먼저 확인(실패하면 `logger.error`만
-  남기고 아무것도 바꾸지 않음), (1) 방 안 모든 몬스터의 `enemies`에서 사망자를 `removeEnemy`(오라클
-  `del_enm_crt`, 원장은 건드리지 않음), (2) `applyPlayerDeath`(경험치 손실·부활 방·hp/mp 풀회복), (3) 출발 방과
-  부활 방이 다르면 점유 이동과 `onRoomLeft`·`onRoomEntered` 훅, (4) 풀회복 값으로 **새** 전투상태 객체 등록
-  (인자 `dead`는 바꾸지 않아 이번 라운드 보고서의 시전 피해 산출과 반격 자격 판정이 옛 값을 본다), (5) 라이브
-  레지스트리 재등록과 `markCharacterDirty` 1회다. 장비 낙하와 사망 전체 방송은 옮기지 않았다.
+  **준비**와 **확정**으로 나뉜다. 준비는 상태를 바꾸지 않는다: 부활 방(`DEFAULT_REVIVE_ROOM` 1008 또는 주입값)과
+  라이브 엔트리를 확인하고(실패하면 로그만 남기고 아무것도 바꾸지 않음), `applyPlayerDeath`(경험치 손실·부활 방·
+  hp/mp 풀회복)로 부활 문서를, 그 문서로 flags를 다시 합성한 **새** 전투상태 객체를 만든다(인자 `dead`는 바꾸지
+  않아 이번 라운드 보고서의 시전 피해 산출과 반격 자격 판정이 옛 값을 본다). 확정 순서는 (1) **죽인 몬스터
+  하나**의 `enemies`와 원장에서 사망자 항목을 짝으로 제거(`forgetEnemy` — 오라클 `die()`의 `del_enm_crt`.
+  죽인 주체가 없는 DoT 사망은 어느 몬스터에서도 지우지 않는다), (2) 출발 방과 부활 방이 다르면 점유 이동과
+  `onRoomLeft`·`onRoomEntered` 훅, (3) 전투 레지스트리 등록, (4) 라이브 레지스트리 재등록과 `markCharacterDirty`
+  1회다. 레지스트리 등록은 훅 뒤라 훅은 사망 전 문서를 본다. 장비 낙하와 사망 전체 방송은 옮기지 않았다.
+- **죽인 주체(`killer`) 전달**: 사망 seam의 4인자 시그니처 `FirePlayerDeath`(`combat/playerDeathSeam.ts`)가 단일
+  출처다. `combatTick`의 라운드 로컬 클로저가 이번 라운드의 몬스터를 `killer`로 덧붙이므로 근접 치사와 시전
+  치사가 모두 죽인 몬스터를 넘긴다. `ResolveContext`의 3인자 seam은 그대로이고, health-pulse(DoT)와 공격
+  핸들러는 `killer` 없이 부른다(공격 핸들러 경로에서는 플레이어가 죽지 않는다).
+- **사망 seam 원자성**: 두 seam 모두 어느 단계가 예외를 만나도 상태가 반쯤 적용된 채 남지 않는다. 롤백이 아니라
+  "준비·확정 분리 + 외부 호출 단계 격리"로 보장한다 — 실패할 수 있는 조회·계산은 상태 변경 전에 끝내고, 확정
+  단계의 외부 호출(훅·영속 마킹·관찰자)은 하나씩 격리해 하나가 던져도 뒤의 대입과 호출이 실행된다. 삼킨 예외는
+  `{ err, step, characterId 또는 creatureInstanceId, roomId }` 로그 1건을 남긴다.
+  - `fireCreatureDeath`: 분배 계산과 기여자별 적립 문서 생성(준비) → 기여자마다 `register`·`markCharacterDirty`를
+    각각 격리해 적립 → `onCreatureDeathAwards` 격리 호출 → `finally`에서 `onCreatureDeath`(격리)와 원장 폐기.
+    기여자 한 명의 적립 실패가 다른 기여자를 막지 않고, 경험치는 기여자마다 최대 1회이며, seam이 끝나면 죽은
+    몬스터는 방에 없고 원장은 폐기돼 있다. `register`가 실패한 기여자는 수령자 목록에서 빠지고, `markCharacterDirty`만
+    실패한 기여자는 라이브 경험치가 올랐으므로 목록에 남는다. `onCreatureDeath`(`world/creatureDeath.ts`)도 타이머·
+    소환이 던져도 방 제거를 `finally`로 끝낸다. 준비 단계 예외(분배 계산)는 삼키지 않는다 — 방 제거와 원장 폐기를
+    끝낸 뒤 올라가고, 그 사망의 보상은 지급되지 않는다. 같은 몬스터로 seam이 다시 불리면(재진입) 원장이 이미
+    폐기돼 보상이 나가지 않고, 몬스터가 방에 없으므로 `onCreatureDeath`도 건너뛰어 perm 리셋·MSUMMO 소환이
+    반복되지 않는다.
+  - `firePlayerDeath`: `onRoomLeft`·`onRoomEntered`·`markCharacterDirty`를 격리한다. 어느 것이 던져도 사망자의
+    방 점유, 라이브 문서의 `currentRoom`, 전투 레지스트리의 hp·mp·flags가 모두 "부활 방, 풀회복"을 가리킨다.
+    훅이 던지면 그 훅이 맡은 방 활성화 상태는 실제 점유와 어긋난 채 남을 수 있고, 다음 입·퇴장 훅이 다시 맞춘다.
+- **원장·적 목록 수명**: 몬스터별 원장과 `enemies`의 항목은 네 지점에서 회수된다. (a) 몬스터 사망 — 원장 폐기.
+  (b) 몬스터의 비사망 소멸(wander-out) — `creatureTick`의 `onCreatureRemoved` 훅이 지연 바인딩 슬롯
+  (`world/creatureRemovedBinding.ts`)을 거쳐 같은 원장 라우터에서 폐기한다. (c) 플레이어 사망 — 죽인 몬스터
+  하나에서만 적 항목과 원장 항목을 짝으로 제거. (d) 세션 종결 — 진입 래퍼의 `release`가 월드의 모든 방을 한 번
+  돌아(`combat/clearCharacterEnmity.ts`) 모든 몬스터에서 그 캐릭터의 적 항목과 원장 항목을 짝으로 제거한다(오라클
+  `clear_enm_crt`). `release`는 grace 만료·정상 종료·새 로그인 축출·유휴 타임아웃·shutdown에서 실행되고, grace 안
+  재접속(`rebind`)은 닿지 않아 link-dead 캐릭터의 적대는 유지된다. 정리가 실패해도 점유 해제와 전투상태 제거는
+  실행된다. 짝 제거는 `forgetEnemy`(`combat/creatureLedgers.ts`) 한 곳이 맡는다 — 원장이 없으면 만들지 않고,
+  항목을 지워 원장이 비면 라우터에서도 지운다.
 
 ### 개시 게이트(`initiateAttack` / pvp)
 
@@ -485,9 +520,9 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
   지킨다. 타입 자체를 defender-scoped로 바꾸면 `enmity`, `resolveAttack`, `combatTick`까지 영향이 가므로
   바꾸지 않았다. `combatTick`은 `ledgers.for(creature.instanceId)`로 라우팅한다.
 
-  남은 갭: `discard`를 부르는 곳이 사망 경로 하나뿐이다. 그래서 공격받다가 **배회로 방을 떠난** 몬스터의
-  원장은 회수되지 않는다(`instanceId`가 방별 monotonic이라 키를 재사용하지도 않아 Map이 계속 커진다). 사망이
-  아닌 소멸을 알리는 seam이 없어 지금은 해결할 수 없고, **#147**이 담당한다.
+  원장 회수는 사망 경로와 비사망 소멸 훅(`onCreatureRemoved`) 양쪽에서 일어난다(위 "원장·적 목록 수명"). 단,
+  프로덕션 조립은 creatureTick의 배회 확률 seam을 아직 주입하지 않아(기본 `neverFireRng`) wander-out 자체가
+  일어나지 않는다. 실 확률이 주입되면 훅이 그대로 동작한다([creature-spawn.md](creature-spawn.md)).
 - 건강 펄스(health-pulse)는 #189가 연결했다. 미결 항목은 아래 "알려진 차이·후속(#189)"에 둔다.
 
 **Non-goal(다른 토픽 담당)**:
@@ -529,9 +564,15 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
   groupkill 카운트를 받는다. 이 포트는 기여자를 `damage > 0`으로 좁혀 그런 적을 뺀다. 즉 awards, groupkill,
   alignment가 present 기준이 아니라 damage 기준으로 게이팅된다. 라이브 조립에서도 이 기준을 그대로 쓴다.
   present 기준으로의 재검토는 열려 있다.
-- **플레이어 사망 뒤 원장에 사망자 항목이 남는다**: `firePlayerDeath`는 몬스터 `enemies`에서만 사망자를
-  빼고(`removeEnemy`) 데미지 원장은 건드리지 않는다. 오라클 `del_enm_crt`와 다르며, 같은 몬스터와 다시 교전하면
-  이전 교전의 누적 피해가 남아 처치 보상이 부풀 수 있다.
+- **플레이어 사망 시 적대 해제 범위는 오라클과 같다**: 죽인 몬스터 하나에서만 적 항목과 누적 피해를 함께
+  지운다(`creature.c:400-413`). 같은 방의 다른 몬스터는 사망자를 계속 적으로 기억한다 — 부활한 플레이어가 그
+  방에 돌아오면 다시 공격하고, 그 몬스터를 잡으면 사망 전 누적 피해가 보상에 포함된다. 죽인 몬스터를 다시 잡으면
+  보상은 부활 이후 피해만으로 계산된다.
+- **세션 종결 시 적대 정리 시점(오라클보다 이르다)**: 오라클 `clear_enm_crt`는 활성 몬스터만 돌고, 비활성 방의
+  몬스터는 다음 활성화 때 지연 삭제(`update.c:337-341`)로 정리된다. 그래서 오라클에서는 지연 삭제 전에 다시
+  접속하면 비활성 방 몬스터의 적 항목이 유지된다. 이 포트는 종결 시점에 모든 방에서 지우므로 그 경우에만 결과가
+  다르다. 지연 삭제와 `end_enm_crt`(표적이 다른 방에 있으면 적 목록 끝으로 재배치)는 표적 선정 순서를 바꾸는
+  변경이라 이식하지 않았다.
 - **사망 취소 상태는 health-pulse 재생이 해소한다**: 반격으로 몬스터가 죽어 사망이 취소된 플레이어는
   HP<1인 채 생존하고, 문서에는 `applyVitals`가 0으로 맞춰 저장한다. health-pulse 분기 A가 입력 hp를 `applyVitals`로
   0에 맞춘 값에서 재생하므로(#189) 다음 pulse부터 hp가 회복된다. 이후 표적이 된 라운드에서 근접이 명중해 사망 seam이

@@ -394,7 +394,7 @@ describe('assembleDeathSeams — firePlayerDeath 상태 처리(§3.5)', () => {
     return { seed, dead }
   }
 
-  it('방 안 모든 몬스터 enemies에서 사망자만 빼고 다른 적은 순서 그대로 남긴다', () => {
+  it('죽인 몬스터 enemies에서만 사망자를 빼고(다른 적 순서 유지) 같은 방 다른 몬스터는 계속 기억한다 — 오라클 die(), 방 전체 제거에서 바뀜', () => {
     const ctx = setup()
     const { dead } = arrange(ctx)
     const a = makeCreature('50:c0', '몹A', { enemies: ['char-2', 'char-1', 'char-3'] })
@@ -402,10 +402,10 @@ describe('assembleDeathSeams — firePlayerDeath 상태 처리(§3.5)', () => {
     const c = makeCreature('50:c2', '몹C', { enemies: ['char-3', 'char-2'] })
     const room = makeRoom({ roomId: 50, creatures: [a, b, c], occupants: new Set(['char-1']) })
 
-    ctx.seams.firePlayerDeath(dead, room, 500)
+    ctx.seams.firePlayerDeath(dead, room, 500, a)
 
     expect(a.enemies).toEqual(['char-2', 'char-3'])
-    expect(b.enemies).toEqual([])
+    expect(b.enemies).toEqual(['char-1'])
     expect(c.enemies).toEqual(['char-3', 'char-2'])
   })
 
