@@ -8,6 +8,7 @@ import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import { makeCreature, makeRoom } from '../world/roomFixtures.testutil.js'
 import { createPresenceBroadcaster } from './presenceBroadcaster.js'
+import { createRoomBroadcast } from './roomBroadcast.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
 import { createCombatRoundNotifier, type CombatRoundNotifierDeps } from './combatRoundNotifier.js'
 
@@ -81,7 +82,10 @@ function setup(rooms: readonly RoomNode[]) {
     presence: createPresenceBroadcaster({
       resolveCharacterName,
       resolveActorFlags: () => '',
-      sendToCharacter: (to, event) => sendToCharacter(to, event),
+      sendToRoom: createRoomBroadcast({
+        sendToCharacter: (to, event) => sendToCharacter(to, event),
+        logger,
+      }),
       logger,
     }),
     awardedPlayerIds: () => awarded.ids,

@@ -8,6 +8,7 @@ import {
   createPresenceBroadcaster,
   type PresenceBroadcasterDeps,
 } from './presenceBroadcaster.js'
+import { createRoomBroadcast, type RoomBroadcastDeps } from './roomBroadcast.js'
 
 /**
  * presence 방송기 단위 테스트 — 가짜 이름·플래그 조회와 전송 스파이로 검증한다.
@@ -29,7 +30,15 @@ function roomWith(roomId: number, ...ids: string[]): RoomNode {
   return makeRoom({ roomId, occupants: new Set(ids) })
 }
 
-function makeHarness(overrides: Partial<PresenceBroadcasterDeps> = {}) {
+/**
+ * 하네스 override — 방송기 deps 중 `sendToRoom`은 하네스가 실물 방 송신기로 만들어 넣으므로, 그 대신
+ * 송신기 뒤의 캐릭터 전송(`sendToCharacter`)을 override 대상으로 노출한다.
+ */
+type HarnessOverrides = Partial<
+  Omit<PresenceBroadcasterDeps, 'sendToRoom'> & Pick<RoomBroadcastDeps, 'sendToCharacter'>
+>
+
+function makeHarness(overrides: HarnessOverrides = {}) {
   const sent: Array<{ to: string; event: ServerEvent }> = []
   const deps = {
     resolveCharacterName: vi.fn((id: string): string | undefined => NAMES[id]),
@@ -40,7 +49,12 @@ function makeHarness(overrides: Partial<PresenceBroadcasterDeps> = {}) {
     logger: { warn: vi.fn(), error: vi.fn() },
     ...overrides,
   }
-  return { deps, sent, broadcaster: createPresenceBroadcaster(deps) }
+  // 실물 방 송신기 — 같은 전송 spy·logger로 만들어 수신자별 격리·로깅까지 함께 검증한다.
+  const sendToRoom = createRoomBroadcast({
+    sendToCharacter: deps.sendToCharacter,
+    logger: deps.logger,
+  })
+  return { deps, sent, broadcaster: createPresenceBroadcaster({ ...deps, sendToRoom }) }
 }
 
 const actor = (currentRoomId = 1) => ({ characterId: ACTOR_ID, currentRoomId })

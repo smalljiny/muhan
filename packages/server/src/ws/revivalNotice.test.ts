@@ -3,6 +3,7 @@ import type { RoomNode, ServerEvent } from 'shared'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { makeRoom } from '../world/roomFixtures.testutil.js'
 import { createPresenceBroadcaster } from './presenceBroadcaster.js'
+import { createRoomBroadcast } from './roomBroadcast.js'
 import { sendRevivalNotice, type RevivalNoticeDeps } from './revivalNotice.js'
 
 /** 부활 이동 알림 헬퍼 — 실물 presence 방송기와 전송 spy 하나로 이벤트 순서를 단언한다. */
@@ -26,7 +27,7 @@ function setup(rooms: readonly RoomNode[]) {
     presence: createPresenceBroadcaster({
       resolveCharacterName,
       resolveActorFlags: () => '',
-      sendToCharacter,
+      sendToRoom: createRoomBroadcast({ sendToCharacter, logger }),
       logger,
     }),
     sendToCharacter,

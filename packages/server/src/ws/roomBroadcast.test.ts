@@ -1,0 +1,116 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { RoomNode, ServerEvent } from 'shared'
+import { makeRoom } from '../world/roomFixtures.testutil.js'
+import { createRoomBroadcast, type RoomBroadcastDeps } from './roomBroadcast.js'
+
+/**
+ * 방 송신기 단위 테스트 — 전송 스파이와 가짜 logger로 스펙 §3.2 계약(스냅샷 순회·exclude·수신자별 격리·
+ * 절대 던지지 않음)을 검증한다.
+ */
+
+const ROOM_ID = 7
+const EVENT: ServerEvent = { type: 'system:reload', reason: '방 송신기 테스트' }
+
+function roomWith(...ids: string[]): RoomNode {
+  return makeRoom({ roomId: ROOM_ID, occupants: new Set(ids) })
+}
+
+function makeHarness(sendImpl?: (to: string, event: ServerEvent) => void) {
+  const sent: Array<{ to: string; event: ServerEvent }> = []
+  const sendToCharacter = vi.fn((to: string, event: ServerEvent) => {
+    sendImpl?.(to, event)
+    sent.push({ to, event })
+  })
+  const logger = { error: vi.fn() }
+  const deps: RoomBroadcastDeps = { sendToCharacter, logger }
+  return { sent, sendToCharacter, logger, sendToRoom: createRoomBroadcast(deps) }
+}
+
+/** 순회 자체가 던지는 점유 집합 — 최후 방어선 검증용. */
+class ThrowingIterationSet extends Set<string> {
+  constructor(private readonly boom: Error) {
+    super(['x'])
+  }
+  override [Symbol.iterator](): never {
+    throw this.boom
+  }
+}
+
+describe('createRoomBroadcast', () => {
+  afterEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('호출 시점 점유자 순서대로 전원에게 같은 이벤트 객체를 보낸다', () => {
+    const h = makeHarness()
+    h.sendToRoom(roomWith('a', 'b', 'c'), EVENT)
+    expect(h.sent.map((s) => s.to)).toEqual(['a', 'b', 'c'])
+    for (const s of h.sent) expect(s.event).toBe(EVENT)
+  })
+
+  it('exclude에 든 id를 건너뛰고, exclude를 생략하면 전원에게 보낸다', () => {
+    const h = makeHarness()
+    const room = roomWith('a', 'b', 'c')
+    h.sendToRoom(room, EVENT, new Set(['b']))
+    expect(h.sent.map((s) => s.to)).toEqual(['a', 'c'])
+    h.sent.length = 0
+    h.sendToRoom(room, EVENT)
+    expect(h.sent.map((s) => s.to)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('전송 중 점유 집합이 바뀌어도 대상은 호출 시점 스냅샷이다', () => {
+    const room = roomWith('a', 'b', 'c')
+    const h = makeHarness((to) => {
+      if (to === 'a') {
+        room.occupants.delete('b')
+        room.occupants.add('z')
+      }
+    })
+    h.sendToRoom(room, EVENT)
+    expect(h.sent.map((s) => s.to)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('한 수신자 전송이 던지면 그 수신자만 건너뛰고 나머지에게 보내며 1건 로깅한다', () => {
+    const boom = new Error('boom')
+    const h = makeHarness((to) => {
+      if (to === 'b') throw boom
+    })
+    expect(() => h.sendToRoom(roomWith('a', 'b', 'c'), EVENT)).not.toThrow()
+    expect(h.sent.map((s) => s.to)).toEqual(['a', 'c'])
+    expect(h.logger.error).toHaveBeenCalledTimes(1)
+    expect(h.logger.error).toHaveBeenCalledWith(
+      { err: boom, characterId: 'b', roomId: ROOM_ID, eventType: EVENT.type },
+      expect.any(String),
+    )
+  })
+
+  it('logger.error마저 던져도 던지지 않는다', () => {
+    const h = makeHarness(() => {
+      throw new Error('send down')
+    })
+    h.logger.error.mockImplementation(() => {
+      throw new Error('logger down')
+    })
+    expect(() => h.sendToRoom(roomWith('a', 'b'), EVENT)).not.toThrow()
+    expect(h.sendToCharacter).toHaveBeenCalledTimes(2)
+  })
+
+  it('점유자 순회 자체가 던져도 던지지 않고 로깅한다', () => {
+    const boom = new Error('iterate down')
+    const h = makeHarness()
+    const room = makeRoom({ roomId: ROOM_ID, occupants: new ThrowingIterationSet(boom) })
+    expect(() => h.sendToRoom(room, EVENT)).not.toThrow()
+    expect(h.sendToCharacter).not.toHaveBeenCalled()
+    expect(h.logger.error).toHaveBeenCalledTimes(1)
+    expect(h.logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ err: boom, roomId: ROOM_ID }),
+      expect.any(String),
+    )
+  })
+
+  it('정상 경로에서는 로깅하지 않는다', () => {
+    const h = makeHarness()
+    h.sendToRoom(roomWith('a', 'b'), EVENT, new Set(['a']))
+    expect(h.logger.error).not.toHaveBeenCalled()
+  })
+})
