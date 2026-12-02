@@ -331,6 +331,19 @@ describe('serverEventSchema (server→client 봉투)', () => {
       expect(serverEventSchema.safeParse({ ...baseRoom, shortDesc: '광장' }).success).toBe(false)
     })
 
+    // refresh는 이동 없이 같은 방 표시만 다시 보낸 스냅샷 표지다(틱 경로) — true만 싣고, 없으면 일반 스냅샷이다.
+    it('refresh: true를 실으면 통과하고 값을 보존한다', () => {
+      const parsed = serverEventSchema.safeParse({ ...baseRoom, refresh: true })
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'world:room') {
+        expect(parsed.data.refresh).toBe(true)
+      }
+    })
+
+    it.each([false, 'true', 1])('refresh가 true가 아닌 값(%j)이면 거부한다', (refresh) => {
+      expect(serverEventSchema.safeParse({ ...baseRoom, refresh }).success).toBe(false)
+    })
+
     // 7필드 전량이 required다 — 하나라도 빠지면 거부한다.
     it.each(['roomId', 'name', 'longDesc', 'exits', 'occupants', 'items', 'creatures'] as const)(
       '%s가 없으면 거부한다 (required)',

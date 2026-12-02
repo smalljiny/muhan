@@ -7,14 +7,6 @@ vi.mock('../combat/dice.js', async (importOriginal) => {
   return { ...actual, defaultCombatRng: combatRngScript.rng }
 })
 
-// wander-out 재현 — 프로덕션 조립은 creatureTick의 autonomic rng를 기본값 `neverFireRng`로 두고(worldRuntime이
-// rng seam을 노출하지 않는다) 프로덕션 코드에 주입 경로를 새로 열지 않는다. 그래서 dice mock과 같은 관례로
-// `neverFireRng` export만 `alwaysFireRng`로 바꾼다. 나머지 autonomic 동작은 실제 구현 그대로다.
-vi.mock('../world/autonomic.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../world/autonomic.js')>()
-  return { ...actual, neverFireRng: actual.alwaysFireRng }
-})
-
 import { combatRngScript } from './scriptedCombatRng.testutil.js'
 import {
   ARENA,
@@ -24,6 +16,7 @@ import {
   useTrackedHarness,
 } from './creatureTickLiveWorld.testutil.js'
 import { accumulateDamage } from '../combat/enmity.js'
+import { alwaysFireRng } from '../world/autonomic.js'
 
 /**
  * 피해를 입은 몬스터가 wander-out으로 사라지면 그 원장이 공유 라우터에서 폐기된다 — 프로덕션 조립 경로(스펙 G2a).
@@ -47,6 +40,7 @@ describe('몬스터 tick 프로덕션 조립 — 비사망 소멸 시 원장 폐
     const h = harness({
       arenaCreatures: [m, bystander],
       arenaTraffic: 100,
+      autonomicRng: alwaysFireRng, // wander-out 굴림을 항상 통과시킨다(worldRuntime 주입 경로)
       seeds: [player(P, '갑돌', ARENA)],
     })
     await h.enter(P)

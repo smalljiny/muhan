@@ -8,6 +8,7 @@ import {
   type InstanceIdAllocator,
 } from './spawn.js'
 import { createCreatureTick, type OnCombatTick, type OnCreatureRemoved } from './creatureTick.js'
+import type { AutonomicRng } from './autonomic.js'
 import { createRandomSpawn, type SpawnRng } from './randomSpawn.js'
 import {
   createInvasion,
@@ -19,6 +20,7 @@ import {
 import type { CreatureRng } from './creatureFactory.js'
 import type { WorldTickSlot } from './worldClock.js'
 import type { MoveActor } from './tryMove.js'
+import type { OnRoomChanged } from './roomChangedBinding.js'
 
 /**
  * 월드 런타임 컴포지션 팩토리 — G1~G4 조각(활성 집합·크리처 tick·스폰 3트리거·entry/leave 훅)을
@@ -35,14 +37,15 @@ import type { MoveActor } from './tryMove.js'
  * D7 준수: 단일 `alloc`(방별 monotonic idx 발급기)을 훅 리스폰·randomSpawn·invasion이 공유한다 —
  * 별도 발급기를 두면 같은 방에서 idx가 충돌한다. worldGraph의 pristine creatures.length로 seed한다.
  *
- * dormant 경계(E4-2): onRoomEntered/onRoomLeft는 구성만 되고 프로덕션에서 tryMove를 부르는 실 caller가
- * 아직 없다(movement/command 에픽 담당) — 연결은 완비하되 실제 실행은 후속 에픽이 tryMove를 프로덕션에
- * 연결할 때 활성화된다. 그 전까지 활성 집합은 비어 creatureTick·randomSpawn은 boot 후 no-op이다.
+ * 방 활성화: index.ts boot와 ws/liveWorldWiring.ts가 세션 진입/퇴장과 이동(tryMove)을 onRoomEntered/
+ * onRoomLeft에 연결한다. 플레이어가 들어온 방이 활성화되고, 점유 방에서 creatureTick과 random 슬롯이
+ * 실행된다. 방이 비면 비활성화되어 그 방의 몬스터는 동결된다.
  *
- * 확률 seam은 각 슬롯 모듈 기본값(neverFireRng·defaultSpawnRng·defaultInvasionRng)을 그대로 쓴다 —
- * 실 확률 굴림 연결은 E6/E8 담당이고, 그 실행 경로는 슬롯 단위 테스트가 이미 검증한다. 팩토리 deps는
- * E6/E7 seam(onCombatTick·onCreatureRemoved·broadcast·creatureRng)과 테스트 격리용 주입(templates·events·worldRoot)만
- * 노출한다.
+ * 확률 seam: deps로 `spawnRng`·`creatureRng`·`autonomicRng`·`invasionRng`를 받는다. 미주입 시 각 슬롯
+ * 모듈의 결정적 기본값(defaultSpawnRng·identity·neverFireRng·defaultInvasionRng)을 쓴다. boot는
+ * `createWorldRngs(defaultCombatRng)`로 앞의 세 개만 주입하고 `invasionRng`는 주입하지 않는다(침공 꺼짐).
+ * 그 밖의 deps는 전투·방송 seam(onCombatTick·onCreatureRemoved·onRoomChanged·broadcast)과 테스트 격리용 주입
+ * (templates·events·worldRoot)이다.
  */
 export interface WorldRuntimeDeps {
   /** 훅 `now` 단일 소스 — index.ts가 `() => worldClock.currentTick()`을 주입한다. */
@@ -53,21 +56,25 @@ export interface WorldRuntimeDeps {
   readonly events?: readonly InvasionEvent[]
   /** data/world 루트 오버라이드(테스트 격리) — templates·events 미주입 시 로드 경로에 전달. */
   readonly worldRoot?: string
-  /** carry/gold 랜덤화 seam(기본 결정적 identity) — 리스폰·random·invasion 스폰이 공유한다. */
+  /** carry/gold 랜덤화 seam(기본 결정적 identity) — 리스폰·random 스폰이 공유한다(침공은 랜덤화하지 않는다). */
   readonly creatureRng?: CreatureRng
   /**
    * random 배회 진입 확률 seam(traffic 게이트·후보 선택·그룹 크기). 미주입 시 `defaultSpawnRng`
-   * (결정적으로 실행되지 않음 — traffic 게이트 항상 실패)라 random 슬롯이 조용하다. 실 확률·시드는 E8-2 RNG가
-   * 이 seam으로 주입한다 — 노출하지 않으면 코드 수정 없이 random 스폰을 살릴 수 없다(adversarial 지적).
+   * (결정적으로 실행되지 않음 — traffic 게이트 항상 실패)라 random 슬롯이 조용하다. boot는 `createWorldRngs`로
+   * 만든 프로덕션 seam을 주입한다.
    */
   readonly spawnRng?: SpawnRng
   /**
    * invasion 방/몬스터 선택 mrand seam. 미주입 시 `defaultInvasionRng`(항상 범위 min)이라 결정적으로
-   * **동일 방에 집중**된다 — 실 확률은 E8-2 RNG가 이 seam으로 주입해 범위 전역에 분산한다. invasion
-   * 슬롯의 무조건 주기 스폰 특성상 이 seam이 결정적 stub이면 고정 방 누적이 발생한다(§Non-goals
-   * forward note — E6 정리·E8-2 분산 전까지 상한 미도입).
+   * **동일 방에 집중**된다. 주입될 때만 invasion 슬롯이 register된다. boot는 주입하지 않는다 — 침공은 상한
+   * 없이 주기마다 무조건 스폰하고 전역 방송 seam도 없어, 상한·방송과 함께 후속 이슈로 켤 때까지 꺼 둔다.
    */
   readonly invasionRng?: InvasionRng
+  /**
+   * scavenge 15%·wander-out traffic% 굴림 seam — creatureTick의 `rng`로 넘긴다. 미주입 시 creatureTick
+   * 기본 `neverFireRng`(결정적으로 실행되지 않음)라 scavenge·wander-out이 일어나지 않는다.
+   */
+  readonly autonomicRng?: AutonomicRng
   /** §3.5 게이트 통과 몬스터 전투 디스패치(기본 no-op, E6이 대체). */
   readonly onCombatTick?: OnCombatTick
   /**
@@ -75,6 +82,17 @@ export interface WorldRuntimeDeps {
    * 원장 폐기 핸들러는 라이브 월드 조립이 나중에 꽂는다(`creatureRemovedBinding.ts` 헤더).
    */
   readonly onCreatureRemoved?: OnCreatureRemoved
+  /**
+   * 방 표시 변화 통지(기본 no-op) — creatureTick(wander-out·scavenge)과 randomSpawn(배회 진입)에 **같은 참조**를
+   * 넘긴다. boot는 `createRoomChangedBinding()` 슬롯의 참조를 넘기고, 방 점유자에게 `world:room`을 다시 보내는
+   * 핸들러는 라이브 월드 조립이 나중에 꽂는다(`roomChangedBinding.ts` 헤더).
+   *
+   * 침공 슬롯에는 넘기지 않는다. 침공은 boot에서 꺼져 있고(`invasionRng` 미주입), 켤 때는 상한·전역 방송 seam과
+   * 함께 침공 방의 표시 갱신도 설계해야 한다 — 그때 이 참조를 `createInvasion`에 넘기는 것으로 닫는다.
+   * perm 리스폰(`onRoomEntered`)도 넘기지 않는다 — 틱 경로가 아니라 입장 경로이고, 입장자 본인은 이동·진입
+   * 경로가 리스폰 뒤의 방 뷰를 따로 받는다(이미 그 방에 있던 점유자의 갱신은 이 통지의 범위 밖이다).
+   */
+  readonly onRoomChanged?: OnRoomChanged
   /** invasion 방송 seam(기본 no-op, E7이 전역 방송으로 대체). */
   readonly broadcast?: SpawnBroadcast
 }
@@ -112,8 +130,10 @@ export function createWorldRuntime(
 
   const creatureTick = createCreatureTick({
     activeSet,
+    rng: deps.autonomicRng,
     onCombatTick: deps.onCombatTick,
     onCreatureRemoved: deps.onCreatureRemoved,
+    onRoomChanged: deps.onRoomChanged,
   })
   const randomSpawn = createRandomSpawn({
     rooms: () => activeSet.activeRooms(),
@@ -121,6 +141,7 @@ export function createWorldRuntime(
     alloc,
     rng: deps.spawnRng,
     creatureRng: deps.creatureRng,
+    onRoomChanged: deps.onRoomChanged,
   })
   const invasionSlots = createInvasion({
     events,
@@ -128,14 +149,13 @@ export function createWorldRuntime(
     templates,
     alloc,
     rng: deps.invasionRng,
-    creatureRng: deps.creatureRng,
     broadcast: deps.broadcast,
   })
 
   // invasion 슬롯은 **실 invasionRng가 주입될 때만** boot register 대상에 포함한다(adversarial 결정).
   // invasion은 확률 게이트 없이 주기마다 무조건 count 스폰하므로, 기본 stub(항상 min)이면 고정 방에
-  // 결정적 누적된다(E4-2는 전투 정리·방 활성화 없음). 실 rng(E8-2, 범위 분산) 미주입 시 등록하지 않아
-  // E4-2 boot를 inert하게 둔다 — 슬롯 자체는 조립·테스트되며 rng 주입 시 즉시 활성화된다.
+  // 결정적 누적된다. boot는 invasionRng를 주입하지 않아 침공은 꺼져 있다(상한·전역 방송과 함께 후속
+  // 이슈로 켠다) — 슬롯 자체는 조립·테스트되며 rng 주입 시 즉시 활성화된다.
   const slots: WorldTickSlot[] =
     deps.invasionRng !== undefined
       ? [creatureTick, randomSpawn, ...invasionSlots]

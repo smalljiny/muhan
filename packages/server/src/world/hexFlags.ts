@@ -50,6 +50,11 @@ export const MMGONL = 20
 export const MENONL = 22
 /** 절대 해칠 수 없음 — MUNKIL(mtype.h:435). 전투 대상 무적 무조건 거부(command5.c:146). */
 export const MUNKIL = 24
+/**
+ * 고정 금화 — MNRGLD(mtype.h:436 "Monster has fixed amt of gold"). 스폰 금화 랜덤화 제외
+ * 게이트(update.c:186·room.c:378·creature.c:881).
+ */
+export const MNRGLD = 25
 /** 마법 저항(몬스터) — MRMAGI(mtype.h:438). offensive_spell 데미지 감산 게이트(magic1.c:1113). */
 export const MRMAGI = 27
 /** 혼동(befuddle) 저항 — MRBEFD(mtype.h:454 "Monster resists stun only"). 혼동술 dur=3 단축(magic3.c:775). */

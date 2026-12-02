@@ -767,6 +767,28 @@ describe('WsClient lastError lifetime', () => {
     expect(after.room?.creatures).toEqual([])
   })
 
+  // 틱 경로 방 갱신(refresh: true) — 이동이 거부된 직후 배회 몬스터가 스폰·퇴장해도 몬스터 목록만 바꾸고
+  // 이동 실패 배너는 남긴다. 표지는 전송 메타라 방 상태에 저장하지 않는다.
+  it('C9 world:room refresh replaces creatures but keeps a transient rule_rejected', () => {
+    const h = harnessWithError('rule_rejected')
+    const refreshed = roomEvent(makeRoom({ creatures: [] }))
+    expectRetainedWithNormalReceive(h, { ...refreshed, refresh: true }, 'rule_rejected')
+    const room = h.client.getSnapshot().room
+    expect(room?.roomId).toBe(makeRoom().roomId)
+    expect(room?.creatures).toEqual([])
+    expect(room).not.toHaveProperty('refresh')
+  })
+
+  it('C9b world:room refresh keeps the notices of the same room', () => {
+    const h = harnessWithError('rule_rejected')
+    h.last().emit(WORLD_PRESENCE)
+    const notices = h.client.getSnapshot().room?.notices
+    expect(notices).toHaveLength(1)
+    h.last().emit({ ...roomEvent(makeRoom({ creatures: [] })), refresh: true })
+    expect(h.client.getSnapshot().room?.creatures).toEqual([])
+    expect(h.client.getSnapshot().room?.notices).toEqual(notices)
+  })
+
   it('D1 replaces a transient rule_rejected with a newer transient session_state', () => {
     const { client, last } = harnessWithError('rule_rejected')
     last().emit(errorEvent('session_state', 'bad state'))

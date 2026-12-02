@@ -3,7 +3,8 @@
 // hello→ready 버전 협상, 세션 상태(phase·characterList·activePrompt·lastError·본인 characterId)와
 // 방 상태(room) 노출, selectCharacter/replyPrompt/move 사용자 조작 기반 명령, debug:echo 송신을 제공한다.
 // 방 상태는 world:room 스냅샷으로 교체되고, 그 사이 world:presence 델타가 점유자·알림(notices)을 고친다.
-// lastError 수명: transient 오류는 해제 집합 이벤트(errorLifetime.ts의 CLEARS_TRANSIENT_ERROR) 처리 뒤 지우고,
+// lastError 수명: transient 오류는 해제 집합 이벤트(errorLifetime.ts의 CLEARS_TRANSIENT_ERROR, refresh 표지가 붙은
+// world:room 제외) 처리 뒤 지우고,
 // sticky 오류(unauthorized·forbidden)는 새 transient 오류로 덮어쓰지 않고 dismissError()로만 지운다.
 // 로그 상한: events는 seq를 매긴 최근 EVENT_LOG_LIMIT건, errors는 최근 TRANSPORT_ERROR_LIMIT건만 유지한다.
 
@@ -19,7 +20,7 @@ import {
   type ServerEvent,
 } from 'shared/protocol'
 import { appendBounded } from './appendBounded.js'
-import { clearsTransientError, isStickyError } from './errorLifetime.js'
+import { clearsTransientErrorOn, isStickyError } from './errorLifetime.js'
 import { applyPresence } from './presence.js'
 
 /** 스냅샷 events가 유지하는 최근 수신 이벤트 건수 상한. */
@@ -67,11 +68,11 @@ export interface SessionState {
 }
 
 /**
- * 방 서브상태 — world:room 페이로드에서 판별자 type만 뺀 형태다. 서버의 `RoomView`와 같은
+ * 방 서브상태 — world:room 페이로드에서 판별자 type과 전송 메타 refresh를 뺀 형태다. 서버의 `RoomView`와 같은
  * shared 계약 파생이라 와이어 계약이 바뀌면 양쪽이 함께 타입 에러로 드러난다.
  * `notices`는 클라이언트 전용 필드로, announce된 world:presence 문장을 최근 20개까지 담는다.
  */
-export type RoomState = Omit<Extract<ServerEvent, { type: 'world:room' }>, 'type'> & {
+export type RoomState = Omit<Extract<ServerEvent, { type: 'world:room' }>, 'type' | 'refresh'> & {
   readonly notices: readonly string[]
 }
 
@@ -298,8 +299,9 @@ export class WsClient {
         break
       case 'world:room': {
         // 스냅샷이지 델타가 아니다 — 판별자만 떼고 방 전체를 통째로 교체한다. 알림은 같은 방
-        // 스냅샷(몬스터 사망 등)이면 유지하고, 방이 바뀌었거나 처음이면 비운다.
-        const { type: _type, ...wire } = event
+        // 스냅샷(몬스터 사망 등)이면 유지하고, 방이 바뀌었거나 처음이면 비운다. refresh 표지는 오류 해제
+        // 판정(clearsTransientErrorOn)에만 쓰는 전송 메타라 방 상태에 저장하지 않는다.
+        const { type: _type, refresh: _refresh, ...wire } = event
         const prev = this.snapshot.room
         const notices = prev !== null && prev.roomId === wire.roomId ? prev.notices : []
         this.setRoom({ ...wire, notices })
@@ -318,7 +320,7 @@ export class WsClient {
       default:
         break
     }
-    if (clearsTransientError(event.type)) this.clearTransientError()
+    if (clearsTransientErrorOn(event)) this.clearTransientError()
   }
 
   /** 새 서버 오류를 저장한다 — sticky가 걸려 있으면 transient 오류로 덮어쓰지 않는다. */

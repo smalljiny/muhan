@@ -7,6 +7,7 @@ import {
 } from '../world/liveCharacterEntry.js'
 import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { InstanceIdAllocator, SpawnTemplateIndex } from '../world/spawn.js'
+import type { CreatureRng } from '../world/creatureFactory.js'
 import { composeCharacterFlags } from '../character/flags.js'
 import { assemblePlayerCombatState, toCarry } from '../combat/assemblePlayerCombatState.js'
 import { createCombatRegistry, type CombatRegistry } from '../combat/combatRegistry.js'
@@ -16,6 +17,7 @@ import { createCombatTick } from '../combat/combatTick.js'
 import { crtSpell } from '../magic/crtSpell.js'
 import type { OnCombatTick, OnCreatureRemoved } from '../world/creatureTick.js'
 import type { HealthPulseHandler } from '../world/healthPulseBinding.js'
+import type { OnRoomChanged } from '../world/roomChangedBinding.js'
 import {
   CHARACTERS_COLLECTION,
   createMarkCharacterDirty,
@@ -36,6 +38,7 @@ import { createRoomChannelAdapter } from './roomChannelAdapter.js'
 import { safeLogError } from './isolate.js'
 import { createPresenceBroadcaster } from './presenceBroadcaster.js'
 import { createRoomBroadcast } from './roomBroadcast.js'
+import { createRoomChangedNotifier } from './roomChangedNotifier.js'
 import {
   createCreatureRemovedHandler,
   createReleaseEnmityCleanup,
@@ -85,6 +88,8 @@ import type { ConnectionContext } from './connection.js'
  * 비사망 소멸(wander-out) 핸들러도 같은 원장 라우터를 쓴다 — 갈리면 배회로 사라진 몬스터의 원장이 공유
  * 라우터에 남아 누수가 된다. 세션 종결 적대 정리(`entry.release`, G2c)도 같은 라우터를 쓴다 — 갈리면 떠난
  * 캐릭터의 원장 항목이 남아 다음 처치 보상에 섞인다.
+ * 방 표시 변화(wander-out·scavenge·random 배회 진입) 통지기도 같은 방 송신기·이름 리졸버로 1회 만든다 — 갈리면
+ * 틱 경로의 방 뷰만 다른 점유자 이름·격리 규칙을 탄다.
  *
  * 플레이어 health-pulse(재생·DoT) 처리기도 1회 조립한다. 공격 핸들러·전투 tick과 **같은 인스턴스**를 공유하는
  * 대상은 라이브·전투 레지스트리·사망 seam(firePlayerDeath)·굴림 seam(defaultCombatRng)·시계(bundle.now)이고,
@@ -144,6 +149,13 @@ export interface LiveWorldWiringBundle {
    * 가리킨다. 예외도 로그도 남지 않는 종류의 사고다.
    */
   readonly alloc: InstanceIdAllocator
+  /**
+   * MSUMMO 소환 금화 랜덤화 seam. 사망 seam의 소환이 소비한다(`CreatureDeathDeps.rng`).
+   *
+   * boot는 worldRuntime에 넘긴 것과 **같은 인스턴스**를 싣는다 — 오라클 summon_crt(creature.c:881)는
+   * perm·random 스폰과 같은 게이트로 금화를 랜덤화한다. 미지정 시 identity(템플릿 금화 그대로).
+   */
+  readonly creatureRng?: CreatureRng
   /** 변경 엔티티 side registry 기록 — 이동 write-behind·종료 정리가 소비한다(실 flush는 저장 스케줄러). */
   readonly markDirty: (collection: string, id: string, snapshot: unknown) => void
   /**
@@ -187,6 +199,13 @@ export interface LiveWorldWiringBundle {
    * 않는다(배회로 사라진 몬스터의 원장이 남는다).
    */
   readonly bindCreatureRemoved?: (handler: OnCreatureRemoved) => void
+  /**
+   * 방 표시 변화 지연 바인딩 슬롯의 `bind`(선택). 팩토리가 공유 방 송신기·이름 리졸버로 조립한 `world:room`
+   * 재전송 핸들러(`ws/roomChangedNotifier.ts`)를 1회 꽂는다 — 슬롯 생성·2회 바인딩 금지 계약은
+   * `world/roomChangedBinding.ts` 헤더. 없으면 핸들러를 꽂지 않는다(wander-out·random 스폰 뒤 같은 방
+   * 플레이어 화면이 다음 이동 전까지 갱신되지 않는다).
+   */
+  readonly bindRoomChanged?: (handler: OnRoomChanged) => void
 }
 
 /**
@@ -313,6 +332,11 @@ export function createLiveWorldWiring(
     sendToRoom,
     logger: bundle.logger,
   })
+
+  // 방 표시 변화 통지기 — 위 방 송신기·이름 리졸버 인스턴스로 만들어 꽂는다(#3). 통지기는 던지지 않는다.
+  bundle.bindRoomChanged?.(
+    createRoomChangedNotifier({ sendToRoom, resolveCharacterName, logger: bundle.logger }),
+  )
 
   // 진입 코어 — 단일 인스턴스로 생성해 liveWorldBinding·lifecyclePort가 공유한다(#3).
   const entryCore = createLiveCharacterEntry({
@@ -475,7 +499,8 @@ export function createLiveWorldWiring(
   const openerAwardCollector = createTickAwardCollector()
 
   // 사망 seam — **1회** 조립한다. 소환·리스폰이 쓰는 alloc·templates는 묶음이 실어 준 worldRuntime
-  // 인스턴스를 그대로 넘긴다(bundle.alloc JSDoc — instanceId 충돌 방지).
+  // 인스턴스를 그대로 넘긴다(bundle.alloc JSDoc — instanceId 충돌 방지). 소환 금화 rng도 묶음 값을
+  // 넘긴다(bundle.creatureRng JSDoc — 미지정 시 identity).
   const deathSeams = assembleDeathSeams({
     liveRegistry: bundle.liveRegistry,
     ledgers,
@@ -485,7 +510,11 @@ export function createLiveWorldWiring(
       awardCollector.record(ids)
       openerAwardCollector.record(ids)
     },
-    creatureDeathDeps: { templates: bundle.spawnTemplates, alloc: bundle.alloc },
+    creatureDeathDeps: {
+      templates: bundle.spawnTemplates,
+      alloc: bundle.alloc,
+      rng: bundle.creatureRng,
+    },
     logger: bundle.logger,
     // 플레이어 사망(§3.5) — 공격 핸들러와 같은 전투 레지스트리·방 해석기·이동 훅을 넘긴다. 전송은
     // 사망 seam이 하지 않는다(D10).
