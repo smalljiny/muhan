@@ -27,6 +27,7 @@ export const ERROR_LIFETIME: Readonly<Record<ErrorCode, ErrorLifetime>> = {
 export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolean>> = {
   // 이동 성공·방 진입. 같은 방 몬스터 사망 스냅샷(다른 플레이어의 처치·전투 tick 사망)도 같은 타입이라
   // 출처를 가리지 않고 해제한다 — 방 상태가 새로 확정됐다는 신호로 본다(D9, docs/specs/session-entry.md).
+  // 단 `refresh` 표지가 붙은 틱 경로 갱신은 예외다(clearsTransientErrorOn).
   'world:room': true,
   // 진입 대화의 새 단계 시작(생성 진행·재연결 직후 선택 프롬프트 모두).
   'session:prompt': true,
@@ -66,7 +67,17 @@ export function isStickyError(code: ErrorCode): boolean {
   return ERROR_LIFETIME[code] === 'sticky'
 }
 
-/** 이 이벤트 수신이 남아 있는 transient 오류를 해제하는지 판정한다. */
+/** 이 이벤트 타입 수신이 남아 있는 transient 오류를 해제하는지 판정한다(타입 분류표). */
 export function clearsTransientError(type: ServerEvent['type']): boolean {
   return CLEARS_TRANSIENT_ERROR[type]
+}
+
+/**
+ * 수신한 이벤트 하나가 transient 오류를 해제하는지 판정한다. 타입 분류표를 따르되, `refresh` 표지가 붙은
+ * `world:room`은 틱 처리가 보낸 같은 방 갱신(배회 몬스터 등장·퇴장 등)이라 본인 조작 결과가 아니므로 해제하지
+ * 않는다.
+ */
+export function clearsTransientErrorOn(event: ServerEvent): boolean {
+  if (event.type === 'world:room' && event.refresh === true) return false
+  return clearsTransientError(event.type)
 }

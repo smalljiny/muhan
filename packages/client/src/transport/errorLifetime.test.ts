@@ -9,6 +9,7 @@ import {
   CLEARS_TRANSIENT_ERROR,
   ERROR_LIFETIME,
   clearsTransientError,
+  clearsTransientErrorOn,
   isStickyError,
   type ErrorLifetime,
 } from './errorLifetime.js'
@@ -71,6 +72,32 @@ describe('clearsTransientError', () => {
 
   it.each(NON_CLEARING_TYPES)('%s 이벤트는 일시 오류를 해제하지 않는다', (type) => {
     expect(clearsTransientError(type)).toBe(false)
+  })
+})
+
+describe('clearsTransientErrorOn', () => {
+  const ROOM = {
+    type: 'world:room',
+    roomId: 1,
+    name: '',
+    longDesc: '',
+    exits: [],
+    occupants: [],
+    items: [],
+    creatures: [],
+  } as const satisfies ServerEvent
+
+  it('일반 world:room 스냅샷(이동·진입 결과)은 일시 오류를 해제한다', () => {
+    expect(clearsTransientErrorOn(ROOM)).toBe(true)
+  })
+
+  it('refresh 표지가 붙은 world:room(틱 경로 갱신)은 일시 오류를 해제하지 않는다', () => {
+    expect(clearsTransientErrorOn({ ...ROOM, refresh: true })).toBe(false)
+  })
+
+  it('world:room 밖의 이벤트는 타입 분류표를 따른다', () => {
+    expect(clearsTransientErrorOn({ type: 'session:entered', characterId: 'c1' })).toBe(true)
+    expect(clearsTransientErrorOn({ type: 'system:reload', reason: 'r' })).toBe(false)
   })
 })
 

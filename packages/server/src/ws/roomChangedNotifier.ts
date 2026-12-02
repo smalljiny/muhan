@@ -11,6 +11,8 @@ import type { SendToRoom } from './roomBroadcast.js'
  *
  * 클라이언트는 `world:room` 스냅샷을 받아야 방 목록을 교체한다(같은 방 스냅샷도 통째로 교체). 플레이어 이동
  * 없이 몬스터가 들어오고 나가는 경로라, 이 통지가 없으면 같은 방에 머무는 플레이어 화면이 낡는다.
+ * 플레이어 조작의 결과가 아니므로 `refresh: true`를 실어, 클라이언트가 방 목록만 교체하고 직전 조작의 일시
+ * 오류 배너(예: 이동 거부)는 남기게 한다.
  *
  * 뷰 생성·전송은 라운드 통지기 4단계(`combatRoundNotifier.ts` `sendRoomViews`)와 같다 — 같은 방 송신기·이름
  * 리졸버 인스턴스를 받아야 한다(liveWorldWiring 불변식 #3). 수신자는 `sendToRoom` 호출 시점의 점유자
@@ -40,10 +42,14 @@ export function createRoomChangedNotifier(deps: RoomChangedNotifierDeps): OnRoom
       const view: ServerEvent = {
         type: 'world:room',
         ...projectRoomView(room, deps.resolveCharacterName),
+        refresh: true,
       }
       deps.sendToRoom(room, view)
     } catch (err) {
-      logError({ err, roomId: readRoomId(room), step: 'onRoomChanged' }, '방 변화 뷰 전송 실패 — 건너뛴다')
+      logError(
+        { err, roomId: readRoomId(room), step: 'onRoomChanged' },
+        '방 변화 뷰 전송 실패 — 건너뛴다',
+      )
     }
   }
 }

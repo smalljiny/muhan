@@ -21,7 +21,7 @@ function fixture() {
 }
 
 describe('createRoomChangedNotifier', () => {
-  it('방의 현재 뷰를 world:room으로 그 방 점유자 전원에게(exclude 없이) 보낸다', () => {
+  it('방의 현재 뷰를 refresh 표지를 단 world:room으로 그 방 점유자 전원에게(exclude 없이) 보낸다', () => {
     const { sendToRoom, error, resolveCharacterName, notify } = fixture()
     const room = makeRoom({
       roomId: 100,
@@ -38,6 +38,7 @@ describe('createRoomChangedNotifier', () => {
     const expected: ServerEvent = {
       type: 'world:room',
       ...projectRoomView(room, resolveCharacterName),
+      refresh: true,
     }
     expect(event).toEqual(expected)
     expect(error).not.toHaveBeenCalled()

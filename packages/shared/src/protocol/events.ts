@@ -140,6 +140,10 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   // `exits`는 이름 문자열 배열을 유지한다 — 문 잠김·닫힘 상태를 노출하지 않고, 버튼을 눌러 막히면
   // 서버가 error{rule_rejected}로 답한다(OQ3). `shortDesc`는 2341방 중 2327방이 빈 문자열이라 싣지 않는다.
   // `occupants`는 본인을 포함한다 — 본인 제외는 클라이언트가 수행한다.
+  //
+  // `refresh`는 플레이어 조작 없이 같은 방 표시만 다시 보낸 스냅샷의 표지다 — 틱 처리(배회 몬스터 등장·
+  // 퇴장, scavenge)가 바꾼 방을 점유자에게 다시 보낼 때만 `true`를 싣고, 이동·진입·처치 경로 스냅샷은
+  // 싣지 않는다. 클라이언트는 이 표지가 있으면 방 목록은 교체하되 직전 조작의 일시 오류는 지우지 않는다.
   z.strictObject({
     type: z.literal('world:room'),
     roomId: z.int().min(0),
@@ -155,6 +159,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
         level: z.int().min(0),
       }),
     ),
+    refresh: z.literal(true).optional(),
   }),
   // 방 입·퇴장 통지 — 같은 방의 다른 사람이 들어오거나 나갈 때 그 방에 있는 수신자에게 발생하는 델타.
   // roomId는 통지가 일어난 방(수신자가 지금 있는 방)이다.

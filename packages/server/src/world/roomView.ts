@@ -53,11 +53,12 @@ import { F_ISSET, OHIDDN, OSCENE, OINVIS, MHIDDN, MINVIS } from './hexFlags.js'
  */
 
 /**
- * 방 표시 뷰 — shared `world:room` 와이어 계약에서 discriminator만 뺀 파생 타입이다. 수기 재선언을
+ * 방 표시 뷰 — shared `world:room` 와이어 계약에서 discriminator와 전송 메타 `refresh`를 뺀 파생 타입이다.
+ * `refresh`는 방 내용이 아니라 보낸 경로의 표지라 송신 측(roomChangedNotifier)이 붙인다. 수기 재선언을
  * 두지 않아 스키마-변환 드리프트가 타입 에러로 즉시 드러난다(계약에 필드가 늘면 이 함수가 깨진다).
  * `shortDesc`는 계약에 없다 — 2341방 중 2327방이 빈 문자열이라 싣지 않는다(스펙 §3.1).
  */
-export type RoomView = Omit<Extract<ServerEvent, { type: 'world:room' }>, 'type'>
+export type RoomView = Omit<Extract<ServerEvent, { type: 'world:room' }>, 'type' | 'refresh'>
 
 /** 방 표시에서 감추는 출구 비트(XSECRT 비밀·XINVIS 투명·XNOSEE 불가시)가 하나라도 있으면 true. */
 function isExitHidden(flags: number[]): boolean {
