@@ -16,12 +16,20 @@
 // - 타격(attacks) 중 하나라도 weaponDropped면 `무기 떨굼`. durabilityHit은 파손 신호가 아니라 쓰지 않는다.
 // - died면 `처치`.
 // 이 요약도 방 상태는 고치지 않는다 — 처치된 몬스터는 뒤이어 오는 world:room 스냅샷이 빼낸다(D12).
+//
+// combat:aggro(몬스터의 선공 통지)는 `[전투]` 접두어 없이 한 문장으로 쓴다. 표적이 자신인지는 호출자가 넘긴
+// selfCharacterId(기본 null)와 target.characterId를 비교해 가린다.
+// - 표적이 자신: `<몬스터>이(가) 당신을 공격합니다.`
+// - 그 밖(타인이거나 selfCharacterId가 null): `<몬스터>이(가) <표적>을(를) 공격합니다.`
+// 조사는 `이(가)`·`을(를)`로 병기한다 — 클라이언트에 받침 판정 유틸이 없고 기존 요약도 조사를 다루지 않으므로,
+// 이름의 받침에 따라 조사를 고르지 않고 두 형태를 함께 적는다.
 import type { ServerEvent } from 'shared/protocol'
 
 type CombatRoundEvent = Extract<ServerEvent, { type: 'combat:round' }>
 type CombatObservedEvent = Extract<ServerEvent, { type: 'combat:observed' }>
+type CombatAggroEvent = Extract<ServerEvent, { type: 'combat:aggro' }>
 
-export function describeEvent(event: ServerEvent): string {
+export function describeEvent(event: ServerEvent, selfCharacterId: string | null = null): string {
   if (event.type === 'world:room') {
     return `${event.name} (#${event.roomId})`
   }
@@ -30,6 +38,9 @@ export function describeEvent(event: ServerEvent): string {
   }
   if (event.type === 'combat:observed') {
     return describeCombatObserved(event)
+  }
+  if (event.type === 'combat:aggro') {
+    return describeCombatAggro(event, selfCharacterId)
   }
   return JSON.stringify(event)
 }
@@ -72,6 +83,12 @@ function describeCombatObserved(event: CombatObservedEvent): string {
 function describeObservedOutcome(event: CombatObservedEvent): string {
   if (!event.hit) return '빗나감'
   return event.critical ? `피해 ${event.damage} 치명` : `피해 ${event.damage}`
+}
+
+function describeCombatAggro(event: CombatAggroEvent, selfCharacterId: string | null): string {
+  const isSelf = selfCharacterId !== null && event.target.characterId === selfCharacterId
+  const targetText = isSelf ? '당신을' : `${event.target.name}을(를)`
+  return `${event.creature.name}이(가) ${targetText} 공격합니다.`
 }
 
 // null 세그먼트(해당 사항 없음)를 빼고 ` · `로 잇는다.

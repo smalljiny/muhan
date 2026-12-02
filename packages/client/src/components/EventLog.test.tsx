@@ -139,4 +139,17 @@ describe('EventLog memoized rows', () => {
     expect(items).toHaveLength(EVENT_LOG_LIMIT)
     expect(items[0]?.querySelector('code')?.textContent).toBe(JSON.stringify(initial[1]))
   })
+
+  it('renders a combat:aggro row with the self sentence when selfCharacterId matches the target', () => {
+    const aggro: ServerEvent = {
+      type: 'combat:aggro',
+      creature: { instanceId: '3001:c7', name: '고블린' },
+      target: { characterId: 'c1', name: '개발전사' },
+    }
+
+    render(<EventLog events={logged([aggro])} selfCharacterId="c1" />)
+
+    const item = screen.getByRole('listitem')
+    expect(item.querySelector('code')?.textContent).toBe('고블린이(가) 당신을 공격합니다.')
+  })
 })
