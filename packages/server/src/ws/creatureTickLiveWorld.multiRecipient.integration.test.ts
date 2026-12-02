@@ -27,6 +27,7 @@ import {
   useTrackedHarness,
   type LiveWorldHarness,
 } from './creatureTickLiveWorld.testutil.js'
+import { INVINCIBLE } from '../combat/constants.js'
 import { MMAGIC } from '../world/hexFlags.js'
 import { flagsHex } from '../world/roomFixtures.testutil.js'
 
@@ -123,6 +124,8 @@ describe('다인 라운드 와이어 값 — 프로덕션 조립 경로', () => 
       flags: flagsHex(MMAGIC),
       spells: spellsWith(SVIGOR),
       hpcur: 500,
+      // INVINCIBLE — healer-class 게이트 통과, 클래스 보너스 굴림 없음.
+      class: INVINCIBLE,
       enemies: [T, C],
     })
     const h = await enterPair(m)

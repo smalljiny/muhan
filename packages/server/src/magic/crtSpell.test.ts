@@ -27,8 +27,9 @@ import { seqRng } from '../combat/dice.testutil.js'
  * 오라클 대응(byte 확인, update.c:654-701 · magic1.c:820-841 offensive_spell CAST 게이트):
  *   - spells 16바이트를 비트 순서로 훑어 아는 주문 최대 10개 수집 → 한 번만 pick(재추첨 없음).
  *   - 빈 경우 spl=SHURTS(1)이나 몬스터가 SHURTS를 모르므로 knowledge 게이트가 항상 막는다 → 'none'.
- *   - offensive는 mana→class(tier5 MAGE 전용)→knowledge 게이트 후 시전 → 'cast'.
- *   - 비-offensive(치유 self 포함)는 #85 보류 → 'none'(근접 진행).
+ *   - offensive는 mana→class(tier5 MAGE 전용)→knowledge 게이트 → spell_fail 후 시전 → 'cast'(실패면 'none').
+ *   - self 치유 3종은 주문별 게이트(SVIGOR·SFHEAL healer-class, SMENDW 3클래스 spell_fail) 통과 시 회복 → 'cast'.
+ *   - 그 외 비-offensive는 #106 보류 → 'none'(근접 진행).
  */
 
 // 주문번호 상수(mtype.h) — 테스트가 비트 위치·분기를 이름으로 참조한다.
@@ -407,7 +408,14 @@ describe('crtSpell — G8 몬스터 self-target 치유 시전(update.c:681-687 c
   it('치유(self, SFHEAL 완치) pick 시 자기 hp를 hpmax로 회복하고 "cast"', () => {
     // SFHEAL(완치, self) 단독 보유 → pick → G7 healing effect(toFull) 재사용 → hpcur=hpmax, 'cast'.
     // toFull은 회복 굴림이 없어 pick rng(1,1)=1만 소비한다(공격자 target 불변 — self 대상).
-    const creature = makeCreature({ spells: spellsWith(SFHEAL), mpcur: 30, hpcur: 40, hpmax: 100 })
+    // INVINCIBLE — healer-class 게이트(magic5.c:266-270) 통과.
+    const creature = makeCreature({
+      spells: spellsWith(SFHEAL),
+      mpcur: 30,
+      hpcur: 40,
+      hpmax: 100,
+      class: INVINCIBLE,
+    })
     const target = makePlayer({ hpCurrent: 50 })
     const { rng } = spyRng([1])
 
@@ -420,13 +428,14 @@ describe('crtSpell — G8 몬스터 self-target 치유 시전(update.c:681-687 c
   })
 
   it('치유(self, SVIGOR 스칼라) pick 시 자기 hp를 회복하되 hpmax로 clamp하고 "cast"', () => {
-    // SVIGOR(회복, self) → scalar heal. hpcur 50 → +heal, hpmax 100 clamp. class0 → 클래스 굴림 없음.
+    // SVIGOR(회복, self) → scalar heal. hpcur 50 → +heal, hpmax 100 clamp.
+    // INVINCIBLE(healer 게이트 통과) → 클래스 굴림 없음.
     const creature = makeCreature({
       spells: spellsWith(SVIGOR),
       mpcur: 30,
       hpcur: 50,
       hpmax: 100,
-      class: 0,
+      class: INVINCIBLE,
     })
     const target = makePlayer({ hpCurrent: 50 })
     // pick rng(1,1)=1; vigorHeal: max(intBonus,pietyBonus) + rng(1,6). 굴림 넉넉히 공급.
@@ -542,5 +551,148 @@ describe('crtSpell — offensive spell_fail(magic1.c:1089-1091, #100)', () => {
     ])
     expect(result).toBe('cast')
     expect(creature.mpcur).toBe(27)
+  })
+})
+
+describe('crtSpell — self-heal 주문별 게이트(magic2.c:40-43·481-484·magic5.c:266-270, #108)', () => {
+  /** 게이트 검증용 self-heal 몬스터 — hp 10/100, 마나 30. */
+  function healer(spellNo: number, cls: number): CreatureInstance {
+    return makeCreature({
+      spells: spellsWith(spellNo),
+      mpcur: 30,
+      hpcur: 10,
+      hpmax: 100,
+      class: cls,
+    })
+  }
+
+  // G3 차단 — SVIGOR·SFHEAL은 CLERIC·PALADIN·class ≥ INVINCIBLE만 회복한다(THIEF=8은 INVINCIBLE 바로 아래 경계).
+  it.each([
+    [SVIGOR, 0],
+    [SVIGOR, FIGHTER],
+    [SVIGOR, MAGE],
+    [SVIGOR, THIEF],
+    [SFHEAL, 0],
+    [SFHEAL, FIGHTER],
+    [SFHEAL, MAGE],
+    [SFHEAL, THIEF],
+  ])('주문 %i · 비-healer class %i는 회복 없이 "none"(게이트는 굴림 미소비)', (spellNo, cls) => {
+    const creature = healer(spellNo, cls)
+    const target = makePlayer({ hpCurrent: 50 })
+    const { rng, calls } = spyRng([1])
+
+    const result = crtSpell(creature, target, makeCtx(rng))
+
+    expect(calls).toEqual([[1, 1]])
+    expect(result).toBe('none')
+    expect(creature.hpcur).toBe(10)
+    expect(creature.mpcur).toBe(30)
+    expect(target.hpCurrent).toBe(50)
+  })
+
+  it.each([CLERIC, PALADIN, INVINCIBLE])('SFHEAL · healer class %i는 완치 "cast"', (cls) => {
+    const creature = healer(SFHEAL, cls)
+    const { rng, calls } = spyRng([1])
+
+    const result = crtSpell(creature, makePlayer({ hpCurrent: 50 }), makeCtx(rng))
+
+    expect(calls).toEqual([[1, 1]])
+    expect(result).toBe('cast')
+    expect(creature.hpcur).toBe(100)
+  })
+
+  // vigorHeal(instantEffects.ts): max(intBonus 0, pietyBonus -4)=0 + 클래스 보너스 + rng(1,6). L4=1.
+  it('SVIGOR · CLERIC은 클래스 보너스 L4 + rng(1,1)을 더해 회복 "cast"', () => {
+    const creature = healer(SVIGOR, CLERIC)
+    const { rng, calls } = spyRng([1, 1, 3])
+
+    const result = crtSpell(creature, makePlayer({ hpCurrent: 50 }), makeCtx(rng))
+
+    expect(calls).toEqual([
+      [1, 1],
+      [1, 1],
+      [1, 6],
+    ])
+    expect(result).toBe('cast')
+    expect(creature.hpcur).toBe(15) // 10 + 0 + (1 + 1) + 3
+  })
+
+  it('SVIGOR · PALADIN은 클래스 보너스 trunc(L4/2) + rng(1,1)을 더해 회복 "cast"', () => {
+    const creature = healer(SVIGOR, PALADIN)
+    const { rng, calls } = spyRng([1, 1, 3])
+
+    const result = crtSpell(creature, makePlayer({ hpCurrent: 50 }), makeCtx(rng))
+
+    expect(calls).toEqual([
+      [1, 1],
+      [1, 1],
+      [1, 6],
+    ])
+    expect(result).toBe('cast')
+    expect(creature.hpcur).toBe(14) // 10 + 0 + (0 + 1) + 3
+  })
+
+  it('SVIGOR · INVINCIBLE은 클래스 보너스 굴림 없이 회복 "cast"', () => {
+    const creature = healer(SVIGOR, INVINCIBLE)
+    const { rng, calls } = spyRng([1, 3])
+
+    const result = crtSpell(creature, makePlayer({ hpCurrent: 50 }), makeCtx(rng))
+
+    expect(calls).toEqual([
+      [1, 1],
+      [1, 6],
+    ])
+    expect(result).toBe('cast')
+    expect(creature.hpcur).toBe(13) // 10 + 0 + 3
+  })
+
+  // G4 — SMENDW는 BARBARIAN·FIGHTER·ASSASSIN일 때만 spell_fail을 굴린다(class 게이트는 주석 처리).
+  it.each([BARBARIAN, FIGHTER, ASSASSIN])(
+    'SMENDW · class %i spell_fail 실패면 회복 없이 "none"',
+    (cls) => {
+      const creature = healer(SMENDW, cls)
+      const { rng, calls } = spyRng([1, 100])
+
+      const result = crtSpell(creature, makePlayer({ hpCurrent: 50 }), makeCtx(rng))
+
+      expect(calls).toEqual([
+        [1, 1],
+        [1, 100],
+      ]) // 회복 굴림 없음
+      expect(result).toBe('none')
+      expect(creature.hpcur).toBe(10)
+      expect(creature.mpcur).toBe(30)
+    },
+  )
+
+  it('SMENDW · BARBARIAN spell_fail 성공(1 ≤ 5)이면 dice(2,6) 회복 "cast"', () => {
+    const creature = healer(SMENDW, BARBARIAN)
+    const { rng, calls } = spyRng([1, 1, 2, 2])
+
+    const result = crtSpell(creature, makePlayer({ hpCurrent: 50 }), makeCtx(rng))
+
+    expect(calls).toEqual([
+      [1, 1],
+      [1, 100],
+      [1, 6],
+      [1, 6],
+    ])
+    expect(result).toBe('cast')
+    expect(creature.hpcur).toBe(14) // 10 + max(0,-4) + 2 + 2
+  })
+
+  it('SMENDW · MAGE(spell_fail 비대상)는 굴림 없이 dice(2,6) 회복 "cast"', () => {
+    const creature = healer(SMENDW, MAGE)
+    const { rng, calls } = spyRng([1, 2, 2])
+
+    const result = crtSpell(creature, makePlayer({ hpCurrent: 50 }), makeCtx(rng))
+
+    expect(calls).toEqual([
+      [1, 1],
+      [1, 6],
+      [1, 6],
+    ])
+    expect(result).toBe('cast')
+    expect(creature.hpcur).toBe(14)
   })
 })
