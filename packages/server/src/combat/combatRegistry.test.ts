@@ -18,6 +18,7 @@ function makeState(characterId: string): PlayerCombatState {
     class: 4,
     effectiveStrength: 16,
     effectiveIntelligence: 10,
+    piety: 0,
     armor: 8,
     thaco: 15,
     dexterity: 16,

@@ -48,6 +48,7 @@ function makeDeadPlayer(): PlayerCombatState {
     class: 4,
     effectiveStrength: 16,
     effectiveIntelligence: 10,
+    piety: 0,
     armor: 5,
     thaco: 18,
     dexterity: 18,

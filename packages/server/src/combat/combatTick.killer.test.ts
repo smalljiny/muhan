@@ -29,6 +29,7 @@ function makePlayer(overrides: Partial<PlayerCombatState> = {}): PlayerCombatSta
     class: 4,
     effectiveStrength: 10,
     effectiveIntelligence: 10,
+    piety: 0,
     armor: 70,
     thaco: 10,
     dexterity: 12,
