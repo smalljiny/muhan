@@ -7,6 +7,7 @@ import {
 } from '../world/liveCharacterEntry.js'
 import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { InstanceIdAllocator, SpawnTemplateIndex } from '../world/spawn.js'
+import type { CreatureRng } from '../world/creatureFactory.js'
 import { composeCharacterFlags } from '../character/flags.js'
 import { assemblePlayerCombatState, toCarry } from '../combat/assemblePlayerCombatState.js'
 import { createCombatRegistry, type CombatRegistry } from '../combat/combatRegistry.js'
@@ -144,6 +145,13 @@ export interface LiveWorldWiringBundle {
    * 가리킨다. 예외도 로그도 남지 않는 종류의 사고다.
    */
   readonly alloc: InstanceIdAllocator
+  /**
+   * MSUMMO 소환 금화 랜덤화 seam. 사망 seam의 소환이 소비한다(`CreatureDeathDeps.rng`).
+   *
+   * boot는 worldRuntime에 넘긴 것과 **같은 인스턴스**를 싣는다 — 오라클 summon_crt(creature.c:881)는
+   * perm·random 스폰과 같은 게이트로 금화를 랜덤화한다. 미지정 시 identity(템플릿 금화 그대로).
+   */
+  readonly creatureRng?: CreatureRng
   /** 변경 엔티티 side registry 기록 — 이동 write-behind·종료 정리가 소비한다(실 flush는 저장 스케줄러). */
   readonly markDirty: (collection: string, id: string, snapshot: unknown) => void
   /**
@@ -475,7 +483,8 @@ export function createLiveWorldWiring(
   const openerAwardCollector = createTickAwardCollector()
 
   // 사망 seam — **1회** 조립한다. 소환·리스폰이 쓰는 alloc·templates는 묶음이 실어 준 worldRuntime
-  // 인스턴스를 그대로 넘긴다(bundle.alloc JSDoc — instanceId 충돌 방지).
+  // 인스턴스를 그대로 넘긴다(bundle.alloc JSDoc — instanceId 충돌 방지). 소환 금화 rng도 묶음 값을
+  // 넘긴다(bundle.creatureRng JSDoc — 미지정 시 identity).
   const deathSeams = assembleDeathSeams({
     liveRegistry: bundle.liveRegistry,
     ledgers,
@@ -485,7 +494,11 @@ export function createLiveWorldWiring(
       awardCollector.record(ids)
       openerAwardCollector.record(ids)
     },
-    creatureDeathDeps: { templates: bundle.spawnTemplates, alloc: bundle.alloc },
+    creatureDeathDeps: {
+      templates: bundle.spawnTemplates,
+      alloc: bundle.alloc,
+      rng: bundle.creatureRng,
+    },
     logger: bundle.logger,
     // 플레이어 사망(§3.5) — 공격 핸들러와 같은 전투 레지스트리·방 해석기·이동 훅을 넘긴다. 전송은
     // 사망 seam이 하지 않는다(D10).

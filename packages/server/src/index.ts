@@ -19,6 +19,8 @@ import { WorldClock, type WorldTickLogger } from './world/worldClock.js'
 import { createGameTime } from './world/gameTime.js'
 import { createCheckExitsSlot } from './world/checkExits.js'
 import { createWorldRuntime } from './world/worldRuntime.js'
+import { createWorldRngs } from './world/worldRng.js'
+import { defaultCombatRng } from './combat/dice.js'
 import { createCombatTickBinding } from './world/combatTickBinding.js'
 import { createHealthPulseBinding } from './world/healthPulseBinding.js'
 import { createCreatureRemovedBinding } from './world/creatureRemovedBinding.js'
@@ -70,8 +72,10 @@ async function boot(): Promise<void> {
   // 1Hz 중앙 월드 틱. worldClock·worldRuntime를 buildApp 전에 조립한다(묶음 원재료). now 도메인 단일 출처로
   // worldClock.currentTick()을 훅 now에 주입한다 — onRoomEntered activate/respawn now가 creatureTick tickSec와
   // 동일 도메인이어야 재생 소급이 성립한다. onRoomEntered/onRoomLeft 훅은 이제 라이브 월드 묶음이 이동(tryMove)·
-  // 세션 진입/퇴장에 연결해 활성화된다(Story 7 — 이전 dormant 경계 해소). invasion 슬롯은 실 invasionRng 미주입
-  // 시 register 대상에서 제외된다(adversarial 결정 — 기본 stub의 고정 방 누적 회피).
+  // 세션 진입/퇴장에 연결해 활성화된다(Story 7 — 이전 dormant 경계 해소). 확률 seam은 세 개(random 스폰
+  // spawnRng·스폰 금화 creatureRng·wander-out/scavenge autonomicRng)를 주입한다. invasionRng는 주입하지
+  // 않아 invasion 슬롯은 register 대상에서 제외된 채 꺼져 있다 — 상한 없는 누적과 전역 방송 seam 부재
+  // 때문이며, 켜는 일은 상한·전역 방송과 함께 후속 이슈로 다룬다.
   // console 금지 — 슬롯 실패 격리 logger를 app.log.error에 위임한다.
   const worldTickLogger: WorldTickLogger = {
     error: (context, message) => app.log.error(context, message),
@@ -92,8 +96,14 @@ async function boot(): Promise<void> {
   // `bind`는 라이브 월드 묶음에 싣는다. 원장 폐기 핸들러는 createLiveWorldWiring이 공유 원장 라우터로 꽂는다
   // (바인딩 전 구간은 세션이 없어 폐기할 원장이 없다 — creatureRemovedBinding.ts 헤더).
   const creatureRemovedBinding = createCreatureRemovedBinding()
+  // 월드 확률 seam — mrand 하나(`defaultCombatRng`, Math.random 균등 정수)로 **1회** 만든다. 같은 creatureRng
+  // 인스턴스를 worldRuntime(perm·random 스폰 금화)과 라이브 월드 묶음(MSUMMO 소환 금화)에 함께 싣는다.
+  const worldRngs = createWorldRngs(defaultCombatRng)
   const worldRuntime = createWorldRuntime(worldGraph, {
     now,
+    spawnRng: worldRngs.spawnRng,
+    creatureRng: worldRngs.creatureRng,
+    autonomicRng: worldRngs.autonomicRng,
     onCombatTick: combatTickBinding.onCombatTick,
     onCreatureRemoved: creatureRemovedBinding.onCreatureRemoved,
   })
@@ -113,6 +123,9 @@ async function boot(): Promise<void> {
     // worldRuntime.alloc JSDoc이 이 조립 지점을 지목한다).
     spawnTemplates: worldRuntime.templates,
     alloc: worldRuntime.alloc,
+    // MSUMMO 소환 금화 seam — worldRuntime에 넘긴 것과 **같은 인스턴스**다. 오라클 summon_crt는 perm·random
+    // 스폰과 같은 게이트로 금화를 랜덤화하므로 경로마다 다른 굴림을 쓸 이유가 없다(bundle.creatureRng JSDoc).
+    creatureRng: worldRngs.creatureRng,
     markDirty: (collection, id, snapshot) => saveEngine.markDirty(collection, id, snapshot),
     // markDirty와 짝이 되는 조회 seam — 같은 이유로 this 바인딩 유지를 위해 화살표로 감싼다.
     peekPending: (collection, id) => saveEngine.peekPending(collection, id),
