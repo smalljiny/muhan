@@ -20,13 +20,10 @@ import { realmGrowthAmount } from './realmGrowth.js'
  * offensiveSpell은 게이트 통과 **이후**의 데미지 산술만 담당한다(마나를 여기서 다시 소비하지 않는다).
  * 시전 진입 경로(S6 crtSpell)가 `applyCastGate`로 게이트를 먼저 통과시킨 뒤 이 함수를 호출한다.
  *
- * ## spell_fail 미연결(#84 defer)
- * 오라클은 offensive_spell 안에서 `spell_fail(ply_ptr)`를 굴리지만(magic1.c:1089, 마나 소비 後·데미지 前),
- * 이 포트의 시전 경로(crtSpell→applyCastGate→offensiveSpell)는 spell_fail을 **굴리지 않는다**. spell_fail은
- * S4가 standalone 모듈(`spellFail.ts`)로 fixture-lock했고(gate.ts에는 없다), 호출 조건 predicate(`rollsSpellFail`,
- * 전사계 한정)도 거기 있다. #84 라이브 몬스터 시전(주로 class 0/default·MAGE·CLERIC — spell_fail default=무실패)은
- * fizzle이 관측되지 않으나, 전사계 MMAGIC 몬스터의 fizzle-after-consume은 미재현이다 — 실 연결(offensive
- * 시전 진입에 rollsSpellFail 굴림 삽입)은 후속 토픽 담당.
+ * ## spell_fail 위치
+ * 오라클은 offensive_spell 안에서 마나 소비 뒤·피해량 주사위 앞에 `spell_fail(ply_ptr)`를 클래스 조건 없이
+ * 굴린다(magic1.c:1086-1091). 이 포트는 그 굴림을 시전 진입(crtSpell)에 둔다 — `applyCastGate`가 마나를
+ * 소비한 뒤 `spellFail`을 굴려, 실패하면 이 함수를 호출하지 않는다. 이 함수 안에는 spell_fail이 없다.
  *
  * ## tier-5 도술사 전용 제약 (S6 crtSpell이 게이트로 연결)
  * 오라클은 tier-5 공격 주문 4종(SICEBL=14·STHUND=38·SEQUAK=39·SFLFIL=40)을 함수 중간에서
