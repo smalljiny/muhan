@@ -20,7 +20,7 @@ E4 월드 상태 엔진의 세 번째 토픽이다. E4-1a(`runtime-foundation.md
 
 | 모듈 | 책임 |
 |---|---|
-| `creatureFactory.ts` | 템플릿·embedded 데이터 → 라이브 인스턴스. `fromEmbedded`(방 내장 몬스터의 전체 필드), `fromTemplate`(몬스터 번호 조회). `creatureInstanceId(roomId, idx)` 결정적 ID 규약, `CreatureRng` gold 랜덤화 seam |
+| `creatureFactory.ts` | 템플릿·embedded 데이터 → 라이브 인스턴스. `fromEmbedded`(방 내장 몬스터의 전체 필드), `fromTemplate`(몬스터 번호 조회). `creatureInstanceId(roomId, idx)` 결정적 ID 규약, `CreatureRng` gold 랜덤화 seam. 금화 게이트: `MNRGLD`(고정 금화, 비트 25)가 아니고 금화가 0보다 클 때만 seam을 호출한다(오라클 update.c:186·room.c:378·creature.c:881) |
 | `activeSet.ts` | 점유 이벤트 기반 활성/비활성(`activate`/`deactivate`), 활성 방 조회(`activeRooms`) |
 | `nextAction.ts` | `cadenceSec(dexterity)`(민첩<20→3초, 그 외 2초), `scheduleNextAction`, `isDue` |
 | `creatureTick.ts` | `WorldTickSlot`(1s). 도래한 몬스터에 autonomic을 실행하고 `onCombatTick` seam을 호출. wander-out으로 몬스터를 방에서 뺀 직후 `onCreatureRemoved` 훅(기본 no-op)을 부른다. 몬스터마다 `isActive`를 확인해 tick 도중 비활성화된 방을 동결 |
@@ -31,6 +31,7 @@ E4 월드 상태 엔진의 세 번째 토픽이다. E4-1a(`runtime-foundation.md
 | `randomSpawn.ts` | random 배회 슬롯(`intervalSec=20`), `SpawnRng` seam, `RPLWAN=23` |
 | `invasion.ts` | invasion 이벤트 슬롯(이벤트당 1 슬롯), `InvasionRng`·`SpawnBroadcast` seam |
 | `creatureDeath.ts` | `onCreatureDeath` seam. perm 리셋, `onDeathSummon`(MSUMMO), 제거 |
+| `worldRng.ts` | 월드 확률 seam 팩토리 `createWorldRngs(mrand)`. `mrand(min, max)` 하나로 `SpawnRng`·`CreatureRng`·`AutonomicRng`를 오라클 매핑대로 만든다(roll100 `(1,100)`, pickIndex `(0,len-1)`, groupSize `(1,max)`, creatureRng `(trunc(g/10), g)`, autonomicRng `(1,max)`). `combat/`을 import하지 않는다 |
 | `worldRuntime.ts` | 컴포지션 루트. 슬롯 조립, 훅 연결, seam 게이팅(`createWorldRuntime`) |
 
 ### `CreatureInstance` (`packages/shared/src/worldGraph.ts`)
@@ -118,17 +119,18 @@ perm은 스케줄러를 쓰지 않고 입장 시점에 lazy하게 재계산한�
 
 ### 컴포지션 루트 (`createWorldRuntime`)
 
-`worldRuntime.ts`가 슬롯을 조립하고 훅을 연결한다. `index.ts`는 `now: () => worldClock.currentTick()` 하나만 주입하고, 반환된 `slots`를 register한다. `onRoomEntered`/`onRoomLeft` 훅은 세션 진입/퇴장과 `tryMove` 경로가 공유해 같은 활성 집합을 갱신한다. `alloc`과 `templates`는 사망 seam 조립에서 재사용하도록 노출한다.
+`worldRuntime.ts`가 슬롯을 조립하고 훅을 연결한다. `index.ts`는 `now: () => worldClock.currentTick()`과 함께 `createWorldRngs(defaultCombatRng)`로 만든 `spawnRng`·`creatureRng`·`autonomicRng`를 주입하고, 반환된 `slots`를 register한다. 같은 `creatureRng` 인스턴스를 live-world 묶음의 `creatureRng`로도 실어 MSUMMO 소환 금화에 쓴다(오라클 summon_crt도 perm·random과 같은 게이트로 금화를 랜덤화한다). `onRoomEntered`/`onRoomLeft` 훅은 세션 진입/퇴장과 `tryMove` 경로가 공유해 같은 활성 집합을 갱신한다. `alloc`과 `templates`는 사망 seam 조립에서 재사용하도록 노출한다.
 
 `onCombatTick`은 지연 바인딩 슬롯(`combatTickBinding.ts`)을 거친다. 실 전투 핸들러는 세션·전송 계층이 갖춰지는 조립 단계에서야 만들 수 있고, 월드 런타임은 그보다 먼저 만들어지기 때문이다. `index.ts`가 슬롯을 프로세스당 **1회** 만들어 `slot.onCombatTick`을 `createWorldRuntime({ onCombatTick })`에 넘기고, `slot.bind`를 `bindCombatTick`으로 live-world wiring 묶음에 싣는다. wiring이 전투 핸들러를 만들어 `bindCombatTick`으로 꽂는다([`live-world-foundation.md`](live-world-foundation.md)). 슬롯의 `onCombatTick`은 바인딩 전후로 같은 함수 참조이며, creatureTick이 생성 시점에 그 참조를 캡처한다. 바인딩 전(boot부터 wiring 조립까지)에는 플레이어 세션이 없어 전투 대상이 없으므로 no-op 디스패치로 잃는 라운드가 없다. 두 번째 `bind`는 조립 오류로 throw한다. world 레이어는 전투 레이어를 import하지 않고 `creatureTick.ts`의 `OnCombatTick` 타입만 쓴다.
 
 ## 제약사항
 
-- **invasion 게이팅**: invasion 슬롯은 실제 `invasionRng`가 주입될 때만 boot에서 register된다. E4-2 `index.ts`는 이를 주입하지 않으므로 invasion은 inert다.
-  - invasion은 확률 게이트 없이 주기마다 무조건 `count`만큼 스폰한다. 그래서 기본 stub(항상 min)을 쓰면 고정된 방(8000·3601)에 결정적으로 누적된다. E4-2에는 전투 정리도, 해당 방 활성화도 없다.
-  - 슬롯 자체는 조립되고 테스트된다. E8-2가 범위 분산 rng를 주입하면 바로 활성화된다.
-- **RNG seam 결정적 stub**: 스폰 확률(traffic), scavenge 15%, wander-out, gold 랜덤화는 주입 seam이다. E4-2 기본값은 결정적이다(동작하지 않거나 identity). `spawnRng`를 주입하지 않으면 random 슬롯은 아무것도 하지 않는다. 실제 확률과 시드 규약은 E8-2 RNG가 이 seam으로 주입한다.
-- **dormant 경계**: `onCombatTick`은 프로덕션 boot가 지연 바인딩 슬롯으로 전투 핸들러에 연결한다. 방 활성화·비활성화(entry/leave 훅)도 세션 진입·이동 경로가 연결한다. `onCreatureDeath`는 사망 seam이 호출한다. 비사망 소멸 훅 `onCreatureRemoved`도 같은 방식의 지연 바인딩 슬롯(`creatureRemovedBinding.ts`)으로 연결돼, wander-out된 몬스터의 데미지 원장을 폐기한다([`combat.md`](combat.md)). 훅 예외는 바인딩된 핸들러가 스스로 삼키고 로그를 남긴다. 단, 프로덕션 boot는 creatureTick의 `rng`를 주입하지 않아(기본 `neverFireRng`) wander-out은 아직 일어나지 않는다. 몬스터 단위 예외는 wiring의 핸들러 래퍼가 격리한다(한 몬스터의 예외가 그 tick의 나머지를 건너뛰게 하지 않는다). 기본이 no-op인 주입 seam으로 남은 것은 broadcast이고, invasion 슬롯은 `invasionRng`가 주입될 때만 동작한다.
+- **invasion 게이팅**: invasion 슬롯은 실제 `invasionRng`가 주입될 때만 boot에서 register된다. boot(`index.ts`)는 `invasionRng`를 주입하지 않으므로 침공은 꺼져 있다.
+  - 끈 이유: invasion은 확률 게이트 없이 주기마다 무조건 `count`만큼 스폰한다(4000초마다 50마리, 5000초마다 10마리). 상한이 없어 누적되고, 침공 대상 방은 대개 비어 있어 비활성이므로 wander-out으로 빠지지도 않는다. 침공을 알리는 전역 방송 seam도 아직 없다(기본 로컬 no-op).
+  - 켜는 조건: 스폰 상한과 전역 방송을 함께 갖춘 뒤 후속 이슈에서 `invasionRng`를 주입한다. 슬롯 자체는 조립되고 테스트돼 있다.
+  - 침공 경로는 금화를 랜덤화하지 않는다. 오라클 update_monster/_two는 load_crt 후 바로 add_crt_rom한다(update.c:755·784). 그래서 `InvasionDeps`는 `creatureRng`를 받지 않고 항상 identity를 쓴다.
+- **RNG seam**: 스폰 확률(traffic), scavenge 15%, wander-out, gold 랜덤화는 주입 seam이다. boot는 `defaultCombatRng`(`Math.random` 기반 균등 정수) 위에 `createWorldRngs`로 만든 프로덕션 seam을 주입한다. 테스트 기본값은 결정적 no-op·identity로 남는다(`spawnRng`를 주입하지 않으면 random 슬롯은 아무것도 하지 않는다). 결과 범위와 임계만 오라클과 맞추고, 범위 안의 분포(libc `rand()` 모듈로 편향)는 재현하지 않는다. seeded PRNG와 재현 로그는 범위 밖이다. 몬스터 도망 출구는 `liveWorldWiring.ts`가 넘기는 `defaultFleeRng`(결정적으로 첫 가시 출구 선택)를 그대로 쓰며, 실제 도망 확률은 #198이 다룬다.
+- **배선 경계**: `onCombatTick`은 프로덕션 boot가 지연 바인딩 슬롯으로 전투 핸들러에 연결한다. 방 활성화·비활성화(entry/leave 훅)도 세션 진입·이동 경로가 연결한다. `onCreatureDeath`는 사망 seam이 호출한다. 비사망 소멸 훅 `onCreatureRemoved`도 같은 방식의 지연 바인딩 슬롯(`creatureRemovedBinding.ts`)으로 연결돼, wander-out된 몬스터의 데미지 원장을 폐기한다([`combat.md`](combat.md)). 훅 예외는 바인딩된 핸들러가 스스로 삼키고 로그를 남긴다. boot가 creatureTick의 `rng`(`autonomicRng`)를 주입하므로 wander-out과 scavenge가 동작한다. 다만 기본 월드의 초기 바닥 아이템은 모두 `OPERMT`라 scavenge는 #196이 회수 가능한 아이템을 공급한 뒤에야 관찰된다. 몬스터 단위 예외는 wiring의 핸들러 래퍼가 격리한다(한 몬스터의 예외가 그 tick의 나머지를 건너뛰게 하지 않는다). 기본이 no-op인 주입 seam으로 남은 것은 broadcast이고, invasion 슬롯은 `invasionRng`가 주입될 때만 동작한다.
 - **전투·전술 판정 범위 밖**: 전투 실행, 어그로 타깃(piety 역가중), 특수공격(breath, 드레인, 상태이상, 아이템파괴), 주문 시전, HP<1 사망 판정은 E6이 맡는다. 사망 보상(경험치, gold 드롭, 인벤 드롭)은 E6/E8이 맡는다.
 - **명령·특수 디스패치 범위 밖**: 플레이어 WS 명령 연결, object/room `special` 디스패치, interactive talk는 명령 에픽/E5/E7이 맡는다.
 - **데드 스캐폴드 미구현**: 몬스터 도주(MFLEER)와 주기 발화(MSAYTLK)는 출시본(as-shipped)에서도 동작하지 않는 데드 코드다. 그래서 그대로 재현한다(구현하지 않음). 되살릴지는 별도 결정 게이트에서 정한다.

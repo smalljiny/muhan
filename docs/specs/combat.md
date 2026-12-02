@@ -532,9 +532,9 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
   지킨다. 타입 자체를 defender-scoped로 바꾸면 `enmity`, `resolveAttack`, `combatTick`까지 영향이 가므로
   바꾸지 않았다. `combatTick`은 `ledgers.for(creature.instanceId)`로 라우팅한다.
 
-  원장 회수는 사망 경로와 비사망 소멸 훅(`onCreatureRemoved`) 양쪽에서 일어난다(위 "원장·적 목록 수명"). 단,
-  프로덕션 조립은 creatureTick의 배회 확률 seam을 아직 주입하지 않아(기본 `neverFireRng`) wander-out 자체가
-  일어나지 않는다. 실 확률이 주입되면 훅이 그대로 동작한다([creature-spawn.md](creature-spawn.md)).
+  원장 회수는 사망 경로와 비사망 소멸 훅(`onCreatureRemoved`) 양쪽에서 일어난다(위 "원장·적 목록 수명"). boot가
+  creatureTick의 배회 확률 seam(`autonomicRng`)을 주입하므로 wander-out이 실제로 일어나고, 그때 훅이 떠난
+  몬스터의 원장을 폐기한다([creature-spawn.md](creature-spawn.md)).
 - 건강 펄스(health-pulse)는 #189가 연결했다. 미결 항목은 아래 "알려진 차이·후속(#189)"에 둔다.
 
 **Non-goal(다른 토픽 담당)**:
