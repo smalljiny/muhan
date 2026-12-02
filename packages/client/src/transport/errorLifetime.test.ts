@@ -42,6 +42,7 @@ const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'character:stats',
   'combat:round',
   'combat:observed',
+  'combat:aggro',
   'system:hello',
   'system:reload',
   'debug:echo:result',

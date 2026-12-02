@@ -307,6 +307,20 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     died: z.boolean(),
     attacks: z.array(wireAttackSchema),
   }),
+  // 선공 시작 통지 — 공격형 몬스터가 몬스터 tick에서 방의 플레이어 하나를 선공 표적으로 골라 적대를
+  // 걸 때마다 1건 발생시킨다. 방 점유자 전원(표적 포함)에게 **같은 페이로드**를 보낸다 — combat:observed
+  // 처럼 본인/관찰을 타입으로 나누지 않고, 클라이언트가 target.characterId를 자기 id와 비교해 문구
+  // (당신을 공격 / 다른 이를 공격)를 고른다. 선공 tick에는 타격이 없으므로 결과 필드를 싣지 않는다 —
+  // 실제 타격은 다음 행동 시각의 combat:round가 알린다.
+  //
+  // correlationId는 싣지 않는다 — 조작 응답이 아닌 tick 통지(상태 이벤트)다. 몬스터 식별은
+  // instanceId·표시 이름, 표적 식별은 characterId·이름이다. 표적·몬스터 이름이 해석되지 않으면(빈
+  // 문자열 포함) 서버가 이 통지를 생략한다.
+  z.strictObject({
+    type: z.literal('combat:aggro'),
+    creature: z.strictObject({ instanceId: z.string().min(1), name: z.string().min(1) }),
+    target: z.strictObject({ characterId: z.string().min(1), name: z.string().min(1) }),
+  }),
   // 몬스터 tick 라운드 결과 통지 — 몬스터가 행동한 라운드마다 라운드 수신자(표적·반격자) 각자에게
   // 1건씩 발생시킨다. correlationId는 싣지 않는다(조작 응답이 아닌 tick 통지 — 상태 이벤트).
   //

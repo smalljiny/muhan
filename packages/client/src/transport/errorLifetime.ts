@@ -50,6 +50,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'combat:round': false,
   // 다른 플레이어의 공격 통지라 본인 조작 결과가 아니다(D9). 처치 뒤 함께 오는 world:room은 해제한다.
   'combat:observed': false,
+  // 몬스터 tick이 일으키는 선공 시작 통지다. 본인 조작 결과가 아니다.
+  'combat:aggro': false,
   // 핸드셰이크 응답이다.
   'system:hello': false,
   // 재연결·재동기 지시 통지다.

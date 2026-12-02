@@ -653,7 +653,14 @@ describe('WsClient lastError lifetime', () => {
     ],
   }
 
-  // 해제 집합에서 제외된 비오류 이벤트 8종.
+  // 선공 시작 통지 — 기본 방(makeRoom)의 들쥐(m1)가 이 클라이언트 캐릭터(c1)에게 적대를 걸었다.
+  const COMBAT_AGGRO: Extract<ServerEvent, { type: 'combat:aggro' }> = {
+    type: 'combat:aggro',
+    creature: { instanceId: 'm1', name: '들쥐' },
+    target: { characterId: 'c1', name: '개발전사' },
+  }
+
+  // 해제 집합에서 제외된 비오류 이벤트 9종.
   const NON_CLEARING_EVENTS: readonly [string, ServerEvent][] = [
     ['world:presence', WORLD_PRESENCE],
     ['chat:said', { type: 'chat:said', channel: 'say', speakerCharacterId: 'c2', text: '안녕' }],
@@ -674,6 +681,7 @@ describe('WsClient lastError lifetime', () => {
     ['debug:echo:result', { type: 'debug:echo:result', text: 'pong' }],
     ['session:characterList', CHARACTER_LIST],
     ['combat:observed', COMBAT_OBSERVED],
+    ['combat:aggro', COMBAT_AGGRO],
   ]
 
   // 연결·open을 마치고, world:room으로 방을 세운 뒤 선행 오류를 받은 하네스.
