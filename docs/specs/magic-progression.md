@@ -153,15 +153,16 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 ### G8 — 몬스터 self-target 치유
 
 `crtSpell.ts`의 `isSelfTargetSpell(spellNo)`는 {`SVIGOR`·`SMENDW`·`SFHEAL`}에만 true를 반환한다. `selectSpell`이 이 3종 중 하나를 고르고 `ospellOf(spellNo)===undefined`(비-offensive)이면 `castSelfHeal(creature, spellNo, ctx)`가 호출된다. 처리 순서는 다음과 같다.
+0. 주문별 게이트(`passesSelfHealGate`): SVIGOR·SFHEAL은 `class != CLERIC && != PALADIN && < INVINCIBLE`이면 `'none'`(굴림 없음, magic2.c:40-43·magic5.c:266-270). SMENDW는 class 게이트 없이(magic2.c:481-484 주석 처리) BARBARIAN·FIGHTER·ASSASSIN일 때 `spellFail`을 굴려 실패하면 `'none'`(magic2.c mend). 막히면 회복 없이 근접이 진행된다. SVIGOR의 BARBARIAN·FIGHTER `spell_fail`은 class 게이트가 먼저 두 클래스를 막아 CAST에서 도달하지 않으므로 굴리지 않는다(D9).
 1. G7 `instantDispatch`(report 핸들러)를 `gated=false`로 재사용해 회복 outcome을 구한다.
 2. `applySelfHeal`이 시전자 `creature.hpcur`에 in-place로 적용한다. `toFull`이면 `hpmax`까지 완치하고, 아니면 `min(hpmax, hpcur+healed)`로 올린다.
 3. `'cast'`를 반환한다(이번 라운드 근접을 대신함).
 
 그 밖의 비-offensive 주문을 고르면 여전히 `'none'`(근접 진행)으로 처리된다.
 
-이 경로는 오라클 self-heal의 두 부수효과를 일부러 미룬다.
-- **마나 소비**: 카탈로그에 치유 주문의 마나 기준 값이 없어(`OSPELL_GRID`는 공격 격자 전용) 값을 지어내지 않고는 이식할 수 없다. 그래서 라이브 게이트 연결(#106)로 미룬다.
-- **healer-class 게이트**: 오라클은 `class!=CLERIC && !=PALADIN && <INVINCIBLE`이면 self-heal을 막는다. 상수와 판정 로직이 모두 있어 이식할 수는 있다. 하지만 G8 완료 기준(치유 주문을 고르면 무조건 `'cast'`)이 범위를 좁혀 두었으므로 별도 토픽(#108)으로 미룬다.
+이 경로는 오라클 self-heal의 두 부수효과를 옮기지 않는다(known-divergence).
+- **마나 검사·소비(D7)**: 오라클의 마나 검사(2/4/20 미만이면 실패)와 소비, SMENDW 실패 시 마나 4 소비를 옮기지 않는다. 카탈로그에 치유 주문의 마나 기준 값이 없어(`OSPELL_GRID`는 공격 격자 전용) 값을 지어내지 않고는 이식할 수 없다. 라이브 게이트 연결(#106)이 다룬다.
+- **SFHEAL 일일 제한(D8)**: `dec_daily(DL_FHEAL)` 제한을 옮기지 않는다. 몬스터 daily 카운터 저장소가 없다. #106이 다룬다.
 
 ## 36주문 커버리지
 
@@ -192,8 +193,7 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 - **production boot 연결**(effect와 crtSpell을 라이브 tick에 조립) → #99.
 - **몬스터 마나 재생**(`mpcur += MAX(1, mpmax/6)`, A6 §9) → #99. 플레이어 마나 재생은 이미 이식됐다(#81 `progression.md`).
 - **아이템(scroll/potion/wand) delivery** → #86. 이 계층은 `gated=true`(CAST) effect만 다룬다.
-- **offensive `spell_fail` 연결**(전사계의 fizzle-after-consume) → #100.
-- **self-heal 게이트 2종 보류**: 마나 소비(카탈로그에 치유 주문 마나 기준 값이 없음) → #106. healer-class 게이트(G8 완료 기준의 무조건 시전 계약이 범위를 좁힘) → #108.
+- **self-heal 마나 검사·소비, SFHEAL 일일 제한** → #106(D7·D8).
 - **realm 성장 write 위치**: `realmGrowthAmount`는 순수 성장량 스칼라만 반환한다. `caster.realm[]` in-place write와 `markDirty` 연결은 이 계층에서 하지 않는다(#99). full-스냅샷 dirtyTracker의 last-write-wins와 충돌할 수 있는 부분은 연결할 때(#99) 조정한다.
 - **PvP 마법 사망과 숙련 손실**(`realm[n-5] -= profloss/(9-n)`) → 사망 처리 토픽이 담당한다. 이 계층의 realm 성장은 증가(+) write만 다룬다.
 - **PINVIS 해제**(시전할 때 caster의 은신 해제) → 라이브 caster 상태를 가진 토픽이 담당한다.
@@ -202,5 +202,5 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 
 - **오라클**: `docs/notes/game-analysis-20260625/a6-magic.md`(§5 realm 성장·§6 버프 타이머·§7 디버프·§8 학습전수·§9 마나·§11 구현 버그) · `legacy/muhan/src/magic1.c`(study/teach·addrealm)·`magic2~8.c`(개별 effect)
 - **의존 스펙**: [magic.md](magic.md)(#84 Caster·dispatch·gate·offensiveSpell·crtSpell — 이 계층이 확장) · [progression.md](progression.md)(#81 exp 파이프·마나 재생·dirtyTracker) · [combat.md](combat.md)(#83 `statusEffects` `until` 관례·DoT) · [persistence.md](persistence.md)(characterSchema 영속·backfill)
-- **후속**: #86(아이템 delivery) · #99(production boot 연결·몬스터 마나 재생·realm write 연결) · #100(offensive spell_fail 연결) · #106(라이브 command 라우팅·self-heal 마나 연결) · #108(self-heal healer-class 게이트)
+- **후속**: #86(아이템 delivery) · #99(production boot 연결·몬스터 마나 재생·realm write 연결) · #106(라이브 command 라우팅·self-heal 마나 연결)
 - **이슈**: #85(본 토픽) · 상위 #84(magic-core) · 에픽 #36(E6 규칙 엔진)

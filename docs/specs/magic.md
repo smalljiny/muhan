@@ -26,7 +26,7 @@
 | | `castContext.ts` | `CastContext` — `ResolveContext` + `gated` 한 필드. |
 | | `dispatch.ts` | `SpellDispatch<H>` — 주문번호 → 핸들러 O(1) 디스패처. 비-offensive는 `NOT_IMPLEMENTED` 마커. |
 | | `gate.ts` | 시전 게이트 — `evaluateGate`(순수)·`applyCastGate`(마나 소비). |
-| | `spellFail.ts` | 클래스별 `spell_fail` chance 테이블·굴림 + `rollsSpellFail` 호출조건 predicate. |
+| | `spellFail.ts` | 클래스별 `spell_fail` chance 테이블·굴림 + `rollsSpellFail` 전사계 집합 predicate. |
 | | `mprofic.ts` | realm 원시 누적경험치 → 0-110 숙련 백분율(read-only). |
 | | `offensiveSpell.ts` | 공격 주문 20종 데미지 effect — bns·방상성·마법저항·death 실행. |
 | | `crtSpell.ts` | MMAGIC 몬스터 시전 seam — 주문 선택·게이트·offensive 시전. |
@@ -115,11 +115,11 @@ Caster { mpCurrent, level, realm[], class, intBonus, knows(spellNo) }
 
 magic8.c의 클래스별 시전 실패 굴림을 chance 테이블과 호출조건 predicate **두 개념으로 분리**한다:
 
-- **chance 테이블**(`spellFailChance`): `chance = base*mult + add`, `base = trunc((level+3)/4) + intBonus`(= L4 + bonus[int], C 정수 나눗셈=`Math.trunc`). 8클래스 계수를 `CHANCE_COEFFS` Map에 데이터화한다(MAGE·CLERIC **포함**, 배수는 대부분 5·RANGER만 4·THIEF만 6). 미등록 클래스는 `null`(magic8.c `default: return 0` = 굴림 없이 무조건 성공)을 반환한다.
+- **chance 테이블**(`spellFailChance`): `chance = base*mult + add`, `base = trunc((level+3)/4) + intBonus`(= L4 + bonus[int], C 정수 나눗셈=`Math.trunc`). 8클래스 계수를 `CHANCE_COEFFS` Map에 데이터화한다(MAGE·CLERIC **포함**, 배수는 대부분 5·RANGER만 4·THIEF만 6). 미등록 클래스는 `null`(magic8.c `default: return 0` = 굴림 없이 무조건 성공)을 반환한다. 오라클은 굴림(`mrand(1,100)`)을 먼저 소비한 뒤 `return 0`하지만 포트는 굴림을 소비하지 않는다(D6).
 - **굴림**(`spellFail`): `n = rng(1,100)`을 굴려 `n > chance`면 실패. **chance에 cap 없음** — 고레벨·고지능은 chance>100이 되어 어떤 n에서도 실패하지 않는다(as-shipped 무cap 재현, P1 태그).
-- **호출조건**(`rollsSpellFail`): 이 굴림을 실제로 호출하는 건 **전사계 6클래스**(FIGHTER·BARBARIAN·RANGER·PALADIN·ASSASSIN·THIEF)뿐이다. 정규 캐스터(MAGE·CLERIC)는 chance 테이블엔 있어도 개별 주문 fn이 spell_fail을 굴리지 않는다.
+- **호출조건**: 주문 fn마다 호출 조건이 다르다. `offensive_spell`은 클래스와 무관하게 굴리고(magic1.c:1089), mend는 BARBARIAN·FIGHTER·ASSASSIN일 때만 굴린다. `rollsSpellFail`은 전사계 6클래스(FIGHTER·BARBARIAN·RANGER·PALADIN·ASSASSIN·THIEF) 집합 predicate로 남아 있으나, 몬스터 시전 경로는 이 predicate를 쓰지 않는다(D10).
 
-이 모듈은 standalone 유닛으로 fixture-lock돼 있으며, #84 offensive 데미지 경로에는 **연결되지 않는다**(아래 제약 참조).
+이 모듈은 fixture-lock돼 있으며, 몬스터 offensive 시전은 `crtSpell`이 게이트 통과(마나 소비) 뒤 `spellFail`을 굴려 연결한다(아래 `crtSpell` 참조).
 
 ### 숙련 (`mprofic`)
 
@@ -151,14 +151,16 @@ offensive effect는 **명중 굴림을 하지 않는다**(주문은 auto-hit). �
 MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(caster, target, ctx) => 'cast'|'none'`를 직접 만족해 `createCombatTick`의 `castSpell` 의존에 주입된다. 반환값은 오라클 라운드 재현이다 — `'cast'`=이번 라운드 근접을 주문이 대체(`doMelee=false`), `'none'`=주문 미발동으로 근접 진행.
 
 1. **한 pick**(`selectSpell`): 아는 주문을 비트 순서로 최대 10개 수집해 `rng(1, knowctr)`로 **한 번만** 선택한다(재추첨 금지). 빈 경우 SHURTS(1) 폴백(rng 미호출). spells 비트폭은 128비트(16바이트)다.
-2. **offensive 판정**: `ospellOf(spellNo)`가 곧 offensive 게이트다. 비-offensive면 `'none'`으로 접힌다. 단 **self-target 치유 3종(SVIGOR/SMENDW/SFHEAL)은 #85(magic-progression)가 실구현**해 자기 대상(num=2)으로 G7 healing effect를 재사용하고 `'cast'`로 접는다(→ [magic-progression.md](magic-progression.md)). #84 단계에서는 `isSelfTargetSpell` 구조만 forward-compat로 남겼다.
+2. **offensive 판정**: `ospellOf(spellNo)`가 곧 offensive 게이트다. 비-offensive면 `'none'`으로 접힌다. 단 **self-target 치유 3종(SVIGOR/SMENDW/SFHEAL)은 #85(magic-progression)가 실구현**해 자기 대상(num=2)으로 G7 healing effect를 재사용하고 `'cast'`로 접는다(→ [magic-progression.md](magic-progression.md)). 이때 주문별 게이트를 먼저 통과해야 한다 — SVIGOR·SFHEAL은 CLERIC·PALADIN·class ≥ INVINCIBLE만, SMENDW는 BARBARIAN·FIGHTER·ASSASSIN일 때 `spellFail`을 굴려 실패하면 회복 없이 `'none'`이다.
 3. **시전 게이트**: `applyCastGate`(mana → class → knowledge). tier5 공격주문 4종(SICEBL·STHUND·SEQUAK·SFLFIL)은 `requiredClasses=[MAGE]`를 실어 비-MAGE·비-INVINCIBLE 몬스터(88종이 오탑재)를 차단한다("도술사만 쓸 수 있는 마법", magic1.c:900). 게이트 실패는 곧 `'none'`(오라클 `return 0`과 동치).
-4. **offensive 시전**: 통과 시 디스패처로 핸들러를 해석하고 `gated=true`로 호출한 뒤 `'cast'` 반환.
+4. **spell_fail**: 게이트 통과(마나 소비) 뒤 `spellFail`을 클래스 필터 없이 굴린다(magic1.c:1086-1091). MAGE·CLERIC 몬스터도 실패할 수 있다. 실패하면 마나 소비를 유지한 채 `'none'`(근접 진행)이고 핸들러는 호출되지 않는다.
+5. **offensive 시전**: 통과 시 디스패처로 핸들러를 해석하고 `gated=true`로 호출한 뒤 `'cast'` 반환.
 
 ### combatTick 연결
 
 combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 프로덕션에서는 `ws/liveWorldWiring.ts`가 조립하는 몬스터 전투 tick의 `castSpell`이 `crtSpell`이며, boot가 그 tick을 `onCombatTick`에 연결한다([live-world-foundation.md](live-world-foundation.md) §몬스터 전투 tick 조립). 트리거(`MMAGIC && !MCHARM && rng(1,100) <= 20`)·라운드 순서는 [combat](combat.md)이 담당하며, 이 계층은 seam 반환값(`'cast'`=근접 대체 / `'none'`)만 결정한다. `'cast'`면 그 라운드 근접만 스킵하고 반격은 유지한다.
 
+- **rng 소비 순서**: offensive 실패 경로는 `[시전 확률] → [selectSpell] → [spellFail] → [근접 hit+dice]`다. 성공 경로는 `[시전 확률] → [selectSpell] → [spellFail](chance 행이 있는 클래스만 굴림 소비) → [피해 굴림]`이고 근접은 없다.
 - **시전 피해는 시전 전후 표적 HP 차이다.** 라운드 보고의 시전 피해는 `castSpell` 호출 전후의 표적 HP를 비교해 산출한다. `crtSpell`의 반환 계약(`'cast' | 'none'`)은 바뀌지 않는다.
 - **시전 치사 시 라운드가 끝난다.** `castSpell` 안에서 표적의 사망 seam이 실행되면(`offensiveSpell`이 사망 seam을 즉시 실행하는 경로), 그 라운드는 근접·반격 없이 끝나고 보고서를 넘긴다. 오라클 `update.c`가 `crt_spell` 뒤 표적 재조회에 실패하면 `end_enm_crt` 후 `continue`하는 것과 같다. 다른 적의 반격도 없다.
 
@@ -175,7 +177,8 @@ combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 
 
 ### 오라클과 다른 구현 (as-built)
 
-- **spell_fail이 offensive 경로에 미연결(#100 추적)**: 오라클은 `offensive_spell` 안에서 마나 소비 後·데미지 前 `spell_fail`을 굴리지만(magic1.c:1089), 이 포트의 시전 경로(`crtSpell → applyCastGate → offensiveSpell`)는 굴리지 않는다. `spellFail` 모듈은 standalone fixture-lock돼 있다. 실재 12개 전사계 MMAGIC offensive 캐스터의 fizzle-after-consume은 미재현이며, 게이트-타이밍 재설계와 얽힌 비-trivial 작업이라 후속 토픽(#100)으로 미룬다.
+- **tier5 MAGE 전용 검사 시점(D5)**: 포트는 `applyCastGate`가 마나 소비 前에 class로 막는다. 오라클은 마나 소비 → `spell_fail` → 피해량 주사위(magic1.c:1093) 뒤, 피해 적용 前(1096-1115)에 `class != MAGE && class < INVINCIBLE`이면 막는다. 결과(피해 없음·근접 진행)는 같고 마나·굴림 소비만 다르다.
+- **default 클래스 spell_fail 굴림 미소비(D6)**: chance 행이 없는 클래스는 포트가 굴림을 소비하지 않는다. 오라클은 `mrand(1,100)`을 먼저 굴린 뒤 `return 0`한다.
 - **방 상성 gated 접기**: 오라클은 방 상성 블록을 게이트 밖에 둬 아이템 경로에도 약화(-5)를 적용하나, 이 포트는 상성까지 gated로 접는다. #84엔 아이템 caster가 없어(realm=[0,0,0,0] seam) 그 edge는 관측 불가하며, 아이템-경로 상성은 #86이 실 delivery와 함께 정밀화한다.
 - **PINVIS 해제 미이식**: 오라클은 시전 시 caster PINVIS를 해제하나, #84 caster는 몬스터이고 flags가 immutable hex라 cosmetic no-op다(#85 담당).
 
@@ -185,4 +188,4 @@ combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 
 - 의존 스펙: [combat.md](combat.md)(`CastSpellSeam`·death seam·`CreatureInstance` operand) · [stats-core.md](stats-core.md)(파생 스탯·`bonusOf`) · [progression.md](progression.md)(MP 재생 — #84는 소비만) · [golden-fixture-harness.md](golden-fixture-harness.md)(오라클 fixture 규약)
 - 이름 조회: [name-matching.md](name-matching.md)(`spellByName` 규칙 본체 — 완전일치 우선·모호 거부)
 - 확장 계층: [magic-progression.md](magic-progression.md)(E6b-2 #85 — spell store·학습·성장·타이머·비-offensive effect·몬스터 self-heal)
-- 후속: #86(E6d-1 아이템 delivery) · #100(전사계 spell_fail 연결) · #106(라이브 command 라우팅) · #108(self-heal healer-class 게이트)
+- 후속: #86(E6d-1 아이템 delivery) · #106(라이브 command 라우팅)
