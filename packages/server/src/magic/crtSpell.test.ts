@@ -681,18 +681,23 @@ describe('crtSpell — self-heal 주문별 게이트(magic2.c:40-43·481-484·ma
     expect(creature.hpcur).toBe(14) // 10 + max(0,-4) + 2 + 2
   })
 
-  it('SMENDW · MAGE(spell_fail 비대상)는 굴림 없이 dice(2,6) 회복 "cast"', () => {
-    const creature = healer(SMENDW, MAGE)
-    const { rng, calls } = spyRng([1, 2, 2])
+  // RANGER·THIEF는 전사계(rollsSpellFail)지만 mend의 실패 굴림 대상이 아니다 — 6클래스 집합으로 바뀌면 깨진다.
+  // 클래스 보너스 굴림이 없는 클래스만 모아 같은 굴림 시퀀스로 단언한다.
+  it.each([0, MAGE, RANGER, THIEF])(
+    'SMENDW · class %i(spell_fail 비대상)는 굴림 없이 dice(2,6) 회복 "cast"',
+    (cls) => {
+      const creature = healer(SMENDW, cls)
+      const { rng, calls } = spyRng([1, 2, 2])
 
-    const result = crtSpell(creature, makePlayer({ hpCurrent: 50 }), makeCtx(rng))
+      const result = crtSpell(creature, makePlayer({ hpCurrent: 50 }), makeCtx(rng))
 
-    expect(calls).toEqual([
-      [1, 1],
-      [1, 6],
-      [1, 6],
-    ])
-    expect(result).toBe('cast')
-    expect(creature.hpcur).toBe(14)
-  })
+      expect(calls).toEqual([
+        [1, 1],
+        [1, 6],
+        [1, 6],
+      ])
+      expect(result).toBe('cast')
+      expect(creature.hpcur).toBe(14)
+    },
+  )
 })

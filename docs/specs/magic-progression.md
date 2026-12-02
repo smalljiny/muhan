@@ -153,6 +153,7 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 ### G8 — 몬스터 self-target 치유
 
 `crtSpell.ts`의 `isSelfTargetSpell(spellNo)`는 {`SVIGOR`·`SMENDW`·`SFHEAL`}에만 true를 반환한다. `selectSpell`이 이 3종 중 하나를 고르고 `ospellOf(spellNo)===undefined`(비-offensive)이면 `castSelfHeal(creature, spellNo, ctx)`가 호출된다. 처리 순서는 다음과 같다.
+
 0. 주문별 게이트(`passesSelfHealGate`): SVIGOR·SFHEAL은 `class != CLERIC && != PALADIN && < INVINCIBLE`이면 `'none'`(굴림 없음, magic2.c:40-43·magic5.c:266-270). SMENDW는 class 게이트 없이(magic2.c:481-484 주석 처리) BARBARIAN·FIGHTER·ASSASSIN일 때 `spellFail`을 굴려 실패하면 `'none'`(magic2.c mend). 막히면 회복 없이 근접이 진행된다. SVIGOR의 BARBARIAN·FIGHTER `spell_fail`은 class 게이트가 먼저 두 클래스를 막아 CAST에서 도달하지 않으므로 굴리지 않는다(D9).
 1. G7 `instantDispatch`(report 핸들러)를 `gated=false`로 재사용해 회복 outcome을 구한다.
 2. `applySelfHeal`이 시전자 `creature.hpcur`에 in-place로 적용한다. `toFull`이면 `hpmax`까지 완치하고, 아니면 `min(hpmax, hpcur+healed)`로 올린다.
@@ -161,8 +162,8 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 그 밖의 비-offensive 주문을 고르면 여전히 `'none'`(근접 진행)으로 처리된다.
 
 이 경로는 오라클 self-heal의 두 부수효과를 옮기지 않는다(known-divergence).
-- **마나 검사·소비(D7)**: 오라클의 마나 검사(2/4/20 미만이면 실패)와 소비, SMENDW 실패 시 마나 4 소비를 옮기지 않는다. 카탈로그에 치유 주문의 마나 기준 값이 없어(`OSPELL_GRID`는 공격 격자 전용) 값을 지어내지 않고는 이식할 수 없다. 라이브 게이트 연결(#106)이 다룬다.
-- **SFHEAL 일일 제한(D8)**: `dec_daily(DL_FHEAL)` 제한을 옮기지 않는다. 몬스터 daily 카운터 저장소가 없다. #106이 다룬다.
+- **마나 검사·소비(D7)**: 오라클의 마나 검사(2/4/20 미만이면 실패)와 소비, SMENDW 실패 시 마나 4 소비를 옮기지 않는다. 그래서 마나가 4 미만인 BARBARIAN·FIGHTER·ASSASSIN 몬스터도 SMENDW에서 `spell_fail`을 굴리고 회복할 수 있다(오라클은 굴림 없이 실패). 카탈로그에 치유 주문의 마나 기준 값이 없어(`OSPELL_GRID`는 공격 격자 전용) 값을 지어내지 않고는 이식할 수 없다. 라이브 게이트 연결(#106)이 다룬다.
+- **SFHEAL 일일 제한(D8)**: `dec_daily(DL_FHEAL)` 제한(`class < CARETAKER`일 때만 적용)을 옮기지 않는다. 몬스터 daily 카운터 저장소가 없다. #106이 다룬다.
 
 ## 36주문 커버리지
 
