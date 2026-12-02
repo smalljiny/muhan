@@ -97,7 +97,7 @@ export function App({ socketFactory }: AppProps = {}) {
                 disabled={controlsDisabled}
               />
             )}
-            <EventLog events={snapshot.events} />
+            <EventLog events={snapshot.events} selfCharacterId={snapshot.session.characterId} />
             <CommandInput onSubmitEcho={sendEcho} disabled={controlsDisabled} />
           </>
         )

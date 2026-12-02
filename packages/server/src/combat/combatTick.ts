@@ -13,6 +13,8 @@ import {
   type AttackOutcome,
 } from './resolveAttack.js'
 import { toCombatant } from './combatant.js'
+import { resolveAggro, type AggroPlayer } from './aggro.js'
+import { registerEnemy } from './enmity.js'
 import type { OnCombatTick } from '../world/creatureTick.js'
 import { F_ISSET, MMAGIC, MCHARM, PBLIND } from '../world/hexFlags.js'
 import {
@@ -34,6 +36,19 @@ import {
  * 몬스터 행동 케이던스(민첩 기반 2~3초 재스케줄)는 creatureTick 슬롯이 담당하며, 여기서는 이번 틱의
  * 근접·반격 실행만 담당한다. 플레이어 반격 쿨다운은 별도 필드 `nextAttackAt`으로만 관리한다.
  *
+ * ## 선공 분기 (#195)
+ * 방에 있는 적(present 적)이 하나도 없으면 — 적 목록이 비었거나, 적이 모두 방에 없거나 미등록이면 —
+ * 선공 분기로 간다(오라클 update.c:587~617, 적을 못 찾은 뒤 같은 tick 낙하). 후보는 `room.occupants`
+ * 순서대로 레지스트리에 등록된 플레이어이며 HP로 거르지 않는다(오라클 lowest_piety·low_piety_alg에 HP
+ * 필터 없음). `resolveAggro`가 표적을 고르면 `registerEnemy`로 적대를 등록하고 `onAggro`를 1회 부른다.
+ * 비공격형 몬스터는 `resolveAggro`가 굴림 없이 무-표적을 돌려주므로 따로 거르지 않는다.
+ *   - 같은 tick 미공격(D3): 선공 tick에는 등록·통지만 하고 끝낸다 — 근접·시전·원장 라우팅 없음. 실제
+ *     공격은 그 몬스터의 다음 행동 tick에 기존 라운드로 일어난다(오라클 :614 등록 뒤 :617 다음 몬스터).
+ *   - 방에 없는 적 미회전(D4): 방에 없는 적 항목은 지우거나 목록 끝으로 돌리지 않는다. 방에 있는 적이
+ *     하나라도 있으면 그 적과 기존 라운드를 진행하고 선공하지 않는다(오라클 첫 적 회전과의 차이).
+ *   - 케이던스(D6): 다음 공격까지의 간격은 creatureTick 슬롯의 `nextActionAt`이 정한다. 오라클
+ *     LT_ATTCK 초기화(interval=0)는 옮기지 않는다(criterion 5 — 이 핸들러는 케이던스를 다루지 않는다).
+ *
  * ## 오라클 충실 라운드 순서 (#91, update.c:501~530)
  * resolveAttack가 fire-free가 되면서(Story 10 T10.1) 오라클 근접 라운드를 충실히 재현한다:
  *   (a) counter 역순 — OTHER enemies(presentEnemies[1..]) 먼저, TARGET(presentEnemies[0]) 마지막
@@ -48,8 +63,9 @@ import {
  *
  * ## 라운드 보고 seam (§3.2)
  * `deps.onRoundResolved`(옵셔널)는 몬스터가 표적에게 시전이나 근접으로 행동한 라운드마다 정확히 1회
- * `CombatRoundReport`를 받는다. 행동 전에 끝나는 경로(적 없음·몬스터 사망·present 적 없음)는 보고하지
- * 않는다. 보고는 모든 상태 변경(end-of-round 사망 실행 포함) 뒤에 하므로 콜백은 확정된 결과만 본다.
+ * `CombatRoundReport`를 받는다. 행동 전에 끝나는 경로(몬스터 사망·present 적 없음 — 선공 분기 포함)는
+ * 보고하지 않는다. 선공 시작은 별도 seam `deps.onAggro`가 받는다. 보고는 모든 상태 변경(end-of-round
+ * 사망 실행 포함) 뒤에 하므로 콜백은 확정된 결과만 본다.
  * 콜백 주입 여부는 라운드 진행에 영향을 주지 않는다 — 보고서 조립만 달라진다.
  *
  * ## 시전 치사 라운드 종료 (D7)
@@ -118,6 +134,16 @@ export interface CombatRoundReport {
   >
 }
 
+/** 선공 시작 보고서(#195) — 방에 있는 적이 없던 몬스터가 표적에게 적대를 등록한 tick 1회. */
+export interface AggroReport {
+  /** 선공한 몬스터. */
+  readonly creature: CreatureInstance
+  /** 선공이 일어난 방. */
+  readonly room: RoomNode
+  /** 선공 표적 플레이어의 characterId(`creature.enemies`에 등록된 값과 같다). */
+  readonly targetId: string
+}
+
 /** 기본 주문 seam — 항상 'none'(근접 진행). A6 마법 연결이 대체한다. */
 const defaultCastSpell: CastSpellSeam = () => 'none'
 
@@ -182,6 +208,47 @@ export interface CombatTickDeps {
    * 다만 콜백은 모든 상태 변경 뒤에 불리므로 그때의 예외는 통지 누락으로만 나타난다.
    */
   readonly onRoundResolved?: (report: CombatRoundReport) => void
+  /**
+   * 선공 보고 seam(옵셔널, #195) — 선공 표적에게 적대를 등록한 뒤 1회 호출된다(민첩 회피·표적 없음에는
+   * 없음). 미주입이어도 적대 등록은 같다. 예외 계약은 `onRoundResolved`와 같다 — 등록 뒤에 불리므로 위반은
+   * 통지 누락으로만 나타난다.
+   */
+  readonly onAggro?: (report: AggroReport) => void
+  /**
+   * 선공 후보 P-flag의 tick 시각 합성 seam(옵셔널) — characterId로 지금 시각의 16자 hex를 돌려준다.
+   * `PlayerCombatState.flags`는 조립 시점 스냅샷이라 SINVIS가 만료돼도 PINVIS가 남는다. 선공 자격
+   * (PHIDDN·PINVIS·PDMINV)은 이 seam 값으로 판정하고, 미주입이면 스냅샷을 쓴다. `combat/`은
+   * `character/flags`를 import하지 않으므로 합성은 연결 계층이 주입한다.
+   */
+  readonly currentFlags?: (characterId: string) => string
+}
+
+/** 전투상태 → 선공 후보 shape(스펙 §3.3). id는 characterId, flags는 tick 시각 합성값이다. */
+function toAggroPlayer(state: PlayerCombatState, flags: string): AggroPlayer {
+  return {
+    id: state.characterId,
+    level: state.level,
+    piety: state.piety,
+    alignment: state.alignment,
+    dexterity: state.dexterity,
+    flags,
+  }
+}
+
+/** 선공 분기(#195) — 규칙과 근거는 파일 머리의 "선공 분기" 절을 본다. */
+function runAggro(deps: CombatTickDeps, creature: CreatureInstance, room: RoomNode): void {
+  const candidates: AggroPlayer[] = []
+  for (const id of room.occupants) {
+    const state = deps.registry.get(id)
+    if (state !== undefined) {
+      candidates.push(toAggroPlayer(state, deps.currentFlags?.(id) ?? state.flags))
+    }
+  }
+  // CreatureInstance가 AggroAttacker(level·dexterity·flags)를 구조적으로 만족한다.
+  const { target } = resolveAggro(creature, candidates, deps.rng)
+  if (target === null) return
+  registerEnemy(creature, target.id)
+  deps.onAggro?.({ creature, room, targetId: target.id })
 }
 
 /**
@@ -192,12 +259,9 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
   const castSpell = deps.castSpell ?? defaultCastSpell
 
   return (creature: CreatureInstance, room: RoomNode): void => {
-    // #83 aggro 경계 — 적 없으면 즉시 종료(선공 타깃 선정은 타깃 관리 #83 담당).
-    if (creature.enemies.length === 0) return
-
     // stale-dead 가드 — 이미 사망(hpcur<1)한 몬스터는 이번 틱에 행동하지 않는다. 사망 제거가 커넥션
     // 계층으로 보류돼(D2/#99, deathDistribution) creatureTick이 HP 가드 없이 재디스패치할 수 있으므로,
-    // 근접·counter 진입 전 차단한다(resolveAttack DEAD_DEFENDER_NOOP 선례). 없으면 counter의 NOOP 뒤
+    // 선공·근접·counter 진입 전 차단한다(resolveAttack DEAD_DEFENDER_NOOP 선례). 없으면 counter의 NOOP 뒤
     // `creature.hpcur<1` 관찰이 fireCreatureDeath를 재실행해 exactly-once를 깨고 정당한 target death까지
     // 취소한다. 오라클도 die()가 몬스터를 즉시 제거해 재행동이 구조적으로 불가능하다.
     if (creature.hpcur < 1) return
@@ -214,7 +278,12 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
       if (state === undefined) continue
       presentEnemies.push(state)
     }
-    if (presentEnemies.length === 0) return
+    // 방에 있는 적이 없으면(적 목록이 빈 경우 포함) 선공 분기로 가고 이번 tick을 끝낸다(#195, D3·D4).
+    // 원장 라우팅(ctx 조립)보다 앞이라 행동하지 않는 몬스터에 빈 원장 캐시를 만들지 않는다(A3).
+    if (presentEnemies.length === 0) {
+      runAggro(deps, creature, room)
+      return
+    }
 
     const target = presentEnemies[0]!
 

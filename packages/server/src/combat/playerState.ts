@@ -58,6 +58,12 @@ export type PlayerCombatState = {
    * 하면 재조립이 기준 경로다). 상태 플래그가 없는 플레이어는 빈 hex 또는 all-zero hex다.
    */
   readonly flags: string
+  /**
+   * 신앙심(piety) — 선공(#195) 표적 가중치의 입력. 오라클 능력치 튜플 순서
+   * strength0·dexterity1·constitution2·intelligence3·piety4의 character.stats[4]에서 소싱한다.
+   * piety를 바꾸는 능력치 수정자가 0개라(effectiveIntelligence 선례) base가 곧 effective다.
+   */
+  readonly piety: number
   /** 성향(PALADIN 성향 보정에 Story 5가 소비). */
   readonly alignment: number
   /** 무기 데미지 서술자 — 미착용이면 null(맨손 분기). mdice(weapon)은 착용 시에만 소비. */
@@ -114,6 +120,7 @@ export function toPlayerCombatState(
     // 오라클 능력치 튜플 순서: strength0·dexterity1·constitution2·intelligence3·piety4.
     // #84엔 int-수정 장비가 없어 base==effective — #85가 실 effective 합성으로 대체한다.
     effectiveIntelligence: character.stats[3],
+    piety: character.stats[4],
     armor: computeAc(effectiveContext),
     thaco: computeThaco(effectiveContext),
     dexterity: effectiveContext.effectiveDexterity,

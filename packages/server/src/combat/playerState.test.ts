@@ -156,6 +156,14 @@ describe('toPlayerCombatState', () => {
     expect(state.effectiveIntelligence).toBe(10)
   })
 
+  it('piety를 character.stats[4](piety)에서 소싱한다(선공 가중치 입력, base==effective)', () => {
+    // stats 튜플 순서: strength0·dexterity1·constitution2·intelligence3·piety4. 다른 칸과 겹치지 않는
+    // 값(23)을 둬 인덱스 혼동을 드러낸다.
+    const pious: Character = { ...character, stats: [16, 18, 12, 10, 23] }
+    const state = toPlayerCombatState(pious, ctx, weapon, '')
+    expect(state.piety).toBe(23)
+  })
+
   it('무기 미착용이면 weapon을 null로 이식한다(맨손 분기)', () => {
     const state = toPlayerCombatState(character, ctx, null, '')
     expect(state.weapon).toBeNull()

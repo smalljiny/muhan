@@ -213,3 +213,46 @@ describe('describeEvent combat:observed', () => {
     expect(spy.mock.calls.filter(([arg]) => arg === other)).toHaveLength(1)
   })
 })
+
+describe('describeEvent combat:aggro', () => {
+  type CombatAggroEvent = Extract<ServerEvent, { type: 'combat:aggro' }>
+
+  // 고블린(3001:c7)이 개발전사(c1)를 선공하는 이벤트.
+  const AGGRO: CombatAggroEvent = {
+    type: 'combat:aggro',
+    creature: { instanceId: '3001:c7', name: '고블린' },
+    target: { characterId: 'c1', name: '개발전사' },
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('renders "고블린이(가) 당신을 공격합니다." when the target is self', () => {
+    expect(describeEvent(AGGRO, 'c1')).toBe('고블린이(가) 당신을 공격합니다.')
+  })
+
+  it('renders "고블린이(가) 개발전사을(를) 공격합니다." when the target is another player', () => {
+    expect(describeEvent(AGGRO, 'c2')).toBe('고블린이(가) 개발전사을(를) 공격합니다.')
+  })
+
+  it('renders the other-player sentence when selfCharacterId is omitted', () => {
+    expect(describeEvent(AGGRO)).toBe('고블린이(가) 개발전사을(를) 공격합니다.')
+  })
+
+  it('renders the other-player sentence when selfCharacterId is null', () => {
+    expect(describeEvent(AGGRO, null)).toBe('고블린이(가) 개발전사을(를) 공격합니다.')
+  })
+
+  it('does not serialize a combat:aggro event', () => {
+    const other: ServerEvent = { type: 'debug:echo:result', text: '퐁' }
+    const spy = vi.spyOn(JSON, 'stringify')
+
+    describeEvent(AGGRO, 'c1')
+    describeEvent(other)
+
+    expect(spy.mock.calls.filter(([arg]) => arg === AGGRO)).toHaveLength(0)
+    // 양성 대조: spy가 실제로 호출을 잡고 있음을 같은 테스트에서 확인한다.
+    expect(spy.mock.calls.filter(([arg]) => arg === other)).toHaveLength(1)
+  })
+})

@@ -105,6 +105,7 @@ function makePlayerTarget(over: Partial<PlayerCombatState> = {}): PlayerCombatSt
     class: FIGHTER,
     effectiveStrength: 10,
     effectiveIntelligence: 10,
+    piety: 0,
     armor: 0,
     thaco: 10,
     dexterity: 12,

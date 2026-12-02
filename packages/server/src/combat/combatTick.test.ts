@@ -1,18 +1,17 @@
 import { describe, it, expect, vi } from 'vitest'
-import type { CreatureInstance, RoomNode } from 'shared'
-import {
-  createCombatTick,
-  type CombatTickDeps,
-  type CastSpellSeam,
-  type CombatRoundReport,
-} from './combatTick.js'
-import { createCombatRegistry, type CombatRegistry } from './combatRegistry.js'
+import type { CreatureInstance } from 'shared'
+import { createCombatTick, type CastSpellSeam } from './combatTick.js'
 import { createCreatureLedgers } from './creatureLedgers.js'
 import type { PlayerCombatState } from './playerState.js'
-import type { DamageLedger } from './enmity.js'
-import { seqRng } from './dice.testutil.js'
-import { F_SET, MMAGIC, MCHARM, PBLIND } from '../world/hexFlags.js'
-
+import { MMAGIC, MCHARM, PBLIND } from '../world/hexFlags.js'
+import {
+  collectReports,
+  flagsWith,
+  makeCreature,
+  makeDeps,
+  makePlayer,
+  makeRoom,
+} from './combatTick.testutil.js'
 /**
  * createCombatTick — 몬스터 근접 + 적 플레이어 반격을 조립하는 OnCombatTick 팩토리(update.c §1·§3,
  * 반격 command5.c). 모든 랜덤은 주입 seqRng(순서·개수 고정)로 결정화한다 — 시퀀스 초과 호출은
@@ -28,125 +27,6 @@ import { F_SET, MMAGIC, MCHARM, PBLIND } from '../world/hexFlags.js'
  * end-of-round에서 target death를 발생시킨다. death seam은 이제 combatTick이 실행한다(resolveAttack 아님).
  */
 
-const ZERO_FLAGS = '0000000000000000'
-function flagsWith(...bits: readonly number[]): string {
-  return bits.reduce((hex, bit) => F_SET(hex, bit), ZERO_FLAGS)
-}
-
-/** class=4(fighter), effectiveStrength=10(bonusOf=0), 무기 1d6 proficiency=0로 산술을 투명하게 유지. */
-function makePlayer(overrides: Partial<PlayerCombatState> = {}): PlayerCombatState {
-  return {
-    characterId: 'p1',
-    hpCurrent: 50,
-    mpCurrent: 0,
-    level: 10,
-    class: 4,
-    effectiveStrength: 10,
-    effectiveIntelligence: 10,
-    armor: 70,
-    thaco: 10,
-    dexterity: 12,
-    spells: new Array<number>(16).fill(0),
-    realm: [0, 0, 0, 0],
-    flags: '',
-    alignment: 1,
-    weapon: { ndice: 1, sdice: 6, pdice: 0, adjustment: 0, proficiency: 0 },
-    nextAttackAt: 0,
-    ...overrides,
-  }
-}
-
-function makeCreature(overrides: Partial<CreatureInstance> = {}): CreatureInstance {
-  return {
-    instanceId: 'm1',
-    templateId: null,
-    name: '고블린',
-    level: 3,
-    hpmax: 100,
-    hpcur: 100,
-    mpmax: 0,
-    mpcur: 0,
-    dexterity: 12,
-    gold: 0,
-    special: 0,
-    armor: 0,
-    thaco: 10,
-    ndice: 1,
-    sdice: 6,
-    pdice: 0,
-    realm: [0, 0, 0, 0],
-    spells: '0'.repeat(32),
-    class: 0,
-    intelligence: 0,
-    piety: 0,
-    flags: '',
-    enemies: [],
-    inventory: [],
-    ...overrides,
-  }
-}
-
-function makeRoom(occupantIds: readonly string[] = [], over: Partial<RoomNode> = {}): RoomNode {
-  return {
-    roomId: 50,
-    name: '방',
-    shortDesc: '',
-    longDesc: '',
-    exits: [],
-    items: [],
-    flags: [0, 0, 0, 0, 0, 0, 0, 0],
-    occupants: new Set<string>(occupantIds),
-    creatures: [],
-    permMon: [],
-    random: [],
-    traffic: 0,
-    ...over,
-  }
-}
-
-type DeathCall = readonly [unknown, RoomNode, number]
-
-interface DepsHarness {
-  readonly deps: CombatTickDeps
-  readonly registry: CombatRegistry
-  readonly ledger: DamageLedger
-  readonly creatureDeaths: DeathCall[]
-  readonly playerDeaths: DeathCall[]
-}
-
-function makeDeps(
-  values: readonly number[],
-  opts: {
-    now?: number
-    clock?: { now: number }
-    castSpell?: CastSpellSeam
-    ledgers?: CombatTickDeps['ledgers']
-    onRoundResolved?: CombatTickDeps['onRoundResolved']
-  } = {},
-): DepsHarness {
-  const registry = createCombatRegistry()
-  const ledger: DamageLedger = new Map<string, number>()
-  const creatureDeaths: DeathCall[] = []
-  const playerDeaths: DeathCall[] = []
-  const clock = opts.clock ?? { now: opts.now ?? 1000 }
-  const deps: CombatTickDeps = {
-    // 굴림 소비 횟수를 단언할 수 있도록 spy로 감싼다(seqRng 순서·예산은 그대로).
-    rng: vi.fn(seqRng(values)),
-    registry,
-    ledgers: opts.ledgers ?? { for: () => ledger },
-    fireCreatureDeath: (dead, r, n) => {
-      creatureDeaths.push([dead, r, n])
-    },
-    firePlayerDeath: (dead, r, n) => {
-      playerDeaths.push([dead, r, n])
-    },
-    now: () => clock.now,
-    ...(opts.castSpell !== undefined ? { castSpell: opts.castSpell } : {}),
-    ...(opts.onRoundResolved !== undefined ? { onRoundResolved: opts.onRoundResolved } : {}),
-  }
-  return { deps, registry, ledger, creatureDeaths, playerDeaths }
-}
-
 describe('createCombatTick — 팩토리 seam 계약', () => {
   it('deps를 클로저로 바인딩한 (creature, room)=>void 핸들러를 반환한다', () => {
     const { deps } = makeDeps([])
@@ -156,8 +36,8 @@ describe('createCombatTick — 팩토리 seam 계약', () => {
   })
 })
 
-describe('createCombatTick — 적 경계(#83 aggro)', () => {
-  it('enemies 빈 배열이면 no-op (굴림·death seam·ledger 불변)', () => {
+describe('createCombatTick — 적 경계(비공격형 몬스터)', () => {
+  it('비공격형 몬스터는 enemies 빈 배열이면 no-op (굴림·death seam·ledger 불변)', () => {
     const creature = makeCreature({ enemies: [] })
     const room = makeRoom(['p1'])
     // seqRng([])는 어떤 굴림에도 throw — 근접/반격 진입 시 즉시 실패.
@@ -172,7 +52,7 @@ describe('createCombatTick — 적 경계(#83 aggro)', () => {
     expect(playerDeaths).toHaveLength(0)
   })
 
-  it('enemies는 있으나 방에 present 적이 없으면 no-op (도달 타깃 없음)', () => {
+  it('비공격형 몬스터는 enemies는 있으나 방에 present 적이 없으면 no-op (도달 타깃 없음)', () => {
     const creature = makeCreature({ enemies: ['p1'] })
     const room = makeRoom([]) // p1이 방에 없음
     const { deps, ledger } = makeDeps([]) // 굴림 소비 시 throw
@@ -561,9 +441,9 @@ describe('createCombatTick — 몬스터별 원장 라우터(OQ4)', () => {
   })
 
   it.each([
-    ['enemies 빈 몬스터', makeCreature({ enemies: [] }), makeRoom(['p1'])],
+    ['enemies 빈 비공격형 몬스터', makeCreature({ enemies: [] }), makeRoom(['p1'])],
     ['이미 사망(hpcur<1)한 몬스터', makeCreature({ hpcur: 0, enemies: ['p1'] }), makeRoom(['p1'])],
-    ['present 적이 없는 몬스터', makeCreature({ enemies: ['p1'] }), makeRoom([])],
+    ['present 적이 없는 비공격형 몬스터', makeCreature({ enemies: ['p1'] }), makeRoom([])],
   ])('조기 반환 경로(%s)에서는 ledgers.for를 호출하지 않는다', (_label, creature, room) => {
     const forSpy = vi.fn(() => new Map<string, number>())
     // 다층 가드: 검증 대상이 아닌 가드는 통과하도록 p1을 생존 상태로 등록한다(빈 레지스트리면 사망 몬스터
@@ -584,20 +464,11 @@ const lethalCast: CastSpellSeam = (_caster, target, ctx) => {
   return 'cast'
 }
 
-/** 보고 수집기 — onRoundResolved로 넘어온 보고서를 순서대로 쌓는다. */
-function collectReports(): {
-  readonly reports: CombatRoundReport[]
-  readonly onRoundResolved: (report: CombatRoundReport) => void
-} {
-  const reports: CombatRoundReport[] = []
-  return { reports, onRoundResolved: (report) => reports.push(report) }
-}
-
 describe('createCombatTick — 라운드 보고 seam(§3.2) 보고 조건', () => {
   it.each([
-    ['적 없음', makeCreature({ enemies: [] }), makeRoom(['p1'])],
+    ['비공격형 적 없음', makeCreature({ enemies: [] }), makeRoom(['p1'])],
     ['몬스터 사망(hpcur<1)', makeCreature({ hpcur: 0, enemies: ['p1'] }), makeRoom(['p1'])],
-    ['present 적 없음', makeCreature({ enemies: ['p1'] }), makeRoom([])],
+    ['비공격형 present 적 없음', makeCreature({ enemies: ['p1'] }), makeRoom([])],
   ])('행동 전 종료 경로(%s)에서는 보고하지 않는다', (_label, creature, room) => {
     const { reports, onRoundResolved } = collectReports()
     // 다층 가드: 검증 대상이 아닌 가드는 통과하도록 생존 p1을 등록한다.

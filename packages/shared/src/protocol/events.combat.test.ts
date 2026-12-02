@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { serverEventSchema } from './events.js'
 
 /**
- * 전투 이벤트(`combat:attacked`·`combat:observed`·`combat:round`) 계약 테스트.
+ * 전투 이벤트(`combat:attacked`·`combat:observed`·`combat:aggro`·`combat:round`) 계약 테스트.
  *
  * events.test.ts에서 떼어 낸 파일이다 — 이 이벤트를 더하자 그 파일이 프로젝트 상한(800줄)을
  * 넘겼고, 후속 토픽(#37 채널 이벤트·#122 cast)이 이벤트를 더 붙일 예정이라 갈랐다. 분리 축은
@@ -178,6 +178,41 @@ describe('serverEventSchema (전투 이벤트)', () => {
       expect(serverEventSchema.safeParse(withoutAttacker).success).toBe(false)
       const { died: _died, ...withoutDied } = validObserved
       expect(serverEventSchema.safeParse(withoutDied).success).toBe(false)
+    })
+  })
+
+  describe('combat:aggro', () => {
+    /** 선공 시작 통지의 최소 유효 payload. 각 케이스가 필요한 필드만 덮어쓴다. */
+    const validAggro = {
+      type: 'combat:aggro',
+      creature: { instanceId: '3001:c7', name: '고블린' },
+      target: { characterId: 'char-1', name: '갑돌' },
+    }
+
+    it('전 필드가 채워지면 통과한다', () => {
+      expect(serverEventSchema.parse(validAggro)).toEqual(validAggro)
+    })
+
+    // 거부 케이스는 형식이 같아 표로 묶는다(combat:observed 선례).
+    it.each([
+      ['creature.instanceId 빈 문자열', { creature: { instanceId: '', name: '고블린' } }],
+      ['creature.name 빈 문자열', { creature: { instanceId: '3001:c7', name: '' } }],
+      ['target.characterId 빈 문자열', { target: { characterId: '', name: '갑돌' } }],
+      ['target.name 빈 문자열', { target: { characterId: 'char-1', name: '' } }],
+      // tick 통지라 상관 키를 싣지 않는다 — strict가 막는다.
+      ['correlationId 동승', { correlationId: 'c1' }],
+      ['알 수 없는 키', { extra: true }],
+      ['creature에 여분 필드', { creature: { instanceId: '3001:c7', name: '고블린', extra: 1 } }],
+      ['target에 여분 필드', { target: { characterId: 'char-1', name: '갑돌', extra: 1 } }],
+    ])('%s이면 거부한다', (_label, patch) => {
+      expect(serverEventSchema.safeParse({ ...validAggro, ...patch }).success).toBe(false)
+    })
+
+    it('creature나 target이 빠지면 거부한다', () => {
+      const { creature: _creature, ...withoutCreature } = validAggro
+      expect(serverEventSchema.safeParse(withoutCreature).success).toBe(false)
+      const { target: _target, ...withoutTarget } = validAggro
+      expect(serverEventSchema.safeParse(withoutTarget).success).toBe(false)
     })
   })
 
