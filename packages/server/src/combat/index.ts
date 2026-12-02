@@ -49,6 +49,7 @@ export type {
   SpellCastResult,
   CombatRoundReport,
   IncomingAction,
+  AggroReport,
 } from './combatTick.js'
 export type { FirePlayerDeath } from './playerDeathSeam.js'
 export { initiateAttack } from './initiateAttack.js'
