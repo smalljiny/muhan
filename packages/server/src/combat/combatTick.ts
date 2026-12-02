@@ -217,14 +217,14 @@ export interface CombatTickDeps {
 }
 
 /** 전투상태 → 선공 후보 shape(스펙 §3.3). id는 characterId다. */
-function toAggroPlayer(s: PlayerCombatState): AggroPlayer {
+function toAggroPlayer(state: PlayerCombatState): AggroPlayer {
   return {
-    id: s.characterId,
-    level: s.level,
-    piety: s.piety,
-    alignment: s.alignment,
-    dexterity: s.dexterity,
-    flags: s.flags,
+    id: state.characterId,
+    level: state.level,
+    piety: state.piety,
+    alignment: state.alignment,
+    dexterity: state.dexterity,
+    flags: state.flags,
   }
 }
 
