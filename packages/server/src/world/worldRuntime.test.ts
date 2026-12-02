@@ -5,7 +5,9 @@ import { buildSpawnTemplateIndex, type SpawnTemplate } from './spawn.js'
 import type { InvasionEvent } from './invasion.js'
 import { WorldClock } from './worldClock.js'
 import { FakeClock } from '../util/clock.testutil.js'
-import { F_ISSET, MPERMT } from './hexFlags.js'
+import { F_ISSET, MPERMT, MSCAVE } from './hexFlags.js'
+import { alwaysFireRng } from './autonomic.js'
+import { flagsHex, makeCreature, makeItem } from './roomFixtures.testutil.js'
 import { tryMove, noopOnRoomEntered, noopOnRoomLeft, type TryMoveDeps, type MoveActor } from './tryMove.js'
 
 // ── 픽스처 ────────────────────────────────────────────────────────────────────
@@ -311,5 +313,108 @@ describe('createWorldRuntime — boot 통합(기존 슬롯 회귀 + creatureTick
     const actor: MoveActor = { characterId: 'x', currentRoomId: 50 }
     expect(() => noopOnRoomEntered(room, actor)).not.toThrow()
     expect(() => noopOnRoomLeft(room, actor)).not.toThrow()
+  })
+})
+
+// ── 확률 seam 배선 ──────────────────────────────────────────────────────────
+
+describe('createWorldRuntime — 확률 seam 배선', () => {
+  /** autonomic idle 게이트(마지막 판정 후 20초 초과) 너머의 tick. 활성화 시각은 0이다. */
+  const PAST_IDLE_GATE = 21
+  const actor: MoveActor = { characterId: 'p1', currentRoomId: 50 }
+
+  function slotNamed(runtime: ReturnType<typeof createWorldRuntime>, name: string) {
+    const slot = runtime.slots.find((s) => s.name === name)
+    if (slot === undefined) throw new Error(`${name} 슬롯이 조립되지 않았다`)
+    return slot
+  }
+
+  /** 배회 몬스터(MPERMT·MHASSC·MDMFOL 없음, 적 없음) 1마리가 있는 점유 방(traffic 100). */
+  function wanderRoom(): { room: RoomNode; instanceId: string } {
+    const instanceId = '50:c0'
+    const room = makeRoom({
+      occupants: new Set(['p1']),
+      traffic: 100,
+      creatures: [makeCreature(instanceId, '들쥐', { enemies: [] })],
+    })
+    return { room, instanceId }
+  }
+
+  it('autonomicRng 주입 시 idle 게이트를 넘긴 배회 몬스터가 wander-out되고 onCreatureRemoved가 호출된다', () => {
+    const { room, instanceId } = wanderRoom()
+    const original = room.creatures[0]
+    const onCreatureRemoved = vi.fn()
+    const runtime = createWorldRuntime(graphOf(room), {
+      now: () => 0,
+      templates: templates(),
+      events: noEvents,
+      onCreatureRemoved,
+      autonomicRng: alwaysFireRng,
+    })
+    runtime.onRoomEntered(room, actor)
+    slotNamed(runtime, 'creatureTick').run(PAST_IDLE_GATE)
+
+    expect(room.creatures.find((c) => c.instanceId === instanceId)).toBeUndefined()
+    expect(onCreatureRemoved).toHaveBeenCalledTimes(1)
+    expect(onCreatureRemoved).toHaveBeenCalledWith(original, room)
+  })
+
+  it('autonomicRng 미주입이면 같은 시나리오에서 wander-out이 일어나지 않는다(기본 neverFireRng)', () => {
+    const { room, instanceId } = wanderRoom()
+    const onCreatureRemoved = vi.fn()
+    const runtime = createWorldRuntime(graphOf(room), {
+      now: () => 0,
+      templates: templates(),
+      events: noEvents,
+      onCreatureRemoved,
+    })
+    runtime.onRoomEntered(room, actor)
+    slotNamed(runtime, 'creatureTick').run(PAST_IDLE_GATE)
+
+    expect(room.creatures.find((c) => c.instanceId === instanceId)).toBeDefined()
+    expect(onCreatureRemoved).not.toHaveBeenCalled()
+  })
+
+  it('autonomicRng 주입 시 MSCAVE 몬스터가 제외 플래그 없는 첫 바닥 아이템을 줍는다', () => {
+    const instanceId = '50:c0'
+    const item = makeItem('item-1', '단검') // flags 없음 — OPERMT·OHIDDN·OPERM2·ONOTAK·OSCENE 미세팅
+    const room = makeRoom({
+      occupants: new Set(['p1']),
+      traffic: 0, // wander-out 배제
+      items: [item],
+      creatures: [makeCreature(instanceId, '까마귀', { flags: flagsHex(MSCAVE) })],
+    })
+    const runtime = createWorldRuntime(graphOf(room), {
+      now: () => 0,
+      templates: templates(),
+      events: noEvents,
+      autonomicRng: alwaysFireRng,
+    })
+    runtime.onRoomEntered(room, actor)
+    slotNamed(runtime, 'creatureTick').run(PAST_IDLE_GATE)
+
+    expect(room.items).not.toContain(item)
+    // autonomic이 몬스터 객체를 교체하므로 참조 대신 instanceId로 다시 찾는다.
+    const scavenger = room.creatures.find((c) => c.instanceId === instanceId)
+    expect(scavenger?.inventory).toContain(item)
+  })
+
+  it('spawnRng 통과값이면 점유 방에 random 몬스터(templateId 123)가 들어온다', () => {
+    // 회귀 고정 테스트 — spawnRng는 이미 randomSpawn으로 배선돼 있어 RED 없이 통과한다.
+    const room = makeRoom({
+      occupants: new Set(['p1']),
+      random: [123, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      traffic: 50,
+    })
+    const runtime = createWorldRuntime(graphOf(room), {
+      now: () => 0,
+      templates: templates(),
+      events: noEvents,
+      spawnRng: { roll100: () => 1, pickIndex: () => 0, groupSize: (max) => max },
+    })
+    runtime.onRoomEntered(room, actor)
+    slotNamed(runtime, 'randomSpawn').run(20)
+
+    expect(room.creatures.some((c) => c.templateId === 123)).toBe(true)
   })
 })

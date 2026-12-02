@@ -18,6 +18,7 @@ import { combatRngScript } from './scriptedCombatRng.testutil.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import { createWorldRuntime, type WorldRuntime } from '../world/worldRuntime.js'
 import type { WorldTickSlot } from '../world/worldClock.js'
+import type { AutonomicRng } from '../world/autonomic.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { makeCreature, makeRoom } from '../world/roomFixtures.testutil.js'
 import { F_SET } from '../world/hexFlags.js'
@@ -32,12 +33,14 @@ import {
  * 몬스터 전투 tick 프로덕션 조립 통합 하네스(test-only) — 스펙 G4.
  *
  * boot(`index.ts`)의 조립 순서를 그대로 따른다:
- *   `createCombatTickBinding()` → `createWorldRuntime(worldGraph, { now, onCombatTick: binding.onCombatTick })`
+ *   `createCombatTickBinding()` → `createWorldRuntime(worldGraph, { now, onCombatTick: binding.onCombatTick, autonomicRng })`
  *   → 묶음 `bindCombatTick: (h) => binding.bind(h)` → `createLiveWorldWiring(bundle, { sendToCharacter })`.
  * 비사망 소멸 슬롯도 boot처럼 `createCreatureRemovedBinding()`을 1회 만들어 `onCreatureRemoved`는 worldRuntime에,
  * `bind`는 묶음 `bindCreatureRemoved`에 싣는다.
  * health-pulse도 boot처럼 `createHealthPulseBinding()`을 1회 만들어 묶음 `bindHealthPulse`에 `bind`를 싣고,
  * 그 슬롯(`slot.run`)을 `runHealthPulse()`로 노출한다.
+ * autonomic 확률 seam도 boot처럼 worldRuntime `autonomicRng`로 주입한다 — `HarnessOptions.autonomicRng`(미지정 시
+ * creatureTick 기본 `neverFireRng`, scavenge·wander-out 없음)를 그대로 넘긴다.
  * 묶음의 `onRoomEntered`/`onRoomLeft`·`spawnTemplates`·`alloc`도 boot처럼 worldRuntime 산출물을 싣는다 —
  * 사망 seam의 부활 이동이 실 활성 집합을 갱신해야 출발 방 동결(빈 방 시간 정지)을 관측할 수 있다.
  *
@@ -137,6 +140,8 @@ export interface HarnessOptions {
   readonly reviveCreatures?: readonly CreatureInstance[]
   /** 전투 방 traffic(wander-out 확률 %, 기본 0 — 배회 소멸 없음). */
   readonly arenaTraffic?: number
+  /** worldRuntime `autonomicRng`(scavenge·wander-out 굴림 seam). 미지정 시 creatureTick 기본 `neverFireRng`. */
+  readonly autonomicRng?: AutonomicRng
   readonly seeds: readonly Character[]
 }
 
@@ -217,6 +222,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     events: [],
     onCombatTick: combatTickBinding.onCombatTick,
     onCreatureRemoved: creatureRemovedBinding.onCreatureRemoved,
+    autonomicRng: options.autonomicRng,
   })
 
   const liveRegistry = createLiveCharacterRegistry()

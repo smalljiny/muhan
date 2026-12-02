@@ -8,6 +8,7 @@ import {
   type InstanceIdAllocator,
 } from './spawn.js'
 import { createCreatureTick, type OnCombatTick, type OnCreatureRemoved } from './creatureTick.js'
+import type { AutonomicRng } from './autonomic.js'
 import { createRandomSpawn, type SpawnRng } from './randomSpawn.js'
 import {
   createInvasion,
@@ -68,6 +69,11 @@ export interface WorldRuntimeDeps {
    * forward note — E6 정리·E8-2 분산 전까지 상한 미도입).
    */
   readonly invasionRng?: InvasionRng
+  /**
+   * scavenge 15%·wander-out traffic% 굴림 seam — creatureTick의 `rng`로 넘긴다. 미주입 시 creatureTick
+   * 기본 `neverFireRng`(결정적으로 실행되지 않음)라 scavenge·wander-out이 일어나지 않는다.
+   */
+  readonly autonomicRng?: AutonomicRng
   /** §3.5 게이트 통과 몬스터 전투 디스패치(기본 no-op, E6이 대체). */
   readonly onCombatTick?: OnCombatTick
   /**
@@ -112,6 +118,7 @@ export function createWorldRuntime(
 
   const creatureTick = createCreatureTick({
     activeSet,
+    rng: deps.autonomicRng,
     onCombatTick: deps.onCombatTick,
     onCreatureRemoved: deps.onCreatureRemoved,
   })
