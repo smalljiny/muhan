@@ -5,7 +5,17 @@ import type { PlayerCombatState } from '../combat/playerState.js'
 import type { ResolveContext } from '../combat/resolveAttack.js'
 import type { CombatRng } from '../combat/dice.js'
 import { F_SET, MMAGIC } from '../world/hexFlags.js'
-import { MAGE } from '../combat/constants.js'
+import {
+  ASSASSIN,
+  BARBARIAN,
+  CLERIC,
+  FIGHTER,
+  INVINCIBLE,
+  MAGE,
+  PALADIN,
+  RANGER,
+  THIEF,
+} from '../combat/constants.js'
 import { createCombatTick } from '../combat/combatTick.js'
 import { createCombatRegistry } from '../combat/combatRegistry.js'
 import { seqRng } from '../combat/dice.testutil.js'
@@ -186,11 +196,15 @@ describe('crtSpell — CastSpellSeam 어댑트', () => {
     // SHURTS(offensive tier1, mp=3) 보유·class0·mpcur=30 → rng(1,1)=1 pick, dmg 굴림 rng(1,8)=5.
     const creature = makeCreature({ spells: spellsWith(SHURTS), mpcur: 30, class: 0 })
     const target = makePlayer({ hpCurrent: 50 })
-    const { rng } = spyRng([1, 5])
+    const { rng, calls } = spyRng([1, 5])
 
     const result = crtSpell(creature, target, makeCtx(rng))
 
     expect(result).toBe('cast')
+    expect(calls).toEqual([
+      [1, 1],
+      [1, 8],
+    ]) // class 0은 spell_fail chance 행이 없어 굴림 미소비(D6)
     expect(target.hpCurrent).toBeLessThan(50) // 주문 피해 적용
     expect(creature.mpcur).toBe(27) // 30 - SHURTS.mp(3) 소비(게이트 통과 경로)
   })
@@ -267,14 +281,23 @@ describe('crtSpell — tier5 MAGE 전용 게이트(A6 §3, 88 비-MAGE 몬스터
   })
 
   it('tier5 주문(STHUND)을 아는 MAGE 몬스터는 게이트 통과 후 시전 "cast"', () => {
-    // STHUND(38, tier5, mp=25). MAGE(5) → 클래스 게이트 통과. dmg 굴림 4d5 → rng 4회.
+    // STHUND(38, tier5, mp=25). MAGE(5) → 클래스 게이트 통과. 굴림 = 선택 1 + spell_fail 1(1 ≤ 80
+    // 성공) + 4d5 4회.
     const creature = makeCreature({ spells: spellsWith(STHUND), mpcur: 30, class: MAGE })
     const target = makePlayer({ hpCurrent: 500 })
-    const { rng } = spyRng([1, 5, 5, 5, 5])
+    const { rng, calls } = spyRng([1, 1, 5, 5, 5, 5])
 
     const result = crtSpell(creature, target, makeCtx(rng))
 
     expect(result).toBe('cast')
+    expect(calls).toEqual([
+      [1, 1],
+      [1, 100],
+      [1, 5],
+      [1, 5],
+      [1, 5],
+      [1, 5],
+    ])
     expect(target.hpCurrent).toBeLessThan(500)
     expect(creature.mpcur).toBe(5) // 30 - STHUND.mp(25)
   })
@@ -341,6 +364,43 @@ describe('crtSpell — createCombatTick 주입 데모(T6.4, combatTick.ts 미변
     expect(creature.mpcur).toBe(30) // 시전 없음(마나 미소비)
     expect(player.hpCurrent).toBe(45) // 근접 진행(50-5)
   })
+  it('FIGHTER 몬스터의 SHURTS가 spell_fail로 실패 → "none" → 근접 진행(마나 소비 유지)', () => {
+    // FIGHTER(chance 15) SHURTS 보유 → 게이트 통과(마나 3 소비) → spell_fail rng(1,100)=100 > 15 실패
+    // → 'none' → 근접 진행. 근접 굴림은 기존 'none' 데모와 같다(hit=15, mdice=5 → hp 45).
+    const player = makePlayer({ characterId: 'p1', hpCurrent: 50, nextAttackAt: 5000 })
+    const creature = makeCreature({
+      spells: spellsWith(SHURTS),
+      mpcur: 30,
+      class: FIGHTER,
+      flags: F_SET(ZERO_FLAGS_HEX, MMAGIC),
+      enemies: ['p1'],
+    })
+    const room = makeRoom({ occupants: new Set(['p1']) })
+    const registry = createCombatRegistry()
+    registry.register(player)
+    // [MMAGIC 시전 확률=10, 선택 (1,1)=1, spell_fail (1,100)=100, 근접 hit=15, 근접 dice=5].
+    const { rng, calls } = spyRng([10, 1, 100, 15, 5])
+
+    createCombatTick({
+      rng,
+      registry,
+      ledgers: { for: () => new Map<string, number>() },
+      fireCreatureDeath: () => {},
+      firePlayerDeath: () => {},
+      now: () => 1000,
+      castSpell: crtSpell,
+    })(creature, room)
+
+    expect(calls).toEqual([
+      [1, 100],
+      [1, 1],
+      [1, 100],
+      [1, 20],
+      [1, 6],
+    ]) // 시전 확률 → 선택 → 실패 판정 → 근접 명중 → 근접 피해
+    expect(creature.mpcur).toBe(27) // 마나 소비 유지(magic1.c:1086 소비 뒤 spell_fail)
+    expect(player.hpCurrent).toBe(45) // 근접 진행(50-5)
+  })
 })
 
 describe('crtSpell — G8 몬스터 self-target 치유 시전(update.c:681-687 cmnd.num==2)', () => {
@@ -361,7 +421,13 @@ describe('crtSpell — G8 몬스터 self-target 치유 시전(update.c:681-687 c
 
   it('치유(self, SVIGOR 스칼라) pick 시 자기 hp를 회복하되 hpmax로 clamp하고 "cast"', () => {
     // SVIGOR(회복, self) → scalar heal. hpcur 50 → +heal, hpmax 100 clamp. class0 → 클래스 굴림 없음.
-    const creature = makeCreature({ spells: spellsWith(SVIGOR), mpcur: 30, hpcur: 50, hpmax: 100, class: 0 })
+    const creature = makeCreature({
+      spells: spellsWith(SVIGOR),
+      mpcur: 30,
+      hpcur: 50,
+      hpmax: 100,
+      class: 0,
+    })
     const target = makePlayer({ hpCurrent: 50 })
     // pick rng(1,1)=1; vigorHeal: max(intBonus,pietyBonus) + rng(1,6). 굴림 넉넉히 공급.
     const { rng } = spyRng([1, 3])
@@ -376,7 +442,13 @@ describe('crtSpell — G8 몬스터 self-target 치유 시전(update.c:681-687 c
 
   it('치유(self, SMENDW 스칼라) pick 시 hpcur+healed로 회복하고 "cast"(clamp 미도달)', () => {
     // SMENDW(원기회복, self). hpcur 10, hpmax 100 → 회복분이 clamp 아래라 정확히 hpcur+healed 관찰.
-    const creature = makeCreature({ spells: spellsWith(SMENDW), mpcur: 30, hpcur: 10, hpmax: 100, class: 0 })
+    const creature = makeCreature({
+      spells: spellsWith(SMENDW),
+      mpcur: 30,
+      hpcur: 10,
+      hpmax: 100,
+      class: 0,
+    })
     const target = makePlayer({ hpCurrent: 50 })
     // pick rng(1,1)=1; mendHeal: dice(2,6,0) → rng 2회. 굴림 공급.
     const { rng } = spyRng([1, 2, 2])
@@ -387,5 +459,88 @@ describe('crtSpell — G8 몬스터 self-target 치유 시전(update.c:681-687 c
     expect(creature.hpcur).toBeGreaterThan(10) // 스칼라 회복
     expect(creature.hpcur).toBeLessThan(100) // clamp 미도달
     expect(target.hpCurrent).toBe(50)
+  })
+})
+
+describe('crtSpell — offensive spell_fail(magic1.c:1089-1091, #100)', () => {
+  it.each([ASSASSIN, BARBARIAN, CLERIC, FIGHTER, MAGE, PALADIN, RANGER, THIEF])(
+    'class %i: 게이트 통과(마나 소비) 뒤 spell_fail 실패면 피해 없이 "none"',
+    (cls) => {
+      // rng(1,100)=100은 level3·int10의 모든 chance(5~80)를 넘어 실패. 클래스 필터 없음(G2).
+      const creature = makeCreature({ spells: spellsWith(SHURTS), mpcur: 30, class: cls })
+      const target = makePlayer({ hpCurrent: 1 }) // 시전되면 치사 — death 미호출을 의미 있게 만든다.
+      const playerDeaths: PlayerCombatState[] = []
+      const creatureDeaths: CreatureInstance[] = []
+      const { rng, calls } = spyRng([1, 100])
+      const ctx = makeCtx(rng, {
+        firePlayerDeath: (dead) => playerDeaths.push(dead),
+        fireCreatureDeath: (dead) => creatureDeaths.push(dead),
+      })
+      const ledger = ctx.ledger
+
+      const result = crtSpell(creature, target, ctx)
+
+      expect(calls).toEqual([
+        [1, 1],
+        [1, 100],
+      ]) // 피해 굴림 없음
+      expect(result).toBe('none')
+      expect(creature.mpcur).toBe(27) // 마나 소비 유지(D1)
+      expect(target.hpCurrent).toBe(1)
+      expect(playerDeaths).toHaveLength(0)
+      expect(creatureDeaths).toHaveLength(0)
+      expect(ledger.size).toBe(0)
+    },
+  )
+
+  it('FIGHTER spell_fail 성공(1 ≤ 15)이면 피해 굴림 후 "cast"', () => {
+    const creature = makeCreature({ spells: spellsWith(SHURTS), mpcur: 30, class: FIGHTER })
+    const target = makePlayer({ hpCurrent: 50 })
+    const { rng, calls } = spyRng([1, 1, 5])
+
+    const result = crtSpell(creature, target, makeCtx(rng))
+
+    expect(calls).toEqual([
+      [1, 1],
+      [1, 100],
+      [1, 8],
+    ])
+    expect(result).toBe('cast')
+    expect(creature.mpcur).toBe(27)
+    expect(target.hpCurrent).toBeLessThan(50)
+  })
+
+  it('FIGHTER 경계: n == chance(15)는 성공 "cast"', () => {
+    const creature = makeCreature({ spells: spellsWith(SHURTS), mpcur: 30, class: FIGHTER })
+    const { rng } = spyRng([1, 15, 5])
+
+    expect(crtSpell(creature, makePlayer({ hpCurrent: 50 }), makeCtx(rng))).toBe('cast')
+  })
+
+  it('FIGHTER 경계: n == chance+1(16)은 실패 "none"', () => {
+    const creature = makeCreature({ spells: spellsWith(SHURTS), mpcur: 30, class: FIGHTER })
+    const { rng, calls } = spyRng([1, 16])
+
+    const result = crtSpell(creature, makePlayer({ hpCurrent: 50 }), makeCtx(rng))
+
+    expect(result).toBe('none')
+    expect(calls).toEqual([
+      [1, 1],
+      [1, 100],
+    ])
+  })
+
+  it.each([0, INVINCIBLE])('chance 행 없는 class %i는 spell_fail 굴림 없이 "cast"(D6)', (cls) => {
+    const creature = makeCreature({ spells: spellsWith(SHURTS), mpcur: 30, class: cls })
+    const { rng, calls } = spyRng([1, 5])
+
+    const result = crtSpell(creature, makePlayer({ hpCurrent: 50 }), makeCtx(rng))
+
+    expect(calls).toEqual([
+      [1, 1],
+      [1, 8],
+    ])
+    expect(result).toBe('cast')
+    expect(creature.mpcur).toBe(27)
   })
 })

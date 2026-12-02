@@ -1,4 +1,4 @@
-import { bonusOf, ospellOf, type CreatureInstance } from 'shared'
+import { bonusOf, ospellOf, type CreatureInstance, type OspellEntry } from 'shared'
 import type { CombatRng } from '../combat/dice.js'
 import type { ResolveContext } from '../combat/resolveAttack.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
@@ -8,6 +8,7 @@ import { MAGE } from '../combat/constants.js'
 import { F_ISSET } from '../world/hexFlags.js'
 import { toCaster } from './caster.js'
 import { applyCastGate } from './gate.js'
+import { spellFail } from './spellFail.js'
 import { SpellDispatch } from './dispatch.js'
 import { registerOffensiveSpells, type OffensiveSpellHandler } from './offensiveSpell.js'
 import {
@@ -27,8 +28,10 @@ import type { CastContext } from './castContext.js'
  * ## 게이트가 곧 라운드 분기 (magic1.c:820-841 offensive_spell CAST 게이트)
  * 오라클 offensive_spell은 how==CAST일 때 함수 진입부에서 mana(`mpcur<mp`)·knowledge(`!S_ISSET`)를
  * 검사해 실패 시 return(0)한다. 이 포트는 그 게이트를 S4 applyCastGate(mana→class→knowledge)로 분리
- * 연결하고, 통과(마나 소비 발생) 시에만 S5 offensiveSpell(데미지 전용)을 호출한다. 게이트 실패는 곧
- * 'none'(근접 진행)이라 mana·class·knowledge 어느 게이트가 막든 오라클 return(0)과 동일하게 접힌다.
+ * 연결한다. 게이트 통과(마나 소비 발생) 뒤 spell_fail을 굴려(magic1.c:1086-1091, 클래스 필터 없음)
+ * 실패하면 'none', 성공 시에만 S5 offensiveSpell(데미지 전용)을 호출한다. 게이트 실패·spell_fail 실패는
+ * 곧 'none'(근접 진행)이라 어느 단계가 막든 오라클 return(0)과 동일하게 접힌다(spell_fail 실패는 마나
+ * 소비 유지).
  *
  * ## 한 pick 규칙 (재추첨 금지, update.c:672-680)
  * 아는 주문에서 **한 번만** 선택한다. 선택된 주문이 비-offensive여도 재추첨하지 않는다 — 오라클은
@@ -173,7 +176,8 @@ function castSelfHeal(
 
 /**
  * crtSpell — MMAGIC 몬스터의 시전 seam. CastSpellSeam(`(caster, target, ctx) => 'cast'|'none'`)을
- * 직접 만족한다. 한 pick → offensive면 게이트 후 시전('cast'), 비-offensive·게이트 실패면 'none'.
+ * 직접 만족한다. 한 pick → offensive면 게이트 → spell_fail 후 시전('cast'), 비-offensive·게이트
+ * 실패·spell_fail 실패면 'none'.
  */
 export function crtSpell(
   caster: CreatureInstance,
@@ -199,6 +203,20 @@ export function crtSpell(
     return 'none'
   }
 
+  return castOffensive(caster, target, spellNo, osp, ctx)
+}
+
+/**
+ * castOffensive — offensive 시전 본체(게이트 → spell_fail → 데미지 핸들러). 게이트·spell_fail 어느 쪽이
+ * 막아도 'none'(근접 진행), 핸들러까지 도달하면 'cast'(근접 대체)를 반환한다.
+ */
+function castOffensive(
+  caster: CreatureInstance,
+  target: PlayerCombatState,
+  spellNo: number,
+  osp: OspellEntry,
+  ctx: ResolveContext,
+): SpellCastResult {
   // 3. 시전 게이트 — mana → class(tier5 MAGE 전용) → knowledge. 통과 시에만 마나 소비.
   //    실패는 곧 근접 진행('none') — 오라클 offensive_spell CAST 게이트 return(0)과 동치.
   const spellCaster = toCaster(caster)
@@ -208,6 +226,10 @@ export function crtSpell(
     true,
   )
   if (!gate.passed) return 'none'
+
+  // 3a. magic1.c:1086-1091 — 마나 소비 뒤 spell_fail, 실패 시 return 0 → 'none'(마나 소비 유지, D1·D2).
+  //     클래스 필터 없이 굴린다(D3). chance 행 없는 클래스는 굴림 미소비(D6).
+  if (spellFail(spellCaster.class, spellCaster.level, spellCaster.intBonus, ctx.rng)) return 'none'
 
   // 4. offensive 시전 — dispatch로 spellNo→핸들러 해석(dispatch seam 검증). CAST 경로는 gated=true.
   const handler = offensiveDispatch.resolve(spellNo)
