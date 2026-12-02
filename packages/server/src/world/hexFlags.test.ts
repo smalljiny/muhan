@@ -9,6 +9,7 @@ import {
   MHASSC,
   MBEFUD,
   MSUMMO,
+  MNRGLD,
   OPERMT,
   OHIDDN,
   OSCENE,
@@ -39,6 +40,15 @@ describe('F_ISSET — hex string 비트 조회', () => {
     // byte7 = 0x20 = bit61 (61>>3=7, 61&7=5, 1<<5=0x20)
     const flags = '0000000000000020'
     expect(F_ISSET(flags, MSUMMO)).toBe(true)
+  })
+
+  it('고정 금화 MNRGLD=25(byte3 bit1)를 읽는다(mtype.h:436)', () => {
+    // byte3 = 0x02 = bit25 (25>>3=3, 25&7=1, 1<<1=0x02)
+    expect(MNRGLD).toBe(25)
+    expect(F_ISSET('0000000200000000', MNRGLD)).toBe(true)
+    expect(F_ISSET('0112000000000000', MNRGLD)).toBe(false)
+    // 이웃 비트 24·26(byte3 = 0x05)만 켜져 있으면 false — 비트 경계 오프바이원 방지
+    expect(F_ISSET('0000000500000000', MNRGLD)).toBe(false)
   })
 
   it('빈/짧은 hex는 세팅 안 된 것으로 취급한다(안전 가드)', () => {

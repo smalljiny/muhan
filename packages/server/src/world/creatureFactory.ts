@@ -1,4 +1,5 @@
 import type { CreatureInstance } from 'shared'
+import { F_ISSET, MNRGLD } from './hexFlags.js'
 
 /**
  * 크리처 인스턴스 팩토리 — 몬스터 템플릿/embedded 몬스터를 라이브 `CreatureInstance`를 생성한다.
@@ -54,6 +55,10 @@ export type CreatureSource = Pick<
 /**
  * carry/gold 랜덤화 seam. base gold(템플릿/embedded 값)를 받아 실제 소지 gold를 반환한다.
  * 기본 stub은 결정적 identity(base 그대로) — 단위 테스트가 결정적으로 통과한다.
+ *
+ * 호출 여부는 materialize가 MNRGLD·gold>0으로 정한다(seam은 굴림만). 오라클
+ * `if(!F_ISSET(crt, MNRGLD) && crt->gold)` 게이트(update.c:186·room.c:378·creature.c:881)를
+ * 팩토리가 재현하므로, 고정 금화(MNRGLD) 몬스터와 금화 0 몬스터에는 이 함수가 호출되지 않는다.
  */
 export type CreatureRng = (baseGold: number) => number
 
@@ -86,7 +91,9 @@ function materialize(
     mpmax: src.mpmax,
     mpcur: src.mpmax,
     dexterity: src.dexterity,
-    gold: rng(src.gold),
+    // 금화 랜덤화 게이트(오라클 update.c:186·room.c:378·creature.c:881) — 고정 금화(MNRGLD)
+    // 몬스터와 금화 0 몬스터는 rng를 호출하지 않고 소스 금화를 그대로 쓴다.
+    gold: !F_ISSET(src.flags, MNRGLD) && src.gold > 0 ? rng(src.gold) : src.gold,
     special: src.special,
     // 전투 스탯(D6) — 소스에서 그대로 옮긴다(콘텐츠 불변). embedded는 templateId=null이라 재조회 불가.
     armor: src.armor,

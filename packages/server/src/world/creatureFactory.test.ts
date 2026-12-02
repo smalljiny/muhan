@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import {
   fromEmbedded,
   fromTemplate,
@@ -165,5 +165,57 @@ describe('fromTemplate', () => {
   it('주입 rng seam이 gold에 적용된다', () => {
     const zeroGold = () => 0
     expect(fromTemplate(123, 200, 0, zeroGold, byId)?.gold).toBe(0)
+  })
+})
+
+/**
+ * 금화 랜덤화 게이트(G2) — 오라클 `if(!F_ISSET(crt, MNRGLD) && crt->gold) gold = mrand(gold/10, gold)`
+ * (update.c:186·room.c:378·creature.c:881). 호출 여부는 materialize가 정하고 rng는 굴림만 맡는다.
+ */
+describe('금화 랜덤화 게이트 — MNRGLD·gold>0', () => {
+  // byte3 = 0x02 → 비트 25(MNRGLD, 고정 금화)
+  const fixedGold: CreatureSource = { ...thief, flags: '0000000200000000' }
+  const noGold: CreatureSource = { ...thief, gold: 0 }
+  const spyRng = () => vi.fn((base: number) => base * 3)
+
+  it('fromTemplate: MNRGLD 몬스터는 rng를 호출하지 않고 템플릿 금화를 유지한다', () => {
+    const rng = spyRng()
+    const byId = new Map<number, CreatureSource>([[5, fixedGold]])
+    expect(fromTemplate(5, 200, 0, rng, byId)?.gold).toBe(80)
+    expect(rng).not.toHaveBeenCalled()
+  })
+
+  it('fromEmbedded: MNRGLD 몬스터는 rng를 호출하지 않고 소스 금화를 유지한다', () => {
+    const rng = spyRng()
+    expect(fromEmbedded(fixedGold, 135, 0, rng).gold).toBe(80)
+    expect(rng).not.toHaveBeenCalled()
+  })
+
+  it('fromTemplate: gold=0 몬스터는 rng를 호출하지 않고 0을 유지한다', () => {
+    const rng = spyRng()
+    const byId = new Map<number, CreatureSource>([[6, noGold]])
+    expect(fromTemplate(6, 200, 0, rng, byId)?.gold).toBe(0)
+    expect(rng).not.toHaveBeenCalled()
+  })
+
+  it('fromEmbedded: gold=0 몬스터는 rng를 호출하지 않고 0을 유지한다', () => {
+    const rng = spyRng()
+    expect(fromEmbedded(noGold, 135, 0, rng).gold).toBe(0)
+    expect(rng).not.toHaveBeenCalled()
+  })
+
+  it('fromTemplate: MNRGLD 없음·금화 양수면 rng를 src.gold로 1회 호출하고 결과를 금화로 쓴다', () => {
+    const rng = spyRng()
+    const byId = new Map<number, CreatureSource>([[123, thief]])
+    expect(fromTemplate(123, 200, 0, rng, byId)?.gold).toBe(240)
+    expect(rng).toHaveBeenCalledTimes(1)
+    expect(rng).toHaveBeenCalledWith(80)
+  })
+
+  it('fromEmbedded: MNRGLD 없음·금화 양수면 rng를 src.gold로 1회 호출하고 결과를 금화로 쓴다', () => {
+    const rng = spyRng()
+    expect(fromEmbedded(thief, 135, 0, rng).gold).toBe(240)
+    expect(rng).toHaveBeenCalledTimes(1)
+    expect(rng).toHaveBeenCalledWith(80)
   })
 })
