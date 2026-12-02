@@ -21,6 +21,7 @@ import {
 } from './creatureTickLiveWorld.testutil.js'
 import { SEED_DEXTERITY } from '../world/characterFixtures.testutil.js'
 import { F_ISSET, F_SET, MAGGRE, MMAGIC } from '../world/hexFlags.js'
+import { SPELL_NO } from 'shared'
 
 /**
  * 선공 → 통지 → 다음 행동 시각 근접 — 프로덕션 조립 경로(스펙 G5·G3, #195).
@@ -132,6 +133,46 @@ describe('몬스터 tick 프로덕션 조립 — 선공 통지(G5)', () => {
     const after = h.creatureIn(h.arena, m.instanceId)
     if (after === undefined) throw new Error('몬스터가 방에 없다')
     expect(after.enemies).toEqual(enemiesBefore)
+    expect(h.logger.error).not.toHaveBeenCalled()
+  })
+
+  it('투명 버프는 선공 tick 시각으로 판정한다 — 활성 중엔 제외, 만료 뒤 첫 행동 tick엔 선공한다', async () => {
+    // 진입 시각(START_TICK)에 SINVIS 활성 — 진입 때 조립한 전투상태 flags에는 PINVIS가 남는다.
+    const invisUntil = START_TICK + 5
+    const m = monster(`${ARENA}:c0`, '고블린', {
+      flags: F_SET('0000000000000000', MAGGRE),
+      dexterity: SEED_DEXTERITY,
+    })
+    const h = harness({
+      arenaCreatures: [m],
+      seeds: [
+        player(T, '갑돌', ARENA, { buffs: { [String(SPELL_NO.SINVIS)]: { until: invisUntil } } }),
+      ],
+    })
+    await h.enter(T)
+    h.clearSent()
+    h.setNow(START_TICK)
+    expect(m.dexterity).toBeGreaterThanOrEqual(h.state(T).dexterity)
+
+    // ── 버프 활성 tick ── 자격 플레이어가 없어 표적 선택 굴림도 없다.
+    combatRngScript.load([])
+    h.runCreatureTick()
+    expect(combatRngScript.consumed()).toHaveLength(0)
+    expect(aggroEvents(h, T)).toHaveLength(0)
+
+    // ── 만료 뒤 첫 행동 tick ── 단일 후보라 pick 범위는 그 가중치(11) 안이다.
+    const after = h.creatureIn(h.arena, m.instanceId)
+    if (after === undefined) throw new Error('몬스터가 방에 없다')
+    expect(after.enemies).toEqual([])
+    const nextAt = Math.max(after.nextActionAt ?? 0, invisUntil + 1)
+    h.clearSent()
+    h.setNow(nextAt)
+
+    combatRngScript.load([PICK_FIRST])
+    h.runCreatureTick()
+    expect(combatRngScript.remaining()).toBe(0)
+    expect(only(aggroEvents(h, T), 'combat:aggro').target).toEqual({ characterId: T, name: '갑돌' })
+    expect(h.creatureIn(h.arena, m.instanceId)?.enemies).toEqual([T])
     expect(h.logger.error).not.toHaveBeenCalled()
   })
 })

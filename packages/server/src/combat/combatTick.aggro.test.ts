@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { createCombatTick, type AggroReport, type CastSpellSeam } from './combatTick.js'
-import { MAGGRE, MMAGIC } from '../world/hexFlags.js'
+import { MAGGRE, MMAGIC, PINVIS } from '../world/hexFlags.js'
 import {
   collectReports,
   flagsWith,
@@ -192,6 +192,35 @@ describe('createCombatTick — 선공 분기(#195)', () => {
     expect(creature.enemies).toEqual(['p2'])
     expect(aggros).toHaveLength(1)
     expect(aggros[0]!.targetId).toBe('p2')
+  })
+
+  it('(투명 만료) currentFlags가 주입되면 스냅샷의 만료된 PINVIS 대신 tick 시각 flags로 후보를 거른다', () => {
+    const creature = makeCreature({ enemies: [], flags: AGGRO_FLAGS })
+    const room = makeRoom(['p1'])
+    const { aggros, onAggro } = collectAggro()
+    const currentFlags = vi.fn((_id: string) => '')
+    const { deps, registry } = makeDeps([1], { onAggro, currentFlags })
+    registry.register(makePlayer({ characterId: 'p1', flags: flagsWith(PINVIS) }))
+
+    createCombatTick(deps)(creature, room)
+
+    expect(currentFlags).toHaveBeenCalledWith('p1')
+    expect(creature.enemies).toEqual(['p1'])
+    expect(aggros).toHaveLength(1)
+  })
+
+  it('(투명 활성) currentFlags가 PINVIS를 돌려주면 스냅샷에 없어도 후보에서 빠지고 굴림도 없다', () => {
+    const creature = makeCreature({ enemies: [], flags: AGGRO_FLAGS })
+    const room = makeRoom(['p1'])
+    const { aggros, onAggro } = collectAggro()
+    const { deps, registry } = makeDeps([], { onAggro, currentFlags: () => flagsWith(PINVIS) })
+    registry.register(makePlayer({ characterId: 'p1', flags: '' }))
+
+    createCombatTick(deps)(creature, room)
+
+    expect(creature.enemies).toEqual([])
+    expect(aggros).toHaveLength(0)
+    expect(deps.rng).not.toHaveBeenCalled()
   })
 
   it('onAggro 미주입이어도 적대 등록은 같다', () => {

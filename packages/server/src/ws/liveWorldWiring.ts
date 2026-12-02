@@ -558,6 +558,7 @@ export function createLiveWorldWiring(
     ledgers,
     deathSeams,
     awardCollector,
+    resolveActorFlags,
     notifierDeps: {
       liveRegistry: bundle.liveRegistry,
       combatRegistry,
@@ -614,6 +615,8 @@ interface CombatTickParts {
   readonly deathSeams: DeathSeams
   readonly awardCollector: TickAwardCollector
   readonly notifierDeps: CombatRoundNotifierDeps
+  /** tick 시각 P-flag 합성 — presence 방송기와 같은 `resolveActorFlags` 참조다(#3). */
+  readonly resolveActorFlags: (characterId: string) => string
 }
 
 /**
@@ -647,6 +650,8 @@ function assembleAndBindCombatTick(bundle: LiveWorldWiringBundle, parts: CombatT
     onRoundResolved: createCombatRoundNotifier(parts.notifierDeps),
     // 선공 시작 통지 — 라운드 통지기와 같은 deps(송신기·리졸버·logger)를 그대로 쓴다(A2).
     onAggro: createAggroNotifier(parts.notifierDeps),
+    // 선공 자격은 tick 시각 flags로 판정한다 — 진입 스냅샷의 만료된 PINVIS로 후보를 빼지 않는다.
+    currentFlags: parts.resolveActorFlags,
   })
   const collector = parts.awardCollector
   const logError = safeLogError(bundle.logger)

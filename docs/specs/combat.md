@@ -595,7 +595,8 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
     `nextActionAt`을 건드리지 않는 계약 때문이다.
   - **은신·투명 필터 입력(D7)**: PHIDDN·PDMINV는 영속 경로가 없어 `composeCharacterFlags`가 항상 0을 돌려주므로
     필터가 실효하지 않는다. PINVIS는 `buffs`의 활성 SINVIS에서 파생되므로, 저장된 활성 투명 버프가 있는 플레이어는
-    MDINVI 없는 몬스터의 후보에서 빠진다. 플레이 중 투명 버프를 새로 거는 라이브 경로(cast #122, 아이템 delivery)는 아직 없다.
+    MDINVI 없는 몬스터의 후보에서 빠진다. 후보 flags는 진입 때 조립한 전투상태 스냅샷이 아니라 선공 tick 시각에
+    `composeCharacterFlags`로 다시 합성한 값(`currentFlags` seam)이라, 버프가 만료된 뒤 첫 행동 tick부터 다시 후보가 된다. 플레이 중 투명 버프를 새로 거는 라이브 경로(cast #122, 아이템 delivery)는 아직 없다.
 - **기여자 기준 divergence(오라클보다 좁음)**: 오라클 분배 루프의 게이트는 `find_who(ep->enemy)`다. 즉 그 자리에
   있는지(present)만 보고 데미지는 보지 않는다. 그래서 present인 0-데미지 적도 exp(버림 후 0), 성향 페널티,
   groupkill 카운트를 받는다. 이 포트는 기여자를 `damage > 0`으로 좁혀 그런 적을 뺀다. 즉 awards, groupkill,

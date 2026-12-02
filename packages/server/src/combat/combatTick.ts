@@ -214,17 +214,24 @@ export interface CombatTickDeps {
    * 통지 누락으로만 나타난다.
    */
   readonly onAggro?: (report: AggroReport) => void
+  /**
+   * 선공 후보 P-flag의 tick 시각 합성 seam(옵셔널) — characterId로 지금 시각의 16자 hex를 돌려준다.
+   * `PlayerCombatState.flags`는 조립 시점 스냅샷이라 SINVIS가 만료돼도 PINVIS가 남는다. 선공 자격
+   * (PHIDDN·PINVIS·PDMINV)은 이 seam 값으로 판정하고, 미주입이면 스냅샷을 쓴다. `combat/`은
+   * `character/flags`를 import하지 않으므로 합성은 연결 계층이 주입한다.
+   */
+  readonly currentFlags?: (characterId: string) => string
 }
 
-/** 전투상태 → 선공 후보 shape(스펙 §3.3). id는 characterId다. */
-function toAggroPlayer(state: PlayerCombatState): AggroPlayer {
+/** 전투상태 → 선공 후보 shape(스펙 §3.3). id는 characterId, flags는 tick 시각 합성값이다. */
+function toAggroPlayer(state: PlayerCombatState, flags: string): AggroPlayer {
   return {
     id: state.characterId,
     level: state.level,
     piety: state.piety,
     alignment: state.alignment,
     dexterity: state.dexterity,
-    flags: state.flags,
+    flags,
   }
 }
 
@@ -233,7 +240,9 @@ function runAggro(deps: CombatTickDeps, creature: CreatureInstance, room: RoomNo
   const candidates: AggroPlayer[] = []
   for (const id of room.occupants) {
     const state = deps.registry.get(id)
-    if (state !== undefined) candidates.push(toAggroPlayer(state))
+    if (state !== undefined) {
+      candidates.push(toAggroPlayer(state, deps.currentFlags?.(id) ?? state.flags))
+    }
   }
   // CreatureInstance가 AggroAttacker(level·dexterity·flags)를 구조적으로 만족한다.
   const { target } = resolveAggro(creature, candidates, deps.rng)

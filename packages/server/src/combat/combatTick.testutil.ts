@@ -108,6 +108,7 @@ export function makeDeps(
     ledgers?: CombatTickDeps['ledgers']
     onRoundResolved?: CombatTickDeps['onRoundResolved']
     onAggro?: CombatTickDeps['onAggro']
+    currentFlags?: CombatTickDeps['currentFlags']
   } = {},
 ): DepsHarness {
   const registry = createCombatRegistry()
@@ -130,6 +131,7 @@ export function makeDeps(
     ...(opts.castSpell !== undefined ? { castSpell: opts.castSpell } : {}),
     ...(opts.onRoundResolved !== undefined ? { onRoundResolved: opts.onRoundResolved } : {}),
     ...(opts.onAggro !== undefined ? { onAggro: opts.onAggro } : {}),
+    ...(opts.currentFlags !== undefined ? { currentFlags: opts.currentFlags } : {}),
   }
   return { deps, registry, ledger, creatureDeaths, playerDeaths }
 }
