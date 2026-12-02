@@ -24,6 +24,7 @@ import { defaultCombatRng } from './combat/dice.js'
 import { createCombatTickBinding } from './world/combatTickBinding.js'
 import { createHealthPulseBinding } from './world/healthPulseBinding.js'
 import { createCreatureRemovedBinding } from './world/creatureRemovedBinding.js'
+import { createRoomChangedBinding } from './world/roomChangedBinding.js'
 import { createLiveCharacterRegistry } from './world/liveCharacterRegistry.js'
 import type { LiveWorldWiringBundle } from './ws/liveWorldWiring.js'
 
@@ -96,6 +97,10 @@ async function boot(): Promise<void> {
   // `bind`는 라이브 월드 묶음에 싣는다. 원장 폐기 핸들러는 createLiveWorldWiring이 공유 원장 라우터로 꽂는다
   // (바인딩 전 구간은 세션이 없어 폐기할 원장이 없다 — creatureRemovedBinding.ts 헤더).
   const creatureRemovedBinding = createCreatureRemovedBinding()
+  // 방 표시 변화 지연 바인딩 슬롯 — **1회** 만든다. `onRoomChanged`는 creatureTick·randomSpawn(worldRuntime)에,
+  // `bind`는 라이브 월드 묶음에 싣는다. `world:room` 재전송 핸들러는 createLiveWorldWiring이 공유 방 송신기로 꽂는다
+  // (바인딩 전 구간은 세션이 없어 받을 점유자가 없다 — roomChangedBinding.ts 헤더).
+  const roomChangedBinding = createRoomChangedBinding()
   // 월드 확률 seam — mrand 하나(`defaultCombatRng`, Math.random 균등 정수)로 **1회** 만든다. 같은 creatureRng
   // 인스턴스를 worldRuntime(perm·random 스폰 금화)과 라이브 월드 묶음(MSUMMO 소환 금화)에 함께 싣는다.
   const worldRngs = createWorldRngs(defaultCombatRng)
@@ -106,6 +111,7 @@ async function boot(): Promise<void> {
     autonomicRng: worldRngs.autonomicRng,
     onCombatTick: combatTickBinding.onCombatTick,
     onCreatureRemoved: creatureRemovedBinding.onCreatureRemoved,
+    onRoomChanged: roomChangedBinding.onRoomChanged,
   })
 
   // 라이브 월드 의존 묶음 — buildApp/registerWebsocket이 진입·이동(world:move)·세션 수명·방 채널 어댑터를
@@ -140,6 +146,8 @@ async function boot(): Promise<void> {
     bindHealthPulse: (handler) => healthPulseBinding.bind(handler),
     // 위 슬롯의 bind — wiring이 공격 핸들러·사망 seam과 같은 원장 라우터로 조립한 원장 폐기 핸들러를 1회 꽂는다.
     bindCreatureRemoved: (handler) => creatureRemovedBinding.bind(handler),
+    // 위 슬롯의 bind — wiring이 presence 방송기·라운드 통지기와 같은 방 송신기로 조립한 방 뷰 재전송 핸들러를 1회 꽂는다.
+    bindRoomChanged: (handler) => roomChangedBinding.bind(handler),
     logger: {
       warn: (context, message) => app.log.warn(context, message),
       error: (context, message) => app.log.error(context, message),

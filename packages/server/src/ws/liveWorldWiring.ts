@@ -17,6 +17,7 @@ import { createCombatTick } from '../combat/combatTick.js'
 import { crtSpell } from '../magic/crtSpell.js'
 import type { OnCombatTick, OnCreatureRemoved } from '../world/creatureTick.js'
 import type { HealthPulseHandler } from '../world/healthPulseBinding.js'
+import type { OnRoomChanged } from '../world/roomChangedBinding.js'
 import {
   CHARACTERS_COLLECTION,
   createMarkCharacterDirty,
@@ -37,6 +38,7 @@ import { createRoomChannelAdapter } from './roomChannelAdapter.js'
 import { safeLogError } from './isolate.js'
 import { createPresenceBroadcaster } from './presenceBroadcaster.js'
 import { createRoomBroadcast } from './roomBroadcast.js'
+import { createRoomChangedNotifier } from './roomChangedNotifier.js'
 import {
   createCreatureRemovedHandler,
   createReleaseEnmityCleanup,
@@ -86,6 +88,8 @@ import type { ConnectionContext } from './connection.js'
  * 비사망 소멸(wander-out) 핸들러도 같은 원장 라우터를 쓴다 — 갈리면 배회로 사라진 몬스터의 원장이 공유
  * 라우터에 남아 누수가 된다. 세션 종결 적대 정리(`entry.release`, G2c)도 같은 라우터를 쓴다 — 갈리면 떠난
  * 캐릭터의 원장 항목이 남아 다음 처치 보상에 섞인다.
+ * 방 표시 변화(wander-out·scavenge·random 배회 진입) 통지기도 같은 방 송신기·이름 리졸버로 1회 만든다 — 갈리면
+ * 틱 경로의 방 뷰만 다른 점유자 이름·격리 규칙을 탄다.
  *
  * 플레이어 health-pulse(재생·DoT) 처리기도 1회 조립한다. 공격 핸들러·전투 tick과 **같은 인스턴스**를 공유하는
  * 대상은 라이브·전투 레지스트리·사망 seam(firePlayerDeath)·굴림 seam(defaultCombatRng)·시계(bundle.now)이고,
@@ -195,6 +199,13 @@ export interface LiveWorldWiringBundle {
    * 않는다(배회로 사라진 몬스터의 원장이 남는다).
    */
   readonly bindCreatureRemoved?: (handler: OnCreatureRemoved) => void
+  /**
+   * 방 표시 변화 지연 바인딩 슬롯의 `bind`(선택). 팩토리가 공유 방 송신기·이름 리졸버로 조립한 `world:room`
+   * 재전송 핸들러(`ws/roomChangedNotifier.ts`)를 1회 꽂는다 — 슬롯 생성·2회 바인딩 금지 계약은
+   * `world/roomChangedBinding.ts` 헤더. 없으면 핸들러를 꽂지 않는다(wander-out·random 스폰 뒤 같은 방
+   * 플레이어 화면이 다음 이동 전까지 갱신되지 않는다).
+   */
+  readonly bindRoomChanged?: (handler: OnRoomChanged) => void
 }
 
 /**
@@ -321,6 +332,11 @@ export function createLiveWorldWiring(
     sendToRoom,
     logger: bundle.logger,
   })
+
+  // 방 표시 변화 통지기 — 위 방 송신기·이름 리졸버 인스턴스로 만들어 꽂는다(#3). 통지기는 던지지 않는다.
+  bundle.bindRoomChanged?.(
+    createRoomChangedNotifier({ sendToRoom, resolveCharacterName, logger: bundle.logger }),
+  )
 
   // 진입 코어 — 단일 인스턴스로 생성해 liveWorldBinding·lifecyclePort가 공유한다(#3).
   const entryCore = createLiveCharacterEntry({

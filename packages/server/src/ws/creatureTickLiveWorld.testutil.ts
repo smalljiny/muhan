@@ -14,11 +14,14 @@ import type { PlayerCombatState } from '../combat/playerState.js'
 import { createCombatTickBinding } from '../world/combatTickBinding.js'
 import { createCreatureRemovedBinding } from '../world/creatureRemovedBinding.js'
 import { createHealthPulseBinding } from '../world/healthPulseBinding.js'
+import { createRoomChangedBinding } from '../world/roomChangedBinding.js'
 import { combatRngScript } from './scriptedCombatRng.testutil.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import { createWorldRuntime, type WorldRuntime } from '../world/worldRuntime.js'
 import type { WorldTickSlot } from '../world/worldClock.js'
 import type { AutonomicRng } from '../world/autonomic.js'
+import type { SpawnRng } from '../world/randomSpawn.js'
+import type { SpawnTemplateIndex } from '../world/spawn.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { makeCreature, makeRoom } from '../world/roomFixtures.testutil.js'
 import { F_SET } from '../world/hexFlags.js'
@@ -36,7 +39,8 @@ import {
  *   `createCombatTickBinding()` → `createWorldRuntime(worldGraph, { now, onCombatTick: binding.onCombatTick, autonomicRng })`
  *   → 묶음 `bindCombatTick: (h) => binding.bind(h)` → `createLiveWorldWiring(bundle, { sendToCharacter })`.
  * 비사망 소멸 슬롯도 boot처럼 `createCreatureRemovedBinding()`을 1회 만들어 `onCreatureRemoved`는 worldRuntime에,
- * `bind`는 묶음 `bindCreatureRemoved`에 싣는다.
+ * `bind`는 묶음 `bindCreatureRemoved`에 싣는다. 방 표시 변화 슬롯도 boot처럼 `createRoomChangedBinding()`을 1회
+ * 만들어 `onRoomChanged`는 worldRuntime(creatureTick·randomSpawn)에, `bind`는 묶음 `bindRoomChanged`에 싣는다.
  * health-pulse도 boot처럼 `createHealthPulseBinding()`을 1회 만들어 묶음 `bindHealthPulse`에 `bind`를 싣고,
  * 그 슬롯(`slot.run`)을 `runHealthPulse()`로 노출한다.
  * autonomic 확률 seam도 boot처럼 worldRuntime `autonomicRng`로 주입한다 — `HarnessOptions.autonomicRng`(미지정 시
@@ -45,8 +49,9 @@ import {
  * 사망 seam의 부활 이동이 실 활성 집합을 갱신해야 출발 방 동결(빈 방 시간 정지)을 관측할 수 있다.
  *
  * boot와의 차이(이 하네스가 검증하지 않는 것):
- * - worldRuntime에 `templates: new Map()`·`events: []`를 넘겨 디스크 로드(creatures.json·events.json)를 격리한다.
- *   스폰·침공 슬롯은 시나리오에 개입하지 않는다.
+ * - worldRuntime에 `templates`(기본 `new Map()`)·`events: []`를 넘겨 디스크 로드(creatures.json·events.json)를 격리한다.
+ *   random 스폰은 `HarnessOptions.spawnRng`·`templates`·`arenaRandom`을 모두 줄 때만 일어나고(`runRandomSpawn()`로
+ *   수동 실행), 침공 슬롯은 시나리오에 개입하지 않는다.
  * - `LiveWorldWiringBundle` 리터럴은 하네스가 직접 만든다. 그래서 boot가 묶음 각 필드(특히 `bindCombatTick`)에
  *   무엇을 싣는지 자체는 검출되지 않는다(`index.ts`는 커버리지 제외 연결 코드) — 검증 대상은 같은 순서로
  *   조립했을 때의 슬롯·worldRuntime·wiring 연결이다.
@@ -142,6 +147,12 @@ export interface HarnessOptions {
   readonly arenaTraffic?: number
   /** worldRuntime `autonomicRng`(scavenge·wander-out 굴림 seam). 미지정 시 creatureTick 기본 `neverFireRng`. */
   readonly autonomicRng?: AutonomicRng
+  /** 전투 방 random 배회 후보(`random[10]`, 기본 빈 배열 — random 스폰 없음). */
+  readonly arenaRandom?: readonly number[]
+  /** worldRuntime `spawnRng`(random 배회 진입 굴림 seam). 미지정 시 randomSpawn 기본 `defaultSpawnRng`(진입 없음). */
+  readonly spawnRng?: SpawnRng
+  /** worldRuntime `templates`(random 스폰 템플릿). 미지정 시 빈 인덱스(디스크 로드 격리). */
+  readonly templates?: SpawnTemplateIndex
   readonly seeds: readonly Character[]
 }
 
@@ -169,6 +180,8 @@ export interface LiveWorldHarness {
   runCreatureTick(): void
   /** health-pulse 슬롯을 현재 시각으로 1회 실행한다. */
   runHealthPulse(): void
+  /** random 배회 스폰 슬롯을 현재 시각으로 1회 실행한다. */
+  runRandomSpawn(): void
   /** 한 캐릭터가 받은 이벤트(전송 순서). */
   eventsFor(characterId: string): ServerEvent[]
   /** 모든 전송 `[수신자, 이벤트]`(전송 순서). */
@@ -184,10 +197,10 @@ export interface LiveWorldHarness {
   creatureIn(room: RoomNode, instanceId: string): CreatureInstance | undefined
 }
 
-/** 크리처 tick 슬롯을 worldRuntime 산출물에서 찾는다. */
-function creatureTickSlot(runtime: WorldRuntime): WorldTickSlot {
-  const slot = runtime.slots.find((s) => s.name === 'creatureTick')
-  if (slot === undefined) throw new Error('creatureTick 슬롯이 조립되지 않았다')
+/** 이름으로 worldRuntime 산출물의 슬롯을 찾는다. */
+function slotNamed(runtime: WorldRuntime, name: string): WorldTickSlot {
+  const slot = runtime.slots.find((s) => s.name === name)
+  if (slot === undefined) throw new Error(`${name} 슬롯이 조립되지 않았다`)
   return slot
 }
 
@@ -197,6 +210,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     name: '전투장',
     creatures: [...(options.arenaCreatures ?? [])],
     traffic: options.arenaTraffic ?? 0,
+    random: [...(options.arenaRandom ?? [])],
   })
   const revive = makeRoom({
     roomId: REVIVE,
@@ -212,17 +226,20 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
   let clock = START_TICK
   const now = (): number => clock
 
-  // boot와 같은 조립 순서 — 슬롯 1회 생성 → worldRuntime에 onCombatTick·onCreatureRemoved → 묶음에 bind.
+  // boot와 같은 조립 순서 — 슬롯 1회 생성 → worldRuntime에 onCombatTick·onCreatureRemoved·onRoomChanged → 묶음에 bind.
   const combatTickBinding = createCombatTickBinding()
   const healthPulseBinding = createHealthPulseBinding()
   const creatureRemovedBinding = createCreatureRemovedBinding()
+  const roomChangedBinding = createRoomChangedBinding()
   const worldRuntime = createWorldRuntime(worldGraph, {
     now,
-    templates: new Map(),
+    templates: options.templates ?? new Map(),
     events: [],
     onCombatTick: combatTickBinding.onCombatTick,
     onCreatureRemoved: creatureRemovedBinding.onCreatureRemoved,
+    onRoomChanged: roomChangedBinding.onRoomChanged,
     autonomicRng: options.autonomicRng,
+    spawnRng: options.spawnRng,
   })
 
   const liveRegistry = createLiveCharacterRegistry()
@@ -248,10 +265,12 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     bindCombatTick: (handler) => combatTickBinding.bind(handler),
     bindHealthPulse: (handler) => healthPulseBinding.bind(handler),
     bindCreatureRemoved: (handler) => creatureRemovedBinding.bind(handler),
+    bindRoomChanged: (handler) => roomChangedBinding.bind(handler),
     logger,
   }
   const wiring = createLiveWorldWiring(bundle, { sendToCharacter: send })
-  const slot = creatureTickSlot(worldRuntime)
+  const slot = slotNamed(worldRuntime, 'creatureTick')
+  const randomSpawnSlot = slotNamed(worldRuntime, 'randomSpawn')
 
   return {
     wiring,
@@ -271,6 +290,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     },
     runCreatureTick: () => slot.run(clock),
     runHealthPulse: () => healthPulseBinding.slot.run(clock),
+    runRandomSpawn: () => randomSpawnSlot.run(clock),
     eventsFor: (characterId) =>
       send.mock.calls.filter(([id]) => id === characterId).map(([, event]) => event),
     allSent: () => send.mock.calls.map(([id, event]) => [id, event] as const),

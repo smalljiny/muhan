@@ -20,6 +20,7 @@ import {
 import type { CreatureRng } from './creatureFactory.js'
 import type { WorldTickSlot } from './worldClock.js'
 import type { MoveActor } from './tryMove.js'
+import type { OnRoomChanged } from './roomChangedBinding.js'
 
 /**
  * 월드 런타임 컴포지션 팩토리 — G1~G4 조각(활성 집합·크리처 tick·스폰 3트리거·entry/leave 훅)을
@@ -43,7 +44,7 @@ import type { MoveActor } from './tryMove.js'
  * 확률 seam: deps로 `spawnRng`·`creatureRng`·`autonomicRng`·`invasionRng`를 받는다. 미주입 시 각 슬롯
  * 모듈의 결정적 기본값(defaultSpawnRng·identity·neverFireRng·defaultInvasionRng)을 쓴다. boot는
  * `createWorldRngs(defaultCombatRng)`로 앞의 세 개만 주입하고 `invasionRng`는 주입하지 않는다(침공 꺼짐).
- * 그 밖의 deps는 전투·방송 seam(onCombatTick·onCreatureRemoved·broadcast)과 테스트 격리용 주입
+ * 그 밖의 deps는 전투·방송 seam(onCombatTick·onCreatureRemoved·onRoomChanged·broadcast)과 테스트 격리용 주입
  * (templates·events·worldRoot)이다.
  */
 export interface WorldRuntimeDeps {
@@ -81,6 +82,17 @@ export interface WorldRuntimeDeps {
    * 원장 폐기 핸들러는 라이브 월드 조립이 나중에 꽂는다(`creatureRemovedBinding.ts` 헤더).
    */
   readonly onCreatureRemoved?: OnCreatureRemoved
+  /**
+   * 방 표시 변화 통지(기본 no-op) — creatureTick(wander-out·scavenge)과 randomSpawn(배회 진입)에 **같은 참조**를
+   * 넘긴다. boot는 `createRoomChangedBinding()` 슬롯의 참조를 넘기고, 방 점유자에게 `world:room`을 다시 보내는
+   * 핸들러는 라이브 월드 조립이 나중에 꽂는다(`roomChangedBinding.ts` 헤더).
+   *
+   * 침공 슬롯에는 넘기지 않는다. 침공은 boot에서 꺼져 있고(`invasionRng` 미주입), 켤 때는 상한·전역 방송 seam과
+   * 함께 침공 방의 표시 갱신도 설계해야 한다 — 그때 이 참조를 `createInvasion`에 넘기는 것으로 닫는다.
+   * perm 리스폰(`onRoomEntered`)도 넘기지 않는다 — 틱 경로가 아니라 입장 경로이고, 입장자 본인은 이동·진입
+   * 경로가 리스폰 뒤의 방 뷰를 따로 받는다(이미 그 방에 있던 점유자의 갱신은 이 통지의 범위 밖이다).
+   */
+  readonly onRoomChanged?: OnRoomChanged
   /** invasion 방송 seam(기본 no-op, E7이 전역 방송으로 대체). */
   readonly broadcast?: SpawnBroadcast
 }
@@ -121,6 +133,7 @@ export function createWorldRuntime(
     rng: deps.autonomicRng,
     onCombatTick: deps.onCombatTick,
     onCreatureRemoved: deps.onCreatureRemoved,
+    onRoomChanged: deps.onRoomChanged,
   })
   const randomSpawn = createRandomSpawn({
     rooms: () => activeSet.activeRooms(),
@@ -128,6 +141,7 @@ export function createWorldRuntime(
     alloc,
     rng: deps.spawnRng,
     creatureRng: deps.creatureRng,
+    onRoomChanged: deps.onRoomChanged,
   })
   const invasionSlots = createInvasion({
     events,

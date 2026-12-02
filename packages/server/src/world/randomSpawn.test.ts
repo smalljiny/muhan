@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import type { RoomNode } from 'shared'
 import { FakeClock } from '../util/clock.testutil.js'
 import { WorldClock } from './worldClock.js'
@@ -11,6 +11,7 @@ import {
 } from './randomSpawn.js'
 import { buildSpawnTemplateIndex, createInstanceIdAllocator, type SpawnTemplate } from './spawn.js'
 import { setFlag } from './door.js'
+import type { OnRoomChanged } from './roomChangedBinding.js'
 
 function template(over: Partial<SpawnTemplate & { id: number }> = {}): SpawnTemplate & { id: number } {
   return {
@@ -244,6 +245,108 @@ describe('WorldClock 통합(FakeClock 기반)', () => {
     clock.tick(19)
     expect(room.creatures).toHaveLength(0) // 아직 20초 미도래
     clock.tick(1) // tickSec 20
+    expect(room.creatures).toHaveLength(1)
+  })
+})
+
+describe('onRoomChanged 방 표시 변화 통지', () => {
+  it('그룹 스폰이어도 방당 1회, push가 끝난 방으로 호출한다', () => {
+    const room = makeRoom()
+    const sizeAtCall: number[] = []
+    const onRoomChanged = vi.fn<OnRoomChanged>((r) => {
+      sizeAtCall.push(r.creatures.length)
+    })
+    const slot = createRandomSpawn({
+      rooms: () => [room],
+      templates: buildSpawnTemplateIndex([template({ numwander: 3 })]),
+      alloc: createInstanceIdAllocator([room]),
+      rng: firingRng(),
+      onRoomChanged,
+    })
+
+    slot.run(20)
+
+    expect(room.creatures).toHaveLength(3)
+    expect(onRoomChanged).toHaveBeenCalledTimes(1)
+    expect(onRoomChanged.mock.calls[0]?.[0]).toBe(room)
+    expect(sizeAtCall).toEqual([3])
+  })
+
+  it('스폰한 방마다 1회씩 통지한다', () => {
+    const a = makeRoom({ roomId: 50 })
+    const b = makeRoom({ roomId: 51 })
+    const onRoomChanged = vi.fn<OnRoomChanged>()
+    const slot = createRandomSpawn({
+      rooms: () => [a, b],
+      templates: idx(),
+      alloc: createInstanceIdAllocator([a, b]),
+      rng: firingRng(),
+      onRoomChanged,
+    })
+
+    slot.run(20)
+
+    expect(onRoomChanged.mock.calls.map(([r]) => r)).toEqual([a, b])
+  })
+
+  it('traffic 게이트 실패면 통지하지 않는다', () => {
+    const room = makeRoom({ traffic: 50 })
+    const onRoomChanged = vi.fn<OnRoomChanged>()
+    const slot = createRandomSpawn({
+      rooms: () => [room],
+      templates: idx(),
+      alloc: createInstanceIdAllocator([room]),
+      rng: firingRng({ roll100: () => 51 }),
+      onRoomChanged,
+    })
+
+    slot.run(20)
+
+    expect(onRoomChanged).not.toHaveBeenCalled()
+  })
+
+  it('빈 후보 슬롯이면 통지하지 않는다', () => {
+    const room = makeRoom({ random: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] })
+    const onRoomChanged = vi.fn<OnRoomChanged>()
+    const slot = createRandomSpawn({
+      rooms: () => [room],
+      templates: idx(),
+      alloc: createInstanceIdAllocator([room]),
+      rng: firingRng(),
+      onRoomChanged,
+    })
+
+    slot.run(20)
+
+    expect(onRoomChanged).not.toHaveBeenCalled()
+  })
+
+  it('알 수 없는 템플릿이면 통지하지 않는다', () => {
+    const room = makeRoom({ random: [99, 0, 0, 0, 0, 0, 0, 0, 0, 0] })
+    const onRoomChanged = vi.fn<OnRoomChanged>()
+    const slot = createRandomSpawn({
+      rooms: () => [room],
+      templates: idx(),
+      alloc: createInstanceIdAllocator([room]),
+      rng: firingRng(),
+      onRoomChanged,
+    })
+
+    slot.run(20)
+
+    expect(onRoomChanged).not.toHaveBeenCalled()
+  })
+
+  it('훅 미주입이면 기존 동작 그대로 스폰하고 throw하지 않는다', () => {
+    const room = makeRoom()
+    const slot = createRandomSpawn({
+      rooms: () => [room],
+      templates: idx(),
+      alloc: createInstanceIdAllocator([room]),
+      rng: firingRng(),
+    })
+
+    expect(() => slot.run(20)).not.toThrow()
     expect(room.creatures).toHaveLength(1)
   })
 })

@@ -437,3 +437,56 @@ describe('createWorldRuntime — 확률 seam 배선', () => {
     expect(room.creatures[0]?.gold).toBe(100) // 템플릿 금화(MNRGLD 없음·양수) 그대로
   })
 })
+
+describe('createWorldRuntime — onRoomChanged 배선', () => {
+  const PAST_IDLE_GATE = 21
+  const actor: MoveActor = { characterId: 'p1', currentRoomId: 50 }
+
+  function slotNamed(runtime: ReturnType<typeof createWorldRuntime>, name: string) {
+    const slot = runtime.slots.find((s) => s.name === name)
+    if (slot === undefined) throw new Error(`${name} 슬롯이 조립되지 않았다`)
+    return slot
+  }
+
+  it('creatureTick의 wander-out이 같은 onRoomChanged 참조로 방을 통지한다', () => {
+    const room = makeRoom({
+      occupants: new Set(['p1']),
+      traffic: 100,
+      creatures: [makeCreature('50:c0', '들쥐', { enemies: [] })],
+    })
+    const onRoomChanged = vi.fn()
+    const runtime = createWorldRuntime(graphOf(room), {
+      now: () => 0,
+      templates: templates(),
+      events: noEvents,
+      autonomicRng: alwaysFireRng,
+      onRoomChanged,
+    })
+    runtime.onRoomEntered(room, actor)
+    slotNamed(runtime, 'creatureTick').run(PAST_IDLE_GATE)
+
+    expect(onRoomChanged).toHaveBeenCalledTimes(1)
+    expect(onRoomChanged).toHaveBeenCalledWith(room)
+  })
+
+  it('randomSpawn의 스폰이 같은 onRoomChanged 참조로 방을 통지한다', () => {
+    const room = makeRoom({
+      occupants: new Set(['p1']),
+      random: [123, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      traffic: 50,
+    })
+    const onRoomChanged = vi.fn()
+    const runtime = createWorldRuntime(graphOf(room), {
+      now: () => 0,
+      templates: templates(),
+      events: noEvents,
+      spawnRng: { roll100: () => 1, pickIndex: () => 0, groupSize: (max) => max },
+      onRoomChanged,
+    })
+    runtime.onRoomEntered(room, actor)
+    slotNamed(runtime, 'randomSpawn').run(20)
+
+    expect(onRoomChanged).toHaveBeenCalledTimes(1)
+    expect(onRoomChanged).toHaveBeenCalledWith(room)
+  })
+})

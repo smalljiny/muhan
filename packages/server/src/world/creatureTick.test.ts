@@ -9,6 +9,7 @@ import {
   type OnCombatTick,
   type OnCreatureRemoved,
 } from './creatureTick.js'
+import type { OnRoomChanged } from './roomChangedBinding.js'
 import { alwaysFireRng, neverFireRng } from './autonomic.js'
 import { F_SET, F_ISSET, MSCAVE, MHASSC, MAGGRE } from './hexFlags.js'
 
@@ -372,5 +373,170 @@ describe('tick 도중 비활성화된 방 동결', () => {
     expect(b.nextActionAt).toBeGreaterThan(NOW)
     const callsForB = onCombatTick.mock.calls.filter(([c]) => c.instanceId === '1:c1')
     expect(callsForB).toHaveLength(1)
+  })
+})
+
+describe('onRoomChanged 방 표시 변화 통지', () => {
+  it('같은 방에서 2마리가 wander-out해도 방당 1회, 처리가 끝난 방으로 호출한다', () => {
+    const activeSet = createActiveSet()
+    const a = makeCreature({ instanceId: '1:c0', lastWanderAt: 0, nextActionAt: 0 })
+    const b = makeCreature({ instanceId: '1:c1', lastWanderAt: 0, nextActionAt: 0 })
+    const room = makeRoom({ creatures: [a, b], traffic: 100 })
+    activeSet.activate(room, 0)
+    const sizeAtCall: number[] = []
+    const onRoomChanged = vi.fn<OnRoomChanged>((r) => {
+      sizeAtCall.push(r.creatures.length)
+    })
+    const slot = createCreatureTick({ activeSet, rng: alwaysFireRng, onRoomChanged })
+
+    slot.run(1000)
+
+    expect(onRoomChanged).toHaveBeenCalledTimes(1)
+    expect(onRoomChanged.mock.calls[0]?.[0]).toBe(room)
+    expect(sizeAtCall).toEqual([0])
+  })
+
+  it('wander-out 통지는 onCreatureRemoved 뒤에 온다', () => {
+    const activeSet = createActiveSet()
+    const c = makeCreature({ lastWanderAt: 0, nextActionAt: 0 })
+    const room = makeRoom({ creatures: [c], traffic: 100 })
+    activeSet.activate(room, 0)
+    const order: string[] = []
+    const slot = createCreatureTick({
+      activeSet,
+      rng: alwaysFireRng,
+      onCreatureRemoved: () => order.push('removed'),
+      onRoomChanged: () => order.push('changed'),
+    })
+
+    slot.run(1000)
+
+    expect(order).toEqual(['removed', 'changed'])
+  })
+
+  it('scavenge로 바닥 아이템이 몬스터에게 옮겨지면 1회 통지한다', () => {
+    const activeSet = createActiveSet()
+    const item = makeItem('금화', '0000000000000000')
+    const c = makeCreature({
+      flags: F_SET('0000000000000000', MSCAVE),
+      lastScavengeAt: 0,
+      nextActionAt: 0,
+    })
+    const room = makeRoom({ creatures: [c], items: [item] })
+    activeSet.activate(room, 0)
+    const onRoomChanged = vi.fn<OnRoomChanged>()
+    const slot = createCreatureTick({ activeSet, rng: alwaysFireRng, onRoomChanged })
+
+    slot.run(1000)
+
+    expect(room.items).toHaveLength(0)
+    expect(onRoomChanged).toHaveBeenCalledTimes(1)
+    expect(onRoomChanged.mock.calls[0]?.[0]).toBe(room)
+  })
+
+  it('표시 변화가 없으면(재생·재스케줄만) 통지하지 않는다', () => {
+    const activeSet = createActiveSet()
+    const c = makeCreature({ nextActionAt: 0, hpcur: 50, lastRegenAt: 0 })
+    const room = makeRoom({ creatures: [c] })
+    activeSet.activate(room, 0)
+    const onRoomChanged = vi.fn<OnRoomChanged>()
+    const slot = createCreatureTick({ activeSet, rng: neverFireRng, onRoomChanged })
+
+    slot.run(60)
+
+    expect(room.creatures[0]?.hpcur).toBeGreaterThan(50)
+    expect(onRoomChanged).not.toHaveBeenCalled()
+  })
+
+  it('wander-out 조건이 성립하지 않으면(적 있음) 통지하지 않는다', () => {
+    const activeSet = createActiveSet()
+    const stays = makeCreature({ lastWanderAt: 0, nextActionAt: 0, enemies: ['p1'] })
+    const room = makeRoom({ creatures: [stays], traffic: 100 })
+    activeSet.activate(room, 0)
+    const onRoomChanged = vi.fn<OnRoomChanged>()
+    const slot = createCreatureTick({ activeSet, rng: alwaysFireRng, onRoomChanged })
+
+    slot.run(1000)
+
+    expect(onRoomChanged).not.toHaveBeenCalled()
+  })
+
+  it('이미 방에서 빠진 몬스터의 wander-out은 변화가 아니다(실제 splice했을 때만 통지)', () => {
+    const activeSet = createActiveSet()
+    const fighter = makeCreature({ instanceId: '1:c0', nextActionAt: 0, enemies: ['p1'] })
+    const wanderer = makeCreature({ instanceId: '1:c1', lastWanderAt: 0, nextActionAt: 0 })
+    const room = makeRoom({ creatures: [fighter, wanderer], traffic: 100 })
+    activeSet.activate(room, 0)
+    // 앞 몬스터의 전투 처리가 뒤 몬스터를 뺀다 — 그 방송은 전투 경로(라운드 통지기)의 몫이다.
+    const onCombatTick = vi.fn<OnCombatTick>((_creature, r) => {
+      r.creatures.splice(r.creatures.indexOf(wanderer), 1)
+    })
+    const onRoomChanged = vi.fn<OnRoomChanged>()
+    const slot = createCreatureTick({ activeSet, rng: alwaysFireRng, onCombatTick, onRoomChanged })
+
+    slot.run(1000)
+
+    expect(onCombatTick).toHaveBeenCalledTimes(1)
+    expect(onRoomChanged).not.toHaveBeenCalled()
+  })
+
+  it('변화가 있었던 방만 통지한다(방마다 독립)', () => {
+    const activeSet = createActiveSet()
+    const leaves = makeCreature({ instanceId: '1:c0', lastWanderAt: 0, nextActionAt: 0 })
+    const changed = makeRoom({ roomId: 1, creatures: [leaves], traffic: 100 })
+    const idle = makeCreature({ instanceId: '2:c0', nextActionAt: 0 })
+    const quiet = makeRoom({ roomId: 2, creatures: [idle], traffic: 0 })
+    activeSet.activate(changed, 0)
+    activeSet.activate(quiet, 0)
+    const onRoomChanged = vi.fn<OnRoomChanged>()
+    const slot = createCreatureTick({ activeSet, rng: alwaysFireRng, onRoomChanged })
+
+    slot.run(1000)
+
+    expect(onRoomChanged).toHaveBeenCalledTimes(1)
+    expect(onRoomChanged.mock.calls[0]?.[0]).toBe(changed)
+  })
+
+  it('tick 도중 방이 동결돼도 그 전까지의 변화는 통지한다', () => {
+    const activeSet = createActiveSet()
+    const wanderer = makeCreature({ instanceId: '1:c0', lastWanderAt: 0, nextActionAt: 0 })
+    const fighter = makeCreature({ instanceId: '1:c1', nextActionAt: 0, enemies: ['p1'] })
+    const frozen = makeCreature({ instanceId: '1:c2', lastWanderAt: 0, nextActionAt: 0 })
+    const room = makeRoom({ creatures: [wanderer, fighter, frozen], traffic: 100 })
+    activeSet.activate(room, 0)
+    // fighter의 전투 처리가 마지막 점유자를 내보내 방을 비활성화한다 — frozen은 처리되지 않는다.
+    const onCombatTick = vi.fn<OnCombatTick>((_creature, r) => {
+      r.occupants.delete('p1')
+      activeSet.deactivate(r)
+    })
+    const onRoomChanged = vi.fn<OnRoomChanged>()
+    const slot = createCreatureTick({ activeSet, rng: alwaysFireRng, onCombatTick, onRoomChanged })
+
+    slot.run(1000)
+
+    expect(room.creatures.map((c) => c.instanceId)).toEqual(['1:c1', '1:c2'])
+    expect(onRoomChanged).toHaveBeenCalledTimes(1)
+    expect(onRoomChanged.mock.calls[0]?.[0]).toBe(room)
+  })
+
+  it('훅 미주입이면 scavenge·wander-out 동작이 그대로이고 throw하지 않는다', () => {
+    const activeSet = createActiveSet()
+    const item = makeItem('금화', '0000000000000000')
+    const scavenger = makeCreature({
+      instanceId: '1:c0',
+      flags: F_SET('0000000000000000', MSCAVE),
+      lastScavengeAt: 0,
+      lastWanderAt: 0,
+      nextActionAt: 0,
+      enemies: ['p1'],
+    })
+    const wanderer = makeCreature({ instanceId: '1:c1', lastWanderAt: 0, nextActionAt: 0 })
+    const room = makeRoom({ creatures: [scavenger, wanderer], items: [item], traffic: 100 })
+    activeSet.activate(room, 0)
+    const slot = createCreatureTick({ activeSet, rng: alwaysFireRng })
+
+    expect(() => slot.run(1000)).not.toThrow()
+    expect(room.items).toHaveLength(0)
+    expect(room.creatures.map((c) => c.instanceId)).toEqual(['1:c0'])
   })
 })

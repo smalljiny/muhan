@@ -4,6 +4,7 @@ import { fromTemplate, defaultCreatureRng, type CreatureRng } from './creatureFa
 import { scheduleNextAction } from './nextAction.js'
 import { hasFlag } from './door.js'
 import type { SpawnTemplate, SpawnTemplateIndex, InstanceIdAllocator } from './spawn.js'
+import type { OnRoomChanged } from './roomChangedBinding.js'
 
 /**
  * random 배회 진입 슬롯 — 20초 폴링으로 플레이어 점유 방에 확률적으로 몬스터를 진입시킨다
@@ -18,6 +19,9 @@ import type { SpawnTemplate, SpawnTemplateIndex, InstanceIdAllocator } from './s
  *      mrand(1, numwander), 아니면 1.
  *   5. 각 마리: 팩토리 (b) 인스턴스 생성 + 타이머 초기화(nextActionAt=now+cadence, scavenge/wander 게이트
  *      = now) + monotonic idx(D7) → room.creatures push.
+ *   6. 그 방에 1마리 이상 실제로 push했으면 `onRoomChanged(room)`을 1회 부른다(그룹 스폰도 1회). 스폰이
+ *      없으면 부르지 않는다. 플레이어 이동 없이 몬스터가 들어오는 경로라, 같은 방 점유자에게 새 방 뷰를
+ *      보낼 계기가 이 통지뿐이다(전송은 `roomChangedBinding.ts`에 지연 바인딩된다).
  *
  * clock seam은 WorldClock이 담당한다(creatureTick·gameTime 선례). 확률·그룹 크기 mrand 굴림은 주입
  * `SpawnRng` seam이며 기본 stub은 결정적으로 실행되지 않음(traffic 게이트 항상 실패)이라 미연결 부팅이 조용하다.
@@ -61,7 +65,12 @@ export interface RandomSpawnDeps {
   readonly rng?: SpawnRng
   /** carry/gold 랜덤화 seam(기본 결정적 identity). */
   readonly creatureRng?: CreatureRng
+  /** 방 표시 변화 통지 — 스폰한 방마다 1회(기본 no-op). 예외를 삼키는 책임은 주입하는 쪽에 있다. */
+  readonly onRoomChanged?: OnRoomChanged
 }
+
+/** 기본 방 표시 변화 통지 — 아무 것도 하지 않는다. */
+const defaultOnRoomChanged: OnRoomChanged = () => undefined
 
 /** 그룹 크기 산정(A9 §2.2 4단계). RPLWAN→플레이어수, else numwander>1, else 1. */
 function groupSize(room: RoomNode, template: SpawnTemplate, rng: SpawnRng): number {
@@ -73,6 +82,7 @@ function groupSize(room: RoomNode, template: SpawnTemplate, rng: SpawnRng): numb
 export function createRandomSpawn(deps: RandomSpawnDeps): WorldTickSlot {
   const rng = deps.rng ?? defaultSpawnRng
   const creatureRng = deps.creatureRng ?? defaultCreatureRng
+  const onRoomChanged = deps.onRoomChanged ?? defaultOnRoomChanged
 
   return {
     name: 'randomSpawn',
@@ -88,6 +98,7 @@ export function createRandomSpawn(deps: RandomSpawnDeps): WorldTickSlot {
         if (template === undefined) continue
         // (4) 그룹 크기.
         const num = groupSize(room, template, rng)
+        let spawned = 0
         // (5) 각 마리 인스턴스 생성 + 타이머 초기화 + monotonic idx.
         for (let l = 0; l < num; l += 1) {
           const idx = deps.alloc.next(room)
@@ -98,7 +109,10 @@ export function createRandomSpawn(deps: RandomSpawnDeps): WorldTickSlot {
           creature.lastScavengeAt = now
           creature.lastWanderAt = now
           room.creatures.push(creature)
+          spawned += 1
         }
+        // (6) 방당 1회 통지 — 실제로 들어온 몬스터가 있을 때만.
+        if (spawned > 0) onRoomChanged(room)
       }
     },
   }
