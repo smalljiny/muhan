@@ -645,12 +645,8 @@ function assembleAndBindCombatTick(bundle: LiveWorldWiringBundle, parts: CombatT
     now: bundle.now,
     castSpell: crtSpell,
     onRoundResolved: createCombatRoundNotifier(parts.notifierDeps),
-    // 선공 시작 통지 — 라운드 통지기와 같은 송신기·리졸버 인스턴스를 재사용한다(A2).
-    onAggro: createAggroNotifier({
-      resolveCharacterName: parts.notifierDeps.resolveCharacterName,
-      sendToRoom: parts.notifierDeps.sendToRoom,
-      logger: bundle.logger,
-    }),
+    // 선공 시작 통지 — 라운드 통지기와 같은 deps(송신기·리졸버·logger)를 그대로 쓴다(A2).
+    onAggro: createAggroNotifier(parts.notifierDeps),
   })
   const collector = parts.awardCollector
   const logError = safeLogError(bundle.logger)

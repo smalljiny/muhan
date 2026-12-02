@@ -120,7 +120,6 @@ export function toPlayerCombatState(
     // 오라클 능력치 튜플 순서: strength0·dexterity1·constitution2·intelligence3·piety4.
     // #84엔 int-수정 장비가 없어 base==effective — #85가 실 effective 합성으로 대체한다.
     effectiveIntelligence: character.stats[3],
-    // piety 수정자가 없어 base==effective — 선공 가중치 입력으로 stats[4]를 그대로 싣는다.
     piety: character.stats[4],
     armor: computeAc(effectiveContext),
     thaco: computeThaco(effectiveContext),

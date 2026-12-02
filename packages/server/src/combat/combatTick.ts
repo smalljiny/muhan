@@ -13,7 +13,7 @@ import {
   type AttackOutcome,
 } from './resolveAttack.js'
 import { toCombatant } from './combatant.js'
-import { resolveAggro, type AggroAttacker, type AggroPlayer } from './aggro.js'
+import { resolveAggro, type AggroPlayer } from './aggro.js'
 import { registerEnemy } from './enmity.js'
 import type { OnCombatTick } from '../world/creatureTick.js'
 import { F_ISSET, MMAGIC, MCHARM, PBLIND } from '../world/hexFlags.js'
@@ -209,11 +209,9 @@ export interface CombatTickDeps {
    */
   readonly onRoundResolved?: (report: CombatRoundReport) => void
   /**
-   * 선공 보고 seam(옵셔널, #195) — 선공 표적에게 적대를 등록한 뒤 1회 호출된다. 민첩 회피·표적 없음에는
-   * 호출되지 않는다. 미주입이어도 적대 등록은 같다. 콜백은 throw하지 않아야 한다(계약 — 전송 실패는 콜백
-   * 안에서 격리한다). creatureTick은 try/catch 없이 호출하지만 프로덕션 조립(`liveWorldWiring`의 전투 tick
-   * 래퍼)이 몬스터 단위로 잡아 로그를 남기므로, 계약 위반은 그 몬스터의 tick만 끊고 나머지 몬스터는 진행한다.
-   * 다만 콜백은 적대 등록 뒤에 불리므로 그때의 예외는 통지 누락으로만 나타난다.
+   * 선공 보고 seam(옵셔널, #195) — 선공 표적에게 적대를 등록한 뒤 1회 호출된다(민첩 회피·표적 없음에는
+   * 없음). 미주입이어도 적대 등록은 같다. 예외 계약은 `onRoundResolved`와 같다 — 등록 뒤에 불리므로 위반은
+   * 통지 누락으로만 나타난다.
    */
   readonly onAggro?: (report: AggroReport) => void
 }
@@ -230,24 +228,15 @@ function toAggroPlayer(s: PlayerCombatState): AggroPlayer {
   }
 }
 
-/**
- * 선공 분기(#195) — 방에 있는 적이 없는 몬스터가 방의 플레이어 중 표적을 골라 적대를 등록한다.
- * 후보는 `room.occupants` 순서(D5)대로 레지스트리에 있는 플레이어 전원이다(HP 필터 없음, D11).
- * 표적이 있으면 등록 뒤 `onAggro`를 1회 부른다. 민첩 회피·표적 없음은 아무것도 바꾸지 않는다(D9).
- * 근접·시전·원장 라우팅은 하지 않는다(D3, A3).
- */
+/** 선공 분기(#195) — 규칙과 근거는 파일 머리의 "선공 분기" 절을 본다. */
 function runAggro(deps: CombatTickDeps, creature: CreatureInstance, room: RoomNode): void {
   const candidates: AggroPlayer[] = []
   for (const id of room.occupants) {
     const state = deps.registry.get(id)
     if (state !== undefined) candidates.push(toAggroPlayer(state))
   }
-  const attacker: AggroAttacker = {
-    level: creature.level,
-    dexterity: creature.dexterity,
-    flags: creature.flags,
-  }
-  const { target } = resolveAggro(attacker, candidates, deps.rng)
+  // CreatureInstance가 AggroAttacker(level·dexterity·flags)를 구조적으로 만족한다.
+  const { target } = resolveAggro(creature, candidates, deps.rng)
   if (target === null) return
   registerEnemy(creature, target.id)
   deps.onAggro?.({ creature, room, targetId: target.id })

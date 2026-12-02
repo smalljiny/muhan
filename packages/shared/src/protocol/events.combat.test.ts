@@ -190,12 +190,7 @@ describe('serverEventSchema (전투 이벤트)', () => {
     }
 
     it('전 필드가 채워지면 통과한다', () => {
-      const parsed = serverEventSchema.safeParse(validAggro)
-      expect(parsed.success).toBe(true)
-      if (parsed.success && parsed.data.type === 'combat:aggro') {
-        expect(parsed.data.creature).toEqual({ instanceId: '3001:c7', name: '고블린' })
-        expect(parsed.data.target).toEqual({ characterId: 'char-1', name: '갑돌' })
-      }
+      expect(serverEventSchema.parse(validAggro)).toEqual(validAggro)
     })
 
     // 거부 케이스는 형식이 같아 표로 묶는다(combat:observed 선례).
