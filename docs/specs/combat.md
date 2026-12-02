@@ -75,7 +75,8 @@ server에 두고, 순수 공식 하위 모듈로 나눠 테스트하기 쉽게 �
 | `ws/healthPulseWiring.ts` | 플레이어별 `LT_HEALS` 스케줄 처리기. 아래 "health-pulse 라이브 연결"에서 설명한다. 1Hz 지연 바인딩 슬롯은 `world/healthPulseBinding.ts`다. |
 | `ws/revivalNotice.ts` | `sendRevivalNotice`. 라운드 통지기와 health-pulse가 공유하는 부활 이동 알림 전송이다(stats 전송은 호출자 책임). |
 | `ws/enmityLifecycleWiring.ts` | 원장·적 목록 수명의 조립 조각. `createCreatureRemovedHandler`(wander-out된 몬스터의 원장 폐기)와 `createReleaseEnmityCleanup`(세션 종결 시 전 방 적대 정리)이다. 둘 다 예외를 스스로 삼키고 로그 1건을 남긴다. |
-| `ws/presenceBroadcaster.ts` | (전투 관련) `safeLogError`와 `isolateCall` — 외부 호출 하나를 격리해 실패를 로그 1건으로 삼키는 공용 헬퍼. 사망 seam의 단계 격리와 위 조립 조각이 쓴다. |
+| `ws/isolate.ts` | `safeLogError`와 `isolateCall` — 외부 호출 하나를 격리해 실패를 로그 1건으로 삼키는 공용 헬퍼. 사망 seam의 단계 격리와 위 조립 조각이 쓴다. |
+| `ws/roomBroadcast.ts` | `createRoomBroadcast(deps)`가 만드는 `sendToRoom(room, event, exclude?)`. 호출 시점의 점유자 스냅샷을 순회해 `exclude`를 건너뛰고 수신자마다 격리해 보내며 절대 던지지 않는다. presence 방송기·라운드 통지기·공격 핸들러가 같은 인스턴스를 쓴다. |
 | `index.ts` | 공개 배럴. dice(+`defaultCombatRng`)/constants/playerState/combatRegistry/combatant/attackStats/pvp/enmity/resolveAttack/combatTick/initiateAttack에 #121이 더한 assemblePlayerCombatState·applyVitals·creatureLedgers를 내보낸다. `combatTick` 계열은 `createCombatTick`과 타입 `CombatTickDeps`·`CastSpellSeam`·`SpellCastResult`·`CombatRoundReport`·`IncomingAction`을 내보낸다. `rollHit`·`noDamageOutcome`은 `resolveAttack.ts`에서 export하지만 배럴에는 없다(`combatTick.ts`가 파일에서 직접 import). specialAttack·statusEffects·dot·aggro·flee는 여전히 내부에서만 쓴다(소비처 조립은 후속). |
 
 이 토픽에서 두 모듈에 새 상수를 추가했다.
@@ -382,6 +383,17 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 갈리면 반격으로 깎인 hp가 공격 핸들러와 세션 종료에 보이지 않는다. 시전 seam은 `crtSpell`이고, 라운드 보고는
 라운드 통지기(`ws/combatRoundNotifier.ts`)가 받아 수신자별로 `combat:round`·`character:stats` 등을 보낸다
 (수신자 투영은 `ws/combatRoundProjection.ts`, 와이어 계약은 [transport-protocol.md](transport-protocol.md)).
+통지기·공격 핸들러·presence 방송기는 `createLiveWorldWiring`이 한 번 만든 **같은 `sendToRoom` 인스턴스**를 쓴다.
+
+- **방 전파(#186)**: 라운드 통지기의 방 뷰 단계(4단계)는 몬스터가 죽은 라운드에 `sendToRoom(report.room, view)`로
+  그 방 점유자 전원에게 `world:room`을 보낸다. 라운드 수신자(`combat:round`·`character:stats`)는 그대로 표적·반격자
+  기준이다. 공격 핸들러는 기여자 `character:stats` 통지 뒤, 공격자 되쓰기 재조회 앞에서 공격자를 `exclude`한
+  `sendToRoom`으로 두 단계를 보낸다. 2a는 `combat:observed`다. 게이트(쿨다운·사람 지목·미해석·MUNKIL)를
+  통과한 공격마다 보내며 빗맞음도 포함한다(D4). 공격자 이름을 해석하지 못하면(`undefined`·빈 문자열) 생략한다.
+  2b는 몬스터가 죽었을 때만이며 `world:room`(죽은 몬스터가 빠진 방 뷰)이다. 2a·2b는 각각 `isolateCall`로 격리해
+  하나가 던져도 다른 하나와 공격자 응답은 영향받지 않는다(핸들러 deps의 `logger`로 로그 1건). 공격자 본인은
+  핸들러 반환(`combat:attacked`·`character:stats`·사망 시 `world:room`)이 맡는다. 이 전파에 tick 관찰자 문장,
+  수신자별 가시성 필터(#129), 무기 파손 문장은 없다.
 
 - **지연 바인딩 슬롯**: 조립한 핸들러는 `world/combatTickBinding.ts`의 슬롯에 `bindCombatTick`으로 1회
   꽂혀 world runtime의 `onCombatTick`에 연결된다. boot가 슬롯을 1회 만들어 `onCombatTick`은 worldRuntime에,
@@ -608,4 +620,4 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 - 오라클: `docs/notes/game-analysis-20260625/a5-combat.md` §5~7·§9
 - 의존 스펙: [stats-core.md](stats-core.md)(파생 thaco/AC·테이블·hp 상한) · [creature-spawn.md](creature-spawn.md)(활성 집합·`onCombatTick`/`onCreatureDeath` seam·`CreatureInstance`) · [persistence.md](persistence.md)(`characterSchema` 영속 필드·`statusEffects` v4) · [runtime-foundation.md](runtime-foundation.md)(1Hz `WorldClock`) · [progression.md](progression.md)(`applyPlayerDeath`·`regenVitals` — health-pulse 분기 A가 소비)
 - 이력: #189가 플레이어 재생·특수공격 상태 부여·DoT를 연결했다.
-- 후속: aggro/flee dispatch(이슈 번호 미정) · #186(방 관찰자 통지) · #86(아이템·장비 — 장비용해·마모 substrate) · #100(offensive spell_fail 연결) · [magic.md](magic.md)(마법 코어 — `castSpell`·`fireDeath` seam 소비)
+- 후속: aggro/flee dispatch(이슈 번호 미정) · #129(수신자별 가시성 필터)·tick 관찰자 문장·무기 파손 문장(방 전파에는 없다) · #86(아이템·장비 — 장비용해·마모 substrate) · #100(offensive spell_fail 연결) · [magic.md](magic.md)(마법 코어 — `castSpell`·`fireDeath` seam 소비)

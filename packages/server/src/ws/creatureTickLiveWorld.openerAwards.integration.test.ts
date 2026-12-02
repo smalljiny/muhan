@@ -63,8 +63,21 @@ describe('오프너 처치 기여자 통지 — 프로덕션 조립 경로', () 
       expect.arrayContaining([expect.objectContaining({ type: 'combat:attacked', died: true })]),
     )
     expect(h.live(B).experience).toBeGreaterThan(bExpBefore)
-    // 전송 전체 완전 일치 — B 1건, 공격자 A에게는 전송 0건(반환 이벤트로만 받는다).
-    expect(h.allSent()).toEqual([[B, characterStatsEvent(h.live(B))]])
+    // 전송 전체 완전 일치 — B는 기여자 stats → 관찰자 통지 → 사망 방 뷰 순서로 받고, 공격자 A에게는 전송 0건
+    // (반환 이벤트로만 받는다).
+    expect(h.allSent()).toEqual([
+      [B, characterStatsEvent(h.live(B))],
+      [
+        B,
+        expect.objectContaining({
+          type: 'combat:observed',
+          attacker: { characterId: A, name: '공격자' },
+          targetInstanceId: VICTIM,
+          died: true,
+        }),
+      ],
+      [B, expect.objectContaining({ type: 'world:room', roomId: ARENA })],
+    ])
 
     // 다음 tick(오프너 쿨다운 1초 경과): 구경꾼 근접 A 빗맞음 1 + A 반격 빗맞음 1. 피해·경험치가 없는 라운드다.
     h.clearSent()

@@ -74,6 +74,14 @@ import {
 const COOKIE = 'attack-e2e-cookie'
 const ACCOUNT = 'attack-e2e-account'
 const CHAR = 'attack-e2e-char'
+/** 공격자 표시 이름 — `combat:observed.attacker.name`의 기대값이다(라이브 문서 `name`에서 해석된다). */
+const CHAR_NAME = '무한도사'
+
+// 관찰자(같은 방의 두 번째 세션) — 관찰자 전송(`combat:observed` → 사망 `world:room`)을 실 소켓으로 관통한다.
+const OBSERVER_COOKIE = 'attack-e2e-observer-cookie'
+const OBSERVER_ACCOUNT = 'attack-e2e-observer-account'
+const OBSERVER = 'attack-e2e-observer'
+const OBSERVER_NAME = '무한구경꾼'
 
 /** 유일한 방(전투장). 출구가 없어 이동 게이트가 시나리오에 개입하지 않는다. */
 const ROOM_ARENA = 1
@@ -134,12 +142,23 @@ function seedCharacter(): Character {
   return makeCharacter({
     _id: CHAR,
     accountId: ACCOUNT,
+    name: CHAR_NAME,
     currentRoom: ROOM_ARENA,
     class: CHAR_CLASS,
     level: CHAR_LEVEL,
     stats: CHAR_STATS,
     experience: CHAR_EXPERIENCE,
     hpCurrent: CHAR_HP,
+  })
+}
+
+/** 관찰자 문서 — 공격자와 같은 방에 서 있을 뿐 전투에 참여하지 않는다. */
+function seedObserver(): Character {
+  return makeCharacter({
+    _id: OBSERVER,
+    accountId: OBSERVER_ACCOUNT,
+    name: OBSERVER_NAME,
+    currentRoom: ROOM_ARENA,
   })
 }
 
@@ -188,10 +207,10 @@ interface FakeCharacterRepo {
   updateById: ReturnType<typeof vi.fn<(id: string, patch: Partial<Character>) => Promise<void>>>
 }
 
-function makeCharacterRepo(seed: Character): FakeCharacterRepo {
+function makeCharacterRepo(seeds: readonly Character[]): FakeCharacterRepo {
   return {
     findById: vi.fn<(id: string) => Promise<Character | null>>((id) =>
-      Promise.resolve(id === seed._id ? seed : null),
+      Promise.resolve(seeds.find((seed) => seed._id === id) ?? null),
     ),
     hydrateInventory: vi.fn<(id: string) => Promise<never[]>>(() => Promise.resolve([])),
     updateById: vi.fn<(id: string, patch: Partial<Character>) => Promise<void>>(() =>
@@ -232,7 +251,7 @@ function buildHarness(creature: CreatureInstance): AttackHarness {
   const room = makeRoom({ roomId: ROOM_ARENA, creatures: [creature] })
   const worldGraph = new Map<number, RoomNode>([[ROOM_ARENA, room]])
 
-  const characterRepo = makeCharacterRepo(seedCharacter())
+  const characterRepo = makeCharacterRepo([seedCharacter(), seedObserver()])
 
   // SaveEngine — FakeClock + 즉시 backoff(형제 스위트 미러). 주기 flush가 실행되지 않아 저장 타이밍이
   // 시나리오에 개입하지 않는다.
@@ -285,10 +304,13 @@ function buildHarness(creature: CreatureInstance): AttackHarness {
   }
 
   const sessionAuth = new InMemorySessionAuthAdapter({
-    cookieToAccount: { [COOKIE]: ACCOUNT },
+    cookieToAccount: { [COOKIE]: ACCOUNT, [OBSERVER_COOKIE]: OBSERVER_ACCOUNT },
     characters: {
       [ACCOUNT]: [
-        { characterId: CHAR, name: '무한도사', class: CHAR_CLASS, race: 1, level: CHAR_LEVEL },
+        { characterId: CHAR, name: CHAR_NAME, class: CHAR_CLASS, race: 1, level: CHAR_LEVEL },
+      ],
+      [OBSERVER_ACCOUNT]: [
+        { characterId: OBSERVER, name: OBSERVER_NAME, class: CHAR_CLASS, race: 1, level: 1 },
       ],
     },
   })
@@ -369,8 +391,8 @@ describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
     return { h, url }
   }
 
-  function trackedClient(url: string): WebSocket {
-    const client = newAuthedClient(url, { cookie: COOKIE })
+  function trackedClient(url: string, cookie = COOKIE): WebSocket {
+    const client = newAuthedClient(url, { cookie })
     clients.push(client)
     return client
   }
@@ -508,6 +530,70 @@ describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
     // 라이브 방 노드에서도 제거됐다 — 프레임이 비어 있는 이유가 표시 필터가 아니라 실제 제거임을
     // 구분한다(`roomView`는 hpcur<=0도 거르므로 프레임만으로는 둘이 구별되지 않는다).
     expect(h.room.creatures).toHaveLength(0)
+  })
+
+  it('같은 방의 두 번째 소켓이 combat:observed → world:room을 받고, 공격자는 combat:observed를 받지 않는다', async () => {
+    // 관찰자 전송의 세션 조회부터 실제 소켓 전송까지를 관통한다. 핸들러 단위·통합 테스트는 sendToRoom
+    // 스파이에서 이벤트를 확인할 뿐이라 wiring의 방송기 → 세션 레지스트리 → 소켓 경로는 여기서만 닫힌다.
+    const { h, url } = await startTracked(killableCreature())
+
+    // ── 1) 공격자 진입 → 관찰자 진입. 공격자는 관찰자의 entered 통지를 먼저 받는다(명시 소비). ──
+    const attackerClient = trackedClient(url)
+    const a = await enterWorld(attackerClient, CHAR)
+    expect(a.entered).toMatchObject({ type: 'session:entered', characterId: CHAR })
+    await waitFor(() => h.room.occupants.has(CHAR))
+
+    const observerClient = trackedClient(url, OBSERVER_COOKIE)
+    const o = await enterWorld(observerClient, OBSERVER)
+    expect(o.entered).toMatchObject({ type: 'session:entered', characterId: OBSERVER })
+    expect(o.room).toMatchObject({
+      type: 'world:room',
+      roomId: ROOM_ARENA,
+      creatures: [{ instanceId: CREATURE_ID, name: CREATURE_NAME }],
+    })
+    await waitFor(() => h.room.occupants.has(OBSERVER))
+    expect(await a.reader.next()).toMatchObject({
+      type: 'world:presence',
+      subject: { characterId: OBSERVER },
+      change: { change: 'entered' },
+    })
+
+    // ── 2) 처치 타격 — id를 실어 관찰자 통지가 상관 키를 싣지 않음을 의미 있게 만든다. ──
+    attackerClient.send(
+      JSON.stringify({ type: 'combat:attack', target: CREATURE_NAME, id: 'atk-o' }),
+    )
+
+    // ── 3) 관찰자 — combat:observed가 먼저, 이어서 죽은 몬스터가 빠진 world:room이 온다(D9 순서). ──
+    const observed = await o.reader.next()
+    expect(observed).toMatchObject({
+      type: 'combat:observed',
+      attacker: { characterId: CHAR, name: CHAR_NAME },
+      targetInstanceId: CREATURE_ID,
+      targetName: CREATURE_NAME,
+      hit: true,
+      died: true,
+    })
+    // 공격자 본인 정보(top-level fumble)와 조작 상관 키는 관찰자에게 가지 않는다.
+    expect(observed).not.toHaveProperty('fumble')
+    expect(observed).not.toHaveProperty('correlationId')
+
+    const observerRoom = await o.reader.next()
+    expect(observerRoom).toMatchObject({ type: 'world:room', roomId: ROOM_ARENA })
+    expect(observerRoom.type === 'world:room' ? observerRoom.creatures : null).toEqual([])
+
+    // ── 4) 공격자 — 자기 응답 3건만 받는다. exclude가 빠지면 combat:observed가 이 사이에 끼어든다. ──
+    expect(await a.reader.next()).toMatchObject({
+      type: 'combat:attacked',
+      targetInstanceId: CREATURE_ID,
+      died: true,
+    })
+    expect(await a.reader.next()).toMatchObject({ type: 'character:stats', experience: KILL_EXP })
+    const attackerRoom = await a.reader.next()
+    expect(attackerRoom).toMatchObject({ type: 'world:room', roomId: ROOM_ARENA })
+    expect(attackerRoom.type === 'world:room' ? attackerRoom.creatures : null).toEqual([])
+
+    // 공격자 쪽 대기열이 비었음을 확인한다 — 늦게 도착하는 combat:observed가 없어야 한다.
+    await expect(a.reader.next(200)).rejects.toThrow()
   })
 
   it('`bindCombatTick` 미주입 부분 조립은 월드 틱이 돌아도 반격하지 않는다', async () => {

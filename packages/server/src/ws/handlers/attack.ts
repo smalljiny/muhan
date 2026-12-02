@@ -3,6 +3,7 @@ import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
 import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
+import type { EntryLogger } from '../../world/liveCharacterEntry.js'
 import type { ObjectTemplateIndex } from '../../items/objectTemplate.js'
 import type {
   ResolveCharacterName,
@@ -25,6 +26,8 @@ import type { DeathSeams } from '../assembleDeathSeams.js'
 import type { TickAwardCollector } from '../tickAwardCollector.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { makeErrorEvent } from '../serverEvent.js'
+import { isolateCall, safeLogError } from '../isolate.js'
+import type { SendToRoom } from '../roomBroadcast.js'
 
 /**
  * attack 핸들러 의존성 seam(전역 금지 — 인자 주입).
@@ -48,6 +51,11 @@ import { makeErrorEvent } from '../serverEvent.js'
  * seam으로, wiring의 presence 방송기·라운드 통지기와 **같은 참조**다. **throw하지 않아야 한다**(프로덕션은
  * `safeSend` 기반이라 전송 실패를 삼킨다) — 핸들러는 통지 루프를 격리하지 않으므로, throw하면 남은 기여자
  * 통지와 공격자 되쓰기가 끊긴다.
+ *
+ * `sendToRoom`은 관찰자 전송(`combat:observed`·사망 `world:room`) seam으로, wiring이 presence 방송기·라운드
+ * 통지기에 준 것과 **같은 인스턴스**다(같은 `sendToCharacter` 참조로 1회 생성). 송신기는 수신자별 실패를
+ * 삼키고 **던지지 않는다**. `logger`는 관찰자 전송 하위 단계(2a·2b)를 격리할 때 남기는 error 로거로, wiring의
+ * 묶음 logger를 그대로 받는다. 핸들러는 이를 `safeLogError`로 감싸 로깅 실패도 삼킨다.
  */
 export interface AttackHandlerDeps extends DeathSeams {
   readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
@@ -63,6 +71,8 @@ export interface AttackHandlerDeps extends DeathSeams {
   readonly markCharacterDirty: MarkCharacterDirty
   readonly openerAwards: Pick<TickAwardCollector, 'begin' | 'end' | 'current'>
   readonly sendToCharacter: (characterId: string, event: ServerEvent) => void
+  readonly sendToRoom: SendToRoom
+  readonly logger: Pick<EntryLogger, 'error'>
 }
 
 /**
@@ -102,6 +112,101 @@ type WireAttack = Extract<ServerEvent, { type: 'combat:attacked' }>['attacks'][n
 function toWireAttack(descriptor: AttackDescriptor): WireAttack {
   const { specialAttack: _specialAttack, ...wire } = descriptor
   return wire
+}
+
+/** 와이어 `combat:observed` — 스키마에서 파생한다. */
+type ObservedEvent = Extract<ServerEvent, { type: 'combat:observed' }>
+
+/** 게이트를 통과한 공격의 판정 결과(`initiateAttack` 성공 갈래). */
+type AttackOutcome = Extract<ReturnType<typeof initiateAttack>, { ok: true }>['outcome']
+
+/** 지목된 몬스터 중 와이어에 싣는 식별 필드. */
+type AttackTarget = { readonly instanceId: string; readonly name: string }
+
+/**
+ * 반환 `combat:attacked`와 관찰자 `combat:observed`가 공유하는 판정 필드(스펙 §3.3). 두 이벤트를 이 함수
+ * 하나로 지어 필드 드리프트를 구조로 막는다. 공격자 본인 정보인 top-level `fumble`은 여기 없다 — 반환
+ * 이벤트만 덧붙인다. 대상이 죽었어도 그 시점 값을 싣는다 — 조회용 키가 아니라 "방금 지목했던 그 개체"의
+ * 식별자다.
+ */
+function judgementFields(
+  creature: AttackTarget,
+  outcome: AttackOutcome,
+): Omit<ObservedEvent, 'type' | 'attacker'> {
+  return {
+    targetInstanceId: creature.instanceId,
+    targetName: creature.name,
+    hit: outcome.hit,
+    damage: outcome.damage,
+    critical: outcome.critical,
+    died: outcome.died,
+    attacks: outcome.messageInputs.attacks.map(toWireAttack),
+  }
+}
+
+/**
+ * 관찰자 통지 생성(스펙 §3.3) — 반환 `combat:attacked`와 같은 판정 필드를 싣되 공격자 본인 정보인
+ * top-level `fumble`과 correlationId는 싣지 않는다. 공격자 이름이 해석되지 않으면(`undefined`·빈 문자열)
+ * `undefined`를 돌려 통지를 생략하게 한다(presence 방송기 관례).
+ */
+function buildObservedEvent(
+  attacker: { readonly characterId: string; readonly name: string | undefined },
+  creature: AttackTarget,
+  outcome: AttackOutcome,
+): ObservedEvent | undefined {
+  if (attacker.name === undefined || attacker.name === '') return undefined
+  return {
+    type: 'combat:observed',
+    attacker: { characterId: attacker.characterId, name: attacker.name },
+    ...judgementFields(creature, outcome),
+  }
+}
+
+/**
+ * 관찰자 전송(스펙 §3.4 2단계, D5·D6·D10) — 공격자를 뺀 방 점유자에게 2a `combat:observed`를, 몬스터가
+ * 죽었으면 이어서 2b `world:room`을 보낸다. 두 하위 단계를 **각각** 격리해 2a 실패와 무관하게 2b를 실행하고,
+ * 이 함수는 어떤 경우에도 던지지 않는다 — 뒤따르는 공격자 재조회·응답이 관찰자 전송 실패에 묶이지 않는다.
+ */
+function sendToObservers(
+  deps: Pick<AttackHandlerDeps, 'sendToRoom' | 'resolveCharacterName' | 'logger'>,
+  room: RoomNode,
+  attackerId: string,
+  creature: AttackTarget,
+  outcome: AttackOutcome,
+): void {
+  const logError = safeLogError(deps.logger)
+  const exclude = new Set([attackerId])
+  const fields = { attackerId, roomId: room.roomId, targetInstanceId: creature.instanceId }
+
+  // 2a — 관찰자 통지. 공격자 이름 미해석이면 생략한다(2b·공격자 응답에는 영향 없음).
+  isolateCall(
+    logError,
+    { ...fields, step: 'observed' },
+    '관찰자 통지 전송 실패 — 2a만 건너뛴다',
+    () => {
+      const observed = buildObservedEvent(
+        { characterId: attackerId, name: deps.resolveCharacterName(attackerId) },
+        creature,
+        outcome,
+      )
+      if (observed !== undefined) deps.sendToRoom(room, observed, exclude)
+    },
+  )
+
+  // 2b — 사망 방 뷰. 사망 seam이 이미 방 creatures[]에서 제거했으므로 죽은 개체가 없다(D14).
+  if (!outcome.died) return
+  isolateCall(
+    logError,
+    { ...fields, step: 'room' },
+    '관찰자 방 뷰 전송 실패 — 2b만 건너뛴다',
+    () => {
+      deps.sendToRoom(
+        room,
+        { type: 'world:room', ...projectRoomView(room, deps.resolveCharacterName) },
+        exclude,
+      )
+    },
+  )
 }
 
 /**
@@ -165,6 +270,10 @@ function notifyContributors(
  *     `character:stats`를 1건씩 보낸다(스펙 §3.5·G5). 문서는 사망 seam이 등록한 레지스트리의 최신 문서이고,
  *     미등록 id는 건너뛴다. 처치 직후(공격자 되쓰기 앞) 보내므로 공격자 재조회 실패(internal)와 무관하다. 수령자 id는 `initiateAttack` 직전 `begin()`~`finally` `end()`로 연 오프너 범위
  *     수집기에서 `end()` 전에 복사한다. 공격자는 위 반환 이벤트로만 받는다(중복 전송 없음).
+ *   - 게이트를 통과한 공격마다(빗맞음 포함, D4) 공격자를 뺀 방 점유자에게 `sendToRoom`으로 `combat:observed`를
+ *     1건 보내고(공격자 이름 미해석이면 생략), 대상이 죽었으면 이어서 `world:room`을 보낸다(스펙 §3.4, D5·D6).
+ *     기여자 통지 뒤·공격자 재조회 앞에서 하위 단계별로 격리해 보내므로(D10) 공격자 재조회 실패(internal)와
+ *     무관하게 방은 처치 사실을 안다. 게이트 거부는 관찰자에게 아무것도 보내지 않는다.
  *   - 쿨다운·대상 미해석·사람 지목·무적 게이트 실패 → `error{rule_rejected, message}`(id 있으면 반향).
  *   - 라이브 미등록 actor·방 미해석·되쓰기 직전 재조회 실패 → `error{internal}`(연결 격리).
  */
@@ -257,6 +366,10 @@ export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
     // 아래 공격자 재조회 실패 갈래에 묶이지 않게 여기서 보낸다.
     notifyContributors(deps, awardedIds, actor.characterId)
 
+    // 관찰자 전송(스펙 §3.4 2단계) — 공격 확정·몬스터 제거 뒤, 공격자 재조회 **앞**이다(D10). 공격자 쪽
+    // 실패가 방의 상태 갱신을 막으면 죽은 몬스터 잔존 버그가 되살아난다. 이 호출은 던지지 않는다.
+    sendToObservers(deps, room, actor.characterId, creature, result.outcome)
+
     // (11) 게이트가 계산한 증분을 더한다 — 오라클도 PvP 분기에서 `interval += 3`으로 뒤에 더한다
     //      (`command5.c:201`). 증분이 0이 아닌 경로는 `checkPvpGate`(+3) 하나뿐인데 D5가 사람 대상을
     //      그 앞에서 거부하므로 이 토픽에서는 항상 0이다. 그래도 항을 남긴다 — PvP가 연결되는 시점에
@@ -278,28 +391,16 @@ export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
 
     const { outcome } = result
     const events: ServerEvent[] = [
-      {
-        type: 'combat:attacked',
-        // 대상이 죽었어도 그 시점 값을 싣는다 — 조회용 키가 아니라 "방금 지목했던 그 개체"의 식별자다.
-        targetInstanceId: creature.instanceId,
-        targetName: creature.name,
-        hit: outcome.hit,
-        damage: outcome.damage,
-        critical: outcome.critical,
-        fumble: outcome.fumble,
-        died: outcome.died,
-        attacks: outcome.messageInputs.attacks.map(toWireAttack),
-      },
+      // 판정 필드는 관찰자 통지와 같은 함수로 짓고, 공격자 본인 정보인 `fumble`만 덧붙인다.
+      { type: 'combat:attacked', ...judgementFields(creature, outcome), fumble: outcome.fumble },
       // 되쓰기 후 문서에서 변환한다 — 공격 시작 스냅샷을 쓰면 사망 보상 경험치가 한 박자 늦는다.
       characterStatsEvent(character),
     ]
     if (outcome.died) {
       // 사망 seam이 이미 방 creatures[]에서 제거한 뒤라, 이 변환에는 죽은 개체가 없다(D14).
       //
-      // ⚠ 이 방 뷰는 **공격자 소켓에만** 간다(핸들러 반환은 요청 소켓으로 나간다). 같은 방의 다른
-      // 점유자는 통지를 받지 못해 죽은 몬스터를 계속 목록에 두고 지목할 수 있다. 방 스코프 전파는
-      // 스펙 §5가 **#116**(방송 seam 연결)으로 보류한 범위다 — 이 핸들러의 누락이 아니라 아직
-      // 연결되지 않은 방송 경로다. #116이 붙는 시점에 이 이벤트 발생도 방 전파로 함께 올린다.
+      // 이 방 뷰는 공격자 소켓에만 간다(핸들러 반환은 요청 소켓으로 나간다). 같은 방 다른 점유자는
+      // 위 관찰자 전송 2b 단계에서 `sendToRoom`으로 받는다 — 공격자는 여기서만 받으므로 중복 전송이 없다.
       events.push({ type: 'world:room', ...projectRoomView(room, deps.resolveCharacterName) })
     }
     return events

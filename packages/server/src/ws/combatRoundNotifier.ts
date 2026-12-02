@@ -10,7 +10,9 @@ import { projectRoomView } from '../world/roomView.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
 import { computeRoundAudience, projectCombatRound } from './combatRoundProjection.js'
 import { sendRevivalNotice } from './revivalNotice.js'
-import { safeLogError, type PresenceBroadcaster, type SafeLogError } from './presenceBroadcaster.js'
+import { safeLogError, type SafeLogError } from './isolate.js'
+import type { PresenceBroadcaster } from './presenceBroadcaster.js'
+import type { SendToRoom } from './roomBroadcast.js'
 
 /**
  * 라운드 통지기 (스펙 §3.4) — combatTick의 `onRoundResolved` 보고서 하나를 받아 되쓰기와 전송을 한다.
@@ -25,7 +27,8 @@ import { safeLogError, type PresenceBroadcaster, type SafeLogError } from './pre
  *   1. 생존한 상태 변경자 되쓰기(전송 없음)
  *   2. 라운드 수신자 각자에게 수신자별 투영 `combat:round`
  *   3. 상태 변경자 ∪ 경험치 수령자에게 `character:stats` 1건씩(최신 라이브 문서에서 변환)
- *   4. 몬스터가 죽었으면 방 뷰 갱신 대상에게 그 방의 `world:room`(사망 seam이 이미 몬스터를 뺐다)
+ *   4. 몬스터가 죽었으면 그 방 점유자 전원에게 그 방의 `world:room`(사망 seam이 이미 몬스터를 뺐다).
+ *      수신자는 `sendToRoom` 호출 시점의 점유자 스냅샷이다 — 라운드 비참여 점유자도 받는다(#186).
  *   5. 사망자마다: 출발 방(`report.room`) ≠ 부활 방(라이브 문서 `currentRoom`)이면 출발 방 `exited` →
  *      부활 방 `entered` presence → 본인에게 부활 방 `world:room`. 같은 방이면 본인 `world:room`만.
  * 집합 계산은 `combatRoundProjection`의 순수 함수가, presence 이벤트 생성·점유자 순회는 기존
@@ -61,6 +64,8 @@ export interface CombatRoundNotifierDeps {
   readonly resolveRoomById: (roomId: number) => RoomNode | undefined
   /** 방 뷰 점유자 이름 — 공격 핸들러와 **같은 인스턴스**(liveWorldWiring 불변식 #3). */
   readonly resolveCharacterName: ResolveCharacterName
+  /** 방 송신기 — presence 방송기에 준 것과 **같은 인스턴스**(4단계 방 뷰를 방 점유자 전원에게 보낸다). */
+  readonly sendToRoom: SendToRoom
   /** 기존 presence 방송기(진입 코어·이동 seam과 같은 인스턴스). */
   readonly presence: PresenceBroadcaster
   /** 이번 tick 호출의 경험치 수령자(tick 범위 수집기의 `current`). */
@@ -125,10 +130,10 @@ function roomEvent(ctx: RoundContext, room: RoomNode): ServerEvent {
 }
 
 /**
- * (4) 몬스터가 죽었으면 그 방 뷰를 갱신 대상에게 보낸다. 뷰 생성 실패는 이 단계만 건너뛴다 — 5단계
- * 사망자 이동 알림이 반드시 실행돼야 한다.
+ * (4) 몬스터가 죽었으면 그 방 뷰를 방 점유자 전원에게 보낸다(exclude 없음). 뷰 생성 실패는 이 단계만
+ * 건너뛴다 — 5단계 사망자 이동 알림이 반드시 실행돼야 한다. 수신자별 전송 실패 격리는 방 송신기가 맡는다.
  */
-function sendRoomViews(ctx: RoundContext, room: RoomNode, recipients: ReadonlySet<string>): void {
+function sendRoomViews(ctx: RoundContext, room: RoomNode): void {
   let view: ServerEvent
   try {
     view = roomEvent(ctx, room)
@@ -139,9 +144,7 @@ function sendRoomViews(ctx: RoundContext, room: RoomNode, recipients: ReadonlySe
     )
     return
   }
-  for (const id of recipients) {
-    isolate(ctx, id, 'room', () => ctx.deps.sendToCharacter(id, view))
-  }
+  ctx.deps.sendToRoom(room, view)
 }
 
 /**
@@ -184,7 +187,7 @@ function notifyRound(ctx: RoundContext, report: CombatRoundReport): void {
   for (const id of audience.statsRecipients) {
     isolate(ctx, id, 'stats', () => sendStats(ctx, id))
   }
-  if (report.monsterDied) sendRoomViews(ctx, report.room, audience.roomViewRecipients)
+  if (report.monsterDied) sendRoomViews(ctx, report.room)
   for (const id of report.playerDeaths) {
     isolate(ctx, id, 'revival', () => revivalStep(ctx, id, report.room))
   }

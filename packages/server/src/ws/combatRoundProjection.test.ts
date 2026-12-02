@@ -317,26 +317,6 @@ describe('computeRoundAudience', () => {
     expect(audience.statsRecipients.has('c1')).toBe(false)
   })
 
-  it('몬스터가 죽지 않으면 방 뷰 갱신 대상은 비어 있다', () => {
-    const report = makeReport({ counters: [{ characterId: 'c1', outcome: makeOutcome() }] })
-
-    const audience = computeRoundAudience(report, vitalsFrom(report.statsBefore), new Set())
-
-    expect(audience.roomViewRecipients.size).toBe(0)
-  })
-
-  it('몬스터가 죽으면 방 뷰 갱신 대상은 방에 아직 있는 라운드 수신자다', () => {
-    const report = makeReport({
-      room: makeRoom(['c1', 'bystander']),
-      counters: [{ characterId: 'c1', outcome: makeOutcome() }],
-      monsterDied: true,
-    })
-
-    const audience = computeRoundAudience(report, vitalsFrom(report.statsBefore), new Set())
-
-    expect([...audience.roomViewRecipients]).toEqual(['c1'])
-  })
-
   it('입력(보고서·경험치 수령자 집합)을 변형하지 않는다', () => {
     const report = makeReport({ playerDeaths: ['t1'], monsterDied: true })
     const awarded = new Set(['x9'])

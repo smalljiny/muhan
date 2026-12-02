@@ -1,38 +1,26 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import {
-  serverEventSchema,
-  type Character,
-  type ClientCommand,
-  type CreatureInstance,
-  type ObjectInstance,
-  type ServerEvent,
-} from 'shared'
+import { serverEventSchema, type Character } from 'shared'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
-import { makeCreature, makeRoom, flagsHex } from '../../world/roomFixtures.testutil.js'
-import { makeObjectInstance, makeTemplateIndex } from '../../items/objectFixtures.testutil.js'
+import { flagsHex } from '../../world/roomFixtures.testutil.js'
+import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 import { MUNKIL } from '../../world/hexFlags.js'
-import { createLiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
-import { createRoomPlayerResolver, resolveRoomCreature } from '../../world/roomTargetResolvers.js'
-import { buildSpawnTemplateIndex, createInstanceIdAllocator } from '../../world/spawn.js'
-import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
-import { createCombatRegistry } from '../../combat/combatRegistry.js'
-import { createCreatureLedgers } from '../../combat/creatureLedgers.js'
-import {
-  assemblePlayerCombatState,
-  type CombatStateCarry,
-} from '../../combat/assemblePlayerCombatState.js'
 import { grantBlind } from '../../combat/statusEffects.js'
-import type { CombatRng } from '../../combat/dice.js'
-import { maxRollRng, minRollRng } from '../../combat/dice.testutil.js'
-import { assembleDeathSeams } from '../assembleDeathSeams.js'
+import { minRollRng } from '../../combat/dice.testutil.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { createTickAwardCollector, type TickAwardCollector } from '../tickAwardCollector.js'
-import { normalizeHandlerEvents } from '../router.js'
-import type { ActorContext } from '../actorContext.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { checkPvpGate } from '../../combat/pvp.js'
 import { initiateAttack } from '../../combat/initiateAttack.js'
-import { createAttackHandler, type AttackHandlerDeps } from './attack.js'
+import {
+  NOW,
+  attackCommand,
+  makeFragileCreature,
+  makeToughCreature,
+  run,
+  setup,
+  staticNames,
+  statsCalls,
+} from './attack.testutil.js'
 
 /**
  * combat:attack 핸들러 스펙 — 대상 지목 2단(몬스터 우선)·쿨다운 게이트·전투상태 재조립·공격 판정·
@@ -60,153 +48,6 @@ vi.mock('../../combat/initiateAttack.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../combat/initiateAttack.js')>()
   return { ...actual, initiateAttack: vi.fn(actual.initiateAttack) }
 })
-
-// ── 픽스처 ───────────────────────────────────────────────────────────────────
-
-/** 현재 틱(고정). 쿨다운 비교·flags 만료 판정 기준이 이 값이다. */
-const NOW = 100
-
-const actor: ActorContext = { accountId: 'acc-1', characterId: 'char-1' }
-
-/** 공격 명령 팩토리 — 와이어 계약 필드만 싣는다. */
-function attackCommand(
-  target: string,
-  extra: { ordinal?: number; id?: string } = {},
-): ClientCommand {
-  return { type: 'combat:attack', target, ...extra }
-}
-
-/**
- * 죽일 수 있는 몬스터 — hpmax·hpcur 1, exp 100이라 한 대 맞으면 죽고 보상이 정확히 100이다
- * (expdiv = trunc(exp * dmg / hpmax) = 100).
- */
-function makeFragileCreature(overrides: Partial<CreatureInstance> = {}): CreatureInstance {
-  return makeCreature('1:c0', '고블린', { hpmax: 1, hpcur: 1, experience: 100, ...overrides })
-}
-
-/** 잘 버티는 몬스터 — 한 대로는 죽지 않는다(비-킬 경로 기본). */
-function makeToughCreature(overrides: Partial<CreatureInstance> = {}): CreatureInstance {
-  return makeCreature('1:c0', '고블린', { hpmax: 500, hpcur: 500, experience: 100, ...overrides })
-}
-
-interface SetupOptions {
-  readonly character?: Character
-  readonly inventory?: readonly ObjectInstance[]
-  readonly others?: readonly Character[]
-  readonly creatures?: readonly CreatureInstance[]
-  readonly carry?: CombatStateCarry
-  readonly rng?: CombatRng
-  readonly roomless?: boolean
-  readonly now?: number
-  readonly openerAwards?: TickAwardCollector
-}
-
-/**
- * 핸들러 하네스 — 라이브 레지스트리·전투 레지스트리·원장·사망 seam을 실 구현으로 조립하고
- * 관측 지점(마킹·시각·방 해석·라이브 조회)만 spy로 감싼다.
- */
-function setup(options: SetupOptions = {}) {
-  const now = options.now ?? NOW
-  const nowFn = vi.fn(() => now)
-  const character = options.character ?? makeCharacter({ _id: 'char-1' })
-  const inventory = options.inventory ?? []
-
-  const liveRegistry = createLiveCharacterRegistry()
-  liveRegistry.register({ character, inventory })
-  for (const other of options.others ?? [])
-    liveRegistry.register({ character: other, inventory: [] })
-
-  const occupants = new Set<string>([
-    character._id,
-    ...(options.others ?? []).map((other) => other._id),
-  ])
-  const room = makeRoom({ roomId: 1, occupants, creatures: [...(options.creatures ?? [])] })
-
-  const combatRegistry = createCombatRegistry()
-  const ledgers = createCreatureLedgers()
-  const markCharacterDirty = vi.fn<MarkCharacterDirty>()
-  const logger = { error: vi.fn() }
-  // 오프너 범위 수집기 — wiring처럼 사망 seam 관찰자가 여기에 record한다(OQ3).
-  const openerAwards = options.openerAwards ?? createTickAwardCollector()
-  const sendToCharacter = vi.fn<(characterId: string, event: ServerEvent) => void>()
-  const seams = assembleDeathSeams({
-    liveRegistry,
-    ledgers,
-    markCharacterDirty,
-    onCreatureDeathAwards: (ids) => openerAwards.record(ids),
-    creatureDeathDeps: {
-      templates: buildSpawnTemplateIndex([]),
-      alloc: createInstanceIdAllocator(),
-    },
-    logger,
-    // 플레이어 사망 경로는 이 핸들러 테스트의 관심사가 아니다 — 부활 방 없는 스텁(조회 실패 시 로그만).
-    playerDeathDeps: {
-      resolveRoom: () => undefined,
-      combatRegistry,
-      onRoomEntered: vi.fn(),
-      onRoomLeft: vi.fn(),
-    },
-  })
-  const resolveCharacterName = (characterId: string): string | undefined =>
-    liveRegistry.get(characterId)?.character.name
-
-  const deps: AttackHandlerDeps = {
-    liveRegistry,
-    combatRegistry,
-    objectTemplates: makeTemplateIndex([]),
-    resolveRoom: vi.fn(() => (options.roomless === true ? undefined : room)),
-    resolveRoomCreature,
-    resolveRoomPlayer: createRoomPlayerResolver(resolveCharacterName),
-    resolveCharacterName,
-    now: nowFn,
-    rng: options.rng ?? maxRollRng,
-    ledgers,
-    fireCreatureDeath: seams.fireCreatureDeath,
-    firePlayerDeath: seams.firePlayerDeath,
-    markCharacterDirty,
-    openerAwards,
-    sendToCharacter,
-  }
-
-  if (options.carry !== undefined) {
-    combatRegistry.register(
-      assemblePlayerCombatState(
-        { character, inventory },
-        deps.objectTemplates,
-        composeCharacterFlags(character, now),
-        options.carry,
-      ),
-    )
-  }
-
-  // 시드 조립에서 쓴 호출은 계수에서 제외한다(명령당 1회 단언의 기준선).
-  vi.mocked(composeCharacterFlags).mockClear()
-  const liveGet = vi.spyOn(liveRegistry, 'get')
-
-  return {
-    handler: createAttackHandler(deps),
-    deps,
-    liveRegistry,
-    combatRegistry,
-    ledgers,
-    room,
-    markCharacterDirty,
-    logger,
-    liveGet,
-    now,
-    nowFn,
-    sendToCharacter,
-  }
-}
-
-/** 핸들러 반환을 라우터와 같은 규칙으로 배열 정규화한다. */
-function run(
-  handler: ReturnType<typeof createAttackHandler>,
-  command: ClientCommand,
-  who: ActorContext = actor,
-): readonly ServerEvent[] {
-  return normalizeHandlerEvents(handler(command, who))
-}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -526,7 +367,11 @@ describe('createAttackHandler — hp·mp 되쓰기', () => {
   })
 
   it('되쓰기 직전에 라이브 엔트리를 다시 읽는다 (명령당 get 2회 이상)', () => {
-    const { handler, liveGet } = setup({ creatures: [makeToughCreature()] })
+    // 독립 이름 리졸버 — 이름 조회가 get 계수에 섞이면 재조회를 지워도 2회가 채워진다.
+    const { handler, liveGet } = setup({
+      creatures: [makeToughCreature()],
+      resolveCharacterName: staticNames,
+    })
 
     run(handler, attackCommand('고블린'))
 
@@ -623,7 +468,11 @@ describe('createAttackHandler — 연결 계약', () => {
   // 되쓰기 직전 재조회가 빈손이면 조립 오류다 — 사망 seam이 엔트리를 지우는 경로가 이 토픽에 없다.
   // 이 갈래를 비워 두면 실제로 그런 연결이 생겼을 때 undefined 역참조로 터진다.
   it('되쓰기 직전 재조회가 빈손이면 error{internal}로 격리한다', () => {
-    const { handler, liveRegistry } = setup({ creatures: [makeToughCreature()] })
+    // 독립 이름 리졸버 — 관찰자 통지의 공격자 이름 조회가 두 번째 get을 먹지 않게 한다.
+    const { handler, liveRegistry } = setup({
+      creatures: [makeToughCreature()],
+      resolveCharacterName: staticNames,
+    })
     // 첫 조회(핸들러 진입)는 통과시키고 두 번째(되쓰기 직전)만 빈손으로 만든다.
     const real = liveRegistry.get.bind(liveRegistry)
     let calls = 0
@@ -670,9 +519,9 @@ describe('createAttackHandler — 오프너 처치 기여자 통지', () => {
 
     const latest = liveRegistry.get('char-2')?.character
     expect(latest?.experience).toBeGreaterThan(7)
-    // 전체 호출 목록 완전 일치 — 공격자(char-1)에게 sendToCharacter로 중복 stats가 가지 않는다
-    // (공격자는 반환 이벤트로만 받는다).
-    expect(sendToCharacter.mock.calls).toEqual([
+    // character:stats 호출 목록 완전 일치 — 공격자(char-1)에게 sendToCharacter로 중복 stats가 가지 않는다
+    // (공격자는 반환 이벤트로만 받는다). 같은 방 char-2가 받는 관찰자 이벤트는 아래 관찰자 전송 describe가 본다.
+    expect(statsCalls(sendToCharacter)).toEqual([
       ['char-2', characterStatsEvent(latest as Character)],
     ])
   })
@@ -687,7 +536,8 @@ describe('createAttackHandler — 오프너 처치 기여자 통지', () => {
     const events = run(handler, attackCommand('고블린'))
 
     expect(events[0]).toMatchObject({ type: 'combat:attacked', died: false })
-    expect(sendToCharacter).not.toHaveBeenCalled()
+    // 기여자 통지(character:stats)가 없다 — 같은 방 char-2는 관찰자 통지만 받는다.
+    expect(statsCalls(sendToCharacter)).toEqual([])
   })
 
   it('라이브 레지스트리에 없는 수령자 id는 건너뛴다', () => {
@@ -709,27 +559,34 @@ describe('createAttackHandler — 오프너 처치 기여자 통지', () => {
 
   // 기여자 통지는 공격자 되쓰기 앞에 있다 — 공격자 재조회가 빈손(internal)이어도 처치는 확정이므로 보낸다.
   it('공격자 재조회가 빈손이어도 기여자에게는 보낸다', () => {
+    // 2b 관찰자 world:room 위임이 끝난 뒤에만 공격자 조회를 빈손으로 만든다 — 호출 횟수로 겨누면 사망 seam의
+    // 보상 적립 조회까지 깨진다(공격자도 원장 기여자다).
+    let armed = false
     const { handler, ledgers, liveRegistry, liveGet, sendToCharacter } = setup({
       creatures: [makeFragileCreature({ enemies: ['char-2'] })],
       others: [contributor()],
+      resolveCharacterName: staticNames,
+      sendToRoom: (real) => (room, event, exclude) => {
+        real(room, event, exclude)
+        if (event.type === 'world:room') armed = true
+      },
     })
     ledgers.for('1:c0').set('char-2', 1)
+    const expBefore = liveRegistry.get('char-1')?.character.experience ?? 0
     liveGet.mockRestore() // setup의 관측 spy를 걷어 실 get을 잡는다(spy를 bind하면 재귀한다).
-    // 공격자(char-1)는 첫 조회(핸들러 진입)만 통과시키고 되쓰기 직전 재조회를 빈손으로 만든다.
     const real = liveRegistry.get.bind(liveRegistry)
-    let attackerCalls = 0
-    vi.spyOn(liveRegistry, 'get').mockImplementation((id) => {
-      if (id !== 'char-1') return real(id)
-      attackerCalls += 1
-      return attackerCalls === 1 ? real(id) : undefined
-    })
+    vi.spyOn(liveRegistry, 'get').mockImplementation((id) =>
+      id === 'char-1' && armed ? undefined : real(id),
+    )
 
     const events = run(handler, attackCommand('고블린'))
 
     expect(events[0]).toMatchObject({ type: 'error', code: 'internal' })
-    expect(sendToCharacter.mock.calls).toEqual([
+    expect(statsCalls(sendToCharacter)).toEqual([
       ['char-2', characterStatsEvent(real('char-2')?.character as Character)],
     ])
+    // 보상 적립 조회는 통과했다 — 사망 seam이 공격자 적립 문서를 등록했다.
+    expect(real('char-1')?.character.experience ?? 0).toBeGreaterThan(expBefore)
   })
 
   it('initiateAttack(사망 seam 포함)이 throw하면 end를 부르고 예외를 전파한다', () => {

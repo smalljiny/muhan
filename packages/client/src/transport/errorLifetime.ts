@@ -4,8 +4,9 @@
 //
 // - 두 표는 Record<ErrorCode, …>·Record<ServerEvent['type'], …>로 선언해, shared 프로토콜에 오류
 //   코드나 이벤트 타입이 추가되면 분류하지 않은 키가 컴파일 오류로 드러나게 한다(스펙 OQ3).
-// - combat:attacked는 지금 요청 소켓에만 돌아가는 본인 공격 결과라 해제 이벤트로 둔다. 다른 점유자의
-//   공격 통지(방 전파)에도 쓰이게 되면 본인 공격과 구분할 기준을 두고 이 분류를 다시 판단한다(스펙 OQ2).
+// - 본인 공격은 combat:attacked, 관찰은 combat:observed로 타입이 갈려 분류를 유지한다 — combat:attacked는
+//   요청 소켓에만 돌아가는 본인 공격 결과라 해제 이벤트이고, 같은 방 다른 플레이어의 공격 통지는
+//   combat:observed로 따로 와서 해제하지 않는다(#186 D2·D9).
 
 import type { ErrorCode, ServerEvent } from 'shared/protocol'
 
@@ -24,7 +25,8 @@ export const ERROR_LIFETIME: Readonly<Record<ErrorCode, ErrorLifetime>> = {
 }
 
 export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolean>> = {
-  // 이동 성공·방 진입.
+  // 이동 성공·방 진입. 같은 방 몬스터 사망 스냅샷(다른 플레이어의 처치·전투 tick 사망)도 같은 타입이라
+  // 출처를 가리지 않고 해제한다 — 방 상태가 새로 확정됐다는 신호로 본다(D9, docs/specs/session-entry.md).
   'world:room': true,
   // 진입 대화의 새 단계 시작(생성 진행·재연결 직후 선택 프롬프트 모두).
   'session:prompt': true,
@@ -36,7 +38,7 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'progress:trained': true,
   // 학습 성공.
   'progress:studied': true,
-  // 본인 공격 성공 — 요청 소켓에만 돌아가는 본인 공격 결과(OQ2 참조).
+  // 본인 공격 성공 — 요청 소켓에만 돌아가는 본인 공격 결과(헤더 참조).
   'combat:attacked': true,
   // 다른 플레이어가 일으키는 통지라 자신의 조작 결과가 아니다.
   'world:presence': false,
@@ -45,6 +47,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'character:stats': false,
   // 몬스터 tick이 일으키는 라운드 결과 통지다. 자신의 조작에 대한 응답이 아니다.
   'combat:round': false,
+  // 다른 플레이어의 공격 통지라 본인 조작 결과가 아니다(D9). 처치 뒤 함께 오는 world:room은 해제한다.
+  'combat:observed': false,
   // 핸드셰이크 응답이다.
   'system:hello': false,
   // 재연결·재동기 지시 통지다.

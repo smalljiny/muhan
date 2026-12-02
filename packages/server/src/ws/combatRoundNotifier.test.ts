@@ -8,6 +8,7 @@ import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import { makeCreature, makeRoom } from '../world/roomFixtures.testutil.js'
 import { createPresenceBroadcaster } from './presenceBroadcaster.js'
+import { createRoomBroadcast } from './roomBroadcast.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
 import { createCombatRoundNotifier, type CombatRoundNotifierDeps } from './combatRoundNotifier.js'
 
@@ -71,6 +72,11 @@ function setup(rooms: readonly RoomNode[]) {
   const resolveCharacterName = (id: string): string | undefined => NAMES[id]
   const roomsById = new Map(rooms.map((room) => [room.roomId, room]))
   const awarded = { ids: new Set<string>() }
+  // presence 방송기와 통지기가 같은 방 송신기 인스턴스를 공유한다(wiring과 같은 조립).
+  const sendToRoom = createRoomBroadcast({
+    sendToCharacter: (to, event) => sendToCharacter(to, event),
+    logger,
+  })
   const deps = {
     liveRegistry,
     combatRegistry,
@@ -78,10 +84,11 @@ function setup(rooms: readonly RoomNode[]) {
     sendToCharacter,
     resolveRoomById: (roomId: number) => roomsById.get(roomId),
     resolveCharacterName,
+    sendToRoom,
     presence: createPresenceBroadcaster({
       resolveCharacterName,
       resolveActorFlags: () => '',
-      sendToCharacter: (to, event) => sendToCharacter(to, event),
+      sendToRoom,
       logger,
     }),
     awardedPlayerIds: () => awarded.ids,
@@ -311,13 +318,36 @@ describe('createCombatRoundNotifier', () => {
     })
 
     it('몬스터가 죽지 않았으면 world:room을 보내지 않는다', () => {
-      const h = setup([fightRoom('t1')])
+      const room = fightRoom('t1', 'o1')
+      const h = setup([room])
       h.place('t1', { hp: 50, mp: 10 })
+      h.place('o1', { hp: 60, mp: 0 })
       h.combatRegistry.register(makeState('t1', 30, 10))
 
-      createCombatRoundNotifier(h.deps)(makeReport(fightRoom('t1')))
+      createCombatRoundNotifier(h.deps)(makeReport(room))
 
       expect(h.sent.some((s) => s.event.type === 'world:room')).toBe(false)
+      // 라운드 수신자도 상태 변경자도 아닌 같은 방 점유자는 아무것도 받지 않는다.
+      expect(h.sent.filter((s) => s.to === 'o1')).toEqual([])
+    })
+
+    it('몬스터 사망 world:room은 라운드 비참여 점유자를 포함한 방 점유자 전원에게 간다', () => {
+      const room = fightRoom('t1', 'o1')
+      const h = setup([room])
+      h.place('t1', { hp: 50, mp: 10 })
+      h.place('o1', { hp: 60, mp: 0 })
+      h.combatRegistry.register(makeState('t1', 50, 10))
+
+      createCombatRoundNotifier(h.deps)(makeReport(room, { monsterDied: true }))
+
+      const views = h.sent.filter((s) => s.event.type === 'world:room')
+      // 점유자 순서(삽입 순서) 그대로 같은 방 뷰를 받는다.
+      expect(views.map((s) => s.to)).toEqual(['t1', 'o1'])
+      for (const view of views) {
+        expect(view.event).toMatchObject({ roomId: FIGHT_ROOM, creatures: [] })
+      }
+      // 비참여 점유자는 combat:round를 받지 않는다(라운드 수신자 불변).
+      expect(h.sent.filter((s) => s.to === 'o1').map((s) => s.event.type)).toEqual(['world:room'])
     })
 
     it('몬스터 사망 world:room은 그 방의 스냅샷이며 방을 떠난 수신자는 받지 않는다', () => {

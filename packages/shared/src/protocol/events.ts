@@ -62,6 +62,20 @@ const strikeResultShape = {
 }
 
 /**
+ * 단일 타격 서술자의 와이어 형태 — combat:attacked와 combat:observed의 `attacks` 원소가 이 상수 하나를
+ * 직접 참조한다(두 variant 사이의 드리프트 방지). 필드 의미와 서버 AttackDescriptor와의 대응(D11 —
+ * specialAttack 제외 6필드)은 combat:attacked variant 주석을 따른다.
+ */
+const wireAttackSchema = z.strictObject({
+  hit: z.boolean(),
+  damage: z.int(),
+  critical: z.boolean(),
+  fumble: z.boolean(),
+  durabilityHit: z.boolean(),
+  weaponDropped: z.boolean(),
+})
+
+/**
  * server→client 이벤트 봉투 — 판별 유니온의 단일 출처.
  *
  * top-level `type` 리터럴로 이벤트를 판별한다(objectOwnerSchema 관용구와 동일). 각 variant는
@@ -114,7 +128,9 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     type: z.literal('session:resumed'),
     characterId: z.string().min(1),
   }),
-  // 방 통지 — 이동/입장 성공 시 본인에게 1회 발생하는 방 스냅샷. 방 id·이름·설명·출구 이름 목록에
+  // 방 통지 — 이동/입장 성공 시 본인에게 1회 발생하는 방 스냅샷. 몬스터가 죽으면 같은 방의 다른
+  // 점유자에게도 방 스냅샷이 간다 — 공격 명령 경로에서는 공격자를 제외하고(핸들러 반환으로 받는다),
+  // tick 경로에서는 점유자 전원에게 간다(#186 D5). 방 id·이름·설명·출구 이름 목록에
   // 더해 눈에 보이는 점유자·바닥 아이템·몬스터를 싣는다(서버 `projectRoomView`가 오라클 방 표시 규칙으로
   // 숨김 개체·비밀 출구를 이미 걸러 낸다). 스냅샷이지 실시간 델타가 아니다 — 다른 사람의 입·퇴장 델타는
   // world:presence가 담당하고, 점유자 목록은 다음 world:room 스냅샷에서 다시 수렴한다.
@@ -259,16 +275,32 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     critical: z.boolean(),
     fumble: z.boolean(),
     died: z.boolean(),
-    attacks: z.array(
-      z.strictObject({
-        hit: z.boolean(),
-        damage: z.int(),
-        critical: z.boolean(),
-        fumble: z.boolean(),
-        durabilityHit: z.boolean(),
-        weaponDropped: z.boolean(),
-      }),
-    ),
+    attacks: z.array(wireAttackSchema),
+  }),
+  // 공격 관찰자 통지 — 플레이어 공격 명령이 게이트를 통과할 때마다 **공격자를 뺀** 같은 방 점유자
+  // 전원에게 1건씩 발생시킨다. 공격자 본인은 combat:attacked(핸들러 반환)로 받으므로 타입으로 본인/
+  // 관찰을 나눈다(D2 — combat:round 선례). 클라이언트가 매번 자기 id와 비교할 필요가 없다.
+  // 빗맞음 공격도 보낸다(D4) — 포트 와이어에 "첫 교전" 판정이 없어, 매 공격을 알려 관찰자가 교전
+  // 사실을 놓치지 않게 한다. 오라클(첫 교전만 알림)과의 의도된 divergence다.
+  //
+  // 대상 식별(targetInstanceId·targetName)과 top-level 집계(hit·damage·critical·died)·attacks는
+  // combat:attacked와 같은 의미·같은 값이다. 다만 top-level fumble은 싣지 않는다 — 공격자 본인
+  // 정보라서다. 타격별 fumble은 attacks[]에 그대로 남는다(원소 스키마를 combat:attacked와 공유한다).
+  // 관찰자 문장 "무기를 떨어뜨렸습니다"는 원소의 weaponDropped가 대응한다. durabilityHit은 내구도를
+  // 1 깎는 굴림 결과일 뿐 파손 신호가 아니다 — 오라클도 이 굴림을 방에 알리지 않는다.
+  //
+  // correlationId는 싣지 않는다 — 다른 사람이 일으킨 상태 통지라 수신자의 요청과 짝지을 것이 없다.
+  // 공격자 이름은 방 뷰와 같은 이름 리졸버로 해석하며, 해석되지 않으면 서버가 이 통지를 생략한다.
+  z.strictObject({
+    type: z.literal('combat:observed'),
+    attacker: z.strictObject({ characterId: z.string().min(1), name: z.string().min(1) }),
+    targetInstanceId: z.string().min(1),
+    targetName: z.string().min(1),
+    hit: z.boolean(),
+    damage: z.int(),
+    critical: z.boolean(),
+    died: z.boolean(),
+    attacks: z.array(wireAttackSchema),
   }),
   // 몬스터 tick 라운드 결과 통지 — 몬스터가 행동한 라운드마다 라운드 수신자(표적·반격자) 각자에게
   // 1건씩 발생시킨다. correlationId는 싣지 않는다(조작 응답이 아닌 tick 통지 — 상태 이벤트).

@@ -12,7 +12,7 @@ import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacte
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { DeathSeams } from './assembleDeathSeams.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
-import { safeLogError, type SafeLogError } from './presenceBroadcaster.js'
+import { safeLogError, type SafeLogError } from './isolate.js'
 import { refreshCombatState } from './refreshCombatState.js'
 import { sendRevivalNotice, type RevivalNoticeDeps } from './revivalNotice.js'
 

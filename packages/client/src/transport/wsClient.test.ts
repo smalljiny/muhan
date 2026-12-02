@@ -631,7 +631,29 @@ describe('WsClient lastError lifetime', () => {
     change: { change: 'moved-in', announce: true },
   }
 
-  // 해제 집합에서 제외된 비오류 이벤트 7종.
+  // 공격 관찰자 통지 — 같은 방 다른 플레이어가 기본 방(makeRoom)의 들쥐(m1)를 처치했다.
+  const COMBAT_OBSERVED: Extract<ServerEvent, { type: 'combat:observed' }> = {
+    type: 'combat:observed',
+    attacker: { characterId: 'c2', name: '개발전사' },
+    targetInstanceId: 'm1',
+    targetName: '들쥐',
+    hit: true,
+    damage: 5,
+    critical: false,
+    died: true,
+    attacks: [
+      {
+        hit: true,
+        damage: 5,
+        critical: false,
+        fumble: false,
+        durabilityHit: false,
+        weaponDropped: false,
+      },
+    ],
+  }
+
+  // 해제 집합에서 제외된 비오류 이벤트 8종.
   const NON_CLEARING_EVENTS: readonly [string, ServerEvent][] = [
     ['world:presence', WORLD_PRESENCE],
     ['chat:said', { type: 'chat:said', channel: 'say', speakerCharacterId: 'c2', text: '안녕' }],
@@ -651,6 +673,7 @@ describe('WsClient lastError lifetime', () => {
     ['system:reload', { type: 'system:reload', reason: '월드 리로드' }],
     ['debug:echo:result', { type: 'debug:echo:result', text: 'pong' }],
     ['session:characterList', CHARACTER_LIST],
+    ['combat:observed', COMBAT_OBSERVED],
   ]
 
   // 연결·open을 마치고, world:room으로 방을 세운 뒤 선행 오류를 받은 하네스.
@@ -727,6 +750,21 @@ describe('WsClient lastError lifetime', () => {
       name: '개발전사',
     })
     expect(lastErrorCode(client)).toBe('rule_rejected')
+  })
+
+  // D9 — combat:observed는 배너를 지우지 않고 방 상태도 고치지 않는다(D12). 처치 뒤 같은 방
+  // world:room이 와야 배너가 지워지고 몬스터 목록이 새 스냅샷으로 바뀐다.
+  it('C8b keeps rule_rejected and creatures on combat:observed, then world:room clears and replaces', () => {
+    const h = harnessWithError('rule_rejected')
+    const creaturesBefore = h.client.getSnapshot().room?.creatures
+    expect(creaturesBefore).toHaveLength(1)
+    expectRetainedWithNormalReceive(h, COMBAT_OBSERVED, 'rule_rejected')
+    expect(h.client.getSnapshot().room?.creatures).toEqual(creaturesBefore)
+    h.last().emit(roomEvent(makeRoom({ creatures: [] })))
+    const after = h.client.getSnapshot()
+    expect(after.session.lastError).toBeNull()
+    expect(after.room?.roomId).toBe(makeRoom().roomId)
+    expect(after.room?.creatures).toEqual([])
   })
 
   it('D1 replaces a transient rule_rejected with a newer transient session_state', () => {
