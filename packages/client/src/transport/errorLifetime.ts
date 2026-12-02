@@ -25,7 +25,8 @@ export const ERROR_LIFETIME: Readonly<Record<ErrorCode, ErrorLifetime>> = {
 }
 
 export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolean>> = {
-  // 이동 성공·방 진입.
+  // 이동 성공·방 진입. 같은 방 몬스터 사망 스냅샷(다른 플레이어의 처치·전투 tick 사망)도 같은 타입이라
+  // 출처를 가리지 않고 해제한다 — 방 상태가 새로 확정됐다는 신호로 본다(D9, docs/specs/session-entry.md).
   'world:room': true,
   // 진입 대화의 새 단계 시작(생성 진행·재연결 직후 선택 프롬프트 모두).
   'session:prompt': true,
