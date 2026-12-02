@@ -190,6 +190,24 @@ describe('D7 monotonic idx + seam 기본값', () => {
   })
 })
 
+describe('침공 금화는 랜덤화하지 않는다(update.c:755·784)', () => {
+  it('InvasionDeps는 creatureRng를 받지 않고, 스폰 몬스터 금화는 템플릿 값과 같다', () => {
+    const room = makeRoom(8000)
+    const [slot] = createInvasion({
+      events: [EVENT1],
+      resolveRoom: (id) => graphOf(room).get(id),
+      templates: buildSpawnTemplateIndex([template()]),
+      alloc: createInstanceIdAllocator([room]),
+      rng: minRng,
+      // @ts-expect-error — 침공은 금화를 랜덤화하지 않는다
+      creatureRng: (base: number) => base * 2,
+    })
+    slot?.run(0)
+    expect(room.creatures).toHaveLength(3)
+    for (const c of room.creatures) expect(c.gold).toBe(20) // 템플릿 금화
+  })
+})
+
 describe('WorldClock 통합(FakeClock 기반)', () => {
   it('event1이 4000초에 실행된다', () => {
     const clock = new FakeClock()

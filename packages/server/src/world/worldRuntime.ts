@@ -54,7 +54,7 @@ export interface WorldRuntimeDeps {
   readonly events?: readonly InvasionEvent[]
   /** data/world 루트 오버라이드(테스트 격리) — templates·events 미주입 시 로드 경로에 전달. */
   readonly worldRoot?: string
-  /** carry/gold 랜덤화 seam(기본 결정적 identity) — 리스폰·random·invasion 스폰이 공유한다. */
+  /** carry/gold 랜덤화 seam(기본 결정적 identity) — 리스폰·random 스폰이 공유한다(침공은 랜덤화하지 않는다). */
   readonly creatureRng?: CreatureRng
   /**
    * random 배회 진입 확률 seam(traffic 게이트·후보 선택·그룹 크기). 미주입 시 `defaultSpawnRng`
@@ -135,7 +135,6 @@ export function createWorldRuntime(
     templates,
     alloc,
     rng: deps.invasionRng,
-    creatureRng: deps.creatureRng,
     broadcast: deps.broadcast,
   })
 

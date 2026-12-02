@@ -417,4 +417,23 @@ describe('createWorldRuntime — 확률 seam 배선', () => {
 
     expect(room.creatures.some((c) => c.templateId === 123)).toBe(true)
   })
+
+  it('금화를 바꾸는 creatureRng를 주입해도 invasion 스폰 몬스터 금화는 템플릿 값을 유지한다', () => {
+    // 오라클 update_monster/_two(update.c:755·784)는 load_crt 후 바로 add_crt_rom — 금화를 랜덤화하지 않는다.
+    const room = makeRoom({ roomId: 8000 })
+    const events: InvasionEvent[] = [
+      { id: 'e1', periodSec: 1, roomRange: { min: 8000, max: 8000 }, mobRange: { min: 123, max: 123 }, count: 1, broadcast: '침공!' },
+    ]
+    const runtime = createWorldRuntime(graphOf(room), {
+      now: () => 0,
+      templates: templates(),
+      events,
+      invasionRng: minInvasionRng,
+      creatureRng: (base) => base * 2,
+    })
+    slotNamed(runtime, 'invasion:e1').run(1)
+
+    expect(room.creatures).toHaveLength(1)
+    expect(room.creatures[0]?.gold).toBe(100) // 템플릿 금화(MNRGLD 없음·양수) 그대로
+  })
 })

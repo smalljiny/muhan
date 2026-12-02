@@ -1,7 +1,7 @@
 import { loadWorldFile } from 'shared'
 import type { RoomNode } from 'shared'
 import type { WorldTickSlot } from './worldClock.js'
-import { fromTemplate, defaultCreatureRng, type CreatureRng } from './creatureFactory.js'
+import { fromTemplate, defaultCreatureRng } from './creatureFactory.js'
 import type { SpawnTemplateIndex, InstanceIdAllocator } from './spawn.js'
 
 /**
@@ -17,6 +17,7 @@ import type { SpawnTemplateIndex, InstanceIdAllocator } from './spawn.js'
  * 프레임워크 책임) 슬롯 내부에서 gcd·재게이팅을 재구현하지 않는다. 실행 시 count회 반복하며 방/몬스터를
  * mrand로 뽑아(주입 seam) 팩토리 (b)로 인스턴스를 생성하고, 선택 방이 그래프에 없으면 스킵한다. 방송은 전역
  * 방송 실 연결(E7 미연결) 대신 주입 seam(기본 로컬 no-op)으로 넘긴다.
+ * 침공은 금화를 랜덤화하지 않는다 — 오라클 update_monster/_two는 load_crt 후 바로 add_crt_rom(update.c:755·784).
  */
 
 /** 침공 이벤트 정의(events.json 스키마). */
@@ -64,8 +65,6 @@ export interface InvasionDeps {
   readonly alloc: InstanceIdAllocator
   /** 방/몬스터 선택 mrand seam(기본 min 선택). */
   readonly rng?: InvasionRng
-  /** carry/gold 랜덤화 seam(기본 결정적 identity). */
-  readonly creatureRng?: CreatureRng
   /** 방송 seam(기본 no-op). */
   readonly broadcast?: SpawnBroadcast
 }
@@ -76,7 +75,6 @@ export interface InvasionDeps {
  */
 export function createInvasion(deps: InvasionDeps): WorldTickSlot[] {
   const rng = deps.rng ?? defaultInvasionRng
-  const creatureRng = deps.creatureRng ?? defaultCreatureRng
   const broadcast = deps.broadcast ?? defaultSpawnBroadcast
 
   return deps.events.map((event) => ({
@@ -88,7 +86,7 @@ export function createInvasion(deps: InvasionDeps): WorldTickSlot[] {
         if (room === undefined) continue // 선택 방이 그래프에 없으면 스킵
         const mob = rng(event.mobRange.min, event.mobRange.max)
         const idx = deps.alloc.next(room)
-        const creature = fromTemplate(mob, room.roomId, idx, creatureRng, deps.templates)
+        const creature = fromTemplate(mob, room.roomId, idx, defaultCreatureRng, deps.templates)
         if (creature === undefined) continue
         room.creatures.push(creature)
       }
