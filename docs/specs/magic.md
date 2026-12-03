@@ -177,7 +177,7 @@ combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 
 
 ### 오라클과 다른 구현 (as-built)
 
-- **tier5 MAGE 전용 검사 시점(D5)**: 포트는 `applyCastGate`가 마나 소비 前에 class로 막는다. 오라클은 마나 소비 → `spell_fail` → 피해량 주사위(magic1.c:1093) 뒤, 피해 적용 前(1096-1115)에 `class != MAGE && class < INVINCIBLE`이면 막는다. 결과(피해 없음·근접 진행)는 같고 마나·굴림 소비만 다르다.
+- **tier5 MAGE 전용 검사 시점(D5)**: 포트는 `applyCastGate`가 마나 소비 前에 class로 막는다. 오라클은 마나 소비 → `spell_fail` → 피해량 주사위(magic1.c:1093) 뒤, 피해 적용 前(1096-1115)에 `class != MAGE && class < INVINCIBLE`이면 막는다. 결과(피해 없음·근접 진행)는 같고 마나·굴림 소비만 다르다. → #221
 - **default 클래스 spell_fail 굴림 미소비(D6)**: chance 행이 없는 클래스는 포트가 굴림을 소비하지 않는다. 오라클은 `mrand(1,100)`을 먼저 굴린 뒤 `return 0`한다.
 - **방 상성 gated 접기**: 오라클은 방 상성 블록을 게이트 밖에 둬 아이템 경로에도 약화(-5)를 적용하나, 이 포트는 상성까지 gated로 접는다. #84엔 아이템 caster가 없어(realm=[0,0,0,0] seam) 그 edge는 관측 불가하며, 아이템-경로 상성은 #86이 실 delivery와 함께 정밀화한다.
 - **PINVIS 해제 미이식**: 오라클은 시전 시 caster PINVIS를 해제하나, #84 caster는 몬스터이고 flags가 immutable hex라 cosmetic no-op다(#85 담당).

@@ -550,7 +550,7 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 - 장비 용해(MDISIT)와 명중 후 방어구 마모 → #86(착용 슬롯·내구도 substrate 없음).
 - exp드레인의 `lower_prof`(숙련 하향) → proficiency[5] 배열(E6).
 - MDINVI 은신 플레이어 탐지 → 은신 플래그 substrate를 다루는 토픽(현재 없음).
-- tier5 class 검사 시점 재배치(D5) — 범위 밖, [magic.md](magic.md) as-built 참조.
+- tier5 class 검사 시점 재배치(D5) — 범위 밖(#221), [magic.md](magic.md) as-built 참조.
 - 플레이어 사망 페널티(exp 손실, 부활, 레벨 하락) → progression(#81) `applyPlayerDeath` 담당. 이 토픽은
   몬스터 사망 분배만 다룬다.
 - 몬스터 자체 도주(MFLEER)는 오라클에서 dead code라 이식하지 않았다.
