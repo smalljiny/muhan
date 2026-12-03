@@ -7,8 +7,18 @@ export { accountSchema, type Account } from './account.js'
 export { characterSchema, type Character } from './character.js'
 export {
   objectSchema,
+  objectSchemaV1,
+  objectSchemaV2,
+  objectPropertiesSchema,
+  containedObjectSchema,
+  objectTombstoneSchema,
   objectOwnerSchema,
+  compareIdBytes,
   type ObjectInstance,
+  type ObjectInstanceV1,
+  type OwnedObject,
+  type ContainedObject,
+  type ObjectTombstone,
   type ObjectOwner,
 } from './object.js'
 export { bankAccountSchema, MAX_BANK_GOLD, type BankAccount } from './bankAccount.js'
