@@ -116,7 +116,6 @@ function buildHarness(): PresenceHarness {
       findById: (id) => Promise.resolve(store.get(id) ?? null),
       hydrateInventory: () => Promise.resolve([]),
     },
-    objectTemplates: new Map(),
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),
     markDirty: vi.fn(),

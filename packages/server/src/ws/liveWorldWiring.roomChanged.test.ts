@@ -27,7 +27,6 @@ function makeFixture() {
       findById: () => Promise.resolve(null),
       hydrateInventory: () => Promise.resolve([]),
     },
-    objectTemplates: new Map(),
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),
     markDirty: vi.fn(),

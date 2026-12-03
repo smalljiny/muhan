@@ -85,7 +85,6 @@ function makeBundle(): BundleHarness {
       findById: vi.fn(() => Promise.resolve(null)),
       hydrateInventory: vi.fn(() => Promise.resolve([])),
     },
-    objectTemplates: new Map(),
     // 사망 seam 원재료 — 이 하네스는 소환·리스폰 경로를 검증하지 않아 빈 인덱스와 신규 발급기를 싣는다.
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),
@@ -220,7 +219,6 @@ function makeEvictHarness(): EvictHarness {
       findById: vi.fn(() => Promise.resolve(character)),
       hydrateInventory: vi.fn(() => Promise.resolve([])),
     },
-    objectTemplates: new Map(),
     // 사망 seam 원재료 — 이 하네스는 소환·리스폰 경로를 검증하지 않아 빈 인덱스와 신규 발급기를 싣는다.
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),

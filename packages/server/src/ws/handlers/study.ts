@@ -4,7 +4,6 @@ import type { ActorContext } from '../actorContext.js'
 import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { MarkObjectDeleted } from '../../save/markObjectDeleted.js'
-import type { ObjectTemplateIndex } from '../../items/objectTemplate.js'
 import { resolveCarriedObject } from '../../items/carriedTargetResolver.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { study, type StudyFailure } from '../../magic/learning.js'
@@ -16,13 +15,11 @@ import { makeErrorEvent } from '../serverEvent.js'
  *
  * `liveRegistry`는 라이브 캐릭터 단일 출처다. 핸들러가 소비하는 두 메서드 `get`·`register`만 요구한다
  * (최소 인터페이스) — `register`는 학습한 spells와 비법서를 뺀 인벤으로 엔트리를 교체하는 데 쓴다.
- * `objectTemplates`는 objnum → 템플릿 인덱스로, 소지품 이름 해석과 비법서 스탯(type·ndice·magicpower·
- * flags)의 출처다. `now`는 현재 절대 틱 seam으로, 관찰자 P-flag 합성 시점을 준다(worldClock 도메인).
+ * 소지품 이름 해석과 비법서 스탯(type·ndice·magicpower·flags)은 인벤 인스턴스 자신이 싣는다. `now`는 현재 절대 틱 seam으로, 관찰자 P-flag 합성 시점을 준다(worldClock 도메인).
  * `markCharacterDirty`·`markObjectDeleted`는 write-behind 영속화 seam으로, 성공 경로에서만 각 1회 소비한다.
  */
 export interface StudyHandlerDeps {
   readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
-  readonly objectTemplates: ObjectTemplateIndex
   readonly now: () => number
   readonly markCharacterDirty: MarkCharacterDirty
   readonly markObjectDeleted: MarkObjectDeleted
@@ -66,11 +63,10 @@ const REJECT_MESSAGES: Record<StudyFailure | 'not-found', string> = {
  * 양쪽에 넘긴다. 두 번 합성하면 두 `now()` 사이에 타이머 효과가 만료돼, 가시성 판정(PDINVI)과 실명
  * 판정(PBLIND)이 서로 다른 시점을 보게 된다.
  *
- * ## 템플릿 미해석은 internal이 아니다
- * `ObjectInstance`에 `name`·`keys`가 없어 템플릿 미해석 인스턴스는 원리적으로 이름이 없고, 질의 시점에
- * "미소지"와 구분할 수단이 없다. 리졸버가 후보에서 빼고 별도로 보고하지 않으므로(그 근거는
- * `items/carriedTargetResolver.ts` 헤더가 담당한다) 이 핸들러도 미해석을 조립 오류로 올리지 않고
- * `not-found`와 같은 거부로 응답한다.
+ * ## 판정은 인스턴스 속성을 읽는다
+ * SCROLL 게이트(type)·레벨(ndice)·주문 번호(magicpower)·flags는 `found.template`, 즉 인벤 인스턴스의
+ * 투영(`projectStats`)에서 온다. v1 문서는 저장소 읽기 경계에서 저장값 우선으로 승격되므로, 저장 type이
+ * 템플릿 type과 다르면 저장 type으로 판정한다(스펙 D9).
  *
  * ## 마킹 순서 — characters 먼저, objectDeletions 나중
  * 성공 경로는 `markCharacterDirty` → `markObjectDeleted` 순으로 마킹한다. 캐릭터 문서에 지식 비트가
@@ -137,7 +133,6 @@ export function createStudyHandler(deps: StudyHandlerDeps): CommandHandler {
     //     기본값 1로 떨어진다(와이어 스키마가 하한 1을 강제하므로 0은 도달 불가).
     const found = resolveCarriedObject(
       live.inventory,
-      deps.objectTemplates,
       command.target,
       observerFlags,
       command.ordinal,

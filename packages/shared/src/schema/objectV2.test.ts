@@ -145,10 +145,15 @@ describe('containedObjectSchema', () => {
   })
 })
 
-describe('objectSchemaV1 별칭', () => {
-  it('objectSchema는 v1과 같은 스키마다', () => {
-    expect(objectSchema).toBe(objectSchemaV1)
-    expectTypeOf<ObjectInstance>().toEqualTypeOf<ObjectInstanceV1>()
+describe('objectSchema 현행 별칭', () => {
+  it('objectSchema는 v2와 같은 스키마다', () => {
+    expect(objectSchema).toBe(objectSchemaV2)
+    expectTypeOf<ObjectInstance>().toEqualTypeOf<OwnedObject>()
+  })
+
+  it('v1 스키마는 별도로 남는다', () => {
+    expect(objectSchema).not.toBe(objectSchemaV1)
+    expectTypeOf<ObjectInstanceV1>().not.toEqualTypeOf<OwnedObject>()
   })
 })
 

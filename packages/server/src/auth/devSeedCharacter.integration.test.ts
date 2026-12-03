@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest'
 import type { Collection } from 'mongodb'
 import { buildDevSeedCharacterDoc, seedDevCharacter } from './devSeedCharacter.js'
 import { DEV_SEED_CHARACTER } from './devSeedSessionAuth.js'
 import { CharacterRepository } from '../repo/characterRepository.js'
 import { ObjectRepository } from '../repo/objectRepository.js'
 import { createMongoTestDb, type MongoTestDb } from '../repo/mongoTestDb.testutil.js'
+import { makeTemplateIndex } from '../items/objectFixtures.testutil.js'
 
 /** raw 문서 직접 주입·조회용 컬렉션 스키마 — 문자열 _id를 강제하고 임의 필드를 허용한다. */
 type RawCharacterDoc = { _id: string } & Record<string, unknown>
@@ -31,7 +32,7 @@ describe('seedDevCharacter (integration)', () => {
   beforeAll(async () => {
     harness = await createMongoTestDb('muhan_dev_seed_character_test')
     raw = harness.db.collection<RawCharacterDoc>('characters')
-    const objects = new ObjectRepository(harness.db)
+    const objects = new ObjectRepository(harness.db, makeTemplateIndex([]), { warn: vi.fn() })
     repo = new CharacterRepository(harness.db, objects)
     await objects.init()
     // name unique 인덱스를 보장해 이름 충돌(E11000) 케이스가 실제 인덱스로 검증되게 한다.

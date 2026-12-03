@@ -1,5 +1,4 @@
 import type { Character, ObjectInstance, RoomNode, ServerEvent } from 'shared'
-import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
 import {
   createLiveCharacterEntry,
   type EntryLogger,
@@ -125,14 +124,6 @@ export interface LiveWorldWiringBundle {
     hydrateInventory(id: string): Promise<ObjectInstance[]>
   }
   /**
-   * object 템플릿 인덱스(objnum → 템플릿). boot가 `loadObjectTemplates()`로 **1회** 만들어 싣는다 —
-   * objects.json은 부팅 시 고정 콘텐츠라 세션·명령마다 다시 읽을 이유가 없고, 모든 소비자가 같은
-   * 참조를 봐야 이름·스탯 해석이 갈리지 않는다(#3 단일 공유 불변식의 확장).
-   *
-   * 소비자는 인스턴스↔템플릿 결합과 인벤 스코프 이름 해석(#120)이다.
-   */
-  readonly objectTemplates: ObjectTemplateIndex
-  /**
    * 몬스터 스폰 템플릿 인덱스(몬스터 번호 → 템플릿). 사망 seam의 MSUMMO 소환·MPERMT 리스폰 타이머 리셋이
    * 소비한다(`CreatureDeathDeps.templates`).
    *
@@ -234,8 +225,8 @@ export interface LiveWorldWiring {
    */
   readonly trainDeps: TrainHandlerDeps
   /**
-   * progress:study 연결용 학습 의존(라이브 레지스트리·템플릿 인덱스·now·두 영속 마킹 seam).
-   * 신규 원재료는 `now` 하나뿐이고, 나머지는 기존 seam(레지스트리·objectTemplates·markDirty 파생)의 조합이다.
+   * progress:study 연결용 학습 의존(라이브 레지스트리·now·두 영속 마킹 seam).
+   * 신규 원재료는 `now` 하나뿐이고, 나머지는 기존 seam(레지스트리·markDirty 파생)의 조합이다.
    */
   readonly studyDeps: StudyHandlerDeps
   /**
@@ -404,7 +395,7 @@ export function createLiveWorldWiring(
       // 점유(occupants)와 레지스트리 엔트리는 `release`가 함께 지우므로 둘은 항상 같이 존재한다.
       const authoritative = bundle.liveRegistry.get(live.character._id) ?? live
       const registered = combatRegistry.get(authoritative.character._id)
-      // G3: 최초 입장일 때만 인벤 결합 실패를 경고로 남긴다(던지지 않는다). 판정은 아래 carry와 같은
+      // G3: 최초 입장일 때만 착용 slot 무효를 경고로 남긴다(던지지 않는다). 판정은 아래 carry와 같은
       // 기준(등록된 전투상태 없음)이다 — 재접속(멱등 조기 반환)은 전투상태가 남아 있어 반복하지 않고,
       // 축출·종결 뒤 새 로그인은 `release`가 전투상태를 지웠으므로 다시 남긴다. 진단 대상은 실제로
       // 등록된 기준 엔트리의 인벤토리다.
@@ -413,14 +404,11 @@ export function createLiveWorldWiring(
           bundle.logger,
           authoritative.character._id,
           authoritative.inventory,
-          bundle.objectTemplates,
         )
       }
       const carry = registered === undefined ? undefined : toCarry(registered)
       const flags = composeCharacterFlags(authoritative.character, bundle.now())
-      combatRegistry.register(
-        assemblePlayerCombatState(authoritative, bundle.objectTemplates, flags, carry),
-      )
+      combatRegistry.register(assemblePlayerCombatState(authoritative, flags, carry))
     },
     // 등록·제거를 같은 래퍼가 대칭으로 담당한다 — 제거를 lifecyclePort에만 두면 `entry.release`를
     // 포트 밖에서 부르는 호출자가 생겼을 때 전투상태가 남는다. `remove`는 미등록에 no-op이라
@@ -492,7 +480,6 @@ export function createLiveWorldWiring(
   // 두 마킹은 위에서 1회씩 만든 인스턴스를 그대로 싣는다(#3).
   const studyDeps: StudyHandlerDeps = {
     liveRegistry: bundle.liveRegistry,
-    objectTemplates: bundle.objectTemplates,
     now: bundle.now,
     markCharacterDirty,
     markObjectDeleted,
@@ -540,7 +527,6 @@ export function createLiveWorldWiring(
     ...deathSeams,
     liveRegistry: bundle.liveRegistry,
     combatRegistry,
-    objectTemplates: bundle.objectTemplates,
     resolveRoom,
     resolveRoomCreature,
     resolveRoomPlayer,
@@ -589,11 +575,10 @@ export function createLiveWorldWiring(
       resolveCharacterName,
       presence,
       awardedPlayerIds: () => awardCollector.current(),
-      // 특수공격 상태 부여 — 같은 라이브·전투 레지스트리·템플릿·시계·영속 마킹 인스턴스를 싣는다(#3).
+      // 특수공격 상태 부여 — 같은 라이브·전투 레지스트리·시계·영속 마킹 인스턴스를 싣는다(#3).
       grantStatuses: createStatusGrant({
         liveRegistry: bundle.liveRegistry,
         combatRegistry,
-        objectTemplates: bundle.objectTemplates,
         now: bundle.now,
         markCharacterDirty,
       }),
@@ -709,7 +694,6 @@ function assembleAndBindHealthPulse(bundle: LiveWorldWiringBundle, parts: Health
     liveRegistry: bundle.liveRegistry,
     combatRegistry: parts.combatRegistry,
     resolveRoomById: parts.resolveRoomById,
-    objectTemplates: bundle.objectTemplates,
     now: bundle.now,
     rng: defaultCombatRng,
     markCharacterDirty: parts.markCharacterDirty,

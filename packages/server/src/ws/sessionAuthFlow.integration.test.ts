@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest'
 import type { Db } from 'mongodb'
 import type { FastifyInstance } from 'fastify'
 import type { WebSocket } from 'ws'
@@ -20,6 +20,7 @@ import {
   waitFor,
   DEFAULT_TEST_ORIGIN,
 } from './wsTestClient.testutil.js'
+import { makeTemplateIndex } from '../items/objectFixtures.testutil.js'
 
 // Story 7 T7.3 — account-character seam 통합 테스트.
 //
@@ -85,7 +86,7 @@ describe('account-character seam 통합 (select/enter/resume)', () => {
   beforeAll(async () => {
     harness = await createMongoTestDb('muhan_session_auth_flow_test')
     db = harness.db
-    objects = new ObjectRepository(db)
+    objects = new ObjectRepository(db, makeTemplateIndex([]), { warn: vi.fn() })
     characters = new CharacterRepository(db, objects)
     accounts = new AccountRepository(db)
     await objects.init()

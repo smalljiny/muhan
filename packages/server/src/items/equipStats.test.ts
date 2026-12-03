@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import type { ObjectInstance } from 'shared'
 import { projectEquipStats, type EquippedPair } from './equipStats.js'
-import type { ObjectTemplate } from './objectTemplate.js'
 import { makeObjectInstance, makeObjectTemplate } from './objectFixtures.testutil.js'
+import { pairObject } from './objectPairing.js'
 
 /**
  * 이 파일의 인스턴스 기본값은 **착용 상태**다 — projectEquipStats가 착용품만 집계하므로
@@ -12,9 +12,9 @@ function makeInstance(overrides: Partial<ObjectInstance> = {}): ObjectInstance {
   return makeObjectInstance({ equipped: true, ...overrides })
 }
 
-/** 착용 쌍 팩토리. */
-function pair(inst: Partial<ObjectInstance>, tmpl: Partial<ObjectTemplate>): EquippedPair {
-  return { instance: makeInstance(inst), template: makeObjectTemplate(tmpl) }
+/** 착용 쌍 팩토리 — 스탯을 인스턴스에 직접 싣고 프로덕션 결합(`pairObject`)으로 쌍을 만든다. */
+function pair(inst: Partial<ObjectInstance>, stats: Partial<ObjectInstance>): EquippedPair {
+  return pairObject(makeInstance({ ...stats, ...inst }))
 }
 
 describe('projectEquipStats', () => {

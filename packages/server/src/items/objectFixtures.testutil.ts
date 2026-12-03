@@ -5,7 +5,7 @@ import type { ObjectTemplate, ObjectTemplateIndex } from './objectTemplate.js'
 /**
  * 아이템 인스턴스·템플릿 테스트 픽스처의 단일 출처.
  *
- * 인스턴스(9필드)·템플릿(18필드) 팩토리가 items·ws/handlers 테스트에 5벌로 복제돼 있던 것을 모았다.
+ * 인스턴스·템플릿 팩토리가 items·ws/handlers 테스트에 5벌로 복제돼 있던 것을 모았다.
  * 복제 비용은 실제로 발생했다 — `ObjectTemplate.keys` 한 필드를 추가할 때 무관한 테스트 파일까지
  * 편집해야 했다. `world/roomFixtures.testutil.ts`·`progression/train.testutil.ts`와 같은 관례다.
  *
@@ -17,18 +17,39 @@ import type { ObjectTemplate, ObjectTemplateIndex } from './objectTemplate.js'
  * 잘못 세도 테스트가 통과한다(roomFixtures.testutil.ts의 같은 판단).
  */
 
-/** 테스트용 ObjectInstance 팩토리 — objectSchema shape를 정확히 만족한다. */
+/**
+ * 테스트용 ObjectInstance(v2 자기기술 문서) 팩토리 — objectSchema(v2) shape를 정확히 만족한다.
+ *
+ * 이름·별칭·스탯 기본값은 `makeObjectTemplate` 기본값과 같다 — 인스턴스가 곧 스탯 출처다.
+ */
 export function makeObjectInstance(overrides: Partial<ObjectInstance> = {}): ObjectInstance {
   return {
     _id: 'obj-1',
     objnum: 100,
-    type: 5,
     owner: { type: 'character', id: 'char-1' },
     slot: null,
     equipped: false,
+    name: 'test-item',
+    description: '',
+    keys: [],
+    type: 5,
     value: 50,
+    weight: 10,
+    adjustment: 0,
+    shotsmax: 0,
     shotscur: 0,
-    schemaVersion: 1,
+    ndice: 0,
+    sdice: 0,
+    pdice: 0,
+    armor: 0,
+    wearflag: 0,
+    magicpower: 0,
+    magicrealm: 0,
+    special: 0,
+    questnum: 0,
+    flags: NO_FLAGS,
+    contains: [],
+    schemaVersion: 2,
     ...overrides,
   }
 }

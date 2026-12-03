@@ -5,7 +5,6 @@ import type { CombatRegistry } from '../combat/combatRegistry.js'
 import type { CombatRng } from '../combat/dice.js'
 import { resolveHealthPulse } from '../combat/healthPulse.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
-import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
 import type { HealthPulseHandler } from '../world/healthPulseBinding.js'
 import type { EntryLogger } from '../world/liveCharacterEntry.js'
 import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
@@ -69,8 +68,6 @@ export interface HealthPulseWiringDeps {
   readonly combatRegistry: Pick<CombatRegistry, 'get' | 'register'>
   /** 방 번호 → 라이브 방 노드(pulse 시점 방 해석). */
   readonly resolveRoomById: (roomId: number) => RoomNode | undefined
-  /** 재조립(`refreshCombatState`)의 장비 템플릿 해석. */
-  readonly objectTemplates: ObjectTemplateIndex
   readonly now: () => number
   readonly rng: CombatRng
   readonly markCharacterDirty: MarkCharacterDirty

@@ -68,14 +68,13 @@ function setup(character: Character = makeCharacter({ _id: T }), withState = tru
   liveRegistry.register(live)
   if (withState) {
     combatRegistry.register({
-      ...assemblePlayerCombatState(live, new Map(), NO_FLAGS),
+      ...assemblePlayerCombatState(live, NO_FLAGS),
       ...CARRY,
     })
   }
   const deps = {
     liveRegistry,
     combatRegistry,
-    objectTemplates: new Map(),
     now: () => NOW,
     markCharacterDirty: vi.fn(),
   } satisfies StatusGrantDeps

@@ -49,7 +49,6 @@ import { makeCharacter as makeCharacterFixture } from '../world/characterFixture
 import { MSUMMO } from '../world/hexFlags.js'
 import type { SpawnTemplate, SpawnTemplateIndex } from '../world/spawn.js'
 import { createInstanceIdAllocator } from '../world/spawn.js'
-import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
 import { assemblePlayerCombatState } from '../combat/assemblePlayerCombatState.js'
 import { accumulateDamage } from '../combat/enmity.js'
 import { defaultCombatRng } from '../combat/dice.js'
@@ -118,7 +117,6 @@ type Harness = {
   liveRegistry: ReturnType<typeof createLiveCharacterRegistry>
   markDirty: ReturnType<typeof vi.fn>
   onRoomLeft: ReturnType<typeof vi.fn>
-  objectTemplates: ObjectTemplateIndex
   spawnTemplates: Map<number, SpawnTemplate>
 }
 
@@ -130,7 +128,6 @@ function makeBundle(
   const liveRegistry = createLiveCharacterRegistry()
   const markDirty = vi.fn()
   const onRoomLeft = vi.fn()
-  const objectTemplates: ObjectTemplateIndex = new Map()
   const spawnTemplates = new Map<number, SpawnTemplate>()
 
   const bundle: LiveWorldWiringBundle = {
@@ -140,7 +137,6 @@ function makeBundle(
       findById: vi.fn(() => Promise.resolve(character)),
       hydrateInventory: vi.fn(() => Promise.resolve([])),
     },
-    objectTemplates,
     spawnTemplates,
     alloc: createInstanceIdAllocator(worldGraph.values()),
     markDirty,
@@ -158,7 +154,6 @@ function makeBundle(
     liveRegistry,
     markDirty,
     onRoomLeft,
-    objectTemplates,
     spawnTemplates,
   }
 }
@@ -183,7 +178,6 @@ describe('createLiveWorldWiring — 전투상태 세션 수명 연결', () => {
     // 캐릭터 파생 확인 — level은 문서 값 그대로, armor/thaco는 조립기가 캐릭터에서 파생한 값이다.
     const reference = assemblePlayerCombatState(
       { character, inventory: [] },
-      h.objectTemplates,
       composeCharacterFlags(character, NOW_TICK),
     )
     expect(state?.level).toBe(character.level)
@@ -370,7 +364,6 @@ describe('createLiveWorldWiring — attackDeps 파생', () => {
 
     expect(wiring.attackDeps.liveRegistry).toBe(h.liveRegistry)
     expect(wiring.attackDeps.combatRegistry).toBe(wiring.combatRegistry)
-    expect(wiring.attackDeps.objectTemplates).toBe(h.objectTemplates)
     expect(wiring.attackDeps.resolveRoom).toBe(wiring.resolveRoom)
     expect(wiring.attackDeps.resolveRoomCreature).toBe(wiring.resolveRoomCreature)
     expect(wiring.attackDeps.resolveRoomPlayer).toBe(wiring.resolveRoomPlayer)

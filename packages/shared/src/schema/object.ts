@@ -39,12 +39,6 @@ export const objectSchemaV1 = z.strictObject({
 })
 
 /**
- * 현행 저장 스키마 별칭. 이 단계에서는 v1을 가리키고, 저장소 읽기 경계의 승격이 들어오면
- * (Story 6) v2로 전환한다.
- */
-export const objectSchema = objectSchemaV1
-
-/**
  * 오라클 `struct object`의 게임 속성 전부(use_output 제외) — `ObjectProperties`와 같은 형태.
  * `flags`는 변환기 출력과 같은 8바이트 소문자 hex 문자열이다.
  */
@@ -92,6 +86,12 @@ export const objectSchemaV2 = objectPropertiesSchema.extend({
   contains: z.array(containedObjectSchema),
 })
 
+/**
+ * 현행 저장 스키마 별칭 — 자기기술 v2. v1 문서는 저장소 읽기 경계(`ObjectRepository`)에서
+ * 템플릿으로 승격되어 이 형태로만 라이브 상태에 들어온다.
+ */
+export const objectSchema = objectSchemaV2
+
 /** objects 저장 라우트의 삭제 표현 — 문서가 없어도 성공하는 멱등 삭제. */
 export const objectTombstoneSchema = z.strictObject({
   _id: objectIdSchema,
@@ -121,7 +121,7 @@ export function compareIdBytes(a: string, b: string): number {
 
 export type ObjectOwner = z.infer<typeof objectOwnerSchema>
 export type ObjectInstanceV1 = z.infer<typeof objectSchemaV1>
-// Story 6에서 v2(OwnedObject)로 전환한다.
-export type ObjectInstance = ObjectInstanceV1
 export type OwnedObject = z.infer<typeof objectSchemaV2>
+/** 현행 아이템 인스턴스 타입 — v2 소유 문서(`OwnedObject`)와 같다. */
+export type ObjectInstance = OwnedObject
 export type ObjectTombstone = z.infer<typeof objectTombstoneSchema>

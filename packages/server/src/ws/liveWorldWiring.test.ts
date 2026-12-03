@@ -13,7 +13,6 @@ import {
 } from '../world/roomFixtures.testutil.js'
 import { MINVIS, PDINVI } from '../world/hexFlags.js'
 import { OBJECT_DELETIONS_COLLECTION } from '../save/markObjectDeleted.js'
-import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
 import { resolveRoomCreature } from '../world/roomTargetResolvers.js'
 import { createConnectionContext, type ConnectionContext } from './connection.js'
 import { createSessionRegistry } from './sessionRegistry.js'
@@ -89,7 +88,6 @@ type BundleHarness = {
   findById: ReturnType<typeof vi.fn>
   peekPending: ReturnType<typeof vi.fn>
   now: ReturnType<typeof vi.fn>
-  objectTemplates: ObjectTemplateIndex
 }
 
 function makeBundle(worldGraph: Map<number, RoomNode>, character?: Character): BundleHarness {
@@ -103,13 +101,11 @@ function makeBundle(worldGraph: Map<number, RoomNode>, character?: Character): B
   const peekPending = vi.fn((_collection: string, _id: string): unknown => undefined)
   const hydrateInventory = vi.fn((_id: string) => Promise.resolve([]))
   const now = vi.fn(() => NOW_TICK)
-  const objectTemplates: ObjectTemplateIndex = new Map()
 
   const bundle: LiveWorldWiringBundle = {
     worldGraph,
     liveRegistry,
     characterRepo: { findById, hydrateInventory },
-    objectTemplates,
     // 사망 seam 원재료 — 이 하네스는 소환·리스폰 경로를 검증하지 않아 빈 인덱스와 신규 발급기를 싣는다.
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),
@@ -133,7 +129,6 @@ function makeBundle(worldGraph: Map<number, RoomNode>, character?: Character): B
     findById,
     peekPending,
     now,
-    objectTemplates,
   }
 }
 
@@ -430,14 +425,19 @@ describe('createLiveWorldWiring (순수 팩토리)', () => {
     expect(wiring.trainDeps.resolveRoom).toBe(wiring.resolveRoom)
   })
 
-  it('studyDeps는 묶음 원재료(liveRegistry·objectTemplates·now)와 공유 markCharacterDirty로 파생된다', () => {
+  it('studyDeps는 묶음 원재료(liveRegistry·now)와 공유 markCharacterDirty로 파생된다', () => {
     const h = makeBundle(new Map<number, RoomNode>([[7, makeRoom(7)]]))
 
     const wiring = createLiveWorldWiring(h.bundle)
 
     expect(wiring.studyDeps.liveRegistry).toBe(h.liveRegistry)
-    // 템플릿 인덱스는 부팅 시 1회 로드된 기준을 그대로 실어야 한다(재구축 금지 — #3의 확장).
-    expect(wiring.studyDeps.objectTemplates).toBe(h.objectTemplates)
+    // 템플릿 인덱스 의존은 없다 — 학습 판정은 인벤 인스턴스 속성을 읽는다(의존 키 전수 고정).
+    expect(Object.keys(wiring.studyDeps).sort()).toEqual([
+      'liveRegistry',
+      'markCharacterDirty',
+      'markObjectDeleted',
+      'now',
+    ])
     // characters 스냅샷 헬퍼는 moveDeps·trainDeps와 **같은 인스턴스**다(계약 단일화).
     expect(wiring.studyDeps.markCharacterDirty).toBe(wiring.markCharacterDirty)
     // now는 묶음이 준 tick seam을 그대로 위임한다(별도 시계를 만들면 훅 now와 도메인이 갈린다).

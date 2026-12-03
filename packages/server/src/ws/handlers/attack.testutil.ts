@@ -8,7 +8,6 @@ import type {
 } from 'shared'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { makeCreature, makeRoom } from '../../world/roomFixtures.testutil.js'
-import { makeTemplateIndex } from '../../items/objectFixtures.testutil.js'
 import {
   createLiveCharacterRegistry,
   type LiveCharacterRegistry,
@@ -165,7 +164,6 @@ export function setup(options: SetupOptions = {}): AttackHarness {
   const deps: AttackHandlerDeps = {
     liveRegistry,
     combatRegistry,
-    objectTemplates: makeTemplateIndex([]),
     resolveRoom: vi.fn(() => (options.roomless === true ? undefined : room)),
     resolveRoomCreature,
     resolveRoomPlayer: createRoomPlayerResolver(resolveCharacterName),
@@ -186,7 +184,6 @@ export function setup(options: SetupOptions = {}): AttackHarness {
     combatRegistry.register(
       assemblePlayerCombatState(
         { character, inventory },
-        deps.objectTemplates,
         composeCharacterFlags(character, now),
         options.carry,
       ),

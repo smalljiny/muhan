@@ -13,6 +13,7 @@ import { BankRepository } from '../repo/bankRepository.js'
 import { WorldRepository } from '../repo/worldRepository.js'
 import { ObjectRepository } from '../repo/objectRepository.js'
 import { createMongoTestDb, type MongoTestDb } from '../repo/mongoTestDb.testutil.js'
+import { makeTemplateIndex } from '../items/objectFixtures.testutil.js'
 
 /** backoff을 즉시 resolve하는 주입 sleep(비결정적 타이밍 제거). */
 const immediate = (): Promise<void> => Promise.resolve()
@@ -94,7 +95,7 @@ describe('AsyncWriteQueue (integration)', () => {
   beforeAll(async () => {
     harness = await createMongoTestDb('muhan_async_write_queue_test')
     db = harness.db
-    const objects = new ObjectRepository(db)
+    const objects = new ObjectRepository(db, makeTemplateIndex([]), { warn: vi.fn() })
     charRepo = new CharacterRepository(db, objects)
     bankRepo = new BankRepository(db, objects)
     worldRepo = new WorldRepository(db)

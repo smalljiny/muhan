@@ -12,6 +12,7 @@ import { createMarkCharacterDirty } from '../world/markCharacterDirty.js'
 import { createMarkObjectDeleted } from './markObjectDeleted.js'
 import { FakeClock } from '../util/clock.testutil.js'
 import type { AsyncWriteQueueOptions } from './asyncWriteQueue.js'
+import { makeObjectInstance, makeTemplateIndex } from '../items/objectFixtures.testutil.js'
 
 /** 즉시 resolve backoff sleep. */
 const immediate = (): Promise<void> => Promise.resolve()
@@ -53,18 +54,7 @@ function makeBank(overrides: Partial<BankAccount> = {}): BankAccount {
 }
 
 function makeObject(overrides: Partial<ObjectInstance> = {}): ObjectInstance {
-  return {
-    _id: 'obj-1',
-    objnum: 1,
-    type: 1,
-    owner: { type: 'character', id: 'char-1' },
-    slot: null,
-    equipped: false,
-    value: 10,
-    shotscur: 0,
-    schemaVersion: 1,
-    ...overrides,
-  }
+  return makeObjectInstance({ objnum: 1, type: 1, value: 10, ...overrides })
 }
 
 function makeRoomState(overrides: Partial<RoomState> = {}): RoomState {
@@ -103,7 +93,7 @@ describe('SaveEngine (integration)', () => {
   beforeAll(async () => {
     harness = await createMongoTestDb('muhan_save_engine_test')
     db = harness.db
-    const objects = new ObjectRepository(db)
+    const objects = new ObjectRepository(db, makeTemplateIndex([]), { warn: vi.fn() })
     objectRepo = objects
     charRepo = new CharacterRepository(db, objects)
     bankRepo = new BankRepository(db, objects)

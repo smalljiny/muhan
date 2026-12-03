@@ -231,7 +231,6 @@ function buildHarness(): LiveWorldHarness {
     // 이 하네스의 다른 의존과 같이 합성으로 둔다 — 아직 소비자가 없고, 이 파일은 bundle 리터럴을
     // 자체 구성하므로 boot가 무엇을 실었는지는 여기서 검출되지 않는다. 필수 필드 type-check는
     // 필드 존재만 증명하고 값의 정합성은 증명하지 못한다 — 실 검출자는 기준 인덱스를 싣는 study e2e다.
-    objectTemplates: new Map(),
     // 사망 seam 원재료 — 이 하네스는 소환·리스폰 경로를 검증하지 않아 빈 인덱스와 신규 발급기를 싣는다.
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),

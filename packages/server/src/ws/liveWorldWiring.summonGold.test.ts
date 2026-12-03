@@ -70,7 +70,6 @@ function makeFixture(overrides: Partial<LiveWorldWiringBundle> = {}): Fixture {
       findById: () => Promise.resolve(null),
       hydrateInventory: () => Promise.resolve([]),
     },
-    objectTemplates: new Map(),
     spawnTemplates: makeSummonTemplates(),
     alloc: createInstanceIdAllocator([room]),
     markDirty: vi.fn(),

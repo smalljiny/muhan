@@ -17,6 +17,7 @@ import { createLiveWorldWiring, type LiveWorldWiringBundle } from './liveWorldWi
 import { createCommandRegistry, dispatch } from './router.js'
 import { createNoopChannelAdapter } from './noopChannelAdapter.js'
 import { createPermissivePermissionAdapter } from './permissivePermissionAdapter.js'
+import { makeTemplateIndex } from '../items/objectFixtures.testutil.js'
 
 /**
  * 금화 줍기 저장 통합 테스트(#196 Story 10, spec G6 (b)) — 처치 금화를 `item:get`으로 주운 뒤 기존 write-behind
@@ -45,7 +46,7 @@ describe('금화 줍기 → write-behind 저장 (integration)', () => {
   beforeAll(async () => {
     harness = await createMongoTestDb('muhan_get_live_world_save_test')
     db = harness.db
-    objectRepo = new ObjectRepository(db)
+    objectRepo = new ObjectRepository(db, makeTemplateIndex([]), { warn: vi.fn() })
     charRepo = new CharacterRepository(db, objectRepo)
     bankRepo = new BankRepository(db, objectRepo)
     worldRepo = new WorldRepository(db)
@@ -93,7 +94,6 @@ describe('금화 줍기 → write-behind 저장 (integration)', () => {
       worldGraph,
       liveRegistry: createLiveCharacterRegistry(),
       characterRepo: charRepo,
-      objectTemplates: new Map(),
       spawnTemplates: worldRuntime.templates,
       alloc: worldRuntime.alloc,
       markDirty: (collection, id, snapshot) => saveEngine.markDirty(collection, id, snapshot),

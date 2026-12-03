@@ -167,7 +167,7 @@ function seedObserver(): Character {
  * 인벤을 비워 맨손으로 둔다(크리·불발·내구도 굴림이 전부 `weapon !== null` 게이트 뒤에 있다).
  */
 function seedCombatState(): PlayerCombatState {
-  return assemblePlayerCombatState({ character: seedCharacter(), inventory: [] }, new Map(), '')
+  return assemblePlayerCombatState({ character: seedCharacter(), inventory: [] }, '')
 }
 
 /**
@@ -254,8 +254,7 @@ interface AttackHarness {
  *  2. `WorldClock`을 `FakeClock` 기반으로 실행해 슬롯을 수동 진행시킨다. `now`도 boot와 같이
  *     `() => worldClock.currentTick()`이라 공격 쿨다운·틱·P-flag 만료가 **한 시각 도메인**을 공유한다.
  *
- * `objectTemplates`는 빈 인덱스다 — 시드 인벤이 비어 있어 페어링 대상이 없고(맨손 전제), 기준 인덱스가
- * 실제로 소비되는지는 `studyLiveWorld.e2e.test.ts`가 자기 흐름에서 검출한다(중복 관측 회피).
+ * 시드 인벤이 비어 있어 페어링 대상이 없다(맨손 전제).
  *
  * bank/world/objects repo는 이 흐름에서 미사용이라 최소 stub을 캐스트로 채운다(형제 스위트 관례 미러).
  */
@@ -302,7 +301,6 @@ function buildHarness(creature: CreatureInstance): AttackHarness {
       findById: (id) => characterRepo.findById(id),
       hydrateInventory: (id) => characterRepo.hydrateInventory(id),
     },
-    objectTemplates: new Map(),
     spawnTemplates: worldRuntime.templates,
     alloc: worldRuntime.alloc,
     markDirty: (collection, id, snapshot) => saveEngine.markDirty(collection, id, snapshot),

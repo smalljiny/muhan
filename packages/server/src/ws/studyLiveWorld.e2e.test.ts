@@ -28,6 +28,7 @@ import type { CharacterRepository } from '../repo/characterRepository.js'
 import type { BankRepository } from '../repo/bankRepository.js'
 import type { WorldRepository } from '../repo/worldRepository.js'
 import type { ObjectRepository } from '../repo/objectRepository.js'
+import { promoteV1 } from '../repo/objectPromotion.js'
 import type { LiveWorldWiringBundle } from './liveWorldWiring.js'
 import { createInstanceIdAllocator } from '../world/spawn.js'
 import {
@@ -45,15 +46,13 @@ import {
 // 계층별 단위 테스트(Story 1~7)는 각 seam을 고정했지만 그 사이의 연결이 실제로 이어졌는지는 증명하지
 // 못한다 — 이 파일이 실 TCP 소켓 1개로 그 연결을 관통시킨다.
 //
-// ## 형제 스위트와의 결정적 차이 — 기준 템플릿 인덱스를 싣는다
-// `liveWorld.e2e.test.ts`는 `objectTemplates: new Map()`(합성 빈 인덱스)을 싣기 때문에 기준 데이터가
-// 실제로 연마 가능한지를 검출하지 못한다. 이 스위트는 `loadObjectTemplates()`로 `data/world/objects.json`
-// 기준 709엔트리를 그대로 실어, 시드한 비법서가 **실 콘텐츠**로 해석되고 게이트를 통과하는 것까지
-// 관통시킨다.
+// ## 형제 스위트와의 결정적 차이 — 기준 콘텐츠로 시드한다
+// 이 스위트는 `loadObjectTemplates()`로 `data/world/objects.json` 기준 엔트리를 읽어, 시드 비법서를
+// v1 문서 승격(`promoteV1` — 저장소 읽기 경계와 같은 함수)으로 만든다. 그래서 시드 인스턴스가 **실 콘텐츠**
+// 속성(이름·type·ndice·magicpower·flags)을 싣고 게이트를 통과하는 것까지 관통시킨다.
 //
-// ⚠ 닫히는 것은 그 하나뿐이다. **boot(`index.ts`)의 묶음 조립은 여전히 미검증**이다 — 이 파일도
-// `LiveWorldWiringBundle` 리터럴을 자체 구성하므로, boot가 `objectTemplates`에 무엇을 싣는지는 여기서
-// 검출되지 않는다(`index.ts`는 커버리지 제외 연결 코드라 설계상 그렇다).
+// ⚠ 이 파일의 objects repo는 fake라 실제 저장소 읽기 경계(승격·`_id` 바이트 순 정렬)는 거치지 않는다.
+// 그 경계는 `repo/objectRepository.test.ts`가 Mongo로 고정한다.
 //
 // ## 두 번째 책임 — release 후 재접속의 소켓판(#124)
 // 마지막 케이스는 학습 흐름이 아니라 **재접속 overlay 경로**를 관통시킨다. 그 경로의 규칙 층은
@@ -153,30 +152,37 @@ function makeCharacter(): Character {
 }
 
 /**
- * 시드 비법서 인스턴스 — `objectSchema.parse`를 통과시켜 만든다.
+ * 시드 비법서 인스턴스 — v1 문서를 기준 템플릿으로 승격한 뒤 `objectSchema.parse`를 통과시켜 만든다.
  *
  * 리터럴을 그대로 쓰지 않는 이유는 형태 계약을 **런타임에** 강제하기 위해서다. 이 스위트의 fake repo는
- * 인스턴스를 검증 없이 돌려주므로(실 `ObjectRepository.findByOwner`는 `objectSchema.parse`한다), 파싱을
- * 끼우지 않으면 스키마가 거부할 시드로도 시나리오가 통과해 연결 검출력이 떨어진다.
+ * 인스턴스를 검증 없이 돌려주므로(실 `ObjectRepository.findByOwner`는 검증·승격한다), 파싱을
+ * 끼우지 않으면 스키마가 거부할 시드로도 시나리오가 통과해 연결 검출력이 떨어진다. 템플릿이 없으면
+ * 승격 결과가 `undefined`라 parse가 던진다.
+ *
+ * 저장 type은 템플릿과 같은 SCROLL이다 — 승격은 저장값 우선이라 study()의 ② SCROLL 게이트가 읽는
+ * `found.template.type`은 이 값이다(스펙 D9).
  */
 function makeBookInstance(
   objnum: number,
   instanceId: string,
   template: ObjectTemplate | undefined,
 ): ObjectInstance {
-  return objectSchema.parse({
-    _id: instanceId,
-    objnum,
-    // ⚠ 인스턴스의 type은 스키마 필수 필드를 채울 뿐이다 — study()의 ② SCROLL 게이트가 읽는 것은
-    //   `found.template.type`(기준 인덱스)이지 이 값이 아니다. 여기를 바꿔도 게이트는 흔들리지 않는다.
-    type: SCROLL,
-    owner: { type: 'character', id: CHAR },
-    slot: null,
-    equipped: false,
-    value: template?.value ?? 0,
-    shotscur: 1,
-    schemaVersion: 1,
-  })
+  return objectSchema.parse(
+    promoteV1(
+      {
+        _id: instanceId,
+        objnum,
+        type: SCROLL,
+        owner: { type: 'character', id: CHAR },
+        slot: null,
+        equipped: false,
+        value: template?.value ?? 0,
+        shotscur: 1,
+        schemaVersion: 1,
+      },
+      OBJECT_TEMPLATES,
+    ),
+  )
 }
 
 /** 기본 시드 인벤 — 비법서 1권. 재접속 회귀 케이스만 두 번째 권을 얹어 호출한다. */
@@ -254,7 +260,7 @@ interface StudyHarness {
  * 라이브 월드 묶음을 실 SaveEngine에 연결한 app을 만든다.
  *
  * 형제 스위트와 두 곳이 다르다:
- *  1. `objectTemplates`가 기준 인덱스다(합성 빈 Map이 아니다) — 이 파일의 존재 이유(위 헤더 참조).
+ *  1. 시드 비법서가 기준 콘텐츠의 승격 결과다(합성 픽스처가 아니다) — 이 파일의 존재 이유(위 헤더 참조).
  *  2. objects repo가 빈 stub이 아니라 `deleteById`를 관측하는 fake다 — 학습이 유발하는 두 번째 write가
  *     실제로 repo까지 도달하는지, 그리고 어느 순서로 도달하는지를 여기서만 볼 수 있다.
  *
@@ -296,8 +302,6 @@ function buildHarness(inventory: readonly ObjectInstance[] = defaultInventory())
       findById: (id) => characterRepo.findById(id),
       hydrateInventory: (id) => characterRepo.hydrateInventory(id),
     },
-    // 기준 인덱스 — boot(`index.ts`)가 싣는 것과 같은 `loadObjectTemplates()` 산출물이다.
-    objectTemplates: OBJECT_TEMPLATES,
     // 사망 seam 원재료 — 이 하네스는 소환·리스폰 경로를 검증하지 않아 빈 인덱스와 신규 발급기를 싣는다.
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),

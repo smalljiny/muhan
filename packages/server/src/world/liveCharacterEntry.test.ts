@@ -7,6 +7,7 @@ import {
   DEFAULT_START_ROOM,
   type LiveCharacterEntryDeps,
 } from './liveCharacterEntry.js'
+import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
 
 /**
  * liveCharacterEntry — hydrate(로드) / place(방 배치) / release(퇴장) 코어.
@@ -39,17 +40,7 @@ function makeCharacter(id: string, currentRoom = 1): Character {
 
 /** 테스트용 유효 ObjectInstance 팩토리 — objectSchema shape를 정확히 만족한다. */
 function makeObject(id: string): ObjectInstance {
-  return {
-    _id: id,
-    objnum: 100,
-    type: 3,
-    owner: { type: 'character', id: 'char-1' },
-    slot: null,
-    equipped: false,
-    value: 50,
-    shotscur: 0,
-    schemaVersion: 1,
-  }
+  return makeObjectInstance({ _id: id, type: 3 })
 }
 
 function makeRoom(roomId: number): RoomNode {

@@ -253,7 +253,6 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
       findById: (id) => Promise.resolve(seeds.get(id) ?? null),
       hydrateInventory: () => Promise.resolve([]),
     },
-    objectTemplates: new Map(),
     spawnTemplates: worldRuntime.templates,
     alloc: worldRuntime.alloc,
     markDirty,

@@ -1,10 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { ObjectInstance } from 'shared'
-import {
-  makeObjectInstance,
-  makeObjectTemplate,
-  makeTemplateIndex,
-} from '../items/objectFixtures.testutil.js'
+import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
 import {
   logInventoryIntegrity,
   MAX_LOGGED_ITEMS,
@@ -20,56 +16,40 @@ import {
 
 const CHARACTER_ID = 'char-1'
 
-function unresolvedItems(n: number): ObjectInstance[] {
-  return Array.from({ length: n }, (_, i) => makeObjectInstance({ _id: `u${i}`, objnum: 900 + i }))
+function invalidSlotItems(n: number): ObjectInstance[] {
+  return Array.from({ length: n }, (_, i) =>
+    makeObjectInstance({ _id: `w${i}`, objnum: 900 + i, equipped: true, slot: null }),
+  )
 }
 
 describe('logInventoryIntegrity', () => {
-  it('두 종류가 섞이면 종류별 1건씩 warn 2회를 남긴다', () => {
+  it('착용 slot 무효 인스턴스를 warn 1건으로 남긴다', () => {
     const warn = vi.fn()
-    const orphan = makeObjectInstance({ _id: 'u0', objnum: 999, slot: null })
     const broken = makeObjectInstance({ _id: 'w0', objnum: 100, equipped: true, slot: -1 })
 
-    logInventoryIntegrity({ warn }, CHARACTER_ID, { unresolved: [orphan], invalidSlot: [broken] })
+    logInventoryIntegrity({ warn }, CHARACTER_ID, { invalidSlot: [broken] })
 
-    expect(warn).toHaveBeenCalledTimes(2)
+    expect(warn).toHaveBeenCalledTimes(1)
     expect(warn.mock.calls[0]?.[0]).toEqual({
-      characterId: CHARACTER_ID,
-      count: 1,
-      items: [{ _id: 'u0', objnum: 999, slot: null }],
-    })
-    expect(warn.mock.calls[1]?.[0]).toEqual({
       characterId: CHARACTER_ID,
       count: 1,
       items: [{ _id: 'w0', objnum: 100, slot: -1 }],
     })
-    expect(warn.mock.calls[0]?.[1]).not.toBe(warn.mock.calls[1]?.[1])
   })
 
-  it('두 목록이 모두 비면 로그를 내지 않는다', () => {
+  it('목록이 비면 로그를 내지 않는다', () => {
     const warn = vi.fn()
 
-    logInventoryIntegrity({ warn }, CHARACTER_ID, { unresolved: [], invalidSlot: [] })
+    logInventoryIntegrity({ warn }, CHARACTER_ID, { invalidSlot: [] })
 
     expect(warn).not.toHaveBeenCalled()
   })
 
-  it('한 종류만 있으면 그 종류 1건만 남긴다', () => {
-    const warn = vi.fn()
-
-    logInventoryIntegrity({ warn }, CHARACTER_ID, {
-      unresolved: [],
-      invalidSlot: [makeObjectInstance({ equipped: true, slot: null })],
-    })
-
-    expect(warn).toHaveBeenCalledTimes(1)
-  })
-
   it('25건이면 items는 앞 20개, count는 25다', () => {
     const warn = vi.fn()
-    const items = unresolvedItems(25)
+    const items = invalidSlotItems(25)
 
-    logInventoryIntegrity({ warn }, CHARACTER_ID, { unresolved: items, invalidSlot: [] })
+    logInventoryIntegrity({ warn }, CHARACTER_ID, { invalidSlot: items })
 
     expect(MAX_LOGGED_ITEMS).toBe(20)
     const fields = warn.mock.calls[0]?.[0] as { count: number; items: { _id: string }[] }
@@ -81,10 +61,7 @@ describe('logInventoryIntegrity', () => {
   it('항목에는 _id·objnum·slot만 싣는다(인스턴스 전체 문서·소유자 식별자 제외)', () => {
     const warn = vi.fn()
 
-    logInventoryIntegrity({ warn }, CHARACTER_ID, {
-      unresolved: unresolvedItems(1),
-      invalidSlot: [],
-    })
+    logInventoryIntegrity({ warn }, CHARACTER_ID, { invalidSlot: invalidSlotItems(1) })
 
     const fields = warn.mock.calls[0]?.[0] as { items: Record<string, unknown>[] }
     expect(Object.keys(fields.items[0] ?? {}).sort()).toEqual(['_id', 'objnum', 'slot'])
@@ -92,25 +69,23 @@ describe('logInventoryIntegrity', () => {
 })
 
 describe('reportInventoryIntegrity', () => {
-  const index = makeTemplateIndex([makeObjectTemplate({ objnum: 100 })])
-
-  it('진단 결과를 종류별 경고로 남긴다', () => {
+  it('진단 결과를 경고로 남긴다 — 템플릿 번호가 미지여도 미해석 경고는 없다', () => {
     const logger = { warn: vi.fn(), error: vi.fn() }
     const inventory = [
       makeObjectInstance({ objnum: 999 }),
       makeObjectInstance({ objnum: 100, equipped: true, slot: null }),
     ]
 
-    reportInventoryIntegrity(logger, CHARACTER_ID, inventory, index)
+    reportInventoryIntegrity(logger, CHARACTER_ID, inventory)
 
-    expect(logger.warn).toHaveBeenCalledTimes(2)
+    expect(logger.warn).toHaveBeenCalledTimes(1)
     expect(logger.error).not.toHaveBeenCalled()
   })
 
   it('정상 인벤토리면 로그가 없다', () => {
     const logger = { warn: vi.fn(), error: vi.fn() }
 
-    reportInventoryIntegrity(logger, CHARACTER_ID, [makeObjectInstance({ objnum: 100 })], index)
+    reportInventoryIntegrity(logger, CHARACTER_ID, [makeObjectInstance({ objnum: 100 })])
 
     expect(logger.warn).not.toHaveBeenCalled()
     expect(logger.error).not.toHaveBeenCalled()
@@ -125,7 +100,9 @@ describe('reportInventoryIntegrity', () => {
     }
 
     expect(() =>
-      reportInventoryIntegrity(logger, CHARACTER_ID, [makeObjectInstance({ objnum: 999 })], index),
+      reportInventoryIntegrity(logger, CHARACTER_ID, [
+        makeObjectInstance({ equipped: true, slot: null }),
+      ]),
     ).not.toThrow()
     expect(logger.error).toHaveBeenCalledTimes(1)
     expect(logger.error.mock.calls[0]?.[0]).toMatchObject({
@@ -148,7 +125,7 @@ describe('reportInventoryIntegrity', () => {
       },
     })
 
-    expect(() => reportInventoryIntegrity(logger, CHARACTER_ID, broken, index)).not.toThrow()
+    expect(() => reportInventoryIntegrity(logger, CHARACTER_ID, broken)).not.toThrow()
     expect(logger.warn).not.toHaveBeenCalled()
     expect(logger.error).toHaveBeenCalledTimes(1)
   })

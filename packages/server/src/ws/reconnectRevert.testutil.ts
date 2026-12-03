@@ -21,6 +21,7 @@ import type { CharacterRepository } from '../repo/characterRepository.js'
 import type { BankRepository } from '../repo/bankRepository.js'
 import type { WorldRepository } from '../repo/worldRepository.js'
 import type { ObjectRepository } from '../repo/objectRepository.js'
+import { promoteV1 } from '../repo/objectPromotion.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import { CHARACTERS_COLLECTION } from '../world/markCharacterDirty.js'
@@ -166,19 +167,27 @@ export function makeCharacter(overrides: Partial<Character> = {}): Character {
   })
 }
 
-/** 시드 비법서 인스턴스 — `objectSchema.parse`로 형태 계약을 런타임에 강제한다(형제 스위트 관례). */
+/**
+ * 시드 비법서 인스턴스 — v1 문서를 기준 템플릿으로 승격(`promoteV1`, 저장소 읽기 경계와 같은 함수)한 뒤
+ * `objectSchema.parse`로 형태 계약을 런타임에 강제한다(형제 스위트 관례). 템플릿이 없으면 parse가 던진다.
+ */
 export function makeBookInstance(): ObjectInstance {
-  return objectSchema.parse({
-    _id: BOOK_INSTANCE_ID,
-    objnum: BOOK_OBJNUM,
-    type: SCROLL,
-    owner: { type: 'character', id: CHAR },
-    slot: null,
-    equipped: false,
-    value: BOOK_TEMPLATE?.value ?? 0,
-    shotscur: 1,
-    schemaVersion: 1,
-  })
+  return objectSchema.parse(
+    promoteV1(
+      {
+        _id: BOOK_INSTANCE_ID,
+        objnum: BOOK_OBJNUM,
+        type: SCROLL,
+        owner: { type: 'character', id: CHAR },
+        slot: null,
+        equipped: false,
+        value: BOOK_TEMPLATE?.value ?? 0,
+        shotscur: 1,
+        schemaVersion: 1,
+      },
+      OBJECT_TEMPLATES,
+    ),
+  )
 }
 
 // ── 결정적 게이트 ─────────────────────────────────────────────────────────────
@@ -369,7 +378,6 @@ export function buildHarness(options: { capacity?: number } = {}): Harness {
       },
       hydrateInventory: (id) => characterRepo.hydrateInventory(id),
     },
-    objectTemplates: OBJECT_TEMPLATES,
     // 사망 seam 원재료 — 이 하네스는 소환·리스폰 경로를 검증하지 않아 빈 인덱스와 신규 발급기를 싣는다.
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),
