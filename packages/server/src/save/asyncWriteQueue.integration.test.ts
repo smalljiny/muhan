@@ -13,12 +13,21 @@ import { BankRepository } from '../repo/bankRepository.js'
 import { WorldRepository } from '../repo/worldRepository.js'
 import { ObjectRepository } from '../repo/objectRepository.js'
 import { createMongoTestDb, type MongoTestDb } from '../repo/mongoTestDb.testutil.js'
+import { makeTemplateIndex } from '../items/objectFixtures.testutil.js'
 
 /** backoff을 즉시 resolve하는 주입 sleep(비결정적 타이밍 제거). */
 const immediate = (): Promise<void> => Promise.resolve()
 
+/** 마지막으로 발급한 테스트 마킹 순번 — DirtyTracker처럼 생성 순서대로 단조 증가한다. */
+let lastSeq = 0
+
+/**
+ * 테스트용 DirtyEntry 팩토리. 호출마다 더 큰 seq를 붙인다 — 같은 키를 나중에 만든 엔트리가
+ * 더 최신이라는 DirtyTracker의 마킹 순번 계약을 그대로 흉내 낸다.
+ */
 function job(collection: string, id: string, snapshot: unknown): DirtyEntry {
-  return { collection, id, snapshot }
+  lastSeq += 1
+  return { collection, id, snapshot, seq: lastSeq }
 }
 
 function makeCharacter(overrides: Partial<Character> = {}): Character {
@@ -86,7 +95,7 @@ describe('AsyncWriteQueue (integration)', () => {
   beforeAll(async () => {
     harness = await createMongoTestDb('muhan_async_write_queue_test')
     db = harness.db
-    const objects = new ObjectRepository(db)
+    const objects = new ObjectRepository(db, makeTemplateIndex([]), { warn: vi.fn() })
     charRepo = new CharacterRepository(db, objects)
     bankRepo = new BankRepository(db, objects)
     worldRepo = new WorldRepository(db)

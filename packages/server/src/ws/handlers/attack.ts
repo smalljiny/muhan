@@ -4,7 +4,6 @@ import type { ActorContext } from '../actorContext.js'
 import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { EntryLogger } from '../../world/liveCharacterEntry.js'
-import type { ObjectTemplateIndex } from '../../items/objectTemplate.js'
 import type {
   ResolveCharacterName,
   RoomCreatureResolver,
@@ -60,7 +59,6 @@ import type { SendToRoom } from '../roomBroadcast.js'
 export interface AttackHandlerDeps extends DeathSeams {
   readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
   readonly combatRegistry: Pick<CombatRegistry, 'get' | 'register'>
-  readonly objectTemplates: ObjectTemplateIndex
   readonly resolveRoom: (characterId: string) => RoomNode | undefined
   readonly resolveRoomCreature: RoomCreatureResolver
   readonly resolveRoomPlayer: RoomPlayerResolver
@@ -325,7 +323,7 @@ export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
     //     진행 중 전투의 hp·mp·쿨다운만 등록 상태에서 이어받는다(carry). 미등록이면 carry 없이
     //     캐릭터 문서 값으로 시작한다.
     const carry = registered === undefined ? undefined : toCarry(registered)
-    const state = assemblePlayerCombatState(live, deps.objectTemplates, flags, carry)
+    const state = assemblePlayerCombatState(live, flags, carry)
     deps.combatRegistry.register(state)
 
     // (9) 쿨다운 베이스를 **오프너 앞에서** 소모한다 — 오라클 순서다(`command5.c:138`이 타이머를

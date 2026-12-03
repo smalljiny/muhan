@@ -11,7 +11,7 @@ import {
   type ServerEvent,
 } from 'shared'
 import { SaveEngine } from '../save/saveEngine.js'
-import { OBJECT_DELETIONS_COLLECTION } from '../save/markObjectDeleted.js'
+import { OBJECTS_COLLECTION } from '../save/markObjectDeleted.js'
 import type { SaveLogger } from '../save/logger.js'
 import { normalizeHandlerEvents } from './router.js'
 import { FakeClock } from '../util/clock.testutil.js'
@@ -21,6 +21,7 @@ import type { CharacterRepository } from '../repo/characterRepository.js'
 import type { BankRepository } from '../repo/bankRepository.js'
 import type { WorldRepository } from '../repo/worldRepository.js'
 import type { ObjectRepository } from '../repo/objectRepository.js'
+import { promoteV1 } from '../repo/objectPromotion.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import { CHARACTERS_COLLECTION } from '../world/markCharacterDirty.js'
@@ -90,7 +91,7 @@ export const CHAR_LEVEL = 20
 export const BOOK_OBJNUM = 142
 /** 시드 비법서가 담은 주문번호(`magicpower - 1`) — 카탈로그 12번. */
 export const BOOK_SPELL_NO = 12
-/** 시드 비법서 인스턴스 `_id` — objectDeletions 마킹·삭제 단언의 기준값이다. */
+/** 시드 비법서 인스턴스 `_id` — objects 툼스톤 마킹·삭제 단언의 기준값이다. */
 export const BOOK_INSTANCE_ID = 'revert-book-1'
 
 /** 기준 템플릿 인덱스 — 파일당 1회 로드한다(읽기 전용, 206KB JSON). */
@@ -99,7 +100,7 @@ export const BOOK_TEMPLATE: ObjectTemplate | undefined = OBJECT_TEMPLATES.get(BO
 
 /** 세이브 키 — flush 종결 판정(`peekPending === undefined`)의 대상이다. */
 export const KEY_CHARACTER: readonly [string, string] = [CHARACTERS_COLLECTION, CHAR]
-export const KEY_BOOK: readonly [string, string] = [OBJECT_DELETIONS_COLLECTION, BOOK_INSTANCE_ID]
+export const KEY_BOOK: readonly [string, string] = [OBJECTS_COLLECTION, BOOK_INSTANCE_ID]
 export const KEY_FILLER_A: readonly [string, string] = [CHARACTERS_COLLECTION, FILLER_A]
 export const KEY_FILLER_B: readonly [string, string] = [CHARACTERS_COLLECTION, FILLER_B]
 
@@ -166,19 +167,27 @@ export function makeCharacter(overrides: Partial<Character> = {}): Character {
   })
 }
 
-/** 시드 비법서 인스턴스 — `objectSchema.parse`로 형태 계약을 런타임에 강제한다(형제 스위트 관례). */
+/**
+ * 시드 비법서 인스턴스 — v1 문서를 기준 템플릿으로 승격(`promoteV1`, 저장소 읽기 경계와 같은 함수)한 뒤
+ * `objectSchema.parse`로 형태 계약을 런타임에 강제한다(형제 스위트 관례). 템플릿이 없으면 parse가 던진다.
+ */
 export function makeBookInstance(): ObjectInstance {
-  return objectSchema.parse({
-    _id: BOOK_INSTANCE_ID,
-    objnum: BOOK_OBJNUM,
-    type: SCROLL,
-    owner: { type: 'character', id: CHAR },
-    slot: null,
-    equipped: false,
-    value: BOOK_TEMPLATE?.value ?? 0,
-    shotscur: 1,
-    schemaVersion: 1,
-  })
+  return objectSchema.parse(
+    promoteV1(
+      {
+        _id: BOOK_INSTANCE_ID,
+        objnum: BOOK_OBJNUM,
+        type: SCROLL,
+        owner: { type: 'character', id: CHAR },
+        slot: null,
+        equipped: false,
+        value: BOOK_TEMPLATE?.value ?? 0,
+        shotscur: 1,
+        schemaVersion: 1,
+      },
+      OBJECT_TEMPLATES,
+    ),
+  )
 }
 
 // ── 결정적 게이트 ─────────────────────────────────────────────────────────────
@@ -215,8 +224,10 @@ export interface FakeCharacterRepo {
   updateById: ReturnType<typeof vi.fn<(id: string, patch: Partial<Character>) => Promise<void>>>
 }
 
+/** objects 저장 라우트 어댑터 페이크 — 툼스톤은 `deleteIfExists`, 문서는 `upsert`(실 repo 미러). */
 export interface FakeObjectRepo {
-  deleteById: ReturnType<typeof vi.fn<(id: string) => Promise<void>>>
+  deleteIfExists: ReturnType<typeof vi.fn<(id: string) => Promise<void>>>
+  upsert: ReturnType<typeof vi.fn<(doc: ObjectInstance) => Promise<void>>>
 }
 
 /**
@@ -268,8 +279,15 @@ export function createFakeRepos(controls: Controls): {
   }
 
   const objectRepo: FakeObjectRepo = {
-    deleteById: vi.fn<(id: string) => Promise<void>>(async (id) => {
-      if (!objects.delete(id)) throw new DocumentNotFoundError('objects', id)
+    // 실 ObjectRepository.deleteIfExists와 같이 문서가 없어도 성공한다(멱등 삭제).
+    deleteIfExists: vi.fn<(id: string) => Promise<void>>(async (id) => {
+      objects.delete(id)
+      await Promise.resolve()
+    }),
+    // 실 repo와 같은 v2 검증 경계 뒤에 통째로 교체한다.
+    upsert: vi.fn<(doc: ObjectInstance) => Promise<void>>(async (doc) => {
+      const validated = objectSchema.parse(doc)
+      objects.set(validated._id, validated)
       await Promise.resolve()
     }),
   }
@@ -298,6 +316,8 @@ export interface Harness {
   readonly characterRepo: FakeCharacterRepo
   readonly objectRepo: FakeObjectRepo
   readonly controls: Controls
+  /** wiring에 넘긴 라이브 월드 묶음 — 실 SaveEngine 위임 단정용. */
+  readonly bundle: LiveWorldWiringBundle
   readonly wiring: LiveWorldWiring
   readonly logger: { warn: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> }
   readonly saveLogger: { error: ReturnType<typeof vi.fn> }
@@ -313,7 +333,7 @@ export interface Harness {
  * 실 `SaveEngine`에 연결한 라이브 월드 묶음을 조립한다.
  *
  * `createLiveWorldWiring`을 그대로 통과시키므로 `markCharacterDirty`(실 `snapshotCharacter`)·
- * `peekPendingCharacter`(`'characters'` 1회 좁힘)·`entry`·`lifecyclePort`가 전부 프로덕션과 같은
+ * `peekPendingCharacter`(`'characters'` 1회 좁힘)·`peekPendingObjects`(실 엔진 위임)·`entry`·`lifecyclePort`가 전부 프로덕션과 같은
  * 파생 경로로 만들어진다. 이 스위트가 손으로 만든 pending 리터럴을 쓰지 않는 근거가 여기다.
  */
 export function buildHarness(options: { capacity?: number } = {}): Harness {
@@ -369,11 +389,12 @@ export function buildHarness(options: { capacity?: number } = {}): Harness {
       },
       hydrateInventory: (id) => characterRepo.hydrateInventory(id),
     },
-    objectTemplates: OBJECT_TEMPLATES,
     // 사망 seam 원재료 — 이 하네스는 소환·리스폰 경로를 검증하지 않아 빈 인덱스와 신규 발급기를 싣는다.
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),
     markDirty: (collection, id, snapshot) => saveEngine.markDirty(collection, id, snapshot),
+    markDirtyRelocating: (collection, id, snapshot) =>
+      saveEngine.markDirtyRelocating(collection, id, snapshot),
     // 관측만 얹고 값은 손대지 않는다 — hydrate가 보는 pending과 테스트가 보는 pending이 같은 객체다.
     peekPending: (collection, id) => {
       callOrder.push(`peekPending:${collection}:${id}`)
@@ -381,6 +402,8 @@ export function buildHarness(options: { capacity?: number } = {}): Harness {
       peekLog.push({ collection, id, value, liveRegistered: liveRegistry.get(id) !== undefined })
       return value
     },
+    // objects 미영속 스냅샷 — 부팅과 같이 실 SaveEngine에 위임한다(재접속 인벤 overlay, D15).
+    peekPendingObjects: () => saveEngine.peekPendingObjects(),
     currentHour: () => 12,
     now: () => 0,
     onRoomEntered: vi.fn(),
@@ -403,6 +426,7 @@ export function buildHarness(options: { capacity?: number } = {}): Harness {
     characterRepo,
     objectRepo,
     controls,
+    bundle,
     wiring,
     logger,
     saveLogger,
@@ -481,7 +505,7 @@ export function expireGrace(h: Harness): void {
   })
 }
 
-/** 비법서를 연마해 주문을 학습한다(`characters`·`objectDeletions` 두 키를 교차 마킹). */
+/** 비법서를 연마해 주문을 학습한다(`characters`·`objects` 툼스톤 두 키를 교차 마킹). */
 export function studyBook(h: Harness): ServerEvent | undefined {
   return h.study({ type: 'progress:study', target: BOOK_TEMPLATE?.name ?? '' })
 }

@@ -15,7 +15,6 @@ import { refreshCombatState } from './refreshCombatState.js'
 
 const ID = 'char-1'
 const NOW = 100
-const objectTemplates = new Map()
 
 function liveOf(character = makeCharacter({ _id: ID })): LiveCharacter {
   return { character, inventory: [] }
@@ -25,21 +24,21 @@ describe('refreshCombatState', () => {
   it('등록된 전투상태가 없으면 조립·등록하지 않고 undefined를 반환한다', () => {
     const combatRegistry = createCombatRegistry()
 
-    expect(refreshCombatState({ combatRegistry, objectTemplates }, liveOf(), NOW)).toBeUndefined()
+    expect(refreshCombatState({ combatRegistry }, liveOf(), NOW)).toBeUndefined()
     expect(combatRegistry.has(ID)).toBe(false)
   })
 
   it('라이브 문서로 flags·파생값을 다시 만들고 hp·mp·nextAttackAt은 등록 상태에서 이어받아 등록한다', () => {
     const combatRegistry = createCombatRegistry()
     combatRegistry.register({
-      ...assemblePlayerCombatState(liveOf(), objectTemplates, NO_FLAGS),
+      ...assemblePlayerCombatState(liveOf(), NO_FLAGS),
       hpCurrent: 3,
       mpCurrent: 1,
       nextAttackAt: 107,
     })
     const changed = liveOf(grantBlind(makeCharacter({ _id: ID, level: 9 }), INDEFINITE_UNTIL))
 
-    const state = refreshCombatState({ combatRegistry, objectTemplates }, changed, NOW)
+    const state = refreshCombatState({ combatRegistry }, changed, NOW)
 
     expect(state).toBeDefined()
     expect(combatRegistry.get(ID)).toBe(state)

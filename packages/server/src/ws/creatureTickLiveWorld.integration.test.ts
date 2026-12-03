@@ -356,7 +356,7 @@ describe('몬스터 전투 tick 프로덕션 조립 — 보상·방 뷰·수집 
     // P·Q는 같은 클래스·능력치라 같은 굴림의 타격 피해가 같다. 몬스터 HP를 그 2배로 두면 Q 오프너에 살아남고
     // P 반격에 죽는다(피해는 프로덕션 공식으로 산출 — 맨손이라 장비 인덱스·플래그는 피해에 관여하지 않는다).
     const strike = expectedCounterDamage(
-      assemblePlayerCombatState({ character: qSeed, inventory: [] }, new Map(), ''),
+      assemblePlayerCombatState({ character: qSeed, inventory: [] }, ''),
     )
     const m = monster(`${ARENA}:c0`, '고블린', { hpmax: 10, hpcur: 2 * strike, enemies: [P] })
     const h = harness({ arenaCreatures: [m], seeds: [pSeed, qSeed] })

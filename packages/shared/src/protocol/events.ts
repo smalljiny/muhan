@@ -76,6 +76,21 @@ const wireAttackSchema = z.strictObject({
 })
 
 /**
+ * 소지품 한 항목의 와이어 형태 — inventory:snapshot `items[]`와 inventory:added `item`이 이 상수 하나를
+ * 직접 참조한다(wireAttackSchema 관용구 — 스냅샷과 델타가 어긋나지 않게).
+ * - id: 아이템 인스턴스 id. 학습 소비(progress:studied.consumedObjectId)·후속 제거 델타가 같은 id로 짝짓는다.
+ * - name: 표시 이름. 실명·OINVIS와 무관하게 그대로 싣는다(spec D12·D14).
+ * - equipped·slot: 착용 여부와 착용 슬롯. 착용하지 않았으면 slot은 null이다 — 누락이 아니라 null로 명시한다.
+ * adjustment는 싣지 않는다(spec D8 — PDMAGI 관찰자 전용 정보라 상태 이벤트에 섞지 않는다).
+ */
+export const inventoryItemViewSchema = z.strictObject({
+  id: z.string().min(1),
+  name: z.string(),
+  equipped: z.boolean(),
+  slot: z.int().nullable(),
+})
+
+/**
  * server→client 이벤트 봉투 — 판별 유니온의 단일 출처.
  *
  * top-level `type` 리터럴로 이벤트를 판별한다(objectOwnerSchema 관용구와 동일). 각 variant는
@@ -369,6 +384,30 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     actor: z.strictObject(occupantRefShape),
     itemName: z.string(),
   }),
+  // 일반 아이템 줍기 성공 통지 — item:get이 방 바닥의 일반 아이템(금화 밖)을 주웠을 때 **본인에게만**
+  // 1회 발생시킨다. 본인 문구 전용이라 itemName만 싣는다 — 인벤 상태 변화는 뒤이어 오는 inventory:added가,
+  // 방 바닥 변화는 world:room이 알린다(spec §3.5 G7 순서: item:got → inventory:added → world:room).
+  // 관찰자는 기존 item:observed를 받는다. correlationId는 싣지 않는다(item:gotGold 선례 — 상태 이벤트).
+  z.strictObject({
+    type: z.literal('item:got'),
+    itemName: z.string(),
+  }),
+  // 소지품 스냅샷 — 착용품을 포함한 본인 인벤 전체(spec §3.5). reason으로 발생 경로를 가른다.
+  // - entry: 신규 진입·재연결 때 world:room 다음에 1회 보내는 상태 동기화. 이벤트 로그에 쓰지 않는다(D12).
+  // - list: inventory:list 명령 응답. 클라가 "소지품: …" 문구를 쓴다.
+  // 델타가 아니라 스냅샷이라 놓친 inventory:added가 있어도 다음 스냅샷에서 수렴한다(world:room 선례).
+  // correlationId는 싣지 않는다 — 상태 이벤트라 거부만 error로 상관 키를 반향한다.
+  z.strictObject({
+    type: z.literal('inventory:snapshot'),
+    reason: z.enum(['entry', 'list']),
+    items: z.array(inventoryItemViewSchema),
+  }),
+  // 소지품 추가 델타 — 본인 인벤에 아이템 하나가 들어왔을 때 발생시킨다(줍기, 후속 B의 꺼내기 등).
+  // 제거 델타(inventory:removed)는 B에서 추가한다(spec D11). correlationId는 싣지 않는다(상태 이벤트).
+  z.strictObject({
+    type: z.literal('inventory:added'),
+    item: inventoryItemViewSchema,
+  }),
   // 스탯 스냅샷 통지 — 전투·회복으로 바뀐 자원과 성장 수치를 본인에게 발생시킨다. 델타가 아니라 스냅샷이라
   // 놓친 이벤트가 있어도 다음 통지에서 상태가 수렴한다(world:room 선례).
   // progress:trained 선례대로 correlationId를 싣지 않는다(상태 이벤트).
@@ -394,3 +433,4 @@ export const serverEventSchema = z.discriminatedUnion('type', [
 
 export type ErrorCode = z.infer<typeof errorCodeSchema>
 export type ServerEvent = z.infer<typeof serverEventSchema>
+export type InventoryItemView = z.infer<typeof inventoryItemViewSchema>

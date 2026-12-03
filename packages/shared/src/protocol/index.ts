@@ -15,7 +15,14 @@ export {
   type FreeTextPayload,
 } from './payloads.js'
 export { clientCommandSchema, type ClientCommand } from './commands.js'
-export { serverEventSchema, errorCodeSchema, type ServerEvent, type ErrorCode } from './events.js'
+export {
+  serverEventSchema,
+  errorCodeSchema,
+  inventoryItemViewSchema,
+  type ServerEvent,
+  type ErrorCode,
+  type InventoryItemView,
+} from './events.js'
 export {
   characterSummarySchema,
   promptKindSchema,

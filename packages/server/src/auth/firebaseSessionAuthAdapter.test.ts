@@ -10,6 +10,7 @@ import { createMongoTestDb, type MongoTestDb } from '../repo/mongoTestDb.testuti
 import { FirebaseSessionAuthAdapter } from './firebaseSessionAuthAdapter.js'
 import type { SessionCookieVerifier } from './sessionCookieVerifier.js'
 import { OwnershipError } from './sessionAuthPort.js'
+import { makeTemplateIndex } from '../items/objectFixtures.testutil.js'
 
 /** 테스트용 유효 Character 팩토리 — characterRepository 픽스처와 동일 shape. */
 function makeCharacter(overrides: Partial<Character> = {}): Character {
@@ -52,7 +53,7 @@ describe('FirebaseSessionAuthAdapter (integration)', () => {
     harness = await createMongoTestDb('muhan_firebase_session_auth_test')
     db = harness.db
     accounts = new AccountRepository(db)
-    const objects = new ObjectRepository(db)
+    const objects = new ObjectRepository(db, makeTemplateIndex([]), { warn: vi.fn() })
     characters = new CharacterRepository(db, objects)
     await accounts.init()
     await objects.init()

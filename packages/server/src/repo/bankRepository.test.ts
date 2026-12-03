@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest'
 import type { Db, Filter } from 'mongodb'
 import type { BankAccount, ObjectInstance } from 'shared'
 import { BankRepository } from './bankRepository.js'
 import { ObjectRepository } from './objectRepository.js'
 import { DocumentNotFoundError } from './types.js'
 import { createMongoTestDb, type MongoTestDb } from './mongoTestDb.testutil.js'
+import { makeObjectInstance, makeTemplateIndex } from '../items/objectFixtures.testutil.js'
 
 /** 테스트용 유효 BankAccount 팩토리. */
 function makeBank(overrides: Partial<BankAccount> = {}): BankAccount {
@@ -19,18 +20,7 @@ function makeBank(overrides: Partial<BankAccount> = {}): BankAccount {
 
 /** 테스트용 유효 ObjectInstance 팩토리. */
 function makeObject(overrides: Partial<ObjectInstance> = {}): ObjectInstance {
-  return {
-    _id: 'obj-1',
-    objnum: 100,
-    type: 3,
-    owner: { type: 'bank', id: 'bank-1' },
-    slot: null,
-    equipped: false,
-    value: 50,
-    shotscur: 0,
-    schemaVersion: 1,
-    ...overrides,
-  }
+  return makeObjectInstance({ type: 3, owner: { type: 'bank', id: 'bank-1' }, ...overrides })
 }
 
 describe('BankRepository (integration)', () => {
@@ -42,7 +32,7 @@ describe('BankRepository (integration)', () => {
   beforeAll(async () => {
     harness = await createMongoTestDb('muhan_bank_repo_test')
     db = harness.db
-    objects = new ObjectRepository(db)
+    objects = new ObjectRepository(db, makeTemplateIndex([]), { warn: vi.fn() })
     repo = new BankRepository(db, objects)
     await objects.init()
     await repo.init()

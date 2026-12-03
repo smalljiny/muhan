@@ -78,6 +78,7 @@ function setup(loadRoom: number) {
     broadcastJoin: noopBroadcastJoin,
     broadcastLeave: noopBroadcastLeave,
     peekPendingCharacter: () => undefined,
+    peekPendingObjects: () => [],
     logger: { warn: vi.fn(), error: vi.fn() },
   })
   return { registry, rooms, entry, onRoomEntered, onRoomLeft, character }

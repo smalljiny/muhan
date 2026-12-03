@@ -43,6 +43,12 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'combat:attacked': true,
   // 본인 금화 줍기 성공 — 요청 소켓에만 돌아가는 본인 조작 결과다(progress:trained 선례, #196 §3.4).
   'item:gotGold': true,
+  // 본인 일반 아이템 줍기 성공 — 요청 소켓에만 돌아가는 본인 조작 결과다(item:gotGold 선례, #222 §3.5).
+  'item:got': true,
+  // 본인 인벤에 아이템이 들어온 델타 — 줍기 등 본인 조작의 결과다(#222 §3.5).
+  'inventory:added': true,
+  // 소지품 스냅샷 — 조회 응답(list)과 진입 동기화(entry) 모두 본인 조작·진입의 결과다(#222 §3.5).
+  'inventory:snapshot': true,
   // 다른 플레이어가 일으키는 통지라 자신의 조작 결과가 아니다.
   'world:presence': false,
   'chat:said': false,

@@ -26,9 +26,10 @@
 
 `shared`의 기존 `schema/`(영속·도메인)와는 **별개 모듈**이다. 프로토콜은 와이어 메시지 계약이고, `schema/`는 저장 도메인 모델이다. 모든 TS 타입은 `z.infer`로만 파생하며 병렬로 손으로 쓴 타입을 두지 않는다. `index.ts` 배럴이 스키마, 타입, `PROTOCOL_VERSION`을 함께 재노출하고, `shared/src/index.ts`가 이를 `export *`로 상위에 노출한다. 파생 타입 이름은 DOM 전역(`Event`·`Command`)과 충돌하지 않도록 `ClientCommand`·`ServerEvent`로 한정한다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 12`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 13`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(11 → 12)는 #196의 `item:get` 명령과 `item:gotGold`·`item:observed` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하기 때문에 올렸다.
+- 직전 bump(12 → 13)는 #222의 `inventory:list` 명령과 `inventory:snapshot`·`inventory:added`·`item:got` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하기 때문에 올렸다. 이 bump로 진입 이벤트 순서에도 `inventory:snapshot`이 붙는다(아래 §진입 이벤트 순서).
+- 그 전 bump(11 → 12)는 #196의 `item:get` 명령과 `item:gotGold`·`item:observed` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하기 때문에 올렸다.
 - 그 전 bump(10 → 11)는 #195의 `combat:aggro` 이벤트 신설이다. 선공 시작을 방 점유자 전원에게 알리는 variant라, 구버전 클라가 신규 `type`을 `unknown_type`으로 거부하지 않도록 올렸다.
 - 그 전 bump(9 → 10)는 #212의 `world:room` 선택 필드 `refresh` 신설이다. optional 필드지만 variant가 `z.strictObject`라 구버전 클라가 모르는 키로 `safeParse`를 거부하므로 올렸다.
 - 그보다 앞선 bump(8 → 9)는 #186의 `combat:observed` 이벤트 신설이다. 공격자 외 같은 방 점유자에게 공격 결과를 보내는 variant라, 구버전 클라가 신규 `type`을 `unknown_type`으로 거부하지 않도록 올렸다.
@@ -80,10 +81,12 @@
   - 하한 `min 1`은 오라클 파서가 서수가 없을 때 `val[1]=1`을 넣는 것과 일치한다.
   - 기준은 [`magic-progression.md`](magic-progression.md)다.
 
-- `{ type: 'item:get', target: string(min 1, max 32), ordinal?: int(min 1, max 99), id?: string }` — 방 바닥 금화 줍기(#196).
+- `{ type: 'item:get', target: string(min 1, max 32), ordinal?: int(min 1, max 99), id?: string }` — 방 바닥 아이템 줍기(금화 #196, 일반 아이템 #222).
   - `targetOrdinalPayloadSchema.shape`를 spread하고 `id`를 더한다(`combat:attack`과 같은 지목 문법). `target`은 방 아이템 이름이나 별칭(`keys`)과 대조할 문자열이고, 아이템 `instanceId`를 와이어로 받지 않는다.
-  - 스키마 위반(빈 `target`, 문자열이 아닌 `id` 등)은 라우터가 `bad_payload`와 같은 `correlationId`로 거부하고 핸들러를 부르지 않는다. 게임 규칙 거부(초인의 돌·경비·실명·대상 없음·줍기 불가·`not-yet`·`overflow`)는 `error{rule_rejected}`이고 `id`를 `correlationId`로 반향한다. 성공 통지 `item:gotGold`는 상태 이벤트라 상관 키를 싣지 않는다.
-  - MONEY(금화)만 줍는다. 일반 아이템은 `not-yet`으로 거부한다(#222). 기준은 [`items-equipment.md`](items-equipment.md) §금화 줍기다.
+  - 스키마 위반(빈 `target`, 문자열이 아닌 `id` 등)은 라우터가 `bad_payload`와 같은 `correlationId`로 거부하고 핸들러를 부르지 않는다. 게임 규칙 거부(초인의 돌·경비·실명·대상 없음·줍기 불가·`not-yet`·`overflow`·`too-heavy`)는 `error{rule_rejected}`이고 `id`를 `correlationId`로 반향한다. 성공 통지(`item:gotGold`·`item:got`)는 상태 이벤트라 상관 키를 싣지 않는다. 주운 아이템을 소유 문서로 바꾸지 못한 경우(내용물이 저장 스키마 밖)는 `error{internal}`이다.
+  - 금화(MONEY)는 `item:gotGold`, 일반 아이템은 `item:got` → `inventory:added`로 답한다. 무게·개수 초과는 `too-heavy`, 퀘스트 아이템(`questnum > 0`)·`type > 14`는 `not-yet`이다. 기준은 [`items-equipment.md`](items-equipment.md) §줍기다.
+- `{ type: 'inventory:list', id?: string }` — 소지품 조회(#222). 인자가 없다(`progress:train` 선례). `id`는 상관 키(선택)이며 거부 시 `error`가 이를 `correlationId`로 반향한다.
+  - PBLIND면 `error{rule_rejected, "당신은 눈이 멀어서 아무것도 볼 수가 없습니다!"}` 1개로 거부한다. 아니면 `inventory:snapshot{reason:'list'}` 1개로 답한다. 응답은 상태 이벤트라 상관 키를 싣지 않는다.
 - `{ type: 'combat:attack', target: string(min 1, max 32), ordinal?: int(min 1, max 99), id?: string }` — 근접 공격(#121).
   - `targetOrdinalPayloadSchema.shape`를 spread해 `progress:study`와 같은 지목 문법을 쓴다(상한 정의를 두 곳에 흩지 않는다). `target`은 방 안 몬스터 이름이나 별칭과 대조할 문자열이고, `ordinal`은 같은 이름의 몬스터 중 몇 번째인지다.
   - **몬스터 `instanceId`를 와이어로 받지 않는다.** 클라가 다른 방 개체를 지목할 여지 자체를 없애기 위해서다. 대상 해석은 서버가 행위자의 현재 방 스코프 안에서만 한다.
@@ -149,10 +152,18 @@
   - `name`은 주운 금화의 표시 이름(`N냥`), `amount`는 더한 금액, `gold`는 더한 뒤 소지금이다. `progress:trained`처럼 그 연산이 바꾼 필드를 싣는다.
   - `progress:trained` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트).
   - 본인 조작 성공이라 **transient 오류를 해제한다**(클라이언트 `CLEARS_TRANSIENT_ERROR['item:gotGold'] = true`).
-- `{ type: 'item:observed', actor: { characterId: string(min 1), name: string(min 1) }, itemName: string }` — 금화 줍기 관찰자 통지(#196). 줍는 사람을 뺀 같은 방 점유자 각자에게 `sendToRoom`으로 보낸다.
+- `{ type: 'item:observed', actor: { characterId: string(min 1), name: string(min 1) }, itemName: string }` — 줍기 관찰자 통지(#196, 금화·일반 아이템 공용 #222). 줍는 사람을 뺀 같은 방 점유자 각자에게 `sendToRoom`으로 보낸다.
   - `actor`는 `world:presence`·`combat:observed`와 같은 점유자 참조 형태다. 서버가 행위자 이름을 해석하지 못하면(빈 문자열 포함) 이 통지만 생략한다.
   - **`correlationId`를 싣지 않는다**(다른 사람이 일으킨 상태 통지). **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['item:observed'] = false`, `world:presence` 선례).
-- **줍기 성공 뒤 후속 `world:room`**(소켓별 순서 계약) — 줍는 사람은 `item:gotGold` → `world:room`을 핸들러 반환으로, 관찰자는 `item:observed` → `world:room`을 `sendToRoom`으로 받는다. 방 뷰는 금화를 뺀 뒤 변환한다. 순서는 소켓마다 보장하고 줍는 사람과 관찰자 사이의 상대 순서는 계약하지 않는다. 이 `world:room`은 `refresh` 표지가 없는 플레이어 조작 경로 산출이라 관찰자의 transient 오류도 해제한다(다른 플레이어의 처치가 만든 `world:room`과 같은 기존 규칙). 처치로 방 바닥에 생긴 금화는 기존 통지기가 보내는 `world:room`의 `items`로 보인다.
+- `{ type: 'item:got', itemName: string }` — 일반 아이템 줍기 성공 통지(#222). **줍는 본인에게만** 1회 보낸다(핸들러 반환). 본인 문구 전용이라 `itemName`만 싣는다 — 인벤 상태 변화는 뒤이은 `inventory:added`가, 방 바닥 변화는 `world:room`이 알린다.
+  - `item:gotGold` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트). 본인 조작 성공이라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['item:got'] = true`).
+- `{ type: 'inventory:snapshot', reason: 'entry' | 'list', items: InventoryItemView[] }` — 소지품 스냅샷(#222). 착용품을 포함한 본인 인벤 전체를 싣는다. 델타가 아니라 스냅샷이라 놓친 `inventory:added`가 있어도 다음 스냅샷에서 수렴한다(`world:room` 선례).
+  - `reason: 'entry'`는 신규 진입·재연결 때 `world:room` 다음에 1회 보내는 상태 동기화이고, `reason: 'list'`는 `inventory:list` 응답이다. `entry`는 실명(PBLIND)과 무관하게 이름을 그대로 싣고 이벤트 로그 줄을 쓰지 않는다.
+  - `InventoryItemView = { id: string(min 1), name: string, equipped: boolean, slot: int | null }`. `id`는 아이템 인스턴스 id(`_id`)로, `progress:studied.consumedObjectId`·후속 제거 델타가 같은 id로 짝짓는다. 착용하지 않으면 `slot`은 누락이 아니라 `null`이다. **OINVIS를 거르지 않고**(#222 D14), adjustment는 싣지 않는다(PDMAGI 관찰자 전용 정보, #222 D8). 스냅샷과 `inventory:added`가 같은 `inventoryItemViewSchema` 상수를 직접 참조해 어긋나지 않는다.
+  - **`correlationId`를 싣지 않는다**(상태 이벤트). 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['inventory:snapshot'] = true`).
+- `{ type: 'inventory:added', item: InventoryItemView }` — 소지품 추가 델타(#222). 본인 인벤에 아이템 하나가 들어왔을 때 보낸다(줍기, 후속 꺼내기 등). 제거 델타 `inventory:removed`는 후속 이슈(버리기·넣기)에서 추가한다. **`correlationId`를 싣지 않고** transient 오류를 해제한다(`CLEARS_TRANSIENT_ERROR['inventory:added'] = true`).
+- **진입 이벤트 순서**(소켓별 순서 계약, #222) — 신규 진입(`session:entered`)과 link-dead 재연결(`session:resumed`) 모두 `enterCommand`가 `session:entered|resumed` → `world:room` → `inventory:snapshot{reason:'entry'}` 순서로 보낸다. 재연결은 레지스트리 등록을 건너뛰지만 스냅샷은 `place`가 돌려준 레지스트리 기준 엔트리에서 투영하므로(겹친 hydrate가 버려지는 사본을 돌려줘도) 두 경로 모두 현재 인벤이 실린다. 라이브 엔트리가 없으면(`live` 미지정) `world:room`과 스냅샷 모두 생략한다. 재접속 때 저장 대기 중이던 줍기·삭제도 반영된 인벤이 실린다([`save-policy.md`](save-policy.md) §재적재 시 미영속 objects 반영).
+- **줍기 성공 뒤 후속 `world:room`**(소켓별 순서 계약) — 줍는 사람은 금화면 `item:gotGold` → `world:room`, 일반 아이템이면 `item:got` → `inventory:added` → `world:room`을 핸들러 반환으로, 관찰자는 `item:observed` → `world:room`을 `sendToRoom`으로 받는다(`item:observed`는 금화·일반 아이템 공용이다). 방 뷰는 주운 아이템을 뺀 뒤 변환한다. 순서는 소켓마다 보장하고 줍는 사람과 관찰자 사이의 상대 순서는 계약하지 않는다. 이 `world:room`은 `refresh` 표지가 없는 플레이어 조작 경로 산출이라 관찰자의 transient 오류도 해제한다(다른 플레이어의 처치가 만든 `world:room`과 같은 기존 규칙). 처치로 방 바닥에 생긴 금화는 기존 통지기가 보내는 `world:room`의 `items`로 보인다.
 - `{ type: 'combat:round', creatureInstanceId: string(min 1), creatureName: string(min 1), received: null | { kind: 'melee', hit: boolean, damage: int, critical: boolean, fumble: boolean } | { kind: 'cast', damage: int }, counter: { hit: boolean, damage: int, critical: boolean, fumble: boolean } | null, monsterDied: boolean, youDied: boolean }` — 몬스터 tick 라운드 결과 통지. 몬스터가 행동한 라운드마다 라운드 수신자(표적·반격자) 각자에게 1건씩 보낸다.
   - 와이어 계약은 **수신자별 투영**이다. 같은 라운드라도 수신자마다 `received`·`counter`·`youDied`가 다르다.
   - `creatureInstanceId`·`creatureName`은 `combat:attacked`의 `targetInstanceId`·`targetName`과 같은 관용구(인스턴스 id와 표시 이름)로 몬스터를 식별한다.
@@ -355,7 +366,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 - **`debug:echo`는 무권한 노출** — 진단과 파이프라인 검증 전용이다. 프로덕션 빌드에서 제거할지, 플래그로 게이트할지는 후속 하드닝에서 다시 검토한다.
 - **`WS_HEARTBEAT_PONG_TIMEOUT_MS`는 미소비 예약 seam** — 현재 단일 인터벌 모델에서 pong별 실질 마감은 `PING_INTERVAL`이다. 이 필드를 낮춰도 종료 타이밍은 바뀌지 않는다.
 - **TLS는 TLS-ready pass-through만** — `buildApp`이 `https` 서버 옵션을 Fastify로 그대로 넘겨 `wss`를 지원한다. dev는 평문 loopback `ws`를 쓴다. 프로덕션 TLS 종단 지점(Fastify https vs 리버스 프록시)과 하트비트 인터벌 확정값(프록시 idle timeout 75% 규칙)은 배포/인프라 토픽에서 다시 조정한다.
-- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `12`). 지금까지의 변경 이력은 다음과 같다.
+- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `13`). 지금까지의 변경 이력은 다음과 같다.
   - 1→2: 라이브 월드 foundation의 `world:move`·`world:room`·`chat:said` 신설
   - 2→3: `progress:train` 명령·`progress:trained` 이벤트 신설
   - 3→4: E11 `world:room` 페이로드 확장
@@ -367,6 +378,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 9→10: #212 `world:room` 선택 필드 `refresh` 신설
   - 10→11: #195 `combat:aggro` 이벤트 신설
   - 11→12: #196 `item:get` 명령과 `item:gotGold`·`item:observed` 이벤트 신설
+  - 12→13: #222 `inventory:list` 명령과 `inventory:snapshot`·`inventory:added`·`item:got` 이벤트 신설
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.

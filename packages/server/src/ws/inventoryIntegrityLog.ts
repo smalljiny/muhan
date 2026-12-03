@@ -1,6 +1,5 @@
 import type { ObjectInstance } from 'shared'
 import { diagnoseInventory, type InventoryIntegrityReport } from '../items/inventoryIntegrity.js'
-import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
 import type { EntryLogger } from '../world/liveCharacterEntry.js'
 import { isolateCall, safeLogError } from './isolate.js'
 
@@ -17,7 +16,6 @@ import { isolateCall, safeLogError } from './isolate.js'
 export const MAX_LOGGED_ITEMS = 20
 
 const MESSAGES: Readonly<Record<keyof InventoryIntegrityReport, string>> = {
-  unresolved: 'inventory: 템플릿 미해석 인스턴스 — 조회에서 조용히 빠진다',
   invalidSlot: 'inventory: 착용인데 slot이 무효인 인스턴스 — 이름으로 지목할 수 없다',
 }
 
@@ -27,7 +25,7 @@ export function logInventoryIntegrity(
   characterId: string,
   report: InventoryIntegrityReport,
 ): void {
-  for (const kind of ['unresolved', 'invalidSlot'] as const) {
+  for (const kind of ['invalidSlot'] as const) {
     const instances = report[kind]
     if (instances.length === 0) continue
     const items = instances
@@ -46,12 +44,11 @@ export function reportInventoryIntegrity(
   logger: EntryLogger,
   characterId: string,
   inventory: readonly ObjectInstance[],
-  index: ObjectTemplateIndex,
 ): void {
   isolateCall(
     safeLogError(logger),
     { step: 'inventoryIntegrity', characterId },
     'inventory: 진입 결합 진단 실패 — 진입은 계속한다',
-    () => logInventoryIntegrity(logger, characterId, diagnoseInventory(inventory, index)),
+    () => logInventoryIntegrity(logger, characterId, diagnoseInventory(inventory)),
   )
 }

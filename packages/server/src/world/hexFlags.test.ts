@@ -14,6 +14,10 @@ import {
   OPERMT,
   OHIDDN,
   OSCENE,
+  OCONTN,
+  OWTLES,
+  OTEMPP,
+  OPERM2,
   PBLIND,
   PFEARS,
   PSILNC,
@@ -172,5 +176,25 @@ describe('orFlags — 폭 보존 hex OR', () => {
 describe('MGUARD — 보물 경비 몬스터 비트', () => {
   it('mtype.h:418 `#define MGUARD 7` ("Guards treasure")과 같다', () => {
     expect(MGUARD).toBe(7)
+  })
+})
+
+/**
+ * 소지 판정·소유 문서 변환이 읽는 object flag 비트 — mtype.h:482~485 기준. OCONTN·OWTLES는 byte0,
+ * OTEMPP·OPERM2는 byte1이라 off-by-one이면 이웃 바이트로 넘어가 조용히 어긋난다.
+ */
+describe('O-flag 비트 번호 — 컨테이너·무게 없음·임시 영구', () => {
+  it('OCONTN=6 · OWTLES=7 · OTEMPP=8 · OPERM2=9 (mtype.h)', () => {
+    expect(OCONTN).toBe(6)
+    expect(OWTLES).toBe(7)
+    expect(OTEMPP).toBe(8)
+    expect(OPERM2).toBe(9)
+  })
+
+  it('OWTLES(byte0 0x80)와 OTEMPP(byte1 0x01)를 서로 다른 바이트에서 읽는다', () => {
+    expect(F_ISSET('8000000000000000', OWTLES)).toBe(true)
+    expect(F_ISSET('8000000000000000', OTEMPP)).toBe(false)
+    expect(F_ISSET('0001000000000000', OTEMPP)).toBe(true)
+    expect(F_ISSET('4000000000000000', OCONTN)).toBe(true)
   })
 })

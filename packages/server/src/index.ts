@@ -39,8 +39,16 @@ async function boot(): Promise<void> {
   // 부팅 시 DB 연결. 실패하면 connectMongo가 throw → 아래 boot().catch에서 fail-fast.
   const conn = await connectMongo(config.MONGODB_URI, config.MONGODB_DB_NAME)
 
+  // 기준 object 템플릿 인덱스를 1회 로드한다. 남은 소비자는 ObjectRepository의 v1 문서 승격뿐이라
+  // 저장소 생성 **전에** 로드해 주입한다(스펙 §3.6 부팅 순서).
+  const objectTemplates = loadObjectTemplates()
+
   // 저장소 인덱스를 프로덕션에서 보장한다. WorldRepository는 _id=roomId 자연키라 init 없음.
-  const objects = new ObjectRepository(conn.db)
+  // 승격 불가 경고 로거는 app.log를 호출 시점에 지연 조회한다(조회는 listen 이후에만 일어난다 —
+  // 아래 saveLogger 위임 관례와 같다).
+  const objects = new ObjectRepository(conn.db, objectTemplates, {
+    warn: (context, message) => app.log.warn(context, message),
+  })
   const characters = new CharacterRepository(conn.db, objects)
   const accounts = new AccountRepository(conn.db)
   const bank = new BankRepository(conn.db, objects)
@@ -51,9 +59,6 @@ async function boot(): Promise<void> {
   // 부활 방(1008)이 없으면 throw해 boot().catch fail-fast로 부팅을 중단한다(D9).
   const worldGraph = loadWorldGraph()
   assertReviveRoom(worldGraph)
-
-  // 기준 object 템플릿 인덱스를 1회 로드한다(근거: LiveWorldWiringBundle.objectTemplates doc).
-  const objectTemplates = loadObjectTemplates()
 
   // 라이브 캐릭터 레지스트리·게임시각을 만든다 — 라이브 월드 의존 묶음(Story 7)의 원재료다. 레지스트리는
   // 단일 인스턴스로 진입 코어·이동·수명 어댑터·발화자 방 리졸버가 공유한다(#3).
@@ -123,7 +128,6 @@ async function boot(): Promise<void> {
     worldGraph,
     liveRegistry,
     characterRepo: characters,
-    objectTemplates,
     // 사망 seam(소환·perm 리스폰)이 쓰는 두 원재료는 **worldRuntime의 인스턴스를 그대로** 싣는다.
     // 별도 발급기·인덱스를 만들면 소환 몬스터 instanceId가 스폰 몬스터와 충돌한다(D7 4경로 공유 계약 —
     // worldRuntime.alloc JSDoc이 이 조립 지점을 지목한다).
@@ -133,8 +137,14 @@ async function boot(): Promise<void> {
     // 스폰과 같은 게이트로 금화를 랜덤화하므로 경로마다 다른 굴림을 쓸 이유가 없다(bundle.creatureRng JSDoc).
     creatureRng: worldRngs.creatureRng,
     markDirty: (collection, id, snapshot) => saveEngine.markDirty(collection, id, snapshot),
+    // 꼬리 이동 마킹 seam — objects 툼스톤이 tracker 대기 중인 같은 키 upsert 뒤로 옮겨지게 한다.
+    // markDirty로 위임하면 타입은 통과하지만 꼬리 이동이 사라지므로 반드시 이 메서드로 위임한다.
+    markDirtyRelocating: (collection, id, snapshot) =>
+      saveEngine.markDirtyRelocating(collection, id, snapshot),
     // markDirty와 짝이 되는 조회 seam — 같은 이유로 this 바인딩 유지를 위해 화살표로 감싼다.
     peekPending: (collection, id) => saveEngine.peekPending(collection, id),
+    // objects 라우트 미영속 스냅샷 — 재접속 인벤 적재가 겹친다(D15). this 바인딩 유지를 위해 화살표로 감싼다.
+    peekPendingObjects: () => saveEngine.peekPendingObjects(),
     currentHour: gameTime.currentHour,
     // P-flag 합성 시점 — worldRuntime 훅과 **같은 클로저**를 넘긴다(위 `now` 선언 참조).
     now,

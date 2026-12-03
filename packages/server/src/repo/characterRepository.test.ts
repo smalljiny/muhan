@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest'
 import type { Db, Filter } from 'mongodb'
 import { ZodError } from 'zod'
 import { neededExp, type Character, type ObjectInstance } from 'shared'
@@ -7,6 +7,7 @@ import { seedVitals } from './characterBackfill.js'
 import { ObjectRepository } from './objectRepository.js'
 import { DocumentNotFoundError } from './types.js'
 import { createMongoTestDb, type MongoTestDb } from './mongoTestDb.testutil.js'
+import { makeObjectInstance, makeTemplateIndex } from '../items/objectFixtures.testutil.js'
 
 /** raw v1 문서 직접 주입용 컬렉션 스키마 — 문자열 _id를 강제하고 임의 필드를 허용한다. */
 type RawCharacterDoc = { _id: string } & Record<string, unknown>
@@ -40,18 +41,7 @@ function makeCharacter(overrides: Partial<Character> = {}): Character {
 
 /** 테스트용 유효 ObjectInstance 팩토리. */
 function makeObject(overrides: Partial<ObjectInstance> = {}): ObjectInstance {
-  return {
-    _id: 'obj-1',
-    objnum: 100,
-    type: 3,
-    owner: { type: 'character', id: 'char-1' },
-    slot: null,
-    equipped: false,
-    value: 50,
-    shotscur: 0,
-    schemaVersion: 1,
-    ...overrides,
-  }
+  return makeObjectInstance({ type: 3, ...overrides })
 }
 
 describe('CharacterRepository (integration)', () => {
@@ -64,7 +54,7 @@ describe('CharacterRepository (integration)', () => {
     harness = await createMongoTestDb('muhan_character_repo_test')
     db = harness.db
     // unique 인덱스는 mongod 수명 동안 1회만 만들면 된다(deleteMany는 인덱스를 지우지 않는다).
-    objects = new ObjectRepository(db)
+    objects = new ObjectRepository(db, makeTemplateIndex([]), { warn: vi.fn() })
     repo = new CharacterRepository(db, objects)
     await objects.init()
     await repo.init()

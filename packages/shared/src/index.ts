@@ -14,6 +14,7 @@ export { loadWorldFile } from './worldLoader.js'
 export type {
   ExitEdge,
   ItemInstance,
+  ObjectProperties,
   CreatureInstance,
   PermMonSlot,
   RoomNode,

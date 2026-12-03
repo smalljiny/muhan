@@ -166,7 +166,16 @@ export const OPERMT = 0
 export const OHIDDN = 1
 /** 투명 아이템 — OINVIS(mtype.h). 방 바닥 목록에서 제외(object.c:174 list_obj, 관찰자 PDINVI 예외는 후속 항목). */
 export const OINVIS = 2
-/** 영구2(회수 불가). */
+/** 컨테이너 — OCONTN(mtype.h:482). 미착용 컨테이너의 `shotscur`(내용물 수)를 소지 개수에 더한다(count_inv). */
+export const OCONTN = 6
+/**
+ * 무게 없는 보관 — OWTLES(mtype.h:483). 부모 컨테이너의 무게 합산(weight_obj)과 미착용 소지 무게
+ * 합산(weight_ply)에서 제외된다. 착용품은 OWTLES여도 무게를 센다.
+ */
+export const OWTLES = 7
+/** 임시 영구 — OTEMPP(mtype.h:484). 줍기 성공 시 OPERM2와 함께 해제된다(command2.c `get`). */
+export const OTEMPP = 8
+/** 영구2(회수 불가). 영구 인벤 아이템 — OPERM2(mtype.h:485). */
 export const OPERM2 = 9
 /** 집을 수 없음(회수 불가). */
 export const ONOTAK = 17

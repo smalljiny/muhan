@@ -1,5 +1,4 @@
 import type { Character, ObjectInstance, RoomNode, ServerEvent } from 'shared'
-import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
 import {
   createLiveCharacterEntry,
   type EntryLogger,
@@ -30,7 +29,9 @@ import {
   type RoomPlayerResolver,
 } from '../world/roomTargetResolvers.js'
 import { defaultFleeRng, type MoveActor, type TryMoveDeps } from '../world/tryMove.js'
-import { createMarkObjectDeleted } from '../save/markObjectDeleted.js'
+import { ObjectId } from 'mongodb'
+import { createMarkObjectDeleted, type RawMarkDirty } from '../save/markObjectDeleted.js'
+import { createMarkObjectDirty } from '../save/markObjectDirty.js'
 import type { MoveHandlerDeps } from './handlers/move.js'
 import type { TrainHandlerDeps } from './handlers/train.js'
 import type { StudyHandlerDeps } from './handlers/study.js'
@@ -53,6 +54,7 @@ import { createStatusGrant } from './statusGrant.js'
 import { createHealthPulseHandler, type HealthPulseWiringDeps } from './healthPulseWiring.js'
 import type { AttackHandlerDeps } from './handlers/attack.js'
 import type { GetHandlerDeps } from './handlers/get.js'
+import type { InventoryHandlerDeps } from './handlers/inventory.js'
 import type { LiveWorldBinding } from './liveWorldBinding.js'
 import type { ChannelPort, ChannelDeliveryContext } from './channelPort.js'
 import type { SessionLifecyclePort } from './sessionLifecyclePort.js'
@@ -125,14 +127,6 @@ export interface LiveWorldWiringBundle {
     hydrateInventory(id: string): Promise<ObjectInstance[]>
   }
   /**
-   * object 템플릿 인덱스(objnum → 템플릿). boot가 `loadObjectTemplates()`로 **1회** 만들어 싣는다 —
-   * objects.json은 부팅 시 고정 콘텐츠라 세션·명령마다 다시 읽을 이유가 없고, 모든 소비자가 같은
-   * 참조를 봐야 이름·스탯 해석이 갈리지 않는다(#3 단일 공유 불변식의 확장).
-   *
-   * 소비자는 인스턴스↔템플릿 결합과 인벤 스코프 이름 해석(#120)이다.
-   */
-  readonly objectTemplates: ObjectTemplateIndex
-  /**
    * 몬스터 스폰 템플릿 인덱스(몬스터 번호 → 템플릿). 사망 seam의 MSUMMO 소환·MPERMT 리스폰 타이머 리셋이
    * 소비한다(`CreatureDeathDeps.templates`).
    *
@@ -161,6 +155,15 @@ export interface LiveWorldWiringBundle {
   /** 변경 엔티티 side registry 기록 — 이동 write-behind·종료 정리가 소비한다(실 flush는 저장 스케줄러). */
   readonly markDirty: (collection: string, id: string, snapshot: unknown) => void
   /**
+   * 꼬리 이동 마킹 seam(`SaveEngine.markDirtyRelocating`) — 같은 키가 tracker에 대기 중이면 꼬리로
+   * 옮겨 다시 마킹한다. objects 툼스톤 seam(`markObjectDeleted`)이 소비한다.
+   *
+   * markDirty의 선택 4번째 인자가 아니라 **별도의 필수 필드**인 이유: 3인자 위임 람다
+   * `(c, i, s) => saveEngine.markDirty(c, i, s)`는 선택 인자를 조용히 버린 채 타입 검사를 통과한다.
+   * 필수 필드면 부팅·하네스 조립에서 빠뜨린 것이 컴파일 오류가 된다.
+   */
+  readonly markDirtyRelocating: RawMarkDirty
+  /**
    * 미영속 스냅샷 조회 seam(`SaveEngine.peekPending`). 원시 `(collection, id)` 형태로 싣고, 팩토리가
    * `'characters'`로 **1회 좁혀** 진입 코어에 준다(markDirty → markCharacterDirty 관례 미러).
    *
@@ -168,6 +171,16 @@ export interface LiveWorldWiringBundle {
    * 자기 스키마로 런타임 검증한다.
    */
   readonly peekPending: (collection: string, id: string) => unknown
+  /**
+   * objects 라우트 미영속 스냅샷 조회 seam(`SaveEngine.peekPendingObjects`) — 진입 코어의 재적재가
+   * 저장소 인벤 위에 upsert·툼스톤을 겹치는 데 쓴다(D15). 원시 `peekPending`으로 좁힐 수 없는 이유는
+   * 그것이 단건(id) 조회라 "이 캐릭터 소유로 새로 생긴 문서"를 열거하지 못하기 때문이다.
+   *
+   * **필수 필드다**. 누락하면 release 뒤 flush 전 재진입에서 줍기가 사라지고 소모된 비법서가 되살아나는
+   * 조용한 실패가 나므로 부팅·하네스 조립에서 빠뜨린 것을 컴파일 오류로 만든다. 반환은 검증 전 원시
+   * 스냅샷이며 소비 지점(hydrate)이 검증한다.
+   */
+  readonly peekPendingObjects: () => ReadonlyArray<unknown>
   /** 현재 게임시각(0~23) — 이동 시간 게이트가 소비한다(gameTime.currentHour 주입). */
   readonly currentHour: () => number
   /**
@@ -234,8 +247,8 @@ export interface LiveWorldWiring {
    */
   readonly trainDeps: TrainHandlerDeps
   /**
-   * progress:study 연결용 학습 의존(라이브 레지스트리·템플릿 인덱스·now·두 영속 마킹 seam).
-   * 신규 원재료는 `now` 하나뿐이고, 나머지는 기존 seam(레지스트리·objectTemplates·markDirty 파생)의 조합이다.
+   * progress:study 연결용 학습 의존(라이브 레지스트리·now·두 영속 마킹 seam).
+   * 신규 원재료는 `now` 하나뿐이고, 나머지는 기존 seam(레지스트리·markDirty 파생)의 조합이다.
    */
   readonly studyDeps: StudyHandlerDeps
   /**
@@ -249,6 +262,11 @@ export interface LiveWorldWiring {
    * markCharacterDirty·이름 리졸버·방 송신기·시계·logger)를 그대로 재사용해 1회 조립한다(#3).
    */
   readonly getDeps: GetHandlerDeps
+  /**
+   * inventory:list 연결용 소지품 조회 의존. 신규 원재료 없이 묶음 레지스트리·시계를 그대로 싣는다 —
+   * 조회는 상태를 바꾸지 않아 마킹·송신 seam이 필요 없다.
+   */
+  readonly inventoryDeps: InventoryHandlerDeps
   /**
    * 라이브 전투상태 레지스트리(단일 인스턴스). 진입(place 시 등록)·공격 핸들러(조회·교체 등록)·
    * 세션 종료(되쓰기 후 제거)가 같은 참조를 본다. 세 소비자가 갈리면 hp가 갈래마다 다르게 보인다.
@@ -293,14 +311,15 @@ export function createLiveWorldWiring(
   // characters 스냅샷 seam — 1회 생성해 moveDeps·lifecyclePort가 같은 인스턴스를 공유한다(계약 단일화).
   const markCharacterDirty = createMarkCharacterDirty(bundle.markDirty)
 
-  // objectDeletions 삭제 마킹 seam — 같은 이유로 **1회** 생성한다(#3). 삭제 호출처가 늘어도
-  // (버림·소모품 등) 같은 인스턴스를 나눠 쓴다.
+  // objects 라우트 툼스톤 마킹 seam — 같은 이유로 **1회** 생성한다(#3). 삭제 호출처가 늘어도
+  // (버림·소모품 등) 같은 인스턴스를 나눠 쓴다. 꼬리 이동 seam(`markDirtyRelocating`)으로 조립해
+  // tracker 대기 중인 같은 키 upsert 뒤로 툼스톤을 옮긴다(학습 저장 순서, study.ts 헤더 참조).
   //
   // 형제 `markCharacterDirty`와 달리 이 seam은 `LiveWorldWiring` 산출물에 노출하지 않는다. 노출의 효용은
   // "여러 파생 seam이 같은 인스턴스를 쓴다"를 테스트가 단언할 수 있게 하는 것인데(둘 다 프로덕션에서
   // `wiring.*`로 직접 읽는 호출자는 없다 — 소비는 전부 파생된 deps를 통한다), 내부 소비자가
   // studyDeps 하나뿐이면 단언할 대상이 없어 인터페이스만 넓어진다. 두 번째 소비자가 생기면 그때 노출한다.
-  const markObjectDeleted = createMarkObjectDeleted(bundle.markDirty)
+  const markObjectDeleted = createMarkObjectDeleted(bundle.markDirtyRelocating)
 
   // characters pending 조회 seam — 원시 `peekPending`을 'characters'로 **1회** 좁힌다(#3, markCharacterDirty 미러).
   // 좁힘이 여러 곳에 흩어지면 컬렉션 리터럴 오타가 조용한 "pending 없음"이 되어 #124가 되살아난다.
@@ -355,6 +374,7 @@ export function createLiveWorldWiring(
     broadcastJoin: presence.broadcastJoin,
     broadcastLeave: presence.broadcastLeave,
     peekPendingCharacter,
+    peekPendingObjects: bundle.peekPendingObjects,
     logger: bundle.logger,
   })
 
@@ -394,17 +414,14 @@ export function createLiveWorldWiring(
   const entry: LiveCharacterEntry = {
     ...entryCore,
     place: (live: LiveCharacter) => {
-      entryCore.place(live)
-      // 조립 출처는 **라이브 레지스트리의 기준 엔트리**다. `entryCore.place`는 멱등이라 이미 점유자면
-      // 조기 반환하며 `register(live)`를 하지 않는데(`liveCharacterEntry.ts:218`), 그때 인자로 받은
-      // `live`는 hydrate했다가 버려진 문서다. 그 버려진 문서로 조립하면 재접속~첫 공격 구간이
-      // 스테일 파생값(armor·thaco·level)으로 계산된다 — carry가 지켜 주는 hp·mp·쿨다운 밖의 필드다.
-      // 지금은 다음 공격의 재조립이 덮어 주지만 몬스터 반격 tick(#99)이 붙으면 그 구간이 관측된다.
-      // `?? live`는 도달 불가 방어선이다 — `place`는 등록하거나(신규) 이미 점유자라 조기 반환하는데,
-      // 점유(occupants)와 레지스트리 엔트리는 `release`가 함께 지우므로 둘은 항상 같이 존재한다.
-      const authoritative = bundle.liveRegistry.get(live.character._id) ?? live
+      // 조립 출처는 **라이브 레지스트리의 기준 엔트리**(`entryCore.place`의 반환값)다. place는 멱등이라
+      // 이미 점유자면 `register(live)`를 하지 않는데, 그때 인자로 받은 `live`는 hydrate했다가 버려진 문서다.
+      // 그 버려진 문서로 조립하면 재접속~첫 공격 구간이 스테일 파생값(armor·thaco·level)으로 계산된다 —
+      // carry가 지켜 주는 hp·mp·쿨다운 밖의 필드다. 지금은 다음 공격의 재조립이 덮어 주지만 몬스터 반격
+      // tick(#99)이 붙으면 그 구간이 관측된다.
+      const authoritative = entryCore.place(live)
       const registered = combatRegistry.get(authoritative.character._id)
-      // G3: 최초 입장일 때만 인벤 결합 실패를 경고로 남긴다(던지지 않는다). 판정은 아래 carry와 같은
+      // G3: 최초 입장일 때만 착용 slot 무효를 경고로 남긴다(던지지 않는다). 판정은 아래 carry와 같은
       // 기준(등록된 전투상태 없음)이다 — 재접속(멱등 조기 반환)은 전투상태가 남아 있어 반복하지 않고,
       // 축출·종결 뒤 새 로그인은 `release`가 전투상태를 지웠으므로 다시 남긴다. 진단 대상은 실제로
       // 등록된 기준 엔트리의 인벤토리다.
@@ -413,14 +430,12 @@ export function createLiveWorldWiring(
           bundle.logger,
           authoritative.character._id,
           authoritative.inventory,
-          bundle.objectTemplates,
         )
       }
       const carry = registered === undefined ? undefined : toCarry(registered)
       const flags = composeCharacterFlags(authoritative.character, bundle.now())
-      combatRegistry.register(
-        assemblePlayerCombatState(authoritative, bundle.objectTemplates, flags, carry),
-      )
+      combatRegistry.register(assemblePlayerCombatState(authoritative, flags, carry))
+      return authoritative
     },
     // 등록·제거를 같은 래퍼가 대칭으로 담당한다 — 제거를 lifecyclePort에만 두면 `entry.release`를
     // 포트 밖에서 부르는 호출자가 생겼을 때 전투상태가 남는다. `remove`는 미등록에 no-op이라
@@ -492,7 +507,6 @@ export function createLiveWorldWiring(
   // 두 마킹은 위에서 1회씩 만든 인스턴스를 그대로 싣는다(#3).
   const studyDeps: StudyHandlerDeps = {
     liveRegistry: bundle.liveRegistry,
-    objectTemplates: bundle.objectTemplates,
     now: bundle.now,
     markCharacterDirty,
     markObjectDeleted,
@@ -540,7 +554,6 @@ export function createLiveWorldWiring(
     ...deathSeams,
     liveRegistry: bundle.liveRegistry,
     combatRegistry,
-    objectTemplates: bundle.objectTemplates,
     resolveRoom,
     resolveRoomCreature,
     resolveRoomPlayer,
@@ -559,16 +572,26 @@ export function createLiveWorldWiring(
     logger: bundle.logger,
   }
 
-  // 줍기 의존 — 신규 원재료는 없다. 이름 리졸버·방 송신기는 world:room 생산자·presence 방송기와 같은
-  // 참조여야 관찰자 방 뷰의 이름 규칙과 전송 경로가 갈리지 않는다(#3).
+  // 줍기 의존 — 이름 리졸버·방 송신기는 world:room 생산자·presence 방송기와 같은 참조여야 관찰자 방 뷰의
+  // 이름 규칙과 전송 경로가 갈리지 않는다(#3). 일반 아이템 소유 문서 마킹은 일반 markDirty seam으로
+  // 조립한다 — upsert는 꼬리 이동이 필요 없다(`markObjectDirty` 헤더). 새 `_id`는 Mongo ObjectId 16진
+  // 문자열이다(spec §3.4 — 저장소 `_id` 정렬과 같은 체계).
   const getDeps: GetHandlerDeps = {
     liveRegistry: bundle.liveRegistry,
     resolveRoom,
     now: bundle.now,
     markCharacterDirty,
+    markObjectDirty: createMarkObjectDirty(bundle.markDirty),
+    newObjectId: () => new ObjectId().toHexString(),
     resolveCharacterName,
     sendToRoom,
     logger: bundle.logger,
+  }
+
+  // 소지품 조회 의존 — 읽기 전용이라 레지스트리 조회와 실명 판정 시계만 싣는다.
+  const inventoryDeps: InventoryHandlerDeps = {
+    liveRegistry: bundle.liveRegistry,
+    now: bundle.now,
   }
 
   assembleAndBindCombatTick(bundle, {
@@ -589,11 +612,10 @@ export function createLiveWorldWiring(
       resolveCharacterName,
       presence,
       awardedPlayerIds: () => awardCollector.current(),
-      // 특수공격 상태 부여 — 같은 라이브·전투 레지스트리·템플릿·시계·영속 마킹 인스턴스를 싣는다(#3).
+      // 특수공격 상태 부여 — 같은 라이브·전투 레지스트리·시계·영속 마킹 인스턴스를 싣는다(#3).
       grantStatuses: createStatusGrant({
         liveRegistry: bundle.liveRegistry,
         combatRegistry,
-        objectTemplates: bundle.objectTemplates,
         now: bundle.now,
         markCharacterDirty,
       }),
@@ -617,6 +639,7 @@ export function createLiveWorldWiring(
     studyDeps,
     attackDeps,
     getDeps,
+    inventoryDeps,
     combatRegistry,
     lifecyclePort,
     resolveRoom,
@@ -709,7 +732,6 @@ function assembleAndBindHealthPulse(bundle: LiveWorldWiringBundle, parts: Health
     liveRegistry: bundle.liveRegistry,
     combatRegistry: parts.combatRegistry,
     resolveRoomById: parts.resolveRoomById,
-    objectTemplates: bundle.objectTemplates,
     now: bundle.now,
     rng: defaultCombatRng,
     markCharacterDirty: parts.markCharacterDirty,

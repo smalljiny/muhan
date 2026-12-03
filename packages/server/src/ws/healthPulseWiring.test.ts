@@ -89,7 +89,6 @@ function setup(options: SetupOptions = {}) {
     liveRegistry,
     combatRegistry,
     resolveRoomById,
-    objectTemplates: new Map(),
     now,
     rng: options.rng ?? maxRollRng,
     markCharacterDirty,
@@ -110,7 +109,7 @@ function setup(options: SetupOptions = {}) {
   ): void => {
     const live = { character, inventory: [] }
     liveRegistry.register(live)
-    combatRegistry.register({ ...assemblePlayerCombatState(live, new Map(), NO_FLAGS), ...vitals })
+    combatRegistry.register({ ...assemblePlayerCombatState(live, NO_FLAGS), ...vitals })
   }
   /** 시계를 `tick`으로 맞추고 처리기를 1회 돌린다. */
   const runAt = (tick: number): void => {

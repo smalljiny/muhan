@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import type { CreatureInstance, ItemInstance, RoomNode } from 'shared'
+import {
+  maxWeight,
+  type CarrierState,
+  type CreatureInstance,
+  type ItemInstance,
+  type RoomNode,
+} from 'shared'
 import {
   makeCreature,
   makeItem,
@@ -17,6 +23,8 @@ import {
   PBLIND,
   PDINVI,
 } from '../world/hexFlags.js'
+import { makeCharacter } from '../world/characterFixtures.testutil.js'
+import { carryState } from './carryState.js'
 import { resolveGet, type GetInput } from './get.js'
 
 /**
@@ -24,7 +32,8 @@ import { resolveGet, type GetInput } from './get.js'
  *
  * 각 거부 테스트는 검증 대상 게이트보다 **앞선 게이트를 전부 통과하는** 입력으로 만든다
  * (`.harness/rules/testing.md` 다층 guard 원칙). 기본 입력(`baseInput`)은 모든 게이트를 통과해
- * `money`가 되고, 각 테스트는 한 조건만 덧붙인다.
+ * `money`가 되고, 각 테스트는 한 조건만 덧붙인다. 일반 아이템 게이트(7~10행)는
+ * `items/get.object.test.ts`가 맡는다.
  */
 
 /** 오라클 상수를 구현과 독립으로 옮겨 적는다 — mtype.h:103 CARETAKER, MONEY 타입 10. */
@@ -51,6 +60,12 @@ function makeGuard(instanceId: string, name: string, extraBits: number[] = []): 
   return makeCreature(instanceId, name, { flags: flagsHex(MGUARD, ...extraBits) })
 }
 
+/** 빈 소지 인벤의 실제 소지 상태 — 무게·개수 모두 여유가 있다. */
+const ROOMY_CARRIER: CarrierState = carryState(
+  { character: makeCharacter(), inventory: [] },
+  NO_FLAGS,
+)
+
 function baseInput(room: RoomNode, overrides: Partial<GetInput> = {}): GetInput {
   return {
     room,
@@ -58,6 +73,7 @@ function baseInput(room: RoomNode, overrides: Partial<GetInput> = {}): GetInput 
     observerFlags: NO_FLAGS,
     observerClass: 0,
     gold: 0,
+    carrier: ROOMY_CARRIER,
     ...overrides,
   }
 }
@@ -272,15 +288,25 @@ describe('resolveGet — 5행 not-takeable', () => {
   })
 })
 
-describe('resolveGet — 6행 not-yet(포트 전용)', () => {
-  it('type이 없는 아이템은 not-yet', () => {
-    const room = makeRoom({ items: [{ ...makeItem('i-thing', '동전 모양 돌') }] })
+describe('resolveGet — 6행 이후 비-MONEY 분기', () => {
+  it('유효한 일반 아이템(type 5)은 object{item} — room.items의 같은 참조', () => {
+    const thing = makeCoin('i-armor', { type: 5 })
+    const room = makeRoom({ items: [thing] })
+
+    const outcome = resolveGet(baseInput(room))
+
+    expect(outcome).toEqual({ kind: 'object', item: thing })
+    expect(outcome.kind === 'object' && outcome.item).toBe(thing)
+  })
+
+  it('type 15 아이템은 not-yet(D10)', () => {
+    const room = makeRoom({ items: [makeCoin('i-board', { type: 15 })] })
 
     expect(resolveGet(baseInput(room))).toEqual({ kind: 'not-yet' })
   })
 
-  it('type이 MONEY가 아니면 not-yet', () => {
-    const room = makeRoom({ items: [makeCoin('i-armor', { type: 5 })] })
+  it('questnum 1 아이템은 not-yet(D5)', () => {
+    const room = makeRoom({ items: [makeCoin('i-quest', { type: 5, questnum: 1 })] })
 
     expect(resolveGet(baseInput(room))).toEqual({ kind: 'not-yet' })
   })
@@ -364,9 +390,22 @@ describe('resolveGet — 게이트 순서(조건 중첩)', () => {
     expect(resolveGet(baseInput(room))).toEqual({ kind: 'not-takeable' })
   })
 
-  it('not-yet > overflow — 금액 위반인 비-MONEY 아이템은 not-yet', () => {
-    const room = makeRoom({ items: [makeCoin('i-thing', { type: 5, value: -1 })] })
+  it('비-MONEY 분기는 금액을 보지 않는다 — type 5, value -1 아이템은 object', () => {
+    const thing = makeCoin('i-thing', { type: 5, value: -1 })
+    const room = makeRoom({ items: [thing] })
 
-    expect(resolveGet(baseInput(room))).toEqual({ kind: 'not-yet' })
+    expect(resolveGet(baseInput(room))).toEqual({ kind: 'object', item: thing })
+  })
+
+  it('MONEY는 무게·개수 게이트를 보지 않는다 — 소지 상한을 넘은 소지자도 money(D7)', () => {
+    const coin = makeCoin('i-coin', { weight: 1 })
+    const room = makeRoom({ items: [coin] })
+    const full: CarrierState = {
+      ...ROOMY_CARRIER,
+      weightCarried: maxWeight(ROOMY_CARRIER.context),
+      invCount: 151,
+    }
+
+    expect(resolveGet(baseInput(room, { carrier: full }))).toEqual({ kind: 'money', item: coin })
   })
 })

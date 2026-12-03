@@ -28,6 +28,7 @@ import type { CharacterRepository } from '../repo/characterRepository.js'
 import type { BankRepository } from '../repo/bankRepository.js'
 import type { WorldRepository } from '../repo/worldRepository.js'
 import type { ObjectRepository } from '../repo/objectRepository.js'
+import { promoteV1 } from '../repo/objectPromotion.js'
 import type { LiveWorldWiringBundle } from './liveWorldWiring.js'
 import { createInstanceIdAllocator } from '../world/spawn.js'
 import {
@@ -45,15 +46,13 @@ import {
 // 계층별 단위 테스트(Story 1~7)는 각 seam을 고정했지만 그 사이의 연결이 실제로 이어졌는지는 증명하지
 // 못한다 — 이 파일이 실 TCP 소켓 1개로 그 연결을 관통시킨다.
 //
-// ## 형제 스위트와의 결정적 차이 — 기준 템플릿 인덱스를 싣는다
-// `liveWorld.e2e.test.ts`는 `objectTemplates: new Map()`(합성 빈 인덱스)을 싣기 때문에 기준 데이터가
-// 실제로 연마 가능한지를 검출하지 못한다. 이 스위트는 `loadObjectTemplates()`로 `data/world/objects.json`
-// 기준 709엔트리를 그대로 실어, 시드한 비법서가 **실 콘텐츠**로 해석되고 게이트를 통과하는 것까지
-// 관통시킨다.
+// ## 형제 스위트와의 결정적 차이 — 기준 콘텐츠로 시드한다
+// 이 스위트는 `loadObjectTemplates()`로 `data/world/objects.json` 기준 엔트리를 읽어, 시드 비법서를
+// v1 문서 승격(`promoteV1` — 저장소 읽기 경계와 같은 함수)으로 만든다. 그래서 시드 인스턴스가 **실 콘텐츠**
+// 속성(이름·type·ndice·magicpower·flags)을 싣고 게이트를 통과하는 것까지 관통시킨다.
 //
-// ⚠ 닫히는 것은 그 하나뿐이다. **boot(`index.ts`)의 묶음 조립은 여전히 미검증**이다 — 이 파일도
-// `LiveWorldWiringBundle` 리터럴을 자체 구성하므로, boot가 `objectTemplates`에 무엇을 싣는지는 여기서
-// 검출되지 않는다(`index.ts`는 커버리지 제외 연결 코드라 설계상 그렇다).
+// ⚠ 이 파일의 objects repo는 fake라 실제 저장소 읽기 경계(승격·`_id` 바이트 순 정렬)는 거치지 않는다.
+// 그 경계는 `repo/objectRepository.test.ts`가 Mongo로 고정한다.
 //
 // ## 두 번째 책임 — release 후 재접속의 소켓판(#124)
 // 마지막 케이스는 학습 흐름이 아니라 **재접속 overlay 경로**를 관통시킨다. 그 경로의 규칙 층은
@@ -100,7 +99,7 @@ const CHAR_CLASS = 5
 const BOOK_OBJNUM = 142
 /** 시드 비법서가 담은 주문번호(`magicpower - 1`) — 카탈로그 12번 `혼동`. */
 const BOOK_SPELL_NO = 12
-/** 시드 인스턴스 `_id` — `progress:studied.consumedObjectId`·`objects.deleteById` 단언의 기준값이다. */
+/** 시드 인스턴스 `_id` — `progress:studied.consumedObjectId`·`objects.deleteIfExists` 단언의 기준값이다. */
 const BOOK_INSTANCE_ID = 'study-e2e-book-1'
 
 /**
@@ -153,30 +152,37 @@ function makeCharacter(): Character {
 }
 
 /**
- * 시드 비법서 인스턴스 — `objectSchema.parse`를 통과시켜 만든다.
+ * 시드 비법서 인스턴스 — v1 문서를 기준 템플릿으로 승격한 뒤 `objectSchema.parse`를 통과시켜 만든다.
  *
  * 리터럴을 그대로 쓰지 않는 이유는 형태 계약을 **런타임에** 강제하기 위해서다. 이 스위트의 fake repo는
- * 인스턴스를 검증 없이 돌려주므로(실 `ObjectRepository.findByOwner`는 `objectSchema.parse`한다), 파싱을
- * 끼우지 않으면 스키마가 거부할 시드로도 시나리오가 통과해 연결 검출력이 떨어진다.
+ * 인스턴스를 검증 없이 돌려주므로(실 `ObjectRepository.findByOwner`는 검증·승격한다), 파싱을
+ * 끼우지 않으면 스키마가 거부할 시드로도 시나리오가 통과해 연결 검출력이 떨어진다. 템플릿이 없으면
+ * 승격 결과가 `undefined`라 parse가 던진다.
+ *
+ * 저장 type은 템플릿과 같은 SCROLL이다 — 승격은 저장값 우선이라 study()의 ② SCROLL 게이트가 읽는
+ * `found.template.type`은 이 값이다(스펙 D9).
  */
 function makeBookInstance(
   objnum: number,
   instanceId: string,
   template: ObjectTemplate | undefined,
 ): ObjectInstance {
-  return objectSchema.parse({
-    _id: instanceId,
-    objnum,
-    // ⚠ 인스턴스의 type은 스키마 필수 필드를 채울 뿐이다 — study()의 ② SCROLL 게이트가 읽는 것은
-    //   `found.template.type`(기준 인덱스)이지 이 값이 아니다. 여기를 바꿔도 게이트는 흔들리지 않는다.
-    type: SCROLL,
-    owner: { type: 'character', id: CHAR },
-    slot: null,
-    equipped: false,
-    value: template?.value ?? 0,
-    shotscur: 1,
-    schemaVersion: 1,
-  })
+  return objectSchema.parse(
+    promoteV1(
+      {
+        _id: instanceId,
+        objnum,
+        type: SCROLL,
+        owner: { type: 'character', id: CHAR },
+        slot: null,
+        equipped: false,
+        value: template?.value ?? 0,
+        shotscur: 1,
+        schemaVersion: 1,
+      },
+      OBJECT_TEMPLATES,
+    ),
+  )
 }
 
 /** 기본 시드 인벤 — 비법서 1권. 재접속 회귀 케이스만 두 번째 권을 얹어 호출한다. */
@@ -185,10 +191,11 @@ function defaultInventory(): ObjectInstance[] {
 }
 
 /**
- * 두 write 시도 순서를 한 배열에 기록하는 라우트 태그. `characters`가 `objectDeletions`보다 먼저
- * 나와야 한다(study 핸들러의 마킹 순서 계약 — `ws/handlers/study.ts` 헤더 "마킹 순서" 참조).
+ * 두 write 시도 순서를 한 배열에 기록하는 라우트 태그. `characters`가 objects 툼스톤 삭제
+ * (`objects:delete`)보다 먼저 나와야 한다(study 핸들러의 마킹 순서 — `ws/handlers/study.ts` 헤더
+ * "마킹 순서" 참조). `objects:upsert`는 학습 경로에서 나오면 안 된다.
  */
-type WriteRoute = 'characters' | 'objectDeletions'
+type WriteRoute = 'characters' | 'objects:delete' | 'objects:upsert'
 
 /**
  * 로드(findById·hydrateInventory)와 flush(updateById)를 한 객체에 둔 fake character repo.
@@ -205,9 +212,10 @@ interface FakeCharacterRepo {
   updateById: ReturnType<typeof vi.fn<(id: string, patch: Partial<Character>) => Promise<void>>>
 }
 
-/** 삭제 write만 관측하는 fake object repo — 형제 스위트의 빈 `objectStub`을 대체한다. */
+/** objects 라우트 write를 관측하는 fake object repo — 형제 스위트의 빈 `objectStub`을 대체한다. */
 interface FakeObjectRepo {
-  deleteById: ReturnType<typeof vi.fn<(id: string) => Promise<void>>>
+  deleteIfExists: ReturnType<typeof vi.fn<(id: string) => Promise<void>>>
+  upsert: ReturnType<typeof vi.fn<(doc: ObjectInstance) => Promise<void>>>
 }
 
 function makeCharacterRepo(
@@ -231,8 +239,12 @@ function makeCharacterRepo(
 
 function makeObjectRepo(writeOrder: WriteRoute[]): FakeObjectRepo {
   return {
-    deleteById: vi.fn<(id: string) => Promise<void>>(() => {
-      writeOrder.push('objectDeletions')
+    deleteIfExists: vi.fn<(id: string) => Promise<void>>(() => {
+      writeOrder.push('objects:delete')
+      return Promise.resolve()
+    }),
+    upsert: vi.fn<(doc: ObjectInstance) => Promise<void>>(() => {
+      writeOrder.push('objects:upsert')
       return Promise.resolve()
     }),
   }
@@ -246,6 +258,8 @@ interface StudyHarness {
   characterRepo: FakeCharacterRepo
   objectRepo: FakeObjectRepo
   saveEngine: SaveEngine
+  /** app에 넘긴 라이브 월드 묶음 — 실 SaveEngine 위임 단정용. */
+  bundle: LiveWorldWiringBundle
   /** repo에 도달한 write의 시도 순서(라우트 태그 시퀀스). */
   writeOrder: WriteRoute[]
 }
@@ -254,8 +268,8 @@ interface StudyHarness {
  * 라이브 월드 묶음을 실 SaveEngine에 연결한 app을 만든다.
  *
  * 형제 스위트와 두 곳이 다르다:
- *  1. `objectTemplates`가 기준 인덱스다(합성 빈 Map이 아니다) — 이 파일의 존재 이유(위 헤더 참조).
- *  2. objects repo가 빈 stub이 아니라 `deleteById`를 관측하는 fake다 — 학습이 유발하는 두 번째 write가
+ *  1. 시드 비법서가 기준 콘텐츠의 승격 결과다(합성 픽스처가 아니다) — 이 파일의 존재 이유(위 헤더 참조).
+ *  2. objects repo가 빈 stub이 아니라 `deleteIfExists`·`upsert`를 관측하는 fake다 — 학습이 유발하는 두 번째 write가
  *     실제로 repo까지 도달하는지, 그리고 어느 순서로 도달하는지를 여기서만 볼 수 있다.
  *
  * bank/world repo는 이 흐름에서 미사용이라 최소 stub을 캐스트로 채운다(형제 스위트 관례 미러).
@@ -296,13 +310,14 @@ function buildHarness(inventory: readonly ObjectInstance[] = defaultInventory())
       findById: (id) => characterRepo.findById(id),
       hydrateInventory: (id) => characterRepo.hydrateInventory(id),
     },
-    // 기준 인덱스 — boot(`index.ts`)가 싣는 것과 같은 `loadObjectTemplates()` 산출물이다.
-    objectTemplates: OBJECT_TEMPLATES,
     // 사망 seam 원재료 — 이 하네스는 소환·리스폰 경로를 검증하지 않아 빈 인덱스와 신규 발급기를 싣는다.
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),
     markDirty: (collection, id, snapshot) => saveEngine.markDirty(collection, id, snapshot),
+    markDirtyRelocating: (collection, id, snapshot) =>
+      saveEngine.markDirtyRelocating(collection, id, snapshot),
     peekPending: (collection, id) => saveEngine.peekPending(collection, id),
+    peekPendingObjects: () => saveEngine.peekPendingObjects(),
     // 이 흐름은 currentHour를 소비하지 않는다(학습 경로에 방·시간 게이트가 없다) — 묶음 필수 필드
     // 충족용이다. 형제 스위트에서는 이 값이 이동 시간 게이트의 실 입력이라 의미가 다르다.
     currentHour: () => 12,
@@ -324,17 +339,23 @@ function buildHarness(inventory: readonly ObjectInstance[] = defaultInventory())
   })
 
   const app = buildApp({ sessionAuth, liveWorldDeps: bundle })
-  return { app, room, liveRegistry, characterRepo, objectRepo, saveEngine, writeOrder }
+  return { app, room, liveRegistry, characterRepo, objectRepo, saveEngine, bundle, writeOrder }
 }
 
 /**
- * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room까지 왕복시킨다
- * (형제 스위트 `enterWorld` 미러 — 배치가 발생시키는 여분 `world:room` 프레임을 명시 소비한다).
+ * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room→inventory:snapshot까지
+ * 왕복시킨다(형제 스위트 `enterWorld` 미러 — 배치가 발생시키는 여분 `world:room`과 진입 인벤 스냅샷
+ * `inventory:snapshot{reason:'entry'}` 프레임을 명시 소비하고, 스냅샷은 `inventory`로 돌려준다).
  */
 async function enterWorld(
   client: WebSocket,
   characterId: string,
-): Promise<{ reader: MessageReader; entered: ServerEvent; room: ServerEvent }> {
+): Promise<{
+  reader: MessageReader
+  entered: ServerEvent
+  room: ServerEvent
+  inventory: ServerEvent
+}> {
   const reader = createMessageReader(client)
   await waitForOpen(client)
   await reader.next() // system:hello
@@ -344,7 +365,8 @@ async function enterWorld(
   client.send(JSON.stringify({ type: 'session:selectCharacter', characterId }))
   const entered = await reader.next() // session:entered
   const room = await reader.next() // world:room(배치 통지)
-  return { reader, entered, room }
+  const inventory = await reader.next() // inventory:snapshot{reason:'entry'}(진입 인벤 동기화)
+  return { reader, entered, room, inventory }
 }
 
 describe('학습 end-to-end (실 소켓 · 기준 템플릿 인덱스)', () => {
@@ -386,6 +408,18 @@ describe('학습 end-to-end (실 소켓 · 기준 템플릿 인덱스)', () => {
     return client
   }
 
+  it('묶음 markDirtyRelocating은 실 SaveEngine.markDirtyRelocating으로 위임된다(툼스톤이 pending으로 보인다)', () => {
+    const h = buildHarness()
+    apps.push(h.app)
+
+    h.bundle.markDirtyRelocating('objects', BOOK_INSTANCE_ID, {
+      _id: BOOK_INSTANCE_ID,
+      deleted: true,
+    })
+
+    expect(h.saveEngine.peekPending('objects', BOOK_INSTANCE_ID)).toEqual({ deleted: true })
+  })
+
   it('기준 objects.json이 시드 비법서를 연마 가능한 SCROLL로 싣는다', () => {
     // 시나리오의 전제를 기준 데이터에 대해 직접 고정한다 — 데이터가 바뀌면 아래 시나리오가 알 수 없는
     // 이유로 깨지는 대신 여기가 먼저 터져 원인을 가리킨다.
@@ -413,6 +447,12 @@ describe('학습 end-to-end (실 소켓 · 기준 템플릿 인덱스)', () => {
     const s = await enterWorld(client, CHAR)
     expect(s.entered).toMatchObject({ type: 'session:entered', characterId: CHAR })
     expect(s.room).toMatchObject({ type: 'world:room', roomId: ROOM_STUDY })
+    // world:room 뒤 진입 인벤 스냅샷이 로드한 비법서를 싣는다(#222 §3.5).
+    expect(s.inventory).toEqual({
+      type: 'inventory:snapshot',
+      reason: 'entry',
+      items: [{ id: BOOK_INSTANCE_ID, name: BOOK_TEMPLATE?.name, equipped: false, slot: null }],
+    })
     await waitFor(() => h.room.occupants.has(CHAR))
 
     // ── 2) 인벤 로드 — 진입이 소지품을 라이브 엔트리에 실었다(진입당 1회). ────────────
@@ -451,11 +491,11 @@ describe('학습 end-to-end (실 소켓 · 기준 템플릿 인덱스)', () => {
     h.app.wsShutdown.converge()
     await h.saveEngine.shutdown()
 
-    // 두 write가 각 1회씩 도달했고 characters가 objectDeletions보다 **먼저**다.
+    // 두 write가 각 1회씩 도달했고 characters가 objects 툼스톤 삭제보다 **먼저**다(upsert는 없다).
     // `writeOrder`는 두 spy 안에서 push되므로 호출 횟수·순서를 한 단언에 담는다 — `invocationCallOrder`로
     // 다시 확인해도 같은 spy의 같은 호출을 보는 것이라 독립된 증거가 아니다(이중 관측하지 않는다).
-    expect(h.writeOrder).toEqual(['characters', 'objectDeletions'])
-    expect(h.objectRepo.deleteById).toHaveBeenCalledWith(BOOK_INSTANCE_ID)
+    expect(h.writeOrder).toEqual(['characters', 'objects:delete'])
+    expect(h.objectRepo.deleteIfExists).toHaveBeenCalledWith(BOOK_INSTANCE_ID)
 
     // 저장된 characters 스냅샷에 학습한 지식 비트가 실려 있다(load-time all-zero가 아니다).
     const saved = h.characterRepo.updateById.mock.calls.at(-1)?.[1]
@@ -557,6 +597,10 @@ describe('학습 end-to-end (실 소켓 · 기준 템플릿 인덱스)', () => {
     // resumed가 아니라 entered다 = 이 진입이 hydrate를 다시 돌았다는 프레임 수준 증거다.
     expect(s2.entered).toMatchObject({ type: 'session:entered', characterId: CHAR })
     expect(s2.room).toMatchObject({ type: 'world:room', roomId: ROOM_STUDY })
+    // 재접속 진입 스냅샷은 pending 툼스톤이 겹쳐진 현재 인벤이다 — 연마로 소모한 비법서 A는 없다.
+    expect(s2.inventory).toMatchObject({ type: 'inventory:snapshot', reason: 'entry' })
+    const reentryItems = s2.inventory.type === 'inventory:snapshot' ? s2.inventory.items : []
+    expect(reentryItems.map((item) => item.id)).toEqual([BOOK2_INSTANCE_ID])
     // repo 왕복도 2회째다(첫 진입 1 + 재접속 1) — 조기 반환이었다면 1로 머문다.
     expect(h.characterRepo.findById).toHaveBeenCalledTimes(2)
 

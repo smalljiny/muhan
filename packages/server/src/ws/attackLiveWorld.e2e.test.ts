@@ -167,7 +167,7 @@ function seedObserver(): Character {
  * 인벤을 비워 맨손으로 둔다(크리·불발·내구도 굴림이 전부 `weapon !== null` 게이트 뒤에 있다).
  */
 function seedCombatState(): PlayerCombatState {
-  return assemblePlayerCombatState({ character: seedCharacter(), inventory: [] }, new Map(), '')
+  return assemblePlayerCombatState({ character: seedCharacter(), inventory: [] }, '')
 }
 
 /**
@@ -238,6 +238,8 @@ interface AttackHarness {
   liveRegistry: LiveCharacterRegistry
   characterRepo: FakeCharacterRepo
   saveEngine: SaveEngine
+  /** app에 넘긴 라이브 월드 묶음 — 실 SaveEngine 위임 단정용. */
+  bundle: LiveWorldWiringBundle
   worldClock: WorldClock
   /** 1Hz 월드 틱을 `seconds`초만큼 수동 진행시킨다(실타이머 없음 — FakeClock 기반). */
   advanceWorld(seconds: number): void
@@ -254,8 +256,7 @@ interface AttackHarness {
  *  2. `WorldClock`을 `FakeClock` 기반으로 실행해 슬롯을 수동 진행시킨다. `now`도 boot와 같이
  *     `() => worldClock.currentTick()`이라 공격 쿨다운·틱·P-flag 만료가 **한 시각 도메인**을 공유한다.
  *
- * `objectTemplates`는 빈 인덱스다 — 시드 인벤이 비어 있어 페어링 대상이 없고(맨손 전제), 기준 인덱스가
- * 실제로 소비되는지는 `studyLiveWorld.e2e.test.ts`가 자기 흐름에서 검출한다(중복 관측 회피).
+ * 시드 인벤이 비어 있어 페어링 대상이 없다(맨손 전제).
  *
  * bank/world/objects repo는 이 흐름에서 미사용이라 최소 stub을 캐스트로 채운다(형제 스위트 관례 미러).
  */
@@ -302,11 +303,13 @@ function buildHarness(creature: CreatureInstance): AttackHarness {
       findById: (id) => characterRepo.findById(id),
       hydrateInventory: (id) => characterRepo.hydrateInventory(id),
     },
-    objectTemplates: new Map(),
     spawnTemplates: worldRuntime.templates,
     alloc: worldRuntime.alloc,
     markDirty: (collection, id, snapshot) => saveEngine.markDirty(collection, id, snapshot),
+    markDirtyRelocating: (collection, id, snapshot) =>
+      saveEngine.markDirtyRelocating(collection, id, snapshot),
     peekPending: (collection, id) => saveEngine.peekPending(collection, id),
+    peekPendingObjects: () => saveEngine.peekPendingObjects(),
     // 이 흐름은 currentHour를 소비하지 않는다(전투 경로에 시간 게이트가 없다) — 묶음 필수 필드 충족용이다.
     currentHour: () => 12,
     now,
@@ -334,19 +337,26 @@ function buildHarness(creature: CreatureInstance): AttackHarness {
     liveRegistry,
     characterRepo,
     saveEngine,
+    bundle,
     worldClock,
     advanceWorld: (seconds) => worldTickClock.tick(seconds),
   }
 }
 
 /**
- * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room까지 왕복시킨다
- * (형제 스위트 `enterWorld` 미러 — 배치가 발생시키는 여분 `world:room` 프레임을 명시 소비한다).
+ * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room→inventory:snapshot까지
+ * 왕복시킨다(형제 스위트 `enterWorld` 미러 — 배치가 발생시키는 여분 `world:room`과 진입 인벤 스냅샷
+ * `inventory:snapshot{reason:'entry'}` 프레임을 명시 소비하고, 스냅샷은 `inventory`로 돌려준다).
  */
 async function enterWorld(
   client: WebSocket,
   characterId: string,
-): Promise<{ reader: MessageReader; entered: ServerEvent; room: ServerEvent }> {
+): Promise<{
+  reader: MessageReader
+  entered: ServerEvent
+  room: ServerEvent
+  inventory: ServerEvent
+}> {
   const reader = createMessageReader(client)
   await waitForOpen(client)
   await reader.next() // system:hello
@@ -356,7 +366,8 @@ async function enterWorld(
   client.send(JSON.stringify({ type: 'session:selectCharacter', characterId }))
   const entered = await reader.next() // session:entered
   const room = await reader.next() // world:room(배치 통지)
-  return { reader, entered, room }
+  const inventory = await reader.next() // inventory:snapshot{reason:'entry'}(진입 인벤 동기화)
+  return { reader, entered, room, inventory }
 }
 
 describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
@@ -408,6 +419,16 @@ describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
     clients.push(client)
     return client
   }
+
+  it('묶음 markDirtyRelocating은 실 SaveEngine.markDirtyRelocating으로 위임된다(툼스톤이 pending으로 보인다)', () => {
+    const h = buildHarness(survivorCreature())
+    apps.push(h.app)
+    clocks.push(h.worldClock)
+
+    h.bundle.markDirtyRelocating('objects', 'probe-obj', { _id: 'probe-obj', deleted: true })
+
+    expect(h.saveEngine.peekPending('objects', 'probe-obj')).toEqual({ deleted: true })
+  })
 
   it('시드 스탯이 명중·피해를 결정적으로 강제한다 (확률 단언이 없는 근거)', () => {
     // 시나리오의 전제를 **프로덕션 공식에 대해** 고정한다. 테이블만 대조하고 공식을 손으로 다시

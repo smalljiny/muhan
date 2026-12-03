@@ -2,13 +2,11 @@ import { composeCharacterFlags } from '../character/flags.js'
 import { assemblePlayerCombatState, toCarry } from '../combat/assemblePlayerCombatState.js'
 import type { CombatRegistry } from '../combat/combatRegistry.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
-import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
 import type { LiveCharacter } from '../world/liveCharacterRegistry.js'
 
-/** 재조립 의존 — 등록 상태 조회·교체와 장비 템플릿 해석. */
+/** 재조립 의존 — 등록 상태 조회·교체. 장비 스탯은 인스턴스가 싣는다. */
 export interface RefreshCombatStateDeps {
   readonly combatRegistry: Pick<CombatRegistry, 'get' | 'register'>
-  readonly objectTemplates: ObjectTemplateIndex
 }
 
 /**
@@ -33,7 +31,7 @@ export function refreshCombatState(
   const registered = deps.combatRegistry.get(live.character._id)
   if (registered === undefined) return undefined
   const flags = composeCharacterFlags(live.character, now)
-  const state = assemblePlayerCombatState(live, deps.objectTemplates, flags, toCarry(registered))
+  const state = assemblePlayerCombatState(live, flags, toCarry(registered))
   deps.combatRegistry.register(state)
   return state
 }

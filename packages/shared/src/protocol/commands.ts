@@ -118,6 +118,13 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     ...targetOrdinalPayloadSchema.shape,
     id: z.string().optional(),
   }),
+  // 소지품 조회 명령 — 인자가 없다(progress:train 선례). 실명(PBLIND) 거부와 투영은 전부 서버가 담당하고,
+  // 응답은 inventory:snapshot{reason:'list'} 상태 이벤트다. id는 상관 키(선택) — 거부 시 error 이벤트가
+  // 이 id를 correlationId로 반향한다.
+  z.strictObject({
+    type: z.literal('inventory:list'),
+    id: z.string().optional(),
+  }),
 ])
 
 export type ClientCommand = z.infer<typeof clientCommandSchema>

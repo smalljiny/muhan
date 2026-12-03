@@ -30,6 +30,14 @@
 // - `<actor.name>이(가) <itemName>을(를) 줍습니다.` — 본인은 item:gotGold로 받으므로 selfCharacterId로 가르지 않는다.
 // 두 이벤트 모두 조사를 combat:aggro 선례대로 `이(가)`·`을(를)`로 병기한다(근거는 위와 같다 — 받침 판정
 // 유틸이 없다). 방 바닥 목록은 고치지 않는다 — 뒤이어 오는 world:room 스냅샷이 금화를 빼낸다(D12).
+//
+// item:got(본인의 일반 아이템 줍기 성공)은 `당신은 <itemName>을(를) 줍습니다.` 한 문장으로 쓴다(조사 병기는 위와 같다).
+// inventory:snapshot은 reason으로 가른다(#222 spec §3.5).
+// - list(소지품 조회 응답): `equipped: false`만 남긴 뒤 이웃한 같은 이름을 `<이름> N개`(N≥2)로 묶어 쉼표로
+//   나열하고 마침표로 끝낸다 — `소지품: A, B 2개.`. 남은 항목이 없으면 `소지품: 없음.`.
+//   adjustment가 와이어에 없어 이름만으로 묶는다(spec D8 known-divergence).
+// - entry(진입 상태 동기화): 로그 줄을 쓰지 않는다 — null을 돌려주고, EventLog는 null 행을 그리지 않는다.
+// inventory:added는 별도 문구 없이 기본(원시 JSON) 표시를 따른다.
 import type { ServerEvent } from 'shared/protocol'
 
 type CombatRoundEvent = Extract<ServerEvent, { type: 'combat:round' }>
@@ -37,8 +45,15 @@ type CombatObservedEvent = Extract<ServerEvent, { type: 'combat:observed' }>
 type CombatAggroEvent = Extract<ServerEvent, { type: 'combat:aggro' }>
 type ItemGotGoldEvent = Extract<ServerEvent, { type: 'item:gotGold' }>
 type ItemObservedEvent = Extract<ServerEvent, { type: 'item:observed' }>
+type InventorySnapshotEvent = Extract<ServerEvent, { type: 'inventory:snapshot' }>
 
-export function describeEvent(event: ServerEvent, selfCharacterId: string | null = null): string {
+/**
+ * 이벤트 로그 한 행의 표시 문자열. null이면 로그 줄을 쓰지 않는 이벤트다(진입 소지품 스냅샷 등).
+ */
+export function describeEvent(
+  event: ServerEvent,
+  selfCharacterId: string | null = null,
+): string | null {
   if (event.type === 'world:room') {
     return `${event.name} (#${event.roomId})`
   }
@@ -56,6 +71,12 @@ export function describeEvent(event: ServerEvent, selfCharacterId: string | null
   }
   if (event.type === 'item:observed') {
     return describeItemObserved(event)
+  }
+  if (event.type === 'item:got') {
+    return `당신은 ${event.itemName}을(를) 줍습니다.`
+  }
+  if (event.type === 'inventory:snapshot') {
+    return describeInventorySnapshot(event)
   }
   return JSON.stringify(event)
 }
@@ -112,6 +133,31 @@ function describeItemGotGold(event: ItemGotGoldEvent): string {
 
 function describeItemObserved(event: ItemObservedEvent): string {
   return `${event.actor.name}이(가) ${event.itemName}을(를) 줍습니다.`
+}
+
+function describeInventorySnapshot(event: InventorySnapshotEvent): string | null {
+  if (event.reason === 'entry') return null
+  const carriedNames = event.items.filter((item) => !item.equipped).map((item) => item.name)
+  if (carriedNames.length === 0) return '소지품: 없음.'
+  const groups = groupAdjacentNames(carriedNames)
+  const entries = groups.map(({ name, count }) => (count >= 2 ? `${name} ${count}개` : name))
+  return `소지품: ${entries.join(', ')}.`
+}
+
+interface NameGroup {
+  readonly name: string
+  readonly count: number
+}
+
+// 이웃한 같은 이름을 하나의 묶음으로 센다. 떨어져 있는 같은 이름은 별도 묶음으로 남긴다.
+function groupAdjacentNames(names: readonly string[]): readonly NameGroup[] {
+  return names.reduce<readonly NameGroup[]>((groups, name) => {
+    const last = groups.at(-1)
+    if (last !== undefined && last.name === name) {
+      return [...groups.slice(0, -1), { name, count: last.count + 1 }]
+    }
+    return [...groups, { name, count: 1 }]
+  }, [])
 }
 
 // null 세그먼트(해당 사항 없음)를 빼고 ` · `로 잇는다.

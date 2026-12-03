@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import type { ObjectInstance } from 'shared'
 import { projectEquipStats, type EquippedPair } from './equipStats.js'
-import type { ObjectTemplate } from './objectTemplate.js'
 import { makeObjectInstance, makeObjectTemplate } from './objectFixtures.testutil.js'
+import { pairObject } from './objectPairing.js'
 
 /**
  * 이 파일의 인스턴스 기본값은 **착용 상태**다 — projectEquipStats가 착용품만 집계하므로
@@ -12,9 +12,9 @@ function makeInstance(overrides: Partial<ObjectInstance> = {}): ObjectInstance {
   return makeObjectInstance({ equipped: true, ...overrides })
 }
 
-/** 착용 쌍 팩토리. */
-function pair(inst: Partial<ObjectInstance>, tmpl: Partial<ObjectTemplate>): EquippedPair {
-  return { instance: makeInstance(inst), template: makeObjectTemplate(tmpl) }
+/** 착용 쌍 팩토리 — 스탯을 인스턴스에 직접 싣고 프로덕션 결합(`pairObject`)으로 쌍을 만든다. */
+function pair(inst: Partial<ObjectInstance>, stats: Partial<ObjectInstance>): EquippedPair {
+  return pairObject(makeInstance({ ...stats, ...inst }))
 }
 
 describe('projectEquipStats', () => {
@@ -103,5 +103,21 @@ describe('projectEquipStats', () => {
     const snapshot = structuredClone(equipped)
     projectEquipStats(equipped, 10)
     expect(equipped).toEqual(snapshot)
+  })
+})
+
+describe('EquippedPair.template — ObjectStats로 좁힘', () => {
+  it('objnum·description 없는 스탯(인스턴스 투영 형태)으로도 착용 스탯을 계산한다', () => {
+    const {
+      objnum: _objnum,
+      description: _description,
+      ...stats
+    } = makeObjectTemplate({
+      armor: 7,
+      adjustment: 2,
+    })
+    const stats19: EquippedPair = { instance: makeInstance({ slot: 19 }), template: stats }
+    const result = projectEquipStats([stats19], 0)
+    expect(result).toEqual({ equipArmor: 7, weaponAdjustment: 2, weaponProficiency: 0 })
   })
 })

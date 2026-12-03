@@ -20,6 +20,7 @@ walking-skeleton 완결 조건은 **입장 → 저장된 방 배치 → 이동 �
 | `server/src/world/liveCharacterEntry.ts` | world | 진입 코어 — `hydrate`(로드) / `place`(방 배치) / `release`(퇴장). |
 | `server/src/ws/handlers/move.ts` | ws | `world:move` → 레지스트리 조회 → `tryMove` → `currentRoom` 갱신 + `markDirty`. |
 | `server/src/ws/liveWorldBinding.ts` | ws | FSM이 소비하는 `SessionLiveWorld`(hydrate/place/roomSummary) 조립. |
+| `server/src/ws/fsm/liveWorldEntry.ts` | ws | `SessionLiveWorld` 계약(FSM 소유)과 진입 뷰(`world:room`·`inventory:snapshot{entry}`) 발생 `emitEntryView`. |
 | `server/src/ws/liveSessionLifecycleAdapter.ts` | ws | 세션 종결 시 `markDirty` → `release` 순으로 정리하는 실 `SessionLifecyclePort`. |
 | `server/src/ws/liveWorldWiring.ts` | ws | 부트 의존 묶음을 진입·이동·수명·방 채널 seam으로 파생하는 조립 팩토리. |
 | `server/src/world/roomTargetResolvers.ts` | world | 방 스코프 크리처·플레이어 이름 리졸버 + `find_crt` 가시성 게이트. 기준은 [`name-matching.md`](name-matching.md). |
@@ -85,15 +86,15 @@ interface LiveCharacter {
 
 인벤 로드가 추가하는 DB 왕복은 **세션당 정확히 1회**이며(단위 테스트가 이 상한을 고정해 N+1 유입을 막는다) `owner` 복합 인덱스를 탄다. 조회 실패는 **fail-closed**다 — 예외가 FSM으로 올라가 `error{internal}`로 진입이 거부된다. 빈 인벤으로 degrade하지 않는 이유는 소지품을 조용히 감추는 쪽이 더 나쁘기 때문이다. 소유 object 수 p95 > 50건 또는 hydrate p95 > 200ms가 관측되면 진입 지연 측정 토픽을 연다(구현부 헤더가 이 임계를 담당한다).
 
-`place(live)`는 동기이며 occupants Set을 in-place 변경한다.
+`place(live)`는 동기이며 occupants Set을 in-place 변경하고 **유효 라이브 엔트리**(레지스트리 기준)를 반환한다.
 
 1. 방 미해석이면 던진다 — `hydrate`가 유효 방을 보장하지만 async hydrate와 sync place 사이에 그래프가 바뀔 수 있는 TOCTOU 가드다. 배치 계약 경계이므로 `tryMove`의 soft `NO_EXIT`과 달리 조용히 삼키지 않는다.
-2. 이미 점유자면 즉시 반환한다(**멱등** — 재접속의 중복 추가·중복 훅 호출 방지).
-3. 레지스트리 등록 → `occupants.add` → `onRoomEntered` 훅.
+2. 이미 점유자면 즉시 반환한다(**멱등** — 재접속의 중복 추가·중복 훅 호출 방지). 반환값은 인자가 아니라 먼저 등록된 레지스트리 엔트리다 — 두 hydrate가 겹치면(인계 로그인이 DB 왕복 중) 뒤쪽 인자는 hydrate했다가 버려지는 사본이기 때문이다.
+3. 레지스트리 등록 → `occupants.add` → `onRoomEntered` 훅. 반환값은 인자 `live` 자체다.
 
 FSM(`sessionFsm.ts`)은 레지스트리·월드 그래프를 직접 만지지 않고 주입된 `SessionLiveWorld`의 3콜백(`hydrate`/`place`/`roomSummary`)만 호출한다. 인터페이스는 소비자인 FSM이 담당하고(DIP), `liveWorldBinding.ts`가 실 진입 코어·그래프로 연결한다.
 
-`enterCommand`가 **`enterWorld`(세션 등록/재연결 rebind) → `place` → `session:entered`/`session:resumed` → `world:room`** 순서를 담당한다. 이 순서를 함수 하나가 담당해야 caller가 순서를 어겨 옛 세션 종결(등록이 트리거)이 새 배치를 지우는 레이스를 만들 수 없다. `world:room`은 `place` 실행 여부와 독립적으로 `live.character.currentRoom`에서 파생하므로 place가 no-op된 resumed 경로에서도 발생한다 — 재연결 클라도 command 상태에 진입해 자기 위치가 필요하기 때문이다.
+`enterCommand`가 **`enterWorld`(세션 등록/재연결 rebind) → `place` → `session:entered`/`session:resumed` → `world:room`** 순서를 담당한다. 이 순서를 함수 하나가 담당해야 caller가 순서를 어겨 옛 세션 종결(등록이 트리거)이 새 배치를 지우는 레이스를 만들 수 없다. `world:room`과 진입 스냅샷은 hydrate 결과가 아니라 `place`가 돌려준 유효 엔트리에서 투영한다(`ws/fsm/liveWorldEntry.ts`의 `emitEntryView`). place가 no-op된 resumed·겹친 hydrate 경로에서도 발생하며 그사이 줍기 등으로 갱신된 레지스트리 엔트리를 싣는다 — 재연결 클라도 command 상태에 진입해 자기 위치가 필요하기 때문이다. `world:room` 다음에 `inventory:snapshot{reason:'entry'}`를 1회 보낸다(`session:entered|resumed → world:room → inventory:snapshot`, 계약은 [`transport-protocol.md`](transport-protocol.md)).
 
 라이브 월드 의존이 미주입이면 진입 seam 전체를 건너뛴다(기존 동작 보존).
 
@@ -131,9 +132,9 @@ fan-out 대상 결정은 `createRoomChannelAdapter`(발화자 현재 방의 occu
 
 ### 조립 (부트 → 팩토리)
 
-부트(`index.ts`)는 원재료 묶음(월드 그래프·레지스트리·characterRepo·markDirty·peekPending·currentHour·방 진입/퇴장 훅·logger·아이템 템플릿 인덱스·`now`)만 조립해 넘기고, `createLiveWorldWiring`이 진입 바인딩·이동 의존(`moveDeps`)·연마 의존(`trainDeps`)·비법서 연마 의존(`studyDeps`)·수명 포트·방 리졸버(`resolveRoom`)·`markCharacterDirty`·`markObjectDeleted` seam을 파생한다. 부트는 커버리지 제외 연결 코드이므로 파생 로직을 테스트 가능한 순수 팩토리로 뽑고 부트에는 묶음 전달만 남긴다.
+부트(`index.ts`)는 원재료 묶음(월드 그래프·레지스트리·characterRepo·markDirty·peekPending·currentHour·방 진입/퇴장 훅·logger·`now`·꼬리 이동 마킹 `markDirtyRelocating`)만 조립해 넘기고, `createLiveWorldWiring`이 진입 바인딩·이동 의존(`moveDeps`)·연마 의존(`trainDeps`)·비법서 연마 의존(`studyDeps`)·수명 포트·방 리졸버(`resolveRoom`)·`markCharacterDirty`·`markObjectDeleted` seam을 파생한다. 부트는 커버리지 제외 연결 코드이므로 파생 로직을 테스트 가능한 순수 팩토리로 뽑고 부트에는 묶음 전달만 남긴다.
 
-규칙 명령이 늘어도 원재료는 **거의** 늘지 않는다 — 팩토리가 기존 묶음에서 명령별 deps를 파생하기 때문이다. `train` 연결은 신규 원재료 0건이었고, `study` 연결은 `objectTemplates`(부팅 시 1회 조립하는 템플릿 인덱스)와 `now`(실명 만료 판정 기준 틱) 둘만 더했다. 두 번째 영속 seam인 `markObjectDeleted`는 원재료가 아니라 기존 `bundle.markDirty`에서 파생한다 — `markCharacterDirty`와 같은 규약이다.
+규칙 명령이 늘어도 원재료는 **거의** 늘지 않는다 — 팩토리가 기존 묶음에서 명령별 deps를 파생하기 때문이다. `train` 연결은 신규 원재료 0건이었고, `study` 연결은 `now`(실명 만료 판정 기준 틱)만 더했다 — 소지품이 자기기술 인스턴스라 템플릿 인덱스는 원재료에 없다. 두 번째 영속 seam인 `markObjectDeleted`는 꼬리 이동 마킹 원재료 `bundle.markDirtyRelocating`에서 파생한다(`createMarkObjectDeleted`) — 원시 마킹을 팩토리가 1회 감싸는 점은 `markCharacterDirty`와 같은 규약이다.
 
 `markCharacterDirty`는 원시 `bundle.markDirty`를 1회 감싼 **단일 인스턴스**로, `moveDeps`·`lifecyclePort`·`trainDeps`가 같은 참조를 공유한다(`characters` 스냅샷 계약의 단일화 — [`save-policy.md`](save-policy.md)). 읽기 짝인 `peekPendingCharacter`도 같은 규약이다 — 팩토리가 원시 `bundle.peekPending`을 `CHARACTERS_COLLECTION`으로 **1회 좁혀** 진입 코어에 준다. 좁힘이 여러 곳에 흩어지면 컬렉션 리터럴 오타가 조용한 "pending 없음"이 되어 #124가 되살아난다. save 계층은 collection 무지라 반환이 `unknown`이고, 좁힘 지점이 아니라 **소비 지점**(hydrate)이 자기 스키마로 런타임 검증한다.
 
@@ -178,8 +179,8 @@ fan-out 대상 결정은 `createRoomChannelAdapter`(발화자 현재 방의 occu
 - **입·퇴장 통지는 `world:presence`로 연결됨** — `createLiveWorldWiring(bundle, transport?)`가 presence 방송기(`ws/presenceBroadcaster.ts`)를 **1회** 생성해 진입 코어(`entered`·`exited`)와 `tryMove` seam(`moved-out`·`moved-in`)의 `broadcastJoin`/`broadcastLeave`에 같은 참조로 넣는다. 전송은 `ws/plugin.ts`가 `createSendToCharacter`로 만든 `sendToCharacter`를 `transport`로 주입하며, 주지 않으면 방송기는 아무것도 보내지 않는다. 방송기는 방 송신기 `sendToRoom`(`ws/roomBroadcast.ts`)에 이동자를 `exclude`로 넘겨 방 점유자에게 보내고, 이름을 해석하지 못하면 이벤트를 생략하며, 예외를 밖으로 던지지 않아 점유 갱신 경로를 끊지 않는다. 이동자 플래그는 `resolveActorFlags`가 라이브 레지스트리 문서로 합성한다([`character-flags.md`](character-flags.md)). 방 채팅 전파는 여전히 채널 포트가 담당한다.
 - **규칙 명령은 `train`·`study`·`attack` 셋이 연결됨** — 이 foundation 위에 `progress:train`(디스패처 패턴 확립 + 레벨·경험치·gold·능력치 변이), `progress:study`(#120 — 소지품 이름 해석 + 주문 지식 변이 + 비법서 소멸), `combat:attack`(#121 — 방 스코프 대상 지목 + 전투 판정 + 몬스터 사망·경험치 분배)이 얹혔다. 남은 규칙 명령은 `teach`(#119)·`cast`(#122)다. **장비 슬롯 스탯 파이프는 #121이 열었다** — `assemblePlayerCombatState`가 `pairObjects` → `projectEquipStats` → `toPlayerCombatState`로 착용 장비를 유효 전투 스탯에 반영한다.
 - **인벤 서수 기준이 오라클과 다르다** — 오라클 `add_obj_crt`(`legacy/muhan/src/player.c:857-898`)는 EUC-KR `strcmp` 이름 사전순(동명 시 `adjustment` 순) 삽입으로 인벤 순서를 유지하지만, 포트는 `findByOwner`의 `_id` 오름차순이다. KS X 1001 완성형 배열이 Unicode Hangul Syllables 배열과 달라 JS 문자열 비교로 재현되지 않는 것이 원인이며, 방 대상 서수 divergence(#137)와 같은 성격이다. `_id` 정렬은 **결정적 순서를 보장하기 위한 것**이지 오라클 재현이 아니다(Mongo 자연 순서는 계약이 아니라 같은 인벤이 조회마다 다른 서수를 낼 수 있다). 추적 이슈 [#142](https://github.com/smalljiny/muhan/issues/142), 근거는 `world/liveCharacterEntry.ts` 헤더가 담당한다.
-- **인벤 변경의 영속 경로는 삭제뿐** — `study`의 비법서 소멸만 `markObjectDeleted`로 write-behind에 실린다. 착용 토글·`shotscur` 감소·줍기 같은 비-삭제 인벤 변경은 라이브 메모리에만 남고 영속되지 않는다. 해당 명령들이 연결될 때 함께 온다.
-- **pending overlay는 캐릭터 문서에 한한다(#124)** — hydrate가 합성하는 것은 `characters` 스냅샷뿐이고 `objectDeletions`는 합성하지 않는다. 그래서 grace 만료 재접속 시 삭제 마킹됐지만 아직 flush되지 않은 비법서가 인벤에 **유령으로 남는다**. 현재 무해하다 — 재연마 시 `setKnown`·`markObjectDeleted` 모두 멱등해 수렴하고, 줍기·버리기·건네주기 경로가 0건이라 복제 경로가 없다. #121(attack)은 전리품을 방에 드롭하지 않기로 결정해(주울 수단이 없다) 이 경로를 열지 않았다. 몬스터 전투 tick 연결도 전리품을 방에 드롭하지 않는다. 그래서 이 경로는 여전히 닫혀 있다. #119(teach)가 건네주기를 열거나 전리품 드롭이 붙으면 재평가가 필요하다. 인벤 자체의 재접속 revert(위 항목)는 여전히 열려 있다 — 캐릭터 문서 쪽만 닫혔고 인벤은 닫히지 않았다.
+- **인벤 변경의 영속 경로는 줍기(upsert)와 삭제(툼스톤)** — 줍기(#222)는 `markObjectDirty`로 소유 문서 upsert를, `study`의 비법서 소멸은 `markObjectDeleted`로 툼스톤을 같은 `objects` 라우트에 싣는다([save-policy.md](save-policy.md)). 착용 토글·`shotscur` 감소 같은 나머지 인벤 변경은 라이브 메모리에만 남고 영속되지 않는다. 해당 명령들이 연결될 때 함께 온다.
+- **pending overlay는 `characters`와 `objects`를 합성한다(#124, #222)** — hydrate가 캐릭터 pending(`peekPending`)과 같은 선형화 지점에서 objects pending(`peekPendingObjects`)을 읽어 저장소 인벤에 겹친다(툼스톤 제외·문서 추가/교체·타 소유 제외, `compareIdBytes` 정렬). 그래서 flush 전에 재접속해도 줍기가 사라지거나 삭제 대기 중인 비법서가 되살아나지 않는다. 이전(#124)에는 objects pending을 합성하지 않아 삭제 마킹됐지만 아직 flush되지 않은 비법서가 인벤에 유령으로 남았고, 줍기·버리기·건네주기 경로가 0건이라 복제 경로가 없어 무해했다. 은행 보관 조회의 pending 반영은 여전히 범위 밖이다. 재적재 규칙의 기준은 save-policy.md §재적재 시 미영속 objects 반영이다.
 - **`world:room`은 스냅샷이고 입·퇴장 델타는 `world:presence`가 담당한다** — `world:room`은 발생 시점이 진입·이동 성공 두 곳뿐이다. 내가 가만히 있는 동안 다른 사람이 들어오거나 나가는 변화는 `world:presence`가 점유자 목록과 알림에 반영하고, 다음 `world:room`에서 목록이 다시 수렴한다. 몬스터·아이템 변화는 여전히 델타가 없다.
 - **스폰 정책 미완결** — orphan `currentRoom`은 `DEFAULT_START_ROOM = 1` 단일 폴백으로만 방어한다. 레벨·종족·소속별 시작지 정책은 별도다.
 - **채널 fan-out에 가시성 필터 없음** — 방 채널 fan-out은 occupants 전 멤버 대상이며 발화자 자신도 제외하지 않는다. PINVIS·어둠·투명 필터는 E5가 담당한다. (방 **표시**의 가시성 필터는 E11에서 별도로 들어왔다 — [`movement-rooms.md`](movement-rooms.md) §방 표시 가시성 필터. 두 필터는 다른 관심사다.)

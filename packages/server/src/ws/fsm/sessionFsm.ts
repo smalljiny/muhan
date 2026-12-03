@@ -7,6 +7,9 @@ import type {
 } from '../../auth/sessionAuthPort.js'
 import { OwnershipError } from '../../auth/sessionAuthPort.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
+import { emitEntryView, type SessionLiveWorld } from './liveWorldEntry.js'
+
+export type { SessionLiveWorld } from './liveWorldEntry.js'
 
 /**
  * 세션 FSM — 원작 `io->fn` 함수 포인터 상태머신을 대체하는 연결 상태 머신.
@@ -161,25 +164,6 @@ export interface SessionContext {
    *    미해석 방이면 undefined를 돌려 world:room을 생략한다.
    */
   readonly liveWorld?: SessionLiveWorld
-}
-
-/**
- * `SessionContext.liveWorld`의 구조적 형태 — 라이브 월드 진입 seam의 3콜백 계약.
- *
- * 소비자(FSM)가 이 계약을 담당한다(DIP — 인터페이스는 사용처가 정의). 셸측 연결(liveWorldBinding.ts의
- * `buildSessionLiveWorld`)이 이 타입을 `import type`으로 참조해 구현한다. 타입 전용 import는 런타임에
- * 완전히 소거되므로 3층 경계(FSM이 셸 모듈을 런타임 의존하지 않음)를 깨지 않는다. 각 콜백 의미(D-G/D-C)는
- * `SessionContext.liveWorld` 필드 주석 참조.
- */
-export interface SessionLiveWorld {
-  hydrate(characterId: string): Promise<LiveCharacter>
-  place(live: LiveCharacter): void
-  /**
-   * 방 뷰 파생 — world:room이 싣는 필드 전량(id·이름·설명·출구·점유자·아이템·몬스터)을 돌려준다.
-   * 반환 타입을 shared 와이어 계약에서 파생해 FSM이 셸 모듈 타입(`world/roomView.ts`)에 의존하지 않는다
-   * (3층 경계 유지). 셸측 구현(`buildRoomSummary`)이 같은 계약에서 파생한 `RoomView`를 돌려 구조적으로 맞물린다.
-   */
-  roomSummary(roomId: number): Omit<Extract<ServerEvent, { type: 'world:room' }>, 'type'> | undefined
 }
 
 /**
@@ -483,10 +467,12 @@ function sessionStateError(message: string): ServerEvent {
  *
  * 라이브 배치(Story 4): `live`가 주어지면(호출부에서 hydrate로 로드) `enterWorld` **직후** place한다 —
  * register→place 순서를 이 함수가 담당해, caller가 순서를 어겨 옛 세션 종결(register가 트리거)이 새 배치를
- * 지우는 레이스를 만들 수 없게 한다(D-G 3). place는 멱등이라 resumed·재-배치에서 no-op이다(D-G 1). world:room은
- * place 실행 여부와 독립적으로 `live.character.currentRoom`으로 roomSummary를 조회해 발생시키므로, place가 no-op된
- * resumed에서도 위치 통지가 나간다. entered·resumed **양쪽 모두** world:room을 발생시킨다 — 재연결 클라도 command
- * 상태에 진입해 자기 위치가 필요하기 때문이다(D-C, 완료 기준은 진입 시점만 요구하나 resumed도 의도적으로 포함).
+ * 지우는 레이스를 만들 수 없게 한다(D-G 3). place는 멱등이라 resumed·재-배치에서 no-op이다(D-G 1). 진입 뷰
+ * (world:room·inventory:snapshot)는 hydrate 결과가 아니라 place가 돌려준 **유효 엔트리**에서 투영한다 — 겹친
+ * hydrate에서 place가 no-op이면 레지스트리 엔트리가 진실이다(`emitEntryView`). entered·resumed **양쪽 모두**
+ * 진입 뷰를 발생시킨다 — 재연결 클라도 command 상태에 진입해 자기 위치·인벤이 필요하기 때문이다(D-C, 완료
+ * 기준은 진입 시점만 요구하나 resumed도 의도적으로 포함). 소켓 프레임 순서는
+ * `session:* → world:room → inventory:snapshot`이다(#222 §3.5).
  */
 function enterCommand(
   session: SessionContext,
@@ -494,21 +480,16 @@ function enterCommand(
   live?: LiveCharacter,
 ): ConnectionState {
   const outcome = session.enterWorld(characterId)
-  // live는 session.liveWorld가 주입됐을 때만 채워진다(caller 상관). 두 조건을 명시 검사해 room 블록과
-  // 가드 스타일을 맞추고, `?.`의 fails-quiet(주입 어긋나면 배치를 조용히 건너뜀) 대신 명시 분기를 쓴다.
-  if (live !== undefined && session.liveWorld !== undefined) session.liveWorld.place(live)
+  // live는 session.liveWorld가 주입됐을 때만 채워진다(caller 상관). 두 조건을 명시 검사해 `?.`의
+  // fails-quiet(주입 어긋나면 배치를 조용히 건너뜀) 대신 명시 분기를 쓴다.
+  const liveWorld = live !== undefined ? session.liveWorld : undefined
+  const placed = live !== undefined && liveWorld !== undefined ? liveWorld.place(live) : undefined
   session.emit(
     outcome === 'resumed'
       ? { type: 'session:resumed', characterId }
       : { type: 'session:entered', characterId },
   )
-  if (live !== undefined && session.liveWorld !== undefined) {
-    const summary = session.liveWorld.roomSummary(live.character.currentRoom)
-    if (summary !== undefined) {
-      // 필드를 재열거하지 않고 스프레드한다 — 계약이 넓어질 때 진입 경로가 조용히 뒤처지지 않는다.
-      session.emit({ type: 'world:room', ...summary })
-    }
-  }
+  if (liveWorld !== undefined && placed !== undefined) emitEntryView(liveWorld, placed, session.emit)
   return ConnectionState.command
 }
 

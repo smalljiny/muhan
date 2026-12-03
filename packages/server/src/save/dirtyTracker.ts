@@ -2,7 +2,7 @@
  * 변경 엔티티 추적기(side registry).
  *
  * 변경된 도메인 엔티티를 도메인 객체 자체에 `.dirty` 플래그를 심지 않고, 외부 레지스트리
- * `Map<"collection:id", { collection, id, snapshot }>`에 기록한다(불변성 — coding-style.md).
+ * `Map<"collection:id", { collection, id, snapshot, seq }>`에 기록한다(불변성 — coding-style.md).
  * 같은 `collection:id` 키로 여러 번 markDirty하면 last-write-wins로 coalescing되어, 한 저장
  * 주기 동안 키당 최신 스냅샷 1건만 남는다. 소비 경로는 아래 수명 계약을 따른다.
  *
@@ -49,6 +49,12 @@ export interface DirtyEntry {
   readonly collection: string
   readonly id: string
   readonly snapshot: unknown
+  /**
+   * 마킹 순번 — tracker 인스턴스 안에서 markDirty마다 단조 증가한다. 같은 키를 재-mark하면 더 큰
+   * 값을 받으므로, 큐는 수락 시점에 이 값으로 같은 키의 낡은 엔트리를 판별해 `superseded`로
+   * 끝낸다(AsyncWriteQueue.enqueue 참조). 서로 다른 tracker 인스턴스의 seq끼리는 비교 의미가 없다.
+   */
+  readonly seq: number
 }
 
 export class DirtyTracker {
@@ -56,13 +62,32 @@ export class DirtyTracker {
   private readonly registry = new Map<string, DirtyEntry>()
   /** write 진행 중 스냅샷 — checkout()이 이관하고 ack/discard가 종결 시 지운다. */
   private readonly inProgress = new Map<string, DirtyEntry>()
+  /** 마지막으로 발급한 마킹 순번(DirtyEntry.seq). 첫 markDirty가 1을 받는다. */
+  private lastSeq = 0
 
   /**
    * collection·id 엔티티를 dirty로 기록한다. 같은 키 재호출 시 이전 스냅샷을 덮어써
    * last-write-wins로 coalescing한다. 전달된 snapshot은 mutate하지 않고 참조를 그대로 보관한다.
+   * 엔트리마다 새 마킹 순번(seq)을 붙이므로 재-mark된 엔트리는 이전 엔트리보다 큰 seq를 갖는다.
    */
   markDirty(collection: string, id: string, snapshot: unknown): void {
-    this.registry.set(dirtyKey(collection, id), { collection, id, snapshot })
+    this.lastSeq += 1
+    this.registry.set(dirtyKey(collection, id), { collection, id, snapshot, seq: this.lastSeq })
+  }
+
+  /**
+   * markDirty와 같되, 같은 키가 registry에 대기 중이면 그 자리에서 값만 바꾸지 않고 **꼬리로 옮긴다**.
+   *
+   * 일반 markDirty의 코얼레싱은 최초 삽입 위치를 유지하므로, 앞서 대기 중이던 키는 나중 마킹의 다른
+   * 키보다 먼저 write된다. 이 메서드는 그 키를 registry에서 지운 뒤 다시 set해 호출 시점 순서로
+   * 옮긴다(objects 툼스톤이 같은 flush의 캐릭터 write 뒤에 오게 하는 용도 — `markObjectDeleted` 참조).
+   *
+   * inProgress는 건드리지 않는다. 이미 checkout된 엔트리는 큐가 순서를 정하므로 옮길 수 없고,
+   * 지우면 진행 중 write가 끝나기 전 peek이 그 스냅샷을 잃는다(evict를 쓰지 않는 이유).
+   */
+  markDirtyRelocating(collection: string, id: string, snapshot: unknown): void {
+    this.registry.delete(dirtyKey(collection, id))
+    this.markDirty(collection, id, snapshot)
   }
 
   /**
@@ -131,6 +156,23 @@ export class DirtyTracker {
   peek(collection: string, id: string): DirtyEntry | undefined {
     const key = dirtyKey(collection, id)
     return this.registry.get(key) ?? this.inProgress.get(key)
+  }
+
+  /**
+   * collection 하나의 미영속 엔트리를 **id당 1건씩** 비파괴적으로 조회한다(없으면 빈 배열).
+   *
+   * 우선순위는 단건 peek()과 같다 — 같은 id가 registry와 inProgress에 모두 있으면 registry(checkout
+   * 뒤 재-mark된 최신)를 돌려준다. 순서는 계약이 아니다(소비자가 자기 기준으로 정렬한다).
+   */
+  peekCollection(collection: string): readonly DirtyEntry[] {
+    const byId = new Map<string, DirtyEntry>()
+    // inProgress를 먼저 채우고 registry로 덮어 registry 우선을 만든다.
+    for (const source of [this.inProgress, this.registry]) {
+      for (const entry of source.values()) {
+        if (entry.collection === collection) byId.set(entry.id, entry)
+      }
+    }
+    return [...byId.values()]
   }
 
   /**

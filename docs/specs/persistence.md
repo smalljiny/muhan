@@ -76,21 +76,18 @@
 
 `characterRepository.parseCharacterDoc`이 담당하는 불변식은 하나다. **backfill은 parse보다 먼저 실행된다**. 스텝별 시딩 책임은 `characterBackfill.ts` 모듈 헤더를 기준으로 하며, 게이트 쪽에 다시 옮겨 적지 않는다. 옮겨 적으면 버전이 오를 때마다 두 설명이 어긋난다.
 
-**`object.ts`** — `objectOwnerSchema`(discriminated union) + `objectSchema`:
+**`object.ts`** — `objectOwnerSchema`(discriminated union) + `objectSchemaV2`(= 현행 `objectSchema`) + `objectSchemaV1` + 툼스톤:
 
 - `objectOwnerSchema`: `z.discriminatedUnion('type', [...])` — `{type:'character', id:string().min(1)}` | `{type:'bank', id:string().min(1)}`. 단일소유 canonical 구조를 정의하는 출처다.
-- `objectSchema` 필드:
-  - `_id`: 고유 인스턴스 문자열
-  - `objnum`: 템플릿 참조, `int()`
-  - `type`: `int().min(0).max(14)`, 오라클 type 0..14
-  - `owner`: `objectOwnerSchema`
-  - `slot`: `int().nullable()`, 슬롯에 배치되지 않았으면 null
-  - `equipped`: `boolean()`
-  - `value`: `int().min(0)`
-  - `shotscur`: `int()`, 런타임에 바뀌는 현재 사용/충전 횟수
-  - `schemaVersion`: `int()`
+- **`objectSchemaV2`**(`schemaVersion: 2`, `objectSchema` 별칭) — 템플릿 참조 없이 오라클 `struct object`의 게임 속성을 모두 싣는 **자기기술** 소유 문서다([`items-equipment.md`](items-equipment.md) §자기기술 아이템 인스턴스). `objectPropertiesSchema`(strict)를 확장한다.
+  - 소유 필드: `_id`(`string().min(1)`), `owner`(`objectOwnerSchema`), `slot`(`int().nullable()`, 배치되지 않았으면 null), `equipped`(`boolean()`), `objnum`(`int().optional()`, **출처 표시**일 뿐 조회 키가 아니다), `schemaVersion`(`literal(2)`), `contains`(`containedObjectSchema[]`).
+  - 속성 필드(`objectPropertiesSchema`): `name`·`description`(`string()`), `keys`(`string()[]`, 이름 매칭 별칭), `type`(`int().min(0).max(14)`, 오라클 type 0..14), `value`(`int().min(0)`), `weight`·`adjustment`·`shotsmax`·`shotscur`·`ndice`·`sdice`·`pdice`·`armor`·`wearflag`·`magicpower`·`magicrealm`·`special`·`questnum`(`int()`), `flags`(`/^[0-9a-f]{16}$/` 8바이트 hex).
+  - `containedObjectSchema` — 컨테이너 내용물. 속성 + `contains`(재귀)이고 소유 필드가 없다. **내용물은 별도 문서가 아니라 소유 문서에 내장한다**(오라클 저장 형태와 같고, 꺼내기 전에는 내용물을 개별로 조작하지 않는다).
+- **`objectSchemaV1`**(보존) — 옛 문서 형태 `{_id, objnum, type, owner, slot, equipped, value, shotscur, schemaVersion: int}`. 쓰기에는 쓰지 않고 읽기 경계의 승격 입력으로만 쓴다(아래 §ObjectRepository).
+- `objectTombstoneSchema` — `{_id, deleted: true}`. objects 저장 라우트가 삭제 의도를 표현하는 스냅샷이다([`save-policy.md`](save-policy.md)). 영속 문서가 아니다.
+- `compareIdBytes(a, b)` — `_id`를 UTF-8 바이트 사전순으로 비교한다. 인벤 순서 계약(저장소 조회·라이브 삽입·pending 겹치기)이 같은 비교를 쓴다. Mongo 기본(simple) 콜레이션 문자열 정렬이 UTF-8 바이트 비교라 저장소 조회와 일치하고, JS 기본 비교(UTF-16 코드 단위)는 보충 평면 문자에서 어긋나므로 쓰지 않는다.
 
-방, 몬스터, 플레이어, 은행이 함께 쓰는 단일 스키마다. 변하지 않는 템플릿 스탯(ndice, armor 등)은 담지 않고 `objnum`으로 따로 조회한다(objmon 카탈로그 조회는 E4 범위).
+방, 몬스터, 플레이어, 은행이 함께 쓰는 단일 스키마다. 템플릿 카탈로그(`objects.json`)는 새 인스턴스를 찍는 틀과 v1 승격의 출처일 뿐, 이제 v2 인스턴스의 이름·스탯을 조회하는 곳이 아니다.
 
 **`bankAccount.ts`** — `bankAccountSchema`: `_id`(`string().min(1)`), `owner`(`string().min(1)`, 소유 캐릭터 `_id`), `gold`(`int().min(0).max(300_000_000)`, 불변식 6), `schemaVersion`(`int()`). 기준 보관 배열은 없고, `object.owner={type:'bank'}`를 역참조해 파생한다.
 
@@ -103,7 +100,7 @@
 영속 스키마와 별개인 순수 TS 타입이다(zod 미사용). 디스크에 저장되지 않는 라이브 상태를 표현한다.
 
 - `ExitEdge { name, targetRoomId, flags: number[], key, timer }` — raw exit의 `room`(대상 방 번호)을 `targetRoomId`로 매핑한다. `timer`는 런타임 전용 필드다(raw에 없음, 기본 0). 대상 방이 그래프에 없어도(dangling) 엣지는 유지되고, 해석은 `Map.has` 조회 시점으로 미뤄진다.
-- `ItemInstance { instanceId, name, description, value, contains: ItemInstance[] }` — `instanceId`는 부팅 시 생성되는 고유 id이며 non-durable이다. 컨테이너는 `contains`로 재귀적으로 중첩된다.
+- `ItemInstance { instanceId } & ObjectProperties & { contains: ItemInstance[] }` — `ObjectProperties`는 `object.ts` v2와 같은 19개 속성(`name`·`description`·`keys`·`type`·`value`·`weight`·`adjustment`·`shotsmax`·`shotscur`·`ndice`·`sdice`·`pdice`·`armor`·`wearflag`·`magicpower`·`magicrealm`·`special`·`questnum`·`flags`)이며 모두 필수다. `instanceId`는 부팅 시 생성되는 고유 id이며 non-durable이다. 컨테이너는 `contains`로 재귀적으로 중첩된다. 영속 문서와 속성 타입을 공유하므로 줍기로 소유 문서가 될 때 속성을 그대로 복사한다.
 - `RoomNode { roomId, name, shortDesc, longDesc, exits: ExitEdge[], items: ItemInstance[] }` — raw의 `short_desc`/`long_desc`를 `shortDesc`/`longDesc`로 매핑한다.
 
 `packages/shared/src/index.ts`가 `HealthStatus`(`{status:'ok'|'degraded', db:'up'|'down'}`), `loadWorldFile`, 그래프 타입(`ExitEdge`/`ItemInstance`/`RoomNode`), 영속 스키마 배럴을 함께 재노출한다.
@@ -138,7 +135,16 @@
   - `findByOwner(owner: ObjectOwner)`는 `{'owner.type', 'owner.id'}` dot-notation 필터로 소유 집합을 조회하고 **`_id` 오름차순으로 정렬한다**. 이 정렬은 인벤 서수(`비법서 2 연마`)의 계약이다. Mongo 자연 순서는 계약이 아니어서, 같은 인벤이라도 조회할 때마다 서수가 달라질 수 있다. 서수는 플레이어가 관측하는 동작이다. 오라클 대비 divergence 근거는 [`live-world-foundation.md`](live-world-foundation.md)에 있고, 추적 이슈는 [#142](https://github.com/smalljiny/muhan/issues/142)다.
   - `init()`은 `{'owner.type':1, 'owner.id':1, '_id':1}` 복합 인덱스를 만든다(멱등). `_id`를 뒤에 붙여 정렬을 인덱스가 직접 제공하게 한다. 없으면 IXSCAN 뒤에 blocking in-memory SORT 스테이지가 붙는다.
   - 구 2키 인덱스는 신 인덱스의 순수 prefix라 불필요하지만 **부팅 경로에서 드롭하지 않는다**. 피하려는 문제는 세 가지다: 롤링 배포 중 구·신 버전이 번갈아 인덱스를 만들고 지우는 thrash, 부팅 임계 경로의 컬렉션 락, 오퍼레이터가 만든 진단 인덱스의 무단 삭제. 정리는 1회성 마이그레이션이 담당한다.
-  - 경계 검증: `insert` 직전과 `findById`/`findByOwner` 직후에 `objectSchema.parse`를 실행한다. `updateById`는 모듈 스코프 `objectSchema.partial()`로 부분 검증한다.
+  - **생성자는 `(db, templates, logger)`**다. `templates`(`ObjectTemplateIndex`)는 v1 문서 승격의 출처이고, `logger`(`warn(context, message)`)는 승격 불가 경고를 남긴다. 그래서 부팅이 템플릿 로드(`loadObjectTemplates`)를 저장소 생성 **앞**으로 옮겼다.
+  - **경계 검증**: 쓰기(`insert`·`upsert`) 직전에 v2 스키마로 검증한다. 읽기(`findById`·`findByOwner`)는 원시 문서를 **v2로 먼저 파싱하고, 실패하면 v1으로 파싱해 승격**한다. 둘 다 실패하면 v2 검증 오류를 던진다(손상 문서를 조용히 새게 하지 않는다). v1 승격 결과도 v2 스키마로 다시 검증하므로 템플릿 필드(`flags` 형식 등)가 어긋나면 읽기 경계에서 `ZodError`로 실패한다.
+  - **v1 승격 규칙**(`repo/objectPromotion.ts`의 순수 함수 `promoteV1`) — 읽을 때마다 승격하고 별도로 다시 쓰지 않는다. 게임 동작이 그 문서를 마킹하면(`markObjectDirty`) 그때 v2로 저장된다(승격만을 위한 재기록 없음, 캐릭터 backfill과 같은 "읽기 직전 승격" 관례).
+    - **저장값 우선**: `_id`·`objnum`·`type`·`value`·`shotscur`·`owner`·`slot`·`equipped`는 문서에 저장된 값을 쓴다. 저장 이후 바뀌었을 수 있기 때문이다(충전 소모·판매가 변동 등). 템플릿 type이 SCROLL(7)이어도 저장 type이 다르면 승격 뒤 저장 type을 따른다(학습의 type 7 판정이 거부된다 — 의도된 변화).
+    - **템플릿 출처**: 나머지 속성(`name`·`description`·`keys`·`weight`·`adjustment`·`shotsmax`·`ndice`·`sdice`·`pdice`·`armor`·`wearflag`·`magicpower`·`magicrealm`·`special`·`questnum`·`flags`)은 `objnum`의 템플릿에서 복사한다(`keys`는 새 배열). `contains`는 `[]`, `schemaVersion`은 2다. 비ASCII `_id`도 그대로 보존한다.
+    - **템플릿이 없으면 제외**: `findByOwner`는 그 문서를 결과에서 빼고(나머지 순서는 그대로) `logger.warn({objectId, objnum})` 1건을 남긴다. `findById`는 `null`을 돌려주고 같은 경고를 남긴다(은행 서비스는 "없음"으로 처리한다).
+  - **`findByOwner` 정렬 계약**: `_id` 오름차순(simple 콜레이션, UTF-8 바이트 사전순)이고 승격·제외 뒤에도 유지된다. 라이브 인벤(줍기 `insertById`)과 pending 겹치기가 같은 `compareIdBytes`를 쓴다.
+  - **부분 갱신 계약(`updateById`)** — 대상 문서가 v1일 수도 v2일 수도 있어 **두 버전이 같은 의미·같은 제약으로 공유하는 필드만** 받는다: `owner`·`slot`·`equipped`·`type`·`value`·`shotscur`. 패치는 v1·v2 각각의 `pick(...).partial()` strict 스키마를 **둘 다** 통과해야 한다(값 범위의 교집합 — 예: `value`는 0 이상). 그래야 v1 문서는 갱신 뒤에도 v1으로, v2 문서는 v2로 읽힌다. `schemaVersion`·`contains`·이름·스탯 같은 v2 전용 필드나 v1 범위 밖 값(`value -1` 등)은 ZodError로 거부하고 아무것도 쓰지 않는다(두 strict 스키마 어디서도 읽히지 않는 문서가 생기는 것을 막는다). 은행 owner 재지정 같은 기존 사용은 그대로 동작하고, v2 전용 변경은 완전한 문서 `upsert`로만 한다.
+  - **`upsert(doc)`**(신규) — 완전한 v2 문서를 `replaceOne({_id}, doc, {upsert: true})`로 쓴다. 쓰기 전에 v2 검증을 하므로 실패하면 아무것도 쓰지 않는다. v1 문서도 v2로 교체된다. objects 저장 라우트의 문서 스냅샷 경로다.
+  - **`deleteIfExists(id)`**(신규) — 문서가 없어도 성공하는 멱등 삭제다. objects 저장 라우트의 툼스톤 경로이며, 줍고 flush 전에 소비한 아이템처럼 영속된 적 없는 문서의 삭제도 오류 없이 끝나야 하기 때문이다. **`deleteById`는 `IRepository` 계약대로 유지**한다(0건이면 `DocumentNotFoundError`). 인터페이스 계약을 바꾸지 않고 멱등 삭제가 필요한 저장 라우트만 새 메서드를 쓴다.
 - **`CharacterRepository`**(`characterRepository.ts`) — `IRepository<Character>` 구현. 생성자가 `Db`와 `ObjectRepository`(인벤토리 하이드레이션용)를 함께 주입받는다. `init()`은 `{name:1}` unique 인덱스를 만든다(원작의 FS 초성 샤딩을 대체). `hydrateInventory(characterId)`는 `objects.findByOwner({type:'character', id: characterId})`로 인벤토리 뷰를 파생한다. `insertIfAbsent(doc)`는 `characterSchema.parse` 뒤 `updateOne({_id}, {$setOnInsert: _id를 뺀 나머지}, {upsert: true})`로 없을 때만 삽입하고 새로 넣었으면 `true`를 돌려준다. 같은 `_id` 문서가 있으면 아무 필드도 바꾸지 않고, 다른 `_id`가 같은 `name`을 가지면 E11000을 그대로 전파한다(dev 시드의 멱등 삽입, [transport-shell.md](transport-shell.md) §G4). `updateById`의 부분 검증 스키마는 **자기 모듈이 아니라 `characterSchemas.ts`**에서 가져온다(아래).
 - **`characterSchemas.ts`** — `characterPatchSchema`의 단일 출처이며, 의존이 0인 모듈이다. 이 스키마는 `characterSchema`에서 `status.removeDefault()`한 뒤 `.partial()`한 것이다.
   - 소비자가 둘이라 저장소 구현 모듈에서 분리했다. 영속 경로(`CharacterRepository.updateById`)와 재접속 hydrate의 pending overlay가 **같은 인스턴스**로 검증해야 한다([save-policy.md](save-policy.md) §미영속 스냅샷 조회). 그런데 후자는 `world/` 계층에 있다.
@@ -166,7 +172,7 @@ objmon 템플릿 카탈로그(`objects.json`/`creatures.json`) 로딩과 몬스�
 
 1. `getConfig()` — env를 검증하고, 실패하면 즉시 `process.exit(1)`한다.
 2. `connectMongo(config.MONGODB_URI, config.MONGODB_DB_NAME)` — 실패하면 throw하고, `boot().catch()`에서 에러 메시지만 콘솔에 출력한 뒤 `process.exit(1)`한다. URI 같은 자격증명이 로그로 새지 않도록 `err.message`만 출력한다.
-3. `ObjectRepository`/`CharacterRepository`/`BankRepository`를 `conn.db`로 생성한다(Character와 Bank에는 `objects`를 함께 주입). 그다음 `Promise.all([objects.init(), characters.init(), bank.init()])`로 프로덕션에 인덱스를 보장한다.
+3. `loadObjectTemplates()`로 object 템플릿 인덱스를 먼저 읽은 뒤(v1 승격의 출처라 저장소 생성 전에 필요하다), `ObjectRepository`(`conn.db`·템플릿 인덱스·경고 로거)/`CharacterRepository`/`BankRepository`를 생성한다(Character와 Bank에는 `objects`를 함께 주입). 그다음 `Promise.all([objects.init(), characters.init(), bank.init()])`로 프로덕션에 인덱스를 보장한다.
 4. `loadWorldGraph()` — 월드를 인메모리 그래프로 로드하고, boot 스코프 지역 변수 `world`에 보관한다.
 5. `assembleSessionAuth(config, …)` — 세션 인증 어댑터를 조립한다. `DEV_LOGIN_ENABLED`가 true면 여기서 dev 시드 캐릭터를 `characters`에 보장하고, 정합 실패는 throw로 부팅을 멈춘다([transport-shell.md](transport-shell.md) §G4). `/health`가 `ok`면 시드도 끝났다.
 6. `buildApp({ pingDb: () => pingDb(conn.db), ... })` — ping을 `/health`의 진실 원천으로 주입하고, 5단계의 세션 인증 결과를 함께 넘긴다.

@@ -43,18 +43,50 @@ export function makeExit(name: string, flags: number[] = exitFlags(), targetRoom
  * targetRoomId를 우선 인자로 받는 변형 — 이동 계열 테스트처럼 목적지 방이 매번 달라지고 flags는
  * 드물게만 바뀔 때 쓴다(`makeExitTo('동', 200, exitFlags(XLOCKD))`).
  */
-export function makeExitTo(name: string, targetRoomId: number, flags: number[] = exitFlags()): ExitEdge {
+export function makeExitTo(
+  name: string,
+  targetRoomId: number,
+  flags: number[] = exitFlags(),
+): ExitEdge {
   return makeExit(name, flags, targetRoomId)
 }
 
-/** 바닥 아이템 픽스처. contains는 컨테이너 중첩 검증(비재귀 확인)에만 쓴다. */
+/**
+ * 바닥 아이템 픽스처. `ItemInstance`의 모든 속성(`ObjectProperties`)을 기본값(flags `NO_FLAGS`, 수치 0,
+ * `keys: []`, `description: ''`)으로 채우고, 필요한 필드만 `overrides`로 덮어쓴다. contains는 컨테이너
+ * 중첩 검증(비재귀 확인)에만 쓴다.
+ */
 export function makeItem(
   instanceId: string,
   name: string,
   flags = NO_FLAGS,
   contains: ItemInstance[] = [],
+  overrides: Partial<ItemInstance> = {},
 ): ItemInstance {
-  return { instanceId, name, description: '', value: 0, flags, contains }
+  return {
+    instanceId,
+    name,
+    description: '',
+    keys: [],
+    type: 0,
+    value: 0,
+    weight: 0,
+    adjustment: 0,
+    shotsmax: 0,
+    shotscur: 0,
+    ndice: 0,
+    sdice: 0,
+    pdice: 0,
+    armor: 0,
+    wearflag: 0,
+    magicpower: 0,
+    magicrealm: 0,
+    special: 0,
+    questnum: 0,
+    flags,
+    contains,
+    ...overrides,
+  }
 }
 
 /** 몬스터 픽스처. 기본 level=3 — 다른 값이 필요하면 overrides로 명시한다. */
