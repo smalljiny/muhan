@@ -17,7 +17,7 @@ import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
 import { resolveRoomCreature } from '../world/roomTargetResolvers.js'
 import { createConnectionContext, type ConnectionContext } from './connection.js'
 import { createSessionRegistry } from './sessionRegistry.js'
-import { createCommandRegistry } from './router.js'
+import { createCommandRegistry, dispatch } from './router.js'
 import { createMoveHandler } from './handlers/move.js'
 import { buildSessionLiveWorld } from './liveWorldBinding.js'
 import { createNoopChannelAdapter } from './noopChannelAdapter.js'
@@ -457,6 +457,20 @@ describe('createLiveWorldWiring (순수 팩토리)', () => {
     })
   })
 
+  it('getDeps는 기존 인스턴스(liveRegistry·markCharacterDirty·resolveRoom·이름 리졸버·방 송신기·now·logger)를 재사용한다(#3)', () => {
+    const h = makeBundle(new Map<number, RoomNode>([[7, makeRoom(7)]]))
+
+    const wiring = createLiveWorldWiring(h.bundle)
+
+    expect(wiring.getDeps.liveRegistry).toBe(h.liveRegistry)
+    expect(wiring.getDeps.markCharacterDirty).toBe(wiring.markCharacterDirty)
+    expect(wiring.getDeps.resolveRoom).toBe(wiring.resolveRoom)
+    expect(wiring.getDeps.resolveCharacterName).toBe(wiring.liveWorldBinding.resolveCharacterName)
+    expect(wiring.getDeps.sendToRoom).toBe(wiring.attackDeps.sendToRoom)
+    expect(wiring.getDeps.now).toBe(h.bundle.now)
+    expect(wiring.getDeps.logger).toBe(h.bundle.logger)
+  })
+
   it('resolveCharacterName은 1회 생성돼 liveWorldBinding·moveDeps가 같은 참조를 공유한다(#3)', () => {
     const h = makeBundle(new Map<number, RoomNode>([[3, makeRoom(3)]]))
 
@@ -653,6 +667,23 @@ describe('createCommandRegistry with wiring.moveDeps (#4 world:move 등록)', ()
     const registry = createCommandRegistry(noop)
 
     expect(registry.has('progress:study')).toBe(false)
+  })
+})
+
+describe('createCommandRegistry with wiring.getDeps (item:get 등록)', () => {
+  it('묶음 파생 getDeps 주입 시 item:get 디스패치가 unknown_type이 아니다', () => {
+    const { bundle } = makeBundle(new Map<number, RoomNode>([[1, makeRoom(1)]]))
+    const wiring = createLiveWorldWiring(bundle)
+    const noop = createNoopChannelAdapter({ info: vi.fn() })
+    const registry = createCommandRegistry(noop, { get: wiring.getDeps })
+    const actor: ActorContext = { accountId: 'acct-1', characterId: 'char-x' }
+
+    const result = dispatch(registry, { type: 'item:get', target: '동전' }, actor, {
+      check: () => true,
+    })
+
+    expect(registry.has('item:get')).toBe(true)
+    expect(result.events[0]).not.toMatchObject({ code: 'unknown_type' })
   })
 })
 

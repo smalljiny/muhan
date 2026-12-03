@@ -52,6 +52,7 @@ import { createAggroNotifier } from './aggroNotifier.js'
 import { createStatusGrant } from './statusGrant.js'
 import { createHealthPulseHandler, type HealthPulseWiringDeps } from './healthPulseWiring.js'
 import type { AttackHandlerDeps } from './handlers/attack.js'
+import type { GetHandlerDeps } from './handlers/get.js'
 import type { LiveWorldBinding } from './liveWorldBinding.js'
 import type { ChannelPort, ChannelDeliveryContext } from './channelPort.js'
 import type { SessionLifecyclePort } from './sessionLifecyclePort.js'
@@ -243,6 +244,11 @@ export interface LiveWorldWiring {
    * 그대로 재사용한다(#3).
    */
   readonly attackDeps: AttackHandlerDeps
+  /**
+   * item:get 연결용 줍기 의존. 신규 원재료 없이 위에서 만든 인스턴스(레지스트리·by-character 방 리졸버·
+   * markCharacterDirty·이름 리졸버·방 송신기·시계·logger)를 그대로 재사용해 1회 조립한다(#3).
+   */
+  readonly getDeps: GetHandlerDeps
   /**
    * 라이브 전투상태 레지스트리(단일 인스턴스). 진입(place 시 등록)·공격 핸들러(조회·교체 등록)·
    * 세션 종료(되쓰기 후 제거)가 같은 참조를 본다. 세 소비자가 갈리면 hp가 갈래마다 다르게 보인다.
@@ -553,6 +559,18 @@ export function createLiveWorldWiring(
     logger: bundle.logger,
   }
 
+  // 줍기 의존 — 신규 원재료는 없다. 이름 리졸버·방 송신기는 world:room 생산자·presence 방송기와 같은
+  // 참조여야 관찰자 방 뷰의 이름 규칙과 전송 경로가 갈리지 않는다(#3).
+  const getDeps: GetHandlerDeps = {
+    liveRegistry: bundle.liveRegistry,
+    resolveRoom,
+    now: bundle.now,
+    markCharacterDirty,
+    resolveCharacterName,
+    sendToRoom,
+    logger: bundle.logger,
+  }
+
   assembleAndBindCombatTick(bundle, {
     combatRegistry,
     ledgers,
@@ -598,6 +616,7 @@ export function createLiveWorldWiring(
     trainDeps,
     studyDeps,
     attackDeps,
+    getDeps,
     combatRegistry,
     lifecyclePort,
     resolveRoom,
