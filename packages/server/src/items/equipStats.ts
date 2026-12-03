@@ -1,5 +1,5 @@
 import type { ObjectInstance, EffectiveStatContext } from 'shared'
-import type { ObjectTemplate } from './objectTemplate.js'
+import type { ObjectStats } from './objectTemplate.js'
 import { WIELD_SLOT } from './taxonomy.js'
 
 /**
@@ -10,10 +10,14 @@ import { WIELD_SLOT } from './taxonomy.js'
  * weaponProficiency는 computeThaco가 소비한다.
  */
 
-/** 착용 (인스턴스, 템플릿) 쌍 — slot은 인스턴스에만 있어 템플릿과 함께 넘겨 슬롯을 판정한다. */
+/**
+ * 착용 (인스턴스, 스탯) 쌍 — slot은 인스턴스에만 있어 스탯과 함께 넘겨 슬롯을 판정한다.
+ * `template`은 `ObjectStats`면 충분하다(템플릿 번호·서술을 읽지 않는다) — 템플릿 인덱스 값과
+ * 인스턴스 투영(`projectStats`) 모두 넣을 수 있다.
+ */
 export type EquippedPair = {
   readonly instance: ObjectInstance
-  readonly template: ObjectTemplate
+  readonly template: ObjectStats
 }
 
 /** projectEquipStats 출력 — EffectiveStatContext 기여 부분집합. */

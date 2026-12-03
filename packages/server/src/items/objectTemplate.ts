@@ -1,4 +1,4 @@
-import { loadWorldFile } from 'shared'
+import { loadWorldFile, type ObjectProperties } from 'shared'
 
 /**
  * object 템플릿 인덱스 — 아이템 번호(objnum)로 스탯 템플릿을 조회하는 seam.
@@ -7,44 +7,37 @@ import { loadWorldFile } from 'shared'
  * 그대로 미러링한다. objects.json raw 엔트리에서 템플릿 스탯만 복사해 raw 번들과 분리하고,
  * objnum 키의 `ReadonlyMap`으로 담는다.
  *
- * 인스턴스 런타임값 `shotscur`는 제외한다(objectSchema.shotscur가 소유). `description`도 템플릿
- * 스탯이 아니라 제외한다. `flags`는 hex 문자열 비트필드로 그대로 보존한다(flags.ts predicate가 파싱).
- * 이름 매칭용 별칭 `keys`는 스탯이 아니지만 인덱스가 싣는다(근거: `ObjectTemplate.keys` doc).
+ * 인스턴스 런타임값 `shotscur`는 제외한다(objectSchema.shotscur가 소유). `description`은 v1 승격의
+ * 출처라 싣는다. `flags`는 hex 문자열 비트필드로 그대로 보존한다(flags.ts predicate가 파싱).
+ * 이름 매칭용 별칭 `keys`는 스탯이 아니지만 인덱스가 싣는다(근거: `ObjectStats` doc).
  */
 
 /** objectSchema type cap(0~14) — 이보다 큰 type은 게시판 엔트리(100~120)로 인덱스에서 제외한다. */
 const MAX_OBJECT_TYPE = 14
 
-/** object 템플릿 = 아이템 스탯 서브셋(인스턴스 런타임값 shotscur·description 제외). */
-export interface ObjectTemplate {
+/**
+ * 아이템 스탯 — 오라클 `struct object` 속성(`ObjectProperties`)에서 서술(`description`)과
+ * 인스턴스 런타임값(`shotscur`)을 뺀 나머지. 페어링·착용 스탯 계산이 읽는 단일 형태이며,
+ * 템플릿과 인스턴스 투영(`projectStats`) 모두 이 형태를 만든다.
+ *
+ * `keys`는 이름 매칭용 별칭(콘텐츠, 불변) — 원본 `char key[3][20]`을 위생 처리한 배열이다.
+ * 오라클 `EQUAL`(`legacy/muhan/src/mtype.h:579`)이 `name` + `key[0..2]` 네 필드를 함께 검사하므로
+ * 이름으로 아이템을 지목하는 경로는 `name` 단독으로 재현되지 않는다. 필수 필드로 둔다.
+ * `flags`는 hex 문자열 비트필드 그대로다(flags.ts predicate가 파싱).
+ */
+export type ObjectStats = Readonly<
+  Omit<ObjectProperties, 'description' | 'shotscur' | 'keys'> & { keys: readonly string[] }
+>
+
+/**
+ * object 템플릿 = 아이템 스탯 + 템플릿 번호 + 서술.
+ *
+ * `description`은 스탯이 아니지만 v1 문서 승격(`repo/objectPromotion.ts`)이 템플릿에서 가져오므로
+ * 인덱스가 싣는다. 인스턴스 런타임값 `shotscur`는 여전히 제외한다(인스턴스가 소유).
+ */
+export type ObjectTemplate = ObjectStats & {
   readonly objnum: number
-  readonly name: string
-  /**
-   * 이름 매칭용 별칭(콘텐츠, 불변) — 원본 `char key[3][20]`을 위생 처리한 배열.
-   *
-   * 오라클 `EQUAL`(`legacy/muhan/src/mtype.h:579`)이 `name` + `key[0..2]` 네 필드를 함께 검사하므로,
-   * 이름으로 아이템을 지목하는 경로는 `name` 단독으로 재현되지 않는다. 인스턴스 쪽 `ItemInstance.keys`
-   * (`shared/src/worldGraph.ts` `ObjectProperties`)처럼 **필수 필드**로 둔다. (매처 `NameMatchable.keys`는
-   * 여전히 선택이라 하류 분기가 사라지지는 않는다 — 필수화의 이득은 생산 모듈 안에서 끝난다.)
-   *
-   * 소비자는 인벤 스코프 이름 리졸버(#120 study 대상 해석)다.
-   */
-  readonly keys: readonly string[]
-  readonly type: number
-  readonly value: number
-  readonly weight: number
-  readonly adjustment: number
-  readonly shotsmax: number
-  readonly ndice: number
-  readonly sdice: number
-  readonly pdice: number
-  readonly armor: number
-  readonly wearflag: number
-  readonly magicpower: number
-  readonly magicrealm: number
-  readonly special: number
-  readonly questnum: number
-  readonly flags: string
+  readonly description: string
 }
 
 /** objnum → object 템플릿 인덱스. */
@@ -106,6 +99,7 @@ export function buildObjectTemplateIndex(raw: readonly RawObjectTemplate[]): Obj
     map.set(o.id, {
       objnum: o.id,
       name: o.name,
+      description: o.description,
       keys: sanitizeKeys(o.keys),
       type: o.type,
       value: o.value,

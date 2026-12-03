@@ -38,6 +38,7 @@ export function makeObjectTemplate(overrides: Partial<ObjectTemplate> = {}): Obj
   return {
     objnum: 100,
     name: 'test-item',
+    description: '',
     keys: [],
     type: 5,
     value: 50,

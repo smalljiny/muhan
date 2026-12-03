@@ -44,6 +44,7 @@ describe('buildObjectTemplateIndex — objnum → ObjectTemplate 인덱스', () 
     const raw = rawObject({
       id: 42,
       name: '미스릴 갑옷 ',
+      description: '은빛으로 빛나는 갑옷',
       keys: ['미스릴', '갑옷'],
       type: 5,
       value: 5000,
@@ -65,6 +66,7 @@ describe('buildObjectTemplateIndex — objnum → ObjectTemplate 인덱스', () 
     expect(t).toEqual({
       objnum: 42,
       name: '미스릴 갑옷 ',
+      description: '은빛으로 빛나는 갑옷',
       keys: ['미스릴', '갑옷'],
       type: 5,
       value: 5000,
@@ -94,9 +96,9 @@ describe('buildObjectTemplateIndex — objnum → ObjectTemplate 인덱스', () 
     expect(t).not.toHaveProperty('shotscur')
   })
 
-  it('템플릿 스탯이 아닌 description을 포함하지 않는다', () => {
-    const t = buildObjectTemplateIndex([rawObject({ id: 1 })]).get(1)
-    expect(t).not.toHaveProperty('description')
+  it('description을 raw 엔트리에서 복사해 싣는다 — v1 승격이 템플릿에서 description을 가져온다', () => {
+    const t = buildObjectTemplateIndex([rawObject({ id: 1, description: '날카로운 검' })]).get(1)
+    expect(t?.description).toBe('날카로운 검')
   })
 
   it('type>14(게시판 엔트리)를 인덱스에서 제외한다', () => {
@@ -182,5 +184,6 @@ describe('loadObjectTemplates — data/world/objects.json', () => {
     expect(money?.type).toBe(10)
     expect(money?.flags).toBe('0800000000000000')
     expect(money).not.toHaveProperty('shotscur')
+    expect(typeof money?.description).toBe('string')
   })
 })

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { pairObject, pairObjects } from './objectPairing.js'
+import type { ObjectProperties } from 'shared'
+import { pairObject, pairObjects, projectStats } from './objectPairing.js'
 import { projectEquipStats, type EquippedPair } from './equipStats.js'
 import {
   makeObjectInstance as makeInstance,
@@ -101,10 +102,7 @@ describe('pairObjects', () => {
 
   it('같은 objnum 인스턴스가 여럿이면 각각 같은 템플릿과 짝지어 모두 남긴다', () => {
     const template = makeTemplate({ objnum: 4 })
-    const instances = [
-      makeInstance({ _id: 'x', objnum: 4 }),
-      makeInstance({ _id: 'y', objnum: 4 }),
-    ]
+    const instances = [makeInstance({ _id: 'x', objnum: 4 }), makeInstance({ _id: 'y', objnum: 4 })]
 
     const result = pairObjects(instances, makeIndex([template]))
 
@@ -136,5 +134,76 @@ describe('pairObjects', () => {
 
     expect(equipStatsInput).toHaveLength(1)
     expect(pairs).toHaveLength(1)
+  })
+})
+
+describe('projectStats — 인스턴스 속성을 ObjectStats로 투영', () => {
+  /** objnum 없는 인스턴스 속성(자기기술 문서·바닥 아이템 형태). */
+  function makeProperties(overrides: Partial<ObjectProperties> = {}): ObjectProperties {
+    return {
+      name: '롱소드',
+      description: '날카로운 검',
+      keys: ['롱소드', '검'],
+      type: 1,
+      value: 100,
+      weight: 30,
+      adjustment: 2,
+      shotsmax: 25,
+      shotscur: 20,
+      ndice: 1,
+      sdice: 6,
+      pdice: 3,
+      armor: 0,
+      wearflag: 20,
+      magicpower: 0,
+      magicrealm: 0,
+      special: 4,
+      questnum: 5,
+      flags: '0800000000000000',
+      ...overrides,
+    }
+  }
+
+  it('objnum 없는 인스턴스도 스탯 필드를 그대로 투영한다', () => {
+    const result = projectStats(makeProperties())
+    expect(result).toEqual({
+      name: '롱소드',
+      keys: ['롱소드', '검'],
+      type: 1,
+      value: 100,
+      weight: 30,
+      adjustment: 2,
+      shotsmax: 25,
+      ndice: 1,
+      sdice: 6,
+      pdice: 3,
+      armor: 0,
+      wearflag: 20,
+      magicpower: 0,
+      magicrealm: 0,
+      special: 4,
+      questnum: 5,
+      flags: '0800000000000000',
+    })
+  })
+
+  it('결과 키에 description·shotscur가 없다', () => {
+    const result = projectStats(makeProperties())
+    expect(result).not.toHaveProperty('description')
+    expect(result).not.toHaveProperty('shotscur')
+  })
+
+  it('새 객체를 만들고 keys 배열을 복사한다(입력과 참조 분리)', () => {
+    const input = makeProperties()
+    const result = projectStats(input)
+    expect(result).not.toBe(input)
+    expect(result.keys).not.toBe(input.keys)
+    expect(input).toEqual(makeProperties())
+  })
+
+  it('투영 결과를 착용 쌍에 넣어 착용 스탯을 계산할 수 있다', () => {
+    const template = projectStats(makeProperties({ armor: 4 }))
+    const pair: EquippedPair = { instance: makeInstance({ equipped: true, slot: 0 }), template }
+    expect(projectEquipStats([pair], 0).equipArmor).toBe(4)
   })
 })

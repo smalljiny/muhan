@@ -1,6 +1,6 @@
-import type { ObjectInstance } from 'shared'
+import type { ObjectInstance, ObjectProperties } from 'shared'
 import type { EquippedPair } from './equipStats.js'
-import type { ObjectTemplateIndex } from './objectTemplate.js'
+import type { ObjectStats, ObjectTemplateIndex } from './objectTemplate.js'
 
 /**
  * 인스턴스↔템플릿 결합 — `EquippedPair`를 만드는 단일 출처.
@@ -58,4 +58,33 @@ export function pairObjects(
     if (pair !== undefined) paired.push(pair)
   }
   return paired
+}
+
+/**
+ * 인스턴스 속성을 `ObjectStats`로 투영한다 — 템플릿 번호 없이 자기기술 인스턴스에서 바로 스탯을 얻는다.
+ *
+ * 서술(`description`)과 런타임값(`shotscur`)은 싣지 않는다. 필드를 하나씩 골라 복사하므로 입력이
+ * `ObjectProperties`보다 넓은 객체(`_id`·`owner`·`contains`·`instanceId` 등)여도 결과에 새지 않는다.
+ * 입력을 변형하지 않고 새 객체를 반환하며, `keys` 배열도 복사해 참조를 분리한다.
+ */
+export function projectStats(instance: ObjectProperties): ObjectStats {
+  return {
+    name: instance.name,
+    keys: [...instance.keys],
+    type: instance.type,
+    value: instance.value,
+    weight: instance.weight,
+    adjustment: instance.adjustment,
+    shotsmax: instance.shotsmax,
+    ndice: instance.ndice,
+    sdice: instance.sdice,
+    pdice: instance.pdice,
+    armor: instance.armor,
+    wearflag: instance.wearflag,
+    magicpower: instance.magicpower,
+    magicrealm: instance.magicrealm,
+    special: instance.special,
+    questnum: instance.questnum,
+    flags: instance.flags,
+  }
 }

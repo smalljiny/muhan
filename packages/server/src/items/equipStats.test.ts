@@ -105,3 +105,19 @@ describe('projectEquipStats', () => {
     expect(equipped).toEqual(snapshot)
   })
 })
+
+describe('EquippedPair.template — ObjectStats로 좁힘', () => {
+  it('objnum·description 없는 스탯(인스턴스 투영 형태)으로도 착용 스탯을 계산한다', () => {
+    const {
+      objnum: _objnum,
+      description: _description,
+      ...stats
+    } = makeObjectTemplate({
+      armor: 7,
+      adjustment: 2,
+    })
+    const stats19: EquippedPair = { instance: makeInstance({ slot: 19 }), template: stats }
+    const result = projectEquipStats([stats19], 0)
+    expect(result).toEqual({ equipArmor: 7, weaponAdjustment: 2, weaponProficiency: 0 })
+  })
+})
