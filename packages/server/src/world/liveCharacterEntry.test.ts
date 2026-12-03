@@ -608,6 +608,33 @@ describe('createLiveCharacterEntry', () => {
       expect(order).toEqual(['broadcastJoin', 'onRoomEntered'])
     })
 
+    it('신규 배치는 인자로 받은 live를 그대로 등록하고 그 참조를 반환한다', () => {
+      const character = makeCharacter('char-1', 5)
+      h = makeHarness(character)
+      const entry = createLiveCharacterEntry(h.deps)
+      const live: LiveCharacter = { character, inventory: [] }
+
+      const placed = entry.place(live)
+
+      expect(placed).toBe(live)
+      expect(h.registry.get('char-1')).toBe(live)
+    })
+
+    it('이미 점유자면(멱등 no-op) 인자가 아니라 레지스트리의 기준 엔트리를 반환한다(겹친 hydrate)', () => {
+      // 두 hydrate가 겹치면 뒤 place의 인자는 hydrate했다가 버려지는 사본이다. 기준은 먼저 등록된 엔트리다.
+      const character = makeCharacter('char-1', 5)
+      h = makeHarness(character)
+      const entry = createLiveCharacterEntry(h.deps)
+      const registered: LiveCharacter = { character, inventory: [makeObject('obj-picked')] }
+      entry.place(registered)
+      const discarded: LiveCharacter = { character: { ...character }, inventory: [] }
+
+      const placed = entry.place(discarded)
+
+      expect(placed).toBe(registered)
+      expect(h.registry.get('char-1')).toBe(registered)
+    })
+
     it('재접속(이미 점유자)이면 broadcastJoin을 다시 호출하지 않는다', () => {
       const character = makeCharacter('char-1', 5)
       h = makeHarness(character)

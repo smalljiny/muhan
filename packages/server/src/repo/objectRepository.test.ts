@@ -346,6 +346,16 @@ describe('ObjectRepository (integration)', () => {
       await expect(repo.findByOwner({ type: 'character', id: 'char-1' })).rejects.toThrow(ZodError)
     })
 
+    it('템플릿 필드가 v2 스키마에 어긋나면(flags 형식 위반) 승격 결과를 읽기 경계에서 ZodError로 거부한다', async () => {
+      // 템플릿은 검증 없이 인덱스에 들어올 수 있다. 승격이 그 값을 그대로 옮기므로 v2 재검증이 마지막 방어선이다.
+      const badTemplates = makeTemplateIndex([{ ...TEMPLATE, flags: 'not-hex' }])
+      const badRepo = new ObjectRepository(db, badTemplates, { warn })
+      await seedRaw(rawV1())
+
+      await expect(badRepo.findById('v1-1')).rejects.toThrow(ZodError)
+      await expect(badRepo.findByOwner({ type: 'character', id: 'char-1' })).rejects.toThrow(ZodError)
+    })
+
     it('insert는 v1 문서를 거부한다(쓰기 검증은 v2)', async () => {
       await expect(repo.insert(rawV1() as unknown as ObjectInstance)).rejects.toThrow(ZodError)
       expect(await readRaw('v1-1')).toBeNull()

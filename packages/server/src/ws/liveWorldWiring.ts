@@ -414,15 +414,12 @@ export function createLiveWorldWiring(
   const entry: LiveCharacterEntry = {
     ...entryCore,
     place: (live: LiveCharacter) => {
-      entryCore.place(live)
-      // 조립 출처는 **라이브 레지스트리의 기준 엔트리**다. `entryCore.place`는 멱등이라 이미 점유자면
-      // 조기 반환하며 `register(live)`를 하지 않는데(`liveCharacterEntry.ts:218`), 그때 인자로 받은
-      // `live`는 hydrate했다가 버려진 문서다. 그 버려진 문서로 조립하면 재접속~첫 공격 구간이
-      // 스테일 파생값(armor·thaco·level)으로 계산된다 — carry가 지켜 주는 hp·mp·쿨다운 밖의 필드다.
-      // 지금은 다음 공격의 재조립이 덮어 주지만 몬스터 반격 tick(#99)이 붙으면 그 구간이 관측된다.
-      // `?? live`는 도달 불가 방어선이다 — `place`는 등록하거나(신규) 이미 점유자라 조기 반환하는데,
-      // 점유(occupants)와 레지스트리 엔트리는 `release`가 함께 지우므로 둘은 항상 같이 존재한다.
-      const authoritative = bundle.liveRegistry.get(live.character._id) ?? live
+      // 조립 출처는 **라이브 레지스트리의 기준 엔트리**(`entryCore.place`의 반환값)다. place는 멱등이라
+      // 이미 점유자면 `register(live)`를 하지 않는데, 그때 인자로 받은 `live`는 hydrate했다가 버려진 문서다.
+      // 그 버려진 문서로 조립하면 재접속~첫 공격 구간이 스테일 파생값(armor·thaco·level)으로 계산된다 —
+      // carry가 지켜 주는 hp·mp·쿨다운 밖의 필드다. 지금은 다음 공격의 재조립이 덮어 주지만 몬스터 반격
+      // tick(#99)이 붙으면 그 구간이 관측된다.
+      const authoritative = entryCore.place(live)
       const registered = combatRegistry.get(authoritative.character._id)
       // G3: 최초 입장일 때만 착용 slot 무효를 경고로 남긴다(던지지 않는다). 판정은 아래 carry와 같은
       // 기준(등록된 전투상태 없음)이다 — 재접속(멱등 조기 반환)은 전투상태가 남아 있어 반복하지 않고,
@@ -438,6 +435,7 @@ export function createLiveWorldWiring(
       const carry = registered === undefined ? undefined : toCarry(registered)
       const flags = composeCharacterFlags(authoritative.character, bundle.now())
       combatRegistry.register(assemblePlayerCombatState(authoritative, flags, carry))
+      return authoritative
     },
     // 등록·제거를 같은 래퍼가 대칭으로 담당한다 — 제거를 lifecyclePort에만 두면 `entry.release`를
     // 포트 밖에서 부르는 호출자가 생겼을 때 전투상태가 남는다. `remove`는 미등록에 no-op이라

@@ -136,7 +136,7 @@
   - `init()`은 `{'owner.type':1, 'owner.id':1, '_id':1}` 복합 인덱스를 만든다(멱등). `_id`를 뒤에 붙여 정렬을 인덱스가 직접 제공하게 한다. 없으면 IXSCAN 뒤에 blocking in-memory SORT 스테이지가 붙는다.
   - 구 2키 인덱스는 신 인덱스의 순수 prefix라 불필요하지만 **부팅 경로에서 드롭하지 않는다**. 피하려는 문제는 세 가지다: 롤링 배포 중 구·신 버전이 번갈아 인덱스를 만들고 지우는 thrash, 부팅 임계 경로의 컬렉션 락, 오퍼레이터가 만든 진단 인덱스의 무단 삭제. 정리는 1회성 마이그레이션이 담당한다.
   - **생성자는 `(db, templates, logger)`**다. `templates`(`ObjectTemplateIndex`)는 v1 문서 승격의 출처이고, `logger`(`warn(context, message)`)는 승격 불가 경고를 남긴다. 그래서 부팅이 템플릿 로드(`loadObjectTemplates`)를 저장소 생성 **앞**으로 옮겼다.
-  - **경계 검증**: 쓰기(`insert`·`upsert`) 직전에 v2 스키마로 검증한다. 읽기(`findById`·`findByOwner`)는 원시 문서를 **v2로 먼저 파싱하고, 실패하면 v1으로 파싱해 승격**한다. 둘 다 실패하면 v2 검증 오류를 던진다(손상 문서를 조용히 새게 하지 않는다).
+  - **경계 검증**: 쓰기(`insert`·`upsert`) 직전에 v2 스키마로 검증한다. 읽기(`findById`·`findByOwner`)는 원시 문서를 **v2로 먼저 파싱하고, 실패하면 v1으로 파싱해 승격**한다. 둘 다 실패하면 v2 검증 오류를 던진다(손상 문서를 조용히 새게 하지 않는다). v1 승격 결과도 v2 스키마로 다시 검증하므로 템플릿 필드(`flags` 형식 등)가 어긋나면 읽기 경계에서 `ZodError`로 실패한다.
   - **v1 승격 규칙**(`repo/objectPromotion.ts`의 순수 함수 `promoteV1`) — 읽을 때마다 승격하고 별도로 다시 쓰지 않는다. 게임 동작이 그 문서를 마킹하면(`markObjectDirty`) 그때 v2로 저장된다(승격만을 위한 재기록 없음, 캐릭터 backfill과 같은 "읽기 직전 승격" 관례).
     - **저장값 우선**: `_id`·`objnum`·`type`·`value`·`shotscur`·`owner`·`slot`·`equipped`는 문서에 저장된 값을 쓴다. 저장 이후 바뀌었을 수 있기 때문이다(충전 소모·판매가 변동 등). 템플릿 type이 SCROLL(7)이어도 저장 type이 다르면 승격 뒤 저장 type을 따른다(학습의 type 7 판정이 거부된다 — 의도된 변화).
     - **템플릿 출처**: 나머지 속성(`name`·`description`·`keys`·`weight`·`adjustment`·`shotsmax`·`ndice`·`sdice`·`pdice`·`armor`·`wearflag`·`magicpower`·`magicrealm`·`special`·`questnum`·`flags`)은 `objnum`의 템플릿에서 복사한다(`keys`는 새 배열). `contains`는 `[]`, `schemaVersion`은 2다. 비ASCII `_id`도 그대로 보존한다.

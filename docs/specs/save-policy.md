@@ -115,7 +115,7 @@ bounded 큐와 비동기 워커가 Mongo write를 게임 틱과 분리해 처리
 - **coalescing**: pending을 `Map<"collection:id", DirtyEntry>`로 관리해 같은 키가 다시 enqueue되면 최신 값 하나로 합친다(크기 증가 억제, FIFO 보존). 워커 시작을 microtask로 미뤄 동기 burst가 pending에 먼저 쌓이게 한다.
 - **capacity backpressure(pending 기준)**: coalescing 후에도 pending이 capacity 이상이고 새 키라면 `enqueue`가 공간이 생길 때까지 await(block)한다. 워커가 항목을 in-flight로 가져갈 때(take) 슬롯 1개를 비우고 대기자 하나를 깨운다.
 - **같은 키의 최신 스냅샷 보존: `seq`와 `superseded` 종결(#222 D17)**: `SaveScheduler.flush`는 enqueue 수락을 기다리지 않고 동기로 발사하고, 큐는 backpressure 대기에서 깨어난 뒤 같은 키를 덮어쓸 수 있었다. 그래서 수락이 늦은 **이전** 스냅샷이 그 사이 수락된 더 최신 스냅샷을 덮고, 최신 엔트리는 완료 통지를 받지 못해 tracker `inProgress`에 남았다(툼스톤이 이전 upsert에 덮여 삭제한 아이템이 되살아나는 결과로 드러났다. 캐릭터 키에도 있던 결함이다). 지금은 다음과 같다.
-  - 큐는 키마다 **지금까지 수락한 최대 `seq`**를 기록한다. 수락 시점(대기에서 깨어난 뒤 포함)에 자기 `seq`가 그 키의 기록보다 작으면 pending에 넣지 않고 `onSettled(entry, 'superseded')`로 종결한다. 대기 도중에도 낡은 엔트리가 되면 슬롯을 기다리지 않고 바로 빠져나온다.
+  - 큐는 키마다 **지금까지 수락한 최대 `seq`**를 기록한다. 수락 시점(대기에서 깨어난 뒤 포함)에 자기 `seq`가 그 키의 기록보다 작으면 pending에 넣지 않고 `onSettled(entry, 'superseded')`로 종결한다. 대기 진입 시 이미 낡은 엔트리면 슬롯을 기다리지 않고 바로 빠져나온다. 잠든 동안 낡은 엔트리가 되면 낡음을 깨어날 때만 다시 확인하므로, 다음 깨어남에서 빠져나온다(진입 시 또는 다음 깨어남에서).
   - tracker는 `superseded`를 `discard`와 같은 반납으로 처리한다. 참조가 다르면 기존 규칙대로 no-op이라 **최신 엔트리의 `inProgress`는 남는다**(최신 엔트리의 소유권은 자기 write 종결까지 유지된다).
   - 키별 기록은 그 키에 pending·in-flight·수락 대기 작업이 하나도 없을 때 지운다(키별 활동 카운터로 판정). 대기 중인 이전 엔트리가 있는 동안에는 지우지 않으므로, 최신 엔트리가 먼저 써진 뒤 깨어난 이전 엔트리도 버려진다.
   - 결과: 같은 키의 최종 영속 상태는 항상 가장 높은 `seq`(마지막 마킹)다. 이 결론은 그 쓰기가 성공한 경우에 적용되며, 재시도 소진 등 기존 폐기 계약은 그대로다. **다른 키 사이의 시도 순서(D16)는 바뀌지 않는다.**

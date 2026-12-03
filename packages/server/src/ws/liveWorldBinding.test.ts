@@ -131,7 +131,7 @@ describe('buildSessionLiveWorld', () => {
     const character = { _id: 'char-1', currentRoom: 12 } as unknown as Character
     const live: LiveCharacter = { character, inventory: [] }
     const hydrate = vi.fn(() => Promise.resolve(live))
-    const place = vi.fn()
+    const place = vi.fn((l: LiveCharacter) => l)
     const entry: LiveCharacterEntry = { hydrate, place, release: vi.fn() }
     const rooms = new Map<number, RoomNode>([
       [12, makeRoom(12, ['위'], { occupants: new Set(['char-1']) })],
@@ -145,7 +145,7 @@ describe('buildSessionLiveWorld', () => {
 
     await expect(liveWorld.hydrate('char-1')).resolves.toBe(live)
     expect(hydrate).toHaveBeenCalledWith('char-1')
-    liveWorld.place(live)
+    expect(liveWorld.place(live)).toBe(live)
     expect(place).toHaveBeenCalledWith(live)
     expect(liveWorld.roomSummary(12)).toEqual({
       roomId: 12,

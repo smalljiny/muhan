@@ -139,7 +139,11 @@ export interface LiveCharacterEntryDeps {
 
 export interface LiveCharacterEntry {
   hydrate(characterId: string): Promise<LiveCharacter>
-  place(live: LiveCharacter): void
+  /**
+   * 배치하고 **유효 라이브 엔트리**(레지스트리 기준)를 반환한다. 신규 배치면 인자 `live` 자체, 이미 점유자면
+   * (멱등 no-op) 먼저 등록된 엔트리다 — 겹친 hydrate에서 인자는 버려지는 사본이라 그 뒤 투영은 반환값을 쓴다.
+   */
+  place(live: LiveCharacter): LiveCharacter
   release(characterId: string): void
 }
 
@@ -258,8 +262,9 @@ export function createLiveCharacterEntry(deps: LiveCharacterEntryDeps): LiveChar
         throw new Error(`place: room not resolved: ${live.character.currentRoom}`)
       }
 
-      // 멱등(재접속): 이미 방 점유자면 중복 추가·중복 훅 호출을 하지 않는다.
-      if (room.occupants.has(characterId)) return
+      // 멱등(재접속·겹친 hydrate): 이미 방 점유자면 중복 추가·중복 훅 호출을 하지 않고 기준 엔트리를 돌려준다.
+      // `?? live`는 도달 불가 방어선이다 — 점유(occupants)와 레지스트리 엔트리는 `release`가 함께 지운다.
+      if (room.occupants.has(characterId)) return deps.liveRegistry.get(characterId) ?? live
 
       deps.liveRegistry.register(live)
       room.occupants.add(characterId)
@@ -267,6 +272,7 @@ export function createLiveCharacterEntry(deps: LiveCharacterEntryDeps): LiveChar
       // 진입 방송은 add 뒤(actor가 이미 점유자) · entry-hook 앞 — tryMove의 join → onRoomEntered 미러.
       deps.broadcastJoin(room, actor, { change: 'entered' })
       deps.onRoomEntered(room, actor)
+      return live
     },
 
     release(characterId) {

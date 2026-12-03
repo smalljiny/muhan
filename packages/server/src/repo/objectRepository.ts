@@ -63,8 +63,8 @@ export class ObjectRepository implements IRepository<ObjectInstance> {
   }
 
   /**
-   * 원시 문서를 v2로 읽는다. v2면 그대로, v1이면 승격한다. 승격할 템플릿이 없으면 경고 후 `undefined`.
-   * 두 스키마 모두 실패하면 v2 검증 오류를 던진다(현행 스키마 기준 진단).
+   * 원시 문서를 v2로 읽는다. v2면 그대로, v1이면 승격한 뒤 v2로 재검증한다. 승격할 템플릿이 없으면 경고 후
+   * `undefined`. 두 스키마 모두 실패하거나 승격 결과가 v2를 통과하지 못하면 v2 검증 오류를 던진다.
    */
   private readStored(doc: unknown): ObjectInstance | undefined {
     const v2 = objectSchemaV2.safeParse(doc)
@@ -77,8 +77,10 @@ export class ObjectRepository implements IRepository<ObjectInstance> {
         { objectId: v1.data._id, objnum: v1.data.objnum },
         'objects: v1 문서의 템플릿이 없어 승격하지 못했다 — 조회에서 제외한다',
       )
+      return undefined
     }
-    return promoted
+    // 승격 결과도 v2로 재검증한다 — 템플릿 필드(flags 등)가 어긋나면 읽기 경계에서 시끄럽게 실패한다.
+    return objectSchemaV2.parse(promoted)
   }
 
   /**

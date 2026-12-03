@@ -20,6 +20,7 @@ walking-skeleton 완결 조건은 **입장 → 저장된 방 배치 → 이동 �
 | `server/src/world/liveCharacterEntry.ts` | world | 진입 코어 — `hydrate`(로드) / `place`(방 배치) / `release`(퇴장). |
 | `server/src/ws/handlers/move.ts` | ws | `world:move` → 레지스트리 조회 → `tryMove` → `currentRoom` 갱신 + `markDirty`. |
 | `server/src/ws/liveWorldBinding.ts` | ws | FSM이 소비하는 `SessionLiveWorld`(hydrate/place/roomSummary) 조립. |
+| `server/src/ws/fsm/liveWorldEntry.ts` | ws | `SessionLiveWorld` 계약(FSM 소유)과 진입 뷰(`world:room`·`inventory:snapshot{entry}`) 발생 `emitEntryView`. |
 | `server/src/ws/liveSessionLifecycleAdapter.ts` | ws | 세션 종결 시 `markDirty` → `release` 순으로 정리하는 실 `SessionLifecyclePort`. |
 | `server/src/ws/liveWorldWiring.ts` | ws | 부트 의존 묶음을 진입·이동·수명·방 채널 seam으로 파생하는 조립 팩토리. |
 | `server/src/world/roomTargetResolvers.ts` | world | 방 스코프 크리처·플레이어 이름 리졸버 + `find_crt` 가시성 게이트. 기준은 [`name-matching.md`](name-matching.md). |
@@ -85,15 +86,15 @@ interface LiveCharacter {
 
 인벤 로드가 추가하는 DB 왕복은 **세션당 정확히 1회**이며(단위 테스트가 이 상한을 고정해 N+1 유입을 막는다) `owner` 복합 인덱스를 탄다. 조회 실패는 **fail-closed**다 — 예외가 FSM으로 올라가 `error{internal}`로 진입이 거부된다. 빈 인벤으로 degrade하지 않는 이유는 소지품을 조용히 감추는 쪽이 더 나쁘기 때문이다. 소유 object 수 p95 > 50건 또는 hydrate p95 > 200ms가 관측되면 진입 지연 측정 토픽을 연다(구현부 헤더가 이 임계를 담당한다).
 
-`place(live)`는 동기이며 occupants Set을 in-place 변경한다.
+`place(live)`는 동기이며 occupants Set을 in-place 변경하고 **유효 라이브 엔트리**(레지스트리 기준)를 반환한다.
 
 1. 방 미해석이면 던진다 — `hydrate`가 유효 방을 보장하지만 async hydrate와 sync place 사이에 그래프가 바뀔 수 있는 TOCTOU 가드다. 배치 계약 경계이므로 `tryMove`의 soft `NO_EXIT`과 달리 조용히 삼키지 않는다.
-2. 이미 점유자면 즉시 반환한다(**멱등** — 재접속의 중복 추가·중복 훅 호출 방지).
-3. 레지스트리 등록 → `occupants.add` → `onRoomEntered` 훅.
+2. 이미 점유자면 즉시 반환한다(**멱등** — 재접속의 중복 추가·중복 훅 호출 방지). 반환값은 인자가 아니라 먼저 등록된 레지스트리 엔트리다 — 두 hydrate가 겹치면(인계 로그인이 DB 왕복 중) 뒤쪽 인자는 hydrate했다가 버려지는 사본이기 때문이다.
+3. 레지스트리 등록 → `occupants.add` → `onRoomEntered` 훅. 반환값은 인자 `live` 자체다.
 
 FSM(`sessionFsm.ts`)은 레지스트리·월드 그래프를 직접 만지지 않고 주입된 `SessionLiveWorld`의 3콜백(`hydrate`/`place`/`roomSummary`)만 호출한다. 인터페이스는 소비자인 FSM이 담당하고(DIP), `liveWorldBinding.ts`가 실 진입 코어·그래프로 연결한다.
 
-`enterCommand`가 **`enterWorld`(세션 등록/재연결 rebind) → `place` → `session:entered`/`session:resumed` → `world:room`** 순서를 담당한다. 이 순서를 함수 하나가 담당해야 caller가 순서를 어겨 옛 세션 종결(등록이 트리거)이 새 배치를 지우는 레이스를 만들 수 없다. `world:room`은 `place` 실행 여부와 독립적으로 `live.character.currentRoom`에서 파생하므로 place가 no-op된 resumed 경로에서도 발생한다 — 재연결 클라도 command 상태에 진입해 자기 위치가 필요하기 때문이다. 이어서 `live`가 있으면 `world:room` 다음에 `inventory:snapshot{reason:'entry'}`를 1회 보낸다(`session:entered|resumed → world:room → inventory:snapshot`, 계약은 [`transport-protocol.md`](transport-protocol.md)).
+`enterCommand`가 **`enterWorld`(세션 등록/재연결 rebind) → `place` → `session:entered`/`session:resumed` → `world:room`** 순서를 담당한다. 이 순서를 함수 하나가 담당해야 caller가 순서를 어겨 옛 세션 종결(등록이 트리거)이 새 배치를 지우는 레이스를 만들 수 없다. `world:room`과 진입 스냅샷은 hydrate 결과가 아니라 `place`가 돌려준 유효 엔트리에서 투영한다(`ws/fsm/liveWorldEntry.ts`의 `emitEntryView`). place가 no-op된 resumed·겹친 hydrate 경로에서도 발생하며 그사이 줍기 등으로 갱신된 레지스트리 엔트리를 싣는다 — 재연결 클라도 command 상태에 진입해 자기 위치가 필요하기 때문이다. `world:room` 다음에 `inventory:snapshot{reason:'entry'}`를 1회 보낸다(`session:entered|resumed → world:room → inventory:snapshot`, 계약은 [`transport-protocol.md`](transport-protocol.md)).
 
 라이브 월드 의존이 미주입이면 진입 seam 전체를 건너뛴다(기존 동작 보존).
 
@@ -131,9 +132,9 @@ fan-out 대상 결정은 `createRoomChannelAdapter`(발화자 현재 방의 occu
 
 ### 조립 (부트 → 팩토리)
 
-부트(`index.ts`)는 원재료 묶음(월드 그래프·레지스트리·characterRepo·markDirty·peekPending·currentHour·방 진입/퇴장 훅·logger·아이템 템플릿 인덱스·`now`)만 조립해 넘기고, `createLiveWorldWiring`이 진입 바인딩·이동 의존(`moveDeps`)·연마 의존(`trainDeps`)·비법서 연마 의존(`studyDeps`)·수명 포트·방 리졸버(`resolveRoom`)·`markCharacterDirty`·`markObjectDeleted` seam을 파생한다. 부트는 커버리지 제외 연결 코드이므로 파생 로직을 테스트 가능한 순수 팩토리로 뽑고 부트에는 묶음 전달만 남긴다.
+부트(`index.ts`)는 원재료 묶음(월드 그래프·레지스트리·characterRepo·markDirty·peekPending·currentHour·방 진입/퇴장 훅·logger·`now`·꼬리 이동 마킹 `markDirtyRelocating`)만 조립해 넘기고, `createLiveWorldWiring`이 진입 바인딩·이동 의존(`moveDeps`)·연마 의존(`trainDeps`)·비법서 연마 의존(`studyDeps`)·수명 포트·방 리졸버(`resolveRoom`)·`markCharacterDirty`·`markObjectDeleted` seam을 파생한다. 부트는 커버리지 제외 연결 코드이므로 파생 로직을 테스트 가능한 순수 팩토리로 뽑고 부트에는 묶음 전달만 남긴다.
 
-규칙 명령이 늘어도 원재료는 **거의** 늘지 않는다 — 팩토리가 기존 묶음에서 명령별 deps를 파생하기 때문이다. `train` 연결은 신규 원재료 0건이었고, `study` 연결은 `objectTemplates`(부팅 시 1회 조립하는 템플릿 인덱스)와 `now`(실명 만료 판정 기준 틱) 둘만 더했다. 두 번째 영속 seam인 `markObjectDeleted`는 원재료가 아니라 기존 `bundle.markDirty`에서 파생한다 — `markCharacterDirty`와 같은 규약이다.
+규칙 명령이 늘어도 원재료는 **거의** 늘지 않는다 — 팩토리가 기존 묶음에서 명령별 deps를 파생하기 때문이다. `train` 연결은 신규 원재료 0건이었고, `study` 연결은 `now`(실명 만료 판정 기준 틱)만 더했다 — 소지품이 자기기술 인스턴스라 템플릿 인덱스는 원재료에 없다. 두 번째 영속 seam인 `markObjectDeleted`는 꼬리 이동 마킹 원재료 `bundle.markDirtyRelocating`에서 파생한다(`createMarkObjectDeleted`) — 원시 마킹을 팩토리가 1회 감싸는 점은 `markCharacterDirty`와 같은 규약이다.
 
 `markCharacterDirty`는 원시 `bundle.markDirty`를 1회 감싼 **단일 인스턴스**로, `moveDeps`·`lifecyclePort`·`trainDeps`가 같은 참조를 공유한다(`characters` 스냅샷 계약의 단일화 — [`save-policy.md`](save-policy.md)). 읽기 짝인 `peekPendingCharacter`도 같은 규약이다 — 팩토리가 원시 `bundle.peekPending`을 `CHARACTERS_COLLECTION`으로 **1회 좁혀** 진입 코어에 준다. 좁힘이 여러 곳에 흩어지면 컬렉션 리터럴 오타가 조용한 "pending 없음"이 되어 #124가 되살아난다. save 계층은 collection 무지라 반환이 `unknown`이고, 좁힘 지점이 아니라 **소비 지점**(hydrate)이 자기 스키마로 런타임 검증한다.
 

@@ -504,7 +504,7 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 지키려고 `liveCharacterEntry`를 고치지 않고 감쌌다. 등록과 제거를 같은 래퍼가 대칭으로 담당하므로 세션 수명
 어댑터는 제거를 하지 않는다.
 
-조립 입력은 `assemblePlayerCombatState(live, objectTemplates, flags, carry?)`가 만든다. 다시 조립하는 시점은
+조립 입력은 `assemblePlayerCombatState(live, flags, carry?)`가 만든다. 다시 조립하는 시점은
 **공격할 때마다, 그리고 세션 진입(`place`)** 두 가지다. 진행 중인 전투의 hp, mp, `nextAttackAt`은 `toCarry`로
 이어받는다. 이렇게 하면 무효화 규칙 없이도 레벨업과 장비 변경이 다음 공격에 자동으로 반영되고, 진행 중인
 전투는 초기화되지 않는다. `place`에도 carry가 필요한 이유는 다음과 같다. 진입 코어가 멱등이라 재접속 시

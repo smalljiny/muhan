@@ -1445,7 +1445,10 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
     }
     const order: string[] = []
     const events: ServerEvent[] = []
-    const place = vi.fn(() => void order.push('place'))
+    const place = vi.fn((l: LiveCharacter) => {
+      order.push('place')
+      return l
+    })
     const hydrate = vi.fn(() => Promise.resolve(live))
     const roomSummary = vi.fn((roomId: number) => makeRoomView(roomId, ['북', '남']))
     const enterWorld = vi.fn((): 'entered' | 'resumed' => {
@@ -1643,6 +1646,65 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
     ])
   })
 
+  it('겹친 hydrate: place가 no-op이면 진입 스냅샷은 hydrate 사본이 아니라 레지스트리 기준 엔트리에서 투영한다', async () => {
+    // 인계 로그인이 DB 왕복 중일 때 두 hydrate가 겹치면, 뒤쪽 hydrate는 등록 전이라 새 사본을 받는다. 그 사이
+    // 먼저 배치된 엔트리에서 줍기가 일어났다면 뒤쪽 place는 멱등 no-op이고 진실은 레지스트리 엔트리다.
+    const R = 889
+    const room = makeRoomNode(R, ['남'])
+    const rooms = new Map<number, RoomNode>([[R, room]])
+    const character = makeLiveCharacter(SEED_CHARACTER_ID, R)
+    const registry = createLiveCharacterRegistry()
+    const entry = createLiveCharacterEntry({
+      characterRepo: {
+        findById: vi.fn(() => Promise.resolve(character)),
+        hydrateInventory: vi.fn(() => Promise.resolve([])),
+      },
+      liveRegistry: registry,
+      resolveRoom: (id) => rooms.get(id),
+      onRoomEntered: vi.fn(),
+      onRoomLeft: vi.fn(),
+      broadcastJoin: noopBroadcastJoin,
+      broadcastLeave: noopBroadcastLeave,
+      peekPendingCharacter: () => undefined,
+      peekPendingObjects: () => [],
+      logger: { warn: vi.fn(), error: vi.fn() },
+    })
+    // 앞선 세션이 배치한 뒤 줍기로 인벤이 갱신된 기준 엔트리.
+    const picked = makeObjectInstance({ _id: 'obj-new', name: '단검' })
+    entry.place({ character, inventory: [picked] })
+    // 뒤쪽 hydrate가 등록 전에 디스크에서 읽은 사본(줍기 이전 인벤).
+    const staleCopy: LiveCharacter = { character: { ...character }, inventory: [] }
+
+    const events: ServerEvent[] = []
+    const session: SessionContext = {
+      account: { accountId: SEED_ACCOUNT_ID },
+      sessionAuth: createSeededAuthAdapter(),
+      emit: (e) => void events.push(e),
+      rearmDeadline: vi.fn(),
+      clearDeadline: vi.fn(),
+      enterWorld: vi.fn((): 'entered' | 'resumed' => 'entered'),
+      isClosed: () => false,
+      liveWorld: {
+        hydrate: vi.fn(() => Promise.resolve(staleCopy)),
+        place: (l) => entry.place(l),
+        roomSummary: (roomId) => makeRoomView(roomId, ['남']),
+      },
+    }
+
+    await stateHandlers[ConnectionState.characterSelect].handleInput(makeCtx(), session, {
+      type: 'session:selectCharacter',
+      characterId: SEED_CHARACTER_ID,
+    })
+
+    expect(events.filter((e) => e.type === 'inventory:snapshot')).toEqual([
+      {
+        type: 'inventory:snapshot',
+        reason: 'entry',
+        items: [{ id: 'obj-new', name: '단검', equipped: false, slot: null }],
+      },
+    ])
+  })
+
   it('실명(PBLIND) 캐릭터도 진입 스냅샷은 그대로 받는다(D12 — 거부는 inventory:list에만 있다)', async () => {
     const R = 502
     const live: LiveCharacter = {
@@ -1663,7 +1725,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       isClosed: () => false,
       liveWorld: {
         hydrate: vi.fn(() => Promise.resolve(live)),
-        place: vi.fn(),
+        place: vi.fn((l: LiveCharacter) => l),
         roomSummary: (roomId) => makeRoomView(roomId, []),
       },
     }
@@ -1688,7 +1750,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
     }
     const events: ServerEvent[] = []
     const hydrate = vi.fn(() => Promise.resolve(live))
-    const place = vi.fn()
+    const place = vi.fn((l: LiveCharacter) => l)
     const enterWorld = vi.fn((): 'entered' | 'resumed' => 'entered')
     const session: SessionContext = {
       account: { accountId: SEED_ACCOUNT_ID },
@@ -1719,7 +1781,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
     const R = 601
     const created: LiveCharacter = { character: makeLiveCharacter('char-1', R), inventory: [] }
     const events: ServerEvent[] = []
-    const place = vi.fn()
+    const place = vi.fn((l: LiveCharacter) => l)
     const hydrate = vi.fn(() => Promise.resolve(created))
     const session: SessionContext = {
       account: { accountId: SEED_ACCOUNT_ID },
