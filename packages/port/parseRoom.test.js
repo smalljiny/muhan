@@ -93,6 +93,45 @@ test('keys 추가 후에도 방135·방50 _leftover===0 (커서 불변 회귀 �
   assert.equal(room50()._leftover, 0);
 });
 
+// #196 G1: 금화 줍기 게이트가 MONEY(type 10)를 판정하려면 방 아이템에 원본 OBJ.type(int8@306)이 실려야 한다.
+test('바닥 아이템이 원본 type을 싣는다 (방50 숨겨진 돈주머니 type 10 = MONEY)', () => {
+  const r = room50();
+  assert.equal(r.items.length, 1);
+  assert.equal(r.items[0].name, '숨겨진 돈주머니');
+  assert.equal(r.items[0].type, 10);
+});
+
+test('OFF.object.type은 오라클 306이며 templates.js OBJ에서 파생된다 (리터럴 복제 금지)', () => {
+  assert.equal(OFF.object.type, 306);
+  assert.equal(OFF.object.type, OBJ.type);
+});
+
+// C 구조체 순서 value@300 → type@306 → flags@324를 JSON 키 순서에도 반영한다(rooms/*.json diff 안정성).
+test('parseObject는 type을 value 뒤·flags 앞에 둔다 (JSON 키 순서 고정)', () => {
+  const order = Object.keys(room50().items[0]);
+  assert.equal(order[order.indexOf('value') + 1], 'type');
+  assert.equal(order[order.indexOf('type') + 1], 'flags');
+});
+
+// 내장 몬스터 소지품도 같은 재귀 parseObject 경로를 공유하므로 중첩 contains까지 type을 가진다.
+test('내장 몬스터 소지품(중첩 contains 포함)이 모두 정수 type을 갖는다 (방423 재귀 경로)', () => {
+  const r = room423();
+  let visited = 0;
+  const walk = (o) => {
+    assert.ok(Number.isInteger(o.type), `${o.name} type이 정수가 아님: ${o.type}`);
+    visited++;
+    for (const c of o.contains) walk(c);
+  };
+  for (const m of r.monsters) for (const o of m.inventory) walk(o);
+  assert.ok(visited >= 31, `검사한 아이템 ${visited} < 31`);
+});
+
+test('type 추가 후에도 방50·방135·방423 _leftover===0 (커서 불변 회귀 가드)', () => {
+  assert.equal(room50()._leftover, 0);
+  assert.equal(room135()._leftover, 0);
+  assert.equal(room423()._leftover, 0);
+});
+
 test('OFF.room.perm_mon 오프셋은 오라클 offsetof 216', () => {
   assert.equal(OFF.room.perm_mon, 216);
 });

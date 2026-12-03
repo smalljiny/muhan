@@ -20,9 +20,9 @@ const OFF = {
           trap: 100, trapexit: 102, track: 104, flags: 184, random: 192,
           traffic: 212, perm_mon: 216 },
   exit_: { name: 0, room: 20, flags: 22, key: 40 },
-  // key는 리터럴을 복제하지 않고 templates.js OBJ(오프셋 기준)를 참조한다 — 두 테이블의
-  // 드리프트는 조용히 어긋나므로(예: type 119 vs OBJ.type 306) 신규 필드는 기준에 연결한다.
-  object: { name: 0, description: 80, key: OBJ.key, value: 300, type: 119 /* 추정: 미사용 PoC */, flags: 324 },
+  // key·type은 리터럴을 복제하지 않고 templates.js OBJ(오프셋 기준)를 참조한다 — 두 테이블이
+  // 따로 리터럴을 가지면 드리프트가 조용히 어긋나므로 신규 필드는 기준에 연결한다.
+  object: { name: 0, description: 80, key: OBJ.key, value: 300, type: OBJ.type, flags: 324 },
   creature: { name: 0, level: -1 /* 아래서 직접 계산 안 함, 이름만 */, rom_num: 458 },
 };
 
@@ -51,6 +51,8 @@ function parseObject(c) {
     // 별칭 키 `char key[3][20]`@160. 위생 규칙 중복 정의를 피해 templates.js readKeys를 재사용한다.
     keys: readKeys(b, base + OFF.object.key),
     value: b.readInt32LE(base + OFF.object.value),
+    // #196: 원본 OBJ.type(int8@306). 금화 줍기 게이트가 MONEY(10)를 판정한다. C 구조체 순서상 value 뒤·flags 앞.
+    type: b.readInt8(base + OFF.object.type),
     // D8: scavenge 제외 판정용 object flags(8B hex). templates.js OBJ.flags=324와 동일 오프셋.
     flags: b.subarray(base + OFF.object.flags, base + OFF.object.flags + 8).toString('hex'),
   };
