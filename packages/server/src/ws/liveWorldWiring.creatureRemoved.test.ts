@@ -39,6 +39,7 @@ function makeFixture(): Fixture {
     markDirty: vi.fn(),
     markDirtyRelocating: vi.fn(),
     peekPending: () => undefined,
+    peekPendingObjects: () => [],
     currentHour: () => 12,
     now: () => 7,
     onRoomEntered: vi.fn(),

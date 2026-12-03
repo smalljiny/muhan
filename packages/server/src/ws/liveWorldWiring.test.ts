@@ -13,6 +13,7 @@ import {
 } from '../world/roomFixtures.testutil.js'
 import { MINVIS, PDINVI } from '../world/hexFlags.js'
 import { resolveRoomCreature } from '../world/roomTargetResolvers.js'
+import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
 import { createConnectionContext, type ConnectionContext } from './connection.js'
 import { createSessionRegistry } from './sessionRegistry.js'
 import { createCommandRegistry, dispatch } from './router.js'
@@ -87,6 +88,7 @@ type BundleHarness = {
   error: ReturnType<typeof vi.fn>
   findById: ReturnType<typeof vi.fn>
   peekPending: ReturnType<typeof vi.fn>
+  peekPendingObjects: ReturnType<typeof vi.fn>
   now: ReturnType<typeof vi.fn>
 }
 
@@ -100,6 +102,7 @@ function makeBundle(worldGraph: Map<number, RoomNode>, character?: Character): B
   const error = vi.fn()
   const findById = vi.fn((_id: string) => Promise.resolve(character ?? null))
   const peekPending = vi.fn((_collection: string, _id: string): unknown => undefined)
+  const peekPendingObjects = vi.fn((): ReadonlyArray<unknown> => [])
   const hydrateInventory = vi.fn((_id: string) => Promise.resolve([]))
   const now = vi.fn(() => NOW_TICK)
 
@@ -113,6 +116,7 @@ function makeBundle(worldGraph: Map<number, RoomNode>, character?: Character): B
     markDirty,
     markDirtyRelocating,
     peekPending,
+    peekPendingObjects,
     currentHour: () => 12,
     now,
     onRoomEntered,
@@ -131,6 +135,7 @@ function makeBundle(worldGraph: Map<number, RoomNode>, character?: Character): B
     error,
     findById,
     peekPending,
+    peekPendingObjects,
     now,
   }
 }
@@ -384,6 +389,23 @@ describe('createLiveWorldWiring (순수 팩토리)', () => {
 
     expect(h.peekPending).toHaveBeenCalledTimes(1)
     expect(h.peekPending).toHaveBeenCalledWith('characters', 'char-1')
+  })
+
+  it('hydrate는 묶음 peekPendingObjects를 1회 호출해 pending 문서를 인벤에 겹친다(D15 연결)', async () => {
+    const character = makeCharacter('char-1', 3)
+    const worldGraph = new Map<number, RoomNode>([[3, makeRoom(3)]])
+    const h = makeBundle(worldGraph, character)
+    const picked = makeObjectInstance({
+      _id: 'obj-picked',
+      owner: { type: 'character', id: 'char-1' },
+    })
+    h.peekPendingObjects.mockReturnValue([picked])
+
+    const wiring = createLiveWorldWiring(h.bundle)
+    const live = await wiring.liveWorldBinding.entry.hydrate('char-1')
+
+    expect(h.peekPendingObjects).toHaveBeenCalledTimes(1)
+    expect(live.inventory).toEqual([picked])
   })
 
   it('lifecyclePort·entry는 같은 레지스트리/방을 배후에 둔다(#3 — place 후 onSessionEnd가 정리)', () => {

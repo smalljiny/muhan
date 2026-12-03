@@ -258,6 +258,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     markDirty,
     markDirtyRelocating: vi.fn(),
     peekPending: () => undefined,
+    peekPendingObjects: () => [],
     currentHour: () => 12,
     now,
     onRoomEntered: worldRuntime.onRoomEntered,

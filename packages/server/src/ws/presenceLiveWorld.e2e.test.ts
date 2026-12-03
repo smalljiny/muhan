@@ -121,6 +121,7 @@ function buildHarness(): PresenceHarness {
     markDirty: vi.fn(),
     markDirtyRelocating: vi.fn(),
     peekPending: () => undefined,
+    peekPendingObjects: () => [],
     currentHour: () => 12, // 밤 게이트 회피
     now: () => 0,
     onRoomEntered: vi.fn(),

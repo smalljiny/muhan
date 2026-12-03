@@ -1497,6 +1497,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       broadcastJoin: noopBroadcastJoin,
       broadcastLeave: noopBroadcastLeave,
       peekPendingCharacter: () => undefined,
+      peekPendingObjects: () => [],
       logger: { warn: vi.fn(), error: vi.fn() },
     })
 
@@ -1567,6 +1568,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       broadcastJoin: noopBroadcastJoin,
       broadcastLeave: noopBroadcastLeave,
       peekPendingCharacter: () => undefined,
+      peekPendingObjects: () => [],
       logger: { warn: vi.fn(), error: vi.fn() },
     })
 

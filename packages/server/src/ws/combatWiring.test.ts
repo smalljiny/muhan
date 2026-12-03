@@ -142,6 +142,7 @@ function makeBundle(
     markDirty,
     markDirtyRelocating: vi.fn(),
     peekPending: vi.fn((): unknown => undefined),
+    peekPendingObjects: () => [],
     currentHour: () => 12,
     now: () => NOW_TICK,
     onRoomEntered: vi.fn(),

@@ -143,6 +143,8 @@ async function boot(): Promise<void> {
       saveEngine.markDirtyRelocating(collection, id, snapshot),
     // markDirty와 짝이 되는 조회 seam — 같은 이유로 this 바인딩 유지를 위해 화살표로 감싼다.
     peekPending: (collection, id) => saveEngine.peekPending(collection, id),
+    // objects 라우트 미영속 스냅샷 — 재접속 인벤 적재가 겹친다(D15). this 바인딩 유지를 위해 화살표로 감싼다.
+    peekPendingObjects: () => saveEngine.peekPendingObjects(),
     currentHour: gameTime.currentHour,
     // P-flag 합성 시점 — worldRuntime 훅과 **같은 클로저**를 넘긴다(위 `now` 선언 참조).
     now,

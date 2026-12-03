@@ -309,6 +309,7 @@ function buildHarness(creature: CreatureInstance): AttackHarness {
     markDirtyRelocating: (collection, id, snapshot) =>
       saveEngine.markDirtyRelocating(collection, id, snapshot),
     peekPending: (collection, id) => saveEngine.peekPending(collection, id),
+    peekPendingObjects: () => saveEngine.peekPendingObjects(),
     // 이 흐름은 currentHour를 소비하지 않는다(전투 경로에 시간 게이트가 없다) — 묶음 필수 필드 충족용이다.
     currentHour: () => 12,
     now,

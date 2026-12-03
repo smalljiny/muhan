@@ -33,7 +33,9 @@ describe('부팅 조립 경계 — 학습 저장 순서(objects 툼스톤 꼬리
     await enterSession(h)
     // 줍기 흉내 — 부팅 번들의 markDirty seam으로 비법서 문서를 tracker에 둔다(flush 전).
     createMarkObjectDirty(h.bundle.markDirty)(makeBookInstance())
-    expect(h.saveEngine.peekPendingObjects().map((o) => o._id)).toEqual([BOOK_INSTANCE_ID])
+    expect(h.saveEngine.peekPendingObjects()).toEqual([
+      expect.objectContaining({ _id: BOOK_INSTANCE_ID }),
+    ])
 
     const studied = studyBook(h)
     expect(studied).toMatchObject({ type: 'progress:studied', spellNo: BOOK_SPELL_NO })
@@ -50,7 +52,9 @@ describe('부팅 조립 경계 — 학습 저장 순서(objects 툼스톤 꼬리
     expect(writes).toEqual(['character', 'delete'])
     expect(h.objectRepo.upsert).not.toHaveBeenCalled()
     expect(h.objectRepo.deleteIfExists).toHaveBeenCalledWith(BOOK_INSTANCE_ID)
-    expect(h.saveEngine.peekPendingObjects().map((o) => o._id)).not.toContain(BOOK_INSTANCE_ID)
+    expect(h.saveEngine.peekPendingObjects()).not.toContainEqual(
+      expect.objectContaining({ _id: BOOK_INSTANCE_ID }),
+    )
     // 대조 앵커 — 두 write가 실제로 저장소에 반영됐다.
     expect(storedKnowsSpell(h)).toBe(true)
     expect(h.objects.has(BOOK_INSTANCE_ID)).toBe(false)

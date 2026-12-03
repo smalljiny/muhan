@@ -1052,7 +1052,9 @@ describe('SaveEngine', () => {
       expect(h.events).toContain('write:delete')
       expect(spies.objectUpsert).not.toHaveBeenCalled()
       expect(h.store.has('book-1')).toBe(false)
-      expect(h.engine.peekPendingObjects().map((o) => o._id)).not.toContain('book-1')
+      expect(h.engine.peekPendingObjects()).not.toContainEqual(
+        expect.objectContaining({ _id: 'book-1' }),
+      )
       expect(h.internals().tracker.inProgressSize).toBe(0)
       expect(h.internals().queue.pendingSize).toBe(0)
     })
@@ -1132,15 +1134,25 @@ describe('SaveEngine', () => {
       engine.markDirty('objects', 'a', makeObjectInstance({ _id: 'a' }))
       engine.markDirtyRelocating('objects', 'b', tombstone('b'))
 
-      const ids = engine.peekPendingObjects().map((o) => o._id)
-      expect([...ids].sort()).toEqual(['a', 'b'])
+      const pending = engine.peekPendingObjects()
+      expect(pending).toHaveLength(2)
+      expect(pending).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ _id: 'a', schemaVersion: 2 }),
+          { _id: 'b', deleted: true },
+        ]),
+      )
     })
 
-    it('objects 키에 문서도 툼스톤도 아닌 스냅샷이 있으면 던진다(손상 드러내기)', () => {
+    it('objects 키에 문서도 툼스톤도 아닌 스냅샷이 있어도 던지지 않고 원시 스냅샷을 그대로 돌려준다(검증은 소비 지점 몫)', () => {
       const engine = makeEngine(spies, clock)
+      const good = makeObjectInstance({ _id: 'good' })
       engine.markDirty('objects', 'bad', { _id: 'bad', junk: true })
+      engine.markDirty('objects', 'good', good)
 
-      expect(() => engine.peekPendingObjects()).toThrow()
+      const pending = engine.peekPendingObjects()
+      expect(pending).toHaveLength(2)
+      expect(pending).toEqual(expect.arrayContaining([{ _id: 'bad', junk: true }, good]))
     })
   })
 })

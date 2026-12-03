@@ -168,6 +168,16 @@ export interface LiveWorldWiringBundle {
    * 자기 스키마로 런타임 검증한다.
    */
   readonly peekPending: (collection: string, id: string) => unknown
+  /**
+   * objects 라우트 미영속 스냅샷 조회 seam(`SaveEngine.peekPendingObjects`) — 진입 코어의 재적재가
+   * 저장소 인벤 위에 upsert·툼스톤을 겹치는 데 쓴다(D15). 원시 `peekPending`으로 좁힐 수 없는 이유는
+   * 그것이 단건(id) 조회라 "이 캐릭터 소유로 새로 생긴 문서"를 열거하지 못하기 때문이다.
+   *
+   * **필수 필드다**. 누락하면 release 뒤 flush 전 재진입에서 줍기가 사라지고 소모된 비법서가 되살아나는
+   * 조용한 실패가 나므로 부팅·하네스 조립에서 빠뜨린 것을 컴파일 오류로 만든다. 반환은 검증 전 원시
+   * 스냅샷이며 소비 지점(hydrate)이 검증한다.
+   */
+  readonly peekPendingObjects: () => ReadonlyArray<unknown>
   /** 현재 게임시각(0~23) — 이동 시간 게이트가 소비한다(gameTime.currentHour 주입). */
   readonly currentHour: () => number
   /**
@@ -356,6 +366,7 @@ export function createLiveWorldWiring(
     broadcastJoin: presence.broadcastJoin,
     broadcastLeave: presence.broadcastLeave,
     peekPendingCharacter,
+    peekPendingObjects: bundle.peekPendingObjects,
     logger: bundle.logger,
   })
 

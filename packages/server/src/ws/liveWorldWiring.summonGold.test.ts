@@ -75,6 +75,7 @@ function makeFixture(overrides: Partial<LiveWorldWiringBundle> = {}): Fixture {
     markDirty: vi.fn(),
     markDirtyRelocating: vi.fn(),
     peekPending: () => undefined,
+    peekPendingObjects: () => [],
     currentHour: () => 12,
     now: () => NOW_TICK,
     onRoomEntered: vi.fn(),

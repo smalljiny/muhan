@@ -333,7 +333,7 @@ export interface Harness {
  * 실 `SaveEngine`에 연결한 라이브 월드 묶음을 조립한다.
  *
  * `createLiveWorldWiring`을 그대로 통과시키므로 `markCharacterDirty`(실 `snapshotCharacter`)·
- * `peekPendingCharacter`(`'characters'` 1회 좁힘)·`entry`·`lifecyclePort`가 전부 프로덕션과 같은
+ * `peekPendingCharacter`(`'characters'` 1회 좁힘)·`peekPendingObjects`(실 엔진 위임)·`entry`·`lifecyclePort`가 전부 프로덕션과 같은
  * 파생 경로로 만들어진다. 이 스위트가 손으로 만든 pending 리터럴을 쓰지 않는 근거가 여기다.
  */
 export function buildHarness(options: { capacity?: number } = {}): Harness {
@@ -402,6 +402,8 @@ export function buildHarness(options: { capacity?: number } = {}): Harness {
       peekLog.push({ collection, id, value, liveRegistered: liveRegistry.get(id) !== undefined })
       return value
     },
+    // objects 미영속 스냅샷 — 부팅과 같이 실 SaveEngine에 위임한다(재접속 인벤 overlay, D15).
+    peekPendingObjects: () => saveEngine.peekPendingObjects(),
     currentHour: () => 12,
     now: () => 0,
     onRoomEntered: vi.fn(),

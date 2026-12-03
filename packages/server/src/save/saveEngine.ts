@@ -66,11 +66,9 @@
  */
 
 import {
-  objectSchema,
   objectTombstoneSchema,
   type Character,
   type BankAccount,
-  type ObjectTombstone,
   type OwnedObject,
   type RoomState,
 } from 'shared'
@@ -239,17 +237,16 @@ export class SaveEngine {
    * objects 라우트의 미영속 스냅샷을 **id당 1건씩** 비파괴적으로 조회한다(재적재 겹치기 입구).
    *
    * 우선순위는 단건 `peekPending`과 같다 — registry(checkout 뒤 재마킹된 최신)가 inProgress(큐 대기·
-   * 진행 중)보다 우선한다. 원소는 문서(`OwnedObject`, upsert 대기) 또는 툼스톤(삭제 대기)이다.
-   * 순서는 계약이 아니다.
+   * 진행 중)보다 우선한다. 원소는 `_id`를 포함한 문서(`OwnedObject`, upsert 대기) 또는 툼스톤(삭제
+   * 대기)이다. 순서는 계약이 아니다.
    *
-   * 스냅샷은 스키마로 다시 검증해 새 값으로 돌려준다 — 반환값을 바꿔도 영속될 스냅샷이 오염되지
-   * 않고, 원시 markDirty로 objects 키에 손상 스냅샷이 들어왔으면 여기서 던져 드러난다.
+   * 반환은 **검증 전 원시 스냅샷**(`unknown`)이며 tracker가 보관한 라이브 참조다 — mutate하지 마라.
+   * 여기서 검증·throw하지 않는 이유: 원시 markDirty로 손상 스냅샷 한 건이 objects 키에 들어오면 이
+   * 조회 전체가 던져 그 캐릭터의 재진입(hydrate)이 막힌다. 검증은 `peekPending`과 같이 소비 지점
+   * (`overlayPendingObjects`)이 자기 스키마로 하고, 실패 건만 error 로그 후 건너뛴다.
    */
-  peekPendingObjects(): ReadonlyArray<OwnedObject | ObjectTombstone> {
-    return this.tracker.peekCollection(OBJECTS_COLLECTION).map((entry) => {
-      const tombstone = objectTombstoneSchema.safeParse(entry.snapshot)
-      return tombstone.success ? tombstone.data : objectSchema.parse(entry.snapshot)
-    })
+  peekPendingObjects(): ReadonlyArray<unknown> {
+    return this.tracker.peekCollection(OBJECTS_COLLECTION).map((entry) => entry.snapshot)
   }
 
   /**

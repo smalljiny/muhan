@@ -100,6 +100,7 @@ describe('금화 줍기 → write-behind 저장 (integration)', () => {
       markDirtyRelocating: (collection, id, snapshot) =>
         saveEngine.markDirtyRelocating(collection, id, snapshot),
       peekPending: (collection, id) => saveEngine.peekPending(collection, id),
+      peekPendingObjects: () => saveEngine.peekPendingObjects(),
       currentHour: () => 12,
       now,
       onRoomEntered: worldRuntime.onRoomEntered,

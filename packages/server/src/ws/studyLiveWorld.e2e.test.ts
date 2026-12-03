@@ -317,6 +317,7 @@ function buildHarness(inventory: readonly ObjectInstance[] = defaultInventory())
     markDirtyRelocating: (collection, id, snapshot) =>
       saveEngine.markDirtyRelocating(collection, id, snapshot),
     peekPending: (collection, id) => saveEngine.peekPending(collection, id),
+    peekPendingObjects: () => saveEngine.peekPendingObjects(),
     // 이 흐름은 currentHour를 소비하지 않는다(학습 경로에 방·시간 게이트가 없다) — 묶음 필수 필드
     // 충족용이다. 형제 스위트에서는 이 값이 이동 시간 게이트의 실 입력이라 의미가 다르다.
     currentHour: () => 12,
