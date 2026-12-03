@@ -33,7 +33,7 @@
 
 ### 금화 경제 (moneyService)
 
-MONEY 아이템(objnum 0 "동전", type 10)의 이동을 gold↔디스크립터 순수 변환으로 이식한다. 반환 `MoneyDescriptor`는 `{ objnum: 0, type: 10, value }`인 **소유자 없는 bare 디스크립터**이며 영속 `ObjectInstance`가 아니다 — 바닥 배치·소유자 연결은 #106의 몫이다.
+MONEY 아이템(objnum 0 "동전", type 10)의 이동을 gold↔디스크립터 순수 변환으로 이식한다. 반환 `MoneyDescriptor`는 `{ objnum: 0, type: 10, value }`인 **소유자 없는 bare 디스크립터**이며 영속 `ObjectInstance`가 아니다 — 소유자 연결은 #106의 몫이다. 방 바닥 금화 줍기는 `item:get` 핸들러(`ws/handlers/get.ts`, #196)가 `pickupMoney(gold, { objnum: 0, type: 10, value })`로 가산한다. 금액 범위(음수·비정수·`Number.MAX_SAFE_INTEGER` 초과)는 판정 게이트 `resolveGet`이 호출 전에 걸러 `overflow`로 거부하므로 핸들러 경로에서 이 함수가 던지지 않는다.
 
 | 함수 | 동작 | 거부 |
 |------|------|------|
