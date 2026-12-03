@@ -49,7 +49,8 @@
  *   (1) scheduler.stop() — 이후 주기 tick이 flush를 트리거하지 않는다.
  *   (2) scheduler.flush() 직접 호출 — re-entrancy flushing 플래그를 우회하는 계약(SaveScheduler
  *       doc)에 의도적으로 의존해, 진행 중이던 tick flush와 무관하게 잔여 dirty를 즉시 큐로 넘긴다.
- *   (3) queue.drain() — pending·in-flight write 완료를 대기해 종료 전 유실을 봉쇄한다.
+ *   (3) queue.drain() — 수락 대기·pending·in-flight write 완료를 대기해 종료 전 유실을 봉쇄한다.
+ *       진행 중이던 tick flush가 backpressure로 아직 수락받지 못한 엔트리도 drain이 소진한다.
  *   drain 타임아웃은 두지 않는다 — 큐는 capacity로 bounded돼 무한 성장이 없고, 부분 유실보다
  *   완주를 우선한다(Open Q 5). 시그널 핸들러가 무한 대기하지 않도록 상한이 필요해지면 후속 확장.
  *
@@ -222,11 +223,21 @@ export class SaveEngine {
    * `acked`(write 성공)와 `discarded`(permanent 실패·재시도 소진·어댑터 미발견) 모두 스냅샷의
    * 소유권을 놓는다는 점에서 같다 — 전자는 저장소가 최신이 됐고, 후자는 그 스냅샷이 복구 없이
    * 버려졌다. 어느 쪽도 tracker에 남겨두면 hydrate가 실재하지 않는 "미영속 진행도"를 보게 된다.
+   * `superseded`(같은 키의 더 최신 엔트리가 먼저 수락돼 이 엔트리는 write 없이 종결)도 discard로
+   * 반납한다 — 그 시점 inProgress에는 최신 엔트리가 있어 참조가 다르므로 no-op이 되고, 최신
+   * 엔트리의 소유권은 자기 write 종결까지 유지된다.
    * 반납 조건(참조 동일성)은 DirtyTracker.release가 담당하므로 여기서는 분기만 한다.
    */
   private settle(entry: DirtyEntry, outcome: WriteOutcome): void {
-    if (outcome === 'acked') this.tracker.ack(entry)
-    else this.tracker.discard(entry)
+    switch (outcome) {
+      case 'acked':
+        this.tracker.ack(entry)
+        return
+      case 'discarded':
+      case 'superseded':
+        this.tracker.discard(entry)
+        return
+    }
   }
 
   /** 주기 flush 스케줄러를 시작한다. */

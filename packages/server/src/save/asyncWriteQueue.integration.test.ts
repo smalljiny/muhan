@@ -17,8 +17,16 @@ import { createMongoTestDb, type MongoTestDb } from '../repo/mongoTestDb.testuti
 /** backoff을 즉시 resolve하는 주입 sleep(비결정적 타이밍 제거). */
 const immediate = (): Promise<void> => Promise.resolve()
 
+/** 마지막으로 발급한 테스트 마킹 순번 — DirtyTracker처럼 생성 순서대로 단조 증가한다. */
+let lastSeq = 0
+
+/**
+ * 테스트용 DirtyEntry 팩토리. 호출마다 더 큰 seq를 붙인다 — 같은 키를 나중에 만든 엔트리가
+ * 더 최신이라는 DirtyTracker의 마킹 순번 계약을 그대로 흉내 낸다.
+ */
 function job(collection: string, id: string, snapshot: unknown): DirtyEntry {
-  return { collection, id, snapshot }
+  lastSeq += 1
+  return { collection, id, snapshot, seq: lastSeq }
 }
 
 function makeCharacter(overrides: Partial<Character> = {}): Character {

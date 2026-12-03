@@ -2,7 +2,7 @@
  * 변경 엔티티 추적기(side registry).
  *
  * 변경된 도메인 엔티티를 도메인 객체 자체에 `.dirty` 플래그를 심지 않고, 외부 레지스트리
- * `Map<"collection:id", { collection, id, snapshot }>`에 기록한다(불변성 — coding-style.md).
+ * `Map<"collection:id", { collection, id, snapshot, seq }>`에 기록한다(불변성 — coding-style.md).
  * 같은 `collection:id` 키로 여러 번 markDirty하면 last-write-wins로 coalescing되어, 한 저장
  * 주기 동안 키당 최신 스냅샷 1건만 남는다. 소비 경로는 아래 수명 계약을 따른다.
  *
@@ -49,6 +49,12 @@ export interface DirtyEntry {
   readonly collection: string
   readonly id: string
   readonly snapshot: unknown
+  /**
+   * 마킹 순번 — tracker 인스턴스 안에서 markDirty마다 단조 증가한다. 같은 키를 재-mark하면 더 큰
+   * 값을 받으므로, 큐는 수락 시점에 이 값으로 같은 키의 낡은 엔트리를 판별해 `superseded`로
+   * 끝낸다(AsyncWriteQueue.enqueue 참조). 서로 다른 tracker 인스턴스의 seq끼리는 비교 의미가 없다.
+   */
+  readonly seq: number
 }
 
 export class DirtyTracker {
@@ -56,13 +62,17 @@ export class DirtyTracker {
   private readonly registry = new Map<string, DirtyEntry>()
   /** write 진행 중 스냅샷 — checkout()이 이관하고 ack/discard가 종결 시 지운다. */
   private readonly inProgress = new Map<string, DirtyEntry>()
+  /** 마지막으로 발급한 마킹 순번(DirtyEntry.seq). 첫 markDirty가 1을 받는다. */
+  private lastSeq = 0
 
   /**
    * collection·id 엔티티를 dirty로 기록한다. 같은 키 재호출 시 이전 스냅샷을 덮어써
    * last-write-wins로 coalescing한다. 전달된 snapshot은 mutate하지 않고 참조를 그대로 보관한다.
+   * 엔트리마다 새 마킹 순번(seq)을 붙이므로 재-mark된 엔트리는 이전 엔트리보다 큰 seq를 갖는다.
    */
   markDirty(collection: string, id: string, snapshot: unknown): void {
-    this.registry.set(dirtyKey(collection, id), { collection, id, snapshot })
+    this.lastSeq += 1
+    this.registry.set(dirtyKey(collection, id), { collection, id, snapshot, seq: this.lastSeq })
   }
 
   /**

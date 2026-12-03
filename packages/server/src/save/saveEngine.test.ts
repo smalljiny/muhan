@@ -7,6 +7,7 @@ import { DocumentNotFoundError } from '../repo/types.js'
 import { NOOP_LOGGER, type SaveLogger } from './logger.js'
 import { SaveEngine, type SaveEngineOptions } from './saveEngine.js'
 import { DirtyTracker } from './dirtyTracker.js'
+import { AsyncWriteQueue } from './asyncWriteQueue.js'
 import { createMarkObjectDeleted } from './markObjectDeleted.js'
 import { FakeClock } from '../util/clock.testutil.js'
 
@@ -16,7 +17,7 @@ const barrier = (): Promise<void> => new Promise((resolve) => setTimeout(resolve
 /** repo 스파이 묶음 — SaveEngine에 주입할 최소 fake repo 4종. */
 interface Spies {
   charUpdate: Mock<(id: string, patch: unknown) => Promise<void>>
-  bankUpdate: ReturnType<typeof vi.fn>
+  bankUpdate: Mock<(id: string, patch: unknown) => Promise<void>>
   worldUpsert: ReturnType<typeof vi.fn>
   objectDelete: ReturnType<typeof vi.fn>
   charRepo: CharacterRepository
@@ -523,6 +524,157 @@ describe('SaveEngine', () => {
       engine.start()
       await expect(engine.shutdown()).resolves.toBeUndefined()
       expect(clock.activeCount).toBe(0)
+    })
+  })
+
+  /**
+   * 같은 키의 최신 스냅샷 보존(D17) — 엔진 조립 경로 회귀.
+   *
+   * 스케줄러는 checkout 뒤 enqueue 수락을 기다리지 않고 발사하므로, backpressure로 수락이 늦은
+   * 이전 스냅샷이 그 사이 수락된 최신 스냅샷을 덮을 수 있다. 덮이면 저장소가 과거 값이 되고 최신
+   * 엔트리는 종결 통지를 받지 못해 tracker inProgress에 남는다.
+   *
+   * tracker·queue 인스턴스는 엔진 내부라 프로토타입 스파이의 호출 컨텍스트로 꺼낸다(호출은 실제
+   * 구현으로 통과시킨다).
+   */
+  describe('D17 — 같은 키 최신 스냅샷 보존', () => {
+    /** 엔진 내부 tracker·queue를 스파이 컨텍스트로 꺼낸다. 둘 다 호출된 뒤에 부른다. */
+    function internals(
+      checkoutSpy: { mock: { contexts: unknown[] } },
+      enqueueSpy: { mock: { contexts: unknown[] } },
+    ): { tracker: DirtyTracker; queue: AsyncWriteQueue } {
+      const tracker = checkoutSpy.mock.contexts[0]
+      const queue = enqueueSpy.mock.contexts[0]
+      if (!(tracker instanceof DirtyTracker) || !(queue instanceof AsyncWriteQueue)) {
+        throw new Error('엔진 내부 인스턴스를 꺼내지 못했다')
+      }
+      return { tracker, queue }
+    }
+
+    it('용량 2: 수락 대기 중인 이전 스냅샷이 shutdown과 겹친 최신 스냅샷을 덮지 않는다', async () => {
+      const checkoutSpy = vi.spyOn(DirtyTracker.prototype, 'checkout')
+      const enqueueSpy = vi.spyOn(AsyncWriteQueue.prototype, 'enqueue')
+      const store = new Map<string, unknown>()
+      spies.charUpdate.mockImplementation((id, patch) => {
+        store.set(id, patch)
+        return Promise.resolve()
+      })
+      let openB0!: () => void
+      const b0Gate = new Promise<void>((resolve) => {
+        openB0 = resolve
+      })
+      let onB1Taken: (() => void) | null = null
+      spies.bankUpdate.mockImplementation((id: string) => {
+        if (id === 'b0') return b0Gate
+        if (id === 'b1') onB1Taken?.()
+        return Promise.resolve()
+      })
+      const engine = new SaveEngine(spies.charRepo, spies.bankRepo, spies.worldRepo, spies.objectRepo, NOOP_LOGGER, {
+        clock,
+        queueOptions: { sleep: immediate, capacity: 2 },
+      })
+      engine.start()
+
+      engine.markDirty('bankAccounts', 'b0', { gold: 0 })
+      clock.tick()
+      await barrier() // b0이 in-flight로 게이트에 걸린다
+      engine.markDirty('bankAccounts', 'b1', { gold: 1 })
+      engine.markDirty('bankAccounts', 'b2', { gold: 2 })
+      clock.tick()
+      await barrier() // pending {b1, b2} = capacity
+      engine.markDirty('characters', 'c1', { gold: 100 }) // 이전 스냅샷
+      clock.tick()
+      await barrier() // c1 이전 스냅샷은 수락 대기(tick flush가 블록된다)
+
+      // 워커가 b1을 가져가는 순간 c1 이전 스냅샷이 깨우기 신호를 받는다. 그 직후(아직 실행되기
+      // 전) 최신 스냅샷을 마킹하고 shutdown을 겹치면 shutdown의 직접 flush가 빈 슬롯을 먼저 차지한다.
+      // 콜백 안에서 채우는 값이라 제어 흐름 분석이 null로 좁히지 않도록 홀더 객체에 담는다.
+      const overlapped: { shutdown: Promise<void> | null } = { shutdown: null }
+      onB1Taken = () => {
+        onB1Taken = null
+        engine.markDirty('characters', 'c1', { gold: 200 })
+        overlapped.shutdown = engine.shutdown()
+      }
+      openB0()
+      for (let i = 0; i < 5 && overlapped.shutdown === null; i += 1) await barrier()
+      expect(overlapped.shutdown).not.toBeNull()
+      await overlapped.shutdown
+
+      const { tracker, queue } = internals(checkoutSpy, enqueueSpy)
+      expect(store.get('c1')).toEqual({ gold: 200 })
+      expect(spies.charUpdate).not.toHaveBeenCalledWith('c1', { gold: 100 })
+      expect(engine.peekPending('characters', 'c1')).toBeUndefined()
+      expect(tracker.inProgressSize).toBe(0)
+      expect(queue.pendingSize).toBe(0)
+    })
+
+    it('용량 1: 별개 키 3건이 수락 대기인 동안 가운데 키의 이전 엔트리가 superseded로 끝나도 나머지가 저장되고 종료 시 모두 소진된다', async () => {
+      const checkoutSpy = vi.spyOn(DirtyTracker.prototype, 'checkout')
+      const enqueueSpy = vi.spyOn(AsyncWriteQueue.prototype, 'enqueue')
+      const store = new Map<string, unknown>()
+      spies.charUpdate.mockImplementation((id, patch) => {
+        store.set(id, patch)
+        return Promise.resolve()
+      })
+      let openB0!: () => void
+      const b0Gate = new Promise<void>((resolve) => {
+        openB0 = resolve
+      })
+      spies.bankUpdate.mockImplementation((id: string) => (id === 'b0' ? b0Gate : Promise.resolve()))
+      const engine = new SaveEngine(spies.charRepo, spies.bankRepo, spies.worldRepo, spies.objectRepo, NOOP_LOGGER, {
+        clock,
+        queueOptions: { sleep: immediate, capacity: 1 },
+      })
+      engine.start()
+
+      engine.markDirty('bankAccounts', 'b0', { gold: 0 })
+      clock.tick()
+      await barrier() // b0 in-flight(게이트)
+      engine.markDirty('bankAccounts', 'f', { gold: 1 })
+      clock.tick()
+      await barrier() // pending {f} = capacity
+      engine.markDirty('characters', 'a', { gold: 1 })
+      engine.markDirty('characters', 'm', { gold: 10 }) // 가운데 키의 이전 스냅샷
+      engine.markDirty('characters', 'c', { gold: 3 })
+      clock.tick()
+      await barrier() // a, m(이전), c가 모두 수락 대기
+      const { tracker, queue } = internals(checkoutSpy, enqueueSpy)
+      expect(queue.awaitingAcceptanceCount).toBe(3)
+
+      // saveNow의 queue.evict가 f를 pending에서 빼며 a를 깨운다. a가 실행되기 전에 m 최신을
+      // 마킹·flush(shutdown)해 m 최신이 슬롯을 먼저 차지하게 한다 — a는 다시 잠든다.
+      const saveP = engine.saveNow('bankAccounts', 'f', { gold: 1 }, 'test')
+      engine.markDirty('characters', 'm', { gold: 20 })
+      const shutdownP = engine.shutdown()
+      openB0()
+      await Promise.all([saveP, shutdownP])
+
+      expect(store.get('m')).toEqual({ gold: 20 })
+      expect(spies.charUpdate).not.toHaveBeenCalledWith('m', { gold: 10 })
+      expect(store.get('a')).toEqual({ gold: 1 })
+      expect(store.get('c')).toEqual({ gold: 3 })
+      expect(queue.pendingSize).toBe(0)
+      expect(queue.waiterCount).toBe(0)
+      expect(queue.awaitingAcceptanceCount).toBe(0)
+      expect(tracker.inProgressSize).toBe(0)
+    })
+
+    it('재시도 소진 엔트리는 기존대로 discarded로 통지돼 tracker에서 반납된다', async () => {
+      const discardSpy = vi.spyOn(DirtyTracker.prototype, 'discard')
+      const checkoutSpy = vi.spyOn(DirtyTracker.prototype, 'checkout')
+      spies.charUpdate.mockRejectedValue(new Error('일시 장애'))
+      const engine = makeEngine(spies, clock, { error: vi.fn() })
+      engine.markDirty('characters', 'c1', { gold: 10 })
+
+      await engine.shutdown()
+
+      const checkedOut = checkoutSpy.mock.results.flatMap((r) =>
+        r.type === 'return' ? [...r.value] : [],
+      )
+      expect(spies.charUpdate).toHaveBeenCalledTimes(4) // 1 + MAX_RETRIES
+      expect(discardSpy).toHaveBeenCalledTimes(1)
+      expect(discardSpy.mock.calls[0]?.[0]).toBe(checkedOut[0])
+      expect(engine.peekPending('characters', 'c1')).toBeUndefined()
     })
   })
 

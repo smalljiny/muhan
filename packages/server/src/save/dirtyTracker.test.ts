@@ -16,7 +16,12 @@ describe('DirtyTracker', () => {
     const checked = tracker.checkout()
 
     expect(checked).toHaveLength(1)
-    expect(checked[0]).toEqual({ collection: 'characters', id: 'char-1', snapshot: { v: 3 } })
+    expect(checked[0]).toEqual({
+      collection: 'characters',
+      id: 'char-1',
+      snapshot: { v: 3 },
+      seq: expect.any(Number) as number,
+    })
   })
 
   it('서로 다른 키 M개 markDirty 후 checkout하면 M개를 반환하고 size는 0이 된다', () => {
@@ -61,6 +66,44 @@ describe('DirtyTracker', () => {
     expect(tracker.size).toBe(2)
   })
 
+  /**
+   * 마킹 순번(seq) — 큐가 같은 키의 낡은 엔트리를 수락 시점에 걸러내는 근거다(D17).
+   * 같은 키 재-mark가 더 큰 seq를 받아야 "늦게 수락을 받은 이전 스냅샷"을 판별할 수 있다.
+   */
+  describe('seq (마킹 순번)', () => {
+    it('같은 키를 재-mark하면 이전 엔트리보다 큰 seq를 받는다', () => {
+      tracker.markDirty('characters', 'char-1', { v: 1 })
+      const [first] = tracker.checkout()
+      tracker.markDirty('characters', 'char-1', { v: 2 })
+      const [second] = tracker.checkout()
+
+      expect(second!.seq).toBeGreaterThan(first!.seq)
+    })
+
+    it('키가 달라도 tracker 인스턴스 안에서 markDirty 호출 순서대로 단조 증가한다', () => {
+      tracker.markDirty('characters', 'char-1', {})
+      tracker.markDirty('bankAccounts', 'b-1', {})
+      tracker.markDirty('roomStates', 'r-1', {})
+
+      const seqs = tracker.checkout().map((e) => e.seq)
+
+      expect(seqs).toHaveLength(3)
+      expect(seqs.every((seq) => Number.isInteger(seq))).toBe(true)
+      expect([...seqs].sort((a, b) => a - b)).toEqual(seqs)
+      expect(new Set(seqs).size).toBe(3)
+    })
+
+    it('coalescing된 엔트리는 마지막 markDirty의 seq를 싣는다', () => {
+      tracker.markDirty('characters', 'char-1', { v: 1 })
+      tracker.markDirty('characters', 'char-2', { v: 1 })
+      tracker.markDirty('characters', 'char-1', { v: 2 })
+
+      const [c1, c2] = tracker.checkout()
+
+      expect(c1!.seq).toBeGreaterThan(c2!.seq)
+    })
+  })
+
   describe('evict (per-key 삭제)', () => {
     it('해당 collection:id 항목만 registry에서 제거하고 다른 키는 남긴다', () => {
       tracker.markDirty('characters', 'char-1', { v: 1 })
@@ -71,7 +114,12 @@ describe('DirtyTracker', () => {
       expect(tracker.size).toBe(1)
       const checked = tracker.checkout()
       expect(checked).toHaveLength(1)
-      expect(checked[0]).toEqual({ collection: 'characters', id: 'char-2', snapshot: { v: 2 } })
+      expect(checked[0]).toEqual({
+        collection: 'characters',
+        id: 'char-2',
+        snapshot: { v: 2 },
+        seq: expect.any(Number) as number,
+      })
     })
 
     it('존재하지 않는 키를 evict하면 no-op이다(throw 없음, size 불변)', () => {
@@ -94,6 +142,7 @@ describe('DirtyTracker', () => {
         collection: 'characters',
         id: 'char-1',
         snapshot: { v: 2 },
+        seq: expect.any(Number) as number,
       })
     })
   })
@@ -117,7 +166,7 @@ describe('DirtyTracker', () => {
 
       const checked = tracker.checkout()
 
-      expect(checked).toEqual([{ collection: 'characters', id: 'char-1', snapshot }])
+      expect(checked).toEqual([{ collection: 'characters', id: 'char-1', snapshot, seq: expect.any(Number) as number }])
       expect(tracker.size).toBe(0)
       expect(tracker.peek('characters', 'char-1')).toBe(checked[0])
     })
@@ -180,7 +229,7 @@ describe('DirtyTracker', () => {
       tracker.markDirty('characters', 'char-1', { v: 1 })
       const [entry] = tracker.checkout()
       // collection·id는 같고 참조만 다른 위조 엔트리 — 키가 아니라 참조가 해제 조건임을 고정한다.
-      const impostor = { collection: 'characters', id: 'char-1', snapshot: { v: 1 } }
+      const impostor = { collection: 'characters', id: 'char-1', snapshot: { v: 1 }, seq: entry!.seq }
 
       tracker.ack(impostor)
       tracker.discard(impostor)
@@ -190,7 +239,7 @@ describe('DirtyTracker', () => {
     })
 
     it('inProgress에 없는 키를 ack·discard해도 throw하지 않는다', () => {
-      const ghost = { collection: 'characters', id: 'ghost', snapshot: {} }
+      const ghost = { collection: 'characters', id: 'ghost', snapshot: {}, seq: 0 }
 
       expect(() => tracker.ack(ghost)).not.toThrow()
       expect(() => tracker.discard(ghost)).not.toThrow()
