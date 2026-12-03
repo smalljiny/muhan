@@ -343,13 +343,19 @@ function buildHarness(inventory: readonly ObjectInstance[] = defaultInventory())
 }
 
 /**
- * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room까지 왕복시킨다
- * (형제 스위트 `enterWorld` 미러 — 배치가 발생시키는 여분 `world:room` 프레임을 명시 소비한다).
+ * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room→inventory:snapshot까지
+ * 왕복시킨다(형제 스위트 `enterWorld` 미러 — 배치가 발생시키는 여분 `world:room`과 진입 인벤 스냅샷
+ * `inventory:snapshot{reason:'entry'}` 프레임을 명시 소비하고, 스냅샷은 `inventory`로 돌려준다).
  */
 async function enterWorld(
   client: WebSocket,
   characterId: string,
-): Promise<{ reader: MessageReader; entered: ServerEvent; room: ServerEvent }> {
+): Promise<{
+  reader: MessageReader
+  entered: ServerEvent
+  room: ServerEvent
+  inventory: ServerEvent
+}> {
   const reader = createMessageReader(client)
   await waitForOpen(client)
   await reader.next() // system:hello
@@ -359,7 +365,8 @@ async function enterWorld(
   client.send(JSON.stringify({ type: 'session:selectCharacter', characterId }))
   const entered = await reader.next() // session:entered
   const room = await reader.next() // world:room(배치 통지)
-  return { reader, entered, room }
+  const inventory = await reader.next() // inventory:snapshot{reason:'entry'}(진입 인벤 동기화)
+  return { reader, entered, room, inventory }
 }
 
 describe('학습 end-to-end (실 소켓 · 기준 템플릿 인덱스)', () => {
@@ -440,6 +447,12 @@ describe('학습 end-to-end (실 소켓 · 기준 템플릿 인덱스)', () => {
     const s = await enterWorld(client, CHAR)
     expect(s.entered).toMatchObject({ type: 'session:entered', characterId: CHAR })
     expect(s.room).toMatchObject({ type: 'world:room', roomId: ROOM_STUDY })
+    // world:room 뒤 진입 인벤 스냅샷이 로드한 비법서를 싣는다(#222 §3.5).
+    expect(s.inventory).toEqual({
+      type: 'inventory:snapshot',
+      reason: 'entry',
+      items: [{ id: BOOK_INSTANCE_ID, name: BOOK_TEMPLATE?.name, equipped: false, slot: null }],
+    })
     await waitFor(() => h.room.occupants.has(CHAR))
 
     // ── 2) 인벤 로드 — 진입이 소지품을 라이브 엔트리에 실었다(진입당 1회). ────────────
@@ -584,6 +597,10 @@ describe('학습 end-to-end (실 소켓 · 기준 템플릿 인덱스)', () => {
     // resumed가 아니라 entered다 = 이 진입이 hydrate를 다시 돌았다는 프레임 수준 증거다.
     expect(s2.entered).toMatchObject({ type: 'session:entered', characterId: CHAR })
     expect(s2.room).toMatchObject({ type: 'world:room', roomId: ROOM_STUDY })
+    // 재접속 진입 스냅샷은 pending 툼스톤이 겹쳐진 현재 인벤이다 — 연마로 소모한 비법서 A는 없다.
+    expect(s2.inventory).toMatchObject({ type: 'inventory:snapshot', reason: 'entry' })
+    const reentryItems = s2.inventory.type === 'inventory:snapshot' ? s2.inventory.items : []
+    expect(reentryItems.map((item) => item.id)).toEqual([BOOK2_INSTANCE_ID])
     // repo 왕복도 2회째다(첫 진입 1 + 재접속 1) — 조기 반환이었다면 1로 머문다.
     expect(h.characterRepo.findById).toHaveBeenCalledTimes(2)
 

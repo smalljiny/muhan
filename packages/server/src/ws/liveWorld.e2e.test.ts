@@ -24,6 +24,7 @@ import type { WorldRepository } from '../repo/worldRepository.js'
 import type { ObjectRepository } from '../repo/objectRepository.js'
 import type { LiveWorldWiringBundle } from './liveWorldWiring.js'
 import { createInstanceIdAllocator } from '../world/spawn.js'
+import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
 import {
   startTestServer,
   newAuthedClient,
@@ -265,16 +266,23 @@ function buildHarness(): LiveWorldHarness {
 }
 
 /**
- * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room까지 왕복시킨다.
+ * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room→inventory:snapshot까지
+ * 왕복시킨다.
  *
- * 라이브 월드 주입 시 배치가 entered 직후 world:room을 발생시키므로(constraint #5), 그 여분 프레임을 명시적으로
- * 소비해 이후 chat/echo 단언이 어긋나지 않게 한다. 진입 프레임(session:entered 또는 session:resumed)과 뒤이은
- * world:room을 함께 돌려줘 호출자가 재접속(resumed) 여부를 단언하게 한다.
+ * 라이브 월드 주입 시 배치가 entered 직후 world:room과 진입 인벤 스냅샷(`reason:'entry'`)을 발생시키므로
+ * (constraint #5, #222 §3.5), 그 여분 프레임을 명시적으로 소비해 이후 chat/echo 단언이 어긋나지 않게 한다.
+ * 진입 프레임(session:entered 또는 session:resumed)과 뒤이은 world:room·inventory:snapshot을 함께 돌려줘
+ * 호출자가 재접속(resumed) 여부와 진입 순서를 단언하게 한다.
  */
 async function enterWorld(
   client: WebSocket,
   characterId: string,
-): Promise<{ reader: MessageReader; entered: ServerEvent; room: ServerEvent }> {
+): Promise<{
+  reader: MessageReader
+  entered: ServerEvent
+  room: ServerEvent
+  inventory: ServerEvent
+}> {
   const reader = createMessageReader(client)
   await waitForOpen(client)
   await reader.next() // system:hello
@@ -284,7 +292,8 @@ async function enterWorld(
   client.send(JSON.stringify({ type: 'session:selectCharacter', characterId }))
   const entered = await reader.next() // session:entered | session:resumed
   const room = await reader.next() // world:room(배치 통지)
-  return { reader, entered, room }
+  const inventory = await reader.next() // inventory:snapshot{reason:'entry'}(진입 인벤 동기화)
+  return { reader, entered, room, inventory }
 }
 
 /**
@@ -358,6 +367,7 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
     const a = await enterWorld(clientA, CHAR_A)
     expect(a.entered).toMatchObject({ type: 'session:entered', characterId: CHAR_A })
     expect(a.room).toMatchObject({ type: 'world:room', roomId: ROOM_START })
+    expect(a.inventory).toEqual({ type: 'inventory:snapshot', reason: 'entry', items: [] })
 
     const clientB = trackedClient(url, COOKIE_B)
     const b = await enterWorld(clientB, CHAR_B)
@@ -514,6 +524,8 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
     expect(second.entered).toMatchObject({ type: 'session:resumed', characterId: CHAR_A })
     // 라이브 currentRoom(도착 방)이 world:room에 보존돼 통지된다.
     expect(second.room).toMatchObject({ type: 'world:room', roomId: ROOM_DEST })
+    // 재연결도 world:room 뒤 진입 인벤 스냅샷을 정확히 1회 받는다(#222 §3.5).
+    expect(second.inventory).toEqual({ type: 'inventory:snapshot', reason: 'entry', items: [] })
 
     // 재접속은 재로드하지 않는다 — findById 호출수가 초기값(캐릭터당 1)으로 불변이다.
     expect(findByIdCallsForA()).toBe(1)
@@ -521,5 +533,45 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
     expect(inventoryCallsForA()).toBe(1)
     // 라이브 레지스트리의 단일 출처(currentRoom)도 도착 방을 유지한다.
     expect(h.app.wsSessionRegistry.get(CHAR_A)?.link).toBe('live')
+  })
+
+  it('진입 뒤 실 소켓으로 보낸 inventory:list에 라이브 인벤 전체를 inventory:snapshot{reason:list}로 답한다(#222 G7)', async () => {
+    const h = buildHarness()
+    // char A는 착용품 하나와 미착용품 하나를 소지한다 — 진입 스냅샷과 조회 스냅샷이 같은 전체를 싣는다.
+    const owned = [
+      makeObjectInstance({
+        _id: 'obj-a1',
+        owner: { type: 'character', id: CHAR_A },
+        name: '장검',
+        equipped: true,
+        slot: 3,
+      }),
+      makeObjectInstance({ _id: 'obj-a2', owner: { type: 'character', id: CHAR_A }, name: '단검' }),
+    ]
+    h.characterRepo.hydrateInventory.mockImplementation((id) =>
+      Promise.resolve(id === CHAR_A ? owned : []),
+    )
+    const url = await startTracked(h.app)
+    const expectedItems = [
+      { id: 'obj-a1', name: '장검', equipped: true, slot: 3 },
+      { id: 'obj-a2', name: '단검', equipped: false, slot: null },
+    ]
+
+    const clientA = trackedClient(url, COOKIE_A)
+    const a = await enterWorld(clientA, CHAR_A)
+    expect(a.inventory).toEqual({
+      type: 'inventory:snapshot',
+      reason: 'entry',
+      items: expectedItems,
+    })
+
+    clientA.send(JSON.stringify({ type: 'inventory:list', id: 'inv-1' }))
+
+    // 플러그인이 inventory deps를 등록하지 않으면 여기서 error{unknown_type}이 온다.
+    expect(await a.reader.next()).toEqual({
+      type: 'inventory:snapshot',
+      reason: 'list',
+      items: expectedItems,
+    })
   })
 })

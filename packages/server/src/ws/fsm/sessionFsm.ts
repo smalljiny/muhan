@@ -7,6 +7,7 @@ import type {
 } from '../../auth/sessionAuthPort.js'
 import { OwnershipError } from '../../auth/sessionAuthPort.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
+import { toInventoryItemViews } from '../inventoryView.js'
 
 /**
  * 세션 FSM — 원작 `io->fn` 함수 포인터 상태머신을 대체하는 연결 상태 머신.
@@ -486,7 +487,9 @@ function sessionStateError(message: string): ServerEvent {
  * 지우는 레이스를 만들 수 없게 한다(D-G 3). place는 멱등이라 resumed·재-배치에서 no-op이다(D-G 1). world:room은
  * place 실행 여부와 독립적으로 `live.character.currentRoom`으로 roomSummary를 조회해 발생시키므로, place가 no-op된
  * resumed에서도 위치 통지가 나간다. entered·resumed **양쪽 모두** world:room을 발생시킨다 — 재연결 클라도 command
- * 상태에 진입해 자기 위치가 필요하기 때문이다(D-C, 완료 기준은 진입 시점만 요구하나 resumed도 의도적으로 포함).
+ * 상태에 진입해 자기 위치가 필요하기 때문이다(D-C, 완료 기준은 진입 시점만 요구하나 resumed도 의도적으로 포함). *
+ * 진입 인벤 스냅샷(#222 §3.5): `live`가 있으면 world:room 다음에 `inventory:snapshot{reason:'entry'}`를 1회 보낸다
+ * (entered·resumed 양쪽). 소켓 프레임 순서는 `session:* → world:room → inventory:snapshot`이다.
  */
 function enterCommand(
   session: SessionContext,
@@ -508,6 +511,14 @@ function enterCommand(
       // 필드를 재열거하지 않고 스프레드한다 — 계약이 넓어질 때 진입 경로가 조용히 뒤처지지 않는다.
       session.emit({ type: 'world:room', ...summary })
     }
+    // 진입 인벤 스냅샷(#222 §3.5) — world:room 다음에 1회. 신규 진입은 hydrate 결과, 재연결은 hydrate가 돌려준
+    // 기존 라이브 엔트리라 두 경로 모두 현재 인벤이다. `SessionLiveWorld`에 콜백을 늘리지 않고 `live`에서 바로
+    // 투영한다. 실명(PBLIND)과 무관하게 보낸다 — 상태 동기화이고 로그 줄을 쓰지 않는다(D12).
+    session.emit({
+      type: 'inventory:snapshot',
+      reason: 'entry',
+      items: toInventoryItemViews(live.inventory),
+    })
   }
   return ConnectionState.command
 }

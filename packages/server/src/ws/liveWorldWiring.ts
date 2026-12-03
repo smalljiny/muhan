@@ -54,6 +54,7 @@ import { createStatusGrant } from './statusGrant.js'
 import { createHealthPulseHandler, type HealthPulseWiringDeps } from './healthPulseWiring.js'
 import type { AttackHandlerDeps } from './handlers/attack.js'
 import type { GetHandlerDeps } from './handlers/get.js'
+import type { InventoryHandlerDeps } from './handlers/inventory.js'
 import type { LiveWorldBinding } from './liveWorldBinding.js'
 import type { ChannelPort, ChannelDeliveryContext } from './channelPort.js'
 import type { SessionLifecyclePort } from './sessionLifecyclePort.js'
@@ -261,6 +262,11 @@ export interface LiveWorldWiring {
    * markCharacterDirty·이름 리졸버·방 송신기·시계·logger)를 그대로 재사용해 1회 조립한다(#3).
    */
   readonly getDeps: GetHandlerDeps
+  /**
+   * inventory:list 연결용 소지품 조회 의존. 신규 원재료 없이 묶음 레지스트리·시계를 그대로 싣는다 —
+   * 조회는 상태를 바꾸지 않아 마킹·송신 seam이 필요 없다.
+   */
+  readonly inventoryDeps: InventoryHandlerDeps
   /**
    * 라이브 전투상태 레지스트리(단일 인스턴스). 진입(place 시 등록)·공격 핸들러(조회·교체 등록)·
    * 세션 종료(되쓰기 후 제거)가 같은 참조를 본다. 세 소비자가 갈리면 hp가 갈래마다 다르게 보인다.
@@ -584,6 +590,12 @@ export function createLiveWorldWiring(
     logger: bundle.logger,
   }
 
+  // 소지품 조회 의존 — 읽기 전용이라 레지스트리 조회와 실명 판정 시계만 싣는다.
+  const inventoryDeps: InventoryHandlerDeps = {
+    liveRegistry: bundle.liveRegistry,
+    now: bundle.now,
+  }
+
   assembleAndBindCombatTick(bundle, {
     combatRegistry,
     ledgers,
@@ -629,6 +641,7 @@ export function createLiveWorldWiring(
     studyDeps,
     attackDeps,
     getDeps,
+    inventoryDeps,
     combatRegistry,
     lifecyclePort,
     resolveRoom,

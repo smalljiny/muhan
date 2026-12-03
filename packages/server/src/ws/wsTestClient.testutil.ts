@@ -252,6 +252,10 @@ export function waitForUnexpectedResponse(ws: WebSocket, timeoutMs = 2000): Prom
  *
  * 리더는 어떤 프레임도 발생하기 전에 리스너를 걸어야 하므로, 이 헬퍼는 소켓 생성 직후(첫 send·open 전)
  * 호출한다.
+ *
+ * `session:entered`까지만 소비한다 — 라이브 월드 묶음이 없는 앱 전용이다. 묶음을 주입한 앱에서는 그 뒤
+ * `world:room` → `inventory:snapshot{reason:'entry'}`가 이어지므로, 반환된 리더로 다음 응답을 읽으려면
+ * 두 프레임을 먼저 소비해야 한다(현재 묶음 주입 호출부는 리더로 이후 프레임을 읽지 않는다).
  */
 export async function enterCommandState(ws: WebSocket, timeoutMs = 1000): Promise<MessageReader> {
   const reader = createMessageReader(ws)

@@ -344,13 +344,19 @@ function buildHarness(creature: CreatureInstance): AttackHarness {
 }
 
 /**
- * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room까지 왕복시킨다
- * (형제 스위트 `enterWorld` 미러 — 배치가 발생시키는 여분 `world:room` 프레임을 명시 소비한다).
+ * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room→inventory:snapshot까지
+ * 왕복시킨다(형제 스위트 `enterWorld` 미러 — 배치가 발생시키는 여분 `world:room`과 진입 인벤 스냅샷
+ * `inventory:snapshot{reason:'entry'}` 프레임을 명시 소비하고, 스냅샷은 `inventory`로 돌려준다).
  */
 async function enterWorld(
   client: WebSocket,
   characterId: string,
-): Promise<{ reader: MessageReader; entered: ServerEvent; room: ServerEvent }> {
+): Promise<{
+  reader: MessageReader
+  entered: ServerEvent
+  room: ServerEvent
+  inventory: ServerEvent
+}> {
   const reader = createMessageReader(client)
   await waitForOpen(client)
   await reader.next() // system:hello
@@ -360,7 +366,8 @@ async function enterWorld(
   client.send(JSON.stringify({ type: 'session:selectCharacter', characterId }))
   const entered = await reader.next() // session:entered
   const room = await reader.next() // world:room(배치 통지)
-  return { reader, entered, room }
+  const inventory = await reader.next() // inventory:snapshot{reason:'entry'}(진입 인벤 동기화)
+  return { reader, entered, room, inventory }
 }
 
 describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {

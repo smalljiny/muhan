@@ -505,6 +505,16 @@ describe('createLiveWorldWiring (순수 팩토리)', () => {
     expect(wiring.getDeps.logger).toBe(h.bundle.logger)
   })
 
+  it('inventoryDeps는 묶음 원재료(liveRegistry·now)를 그대로 싣는다(의존 키 전수 고정)', () => {
+    const h = makeBundle(new Map<number, RoomNode>([[7, makeRoom(7)]]))
+
+    const wiring = createLiveWorldWiring(h.bundle)
+
+    expect(Object.keys(wiring.inventoryDeps).sort()).toEqual(['liveRegistry', 'now'])
+    expect(wiring.inventoryDeps.liveRegistry).toBe(h.liveRegistry)
+    expect(wiring.inventoryDeps.now).toBe(h.bundle.now)
+  })
+
   it('getDeps.markObjectDirty는 일반 markDirty seam으로 objects 문서 스냅샷을 1회 마킹한다(꼬리 이동 아님)', () => {
     const h = makeBundle(new Map<number, RoomNode>([[7, makeRoom(7)]]))
     const wiring = createLiveWorldWiring(h.bundle)
