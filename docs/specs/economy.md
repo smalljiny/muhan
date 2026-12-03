@@ -110,7 +110,9 @@ RNG 순서: `broke(1,100)`를 먼저 굴리고, **성공일 때만** `durability
   - 개수: `invCount > limit`이면 `false`(strict `>`). limit는 `buy` 200, `get`/`give`/`purchase` 150.
   - 무게: `weightCarried + weightOf(node) > maxWeight(context)`이면 `false`. `maxWeight`는 [`stats-core.md`](stats-core.md) `stats/derived`가 기준이다 — `20 + str*10 + barbarian` 공식을 재유도하지 않는다.
 
-**OWTLES 재귀 규칙(핵심 함정)**: OWTLES 자식은 자기 무게도 내용물도 합산에서 제외된다(서브트리 전체 skip). 반면 무게를 재는 **최상위 노드 자신의 무게는 항상 계산된다** — OWTLES 플래그는 오직 부모의 순회에서만 소비되기 때문이다. `owner`/`template` 해결(플래그를 어디서 읽는지)은 이 모듈 밖(#106)이며, 소비자가 순수 `WeightNode` 트리로 구조를 넘긴다.
+**OWTLES 재귀 규칙(핵심 함정)**: OWTLES 자식은 자기 무게도 내용물도 합산에서 제외된다(서브트리 전체 skip). 반면 무게를 재는 **최상위 노드 자신의 무게는 항상 계산된다** — OWTLES 플래그는 오직 부모의 순회에서만 소비되기 때문이다. `owner`/`template` 해결(플래그를 어디서 읽는지)은 이 모듈 밖이며, 소비자가 순수 `WeightNode` 트리로 구조를 넘긴다.
+
+**서버 소비처**: 방 바닥 일반 아이템 줍기(`item:get`)가 `canCarry(carrier, toWeightNode(item), 'get')`로 무게·개수를 판정한다. `server/src/items/carryState.ts`가 오라클 공식으로 `CarrierState`를 만든다 — `weightCarried`는 미착용 비-OWTLES 아이템의 `weightOf` 합 + 착용품 전부의 `weightOf` 합(`weight_ply`), `invCount`는 착용 수 + 미착용 수 + 미착용 OCONTN 아이템의 `shotscur` 합(`count_inv(-1)`), `context`는 `buildStatContext(live, flags)`다. `toWeightNode`는 아이템 인스턴스의 flags에서 OWTLES를 읽어 `weightless`로 옮긴다. 금화(MONEY) 줍기는 무게·개수를 판정하지 않는다([items-equipment.md](items-equipment.md) §줍기).
 
 ## 제약사항
 
