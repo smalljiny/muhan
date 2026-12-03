@@ -1,10 +1,16 @@
 import { describe, it, expect } from 'vitest'
-import type { CreatureInstance, ItemInstance, RoomNode } from 'shared'
-import { distributeCreatureDeath, GOLD_DROP_FLAGS, GOLD_DROP_KEYS } from './deathDistribution.js'
-import { loadObjectTemplates } from '../items/objectTemplate.js'
+import { loadWorldFile, type CreatureInstance, type ItemInstance, type RoomNode } from 'shared'
+import {
+  distributeCreatureDeath,
+  GOLD_DROP_FLAGS,
+  GOLD_DROP_KEYS,
+  GOLD_DROP_PROPERTIES,
+} from './deathDistribution.js'
+import { loadObjectTemplates, type RawObjectTemplate } from '../items/objectTemplate.js'
 import { MONEY } from '../items/taxonomy.js'
 import { createDamageLedger, type DamageLedger } from './enmity.js'
 import { MTRADE } from '../world/hexFlags.js'
+import { makeItem as makeItemFixture } from '../world/roomFixtures.testutil.js'
 
 /**
  * deathDistribution.ts — 몬스터 사망 exp 분배·전리품 드롭 resolver(creature.c:274~341 이식) 테스트.
@@ -30,17 +36,32 @@ function flagsWith(...bits: number[]): string {
 /** 빈 flags(M-flag 미세팅). */
 const NO_FLAGS = flagsWith()
 
-/** 최소 ItemInstance 픽스처. */
-function makeItem(overrides: Partial<ItemInstance> = {}): ItemInstance {
+/** objects.json id 0(금화 템플릿) raw 엔트리 — 골드 드롭 교차 검증의 기준. */
+function goldTemplate(): RawObjectTemplate {
+  const template = loadWorldFile<RawObjectTemplate[]>('objects.json').find((o) => o.id === 0)
+  if (!template) throw new Error('objects.json에 id 0 템플릿이 없다')
+  return template
+}
+
+/**
+ * 기대 골드 드롭 — 이름(`N냥`)·value(금액)·instanceId·contains 외 모든 속성은 objects.json id 0과 같다
+ * (오라클 `load_obj(0)` 후 이름·value만 덮어쓰기, creature.c:325~327).
+ */
+function expectedGoldDrop(gold: number, deadId = 'mon-1'): ItemInstance {
+  const { id: _id, name: _name, value: _value, keys, ...rest } = goldTemplate()
   return {
-    instanceId: 'item-1',
-    name: '단검',
-    description: '',
-    value: 5,
-    flags: '',
+    ...rest,
+    instanceId: `${deadId}:gold`,
+    name: `${gold}냥`,
+    value: gold,
+    keys: [...(keys ?? [])],
     contains: [],
-    ...overrides,
   }
+}
+
+/** 최소 ItemInstance 픽스처 — 전체 속성 기본값은 공용 팩토리가 채운다. */
+function makeItem(overrides: Partial<ItemInstance> = {}): ItemInstance {
+  return makeItemFixture('item-1', '단검', '', [], { value: 5, ...overrides })
 }
 
 /** 죽은 몬스터 픽스처. experience/alignment/gold/inventory/enemies·flags는 override. */
@@ -236,18 +257,7 @@ describe('distributeCreatureDeath', () => {
       const dead = makeDead({ gold: 250, enemies: ['p1'] })
       const ledger = ledgerOf([['p1', 40]])
       const result = distributeCreatureDeath(dead, makeRoom(), ledger, {})
-      expect(result.drops).toEqual([
-        {
-          instanceId: 'mon-1:gold',
-          name: '250냥',
-          description: '',
-          value: 250,
-          type: 10,
-          flags: '0800000000000000',
-          keys: ['동전', '돈', '금'],
-          contains: [],
-        },
-      ])
+      expect(result.drops).toEqual([expectedGoldDrop(250)])
     })
 
     it('gold 0이면 골드 드롭이 없다', () => {
@@ -261,18 +271,7 @@ describe('distributeCreatureDeath', () => {
       const dead = makeDead({ gold: 100, flags: flagsWith(MTRADE), enemies: ['p1'] })
       const ledger = ledgerOf([['p1', 40]])
       const result = distributeCreatureDeath(dead, makeRoom(), ledger, {})
-      expect(result.drops).toEqual([
-        {
-          instanceId: 'mon-1:gold',
-          name: '100냥',
-          description: '',
-          value: 100,
-          type: 10,
-          flags: '0800000000000000',
-          keys: ['동전', '돈', '금'],
-          contains: [],
-        },
-      ])
+      expect(result.drops).toEqual([expectedGoldDrop(100)])
     })
   })
 
@@ -300,12 +299,28 @@ describe('distributeCreatureDeath', () => {
       expect(a.drops[0]?.keys).not.toBe(GOLD_DROP_KEYS)
     })
 
+    it('gold 37 드롭은 이름 37냥·value 37이고 나머지 속성은 objects.json id 0과 같다', () => {
+      const dead = makeDead({ gold: 37, enemies: [] })
+      const [gold] = distributeCreatureDeath(dead, makeRoom(), createDamageLedger(), {}).drops
+      expect(gold?.name).toBe('37냥')
+      expect(gold?.value).toBe(37)
+      expect(gold).toEqual(expectedGoldDrop(37))
+      // 기대값 자체가 템플릿을 실제로 싣는지 — description이 빈 문자열이 아님을 고정한다.
+      expect(gold?.description).toBe(goldTemplate().description)
+      expect(gold?.description).not.toBe('')
+    })
+
     it('상수가 objects.json 템플릿 0의 type·keys·flags와 같다(교차 테스트)', () => {
       const template = loadObjectTemplates().get(0)
       expect(template).toBeDefined()
       expect(template?.type).toBe(MONEY)
       expect(template?.keys).toEqual(GOLD_DROP_KEYS)
       expect(template?.flags).toBe(GOLD_DROP_FLAGS)
+    })
+
+    it('GOLD_DROP_PROPERTIES가 objects.json id 0의 이름·value·별칭 외 속성과 같다(교차 테스트)', () => {
+      const { id: _id, name: _name, value: _value, keys: _keys, ...rest } = goldTemplate()
+      expect(GOLD_DROP_PROPERTIES).toEqual(rest)
     })
   })
 
@@ -331,19 +346,7 @@ describe('distributeCreatureDeath', () => {
       const dead = makeDead({ inventory: [sword], gold: 50, enemies: ['p1'] })
       const ledger = ledgerOf([['p1', 40]])
       const result = distributeCreatureDeath(dead, makeRoom(), ledger, {})
-      expect(result.drops).toEqual([
-        sword,
-        {
-          instanceId: 'mon-1:gold',
-          name: '50냥',
-          description: '',
-          value: 50,
-          type: 10,
-          flags: '0800000000000000',
-          keys: ['동전', '돈', '금'],
-          contains: [],
-        },
-      ])
+      expect(result.drops).toEqual([sword, expectedGoldDrop(50)])
     })
   })
 
@@ -354,19 +357,7 @@ describe('distributeCreatureDeath', () => {
       const ledger = createDamageLedger()
       const result = distributeCreatureDeath(dead, makeRoom(), ledger, {})
       expect(result.awards).toEqual([])
-      expect(result.drops).toEqual([
-        sword,
-        {
-          instanceId: 'mon-1:gold',
-          name: '30냥',
-          description: '',
-          value: 30,
-          type: 10,
-          flags: '0800000000000000',
-          keys: ['동전', '돈', '금'],
-          contains: [],
-        },
-      ])
+      expect(result.drops).toEqual([sword, expectedGoldDrop(30)])
     })
   })
 

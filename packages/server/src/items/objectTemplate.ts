@@ -24,9 +24,8 @@ export interface ObjectTemplate {
    *
    * 오라클 `EQUAL`(`legacy/muhan/src/mtype.h:579`)이 `name` + `key[0..2]` 네 필드를 함께 검사하므로,
    * 이름으로 아이템을 지목하는 경로는 `name` 단독으로 재현되지 않는다. 인스턴스 쪽 `ItemInstance.keys`
-   * (`shared/src/worldGraph.ts`)와 달리 **필수 필드**로 둔다 — 템플릿은 인덱스가 단독 생산하므로
-   * 흩어진 리터럴이 없어 필수화 비용이 픽스처 1곳뿐이다. (매처 `NameMatchable.keys`는 여전히 선택이라
-   * 하류 분기가 사라지지는 않는다 — 필수화의 이득은 이 모듈 안에서 끝난다.)
+   * (`shared/src/worldGraph.ts` `ObjectProperties`)처럼 **필수 필드**로 둔다. (매처 `NameMatchable.keys`는
+   * 여전히 선택이라 하류 분기가 사라지지는 않는다 — 필수화의 이득은 생산 모듈 안에서 끝난다.)
    *
    * 소비자는 인벤 스코프 이름 리졸버(#120 study 대상 해석)다.
    */
@@ -83,7 +82,7 @@ export interface RawObjectTemplate {
  * ⚠ 이 위생의 1차 담당은 상류 리더 `packages/port/templates.js`의 `readKeys`다 — 거기서 이미
  * trim + 빈 슬롯 드롭을 하므로 기준 데이터(`objects.json` 709엔트리)에서 이 함수는 동작하지 않는다.
  * 여기서 한 번 더 하는 것은 수기 픽스처·후속 데이터 경로에 대한 이중 방어일 뿐이고,
- * 형제 경로(`world/worldGraph.ts`·`creatureFactory.ts`·`spawn.ts`)는 `[...(raw.keys ?? [])]`로
+ * 형제 경로(`world/worldGraph.ts`의 `[...raw.keys]`, `creatureFactory.ts`·`spawn.ts`의 `[...(raw.keys ?? [])]`)는
  * 리더 위생을 그대로 신뢰한다. 즉 같은 소스 필드에 위생 강도가 두 갈래로 갈려 있다.
  * 통일한다면 `shared/src/naming/` 쪽(매처 옆)에 헬퍼 하나를 두고 네 지점이 함께 부르는 것이 맞다.
  *

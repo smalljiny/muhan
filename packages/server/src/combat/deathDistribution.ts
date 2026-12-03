@@ -1,4 +1,4 @@
-import type { CreatureInstance, ItemInstance, RoomNode } from 'shared'
+import type { CreatureInstance, ItemInstance, ObjectProperties, RoomNode } from 'shared'
 import type { DamageLedger } from './enmity.js'
 import { F_ISSET, MTRADE } from '../world/hexFlags.js'
 import { MONEY } from '../items/taxonomy.js'
@@ -41,11 +41,11 @@ import { MONEY } from '../items/taxonomy.js'
  *  6. MTRADE 게이트는 인벤토리만, 골드는 무게이트: MTRADE면 인벤토리 드롭 없음(creature.c:311). 골드
  *     블록(creature.c:325)은 루프 밖·무게이트라 MTRADE와 무관하게 항상 드롭한다.
  *  7. 골드 ItemInstance: id=`${dead.instanceId}:gold`(결정적 파생 — rng·카운터 없음), name=`${gold}냥`
- *     (오라클 "%d냥"), value=gold, description=''·contains=[]. type·keys·flags는 템플릿 0(금화)을
- *     미러한다 — type=MONEY(10), keys=`GOLD_DROP_KEYS`(동전·돈·금), flags=`GOLD_DROP_FLAGS`. 오라클
- *     `load_obj(0)`은 이름·value만 덮어쓰고 템플릿 별칭을 유지하므로 `줍기 돈`처럼 별칭 지목이
- *     동작해야 한다(#196 D3). 템플릿 인덱스 주입 대신 상수로 미러하고, objects.json id 0과의 일치는
- *     교차 테스트가 지킨다.
+ *     (오라클 "%d냥"), value=gold, contains=[]. 그 밖의 속성(description·type·13 수치 필드·keys·flags)은
+ *     전부 템플릿 0(금화)을 미러한다 — `GOLD_DROP_PROPERTIES`(type=MONEY(10) 포함), keys=`GOLD_DROP_KEYS`
+ *     (동전·돈·금), flags=`GOLD_DROP_FLAGS`. 오라클 `load_obj(0)`은 이름·value만 덮어쓰고 나머지 템플릿
+ *     속성을 유지하므로 `줍기 돈`처럼 별칭 지목이 동작해야 한다(#196 D3, #222 G2). 템플릿 인덱스 주입
+ *     대신 상수로 미러하고, objects.json id 0과의 일치는 교차 테스트가 지킨다.
  *  8. 인벤토리 드롭: dead.inventory의 각 ItemInstance를 기존 instanceId 유지한 채 담는다(MTRADE면 제외).
  *
  * ## ★ ledger 스코핑 전제 (#121 라우팅 · #99 타입 스코핑)
@@ -98,20 +98,42 @@ export const GOLD_DROP_KEYS: readonly string[] = Object.freeze(['동전', '돈',
 export const GOLD_DROP_FLAGS = '0800000000000000'
 
 /**
+ * 금화 템플릿(objects.json id 0)의 이름·value·별칭 외 속성 미러(교차 테스트). 이름과 value는 드롭마다
+ * 금액으로 덮어쓰고, 별칭은 드롭마다 새 배열로 복사해야 하므로 여기 두지 않는다.
+ */
+export const GOLD_DROP_PROPERTIES: Readonly<Omit<ObjectProperties, 'name' | 'value' | 'keys'>> =
+  Object.freeze({
+    description: '보고있으면 마냥 행복합니다',
+    type: MONEY,
+    weight: 1,
+    adjustment: 0,
+    shotsmax: 1,
+    shotscur: 1,
+    ndice: 0,
+    sdice: 0,
+    pdice: 0,
+    armor: 0,
+    wearflag: 0,
+    magicpower: 0,
+    magicrealm: 0,
+    special: 0,
+    questnum: 0,
+    flags: GOLD_DROP_FLAGS,
+  })
+
+/**
  * 골드 전리품 ItemInstance를 만든다(결정적 — id는 dead.instanceId 파생, rng·카운터 없음).
  *
- * 오라클 `load_obj(0)`처럼 템플릿 0(금화)의 type·별칭·flags를 그대로 두고 이름·value만 금액으로
- * 채운다(creature.c:325~327, #196 D3). 별칭은 드롭마다 새 배열로 복사해 상수가 인스턴스 사이에
+ * 오라클 `load_obj(0)`처럼 템플릿 0(금화)의 속성(설명·type·수치 필드·별칭·flags)을 그대로 두고
+ * 이름·value만 금액으로 채운다(creature.c:325~327, #196 D3, #222 G2). 별칭은 드롭마다 새 배열로 복사해 상수가 인스턴스 사이에
  * 공유되지 않게 한다.
  */
 function makeGoldDrop(dead: CreatureInstance): ItemInstance {
   return {
+    ...GOLD_DROP_PROPERTIES,
     instanceId: `${dead.instanceId}:gold`,
     name: `${dead.gold}냥`, // 오라클 "%d냥"(creature.c:326).
-    description: '',
     value: dead.gold,
-    type: MONEY,
-    flags: GOLD_DROP_FLAGS,
     keys: [...GOLD_DROP_KEYS],
     contains: [],
   }

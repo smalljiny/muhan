@@ -36,46 +36,51 @@ export type ExitEdge = {
 }
 
 /**
- * 인메모리 바닥 아이템 인스턴스. `instanceId`는 부팅 시 생성되는 고유 id로 디스크에
- * 저장되지 않는다(non-durable). 컨테이너는 `contains`로 재귀 중첩된다.
+ * 오라클 `struct object`의 자기기술 속성 — 아이템 인스턴스가 템플릿 번호 없이 스스로 싣는 콘텐츠
+ * 필드 전부(#222 G2). 소스 JSON(objects.json / rooms.json `items[]`·중첩 `contains[]`, port
+ * `templates.js` OBJ 오프셋)에 존재하며 인스턴스 생성 시점에 옮긴다. 모든 필드가 **필수**다 — 소비처가
+ * 누락 분기를 따로 두지 않도록 생산 경로(월드 그래프 로더·금화 드롭·테스트 팩토리)가 전부 채운다.
+ *
+ *   - `name`·`description`: 표시 이름·설명.
+ *   - `keys`: 이름 매칭용 별칭 — 원본 `char key[3][20]`을 위생 처리한 배열. 빈 슬롯·공백 전용 슬롯은
+ *     리더가 드롭하므로 별칭이 없는 아이템은 `[]`다(`undefined` 아님 — 매처가 두 경우를 따로 처리하지
+ *     않도록). 소비자는 아이템 대상 리졸버(#120 study 포함)다.
+ *   - `type`: 원본 `OBJ.type`(port `templates.js` OBJ 오프셋 306). 금화 줍기 게이트가 `type === 10`
+ *     (MONEY)으로 돈 아이템을 판별한다.
+ *   - `value`: 가치(금화는 금액).
+ *   - `weight`·`adjustment`·`shotsmax`·`shotscur`·`ndice`·`sdice`·`pdice`·`armor`·`wearflag`·
+ *     `magicpower`·`magicrealm`·`special`·`questnum`: 원본 13개 수치 필드(부호 있는 정수 가능).
+ *   - `flags`: object flags(8바이트 hex string, creatures/objects.json과 동일 표현). scavenge(A9 §3.3)
+ *     제외 판정 등에 쓰인다 — OPERMT·OHIDDN·OPERM2·ONOTAK·OSCENE 중 하나라도 있으면 몬스터가 줍지 못한다.
  */
-export type ItemInstance = {
-  instanceId: string
+export type ObjectProperties = {
   name: string
   description: string
+  keys: string[]
+  type: number
   value: number
-  /**
-   * object flags(8바이트 hex string, creatures/objects.json과 동일 표현). scavenge(A9 §3.3) 제외
-   * 판정에 쓰인다 — OPERMT·OHIDDN·OPERM2·ONOTAK·OSCENE 중 하나라도 있으면 몬스터가 줍지 못한다.
-   * 콘텐츠(불변). 전투 스탯 등 나머지 object 필드는 아이템 에픽 담당이라 여기에 싣지 않는다(D8).
-   */
+  weight: number
+  adjustment: number
+  shotsmax: number
+  shotscur: number
+  ndice: number
+  sdice: number
+  pdice: number
+  armor: number
+  wearflag: number
+  magicpower: number
+  magicrealm: number
+  special: number
+  questnum: number
   flags: string
-  /**
-   * 이름 매칭용 별칭(콘텐츠, 불변) — 원본 `char key[3][20]`을 위생 처리한 배열. 소스
-   * JSON(objects.json / rooms.json `items[]`·중첩 `contains[]`, port `templates.js` OBJ 오프셋
-   * 160)에 존재하며 인스턴스 생성 시점에 옮긴다(연결은 Story 4 — 이 선언 시점엔 값이 흐르지 않는다).
-   * 빈 슬롯·공백 전용 슬롯은 리더가 드롭하므로 별칭이
-   * 없는 아이템은 `[]`다(`undefined` 아님 — 매처가 두 경우를 따로 처리하지 않도록).
-   *
-   * **선택 필드**로 둔다(required 금지) — `ItemInstance` 인라인 리터럴을 다수 테스트 픽스처가
-   * 흩어서 구성하므로 required면 전 리터럴 컴파일이 깨진다(`CreatureInstance.experience` 선례).
-   *
-   * 소비자는 #120 study 대상 해석이다. 아이템 리졸버 자체는 아직 미연결이며(스펙 §4 결정),
-   * 대상 매처가 타입 무관이라 #120이 그대로 재사용한다.
-   */
-  keys?: string[]
-  /**
-   * 원본 아이템 종류 코드(콘텐츠, 불변) — 원본 `OBJ.type`(port `templates.js` OBJ 오프셋 306).
-   * 소스 JSON(rooms.json `items[]`·중첩 `contains[]`)에 존재하며 인스턴스 생성 시점에 옮긴다.
-   * 금화 줍기 게이트가 `type === 10`(MONEY)으로 돈 아이템을 판별한다.
-   *
-   * **선택 필드**로 둔다(required 금지) — `keys?` 선례처럼 `ItemInstance` 인라인 리터럴을 다수
-   * 테스트 픽스처가 흩어서 구성하므로 required면 전 리터럴 컴파일이 깨진다. 원본에 값이 없으면
-   * 키 자체를 싣지 않는다(`undefined` 값 키 금지 — 기존 `toEqual` 리터럴 단언 보호).
-   */
-  type?: number
-  contains: ItemInstance[]
 }
+
+/**
+ * 인메모리 바닥 아이템 인스턴스. `instanceId`는 부팅 시 생성되는 고유 id로 디스크에
+ * 저장되지 않는다(non-durable). 속성은 `ObjectProperties` 전부를 필수로 싣고, 컨테이너는
+ * `contains`로 재귀 중첩된다.
+ */
+export type ItemInstance = { instanceId: string } & ObjectProperties & { contains: ItemInstance[] }
 
 /**
  * 라이브 크리처 인스턴스 — 몬스터 템플릿(또는 방 embedded 몬스터)을 부팅/스폰 시 인스턴스로 생성한

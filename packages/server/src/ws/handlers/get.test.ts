@@ -22,6 +22,8 @@ import type { ChannelPort } from '../channelPort.js'
 import type { PermissionPort } from '../permissionPort.js'
 import { createCommandRegistry, dispatch, normalizeHandlerEvents } from '../router.js'
 import { createGetHandler, type GetHandlerDeps } from './get.js'
+import { distributeCreatureDeath } from '../../combat/deathDistribution.js'
+import { createDamageLedger } from '../../combat/enmity.js'
 
 /**
  * item:get 핸들러 스펙(spec §3.1·§3.3·§3.4) — 라이브 조회·방 조회·`resolveGet` 판정 결과를 상태 변경과
@@ -134,6 +136,19 @@ describe('createGetHandler — 금화 줍기 성공', () => {
     expect(room.items[0]).toBe(sword)
     expect(room.items[1]).toBe(first)
     expect(room.items).not.toContain(second)
+  })
+
+  it('몬스터 사망 골드 드롭(gold 37)을 주우면 item:gotGold.amount가 37이다', () => {
+    const dead = makeCreature('mon-37', '고블린', { gold: 37 })
+    const room = makeRoom()
+    const { drops } = distributeCreatureDeath(dead, room, createDamageLedger(), {})
+    const roomWithDrop = makeRoom({ items: [...drops] })
+    const { deps } = makeDeps({ character: makeChar(), room: roomWithDrop })
+
+    const events = run(deps, { type: 'item:get', target: '돈' })
+
+    expect(events[0]).toEqual({ type: 'item:gotGold', name: '37냥', amount: 37, gold: 137 })
+    expect(roomWithDrop.items).toEqual([])
   })
 
   it('instanceId가 같은 금화 둘 중 서수로 고른 참조만 제거한다(id가 아닌 참조 동일성)', () => {

@@ -12,6 +12,7 @@ import {
 import type { OnRoomChanged } from './roomChangedBinding.js'
 import { alwaysFireRng, neverFireRng } from './autonomic.js'
 import { F_SET, F_ISSET, MSCAVE, MHASSC, MAGGRE } from './hexFlags.js'
+import { makeItem as makeItemFixture } from './roomFixtures.testutil.js'
 
 function makeCreature(over: Partial<CreatureInstance> = {}): CreatureInstance {
   return {
@@ -43,8 +44,9 @@ function makeCreature(over: Partial<CreatureInstance> = {}): CreatureInstance {
   }
 }
 
+// 전체 속성 기본값은 공용 팩토리가 채운다 — 여기선 id 스킴과 value 1만 정한다.
 function makeItem(name: string, flags: string): ItemInstance {
-  return { instanceId: `1:${name}`, name, description: '', value: 1, flags, contains: [] }
+  return makeItemFixture(`1:${name}`, name, flags, [], { value: 1 })
 }
 
 function makeRoom(over: Partial<RoomNode> = {}): RoomNode {
