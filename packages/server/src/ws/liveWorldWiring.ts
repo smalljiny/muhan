@@ -29,7 +29,9 @@ import {
   type RoomPlayerResolver,
 } from '../world/roomTargetResolvers.js'
 import { defaultFleeRng, type MoveActor, type TryMoveDeps } from '../world/tryMove.js'
+import { ObjectId } from 'mongodb'
 import { createMarkObjectDeleted, type RawMarkDirty } from '../save/markObjectDeleted.js'
+import { createMarkObjectDirty } from '../save/markObjectDirty.js'
 import type { MoveHandlerDeps } from './handlers/move.js'
 import type { TrainHandlerDeps } from './handlers/train.js'
 import type { StudyHandlerDeps } from './handlers/study.js'
@@ -566,13 +568,17 @@ export function createLiveWorldWiring(
     logger: bundle.logger,
   }
 
-  // 줍기 의존 — 신규 원재료는 없다. 이름 리졸버·방 송신기는 world:room 생산자·presence 방송기와 같은
-  // 참조여야 관찰자 방 뷰의 이름 규칙과 전송 경로가 갈리지 않는다(#3).
+  // 줍기 의존 — 이름 리졸버·방 송신기는 world:room 생산자·presence 방송기와 같은 참조여야 관찰자 방 뷰의
+  // 이름 규칙과 전송 경로가 갈리지 않는다(#3). 일반 아이템 소유 문서 마킹은 일반 markDirty seam으로
+  // 조립한다 — upsert는 꼬리 이동이 필요 없다(`markObjectDirty` 헤더). 새 `_id`는 Mongo ObjectId 16진
+  // 문자열이다(spec §3.4 — 저장소 `_id` 정렬과 같은 체계).
   const getDeps: GetHandlerDeps = {
     liveRegistry: bundle.liveRegistry,
     resolveRoom,
     now: bundle.now,
     markCharacterDirty,
+    markObjectDirty: createMarkObjectDirty(bundle.markDirty),
+    newObjectId: () => new ObjectId().toHexString(),
     resolveCharacterName,
     sendToRoom,
     logger: bundle.logger,

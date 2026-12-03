@@ -257,7 +257,10 @@ describe('createLiveWorldWiring — presence 방송기 연결', () => {
     expect(roomFrom.occupants.has('char-1')).toBe(false)
 
     expect(() =>
-      wiring.liveWorldBinding.entry.place({ character: makeCharacter('char-9', 100), inventory: [] }),
+      wiring.liveWorldBinding.entry.place({
+        character: makeCharacter('char-9', 100),
+        inventory: [],
+      }),
     ).not.toThrow()
     expect(roomFrom.occupants.has('char-9')).toBe(true)
 
@@ -410,7 +413,10 @@ describe('createLiveWorldWiring (순수 팩토리)', () => {
 
   it('lifecyclePort·entry는 같은 레지스트리/방을 배후에 둔다(#3 — place 후 onSessionEnd가 정리)', () => {
     const room = makeRoom(4)
-    const worldGraph = new Map<number, RoomNode>([[4, makeRoom(4)], [4, room]])
+    const worldGraph = new Map<number, RoomNode>([
+      [4, makeRoom(4)],
+      [4, room],
+    ])
     const character = makeCharacter('char-1', 4)
     const h = makeBundle(worldGraph, character)
 
@@ -497,6 +503,32 @@ describe('createLiveWorldWiring (순수 팩토리)', () => {
     expect(wiring.getDeps.sendToRoom).toBe(wiring.attackDeps.sendToRoom)
     expect(wiring.getDeps.now).toBe(h.bundle.now)
     expect(wiring.getDeps.logger).toBe(h.bundle.logger)
+  })
+
+  it('getDeps.markObjectDirty는 일반 markDirty seam으로 objects 문서 스냅샷을 1회 마킹한다(꼬리 이동 아님)', () => {
+    const h = makeBundle(new Map<number, RoomNode>([[7, makeRoom(7)]]))
+    const wiring = createLiveWorldWiring(h.bundle)
+    const doc = makeObjectInstance({ _id: 'obj-picked' })
+
+    wiring.getDeps.markObjectDirty(doc)
+
+    expect(h.markDirty).toHaveBeenCalledTimes(1)
+    expect(h.markDirty).toHaveBeenCalledWith('objects', 'obj-picked', doc)
+    // 스냅샷은 라이브 참조가 아니라 검증 출력(새 객체)이다.
+    expect(h.markDirty.mock.calls[0]?.[2]).not.toBe(doc)
+    expect(h.markDirtyRelocating).not.toHaveBeenCalled()
+  })
+
+  it('getDeps.newObjectId는 호출마다 서로 다른 Mongo ObjectId 16진 문자열을 만든다', () => {
+    const h = makeBundle(new Map<number, RoomNode>([[7, makeRoom(7)]]))
+    const wiring = createLiveWorldWiring(h.bundle)
+
+    const first = wiring.getDeps.newObjectId()
+    const second = wiring.getDeps.newObjectId()
+
+    expect(first).toMatch(/^[0-9a-f]{24}$/)
+    expect(second).toMatch(/^[0-9a-f]{24}$/)
+    expect(second).not.toBe(first)
   })
 
   it('resolveCharacterName은 1회 생성돼 liveWorldBinding·moveDeps가 같은 참조를 공유한다(#3)', () => {
@@ -614,7 +646,10 @@ describe('world:room 두 생산자 페이로드 동일성 (진입 vs 이동)', (
       items: [makeItem('obj-1', '녹슨 검')],
       creatures: [makeCreature('crt-1', '박쥐', { level: 2 })],
     })
-    const worldGraph = new Map<number, RoomNode>([[100, roomA], [200, roomB]])
+    const worldGraph = new Map<number, RoomNode>([
+      [100, roomA],
+      [200, roomB],
+    ])
     const h = makeBundle(worldGraph)
     h.liveRegistry.register({ character: makeCharacter('char-1', 100), inventory: [] })
 
@@ -727,7 +762,10 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
     // 방 1: char-a1·char-a2 점유. 방 2: char-b1 점유.
     const roomA = makeRoom(1, ['char-a1', 'char-a2'])
     const roomB = makeRoom(2, ['char-b1'])
-    const worldGraph = new Map<number, RoomNode>([[1, roomA], [2, roomB]])
+    const worldGraph = new Map<number, RoomNode>([
+      [1, roomA],
+      [2, roomB],
+    ])
     const h = makeBundle(worldGraph)
     h.liveRegistry.register({ character: makeCharacter('char-a1', 1), inventory: [] })
     h.liveRegistry.register({ character: makeCharacter('char-a2', 1), inventory: [] })
