@@ -37,6 +37,7 @@ describe('resolveRoomPlayer 연결 — 이름 리졸버 인스턴스 공유 (불
       spawnTemplates: new Map(),
       alloc: createInstanceIdAllocator(),
       markDirty: vi.fn(),
+      markDirtyRelocating: vi.fn(),
       peekPending: () => undefined,
       currentHour: () => 12,
       // P-flag 합성 시점 seam(#120 study 경로). 테스트는 고정 틱을 쓴다 — 만료 판정이 시간에 흔들리지 않게.

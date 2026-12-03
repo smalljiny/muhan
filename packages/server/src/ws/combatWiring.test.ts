@@ -140,6 +140,7 @@ function makeBundle(
     spawnTemplates,
     alloc: createInstanceIdAllocator(worldGraph.values()),
     markDirty,
+    markDirtyRelocating: vi.fn(),
     peekPending: vi.fn((): unknown => undefined),
     currentHour: () => 12,
     now: () => NOW_TICK,

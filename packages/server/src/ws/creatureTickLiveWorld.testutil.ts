@@ -256,6 +256,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     spawnTemplates: worldRuntime.templates,
     alloc: worldRuntime.alloc,
     markDirty,
+    markDirtyRelocating: vi.fn(),
     peekPending: () => undefined,
     currentHour: () => 12,
     now,

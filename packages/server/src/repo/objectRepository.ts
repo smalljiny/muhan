@@ -147,8 +147,30 @@ export class ObjectRepository implements IRepository<ObjectInstance> {
     if (result.matchedCount === 0) throw new DocumentNotFoundError(COLLECTION_NAME, id)
   }
 
+  /**
+   * 완전한 문서를 쓴다 — 없으면 만들고, 있으면 통째로 교체한다(replaceOne + upsert).
+   * 저장 경계 검증(v2)을 먼저 하므로 실패하면 아무것도 쓰지 않는다. v1 문서도 v2로 교체된다.
+   * objects 저장 라우트의 문서 스냅샷 경로다(`SaveEngine` dispatch 참조).
+   */
+  async upsert(doc: ObjectInstance): Promise<void> {
+    const validated = objectSchemaV2.parse(doc)
+    await this.collection.replaceOne({ _id: validated._id }, validated, { upsert: true })
+  }
+
+  /**
+   * IRepository 계약 — 대상 문서가 없으면 `DocumentNotFoundError`를 던진다.
+   * 저장 라우트는 이 메서드가 아니라 멱등 삭제 `deleteIfExists`를 쓴다.
+   */
   async deleteById(id: string): Promise<void> {
     const result = await this.collection.deleteOne({ _id: id })
     if (result.deletedCount === 0) throw new DocumentNotFoundError(COLLECTION_NAME, id)
+  }
+
+  /**
+   * 멱등 삭제 — 문서가 없어도 성공한다. objects 저장 라우트의 툼스톤 경로다. 줍고 flush 전에
+   * 소비한 아이템처럼 한 번도 영속되지 않은 문서의 삭제도 오류 없이 끝나야 하기 때문이다.
+   */
+  async deleteIfExists(id: string): Promise<void> {
+    await this.collection.deleteOne({ _id: id })
   }
 }

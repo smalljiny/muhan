@@ -73,6 +73,7 @@ function makeFixture(overrides: Partial<LiveWorldWiringBundle> = {}): Fixture {
     spawnTemplates: makeSummonTemplates(),
     alloc: createInstanceIdAllocator([room]),
     markDirty: vi.fn(),
+    markDirtyRelocating: vi.fn(),
     peekPending: () => undefined,
     currentHour: () => 12,
     now: () => NOW_TICK,

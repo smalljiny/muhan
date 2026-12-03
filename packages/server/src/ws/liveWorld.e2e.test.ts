@@ -166,6 +166,8 @@ interface LiveWorldHarness {
   roomTrain: RoomNode
   characterRepo: FakeCharacterRepo
   saveEngine: SaveEngine
+  /** app에 넘긴 라이브 월드 묶음 — 실 SaveEngine 위임 단정용. */
+  bundle: LiveWorldWiringBundle
 }
 
 /**
@@ -235,6 +237,8 @@ function buildHarness(): LiveWorldHarness {
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),
     markDirty: (collection, id, snapshot) => saveEngine.markDirty(collection, id, snapshot),
+    markDirtyRelocating: (collection, id, snapshot) =>
+      saveEngine.markDirtyRelocating(collection, id, snapshot),
     peekPending: (collection, id) => saveEngine.peekPending(collection, id),
     currentHour: () => 12, // pass-move 시간 게이트 통과(밤 게이트 회피)
     // P-flag 합성 시점 seam(#120 study 경로). 테스트는 고정 틱을 쓴다 — 만료 판정이 시간에 흔들리지 않게.
@@ -256,7 +260,7 @@ function buildHarness(): LiveWorldHarness {
   })
 
   const app = buildApp({ sessionAuth, liveWorldDeps: bundle })
-  return { app, roomStart, roomDest, roomTrain, characterRepo, saveEngine }
+  return { app, roomStart, roomDest, roomTrain, characterRepo, saveEngine, bundle }
 }
 
 /**
@@ -334,6 +338,15 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
     clients.push(client)
     return client
   }
+
+  it('묶음 markDirtyRelocating은 실 SaveEngine.markDirtyRelocating으로 위임된다(툼스톤이 pending으로 보인다)', () => {
+    const h = buildHarness()
+    apps.push(h.app)
+
+    h.bundle.markDirtyRelocating('objects', 'probe-obj', { _id: 'probe-obj', deleted: true })
+
+    expect(h.saveEngine.peekPending('objects', 'probe-obj')).toEqual({ deleted: true })
+  })
 
   it('입장→배치→이동→occupants 갱신→방 채팅 전파→종료 저장을 한 흐름으로 관통한다', async () => {
     const h = buildHarness()

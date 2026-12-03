@@ -89,6 +89,7 @@ function makeBundle(): BundleHarness {
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),
     markDirty,
+    markDirtyRelocating: vi.fn(),
     peekPending: () => undefined,
     currentHour: () => 12,
     // P-flag 합성 시점 seam(#120 study 경로). 테스트는 고정 틱을 쓴다 — 만료 판정이 시간에 흔들리지 않게.
@@ -223,6 +224,7 @@ function makeEvictHarness(): EvictHarness {
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),
     markDirty,
+    markDirtyRelocating: vi.fn(),
     peekPending: () => undefined,
     currentHour: () => 12, // 이동 시간 게이트 통과(밤 게이트 회피)
     // P-flag 합성 시점 seam(#120 study 경로). 테스트는 고정 틱을 쓴다 — 만료 판정이 시간에 흔들리지 않게.

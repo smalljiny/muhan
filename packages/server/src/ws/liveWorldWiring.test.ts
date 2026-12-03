@@ -12,7 +12,6 @@ import {
   NO_FLAGS,
 } from '../world/roomFixtures.testutil.js'
 import { MINVIS, PDINVI } from '../world/hexFlags.js'
-import { OBJECT_DELETIONS_COLLECTION } from '../save/markObjectDeleted.js'
 import { resolveRoomCreature } from '../world/roomTargetResolvers.js'
 import { createConnectionContext, type ConnectionContext } from './connection.js'
 import { createSessionRegistry } from './sessionRegistry.js'
@@ -81,6 +80,7 @@ type BundleHarness = {
   worldGraph: Map<number, RoomNode>
   liveRegistry: ReturnType<typeof createLiveCharacterRegistry>
   markDirty: ReturnType<typeof vi.fn>
+  markDirtyRelocating: ReturnType<typeof vi.fn>
   onRoomEntered: ReturnType<typeof vi.fn>
   onRoomLeft: ReturnType<typeof vi.fn>
   warn: ReturnType<typeof vi.fn>
@@ -93,6 +93,7 @@ type BundleHarness = {
 function makeBundle(worldGraph: Map<number, RoomNode>, character?: Character): BundleHarness {
   const liveRegistry = createLiveCharacterRegistry()
   const markDirty = vi.fn()
+  const markDirtyRelocating = vi.fn()
   const onRoomEntered = vi.fn()
   const onRoomLeft = vi.fn()
   const warn = vi.fn()
@@ -110,6 +111,7 @@ function makeBundle(worldGraph: Map<number, RoomNode>, character?: Character): B
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),
     markDirty,
+    markDirtyRelocating,
     peekPending,
     currentHour: () => 12,
     now,
@@ -122,6 +124,7 @@ function makeBundle(worldGraph: Map<number, RoomNode>, character?: Character): B
     worldGraph,
     liveRegistry,
     markDirty,
+    markDirtyRelocating,
     onRoomEntered,
     onRoomLeft,
     warn,
@@ -445,16 +448,19 @@ describe('createLiveWorldWiring (순수 팩토리)', () => {
     expect(h.now).toHaveBeenCalledTimes(1)
   })
 
-  it('studyDeps.markObjectDeleted는 묶음 markDirty에 objectDeletions 툼스톤으로 위임한다', () => {
+  it('studyDeps.markObjectDeleted는 묶음 markDirtyRelocating에 objects 툼스톤으로 위임한다(markDirty 미사용)', () => {
     const h = makeBundle(new Map<number, RoomNode>([[7, makeRoom(7)]]))
 
     const wiring = createLiveWorldWiring(h.bundle)
     wiring.studyDeps.markObjectDeleted('obj-9')
 
-    expect(h.markDirty).toHaveBeenCalledWith(OBJECT_DELETIONS_COLLECTION, 'obj-9', {
+    // 꼬리 이동 seam이어야 tracker 대기 중인 같은 키 upsert 뒤로 툼스톤이 옮겨진다(학습 저장 순서).
+    expect(h.markDirtyRelocating).toHaveBeenCalledTimes(1)
+    expect(h.markDirtyRelocating).toHaveBeenCalledWith('objects', 'obj-9', {
       _id: 'obj-9',
       deleted: true,
     })
+    expect(h.markDirty).not.toHaveBeenCalled()
   })
 
   it('getDeps는 기존 인스턴스(liveRegistry·markCharacterDirty·resolveRoom·이름 리졸버·방 송신기·now·logger)를 재사용한다(#3)', () => {

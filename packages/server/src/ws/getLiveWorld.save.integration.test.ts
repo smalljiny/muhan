@@ -97,6 +97,8 @@ describe('금화 줍기 → write-behind 저장 (integration)', () => {
       spawnTemplates: worldRuntime.templates,
       alloc: worldRuntime.alloc,
       markDirty: (collection, id, snapshot) => saveEngine.markDirty(collection, id, snapshot),
+      markDirtyRelocating: (collection, id, snapshot) =>
+        saveEngine.markDirtyRelocating(collection, id, snapshot),
       peekPending: (collection, id) => saveEngine.peekPending(collection, id),
       currentHour: () => 12,
       now,
@@ -104,6 +106,11 @@ describe('금화 줍기 → write-behind 저장 (integration)', () => {
       onRoomLeft: worldRuntime.onRoomLeft,
       logger: { warn: vi.fn(), error: vi.fn() },
     }
+    // 묶음의 꼬리 이동 seam이 실 SaveEngine으로 위임되는지 1회 단정한다(markDirty로 잘못 위임해도 타입은
+    // 통과한다). 문서가 없는 id라 shutdown flush의 멱등 삭제는 아무것도 지우지 않는다.
+    bundle.markDirtyRelocating('objects', 'probe-obj', { _id: 'probe-obj', deleted: true })
+    expect(saveEngine.peekPending('objects', 'probe-obj')).toEqual({ deleted: true })
+
     const wiring = createLiveWorldWiring(bundle)
 
     // 진입 — hydrate(Mongo 로드) → place.

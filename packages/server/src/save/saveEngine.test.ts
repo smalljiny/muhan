@@ -6,9 +6,12 @@ import type { ObjectRepository } from '../repo/objectRepository.js'
 import { DocumentNotFoundError } from '../repo/types.js'
 import { NOOP_LOGGER, type SaveLogger } from './logger.js'
 import { SaveEngine, type SaveEngineOptions } from './saveEngine.js'
-import { DirtyTracker } from './dirtyTracker.js'
-import { AsyncWriteQueue } from './asyncWriteQueue.js'
+import { objectSchema, objectTombstoneSchema, type ObjectInstance } from 'shared'
+import { DirtyTracker, type DirtyEntry } from './dirtyTracker.js'
+import { AsyncWriteQueue, type WriteOutcome } from './asyncWriteQueue.js'
 import { createMarkObjectDeleted } from './markObjectDeleted.js'
+import { createMarkObjectDirty } from './markObjectDirty.js'
+import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
 import { FakeClock } from '../util/clock.testutil.js'
 
 /** 백그라운드 워커가 진행하도록 남은 microtask/macrotask를 비운다. */
@@ -19,7 +22,8 @@ interface Spies {
   charUpdate: Mock<(id: string, patch: unknown) => Promise<void>>
   bankUpdate: Mock<(id: string, patch: unknown) => Promise<void>>
   worldUpsert: ReturnType<typeof vi.fn>
-  objectDelete: ReturnType<typeof vi.fn>
+  objectDelete: Mock<(id: string) => Promise<void>>
+  objectUpsert: Mock<(doc: unknown) => Promise<void>>
   charRepo: CharacterRepository
   bankRepo: BankRepository
   worldRepo: WorldRepository
@@ -31,17 +35,27 @@ function makeSpies(): Spies {
   const bankUpdate = vi.fn<(id: string, patch: unknown) => Promise<void>>(() => Promise.resolve())
   const worldUpsert = vi.fn<(state: unknown) => Promise<void>>(() => Promise.resolve())
   const objectDelete = vi.fn<(id: string) => Promise<void>>(() => Promise.resolve())
+  const objectUpsert = vi.fn<(doc: unknown) => Promise<void>>(() => Promise.resolve())
   return {
     charUpdate,
     bankUpdate,
     worldUpsert,
     objectDelete,
+    objectUpsert,
     charRepo: { updateById: charUpdate } as unknown as CharacterRepository,
     bankRepo: { updateById: bankUpdate } as unknown as BankRepository,
     worldRepo: { upsert: worldUpsert } as unknown as WorldRepository,
-    objectRepo: { deleteById: objectDelete } as unknown as ObjectRepository,
+    // objects 라우트 어댑터 — 툼스톤은 deleteIfExists, 문서는 upsert. IRepository의 deleteById는
+    // 저장 라우트가 쓰지 않으므로 fake에 두지 않는다(부르면 TypeError로 드러난다).
+    objectRepo: {
+      deleteIfExists: objectDelete,
+      upsert: objectUpsert,
+    } as unknown as ObjectRepository,
   }
 }
+
+/** objects 라우트 툼스톤 스냅샷(markObjectDeleted seam이 싣는 형태와 동일). */
+const tombstone = (id: string): unknown => ({ _id: id, deleted: true })
 
 /** 즉시 resolve하는 backoff sleep(비결정적 타이밍 제거). */
 const immediate = (): Promise<void> => Promise.resolve()
@@ -678,13 +692,28 @@ describe('SaveEngine', () => {
     })
   })
 
-  describe('T4 — objectDeletions 삭제 어댑터', () => {
-    /** 삭제 mark의 툼스톤 스냅샷(markObjectDeleted seam이 싣는 형태와 동일). */
-    const tombstone = (id: string): unknown => ({ _id: id, deleted: true })
+  describe('objects 라우트 — upsert·툼스톤 단일 키', () => {
+    const bookDoc = (id: string, shotscur = 0): ObjectInstance =>
+      makeObjectInstance({ _id: id, shotscur })
 
-    it('markDirty→주기 flush가 objectDeletions를 deleteById로 dispatch한다(id만, snapshot 미사용)', async () => {
+    /** objects 어댑터를 메모리 저장소로 연결한다 — 최종 영속 상태를 단정하기 위해서다. */
+    function wireObjectStore(initial: readonly ObjectInstance[] = []): Map<string, unknown> {
+      const store = new Map<string, unknown>(initial.map((doc) => [doc._id, doc]))
+      spies.objectUpsert.mockImplementation((doc) => {
+        const parsed = objectSchema.parse(doc)
+        store.set(parsed._id, parsed)
+        return Promise.resolve()
+      })
+      spies.objectDelete.mockImplementation((id) => {
+        store.delete(id)
+        return Promise.resolve()
+      })
+      return store
+    }
+
+    it('툼스톤 스냅샷은 deleteIfExists(id)로 dispatch한다', async () => {
       const engine = makeEngine(spies, clock)
-      engine.markDirty('objectDeletions', 'obj-1', tombstone('obj-1'))
+      engine.markDirty('objects', 'obj-1', tombstone('obj-1'))
 
       engine.start()
       clock.tick()
@@ -692,131 +721,426 @@ describe('SaveEngine', () => {
 
       expect(spies.objectDelete).toHaveBeenCalledTimes(1)
       expect(spies.objectDelete).toHaveBeenCalledWith('obj-1')
+      expect(spies.objectUpsert).not.toHaveBeenCalled()
     })
 
-    it('markObjectDeleted seam→주기 flush 경로로 deleteById가 정확히 1회 호출된다', async () => {
-      // 실 seam을 통과시켜 프로덕션이 실제로 흘리는 형태(컬렉션 리터럴·툼스톤)로 연결을 관통 검증한다
+    it('문서 스냅샷은 upsert(문서 전체, _id 포함)로 dispatch한다', async () => {
+      const engine = makeEngine(spies, clock)
+      const doc = bookDoc('obj-1')
+      engine.markDirty('objects', 'obj-1', doc)
+
+      engine.start()
+      clock.tick()
+      await barrier()
+
+      expect(spies.objectUpsert).toHaveBeenCalledTimes(1)
+      expect(spies.objectUpsert).toHaveBeenCalledWith(doc)
+      expect(spies.objectDelete).not.toHaveBeenCalled()
+    })
+
+    it('markObjectDirty·markObjectDeleted seam이 실 엔진 라우트를 관통한다', async () => {
+      // 실 seam을 통과시켜 프로덕션이 실제로 흘리는 형태(컬렉션 리터럴·스냅샷)로 연결을 검증한다
       // — 직접 markDirty에 넣으면 seam과 dispatch 키가 어긋나도 검출되지 않는다.
       const engine = makeEngine(spies, clock)
-      const markObjectDeleted = createMarkObjectDeleted((collection, id, snapshot) =>
-        engine.markDirty(collection, id, snapshot),
+      const markObjectDirty = createMarkObjectDirty((c, i, snap) => engine.markDirty(c, i, snap))
+      const markObjectDeleted = createMarkObjectDeleted((c, i, snap) =>
+        engine.markDirtyRelocating(c, i, snap),
       )
 
-      markObjectDeleted('obj-1')
-      engine.start()
-      clock.tick()
-      await barrier()
+      markObjectDirty(bookDoc('obj-1'))
+      markObjectDeleted('obj-2')
+      await engine.shutdown()
 
-      expect(spies.objectDelete).toHaveBeenCalledTimes(1)
-      expect(spies.objectDelete).toHaveBeenCalledWith('obj-1')
+      expect(spies.objectUpsert).toHaveBeenCalledWith(bookDoc('obj-1'))
+      expect(spies.objectDelete).toHaveBeenCalledWith('obj-2')
     })
 
-    it('같은 id를 여러 번 mark해도 coalescing으로 deleteById가 1회만 호출된다', async () => {
+    it('같은 id upsert→delete→upsert를 한 flush로 내보내면 마지막 문서만 남는다(마지막 마킹 승리)', async () => {
+      const store = wireObjectStore()
       const engine = makeEngine(spies, clock)
-      engine.markDirty('objectDeletions', 'obj-1', tombstone('obj-1'))
-      engine.markDirty('objectDeletions', 'obj-1', tombstone('obj-1'))
+      engine.markDirty('objects', 'obj-1', bookDoc('obj-1', 1))
+      engine.markDirtyRelocating('objects', 'obj-1', tombstone('obj-1'))
+      engine.markDirty('objects', 'obj-1', bookDoc('obj-1', 3))
 
+      await engine.shutdown()
+
+      expect(store.get('obj-1')).toEqual(bookDoc('obj-1', 3))
+      expect(spies.objectDelete).not.toHaveBeenCalled()
+    })
+
+    it('같은 id upsert→delete→upsert가 flush를 건너도 마지막 문서가 남는다', async () => {
+      const store = wireObjectStore()
+      const engine = makeEngine(spies, clock)
       engine.start()
+      engine.markDirty('objects', 'obj-1', bookDoc('obj-1', 1))
       clock.tick()
-      await barrier()
+      engine.markDirtyRelocating('objects', 'obj-1', tombstone('obj-1'))
+      clock.tick()
+      engine.markDirty('objects', 'obj-1', bookDoc('obj-1', 3))
+
+      await engine.shutdown()
+
+      expect(store.get('obj-1')).toEqual(bookDoc('obj-1', 3))
+    })
+
+    it('upsert→delete(미영속)는 문서 없이 오류 없이 끝난다', async () => {
+      const store = wireObjectStore()
+      const logger = { error: vi.fn() }
+      const engine = makeEngine(spies, clock, logger)
+      engine.markDirty('objects', 'obj-1', bookDoc('obj-1'))
+      engine.markDirtyRelocating('objects', 'obj-1', tombstone('obj-1'))
+
+      await engine.shutdown()
+
+      expect(spies.objectUpsert).not.toHaveBeenCalled()
+      expect(spies.objectDelete).toHaveBeenCalledWith('obj-1')
+      expect(store.has('obj-1')).toBe(false)
+      expect(logger.error).not.toHaveBeenCalled()
+      expect(engine.peekPendingObjects()).toEqual([])
+    })
+
+    it('같은 id를 여러 번 툼스톤 마킹해도 coalescing으로 deleteIfExists가 1회만 호출된다', async () => {
+      const engine = makeEngine(spies, clock)
+      engine.markDirtyRelocating('objects', 'obj-1', tombstone('obj-1'))
+      engine.markDirtyRelocating('objects', 'obj-1', tombstone('obj-1'))
+
+      await engine.shutdown()
 
       expect(spies.objectDelete).toHaveBeenCalledTimes(1)
     })
 
-    it('OQ1 순서: characters mark 후 objectDeletions mark를 같은 flush로 checkout하면 updateById가 deleteById보다 먼저 호출된다', async () => {
-      // 단일 워커 FIFO + DirtyTracker 삽입 순서 보존이라 markDirty 호출 순서가 곧 write 시도 순서다.
-      // 이 순서가 뒤집히면 "책은 지워졌는데 주문은 미학습" 방향의 실손실 노출 창이 넓어진다(OQ1).
+    it('순서(기존 계약): characters mark 후 툼스톤 mark를 같은 flush로 내보내면 updateById가 deleteIfExists보다 먼저다', async () => {
       const engine = makeEngine(spies, clock)
       engine.markDirty('characters', 'char-1', { spells: [1] })
-      engine.markDirty('objectDeletions', 'obj-1', tombstone('obj-1'))
+      engine.markDirtyRelocating('objects', 'obj-1', tombstone('obj-1'))
 
-      engine.start()
-      clock.tick()
-      await barrier()
+      await engine.shutdown()
 
-      expect(spies.charUpdate).toHaveBeenCalledTimes(1)
-      expect(spies.objectDelete).toHaveBeenCalledTimes(1)
-      const charOrder = spies.charUpdate.mock.invocationCallOrder[0] ?? 0
-      const deleteOrder = spies.objectDelete.mock.invocationCallOrder[0] ?? 0
+      const charOrder = spies.charUpdate.mock.invocationCallOrder[0] ?? Infinity
+      const deleteOrder = spies.objectDelete.mock.invocationCallOrder[0] ?? -Infinity
       expect(charOrder).toBeLessThan(deleteOrder)
     })
 
-    it('OQ1 실패 격리: 삭제가 4회(1+3) transient 실패해도 characters write는 커밋되고 워커가 살아 다음 job을 처리한다', async () => {
+    it('순서(§3.7 tracker 대기): 비법서 upsert 대기 중 캐릭터→툼스톤 마킹이면 character → delete이고 upsert는 없다', async () => {
+      const calls: string[] = []
+      spies.charUpdate.mockImplementation(() => {
+        calls.push('character')
+        return Promise.resolve()
+      })
+      spies.objectDelete.mockImplementation(() => {
+        calls.push('delete')
+        return Promise.resolve()
+      })
+      spies.objectUpsert.mockImplementation(() => {
+        calls.push('upsert')
+        return Promise.resolve()
+      })
+      const engine = makeEngine(spies, clock)
+      const markObjectDeleted = createMarkObjectDeleted((c, i, snap) =>
+        engine.markDirtyRelocating(c, i, snap),
+      )
+      // 줍기로 비법서 upsert가 먼저 tracker에 들어와 있다(캐릭터 키보다 앞자리).
+      engine.markDirty('objects', 'book-1', bookDoc('book-1'))
+      engine.markDirty('characters', 'char-1', { spells: [1] })
+      markObjectDeleted('book-1')
+
+      await engine.shutdown()
+
+      expect(calls).toEqual(['character', 'delete'])
+    })
+
+    it('실패 격리: 삭제가 재시도 소진돼도 characters write는 커밋되고 워커가 살아 다음 job을 처리한다', async () => {
       spies.objectDelete.mockRejectedValue(new Error('네트워크 일시 실패'))
       const logger = { error: vi.fn() }
       const engine = makeEngine(spies, clock, logger)
 
       engine.markDirty('characters', 'char-1', { spells: [1] })
-      engine.markDirty('objectDeletions', 'obj-1', tombstone('obj-1'))
-
+      engine.markDirtyRelocating('objects', 'obj-1', tombstone('obj-1'))
       engine.start()
       clock.tick()
       await barrier()
 
-      // characters write는 삭제 실패와 무관하게 커밋된다(같은 flush, 앞선 job).
       expect(spies.charUpdate).toHaveBeenCalledWith('char-1', { spells: [1] })
-      // 총 시도 = 1(초기) + MAX_RETRIES(3).
-      expect(spies.objectDelete).toHaveBeenCalledTimes(4)
-      // 재시도 소진은 logger.error 1건으로 기록된다(무흔적 폐기 방지).
+      expect(spies.objectDelete).toHaveBeenCalledTimes(4) // 1 + MAX_RETRIES
       expect(logger.error).toHaveBeenCalledTimes(1)
 
-      // 워커 생존 — 이후 job이 정상 처리된다.
       engine.markDirty('bankAccounts', 'bank-1', { gold: 5 })
       clock.tick()
       await barrier()
       expect(spies.bankUpdate).toHaveBeenCalledWith('bank-1', { gold: 5 })
     })
 
-    it('permanent 분류: 이미 삭제된 id의 DocumentNotFoundError는 재시도 없이 폐기되고 logger.error 1회를 남긴다', async () => {
-      spies.objectDelete.mockRejectedValue(new DocumentNotFoundError('objects', 'obj-1'))
-      const logger = { error: vi.fn() }
-      const engine = makeEngine(spies, clock, logger)
-
-      engine.markDirty('objectDeletions', 'obj-1', tombstone('obj-1'))
-      engine.start()
-      clock.tick()
-      await barrier()
-
-      expect(spies.objectDelete).toHaveBeenCalledTimes(1)
-      expect(logger.error).toHaveBeenCalledTimes(1)
-    })
-
-    it('saveNow(objectDeletions)는 evict-before-write 계약을 따른다(주기 flush가 같은 키를 재-dispatch하지 않는다)', async () => {
+    it('saveNow(objects)는 evict-before-write 계약을 따른다(주기 flush가 같은 키를 재-dispatch하지 않는다)', async () => {
       const engine = makeEngine(spies, clock)
 
-      engine.markDirty('objectDeletions', 'obj-1', tombstone('obj-1'))
-      await engine.saveNow('objectDeletions', 'obj-1', tombstone('obj-1'), 'study')
-
-      engine.start()
-      clock.tick()
-      await barrier()
+      engine.markDirty('objects', 'obj-1', bookDoc('obj-1'))
+      await engine.saveNow('objects', 'obj-1', tombstone('obj-1'), 'study')
+      await engine.shutdown()
 
       expect(spies.objectDelete).toHaveBeenCalledTimes(1)
-      expect(spies.objectDelete).toHaveBeenCalledWith('obj-1')
+      expect(spies.objectUpsert).not.toHaveBeenCalled()
     })
 
-    it('saveNow(objectDeletions) 실패는 rethrow하고 reason을 실패 로그에 담는다(fail-loud)', async () => {
-      spies.objectDelete.mockRejectedValue(new DocumentNotFoundError('objects', 'obj-1'))
+    it('saveNow(objects) 실패는 rethrow하고 reason을 실패 로그에 담는다(fail-loud)', async () => {
+      spies.objectUpsert.mockRejectedValue(new Error('쓰기 실패'))
       const logger = { error: vi.fn() }
       const engine = makeEngine(spies, clock, logger)
 
-      await expect(
-        engine.saveNow('objectDeletions', 'obj-1', tombstone('obj-1'), 'study'),
-      ).rejects.toThrow(DocumentNotFoundError)
+      await expect(engine.saveNow('objects', 'obj-1', bookDoc('obj-1'), 'pickup')).rejects.toThrow(
+        '쓰기 실패',
+      )
       expect(logger.error).toHaveBeenCalledWith(
-        expect.objectContaining({ collection: 'objectDeletions', id: 'obj-1', reason: 'study' }),
+        expect.objectContaining({ collection: 'objects', id: 'obj-1', reason: 'pickup' }),
         expect.any(String),
       )
     })
 
-    it('shutdown이 잔여 objectDeletions mark를 checkout해 삭제를 완료한다', async () => {
+    it('engine.markDirtyRelocating은 peekPending으로 즉시 보이는 툼스톤을 남긴다', () => {
+      const engine = makeEngine(spies, clock)
+      engine.markDirty('objects', 'obj-1', bookDoc('obj-1'))
+
+      engine.markDirtyRelocating('objects', 'obj-1', tombstone('obj-1'))
+
+      expect(engine.peekPending('objects', 'obj-1')).toEqual({ deleted: true })
+      expect(engine.peekPendingObjects()).toEqual([{ _id: 'obj-1', deleted: true }])
+    })
+  })
+
+  /**
+   * 순서 관측 회귀 — 같은 objects 키의 낡은 엔트리가 최신을 덮지 않는다(D17 × objects 라우트).
+   *
+   * 용량 2 큐에서 진행 중 write를 게이트로 막고 다른 쓰기로 큐를 채워, 이전 엔트리가 수락 대기에
+   * 걸리게 한다. 워커가 슬롯을 비우며 그 대기자를 깨우는 순간(아직 실행 전) 최신 엔트리를 마킹하고
+   * shutdown을 겹치면, shutdown의 직접 flush가 빈 슬롯을 먼저 차지한다. 단정은 최종 값만이 아니라
+   * 수락·종결 통지 순서와 어댑터 호출 로그로 한다.
+   */
+  describe('objects 라우트 — 순서 관측 회귀(낡은 엔트리 superseded)', () => {
+    interface Observed {
+      readonly engine: SaveEngine
+      readonly events: string[]
+      readonly store: Map<string, unknown>
+      readonly overlap: (latest: unknown) => Promise<void>
+      readonly internals: () => { tracker: DirtyTracker; queue: AsyncWriteQueue }
+    }
+
+    /** 스냅샷을 로그 라벨로 바꾼다(툼스톤/문서 + shotscur). */
+    function label(snapshot: unknown): string {
+      const tomb = objectTombstoneSchema.safeParse(snapshot)
+      if (tomb.success) return 'tombstone'
+      const doc = objectSchema.safeParse(snapshot)
+      return doc.success ? `upsert#${doc.data.shotscur}` : 'other'
+    }
+
+    /**
+     * 비법서 이전 엔트리(`previous`)가 수락 대기에 걸린 상태를 만든다. `overlap(latest)`는 워커가 b1을
+     * 가져가는 순간 최신 엔트리를 마킹하고 shutdown을 겹친 뒤 그 shutdown을 기다린다.
+     */
+    async function setup(
+      previous: unknown,
+      markLatest: (engine: SaveEngine, snapshot: unknown) => void,
+      seed: readonly ObjectInstance[],
+    ): Promise<Observed> {
+      const checkoutSpy = vi.spyOn(DirtyTracker.prototype, 'checkout')
+      const events: string[] = []
+      const enqueueSpy = vi.spyOn(AsyncWriteQueue.prototype, 'enqueue')
+      // 수락은 큐 내부 accept 시점에 동기로 기록한다 — enqueue 프라미스 해소는 마이크로태스크만큼
+      // 늦어 수락 순서를 왜곡한다. superseded는 엔진 settle 통지 시점에 기록한다.
+      const queueProto = AsyncWriteQueue.prototype as unknown as {
+        accept(key: string, job: DirtyEntry): void
+      }
+      const originalAccept = queueProto.accept
+      vi.spyOn(queueProto, 'accept').mockImplementation(function (
+        this: AsyncWriteQueue,
+        key: string,
+        job: DirtyEntry,
+      ) {
+        if (job.collection === 'objects') events.push(`accepted:${label(job.snapshot)}`)
+        originalAccept.call(this, key, job)
+      })
+      const engineProto = SaveEngine.prototype as unknown as {
+        settle(entry: DirtyEntry, outcome: WriteOutcome): void
+      }
+      const originalSettle = engineProto.settle
+      vi.spyOn(engineProto, 'settle').mockImplementation(function (
+        this: SaveEngine,
+        entry: DirtyEntry,
+        outcome: WriteOutcome,
+      ) {
+        if (outcome === 'superseded' && entry.collection === 'objects') {
+          events.push(`superseded:${label(entry.snapshot)}`)
+        }
+        originalSettle.call(this, entry, outcome)
+      })
+
+      const store = new Map<string, unknown>(seed.map((doc) => [doc._id, doc]))
+      spies.objectUpsert.mockImplementation((doc) => {
+        const parsed = objectSchema.parse(doc)
+        events.push(`write:upsert#${parsed.shotscur}`)
+        store.set(parsed._id, parsed)
+        return Promise.resolve()
+      })
+      spies.objectDelete.mockImplementation((id) => {
+        events.push('write:delete')
+        store.delete(id)
+        return Promise.resolve()
+      })
+      let openB0!: () => void
+      const b0Gate = new Promise<void>((resolve) => {
+        openB0 = resolve
+      })
+      let onB1Taken: (() => void) | null = null
+      spies.bankUpdate.mockImplementation((id: string) => {
+        if (id === 'b0') return b0Gate
+        if (id === 'b1') onB1Taken?.()
+        return Promise.resolve()
+      })
+      const engine = new SaveEngine(
+        spies.charRepo,
+        spies.bankRepo,
+        spies.worldRepo,
+        spies.objectRepo,
+        NOOP_LOGGER,
+        { clock, queueOptions: { sleep: immediate, capacity: 2 } },
+      )
+      engine.start()
+
+      engine.markDirty('bankAccounts', 'b0', { gold: 0 })
+      clock.tick()
+      await barrier() // b0 in-flight(게이트)
+      engine.markDirty('bankAccounts', 'b1', { gold: 1 })
+      engine.markDirty('bankAccounts', 'b2', { gold: 2 })
+      clock.tick()
+      await barrier() // pending {b1, b2} = capacity
+      engine.markDirty('objects', 'book-1', previous)
+      clock.tick()
+      await barrier() // 비법서 이전 엔트리는 수락 대기
+
+      const overlap = async (latest: unknown): Promise<void> => {
+        const overlapped: { shutdown: Promise<void> | null } = { shutdown: null }
+        onB1Taken = () => {
+          onB1Taken = null
+          markLatest(engine, latest)
+          overlapped.shutdown = engine.shutdown()
+        }
+        openB0()
+        for (let i = 0; i < 5 && overlapped.shutdown === null; i += 1) await barrier()
+        expect(overlapped.shutdown).not.toBeNull()
+        await overlapped.shutdown
+      }
+      const internals = (): { tracker: DirtyTracker; queue: AsyncWriteQueue } => {
+        const tracker = checkoutSpy.mock.contexts[0]
+        const queue = enqueueSpy.mock.contexts[0]
+        if (!(tracker instanceof DirtyTracker) || !(queue instanceof AsyncWriteQueue)) {
+          throw new Error('엔진 내부 인스턴스를 꺼내지 못했다')
+        }
+        return { tracker, queue }
+      }
+      return { engine, events, store, overlap, internals }
+    }
+
+    it('이전 upsert 수락 대기 + 최신 툼스톤: 툼스톤이 먼저 수락되고 upsert는 superseded·미호출, 비법서가 남지 않는다', async () => {
+      const h = await setup(
+        makeObjectInstance({ _id: 'book-1', shotscur: 1 }),
+        (engine, snap) => engine.markDirtyRelocating('objects', 'book-1', snap),
+        [makeObjectInstance({ _id: 'book-1', shotscur: 0 })],
+      )
+
+      await h.overlap(tombstone('book-1'))
+
+      const objectEvents = h.events.filter((e) => !e.startsWith('write:'))
+      expect(objectEvents).toEqual(['accepted:tombstone', 'superseded:upsert#1'])
+      expect(h.events).toContain('write:delete')
+      expect(spies.objectUpsert).not.toHaveBeenCalled()
+      expect(h.store.has('book-1')).toBe(false)
+      expect(h.engine.peekPendingObjects().map((o) => o._id)).not.toContain('book-1')
+      expect(h.internals().tracker.inProgressSize).toBe(0)
+      expect(h.internals().queue.pendingSize).toBe(0)
+    })
+
+    it('역방향 — 이전 툼스톤 수락 대기 + 최신 upsert: upsert가 먼저 수락되고 툼스톤은 superseded·delete 미호출, 최신 문서가 남는다', async () => {
+      const latest = makeObjectInstance({ _id: 'book-1', shotscur: 5 })
+      const h = await setup(
+        tombstone('book-1'),
+        (engine, snap) => engine.markDirty('objects', 'book-1', snap),
+        [makeObjectInstance({ _id: 'book-1', shotscur: 0 })],
+      )
+
+      await h.overlap(latest)
+
+      const objectEvents = h.events.filter((e) => !e.startsWith('write:'))
+      expect(objectEvents).toEqual(['accepted:upsert#5', 'superseded:tombstone'])
+      expect(spies.objectDelete).not.toHaveBeenCalled()
+      expect(spies.objectUpsert).toHaveBeenCalledTimes(1)
+      expect(h.store.get('book-1')).toEqual(latest)
+      expect(h.engine.peekPendingObjects()).toEqual([])
+      expect(h.internals().tracker.inProgressSize).toBe(0)
+    })
+  })
+
+  describe('peekPendingObjects — objects 라우트 미영속 스냅샷(id당 1건, registry 우선)', () => {
+    /** 첫 objects write를 게이트로 막아 진행 중(inProgress) 상태를 만든다. */
+    function gateFirstObjectWrite(): () => void {
+      let open!: () => void
+      const gate = new Promise<void>((resolve) => {
+        open = resolve
+      })
+      spies.objectUpsert.mockImplementationOnce(() => gate)
+      spies.objectDelete.mockImplementationOnce(() => gate)
+      return open
+    }
+
+    it('미영속 objects가 없으면 빈 배열이다(다른 collection은 세지 않는다)', () => {
+      const engine = makeEngine(spies, clock)
+      engine.markDirty('characters', 'c1', { gold: 1 })
+
+      expect(engine.peekPendingObjects()).toEqual([])
+    })
+
+    it('진행 중 upsert + tracker 툼스톤이면 툼스톤 1건을 돌려준다', async () => {
+      const open = gateFirstObjectWrite()
       const engine = makeEngine(spies, clock)
       engine.start()
-      engine.markDirty('objectDeletions', 'obj-7', tombstone('obj-7'))
+      engine.markDirty('objects', 'book-1', makeObjectInstance({ _id: 'book-1' }))
+      clock.tick()
+      await barrier() // upsert 진행 중
+      engine.markDirtyRelocating('objects', 'book-1', tombstone('book-1'))
 
+      expect(engine.peekPendingObjects()).toEqual([{ _id: 'book-1', deleted: true }])
+
+      open()
       await engine.shutdown()
+    })
 
-      expect(spies.objectDelete).toHaveBeenCalledWith('obj-7')
+    it('진행 중 툼스톤 + tracker upsert이면 문서 1건을 돌려준다', async () => {
+      const open = gateFirstObjectWrite()
+      const engine = makeEngine(spies, clock)
+      const latest = makeObjectInstance({ _id: 'book-1', shotscur: 4 })
+      engine.start()
+      engine.markDirtyRelocating('objects', 'book-1', tombstone('book-1'))
+      clock.tick()
+      await barrier() // 툼스톤 진행 중
+      engine.markDirty('objects', 'book-1', latest)
+
+      expect(engine.peekPendingObjects()).toEqual([latest])
+
+      open()
+      await engine.shutdown()
+    })
+
+    it('여러 id는 각각 1건씩 돌려준다', () => {
+      const engine = makeEngine(spies, clock)
+      engine.markDirty('objects', 'a', makeObjectInstance({ _id: 'a' }))
+      engine.markDirtyRelocating('objects', 'b', tombstone('b'))
+
+      const ids = engine.peekPendingObjects().map((o) => o._id)
+      expect([...ids].sort()).toEqual(['a', 'b'])
+    })
+
+    it('objects 키에 문서도 툼스톤도 아닌 스냅샷이 있으면 던진다(손상 드러내기)', () => {
+      const engine = makeEngine(spies, clock)
+      engine.markDirty('objects', 'bad', { _id: 'bad', junk: true })
+
+      expect(() => engine.peekPendingObjects()).toThrow()
     })
   })
 })

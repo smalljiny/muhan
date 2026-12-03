@@ -68,18 +68,27 @@ const REJECT_MESSAGES: Record<StudyFailure | 'not-found', string> = {
  * 투영(`projectStats`)에서 온다. v1 문서는 저장소 읽기 경계에서 저장값 우선으로 승격되므로, 저장 type이
  * 템플릿 type과 다르면 저장 type으로 판정한다(스펙 D9).
  *
- * ## 마킹 순서 — characters 먼저, objectDeletions 나중
+ * ## 마킹 순서 — characters 먼저, objects 툼스톤 나중 (최선 노력, 스펙 §3.7·D16)
  * 성공 경로는 `markCharacterDirty` → `markObjectDeleted` 순으로 마킹한다. 캐릭터 문서에 지식 비트가
  * 먼저 남아야, 두 write 사이에 프로세스가 죽어도 "주문은 못 배웠는데 비법서만 사라진" 상태가 되지 않는다
  * (역순의 손실은 되돌릴 수 없고, 이 순서의 손실은 비법서가 남아 다시 연마하면 되는 자가 치유형이다 —
  * `study()`의 `setKnown`이 멱등이라 재연마가 안전하다).
  *
- * ⚠ 이 순서 보장은 코얼레싱 의미론에 걸려 있다: dirty 레지스트리는 Map이라 **각 키의 최초 삽입 위치**를
- * 보존한다(최신이 아니다). 따라서 순서가 지켜지는 것은 각 키의 *최초* 마킹이 올바른 순서로 나갈 때뿐이다.
+ * 이 순서는 **최선 노력**이며 원자성이 없다. 보장 범위는 비법서 objects 키(줍기 등으로 먼저 마킹된
+ * upsert)의 상태에 따라 갈린다:
+ *  - 없음(이미 저장된 비법서): 기존 저장 계약 그대로 — 두 키가 같은 flush에서 처음 마킹되고 큐가
+ *    포화되지 않으면 마킹 순서가 write 시도 순서다(`save/saveEngine.ts` 헤더).
+ *  - **tracker 대기**: 보장한다. `markObjectDeleted`는 꼬리 이동 seam(`markDirtyRelocating`)으로 마킹해
+ *    대기 중인 같은 키를 캐릭터 마킹 뒤로 옮긴다(큐 포화 제외).
+ *  - **큐 대기·수락 대기·write 진행 중**: 보장 밖이다. 툼스톤이 이미 큐에 있는 upsert 자리를 이어받아
+ *    캐릭터 write보다 먼저 시도될 수 있고, 그 사이 중단되면 비법서가 사라지고 학습은 저장되지 않는다.
+ * 같은 키의 최종 상태는 이와 별개로 항상 마지막 마킹(툼스톤)이다 — 큐가 낡은 upsert를 `superseded`로
+ * 버린다(D17).
  *
- * ⚠ 이 핸들러는 주기 flush 경로(`markObjectDeleted`)만 쓰고 `saveNow`를 부르지 않는다. 삭제 멱등성이
- * 경로별로 비대칭이기 때문이다 — 주기 flush는 `DocumentNotFoundError`를 permanent로 폐기하지만
- * `saveNow`는 rethrow한다. 즉 재연마·중복 마킹이 무해한 것은 주기 경로에 한정된다.
+ * ⚠ 이 핸들러는 주기 flush 경로(`markObjectDeleted`)만 쓰고 `saveNow`를 부르지 않는다. 주기 경로의
+ * 툼스톤은 `ObjectRepository.deleteIfExists`로 쓰여 문서가 없어도 성공하므로(멱등 삭제), 재연마·중복
+ * 마킹·미영속 비법서 삭제가 모두 무해하다. `saveNow`는 실패를 rethrow하는 즉시 경로라 이 핸들러의
+ * 동기 계약에 맞지 않는다.
  *
  * ## 미재현 divergence 3건
  * ① **`PHIDDN` 해제 미재현** — 오라클은 연마 성공 시 `F_CLR(ply_ptr, PHIDDN)`(magic1.c:328)으로 은신을
@@ -178,7 +187,7 @@ export function createStudyHandler(deps: StudyHandlerDeps): CommandHandler {
     const inventory = live.inventory.filter((instance) => instance._id !== found.instance._id)
     deps.liveRegistry.register({ ...live, character, inventory })
 
-    // (9) 영속 마킹 — characters 먼저, objectDeletions 나중(위 헤더 "마킹 순서" 참조).
+    // (9) 영속 마킹 — characters 먼저, objects 툼스톤 나중(최선 노력, 위 헤더 "마킹 순서" 참조).
     deps.markCharacterDirty(actor.characterId, character)
     deps.markObjectDeleted(found.instance._id)
 

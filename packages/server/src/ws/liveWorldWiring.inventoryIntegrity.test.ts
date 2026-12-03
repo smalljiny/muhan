@@ -48,6 +48,7 @@ function makeFixture(inventory: readonly ObjectInstance[]): Fixture {
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),
     markDirty: vi.fn(),
+    markDirtyRelocating: vi.fn(),
     peekPending: () => undefined,
     currentHour: () => 12,
     now: () => 7,

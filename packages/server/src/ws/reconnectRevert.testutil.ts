@@ -11,7 +11,7 @@ import {
   type ServerEvent,
 } from 'shared'
 import { SaveEngine } from '../save/saveEngine.js'
-import { OBJECT_DELETIONS_COLLECTION } from '../save/markObjectDeleted.js'
+import { OBJECTS_COLLECTION } from '../save/markObjectDeleted.js'
 import type { SaveLogger } from '../save/logger.js'
 import { normalizeHandlerEvents } from './router.js'
 import { FakeClock } from '../util/clock.testutil.js'
@@ -91,7 +91,7 @@ export const CHAR_LEVEL = 20
 export const BOOK_OBJNUM = 142
 /** 시드 비법서가 담은 주문번호(`magicpower - 1`) — 카탈로그 12번. */
 export const BOOK_SPELL_NO = 12
-/** 시드 비법서 인스턴스 `_id` — objectDeletions 마킹·삭제 단언의 기준값이다. */
+/** 시드 비법서 인스턴스 `_id` — objects 툼스톤 마킹·삭제 단언의 기준값이다. */
 export const BOOK_INSTANCE_ID = 'revert-book-1'
 
 /** 기준 템플릿 인덱스 — 파일당 1회 로드한다(읽기 전용, 206KB JSON). */
@@ -100,7 +100,7 @@ export const BOOK_TEMPLATE: ObjectTemplate | undefined = OBJECT_TEMPLATES.get(BO
 
 /** 세이브 키 — flush 종결 판정(`peekPending === undefined`)의 대상이다. */
 export const KEY_CHARACTER: readonly [string, string] = [CHARACTERS_COLLECTION, CHAR]
-export const KEY_BOOK: readonly [string, string] = [OBJECT_DELETIONS_COLLECTION, BOOK_INSTANCE_ID]
+export const KEY_BOOK: readonly [string, string] = [OBJECTS_COLLECTION, BOOK_INSTANCE_ID]
 export const KEY_FILLER_A: readonly [string, string] = [CHARACTERS_COLLECTION, FILLER_A]
 export const KEY_FILLER_B: readonly [string, string] = [CHARACTERS_COLLECTION, FILLER_B]
 
@@ -224,8 +224,10 @@ export interface FakeCharacterRepo {
   updateById: ReturnType<typeof vi.fn<(id: string, patch: Partial<Character>) => Promise<void>>>
 }
 
+/** objects 저장 라우트 어댑터 페이크 — 툼스톤은 `deleteIfExists`, 문서는 `upsert`(실 repo 미러). */
 export interface FakeObjectRepo {
-  deleteById: ReturnType<typeof vi.fn<(id: string) => Promise<void>>>
+  deleteIfExists: ReturnType<typeof vi.fn<(id: string) => Promise<void>>>
+  upsert: ReturnType<typeof vi.fn<(doc: ObjectInstance) => Promise<void>>>
 }
 
 /**
@@ -277,8 +279,15 @@ export function createFakeRepos(controls: Controls): {
   }
 
   const objectRepo: FakeObjectRepo = {
-    deleteById: vi.fn<(id: string) => Promise<void>>(async (id) => {
-      if (!objects.delete(id)) throw new DocumentNotFoundError('objects', id)
+    // 실 ObjectRepository.deleteIfExists와 같이 문서가 없어도 성공한다(멱등 삭제).
+    deleteIfExists: vi.fn<(id: string) => Promise<void>>(async (id) => {
+      objects.delete(id)
+      await Promise.resolve()
+    }),
+    // 실 repo와 같은 v2 검증 경계 뒤에 통째로 교체한다.
+    upsert: vi.fn<(doc: ObjectInstance) => Promise<void>>(async (doc) => {
+      const validated = objectSchema.parse(doc)
+      objects.set(validated._id, validated)
       await Promise.resolve()
     }),
   }
@@ -307,6 +316,8 @@ export interface Harness {
   readonly characterRepo: FakeCharacterRepo
   readonly objectRepo: FakeObjectRepo
   readonly controls: Controls
+  /** wiring에 넘긴 라이브 월드 묶음 — 실 SaveEngine 위임 단정용. */
+  readonly bundle: LiveWorldWiringBundle
   readonly wiring: LiveWorldWiring
   readonly logger: { warn: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> }
   readonly saveLogger: { error: ReturnType<typeof vi.fn> }
@@ -382,6 +393,8 @@ export function buildHarness(options: { capacity?: number } = {}): Harness {
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),
     markDirty: (collection, id, snapshot) => saveEngine.markDirty(collection, id, snapshot),
+    markDirtyRelocating: (collection, id, snapshot) =>
+      saveEngine.markDirtyRelocating(collection, id, snapshot),
     // 관측만 얹고 값은 손대지 않는다 — hydrate가 보는 pending과 테스트가 보는 pending이 같은 객체다.
     peekPending: (collection, id) => {
       callOrder.push(`peekPending:${collection}:${id}`)
@@ -411,6 +424,7 @@ export function buildHarness(options: { capacity?: number } = {}): Harness {
     characterRepo,
     objectRepo,
     controls,
+    bundle,
     wiring,
     logger,
     saveLogger,
@@ -489,7 +503,7 @@ export function expireGrace(h: Harness): void {
   })
 }
 
-/** 비법서를 연마해 주문을 학습한다(`characters`·`objectDeletions` 두 키를 교차 마킹). */
+/** 비법서를 연마해 주문을 학습한다(`characters`·`objects` 툼스톤 두 키를 교차 마킹). */
 export function studyBook(h: Harness): ServerEvent | undefined {
   return h.study({ type: 'progress:study', target: BOOK_TEMPLATE?.name ?? '' })
 }

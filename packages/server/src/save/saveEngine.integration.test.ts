@@ -10,6 +10,7 @@ import { ObjectRepository } from '../repo/objectRepository.js'
 import { createMongoTestDb, type MongoTestDb } from '../repo/mongoTestDb.testutil.js'
 import { createMarkCharacterDirty } from '../world/markCharacterDirty.js'
 import { createMarkObjectDeleted } from './markObjectDeleted.js'
+import { createMarkObjectDirty } from './markObjectDirty.js'
 import { FakeClock } from '../util/clock.testutil.js'
 import type { AsyncWriteQueueOptions } from './asyncWriteQueue.js'
 import { makeObjectInstance, makeTemplateIndex } from '../items/objectFixtures.testutil.js'
@@ -256,14 +257,14 @@ describe('SaveEngine (integration)', () => {
   })
 
   it('CC#7 — markObjectDeleted→flush가 실 Mongo에서 objects 문서를 삭제한다', async () => {
-    // 삭제 어댑터가 실제로 deleteById에 닿는지를 실 Mongo 경계로 관통 검증한다. 스텁 spy만으로는
+    // 툼스톤이 objects 라우트를 거쳐 실제로 deleteIfExists에 닿는지를 실 Mongo 경계로 관통 검증한다. 스텁 spy만으로는
     // 컬렉션 키 오타·id 전달 누락이 검출되지 않는다.
     await objectRepo.insert(makeObject({ _id: 'obj-1' }))
     const engine = makeEngine()
     engine.start()
 
     const markObjectDeleted = createMarkObjectDeleted((collection, id, snapshot) =>
-      engine.markDirty(collection, id, snapshot),
+      engine.markDirtyRelocating(collection, id, snapshot),
     )
     markObjectDeleted('obj-1')
     await engine.shutdown()
@@ -271,7 +272,7 @@ describe('SaveEngine (integration)', () => {
     expect(await objectRepo.findById('obj-1')).toBeNull()
   })
 
-  it('CC#8 — OQ1 순서: characters 갱신이 objectDeletions 삭제보다 먼저 커밋된다(같은 flush)', async () => {
+  it('CC#8 — OQ1 순서: characters 갱신이 objects 툼스톤 삭제보다 먼저 커밋된다(같은 flush)', async () => {
     // 연마 성공 경로의 두 write가 한 flush에 실릴 때의 시도 순서를 실 Mongo로 고정한다.
     // 순서가 뒤집히면 "책 소멸 + 주문 미학습"(유일한 실손실) 방향의 노출 창이 넓어진다.
     await charRepo.insert(makeCharacter({ _id: 'char-1', schemaVersion: 5 }))
@@ -279,14 +280,14 @@ describe('SaveEngine (integration)', () => {
     // 실 repo 메서드를 통과시키면서(spyOn 기본 동작) 커밋 순서만 기록한다.
     const committed: string[] = []
     const updateSpy = vi.spyOn(charRepo, 'updateById')
-    const deleteSpy = vi.spyOn(objectRepo, 'deleteById')
+    const deleteSpy = vi.spyOn(objectRepo, 'deleteIfExists')
     updateSpy.mockImplementation(async (id, patch) => {
       await CharacterRepository.prototype.updateById.call(charRepo, id, patch)
       committed.push('characters')
     })
     deleteSpy.mockImplementation(async (id) => {
-      await ObjectRepository.prototype.deleteById.call(objectRepo, id)
-      committed.push('objectDeletions')
+      await ObjectRepository.prototype.deleteIfExists.call(objectRepo, id)
+      committed.push('objects:delete')
     })
 
     try {
@@ -295,7 +296,7 @@ describe('SaveEngine (integration)', () => {
 
       engine.markDirty('characters', 'char-1', { spells: new Array<number>(16).fill(1) })
       createMarkObjectDeleted((collection, id, snapshot) =>
-        engine.markDirty(collection, id, snapshot),
+        engine.markDirtyRelocating(collection, id, snapshot),
       )('obj-1')
       await engine.shutdown()
     } finally {
@@ -304,10 +305,81 @@ describe('SaveEngine (integration)', () => {
     }
 
     // 시도·커밋 순서가 markDirty 호출 순서와 같다(단일 워커 FIFO 계약).
-    expect(committed).toEqual(['characters', 'objectDeletions'])
+    expect(committed).toEqual(['characters', 'objects:delete'])
     // 두 write 모두 실제로 반영됐다 — 순서 단언이 vacuous하지 않음을 보장하는 대조 앵커.
     expect((await charRepo.findById('char-1'))?.spells[0]).toBe(1)
     expect(await objectRepo.findById('obj-1')).toBeNull()
+  })
+
+  describe('objects 라우트 실저장 — upsert·툼스톤', () => {
+    /** 엔진에 실 seam 두 개를 붙인다(프로덕션 조립과 같은 위임 형태). */
+    function seams(engine: SaveEngine) {
+      return {
+        markObjectDirty: createMarkObjectDirty((c, i, snap) => engine.markDirty(c, i, snap)),
+        markObjectDeleted: createMarkObjectDeleted((c, i, snap) =>
+          engine.markDirtyRelocating(c, i, snap),
+        ),
+      }
+    }
+
+    it('문서 마킹→flush가 없던 문서를 만든다(upsert 생성)', async () => {
+      const engine = makeEngine()
+      const doc = makeObject({ _id: 'obj-new', shotscur: 2 })
+
+      seams(engine).markObjectDirty(doc)
+      await engine.shutdown()
+
+      expect(await objectRepo.findById('obj-new')).toEqual(doc)
+    })
+
+    it('문서 마킹→flush가 기존 문서를 통째로 교체한다(upsert 교체)', async () => {
+      await objectRepo.insert(makeObject({ _id: 'obj-1', shotscur: 1 }))
+      const engine = makeEngine()
+      const next = makeObject({ _id: 'obj-1', shotscur: 8, owner: { type: 'bank', id: 'bank-1' } })
+
+      seams(engine).markObjectDirty(next)
+      await engine.shutdown()
+
+      expect(await objectRepo.findById('obj-1')).toEqual(next)
+    })
+
+    it('툼스톤→flush가 존재하는 문서를 지운다', async () => {
+      await objectRepo.insert(makeObject({ _id: 'obj-1' }))
+      const engine = makeEngine()
+
+      seams(engine).markObjectDeleted('obj-1')
+      await engine.shutdown()
+
+      expect(await objectRepo.findById('obj-1')).toBeNull()
+    })
+
+    it('툼스톤→flush는 문서가 없어도 오류 없이 끝난다(미영속 삭제)', async () => {
+      const logger = { error: vi.fn() }
+      const engine = makeEngine({}, logger)
+
+      seams(engine).markObjectDeleted('never-persisted')
+      await engine.shutdown()
+
+      expect(logger.error).not.toHaveBeenCalled()
+      expect(await objectRepo.findById('never-persisted')).toBeNull()
+    })
+
+    it('같은 id upsert→툼스톤→upsert가 flush를 건너도 마지막 문서가 남는다', async () => {
+      const engine = makeEngine()
+      engine.start()
+      const { markObjectDirty, markObjectDeleted } = seams(engine)
+
+      markObjectDirty(makeObject({ _id: 'obj-1', shotscur: 1 }))
+      clock.tick()
+      await barrier()
+      markObjectDeleted('obj-1')
+      clock.tick()
+      await barrier()
+      markObjectDirty(makeObject({ _id: 'obj-1', shotscur: 3 }))
+      await engine.shutdown()
+
+      expect((await objectRepo.findById('obj-1'))?.shotscur).toBe(3)
+    })
   })
 
   /**

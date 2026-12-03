@@ -99,7 +99,7 @@ const CHAR_CLASS = 5
 const BOOK_OBJNUM = 142
 /** 시드 비법서가 담은 주문번호(`magicpower - 1`) — 카탈로그 12번 `혼동`. */
 const BOOK_SPELL_NO = 12
-/** 시드 인스턴스 `_id` — `progress:studied.consumedObjectId`·`objects.deleteById` 단언의 기준값이다. */
+/** 시드 인스턴스 `_id` — `progress:studied.consumedObjectId`·`objects.deleteIfExists` 단언의 기준값이다. */
 const BOOK_INSTANCE_ID = 'study-e2e-book-1'
 
 /**
@@ -191,10 +191,11 @@ function defaultInventory(): ObjectInstance[] {
 }
 
 /**
- * 두 write 시도 순서를 한 배열에 기록하는 라우트 태그. `characters`가 `objectDeletions`보다 먼저
- * 나와야 한다(study 핸들러의 마킹 순서 계약 — `ws/handlers/study.ts` 헤더 "마킹 순서" 참조).
+ * 두 write 시도 순서를 한 배열에 기록하는 라우트 태그. `characters`가 objects 툼스톤 삭제
+ * (`objects:delete`)보다 먼저 나와야 한다(study 핸들러의 마킹 순서 — `ws/handlers/study.ts` 헤더
+ * "마킹 순서" 참조). `objects:upsert`는 학습 경로에서 나오면 안 된다.
  */
-type WriteRoute = 'characters' | 'objectDeletions'
+type WriteRoute = 'characters' | 'objects:delete' | 'objects:upsert'
 
 /**
  * 로드(findById·hydrateInventory)와 flush(updateById)를 한 객체에 둔 fake character repo.
@@ -211,9 +212,10 @@ interface FakeCharacterRepo {
   updateById: ReturnType<typeof vi.fn<(id: string, patch: Partial<Character>) => Promise<void>>>
 }
 
-/** 삭제 write만 관측하는 fake object repo — 형제 스위트의 빈 `objectStub`을 대체한다. */
+/** objects 라우트 write를 관측하는 fake object repo — 형제 스위트의 빈 `objectStub`을 대체한다. */
 interface FakeObjectRepo {
-  deleteById: ReturnType<typeof vi.fn<(id: string) => Promise<void>>>
+  deleteIfExists: ReturnType<typeof vi.fn<(id: string) => Promise<void>>>
+  upsert: ReturnType<typeof vi.fn<(doc: ObjectInstance) => Promise<void>>>
 }
 
 function makeCharacterRepo(
@@ -237,8 +239,12 @@ function makeCharacterRepo(
 
 function makeObjectRepo(writeOrder: WriteRoute[]): FakeObjectRepo {
   return {
-    deleteById: vi.fn<(id: string) => Promise<void>>(() => {
-      writeOrder.push('objectDeletions')
+    deleteIfExists: vi.fn<(id: string) => Promise<void>>(() => {
+      writeOrder.push('objects:delete')
+      return Promise.resolve()
+    }),
+    upsert: vi.fn<(doc: ObjectInstance) => Promise<void>>(() => {
+      writeOrder.push('objects:upsert')
       return Promise.resolve()
     }),
   }
@@ -252,6 +258,8 @@ interface StudyHarness {
   characterRepo: FakeCharacterRepo
   objectRepo: FakeObjectRepo
   saveEngine: SaveEngine
+  /** app에 넘긴 라이브 월드 묶음 — 실 SaveEngine 위임 단정용. */
+  bundle: LiveWorldWiringBundle
   /** repo에 도달한 write의 시도 순서(라우트 태그 시퀀스). */
   writeOrder: WriteRoute[]
 }
@@ -261,7 +269,7 @@ interface StudyHarness {
  *
  * 형제 스위트와 두 곳이 다르다:
  *  1. 시드 비법서가 기준 콘텐츠의 승격 결과다(합성 픽스처가 아니다) — 이 파일의 존재 이유(위 헤더 참조).
- *  2. objects repo가 빈 stub이 아니라 `deleteById`를 관측하는 fake다 — 학습이 유발하는 두 번째 write가
+ *  2. objects repo가 빈 stub이 아니라 `deleteIfExists`·`upsert`를 관측하는 fake다 — 학습이 유발하는 두 번째 write가
  *     실제로 repo까지 도달하는지, 그리고 어느 순서로 도달하는지를 여기서만 볼 수 있다.
  *
  * bank/world repo는 이 흐름에서 미사용이라 최소 stub을 캐스트로 채운다(형제 스위트 관례 미러).
@@ -306,6 +314,8 @@ function buildHarness(inventory: readonly ObjectInstance[] = defaultInventory())
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),
     markDirty: (collection, id, snapshot) => saveEngine.markDirty(collection, id, snapshot),
+    markDirtyRelocating: (collection, id, snapshot) =>
+      saveEngine.markDirtyRelocating(collection, id, snapshot),
     peekPending: (collection, id) => saveEngine.peekPending(collection, id),
     // 이 흐름은 currentHour를 소비하지 않는다(학습 경로에 방·시간 게이트가 없다) — 묶음 필수 필드
     // 충족용이다. 형제 스위트에서는 이 값이 이동 시간 게이트의 실 입력이라 의미가 다르다.
@@ -328,7 +338,7 @@ function buildHarness(inventory: readonly ObjectInstance[] = defaultInventory())
   })
 
   const app = buildApp({ sessionAuth, liveWorldDeps: bundle })
-  return { app, room, liveRegistry, characterRepo, objectRepo, saveEngine, writeOrder }
+  return { app, room, liveRegistry, characterRepo, objectRepo, saveEngine, bundle, writeOrder }
 }
 
 /**
@@ -389,6 +399,18 @@ describe('학습 end-to-end (실 소켓 · 기준 템플릿 인덱스)', () => {
     clients.push(client)
     return client
   }
+
+  it('묶음 markDirtyRelocating은 실 SaveEngine.markDirtyRelocating으로 위임된다(툼스톤이 pending으로 보인다)', () => {
+    const h = buildHarness()
+    apps.push(h.app)
+
+    h.bundle.markDirtyRelocating('objects', BOOK_INSTANCE_ID, {
+      _id: BOOK_INSTANCE_ID,
+      deleted: true,
+    })
+
+    expect(h.saveEngine.peekPending('objects', BOOK_INSTANCE_ID)).toEqual({ deleted: true })
+  })
 
   it('기준 objects.json이 시드 비법서를 연마 가능한 SCROLL로 싣는다', () => {
     // 시나리오의 전제를 기준 데이터에 대해 직접 고정한다 — 데이터가 바뀌면 아래 시나리오가 알 수 없는
@@ -455,11 +477,11 @@ describe('학습 end-to-end (실 소켓 · 기준 템플릿 인덱스)', () => {
     h.app.wsShutdown.converge()
     await h.saveEngine.shutdown()
 
-    // 두 write가 각 1회씩 도달했고 characters가 objectDeletions보다 **먼저**다.
+    // 두 write가 각 1회씩 도달했고 characters가 objects 툼스톤 삭제보다 **먼저**다(upsert는 없다).
     // `writeOrder`는 두 spy 안에서 push되므로 호출 횟수·순서를 한 단언에 담는다 — `invocationCallOrder`로
     // 다시 확인해도 같은 spy의 같은 호출을 보는 것이라 독립된 증거가 아니다(이중 관측하지 않는다).
-    expect(h.writeOrder).toEqual(['characters', 'objectDeletions'])
-    expect(h.objectRepo.deleteById).toHaveBeenCalledWith(BOOK_INSTANCE_ID)
+    expect(h.writeOrder).toEqual(['characters', 'objects:delete'])
+    expect(h.objectRepo.deleteIfExists).toHaveBeenCalledWith(BOOK_INSTANCE_ID)
 
     // 저장된 characters 스냅샷에 학습한 지식 비트가 실려 있다(load-time all-zero가 아니다).
     const saved = h.characterRepo.updateById.mock.calls.at(-1)?.[1]

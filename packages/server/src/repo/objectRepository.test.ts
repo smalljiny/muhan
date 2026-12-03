@@ -226,6 +226,52 @@ describe('ObjectRepository (integration)', () => {
   it('존재하지 않는 id deleteById는 DocumentNotFoundError를 던진다', async () => {
     await expect(repo.deleteById('missing')).rejects.toThrow(DocumentNotFoundError)
   })
+
+  describe('upsert·deleteIfExists — objects 저장 라우트 어댑터', () => {
+    it('upsert는 문서가 없으면 만든다', async () => {
+      const doc = makeObject({ _id: 'up-1' })
+
+      await repo.upsert(doc)
+
+      expect(await repo.findById('up-1')).toEqual(doc)
+    })
+
+    it('upsert는 같은 _id 문서를 통째로 교체한다', async () => {
+      await repo.insert(makeObject({ _id: 'up-1', shotscur: 1 }))
+      const next = makeObject({ _id: 'up-1', shotscur: 9, owner: { type: 'bank', id: 'b-1' } })
+
+      await repo.upsert(next)
+
+      expect(await repo.findById('up-1')).toEqual(next)
+      expect(await db.collection('objects').countDocuments({ _id: 'up-1' } as never)).toBe(1)
+    })
+
+    it('upsert는 v2 검증에 실패한 문서를 쓰지 않고 던진다', async () => {
+      await expect(repo.upsert(makeObject({ _id: 'up-bad', type: 99 }))).rejects.toThrow(ZodError)
+      expect(await repo.findById('up-bad')).toBeNull()
+    })
+
+    it('upsert는 v1 원시 문서를 v2로 교체한다', async () => {
+      await seedRaw(rawV1({ _id: 'v1-up' }))
+      const next = makeObject({ _id: 'v1-up' })
+
+      await repo.upsert(next)
+
+      expect(await readRaw('v1-up')).toEqual(next)
+    })
+
+    it('deleteIfExists는 존재하는 문서를 지운다', async () => {
+      await repo.insert(makeObject({ _id: 'del-1' }))
+
+      await repo.deleteIfExists('del-1')
+
+      expect(await repo.findById('del-1')).toBeNull()
+    })
+
+    it('deleteIfExists는 문서가 없어도 성공한다(멱등 — 미영속 삭제)', async () => {
+      await expect(repo.deleteIfExists('missing')).resolves.toBeUndefined()
+    })
+  })
   describe('v1 읽기 경계 승격', () => {
     it.each<[string, ObjectOwner]>([
       ['character', { type: 'character', id: 'char-A' }],

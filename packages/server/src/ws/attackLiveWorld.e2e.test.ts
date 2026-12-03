@@ -238,6 +238,8 @@ interface AttackHarness {
   liveRegistry: LiveCharacterRegistry
   characterRepo: FakeCharacterRepo
   saveEngine: SaveEngine
+  /** app에 넘긴 라이브 월드 묶음 — 실 SaveEngine 위임 단정용. */
+  bundle: LiveWorldWiringBundle
   worldClock: WorldClock
   /** 1Hz 월드 틱을 `seconds`초만큼 수동 진행시킨다(실타이머 없음 — FakeClock 기반). */
   advanceWorld(seconds: number): void
@@ -304,6 +306,8 @@ function buildHarness(creature: CreatureInstance): AttackHarness {
     spawnTemplates: worldRuntime.templates,
     alloc: worldRuntime.alloc,
     markDirty: (collection, id, snapshot) => saveEngine.markDirty(collection, id, snapshot),
+    markDirtyRelocating: (collection, id, snapshot) =>
+      saveEngine.markDirtyRelocating(collection, id, snapshot),
     peekPending: (collection, id) => saveEngine.peekPending(collection, id),
     // 이 흐름은 currentHour를 소비하지 않는다(전투 경로에 시간 게이트가 없다) — 묶음 필수 필드 충족용이다.
     currentHour: () => 12,
@@ -332,6 +336,7 @@ function buildHarness(creature: CreatureInstance): AttackHarness {
     liveRegistry,
     characterRepo,
     saveEngine,
+    bundle,
     worldClock,
     advanceWorld: (seconds) => worldTickClock.tick(seconds),
   }
@@ -406,6 +411,16 @@ describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
     clients.push(client)
     return client
   }
+
+  it('묶음 markDirtyRelocating은 실 SaveEngine.markDirtyRelocating으로 위임된다(툼스톤이 pending으로 보인다)', () => {
+    const h = buildHarness(survivorCreature())
+    apps.push(h.app)
+    clocks.push(h.worldClock)
+
+    h.bundle.markDirtyRelocating('objects', 'probe-obj', { _id: 'probe-obj', deleted: true })
+
+    expect(h.saveEngine.peekPending('objects', 'probe-obj')).toEqual({ deleted: true })
+  })
 
   it('시드 스탯이 명중·피해를 결정적으로 강제한다 (확률 단언이 없는 근거)', () => {
     // 시나리오의 전제를 **프로덕션 공식에 대해** 고정한다. 테이블만 대조하고 공식을 손으로 다시

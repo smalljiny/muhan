@@ -76,6 +76,21 @@ export class DirtyTracker {
   }
 
   /**
+   * markDirty와 같되, 같은 키가 registry에 대기 중이면 그 자리에서 값만 바꾸지 않고 **꼬리로 옮긴다**.
+   *
+   * 일반 markDirty의 코얼레싱은 최초 삽입 위치를 유지하므로, 앞서 대기 중이던 키는 나중 마킹의 다른
+   * 키보다 먼저 write된다. 이 메서드는 그 키를 registry에서 지운 뒤 다시 set해 호출 시점 순서로
+   * 옮긴다(objects 툼스톤이 같은 flush의 캐릭터 write 뒤에 오게 하는 용도 — `markObjectDeleted` 참조).
+   *
+   * inProgress는 건드리지 않는다. 이미 checkout된 엔트리는 큐가 순서를 정하므로 옮길 수 없고,
+   * 지우면 진행 중 write가 끝나기 전 peek이 그 스냅샷을 잃는다(evict를 쓰지 않는 이유).
+   */
+  markDirtyRelocating(collection: string, id: string, snapshot: unknown): void {
+    this.registry.delete(dirtyKey(collection, id))
+    this.markDirty(collection, id, snapshot)
+  }
+
+  /**
    * pending 항목 전체를 배열로 반환하고, 같은 엔트리를 inProgress로 이관하며 registry를 비운다.
    *
    * registry에 대해 파괴적·원자적이라 동시 flush가 겹쳐도 서로소 집합을 가져간다. 다만 반환한
@@ -141,6 +156,23 @@ export class DirtyTracker {
   peek(collection: string, id: string): DirtyEntry | undefined {
     const key = dirtyKey(collection, id)
     return this.registry.get(key) ?? this.inProgress.get(key)
+  }
+
+  /**
+   * collection 하나의 미영속 엔트리를 **id당 1건씩** 비파괴적으로 조회한다(없으면 빈 배열).
+   *
+   * 우선순위는 단건 peek()과 같다 — 같은 id가 registry와 inProgress에 모두 있으면 registry(checkout
+   * 뒤 재-mark된 최신)를 돌려준다. 순서는 계약이 아니다(소비자가 자기 기준으로 정렬한다).
+   */
+  peekCollection(collection: string): readonly DirtyEntry[] {
+    const byId = new Map<string, DirtyEntry>()
+    // inProgress를 먼저 채우고 registry로 덮어 registry 우선을 만든다.
+    for (const source of [this.inProgress, this.registry]) {
+      for (const entry of source.values()) {
+        if (entry.collection === collection) byId.set(entry.id, entry)
+      }
+    }
+    return [...byId.values()]
   }
 
   /**

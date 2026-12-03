@@ -30,6 +30,7 @@ function makeFixture() {
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),
     markDirty: vi.fn(),
+    markDirtyRelocating: vi.fn(),
     peekPending: () => undefined,
     currentHour: () => 12,
     now: () => 7,

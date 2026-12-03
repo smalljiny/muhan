@@ -119,6 +119,7 @@ function buildHarness(): PresenceHarness {
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),
     markDirty: vi.fn(),
+    markDirtyRelocating: vi.fn(),
     peekPending: () => undefined,
     currentHour: () => 12, // 밤 게이트 회피
     now: () => 0,

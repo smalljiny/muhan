@@ -29,7 +29,7 @@ import {
   type RoomPlayerResolver,
 } from '../world/roomTargetResolvers.js'
 import { defaultFleeRng, type MoveActor, type TryMoveDeps } from '../world/tryMove.js'
-import { createMarkObjectDeleted } from '../save/markObjectDeleted.js'
+import { createMarkObjectDeleted, type RawMarkDirty } from '../save/markObjectDeleted.js'
 import type { MoveHandlerDeps } from './handlers/move.js'
 import type { TrainHandlerDeps } from './handlers/train.js'
 import type { StudyHandlerDeps } from './handlers/study.js'
@@ -151,6 +151,15 @@ export interface LiveWorldWiringBundle {
   readonly creatureRng?: CreatureRng
   /** 변경 엔티티 side registry 기록 — 이동 write-behind·종료 정리가 소비한다(실 flush는 저장 스케줄러). */
   readonly markDirty: (collection: string, id: string, snapshot: unknown) => void
+  /**
+   * 꼬리 이동 마킹 seam(`SaveEngine.markDirtyRelocating`) — 같은 키가 tracker에 대기 중이면 꼬리로
+   * 옮겨 다시 마킹한다. objects 툼스톤 seam(`markObjectDeleted`)이 소비한다.
+   *
+   * markDirty의 선택 4번째 인자가 아니라 **별도의 필수 필드**인 이유: 3인자 위임 람다
+   * `(c, i, s) => saveEngine.markDirty(c, i, s)`는 선택 인자를 조용히 버린 채 타입 검사를 통과한다.
+   * 필수 필드면 부팅·하네스 조립에서 빠뜨린 것이 컴파일 오류가 된다.
+   */
+  readonly markDirtyRelocating: RawMarkDirty
   /**
    * 미영속 스냅샷 조회 seam(`SaveEngine.peekPending`). 원시 `(collection, id)` 형태로 싣고, 팩토리가
    * `'characters'`로 **1회 좁혀** 진입 코어에 준다(markDirty → markCharacterDirty 관례 미러).
@@ -284,14 +293,15 @@ export function createLiveWorldWiring(
   // characters 스냅샷 seam — 1회 생성해 moveDeps·lifecyclePort가 같은 인스턴스를 공유한다(계약 단일화).
   const markCharacterDirty = createMarkCharacterDirty(bundle.markDirty)
 
-  // objectDeletions 삭제 마킹 seam — 같은 이유로 **1회** 생성한다(#3). 삭제 호출처가 늘어도
-  // (버림·소모품 등) 같은 인스턴스를 나눠 쓴다.
+  // objects 라우트 툼스톤 마킹 seam — 같은 이유로 **1회** 생성한다(#3). 삭제 호출처가 늘어도
+  // (버림·소모품 등) 같은 인스턴스를 나눠 쓴다. 꼬리 이동 seam(`markDirtyRelocating`)으로 조립해
+  // tracker 대기 중인 같은 키 upsert 뒤로 툼스톤을 옮긴다(학습 저장 순서, study.ts 헤더 참조).
   //
   // 형제 `markCharacterDirty`와 달리 이 seam은 `LiveWorldWiring` 산출물에 노출하지 않는다. 노출의 효용은
   // "여러 파생 seam이 같은 인스턴스를 쓴다"를 테스트가 단언할 수 있게 하는 것인데(둘 다 프로덕션에서
   // `wiring.*`로 직접 읽는 호출자는 없다 — 소비는 전부 파생된 deps를 통한다), 내부 소비자가
   // studyDeps 하나뿐이면 단언할 대상이 없어 인터페이스만 넓어진다. 두 번째 소비자가 생기면 그때 노출한다.
-  const markObjectDeleted = createMarkObjectDeleted(bundle.markDirty)
+  const markObjectDeleted = createMarkObjectDeleted(bundle.markDirtyRelocating)
 
   // characters pending 조회 seam — 원시 `peekPending`을 'characters'로 **1회** 좁힌다(#3, markCharacterDirty 미러).
   // 좁힘이 여러 곳에 흩어지면 컬렉션 리터럴 오타가 조용한 "pending 없음"이 되어 #124가 되살아난다.

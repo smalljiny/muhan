@@ -5,7 +5,7 @@
  * 조립 구조:
  *   DirtyTracker(변경 레지스트리) ─checkout─▶ SaveScheduler(주기 flush) ─enqueue─▶ AsyncWriteQueue
  *   ─dispatch─▶ collection별 repo 어댑터(characters·bankAccounts→updateById, roomStates→upsert,
- *   objectDeletions→deleteById).
+ *   objects→툼스톤이면 deleteIfExists, 문서면 upsert).
  *   clock·interval은 선택 주입(테스트 FakeClock, 기본 120초). AsyncWriteQueue에는 **실 logger를
  *   주입**한다(NOOP 아님) — 미주입 시 permanent·재시도소진 실패가 무흔적 폐기되므로 데이터
  *   무결성상 필수다.
@@ -15,7 +15,7 @@
  *   (1) DirtyTracker가 `Map`이라 `collection:id` 키의 삽입 순서를 보존한 채 checkout하고,
  *   (2) AsyncWriteQueue가 단일 워커·FIFO라 pending을 하나씩 순차로 write한다.
  *   따라서 서로 다른 컬렉션에 걸친 두 write의 상대 순서를 호출처가 정할 수 있다. 예: 주문 학습
- *   (`characters`)을 먼저, 비법서 삭제(`objectDeletions`)를 나중에 마킹하면 시도 순서도 그렇게 된다.
+ *   (`characters`)을 먼저, 비법서 툼스톤(`objects`)을 나중에 마킹하면 시도 순서도 그렇게 된다.
  *   **보장 범위**: 이것은 시도 순서일 뿐 원자성이 아니다. 앞 write가 성공하고 뒤 write가 재시도
  *   소진으로 폐기되면 한쪽만 영속된다. 컬렉션 간 트랜잭션은 이 계층이 제공하지 않으므로, 호출처는
  *   손실 방향이 덜 해로운 쪽을 뒤에 두는 방식으로 순서를 정한다.
@@ -23,6 +23,11 @@
  *   같은 키 재-mark 시 값만 갱신하고 **최초 삽입 위치**를 유지하므로(Map 시맨틱), 한쪽 키가 이전
  *   flush부터 pending이면 나중에 마킹된 키가 뒤로 간다. 큐 capacity 포화로 `enqueue`가 블록되는
  *   경우도 같은 이유로 상대 순서가 어긋날 수 있다.
+ *   **꼬리 이동 마킹(`markDirtyRelocating`)**: 같은 키가 tracker registry에 대기 중이면 그 키를 꼬리로
+ *   옮겨 호출 시점 순서로 다시 마킹한다. 줍기로 먼저 마킹된 비법서 upsert가 있어도 학습의 툼스톤이
+ *   캐릭터 write 뒤에 시도되게 하는 용도다. 범위는 tracker 단계뿐이다 — 이미 checkout돼 큐에 있는
+ *   엔트리(큐 대기·수락 대기·진행 중)의 자리는 옮기지 못하며, 그 경우 키 간 순서는 보장 밖이다.
+ *   같은 키의 최종 상태는 큐의 seq 판정으로 항상 마지막 마킹이다(D17).
  *
  * saveNow evict 근거(핵심 correctness — write-loss 봉쇄):
  *   `markDirty(K, snap_old)` 후 `saveNow(K, snap_new)`가 즉시 최신값을 쓰면, stale snap_old가
@@ -56,10 +61,19 @@
  *
  * Non-goal:
  *   메커니즘만 전달한다 — 게임플레이 호출처(레벨업·거래·로그아웃에서의 markDirty/saveNow)는
- *   여기에 추가하지 않는다. SaveEngine seam(markDirty·saveNow·start·shutdown)만 노출한다.
+ *   여기에 추가하지 않는다. SaveEngine seam(markDirty·markDirtyRelocating·peekPending·
+ *   peekPendingObjects·saveNow·start·shutdown)만 노출한다.
  */
 
-import type { Character, BankAccount, RoomState } from 'shared'
+import {
+  objectSchema,
+  objectTombstoneSchema,
+  type Character,
+  type BankAccount,
+  type ObjectTombstone,
+  type OwnedObject,
+  type RoomState,
+} from 'shared'
 import type { CharacterRepository } from '../repo/characterRepository.js'
 import type { BankRepository } from '../repo/bankRepository.js'
 import type { WorldRepository } from '../repo/worldRepository.js'
@@ -72,7 +86,7 @@ import {
   type WriteOutcome,
 } from './asyncWriteQueue.js'
 import { SaveScheduler, type SchedulerClock } from './saveScheduler.js'
-import { OBJECT_DELETIONS_COLLECTION } from './markObjectDeleted.js'
+import { OBJECTS_COLLECTION } from './markObjectDeleted.js'
 import type { SaveLogger } from './logger.js'
 
 /**
@@ -143,28 +157,24 @@ export class SaveEngine {
     // characters·bankAccounts는 patch로 갱신하므로 불변 `_id`를 벗겨 전체 문서 스냅샷도 안전하게
     // 수용한다. roomStates는 upsert가 전체 RoomState를 요구하므로 벗기지 않는다.
     //
-    // 컬렉션 키가 `objects`가 아니라 `objectDeletions`인 이유: 어댑터는 collection당 **하나**이고
-    // 삭제와 갱신은 같은 (id, snapshot)에 대해 서로 다른 write다. 키를 `objects`로 두면 후속 토픽이
-    // objects 갱신 어댑터를 추가할 때 삭제 어댑터를 밀어내야 한다. 삭제 전용 키로 분리하면 갱신
-    // 어댑터가 `objects` 키로 나란히 들어온다.
-    // **한계(설계상 수용)**: 두 키가 다르므로 같은 아이템 id의 갱신과 삭제는 코얼레싱되지 않는다.
-    // 둘 다 마킹되면 각각 별개 job으로 남아 markDirty 호출 순서대로 시도되고(위 "write 시도 순서
-    // 계약"), 갱신이 삭제 뒤에 오면 DocumentNotFoundError로 permanent 폐기된다. 두 write를 한 키로
-    // 합쳐야 할 만큼 이 조합이 흔해지면 그때 단일 `objects` 어댑터 + 툼스톤 분기로 통합한다.
-    //
-    // ⚠ dispatch 키는 **write 라우트 id**이지 Mongo 컬렉션명이 아니다. `objectDeletions`는 실재하는
-    // 컬렉션이 아니라 objects 삭제 라우트다 — 실패 로그의 `collection` 필드에 이 값이 찍히므로
-    // 장애 조사 시 Mongo에서 같은 이름을 찾지 말 것.
+    // objects 라우트: 갱신과 삭제가 한 키(`objects:<id>`)를 공유하고 스냅샷 형태로 분기한다 —
+    // 툼스톤 `{_id, deleted:true}`면 멱등 삭제(`deleteIfExists`, 문서가 없어도 성공), 아니면 완전한
+    // 문서 upsert(replaceOne, upsert)다. 같은 키라 같은 id의 갱신·삭제는 tracker에서 코얼레싱되고,
+    // 큐는 seq로 낡은 엔트리를 버리므로 최종 영속 상태는 마지막 마킹이다. 미영속 아이템(줍고 flush 전에
+    // 소비)의 삭제도 오류 없이 끝나야 하므로 IRepository의 `deleteById`(0건이면 throw) 대신
+    // `deleteIfExists`를 쓴다. 문서 검증은 저장소 upsert의 v2 경계가 담당한다.
     this.dispatch = {
       characters: (id, snapshot) =>
         characterRepo.updateById(id, stripImmutableId(snapshot) as Partial<Omit<Character, '_id'>>),
       bankAccounts: (id, snapshot) =>
         bankRepo.updateById(id, stripImmutableId(snapshot) as Partial<Omit<BankAccount, '_id'>>),
       roomStates: (_id, snapshot) => worldRepo.upsert(snapshot as RoomState),
-      // 삭제는 id만으로 결정되므로 snapshot을 쓰지 않는다(툼스톤은 markObjectDeleted 참조).
       // 계산 키를 쓰는 이유는 컴파일 안전이 아니라(DispatchMap이 Record<string, …>라 상수를 써도
       // 오타는 안 잡힌다) **seam과 맵이 같은 리터럴을 공유**하게 하기 위해서다.
-      [OBJECT_DELETIONS_COLLECTION]: (id: string) => objectRepo.deleteById(id),
+      [OBJECTS_COLLECTION]: (id: string, snapshot: unknown) =>
+        objectTombstoneSchema.safeParse(snapshot).success
+          ? objectRepo.deleteIfExists(id)
+          : objectRepo.upsert(snapshot as OwnedObject),
     }
     this.tracker = new DirtyTracker()
     // 실 logger 주입(NOOP 아님) — 무흔적 폐기 방지.
@@ -192,6 +202,14 @@ export class SaveEngine {
   }
 
   /**
+   * markDirty와 같되 같은 키가 tracker registry에 대기 중이면 꼬리로 옮긴다(파일 상단 "꼬리 이동
+   * 마킹" 참조). objects 툼스톤 seam(`markObjectDeleted`)이 이 경로를 쓴다.
+   */
+  markDirtyRelocating(collection: string, id: string, snapshot: unknown): void {
+    this.tracker.markDirtyRelocating(collection, id, snapshot)
+  }
+
+  /**
    * 해당 키의 미영속 스냅샷을 비파괴적으로 조회한다(재접속 hydrate의 단일 입구).
    *
    * `undefined`는 "그 키의 미영속 스냅샷이 없음"을 뜻한다 — 수명 계약상 저장소 문서가 최신이라는
@@ -202,8 +220,8 @@ export class SaveEngine {
    * 같다 — 그 두 라우트만 영속 경로에서 같은 `stripImmutableId`를 거치기 때문이다. 두 경로가 각자
    * 정규화하면 hydrate가 덮어쓴 문서와 실제 저장될 문서가 갈라지는데, 그 불일치는 예외도 로그도
    * 남기지 않는다. 나머지 두 라우트는 이 등식이 성립하지 않으니 그대로 소비하지 마라 —
-   * `roomStates`는 어댑터가 스냅샷을 벗기지 않고 통째로 upsert하고, `objectDeletions`는 스냅샷을
-   * 아예 쓰지 않는다(id만으로 삭제).
+   * `roomStates`는 어댑터가 스냅샷을 벗기지 않고 통째로 upsert하고, `objects`는 `_id`를 포함한
+   * 문서·툼스톤을 쓴다. objects 미영속 스냅샷은 `peekPendingObjects`로 읽는다.
    *
    * 반환값은 tracker가 보관한 **라이브 참조일 수 있다**(`_id`가 없는 스냅샷은 그대로 돌려준다).
    * mutate하지 마라 — 앞으로 영속될 스냅샷이 오염된다. DirtyTracker의 "참조 그대로 보관하고
@@ -215,6 +233,23 @@ export class SaveEngine {
   peekPending(collection: string, id: string): unknown {
     const entry = this.tracker.peek(collection, id)
     return entry === undefined ? undefined : stripImmutableId(entry.snapshot)
+  }
+
+  /**
+   * objects 라우트의 미영속 스냅샷을 **id당 1건씩** 비파괴적으로 조회한다(재적재 겹치기 입구).
+   *
+   * 우선순위는 단건 `peekPending`과 같다 — registry(checkout 뒤 재마킹된 최신)가 inProgress(큐 대기·
+   * 진행 중)보다 우선한다. 원소는 문서(`OwnedObject`, upsert 대기) 또는 툼스톤(삭제 대기)이다.
+   * 순서는 계약이 아니다.
+   *
+   * 스냅샷은 스키마로 다시 검증해 새 값으로 돌려준다 — 반환값을 바꿔도 영속될 스냅샷이 오염되지
+   * 않고, 원시 markDirty로 objects 키에 손상 스냅샷이 들어왔으면 여기서 던져 드러난다.
+   */
+  peekPendingObjects(): ReadonlyArray<OwnedObject | ObjectTombstone> {
+    return this.tracker.peekCollection(OBJECTS_COLLECTION).map((entry) => {
+      const tombstone = objectTombstoneSchema.safeParse(entry.snapshot)
+      return tombstone.success ? tombstone.data : objectSchema.parse(entry.snapshot)
+    })
   }
 
   /**
