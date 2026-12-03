@@ -18,6 +18,11 @@ export const MHIDDN = 1
 export const MINVIS = 2
 /** 무차별 공격형. */
 export const MAGGRE = 6
+/**
+ * 보물 경비 — MGUARD(mtype.h:418 "Guards treasure"). 방에 이 비트를 든 몬스터가 있으면 class < CARETAKER
+ * 플레이어의 줍기를 막는다(command2.c `get`의 `first_mon` 순회, 가시성 무관).
+ */
+export const MGUARD = 7
 /** 투명 탐지(Detect invisibility) — MDINVI(mtype.h:432). aggro 타깃선정 시 PINVIS 플레이어 자격 부여(update.c:589~592). */
 export const MDINVI = 21
 /** 독 특수공격 — MPOISS(mtype.h). 근접 후 독 부여 게이트 rng(1,100)<=15(update.c:387~480). */

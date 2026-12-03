@@ -10,6 +10,7 @@ import {
   MBEFUD,
   MSUMMO,
   MNRGLD,
+  MGUARD,
   OPERMT,
   OHIDDN,
   OSCENE,
@@ -165,5 +166,11 @@ describe('orFlags — 폭 보존 hex OR', () => {
     orFlags(a, b)
     expect(a).toBe('00000000001c0000')
     expect(b).toBe('00ff')
+  })
+})
+
+describe('MGUARD — 보물 경비 몬스터 비트', () => {
+  it('mtype.h:418 `#define MGUARD 7` ("Guards treasure")과 같다', () => {
+    expect(MGUARD).toBe(7)
   })
 })
