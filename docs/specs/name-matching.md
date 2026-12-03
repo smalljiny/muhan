@@ -26,7 +26,7 @@
 | `shared/src/naming/matchSpellName.ts` | shared | 주문명 규칙 — 완전일치 우선 + 유일 접두 + 모호 거부 |
 | `shared/src/naming/matchTarget.ts` | shared | 대상 규칙 — 4필드 순수 접두 + 서수 선택 |
 | `shared/src/magic/catalog.ts` | shared | `spellByName(query)` — `SPELL_CATALOG`를 바인딩한 얇은 래퍼 |
-| `server/src/world/roomTargetResolvers.ts` | world | 방 스코프 크리처·플레이어 리졸버 + `find_crt` 가시성 게이트 |
+| `server/src/world/roomTargetResolvers.ts` | world | 방 스코프 크리처·플레이어·아이템 리졸버 + `find_crt`·`find_obj` 가시성 게이트 |
 | `server/src/ws/liveWorldWiring.ts` | ws | 리졸버 2종을 확장 지점(seam)으로 노출 (1회 생성 공유) |
 | `port/templates.js`·`parseRoom.js` | port | `key[3][20]` 추출 (OBJ 오프셋 160 · CRT 오프셋 255, 3×20B) |
 
@@ -43,6 +43,7 @@ matchTarget(candidates, query, ordinal = 1) → T | undefined
 // 방 스코프 리졸버
 resolveRoomCreature(room, query, observerFlags, ordinal = 1) → CreatureInstance | undefined
 createRoomPlayerResolver(resolveCharacterName)(room, query, ordinal = 1) → characterId | undefined
+resolveRoomItem(room, query, observerFlags, ordinal = 1) → ItemInstance | undefined
 ```
 
 **매처는 관찰자를 받지 않는다.** 오라클이 가시성 게이트를 `match++` **앞**에 두므로 게이트에 걸린 후보는 서수 슬롯을 소모하면 안 되고, 따라서 리졸버가 후보를 **먼저 거른 뒤** 매처에 넘긴다. 매처 시그니처에 관찰자를 넣으면 순수 함수가 flag 표상에 결합된다.
@@ -81,6 +82,10 @@ else if(!strncmp(str, spllist[c].splstr, strlen(str))) { match++; splno = c; }
 - **투명** — 관찰자가 `PDINVI`(투명 감지)를 들면 무조건 통과, 아니면 몬스터의 `MINVIS`가 없어야 한다.
 
 게이트가 `match++` 앞이라는 점이 곧 구현 계약이다 — 매칭 *후에* 거르면 투명 후보가 앞에 있을 때 `고블린 2`가 엉뚱한 대상을 고른다.
+
+### 방 아이템 지목 (`find_obj`)
+
+`resolveRoomItem`은 `room.items`의 최상위 아이템만 후보로 삼는다(중첩 `contains`는 후보가 아니다). 오라클 `find_obj`(object.c:143-147)처럼 관찰자가 `PDINVI`가 없으면 `OINVIS` 아이템을 **먼저 걸러** 서수 슬롯을 차지하지 않게 한 뒤 `matchTarget`에 넘긴다. `OHIDDN` 아이템은 후보로 남는다. 서수 기준은 `room.items` 배열 순서이고, 반환값은 그 배열 원소의 참조 그대로다 — 금화 줍기 핸들러가 참조 동일성으로 제거한다. 소비자는 금화 줍기 게이트 `resolveGet`이며 판정 순서는 [`items-equipment.md`](items-equipment.md) §금화 줍기가 기준이다.
 
 ### 연결 (1회 생성 공유)
 

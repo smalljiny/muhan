@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
-import type { CreatureInstance, RoomNode } from 'shared'
+import type { CreatureInstance, ItemInstance, RoomNode } from 'shared'
 import { assembleDeathSeams } from './assembleDeathSeams.js'
-import { makeCreature, makeRoom } from '../world/roomFixtures.testutil.js'
+import { makeCreature, makeItem, makeRoom } from '../world/roomFixtures.testutil.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { LiveCharacter } from '../world/liveCharacterRegistry.js'
@@ -76,6 +76,7 @@ function setup(options: HarnessOptions = {}) {
 function seedKill(
   ctx: ReturnType<typeof setup>,
   overrides: Partial<CreatureInstance> = {},
+  floorItems: ItemInstance[] = [],
 ): { dead: CreatureInstance; room: RoomNode } {
   const dead = makeCreature(CREATURE_ID, '고정몹', {
     hpmax: 10,
@@ -85,11 +86,16 @@ function seedKill(
     enemies: ['p1', 'p2'],
     ...overrides,
   })
-  const room = makeRoom({ roomId: ROOM_ID, creatures: [dead] })
+  const room = makeRoom({ roomId: ROOM_ID, creatures: [dead], items: floorItems })
   const ledger = ctx.ledgers.for(dead.instanceId)
   accumulateDamage(ledger, 'p1', 5)
   accumulateDamage(ledger, 'p2', 5)
   return { dead, room }
+}
+
+/** 방 바닥의 금화 드롭(`:gold` id) 목록 — 재진입 규칙 단언용. */
+function goldDropsIn(room: RoomNode): ItemInstance[] {
+  return room.items.filter((item) => item.instanceId.endsWith(':gold'))
 }
 
 function experienceOf(ctx: ReturnType<typeof setup>, id: string): number | undefined {
@@ -261,9 +267,36 @@ describe('assembleDeathSeams — fireCreatureDeath 재진입·준비 단계 예�
     expect(ctx.logger.error).not.toHaveBeenCalled()
   })
 
-  it('준비 단계(분배 계산)가 던지면 예외를 다시 던지되 방 제거·원장 폐기를 끝내고 아무도 적립하지 않는다', () => {
+  it('금화 가진 몬스터에 seam을 두 번 불러도 방 바닥 금화는 1개다(재진입 규칙)', () => {
     const ctx = setup()
-    const { dead, room } = seedKill(ctx)
+    const { dead, room } = seedKill(ctx, { gold: 500 })
+
+    ctx.seams.fireCreatureDeath(dead, room, 500)
+    ctx.seams.fireCreatureDeath(dead, room, 501)
+
+    expect(goldDropsIn(room)).toHaveLength(1)
+    expectRemovedAndDiscarded(ctx, dead, room)
+    expect(ctx.logger.error).not.toHaveBeenCalled()
+  })
+
+  it('첫 호출 뒤 금화를 방에서 빼고 seam을 다시 불러도 금화가 다시 생기지 않는다', () => {
+    const ctx = setup()
+    const { dead, room } = seedKill(ctx, { gold: 500 })
+
+    ctx.seams.fireCreatureDeath(dead, room, 500)
+    const goldIndex = room.items.findIndex((item) => item.instanceId.endsWith(':gold'))
+    expect(goldIndex).toBeGreaterThanOrEqual(0) // 양성 전제 — 1회차에 금화가 실제로 들어갔다.
+    room.items.splice(goldIndex, 1) // 줍기를 흉내 낸다(방 아이템 가변 carve-out).
+    ctx.seams.fireCreatureDeath(dead, room, 501)
+
+    expect(goldDropsIn(room)).toHaveLength(0)
+  })
+
+  it('준비 단계(분배 계산)가 던지면 예외를 다시 던지되 방 제거·원장 폐기를 끝내고 아무도 적립하지 않으며 드롭도 넣지 않는다', () => {
+    const ctx = setup()
+    const loot = makeItem('50:o9', '녹슨 검')
+    const floor = makeItem('50:o1', '돌멩이')
+    const { dead, room } = seedKill(ctx, { gold: 500, inventory: [loot] }, [floor])
     const boom = new Error('원장 손상')
     vi.spyOn(ctx.ledgers.for(dead.instanceId), 'get').mockImplementation(() => {
       throw boom
@@ -274,8 +307,32 @@ describe('assembleDeathSeams — fireCreatureDeath 재진입·준비 단계 예�
     expect(experienceOf(ctx, 'p1')).toBe(0)
     expect(experienceOf(ctx, 'p2')).toBe(0)
     expect(ctx.markCharacterDirty).not.toHaveBeenCalled()
+    // 보상과 드롭은 같은 분배 결과에서 나온다 — 분배 결과가 없으면 투입하지 않는다(spec §3.1 재진입 규칙).
+    expect(room.items).toEqual([floor])
     expectRemovedAndDiscarded(ctx, dead, room)
     // 삼키지 않은 예외는 상위(tick 래퍼)가 몬스터 단위로 기록한다 — 여기서 중복 로그를 남기지 않는다.
+    expect(ctx.logger.error).not.toHaveBeenCalled()
+  })
+
+  it('적립 준비(prepareCredits)가 던져도 분배 결과가 있으므로 드롭은 투입된다 — 오라클 die의 드롭은 경험치 루프와 독립(D4)', () => {
+    const ctx = setup()
+    const loot = makeItem('50:o9', '녹슨 검')
+    const floor = makeItem('50:o1', '돌멩이')
+    const { dead, room } = seedKill(ctx, { gold: 500, inventory: [loot] }, [floor])
+    const boom = new Error('레지스트리 조회 실패')
+    // 분배 계산은 원장만 읽는다 — 라이브 레지스트리 조회는 적립 준비 단계에서 처음 일어난다.
+    vi.spyOn(ctx.liveRegistry, 'get').mockImplementation(() => {
+      throw boom
+    })
+
+    expect(() => ctx.seams.fireCreatureDeath(dead, room, 500)).toThrow(boom)
+
+    expect(room.items).toHaveLength(3)
+    expect(room.items[0]).toBe(floor)
+    expect(room.items[1]).toBe(loot)
+    expect(room.items[2]).toMatchObject({ instanceId: `${CREATURE_ID}:gold`, name: '500냥' })
+    expect(ctx.markCharacterDirty).not.toHaveBeenCalled()
+    expectRemovedAndDiscarded(ctx, dead, room)
     expect(ctx.logger.error).not.toHaveBeenCalled()
   })
 })

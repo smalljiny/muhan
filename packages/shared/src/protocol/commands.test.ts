@@ -532,6 +532,79 @@ describe('clientCommandSchema (client→server 봉투)', () => {
     })
   })
 
+  // 줍기 명령 — combat:attack과 같은 "대상 + 서수" 패턴(targetOrdinalPayloadSchema spread)이다.
+  describe('item:get', () => {
+    it('target만 있으면 통과한다 (ordinal·id 생략)', () => {
+      const parsed = clientCommandSchema.safeParse({ type: 'item:get', target: '돈' })
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'item:get') {
+        expect(parsed.data.target).toBe('돈')
+        expect(parsed.data.ordinal).toBeUndefined()
+        expect(parsed.data.id).toBeUndefined()
+      }
+    })
+
+    it('target + ordinal + id가 있으면 통과한다', () => {
+      const parsed = clientCommandSchema.safeParse({
+        type: 'item:get',
+        target: '돈',
+        ordinal: 2,
+        id: 'g1',
+      })
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'item:get') {
+        expect(parsed.data.ordinal).toBe(2)
+        expect(parsed.data.id).toBe('g1')
+      }
+    })
+
+    it('target이 누락되면 거부한다 (대상 지목 필수)', () => {
+      expect(clientCommandSchema.safeParse({ type: 'item:get' }).success).toBe(false)
+    })
+
+    it('target이 빈 문자열이면 거부한다', () => {
+      expect(clientCommandSchema.safeParse({ type: 'item:get', target: '' }).success).toBe(false)
+      // 하한 경계값 — 1자는 통과한다.
+      expect(clientCommandSchema.safeParse({ type: 'item:get', target: '돈' }).success).toBe(true)
+    })
+
+    it('target이 상한(32)을 넘으면 거부한다', () => {
+      expect(
+        clientCommandSchema.safeParse({ type: 'item:get', target: 'ㄱ'.repeat(33) }).success,
+      ).toBe(false)
+      expect(
+        clientCommandSchema.safeParse({ type: 'item:get', target: 'ㄱ'.repeat(32) }).success,
+      ).toBe(true)
+    })
+
+    it('ordinal 0·음수·소수를 거부하고 1은 통과시킨다', () => {
+      expect(
+        clientCommandSchema.safeParse({ type: 'item:get', target: '돈', ordinal: 0 }).success,
+      ).toBe(false)
+      expect(
+        clientCommandSchema.safeParse({ type: 'item:get', target: '돈', ordinal: -1 }).success,
+      ).toBe(false)
+      expect(
+        clientCommandSchema.safeParse({ type: 'item:get', target: '돈', ordinal: 1.5 }).success,
+      ).toBe(false)
+      expect(
+        clientCommandSchema.safeParse({ type: 'item:get', target: '돈', ordinal: 1 }).success,
+      ).toBe(true)
+    })
+
+    it('id가 문자열이 아니면 거부한다', () => {
+      expect(clientCommandSchema.safeParse({ type: 'item:get', target: '돈', id: 1 }).success).toBe(
+        false,
+      )
+    })
+
+    it('알 수 없는 키를 거부한다 (strict)', () => {
+      expect(
+        clientCommandSchema.safeParse({ type: 'item:get', target: '돈', extra: true }).success,
+      ).toBe(false)
+    })
+  })
+
   it('event 전용 type(system:hello)을 거부한다', () => {
     expect(
       clientCommandSchema.safeParse({ type: 'system:hello', protocolVersion: 1 }).success,

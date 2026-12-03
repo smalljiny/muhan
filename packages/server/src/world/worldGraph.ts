@@ -10,6 +10,7 @@ type RawItem = {
   value: number
   flags?: string
   keys?: string[]
+  type?: number
   contains: RawItem[]
 }
 // embedded 몬스터는 T2.0 이후 완전한 creature 필드를 담는다(CreatureSource + rom_num·inventory 등).
@@ -70,6 +71,8 @@ function toItemInstance(raw: RawItem, roomId: number, path: string): ItemInstanc
     // 정규화한다 — 타입은 항상 string[] 계약을 유지한다(undefined 금지). 배열은 복사한다 —
     // 노드가 폐기될 raw 번들과 공유하지 않게(exit flags·random 복사 관례와 일치).
     keys: [...(raw.keys ?? [])],
+    // 원본 OBJ.type(G1). 값이 있을 때만 싣는다 — 없으면 키 자체를 두지 않아 기존 리터럴 단언을 보호한다.
+    ...(raw.type !== undefined ? { type: raw.type } : {}),
     contains: raw.contains.map((child, i) => toItemInstance(child, roomId, `${path}.${i}`)),
   }
 }

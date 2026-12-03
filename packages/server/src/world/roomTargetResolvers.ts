@@ -1,5 +1,5 @@
-import { matchTarget, type CreatureInstance, type RoomNode } from 'shared'
-import { F_ISSET, MINVIS, PDMINV, PDINVI } from './hexFlags.js'
+import { matchTarget, type CreatureInstance, type ItemInstance, type RoomNode } from 'shared'
+import { F_ISSET, MINVIS, OINVIS, PDMINV, PDINVI } from './hexFlags.js'
 
 /**
  * 방 스코프 대상 리졸버 — 오라클 `creature.c:29-60 find_crt`의 가시성 게이트를 얹어 방 안 몬스터·
@@ -96,6 +96,17 @@ export type RoomCreatureResolver = (
 ) => CreatureInstance | undefined
 
 /**
+ * 방 스코프 아이템 리졸버 — 질의·관찰자 flags·서수로 방 바닥 아이템을 고른다.
+ * `RoomCreatureResolver`와 대칭인 명시 계약이다.
+ */
+export type RoomItemResolver = (
+  room: RoomNode,
+  query: string,
+  observerFlags: string,
+  ordinal?: number,
+) => ItemInstance | undefined
+
+/**
  * `find_crt` 가시성 게이트 — 후보 자격이 있으면 true.
  *
  * ① DM 투명: `class >= CARETAKER`와 비트 10의 **결합(AND)**이다. 어느 한쪽만 참인 몬스터는 후보로 남는다
@@ -138,6 +149,23 @@ export const resolveRoomCreature: RoomCreatureResolver = (
     isCreatureTargetable(creature, observerFlags),
   )
   return matchTarget(targetable, query, ordinal)
+}
+
+/**
+ * 방 바닥 아이템을 이름(별칭 포함)·서수로 해석한다(`find_obj`, object.c:143-147). 관찰자가 PDINVI가
+ * 없으면 OINVIS 아이템을 **먼저** 제외한 배열을 `matchTarget`에 넘긴다(배열 순서 보존 = 서수 기준, D11).
+ *
+ * 순수 함수다 — `room`과 그 하위 배열·객체를 변형하지 않고 새 배열만 만든다. 반환값은 `room.items`의
+ * 원소 참조 그대로다(호출부가 `indexOf`로 제거할 수 있도록).
+ *
+ * @param observerFlags 관찰자 P-flag hex 스냅샷(호출부가 합성 — 크리처 리졸버와 같은 계약)
+ * @param ordinal 몇 번째 매치를 고를지(1-base, 오라클 `val`). 미달이면 `undefined`
+ */
+export const resolveRoomItem: RoomItemResolver = (room, query, observerFlags, ordinal = 1) => {
+  const candidates = F_ISSET(observerFlags, PDINVI)
+    ? room.items
+    : room.items.filter((item) => !F_ISSET(item.flags, OINVIS))
+  return matchTarget(candidates, query, ordinal)
 }
 
 /**

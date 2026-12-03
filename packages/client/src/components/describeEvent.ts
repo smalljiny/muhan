@@ -23,11 +23,20 @@
 // - 그 밖(타인이거나 selfCharacterId가 null): `<몬스터>이(가) <표적>을(를) 공격합니다.`
 // 조사는 `이(가)`·`을(를)`로 병기한다 — 클라이언트에 받침 판정 유틸이 없고 기존 요약도 조사를 다루지 않으므로,
 // 이름의 받침에 따라 조사를 고르지 않고 두 형태를 함께 적는다.
+//
+// item:gotGold(본인의 금화 줍기 성공)는 오라클 문구 두 문장을 공백 하나로 이어 한 줄로 쓴다.
+// - `당신은 <name>을(를) 줍습니다. 당신은 이제 <gold>냥을 갖고 있습니다.` — gold는 더한 뒤 소지금 스냅샷이다.
+// item:observed(같은 방 다른 플레이어의 줍기 관찰)는 한 문장으로 쓴다.
+// - `<actor.name>이(가) <itemName>을(를) 줍습니다.` — 본인은 item:gotGold로 받으므로 selfCharacterId로 가르지 않는다.
+// 두 이벤트 모두 조사를 combat:aggro 선례대로 `이(가)`·`을(를)`로 병기한다(근거는 위와 같다 — 받침 판정
+// 유틸이 없다). 방 바닥 목록은 고치지 않는다 — 뒤이어 오는 world:room 스냅샷이 금화를 빼낸다(D12).
 import type { ServerEvent } from 'shared/protocol'
 
 type CombatRoundEvent = Extract<ServerEvent, { type: 'combat:round' }>
 type CombatObservedEvent = Extract<ServerEvent, { type: 'combat:observed' }>
 type CombatAggroEvent = Extract<ServerEvent, { type: 'combat:aggro' }>
+type ItemGotGoldEvent = Extract<ServerEvent, { type: 'item:gotGold' }>
+type ItemObservedEvent = Extract<ServerEvent, { type: 'item:observed' }>
 
 export function describeEvent(event: ServerEvent, selfCharacterId: string | null = null): string {
   if (event.type === 'world:room') {
@@ -41,6 +50,12 @@ export function describeEvent(event: ServerEvent, selfCharacterId: string | null
   }
   if (event.type === 'combat:aggro') {
     return describeCombatAggro(event, selfCharacterId)
+  }
+  if (event.type === 'item:gotGold') {
+    return describeItemGotGold(event)
+  }
+  if (event.type === 'item:observed') {
+    return describeItemObserved(event)
   }
   return JSON.stringify(event)
 }
@@ -89,6 +104,14 @@ function describeCombatAggro(event: CombatAggroEvent, selfCharacterId: string | 
   const isSelf = selfCharacterId !== null && event.target.characterId === selfCharacterId
   const targetText = isSelf ? '당신을' : `${event.target.name}을(를)`
   return `${event.creature.name}이(가) ${targetText} 공격합니다.`
+}
+
+function describeItemGotGold(event: ItemGotGoldEvent): string {
+  return `당신은 ${event.name}을(를) 줍습니다. 당신은 이제 ${event.gold}냥을 갖고 있습니다.`
+}
+
+function describeItemObserved(event: ItemObservedEvent): string {
+  return `${event.actor.name}이(가) ${event.itemName}을(를) 줍습니다.`
 }
 
 // null 세그먼트(해당 사항 없음)를 빼고 ` · `로 잇는다.

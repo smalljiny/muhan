@@ -6,7 +6,7 @@
 
 무한의 모든 아이템은 `object` 구조체 하나(type 0~14)로 표현되며, 착용은 오라클의 `ready[20]` 슬롯 배열에 포인터를 꽂고 다층 게이트(직업·성별·성향·크기·레벨)를 통과하는 방식이다. 이 계층은 그 규칙(무엇을)을 오라클(`command3.c`·`object.c`·`magic1.c`·`mtype.h`) 충실로 이식하되, 구현 방식(어떻게)은 순수 함수 + seam으로 재설계한다.
 
-계층 경계는 **순수 로직 + 조회 인덱스 + seam**이다. object 인스턴스 생성·인벤토리 로딩·룸 배치·WS 명령 파싱·DB write-back·실 인벤 이동/객체 파괴는 연결 보류(§제약사항)로 두고, 이 계층은 입력을 받아 새 값(불변)이나 판별 outcome을 반환하는 순수 함수만 제공한다. characterSchema·objectSchema는 무변경이며 schemaVersion bump가 없다.
+계층 경계는 **순수 로직 + 조회 인덱스 + seam**이다. object 인스턴스 생성·인벤토리 로딩·룸 배치(처치 드롭의 룸 배치와 금화 줍기만 #196이 연결)·WS 명령 파싱·DB write-back·실 인벤 이동/객체 파괴는 연결 보류(§제약사항)로 두고, 이 계층은 입력을 받아 새 값(불변)이나 판별 outcome을 반환하는 순수 함수만 제공한다. characterSchema·objectSchema는 무변경이며 schemaVersion bump가 없다.
 
 ## 구조 / 스키마
 
@@ -104,10 +104,48 @@ flags(hex string) 위에서 `world/hexFlags.js`의 `F_ISSET`으로 비트를 판
 
 호출 지점은 세션 **최초 입장** 하나다(`ws/liveWorldWiring.ts` 진입 래퍼의 `place` → `ws/inventoryIntegrityLog.ts`). 최초 입장 판정은 래퍼가 전투상태 carry에 쓰는 것과 같은 기준(등록된 전투상태 없음)이고, 진단 대상은 라이브 레지스트리에 실제로 등록된 엔트리의 인벤토리다. 종류별로 경고 로그 1건 `{ characterId, count, items: [{ _id, objnum, slot }] }`을 남기고, `items`는 앞 20개까지만 싣는다(초과분은 `count`로만 드러난다). 목록이 비면 로그가 없다. grace 안 재접속은 전투상태가 유지되므로 반복하지 않고, 축출·종결 뒤의 새 진입은 다시 남긴다. 진단이나 로그가 실패하면 `{ err, step: 'inventoryIntegrity', characterId }` error 로그 1건을 남기고 진입을 계속한다. 조회 경로(`pairObjects`의 드롭, 2단 스캔의 탈락)의 동작은 바꾸지 않으며, `objectSchema`의 slot 범위 검증도 추가하지 않았다 — 저장된 문서가 범위를 벗어나 있으면 로드 자체가 실패해 진입이 막히기 때문이다.
 
+### 금화 줍기 (`items/get.ts`, `ws/handlers/get.ts`, #196)
+
+`item:get{target, ordinal?, id?}`가 방 바닥의 금화(MONEY, type 10)를 줍는다. 판정은 순수 게이트 `resolveGet`이 하고(상태를 바꾸지 않는다), 핸들러가 결과를 보고 상태 변경·전송을 한다. 오라클 `get`(`command2.c:694-810`)의 1개 줍기 분기를 따른다.
+
+**게이트 표** — 앞 게이트가 이긴다. 거부는 핸들러가 상태 변경·영속 마킹·성공 이벤트 없이 `error{code: rule_rejected, message, correlationId: id}`로 답한다.
+
+| 순서 | 판정 | outcome | 문구 |
+|------|------|---------|------|
+| 0 | `target` 빈 문자열 등 페이로드 스키마 위반 | 라우터 거부 `error{bad_payload, correlationId: id}`, 핸들러 미호출 | — |
+| 1 | 같은 서수의 `초인의 돌` 아이템 value가 1001이고 class < CARETAKER(10) | `stone` | 초인의 돌의 힘이 당신이 무언가를 줍는것을 방해합니다. |
+| 2 | 방에 MGUARD 몬스터(첫 번째)가 있고 class < CARETAKER | `guarded` | `<몬스터 이름>이(가) 당신이 어떤것을 줍는 것을 방해합니다.` (조사 선택 유틸이 없어 `이(가)` 병기) |
+| 3 | 관찰자 flags에 PBLIND | `blind` | 그런 건 보이지 않습니다. |
+| 4 | `resolveRoomItem` 실패, 또는 선택된 아이템이 OINVIS | `not-found` | 그런건 여기 없어요. |
+| 5 | ONOTAK 또는 OSCENE | `not-takeable` | 주을 수 있는 물건이 아닙니다. |
+| 6 | `type !== 10` 또는 type 없음 | `not-yet` (포트 전용) | 아직 주울 수 없는 물건입니다. |
+| 7 | `value`가 0 이상의 안전한 정수가 아니거나 `gold + value > Number.MAX_SAFE_INTEGER` | `overflow` (포트 전용) | 당신은 더이상 가질 수 없습니다. |
+| 8 | 통과 | `money{item}` | 성공 |
+
+- 4행: `resolveRoomItem`은 관찰자가 PDINVI일 때만 OINVIS 아이템을 후보(서수 슬롯)로 센다. 선택된 아이템이 OINVIS면 `resolveGet`이 거부하므로 투명 아이템은 누구도 주울 수 없다.
+- OHIDDN은 대상 해석이 검사하지 않아 숨은 아이템도 이름을 알면 주울 수 있다.
+- 서수 기준은 `room.items` 배열 순서다(#137 서수 divergence 상속).
+- 관찰자 flags는 핸들러가 `composeCharacterFlags`로 1회 합성해 돌·대상 해석·실명 판정에 같은 스냅샷을 쓴다.
+
+**성공 경로** — (1) `pickupMoney`로 `gold`를 가산하고(D14), (2) `room.items`에서 그 인스턴스를 참조 동일성으로 제거하고, (3) 새 `character`로 라이브 레지스트리에 재등록하고, (4) `markCharacterDirty`를 1회 부른다. 가산을 먼저 해서 던지더라도 방 아이템이 사라지지 않게 한다. 이어서 같은 방 다른 점유자에게 `item:observed` → `world:room`, 본인에게 `item:gotGold` → `world:room`을 보낸다(계약은 [transport-protocol.md](transport-protocol.md)).
+
+**결정**
+- **D1 줍기 범위** — MONEY만 수령한다. 일반 아이템은 `not-yet`으로 거부하고 방에 남긴다. 일반 아이템은 objnum 연결(방 아이템에 objnum 없음), objects insert 저장 경로, 인벤 이벤트가 필요해 후속(#222)이다.
+- **D2 type 출처** — 변환기가 원본 `type`을 방 아이템(중첩 `contains`·내장 몬스터 소지품 포함)에 실어 `ItemInstance.type?`로 복사한다. 이름이나 id 접미사(`:gold`)로 추정하지 않는다.
+- **D14 금화 가산** — 성공 경로의 가산은 기존 `pickupMoney`를 재사용해 금화 규칙을 한 곳에 둔다. `pickupMoney`는 음수·비정수만 막고 합산 범위를 검사하지 않으며 위반 시 던지므로, 7행 `overflow` 게이트(D12)가 상태 변경 전에 먼저 거른다.
+
+**알려진 차이 (known-divergence)**
+- **D5 무게·개수 게이트** — 적용하지 않는다. MONEY는 인벤에 들어가지 않고 템플릿 무게가 1이라 상한 근처에서만 차이가 난다. 소지 무게 산출은 일반 아이템 토픽에서 `canCarry`로 연결한다.
+- **D6 `모두` 줍기** — 지원하지 않는다. `모두`·`모든…`은 이름 질의로 처리돼 대개 `not-found`가 된다.
+- **D7 OPERMT·OTEMPP** — 주운 MONEY는 사라지므로 플래그 해제는 관측 불가다. 영구 아이템 재생성(`get_perm_obj`)은 하지 않는다. 방 바닥 영구 금화는 재부팅 때 `rooms.json`에서 복원된다.
+- **D8 PHIDDN 해제** — 생략한다. PHIDDN은 영속 경로가 없어 항상 0이다(#204).
+- **D9 방 바닥 비영속** — 방 바닥을 저장하지 않는다(`roomStateSchema`에 items 없음). 처치 드롭은 재부팅 시 사라지고, 저장 대상은 플레이어 `gold`뿐이다.
+- **D13 연결되는 MONEY 경로** — (1) 방 바닥 MONEY(`rooms.json` `items`), (2) 라이브 몬스터 인벤 드롭, (3) 몬스터 `gold`에서 만드는 금화 드롭 세 경로로 한정한다. 내장 몬스터의 초기 소지품(MONEY 포함)을 라이브 인스턴스로 바꾸는 경로는 없다(#222).
+
 ## 제약사항
 
 - **스키마 무변경**: characterSchema·objectSchema 무변경, schemaVersion bump 없음. 슬롯(`slot`)·`equipped`는 objectSchema 기존 필드를 사용하고, 인챈트·소각·착용상태 per-instance 영속 필드는 인스턴스화 토픽이 담당한다.
-- **연결 보류(Non-goal)** — #120이 일부를 해소했다. **연결됨**: 인벤토리 로딩(세션 진입 시 로드), 템플릿 인덱스 부팅 조립, 소지품 이름 해석, `progress:study`의 객체 파괴(write-behind 삭제). **여전히 보류**: object 인스턴스 생성·룸 배치, 착용/소비 WS 명령("입다"/"무장"/"마시다"/"벗다") 파싱·라우팅, 착용 outcome(equipped/burned/bounced)의 실 인벤 이동, 소비 shotscur 감소(effect 성공 결합), 탈착(remove) 시점 저주 enforcement, rand_enchant per-instance 적용·저장. 비-삭제 인벤 변경의 write-back 경로는 아직 없다.
+- **연결 보류(Non-goal)** — #120이 일부를 해소했다. **연결됨**: 인벤토리 로딩(세션 진입 시 로드), 템플릿 인덱스 부팅 조립, 소지품 이름 해석, `progress:study`의 객체 파괴(write-behind 삭제). **금화 한정 연결(#196)**: 처치 드롭의 룸 배치와 금화 줍기(`item:get`)는 연결됐다(§금화 줍기). **여전히 보류**: object 인스턴스 생성·일반 아이템 줍기·버리기(#222), 착용/소비 WS 명령("입다"/"무장"/"마시다"/"벗다") 파싱·라우팅, 착용 outcome(equipped/burned/bounced)의 실 인벤 이동, 소비 shotscur 감소(effect 성공 결합), 탈착(remove) 시점 저주 enforcement, rand_enchant per-instance 적용·저장. 비-삭제 인벤 변경의 write-back 경로는 아직 없다.
 - **재구현 금지 경계**: stats-core는 소비만(computeAc/computeThaco 재구현 금지), magic은 seam 호출만(spell effect 본체 재구현 금지 — magic #84 담당), enchant는 rng 주입(Math.random 직접 호출 금지).
 - **E6 보류 필드 → 명시 입력**: 결혼 상태·수치 성향·무기 숙련(proficiency[5])·ONEWEV 소유자 일치는 순수 함수의 명시 입력 인자로 받고, Character→입력 어댑터 연결은 보류한다.
 - **경제·은행 범위 밖**: 금화·상점·전당포·수리·소지한도는 [economy.md](economy.md), 은행 물품 보관은 [bank-items.md](bank-items.md)에서 이식(#87). 거래(trade 물물교환)는 보류.

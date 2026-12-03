@@ -56,7 +56,7 @@ WsClientSnapshot
 
 ### 서버 — 단일 변환을 두 생산자가 공유
 
-`world:room` 이벤트 발생 경로는 진입(`sessionFsm.enterCommand`)과 이동(`handlers/move.ts`) 둘뿐이다. 양쪽 모두 `{ type: 'world:room', ...projectRoomView(room, resolveCharacterName) }` 스프레드만 쓰고 필드를 손으로 열거하지 않는다 — 열거하면 두 경로의 페이로드가 조용히 분기한다. 통합 테스트가 같은 방에 대해 두 경로 산출이 동일함을 실물 점유자·아이템·몬스터로 단정한다.
+`world:room` 이벤트의 플레이어 조작 경로는 진입(`sessionFsm.enterCommand`)과 이동(`handlers/move.ts`)이다. 여기에 방 상태를 바꾸는 성공 경로(몬스터 사망 갱신, 금화 줍기 성공 — `handlers/get.ts`)가 같은 스프레드로 방 뷰를 다시 보낸다. 모든 경로가 `{ type: 'world:room', ...projectRoomView(room, resolveCharacterName) }` 스프레드만 쓰고 필드를 손으로 열거하지 않는다 — 열거하면 경로들의 페이로드가 조용히 분기한다. 통합 테스트가 같은 방에 대해 진입·이동 두 경로 산출이 동일함을 실물 점유자·아이템·몬스터로 단정한다.
 
 `resolveCharacterName: (characterId) => string | undefined`는 `createLiveWorldWiring`이 `liveRegistry.get(id)?.character.name`으로 **1회 생성**해 `liveWorldBinding`과 `moveDeps`에 같은 참조로 넘긴다(파일이 선언한 단일 공유 불변식). 레지스트리를 통째로 넘기지 않아 바인딩이 레지스트리 전체 인터페이스에 의존하지 않는다.
 
@@ -107,10 +107,10 @@ WsClientSnapshot
 
 ## 제약사항
 
-- **`occupants`는 스냅샷 + `world:presence` 델타다** — `world:room`은 진입·이동 성공과 몬스터 사망(방 점유자 전파)에서만 발생하지만, 다른 사람의 입·퇴장은 `world:presence`가 목록을 갱신하고 `notices`에 알림 문장을 남긴다. `notices`는 최근 20개 상한의 방 상태 필드이며 같은 방 스냅샷에서 유지된다. 몬스터·아이템은 여전히 델타가 없다. 알림은 관찰자와 무관한 이동자 플래그로만 억제된다(수신자별 가시성은 #129).
+- **`occupants`는 스냅샷 + `world:presence` 델타다** — `world:room`은 진입·이동 성공, 몬스터 사망(방 점유자 전파), 금화 줍기 성공에서 발생하지만, 다른 사람의 입·퇴장은 `world:presence`가 목록을 갱신하고 `notices`에 알림 문장을 남긴다. `notices`는 최근 20개 상한의 방 상태 필드이며 같은 방 스냅샷에서 유지된다. 몬스터·아이템은 여전히 델타가 없다. 알림은 관찰자와 무관한 이동자 플래그로만 억제된다(수신자별 가시성은 #129).
 - **`creatures`는 스냅샷이며 델타가 없다** — 몬스터 전투 tick은 연결됐다. 몬스터가 죽은 라운드에는 라운드 통지기가 그 방 점유자 전원에게 `world:room`을 보내며(사망 seam이 이미 몬스터를 뺀 상태), 플레이어 공격으로 몬스터가 죽으면 공격 핸들러가 공격자 외 점유자에게 `combat:observed`에 이어 `world:room`을 보낸다(공격자는 핸들러 반환으로 받는다, **#186**). 클라이언트는 `combat:round`·`combat:observed`로 방 목록을 고치지 않고 `world:room`으로 통째로 교체한다. 수신자별 가시성 필터는 적용되지 않는다(#129). 몬스터 실시간 이동도 방 뷰에 반영되지 않는다. `name`·`level`만 싣는다(hp·전투 스탯은 E12 **#61**).
 - **몬스터 표시 문구가 근사** — 오라클 방 표시는 몬스터를 `description`으로 출력하고 동명 개체를 `(xN)`으로 묶는다. 이 계층은 `name`을 쓴다 — `CreatureInstance`에 `description` 필드가 없어 월드 로더·타입 변경이 동반되기 때문이다. 오라클 이식이 아니라 근사다.
-- **`items`는 표시 전용** — 집기·버리기는 **#120**.
+- **`items`는 금화만 줍는다** — 금화(MONEY, type 10)는 `item:get`으로 주울 수 있고 일반 아이템은 표시 전용이다(일반 아이템 줍기·버리기는 **#222**, 인벤토리·장비 연결은 **#120**). 금화 줍기에 성공하면 `world:room`이 다시 온다. 줍는 사람은 핸들러 반환의 `item:gotGold` 뒤에, 같은 방의 다른 점유자는 `item:observed` 뒤에 `sendToRoom`으로 받는다. 클라이언트는 `creatures`와 같이 아이템도 델타로 고치지 않고 줍기로 바뀐 방을 `world:room`으로 통째로 교체한다. 계약은 [`transport-protocol.md`](transport-protocol.md), 판정 게이트는 [`items-equipment.md`](items-equipment.md) §금화 줍기가 기준이다.
 - **automap 없음** — 현재 방만 렌더한다. 좌표 합성은 서버는 그래프+방향 힌트만 기준으로 삼으므로 별도 파생이 필요하다.
 - **텍스트 명령 파서 없음** — 이동 입력은 출구 버튼뿐이다. 파서는 E12·E13도 요구하는 공통 관심사라 소비자가 셋일 때 한 번에 설계한다.
 - **방향 별칭 단축키 없음** — numpad·자모·대각선은 향후 사용자 커스텀 단축키 기능이 흡수한다.

@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import type { CreatureInstance, ItemInstance, RoomNode } from 'shared'
-import { distributeCreatureDeath } from './deathDistribution.js'
+import { distributeCreatureDeath, GOLD_DROP_FLAGS, GOLD_DROP_KEYS } from './deathDistribution.js'
+import { loadObjectTemplates } from '../items/objectTemplate.js'
+import { MONEY } from '../items/taxonomy.js'
 import { createDamageLedger, type DamageLedger } from './enmity.js'
 import { MTRADE } from '../world/hexFlags.js'
 
@@ -20,7 +22,7 @@ function flagsWith(...bits: number[]): string {
   const bytes = new Array<number>(8).fill(0)
   for (const bit of bits) {
     const idx = Math.floor(bit / 8)
-    bytes[idx] = (bytes[idx] ?? 0) | (1 << bit % 8)
+    bytes[idx] = (bytes[idx] ?? 0) | (1 << (bit % 8))
   }
   return bytes.map((b) => b.toString(16).padStart(2, '0')).join('')
 }
@@ -240,8 +242,9 @@ describe('distributeCreatureDeath', () => {
           name: '250냥',
           description: '',
           value: 250,
-          flags: '',
-          keys: [],
+          type: 10,
+          flags: '0800000000000000',
+          keys: ['동전', '돈', '금'],
           contains: [],
         },
       ])
@@ -264,11 +267,45 @@ describe('distributeCreatureDeath', () => {
           name: '100냥',
           description: '',
           value: 100,
-          flags: '',
-          keys: [],
+          type: 10,
+          flags: '0800000000000000',
+          keys: ['동전', '돈', '금'],
           contains: [],
         },
       ])
+    })
+  })
+
+  describe('골드 드롭 형태(템플릿 0 미러 — D3)', () => {
+    it('금화는 type 10(MONEY)·별칭 동전/돈/금·flags 0800000000000000을 갖는다', () => {
+      const dead = makeDead({ gold: 7, enemies: [] })
+      const [gold] = distributeCreatureDeath(dead, makeRoom(), createDamageLedger(), {}).drops
+      expect(gold?.type).toBe(10)
+      expect(gold?.keys).toEqual(['동전', '돈', '금'])
+      expect(gold?.flags).toBe('0800000000000000')
+    })
+
+    it('이름 N냥·value·id 파생 규칙은 그대로다', () => {
+      const dead = makeDead({ instanceId: 'orc-42', gold: 1234, enemies: [] })
+      const [gold] = distributeCreatureDeath(dead, makeRoom(), createDamageLedger(), {}).drops
+      expect(gold?.instanceId).toBe('orc-42:gold')
+      expect(gold?.name).toBe('1234냥')
+      expect(gold?.value).toBe(1234)
+    })
+
+    it('드롭마다 별칭 배열을 새로 복사한다(상수 공유로 인한 변형 전파 없음)', () => {
+      const a = distributeCreatureDeath(makeDead({ gold: 1 }), makeRoom(), createDamageLedger(), {})
+      const b = distributeCreatureDeath(makeDead({ gold: 2 }), makeRoom(), createDamageLedger(), {})
+      expect(a.drops[0]?.keys).not.toBe(b.drops[0]?.keys)
+      expect(a.drops[0]?.keys).not.toBe(GOLD_DROP_KEYS)
+    })
+
+    it('상수가 objects.json 템플릿 0의 type·keys·flags와 같다(교차 테스트)', () => {
+      const template = loadObjectTemplates().get(0)
+      expect(template).toBeDefined()
+      expect(template?.type).toBe(MONEY)
+      expect(template?.keys).toEqual(GOLD_DROP_KEYS)
+      expect(template?.flags).toBe(GOLD_DROP_FLAGS)
     })
   })
 
@@ -301,8 +338,9 @@ describe('distributeCreatureDeath', () => {
           name: '50냥',
           description: '',
           value: 50,
-          flags: '',
-          keys: [],
+          type: 10,
+          flags: '0800000000000000',
+          keys: ['동전', '돈', '금'],
           contains: [],
         },
       ])
@@ -323,8 +361,9 @@ describe('distributeCreatureDeath', () => {
           name: '30냥',
           description: '',
           value: 30,
-          flags: '',
-          keys: [],
+          type: 10,
+          flags: '0800000000000000',
+          keys: ['동전', '돈', '금'],
           contains: [],
         },
       ])
@@ -372,7 +411,13 @@ describe('distributeCreatureDeath', () => {
       // p1이 몬스터 A에 40, 다른 몬스터 B에 60을 준 상황을 attackerId 단일 키(=100)로 합산한 leaky ledger.
       // A만이면 trunc(1000*40/100)=400이어야 하나, 오염 ledger로 trunc(1000*100/100)=1000(캡)이 된다.
       // #99가 per-creature ledger를 라우팅하지 않으면 발생하는 결함을 계약으로 드러낸다.
-      const deadA = makeDead({ instanceId: 'mon-A', experience: 1000, hpmax: 100, alignment: 0, enemies: ['p1'] })
+      const deadA = makeDead({
+        instanceId: 'mon-A',
+        experience: 1000,
+        hpmax: 100,
+        alignment: 0,
+        enemies: ['p1'],
+      })
       const crossCreatureLedger = ledgerOf([['p1', 100]]) // 40(A) + 60(B) 오염
       const result = distributeCreatureDeath(deadA, makeRoom(), crossCreatureLedger, {})
       expect(result.awards).toEqual([{ playerId: 'p1', exp: 1000, alignmentDelta: 0 }])

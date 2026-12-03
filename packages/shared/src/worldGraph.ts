@@ -64,6 +64,16 @@ export type ItemInstance = {
    * 대상 매처가 타입 무관이라 #120이 그대로 재사용한다.
    */
   keys?: string[]
+  /**
+   * 원본 아이템 종류 코드(콘텐츠, 불변) — 원본 `OBJ.type`(port `templates.js` OBJ 오프셋 306).
+   * 소스 JSON(rooms.json `items[]`·중첩 `contains[]`)에 존재하며 인스턴스 생성 시점에 옮긴다.
+   * 금화 줍기 게이트가 `type === 10`(MONEY)으로 돈 아이템을 판별한다.
+   *
+   * **선택 필드**로 둔다(required 금지) — `keys?` 선례처럼 `ItemInstance` 인라인 리터럴을 다수
+   * 테스트 픽스처가 흩어서 구성하므로 required면 전 리터럴 컴파일이 깨진다. 원본에 값이 없으면
+   * 키 자체를 싣지 않는다(`undefined` 값 키 금지 — 기존 `toEqual` 리터럴 단언 보호).
+   */
+  type?: number
   contains: ItemInstance[]
 }
 

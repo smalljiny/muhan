@@ -197,6 +197,18 @@ function killableCreature(): CreatureInstance {
   })
 }
 
+/** 금화 드롭 처치 몬스터의 보유 금화 — 처치 뒤 방 바닥에 `${GOLD}냥`으로 떨어진다(#196). */
+const CREATURE_GOLD = 500
+/** 금화 드롭 instanceId — 사망 seam의 결정적 파생 id(`${dead.instanceId}:gold`). */
+const COIN_ID = `${CREATURE_ID}:gold`
+/** 금화 드롭 표시 이름 — 오라클 "%d냥". */
+const COIN_NAME = `${CREATURE_GOLD}냥`
+
+/** 금화를 가진 처치 몬스터 — 처치하면 방 바닥에 금화를 남긴다(#196 Story 10). */
+function goldCarrierCreature(): CreatureInstance {
+  return { ...killableCreature(), gold: CREATURE_GOLD }
+}
+
 /**
  * 로드(findById·hydrateInventory)와 flush(updateById)를 한 객체에 둔 fake character repo
  * (형제 스위트 미러). 인벤은 비어 있다 — 이 시나리오는 맨손 전투이고, 그 맨손 조건이 위 ②의 전제다.
@@ -632,5 +644,58 @@ describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
     expect(await s.reader.next()).toMatchObject({ type: 'combat:attacked', hit: true })
     const after = await s.reader.next()
     expect(after).toMatchObject({ type: 'character:stats', hpCurrent: CHAR_HP })
+  })
+
+  it('처치 금화를 item:get으로 주우면 item:gotGold → world:room이 오고, 관찰자는 item:observed → world:room을 받는다', async () => {
+    // plugin.ts의 `get: wiring.getDeps` 한 줄을 실 소켓으로 관통한다 — 줄이 사라지면 item:gotGold 대신
+    // error{unknown_type}이 온다(#196 Story 10).
+    const { h, url } = await startTracked(goldCarrierCreature())
+
+    // ── 1) 공격자 진입 → 관찰자 진입(공격자는 관찰자 entered 통지를 명시 소비). ──
+    const attackerClient = trackedClient(url)
+    const a = await enterWorld(attackerClient, CHAR)
+    await waitFor(() => h.room.occupants.has(CHAR))
+    const observerClient = trackedClient(url, OBSERVER_COOKIE)
+    const o = await enterWorld(observerClient, OBSERVER)
+    await waitFor(() => h.room.occupants.has(OBSERVER))
+    expect(await a.reader.next()).toMatchObject({ type: 'world:presence' })
+
+    // ── 2) 처치 — 사망 seam이 금화를 방 바닥에 넣고, 양쪽이 금화가 실린 world:room을 받는다. ──
+    attackerClient.send(JSON.stringify({ type: 'combat:attack', target: CREATURE_NAME }))
+    expect(await a.reader.next()).toMatchObject({ type: 'combat:attacked', died: true })
+    expect(await a.reader.next()).toMatchObject({ type: 'character:stats' })
+    const deathView = await a.reader.next()
+    expect(deathView.type === 'world:room' ? deathView.items : null).toContainEqual({
+      instanceId: COIN_ID,
+      name: COIN_NAME,
+    })
+    expect(await o.reader.next()).toMatchObject({ type: 'combat:observed', died: true })
+    expect(await o.reader.next()).toMatchObject({ type: 'world:room', roomId: ROOM_ARENA })
+
+    // ── 3) 줍기 — 등록된 핸들러의 결과가 온다(unknown_type 아님). ──
+    attackerClient.send(JSON.stringify({ type: 'item:get', target: '동전', id: 'g1' }))
+    const gotGold = await a.reader.next()
+    expect(gotGold).toEqual({
+      type: 'item:gotGold',
+      name: COIN_NAME,
+      amount: CREATURE_GOLD,
+      gold: seedCharacter().gold + CREATURE_GOLD,
+    })
+    const pickerView = await a.reader.next()
+    expect(pickerView).toMatchObject({ type: 'world:room', roomId: ROOM_ARENA })
+    expect(pickerView.type === 'world:room' ? pickerView.items : null).toEqual([])
+
+    // ── 4) 관찰자 — item:observed가 먼저, 이어서 금화가 빠진 world:room. ──
+    expect(await o.reader.next()).toEqual({
+      type: 'item:observed',
+      actor: { characterId: CHAR, name: CHAR_NAME },
+      itemName: COIN_NAME,
+    })
+    const observerView = await o.reader.next()
+    expect(observerView).toMatchObject({ type: 'world:room', roomId: ROOM_ARENA })
+    expect(observerView.type === 'world:room' ? observerView.items : null).toEqual([])
+
+    // 줍는 사람에게 item:observed가 새지 않는다.
+    await expect(a.reader.next(200)).rejects.toThrow()
   })
 })
