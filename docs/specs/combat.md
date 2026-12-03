@@ -26,7 +26,7 @@
 
 - **콘텐츠(충실히 이식)**: 공식, 수치, 라운드 박자, 게이트 의미.
 - **구현 방식(재설계)**: 연결 리스트 순회, 인라인 복제, 초 단위 폴링, 데이터 표현(hex flags→명명 필드,
-  floor 골드→아이템 드롭).
+  floor 골드→아이템 드롭; 드롭은 사망 seam이 `room.items`에 넣고 금화는 `item:get`으로 줍는다).
 
 전투가 참조하는 파생 스탯(플레이어 thaco/AC)은 [stats-core](stats-core.md)가 순수 함수로 확정한 값을
 **소비만** 한다(재구현 금지). 몬스터 operand, 활성 집합, 틱은 [creature-spawn](creature-spawn.md)이 확정한
@@ -290,7 +290,7 @@ health-pulse는 5초 주기 반복 writer라 write-behind의 field-ownership 위
 - **성향**: 기여자마다 `alignmentDelta = -trunc(alignment/5)`를 준다(delta만 반환한다. 라이브 사망 seam은 적용하지 않고, 누적과 ±1000 클램프는 #123을 기다린다).
 - **전리품**: MTRADE 몬스터는 인벤토리를 떨어뜨리지 않는다(creature.c:311). 그 외에는 `dead.inventory`를 그대로
   drops에 넣는다. **골드는 MTRADE와 관계없이 항상 떨어진다**(creature.c:325, 루프 밖이고 게이트 없음).
-  골드는 `ItemInstance(instanceId=\`${dead.instanceId}:gold\`, name=\`${gold}냥\`, value=gold)`로 만든다.
+  골드는 `ItemInstance(instanceId=\`${dead.instanceId}:gold\`, name=\`${gold}냥\`, value=gold, type=10, keys·flags는 템플릿 0 미러)`로 만든다.
   `RoomNode.items`의 실제 원소 타입이 `ObjectInstance`가 아니라 `ItemInstance`이므로, 이 표현을 쓰면 room
   필드를 새로 만들지 않아도 되고 roomState 스키마도 넓히지 않는다.
 - **exp/alignment 소스**: `CreatureInstance.experience`/`alignment` 선택 필드(`?? 0` 폴백). 인스턴스 생성
@@ -532,9 +532,14 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
     선공 등록과 표적 선정 dispatch는 #195가 연결했다.
 - `distributeCreatureDeath`의 **exp 실제 누적은 연결돼 있다**(`ws/assembleDeathSeams.ts`가 라이브
   레지스트리에 반영하며, 오프너 처치와 tick 처치가 같은 seam을 쓴다). `alignmentDelta`는 아직 적용하지 않는다. 현재 `alignment` 값 범위가 `[0,2]`(#123)라
-  델타를 더하면 학습 게이트가 쓰는 1|2 인코딩이 깨진다. ±1000 클램프도 #123을 기다린다. `drops`를
-  `room.items`에 push하는 일은 일부러 연결하지 않았다. 방 바닥 아이템을 주울 방법이 없어서(`objectOwnerSchema`에
-  room owner 없음) 넣으면 못 줍는 아이템만 쌓인다.
+  델타를 더하면 학습 게이트가 쓰는 1|2 인코딩이 깨진다. ±1000 클램프도 #123을 기다린다.
+- **`drops`는 사망 seam이 `room.items`에 넣는다(#196).** 적립 확정 뒤 `onCreatureDeath` 앞의 격리 단계
+  `placeDrops`가 `drops`를 `room.items` 끝에 순서대로 넣는다(MTRADE가 아니면 인벤토리, 이어서 gold > 0이면
+  금화 — 오라클 `die` 순서). 던져도 로그 1건을 남기고 몬스터 제거·원장 폐기는 계속된다. 투입은 `onCreatureDeath`와
+  같은 방 소속 검사(`room.creatures.includes(dead)`, 1회 평가) 아래라서, 같은 몬스터에 seam이 다시 불려도
+  드롭은 한 번만 들어간다. 분배 계산이 던져 결과가 없으면 투입하지 않는다. 금화는 줍기 명령(`item:get`)으로
+  주울 수 있다([items-equipment.md](items-equipment.md) §금화 줍기). 일반 아이템 드롭은 방에 보이지만 아직 주울 수
+  없다(#222). 처치 드롭은 방 바닥 비영속이라 재부팅 때 사라진다.
 - ~~**ledger per-creature 스코핑(BLOCKING)**~~ — **#121이 해결했다.** `DamageLedger` 타입은 그대로 두고
   연결 코드가 `creatureLedgers.ts`(`Map<instanceId, DamageLedger>`)로 라우팅한다. `distributeCreatureDeath`는
   전달받은 ledger를 "이 죽은 몬스터에 한정된 데미지"로 믿는다. 이 전제는 그대로이며, 이제 호출자가 실제로
@@ -617,7 +622,12 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
   실행되는 경로도 그대로 남는다.
 - **골드 드롭 표현**: 별도 room 필드 없이 골드를 `ItemInstance(value=금액)`로 만들어 `room.items[]`에
   떨어뜨린다(`RoomNode.items`의 실제 원소 타입은 `ObjectInstance`가 아니라 `ItemInstance`다). roomState
-  스키마는 넓히지 않는다.
+  스키마는 넓히지 않는다. 형태는 오라클 `load_obj(0)`의 템플릿 0(`동전`)을 미러한다 — type 10(MONEY),
+  keys `GOLD_DROP_KEYS`(`동전`·`돈`·`금`), flags `GOLD_DROP_FLAGS`(`0800000000000000`)는 `deathDistribution.ts`
+  상수이고 `data/world/objects.json` id 0과 교차 테스트로 맞춘다. 이름 `"%d냥"`, value=금액이다. id
+  `${dead.instanceId}:gold`는 몬스터 instanceId가 방별 단조 발급(사망·제거 후에도 재사용하지 않음)이라 프로세스
+  안에서 유일하다. 줍기 제거는 id가 아니라 참조 동일성으로 한다. 내장 몬스터의 초기 소지품을 라이브 인벤으로
+  연결하는 일은 아직 없다(#222).
 - **rng 순서 divergence(inert)**: 특수공격 게이트 순서(MBRETH→breath|drain→MPOISS→MDISEA→MBLNDR→
   MDISIT)는 오라클과 정확히 같다. 다만 `monsterDamage`(melee)는 오라클처럼 중간에 굴리지 않고, `??` 지연
   때문에 post-status 게이트 **뒤**에 굴린다. status 게이트가 melee 값과 무관하므로 동작에는 영향이 없다(behaviorally inert).
