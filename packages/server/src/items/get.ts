@@ -73,9 +73,20 @@ function checkPreconditions(input: GetInput, ordinal: number): GetOutcome | unde
   return undefined
 }
 
-/** 7행 — 가산 결과가 저장 계약(0 이상의 안전한 정수) 안에 머무는지. */
+/**
+ * 7행 — 가산 결과가 저장 계약(0 이상의 안전한 정수) 안에 머무는지. `pickupMoney`가 gold·value를
+ * 모두 0 이상 정수로 단언하므로 두 입력을 같은 기준으로 먼저 거른다.
+ */
+function isNonNegativeSafeInt(n: number): boolean {
+  return Number.isSafeInteger(n) && n >= 0
+}
+
 function isAddableAmount(gold: number, value: number): boolean {
-  return Number.isSafeInteger(value) && value >= 0 && gold + value <= Number.MAX_SAFE_INTEGER
+  return (
+    isNonNegativeSafeInt(gold) &&
+    isNonNegativeSafeInt(value) &&
+    gold + value <= Number.MAX_SAFE_INTEGER
+  )
 }
 
 /**

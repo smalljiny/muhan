@@ -314,6 +314,17 @@ describe('resolveGet — 7행 overflow(포트 전용)', () => {
       kind: 'overflow',
     })
   })
+
+  // pickupMoney가 gold도 0 이상 정수로 단언하므로 게이트가 같은 계약을 먼저 거른다(던지기 전에 거부).
+  it.each([
+    ['음수', -1],
+    ['소수', 1.5],
+    ['NaN', Number.NaN],
+  ])('gold가 %s면 overflow', (_label, gold) => {
+    const room = makeRoom({ items: [makeCoin('i-coin')] })
+
+    expect(resolveGet(baseInput(room, { gold }))).toEqual({ kind: 'overflow' })
+  })
 })
 
 describe('resolveGet — 게이트 순서(조건 중첩)', () => {
