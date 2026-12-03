@@ -1,8 +1,7 @@
-import type { EffectiveStatContext } from 'shared'
-import { findWieldedPair, projectEquipStats, type EquippedPair } from '../items/equipStats.js'
+import { findWieldedPair, type EquippedPair } from '../items/equipStats.js'
 import { pairObjects } from '../items/objectPairing.js'
 import type { LiveCharacter } from '../world/liveCharacterRegistry.js'
-import { F_ISSET, PPROTE } from '../world/hexFlags.js'
+import { buildStatContext, UNPERSISTED_PROFICIENCY } from './buildStatContext.js'
 import { toPlayerCombatState, type PlayerCombatState, type WeaponDamage } from './playerState.js'
 
 /**
@@ -41,15 +40,6 @@ import { toPlayerCombatState, type PlayerCombatState, type WeaponDamage } from '
  * 초인 다중공격은 연결된 순간부터 구조적으로 동작하지 않는다 — 값이 틀린 것이 아니라 입력이 없다.
  * `PUPDMG` 영속화가 붙기 전에는 이 모듈 출력으로 다중공격을 기대하면 안 된다(#121 스펙 D11).
  */
-
-/**
- * D2 divergence의 단일 출처 — 무기 숙련도 영속 필드가 없어 싣는 값이다.
- *
- * 두 자리(`weapon.proficiency`·`projectEquipStats`의 `weaponProficiency`)가 같은 divergence라
- * 상수 하나로 묶는다. 숙련도 영속화가 붙는 날 이 상수를 실값으로 바꾸면 두 자리가 함께 움직인다 —
- * 리터럴 0을 두 곳에 흩어 두면 한쪽만 고쳐 명중과 피해의 숙련 기준이 갈릴 수 있다.
- */
-const UNPERSISTED_PROFICIENCY = 0
 
 /**
  * 재조립 시 넘겨줄 가변 상태 — 전투 중 in-place로 갱신되는 3필드다.
@@ -104,21 +94,8 @@ export function assemblePlayerCombatState(
 ): PlayerCombatState {
   const { character } = live
   const paired = pairObjects(live.inventory)
-  const equipContribution = projectEquipStats(paired, UNPERSISTED_PROFICIENCY)
-
-  const effectiveContext: EffectiveStatContext = {
-    // spread를 **맨 앞**에 둔다 — 장비 기여가 나중에 능력치 필드로 넓어져도 아래 명시 필드를
-    // 조용히 덮어쓰지 못한다(명시가 항상 이긴다). 지금은 키가 겹치지 않아 순서가 무해하지만,
-    // 겹치는 날 사고가 나는 쪽 순서를 굳이 남겨 둘 이유가 없다.
-    ...equipContribution,
-    // 오라클 능력치 튜플 순서: strength0·dexterity1·constitution2·intelligence3·piety4.
-    // D1 — 능력치 수정자가 0개라 base가 곧 effective다.
-    effectiveStrength: character.stats[0],
-    effectiveDexterity: character.stats[1],
-    protection: F_ISSET(flags, PPROTE),
-    characterClass: character.class,
-    level: character.level,
-  }
+  // 장비 기여·능력치·PPROTE 조립은 소지 판정과 공유하는 buildStatContext가 단일 출처다.
+  const effectiveContext = buildStatContext(live, flags)
 
   const state = toPlayerCombatState(
     character,
