@@ -256,3 +256,48 @@ describe('describeEvent combat:aggro', () => {
     expect(spy.mock.calls.filter(([arg]) => arg === other)).toHaveLength(1)
   })
 })
+
+describe('describeEvent item events', () => {
+  const GOT_GOLD: ServerEvent = { type: 'item:gotGold', name: '37냥', amount: 37, gold: 537 }
+  const OBSERVED: ServerEvent = {
+    type: 'item:observed',
+    actor: { characterId: 'c2', name: '무한도사' },
+    itemName: '37냥',
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('renders item:gotGold as the pickup sentence followed by the new gold total', () => {
+    expect(describeEvent(GOT_GOLD)).toBe(
+      '당신은 37냥을(를) 줍습니다. 당신은 이제 537냥을 갖고 있습니다.',
+    )
+  })
+
+  it('renders item:observed as "<actor>이(가) <item>을(를) 줍습니다."', () => {
+    expect(describeEvent(OBSERVED)).toBe('무한도사이(가) 37냥을(를) 줍습니다.')
+  })
+
+  it('renders item:observed the same way even when the actor is self', () => {
+    expect(describeEvent(OBSERVED, 'c2')).toBe('무한도사이(가) 37냥을(를) 줍습니다.')
+  })
+
+  it('keeps both item summaries on a single line', () => {
+    expect(describeEvent(GOT_GOLD)).not.toMatch(/[\r\n]/)
+    expect(describeEvent(OBSERVED)).not.toMatch(/[\r\n]/)
+  })
+
+  it('does not serialize item events', () => {
+    const other: ServerEvent = { type: 'debug:echo:result', text: '퐁' }
+    const spy = vi.spyOn(JSON, 'stringify')
+
+    describeEvent(GOT_GOLD)
+    describeEvent(OBSERVED)
+    describeEvent(other)
+
+    expect(spy.mock.calls.filter(([arg]) => arg === GOT_GOLD || arg === OBSERVED)).toHaveLength(0)
+    // 양성 대조: spy가 실제로 호출을 잡고 있음을 같은 테스트에서 확인한다.
+    expect(spy.mock.calls.filter(([arg]) => arg === other)).toHaveLength(1)
+  })
+})
