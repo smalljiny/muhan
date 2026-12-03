@@ -50,6 +50,38 @@ describe('EventLog', () => {
   })
 })
 
+describe('EventLog inventory snapshots', () => {
+  it('does not render a row for an entry inventory snapshot', () => {
+    const events: ServerEvent[] = [
+      { type: 'debug:echo:result', text: '퐁' },
+      { type: 'inventory:snapshot', reason: 'entry', items: [] },
+      { type: 'session:entered', characterId: 'char-1' },
+    ]
+
+    render(<EventLog events={logged(events)} />)
+
+    const items = screen.getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(items[0]).toHaveTextContent('debug:echo:result')
+    expect(items[1]).toHaveTextContent('session:entered')
+  })
+
+  it('renders a list inventory snapshot row with the inventory sentence', () => {
+    const events: ServerEvent[] = [
+      {
+        type: 'inventory:snapshot',
+        reason: 'list',
+        items: [{ id: 'o1', name: '단검', equipped: false, slot: null }],
+      },
+    ]
+
+    render(<EventLog events={logged(events)} />)
+
+    const item = screen.getByRole('listitem')
+    expect(item.querySelector('code')?.textContent).toBe('소지품: 단검.')
+  })
+})
+
 describe('EventLog memoized rows', () => {
   let spy: MockInstance<typeof JSON.stringify>
 

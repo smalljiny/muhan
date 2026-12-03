@@ -7,6 +7,7 @@
 //   마운트되는 경우는 이 보장 밖이다(전 행을 한 번 다시 계산한다).
 // - 표시 문자열 규칙(world:room 요약 등)은 describeEvent를 따른다.
 // - selfCharacterId(기본 null)는 각 행의 describeEvent로 넘겨 combat:aggro 표적이 자신인지 가리는 데 쓴다.
+// - describeEvent가 null을 돌려준 이벤트(진입 소지품 스냅샷 등 상태 동기화 전용)는 행을 그리지 않는다.
 import { memo, useMemo } from 'react'
 import type { ServerEvent } from 'shared/protocol'
 
@@ -25,6 +26,7 @@ interface EventLogRowProps {
 
 const EventLogRow = memo(function EventLogRow({ event, selfCharacterId }: EventLogRowProps) {
   const text = useMemo(() => describeEvent(event, selfCharacterId), [event, selfCharacterId])
+  if (text === null) return null
   return (
     <li>
       <span>{event.type}</span> <code>{text}</code>

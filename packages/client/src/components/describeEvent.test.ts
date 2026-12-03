@@ -301,3 +301,72 @@ describe('describeEvent item events', () => {
     expect(spy.mock.calls.filter(([arg]) => arg === other)).toHaveLength(1)
   })
 })
+
+describe('describeEvent inventory events', () => {
+  type InventorySnapshot = Extract<ServerEvent, { type: 'inventory:snapshot' }>
+  type Item = InventorySnapshot['items'][number]
+
+  function item(name: string, overrides: Partial<Item> = {}): Item {
+    return { id: `obj-${name}`, name, equipped: false, slot: null, ...overrides }
+  }
+
+  function snapshot(reason: InventorySnapshot['reason'], items: Item[]): InventorySnapshot {
+    return { type: 'inventory:snapshot', reason, items }
+  }
+
+  it('lists carried items comma-separated with adjacent same names grouped as "<name> N개"', () => {
+    expect(describeEvent(snapshot('list', [item('A'), item('B'), item('B')]))).toBe(
+      '소지품: A, B 2개.',
+    )
+  })
+
+  it('groups only adjacent same names (non-adjacent duplicates stay separate)', () => {
+    expect(
+      describeEvent(snapshot('list', [item('A'), item('B'), item('A'), item('A'), item('A')])),
+    ).toBe('소지품: A, B, A 3개.')
+  })
+
+  it('excludes equipped items from the list', () => {
+    const event = snapshot('list', [
+      item('갑옷', { equipped: true, slot: 1 }),
+      item('단검'),
+      item('갑옷'),
+    ])
+    expect(describeEvent(event)).toBe('소지품: 단검, 갑옷.')
+  })
+
+  it('groups items across an equipped item that was excluded in between', () => {
+    const event = snapshot('list', [
+      item('단검'),
+      item('갑옷', { equipped: true, slot: 1 }),
+      item('단검'),
+    ])
+    expect(describeEvent(event)).toBe('소지품: 단검 2개.')
+  })
+
+  it('renders "소지품: 없음." when the inventory is empty', () => {
+    expect(describeEvent(snapshot('list', []))).toBe('소지품: 없음.')
+  })
+
+  it('renders "소지품: 없음." when every item is equipped', () => {
+    expect(describeEvent(snapshot('list', [item('갑옷', { equipped: true, slot: 1 })]))).toBe(
+      '소지품: 없음.',
+    )
+  })
+
+  it('returns null for an entry snapshot (state sync only, no log line)', () => {
+    expect(describeEvent(snapshot('entry', [item('A')]))).toBeNull()
+    expect(describeEvent(snapshot('entry', []))).toBeNull()
+  })
+
+  it('renders item:got as "당신은 <itemName>을(를) 줍습니다."', () => {
+    expect(describeEvent({ type: 'item:got', itemName: '단검' })).toBe(
+      '당신은 단검을(를) 줍습니다.',
+    )
+  })
+
+  it('renders inventory:added with the default raw JSON display', () => {
+    const event: ServerEvent = { type: 'inventory:added', item: item('단검') }
+    expect(describeEvent(event)).toBe(JSON.stringify(event))
+  })
+})
