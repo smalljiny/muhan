@@ -175,13 +175,20 @@ export function createGetHandler(deps: GetHandlerDeps): CommandHandler {
 
     // (5) 성공 — 가산(D14) → 방 바닥에서 그 인스턴스 제거 → 라이브 교체 → 영속 마킹. 가산을 먼저 해
     //     만약 던지더라도 방 아이템이 사라지지 않게 한다(D12 게이트가 이미 범위를 보장한다).
+    //     `register`는 던지지 않는 Map 대입이라 제거 뒤에 두어도 아이템만 사라지는 경로가 없다.
     const { item } = outcome
+    // 참조 동일성으로 위치를 찾는다. 게이트가 같은 틱에 room.items 원소를 돌려주므로 -1은 불변식 위반이며,
+    // 그대로 splice(-1, 1)하면 엉뚱한 마지막 아이템이 사라지므로 상태를 바꾸기 전에 막는다.
+    const index = room.items.indexOf(item)
+    if (index < 0) {
+      return makeErrorEvent('internal', '주울 아이템을 방에서 찾을 수 없습니다', command.id)
+    }
     const { goldAfter } = pickupMoney(live.character.gold, {
       objnum: 0,
       type: MONEY,
       value: item.value,
     })
-    room.items.splice(room.items.indexOf(item), 1)
+    room.items.splice(index, 1)
     const character: Character = { ...live.character, gold: goldAfter }
     deps.liveRegistry.register({ ...live, character })
     deps.markCharacterDirty(actor.characterId, character)

@@ -136,6 +136,18 @@ describe('createGetHandler — 금화 줍기 성공', () => {
     expect(room.items).not.toContain(second)
   })
 
+  it('instanceId가 같은 금화 둘 중 서수로 고른 참조만 제거한다(id가 아닌 참조 동일성)', () => {
+    const first = makeCoin('i-dup')
+    const second = makeCoin('i-dup')
+    const room = makeRoom({ items: [first, second] })
+    const { deps } = makeDeps({ character: makeChar(), room })
+
+    run(deps, { type: 'item:get', target: '동전', ordinal: 2 })
+
+    expect(room.items).toHaveLength(1)
+    expect(room.items[0]).toBe(first)
+  })
+
   it('라이브 gold가 value만큼 늘고 마킹 스냅샷 gold와 같으며 마킹은 정확히 1회다', () => {
     const room = makeRoom({ items: [makeCoin('i-coin')] })
     const { deps, registry, markCharacterDirty } = makeDeps({ character: makeChar(), room })

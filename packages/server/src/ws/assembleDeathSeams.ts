@@ -50,8 +50,7 @@ import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
  *     실행된다(#196 D4).
  *   - 격리해서 삼킨 예외는 `{ err, step, characterId?, creatureInstanceId, roomId }` 로그 1건을 남긴다(I5).
  *     `step`은 `register`·`markCharacterDirty`·`onCreatureDeathAwards`·`placeDrops`·`onCreatureDeath` 중
- *     하나이고,
- *     `characterId`는 기여자 단위 단계에만 싣는다. 로거 자체의 실패도 `safeLogError`가 삼킨다.
+ *     하나이고, `characterId`는 기여자 단위 단계에만 싣는다. 로거 자체의 실패도 `safeLogError`가 삼킨다.
  *
  * **준비 단계 예외는 삼키지 않는다.** `distributeCreatureDeath` 등이 던지면 `finally`가 방 제거·원장 폐기를
  * 끝낸 뒤 예외가 그대로 올라간다(I2 우선). 그 사망의 보상은 사라지고, tick 경로에서는 tick 래퍼가 몬스터
