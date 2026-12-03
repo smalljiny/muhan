@@ -348,6 +348,27 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     monsterDied: z.boolean(),
     youDied: z.boolean(),
   }),
+  // 금화 줍기 성공 통지 — item:get이 방 바닥의 금화를 주웠을 때 **본인에게만** 1회 발생시킨다(핸들러
+  // 반환). name은 주운 금화의 표시 이름, amount는 더한 금액, gold는 더한 뒤 소지금 스냅샷이다 —
+  // progress:trained의 "그 연산이 바꾼 필드를 싣는다" 원칙을 따른다(#196 D10). gold 하한은
+  // characterSchema.gold(z.int().min(0))를 미러한다.
+  // correlationId는 싣지 않는다 — 상태 이벤트라 거부만 error로 상관 키를 반향한다(spec §3.4).
+  z.strictObject({
+    type: z.literal('item:gotGold'),
+    name: z.string(),
+    amount: z.int().min(0),
+    gold: z.int().min(0),
+  }),
+  // 줍기 관찰자 통지 — 같은 방의 **본인을 뺀** 점유자 전원에게 1건씩 발생시킨다(sendToRoom 본인 제외).
+  // 본인은 item:gotGold로 받으므로 타입으로 본인/관찰을 나눈다(combat:observed 선례). actor는
+  // world:presence·world:room과 같은 occupantRefShape다. 방 목록 변화는 함께 오는 world:room이 알린다.
+  // correlationId는 싣지 않는다 — 다른 사람이 일으킨 상태 통지라 수신자의 요청과 짝지을 것이 없다.
+  // 행위자 이름이 해석되지 않으면 서버가 이 통지를 생략한다.
+  z.strictObject({
+    type: z.literal('item:observed'),
+    actor: z.strictObject(occupantRefShape),
+    itemName: z.string(),
+  }),
   // 스탯 스냅샷 통지 — 전투·회복으로 바뀐 자원과 성장 수치를 본인에게 발생시킨다. 델타가 아니라 스냅샷이라
   // 놓친 이벤트가 있어도 다음 통지에서 상태가 수렴한다(world:room 선례).
   // progress:trained 선례대로 correlationId를 싣지 않는다(상태 이벤트).

@@ -34,6 +34,7 @@ const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'progress:trained',
   'progress:studied',
   'combat:attacked',
+  'item:gotGold',
 ]
 
 const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
@@ -43,6 +44,7 @@ const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'combat:round',
   'combat:observed',
   'combat:aggro',
+  'item:observed',
   'system:hello',
   'system:reload',
   'debug:echo:result',

@@ -41,6 +41,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'progress:studied': true,
   // 본인 공격 성공 — 요청 소켓에만 돌아가는 본인 공격 결과(헤더 참조).
   'combat:attacked': true,
+  // 본인 금화 줍기 성공 — 요청 소켓에만 돌아가는 본인 조작 결과다(progress:trained 선례, #196 §3.4).
+  'item:gotGold': true,
   // 다른 플레이어가 일으키는 통지라 자신의 조작 결과가 아니다.
   'world:presence': false,
   'chat:said': false,
@@ -52,6 +54,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'combat:observed': false,
   // 몬스터 tick이 일으키는 선공 시작 통지다. 본인 조작 결과가 아니다.
   'combat:aggro': false,
+  // 다른 플레이어의 줍기 통지라 본인 조작 결과가 아니다(world:presence 선례). 함께 오는 world:room은 해제한다.
+  'item:observed': false,
   // 핸드셰이크 응답이다.
   'system:hello': false,
   // 재연결·재동기 지시 통지다.

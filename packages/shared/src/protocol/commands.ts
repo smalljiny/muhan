@@ -107,6 +107,17 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     ...targetOrdinalPayloadSchema.shape,
     id: z.string().optional(),
   }),
+  // 줍기 명령 — 방 바닥 아이템을 지목해 줍는다. 접근·가시성·소지 가능 여부와 금액 판정은 전부
+  // 서버(resolveGet)가 담당하고, 클라는 지목만 보낸다. 이번 범위는 금화(MONEY)만 수령한다(#196 D1).
+  // id는 상관 키(선택) — 성공 통지 item:gotGold는 상태 이벤트라 상관 키를 싣지 않고, 거부 시
+  // error 이벤트가 이 id를 correlationId로 반향한다(combat:attack 선례).
+  //
+  // combat:attack과 같은 "대상 + 서수" 패턴이라 같은 building block을 spread한다.
+  z.strictObject({
+    type: z.literal('item:get'),
+    ...targetOrdinalPayloadSchema.shape,
+    id: z.string().optional(),
+  }),
 ])
 
 export type ClientCommand = z.infer<typeof clientCommandSchema>
