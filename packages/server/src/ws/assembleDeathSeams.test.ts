@@ -19,15 +19,15 @@ import type { PlayerCombatState } from '../combat/playerState.js'
 import { createCombatRegistry } from '../combat/combatRegistry.js'
 import type { MoveActor } from '../world/tryMove.js'
 import { INDEFINITE_UNTIL } from '../combat/statusEffects.js'
-import { F_ISSET, F_SET, PBLIND, PDISEA, PPOISN } from '../world/hexFlags.js'
+import { F_ISSET, F_SET, MTRADE, PBLIND, PDISEA, PPOISN } from '../world/hexFlags.js'
 
 /**
  * 사망 seam 조립기 테스트.
  *
  * 이 조립기는 보상 산술을 담당하지 않는다 — 분배는 `distributeCreatureDeath`, 방 제거·리스폰
  * 타이머는 `onCreatureDeath`가 담당한다. 그래서 여기서 고정하는 것은 **연결 순서와 라이브 반영**이다:
- * 원장을 읽은 뒤에 버리는가, 기여자 경험치가 레지스트리에 실제로 남는가, 성향·전리품처럼 적용하지
- * 않기로 한 것이 새어 들어오지 않는가.
+ * 원장을 읽은 뒤에 버리는가, 기여자 경험치가 레지스트리에 실제로 남는가, 성향처럼 적용하지 않기로 한
+ * 것이 새어 들어오지 않는가, 드롭이 방 바닥에 오라클 순서로 한 번만 들어가는가(#196).
  *
  * 원장·레지스트리·몬스터 사망 deps는 mock이 아니라 실제 구현을 쓴다(관측만 spy로 얹는다) — mock으로
  * 갈아끼우면 "원장을 먼저 버려도 통과하는" 테스트가 되어 순서 회귀를 못 잡는다.
@@ -327,7 +327,7 @@ describe('assembleDeathSeams — fireCreatureDeath 경험치 수령자 관찰자
   })
 })
 
-describe('assembleDeathSeams — 적용하지 않는 결정(D7·D8)', () => {
+describe('assembleDeathSeams — 적용하지 않는 결정(D7)', () => {
   it('alignmentDelta를 적용하지 않는다 — 기여자 alignment가 사망 전후 동일하다(D7)', () => {
     const ctx = setup()
     place(ctx.liveRegistry, makeCharacter({ _id: 'char-1', alignment: 1 }))
@@ -343,19 +343,82 @@ describe('assembleDeathSeams — 적용하지 않는 결정(D7·D8)', () => {
     expect(ctx.liveRegistry.get('char-1')?.character.experience).toBeGreaterThan(0)
     expect(ctx.liveRegistry.get('char-1')?.character.alignment).toBe(1)
   })
+})
 
-  it('drops를 방에 넣지 않는다 — room.items가 사망 전후 동일하다(D8)', () => {
-    const ctx = setup()
-    place(ctx.liveRegistry, makeCharacter({ _id: 'char-1' }))
-    const loot = makeItem('50:o9', '녹슨 검')
-    const dead = makeDead({ enemies: ['char-1'], gold: 500, inventory: [loot] })
+describe('assembleDeathSeams — fireCreatureDeath 드롭 방 투입(D8 해제, #196)', () => {
+  /** 기여자 1명이 보상을 받을 만큼 피해를 준 몬스터와 바닥 아이템 1개가 있는 방을 만든다. */
+  function seedDropKill(ctx: ReturnType<typeof setup>, overrides: Partial<CreatureInstance> = {}) {
+    place(ctx.liveRegistry, makeCharacter({ _id: 'char-1', experience: 0 }))
+    const dead = makeDead({ enemies: ['char-1'], ...overrides })
     const floor = makeItem('50:o1', '돌멩이')
     const room = makeRoom({ roomId: 50, creatures: [dead], items: [floor] })
     accumulateDamage(ctx.ledgers.for(dead.instanceId), 'char-1', 10)
+    return { dead, floor, room }
+  }
+
+  it('바닥 아이템 뒤에 인벤 → 금화 순서로 넣는다(오라클 die 순서)', () => {
+    const ctx = setup()
+    const loot = makeItem('50:o9', '녹슨 검')
+    const { dead, floor, room } = seedDropKill(ctx, { gold: 500, inventory: [loot] })
+
+    ctx.seams.fireCreatureDeath(dead, room, 500)
+
+    expect(room.items).toHaveLength(3)
+    expect(room.items[0]).toBe(floor)
+    expect(room.items[1]).toBe(loot)
+    expect(room.items[2]).toMatchObject({ instanceId: '50:c0:gold', name: '500냥', value: 500 })
+    // 보상 경로가 투입과 함께 그대로 동작한다(양성 전제).
+    expect(ctx.liveRegistry.get('char-1')?.character.experience).toBe(100)
+    expect(ctx.logger.error).not.toHaveBeenCalled()
+  })
+
+  it('gold 0이고 인벤이 비면 room.items가 그대로다', () => {
+    const ctx = setup()
+    const { dead, floor, room } = seedDropKill(ctx, { gold: 0, inventory: [] })
 
     ctx.seams.fireCreatureDeath(dead, room, 500)
 
     expect(room.items).toEqual([floor])
+  })
+
+  it('MTRADE 몬스터는 인벤을 남기지 않고 금화만 넣는다', () => {
+    const ctx = setup()
+    const loot = makeItem('50:o9', '상품')
+    const { dead, floor, room } = seedDropKill(ctx, {
+      gold: 30,
+      inventory: [loot],
+      flags: F_SET('0'.repeat(16), MTRADE),
+    })
+
+    ctx.seams.fireCreatureDeath(dead, room, 500)
+
+    expect(room.items.map((item) => item.instanceId)).toEqual([floor.instanceId, '50:c0:gold'])
+  })
+
+  it('투입이 던져도 seam은 던지지 않고 몬스터 제거·원장 폐기를 끝내며 placeDrops 로그 1건을 남긴다', () => {
+    const ctx = setup()
+    const { dead, room } = seedDropKill(ctx, { gold: 500 })
+    // 동결 배열의 push는 TypeError를 던진다 — 투입 단계만 실패시킨다.
+    Object.freeze(room.items)
+
+    expect(() => ctx.seams.fireCreatureDeath(dead, room, 500)).not.toThrow()
+
+    expect(room.creatures.includes(dead)).toBe(false)
+    expect(ctx.ledgers.has(dead.instanceId)).toBe(false)
+    expect(ctx.logger.error).toHaveBeenCalledTimes(1)
+    expect(ctx.logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        step: 'placeDrops',
+        creatureInstanceId: '50:c0',
+        roomId: 50,
+      }),
+      expect.any(String),
+    )
+    // 삼킨 예외가 동결 배열 push의 TypeError다 — 다른 단계의 실패가 섞이지 않았다.
+    const logged: unknown = ctx.logger.error.mock.calls[0]?.[0]
+    const err: unknown =
+      typeof logged === 'object' && logged !== null && 'err' in logged ? logged.err : undefined
+    expect(err).toBeInstanceOf(TypeError)
   })
 })
 

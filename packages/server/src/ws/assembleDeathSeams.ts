@@ -3,7 +3,11 @@ import { composeCharacterFlags } from '../character/flags.js'
 import type { CombatRegistry } from '../combat/combatRegistry.js'
 import { forgetEnemy, type CreatureLedgers } from '../combat/creatureLedgers.js'
 import type { ResolveContext } from '../combat/resolveAttack.js'
-import { distributeCreatureDeath, type DeathAward } from '../combat/deathDistribution.js'
+import {
+  distributeCreatureDeath,
+  type DeathAward,
+  type DeathDistribution,
+} from '../combat/deathDistribution.js'
 import type { FirePlayerDeath } from '../combat/playerDeathSeam.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
 import { applyPlayerDeath, DEFAULT_REVIVE_ROOM } from '../progression/death.js'
@@ -20,14 +24,15 @@ import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
  *
  * 이 모듈은 보상 산술도 방 처리도 담당하지 않는다. `distributeCreatureDeath`(exp 분배·전리품 계산)와
  * `onCreatureDeath`(perm 리스폰 타이머·MSUMMO 소환·방 제거)가 각각 담당하고, 여기서는 **둘을 어떤
- * 순서로 잇고 결과를 라이브 레지스트리에 어떻게 반영하는지**만 정한다.
+ * 순서로 잇고 결과를 라이브 레지스트리와 방 바닥에 어떻게 반영하는지**만 정한다.
  *
  * ## 처리 순서가 load-bearing이다
  * `fireCreatureDeath`는 다음 순서를 지킨다:
  *   1. `ledgers.for(dead.instanceId)`로 이 몬스터 원장을 읽어 `distributeCreatureDeath`에 넘긴다.
  *   2. 기여자 경험치를 라이브 레지스트리에 적립하고, 관찰자가 있으면 수령자 목록을 알린다(D11).
- *   3. `onCreatureDeath`로 방에서 제거하고 리스폰 타이머를 리셋한다.
- *   4. `ledgers.discard(dead.instanceId)`로 원장을 버린다.
+ *   3. 분배 결과의 드롭(인벤 + 금화)을 `room.items` 끝에 넣는다(#196 — 아래 "drops를 방에 넣는다").
+ *   4. `onCreatureDeath`로 방에서 제거하고 리스폰 타이머를 리셋한다.
+ *   5. `ledgers.discard(dead.instanceId)`로 원장을 버린다.
  *
  * ## 준비·확정 분리와 단계 격리 — 어느 단계가 던져도 I1·I2·I3·I5가 성립한다
  * 위 순서를 바꾸지 않고 **격리로 끝까지 실행됨을 보장**해 다음 불변식을 지킨다:
@@ -39,18 +44,21 @@ import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
  *     (2') `onCreatureDeathAwards`를 격리해 부른다. 수령자 목록의 기준은 "적립 문서가 라이브 레지스트리에
  *     등록됐는가"다(#197 D3) — `register`가 던진 기여자는 빠지고(영속 마킹도 하지 않는다), `markCharacterDirty`만
  *     던진 기여자는 라이브 경험치가 실제로 올랐으므로 들어간다.
- *   - **정리**(`finally`): (3) `onCreatureDeath`를 격리해 부르고 (4) 원장을 폐기한다. `onCreatureDeath`는
- *     내부에서 방 제거를 `finally`로 보장하므로 타이머·소환이 던져도 몬스터는 방에서 빠진다.
+ *   - **정리**(`finally`): 방 소속(`room.creatures.includes(dead)`)을 1회 평가한 뒤, (3) 드롭 투입과
+ *     (4) `onCreatureDeath`를 각각 격리해 부르고 (5) 원장을 폐기한다. `onCreatureDeath`는 내부에서 방
+ *     제거를 `finally`로 보장하므로 타이머·소환이 던져도 몬스터는 방에서 빠진다. 투입이 던져도 (4)·(5)는
+ *     실행된다(#196 D4).
  *   - 격리해서 삼킨 예외는 `{ err, step, characterId?, creatureInstanceId, roomId }` 로그 1건을 남긴다(I5).
- *     `step`은 `register`·`markCharacterDirty`·`onCreatureDeathAwards`·`onCreatureDeath` 중 하나이고,
+ *     `step`은 `register`·`markCharacterDirty`·`onCreatureDeathAwards`·`placeDrops`·`onCreatureDeath` 중
+ *     하나이고,
  *     `characterId`는 기여자 단위 단계에만 싣는다. 로거 자체의 실패도 `safeLogError`가 삼킨다.
  *
  * **준비 단계 예외는 삼키지 않는다.** `distributeCreatureDeath` 등이 던지면 `finally`가 방 제거·원장 폐기를
  * 끝낸 뒤 예외가 그대로 올라간다(I2 우선). 그 사망의 보상은 사라지고, tick 경로에서는 tick 래퍼가 몬스터
  * 단위 로그를 남기며, 오프너 경로에서는 공격 핸들러 호출자로 올라간다. 이때 수령자 관찰자(D11)는 불리지
- * 않는다. 같은 몬스터로 seam이 다시 불려도(재진입) 원장이 이미 폐기돼 기여자가 없으므로 보상은 다시 나가지
- * 않고, 2회차 `for()`가 만든 빈 원장도 `finally`가 다시 지운다. 몬스터가 이미 방에 없으므로 (3)도 건너뛰어
- * perm 리셋·MSUMMO 소환이 다시 일어나지 않는다.
+ * 않는다. 분배 결과가 없으므로 드롭도 넣지 않는다. 같은 몬스터로 seam이 다시 불려도(재진입) 원장이 이미
+ * 폐기돼 기여자가 없으므로 보상은 다시 나가지 않고, 2회차 `for()`가 만든 빈 원장도 `finally`가 다시 지운다.
+ * 몬스터가 이미 방에 없으므로 (3)·(4)도 건너뛰어 드롭 재투입·perm 리셋·MSUMMO 소환이 다시 일어나지 않는다.
  *
  * ## 이 seam은 턴 도중에 레지스트리 엔트리를 교체한다
  * 경험치 적립은 새 `LiveCharacter`를 `liveRegistry.register`한다. 따라서 `initiateAttack`을 부른
@@ -84,10 +92,22 @@ import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
  * 인코딩을 읽는다. 값 범위가 다른 델타를 더하면 인코딩이 깨져 무관한 규칙이 조용히 오작동한다. 값 범위
  * 정정(#123)이 먼저이고, 그 뒤에 이 적립을 켠다.
  *
- * ## drops를 방에 넣지 않는다 (D8)
- * `DeathDistribution.drops`(인벤토리 + 골드)도 받기만 하고 `room.items`에 넣지 않는다. 지금 명령
- * 어휘에 방 바닥 아이템을 줍는 수단이 없어서, 넣으면 아무도 회수할 수 없는 아이템만 방마다 쌓인다.
- * 줍기 명령이 연결되는 시점에 이 지점에서 투입한다.
+ * ## drops를 방에 넣는다 (D8 해제, #196)
+ * **투입 규칙** — `DeathDistribution.drops`(MTRADE가 아니면 인벤토리, 이어서 gold > 0이면 금화)를 적립
+ * 확정 뒤, `onCreatureDeath` 앞에서 `room.items` 끝에 그 순서대로 넣는다. 오라클 `die`의 순서(보상 루프 →
+ * 인벤 이동 → 금화, creature.c)와 같다. 투입은 격리 단계(`placeDrops`)라 던져도 로그 1건을 남기고 몬스터
+ * 제거·원장 폐기가 계속된다. 드롭은 경험치 루프와 독립이므로 적립 준비(`prepareCredits`)가 던져도 분배
+ * 결과가 있으면 투입한다. `room.items`는 방 아이템 가변 carve-out(creatureTick scavenge와 같다)이라 제자리
+ * push가 의도다. 다른 점유자에게 보이는 일은 라운드 뒤 통지기의 `world:room`이 맡는다(D10).
+ *
+ * **재진입 규칙** — 투입은 `onCreatureDeath`와 같은 방 소속 검사(`finally`에서 1회 평가한
+ * `stillInRoom`) 아래에 둔다. 재호출 시 몬스터는 이미 방에서 빠져 있으므로 빈 원장으로 다시 계산된
+ * `drops`(같은 인벤, 같은 id의 금화)는 버린다 — 첫 투입 뒤 누가 금화를 주워 갔어도 다시 생기지 않는다.
+ * 준비 단계(분배 계산)가 던져 분배 결과가 없으면 투입하지 않는다(보상과 드롭은 같은 분배 결과에서 나온다).
+ *
+ * **금화 id 유일성** — 금화 id `${dead.instanceId}:gold`는 몬스터 instanceId가 방별 단조 발급
+ * (`world/spawn.ts` `createInstanceIdAllocator`, 사망·제거와 무관하게 재사용하지 않음)이라 프로세스 안에서
+ * 유일하다. 줍기 쪽 제거는 id가 아니라 참조 동일성으로 한다.
  *
  * ## firePlayerDeath는 상태만 바꾼다 (스펙 §3.5)
  * 몬스터 반격·시전으로 플레이어 HP가 1 미만이 되면 이 seam이 상태를 바꾼다. 몬스터 사망과 같이 준비·확정을
@@ -131,8 +151,8 @@ import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
  * `onRoomEntered`)은 방 활성화·리스폰 같은 월드 상태 훅이지 전송 경로가 아니다.
  *
  * ## 장비 낙하·전체 방송은 옮기지 않는다 (D3)
- * 오라클 `creature.c` die의 장비 낙하는 줍기 명령이 없어 회수할 수 없고(D8과 같은 이유), 사망 전체
- * 방송은 전역 채널이 없다(E7 #37). 둘 다 알려진 차이로 남긴다.
+ * 오라클 `creature.c` die의 플레이어 장비 낙하는 일반 아이템 줍기(#222) 범위이고, 사망 전체 방송은
+ * 전역 채널이 없다(E7 #37). 둘 다 알려진 차이로 남긴다.
  */
 
 /** 조립 오류를 기록하는 최소 logger seam(console 금지 — save/logger·EntryLogger 관례 미러). */
@@ -199,15 +219,12 @@ export function assembleDeathSeams(deps: DeathSeamDeps): DeathSeams {
         creatureInstanceId: dead.instanceId,
         roomId: room.roomId,
       }
+      // 분배 결과는 finally의 드롭 투입이 본다. 준비 단계가 던지면 undefined로 남아 투입하지 않는다.
+      let distribution: DeathDistribution | undefined
       try {
-        // 준비 — (1) 이 몬스터에 스코핑된 원장으로 보상을 계산하고 적립 문서를 미리 만든다.
-        //   deps 슬롯이 빈 인터페이스라 `{}`를 넘긴다. drops는 소비하지 않는다(D8 — 파일 상단 참조).
-        const distribution = distributeCreatureDeath(
-          dead,
-          room,
-          deps.ledgers.for(dead.instanceId),
-          {},
-        )
+        // 준비 — (1) 이 몬스터에 스코핑된 원장으로 보상·드롭을 계산하고 적립 문서를 미리 만든다.
+        //   deps 슬롯이 빈 인터페이스라 `{}`를 넘긴다.
+        distribution = distributeCreatureDeath(dead, room, deps.ledgers.for(dead.instanceId), {})
         const credits = prepareCredits(deps, distribution.awards)
 
         // 확정 — (2) 기여자 단위로 격리해 적립하고, (2') 적립을 마친 뒤 수령자 관찰자에 알린다
@@ -218,14 +235,26 @@ export function assembleDeathSeams(deps: DeathSeamDeps): DeathSeams {
           isolateStep(logError, site, 'onCreatureDeathAwards', () => observer(awardedPlayerIds))
         }
       } finally {
-        // (3) perm 리스폰 타이머 리셋 → MSUMMO 소환 → 방 creatures[] 제거. 제거는 onCreatureDeath
-        //     내부 finally가 보장하고, 여기서는 그 예외를 삼켜 (4)까지 가게 한다.
-        //     방에 이미 없으면(재진입) 건너뛴다 — 소환·perm 리셋은 사망 1회에 1번만 일어나야 한다.
-        isolateStep(logError, site, 'onCreatureDeath', () => {
-          if (room.creatures.includes(dead)) onCreatureDeath(dead, room, now, deps.creatureDeathDeps)
-        })
+        // 방 소속을 1회만 평가해 (3)·(4)에 같은 값을 쓴다 — 방에 이미 없으면(재진입) 둘 다 건너뛴다.
+        const stillInRoom = room.creatures.includes(dead)
 
-        // (4) 원장 폐기 — 반드시 (1) 이후다(파일 상단 "처리 순서가 load-bearing이다" 참조).
+        // (3) 드롭 투입 — 분배 결과가 있을 때만 room.items 끝에 순서대로 넣는다(파일 상단 "drops를 방에
+        //     넣는다" 참조). room.items는 방 아이템 가변 carve-out이라 제자리 push가 의도다.
+        const drops = distribution?.drops
+        if (stillInRoom && drops !== undefined) {
+          isolateStep(logError, site, 'placeDrops', () => room.items.push(...drops))
+        }
+
+        // (4) perm 리스폰 타이머 리셋 → MSUMMO 소환 → 방 creatures[] 제거. 제거는 onCreatureDeath
+        //     내부 finally가 보장하고, 여기서는 그 예외를 삼켜 (5)까지 가게 한다.
+        //     소환·perm 리셋은 사망 1회에 1번만 일어나야 하므로 방에 이미 없으면 건너뛴다.
+        if (stillInRoom) {
+          isolateStep(logError, site, 'onCreatureDeath', () =>
+            onCreatureDeath(dead, room, now, deps.creatureDeathDeps),
+          )
+        }
+
+        // (5) 원장 폐기 — 반드시 (1) 이후다(파일 상단 "처리 순서가 load-bearing이다" 참조).
         //     격리하지 않는다: `discard`는 Map.delete라 던지지 않는 대입이다(#197 스펙 §3.2의 분류).
         deps.ledgers.discard(dead.instanceId)
       }
@@ -240,7 +269,7 @@ export function assembleDeathSeams(deps: DeathSeamDeps): DeathSeams {
 /** seam별로 격리하는 단계 이름(I5 로그의 `step`) — 파일 상단 각 절의 격리 대상 목록과 같다. */
 interface DeathSteps {
   readonly fireCreatureDeath:
-    'register' | 'markCharacterDirty' | 'onCreatureDeathAwards' | 'onCreatureDeath'
+    'register' | 'markCharacterDirty' | 'onCreatureDeathAwards' | 'placeDrops' | 'onCreatureDeath'
   readonly firePlayerDeath: 'onRoomLeft' | 'onRoomEntered' | 'markCharacterDirty'
 }
 

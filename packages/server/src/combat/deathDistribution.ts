@@ -7,9 +7,9 @@ import { MONEY } from '../items/taxonomy.js'
  * deathDistribution.ts — 몬스터 사망 exp 분배·전리품 드롭 resolver(creature.c:274~341 MONSTER 분기 이식).
  *
  * 순수·반환 기반·무변형. 데미지비례 exp 분배·멤버십 게이트·그룹킬 보너스·전리품/골드 드롭을 계산해
- * `{ awards, drops }`로 **반환만** 한다 — dead·room·ledger·inventory를 변형하지 않는다. exp/alignment
- * 실 누적·클램프·drops의 room.items push·라이브 조립은 #99 담당이다(applyPlayerDeath·resolvePlayerDot의
- * 반환/불변 선례).
+ * `{ awards, drops }`로 **반환만** 한다 — dead·room·ledger·inventory를 변형하지 않는다. exp 적립·라이브
+ * 조립과 drops의 room.items 투입은 사망 seam(`ws/assembleDeathSeams.ts`)이 맡고, alignment 실 누적·
+ * 클램프는 #99 담당이다(applyPlayerDeath·resolvePlayerDot의 반환/불변 선례).
  *
  * ── 오라클 분배 루프(B 블록, creature.c:287~311) ─────────────────────────────
  * 기여자(적 리스트 멤버 && 데미지>0)마다:
@@ -62,7 +62,7 @@ import { MONEY } from '../items/taxonomy.js'
  *
  * ## 보류(Non-goal)
  *  - MPERMT 리스폰·MSUMMO 소환은 world/creatureDeath.ts onCreatureDeath 담당(중복 구현 금지).
- *  - exp/alignment 실 누적·±1000 클램프·drops의 room.items push·라이브 조립은 #99.
+ *  - alignment 실 누적·±1000 클램프는 #99. exp 적립·drops의 room.items 투입은 사망 seam이 맡는다.
  *  - ledger 타입의 defender 스코핑은 #99 — 위 "ledger 스코핑 전제" 참조. 이 resolver는 주어진
  *    ledger를 이 몬스터 데미지로 신뢰만 하며, 스코핑 라우팅은 `combat/creatureLedgers.ts`가 담당한다.
  */
@@ -81,7 +81,7 @@ export interface DeathAward {
 export interface DeathDistribution {
   /** 기여자별 exp/alignment 보상(enemies 순서). */
   readonly awards: DeathAward[]
-  /** 방 바닥에 떨어질 아이템(인벤토리 + 골드). room.items push는 #99. */
+  /** 방 바닥에 떨어질 아이템(인벤토리 + 골드). room.items 투입은 사망 seam이 한다(#196). */
   readonly drops: ItemInstance[]
 }
 
