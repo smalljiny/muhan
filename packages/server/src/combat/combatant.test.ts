@@ -29,6 +29,7 @@ function makePlayer(overrides: Partial<PlayerCombatState> = {}): PlayerCombatSta
     alignment: 1,
     weapon: { ndice: 2, sdice: 6, pdice: 3, adjustment: 2, proficiency: 60 },
     nextAttackAt: 0,
+    nextCastAt: 0,
     ...overrides,
   }
 }
@@ -75,7 +76,9 @@ describe('toCombatant', () => {
   })
 
   it('플레이어 hpCurrent/armor/thaco/dexterity/flags를 노출한다', () => {
-    const c = toCombatant(makePlayer({ hpCurrent: 42, armor: 8, thaco: 15, dexterity: 18, flags: '' }))
+    const c = toCombatant(
+      makePlayer({ hpCurrent: 42, armor: 8, thaco: 15, dexterity: 18, flags: '' }),
+    )
     expect(c.hpCurrent).toBe(42)
     expect(c.armor).toBe(8)
     expect(c.thaco).toBe(15)
@@ -84,7 +87,9 @@ describe('toCombatant', () => {
   })
 
   it('몬스터 hpcur를 hpCurrent로 매핑하고 armor/thaco/dexterity/flags를 노출한다', () => {
-    const c = toCombatant(makeCreature({ hpcur: 24, armor: 20, thaco: 18, dexterity: 12, flags: '0a' }))
+    const c = toCombatant(
+      makeCreature({ hpcur: 24, armor: 20, thaco: 18, dexterity: 12, flags: '0a' }),
+    )
     expect(c.hpCurrent).toBe(24)
     expect(c.armor).toBe(20)
     expect(c.thaco).toBe(18)

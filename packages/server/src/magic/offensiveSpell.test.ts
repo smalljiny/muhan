@@ -115,6 +115,7 @@ function makePlayerTarget(over: Partial<PlayerCombatState> = {}): PlayerCombatSt
     alignment: 0,
     weapon: null,
     nextAttackAt: 0,
+    nextCastAt: 0,
     ...over,
   }
 }
@@ -255,10 +256,7 @@ describe('offensiveSpell — T5.5 데미지 순서 + T5.4 저항', () => {
     const osp = makeOsp({ ndice: 2, sdice: 5, pdice: 7 }) // dice = 7 + rolls
     const { ctx, ledger, creatureDeaths } = makeCtx([3, 4], { gated: false })
 
-    const out = offensiveSpell(
-      { caster, casterId: 'mob-1', target: toCombatant(target), ctx },
-      osp,
-    )
+    const out = offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp)
 
     expect(out.dmg).toBe(14) // 7+3+4
     expect(out.died).toBe(false)
@@ -274,10 +272,7 @@ describe('offensiveSpell — T5.5 데미지 순서 + T5.4 저항', () => {
     const target = makeCreatureTarget({ hpcur: 30 })
     const { ctx } = makeCtx([1], { gated: true, room: roomWith(RFIRER) })
 
-    const out = offensiveSpell(
-      { caster, casterId: 'mob-1', target: toCombatant(target), ctx },
-      osp,
-    )
+    const out = offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp)
     // dice = 0 + (-5) + 1 = -4 → max(1)=1
     expect(out.dmg).toBe(1)
     expect(target.hpcur).toBe(29)
@@ -285,7 +280,12 @@ describe('offensiveSpell — T5.5 데미지 순서 + T5.4 저항', () => {
 
   it('마법저항(creature MRMAGI): dmg -= trunc(dmg*2*min(50,piety+int)/100), 25→50%', () => {
     const caster = makeCaster()
-    const target = makeCreatureTarget({ hpcur: 30, flags: F_SET(ZERO16, MRMAGI), piety: 15, intelligence: 10 })
+    const target = makeCreatureTarget({
+      hpcur: 30,
+      flags: F_SET(ZERO16, MRMAGI),
+      piety: 15,
+      intelligence: 10,
+    })
     const osp = makeOsp({ ndice: 2, sdice: 5, pdice: 7 })
     const { ctx, ledger } = makeCtx([3, 4], { gated: false })
 
@@ -298,7 +298,12 @@ describe('offensiveSpell — T5.5 데미지 순서 + T5.4 저항', () => {
 
   it('마법저항 완전무효(piety+int>=50, min(50) cap): dmg=0, hp 불변, ledger 0', () => {
     const caster = makeCaster()
-    const target = makeCreatureTarget({ hpcur: 30, flags: F_SET(ZERO16, MRMAGI), piety: 40, intelligence: 20 })
+    const target = makeCreatureTarget({
+      hpcur: 30,
+      flags: F_SET(ZERO16, MRMAGI),
+      piety: 40,
+      intelligence: 20,
+    })
     const osp = makeOsp({ ndice: 2, sdice: 5, pdice: 7 })
     const { ctx, ledger, creatureDeaths } = makeCtx([3, 4], { gated: false })
 
@@ -368,10 +373,7 @@ describe('offensiveSpell — T4.2 realm 성장 훅(magic1.c:1128)', () => {
     const osp = makeOsp({ realm: REALM.FIRE, ndice: 2, sdice: 5, pdice: 7 }) // dmg=14
     const { ctx } = makeCtx([3, 4], { gated: false })
 
-    const out = offensiveSpell(
-      { caster, casterId: 'mob-1', target: toCombatant(target), ctx },
-      osp,
-    )
+    const out = offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp)
     // m=min(30,14)=14 → trunc(14*100/30)=46, min(46,100)=46.
     expect(out.realmGrowth).toBe(46)
     // 회귀 가드: 데미지·hp·death는 성장 훅에 영향받지 않는다.
@@ -456,7 +458,12 @@ describe('registerOffensiveSpells — offensive 20종 연결', () => {
     const handler = dispatch.resolve(SPELL_NO.SHURTS) as OffensiveSpellHandler
     const target = makeCreatureTarget({ hpcur: 30 })
     const { ctx } = makeCtx([6], { gated: false })
-    const out = handler({ caster: makeCaster(), casterId: 'mob-1', target: toCombatant(target), ctx })
+    const out = handler({
+      caster: makeCaster(),
+      casterId: 'mob-1',
+      target: toCombatant(target),
+      ctx,
+    })
     expect(out.dmg).toBe(6)
     expect(target.hpcur).toBe(24)
   })
@@ -474,7 +481,13 @@ interface OffensiveCaseInput {
   gated: boolean
   caster: { class: number; realm: number[]; intBonus: number }
   osp: { realm: number; ndice: number; sdice: number; pdice: number; bonusType: number }
-  target: { kind: 'creature' | 'player'; hpcur: number; flags: string; piety: number; intelligence: number }
+  target: {
+    kind: 'creature' | 'player'
+    hpcur: number
+    flags: string
+    piety: number
+    intelligence: number
+  }
   roomFlags: number[]
   rolls: number[]
 }

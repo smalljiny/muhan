@@ -442,6 +442,7 @@ function makeDeadPlayer(overrides: Partial<PlayerCombatState> = {}): PlayerComba
     alignment: 1,
     weapon: null,
     nextAttackAt: 777,
+    nextCastAt: 0,
     ...overrides,
   }
 }

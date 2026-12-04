@@ -58,6 +58,7 @@ function makeDeadPlayer(): PlayerCombatState {
     alignment: 1,
     weapon: null,
     nextAttackAt: 0,
+    nextCastAt: 0,
   }
 }
 

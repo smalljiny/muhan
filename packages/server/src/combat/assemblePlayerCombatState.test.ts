@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { computeAc, computeThaco, type EffectiveStatContext, type ObjectInstance } from 'shared'
-import { assemblePlayerCombatState } from './assemblePlayerCombatState.js'
+import { assemblePlayerCombatState, toCarry } from './assemblePlayerCombatState.js'
 import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
 import { flagsHex, NO_FLAGS } from '../world/roomFixtures.testutil.js'
 import { PPROTE, PBLESS, F_ISSET } from '../world/hexFlags.js'
@@ -238,18 +238,34 @@ describe('assemblePlayerCombatState', () => {
       expect(state.nextAttackAt).toBe(0)
     })
 
-    it('carry를 주면 hpCurrent·mpCurrent·nextAttackAt 3개만 덮어쓴다', () => {
+    it('carry 미지정이면 재시전 대기시간 nextCastAt은 0이다', () => {
+      const state = assemblePlayerCombatState(makeLive([]), NO_FLAGS)
+      expect(state.nextCastAt).toBe(0)
+    })
+
+    it('carry가 있으면 등록 상태의 nextCastAt을 이어받는다 — toCarry가 함께 싣는다', () => {
+      const live = makeLive([])
+      const registered = { ...assemblePlayerCombatState(live, NO_FLAGS), nextCastAt: 2468 }
+
+      const state = assemblePlayerCombatState(live, NO_FLAGS, toCarry(registered))
+
+      expect(state.nextCastAt).toBe(2468)
+    })
+
+    it('carry를 주면 hpCurrent·mpCurrent·nextAttackAt·nextCastAt만 덮어쓴다', () => {
       const live = makeLive([wieldedWeapon(), wornArmor()])
       const baseline = assemblePlayerCombatState(live, NO_FLAGS)
       const state = assemblePlayerCombatState(live, NO_FLAGS, {
         hpCurrent: 7,
         mpCurrent: 3,
         nextAttackAt: 1234,
+        nextCastAt: 5678,
       })
 
       expect(state.hpCurrent).toBe(7)
       expect(state.mpCurrent).toBe(3)
       expect(state.nextAttackAt).toBe(1234)
+      expect(state.nextCastAt).toBe(5678)
 
       // 나머지는 재조립 값을 유지한다.
       expect(state.level).toBe(baseline.level)
@@ -261,7 +277,7 @@ describe('assemblePlayerCombatState', () => {
     })
 
     it('입력을 변형하지 않는다 — live·inventory·carry가 조립 전후로 같다', () => {
-      const carry = { hpCurrent: 7, mpCurrent: 3, nextAttackAt: 1234 }
+      const carry = { hpCurrent: 7, mpCurrent: 3, nextAttackAt: 1234, nextCastAt: 5678 }
       const live = makeLive([wieldedWeapon(), wornArmor()])
       // 조립 전 깊은 사본 — 조립기가 인벤 배열이나 그 원소를 건드리면 아래 대조가 깨진다.
       const liveBefore = structuredClone(live)

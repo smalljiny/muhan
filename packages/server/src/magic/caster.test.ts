@@ -61,6 +61,7 @@ function makePlayerState(overrides: Partial<PlayerCombatState> = {}): PlayerComb
     alignment: 1,
     weapon: null,
     nextAttackAt: 0,
+    nextCastAt: 0,
     ...overrides,
   }
 }

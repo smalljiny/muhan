@@ -34,6 +34,7 @@ export function makePlayer(overrides: Partial<PlayerCombatState> = {}): PlayerCo
     alignment: 1,
     weapon: { ndice: 1, sdice: 6, pdice: 0, adjustment: 0, proficiency: 0 },
     nextAttackAt: 0,
+    nextCastAt: 0,
     ...overrides,
   }
 }
