@@ -23,6 +23,7 @@ import { toCombatant } from '../../combat/combatant.js'
 import { initiateAttack } from '../../combat/initiateAttack.js'
 import type { DeathSeams } from '../assembleDeathSeams.js'
 import type { TickAwardCollector } from '../tickAwardCollector.js'
+import { PLAYER_TARGET_REJECT } from '../../combat/pvp.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { notifyContributors } from '../notifyContributors.js'
 import { makeErrorEvent } from '../serverEvent.js'
@@ -89,7 +90,7 @@ const REJECT_MESSAGES: Record<'cooldown' | 'player-target' | 'not-found', string
   // (프레임 유실인지 규칙 거부인지 알 수 없다). 그래서 문구를 새로 짓고 error 이벤트로 답한다.
   cooldown: '아직 공격할 준비가 되지 않았습니다',
   // PvP 범위 밖(D5) — 사람이 지목되면 `checkPvpGate`에 닿기 전에 여기서 끊는다.
-  'player-target': '아직 사람은 공격할 수 없습니다',
+  'player-target': PLAYER_TARGET_REJECT,
   // 몬스터·플레이어 2단 탐색이 모두 빈손일 때(오라클 command5.c:71,76 순서).
   'not-found': '그런 것이 여기에 없습니다',
 }
