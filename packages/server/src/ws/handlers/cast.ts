@@ -1,0 +1,205 @@
+import {
+  spellByNo,
+  type ClientCommand,
+  type CreatureInstance,
+  type OspellEntry,
+  type RoomNode,
+  type ServerEvent,
+} from 'shared'
+import type { CommandHandler } from '../router.js'
+import type { ActorContext } from '../actorContext.js'
+import { projectRoomView } from '../../world/roomView.js'
+import { composeCharacterFlags } from '../../character/flags.js'
+import { assemblePlayerCombatState, toCarry } from '../../combat/assemblePlayerCombatState.js'
+import { applyVitals } from '../../combat/applyVitals.js'
+import { toCombatant } from '../../combat/combatant.js'
+import type { PlayerCombatState } from '../../combat/playerState.js'
+import { toCaster } from '../../magic/caster.js'
+import { castOffensiveAt, castOffensiveSelf } from '../../magic/castOffensive.js'
+import { spellCooldownSeconds } from '../../magic/castCooldown.js'
+import { applyRealmGrowth } from '../../magic/realmGrowth.js'
+import { checkCastGates, resolveCastTarget } from '../castGates.js'
+import { characterStatsEvent } from '../characterStatsEvent.js'
+import { notifyContributors } from '../notifyContributors.js'
+import { refreshCombatState } from '../refreshCombatState.js'
+import { makeErrorEvent } from '../serverEvent.js'
+import type { AttackHandlerDeps } from './attack.js'
+import { broadcastToObservers } from '../observerBroadcast.js'
+import { withOpenerAwards } from '../withOpenerAwards.js'
+import { buildMagicCastEvent, buildMagicObservedEvent, type CastExecution } from './castEvents.js'
+
+/**
+ * cast 핸들러 의존성 seam — attack 핸들러와 **같은 seam 집합**이다(스펙 §3.3 조립: `castWiring`이
+ * `attackDeps`의 사망 seam·원장·오프너 수집기·전투 레지스트리·방 송신기·리졸버를 그대로 재사용한다).
+ * 별칭으로 두어 두 핸들러의 seam 계약이 갈라지지 않게 한다. 각 seam의 불변식(같은 인스턴스 공유·
+ * 던지지 않는 송신기 등)은 `AttackHandlerDeps` JSDoc이 단일 출처다.
+ */
+export type CastHandlerDeps = AttackHandlerDeps
+
+/** 몬스터 대상 실행 — 오프너 범위 수집기를 이 호출에만 켜고 수령자 id를 `end()` 전에 복사한다. */
+function castAtCreature(
+  deps: CastHandlerDeps,
+  state: PlayerCombatState,
+  casterId: string,
+  creature: CreatureInstance,
+  cast: { readonly spellNo: number; readonly osp: OspellEntry },
+  scene: { readonly room: RoomNode; readonly now: number },
+): CastExecution {
+  // 원장은 이 몬스터 전용이어야 한다(creatureLedgers.ts 헤더). 수집기는 이 호출에만 켠다.
+  const { value: result, awardedIds } = withOpenerAwards(deps, () =>
+    castOffensiveAt(toCaster(state), casterId, toCombatant(creature), cast.spellNo, cast.osp, {
+      rng: deps.rng,
+      room: scene.room,
+      now: scene.now,
+      fireCreatureDeath: deps.fireCreatureDeath,
+      firePlayerDeath: deps.firePlayerDeath,
+      ledger: deps.ledgers.for(creature.instanceId),
+      gated: true,
+    }),
+  )
+  // 기여자 통지 — 처치 시 사망 seam이 등록한 최신 문서로 시전자 외 수령자에게 1회씩(시전자는 응답으로 받는다).
+  notifyContributors(deps, awardedIds, casterId)
+  return { kind: 'creature', creature, result }
+}
+
+/**
+ * `progress:cast{spell, target?, ordinal?, id?}` 명령 핸들러 팩토리(스펙 §3.3).
+ *
+ * 단계: 사전 게이트 ①~⑧ → 대상 해석 → 전투상태 등록 → 실행(몬스터·자기) → 관찰자·기여자 통지 → 반영 → 응답.
+ * 게임 규칙(마나 소비·spell_fail·피해·도술사 차단·적대 등록·사망)은 `magic/castOffensive`가, 게이트·대상
+ * 해석은 `ws/castGates`(부작용 없음)가 담당한다. 핸들러는 라이브 상태 조회·결과 사상·되쓰기만 한다.
+ *
+ * ## 시각·플래그는 1회만 읽는다
+ * `now()`를 1회 읽어 게이트 ⑤·실행·`nextCastAt` 계산·재조립에 같은 값을 쓴다. 단위는 attack 핸들러의 `now`
+ * seam과 같은 절대 틱(1Hz = 초)이라 `spellCooldownSeconds`(초)를 그대로 더한다. 게이트·대상 단계의
+ * P-flag는 `composeCharacterFlags`로 1회 합성한다. 반영 단계의 `refreshCombatState`는 스펙 §3.3 4단계대로
+ * 같은 `now`로 다시 합성한다(영역 성장이 바뀐 문서로 전투상태를 재조립하는 단계다).
+ *
+ * ## 게이트·대상을 통과한 뒤에만 전투상태를 등록한다
+ * ⑧용 시전자는 `assemblePlayerCombatState`로 **순수 조립**한 상태에서 만든다(등록 상태가 있으면 hp·mp·
+ * 대기시간을 carry로 이어받는다). 거부 갈래는 레지스트리·문서·몬스터를 건드리지 않는다(G2).
+ *
+ * ## ★ 실행 뒤 라이브 엔트리를 다시 읽는다
+ * 몬스터를 처치하면 사망 seam이 경험치를 올린 새 엔트리를 등록한다 — 시작 시점 `live`로 되쓰면 그
+ * 경험치가 조용히 사라진다(attack.ts 헤더와 같은 불변식). 되쓰기 직전에 재조회한다.
+ *
+ * ## 반영 순서 (스펙 §3.3)
+ * 재조회 → `applyVitals`(HP·MP) → (hit) `applyRealmGrowth` → (hit·self) 등록 상태 `nextCastAt = now +
+ * spellCooldownSeconds(class)` → `liveRegistry.register` → `refreshCombatState`(`toCarry`가 `nextCastAt`을
+ * 이어받는다) → `markCharacterDirty` 1회. `failed`·`mage-only`는 대기시간을 걸지 않는다(D6).
+ *
+ * 반환:
+ *   - 성공 → `[magic:cast, character:stats]`, 처치면 `world:room`을 세 번째로 덧붙인다. correlationId 없음.
+ *   - 관찰자(시전자 제외)는 `hit`·`self`에서만 `magic:observed`(처치면 뒤이어 `world:room`)를 받는다.
+ *   - 게이트·대상 거부 → `error{rule_rejected}`(id 반향). 라이브 미등록·방 미해석·재조회 실패 → `error{internal}`.
+ *   - 재조회 실패 갈래는 실행 결과(MP 소비·피해·처치)가 이미 반영된 부분 반영 상태로 internal을 돌려준다(attack 선례).
+ */
+export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
+  return (
+    command: ClientCommand,
+    actor: ActorContext,
+  ): ServerEvent | readonly ServerEvent[] | undefined => {
+    // 라우터는 progress:cast에만 이 핸들러를 연결한다 — 형제 핸들러와 같은 방어선.
+    if (command.type !== 'progress:cast') return undefined
+    const casterId = actor.characterId
+
+    const now = deps.now()
+    const live = deps.liveRegistry.get(casterId)
+    if (live === undefined) {
+      return makeErrorEvent('internal', '캐릭터 라이브 상태를 찾을 수 없습니다', command.id)
+    }
+    const flags = composeCharacterFlags(live.character, now)
+    const room = deps.resolveRoom(casterId)
+    if (room === undefined) {
+      return makeErrorEvent('internal', '현재 방을 찾을 수 없습니다', command.id)
+    }
+
+    // 전투상태 순수 조립 — 진행 중 전투의 hp·mp·대기시간은 등록 상태에서 이어받는다. 등록은 게이트 뒤다.
+    const registered = deps.combatRegistry.get(casterId)
+    const state = assemblePlayerCombatState(
+      live,
+      flags,
+      registered === undefined ? undefined : toCarry(registered),
+    )
+
+    // 사전 게이트 ①~⑧(부작용 없음).
+    const gate = checkCastGates({
+      flags,
+      spellQuery: command.spell,
+      room,
+      now,
+      nextCastAt: state.nextCastAt,
+      caster: toCaster(state),
+    })
+    if (!gate.ok) return makeErrorEvent('rule_rejected', gate.message, command.id)
+    const spellName = spellByNo(gate.spellNo)?.koreanName
+    if (spellName === undefined) {
+      return makeErrorEvent('internal', '주문 카탈로그 항목을 찾을 수 없습니다', command.id)
+    }
+
+    // 대상 해석(부작용 없음) — 몬스터 먼저, 다음 플레이어(자기 자신 제외·사람 거부·MUNKIL).
+    const target = resolveCastTarget(deps, room, casterId, flags, command.target, command.ordinal)
+    if (target.kind === 'rejected') {
+      return makeErrorEvent('rule_rejected', target.message, command.id)
+    }
+
+    // 게이트·대상을 모두 통과했다 — 이제 등록한다(실행이 이 객체를 in-place로 갱신한다).
+    deps.combatRegistry.register(state)
+
+    // 실행 → 관찰자 전송. 관찰자 전송은 몬스터 제거 뒤·시전자 재조회 앞이며 던지지 않는다.
+    const execution: CastExecution =
+      target.kind === 'creature'
+        ? castAtCreature(deps, state, casterId, target.creature, gate, { room, now })
+        : {
+            kind: 'self',
+            result: castOffensiveSelf(toCaster(state), gate.spellNo, gate.osp, state, {
+              rng: deps.rng,
+              room,
+              gated: true,
+            }),
+          }
+    const { result } = execution
+    // 'hit'은 몬스터 실행에서만 나오므로 결과 종류만으로 처치를 판정한다.
+    const killed = result.kind === 'hit' && result.outcome.died
+    broadcastToObservers(deps, room, casterId, {
+      observed: (name) =>
+        buildMagicObservedEvent({ characterId: casterId, name }, spellName, execution),
+      killed,
+      logFields: { casterId },
+    })
+
+    // ★ 반영 — 되쓰기 직전 재조회(사망 seam이 엔트리를 교체했을 수 있다).
+    const relive = deps.liveRegistry.get(casterId)
+    if (relive === undefined) {
+      return makeErrorEvent('internal', '캐릭터 라이브 상태를 찾을 수 없습니다', command.id)
+    }
+    // 영역 성장은 몬스터 명중만(D13) — 성장량 0이면 applyRealmGrowth가 같은 문서를 돌려준다.
+    const realmGrowth = result.kind === 'hit' ? result.outcome.realmGrowth : 0
+    const character = applyRealmGrowth(
+      applyVitals(relive.character, state),
+      gate.osp.realm,
+      realmGrowth,
+    )
+    if (result.kind === 'hit' || result.kind === 'self') {
+      // 재조립 前에 등록 상태에 쓴다 — `toCarry`가 다음 단계의 새 전투상태로 이어 나른다(D6, 비영속).
+      // registry에서 다시 꺼내는 것은 실행 중 사망 seam이 엔트리를 교체했을 수 있어서다(스펙 §3.3).
+      // 미등록이면 실행에 쓴 state에 써서 대기시간이 우회되지 않게 한다.
+      const current = deps.combatRegistry.get(casterId) ?? state
+      current.nextCastAt = now + spellCooldownSeconds(state.class)
+    }
+    const nextLive = { ...relive, character }
+    deps.liveRegistry.register(nextLive)
+    refreshCombatState(deps, nextLive, now)
+    deps.markCharacterDirty(casterId, character)
+
+    const events: ServerEvent[] = [
+      buildMagicCastEvent(spellName, execution),
+      characterStatsEvent(character),
+    ]
+    if (killed) {
+      // 사망 seam이 이미 방 creatures[]에서 제거했다. 다른 점유자는 관찰자 2b 단계에서 받는다.
+      events.push({ type: 'world:room', ...projectRoomView(room, deps.resolveCharacterName) })
+    }
+    return events
+  }
+}

@@ -27,8 +27,9 @@ import { PLAYER_TARGET_REJECT } from '../../combat/pvp.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { notifyContributors } from '../notifyContributors.js'
 import { makeErrorEvent } from '../serverEvent.js'
-import { isolateCall, safeLogError } from '../isolate.js'
 import type { SendToRoom } from '../roomBroadcast.js'
+import { broadcastToObservers } from '../observerBroadcast.js'
+import { withOpenerAwards } from '../withOpenerAwards.js'
 
 /**
  * attack 핸들러 의존성 seam(전역 금지 — 인자 주입).
@@ -146,67 +147,15 @@ function judgementFields(
 
 /**
  * 관찰자 통지 생성(스펙 §3.3) — 반환 `combat:attacked`와 같은 판정 필드를 싣되 공격자 본인 정보인
- * top-level `fumble`과 correlationId는 싣지 않는다. 공격자 이름이 해석되지 않으면(`undefined`·빈 문자열)
- * `undefined`를 돌려 통지를 생략하게 한다(presence 방송기 관례).
+ * top-level `fumble`과 correlationId는 싣지 않는다. 공격자 이름 해석·미해석 생략은 공용 관찰자 전송
+ * (`ws/observerBroadcast.ts`)이 담당하고, 이 함수는 해석된 이름을 받는다.
  */
 function buildObservedEvent(
-  attacker: { readonly characterId: string; readonly name: string | undefined },
+  attacker: { readonly characterId: string; readonly name: string },
   creature: AttackTarget,
   outcome: AttackOutcome,
-): ObservedEvent | undefined {
-  if (attacker.name === undefined || attacker.name === '') return undefined
-  return {
-    type: 'combat:observed',
-    attacker: { characterId: attacker.characterId, name: attacker.name },
-    ...judgementFields(creature, outcome),
-  }
-}
-
-/**
- * 관찰자 전송(스펙 §3.4 2단계, D5·D6·D10) — 공격자를 뺀 방 점유자에게 2a `combat:observed`를, 몬스터가
- * 죽었으면 이어서 2b `world:room`을 보낸다. 두 하위 단계를 **각각** 격리해 2a 실패와 무관하게 2b를 실행하고,
- * 이 함수는 어떤 경우에도 던지지 않는다 — 뒤따르는 공격자 재조회·응답이 관찰자 전송 실패에 묶이지 않는다.
- */
-function sendToObservers(
-  deps: Pick<AttackHandlerDeps, 'sendToRoom' | 'resolveCharacterName' | 'logger'>,
-  room: RoomNode,
-  attackerId: string,
-  creature: AttackTarget,
-  outcome: AttackOutcome,
-): void {
-  const logError = safeLogError(deps.logger)
-  const exclude = new Set([attackerId])
-  const fields = { attackerId, roomId: room.roomId, targetInstanceId: creature.instanceId }
-
-  // 2a — 관찰자 통지. 공격자 이름 미해석이면 생략한다(2b·공격자 응답에는 영향 없음).
-  isolateCall(
-    logError,
-    { ...fields, step: 'observed' },
-    '관찰자 통지 전송 실패 — 2a만 건너뛴다',
-    () => {
-      const observed = buildObservedEvent(
-        { characterId: attackerId, name: deps.resolveCharacterName(attackerId) },
-        creature,
-        outcome,
-      )
-      if (observed !== undefined) deps.sendToRoom(room, observed, exclude)
-    },
-  )
-
-  // 2b — 사망 방 뷰. 사망 seam이 이미 방 creatures[]에서 제거했으므로 죽은 개체가 없다(D14).
-  if (!outcome.died) return
-  isolateCall(
-    logError,
-    { ...fields, step: 'room' },
-    '관찰자 방 뷰 전송 실패 — 2b만 건너뛴다',
-    () => {
-      deps.sendToRoom(
-        room,
-        { type: 'world:room', ...projectRoomView(room, deps.resolveCharacterName) },
-        exclude,
-      )
-    },
-  )
+): ObservedEvent {
+  return { type: 'combat:observed', attacker, ...judgementFields(creature, outcome) }
 }
 
 /**
@@ -319,24 +268,18 @@ export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
 
     // (10) 공격 판정 일체를 오프너에 위임한다. 원장은 이 몬스터 전용이어야 한다 — 단일 원장을 쓰면
     //     다른 몬스터에 준 데미지가 합산돼 사망 보상이 부풀려진다(creatureLedgers.ts 헤더).
-    //     오프너 범위 수집기를 이 호출에만 켠다 — 사망 seam 관찰자가 여기서 기록한 수령자를 `end()`가
-    //     비우기 전에 복사한다. `finally`라 게이트 거부·예외에도 수집기가 켜진 채 남지 않는다.
-    deps.openerAwards.begin()
-    let result: ReturnType<typeof initiateAttack>
-    let awardedIds: readonly string[]
-    try {
-      result = initiateAttack(toCombatant(state), toCombatant(creature), {
+    //     `withOpenerAwards`가 오프너 범위 수집기를 이 호출에만 켜고, 사망 seam 관찰자가 기록한 수령자를
+    //     `end()` 전에 복사한다(`finally`라 게이트 거부·예외에도 수집기가 켜진 채 남지 않는다).
+    const { value: result, awardedIds } = withOpenerAwards(deps, () =>
+      initiateAttack(toCombatant(state), toCombatant(creature), {
         rng: deps.rng,
         room,
         now,
         fireCreatureDeath: deps.fireCreatureDeath,
         firePlayerDeath: deps.firePlayerDeath,
         ledger: deps.ledgers.for(creature.instanceId),
-      })
-      awardedIds = [...deps.openerAwards.current()]
-    } finally {
-      deps.openerAwards.end()
-    }
+      }),
+    )
     if (!result.ok) {
       // 게이트 실패 — 문구는 게이트가 담당한다(여기서 다시 짓지 않는다). hp·경험치는 불변이고
       // 쿨다운은 (9)에서 **이미 소모됐다**(오라클 순서 — 위 참조).
@@ -349,7 +292,12 @@ export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
 
     // 관찰자 전송(스펙 §3.4 2단계) — 공격 확정·몬스터 제거 뒤, 공격자 재조회 **앞**이다(D10). 공격자 쪽
     // 실패가 방의 상태 갱신을 막으면 죽은 몬스터 잔존 버그가 되살아난다. 이 호출은 던지지 않는다.
-    sendToObservers(deps, room, actor.characterId, creature, result.outcome)
+    broadcastToObservers(deps, room, actor.characterId, {
+      observed: (name) =>
+        buildObservedEvent({ characterId: actor.characterId, name }, creature, result.outcome),
+      killed: result.outcome.died,
+      logFields: { attackerId: actor.characterId, targetInstanceId: creature.instanceId },
+    })
 
     // (11) 게이트가 계산한 증분을 더한다 — 오라클도 PvP 분기에서 `interval += 3`으로 뒤에 더한다
     //      (`command5.c:201`). 증분이 0이 아닌 경로는 `checkPvpGate`(+3) 하나뿐인데 D5가 사람 대상을
