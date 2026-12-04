@@ -1,5 +1,7 @@
 import type { CreatureInstance, MagicObservedEvent, ServerEvent } from 'shared'
 import type { CastOffensiveResult, CastOffensiveSelfResult } from '../../magic/castOffensive.js'
+import type { SupportCastResult } from '../../magic/castSupport.js'
+import type { SupportTargetResult } from '../castGates.js'
 
 /**
  * 시전 결과·관찰자 이벤트 빌더 — `cast.ts` 핸들러가 실행 결과를 와이어 이벤트로 사상할 때 쓴다(스펙 §3.1).
@@ -75,5 +77,29 @@ export function buildMagicObservedEvent(
     spellName,
     target: { kind: 'creature', name: creature.name },
     killed: result.outcome.died,
+  }
+}
+
+/** 해석이 끝난 지원 주문 대상 — 거부 갈래를 뺀 `resolveSupportTarget` 결과. */
+export type ResolvedSupportTarget = Exclude<SupportTargetResult, { readonly kind: 'rejected' }>
+
+/**
+ * 지원 주문 본인 결과 `magic:cast`를 짓는다(스펙 §3.1).
+ *   - spell_fail → failed(공격 주문과 같은 outcome).
+ *   - 성공 → restored{target, effect}. target은 self·player{name}·room이다. 대상 id는 와이어에 싣지 않는다.
+ */
+export function buildSupportCastEvent(
+  spellName: string,
+  result: SupportCastResult,
+  target: ResolvedSupportTarget,
+): MagicCastEvent {
+  if (result.kind === 'failed') return { type: 'magic:cast', outcome: 'failed', spellName }
+  return {
+    type: 'magic:cast',
+    outcome: 'restored',
+    spellName,
+    target:
+      target.kind === 'player' ? { kind: 'player', name: target.name } : { kind: target.kind },
+    effect: result.effect,
   }
 }

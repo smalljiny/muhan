@@ -2,9 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
   SPELL_NO,
   emptySpellStore,
-  serverEventSchema,
   setKnown,
-  spellByNo,
   type Character,
   type ClientCommand,
   type ServerEvent,
@@ -13,7 +11,7 @@ import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { flagsHex } from '../../world/roomFixtures.testutil.js'
 import { MUNKIL } from '../../world/hexFlags.js'
 import { FIGHTER, MAGE } from '../../combat/constants.js'
-import { maxRollRng, minRollRng } from '../../combat/dice.testutil.js'
+import { maxRollRng } from '../../combat/dice.testutil.js'
 import { PLAYER_TARGET_REJECT } from '../../combat/pvp.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { realmGrowthAmount } from '../../magic/realmGrowth.js'
@@ -27,12 +25,12 @@ import {
   makeToughCreature,
   receivedBy,
   run,
-  setup,
   statsCalls,
   type SetupOptions,
 } from './attack.testutil.js'
 import type { SendToRoom } from '../roomBroadcast.js'
-import { createCastHandler } from './cast.js'
+import { castCommand, expectWireValid, nameOf } from '../castFixtures.testutil.js'
+import { castSetupFor } from './cast.testutil.js'
 
 /**
  * progress:cast 핸들러 스펙 — 게이트 → 대상 해석 → 실행(몬스터·자기) → 관찰자·기여자 통지 → 반영 → 응답
@@ -61,11 +59,6 @@ const OSP = ospOrThrow(SPELL)
 const TIER5 = SPELL_NO.SICEBL
 const TIER5_OSP = ospOrThrow(TIER5)
 
-function nameOf(spellNo: number): string {
-  const entry = spellByNo(spellNo)
-  if (entry === undefined) throw new Error(`카탈로그에 없는 주문: ${spellNo}`)
-  return entry.koreanName
-}
 const SPELL_NAME = nameOf(SPELL)
 const TIER5_NAME = nameOf(TIER5)
 
@@ -95,20 +88,12 @@ const makeGrowthCreature = () => makeToughCreature({ hpmax: GROWTH_HP, hpcur: GR
 const observer = (): Character =>
   makeCharacter({ _id: 'char-2', name: '조력자', accountId: 'acc-2', experience: 7 })
 
-function castCommand(
-  spell: string,
-  extra: { target?: string; ordinal?: number; id?: string } = {},
-): ClientCommand {
-  return { type: 'progress:cast', spell, ...extra }
-}
-
 /**
- * 시전 하네스 — attack 하네스를 그대로 조립하고 핸들러만 시전 핸들러로 바꾼다. 기본 rng는 최소 굴림
+ * 시전 하네스 — 공용 `castSetupFor`에 이 파일의 시전자를 넘긴다. 기본 rng는 최소 굴림
  * (MAGE spell_fail 통과 → 명중, 피해 최소).
  */
 function castSetup(options: SetupOptions = {}) {
-  const harness = setup({ character: caster(), rng: minRollRng, ...options })
-  return { ...harness, handler: createCastHandler(harness.deps) }
+  return castSetupFor(caster, options)
 }
 
 type MagicCast = Extract<ServerEvent, { type: 'magic:cast' }>
@@ -126,10 +111,6 @@ function statsOf(
   const stats = events.find((e) => e.type === 'character:stats')
   if (stats?.type !== 'character:stats') throw new Error('character:stats 없음')
   return stats
-}
-
-function expectWireValid(events: readonly ServerEvent[]): void {
-  for (const event of events) expect(serverEventSchema.safeParse(event).success).toBe(true)
 }
 
 // ── 연결 격리 ────────────────────────────────────────────────────────────────
@@ -330,9 +311,9 @@ describe('createCastHandler — ①~⑥ 거부는 전투상태를 조립하지 �
       message: '2초동안 기다리세요.',
     },
     {
-      label: '⑥ 비-공격 주문',
+      label: '⑥ 공격도 지원도 아닌 주문(버프)',
       options: {},
-      command: castCommand(nameOf(SPELL_NO.SVIGOR)),
+      command: castCommand(nameOf(SPELL_NO.SBLESS)),
       message: '아직 쓸 수 없는 주문입니다.',
     },
   ]

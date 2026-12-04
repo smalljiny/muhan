@@ -27,6 +27,7 @@ import type { AttackHandlerDeps } from './attack.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
 import { withOpenerAwards } from '../withOpenerAwards.js'
 import { buildMagicCastEvent, buildMagicObservedEvent, type CastExecution } from './castEvents.js'
+import { createCastSupport } from './castSupport.js'
 
 /**
  * cast 핸들러 의존성 seam — attack 핸들러와 **같은 seam 집합**이다(스펙 §3.3 조립: `castWiring`이
@@ -66,6 +67,8 @@ function castAtCreature(
  * `progress:cast{spell, target?, ordinal?, id?}` 명령 핸들러 팩토리(스펙 §3.3).
  *
  * 단계: 사전 게이트 ①~⑧ → 대상 해석 → 전투상태 등록 → 실행(몬스터·자기) → 관찰자·기여자 통지 → 반영 → 응답.
+ * 게이트 ⑥이 지원 주문(`kind: 'support'`)이면 여기서 `castSupport.ts`(`createCastSupport`)로 넘기고, 아래 설명은
+ * 공격 경로(`kind: 'offensive'`)에 대한 것이다.
  * 게임 규칙(마나 소비·spell_fail·피해·도술사 차단·적대 등록·사망)은 `magic/castOffensive`가, 게이트·대상
  * 해석은 `ws/castGates`(부작용 없음)가 담당한다. 핸들러는 라이브 상태 조회·결과 사상·되쓰기만 한다.
  *
@@ -96,6 +99,7 @@ function castAtCreature(
  *   - 재조회 실패 갈래는 실행 결과(MP 소비·피해·처치)가 이미 반영된 부분 반영 상태로 internal을 돌려준다(attack 선례).
  */
 export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
+  const castSupportPath = createCastSupport(deps)
   return (
     command: ClientCommand,
     actor: ActorContext,
@@ -126,6 +130,20 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
       nextCastAt: registered?.nextCastAt ?? 0,
     })
     if (!spellGate.ok) return makeErrorEvent('rule_rejected', spellGate.message, command.id)
+    if (spellGate.kind === 'support') {
+      const { spellNo, spell } = spellGate
+      return castSupportPath({
+        command,
+        casterId,
+        live,
+        flags,
+        room,
+        now,
+        registered,
+        spellNo,
+        spell,
+      })
+    }
 
     // 전투상태 순수 조립 — 진행 중 전투의 hp·mp·대기시간은 등록 상태에서 이어받는다. 등록은 게이트 뒤다.
     const state = assemblePlayerCombatState(

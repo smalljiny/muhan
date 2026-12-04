@@ -1,0 +1,226 @@
+import {
+  bonusOf,
+  spellByNo,
+  type ClientCommand,
+  type RoomNode,
+  type ServerEvent,
+  type SupportEffect,
+} from 'shared'
+import { assemblePlayerCombatState, toCarry } from '../../combat/assemblePlayerCombatState.js'
+import { applyVitals } from '../../combat/applyVitals.js'
+import type { PlayerCombatState } from '../../combat/playerState.js'
+import { toCaster, type Caster } from '../../magic/caster.js'
+import { spellCooldownSeconds } from '../../magic/castCooldown.js'
+import { castSupport } from '../../magic/castSupport.js'
+import type { SupportSpell } from '../../magic/supportSpells.js'
+import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
+import { applySupportEffect } from '../applySupportEffect.js'
+import { checkSupportGates, resolveSupportTarget, type SupportTargetDeps } from '../castGates.js'
+import { characterStatsEvent } from '../characterStatsEvent.js'
+import { refreshCombatState } from '../refreshCombatState.js'
+import { makeErrorEvent } from '../serverEvent.js'
+import type { CastHandlerDeps } from './cast.js'
+import { buildSupportCastEvent, type ResolvedSupportTarget } from './castEvents.js'
+
+/** 지원 시전 경로 의존 — cast 핸들러 seam의 부분집합이다(새 의존성 없음, 스펙 §3.4 조립). */
+export type CastSupportDeps = Pick<
+  CastHandlerDeps,
+  | 'liveRegistry'
+  | 'combatRegistry'
+  | 'resolveRoomPlayer'
+  | 'resolveCharacterName'
+  | 'rng'
+  | 'markCharacterDirty'
+  | 'sendToCharacter'
+  | 'logger'
+>
+
+/**
+ * 지원 시전 경로 입력 — `cast.ts`가 게이트 ①~⑥(`kind: 'support'`)을 통과시킨 뒤 넘긴다. 시각·플래그·방·
+ * 등록 상태는 cast 핸들러가 명령당 1회 읽은 값을 그대로 쓴다(재조회하지 않는다).
+ */
+export interface SupportCastInput {
+  readonly command: Extract<ClientCommand, { readonly type: 'progress:cast' }>
+  readonly casterId: string
+  readonly live: LiveCharacter
+  /** 시전자 P-flag 합성 스냅샷(게이트 ①~⑥에 쓴 값). */
+  readonly flags: string
+  readonly room: RoomNode
+  readonly now: number
+  /** 게이트 ⑤에 쓴 등록 전투상태(미등록이면 undefined). 조립 carry로 이어받는다. */
+  readonly registered: PlayerCombatState | undefined
+  readonly spellNo: number
+  readonly spell: SupportSpell
+}
+
+/** 효과를 받을 캐릭터 id — self는 시전자, player는 지목 대상, room은 방 안 라이브 플레이어 전원(시전자 포함). */
+function targetIdsOf(target: ResolvedSupportTarget, casterId: string): readonly string[] {
+  switch (target.kind) {
+    case 'self':
+      return [casterId]
+    case 'player':
+      return [target.characterId]
+    case 'room':
+      return target.characterIds
+  }
+}
+
+const LIVE_MISSING = '캐릭터 라이브 상태를 찾을 수 없습니다'
+
+/**
+ * 지원 주문(회복·치유 8종) 시전 경로 팩토리 — 스펙 §3.4 1~5단계. 6단계(대상·관찰자 송신)는 범위 밖이다.
+ *
+ * 1. **게이트·대상**: 전투상태 순수 조립 → `checkSupportGates`(⑧, 주문별 순서) → `resolveSupportTarget`.
+ *    ⑦ class 0 거부는 공격 경로 전용이라 거치지 않는다(D17). 거부 갈래는 레지스트리·문서를 건드리지 않고
+ *    `error{rule_rejected}`(id 반향)를 돌려준다(D10 — 대상 해석을 spell_fail보다 먼저 한다).
+ * 2. **등록·실행**: `combatRegistry.register(state)` → `castSupport`(마나 차감 → spell_fail → 효과 굴림).
+ *    전회복도 한 번만 굴려 같은 효과를 방 전원에 쓴다(오라클 동일). 실행 컨텍스트는 `{ rng, room }`뿐이다(P6).
+ * 3. **시전자 마나 반영**: `liveRegistry` 재조회 → `applyVitals(character, state)` → `register`.
+ * 4. **대상 반영**(restored): 대상마다 `applySupportEffect`. 시전자 본인이 대상이어도 같은 함수를 쓴다.
+ * 5. **대기시간·응답**: restored면 **다시 읽은** 등록 상태에 `nextCastAt = now + spellCooldownSeconds(class)`
+ *    (4단계의 `refreshCombatState`가 등록 객체를 교체했을 수 있다) → 시전자 재조회 → `refreshCombatState` →
+ *    `markCharacterDirty` 1회 → `[magic:cast, character:stats]`. failed는 MP만 줄고 대기시간을 걸지 않는다(D11).
+ *
+ * ## 시전자 = 대상
+ * 3단계가 4단계보다 먼저라 서로 덮어쓰지 않는다. 3단계가 마나 차감을 문서에 쓴 뒤, 4단계의
+ * `applySupportEffect`가 그 문서(재조회)와 등록 상태(차감된 MP)를 기준으로 회복을 더한다. 등록 상태가 없으면
+ * `applySupportEffect`의 기준은 3단계가 쓴 문서다. 시전자 대상의 마킹·stats는 `applySupportEffect`가 건너뛰고
+ * 5단계가 1회씩 맡는다. 응답 stats는 5단계에서 다시 읽은 문서로 지어 회복·차감이 함께 실린다.
+ *
+ * ## 격리
+ * 대상 `character:stats` 송신은 `applySupportEffect`가 `isolateCall`로 감싼다(P5). 송신기가 던져도 남은 대상
+ * 반영·시전자 마킹·대기시간·응답이 이어진다.
+ */
+export function createCastSupport(
+  deps: CastSupportDeps,
+): (input: SupportCastInput) => ServerEvent | readonly ServerEvent[] {
+  const targetDeps: SupportTargetDeps = {
+    resolveRoomPlayer: deps.resolveRoomPlayer,
+    resolveCharacterName: deps.resolveCharacterName,
+    isLive: (characterId: string): boolean => deps.liveRegistry.get(characterId) !== undefined,
+  }
+
+  return (input) => {
+    const { command, casterId, room, now, spell } = input
+
+    // 1. 게이트 ⑧·대상 해석(부작용 없음).
+    const resolved = resolveSupport(targetDeps, input)
+    if (!resolved.ok) return resolved.error
+    const { state, caster, spellName, target } = resolved
+
+    // 2. 등록·실행 — castSupport가 등록 객체의 mpCurrent를 write-through로 차감한다.
+    deps.combatRegistry.register(state)
+    const result = castSupport(
+      caster,
+      bonusOf(state.piety),
+      spell,
+      { rng: deps.rng, room },
+      target.kind === 'self',
+    )
+
+    // 3. 시전자 마나 반영 — 대상 반영(4단계)보다 먼저 문서에 써서 시전자 = 대상일 때 회복이 차감 위에 얹힌다.
+    const relive = deps.liveRegistry.get(casterId)
+    if (relive === undefined) return makeErrorEvent('internal', LIVE_MISSING, command.id)
+    deps.liveRegistry.register({ ...relive, character: applyVitals(relive.character, state) })
+
+    // 4·5a. 대상 반영과 대기시간(restored만).
+    if (result.kind === 'restored') applyRestored(deps, input, state, result.effect, target)
+
+    // 5b. 시전자 재조회 → 재조립 → 마킹 1회 → 응답.
+    const finalLive = finishCaster(deps, casterId, now)
+    if (finalLive === undefined) return makeErrorEvent('internal', LIVE_MISSING, command.id)
+    return [
+      buildSupportCastEvent(spellName, result, target),
+      characterStatsEvent(finalLive.character),
+    ]
+  }
+}
+
+/** 1단계 결과 — 거부(응답 이벤트) 또는 실행에 필요한 조립 상태·시전자 어댑터·주문명·대상. */
+type ResolvedSupport =
+  | { readonly ok: false; readonly error: ServerEvent }
+  | {
+      readonly ok: true
+      readonly state: PlayerCombatState
+      /** `state`에 write-through 되는 어댑터 — 게이트와 실행이 같은 인스턴스를 쓴다. */
+      readonly caster: Caster
+      readonly spellName: string
+      readonly target: ResolvedSupportTarget
+    }
+
+/**
+ * 1단계 — 전투상태 순수 조립 → `checkSupportGates`(⑧) → 주문명 조회 → `resolveSupportTarget`(부작용 없음).
+ * 진행 중 전투의 hp·mp·대기시간은 등록 상태에서 이어받는다. 거부는 `error{rule_rejected}`(id 반향)다.
+ */
+function resolveSupport(targetDeps: SupportTargetDeps, input: SupportCastInput): ResolvedSupport {
+  const { command, casterId, room, spell } = input
+  const state = assemblePlayerCombatState(
+    input.live,
+    input.flags,
+    input.registered === undefined ? undefined : toCarry(input.registered),
+  )
+  // toCaster는 상태를 따로 갖지 않는 write-through 어댑터라(mpCurrent getter·setter가 state에 바인딩) 게이트
+  // 판정과 실행에 같은 인스턴스를 써도 된다.
+  const caster = toCaster(state)
+  const gate = checkSupportGates(caster, spell)
+  if (!gate.ok) return rejected('rule_rejected', gate.message, command.id)
+  const spellName = spellByNo(input.spellNo)?.koreanName
+  if (spellName === undefined) {
+    return rejected('internal', '주문 카탈로그 항목을 찾을 수 없습니다', command.id)
+  }
+  const target = resolveSupportTarget(
+    targetDeps,
+    room,
+    casterId,
+    state.class,
+    spell,
+    command.target,
+    command.ordinal,
+  )
+  if (target.kind === 'rejected') return rejected('rule_rejected', target.message, command.id)
+  return { ok: true, state, caster, spellName, target }
+}
+
+function rejected(
+  code: 'rule_rejected' | 'internal',
+  message: string,
+  correlationId: string | undefined,
+): ResolvedSupport {
+  return { ok: false, error: makeErrorEvent(code, message, correlationId) }
+}
+
+/**
+ * 4·5a단계(restored) — 대상마다 `applySupportEffect`로 반영한 뒤, 등록 상태에 `nextCastAt`을 쓴다.
+ * 시전자 본인이 대상이어도 같은 함수를 쓴다(마킹·stats는 `finishCaster`가 맡는다).
+ */
+function applyRestored(
+  deps: CastSupportDeps,
+  input: SupportCastInput,
+  state: PlayerCombatState,
+  effect: SupportEffect,
+  target: ResolvedSupportTarget,
+): void {
+  const { casterId, now } = input
+  for (const targetId of targetIdsOf(target, casterId)) {
+    applySupportEffect(deps, targetId, effect, now, casterId)
+  }
+  // 4단계 refresh가 등록 객체를 교체했을 수 있어 다시 읽는다.
+  const current = deps.combatRegistry.get(casterId) ?? state
+  current.nextCastAt = now + spellCooldownSeconds(state.class)
+}
+
+/**
+ * 5b단계 — 시전자 라이브 재조회 → `refreshCombatState`(nextCastAt은 `toCarry`가 이어받는다) →
+ * `markCharacterDirty` 1회. 재조회에 실패하면 아무것도 하지 않고 undefined를 돌려준다.
+ */
+function finishCaster(
+  deps: CastSupportDeps,
+  casterId: string,
+  now: number,
+): LiveCharacter | undefined {
+  const live = deps.liveRegistry.get(casterId)
+  if (live === undefined) return undefined
+  refreshCombatState(deps, live, now)
+  deps.markCharacterDirty(casterId, live.character)
+  return live
+}
