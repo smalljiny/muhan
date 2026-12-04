@@ -38,6 +38,29 @@ export interface CastRequirement {
 const PASS: GateResult = { passed: true, failure: null }
 
 /**
+ * 클래스 게이트 술어(순수) — 허용 목록 미지정이면 무제한, 그 밖에는 목록 안이거나 INVINCIBLE↑(A6 §3 우회)면 통과.
+ * 빈 배열은 허용 클래스가 없다는 뜻이라 INVINCIBLE↑만 통과한다. 공격·지원 시전 게이트가 같은 규칙을 공유한다.
+ */
+export function passesClassGate(
+  cls: number,
+  allowedClasses: readonly number[] | undefined,
+): boolean {
+  // 미지정 분기를 먼저 둬서 타입을 좁힌다 — 이 뒤에서만 `.includes()`를 부른다.
+  if (allowedClasses === undefined) return true
+  return allowedClasses.includes(cls) || cls >= INVINCIBLE
+}
+
+/** 마나 게이트 술어(순수) — `mpCurrent < manaCost`만 실패다(== 은 통과). */
+export function passesManaGate(mpCurrent: number, manaCost: number): boolean {
+  return mpCurrent >= manaCost
+}
+
+/** 습득 게이트 술어(순수) — 시전자가 주문을 보유하면(S_ISSET) 통과. */
+export function passesKnowledgeGate(caster: Pick<Caster, 'knows'>, spellNo: number): boolean {
+  return caster.knows(spellNo)
+}
+
+/**
  * 게이트를 평가한다(순수 — 마나 미소비). gated=false면 즉시 통과, gated=true면 마나→클래스→knowledge
  * 순서로 첫 실패를 반환한다.
  */
@@ -46,20 +69,15 @@ export function evaluateGate(caster: Caster, req: CastRequirement, gated: boolea
   if (!gated) return PASS
 
   // ① 마나 — mpCurrent < manaCost면 실패(== 은 통과, < 만 실패).
-  if (caster.mpCurrent < req.manaCost) return { passed: false, failure: 'mana' }
+  if (!passesManaGate(caster.mpCurrent, req.manaCost)) return { passed: false, failure: 'mana' }
 
-  // ② 클래스 — requiredClasses가 있고 그 안에 없으며 class < INVINCIBLE이면 실패.
-  //    INVINCIBLE↑(운영진·초인)는 클래스 게이트를 우회한다(A6 §3). requiredClasses 미지정이면 무제한.
-  if (
-    req.requiredClasses !== undefined &&
-    !req.requiredClasses.includes(caster.class) &&
-    caster.class < INVINCIBLE
-  ) {
+  // ② 클래스 — 규칙은 passesClassGate 참조(미지정 무제한·INVINCIBLE↑ 우회, A6 §3).
+  if (!passesClassGate(caster.class, req.requiredClasses)) {
     return { passed: false, failure: 'class' }
   }
 
   // ③ knowledge — 주문 미보유면 실패.
-  if (!caster.knows(req.spellNo)) return { passed: false, failure: 'knowledge' }
+  if (!passesKnowledgeGate(caster, req.spellNo)) return { passed: false, failure: 'knowledge' }
 
   return PASS
 }
