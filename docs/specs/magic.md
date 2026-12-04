@@ -32,7 +32,7 @@
 | | `crtSpell.ts` | MMAGIC 몬스터 시전 seam — 주문 선택·게이트(`evaluateGate`)·offensive 시전(`castOffensiveAt` 위임). |
 | | `castOffensive.ts` | 몬스터·플레이어 공통 공격 주문 시전 코어(#122) — `castOffensiveAt`(대상 시전)·`castOffensiveSelf`(자기대상). |
 | | `castCooldown.ts` | `spellCooldownSeconds(class)` — 시전 성공 뒤 재시전 대기시간 간격(3/0/5초). |
-| `packages/server/src/ws/` | `castGates.ts` | 플레이어 시전 사전 게이트 ①~⑧(`checkCastGates`)·대상 해석(`resolveCastTarget`). 부작용 없음. |
+| `packages/server/src/ws/` | `castGates.ts` | 플레이어 시전 사전 게이트 ①~⑥(`checkSpellGates`)·⑦·⑧(`checkCasterGates`), 둘을 합친 `checkCastGates`, 대상 해석(`resolveCastTarget`). 부작용 없음. |
 | | `handlers/cast.ts` | `progress:cast` 핸들러 — 게이트·대상 해석·실행·관찰자 통지·반영·응답. |
 | | `index.ts` | server magic 공개 배럴(카탈로그는 shared 소유라 재노출 안 함). |
 | `packages/shared/src/oracle/` | `generators/*Fixture.ts` + `fixtures/*.json` | 골든 fixture 4종 — `mprofic`·`offensive_spell`·`ospell`(격자)·`spell_fail`. |
@@ -178,7 +178,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 
 `ws/handlers/cast.ts`가 공통 코어를 라이브 월드에 연결한다. 마나·`spell_fail`·피해·적대 등록·사망은 코어가 맡고 핸들러는 라이브 상태 조회·결과 사상·되쓰기만 한다.
 
-**사전 게이트 ①~⑧**(`ws/castGates.ts`의 `checkCastGates`, 부작용 없음, 첫 실패에서 멈춘다):
+**사전 게이트 ①~⑧**(`ws/castGates.ts`, 부작용 없음, 첫 실패에서 멈춘다). ①~⑥은 `checkSpellGates`가 플래그·방·등록 상태의 `nextCastAt`만으로 판정하고, ⑦·⑧은 `checkCasterGates`가 조립된 `Caster`로 판정한다. 핸들러는 ⑥을 통과한 뒤에야 `assemblePlayerCombatState`로 전투상태를 조립하므로, 앞 단계에서 거부되는 시전은 장비 페어링·스탯 변환 비용을 치르지 않는다:
 
 | # | 게이트 | 거부 문구 |
 |---|--------|----------|
