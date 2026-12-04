@@ -19,7 +19,9 @@ export {
   serverEventSchema,
   errorCodeSchema,
   inventoryItemViewSchema,
+  isWellFormedMagicObserved,
   type ServerEvent,
+  type MagicObservedEvent,
   type ErrorCode,
   type InventoryItemView,
 } from './events.js'

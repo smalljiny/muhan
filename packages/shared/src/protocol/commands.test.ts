@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { clientCommandSchema } from './commands.js'
+import { COMMAND_ORDINAL_MAX, COMMAND_TARGET_MAX } from './payloads.js'
 
 describe('clientCommandSchema (client→server 봉투)', () => {
   describe('system:ready', () => {
@@ -630,6 +631,113 @@ describe('clientCommandSchema (client→server 봉투)', () => {
       expect(clientCommandSchema.safeParse({ type: 'inventory:list', target: '검' }).success).toBe(
         false,
       )
+    })
+  })
+
+  describe('progress:cast', () => {
+    it('spell만 있으면 통과한다 (자기대상, id 생략)', () => {
+      const parsed = clientCommandSchema.safeParse({ type: 'progress:cast', spell: '화염' })
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'progress:cast') {
+        expect(parsed.data.spell).toBe('화염')
+        expect(parsed.data.target).toBeUndefined()
+        expect(parsed.data.ordinal).toBeUndefined()
+        expect(parsed.data.id).toBeUndefined()
+      }
+    })
+
+    it('spell + target이 있으면 통과한다', () => {
+      const parsed = clientCommandSchema.safeParse({
+        type: 'progress:cast',
+        spell: '화염',
+        target: '고블린',
+      })
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'progress:cast') {
+        expect(parsed.data.target).toBe('고블린')
+      }
+    })
+
+    it('spell + target + ordinal + id가 있으면 통과하고 값을 보존한다', () => {
+      const parsed = clientCommandSchema.safeParse({
+        type: 'progress:cast',
+        spell: '화염',
+        target: '고블린',
+        ordinal: 2,
+        id: 'k1',
+      })
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'progress:cast') {
+        expect(parsed.data.ordinal).toBe(2)
+        expect(parsed.data.id).toBe('k1')
+      }
+    })
+
+    it('target 없이 ordinal만 있으면 거부한다 (ordinal은 target이 있을 때만)', () => {
+      expect(
+        clientCommandSchema.safeParse({ type: 'progress:cast', spell: '화염', ordinal: 1 }).success,
+      ).toBe(false)
+    })
+
+    it('spell이 누락되거나 빈 문자열이면 거부한다', () => {
+      expect(clientCommandSchema.safeParse({ type: 'progress:cast' }).success).toBe(false)
+      expect(clientCommandSchema.safeParse({ type: 'progress:cast', spell: '' }).success).toBe(
+        false,
+      )
+    })
+
+    it('spell이 상한(COMMAND_TARGET_MAX)을 넘으면 거부한다', () => {
+      expect(
+        clientCommandSchema.safeParse({
+          type: 'progress:cast',
+          spell: 'ㄱ'.repeat(COMMAND_TARGET_MAX + 1),
+        }).success,
+      ).toBe(false)
+      expect(
+        clientCommandSchema.safeParse({
+          type: 'progress:cast',
+          spell: 'ㄱ'.repeat(COMMAND_TARGET_MAX),
+        }).success,
+      ).toBe(true)
+    })
+
+    it('target이 빈 문자열이거나 상한을 넘으면 거부한다', () => {
+      expect(
+        clientCommandSchema.safeParse({ type: 'progress:cast', spell: '화염', target: '' }).success,
+      ).toBe(false)
+      expect(
+        clientCommandSchema.safeParse({
+          type: 'progress:cast',
+          spell: '화염',
+          target: 'ㄱ'.repeat(COMMAND_TARGET_MAX + 1),
+        }).success,
+      ).toBe(false)
+      expect(
+        clientCommandSchema.safeParse({
+          type: 'progress:cast',
+          spell: '화염',
+          target: 'ㄱ'.repeat(COMMAND_TARGET_MAX),
+        }).success,
+      ).toBe(true)
+    })
+
+    it('ordinal 0·소수·상한 초과를 거부한다', () => {
+      const base = { type: 'progress:cast', spell: '화염', target: '고블린' }
+      expect(clientCommandSchema.safeParse({ ...base, ordinal: 0 }).success).toBe(false)
+      expect(clientCommandSchema.safeParse({ ...base, ordinal: 1.5 }).success).toBe(false)
+      expect(
+        clientCommandSchema.safeParse({ ...base, ordinal: COMMAND_ORDINAL_MAX + 1 }).success,
+      ).toBe(false)
+      expect(clientCommandSchema.safeParse({ ...base, ordinal: COMMAND_ORDINAL_MAX }).success).toBe(
+        true,
+      )
+    })
+
+    it('알 수 없는 키를 거부한다 (strict)', () => {
+      expect(
+        clientCommandSchema.safeParse({ type: 'progress:cast', spell: '화염', extra: true })
+          .success,
+      ).toBe(false)
     })
   })
 

@@ -420,6 +420,68 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   // 매번 파생하는 값이라(compute-on-read), 미러할 대응 필드가 없어 자원 하한 0만 둔다. 그래서 hpMax 0이
   // 형식상 통과한다 — 살아 있는 캐릭터에서는 나타나지 않는 값이고, 값 범위 해석은 성장 규칙이 담당한다.
   // hpCurrent ≤ hpMax 같은 교차 필드 불변식도 두지 않는다(progress:trained와 같은 결).
+  // 주문 시전 본인 결과 — progress:cast가 시전 판정까지 간 경우 **본인에게만** 1회 발생시킨다(핸들러 반환).
+  // outcome으로 결과 형태를 가른다(오라클 magic1.c 문구에 대응 — 표시는 클라 describeEvent 담당).
+  // - hit: 몬스터 대상 시전. targetName은 대상 표시 이름, damage는 준 피해, killed는 이번 시전으로 처치했는지.
+  // - self: 자기대상 시전. damage는 준 피해, clampedToOne은 HP가 1에서 멈췄는지(자기대상은 사망이 없다).
+  // - failed: 주문 실패(magic8.c spell_fail). mage-only: 도술사 전용 주문(tier5)을 다른 클래스가 시전.
+  // damage에 하한을 두지 않는 것은 combat:attacked 선례다(값 범위 해석은 주문 규칙).
+  // 같은 type 리터럴을 공유하는 outcome별 strictObject를 outcome 판별 유니언으로 묶어 바깥 type 유니언에
+  // 중첩한다 — outcome에 속하지 않는 필드는 strict가 거부한다.
+  // correlationId는 싣지 않는다 — 상태 이벤트라 거부만 error로 상관 키를 반향한다(combat:attacked 선례).
+  z.discriminatedUnion('outcome', [
+    z.strictObject({
+      type: z.literal('magic:cast'),
+      outcome: z.literal('hit'),
+      spellName: z.string().min(1),
+      targetName: z.string().min(1),
+      damage: z.int(),
+      killed: z.boolean(),
+    }),
+    z.strictObject({
+      type: z.literal('magic:cast'),
+      outcome: z.literal('self'),
+      spellName: z.string().min(1),
+      damage: z.int(),
+      clampedToOne: z.boolean(),
+    }),
+    z.strictObject({
+      type: z.literal('magic:cast'),
+      outcome: z.literal('failed'),
+      spellName: z.string().min(1),
+    }),
+    z.strictObject({
+      type: z.literal('magic:cast'),
+      outcome: z.literal('mage-only'),
+      spellName: z.string().min(1),
+    }),
+  ]),
+  // 주문 시전 관찰자 통지 — 같은 방의 **본인을 뺀** 점유자 전원에게 1건씩 발생시킨다(item:observed 선례).
+  // hit·self 결과에만 보낸다 — failed·mage-only는 오라클도 시전자에게만 출력한다. actor는 occupantRefShape다.
+  // target은 두 형태만 허용한다.
+  // - {kind:'self'}: 자기대상. killed를 싣지 않는다(HP 1에서 멈춰 사망이 없다).
+  // - {kind:'creature', name}: 몬스터 대상. killed 필수.
+  // killed의 유무가 바깥 객체 필드라 target.kind만으로는 판별 유니언을 만들 수 없다 — Zod 4의 바깥 type
+  // discriminatedUnion은 같은 type 리터럴을 가진 두 strictObject(또는 plain union)를 멤버로 받지 않는다.
+  // 그래서 target만 kind 판별 유니언으로 두고, "creature이면 killed 필수, self이면 killed 금지"는 refine으로
+  // 강제한다. 추론 타입은 killed?: boolean으로 느슨하므로, 정확한 판별 타입 MagicObservedEvent와 같은 판정을
+  // 쓰는 타입 가드 isWellFormedMagicObserved를 함께 export한다(파일 끝).
+  // correlationId는 싣지 않는다 — 다른 사람이 일으킨 상태 통지라 수신자의 요청과 짝지을 것이 없다.
+  z
+    .strictObject({
+      type: z.literal('magic:observed'),
+      actor: z.strictObject(occupantRefShape),
+      spellName: z.string().min(1),
+      target: z.discriminatedUnion('kind', [
+        z.strictObject({ kind: z.literal('self') }),
+        z.strictObject({ kind: z.literal('creature'), name: z.string().min(1) }),
+      ]),
+      killed: z.boolean().optional(),
+    })
+    .refine(hasConsistentKilled, {
+      path: ['killed'],
+      message: 'killed는 target.kind가 creature일 때만 필수이고 self일 때는 금지한다',
+    }),
   z.strictObject({
     type: z.literal('character:stats'),
     hpCurrent: z.int().min(0),
@@ -434,3 +496,29 @@ export const serverEventSchema = z.discriminatedUnion('type', [
 export type ErrorCode = z.infer<typeof errorCodeSchema>
 export type ServerEvent = z.infer<typeof serverEventSchema>
 export type InventoryItemView = z.infer<typeof inventoryItemViewSchema>
+
+type WireMagicObserved = Extract<ServerEvent, { type: 'magic:observed' }>
+
+/**
+ * magic:observed의 정확한 판별 타입 — 스키마 추론 타입(killed?: boolean)을 target.kind별로 좁힌 형태다.
+ * self 분기는 killed가 없고(never), creature 분기는 killed가 필수다. 스키마 refine이 이 불변식을 강제하므로
+ * 와이어를 통과한 값은 isWellFormedMagicObserved로 이 타입으로 좁힐 수 있다.
+ */
+export type MagicObservedEvent = Omit<WireMagicObserved, 'target' | 'killed'> &
+  (
+    | { target: { kind: 'self' }; killed?: never }
+    | { target: { kind: 'creature'; name: string }; killed: boolean }
+  )
+
+/** magic:observed 스키마 refine과 타입 가드가 공유하는 판정 — killed는 creature일 때만, 그리고 반드시 있다. */
+function hasConsistentKilled(event: {
+  readonly target: { readonly kind: 'self' | 'creature' }
+  readonly killed?: boolean | undefined
+}): boolean {
+  return (event.target.kind === 'creature') === (event.killed !== undefined)
+}
+
+/** 스키마 추론 magic:observed 값을 정확한 판별 타입 MagicObservedEvent로 좁힌다(스키마 refine과 같은 판정). */
+export function isWellFormedMagicObserved(event: WireMagicObserved): event is MagicObservedEvent {
+  return hasConsistentKilled(event)
+}
