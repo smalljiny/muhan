@@ -91,7 +91,7 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 
 ### G3 — realm 숙련 성장
 
-`realmGrowthAmount(m, exp, hpmax) = min(trunc(m*exp/max(1,hpmax)), exp)`(`realmGrowth.ts`, magic1.c:1122-1130)는 combat `deathDistribution`의 기여자 exp 공식과 형태가 같다. `offensiveSpell.applySpellDamage`(5단계)는 대상이 creature일 때만(`target.kind==='creature'`, PvE 가드) 이 함수를 호출한다. 인자는 오버킬 캡 `m`, 대상 `experience`, `hpmax`이며, 결과 성장량은 `SpellDamageOutcome.realmGrowth`로 보고한다. `caster.realm[]`에 실제로 쓰지는 않는다. 성장량 스칼라만 반환하고, 실제 write는 라이브 조립(#99)이 `markDirty` seam으로 처리한다. 자기 자신이나 PLAYER(PvP)가 대상이면 이 블록에 도달하지 않으므로 성장은 0이다.
+`realmGrowthAmount(m, exp, hpmax) = min(trunc(m*exp/max(1,hpmax)), exp)`(`realmGrowth.ts`, magic1.c:1122-1130)는 combat `deathDistribution`의 기여자 exp 공식과 형태가 같다. `offensiveSpell.applySpellDamage`(5단계)는 대상이 creature일 때만(`target.kind==='creature'`, PvE 가드) 이 함수를 호출한다. 인자는 오버킬 캡 `m`, 대상 `experience`, `hpmax`이며, 결과 성장량은 `SpellDamageOutcome.realmGrowth`로 보고한다. `offensiveSpell`은 `caster.realm[]`에 직접 쓰지 않고 성장량 스칼라만 반환한다. 플레이어 시전(#122, D13)에서는 `progress:cast` 핸들러가 몬스터 명중(`hit`)일 때만 `applyRealmGrowth(character, osp.realm, growth)`로 `character.realm[osp.realm-1]`에 더한 **새 문서**를 만들고(growth 0이면 같은 문서 참조), 되쓰기 단계에서 `markCharacterDirty`로 저장 마킹한다. 몬스터 시전자의 realm write와 `markDirty` seam 연결은 여전히 #99 담당이다. 자기 자신이나 PLAYER(PvP)가 대상이면 이 블록에 도달하지 않으므로 성장은 0이다.
 
 ### G4 — 지속효과 타이머
 
@@ -190,14 +190,14 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 
 이 계층은 **순수 로직 + seam**만 이식한다. 다음은 명시적으로 후속 토픽이 담당한다.
 
-- **라이브 command 라우팅**: `study`는 **연결이 끝났다**(#120, `progress:study`). `cast`(#122), `teach`(#119), `read`/`drink`/`zap`(#86)은 여전히 #106에서 이어지는 토픽들이 담당한다.
+- **라이브 command 라우팅**: `study`는 **연결이 끝났다**(#120, `progress:study`). `cast`는 **공격 주문 연결이 끝났다**(#122, `progress:cast` — [magic.md](magic.md) §플레이어 시전). 비-공격 주문의 플레이어 시전은 #228(회복·치유 8종, 해독·개안술=영구 실명 해제 포함)·#229(버프 14종, PINVIS 해제)·#230(디버프 6종)이 담당한다. `teach`(#119), `read`/`drink`/`zap`(#86)은 여전히 #106에서 이어지는 토픽들이 담당한다.
 - **production boot 연결**(effect와 crtSpell을 라이브 tick에 조립) → #99.
 - **몬스터 마나 재생**(`mpcur += MAX(1, mpmax/6)`, A6 §9) → #99. 플레이어 마나 재생은 이미 이식됐다(#81 `progression.md`).
 - **아이템(scroll/potion/wand) delivery** → #86. 이 계층은 `gated=true`(CAST) effect만 다룬다.
 - **self-heal 마나 검사·소비, SFHEAL 일일 제한** → #106(D7·D8).
-- **realm 성장 write 위치**: `realmGrowthAmount`는 순수 성장량 스칼라만 반환한다. `caster.realm[]` in-place write와 `markDirty` 연결은 이 계층에서 하지 않는다(#99). full-스냅샷 dirtyTracker의 last-write-wins와 충돌할 수 있는 부분은 연결할 때(#99) 조정한다.
+- **realm 성장 write 위치**: `realmGrowthAmount`는 순수 성장량 스칼라만 반환한다. 플레이어 시전의 write는 `applyRealmGrowth`와 핸들러의 저장 마킹이 담당한다(#122, D13). 몬스터 시전자의 `caster.realm[]` in-place write와 `markDirty` 연결은 이 계층에서 하지 않는다(#99). full-스냅샷 dirtyTracker의 last-write-wins와 충돌할 수 있는 부분은 연결할 때(#99) 조정한다.
 - **PvP 마법 사망과 숙련 손실**(`realm[n-5] -= profloss/(9-n)`) → 사망 처리 토픽이 담당한다. 이 계층의 realm 성장은 증가(+) write만 다룬다.
-- **PINVIS 해제**(시전할 때 caster의 은신 해제) → 라이브 caster 상태를 가진 토픽이 담당한다.
+- **PINVIS 해제**(시전할 때 caster의 은신 해제) → 라이브 caster 상태를 가진 토픽이 담당한다. 플레이어 공격 시전(#122)도 해제하지 않으며 #229로 이월했다.
 
 ## 관련 문서
 

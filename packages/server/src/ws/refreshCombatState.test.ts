@@ -28,13 +28,14 @@ describe('refreshCombatState', () => {
     expect(combatRegistry.has(ID)).toBe(false)
   })
 
-  it('라이브 문서로 flags·파생값을 다시 만들고 hp·mp·nextAttackAt은 등록 상태에서 이어받아 등록한다', () => {
+  it('라이브 문서로 flags·파생값을 다시 만들고 hp·mp·nextAttackAt·nextCastAt은 등록 상태에서 이어받아 등록한다', () => {
     const combatRegistry = createCombatRegistry()
     combatRegistry.register({
       ...assemblePlayerCombatState(liveOf(), NO_FLAGS),
       hpCurrent: 3,
       mpCurrent: 1,
       nextAttackAt: 107,
+      nextCastAt: 113,
     })
     const changed = liveOf(grantBlind(makeCharacter({ _id: ID, level: 9 }), INDEFINITE_UNTIL))
 
@@ -44,6 +45,11 @@ describe('refreshCombatState', () => {
     expect(combatRegistry.get(ID)).toBe(state)
     expect(F_ISSET(state?.flags ?? NO_FLAGS, PBLIND)).toBe(true)
     expect(state?.level).toBe(9)
-    expect(state).toMatchObject({ hpCurrent: 3, mpCurrent: 1, nextAttackAt: 107 })
+    expect(state).toMatchObject({
+      hpCurrent: 3,
+      mpCurrent: 1,
+      nextAttackAt: 107,
+      nextCastAt: 113,
+    })
   })
 })

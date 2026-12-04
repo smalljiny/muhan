@@ -9,8 +9,10 @@ import { INVINCIBLE } from '../combat/constants.js'
  *     묻지 않고 담긴 주문을 그대로 발동한다 — 콘텐츠(아이템 효과)를 규칙(시전 자격)으로 막지 않는다.
  *   - gated=true: 마나 → 클래스 → knowledge 순으로 판정하고 첫 실패에서 멈춘다.
  *
- * 마나 소비(applyCastGate)는 gated=true 통과 경로에서만 발생한다(A6 §2) — 실패·아이템 경로는 미소비.
- * 유일한 부수효과는 caster.mpCurrent write-through이며, 나머지는 순수 평가다.
+ * evaluateGate는 순수 평가다(마나 미소비). applyCastGate는 gated=true 통과 시 마나를 소비하는 변형이다(A6 §2,
+ * 유일한 부수효과는 caster.mpCurrent write-through). 공격 주문 경로는 applyCastGate를 쓰지 않는다 — 시전 진입이
+ * evaluateGate로 mana·knowledge만 검사하고(클래스 단계 미사용), 마나 차감은 공통 코어 castOffensiveAt이
+ * spell_fail 앞에서 한다(magic1.c:1086-1091). 실패·아이템 경로는 어느 쪽이든 마나를 소비하지 않는다.
  */
 
 /** 게이트 실패 사유 — 통과면 null. mana/class/knowledge는 gated=true에서만 나온다. */

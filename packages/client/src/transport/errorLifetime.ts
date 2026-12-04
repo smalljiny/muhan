@@ -6,7 +6,8 @@
 //   코드나 이벤트 타입이 추가되면 분류하지 않은 키가 컴파일 오류로 드러나게 한다(스펙 OQ3).
 // - 본인 공격은 combat:attacked, 관찰은 combat:observed로 타입이 갈려 분류를 유지한다 — combat:attacked는
 //   요청 소켓에만 돌아가는 본인 공격 결과라 해제 이벤트이고, 같은 방 다른 플레이어의 공격 통지는
-//   combat:observed로 따로 와서 해제하지 않는다(#186 D2·D9).
+//   combat:observed로 따로 와서 해제하지 않는다(#186 D2·D9). 주문 시전도 같은 결로 본인 결과 magic:cast는
+//   해제하고 관찰 통지 magic:observed는 해제하지 않는다(#122 §3.1).
 
 import type { ErrorCode, ServerEvent } from 'shared/protocol'
 
@@ -49,6 +50,9 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'inventory:added': true,
   // 소지품 스냅샷 — 조회 응답(list)과 진입 동기화(entry) 모두 본인 조작·진입의 결과다(#222 §3.5).
   'inventory:snapshot': true,
+  // 본인 주문 시전 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다. failed·mage-only도 명령이 시전 판정까지
+  // 간 결과라 해제한다(combat:attacked 선례, #122 §3.1).
+  'magic:cast': true,
   // 다른 플레이어가 일으키는 통지라 자신의 조작 결과가 아니다.
   'world:presence': false,
   'chat:said': false,
@@ -62,6 +66,9 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'combat:aggro': false,
   // 다른 플레이어의 줍기 통지라 본인 조작 결과가 아니다(world:presence 선례). 함께 오는 world:room은 해제한다.
   'item:observed': false,
+  // 다른 플레이어의 주문 시전 통지라 본인 조작 결과가 아니다(combat:observed 선례, #122 §3.1). 처치 뒤 함께
+  // 오는 world:room은 해제한다.
+  'magic:observed': false,
   // 핸드셰이크 응답이다.
   'system:hello': false,
   // 재연결·재동기 지시 통지다.

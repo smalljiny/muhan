@@ -20,7 +20,7 @@ import {
  *   - rollsSpellFail = 전사계 6클래스 집합 predicate. 단, 오라클의 호출 조건은 주문 fn마다 다르다 —
  *     offensive_spell(magic1.c:1089)은 클래스 무관 호출, mend(SMENDW)는 BARBARIAN/FIGHTER/ASSASSIN만,
  *     vigor는 class 게이트가 먼저 막아 CAST에서 도달하지 않는다. 그래서 이 predicate는 범용 호출 조건이 아니다.
- * 몬스터 시전 seam(crtSpell)이 offensive 분기(마나 소비 뒤·데미지 핸들러 앞)와 SMENDW self-heal에서
+ * 공격 주문 공통 코어(castOffensiveAt — 마나 소비 뒤·데미지 핸들러 앞)와 몬스터 SMENDW self-heal(crtSpell)이
  * spellFail을 직접 호출한다. offensive 데미지 함수(offensiveSpell) 안에는 굴림이 없다.
  */
 
@@ -85,7 +85,7 @@ const WARRIOR_CLASSES: ReadonlySet<number> = new Set([
 /**
  * 전사계 6클래스 집합 predicate(A6 §3).
  *
- * offensive_spell은 클래스 무관하게 spell_fail을 부르므로(magic1.c:1089) 몬스터 시전 경로(crtSpell)는 이
+ * offensive_spell은 클래스 무관하게 spell_fail을 부르므로(magic1.c:1089) 공격 주문 코어(castOffensiveAt)는 이
  * predicate를 쓰지 않는다. 주문 fn별 호출 조건이 필요한 후속 경로(#86 아이템 delivery 등)를 위해 남겨 둔다.
  */
 export function rollsSpellFail(cls: number): boolean {

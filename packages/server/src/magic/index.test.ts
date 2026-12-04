@@ -25,6 +25,14 @@ describe('magic 배럴', () => {
     expect(typeof magic.isSelfTargetSpell).toBe('function')
   })
 
+  it('공격 주문 공통 코어 castOffensiveAt을 재export한다', () => {
+    expect(typeof magic.castOffensiveAt).toBe('function')
+  })
+
+  it('자기대상 공격 주문 castOffensiveSelf를 재export한다', () => {
+    expect(typeof magic.castOffensiveSelf).toBe('function')
+  })
+
   it('카탈로그 인터페이스는 배럴에 노출하지 않는다(shared/magic 소유)', () => {
     expect('SPELL_CATALOG' in magic).toBe(false)
     expect('spellByNo' in magic).toBe(false)

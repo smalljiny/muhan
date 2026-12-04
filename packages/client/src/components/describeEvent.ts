@@ -38,7 +38,26 @@
 //   adjustment가 와이어에 없어 이름만으로 묶는다(spec D8 known-divergence).
 // - entry(진입 상태 동기화): 로그 줄을 쓰지 않는다 — null을 돌려주고, EventLog는 null 행을 그리지 않는다.
 // inventory:added는 별도 문구 없이 기본(원시 JSON) 표시를 따른다.
-import type { ServerEvent } from 'shared/protocol'
+//
+// magic:cast(본인 주문 시전 결과)는 outcome으로 가르고, 오라클(magic1.c·magic8.c) 문장 여러 개를 공백 하나로
+// 이어 한 줄로 쓴다(item:gotGold 선례).
+// - hit: `당신은 <spell> 주문을 <target>에게 걸었습니다. 주문이 <damage>만큼의 피해를 주었습니다.`
+//   killed면 뒤에 `당신은 <target>을(를) 죽였습니다.`
+// - self: `당신은 <spell> 주문을 자신에게 겁니다. 주술이 <damage>만큼의 피해를 주었습니다.`
+//   clampedToOne이면 뒤에 `!! 좋아요.. 죽을려면 무슨짓을 못하겠어요. !!`
+// - failed: `당신의 주문이 실패했습니다.` / mage-only: `도술사만이 쓸 수 있는 마법입니다.`
+// magic:observed(같은 방 다른 플레이어의 시전 관찰)는 target.kind로 가른다.
+// - creature: `<actor>이(가) <spell> 주문을 <name>에게 외웁니다.` killed면 뒤에 `<actor>이(가) <name>을(를) 죽여버렸습니다.`
+// - self: `<actor>이(가) <spell> 주술을 자신에게 걸고 있습니다.`
+// 오라클 원문은 이름 뒤 조사를 `이`·`을`로 고정하지만, 이름 뒤 조사는 combat:aggro 선례대로 `이(가)`·`을(를)`로
+// 병기한다(받침 판정 유틸이 없다). 고정 낱말 뒤 조사(`주문을`·`주술을`)는 원문 그대로다.
+// magic:observed는 shared의 isWellFormedMagicObserved로 정확한 판별 타입(MagicObservedEvent)까지 좁혀 쓰고,
+// 좁혀지지 않는 값(스키마 refine이 막아 와이어로는 오지 않는다)은 기본(원시 JSON) 표시를 따른다.
+import {
+  isWellFormedMagicObserved,
+  type MagicObservedEvent,
+  type ServerEvent,
+} from 'shared/protocol'
 
 type CombatRoundEvent = Extract<ServerEvent, { type: 'combat:round' }>
 type CombatObservedEvent = Extract<ServerEvent, { type: 'combat:observed' }>
@@ -46,6 +65,7 @@ type CombatAggroEvent = Extract<ServerEvent, { type: 'combat:aggro' }>
 type ItemGotGoldEvent = Extract<ServerEvent, { type: 'item:gotGold' }>
 type ItemObservedEvent = Extract<ServerEvent, { type: 'item:observed' }>
 type InventorySnapshotEvent = Extract<ServerEvent, { type: 'inventory:snapshot' }>
+type MagicCastEvent = Extract<ServerEvent, { type: 'magic:cast' }>
 
 /**
  * 이벤트 로그 한 행의 표시 문자열. null이면 로그 줄을 쓰지 않는 이벤트다(진입 소지품 스냅샷 등).
@@ -77,6 +97,14 @@ export function describeEvent(
   }
   if (event.type === 'inventory:snapshot') {
     return describeInventorySnapshot(event)
+  }
+  if (event.type === 'magic:cast') {
+    return describeMagicCast(event)
+  }
+  if (event.type === 'magic:observed') {
+    // 스키마 refine이 보장하는 killed 불변식으로 정확한 판별 타입까지 좁힌다. 좁혀지지 않는 값(와이어로는 오지
+    // 않는다)은 기본 표시(원시 JSON)로 둔다.
+    return isWellFormedMagicObserved(event) ? describeMagicObserved(event) : JSON.stringify(event)
   }
   return JSON.stringify(event)
 }
@@ -135,6 +163,39 @@ function describeItemObserved(event: ItemObservedEvent): string {
   return `${event.actor.name}이(가) ${event.itemName}을(를) 줍습니다.`
 }
 
+function describeMagicCast(event: MagicCastEvent): string {
+  switch (event.outcome) {
+    case 'hit':
+      return joinSentences([
+        `당신은 ${event.spellName} 주문을 ${event.targetName}에게 걸었습니다.`,
+        `주문이 ${event.damage}만큼의 피해를 주었습니다.`,
+        event.killed ? `당신은 ${event.targetName}을(를) 죽였습니다.` : null,
+      ])
+    case 'self':
+      return joinSentences([
+        `당신은 ${event.spellName} 주문을 자신에게 겁니다.`,
+        `주술이 ${event.damage}만큼의 피해를 주었습니다.`,
+        event.clampedToOne ? '!! 좋아요.. 죽을려면 무슨짓을 못하겠어요. !!' : null,
+      ])
+    case 'failed':
+      return '당신의 주문이 실패했습니다.'
+    case 'mage-only':
+      return '도술사만이 쓸 수 있는 마법입니다.'
+  }
+}
+
+function describeMagicObserved(event: MagicObservedEvent): string {
+  const actorName = event.actor.name
+  if (event.target.kind === 'self') {
+    return `${actorName}이(가) ${event.spellName} 주술을 자신에게 걸고 있습니다.`
+  }
+  const targetName = event.target.name
+  return joinSentences([
+    `${actorName}이(가) ${event.spellName} 주문을 ${targetName}에게 외웁니다.`,
+    event.killed ? `${actorName}이(가) ${targetName}을(를) 죽여버렸습니다.` : null,
+  ])
+}
+
 function describeInventorySnapshot(event: InventorySnapshotEvent): string | null {
   if (event.reason === 'entry') return null
   const carriedNames = event.items.filter((item) => !item.equipped).map((item) => item.name)
@@ -160,7 +221,17 @@ function groupAdjacentNames(names: readonly string[]): readonly NameGroup[] {
   }, [])
 }
 
-// null 세그먼트(해당 사항 없음)를 빼고 ` · `로 잇는다.
+// null 조각(해당 사항 없음)을 빼고 separator로 잇는다.
+function joinNonNull(parts: readonly (string | null)[], separator: string): string {
+  return parts.filter((part): part is string => part !== null).join(separator)
+}
+
+// 여러 문장을 공백 하나로 이어 한 줄로 만든다.
+function joinSentences(sentences: readonly (string | null)[]): string {
+  return joinNonNull(sentences, ' ')
+}
+
+// 세그먼트를 ` · `로 잇는다.
 function joinSegments(segments: readonly (string | null)[]): string {
-  return segments.filter((segment): segment is string => segment !== null).join(' · ')
+  return joinNonNull(segments, ' · ')
 }

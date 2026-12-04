@@ -93,7 +93,7 @@ describe('createAttackHandler — 쿨다운 게이트', () => {
   it('now < nextAttackAt이면 rule_rejected로 거부하고 initiateAttack을 부르지 않는다', () => {
     const { handler } = setup({
       creatures: [makeToughCreature()],
-      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5 },
+      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5, nextCastAt: 0 },
     })
 
     const events = run(handler, attackCommand('고블린'))
@@ -106,7 +106,7 @@ describe('createAttackHandler — 쿨다운 게이트', () => {
   it('now === nextAttackAt이면 공격이 통과한다 (경계)', () => {
     const { handler } = setup({
       creatures: [makeToughCreature()],
-      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW },
+      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW, nextCastAt: 0 },
     })
 
     const events = run(handler, attackCommand('고블린'))
@@ -217,7 +217,7 @@ describe('createAttackHandler — 무적 게이트', () => {
   it('게이트에 막혀도 쿨다운을 소모한다 (오라클 command5.c:138 순서)', () => {
     const { handler, combatRegistry } = setup({
       creatures: [makeToughCreature({ flags: flagsHex(MUNKIL) })],
-      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW },
+      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW, nextCastAt: 0 },
     })
 
     run(handler, attackCommand('고블린'))
@@ -227,7 +227,11 @@ describe('createAttackHandler — 무적 게이트', () => {
 
   // 거부 경로는 캐릭터 상태를 건드리지 않는다 — 쿨다운만 소모하고 hp·경험치·영속 마킹은 불변이다.
   it.each([
-    ['쿨다운 미도래', { carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5 } }, '고블린'],
+    [
+      '쿨다운 미도래',
+      { carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5, nextCastAt: 0 } },
+      '고블린',
+    ],
     ['대상 미해소', {}, '없는것'],
     ['무적 게이트', { creatureFlags: flagsHex(MUNKIL) }, '고블린'],
   ])(
@@ -338,7 +342,7 @@ describe('createAttackHandler — hp·mp 되쓰기', () => {
       character: makeCharacter({ _id: 'char-1', hpCurrent: 42, mpCurrent: 15 }),
       creatures: [makeToughCreature()],
       // 몬스터 반격으로 이미 깎인 전투상태(캐릭터 문서와 다른 값).
-      carry: { hpCurrent: 20, mpCurrent: 5, nextAttackAt: NOW },
+      carry: { hpCurrent: 20, mpCurrent: 5, nextAttackAt: NOW, nextCastAt: 0 },
     })
 
     const events = run(handler, attackCommand('고블린'))
@@ -387,7 +391,7 @@ describe('createAttackHandler — 킬 경로', () => {
     const { handler, liveRegistry } = setup({
       character: makeCharacter({ _id: 'char-1', experience: 30, hpCurrent: 42, mpCurrent: 15 }),
       creatures: [makeFragileCreature()],
-      carry: { hpCurrent: 20, mpCurrent: 5, nextAttackAt: NOW },
+      carry: { hpCurrent: 20, mpCurrent: 5, nextAttackAt: NOW, nextCastAt: 0 },
     })
 
     run(handler, attackCommand('고블린'))

@@ -302,6 +302,139 @@ describe('describeEvent item events', () => {
   })
 })
 
+describe('describeEvent magic events', () => {
+  type MagicCastEvent = Extract<ServerEvent, { type: 'magic:cast' }>
+  type MagicObservedEvent = Extract<ServerEvent, { type: 'magic:observed' }>
+
+  const ACTOR = { characterId: 'c2', name: '무한도사' }
+
+  function hit(killed: boolean): MagicCastEvent {
+    return {
+      type: 'magic:cast',
+      outcome: 'hit',
+      spellName: '화염',
+      targetName: '고블린',
+      damage: 12,
+      killed,
+    }
+  }
+
+  function self(clampedToOne: boolean): MagicCastEvent {
+    return { type: 'magic:cast', outcome: 'self', spellName: '화염', damage: 7, clampedToOne }
+  }
+
+  function observedCreature(killed: boolean): MagicObservedEvent {
+    return {
+      type: 'magic:observed',
+      actor: ACTOR,
+      spellName: '화염',
+      target: { kind: 'creature', name: '고블린' },
+      killed,
+    }
+  }
+
+  const OBSERVED_SELF: MagicObservedEvent = {
+    type: 'magic:observed',
+    actor: ACTOR,
+    spellName: '화염',
+    target: { kind: 'self' },
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('renders a magic:cast hit as the cast sentence followed by the damage sentence', () => {
+    expect(describeEvent(hit(false))).toBe(
+      '당신은 화염 주문을 고블린에게 걸었습니다. 주문이 12만큼의 피해를 주었습니다.',
+    )
+  })
+
+  it('appends the kill sentence to a killing magic:cast hit', () => {
+    expect(describeEvent(hit(true))).toBe(
+      '당신은 화염 주문을 고블린에게 걸었습니다. 주문이 12만큼의 피해를 주었습니다. ' +
+        '당신은 고블린을(를) 죽였습니다.',
+    )
+  })
+
+  it('renders a magic:cast self as the self-cast sentence followed by the damage sentence', () => {
+    expect(describeEvent(self(false))).toBe(
+      '당신은 화염 주문을 자신에게 겁니다. 주술이 7만큼의 피해를 주었습니다.',
+    )
+  })
+
+  it('appends the clamp sentence when a self cast stopped at 1 HP', () => {
+    expect(describeEvent(self(true))).toBe(
+      '당신은 화염 주문을 자신에게 겁니다. 주술이 7만큼의 피해를 주었습니다. ' +
+        '!! 좋아요.. 죽을려면 무슨짓을 못하겠어요. !!',
+    )
+  })
+
+  it('renders a failed magic:cast as the spell-fail sentence', () => {
+    expect(describeEvent({ type: 'magic:cast', outcome: 'failed', spellName: '화염' })).toBe(
+      '당신의 주문이 실패했습니다.',
+    )
+  })
+
+  it('renders a mage-only magic:cast as the mage-only sentence', () => {
+    expect(describeEvent({ type: 'magic:cast', outcome: 'mage-only', spellName: '지옥불' })).toBe(
+      '도술사만이 쓸 수 있는 마법입니다.',
+    )
+  })
+
+  it('renders magic:observed on a creature as "<actor>이(가) <spell> 주문을 <name>에게 외웁니다."', () => {
+    expect(describeEvent(observedCreature(false))).toBe(
+      '무한도사이(가) 화염 주문을 고블린에게 외웁니다.',
+    )
+  })
+
+  it('appends the kill sentence to a killing magic:observed on a creature', () => {
+    expect(describeEvent(observedCreature(true))).toBe(
+      '무한도사이(가) 화염 주문을 고블린에게 외웁니다. 무한도사이(가) 고블린을(를) 죽여버렸습니다.',
+    )
+  })
+
+  it('renders magic:observed on self as "<actor>이(가) <spell> 주술을 자신에게 걸고 있습니다."', () => {
+    expect(describeEvent(OBSERVED_SELF)).toBe('무한도사이(가) 화염 주술을 자신에게 걸고 있습니다.')
+  })
+
+  it('falls back to raw JSON for a magic:observed that violates the killed invariant', () => {
+    // 스키마 refine이 막는 형태라 와이어로는 오지 않는다 — 정확한 판별 타입으로 좁히지 못하면 원시 JSON을 쓴다.
+    const selfWithKilled: ServerEvent = { ...OBSERVED_SELF, killed: true }
+    const { killed: _killed, ...creatureWithoutKilled } = observedCreature(false)
+    expect(describeEvent(selfWithKilled)).toBe(JSON.stringify(selfWithKilled))
+    expect(describeEvent(creatureWithoutKilled)).toBe(JSON.stringify(creatureWithoutKilled))
+  })
+
+  const MAGIC_EVENTS: readonly ServerEvent[] = [
+    hit(true),
+    self(true),
+    observedCreature(true),
+    OBSERVED_SELF,
+  ]
+
+  it('keeps every magic summary on a single line', () => {
+    for (const event of MAGIC_EVENTS) {
+      expect(describeEvent(event)).not.toMatch(/[\r\n]/)
+    }
+  })
+
+  it('does not serialize magic events', () => {
+    const magicEvents = MAGIC_EVENTS
+    const other: ServerEvent = { type: 'debug:echo:result', text: '퐁' }
+    const spy = vi.spyOn(JSON, 'stringify')
+
+    magicEvents.forEach((event) => describeEvent(event))
+    describeEvent(other)
+
+    expect(spy.mock.calls.filter(([arg]) => magicEvents.includes(arg as ServerEvent))).toHaveLength(
+      0,
+    )
+    // 양성 대조: spy가 실제로 호출을 잡고 있음을 같은 테스트에서 확인한다.
+    expect(spy.mock.calls.filter(([arg]) => arg === other)).toHaveLength(1)
+  })
+})
+
 describe('describeEvent inventory events', () => {
   type InventorySnapshot = Extract<ServerEvent, { type: 'inventory:snapshot' }>
   type Item = InventorySnapshot['items'][number]

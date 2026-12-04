@@ -4,6 +4,7 @@ import {
   targetOrdinalPayloadSchema,
   CHAT_TEXT_MAX,
   CHAT_TARGET_MAX,
+  COMMAND_TARGET_MAX,
 } from './payloads.js'
 
 /**
@@ -125,6 +126,27 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     type: z.literal('inventory:list'),
     id: z.string().optional(),
   }),
+  // 주문 시전 명령 — spell은 주문명(정확 일치 또는 유일 접두 — 해석은 서버 담당), target은 방 안의 대상이고
+  // 없으면 자기대상이다. 주문 해석·게이트·피해 판정은 전부 서버가 담당하고 클라는 지목만 보낸다.
+  // id는 상관 키(선택) — 성공 통지 magic:cast는 상태 이벤트라 상관 키를 싣지 않고, 거부 시 error 이벤트가
+  // 이 id를 correlationId로 반향한다(combat:attack 선례).
+  //
+  // targetOrdinalPayloadSchema를 통째로 spread하지 않는다 — 그 블록의 target은 필수라 "target 생략 = 자기대상"
+  // 의도와 충돌한다. 대신 필드 단위로 가져와(target만 optional로) 형태·상한의 단일 출처를 지킨다.
+  // ordinal은 target이 있을 때만 뜻이 있으므로(같은 이름 대상의 서수) refine으로 target 없는 ordinal을 막는다.
+  // Zod 4의 refine은 ZodObject를 그대로 돌려줘 discriminatedUnion 멤버로 둘 수 있다(commands.test.ts가 확인).
+  z
+    .strictObject({
+      type: z.literal('progress:cast'),
+      spell: z.string().min(1).max(COMMAND_TARGET_MAX),
+      target: targetOrdinalPayloadSchema.shape.target.optional(),
+      ordinal: targetOrdinalPayloadSchema.shape.ordinal,
+      id: z.string().optional(),
+    })
+    .refine((command) => command.ordinal === undefined || command.target !== undefined, {
+      path: ['ordinal'],
+      message: 'ordinal은 target이 있을 때만 허용한다',
+    }),
 ])
 
 export type ClientCommand = z.infer<typeof clientCommandSchema>

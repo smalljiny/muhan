@@ -65,7 +65,7 @@ server에 두고, 순수 공식 하위 모듈로 나눠 테스트하기 쉽게 �
 | `flee.ts` | `decideFlee`. PWIMPY/PFEARS 도주를 결정한다(순수, boolean 반환). |
 | `combatTick.ts` | `createCombatTick(deps)`. `onCombatTick` 핸들러 팩토리다(몬스터 근접, MMAGIC seam, 적 플레이어 반격, #91 라운드 순서, 라운드 보고 seam `onRoundResolved`). `CombatRoundReport`·`IncomingAction` 타입도 여기서 정의한다. |
 | `initiateAttack.ts` | 플레이어 오프너 `initiateAttack`. 개시 게이트(pre/post 무적 분해), `resolveAttack` 1회, death ripple, 적대 등록을 묶는다. **#121이 `ws/handlers/attack.ts`에서 라이브로 호출한다.** |
-| `assemblePlayerCombatState.ts` | `LiveCharacter` → `PlayerCombatState` 조립기(순수, #121). 장비 페어링, `projectEquipStats` 변환, WIELD 무기 해석을 묶어 전투 입력을 만든다. `flags`는 합성하지 않고 주입받는다. 다음 조립으로 넘길 3필드를 만드는 `toCarry`도 함께 export한다. |
+| `assemblePlayerCombatState.ts` | `LiveCharacter` → `PlayerCombatState` 조립기(순수, #121). 장비 페어링, `projectEquipStats` 변환, WIELD 무기 해석을 묶어 전투 입력을 만든다. `flags`는 합성하지 않고 주입받는다. 다음 조립으로 넘길 4필드(hp·mp·`nextAttackAt`·`nextCastAt`)를 만드는 `toCarry`도 함께 export한다. |
 | `applyVitals.ts` | 전투상태의 hp·mp를 캐릭터 문서에 병합한다(순수, #121). 하한 0 클램프를 담당한다. `combatant.ts`의 피해 차감에는 클램프가 없어 음수가 될 수 있다. 그런데 `characterSchema`와 와이어 `character:stats`가 둘 다 `min(0)`이라 음수 값은 조용한 flush 실패로 이어진다. 되쓰기 지점이 둘(공격 핸들러, 세션 종료)이라 별도 모듈로 뺐다. |
 | `creatureLedgers.ts` | `createCreatureLedgers()`. `Map<instanceId, DamageLedger>` 라우터다(#121). 아래 "ledger per-creature 스코핑" 문제를 해결한다. `for`(없으면 생성)·`discard`(원장 폐기)·`forget`(공격자 항목 하나 제거, 원장을 만들지 않고 비면 라우터에서 삭제)·`has`(조회 전용)와, 적 항목·원장 항목을 짝으로 지우는 `forgetEnemy`를 제공한다. |
 | `clearCharacterEnmity.ts` | `clearCharacterEnmity(rooms, ledgers, characterId)`. 주어진 방들의 모든 몬스터에서 한 캐릭터의 적 항목·원장 항목을 짝으로 지운다(세션 종결 정리, 오라클 `clear_enm_crt`). |
@@ -498,6 +498,7 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 - **가변 carve-out**: 이 객체는 가변이다. 전투 resolver가 `hpCurrent`/`mpCurrent`/`nextAttackAt`을
   in-place로 갱신하고, 레지스트리는 그 참조를 들고 있다.
 - `nextAttackAt`은 몬스터의 `nextActionAt`과 다른 별도 필드(플레이어 세션 액터 타이머)다.
+- `nextCastAt`(#122)은 재시전 대기시간 타이머다. 시전 핸들러가 `hit`·`self` 뒤 등록 상태에 쓰고, 근접 `nextAttackAt`과 독립이며 저장하지 않는다(재부팅·세션 종료 시 0).
 
 **세션 lifecycle 연결은 #121이 채웠다.** `ws/liveWorldWiring.ts`가 진입 코어의 `place`/`release`를 감싸서
 월드에 들어올 때 `register`하고 세션이 끝날 때 `remove`한다. `world/`가 `combat/`을 import하지 않는 규약을
@@ -505,7 +506,7 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 어댑터는 제거를 하지 않는다.
 
 조립 입력은 `assemblePlayerCombatState(live, flags, carry?)`가 만든다. 다시 조립하는 시점은
-**공격할 때마다, 그리고 세션 진입(`place`)** 두 가지다. 진행 중인 전투의 hp, mp, `nextAttackAt`은 `toCarry`로
+**공격·시전할 때마다, 그리고 세션 진입(`place`)**이다. 진행 중인 전투의 hp, mp, `nextAttackAt`, `nextCastAt`(#122 재시전 대기시간)은 `toCarry`로
 이어받는다. 이렇게 하면 무효화 규칙 없이도 레벨업과 장비 변경이 다음 공격에 자동으로 반영되고, 진행 중인
 전투는 초기화되지 않는다. `place`에도 carry가 필요한 이유는 다음과 같다. 진입 코어가 멱등이라 재접속 시
 일찍 반환하는데, 래퍼가 무조건 덮어쓰면 `nextAttackAt`이 0으로 돌아가 재접속으로 쿨다운을 지울 수 있다.
@@ -601,7 +602,7 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
   - **은신·투명 필터 입력(D7)**: PHIDDN·PDMINV는 영속 경로가 없어 `composeCharacterFlags`가 항상 0을 돌려주므로
     필터가 실효하지 않는다. PINVIS는 `buffs`의 활성 SINVIS에서 파생되므로, 저장된 활성 투명 버프가 있는 플레이어는
     MDINVI 없는 몬스터의 후보에서 빠진다. 후보 flags는 진입 때 조립한 전투상태 스냅샷이 아니라 선공 tick 시각에
-    `composeCharacterFlags`로 다시 합성한 값(`currentFlags` seam)이라, 버프가 만료된 뒤 첫 행동 tick부터 다시 후보가 된다. 플레이 중 투명 버프를 새로 거는 라이브 경로(cast #122, 아이템 delivery)는 아직 없다.
+    `composeCharacterFlags`로 다시 합성한 값(`currentFlags` seam)이라, 버프가 만료된 뒤 첫 행동 tick부터 다시 후보가 된다. 플레이 중 투명 버프를 새로 거는 라이브 경로(버프 시전 #229, 아이템 delivery)는 아직 없다. #122는 공격 주문만 연결했다.
 - **기여자 기준 divergence(오라클보다 좁음)**: 오라클 분배 루프의 게이트는 `find_who(ep->enemy)`다. 즉 그 자리에
   있는지(present)만 보고 데미지는 보지 않는다. 그래서 present인 0-데미지 적도 exp(버림 후 0), 성향 페널티,
   groupkill 카운트를 받는다. 이 포트는 기여자를 `damage > 0`으로 좁혀 그런 적을 뺀다. 즉 awards, groupkill,

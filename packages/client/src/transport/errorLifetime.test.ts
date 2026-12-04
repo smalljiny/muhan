@@ -38,6 +38,7 @@ const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'item:got',
   'inventory:added',
   'inventory:snapshot',
+  'magic:cast',
 ]
 
 const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
@@ -48,6 +49,7 @@ const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'combat:observed',
   'combat:aggro',
   'item:observed',
+  'magic:observed',
   'system:hello',
   'system:reload',
   'debug:echo:result',
@@ -109,7 +111,15 @@ describe('clearsTransientErrorOn', () => {
 
 describe('CLEARS_TRANSIENT_ERROR', () => {
   it('키 집합이 serverEventSchema의 type 리터럴 집합과 같다', () => {
-    const schemaTypes = serverEventSchema.options.map((option) => option.shape.type.value)
+    // magic:cast처럼 판별 유니언이 중첩된 멤버는 모든 하위 멤버의 type을 펼쳐 모은다 — 하위 멤버마다 type이
+    // 다르게 잘못 선언돼도 누락 없이 드러나도록 첫 멤버만 읽지 않는다. 중복은 Set으로 합친다.
+    const schemaTypes = new Set(
+      serverEventSchema.options.flatMap((option) =>
+        'shape' in option
+          ? [option.shape.type.value]
+          : option.options.map((member) => member.shape.type.value),
+      ),
+    )
     expect(Object.keys(CLEARS_TRANSIENT_ERROR).sort()).toEqual([...schemaTypes].sort())
   })
 

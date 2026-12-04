@@ -33,3 +33,20 @@ export function seqRng(values: readonly number[]): CombatRng {
     return v
   }
 }
+
+/**
+ * (min,max) 인자를 기록하는 rng 스텁 — 시퀀스 소진 후엔 min을 반환한다. seqRng와 달리 초과 호출에 throw하지
+ * 않으므로 굴림 개수·범위·순서를 `calls`로 관찰하는 테스트에 쓴다.
+ */
+export function spyRng(values: readonly number[]): {
+  rng: CombatRng
+  calls: [number, number][]
+} {
+  const calls: [number, number][] = []
+  let i = 0
+  const rng: CombatRng = (min, max) => {
+    calls.push([min, max])
+    return values[i++] ?? min
+  }
+  return { rng, calls }
+}

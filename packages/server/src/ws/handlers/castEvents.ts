@@ -1,0 +1,79 @@
+import type { CreatureInstance, MagicObservedEvent, ServerEvent } from 'shared'
+import type { CastOffensiveResult, CastOffensiveSelfResult } from '../../magic/castOffensive.js'
+
+/**
+ * 시전 결과·관찰자 이벤트 빌더 — `cast.ts` 핸들러가 실행 결과를 와이어 이벤트로 사상할 때 쓴다(스펙 §3.1).
+ * 핸들러 본문을 400줄 이하로 유지하려고 분리했다. 관찰자 전송 자체(격리·2b 방 뷰)는 공용
+ * `ws/observerBroadcast.ts`가 담당한다.
+ *
+ * 두 빌더 모두 `execution.kind`로 먼저 분기한다 — 대상 종류별 결과 타입(`CastOffensiveResult`·
+ * `CastOffensiveSelfResult`)이 그 분기에서 좁혀지므로 "자기대상에 hit" 같은 불가능 조합이 타입에 없다.
+ */
+
+/** 시전 실행 결과 — 대상별 실행 함수의 반환을 대상 정보와 함께 묶는다. */
+export type CastExecution =
+  | {
+      readonly kind: 'creature'
+      readonly creature: Pick<CreatureInstance, 'instanceId' | 'name'>
+      readonly result: CastOffensiveResult
+    }
+  | { readonly kind: 'self'; readonly result: CastOffensiveSelfResult }
+
+/** 와이어 `magic:cast` — 스키마에서 파생한다. */
+export type MagicCastEvent = Extract<ServerEvent, { type: 'magic:cast' }>
+
+/**
+ * 본인 결과 `magic:cast`를 짓는다(스펙 §3.1 outcome 4종).
+ *   - 몬스터 명중 → hit{targetName, damage, killed}. damage는 저항 뒤 적용 피해(`outcome.dmg`)다.
+ *   - 자기대상 → self{damage, clampedToOne}. damage는 HP 1 클램프 前 굴린 피해다.
+ *   - spell_fail → failed, tier5 도술사 차단 → mage-only.
+ */
+export function buildMagicCastEvent(spellName: string, execution: CastExecution): MagicCastEvent {
+  if (execution.kind === 'self') {
+    const { result } = execution
+    if (result.kind === 'mage-only') return { type: 'magic:cast', outcome: 'mage-only', spellName }
+    return {
+      type: 'magic:cast',
+      outcome: 'self',
+      spellName,
+      damage: result.dmg,
+      clampedToOne: result.clampedToOne,
+    }
+  }
+  const { result, creature } = execution
+  if (result.kind === 'failed') return { type: 'magic:cast', outcome: 'failed', spellName }
+  if (result.kind === 'mage-only') return { type: 'magic:cast', outcome: 'mage-only', spellName }
+  return {
+    type: 'magic:cast',
+    outcome: 'hit',
+    spellName,
+    targetName: creature.name,
+    damage: result.outcome.dmg,
+    killed: result.outcome.died,
+  }
+}
+
+/**
+ * 관찰자 결과 `magic:observed`를 짓는다(스펙 §3.1). `hit`·`self`에만 짓고 `failed`·`mage-only`는
+ * `undefined`다(오라클도 시전자에게만 출력). 자기대상 분기는 `killed` 키를 싣지 않는다(strict 스키마 refine).
+ * 시전자 이름 해석·미해석 생략은 공용 관찰자 전송이 담당하고, 이 함수는 해석된 이름을 받는다.
+ */
+export function buildMagicObservedEvent(
+  actor: { readonly characterId: string; readonly name: string },
+  spellName: string,
+  execution: CastExecution,
+): MagicObservedEvent | undefined {
+  if (execution.kind === 'self') {
+    if (execution.result.kind !== 'self') return undefined
+    return { type: 'magic:observed', actor, spellName, target: { kind: 'self' } }
+  }
+  const { result, creature } = execution
+  if (result.kind !== 'hit') return undefined
+  return {
+    type: 'magic:observed',
+    actor,
+    spellName,
+    target: { kind: 'creature', name: creature.name },
+    killed: result.outcome.died,
+  }
+}

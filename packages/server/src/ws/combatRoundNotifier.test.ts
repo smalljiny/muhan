@@ -59,6 +59,7 @@ function makeState(characterId: string, hpCurrent: number, mpCurrent: number): P
     alignment: 1,
     weapon: null,
     nextAttackAt: 0,
+    nextCastAt: 0,
   }
 }
 

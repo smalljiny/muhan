@@ -53,6 +53,8 @@ import { createAggroNotifier } from './aggroNotifier.js'
 import { createStatusGrant } from './statusGrant.js'
 import { createHealthPulseHandler, type HealthPulseWiringDeps } from './healthPulseWiring.js'
 import type { AttackHandlerDeps } from './handlers/attack.js'
+import type { CastHandlerDeps } from './handlers/cast.js'
+import { createCastDeps } from './castWiring.js'
 import type { GetHandlerDeps } from './handlers/get.js'
 import type { InventoryHandlerDeps } from './handlers/inventory.js'
 import type { LiveWorldBinding } from './liveWorldBinding.js'
@@ -241,15 +243,9 @@ export interface LiveWorldWiring {
   readonly liveWorldBinding: LiveWorldBinding
   /** world:move 연결용 이동 의존(라이브 레지스트리·tryMove seam·markCharacterDirty). */
   readonly moveDeps: MoveHandlerDeps
-  /**
-   * progress:train 연결용 연마 의존(라이브 레지스트리·by-character 방 리졸버·markCharacterDirty).
-   * 신규 원재료 없이 기존 seam 셋의 조합이다 — 묶음(LiveWorldWiringBundle)은 변하지 않는다.
-   */
+  /** progress:train 연결용 연마 의존 — 기존 seam(레지스트리·by-character 방 리졸버·markCharacterDirty) 조합이라 묶음은 변하지 않는다. */
   readonly trainDeps: TrainHandlerDeps
-  /**
-   * progress:study 연결용 학습 의존(라이브 레지스트리·now·두 영속 마킹 seam).
-   * 신규 원재료는 `now` 하나뿐이고, 나머지는 기존 seam(레지스트리·markDirty 파생)의 조합이다.
-   */
+  /** progress:study 연결용 학습 의존 — 신규 원재료는 `now`뿐, 나머지는 기존 seam(레지스트리·markDirty 파생). */
   readonly studyDeps: StudyHandlerDeps
   /**
    * combat:attack 연결용 공격 의존. 이 팩토리가 사망 seam·원장·전투 레지스트리를 **1회씩** 조립해
@@ -257,6 +253,8 @@ export interface LiveWorldWiring {
    * 그대로 재사용한다(#3).
    */
   readonly attackDeps: AttackHandlerDeps
+  /** progress:cast 연결용 시전 의존 — `attackDeps`의 seam 인스턴스를 그대로 공유한다(castWiring, #3). */
+  readonly castDeps: CastHandlerDeps
   /**
    * item:get 연결용 줍기 의존. 신규 원재료 없이 위에서 만든 인스턴스(레지스트리·by-character 방 리졸버·
    * markCharacterDirty·이름 리졸버·방 송신기·시계·logger)를 그대로 재사용해 1회 조립한다(#3).
@@ -314,11 +312,8 @@ export function createLiveWorldWiring(
   // objects 라우트 툼스톤 마킹 seam — 같은 이유로 **1회** 생성한다(#3). 삭제 호출처가 늘어도
   // (버림·소모품 등) 같은 인스턴스를 나눠 쓴다. 꼬리 이동 seam(`markDirtyRelocating`)으로 조립해
   // tracker 대기 중인 같은 키 upsert 뒤로 툼스톤을 옮긴다(학습 저장 순서, study.ts 헤더 참조).
-  //
-  // 형제 `markCharacterDirty`와 달리 이 seam은 `LiveWorldWiring` 산출물에 노출하지 않는다. 노출의 효용은
-  // "여러 파생 seam이 같은 인스턴스를 쓴다"를 테스트가 단언할 수 있게 하는 것인데(둘 다 프로덕션에서
-  // `wiring.*`로 직접 읽는 호출자는 없다 — 소비는 전부 파생된 deps를 통한다), 내부 소비자가
-  // studyDeps 하나뿐이면 단언할 대상이 없어 인터페이스만 넓어진다. 두 번째 소비자가 생기면 그때 노출한다.
+  // 노출 기준: 산출물 노출의 효용은 "여러 파생 seam이 같은 인스턴스를 쓴다"를 테스트가 단언하는 것뿐이다.
+  // 내부 소비자가 studyDeps 하나라 단언 대상이 없어 노출하지 않는다(두 번째 소비자가 생기면 노출한다).
   const markObjectDeleted = createMarkObjectDeleted(bundle.markDirtyRelocating)
 
   // characters pending 조회 seam — 원시 `peekPending`을 'characters'로 **1회** 좁힌다(#3, markCharacterDirty 미러).
@@ -401,7 +396,7 @@ export function createLiveWorldWiring(
    * flags는 `composeCharacterFlags(character, now)`로 여기서 합성한다(조립기는 hex를 인자로만 받는
    * 순수 함수다 — `playerState.ts`의 주입 규약).
    *
-   * ★ **등록된 상태가 있으면 hp·mp·nextAttackAt을 carry로 이어받는다**(공격 핸들러의 D4와 같은 규칙).
+   * ★ **등록된 상태가 있으면 hp·mp·nextAttackAt·nextCastAt을 carry로 이어받는다**(공격 핸들러의 D4와 같은 규칙).
    * `entryCore.place`는 **멱등**이라 이미 점유자면 조기 반환하는데(`liveCharacterEntry.ts:218`),
    * 래퍼가 그 멱등성을 따라가지 않고 무조건 새 상태를 덮으면 **재접속이 진행 중 전투를 초기화한다** —
    * `nextAttackAt`이 0으로 돌아가 공격 쿨다운이 지워지고(재접속으로 연타 가능), 몬스터 반격이
@@ -572,6 +567,8 @@ export function createLiveWorldWiring(
     logger: bundle.logger,
   }
 
+  const castDeps = createCastDeps(attackDeps)
+
   // 줍기 의존 — 이름 리졸버·방 송신기는 world:room 생산자·presence 방송기와 같은 참조여야 관찰자 방 뷰의
   // 이름 규칙과 전송 경로가 갈리지 않는다(#3). 일반 아이템 소유 문서 마킹은 일반 markDirty seam으로
   // 조립한다 — upsert는 꼬리 이동이 필요 없다(`markObjectDirty` 헤더). 새 `_id`는 Mongo ObjectId 16진
@@ -638,6 +635,7 @@ export function createLiveWorldWiring(
     trainDeps,
     studyDeps,
     attackDeps,
+    castDeps,
     getDeps,
     inventoryDeps,
     combatRegistry,

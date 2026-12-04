@@ -99,6 +99,7 @@ function setup() {
     alignment: 1,
     weapon: null,
     nextAttackAt: 777,
+    nextCastAt: 0,
   }
   combatRegistry.register(dead)
 

@@ -17,6 +17,7 @@ import {
 import type { Caster } from './caster.js'
 import type { CastContext } from './castContext.js'
 import { offensiveSpell } from './offensiveSpell.js'
+import { expectDamage } from './offensiveSpell.testutil.js'
 import { toCombatant } from '../combat/combatant.js'
 import {
   F_ISSET,
@@ -156,7 +157,10 @@ describe('resistBuff — buffs until 기록(A6 §6 표준 버프)', () => {
     const flags = [0, 0, 0, 0, 0, 0, 0, 0]
     setFlag(flags, RPMEXT)
     const next = resistBuff(
-      req({ caster: makeCaster({ intBonus: 0 }), ctx: makeCtx({ now: 1000, room: makeRoom(flags) }) }),
+      req({
+        caster: makeCaster({ intBonus: 0 }),
+        ctx: makeCtx({ now: 1000, room: makeRoom(flags) }),
+      }),
       SPELL_NO.SSSHLD,
     )
     expect(next.buffs?.[String(SPELL_NO.SSSHLD)]).toEqual({ until: 3000 })
@@ -273,9 +277,11 @@ describe('offensiveSpell 회귀 — MRMAGI creature 저항 감산 무파괴', ()
     // dmg=10(dice 1d1+9). MRMAGI + piety(25)+int(25)=50 → dmg -= trunc(10*2*50/100)=10 → 0.
     const target = toCombatant(makeCreature({ flags: F_SET(ZERO16, MRMAGI) }))
     const ctx = makeCtx({ gated: false })
-    const out = offensiveSpell(
-      { caster: makeCaster(), casterId: 'p-1', target, ctx: { ...ctx, rng: seqRng([10]) } },
-      osp,
+    const out = expectDamage(
+      offensiveSpell(
+        { caster: makeCaster(), casterId: 'p-1', target, ctx: { ...ctx, rng: seqRng([10]) } },
+        osp,
+      ),
     )
     expect(out.dmg).toBe(0)
   })
@@ -283,9 +289,11 @@ describe('offensiveSpell 회귀 — MRMAGI creature 저항 감산 무파괴', ()
   it('MRMAGI 없는 creature는 감산 없이 풀 데미지', () => {
     const target = toCombatant(makeCreature())
     const ctx = makeCtx({ gated: false })
-    const out = offensiveSpell(
-      { caster: makeCaster(), casterId: 'p-1', target, ctx: { ...ctx, rng: seqRng([10]) } },
-      osp,
+    const out = expectDamage(
+      offensiveSpell(
+        { caster: makeCaster(), casterId: 'p-1', target, ctx: { ...ctx, rng: seqRng([10]) } },
+        osp,
+      ),
     )
     expect(out.dmg).toBe(10)
   })
@@ -307,7 +315,10 @@ describe('standardBuff — computeBuffDur 소비 버프/감지/fly(A6 §6 표준
   it('SBLESS(bless): CLERIC는 +60*L4 → until=now+1380', () => {
     // CLERIC=3, level=10 → L4=3, +180. base 1200 → 1380. now=1000 → until=2380.
     const next = standardBuff(
-      req({ caster: makeCaster({ class: CLERIC, intBonus: 0, level: 10 }), ctx: makeCtx({ now: 1000 }) }),
+      req({
+        caster: makeCaster({ class: CLERIC, intBonus: 0, level: 10 }),
+        ctx: makeCtx({ now: 1000 }),
+      }),
       SPELL_NO.SBLESS,
     )
     expect(next.buffs?.[String(SPELL_NO.SBLESS)]).toEqual({ until: 2380 })
@@ -332,7 +343,10 @@ describe('standardBuff — computeBuffDur 소비 버프/감지/fly(A6 §6 표준
 
   it('SDINVI(detectinvis): MAGE +60*L4 → until=now+1380', () => {
     const next = standardBuff(
-      req({ caster: makeCaster({ class: MAGE, intBonus: 0, level: 10 }), ctx: makeCtx({ now: 1000 }) }),
+      req({
+        caster: makeCaster({ class: MAGE, intBonus: 0, level: 10 }),
+        ctx: makeCtx({ now: 1000 }),
+      }),
       SPELL_NO.SDINVI,
     )
     expect(next.buffs?.[String(SPELL_NO.SDINVI)]).toEqual({ until: 2380 })
@@ -350,7 +364,10 @@ describe('standardBuff — computeBuffDur 소비 버프/감지/fly(A6 §6 표준
     const flags = [0, 0, 0, 0, 0, 0, 0, 0]
     setFlag(flags, RPMEXT)
     const next = standardBuff(
-      req({ caster: makeCaster({ class: FIGHTER, intBonus: 0 }), ctx: makeCtx({ now: 1000, room: makeRoom(flags) }) }),
+      req({
+        caster: makeCaster({ class: FIGHTER, intBonus: 0 }),
+        ctx: makeCtx({ now: 1000, room: makeRoom(flags) }),
+      }),
       SPELL_NO.SKNOWA,
     )
     expect(next.buffs?.[String(SPELL_NO.SKNOWA)]).toEqual({ until: 3000 })
@@ -360,14 +377,20 @@ describe('standardBuff — computeBuffDur 소비 버프/감지/fly(A6 §6 표준
     const flags = [0, 0, 0, 0, 0, 0, 0, 0]
     setFlag(flags, RPMEXT)
     const next = standardBuff(
-      req({ caster: makeCaster({ class: FIGHTER, intBonus: 0 }), ctx: makeCtx({ now: 1000, room: makeRoom(flags) }) }),
+      req({
+        caster: makeCaster({ class: FIGHTER, intBonus: 0 }),
+        ctx: makeCtx({ now: 1000, room: makeRoom(flags) }),
+      }),
       SPELL_NO.SFLYSP,
     )
     expect(next.buffs?.[String(SPELL_NO.SFLYSP)]).toEqual({ until: 2800 })
   })
 
   it('resistBuff는 standardBuff에 위임한다(Story 7 API 유지)', () => {
-    const r = req({ caster: makeCaster({ class: FIGHTER, intBonus: 0 }), ctx: makeCtx({ now: 1000 }) })
+    const r = req({
+      caster: makeCaster({ class: FIGHTER, intBonus: 0 }),
+      ctx: makeCtx({ now: 1000 }),
+    })
     expect(resistBuff(r, SPELL_NO.SRFIRE)).toEqual(standardBuff(r, SPELL_NO.SRFIRE))
   })
 })
@@ -377,7 +400,10 @@ describe('specialBuff — invis/levit/light(A6 §6 표준 공식 예외)', () =>
   it('SINVIS(invisibility): MAGE 복원식 → until=now+1380', () => {
     // MAX(300,1200)=1200 + MAGE 60*3=180 → 1380. now=1000 → 2380.
     const next = specialBuff(
-      req({ caster: makeCaster({ class: MAGE, intBonus: 0, level: 10 }), ctx: makeCtx({ now: 1000 }) }),
+      req({
+        caster: makeCaster({ class: MAGE, intBonus: 0, level: 10 }),
+        ctx: makeCtx({ now: 1000 }),
+      }),
       SPELL_NO.SINVIS,
     )
     expect(next.buffs?.[String(SPELL_NO.SINVIS)]).toEqual({ until: 2380 })
@@ -412,7 +438,10 @@ describe('specialBuff — invis/levit/light(A6 §6 표준 공식 예외)', () =>
   it('SLIGHT(light, utility family): 스케일 복원 level=10 → until=now+1200(600 버그 아님)', () => {
     // 300 + L4(3)*300 = 1200. 원본 버그면 600. now=1000 → 2200.
     const next = specialBuff(
-      req({ caster: makeCaster({ class: FIGHTER, intBonus: 0, level: 10 }), ctx: makeCtx({ now: 1000 }) }),
+      req({
+        caster: makeCaster({ class: FIGHTER, intBonus: 0, level: 10 }),
+        ctx: makeCtx({ now: 1000 }),
+      }),
       SPELL_NO.SLIGHT,
     )
     expect(next.buffs?.[String(SPELL_NO.SLIGHT)]).toEqual({ until: 2200 })
@@ -454,7 +483,18 @@ describe('projectBuffFlags — 활성 버프/감지 → P-flag hex(projectResist
 
   it('버프 없는 Character는 전 P-flag off', () => {
     const hex = projectBuffFlags(makeCharacter(), 1000)
-    for (const bit of [PBLESS, PPROTE, PINVIS, PLEVIT, PBRWAT, PDINVI, PDMAGI, PKNOWA, PFLYSP, PLIGHT]) {
+    for (const bit of [
+      PBLESS,
+      PPROTE,
+      PINVIS,
+      PLEVIT,
+      PBRWAT,
+      PDINVI,
+      PDMAGI,
+      PKNOWA,
+      PFLYSP,
+      PLIGHT,
+    ]) {
       expect(F_ISSET(hex, bit)).toBe(false)
     }
   })
@@ -466,8 +506,16 @@ describe('registerTimedBuffs — 버프-family 디스패치(10주문)', () => {
     const dispatch = new SpellDispatch<BuffEffectHandler>()
     registerTimedBuffs(dispatch)
     const all = [
-      SPELL_NO.SBLESS, SPELL_NO.SPROTE, SPELL_NO.SINVIS, SPELL_NO.SLEVIT, SPELL_NO.SBRWAT,
-      SPELL_NO.SDINVI, SPELL_NO.SDMAGI, SPELL_NO.SKNOWA, SPELL_NO.SFLYSP, SPELL_NO.SLIGHT,
+      SPELL_NO.SBLESS,
+      SPELL_NO.SPROTE,
+      SPELL_NO.SINVIS,
+      SPELL_NO.SLEVIT,
+      SPELL_NO.SBRWAT,
+      SPELL_NO.SDINVI,
+      SPELL_NO.SDMAGI,
+      SPELL_NO.SKNOWA,
+      SPELL_NO.SFLYSP,
+      SPELL_NO.SLIGHT,
     ]
     for (const spellNo of all) expect(typeof dispatch.resolve(spellNo)).toBe('function')
     expect(TIMED_BUFF_SPELLS).toHaveLength(10)
@@ -493,7 +541,10 @@ describe('registerTimedBuffs — 버프-family 디스패치(10주문)', () => {
 
   it('effect는 입력 Character·buffs를 변형하지 않는다(immutability)', () => {
     const target = makeCharacter({ buffs: { [String(SPELL_NO.SDMAGI)]: { until: 42 } } })
-    const next = specialBuff(req({ target, caster: makeCaster({ class: FIGHTER }) }), SPELL_NO.SLIGHT)
+    const next = specialBuff(
+      req({ target, caster: makeCaster({ class: FIGHTER }) }),
+      SPELL_NO.SLIGHT,
+    )
     // 원본 불변.
     expect(target.buffs).toEqual({ [String(SPELL_NO.SDMAGI)]: { until: 42 } })
     // 기존 엔트리 병합 + 새 엔트리.

@@ -1,0 +1,277 @@
+import { describe, it, expect } from 'vitest'
+import { SPELL_NO, spellByName, spellByNo, type RoomNode } from 'shared'
+import { F_SET, PBLIND, PSILNC } from '../world/hexFlags.js'
+import { setFlag } from '../world/door.js'
+import { RNOMAG } from '../world/roomFlags.js'
+import type { Caster } from '../magic/caster.js'
+import { makeCaster, makeRoom, ospOrThrow } from '../magic/offensiveSpell.testutil.js'
+import {
+  checkCastGates,
+  checkCasterGates,
+  checkSpellGates,
+  pleaseWaitMessage,
+  type CastGateInput,
+} from './castGates.js'
+
+/**
+ * 시전 사전 게이트 ①~⑧ — 스펙 §3.3, 오라클 `magic1.c:23-115`(cast)·`:835-843`(offensive_spell).
+ *
+ * 다층 guard 원칙(`.harness/rules/testing.md`): 각 거부 케이스는 `passingInput()`에서 **검증 대상 게이트
+ * 하나만** 깨뜨린 입력을 쓴다. 기준 입력은 ①~⑧을 모두 통과하므로, 거부가 나면 그 원인은 깨뜨린 게이트다.
+ */
+
+/** 기준 공격 주문 — 삭풍(SHURTS, tier2 바람). 카탈로그 이름은 테스트가 직접 적지 않고 조회한다. */
+const SPELL = SPELL_NO.SHURTS
+const SPELL_NAME = nameOf(SPELL)
+const OSP = ospOrThrow(SPELL)
+
+function nameOf(spellNo: number): string {
+  const entry = spellByNo(spellNo)
+  if (entry === undefined) throw new Error(`카탈로그에 없는 주문: ${spellNo}`)
+  return entry.koreanName
+}
+
+/** ①~⑧을 모두 통과하는 기준 입력 — 플래그 없음·방 플래그 없음·대기 만료·MAGE·마나 충분·습득. */
+function passingInput(over: Partial<CastGateInput> = {}): CastGateInput {
+  return {
+    flags: '',
+    spellQuery: SPELL_NAME,
+    room: makeRoom(),
+    now: 100,
+    nextCastAt: 0,
+    caster: makeCaster({ mpCurrent: OSP.mp }),
+    ...over,
+  }
+}
+
+/** RNOMAG가 켜진 방 — makeRoom이 매번 새 배열을 주므로 다른 테스트와 공유되지 않는다. */
+function noMagicRoom(): RoomNode {
+  const room = makeRoom()
+  setFlag(room.flags, RNOMAG)
+  return room
+}
+
+/** 거부를 단언하고 시전자 MP가 그대로임을 함께 단언한다(거부 시 부작용 없음). */
+function expectRejected(input: CastGateInput, message: string): void {
+  const before = input.caster.mpCurrent
+  expect(checkCastGates(input)).toEqual({ ok: false, message })
+  expect(input.caster.mpCurrent).toBe(before)
+}
+
+describe('checkCastGates — 통과', () => {
+  it('①~⑧을 모두 통과하면 spellNo와 osp를 돌려주고 MP를 소비하지 않는다', () => {
+    const input = passingInput()
+    expect(checkCastGates(input)).toEqual({ ok: true, spellNo: SPELL, osp: OSP })
+    expect(input.caster.mpCurrent).toBe(OSP.mp)
+  })
+
+  it('유일 접두 질의도 같은 주문으로 해석한다', () => {
+    // 카탈로그 전제 고정 — 접두 1글자가 기준 주문 하나에만 걸린다(깨지면 기준 주문을 바꾼다).
+    const prefix = SPELL_NAME.slice(0, 1)
+    expect(spellByName(prefix)).toEqual({ kind: 'found', spellNo: SPELL })
+    expect(checkCastGates(passingInput({ spellQuery: prefix }))).toEqual({
+      ok: true,
+      spellNo: SPELL,
+      osp: OSP,
+    })
+  })
+})
+
+describe('checkCastGates — ① 실명', () => {
+  it('PBLIND면 "아무것도 보이지 않습니다!"로 거부한다', () => {
+    expectRejected(passingInput({ flags: F_SET('', PBLIND) }), '아무것도 보이지 않습니다!')
+  })
+
+  it('PBLIND는 PSILNC보다 먼저 본다(① → ②)', () => {
+    const flags = F_SET(F_SET('', PBLIND), PSILNC)
+    expectRejected(passingInput({ flags }), '아무것도 보이지 않습니다!')
+  })
+})
+
+describe('checkCastGates — ② 침묵', () => {
+  it('PSILNC면 "한마디도 할수 없습니다!"로 거부한다', () => {
+    expectRejected(passingInput({ flags: F_SET('', PSILNC) }), '한마디도 할수 없습니다!')
+  })
+
+  it('PSILNC는 주문명 해석보다 먼저 본다(② → ③)', () => {
+    expectRejected(
+      passingInput({ flags: F_SET('', PSILNC), spellQuery: '없는주문이름' }),
+      '한마디도 할수 없습니다!',
+    )
+  })
+})
+
+describe('checkCastGates — ③ 주문명', () => {
+  it('일치하는 주문이 없으면 "그런 주문은 존재하지 않습니다."로 거부한다', () => {
+    expectRejected(passingInput({ spellQuery: '없는주문이름' }), '그런 주문은 존재하지 않습니다.')
+  })
+
+  it('접두가 여러 주문에 걸리면 "펼치실 주문의 이름이 이상하군요."로 거부한다', () => {
+    // 카탈로그 전제 고정 — '은둔'은 은둔법·은둔감지술 둘의 접두다(완전 일치 없음).
+    expect(spellByName('은둔')).toEqual({ kind: 'ambiguous' })
+    expectRejected(passingInput({ spellQuery: '은둔' }), '펼치실 주문의 이름이 이상하군요.')
+  })
+
+  it('주문명 해석은 RNOMAG보다 먼저 본다(③ → ④)', () => {
+    expectRejected(
+      passingInput({ spellQuery: '없는주문이름', room: noMagicRoom() }),
+      '그런 주문은 존재하지 않습니다.',
+    )
+  })
+})
+
+describe('checkCastGates — ④ RNOMAG', () => {
+  it('방에 RNOMAG가 켜져 있으면 "주술을 출수 하는데 실패 하셨습니다."로 거부한다', () => {
+    expectRejected(passingInput({ room: noMagicRoom() }), '주술을 출수 하는데 실패 하셨습니다.')
+  })
+
+  it('RNOMAG는 대기시간보다 먼저 본다(④ → ⑤)', () => {
+    expectRejected(
+      passingInput({ room: noMagicRoom(), now: 100, nextCastAt: 103 }),
+      '주술을 출수 하는데 실패 하셨습니다.',
+    )
+  })
+})
+
+describe('checkCastGates — ⑤ 대기시간', () => {
+  it('남은 시간이 1초면 "1초만 기다리세요."로 거부한다', () => {
+    expectRejected(passingInput({ now: 100, nextCastAt: 101 }), '1초만 기다리세요.')
+  })
+
+  it('남은 시간이 n초(n≠1)면 "{n}초동안 기다리세요."로 거부한다', () => {
+    expectRejected(passingInput({ now: 100, nextCastAt: 103 }), '3초동안 기다리세요.')
+  })
+
+  it('남은 시간이 소수면 올림한 초로 안내한다', () => {
+    expectRejected(passingInput({ now: 100, nextCastAt: 100.2 }), '1초만 기다리세요.')
+    expectRejected(passingInput({ now: 100, nextCastAt: 102.5 }), '3초동안 기다리세요.')
+  })
+
+  it('now === nextCastAt이면 통과한다(오라클 t < i 만 거부)', () => {
+    expect(checkCastGates(passingInput({ now: 100, nextCastAt: 100 }))).toEqual({
+      ok: true,
+      spellNo: SPELL,
+      osp: OSP,
+    })
+  })
+
+  it('대기시간은 비-공격 주문 판정보다 먼저 본다(⑤ → ⑥)', () => {
+    expectRejected(
+      passingInput({ spellQuery: nameOf(SPELL_NO.SVIGOR), now: 100, nextCastAt: 102 }),
+      '2초동안 기다리세요.',
+    )
+  })
+})
+
+describe('checkCastGates — ⑥ 비-공격 주문', () => {
+  it('공격 주문이 아니면(회복) "아직 쓸 수 없는 주문입니다."로 거부한다', () => {
+    expectRejected(
+      passingInput({ spellQuery: nameOf(SPELL_NO.SVIGOR) }),
+      '아직 쓸 수 없는 주문입니다.',
+    )
+  })
+
+  it('비-공격 주문 판정은 class 0·마나·습득보다 먼저 본다(D16 — ⑥ → ⑦·⑧)', () => {
+    const caster = makeCaster({ class: 0, mpCurrent: 0, knows: () => false })
+    expectRejected(
+      passingInput({ spellQuery: nameOf(SPELL_NO.SVIGOR), caster }),
+      '아직 쓸 수 없는 주문입니다.',
+    )
+  })
+})
+
+describe('checkCastGates — ⑦ class 0', () => {
+  it('class 0이면 "당신은 공격주문을 쓸 수 없는 직업을 갖고 있습니다."로 거부한다', () => {
+    expectRejected(
+      passingInput({ caster: makeCaster({ class: 0, mpCurrent: OSP.mp }) }),
+      '당신은 공격주문을 쓸 수 없는 직업을 갖고 있습니다.',
+    )
+  })
+
+  it('class 0은 마나·습득보다 먼저 본다(⑦ → ⑧)', () => {
+    expectRejected(
+      passingInput({ caster: makeCaster({ class: 0, mpCurrent: 0, knows: () => false }) }),
+      '당신은 공격주문을 쓸 수 없는 직업을 갖고 있습니다.',
+    )
+  })
+})
+
+describe('checkCastGates — ⑧ 마나·습득', () => {
+  it('MP가 osp.mp 미만이면 "당신의 도력이 부족합니다."로 거부한다', () => {
+    expectRejected(
+      passingInput({ caster: makeCaster({ mpCurrent: OSP.mp - 1 }) }),
+      '당신의 도력이 부족합니다.',
+    )
+  })
+
+  it('MP가 osp.mp와 같으면 통과한다(< 만 거부)', () => {
+    const caster: Caster = makeCaster({ mpCurrent: OSP.mp })
+    expect(checkCastGates(passingInput({ caster })).ok).toBe(true)
+  })
+
+  it('주문을 모르면 "당신은 아직 그런 주문을 터득하지 못했습니다."로 거부한다', () => {
+    expectRejected(
+      passingInput({ caster: makeCaster({ mpCurrent: OSP.mp, knows: () => false }) }),
+      '당신은 아직 그런 주문을 터득하지 못했습니다.',
+    )
+  })
+
+  it('마나 부족은 미습득보다 먼저 본다(evaluateGate 순서)', () => {
+    expectRejected(
+      passingInput({ caster: makeCaster({ mpCurrent: OSP.mp - 1, knows: () => false }) }),
+      '당신의 도력이 부족합니다.',
+    )
+  })
+
+  it('습득 여부는 해석된 spellNo로 묻는다', () => {
+    const asked: number[] = []
+    const caster = makeCaster({
+      mpCurrent: OSP.mp,
+      knows: (spellNo) => {
+        asked.push(spellNo)
+        return true
+      },
+    })
+    checkCastGates(passingInput({ caster }))
+    expect(asked).toEqual([SPELL])
+  })
+})
+
+describe('단계 분리 — checkSpellGates(①~⑥)·checkCasterGates(⑦·⑧)', () => {
+  it('checkSpellGates는 시전자 없이 ①~⑥만 판정하고 통과면 spellNo·osp를 돌려준다', () => {
+    const { caster: _caster, ...spellInput } = passingInput()
+    expect(checkSpellGates(spellInput)).toEqual({ ok: true, spellNo: SPELL, osp: OSP })
+  })
+
+  it('checkSpellGates는 ①~⑥ 거부 문구를 checkCastGates와 같게 낸다', () => {
+    const { caster: _caster, ...spellInput } = passingInput({ now: 100, nextCastAt: 102 })
+    expect(checkSpellGates(spellInput)).toEqual({ ok: false, message: '2초동안 기다리세요.' })
+  })
+
+  it('checkCasterGates는 ⑦ → ⑧ 순으로 시전자만 판정한다', () => {
+    expect(checkCasterGates(makeCaster({ class: 0, mpCurrent: 0 }), SPELL, OSP)).toEqual({
+      ok: false,
+      message: '당신은 공격주문을 쓸 수 없는 직업을 갖고 있습니다.',
+    })
+    expect(checkCasterGates(makeCaster({ mpCurrent: OSP.mp - 1 }), SPELL, OSP)).toEqual({
+      ok: false,
+      message: '당신의 도력이 부족합니다.',
+    })
+    expect(checkCasterGates(makeCaster({ mpCurrent: OSP.mp }), SPELL, OSP)).toEqual({
+      ok: true,
+      spellNo: SPELL,
+      osp: OSP,
+    })
+  })
+})
+
+describe('pleaseWaitMessage — misc.c:734-742', () => {
+  it('1이면 "1초만 기다리세요."', () => {
+    expect(pleaseWaitMessage(1)).toBe('1초만 기다리세요.')
+  })
+
+  it('1이 아니면 "{n}초동안 기다리세요."', () => {
+    expect(pleaseWaitMessage(2)).toBe('2초동안 기다리세요.')
+    expect(pleaseWaitMessage(5)).toBe('5초동안 기다리세요.')
+  })
+})
