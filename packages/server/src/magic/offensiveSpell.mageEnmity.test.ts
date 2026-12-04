@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { SPELL_NO, ospellOf, type OspellEntry } from 'shared'
+import { SPELL_NO } from 'shared'
 import { toCombatant } from '../combat/combatant.js'
 import { fixedRng } from '../combat/dotFixtures.testutil.js'
 import { F_SET, MRMAGI } from '../world/hexFlags.js'
@@ -14,6 +14,7 @@ import {
   makeCtx,
   ZERO16,
   expectDamage,
+  ospOrThrow,
 } from './offensiveSpell.testutil.js'
 
 /**
@@ -30,12 +31,6 @@ const TIER5_SPELLS: readonly number[] = [
   SPELL_NO.SFLFIL,
 ]
 
-function tier5Osp(spellNo: number): OspellEntry {
-  const osp = ospellOf(spellNo)
-  if (osp === undefined) throw new Error(`tier5 osp 없음: ${spellNo}`)
-  return osp
-}
-
 describe('offensiveSpell — tier5 도술사 검사(주사위 직후, gated 한정)', () => {
   it('TIER5_MAGE_ONLY는 tier5 4종이다', () => {
     expect([...TIER5_MAGE_ONLY].sort((a, b) => a - b)).toEqual([14, 38, 39, 40])
@@ -44,7 +39,7 @@ describe('offensiveSpell — tier5 도술사 검사(주사위 직후, gated 한�
   it.each(TIER5_SPELLS)(
     '(a) gated 비-MAGE(class<INVINCIBLE)의 tier5(%i)는 주사위 소비 뒤 mage-only로 차단된다',
     (spellNo) => {
-      const osp = tier5Osp(spellNo)
+      const osp = ospOrThrow(spellNo)
       const target = makeCreatureTarget({ hpcur: 300, hpmax: 300, experience: 100 })
       const { ctx, ledger, creatureDeaths } = makeCtx([], { gated: true })
       const calls: Array<[number, number]> = []
@@ -69,7 +64,7 @@ describe('offensiveSpell — tier5 도술사 검사(주사위 직후, gated 한�
   )
 
   it('(a) 이미 사망(hp<1)한 대상이어도 MAGE 검사가 사망 가드보다 먼저다(주사위 소비 뒤 차단)', () => {
-    const osp = tier5Osp(SPELL_NO.SICEBL)
+    const osp = ospOrThrow(SPELL_NO.SICEBL)
     const target = makeCreatureTarget({ hpcur: 0 })
     const { ctx, ledger, creatureDeaths } = makeCtx([], { gated: true })
     const calls: Array<[number, number]> = []
@@ -93,7 +88,7 @@ describe('offensiveSpell — tier5 도술사 검사(주사위 직후, gated 한�
   })
 
   it('(a) INVINCIBLE 미만 비-MAGE 클래스(CLERIC)도 차단된다', () => {
-    const osp = tier5Osp(SPELL_NO.SICEBL)
+    const osp = ospOrThrow(SPELL_NO.SICEBL)
     const target = makeCreatureTarget({ hpcur: 300 })
     const { ctx } = makeCtx([], { gated: true })
     const out = offensiveSpell(
@@ -110,7 +105,7 @@ describe('offensiveSpell — tier5 도술사 검사(주사위 직후, gated 한�
   })
 
   it.each([MAGE, INVINCIBLE, CARETAKER])('(b) class %i는 tier5 피해가 적용된다', (cls) => {
-    const osp = tier5Osp(SPELL_NO.STHUND)
+    const osp = ospOrThrow(SPELL_NO.STHUND)
     const target = makeCreatureTarget({ hpcur: 300, hpmax: 300 })
     const { ctx } = makeCtx([], { gated: true })
     const out = expectDamage(
@@ -129,7 +124,7 @@ describe('offensiveSpell — tier5 도술사 검사(주사위 직후, gated 한�
   })
 
   it('(c) gated=false면 비-MAGE도 tier5 피해가 적용된다(아이템 전달 seam, D4)', () => {
-    const osp = tier5Osp(SPELL_NO.SFLFIL)
+    const osp = ospOrThrow(SPELL_NO.SFLFIL)
     const target = makeCreatureTarget({ hpcur: 300, hpmax: 300 })
     const { ctx } = makeCtx([], { gated: false })
     const out = expectDamage(
@@ -239,7 +234,7 @@ describe('offensiveSpell — creature 대상 적대 등록(D5, magic1.c:1129-113
         target: toCombatant(target),
         ctx: { ...ctx, rng: fixedRng(1) },
       },
-      tier5Osp(SPELL_NO.SEQUAK),
+      ospOrThrow(SPELL_NO.SEQUAK),
     )
     expect(target.enemies).toEqual([])
   })

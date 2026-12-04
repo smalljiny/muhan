@@ -20,12 +20,13 @@ import { realmGrowthAmount } from './realmGrowth.js'
  * 인터리브하지만, 이 포트는 마나·knowledge 게이트를 S4 시전 게이트(gate.ts)로 분리했다 —
  * offensiveSpell은 게이트 통과 **이후**의 데미지 산술만 담당한다(마나를 여기서 다시 소비하지 않는다).
  * 예외로 tier-5 도술사 검사는 오라클과 같은 주사위 직후 위치에 이 함수가 직접 둔다(아래 절).
- * 시전 진입 경로(S6 crtSpell)가 `applyCastGate`로 게이트를 먼저 통과시킨 뒤 이 함수를 호출한다.
+ * 시전 진입 경로(몬스터 crtSpell·플레이어 시전)는 `evaluateGate`(mana·knowledge)를 통과시킨 뒤 공통 코어
+ * `castOffensiveAt`(castOffensive.ts)을 거쳐 이 함수를 호출한다.
  *
- * ## spell_fail 위치
- * 오라클은 offensive_spell 안에서 마나 소비 뒤·피해량 주사위 앞에 `spell_fail(ply_ptr)`를 클래스 조건 없이
- * 굴린다(magic1.c:1086-1091). 이 포트는 그 굴림을 시전 진입(crtSpell)에 둔다 — `applyCastGate`가 마나를
- * 소비한 뒤 `spellFail`을 굴려, 실패하면 이 함수를 호출하지 않는다. 이 함수 안에는 spell_fail이 없다.
+ * ## 마나 소비·spell_fail 위치
+ * 오라클은 offensive_spell 안에서 마나를 소비하고 피해량 주사위 앞에 `spell_fail(ply_ptr)`를 클래스 조건 없이
+ * 굴린다(magic1.c:1086-1091). 이 포트는 두 단계를 공통 코어 `castOffensiveAt`에 둔다 — 코어가 마나를
+ * 소비한 뒤 `spellFail`을 굴려, 실패하면 이 함수를 호출하지 않는다. 이 함수 안에는 마나 소비·spell_fail이 없다.
  *
  * ## tier-5 도술사 전용 제약 (주사위 직후·gated 한정 검사)
  * 오라클은 tier-5 공격 주문 4종(SICEBL=14·STHUND=38·SEQUAK=39·SFLFIL=40)을 피해 주사위를 굴린 **뒤**
@@ -167,18 +168,16 @@ function isMageOnlyBlocked(casterClass: number, spellNo: number): boolean {
  *   7. hp<1이면 death seam 정확히 1회(auto-hit — 다중공격·hit 굴림 없음, #82 seam 재사용)
  */
 function applySpellDamage(
-  casterClass: number,
-  casterId: string,
-  target: Combatant,
+  req: OffensiveSpellRequest,
   osp: OspellEntry,
   bns: number,
-  ctx: CastContext,
 ): SpellDamageOutcome | SpellBlocked {
+  const { caster, casterId, target, ctx } = req
   // 1. dmg 굴림 + max(1) 저항 前 clamp.
   let dmg = Math.max(1, dice(osp.ndice, osp.sdice, osp.pdice + bns, ctx.rng))
 
   // 1a. tier5 도술사 검사 — 주사위 직후, gated(CAST)에서만(magic1.c:1093-1115). 대상 상태는 건드리지 않는다.
-  if (ctx.gated && isMageOnlyBlocked(casterClass, osp.spellNo)) return MAGE_ONLY_BLOCKED
+  if (ctx.gated && isMageOnlyBlocked(caster.class, osp.spellNo)) return MAGE_ONLY_BLOCKED
 
   // 2. 마법저항 — creature 대상 + MRMAGI만. player 대상은 piety store가 없어 미발동(#85 담당, dead branch 회피).
   if (target.kind === 'creature' && F_ISSET(target.instance.flags, MRMAGI)) {
@@ -226,7 +225,7 @@ export function offensiveSpell(
   osp: OspellEntry,
 ): SpellDamageOutcome | SpellBlocked {
   const bns = computeBns(req.caster, osp, req.ctx)
-  return applySpellDamage(req.caster.class, req.casterId, req.target, osp, bns, req.ctx)
+  return applySpellDamage(req, osp, bns)
 }
 
 /**

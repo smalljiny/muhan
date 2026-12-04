@@ -18,7 +18,7 @@ import {
 } from '../combat/constants.js'
 import { createCombatTick } from '../combat/combatTick.js'
 import { createCombatRegistry } from '../combat/combatRegistry.js'
-import { seqRng } from '../combat/dice.testutil.js'
+import { seqRng, spyRng } from '../combat/dice.testutil.js'
 
 /**
  * crtSpell — MMAGIC 몬스터의 시전 seam(update.c:654-701 crt_spell). CastSpellSeam 시그니처
@@ -27,7 +27,8 @@ import { seqRng } from '../combat/dice.testutil.js'
  * 오라클 대응(byte 확인, update.c:654-701 · magic1.c:820-841 offensive_spell CAST 게이트):
  *   - spells 16바이트를 비트 순서로 훑어 아는 주문 최대 10개 수집 → 한 번만 pick(재추첨 없음).
  *   - 빈 경우 spl=SHURTS(1)이나 몬스터가 SHURTS를 모르므로 knowledge 게이트가 항상 막는다 → 'none'.
- *   - offensive는 mana→class(tier5 MAGE 전용)→knowledge 게이트 → spell_fail 후 시전 → 'cast'(실패면 'none').
+ *   - offensive는 mana→knowledge 게이트 → 공통 코어(마나 소비→spell_fail→주사위→tier5 도술사 검사) →
+ *     명중이면 'cast'(spell_fail 실패·도술사 차단이면 'none', #221).
  *   - self 치유 3종은 주문별 게이트(SVIGOR·SFHEAL healer-class, SMENDW 3클래스 spell_fail) 통과 시 회복 → 'cast'.
  *   - 그 외 비-offensive는 #106 보류 → 'none'(근접 진행).
  */
@@ -49,17 +50,6 @@ const ZERO_FLAGS_HEX = '0000000000000000'
 /** 지정 spellNo 비트만 세팅한 spells hex(16바이트=32 hex chars). */
 function spellsWith(...bits: readonly number[]): string {
   return bits.reduce((hex, bit) => F_SET(hex, bit), ZERO_SPELLS)
-}
-
-/** (min,max) 인자를 기록하는 rng 스텁 — 시퀀스 소진 후엔 min 반환(호출 횟수/범위 관찰용). */
-function spyRng(values: readonly number[]): { rng: CombatRng; calls: [number, number][] } {
-  const calls: [number, number][] = []
-  let i = 0
-  const rng: CombatRng = (min, max) => {
-    calls.push([min, max])
-    return values[i++] ?? min
-  }
-  return { rng, calls }
 }
 
 /** 어떤 굴림에도 throw하는 rng — "rng 미소비"를 강제 검증한다. */
@@ -268,18 +258,55 @@ describe('crtSpell — CastSpellSeam 어댑트', () => {
   })
 })
 
-describe('crtSpell — tier5 MAGE 전용 게이트(A6 §3, 88 비-MAGE 몬스터 데이터 근거)', () => {
-  it('tier5 주문(SICEBL)을 아는 비-MAGE 몬스터는 클래스 게이트에 막혀 "none"(마나 미소비)', () => {
-    // 구리 용류(class0)가 SICEBL(14, tier5)를 알아도 offensive_spell class 게이트가 차단(magic1.c:900).
-    const creature = makeCreature({ spells: spellsWith(SICEBL), mpcur: 30, class: 0 })
+describe('crtSpell — tier5 도술사 검사 순서(#221, magic1.c:1086-1115)', () => {
+  /** tier5(4d5) 피해 주사위 4회 — 오라클 순서상 도술사 검사 前에 소비된다. */
+  const TIER5_DICE: [number, number][] = [
+    [1, 5],
+    [1, 5],
+    [1, 5],
+    [1, 5],
+  ]
+
+  it('FIGHTER 몬스터 tier5는 마나 차감 → spell_fail 1회 → 주사위 뒤 차단되어 "none"', () => {
+    // FIGHTER L3 int10: chance 15 → rng(1,100)=1 성공. 주사위 4d5를 굴린 뒤 도술사 검사에서 차단.
+    const creature = makeCreature({ spells: spellsWith(SICEBL), mpcur: 30, class: FIGHTER })
     const target = makePlayer({ hpCurrent: 50 })
-    const { rng } = spyRng([1])
+    const { rng, calls } = spyRng([1, 1, 5, 5, 5, 5])
 
     const result = crtSpell(creature, target, makeCtx(rng))
 
     expect(result).toBe('none')
+    expect(calls).toEqual([[1, 1], [1, 100], ...TIER5_DICE])
     expect(target.hpCurrent).toBe(50)
-    expect(creature.mpcur).toBe(30) // 클래스 실패 → 마나 미소비(마나 게이트가 먼저 통과하나 미소비)
+    expect(creature.mpcur).toBe(5) // 30 - SICEBL.mp(25) — 차단돼도 마나 소비 유지
+  })
+
+  it('class 0 몬스터 tier5는 spell_fail 굴림 없이 마나 차감·주사위 뒤 차단되어 "none"', () => {
+    // 구리 용류(class0)가 SICEBL(14, tier5)를 알면 마나를 쓰고 주사위까지 굴린 뒤 막힌다(magic1.c:1093-1097).
+    // class 0은 spell_fail chance 행이 없어 굴림을 소비하지 않는다(spellFail.ts D6).
+    const creature = makeCreature({ spells: spellsWith(SICEBL), mpcur: 30, class: 0 })
+    const target = makePlayer({ hpCurrent: 50 })
+    const { rng, calls } = spyRng([1, 5, 5, 5, 5])
+
+    const result = crtSpell(creature, target, makeCtx(rng))
+
+    expect(result).toBe('none')
+    expect(calls).toEqual([[1, 1], ...TIER5_DICE])
+    expect(target.hpCurrent).toBe(50)
+    expect(creature.mpcur).toBe(30 - 25)
+  })
+
+  it('INVINCIBLE 몬스터 tier5는 피해가 적용되어 "cast"', () => {
+    const creature = makeCreature({ spells: spellsWith(SICEBL), mpcur: 30, class: INVINCIBLE })
+    const target = makePlayer({ hpCurrent: 500 })
+    const { rng, calls } = spyRng([1, 5, 5, 5, 5])
+
+    const result = crtSpell(creature, target, makeCtx(rng))
+
+    expect(result).toBe('cast')
+    expect(calls).toEqual([[1, 1], ...TIER5_DICE])
+    expect(target.hpCurrent).toBeLessThan(500)
+    expect(creature.mpcur).toBe(5)
   })
 
   it('tier5 주문(STHUND)을 아는 MAGE 몬스터는 게이트 통과 후 시전 "cast"', () => {

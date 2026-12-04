@@ -1,0 +1,85 @@
+/**
+ * castOffensive — 몬스터·플레이어가 함께 쓰는 공격 주문 시전 공통 코어(magic1.c:1086-1132, offensive_spell
+ * CAST 경로). 오라클 순서를 한 곳에 고정한다:
+ *   1. 마나 소비 `caster.mpCurrent -= osp.mp`(write-through, magic1.c:1086-1087)
+ *   2. spell_fail 굴림(클래스 필터 없음, magic1.c:1089-1091) — 실패면 `{kind:'failed'}`(마나 소비 유지)
+ *   3. offensiveSpell — 피해 주사위 → tier5 도술사 검사(gated 한정) → 저항·장부·적대 등록·HP·사망
+ *
+ * tier5 도술사 판정은 offensiveSpell 한 곳(주사위 직후)에서만 한다. 그래서 비-MAGE의 tier5 시전도 마나를
+ * 소비하고 spell_fail·주사위 난수를 소비한 뒤 `{kind:'mage-only'}`로 끝난다(#221).
+ */
+
+import type { OspellEntry } from 'shared'
+import type { Combatant } from '../combat/combatant.js'
+import type { Caster } from './caster.js'
+import type { CastContext } from './castContext.js'
+import { SpellDispatch } from './dispatch.js'
+import {
+  registerOffensiveSpells,
+  type OffensiveSpellHandler,
+  type SpellDamageOutcome,
+} from './offensiveSpell.js'
+import { spellFail } from './spellFail.js'
+
+/** 공격 주문 시전 결과 — spell_fail 실패·도술사 차단·명중. */
+export type CastOffensiveResult =
+  | { readonly kind: 'failed' }
+  | { readonly kind: 'mage-only' }
+  | { readonly kind: 'hit'; readonly outcome: SpellDamageOutcome }
+
+/** 결과 상수 — 불변 객체라 호출마다 새로 만들 필요가 없다. */
+const FAILED: CastOffensiveResult = Object.freeze({ kind: 'failed' })
+const MAGE_ONLY: CastOffensiveResult = Object.freeze({ kind: 'mage-only' })
+
+/**
+ * 공격주문 디스패치 — OSPELL_GRID 20종을 모듈 로드 시 1회 등록한다(정적 격자, per-round hot path는
+ * O(1) 조회). spellNo → offensiveSpell 핸들러 해석으로 dispatch seam(S3)을 실사용한다.
+ */
+const offensiveDispatch = new SpellDispatch<OffensiveSpellHandler>()
+registerOffensiveSpells(offensiveDispatch)
+
+/**
+ * castOffensiveAt — 공격 주문을 대상에게 시전한다.
+ *
+ * ## CAST(gated=true) 전용
+ * 이 코어는 시전(CAST) 경로만 쓴다 — 마나를 무조건 차감하고 spell_fail을 굴린다. 아이템 전달(gated=false,
+ * scroll/potion/wand)은 이 함수를 거치지 않고 offensiveSpell 핸들러를 직접 호출한다(마나 차감·spell_fail
+ * 없음, CastContext gated=false 게이트 우회 계약).
+ *
+ * ## 호출자 책임
+ * 마나·습득 검사는 호출자가 `evaluateGate`(requiredClasses 없이 — mana·knowledge만)로 먼저 끝낸다. 이 함수는
+ * 게이트를 다시 검사하지 않고 곧바로 마나를 소비한다. 클래스(tier5 도술사) 판정은 게이트가 아니라
+ * offensiveSpell이 주사위 직후에 한다(D4).
+ *
+ * @param caster 시전자 — mpCurrent는 라이브 소스에 write-through 된다(toCaster).
+ * @param casterId 장부·적대 리스트 키 — 몬스터면 instanceId, 플레이어면 characterId.
+ * @param spellNo 주문번호 — 공격 주문 핸들러 해석 키. `osp.spellNo`와 같아야 한다.
+ * @throws `osp.spellNo !== spellNo`이거나 spellNo에 공격 주문 핸들러가 없으면(호출자 불변식 위반) 마나·난수를
+ *   건드리기 전에 throw한다.
+ */
+export function castOffensiveAt(
+  caster: Caster,
+  casterId: string,
+  target: Combatant,
+  spellNo: number,
+  osp: OspellEntry,
+  ctx: CastContext,
+): CastOffensiveResult {
+  // 0. 불변식 검사·핸들러 해석을 부수효과 전에 끝낸다 — 위반이면 마나·난수를 건드리지 않고 throw한다.
+  if (osp.spellNo !== spellNo) {
+    throw new Error(`osp.spellNo(${osp.spellNo})와 spellNo(${spellNo}) 불일치`)
+  }
+  const handler = offensiveDispatch.resolve(spellNo)
+  if (handler === undefined) throw new Error(`공격 주문 핸들러 없음: spellNo ${spellNo}`)
+
+  // 1. 마나 소비(magic1.c:1086-1087).
+  caster.mpCurrent -= osp.mp
+
+  // 2. spell_fail — 실패해도 마나 소비는 유지한다(magic1.c:1089-1091). chance 행 없는 클래스는 굴림 없음.
+  if (spellFail(caster.class, caster.level, caster.intBonus, ctx.rng)) return FAILED
+
+  // 3. 피해 주사위 → 도술사 검사 → 피해 적용(offensiveSpell).
+  const outcome = handler({ caster, casterId, target, ctx })
+  if ('blocked' in outcome) return MAGE_ONLY
+  return { kind: 'hit', outcome }
+}

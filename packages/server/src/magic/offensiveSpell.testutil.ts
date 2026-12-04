@@ -1,4 +1,4 @@
-import { REALM, type CreatureInstance, type OspellEntry, type RoomNode } from 'shared'
+import { REALM, ospellOf, type CreatureInstance, type OspellEntry, type RoomNode } from 'shared'
 import type { PlayerCombatState } from '../combat/playerState.js'
 import type { DamageLedger } from '../combat/enmity.js'
 import { seqRng } from '../combat/dice.testutil.js'
@@ -40,6 +40,13 @@ export function makeOsp(over: Partial<Record<keyof OspellEntry, number>> = {}): 
     pdice: over.pdice ?? 7,
     bonusType: over.bonusType ?? 2,
   }
+}
+
+/** 카탈로그 osp를 조회한다 — 공격 주문이 아니면 throw(테스트가 실제 OSPELL_GRID 값을 쓰도록 강제). */
+export function ospOrThrow(spellNo: number): OspellEntry {
+  const osp = ospellOf(spellNo)
+  if (osp === undefined) throw new Error(`offensive 주문이 아님: ${spellNo}`)
+  return osp
 }
 
 export function makeCreatureTarget(over: Partial<CreatureInstance> = {}): CreatureInstance {
