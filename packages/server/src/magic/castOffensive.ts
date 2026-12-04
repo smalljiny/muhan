@@ -7,29 +7,49 @@
  *
  * tier5 도술사 판정은 offensiveSpell 한 곳(주사위 직후)에서만 한다. 그래서 비-MAGE의 tier5 시전도 마나를
  * 소비하고 spell_fail·주사위 난수를 소비한 뒤 `{kind:'mage-only'}`로 끝난다(#221).
+ *
+ * 플레이어 자기대상 경로 `castOffensiveSelf`(magic1.c:894-1015)도 이 모듈에 둔다 — 같은 bns·도술사 판정을
+ * 쓰지만 spell_fail·저항·장부·성장·사망이 없고 마나를 피해 뒤에 소비한다.
  */
 
 import type { OspellEntry } from 'shared'
 import type { Combatant } from '../combat/combatant.js'
+import type { PlayerCombatState } from '../combat/playerState.js'
 import type { Caster } from './caster.js'
 import type { CastContext } from './castContext.js'
 import { SpellDispatch } from './dispatch.js'
 import {
   registerOffensiveSpells,
+  rollSpellDamage,
   type OffensiveSpellHandler,
   type SpellDamageOutcome,
 } from './offensiveSpell.js'
 import { spellFail } from './spellFail.js'
 
+/** tier5 도술사 차단 결과 — 대상·자기대상 시전 결과가 함께 쓴다. */
+export interface CastMageOnly {
+  readonly kind: 'mage-only'
+}
+
 /** 공격 주문 시전 결과 — spell_fail 실패·도술사 차단·명중. */
 export type CastOffensiveResult =
   | { readonly kind: 'failed' }
-  | { readonly kind: 'mage-only' }
+  | CastMageOnly
   | { readonly kind: 'hit'; readonly outcome: SpellDamageOutcome }
+
+/** 자기대상 시전 컨텍스트 — bns 계산용 room·gated와 주사위 rng만 쓴다(사망 seam·장부 없음). */
+export type SelfCastContext = Pick<CastContext, 'rng' | 'room' | 'gated'>
+
+/**
+ * 자기대상 공격 주문 결과 — 피해 적용 또는 도술사 차단.
+ * `dmg`는 굴린 피해 전체(HP 1 클램프 前)이고, `clampedToOne`은 HP가 1 미만이 되어 1로 멈췄는지다.
+ */
+export type CastOffensiveSelfResult =
+  { readonly kind: 'self'; readonly dmg: number; readonly clampedToOne: boolean } | CastMageOnly
 
 /** 결과 상수 — 불변 객체라 호출마다 새로 만들 필요가 없다. */
 const FAILED: CastOffensiveResult = Object.freeze({ kind: 'failed' })
-const MAGE_ONLY: CastOffensiveResult = Object.freeze({ kind: 'mage-only' })
+const MAGE_ONLY: CastMageOnly = Object.freeze({ kind: 'mage-only' })
 
 /**
  * 공격주문 디스패치 — OSPELL_GRID 20종을 모듈 로드 시 1회 등록한다(정적 격자, per-round hot path는
@@ -82,4 +102,53 @@ export function castOffensiveAt(
   const outcome = handler({ caster, casterId, target, ctx })
   if ('blocked' in outcome) return MAGE_ONLY
   return { kind: 'hit', outcome }
+}
+
+/**
+ * castOffensiveSelf — 공격 주문을 시전자 자신에게 건다(플레이어 전용, magic1.c:894-1015 `cmnd->num == 2`).
+ *
+ * 오라클 순서를 그대로 따른다:
+ *   1. dmg = max(1, dice(ndice, sdice, pdice + bns))   — bns는 대상 경로와 같은 computeBns(방 상성 포함)
+ *   2. gated && tier5 && 비-MAGE(class < INVINCIBLE)면 `{kind:'mage-only'}` — 주사위만 소비, HP·MP 불변
+ *   3. `selfState.hpCurrent -= dmg`
+ *   4. `caster.mpCurrent -= osp.mp`(write-through) — 오라클은 피해 **뒤**에 마나를 소비한다
+ *   5. HP가 1 미만이면 1로 클램프(`clampedToOne`) — 사망 없음(magic1.c:1009-1013)
+ *
+ * spell_fail·마법저항·장부·적대 등록·영역 성장·사망 seam이 없다. 마나·습득 검사는 호출자 책임(evaluateGate)이다.
+ *
+ * ## CAST(gated=true) 전용
+ * 마나를 무조건 차감하므로 시전(CAST) 경로만 쓴다 — 아이템 전달(gated=false, #86)은 이 함수를 쓰지 않는다
+ * (오라클은 how==CAST일 때만 마나를 차감한다, magic1.c:922-923). castOffensiveAt과 같은 결정이다.
+ *
+ * ## in-place carve-out
+ * HP·MP는 라이브 PlayerCombatState에 직접 쓴다(castOffensiveAt·applySpellDamage와 같은 combat carve-out).
+ *
+ * @param caster 시전자 — `toCaster(selfState)`여야 한다(mpCurrent write-through).
+ * @param selfState 시전자 본인의 라이브 전투상태 — HP를 여기서 깎는다.
+ * @throws `osp.spellNo !== spellNo`이면(호출자 불변식 위반) 난수·상태를 건드리기 전에 throw한다.
+ */
+export function castOffensiveSelf(
+  caster: Caster,
+  spellNo: number,
+  osp: OspellEntry,
+  selfState: PlayerCombatState,
+  ctx: SelfCastContext,
+): CastOffensiveSelfResult {
+  if (osp.spellNo !== spellNo) {
+    throw new Error(`osp.spellNo(${osp.spellNo})와 spellNo(${spellNo}) 불일치`)
+  }
+
+  // 1·2. 피해 주사위(max 1) → 도술사 검사(magic1.c:896-918). 마나 소비 前이라 거부 시 마나가 그대로다.
+  const dmg = rollSpellDamage(caster, osp, ctx)
+  if (typeof dmg !== 'number') return MAGE_ONLY
+
+  // 3·4. HP 감소 → 마나 소비(magic1.c:920-923).
+  selfState.hpCurrent -= dmg
+  caster.mpCurrent -= osp.mp
+
+  // 5. HP 1 클램프 — 자기대상은 사망하지 않는다(magic1.c:1009-1013).
+  const clampedToOne = selfState.hpCurrent < 1
+  if (clampedToOne) selfState.hpCurrent = 1
+
+  return { kind: 'self', dmg, clampedToOne }
 }

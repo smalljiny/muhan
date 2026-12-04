@@ -31,7 +31,14 @@ export {
   type OffensiveSpellRequest,
   type OffensiveSpellHandler,
 } from './offensiveSpell.js'
-export { castOffensiveAt, type CastOffensiveResult } from './castOffensive.js'
+export {
+  castOffensiveAt,
+  castOffensiveSelf,
+  type CastOffensiveResult,
+  type CastOffensiveSelfResult,
+  type CastMageOnly,
+  type SelfCastContext,
+} from './castOffensive.js'
 export { crtSpell, selectSpell, isSelfTargetSpell } from './crtSpell.js'
 export {
   resistBuff,

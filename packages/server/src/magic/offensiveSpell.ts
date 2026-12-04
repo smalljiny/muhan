@@ -139,8 +139,14 @@ function applyRoomAffinity(bns: number, realm: number, roomFlags: number[]): num
  * 상성 약화(-5)를 적용한다(magic1.c:867). 이 포트는 상성까지 gated로 접는다 — gated=false는 #86
  * 아이템-delivery seam이고 #84엔 아이템 caster가 없어 그 -5 edge는 관측 불가하다(#86 보류).
  * 아이템-경로 상성은 #86이 실 delivery와 함께 정밀화한다.
+ *
+ * ctx는 `room`·`gated`만 읽는다.
  */
-export function computeBns(caster: Caster, osp: OspellEntry, ctx: CastContext): number {
+export function computeBns(
+  caster: Caster,
+  osp: OspellEntry,
+  ctx: Pick<CastContext, 'room' | 'gated'>,
+): number {
   // gated=false(아이템 경로): mprofic·상성 없이 bns=0.
   if (!ctx.gated) return 0
 
@@ -152,6 +158,23 @@ export function computeBns(caster: Caster, osp: OspellEntry, ctx: CastContext): 
 /** tier5 주문을 비-MAGE·INVINCIBLE 미만 클래스가 시전하는지(magic1.c:1097 `class != MAGE && class < INVINCIBLE`). */
 function isMageOnlyBlocked(casterClass: number, spellNo: number): boolean {
   return TIER5_MAGE_ONLY.has(spellNo) && casterClass !== MAGE && casterClass < INVINCIBLE
+}
+
+/**
+ * rollSpellDamage — 피해 주사위를 굴리고 tier5 도술사 검사를 한다(magic1.c:1093-1115).
+ *   1. dmg = max(1, dice(ndice, sdice, pdice + computeBns))  — 방 상성 포함 bns, max(1)
+ *   2. gated && tier5 && 비-MAGE(class < INVINCIBLE)면 `{blocked:'mage-only'}` — 주사위 난수만 소비
+ * 상태를 바꾸지 않는다. 피해를 어디에 어떻게 적용할지는 호출자가 정한다.
+ */
+export function rollSpellDamage(
+  caster: Caster,
+  osp: OspellEntry,
+  ctx: Pick<CastContext, 'rng' | 'room' | 'gated'>,
+): number | SpellBlocked {
+  const bns = computeBns(caster, osp, ctx)
+  const dmg = Math.max(1, dice(osp.ndice, osp.sdice, osp.pdice + bns, ctx.rng))
+  if (ctx.gated && isMageOnlyBlocked(caster.class, osp.spellNo)) return MAGE_ONLY_BLOCKED
+  return dmg
 }
 
 /**
@@ -170,14 +193,12 @@ function isMageOnlyBlocked(casterClass: number, spellNo: number): boolean {
 function applySpellDamage(
   req: OffensiveSpellRequest,
   osp: OspellEntry,
-  bns: number,
 ): SpellDamageOutcome | SpellBlocked {
   const { caster, casterId, target, ctx } = req
-  // 1. dmg 굴림 + max(1) 저항 前 clamp.
-  let dmg = Math.max(1, dice(osp.ndice, osp.sdice, osp.pdice + bns, ctx.rng))
-
-  // 1a. tier5 도술사 검사 — 주사위 직후, gated(CAST)에서만(magic1.c:1093-1115). 대상 상태는 건드리지 않는다.
-  if (ctx.gated && isMageOnlyBlocked(caster.class, osp.spellNo)) return MAGE_ONLY_BLOCKED
+  // 1·1a. dmg 굴림 + max(1) 저항 前 clamp → tier5 도술사 검사(gated 한정). 차단이면 대상 상태 불변.
+  const rolled = rollSpellDamage(caster, osp, ctx)
+  if (typeof rolled !== 'number') return rolled
+  let dmg = rolled
 
   // 2. 마법저항 — creature 대상 + MRMAGI만. player 대상은 piety store가 없어 미발동(#85 담당, dead branch 회피).
   if (target.kind === 'creature' && F_ISSET(target.instance.flags, MRMAGI)) {
@@ -224,8 +245,7 @@ export function offensiveSpell(
   req: OffensiveSpellRequest,
   osp: OspellEntry,
 ): SpellDamageOutcome | SpellBlocked {
-  const bns = computeBns(req.caster, osp, req.ctx)
-  return applySpellDamage(req, osp, bns)
+  return applySpellDamage(req, osp)
 }
 
 /**
