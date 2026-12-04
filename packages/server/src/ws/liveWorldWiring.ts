@@ -396,7 +396,7 @@ export function createLiveWorldWiring(
    * flags는 `composeCharacterFlags(character, now)`로 여기서 합성한다(조립기는 hex를 인자로만 받는
    * 순수 함수다 — `playerState.ts`의 주입 규약).
    *
-   * ★ **등록된 상태가 있으면 hp·mp·nextAttackAt을 carry로 이어받는다**(공격 핸들러의 D4와 같은 규칙).
+   * ★ **등록된 상태가 있으면 hp·mp·nextAttackAt·nextCastAt을 carry로 이어받는다**(공격 핸들러의 D4와 같은 규칙).
    * `entryCore.place`는 **멱등**이라 이미 점유자면 조기 반환하는데(`liveCharacterEntry.ts:218`),
    * 래퍼가 그 멱등성을 따라가지 않고 무조건 새 상태를 덮으면 **재접속이 진행 중 전투를 초기화한다** —
    * `nextAttackAt`이 0으로 돌아가 공격 쿨다운이 지워지고(재접속으로 연타 가능), 몬스터 반격이

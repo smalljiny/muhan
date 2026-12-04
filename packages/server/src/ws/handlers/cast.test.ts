@@ -18,6 +18,7 @@ import { PLAYER_TARGET_REJECT } from '../../combat/pvp.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { realmGrowthAmount } from '../../magic/realmGrowth.js'
 import { spellCooldownSeconds } from '../../magic/castCooldown.js'
+import { grantBlind } from '../../combat/statusEffects.js'
 import { ospOrThrow } from '../../magic/offensiveSpell.testutil.js'
 import {
   NOW,
@@ -255,6 +256,107 @@ describe('createCastHandler — 게이트·대상 거부는 부작용이 없다'
     run(h.handler, castCommand('없는주문'))
     expect(h.nowFn).toHaveBeenCalledTimes(1)
     expect(vi.mocked(composeCharacterFlags)).toHaveBeenCalledTimes(1)
+  })
+
+  it('① 실명 — statusEffects 실명 타이머가 게이트에 합성돼 거부되고 레지스트리·문서는 그대로다', () => {
+    // 핸들러가 composeCharacterFlags(statusEffects)를 게이트에 넘기는 연결부를 고정한다.
+    const blinded = grantBlind(caster(), NOW + 10)
+    const h = castSetup({ character: blinded })
+    const liveBefore = h.liveRegistry.get(actor.characterId)
+    const registeredBefore = h.combatRegistry.get(actor.characterId)
+
+    const events = run(h.handler, castCommand(SPELL_NAME, { target: '고블린', id: 'req-1' }))
+
+    expect(events).toEqual([
+      {
+        type: 'error',
+        code: 'rule_rejected',
+        message: '아무것도 보이지 않습니다!',
+        correlationId: 'req-1',
+      },
+    ])
+    expect(registeredBefore).toBeUndefined()
+    expect(h.combatRegistry.get(actor.characterId)).toBeUndefined()
+    expect(h.liveRegistry.get(actor.characterId)).toBe(liveBefore)
+    expect(h.liveRegistry.get(actor.characterId)?.character).toBe(blinded)
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
+  })
+})
+
+// ── 조립 지연 ────────────────────────────────────────────────────────────────
+
+describe('createCastHandler — ①~⑥ 거부는 전투상태를 조립하지 않는다', () => {
+  /**
+   * 조립 관찰 — 전투상태 조립만 라이브 엔트리의 `inventory`를 읽는다(플래그 합성은 문서만 읽는다).
+   * liveRegistry(deps 경계)에 접근 계수 getter를 단 엔트리를 다시 등록해 조립 여부를 본다.
+   */
+  function withInventoryProbe(h: ReturnType<typeof castSetup>): { readonly reads: () => number } {
+    const live = h.liveRegistry.get(actor.characterId)
+    if (live === undefined) throw new Error('시드 라이브 엔트리 없음')
+    let count = 0
+    const { character, inventory } = live
+    h.liveRegistry.register({
+      character,
+      get inventory() {
+        count += 1
+        return inventory
+      },
+    })
+    return { reads: () => count }
+  }
+
+  const rejections: ReadonlyArray<{
+    readonly label: string
+    readonly options: SetupOptions
+    readonly command: ClientCommand
+    readonly message: string
+  }> = [
+    {
+      label: '① 실명',
+      options: { character: grantBlind(caster(), NOW + 10) },
+      command: castCommand(SPELL_NAME),
+      message: '아무것도 보이지 않습니다!',
+    },
+    {
+      label: '③ 미지 주문',
+      options: {},
+      command: castCommand('없는주문'),
+      message: '그런 주문은 존재하지 않습니다.',
+    },
+    {
+      label: '⑤ 대기시간(등록 상태)',
+      options: { carry: { hpCurrent: 42, mpCurrent: 50, nextAttackAt: 0, nextCastAt: NOW + 2 } },
+      command: castCommand(SPELL_NAME),
+      message: '2초동안 기다리세요.',
+    },
+    {
+      label: '⑥ 비-공격 주문',
+      options: {},
+      command: castCommand(nameOf(SPELL_NO.SVIGOR)),
+      message: '아직 쓸 수 없는 주문입니다.',
+    },
+  ]
+
+  for (const { label, options, command, message } of rejections) {
+    it(`${label} — 거부 문구는 그대로이고 조립이 일어나지 않는다`, () => {
+      const h = castSetup(options)
+      const probe = withInventoryProbe(h)
+      const events = run(h.handler, command)
+      expect(events).toEqual([expect.objectContaining({ code: 'rule_rejected', message })])
+      expect(probe.reads()).toBe(0)
+    })
+  }
+
+  it('⑧ 마나 거부는 조립된 시전자를 보므로 조립이 일어난다(관찰 대조군)', () => {
+    const h = castSetup({
+      carry: { hpCurrent: 42, mpCurrent: 0, nextAttackAt: 0, nextCastAt: 0 },
+    })
+    const probe = withInventoryProbe(h)
+    const events = run(h.handler, castCommand(SPELL_NAME))
+    expect(events).toEqual([
+      expect.objectContaining({ code: 'rule_rejected', message: '당신의 도력이 부족합니다.' }),
+    ])
+    expect(probe.reads()).toBeGreaterThan(0)
   })
 })
 
@@ -557,5 +659,40 @@ describe('createCastHandler — 관찰자 전송', () => {
     expect(receivedBy(h.sendToCharacter, 'char-2').map((e) => e.type)).toEqual(['world:room'])
     expect(h.logger.error).toHaveBeenCalledTimes(1)
     expect(events.map((e) => e.type)).toEqual(['magic:cast', 'character:stats', 'world:room'])
+  })
+
+  it('전송 실패 로그는 몬스터 대상이면 targetInstanceId를, 자기대상이면 casterId만 싣는다', () => {
+    const throwingObserved =
+      (real: SendToRoom): SendToRoom =>
+      (room, event, exclude) => {
+        if (event.type === 'magic:observed') throw new Error('boom')
+        real(room, event, exclude)
+      }
+    const creature = makeToughCreature()
+    const atCreature = castSetup({
+      others: [observer()],
+      creatures: [creature],
+      sendToRoom: throwingObserved,
+    })
+    run(atCreature.handler, castCommand(SPELL_NAME, { target: '고블린' }))
+    expect(atCreature.logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        casterId: actor.characterId,
+        targetInstanceId: creature.instanceId,
+        step: 'observed',
+      }),
+      expect.any(String),
+    )
+
+    const atSelf = castSetup({ others: [observer()], sendToRoom: throwingObserved })
+    run(atSelf.handler, castCommand(SPELL_NAME))
+    expect(atSelf.logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ casterId: actor.characterId, step: 'observed' }),
+      expect.any(String),
+    )
+    const selfCalls: ReadonlyArray<readonly unknown[]> = vi.mocked(atSelf.logger.error).mock.calls
+    const selfFields = selfCalls.map(([fields]) => fields)
+    expect(selfFields.length).toBeGreaterThan(0)
+    for (const fields of selfFields) expect(fields).not.toHaveProperty('targetInstanceId')
   })
 })

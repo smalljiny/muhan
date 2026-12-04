@@ -15,7 +15,7 @@ export interface RefreshCombatStateDeps {
  *
  * 전투상태 `flags`는 조립 시점 스냅샷이라(`playerState.ts`) 문서만 바꾸면 다음 라운드 판정(PBLIND 명중
  * 페널티 등)에 반영되지 않는다. 그래서 `composeCharacterFlags(live.character, now)`로 flags를 다시 합성하고,
- * hp·mp·nextAttackAt은 `toCarry(등록 상태)`로 이어받아 `assemblePlayerCombatState`로 조립한다. 규칙은
+ * hp·mp·nextAttackAt·nextCastAt은 `toCarry(등록 상태)`로 이어받아 `assemblePlayerCombatState`로 조립한다. 규칙은
  * `liveWorldWiring.ts` place 래퍼·`handlers/attack.ts`의 재조립과 같다(carry 생산자는 `toCarry` 하나).
  *
  * 등록 상태가 없으면 조립하지 않는다 — 전투상태 등록·제거는 진입 래퍼(place/release)의 몫이고, 여기서

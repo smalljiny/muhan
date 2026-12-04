@@ -21,12 +21,18 @@ import { evaluateGate } from '../magic/gate.js'
  *   ① PBLIND → ② PSILNC → ③ 주문명 해석 → ④ 방 RNOMAG → ⑤ 대기시간 → ⑥ 비-공격 주문(D16)
  *   → ⑦ class 0(D8) → ⑧ 마나·습득(`evaluateGate`, 순수 — 마나 미소비).
  *
+ * 단계 분리: `checkSpellGates`(①~⑥)는 시전자 전투상태 없이 판정하고, `checkCasterGates`(⑦·⑧)는 조립된
+ * 시전자를 읽는다. 핸들러는 ①~⑥ 통과 뒤에만 전투상태를 조립한다. `checkCastGates`는 둘의 합성이다.
+ *
  * 오라클의 `F_CLR(ply_ptr, PHIDDN)`(magic1.c:86 — 대기시간 통과 뒤 은신 해제)은 부작용이라 여기서 하지 않는다.
  * 플래그는 호출부가 `composeCharacterFlags(character, now)`로 1회 합성해 넘긴다(공격 핸들러 선례).
  */
 
-/** 게이트 입력. `caster`는 ⑦·⑧만 읽는다(class·mpCurrent·knows) — 이 함수는 어떤 필드도 쓰지 않는다. */
-export interface CastGateInput {
+/**
+ * ①~⑥ 입력 — 시전자 전투상태 없이 플래그·방·시각·대기시간만으로 판정한다. 호출부는 이 단계를 통과한
+ * 뒤에만 전투상태를 조립한다(조립은 인벤토리 비례 비용이다 — 근접 공격의 쿨다운 선필터와 같은 이유).
+ */
+export interface CastSpellGateInput {
   /** 시전자 P-flag 16자 hex(합성 스냅샷). */
   readonly flags: string
   /** 와이어 `progress:cast.spell` — 완전 일치 또는 유일 접두. */
@@ -37,6 +43,10 @@ export interface CastGateInput {
   readonly now: number
   /** 다음 시전 가능 시각(초). 미등록 전투상태면 0. */
   readonly nextCastAt: number
+}
+
+/** 게이트 입력(①~⑧). `caster`는 ⑦·⑧만 읽는다(class·mpCurrent·knows) — 이 함수는 어떤 필드도 쓰지 않는다. */
+export interface CastGateInput extends CastSpellGateInput {
   readonly caster: Caster
 }
 
@@ -85,9 +95,16 @@ function reject(message: string): CastGateResult {
   return { ok: false, message }
 }
 
-/** 시전 사전 게이트 ①~⑧을 순서대로 평가한다(순수 — 입력·시전자 MP 불변). */
+/** 시전 사전 게이트 ①~⑧을 순서대로 평가한다(순수 — 입력·시전자 MP 불변). ①~⑥ → ⑦·⑧의 합성이다. */
 export function checkCastGates(input: CastGateInput): CastGateResult {
-  const { flags, spellQuery, room, now, nextCastAt, caster } = input
+  const spell = checkSpellGates(input)
+  if (!spell.ok) return spell
+  return checkCasterGates(input.caster, spell.spellNo, spell.osp)
+}
+
+/** 게이트 ①~⑥ — 시전자 전투상태 없이 판정한다(순수). 통과면 해석된 주문번호와 공격 주문 파라미터를 싣는다. */
+export function checkSpellGates(input: CastSpellGateInput): CastGateResult {
+  const { flags, spellQuery, room, now, nextCastAt } = input
 
   // ① 실명 → ② 침묵 — 주문명 해석보다 앞이다(magic1.c:37-48).
   if (F_ISSET(flags, PBLIND)) return reject(CAST_GATE_MESSAGES.blind)
@@ -110,6 +127,18 @@ export function checkCastGates(input: CastGateInput): CastGateResult {
   const osp = ospellOf(spellNo)
   if (osp === undefined) return reject(CAST_GATE_MESSAGES.notOffensive)
 
+  return { ok: true, spellNo, osp }
+}
+
+/**
+ * 게이트 ⑦·⑧ — 조립된 시전자를 읽는다(순수 — MP 불변). `spellNo`·`osp`는 `checkSpellGates` 통과 결과다.
+ * 통과면 같은 `spellNo`·`osp`를 그대로 돌려준다.
+ */
+export function checkCasterGates(
+  caster: Caster,
+  spellNo: number,
+  osp: OspellEntry,
+): CastGateResult {
   // ⑦ class 0 — 포트 스키마가 0을 허용하므로 오라클 차단을 이식한다(D8, magic1.c:91-93).
   if (caster.class === 0) return reject(CAST_GATE_MESSAGES.classZero)
 

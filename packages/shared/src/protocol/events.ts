@@ -408,18 +408,6 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     type: z.literal('inventory:added'),
     item: inventoryItemViewSchema,
   }),
-  // 스탯 스냅샷 통지 — 전투·회복으로 바뀐 자원과 성장 수치를 본인에게 발생시킨다. 델타가 아니라 스냅샷이라
-  // 놓친 이벤트가 있어도 다음 통지에서 상태가 수렴한다(world:room 선례).
-  // progress:trained 선례대로 correlationId를 싣지 않는다(상태 이벤트).
-  //
-  // hpCurrent·mpCurrent·experience·level은 characterSchema에 대응 필드가 있어 그 하한을 미러한다 —
-  // 클라(wsClient)가 인바운드 프레임을 이 스키마로 safeParse하므로 형식적 일치가 아니라 실 입력 검증
-  // 접점이다. level 하한 1은 progress:trained와 같다.
-  //
-  // hpMax·mpMax는 characterSchema에 없다 — 저장하지 않고 stats/derived.ts의 computeHpMax·computeMpMax로
-  // 매번 파생하는 값이라(compute-on-read), 미러할 대응 필드가 없어 자원 하한 0만 둔다. 그래서 hpMax 0이
-  // 형식상 통과한다 — 살아 있는 캐릭터에서는 나타나지 않는 값이고, 값 범위 해석은 성장 규칙이 담당한다.
-  // hpCurrent ≤ hpMax 같은 교차 필드 불변식도 두지 않는다(progress:trained와 같은 결).
   // 주문 시전 본인 결과 — progress:cast가 시전 판정까지 간 경우 **본인에게만** 1회 발생시킨다(핸들러 반환).
   // outcome으로 결과 형태를 가른다(오라클 magic1.c 문구에 대응 — 표시는 클라 describeEvent 담당).
   // - hit: 몬스터 대상 시전. targetName은 대상 표시 이름, damage는 준 피해, killed는 이번 시전으로 처치했는지.
@@ -482,6 +470,18 @@ export const serverEventSchema = z.discriminatedUnion('type', [
       path: ['killed'],
       message: 'killed는 target.kind가 creature일 때만 필수이고 self일 때는 금지한다',
     }),
+  // 스탯 스냅샷 통지 — 전투·회복으로 바뀐 자원과 성장 수치를 본인에게 발생시킨다. 델타가 아니라 스냅샷이라
+  // 놓친 이벤트가 있어도 다음 통지에서 상태가 수렴한다(world:room 선례).
+  // progress:trained 선례대로 correlationId를 싣지 않는다(상태 이벤트).
+  //
+  // hpCurrent·mpCurrent·experience·level은 characterSchema에 대응 필드가 있어 그 하한을 미러한다 —
+  // 클라(wsClient)가 인바운드 프레임을 이 스키마로 safeParse하므로 형식적 일치가 아니라 실 입력 검증
+  // 접점이다. level 하한 1은 progress:trained와 같다.
+  //
+  // hpMax·mpMax는 characterSchema에 없다 — 저장하지 않고 stats/derived.ts의 computeHpMax·computeMpMax로
+  // 매번 파생하는 값이라(compute-on-read), 미러할 대응 필드가 없어 자원 하한 0만 둔다. 그래서 hpMax 0이
+  // 형식상 통과한다 — 살아 있는 캐릭터에서는 나타나지 않는 값이고, 값 범위 해석은 성장 규칙이 담당한다.
+  // hpCurrent ≤ hpMax 같은 교차 필드 불변식도 두지 않는다(progress:trained와 같은 결).
   z.strictObject({
     type: z.literal('character:stats'),
     hpCurrent: z.int().min(0),

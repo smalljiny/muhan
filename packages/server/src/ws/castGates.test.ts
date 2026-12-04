@@ -5,7 +5,13 @@ import { setFlag } from '../world/door.js'
 import { RNOMAG } from '../world/roomFlags.js'
 import type { Caster } from '../magic/caster.js'
 import { makeCaster, makeRoom, ospOrThrow } from '../magic/offensiveSpell.testutil.js'
-import { checkCastGates, pleaseWaitMessage, type CastGateInput } from './castGates.js'
+import {
+  checkCastGates,
+  checkCasterGates,
+  checkSpellGates,
+  pleaseWaitMessage,
+  type CastGateInput,
+} from './castGates.js'
 
 /**
  * 시전 사전 게이트 ①~⑧ — 스펙 §3.3, 오라클 `magic1.c:23-115`(cast)·`:835-843`(offensive_spell).
@@ -228,6 +234,34 @@ describe('checkCastGates — ⑧ 마나·습득', () => {
     })
     checkCastGates(passingInput({ caster }))
     expect(asked).toEqual([SPELL])
+  })
+})
+
+describe('단계 분리 — checkSpellGates(①~⑥)·checkCasterGates(⑦·⑧)', () => {
+  it('checkSpellGates는 시전자 없이 ①~⑥만 판정하고 통과면 spellNo·osp를 돌려준다', () => {
+    const { caster: _caster, ...spellInput } = passingInput()
+    expect(checkSpellGates(spellInput)).toEqual({ ok: true, spellNo: SPELL, osp: OSP })
+  })
+
+  it('checkSpellGates는 ①~⑥ 거부 문구를 checkCastGates와 같게 낸다', () => {
+    const { caster: _caster, ...spellInput } = passingInput({ now: 100, nextCastAt: 102 })
+    expect(checkSpellGates(spellInput)).toEqual({ ok: false, message: '2초동안 기다리세요.' })
+  })
+
+  it('checkCasterGates는 ⑦ → ⑧ 순으로 시전자만 판정한다', () => {
+    expect(checkCasterGates(makeCaster({ class: 0, mpCurrent: 0 }), SPELL, OSP)).toEqual({
+      ok: false,
+      message: '당신은 공격주문을 쓸 수 없는 직업을 갖고 있습니다.',
+    })
+    expect(checkCasterGates(makeCaster({ mpCurrent: OSP.mp - 1 }), SPELL, OSP)).toEqual({
+      ok: false,
+      message: '당신의 도력이 부족합니다.',
+    })
+    expect(checkCasterGates(makeCaster({ mpCurrent: OSP.mp }), SPELL, OSP)).toEqual({
+      ok: true,
+      spellNo: SPELL,
+      osp: OSP,
+    })
   })
 })
 

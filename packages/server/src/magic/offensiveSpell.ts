@@ -45,7 +45,7 @@ import { realmGrowthAmount } from './realmGrowth.js'
  *
  * ## PINVIS 해제 미이식(defer)
  * 오라클은 시전 시 caster PINVIS(은둔)를 해제하지만(magic1.c:845), #84 caster는 몬스터(S6)이고 flags가
- * immutable hex라 cosmetic no-op다 — 무기 낙하 플래그 defer와 동류로 이식하지 않는다(#85 담당).
+ * immutable hex라 cosmetic no-op다 — 무기 낙하 플래그 defer와 동류로 이식하지 않는다(#229로 이월).
  *
  * ## in-place carve-out
  * target hp 차감·ledger 누적·death 실행은 순수-함수 원칙의 승인된 combat carve-out이다(resolveAttack 선례).
@@ -67,7 +67,8 @@ const BNS_DIVISOR: Record<number, number> = { 1: 10, 2: 6, 3: 4 }
  *
  * `realmGrowth`는 이번 피해로 시전자 `realm[osp.realm-1]`이 자라는 양이다(magic1.c:1128, PvE 한정 —
  * PLAYER 대상은 0). deathDistribution의 exp delta 반환 선례처럼 **성장량만 보고**하고 실 realm write는
- * #99 라이브 조립(markDirty seam, OpenQ #2)이 소비한다 — offensiveSpell은 caster.realm을 변형하지 않는다.
+ * 호출부가 한다 — 플레이어 시전자는 #122 시전 핸들러(`applyRealmGrowth`, D13), 몬스터 시전자는 #99.
+ * offensiveSpell은 caster.realm을 변형하지 않는다.
  */
 export interface SpellDamageOutcome {
   readonly dmg: number
@@ -186,7 +187,8 @@ export function rollSpellDamage(
  *   4. m = min(hpBefore, dmg)                              — 오버킬 캡(저항 後·차감 前)
  *   5. ledger 누적 accumulateDamage(casterId, m) → 적대 등록 registerEnemy(casterId) → realm 성장량.
  *      creature 대상만 탄다(magic1.c:1122-1132, 오라클 crt->type != PLAYER 단일 가드). hp 차감 前.
- *      성장량만 보고한다(caster.realm write 없음 — #99 seam). 기존 데미지·ledger·death 순서 불변.
+ *      성장량만 보고한다(caster.realm write 없음 — 플레이어는 #122 시전 핸들러 applyRealmGrowth(D13),
+ *      몬스터 시전자는 #99). 기존 데미지·ledger·death 순서 불변.
  *   6. hp -= dmg (원본 ref in-place)
  *   7. hp<1이면 death seam 정확히 1회(auto-hit — 다중공격·hit 굴림 없음, #82 seam 재사용)
  */
@@ -216,7 +218,8 @@ function applySpellDamage(
 
   // 5. ledger 누적 + realm 성장량 — creature 대상만(오라클 crt->type != PLAYER 단일 가드). ledger→growth
   // 순서 유지. PLAYER 대상(PvP·자기대상)은 이 블록을 건너뛰어 성장 0. experience는 선택 필드 → ?? 0
-  // (deathDistribution 선례). 성장량만 보고 — caster.realm 실 write는 #99 seam.
+  // (deathDistribution 선례). 성장량만 보고 — caster.realm 실 write는 플레이어면 #122 시전 핸들러
+  // (applyRealmGrowth, D13), 몬스터 시전자면 #99.
   let realmGrowth = 0
   if (target.kind === 'creature') {
     accumulateDamage(ctx.ledger, casterId, m)
@@ -239,7 +242,8 @@ function applySpellDamage(
  * offensiveSpell — bns 계산 → 데미지 적용. 공격 주문 20종 공통 effect(osp가 tier·realm·주사위를 담는다).
  * gated 시전에서 비-MAGE의 tier5는 주사위 뒤 `{blocked:'mage-only'}`로 끝난다(상태 불변).
  * casterId는 caster가 creature면 instanceId, player면 characterId(ledger 키). realm 성장(addrealm)은
- * outcome.realmGrowth로 보고한다(PvE 한정, magic1.c:1128) — 실 realm write는 #99 seam.
+ * outcome.realmGrowth로 보고한다(PvE 한정, magic1.c:1128) — 실 realm write는 플레이어면 #122 시전
+ * 핸들러(applyRealmGrowth, D13), 몬스터 시전자면 #99.
  */
 export function offensiveSpell(
   req: OffensiveSpellRequest,

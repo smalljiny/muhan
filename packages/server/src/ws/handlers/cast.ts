@@ -18,7 +18,7 @@ import { toCaster } from '../../magic/caster.js'
 import { castOffensiveAt, castOffensiveSelf } from '../../magic/castOffensive.js'
 import { spellCooldownSeconds } from '../../magic/castCooldown.js'
 import { applyRealmGrowth } from '../../magic/realmGrowth.js'
-import { checkCastGates, resolveCastTarget } from '../castGates.js'
+import { checkCasterGates, checkSpellGates, resolveCastTarget } from '../castGates.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { notifyContributors } from '../notifyContributors.js'
 import { refreshCombatState } from '../refreshCombatState.js'
@@ -75,8 +75,9 @@ function castAtCreature(
  * P-flag는 `composeCharacterFlags`로 1회 합성한다. 반영 단계의 `refreshCombatState`는 스펙 §3.3 4단계대로
  * 같은 `now`로 다시 합성한다(영역 성장이 바뀐 문서로 전투상태를 재조립하는 단계다).
  *
- * ## 게이트·대상을 통과한 뒤에만 전투상태를 등록한다
- * ⑧용 시전자는 `assemblePlayerCombatState`로 **순수 조립**한 상태에서 만든다(등록 상태가 있으면 hp·mp·
+ * ## ①~⑥ 통과 뒤에만 조립하고, 게이트·대상을 통과한 뒤에만 등록한다
+ * ①~⑥은 플래그·방·등록 상태의 `nextCastAt`(미등록 0)만으로 판정한다 — 조립(인벤토리 비례 비용)은 그 뒤다.
+ * ⑦·⑧용 시전자는 `assemblePlayerCombatState`로 **순수 조립**한 상태에서 만든다(등록 상태가 있으면 hp·mp·
  * 대기시간을 carry로 이어받는다). 거부 갈래는 레지스트리·문서·몬스터를 건드리지 않는다(G2).
  *
  * ## ★ 실행 뒤 라이브 엔트리를 다시 읽는다
@@ -114,23 +115,27 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
       return makeErrorEvent('internal', '현재 방을 찾을 수 없습니다', command.id)
     }
 
-    // 전투상태 순수 조립 — 진행 중 전투의 hp·mp·대기시간은 등록 상태에서 이어받는다. 등록은 게이트 뒤다.
+    // 사전 게이트 ①~⑥(부작용 없음) — 조립 없이 플래그·방·등록 상태의 대기시간만으로 거른다.
+    //    조립은 인벤토리 비례 비용이라 거부될 시전에서 돌리지 않는다(근접 공격의 쿨다운 선필터와 같은 이유).
     const registered = deps.combatRegistry.get(casterId)
+    const spellGate = checkSpellGates({
+      flags,
+      spellQuery: command.spell,
+      room,
+      now,
+      nextCastAt: registered?.nextCastAt ?? 0,
+    })
+    if (!spellGate.ok) return makeErrorEvent('rule_rejected', spellGate.message, command.id)
+
+    // 전투상태 순수 조립 — 진행 중 전투의 hp·mp·대기시간은 등록 상태에서 이어받는다. 등록은 게이트 뒤다.
     const state = assemblePlayerCombatState(
       live,
       flags,
       registered === undefined ? undefined : toCarry(registered),
     )
 
-    // 사전 게이트 ①~⑧(부작용 없음).
-    const gate = checkCastGates({
-      flags,
-      spellQuery: command.spell,
-      room,
-      now,
-      nextCastAt: state.nextCastAt,
-      caster: toCaster(state),
-    })
+    // 사전 게이트 ⑦·⑧(부작용 없음) — 조립된 시전자의 class·MP·습득을 본다.
+    const gate = checkCasterGates(toCaster(state), spellGate.spellNo, spellGate.osp)
     if (!gate.ok) return makeErrorEvent('rule_rejected', gate.message, command.id)
     const spellName = spellByNo(gate.spellNo)?.koreanName
     if (spellName === undefined) {
@@ -165,7 +170,10 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
       observed: (name) =>
         buildMagicObservedEvent({ characterId: casterId, name }, spellName, execution),
       killed,
-      logFields: { casterId },
+      logFields:
+        execution.kind === 'creature'
+          ? { casterId, targetInstanceId: execution.creature.instanceId }
+          : { casterId },
     })
 
     // ★ 반영 — 되쓰기 직전 재조회(사망 seam이 엔트리를 교체했을 수 있다).
