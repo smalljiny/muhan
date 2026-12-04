@@ -5,6 +5,7 @@ import { createMoveHandler, type MoveHandlerDeps } from './handlers/move.js'
 import { createTrainHandler, type TrainHandlerDeps } from './handlers/train.js'
 import { createStudyHandler, type StudyHandlerDeps } from './handlers/study.js'
 import { createAttackHandler, type AttackHandlerDeps } from './handlers/attack.js'
+import { createCastHandler, type CastHandlerDeps } from './handlers/cast.js'
 import { createGetHandler, type GetHandlerDeps } from './handlers/get.js'
 import { createInventoryHandler, type InventoryHandlerDeps } from './handlers/inventory.js'
 import { readStringField } from './frame.js'
@@ -47,6 +48,7 @@ export interface GameCommandDeps {
   readonly train?: TrainHandlerDeps
   readonly study?: StudyHandlerDeps
   readonly attack?: AttackHandlerDeps
+  readonly cast?: CastHandlerDeps
   readonly get?: GetHandlerDeps
   readonly inventory?: InventoryHandlerDeps
 }
@@ -94,6 +96,9 @@ export function createCommandRegistry(
   }
   if (deps?.attack !== undefined) {
     registry.set('combat:attack', createAttackHandler(deps.attack))
+  }
+  if (deps?.cast !== undefined) {
+    registry.set('progress:cast', createCastHandler(deps.cast))
   }
   if (deps?.get !== undefined) {
     registry.set('item:get', createGetHandler(deps.get))
