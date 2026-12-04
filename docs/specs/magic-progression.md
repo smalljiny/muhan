@@ -150,6 +150,10 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 
 회복량 계산은 마나를 소비하지 않는다(마나는 시전 게이트 `gate.ts` S4가 소비한다). 마나 완전 회복(`SRESTO`)은 별도 effect(`restoredMana`)로 보고한다.
 
+**플레이어 시전 소비처(#228)**: 위 회복 5주문과 cure 3주문의 플레이어 소비처는 `magic/castSupport.ts`의 `castSupport(caster, pietyBonus, spell, ctx, selfCast)`와 `ws/applySupportEffect.ts`다([magic.md](magic.md) §지원 주문 경로). 회복은 `healDispatch`(`instantEffects`의 report 디스패치 전용 인스턴스)를 거쳐 굴리고 효과를 와이어 `SupportEffect`로 사상한다. cure는 굴림 없이 표의 상태를 `cure` 효과로 돌려주고, `applySupportEffect`가 `CURE_CLEARERS`(`clearPoison`·`clearDisease`·`clearBlind`)로 대상 문서를 갱신한다.
+- **`mendHeal` selfCast(D12)**: `InstantEffectRequest.selfCast`(선택, 미지정 = `true`)가 `false`일 때만 원기회복의 INVINCIBLE 보너스(`2*L4` + 굴림 1회)를 뺀다. 오라클 mend는 자기 시전에만 `class>=INVINCIBLE` 항이 붙기 때문이다. 몬스터 자기치유(`crtSpell.ts`)는 미지정이라 동작이 바뀌지 않는다. 플레이어 경로는 항상 명시해 넘긴다.
+- **회복 컨텍스트 `HealContext`(P6)**: 회복식(`vigorHeal`·`mendHeal`·`restoreHeal`·`roomVigorHeal`)이 읽는 것은 `ctx.rng`와 `ctx.room.flags`(RPMEXT)뿐이라 요청의 `ctx`를 `HealContext = Pick<CastContext, 'rng' | 'room'>`으로 좁혔다. 플레이어 시전은 `{ rng, room }`만 넘기면 되고, 전체 `CastContext`를 가진 몬스터 소비처는 그대로 대입된다. `InstantEffectRequest.target`도 선택 필드로 완화됐다(P2) — 회복 핸들러는 읽지 않는다.
+
 ### G8 — 몬스터 self-target 치유
 
 `crtSpell.ts`의 `isSelfTargetSpell(spellNo)`는 {`SVIGOR`·`SMENDW`·`SFHEAL`}에만 true를 반환한다. `selectSpell`이 이 3종 중 하나를 고르고 `ospellOf(spellNo)===undefined`(비-offensive)이면 `castSelfHeal(creature, spellNo, ctx)`가 호출된다. 처리 순서는 다음과 같다.
@@ -190,7 +194,7 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 
 이 계층은 **순수 로직 + seam**만 이식한다. 다음은 명시적으로 후속 토픽이 담당한다.
 
-- **라이브 command 라우팅**: `study`는 **연결이 끝났다**(#120, `progress:study`). `cast`는 **공격 주문 연결이 끝났다**(#122, `progress:cast` — [magic.md](magic.md) §플레이어 시전). 비-공격 주문의 플레이어 시전은 #228(회복·치유 8종, 해독·개안술=영구 실명 해제 포함)·#229(버프 14종, PINVIS 해제)·#230(디버프 6종)이 담당한다. `teach`(#119), `read`/`drink`/`zap`(#86)은 여전히 #106에서 이어지는 토픽들이 담당한다.
+- **라이브 command 라우팅**: `study`는 **연결이 끝났다**(#120, `progress:study`). `cast`는 **공격 주문 연결이 끝났다**(#122, `progress:cast` — [magic.md](magic.md) §플레이어 시전). 회복·치유 8종(해독·개안술=영구 실명 해제 포함)의 플레이어 시전은 **#228 완료**다(위 §G7 플레이어 시전 소비처). 나머지 비-공격 주문의 플레이어 시전은 #229(버프 14종, PINVIS 해제)·#230(디버프 6종)이 담당한다. `teach`(#119), `read`/`drink`/`zap`(#86)은 여전히 #106에서 이어지는 토픽들이 담당한다.
 - **production boot 연결**(effect와 crtSpell을 라이브 tick에 조립) → #99.
 - **몬스터 마나 재생**(`mpcur += MAX(1, mpmax/6)`, A6 §9) → #99. 플레이어 마나 재생은 이미 이식됐다(#81 `progression.md`).
 - **아이템(scroll/potion/wand) delivery** → #86. 이 계층은 `gated=true`(CAST) effect만 다룬다.

@@ -218,6 +218,8 @@ hp·mp를 얹은 문서 하나를 라이브 레지스트리 등록과 영속 마
 poison·disease를 해제하고 blind는 유지한다(D4, [progression.md](progression.md)). 사망 seam은 부활 전투상태의
 flags도 재합성한다(D15).
 
+**실명 해제 경로(#228 D15)**: 부여된 실명(`blind`)은 무기한이라 타이머로 풀리지 않는다. 풀 수 있는 것은 개안술(SRMBLD)뿐이다. 실명 본인은 시전 게이트 ①(PBLIND)에서 모든 시전이 막혀 스스로 풀 수 없고, **같은 방의 다른 플레이어가 건 개안술로만 해제된다**(오라클 `cast()` magic1.c:37-42와 같다). 대상 반영은 `clearBlind`로 `statusEffects.blind`를 지운 뒤 `refreshCombatState`로 flags를 재합성해 PBLIND 비트를 끈다. 해독(SCUREP)·치료(SRMDIS)도 같은 방식으로 `clearPoison`·`clearDisease`를 쓴다. 시전 경로는 [magic.md](magic.md) §지원 주문 경로다.
+
 ### 플레이어 DoT
 
 `resolvePlayerDot(character, room, ctx)`는 독, 질병, 위험방 DoT를 계산해
@@ -498,7 +500,8 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 - **가변 carve-out**: 이 객체는 가변이다. 전투 resolver가 `hpCurrent`/`mpCurrent`/`nextAttackAt`을
   in-place로 갱신하고, 레지스트리는 그 참조를 들고 있다.
 - `nextAttackAt`은 몬스터의 `nextActionAt`과 다른 별도 필드(플레이어 세션 액터 타이머)다.
-- `nextCastAt`(#122)은 재시전 대기시간 타이머다. 시전 핸들러가 `hit`·`self` 뒤 등록 상태에 쓰고, 근접 `nextAttackAt`과 독립이며 저장하지 않는다(재부팅·세션 종료 시 0).
+- `nextCastAt`(#122)은 재시전 대기시간 타이머다. 시전 핸들러가 `hit`·`self`·`restored`(지원 주문 성공, #228) 뒤 등록 상태에 쓰고, 근접 `nextAttackAt`과 독립이며 저장하지 않는다(재부팅·세션 종료 시 0).
+- **전투 중 대상 회복(#228 D14)**: 지원 주문의 대상이 전투 중이면 HP·MP의 진실은 등록된 전투상태다. `applySupportEffect`는 등록 전투상태가 있으면 그 `hpCurrent`·`mpCurrent`를 기준으로 회복을 계산하고(상한은 문서의 class·level로 `resolveHpMax`·`resolveMpMax`), 전투상태 값을 in-place로 갱신한 뒤 `applyVitals`로 문서에도 쓴다. 등록 전투상태가 없으면 문서 값이 기준이다. 문서만 바꾸면 다음 재조립(`toCarry`)에서 전투상태 값이 문서를 덮어써 회복이 사라지기 때문이다. 이어서 `refreshCombatState`가 flags를 재합성하며 갱신된 HP·MP를 이어받는다.
 
 **세션 lifecycle 연결은 #121이 채웠다.** `ws/liveWorldWiring.ts`가 진입 코어의 `place`/`release`를 감싸서
 월드에 들어올 때 `register`하고 세션이 끝날 때 `remove`한다. `world/`가 `combat/`을 import하지 않는 규약을

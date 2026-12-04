@@ -26,9 +26,10 @@
 
 `shared`의 기존 `schema/`(영속·도메인)와는 **별개 모듈**이다. 프로토콜은 와이어 메시지 계약이고, `schema/`는 저장 도메인 모델이다. 모든 TS 타입은 `z.infer`로만 파생하며 병렬로 손으로 쓴 타입을 두지 않는다. `index.ts` 배럴이 스키마, 타입, `PROTOCOL_VERSION`을 함께 재노출하고, `shared/src/index.ts`가 이를 `export *`로 상위에 노출한다. 파생 타입 이름은 DOM 전역(`Event`·`Command`)과 충돌하지 않도록 `ClientCommand`·`ServerEvent`로 한정한다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 14`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 15`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(13 → 14)는 #122의 `progress:cast` 명령과 `magic:cast`·`magic:observed` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하기 때문에 올렸다.
+- 직전 bump(14 → 15)는 #228의 `magic:cast` outcome `restored`, `magic:received` 이벤트 신설과 `magic:observed` target `player` 추가다. 새 `type`·`outcome`은 구버전 클라가 거부하고, `magic:observed`의 target 유니언에 variant가 늘면 구버전 클라가 `player` target을 파싱하지 못하기 때문에 올렸다.
+- 그 전 bump(13 → 14)는 #122의 `progress:cast` 명령과 `magic:cast`·`magic:observed` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하기 때문에 올렸다.
 - 그 전 bump(12 → 13)는 #222의 `inventory:list` 명령과 `inventory:snapshot`·`inventory:added`·`item:got` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하기 때문에 올렸다. 이 bump로 진입 이벤트 순서에도 `inventory:snapshot`이 붙는다(아래 §진입 이벤트 순서).
 - 그 전 bump(11 → 12)는 #196의 `item:get` 명령과 `item:gotGold`·`item:observed` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하기 때문에 올렸다.
 - 그 전 bump(10 → 11)는 #195의 `combat:aggro` 이벤트 신설이다. 선공 시작을 방 점유자 전원에게 알리는 variant라, 구버전 클라가 신규 `type`을 `unknown_type`으로 거부하지 않도록 올렸다.
@@ -93,7 +94,7 @@
   - **몬스터 `instanceId`를 와이어로 받지 않는다.** 클라가 다른 방 개체를 지목할 여지 자체를 없애기 위해서다. 대상 해석은 서버가 행위자의 현재 방 스코프 안에서만 한다.
   - 사람을 지목하면 PvP는 범위 밖이므로 `rule_rejected`로 거부한다.
   - 기준은 [`combat.md`](combat.md)다.
-- `{ type: 'progress:cast', spell: string(min 1, max 32), target?: string(min 1, max 32), ordinal?: int(min 1, max 99), id?: string }` — 공격 주문 시전(#122).
+- `{ type: 'progress:cast', spell: string(min 1, max 32), target?: string(min 1, max 32), ordinal?: int(min 1, max 99), id?: string }` — 공격 주문 시전(#122)과 지원 주문(회복·치유 8종) 시전(#228). 명령 형태는 같고 서버가 주문 종류로 경로를 가른다. 지원 주문의 `target`은 같은 방 플레이어 이름이다.
   - `spell`은 주문명(완전 일치 또는 유일 접두)이며 해석은 서버가 한다. `target`이 없으면 자기대상이다. `targetOrdinalPayloadSchema`를 통째로 spread하지 않고(그 블록의 `target`은 필수라 자기대상과 충돌한다) 필드 단위로 가져와 형태·상한의 단일 출처를 지키되 `target`만 optional로 둔다.
   - **`ordinal`은 `target`이 있을 때만 허용한다**(`refine`, 위반은 `ordinal` 경로의 `bad_payload`). 몬스터 `instanceId`를 와이어로 받지 않는 것은 `combat:attack`과 같다.
   - 사전 게이트 ①~⑧·대상 거부는 `error{rule_rejected}`이고 `id`를 `correlationId`로 반향한다. 성공 통지(`magic:cast`)는 상태 이벤트라 상관 키를 싣지 않는다. 라이브 상태·방을 해석하지 못하면 `error{internal}`이다.
@@ -159,12 +160,30 @@
   - `self`(자기대상): `damage: int`, `clampedToOne: boolean` — 자기대상은 사망하지 않아 HP가 1에서 멈췄는지만 싣는다.
   - `failed`: 주문 실패(`spell_fail`). 추가 필드 없음
   - `mage-only`: tier5 도술사 전용 주문을 다른 클래스가 시전. 추가 필드 없음
+  - `restored`(지원 주문 성공, #228): `target: SupportTarget`, `effect: SupportEffect`. 지원 주문의 spell_fail은 `failed`를 그대로 쓴다.
+    - `SupportTarget`(`kind` 판별, strict): `{kind:'self'}` · `{kind:'player', name: string(min 1)}` · `{kind:'room'}`(전회복). 대상 id는 싣지 않는다.
+    - `SupportEffect`(`kind` 판별, strict, `magic:received`와 같은 `supportEffectSchema` 상수를 공유): `{kind:'heal', amount: int(min 0)}`(회복·원기회복·전회복) · `{kind:'fullHeal'}`(완치) · `{kind:'restore', amount: int(min 0), manaRestored: boolean}`(도력반, `manaRestored: false`는 오라클의 "아무 반응 없음" 분기) · `{kind:'cure', status: 'poison' | 'disease' | 'blind'}`(해독·치료·개안술).
+    - **`amount`는 최대 HP 상한을 적용하기 전의 굴림값이다**(`max(0, 굴림)`). 실제 HP 증가량과 다를 수 있다. 정확한 현재 HP는 `character:stats`가 싣는다.
   - `damage`에 하한을 두지 않는다(`combat:attacked` 선례). **`correlationId`를 싣지 않는다**(상태 이벤트). 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['magic:cast'] = true`).
-- `{ type: 'magic:observed', actor: { characterId: string(min 1), name: string(min 1) }, spellName: string(min 1), target: { kind: 'self' } | { kind: 'creature', name: string(min 1) }, killed?: boolean }` — 주문 시전 관찰자 통지(#122). 시전자를 뺀 같은 방 점유자 각자에게 1건씩 보낸다. 서버가 시전자 이름을 해석하지 못하면 생략한다.
-  - **`hit`·`self` 결과에만** 보낸다. `failed`·`mage-only`는 오라클도 시전자에게만 출력하므로 관찰자에게 보내지 않는다.
-  - `killed` 규칙: `target.kind === 'creature'`이면 **필수**, `'self'`이면 **금지**한다(`refine`, 경로 `killed`). 자기대상은 사망이 없기 때문이다. 추론 타입은 `killed?: boolean`으로 느슨하므로 정확한 판별 타입 `MagicObservedEvent`와 같은 판정을 쓰는 타입 가드 `isWellFormedMagicObserved`를 함께 export한다.
+- `{ type: 'magic:received', actor: { characterId: string(min 1), name: string(min 1) }, spellName: string(min 1), effect: SupportEffect }` — 지원 주문 대상 통지(#228). `actor`는 시전자다.
+  - 타인 시전의 대상, 그리고 전회복에서 시전자를 뺀 방 안 플레이어 각자에게 1건씩 보낸다. **실제로 효과가 반영된 대상에게만** 보낸다(시전 사이 라이브에서 이탈한 대상은 반영과 통지가 모두 빠진다). 시전자 본인에게는 보내지 않는다(본인은 `magic:cast restored`를 받는다).
+  - **`correlationId`를 싣지 않는다.** 다른 사람이 일으킨 상태 통지이고 **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['magic:received'] = false`, `magic:observed` 선례).
+- `{ type: 'magic:observed', actor: { characterId: string(min 1), name: string(min 1) }, spellName: string(min 1), target: { kind: 'self' } | { kind: 'creature', name: string(min 1) } | { kind: 'player', name: string(min 1) }, killed?: boolean }` — 주문 시전 관찰자 통지(#122, `player` target은 #228). 시전자를 뺀 같은 방 점유자 각자에게 1건씩 보낸다. 서버가 시전자 이름을 해석하지 못하면 생략한다.
+  - **공격 주문은 `hit`·`self` 결과에만** 보낸다. `failed`·`mage-only`는 오라클도 시전자에게만 출력하므로 관찰자에게 보내지 않는다.
+  - **지원 주문은 `restored` 중 자기 시전·타인 시전에만** 보낸다(전회복과 `failed`에는 보내지 않는다). 수신자는 아래 표를 따른다.
+  - `killed` 규칙: `target.kind === 'creature'`이면 **필수**, `'self'`·`'player'`이면 **금지**한다(`refine`, 경로 `killed`). 자기대상·지원 주문은 사망이 없기 때문이다. 추론 타입은 `killed?: boolean`으로 느슨하므로 정확한 판별 타입 `MagicObservedEvent`(target 세 갈래 모두 포함)와 같은 판정을 쓰는 타입 가드 `isWellFormedMagicObserved`를 함께 export한다.
   - **`correlationId`를 싣지 않는다.** 다른 사람이 일으킨 상태 통지이고 **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['magic:observed'] = false`, `combat:observed` 선례).
-- **주문 시전 응답 순서**(소켓별 순서 계약, #122) — 본인은 `magic:cast` → `character:stats`를 핸들러 반환으로 받고, 몬스터를 처치했으면 `world:room`이 세 번째로 붙는다. 관찰자(`hit`·`self`에만)는 `magic:observed`를 받고 처치면 이어서 `world:room`을 받는다. 순서는 소켓마다 보장하고 시전자와 관찰자 사이의 상대 순서는 계약하지 않는다. 처치 시 오프너 보상을 받은 기여자(시전자 외)에게는 최신 문서 기준 통지가 따로 간다.
+- **지원 주문 수신자 표**(#228)
+
+  | 시전 형태 | 시전자 | `magic:received` | `magic:observed` |
+  |----------|--------|------------------|------------------|
+  | 자기 시전 | `magic:cast restored`(target self) | 없음 | 시전자를 뺀 방 안 전원(target self) |
+  | 타인 시전 | `magic:cast restored`(target player) | 대상 1명 | 시전자와 대상을 뺀 방 안 전원(target player) |
+  | 전회복 | `magic:cast restored`(target room) | 시전자를 뺀 방 안 라이브 플레이어 전원(각자 1건) | 보내지 않음 |
+  | `failed` | `magic:cast failed` | 없음 | 없음 |
+
+  `magic:observed`는 서버가 `magic:received` 수신자를 제외 목록(`alsoExclude`)에 넣어 같은 사람에게 두 이벤트가 가지 않는다.
+- **주문 시전 응답 순서**(소켓별 순서 계약, #122·#228) — 본인은 `magic:cast` → `character:stats`를 핸들러 반환으로 받고, 몬스터를 처치했으면 `world:room`이 세 번째로 붙는다. 지원 주문은 `[magic:cast, character:stats]` 둘뿐이다(`restored`·`failed` 모두). 공격 주문의 관찰자(`hit`·`self`에만)는 `magic:observed`를 받고 처치면 이어서 `world:room`을 받는다. 지원 주문의 대상 플레이어는 **`character:stats` → `magic:received`** 순서로 받는다(대상 반영 뒤 stats, 이어서 통지). 순서는 소켓마다 보장하고 시전자와 대상·관찰자 사이의 상대 순서는 계약하지 않는다. 처치 시 오프너 보상을 받은 기여자(시전자 외)에게는 최신 문서 기준 통지가 따로 간다. 대상 stats와 `magic:received`의 송신 실패는 수신자별로 격리되어 다른 수신자·시전자 응답에 영향을 주지 않는다.
 - `{ type: 'item:gotGold', name: string, amount: int(min 0), gold: int(min 0) }` — 금화 줍기 성공 통지(#196). **줍는 본인에게만** 1회 보낸다(핸들러 반환).
   - `name`은 주운 금화의 표시 이름(`N냥`), `amount`는 더한 금액, `gold`는 더한 뒤 소지금이다. `progress:trained`처럼 그 연산이 바꾼 필드를 싣는다.
   - `progress:trained` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트).
@@ -383,7 +402,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 - **`debug:echo`는 무권한 노출** — 진단과 파이프라인 검증 전용이다. 프로덕션 빌드에서 제거할지, 플래그로 게이트할지는 후속 하드닝에서 다시 검토한다.
 - **`WS_HEARTBEAT_PONG_TIMEOUT_MS`는 미소비 예약 seam** — 현재 단일 인터벌 모델에서 pong별 실질 마감은 `PING_INTERVAL`이다. 이 필드를 낮춰도 종료 타이밍은 바뀌지 않는다.
 - **TLS는 TLS-ready pass-through만** — `buildApp`이 `https` 서버 옵션을 Fastify로 그대로 넘겨 `wss`를 지원한다. dev는 평문 loopback `ws`를 쓴다. 프로덕션 TLS 종단 지점(Fastify https vs 리버스 프록시)과 하트비트 인터벌 확정값(프록시 idle timeout 75% 규칙)은 배포/인프라 토픽에서 다시 조정한다.
-- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `14`). 지금까지의 변경 이력은 다음과 같다.
+- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `15`). 지금까지의 변경 이력은 다음과 같다.
   - 1→2: 라이브 월드 foundation의 `world:move`·`world:room`·`chat:said` 신설
   - 2→3: `progress:train` 명령·`progress:trained` 이벤트 신설
   - 3→4: E11 `world:room` 페이로드 확장
@@ -397,6 +416,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 11→12: #196 `item:get` 명령과 `item:gotGold`·`item:observed` 이벤트 신설
   - 12→13: #222 `inventory:list` 명령과 `inventory:snapshot`·`inventory:added`·`item:got` 이벤트 신설
   - 13→14: #122 `progress:cast` 명령과 `magic:cast`·`magic:observed` 이벤트 신설
+  - 14→15: #228 `magic:cast` outcome `restored`·`magic:received` 이벤트 신설, `magic:observed` target `player` 추가
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.
