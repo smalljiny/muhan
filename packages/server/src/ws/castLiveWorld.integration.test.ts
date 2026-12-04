@@ -32,6 +32,7 @@ import { FIGHTER, MAGE } from '../combat/constants.js'
 import { spellFailChance } from '../magic/spellFail.js'
 import { toCaster } from '../magic/caster.js'
 import { ospOrThrow } from '../magic/offensiveSpell.testutil.js'
+import { CAST_OK, SHURTS, SHURTS_MAX, SHURTS_OSP } from './castFixtures.testutil.js'
 import { createAttackHandler } from './handlers/attack.js'
 import { createCommandRegistry, dispatch, normalizeHandlerEvents } from './router.js'
 import { createNoopChannelAdapter } from './noopChannelAdapter.js'
@@ -50,18 +51,12 @@ const A = 'char-a'
 const B = 'char-b'
 const VICTIM = `${ARENA}:c0`
 
-const SHURTS = SPELL_NO.SHURTS
-const SHURTS_OSP = ospOrThrow(SHURTS)
 /** tier5 도술사 전용 주문 — 비-MAGE 시전은 주사위 뒤 mage-only로 끝난다. */
 const SICEBL = SPELL_NO.SICEBL
 const SICEBL_OSP = ospOrThrow(SICEBL)
 
-/** spell_fail 통과 굴림 — chance ≥ 1이면 성공. */
-const CAST_OK = 1
 /** spell_fail 실패 굴림 — chance < 100이면 실패(전제는 테스트가 단언한다). */
 const CAST_FAIL = 100
-/** 삭풍 피해 주사위 최댓값 `rng(1,8)`. */
-const SHURTS_MAX = SHURTS_OSP.sdice
 
 const harness = useTrackedHarness()
 
