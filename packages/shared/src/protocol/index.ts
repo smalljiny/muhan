@@ -24,6 +24,8 @@ export {
   type MagicObservedEvent,
   type ErrorCode,
   type InventoryItemView,
+  type SupportEffect,
+  type SupportTarget,
 } from './events.js'
 export {
   characterSummarySchema,
