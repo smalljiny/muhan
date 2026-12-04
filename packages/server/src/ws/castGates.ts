@@ -6,23 +6,38 @@ import {
   type RoomNode,
 } from 'shared'
 import { F_ISSET, MUNKIL, PBLIND, PSILNC } from '../world/hexFlags.js'
-import type { RoomCreatureResolver, RoomPlayerResolver } from '../world/roomTargetResolvers.js'
+import type {
+  ResolveCharacterName,
+  RoomCreatureResolver,
+  RoomPlayerResolver,
+} from '../world/roomTargetResolvers.js'
 import { hasFlag } from '../world/door.js'
 import { RNOMAG } from '../world/roomFlags.js'
 import { PLAYER_TARGET_REJECT } from '../combat/pvp.js'
 import type { Caster } from '../magic/caster.js'
-import { evaluateGate } from '../magic/gate.js'
+import {
+  evaluateGate,
+  passesClassGate,
+  passesKnowledgeGate,
+  passesManaGate,
+} from '../magic/gate.js'
+import { SUPPORT_SPELLS, type SupportSpell } from '../magic/supportSpells.js'
+import { CARETAKER } from '../combat/constants.js'
 
 /**
  * 주문 시전 사전 게이트 — 스펙 §3.3 ①~⑧을 오라클 `cast()`(magic1.c:23-115)·`offensive_spell`
- * (magic1.c:835-843) 순서로 평가하는 **부작용 없는** 함수다. 첫 실패에서 멈추고 사람용 문구를 돌려준다.
+ * (magic1.c:835-843)·지원 주문 함수 순서로 평가하는 **부작용 없는** 함수다. 첫 실패에서 멈추고 사람용 문구를
+ * 돌려준다.
  *
  * 순서가 곧 계약이다(각 거부는 앞선 게이트를 모두 통과한 입력에서만 나온다):
- *   ① PBLIND → ② PSILNC → ③ 주문명 해석 → ④ 방 RNOMAG → ⑤ 대기시간 → ⑥ 비-공격 주문(D16)
- *   → ⑦ class 0(D8) → ⑧ 마나·습득(`evaluateGate`, 순수 — 마나 미소비).
+ *   ① PBLIND → ② PSILNC → ③ 주문명 해석 → ④ 방 RNOMAG → ⑤ 대기시간
+ *   → ⑥ 주문 종류 판별 — 공격(`ospellOf`) → 지원(`SUPPORT_SPELLS`) → 둘 다 아니면 거부
+ *   → 공격: ⑦ class 0(D8) → ⑧ 마나·습득(`evaluateGate`, 순수 — 마나 미소비)
+ *   → 지원: ⑦ 없음(D17) → ⑧ 주문별 `gateOrder`(`checkSupportGates`, 순수 — 마나 미소비).
  *
- * 단계 분리: `checkSpellGates`(①~⑥)는 시전자 전투상태 없이 판정하고, `checkCasterGates`(⑦·⑧)는 조립된
- * 시전자를 읽는다. 핸들러는 ①~⑥ 통과 뒤에만 전투상태를 조립한다. `checkCastGates`는 둘의 합성이다.
+ * 단계 분리: `checkSpellGates`(①~⑥)는 시전자 전투상태 없이 판정하고 `kind`로 공격·지원을 가른다.
+ * `checkCasterGates`(공격 ⑦·⑧)·`checkSupportGates`(지원 ⑧)는 조립된 시전자를 읽는다. 핸들러는 ①~⑥ 통과
+ * 뒤에만 전투상태를 조립한다. `checkCastGates`는 둘의 합성이다.
  *
  * 오라클의 `F_CLR(ply_ptr, PHIDDN)`(magic1.c:86 — 대기시간 통과 뒤 은신 해제)은 부작용이라 여기서 하지 않는다.
  * 플래그는 호출부가 `composeCharacterFlags(character, now)`로 1회 합성해 넘긴다(공격 핸들러 선례).
@@ -50,10 +65,30 @@ export interface CastGateInput extends CastSpellGateInput {
   readonly caster: Caster
 }
 
-/** 게이트 결과 — 통과면 해석된 주문번호와 공격 주문 파라미터를 싣는다. */
-export type CastGateResult =
-  | { readonly ok: false; readonly message: string }
-  | { readonly ok: true; readonly spellNo: number; readonly osp: OspellEntry }
+/** 게이트 거부 — 사람용 문구. */
+export interface CastGateRejection {
+  readonly ok: false
+  readonly message: string
+}
+
+/** 공격 주문 통과 — 해석된 주문번호와 공격 주문 파라미터. */
+export interface OffensiveSpellGatePass {
+  readonly ok: true
+  readonly kind: 'offensive'
+  readonly spellNo: number
+  readonly osp: OspellEntry
+}
+
+/** 지원 주문 통과 — 해석된 주문번호와 지원 주문 표 행. */
+export interface SupportSpellGatePass {
+  readonly ok: true
+  readonly kind: 'support'
+  readonly spellNo: number
+  readonly spell: SupportSpell
+}
+
+/** 게이트 결과 — 거부 문구, 또는 `kind`로 갈리는 공격·지원 통과. */
+export type CastGateResult = CastGateRejection | OffensiveSpellGatePass | SupportSpellGatePass
 
 /** 사람용 거부 문구 — 스펙 §3.3 표 원문 그대로. `Record`가 누락을 컴파일에서 막는다(attack.ts 선례). */
 const CAST_GATE_MESSAGES: Record<
@@ -77,7 +112,7 @@ const CAST_GATE_MESSAGES: Record<
   ambiguous: '펼치실 주문의 이름이 이상하군요.',
   // ④ magic1.c:73-75
   noMagic: '주술을 출수 하는데 실패 하셨습니다.',
-  // ⑥ 포트 신규(D1) — 비-공격 주문은 이 토픽 범위 밖이다.
+  // ⑥ 포트 신규(D1) — 공격 주문도 지원 주문(회복·치유 8종)도 아닌 주문(버프·디버프·이동 등)은 아직 연결되지 않았다.
   notOffensive: '아직 쓸 수 없는 주문입니다.',
   // ⑦ magic1.c:91-93
   classZero: '당신은 공격주문을 쓸 수 없는 직업을 갖고 있습니다.',
@@ -91,18 +126,26 @@ export function pleaseWaitMessage(seconds: number): string {
   return seconds === 1 ? '1초만 기다리세요.' : `${seconds}초동안 기다리세요.`
 }
 
-function reject(message: string): CastGateResult {
+function reject(message: string): CastGateRejection {
   return { ok: false, message }
 }
 
-/** 시전 사전 게이트 ①~⑧을 순서대로 평가한다(순수 — 입력·시전자 MP 불변). ①~⑥ → ⑦·⑧의 합성이다. */
+/**
+ * 시전 사전 게이트 ①~⑧을 순서대로 평가한다(순수 — 입력·시전자 MP 불변). ①~⑥ 뒤 공격이면 ⑦·⑧
+ * (`checkCasterGates`), 지원이면 주문별 ⑧(`checkSupportGates`)의 합성이다.
+ */
 export function checkCastGates(input: CastGateInput): CastGateResult {
   const spell = checkSpellGates(input)
   if (!spell.ok) return spell
-  return checkCasterGates(input.caster, spell.spellNo, spell.osp)
+  if (spell.kind === 'offensive') return checkCasterGates(input.caster, spell.spellNo, spell.osp)
+  const support = checkSupportGates(input.caster, spell.spell)
+  return support.ok ? spell : support
 }
 
-/** 게이트 ①~⑥ — 시전자 전투상태 없이 판정한다(순수). 통과면 해석된 주문번호와 공격 주문 파라미터를 싣는다. */
+/**
+ * 게이트 ①~⑥ — 시전자 전투상태 없이 판정한다(순수). 통과면 해석된 주문번호와 함께 공격이면 공격 주문
+ * 파라미터(`kind: 'offensive'`), 지원이면 지원 주문 표 행(`kind: 'support'`)을 싣는다.
+ */
 export function checkSpellGates(input: CastSpellGateInput): CastGateResult {
   const { flags, spellQuery, room, now, nextCastAt } = input
 
@@ -123,22 +166,24 @@ export function checkSpellGates(input: CastSpellGateInput): CastGateResult {
   //    남은 시간은 올림한 정수 초로 안내한다(소수 입력 방어 — 오라클 time()은 정수 초).
   if (now < nextCastAt) return reject(pleaseWaitMessage(Math.ceil(nextCastAt - now)))
 
-  // ⑥ 비-공격 주문 — 마나 비용이 정의되지 않아 ⑧을 평가할 수 없으므로 ⑦·⑧보다 먼저 본다(D16).
+  // ⑥ 주문 종류 판별 — 공격 → 지원 순으로 찾는다. 둘 다 아니면 마나 비용·규칙이 정의되지 않아 ⑧을 평가할
+  //    수 없으므로 ⑦·⑧보다 먼저 거부한다(D16). 두 표는 겹치지 않는다(supportSpells.test.ts가 고정).
   const osp = ospellOf(spellNo)
-  if (osp === undefined) return reject(CAST_GATE_MESSAGES.notOffensive)
-
-  return { ok: true, spellNo, osp }
+  if (osp !== undefined) return { ok: true, kind: 'offensive', spellNo, osp }
+  const spell = SUPPORT_SPELLS.get(spellNo)
+  if (spell !== undefined) return { ok: true, kind: 'support', spellNo, spell }
+  return reject(CAST_GATE_MESSAGES.notOffensive)
 }
 
 /**
- * 게이트 ⑦·⑧ — 조립된 시전자를 읽는다(순수 — MP 불변). `spellNo`·`osp`는 `checkSpellGates` 통과 결과다.
- * 통과면 같은 `spellNo`·`osp`를 그대로 돌려준다.
+ * 공격 주문 게이트 ⑦·⑧ — 조립된 시전자를 읽는다(순수 — MP 불변). `spellNo`·`osp`는 `checkSpellGates`의
+ * 공격 통과 결과다. 통과면 같은 `spellNo`·`osp`를 `kind: 'offensive'`로 돌려준다.
  */
 export function checkCasterGates(
   caster: Caster,
   spellNo: number,
   osp: OspellEntry,
-): CastGateResult {
+): CastGateRejection | OffensiveSpellGatePass {
   // ⑦ class 0 — 포트 스키마가 0을 허용하므로 오라클 차단을 이식한다(D8, magic1.c:91-93).
   if (caster.class === 0) return reject(CAST_GATE_MESSAGES.classZero)
 
@@ -151,7 +196,7 @@ export function checkCasterGates(
     throw new Error('checkCastGates: requiredClasses 없이 class 게이트 실패가 나왔다')
   }
 
-  return { ok: true, spellNo, osp }
+  return { ok: true, kind: 'offensive', spellNo, osp }
 }
 
 // ── 대상 해석 ──────────────────────────────────────────────────────────────────
@@ -215,4 +260,129 @@ export function resolveCastTarget(
     return { kind: 'rejected', message: CAST_TARGET_MESSAGES.notFound }
   }
   return { kind: 'rejected', message: CAST_TARGET_MESSAGES.playerTarget }
+}
+
+// ── 지원 주문 게이트 ⑧·대상 해석 ────────────────────────────────────────────────
+
+/** 지원 주문 게이트 ⑧ 결과 — 통과 또는 주문별 거부 문구. */
+export type SupportGateResult = { readonly ok: true } | CastGateRejection
+
+type SupportMessageKey = keyof SupportSpell['messages']
+type SupportGateStep = SupportSpell['gateOrder'][number]
+
+/** 표에서 주문별 문구를 꺼낸다. 비어 있으면 표 조립 오류이므로 통과·빈 문구로 흘리지 않고 던진다. */
+function supportMessage(spell: SupportSpell, key: SupportMessageKey): string {
+  const message = spell.messages[key]
+  if (message === undefined) {
+    throw new Error(`SUPPORT_SPELLS ${spell.spellNo}: messages.${key}가 없다`)
+  }
+  return message
+}
+
+/**
+ * 지원 주문 클래스 단계(P7) — `allowedClasses` 미지정이면 제한 없음, `[]`이면 INVINCIBLE↑만, 그 밖에는
+ * 나열한 클래스 + INVINCIBLE↑가 통과한다. 공용 게이트 술어(`gate.ts` `passesClassGate`)의 재export다
+ * (const 별칭은 모듈 평가 시점에 바인딩을 읽어 `gate.js`를 부분 mock하는 테스트를 깨뜨린다).
+ */
+export { passesClassGate as passesSupportClassGate } from '../magic/gate.js'
+
+/** 한 단계를 통과하는지 판정한다(순수). */
+function passesSupportStep(caster: Caster, spell: SupportSpell, step: SupportGateStep): boolean {
+  switch (step) {
+    case 'mana':
+      return passesManaGate(caster.mpCurrent, spell.manaCost)
+    case 'class':
+      return passesClassGate(caster.class, spell.allowedClasses)
+    case 'knowledge':
+      return passesKnowledgeGate(caster, spell.spellNo)
+  }
+}
+
+/**
+ * 지원 주문 게이트 ⑧ — `spell.gateOrder` 순서로 마나·클래스·습득을 판정하고 첫 실패 문구를 돌려준다(순수 —
+ * MP 불변). 배열에 없는 단계는 판정하지 않는다. ⑦ class 0 거부는 공격 경로 전용이라 여기에 없다(D17).
+ */
+export function checkSupportGates(caster: Caster, spell: SupportSpell): SupportGateResult {
+  for (const step of spell.gateOrder) {
+    if (!passesSupportStep(caster, spell, step)) {
+      return { ok: false, message: supportMessage(spell, step) }
+    }
+  }
+  return { ok: true }
+}
+
+/** 지원 주문 대상 해석 결과. `room`의 `characterIds`는 시전자를 포함한 도착 순서다. */
+export type SupportTargetResult =
+  | { readonly kind: 'self' }
+  | { readonly kind: 'player'; readonly characterId: string; readonly name: string }
+  | { readonly kind: 'room'; readonly characterIds: readonly string[] }
+  | { readonly kind: 'rejected'; readonly message: string }
+
+/** 지원 대상 해석 seam — 플레이어만 찾는다(몬스터 리졸버 없음, D3). */
+export interface SupportTargetDeps {
+  readonly resolveRoomPlayer: RoomPlayerResolver
+  readonly resolveCharacterName: ResolveCharacterName
+  /** 라이브 레지스트리에 등록된(접속 중인) 캐릭터면 true. */
+  readonly isLive: (characterId: string) => boolean
+}
+
+/** 주문별 대상 없음 거부 — 실패 분기에서만 만든다. */
+function noTargetRejection(spell: SupportSpell): SupportTargetResult {
+  return { kind: 'rejected', message: supportMessage(spell, 'noTarget') }
+}
+
+/**
+ * 플레이어 지목을 해석한다. 자기 자신은 `selfAllowed`면 self, 아니면 noTarget이다.
+ * 리졸버 미해석·이름 미해석·라이브 미등록도 noTarget이다 — 반영되지 않을 대상에 마나·대기시간을 쓰지 않는다
+ * (`room` 해석의 `isLive` 필터와 대칭).
+ */
+function resolveNamedPlayer(
+  deps: SupportTargetDeps,
+  room: RoomNode,
+  casterId: string,
+  spell: SupportSpell,
+  selfAllowed: boolean,
+  target: string,
+  ordinal?: number,
+): SupportTargetResult {
+  const characterId = deps.resolveRoomPlayer(room, target, ordinal)
+  if (characterId === undefined) return noTargetRejection(spell)
+  if (characterId === casterId) return selfAllowed ? { kind: 'self' } : noTargetRejection(spell)
+  if (!deps.isLive(characterId)) return noTargetRejection(spell)
+  const name = deps.resolveCharacterName(characterId)
+  if (name === undefined) return noTargetRejection(spell)
+  return { kind: 'player', characterId, name }
+}
+
+/**
+ * 지원 주문 대상을 해석한다(부작용 없음) — 스펙 §3.3 대상 해석 표.
+ *
+ *   - `single`: 대상 없음·자기 이름이면 self(D3), 다른 라이브 플레이어면 player, 못 찾으면(몬스터 이름·
+ *     라이브 미등록 포함) noTarget.
+ *   - `room`: 대상 인자를 무시한다. `room.occupants` 중 `isLive`인 id 전원(시전자 포함, 도착 순서).
+ *   - `restore`: 대상 없음이면 CARETAKER↑만 self, 그 아래는 selfForbidden(magic3.c:570-573).
+ *     클래스 게이트(⑧) 통과 후 호출 전제 — 실제로는 INVINCIBLE만 selfForbidden에 도달한다.
+ *     대상이 있으면 다른 플레이어만 허용하고 자기 자신·부재는 noTarget이다(magic3.c:620-624).
+ */
+export function resolveSupportTarget(
+  deps: SupportTargetDeps,
+  room: RoomNode,
+  casterId: string,
+  casterClass: number,
+  spell: SupportSpell,
+  target?: string,
+  ordinal?: number,
+): SupportTargetResult {
+  if (spell.targeting === 'room') {
+    return { kind: 'room', characterIds: [...room.occupants].filter((id) => deps.isLive(id)) }
+  }
+  if (spell.targeting === 'single') {
+    if (target === undefined) return { kind: 'self' }
+    return resolveNamedPlayer(deps, room, casterId, spell, true, target, ordinal)
+  }
+  if (target === undefined) {
+    if (casterClass >= CARETAKER) return { kind: 'self' }
+    return { kind: 'rejected', message: supportMessage(spell, 'selfForbidden') }
+  }
+  return resolveNamedPlayer(deps, room, casterId, spell, false, target, ordinal)
 }

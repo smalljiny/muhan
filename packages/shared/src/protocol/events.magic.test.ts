@@ -1,9 +1,15 @@
 import { describe, it, expect, expectTypeOf } from 'vitest'
 import { serverEventSchema } from './events.js'
-import { isWellFormedMagicObserved, type MagicObservedEvent, type ServerEvent } from '../index.js'
+import {
+  isWellFormedMagicObserved,
+  type MagicObservedEvent,
+  type ServerEvent,
+  type SupportEffect,
+  type SupportTarget,
+} from '../index.js'
 
 /**
- * 주문 시전 결과 이벤트(`magic:cast`·`magic:observed`) 계약 테스트.
+ * 주문 시전 결과 이벤트(`magic:cast`·`magic:received`·`magic:observed`) 계약 테스트.
  *
  * events.test.ts가 이미 프로젝트 상한(800줄)을 넘겨 있어 events.item.test.ts 선례대로 "주문" 축으로
  * 따로 둔다. 대상 스키마는 같은 `serverEventSchema`다.
@@ -81,6 +87,176 @@ describe('serverEventSchema (주문 시전 이벤트)', () => {
     it.each(VALID_CASTS)('outcome %s에 correlationId를 실으면 거부한다', (_label, payload) => {
       expect(serverEventSchema.safeParse({ ...payload, correlationId: 'k1' }).success).toBe(false)
     })
+
+    describe('outcome restored (지원 주문)', () => {
+      const TARGETS = [
+        ['self', { kind: 'self' }],
+        ['player', { kind: 'player', name: '무한도사' }],
+        ['room', { kind: 'room' }],
+      ] as const
+      const EFFECTS = [
+        ['heal', { kind: 'heal', amount: 12 }],
+        ['fullHeal', { kind: 'fullHeal' }],
+        ['restore', { kind: 'restore', amount: 30, manaRestored: true }],
+        ['cure poison', { kind: 'cure', status: 'poison' }],
+        ['cure disease', { kind: 'cure', status: 'disease' }],
+        ['cure blind', { kind: 'cure', status: 'blind' }],
+      ] as const
+      const CASES = TARGETS.flatMap(([targetLabel, target]) =>
+        EFFECTS.map(([effectLabel, effect]) => [targetLabel, effectLabel, target, effect] as const),
+      )
+      const restored = (effect: unknown, target: unknown = { kind: 'self' }) => ({
+        type: 'magic:cast',
+        outcome: 'restored',
+        spellName: '회복',
+        target,
+        effect,
+      })
+
+      it.each(CASES)('target %s × effect %s를 그대로 싣고 통과한다', (_t, _e, target, effect) => {
+        const payload = restored(effect, target)
+        expect(serverEventSchema.parse(payload)).toEqual(payload)
+      })
+
+      it('heal·restore의 amount 0은 통과하고 manaRestored false도 통과한다', () => {
+        expect(serverEventSchema.safeParse(restored({ kind: 'heal', amount: 0 })).success).toBe(
+          true,
+        )
+        expect(
+          serverEventSchema.safeParse(restored({ kind: 'restore', amount: 0, manaRestored: false }))
+            .success,
+        ).toBe(true)
+      })
+
+      it.each([
+        ['heal 음수', { kind: 'heal', amount: -1 }],
+        ['heal 비정수', { kind: 'heal', amount: 1.5 }],
+        ['restore 음수', { kind: 'restore', amount: -1, manaRestored: false }],
+        ['restore 비정수', { kind: 'restore', amount: 2.5, manaRestored: false }],
+      ])('amount가 %s이면 거부한다', (_label, effect) => {
+        expect(serverEventSchema.safeParse(restored(effect)).success).toBe(false)
+      })
+
+      it('cure.status가 미지 값이면 거부한다', () => {
+        expect(
+          serverEventSchema.safeParse(restored({ kind: 'cure', status: 'curse' })).success,
+        ).toBe(false)
+      })
+
+      it('effect 필수 필드가 빠지면 거부한다', () => {
+        expect(serverEventSchema.safeParse(restored({ kind: 'heal' })).success).toBe(false)
+        expect(serverEventSchema.safeParse(restored({ kind: 'restore', amount: 3 })).success).toBe(
+          false,
+        )
+        expect(serverEventSchema.safeParse(restored({ kind: 'cure' })).success).toBe(false)
+        expect(serverEventSchema.safeParse(restored({ kind: 'revive' })).success).toBe(false)
+      })
+
+      it('바깥·effect·target에 속하지 않는 필드를 실으면 거부한다 (strict)', () => {
+        expect(
+          serverEventSchema.safeParse({ ...restored({ kind: 'fullHeal' }), damage: 3 }).success,
+        ).toBe(false)
+        expect(serverEventSchema.safeParse(restored({ kind: 'fullHeal', amount: 3 })).success).toBe(
+          false,
+        )
+        expect(
+          serverEventSchema.safeParse(restored({ kind: 'heal', amount: 3, manaRestored: true }))
+            .success,
+        ).toBe(false)
+        expect(
+          serverEventSchema.safeParse(restored({ kind: 'fullHeal' }, { kind: 'self', name: '나' }))
+            .success,
+        ).toBe(false)
+        expect(
+          serverEventSchema.safeParse({ ...restored({ kind: 'fullHeal' }), correlationId: 'k1' })
+            .success,
+        ).toBe(false)
+      })
+
+      it('player target에 name이 없거나 비면 거부한다', () => {
+        expect(
+          serverEventSchema.safeParse(restored({ kind: 'fullHeal' }, { kind: 'player' })).success,
+        ).toBe(false)
+        expect(
+          serverEventSchema.safeParse(restored({ kind: 'fullHeal' }, { kind: 'player', name: '' }))
+            .success,
+        ).toBe(false)
+      })
+
+      it('알 수 없는 target.kind(creature 포함)를 거부한다', () => {
+        expect(
+          serverEventSchema.safeParse(
+            restored({ kind: 'fullHeal' }, { kind: 'creature', name: '고블린' }),
+          ).success,
+        ).toBe(false)
+      })
+
+      it('spellName·target·effect가 빠지거나 spellName이 비면 거부한다', () => {
+        const full = restored({ kind: 'fullHeal' }) as Record<string, unknown>
+        for (const field of ['spellName', 'target', 'effect']) {
+          const { [field]: _omitted, ...rest } = full
+          expect(serverEventSchema.safeParse(rest).success).toBe(false)
+        }
+        expect(serverEventSchema.safeParse({ ...full, spellName: '' }).success).toBe(false)
+      })
+    })
+  })
+
+  describe('magic:received', () => {
+    const actor = { characterId: 'c2', name: '무한도사' }
+    const validReceived = {
+      type: 'magic:received',
+      actor,
+      spellName: '해독',
+      effect: { kind: 'cure', status: 'poison' },
+    }
+
+    it.each([
+      ['heal', { kind: 'heal', amount: 5 }],
+      ['fullHeal', { kind: 'fullHeal' }],
+      ['restore', { kind: 'restore', amount: 9, manaRestored: false }],
+      ['cure', { kind: 'cure', status: 'blind' }],
+    ])('effect %s를 그대로 싣고 통과한다', (_label, effect) => {
+      const payload = { ...validReceived, effect }
+      expect(serverEventSchema.parse(payload)).toEqual(payload)
+    })
+
+    it('correlationId를 실으면 거부한다 (상태 이벤트)', () => {
+      expect(serverEventSchema.safeParse({ ...validReceived, correlationId: 'k1' }).success).toBe(
+        false,
+      )
+    })
+
+    it('미지 필드·필수 필드 누락·빈 spellName을 거부한다', () => {
+      expect(
+        serverEventSchema.safeParse({ ...validReceived, target: { kind: 'self' } }).success,
+      ).toBe(false)
+      for (const field of ['actor', 'spellName', 'effect']) {
+        const { [field]: _omitted, ...rest } = validReceived as Record<string, unknown>
+        expect(serverEventSchema.safeParse(rest).success).toBe(false)
+      }
+      expect(serverEventSchema.safeParse({ ...validReceived, spellName: '' }).success).toBe(false)
+    })
+
+    it('actor는 {characterId, name} 형태여야 한다', () => {
+      expect(
+        serverEventSchema.safeParse({ ...validReceived, actor: { name: '무한도사' } }).success,
+      ).toBe(false)
+      expect(
+        serverEventSchema.safeParse({ ...validReceived, actor: { ...actor, level: 3 } }).success,
+      ).toBe(false)
+    })
+
+    it('effect의 계약 위반(음수 amount·미지 status)을 거부한다', () => {
+      expect(
+        serverEventSchema.safeParse({ ...validReceived, effect: { kind: 'heal', amount: -2 } })
+          .success,
+      ).toBe(false)
+      expect(
+        serverEventSchema.safeParse({ ...validReceived, effect: { kind: 'cure', status: 'x' } })
+          .success,
+      ).toBe(false)
+    })
   })
 
   describe('magic:observed', () => {
@@ -135,6 +311,37 @@ describe('serverEventSchema (주문 시전 이벤트)', () => {
       expect(
         serverEventSchema.safeParse({ ...validSelf, target: { kind: 'self', name: '나' } }).success,
       ).toBe(false)
+    })
+
+    describe('player 대상 (지원 주문 타인 시전)', () => {
+      const validPlayer = {
+        type: 'magic:observed',
+        actor,
+        spellName: '회복',
+        target: { kind: 'player', name: '테스토스' },
+      }
+
+      it('player 분기는 killed 없이 통과한다', () => {
+        expect(serverEventSchema.parse(validPlayer)).toEqual(validPlayer)
+      })
+
+      it('player 분기에 killed가 있으면 거부한다 (hasConsistentKilled)', () => {
+        expect(serverEventSchema.safeParse({ ...validPlayer, killed: false }).success).toBe(false)
+        expect(serverEventSchema.safeParse({ ...validPlayer, killed: true }).success).toBe(false)
+      })
+
+      it('player 분기의 name이 비거나 미지 필드가 있으면 거부한다', () => {
+        expect(
+          serverEventSchema.safeParse({ ...validPlayer, target: { kind: 'player', name: '' } })
+            .success,
+        ).toBe(false)
+        expect(
+          serverEventSchema.safeParse({
+            ...validPlayer,
+            target: { kind: 'player', name: '테스토스', characterId: 'c9' },
+          }).success,
+        ).toBe(false)
+      })
     })
 
     it('actor는 {characterId, name} 형태여야 한다', () => {
@@ -198,6 +405,20 @@ describe('serverEventSchema (주문 시전 이벤트)', () => {
       expect(isWellFormedMagicObserved(creatureWithoutKilled)).toBe(false)
     })
 
+    it('player 분기는 killed 없이 좁혀지고 killed가 있으면 좁히지 않는다', () => {
+      const player: WireMagicObserved = {
+        type: 'magic:observed',
+        actor,
+        spellName: '회복',
+        target: { kind: 'player', name: '테스토스' },
+      }
+      expect(isWellFormedMagicObserved(player)).toBe(true)
+      expect(isWellFormedMagicObserved({ ...player, killed: false })).toBe(false)
+      type PlayerBranch = Extract<MagicObservedEvent, { target: { kind: 'player' } }>
+      expectTypeOf<PlayerBranch['killed']>().toEqualTypeOf<undefined>()
+      expectTypeOf<PlayerBranch['target']>().toEqualTypeOf<{ kind: 'player'; name: string }>()
+    })
+
     it('정확한 타입은 self 분기의 killed를 never로, creature 분기의 killed를 boolean으로 둔다', () => {
       type SelfBranch = Extract<MagicObservedEvent, { target: { kind: 'self' } }>
       type CreatureBranch = Extract<MagicObservedEvent, { target: { kind: 'creature' } }>
@@ -205,6 +426,19 @@ describe('serverEventSchema (주문 시전 이벤트)', () => {
       expectTypeOf<CreatureBranch['killed']>().toEqualTypeOf<boolean>()
       expectTypeOf<CreatureBranch['target']>().toEqualTypeOf<{ kind: 'creature'; name: string }>()
       expectTypeOf<MagicObservedEvent>().toMatchTypeOf<WireMagicObserved>()
+    })
+  })
+
+  describe('SupportEffect·SupportTarget (지원 주문 공용 타입)', () => {
+    it('효과는 kind 판별 유니언 4종, 대상은 self·player·room 3종이다', () => {
+      expectTypeOf<SupportEffect['kind']>().toEqualTypeOf<
+        'heal' | 'fullHeal' | 'restore' | 'cure'
+      >()
+      expectTypeOf<Extract<SupportEffect, { kind: 'cure' }>['status']>().toEqualTypeOf<
+        'poison' | 'disease' | 'blind'
+      >()
+      expectTypeOf<SupportTarget['kind']>().toEqualTypeOf<'self' | 'player' | 'room'>()
+      expectTypeOf<Extract<SupportTarget, { kind: 'player' }>['name']>().toEqualTypeOf<string>()
     })
   })
 })

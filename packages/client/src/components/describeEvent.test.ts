@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ServerEvent } from 'shared'
+import type { ServerEvent, SupportEffect, SupportTarget } from 'shared'
 
 import { makeRoom, roomEvent } from '../test/roomFixtures.testutil'
 import { describeEvent } from './describeEvent'
@@ -501,5 +501,111 @@ describe('describeEvent inventory events', () => {
   it('renders inventory:added with the default raw JSON display', () => {
     const event: ServerEvent = { type: 'inventory:added', item: item('단검') }
     expect(describeEvent(event)).toBe(JSON.stringify(event))
+  })
+})
+
+describe('describeEvent support spell events', () => {
+  type MagicCastEvent = Extract<ServerEvent, { type: 'magic:cast' }>
+
+  const ACTOR = { characterId: 'c2', name: '무한도사' }
+
+  function restored(target: SupportTarget, effect: SupportEffect): MagicCastEvent {
+    return { type: 'magic:cast', outcome: 'restored', spellName: '회복', target, effect }
+  }
+
+  function received(effect: SupportEffect): ServerEvent {
+    return { type: 'magic:received', actor: ACTOR, spellName: '회복', effect }
+  }
+
+  // 효과 문장 E(effect) — 계획 결정 P3 문구.
+  const EFFECTS: ReadonlyArray<readonly [string, SupportEffect, string]> = [
+    ['heal', { kind: 'heal', amount: 12 }, '체력이 12만큼 회복되었습니다.'],
+    ['fullHeal', { kind: 'fullHeal' }, '체력이 모두 회복되었습니다.'],
+    [
+      'restore (mana restored)',
+      { kind: 'restore', amount: 30, manaRestored: true },
+      '체력이 30만큼 회복되었습니다. 도력이 모두 회복되었습니다.',
+    ],
+    [
+      'restore (mana not restored)',
+      { kind: 'restore', amount: 30, manaRestored: false },
+      '체력이 30만큼 회복되었습니다.',
+    ],
+    ['cure poison', { kind: 'cure', status: 'poison' }, '독이 해독되었습니다.'],
+    ['cure disease', { kind: 'cure', status: 'disease' }, '병이 치료되었습니다.'],
+    ['cure blind', { kind: 'cure', status: 'blind' }, '눈이 다시 보입니다.'],
+  ]
+
+  const TARGETS: ReadonlyArray<readonly [string, SupportTarget, string]> = [
+    ['self', { kind: 'self' }, '자신에게'],
+    ['player', { kind: 'player', name: '테스토스' }, '테스토스에게'],
+    ['room', { kind: 'room' }, '방 안의 모두에게'],
+  ]
+
+  const RESTORED_CASES = TARGETS.flatMap(([targetLabel, target, targetText]) =>
+    EFFECTS.map(
+      ([effectLabel, effect, effectText]) =>
+        [
+          targetLabel,
+          effectLabel,
+          target,
+          effect,
+          `당신은 회복 주문을 ${targetText} 걸었습니다. ${effectText}`,
+        ] as const,
+    ),
+  )
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it.each(RESTORED_CASES)(
+    'renders a restored magic:cast on %s with %s as the cast sentence followed by the effect sentence',
+    (_targetLabel, _effectLabel, target, effect, expected) => {
+      expect(describeEvent(restored(target, effect))).toBe(expected)
+    },
+  )
+
+  it.each(EFFECTS)(
+    'renders magic:received with %s as "<actor>이(가) 당신에게 <spell> 주문을 걸었습니다. <effect>"',
+    (_label, effect, effectText) => {
+      expect(describeEvent(received(effect))).toBe(
+        `무한도사이(가) 당신에게 회복 주문을 걸었습니다. ${effectText}`,
+      )
+    },
+  )
+
+  it('renders magic:observed on a player as "<actor>이(가) <spell> 주문을 <name>에게 외웁니다." without a kill sentence', () => {
+    expect(
+      describeEvent({
+        type: 'magic:observed',
+        actor: ACTOR,
+        spellName: '회복',
+        target: { kind: 'player', name: '테스토스' },
+      }),
+    ).toBe('무한도사이(가) 회복 주문을 테스토스에게 외웁니다.')
+  })
+
+  it('falls back to raw JSON for a magic:observed on a player that carries killed', () => {
+    const playerWithKilled: ServerEvent = {
+      type: 'magic:observed',
+      actor: ACTOR,
+      spellName: '회복',
+      target: { kind: 'player', name: '테스토스' },
+      killed: false,
+    }
+    expect(describeEvent(playerWithKilled)).toBe(JSON.stringify(playerWithKilled))
+  })
+
+  it('keeps every support summary on a single line and does not serialize it', () => {
+    const events: readonly ServerEvent[] = [
+      ...RESTORED_CASES.map(([, , target, effect]) => restored(target, effect)),
+      ...EFFECTS.map(([, effect]) => received(effect)),
+    ]
+    const spy = vi.spyOn(JSON, 'stringify')
+    for (const event of events) {
+      expect(describeEvent(event)).not.toMatch(/[\r\n]/)
+    }
+    expect(spy.mock.calls.filter(([arg]) => events.includes(arg as ServerEvent))).toHaveLength(0)
   })
 })

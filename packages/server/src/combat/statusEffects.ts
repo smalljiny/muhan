@@ -1,4 +1,4 @@
-import { type Character } from 'shared'
+import { type Character, type SupportEffect } from 'shared'
 import { F_SET, PPOISN, PDISEA, PBLIND, PSILNC, PFEARS } from '../world/hexFlags.js'
 
 /**
@@ -109,6 +109,20 @@ export function clearBlind(character: Character): Character {
   const next = { ...character.statusEffects }
   delete next.blind
   return { ...character, statusEffects: next }
+}
+
+/** cure 효과가 해제하는 상태 이름 — 프로토콜 `SupportEffect` cure 갈래의 `status`와 같은 집합이다. */
+export type CureStatus = Extract<SupportEffect, { kind: 'cure' }>['status']
+
+/**
+ * 해제 상태 이름 → clear 헬퍼 표(단일 출처). 즉발 cure dispatch(`magic/instantEffects.ts` CURE_HANDLERS의
+ * spellNo→헬퍼)와 플레이어 지원 시전의 대상 반영(`ws/applySupportEffect.ts`의 status→헬퍼)이 함께 쓴다.
+ * `Record`가 상태 누락을 컴파일에서 막는다.
+ */
+export const CURE_CLEARERS: Readonly<Record<CureStatus, (character: Character) => Character>> = {
+  poison: clearPoison,
+  disease: clearDisease,
+  blind: clearBlind,
 }
 
 /**

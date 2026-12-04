@@ -7,7 +7,8 @@
 // - 본인 공격은 combat:attacked, 관찰은 combat:observed로 타입이 갈려 분류를 유지한다 — combat:attacked는
 //   요청 소켓에만 돌아가는 본인 공격 결과라 해제 이벤트이고, 같은 방 다른 플레이어의 공격 통지는
 //   combat:observed로 따로 와서 해제하지 않는다(#186 D2·D9). 주문 시전도 같은 결로 본인 결과 magic:cast는
-//   해제하고 관찰 통지 magic:observed는 해제하지 않는다(#122 §3.1).
+//   해제하고 관찰 통지 magic:observed는 해제하지 않는다(#122 §3.1). 지원 주문 대상 통지 magic:received도
+//   타인 시전의 결과라 해제하지 않는다(#228 §3.1).
 
 import type { ErrorCode, ServerEvent } from 'shared/protocol'
 
@@ -69,6 +70,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   // 다른 플레이어의 주문 시전 통지라 본인 조작 결과가 아니다(combat:observed 선례, #122 §3.1). 처치 뒤 함께
   // 오는 world:room은 해제한다.
   'magic:observed': false,
+  // 타인 시전의 대상 통지라 본인 조작 결과가 아니다(magic:observed 선례, #228 §3.1).
+  'magic:received': false,
   // 핸드셰이크 응답이다.
   'system:hello': false,
   // 재연결·재동기 지시 통지다.

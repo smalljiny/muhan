@@ -13,6 +13,7 @@ import {
   type InstantEffectHandler,
   type InstantEffectRequest,
   type CureEffectHandler,
+  type HealContext,
 } from './instantEffects.js'
 import { RESIST_SPELLS, TIMED_BUFF_SPELLS } from './buffEffects.js'
 import { DEBUFF_SPELLS } from './debuffEffects.js'
@@ -298,6 +299,51 @@ describe('healing family — A6 §2 회복량', () => {
     // mrand(1,6) maxRoll = 6, pietyBonus=3 → 9.
     const out = handler(makeReq({ ctx: ctxWith(maxRollRng) }))
     expect(out).toEqual({ kind: 'heal', heal: { toFull: false, healed: 9 } })
+  })
+})
+
+// ── 원기회복 자기 시전 분기(D12) + 좁힌 회복 컨텍스트(P6) ─────────────────────
+// 오라클 mend(magic2.c)의 타인 시전 공식에는 `class>=INVINCIBLE` 항이 없고 CLERIC 항만 남는다. 새 케이스의
+// 요청은 target 없이 ctx를 `{ rng, room }` 두 필드(HealContext)로만 만든다 — 좁힌 타입으로 컴파일됨을 확인한다.
+
+/** HealContext(rng·room 두 필드만) — CastContext의 나머지 필드(now·사망 콜백·ledger·gated) 없이 만든다. */
+function healCtx(rng: HealContext['rng'], rpmext = false): HealContext {
+  return { rng, room: ctxWith(rng, rpmext).room }
+}
+
+describe('SMENDW selfCast 분기 — D12(INVINCIBLE 보너스는 자기 시전만)', () => {
+  it('selfCast:false + INVINCIBLE: 2*L4 + mrand 항이 없고 굴림이 dice 2회뿐이다', () => {
+    const handler = reportDispatch().resolve(SPELL_NO.SMENDW)!
+    // dice(2,6,0) 굴림 [4,5] → 9. heal = MAX(2,3)=3 + 9 = 12. 자기 시전이었다면 3회 굴림이 필요하다.
+    const req: InstantEffectRequest = {
+      caster: makeCaster({ class: INVINCIBLE }),
+      pietyBonus: 3,
+      selfCast: false,
+      ctx: healCtx(seqRng([4, 5])),
+    }
+    expect(handler(req)).toEqual({ kind: 'heal', heal: { toFull: false, healed: 12 } })
+  })
+
+  it('selfCast:false + CLERIC: CLERIC 항(2*L4 + mrand(1,1+L4/2))은 유지된다', () => {
+    const handler = reportDispatch().resolve(SPELL_NO.SMENDW)!
+    // level=10 → L4=3. CLERIC: += 6 + mrand(1,2)=2. dice [4,5]=9. heal = 3 + 8 + 9 = 20.
+    const req: InstantEffectRequest = {
+      caster: makeCaster({ class: CLERIC }),
+      pietyBonus: 3,
+      selfCast: false,
+      ctx: healCtx(seqRng([2, 4, 5])),
+    }
+    expect(handler(req)).toEqual({ kind: 'heal', heal: { toFull: false, healed: 20 } })
+  })
+
+  it('selfCast 미지정은 true와 같다(INVINCIBLE 보너스 적용, 굴림 3회)', () => {
+    const handler = reportDispatch().resolve(SPELL_NO.SMENDW)!
+    const caster = makeCaster({ class: INVINCIBLE })
+    const omitted = handler({ caster, pietyBonus: 3, ctx: healCtx(seqRng([2, 4, 5])) })
+    const explicit = handler({ caster, pietyBonus: 3, selfCast: true, ctx: healCtx(seqRng([2, 4, 5])) })
+    // heal = 3 + (6+2) + 9 = 20.
+    expect(omitted).toEqual({ kind: 'heal', heal: { toFull: false, healed: 20 } })
+    expect(explicit).toEqual(omitted)
   })
 })
 

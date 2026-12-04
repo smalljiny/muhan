@@ -660,7 +660,7 @@
         <div class="s-t">금화 루프 · 선공 · cast</div>
         <ul class="s-list">
           <li><strong><a href="https://github.com/smalljiny/muhan/issues/196">#196</a> 드롭·줍기·인벤 이벤트</strong> — 처치해도 <strong>금화·아이템을 얻을 길이 없습니다</strong> · 금화 랜덤화 <a href="https://github.com/smalljiny/muhan/issues/212">#212</a>와 함께 ∥ <strong><a href="https://github.com/smalljiny/muhan/issues/195">#195</a> 선공</strong> — <code>sendToRoom</code> 재사용 · 도망 <a href="https://github.com/smalljiny/muhan/issues/198">#198</a>이 너무 늦지 않게</li>
-          <li><strong><a href="https://github.com/smalljiny/muhan/issues/122">#122</a> cast</strong> — 공격 주문 시전. 영구 실명을 푸는 해독 주문(개안술 포함)은 <a href="https://github.com/smalljiny/muhan/issues/228">#228</a>(회복·치유, v0.2.0)로 옮겼습니다 ∥ <a href="https://github.com/smalljiny/muhan/issues/100">#100</a> fizzle</li>
+          <li><strong><a href="https://github.com/smalljiny/muhan/issues/122">#122</a> cast</strong> — 공격 주문 시전. 영구 실명을 푸는 해독 주문(개안술 포함)은 <a href="https://github.com/smalljiny/muhan/issues/228">#228</a>(회복·치유, v0.2.0)로 옮겼고 12-04 구현을 마쳤습니다(완치 일일 제한은 후속 <a href="https://github.com/smalljiny/muhan/issues/232">#232</a>) ∥ <a href="https://github.com/smalljiny/muhan/issues/100">#100</a> fizzle</li>
           <li>그다음 <strong><a href="https://github.com/smalljiny/muhan/issues/194">#194</a> 명령 UI</strong> ∥ <strong><a href="https://github.com/smalljiny/muhan/issues/61">#61</a> 스탯·전투 패널</strong> → 마지막에 <strong><a href="https://github.com/smalljiny/muhan/issues/149">#149</a></strong> e2e CI</li>
         </ul>
       </div>
@@ -978,7 +978,7 @@
             <div class="card-top"><span class="chip d">완료</span><span class="card-title">플레이어 재생 · 특수공격 상태 · DoT</span>
               <a class="card-num" href="https://github.com/smalljiny/muhan/issues/189">#189</a></div>
             <div class="kv"><span class="k">머지</span><span class="v">PR #193 (11-30) — 플레이어 health-pulse를 5초 주기로 라이브 월드에 연결해 <strong>사망 말고도 회복 경로</strong>가 생겼습니다. 특수공격 마커가 상태를 실제로 부여합니다(<code>ws/statusGrant.ts</code>). 변화가 없는 pulse는 저장 마킹을 생략합니다. 와이어 이벤트는 추가하지 않았습니다(<code>PROTOCOL_VERSION</code> 8 유지)</span></div>
-            <div class="kv rest"><span class="k">인계</span><span class="v">⚠️ <strong>실명이 사실상 영구</strong>입니다. 해제 경로는 해독 주문(<a href="https://github.com/smalljiny/muhan/issues/228">#228</a> 미연결)과 사망뿐이고, 실명은 사망해도 남습니다. 첫 pulse 시점(OQ1)은 #207, 상태의 와이어 노출(OQ2)은 #61 스탯 패널이 맡습니다</span></div>
+            <div class="kv rest"><span class="k">인계</span><span class="v">12-04 갱신 — <strong>실명 해제 경로가 연결됐습니다.</strong> 실명 본인은 시전할 수 없고, 같은 방의 다른 플레이어가 건 개안술(<a href="https://github.com/smalljiny/muhan/issues/228">#228</a>)로 풀립니다. 실명은 여전히 사망해도 남습니다. 첫 pulse 시점(OQ1)은 #207, 상태의 와이어 노출(OQ2)은 #61 스탯 패널이 맡습니다</span></div>
           </div>
           <div class="card d">
             <div class="card-top"><span class="chip d">완료</span><span class="card-title">사망 seam 원자성 · 원장 수명</span>
@@ -1054,7 +1054,7 @@
           <span class="gate open">#212 월드 확률 seam 프로덕션 주입 — #196과 함께</span>
           <span class="gate open">#195 선공 몬스터 — #186 송신기 재사용</span>
           <span class="gate open">#122 cast — 공격 주문 시전</span>
-          <span class="gate open">#228 회복·치유 — 해독·영구 실명 해제</span>
+          <span class="gate ok">✓ #228 회복·치유 — 해독·개안술 실명 해제 (후속 <a href="https://github.com/smalljiny/muhan/issues/232">#232</a> 완치 일일 제한)</span>
           <span class="gate open">#100 몬스터 fizzle</span>
           <span class="gate open">#194 명령 UI — 서버 명령 뒤</span>
           <span class="gate open">#61 E12 패널 — 스탯·전투 (인벤 뷰는 #196 뒤)</span>
@@ -1241,8 +1241,8 @@
       </div>
       <div class="next-card">
         <div class="next-n">03</div>
-        <div class="next-t"><a href="https://github.com/smalljiny/muhan/issues/122">#122</a> cast — 공격 주문 시전 → <a href="https://github.com/smalljiny/muhan/issues/228">#228</a> 해독·실명 해제</div>
-        <div class="next-d">#189로 특수공격 실명이 라이브가 됐는데, 실명은 사망해도 남고 해제 경로는 해독 주문뿐입니다. 그래서 cast가 <strong>영구 실명을 푸는 유일한 경로</strong>가 되어 우선순위가 올랐습니다. 12-04에 범위를 나눴습니다. #122는 공격 주문 시전 경로를 놓고, 해독 주문(SCUREP·SRMDIS·SRMBLD)의 라이브 연결은 <a href="https://github.com/smalljiny/muhan/issues/228">#228</a>(v0.2.0)가 같은 시전 경로 위에서 맡습니다. #100(fizzle)과 #108은 <code>crtSpell</code>·gate 타이밍을 함께 다루므로 이 무렵 함께 봅니다.</div></div>
+        <div class="next-t"><a href="https://github.com/smalljiny/muhan/issues/122">#122</a> cast — 공격 주문 시전 → <a href="https://github.com/smalljiny/muhan/issues/228">#228</a> 해독·실명 해제 ✓</div>
+        <div class="next-d">#189로 특수공격 실명이 라이브가 됐는데, 실명은 사망해도 남고 해제 경로는 해독 주문뿐입니다. 그래서 cast가 <strong>영구 실명을 푸는 유일한 경로</strong>가 되어 우선순위가 올랐습니다. 12-04에 범위를 나눴습니다. #122는 공격 주문 시전 경로를 놓고, 해독 주문(SCUREP·SRMDIS·SRMBLD)의 라이브 연결은 <a href="https://github.com/smalljiny/muhan/issues/228">#228</a>(v0.2.0)가 같은 시전 경로 위에서 맡습니다. 12-04 #228이 회복·치유 8종을 연결해 개안술로 실명을 풀 수 있게 됐고, 완치 일일 제한은 후속 <a href="https://github.com/smalljiny/muhan/issues/232">#232</a>로 남겼습니다. #100(fizzle)과 #108은 <code>crtSpell</code>·gate 타이밍을 함께 다루므로 이 무렵 함께 봅니다.</div></div>
     </div>
   </section>
 
@@ -1287,7 +1287,7 @@
     [120, 6, "done", 610, 100, "아이템 라이브화 + study (완료)", "PR #145 — 인벤 라이브화 · PROTOCOL_VERSION 5"],
     [121, 6, "done", 610, 158, "attack 명령 라이브 연결", "PR #148 머지 — 전투·스탯 이벤트 계약 신설"],
     [61,  6, "todo", 610, 342, "E12 캐릭터·전투·인벤 패널", "스탯·전투 착수 가능 · 인벤 뷰는 #196 뒤 · CP2"],
-    [122, 6, "todo", 710, 158, "cast 연결 — 플레이어 시전 진입점", "공격 주문 시전 · 해독·실명 해제는 #228 · CP2"],
+    [122, 6, "todo", 710, 158, "cast 연결 — 플레이어 시전 진입점", "공격 주문 시전 · 해독·실명 해제는 #228(12-04 완료, 후속 #232) · CP2"],
     [189, 6, "done", 610, 220, "플레이어 재생 · 특수공격 상태 (완료)", "PR #193 — health-pulse 5초 · 상태 부여 라이브"],
     [197, 6, "done", 560, 182, "사망 seam 원자성 · 원장 수명 (완료)", "PR #211 — #147·#143 함께 닫힘"],
     [186, 6, "done", 710, 210, "전투 결과 방 전파 (완료)", "PR #214 — combat:observed · sendToRoom · PROTOCOL_VERSION 9"],

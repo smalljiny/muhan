@@ -2,7 +2,7 @@ import { SPELL_NO, type Character } from 'shared'
 import { dice } from '../combat/dice.js'
 import { hasFlag } from '../world/door.js'
 import { RPMEXT } from '../world/roomFlags.js'
-import { clearPoison, clearDisease, clearBlind } from '../combat/statusEffects.js'
+import { CURE_CLEARERS } from '../combat/statusEffects.js'
 import { CLERIC, PALADIN, INVINCIBLE } from '../combat/constants.js'
 import type { Combatant } from '../combat/combatant.js'
 import type { Caster } from './caster.js'
@@ -37,6 +37,16 @@ import type { SpellDispatch } from './dispatch.js'
  * 의도만 { kind:'seam', effect } 라벨로 보고하고 실 write를 보류한다(DebuffOutcome defer-write 선례).
  * remove_curse는 catalog cure family지만 statusEffects(poison/disease/blind) 어느 필드도 아닌 item OCURSE·
  * PFEARS를 해제하므로 cure 3(필드 해제)이 아닌 seam으로 분류한다(A6 §6 즉발, magic6.c:216).
+ *
+ * ## 원기회복 자기 시전 분기 (D12)
+ * 오라클 mend(magic2.c)는 자기 시전과 타인 시전의 공식이 다르다. 자기 시전에는 `CLERIC || class>=INVINCIBLE`
+ * 항이 붙지만 타인 시전에는 `CLERIC` 항만 있다. 그래서 요청의 `selfCast`가 false일 때만 INVINCIBLE 보너스
+ * (2*L4 + mrand 1굴림)를 뺀다. 미지정은 true로 읽어 몬스터 자기치유(crtSpell.ts)의 동작이 바뀌지 않는다.
+ *
+ * ## 좁힌 회복 컨텍스트 (P6)
+ * 회복식(vigor·mend·restore·room_vigor)이 읽는 컨텍스트는 `rng`와 `room.flags`(RPMEXT 판정)뿐이다. 그래서
+ * 요청의 ctx를 `HealContext = Pick<CastContext, 'rng' | 'room'>`으로 좁힌다. 플레이어 시전 소비처는
+ * `now`·사망 콜백·ledger를 공급하지 않아도 되고, 전체 CastContext를 가진 몬스터 소비처는 그대로 대입된다.
  */
 
 // ── 회복 결과 (pure-report) ───────────────────────────────────────────────────
@@ -74,17 +84,23 @@ export type SeamEffect =
   | 'locate_player'
   | 'remove_curse'
 
+/** HealContext — 회복식이 읽는 실행 컨텍스트(P6). rng는 굴림, room은 RPMEXT 판정(room.flags)에 쓴다. */
+export type HealContext = Pick<CastContext, 'rng' | 'room'>
+
 /**
- * InstantEffectRequest — report effect 요청. 회복량은 caster·pietyBonus 파생이고 target hp를 읽지 않으나,
- * target(Combatant)은 "이 주문을 누구에게 걸었는가"의 참조로 담는다(Story 11 self-cast가 이 target에 hp를
- * 적용). pietyBonus는 Caster 6필드 계약에 없어(piety 미노출) 별도 필드로 전달한다 — 소비처가 bonusOf(piety)를
- * 사전 계산한다(offensiveSpell.casterId가 별도 필드인 선례). rpmext·굴림은 ctx(room.flags·rng)에서 읽는다.
+ * InstantEffectRequest — report effect 요청. 회복량은 caster·pietyBonus 파생이고 target hp를 읽지 않는다.
+ * target(Combatant)은 "이 주문을 누구에게 걸었는가"의 선택 참조다. 몬스터 자기치유(crtSpell.ts)는 계속
+ * 넘기고, 대상 Combatant가 없는 플레이어 시전 경로는 생략한다(P2). 이 모듈의 핸들러는 target을 읽지 않는다.
+ * pietyBonus는 Caster 6필드 계약에 없어(piety 미노출) 별도 필드로 전달한다 — 소비처가 bonusOf(piety)를
+ * 사전 계산한다(offensiveSpell.casterId가 별도 필드인 선례). selfCast(미지정 = true)는 원기회복의 INVINCIBLE
+ * 보너스 적용 여부를 가른다(D12). rpmext·굴림은 ctx(room.flags·rng)에서 읽는다(P6).
  */
 export interface InstantEffectRequest {
   readonly caster: Caster
   readonly pietyBonus: number
-  readonly target: Combatant
-  readonly ctx: CastContext
+  readonly target?: Combatant
+  readonly selfCast?: boolean
+  readonly ctx: HealContext
 }
 
 /** report effect 핸들러 형태 — spellNo를 캡처하고 요청만 받아 InstantOutcome을 반환한다. */
@@ -130,13 +146,16 @@ function vigorHeal(req: InstantEffectRequest): number {
  *        + dice(2,6,0);
  *   RPMEXT 방이면 += mrand(1,6)+1; 최종 MAX(1, heal). C의 `+` 피연산자 평가순서는 unspecified이나 각
  *   항이 독립 additive draw라 합·roll count/range만 계약이다(순서 무관).
+ * 위 식은 자기 시전 분기다. 타인 시전 분기(magic2.c:567-573)에는 `class>=INVINCIBLE`이 빠지고 CLERIC만
+ * 남는다(D12). selfCast가 false일 때만 INVINCIBLE 항과 그 굴림을 뺀다.
  */
 function mendHeal(req: InstantEffectRequest): number {
   const { caster, pietyBonus, ctx } = req
   const rng = ctx.rng
   const l4 = l4Of(caster.level)
+  const appliesInvincibleBonus = req.selfCast !== false && caster.class >= INVINCIBLE
   let heal = Math.max(caster.intBonus, pietyBonus)
-  if (caster.class === CLERIC || caster.class >= INVINCIBLE) {
+  if (caster.class === CLERIC || appliesInvincibleBonus) {
     heal += 2 * l4 + rng(1, 1 + Math.trunc(l4 / 2))
   }
   if (caster.class === PALADIN) heal += l4 + rng(1, 1 + Math.trunc(l4 / 3))
@@ -204,13 +223,14 @@ const REPORT_HANDLERS: ReadonlyMap<number, InstantEffectHandler> = new Map<numbe
 ])
 
 /**
- * CURE_HANDLERS — cure dispatch 3주문. clear 헬퍼가 곧 핸들러다(Character→Character).
+ * CURE_HANDLERS — cure dispatch 3주문. clear 헬퍼가 곧 핸들러다(Character→Character). 헬퍼는
+ * status→clear 단일 표 `CURE_CLEARERS`(combat/statusEffects.ts)에서 꺼낸다.
  *   SCUREP(해독)→clearPoison · SRMDIS(치료)→clearDisease · SRMBLD(개안술)→clearBlind.
  */
 const CURE_HANDLERS: ReadonlyMap<number, CureEffectHandler> = new Map<number, CureEffectHandler>([
-  [SPELL_NO.SCUREP, clearPoison],
-  [SPELL_NO.SRMDIS, clearDisease],
-  [SPELL_NO.SRMBLD, clearBlind],
+  [SPELL_NO.SCUREP, CURE_CLEARERS.poison],
+  [SPELL_NO.SRMDIS, CURE_CLEARERS.disease],
+  [SPELL_NO.SRMBLD, CURE_CLEARERS.blind],
 ])
 
 /**

@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { SPELL_NO, spellByName, spellByNo, type RoomNode } from 'shared'
+import { SPELL_NO, spellByName, type RoomNode } from 'shared'
 import { F_SET, PBLIND, PSILNC } from '../world/hexFlags.js'
 import { setFlag } from '../world/door.js'
 import { RNOMAG } from '../world/roomFlags.js'
 import type { Caster } from '../magic/caster.js'
+import { SUPPORT_SPELLS } from '../magic/supportSpells.js'
 import { makeCaster, makeRoom, ospOrThrow } from '../magic/offensiveSpell.testutil.js'
 import {
   checkCastGates,
@@ -12,6 +13,7 @@ import {
   pleaseWaitMessage,
   type CastGateInput,
 } from './castGates.js'
+import { nameOf } from './castFixtures.testutil.js'
 
 /**
  * 시전 사전 게이트 ①~⑧ — 스펙 §3.3, 오라클 `magic1.c:23-115`(cast)·`:835-843`(offensive_spell).
@@ -24,12 +26,6 @@ import {
 const SPELL = SPELL_NO.SHURTS
 const SPELL_NAME = nameOf(SPELL)
 const OSP = ospOrThrow(SPELL)
-
-function nameOf(spellNo: number): string {
-  const entry = spellByNo(spellNo)
-  if (entry === undefined) throw new Error(`카탈로그에 없는 주문: ${spellNo}`)
-  return entry.koreanName
-}
 
 /** ①~⑧을 모두 통과하는 기준 입력 — 플래그 없음·방 플래그 없음·대기 만료·MAGE·마나 충분·습득. */
 function passingInput(over: Partial<CastGateInput> = {}): CastGateInput {
@@ -61,7 +57,7 @@ function expectRejected(input: CastGateInput, message: string): void {
 describe('checkCastGates — 통과', () => {
   it('①~⑧을 모두 통과하면 spellNo와 osp를 돌려주고 MP를 소비하지 않는다', () => {
     const input = passingInput()
-    expect(checkCastGates(input)).toEqual({ ok: true, spellNo: SPELL, osp: OSP })
+    expect(checkCastGates(input)).toEqual({ ok: true, kind: 'offensive', spellNo: SPELL, osp: OSP })
     expect(input.caster.mpCurrent).toBe(OSP.mp)
   })
 
@@ -71,6 +67,7 @@ describe('checkCastGates — 통과', () => {
     expect(spellByName(prefix)).toEqual({ kind: 'found', spellNo: SPELL })
     expect(checkCastGates(passingInput({ spellQuery: prefix }))).toEqual({
       ok: true,
+      kind: 'offensive',
       spellNo: SPELL,
       osp: OSP,
     })
@@ -150,6 +147,7 @@ describe('checkCastGates — ⑤ 대기시간', () => {
   it('now === nextCastAt이면 통과한다(오라클 t < i 만 거부)', () => {
     expect(checkCastGates(passingInput({ now: 100, nextCastAt: 100 }))).toEqual({
       ok: true,
+      kind: 'offensive',
       spellNo: SPELL,
       osp: OSP,
     })
@@ -157,26 +155,56 @@ describe('checkCastGates — ⑤ 대기시간', () => {
 
   it('대기시간은 비-공격 주문 판정보다 먼저 본다(⑤ → ⑥)', () => {
     expectRejected(
-      passingInput({ spellQuery: nameOf(SPELL_NO.SVIGOR), now: 100, nextCastAt: 102 }),
+      passingInput({ spellQuery: nameOf(SPELL_NO.SBLESS), now: 100, nextCastAt: 102 }),
       '2초동안 기다리세요.',
     )
   })
 })
 
-describe('checkCastGates — ⑥ 비-공격 주문', () => {
-  it('공격 주문이 아니면(회복) "아직 쓸 수 없는 주문입니다."로 거부한다', () => {
+describe('checkCastGates — ⑥ 공격도 지원도 아닌 주문', () => {
+  it('공격·지원 표 어디에도 없으면(버프 성현진) "아직 쓸 수 없는 주문입니다."로 거부한다', () => {
     expectRejected(
-      passingInput({ spellQuery: nameOf(SPELL_NO.SVIGOR) }),
+      passingInput({ spellQuery: nameOf(SPELL_NO.SBLESS) }),
       '아직 쓸 수 없는 주문입니다.',
     )
   })
 
-  it('비-공격 주문 판정은 class 0·마나·습득보다 먼저 본다(D16 — ⑥ → ⑦·⑧)', () => {
+  it('⑥ 거부는 class 0·마나·습득보다 먼저 본다(⑥ → ⑦·⑧)', () => {
     const caster = makeCaster({ class: 0, mpCurrent: 0, knows: () => false })
     expectRejected(
-      passingInput({ spellQuery: nameOf(SPELL_NO.SVIGOR), caster }),
+      passingInput({ spellQuery: nameOf(SPELL_NO.SBLESS), caster }),
       '아직 쓸 수 없는 주문입니다.',
     )
+  })
+
+  it('지원 주문(회복)은 ⑥을 support로 통과하고 표 행을 싣는다', () => {
+    const { caster: _caster, ...spellInput } = passingInput({
+      spellQuery: nameOf(SPELL_NO.SVIGOR),
+    })
+    expect(checkSpellGates(spellInput)).toEqual({
+      ok: true,
+      kind: 'support',
+      spellNo: SPELL_NO.SVIGOR,
+      spell: SUPPORT_SPELLS.get(SPELL_NO.SVIGOR),
+    })
+  })
+
+  it('지원 주문의 ⑧은 주문별 게이트로 판정한다(MAGE의 회복은 클래스 문구로 거부)', () => {
+    expectRejected(
+      passingInput({ spellQuery: nameOf(SPELL_NO.SVIGOR) }),
+      '불제자와 무사만 쓸 수 있는 마법입니다.',
+    )
+  })
+
+  it('지원 주문은 ⑦ class 0을 거치지 않는다(D17 — class 0의 해독 통과)', () => {
+    const caster = makeCaster({ class: 0, mpCurrent: 100 })
+    expect(checkCastGates(passingInput({ spellQuery: nameOf(SPELL_NO.SCUREP), caster }))).toEqual({
+      ok: true,
+      kind: 'support',
+      spellNo: SPELL_NO.SCUREP,
+      spell: SUPPORT_SPELLS.get(SPELL_NO.SCUREP),
+    })
+    expect(caster.mpCurrent).toBe(100)
   })
 })
 
@@ -240,7 +268,12 @@ describe('checkCastGates — ⑧ 마나·습득', () => {
 describe('단계 분리 — checkSpellGates(①~⑥)·checkCasterGates(⑦·⑧)', () => {
   it('checkSpellGates는 시전자 없이 ①~⑥만 판정하고 통과면 spellNo·osp를 돌려준다', () => {
     const { caster: _caster, ...spellInput } = passingInput()
-    expect(checkSpellGates(spellInput)).toEqual({ ok: true, spellNo: SPELL, osp: OSP })
+    expect(checkSpellGates(spellInput)).toEqual({
+      ok: true,
+      kind: 'offensive',
+      spellNo: SPELL,
+      osp: OSP,
+    })
   })
 
   it('checkSpellGates는 ①~⑥ 거부 문구를 checkCastGates와 같게 낸다', () => {
@@ -259,6 +292,7 @@ describe('단계 분리 — checkSpellGates(①~⑥)·checkCasterGates(⑦·⑧)
     })
     expect(checkCasterGates(makeCaster({ mpCurrent: OSP.mp }), SPELL, OSP)).toEqual({
       ok: true,
+      kind: 'offensive',
       spellNo: SPELL,
       osp: OSP,
     })

@@ -46,8 +46,16 @@
 // - self: `당신은 <spell> 주문을 자신에게 겁니다. 주술이 <damage>만큼의 피해를 주었습니다.`
 //   clampedToOne이면 뒤에 `!! 좋아요.. 죽을려면 무슨짓을 못하겠어요. !!`
 // - failed: `당신의 주문이 실패했습니다.` / mage-only: `도술사만이 쓸 수 있는 마법입니다.`
+// - restored(지원 주문 성공): `당신은 <spell> 주문을 <T> 걸었습니다. <E>` — T는 self `자신에게`,
+//   player `<name>에게`, room `방 안의 모두에게`. E는 아래 효과 문장이다.
+// 지원 주문은 주문별 묘사문 없이 효과별 공통 한 줄을 쓴다(#228 D5). 효과 문장 E(effect):
+// - heal·restore: `체력이 <amount>만큼 회복되었습니다.` restore가 manaRestored면 뒤에 `도력이 모두 회복되었습니다.`
+// - fullHeal: `체력이 모두 회복되었습니다.`
+// - cure: poison `독이 해독되었습니다.` / disease `병이 치료되었습니다.` / blind `눈이 다시 보입니다.`
+// magic:received(타인이 나에게 건 지원 주문)는 `<actor>이(가) 당신에게 <spell> 주문을 걸었습니다. <E>`로 쓴다.
 // magic:observed(같은 방 다른 플레이어의 시전 관찰)는 target.kind로 가른다.
 // - creature: `<actor>이(가) <spell> 주문을 <name>에게 외웁니다.` killed면 뒤에 `<actor>이(가) <name>을(를) 죽여버렸습니다.`
+// - player(지원 주문 타인 시전): `<actor>이(가) <spell> 주문을 <name>에게 외웁니다.` — 사망이 없어 처치 문장이 없다.
 // - self: `<actor>이(가) <spell> 주술을 자신에게 걸고 있습니다.`
 // 오라클 원문은 이름 뒤 조사를 `이`·`을`로 고정하지만, 이름 뒤 조사는 combat:aggro 선례대로 `이(가)`·`을(를)`로
 // 병기한다(받침 판정 유틸이 없다). 고정 낱말 뒤 조사(`주문을`·`주술을`)는 원문 그대로다.
@@ -57,6 +65,8 @@ import {
   isWellFormedMagicObserved,
   type MagicObservedEvent,
   type ServerEvent,
+  type SupportEffect,
+  type SupportTarget,
 } from 'shared/protocol'
 
 type CombatRoundEvent = Extract<ServerEvent, { type: 'combat:round' }>
@@ -66,6 +76,7 @@ type ItemGotGoldEvent = Extract<ServerEvent, { type: 'item:gotGold' }>
 type ItemObservedEvent = Extract<ServerEvent, { type: 'item:observed' }>
 type InventorySnapshotEvent = Extract<ServerEvent, { type: 'inventory:snapshot' }>
 type MagicCastEvent = Extract<ServerEvent, { type: 'magic:cast' }>
+type MagicReceivedEvent = Extract<ServerEvent, { type: 'magic:received' }>
 
 /**
  * 이벤트 로그 한 행의 표시 문자열. null이면 로그 줄을 쓰지 않는 이벤트다(진입 소지품 스냅샷 등).
@@ -100,6 +111,9 @@ export function describeEvent(
   }
   if (event.type === 'magic:cast') {
     return describeMagicCast(event)
+  }
+  if (event.type === 'magic:received') {
+    return describeMagicReceived(event)
   }
   if (event.type === 'magic:observed') {
     // 스키마 refine이 보장하는 killed 불변식으로 정확한 판별 타입까지 좁힌다. 좁혀지지 않는 값(와이어로는 오지
@@ -181,13 +195,68 @@ function describeMagicCast(event: MagicCastEvent): string {
       return '당신의 주문이 실패했습니다.'
     case 'mage-only':
       return '도술사만이 쓸 수 있는 마법입니다.'
+    case 'restored':
+      return joinSentences([
+        `당신은 ${event.spellName} 주문을 ${describeSupportTarget(event.target)} 걸었습니다.`,
+        describeSupportEffect(event.effect),
+      ])
   }
+}
+
+function describeMagicReceived(event: MagicReceivedEvent): string {
+  return joinSentences([
+    `${event.actor.name}이(가) 당신에게 ${event.spellName} 주문을 걸었습니다.`,
+    describeSupportEffect(event.effect),
+  ])
+}
+
+// 지원 주문 대상 표시 — 조사 `에게`까지 붙인 형태다.
+function describeSupportTarget(target: SupportTarget): string {
+  switch (target.kind) {
+    case 'self':
+      return '자신에게'
+    case 'player':
+      return `${target.name}에게`
+    case 'room':
+      return '방 안의 모두에게'
+  }
+}
+
+// 지원 주문 효과 문장 — kind별로 빠짐없이 분기한다(새 kind가 생기면 반환 누락이 컴파일 오류로 드러난다).
+function describeSupportEffect(effect: SupportEffect): string {
+  switch (effect.kind) {
+    case 'heal':
+      return hpRestoredText(effect.amount)
+    case 'fullHeal':
+      return '체력이 모두 회복되었습니다.'
+    case 'restore':
+      return joinSentences([
+        hpRestoredText(effect.amount),
+        effect.manaRestored ? '도력이 모두 회복되었습니다.' : null,
+      ])
+    case 'cure':
+      return CURE_TEXT[effect.status]
+  }
+}
+
+function hpRestoredText(amount: number): string {
+  return `체력이 ${amount}만큼 회복되었습니다.`
+}
+
+// 해제 효과 문장 — Record라 상태 값이 늘면 키 누락이 컴파일 오류로 드러난다.
+const CURE_TEXT: Record<Extract<SupportEffect, { kind: 'cure' }>['status'], string> = {
+  poison: '독이 해독되었습니다.',
+  disease: '병이 치료되었습니다.',
+  blind: '눈이 다시 보입니다.',
 }
 
 function describeMagicObserved(event: MagicObservedEvent): string {
   const actorName = event.actor.name
   if (event.target.kind === 'self') {
     return `${actorName}이(가) ${event.spellName} 주술을 자신에게 걸고 있습니다.`
+  }
+  if (event.target.kind === 'player') {
+    return `${actorName}이(가) ${event.spellName} 주문을 ${event.target.name}에게 외웁니다.`
   }
   const targetName = event.target.name
   return joinSentences([
