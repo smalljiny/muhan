@@ -221,6 +221,29 @@ describe('지원 시전 — 게이트 ⑧·대상 거부는 부작용이 없다'
     )
   })
 
+  it('대상 없음 — 방에 남았지만 라이브 미등록인 플레이어는 noTarget으로 거부하고 마나를 쓰지 않는다', () => {
+    const h = castSetup({ others: [ally()], resolveCharacterName })
+    h.liveRegistry.remove(ALLY_ID)
+    const mpBefore = docOf(h, CASTER_ID).mpCurrent
+
+    const events = run(
+      h.handler,
+      castCommand(nameOf(SPELL_NO.SVIGOR), { target: '조력자', id: 'req-1' }),
+    )
+
+    expect(events).toEqual([
+      {
+        type: 'error',
+        code: 'rule_rejected',
+        message: '그런 사람은 존재하지 않습니다.',
+        correlationId: 'req-1',
+      },
+    ])
+    expect(docOf(h, CASTER_ID).mpCurrent).toBe(mpBefore)
+    expect(h.sendToCharacter).not.toHaveBeenCalled()
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
+  })
+
   it('도력반 자기 시전 — INVINCIBLE은 "자신에게 외울수 없습니다."로 거부한다', () => {
     expectRejectedWithoutEffects(
       { character: caster({ class: INVINCIBLE }) },

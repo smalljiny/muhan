@@ -333,7 +333,8 @@ function noTargetRejection(spell: SupportSpell): SupportTargetResult {
 
 /**
  * 플레이어 지목을 해석한다. 자기 자신은 `selfAllowed`면 self, 아니면 noTarget이다.
- * 리졸버 미해석·이름 미해석도 noTarget이다.
+ * 리졸버 미해석·이름 미해석·라이브 미등록도 noTarget이다 — 반영되지 않을 대상에 마나·대기시간을 쓰지 않는다
+ * (`room` 해석의 `isLive` 필터와 대칭).
  */
 function resolveNamedPlayer(
   deps: SupportTargetDeps,
@@ -347,6 +348,7 @@ function resolveNamedPlayer(
   const characterId = deps.resolveRoomPlayer(room, target, ordinal)
   if (characterId === undefined) return noTargetRejection(spell)
   if (characterId === casterId) return selfAllowed ? { kind: 'self' } : noTargetRejection(spell)
+  if (!deps.isLive(characterId)) return noTargetRejection(spell)
   const name = deps.resolveCharacterName(characterId)
   if (name === undefined) return noTargetRejection(spell)
   return { kind: 'player', characterId, name }
@@ -355,7 +357,8 @@ function resolveNamedPlayer(
 /**
  * 지원 주문 대상을 해석한다(부작용 없음) — 스펙 §3.3 대상 해석 표.
  *
- *   - `single`: 대상 없음·자기 이름이면 self(D3), 다른 플레이어면 player, 못 찾으면(몬스터 이름 포함) noTarget.
+ *   - `single`: 대상 없음·자기 이름이면 self(D3), 다른 라이브 플레이어면 player, 못 찾으면(몬스터 이름·
+ *     라이브 미등록 포함) noTarget.
  *   - `room`: 대상 인자를 무시한다. `room.occupants` 중 `isLive`인 id 전원(시전자 포함, 도착 순서).
  *   - `restore`: 대상 없음이면 CARETAKER↑만 self, 그 아래는 selfForbidden(magic3.c:570-573).
  *     클래스 게이트(⑧) 통과 후 호출 전제 — 실제로는 INVINCIBLE만 selfForbidden에 도달한다.

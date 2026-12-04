@@ -429,6 +429,13 @@ describe('resolveSupportTarget — single', () => {
       noTarget,
     )
   })
+
+  it('지목한 다른 플레이어가 라이브 미등록이면 noTarget이다(반영 없는 마나 소모 방지)', () => {
+    const deps = makeDeps({ isLive: (id) => id !== OTHER })
+    expect(resolveSupportTarget(deps, roomWith([ME, OTHER]), ME, CLERIC, spell, '길동')).toEqual(
+      noTarget,
+    )
+  })
 })
 
 describe('resolveSupportTarget — room', () => {
@@ -484,6 +491,13 @@ describe('resolveSupportTarget — restore', () => {
     expect(
       resolveSupportTarget(makeDeps(), roomWith([ME, OTHER]), ME, INVINCIBLE, spell, '길동'),
     ).toEqual({ kind: 'player', characterId: OTHER, name: '길동' })
+  })
+
+  it('지목한 다른 플레이어가 라이브 미등록이면 noTarget이다', () => {
+    const deps = makeDeps({ isLive: (id) => id !== OTHER })
+    expect(
+      resolveSupportTarget(deps, roomWith([ME, OTHER]), ME, INVINCIBLE, spell, '길동'),
+    ).toEqual(noTarget)
   })
 })
 
