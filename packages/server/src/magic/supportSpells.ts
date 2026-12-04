@@ -1,5 +1,6 @@
-import { SPELL_NO, type SupportEffect } from 'shared'
+import { SPELL_NO } from 'shared'
 import { ASSASSIN, BARBARIAN, CLERIC, FIGHTER, PALADIN } from '../combat/constants.js'
+import type { CureStatus } from '../combat/statusEffects.js'
 import type { GateFailure } from './gate.js'
 
 /**
@@ -25,15 +26,12 @@ type SupportGateStep = Exclude<GateFailure, null>
  */
 type SupportTargeting = 'single' | 'room' | 'restore'
 
-/** 상태 해제 대상 — 프로토콜 `cure.status`와 같은 집합이다. */
-type SupportCureStatus = Extract<SupportEffect, { kind: 'cure' }>['status']
-
 /** 효과 종류 — 회복량·해제 상태는 실행 단계(castSupport)가 굴리거나 채운다. */
 type SupportEffectKind =
   | { readonly kind: 'heal' }
   | { readonly kind: 'fullHeal' }
   | { readonly kind: 'restore' }
-  | { readonly kind: 'cure'; readonly status: SupportCureStatus }
+  | { readonly kind: 'cure'; readonly status: CureStatus }
 
 /** 주문별 거부 문구. `gateOrder`에 있는 단계의 문구는 반드시 채운다. */
 interface SupportSpellMessages {

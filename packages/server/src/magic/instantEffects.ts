@@ -2,7 +2,7 @@ import { SPELL_NO, type Character } from 'shared'
 import { dice } from '../combat/dice.js'
 import { hasFlag } from '../world/door.js'
 import { RPMEXT } from '../world/roomFlags.js'
-import { clearPoison, clearDisease, clearBlind } from '../combat/statusEffects.js'
+import { CURE_CLEARERS } from '../combat/statusEffects.js'
 import { CLERIC, PALADIN, INVINCIBLE } from '../combat/constants.js'
 import type { Combatant } from '../combat/combatant.js'
 import type { Caster } from './caster.js'
@@ -223,13 +223,14 @@ const REPORT_HANDLERS: ReadonlyMap<number, InstantEffectHandler> = new Map<numbe
 ])
 
 /**
- * CURE_HANDLERS — cure dispatch 3주문. clear 헬퍼가 곧 핸들러다(Character→Character).
+ * CURE_HANDLERS — cure dispatch 3주문. clear 헬퍼가 곧 핸들러다(Character→Character). 헬퍼는
+ * status→clear 단일 표 `CURE_CLEARERS`(combat/statusEffects.ts)에서 꺼낸다.
  *   SCUREP(해독)→clearPoison · SRMDIS(치료)→clearDisease · SRMBLD(개안술)→clearBlind.
  */
 const CURE_HANDLERS: ReadonlyMap<number, CureEffectHandler> = new Map<number, CureEffectHandler>([
-  [SPELL_NO.SCUREP, clearPoison],
-  [SPELL_NO.SRMDIS, clearDisease],
-  [SPELL_NO.SRMBLD, clearBlind],
+  [SPELL_NO.SCUREP, CURE_CLEARERS.poison],
+  [SPELL_NO.SRMDIS, CURE_CLEARERS.disease],
+  [SPELL_NO.SRMBLD, CURE_CLEARERS.blind],
 ])
 
 /**
