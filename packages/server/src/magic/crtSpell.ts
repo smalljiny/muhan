@@ -18,7 +18,11 @@ import { toCaster, type Caster } from './caster.js'
 import { applyCastGate } from './gate.js'
 import { spellFail } from './spellFail.js'
 import { SpellDispatch } from './dispatch.js'
-import { registerOffensiveSpells, type OffensiveSpellHandler } from './offensiveSpell.js'
+import {
+  registerOffensiveSpells,
+  TIER5_MAGE_ONLY,
+  type OffensiveSpellHandler,
+} from './offensiveSpell.js'
 import {
   registerInstantEffects,
   type HealOutcome,
@@ -61,18 +65,10 @@ import type { CastContext } from './castContext.js'
 const SVIGOR = 0
 /** 삭풍(offensive tier1 WIND) — 빈 spells 폴백 기본값(update.c:673). */
 const SHURTS = 1
-/** 동설주(offensive tier5 WATER) — MAGE 전용. */
-const SICEBL = 14
 /** 원기회복(healing, self) — 비-offensive. */
 const SMENDW = 18
 /** 완치(healing, self) — 비-offensive. */
 const SFHEAL = 19
-/** 파천풍(offensive tier5 WIND) — MAGE 전용. */
-const STHUND = 38
-/** 지옥패(offensive tier5 EARTH) — MAGE 전용. */
-const SEQUAK = 39
-/** 태양안(offensive tier5 FIRE) — MAGE 전용. */
-const SFLFIL = 40
 
 /** spells 비트셋 폭 — 16바이트 = 128비트(update.c:663 for i<16, j<i*8+8). */
 const SPELLS_BIT_WIDTH = 128
@@ -80,14 +76,11 @@ const SPELLS_BIT_WIDTH = 128
 const KNOWN_CAP = 10
 
 /**
- * MAGE 전용 tier5 공격주문 4종(SICEBL·STHUND·SEQUAK·SFLFIL). 오라클 offensive_spell은 이 4종을
- * `if(class != MAGE && class < INVINCIBLE) return(0)`로 차단한다(magic1.c:900·1085, "도술사만이 쓸 수
- * 있는 마법"). A6 §3 · 검증: 88개 비-MAGE·비-INVINCIBLE 몬스터(구리 용 class0·황금 용 class2·사악한
- * 여사제 class3 등)가 이 tier5 주문을 오탑재하므로, 게이트로 라우팅해 근접 진행으로 접어야 한다.
+ * tier5 게이트에 넘길 requiredClasses. MAGE 전용 tier5 4종 집합(`TIER5_MAGE_ONLY`)은 offensiveSpell.ts가
+ * 단일 출처다. 88개 비-MAGE·비-INVINCIBLE 몬스터(구리 용 class0·황금 용 class2·사악한 여사제 class3 등)가
+ * tier5를 알고 있으므로 이 게이트가 근접 진행('none')으로 접는다. 모듈 상수로 hoist(per-call 배열 할당
+ * 회피, cast hot path).
  */
-const TIER5_MAGE_ONLY: ReadonlySet<number> = new Set([SICEBL, STHUND, SEQUAK, SFLFIL])
-
-/** tier5 게이트에 넘길 requiredClasses — 모듈 상수로 hoist(per-call 배열 할당 회피, cast hot path). */
 const MAGE_ONLY: readonly number[] = [MAGE]
 
 /** self 대상 치유 3종(update.c:681-684, cmnd.num==2). 전부 비-offensive라 #84 offensive 경로엔 미도달. */

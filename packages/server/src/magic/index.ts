@@ -25,7 +25,9 @@ export {
   RWINDR,
   RFIRER,
   RWATER,
+  TIER5_MAGE_ONLY,
   type SpellDamageOutcome,
+  type SpellBlocked,
   type OffensiveSpellRequest,
   type OffensiveSpellHandler,
 } from './offensiveSpell.js'

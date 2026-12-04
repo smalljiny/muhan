@@ -1,25 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
-import {
-  REALM,
-  OSPELL_GRID,
-  SPELL_NO,
-  approve,
-  goldenFixtureSchema,
-  type CreatureInstance,
-  type OspellEntry,
-  type RoomNode,
-} from 'shared'
+import { REALM, OSPELL_GRID, SPELL_NO, approve, goldenFixtureSchema } from 'shared'
 import { SpellDispatch } from './dispatch.js'
 import { toCombatant } from '../combat/combatant.js'
-import type { PlayerCombatState } from '../combat/playerState.js'
-import type { DamageLedger } from '../combat/enmity.js'
-import { seqRng } from '../combat/dice.testutil.js'
 import { F_SET, MRMAGI } from '../world/hexFlags.js'
-import { setFlag } from '../world/door.js'
-import { MAGE, FIGHTER } from '../combat/constants.js'
-import type { Caster } from './caster.js'
-import type { CastContext } from './castContext.js'
+import { MAGE } from '../combat/constants.js'
 import {
   computeBns,
   offensiveSpell,
@@ -30,149 +15,23 @@ import {
   RWATER,
   type OffensiveSpellHandler,
 } from './offensiveSpell.js'
+import {
+  makeCaster,
+  makeOsp,
+  makeCreatureTarget,
+  makePlayerTarget,
+  makeCtx,
+  ZERO16,
+  makeRoom,
+  roomWith,
+  expectDamage,
+} from './offensiveSpell.testutil.js'
 
 /**
  * offensiveSpell 단위 테스트 — bns(T5.2)·방상성(T5.3)·마법저항(T5.4)·applySpellDamage 데미지순서(T5.5).
  * 모든 굴림은 seqRng(초과 호출 시 throw)로 결정화 — 각 케이스의 dice 굴림 개수(=ndice)가 계약이다.
  * 데미지 순서: max(1) → 저항(creature만) → m=min(hpBefore,dmg) → ledger(m) → hp-=dmg → death once.
  */
-
-const ZERO16 = '0000000000000000'
-
-function makeCaster(over: Partial<Caster> = {}): Caster {
-  return {
-    mpCurrent: 100,
-    level: 20,
-    realm: [0, 0, 0, 0],
-    class: MAGE,
-    intBonus: 0,
-    knows: () => true,
-    ...over,
-  }
-}
-
-// realm은 number로 받아 OspellEntry['realm'](Realm union)로 캐스트한다 — fixture 입력·상성 루프가
-// plain number(realm 코드)를 넘기고, offensiveSpell은 realm을 REALM.* 숫자와 === 비교만 하므로 안전하다.
-function makeOsp(over: Partial<Record<keyof OspellEntry, number>> = {}): OspellEntry {
-  // tier2 기본(2d5+7, bonusType 2) — 명시 오버라이드로 tier·realm 변경.
-  return {
-    spellNo: over.spellNo ?? 29,
-    realm: (over.realm ?? REALM.WIND) as OspellEntry['realm'],
-    mp: over.mp ?? 7,
-    ndice: over.ndice ?? 2,
-    sdice: over.sdice ?? 5,
-    pdice: over.pdice ?? 7,
-    bonusType: over.bonusType ?? 2,
-  }
-}
-
-function makeCreatureTarget(over: Partial<CreatureInstance> = {}): CreatureInstance {
-  return {
-    instanceId: 'crt-1',
-    templateId: null,
-    name: '고블린',
-    level: 3,
-    hpmax: 30,
-    hpcur: 30,
-    mpmax: 0,
-    mpcur: 0,
-    dexterity: 12,
-    gold: 0,
-    special: 0,
-    armor: 0,
-    thaco: 10,
-    ndice: 1,
-    sdice: 6,
-    pdice: 0,
-    realm: [0, 0, 0, 0],
-    spells: ZERO16.repeat(2),
-    class: 0,
-    intelligence: 0,
-    piety: 0,
-    flags: ZERO16,
-    enemies: [],
-    inventory: [],
-    ...over,
-  }
-}
-
-function makePlayerTarget(over: Partial<PlayerCombatState> = {}): PlayerCombatState {
-  return {
-    characterId: 'char-1',
-    hpCurrent: 30,
-    mpCurrent: 0,
-    level: 10,
-    class: FIGHTER,
-    effectiveStrength: 10,
-    effectiveIntelligence: 10,
-    piety: 0,
-    armor: 0,
-    thaco: 10,
-    dexterity: 12,
-    spells: new Array<number>(16).fill(0),
-    realm: [0, 0, 0, 0],
-    flags: '',
-    alignment: 0,
-    weapon: null,
-    nextAttackAt: 0,
-    nextCastAt: 0,
-    ...over,
-  }
-}
-
-function makeRoom(flags: number[] = [0, 0, 0, 0, 0, 0, 0, 0]): RoomNode {
-  return {
-    roomId: 50,
-    name: '방',
-    shortDesc: '',
-    longDesc: '',
-    exits: [],
-    items: [],
-    flags,
-    occupants: new Set<string>(),
-    creatures: [],
-    permMon: [],
-    random: [],
-    traffic: 0,
-  }
-}
-
-type DeathCall = readonly [unknown, RoomNode, number]
-interface CtxHarness {
-  readonly ctx: CastContext
-  readonly ledger: DamageLedger
-  readonly creatureDeaths: DeathCall[]
-  readonly playerDeaths: DeathCall[]
-}
-
-function makeCtx(
-  rolls: readonly number[],
-  opts: { gated?: boolean; room?: RoomNode } = {},
-): CtxHarness {
-  const ledger: DamageLedger = new Map<string, number>()
-  const creatureDeaths: DeathCall[] = []
-  const playerDeaths: DeathCall[] = []
-  const ctx: CastContext = {
-    gated: opts.gated ?? false,
-    rng: seqRng(rolls),
-    room: opts.room ?? makeRoom(),
-    now: 1000,
-    fireCreatureDeath: (dead, r, n) => {
-      creatureDeaths.push([dead, r, n])
-    },
-    firePlayerDeath: (dead, r, n) => {
-      playerDeaths.push([dead, r, n])
-    },
-    ledger,
-  }
-  return { ctx, ledger, creatureDeaths, playerDeaths }
-}
-
-function roomWith(bit: number): RoomNode {
-  const flags = [0, 0, 0, 0, 0, 0, 0, 0]
-  setFlag(flags, bit)
-  return makeRoom(flags)
-}
 
 // ── T5.2 bns 계산 ────────────────────────────────────────────────────────────
 describe('computeBns — T5.2 gated 한정 bns', () => {
@@ -256,7 +115,9 @@ describe('offensiveSpell — T5.5 데미지 순서 + T5.4 저항', () => {
     const osp = makeOsp({ ndice: 2, sdice: 5, pdice: 7 }) // dice = 7 + rolls
     const { ctx, ledger, creatureDeaths } = makeCtx([3, 4], { gated: false })
 
-    const out = offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp)
+    const out = expectDamage(
+      offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp),
+    )
 
     expect(out.dmg).toBe(14) // 7+3+4
     expect(out.died).toBe(false)
@@ -272,7 +133,9 @@ describe('offensiveSpell — T5.5 데미지 순서 + T5.4 저항', () => {
     const target = makeCreatureTarget({ hpcur: 30 })
     const { ctx } = makeCtx([1], { gated: true, room: roomWith(RFIRER) })
 
-    const out = offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp)
+    const out = expectDamage(
+      offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp),
+    )
     // dice = 0 + (-5) + 1 = -4 → max(1)=1
     expect(out.dmg).toBe(1)
     expect(target.hpcur).toBe(29)
@@ -289,7 +152,9 @@ describe('offensiveSpell — T5.5 데미지 순서 + T5.4 저항', () => {
     const osp = makeOsp({ ndice: 2, sdice: 5, pdice: 7 })
     const { ctx, ledger } = makeCtx([3, 4], { gated: false })
 
-    const out = offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp)
+    const out = expectDamage(
+      offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp),
+    )
     // dmg=14; piety+int=25 → 14 - trunc(14*2*25/100)=14-trunc(7.0)=14-7=7
     expect(out.dmg).toBe(7)
     expect(target.hpcur).toBe(23) // 30-7
@@ -307,7 +172,9 @@ describe('offensiveSpell — T5.5 데미지 순서 + T5.4 저항', () => {
     const osp = makeOsp({ ndice: 2, sdice: 5, pdice: 7 })
     const { ctx, ledger, creatureDeaths } = makeCtx([3, 4], { gated: false })
 
-    const out = offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp)
+    const out = expectDamage(
+      offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp),
+    )
     // min(50,60)=50 → dmg -= trunc(14*2*50/100)=14 → 0. 재-clamp 금지(0 보존).
     expect(out.dmg).toBe(0)
     expect(out.died).toBe(false)
@@ -322,7 +189,9 @@ describe('offensiveSpell — T5.5 데미지 순서 + T5.4 저항', () => {
     const osp = makeOsp({ ndice: 2, sdice: 5, pdice: 7 }) // dmg=14 > hp=5
     const { ctx, ledger, creatureDeaths, playerDeaths } = makeCtx([3, 4], { gated: false })
 
-    const out = offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp)
+    const out = expectDamage(
+      offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp),
+    )
 
     expect(out.dmg).toBe(14)
     expect(out.died).toBe(true)
@@ -339,7 +208,9 @@ describe('offensiveSpell — T5.5 데미지 순서 + T5.4 저항', () => {
     const osp = makeOsp({ ndice: 2, sdice: 5, pdice: 7 }) // dmg=14 > 3
     const { ctx, ledger, creatureDeaths, playerDeaths } = makeCtx([3, 4], { gated: false })
 
-    const out = offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp)
+    const out = expectDamage(
+      offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp),
+    )
 
     expect(out.dmg).toBe(14)
     expect(out.died).toBe(true)
@@ -355,7 +226,9 @@ describe('offensiveSpell — T5.5 데미지 순서 + T5.4 저항', () => {
     const osp = makeOsp({ ndice: 2, sdice: 5, pdice: 7 })
     const { ctx, ledger, creatureDeaths } = makeCtx([3, 4], { gated: false })
 
-    const out = offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp)
+    const out = expectDamage(
+      offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp),
+    )
 
     expect(out.dmg).toBe(0)
     expect(out.died).toBe(false)
@@ -373,7 +246,9 @@ describe('offensiveSpell — T4.2 realm 성장 훅(magic1.c:1128)', () => {
     const osp = makeOsp({ realm: REALM.FIRE, ndice: 2, sdice: 5, pdice: 7 }) // dmg=14
     const { ctx } = makeCtx([3, 4], { gated: false })
 
-    const out = offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp)
+    const out = expectDamage(
+      offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp),
+    )
     // m=min(30,14)=14 → trunc(14*100/30)=46, min(46,100)=46.
     expect(out.realmGrowth).toBe(46)
     // 회귀 가드: 데미지·hp·death는 성장 훅에 영향받지 않는다.
@@ -387,7 +262,9 @@ describe('offensiveSpell — T4.2 realm 성장 훅(magic1.c:1128)', () => {
     const osp = makeOsp({ realm: REALM.FIRE, ndice: 2, sdice: 5, pdice: 7 }) // dmg=14 > hp=5
     const { ctx } = makeCtx([3, 4], { gated: false })
 
-    const out = offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp)
+    const out = expectDamage(
+      offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp),
+    )
     // m=min(5,14)=5 → trunc(5*100/30)=16 (dmg=14였다면 46). m 사용 증명.
     expect(out.realmGrowth).toBe(16)
     expect(out.died).toBe(true)
@@ -399,7 +276,9 @@ describe('offensiveSpell — T4.2 realm 성장 훅(magic1.c:1128)', () => {
     const osp = makeOsp({ realm: REALM.FIRE, ndice: 2, sdice: 5, pdice: 7 })
     const { ctx } = makeCtx([3, 4], { gated: false })
 
-    const out = offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp)
+    const out = expectDamage(
+      offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp),
+    )
     expect(out.realmGrowth).toBe(0)
   })
 
@@ -409,7 +288,9 @@ describe('offensiveSpell — T4.2 realm 성장 훅(magic1.c:1128)', () => {
     const osp = makeOsp({ realm: REALM.FIRE, ndice: 2, sdice: 5, pdice: 7 })
     const { ctx } = makeCtx([3, 4], { gated: false })
 
-    const out = offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp)
+    const out = expectDamage(
+      offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp),
+    )
     expect(out.realmGrowth).toBe(0)
   })
 
@@ -421,9 +302,8 @@ describe('offensiveSpell — T4.2 realm 성장 훅(magic1.c:1128)', () => {
     const osp = makeOsp({ realm: REALM.FIRE, ndice: 2, sdice: 5, pdice: 7 })
     const { ctx } = makeCtx([3, 4], { gated: false })
 
-    const out = offensiveSpell(
-      { caster, casterId: 'char-1', target: toCombatant(player), ctx },
-      osp,
+    const out = expectDamage(
+      offensiveSpell({ caster, casterId: 'char-1', target: toCombatant(player), ctx }, osp),
     )
     expect(out.realmGrowth).toBe(0)
   })
@@ -434,7 +314,9 @@ describe('offensiveSpell — T4.2 realm 성장 훅(magic1.c:1128)', () => {
     const osp = makeOsp({ realm: REALM.FIRE, ndice: 2, sdice: 5, pdice: 7 })
     const { ctx } = makeCtx([3, 4], { gated: false })
 
-    const out = offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp)
+    const out = expectDamage(
+      offensiveSpell({ caster, casterId: 'mob-1', target: toCombatant(target), ctx }, osp),
+    )
     expect(out.realmGrowth).toBe(0)
     expect(out.dmg).toBe(0)
   })
@@ -458,12 +340,14 @@ describe('registerOffensiveSpells — offensive 20종 연결', () => {
     const handler = dispatch.resolve(SPELL_NO.SHURTS) as OffensiveSpellHandler
     const target = makeCreatureTarget({ hpcur: 30 })
     const { ctx } = makeCtx([6], { gated: false })
-    const out = handler({
-      caster: makeCaster(),
-      casterId: 'mob-1',
-      target: toCombatant(target),
-      ctx,
-    })
+    const out = expectDamage(
+      handler({
+        caster: makeCaster(),
+        casterId: 'mob-1',
+        target: toCombatant(target),
+        ctx,
+      }),
+    )
     expect(out.dmg).toBe(6)
     expect(target.hpcur).toBe(24)
   })
@@ -547,7 +431,7 @@ describe('체크인된 offensive_spell.json 골든 fixture', () => {
         readHp = () => p.hpCurrent
       }
 
-      const out = offensiveSpell({ caster, casterId, target, ctx }, osp)
+      const out = expectDamage(offensiveSpell({ caster, casterId, target, ctx }, osp))
       return {
         dmg: out.dmg,
         finalHp: readHp(),
