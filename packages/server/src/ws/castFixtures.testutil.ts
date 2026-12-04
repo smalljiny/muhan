@@ -1,7 +1,9 @@
 import { expect } from 'vitest'
 import {
   SPELL_NO,
+  emptySpellStore,
   serverEventSchema,
+  setKnown,
   spellByNo,
   type ClientCommand,
   type ServerEvent,
@@ -28,6 +30,11 @@ export function nameOf(spellNo: number): string {
   const entry = spellByNo(spellNo)
   if (entry === undefined) throw new Error(`카탈로그에 없는 주문: ${spellNo}`)
   return entry.koreanName
+}
+
+/** 지정 주문만 습득한 주문 저장소 — 빈 저장소에 `setKnown`을 차례로 적용한다. */
+export function knownSpells(...spellNos: readonly number[]): number[] {
+  return spellNos.reduce((store, no) => setKnown(store, no), emptySpellStore())
 }
 
 /** `progress:cast` 명령 팩토리 — 와이어 계약 필드만 싣는다. */

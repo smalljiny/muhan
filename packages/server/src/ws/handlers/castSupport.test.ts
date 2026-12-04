@@ -2,9 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
   SPELL_NO,
   clampVital,
-  emptySpellStore,
   resolveHpMax,
-  setKnown,
   type Character,
   type ClientCommand,
   type ServerEvent,
@@ -25,7 +23,7 @@ import { spellCooldownSeconds } from '../../magic/castCooldown.js'
 import { spellFailChance } from '../../magic/spellFail.js'
 import { NOW, actor, callsOfType, receivedBy, run, type SetupOptions } from './attack.testutil.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
-import { castCommand, expectWireValid, nameOf } from '../castFixtures.testutil.js'
+import { castCommand, expectWireValid, knownSpells, nameOf } from '../castFixtures.testutil.js'
 import { castSetupFor, type CastHarness } from './cast.testutil.js'
 
 /**
@@ -52,7 +50,7 @@ const ALLY_ID = 'char-2'
 const THIRD_ID = 'char-3'
 
 /** 지원 주문 8종을 모두 아는 주문 저장소. */
-const ALL_SUPPORT = [
+const ALL_SUPPORT = knownSpells(
   SPELL_NO.SVIGOR,
   SPELL_NO.SMENDW,
   SPELL_NO.SFHEAL,
@@ -61,7 +59,7 @@ const ALL_SUPPORT = [
   SPELL_NO.SRMBLD,
   SPELL_NO.SRVIGO,
   SPELL_NO.SRESTO,
-].reduce((store, no) => setKnown(store, no), emptySpellStore())
+)
 
 /**
  * 능력치 — 지능·신앙 10이라 bonus가 0이다. 회복식의 `MAX(bonus[int], bonus[piety])` 항이 0이 되어
