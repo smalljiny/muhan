@@ -1,4 +1,4 @@
-import type { CreatureInstance, MagicObservedEvent, ServerEvent } from 'shared'
+import type { CreatureInstance, MagicObservedEvent, ServerEvent, SupportEffect } from 'shared'
 import type { CastOffensiveResult, CastOffensiveSelfResult } from '../../magic/castOffensive.js'
 import type { SupportCastResult } from '../../magic/castSupport.js'
 import type { SupportTargetResult } from '../castGates.js'
@@ -20,6 +20,9 @@ export type CastExecution =
       readonly result: CastOffensiveResult
     }
   | { readonly kind: 'self'; readonly result: CastOffensiveSelfResult }
+
+/** 시전자 참조 — 관찰자·대상 통지의 `actor`(occupantRef, 스키마에서 파생한다). */
+type ActorRef = MagicObservedEvent['actor']
 
 /** 와이어 `magic:cast` — 스키마에서 파생한다. */
 export type MagicCastEvent = Extract<ServerEvent, { type: 'magic:cast' }>
@@ -61,7 +64,7 @@ export function buildMagicCastEvent(spellName: string, execution: CastExecution)
  * 시전자 이름 해석·미해석 생략은 공용 관찰자 전송이 담당하고, 이 함수는 해석된 이름을 받는다.
  */
 export function buildMagicObservedEvent(
-  actor: { readonly characterId: string; readonly name: string },
+  actor: ActorRef,
   spellName: string,
   execution: CastExecution,
 ): MagicObservedEvent | undefined {
@@ -102,4 +105,34 @@ export function buildSupportCastEvent(
       target.kind === 'player' ? { kind: 'player', name: target.name } : { kind: target.kind },
     effect: result.effect,
   }
+}
+
+/**
+ * 지원 주문 관찰자 `magic:observed`를 짓는다(스펙 §3.1 수신자 표). 자기 시전은 target self, 타인 시전은
+ * target player{name}이다. 전회복·failed는 관찰자 통지가 없어 호출부가 부르지 않는다(타입에서 room을 뺀다).
+ * 회복·치유라 사망이 없으므로 `killed` 키를 싣지 않는다(strict 스키마 refine).
+ */
+export function buildSupportObservedEvent(
+  actor: ActorRef,
+  spellName: string,
+  target: Exclude<ResolvedSupportTarget, { readonly kind: 'room' }>,
+): MagicObservedEvent {
+  if (target.kind === 'self')
+    return { type: 'magic:observed', actor, spellName, target: { kind: 'self' } }
+  return { type: 'magic:observed', actor, spellName, target: { kind: 'player', name: target.name } }
+}
+
+/** 와이어 `magic:received` — 스키마에서 파생한다. */
+type MagicReceivedEvent = Extract<ServerEvent, { type: 'magic:received' }>
+
+/**
+ * 지원 주문 대상 통지 `magic:received`를 짓는다(스펙 §3.1). 타인 시전의 대상, 전회복의 시전자 외 플레이어가
+ * 받는다. 상태 통지라 correlationId를 싣지 않는다.
+ */
+export function buildMagicReceivedEvent(
+  actor: ActorRef,
+  spellName: string,
+  effect: SupportEffect,
+): MagicReceivedEvent {
+  return { type: 'magic:received', actor, spellName, effect }
 }

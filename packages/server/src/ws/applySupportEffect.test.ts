@@ -4,12 +4,7 @@ import { composeCharacterFlags } from '../character/flags.js'
 import { assemblePlayerCombatState } from '../combat/assemblePlayerCombatState.js'
 import { createCombatRegistry } from '../combat/combatRegistry.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
-import {
-  grantBlind,
-  grantDisease,
-  grantPoison,
-  INDEFINITE_UNTIL,
-} from '../combat/statusEffects.js'
+import { grantBlind, grantDisease, grantPoison, INDEFINITE_UNTIL } from '../combat/statusEffects.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { F_ISSET, PBLIND, PDISEA, PPOISN } from '../world/hexFlags.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
@@ -108,7 +103,7 @@ describe.each([
 
   it('heal은 기준 HP에 amount를 더하고 MP는 그대로 둔다', () => {
     const s = setup({ withCombat })
-    applySupportEffect(s.deps, TARGET, { kind: 'heal', amount: 3 }, NOW, CASTER)
+    expect(applySupportEffect(s.deps, TARGET, { kind: 'heal', amount: 3 }, NOW, CASTER)).toBe(true)
     expectVitals(s, baseHp + 3, baseMp)
   })
 
@@ -139,24 +134,35 @@ describe.each([
   })
 
   it.each([
-    { status: 'poison', flag: PPOISN, grant: (c: Character) => grantPoison(c, INDEFINITE_UNTIL, 0) },
-    { status: 'disease', flag: PDISEA, grant: (c: Character) => grantDisease(c, INDEFINITE_UNTIL, 0) },
+    {
+      status: 'poison',
+      flag: PPOISN,
+      grant: (c: Character) => grantPoison(c, INDEFINITE_UNTIL, 0),
+    },
+    {
+      status: 'disease',
+      flag: PDISEA,
+      grant: (c: Character) => grantDisease(c, INDEFINITE_UNTIL, 0),
+    },
     { status: 'blind', flag: PBLIND, grant: (c: Character) => grantBlind(c, INDEFINITE_UNTIL) },
-  ] as const)('cure $status는 문서 상태를 해제하고 HP·MP는 기준값을 유지한다', ({ status, flag, grant }) => {
-    const s = setup({ withCombat, character: grant(targetDoc()) })
-    if (withCombat) expect(F_ISSET(s.combatRegistry.get(TARGET)?.flags ?? '', flag)).toBe(true)
+  ] as const)(
+    'cure $status는 문서 상태를 해제하고 HP·MP는 기준값을 유지한다',
+    ({ status, flag, grant }) => {
+      const s = setup({ withCombat, character: grant(targetDoc()) })
+      if (withCombat) expect(F_ISSET(s.combatRegistry.get(TARGET)?.flags ?? '', flag)).toBe(true)
 
-    applySupportEffect(s.deps, TARGET, { kind: 'cure', status }, NOW, CASTER)
+      applySupportEffect(s.deps, TARGET, { kind: 'cure', status }, NOW, CASTER)
 
-    expect(docOf(s).statusEffects?.[status]).toBeUndefined()
-    expectVitals(s, baseHp, baseMp)
-    if (withCombat) {
-      // D15 — refreshCombatState가 등록 상태를 교체하고 플래그를 다시 합성한다.
-      const refreshed = s.combatRegistry.get(TARGET)
-      expect(refreshed).not.toBe(s.state)
-      expect(F_ISSET(refreshed?.flags ?? '', flag)).toBe(false)
-    }
-  })
+      expect(docOf(s).statusEffects?.[status]).toBeUndefined()
+      expectVitals(s, baseHp, baseMp)
+      if (withCombat) {
+        // D15 — refreshCombatState가 등록 상태를 교체하고 플래그를 다시 합성한다.
+        const refreshed = s.combatRegistry.get(TARGET)
+        expect(refreshed).not.toBe(s.state)
+        expect(F_ISSET(refreshed?.flags ?? '', flag)).toBe(false)
+      }
+    },
+  )
 
   it('대상이 시전자가 아니면 반영된 문서로 markCharacterDirty 1회·character:stats 1회를 보낸다', () => {
     const s = setup({ withCombat })
@@ -171,7 +177,7 @@ describe.each([
 
   it('대상이 시전자 본인이면 마킹·stats 송신을 하지 않는다(반영은 한다)', () => {
     const s = setup({ withCombat })
-    applySupportEffect(s.deps, TARGET, { kind: 'heal', amount: 1 }, NOW, TARGET)
+    expect(applySupportEffect(s.deps, TARGET, { kind: 'heal', amount: 1 }, NOW, TARGET)).toBe(true)
 
     expectVitals(s, baseHp + 1, baseMp)
     expect(s.markCharacterDirty).not.toHaveBeenCalled()
@@ -181,9 +187,12 @@ describe.each([
   it('sendToCharacter가 던져도 던지지 않고 반영·마킹을 마친 뒤 오류를 1회 기록한다', () => {
     const s = setup({ withCombat, sendThrows: true })
 
-    expect(() =>
-      applySupportEffect(s.deps, TARGET, { kind: 'heal', amount: 2 }, NOW, CASTER),
-    ).not.toThrow()
+    let applied: boolean | undefined
+    expect(() => {
+      applied = applySupportEffect(s.deps, TARGET, { kind: 'heal', amount: 2 }, NOW, CASTER)
+    }).not.toThrow()
+    // stats 송신 실패는 반영 여부와 무관하다.
+    expect(applied).toBe(true)
 
     expectVitals(s, baseHp + 2, baseMp)
     expect(s.markCharacterDirty).toHaveBeenCalledTimes(1)
@@ -210,10 +219,12 @@ describe('applySupportEffect — 라이브 미등록 대상', () => {
     s.liveRegistry.remove(TARGET)
     const register = vi.spyOn(s.liveRegistry, 'register')
 
-    expect(() =>
-      applySupportEffect(s.deps, TARGET, { kind: 'heal', amount: 1 }, NOW, CASTER),
-    ).not.toThrow()
+    let applied: boolean | undefined
+    expect(() => {
+      applied = applySupportEffect(s.deps, TARGET, { kind: 'heal', amount: 1 }, NOW, CASTER)
+    }).not.toThrow()
 
+    expect(applied).toBe(false)
     expect(register).not.toHaveBeenCalled()
     expect(s.combatRegistry.get(TARGET)).toBeUndefined()
     expect(s.markCharacterDirty).not.toHaveBeenCalled()

@@ -212,9 +212,17 @@ export function setup(options: SetupOptions = {}): AttackHarness {
 
 export type SendToCharacterSpy = Mock<(characterId: string, event: ServerEvent) => void>
 
+/** `sendToCharacter` 호출 중 한 이벤트 종류만 — 방 송신기도 같은 spy로 흘러 관찰자 통지가 함께 잡힌다. */
+export function callsOfType(
+  spy: SendToCharacterSpy,
+  type: ServerEvent['type'],
+): Array<[string, ServerEvent]> {
+  return spy.mock.calls.filter(([, event]) => event.type === type)
+}
+
 /** `sendToCharacter` 호출 중 `character:stats`만 — 기여자 통지 단언이 관찰자 이벤트와 섞이지 않게 거른다. */
 export function statsCalls(spy: SendToCharacterSpy): Array<[string, ServerEvent]> {
-  return spy.mock.calls.filter(([, event]) => event.type === 'character:stats')
+  return callsOfType(spy, 'character:stats')
 }
 
 /** 한 캐릭터가 `sendToCharacter`로 받은 이벤트를 순서대로. */

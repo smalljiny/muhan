@@ -8,6 +8,7 @@ import {
   type Character,
   type ClientCommand,
   type ServerEvent,
+  type SupportEffect,
 } from 'shared'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { CLERIC, INVINCIBLE, PALADIN } from '../../combat/constants.js'
@@ -22,7 +23,7 @@ import {
 } from '../../combat/statusEffects.js'
 import { spellCooldownSeconds } from '../../magic/castCooldown.js'
 import { spellFailChance } from '../../magic/spellFail.js'
-import { NOW, actor, run, statsCalls, type SetupOptions } from './attack.testutil.js'
+import { NOW, actor, callsOfType, receivedBy, run, type SetupOptions } from './attack.testutil.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { castCommand, expectWireValid, nameOf } from '../castFixtures.testutil.js'
 import { castSetupFor, type CastHarness } from './cast.testutil.js'
@@ -158,6 +159,10 @@ function healAmount(cast: MagicCast): number {
 const CLERIC_COOLDOWN = spellCooldownSeconds(CLERIC)
 const markCountFor = (h: CastHarness, id: string): number =>
   h.markCharacterDirty.mock.calls.filter(([characterId]) => characterId === id).length
+
+/** 한 하네스에서 한 이벤트 종류의 `sendToCharacter` 호출만. */
+const sentOf = (h: CastHarness, type: ServerEvent['type']): Array<[string, ServerEvent]> =>
+  callsOfType(h.sendToCharacter, type)
 
 // ── 거부 ──────────────────────────────────────────────────────────────────────
 
@@ -325,7 +330,7 @@ describe('지원 시전 — 타인 시전(restored)', () => {
     const hp = clampVital(8 + healAmount(cast), resolveHpMax(allyBefore))
     expect(docOf(h, ALLY_ID).hpCurrent).toBe(hp)
     expect(h.combatRegistry.get(ALLY_ID)?.hpCurrent).toBe(hp)
-    expect(statsCalls(h.sendToCharacter)).toEqual([
+    expect(sentOf(h, 'character:stats')).toEqual([
       [ALLY_ID, expect.objectContaining({ type: 'character:stats', hpCurrent: hp })],
     ])
     expect(markCountFor(h, ALLY_ID)).toBe(1)
@@ -397,7 +402,7 @@ describe('지원 시전 — 전회복(room)', () => {
       )
     }
     expect(stats.mpCurrent).toBe(caster().mpCurrent - 12)
-    expect(statsCalls(h.sendToCharacter).map(([id]) => id)).toEqual([ALLY_ID, THIRD_ID])
+    expect(sentOf(h, 'character:stats').map(([id]) => id)).toEqual([ALLY_ID, THIRD_ID])
     expect(markCountFor(h, CASTER_ID)).toBe(1)
     expect(markCountFor(h, ALLY_ID)).toBe(1)
     expect(markCountFor(h, THIRD_ID)).toBe(1)
@@ -461,7 +466,8 @@ describe('지원 시전 — sendToCharacter가 모든 호출에서 던져도 진
     expect(h.combatRegistry.get(ALLY_ID)?.hpCurrent).toBe(hp)
     expect(markCountFor(h, CASTER_ID)).toBe(1)
     expect(h.combatRegistry.get(CASTER_ID)?.nextCastAt).toBe(NOW + CLERIC_COOLDOWN)
-    expect(h.sendToCharacter).toHaveBeenCalled()
+    expect(sentOf(h, 'character:stats').map(([id]) => id)).toEqual([ALLY_ID])
+    expect(sentOf(h, 'magic:received').map(([id]) => id)).toEqual([ALLY_ID])
   })
 
   it('전회복(대상 2명 이상) — 모든 대상 반영·시전자 마킹·nextCastAt·응답이 완료된다', () => {
@@ -482,7 +488,9 @@ describe('지원 시전 — sendToCharacter가 모든 호출에서 던져도 진
     }
     expect(markCountFor(h, CASTER_ID)).toBe(1)
     expect(h.combatRegistry.get(CASTER_ID)?.nextCastAt).toBe(NOW + CLERIC_COOLDOWN)
-    expect(h.sendToCharacter).toHaveBeenCalledTimes(2)
+    // 대상마다 stats 1건 + received 1건을 시도한다(관찰자 송신은 없다).
+    expect(sentOf(h, 'character:stats').map(([id]) => id)).toEqual([ALLY_ID, THIRD_ID])
+    expect(sentOf(h, 'magic:received').map(([id]) => id)).toEqual([ALLY_ID, THIRD_ID])
   })
 })
 
@@ -520,5 +528,216 @@ describe('지원 시전 — 시전자 라이브 재조회 실패는 error{intern
       expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'z' }),
     ])
     expect(h.markCharacterDirty).not.toHaveBeenCalled()
+  })
+})
+
+// ── 대상·관찰자 송신(6단계) ──────────────────────────────────────────────────
+
+const CASTER_REF = { characterId: CASTER_ID, name: '시전자' }
+
+/** 기대 `magic:received` — 시전자 참조·주문명·효과. correlationId 키가 없다. */
+function receivedOf(spellNo: number, effect: SupportEffect): ServerEvent {
+  return { type: 'magic:received', actor: CASTER_REF, spellName: nameOf(spellNo), effect }
+}
+
+/** 응답 첫 이벤트가 restored `magic:cast`이면 그 효과를 돌려준다. */
+function restoredEffect(events: readonly ServerEvent[]): SupportEffect {
+  const [cast] = events
+  if (cast?.type !== 'magic:cast' || cast.outcome !== 'restored') throw new Error('restored 아님')
+  return cast.effect
+}
+
+/** 송신된 `magic:received`마다 correlationId 키가 없음을 단언한다(상태 통지, 명령 id를 주어도 싣지 않는다). */
+function expectNoCorrelationId(received: ReadonlyArray<[string, ServerEvent]>): void {
+  expect(received.length).toBeGreaterThan(0)
+  for (const [, event] of received) expect('correlationId' in event).toBe(false)
+}
+
+describe('지원 시전 — 수신자 표(스펙 §3.1)', () => {
+  it('자기 시전 — 시전자 외 전원이 observed self를 받고 received는 없다', () => {
+    const h = castSetup({ others: [ally(), third()] })
+    run(h.handler, castCommand(nameOf(SPELL_NO.SVIGOR)))
+
+    const observed = sentOf(h, 'magic:observed')
+    expect(observed.map(([id]) => id)).toEqual([ALLY_ID, THIRD_ID])
+    for (const [, event] of observed) {
+      expect(event).toEqual({
+        type: 'magic:observed',
+        actor: CASTER_REF,
+        spellName: nameOf(SPELL_NO.SVIGOR),
+        target: { kind: 'self' },
+      })
+    }
+    expectWireValid(observed.map(([, event]) => event))
+    expect(sentOf(h, 'magic:received')).toEqual([])
+  })
+
+  it('타인 시전 — 시전자·대상 외 observed player, 대상은 stats 뒤에 received 1건을 받는다', () => {
+    const h = castSetup({ others: [ally(), third()] })
+    const effect = restoredEffect(
+      run(h.handler, castCommand(nameOf(SPELL_NO.SVIGOR), { target: '조력자', id: 'r1' })),
+    )
+
+    expect(sentOf(h, 'magic:observed')).toEqual([
+      [
+        THIRD_ID,
+        {
+          type: 'magic:observed',
+          actor: CASTER_REF,
+          spellName: nameOf(SPELL_NO.SVIGOR),
+          target: { kind: 'player', name: '조력자' },
+        },
+      ],
+    ])
+    const received = sentOf(h, 'magic:received')
+    expect(received).toEqual([[ALLY_ID, receivedOf(SPELL_NO.SVIGOR, effect)]])
+    expectNoCorrelationId(received)
+    expectWireValid(received.map(([, event]) => event))
+    // 스펙 §3.4 — 4단계(대상 stats)가 6단계(received)보다 먼저다.
+    expect(receivedBy(h.sendToCharacter, ALLY_ID).map((e) => e.type)).toEqual([
+      'character:stats',
+      'magic:received',
+    ])
+  })
+
+  it('전회복 — observed는 없고 시전자 외 라이브 플레이어 각자가 received 1건을 받는다', () => {
+    const h = castSetup({ others: [ally(), third()] })
+    const effect = restoredEffect(
+      run(h.handler, castCommand(nameOf(SPELL_NO.SRVIGO), { id: 'r2' })),
+    )
+
+    expect(sentOf(h, 'magic:observed')).toEqual([])
+    const received = sentOf(h, 'magic:received')
+    expect(received).toEqual([
+      [ALLY_ID, receivedOf(SPELL_NO.SRVIGO, effect)],
+      [THIRD_ID, receivedOf(SPELL_NO.SRVIGO, effect)],
+    ])
+    expectNoCorrelationId(received)
+  })
+
+  it('failed — observed·received 모두 없다', () => {
+    const h = castSetup({ others: [ally(), third()], rng: maxRollRng })
+    const [cast] = run(h.handler, castCommand(nameOf(SPELL_NO.SCUREP), { target: '조력자' }))
+
+    expect(cast).toMatchObject({ outcome: 'failed' })
+    expect(sentOf(h, 'magic:observed')).toEqual([])
+    expect(sentOf(h, 'magic:received')).toEqual([])
+  })
+})
+
+/** 이름 리졸버를 레지스트리와 떼어 `liveRegistry.get` 호출 수에 이름 조회가 섞이지 않게 한다. */
+const NAMES = new Map([
+  [CASTER_ID, '시전자'],
+  [ALLY_ID, '조력자'],
+  [THIRD_ID, '구경꾼'],
+])
+const resolveCharacterName = (id: string): string | undefined => NAMES.get(id)
+
+/** `characterId`의 n번째 `liveRegistry.get`만 undefined를 돌려주고 나머지는 실 조회를 쓴다. */
+function failNthLookup(h: CastHarness, characterId: string, n: number): void {
+  h.liveGet.mockRestore()
+  const original = h.liveRegistry.get
+  let count = 0
+  vi.spyOn(h.liveRegistry, 'get').mockImplementation((id) => {
+    if (id === characterId && ++count === n) return undefined
+    return original.call(h.liveRegistry, id)
+  })
+}
+
+describe('지원 시전 — received는 반영된 대상에게만 간다', () => {
+  it('전회복 — 대상 해석 뒤 라이브에서 빠진 대상은 반영·received 모두 건너뛴다', () => {
+    const h = castSetup({ others: [ally(), third()], resolveCharacterName })
+    const thirdBefore = docOf(h, THIRD_ID)
+    // THIRD 조회: 1회 대상 해석(isLive), 2회 대상 반영 — 반영 시점에 이탈한 것으로 만든다.
+    failNthLookup(h, THIRD_ID, 2)
+
+    const effect = restoredEffect(run(h.handler, castCommand(nameOf(SPELL_NO.SRVIGO))))
+
+    expect(sentOf(h, 'magic:received')).toEqual([[ALLY_ID, receivedOf(SPELL_NO.SRVIGO, effect)]])
+    expect(sentOf(h, 'character:stats').map(([id]) => id)).toEqual([ALLY_ID])
+    expect(docOf(h, THIRD_ID)).toBe(thirdBefore)
+  })
+
+  it('restored 뒤 5b 시전자 재조회에 실패해도 대상은 received를 받고 시전자는 error{internal}이다', () => {
+    const h = castSetup({ others: [ally(), third()], resolveCharacterName })
+    // 시전자 조회: 1회 핸들러 진입, 2회 3단계, 3회 5b 재조회.
+    failNthLookup(h, CASTER_ID, 3)
+
+    const events = run(
+      h.handler,
+      castCommand(nameOf(SPELL_NO.SVIGOR), { target: '조력자', id: 'z' }),
+    )
+
+    expect(events).toEqual([
+      expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'z' }),
+    ])
+    // CLERIC L4=2, 최소 굴림 회복량 4(자기 시전 케이스와 같은 식).
+    expect(sentOf(h, 'magic:received')).toEqual([
+      [ALLY_ID, receivedOf(SPELL_NO.SVIGOR, { kind: 'heal', amount: 4 })],
+    ])
+  })
+})
+
+describe('지원 시전 — 송신 격리(스펙 §3.4 6단계)', () => {
+  /** `sendToCharacter`가 `magic:received`일 때만 던지는 하네스. */
+  function receivedThrows(others: readonly Character[]): CastHarness {
+    const h = castSetup({ others })
+    h.sendToCharacter.mockImplementation((_id, event) => {
+      if (event.type === 'magic:received') throw new Error('received 송신 실패')
+    })
+    return h
+  }
+
+  it('(i) 타인 시전 received만 실패 — 대상 stats·observed·응답이 진행된다', () => {
+    const h = receivedThrows([ally(), third()])
+
+    const { cast } = castAndStats(
+      run(h.handler, castCommand(nameOf(SPELL_NO.SVIGOR), { target: '조력자' })),
+    )
+
+    expect(cast.outcome).toBe('restored')
+    expect(sentOf(h, 'magic:received').map(([id]) => id)).toEqual([ALLY_ID])
+    expect(sentOf(h, 'character:stats').map(([id]) => id)).toEqual([ALLY_ID])
+    expect(sentOf(h, 'magic:observed').map(([id]) => id)).toEqual([THIRD_ID])
+    expect(markCountFor(h, CASTER_ID)).toBe(1)
+    expect(h.combatRegistry.get(CASTER_ID)?.nextCastAt).toBe(NOW + CLERIC_COOLDOWN)
+    expect(h.logger.error).toHaveBeenCalledTimes(1)
+  })
+
+  it('(i) 전회복 첫 대상 received 실패 뒤에도 나머지 대상의 received를 시도한다', () => {
+    const h = receivedThrows([ally(), third()])
+
+    const { cast } = castAndStats(run(h.handler, castCommand(nameOf(SPELL_NO.SRVIGO))))
+
+    expect(cast.outcome).toBe('restored')
+    expect(sentOf(h, 'magic:received').map(([id]) => id)).toEqual([ALLY_ID, THIRD_ID])
+    expect(sentOf(h, 'character:stats').map(([id]) => id)).toEqual([ALLY_ID, THIRD_ID])
+    expect(h.logger.error).toHaveBeenCalledTimes(2)
+  })
+
+  it('(ii) 관찰자 송신(sendToRoom)만 실패 — 대상 received·stats와 응답이 진행된다', () => {
+    const sendToRoom = vi.fn(() => {
+      throw new Error('방 송신 실패')
+    })
+    const h = castSetup({ others: [ally(), third()], sendToRoom: () => sendToRoom })
+
+    const { cast } = castAndStats(
+      run(h.handler, castCommand(nameOf(SPELL_NO.SVIGOR), { target: '조력자' })),
+    )
+
+    expect(cast.outcome).toBe('restored')
+    expect(sendToRoom).toHaveBeenCalledTimes(1)
+    expect(receivedBy(h.sendToCharacter, ALLY_ID).map((e) => e.type)).toEqual([
+      'character:stats',
+      'magic:received',
+    ])
+    expect(sentOf(h, 'magic:observed')).toEqual([])
+    // 관찰자 송신 격리 로그에 타인 시전의 대상 id가 실린다.
+    expect(h.logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ casterId: CASTER_ID, targetId: ALLY_ID, step: 'observed' }),
+      expect.any(String),
+    )
+    expect(markCountFor(h, CASTER_ID)).toBe(1)
+    expect(h.combatRegistry.get(CASTER_ID)?.nextCastAt).toBe(NOW + CLERIC_COOLDOWN)
   })
 })

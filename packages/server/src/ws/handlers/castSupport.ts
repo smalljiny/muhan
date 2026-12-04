@@ -15,12 +15,19 @@ import { castSupport } from '../../magic/castSupport.js'
 import type { SupportSpell } from '../../magic/supportSpells.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { applySupportEffect } from '../applySupportEffect.js'
+import { isolateCall, safeLogError } from '../isolate.js'
+import { broadcastToObservers } from '../observerBroadcast.js'
 import { checkSupportGates, resolveSupportTarget, type SupportTargetDeps } from '../castGates.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { refreshCombatState } from '../refreshCombatState.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import type { CastHandlerDeps } from './cast.js'
-import { buildSupportCastEvent, type ResolvedSupportTarget } from './castEvents.js'
+import {
+  buildMagicReceivedEvent,
+  buildSupportCastEvent,
+  buildSupportObservedEvent,
+  type ResolvedSupportTarget,
+} from './castEvents.js'
 
 /** 지원 시전 경로 의존 — cast 핸들러 seam의 부분집합이다(새 의존성 없음, 스펙 §3.4 조립). */
 export type CastSupportDeps = Pick<
@@ -32,6 +39,7 @@ export type CastSupportDeps = Pick<
   | 'rng'
   | 'markCharacterDirty'
   | 'sendToCharacter'
+  | 'sendToRoom'
   | 'logger'
 >
 
@@ -68,7 +76,7 @@ function targetIdsOf(target: ResolvedSupportTarget, casterId: string): readonly 
 const LIVE_MISSING = '캐릭터 라이브 상태를 찾을 수 없습니다'
 
 /**
- * 지원 주문(회복·치유 8종) 시전 경로 팩토리 — 스펙 §3.4 1~5단계. 6단계(대상·관찰자 송신)는 범위 밖이다.
+ * 지원 주문(회복·치유 8종) 시전 경로 팩토리 — 스펙 §3.4 1~6단계.
  *
  * 1. **게이트·대상**: 전투상태 순수 조립 → `checkSupportGates`(⑧, 주문별 순서) → `resolveSupportTarget`.
  *    ⑦ class 0 거부는 공격 경로 전용이라 거치지 않는다(D17). 거부 갈래는 레지스트리·문서를 건드리지 않고
@@ -80,6 +88,8 @@ const LIVE_MISSING = '캐릭터 라이브 상태를 찾을 수 없습니다'
  * 5. **대기시간·응답**: restored면 **다시 읽은** 등록 상태에 `nextCastAt = now + spellCooldownSeconds(class)`
  *    (4단계의 `refreshCombatState`가 등록 객체를 교체했을 수 있다) → 시전자 재조회 → `refreshCombatState` →
  *    `markCharacterDirty` 1회 → `[magic:cast, character:stats]`. failed는 MP만 줄고 대기시간을 걸지 않는다(D11).
+ * 6. **송신**(restored, 응답 생성 직전): `notifySupport` — 대상 `magic:received`·관찰자 `magic:observed`.
+ *    대상의 `character:stats`(4단계)가 `magic:received`보다 먼저 나간다(§3.4 단계 순서).
  *
  * ## 시전자 = 대상
  * 3단계가 4단계보다 먼저라 서로 덮어쓰지 않는다. 3단계가 마나 차감을 문서에 쓴 뒤, 4단계의
@@ -89,7 +99,8 @@ const LIVE_MISSING = '캐릭터 라이브 상태를 찾을 수 없습니다'
  *
  * ## 격리
  * 대상 `character:stats` 송신은 `applySupportEffect`가 `isolateCall`로 감싼다(P5). 송신기가 던져도 남은 대상
- * 반영·시전자 마킹·대기시간·응답이 이어진다.
+ * 반영·시전자 마킹·대기시간·응답이 이어진다. 6단계의 `magic:received`는 수신자마다 `isolateCall`로,
+ * `magic:observed`는 하위 단계별로 격리하는 `broadcastToObservers`로 보내 어느 송신도 던지지 않는다.
  */
 export function createCastSupport(
   deps: CastSupportDeps,
@@ -123,11 +134,16 @@ export function createCastSupport(
     if (relive === undefined) return makeErrorEvent('internal', LIVE_MISSING, command.id)
     deps.liveRegistry.register({ ...relive, character: applyVitals(relive.character, state) })
 
-    // 4·5a. 대상 반영과 대기시간(restored만).
-    if (result.kind === 'restored') applyRestored(deps, input, state, result.effect, target)
+    // 4·5a. 대상 반영과 대기시간(restored만). 반영된 시전자 외 대상이 6단계 received 수신자다.
+    const recipients =
+      result.kind === 'restored' ? applyRestored(deps, input, state, result.effect, target) : []
 
-    // 5b. 시전자 재조회 → 재조립 → 마킹 1회 → 응답.
+    // 5b. 시전자 재조회 → 재조립 → 마킹 1회.
     const finalLive = finishCaster(deps, casterId, now)
+    // 6. 대상·관찰자 송신 — 대상 반영은 이미 끝났으므로 시전자 재조회 결과와 무관하게 알린다.
+    if (result.kind === 'restored') {
+      notifySupport(deps, input, { spellName, effect: result.effect, target, recipients })
+    }
     if (finalLive === undefined) return makeErrorEvent('internal', LIVE_MISSING, command.id)
     return [
       buildSupportCastEvent(spellName, result, target),
@@ -192,6 +208,7 @@ function rejected(
 /**
  * 4·5a단계(restored) — 대상마다 `applySupportEffect`로 반영한 뒤, 등록 상태에 `nextCastAt`을 쓴다.
  * 시전자 본인이 대상이어도 같은 함수를 쓴다(마킹·stats는 `finishCaster`가 맡는다).
+ * 실제로 반영된 대상 중 시전자를 뺀 id를 돌려준다(라이브 미등록으로 건너뛴 대상은 빠진다).
  */
 function applyRestored(
   deps: CastSupportDeps,
@@ -199,14 +216,17 @@ function applyRestored(
   state: PlayerCombatState,
   effect: SupportEffect,
   target: ResolvedSupportTarget,
-): void {
+): readonly string[] {
   const { casterId, now } = input
+  const recipients: string[] = []
   for (const targetId of targetIdsOf(target, casterId)) {
-    applySupportEffect(deps, targetId, effect, now, casterId)
+    const applied = applySupportEffect(deps, targetId, effect, now, casterId)
+    if (applied && targetId !== casterId) recipients.push(targetId)
   }
   // 4단계 refresh가 등록 객체를 교체했을 수 있어 다시 읽는다.
   const current = deps.combatRegistry.get(casterId) ?? state
   current.nextCastAt = now + spellCooldownSeconds(state.class)
+  return recipients
 }
 
 /**
@@ -223,4 +243,51 @@ function finishCaster(
   refreshCombatState(deps, live, now)
   deps.markCharacterDirty(casterId, live.character)
   return live
+}
+
+/** 6단계 입력 — 주문명·효과·해석된 대상과 4단계에서 실제로 반영된 시전자 외 대상 id. */
+interface SupportNotice {
+  readonly spellName: string
+  readonly effect: SupportEffect
+  readonly target: ResolvedSupportTarget
+  readonly recipients: readonly string[]
+}
+
+/**
+ * 6단계(restored) — 스펙 §3.1 수신자 표대로 보낸다. 어느 송신도 던지지 않는다.
+ *   - `magic:received`: 4단계에서 반영된 시전자 외 대상마다 1건(타인 시전의 대상, 전회복의 시전자 외 전원).
+ *   - `magic:observed`: received를 받은 사람을 `alsoExclude`로 뺀 관찰자에게 — 자기 시전은 self, 타인 시전은
+ *     player. 전회복은 보내지 않는다.
+ * 시전자 이름 출처가 둘이다 — received는 입력 문서(`input.live`)의 이름, observed는 공용 관찰자 전송의
+ * `resolveCharacterName` 계약(미해석이면 2a 생략)을 따른다.
+ */
+function notifySupport(
+  deps: CastSupportDeps,
+  input: SupportCastInput,
+  notice: SupportNotice,
+): void {
+  const { casterId, room } = input
+  const { spellName, target, recipients } = notice
+  const logError = safeLogError(deps.logger)
+  const received = buildMagicReceivedEvent(
+    { characterId: casterId, name: input.live.character.name },
+    spellName,
+    notice.effect,
+  )
+  for (const targetId of recipients) {
+    isolateCall(
+      logError,
+      { targetId, casterId },
+      '지원 주문 대상 통지 송신 실패 — 이 대상만 건너뛴다',
+      () => deps.sendToCharacter(targetId, received),
+    )
+  }
+  if (target.kind === 'room') return
+  broadcastToObservers(deps, room, casterId, {
+    observed: (name) =>
+      buildSupportObservedEvent({ characterId: casterId, name }, spellName, target),
+    killed: false,
+    logFields: target.kind === 'player' ? { casterId, targetId: target.characterId } : { casterId },
+    alsoExclude: recipients,
+  })
 }

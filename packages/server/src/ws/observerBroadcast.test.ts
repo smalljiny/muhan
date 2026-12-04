@@ -36,6 +36,36 @@ describe('broadcastToObservers', () => {
     expect(h.sendToRoom).toHaveBeenCalledWith(h.room, OBSERVED, new Set(['actor']))
   })
 
+  it('alsoExclude를 주면 행위자와 합친 집합을 제외한다', () => {
+    const h = harness({ name: '행위자' })
+
+    broadcastToObservers(h.deps, h.room, 'actor', {
+      observed: () => OBSERVED,
+      killed: false,
+      logFields: {},
+      alsoExclude: ['target'],
+    })
+
+    expect(h.sendToRoom).toHaveBeenCalledTimes(1)
+    expect(h.sendToRoom).toHaveBeenCalledWith(h.room, OBSERVED, new Set(['actor', 'target']))
+  })
+
+  it('killed이고 alsoExclude를 주면 2a·2b 모두 같은 합집합을 제외한다', () => {
+    const h = harness({ name: '행위자' })
+
+    broadcastToObservers(h.deps, h.room, 'actor', {
+      observed: () => OBSERVED,
+      killed: true,
+      logFields: {},
+      alsoExclude: ['target'],
+    })
+
+    expect(h.sendToRoom.mock.calls.map(([, event, exclude]) => [event.type, exclude])).toEqual([
+      ['system:reload', new Set(['actor', 'target'])],
+      ['world:room', new Set(['actor', 'target'])],
+    ])
+  })
+
   it.each([undefined, ''])('행위자 이름이 %j이면 관찰자 이벤트를 짓지 않는다', (name) => {
     const h = harness(name === undefined ? {} : { name })
     const build = vi.fn((): ServerEvent | undefined => OBSERVED)

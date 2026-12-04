@@ -23,10 +23,15 @@ export interface ObserverBroadcast {
   readonly killed: boolean
   /** 격리 로그에 실을 호출부 식별 필드. `roomId`·`step`은 이 함수가 덧붙인다. */
   readonly logFields: Readonly<Record<string, unknown>>
+  /**
+   * 행위자 외에 더 뺄 점유자 id(예: 지원 주문 타인 시전의 대상 — 따로 `magic:received`를 받는다).
+   * 2a·2b 모두 `{actorId, ...alsoExclude}`를 제외한다. 미지정이면 행위자만 뺀다.
+   */
+  readonly alsoExclude?: readonly string[]
 }
 
 /**
- * 관찰자 전송 — 행위자를 뺀 방 점유자에게 2a 관찰자 이벤트를, 대상이 죽었으면 이어서 2b `world:room`을
+ * 관찰자 전송 — 행위자(와 `alsoExclude`)를 뺀 방 점유자에게 2a 관찰자 이벤트를, 대상이 죽었으면 이어서 2b `world:room`을
  * 보낸다. 두 하위 단계를 **각각** 격리해 2a 실패와 무관하게 2b를 실행하고, 이 함수는 어떤 경우에도
  * 던지지 않는다 — 뒤따르는 행위자 재조회·응답이 관찰자 전송 실패에 묶이지 않는다.
  * 2b 시점에는 사망 seam이 이미 방 creatures[]에서 죽은 개체를 제거했다.
@@ -39,7 +44,7 @@ export function broadcastToObservers(
   broadcast: ObserverBroadcast,
 ): void {
   const logError = safeLogError(deps.logger)
-  const exclude = new Set([actorId])
+  const exclude = new Set([actorId, ...(broadcast.alsoExclude ?? [])])
   const fields = { ...broadcast.logFields, roomId: room.roomId }
 
   // 2a — 관찰자 통지. 행위자 이름 미해석이거나 빌더가 생략하면 보내지 않는다(2b·응답에는 영향 없음).

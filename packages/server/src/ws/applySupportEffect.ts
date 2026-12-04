@@ -53,6 +53,8 @@ function nextVitals(character: Character, base: Vitals, effect: SupportEffect): 
  * - **격리(P5)**: stats 송신은 `isolateCall`로 감싼다. 송신기가 던져도 오류 로그 1건만 남기고 호출자의 남은
  *   단계(다른 대상 반영·대기시간·응답)가 계속된다.
  * - **라이브 미등록 대상**(시전 사이 이탈): 아무것도 쓰지 않고 로그만 남긴다. 던지지 않는다.
+ * - **반환**: 반영했으면 true, 라이브 미등록이라 건너뛰었으면 false다. stats 송신 실패는 반영 여부와 무관하다.
+ *   호출자는 true인 대상에게만 `magic:received`를 보낸다.
  */
 export function applySupportEffect(
   deps: ApplySupportEffectDeps,
@@ -60,12 +62,12 @@ export function applySupportEffect(
   effect: SupportEffect,
   now: number,
   casterId: string,
-): void {
+): boolean {
   const logError = safeLogError(deps.logger)
   const live = deps.liveRegistry.get(targetId)
   if (live === undefined) {
     logError({ targetId, casterId }, '지원 주문 대상이 라이브 상태에 없음 — 반영을 건너뛴다')
-    return
+    return false
   }
 
   const state = deps.combatRegistry.get(targetId)
@@ -82,7 +84,7 @@ export function applySupportEffect(
   deps.liveRegistry.register(nextLive)
   refreshCombatState(deps, nextLive, now)
 
-  if (targetId === casterId) return
+  if (targetId === casterId) return true
   deps.markCharacterDirty(targetId, character)
   isolateCall(
     logError,
@@ -90,4 +92,5 @@ export function applySupportEffect(
     '지원 주문 대상 stats 송신 실패 — 송신만 건너뛴다',
     () => deps.sendToCharacter(targetId, characterStatsEvent(character)),
   )
+  return true
 }
