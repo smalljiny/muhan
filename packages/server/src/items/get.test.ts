@@ -24,6 +24,7 @@ import {
   PDINVI,
 } from '../world/hexFlags.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
+import type { RoomTargetSelector } from '../world/roomTargetResolvers.js'
 import { carryState } from './carryState.js'
 import { resolveGet, type GetInput } from './get.js'
 
@@ -66,10 +67,20 @@ const ROOMY_CARRIER: CarrierState = carryState(
   NO_FLAGS,
 )
 
+/** 이름 지목 selector — 기존 `query`·`ordinal` 입력을 그대로 옮긴다. */
+function byName(query: string, ordinal?: number): RoomTargetSelector {
+  return ordinal === undefined ? { kind: 'name', query } : { kind: 'name', query, ordinal }
+}
+
+/** 개체 id 지목 selector. */
+function byId(instanceId: string): RoomTargetSelector {
+  return { kind: 'instance', instanceId }
+}
+
 function baseInput(room: RoomNode, overrides: Partial<GetInput> = {}): GetInput {
   return {
     room,
-    query: '동전',
+    selector: byName('동전'),
     observerFlags: NO_FLAGS,
     observerClass: 0,
     gold: 0,
@@ -93,7 +104,10 @@ describe('resolveGet — 성공(money)', () => {
     const coin = makeCoin('i-coin')
     const room = makeRoom({ items: [coin] })
 
-    expect(resolveGet(baseInput(room, { query: '돈' }))).toEqual({ kind: 'money', item: coin })
+    expect(resolveGet(baseInput(room, { selector: byName('돈') }))).toEqual({
+      kind: 'money',
+      item: coin,
+    })
   })
 
   it('서수로 같은 이름 금화 중 하나를 고른다(room.items 배열 순서)', () => {
@@ -101,7 +115,7 @@ describe('resolveGet — 성공(money)', () => {
     const second = makeCoin('i-2')
     const room = makeRoom({ items: [first, second] })
 
-    const outcome = resolveGet(baseInput(room, { ordinal: 2 }))
+    const outcome = resolveGet(baseInput(room, { selector: byName('동전', 2) }))
 
     expect(outcome.kind === 'money' && outcome.item).toBe(second)
   })
@@ -157,7 +171,7 @@ describe('resolveGet — 1행 stone(초인의 돌)', () => {
     const second = makeCoin('i-2')
     const room = makeRoom({ items: [makeStone(), makeCoin('i-1'), second] })
 
-    const outcome = resolveGet(baseInput(room, { ordinal: 2 }))
+    const outcome = resolveGet(baseInput(room, { selector: byName('동전', 2) }))
 
     expect(outcome.kind === 'money' && outcome.item).toBe(second)
   })
@@ -227,7 +241,9 @@ describe('resolveGet — 4행 not-found', () => {
   it('서수가 매치 수를 넘으면 not-found', () => {
     const room = makeRoom({ items: [makeCoin('i-coin')] })
 
-    expect(resolveGet(baseInput(room, { ordinal: 2 }))).toEqual({ kind: 'not-found' })
+    expect(resolveGet(baseInput(room, { selector: byName('동전', 2) }))).toEqual({
+      kind: 'not-found',
+    })
   })
 
   it('PDINVI 관찰자가 투명 금화를 고르면 not-found(command2.c:762)', () => {
@@ -260,7 +276,9 @@ describe('resolveGet — OINVIS × 관찰자 PDINVI', () => {
   it('PDINVI 관찰자의 동전 1 → 투명 동전이 선택돼 not-found', () => {
     const { room } = invisAndVisibleRoom()
 
-    expect(resolveGet(baseInput(room, { observerFlags: flagsHex(PDINVI), ordinal: 1 }))).toEqual({
+    expect(
+      resolveGet(baseInput(room, { observerFlags: flagsHex(PDINVI), selector: byName('동전', 1) })),
+    ).toEqual({
       kind: 'not-found',
     })
   })
@@ -268,7 +286,9 @@ describe('resolveGet — OINVIS × 관찰자 PDINVI', () => {
   it('PDINVI 관찰자의 동전 2 → 보이는 동전 money', () => {
     const { room, visible } = invisAndVisibleRoom()
 
-    const outcome = resolveGet(baseInput(room, { observerFlags: flagsHex(PDINVI), ordinal: 2 }))
+    const outcome = resolveGet(
+      baseInput(room, { observerFlags: flagsHex(PDINVI), selector: byName('동전', 2) }),
+    )
 
     expect(outcome.kind === 'money' && outcome.item).toBe(visible)
   })
@@ -407,5 +427,97 @@ describe('resolveGet — 게이트 순서(조건 중첩)', () => {
     }
 
     expect(resolveGet(baseInput(room, { carrier: full }))).toEqual({ kind: 'money', item: coin })
+  })
+})
+
+/**
+ * 개체 id 지목(`selector.kind === 'instance'`) — 버튼이 방 바닥 아이템을 정확히 지목하는 경로.
+ *
+ * 1~3행(돌·경비·실명)은 방·관찰자 게이트라 대상 해석보다 먼저다 — id 경로도 같다. 따라서 경비·실명
+ * 상태에서는 **없는(오래된) id**도 not-found가 아니라 guarded·blind로 거부된다. 돌 판정은 사용자가 친
+ * 서수가 없으므로 서수 1 기준이다. 해석된 아이템에는 4행 이후 판정이 이름 경로와 똑같이 적용된다.
+ */
+describe('resolveGet — instanceId 지목', () => {
+  it('id로 해석한 금화는 room.items의 같은 참조를 money로 돌려준다', () => {
+    const first = makeCoin('i-1')
+    const second = makeCoin('i-2')
+    const room = makeRoom({ items: [first, second] })
+
+    const outcome = resolveGet(baseInput(room, { selector: byId('i-2') }))
+
+    expect(outcome).toEqual({ kind: 'money', item: second })
+    expect(outcome.kind === 'money' && outcome.item).toBe(second)
+  })
+
+  it('없는 id는 not-found', () => {
+    const room = makeRoom({ items: [makeCoin('i-coin')] })
+
+    expect(resolveGet(baseInput(room, { selector: byId('i-gone') }))).toEqual({
+      kind: 'not-found',
+    })
+  })
+
+  it('경비 몬스터가 있으면 없는 id도 guarded(경비가 대상 해석보다 먼저)', () => {
+    const room = makeRoom({
+      items: [makeCoin('i-coin')],
+      creatures: [makeGuard('c-guard', '문지기')],
+    })
+
+    expect(resolveGet(baseInput(room, { selector: byId('i-gone') }))).toEqual({
+      kind: 'guarded',
+      guardName: '문지기',
+    })
+  })
+
+  it('실명 관찰자는 없는 id도 blind(실명이 대상 해석보다 먼저)', () => {
+    const room = makeRoom({ items: [makeCoin('i-coin')] })
+
+    expect(
+      resolveGet(baseInput(room, { selector: byId('i-gone'), observerFlags: flagsHex(PBLIND) })),
+    ).toEqual({ kind: 'blind' })
+  })
+
+  it('돌 판정은 서수 1 기준 — 첫 번째 초인의 돌이 value 1001이면 stone', () => {
+    const room = makeRoom({ items: [makeStone(), makeCoin('i-coin')] })
+
+    expect(resolveGet(baseInput(room, { selector: byId('i-coin') }))).toEqual({ kind: 'stone' })
+  })
+
+  it('돌 판정은 서수 1 기준 — 첫 번째 돌이 1001이 아니면 두 번째 돌이 1001이어도 통과한다', () => {
+    const coin = makeCoin('i-coin')
+    const second: ItemInstance = { ...makeStone(), instanceId: 'i-stone-2' }
+    const room = makeRoom({ items: [makeStone(1000), second, coin] })
+
+    expect(resolveGet(baseInput(room, { selector: byId('i-coin') }))).toEqual({
+      kind: 'money',
+      item: coin,
+    })
+  })
+
+  it('PDINVI 관찰자가 id로 투명 금화를 지목하면 not-found', () => {
+    const room = makeRoom({ items: [makeCoin('i-invis', { flags: flagsHex(OINVIS) })] })
+
+    expect(
+      resolveGet(baseInput(room, { selector: byId('i-invis'), observerFlags: flagsHex(PDINVI) })),
+    ).toEqual({ kind: 'not-found' })
+  })
+
+  it.each([
+    ['ONOTAK', ONOTAK],
+    ['OSCENE', OSCENE],
+  ])('id로 지목한 %s 금화는 not-takeable', (_label, bit) => {
+    const room = makeRoom({ items: [makeCoin('i-coin', { flags: flagsHex(bit) })] })
+
+    expect(resolveGet(baseInput(room, { selector: byId('i-coin') }))).toEqual({
+      kind: 'not-takeable',
+    })
+  })
+
+  it('id로 지목한 금화도 금액 범위를 넘으면 overflow', () => {
+    const room = makeRoom({ items: [makeCoin('i-coin', { value: 11 })] })
+
+    expect(
+      resolveGet(baseInput(room, { selector: byId('i-coin'), gold: Number.MAX_SAFE_INTEGER - 10 })),
+    ).toEqual({ kind: 'overflow' })
   })
 })

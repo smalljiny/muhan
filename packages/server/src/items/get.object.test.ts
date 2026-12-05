@@ -53,7 +53,7 @@ function inputFor(item: ItemInstance, carrier: CarrierState, query = '단검'): 
   const room: RoomNode = makeRoom({ items: [item] })
   return {
     room,
-    query,
+    selector: { kind: 'name', query },
     observerFlags: NO_FLAGS,
     observerClass: 0,
     gold: 0,
@@ -292,5 +292,49 @@ describe('resolveGet — 실제 carryState로 만든 소지 인벤 경계', () =
 
     expect(carrier.weightCarried).toBe(25)
     expect(resolveGet(inputFor(thing, carrier))).toEqual({ kind: 'too-heavy' })
+  })
+})
+
+/** 개체 id 지목 — 해석된 일반 아이템에 7~10행이 이름 경로와 똑같이 적용된다. */
+describe('resolveGet — instanceId 지목(일반 아이템)', () => {
+  function byIdInput(item: ItemInstance, carrier: CarrierState): GetInput {
+    return {
+      ...inputFor(item, carrier),
+      selector: { kind: 'instance', instanceId: item.instanceId },
+    }
+  }
+
+  it('id로 지목한 일반 아이템은 room.items의 같은 참조를 object로 돌려준다', () => {
+    const thing = makeThing()
+    const input = byIdInput(thing, EMPTY_CARRIER)
+
+    const outcome = resolveGet(input)
+
+    expect(outcome).toEqual({ kind: 'object', item: thing })
+    expect(outcome.kind === 'object' && outcome.item).toBe(input.room.items[0])
+  })
+
+  it('id로 지목한 아이템이 상한 + 1이면 too-heavy', () => {
+    const thing = makeThing({ weight: 10 })
+
+    expect(resolveGet(byIdInput(thing, carrierWith(LIMIT - 9)))).toEqual({ kind: 'too-heavy' })
+  })
+
+  it('id로 지목한 questnum 1 아이템은 not-yet', () => {
+    expect(resolveGet(byIdInput(makeThing({ questnum: 1 }), EMPTY_CARRIER))).toEqual({
+      kind: 'not-yet',
+    })
+  })
+
+  it('id로 지목한 type 15 아이템은 not-yet', () => {
+    expect(resolveGet(byIdInput(makeThing({ type: 15 }), EMPTY_CARRIER))).toEqual({
+      kind: 'not-yet',
+    })
+  })
+
+  it('id로 지목한 ONOTAK 아이템은 not-takeable', () => {
+    const thing = makeThing({ flags: flagsHex(ONOTAK) })
+
+    expect(resolveGet(byIdInput(thing, EMPTY_CARRIER))).toEqual({ kind: 'not-takeable' })
   })
 })

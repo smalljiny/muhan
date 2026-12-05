@@ -663,6 +663,59 @@ describe('clientCommandSchema (client→server 봉투)', () => {
         clientCommandSchema.safeParse({ type: 'item:get', target: '돈', extra: true }).success,
       ).toBe(false)
     })
+
+    // instanceId 지목 — 버튼이 방 바닥 아이템을 정확히 지목하는 경로(combat:attack과 같은 매트릭스).
+    it('instanceId만 있으면 통과한다', () => {
+      const parsed = clientCommandSchema.safeParse({ type: 'item:get', instanceId: '1:i0' })
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'item:get') {
+        expect(parsed.data.instanceId).toBe('1:i0')
+        expect(parsed.data.target).toBeUndefined()
+      }
+    })
+
+    it('target·instanceId가 둘 다 없으면 거부한다', () => {
+      expect(clientCommandSchema.safeParse({ type: 'item:get', id: 'g1' }).success).toBe(false)
+    })
+
+    it('target·instanceId가 둘 다 있으면 거부한다', () => {
+      expect(
+        clientCommandSchema.safeParse({ type: 'item:get', target: '돈', instanceId: '1:i0' })
+          .success,
+      ).toBe(false)
+    })
+
+    it('instanceId와 ordinal을 함께 보내면 거부한다 (ordinal은 target이 있을 때만)', () => {
+      expect(
+        clientCommandSchema.safeParse({ type: 'item:get', instanceId: '1:i0', ordinal: 1 }).success,
+      ).toBe(false)
+    })
+
+    it('instanceId가 빈 문자열이면 거부한다', () => {
+      expect(clientCommandSchema.safeParse({ type: 'item:get', instanceId: '' }).success).toBe(
+        false,
+      )
+    })
+
+    it(`instanceId 길이 상한(${COMMAND_ID_MAX})은 통과하고 넘으면 거부한다`, () => {
+      expect(
+        clientCommandSchema.safeParse({ type: 'item:get', instanceId: 'x'.repeat(COMMAND_ID_MAX) })
+          .success,
+      ).toBe(true)
+      expect(
+        clientCommandSchema.safeParse({
+          type: 'item:get',
+          instanceId: 'x'.repeat(COMMAND_ID_MAX + 1),
+        }).success,
+      ).toBe(false)
+    })
+
+    it('instanceId 지목에서도 알 수 없는 키를 거부한다 (strict)', () => {
+      expect(
+        clientCommandSchema.safeParse({ type: 'item:get', instanceId: '1:i0', extra: true })
+          .success,
+      ).toBe(false)
+    })
   })
 
   describe('inventory:list', () => {

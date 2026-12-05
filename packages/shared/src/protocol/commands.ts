@@ -18,7 +18,7 @@ const CHAT_EMOTE_MAX = 64
 
 /**
  * 방 대상 지목 규칙 — 이름(`target`, 선택 `ordinal`)과 개체 id(`instanceId`) 중 **정확히 하나**를 싣는다.
- * ordinal은 같은 이름 대상의 서수라 target이 있을 때만 뜻이 있다. combat:attack이 쓰고, 같은 지목 형태를
+ * ordinal은 같은 이름 대상의 서수라 target이 있을 때만 뜻이 있다. combat:attack·item:get이 쓰고, 같은 지목 형태를
  * 가진 명령이 공유하도록 모듈 로컬 술어로 둔다(복제 금지).
  */
 type RoomTargetFields = { target?: string; ordinal?: number; instanceId?: string }
@@ -142,12 +142,23 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   // id는 상관 키(선택) — 성공 통지 item:gotGold는 상태 이벤트라 상관 키를 싣지 않고, 거부 시
   // error 이벤트가 이 id를 correlationId로 반향한다(combat:attack 선례).
   //
-  // progress:study와 같은 "대상 + 서수" 패턴이라 같은 building block을 spread한다.
-  z.strictObject({
-    type: z.literal('item:get'),
-    ...targetOrdinalPayloadSchema.shape,
-    id: z.string().optional(),
-  }),
+  // 지목은 combat:attack과 같다 — 이름(target·ordinal)과 개체 id(instanceId) 중 정확히 하나. 필드 단위로
+  // 가져와 형태·상한의 단일 출처를 지키고, refine 술어는 combat:attack과 공유한다(복제 금지).
+  z
+    .strictObject({
+      type: z.literal('item:get'),
+      target: targetOrdinalPayloadSchema.shape.target.optional(),
+      ordinal: targetOrdinalPayloadSchema.shape.ordinal,
+      instanceId: commandIdSchema.optional(),
+      id: z.string().optional(),
+    })
+    .refine(hasExactlyOneRoomTarget, {
+      message: 'target·instanceId 중 정확히 하나가 필요하다',
+    })
+    .refine(hasOrdinalOnlyWithTarget, {
+      path: ['ordinal'],
+      message: 'ordinal은 target이 있을 때만 허용한다',
+    }),
   // 소지품 조회 명령 — 인자가 없다(progress:train 선례). 실명(PBLIND) 거부와 투영은 전부 서버가 담당하고,
   // 응답은 inventory:snapshot{reason:'list'} 상태 이벤트다. id는 상관 키(선택) — 거부 시 error 이벤트가
   // 이 id를 correlationId로 반향한다.
