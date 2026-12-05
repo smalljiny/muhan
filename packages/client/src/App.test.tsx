@@ -22,11 +22,7 @@ function makeFakeSocket(): SocketLike {
 
 // 단일 ServerEvent를 소켓 onmessage로 발생시킨다. WsClient는 수신 프레임을 문자열로 기대한다.
 function emit(socket: SocketLike, event: unknown): void {
-  act(() =>
-    socket.onmessage?.(
-      new MessageEvent('message', { data: JSON.stringify(event) }),
-    ),
-  )
+  act(() => socket.onmessage?.(new MessageEvent('message', { data: JSON.stringify(event) })))
 }
 
 const CHARACTER = { characterId: 'c1', name: '용사', class: 1, race: 1, level: 5 }
@@ -388,6 +384,93 @@ describe('App', () => {
     expect(screen.getByRole('list', { name: '이벤트 로그' })).toBeInTheDocument()
     expect(screen.getByLabelText('명령')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '보내기' })).toBeInTheDocument()
+  })
+
+  // 방 패널 행 조작 — 공격·주워 버튼이 instanceId 프레임을 보내고, 결과·거부가 기존 로그·배너 경로로 보인다.
+  describe('attack and pickup buttons', () => {
+    const BATTLE_ROOM = makeRoom({
+      roomId: 64,
+      creatures: [
+        { instanceId: '64:c0', name: '들쥐', level: 2 },
+        { instanceId: '64:c1', name: '들쥐', level: 2 },
+      ],
+      items: [{ instanceId: '64:i0', name: '37냥' }],
+    })
+
+    function renderInBattleRoom() {
+      const user = userEvent.setup()
+      const send = vi.fn<(data: string) => void>()
+      const socket: SocketLike = { ...makeFakeSocket(), send }
+      render(<App socketFactory={() => socket} />)
+      driveToEntered(socket)
+      emit(socket, roomEvent(BATTLE_ROOM))
+      return { user, send, socket }
+    }
+
+    function parsedFrame(send: Mock<(data: string) => void>, type: string): unknown {
+      return JSON.parse(sentFrame(send, type))
+    }
+
+    it('sends combat:attack with the clicked creature row instanceId', async () => {
+      const { user, send } = renderInBattleRoom()
+
+      // 두 번째 같은 이름 몬스터를 눌러 creatures[0] 하드코딩 연결을 배제한다.
+      const second = within(screen.getByLabelText('몬스터')).getAllByRole('listitem')[1]
+      if (second === undefined) throw new Error('두 번째 몬스터 행이 없다')
+      await user.click(within(second).getByRole('button', { name: '공격' }))
+
+      expect(parsedFrame(send, 'combat:attack')).toEqual({
+        type: 'combat:attack',
+        instanceId: '64:c1',
+      })
+    })
+
+    it('sends item:get with the clicked item row instanceId', async () => {
+      const { user, send } = renderInBattleRoom()
+
+      await user.click(screen.getByRole('button', { name: '주워' }))
+
+      expect(parsedFrame(send, 'item:get')).toEqual({ type: 'item:get', instanceId: '64:i0' })
+    })
+
+    it('shows the pickup sentence in the event log on item:gotGold', () => {
+      const { socket } = renderInBattleRoom()
+
+      emit(socket, { type: 'item:gotGold', name: '37냥', amount: 37, gold: 537 })
+
+      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+      expect(
+        log.getByText('당신은 37냥을(를) 줍습니다. 당신은 이제 537냥을 갖고 있습니다.'),
+      ).toBeInTheDocument()
+    })
+
+    it('shows the error banner when the server rejects the command with rule_rejected', async () => {
+      const { user, send, socket } = renderInBattleRoom()
+
+      const firstAttack = screen.getAllByRole('button', { name: '공격' })[0]
+      if (firstAttack === undefined) throw new Error('공격 버튼이 없다')
+      await user.click(firstAttack)
+      expect(parsedFrame(send, 'combat:attack')).toEqual({
+        type: 'combat:attack',
+        instanceId: '64:c0',
+      })
+      emit(socket, { type: 'error', code: 'rule_rejected', message: '그런 것은 없습니다.' })
+
+      expect(screen.getByRole('alert')).toHaveTextContent('그런 것은 없습니다.')
+    })
+
+    it('disables attack and pickup buttons when the status is not ready', () => {
+      const { socket } = renderInBattleRoom()
+      const buttons = () => [
+        ...screen.getAllByRole('button', { name: '공격' }),
+        screen.getByRole('button', { name: '주워' }),
+      ]
+      for (const button of buttons()) expect(button).toBeEnabled()
+
+      act(() => socket.onclose?.(new CloseEvent('close')))
+
+      for (const button of buttons()) expect(button).toBeDisabled()
+    })
   })
 
   // 미연결 차단 — status !== 'ready'이면 출구·보내기가 비활성이고, ready 재도달 시 다시 열린다(스펙 §3.5).

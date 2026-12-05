@@ -31,10 +31,7 @@ export function App({ socketFactory }: AppProps = {}) {
   }
   const client = clientRef.current
 
-  const subscribe = useCallback(
-    (listener: () => void) => client.subscribe(listener),
-    [client],
-  )
+  const subscribe = useCallback((listener: () => void) => client.subscribe(listener), [client])
   const getSnapshot = useCallback(() => client.getSnapshot(), [client])
   const snapshot = useSyncExternalStore(subscribe, getSnapshot)
 
@@ -51,6 +48,9 @@ export function App({ socketFactory }: AppProps = {}) {
     [client],
   )
   const move = useCallback((direction: string) => client.move(direction), [client])
+  // 행 조작 송신 — 반환 boolean(송신 실패)은 버린다. 실패는 WsClient가 스냅샷 errors에 이미 기록한다.
+  const attack = useCallback((instanceId: string) => client.attack(instanceId), [client])
+  const getItem = useCallback((instanceId: string) => client.getItem(instanceId), [client])
   const dismissError = useCallback(() => client.dismissError(), [client])
 
   const { phase, characterList, activePrompt, lastError } = snapshot.session
@@ -62,9 +62,7 @@ export function App({ socketFactory }: AppProps = {}) {
   // promptId를 캡처한다(값 가공 없이 그대로 전달 — sentinel·confirm 하드코딩 없음).
   function renderPrompt(prompt: NonNullable<typeof activePrompt>) {
     const reply = (value: string) => client.replyPrompt(prompt.promptId, value)
-    return (
-      <SessionPrompt prompt={prompt} onSelectOption={reply} onSubmitText={reply} />
-    )
+    return <SessionPrompt prompt={prompt} onSelectOption={reply} onSubmitText={reply} />
   }
 
   function renderPhase() {
@@ -94,6 +92,8 @@ export function App({ socketFactory }: AppProps = {}) {
                 room={snapshot.room}
                 selfCharacterId={snapshot.session.characterId}
                 onMove={move}
+                onAttack={attack}
+                onGetItem={getItem}
                 disabled={controlsDisabled}
               />
             )}
