@@ -14,13 +14,13 @@ import { SessionErrorBanner } from './components/SessionErrorBanner'
 import { SessionPrompt } from './components/SessionPrompt'
 import { WsClient, type CastTarget, type RoomState, type SocketFactory } from './transport/wsClient'
 
-// 게임 소켓 URL을 현재 페이지 origin에서 파생한다(하드코딩 host 금지). same-origin이라야 dev 로그인이
-// 심은 `__session` 쿠키가 upgrade에 첨부된다 — dev는 Vite(5173)가 `/game`을 API 서버로 프록시하고,
-// prod는 서빙 호스트가 직접 처리한다. WS URL의 origin이 쿠키 첨부 기준이므로 별도 host를 두면 401난다.
 // 방이 아직 없을 때(room === null) CastForm에 넘길 빈 목록 — 렌더마다 새 배열을 만들지 않게 모듈 상수로 둔다.
 const NO_CREATURES: RoomState['creatures'] = []
 const NO_OCCUPANTS: RoomState['occupants'] = []
 
+// 게임 소켓 URL을 현재 페이지 origin에서 파생한다(하드코딩 host 금지). same-origin이라야 dev 로그인이
+// 심은 `__session` 쿠키가 upgrade에 첨부된다 — dev는 Vite(5173)가 `/game`을 API 서버로 프록시하고,
+// prod는 서빙 호스트가 직접 처리한다. WS URL의 origin이 쿠키 첨부 기준이므로 별도 host를 두면 401난다.
 function gameSocketUrl(): string {
   const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws'
   return `${scheme}://${window.location.host}/game`
@@ -121,7 +121,6 @@ export function App({ socketFactory }: AppProps = {}) {
               onListInventory={listInventory}
               disabled={controlsDisabled}
             />
-            {/* 행동 막대와 이벤트 로그 사이 — 내 발화도 서버의 chat:said로 돌아와 바로 아래 로그에 보인다. */}
             {/* 행동 막대와 말 입력란 사이 — 결과(magic:cast)는 이벤트 로그에, 거부는 오류 배너에 기존 경로로 보인다.
                 방이 없으면 대상은 `자신`뿐이다. 본인 제외는 RoomPanel과 같은 규약으로 CastForm이 맡는다. */}
             <CastForm
@@ -131,6 +130,7 @@ export function App({ socketFactory }: AppProps = {}) {
               onCast={cast}
               disabled={controlsDisabled}
             />
+            {/* 주문 폼과 이벤트 로그 사이 — 내 발화도 서버의 chat:said로 돌아와 바로 아래 로그에 보인다. */}
             <SayInput onSay={say} disabled={controlsDisabled} />
             <EventLog events={snapshot.events} selfCharacterId={snapshot.session.characterId} />
             <CommandInput onSubmitEcho={sendEcho} disabled={controlsDisabled} />
