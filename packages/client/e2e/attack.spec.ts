@@ -1,0 +1,107 @@
+import { expect, test, type Locator } from '@playwright/test'
+
+import { COMPOSE_TIMEOUT_MS, READY_TIMEOUT_MS, resetStack } from './stackReset'
+
+// 몬스터 공격 왕복 e2e(G4) — 시작 방(1번)에서 64번 쓰레기장까지 출구 버튼으로 걸어가 `생쥐` 행의 `공격`을 누르고,
+// 클릭 뒤 새로 기록된 combat:attacked의 targetInstanceId가 그 행의 data-instance-id와 같은지 단언한다.
+//
+// 사전 조건: 호스트에 docker CLI가 있어야 한다. 이 스펙은 compose 스택(server+mongo, mongo 익명 볼륨 포함)을
+// **매 시도 재생성**한다(`stackReset.ts`) — 생쥐는 처치되면 100틱 뒤에야 돌아오고 시드 캐릭터는 마지막 위치에
+// 저장되므로, 같은 스택을 재사용하면 출발 상태가 결정적이지 않다. dev compose 스택의 DB는 이때 초기화된다
+// (compose mongo는 원래 익명 볼륨이라 `down`마다 사라지는 데이터다).
+// 초기화는 test.beforeAll에 둔다 — Playwright는 실패한 테스트를 재시도할 때 워커를 새로 띄워 beforeAll을 다시
+// 실행하므로 최초·반복·재시도 모두 같은 출발 상태에서 돈다.
+//
+// 경로 통과 가능성(닫힌 문·시간 게이트)과 대상 몬스터 게이트 비트는 서버 단위 테스트
+// `packages/server/src/world/e2eAttackRoute.test.ts`가 같은 월드 데이터로 먼저 고정한다. ROUTE는 그 파일과 같다.
+//
+// 단언은 web-first assertion(자동 재시도)으로 대기한다 — 고정 sleep 금지. combat:round는 타이머 의존이라 쓰지 않는다.
+
+const HANDSHAKE_TIMEOUT = 15_000
+const STEP_TIMEOUT = 10_000
+/** 스택 초기화 훅 상한 — 두 대기 예산의 합에 여유를 더해, 예산 초과 시 stackReset의 오류 문구가 먼저 보이게 한다. */
+const STACK_RESET_TIMEOUT = COMPOSE_TIMEOUT_MS + READY_TIMEOUT_MS + 30_000
+
+const START_ROOM_ID = '1'
+const TARGET_ROOM_ID = '64'
+const TARGET_CREATURE_NAME = '생쥐'
+/** 1번 방 → 64번 방 출구 순서. 서버 가드 테스트(e2eAttackRoute.test.ts)의 ROUTE와 같다. */
+const ROUTE = ['밑', '나가는길', '북', '동', '동', '동'] as const
+
+test.beforeAll(async () => {
+  test.setTimeout(STACK_RESET_TIMEOUT)
+  await resetStack()
+})
+
+test.beforeEach(async ({ page }) => {
+  // 쿠키를 먼저 심고 앱을 로드해야 WS upgrade가 인증된다(transport.spec.ts와 같은 순서).
+  const response = await page.goto('/dev/login')
+  expect(response?.ok()).toBe(true)
+})
+
+/** 이벤트 로그에서 type이 combat:attacked인 행 — 행 첫 span이 이벤트 type이다(EventLog). */
+function attackedRows(eventLog: Locator): Locator {
+  return eventLog
+    .getByRole('listitem')
+    .filter({ has: eventLog.page().locator('span', { hasText: /^combat:attacked$/ }) })
+}
+
+test('몬스터 공격 왕복: 64번 방 생쥐 행의 공격이 그 instanceId로 지목된다', async ({ page }) => {
+  const connectionStatus = page.locator('[aria-label="연결 상태"]')
+  const roomPanel = page.locator('section[aria-label="방"]')
+  const eventLog = page.getByRole('list', { name: '이벤트 로그' })
+
+  await test.step('접속 → 캐릭터 선택 → ready', async () => {
+    await page.goto('/')
+    const selectButton = page.getByRole('button', { name: '선택' })
+    await expect(selectButton).toBeVisible({ timeout: HANDSHAKE_TIMEOUT })
+    await selectButton.click()
+    await expect(connectionStatus).toHaveText('ready', { timeout: HANDSHAKE_TIMEOUT })
+  })
+
+  await test.step('출발 상태 확인 — 시작 방이 1번이다', async () => {
+    // 1번이 아니면 스택 초기화가 시드 위치를 되돌리지 못한 것이다 — 이동 실패와 구분되게 여기서 끊는다.
+    await expect(roomPanel, '출발 상태 오류: 시작 방이 1번이 아니다').toHaveAttribute(
+      'data-room-id',
+      START_ROOM_ID,
+      { timeout: HANDSHAKE_TIMEOUT },
+    )
+  })
+
+  await test.step('출구 버튼으로 64번 방까지 이동', async () => {
+    const exits = roomPanel.getByRole('list', { name: '출구' })
+    for (const exitName of ROUTE) {
+      const before = await roomPanel.getAttribute('data-room-id')
+      await exits.getByRole('button', { name: exitName, exact: true }).click()
+      await expect(roomPanel, `출구 '${exitName}' 뒤 방이 바뀌지 않았다`).not.toHaveAttribute(
+        'data-room-id',
+        before ?? '',
+        { timeout: STEP_TIMEOUT },
+      )
+    }
+    await expect(roomPanel).toHaveAttribute('data-room-id', TARGET_ROOM_ID)
+  })
+
+  await test.step('생쥐 행 공격 → 새 combat:attacked가 그 행의 instanceId를 지목', async () => {
+    const mouseRow = roomPanel
+      .getByRole('list', { name: '몬스터' })
+      .getByRole('listitem')
+      .filter({ hasText: TARGET_CREATURE_NAME })
+      .first()
+    const instanceId = await mouseRow.getAttribute('data-instance-id')
+    expect(instanceId, '생쥐 행에 data-instance-id가 없다').toBeTruthy()
+
+    const rows = attackedRows(eventLog)
+    const before = await rows.count()
+    // 새 스택에서 출발하므로 클릭 전 공격 기록은 없다 — 이 가정이 깨지면 nth(before) 인덱스도 믿을 수 없다.
+    expect(before, '출발 상태 오류: 클릭 전에 combat:attacked가 있다').toBe(0)
+    await mouseRow.getByRole('button', { name: '공격' }).click()
+
+    // 클릭이 만든 첫 combat:attacked는 클릭 전 마지막 행 다음(nth(before))이다. 이후 행이 더 붙어도 무관하다.
+    // 이 단언은 describeEvent가 combat:attacked를 원시 JSON으로 표시하는 현재 동작에 기대 targetInstanceId를
+    // 행 텍스트에서 읽는다. #61(전투 로그 한 줄 요약)이 표시를 바꾸면 이 단언도 함께 바꿔야 한다 — 그때 EventLog
+    // 행에 검증용 data-* 속성(예: 대상 instanceId)을 두고 그 속성으로 단언하도록 옮긴다.
+    await expect.poll(() => rows.count(), { timeout: STEP_TIMEOUT }).toBeGreaterThan(before)
+    await expect(rows.nth(before)).toContainText(`"targetInstanceId":"${instanceId ?? ''}"`)
+  })
+})

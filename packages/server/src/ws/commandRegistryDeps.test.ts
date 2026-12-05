@@ -1,0 +1,54 @@
+import { describe, it, expect } from 'vitest'
+import { buildGameCommandDeps, type CommandDepsWiring } from './commandRegistryDeps.js'
+
+/**
+ * 명령 레지스트리 deps 조립 — 채팅 화자 이름 출처는 진입 seam과 같은 우선순위(explicit liveWorld >
+ * 묶음 파생 binding)로 정한 라이브 월드에서 가져오고, 규칙 명령 deps는 묶음에서만 가져온다.
+ */
+
+const resolveFromWiring = (_id: string): string | undefined => '묶음이름'
+const resolveFromExplicit = (_id: string): string | undefined => '명시이름'
+
+// 핸들러 deps는 조립 함수가 참조만 옮기므로 식별 가능한 표지 객체로 충분하다.
+const wiring = {
+  liveWorldBinding: { resolveCharacterName: resolveFromWiring },
+  moveDeps: { tag: 'move' },
+  trainDeps: { tag: 'train' },
+  studyDeps: { tag: 'study' },
+  attackDeps: { tag: 'attack' },
+  castDeps: { tag: 'cast' },
+  getDeps: { tag: 'get' },
+  inventoryDeps: { tag: 'inventory' },
+} as unknown as CommandDepsWiring
+
+describe('buildGameCommandDeps', () => {
+  it('묶음도 라이브 월드도 없으면 undefined다(규칙 명령 미등록, 채팅 미전달)', () => {
+    expect(buildGameCommandDeps(undefined, undefined)).toBeUndefined()
+  })
+
+  it('묶음이 있으면 규칙 명령 deps를 그대로 싣고 채팅 이름 출처는 주어진 라이브 월드다', () => {
+    const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
+
+    expect(deps?.chat?.resolveSpeakerName).toBe(resolveFromWiring)
+    expect(deps?.move).toBe(wiring.moveDeps)
+    expect(deps?.train).toBe(wiring.trainDeps)
+    expect(deps?.study).toBe(wiring.studyDeps)
+    expect(deps?.attack).toBe(wiring.attackDeps)
+    expect(deps?.cast).toBe(wiring.castDeps)
+    expect(deps?.get).toBe(wiring.getDeps)
+    expect(deps?.inventory).toBe(wiring.inventoryDeps)
+  })
+
+  it('명시 라이브 월드만 있으면(묶음 없음) 채팅 이름 출처만 싣고 규칙 명령은 미등록이다', () => {
+    const deps = buildGameCommandDeps(undefined, { resolveCharacterName: resolveFromExplicit })
+
+    expect(deps).toEqual({ chat: { resolveSpeakerName: resolveFromExplicit } })
+  })
+
+  it('명시 라이브 월드가 묶음 파생 binding과 다르면 채팅 이름 출처는 명시 쪽이다', () => {
+    const deps = buildGameCommandDeps(wiring, { resolveCharacterName: resolveFromExplicit })
+
+    expect(deps?.chat?.resolveSpeakerName).toBe(resolveFromExplicit)
+    expect(deps?.move).toBe(wiring.moveDeps)
+  })
+})

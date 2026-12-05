@@ -50,6 +50,10 @@ const ACCOUNT_A = 'e2e-account-a'
 const ACCOUNT_B = 'e2e-account-b'
 const CHAR_A = 'e2e-char-a'
 const CHAR_B = 'e2e-char-b'
+// A·B의 표시 이름 — 캐릭터 문서와 세션 시드가 공유한다. 라이브 월드 이름 리졸버는 하이드레이트된 문서의
+// name을 읽으므로 chat:said.speakerName이 이 값이어야 한다.
+const NAME_A = '무한전사'
+const NAME_B = '무한도적'
 // 연마 시나리오 전용 3번째 세션. 기존 이동·채팅 시나리오는 A·B만 관측하므로(occupants·updates.get(A/B))
 // 이 시드는 그 케이스들에 inert하다 — 훈련방 플래그를 시작 방에 얹어 이동 게이트를 흔들지 않기 위해
 // 별도 방·별도 캐릭터로 분리한다.
@@ -198,8 +202,9 @@ function buildHarness(): LiveWorldHarness {
   ])
 
   const characterRepo = makeCharacterRepo([
-    makeCharacter(CHAR_A, ACCOUNT_A, ROOM_START),
-    makeCharacter(CHAR_B, ACCOUNT_B, ROOM_START),
+    // A·B는 서로 다른 표시 이름을 갖는다 — chat:said.speakerName이 상대를 구분해 실리는지 단언하기 위함이다.
+    { ...makeCharacter(CHAR_A, ACCOUNT_A, ROOM_START), name: NAME_A },
+    { ...makeCharacter(CHAR_B, ACCOUNT_B, ROOM_START), name: NAME_B },
     // char C는 훈련방에 상주하며 정확히 1레벨분 exp·gold를 갖는다(연마 시나리오 전용).
     {
       ...makeCharacter(CHAR_C, ACCOUNT_C, ROOM_TRAIN),
@@ -254,12 +259,8 @@ function buildHarness(): LiveWorldHarness {
   const sessionAuth = new InMemorySessionAuthAdapter({
     cookieToAccount: { [COOKIE_A]: ACCOUNT_A, [COOKIE_B]: ACCOUNT_B, [COOKIE_C]: ACCOUNT_C },
     characters: {
-      [ACCOUNT_A]: [
-        { characterId: CHAR_A, name: '무한전사', class: CHAR_CLASS, race: 1, level: 7 },
-      ],
-      [ACCOUNT_B]: [
-        { characterId: CHAR_B, name: '무한도적', class: CHAR_CLASS, race: 1, level: 7 },
-      ],
+      [ACCOUNT_A]: [{ characterId: CHAR_A, name: NAME_A, class: CHAR_CLASS, race: 1, level: 7 }],
+      [ACCOUNT_B]: [{ characterId: CHAR_B, name: NAME_B, class: CHAR_CLASS, race: 1, level: 7 }],
       [ACCOUNT_C]: [
         { characterId: CHAR_C, name: '무한수련생', class: CHAR_CLASS, race: 1, level: 7 },
       ],
@@ -398,6 +399,7 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
       type: 'chat:said',
       channel: 'say',
       speakerCharacterId: CHAR_A,
+      speakerName: NAME_A,
       text: '안녕',
     })
     const bHeardA = await b.reader.next()
@@ -405,6 +407,7 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
       type: 'chat:said',
       channel: 'say',
       speakerCharacterId: CHAR_A,
+      speakerName: NAME_A,
       text: '안녕',
     })
 
@@ -426,6 +429,7 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
     expect(aHeardOwn2).toMatchObject({
       type: 'chat:said',
       speakerCharacterId: CHAR_A,
+      speakerName: NAME_A,
       text: '멀리서',
     })
 
@@ -441,6 +445,7 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
     expect(bNextChat).toMatchObject({
       type: 'chat:said',
       speakerCharacterId: CHAR_B,
+      speakerName: NAME_B,
       text: '여기있음',
     })
 
@@ -455,6 +460,37 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
     // markDirty에서만 온다(종료 lifecycle 경로가 실제 실행됐음 증명, constraint #2).
     expect(h.characterRepo.updates.get(CHAR_A)).toMatchObject({ currentRoom: ROOM_DEST })
     expect(h.characterRepo.updates.get(CHAR_B)).toMatchObject({ currentRoom: ROOM_START })
+  })
+
+  it('같은 방 두 세션이 서로 say를 보내면 양쪽이 상대 speakerName이 실린 chat:said를 받는다', async () => {
+    const h = buildHarness()
+    const url = await startTracked(h.app)
+
+    const clientA = trackedClient(url, COOKIE_A)
+    const a = await enterWorld(clientA, CHAR_A)
+    const clientB = trackedClient(url, COOKIE_B)
+    const b = await enterWorld(clientB, CHAR_B)
+    await waitFor(() => h.roomStart.occupants.has(CHAR_A) && h.roomStart.occupants.has(CHAR_B))
+
+    // A가 먼저 말한다 — B는 A의 이름이 실린 chat:said를 받는다(A의 presence 프레임 등은 nextChatSaid가 건너뛴다).
+    clientA.send(JSON.stringify({ type: 'chat:message', channel: 'say', text: '안녕', id: 'a1' }))
+    expect(await nextChatSaid(b.reader)).toEqual({
+      type: 'chat:said',
+      channel: 'say',
+      speakerCharacterId: CHAR_A,
+      speakerName: NAME_A,
+      text: '안녕',
+    })
+    // A 자신의 에코를 소비한 뒤 B가 답한다 — A는 B의 이름이 실린 chat:said를 받는다.
+    expect(await nextChatSaid(a.reader)).toMatchObject({ speakerCharacterId: CHAR_A })
+    clientB.send(JSON.stringify({ type: 'chat:message', channel: 'say', text: '반가워', id: 'b1' }))
+    expect(await nextChatSaid(a.reader)).toEqual({
+      type: 'chat:said',
+      channel: 'say',
+      speakerCharacterId: CHAR_B,
+      speakerName: NAME_B,
+      text: '반가워',
+    })
   })
 
   it('훈련방에서 progress:train으로 레벨업하고 상승한 level·차감된 gold가 전체 문서로 저장된다', async () => {

@@ -1,6 +1,8 @@
 import type { ClientCommand } from 'shared'
 import type { CommandHandler } from '../router.js'
+import type { ActorContext } from '../actorContext.js'
 import type { ChannelDeliveryContext, ChannelPort } from '../channelPort.js'
+import type { ResolveCharacterName } from '../../world/roomTargetResolvers.js'
 
 /**
  * 자유채팅 핸들러 팩토리 — 검증된 채팅 명령을 ChannelPort로 핸드오프한다.
@@ -12,26 +14,41 @@ import type { ChannelDeliveryContext, ChannelPort } from '../channelPort.js'
  * 게이트 메타(CHANNEL_METADATA.*.gate)를 참조하지 않고 무조건 deliver한다 — E3는 채널 게이트를 선언만
  * 하고 강제하지 않는다(강제는 E4/E5/E7 어댑터의 책임).
  *
+ * 화자 이름: 전달 **전에** `resolveSpeakerName(actor.characterId)`로 발화 시점의 표시 이름을 해석해
+ * 컨텍스트의 `speakerName`에 싣는다(송신 seam이 `chat:said.speakerName`으로 옮긴다). 이름이 `undefined`나
+ * 빈 문자열이면 발화를 전달하지 않는다 — `combat:observed`의 "이름 미해석이면 생략" 선례와 같은 규칙이다.
+ * 이름 출처는 world:room·combat:observed와 같은 라이브 월드 이름 리졸버 인스턴스다(liveWorldWiring 불변식 #3).
+ *
  * 매핑:
- * - chat:message → { speaker, channel: command.channel, text: command.text }
- * - chat:emote → { speaker, channel: 'emote', text: command.emote, target: command.target? }
+ * - chat:message → { speaker, speakerName, channel: command.channel, text: command.text }
+ * - chat:emote → { speaker, speakerName, channel: 'emote', text: command.emote, target: command.target? }
  *   별칭(emote)이 주 콘텐츠라 text에 command.emote를 싣는다. 선택적 부가 command.text는 E3에서 드롭한다
  *   (별칭 해석은 E7로 보류). target은 값이 있을 때만 키를 실어 undefined 키를 금지한다(errorEvent 관례 미러).
  */
-export function createChatHandler(channelPort: ChannelPort): CommandHandler {
+export function createChatHandler(
+  channelPort: ChannelPort,
+  resolveSpeakerName: ResolveCharacterName,
+): CommandHandler {
   return (command: ClientCommand, actor): undefined => {
-    if (command.type === 'chat:message') {
-      channelPort.deliver({ speaker: actor, channel: command.channel, text: command.text })
-      return undefined
-    }
-    if (command.type === 'chat:emote') {
-      const ctx: ChannelDeliveryContext =
-        command.target !== undefined
-          ? { speaker: actor, channel: 'emote', text: command.emote, target: command.target }
-          : { speaker: actor, channel: 'emote', text: command.emote }
-      channelPort.deliver(ctx)
-      return undefined
-    }
+    const ctx = toDeliveryContext(command, actor, resolveSpeakerName)
+    if (ctx !== undefined) channelPort.deliver(ctx)
     return undefined
   }
+}
+
+/** 채팅 명령을 전달 컨텍스트로 바꾼다. chat이 아니거나 화자 이름이 미해석(`undefined`·`''`)이면 `undefined`. */
+function toDeliveryContext(
+  command: ClientCommand,
+  actor: ActorContext,
+  resolveSpeakerName: ResolveCharacterName,
+): ChannelDeliveryContext | undefined {
+  if (command.type !== 'chat:message' && command.type !== 'chat:emote') return undefined
+  const speakerName = resolveSpeakerName(actor.characterId)
+  if (speakerName === undefined || speakerName === '') return undefined
+  if (command.type === 'chat:message') {
+    return { speaker: actor, speakerName, channel: command.channel, text: command.text }
+  }
+  return command.target !== undefined
+    ? { speaker: actor, speakerName, channel: 'emote', text: command.emote, target: command.target }
+    : { speaker: actor, speakerName, channel: 'emote', text: command.emote }
 }

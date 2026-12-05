@@ -2,14 +2,21 @@
 // 경량 컴포넌트에 데이터/콜백을 주입한다. socketFactory는 테스트 주입용 seam(미주입 시 실제 WebSocket).
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 
+import { ActionBar } from './components/ActionBar'
+import { CastForm } from './components/CastForm'
 import { CharacterList } from './components/CharacterList'
 import { CommandInput } from './components/CommandInput'
 import { ConnectionStatus } from './components/ConnectionStatus'
 import { EventLog } from './components/EventLog'
 import { RoomPanel } from './components/RoomPanel'
+import { SayInput } from './components/SayInput'
 import { SessionErrorBanner } from './components/SessionErrorBanner'
 import { SessionPrompt } from './components/SessionPrompt'
-import { WsClient, type SocketFactory } from './transport/wsClient'
+import { WsClient, type CastTarget, type RoomState, type SocketFactory } from './transport/wsClient'
+
+// 방이 아직 없을 때(room === null) CastForm에 넘길 빈 목록 — 렌더마다 새 배열을 만들지 않게 모듈 상수로 둔다.
+const NO_CREATURES: RoomState['creatures'] = []
+const NO_OCCUPANTS: RoomState['occupants'] = []
 
 // 게임 소켓 URL을 현재 페이지 origin에서 파생한다(하드코딩 host 금지). same-origin이라야 dev 로그인이
 // 심은 `__session` 쿠키가 upgrade에 첨부된다 — dev는 Vite(5173)가 `/game`을 API 서버로 프록시하고,
@@ -31,10 +38,7 @@ export function App({ socketFactory }: AppProps = {}) {
   }
   const client = clientRef.current
 
-  const subscribe = useCallback(
-    (listener: () => void) => client.subscribe(listener),
-    [client],
-  )
+  const subscribe = useCallback((listener: () => void) => client.subscribe(listener), [client])
   const getSnapshot = useCallback(() => client.getSnapshot(), [client])
   const snapshot = useSyncExternalStore(subscribe, getSnapshot)
 
@@ -51,6 +55,19 @@ export function App({ socketFactory }: AppProps = {}) {
     [client],
   )
   const move = useCallback((direction: string) => client.move(direction), [client])
+  // 행 조작 송신 — 반환 boolean(송신 실패)은 버린다. 실패는 WsClient가 스냅샷 errors에 이미 기록한다.
+  const attack = useCallback((instanceId: string) => client.attack(instanceId), [client])
+  const getItem = useCallback((instanceId: string) => client.getItem(instanceId), [client])
+  // 인자 없는 명령 송신 — 반환 boolean은 위와 같은 이유로 버린다.
+  const train = useCallback(() => client.train(), [client])
+  const listInventory = useCallback(() => client.listInventory(), [client])
+  // 방 채팅 송신 — 반환 boolean을 그대로 넘긴다. SayInput이 성공 시에만 초안을 비우고 실패 문구를 보인다(D15).
+  const say = useCallback((text: string) => client.say(text), [client])
+  // 주문 시전 송신 — 반환 boolean을 그대로 넘긴다. CastForm이 실패 시 `보내지 못했습니다.`를 보인다(D15).
+  const cast = useCallback(
+    (spell: string, target: CastTarget) => client.cast(spell, target),
+    [client],
+  )
   const dismissError = useCallback(() => client.dismissError(), [client])
 
   const { phase, characterList, activePrompt, lastError } = snapshot.session
@@ -62,9 +79,7 @@ export function App({ socketFactory }: AppProps = {}) {
   // promptId를 캡처한다(값 가공 없이 그대로 전달 — sentinel·confirm 하드코딩 없음).
   function renderPrompt(prompt: NonNullable<typeof activePrompt>) {
     const reply = (value: string) => client.replyPrompt(prompt.promptId, value)
-    return (
-      <SessionPrompt prompt={prompt} onSelectOption={reply} onSubmitText={reply} />
-    )
+    return <SessionPrompt prompt={prompt} onSelectOption={reply} onSubmitText={reply} />
   }
 
   function renderPhase() {
@@ -94,9 +109,29 @@ export function App({ socketFactory }: AppProps = {}) {
                 room={snapshot.room}
                 selfCharacterId={snapshot.session.characterId}
                 onMove={move}
+                onAttack={attack}
+                onGetItem={getItem}
                 disabled={controlsDisabled}
               />
             )}
+            {/* 방 패널과 이벤트 로그 사이 — 결과(progress:trained·소지품 요약)는 바로 아래 로그에, 거부는 오류
+                배너에 기존 경로로 보인다. 방이 아직 없어도(room === null) 명령은 보낼 수 있어 무조건 렌더한다. */}
+            <ActionBar
+              onTrain={train}
+              onListInventory={listInventory}
+              disabled={controlsDisabled}
+            />
+            {/* 행동 막대와 말 입력란 사이 — 결과(magic:cast)는 이벤트 로그에, 거부는 오류 배너에 기존 경로로 보인다.
+                방이 없으면 대상은 `자신`뿐이다. 본인 제외는 RoomPanel과 같은 규약으로 CastForm이 맡는다. */}
+            <CastForm
+              creatures={snapshot.room?.creatures ?? NO_CREATURES}
+              occupants={snapshot.room?.occupants ?? NO_OCCUPANTS}
+              selfCharacterId={snapshot.session.characterId}
+              onCast={cast}
+              disabled={controlsDisabled}
+            />
+            {/* 주문 폼과 이벤트 로그 사이 — 내 발화도 서버의 chat:said로 돌아와 바로 아래 로그에 보인다. */}
+            <SayInput onSay={say} disabled={controlsDisabled} />
             <EventLog events={snapshot.events} selfCharacterId={snapshot.session.characterId} />
             <CommandInput onSubmitEcho={sendEcho} disabled={controlsDisabled} />
           </>

@@ -3,7 +3,7 @@ import { serverEventSchema, type Character } from 'shared'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { flagsHex } from '../../world/roomFixtures.testutil.js'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
-import { MUNKIL } from '../../world/hexFlags.js'
+import { MHIDDN, MINVIS, MUNKIL } from '../../world/hexFlags.js'
 import { grantBlind } from '../../combat/statusEffects.js'
 import { minRollRng } from '../../combat/dice.testutil.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
@@ -13,6 +13,7 @@ import { checkPvpGate } from '../../combat/pvp.js'
 import { initiateAttack } from '../../combat/initiateAttack.js'
 import {
   NOW,
+  attackByIdCommand,
   attackCommand,
   makeFragileCreature,
   makeToughCreature,
@@ -194,6 +195,121 @@ describe('createAttackHandler — 대상 해석', () => {
     const events = run(handler, attackCommand('고블린', { ordinal: 2 }))
 
     expect(events[0]).toMatchObject({ targetInstanceId: '1:c1' })
+  })
+})
+
+// ── id 지목 ──────────────────────────────────────────────────────────────────
+
+/**
+ * `instanceId` 지목은 대상 해석 단계만 바꾼다(D3) — 앞의 쿨다운 게이트와 뒤의 판정은 이름 경로와 같다.
+ * id는 몬스터만 찾고 플레이어 해석으로 넘어가지 않는다.
+ */
+describe('createAttackHandler — id 지목', () => {
+  /** 숨은 고블린이 먼저, 보이는 고블린이 뒤에 있는 방 — 이름 지목과 id 지목이 갈리는 배치. */
+  const hiddenThenVisible = () => [
+    makeToughCreature({ instanceId: '1:c0', flags: flagsHex(MHIDDN) }),
+    makeToughCreature({ instanceId: '1:c1' }),
+  ]
+
+  it('보이는 개체의 instanceId로 공격하면 그 개체를 친다 (숨은 동명 개체가 앞에 있어도)', () => {
+    const { handler } = setup({ creatures: hiddenThenVisible() })
+
+    const events = run(handler, attackByIdCommand('1:c1'))
+
+    expect(events[0]).toMatchObject({ type: 'combat:attacked', targetInstanceId: '1:c1' })
+  })
+
+  it('대조: 같은 방에서 이름 지목은 숨은 개체를 친다 (오라클 find_crt에 은신 게이트 없음)', () => {
+    const { handler } = setup({ creatures: hiddenThenVisible() })
+
+    const events = run(handler, attackCommand('고블린'))
+
+    expect(events[0]).toMatchObject({ type: 'combat:attacked', targetInstanceId: '1:c0' })
+  })
+
+  it('미해석 id는 미해석 거부 메시지를 내고 initiateAttack을 부르지 않는다', () => {
+    const { handler } = setup({ creatures: [makeToughCreature()] })
+
+    const events = run(handler, attackByIdCommand('1:c9', { id: 'a1' }))
+
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({
+      type: 'error',
+      code: 'rule_rejected',
+      message: '그런 것이 여기에 없습니다',
+      correlationId: 'a1',
+    })
+    expect(vi.mocked(initiateAttack)).not.toHaveBeenCalled()
+  })
+
+  it('방 점유자 characterId를 instanceId로 보내도 사람 거부가 아니라 미해석 거부다 (플레이어 해석 없음)', () => {
+    const { handler } = setup({ others: [makeCharacter({ _id: 'char-2', name: '타이' })] })
+
+    const events = run(handler, attackByIdCommand('char-2'))
+
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({
+      type: 'error',
+      code: 'rule_rejected',
+      message: '그런 것이 여기에 없습니다',
+    })
+  })
+
+  it('쿨다운 게이트가 id 해석보다 먼저다 (쿨다운 중 미해석 id → 쿨다운 문구)', () => {
+    const { handler } = setup({
+      creatures: [makeToughCreature()],
+      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5, nextCastAt: 0 },
+    })
+
+    const events = run(handler, attackByIdCommand('1:c9'))
+
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({
+      type: 'error',
+      code: 'rule_rejected',
+      message: '아직 공격할 준비가 되지 않았습니다',
+    })
+  })
+
+  it('MINVIS 몬스터 id는 관찰자 PDINVI 없이 미해석 거부다', () => {
+    const { handler } = setup({
+      creatures: [makeToughCreature({ instanceId: '1:c0', flags: flagsHex(MINVIS) })],
+    })
+
+    const events = run(handler, attackByIdCommand('1:c0'))
+
+    expect(events[0]).toMatchObject({
+      type: 'error',
+      code: 'rule_rejected',
+      message: '그런 것이 여기에 없습니다',
+    })
+    expect(vi.mocked(initiateAttack)).not.toHaveBeenCalled()
+  })
+
+  it('id 지목도 무적 게이트를 그대로 탄다 (뒤 판정은 이름 경로와 같다)', () => {
+    const { handler } = setup({
+      creatures: [makeToughCreature({ instanceId: '1:c0', flags: flagsHex(MUNKIL) })],
+    })
+
+    const events = run(handler, attackByIdCommand('1:c0'))
+
+    expect(events[0]).toMatchObject({ type: 'error', code: 'rule_rejected' })
+    expect(vi.mocked(initiateAttack)).toHaveBeenCalledTimes(1)
+  })
+
+  it('지목 필드가 모두 없는 명령은 bad_payload로 끊는다 (스키마가 막는 방어선)', () => {
+    const { handler } = setup({ creatures: [makeToughCreature()] })
+
+    const events = run(handler, { type: 'combat:attack', id: 'a2' })
+
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({
+      type: 'error',
+      code: 'bad_payload',
+      message: '명령 payload 형식이 올바르지 않다',
+      correlationId: 'a2',
+    })
+    expect(vi.mocked(initiateAttack)).not.toHaveBeenCalled()
   })
 })
 

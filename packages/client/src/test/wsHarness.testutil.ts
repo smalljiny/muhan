@@ -5,15 +5,21 @@ import { WsClient, type SocketLike } from '../transport/wsClient.js'
 
 // 테스트용 최소 fake WebSocket — send를 기록하고, open/close/message를 수동 트리거한다.
 // DOM 없이 wsClient 로직만 검증하기 위해 socketFactory로 주입한다.
+// readyState는 OPEN(1)이 기본이라 기존 테스트 동작을 보존한다. 테스트가 0(CONNECTING)·2(CLOSING)·3(CLOSED)으로
+// 바꿔 송신 시점의 연결 상태를 흉내 내고, sendError를 채우면 send가 그 오류를 던진다(브라우저 송신 예외 흉내).
+// 한계: fireOpen 전에도 OPEN이라 "open 전 송신 차단"은 기본 하네스로 잡히지 않는다 — 그 경로는 readyState를 직접 바꿔 시험한다.
 export class FakeSocket implements SocketLike {
   sent: string[] = []
   closed = false
+  readyState = 1
+  sendError: Error | null = null
   onopen: ((ev: Event) => void) | null = null
   onclose: ((ev: CloseEvent) => void) | null = null
   onmessage: ((ev: MessageEvent) => void) | null = null
   onerror: ((ev: Event) => void) | null = null
 
   send(data: string): void {
+    if (this.sendError !== null) throw this.sendError
     this.sent.push(data)
   }
   close(): void {

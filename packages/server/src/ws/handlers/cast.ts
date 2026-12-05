@@ -18,11 +18,16 @@ import { toCaster } from '../../magic/caster.js'
 import { castOffensiveAt, castOffensiveSelf } from '../../magic/castOffensive.js'
 import { spellCooldownSeconds } from '../../magic/castCooldown.js'
 import { applyRealmGrowth } from '../../magic/realmGrowth.js'
-import { checkCasterGates, checkSpellGates, resolveCastTarget } from '../castGates.js'
+import {
+  castTargetSelectorOf,
+  checkCasterGates,
+  checkSpellGates,
+  resolveCastTarget,
+} from '../castGates.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { notifyContributors } from '../notifyContributors.js'
 import { refreshCombatState } from '../refreshCombatState.js'
-import { makeErrorEvent } from '../serverEvent.js'
+import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
 import type { AttackHandlerDeps } from './attack.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
 import { withOpenerAwards } from '../withOpenerAwards.js'
@@ -64,7 +69,7 @@ function castAtCreature(
 }
 
 /**
- * `progress:cast{spell, target?, ordinal?, id?}` 명령 핸들러 팩토리(스펙 §3.3).
+ * `progress:cast{spell, target?, ordinal?, instanceId?, characterId?, id?}` 명령 핸들러 팩토리(스펙 §3.2·§3.3).
  *
  * 단계: 사전 게이트 ①~⑧ → 대상 해석 → 전투상태 등록 → 실행(몬스터·자기) → 관찰자·기여자 통지 → 반영 → 응답.
  * 게이트 ⑥이 지원 주문(`kind: 'support'`)이면 여기서 `castSupport.ts`(`createCastSupport`)로 넘기고, 아래 설명은
@@ -96,6 +101,7 @@ function castAtCreature(
  *   - 성공 → `[magic:cast, character:stats]`, 처치면 `world:room`을 세 번째로 덧붙인다. correlationId 없음.
  *   - 관찰자(시전자 제외)는 `hit`·`self`에서만 `magic:observed`(처치면 뒤이어 `world:room`)를 받는다.
  *   - 게이트·대상 거부 → `error{rule_rejected}`(id 반향). 라이브 미등록·방 미해석·재조회 실패 → `error{internal}`.
+ *   - 대상 필드가 둘 이상(스키마 refine이 막아 라이브 도달 불가) → `error{bad_payload}`. 시각·라이브 조회 전에 끊는다.
  *   - 재조회 실패 갈래는 실행 결과(MP 소비·피해·처치)가 이미 반영된 부분 반영 상태로 internal을 돌려준다(attack 선례).
  */
 export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
@@ -107,6 +113,11 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
     // 라우터는 progress:cast에만 이 핸들러를 연결한다 — 형제 핸들러와 같은 방어선.
     if (command.type !== 'progress:cast') return undefined
     const casterId = actor.characterId
+    // 대상 지목을 selector로 접는다 — 스키마 계약 위반(대상 필드 둘 이상)은 어느 하나를 고르지 않고 끊는다.
+    const selector = castTargetSelectorOf(command)
+    if (selector === undefined) {
+      return makeErrorEvent('bad_payload', BAD_PAYLOAD_MESSAGE, command.id)
+    }
 
     const now = deps.now()
     const live = deps.liveRegistry.get(casterId)
@@ -142,6 +153,7 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
         registered,
         spellNo,
         spell,
+        selector,
       })
     }
 
@@ -160,8 +172,8 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
       return makeErrorEvent('internal', '주문 카탈로그 항목을 찾을 수 없습니다', command.id)
     }
 
-    // 대상 해석(부작용 없음) — 몬스터 먼저, 다음 플레이어(자기 자신 제외·사람 거부·MUNKIL).
-    const target = resolveCastTarget(deps, room, casterId, flags, command.target, command.ordinal)
+    // 대상 해석(부작용 없음) — 이름은 몬스터 먼저, 다음 플레이어. id는 해당 종류만(자기 자신 제외·사람 거부·MUNKIL).
+    const target = resolveCastTarget(deps, room, casterId, flags, selector)
     if (target.kind === 'rejected') {
       return makeErrorEvent('rule_rejected', target.message, command.id)
     }

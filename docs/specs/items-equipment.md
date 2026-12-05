@@ -137,17 +137,17 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 
 ### 줍기 (`items/get.ts`, `ws/handlers/get.ts`, #196·#222)
 
-`item:get{target, ordinal?, id?}`가 방 바닥의 금화(MONEY, type 10, #196)와 일반 아이템(#222)을 단건으로 줍는다. 판정은 순수 게이트 `resolveGet`이 하고(상태를 바꾸지 않는다), 핸들러가 결과를 보고 상태 변경·전송을 한다. 오라클 `get`(`command2.c:694-816`)의 1개 줍기 분기를 따른다. 결과는 거부 8종(`stone`·`guarded`·`blind`·`not-found`·`not-takeable`·`not-yet`·`overflow`·`too-heavy`)과 성공 2종(`money{item}`·`object{item}`)이다.
+`item:get{target?, ordinal?, instanceId?, id?}`(`target`·`instanceId` 중 정확히 하나)가 방 바닥의 금화(MONEY, type 10, #196)와 일반 아이템(#222)을 단건으로 줍는다. 판정은 순수 게이트 `resolveGet`이 하고(상태를 바꾸지 않는다), 핸들러가 결과를 보고 상태 변경·전송을 한다. 오라클 `get`(`command2.c:694-816`)의 1개 줍기 분기를 따른다. 결과는 거부 8종(`stone`·`guarded`·`blind`·`not-found`·`not-takeable`·`not-yet`·`overflow`·`too-heavy`)과 성공 2종(`money{item}`·`object{item}`)이다.
 
 **게이트 표** — 앞 게이트가 이긴다. 모든 게이트는 상태 변경 전에 판정한다. 거부는 핸들러가 상태 변경·영속 마킹·성공 이벤트 없이 `error{code: rule_rejected, message, correlationId: id}`로 답한다.
 
 | 순서 | 판정 | outcome | 문구 |
 |------|------|---------|------|
-| 0 | `target` 빈 문자열 등 페이로드 스키마 위반 | 라우터 거부 `error{bad_payload, correlationId: id}`, 핸들러 미호출 | — |
+| 0 | `target` 빈 문자열, `target`·`instanceId` 둘 다 있거나 둘 다 없음 등 페이로드 스키마 위반 | 라우터 거부 `error{bad_payload, correlationId: id}`, 핸들러 미호출 | — |
 | 1 | 같은 서수의 `초인의 돌` 아이템 value가 1001이고 class < CARETAKER(10) | `stone` | 초인의 돌의 힘이 당신이 무언가를 줍는것을 방해합니다. |
 | 2 | 방에 MGUARD 몬스터(첫 번째)가 있고 class < CARETAKER | `guarded` | `<몬스터 이름>이(가) 당신이 어떤것을 줍는 것을 방해합니다.` (조사 선택 유틸이 없어 `이(가)` 병기) |
 | 3 | 관찰자 flags에 PBLIND | `blind` | 그런 건 보이지 않습니다. |
-| 4 | `resolveRoomItem` 실패, 또는 선택된 아이템이 OINVIS | `not-found` | 그런건 여기 없어요. |
+| 4 | 대상 해석 실패(이름 지목은 `resolveRoomItem`, id 지목은 `resolveRoomItemById`), 또는 선택된 아이템이 OINVIS | `not-found` | 그런건 여기 없어요. |
 | 5 | ONOTAK 또는 OSCENE | `not-takeable` | 주을 수 있는 물건이 아닙니다. |
 | 6a | MONEY(type 10): `value`가 0 이상의 안전한 정수가 아니거나 `gold + value > Number.MAX_SAFE_INTEGER` | `overflow` (포트 전용) | 당신은 더이상 가질 수 없습니다. |
 | 6b | MONEY 통과 | `money{item}` | 성공(#196 그대로, 무게·개수 미적용) |
@@ -165,6 +165,7 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 - 4행: `resolveRoomItem`은 관찰자가 PDINVI일 때만 OINVIS 아이템을 후보(서수 슬롯)로 센다. 선택된 아이템이 OINVIS면 `resolveGet`이 거부하므로 투명 아이템은 누구도 주울 수 없다.
 - OHIDDN은 대상 해석이 검사하지 않아 숨은 아이템도 이름을 알면 주울 수 있다.
 - 서수 기준은 `room.items` 배열 순서다(#137 서수 divergence 상속).
+- **id 지목 경로** — `GetInput.selector`는 이름(`{kind:'name', query, ordinal?}`)과 개체 id(`{kind:'instance', instanceId}`) 중 하나다. 판정 순서는 ① 돌 → ② 경비 → ③ 실명 → ④ 대상 해석이고, 4행의 대상 해석만 갈린다(이름은 `resolveRoomItem`, id는 `resolveRoomItemById`의 완전 일치). 5행 이후 판정은 두 경로가 같다. 1~3행이 대상 해석 앞이므로 경비·실명 상태에서는 방에 없는 id도 `guarded`·`blind`로 거부된다. id 경로의 돌 판정은 사용자가 친 서수가 없어 서수 1 기준이다. 스키마가 막는 지목 조합이 핸들러에 오면 라우터와 같은 문구의 `bad_payload`로 끊는다.
 - 관찰자 flags는 핸들러가 `composeCharacterFlags`로 1회 합성해 돌·대상 해석·실명 판정에 같은 스냅샷을 쓴다.
 
 **금화 성공 경로(#196)** — (1) `pickupMoney`로 `gold`를 가산하고(D14), (2) `room.items`에서 그 인스턴스를 참조 동일성으로 제거하고, (3) 새 `character`로 라이브 레지스트리에 재등록하고, (4) `markCharacterDirty`를 1회 부른다. 가산을 먼저 해서 던지더라도 방 아이템이 사라지지 않게 한다. 이어서 같은 방 다른 점유자에게 `item:observed` → `world:room`, 본인에게 `item:gotGold` → `world:room`을 보낸다(계약은 [transport-protocol.md](transport-protocol.md)). 금화 드롭이 이제 템플릿 0의 속성을 싣지만 줍기 판정·가산·이벤트는 그대로다.

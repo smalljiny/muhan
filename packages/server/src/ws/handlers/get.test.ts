@@ -29,6 +29,7 @@ import type { ChannelPort } from '../channelPort.js'
 import type { PermissionPort } from '../permissionPort.js'
 import { createCommandRegistry, dispatch, normalizeHandlerEvents } from '../router.js'
 import { createGetHandler, type GetHandlerDeps } from './get.js'
+import { BAD_PAYLOAD_MESSAGE } from '../serverEvent.js'
 import { distributeCreatureDeath } from '../../combat/deathDistribution.js'
 import { createDamageLedger } from '../../combat/enmity.js'
 
@@ -602,6 +603,78 @@ describe('createGetHandler — 조립 오류(internal)', () => {
       expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'x2' }),
     ])
     expect(markCharacterDirty).not.toHaveBeenCalled()
+  })
+})
+
+// ── instanceId 지목 ──────────────────────────────────────────────────────────
+
+describe('createGetHandler — instanceId 지목', () => {
+  it('id로 지목한 금화를 주우면 그 참조만 방에서 빠지고 item:gotGold를 낸다', () => {
+    const first = makeCoin('i-coin-1')
+    const second = makeCoin('i-coin-2', { value: 50 })
+    const room = makeRoom({ items: [first, second] })
+    const { deps, registry } = makeDeps({ character: makeChar(), room })
+
+    const events = run(deps, { type: 'item:get', instanceId: 'i-coin-2', id: 'g1' })
+
+    expect(events[0]).toEqual({ type: 'item:gotGold', name: '37냥', amount: 50, gold: 150 })
+    expect(events[1]?.type).toBe('world:room')
+    expect(room.items).toEqual([first])
+    expect(room.items[0]).toBe(first)
+    expect(registry.get(ACTOR_ID)?.character.gold).toBe(150)
+  })
+
+  it('미해석 id는 상태·전송 없이 rule_rejected(not-found 문구)로 거부한다', () => {
+    const coin = makeCoin('i-coin')
+    const room = makeRoom({ items: [coin] })
+    const { deps, markCharacterDirty, sendToRoom } = makeDeps({ character: makeChar(), room })
+
+    const events = run(deps, { type: 'item:get', instanceId: 'i-gone', id: 'g2' })
+
+    expect(events).toEqual([
+      { type: 'error', code: 'rule_rejected', message: '그런건 여기 없어요.', correlationId: 'g2' },
+    ])
+    expect(room.items).toEqual([coin])
+    expect(markCharacterDirty).not.toHaveBeenCalled()
+    expect(sendToRoom).not.toHaveBeenCalled()
+  })
+
+  it('경비 몬스터가 있으면 미해석 id도 guarded 문구로 거부한다(경비가 대상 해석보다 먼저)', () => {
+    const room = makeRoom({
+      items: [makeCoin('i-coin')],
+      creatures: [makeCreature('c-guard', '문지기', { flags: flagsHex(MGUARD) })],
+    })
+    const { deps } = makeDeps({ character: makeChar(), room })
+
+    const events = run(deps, { type: 'item:get', instanceId: 'i-gone', id: 'g3' })
+
+    expect(events).toEqual([
+      {
+        type: 'error',
+        code: 'rule_rejected',
+        message: '문지기이(가) 당신이 어떤것을 줍는 것을 방해합니다.',
+        correlationId: 'g3',
+      },
+    ])
+  })
+
+  // 스키마 refine이 막아 라이브 도달 불가인 방어선 — 핸들러를 직접 불러 확인한다.
+  it.each([
+    ['둘 다 없음', { type: 'item:get', id: 'b1' }],
+    ['둘 다 있음', { type: 'item:get', target: '동전', instanceId: 'i-coin', id: 'b1' }],
+  ] as const)('지목 필드가 %s면 상태 변경 없이 bad_payload', (_label, command) => {
+    const coin = makeCoin('i-coin')
+    const room = makeRoom({ items: [coin] })
+    const { deps, markCharacterDirty, sendToRoom } = makeDeps({ character: makeChar(), room })
+
+    const events = run(deps, command)
+
+    expect(events).toEqual([
+      { type: 'error', code: 'bad_payload', message: BAD_PAYLOAD_MESSAGE, correlationId: 'b1' },
+    ])
+    expect(room.items).toEqual([coin])
+    expect(markCharacterDirty).not.toHaveBeenCalled()
+    expect(sendToRoom).not.toHaveBeenCalled()
   })
 })
 

@@ -22,8 +22,8 @@ CP1("걸어볼 수 있는 무한")이 요구하는 "방 설명을 읽고 이동�
 | `server/src/world/door.ts` · `hexFlags.ts` | server | 표시 필터용 비트 상수(`XSECRT`/`XINVIS`, `OINVIS`/`MHIDDN`/`MINVIS`) |
 | `server/src/ws/liveWorldWiring.ts` | server | `resolveCharacterName` 단일 인스턴스 파생 |
 | `server/src/ws/liveWorldBinding.ts` | server | `buildRoomSummary` → 변환 위임 |
-| `client/src/transport/wsClient.ts` | client | `room` 스냅샷 서브상태 · `characterId` 보관 · `move()` |
-| `client/src/components/RoomPanel.tsx` | client | 방 패널 렌더 |
+| `client/src/transport/wsClient.ts` | client | `room` 스냅샷 서브상태 · `characterId` 보관 · 송신 메서드 `move()`·`attack(instanceId)`·`getItem(instanceId)`(모두 송신 호출까지 간 경우에만 `true`를 돌려준다 — [`transport-shell.md`](transport-shell.md)) |
+| `client/src/components/RoomPanel.tsx` | client | 방 패널 렌더 — 출구 버튼, 사물 행 `주워`·몬스터 행 `공격` 버튼(사람 행에는 버튼이 없다), e2e 선택자용 `data-room-id`·`data-instance-id` |
 
 기준 분담 — 와이어 계약은 [`transport-protocol.md`](transport-protocol.md), 가시성 필터 규칙은 [`movement-rooms.md`](movement-rooms.md) §방 표시 가시성 필터, 서버 연결은 [`live-world-foundation.md`](live-world-foundation.md), 클라 스냅샷 층 경계는 [`session-entry.md`](session-entry.md). 이 문서는 E11이 세 계층을 어떻게 잇는지를 담당한다.
 
@@ -74,8 +74,8 @@ WsClientSnapshot
 
 1. `dispatch`의 `world:room` case가 `type`을 뺀 나머지를 `room` 스냅샷으로 **교체**한다(누적이 아니라 치환 — 방을 옮기면 이전 방은 사라진다). 갱신은 전부 새 객체 재할당이다.
 2. `session:entered`·`session:resumed` 양쪽이 `characterId`를 보관한다(본인 제외용).
-3. `App`이 `phase === 'entered' | 'resumed'` 분기에서 `snapshot.room !== null`일 때만 `RoomPanel`을 `EventLog` **위에** 렌더한다.
-4. 출구 버튼 클릭 → `WsClient.move(direction)` → `clientCommandSchema` 검증 → `world:move{direction}` 송신. 검증 실패 시 프레임을 보내지 않고 `false`를 돌려준다. 전송 `status`가 `ready`가 아니면 `App`이 `RoomPanel`에 `disabled`를 넘겨 출구 버튼을 비활성화하므로 이 경로가 시작되지 않는다([`session-entry.md`](session-entry.md) §제약사항).
+3. `App`이 `phase === 'entered' | 'resumed'` 분기에서 `snapshot.room !== null`일 때만 `RoomPanel`을 렌더한다. 배치 순서는 `RoomPanel` → `ActionBar` → `CastForm` → `SayInput` → `EventLog` → `CommandInput`이며, `RoomPanel`은 `EventLog` **위에** 놓인다. 뒤의 다섯은 방이 없어도 렌더하고, `EventLog`를 뺀 다섯 컴포넌트는 전송 `status`가 `ready`가 아니면 `controlsDisabled`로 조작을 막는다.
+4. 출구 버튼 클릭 → `WsClient.move(direction)` → `clientCommandSchema` 검증 → `world:move{direction}` 송신. 검증 실패 시 프레임을 보내지 않고 `false`를 돌려준다. 전송 `status`가 `ready`가 아니면 `App`이 `RoomPanel`에 `disabled`를 넘겨 출구 버튼을 비활성화하므로 이 경로가 시작되지 않는다([`session-entry.md`](session-entry.md) §제약사항). 몬스터 행의 `공격` 버튼은 `WsClient.attack(instanceId)`로 `combat:attack{instanceId}`를, 사물 행의 `주워` 버튼은 `WsClient.getItem(instanceId)`로 `item:get{instanceId}`를 보낸다. 버튼은 이름이 아니라 그 행의 `instanceId`로 지목하므로 같은 이름 몬스터·사물이 여럿이어도 누른 행이 곧 대상이다. 두 버튼도 `disabled`일 때 비활성화된다. 행 `li`는 `data-instance-id`, 패널 `section`은 `data-room-id`를 노출한다. 송신 결과(거부·성공)는 방 패널이 다루지 않고 기존 경로(오류 배너·이벤트 로그·`world:room` 교체)로 보인다.
 5. 서버가 응답 `world:room`을 보내면 1번으로 돌아가 패널이 갱신된다.
 6. `world:presence`는 `transport/presence.ts`의 `applyPresence`가 현재 방 상태에 불변 반영한다. `roomId`가 현재 방과 다르거나 `room === null`이면 무시한다. 점유자 목록은 `announce`와 무관하게 항상 갱신하고(`moved-in`·`entered`는 없을 때만 추가, `moved-out`·`exited`는 제거), `announce: true`인 변화만 원본 문장을 `RoomState.notices`에 덧붙여 최근 `NOTICE_LIMIT`(20)개만 남긴다. 문장은 `<이름>님이 <방향>쪽으로 갔습니다.`(`moved-out`)와 `<이름>님이 도착하였습니다.`(`moved-in`·`entered`)다. 원본이 항상 `님`을 붙이므로 조사를 계산하지 않고, `exited`는 문장이 없다.
 7. `notices`는 같은 방을 가리키는 `world:room`(재조회)에서는 유지하고, 다른 방이면 비운다. `RoomPanel`이 알림 목록을 렌더한다.
@@ -118,11 +118,11 @@ WsClientSnapshot
 - **`occupants`는 스냅샷 + `world:presence` 델타다** — `world:room`은 진입·이동 성공, 몬스터 사망(방 점유자 전파), 줍기 성공(금화·일반 아이템)에서 발생하지만, 다른 사람의 입·퇴장은 `world:presence`가 목록을 갱신하고 `notices`에 알림 문장을 남긴다. `notices`는 최근 20개 상한의 방 상태 필드이며 같은 방 스냅샷에서 유지된다. 몬스터·아이템은 여전히 델타가 없다. 알림은 관찰자와 무관한 이동자 플래그로만 억제된다(수신자별 가시성은 #129).
 - **`creatures`는 스냅샷이며 델타가 없다** — 몬스터 전투 tick은 연결됐다. 몬스터가 죽은 라운드에는 라운드 통지기가 그 방 점유자 전원에게 `world:room`을 보내며(사망 seam이 이미 몬스터를 뺀 상태), 플레이어 공격으로 몬스터가 죽으면 공격 핸들러가 공격자 외 점유자에게 `combat:observed`에 이어 `world:room`을 보낸다(공격자는 핸들러 반환으로 받는다, **#186**). 클라이언트는 `combat:round`·`combat:observed`로 방 목록을 고치지 않고 `world:room`으로 통째로 교체한다. 수신자별 가시성 필터는 적용되지 않는다(#129). 몬스터 실시간 이동도 방 뷰에 반영되지 않는다. `name`·`level`만 싣는다(hp·전투 스탯은 E12 **#61**).
 - **몬스터 표시 문구가 근사** — 오라클 방 표시는 몬스터를 `description`으로 출력하고 동명 개체를 `(xN)`으로 묶는다. 이 계층은 `name`을 쓴다 — `CreatureInstance`에 `description` 필드가 없어 월드 로더·타입 변경이 동반되기 때문이다. 오라클 이식이 아니라 근사다.
-- **`items`는 줍기로 줄어든다** — 금화(MONEY, type 10)와 일반 아이템은 `item:get`으로 주울 수 있다(단건. 버리기·넣기·꺼내기·`모두`는 후속 이슈, **#222** 이후). 줍기에 성공하면 `world:room`이 다시 온다. 줍는 사람은 핸들러 반환의 `item:gotGold`(금화) 또는 `item:got` → `inventory:added`(일반 아이템) 뒤에, 같은 방의 다른 점유자는 `item:observed` 뒤에 `sendToRoom`으로 받는다. 클라이언트는 `creatures`와 같이 아이템도 델타로 고치지 않고 줍기로 바뀐 방을 `world:room`으로 통째로 교체한다. 바닥에 버린 아이템이 방에 쌓이는 경로는 아직 없다(방 바닥 비영속). 계약은 [`transport-protocol.md`](transport-protocol.md), 판정 게이트는 [`items-equipment.md`](items-equipment.md) §줍기가 기준이다.
+- **`items`는 줍기로 줄어든다** — 금화(MONEY, type 10)와 일반 아이템은 `item:get`으로 주울 수 있다(클라이언트는 사물 행 `주워` 버튼이 `instanceId`로 보낸다. 단건. 버리기·넣기·꺼내기·`모두`는 후속 이슈, **#222** 이후). 줍기에 성공하면 `world:room`이 다시 온다. 줍는 사람은 핸들러 반환의 `item:gotGold`(금화) 또는 `item:got` → `inventory:added`(일반 아이템) 뒤에, 같은 방의 다른 점유자는 `item:observed` 뒤에 `sendToRoom`으로 받는다. 클라이언트는 `creatures`와 같이 아이템도 델타로 고치지 않고 줍기로 바뀐 방을 `world:room`으로 통째로 교체한다. 바닥에 버린 아이템이 방에 쌓이는 경로는 아직 없다(방 바닥 비영속). 계약은 [`transport-protocol.md`](transport-protocol.md), 판정 게이트는 [`items-equipment.md`](items-equipment.md) §줍기가 기준이다.
 - **automap 없음** — 현재 방만 렌더한다. 좌표 합성은 서버는 그래프+방향 힌트만 기준으로 삼으므로 별도 파생이 필요하다.
 - **텍스트 명령 파서 없음** — 이동 입력은 출구 버튼뿐이다. 파서는 E12·E13도 요구하는 공통 관심사라 소비자가 셋일 때 한 번에 설계한다.
 - **방향 별칭 단축키 없음** — numpad·자모·대각선은 향후 사용자 커스텀 단축키 기능이 흡수한다.
-- **디자인 시스템 없음** — 기능-우선이며 스타일은 FE-6 담당이다. `RoomPanel`은 `aria-label`만 두고 클래스·스타일을 두지 않는다.
+- **디자인 시스템 없음** — 기능-우선이며 스타일은 FE-6 담당이다. `RoomPanel`은 `aria-label`과 e2e용 `data-*` 속성만 두고 클래스·스타일을 두지 않는다.
 - **관찰자 비의존 변환** — 점유자 은신 필터·광원/실명 게이트를 구현하지 않는다. 현재 그 상태를 세울 라이브 경로가 없어 누출이 없으나 `magic/`·`combat/` 연결이 전제를 깬다([`movement-rooms.md`](movement-rooms.md)).
 - **오류 배너 수명은 세션 진입 계층이 정한다** — 출구 버튼이 잠긴 문 거부(`rule_rejected`)를 일상 이벤트로 만들지만, 이 오류는 일시(transient) 오류라 이후 이동 성공(`world:room`)이 배너를 지운다. 사용자는 배너의 `닫기`로도 지울 수 있다. 수명 분류·해제 이벤트 집합·교체 규칙은 [`session-entry.md`](session-entry.md) §에러 표면화가 기준이다.
 - **`EventLog` 누적 비용 (해소)** — `world:room`은 세션당 1건에서 **이동 횟수 비례**로, 페이로드도 방 전체 스냅샷으로 커졌다. 이제 `WsClient`가 이벤트 기록을 최근 `EVENT_LOG_LIMIT`(현재 200)건으로 상한하고, `EventLog`는 `seq` 키 행 메모로 같은 마운트에서 유지되는 행을 다시 직렬화하지 않아 비용이 일정하다. `world:room`은 원시 JSON 대신 `<방 이름> (#<roomId>)` 한 줄로 표시된다(가상화·디바운스 없음). 기준은 [`transport-shell.md`](transport-shell.md)다.

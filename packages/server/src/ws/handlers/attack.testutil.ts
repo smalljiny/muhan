@@ -12,7 +12,12 @@ import {
   createLiveCharacterRegistry,
   type LiveCharacterRegistry,
 } from '../../world/liveCharacterRegistry.js'
-import { createRoomPlayerResolver, resolveRoomCreature } from '../../world/roomTargetResolvers.js'
+import {
+  createRoomPlayerByIdResolver,
+  createRoomPlayerResolver,
+  resolveRoomCreature,
+  resolveRoomCreatureById,
+} from '../../world/roomTargetResolvers.js'
 import { buildSpawnTemplateIndex, createInstanceIdAllocator } from '../../world/spawn.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import { createCombatRegistry, type CombatRegistry } from '../../combat/combatRegistry.js'
@@ -47,6 +52,11 @@ export function attackCommand(
   extra: { ordinal?: number; id?: string } = {},
 ): ClientCommand {
   return { type: 'combat:attack', target, ...extra }
+}
+
+/** id 지목 공격 명령 팩토리 — 버튼이 보내는 `instanceId` 지목(ordinal 없음). */
+export function attackByIdCommand(instanceId: string, extra: { id?: string } = {}): ClientCommand {
+  return { type: 'combat:attack', instanceId, ...extra }
 }
 
 /**
@@ -166,7 +176,9 @@ export function setup(options: SetupOptions = {}): AttackHarness {
     combatRegistry,
     resolveRoom: vi.fn(() => (options.roomless === true ? undefined : room)),
     resolveRoomCreature,
+    resolveRoomCreatureById,
     resolveRoomPlayer: createRoomPlayerResolver(resolveCharacterName),
+    resolveRoomPlayerById: createRoomPlayerByIdResolver(resolveCharacterName),
     resolveCharacterName,
     now: nowFn,
     rng: options.rng ?? maxRollRng,

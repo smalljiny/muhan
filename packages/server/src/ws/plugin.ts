@@ -7,6 +7,7 @@ import { handleHandshakeFrame } from './handshake.js'
 import { createHeartbeat } from './heartbeat.js'
 import { createDeadline, type Deadline } from './deadline.js'
 import { createCommandRegistry, dispatch } from './router.js'
+import { buildGameCommandDeps } from './commandRegistryDeps.js'
 import { buildActorContext } from './actorContext.js'
 import {
   ConnectionState,
@@ -121,7 +122,9 @@ function frameToText(data: RawData): string {
  * deadline 관례 미러). 콜백형에서 not-OPEN send는 동기 throw 대신 콜백 err로 오지만(OPEN 가드가 이미 선차단),
  * 잔여 동기 throw를 방어하기 위해 try/catch를 defense-in-depth로 유지한다. Story 4-6의 응답 경로가 이 가드를 재사용한다.
  */
-export function createSafeSend(log: FastifyBaseLogger): (socket: WebSocket, event: ServerEvent) => void {
+export function createSafeSend(
+  log: FastifyBaseLogger,
+): (socket: WebSocket, event: ServerEvent) => void {
   return (socket, event) => {
     if (socket.readyState !== socket.OPEN) return
     const payload = JSON.stringify(event)
@@ -358,23 +361,12 @@ export function registerWebsocket(
   // 진입 seam 우선순위(explicit binding > bundle-derived binding). 명시 liveWorld(T4.5 seam)가 있으면 그대로 쓴다.
   const effectiveLiveWorld = liveWorld ?? wiring?.liveWorldBinding
 
-  // 명령 레지스트리는 무상태 핸들러의 연결표라 연결 간 공유 안전하다 — 채널 포트·(묶음 파생) 명령 deps 번들을
-  // 클로저 주입해 1회 조립한다. 번들의 move·train·study·attack·cast·get·inventory 필드가 있으면 world:move·
-  // progress:train·progress:study·combat:attack·progress:cast·item:get·inventory:list가 등록되고, 없으면
-  // 미등록(unknown_type)이다.
+  // 명령 레지스트리는 무상태 핸들러의 연결표라 연결 간 공유 안전하다 — 채널 포트·명령 deps 번들을
+  // 클로저 주입해 1회 조립한다. 묶음이 있으면 규칙 명령이 등록되고, 없으면 미등록(unknown_type)이다. 채팅 화자
+  // 이름 출처는 진입 seam과 같은 effectiveLiveWorld다(불변식 #3) — 라이브 월드가 없으면 발화를 전달하지 않는다.
   const commandRegistry = createCommandRegistry(
     effectiveChannelPort,
-    wiring === undefined
-      ? undefined
-      : {
-          move: wiring.moveDeps,
-          train: wiring.trainDeps,
-          study: wiring.studyDeps,
-          attack: wiring.attackDeps,
-          cast: wiring.castDeps,
-          get: wiring.getDeps,
-          inventory: wiring.inventoryDeps,
-        },
+    buildGameCommandDeps(wiring, effectiveLiveWorld),
   )
   app.decorate('wsConnections', connections)
   app.decorate('wsLifecyclePort', effectiveLifecyclePort)
@@ -404,7 +396,10 @@ export function registerWebsocket(
     registry,
     resolveDisconnect,
     logConvergeFailure: (binding, err) =>
-      app.log.error({ err, characterId: binding.characterId }, 'shutdown converge failed for binding'),
+      app.log.error(
+        { err, characterId: binding.characterId },
+        'shutdown converge failed for binding',
+      ),
   })
   app.decorate('wsShutdown', converger)
 
@@ -564,7 +559,15 @@ export function registerWebsocket(
                 ctx.ready = true
                 await enterInitialState(
                   ctx,
-                  buildSession(ctx, sessionAuth, socket, deadline, lifecycle, safeSend, effectiveLiveWorld),
+                  buildSession(
+                    ctx,
+                    sessionAuth,
+                    socket,
+                    deadline,
+                    lifecycle,
+                    safeSend,
+                    effectiveLiveWorld,
+                  ),
                 )
                 break
               case 'error':
@@ -615,7 +618,15 @@ export function registerWebsocket(
                   // 공유 상태(state·createProgress) 동시 변이가 없다.
                   await handleSessionFrame(
                     ctx,
-                    buildSession(ctx, sessionAuth, socket, deadline, lifecycle, safeSend, effectiveLiveWorld),
+                    buildSession(
+                      ctx,
+                      sessionAuth,
+                      socket,
+                      deadline,
+                      lifecycle,
+                      safeSend,
+                      effectiveLiveWorld,
+                    ),
                     parsed,
                   )
                 }

@@ -1,5 +1,9 @@
-// 현재 방을 렌더하는 순수 컴포넌트 — 이름·설명·출구 버튼·사람·알림·사물·몬스터. WsClient를 참조하지 않고
-// prop 주입만으로 동작한다(CharacterList 관례).
+// 현재 방을 렌더하는 순수 컴포넌트 — 이름·설명·출구 버튼·사람·알림·사물(주워)·몬스터(공격). WsClient를
+// 참조하지 않고 prop 주입만으로 동작한다(CharacterList 관례).
+//
+// 행 조작 버튼은 이름이 아니라 instanceId로 지목한다 — 같은 이름 몬스터가 여럿이어도 누른 행이 곧 대상이다.
+// 라벨은 오라클 동사(`공격`·`주워`)를 그대로 쓴다. 사람 행에는 버튼을 두지 않는다(PvP 버튼은 Non-goal).
+// e2e가 행·방을 집을 수 있도록 행 li에 data-instance-id, section에 data-room-id를 노출한다.
 //
 // 표시 안전: 서버발 문자열(name·longDesc·occupants[].name·items[].name·creatures[].name)과 그 이름을 담은
 // notices 문장은 전부 React 텍스트 노드로만 렌더한다. occupants[].name은 플레이어가 캐릭터 생성 시 정한
@@ -26,16 +30,27 @@ export interface RoomPanelProps {
   selfCharacterId: string | null
   /** 출구 이름을 가공 없이 그대로 받는다 — world:move.direction은 출구명과 정확히 일치하는 최종 문자열이다. */
   onMove: (direction: string) => void
-  /** 미연결 시 출구 조작 차단 — 참이면 모든 출구 버튼을 비활성화한다. */
+  /** 몬스터 행 `공격` — 그 행의 instanceId를 가공 없이 넘긴다. */
+  onAttack: (instanceId: string) => void
+  /** 사물 행 `주워` — 그 행의 instanceId를 가공 없이 넘긴다. */
+  onGetItem: (instanceId: string) => void
+  /** 미연결 시 조작 차단 — 참이면 출구·공격·주워 버튼을 모두 비활성화한다. */
   disabled?: boolean
 }
 
-export function RoomPanel({ room, selfCharacterId, onMove, disabled }: RoomPanelProps) {
+export function RoomPanel({
+  room,
+  selfCharacterId,
+  onMove,
+  onAttack,
+  onGetItem,
+  disabled,
+}: RoomPanelProps) {
   // 필터 결과의 길이로 분기한다 — 원본 occupants 길이로 판정하면 본인만 있던 방에서 빈 목록이 남는다.
   const others = room.occupants.filter((occupant) => occupant.characterId !== selfCharacterId)
 
   return (
-    <section aria-label="방">
+    <section aria-label="방" data-room-id={room.roomId}>
       <h2>{room.name === '' ? UNNAMED_ROOM : room.name}</h2>
       <p>{room.longDesc === '' ? NO_DESCRIPTION : room.longDesc}</p>
 
@@ -77,8 +92,11 @@ export function RoomPanel({ room, selfCharacterId, onMove, disabled }: RoomPanel
       {room.items.length > 0 && (
         <ul aria-label="사물">
           {room.items.map((item) => (
-            <li key={item.instanceId}>
-              <span>{item.name}</span>
+            <li key={item.instanceId} data-instance-id={item.instanceId}>
+              <span>{item.name}</span>{' '}
+              <button type="button" disabled={disabled} onClick={() => onGetItem(item.instanceId)}>
+                주워
+              </button>
             </li>
           ))}
         </ul>
@@ -87,8 +105,15 @@ export function RoomPanel({ room, selfCharacterId, onMove, disabled }: RoomPanel
       {room.creatures.length > 0 && (
         <ul aria-label="몬스터">
           {room.creatures.map((creature) => (
-            <li key={creature.instanceId}>
-              <span>{creature.name}</span> <span>Lv.{creature.level}</span>
+            <li key={creature.instanceId} data-instance-id={creature.instanceId}>
+              <span>{creature.name}</span> <span>Lv.{creature.level}</span>{' '}
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => onAttack(creature.instanceId)}
+              >
+                공격
+              </button>
             </li>
           ))}
         </ul>

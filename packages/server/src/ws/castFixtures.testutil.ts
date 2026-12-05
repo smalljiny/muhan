@@ -40,7 +40,13 @@ export function knownSpells(...spellNos: readonly number[]): number[] {
 /** `progress:cast` 명령 팩토리 — 와이어 계약 필드만 싣는다. */
 export function castCommand(
   spell: string,
-  extra: { target?: string; ordinal?: number; id?: string } = {},
+  extra: {
+    target?: string
+    ordinal?: number
+    instanceId?: string
+    characterId?: string
+    id?: string
+  } = {},
 ): ClientCommand {
   return { type: 'progress:cast', spell, ...extra }
 }

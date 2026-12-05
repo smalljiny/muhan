@@ -243,13 +243,16 @@ export const serverEventSchema = z.discriminatedUnion('type', [
       z.strictObject({ change: z.literal('exited'), announce: z.literal(false) }),
     ]),
   }),
-  // 채팅 발화 통지 — ChannelDeliveryContext와 1:1 매핑(speaker→speakerCharacterId로 평탄화). 인바운드
-  // chat:message와 이름을 달리해(said vs message) 방향을 판별한다(D-E). channel은 채널 전달 컨텍스트와 동일
-  // 열거, text·target 상한은 인바운드 chat 명령과 같은 값을 아웃바운드에도 적용한다.
+  // 채팅 발화 통지 — ChannelDeliveryContext와 1:1 매핑(speaker→speakerCharacterId로 평탄화, speakerName은
+  // 그대로). 인바운드 chat:message와 이름을 달리해(said vs message) 방향을 판별한다(D-E). channel은 채널 전달
+  // 컨텍스트와 동일 열거, text·target 상한은 인바운드 chat 명령과 같은 값을 아웃바운드에도 적용한다.
+  // speakerName은 서버가 전달 전에 해석한 발화 시점의 표시 이름이다 — 미해석 화자의 발화는 서버가 전달하지
+  // 않으므로 빈 값은 프로토콜 위반으로 거부한다.
   z.strictObject({
     type: z.literal('chat:said'),
     channel: z.enum(['say', 'yell', 'broadcast', 'emote']),
     speakerCharacterId: z.string().min(1),
+    speakerName: z.string().min(1),
     text: z.string().min(1).max(CHAT_TEXT_MAX),
     target: z.string().min(1).max(CHAT_TARGET_MAX).optional(),
   }),

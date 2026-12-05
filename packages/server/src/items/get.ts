@@ -1,7 +1,11 @@
 import { canCarry, type CarrierState, type ItemInstance, type RoomNode } from 'shared'
 import { CARETAKER } from '../combat/constants.js'
 import { F_ISSET, MGUARD, OINVIS, ONOTAK, OSCENE, PBLIND } from '../world/hexFlags.js'
-import { resolveRoomItem } from '../world/roomTargetResolvers.js'
+import {
+  resolveRoomItem,
+  resolveRoomItemById,
+  type RoomTargetSelector,
+} from '../world/roomTargetResolvers.js'
 import { MONEY } from './taxonomy.js'
 import { toWeightNode } from './carryState.js'
 
@@ -12,11 +16,13 @@ import { toWeightNode } from './carryState.js'
  *
  * 게이트 순서(오라클 그대로, 앞 게이트가 이긴다):
  * 1. `stone` — `find_obj(.., "초인의 돌", cmnd->val[1])`로 사용자가 친 **같은 서수**의 돌을 찾아 value 1001이고
- *    class < CARETAKER면 거부(command2.c:727-735).
+ *    class < CARETAKER면 거부(command2.c:727-735). id 지목은 사용자가 친 서수가 없으므로 서수 1 기준이다.
  * 2. `guarded` — `first_mon`을 순회해 처음 만난 MGUARD 몬스터가 있고 class < CARETAKER면 거부
  *    (command2.c:720-725·737-740). 가시성 게이트가 없으므로 투명 경비도 방해한다.
  * 3. `blind` — 관찰자 PBLIND(command2.c:741-744).
  * 4. `not-found` — `find_obj` 실패(command2.c:757-760), 또는 선택된 아이템이 OINVIS(command2.c:762-765).
+ *    대상 해석은 여기서 처음 한다 — 이름 지목은 `resolveRoomItem`, id 지목은 `resolveRoomItemById`.
+ *    1~3행은 대상 해석 전이므로 경비·실명 상태에서는 없는(오래된) id도 guarded·blind로 거부된다.
  *    PDINVI 관찰자만 투명 아이템을 고를 수 있고, 고르면 여기서 거부된다.
  * 5. `not-takeable` — ONOTAK 또는 OSCENE(command2.c:767-770).
  * 6. MONEY(type 10) 분기 — #196 그대로. 금액 범위를 검사해
@@ -42,10 +48,11 @@ const STONE_VALUE = 1001
 /** `resolveGet` 입력 — 관찰자 flags는 호출부가 `composeCharacterFlags`로 합성해 넘긴다(리졸버 계약). */
 export interface GetInput {
   readonly room: RoomNode
-  /** 사용자가 친 이름 접두(오라클 `cmnd->str[1]`). */
-  readonly query: string
-  /** 1-base 서수(오라클 `cmnd->val[1]`). 생략 시 1. 돌 판정과 대상 판정이 같은 값을 쓴다. */
-  readonly ordinal?: number
+  /**
+   * 대상 지목 — 이름(오라클 `cmnd->str[1]`·`cmnd->val[1]`, 서수 생략 시 1) 또는 개체 id. 이름 지목은
+   * 돌 판정과 대상 판정이 같은 서수를 쓰고, id 지목의 돌 판정은 서수 1이다.
+   */
+  readonly selector: RoomTargetSelector
   /** 관찰자 P-flag hex 스냅샷. */
   readonly observerFlags: string
   /** 관찰자 class — CARETAKER(10) 이상이면 stone·guarded를 통과한다. */
@@ -73,11 +80,12 @@ export type GetOutcome =
 const MAX_STORABLE_TYPE = 14
 
 /** 1~3행 — 대상 해석 전의 방·관찰자 게이트. 걸리지 않으면 `undefined`. */
-function checkPreconditions(input: GetInput, ordinal: number): GetOutcome | undefined {
-  const { room, observerFlags, observerClass } = input
+function checkPreconditions(input: GetInput): GetOutcome | undefined {
+  const { room, selector, observerFlags, observerClass } = input
   const privileged = observerClass >= CARETAKER
 
-  const stone = resolveRoomItem(room, STONE_QUERY, observerFlags, ordinal)
+  const stoneOrdinal = selector.kind === 'name' ? (selector.ordinal ?? 1) : 1
+  const stone = resolveRoomItem(room, STONE_QUERY, observerFlags, stoneOrdinal)
   if (stone && !privileged && stone.value === STONE_VALUE) return { kind: 'stone' }
 
   const guard = room.creatures.find((creature) => F_ISSET(creature.flags, MGUARD))
@@ -85,6 +93,15 @@ function checkPreconditions(input: GetInput, ordinal: number): GetOutcome | unde
 
   if (F_ISSET(observerFlags, PBLIND)) return { kind: 'blind' }
   return undefined
+}
+
+/** 4행 대상 해석 — 이름은 접두·서수 매칭, id는 완전 일치. 후보 가시성 게이트는 두 리졸버가 같다. */
+function resolveTarget(input: GetInput): ItemInstance | undefined {
+  const { room, selector, observerFlags } = input
+  if (selector.kind === 'instance') {
+    return resolveRoomItemById(room, selector.instanceId, observerFlags)
+  }
+  return resolveRoomItem(room, selector.query, observerFlags, selector.ordinal ?? 1)
 }
 
 /**
@@ -107,11 +124,10 @@ function isAddableAmount(gold: number, value: number): boolean {
  * 방 바닥 아이템 줍기를 판정한다. 순수 함수 — `room`과 그 하위 배열·객체를 변형하지 않는다.
  */
 export function resolveGet(input: GetInput): GetOutcome {
-  const ordinal = input.ordinal ?? 1
-  const blocked = checkPreconditions(input, ordinal)
+  const blocked = checkPreconditions(input)
   if (blocked) return blocked
 
-  const item = resolveRoomItem(input.room, input.query, input.observerFlags, ordinal)
+  const item = resolveTarget(input)
   if (!item || F_ISSET(item.flags, OINVIS)) return { kind: 'not-found' }
   if (F_ISSET(item.flags, ONOTAK) || F_ISSET(item.flags, OSCENE)) return { kind: 'not-takeable' }
   if (item.type === MONEY) {

@@ -455,7 +455,7 @@ describe('WsClient sendEcho', () => {
     const { client, last } = makeHarness()
     client.connect()
     last().fireOpen()
-    client.sendEcho('hello')
+    expect(client.sendEcho('hello')).toBe(true)
     expect(sentFrames(last())).toContainEqual({ type: 'debug:echo', text: 'hello' })
   })
 
@@ -463,7 +463,7 @@ describe('WsClient sendEcho', () => {
     const { client, last } = makeHarness()
     client.connect()
     last().fireOpen()
-    client.sendEcho('')
+    expect(client.sendEcho('')).toBe(false)
     expect(last().sent).toHaveLength(0)
     expect(client.getSnapshot().errors.some((e) => e.kind === 'send-validation')).toBe(true)
   })
@@ -663,7 +663,16 @@ describe('WsClient lastError lifetime', () => {
   // 해제 집합에서 제외된 비오류 이벤트 9종.
   const NON_CLEARING_EVENTS: readonly [string, ServerEvent][] = [
     ['world:presence', WORLD_PRESENCE],
-    ['chat:said', { type: 'chat:said', channel: 'say', speakerCharacterId: 'c2', text: '안녕' }],
+    [
+      'chat:said',
+      {
+        type: 'chat:said',
+        channel: 'say',
+        speakerCharacterId: 'c2',
+        speakerName: '가람',
+        text: '안녕',
+      },
+    ],
     [
       'character:stats',
       {

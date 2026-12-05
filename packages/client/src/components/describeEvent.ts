@@ -61,6 +61,12 @@
 // 병기한다(받침 판정 유틸이 없다). 고정 낱말 뒤 조사(`주문을`·`주술을`)는 원문 그대로다.
 // magic:observed는 shared의 isWellFormedMagicObserved로 정확한 판별 타입(MagicObservedEvent)까지 좁혀 쓰고,
 // 좁혀지지 않는 값(스키마 refine이 막아 와이어로는 오지 않는다)은 기본(원시 JSON) 표시를 따른다.
+//
+// chat:said(방 채팅 등 채널 발화)는 `[<채널 표시>] <speakerName>: <text>` 한 줄로 쓴다. 채널 표시는 say면 `말`,
+// 그 밖의 채널(yell·broadcast·emote)은 채널 이름 그대로다(`[yell] 가람: …`). 본인 발화도 같은 형태로 쓴다 —
+// 화자 이름은 서버가 발화 시점에 실어 보내므로 selfCharacterId로 가르지 않는다. 문자열은 React 텍스트 노드로만
+// 렌더되므로 여기서 이스케이프하지 않는다.
+// combat:attacked·progress:trained의 한 줄 요약은 후속 토픽(#61)이 맡는다 — 지금은 기본(원시 JSON) 표시를 따른다.
 import {
   isWellFormedMagicObserved,
   type MagicObservedEvent,
@@ -77,6 +83,7 @@ type ItemObservedEvent = Extract<ServerEvent, { type: 'item:observed' }>
 type InventorySnapshotEvent = Extract<ServerEvent, { type: 'inventory:snapshot' }>
 type MagicCastEvent = Extract<ServerEvent, { type: 'magic:cast' }>
 type MagicReceivedEvent = Extract<ServerEvent, { type: 'magic:received' }>
+type ChatSaidEvent = Extract<ServerEvent, { type: 'chat:said' }>
 
 /**
  * 이벤트 로그 한 행의 표시 문자열. null이면 로그 줄을 쓰지 않는 이벤트다(진입 소지품 스냅샷 등).
@@ -119,6 +126,9 @@ export function describeEvent(
     // 스키마 refine이 보장하는 killed 불변식으로 정확한 판별 타입까지 좁힌다. 좁혀지지 않는 값(와이어로는 오지
     // 않는다)은 기본 표시(원시 JSON)로 둔다.
     return isWellFormedMagicObserved(event) ? describeMagicObserved(event) : JSON.stringify(event)
+  }
+  if (event.type === 'chat:said') {
+    return describeChatSaid(event)
   }
   return JSON.stringify(event)
 }
@@ -263,6 +273,11 @@ function describeMagicObserved(event: MagicObservedEvent): string {
     `${actorName}이(가) ${event.spellName} 주문을 ${targetName}에게 외웁니다.`,
     event.killed ? `${actorName}이(가) ${targetName}을(를) 죽여버렸습니다.` : null,
   ])
+}
+
+function describeChatSaid(event: ChatSaidEvent): string {
+  const label = event.channel === 'say' ? '말' : event.channel
+  return `[${label}] ${event.speakerName}: ${event.text}`
 }
 
 function describeInventorySnapshot(event: InventorySnapshotEvent): string | null {

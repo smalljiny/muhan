@@ -644,6 +644,35 @@ describe('방 스코프 대상 리졸버 노출 (몬스터·플레이어)', () =
     expect(getSpy).toHaveBeenCalledWith('char-1')
     getSpy.mockRestore()
   })
+
+  it('노출된 플레이어 id 리졸버가 이름이 해석되는 점유자 id만 돌려주고 attackDeps와 같은 인스턴스다(#3)', () => {
+    const room = makeRoom(3, ['char-1', 'char-ghost'])
+    const h = makeBundle(new Map<number, RoomNode>([[3, room]]))
+    h.liveRegistry.register({ character: makeCharacter('char-1', 3), inventory: [] })
+
+    const wiring = createLiveWorldWiring(h.bundle)
+
+    expect(wiring.resolveRoomPlayerById(room, 'char-1')).toBe('char-1')
+    // 점유자지만 라이브 이름이 없으면 후보가 아니다 — 이름 리졸버와 같은 후보 자격.
+    expect(wiring.resolveRoomPlayerById(room, 'char-ghost')).toBeUndefined()
+    expect(wiring.resolveRoomPlayerById(room, 'char-absent')).toBeUndefined()
+    expect(wiring.attackDeps.resolveRoomPlayerById).toBe(wiring.resolveRoomPlayerById)
+  })
+
+  it('플레이어 id 리졸버는 world:room 생산자와 같은 레지스트리 인스턴스를 배후에 둔다(#3)', () => {
+    const room = makeRoom(3, ['char-1'])
+    const h = makeBundle(new Map<number, RoomNode>([[3, room]]))
+    h.liveRegistry.register({ character: makeCharacter('char-1', 3), inventory: [] })
+    const getSpy = vi.spyOn(h.liveRegistry, 'get')
+
+    const wiring = createLiveWorldWiring(h.bundle)
+
+    const before = getSpy.mock.calls.length
+    expect(wiring.resolveRoomPlayerById(room, 'char-1')).toBe('char-1')
+    expect(getSpy.mock.calls.length).toBe(before + 1)
+    expect(getSpy).toHaveBeenCalledWith('char-1')
+    getSpy.mockRestore()
+  })
 })
 
 describe('world:room 두 생산자 페이로드 동일성 (진입 vs 이동)', () => {
@@ -805,7 +834,12 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
   it('같은 방 점유자 소켓에는 chat:said가 전달되고 다른 방 점유자에는 전달되지 않는다', () => {
     const { channelPort, safeSend } = makeChatHarness()
 
-    const ctx: ChannelDeliveryContext = { speaker, channel: 'say', text: '안녕' }
+    const ctx: ChannelDeliveryContext = {
+      speaker,
+      speakerName: '가람',
+      channel: 'say',
+      text: '안녕',
+    }
     channelPort.deliver(ctx)
 
     // 소켓 id로 fan-out 대상을 확인한다(sock-<characterId> 규약). 같은 방(char-a2) 포함, 다른 방(char-b1) 배제.
@@ -817,16 +851,16 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
   it('발화자 자신도 자기 chat:said를 받는다(#7 전 멤버 전달)', () => {
     const { channelPort, safeSend } = makeChatHarness()
 
-    channelPort.deliver({ speaker, channel: 'say', text: '안녕' })
+    channelPort.deliver({ speaker, speakerName: '가람', channel: 'say', text: '안녕' })
 
     const targetedIds = new Set(safeSend.mock.calls.map((call) => call[0].id))
     expect(targetedIds.has('sock-char-a1')).toBe(true)
   })
 
-  it('전달 이벤트는 chat:said로 channel·speakerCharacterId·text를 담는다(target 없으면 키 생략)', () => {
+  it('전달 이벤트는 chat:said로 channel·speakerCharacterId·speakerName·text를 담는다(target 없으면 키 생략)', () => {
     const { channelPort, safeSend } = makeChatHarness()
 
-    channelPort.deliver({ speaker, channel: 'say', text: '안녕' })
+    channelPort.deliver({ speaker, speakerName: '가람', channel: 'say', text: '안녕' })
 
     const firstCall = safeSend.mock.calls[0]
     expect(firstCall).toBeDefined()
@@ -834,6 +868,7 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
       type: 'chat:said',
       channel: 'say',
       speakerCharacterId: 'char-a1',
+      speakerName: '가람',
       text: '안녕',
     })
   })
@@ -841,7 +876,13 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
   it('target이 있으면 chat:said에 target 키를 싣는다', () => {
     const { channelPort, safeSend } = makeChatHarness()
 
-    channelPort.deliver({ speaker, channel: 'emote', text: '인사', target: 'char-a2' })
+    channelPort.deliver({
+      speaker,
+      speakerName: '가람',
+      channel: 'emote',
+      text: '인사',
+      target: 'char-a2',
+    })
 
     const firstCall = safeSend.mock.calls[0]
     expect(firstCall).toBeDefined()
@@ -849,6 +890,7 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
       type: 'chat:said',
       channel: 'emote',
       speakerCharacterId: 'char-a1',
+      speakerName: '가람',
       text: '인사',
       target: 'char-a2',
     })
@@ -879,7 +921,7 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
       safeSend,
     })
 
-    channelPort.deliver({ speaker, channel: 'say', text: '안녕' })
+    channelPort.deliver({ speaker, speakerName: '가람', channel: 'say', text: '안녕' })
 
     // 발화자에게만 전달되고, 미등록 멤버(char-ghost)에는 safeSend가 호출되지 않는다.
     const targetedIds = new Set(safeSend.mock.calls.map((call) => call[0].id))
@@ -911,7 +953,7 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
       safeSend,
     })
 
-    channelPort.deliver({ speaker, channel: 'say', text: '안녕' })
+    channelPort.deliver({ speaker, speakerName: '가람', channel: 'say', text: '안녕' })
 
     // 발화자에게만 전달되고, 소켓이 정리된 멤버(char-dropped)에는 safeSend가 호출되지 않는다.
     const targetedIds = new Set(safeSend.mock.calls.map((call) => call[0].id))

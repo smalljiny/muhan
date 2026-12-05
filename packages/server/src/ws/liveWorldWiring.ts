@@ -23,9 +23,12 @@ import {
   type MarkCharacterDirty,
 } from '../world/markCharacterDirty.js'
 import {
+  createRoomPlayerByIdResolver,
   createRoomPlayerResolver,
   resolveRoomCreature,
+  resolveRoomCreatureById,
   type RoomCreatureResolver,
+  type RoomPlayerByIdResolver,
   type RoomPlayerResolver,
 } from '../world/roomTargetResolvers.js'
 import { defaultFleeRng, type MoveActor, type TryMoveDeps } from '../world/tryMove.js'
@@ -35,7 +38,6 @@ import { createMarkObjectDirty } from '../save/markObjectDirty.js'
 import type { MoveHandlerDeps } from './handlers/move.js'
 import type { TrainHandlerDeps } from './handlers/train.js'
 import type { StudyHandlerDeps } from './handlers/study.js'
-import { createRoomChannelAdapter } from './roomChannelAdapter.js'
 import { safeLogError } from './isolate.js'
 import { createPresenceBroadcaster } from './presenceBroadcaster.js'
 import { createRoomBroadcast } from './roomBroadcast.js'
@@ -58,10 +60,7 @@ import { createCastDeps } from './castWiring.js'
 import type { GetHandlerDeps } from './handlers/get.js'
 import type { InventoryHandlerDeps } from './handlers/inventory.js'
 import type { LiveWorldBinding } from './liveWorldBinding.js'
-import type { ChannelPort, ChannelDeliveryContext } from './channelPort.js'
 import type { SessionLifecyclePort } from './sessionLifecyclePort.js'
-import type { SessionRegistry } from './sessionRegistry.js'
-import type { ConnectionContext } from './connection.js'
 
 /**
  * 라이브 월드 조립 팩토리(Story 7) — index.ts가 넘기는 라이브 월드 의존 묶음을 진입 seam(liveWorldBinding)·
@@ -83,8 +82,9 @@ import type { ConnectionContext } from './connection.js'
  * 리졸버(resolveCharacterName)도 1회 생성해 진입·이동 두 world:room 생산자가 같은 참조를 공유한다.
  * 방 송신기(sendToRoom)도 전송 함수(sendToCharacter) 참조로 1회 생성해 presence 방송기·라운드 통지기·공격
  * 핸들러에 넣는다 — 방 단위 전송이 경로마다 다른 송신기를 쓰면 수신자 스냅샷·격리 규칙이 갈릴 수 있다.
- * 방 스코프 플레이어 리졸버(resolveRoomPlayer)는 그 이름 리졸버를 **재사용해** 1회 생성한다 — 지목 경로가
- * 표시 경로와 다른 클로저를 배후에 두면 "보이는 이름"과 "지목되는 이름"이 갈린다.
+ * 방 스코프 플레이어 리졸버(resolveRoomPlayer)와 id 리졸버(resolveRoomPlayerById)는 그 이름 리졸버를 **재사용해**
+ * 각각 1회 생성한다 — 지목 경로가 표시 경로와 다른 클로저를 배후에 두면 "보이는 이름"과 "지목되는 이름"(또는
+ * id 지목의 후보 자격)이 갈린다.
  *
  * 몬스터 전투 tick(combatTick)도 같은 불변식 아래 1회 조립한다. 공격 핸들러(attackDeps)와 **같은 인스턴스**를
  * 공유하는 대상은 전투 레지스트리(combatRegistry)·몬스터별 원장 라우터(ledgers)·사망 seam(deathSeams)·
@@ -290,6 +290,11 @@ export interface LiveWorldWiring {
    * 생산자와 다른 리졸버를 배후에 두게 되어 이름 규칙이 갈릴 수 있다.
    */
   readonly resolveRoomPlayer: RoomPlayerResolver
+  /**
+   * 방 스코프 플레이어 id 리졸버(`characterId` 완전 일치 → 이름이 해석되는 점유자만). 플레이어 리졸버와 같은
+   * 이름 리졸버를 **재사용해 1회 생성**하고 `attackDeps`(→ `castDeps`)에 같은 참조로 싣는다(#3).
+   */
+  readonly resolveRoomPlayerById: RoomPlayerByIdResolver
 }
 
 /**
@@ -449,6 +454,8 @@ export function createLiveWorldWiring(
   // 방 스코프 플레이어 리졸버 — 위 이름 리졸버를 감싸 **1회 생성**한다(#3의 확장). 지목 경로가 표시
   // 경로(world:room 두 생산자)와 같은 클로저를 배후에 둬야 "보이는 이름"과 "지목되는 이름"이 갈리지 않는다.
   const resolveRoomPlayer = createRoomPlayerResolver(resolveCharacterName)
+  // id 지목 플레이어 리졸버도 같은 이름 리졸버로 1회 생성한다 — 후보 자격(이름 해석)이 표시 경로와 갈리지 않는다.
+  const resolveRoomPlayerById = createRoomPlayerByIdResolver(resolveCharacterName)
 
   const liveWorldBinding: LiveWorldBinding = {
     entry,
@@ -551,7 +558,11 @@ export function createLiveWorldWiring(
     combatRegistry,
     resolveRoom,
     resolveRoomCreature,
+    // id 지목 크리처 리졸버도 의존이 없는 순수 함수라 모듈 함수를 그대로 싣는다(castDeps는 createCastDeps로 전파).
+    resolveRoomCreatureById,
     resolveRoomPlayer,
+    // characterId 지목 사람 리졸버 — 위에서 1회 만든 인스턴스(#3). 시전 핸들러가 castDeps spread로 받는다.
+    resolveRoomPlayerById,
     resolveCharacterName,
     now: bundle.now,
     // 굴림 seam — 전투 모듈은 순수 함수로 남고 프로덕션 연결이 실 rng를 꽂는다(attack.ts 헤더).
@@ -645,6 +656,7 @@ export function createLiveWorldWiring(
     // 크리처 리졸버는 의존이 없어 모듈 함수를 그대로 노출한다(재생성 없음 — 참조가 곧 단일 인스턴스).
     resolveRoomCreature,
     resolveRoomPlayer,
+    resolveRoomPlayerById,
   }
 }
 
@@ -741,55 +753,10 @@ function assembleAndBindHealthPulse(bundle: LiveWorldWiringBundle, parts: Health
   bundle.bindHealthPulse?.(handler)
 }
 
-/** assembleRoomChannelPort 의존 seam — 발화자 방 리졸버 + 세션 색인 + 소켓 리졸버 + 안전 전송. */
-export interface RoomChannelPortDeps<Socket> {
-  /** 발화자(characterId) 현재 방 리졸버(wiring.resolveRoom). fan-out 대상 방을 얻는다. */
-  readonly resolveRoom: (characterId: string) => RoomNode | undefined
-  /** characterId → 세션 바인딩 색인(소켓 역참조용 connection 보유). */
-  readonly registry: Pick<SessionRegistry, 'get'>
-  /** 바인딩 connection → 소켓 역참조자. 소켓이 이미 정리됐으면 undefined. */
-  readonly resolveSocket: (connection: ConnectionContext) => Socket | undefined
-  /** 소켓으로 서버 이벤트를 안전 전송(OPEN 가드·backpressure). */
-  readonly safeSend: (socket: Socket, event: ServerEvent) => void
-}
-
-/**
- * characterId → 소켓 전송 함수를 만든다 — 방 채팅(`assembleRoomChannelPort`)과 presence 전송
- * (`LiveWorldTransport.sendToCharacter`)이 공유하는 transport 결합 지점이다.
- *
- * 세션 색인으로 바인딩을 찾고 소켓을 역참조해 받은 이벤트를 그대로 safeSend로 1회 내보낸다. 미등록
- * 캐릭터(색인 없음)·정리된 소켓(역참조 undefined)은 조용히 건너뛴다. Socket 타입을 제네릭으로 열어 소켓
- * 구현(ws.WebSocket)에 결합하지 않아 fake 소켓으로 단위 테스트된다.
- */
-export function createSendToCharacter<Socket>(
-  deps: Pick<RoomChannelPortDeps<Socket>, 'registry' | 'resolveSocket' | 'safeSend'>,
-): (characterId: string, event: ServerEvent) => void {
-  return (characterId, event) => {
-    const binding = deps.registry.get(characterId)
-    if (binding === undefined) return
-    const socket = deps.resolveSocket(binding.connection)
-    if (socket === undefined) return
-    deps.safeSend(socket, event)
-  }
-}
-
-/**
- * 방 채널 포트를 조립한다.
- *
- * 방 fan-out 대상 결정은 `createRoomChannelAdapter`(방 occupants 전 멤버, 발화자 자신 제외 안 함)에 위임하고,
- * 이 함수는 멤버 한 명에게 `chat:said`(ChannelDeliveryContext 평탄화)를 보내는 sendTo만 조립한다. 실제
- * 소켓 역참조·전송은 `createSendToCharacter`가 맡는다(미등록 멤버·정리된 소켓은 조용히 스킵).
- */
-export function assembleRoomChannelPort<Socket>(deps: RoomChannelPortDeps<Socket>): ChannelPort {
-  const sendToCharacter = createSendToCharacter(deps)
-  const sendTo = (characterId: string, ctx: ChannelDeliveryContext): void => {
-    sendToCharacter(characterId, {
-      type: 'chat:said',
-      channel: ctx.channel,
-      speakerCharacterId: ctx.speaker.characterId,
-      text: ctx.text,
-      ...(ctx.target !== undefined ? { target: ctx.target } : {}),
-    })
-  }
-  return createRoomChannelAdapter({ resolveRoom: deps.resolveRoom, sendTo })
-}
+// 방 채널 포트 조립(chat:said 평탄화)·소켓 전송 결합 지점은 roomChannelPortAssembly.ts로 분리했다. 기존 import
+// 경로(plugin·테스트)를 깨지 않도록 여기서 다시 내보낸다.
+export {
+  assembleRoomChannelPort,
+  createSendToCharacter,
+  type RoomChannelPortDeps,
+} from './roomChannelPortAssembly.js'

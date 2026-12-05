@@ -16,9 +16,10 @@ import { toOwnedObject } from '../../items/toOwnedObject.js'
 import { insertById } from '../../items/inventoryOrder.js'
 import type { MarkObjectDirty } from '../../save/markObjectDirty.js'
 import { toInventoryItemView } from '../inventoryView.js'
-import { makeErrorEvent } from '../serverEvent.js'
+import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
 import { isolateCall, safeLogError } from '../isolate.js'
 import type { SendToRoom } from '../roomBroadcast.js'
+import { toRoomTargetSelector } from '../targetSelector.js'
 
 /**
  * item:get 핸들러 의존성 seam(전역 금지 — 인자 주입).
@@ -191,7 +192,7 @@ function pickUpObject(
 }
 
 /**
- * `item:get{target, ordinal?, id?}` 명령을 방 바닥 줍기(금화·일반 아이템)로 연결하는 핸들러 팩토리.
+ * `item:get{target?, ordinal?, instanceId?, id?}` 명령을 방 바닥 줍기(금화·일반 아이템)로 연결하는 핸들러 팩토리.
  *
  * 판정(초인의 돌·경비·실명·대상 해석·줍기 불가·금화 금액 범위·종류·무게·개수·퀘스트)은 전부 순수 게이트
  * `resolveGet`(`items/get.ts`)이 담당한다 — 핸들러는 라이브 조회·flags 합성·소지 상태 산출·결과 사상·
@@ -236,6 +237,7 @@ function pickUpObject(
  * 반환:
  *   - 성공 → 위 본인 이벤트 배열.
  *   - 게임 규칙 거부 → `error{rule_rejected, message}` 1개(id 있으면 correlationId 반향).
+ *   - 지목 필드가 없거나 둘 다 있음(스키마 refine이 막아 라이브 도달 불가) → `error{bad_payload}`.
  *   - 라이브 미등록 actor·방 미해석·참조 위치 불일치·소유 문서 변환 실패 → `error{internal}`
  *     (조립·데이터 오류 — 게임 규칙 거부와 구분).
  */
@@ -256,12 +258,18 @@ export function createGetHandler(deps: GetHandlerDeps): CommandHandler {
       return makeErrorEvent('internal', '현재 방을 찾을 수 없습니다', command.id)
     }
 
-    // (4) 판정 일체를 순수 게이트에 위임한다. 관찰자 flags는 여기서 1회만 합성한다.
+    // (4) 지목 필드를 이름·id selector로 접는다. 스키마 refine이 "정확히 하나"를 강제하므로 undefined는
+    //     라이브 도달 불가인 방어선이다 — 어느 한쪽을 임의로 고르지 않고 bad_payload로 끊는다.
+    const selector = toRoomTargetSelector(command)
+    if (selector === undefined) {
+      return makeErrorEvent('bad_payload', BAD_PAYLOAD_MESSAGE, command.id)
+    }
+
+    // (5) 판정 일체를 순수 게이트에 위임한다. 관찰자 flags는 여기서 1회만 합성한다.
     const flags = composeCharacterFlags(live.character, deps.now())
     const outcome = resolveGet({
       room,
-      query: command.target,
-      ordinal: command.ordinal,
+      selector,
       observerFlags: flags,
       observerClass: live.character.class,
       gold: live.character.gold,
@@ -271,14 +279,14 @@ export function createGetHandler(deps: GetHandlerDeps): CommandHandler {
       return makeErrorEvent('rule_rejected', rejectMessage(outcome), command.id)
     }
 
-    // (5) 참조 동일성으로 위치를 찾는다. 게이트가 같은 틱에 room.items 원소를 돌려주므로 -1은 불변식
+    // (6) 참조 동일성으로 위치를 찾는다. 게이트가 같은 틱에 room.items 원소를 돌려주므로 -1은 불변식
     //     위반이며, 그대로 splice(-1, 1)하면 엉뚱한 마지막 아이템이 사라지므로 상태를 바꾸기 전에 막는다.
     const index = room.items.indexOf(outcome.item)
     if (index < 0) {
       return makeErrorEvent('internal', '주울 아이템을 방에서 찾을 수 없습니다', command.id)
     }
 
-    // (6) 성공 분기 — 상태 변경·마킹·관찰자 전송·본인 반환.
+    // (7) 성공 분기 — 상태 변경·마킹·관찰자 전송·본인 반환.
     if (outcome.kind === 'money') return pickUpMoney(deps, live, room, index, outcome.item)
     return pickUpObject(deps, live, room, index, outcome.item, command.id)
   }

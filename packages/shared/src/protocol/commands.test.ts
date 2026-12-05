@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { clientCommandSchema } from './commands.js'
-import { COMMAND_ORDINAL_MAX, COMMAND_TARGET_MAX } from './payloads.js'
+import { COMMAND_ID_MAX, COMMAND_ORDINAL_MAX, COMMAND_TARGET_MAX } from './payloads.js'
 
 describe('clientCommandSchema (client→server 봉투)', () => {
   describe('system:ready', () => {
@@ -531,9 +531,68 @@ describe('clientCommandSchema (client→server 봉투)', () => {
           .success,
       ).toBe(false)
     })
+
+    // instanceId 지목 — 버튼이 방 개체를 정확히 지목하는 경로. target·instanceId 중 정확히 하나만 허용한다.
+    it('instanceId만 있으면 통과한다', () => {
+      const parsed = clientCommandSchema.safeParse({ type: 'combat:attack', instanceId: '64:c0' })
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'combat:attack') {
+        expect(parsed.data.instanceId).toBe('64:c0')
+        expect(parsed.data.target).toBeUndefined()
+      }
+    })
+
+    it('target·instanceId가 둘 다 없으면 거부한다', () => {
+      expect(clientCommandSchema.safeParse({ type: 'combat:attack', id: 'a1' }).success).toBe(false)
+    })
+
+    it('target·instanceId가 둘 다 있으면 거부한다', () => {
+      expect(
+        clientCommandSchema.safeParse({
+          type: 'combat:attack',
+          target: '고블린',
+          instanceId: '64:c0',
+        }).success,
+      ).toBe(false)
+    })
+
+    it('instanceId와 ordinal을 함께 보내면 거부한다 (ordinal은 target이 있을 때만)', () => {
+      expect(
+        clientCommandSchema.safeParse({ type: 'combat:attack', instanceId: '64:c0', ordinal: 1 })
+          .success,
+      ).toBe(false)
+    })
+
+    it('instanceId가 빈 문자열이면 거부한다', () => {
+      expect(clientCommandSchema.safeParse({ type: 'combat:attack', instanceId: '' }).success).toBe(
+        false,
+      )
+    })
+
+    it(`instanceId 길이 상한(${COMMAND_ID_MAX})은 통과하고 넘으면 거부한다`, () => {
+      expect(
+        clientCommandSchema.safeParse({
+          type: 'combat:attack',
+          instanceId: 'x'.repeat(COMMAND_ID_MAX),
+        }).success,
+      ).toBe(true)
+      expect(
+        clientCommandSchema.safeParse({
+          type: 'combat:attack',
+          instanceId: 'x'.repeat(COMMAND_ID_MAX + 1),
+        }).success,
+      ).toBe(false)
+    })
+
+    it('instanceId 지목에서도 알 수 없는 키를 거부한다 (strict)', () => {
+      expect(
+        clientCommandSchema.safeParse({ type: 'combat:attack', instanceId: '64:c0', extra: true })
+          .success,
+      ).toBe(false)
+    })
   })
 
-  // 줍기 명령 — combat:attack과 같은 "대상 + 서수" 패턴(targetOrdinalPayloadSchema spread)이다.
+  // 줍기 명령 — progress:study와 같은 "대상 + 서수" 패턴(targetOrdinalPayloadSchema spread)이다.
   describe('item:get', () => {
     it('target만 있으면 통과한다 (ordinal·id 생략)', () => {
       const parsed = clientCommandSchema.safeParse({ type: 'item:get', target: '돈' })
@@ -602,6 +661,59 @@ describe('clientCommandSchema (client→server 봉투)', () => {
     it('알 수 없는 키를 거부한다 (strict)', () => {
       expect(
         clientCommandSchema.safeParse({ type: 'item:get', target: '돈', extra: true }).success,
+      ).toBe(false)
+    })
+
+    // instanceId 지목 — 버튼이 방 바닥 아이템을 정확히 지목하는 경로(combat:attack과 같은 매트릭스).
+    it('instanceId만 있으면 통과한다', () => {
+      const parsed = clientCommandSchema.safeParse({ type: 'item:get', instanceId: '1:i0' })
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'item:get') {
+        expect(parsed.data.instanceId).toBe('1:i0')
+        expect(parsed.data.target).toBeUndefined()
+      }
+    })
+
+    it('target·instanceId가 둘 다 없으면 거부한다', () => {
+      expect(clientCommandSchema.safeParse({ type: 'item:get', id: 'g1' }).success).toBe(false)
+    })
+
+    it('target·instanceId가 둘 다 있으면 거부한다', () => {
+      expect(
+        clientCommandSchema.safeParse({ type: 'item:get', target: '돈', instanceId: '1:i0' })
+          .success,
+      ).toBe(false)
+    })
+
+    it('instanceId와 ordinal을 함께 보내면 거부한다 (ordinal은 target이 있을 때만)', () => {
+      expect(
+        clientCommandSchema.safeParse({ type: 'item:get', instanceId: '1:i0', ordinal: 1 }).success,
+      ).toBe(false)
+    })
+
+    it('instanceId가 빈 문자열이면 거부한다', () => {
+      expect(clientCommandSchema.safeParse({ type: 'item:get', instanceId: '' }).success).toBe(
+        false,
+      )
+    })
+
+    it(`instanceId 길이 상한(${COMMAND_ID_MAX})은 통과하고 넘으면 거부한다`, () => {
+      expect(
+        clientCommandSchema.safeParse({ type: 'item:get', instanceId: 'x'.repeat(COMMAND_ID_MAX) })
+          .success,
+      ).toBe(true)
+      expect(
+        clientCommandSchema.safeParse({
+          type: 'item:get',
+          instanceId: 'x'.repeat(COMMAND_ID_MAX + 1),
+        }).success,
+      ).toBe(false)
+    })
+
+    it('instanceId 지목에서도 알 수 없는 키를 거부한다 (strict)', () => {
+      expect(
+        clientCommandSchema.safeParse({ type: 'item:get', instanceId: '1:i0', extra: true })
+          .success,
       ).toBe(false)
     })
   })
@@ -738,6 +850,65 @@ describe('clientCommandSchema (client→server 봉투)', () => {
         clientCommandSchema.safeParse({ type: 'progress:cast', spell: '화염', extra: true })
           .success,
       ).toBe(false)
+    })
+
+    describe('대상 필드 — target·instanceId·characterId 중 최대 하나', () => {
+      const base = { type: 'progress:cast', spell: '화염' } as const
+
+      it('instanceId 하나만 실은 시전을 통과시키고 값을 보존한다', () => {
+        const parsed = clientCommandSchema.safeParse({ ...base, instanceId: 'c-1' })
+        expect(parsed.success).toBe(true)
+        if (parsed.success && parsed.data.type === 'progress:cast') {
+          expect(parsed.data.instanceId).toBe('c-1')
+        }
+      })
+
+      it('characterId 하나만 실은 시전을 통과시키고 값을 보존한다', () => {
+        const parsed = clientCommandSchema.safeParse({ ...base, characterId: 'ch-1' })
+        expect(parsed.success).toBe(true)
+        if (parsed.success && parsed.data.type === 'progress:cast') {
+          expect(parsed.data.characterId).toBe('ch-1')
+        }
+      })
+
+      it('대상 필드가 없거나 target 하나만 있으면 통과한다', () => {
+        expect(clientCommandSchema.safeParse(base).success).toBe(true)
+        expect(clientCommandSchema.safeParse({ ...base, target: '고블린' }).success).toBe(true)
+      })
+
+      it('두 개 이상을 동시에 실으면 거부한다 (세 조합 전부와 셋 모두)', () => {
+        const combos = [
+          { target: '고블린', instanceId: 'c-1' },
+          { target: '고블린', characterId: 'ch-1' },
+          { instanceId: 'c-1', characterId: 'ch-1' },
+          { target: '고블린', instanceId: 'c-1', characterId: 'ch-1' },
+        ]
+        for (const combo of combos) {
+          expect(clientCommandSchema.safeParse({ ...base, ...combo }).success).toBe(false)
+        }
+      })
+
+      it('id 지목에 ordinal을 함께 실으면 거부한다', () => {
+        expect(
+          clientCommandSchema.safeParse({ ...base, instanceId: 'c-1', ordinal: 1 }).success,
+        ).toBe(false)
+        expect(
+          clientCommandSchema.safeParse({ ...base, characterId: 'ch-1', ordinal: 1 }).success,
+        ).toBe(false)
+      })
+
+      it(`id 빈 문자열과 길이 상한(${COMMAND_ID_MAX}) 초과를 거부하고 상한은 통과한다`, () => {
+        for (const field of ['instanceId', 'characterId'] as const) {
+          expect(clientCommandSchema.safeParse({ ...base, [field]: '' }).success).toBe(false)
+          expect(
+            clientCommandSchema.safeParse({ ...base, [field]: 'x'.repeat(COMMAND_ID_MAX + 1) })
+              .success,
+          ).toBe(false)
+          expect(
+            clientCommandSchema.safeParse({ ...base, [field]: 'x'.repeat(COMMAND_ID_MAX) }).success,
+          ).toBe(true)
+        }
+      })
     })
   })
 

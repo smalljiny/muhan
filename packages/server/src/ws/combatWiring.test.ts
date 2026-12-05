@@ -47,6 +47,7 @@ import { createWorldRuntime } from '../world/worldRuntime.js'
 import { makeCreature, makeRoom as makeRoomBase, flagsHex } from '../world/roomFixtures.testutil.js'
 import { makeCharacter as makeCharacterFixture } from '../world/characterFixtures.testutil.js'
 import { MSUMMO } from '../world/hexFlags.js'
+import { resolveRoomCreatureById } from '../world/roomTargetResolvers.js'
 import type { SpawnTemplate, SpawnTemplateIndex } from '../world/spawn.js'
 import { createInstanceIdAllocator } from '../world/spawn.js'
 import { assemblePlayerCombatState } from '../combat/assemblePlayerCombatState.js'
@@ -375,6 +376,17 @@ describe('createLiveWorldWiring — attackDeps 파생', () => {
     )
     expect(wiring.attackDeps.now).toBe(h.bundle.now)
     expect(wiring.attackDeps.rng).toBe(defaultCombatRng)
+  })
+
+  it('attackDeps는 id 지목용 크리처 리졸버로 모듈 순수 함수를 그대로 싣는다(재생성 없음)', () => {
+    const room = makeRoom(4)
+    const h = makeBundle(new Map<number, RoomNode>([[4, room]]), makeCharacter('char-1', 4))
+
+    const wiring = createLiveWorldWiring(h.bundle)
+
+    expect(wiring.attackDeps.resolveRoomCreatureById).toBe(resolveRoomCreatureById)
+    // castDeps는 createCastDeps로 attackDeps를 이어받으므로 같은 참조다.
+    expect(wiring.castDeps.resolveRoomCreatureById).toBe(resolveRoomCreatureById)
   })
 
   it('원장은 1회만 생성돼 공격 핸들러와 사망 seam이 같은 참조를 공유한다', () => {

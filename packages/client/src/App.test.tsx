@@ -10,6 +10,7 @@ import type { SocketLike } from './transport/wsClient'
 
 function makeFakeSocket(): SocketLike {
   return {
+    readyState: 1,
     send: vi.fn(),
     close: vi.fn(),
     onopen: null,
@@ -21,11 +22,7 @@ function makeFakeSocket(): SocketLike {
 
 // 단일 ServerEvent를 소켓 onmessage로 발생시킨다. WsClient는 수신 프레임을 문자열로 기대한다.
 function emit(socket: SocketLike, event: unknown): void {
-  act(() =>
-    socket.onmessage?.(
-      new MessageEvent('message', { data: JSON.stringify(event) }),
-    ),
-  )
+  act(() => socket.onmessage?.(new MessageEvent('message', { data: JSON.stringify(event) })))
 }
 
 const CHARACTER = { characterId: 'c1', name: '용사', class: 1, race: 1, level: 5 }
@@ -387,6 +384,400 @@ describe('App', () => {
     expect(screen.getByRole('list', { name: '이벤트 로그' })).toBeInTheDocument()
     expect(screen.getByLabelText('명령')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '보내기' })).toBeInTheDocument()
+  })
+
+  // 방 패널 행 조작 — 공격·주워 버튼이 instanceId 프레임을 보내고, 결과·거부가 기존 로그·배너 경로로 보인다.
+  describe('attack and pickup buttons', () => {
+    const BATTLE_ROOM = makeRoom({
+      roomId: 64,
+      creatures: [
+        { instanceId: '64:c0', name: '들쥐', level: 2 },
+        { instanceId: '64:c1', name: '들쥐', level: 2 },
+      ],
+      items: [{ instanceId: '64:i0', name: '37냥' }],
+    })
+
+    function renderInBattleRoom() {
+      const user = userEvent.setup()
+      const send = vi.fn<(data: string) => void>()
+      const socket: SocketLike = { ...makeFakeSocket(), send }
+      render(<App socketFactory={() => socket} />)
+      driveToEntered(socket)
+      emit(socket, roomEvent(BATTLE_ROOM))
+      return { user, send, socket }
+    }
+
+    function parsedFrame(send: Mock<(data: string) => void>, type: string): unknown {
+      return JSON.parse(sentFrame(send, type))
+    }
+
+    it('sends combat:attack with the clicked creature row instanceId', async () => {
+      const { user, send } = renderInBattleRoom()
+
+      // 두 번째 같은 이름 몬스터를 눌러 creatures[0] 하드코딩 연결을 배제한다.
+      const second = within(screen.getByLabelText('몬스터')).getAllByRole('listitem')[1]
+      if (second === undefined) throw new Error('두 번째 몬스터 행이 없다')
+      await user.click(within(second).getByRole('button', { name: '공격' }))
+
+      expect(parsedFrame(send, 'combat:attack')).toEqual({
+        type: 'combat:attack',
+        instanceId: '64:c1',
+      })
+    })
+
+    it('sends item:get with the clicked item row instanceId', async () => {
+      const { user, send } = renderInBattleRoom()
+
+      await user.click(screen.getByRole('button', { name: '주워' }))
+
+      expect(parsedFrame(send, 'item:get')).toEqual({ type: 'item:get', instanceId: '64:i0' })
+    })
+
+    it('shows the pickup sentence in the event log on item:gotGold', () => {
+      const { socket } = renderInBattleRoom()
+
+      emit(socket, { type: 'item:gotGold', name: '37냥', amount: 37, gold: 537 })
+
+      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+      expect(
+        log.getByText('당신은 37냥을(를) 줍습니다. 당신은 이제 537냥을 갖고 있습니다.'),
+      ).toBeInTheDocument()
+    })
+
+    it('shows the error banner when the server rejects the command with rule_rejected', async () => {
+      const { user, send, socket } = renderInBattleRoom()
+
+      const firstAttack = screen.getAllByRole('button', { name: '공격' })[0]
+      if (firstAttack === undefined) throw new Error('공격 버튼이 없다')
+      await user.click(firstAttack)
+      expect(parsedFrame(send, 'combat:attack')).toEqual({
+        type: 'combat:attack',
+        instanceId: '64:c0',
+      })
+      emit(socket, { type: 'error', code: 'rule_rejected', message: '그런 것은 없습니다.' })
+
+      expect(screen.getByRole('alert')).toHaveTextContent('그런 것은 없습니다.')
+    })
+
+    it('disables attack and pickup buttons when the status is not ready', () => {
+      const { socket } = renderInBattleRoom()
+      const buttons = () => [
+        ...screen.getAllByRole('button', { name: '공격' }),
+        screen.getByRole('button', { name: '주워' }),
+      ]
+      for (const button of buttons()) expect(button).toBeEnabled()
+
+      act(() => socket.onclose?.(new CloseEvent('close')))
+
+      for (const button of buttons()) expect(button).toBeDisabled()
+    })
+  })
+
+  describe('train and inventory buttons', () => {
+    function renderInRoom() {
+      const user = userEvent.setup()
+      const send = vi.fn<(data: string) => void>()
+      const socket: SocketLike = { ...makeFakeSocket(), send }
+      render(<App socketFactory={() => socket} />)
+      driveToEntered(socket)
+      emit(socket, roomEvent(makeRoom()))
+      return { user, send, socket }
+    }
+
+    function parsedFrame(send: Mock<(data: string) => void>, type: string): unknown {
+      return JSON.parse(sentFrame(send, type))
+    }
+
+    const TRAINED = {
+      type: 'progress:trained',
+      level: 6,
+      levelsGained: 1,
+      experience: 1200,
+      gold: 300,
+      hpCurrent: 40,
+      mpCurrent: 12,
+      stats: [10, 11, 12, 13, 14],
+      prestige: 'none',
+    }
+
+    it('sends progress:train when 수련 is clicked and logs progress:trained', async () => {
+      const { user, send, socket } = renderInRoom()
+
+      await user.click(screen.getByRole('button', { name: '수련' }))
+      expect(parsedFrame(send, 'progress:train')).toEqual({ type: 'progress:train' })
+
+      emit(socket, TRAINED)
+
+      // progress:trained는 describeEvent에 전용 문구가 없어 기본 표시(원시 JSON)를 따른다.
+      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+      expect(log.getByText(JSON.stringify(TRAINED))).toBeInTheDocument()
+    })
+
+    it('shows the error banner when the server rejects 수련 with rule_rejected', async () => {
+      const { user, send, socket } = renderInRoom()
+
+      await user.click(screen.getByRole('button', { name: '수련' }))
+      expect(parsedFrame(send, 'progress:train')).toEqual({ type: 'progress:train' })
+      emit(socket, { type: 'error', code: 'rule_rejected', message: '경험이 부족합니다.' })
+
+      expect(screen.getByRole('alert')).toHaveTextContent('경험이 부족합니다.')
+    })
+
+    it('sends inventory:list when 소지품 is clicked and logs the list summary', async () => {
+      const { user, send, socket } = renderInRoom()
+
+      await user.click(screen.getByRole('button', { name: '소지품' }))
+      expect(parsedFrame(send, 'inventory:list')).toEqual({ type: 'inventory:list' })
+
+      emit(socket, {
+        type: 'inventory:snapshot',
+        reason: 'list',
+        items: [
+          { id: 'o1', name: '단검', equipped: false, slot: null },
+          { id: 'o2', name: '약초', equipped: false, slot: null },
+          { id: 'o3', name: '약초', equipped: false, slot: null },
+          { id: 'o4', name: '가죽갑옷', equipped: true, slot: 3 },
+        ],
+      })
+
+      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+      expect(log.getByText('소지품: 단검, 약초 2개.')).toBeInTheDocument()
+    })
+
+    it('disables 수련 and 소지품 when the status is not ready', () => {
+      const { socket } = renderInRoom()
+      const buttons = () => [
+        screen.getByRole('button', { name: '수련' }),
+        screen.getByRole('button', { name: '소지품' }),
+      ]
+      for (const button of buttons()) expect(button).toBeEnabled()
+
+      act(() => socket.onclose?.(new CloseEvent('close')))
+
+      for (const button of buttons()) expect(button).toBeDisabled()
+    })
+
+    it('renders the action bar between the room panel and the event log', () => {
+      renderInRoom()
+
+      const room = screen.getByLabelText('방')
+      const bar = screen.getByRole('group', { name: '행동' })
+      const log = screen.getByRole('list', { name: '이벤트 로그' })
+      expect(room.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(bar.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+  })
+
+  describe('say input', () => {
+    // readyState를 테스트가 바꿀 수 있도록 getter로 노출한다(SocketLike.readyState는 readonly).
+    function renderInRoom() {
+      const user = userEvent.setup()
+      const send = vi.fn<(data: string) => void>()
+      const state = { readyState: 1 }
+      const socket: SocketLike = {
+        ...makeFakeSocket(),
+        send,
+        get readyState() {
+          return state.readyState
+        },
+      }
+      render(<App socketFactory={() => socket} />)
+      driveToEntered(socket)
+      emit(socket, roomEvent(makeRoom()))
+      return { user, send, socket, state }
+    }
+
+    it('sends chat:message on the say channel and logs chat:said as "[말] 이름: 내용"', async () => {
+      const { user, send, socket } = renderInRoom()
+
+      await user.type(screen.getByRole('textbox', { name: '말 입력' }), '안녕')
+      await user.click(screen.getByRole('button', { name: '말' }))
+
+      expect(JSON.parse(sentFrame(send, 'chat:message'))).toEqual({
+        type: 'chat:message',
+        channel: 'say',
+        text: '안녕',
+      })
+      expect(screen.getByRole('textbox', { name: '말 입력' })).toHaveValue('')
+
+      emit(socket, {
+        type: 'chat:said',
+        channel: 'say',
+        speakerCharacterId: 'c2',
+        speakerName: '가람',
+        text: '반가워',
+      })
+
+      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+      expect(log.getByText('[말] 가람: 반가워')).toBeInTheDocument()
+    })
+
+    it('keeps the draft and shows 보내지 못했습니다. when the socket is closing', async () => {
+      const { user, send, state } = renderInRoom()
+      // CLOSING(2) — onclose 전이라 status는 ready로 남아 입력·제출이 열려 있다. WsClient.send만 송신을 막는다.
+      state.readyState = 2
+      const sayButton = screen.getByRole('button', { name: '말' })
+      expect(sayButton).toBeEnabled()
+
+      await user.type(screen.getByRole('textbox', { name: '말 입력' }), '안녕')
+      await user.click(sayButton)
+
+      const frames = send.mock.calls.map((call) => call[0])
+      expect(frames.some((f) => f.includes('"type":"chat:message"'))).toBe(false)
+      expect(screen.getByText('보내지 못했습니다.')).toBeInTheDocument()
+      expect(screen.getByRole('textbox', { name: '말 입력' })).toHaveValue('안녕')
+    })
+
+    it('disables 말 when the status is not ready', () => {
+      const { socket } = renderInRoom()
+      expect(screen.getByRole('button', { name: '말' })).toBeEnabled()
+
+      act(() => socket.onclose?.(new CloseEvent('close')))
+
+      expect(screen.getByRole('button', { name: '말' })).toBeDisabled()
+    })
+
+    it('renders the say input between the action bar and the event log', () => {
+      renderInRoom()
+
+      const bar = screen.getByRole('group', { name: '행동' })
+      const say = screen.getByRole('textbox', { name: '말 입력' })
+      const log = screen.getByRole('list', { name: '이벤트 로그' })
+      expect(bar.compareDocumentPosition(say) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(say.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+  })
+
+  describe('cast form', () => {
+    const CAST_ROOM = makeRoom({
+      roomId: 64,
+      occupants: [
+        { characterId: 'c1', name: '타이' },
+        { characterId: 'c2', name: '가람' },
+      ],
+      creatures: [
+        { instanceId: '64:c0', name: '들쥐', level: 2 },
+        { instanceId: '64:c1', name: '들쥐', level: 2 },
+      ],
+    })
+
+    function renderInCastRoom() {
+      const user = userEvent.setup()
+      const send = vi.fn<(data: string) => void>()
+      const socket: SocketLike = { ...makeFakeSocket(), send }
+      render(<App socketFactory={() => socket} />)
+      driveToEntered(socket)
+      emit(socket, roomEvent(CAST_ROOM))
+      return { user, send, socket }
+    }
+
+    function castFrame(send: Mock<(data: string) => void>): unknown {
+      return JSON.parse(sentFrame(send, 'progress:cast'))
+    }
+
+    const spellInput = () => screen.getByRole('textbox', { name: '주문명' })
+    const targetSelect = () => screen.getByRole('combobox', { name: '대상' })
+    const castButton = () => screen.getByRole('button', { name: '주문' })
+
+    it('sends progress:cast with only the spell for the default self target and logs magic:cast', async () => {
+      const { user, send, socket } = renderInCastRoom()
+
+      await user.type(spellInput(), '화염')
+      await user.click(castButton())
+
+      expect(castFrame(send)).toEqual({ type: 'progress:cast', spell: '화염' })
+
+      emit(socket, {
+        type: 'magic:cast',
+        outcome: 'self',
+        spellName: '화염',
+        damage: 7,
+        clampedToOne: false,
+      })
+
+      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+      expect(
+        log.getByText('당신은 화염 주문을 자신에게 겁니다. 주술이 7만큼의 피해를 주었습니다.'),
+      ).toBeInTheDocument()
+    })
+
+    it('sends progress:cast with the instanceId of the chosen duplicate-name creature and logs the hit', async () => {
+      const { user, send, socket } = renderInCastRoom()
+
+      await user.type(spellInput(), '화염')
+      await user.selectOptions(targetSelect(), '들쥐 (2) Lv.2')
+      await user.click(castButton())
+
+      expect(castFrame(send)).toEqual({ type: 'progress:cast', spell: '화염', instanceId: '64:c1' })
+
+      emit(socket, {
+        type: 'magic:cast',
+        outcome: 'hit',
+        spellName: '화염',
+        targetName: '들쥐',
+        damage: 12,
+        killed: false,
+      })
+
+      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+      expect(
+        log.getByText('당신은 화염 주문을 들쥐에게 걸었습니다. 주문이 12만큼의 피해를 주었습니다.'),
+      ).toBeInTheDocument()
+    })
+
+    it('sends progress:cast with the characterId of another person and omits self from the targets', async () => {
+      const { user, send } = renderInCastRoom()
+      const labels = within(targetSelect())
+        .getAllByRole('option')
+        .map((option) => option.textContent)
+      expect(labels).not.toContain('타이')
+
+      await user.type(spellInput(), '치료')
+      await user.selectOptions(targetSelect(), '가람')
+      await user.click(castButton())
+
+      expect(castFrame(send)).toEqual({ type: 'progress:cast', spell: '치료', characterId: 'c2' })
+    })
+
+    it('shows the error banner when the server rejects the cast with rule_rejected', async () => {
+      const { user, send, socket } = renderInCastRoom()
+
+      await user.type(spellInput(), '화염')
+      await user.click(castButton())
+      expect(castFrame(send)).toEqual({ type: 'progress:cast', spell: '화염' })
+      emit(socket, { type: 'error', code: 'rule_rejected', message: '그런 주문은 모릅니다.' })
+
+      expect(screen.getByRole('alert')).toHaveTextContent('그런 주문은 모릅니다.')
+    })
+
+    it('disables 주문 when the status is not ready', () => {
+      const { socket } = renderInCastRoom()
+      expect(castButton()).toBeEnabled()
+
+      act(() => socket.onclose?.(new CloseEvent('close')))
+
+      expect(castButton()).toBeDisabled()
+    })
+
+    it('renders RoomPanel, ActionBar, CastForm, SayInput, EventLog, CommandInput in DOM order', () => {
+      renderInCastRoom()
+
+      const ordered = [
+        screen.getByLabelText('방'),
+        screen.getByRole('group', { name: '행동' }),
+        spellInput(),
+        screen.getByRole('textbox', { name: '말 입력' }),
+        screen.getByRole('list', { name: '이벤트 로그' }),
+        screen.getByRole('button', { name: '보내기' }),
+      ]
+      for (const [index, element] of ordered.entries()) {
+        const next = ordered[index + 1]
+        if (next === undefined) break
+        expect(
+          element.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy()
+      }
+    })
   })
 
   // 미연결 차단 — status !== 'ready'이면 출구·보내기가 비활성이고, ready 재도달 시 다시 열린다(스펙 §3.5).

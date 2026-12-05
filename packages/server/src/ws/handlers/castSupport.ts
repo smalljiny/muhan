@@ -17,7 +17,12 @@ import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { applySupportEffect } from '../applySupportEffect.js'
 import { isolateCall, safeLogError } from '../isolate.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
-import { checkSupportGates, resolveSupportTarget, type SupportTargetDeps } from '../castGates.js'
+import {
+  checkSupportGates,
+  resolveSupportTarget,
+  type CastTargetSelector,
+  type SupportTargetDeps,
+} from '../castGates.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { refreshCombatState } from '../refreshCombatState.js'
 import { makeErrorEvent } from '../serverEvent.js'
@@ -35,6 +40,7 @@ export type CastSupportDeps = Pick<
   | 'liveRegistry'
   | 'combatRegistry'
   | 'resolveRoomPlayer'
+  | 'resolveRoomPlayerById'
   | 'resolveCharacterName'
   | 'rng'
   | 'markCharacterDirty'
@@ -59,6 +65,8 @@ export interface SupportCastInput {
   readonly registered: PlayerCombatState | undefined
   readonly spellNo: number
   readonly spell: SupportSpell
+  /** cast 핸들러가 와이어 대상 필드에서 1회 접은 지목(`castTargetSelectorOf`). */
+  readonly selector: CastTargetSelector
 }
 
 /** 효과를 받을 캐릭터 id — self는 시전자, player는 지목 대상, room은 방 안 라이브 플레이어 전원(시전자 포함). */
@@ -107,6 +115,7 @@ export function createCastSupport(
 ): (input: SupportCastInput) => ServerEvent | readonly ServerEvent[] {
   const targetDeps: SupportTargetDeps = {
     resolveRoomPlayer: deps.resolveRoomPlayer,
+    resolveRoomPlayerById: deps.resolveRoomPlayerById,
     resolveCharacterName: deps.resolveCharacterName,
     isLive: (characterId: string): boolean => deps.liveRegistry.get(characterId) !== undefined,
   }
@@ -190,8 +199,7 @@ function resolveSupport(targetDeps: SupportTargetDeps, input: SupportCastInput):
     casterId,
     state.class,
     spell,
-    command.target,
-    command.ordinal,
+    input.selector,
   )
   if (target.kind === 'rejected') return rejected('rule_rejected', target.message, command.id)
   return { ok: true, state, caster, spellName, target }

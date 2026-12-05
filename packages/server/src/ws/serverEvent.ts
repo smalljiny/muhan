@@ -1,5 +1,8 @@
 import type { ErrorCode, ServerEvent } from 'shared'
 
+/** 명령 payload가 스키마 계약을 벗어났을 때의 bad_payload 문구 — 라우터·핸들러가 공유한다. */
+export const BAD_PAYLOAD_MESSAGE = '명령 payload 형식이 올바르지 않다'
+
 /**
  * error 이벤트 봉투를 만드는 단일 헬퍼 — 라우터·명령 핸들러가 공유한다.
  *
