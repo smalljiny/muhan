@@ -473,6 +473,101 @@ describe('App', () => {
     })
   })
 
+  describe('train and inventory buttons', () => {
+    function renderInRoom() {
+      const user = userEvent.setup()
+      const send = vi.fn<(data: string) => void>()
+      const socket: SocketLike = { ...makeFakeSocket(), send }
+      render(<App socketFactory={() => socket} />)
+      driveToEntered(socket)
+      emit(socket, roomEvent(makeRoom()))
+      return { user, send, socket }
+    }
+
+    function parsedFrame(send: Mock<(data: string) => void>, type: string): unknown {
+      return JSON.parse(sentFrame(send, type))
+    }
+
+    const TRAINED = {
+      type: 'progress:trained',
+      level: 6,
+      levelsGained: 1,
+      experience: 1200,
+      gold: 300,
+      hpCurrent: 40,
+      mpCurrent: 12,
+      stats: [10, 11, 12, 13, 14],
+      prestige: 'none',
+    }
+
+    it('sends progress:train when 수련 is clicked and logs progress:trained', async () => {
+      const { user, send, socket } = renderInRoom()
+
+      await user.click(screen.getByRole('button', { name: '수련' }))
+      expect(parsedFrame(send, 'progress:train')).toEqual({ type: 'progress:train' })
+
+      emit(socket, TRAINED)
+
+      // progress:trained는 describeEvent에 전용 문구가 없어 기본 표시(원시 JSON)를 따른다.
+      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+      expect(log.getByText(JSON.stringify(TRAINED))).toBeInTheDocument()
+    })
+
+    it('shows the error banner when the server rejects 수련 with rule_rejected', async () => {
+      const { user, send, socket } = renderInRoom()
+
+      await user.click(screen.getByRole('button', { name: '수련' }))
+      expect(parsedFrame(send, 'progress:train')).toEqual({ type: 'progress:train' })
+      emit(socket, { type: 'error', code: 'rule_rejected', message: '경험이 부족합니다.' })
+
+      expect(screen.getByRole('alert')).toHaveTextContent('경험이 부족합니다.')
+    })
+
+    it('sends inventory:list when 소지품 is clicked and logs the list summary', async () => {
+      const { user, send, socket } = renderInRoom()
+
+      await user.click(screen.getByRole('button', { name: '소지품' }))
+      expect(parsedFrame(send, 'inventory:list')).toEqual({ type: 'inventory:list' })
+
+      emit(socket, {
+        type: 'inventory:snapshot',
+        reason: 'list',
+        items: [
+          { id: 'o1', name: '단검', equipped: false, slot: null },
+          { id: 'o2', name: '약초', equipped: false, slot: null },
+          { id: 'o3', name: '약초', equipped: false, slot: null },
+          { id: 'o4', name: '가죽갑옷', equipped: true, slot: 3 },
+        ],
+      })
+
+      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+      expect(log.getByText('소지품: 단검, 약초 2개.')).toBeInTheDocument()
+    })
+
+    it('disables 수련 and 소지품 when the status is not ready', () => {
+      const { socket } = renderInRoom()
+      const buttons = () => [
+        screen.getByRole('button', { name: '수련' }),
+        screen.getByRole('button', { name: '소지품' }),
+      ]
+      for (const button of buttons()) expect(button).toBeEnabled()
+
+      act(() => socket.onclose?.(new CloseEvent('close')))
+
+      for (const button of buttons()) expect(button).toBeDisabled()
+    })
+
+    it('renders the action bar between the room panel and the event log', () => {
+      renderInRoom()
+
+      const room = screen.getByLabelText('방')
+      const bar = screen.getByRole('group', { name: '행동' })
+      const log = screen.getByRole('list', { name: '이벤트 로그' })
+      expect(room.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(bar.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+  })
+
   // 미연결 차단 — status !== 'ready'이면 출구·보내기가 비활성이고, ready 재도달 시 다시 열린다(스펙 §3.5).
   describe('controls disabled while status is not ready', () => {
     function expectControlsDisabled(disabled: boolean): void {

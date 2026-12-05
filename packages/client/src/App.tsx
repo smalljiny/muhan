@@ -2,6 +2,7 @@
 // 경량 컴포넌트에 데이터/콜백을 주입한다. socketFactory는 테스트 주입용 seam(미주입 시 실제 WebSocket).
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 
+import { ActionBar } from './components/ActionBar'
 import { CharacterList } from './components/CharacterList'
 import { CommandInput } from './components/CommandInput'
 import { ConnectionStatus } from './components/ConnectionStatus'
@@ -51,6 +52,9 @@ export function App({ socketFactory }: AppProps = {}) {
   // 행 조작 송신 — 반환 boolean(송신 실패)은 버린다. 실패는 WsClient가 스냅샷 errors에 이미 기록한다.
   const attack = useCallback((instanceId: string) => client.attack(instanceId), [client])
   const getItem = useCallback((instanceId: string) => client.getItem(instanceId), [client])
+  // 인자 없는 명령 송신 — 반환 boolean은 위와 같은 이유로 버린다.
+  const train = useCallback(() => client.train(), [client])
+  const listInventory = useCallback(() => client.listInventory(), [client])
   const dismissError = useCallback(() => client.dismissError(), [client])
 
   const { phase, characterList, activePrompt, lastError } = snapshot.session
@@ -97,6 +101,13 @@ export function App({ socketFactory }: AppProps = {}) {
                 disabled={controlsDisabled}
               />
             )}
+            {/* 방 패널과 이벤트 로그 사이 — 결과(progress:trained·소지품 요약)는 바로 아래 로그에, 거부는 오류
+                배너에 기존 경로로 보인다. 방이 아직 없어도(room === null) 명령은 보낼 수 있어 무조건 렌더한다. */}
+            <ActionBar
+              onTrain={train}
+              onListInventory={listInventory}
+              disabled={controlsDisabled}
+            />
             <EventLog events={snapshot.events} selfCharacterId={snapshot.session.characterId} />
             <CommandInput onSubmitEcho={sendEcho} disabled={controlsDisabled} />
           </>
