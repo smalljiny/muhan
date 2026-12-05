@@ -644,6 +644,35 @@ describe('방 스코프 대상 리졸버 노출 (몬스터·플레이어)', () =
     expect(getSpy).toHaveBeenCalledWith('char-1')
     getSpy.mockRestore()
   })
+
+  it('노출된 플레이어 id 리졸버가 이름이 해석되는 점유자 id만 돌려주고 attackDeps와 같은 인스턴스다(#3)', () => {
+    const room = makeRoom(3, ['char-1', 'char-ghost'])
+    const h = makeBundle(new Map<number, RoomNode>([[3, room]]))
+    h.liveRegistry.register({ character: makeCharacter('char-1', 3), inventory: [] })
+
+    const wiring = createLiveWorldWiring(h.bundle)
+
+    expect(wiring.resolveRoomPlayerById(room, 'char-1')).toBe('char-1')
+    // 점유자지만 라이브 이름이 없으면 후보가 아니다 — 이름 리졸버와 같은 후보 자격.
+    expect(wiring.resolveRoomPlayerById(room, 'char-ghost')).toBeUndefined()
+    expect(wiring.resolveRoomPlayerById(room, 'char-absent')).toBeUndefined()
+    expect(wiring.attackDeps.resolveRoomPlayerById).toBe(wiring.resolveRoomPlayerById)
+  })
+
+  it('플레이어 id 리졸버는 world:room 생산자와 같은 레지스트리 인스턴스를 배후에 둔다(#3)', () => {
+    const room = makeRoom(3, ['char-1'])
+    const h = makeBundle(new Map<number, RoomNode>([[3, room]]))
+    h.liveRegistry.register({ character: makeCharacter('char-1', 3), inventory: [] })
+    const getSpy = vi.spyOn(h.liveRegistry, 'get')
+
+    const wiring = createLiveWorldWiring(h.bundle)
+
+    const before = getSpy.mock.calls.length
+    expect(wiring.resolveRoomPlayerById(room, 'char-1')).toBe('char-1')
+    expect(getSpy.mock.calls.length).toBe(before + 1)
+    expect(getSpy).toHaveBeenCalledWith('char-1')
+    getSpy.mockRestore()
+  })
 })
 
 describe('world:room 두 생산자 페이로드 동일성 (진입 vs 이동)', () => {

@@ -136,6 +136,26 @@ describe('createCastHandler — 연결 격리', () => {
   })
 })
 
+describe('createCastHandler — 대상 필드 계약 위반', () => {
+  it('대상 필드가 둘 이상이면(스키마가 막아 라이브 도달 불가) error{bad_payload}이고 부작용이 없다', () => {
+    const h = castSetup({ creatures: [makeToughCreature()] })
+    const command: ClientCommand = {
+      type: 'progress:cast',
+      spell: SPELL_NAME,
+      target: '고블린',
+      instanceId: '1:c0',
+      id: 'bp',
+    }
+
+    const events = run(h.handler, command)
+
+    expect(events).toEqual([expect.objectContaining({ type: 'error', code: 'bad_payload' })])
+    expect(events[0]).toMatchObject({ correlationId: 'bp' })
+    expect(h.room.creatures[0]?.hpcur).toBe(500)
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
+  })
+})
+
 // ── 게이트·대상 거부 ─────────────────────────────────────────────────────────
 
 describe('createCastHandler — 게이트·대상 거부는 부작용이 없다', () => {
@@ -229,6 +249,46 @@ describe('createCastHandler — 게이트·대상 거부는 부작용이 없다'
       { creatures: [makeToughCreature({ flags: flagsHex(MUNKIL) })] },
       castCommand(SPELL_NAME, { target: '고블린', id: 'req-1' }),
       '당신은 그것을 공격할 수 없습니다.',
+    )
+  })
+
+  it('instanceId 미해석 — 점유자 id여도 플레이어로 넘어가지 않고 notFound다', () => {
+    expectRejectedWithoutEffects(
+      {},
+      castCommand(SPELL_NAME, { instanceId: 'char-2', id: 'req-1' }),
+      '그런 것은 여기에 존재하지 않습니다.',
+    )
+  })
+
+  it('instanceId MUNKIL 몬스터 — "당신은 그것을 공격할 수 없습니다."', () => {
+    expectRejectedWithoutEffects(
+      { creatures: [makeToughCreature({ flags: flagsHex(MUNKIL) })] },
+      castCommand(SPELL_NAME, { instanceId: '1:c0', id: 'req-1' }),
+      '당신은 그것을 공격할 수 없습니다.',
+    )
+  })
+
+  it('characterId 다른 사람 — 사람 대상 거부(D2)', () => {
+    expectRejectedWithoutEffects(
+      {},
+      castCommand(SPELL_NAME, { characterId: 'char-2', id: 'req-1' }),
+      PLAYER_TARGET_REJECT,
+    )
+  })
+
+  it('characterId 본인 — "그런 것은 여기에 존재하지 않습니다."', () => {
+    expectRejectedWithoutEffects(
+      {},
+      castCommand(SPELL_NAME, { characterId: actor.characterId, id: 'req-1' }),
+      '그런 것은 여기에 존재하지 않습니다.',
+    )
+  })
+
+  it('characterId 떠난 사람 — "그런 것은 여기에 존재하지 않습니다."', () => {
+    expectRejectedWithoutEffects(
+      {},
+      castCommand(SPELL_NAME, { characterId: 'char-gone', id: 'req-1' }),
+      '그런 것은 여기에 존재하지 않습니다.',
     )
   })
 
@@ -363,6 +423,19 @@ describe('createCastHandler — 몬스터 대상 명중', () => {
     expect(statsOf(events).mpCurrent).toBe(50 - OSP.mp)
     // 적대 등록은 offensiveSpell 안에서 끝난다 — 살아남은 몬스터가 반격 대상으로 시전자를 안다.
     expect(h.room.creatures[0]?.enemies).toContain(actor.characterId)
+  })
+
+  it('instanceId로 같은 이름의 두 번째 몬스터를 지목해 명중한다', () => {
+    const first = makeToughCreature({ instanceId: '1:c0' })
+    const second = makeToughCreature({ instanceId: '1:c1' })
+    const h = castSetup({ creatures: [first, second] })
+
+    const events = run(h.handler, castCommand(SPELL_NAME, { instanceId: '1:c1' }))
+
+    expect(magicCastOf(events)).toMatchObject({ outcome: 'hit', targetName: '고블린' })
+    expectWireValid(events)
+    expect(h.room.creatures[0]?.hpcur).toBe(500)
+    expect(h.room.creatures[1]?.hpcur).toBeLessThan(500)
   })
 
   it('영역 성장량이 realm[osp.realm-1]에 반영되고 저장 마킹은 1회다(D13)', () => {

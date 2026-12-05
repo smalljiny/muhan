@@ -21,6 +21,14 @@ describe('createLiveWorldWiring — castDeps 파생(createCastDeps)', () => {
     expect(castDeps.combatRegistry).toBe(wiring.combatRegistry)
     expect(castDeps.markCharacterDirty).toBe(wiring.markCharacterDirty)
   })
+
+  it('castDeps의 플레이어 id 리졸버는 wiring이 1회 만든 인스턴스다(#3)', () => {
+    const { wiring } = buildHarness({ seeds: [player('char-a', '시전자', ARENA)] })
+
+    expect(wiring.castDeps.resolveRoomPlayerById).toBeTypeOf('function')
+    expect(wiring.castDeps.resolveRoomPlayerById).toBe(wiring.resolveRoomPlayerById)
+    expect(wiring.castDeps.resolveRoomPlayerById).toBe(wiring.attackDeps.resolveRoomPlayerById)
+  })
 })
 
 describe('createCommandRegistry — progress:cast 조건부 등록', () => {

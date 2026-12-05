@@ -8,6 +8,7 @@ import type {
   ResolveCharacterName,
   RoomCreatureByIdResolver,
   RoomCreatureResolver,
+  RoomPlayerByIdResolver,
   RoomPlayerResolver,
 } from '../../world/roomTargetResolvers.js'
 import { projectRoomView } from '../../world/roomView.js'
@@ -44,6 +45,8 @@ import { toRoomTargetSelector } from '../targetSelector.js'
  * 라이브 전투상태(hp·mp·쿨다운)의 단일 출처다. `resolveRoom`은 actor가 있는 방 노드 해석 seam이고,
  * `resolveRoomCreature`·`resolveRoomPlayer`는 방 스코프 대상 지목자다(질의 전처리·서수 규칙은 그들이 담당).
  * `resolveRoomCreatureById`는 `instanceId` 지목 경로의 몬스터 리졸버로, 이름 리졸버와 같은 가시성 게이트를 탄다.
+ * `resolveRoomPlayerById`는 `characterId` 지목 경로의 사람 리졸버로, 근접 공격은 쓰지 않고 시전 핸들러
+ * (`CastHandlerDeps` = 이 seam 집합)가 쓴다. wiring이 `resolveCharacterName`으로 1회 만든 인스턴스다(불변식 #3).
  * `resolveCharacterName`은 방 뷰 변환과 플레이어 해석이 **같은 인스턴스**를 공유해야 한다
  * (liveWorldWiring 불변식 #3). `now`는 현재 절대 틱 seam으로 `worldClock.currentTick()` 도메인이며,
  * 쿨다운 상수 단위(초)와 1Hz 틱이 일치한다. `rng`는 굴림 seam으로 프로덕션 연결이 `defaultCombatRng`를
@@ -69,6 +72,7 @@ export interface AttackHandlerDeps extends DeathSeams {
   readonly resolveRoomCreature: RoomCreatureResolver
   readonly resolveRoomCreatureById: RoomCreatureByIdResolver
   readonly resolveRoomPlayer: RoomPlayerResolver
+  readonly resolveRoomPlayerById: RoomPlayerByIdResolver
   readonly resolveCharacterName: ResolveCharacterName
   readonly now: () => number
   readonly rng: CombatRng

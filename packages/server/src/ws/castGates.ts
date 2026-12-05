@@ -1,6 +1,7 @@
 import {
   ospellOf,
   spellByName,
+  type ClientCommand,
   type CreatureInstance,
   type OspellEntry,
   type RoomNode,
@@ -8,7 +9,9 @@ import {
 import { F_ISSET, MUNKIL, PBLIND, PSILNC } from '../world/hexFlags.js'
 import type {
   ResolveCharacterName,
+  RoomCreatureByIdResolver,
   RoomCreatureResolver,
+  RoomPlayerByIdResolver,
   RoomPlayerResolver,
 } from '../world/roomTargetResolvers.js'
 import { hasFlag } from '../world/door.js'
@@ -201,16 +204,57 @@ export function checkCasterGates(
 
 // ── 대상 해석 ──────────────────────────────────────────────────────────────────
 
+/**
+ * 시전 대상 지목 — 와이어 `progress:cast`의 대상 필드를 판별 유니온으로 접은 것(스펙 §3.2).
+ *
+ *   - `none`: 대상 필드가 모두 없다 — 주문별 대상 생략 규칙(공격·single 자기대상, 전회복 방 전체, 도력반은 클래스별).
+ *   - `name`: 이름 접두(`target`)·서수(`ordinal`) — 현행 이름 리졸버 경로.
+ *   - `creature`: 몬스터 `instanceId` 완전 일치.
+ *   - `player`: 사람 `characterId` 완전 일치.
+ */
+export type CastTargetSelector =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'name'; readonly query: string; readonly ordinal?: number }
+  | { readonly kind: 'creature'; readonly instanceId: string }
+  | { readonly kind: 'player'; readonly characterId: string }
+
+/** 와이어 `progress:cast` 명령 — selector 변환은 대상 필드(target·ordinal·instanceId·characterId)만 읽는다. */
+type CastCommand = Extract<ClientCommand, { readonly type: 'progress:cast' }>
+
+/**
+ * 와이어 대상 필드를 `CastTargetSelector`로 접는다(순수).
+ *
+ * 스키마 refine이 "대상 필드는 최대 하나"와 "ordinal은 target이 있을 때만"을 강제하므로, 둘 이상 실린 입력은
+ * 라이브에서 도달 불가다. 그 방어선에서 어느 하나를 임의로 고르지 않고 `undefined`를 돌려 호출부가
+ * `bad_payload`로 끊게 한다(`toRoomTargetSelector` 선례). ordinal은 이름 selector에만 싣고, 생략이면 키 자체를
+ * 두지 않는다(리졸버 기본값 1로 떨어진다). `target` 없이 실린 ordinal(스키마가 막는 조합)은 버린다.
+ */
+export function castTargetSelectorOf(command: CastCommand): CastTargetSelector | undefined {
+  const { target, ordinal, instanceId, characterId } = command
+  const present = [target, instanceId, characterId].filter((field) => field !== undefined)
+  if (present.length > 1) return undefined
+  if (target !== undefined) {
+    return ordinal === undefined
+      ? { kind: 'name', query: target }
+      : { kind: 'name', query: target, ordinal }
+  }
+  if (instanceId !== undefined) return { kind: 'creature', instanceId }
+  if (characterId !== undefined) return { kind: 'player', characterId }
+  return { kind: 'none' }
+}
+
 /** 대상 해석 결과 — 자기대상·몬스터 대상·거부(문구). */
 export type CastTargetResult =
   | { readonly kind: 'self' }
   | { readonly kind: 'creature'; readonly creature: CreatureInstance }
   | { readonly kind: 'rejected'; readonly message: string }
 
-/** 대상 해석에 쓰는 방 스코프 리졸버 seam(공격 핸들러와 같은 인스턴스를 받는다). */
+/** 대상 해석에 쓰는 방 스코프 리졸버 seam(공격 핸들러와 같은 인스턴스를 받는다). id 리졸버는 id 지목 경로 전용이다. */
 export interface CastTargetDeps {
   readonly resolveRoomCreature: RoomCreatureResolver
+  readonly resolveRoomCreatureById: RoomCreatureByIdResolver
   readonly resolveRoomPlayer: RoomPlayerResolver
+  readonly resolveRoomPlayerById: RoomPlayerByIdResolver
 }
 
 /** 대상 해석 거부 문구 — 스펙 §3.3 대상 해석 표 원문 그대로. */
@@ -223,11 +267,29 @@ const CAST_TARGET_MESSAGES: Record<'playerTarget' | 'notFound' | 'unkillable', s
   unkillable: '당신은 그것을 공격할 수 없습니다.',
 }
 
+/** 몬스터 대상 — MUNKIL이면 거부한다(magic1.c:1042-1046). 이름·id 경로가 공유한다. */
+function creatureTarget(creature: CreatureInstance): CastTargetResult {
+  if (F_ISSET(creature.flags, MUNKIL)) {
+    return { kind: 'rejected', message: CAST_TARGET_MESSAGES.unkillable }
+  }
+  return { kind: 'creature', creature }
+}
+
+/** 플레이어 후보 판정 — 미해석·자기 자신은 없음(D15), 다른 사람은 PvP 거부(D2). 이름·id 경로가 공유한다. */
+function playerTarget(playerId: string | undefined, actorId: string): CastTargetResult {
+  if (playerId === undefined || playerId === actorId) {
+    return { kind: 'rejected', message: CAST_TARGET_MESSAGES.notFound }
+  }
+  return { kind: 'rejected', message: CAST_TARGET_MESSAGES.playerTarget }
+}
+
 /**
  * 시전 대상을 해석한다(부작용 없음) — 오라클 `offensive_spell`(magic1.c:1020-1046) 순서.
  *
- *   - `target` 없음 → 자기대상(리졸버를 부르지 않는다).
- *   - 몬스터를 **먼저** 찾고, 없으면 플레이어를 찾는다(:1026-1039). 몬스터가 MUNKIL이면 거부한다.
+ *   - `none` → 자기대상(리졸버를 부르지 않는다).
+ *   - `name` → 몬스터를 **먼저** 찾고, 없으면 플레이어를 찾는다(:1026-1039). 몬스터가 MUNKIL이면 거부한다.
+ *   - `creature` → id 몬스터 리졸버만 부른다. 미해석이면 없음이고 플레이어 해석으로 넘어가지 않는다(스펙 §3.2).
+ *   - `player` → id 플레이어 리졸버만 부른다. 해석 뒤 판정은 이름 경로와 같다.
  *   - 플레이어가 자기 자신이면(`crt_ptr == ply_ptr`) 없음으로 처리한다(D15). 포트 플레이어 리졸버는
  *     자기 제외를 하지 않으므로(`roomTargetResolvers.ts` 헤더 경계 2) 여기서 뺀다.
  *   - 다른 플레이어는 PvP 경로가 없어 거부한다(D2).
@@ -242,24 +304,26 @@ export function resolveCastTarget(
   room: RoomNode,
   actorId: string,
   flags: string,
-  target?: string,
-  ordinal?: number,
+  selector: CastTargetSelector,
 ): CastTargetResult {
-  if (target === undefined) return { kind: 'self' }
-
-  const creature = deps.resolveRoomCreature(room, target, flags, ordinal)
-  if (creature !== undefined) {
-    if (F_ISSET(creature.flags, MUNKIL)) {
-      return { kind: 'rejected', message: CAST_TARGET_MESSAGES.unkillable }
+  switch (selector.kind) {
+    case 'none':
+      return { kind: 'self' }
+    case 'creature': {
+      const creature = deps.resolveRoomCreatureById(room, selector.instanceId, flags)
+      if (creature === undefined) {
+        return { kind: 'rejected', message: CAST_TARGET_MESSAGES.notFound }
+      }
+      return creatureTarget(creature)
     }
-    return { kind: 'creature', creature }
+    case 'player':
+      return playerTarget(deps.resolveRoomPlayerById(room, selector.characterId), actorId)
+    case 'name': {
+      const creature = deps.resolveRoomCreature(room, selector.query, flags, selector.ordinal)
+      if (creature !== undefined) return creatureTarget(creature)
+      return playerTarget(deps.resolveRoomPlayer(room, selector.query, selector.ordinal), actorId)
+    }
   }
-
-  const playerId = deps.resolveRoomPlayer(room, target, ordinal)
-  if (playerId === undefined || playerId === actorId) {
-    return { kind: 'rejected', message: CAST_TARGET_MESSAGES.notFound }
-  }
-  return { kind: 'rejected', message: CAST_TARGET_MESSAGES.playerTarget }
 }
 
 // ── 지원 주문 게이트 ⑧·대상 해석 ────────────────────────────────────────────────
@@ -318,9 +382,10 @@ export type SupportTargetResult =
   | { readonly kind: 'room'; readonly characterIds: readonly string[] }
   | { readonly kind: 'rejected'; readonly message: string }
 
-/** 지원 대상 해석 seam — 플레이어만 찾는다(몬스터 리졸버 없음, D3). */
+/** 지원 대상 해석 seam — 플레이어만 찾는다(몬스터 리졸버 없음, D3). id 리졸버는 `characterId` 지목 전용이다. */
 export interface SupportTargetDeps {
   readonly resolveRoomPlayer: RoomPlayerResolver
+  readonly resolveRoomPlayerById: RoomPlayerByIdResolver
   readonly resolveCharacterName: ResolveCharacterName
   /** 라이브 레지스트리에 등록된(접속 중인) 캐릭터면 true. */
   readonly isLive: (characterId: string) => boolean
@@ -331,10 +396,25 @@ function noTargetRejection(spell: SupportSpell): SupportTargetResult {
   return { kind: 'rejected', message: supportMessage(spell, 'noTarget') }
 }
 
+/** 사람 지목 selector — 이름(`name`) 또는 id(`player`). */
+type PlayerSelector = Extract<CastTargetSelector, { readonly kind: 'name' | 'player' }>
+
+/** 사람 지목의 첫 단계 — selector에 따라 이름 리졸버 또는 id 리졸버로 후보 characterId를 얻는다. */
+function resolvePlayerCandidate(
+  deps: SupportTargetDeps,
+  room: RoomNode,
+  selector: PlayerSelector,
+): string | undefined {
+  return selector.kind === 'name'
+    ? deps.resolveRoomPlayer(room, selector.query, selector.ordinal)
+    : deps.resolveRoomPlayerById(room, selector.characterId)
+}
+
 /**
- * 플레이어 지목을 해석한다. 자기 자신은 `selfAllowed`면 self, 아니면 noTarget이다.
- * 리졸버 미해석·이름 미해석·라이브 미등록도 noTarget이다 — 반영되지 않을 대상에 마나·대기시간을 쓰지 않는다
- * (`room` 해석의 `isLive` 필터와 대칭).
+ * 플레이어 지목을 해석한다 — "리졸버 → 자기 판정 → 라이브 → 이름" 순서. 첫 단계(리졸버)만 selector에 따라
+ * 이름/id 리졸버를 고르고 나머지 단계는 두 경로가 같은 코드를 탄다. 자기 자신은 `selfAllowed`면 self,
+ * 아니면 noTarget이다. 리졸버 미해석·이름 미해석·라이브 미등록도 noTarget이다 — 반영되지 않을 대상에
+ * 마나·대기시간을 쓰지 않는다(`room` 해석의 `isLive` 필터와 대칭).
  */
 function resolveNamedPlayer(
   deps: SupportTargetDeps,
@@ -342,10 +422,9 @@ function resolveNamedPlayer(
   casterId: string,
   spell: SupportSpell,
   selfAllowed: boolean,
-  target: string,
-  ordinal?: number,
+  selector: PlayerSelector,
 ): SupportTargetResult {
-  const characterId = deps.resolveRoomPlayer(room, target, ordinal)
+  const characterId = resolvePlayerCandidate(deps, room, selector)
   if (characterId === undefined) return noTargetRejection(spell)
   if (characterId === casterId) return selfAllowed ? { kind: 'self' } : noTargetRejection(spell)
   if (!deps.isLive(characterId)) return noTargetRejection(spell)
@@ -355,12 +434,13 @@ function resolveNamedPlayer(
 }
 
 /**
- * 지원 주문 대상을 해석한다(부작용 없음) — 스펙 §3.3 대상 해석 표.
+ * 지원 주문 대상을 해석한다(부작용 없음) — 스펙 §3.2·§3.3 대상 해석 표.
  *
- *   - `single`: 대상 없음·자기 이름이면 self(D3), 다른 라이브 플레이어면 player, 못 찾으면(몬스터 이름·
- *     라이브 미등록 포함) noTarget.
- *   - `room`: 대상 인자를 무시한다. `room.occupants` 중 `isLive`인 id 전원(시전자 포함, 도착 순서).
- *   - `restore`: 대상 없음이면 CARETAKER↑만 self, 그 아래는 selfForbidden(magic3.c:570-573).
+ *   - `room`: selector를 무시한다(떠난 사람 id여도). `room.occupants` 중 `isLive`인 id 전원(시전자 포함, 도착 순서).
+ *   - `creature`(몬스터 id): 지원 주문은 사람만 대상이라 `single`·`restore` 모두 noTarget이다(self로 바뀌지 않는다).
+ *   - `single`: `none`이면 self(D3). 이름·id로 자기 자신이면 self, 다른 라이브 플레이어면 player, 못 찾으면
+ *     (몬스터 이름·방에 없음·이름 미해석·라이브 미등록 포함) noTarget.
+ *   - `restore`: `none`이면 CARETAKER↑만 self, 그 아래는 selfForbidden(magic3.c:570-573).
  *     클래스 게이트(⑧) 통과 후 호출 전제 — 실제로는 INVINCIBLE만 selfForbidden에 도달한다.
  *     대상이 있으면 다른 플레이어만 허용하고 자기 자신·부재는 noTarget이다(magic3.c:620-624).
  */
@@ -370,19 +450,19 @@ export function resolveSupportTarget(
   casterId: string,
   casterClass: number,
   spell: SupportSpell,
-  target?: string,
-  ordinal?: number,
+  selector: CastTargetSelector,
 ): SupportTargetResult {
   if (spell.targeting === 'room') {
     return { kind: 'room', characterIds: [...room.occupants].filter((id) => deps.isLive(id)) }
   }
+  if (selector.kind === 'creature') return noTargetRejection(spell)
   if (spell.targeting === 'single') {
-    if (target === undefined) return { kind: 'self' }
-    return resolveNamedPlayer(deps, room, casterId, spell, true, target, ordinal)
+    if (selector.kind === 'none') return { kind: 'self' }
+    return resolveNamedPlayer(deps, room, casterId, spell, true, selector)
   }
-  if (target === undefined) {
+  if (selector.kind === 'none') {
     if (casterClass >= CARETAKER) return { kind: 'self' }
     return { kind: 'rejected', message: supportMessage(spell, 'selfForbidden') }
   }
-  return resolveNamedPlayer(deps, room, casterId, spell, false, target, ordinal)
+  return resolveNamedPlayer(deps, room, casterId, spell, false, selector)
 }

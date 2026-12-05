@@ -213,6 +213,28 @@ describe('주문 시전 — 프로덕션 조립 경로', () => {
     expect(after.enemies).toEqual([])
   })
 
+  it('(e) instanceId로 같은 이름 두 몬스터 중 두 번째를 지목하면 그 몬스터만 맞는다', async () => {
+    const SECOND = `${ARENA}:c1`
+    const h = harness({
+      arenaCreatures: [monster(VICTIM, '고블린'), monster(SECOND, '고블린')],
+      seeds: [mage(A, '시전자')],
+    })
+    await h.enter(A)
+    h.clearSent()
+    const firstHpBefore = creatureOrThrow(h, VICTIM).hpcur
+    const secondHpBefore = creatureOrThrow(h, SECOND).hpcur
+
+    combatRngScript.load([CAST_OK, SHURTS_MAX])
+    const events = cast(h, A, { type: 'progress:cast', spell: '삭풍', instanceId: SECOND })
+    expect(combatRngScript.remaining()).toBe(0)
+
+    expect(only(events, 'magic:cast')).toMatchObject({ outcome: 'hit', targetName: '고블린' })
+    expect(creatureOrThrow(h, SECOND).hpcur).toBeLessThan(secondHpBefore)
+    expect(creatureOrThrow(h, SECOND).enemies).toEqual([A])
+    expect(creatureOrThrow(h, VICTIM).hpcur).toBe(firstHpBefore)
+    expect(creatureOrThrow(h, VICTIM).enemies).toEqual([])
+  })
+
   it('(d) 다른 플레이어가 먼저 근접으로 때린 몬스터를 주문으로 처치하면 두 사람이 각각 1회 보상받는다', async () => {
     const h = harness({
       arenaCreatures: [monster(VICTIM, '고블린', { experience: 1000 })],

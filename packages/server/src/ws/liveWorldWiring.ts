@@ -23,10 +23,12 @@ import {
   type MarkCharacterDirty,
 } from '../world/markCharacterDirty.js'
 import {
+  createRoomPlayerByIdResolver,
   createRoomPlayerResolver,
   resolveRoomCreature,
   resolveRoomCreatureById,
   type RoomCreatureResolver,
+  type RoomPlayerByIdResolver,
   type RoomPlayerResolver,
 } from '../world/roomTargetResolvers.js'
 import { defaultFleeRng, type MoveActor, type TryMoveDeps } from '../world/tryMove.js'
@@ -84,8 +86,9 @@ import type { ConnectionContext } from './connection.js'
  * 리졸버(resolveCharacterName)도 1회 생성해 진입·이동 두 world:room 생산자가 같은 참조를 공유한다.
  * 방 송신기(sendToRoom)도 전송 함수(sendToCharacter) 참조로 1회 생성해 presence 방송기·라운드 통지기·공격
  * 핸들러에 넣는다 — 방 단위 전송이 경로마다 다른 송신기를 쓰면 수신자 스냅샷·격리 규칙이 갈릴 수 있다.
- * 방 스코프 플레이어 리졸버(resolveRoomPlayer)는 그 이름 리졸버를 **재사용해** 1회 생성한다 — 지목 경로가
- * 표시 경로와 다른 클로저를 배후에 두면 "보이는 이름"과 "지목되는 이름"이 갈린다.
+ * 방 스코프 플레이어 리졸버(resolveRoomPlayer)와 id 리졸버(resolveRoomPlayerById)는 그 이름 리졸버를 **재사용해**
+ * 각각 1회 생성한다 — 지목 경로가 표시 경로와 다른 클로저를 배후에 두면 "보이는 이름"과 "지목되는 이름"(또는
+ * id 지목의 후보 자격)이 갈린다.
  *
  * 몬스터 전투 tick(combatTick)도 같은 불변식 아래 1회 조립한다. 공격 핸들러(attackDeps)와 **같은 인스턴스**를
  * 공유하는 대상은 전투 레지스트리(combatRegistry)·몬스터별 원장 라우터(ledgers)·사망 seam(deathSeams)·
@@ -291,6 +294,11 @@ export interface LiveWorldWiring {
    * 생산자와 다른 리졸버를 배후에 두게 되어 이름 규칙이 갈릴 수 있다.
    */
   readonly resolveRoomPlayer: RoomPlayerResolver
+  /**
+   * 방 스코프 플레이어 id 리졸버(`characterId` 완전 일치 → 이름이 해석되는 점유자만). 플레이어 리졸버와 같은
+   * 이름 리졸버를 **재사용해 1회 생성**하고 `attackDeps`(→ `castDeps`)에 같은 참조로 싣는다(#3).
+   */
+  readonly resolveRoomPlayerById: RoomPlayerByIdResolver
 }
 
 /**
@@ -450,6 +458,8 @@ export function createLiveWorldWiring(
   // 방 스코프 플레이어 리졸버 — 위 이름 리졸버를 감싸 **1회 생성**한다(#3의 확장). 지목 경로가 표시
   // 경로(world:room 두 생산자)와 같은 클로저를 배후에 둬야 "보이는 이름"과 "지목되는 이름"이 갈리지 않는다.
   const resolveRoomPlayer = createRoomPlayerResolver(resolveCharacterName)
+  // id 지목 플레이어 리졸버도 같은 이름 리졸버로 1회 생성한다 — 후보 자격(이름 해석)이 표시 경로와 갈리지 않는다.
+  const resolveRoomPlayerById = createRoomPlayerByIdResolver(resolveCharacterName)
 
   const liveWorldBinding: LiveWorldBinding = {
     entry,
@@ -555,6 +565,8 @@ export function createLiveWorldWiring(
     // id 지목 크리처 리졸버도 의존이 없는 순수 함수라 모듈 함수를 그대로 싣는다(castDeps는 createCastDeps로 전파).
     resolveRoomCreatureById,
     resolveRoomPlayer,
+    // characterId 지목 사람 리졸버 — 위에서 1회 만든 인스턴스(#3). 시전 핸들러가 castDeps spread로 받는다.
+    resolveRoomPlayerById,
     resolveCharacterName,
     now: bundle.now,
     // 굴림 seam — 전투 모듈은 순수 함수로 남고 프로덕션 연결이 실 rng를 꽂는다(attack.ts 헤더).
@@ -648,6 +660,7 @@ export function createLiveWorldWiring(
     // 크리처 리졸버는 의존이 없어 모듈 함수를 그대로 노출한다(재생성 없음 — 참조가 곧 단일 인스턴스).
     resolveRoomCreature,
     resolveRoomPlayer,
+    resolveRoomPlayerById,
   }
 }
 

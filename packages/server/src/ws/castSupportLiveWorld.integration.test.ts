@@ -243,6 +243,39 @@ describe('지원 주문 시전 — 프로덕션 조립 경로', () => {
   })
 })
 
+describe('지원 주문 시전 — characterId 지목(프로덕션 조립 경로)', () => {
+  it('(d) 가람별이 먼저, 가람이 나중에 입장한 방에서 characterId=가람으로 회복을 걸면 가람에게 반영된다', async () => {
+    const h = harness({
+      seeds: [
+        cleric([SPELL_NO.SVIGOR]),
+        player(B, '가람별', ARENA, { hpCurrent: 30 }),
+        player(C, '가람', ARENA, { hpCurrent: 30 }),
+      ],
+    })
+    await h.enter(A)
+    await h.enter(B)
+    await h.enter(C)
+    expectCastPreconditions(h)
+    const expectedHp = Math.min(resolveHpMax(h.live(C)), 30 + VIGOR_AMOUNT)
+    h.clearSent()
+
+    // 굴림 예산: (b)와 같다 — spell_fail 0(D9) + 클래스 항 rng(1,2) 1 + rng(1,6) 1.
+    combatRngScript.load([VIGOR_CLASS_ROLL, VIGOR_BASE_ROLL])
+    const events = cast(h, A, castCommand(nameOf(SPELL_NO.SVIGOR), { characterId: C }))
+    expect(combatRngScript.remaining()).toBe(0)
+
+    expect(only(events, 'magic:cast')).toMatchObject({
+      outcome: 'restored',
+      target: { kind: 'player', name: '가람' },
+      effect: { kind: 'heal', amount: VIGOR_AMOUNT },
+    })
+    expect(h.live(C).hpCurrent).toBe(expectedHp)
+    expect(h.live(B).hpCurrent).toBe(30)
+    expect(h.eventsFor(C).map((e) => e.type)).toEqual(['character:stats', 'magic:received'])
+    expect(h.eventsFor(B).filter((e) => e.type === 'magic:received')).toEqual([])
+  })
+})
+
 /** (b) 시전 결과 — 시전자 응답 magic:cast(player B·heal), B의 등록 상태·문서 HP, B 송신 stats → received. */
 function expectVigorOnB(
   h: LiveWorldHarness,

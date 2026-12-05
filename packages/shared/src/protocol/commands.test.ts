@@ -851,6 +851,65 @@ describe('clientCommandSchema (client→server 봉투)', () => {
           .success,
       ).toBe(false)
     })
+
+    describe('대상 필드 — target·instanceId·characterId 중 최대 하나', () => {
+      const base = { type: 'progress:cast', spell: '화염' } as const
+
+      it('instanceId 하나만 실은 시전을 통과시키고 값을 보존한다', () => {
+        const parsed = clientCommandSchema.safeParse({ ...base, instanceId: 'c-1' })
+        expect(parsed.success).toBe(true)
+        if (parsed.success && parsed.data.type === 'progress:cast') {
+          expect(parsed.data.instanceId).toBe('c-1')
+        }
+      })
+
+      it('characterId 하나만 실은 시전을 통과시키고 값을 보존한다', () => {
+        const parsed = clientCommandSchema.safeParse({ ...base, characterId: 'ch-1' })
+        expect(parsed.success).toBe(true)
+        if (parsed.success && parsed.data.type === 'progress:cast') {
+          expect(parsed.data.characterId).toBe('ch-1')
+        }
+      })
+
+      it('대상 필드가 없거나 target 하나만 있으면 통과한다', () => {
+        expect(clientCommandSchema.safeParse(base).success).toBe(true)
+        expect(clientCommandSchema.safeParse({ ...base, target: '고블린' }).success).toBe(true)
+      })
+
+      it('두 개 이상을 동시에 실으면 거부한다 (세 조합 전부와 셋 모두)', () => {
+        const combos = [
+          { target: '고블린', instanceId: 'c-1' },
+          { target: '고블린', characterId: 'ch-1' },
+          { instanceId: 'c-1', characterId: 'ch-1' },
+          { target: '고블린', instanceId: 'c-1', characterId: 'ch-1' },
+        ]
+        for (const combo of combos) {
+          expect(clientCommandSchema.safeParse({ ...base, ...combo }).success).toBe(false)
+        }
+      })
+
+      it('id 지목에 ordinal을 함께 실으면 거부한다', () => {
+        expect(
+          clientCommandSchema.safeParse({ ...base, instanceId: 'c-1', ordinal: 1 }).success,
+        ).toBe(false)
+        expect(
+          clientCommandSchema.safeParse({ ...base, characterId: 'ch-1', ordinal: 1 }).success,
+        ).toBe(false)
+      })
+
+      it(`id 빈 문자열과 길이 상한(${COMMAND_ID_MAX}) 초과를 거부하고 상한은 통과한다`, () => {
+        for (const field of ['instanceId', 'characterId'] as const) {
+          expect(clientCommandSchema.safeParse({ ...base, [field]: '' }).success).toBe(false)
+          expect(
+            clientCommandSchema.safeParse({ ...base, [field]: 'x'.repeat(COMMAND_ID_MAX + 1) })
+              .success,
+          ).toBe(false)
+          expect(
+            clientCommandSchema.safeParse({ ...base, [field]: 'x'.repeat(COMMAND_ID_MAX) }).success,
+          ).toBe(true)
+        }
+      })
+    })
   })
 
   it('event 전용 type(system:hello)을 거부한다', () => {

@@ -9,6 +9,7 @@ import {
   type SupportEffect,
 } from 'shared'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
+import { makeCreature } from '../../world/roomFixtures.testutil.js'
 import { CLERIC, INVINCIBLE, PALADIN } from '../../combat/constants.js'
 import { maxRollRng } from '../../combat/dice.testutil.js'
 import { composeCharacterFlags } from '../../character/flags.js'
@@ -760,5 +761,156 @@ describe('지원 시전 — 송신 격리(스펙 §3.4 6단계)', () => {
     )
     expect(markCountFor(h, CASTER_ID)).toBe(1)
     expect(h.combatRegistry.get(CASTER_ID)?.nextCastAt).toBe(NOW + CLERIC_COOLDOWN)
+  })
+})
+
+// ── id 지목(스펙 §3.2 지원 주문 표) ──────────────────────────────────────────────
+
+describe('지원 시전 — id 지목', () => {
+  const GONE_ID = 'char-gone'
+  const SINGLE_NO_TARGET = '그런 사람은 존재하지 않습니다.'
+
+  /** 거부 응답과 무변화(시전자 MP·대기시간·마킹·전송)를 함께 단언한다. */
+  function expectNoTargetWithoutEffects(h: CastHarness, command: ClientCommand): void {
+    const mpBefore = docOf(h, CASTER_ID).mpCurrent
+    const registeredBefore = h.combatRegistry.get(CASTER_ID)
+
+    const events = run(h.handler, command)
+
+    expect(events).toEqual([
+      { type: 'error', code: 'rule_rejected', message: SINGLE_NO_TARGET, correlationId: 'req-1' },
+    ])
+    expect(docOf(h, CASTER_ID).mpCurrent).toBe(mpBefore)
+    expect(h.combatRegistry.get(CASTER_ID)).toBe(registeredBefore)
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
+    expect(h.sendToCharacter).not.toHaveBeenCalled()
+  }
+
+  describe('single', () => {
+    it('characterId 다른 사람이면 그 사람에게 반영한다', () => {
+      const h = castSetup({ others: [ally()] })
+      const { cast } = castAndStats(
+        run(h.handler, castCommand(nameOf(SPELL_NO.SVIGOR), { characterId: ALLY_ID })),
+      )
+      expect(cast).toMatchObject({
+        outcome: 'restored',
+        target: { kind: 'player', name: '조력자' },
+      })
+      expect(docOf(h, ALLY_ID).hpCurrent).toBeGreaterThan(ally().hpCurrent)
+    })
+
+    it('characterId 본인이면 자기 시전이다', () => {
+      const h = castSetup({ others: [ally()] })
+      const { cast } = castAndStats(
+        run(h.handler, castCommand(nameOf(SPELL_NO.SVIGOR), { characterId: CASTER_ID })),
+      )
+      expect(cast).toMatchObject({ outcome: 'restored', target: { kind: 'self' } })
+    })
+
+    it('instanceId(몬스터)는 자기 시전으로 바뀌지 않고 noTarget이다', () => {
+      const h = castSetup({ others: [ally()], creatures: [makeCreature('1:c0', '고블린')] })
+      expectNoTargetWithoutEffects(
+        h,
+        castCommand(nameOf(SPELL_NO.SVIGOR), { instanceId: '1:c0', id: 'req-1' }),
+      )
+    })
+
+    it('떠난 사람의 characterId는 noTarget이다', () => {
+      const h = castSetup({ others: [ally()] })
+      expectNoTargetWithoutEffects(
+        h,
+        castCommand(nameOf(SPELL_NO.SVIGOR), { characterId: GONE_ID, id: 'req-1' }),
+      )
+    })
+
+    it('이름 미해석 점유자의 characterId는 noTarget이다(마나·클래스·습득 게이트 통과 시전자)', () => {
+      // 시전자는 CLERIC·MP 50·지원 주문 8종 습득 — 게이트 ⑧을 모두 통과해 대상 해석에서 거부된다.
+      const h = castSetup({
+        others: [ally()],
+        resolveCharacterName: (id) => (id === ALLY_ID ? undefined : NAMES.get(id)),
+      })
+      expectNoTargetWithoutEffects(
+        h,
+        castCommand(nameOf(SPELL_NO.SVIGOR), { characterId: ALLY_ID, id: 'req-1' }),
+      )
+    })
+
+    it('방에 남았지만 라이브 미등록인 사람의 characterId는 noTarget이다', () => {
+      const h = castSetup({ others: [ally()], resolveCharacterName })
+      h.liveRegistry.remove(ALLY_ID)
+      expectNoTargetWithoutEffects(
+        h,
+        castCommand(nameOf(SPELL_NO.SVIGOR), { characterId: ALLY_ID, id: 'req-1' }),
+      )
+    })
+
+    it('가람별이 먼저, 가람이 나중에 입장한 방에서 characterId=가람이면 magic:cast.target이 가람이다', () => {
+      const garambyeol = ally({ name: '가람별' })
+      const garam = third({ name: '가람' })
+      const h = castSetup({ others: [garambyeol, garam] })
+
+      const byId = castAndStats(
+        run(h.handler, castCommand(nameOf(SPELL_NO.SVIGOR), { characterId: THIRD_ID })),
+      )
+      expect(byId.cast).toMatchObject({ target: { kind: 'player', name: '가람' } })
+
+      // 대조 — 같은 방에서 이름 '가람'은 먼저 입장한 '가람별'을 지목한다.
+      const h2 = castSetup({ others: [garambyeol, garam] })
+      const byName = castAndStats(
+        run(h2.handler, castCommand(nameOf(SPELL_NO.SVIGOR), { target: '가람' })),
+      )
+      expect(byName.cast).toMatchObject({ target: { kind: 'player', name: '가람별' } })
+    })
+  })
+
+  describe('restore(도력반)', () => {
+    it('characterId 다른 사람이면 그 사람에게 반영한다', () => {
+      const h = castSetup({ character: caster({ class: INVINCIBLE }), others: [ally()] })
+      const { cast } = castAndStats(
+        run(h.handler, castCommand(nameOf(SPELL_NO.SRESTO), { characterId: ALLY_ID })),
+      )
+      expect(cast).toMatchObject({
+        outcome: 'restored',
+        target: { kind: 'player', name: '조력자' },
+      })
+    })
+
+    it('characterId 본인·instanceId·떠난 사람은 noTarget이다', () => {
+      const commands = [
+        { characterId: CASTER_ID },
+        { instanceId: '1:c0' },
+        { characterId: GONE_ID },
+      ]
+      for (const extra of commands) {
+        const h = castSetup({
+          character: caster({ class: INVINCIBLE }),
+          others: [ally()],
+          creatures: [makeCreature('1:c0', '고블린')],
+        })
+        expectNoTargetWithoutEffects(
+          h,
+          castCommand(nameOf(SPELL_NO.SRESTO), { ...extra, id: 'req-1' }),
+        )
+      }
+    })
+  })
+
+  describe('room(전회복)', () => {
+    it('떠난 사람의 characterId여도 대상 인자를 무시하고 방 전체에 반영한다', () => {
+      const h = castSetup({ others: [ally()] })
+      const { cast } = castAndStats(
+        run(h.handler, castCommand(nameOf(SPELL_NO.SRVIGO), { characterId: GONE_ID })),
+      )
+      expect(cast).toMatchObject({ outcome: 'restored', target: { kind: 'room' } })
+      expect(sentOf(h, 'character:stats').map(([id]) => id)).toEqual([ALLY_ID])
+    })
+
+    it('instanceId여도 방 전체에 반영한다', () => {
+      const h = castSetup({ others: [ally()], creatures: [makeCreature('1:c0', '고블린')] })
+      const { cast } = castAndStats(
+        run(h.handler, castCommand(nameOf(SPELL_NO.SRVIGO), { instanceId: '1:c0' })),
+      )
+      expect(cast).toMatchObject({ outcome: 'restored', target: { kind: 'room' } })
+    })
   })
 })

@@ -13,6 +13,7 @@ import {
   type LiveCharacterRegistry,
 } from '../../world/liveCharacterRegistry.js'
 import {
+  createRoomPlayerByIdResolver,
   createRoomPlayerResolver,
   resolveRoomCreature,
   resolveRoomCreatureById,
@@ -177,6 +178,7 @@ export function setup(options: SetupOptions = {}): AttackHarness {
     resolveRoomCreature,
     resolveRoomCreatureById,
     resolveRoomPlayer: createRoomPlayerResolver(resolveCharacterName),
+    resolveRoomPlayerById: createRoomPlayerByIdResolver(resolveCharacterName),
     resolveCharacterName,
     now: nowFn,
     rng: options.rng ?? maxRollRng,
