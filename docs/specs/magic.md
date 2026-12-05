@@ -198,7 +198,16 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 
 ⑥은 ⑦·⑧보다 앞이다 — 공격도 지원도 아닌 주문은 마나 비용이 정의되지 않아 ⑧을 평가할 수 없다. 오라클의 대기시간 통과 뒤 PHIDDN 해제(magic1.c:86)는 게이트에서 하지 않는다(#122 D10). ⑦ class 0 거부는 오라클 `cast()`에서 `fn == offensive_spell` 분기 안에만 있어(magic1.c:90-94) 지원 경로는 거치지 않는다. class 0은 클래스 제한이 있는 지원 주문에서는 클래스 단계로 걸러지고, 원기회복·해독은 시전할 수 있다.
 
-**대상 해석**(`resolveCastTarget`): `target` 없음 → 자기대상. 있으면 몬스터를 **먼저** 찾고(MUNKIL이면 "당신은 그것을 공격할 수 없습니다."), 없으면 플레이어를 찾는다. 자기 자신 지목은 없음("그런 것은 여기에 존재하지 않습니다.")으로 처리하고(D15), 다른 플레이어는 PvP 경로가 없어 근접 공격과 같은 문구로 거부한다(D2).
+**대상 해석**(`resolveCastTarget`): 와이어의 대상 필드(`target`·`instanceId`·`characterId`, 최대 하나)를 `castTargetSelectorOf`가 `CastTargetSelector`(`name`·`creature`·`player`·`none`)로 접는다. 스키마가 막는 조합(대상 필드 둘 이상, `target` 없는 `ordinal`)이 오면 `undefined`를 돌려 핸들러가 라우터와 같은 문구(`BAD_PAYLOAD_MESSAGE`)의 `bad_payload`로 끊는다. 공격 경로는 selector 종류로 해석한다.
+
+| selector | 해석 |
+|----------|------|
+| `none` | 자기대상(리졸버를 부르지 않는다) |
+| `name`(`target`) | 몬스터를 **먼저** 찾고(MUNKIL이면 "당신은 그것을 공격할 수 없습니다."), 없으면 플레이어를 찾는다 |
+| `creature`(`instanceId`) | 몬스터 id 리졸버만 부른다. MUNKIL이면 같은 거부 문구, 미해석이면 "그런 것은 여기에 존재하지 않습니다."이며 플레이어 해석으로 넘어가지 않는다 |
+| `player`(`characterId`) | 사람 id 리졸버만 부른다. 해석 뒤 판정은 `name` 경로의 플레이어 갈래와 같다 |
+
+플레이어가 해석되면 자기 자신 지목은 없음("그런 것은 여기에 존재하지 않습니다.")으로 처리하고(D15), 다른 플레이어는 PvP 경로가 없어 근접 공격과 같은 문구로 거부한다(D2). 미해석 사람도 없음이다. id 리졸버는 이름 리졸버와 같은 가시성 게이트·후보 자격을 쓴다([name-matching.md](name-matching.md) §id 지목).
 
 **재시전 대기시간**(`spellCooldownSeconds`): CLERIC·MAGE·CARETAKER 3초, DM·SUB_DM 0초, 그 외(INVINCIBLE 포함) 5초(magic1.c:103-112). **`hit`·`self`·`restored`에만** 걸고 `failed`·`mage-only`·거부에는 걸지 않는다(`restored`는 §지원 주문 경로). 시각은 등록 전투상태의 `nextCastAt`에 두며 **영속하지 않는다**(D6) — 재접속하면 초기화된다.
 
@@ -206,7 +215,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 
 #### 지원 주문 경로 (#228)
 
-게이트 ⑥이 `kind: 'support'`로 통과시킨 회복·치유 8종은 `ws/handlers/castSupport.ts`가 처리한다. 대상은 자기 자신과 같은 방 플레이어다(몬스터 지목은 "대상 없음"으로 거부). 규칙은 `magic/supportSpells.ts`의 `SUPPORT_SPELLS` 표가 데이터로 고정한다. 거부 문구는 오라클 원문에서 앞뒤 개행만 뺀 것이라 마침표 누락·오타(완치의 "존재하지 습니다" 등)도 그대로다.
+게이트 ⑥이 `kind: 'support'`로 통과시킨 회복·치유 8종은 `ws/handlers/castSupport.ts`가 처리한다. 대상은 자기 자신과 같은 방 플레이어다(몬스터 지목은 이름이든 `instanceId`든 "대상 없음"으로 거부). 규칙은 `magic/supportSpells.ts`의 `SUPPORT_SPELLS` 표가 데이터로 고정한다. 거부 문구는 오라클 원문에서 앞뒤 개행만 뺀 것이라 마침표 누락·오타(완치의 "존재하지 습니다" 등)도 그대로다.
 
 | 주문 | 마나 | 판정 순서 | 허용 클래스(INVINCIBLE↑ 통과) | spell_fail | 대상 | 효과 |
 |------|------|----------|------------------------------|------------|------|------|
@@ -223,9 +232,10 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 - **대상 없음 문구의 예외(P8)**: 각 항목은 마나·클래스·습득 문구를 싣고, 대상 없음 문구(`noTarget`)는 `targeting`이 `single`·`restore`인 행에만 있다. 전회복(`room`)은 대상 인자를 읽지 않는 오라클 room_vigor(magic8.c:15-74)처럼 대상 인자를 무시하므로 대상 없음 분기가 없고 `noTarget` 키도 없다. 도력반은 자기 시전 불가 문구(`selfForbidden`)를 추가로 싣는다.
 - **게이트 ⑧**(`checkSupportGates`): `gateOrder` 순서로 첫 실패 문구를 돌려준다(순수, MP 불변). 클래스 단계의 INVINCIBLE↑ 우회는 `gate.ts`의 `passesClassGate`와 같은 규칙이다.
 - **대상 해석**(`resolveSupportTarget`, 부작용 없음, 게이트 ⑧ 뒤): 거부는 레지스트리·문서를 건드리지 않고 `error{rule_rejected}`로 끝난다.
-  - `single`: 대상이 없으면 자기 시전. 이름을 주면 같은 방 플레이어 리졸버로 찾고, 찾은 id가 시전자면 자기 시전, 다른 플레이어면 타인 시전이다. 못 찾으면(몬스터 이름 포함) 주문별 대상 없음 문구로 거부한다.
-  - `room`(전회복): 대상 인자를 무시하고 방 점유자 중 라이브 플레이어 전원(시전자 포함, 도착 순서)을 대상으로 한다.
-  - `restore`(도력반): 대상이 없으면 class ≥ CARETAKER(10)만 자기 시전을 허용하고 그보다 낮으면 "자신에게 외울수 없습니다."(`selfForbidden`)로 거부한다. 도력반의 클래스 게이트가 INVINCIBLE(9) 이상만 통과시키므로 이 거부에 실제로 닿는 클래스는 INVINCIBLE뿐이다. 대상을 주면 다른 플레이어만 허용하고 자기 이름·부재는 대상 없음으로 거부한다.
+  - 사람 지목은 이름(`target`)이든 id(`characterId`)든 같은 단계를 탄다. `resolveNamedPlayer`는 첫 단계(후보 characterId 찾기)만 selector에 따라 이름 리졸버와 id 리졸버 중 하나를 고르고, 이후 자기 판정 → 라이브 → 이름 해석 단계는 같은 코드를 탄다. 방을 떠난 사람의 id는 후보로 찾히지 않아 대상 없음으로 거부한다. 몬스터 id(`instanceId`)는 `room`을 뺀 모든 종류에서 대상 없음이다(자기 시전으로 바뀌지 않는다).
+  - `single`: 대상이 없으면 자기 시전. 이름 또는 id를 주면 같은 방 플레이어 리졸버로 찾고, 찾은 id가 시전자면 자기 시전, 다른 플레이어면 타인 시전이다. 못 찾으면(몬스터 이름·몬스터 id 포함) 주문별 대상 없음 문구로 거부한다.
+  - `room`(전회복): 대상 인자를 무시하고(떠난 사람의 id나 몬스터 id여도) 방 점유자 중 라이브 플레이어 전원(시전자 포함, 도착 순서)을 대상으로 한다.
+  - `restore`(도력반): 대상이 없으면 class ≥ CARETAKER(10)만 자기 시전을 허용하고 그보다 낮으면 "자신에게 외울수 없습니다."(`selfForbidden`)로 거부한다. 도력반의 클래스 게이트가 INVINCIBLE(9) 이상만 통과시키므로 이 거부에 실제로 닿는 클래스는 INVINCIBLE뿐이다. 대상을 주면 다른 플레이어만 허용하고 자기 자신(이름이든 id든)·부재는 대상 없음으로 거부한다.
 - **실행**(`castSupport(caster, pietyBonus, spell, ctx, selfCast)`, 순수): 마나 차감(`caster.mpCurrent -= manaCost`, 실행에 들어서면 spell_fail 실패여도 차감, D8) → `failClasses`에 해당하면 `spellFail` 굴림, 실패면 `{kind:'failed'}` → 효과. 회복 4종은 `instantEffects`의 report 디스패치를 거쳐 굴리고, 해제 3종은 굴림 없이 표의 상태를 돌려준다. 회복식이 읽는 컨텍스트는 `HealContext = Pick<CastContext, 'rng' | 'room'>`뿐이다. `pietyBonus`는 `Caster` 6필드가 piety를 노출하지 않아 호출부가 `bonusOf(piety)`를 미리 계산해 넘긴다. 전회복은 한 번 굴린 값을 방 전원에 쓴다.
 - **효과 `amount`는 상한 적용 전 굴림값이다.** `heal`·`restore`의 `amount`는 `max(0, 굴림)`이고 최대 HP로 자르기 전 값이라, 클라이언트에 표시되는 값과 실제 HP 증가량이 다를 수 있다. 실제 증가량은 `min(hpMax, hp + amount) - hp`다.
 - **대상 반영**(`applySupportEffect(deps, targetId, effect, now, casterId)`, 스펙 시그니처에 `casterId`가 더해졌다): 대상마다 한 번 부른다. 시전자 본인이 대상이어도 같은 함수를 쓴다.

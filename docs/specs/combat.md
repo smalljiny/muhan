@@ -405,6 +405,18 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
   핸들러 반환(`combat:attacked`·`character:stats`·사망 시 `world:room`)이 맡는다. 이 전파에 tick 관찰자 문장,
   수신자별 가시성 필터(#129), 무기 파손 문장은 없다.
 
+- **공격 명령 대상 해석**: 핸들러는 `toRoomTargetSelector`(`ws/targetSelector.ts`)로 와이어 지목 필드를
+  `RoomTargetSelector`(이름 `name` 또는 id `instance`)로 접는다. 쿨다운 게이트가 먼저이고, 대상 해석은 그
+  다음이며 이 단계만 지목 방식에 따라 갈린다. 앞의 게이트와 뒤의 판정(무적·PvP·오프너)은 두 경로가 같다.
+  - `name`: 몬스터를 **먼저** 찾고(접두·서수), 못 찾으면 플레이어를 찾는다. 사람이면 "사람 지목" 거부,
+    둘 다 없으면 미해석 거부다.
+  - `instance`(`instanceId`): `resolveRoomCreatureById`(완전 일치)만 부른다. 몬스터 지목이므로 플레이어
+    해석으로 넘어가지 않는다 — 미해석이면(방에 없음·가시성 게이트에 걸림·점유자 id) "그런 것이 여기에
+    없습니다"로 거부하고 사람 지목 거부가 되지 않는다. 가시성 게이트는 이름 경로와 같은 함수다
+    ([`name-matching.md`](name-matching.md) §id 지목).
+  - 스키마가 막는 조합이 핸들러에 오면(`toRoomTargetSelector`가 `undefined`) 라우터와 같은 문구
+    (`BAD_PAYLOAD_MESSAGE`)의 `bad_payload`로 끊는다. `target` 없이 `ordinal`만 실린 입력은 스키마가 거부한다.
+
 - **지연 바인딩 슬롯**: 조립한 핸들러는 `world/combatTickBinding.ts`의 슬롯에 `bindCombatTick`으로 1회
   꽂혀 world runtime의 `onCombatTick`에 연결된다. boot가 슬롯을 1회 만들어 `onCombatTick`은 worldRuntime에,
   `bind`는 wiring 묶음에 싣는다. 슬롯은 두 번째 `bind`에 throw한다. `bindCombatTick`이 없으면(단위 테스트·부분
