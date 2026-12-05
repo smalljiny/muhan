@@ -496,6 +496,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
         type: 'chat:said',
         channel: 'say',
         speakerCharacterId: 'char-1',
+        speakerName: '가람',
         text: '안녕',
         target: 'char-2',
       })
@@ -503,6 +504,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
       if (parsed.success && parsed.data.type === 'chat:said') {
         expect(parsed.data.channel).toBe('say')
         expect(parsed.data.speakerCharacterId).toBe('char-1')
+        expect(parsed.data.speakerName).toBe('가람')
         expect(parsed.data.text).toBe('안녕')
         expect(parsed.data.target).toBe('char-2')
       }
@@ -513,6 +515,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
         type: 'chat:said',
         channel: 'emote',
         speakerCharacterId: 'char-1',
+        speakerName: '가람',
         text: '웃는다',
       })
       expect(parsed.success).toBe(true)
@@ -527,6 +530,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
           type: 'chat:said',
           channel: 'say',
           speakerCharacterId: 'char-1',
+          speakerName: '가람',
           text: '',
         }).success,
       ).toBe(false)
@@ -538,6 +542,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
           type: 'chat:said',
           channel: 'say',
           speakerCharacterId: '',
+          speakerName: '가람',
           text: '안녕',
         }).success,
       ).toBe(false)
@@ -549,6 +554,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
           type: 'chat:said',
           channel: 'gtalk',
           speakerCharacterId: 'char-1',
+          speakerName: '가람',
           text: '안녕',
         }).success,
       ).toBe(false)
@@ -560,6 +566,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
           type: 'chat:said',
           channel: 'say',
           speakerCharacterId: 'char-1',
+          speakerName: '가람',
           text: 'ㄱ'.repeat(513),
         }).success,
       ).toBe(false)
@@ -568,6 +575,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
           type: 'chat:said',
           channel: 'say',
           speakerCharacterId: 'char-1',
+          speakerName: '가람',
           text: 'ㄱ'.repeat(512),
         }).success,
       ).toBe(true)
@@ -579,8 +587,32 @@ describe('serverEventSchema (server→client 봉투)', () => {
           type: 'chat:said',
           channel: 'say',
           speakerCharacterId: 'char-1',
+          speakerName: '가람',
           text: '안녕',
           target: 'ㄱ'.repeat(65),
+        }).success,
+      ).toBe(false)
+    })
+
+    it('speakerName이 없으면 거부한다 (필수 필드)', () => {
+      expect(
+        serverEventSchema.safeParse({
+          type: 'chat:said',
+          channel: 'say',
+          speakerCharacterId: 'char-1',
+          text: '안녕',
+        }).success,
+      ).toBe(false)
+    })
+
+    it('speakerName이 빈 문자열이면 거부한다', () => {
+      expect(
+        serverEventSchema.safeParse({
+          type: 'chat:said',
+          channel: 'say',
+          speakerCharacterId: 'char-1',
+          speakerName: '',
+          text: '안녕',
         }).success,
       ).toBe(false)
     })
@@ -591,6 +623,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
           type: 'chat:said',
           channel: 'say',
           speakerCharacterId: 'char-1',
+          speakerName: '가람',
           text: '안녕',
           extra: true,
         }).success,

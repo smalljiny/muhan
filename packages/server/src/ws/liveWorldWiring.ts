@@ -803,6 +803,7 @@ export function assembleRoomChannelPort<Socket>(deps: RoomChannelPortDeps<Socket
       type: 'chat:said',
       channel: ctx.channel,
       speakerCharacterId: ctx.speaker.characterId,
+      speakerName: ctx.speakerName,
       text: ctx.text,
       ...(ctx.target !== undefined ? { target: ctx.target } : {}),
     })

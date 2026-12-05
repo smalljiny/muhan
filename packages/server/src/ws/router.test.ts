@@ -353,9 +353,12 @@ describe('dispatch', () => {
   describe('chat variant 통합 (레지스트리 엔트리 ↔ 스키마 variant 일치)', () => {
     // 등록 type에 스키마 variant가 없으면 safeParse가 매칭 실패해 영구 bad_payload로 떨어진다.
     // 이 스펙은 chat:message·chat:emote가 스키마·레지스트리 양쪽에 함께 반영됐음을 dispatch 경로로 고정한다.
+    // 화자 이름 리졸버를 주입해야 발화가 전달된다(미주입 조립은 이름 출처가 없어 전달하지 않는다).
+    const chatDeps = { chat: { resolveSpeakerName: () => '가람' } }
+
     it('chat:message가 handled로 디스패치되고 채널 포트로 핸드오프된다', () => {
       const deliver = vi.fn()
-      const registry = createCommandRegistry({ deliver })
+      const registry = createCommandRegistry({ deliver }, chatDeps)
       const result = dispatch(
         registry,
         { type: 'chat:message', channel: 'say', text: 'x' },
@@ -366,12 +369,17 @@ describe('dispatch', () => {
       // 실 chat 핸들러 경로의 fire-and-forget 계약 — 스텁 레지스트리가 아니라 여기서도 빈 배열이어야 한다.
       expect(result.events).toEqual([])
       expect(deliver).toHaveBeenCalledTimes(1)
-      expect(deliver).toHaveBeenCalledWith({ speaker: testActor, channel: 'say', text: 'x' })
+      expect(deliver).toHaveBeenCalledWith({
+        speaker: testActor,
+        speakerName: '가람',
+        channel: 'say',
+        text: 'x',
+      })
     })
 
     it('chat:emote가 handled로 디스패치되고 channel=emote로 핸드오프된다', () => {
       const deliver = vi.fn()
-      const registry = createCommandRegistry({ deliver })
+      const registry = createCommandRegistry({ deliver }, chatDeps)
       const result = dispatch(
         registry,
         { type: 'chat:emote', emote: '웃음' },
@@ -380,7 +388,25 @@ describe('dispatch', () => {
       )
       expect(result.outcome).toBe('handled')
       expect(result.events).toEqual([])
-      expect(deliver).toHaveBeenCalledWith({ speaker: testActor, channel: 'emote', text: '웃음' })
+      expect(deliver).toHaveBeenCalledWith({
+        speaker: testActor,
+        speakerName: '가람',
+        channel: 'emote',
+        text: '웃음',
+      })
+    })
+
+    it('chat deps가 없으면 chat:message는 handled지만 이름 출처가 없어 전달하지 않는다', () => {
+      const deliver = vi.fn()
+      const registry = createCommandRegistry({ deliver })
+      const result = dispatch(
+        registry,
+        { type: 'chat:message', channel: 'say', text: 'x' },
+        testActor,
+        testPermission,
+      )
+      expect(result).toEqual({ outcome: 'handled', events: [] })
+      expect(deliver).not.toHaveBeenCalled()
     })
   })
 

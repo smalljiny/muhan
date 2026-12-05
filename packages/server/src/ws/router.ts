@@ -13,6 +13,7 @@ import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from './serverEvent.js'
 import type { ActorContext } from './actorContext.js'
 import type { ChannelPort } from './channelPort.js'
 import type { PermissionPort } from './permissionPort.js'
+import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
 
 /**
  * 검증된 명령을 소비해 응답 이벤트(들)를 계산하는 핸들러.
@@ -34,6 +35,14 @@ export type CommandHandler = (
 /** type 리터럴 → 핸들러 레지스트리. 반드시 실제 `Map`이라 prototype-chain 키에도 안전하다. */
 export type HandlerRegistry = Map<string, CommandHandler>
 
+/** 채팅 명령 deps — 전달 전에 화자 characterId를 발화 시점의 표시 이름으로 해석한다. */
+export interface ChatCommandDeps {
+  readonly resolveSpeakerName: ResolveCharacterName
+}
+
+/** 이름 출처가 없는 조립의 화자 리졸버 — 항상 미해석이라 채팅 핸들러가 발화를 전달하지 않는다. */
+const resolveNoSpeakerName: ResolveCharacterName = () => undefined
+
 /**
  * 조건부 등록 명령의 deps 번들 — 명령 하나당 필드 하나다.
  *
@@ -42,8 +51,14 @@ export type HandlerRegistry = Map<string, CommandHandler>
  * 호출부는 연결할 명령의 필드만 채우고, 필드가 없으면 그 명령은 미등록으로 남는다.
  *
  * 모든 필드가 optional이라 번들 자체도 optional이다(무-deps 호출부는 1-인자 형태 그대로).
+ * 예외: `chat`은 등록을 가르지 않는다 — chat 명령은 항상 등록되고, `chat`은 화자 이름 출처만 공급한다.
  */
 export interface GameCommandDeps {
+  /**
+   * 채팅 화자 이름 출처 — 다른 필드와 달리 등록 여부가 아니라 전달 여부를 가른다(chat 명령은 항상 등록).
+   * 실 서버는 world:room·combat:observed와 같은 라이브 월드 이름 리졸버 인스턴스를 넣는다(불변식 #3).
+   */
+  readonly chat?: ChatCommandDeps
   readonly move?: MoveHandlerDeps
   readonly train?: TrainHandlerDeps
   readonly study?: StudyHandlerDeps
@@ -55,7 +70,7 @@ export interface GameCommandDeps {
 
 /**
  * 기본 명령 레지스트리를 만든다 — 무인증 `debug:echo`와 자유채팅 `chat:message`·`chat:emote`를 항상
- * 연결하고, `GameCommandDeps`의 각 필드가 주어지면 대응 명령을 추가로 연결한다.
+ * 연결하고, `GameCommandDeps`의 각 필드(`chat` 제외 — 화자 이름 출처)가 주어지면 대응 명령을 추가로 연결한다.
  *
  * plain object가 아닌 `Map`을 쓰는 것이 load-bearing이다: `registry.get('__proto__')`는
  * prototype 속성에 도달하지 않고 undefined를 반환해 allowlist 우회를 원천 차단한다.
@@ -63,6 +78,9 @@ export interface GameCommandDeps {
  * `channelPort`는 채팅 핸들러가 발화를 핸드오프할 채널 전달 포트다 — 팩토리는 어댑터를 소유하지 않고
  * 필수 파라미터로 받는다(기본 어댑터 소유·주입은 registerWebsocket 책임). 같은 핸들러 인스턴스를
  * chat:message·chat:emote 두 type에 공유 연결한다(핸들러가 내부에서 type을 narrow한다).
+ * 채팅 핸들러의 화자 이름 출처는 `deps.chat.resolveSpeakerName`이다. `chat` 미주입(라이브 월드가 없는 조립)이면
+ * 항상 `undefined`를 주는 리졸버로 조립해 chat 명령은 handled로 끝나되 발화는 전달되지 않는다 — 이름 미해석
+ * 화자의 발화를 전달하지 않는 규칙(스펙 §3.3)과 같은 결과다.
  *
  * `deps`는 조건부 등록 명령의 deps 번들이다(`GameCommandDeps` — 명령 하나당 필드 하나. 필드 이름과
  * 등록되는 명령의 대응은 아래 `if` 블록이 유일한 출처다 — 여기 목록을 복제하면 갈린다). 각 필드는
@@ -79,7 +97,10 @@ export function createCommandRegistry(
   channelPort: ChannelPort,
   deps?: GameCommandDeps,
 ): HandlerRegistry {
-  const chatHandler = createChatHandler(channelPort)
+  const chatHandler = createChatHandler(
+    channelPort,
+    deps?.chat?.resolveSpeakerName ?? resolveNoSpeakerName,
+  )
   const registry = new Map<string, CommandHandler>([
     ['debug:echo', echoHandler],
     ['chat:message', chatHandler],

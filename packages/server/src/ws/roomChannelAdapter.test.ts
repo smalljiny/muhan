@@ -35,7 +35,12 @@ describe('createRoomChannelAdapter', () => {
     const sendTo = vi.fn<(characterId: string, ctx: ChannelDeliveryContext) => void>()
     const adapter = createRoomChannelAdapter({ resolveRoom, sendTo })
 
-    const ctx: ChannelDeliveryContext = { speaker, channel: 'say', text: '안녕' }
+    const ctx: ChannelDeliveryContext = {
+      speaker,
+      speakerName: '가람',
+      channel: 'say',
+      text: '안녕',
+    }
     adapter.deliver(ctx)
 
     expect(sendTo).toHaveBeenCalledTimes(3)
@@ -49,7 +54,7 @@ describe('createRoomChannelAdapter', () => {
     const sendTo = vi.fn<(characterId: string, ctx: ChannelDeliveryContext) => void>()
     const adapter = createRoomChannelAdapter({ resolveRoom, sendTo })
 
-    const result = adapter.deliver({ speaker, channel: 'say', text: '안녕' })
+    const result = adapter.deliver({ speaker, speakerName: '가람', channel: 'say', text: '안녕' })
 
     expect(result).toBeUndefined()
   })
@@ -59,7 +64,7 @@ describe('createRoomChannelAdapter', () => {
     const sendTo = vi.fn<(characterId: string, ctx: ChannelDeliveryContext) => void>()
     const adapter = createRoomChannelAdapter({ resolveRoom, sendTo })
 
-    adapter.deliver({ speaker, channel: 'say', text: '안녕' })
+    adapter.deliver({ speaker, speakerName: '가람', channel: 'say', text: '안녕' })
 
     expect(sendTo).not.toHaveBeenCalled()
   })
@@ -70,7 +75,7 @@ describe('createRoomChannelAdapter', () => {
     const sendTo = vi.fn<(characterId: string, ctx: ChannelDeliveryContext) => void>()
     const adapter = createRoomChannelAdapter({ resolveRoom, sendTo })
 
-    adapter.deliver({ speaker, channel: 'say', text: '안녕' })
+    adapter.deliver({ speaker, speakerName: '가람', channel: 'say', text: '안녕' })
 
     const called = new Set(sendTo.mock.calls.map((call) => call[0]))
     expect(called.has('char-1')).toBe(true)
@@ -84,6 +89,7 @@ describe('createRoomChannelAdapter', () => {
 
     const ctx: ChannelDeliveryContext = {
       speaker,
+      speakerName: '가람',
       channel: 'emote',
       text: '인사',
       target: 'char-2',
