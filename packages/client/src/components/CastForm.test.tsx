@@ -187,13 +187,15 @@ describe('CastForm', () => {
 
       rerenderWith({ creatures: GOBLINS.filter((c) => c.instanceId !== '64:c2') })
 
-      expect(screen.getByText(RESELECT_TEXT)).toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent(RESELECT_TEXT)
+      expect(submitButton()).toBeDisabled()
       await user.click(submitButton())
       expect(onCast).not.toHaveBeenCalled()
 
       await user.selectOptions(targetSelect(), '자신')
 
       expect(screen.queryByText(RESELECT_TEXT)).not.toBeInTheDocument()
+      expect(submitButton()).toBeEnabled()
       await user.click(submitButton())
       expect(onCast).toHaveBeenCalledTimes(1)
       expect(onCast).toHaveBeenCalledWith('화염', { kind: 'self' })
@@ -257,7 +259,7 @@ describe('CastForm', () => {
 
     expect(onCast).toHaveBeenCalledWith('화염', { kind: 'self' })
     expect(spellInput()).toHaveValue('화염')
-    expect(screen.getByText(FAILURE_TEXT)).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(FAILURE_TEXT)
   })
 
   it('keeps the spell name and clears the failure text after a successful send', async () => {

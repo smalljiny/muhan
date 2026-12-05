@@ -67,7 +67,7 @@ describe('SayInput', () => {
 
     expect(onSay).toHaveBeenCalledWith('안녕')
     expect(input()).toHaveValue('안녕')
-    expect(screen.getByText(FAILURE_TEXT)).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(FAILURE_TEXT)
   })
 
   it('removes the failure text after the next successful send', async () => {

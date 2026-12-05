@@ -42,7 +42,7 @@ export function SayInput({ onSay, disabled }: SayInputProps) {
       <button type="submit" disabled={disabled}>
         말
       </button>
-      {failed && <p>{SEND_FAILED_TEXT}</p>}
+      {failed && <p role="alert">{SEND_FAILED_TEXT}</p>}
     </form>
   )
 }

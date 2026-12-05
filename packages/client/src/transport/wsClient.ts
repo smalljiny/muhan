@@ -256,9 +256,9 @@ export class WsClient {
   }
 
   /** debug:echo ClientCommand를 조립해 송신한다. 빈 text는 freeText min(1) 위반으로 차단된다. */
-  sendEcho(text: string): void {
+  sendEcho(text: string): boolean {
     const command: ClientCommand = { type: 'debug:echo', text }
-    this.send(command)
+    return this.send(command)
   }
 
   /** 캐릭터 선택 명령 송신. send 검증 경로를 재사용하며, characterId min(1) 위반은 차단된다. */

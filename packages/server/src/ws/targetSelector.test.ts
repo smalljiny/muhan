@@ -34,6 +34,11 @@ describe('toRoomTargetSelector', () => {
     expect(toRoomTargetSelector({ target: '고블린', instanceId: '64:c0' })).toBeUndefined()
   })
 
+  it('target 없이 ordinal이 실리면 undefined (스키마가 막는 조합 — ordinal을 조용히 버리지 않는다)', () => {
+    expect(toRoomTargetSelector({ instanceId: '64:c0', ordinal: 2 })).toBeUndefined()
+    expect(toRoomTargetSelector({ ordinal: 2 })).toBeUndefined()
+  })
+
   it('입력 객체를 변형하지 않는다', () => {
     const input = Object.freeze({ target: '고블린', ordinal: 3 })
     expect(() => toRoomTargetSelector(input)).not.toThrow()

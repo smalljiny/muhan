@@ -98,6 +98,9 @@ test('몬스터 공격 왕복: 64번 방 생쥐 행의 공격이 그 instanceId�
     await mouseRow.getByRole('button', { name: '공격' }).click()
 
     // 클릭이 만든 첫 combat:attacked는 클릭 전 마지막 행 다음(nth(before))이다. 이후 행이 더 붙어도 무관하다.
+    // 이 단언은 describeEvent가 combat:attacked를 원시 JSON으로 표시하는 현재 동작에 기대 targetInstanceId를
+    // 행 텍스트에서 읽는다. #61(전투 로그 한 줄 요약)이 표시를 바꾸면 이 단언도 함께 바꿔야 한다 — 그때 EventLog
+    // 행에 검증용 data-* 속성(예: 대상 instanceId)을 두고 그 속성으로 단언하도록 옮긴다.
     await expect.poll(() => rows.count(), { timeout: STEP_TIMEOUT }).toBeGreaterThan(before)
     await expect(rows.nth(before)).toContainText(`"targetInstanceId":"${instanceId ?? ''}"`)
   })

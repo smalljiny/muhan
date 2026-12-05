@@ -455,7 +455,7 @@ describe('WsClient sendEcho', () => {
     const { client, last } = makeHarness()
     client.connect()
     last().fireOpen()
-    client.sendEcho('hello')
+    expect(client.sendEcho('hello')).toBe(true)
     expect(sentFrames(last())).toContainEqual({ type: 'debug:echo', text: 'hello' })
   })
 
@@ -463,7 +463,7 @@ describe('WsClient sendEcho', () => {
     const { client, last } = makeHarness()
     client.connect()
     last().fireOpen()
-    client.sendEcho('')
+    expect(client.sendEcho('')).toBe(false)
     expect(last().sent).toHaveLength(0)
     expect(client.getSnapshot().errors.some((e) => e.kind === 'send-validation')).toBe(true)
   })

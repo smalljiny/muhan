@@ -309,4 +309,10 @@ describe('castTargetSelectorOf', () => {
     expect(castTargetSelectorOf({ ...base, instanceId: 'crt-1', characterId: 'c' })).toBeUndefined()
     expect(castTargetSelectorOf({ ...base, target: '고블린', characterId: 'c' })).toBeUndefined()
   })
+
+  it('target 없이 ordinal이 실리면(스키마가 막아 라이브 도달 불가) undefined다', () => {
+    expect(castTargetSelectorOf({ ...base, instanceId: 'crt-1', ordinal: 2 })).toBeUndefined()
+    expect(castTargetSelectorOf({ ...base, characterId: 'c', ordinal: 2 })).toBeUndefined()
+    expect(castTargetSelectorOf({ ...base, ordinal: 2 })).toBeUndefined()
+  })
 })

@@ -227,12 +227,13 @@ type CastCommand = Extract<ClientCommand, { readonly type: 'progress:cast' }>
  * 스키마 refine이 "대상 필드는 최대 하나"와 "ordinal은 target이 있을 때만"을 강제하므로, 둘 이상 실린 입력은
  * 라이브에서 도달 불가다. 그 방어선에서 어느 하나를 임의로 고르지 않고 `undefined`를 돌려 호출부가
  * `bad_payload`로 끊게 한다(`toRoomTargetSelector` 선례). ordinal은 이름 selector에만 싣고, 생략이면 키 자체를
- * 두지 않는다(리졸버 기본값 1로 떨어진다). `target` 없이 실린 ordinal(스키마가 막는 조합)은 버린다.
+ * 두지 않는다(리졸버 기본값 1로 떨어진다). `target` 없이 실린 ordinal(스키마가 막는 조합)도 `undefined`다.
  */
 export function castTargetSelectorOf(command: CastCommand): CastTargetSelector | undefined {
   const { target, ordinal, instanceId, characterId } = command
   const present = [target, instanceId, characterId].filter((field) => field !== undefined)
   if (present.length > 1) return undefined
+  if (ordinal !== undefined && target === undefined) return undefined
   if (target !== undefined) {
     return ordinal === undefined
       ? { kind: 'name', query: target }

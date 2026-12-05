@@ -135,11 +135,12 @@ export function CastForm({
           </option>
         ))}
       </select>
-      <button type="submit" disabled={disabled}>
+      {/* 재선택 상태에서는 제출이 막히므로 버튼도 비활성으로 보인다(handleSubmit 가드와 같은 조건). */}
+      <button type="submit" disabled={disabled || selected === null}>
         주문
       </button>
-      {selected === null && <p>{RESELECT_TEXT}</p>}
-      {failed && <p>{SEND_FAILED_TEXT}</p>}
+      {selected === null && <p role="status">{RESELECT_TEXT}</p>}
+      {failed && <p role="alert">{SEND_FAILED_TEXT}</p>}
     </form>
   )
 }

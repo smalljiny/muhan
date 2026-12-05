@@ -7,6 +7,7 @@ import { handleHandshakeFrame } from './handshake.js'
 import { createHeartbeat } from './heartbeat.js'
 import { createDeadline, type Deadline } from './deadline.js'
 import { createCommandRegistry, dispatch } from './router.js'
+import { buildGameCommandDeps } from './commandRegistryDeps.js'
 import { buildActorContext } from './actorContext.js'
 import {
   ConnectionState,
@@ -360,25 +361,12 @@ export function registerWebsocket(
   // 진입 seam 우선순위(explicit binding > bundle-derived binding). 명시 liveWorld(T4.5 seam)가 있으면 그대로 쓴다.
   const effectiveLiveWorld = liveWorld ?? wiring?.liveWorldBinding
 
-  // 명령 레지스트리는 무상태 핸들러의 연결표라 연결 간 공유 안전하다 — 채널 포트·(묶음 파생) 명령 deps 번들을
-  // 클로저 주입해 1회 조립한다. 번들의 move·train·study·attack·cast·get·inventory 필드가 있으면 world:move·
-  // progress:train·progress:study·combat:attack·progress:cast·item:get·inventory:list가 등록되고, 없으면
-  // 미등록(unknown_type)이다. chat 필드는 채팅 화자 이름 출처다 — world:room·combat:observed와 같은 라이브 월드
-  // 이름 리졸버 인스턴스를 넣는다(불변식 #3). 묶음이 없으면 이름 출처가 없어 발화를 전달하지 않는다.
+  // 명령 레지스트리는 무상태 핸들러의 연결표라 연결 간 공유 안전하다 — 채널 포트·명령 deps 번들을
+  // 클로저 주입해 1회 조립한다. 묶음이 있으면 규칙 명령이 등록되고, 없으면 미등록(unknown_type)이다. 채팅 화자
+  // 이름 출처는 진입 seam과 같은 effectiveLiveWorld다(불변식 #3) — 라이브 월드가 없으면 발화를 전달하지 않는다.
   const commandRegistry = createCommandRegistry(
     effectiveChannelPort,
-    wiring === undefined
-      ? undefined
-      : {
-          chat: { resolveSpeakerName: wiring.liveWorldBinding.resolveCharacterName },
-          move: wiring.moveDeps,
-          train: wiring.trainDeps,
-          study: wiring.studyDeps,
-          attack: wiring.attackDeps,
-          cast: wiring.castDeps,
-          get: wiring.getDeps,
-          inventory: wiring.inventoryDeps,
-        },
+    buildGameCommandDeps(wiring, effectiveLiveWorld),
   )
   app.decorate('wsConnections', connections)
   app.decorate('wsLifecyclePort', effectiveLifecyclePort)
