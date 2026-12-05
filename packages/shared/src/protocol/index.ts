@@ -10,6 +10,7 @@ export {
   targetSecondaryPayloadSchema,
   freeTextPayloadSchema,
   COMMAND_ID_MAX,
+  COMMAND_TARGET_MAX,
   CHAT_TEXT_MAX,
   type NoArgsPayload,
   type TargetOrdinalPayload,

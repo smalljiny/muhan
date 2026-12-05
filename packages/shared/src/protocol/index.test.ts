@@ -13,6 +13,7 @@ import {
   PROTOCOL_VERSION,
   COMMAND_ID_MAX,
   CHAT_TEXT_MAX,
+  COMMAND_TARGET_MAX,
 } from '../index.js'
 
 describe('shared 루트 배럴 re-export', () => {
@@ -30,6 +31,7 @@ describe('shared 루트 배럴 re-export', () => {
     expect(PROTOCOL_VERSION).toBe(16)
     expect(COMMAND_ID_MAX).toBe(64)
     expect(CHAT_TEXT_MAX).toBe(512)
+    expect(COMMAND_TARGET_MAX).toBe(32)
   })
 
   it('세션 command·event variant를 루트 배럴로 파싱한다', () => {

@@ -648,6 +648,138 @@ describe('App', () => {
     })
   })
 
+  describe('cast form', () => {
+    const CAST_ROOM = makeRoom({
+      roomId: 64,
+      occupants: [
+        { characterId: 'c1', name: '타이' },
+        { characterId: 'c2', name: '가람' },
+      ],
+      creatures: [
+        { instanceId: '64:c0', name: '들쥐', level: 2 },
+        { instanceId: '64:c1', name: '들쥐', level: 2 },
+      ],
+    })
+
+    function renderInCastRoom() {
+      const user = userEvent.setup()
+      const send = vi.fn<(data: string) => void>()
+      const socket: SocketLike = { ...makeFakeSocket(), send }
+      render(<App socketFactory={() => socket} />)
+      driveToEntered(socket)
+      emit(socket, roomEvent(CAST_ROOM))
+      return { user, send, socket }
+    }
+
+    function castFrame(send: Mock<(data: string) => void>): unknown {
+      return JSON.parse(sentFrame(send, 'progress:cast'))
+    }
+
+    const spellInput = () => screen.getByRole('textbox', { name: '주문명' })
+    const targetSelect = () => screen.getByRole('combobox', { name: '대상' })
+    const castButton = () => screen.getByRole('button', { name: '주문' })
+
+    it('sends progress:cast with only the spell for the default self target and logs magic:cast', async () => {
+      const { user, send, socket } = renderInCastRoom()
+
+      await user.type(spellInput(), '화염')
+      await user.click(castButton())
+
+      expect(castFrame(send)).toEqual({ type: 'progress:cast', spell: '화염' })
+
+      emit(socket, {
+        type: 'magic:cast',
+        outcome: 'self',
+        spellName: '화염',
+        damage: 7,
+        clampedToOne: false,
+      })
+
+      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+      expect(
+        log.getByText('당신은 화염 주문을 자신에게 겁니다. 주술이 7만큼의 피해를 주었습니다.'),
+      ).toBeInTheDocument()
+    })
+
+    it('sends progress:cast with the instanceId of the chosen duplicate-name creature and logs the hit', async () => {
+      const { user, send, socket } = renderInCastRoom()
+
+      await user.type(spellInput(), '화염')
+      await user.selectOptions(targetSelect(), '들쥐 (2) Lv.2')
+      await user.click(castButton())
+
+      expect(castFrame(send)).toEqual({ type: 'progress:cast', spell: '화염', instanceId: '64:c1' })
+
+      emit(socket, {
+        type: 'magic:cast',
+        outcome: 'hit',
+        spellName: '화염',
+        targetName: '들쥐',
+        damage: 12,
+        killed: false,
+      })
+
+      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+      expect(
+        log.getByText('당신은 화염 주문을 들쥐에게 걸었습니다. 주문이 12만큼의 피해를 주었습니다.'),
+      ).toBeInTheDocument()
+    })
+
+    it('sends progress:cast with the characterId of another person and omits self from the targets', async () => {
+      const { user, send } = renderInCastRoom()
+      const labels = within(targetSelect())
+        .getAllByRole('option')
+        .map((option) => option.textContent)
+      expect(labels).not.toContain('타이')
+
+      await user.type(spellInput(), '치료')
+      await user.selectOptions(targetSelect(), '가람')
+      await user.click(castButton())
+
+      expect(castFrame(send)).toEqual({ type: 'progress:cast', spell: '치료', characterId: 'c2' })
+    })
+
+    it('shows the error banner when the server rejects the cast with rule_rejected', async () => {
+      const { user, send, socket } = renderInCastRoom()
+
+      await user.type(spellInput(), '화염')
+      await user.click(castButton())
+      expect(castFrame(send)).toEqual({ type: 'progress:cast', spell: '화염' })
+      emit(socket, { type: 'error', code: 'rule_rejected', message: '그런 주문은 모릅니다.' })
+
+      expect(screen.getByRole('alert')).toHaveTextContent('그런 주문은 모릅니다.')
+    })
+
+    it('disables 주문 when the status is not ready', () => {
+      const { socket } = renderInCastRoom()
+      expect(castButton()).toBeEnabled()
+
+      act(() => socket.onclose?.(new CloseEvent('close')))
+
+      expect(castButton()).toBeDisabled()
+    })
+
+    it('renders RoomPanel, ActionBar, CastForm, SayInput, EventLog, CommandInput in DOM order', () => {
+      renderInCastRoom()
+
+      const ordered = [
+        screen.getByLabelText('방'),
+        screen.getByRole('group', { name: '행동' }),
+        spellInput(),
+        screen.getByRole('textbox', { name: '말 입력' }),
+        screen.getByRole('list', { name: '이벤트 로그' }),
+        screen.getByRole('button', { name: '보내기' }),
+      ]
+      for (const [index, element] of ordered.entries()) {
+        const next = ordered[index + 1]
+        if (next === undefined) break
+        expect(
+          element.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy()
+      }
+    })
+  })
+
   // 미연결 차단 — status !== 'ready'이면 출구·보내기가 비활성이고, ready 재도달 시 다시 열린다(스펙 §3.5).
   describe('controls disabled while status is not ready', () => {
     function expectControlsDisabled(disabled: boolean): void {
