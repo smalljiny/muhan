@@ -66,6 +66,16 @@ import { F_ISSET, MINVIS, OINVIS, PDMINV, PDINVI } from './hexFlags.js'
  *
  * 영향 범위는 **질의 접두가 같고 이름이 다른 후보가 공존할 때의 서수뿐**이다(예: `고블린`·`고블린 대장`이
  * 한 방에 있고 질의가 `고`). 이름이 전부 같은 흔한 경우에는 차이가 없다. **#137**이 이식 여부를 담당한다.
+ *
+ * ## id 리졸버 — id 지목은 대상 해석 단계만 바꾼다(D3)
+ * `resolveRoomCreatureById`·`resolveRoomItemById`·`createRoomPlayerByIdResolver`는 이름·서수 매칭 대신
+ * id **완전 일치**(접두 매칭 없음, 서수 없음)로 대상을 찾는다. 바뀌는 것은 "누구를 가리키는가"를 정하는
+ * 해석 단계뿐이고, 후보 자격은 이름 리졸버와 **같은 함수**(`isCreatureTargetable`·`isItemTargetable`·
+ * `resolveOccupantName`)로 거른다 — 그래서 DM 투명·`MINVIS`·`OINVIS`에 걸린 개체는 id를 알아도 찾히지
+ * 않고, 이름이 해석되지 않는 점유자도 id로 지목되지 않는다. 명령의 앞 게이트·뒤 판정은 호출부가 이름
+ * 경로와 같은 코드·같은 순서로 태운다. `MHIDDN` 비대칭도 그대로 이어진다 — 이름 해석이 숨은 몬스터를
+ * 지목하는 오라클 동작(`find_crt`에 은신 게이트 없음)이므로 id 해석도 숨은 몬스터를 찾는다. 방 목록에
+ * 안 보이는 개체의 id를 클라이언트가 알 경로는 표시 경로가 막지만, 리졸버가 따로 막지는 않는다.
  */
 
 /**
@@ -106,6 +116,23 @@ export type RoomItemResolver = (
   ordinal?: number,
 ) => ItemInstance | undefined
 
+/** 방 스코프 크리처 id 리졸버 — instanceId 완전 일치로 방 안 몬스터를 고른다(가시성 게이트는 이름 경로와 동일). */
+export type RoomCreatureByIdResolver = (
+  room: RoomNode,
+  instanceId: string,
+  observerFlags: string,
+) => CreatureInstance | undefined
+
+/** 방 스코프 아이템 id 리졸버 — `RoomCreatureByIdResolver`와 대칭. 반환값은 `room.items` 원소 참조 그대로다. */
+export type RoomItemByIdResolver = (
+  room: RoomNode,
+  instanceId: string,
+  observerFlags: string,
+) => ItemInstance | undefined
+
+/** 방 스코프 플레이어 id 리졸버 — 방 점유자이고 이름이 해석되는 characterId만 돌려준다. */
+export type RoomPlayerByIdResolver = (room: RoomNode, characterId: string) => string | undefined
+
 /**
  * `find_crt` 가시성 게이트 — 후보 자격이 있으면 true.
  *
@@ -126,6 +153,26 @@ function isCreatureTargetable(creature: CreatureInstance, observerFlags: string)
   if (creature.class >= CARETAKER && F_ISSET(creature.flags, PDMINV)) return false
   if (F_ISSET(observerFlags, PDINVI)) return true
   return !F_ISSET(creature.flags, MINVIS)
+}
+
+/**
+ * `find_obj` 가시성 게이트(object.c:143-147) — 관찰자가 `PDINVI`면 무조건 후보, 아니면 `OINVIS`가 없어야 한다.
+ * `OHIDDN`은 보지 않는다.
+ */
+function isItemTargetable(item: ItemInstance, observerFlags: string): boolean {
+  return F_ISSET(observerFlags, PDINVI) || !F_ISSET(item.flags, OINVIS)
+}
+
+/**
+ * 점유자 후보 자격 — 이름이 해석되고 빈 문자열이 아니면 그 이름, 아니면 `undefined`.
+ * 빈 문자열은 이름이 아니다 — 접두 매칭에서 모든 질의를 흡수해 서수를 밀어낸다.
+ */
+function resolveOccupantName(
+  resolveCharacterName: ResolveCharacterName,
+  characterId: string,
+): string | undefined {
+  const name = resolveCharacterName(characterId)
+  return name ? name : undefined
 }
 
 /**
@@ -162,11 +209,34 @@ export const resolveRoomCreature: RoomCreatureResolver = (
  * @param ordinal 몇 번째 매치를 고를지(1-base, 오라클 `val`). 미달이면 `undefined`
  */
 export const resolveRoomItem: RoomItemResolver = (room, query, observerFlags, ordinal = 1) => {
-  const candidates = F_ISSET(observerFlags, PDINVI)
-    ? room.items
-    : room.items.filter((item) => !F_ISSET(item.flags, OINVIS))
+  const candidates = room.items.filter((item) => isItemTargetable(item, observerFlags))
   return matchTarget(candidates, query, ordinal)
 }
+
+/**
+ * 방 안 몬스터를 instanceId 완전 일치로 해석한다. `resolveRoomCreature`와 같은 `isCreatureTargetable`
+ * 게이트를 지나야 후보다 — 게이트에 걸린 개체는 id가 맞아도 `undefined`. `MHIDDN`은 거르지 않는다(헤더 참조).
+ *
+ * 순수 함수다 — 반환값은 `room.creatures`의 원소 참조 그대로다.
+ */
+export const resolveRoomCreatureById: RoomCreatureByIdResolver = (
+  room,
+  instanceId,
+  observerFlags,
+) =>
+  room.creatures.find(
+    (creature) =>
+      creature.instanceId === instanceId && isCreatureTargetable(creature, observerFlags),
+  )
+
+/**
+ * 방 바닥 아이템을 instanceId 완전 일치로 해석한다. `resolveRoomItem`과 같은 `isItemTargetable` 게이트를
+ * 지나야 후보다. 방 바닥 목록만 보며 중첩 `contains`는 찾지 않는다.
+ *
+ * 순수 함수다 — 반환값은 `room.items`의 원소 참조 그대로다(호출부가 `indexOf`로 제거할 수 있도록).
+ */
+export const resolveRoomItemById: RoomItemByIdResolver = (room, instanceId, observerFlags) =>
+  room.items.find((item) => item.instanceId === instanceId && isItemTargetable(item, observerFlags))
 
 /**
  * 방 점유자(플레이어) 리졸버를 만든다 — 주입된 이름 리졸버로 표시 이름을 얻어 후보를 세우고
@@ -188,10 +258,26 @@ export function createRoomPlayerResolver(
   return (room, query, ordinal = 1) => {
     const candidates: { characterId: string; name: string }[] = []
     for (const characterId of room.occupants) {
-      const name = resolveCharacterName(characterId)
-      // 빈 문자열은 이름이 아니다 — 접두 매칭에서 모든 질의를 흡수해 서수를 밀어낸다.
-      if (name) candidates.push({ characterId, name })
+      const name = resolveOccupantName(resolveCharacterName, characterId)
+      if (name !== undefined) candidates.push({ characterId, name })
     }
     return matchTarget(candidates, query, ordinal)?.characterId
+  }
+}
+
+/**
+ * 방 점유자(플레이어) id 리졸버를 만든다 — `room.occupants`에 있고 `createRoomPlayerResolver`와 같은
+ * 후보 자격(이름이 해석되고 빈 문자열이 아님)을 갖춘 characterId만 그대로 돌려준다. 접두 매칭은 없다.
+ *
+ * @param resolveCharacterName 연결 계층이 1회 생성해 공유하는 이름 리졸버(liveWorldWiring 불변식 #3)
+ */
+export function createRoomPlayerByIdResolver(
+  resolveCharacterName: ResolveCharacterName,
+): RoomPlayerByIdResolver {
+  return (room, characterId) => {
+    if (!room.occupants.has(characterId)) return undefined
+    return resolveOccupantName(resolveCharacterName, characterId) === undefined
+      ? undefined
+      : characterId
   }
 }
