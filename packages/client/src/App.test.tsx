@@ -10,6 +10,7 @@ import type { SocketLike } from './transport/wsClient'
 
 function makeFakeSocket(): SocketLike {
   return {
+    readyState: 1,
     send: vi.fn(),
     close: vi.fn(),
     onopen: null,

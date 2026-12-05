@@ -1,7 +1,8 @@
 // WebSocket 전송 레이어 — 순수 TS(프레임워크 비의존). React UI는 subscribe/getSnapshot을
 // useSyncExternalStore로 소비한다. 송신 전 clientCommandSchema 검증, 수신 후 serverEventSchema parse,
 // hello→ready 버전 협상, 세션 상태(phase·characterList·activePrompt·lastError·본인 characterId)와
-// 방 상태(room) 노출, selectCharacter/replyPrompt/move 사용자 조작 기반 명령, debug:echo 송신을 제공한다.
+// 방 상태(room) 노출, selectCharacter/replyPrompt/move 사용자 조작 기반 명령, attack/getItem/cast/train/listInventory/say
+// 게임 명령, debug:echo 송신을 제공한다. 송신은 소켓이 OPEN일 때만 하고, 실패는 false + errors 기록으로 알린다.
 // 방 상태는 world:room 스냅샷으로 교체되고, 그 사이 world:presence 델타가 점유자·알림(notices)을 고친다.
 // lastError 수명: transient 오류는 해제 집합 이벤트(errorLifetime.ts의 CLEARS_TRANSIENT_ERROR, refresh 표지가 붙은
 // world:room 제외) 처리 뒤 지우고,
@@ -28,6 +29,9 @@ export const EVENT_LOG_LIMIT = 200
 
 /** 스냅샷 errors가 유지하는 최근 전송 오류 건수 상한. */
 export const TRANSPORT_ERROR_LIMIT = 50
+
+/** WebSocket.OPEN과 같은 값 — 이 readyState일 때만 송신한다. */
+const SOCKET_OPEN = 1
 
 /**
  * 기록된 수신 이벤트 — seq는 WsClient 인스턴스 단위로 0부터 단조 증가하며 재연결에도 이어진다.
@@ -78,6 +82,8 @@ export type RoomState = Omit<Extract<ServerEvent, { type: 'world:room' }>, 'type
 
 /** 브라우저 WebSocket과 호환되는 최소 인터페이스 — 테스트가 fake를 주입할 수 있게 한다. */
 export interface SocketLike {
+  /** WebSocket readyState — 0 CONNECTING, 1 OPEN, 2 CLOSING, 3 CLOSED. */
+  readonly readyState: number
   send(data: string): void
   close(): void
   onopen: ((ev: Event) => void) | null
@@ -87,6 +93,15 @@ export interface SocketLike {
 }
 
 export type SocketFactory = (url: string) => SocketLike
+
+/**
+ * 시전 대상 — self는 대상 필드 없는 프레임(서버가 주문별 대상 생략 규칙을 적용), creature는 방 몬스터 instanceId,
+ * player는 사람 characterId로 지목한다. 텍스트 지목(target·ordinal)은 두지 않는다.
+ */
+export type CastTarget =
+  | { kind: 'self' }
+  | { kind: 'creature'; instanceId: string }
+  | { kind: 'player'; characterId: string }
 
 /** 관측 가능한 오류 채널 — throw 대신 스냅샷의 errors에 누적한다. */
 export type WsError =
@@ -210,18 +225,33 @@ export class WsClient {
     this.connect()
   }
 
-  /** ClientCommand를 검증 후 송신. 검증 실패·미연결 시 false를 돌려주고 프레임을 보내지 않는다. */
+  /**
+   * ClientCommand를 검증 후 송신한다.
+   *
+   * `true`는 "스키마 검증을 통과했고 브라우저 송신 호출이 예외 없이 끝났다"는 뜻이다. 서버 도달이나 처리 성공을
+   * 뜻하지 않는다(결과·거부는 수신 이벤트로 온다). 다음 경우는 `false`를 돌려주고 errors에 기록한다.
+   * - 검증 실패 → `send-validation`, 프레임 없음
+   * - 소켓이 없거나 readyState가 OPEN이 아님(CONNECTING·CLOSING·CLOSED) → `not-connected`, 프레임 없음
+   * - socket.send가 예외를 던짐 → `socket`
+   */
   send(cmd: unknown): boolean {
     const parsed = clientCommandSchema.safeParse(cmd)
     if (!parsed.success) {
       this.pushError({ kind: 'send-validation', message: parsed.error.message })
       return false
     }
-    if (!this.socket) {
+    const socket = this.socket
+    if (!socket || socket.readyState !== SOCKET_OPEN) {
       this.pushError({ kind: 'not-connected', message: 'socket is not connected' })
       return false
     }
-    this.socket.send(JSON.stringify(parsed.data))
+    try {
+      socket.send(JSON.stringify(parsed.data))
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'socket send failed'
+      this.pushError({ kind: 'socket', message })
+      return false
+    }
     return true
   }
 
@@ -250,6 +280,43 @@ export class WsClient {
   /** 이동 명령 송신. send 검증 경로를 재사용하며, direction min(1)·max(32) 위반은 차단된다. */
   move(direction: string): boolean {
     return this.send({ type: 'world:move', direction })
+  }
+
+  /** 공격 명령 송신 — 방 몬스터를 instanceId로 지목한다. send 반환값 계약을 따른다. */
+  attack(instanceId: string): boolean {
+    return this.send({ type: 'combat:attack', instanceId })
+  }
+
+  /** 줍기 명령 송신 — 방 사물을 instanceId로 지목한다. send 반환값 계약을 따른다. */
+  getItem(instanceId: string): boolean {
+    return this.send({ type: 'item:get', instanceId })
+  }
+
+  /** 시전 명령 송신. 대상 종류에 맞는 id 필드 하나만 싣고, self면 대상 필드를 싣지 않는다. 빈 spell은 차단된다. */
+  cast(spell: string, target: CastTarget): boolean {
+    switch (target.kind) {
+      case 'self':
+        return this.send({ type: 'progress:cast', spell })
+      case 'creature':
+        return this.send({ type: 'progress:cast', spell, instanceId: target.instanceId })
+      case 'player':
+        return this.send({ type: 'progress:cast', spell, characterId: target.characterId })
+    }
+  }
+
+  /** 수련 명령 송신(인자 없음). send 반환값 계약을 따른다. */
+  train(): boolean {
+    return this.send({ type: 'progress:train' })
+  }
+
+  /** 소지품 조회 명령 송신(인자 없음). send 반환값 계약을 따른다. */
+  listInventory(): boolean {
+    return this.send({ type: 'inventory:list' })
+  }
+
+  /** 방 대화(say 채널) 송신. 빈 text는 min(1) 위반으로 차단된다. */
+  say(text: string): boolean {
+    return this.send({ type: 'chat:message', channel: 'say', text })
   }
 
   private handleMessage(ev: MessageEvent): void {
