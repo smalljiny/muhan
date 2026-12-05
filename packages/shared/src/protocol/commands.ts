@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  commandIdSchema,
   freeTextPayloadSchema,
   targetOrdinalPayloadSchema,
   CHAT_TEXT_MAX,
@@ -14,6 +15,21 @@ import {
  * 상한을 둔다(DoS 방어 floor).
  */
 const CHAT_EMOTE_MAX = 64
+
+/**
+ * 방 대상 지목 규칙 — 이름(`target`, 선택 `ordinal`)과 개체 id(`instanceId`) 중 **정확히 하나**를 싣는다.
+ * ordinal은 같은 이름 대상의 서수라 target이 있을 때만 뜻이 있다. combat:attack이 쓰고, 같은 지목 형태를
+ * 가진 명령이 공유하도록 모듈 로컬 술어로 둔다(복제 금지).
+ */
+type RoomTargetFields = { target?: string; ordinal?: number; instanceId?: string }
+
+function hasExactlyOneRoomTarget(command: RoomTargetFields): boolean {
+  return (command.target === undefined) !== (command.instanceId === undefined)
+}
+
+function hasOrdinalOnlyWithTarget(command: RoomTargetFields): boolean {
+  return command.ordinal === undefined || command.target !== undefined
+}
 
 /**
  * client→server 명령 봉투 — 판별 유니온의 단일 출처.
@@ -102,18 +118,31 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   // id는 상관 키(선택) — 성공 통지 combat:attacked는 상태 이벤트라 상관 키를 싣지 않고, 거부 시
   // error 이벤트가 이 id를 correlationId로 반향한다(progress:study 선례).
   //
-  // progress:study와 같은 "대상 + 서수" 패턴이라 같은 building block을 spread한다.
-  z.strictObject({
-    type: z.literal('combat:attack'),
-    ...targetOrdinalPayloadSchema.shape,
-    id: z.string().optional(),
-  }),
+  // 지목은 이름(target·ordinal)과 개체 id(instanceId) 중 정확히 하나다 — 버튼은 instanceId로 방 개체를
+  // 정확히 지목하고, 이름 지목은 기존 접두·서수 해석을 그대로 탄다. targetOrdinalPayloadSchema를 통째로
+  // spread하지 않고(그 블록의 target은 필수다) progress:cast처럼 필드 단위로 가져와 형태·상한의 단일 출처를
+  // 지킨다. 두 refine이 "정확히 하나"와 "ordinal은 target이 있을 때만"을 강제한다.
+  z
+    .strictObject({
+      type: z.literal('combat:attack'),
+      target: targetOrdinalPayloadSchema.shape.target.optional(),
+      ordinal: targetOrdinalPayloadSchema.shape.ordinal,
+      instanceId: commandIdSchema.optional(),
+      id: z.string().optional(),
+    })
+    .refine(hasExactlyOneRoomTarget, {
+      message: 'target·instanceId 중 정확히 하나가 필요하다',
+    })
+    .refine(hasOrdinalOnlyWithTarget, {
+      path: ['ordinal'],
+      message: 'ordinal은 target이 있을 때만 허용한다',
+    }),
   // 줍기 명령 — 방 바닥 아이템을 지목해 줍는다. 접근·가시성·소지 가능 여부와 금액 판정은 전부
   // 서버(resolveGet)가 담당하고, 클라는 지목만 보낸다. 이번 범위는 금화(MONEY)만 수령한다(#196 D1).
   // id는 상관 키(선택) — 성공 통지 item:gotGold는 상태 이벤트라 상관 키를 싣지 않고, 거부 시
   // error 이벤트가 이 id를 correlationId로 반향한다(combat:attack 선례).
   //
-  // combat:attack과 같은 "대상 + 서수" 패턴이라 같은 building block을 spread한다.
+  // progress:study와 같은 "대상 + 서수" 패턴이라 같은 building block을 spread한다.
   z.strictObject({
     type: z.literal('item:get'),
     ...targetOrdinalPayloadSchema.shape,
@@ -143,7 +172,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
       ordinal: targetOrdinalPayloadSchema.shape.ordinal,
       id: z.string().optional(),
     })
-    .refine((command) => command.ordinal === undefined || command.target !== undefined, {
+    .refine(hasOrdinalOnlyWithTarget, {
       path: ['ordinal'],
       message: 'ordinal은 target이 있을 때만 허용한다',
     }),

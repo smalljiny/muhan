@@ -9,6 +9,7 @@ export {
   targetOrdinalPayloadSchema,
   targetSecondaryPayloadSchema,
   freeTextPayloadSchema,
+  COMMAND_ID_MAX,
   type NoArgsPayload,
   type TargetOrdinalPayload,
   type TargetSecondaryPayload,

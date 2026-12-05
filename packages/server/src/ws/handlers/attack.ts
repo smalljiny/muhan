@@ -1,4 +1,4 @@
-import type { Character, ClientCommand, RoomNode, ServerEvent } from 'shared'
+import type { Character, ClientCommand, CreatureInstance, RoomNode, ServerEvent } from 'shared'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
 import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
@@ -6,6 +6,7 @@ import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { EntryLogger } from '../../world/liveCharacterEntry.js'
 import type {
   ResolveCharacterName,
+  RoomCreatureByIdResolver,
   RoomCreatureResolver,
   RoomPlayerResolver,
 } from '../../world/roomTargetResolvers.js'
@@ -26,10 +27,11 @@ import type { TickAwardCollector } from '../tickAwardCollector.js'
 import { PLAYER_TARGET_REJECT } from '../../combat/pvp.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { notifyContributors } from '../notifyContributors.js'
-import { makeErrorEvent } from '../serverEvent.js'
+import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
 import type { SendToRoom } from '../roomBroadcast.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
 import { withOpenerAwards } from '../withOpenerAwards.js'
+import { toRoomTargetSelector } from '../targetSelector.js'
 
 /**
  * attack 핸들러 의존성 seam(전역 금지 — 인자 주입).
@@ -41,6 +43,7 @@ import { withOpenerAwards } from '../withOpenerAwards.js'
  * `liveRegistry`는 라이브 캐릭터 단일 출처로, 소비하는 두 메서드만 요구한다(최소 인터페이스). `combatRegistry`는
  * 라이브 전투상태(hp·mp·쿨다운)의 단일 출처다. `resolveRoom`은 actor가 있는 방 노드 해석 seam이고,
  * `resolveRoomCreature`·`resolveRoomPlayer`는 방 스코프 대상 지목자다(질의 전처리·서수 규칙은 그들이 담당).
+ * `resolveRoomCreatureById`는 `instanceId` 지목 경로의 몬스터 리졸버로, 이름 리졸버와 같은 가시성 게이트를 탄다.
  * `resolveCharacterName`은 방 뷰 변환과 플레이어 해석이 **같은 인스턴스**를 공유해야 한다
  * (liveWorldWiring 불변식 #3). `now`는 현재 절대 틱 seam으로 `worldClock.currentTick()` 도메인이며,
  * 쿨다운 상수 단위(초)와 1Hz 틱이 일치한다. `rng`는 굴림 seam으로 프로덕션 연결이 `defaultCombatRng`를
@@ -64,6 +67,7 @@ export interface AttackHandlerDeps extends DeathSeams {
   readonly combatRegistry: Pick<CombatRegistry, 'get' | 'register'>
   readonly resolveRoom: (characterId: string) => RoomNode | undefined
   readonly resolveRoomCreature: RoomCreatureResolver
+  readonly resolveRoomCreatureById: RoomCreatureByIdResolver
   readonly resolveRoomPlayer: RoomPlayerResolver
   readonly resolveCharacterName: ResolveCharacterName
   readonly now: () => number
@@ -92,8 +96,42 @@ const REJECT_MESSAGES: Record<'cooldown' | 'player-target' | 'not-found', string
   cooldown: '아직 공격할 준비가 되지 않았습니다',
   // PvP 범위 밖(D5) — 사람이 지목되면 `checkPvpGate`에 닿기 전에 여기서 끊는다.
   'player-target': PLAYER_TARGET_REJECT,
-  // 몬스터·플레이어 2단 탐색이 모두 빈손일 때(오라클 command5.c:71,76 순서).
+  // 몬스터·플레이어 2단 탐색이 모두 빈손일 때(오라클 command5.c:71,76 순서). id 지목이 미해석일 때도 같다.
   'not-found': '그런 것이 여기에 없습니다',
+}
+
+type AttackCommand = Extract<ClientCommand, { type: 'combat:attack' }>
+
+/** 대상 해석 결과 — 몬스터를 찾았거나, 거부 사유. */
+type TargetResolution =
+  | { readonly ok: true; readonly creature: CreatureInstance }
+  | { readonly ok: false; readonly reason: 'player-target' | 'not-found' | 'bad-payload' }
+
+/**
+ * 공격 대상 해석(핸들러 7단계).
+ *
+ * - `instance` → `resolveRoomCreatureById`만 부른다. 미해석이면 `not-found` — id는 몬스터 지목이므로
+ *   플레이어 해석으로 넘어가지 않는다(점유자 id를 보내도 `player-target`이 되지 않는다).
+ * - `name` → 2단 — 몬스터 **먼저**, 못 찾으면 플레이어(오라클 command5.c:71,76 순서). `ordinal` 미지정은
+ *   리졸버 기본값 1로 떨어진다(와이어 스키마가 하한 1을 강제).
+ * - selector 미해석(지목 필드 없음·둘 다 있음) → `bad-payload`. 스키마 refine이 막아 라이브 도달 불가다.
+ */
+function resolveAttackTarget(
+  deps: AttackHandlerDeps,
+  room: RoomNode,
+  command: AttackCommand,
+  flags: string,
+): TargetResolution {
+  const selector = toRoomTargetSelector(command)
+  if (selector === undefined) return { ok: false, reason: 'bad-payload' }
+  if (selector.kind === 'instance') {
+    const creature = deps.resolveRoomCreatureById(room, selector.instanceId, flags)
+    return creature === undefined ? { ok: false, reason: 'not-found' } : { ok: true, creature }
+  }
+  const creature = deps.resolveRoomCreature(room, selector.query, flags, selector.ordinal)
+  if (creature !== undefined) return { ok: true, creature }
+  const playerId = deps.resolveRoomPlayer(room, selector.query, selector.ordinal)
+  return { ok: false, reason: playerId === undefined ? 'not-found' : 'player-target' }
 }
 
 /** 와이어 `combat:attacked.attacks` 원소 — 스키마에서 파생한다(형태를 손으로 다시 적지 않는다). */
@@ -159,7 +197,7 @@ function buildObservedEvent(
 }
 
 /**
- * `combat:attack{target, ordinal?, id?}` 명령을 실 전투 개시로 연결하는 핸들러 팩토리.
+ * `combat:attack{target, ordinal?, id?}` 또는 `combat:attack{instanceId, id?}` 명령을 실 전투 개시로 연결하는 핸들러 팩토리.
  *
  * 게임 규칙 판정(무적 게이트·명중·피해·크리/불발·사망 실행·적대 등록)은 전부 `combat/initiateAttack`이,
  * 대상 지목(가시성 게이트·서수)은 `world/roomTargetResolvers`가, 보상 분배·방 제거는 사망 seam이
@@ -205,6 +243,7 @@ function buildObservedEvent(
  *     기여자 통지 뒤·공격자 재조회 앞에서 하위 단계별로 격리해 보내므로(D10) 공격자 재조회 실패(internal)와
  *     무관하게 방은 처치 사실을 안다. 게이트 거부는 관찰자에게 아무것도 보내지 않는다.
  *   - 쿨다운·대상 미해석·사람 지목·무적 게이트 실패 → `error{rule_rejected, message}`(id 있으면 반향).
+ *   - 지목 필드가 없거나 둘 다 있음(스키마 refine이 막아 라이브 도달 불가) → `error{bad_payload}`.
  *   - 라이브 미등록 actor·방 미해석·되쓰기 직전 재조회 실패 → `error{internal}`(연결 격리).
  */
 export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
@@ -242,14 +281,14 @@ export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
       return makeErrorEvent('rule_rejected', REJECT_MESSAGES.cooldown, command.id)
     }
 
-    // (7) 대상 지목 2단 — 몬스터 **먼저**, 못 찾으면 플레이어(오라클 command5.c:71,76 순서).
-    //     `ordinal` 미지정은 리졸버 기본값 1로 떨어진다(와이어 스키마가 하한 1을 강제).
-    const creature = deps.resolveRoomCreature(room, command.target, flags, command.ordinal)
-    if (creature === undefined) {
-      const playerId = deps.resolveRoomPlayer(room, command.target, command.ordinal)
-      const reason = playerId === undefined ? 'not-found' : 'player-target'
-      return makeErrorEvent('rule_rejected', REJECT_MESSAGES[reason], command.id)
+    // (7) 대상 해석 — 이 단계만 지목 방식에 따라 갈라진다(D3). 앞의 게이트와 뒤의 판정은 공통이다.
+    const resolved = resolveAttackTarget(deps, room, command, flags)
+    if (!resolved.ok) {
+      return resolved.reason === 'bad-payload'
+        ? makeErrorEvent('bad_payload', BAD_PAYLOAD_MESSAGE, command.id)
+        : makeErrorEvent('rule_rejected', REJECT_MESSAGES[resolved.reason], command.id)
     }
+    const { creature } = resolved
 
     // (8) 전투상태 재조립 + 교체 등록(D4) — 레벨업·장비 변경이 다음 공격에 자동 반영되고,
     //     진행 중 전투의 hp·mp·쿨다운만 등록 상태에서 이어받는다(carry). 미등록이면 carry 없이

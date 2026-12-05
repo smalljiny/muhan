@@ -25,6 +25,7 @@ import {
 import {
   createRoomPlayerResolver,
   resolveRoomCreature,
+  resolveRoomCreatureById,
   type RoomCreatureResolver,
   type RoomPlayerResolver,
 } from '../world/roomTargetResolvers.js'
@@ -551,6 +552,8 @@ export function createLiveWorldWiring(
     combatRegistry,
     resolveRoom,
     resolveRoomCreature,
+    // id 지목 크리처 리졸버도 의존이 없는 순수 함수라 모듈 함수를 그대로 싣는다(castDeps는 createCastDeps로 전파).
+    resolveRoomCreatureById,
     resolveRoomPlayer,
     resolveCharacterName,
     now: bundle.now,

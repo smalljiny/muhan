@@ -34,6 +34,22 @@ export const targetOrdinalPayloadSchema = z.strictObject({
   ordinal: z.int().min(1).max(COMMAND_ORDINAL_MAX).optional(),
 })
 
+/**
+ * 명령이 싣는 개체·사람 id(`instanceId`·`characterId`)의 길이 상한(문자 수).
+ *
+ * 실재 id 형식은 몬스터 `${roomId}:c${idx}`, 바닥 아이템 `${roomId}:${path}`(중첩 `0.1.2`), 사망 금화
+ * `${instanceId}:gold`, 사람 `dev-char-1`·ObjectId hex(24자)라 64자 안에 넉넉히 든다 — 실 월드 데이터가
+ * 이 상한 안에 드는지는 server/src/world/instanceIdBound.test.ts가 고정한다. 상한의 목적은 입력 위생이다
+ * (초과 입력은 지목 의도가 아니라 입력 사고다).
+ *
+ * 명령 쪽에만 적용한다. 이벤트 쪽(world:room 등)의 id는 서버가 만드는 값이라 좁히지 않는다 — 좁히면
+ * 클라이언트의 strict 파싱이 프레임 전체를 버리는 위험만 생긴다.
+ */
+export const COMMAND_ID_MAX = 64
+
+/** 명령이 지목하는 개체·사람 id — 비어 있지 않고 COMMAND_ID_MAX 이하. 완전 일치로 해석된다. */
+export const commandIdSchema = z.string().min(1).max(COMMAND_ID_MAX)
+
 /** (c) 대상 + 보조 대상 — 두 대상을 엮는 명령(예: 상자에 열쇠 사용). */
 export const targetSecondaryPayloadSchema = z.strictObject({
   target: z.string().min(1),

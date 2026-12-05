@@ -9,7 +9,7 @@ import { createCastHandler, type CastHandlerDeps } from './handlers/cast.js'
 import { createGetHandler, type GetHandlerDeps } from './handlers/get.js'
 import { createInventoryHandler, type InventoryHandlerDeps } from './handlers/inventory.js'
 import { readStringField } from './frame.js'
-import { makeErrorEvent } from './serverEvent.js'
+import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from './serverEvent.js'
 import type { ActorContext } from './actorContext.js'
 import type { ChannelPort } from './channelPort.js'
 import type { PermissionPort } from './permissionPort.js'
@@ -204,7 +204,7 @@ export function dispatch(
   if (!parseResult.success) {
     return {
       outcome: 'rejected',
-      events: [makeErrorEvent('bad_payload', '명령 payload 형식이 올바르지 않다', correlationId)],
+      events: [makeErrorEvent('bad_payload', BAD_PAYLOAD_MESSAGE, correlationId)],
     }
   }
 

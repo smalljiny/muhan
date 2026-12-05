@@ -134,6 +134,17 @@ export type RoomItemByIdResolver = (
 export type RoomPlayerByIdResolver = (room: RoomNode, characterId: string) => string | undefined
 
 /**
+ * 방 대상 지목 selector — 이름(접두·서수) 지목과 개체 id(완전 일치) 지목 중 하나.
+ *
+ * 와이어 명령의 지목 필드를 `ws/targetSelector.ts`가 이 형태로 접고, 호출부는 `kind`로 이름 리졸버와 id
+ * 리졸버 중 하나를 고른다(D3 — 대상 해석 단계만 갈라진다). 이 모듈에 두는 이유는 `items/` 같은 도메인
+ * 계층이 `ws/`를 import하지 않고도 같은 타입을 쓰게 하려는 것이다.
+ */
+export type RoomTargetSelector =
+  | { readonly kind: 'name'; readonly query: string; readonly ordinal?: number }
+  | { readonly kind: 'instance'; readonly instanceId: string }
+
+/**
  * `find_crt` 가시성 게이트 — 후보 자격이 있으면 true.
  *
  * ① DM 투명: `class >= CARETAKER`와 비트 10의 **결합(AND)**이다. 어느 한쪽만 참인 몬스터는 후보로 남는다
