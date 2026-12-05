@@ -8,6 +8,7 @@ import { CommandInput } from './components/CommandInput'
 import { ConnectionStatus } from './components/ConnectionStatus'
 import { EventLog } from './components/EventLog'
 import { RoomPanel } from './components/RoomPanel'
+import { SayInput } from './components/SayInput'
 import { SessionErrorBanner } from './components/SessionErrorBanner'
 import { SessionPrompt } from './components/SessionPrompt'
 import { WsClient, type SocketFactory } from './transport/wsClient'
@@ -55,6 +56,8 @@ export function App({ socketFactory }: AppProps = {}) {
   // 인자 없는 명령 송신 — 반환 boolean은 위와 같은 이유로 버린다.
   const train = useCallback(() => client.train(), [client])
   const listInventory = useCallback(() => client.listInventory(), [client])
+  // 방 채팅 송신 — 반환 boolean을 그대로 넘긴다. SayInput이 성공 시에만 초안을 비우고 실패 문구를 보인다(D15).
+  const say = useCallback((text: string) => client.say(text), [client])
   const dismissError = useCallback(() => client.dismissError(), [client])
 
   const { phase, characterList, activePrompt, lastError } = snapshot.session
@@ -108,6 +111,8 @@ export function App({ socketFactory }: AppProps = {}) {
               onListInventory={listInventory}
               disabled={controlsDisabled}
             />
+            {/* 행동 막대와 이벤트 로그 사이 — 내 발화도 서버의 chat:said로 돌아와 바로 아래 로그에 보인다. */}
+            <SayInput onSay={say} disabled={controlsDisabled} />
             <EventLog events={snapshot.events} selfCharacterId={snapshot.session.characterId} />
             <CommandInput onSubmitEcho={sendEcho} disabled={controlsDisabled} />
           </>

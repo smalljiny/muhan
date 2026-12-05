@@ -609,3 +609,71 @@ describe('describeEvent support spell events', () => {
     expect(spy.mock.calls.filter(([arg]) => events.includes(arg as ServerEvent))).toHaveLength(0)
   })
 })
+
+describe('describeEvent chat:said', () => {
+  type ChatSaidEvent = Extract<ServerEvent, { type: 'chat:said' }>
+
+  function chatSaid(overrides: Partial<ChatSaidEvent> = {}): ChatSaidEvent {
+    return {
+      type: 'chat:said',
+      channel: 'say',
+      speakerCharacterId: 'c2',
+      speakerName: '가람',
+      text: '안녕',
+      ...overrides,
+    }
+  }
+
+  it('summarizes the say channel as "[말] <speakerName>: <text>"', () => {
+    expect(describeEvent(chatSaid())).toBe('[말] 가람: 안녕')
+  })
+
+  it.each(['yell', 'broadcast', 'emote'] as const)(
+    'prefixes the %s channel with its raw channel name',
+    (channel) => {
+      expect(describeEvent(chatSaid({ channel, text: '모두 들어라' }))).toBe(
+        `[${channel}] 가람: 모두 들어라`,
+      )
+    },
+  )
+
+  it('renders the summary for the speaker too (self speech is not distinguished)', () => {
+    expect(describeEvent(chatSaid({ speakerCharacterId: 'c1' }), 'c1')).toBe('[말] 가람: 안녕')
+  })
+})
+
+describe('describeEvent raw JSON fallbacks kept for #61', () => {
+  it('keeps progress:trained as raw JSON', () => {
+    const event: ServerEvent = {
+      type: 'progress:trained',
+      level: 6,
+      levelsGained: 1,
+      experience: 1200,
+      gold: 300,
+      hpCurrent: 40,
+      mpCurrent: 12,
+      stats: [10, 11, 12, 13, 14],
+      prestige: 'none',
+    }
+
+    expect(describeEvent(event)).toBe(JSON.stringify(event))
+  })
+})
+
+describe('describeEvent combat:attacked fallback', () => {
+  it('keeps combat:attacked as raw JSON', () => {
+    const event: ServerEvent = {
+      type: 'combat:attacked',
+      targetInstanceId: 'm1',
+      targetName: '들쥐',
+      hit: true,
+      damage: 3,
+      critical: false,
+      fumble: false,
+      died: false,
+      attacks: [],
+    }
+
+    expect(describeEvent(event)).toBe(JSON.stringify(event))
+  })
+})

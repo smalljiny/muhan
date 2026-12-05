@@ -568,6 +568,86 @@ describe('App', () => {
     })
   })
 
+  describe('say input', () => {
+    // readyState를 테스트가 바꿀 수 있도록 getter로 노출한다(SocketLike.readyState는 readonly).
+    function renderInRoom() {
+      const user = userEvent.setup()
+      const send = vi.fn<(data: string) => void>()
+      const state = { readyState: 1 }
+      const socket: SocketLike = {
+        ...makeFakeSocket(),
+        send,
+        get readyState() {
+          return state.readyState
+        },
+      }
+      render(<App socketFactory={() => socket} />)
+      driveToEntered(socket)
+      emit(socket, roomEvent(makeRoom()))
+      return { user, send, socket, state }
+    }
+
+    it('sends chat:message on the say channel and logs chat:said as "[말] 이름: 내용"', async () => {
+      const { user, send, socket } = renderInRoom()
+
+      await user.type(screen.getByRole('textbox', { name: '말 입력' }), '안녕')
+      await user.click(screen.getByRole('button', { name: '말' }))
+
+      expect(JSON.parse(sentFrame(send, 'chat:message'))).toEqual({
+        type: 'chat:message',
+        channel: 'say',
+        text: '안녕',
+      })
+      expect(screen.getByRole('textbox', { name: '말 입력' })).toHaveValue('')
+
+      emit(socket, {
+        type: 'chat:said',
+        channel: 'say',
+        speakerCharacterId: 'c2',
+        speakerName: '가람',
+        text: '반가워',
+      })
+
+      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+      expect(log.getByText('[말] 가람: 반가워')).toBeInTheDocument()
+    })
+
+    it('keeps the draft and shows 보내지 못했습니다. when the socket is closing', async () => {
+      const { user, send, state } = renderInRoom()
+      // CLOSING(2) — onclose 전이라 status는 ready로 남아 입력·제출이 열려 있다. WsClient.send만 송신을 막는다.
+      state.readyState = 2
+      const sayButton = screen.getByRole('button', { name: '말' })
+      expect(sayButton).toBeEnabled()
+
+      await user.type(screen.getByRole('textbox', { name: '말 입력' }), '안녕')
+      await user.click(sayButton)
+
+      const frames = send.mock.calls.map((call) => call[0])
+      expect(frames.some((f) => f.includes('"type":"chat:message"'))).toBe(false)
+      expect(screen.getByText('보내지 못했습니다.')).toBeInTheDocument()
+      expect(screen.getByRole('textbox', { name: '말 입력' })).toHaveValue('안녕')
+    })
+
+    it('disables 말 when the status is not ready', () => {
+      const { socket } = renderInRoom()
+      expect(screen.getByRole('button', { name: '말' })).toBeEnabled()
+
+      act(() => socket.onclose?.(new CloseEvent('close')))
+
+      expect(screen.getByRole('button', { name: '말' })).toBeDisabled()
+    })
+
+    it('renders the say input between the action bar and the event log', () => {
+      renderInRoom()
+
+      const bar = screen.getByRole('group', { name: '행동' })
+      const say = screen.getByRole('textbox', { name: '말 입력' })
+      const log = screen.getByRole('list', { name: '이벤트 로그' })
+      expect(bar.compareDocumentPosition(say) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(say.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+  })
+
   // 미연결 차단 — status !== 'ready'이면 출구·보내기가 비활성이고, ready 재도달 시 다시 열린다(스펙 §3.5).
   describe('controls disabled while status is not ready', () => {
     function expectControlsDisabled(disabled: boolean): void {
