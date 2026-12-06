@@ -153,6 +153,11 @@ export interface HarnessOptions {
   readonly spawnRng?: SpawnRng
   /** worldRuntime `templates`(random 스폰 템플릿). 미지정 시 빈 인덱스(디스크 로드 격리). */
   readonly templates?: SpawnTemplateIndex
+  /**
+   * true면 부활 방(1008)을 월드 그래프에서 뺀다 — 사망 seam의 "부활 방 미해석" 조립 오류 분기(D9 방어)를
+   * 실제 호출자 경유로 재현한다. `revive` 노드는 그대로 돌려주지만 어떤 리졸버도 찾지 못한다.
+   */
+  readonly omitReviveRoom?: boolean
   readonly seeds: readonly Character[]
 }
 
@@ -161,6 +166,8 @@ export interface LiveWorldHarness {
   readonly worldRuntime: WorldRuntime
   readonly arena: RoomNode
   readonly revive: RoomNode
+  /** 묶음의 라이브 캐릭터 레지스트리(단일 인스턴스) — 라이브 엔트리 존재 여부를 throw 없이 조회한다. */
+  readonly liveRegistry: ReturnType<typeof createLiveCharacterRegistry>
   /** 전송 spy — `createLiveWorldWiring`의 transport.sendToCharacter. */
   readonly send: ReturnType<typeof vi.fn<(characterId: string, event: ServerEvent) => void>>
   /** 저장 spy — 묶음 `markDirty`. */
@@ -217,10 +224,14 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     name: '부활의 방',
     creatures: [...(options.reviveCreatures ?? [])],
   })
-  const worldGraph = new Map<number, RoomNode>([
-    [ARENA, arena],
-    [REVIVE, revive],
-  ])
+  const worldGraph = new Map<number, RoomNode>(
+    options.omitReviveRoom === true
+      ? [[ARENA, arena]]
+      : [
+          [ARENA, arena],
+          [REVIVE, revive],
+        ],
+  )
   const seeds = new Map(options.seeds.map((c) => [c._id, c]))
 
   let clock = START_TICK
@@ -278,6 +289,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     worldRuntime,
     arena,
     revive,
+    liveRegistry,
     send,
     markDirty,
     logger,
