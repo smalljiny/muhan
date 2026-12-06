@@ -148,6 +148,7 @@ function makeCharacter(): Character {
     accountId: ACCOUNT,
     status: 'active',
     alignment: 1,
+    dailyUses: { fullHeal: { cur: 10, lastReset: 0 } },
   }
 }
 

@@ -17,6 +17,7 @@ import { normalizeHandlerEvents } from './router.js'
 import { FakeClock } from '../util/clock.testutil.js'
 import { DocumentNotFoundError } from '../repo/types.js'
 import { characterPatchSchema } from '../repo/characterRepository.js'
+import { seedDailyUses } from '../repo/characterBackfill.js'
 import type { CharacterRepository } from '../repo/characterRepository.js'
 import type { BankRepository } from '../repo/bankRepository.js'
 import type { WorldRepository } from '../repo/worldRepository.js'
@@ -121,6 +122,7 @@ export const SNAPSHOT_KEYS = [
   'alignment',
   'class',
   'currentRoom',
+  'dailyUses',
   'experience',
   'gold',
   'hpCurrent',
@@ -163,6 +165,7 @@ export function makeCharacter(overrides: Partial<Character> = {}): Character {
     accountId: ACCOUNT,
     status: 'active',
     alignment: 1,
+    dailyUses: seedDailyUses(CHAR_LEVEL),
     ...overrides,
   })
 }
