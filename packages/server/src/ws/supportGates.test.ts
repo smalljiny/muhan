@@ -379,6 +379,8 @@ function makeDeps(over: Partial<SupportTargetDeps> = {}): SupportTargetDeps {
     ),
     resolveCharacterName,
     isLive: () => true,
+    // HP 0 분기(#234)는 supportGates.hpZero.test.ts가 본다 — 여기서는 전원 HP 양수로 기존 결과를 고정한다.
+    hasPositiveHp: () => true,
     ...over,
   }
 }

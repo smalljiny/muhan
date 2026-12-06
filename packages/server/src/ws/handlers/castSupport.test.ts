@@ -519,12 +519,20 @@ describe('지원 시전 — sendToCharacter가 모든 호출에서 던져도 진
 // ── 재조회 실패 ──────────────────────────────────────────────────────────────
 
 describe('지원 시전 — 시전자 라이브 재조회 실패는 error{internal}이다', () => {
+  /** 회복·해독 표 마나(`SUPPORT_SPELLS` manaCost). */
+  const VIGOR_COST = 2
+  const SCUREP_COST = 6
+
   it('실행 직후(3단계) 재조회에 실패하면 internal을 낸다', () => {
     const h = castSetup()
     const original = h.liveRegistry.get(CASTER_ID)
     h.liveGet.mockClear()
-    // 1회: cast 핸들러 진입 조회, 2회: 3단계 재조회.
-    h.liveGet.mockReturnValueOnce(original).mockReturnValueOnce(undefined)
+    // 1회: cast 핸들러 진입 조회, 2회: 대상 해석의 시전자 HP 판정(미등록이라 라이브 문서 폴백 — #234 D10),
+    // 3회: 3단계 재조회. HP 판정은 통과시키고 3단계에서 실패시킨다.
+    h.liveGet
+      .mockReturnValueOnce(original)
+      .mockReturnValueOnce(original)
+      .mockReturnValueOnce(undefined)
 
     const events = run(h.handler, castCommand(nameOf(SPELL_NO.SVIGOR), { id: 'z' }))
 
@@ -532,14 +540,19 @@ describe('지원 시전 — 시전자 라이브 재조회 실패는 error{intern
       expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'z' }),
     ])
     expect(h.markCharacterDirty).not.toHaveBeenCalled()
+    // 발동 단계 고정 — 2단계 실행(등록 상태 마나 차감)은 지났고 3단계 문서 반영은 일어나지 않았다.
+    expect(h.combatRegistry.get(CASTER_ID)?.mpCurrent).toBe(50 - VIGOR_COST)
+    expect(docOf(h, CASTER_ID).mpCurrent).toBe(50)
   })
 
   it('응답 직전(5단계) 재조회에 실패하면 internal을 낸다', () => {
-    // failed 갈래 — 대상 반영 조회가 없어 조회 순서가 진입·3단계·5단계로 고정된다.
+    // failed 갈래 — 대상 반영 조회가 없어 조회 순서가 진입·HP 판정(#234 D10 라이브 문서 폴백)·3단계·5단계로
+    // 고정된다. 앞의 세 조회는 통과시키고 5단계에서 실패시킨다.
     const h = castSetup({ rng: maxRollRng })
     const original = h.liveRegistry.get(CASTER_ID)
     h.liveGet.mockClear()
     h.liveGet
+      .mockReturnValueOnce(original)
       .mockReturnValueOnce(original)
       .mockReturnValueOnce(original)
       .mockReturnValueOnce(undefined)
@@ -550,6 +563,8 @@ describe('지원 시전 — 시전자 라이브 재조회 실패는 error{intern
       expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'z' }),
     ])
     expect(h.markCharacterDirty).not.toHaveBeenCalled()
+    // 발동 단계 고정 — 3단계 문서 반영(마나 차감)은 지났다.
+    expect(docOf(h, CASTER_ID).mpCurrent).toBe(50 - SCUREP_COST)
   })
 })
 
@@ -655,8 +670,11 @@ const NAMES = new Map([
 ])
 const resolveCharacterName = (id: string): string | undefined => NAMES.get(id)
 
-/** `characterId`의 n번째 `liveRegistry.get`만 undefined를 돌려주고 나머지는 실 조회를 쓴다. */
-function failNthLookup(h: CastHarness, characterId: string, n: number): void {
+/**
+ * `characterId`의 n번째 `liveRegistry.get`만 undefined를 돌려주고 나머지는 실 조회를 쓴다.
+ * 돌려주는 함수는 주입한 실패가 실제로 발동했는지(n번째 조회가 일어났는지)를 알려 준다.
+ */
+function failNthLookup(h: CastHarness, characterId: string, n: number): () => boolean {
   h.liveGet.mockRestore()
   const original = h.liveRegistry.get
   let count = 0
@@ -664,16 +682,20 @@ function failNthLookup(h: CastHarness, characterId: string, n: number): void {
     if (id === characterId && ++count === n) return undefined
     return original.call(h.liveRegistry, id)
   })
+  return () => count >= n
 }
 
 describe('지원 시전 — received는 반영된 대상에게만 간다', () => {
   it('전회복 — 대상 해석 뒤 라이브에서 빠진 대상은 반영·received 모두 건너뛴다', () => {
     const h = castSetup({ others: [ally(), third()], resolveCharacterName })
     const thirdBefore = docOf(h, THIRD_ID)
-    // THIRD 조회: 1회 대상 해석(isLive), 2회 대상 반영 — 반영 시점에 이탈한 것으로 만든다.
-    failNthLookup(h, THIRD_ID, 2)
+    // THIRD 조회: 1회 대상 해석(isLive), 2회 대상 해석(hasPositiveHp — 미등록이라 라이브 문서 폴백, #234 D10),
+    // 3회 대상 반영 — 양수 HP 판정을 통과한 뒤 반영 시점에 이탈한 것으로 만든다.
+    const fired = failNthLookup(h, THIRD_ID, 3)
 
     const effect = restoredEffect(run(h.handler, castCommand(nameOf(SPELL_NO.SRVIGO))))
+
+    expect(fired()).toBe(true)
 
     expect(sentOf(h, 'magic:received')).toEqual([[ALLY_ID, receivedOf(SPELL_NO.SRVIGO, effect)]])
     expect(sentOf(h, 'character:stats').map(([id]) => id)).toEqual([ALLY_ID])
