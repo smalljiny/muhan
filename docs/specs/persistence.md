@@ -42,6 +42,7 @@
 | `spells` | `array(int().min(0).max(255)).length(16)` | 주문 지식 비트마스크(uint8[16]=128비트, 마법 required). 비트 f는 주문번호 f의 습득 여부 |
 | `realm` | `tuple([int.min(0)×4])` | realm[4] 누적경험치(흙/바람/불/물 숙련, 마법 required) |
 | `buffs` | `strictObject(...).partial().optional()` | 버프/디버프 만료 영속(선택). 주문번호별 `{until}`, 절대-틱 만료(interval 없음) |
+| `dailyUses` | `strictObject({ fullHeal: strictObject({ cur: int().min(0), lastReset: int().min(0) }) })` | 일일 사용 카운터(required, #232). `fullHeal`은 완치 잔여 횟수 `cur`와 마지막 리셋 시각 `lastReset`(epoch 초, 오라클 `daily.ltime`과 같은 의미, 리셋 때만 갱신). 최대치는 저장하지 않고 리셋 시점 `level`로 계산한다 |
 | `gender` | `int().optional()` | 생성 인터뷰 성별 1=남/2=여 |
 | `alignment` | `int()` | 생성 인터뷰 성향 1=선/2=악. 세 인터뷰 스칼라 중 유일하게 **required**이며, 값 범위 제약은 없다([character-flags.md](character-flags.md)) |
 | `weapon` | `int().optional()` | 생성 인터뷰 주력 무기 1~5(도/검/봉/창/궁) |
@@ -56,15 +57,20 @@
 - **E6b-2 마법 필드**([`magic-progression.md`](magic-progression.md)): 마법 계층(#85)이 `spells`·`realm` 2종을 required 영속 필드로, `buffs`를 선택 필드로 추가했다. `spells`(uint8[16] 지식 비트마스크)와 `realm`(realm[4] 누적경험치)은 학습, 시전 게이트, realm 숙련 성장이 값을 요구하므로 required다(experience 선례). `buffs`(주문번호별 `{until}`)는 statusEffects 선례에 따라 선택이며, 지정하지 않으면 버프가 없다는 뜻이다.
 - **E6 P-flag 필드**([`character-flags.md`](character-flags.md)): `statusEffects`에 `silence`·`fear`가 `{until}`로 추가됐다. blind 선례처럼 주기 피해가 아니므로 간격이 없다. 또 `alignment`가 optional에서 **required로 전환**됐다(`gender`/`weapon`은 optional 유지). 학습 게이트와 전투 상태가 판정마다 alignment 값을 요구하기 때문이다. 값이 없는 경우를 허용하면 소비 지점마다 폴백이 흩어진다.
 
-`schemaVersion`은 v6까지 올라갔다. load 직전에 **stepwise 합성 체인**(`backfillCharacterV6∘V5∘V4∘V3∘V2`)이 구버전 문서를 현재 버전으로 올린다.
+- **E6 일일 카운터 필드**([`magic.md`](magic.md) §지원 주문 경로): 완치(SFHEAL)의 오라클 일일 제한(#232)이 `dailyUses`를 required로 추가했다. 판정 경로마다 필드 부재 분기를 두지 않기 위해서다(`hpCurrent`·`spells` 선례). 키는 `fullHeal` 하나뿐이며 다른 daily 항목은 필요해질 때 추가한다.
+
+`schemaVersion`은 v7까지 올라갔다. load 직전에 **stepwise 합성 체인**(`backfillCharacterV7∘V6∘V5∘V4∘V3∘V2`)이 구버전 문서를 현재 버전으로 올린다.
 
 - V2: v1→v2(`seedVitals`: class·level→`computeHpMax`/`computeMpMax`, `level=1` 고정)
 - V3: v2→v3. `experience`를 level에 맞춰 시딩한다(`level<=1?0:neededExp(level-1)`).
 - V4: v3→v4. `schemaVersion` 스탬프만 찍는다. statusEffects는 선택 필드라 시딩하지 않는다.
 - V5: v4→v5. `spells`를 빈 비트마스크(16바이트 0)로, `realm`을 [0,0,0,0]으로 시딩한다. `buffs`는 선택 필드라 시딩하지 않는다.
 - V6: v5→v6. `alignment`를 중립 sentinel `0`으로 시딩한다. `statusEffects.silence`/`fear`는 하위 선택 키라 시딩하지 않는다(V4 선례).
+- V7: v6→v7. `dailyUses`를 `seedDailyUses(level)` = `{ fullHeal: { cur: fullHealDailyMax(level), lastReset: 0 } }`로 무조건 시딩한다(v6에는 필드가 있을 수 없었다). `lastReset = 0`이라 첫 판정에서 날짜가 달라 리셋되므로 기존 캐릭터는 손해 없이 꽉 찬 상태로 시작한다. 가드·스탬프는 리터럴 7, 나머지 필드는 passthrough, 정수가 아닌 `level`은 1로 보고 시딩한다.
 
-각 스텝의 가드와 스탬프는 자기 리터럴 버전에 고정된다. CURRENT를 참조하면 안 된다(silent 클로버 방지). write-back 없는 lazy 마이그레이션이며 멱등이다. 신규 문서는 생성 경로(`createCharacter`)에서 `CURRENT_CHARACTER_SCHEMA_VERSION`(현 6), 만피/만마, 빈 spells, [0,0,0,0] realm으로 시딩한다.
+각 스텝의 가드와 스탬프는 자기 리터럴 버전에 고정된다. CURRENT를 참조하면 안 된다(silent 클로버 방지). write-back 없는 lazy 마이그레이션이며 멱등이다. 신규 문서는 생성 경로(`createCharacter`)에서 `CURRENT_CHARACTER_SCHEMA_VERSION`(현 7), 만피/만마, 빈 spells, [0,0,0,0] realm, `seedDailyUses(level)` 일일 카운터로 시딩한다. 개발 시드(`buildDevSeedCharacterDoc`)도 같은 `dailyUses` 시드를 갖는다(`insertIfAbsent`가 DB 접근 전 strict 검증하므로 빠지면 개발 부팅이 실패한다).
+
+**일일 카운터 스냅샷 계약**: `markCharacterDirty`의 `snapshotCharacter`는 `dailyUses` 컨테이너와 `fullHeal` 엔트리를 각각 복사해(`copyDailyUses`) 마킹 뒤 라이브 문서를 바꿔도 마킹된 스냅샷 값이 그대로다. flush 전 재접속은 pending overlay가 문서 전체를 덮어 차감된 카운터가 이어진다.
 
 **V6 시딩은 조건부이며 가드는 `Number.isInteger`다.** v5에서는 alignment가 선택이었으므로 일부 v5 문서는 이미 1|2 실값을 갖는다. V5는 무조건 시딩하지만(v4에는 spells가 있을 수 없었다), V6는 값이 있는 문서를 `0`으로 덮어쓰면 안 된다.
 

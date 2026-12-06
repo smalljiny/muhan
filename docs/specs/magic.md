@@ -221,12 +221,14 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 |------|------|----------|------------------------------|------------|------|------|
 | 회복 SVIGOR | 2 | 마나→클래스→습득 | CLERIC·PALADIN | 없음 | single | `heal` |
 | 원기회복 SMENDW | 4 | 마나→습득 | 제한 없음 | BARBARIAN·FIGHTER·ASSASSIN | single | `heal` |
-| 완치 SFHEAL | 20 | 마나→클래스→습득 | CLERIC·PALADIN | 없음 | single | `fullHeal` |
+| 완치 SFHEAL | 20 | 마나→클래스→습득 | CLERIC·PALADIN | 없음 | single | `fullHeal`¹ |
 | 해독 SCUREP | 6 | 마나→습득 | 제한 없음 | 모든 클래스 | single | `cure` poison |
 | 치료 SRMDIS | 12 | 마나→클래스→습득 | CLERIC | 모든 클래스 | single | `cure` disease |
 | 개안술 SRMBLD | 12 | 마나→클래스→습득 | CLERIC·PALADIN | 모든 클래스 | single | `cure` blind |
 | 전회복 SRVIGO | 12 | 습득→클래스→마나 | CLERIC | 모든 클래스 | room | `heal` |
 | 도력반 SRESTO | 0 | 클래스만 | INVINCIBLE↑ 전용(허용 클래스 없음) | 없음 | restore | `restore` |
+
+¹ class < CARETAKER는 하루 `fullHealDailyMax(level)`회(최소 10)만 시전한다. 카운터는 `dailyUses.fullHeal`에 영속한다(#232).
 
 - **표 읽는 법**: `gateOrder`에 없는 단계는 판정하지 않는다. 원기회복·해독은 클래스 단계가 없고, 도력반은 마나·습득 단계가 없다. `allowedClasses`는 미지정(제한 없음)과 빈 배열(INVINCIBLE↑ 우회로만 통과)을 구분한다. spell_fail 적용 클래스가 "모든 클래스"여도 `spellFail`의 chance 표 밖 클래스(INVINCIBLE↑)는 굴림 없이 성공한다.
 - **대상 없음 문구의 예외(P8)**: 각 항목은 마나·클래스·습득 문구를 싣고, 대상 없음 문구(`noTarget`)는 `targeting`이 `single`·`restore`인 행에만 있다. 전회복(`room`)은 대상 인자를 읽지 않는 오라클 room_vigor(magic8.c:15-74)처럼 대상 인자를 무시하므로 대상 없음 분기가 없고 `noTarget` 키도 없다. 도력반은 자기 시전 불가 문구(`selfForbidden`)를 추가로 싣는다.
@@ -234,21 +236,32 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 - **대상 해석**(`resolveSupportTarget`, 부작용 없음, 게이트 ⑧ 뒤): 거부는 레지스트리·문서를 건드리지 않고 `error{rule_rejected}`로 끝난다.
   - 사람 지목은 이름(`target`)이든 id(`characterId`)든 같은 단계를 탄다. `resolveNamedPlayer`는 첫 단계(후보 characterId 찾기)만 selector에 따라 이름 리졸버와 id 리졸버 중 하나를 고르고, 이후 자기 판정 → 라이브 → 이름 해석 단계는 같은 코드를 탄다. 방을 떠난 사람의 id는 후보로 찾히지 않아 대상 없음으로 거부한다. 몬스터 id(`instanceId`)는 `room`을 뺀 모든 종류에서 대상 없음이다(자기 시전으로 바뀌지 않는다).
   - `single`: 대상이 없으면 자기 시전. 이름 또는 id를 주면 같은 방 플레이어 리졸버로 찾고, 찾은 id가 시전자면 자기 시전, 다른 플레이어면 타인 시전이다. 못 찾으면(몬스터 이름·몬스터 id 포함) 주문별 대상 없음 문구로 거부한다.
-  - `room`(전회복): 대상 인자를 무시하고(떠난 사람의 id나 몬스터 id여도) 방 점유자 중 라이브 플레이어 전원(시전자 포함, 도착 순서)을 대상으로 한다.
+  - `room`(전회복): 대상 인자를 무시하고(떠난 사람의 id나 몬스터 id여도) 방 점유자 중 라이브 플레이어 전원(시전자 포함, 도착 순서)을 대상으로 한다. HP 0 점유자는 목록에서 뺀다(아래 HP 0 대상).
   - `restore`(도력반): 대상이 없으면 class ≥ CARETAKER(10)만 자기 시전을 허용하고 그보다 낮으면 "자신에게 외울수 없습니다."(`selfForbidden`)로 거부한다. 도력반의 클래스 게이트가 INVINCIBLE(9) 이상만 통과시키므로 이 거부에 실제로 닿는 클래스는 INVINCIBLE뿐이다. 대상을 주면 다른 플레이어만 허용하고 자기 자신(이름이든 id든)·부재는 대상 없음으로 거부한다.
+  - **HP 0 대상(#234)**: 시전 시점에 실효 HP가 0 이하인 라이브 플레이어는 지원 주문 8종(해제 3종 포함) 모두에서 지목할 수 없는 상태로 다룬다. 사망 처리 중인 대상을 회복·해제하지 않기 위해서다. 실효 HP는 등록된 전투상태의 `hpCurrent`가 있으면 그것, 없으면 라이브 문서 `hpCurrent`다(D10, `applySupportEffect` 기준값과 같은 출처). 판정은 `SupportTargetDeps.hasPositiveHp(characterId)`가 맡고 `isLive`와 분리한다.
+    - `single`: 자기 시전(대상 없음·자기 지목)에서 시전자 HP가 0이거나, 타인 지목에서 대상 HP가 0이면(`isLive` 검사 바로 뒤) 주문별 `noTarget` 문구로 거부한다.
+    - `restore`: 대상 없음 + class < CARETAKER는 기존대로 `selfForbidden`이 우선한다. 대상 없음 + class ≥ CARETAKER에서 시전자 HP가 0이면 `noTarget`으로 거부한다. 자기 지목은 기존대로 `noTarget`이다.
+    - `room`(전회복): 거부 없이 HP 0 점유자(시전자 포함)를 대상 목록에서 뺀다. 목록이 비어도 거부하지 않고 통상 실행한다(D13). 마나 12를 차감한 뒤 `restored`면 대기시간을 걸고 `failed`면 걸지 않는다. 두 결과 모두 대상 반영·`magic:received`·`magic:observed`가 없다.
+    - 거부 분기는 게이트 뒤·일일 판정 앞이라 마나·대기시간·일일 카운터가 바뀌지 않는다.
+    - HP 0 라이브 대상이 생기는 경로(`hp-zero-findings` 조사, 테스트로 고정): 정상 사망 취소(근접 명중으로 HP<1이어도 마지막 반격 처치면 사망이 취소되는 오라클 D8 동작 — 등록 상태 HP가 음수로 남고 방을 점유), 저장 문서 `hpCurrent: 0` 로드(사망 취소 뒤 저장 스냅샷이 0이라 재접속으로 도달, hydrate → place), 사망 seam 조립 오류 분기(부활 방 미해석 — 몬스터 전투 tick·health-pulse 양쪽). 정상 근접 치사·MMAGIC 시전 치사·독 DoT 치사는 부활 뒤 HP가 0 이하로 남지 않는다. 사망 seam의 "라이브 엔트리 없음" 분기는 대상 해석의 `isLive`가 걸러 HP 0 라이브 대상을 남기지 않는다. 부활 방 미해석 분기의 seam 결함은 별도 이슈로 다룬다.
 - **실행**(`castSupport(caster, pietyBonus, spell, ctx, selfCast)`, 순수): 마나 차감(`caster.mpCurrent -= manaCost`, 실행에 들어서면 spell_fail 실패여도 차감, D8) → `failClasses`에 해당하면 `spellFail` 굴림, 실패면 `{kind:'failed'}` → 효과. 회복 4종은 `instantEffects`의 report 디스패치를 거쳐 굴리고, 해제 3종은 굴림 없이 표의 상태를 돌려준다. 회복식이 읽는 컨텍스트는 `HealContext = Pick<CastContext, 'rng' | 'room'>`뿐이다. `pietyBonus`는 `Caster` 6필드가 piety를 노출하지 않아 호출부가 `bonusOf(piety)`를 미리 계산해 넘긴다. 전회복은 한 번 굴린 값을 방 전원에 쓴다.
 - **효과 `amount`는 상한 적용 전 굴림값이다.** `heal`·`restore`의 `amount`는 `max(0, 굴림)`이고 최대 HP로 자르기 전 값이라, 클라이언트에 표시되는 값과 실제 HP 증가량이 다를 수 있다. 실제 증가량은 `min(hpMax, hp + amount) - hp`다.
 - **대상 반영**(`applySupportEffect(deps, targetId, effect, now, casterId)`, 스펙 시그니처에 `casterId`가 더해졌다): 대상마다 한 번 부른다. 시전자 본인이 대상이어도 같은 함수를 쓴다.
   - 기준값은 등록된 전투상태의 HP·MP가 있으면 그것, 없으면 라이브 문서 값이다(D14). 상한은 `resolveHpMax`·`resolveMpMax`다. `heal`·`restore`는 가산 뒤 상한으로 자르고, `fullHeal`은 `hp = hpMax`, `restore`의 `manaRestored`는 `mp = mpMax`, `cure`는 `clearPoison`·`clearDisease`·`clearBlind`(자원 불변)다.
   - 쓰기 순서는 (전투상태 in-place 갱신) → `applyVitals`로 새 문서 → `liveRegistry.register` → `refreshCombatState`(플래그 재합성 — 개안술이면 PBLIND가 꺼진다, D15) → (대상 ≠ 시전자) `markCharacterDirty` 1회 → 대상 `character:stats` 송신이다. 시전자가 대상이면 마킹·stats는 시전자 응답 단계가 1회씩 맡는다.
   - 반환값은 반영 여부 boolean이다. 라이브 미등록 대상(시전 사이 이탈)은 아무것도 쓰지 않고 로그만 남기고 `false`를 돌려준다. 호출부는 `true`인 대상(시전자 제외)만 `magic:received` 수신자 목록으로 삼는다.
-- **핸들러 순서**(`createCastSupport`): ① 전투상태 순수 조립 → `checkSupportGates` → `resolveSupportTarget`(거부 갈래는 부작용 없이 `error{rule_rejected}`, id 반향) → ② `combatRegistry.register` → `castSupport` → ③ 시전자 마나를 문서에 되쓰기(`applyVitals` → `register`) → ④ `restored`이면 대상 반영 → ⑤ 대기시간·시전자 재조회·`refreshCombatState`·`markCharacterDirty` 1회 → ⑥ 송신. 시전자 = 대상일 때 ③이 ④보다 먼저라 마나 차감 위에 회복이 얹힌다.
+- **핸들러 순서**(`createCastSupport`): ① 전투상태 순수 조립 → `checkSupportGates` → `resolveSupportTarget`(거부 갈래는 부작용 없이 `error{rule_rejected}`, id 반향) → 일일 판정(`spell.dailyLimit`이 있고 class < CARETAKER일 때만, 거부면 부작용 없이 `error{rule_rejected}`) → ② `combatRegistry.register` → `castSupport` → ③ 시전자 마나·일일 카운터를 문서에 되쓰기(`applyVitals` → 같은 `register` 호출에 `dailyUses` 포함) → ④ `restored`이면 대상 반영 → ⑤ 대기시간·시전자 재조회·`refreshCombatState`·`markCharacterDirty` 1회 → ⑥ 송신. 시전자 = 대상일 때 ③이 ④보다 먼저라 마나 차감 위에 회복이 얹힌다.
 - **재시전 대기시간**: `restored`일 때만 걸고, ④의 `refreshCombatState`가 등록 객체를 교체했을 수 있어 `combatRegistry`에서 **다시 읽은** 상태에 `nextCastAt = now + spellCooldownSeconds(class)`를 쓴다. `failed`와 모든 거부는 걸지 않는다(D11). 도력반의 "아무 반응 없음"(`manaRestored: false`)도 성공이라 건다.
 - **송신과 응답**: 시전자는 `[magic:cast, character:stats]`를 핸들러 반환으로 받는다(`failed`면 `magic:cast failed`가 첫 항목). 대상 플레이어는 **`character:stats` → `magic:received`** 순서로 받는다(④의 stats가 ⑥의 received보다 먼저). `magic:observed`는 `broadcastToObservers`로 보내되 `alsoExclude`에 received 수신자를 넣어 중복을 막는다. 자기 시전은 시전자 외 방 전원에게 target self, 타인 시전은 시전자·대상을 뺀 방 전원에게 target player, 전회복은 보내지 않는다(시전자 외 전원이 `magic:received`를 받는다). `failed`는 시전자에게만 알린다. 와이어 형태는 [transport-protocol.md](transport-protocol.md)를 따른다.
 - **송신 격리**: 대상 stats 송신(`applySupportEffect`)과 `magic:received`(수신자별)는 `isolateCall`로 감싸고, `magic:observed`는 `broadcastToObservers`가 하위 단계별로 격리한다. 어느 송신이 던져도 남은 대상 반영·대기시간·응답은 이어진다.
-- **완치 일일 제한 미구현**: 오라클의 `dec_daily(DL_FHEAL)` 제한(class < CARETAKER에 적용, misc.c:495 `tm_yday` 리셋)은 Character 저장 스키마에 daily 카운터가 없어 이식하지 않았다(D1). 후속 이슈로 이월한다.
+- **완치 일일 제한(#232)**: 오라클 `dec_daily(DL_FHEAL)`(misc.c:495)를 `magic/dailyLimit.ts`가 순수 이식한다. `SUPPORT_SPELLS`의 완치 행이 `dailyLimit: 'fullHeal'`과 `messages.daily`를 싣는다(표가 규칙의 단일 출처).
+  - **함수**: `fullHealDailyMax(level) = max(10, 10 + trunc((trunc((level+3)/4) - 5)/3))`(C 정수 나눗셈 = 0 쪽 절삭). `seoulDayKey(epochSec)`는 Asia/Seoul `YYYY-MM-DD` 키다(D1). `consumeDaily(counter, max, nowEpochSec)`는 날짜 키가 다르면 `{cur: max, lastReset: now}`로 리셋하고, `cur == 0`이면 `allowed: false`, 아니면 `cur - 1`로 `allowed: true`를 돌려준다. 입력 객체를 변형하지 않고 새 객체를 `next`로 돌려준다.
+  - **판정 위치**: 대상 해석 뒤·마나 차감 전이다(D5). 대상 없음이 일일 거부보다 먼저이고, 일일 거부면 마나·대기시간·카운터가 불변이다. class < CARETAKER에만 적용한다. CARETAKER↑는 판정도 차감도 하지 않는다(D6).
+  - **거부 문구**: `당신의 몸이 너무 피곤해 이 주술을 더 이상 펼칠 수 없습니다.`(오라클 원문, `error{rule_rejected}`). 프로토콜 변경은 없다.
+  - **벽시계**: 날짜 판정은 핸들러 deps의 `wallClockSec: () => number`(epoch 초)만 읽는다(D8). 프로덕션 기본은 `ws/castWiring.ts` `createCastDeps`의 `systemWallClockSec`이다. 대기시간·플래그 합성에 쓰는 단조 틱 `now`는 날짜 판정에 쓰지 않는다.
+  - **영속**: 통과하면 `next` 카운터를 3단계 `applyVitals`와 같은 `liveRegistry.register`로 문서에 쓰고, 5단계 `markCharacterDirty` 1회가 영속한다. 필드는 `dailyUses.fullHeal {cur, lastReset}`(Character 스키마 v7, [persistence.md](persistence.md))이고 최대치는 저장하지 않고 리셋 시점 `level`로 계산한다(D3). 같은 날 레벨이 바뀌어도 잔여 횟수는 유지된다.
 
-**후속 이슈**: 공격도 지원도 아닌 주문(버프 14종·디버프 6종·이동·아이템 계열 즉발)은 이 경로에서 ⑥으로 거부한다. 회복·치유 8종(해독·개안술=영구 실명 해제 포함)은 **#228 완료**(위 §지원 주문 경로), 버프 14종과 PINVIS 해제는 #229, 디버프 6종은 #230이 담당한다. 완치 일일 제한은 후속 이슈다.
+**후속 이슈**: 공격도 지원도 아닌 주문(버프 14종·디버프 6종·이동·아이템 계열 즉발)은 이 경로에서 ⑥으로 거부한다. 회복·치유 8종(해독·개안술=영구 실명 해제 포함)은 **#228 완료**(위 §지원 주문 경로), 완치 일일 제한과 HP 0 대상 거부는 **#232·#234 완료**, 버프 14종과 PINVIS 해제는 #229, 디버프 6종은 #230이 담당한다.
 
 ### combatTick 연결
 
@@ -267,7 +280,7 @@ combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 
 - **학습·전수**(study/teach, `spells[16]` 획득·`spllv` 전수등급) → **#85 완료**. #84는 knowledge 게이트 읽기(`S_ISSET`)만.
 - **scroll/potion/wand 아이템 delivery** → **#86**. #84는 `gated` 추상 인터페이스만 정의.
 - **라이브 플레이어 `cast` 명령 라우팅(공격 주문)** → **#122 완료**(`progress:cast`, 위 §플레이어 시전). **회복·치유 8종** → **#228 완료**(위 §지원 주문 경로). 남은 비-공격 주문의 플레이어 시전은 #229(버프 14종)·#230(디버프 6종)이 담당한다.
-- **완치 일일 제한**(`dec_daily(DL_FHEAL)`) → 후속 이슈(Character 저장 스키마 daily 카운터 필요).
+- **완치 일일 제한**(`dec_daily(DL_FHEAL)`) → 플레이어 경로 **#232 완료**(위 §지원 주문 경로). 몬스터 자기 치유 경로(`crtSpell`)의 일일 제한은 #106이 담당한다.
 - **라이브 플레이어 `read`/`drink`/`zap` 명령 라우팅** → 별도 command dispatcher 토픽(#86). #84는 순수 seam만 제공.
 - **MMAGIO proficiency 기반 시전 확률** → 미이식.
 
@@ -289,6 +302,10 @@ combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 
 - **지원 주문: 전회복 회복량 하한(#228 D13)**: 오라클 room_vigor에는 `MAX(1)`이 없어 신앙 보너스가 음수면 HP가 줄지만, 포트는 `amount = max(0, 굴림)`으로 HP가 줄지 않게 한다.
 - **지원 주문: 원기회복 INVINCIBLE 보너스(#228 D12)**: 자기 시전에만 붙인다(`mendHeal`의 `selfCast`). 오라클 타인 시전 공식에는 `class >= INVINCIBLE` 항이 없다. 몬스터 자기치유는 `selfCast`가 미지정(= true)이라 동작이 바뀌지 않는다.
 - **지원 주문: PHIDDN·PINVIS 해제 없음(#228 D16)**: 지원 시전도 은신·투명을 해제하지 않는다(#229 이월).
+- **완치 일일 제한: 최대치 계산 시점(#232 D3)**: 오라클은 접속 초기화(`player.c:61-67`)에서 접속 시 레벨로 `max`를 계산해 두고 리셋이 그 값을 쓴다. 포트는 `max`를 저장하지 않고 리셋 시점의 `level`로 계산한다. 세션 중 레벨이 바뀐 채 자정을 넘기면 포트는 새 레벨 기준으로, 오라클은 재접속 전까지 옛 레벨 기준으로 리셋한다. 같은 날 안의 레벨 변경은 잔여 횟수를 바꾸지 않는다.
+- **완치 일일 제한: CARETAKER↑ 카운터(#232 D6)**: 오라클은 `dec_daily`를 먼저 호출해 CARETAKER↑도 카운터가 움직이지만(거부만 안 된다) 그 `max`는 접속 시 재계산되지 않는 저장 잔존 값이다. 포트는 CARETAKER↑에서 판정도 차감도 하지 않아 카운터가 불변이다. 거부에는 영향이 없어 관찰 결과가 같다(관찰 불가 차이).
+- **완치 일일 제한: 날짜 비교(#232 D7)**: 오라클은 `tm_yday`만 비교해 정확히 1년 뒤 같은 날을 같은 날로 본다. 포트는 Asia/Seoul 연-월-일을 비교해 이 1년 주기 오판을 이식하지 않는다. 시간대는 서버 로컬이 아니라 Asia/Seoul로 고정한다(D1).
+- **지원 주문: HP 0 대상 거부(#234 D9)**: 오라클 회복 주문은 대상 hp를 검사하지 않는다. 포트는 실효 HP 0 이하의 대상을 주문별 대상 없음으로 거부하고(단일·자기·도력반), 전회복은 거부 없이 대상 목록에서 뺀다. 사망 처리 중인 대상(정상 사망 취소·저장 문서 hp 0·조립 오류 분기로 방에 남은 대상)과 회복이 경합하지 않게 하는 가드다. 거부 분기는 마나·대기시간·일일 카운터가 불변이다.
 
 ## 관련 문서
 
@@ -297,5 +314,5 @@ combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 
 - 이름 조회: [name-matching.md](name-matching.md)(`spellByName` 규칙 본체 — 완전일치 우선·모호 거부)
 - 확장 계층: [magic-progression.md](magic-progression.md)(E6b-2 #85 — spell store·학습·성장·타이머·비-offensive effect·몬스터 self-heal)
 - 플레이어 시전 와이어: [transport-protocol.md](transport-protocol.md)(`progress:cast`·`magic:cast`·`magic:observed`·`magic:received`)
-- 완료: #122(공격 주문 라이브 시전) · #228(회복·치유 8종 라이브 시전, 프로토콜 v15)
-- 후속: #86(E6d-1 아이템 delivery) · #106(라이브 command 라우팅) · #229(버프 14종·PINVIS 해제) · #230(디버프 6종) · 완치 일일 제한(후속 이슈)
+- 완료: #122(공격 주문 라이브 시전) · #228(회복·치유 8종 라이브 시전, 프로토콜 v15) · #232(완치 일일 제한, Character 스키마 v7) · #234(지원 시전 HP 0 대상 거부)
+- 후속: #86(E6d-1 아이템 delivery) · #106(라이브 command 라우팅, 몬스터 자기 치유 일일 제한) · #229(버프 14종·PINVIS 해제) · #230(디버프 6종)
