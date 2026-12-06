@@ -335,8 +335,11 @@ export type SupportGateResult = { readonly ok: true } | CastGateRejection
 type SupportMessageKey = keyof SupportSpell['messages']
 type SupportGateStep = SupportSpell['gateOrder'][number]
 
-/** 표에서 주문별 문구를 꺼낸다. 비어 있으면 표 조립 오류이므로 통과·빈 문구로 흘리지 않고 던진다. */
-function supportMessage(spell: SupportSpell, key: SupportMessageKey): string {
+/**
+ * 표에서 주문별 문구를 꺼낸다. 비어 있으면 표 조립 오류이므로 통과·빈 문구로 흘리지 않고 던진다.
+ * 지원 시전 경로의 일일 판정(`castSupport.ts`)도 `daily` 문구를 이 함수로 꺼낸다.
+ */
+export function supportMessage(spell: SupportSpell, key: SupportMessageKey): string {
   const message = spell.messages[key]
   if (message === undefined) {
     throw new Error(`SUPPORT_SPELLS ${spell.spellNo}: messages.${key}가 없다`)

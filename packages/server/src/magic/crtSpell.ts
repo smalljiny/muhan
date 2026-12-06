@@ -205,7 +205,8 @@ export function crtSpell(
     //       - 마나 검사·소비(mpcur<2/4/20 return 0, mpcur-=2/4/20, SMENDW spell_fail 실패 시 mpcur-=4):
     //         카탈로그에 치유 주문 mana 기준 값이 없다(offensive tier grid만 mp 보유). 날조 없이 이식 불가 →
     //         라이브 시전 배선이 채우는 #106 보류(D7).
-    //       - SFHEAL 일일 제한(dec_daily(DL_FHEAL), class < CARETAKER만): daily 저장소가 없어 #106 보류(D8).
+    //       - SFHEAL 일일 제한(dec_daily(DL_FHEAL), class < CARETAKER만): 플레이어 시전 경로는 #232에서
+    //         구현했다(`magic/dailyLimit.ts`). 몬스터 경로 일일 제한은 몬스터 daily 저장소가 없어 #106 보류(D8).
     if (isSelfTargetSpell(spellNo)) return castSelfHeal(caster, spellNo, ctx)
     return 'none'
   }
