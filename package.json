@@ -10,7 +10,7 @@
   "scripts": {
     "build": "turbo run build",
     "type-check": "turbo run type-check",
-    "lint": "turbo run lint",
+    "lint": "turbo run lint && eslint scripts",
     "test": "turbo run test"
   },
   "devDependencies": {
