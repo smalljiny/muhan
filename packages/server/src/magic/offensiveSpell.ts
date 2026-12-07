@@ -138,7 +138,7 @@ function applyRoomAffinity(bns: number, realm: number, roomFlags: number[]): num
  * ## gated 한정 (오라클 divergence 명시)
  * 오라클은 bns 산술만 `if(how==CAST)`로 게이팅하고 방 상성 블록은 게이트 **밖**이라 아이템 경로에도
  * 상성 약화(-5)를 적용한다(magic1.c:867). 이 포트는 상성까지 gated로 접는다 — gated=false는 #86
- * 아이템-delivery seam이고 #84엔 아이템 caster가 없어 그 -5 edge는 관측 불가하다(#86 보류).
+ * 아이템-delivery seam이고 #84엔 아이템 caster가 없어 그 -5 edge는 관측 불가하다(#205).
  * 아이템-경로 상성은 #86이 실 delivery와 함께 정밀화한다.
  *
  * ctx는 `room`·`gated`만 읽는다.

@@ -14,7 +14,7 @@
 export const MPERMT = 0
 /** 숨음(hidden) 상태 — MHIDDN(mtype.h). 방 표시 루틴이 목록에서 제외(room.c 방 표시 + creature 나열). */
 export const MHIDDN = 1
-/** 투명(invisibility) 상태 — MINVIS(mtype.h). 방 표시 루틴이 목록에서 제외(관찰자 PDINVI 예외는 후속 항목). */
+/** 투명(invisibility) 상태 — MINVIS(mtype.h). 방 표시 루틴이 목록에서 제외(관찰자 PDINVI 예외는 #129 담당). */
 export const MINVIS = 2
 /** 무차별 공격형. */
 export const MAGGRE = 6
@@ -164,7 +164,7 @@ export const PRMAGI = 32
 export const OPERMT = 0
 /** 숨겨진 아이템(회수 불가). */
 export const OHIDDN = 1
-/** 투명 아이템 — OINVIS(mtype.h). 방 바닥 목록에서 제외(object.c:174 list_obj, 관찰자 PDINVI 예외는 후속 항목). */
+/** 투명 아이템 — OINVIS(mtype.h). 방 바닥 목록에서 제외(object.c:174 list_obj, 관찰자 PDINVI 예외는 #129 담당). */
 export const OINVIS = 2
 /** 컨테이너 — OCONTN(mtype.h:482). 미착용 컨테이너의 `shotscur`(내용물 수)를 소지 개수에 더한다(count_inv). */
 export const OCONTN = 6

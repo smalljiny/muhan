@@ -19,22 +19,24 @@ import { F_ISSET, OHIDDN, OSCENE, OINVIS, MHIDDN, MINVIS } from './hexFlags.js'
  * 본인 필터는 클라이언트가 수행한다(스펙 §4).
  *
  * ## ⚠ 관찰자 비의존이 봉인한 두 게이트 — 연결 토픽이 먼저 여기를 열어야 한다
- * 오라클 `room.c` 방 표시는 이 함수가 구현하지 않은 게이트를 둘 더 갖는다. 지금은 **입력 자체가
- * 도달 불가**라 누출이 없지만, 아래 전제가 깨지는 순간 조용히 새기 시작한다 — 그때 이 함수를 함께
- * 고치지 않으면 회귀 테스트가 잡지 못한다(누락된 필터는 실패가 아니라 과다 노출로 나타난다).
+ * 오라클 `room.c` 방 표시는 이 함수가 구현하지 않은 게이트를 둘 더 갖는다. 두 게이트의 현재 상태는
+ * 다르다 — 1번은 아직 누출 경로가 없고, 2번(실명)은 지금 오라클과 다르게 동작한다. 게이트를 열 때
+ * 이 함수를 함께 고치지 않으면 회귀 테스트가 잡지 못한다(누락된 필터는 실패가 아니라 과다 노출로
+ * 나타난다).
  *
  * 1. **점유자 은신·투명 필터 없음** — `room.c:637` 표시 루틴은 `PHIDDN`(은신)·`PINVIS`(투명, PDINVI
  *    보유자는 예외 통과)·`PDMINV`(DM 투명) 플레이어를 제외한다. 이 함수의 `occupants`는 이름이
  *    해석되면 무조건 싣는다. 아이템(`isItemHidden`)·몬스터(`isCreatureHidden`)에 대칭 필터가 있는
- *    것과 달리 점유자에만 없다는 점이 함정이다. 현재 도달 불가인 근거: `PHIDDN`·`PDMINV`는
- *    `character/flags.ts`의 파티션 표상 영속 경로가 없어 `composeCharacterFlags`가 영원히 0을
- *    돌려주고, `PINVIS`는 `buffs`(SINVIS)에서 파생되나 `magic/`이 `ws/`·부트스트랩 어디에서도
- *    import되지 않아 라이브 세션에 시전 명령이 없다(`clientCommandSchema`에 시전 커맨드가 없음).
+ *    것과 달리 점유자에만 없다는 점이 함정이다. 아직 누출 경로가 없는 근거: `PHIDDN`·`PDMINV`는
+ *    `character/flags.ts`의 파티션 표상 영속 경로가 없어 `composeCharacterFlags`가 항상 0을
+ *    돌려주고, `PINVIS`는 `buffs`(SINVIS)에서 파생되나 그 버프를 거는 라이브 writer가 버프 시전(#229)
+ *    전까지 없다. #229가 연결되면 이 필터를 함께 열어야 한다.
  * 2. **광원·실명 게이트 없음** — `room.c:540`은 어두운 방에서 광원이 없거나 관찰자가 `PBLIND`면
  *    이름·설명·출구·내용물 **전부**를 숨기고 "너무 어두워서 볼 수가 없습니다."만 출력한다. 이 포트는
- *    `RDARK`·`has_light`를 어디에도 모델링하지 않았고(`packages/`·`data/world/` 전수 grep 0건),
- *    `PBLIND`는 `statusEffects`에서 파생되나 `combat/` 역시 라이브 연결이 없다. 광원 서브시스템을
- *    이식하는 토픽이 이 함수의 반환 계약(무조건 전량 노출)을 함께 재검토해야 한다.
+ *    `RDARK`·`has_light`를 어디에도 모델링하지 않았다(`packages/`·`data/world/` 전수 grep 0건).
+ *    `PBLIND`는 `statusEffects`에서 파생되고 라이브(#189, 개안술 #228)이므로, 실명 플레이어에게도 방
+ *    내용이 그대로 표시되는 차이가 지금 재현된다. 게이트 구현(이 함수의 반환 계약 재검토 포함)은
+ *    #129 담당이다.
  *
  * **같은 전제에 기대는 두 번째 지점**: `ws/presenceBroadcaster.ts`의 `world:presence`도 `announce`가
  * false여도 `subject`(characterId·name)를 싣고, 클라이언트는 announce와 무관하게 그 사람을 점유자

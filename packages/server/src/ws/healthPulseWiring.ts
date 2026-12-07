@@ -58,8 +58,15 @@ import { sendRevivalNotice, type RevivalNoticeDeps } from './revivalNotice.js'
  */
 
 /**
- * 처음 보는 플레이어의 첫 `LT_HEALS.interval`(초). 오라클 초기값 미확인(OQ1 유보) — 확인되면 이 값만 바꾼다.
- * 도래 판정이 `now > lastAt + interval`이라 첫 pulse는 입장 tick + 6에 실행된다.
+ * 처음 보는 플레이어의 첫 `LT_HEALS.interval`(초). 포트는 1Hz로 평가하고 최초 관측 시 `lastAt = now`로
+ * 등록한 뒤 `now > lastAt + interval`(엄격 비교)로 판정하므로, 첫 pulse는 최초 관측 후 6초에 실행된다.
+ *
+ * 오라클 확인 결과(OQ1): 신규 캐릭터는 `zero()`(command1.c:217) 뒤 `init_ply`가 기준 시각을 정해
+ * (player.c:92, 121-126) `LT_HEALS = {ltime: t, interval: 0}`으로 시작한다. 기존 캐릭터는 저장된 잔여
+ * 대기를 이어받는다. 평가는 진입 시 `init_ply`의 `update_ply`(player.c:219, 재생 조건 `t > LT(...)`는
+ * 엄격 비교라 같은 초면 미통과, player.c:587), `update_users` 20초 정기 호출(update.c:49-50), 종료
+ * 경로(command5.c:1093, player.c:325)에서 일어나 포트의 1Hz 평가와 다르다. 상수와 동작은 그대로 둔다.
+ * 초기값·평가 주기 정합은 담당 이슈 미등록이다.
  */
 export const INITIAL_HEAL_INTERVAL_SEC = 5
 

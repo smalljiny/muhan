@@ -29,7 +29,7 @@ import type { WorldTickSlot } from './worldClock.js'
  * 시간 기준 — WorldClock 단조 tick(초):
  *   `now`를 `run(tickSec)`의 tickSec에서 취한다. 시간 기반이 WorldClock의 단조 tick(초)이며,
  *   실 연결에서 door 전이(openexit/unlock)의 `now`도 같은 tick 기반이 된다. WS 명령 연결로
- *   문 전이와 이 스윕을 하나의 tick 시계에 얹는 것은 E4-1b 범위 밖(후속 토픽)이다.
+ *   문 전이와 이 스윕을 하나의 tick 시계에 얹는 것은 #206 담당이다.
  */
 
 /**

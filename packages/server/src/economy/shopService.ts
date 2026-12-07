@@ -16,9 +16,9 @@
  * 공식을 재유도하지 않는다. 재고 소싱 위치(월드 데이터 vs 상점 설정)는 Open Q#2로 보류하며,
  * shopItem을 파라미터로 받아 D5(rom_num+1 인접 규칙) 같은 방 번호 로직을 두지 않는다.
  *
- * 확장 설계: buy는 shopService.ts의 첫 함수다. 후속 purchase(G4)·sell(G5)·repair(G6)가 같은
- * 파일에 추가되며 ShopRejectError·ShopRejectReason을 재사용한다. buy는 RNG가 없어 ctx 파라미터를
- * 두지 않는다 — G5/G6가 `ctx: { rng }`를 자체 시그니처에 도입한다.
+ * 확장 설계: buy는 shopService.ts의 첫 함수다. purchase(G4)·sell(G5)·repair(G6)가 같은 파일에
+ * 있으며 ShopRejectError·ShopRejectReason을 재사용한다. 이들의 라이브 명령 연결은 #203 담당이다.
+ * buy는 RNG가 없어 ctx 파라미터를 두지 않는다 — G5/G6가 `ctx: { rng }`를 자체 시그니처에 도입한다.
  */
 
 import { buyPrice, mobBuyPrice, sellPrice, repairCost, bonusOf } from 'shared'
@@ -42,7 +42,7 @@ export interface BuyerState {
 }
 
 /**
- * 상점 거래 거부 사유 — buy(G3)는 gold 부족·개수 상한을 낸다. 후속 G4/G5/G6가 사유를 추가한다
+ * 상점 거래 거부 사유 — buy(G3)는 gold 부족·개수 상한을 낸다. G4/G5/G6가 사유를 더한다(명령 연결은 #203)
  * (mob-count-limit·low-value·low-quality·bound-item·non-empty-container·unsellable-type ...).
  */
 export type ShopRejectReason =
