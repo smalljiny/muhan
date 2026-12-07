@@ -12,11 +12,11 @@ export type CharacterStatsEvent = Extract<ServerEvent, { type: 'character:stats'
  * 되어(명령 핸들러끼리 결합) 연결 그래프가 꼬이거나, 결합을 피하려고 각자 변환을 복사해 같은
  * 이벤트의 파생 규칙이 갈린다. 생산자를 여기 하나로 둔다.
  *
- * ## 문서 값 4 + 파생 값 2
- * `hpCurrent`·`mpCurrent`·`experience`·`level`은 캐릭터 문서에서 그대로 옮긴다. 반면 `hpMax`·`mpMax`는
- * 문서에 없다 — `progression/maxResolvers`의 compute-on-read 계약대로 `class`·`level`에서 매번
- * 파생한다(저장하지 않는다). 닫힌 식과 CARETAKER 오버라이드는 그 모듈이 단독으로 담당하므로 여기서
- * 산술을 재구현하지 않는다.
+ * ## 문서 값과 파생 값
+ * `hpCurrent`·`mpCurrent`·`experience`·`level`·`stats`·`gold`는 캐릭터 문서에서 그대로
+ * 옮긴다. 반면 `hpMax`·`mpMax`는 문서에 없다 — `progression/maxResolvers`의 compute-on-read
+ * 계약대로 `class`·`level`에서 매번 파생한다(저장하지 않는다). 닫힌 식과 CARETAKER 오버라이드는
+ * 그 모듈이 단독으로 담당하므로 여기서 산술을 재구현하지 않는다.
  *
  * ⚠ **호출자가 넘기는 문서가 곧 이벤트의 진실이다.** 상태를 바꾼 뒤 갱신 **이전** 문서를 넘기면
  * 클라이언트는 한 박자 뒤처진 스냅샷을 받는다. 델타가 아니라 스냅샷이라 다음 통지에서 수렴하지만,
@@ -31,5 +31,8 @@ export function characterStatsEvent(character: Character): CharacterStatsEvent {
     mpMax: resolveMpMax(character),
     experience: character.experience,
     level: character.level,
+    // 라이브 문서의 배열을 이벤트가 공유하지 않도록 복사한다(이후 문서 변경이 이벤트에 새지 않게).
+    stats: [...character.stats],
+    gold: character.gold,
   }
 }
