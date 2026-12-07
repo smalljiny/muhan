@@ -4,6 +4,7 @@
 // 방 상태(room) 노출, selectCharacter/replyPrompt/move 사용자 조작 기반 명령, attack/getItem/cast/train/listInventory/say
 // 게임 명령, debug:echo 송신을 제공한다. 송신은 소켓이 OPEN일 때만 하고, 실패는 false + errors 기록으로 알린다.
 // 방 상태는 world:room 스냅샷으로 교체되고, 그 사이 world:presence 델타가 점유자·알림(notices)을 고친다.
+// 스탯 상태(stats)는 character:stats 스냅샷으로만 통째로 교체되고, 재연결 중에도 직전 값을 유지한다.
 // lastError 수명: transient 오류는 해제 집합 이벤트(errorLifetime.ts의 CLEARS_TRANSIENT_ERROR, refresh 표지가 붙은
 // world:room 제외) 처리 뒤 지우고,
 // sticky 오류(unauthorized·forbidden)는 새 transient 오류로 덮어쓰지 않고 dismissError()로만 지운다.
@@ -81,6 +82,12 @@ export type RoomState = Omit<ServerEventPayload<'world:room'>, 'refresh'> & {
   readonly notices: readonly string[]
 }
 
+/**
+ * 스탯 서브상태 — character:stats 페이로드(`ServerEventPayload`)를 그대로 쓰는 계약 파생 타입이다.
+ * 와이어 계약이 바뀌면 패널 쪽 사용처가 함께 타입 에러로 드러난다.
+ */
+export type StatsState = ServerEventPayload<'character:stats'>
+
 /** 브라우저 WebSocket과 호환되는 최소 인터페이스 — 테스트가 fake를 주입할 수 있게 한다. */
 export interface SocketLike {
   /** WebSocket readyState — 0 CONNECTING, 1 OPEN, 2 CLOSING, 3 CLOSED. */
@@ -136,6 +143,13 @@ export interface WsClientSnapshot {
    * 같은 방의 world:presence 델타가 점유자 목록과 notices에 반영된다.
    */
   room: RoomState | null
+  /**
+   * 마지막으로 통지받은 본인 스탯. 진입 전에는 null이고, character:stats 수신마다 통째로 교체된다.
+   * 다른 이벤트(progress:trained·item:gotGold 등)로는 고치지 않는다(출처는 character:stats 하나).
+   * 재연결 구간에는 직전 값을 유지하고 새 진입 스냅샷의 character:stats가 교체한다(room 선례).
+   * 그래서 다른 캐릭터로 재진입하면 진입 뷰의 character:stats가 도착할 때까지 이전 값이 잠깐 남는다.
+   */
+  stats: StatsState | null
 }
 
 export interface WsClientOptions {
@@ -164,6 +178,7 @@ export class WsClient {
       characterId: null,
     },
     room: null,
+    stats: null,
   }
 
   constructor(options: WsClientOptions) {
@@ -382,6 +397,12 @@ export class WsClient {
         this.setRoom(applyPresence(room, event))
         break
       }
+      case 'character:stats': {
+        // 스냅샷이지 델타가 아니다 — 판별자만 떼고 스탯 전체를 통째로 교체한다.
+        const { type: _type, ...stats } = event
+        this.setStats(stats)
+        break
+      }
       case 'error':
         this.applyError({ code: event.code, message: event.message })
         break
@@ -426,6 +447,12 @@ export class WsClient {
    */
   private setRoom(room: RoomState): void {
     this.snapshot = { ...this.snapshot, room }
+    this.notify()
+  }
+
+  /** 스탯 서브상태를 불변 재할당한다. 페이로드는 매번 새 객체라 동등성 조기 반환은 두지 않는다(setRoom 선례). */
+  private setStats(stats: StatsState): void {
+    this.snapshot = { ...this.snapshot, stats }
     this.notify()
   }
 
