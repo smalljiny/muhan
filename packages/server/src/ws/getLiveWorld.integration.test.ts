@@ -89,9 +89,14 @@ describe('금화 줍기 프로덕션 조립 — 처치 → 줍기', () => {
 
     const result = pickUp(h, P, 'g1')
 
-    // 본인 검사 — 반환은 정확히 [item:gotGold, world:room] 순서이고 두 이벤트 모두 와이어 스키마를 통과한다.
+    // 본인 검사 — 반환은 정확히 [item:gotGold, character:stats, world:room] 순서이고 모든 이벤트가 와이어
+    // 스키마를 통과한다.
     expect(result.outcome).toBe('handled')
-    expect(result.events.map((e) => e.type)).toEqual(['item:gotGold', 'world:room'])
+    expect(result.events.map((e) => e.type)).toEqual([
+      'item:gotGold',
+      'character:stats',
+      'world:room',
+    ])
     for (const event of result.events) {
       expect(serverEventSchema.safeParse(event).success, JSON.stringify(event)).toBe(true)
     }
@@ -101,7 +106,10 @@ describe('금화 줍기 프로덕션 조립 — 처치 → 줍기', () => {
       amount: GOLD,
       gold: START_GOLD + GOLD,
     })
-    const ownView = result.events[1]
+    // 스탯 스냅샷은 가산 뒤 금화를 싣는다(패널 금화의 단일 출처).
+    const ownStats = result.events[1]
+    expect(ownStats?.type === 'character:stats' ? ownStats.gold : null).toBe(START_GOLD + GOLD)
+    const ownView = result.events[2]
     expect(ownView?.type === 'world:room' ? ownView.items : null).toEqual([])
 
     // 라이브 gold 증가 + 마킹 스냅샷 일치.
