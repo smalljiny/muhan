@@ -61,3 +61,22 @@ describe('App 스탯 패널 배치', () => {
     expect(stats.compareDocumentPosition(room) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
+
+describe('App 이벤트 로그의 스탯 줄 생략', () => {
+  it('character:stats를 받아 스탯 패널은 바뀌지만 이벤트 로그에는 행을 그리지 않는다', () => {
+    const socket = renderEntered()
+
+    emit(socket, roomEvent(makeRoom()))
+    emit(socket, statsEvent(makeStats({ hpCurrent: 20, hpMax: 30 })))
+
+    // 유효한 v17 프레임이 수신 검증을 통과해 반영됐음을 먼저 확인한다 — 거부된 프레임으로 행 부재가
+    // 통과하는 경우를 막는다.
+    const panel = screen.getByRole('region', { name: '스탯' })
+    expect(within(panel).getByText('20/30')).toBeInTheDocument()
+
+    const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+    // 양성 대조: 같은 로그에 앞서 받은 world:room 행은 그려진다.
+    expect(log.getByText('world:room')).toBeInTheDocument()
+    expect(log.queryByText('character:stats')).not.toBeInTheDocument()
+  })
+})

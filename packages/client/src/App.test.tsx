@@ -470,9 +470,9 @@ describe('App', () => {
 
       emit(socket, TRAINED)
 
-      // progress:trained는 describeEvent에 전용 문구가 없어 기본 표시(원시 JSON)를 따른다.
+      // progress:trained는 describeEvent가 `[연마] 레벨 <level> (+<levelsGained>)` 한 줄로 요약한다(승급 시 ` · 무적|초인`).
       const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
-      expect(log.getByText(JSON.stringify(TRAINED))).toBeInTheDocument()
+      expect(log.getByText('[연마] 레벨 6 (+1)')).toBeInTheDocument()
     })
 
     it('shows the error banner when the server rejects 수련 with rule_rejected', async () => {

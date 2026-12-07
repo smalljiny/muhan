@@ -642,24 +642,6 @@ describe('describeEvent chat:said', () => {
   })
 })
 
-describe('describeEvent raw JSON fallbacks kept for #61', () => {
-  it('keeps progress:trained as raw JSON', () => {
-    const event: ServerEvent = {
-      type: 'progress:trained',
-      level: 6,
-      levelsGained: 1,
-      experience: 1200,
-      gold: 300,
-      hpCurrent: 40,
-      mpCurrent: 12,
-      stats: [10, 11, 12, 13, 14],
-      prestige: 'none',
-    }
-
-    expect(describeEvent(event)).toBe(JSON.stringify(event))
-  })
-})
-
 describe('describeEvent combat:attacked fallback', () => {
   it('keeps combat:attacked as raw JSON', () => {
     const event: ServerEvent = {

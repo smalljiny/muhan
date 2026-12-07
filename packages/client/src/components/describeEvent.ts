@@ -66,7 +66,13 @@
 // 그 밖의 채널(yell·broadcast·emote)은 채널 이름 그대로다(`[yell] 가람: …`). 본인 발화도 같은 형태로 쓴다 —
 // 화자 이름은 서버가 발화 시점에 실어 보내므로 selfCharacterId로 가르지 않는다. 문자열은 React 텍스트 노드로만
 // 렌더되므로 여기서 이스케이프하지 않는다.
-// combat:attacked·progress:trained의 한 줄 요약은 후속 토픽(#61)이 맡는다 — 지금은 기본(원시 JSON) 표시를 따른다.
+//
+// progress:trained(본인 연마 결과)는 `[연마] 레벨 <level>` 뒤에 오른 레벨 수와 승급을 붙여 한 줄로 쓴다.
+// - levelsGained가 0보다 크면 ` (+<levelsGained>)`를 붙인다(무적·초인 승급은 레벨이 오르지 않아 0일 수 있다).
+// - prestige가 invincible이면 ` · 무적`, caretaker면 ` · 초인`, none이면 붙이지 않는다.
+// character:stats(스탯 스냅샷)는 로그 줄을 쓰지 않는다 — null을 돌려준다. 값은 스탯 패널이 보여 준다
+// (inventory:snapshot{entry} 선례).
+// combat:attacked의 한 줄 요약은 전투 로그 분리와 함께 후속 작업이 맡는다 — 지금은 기본(원시 JSON) 표시를 따른다.
 import {
   isWellFormedMagicObserved,
   type MagicObservedEvent,
@@ -84,6 +90,7 @@ type InventorySnapshotEvent = Extract<ServerEvent, { type: 'inventory:snapshot' 
 type MagicCastEvent = Extract<ServerEvent, { type: 'magic:cast' }>
 type MagicReceivedEvent = Extract<ServerEvent, { type: 'magic:received' }>
 type ChatSaidEvent = Extract<ServerEvent, { type: 'chat:said' }>
+type ProgressTrainedEvent = Extract<ServerEvent, { type: 'progress:trained' }>
 
 /**
  * 이벤트 로그 한 행의 표시 문자열. null이면 로그 줄을 쓰지 않는 이벤트다(진입 소지품 스냅샷 등).
@@ -94,6 +101,12 @@ export function describeEvent(
 ): string | null {
   if (event.type === 'world:room') {
     return `${event.name} (#${event.roomId})`
+  }
+  if (event.type === 'character:stats') {
+    return null
+  }
+  if (event.type === 'progress:trained') {
+    return describeProgressTrained(event)
   }
   if (event.type === 'combat:round') {
     return describeCombatRound(event)
@@ -273,6 +286,18 @@ function describeMagicObserved(event: MagicObservedEvent): string {
     `${actorName}이(가) ${event.spellName} 주문을 ${targetName}에게 외웁니다.`,
     event.killed ? `${actorName}이(가) ${targetName}을(를) 죽여버렸습니다.` : null,
   ])
+}
+
+function describeProgressTrained(event: ProgressTrainedEvent): string {
+  const gained = event.levelsGained > 0 ? ` (+${event.levelsGained})` : ''
+  return joinSegments([`[연마] 레벨 ${event.level}${gained}`, PRESTIGE_TEXT[event.prestige]])
+}
+
+// 승급 표시 — Record라 승급 값이 늘면 키 누락이 컴파일 오류로 드러난다. none은 표시하지 않는다.
+const PRESTIGE_TEXT: Record<ProgressTrainedEvent['prestige'], string | null> = {
+  invincible: '무적',
+  caretaker: '초인',
+  none: null,
 }
 
 function describeChatSaid(event: ChatSaidEvent): string {
