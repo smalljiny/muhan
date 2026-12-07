@@ -134,6 +134,7 @@ export function chooseFleeExit(
  *
  * 주의: flee 후보 목록도 이 필터를 공용으로 써서 오라클과 다르다. 오라클 도주
  * (command7.c:49-52)는 XSECRT와, PDINVI가 없을 때 XINVIS 출구도 후보에서 뺀다.
+ * 가시성 비트 외에도 오라클 도주는 닫힌 출구·통행 조건 출구 등을 후보 단계에서 미리 거른다.
  * 도주 동작 수정은 #198(도망) 담당이며 여기서는 동작을 바꾸지 않는다.
  */
 function isNotNoSee(exit: ExitEdge): boolean {

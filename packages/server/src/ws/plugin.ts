@@ -300,7 +300,8 @@ export function gameAuthPreValidation(
  * seam·세션 수명 어댑터·방 리졸버를 파생한다. 파생 결과로 (a) `channelPort`를 실 방 채널 어댑터로,
  * (b) `lifecyclePort`를 라이브 세션 수명 어댑터로, (c) 진입 바인딩(묶음 파생 하나)을, (d) `world:move` 연결을
  * 세운다. 포트 우선순위 **explicit-param > bundle-derived > default-noop**은 채널·세션 수명 포트에만 적용된다 —
- * 명시 인자(테스트 스파이 등)가 주어지면 묶음 파생이 덮지 않는다. 진입 바인딩에는 명시 인자가 없다. transport 결합 로직은 `createSendToCharacter` 하나이고, presence 전송
+ * 명시 인자(테스트 스파이 등)가 주어지면 묶음 파생이 덮지 않는다. 진입 바인딩에는 명시 인자가 없다.
+ * transport 결합 로직은 `createSendToCharacter` 하나이고, presence 전송
  * (`createLiveWorldWiring`의 전송 인자)과 방 채널 포트(`assembleRoomChannelPort` 내부)가 같은 registry·
  * resolveSocket·safeSend로 이 함수를 각각 호출한다. registry·connections·safeSend는 registerWebsocket에서만
  * 캡처한다(순수 팩토리는 transport 미접촉).

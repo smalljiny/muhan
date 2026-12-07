@@ -1,4 +1,4 @@
-import { describe, it, expect, expectTypeOf } from 'vitest'
+import { describe, it, expectTypeOf } from 'vitest'
 import type { ServerEvent, ServerEventPayload } from './index.js'
 
 type RoomPayloadOld = Omit<Extract<ServerEvent, { type: 'world:room' }>, 'type'>
@@ -24,6 +24,5 @@ describe('ServerEventPayload 타입', () => {
     expectTypeOf<Extract<U, { promptId: unknown }>>().not.toBeNever()
     expectTypeOf<Extract<U, { exits: unknown }>>().toEqualTypeOf<RoomPayloadOld>()
     expectTypeOf<Extract<U, { promptId: unknown }>>().toEqualTypeOf<PromptPayloadOld>()
-    expect(true).toBe(true)
   })
 })
