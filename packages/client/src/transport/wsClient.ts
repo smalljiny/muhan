@@ -19,6 +19,7 @@ import {
   type PromptKind,
   type PromptOption,
   type ServerEvent,
+  type ServerEventPayload,
 } from 'shared/protocol'
 import { appendBounded } from './appendBounded.js'
 import { clearsTransientErrorOn, isStickyError } from './errorLifetime.js'
@@ -72,11 +73,11 @@ export interface SessionState {
 }
 
 /**
- * 방 서브상태 — world:room 페이로드에서 판별자 type과 전송 메타 refresh를 뺀 형태다. 서버의 `RoomView`와 같은
+ * 방 서브상태 — world:room 페이로드(`ServerEventPayload`)에서 전송 메타 refresh를 뺀 형태다. 서버의 `RoomView`와 같은
  * shared 계약 파생이라 와이어 계약이 바뀌면 양쪽이 함께 타입 에러로 드러난다.
  * `notices`는 클라이언트 전용 필드로, announce된 world:presence 문장을 최근 20개까지 담는다.
  */
-export type RoomState = Omit<Extract<ServerEvent, { type: 'world:room' }>, 'type' | 'refresh'> & {
+export type RoomState = Omit<ServerEventPayload<'world:room'>, 'refresh'> & {
   readonly notices: readonly string[]
 }
 

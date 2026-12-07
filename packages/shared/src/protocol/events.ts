@@ -558,6 +558,17 @@ export type InventoryItemView = z.infer<typeof inventoryItemViewSchema>
 export type SupportEffect = z.infer<typeof supportEffectSchema>
 export type SupportTarget = z.infer<typeof supportTargetSchema>
 
+/**
+ * 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입.
+ *
+ * `T`에 대해 분배 조건부 타입이다. 단일 리터럴이면 그 이벤트의 페이로드가 되고, 복수 리터럴 유니온이면
+ * 각 이벤트 페이로드의 유니온이 된다(공통 필드만 가진 타입으로 뭉개지지 않아 각 멤버의 필수 필드가 보존된다).
+ * 판별자를 유지하는 `Extract<ServerEvent, { type: T }>` 형태는 이 별칭의 대상이 아니다.
+ */
+export type ServerEventPayload<T extends ServerEvent['type']> = T extends ServerEvent['type']
+  ? Omit<Extract<ServerEvent, { type: T }>, 'type'>
+  : never
+
 type WireMagicObserved = Extract<ServerEvent, { type: 'magic:observed' }>
 
 /**
