@@ -80,3 +80,94 @@ describe('App 이벤트 로그의 스탯 줄 생략', () => {
     expect(log.queryByText('character:stats')).not.toBeInTheDocument()
   })
 })
+
+describe('App 전투 로그 분리', () => {
+  const ATTACKED = {
+    type: 'combat:attacked',
+    targetInstanceId: 'm1',
+    targetName: '생쥐',
+    hit: true,
+    damage: 5,
+    critical: false,
+    fumble: false,
+    died: false,
+    attacks: [],
+  }
+  const MAGIC_CAST = {
+    type: 'magic:cast',
+    outcome: 'self',
+    spellName: '화염',
+    damage: 7,
+    clampedToOne: false,
+  }
+  const GOT_GOLD = { type: 'item:gotGold', name: '37냥', amount: 37, gold: 537 }
+  const CHAT_SAID = {
+    type: 'chat:said',
+    channel: 'say',
+    speakerCharacterId: 'c2',
+    speakerName: '가람',
+    text: '반가워',
+  }
+
+  const ATTACKED_TEXT = '[전투] 당신 → 생쥐 · 피해 5'
+  const MAGIC_CAST_TEXT = '당신은 화염 주문을 자신에게 겁니다. 주술이 7만큼의 피해를 주었습니다.'
+  const GOT_GOLD_TEXT = '당신은 37냥을(를) 줍습니다. 당신은 이제 537냥을 갖고 있습니다.'
+  const CHAT_SAID_TEXT = '[말] 가람: 반가워'
+
+  it('전투 대상 이벤트는 전투 로그에만, 나머지는 이벤트 로그에만 그린다', () => {
+    const socket = renderEntered()
+
+    for (const event of [ATTACKED, GOT_GOLD, MAGIC_CAST, CHAT_SAID]) emit(socket, event)
+
+    const combatLog = within(screen.getByRole('log', { name: '전투 로그' }))
+    const eventLog = within(screen.getByRole('list', { name: '이벤트 로그' }))
+
+    expect(combatLog.getByText(ATTACKED_TEXT)).toBeInTheDocument()
+    expect(combatLog.getByText(MAGIC_CAST_TEXT)).toBeInTheDocument()
+    expect(combatLog.queryByText(GOT_GOLD_TEXT)).not.toBeInTheDocument()
+    expect(combatLog.queryByText(CHAT_SAID_TEXT)).not.toBeInTheDocument()
+
+    expect(eventLog.getByText(GOT_GOLD_TEXT)).toBeInTheDocument()
+    expect(eventLog.getByText(CHAT_SAID_TEXT)).toBeInTheDocument()
+    expect(eventLog.queryByText(ATTACKED_TEXT)).not.toBeInTheDocument()
+    expect(eventLog.queryByText(MAGIC_CAST_TEXT)).not.toBeInTheDocument()
+    expect(eventLog.queryByText('combat:attacked')).not.toBeInTheDocument()
+    expect(eventLog.queryByText('magic:cast')).not.toBeInTheDocument()
+  })
+
+  it('진입 캐릭터 id를 selfCharacterId로 넘겨 본인 표적 선공을 "당신"으로 그린다', () => {
+    const socket = renderEntered()
+
+    // 진입 캐릭터(c1)가 표적인 선공 — App이 selfCharacterId를 빠뜨리면 표적 이름으로 그려진다.
+    emit(socket, {
+      type: 'combat:aggro',
+      creature: { instanceId: 'm9', name: '들쥐' },
+      target: { characterId: 'c1', name: '용사' },
+    })
+
+    const combatLog = within(screen.getByRole('log', { name: '전투 로그' }))
+    expect(combatLog.getByText('들쥐이(가) 당신을 공격합니다.')).toBeInTheDocument()
+  })
+
+  it('스탯 → 방 → 행동 → 주문 입력 → 말 입력 → 전투 로그 → 이벤트 로그 → 보내기 순서로 놓는다', () => {
+    const socket = renderEntered()
+
+    emit(socket, roomEvent(makeRoom()))
+
+    const ordered = [
+      screen.getByRole('region', { name: '스탯' }),
+      screen.getByRole('region', { name: '방' }),
+      screen.getByRole('group', { name: '행동' }),
+      screen.getByRole('textbox', { name: '주문명' }),
+      screen.getByRole('textbox', { name: '말 입력' }),
+      screen.getByRole('log', { name: '전투 로그' }),
+      screen.getByRole('list', { name: '이벤트 로그' }),
+      screen.getByRole('button', { name: '보내기' }),
+    ]
+    for (const [index, element] of ordered.entries()) {
+      const next = ordered[index + 1]
+      if (next === undefined) break
+      expect(element.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+  })
+})

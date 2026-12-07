@@ -4,10 +4,39 @@ import type { ServerEvent } from 'shared'
 import { makeStats, statsEvent } from '../test/statsFixtures.testutil'
 import { describeEvent } from './describeEvent'
 
-// describeEvent의 #61 요약 규칙(연마 한 줄 요약, 스탯 스냅샷 로그 줄 생략) 테스트.
+// describeEvent의 #61 요약 규칙(공격 결과·연마 한 줄 요약, 스탯 스냅샷 로그 줄 생략) 테스트.
 // describeEvent.test.ts가 이미 커서 새 요약 테스트를 이 파일에 둔다.
 
 type ProgressTrainedEvent = Extract<ServerEvent, { type: 'progress:trained' }>
+type CombatAttackedEvent = Extract<ServerEvent, { type: 'combat:attacked' }>
+type WireAttack = CombatAttackedEvent['attacks'][number]
+
+function strike(overrides: Partial<WireAttack> = {}): WireAttack {
+  return {
+    hit: true,
+    damage: 5,
+    critical: false,
+    fumble: false,
+    durabilityHit: false,
+    weaponDropped: false,
+    ...overrides,
+  }
+}
+
+function attacked(overrides: Partial<CombatAttackedEvent> = {}): CombatAttackedEvent {
+  return {
+    type: 'combat:attacked',
+    targetInstanceId: 'm1',
+    targetName: '생쥐',
+    hit: true,
+    damage: 5,
+    critical: false,
+    fumble: false,
+    died: false,
+    attacks: [strike()],
+    ...overrides,
+  }
+}
 
 function trained(overrides: Partial<ProgressTrainedEvent> = {}): ProgressTrainedEvent {
   return {
@@ -23,6 +52,58 @@ function trained(overrides: Partial<ProgressTrainedEvent> = {}): ProgressTrained
     ...overrides,
   }
 }
+
+describe('describeEvent combat:attacked', () => {
+  it('명중이면 "[전투] 당신 → <대상> · 피해 <damage>"로 요약한다', () => {
+    expect(describeEvent(attacked())).toBe('[전투] 당신 → 생쥐 · 피해 5')
+  })
+
+  it('치명타면 피해 뒤에 "치명"을 붙인다', () => {
+    expect(describeEvent(attacked({ critical: true, attacks: [strike({ critical: true })] }))).toBe(
+      '[전투] 당신 → 생쥐 · 피해 5 치명',
+    )
+  })
+
+  it('전부 빗맞으면 "빗나감"으로 쓴다', () => {
+    expect(
+      describeEvent(
+        attacked({ hit: false, damage: 0, attacks: [strike({ hit: false, damage: 0 })] }),
+      ),
+    ).toBe('[전투] 당신 → 생쥐 · 빗나감')
+  })
+
+  it('타격 중 하나라도 무기를 떨구면 "무기 떨굼"을 붙인다', () => {
+    expect(describeEvent(attacked({ attacks: [strike(), strike({ weaponDropped: true })] }))).toBe(
+      '[전투] 당신 → 생쥐 · 피해 5 · 무기 떨굼',
+    )
+  })
+
+  it('top-level fumble이면 "실수"를 붙인다', () => {
+    expect(describeEvent(attacked({ fumble: true }))).toBe('[전투] 당신 → 생쥐 · 피해 5 · 실수')
+  })
+
+  it('대상이 죽으면 "처치"를 붙인다', () => {
+    expect(describeEvent(attacked({ died: true }))).toBe('[전투] 당신 → 생쥐 · 피해 5 · 처치')
+  })
+
+  it('durabilityHit만으로는 아무 세그먼트도 붙이지 않는다', () => {
+    expect(describeEvent(attacked({ attacks: [strike({ durabilityHit: true })] }))).toBe(
+      '[전투] 당신 → 생쥐 · 피해 5',
+    )
+  })
+
+  it('모두 겹치면 결과 → 무기 떨굼 → 실수 → 처치 순서로 잇는다', () => {
+    const event = attacked({
+      damage: 9,
+      critical: true,
+      fumble: true,
+      died: true,
+      attacks: [strike({ damage: 9, critical: true, weaponDropped: true })],
+    })
+
+    expect(describeEvent(event)).toBe('[전투] 당신 → 생쥐 · 피해 9 치명 · 무기 떨굼 · 실수 · 처치')
+  })
+})
 
 describe('describeEvent progress:trained', () => {
   it('한 레벨 오르면 "[연마] 레벨 <level> (+1)"로 요약한다', () => {

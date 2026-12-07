@@ -641,21 +641,3 @@ describe('describeEvent chat:said', () => {
     expect(describeEvent(chatSaid({ speakerCharacterId: 'c1' }), 'c1')).toBe('[말] 가람: 안녕')
   })
 })
-
-describe('describeEvent combat:attacked fallback', () => {
-  it('keeps combat:attacked as raw JSON', () => {
-    const event: ServerEvent = {
-      type: 'combat:attacked',
-      targetInstanceId: 'm1',
-      targetName: '들쥐',
-      hit: true,
-      damage: 3,
-      critical: false,
-      fumble: false,
-      died: false,
-      attacks: [],
-    }
-
-    expect(describeEvent(event)).toBe(JSON.stringify(event))
-  })
-})

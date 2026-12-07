@@ -519,7 +519,7 @@ describe('App', () => {
       for (const button of buttons()) expect(button).toBeDisabled()
     })
 
-    it('renders the action bar between the room panel and the event log', () => {
+    it('renders the action bar between the room panel and the logs', () => {
       renderInRoom()
 
       const room = screen.getByLabelText('방')
@@ -599,7 +599,7 @@ describe('App', () => {
       expect(screen.getByRole('button', { name: '말' })).toBeDisabled()
     })
 
-    it('renders the say input between the action bar and the event log', () => {
+    it('renders the say input between the action bar and the logs', () => {
       renderInRoom()
 
       const bar = screen.getByRole('group', { name: '행동' })
@@ -657,7 +657,7 @@ describe('App', () => {
         clampedToOne: false,
       })
 
-      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+      const log = within(screen.getByRole('log', { name: '전투 로그' }))
       expect(
         log.getByText('당신은 화염 주문을 자신에게 겁니다. 주술이 7만큼의 피해를 주었습니다.'),
       ).toBeInTheDocument()
@@ -681,7 +681,7 @@ describe('App', () => {
         killed: false,
       })
 
-      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+      const log = within(screen.getByRole('log', { name: '전투 로그' }))
       expect(
         log.getByText('당신은 화염 주문을 들쥐에게 걸었습니다. 주문이 12만큼의 피해를 주었습니다.'),
       ).toBeInTheDocument()
