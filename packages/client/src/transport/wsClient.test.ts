@@ -683,6 +683,8 @@ describe('WsClient lastError lifetime', () => {
         mpMax: 10,
         experience: 100,
         level: 2,
+        stats: [10, 11, 12, 13, 14],
+        gold: 50,
       },
     ],
     ['system:hello', SYSTEM_HELLO],

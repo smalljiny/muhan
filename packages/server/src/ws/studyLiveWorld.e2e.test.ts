@@ -344,9 +344,10 @@ function buildHarness(inventory: readonly ObjectInstance[] = defaultInventory())
 }
 
 /**
- * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room→inventory:snapshot까지
- * 왕복시킨다(형제 스위트 `enterWorld` 미러 — 배치가 발생시키는 여분 `world:room`과 진입 인벤 스냅샷
- * `inventory:snapshot{reason:'entry'}` 프레임을 명시 소비하고, 스냅샷은 `inventory`로 돌려준다).
+ * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room→inventory:snapshot
+ * →character:stats까지 왕복시킨다(형제 스위트 `enterWorld` 미러 — 배치가 발생시키는 여분 `world:room`·진입 인벤
+ * 스냅샷 `inventory:snapshot{reason:'entry'}`·진입 스탯 스냅샷 `character:stats` 프레임을 명시 소비하고,
+ * 두 스냅샷은 `inventory`·`stats`로 돌려준다).
  */
 async function enterWorld(
   client: WebSocket,
@@ -356,6 +357,7 @@ async function enterWorld(
   entered: ServerEvent
   room: ServerEvent
   inventory: ServerEvent
+  stats: ServerEvent
 }> {
   const reader = createMessageReader(client)
   await waitForOpen(client)
@@ -367,7 +369,8 @@ async function enterWorld(
   const entered = await reader.next() // session:entered
   const room = await reader.next() // world:room(배치 통지)
   const inventory = await reader.next() // inventory:snapshot{reason:'entry'}(진입 인벤 동기화)
-  return { reader, entered, room, inventory }
+  const stats = await reader.next() // character:stats(진입 스탯 스냅샷)
+  return { reader, entered, room, inventory, stats }
 }
 
 describe('학습 end-to-end (실 소켓 · 기준 템플릿 인덱스)', () => {

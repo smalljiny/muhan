@@ -1,10 +1,12 @@
 // 전송 셸 최상위 — WsClient를 유일하게 인스턴스화하고, 스냅샷을 useSyncExternalStore로 구독해
 // 경량 컴포넌트에 데이터/콜백을 주입한다. socketFactory는 테스트 주입용 seam(미주입 시 실제 WebSocket).
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 
 import { ActionBar } from './components/ActionBar'
 import { CastForm } from './components/CastForm'
 import { CharacterList } from './components/CharacterList'
+import { CombatLog } from './components/CombatLog'
+import { isCombatLogEvent } from './components/combatLogFilter'
 import { CommandInput } from './components/CommandInput'
 import { ConnectionStatus } from './components/ConnectionStatus'
 import { EventLog } from './components/EventLog'
@@ -12,7 +14,14 @@ import { RoomPanel } from './components/RoomPanel'
 import { SayInput } from './components/SayInput'
 import { SessionErrorBanner } from './components/SessionErrorBanner'
 import { SessionPrompt } from './components/SessionPrompt'
-import { WsClient, type CastTarget, type RoomState, type SocketFactory } from './transport/wsClient'
+import { StatsPanel } from './components/StatsPanel'
+import {
+  WsClient,
+  type CastTarget,
+  type LoggedEvent,
+  type RoomState,
+  type SocketFactory,
+} from './transport/wsClient'
 
 // 방이 아직 없을 때(room === null) CastForm에 넘길 빈 목록 — 렌더마다 새 배열을 만들지 않게 모듈 상수로 둔다.
 const NO_CREATURES: RoomState['creatures'] = []
@@ -24,6 +33,19 @@ const NO_OCCUPANTS: RoomState['occupants'] = []
 function gameSocketUrl(): string {
   const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws'
   return `${scheme}://${window.location.host}/game`
+}
+
+interface SplitEvents {
+  readonly combatEvents: readonly LoggedEvent[]
+  readonly otherEvents: readonly LoggedEvent[]
+}
+
+// 수신 순서를 유지한 채 전투 로그 대상과 나머지로 나눈다(원본 배열은 건드리지 않는다).
+function splitCombatEvents(events: readonly LoggedEvent[]): SplitEvents {
+  return {
+    combatEvents: events.filter((logged) => isCombatLogEvent(logged.event)),
+    otherEvents: events.filter((logged) => !isCombatLogEvent(logged.event)),
+  }
 }
 
 export interface AppProps {
@@ -70,6 +92,13 @@ export function App({ socketFactory }: AppProps = {}) {
   )
   const dismissError = useCallback(() => client.dismissError(), [client])
 
+  // 같은 events 버퍼를 전투 로그 대상(isCombatLogEvent)과 나머지로 나눠 두 패널에 중복 없이 넘긴다.
+  // 훅 규칙상 조건 분기·renderPhase 밖 최상위에서 계산하고, 버퍼 참조가 바뀔 때만 다시 나눈다.
+  const { combatEvents, otherEvents } = useMemo(
+    () => splitCombatEvents(snapshot.events),
+    [snapshot.events],
+  )
+
   const { phase, characterList, activePrompt, lastError } = snapshot.session
   // 출구·명령 제출은 ready에서만 연다 — 닫힌 소켓·hello 전 새 소켓 구간의 송신을 UI에서 막는다(스펙 §3.5).
   // 선택·생성 단계(CharacterList·SessionPrompt)에는 적용하지 않는다.
@@ -98,6 +127,9 @@ export function App({ socketFactory }: AppProps = {}) {
         return (
           <>
             {phase === 'resumed' && <p>재접속됨</p>}
+            {/* 스탯 패널은 진입 분기 맨 위 — 방 유무와 무관하게 렌더한다. 첫 character:stats 전(stats === null)에는
+                패널이 대기 문구를 보인다. */}
+            <StatsPanel stats={snapshot.stats} />
             {/* 서버가 해석되지 않은 방에서 이벤트 발생을 생략하므로 room === null 구간이 존재한다(스펙 §3.4).
                 여기가 스냅샷의 두 서브트리(최상위 room + session.characterId)를 조인하는 첫 지점이다.
                 서버는 방 단위 fan-out 캐시를 유지하려고 수신자와 무관한 같은 페이로드를 보내며
@@ -121,7 +153,7 @@ export function App({ socketFactory }: AppProps = {}) {
               onListInventory={listInventory}
               disabled={controlsDisabled}
             />
-            {/* 행동 막대와 말 입력란 사이 — 결과(magic:cast)는 이벤트 로그에, 거부는 오류 배너에 기존 경로로 보인다.
+            {/* 행동 막대와 말 입력란 사이 — 결과(magic:cast)는 전투 로그에, 거부는 오류 배너에 기존 경로로 보인다.
                 방이 없으면 대상은 `자신`뿐이다. 본인 제외는 RoomPanel과 같은 규약으로 CastForm이 맡는다. */}
             <CastForm
               creatures={snapshot.room?.creatures ?? NO_CREATURES}
@@ -130,9 +162,11 @@ export function App({ socketFactory }: AppProps = {}) {
               onCast={cast}
               disabled={controlsDisabled}
             />
-            {/* 주문 폼과 이벤트 로그 사이 — 내 발화도 서버의 chat:said로 돌아와 바로 아래 로그에 보인다. */}
+            {/* 주문 폼과 로그 사이 — 내 발화도 서버의 chat:said로 돌아와 아래 이벤트 로그에 보인다. */}
             <SayInput onSay={say} disabled={controlsDisabled} />
-            <EventLog events={snapshot.events} selfCharacterId={snapshot.session.characterId} />
+            {/* 전투·주문 이벤트는 전투 로그에, 그 밖의 이벤트는 이벤트 로그에 나눠 그린다(중복 없음). */}
+            <CombatLog events={combatEvents} selfCharacterId={snapshot.session.characterId} />
+            <EventLog events={otherEvents} selfCharacterId={snapshot.session.characterId} />
             <CommandInput onSubmitEcho={sendEcho} disabled={controlsDisabled} />
           </>
         )

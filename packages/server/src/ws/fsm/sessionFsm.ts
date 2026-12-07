@@ -468,11 +468,11 @@ function sessionStateError(message: string): ServerEvent {
  * 라이브 배치(Story 4): `live`가 주어지면(호출부에서 hydrate로 로드) `enterWorld` **직후** place한다 —
  * register→place 순서를 이 함수가 담당해, caller가 순서를 어겨 옛 세션 종결(register가 트리거)이 새 배치를
  * 지우는 레이스를 만들 수 없게 한다(D-G 3). place는 멱등이라 resumed·재-배치에서 no-op이다(D-G 1). 진입 뷰
- * (world:room·inventory:snapshot)는 hydrate 결과가 아니라 place가 돌려준 **유효 엔트리**에서 투영한다 — 겹친
- * hydrate에서 place가 no-op이면 레지스트리 엔트리가 진실이다(`emitEntryView`). entered·resumed **양쪽 모두**
- * 진입 뷰를 발생시킨다 — 재연결 클라도 command 상태에 진입해 자기 위치·인벤이 필요하기 때문이다(D-C, 완료
+ * (world:room·inventory:snapshot·character:stats)는 hydrate 결과가 아니라 place가 돌려준 **유효 엔트리**에서
+ * 투영한다 — 겹친 hydrate에서 place가 no-op이면 레지스트리 엔트리가 진실이다(`emitEntryView`). entered·resumed
+ * **양쪽 모두** 진입 뷰를 발생시킨다 — 재연결 클라도 command 상태에 진입해 자기 위치·인벤·스탯이 필요하기 때문이다(D-C, 완료
  * 기준은 진입 시점만 요구하나 resumed도 의도적으로 포함). 소켓 프레임 순서는
- * `session:* → world:room → inventory:snapshot`이다(#222 §3.5).
+ * `session:* → world:room → inventory:snapshot → character:stats`이다(#222 §3.5).
  */
 function enterCommand(
   session: SessionContext,

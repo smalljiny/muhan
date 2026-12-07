@@ -29,6 +29,7 @@ import type { ChannelPort } from '../channelPort.js'
 import type { PermissionPort } from '../permissionPort.js'
 import { createCommandRegistry, dispatch, normalizeHandlerEvents } from '../router.js'
 import { createGetHandler, type GetHandlerDeps } from './get.js'
+import { characterStatsEvent } from '../characterStatsEvent.js'
 import { BAD_PAYLOAD_MESSAGE } from '../serverEvent.js'
 import { distributeCreatureDeath } from '../../combat/deathDistribution.js'
 import { createDamageLedger } from '../../combat/enmity.js'
@@ -45,6 +46,12 @@ import { createDamageLedger } from '../../combat/enmity.js'
 vi.mock('../../economy/moneyService.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../economy/moneyService.js')>()
   return { ...actual, pickupMoney: vi.fn(actual.pickupMoney) }
+})
+
+// 스탯 파생 실패 회귀 테스트용 — 기본은 원 구현에 위임하고, 한 테스트만 mockImplementationOnce로 던지게 한다.
+vi.mock('../characterStatsEvent.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../characterStatsEvent.js')>()
+  return { ...actual, characterStatsEvent: vi.fn(actual.characterStatsEvent) }
 })
 
 beforeEach(() => {
@@ -224,7 +231,7 @@ describe('createGetHandler — 금화 줍기 성공', () => {
     expect(vi.mocked(pickupMoney)).toHaveBeenCalledWith(100, { objnum: 0, type: 10, value: 37 })
   })
 
-  it('반환은 [item:gotGold, world:room] 순서이고 world:room에 주운 금화가 없다', () => {
+  it('반환은 [item:gotGold, character:stats, world:room] 순서이고 스탯은 가산 뒤 금화를, world:room은 주운 금화 없이 싣는다', () => {
     const coin = makeCoin('i-coin')
     const other = { ...makeItem('i-sword', '장검'), type: 1 }
     const room = makeRoom({ items: [coin, other] })
@@ -232,14 +239,25 @@ describe('createGetHandler — 금화 줍기 성공', () => {
 
     const events = run(deps, { type: 'item:get', target: '동전', id: 'g1' })
 
-    expect(events).toHaveLength(2)
-    expect(events[0]).toEqual({ type: 'item:gotGold', name: '37냥', amount: 37, gold: 137 })
-    expect(events[1]).toEqual({
+    expect(events).toHaveLength(3)
+    expect(events.map((e) => e.type)).toEqual(['item:gotGold', 'character:stats', 'world:room'])
+    const [gotGold, stats, room2] = events
+    if (
+      gotGold?.type !== 'item:gotGold' ||
+      stats?.type !== 'character:stats' ||
+      room2?.type !== 'world:room'
+    ) {
+      throw new Error('unexpected frames')
+    }
+    expect(gotGold).toEqual({ type: 'item:gotGold', name: '37냥', amount: 37, gold: 137 })
+    // 스탯 스냅샷은 가산 **이후** 문서에서 만든다 — 패널 금화의 단일 출처가 item:gotGold와 일치해야 한다.
+    expect(stats).toEqual(characterStatsEvent({ ...makeChar(), gold: 137 }))
+    expect(stats.gold).toBe(gotGold.gold)
+    expect(room2).toEqual({
       type: 'world:room',
       ...projectRoomView(room, resolveCharacterName),
     })
-    const view = events[1]
-    expect(view?.type === 'world:room' && view.items.map((i) => i.instanceId)).toEqual(['i-sword'])
+    expect(room2.items.map((i) => i.instanceId)).toEqual(['i-sword'])
     for (const event of events) {
       expect(serverEventSchema.safeParse(event).success).toBe(true)
     }
@@ -265,6 +283,8 @@ describe('createGetHandler — 금화 줍기 성공', () => {
     expect(roomCall?.[2]?.has(ACTOR_ID)).toBe(true)
     for (const call of sendToRoom.mock.calls) {
       expect(serverEventSchema.safeParse(call[1]).success).toBe(true)
+      // 스탯 스냅샷은 본인 전용이다 — 관찰자 브로드캐스트로 새지 않는다.
+      expect(call[1]).not.toMatchObject({ type: 'character:stats' })
     }
   })
 
@@ -277,7 +297,7 @@ describe('createGetHandler — 금화 줍기 성공', () => {
     expect(sendToRoom).toHaveBeenCalledTimes(1)
     expect(sendToRoom.mock.calls[0]?.[1]).toMatchObject({ type: 'world:room' })
     expect(sendToRoom.mock.calls[0]?.[2]?.has(ACTOR_ID)).toBe(true)
-    expect(events.map((e) => e.type)).toEqual(['item:gotGold', 'world:room'])
+    expect(events.map((e) => e.type)).toEqual(['item:gotGold', 'character:stats', 'world:room'])
   })
 
   it('관찰자 통지가 던져도 world:room 관찰자 전송과 본인 반환은 진행되고 오류를 로그한다', () => {
@@ -292,7 +312,7 @@ describe('createGetHandler — 금화 줍기 성공', () => {
     expect(sendToRoom).toHaveBeenCalledTimes(2)
     expect(sendToRoom.mock.calls[1]?.[1]).toMatchObject({ type: 'world:room' })
     expect(logger.error).toHaveBeenCalledTimes(1)
-    expect(events.map((e) => e.type)).toEqual(['item:gotGold', 'world:room'])
+    expect(events.map((e) => e.type)).toEqual(['item:gotGold', 'character:stats', 'world:room'])
   })
 
   it('라이브 엔트리 교체가 inventory를 같은 원소·순서로 보존한다(MONEY는 인벤에 들어가지 않음)', () => {
@@ -460,6 +480,30 @@ describe('createGetHandler — 소유 문서 변환 실패', () => {
   })
 })
 
+describe('createGetHandler — 금화 줍기 스탯 파생 실패', () => {
+  it('characterStatsEvent가 던지면 예외를 전파하고 방·라이브 레지스트리·마킹·관찰자 전송을 건드리지 않는다', () => {
+    vi.mocked(characterStatsEvent).mockImplementationOnce(() => {
+      throw new Error('파생 실패')
+    })
+    const coin = makeCoin('i-coin')
+    const room = makeRoom({ items: [coin] })
+    const character = makeChar()
+    const { deps, registry, registerSpy, markCharacterDirty, sendToRoom } = makeDeps({
+      character,
+      room,
+    })
+    registerSpy.mockClear()
+
+    expect(() => run(deps, { type: 'item:get', target: '동전' })).toThrow('파생 실패')
+
+    expect(room.items).toEqual([coin])
+    expect(registerSpy).not.toHaveBeenCalled()
+    expect(registry.get(ACTOR_ID)?.character).toBe(character)
+    expect(markCharacterDirty).not.toHaveBeenCalled()
+    expect(sendToRoom).not.toHaveBeenCalled()
+  })
+})
+
 // ── 거부 경로 ────────────────────────────────────────────────────────────────
 
 type RejectCase = {
@@ -619,7 +663,8 @@ describe('createGetHandler — instanceId 지목', () => {
     const events = run(deps, { type: 'item:get', instanceId: 'i-coin-2', id: 'g1' })
 
     expect(events[0]).toEqual({ type: 'item:gotGold', name: '37냥', amount: 50, gold: 150 })
-    expect(events[1]?.type).toBe('world:room')
+    expect(events[1]).toMatchObject({ type: 'character:stats', gold: 150 })
+    expect(events[2]?.type).toBe('world:room')
     expect(room.items).toEqual([first])
     expect(room.items[0]).toBe(first)
     expect(registry.get(ACTOR_ID)?.character.gold).toBe(150)
@@ -713,7 +758,11 @@ describe('item:get 라우팅', () => {
     const result = dispatch(registry, { type: 'item:get', target: '동전' }, actor, testPermission)
 
     expect(result.outcome).toBe('handled')
-    expect(result.events.map((e) => e.type)).toEqual(['item:gotGold', 'world:room'])
+    expect(result.events.map((e) => e.type)).toEqual([
+      'item:gotGold',
+      'character:stats',
+      'world:room',
+    ])
   })
 
   it('get deps 없이 만든 레지스트리에서는 item:get이 unknown_type', () => {

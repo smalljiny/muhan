@@ -1,5 +1,6 @@
 import type { ServerEvent, ServerEventPayload } from 'shared'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
+import { characterStatsEvent } from '../characterStatsEvent.js'
 import { toInventoryItemViews } from '../inventoryView.js'
 
 /**
@@ -26,12 +27,15 @@ export interface SessionLiveWorld {
 }
 
 /**
- * 진입 뷰 발생 — session:* 다음에 `world:room` → `inventory:snapshot{reason:'entry'}` 순으로 보낸다.
+ * 진입 뷰 발생 — session:* 다음에 `world:room` → `inventory:snapshot{reason:'entry'}` → `character:stats`
+ * 순으로 보낸다.
  *
  * `placed`는 `place`가 돌려준 유효 엔트리여야 한다(hydrate 결과 아님). 겹친 hydrate에서 place가 no-op이면
- * 레지스트리 엔트리(그사이 줍기 등으로 갱신됐을 수 있음)가 진실이라, 위치·인벤 모두 그쪽에서 투영한다.
+ * 레지스트리 엔트리(그사이 줍기 등으로 갱신됐을 수 있음)가 진실이라, 위치·인벤·스탯 모두 그쪽에서 투영한다.
  * world:room은 place 실행 여부와 독립적으로 `placed.character.currentRoom`으로 조회하며 미해석 방이면 생략한다.
  * 인벤 스냅샷(#222 §3.5)은 실명(PBLIND)과 무관하게 보낸다 — 상태 동기화이고 로그 줄을 쓰지 않는다(D12).
+ * 스탯 스냅샷도 같은 이유로 무조건 보낸다 — 클라 패널이 첫 전투·훈련 전에도 체력·금화를 알아야 하며,
+ * 그 값의 단일 출처가 `character:stats`다. 진입 뷰의 마지막 프레임이다.
  */
 export function emitEntryView(
   liveWorld: SessionLiveWorld,
@@ -48,4 +52,5 @@ export function emitEntryView(
     reason: 'entry',
     items: toInventoryItemViews(placed.inventory),
   })
+  emit(characterStatsEvent(placed.character))
 }

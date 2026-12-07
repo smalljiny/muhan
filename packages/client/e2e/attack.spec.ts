@@ -1,9 +1,10 @@
-import { expect, test, type Locator } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
 import { COMPOSE_TIMEOUT_MS, READY_TIMEOUT_MS, resetStack } from './stackReset'
 
 // 몬스터 공격 왕복 e2e(G4) — 시작 방(1번)에서 64번 쓰레기장까지 출구 버튼으로 걸어가 `생쥐` 행의 `공격`을 누르고,
-// 클릭 뒤 새로 기록된 combat:attacked의 targetInstanceId가 그 행의 data-instance-id와 같은지 단언한다.
+// 클릭 뒤 전투 로그에 새로 그려진 combat:attacked 행의 data-target-instance-id가 그 행의 data-instance-id와
+// 같은지 단언한다. 진입 직후 스탯 패널에 체력이 보이는지도 함께 확인한다(character:stats 진입 송신).
 //
 // 사전 조건: 호스트에 docker CLI가 있어야 한다. 이 스펙은 compose 스택(server+mongo, mongo 익명 볼륨 포함)을
 // **매 시도 재생성**한다(`stackReset.ts`) — 생쥐는 처치되면 100틱 뒤에야 돌아오고 시드 캐릭터는 마지막 위치에
@@ -39,17 +40,13 @@ test.beforeEach(async ({ page }) => {
   expect(response?.ok()).toBe(true)
 })
 
-/** 이벤트 로그에서 type이 combat:attacked인 행 — 행 첫 span이 이벤트 type이다(EventLog). */
-function attackedRows(eventLog: Locator): Locator {
-  return eventLog
-    .getByRole('listitem')
-    .filter({ has: eventLog.page().locator('span', { hasText: /^combat:attacked$/ }) })
-}
-
 test('몬스터 공격 왕복: 64번 방 생쥐 행의 공격이 그 instanceId로 지목된다', async ({ page }) => {
   const connectionStatus = page.locator('[aria-label="연결 상태"]')
   const roomPanel = page.locator('section[aria-label="방"]')
-  const eventLog = page.getByRole('list', { name: '이벤트 로그' })
+  // 전투 로그에서 combat:attacked 행 — CombatLog는 이 타입 행에만 data-target-instance-id를 단다.
+  const attackedRows = page
+    .getByRole('log', { name: '전투 로그' })
+    .locator('li[data-target-instance-id]')
 
   await test.step('접속 → 캐릭터 선택 → ready', async () => {
     await page.goto('/')
@@ -57,6 +54,13 @@ test('몬스터 공격 왕복: 64번 방 생쥐 행의 공격이 그 instanceId�
     await expect(selectButton).toBeVisible({ timeout: HANDSHAKE_TIMEOUT })
     await selectButton.click()
     await expect(connectionStatus).toHaveText('ready', { timeout: HANDSHAKE_TIMEOUT })
+  })
+
+  await test.step('스탯 영역에 체력이 보인다', async () => {
+    // 진입 뷰가 character:stats를 보내므로 첫 스냅샷을 받으면 대기 문구 대신 체력 행이 그려진다.
+    await expect(page.getByRole('region', { name: '스탯' })).toContainText('체력', {
+      timeout: HANDSHAKE_TIMEOUT,
+    })
   })
 
   await test.step('출발 상태 확인 — 시작 방이 1번이다', async () => {
@@ -89,19 +93,18 @@ test('몬스터 공격 왕복: 64번 방 생쥐 행의 공격이 그 instanceId�
       .filter({ hasText: TARGET_CREATURE_NAME })
       .first()
     const instanceId = await mouseRow.getAttribute('data-instance-id')
-    expect(instanceId, '생쥐 행에 data-instance-id가 없다').toBeTruthy()
+    // getAttribute는 string | null이라 toBeTruthy로는 타입이 좁혀지지 않는다 — 명시적으로 끊어 좁힌다.
+    if (!instanceId) throw new Error('생쥐 행에 data-instance-id가 없다')
 
-    const rows = attackedRows(eventLog)
-    const before = await rows.count()
+    const before = await attackedRows.count()
     // 새 스택에서 출발하므로 클릭 전 공격 기록은 없다 — 이 가정이 깨지면 nth(before) 인덱스도 믿을 수 없다.
     expect(before, '출발 상태 오류: 클릭 전에 combat:attacked가 있다').toBe(0)
     await mouseRow.getByRole('button', { name: '공격' }).click()
 
     // 클릭이 만든 첫 combat:attacked는 클릭 전 마지막 행 다음(nth(before))이다. 이후 행이 더 붙어도 무관하다.
-    // 이 단언은 describeEvent가 combat:attacked를 원시 JSON으로 표시하는 현재 동작에 기대 targetInstanceId를
-    // 행 텍스트에서 읽는다. #61(전투 로그 한 줄 요약)이 표시를 바꾸면 이 단언도 함께 바꿔야 한다 — 그때 EventLog
-    // 행에 검증용 data-* 속성(예: 대상 instanceId)을 두고 그 속성으로 단언하도록 옮긴다.
-    await expect.poll(() => rows.count(), { timeout: STEP_TIMEOUT }).toBeGreaterThan(before)
-    await expect(rows.nth(before)).toContainText(`"targetInstanceId":"${instanceId ?? ''}"`)
+    // 요약 문장(`[전투] 당신 → 생쥐 · …`)에는 instanceId가 없어, 전투 로그 행의 data-target-instance-id로
+    // 대상을 단언한다 — 같은 이름 몬스터가 여럿이어도 클릭한 행이 지목됐는지 가린다.
+    await expect.poll(() => attackedRows.count(), { timeout: STEP_TIMEOUT }).toBeGreaterThan(before)
+    await expect(attackedRows.nth(before)).toHaveAttribute('data-target-instance-id', instanceId)
   })
 })

@@ -5,59 +5,21 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Mock } from 'vitest'
 
 import { App } from './App'
+import {
+  driveToEntered,
+  driveToResumed,
+  driveToSelecting,
+  emit,
+  makeFakeSocket,
+} from './test/appHarness.testutil'
 import { makeEmptyRoom, makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import type { SocketLike } from './transport/wsClient'
-
-function makeFakeSocket(): SocketLike {
-  return {
-    readyState: 1,
-    send: vi.fn(),
-    close: vi.fn(),
-    onopen: null,
-    onclose: null,
-    onmessage: null,
-    onerror: null,
-  }
-}
-
-// 단일 ServerEvent를 소켓 onmessage로 발생시킨다. WsClient는 수신 프레임을 문자열로 기대한다.
-function emit(socket: SocketLike, event: unknown): void {
-  act(() => socket.onmessage?.(new MessageEvent('message', { data: JSON.stringify(event) })))
-}
-
-const CHARACTER = { characterId: 'c1', name: '용사', class: 1, race: 1, level: 5 }
 
 // send.mock.calls에서 주어진 type의 프레임을 찾아 반환한다. 못 찾으면 즉시 실패시킨다.
 function sentFrame(send: Mock<(data: string) => void>, type: string): string {
   const frame = send.mock.calls.map((call) => call[0]).find((f) => f.includes(`"type":"${type}"`))
   expect(frame).toBeDefined()
   return frame as string
-}
-
-// 소켓을 open→hello→characterList→prompt(selectCharacter)까지 몰아 phase='selecting'에 도달시킨다.
-function driveToSelecting(socket: SocketLike): void {
-  act(() => socket.onopen?.(new Event('open')))
-  emit(socket, { type: 'system:hello', protocolVersion: PROTOCOL_VERSION })
-  emit(socket, { type: 'session:characterList', characters: [CHARACTER] })
-  emit(socket, {
-    type: 'session:prompt',
-    promptId: 'session:select-character',
-    kind: 'selectCharacter',
-    options: [{ value: 'create', label: '새 캐릭터 생성' }],
-  })
-}
-
-// selecting을 지나 session:entered까지 몰아 phase='entered'(기존 셸)에 도달시킨다.
-function driveToEntered(socket: SocketLike): void {
-  driveToSelecting(socket)
-  emit(socket, { type: 'session:entered', characterId: 'c1' })
-}
-
-// open→hello→session:resumed까지 몰아 phase='entered'(재접속 경로)에 도달시킨다.
-function driveToResumed(socket: SocketLike): void {
-  act(() => socket.onopen?.(new Event('open')))
-  emit(socket, { type: 'system:hello', protocolVersion: PROTOCOL_VERSION })
-  emit(socket, { type: 'session:resumed', characterId: 'c1' })
 }
 
 // open→hello→prompt(createField)까지 몰아 phase='creating'(텍스트 입력)에 도달시킨다.
@@ -508,9 +470,9 @@ describe('App', () => {
 
       emit(socket, TRAINED)
 
-      // progress:trained는 describeEvent에 전용 문구가 없어 기본 표시(원시 JSON)를 따른다.
+      // progress:trained는 describeEvent가 `[수련] 레벨 <level> (+<levelsGained>)` 한 줄로 요약한다(승급 시 ` · 무적|초인`).
       const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
-      expect(log.getByText(JSON.stringify(TRAINED))).toBeInTheDocument()
+      expect(log.getByText('[수련] 레벨 6 (+1)')).toBeInTheDocument()
     })
 
     it('shows the error banner when the server rejects 수련 with rule_rejected', async () => {
@@ -557,7 +519,7 @@ describe('App', () => {
       for (const button of buttons()) expect(button).toBeDisabled()
     })
 
-    it('renders the action bar between the room panel and the event log', () => {
+    it('renders the action bar between the room panel and the logs', () => {
       renderInRoom()
 
       const room = screen.getByLabelText('방')
@@ -637,7 +599,7 @@ describe('App', () => {
       expect(screen.getByRole('button', { name: '말' })).toBeDisabled()
     })
 
-    it('renders the say input between the action bar and the event log', () => {
+    it('renders the say input between the action bar and the logs', () => {
       renderInRoom()
 
       const bar = screen.getByRole('group', { name: '행동' })
@@ -695,7 +657,7 @@ describe('App', () => {
         clampedToOne: false,
       })
 
-      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+      const log = within(screen.getByRole('log', { name: '전투 로그' }))
       expect(
         log.getByText('당신은 화염 주문을 자신에게 겁니다. 주술이 7만큼의 피해를 주었습니다.'),
       ).toBeInTheDocument()
@@ -719,7 +681,7 @@ describe('App', () => {
         killed: false,
       })
 
-      const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+      const log = within(screen.getByRole('log', { name: '전투 로그' }))
       expect(
         log.getByText('당신은 화염 주문을 들쥐에게 걸었습니다. 주문이 12만큼의 피해를 주었습니다.'),
       ).toBeInTheDocument()

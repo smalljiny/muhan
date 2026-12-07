@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest'
+import { serverEventSchema, type ServerEvent } from 'shared/protocol'
+
+import { makeRoom, roomEvent } from '../test/roomFixtures.testutil'
+import { makeStats, statsEvent } from '../test/statsFixtures.testutil'
+import { isCombatLogEvent } from './combatLogFilter'
+
+type EventType = ServerEvent['type']
+
+// 기대표 — Record<ServerEvent['type'], boolean>이라 shared 프로토콜에 이벤트 타입이 추가되면 분류하지 않은
+// 키가 컴파일 오류로 드러난다. 전투 로그 대상은 전투·주문 7타입뿐이다(스펙 G5).
+const EXPECTED: Readonly<Record<EventType, boolean>> = {
+  'combat:attacked': true,
+  'combat:round': true,
+  'combat:observed': true,
+  'combat:aggro': true,
+  'magic:cast': true,
+  'magic:received': true,
+  'magic:observed': true,
+  'system:hello': false,
+  'system:reload': false,
+  'debug:echo:result': false,
+  error: false,
+  'session:prompt': false,
+  'session:characterList': false,
+  'session:entered': false,
+  'session:resumed': false,
+  'world:room': false,
+  'world:presence': false,
+  'chat:said': false,
+  'progress:trained': false,
+  'progress:studied': false,
+  'item:gotGold': false,
+  'item:observed': false,
+  'item:got': false,
+  'inventory:snapshot': false,
+  'inventory:added': false,
+  'character:stats': false,
+}
+
+// 타입별 와이어 이벤트 표본 — 매핑 타입이라 모든 타입을 빠짐없이, 해당 타입의 정확한 형태로 채워야 한다.
+const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> } = {
+  'combat:attacked': {
+    type: 'combat:attacked',
+    targetInstanceId: 'm1',
+    targetName: '들쥐',
+    hit: true,
+    damage: 5,
+    critical: false,
+    fumble: false,
+    died: false,
+    attacks: [],
+  },
+  'combat:round': {
+    type: 'combat:round',
+    creatureInstanceId: 'm1',
+    creatureName: '고블린',
+    received: null,
+    counter: null,
+    monsterDied: false,
+    youDied: false,
+  },
+  'combat:observed': {
+    type: 'combat:observed',
+    attacker: { characterId: 'c2', name: '개발전사' },
+    targetInstanceId: 'm1',
+    targetName: '들쥐',
+    hit: false,
+    damage: 0,
+    critical: false,
+    died: false,
+    attacks: [],
+  },
+  'combat:aggro': {
+    type: 'combat:aggro',
+    creature: { instanceId: 'm1', name: '들쥐' },
+    target: { characterId: 'c1', name: '개발전사' },
+  },
+  'magic:cast': { type: 'magic:cast', outcome: 'failed', spellName: '화염' },
+  'magic:received': {
+    type: 'magic:received',
+    actor: { characterId: 'c2', name: '무한도사' },
+    spellName: '회복',
+    effect: { kind: 'fullHeal' },
+  },
+  'magic:observed': {
+    type: 'magic:observed',
+    actor: { characterId: 'c2', name: '무한도사' },
+    spellName: '화염',
+    target: { kind: 'self' },
+  },
+  'system:hello': { type: 'system:hello', protocolVersion: 17 },
+  'system:reload': { type: 'system:reload', reason: '월드 리로드' },
+  'debug:echo:result': { type: 'debug:echo:result', text: 'pong' },
+  error: { type: 'error', code: 'rule_rejected', message: '거부' },
+  'session:prompt': { type: 'session:prompt', promptId: 'create:class', kind: 'createField' },
+  'session:characterList': { type: 'session:characterList', characters: [] },
+  'session:entered': { type: 'session:entered', characterId: 'c1' },
+  'session:resumed': { type: 'session:resumed', characterId: 'c1' },
+  'world:room': roomEvent(makeRoom()),
+  'world:presence': {
+    type: 'world:presence',
+    roomId: makeRoom().roomId,
+    subject: { kind: 'player', characterId: 'c2', name: '개발전사' },
+    change: { change: 'moved-in', announce: true },
+  },
+  'chat:said': {
+    type: 'chat:said',
+    channel: 'say',
+    speakerCharacterId: 'c2',
+    speakerName: '가람',
+    text: '안녕',
+  },
+  'progress:trained': {
+    type: 'progress:trained',
+    level: 2,
+    levelsGained: 1,
+    experience: 100,
+    gold: 50,
+    hpCurrent: 30,
+    mpCurrent: 10,
+    stats: [10, 11, 12, 13, 14],
+    prestige: 'none',
+  },
+  'progress:studied': {
+    type: 'progress:studied',
+    spellNo: 3,
+    spellName: '화염',
+    spells: Array.from({ length: 16 }, () => 0),
+    consumedObjectId: 'o1',
+  },
+  'item:gotGold': { type: 'item:gotGold', name: '37냥', amount: 37, gold: 537 },
+  'item:observed': {
+    type: 'item:observed',
+    actor: { characterId: 'c2', name: '무한도사' },
+    itemName: '37냥',
+  },
+  'item:got': { type: 'item:got', itemName: '단검' },
+  'inventory:snapshot': { type: 'inventory:snapshot', reason: 'list', items: [] },
+  'inventory:added': {
+    type: 'inventory:added',
+    item: { id: 'o1', name: '단검', equipped: false, slot: null },
+  },
+  'character:stats': statsEvent(makeStats()),
+}
+
+const ALL_TYPES = Object.keys(EXPECTED) as EventType[]
+
+describe('isCombatLogEvent', () => {
+  it('uses a wire-valid fixture for every event type', () => {
+    for (const type of ALL_TYPES) {
+      expect(serverEventSchema.safeParse(FIXTURES[type]).success, type).toBe(true)
+    }
+  })
+
+  it.each(ALL_TYPES.filter((type) => EXPECTED[type]))('returns true for %s', (type) => {
+    expect(isCombatLogEvent(FIXTURES[type])).toBe(true)
+  })
+
+  it.each(ALL_TYPES.filter((type) => !EXPECTED[type]))('returns false for %s', (type) => {
+    expect(isCombatLogEvent(FIXTURES[type])).toBe(false)
+  })
+})

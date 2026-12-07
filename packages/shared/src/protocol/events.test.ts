@@ -791,9 +791,11 @@ describe('serverEventSchema (server→client 봉투)', () => {
       mpMax: 10,
       experience: 250,
       level: 3,
+      stats: [10, 11, 12, 13, 14],
+      gold: 537,
     }
 
-    it('6필드가 채워지면 통과한다', () => {
+    it('모든 필드가 채워지면 통과한다', () => {
       const parsed = serverEventSchema.safeParse(validStats)
       expect(parsed.success).toBe(true)
       if (parsed.success && parsed.data.type === 'character:stats') {
@@ -803,10 +805,12 @@ describe('serverEventSchema (server→client 봉투)', () => {
         expect(parsed.data.mpMax).toBe(10)
         expect(parsed.data.experience).toBe(250)
         expect(parsed.data.level).toBe(3)
+        expect(parsed.data.stats).toEqual([10, 11, 12, 13, 14])
+        expect(parsed.data.gold).toBe(537)
       }
     })
 
-    it('경계값은 통과한다 (자원 0, level 1)', () => {
+    it('경계값은 통과한다 (자원 0, level 1, gold 0)', () => {
       const boundary = {
         ...validStats,
         hpCurrent: 0,
@@ -815,6 +819,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
         mpMax: 0,
         experience: 0,
         level: 1,
+        gold: 0,
       }
       expect(serverEventSchema.safeParse(boundary).success).toBe(true)
     })
@@ -828,6 +833,11 @@ describe('serverEventSchema (server→client 봉투)', () => {
       ['mpCurrent -1', { mpCurrent: -1 }],
       ['mpMax -1', { mpMax: -1 }],
       ['level 비정수', { level: 1.5 }],
+      ['gold -1', { gold: -1 }],
+      ['gold 비정수', { gold: 1.5 }],
+      ['stats 4원소', { stats: [1, 2, 3, 4] }],
+      ['stats 6원소', { stats: [1, 2, 3, 4, 5, 6] }],
+      ['stats 원소 비정수', { stats: [1, 2, 3, 4, 1.5] }],
       // 상태 이벤트라 상관 키를 싣지 않는다(progress:trained 선례) — strict가 막는다.
       ['correlationId 동승', { correlationId: 'c1' }],
       ['알 수 없는 키', { extra: true }],
@@ -838,6 +848,10 @@ describe('serverEventSchema (server→client 봉투)', () => {
     it('필수 필드가 빠지면 거부한다', () => {
       const { mpMax: _mpMax, ...withoutMpMax } = validStats
       expect(serverEventSchema.safeParse(withoutMpMax).success).toBe(false)
+      const { gold: _gold, ...withoutGold } = validStats
+      expect(serverEventSchema.safeParse(withoutGold).success).toBe(false)
+      const { stats: _stats, ...withoutStats } = validStats
+      expect(serverEventSchema.safeParse(withoutStats).success).toBe(false)
     })
 
     /**
@@ -846,10 +860,12 @@ describe('serverEventSchema (server→client 봉투)', () => {
      * 리터럴 0과 대조하는 테스트는 그 약속을 지키지 못한다. 같은 입력을 양쪽에 통과시켜
      * accept/reject가 일치하는지 본다.
      *
+     * `gold`도 같은 약속(`characterSchema.gold` 미러)을 하므로 대상에 포함한다.
+     *
      * `hpMax`·`mpMax`는 대상이 아니다 — `characterSchema`에 대응 필드가 없고(compute-on-read),
      * 미러할 출처가 없어 자원 하한 0만 두기 때문이다.
      */
-    it.each(['hpCurrent', 'mpCurrent', 'experience', 'level'] as const)(
+    it.each(['hpCurrent', 'mpCurrent', 'experience', 'level', 'gold'] as const)(
       '%s 하한이 characterSchema와 일치한다 (드리프트 차단)',
       (field) => {
         const persisted = characterSchema.shape[field]
@@ -859,6 +875,24 @@ describe('serverEventSchema (server→client 봉투)', () => {
         }
       },
     )
+
+    /** 능력치 튜플 형태 드리프트 차단 — spells 테스트와 같은 관용구로 `characterSchema.stats`와 대조한다. */
+    it('stats 형태가 characterSchema.stats와 일치한다 (드리프트 차단)', () => {
+      const statsField = characterSchema.shape.stats
+      const cases: readonly number[][] = [
+        [1, 2, 3, 4],
+        [1, 2, 3, 4, 5],
+        [1, 2, 3, 4, 5, 6],
+        [1, 2, 3, 4, 1.5],
+        [0, 0, 0, 0, 0],
+        [-1, 1, 2, 3, 4],
+      ]
+
+      for (const stats of cases) {
+        const wireAccepts = serverEventSchema.safeParse({ ...validStats, stats }).success
+        expect(wireAccepts).toBe(statsField.safeParse(stats).success)
+      }
+    })
   })
 
   it('command 전용 type(debug:echo)을 거부한다', () => {

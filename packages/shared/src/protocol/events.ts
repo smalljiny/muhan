@@ -97,6 +97,13 @@ const strikeResultShape = {
 }
 
 /**
+ * 능력치 5-튜플(strength·dexterity·constitution·intelligence·piety)의 와이어 형태 — progress:trained와
+ * character:stats가 이 상수 하나를 참조한다. `characterSchema.stats`와 같은 형태를 따로 선언하고
+ * (SPELL_MASK_BYTES와 같은 이유), 형태 일치는 교차 테스트(events.test.ts)가 강제한다.
+ */
+const wireStatsSchema = z.tuple([z.int(), z.int(), z.int(), z.int(), z.int()])
+
+/**
  * 단일 타격 서술자의 와이어 형태 — combat:attacked와 combat:observed의 `attacks` 원소가 이 상수 하나를
  * 직접 참조한다(두 variant 사이의 드리프트 방지). 필드 의미와 서버 AttackDescriptor와의 대응(D11 —
  * specialAttack 제외 6필드)은 combat:attacked variant 주석을 따른다.
@@ -271,7 +278,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     gold: z.int().min(0),
     hpCurrent: z.int().min(0),
     mpCurrent: z.int().min(0),
-    stats: z.tuple([z.int(), z.int(), z.int(), z.int(), z.int()]),
+    stats: wireStatsSchema,
     prestige: z.enum(['invincible', 'caretaker', 'none']),
   }),
   // 학습 성공 통지 — study()가 확정한 주문 습득 결과를 본인에게 1회 발생시킨다. progress:trained 선례대로
@@ -541,6 +548,10 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   // 매번 파생하는 값이라(compute-on-read), 미러할 대응 필드가 없어 자원 하한 0만 둔다. 그래서 hpMax 0이
   // 형식상 통과한다 — 살아 있는 캐릭터에서는 나타나지 않는 값이고, 값 범위 해석은 성장 규칙이 담당한다.
   // hpCurrent ≤ hpMax 같은 교차 필드 불변식도 두지 않는다(progress:trained와 같은 결).
+  //
+  // 능력치(stats 5-튜플)·금화(gold)는 characterSchema.stats·gold를 그대로 미러한다(v17). 클라 스탯 패널이
+  // 이 이벤트 하나만 보고 수렴하도록 출처를 모은 것이다 — progress:trained·item:gotGold에서 따로 조립하면
+  // 출처가 여럿으로 갈리고 진입 직후 값이 없다.
   z.strictObject({
     type: z.literal('character:stats'),
     hpCurrent: z.int().min(0),
@@ -549,6 +560,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     mpMax: z.int().min(0),
     experience: z.int().min(0),
     level: z.int().min(1),
+    stats: wireStatsSchema,
+    gold: z.int().min(0),
   }),
 ])
 

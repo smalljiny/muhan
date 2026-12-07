@@ -13,6 +13,7 @@ import {
 import { createLiveCharacterEntry } from '../../world/liveCharacterEntry.js'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 import { noopBroadcastJoin, noopBroadcastLeave } from '../../world/presence.js'
+import { characterStatsEvent } from '../characterStatsEvent.js'
 import {
   ConnectionState,
   SELECT_CHARACTER_PROMPT_ID,
@@ -1435,7 +1436,7 @@ function makeRoomView(
 }
 
 describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', () => {
-  it('배치(entry): enterWorld→place→session:entered→world:room→inventory:snapshot 순서로 발생시키고 place는 1회, world:room은 exit 이름을 싣는다', async () => {
+  it('배치(entry): enterWorld→place→session:entered→world:room→inventory:snapshot→character:stats 순서로 발생시키고 place는 1회, world:room은 exit 이름을 싣는다', async () => {
     const R = 501
     const live: LiveCharacter = {
       character: makeLiveCharacter(SEED_CHARACTER_ID, R),
@@ -1478,13 +1479,15 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
     expect(next).toBe(ConnectionState.command)
     expect(hydrate).toHaveBeenCalledWith(SEED_CHARACTER_ID)
     expect(place).toHaveBeenCalledTimes(1)
-    // 순서 불변식: register(enterWorld) → place → session:entered → world:room → inventory:snapshot.
+    // 순서 불변식: register(enterWorld) → place → session:entered → world:room → inventory:snapshot
+    // → character:stats(진입 뷰의 마지막 프레임).
     expect(order).toEqual([
       'enterWorld',
       'place',
       'emit:session:entered',
       'emit:world:room',
       'emit:inventory:snapshot',
+      'emit:character:stats',
     ])
     // 진입 스냅샷은 정확히 1회, 착용품 포함 라이브 인벤 전체를 순서대로 싣는다(#222 §3.5).
     expect(events.filter((e) => e.type === 'inventory:snapshot')).toEqual([
@@ -1635,7 +1638,9 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
     // currentRoom은 라이브 값으로 보존된다(디스크 문서로 덮어쓰지 않음).
     expect(registry.get(SEED_CHARACTER_ID)?.character.currentRoom).toBe(R)
     // resumed + world:room이 여전히 발생한다(재연결 클라도 위치가 필요 — D-C). 그 뒤 기존 라이브 엔트리의
-    // 인벤으로 진입 스냅샷이 정확히 1회 나간다(#222 §3.5).
+    // 인벤으로 진입 스냅샷이 정확히 1회 나가고(#222 §3.5), 같은 엔트리의 문서로 스탯 스냅샷이 마지막에 나간다.
+    const resumedEntry = registry.get(SEED_CHARACTER_ID)
+    if (resumedEntry === undefined) throw new Error('registry entry missing')
     expect(events).toEqual([
       { type: 'session:resumed', characterId: SEED_CHARACTER_ID },
       { type: 'world:room', ...makeRoomView(R, ['동', '서']) },
@@ -1644,6 +1649,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
         reason: 'entry',
         items: [{ id: 'obj-r', name: '방패', equipped: true, slot: 5 }],
       },
+      characterStatsEvent(resumedEntry.character),
     ])
   })
 
@@ -1736,11 +1742,15 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       characterId: SEED_CHARACTER_ID,
     })
 
-    expect(events.at(-1)).toEqual({
-      type: 'inventory:snapshot',
-      reason: 'entry',
-      items: [{ id: 'obj-b', name: '횃불', equipped: false, slot: null }],
-    })
+    expect(events.filter((e) => e.type === 'inventory:snapshot')).toEqual([
+      {
+        type: 'inventory:snapshot',
+        reason: 'entry',
+        items: [{ id: 'obj-b', name: '횃불', equipped: false, slot: null }],
+      },
+    ])
+    // 스탯 스냅샷도 실명과 무관하게 진입 뷰의 마지막 프레임으로 나간다.
+    expect(events.at(-1)).toEqual(characterStatsEvent(live.character))
   })
 
   it('close-race: hydrate await 뒤 isClosed면 enterWorld·place 없이 bail한다(hydrate는 부수효과 없음)', async () => {
@@ -1814,6 +1824,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       { type: 'session:entered', characterId: 'char-1' },
       { type: 'world:room', ...makeRoomView(R, ['북']) },
       { type: 'inventory:snapshot', reason: 'entry', items: [] },
+      characterStatsEvent(created.character),
     ])
   })
 

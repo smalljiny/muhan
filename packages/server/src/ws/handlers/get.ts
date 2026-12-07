@@ -16,6 +16,7 @@ import { toOwnedObject } from '../../items/toOwnedObject.js'
 import { insertById } from '../../items/inventoryOrder.js'
 import type { MarkObjectDirty } from '../../save/markObjectDirty.js'
 import { toInventoryItemView } from '../inventoryView.js'
+import { characterStatsEvent } from '../characterStatsEvent.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
 import { isolateCall, safeLogError } from '../isolate.js'
 import type { SendToRoom } from '../roomBroadcast.js'
@@ -117,6 +118,8 @@ type HandlerResult = ServerEvent | readonly ServerEvent[]
  * 금화 성공 처리(#196 그대로) — 가산(D14) → 방 바닥에서 그 인스턴스 제거 → 라이브 교체 → 영속 마킹 →
  * 관찰자 전송 → 본인 반환. 가산을 먼저 해 만약 던지더라도 방 아이템이 사라지지 않게 한다(D12 게이트가
  * 이미 범위를 보장한다). `register`는 던지지 않는 Map 대입이라 제거 뒤에 두어도 아이템만 사라지는 경로가 없다.
+ * 본인 반환의 `character:stats`는 가산 **이후** 문서에서 만든다 — 패널 금화의 단일 출처라 `item:gotGold.gold`와
+ * 같은 값이어야 한다.
  */
 function pickUpMoney(
   deps: GetHandlerDeps,
@@ -130,14 +133,17 @@ function pickUpMoney(
     type: MONEY,
     value: item.value,
   })
-  room.items.splice(index, 1)
   const character: Character = { ...live.character, gold: goldAfter }
+  // 상태를 바꾸기 전에 응답 스탯을 만든다 — 파생(resolveHpMax 등)이 던져도 방·레지스트리가 바뀌지 않게 한다.
+  const statsEvent = characterStatsEvent(character)
+  room.items.splice(index, 1)
   deps.liveRegistry.register({ ...live, character })
   deps.markCharacterDirty(character._id, character)
 
   sendToObservers(deps, room, character._id, item)
   return [
     { type: 'item:gotGold', name: item.name, amount: item.value, gold: goldAfter },
+    statsEvent,
     { type: 'world:room', ...projectRoomView(room, deps.resolveCharacterName) },
   ]
 }
@@ -224,7 +230,7 @@ function pickUpObject(
  * 라이브 가변 carve-out이다. 캐릭터 문서·인벤 배열은 불변 갱신으로 새로 만든다.
  *
  * ## 전송 순서 (spec §3.5 소켓별 순서 계약)
- * - 본인: 핸들러 **반환**으로 금화 `[item:gotGold, world:room]`, 일반 아이템
+ * - 본인: 핸들러 **반환**으로 금화 `[item:gotGold, character:stats, world:room]`, 일반 아이템
  *   `[item:got, inventory:added, world:room]`(요청 소켓으로 나간다).
  * - 관찰자: `sendToRoom`(본인 제외)으로 `item:observed` → `world:room`.
  * 순서는 소켓마다 보장하며, 본인과 관찰자 사이의 상대 순서는 계약하지 않는다(attack 핸들러 선례).

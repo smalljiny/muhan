@@ -344,9 +344,10 @@ function buildHarness(creature: CreatureInstance): AttackHarness {
 }
 
 /**
- * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room→inventory:snapshot까지
- * 왕복시킨다(형제 스위트 `enterWorld` 미러 — 배치가 발생시키는 여분 `world:room`과 진입 인벤 스냅샷
- * `inventory:snapshot{reason:'entry'}` 프레임을 명시 소비하고, 스냅샷은 `inventory`로 돌려준다).
+ * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room→inventory:snapshot
+ * →character:stats까지 왕복시킨다(형제 스위트 `enterWorld` 미러 — 배치가 발생시키는 여분 `world:room`·진입 인벤
+ * 스냅샷 `inventory:snapshot{reason:'entry'}`·진입 스탯 스냅샷 `character:stats` 프레임을 명시 소비하고,
+ * 두 스냅샷은 `inventory`·`stats`로 돌려준다).
  */
 async function enterWorld(
   client: WebSocket,
@@ -356,6 +357,7 @@ async function enterWorld(
   entered: ServerEvent
   room: ServerEvent
   inventory: ServerEvent
+  stats: ServerEvent
 }> {
   const reader = createMessageReader(client)
   await waitForOpen(client)
@@ -367,7 +369,8 @@ async function enterWorld(
   const entered = await reader.next() // session:entered
   const room = await reader.next() // world:room(배치 통지)
   const inventory = await reader.next() // inventory:snapshot{reason:'entry'}(진입 인벤 동기화)
-  return { reader, entered, room, inventory }
+  const stats = await reader.next() // character:stats(진입 스탯 스냅샷)
+  return { reader, entered, room, inventory, stats }
 }
 
 describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
@@ -667,7 +670,7 @@ describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
     expect(after).toMatchObject({ type: 'character:stats', hpCurrent: CHAR_HP })
   })
 
-  it('처치 금화를 item:get으로 주우면 item:gotGold → world:room이 오고, 관찰자는 item:observed → world:room을 받는다', async () => {
+  it('처치 금화를 item:get으로 주우면 item:gotGold → character:stats → world:room이 오고, 관찰자는 item:observed → world:room을 받는다', async () => {
     // plugin.ts의 `get: wiring.getDeps` 한 줄을 실 소켓으로 관통한다 — 줄이 사라지면 item:gotGold 대신
     // error{unknown_type}이 온다(#196 Story 10).
     const { h, url } = await startTracked(goldCarrierCreature())
@@ -700,6 +703,11 @@ describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
       type: 'item:gotGold',
       name: COIN_NAME,
       amount: CREATURE_GOLD,
+      gold: seedCharacter().gold + CREATURE_GOLD,
+    })
+    // 스탯 스냅샷이 가산 뒤 금화를 싣는다 — 패널 금화의 단일 출처.
+    expect(await a.reader.next()).toMatchObject({
+      type: 'character:stats',
       gold: seedCharacter().gold + CREATURE_GOLD,
     })
     const pickerView = await a.reader.next()

@@ -1,4 +1,4 @@
-// 이벤트 로그 한 행의 표시 문자열을 만드는 순수 함수.
+// 이벤트 로그·전투 로그 한 행의 표시 문자열을 만드는 순수 함수.
 // world:room은 방 스냅샷 전체가 실려 직렬화 비용·가독성이 모두 나쁘므로 `<방 이름> (#<roomId>)` 한 줄로
 // 요약하고(직렬화하지 않는다), 그 밖의 타입은 원시 JSON을 그대로 돌려준다.
 //
@@ -16,6 +16,10 @@
 // - 타격(attacks) 중 하나라도 weaponDropped면 `무기 떨굼`. durabilityHit은 파손 신호가 아니라 쓰지 않는다.
 // - died면 `처치`.
 // 이 요약도 방 상태는 고치지 않는다 — 처치된 몬스터는 뒤이어 오는 world:room 스냅샷이 빼낸다(D12).
+//
+// combat:attacked(본인 공격 명령의 결과)는 `[전투] 당신 → <대상>` 뒤에 ` · `로 세그먼트를 이어 한 줄로 쓴다.
+// 세그먼트 순서는 결과 → 무기 떨굼 → 실수 → 처치다. 결과·무기 떨굼·처치 규칙은 combat:observed와 같다.
+// - top-level fumble(본인 공격 실수)이면 `실수`. combat:observed에는 이 필드가 없어 관찰 요약에는 없다.
 //
 // combat:aggro(몬스터의 선공 통지)는 `[전투]` 접두어 없이 한 문장으로 쓴다. 표적이 자신인지는 호출자가 넘긴
 // selfCharacterId(기본 null)와 target.characterId를 비교해 가린다.
@@ -66,7 +70,13 @@
 // 그 밖의 채널(yell·broadcast·emote)은 채널 이름 그대로다(`[yell] 가람: …`). 본인 발화도 같은 형태로 쓴다 —
 // 화자 이름은 서버가 발화 시점에 실어 보내므로 selfCharacterId로 가르지 않는다. 문자열은 React 텍스트 노드로만
 // 렌더되므로 여기서 이스케이프하지 않는다.
-// combat:attacked·progress:trained의 한 줄 요약은 후속 토픽(#61)이 맡는다 — 지금은 기본(원시 JSON) 표시를 따른다.
+//
+// progress:trained(본인 수련 결과)는 `[수련] 레벨 <level>` 뒤에 오른 레벨 수와 승급을 붙여 한 줄로 쓴다.
+// 머리말은 오라클 동사 `수련`(train)이다 — `연마`는 학습(study) 별칭이라 쓰지 않는다(ActionBar D6과 같다).
+// - levelsGained가 0보다 크면 ` (+<levelsGained>)`를 붙인다(무적·초인 승급은 레벨이 오르지 않아 0일 수 있다).
+// - prestige가 invincible이면 ` · 무적`, caretaker면 ` · 초인`, none이면 붙이지 않는다.
+// character:stats(스탯 스냅샷)는 로그 줄을 쓰지 않는다 — null을 돌려준다. 값은 스탯 패널이 보여 준다
+// (inventory:snapshot{entry} 선례).
 import {
   isWellFormedMagicObserved,
   type MagicObservedEvent,
@@ -76,6 +86,7 @@ import {
 } from 'shared/protocol'
 
 type CombatRoundEvent = Extract<ServerEvent, { type: 'combat:round' }>
+type CombatAttackedEvent = Extract<ServerEvent, { type: 'combat:attacked' }>
 type CombatObservedEvent = Extract<ServerEvent, { type: 'combat:observed' }>
 type CombatAggroEvent = Extract<ServerEvent, { type: 'combat:aggro' }>
 type ItemGotGoldEvent = Extract<ServerEvent, { type: 'item:gotGold' }>
@@ -84,6 +95,7 @@ type InventorySnapshotEvent = Extract<ServerEvent, { type: 'inventory:snapshot' 
 type MagicCastEvent = Extract<ServerEvent, { type: 'magic:cast' }>
 type MagicReceivedEvent = Extract<ServerEvent, { type: 'magic:received' }>
 type ChatSaidEvent = Extract<ServerEvent, { type: 'chat:said' }>
+type ProgressTrainedEvent = Extract<ServerEvent, { type: 'progress:trained' }>
 
 /**
  * 이벤트 로그 한 행의 표시 문자열. null이면 로그 줄을 쓰지 않는 이벤트다(진입 소지품 스냅샷 등).
@@ -95,8 +107,17 @@ export function describeEvent(
   if (event.type === 'world:room') {
     return `${event.name} (#${event.roomId})`
   }
+  if (event.type === 'character:stats') {
+    return null
+  }
+  if (event.type === 'progress:trained') {
+    return describeProgressTrained(event)
+  }
   if (event.type === 'combat:round') {
     return describeCombatRound(event)
+  }
+  if (event.type === 'combat:attacked') {
+    return describeCombatAttacked(event)
   }
   if (event.type === 'combat:observed') {
     return describeCombatObserved(event)
@@ -158,19 +179,38 @@ function describeCounter(counter: CombatRoundEvent['counter']): string | null {
   return `반격 ${counter.damage}`
 }
 
-function describeCombatObserved(event: CombatObservedEvent): string {
+function describeCombatAttacked(event: CombatAttackedEvent): string {
   const segments = [
-    `[전투] ${event.attacker.name} → ${event.targetName}`,
-    describeObservedOutcome(event),
-    event.attacks.some((attack) => attack.weaponDropped) ? '무기 떨굼' : null,
+    `[전투] 당신 → ${event.targetName}`,
+    describeAttackOutcome(event),
+    describeWeaponDropped(event.attacks),
+    event.fumble ? '실수' : null,
     event.died ? '처치' : null,
   ]
   return joinSegments(segments)
 }
 
-function describeObservedOutcome(event: CombatObservedEvent): string {
-  if (!event.hit) return '빗나감'
-  return event.critical ? `피해 ${event.damage} 치명` : `피해 ${event.damage}`
+function describeCombatObserved(event: CombatObservedEvent): string {
+  const segments = [
+    `[전투] ${event.attacker.name} → ${event.targetName}`,
+    describeAttackOutcome(event),
+    describeWeaponDropped(event.attacks),
+    event.died ? '처치' : null,
+  ]
+  return joinSegments(segments)
+}
+
+// 공격 집계(combat:attacked·combat:observed 공통 필드)의 결과 문구 — 명중이면 피해, 전부 빗맞으면 빗나감.
+function describeAttackOutcome(
+  outcome: Pick<CombatAttackedEvent, 'hit' | 'damage' | 'critical'>,
+): string {
+  if (!outcome.hit) return '빗나감'
+  return outcome.critical ? `피해 ${outcome.damage} 치명` : `피해 ${outcome.damage}`
+}
+
+// 타격 중 하나라도 무기를 떨궜으면 `무기 떨굼`. durabilityHit은 파손 신호가 아니라 쓰지 않는다.
+function describeWeaponDropped(attacks: CombatAttackedEvent['attacks']): string | null {
+  return attacks.some((attack) => attack.weaponDropped) ? '무기 떨굼' : null
 }
 
 function describeCombatAggro(event: CombatAggroEvent, selfCharacterId: string | null): string {
@@ -273,6 +313,18 @@ function describeMagicObserved(event: MagicObservedEvent): string {
     `${actorName}이(가) ${event.spellName} 주문을 ${targetName}에게 외웁니다.`,
     event.killed ? `${actorName}이(가) ${targetName}을(를) 죽여버렸습니다.` : null,
   ])
+}
+
+function describeProgressTrained(event: ProgressTrainedEvent): string {
+  const gained = event.levelsGained > 0 ? ` (+${event.levelsGained})` : ''
+  return joinSegments([`[수련] 레벨 ${event.level}${gained}`, PRESTIGE_TEXT[event.prestige]])
+}
+
+// 승급 표시 — Record라 승급 값이 늘면 키 누락이 컴파일 오류로 드러난다. none은 표시하지 않는다.
+const PRESTIGE_TEXT: Record<ProgressTrainedEvent['prestige'], string | null> = {
+  invincible: '무적',
+  caretaker: '초인',
+  none: null,
 }
 
 function describeChatSaid(event: ChatSaidEvent): string {
