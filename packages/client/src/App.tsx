@@ -12,6 +12,7 @@ import { RoomPanel } from './components/RoomPanel'
 import { SayInput } from './components/SayInput'
 import { SessionErrorBanner } from './components/SessionErrorBanner'
 import { SessionPrompt } from './components/SessionPrompt'
+import { StatsPanel } from './components/StatsPanel'
 import { WsClient, type CastTarget, type RoomState, type SocketFactory } from './transport/wsClient'
 
 // 방이 아직 없을 때(room === null) CastForm에 넘길 빈 목록 — 렌더마다 새 배열을 만들지 않게 모듈 상수로 둔다.
@@ -98,6 +99,9 @@ export function App({ socketFactory }: AppProps = {}) {
         return (
           <>
             {phase === 'resumed' && <p>재접속됨</p>}
+            {/* 스탯 패널은 진입 분기 맨 위 — 방 유무와 무관하게 렌더한다. 첫 character:stats 전(stats === null)에는
+                패널이 대기 문구를 보인다. */}
+            <StatsPanel stats={snapshot.stats} />
             {/* 서버가 해석되지 않은 방에서 이벤트 발생을 생략하므로 room === null 구간이 존재한다(스펙 §3.4).
                 여기가 스냅샷의 두 서브트리(최상위 room + session.characterId)를 조인하는 첫 지점이다.
                 서버는 방 단위 fan-out 캐시를 유지하려고 수신자와 무관한 같은 페이로드를 보내며

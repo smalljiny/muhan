@@ -5,59 +5,21 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Mock } from 'vitest'
 
 import { App } from './App'
+import {
+  driveToEntered,
+  driveToResumed,
+  driveToSelecting,
+  emit,
+  makeFakeSocket,
+} from './test/appHarness.testutil'
 import { makeEmptyRoom, makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import type { SocketLike } from './transport/wsClient'
-
-function makeFakeSocket(): SocketLike {
-  return {
-    readyState: 1,
-    send: vi.fn(),
-    close: vi.fn(),
-    onopen: null,
-    onclose: null,
-    onmessage: null,
-    onerror: null,
-  }
-}
-
-// 단일 ServerEvent를 소켓 onmessage로 발생시킨다. WsClient는 수신 프레임을 문자열로 기대한다.
-function emit(socket: SocketLike, event: unknown): void {
-  act(() => socket.onmessage?.(new MessageEvent('message', { data: JSON.stringify(event) })))
-}
-
-const CHARACTER = { characterId: 'c1', name: '용사', class: 1, race: 1, level: 5 }
 
 // send.mock.calls에서 주어진 type의 프레임을 찾아 반환한다. 못 찾으면 즉시 실패시킨다.
 function sentFrame(send: Mock<(data: string) => void>, type: string): string {
   const frame = send.mock.calls.map((call) => call[0]).find((f) => f.includes(`"type":"${type}"`))
   expect(frame).toBeDefined()
   return frame as string
-}
-
-// 소켓을 open→hello→characterList→prompt(selectCharacter)까지 몰아 phase='selecting'에 도달시킨다.
-function driveToSelecting(socket: SocketLike): void {
-  act(() => socket.onopen?.(new Event('open')))
-  emit(socket, { type: 'system:hello', protocolVersion: PROTOCOL_VERSION })
-  emit(socket, { type: 'session:characterList', characters: [CHARACTER] })
-  emit(socket, {
-    type: 'session:prompt',
-    promptId: 'session:select-character',
-    kind: 'selectCharacter',
-    options: [{ value: 'create', label: '새 캐릭터 생성' }],
-  })
-}
-
-// selecting을 지나 session:entered까지 몰아 phase='entered'(기존 셸)에 도달시킨다.
-function driveToEntered(socket: SocketLike): void {
-  driveToSelecting(socket)
-  emit(socket, { type: 'session:entered', characterId: 'c1' })
-}
-
-// open→hello→session:resumed까지 몰아 phase='entered'(재접속 경로)에 도달시킨다.
-function driveToResumed(socket: SocketLike): void {
-  act(() => socket.onopen?.(new Event('open')))
-  emit(socket, { type: 'system:hello', protocolVersion: PROTOCOL_VERSION })
-  emit(socket, { type: 'session:resumed', characterId: 'c1' })
 }
 
 // open→hello→prompt(createField)까지 몰아 phase='creating'(텍스트 입력)에 도달시킨다.
