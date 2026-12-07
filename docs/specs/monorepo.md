@@ -22,6 +22,9 @@ muhan/
 ├── .prettierrc.json        # prettier 포맷 설정
 ├── .prettierignore         # prettier 제외 경로
 ├── vitest.config.ts        # projects + 루트 커버리지 임계
+├── .dependency-cruiser.cjs # 패키지 경계·순환 검사(경고 모드, pnpm deps:check)
+├── tsconfig.depcruise.json # dependency-cruiser 전용 paths(shared → TS 소스)
+├── knip.json               # 미사용 코드·의존성 검사(경고 모드, pnpm knip)
 ├── .gitignore              # graphify·.venv·node_modules·dist·.turbo·coverage
 ├── .github/workflows/ci.yml
 ├── scripts/
@@ -142,9 +145,19 @@ shared#transit ──▶ server#transit ──▶ server#type-check
 - `**/*.ts`(config 파일 제외): 타입 인지 규칙(`recommendedTypeChecked`, `projectService`).
 - `**/*.config.{ts,mts,cts}`: tsconfig include 밖이라 non-type-checked(`recommended`).
 - `packages/port/**/*.js`: 순수 CommonJS, `disableTypeChecked`.
+- `scripts/**/*.{js,mjs}`: 루트 Node 실행 스크립트, `disableTypeChecked` + Node 전역. turbo는 패키지별 `eslint .`만 돌리므로 루트 `pnpm lint`가 `turbo run lint && eslint scripts`로 이 디렉터리를 함께 검사한다. CI는 `pnpm turbo run … lint`를 직접 부르므로 이 단계는 로컬 `pnpm lint`에서만 돈다.
 - `**/*.test.{ts,tsx}`: 타입 인지 블록 뒤에 두어 `@typescript-eslint/unbound-method`만 끈다. `expect(mock.method).toHaveBeenCalled…` 단언에서 오탐이 나기 때문이다. 테스트가 아닌 소스(`*.testutil.ts` 포함)는 이 규칙을 그대로 받는다.
 
 prettier는 포맷 전용으로 분리(`.prettierrc.json` + `.prettierignore`).
+
+### 의존성 분석 (경고 모드)
+
+두 도구 모두 경고 모드다 — 위반이 있어도 종료 코드 0이고 CI에는 들어가지 않는다. 기존 위반은 지우지 않고 도입 PR에 기준선(규칙별 개수·목록·분류)으로 남겼다. 정리와 error 승격은 이슈 #177의 후속이다.
+
+- **`pnpm deps:check`** — dependency-cruiser(`.dependency-cruiser.cjs`)로 `packages`를 검사한다. 규칙 6개, 모두 `warn`: `no-circular`, `not-to-test`(제품 코드가 `*.test`·`*.testutil`을 import), `not-to-dev-dep`(패키지 `src`가 자기 devDependency를 import), `shared-not-to-server-client`, `client-not-to-server`, `port-isolated`. `tsPreCompilationDeps`로 타입 전용 import도 경계 위반으로 센다. `tsconfig.depcruise.json`의 `paths`가 `shared`·`shared/*`를 `dist`가 아닌 TS 소스로 해석해, 빌드 전후 결과가 같다. `exclude`는 `^packages/[^/]+/(dist|coverage|\.turbo|test-results|playwright-report)/`로 패키지 생성물만 뺀다 — `(^|/)dist/` 꼴은 진입점이 `dist/` 아래인 npm 패키지(vitest 등)까지 지워 `not-to-dev-dep` 엣지가 사라진다. `node_modules`는 `exclude`하지 않고 `doNotFollow`로 직접 의존까지만 따라간다. 캐시는 `node_modules/.cache/dependency-cruiser`.
+- **`pnpm knip`** — knip(`knip.json`)으로 미사용 파일·export·의존성을 찾는다. `--no-exit-code`. 워크스페이스별 진입점: server `src/index.ts`, client `src/main.tsx`, shared 공개 배럴 두 개(`exports`와 일치), port CommonJS 모듈 세 개와 `node --test` 테스트 세 개, 루트는 `project`를 `scripts/`로 좁혀 `legacy/`·`data/`를 제외한다. 루트 `prettier`는 편집 훅과 `prettier --check`가 쓰지만 분석 범위 밖이라 `ignoreDependencies`로 둔다.
+
+알려진 맹점: exports 서브패스로만 노출되는 npm import(`firebase-admin/app` 등)는 dependency-cruiser 기본 resolver가 해석하지 못해 `not-to-dev-dep`가 보지 못하고, `shared` 외 워크스페이스를 패키지 이름으로 import하면 빌드 후 `dist/`로 해석돼 경계 규칙을 비켜 간다. 현재 해당 사례는 없다.
 
 ### CI
 
@@ -166,4 +179,5 @@ prettier는 포맷 전용으로 분리(`.prettierrc.json` + `.prettierignore`).
 - worktree 간 캐시 공유는 `cacheDir` 격리로 차단하지 않는다. 공유 차단은 오탐을 고치는 게 아니라 가리는 것이고, 병렬 worktree가 표준인 이 저장소에서 재실행 비용만 남는다. 해시가 정확해진 뒤에도 오탐이 관측되면 그때 별도 이슈로 다룬다.
 - `TURBO_FORCE=1` 강제 실행·replay 경로 검출은 쓰지 않는다. 해시가 정확하면 cache hit은 정당한 통과이고, 다른 worktree 경로의 replay는 정상 동작이라 상시 경고가 오경보가 된다.
 - `inputs` 세밀화로 캐시 적중률을 높이는 것은 다루지 않는다 — 해시 정확성 주제이지 성능 주제가 아니다.
-- 루트 `scripts/`는 `turbo run lint`·`type-check`의 대상이 아니라 `verify-turbo-hash.mjs`는 정적 검사를 받지 않는다. 실질 보호는 CI가 매 런 실제로 실행한다는 사실뿐이다(이슈 #135).
+- 루트 `scripts/`는 `turbo run lint`·`type-check`의 대상이 아니다. 루트 `pnpm lint`가 `eslint scripts`로 lint만 덧붙이며(타입 검사 없음), CI에서는 돌지 않는다. CI에서의 실질 보호는 `verify-turbo-hash.mjs`를 매 런 실제로 실행한다는 사실이다(이슈 #135).
+- 의존성 분석(`deps:check`·`knip`)은 경고 모드이며 CI 편입·error 승격·기준선 정리는 범위 밖이다(#177 후속).
