@@ -33,3 +33,4 @@ catalog:
   '@playwright/test': ^1.61.1
   fast-check: ^3.23.0
   dependency-cruiser: ^18.9.0
+  knip: ^6.53.0

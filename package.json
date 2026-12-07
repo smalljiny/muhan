@@ -12,13 +12,15 @@
     "type-check": "turbo run type-check",
     "lint": "turbo run lint && eslint scripts",
     "test": "turbo run test",
-    "deps:check": "depcruise packages --config .dependency-cruiser.cjs"
+    "deps:check": "depcruise packages --config .dependency-cruiser.cjs",
+    "knip": "knip --no-exit-code"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",
     "dependency-cruiser": "catalog:",
     "eslint": "catalog:",
     "globals": "^15.14.0",
+    "knip": "catalog:",
     "prettier": "catalog:",
     "turbo": "catalog:",
     "typescript": "catalog:",
