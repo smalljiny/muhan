@@ -26,6 +26,8 @@
 
 `shared`의 기존 `schema/`(영속·도메인)와는 **별개 모듈**이다. 프로토콜은 와이어 메시지 계약이고, `schema/`는 저장 도메인 모델이다. 모든 TS 타입은 `z.infer`로만 파생하며 병렬로 손으로 쓴 타입을 두지 않는다. `index.ts` 배럴이 스키마, 타입, `PROTOCOL_VERSION`을 함께 재노출하고, `shared/src/index.ts`가 이를 `export *`로 상위에 노출한다. 파생 타입 이름은 DOM 전역(`Event`·`Command`)과 충돌하지 않도록 `ClientCommand`·`ServerEvent`로 한정한다.
 
+**`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
+
 **`version.ts`** — `PROTOCOL_VERSION = 16`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
 - 직전 bump(15 → 16)는 구조화 명령 UI의 명령 필드 추가다. `combat:attack`·`item:get`의 `target`이 선택이 되고 `instanceId`가 더해졌으며, `progress:cast`에 `instanceId`·`characterId`가, `chat:said`에 필수 `speakerName`이 더해졌다. 구버전 서버·클라가 `strictObject`의 모르는 키를 거부하고, 구버전 클라가 `speakerName` 없는 `chat:said`와 `target` 없는 명령 형태를 다루지 못하기 때문에 올렸다.
@@ -322,7 +324,7 @@ if (!isCurrentBinding || ctx.closed) break   // 조용히 무시, idle 재-arm �
 
 상관 키 `id`는 type 판별 직후, payload 검증 전에 `readStringField`로 꺼낸다(빈 문자열도 유효하므로 `typeof`로 판별). 그래서 `bad_payload`·`forbidden`·`internal` 응답에도 상관 키를 실어, 클라이언트가 어느 요청이 실패했는지 짝지을 수 있다. `unknown_type`은 type 판별 이전 단계라 상관 키를 싣지 않는다. `errorEvent()`는 `correlationId`가 있을 때만 키를 넣는다(undefined 키 금지).
 
-`createCommandRegistry(channelPort, deps?)`는 무인증 `debug:echo`와 자유채팅 `chat:message`·`chat:emote`(→ `createChatHandler(channelPort, resolveSpeakerName)` 클로저)를 무조건 연결한다. 화자 이름 출처는 `deps.chat.resolveSpeakerName`이고, `chat` 미주입이면 항상 미해석 리졸버를 써서 chat 명령은 handled로 끝나되 발화는 전달되지 않는다. `plugin.ts`는 진입 seam과 같은 우선순위(명시 `liveWorld` > 묶음 파생 `liveWorldBinding`)로 정한 라이브 월드의 `resolveCharacterName`을 주입한다(`ws/commandRegistryDeps.ts` `buildGameCommandDeps`). 라이브 월드가 없으면 `chat`을 싣지 않는다. E3-4부터 `channelPort`는 필수 파라미터다. 레지스트리 팩토리가 어댑터를 소유하지 않고, `registerWebsocket`이 default를 주입한다. 또 모듈 싱글턴이던 레지스트리를 `registerWebsocket` 스코프로 옮겼다. 레지스트리는 의도적으로 `clientCommandSchema`보다 좁은 런타임 디스패치 집합이다. `system:ready`는 스키마에 있지만 핸드셰이크가 `pass` 전에 소비하므로 등록하지 않는다. 새 핸들러를 넣으면 반드시 `clientCommandSchema`에도 variant를 추가해야 한다. 스키마에 없는 type의 핸들러는 `safeParse`가 매칭하지 못해 언제나 `bad_payload`로 떨어진다.
+`createCommandRegistry(channelPort, deps?)`는 무인증 `debug:echo`와 자유채팅 `chat:message`·`chat:emote`(→ `createChatHandler(channelPort, resolveSpeakerName)` 클로저)를 무조건 연결한다. 화자 이름 출처는 `deps.chat.resolveSpeakerName`이고, `chat` 미주입이면 항상 미해석 리졸버를 써서 chat 명령은 handled로 끝나되 발화는 전달되지 않는다. `plugin.ts`는 묶음 파생 바인딩 하나(`wiring.liveWorldBinding`)인 라이브 월드의 `resolveCharacterName`을 주입한다(`ws/commandRegistryDeps.ts` `buildGameCommandDeps`). 라이브 월드가 없으면 `chat`을 싣지 않는다. E3-4부터 `channelPort`는 필수 파라미터다. 레지스트리 팩토리가 어댑터를 소유하지 않고, `registerWebsocket`이 default를 주입한다. 또 모듈 싱글턴이던 레지스트리를 `registerWebsocket` 스코프로 옮겼다. 레지스트리는 의도적으로 `clientCommandSchema`보다 좁은 런타임 디스패치 집합이다. `system:ready`는 스키마에 있지만 핸드셰이크가 `pass` 전에 소비하므로 등록하지 않는다. 새 핸들러를 넣으면 반드시 `clientCommandSchema`에도 variant를 추가해야 한다. 스키마에 없는 type의 핸들러는 `safeParse`가 매칭하지 못해 언제나 `bad_payload`로 떨어진다.
 
 **조건부 등록 deps 번들 (`GameCommandDeps`)** — 라이브 상태 seam이 필요한 게임 명령은 deps가 주입될 때만 등록된다. 명령 하나당 필드 하나를 갖는 번들 객체로 받는다.
 

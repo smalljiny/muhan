@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, expectTypeOf } from 'vitest'
 import { buildApp } from './app.js'
+import type { LiveWorldBinding } from './ws/liveWorldBinding.js'
 
 describe('buildApp /health', () => {
   it('ping이 true면 200과 {status:"ok", db:"up"}를 반환한다', async () => {
@@ -30,5 +31,22 @@ describe('buildApp /health', () => {
     expect(res.json()).toEqual({ status: 'degraded', db: 'down' })
 
     await app.close()
+  })
+})
+
+describe('buildApp deps 타입 — 진입 바인딩 인자 제거(#133)', () => {
+  it('deps 키에 liveWorld가 없고 liveWorldDeps만 라이브 월드 입구다', () => {
+    expectTypeOf<keyof NonNullable<Parameters<typeof buildApp>[0]>>().toEqualTypeOf<
+      'pingDb' | 'https' | 'sessionAuth' | 'lifecyclePort' | 'devLoginSeedCookie' | 'liveWorldDeps'
+    >()
+  })
+
+  it('liveWorld 객체 리터럴은 컴파일 단계에서 거부된다', () => {
+    // 타입 경계만 고정한다 — 실행하면 앱이 만들어지므로 호출하지 않는다. 검증 주체는 `@ts-expect-error`다.
+    const _rejectedByCompiler = (binding: LiveWorldBinding): void => {
+      // @ts-expect-error liveWorld 키는 buildApp deps에서 제거됐다(진입 바인딩은 liveWorldDeps 파생 하나).
+      buildApp({ liveWorld: binding })
+    }
+    expect(typeof _rejectedByCompiler).toBe('function')
   })
 })

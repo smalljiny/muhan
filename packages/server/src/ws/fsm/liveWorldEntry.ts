@@ -1,4 +1,4 @@
-import type { ServerEvent } from 'shared'
+import type { ServerEvent, ServerEventPayload } from 'shared'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { toInventoryItemViews } from '../inventoryView.js'
 
@@ -22,9 +22,7 @@ export interface SessionLiveWorld {
    * 반환 타입을 shared 와이어 계약에서 파생해 FSM이 셸 모듈 타입(`world/roomView.ts`)에 의존하지 않는다
    * (3층 경계 유지). 셸측 구현(`buildRoomSummary`)이 같은 계약에서 파생한 `RoomView`를 돌려 구조적으로 맞물린다.
    */
-  roomSummary(
-    roomId: number,
-  ): Omit<Extract<ServerEvent, { type: 'world:room' }>, 'type'> | undefined
+  roomSummary(roomId: number): ServerEventPayload<'world:room'> | undefined
 }
 
 /**

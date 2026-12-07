@@ -1,7 +1,8 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, expectTypeOf } from 'vitest'
+import type { ServerEvent } from 'shared'
 import { XSECRT, XINVIS, XNOSEE, XLOCKD } from './door.js'
 import { OHIDDN, OSCENE, OINVIS, MHIDDN, MINVIS, MPERMT } from './hexFlags.js'
-import { projectRoomView } from './roomView.js'
+import { projectRoomView, type RoomView } from './roomView.js'
 import { NO_FLAGS, exitFlags, flagsHex, makeExit, makeItem, makeCreature, makeRoom } from './roomFixtures.testutil.js'
 
 /**
@@ -221,5 +222,13 @@ describe('projectRoomView — 원본 값 보존', () => {
     expect(view.exits).not.toBe(room.exits)
     expect(view.items).not.toBe(room.items)
     expect(view.creatures).not.toBe(room.creatures)
+  })
+})
+
+describe('RoomView 타입', () => {
+  it('world:room 페이로드에서 type·refresh를 뺀 기존 표현과 같다', () => {
+    expectTypeOf<RoomView>().toEqualTypeOf<
+      Omit<Extract<ServerEvent, { type: 'world:room' }>, 'type' | 'refresh'>
+    >()
   })
 })

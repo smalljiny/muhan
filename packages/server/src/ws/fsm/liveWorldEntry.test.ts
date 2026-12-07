@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, expectTypeOf, vi } from 'vitest'
 import type { Character, ServerEvent } from 'shared'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
@@ -53,5 +53,13 @@ describe('emitEntryView', () => {
     emitEntryView(makeLiveWorld(undefined), makePlaced(404), (e) => void events.push(e))
 
     expect(events.map((e) => e.type)).toEqual(['inventory:snapshot'])
+  })
+})
+
+describe('SessionLiveWorld.roomSummary 타입', () => {
+  it('반환 타입은 refresh를 포함한 world:room 페이로드 | undefined 기존 표현과 같다', () => {
+    expectTypeOf<ReturnType<SessionLiveWorld['roomSummary']>>().toEqualTypeOf<
+      Omit<Extract<ServerEvent, { type: 'world:room' }>, 'type'> | undefined
+    >()
   })
 })

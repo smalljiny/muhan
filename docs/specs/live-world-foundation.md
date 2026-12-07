@@ -134,6 +134,8 @@ fan-out 대상 결정은 `createRoomChannelAdapter`(발화자 현재 방의 occu
 
 부트(`index.ts`)는 원재료 묶음(월드 그래프·레지스트리·characterRepo·markDirty·peekPending·currentHour·방 진입/퇴장 훅·logger·`now`·꼬리 이동 마킹 `markDirtyRelocating`)만 조립해 넘기고, `createLiveWorldWiring`이 진입 바인딩·이동 의존(`moveDeps`)·연마 의존(`trainDeps`)·비법서 연마 의존(`studyDeps`)·수명 포트·방 리졸버(`resolveRoom`)·`markCharacterDirty`·`markObjectDeleted` seam을 파생한다. 부트는 커버리지 제외 연결 코드이므로 파생 로직을 테스트 가능한 순수 팩토리로 뽑고 부트에는 묶음 전달만 남긴다.
 
+진입·이동 seam은 `liveWorldDeps` 와이어링 하나에서만 파생한다(`buildApp`·`registerWebsocket`에 별도 진입 바인딩 인자가 없다).
+
 규칙 명령이 늘어도 원재료는 **거의** 늘지 않는다 — 팩토리가 기존 묶음에서 명령별 deps를 파생하기 때문이다. `train` 연결은 신규 원재료 0건이었고, `study` 연결은 `now`(실명 만료 판정 기준 틱)만 더했다 — 소지품이 자기기술 인스턴스라 템플릿 인덱스는 원재료에 없다. 두 번째 영속 seam인 `markObjectDeleted`는 꼬리 이동 마킹 원재료 `bundle.markDirtyRelocating`에서 파생한다(`createMarkObjectDeleted`) — 원시 마킹을 팩토리가 1회 감싸는 점은 `markCharacterDirty`와 같은 규약이다.
 
 `markCharacterDirty`는 원시 `bundle.markDirty`를 1회 감싼 **단일 인스턴스**로, `moveDeps`·`lifecyclePort`·`trainDeps`가 같은 참조를 공유한다(`characters` 스냅샷 계약의 단일화 — [`save-policy.md`](save-policy.md)). 읽기 짝인 `peekPendingCharacter`도 같은 규약이다 — 팩토리가 원시 `bundle.peekPending`을 `CHARACTERS_COLLECTION`으로 **1회 좁혀** 진입 코어에 준다. 좁힘이 여러 곳에 흩어지면 컬렉션 리터럴 오타가 조용한 "pending 없음"이 되어 #124가 되살아난다. save 계층은 collection 무지라 반환이 `unknown`이고, 좁힘 지점이 아니라 **소비 지점**(hydrate)이 자기 스키마로 런타임 검증한다.

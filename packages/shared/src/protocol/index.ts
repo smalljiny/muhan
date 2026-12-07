@@ -24,6 +24,7 @@ export {
   inventoryItemViewSchema,
   isWellFormedMagicObserved,
   type ServerEvent,
+  type ServerEventPayload,
   type MagicObservedEvent,
   type ErrorCode,
   type InventoryItemView,

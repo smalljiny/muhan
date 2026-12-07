@@ -6,7 +6,6 @@ import type { SessionAuthPort } from './auth/sessionAuthPort.js'
 import { InMemorySessionAuthAdapter } from './auth/inMemorySessionAuthAdapter.js'
 import { registerDevLoginRoute } from './auth/devLoginRoute.js'
 import type { SessionLifecyclePort } from './ws/sessionLifecyclePort.js'
-import type { LiveWorldBinding } from './ws/liveWorldBinding.js'
 import type { LiveWorldWiringBundle } from './ws/liveWorldWiring.js'
 
 /**
@@ -33,13 +32,12 @@ import type { LiveWorldWiringBundle } from './ws/liveWorldWiring.js'
  * 라우트를 마운트해 `__session=<값>` 쿠키를 발급한다(Story 4, G1 서버측). 미주입(프로덕션)이면 라우트가
  * 존재하지 않아 dev 쿠키 발급 접점이 없다. 부팅(index.ts)이 DEV_LOGIN_ENABLED가 true일 때만 주입한다.
  *
- * `deps.liveWorld`는 월드 진입 seam(Story 4)의 라이브 의존(진입 코어+월드 그래프)이다. 주입 시 세션이
- * 캐릭터를 로드해 저장된 방에 배치하고 world:room을 발생시킨다. 미주입이면 registerWebsocket이 undefined를
- * 그대로 넘겨 진입 seam을 통째로 건너뛴다(T4.5, 기존 동작 보존) — lifecyclePort 관례 미러.
- *
  * `deps.liveWorldDeps`는 라이브 월드 의존 묶음(Story 7)이다. 주입 시 registerWebsocket이 이 원재료로
  * 진입 seam·이동(world:move)·세션 수명 어댑터·방 채널 어댑터를 파생해 채팅이 실제 방으로 전파된다.
- * 명시 lifecyclePort·channelPort가 함께 주어지면 그 명시 포트가 묶음 파생보다 우선한다(explicit > bundle).
+ * 월드 진입 seam의 라이브 바인딩(세션이 캐릭터를 로드해 저장된 방에 배치하고 world:room을 발생시키는 의존)은
+ * 이 묶음에서 파생한 것 하나뿐이다 — 별도 진입 바인딩 인자는 없다. 묶음이 없으면 진입 seam을 통째로 건너뛴다
+ * (T4.5, 기존 동작 보존). 채널·세션 수명 포트는 이와 달리 명시 lifecyclePort·channelPort가 함께 주어지면 그
+ * 명시 포트가 묶음 파생보다 우선한다(explicit > bundle > noop).
  */
 export function buildApp(deps?: {
   pingDb?: () => Promise<boolean>
@@ -47,7 +45,6 @@ export function buildApp(deps?: {
   sessionAuth?: SessionAuthPort
   lifecyclePort?: SessionLifecyclePort
   devLoginSeedCookie?: string
-  liveWorld?: LiveWorldBinding
   liveWorldDeps?: LiveWorldWiringBundle
 }): FastifyInstance {
   // logger를 활성화해 부팅/에러 경로 진단(index.ts의 listen 실패 처리)이 실제로 출력되게 한다.
@@ -80,7 +77,6 @@ export function buildApp(deps?: {
   // 평문 GET이라 upgrade 대상이 아니고, 이 앱에 `/game` 외 WS upgrade 대상이 없어 순서로 인한 영향이 없다.
   // lifecyclePort는 미주입 시 registerWebsocket이 no-op 어댑터를 기본으로 세운다(3-arg 기본값). undefined를
   // 그대로 넘겨도 기본 파라미터가 발동하므로 분기 없이 sessionAuth와 같은 패턴으로 전달한다.
-  // liveWorld는 미주입 시 undefined를 그대로 넘긴다 — registerWebsocket이 진입 seam을 건너뛴다(T4.5).
   // channelPort·permissionPort는 registerWebsocket 기본값에 위임하므로 undefined로 통과시킨다.
   // liveWorldDeps(Story 7)를 넘기면 registerWebsocket이 채널·수명·이동·진입 seam을 묶음에서 파생한다.
   registerWebsocket(
@@ -89,7 +85,6 @@ export function buildApp(deps?: {
     deps?.lifecyclePort,
     undefined,
     undefined,
-    deps?.liveWorld,
     deps?.liveWorldDeps,
   )
 

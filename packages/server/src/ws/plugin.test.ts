@@ -1,8 +1,12 @@
-import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
+import { describe, it, expect, expectTypeOf, beforeAll, afterAll, vi } from 'vitest'
+import type { FastifyInstance } from 'fastify'
 import { Server as HttpsServer } from 'node:https'
 import { PROTOCOL_VERSION } from 'shared'
 import { buildApp } from '../app.js'
-import { MAX_FRAME_BYTES } from './plugin.js'
+import { MAX_FRAME_BYTES, registerWebsocket } from './plugin.js'
+import type { SessionAuthPort } from '../auth/sessionAuthPort.js'
+import type { LiveWorldBinding } from './liveWorldBinding.js'
+import type { LiveWorldWiringBundle } from './liveWorldWiring.js'
 import { resetConfigForTests } from '../config/env.js'
 import type { SessionLifecyclePort } from './sessionLifecyclePort.js'
 import {
@@ -658,5 +662,32 @@ describe('WS transport', () => {
     expect(app.wsSessionRegistry.listBindings()).toHaveLength(0)
 
     await app.close()
+  })
+})
+
+describe('registerWebsocket 시그니처 — 진입 바인딩 인자 제거(#133)', () => {
+  it('6번째 자리는 liveWorldDeps 묶음이고 위치 인자는 2~6개다', () => {
+    expectTypeOf<Parameters<typeof registerWebsocket>[5]>().toEqualTypeOf<
+      LiveWorldWiringBundle | undefined
+    >()
+    expectTypeOf<Parameters<typeof registerWebsocket>['length']>().toEqualTypeOf<
+      2 | 3 | 4 | 5 | 6
+    >()
+  })
+
+  it('6번째 자리에 예전 LiveWorldBinding을 넘기면 컴파일 단계에서 거부되고, 묶음은 허용된다', () => {
+    // 타입 경계만 고정한다 — 실행하면 앱에 플러그인이 등록되므로 호출하지 않는다. 앞 다섯 인자는 정상 타입
+    // 값이라 `@ts-expect-error`가 가리키는 오류는 6번째 자리 불일치뿐이다(짝 호출이 지시어 없이 컴파일된다).
+    const _typeBoundary = (
+      app: FastifyInstance,
+      auth: SessionAuthPort,
+      binding: LiveWorldBinding,
+      bundle: LiveWorldWiringBundle,
+    ): void => {
+      // @ts-expect-error 6번째 자리는 LiveWorldWiringBundle이며 LiveWorldBinding은 제거된 진입 인자였다.
+      registerWebsocket(app, auth, undefined, undefined, undefined, binding)
+      registerWebsocket(app, auth, undefined, undefined, undefined, bundle)
+    }
+    expect(typeof _typeBoundary).toBe('function')
   })
 })

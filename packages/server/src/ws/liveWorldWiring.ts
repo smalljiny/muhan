@@ -103,9 +103,7 @@ import type { SessionLifecyclePort } from './sessionLifecyclePort.js'
  * 참조로 받는다. 전투상태 레지스트리가 갈리면 pulse 재생이 전투 tick이 읽는 hp에 보이지 않고, 사망 seam이
  * 갈리면 DoT 사망만 다른 부활 규칙을 탄다.
  *
- * 이 불변식은 **이 팩토리를 거친 묶음 파생 경로에 한정**된다. `plugin.ts`가 진입 seam을
- * `liveWorld ?? wiring?.liveWorldBinding`로 해석하므로, 호출자가 `liveWorld`와 `liveWorldDeps`를 함께
- * 주입하면 두 생산자가 서로 다른 리졸버를 갖게 된다(현재 프로덕션 호출자는 후자만 넘겨 도달 불가).
+ * `registerWebsocket` 조립 경로에서 진입 바인딩은 이 팩토리의 `liveWorldBinding` 하나다.
  */
 
 /** logger seam — save/logger·worldClock 관례 미러(console 금지). EntryLogger를 그대로 재사용한다. */

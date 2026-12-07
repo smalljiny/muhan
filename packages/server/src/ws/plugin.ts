@@ -159,8 +159,8 @@ export function createSafeSend(
  *
  * `liveWorld`(Story 4)는 라이브 월드 진입 seam이다 — 주입된 `LiveWorldBinding`(진입 코어+월드 그래프)이
  * 있을 때만 조립하고, 미주입이면 undefined로 둬 FSM이 hydrate/place/world:room을 통째로 건너뛰게 한다(T4.5,
- * 기존 동작 보존). lifecyclePort·channelPort 관례처럼 연결 시점에 주입되며, 실 boot 연결은 tryMove 프로덕션
- * 연결(movement/command 에픽)과 같은 dormant 경계를 따른다.
+ * 기존 동작 보존). 호출자(`registerWebsocket`)는 이 값을 `effectiveLiveWorld`로 넘기며, 프로덕션은
+ * `liveWorldDeps` 묶음에서 파생한 바인딩을 쓴다.
  */
 function buildSession(
   ctx: ConnectionContext,
@@ -298,9 +298,10 @@ export function gameAuthPreValidation(
  *
  * `liveWorldDeps`(Story 7)는 라이브 월드 의존 묶음이다 — 주입 시 `createLiveWorldWiring`이 진입 seam·이동
  * seam·세션 수명 어댑터·방 리졸버를 파생한다. 파생 결과로 (a) `channelPort`를 실 방 채널 어댑터로,
- * (b) `lifecyclePort`를 라이브 세션 수명 어댑터로, (c) `liveWorld`(진입 바인딩)를, (d) `world:move` 연결을
- * 세운다. 포트 우선순위는 **explicit-param > bundle-derived > default-noop**이다 — 명시 인자(테스트 스파이 등)가
- * 주어지면 묶음 파생이 덮지 않는다. transport 결합 로직은 `createSendToCharacter` 하나이고, presence 전송
+ * (b) `lifecyclePort`를 라이브 세션 수명 어댑터로, (c) 진입 바인딩(묶음 파생 하나)을, (d) `world:move` 연결을
+ * 세운다. 포트 우선순위 **explicit-param > bundle-derived > default-noop**은 채널·세션 수명 포트에만 적용된다 —
+ * 명시 인자(테스트 스파이 등)가 주어지면 묶음 파생이 덮지 않는다. 진입 바인딩에는 명시 인자가 없다.
+ * transport 결합 로직은 `createSendToCharacter` 하나이고, presence 전송
  * (`createLiveWorldWiring`의 전송 인자)과 방 채널 포트(`assembleRoomChannelPort` 내부)가 같은 registry·
  * resolveSocket·safeSend로 이 함수를 각각 호출한다. registry·connections·safeSend는 registerWebsocket에서만
  * 캡처한다(순수 팩토리는 transport 미접촉).
@@ -311,7 +312,6 @@ export function registerWebsocket(
   lifecyclePort?: SessionLifecyclePort,
   channelPort?: ChannelPort,
   permissionPort: PermissionPort = createPermissivePermissionAdapter(),
-  liveWorld?: LiveWorldBinding,
   liveWorldDeps?: LiveWorldWiringBundle,
 ): void {
   const connections = new Map<WebSocket, ConnectionContext>()
@@ -358,12 +358,14 @@ export function registerWebsocket(
   const effectiveLifecyclePort =
     lifecyclePort ?? wiring?.lifecyclePort ?? createNoopSessionLifecycleAdapter(app.log)
 
-  // 진입 seam 우선순위(explicit binding > bundle-derived binding). 명시 liveWorld(T4.5 seam)가 있으면 그대로 쓴다.
-  const effectiveLiveWorld = liveWorld ?? wiring?.liveWorldBinding
+  // 진입 바인딩은 묶음 파생 하나다(채널·수명 포트의 3단계 우선순위와 다르다). 묶음이 없으면 undefined(T4.5).
+  const effectiveLiveWorld = wiring?.liveWorldBinding
 
   // 명령 레지스트리는 무상태 핸들러의 연결표라 연결 간 공유 안전하다 — 채널 포트·명령 deps 번들을
-  // 클로저 주입해 1회 조립한다. 묶음이 있으면 규칙 명령이 등록되고, 없으면 미등록(unknown_type)이다. 채팅 화자
-  // 이름 출처는 진입 seam과 같은 effectiveLiveWorld다(불변식 #3) — 라이브 월드가 없으면 발화를 전달하지 않는다.
+  // 클로저 주입해 1회 조립한다. 진입·이동·명령 seam은 모두 같은 `wiring`에서 파생된다(단일 출처) —
+  // buildGameCommandDeps에는 `wiring?.liveWorldBinding`(effectiveLiveWorld)만 넘긴다. 묶음이 있으면 규칙 명령이
+  // 등록되고, 없으면 미등록(unknown_type)이다. 채팅 화자 이름 출처는 진입 seam과 같은 리졸버다(불변식 #3) —
+  // 라이브 월드가 없으면 발화를 전달하지 않는다.
   const commandRegistry = createCommandRegistry(
     effectiveChannelPort,
     buildGameCommandDeps(wiring, effectiveLiveWorld),
