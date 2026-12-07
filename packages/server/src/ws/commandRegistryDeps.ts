@@ -18,10 +18,8 @@ export type CommandDepsWiring = Pick<
 /**
  * 명령 레지스트리 deps를 조립한다.
  *
- * 채팅 화자 이름 출처는 `liveWorld` — registerWebsocket이 진입 seam과 같은 우선순위(explicit binding >
- * 묶음 파생 binding)로 정한 라이브 월드다. 그래서 world:room 점유자 이름과 chat:said 화자 이름이 같은
- * 리졸버에서 나온다(불변식 #3). 규칙 명령(move·train·study·attack·cast·get·inventory) deps는 묶음에서만
- * 온다 — 묶음이 없으면 미등록(unknown_type)이다. 둘 다 없으면 undefined(채팅은 이름 출처가 없어 미전달).
+ * 채팅 화자 이름은 호출자가 넘기는 리졸버를 쓴다. 규칙 명령(move·train·study·attack·cast·get·inventory)
+ * deps는 묶음에서만 온다 — 묶음이 없으면 미등록(unknown_type)이다. 둘 다 없으면 undefined(채팅은 이름 출처가 없어 미전달).
  */
 export function buildGameCommandDeps(
   wiring: CommandDepsWiring | undefined,
