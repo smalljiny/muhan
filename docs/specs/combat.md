@@ -176,7 +176,7 @@ stale 공격이나 재진입 공격이 사망 뒤에 death seam을 다시 실행
 | 중독 | MPOISS | `rng(1,100)<=15` | poison 마커 | 마커 후 `ws/statusGrant.ts`가 무기한 부여 |
 | 질병 | MDISEA | `rng(1,100)<=10` | disease 마커 | 마커 후 `ws/statusGrant.ts`가 무기한 부여 |
 | 실명 | MBLNDR | `rng(1,100)<=10` | blind 마커 | 마커 후 `ws/statusGrant.ts`가 무기한 부여 |
-| 장비용해 | MDISIT | `rng(1,100)<=15` | dissolveItemRolled 마커 | 굴림만, 효과 미적용(Non-goal, #86 substrate 없음) |
+| 장비용해 | MDISIT | `rng(1,100)<=15` | dissolveItemRolled 마커 | 굴림만, 효과 미적용(Non-goal, #86 substrate 없음. 담당 #205) |
 
 브레스만 바로 피해에 반영된다. 나머지 5종은 `SpecialAttackResult` 마커로 `AttackOutcome.specialAttack`에
 드러날 뿐 `resolveAttack`이 defender를 바꾸지 않는다. `resolveSpecialAttack`은 순수 함수라 throwaway
@@ -568,7 +568,7 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 - 건강 펄스(health-pulse)는 #189가 연결했다. 미결 항목은 아래 "알려진 차이·후속(#189)"에 둔다.
 
 **Non-goal(다른 토픽 담당)**:
-- 장비 용해(MDISIT)와 명중 후 방어구 마모 → #86(착용 슬롯·내구도 substrate 없음).
+- 장비 용해(MDISIT)와 명중 후 방어구 마모 → #205(착용 슬롯·내구도 substrate 없음).
 - exp드레인의 `lower_prof`(숙련 하향) → proficiency[5] 배열(E6).
 - MDINVI 은신 플레이어 탐지 → 은신 플래그 substrate를 다루는 토픽(현재 없음).
 - tier5 class 검사 시점 재배치(D5) — 범위 밖(#221), [magic.md](magic.md) as-built 참조.

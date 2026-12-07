@@ -91,7 +91,7 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 
 ### G3 — realm 숙련 성장
 
-`realmGrowthAmount(m, exp, hpmax) = min(trunc(m*exp/max(1,hpmax)), exp)`(`realmGrowth.ts`, magic1.c:1122-1130)는 combat `deathDistribution`의 기여자 exp 공식과 형태가 같다. `offensiveSpell.applySpellDamage`(5단계)는 대상이 creature일 때만(`target.kind==='creature'`, PvE 가드) 이 함수를 호출한다. 인자는 오버킬 캡 `m`, 대상 `experience`, `hpmax`이며, 결과 성장량은 `SpellDamageOutcome.realmGrowth`로 보고한다. `offensiveSpell`은 `caster.realm[]`에 직접 쓰지 않고 성장량 스칼라만 반환한다. 플레이어 시전(#122, D13)에서는 `progress:cast` 핸들러가 몬스터 명중(`hit`)일 때만 `applyRealmGrowth(character, osp.realm, growth)`로 `character.realm[osp.realm-1]`에 더한 **새 문서**를 만들고(growth 0이면 같은 문서 참조), 되쓰기 단계에서 `markCharacterDirty`로 저장 마킹한다. 몬스터 시전자의 realm write와 `markDirty` seam 연결은 여전히 #99 담당이다. 자기 자신이나 PLAYER(PvP)가 대상이면 이 블록에 도달하지 않으므로 성장은 0이다.
+`realmGrowthAmount(m, exp, hpmax) = min(trunc(m*exp/max(1,hpmax)), exp)`(`realmGrowth.ts`, magic1.c:1122-1130)는 combat `deathDistribution`의 기여자 exp 공식과 형태가 같다. `offensiveSpell.applySpellDamage`(5단계)는 대상이 creature일 때만(`target.kind==='creature'`, PvE 가드) 이 함수를 호출한다. 인자는 오버킬 캡 `m`, 대상 `experience`, `hpmax`이며, 결과 성장량은 `SpellDamageOutcome.realmGrowth`로 보고한다. `offensiveSpell`은 `caster.realm[]`에 직접 쓰지 않고 성장량 스칼라만 반환한다. 플레이어 시전(#122, D13)에서는 `progress:cast` 핸들러가 몬스터 명중(`hit`)일 때만 `applyRealmGrowth(character, osp.realm, growth)`로 `character.realm[osp.realm-1]`에 더한 **새 문서**를 만들고(growth 0이면 같은 문서 참조), 되쓰기 단계에서 `markCharacterDirty`로 저장 마킹한다. 몬스터 시전자의 realm write와 `markDirty` seam 연결은 담당 이슈 미등록이다. 자기 자신이나 PLAYER(PvP)가 대상이면 이 블록에 도달하지 않으므로 성장은 0이다.
 
 ### G4 — 지속효과 타이머
 
@@ -118,7 +118,7 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 
 ### G6 — 디버프
 
-`debuff` family는 정확히 6주문 {`SFEARS`·`SSILNC`·`SCHARM`·`SBEFUD`·`SBLIND`·`SDREXP`}(`debuffEffects.ts`)이다. 대상(적 `Combatant`)에 대한 결과를 순수 보고용 `DebuffOutcome`으로 반환한다. 실제 write는 #99 라이브 조립이 담당한다(offensiveSpell이 realmGrowth를 보고하는 방식과 같은 선례). fear/silence/charm은 `computeDebuffDur`(G4)로 dur을 구한다.
+`debuff` family는 정확히 6주문 {`SFEARS`·`SSILNC`·`SCHARM`·`SBEFUD`·`SBLIND`·`SDREXP`}(`debuffEffects.ts`)이다. 대상(적 `Combatant`)에 대한 결과를 순수 보고용 `DebuffOutcome`으로 반환한다. 실제 write는 디버프 시전 연결(#230)이 담당한다(offensiveSpell이 realmGrowth를 보고하는 방식과 같은 선례). fear/silence/charm은 `computeDebuffDur`(G4)로 dur을 구한다.
 
 - **fear**: dur을 굴린 뒤 대상이 `MPERMT`면 완전히 면역이다(`applied:false`). dur 굴림은 면역 판정 前에 소비된다(roll-then-guard, 오라클의 굴림 소비 횟수와 일치).
 - **charm**: dur을 굴린 뒤 `caster.level < target.level`(엄격한 `<`)이거나 `MNOCHA`면 완전히 튕겨 낸다(`applied:false`).
@@ -195,11 +195,11 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 이 계층은 **순수 로직 + seam**만 이식한다. 다음은 명시적으로 후속 토픽이 담당한다.
 
 - **라이브 command 라우팅**: `study`는 **연결이 끝났다**(#120, `progress:study`). `cast`는 **공격 주문 연결이 끝났다**(#122, `progress:cast` — [magic.md](magic.md) §플레이어 시전). 회복·치유 8종(해독·개안술=영구 실명 해제 포함)의 플레이어 시전은 **#228 완료**다(위 §G7 플레이어 시전 소비처). 나머지 비-공격 주문의 플레이어 시전은 #229(버프 14종, PINVIS 해제)·#230(디버프 6종)이 담당한다. `teach`는 #119, 아이템 사용(`read`/`drink`/`zap`)은 #205가 담당한다.
-- **production boot 연결**(effect와 crtSpell을 라이브 tick에 조립) → #99.
-- **몬스터 마나 재생**(`mpcur += MAX(1, mpmax/6)`, A6 §9) → #99. 플레이어 마나 재생은 이미 이식됐다(#81 `progression.md`).
+- **production boot 연결**(effect와 crtSpell을 라이브 tick에 조립) → 연결 완료(`world/creatureTick.ts`·`ws/liveWorldWiring.ts`의 castSpell).
+- **몬스터 마나 재생**(`mpcur += MAX(1, mpmax/6)`, A6 §9) → 연결 완료(`world/autonomic.ts:95-98`, `creatureTick`이 매 tick `runAutonomic`으로 hp와 함께 재생한다). 플레이어 마나 재생은 이미 이식됐다(#81 `progression.md`).
 - **아이템(scroll/potion/wand) delivery** → #205. 이 계층은 `gated=true`(CAST) effect만 다룬다.
 - **self-heal 마나 검사·소비**(D7) → 담당 이슈 미등록. **SFHEAL 일일 제한** → #106(D8).
-- **realm 성장 write 위치**: `realmGrowthAmount`는 순수 성장량 스칼라만 반환한다. 플레이어 시전의 write는 `applyRealmGrowth`와 핸들러의 저장 마킹이 담당한다(#122, D13). 몬스터 시전자의 `caster.realm[]` in-place write와 `markDirty` 연결은 이 계층에서 하지 않는다(#99). full-스냅샷 dirtyTracker의 last-write-wins와 충돌할 수 있는 부분은 연결할 때(#99) 조정한다.
+- **realm 성장 write 위치**: `realmGrowthAmount`는 순수 성장량 스칼라만 반환한다. 플레이어 시전의 write는 `applyRealmGrowth`와 핸들러의 저장 마킹이 담당한다(#122, D13). 몬스터 시전자의 `caster.realm[]` in-place write와 `markDirty` 연결은 이 계층에서 하지 않는다(담당 이슈 미등록). full-스냅샷 dirtyTracker의 last-write-wins와 충돌할 수 있는 부분은 연결할 때 조정한다.
 - **PvP 마법 사망과 숙련 손실**(`realm[n-5] -= profloss/(9-n)`) → 사망 처리 토픽이 담당한다. 이 계층의 realm 성장은 증가(+) write만 다룬다.
 - **PINVIS 해제**(시전할 때 caster의 은신 해제) → 라이브 caster 상태를 가진 토픽이 담당한다. 플레이어 공격 시전(#122)도 해제하지 않으며 #229로 이월했다.
 
@@ -207,5 +207,5 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 
 - **오라클**: `docs/notes/game-analysis-20260625/a6-magic.md`(§5 realm 성장·§6 버프 타이머·§7 디버프·§8 학습전수·§9 마나·§11 구현 버그) · `legacy/muhan/src/magic1.c`(study/teach·addrealm)·`magic2~8.c`(개별 effect)
 - **의존 스펙**: [magic.md](magic.md)(#84 Caster·dispatch·gate·offensiveSpell·crtSpell — 이 계층이 확장) · [progression.md](progression.md)(#81 exp 파이프·마나 재생·dirtyTracker) · [combat.md](combat.md)(#83 `statusEffects` `until` 관례·DoT) · [persistence.md](persistence.md)(characterSchema 영속·backfill)
-- **후속**: #205(아이템 delivery) · #119(`teach` 라우팅) · self-heal 마나 연결(D7, 담당 이슈 미등록). 라이브 라우팅 중 `study`(#120)·`cast`(#122·#228)는 연결이 끝났다.
+- **후속**: #205(아이템 delivery) · #119(`teach` 라우팅) · self-heal 마나 연결(D7, 담당 이슈 미등록) · 몬스터 시전자 realm write(담당 이슈 미등록). 라이브 라우팅 중 `study`(#120)·`cast`(#122·#228)는 연결이 끝났다.
 - **이슈**: #85(본 토픽) · 상위 #84(magic-core) · 에픽 #36(E6 규칙 엔진)
