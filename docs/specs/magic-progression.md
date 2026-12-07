@@ -6,7 +6,7 @@
 
 #84(`docs/specs/magic.md`)는 CAST delivery, 공격 effect 20종, 시전 게이트, 몬스터 시전 확장 지점(seam)을 이식했다. 하지만 플레이어에게 spell store가 없어서 `Caster.realm=[0,0,0,0]`·`knows=false`를 forward-compat stub으로 반환했다. 이 계층은 그 stub을 **실제 플레이어 spell store**(characterSchema v5)로 바꾼다. 또 카탈로그에 메타데이터만 있던 비-offensive 주문 36종에 실제 effect 본체를 채워 마법 계층을 완성한다.
 
-범위는 **순수 로직 + seam**이다. 지식 비트마스크 read/write, realm 성장 산식, 버프/디버프 dur 산식, effect 핸들러는 모두 순수 함수로 이식한다. 라이브 command 라우팅(`cast`/`study`/`teach`), production boot 연결, 아이템 delivery는 후속 토픽(#106·#99·#86)에 넘긴다.
+범위는 **순수 로직 + seam**이다. 지식 비트마스크 read/write, realm 성장 산식, 버프/디버프 dur 산식, effect 핸들러는 모두 순수 함수로 이식한다. 라이브 command 라우팅(`cast`/`study`/`teach`), production boot 연결, 아이템 delivery는 후속 토픽(#106·#99·#86)에 넘긴다(당시 기준).
 
 ## 구조
 
@@ -87,7 +87,7 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 
 `canTeachSpllv(casterClass, spllv)`는 등급별 최소 클래스를 판정한다: spllv 1(`CLERIC`↑)·2(`MAGE`↑)·3(`INVINCIBLE`↑)·4(`CARETAKER`↑)·5(`SUB_DM`↑). 그런데 base-class 게이트가 `INVINCIBLE`·`SUB_DM`을 막으므로 spllv 5 주문은 사실상 전수할 수 없다. 이 quirk는 원작 그대로 남겨 둔다. 통과하면 `setKnown(target.spells, spellNo)`을 적용한 새 store를 반환한다.
 
-두 함수 모두 순수 함수다. 비법서 소멸, 낙하, 전수 broadcast 같은 부수효과는 라이브 라우팅(#106)이 담당한다.
+두 함수 모두 순수 함수다. 비법서 소멸·낙하 부수효과는 연마(study) 연결(#120)에서 처리됐다. 전수 broadcast는 #119가 담당한다.
 
 ### G3 — realm 숙련 성장
 
@@ -166,7 +166,7 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 그 밖의 비-offensive 주문을 고르면 여전히 `'none'`(근접 진행)으로 처리된다.
 
 이 경로는 오라클 self-heal의 두 부수효과를 옮기지 않는다(known-divergence).
-- **마나 검사·소비(D7)**: 오라클의 마나 검사(2/4/20 미만이면 실패)와 소비, SMENDW 실패 시 마나 4 소비를 옮기지 않는다. 그래서 마나가 4 미만인 BARBARIAN·FIGHTER·ASSASSIN 몬스터도 SMENDW에서 `spell_fail`을 굴리고 회복할 수 있다(오라클은 굴림 없이 실패). 카탈로그에 치유 주문의 마나 기준 값이 없어(`OSPELL_GRID`는 공격 격자 전용) 값을 지어내지 않고는 이식할 수 없다. 라이브 게이트 연결(#106)이 다룬다.
+- **마나 검사·소비(D7)**: 오라클의 마나 검사(2/4/20 미만이면 실패)와 소비, SMENDW 실패 시 마나 4 소비를 옮기지 않는다. 그래서 마나가 4 미만인 BARBARIAN·FIGHTER·ASSASSIN 몬스터도 SMENDW에서 `spell_fail`을 굴리고 회복할 수 있다(오라클은 굴림 없이 실패). 카탈로그에 치유 주문의 마나 기준 값이 없어(`OSPELL_GRID`는 공격 격자 전용) 값을 지어내지 않고는 이식할 수 없다. 담당 이슈 미등록이다.
 - **SFHEAL 일일 제한(D8)**: `dec_daily(DL_FHEAL)` 제한(`class < CARETAKER`일 때만 적용)을 옮기지 않는다. 몬스터 daily 카운터 저장소가 없다. #106이 다룬다.
 
 ## 36주문 커버리지
@@ -194,11 +194,11 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 
 이 계층은 **순수 로직 + seam**만 이식한다. 다음은 명시적으로 후속 토픽이 담당한다.
 
-- **라이브 command 라우팅**: `study`는 **연결이 끝났다**(#120, `progress:study`). `cast`는 **공격 주문 연결이 끝났다**(#122, `progress:cast` — [magic.md](magic.md) §플레이어 시전). 회복·치유 8종(해독·개안술=영구 실명 해제 포함)의 플레이어 시전은 **#228 완료**다(위 §G7 플레이어 시전 소비처). 나머지 비-공격 주문의 플레이어 시전은 #229(버프 14종, PINVIS 해제)·#230(디버프 6종)이 담당한다. `teach`(#119), `read`/`drink`/`zap`(#86)은 여전히 #106에서 이어지는 토픽들이 담당한다.
+- **라이브 command 라우팅**: `study`는 **연결이 끝났다**(#120, `progress:study`). `cast`는 **공격 주문 연결이 끝났다**(#122, `progress:cast` — [magic.md](magic.md) §플레이어 시전). 회복·치유 8종(해독·개안술=영구 실명 해제 포함)의 플레이어 시전은 **#228 완료**다(위 §G7 플레이어 시전 소비처). 나머지 비-공격 주문의 플레이어 시전은 #229(버프 14종, PINVIS 해제)·#230(디버프 6종)이 담당한다. `teach`는 #119, 아이템 사용(`read`/`drink`/`zap`)은 #205가 담당한다.
 - **production boot 연결**(effect와 crtSpell을 라이브 tick에 조립) → #99.
 - **몬스터 마나 재생**(`mpcur += MAX(1, mpmax/6)`, A6 §9) → #99. 플레이어 마나 재생은 이미 이식됐다(#81 `progression.md`).
-- **아이템(scroll/potion/wand) delivery** → #86. 이 계층은 `gated=true`(CAST) effect만 다룬다.
-- **self-heal 마나 검사·소비, SFHEAL 일일 제한** → #106(D7·D8).
+- **아이템(scroll/potion/wand) delivery** → #205. 이 계층은 `gated=true`(CAST) effect만 다룬다.
+- **self-heal 마나 검사·소비**(D7) → 담당 이슈 미등록. **SFHEAL 일일 제한** → #106(D8).
 - **realm 성장 write 위치**: `realmGrowthAmount`는 순수 성장량 스칼라만 반환한다. 플레이어 시전의 write는 `applyRealmGrowth`와 핸들러의 저장 마킹이 담당한다(#122, D13). 몬스터 시전자의 `caster.realm[]` in-place write와 `markDirty` 연결은 이 계층에서 하지 않는다(#99). full-스냅샷 dirtyTracker의 last-write-wins와 충돌할 수 있는 부분은 연결할 때(#99) 조정한다.
 - **PvP 마법 사망과 숙련 손실**(`realm[n-5] -= profloss/(9-n)`) → 사망 처리 토픽이 담당한다. 이 계층의 realm 성장은 증가(+) write만 다룬다.
 - **PINVIS 해제**(시전할 때 caster의 은신 해제) → 라이브 caster 상태를 가진 토픽이 담당한다. 플레이어 공격 시전(#122)도 해제하지 않으며 #229로 이월했다.
@@ -207,5 +207,5 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 
 - **오라클**: `docs/notes/game-analysis-20260625/a6-magic.md`(§5 realm 성장·§6 버프 타이머·§7 디버프·§8 학습전수·§9 마나·§11 구현 버그) · `legacy/muhan/src/magic1.c`(study/teach·addrealm)·`magic2~8.c`(개별 effect)
 - **의존 스펙**: [magic.md](magic.md)(#84 Caster·dispatch·gate·offensiveSpell·crtSpell — 이 계층이 확장) · [progression.md](progression.md)(#81 exp 파이프·마나 재생·dirtyTracker) · [combat.md](combat.md)(#83 `statusEffects` `until` 관례·DoT) · [persistence.md](persistence.md)(characterSchema 영속·backfill)
-- **후속**: #86(아이템 delivery) · #99(production boot 연결·몬스터 마나 재생·realm write 연결) · #106(라이브 command 라우팅·self-heal 마나 연결)
+- **후속**: #205(아이템 delivery) · #119(`teach` 라우팅) · self-heal 마나 연결(D7, 담당 이슈 미등록). 라이브 라우팅 중 `study`(#120)·`cast`(#122·#228)는 연결이 끝났다.
 - **이슈**: #85(본 토픽) · 상위 #84(magic-core) · 에픽 #36(E6 규칙 엔진)

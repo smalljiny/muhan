@@ -317,7 +317,7 @@ health-pulse는 5초 주기 반복 writer라 write-behind의 field-ownership 위
 PFEARS(`ff` 공식 굴림)를 보는 else-if 체인으로 도주 여부를 boolean으로 정한다(PFEARS 공식 정정은 §오라클과 다른 구현 참조).
 
 두 모듈 모두 결정 로직까지만 제공한다. 선공은 #195가 `combatTick`의 선공 분기로 연결했다(아래 1단계).
-flee 이동 dispatch는 연결되지 않았다(후속). MDINVI 은신 플레이어 탐지는 substrate가 없고, 몬스터 자체 도주(MFLEER)는 오라클에서 dead code라서
+flee 이동 dispatch는 연결되지 않았다(#198). MDINVI 은신 플레이어 탐지는 substrate가 없고, 몬스터 자체 도주(MFLEER)는 오라클에서 dead code라서
 둘 다 이식하지 않았다.
 
 ### 몬스터 기반 틱(`onCombatTick`) — #91 라운드순서
@@ -544,7 +544,7 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 - 몬스터 전투 tick과 사망 seam(몬스터·플레이어)은 production boot에 연결돼 있다(위 "프로덕션 연결").
   MMAGIC 시전 seam도 채워졌다(magic). 특수공격 마커의 status 부여(독·질병·실명), 플레이어 HP·MP 재생 펄스,
   DoT와 재생의 단일 resolver 조립은 #189가 연결했다. 하지만 다음은 계산까지만 하고 연결하지 않는다.
-  - 에너지드레인 exp 차감, flee 실제 이동 dispatch(PWIMPY/PFEARS)는 후속이다(flee는 이슈 번호 미정).
+  - 에너지드레인 exp 차감, flee 실제 이동 dispatch(PWIMPY/PFEARS)는 후속이다(flee는 #198).
     선공 등록과 표적 선정 dispatch는 #195가 연결했다.
 - `distributeCreatureDeath`의 **exp 실제 누적은 연결돼 있다**(`ws/assembleDeathSeams.ts`가 라이브
   레지스트리에 반영하며, 오프너 처치와 tick 처치가 같은 seam을 쓴다). `alignmentDelta`는 아직 적용하지 않는다. 현재 `alignment` 값 범위가 `[0,2]`(#123)라
@@ -650,8 +650,13 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 
 ### 알려진 차이·후속(#189)
 
-- **OQ1 — 첫 pulse 시점(유보)**: 오라클 `LT_HEALS` 초기값을 확인하지 못해 `INITIAL_HEAL_INTERVAL_SEC=5`를 초안으로
-  쓴다. 도래 판정이 `now > lastAt + interval`이라 첫 pulse는 입장 tick+6에 실행된다. 확인되면 상수 한 줄만 바꾼다.
+- **OQ1 — 첫 pulse 시점(오라클 확인 결과)**: 포트는 `INITIAL_HEAL_INTERVAL_SEC=5`를 쓰고 1Hz로 평가하며, 도래 판정이
+  `now > lastAt + interval`(엄격 비교)이라 첫 pulse는 최초 관측 후 6초에 실행된다. 오라클은 신규 캐릭터가 `zero()`
+  (command1.c:217) 뒤 `init_ply`(player.c:92, 121-126)로 `LT_HEALS={ltime:t, interval:0}`에서 시작하고, 기존 캐릭터는
+  저장된 잔여 대기를 이어받는다. 평가는 진입 시 `init_ply`의 `update_ply`(player.c:219 — 재생 조건 `t > LT(...)`는
+  엄격 비교라 같은 초면 거짓이고 초 경계를 넘었으면 통과할 수 있다, player.c:587), `update_users` 20초 정기 호출
+  (update.c:49-50), 종료 경로(command5.c:1093, player.c:325)에서 일어나 포트의 1Hz 평가와 다르다. 상수 정합은 재생
+  주기 정합과 함께 다룰 후속이며 담당 이슈 미등록이다.
 - **OQ2 — statusEffects 와이어 미노출(유보)**: `character:stats`는 hp·mp만 싣고 `statusEffects`는 클라이언트에
   보내지 않는다. 클라이언트 표시 요구가 생기면 그때 결정한다. 지금은 hp·mp 변화로만 관측한다.
 - **OQ3 — 오프너 수집기(결정)**: 오프너 처치 기여자 통지는 tick 수집기와 **분리한 오프너 전용 인스턴스**로 한다
@@ -672,4 +677,4 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 - 오라클: `docs/notes/game-analysis-20260625/a5-combat.md` §5~7·§9
 - 의존 스펙: [stats-core.md](stats-core.md)(파생 thaco/AC·테이블·hp 상한) · [creature-spawn.md](creature-spawn.md)(활성 집합·`onCombatTick`/`onCreatureDeath` seam·`CreatureInstance`) · [persistence.md](persistence.md)(`characterSchema` 영속 필드·`statusEffects` v4) · [runtime-foundation.md](runtime-foundation.md)(1Hz `WorldClock`) · [progression.md](progression.md)(`applyPlayerDeath`·`regenVitals` — health-pulse 분기 A가 소비)
 - 이력: #189가 플레이어 재생·특수공격 상태 부여·DoT를 연결했다.
-- 후속: flee dispatch(이슈 번호 미정) · #129(수신자별 가시성 필터)·tick 관찰자 문장·무기 파손 문장(방 전파에는 없다) · #86(아이템·장비 — 장비용해·마모 substrate) · [magic.md](magic.md)(마법 코어 — `castSpell`·`fireDeath` seam 소비)
+- 후속: flee dispatch(#198) · #129(수신자별 가시성 필터)·tick 관찰자 문장·무기 파손 문장(방 전파에는 없다) · #205(아이템·장비 — 장비용해·마모 substrate) · [magic.md](magic.md)(마법 코어 — `castSpell`·`fireDeath` seam 소비)
