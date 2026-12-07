@@ -168,7 +168,7 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 - **id 지목 경로** — `GetInput.selector`는 이름(`{kind:'name', query, ordinal?}`)과 개체 id(`{kind:'instance', instanceId}`) 중 하나다. 판정 순서는 ① 돌 → ② 경비 → ③ 실명 → ④ 대상 해석이고, 4행의 대상 해석만 갈린다(이름은 `resolveRoomItem`, id는 `resolveRoomItemById`의 완전 일치). 5행 이후 판정은 두 경로가 같다. 1~3행이 대상 해석 앞이므로 경비·실명 상태에서는 방에 없는 id도 `guarded`·`blind`로 거부된다. id 경로의 돌 판정은 사용자가 친 서수가 없어 서수 1 기준이다. 스키마가 막는 지목 조합이 핸들러에 오면 라우터와 같은 문구의 `bad_payload`로 끊는다.
 - 관찰자 flags는 핸들러가 `composeCharacterFlags`로 1회 합성해 돌·대상 해석·실명 판정에 같은 스냅샷을 쓴다.
 
-**금화 성공 경로(#196)** — (1) `pickupMoney`로 `gold`를 가산하고(D14), (2) `room.items`에서 그 인스턴스를 참조 동일성으로 제거하고, (3) 새 `character`로 라이브 레지스트리에 재등록하고, (4) `markCharacterDirty`를 1회 부른다. 가산을 먼저 해서 던지더라도 방 아이템이 사라지지 않게 한다. 이어서 같은 방 다른 점유자에게 `item:observed` → `world:room`, 본인에게 `item:gotGold` → `world:room`을 보낸다(계약은 [transport-protocol.md](transport-protocol.md)). 금화 드롭이 이제 템플릿 0의 속성을 싣지만 줍기 판정·가산·이벤트는 그대로다.
+**금화 성공 경로(#196)** — (1) `pickupMoney`로 `gold`를 가산하고(D14), (2) `room.items`에서 그 인스턴스를 참조 동일성으로 제거하고, (3) 새 `character`로 라이브 레지스트리에 재등록하고, (4) `markCharacterDirty`를 1회 부른다. 가산을 먼저 해서 던지더라도 방 아이템이 사라지지 않게 한다. 이어서 같은 방 다른 점유자에게 `item:observed` → `world:room`, 본인에게 `item:gotGold` → `character:stats` → `world:room`을 보낸다(계약은 [transport-protocol.md](transport-protocol.md)). 금화 드롭이 이제 템플릿 0의 속성을 싣지만 줍기 판정·가산·이벤트는 그대로다.
 
 **일반 아이템 성공 경로(#222)** — 실패할 수 있는 준비를 모두 끝낸 뒤에만 상태를 바꾼다.
 1. 새 `_id`(Mongo ObjectId 16진 문자열)를 만들고 `toOwnedObject`로 소유 문서(v2)를 만든 뒤 `objectSchema`로 검증한다. 최상위 게이트를 통과해도 내용물이 저장 스키마 밖(`type > 14` 등)이면 변환이 실패한다 — 이때는 로그를 남기고 `error{internal}`로 끝내며 방·인벤·마킹·전송은 그대로다.
