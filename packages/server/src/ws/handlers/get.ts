@@ -133,15 +133,17 @@ function pickUpMoney(
     type: MONEY,
     value: item.value,
   })
-  room.items.splice(index, 1)
   const character: Character = { ...live.character, gold: goldAfter }
+  // 상태를 바꾸기 전에 응답 스탯을 만든다 — 파생(resolveHpMax 등)이 던져도 방·레지스트리가 바뀌지 않게 한다.
+  const statsEvent = characterStatsEvent(character)
+  room.items.splice(index, 1)
   deps.liveRegistry.register({ ...live, character })
   deps.markCharacterDirty(character._id, character)
 
   sendToObservers(deps, room, character._id, item)
   return [
     { type: 'item:gotGold', name: item.name, amount: item.value, gold: goldAfter },
-    characterStatsEvent(character),
+    statsEvent,
     { type: 'world:room', ...projectRoomView(room, deps.resolveCharacterName) },
   ]
 }

@@ -219,7 +219,7 @@
 - `{ type: 'character:stats', hpCurrent: int(min 0), hpMax: int, mpCurrent: int(min 0), mpMax: int, experience: int(min 0), level: int(min 1), stats: [int, int, int, int, int], gold: int(min 0) }` — 스탯 스냅샷(#121, v17에서 `stats`·`gold` 추가).
   - `stats`는 정수 5개 튜플로 `characterSchema.stats`와 같은 형태이며, 순서는 원작 순서 strength·dexterity·constitution·intelligence·piety다(`progress:trained.stats`와 같은 와이어 상수 `wireStatsSchema`를 공유한다). `gold`는 0 이상 정수(`min(0)`)로 `characterSchema.gold`를 미러한다. 형태·하한 일치는 `events.test.ts`의 교차 드리프트 테스트가 강제한다.
   - `combat:attack`·`progress:train`·`progress:study`·`progress:cast` **네 명령 모두** 성공하면(`progress:cast`는 `failed`·`mage-only`도 마나가 소비되므로 포함) 이 이벤트를 함께 보낸다. 스탯 변화 통지 경로를 하나로 통일해, 클라이언트가 이벤트 한 종만 보고 패널을 갱신하게 한다.
-  - 그 밖의 발생 지점: 신규 진입·재연결 진입 뷰의 마지막 프레임(아래 §진입 이벤트 순서)과 금화 줍기 응답(`item:gotGold` 다음, 아래 §줍기 성공 뒤 후속 `world:room`). 금화·능력치를 바꾸는 새 경로는 같은 응답에 이 이벤트를 덧붙인다(`characterStatsEvent.ts` 규약). 본인에게만 보내고 관찰자 브로드캐스트에는 싣지 않는다.
+  - 그 밖의 발생 지점(아래 둘 외에 tick 라운드·재생 pulse·처치 기여자·지원 주문 대상 경로는 [`combat.md`](combat.md)·[`magic.md`](magic.md) 참조): 신규 진입·재연결 진입 뷰의 마지막 프레임(아래 §진입 이벤트 순서)과 금화 줍기 응답(`item:gotGold` 다음, 아래 §줍기 성공 뒤 후속 `world:room`). 금화·능력치를 바꾸는 새 경로는 같은 응답에 이 이벤트를 덧붙인다(`characterStatsEvent.ts` 규약). 본인에게만 보내고 관찰자 브로드캐스트에는 싣지 않는다.
   - 상태 이벤트라 `correlationId`를 싣지 않는다.
   - 최대치(`hpMax`·`mpMax`)는 저장하지 않고 `resolveHpMax`·`resolveMpMax`로 파생한다(`progression/maxResolvers.ts`의 compute-on-read 계약 유지). numeric 하한은 `characterSchema`를 그대로 따른다.
   - `progress:trained`·`progress:studied`의 기존 필드는 그대로 둔다. 두 이벤트는 "무엇이 일어났는지"를 서술하는 도메인 이벤트이고, 이 이벤트는 현재 스탯 스냅샷이라 역할이 다르다.

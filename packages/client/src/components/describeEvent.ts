@@ -71,7 +71,8 @@
 // 화자 이름은 서버가 발화 시점에 실어 보내므로 selfCharacterId로 가르지 않는다. 문자열은 React 텍스트 노드로만
 // 렌더되므로 여기서 이스케이프하지 않는다.
 //
-// progress:trained(본인 연마 결과)는 `[연마] 레벨 <level>` 뒤에 오른 레벨 수와 승급을 붙여 한 줄로 쓴다.
+// progress:trained(본인 수련 결과)는 `[수련] 레벨 <level>` 뒤에 오른 레벨 수와 승급을 붙여 한 줄로 쓴다.
+// 머리말은 오라클 동사 `수련`(train)이다 — `연마`는 학습(study) 별칭이라 쓰지 않는다(ActionBar D6과 같다).
 // - levelsGained가 0보다 크면 ` (+<levelsGained>)`를 붙인다(무적·초인 승급은 레벨이 오르지 않아 0일 수 있다).
 // - prestige가 invincible이면 ` · 무적`, caretaker면 ` · 초인`, none이면 붙이지 않는다.
 // character:stats(스탯 스냅샷)는 로그 줄을 쓰지 않는다 — null을 돌려준다. 값은 스탯 패널이 보여 준다
@@ -316,7 +317,7 @@ function describeMagicObserved(event: MagicObservedEvent): string {
 
 function describeProgressTrained(event: ProgressTrainedEvent): string {
   const gained = event.levelsGained > 0 ? ` (+${event.levelsGained})` : ''
-  return joinSegments([`[연마] 레벨 ${event.level}${gained}`, PRESTIGE_TEXT[event.prestige]])
+  return joinSegments([`[수련] 레벨 ${event.level}${gained}`, PRESTIGE_TEXT[event.prestige]])
 }
 
 // 승급 표시 — Record라 승급 값이 늘면 키 누락이 컴파일 오류로 드러난다. none은 표시하지 않는다.
