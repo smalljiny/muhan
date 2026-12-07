@@ -47,6 +47,7 @@ describe('toPlayerCombatState', () => {
     accountId: 'acct-1',
     status: 'active',
     alignment: 1,
+    dailyUses: { fullHeal: { cur: 10, lastReset: 0 } },
   }
 
   /** 합성 기준 절대 틱 — statusEffects.until >= NOW면 활성이다. */

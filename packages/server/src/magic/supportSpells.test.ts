@@ -81,6 +81,7 @@ describe('SUPPORT_SPELLS 행별 오라클 값', () => {
   // 완치 heal — magic5.c:252-353.
   // 마나 20(:264-267) → 클래스 CLERIC·PALADIN(:269-273) → S_ISSET(:275-278). spell_fail 호출 없음.
   // 대상 없음 :325 (원문 오타 "존재하지 습니다" 보존).
+  // 일일 제한 dec_daily(DL_FHEAL) :283-287·:330-334 — 거부 문구는 같은 원문(#232).
   it('완치 SFHEAL', () => {
     expect(spellOf(SPELL_NO.SFHEAL)).toEqual({
       spellNo: SPELL_NO.SFHEAL,
@@ -90,11 +91,13 @@ describe('SUPPORT_SPELLS 행별 오라클 값', () => {
       failClasses: [],
       targeting: 'single',
       effect: { kind: 'fullHeal' },
+      dailyLimit: 'fullHeal',
       messages: {
         mana: '당신의 도력이 부족합니다.',
         class: '불제자와 무사만이 이 주술을 사용할 수 있습니다.',
         knowledge: '당신은 아직 그런 주술을 터득하지 못했습니다.',
         noTarget: '그런 사람이 존재하지 습니다.',
+        daily: '당신의 몸이 너무 피곤해 이 주술을 더 이상 펼칠 수 없습니다.',
       },
     })
   })
@@ -252,6 +255,15 @@ describe('SUPPORT_SPELLS 표 불변식', () => {
     for (const [no, spell] of SUPPORT_SPELLS) {
       expect('selfForbidden' in spell.messages).toBe(no === SPELL_NO.SRESTO)
     }
+  })
+
+  it('dailyLimit 행은 완치 하나이고, daily 문구는 dailyLimit 행에만 있다(#232)', () => {
+    const limited = [...SUPPORT_SPELLS.values()].filter((s) => s.dailyLimit !== undefined)
+    expect(limited.map((s) => s.spellNo)).toEqual([SPELL_NO.SFHEAL])
+    for (const [no, spell] of SUPPORT_SPELLS) {
+      expect('daily' in spell.messages).toBe(no === SPELL_NO.SFHEAL)
+    }
+    expect(spellOf(SPELL_NO.SFHEAL).messages.daily?.length ?? 0).toBeGreaterThan(0)
   })
 
   it('거부 문구에 개행 문자가 없다', () => {

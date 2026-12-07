@@ -335,8 +335,11 @@ export type SupportGateResult = { readonly ok: true } | CastGateRejection
 type SupportMessageKey = keyof SupportSpell['messages']
 type SupportGateStep = SupportSpell['gateOrder'][number]
 
-/** 표에서 주문별 문구를 꺼낸다. 비어 있으면 표 조립 오류이므로 통과·빈 문구로 흘리지 않고 던진다. */
-function supportMessage(spell: SupportSpell, key: SupportMessageKey): string {
+/**
+ * 표에서 주문별 문구를 꺼낸다. 비어 있으면 표 조립 오류이므로 통과·빈 문구로 흘리지 않고 던진다.
+ * 지원 시전 경로의 일일 판정(`castSupport.ts`)도 `daily` 문구를 이 함수로 꺼낸다.
+ */
+export function supportMessage(spell: SupportSpell, key: SupportMessageKey): string {
   const message = spell.messages[key]
   if (message === undefined) {
     throw new Error(`SUPPORT_SPELLS ${spell.spellNo}: messages.${key}가 없다`)
@@ -390,11 +393,25 @@ export interface SupportTargetDeps {
   readonly resolveCharacterName: ResolveCharacterName
   /** 라이브 레지스트리에 등록된(접속 중인) 캐릭터면 true. */
   readonly isLive: (characterId: string) => boolean
+  /**
+   * 실효 HP가 양수면 true(#234 D10) — 등록 전투상태가 있으면 그 `hpCurrent`, 없으면 라이브 문서 `hpCurrent`.
+   * `applySupportEffect` 기준값과 같은 출처다. 라이브 판정(`isLive`)과 섞지 않는다.
+   */
+  readonly hasPositiveHp: (characterId: string) => boolean
 }
 
 /** 주문별 대상 없음 거부 — 실패 분기에서만 만든다. */
 function noTargetRejection(spell: SupportSpell): SupportTargetResult {
   return { kind: 'rejected', message: supportMessage(spell, 'noTarget') }
+}
+
+/** 시전자 자신을 대상으로 할 때 — 실효 HP가 양수면 self, 아니면 noTarget(#234 D9). */
+function selfIfAlive(
+  deps: SupportTargetDeps,
+  casterId: string,
+  spell: SupportSpell,
+): SupportTargetResult {
+  return deps.hasPositiveHp(casterId) ? { kind: 'self' } : noTargetRejection(spell)
 }
 
 /** 사람 지목 selector — 이름(`name`) 또는 id(`player`). */
@@ -412,10 +429,11 @@ function resolvePlayerCandidate(
 }
 
 /**
- * 플레이어 지목을 해석한다 — "리졸버 → 자기 판정 → 라이브 → 이름" 순서. 첫 단계(리졸버)만 selector에 따라
+ * 플레이어 지목을 해석한다 — "리졸버 → 자기 판정 → 라이브 → HP → 이름" 순서. 첫 단계(리졸버)만 selector에 따라
  * 이름/id 리졸버를 고르고 나머지 단계는 두 경로가 같은 코드를 탄다. 자기 자신은 `selfAllowed`면 self,
  * 아니면 noTarget이다. 리졸버 미해석·이름 미해석·라이브 미등록도 noTarget이다 — 반영되지 않을 대상에
  * 마나·대기시간을 쓰지 않는다(`room` 해석의 `isLive` 필터와 대칭).
+ * 자기 자신(`selfAllowed`)은 시전자 HP, 타인은 `isLive` 바로 뒤에 대상 HP를 본다 — HP 0이면 noTarget(#234 D9).
  */
 function resolveNamedPlayer(
   deps: SupportTargetDeps,
@@ -427,8 +445,11 @@ function resolveNamedPlayer(
 ): SupportTargetResult {
   const characterId = resolvePlayerCandidate(deps, room, selector)
   if (characterId === undefined) return noTargetRejection(spell)
-  if (characterId === casterId) return selfAllowed ? { kind: 'self' } : noTargetRejection(spell)
+  if (characterId === casterId) {
+    return selfAllowed ? selfIfAlive(deps, casterId, spell) : noTargetRejection(spell)
+  }
   if (!deps.isLive(characterId)) return noTargetRejection(spell)
+  if (!deps.hasPositiveHp(characterId)) return noTargetRejection(spell)
   const name = deps.resolveCharacterName(characterId)
   if (name === undefined) return noTargetRejection(spell)
   return { kind: 'player', characterId, name }
@@ -437,13 +458,18 @@ function resolveNamedPlayer(
 /**
  * 지원 주문 대상을 해석한다(부작용 없음) — 스펙 §3.2·§3.3 대상 해석 표.
  *
- *   - `room`: selector를 무시한다(떠난 사람 id여도). `room.occupants` 중 `isLive`인 id 전원(시전자 포함, 도착 순서).
+ *   - `room`: selector를 무시한다(떠난 사람 id여도). `room.occupants` 중 `isLive`·`hasPositiveHp`인 id 전원
+ *     (시전자 포함, 도착 순서).
  *   - `creature`(몬스터 id): 지원 주문은 사람만 대상이라 `single`·`restore` 모두 noTarget이다(self로 바뀌지 않는다).
  *   - `single`: `none`이면 self(D3). 이름·id로 자기 자신이면 self, 다른 라이브 플레이어면 player, 못 찾으면
  *     (몬스터 이름·방에 없음·이름 미해석·라이브 미등록 포함) noTarget.
  *   - `restore`: `none`이면 CARETAKER↑만 self, 그 아래는 selfForbidden(magic3.c:570-573).
  *     클래스 게이트(⑧) 통과 후 호출 전제 — 실제로는 INVINCIBLE만 selfForbidden에 도달한다.
  *     대상이 있으면 다른 플레이어만 허용하고 자기 자신·부재는 noTarget이다(magic3.c:620-624).
+ *   - HP 0(#234 D9·D12, 스펙 §3.5 분기표): 실효 HP(`hasPositiveHp`)가 0 이하인 대상은 지목할 수 없다 — self로
+ *     끝나는 분기는 시전자 HP, 타인 지목은 `isLive` 바로 뒤에 대상 HP를 보고 noTarget으로 거부한다. `restore`
+ *     무지목 < CARETAKER의 selfForbidden·자기 지목 noTarget은 HP를 보지 않는다. `room`은 HP 0 점유자(시전자
+ *     포함)를 목록에서 뺄 뿐 거부하지 않는다(대상 0명이어도 통상 실행 — D13).
  */
 export function resolveSupportTarget(
   deps: SupportTargetDeps,
@@ -454,15 +480,18 @@ export function resolveSupportTarget(
   selector: CastTargetSelector,
 ): SupportTargetResult {
   if (spell.targeting === 'room') {
-    return { kind: 'room', characterIds: [...room.occupants].filter((id) => deps.isLive(id)) }
+    return {
+      kind: 'room',
+      characterIds: [...room.occupants].filter((id) => deps.isLive(id) && deps.hasPositiveHp(id)),
+    }
   }
   if (selector.kind === 'creature') return noTargetRejection(spell)
   if (spell.targeting === 'single') {
-    if (selector.kind === 'none') return { kind: 'self' }
+    if (selector.kind === 'none') return selfIfAlive(deps, casterId, spell)
     return resolveNamedPlayer(deps, room, casterId, spell, true, selector)
   }
   if (selector.kind === 'none') {
-    if (casterClass >= CARETAKER) return { kind: 'self' }
+    if (casterClass >= CARETAKER) return selfIfAlive(deps, casterId, spell)
     return { kind: 'rejected', message: supportMessage(spell, 'selfForbidden') }
   }
   return resolveNamedPlayer(deps, room, casterId, spell, false, selector)

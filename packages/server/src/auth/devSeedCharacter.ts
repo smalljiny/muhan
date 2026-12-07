@@ -2,8 +2,8 @@
  * dev 시드 캐릭터 영속 문서 빌더.
  *
  * 인메모리 dev 세션 인증이 노출하는 DEV_SEED_CHARACTER에 대응하는 `characters` 문서를 만든다.
- * 필드마다 출처를 고정한다 — 식별·요약 필드는 DEV_SEED_CHARACTER, vitals·spell store·schemaVersion·
- * 시작 방·소지금은 생성 경로와 같은 공유 함수·상수, experience·status·stats·alignment는 시드 고정값이다.
+ * 필드마다 출처를 고정한다 — 식별·요약 필드는 DEV_SEED_CHARACTER, vitals·spell store·dailyUses·
+ * schemaVersion·시작 방·소지금은 생성 경로와 같은 공유 함수·상수, experience·status·stats·alignment는 시드 고정값이다.
  *
  * 자동으로 드러나는 변경: 반환 타입이 `Character`라서 required 필드가 추가되면 type-check가 실패하고,
  * 값 제약(범위·enum 등)이 바뀌면 저장 시 characterSchema.parse가 부팅을 막는다.
@@ -19,6 +19,7 @@ import { DEV_SEED_CHARACTER } from './devSeedSessionAuth.js'
 import { START_ROOM, STARTING_GOLD } from './characterStartDefaults.js'
 import {
   CURRENT_CHARACTER_SCHEMA_VERSION,
+  seedDailyUses,
   seedSpellStore,
   seedVitals,
 } from '../repo/characterBackfill.js'
@@ -44,6 +45,7 @@ export function buildDevSeedCharacterDoc(accountId: string): Character {
     level,
     ...seedVitals(characterClass, level),
     ...seedSpellStore(),
+    dailyUses: seedDailyUses(level),
     schemaVersion: CURRENT_CHARACTER_SCHEMA_VERSION,
     currentRoom: START_ROOM,
     gold: STARTING_GOLD,

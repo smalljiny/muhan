@@ -100,6 +100,7 @@ function makeCharacter(id: string, accountId: string, currentRoom: number): Char
     accountId,
     status: 'active',
     alignment: 1,
+    dailyUses: { fullHeal: { cur: 10, lastReset: 0 } },
   }
 }
 

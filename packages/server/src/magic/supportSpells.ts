@@ -42,6 +42,8 @@ interface SupportSpellMessages {
   readonly noTarget?: string
   /** 자기 시전 불가 — 도력반 전용(INVINCIBLE의 자기 시전 거부, magic3.c:570-573). */
   readonly selfForbidden?: string
+  /** 일일 횟수 소진 — `dailyLimit`가 있는 행(완치)에만 둔다(magic5.c:283-287·330-334). */
+  readonly daily?: string
 }
 
 /** 지원 주문 한 행. */
@@ -65,6 +67,11 @@ export interface SupportSpell {
   readonly failClasses: 'all' | readonly number[]
   readonly targeting: SupportTargeting
   readonly effect: SupportEffectKind
+  /**
+   * 일일 횟수 제한 카운터 키(`Character.dailyUses`의 키). 있으면 지원 시전 경로가 대상 해석 뒤·마나 차감
+   * 전에 `consumeDaily`로 판정한다(class < CARETAKER만, #232 D5·D6). 완치 행에만 있다.
+   */
+  readonly dailyLimit?: 'fullHeal'
   readonly messages: SupportSpellMessages
 }
 
@@ -109,7 +116,7 @@ const ROWS: readonly SupportSpell[] = [
     },
   },
   // 완치 — magic5.c:264-278 게이트, :325 대상 없음(원문 오타 보존). spell_fail 없음.
-  // 오라클의 일일 제한(dec_daily(DL_FHEAL), magic5.c:283-287·330-334)은 후속 이슈로 보류했다(D1).
+  // 일일 제한은 `dailyLimit`로 지원 시전 경로가 판정한다(#232, magic5.c:283-287·330-334, class < CARETAKER만).
   {
     spellNo: SPELL_NO.SFHEAL,
     manaCost: 20,
@@ -118,11 +125,13 @@ const ROWS: readonly SupportSpell[] = [
     failClasses: [],
     targeting: 'single',
     effect: { kind: 'fullHeal' },
+    dailyLimit: 'fullHeal',
     messages: {
       mana: MANA_SHORT,
       class: '불제자와 무사만이 이 주술을 사용할 수 있습니다.',
       knowledge: '당신은 아직 그런 주술을 터득하지 못했습니다.',
       noTarget: '그런 사람이 존재하지 습니다.',
+      daily: '당신의 몸이 너무 피곤해 이 주술을 더 이상 펼칠 수 없습니다.',
     },
   },
   // 해독 — magic2.c:188-201 게이트(클래스 검사는 주석 처리), :202-208 spell_fail, :250 대상 없음.

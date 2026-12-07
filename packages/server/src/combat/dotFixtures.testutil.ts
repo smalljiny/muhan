@@ -38,6 +38,7 @@ export function makeChar(overrides: Partial<Character> = {}): Character {
     accountId: 'acct-1',
     status: 'active',
     alignment: 1,
+    dailyUses: { fullHeal: { cur: 10, lastReset: 0 } },
     ...overrides,
   }
 }

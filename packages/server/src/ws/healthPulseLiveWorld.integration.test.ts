@@ -218,3 +218,72 @@ describe('health-pulse — 프로덕션 조립 경로', () => {
     expectRegenPulse(h, resumedAt + REGEN_INTERVAL_SEC + 1)
   })
 })
+
+/** 등록 전투상태 우선, 없으면 라이브 문서의 hp(스펙 D10 실효 HP). 라이브 엔트리가 없으면 undefined. */
+function effectiveHp(h: LiveWorldHarness, id: string): number | undefined {
+  const registered = h.wiring.combatRegistry.get(id)
+  if (registered !== undefined) return registered.hpCurrent
+  return h.liveRegistry.get(id)?.character.hpCurrent
+}
+
+/** 독·질병에 걸린 HP 1 플레이어 — 첫 독 피해 pulse에서 죽는다. */
+function poisonedAtOneHp(): ReturnType<typeof player> {
+  return player(P, '갑돌', ARENA, {
+    hpCurrent: 1,
+    statusEffects: {
+      poison: { until: INDEFINITE_UNTIL, interval: 0 },
+      disease: { until: INDEFINITE_UNTIL, interval: 0 },
+    },
+  })
+}
+
+/**
+ * #234 G3 — DoT 사망 경로 조사(health-pulse 호출자). 정상 조립: 이 경로는 실효 HP ≤ 0 라이브 엔트리를 남기지
+ * 않는다. 부활 방 미해석 조립 오류: 이 경로는 실효 HP ≤ 0 라이브 엔트리를 남긴다 — 처리기가 seam 호출 전에
+ * 등록 상태 hp를 치사값으로 쓰고(`healthPulseWiring.ts` pulsePlayer 4단계), seam은 선행 조건 실패로 아무것도
+ * 바꾸지 않는다(seam 결함, 이슈 초안 대상). 현재 동작을 고정하며 프로덕션 코드를 바꾸지 않는다.
+ */
+describe('#234 G3 DoT 사망(health-pulse 호출자)', () => {
+  it('정상 조립: 이 경로는 실효 HP ≤ 0 라이브 엔트리를 남기지 않는다 — 독 치사 → 부활 뒤 등록 상태·라이브 문서 hp 최대치', async () => {
+    const h = harness({ seeds: [poisonedAtOneHp()] })
+    await enterAndSchedule(h, P)
+    const hpMax = resolveHpMax(h.live(P))
+
+    // 굴림 예산 1: 독 피해 1(hp<1 → 사망 래치).
+    pulseAt(h, FIRST_PULSE, [POISON_ROLL])
+
+    expect(h.live(P).currentRoom).toBe(REVIVE)
+    expect(h.state(P).hpCurrent).toBe(hpMax)
+    expect(h.live(P).hpCurrent).toBe(hpMax)
+    expect(effectiveHp(h, P)).toBeGreaterThan(0)
+  })
+
+  it('부활 방 미해석 조립 오류: 이 경로는 실효 HP ≤ 0 라이브 엔트리를 남긴다 — 등록 상태 hp를 치사값으로 쓴 뒤 seam이 로그만 남기고 반환', async () => {
+    const h = harness({ seeds: [poisonedAtOneHp()], omitReviveRoom: true })
+    await enterAndSchedule(h, P)
+    const expBefore = h.live(P).experience
+
+    h.setNow(FIRST_PULSE)
+    h.clearSent()
+    // 굴림 예산 1: 독 피해 1(hp<1 → 사망 래치).
+    combatRngScript.load([POISON_ROLL])
+    h.runHealthPulse()
+    expect(combatRngScript.remaining()).toBe(0)
+
+    // 사망 seam 분기 진입 — '부활 방을 찾을 수 없다' 1건.
+    const reviveErrors = h.logger.error.mock.calls.filter(
+      ([, msg]) => typeof msg === 'string' && msg.includes('부활 방을 찾을 수 없다'),
+    )
+    expect(reviveErrors).toHaveLength(1)
+
+    // seam이 아무것도 바꾸지 않았다 — 라이브 등록·전투 방 점유·경험치·독 그대로.
+    expect(h.liveRegistry.get(P)).toBeDefined()
+    expect(h.live(P).currentRoom).toBe(ARENA)
+    expect(h.arena.occupants.has(P)).toBe(true)
+    expect(h.live(P).experience).toBe(expBefore)
+    expect(h.live(P).statusEffects?.poison).toBeDefined()
+    // 처리기(healthPulseWiring 4단계)가 seam 호출 전에 등록 상태 hp를 치사값으로 썼다 — 실효 HP ≤ 0.
+    expect(h.state(P).hpCurrent).toBeLessThan(1)
+    expect(effectiveHp(h, P)).toBeLessThanOrEqual(0)
+  })
+})

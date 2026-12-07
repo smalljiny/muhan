@@ -1385,6 +1385,7 @@ function makeLiveCharacter(id: string, currentRoom: number): Character {
     accountId: SEED_ACCOUNT_ID,
     status: 'active',
     alignment: 1,
+    dailyUses: { fullHeal: { cur: 10, lastReset: 0 } },
   }
 }
 

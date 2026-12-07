@@ -1,4 +1,5 @@
 import { characterSchema, type Character } from 'shared'
+import { seedDailyUses } from '../repo/characterBackfill.js'
 
 /**
  * 캐릭터 시드 픽스처 — 서버 테스트가 공유하는 최소 유효 `Character` 문서.
@@ -41,10 +42,11 @@ export function makeCharacter(overrides: Partial<Character> = {}): Character {
     experience: 0,
     spells: new Array<number>(16).fill(0),
     realm: [0, 0, 0, 0],
-    schemaVersion: 6,
+    schemaVersion: 7,
     accountId: 'acct-1',
     status: 'active',
     alignment: 1,
+    dailyUses: seedDailyUses(7),
     ...overrides,
   })
 }

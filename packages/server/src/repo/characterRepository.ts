@@ -13,6 +13,7 @@ import {
   backfillCharacterV4,
   backfillCharacterV5,
   backfillCharacterV6,
+  backfillCharacterV7,
 } from './characterBackfill.js'
 
 const COLLECTION_NAME = 'characters'
@@ -52,10 +53,10 @@ export class CharacterRepository implements IRepository<Character> {
   }
 
   /**
-   * 조회 경로 공통 경계 게이트 — raw 문서를 backfill 합성 체인(V6∘V5∘V4∘V3∘V2)으로 올린 뒤 strict parse한다.
+   * 조회 경로 공통 경계 게이트 — raw 문서를 backfill 합성 체인(V7∘V6∘V5∘V4∘V3∘V2)으로 올린 뒤 strict parse한다.
    *
    * 이 게이트가 담당하는 불변식은 하나다: **backfill은 parse에 선행한다**. strict parse가
-   * hpCurrent/mpCurrent/level/experience/spells/realm/alignment 없는 구버전 문서를 거부하므로, 신규 조회
+   * hpCurrent/mpCurrent/level/experience/spells/realm/alignment/dailyUses 없는 구버전 문서를 거부하므로, 신규 조회
    * 쿼리가 backfill을 누락한 채 구버전 문서를 파싱해 런타임 거부되는 사고를 두 load 경로가 공유하는
    * 이 단일 구조로 차단한다.
    *
@@ -64,8 +65,10 @@ export class CharacterRepository implements IRepository<Character> {
    */
   private parseCharacterDoc(doc: Record<string, unknown>): Character {
     return characterSchema.parse(
-      backfillCharacterV6(
-        backfillCharacterV5(backfillCharacterV4(backfillCharacterV3(backfillCharacterV2(doc)))),
+      backfillCharacterV7(
+        backfillCharacterV6(
+          backfillCharacterV5(backfillCharacterV4(backfillCharacterV3(backfillCharacterV2(doc)))),
+        ),
       ),
     )
   }

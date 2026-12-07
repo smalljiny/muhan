@@ -1,6 +1,7 @@
 import {
   bonusOf,
   spellByNo,
+  type Character,
   type ClientCommand,
   type RoomNode,
   type ServerEvent,
@@ -8,10 +9,12 @@ import {
 } from 'shared'
 import { assemblePlayerCombatState, toCarry } from '../../combat/assemblePlayerCombatState.js'
 import { applyVitals } from '../../combat/applyVitals.js'
+import { CARETAKER } from '../../combat/constants.js'
 import type { PlayerCombatState } from '../../combat/playerState.js'
 import { toCaster, type Caster } from '../../magic/caster.js'
 import { spellCooldownSeconds } from '../../magic/castCooldown.js'
 import { castSupport } from '../../magic/castSupport.js'
+import { consumeDaily, fullHealDailyMax, type DailyCounter } from '../../magic/dailyLimit.js'
 import type { SupportSpell } from '../../magic/supportSpells.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { applySupportEffect } from '../applySupportEffect.js'
@@ -20,6 +23,7 @@ import { broadcastToObservers } from '../observerBroadcast.js'
 import {
   checkSupportGates,
   resolveSupportTarget,
+  supportMessage,
   type CastTargetSelector,
   type SupportTargetDeps,
 } from '../castGates.js'
@@ -34,7 +38,7 @@ import {
   type ResolvedSupportTarget,
 } from './castEvents.js'
 
-/** 지원 시전 경로 의존 — cast 핸들러 seam의 부분집합이다(새 의존성 없음, 스펙 §3.4 조립). */
+/** 지원 시전 경로 의존 — cast 핸들러 seam의 부분집합이다(스펙 §3.4 조립). 벽시계는 일일 판정 전용이다(#232 D8). */
 export type CastSupportDeps = Pick<
   CastHandlerDeps,
   | 'liveRegistry'
@@ -47,6 +51,7 @@ export type CastSupportDeps = Pick<
   | 'sendToCharacter'
   | 'sendToRoom'
   | 'logger'
+  | 'wallClockSec'
 >
 
 /**
@@ -84,14 +89,30 @@ function targetIdsOf(target: ResolvedSupportTarget, casterId: string): readonly 
 const LIVE_MISSING = '캐릭터 라이브 상태를 찾을 수 없습니다'
 
 /**
+ * 대상 해석용 실효 HP(#234 D10) — 등록 전투상태가 있으면 그 `hpCurrent`, 없으면 라이브 문서 `hpCurrent`
+ * (`applySupportEffect` 기준값과 같은 출처). 둘 다 없으면 0으로 본다(라이브 미등록은 `isLive`가 먼저 거른다).
+ */
+function effectiveHp(deps: CastSupportDeps, characterId: string): number {
+  const registered = deps.combatRegistry.get(characterId)
+  if (registered !== undefined) return registered.hpCurrent
+  return deps.liveRegistry.get(characterId)?.character.hpCurrent ?? 0
+}
+
+/**
  * 지원 주문(회복·치유 8종) 시전 경로 팩토리 — 스펙 §3.4 1~6단계.
  *
- * 1. **게이트·대상**: 전투상태 순수 조립 → `checkSupportGates`(⑧, 주문별 순서) → `resolveSupportTarget`.
+ * 1. **게이트·대상·일일 판정**: 전투상태 순수 조립 → `checkSupportGates`(⑧, 주문별 순서) →
+ *    `resolveSupportTarget`(HP 0 대상 제외 — #234 D9, 실효 HP는 `effectiveHp`) → (행에 `dailyLimit`가 있고
+ *    class < CARETAKER면) `consumeDaily`(#232).
  *    ⑦ class 0 거부는 공격 경로 전용이라 거치지 않는다(D17). 거부 갈래는 레지스트리·문서를 건드리지 않고
- *    `error{rule_rejected}`(id 반향)를 돌려준다(D10 — 대상 해석을 spell_fail보다 먼저 한다).
+ *    `error{rule_rejected}`(id 반향)를 돌려준다(D10 — 대상 해석을 spell_fail보다 먼저 한다). 일일 판정은
+ *    오라클(magic5.c:283 자기·:330 타인)과 같이 대상 해석 뒤·마나 차감 전이다 — 포트는 자기·타인 모두 대상
+ *    해석을 게이트 뒤에 하므로 이 한 지점이 두 분기와 같은 관찰 결과를 낸다(#232 D5). CARETAKER↑는 판정도
+ *    차감도 하지 않는다(D6). 날짜는 단조 틱 `now`가 아닌 벽시계 `wallClockSec`로 본다(D8).
  * 2. **등록·실행**: `combatRegistry.register(state)` → `castSupport`(마나 차감 → spell_fail → 효과 굴림).
  *    전회복도 한 번만 굴려 같은 효과를 방 전원에 쓴다(오라클 동일). 실행 컨텍스트는 `{ rng, room }`뿐이다(P6).
- * 3. **시전자 마나 반영**: `liveRegistry` 재조회 → `applyVitals(character, state)` → `register`.
+ * 3. **시전자 마나·일일 카운터 반영**: `liveRegistry` 재조회 → `applyVitals(character, state)`에 1단계가 통과시킨
+ *    차감 카운터(있으면)를 얹어 → `register` 1회. 영속은 5단계 `markCharacterDirty` 1회가 맡는다.
  * 4. **대상 반영**(restored): 대상마다 `applySupportEffect`. 시전자 본인이 대상이어도 같은 함수를 쓴다.
  * 5. **대기시간·응답**: restored면 **다시 읽은** 등록 상태에 `nextCastAt = now + spellCooldownSeconds(class)`
  *    (4단계의 `refreshCombatState`가 등록 객체를 교체했을 수 있다) → 시전자 재조회 → `refreshCombatState` →
@@ -118,15 +139,16 @@ export function createCastSupport(
     resolveRoomPlayerById: deps.resolveRoomPlayerById,
     resolveCharacterName: deps.resolveCharacterName,
     isLive: (characterId: string): boolean => deps.liveRegistry.get(characterId) !== undefined,
+    hasPositiveHp: (characterId: string): boolean => effectiveHp(deps, characterId) > 0,
   }
 
   return (input) => {
     const { command, casterId, room, now, spell } = input
 
     // 1. 게이트 ⑧·대상 해석(부작용 없음).
-    const resolved = resolveSupport(targetDeps, input)
+    const resolved = resolveSupport(targetDeps, deps.wallClockSec, input)
     if (!resolved.ok) return resolved.error
-    const { state, caster, spellName, target } = resolved
+    const { state, caster, spellName, target, dailyNext } = resolved
 
     // 2. 등록·실행 — castSupport가 등록 객체의 mpCurrent를 write-through로 차감한다.
     deps.combatRegistry.register(state)
@@ -138,10 +160,12 @@ export function createCastSupport(
       target.kind === 'self',
     )
 
-    // 3. 시전자 마나 반영 — 대상 반영(4단계)보다 먼저 문서에 써서 시전자 = 대상일 때 회복이 차감 위에 얹힌다.
+    // 3. 시전자 마나·일일 카운터 반영 — 대상 반영(4단계)보다 먼저 문서에 써서 시전자 = 대상일 때 회복이 차감
+    //    위에 얹힌다. 카운터는 마나와 같은 register 1회로 쓴다.
     const relive = deps.liveRegistry.get(casterId)
     if (relive === undefined) return makeErrorEvent('internal', LIVE_MISSING, command.id)
-    deps.liveRegistry.register({ ...relive, character: applyVitals(relive.character, state) })
+    const vitals = applyVitals(relive.character, state)
+    deps.liveRegistry.register({ ...relive, character: withDailyNext(vitals, dailyNext) })
 
     // 4·5a. 대상 반영과 대기시간(restored만). 반영된 시전자 외 대상이 6단계 received 수신자다.
     const recipients =
@@ -171,13 +195,20 @@ type ResolvedSupport =
       readonly caster: Caster
       readonly spellName: string
       readonly target: ResolvedSupportTarget
+      /** 일일 판정을 통과해 3단계에서 문서에 쓸 차감 카운터. 판정 대상이 아니면 undefined다. */
+      readonly dailyNext: DailyCounter | undefined
     }
 
 /**
- * 1단계 — 전투상태 순수 조립 → `checkSupportGates`(⑧) → 주문명 조회 → `resolveSupportTarget`(부작용 없음).
- * 진행 중 전투의 hp·mp·대기시간은 등록 상태에서 이어받는다. 거부는 `error{rule_rejected}`(id 반향)다.
+ * 1단계 — 전투상태 순수 조립 → `checkSupportGates`(⑧) → 주문명 조회 → `resolveSupportTarget` → 일일 판정
+ * (부작용 없음). 진행 중 전투의 hp·mp·대기시간은 등록 상태에서 이어받는다. 거부는 `error{rule_rejected}`
+ * (id 반향)다.
  */
-function resolveSupport(targetDeps: SupportTargetDeps, input: SupportCastInput): ResolvedSupport {
+function resolveSupport(
+  targetDeps: SupportTargetDeps,
+  wallClockSec: () => number,
+  input: SupportCastInput,
+): ResolvedSupport {
   const { command, casterId, room, spell } = input
   const state = assemblePlayerCombatState(
     input.live,
@@ -202,7 +233,41 @@ function resolveSupport(targetDeps: SupportTargetDeps, input: SupportCastInput):
     input.selector,
   )
   if (target.kind === 'rejected') return rejected('rule_rejected', target.message, command.id)
-  return { ok: true, state, caster, spellName, target }
+  const daily = judgeDaily(spell, state.class, input.live.character, wallClockSec)
+  if (!daily.ok) return rejected('rule_rejected', supportMessage(spell, 'daily'), command.id)
+  return { ok: true, state, caster, spellName, target, dailyNext: daily.next }
+}
+
+/** 일일 판정 결과 — 통과(차감 카운터, 판정 대상 아니면 undefined) 또는 소진. */
+type DailyJudgement =
+  { readonly ok: true; readonly next: DailyCounter | undefined } | { readonly ok: false }
+
+/**
+ * 일일 횟수 판정(#232) — 행에 `dailyLimit`가 없거나 시전자가 CARETAKER↑면 판정하지 않는다(D6). 최대치는
+ * 리셋 시점의 레벨로 계산하고(D3), 날짜는 벽시계로 본다(D8). 문서를 바꾸지 않는다 — 통과한 카운터는
+ * 3단계가 쓴다. `max ≥ 10`이라 리셋 직후 거부는 없어 거부 갈래가 버리는 리셋 결과도 없다.
+ */
+function judgeDaily(
+  spell: SupportSpell,
+  casterClass: number,
+  character: Character,
+  wallClockSec: () => number,
+): DailyJudgement {
+  if (spell.dailyLimit === undefined || casterClass >= CARETAKER) {
+    return { ok: true, next: undefined }
+  }
+  const result = consumeDaily(
+    character.dailyUses[spell.dailyLimit],
+    fullHealDailyMax(character.level),
+    wallClockSec(),
+  )
+  return result.allowed ? { ok: true, next: result.next } : { ok: false }
+}
+
+/** 3단계 — 차감 카운터가 있으면 문서의 완치 카운터를 새 객체로 교체한다(입력 불변). */
+function withDailyNext(character: Character, dailyNext: DailyCounter | undefined): Character {
+  if (dailyNext === undefined) return character
+  return { ...character, dailyUses: { ...character.dailyUses, fullHeal: dailyNext } }
 }
 
 function rejected(

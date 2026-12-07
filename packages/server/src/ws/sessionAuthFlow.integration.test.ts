@@ -69,6 +69,7 @@ function makeCharacter(overrides: Partial<Character> = {}): Character {
     accountId: ACCT_A,
     status: 'active',
     alignment: 1,
+    dailyUses: { fullHeal: { cur: 10, lastReset: 0 } },
     ...overrides,
   }
 }

@@ -1,18 +1,19 @@
 import { computeHpMax, computeMpMax, neededExp, type EffectiveStatContext } from 'shared'
+import { fullHealDailyMax } from '../magic/dailyLimit.js'
 
 /**
- * 현재 Character 스키마 버전. alignment를 required로 올린 v6가 최신이다.
+ * 현재 Character 스키마 버전. 완치 일일 카운터(dailyUses)를 required로 도입한 v7이 최신이다.
  * v1 문서(vitals·level 없음)는 backfillCharacterV2가, v2 문서(experience 없음)는
  * backfillCharacterV3가, v3 문서는 backfillCharacterV4가, v4 문서(spells·realm 없음)는
- * backfillCharacterV5가, v5 문서(alignment 없음)는 backfillCharacterV6가 load 직전 순차
- * 올린다(합성 체인 V6∘V5∘V4∘V3∘V2). 생성 경로(createCharacter)와 이 상수를 공유해
- * 버전 드리프트를 차단한다.
+ * backfillCharacterV5가, v5 문서(alignment 없음)는 backfillCharacterV6가, v6 문서(dailyUses 없음)는
+ * backfillCharacterV7이 load 직전 순차 올린다(합성 체인 V7∘V6∘V5∘V4∘V3∘V2). 생성 경로
+ * (createCharacter)와 이 상수를 공유해 버전 드리프트를 차단한다.
  *
- * stepwise 마이그레이션 규약: 각 스텝 함수(V2·V3·V4·V5·V6)의 진입 가드와 출구 스탬프는 자기 리터럴
+ * stepwise 마이그레이션 규약: 각 스텝 함수(V2·V3·V4·V5·V6·V7)의 진입 가드와 출구 스탬프는 자기 리터럴
  * 버전에 매인다(CURRENT 참조 금지). CURRENT가 다음 버전으로 오르면 이전 스텝이 자기 대상
- * 문서를 지나쳐 vitals/level/spells/alignment를 silent 클로버하는 회귀를 막는 불변식이다.
+ * 문서를 지나쳐 vitals/level/spells/alignment/dailyUses를 silent 클로버하는 회귀를 막는 불변식이다.
  */
-export const CURRENT_CHARACTER_SCHEMA_VERSION = 6
+export const CURRENT_CHARACTER_SCHEMA_VERSION = 7
 
 /**
  * computeHpMax/computeMpMax는 characterClass·level만 읽지만 EffectiveStatContext는
@@ -53,6 +54,16 @@ export function seedSpellStore(): {
   realm: [number, number, number, number]
 } {
   return { spells: new Array<number>(16).fill(0), realm: [0, 0, 0, 0] }
+}
+
+/**
+ * 일일 횟수 카운터 시드 — 완치(fullHeal)를 level 기준 최대치로 채우고 lastReset은 0으로 둔다.
+ * 생성 경로(createCharacter)·개발 시드(buildDevSeedCharacterDoc)·v6→v7 backfill이 공유하는 단일
+ * 시드 출처(seedSpellStore 선례)다. lastReset 0은 첫 판정의 날짜 비교에서 반드시 리셋되므로, 기존
+ * 캐릭터도 손해 없이 꽉 찬 카운터로 출발한다. 호출마다 새 객체를 만들어 문서 간 별칭을 남기지 않는다.
+ */
+export function seedDailyUses(level: number): { fullHeal: { cur: number; lastReset: number } } {
+  return { fullHeal: { cur: fullHealDailyMax(level), lastReset: 0 } }
 }
 
 /**
@@ -178,5 +189,33 @@ export function backfillCharacterV6(raw: Record<string, unknown>): Record<string
     // parse 에러로 드러나야 하므로 여기서 범위는 보지 않는다.
     ...(Number.isInteger(raw.alignment) ? {} : { alignment: 0 }),
     schemaVersion: 6,
+  }
+}
+
+/**
+ * v6 raw 문서를 v7로 올리는 순수 스텝 헬퍼 — 합성 체인의 여섯 번째 단계다.
+ *
+ * v7은 완치 일일 카운터 dailyUses를 required로 도입했다. strict parse가 dailyUses가 없는 문서를
+ * 거부하므로 V5·V6의 필수 필드 시딩과 대칭으로 seedDailyUses(level)로 시딩한다. v6 이하에는
+ * dailyUses가 존재할 수 없었으므로 V5처럼 무조건 시딩한다(V6의 조건부 시딩과 대조).
+ *
+ * level은 `Number.isInteger`로 읽는다(V6 alignment 관용) — null·NaN·1.5 같은 손상 값은 level 1
+ * 기준으로 시딩한다. level 값 자체의 오류는 여기서 고치지 않고 parse 에러로 드러나게 둔다.
+ *
+ * 진입 가드·출구 스탬프는 리터럴 7에 매인다(CURRENT 참조 금지) — CURRENT가 8로 오른 뒤에도
+ * 이 스텝은 v7 문서를 통과시켜(차감된 카운터를 최대치로 재시딩하지 않고) 다음 스텝에 넘겨야 하기
+ * 때문이다. schemaVersion>=7 문서는 그대로 반환한다(passthrough). 원본을 변형하지 않고 스프레드로
+ * 새 객체를 반환한다.
+ */
+export function backfillCharacterV7(raw: Record<string, unknown>): Record<string, unknown> {
+  const version = typeof raw.schemaVersion === 'number' ? raw.schemaVersion : 0
+  if (version >= 7) return raw
+
+  // Number.isInteger는 타입 가드가 아니라 typeof로 number를 먼저 좁힌다.
+  const level = typeof raw.level === 'number' && Number.isInteger(raw.level) ? raw.level : 1
+  return {
+    ...raw,
+    dailyUses: seedDailyUses(level),
+    schemaVersion: 7,
   }
 }

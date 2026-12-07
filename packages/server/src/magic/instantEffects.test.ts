@@ -387,6 +387,7 @@ function makeCharacter(over: Partial<Character> = {}): Character {
     accountId: 'a-1',
     status: 'active',
     alignment: 1,
+    dailyUses: { fullHeal: { cur: 10, lastReset: 0 } },
     ...over,
   }
 }
