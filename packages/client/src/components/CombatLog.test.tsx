@@ -155,14 +155,14 @@ describe('CombatLog auto scroll', () => {
 
   it('(b) keeps the position when 25px or more above the bottom', () => {
     const { rerender } = render(<CombatLog events={rows([1, 2, 3])} />)
-    // 거리 = 100 - 0 - 50 = 50
-    const model: ScrollModel = { scrollHeight: 100, clientHeight: 50, scrollTop: 0 }
+    // 거리 = 100 - 25 - 50 = 25 — (a)의 24px과 함께 임계 경계를 양쪽에서 고정한다.
+    const model: ScrollModel = { scrollHeight: 100, clientHeight: 50, scrollTop: 25 }
     const setScrollTop = installScrollModel(combatLog(), model)
 
     rerender(<CombatLog events={rows([1, 2, 3, 4])} />)
 
     expect(setScrollTop).not.toHaveBeenCalled()
-    expect(combatLog().scrollTop).toBe(0)
+    expect(combatLog().scrollTop).toBe(25)
   })
 
   it('(c) does not scroll on a removal-only commit, then follows the next new row', () => {

@@ -48,6 +48,12 @@ vi.mock('../../economy/moneyService.js', async (importOriginal) => {
   return { ...actual, pickupMoney: vi.fn(actual.pickupMoney) }
 })
 
+// 스탯 파생 실패 회귀 테스트용 — 기본은 원 구현에 위임하고, 한 테스트만 mockImplementationOnce로 던지게 한다.
+vi.mock('../characterStatsEvent.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../characterStatsEvent.js')>()
+  return { ...actual, characterStatsEvent: vi.fn(actual.characterStatsEvent) }
+})
+
 beforeEach(() => {
   vi.clearAllMocks()
 })
@@ -471,6 +477,30 @@ describe('createGetHandler — 소유 문서 변환 실패', () => {
     expect(markCharacterDirty).not.toHaveBeenCalled()
     expect(sendToRoom).not.toHaveBeenCalled()
     expect(logger.error).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('createGetHandler — 금화 줍기 스탯 파생 실패', () => {
+  it('characterStatsEvent가 던지면 예외를 전파하고 방·라이브 레지스트리·마킹·관찰자 전송을 건드리지 않는다', () => {
+    vi.mocked(characterStatsEvent).mockImplementationOnce(() => {
+      throw new Error('파생 실패')
+    })
+    const coin = makeCoin('i-coin')
+    const room = makeRoom({ items: [coin] })
+    const character = makeChar()
+    const { deps, registry, registerSpy, markCharacterDirty, sendToRoom } = makeDeps({
+      character,
+      room,
+    })
+    registerSpy.mockClear()
+
+    expect(() => run(deps, { type: 'item:get', target: '동전' })).toThrow('파생 실패')
+
+    expect(room.items).toEqual([coin])
+    expect(registerSpy).not.toHaveBeenCalled()
+    expect(registry.get(ACTOR_ID)?.character).toBe(character)
+    expect(markCharacterDirty).not.toHaveBeenCalled()
+    expect(sendToRoom).not.toHaveBeenCalled()
   })
 })
 

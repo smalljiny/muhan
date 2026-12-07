@@ -884,6 +884,8 @@ describe('serverEventSchema (server→client 봉투)', () => {
         [1, 2, 3, 4, 5],
         [1, 2, 3, 4, 5, 6],
         [1, 2, 3, 4, 1.5],
+        [0, 0, 0, 0, 0],
+        [-1, 1, 2, 3, 4],
       ]
 
       for (const stats of cases) {
