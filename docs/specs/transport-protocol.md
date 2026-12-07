@@ -78,7 +78,7 @@
   - `direction`은 방 그래프 출구 **이름**과 정확히 일치해야 하는 문자열이다. 상한 32는 입력 위생용이다(어떤 출구 이름도 이 안에 든다).
   - 방향 별칭과 단축키 해석은 클라 책임이다. 서버는 해석된 최종 문자열만 받고 `resolveExit` mode를 `directional`로 고정한다. flee/sneak/named는 와이어에 노출하지 않는다. `targetOrdinalPayloadSchema`를 재사용하지 않는 이유가 이것이다.
   - 기준은 [`live-world-foundation.md`](live-world-foundation.md)다.
-- `{ type: 'progress:train', id?: string }` — 연마.
+- `{ type: 'progress:train', id?: string }` — 수련(오라클 `수련`, `연마`는 학습 별칭).
   - **인자가 없다.** 훈련방 여부, 클래스 일치, exp·gold 게이트를 전부 서버(`progression/train`)가 담당한다. 그래서 클라는 의도만 보내고, 대상이나 수량 같은 인자를 두지 않는다(입력 위생 부담 0).
   - `id`는 선택적인 상관 키다. 성공 통지 `progress:trained`는 상태 이벤트라 상관 키를 싣지 않는다. 거부하면 `error` 이벤트가 이 `id`를 `correlationId`로 돌려준다.
   - 기준은 [`progression.md`](progression.md)다.

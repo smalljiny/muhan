@@ -1,16 +1,16 @@
 # 진행 루프 (Progression)
 
-> 무한 플레이어 진행 파이프 — 경험치 곡선·명시 연마 레벨업·능력치 성장·HP/MP 최대치 compute-on-read·HP/MP 재생·PvE 사망 페널티·무적/초인 승급. 원본 동작을 충실히 재현하되 결정적 순수 변이 + WorldClock 슬롯으로 재구현한다.
+> 무한 플레이어 진행 파이프 — 경험치 곡선·명시 수련 레벨업·능력치 성장·HP/MP 최대치 compute-on-read·HP/MP 재생·PvE 사망 페널티·무적/초인 승급. 원본 동작을 충실히 재현하되 결정적 순수 변이 + WorldClock 슬롯으로 재구현한다.
 
 ## 개요
 
-무한의 플레이어 진행은 자동이 아니다. 경험치는 몬스터 처치·퀘스트로 누적되지만 **레벨업은 `연마`(train) 명령으로만** 발생한다 — 수련장(`RTRAIN` 방)에서 직업 매칭·경험치 임계·gold를 모두 충족해야 승급한다. 능력치는 4레벨 주기로만 성장하고, HP/MP는 5초 틱으로 재생하며, 사망은 exp를 깎되 레벨은 유지한다. 최상위는 승급(무적 L100 리셋·초인 L127 고정)으로 이어진다.
+무한의 플레이어 진행은 자동이 아니다. 경험치는 몬스터 처치·퀘스트로 누적되지만 **레벨업은 `수련`(train) 명령으로만** 발생한다 — 수련장(`RTRAIN` 방)에서 직업 매칭·경험치 임계·gold를 모두 충족해야 승급한다. 능력치는 4레벨 주기로만 성장하고, HP/MP는 5초 틱으로 재생하며, 사망은 exp를 깎되 레벨은 유지한다. 최상위는 승급(무적 L100 리셋·초인 L127 고정)으로 이어진다.
 
 이 도메인은 stats-core(#80) 파생 스탯 닫힌 식 resolver의 첫 진행-측 소비자이자, runtime-foundation(#67) WorldClock `register` 확장 지점(seam)의 첫 실소비자(재생 5초 슬롯)다. 새 스케줄러·새 스탯 공식을 만들지 않고 확정된 seam에 얹는다.
 
 진행은 **결정적**이다 — exp·레벨업·성장·재생·사망 페널티에 확률 굴림이 없고 RNG 주입 seam도 없다(전투 데미지는 #82 담당).
 
-원본 동작 명세(오라클): `command7.c`(연마)·`player.c`(재생·성장)·`creature.c`(사망)·`global.c`(needed_exp·level_cycle 테이블)·`mtype.h`(class enum·방 플래그).
+원본 동작 명세(오라클): `command7.c`(수련)·`player.c`(재생·성장)·`creature.c`(사망)·`global.c`(needed_exp·level_cycle 테이블)·`mtype.h`(class enum·방 플래그).
 
 ## 구조
 
@@ -23,7 +23,7 @@
 | `shared/progression/maxResolvers.ts` | shared | `resolveHpMax`/`resolveMpMax`(compute-on-read)·`clampVital` |
 | `shared/progression/levelUp.ts` | shared | `upLevel(char)`/`downLevel(char)` 순수 변이(능력치 성장·최대치 재동기화) |
 | `shared/progression/prestige.ts` | shared | `classifyPrestige`·`invinciblePrestige`·`caretakerPrestige` |
-| `server/progression/train.ts` | server | `연마` 3게이트 핸들러(location→exp→gold)·prestige 디스패치·배치 upLevel |
+| `server/progression/train.ts` | server | `수련` 3게이트 핸들러(location→exp→gold)·prestige 디스패치·배치 upLevel |
 | `server/progression/regen.ts` | server | `regenVitals` 순수(1회분 재생량 계산). 호출 주기·분기는 `combat/healthPulse.ts`와 `ws/healthPulseWiring.ts`가 맡는다 |
 | `server/progression/death.ts` | server | `applyPlayerDeath` PvE 사망 페널티 순수 소비자, `DEFAULT_REVIVE_ROOM`(1008), `assertReviveRoom`(부팅 시 부활 방 존재 확인) |
 | `shared/oracle/fixtures/needed_exp.json`·`level_cycle.json` | shared | 골든 fixture(옮겨 적기+독립 참조+하드 리터럴 앵커) |
@@ -42,15 +42,15 @@ backfill 시딩은 level과 일치: `level<=1 ? 0 : neededExp(level-1)`(그 레�
 
 `neededExp(level)` — `level≤128`: `needed_exp[level-1]`; `level>128`: `needed_exp[126] + (level-127)×5,000,000`(선형 확장). `neededExp(L)`은 L→L+1 승급 임계다. `expToLevel(exp)`는 `needed_exp` 선형 스캔으로 exp가 충족하는 최대 레벨을 반환(사망 클램프 소비). `needed_exp` 값은 골든 fixture로 검증한다(`neededExp(1)===128`·`neededExp(128)===190,000,000`·`neededExp(129)===110,000,000` 등 하드 리터럴 앵커).
 
-### 명시 연마 (train)
+### 명시 수련 (train)
 
-`연마` 명령은 3게이트를 순서대로 판정한다:
+`수련` 명령은 3게이트를 순서대로 판정한다:
 
-1. **위치 게이트** — 방 `RTRAIN`(비트 3) 필수. 클래스 매칭: `bit[i]=(class-1)&(1<<i)`(i=0..2)를 방의 `RTRAIN+3-i`(비트 6/5/4, **역순**)와 대조, 불일치면 실패. `class≥무적(9)`은 클래스 서브매칭 면제(base `RTRAIN`은 필수). `초인(10)`은 연마 금지. (help/rflags의 `RTRAIN=4`는 off-by-one이라 무시 — mtype.h·컴파일 코드의 3이 기준.)
+1. **위치 게이트** — 방 `RTRAIN`(비트 3) 필수. 클래스 매칭: `bit[i]=(class-1)&(1<<i)`(i=0..2)를 방의 `RTRAIN+3-i`(비트 6/5/4, **역순**)와 대조, 불일치면 실패. `class≥무적(9)`은 클래스 서브매칭 면제(base `RTRAIN`은 필수). `초인(10)`은 수련 금지. (help/rflags의 `RTRAIN=4`는 off-by-one이라 무시 — mtype.h·컴파일 코드의 3이 기준.)
 2. **exp 게이트** — `experience ≥ neededExp(level)`.
 3. **gold 게이트** — `gold ≥ goldToTrain(level)`. `goldToTrain(level) = trunc(neededExp(min(level, 127)) / 20)` — `level<128`은 `trunc(neededExp(level)/20)`, **`level≥128`은 `trunc(neededExp(127)/20)=5,000,000`으로 clamp**(오라클 command7.c:595-596). exp 게이트의 expNeeded는 clamp 없이 선형 확장하므로 별개다.
 
-세 게이트 통과 시: **prestige 우선 분기**(train 진입 시 1회 평가) — 승급 대상이면 gold 차감 후 전이하고 종료(배치 루프 스킵). 아니면 **배치 do-while 루프**: gold 차감 → `upLevel` → 다음 임계 재계산, `neededExp≤experience && goldToTrain≤gold`인 동안 반복. 일반직(`class<9`)은 정확히 `level===100`에서 정지(다음 연마에서 무적 승급); 무적(`class 9`)은 exp/gold 소진까지 상승. train은 exp를 깎지 않는다 — 레벨만 오르고 임계가 올라가 결국 종료한다. 성공 시 새 Character를 반환하고 최종 스냅샷을 `markCharacterDirty`로 1회 기록(입력 무변이).
+세 게이트 통과 시: **prestige 우선 분기**(train 진입 시 1회 평가) — 승급 대상이면 gold 차감 후 전이하고 종료(배치 루프 스킵). 아니면 **배치 do-while 루프**: gold 차감 → `upLevel` → 다음 임계 재계산, `neededExp≤experience && goldToTrain≤gold`인 동안 반복. 일반직(`class<9`)은 정확히 `level===100`에서 정지(다음 수련에서 무적 승급); 무적(`class 9`)은 exp/gold 소진까지 상승. train은 exp를 깎지 않는다 — 레벨만 오르고 임계가 올라가 결국 종료한다. 성공 시 새 Character를 반환하고 최종 스냅샷을 `markCharacterDirty`로 1회 기록(입력 무변이).
 
 #### 라이브 연결 (`progress:train`)
 
@@ -64,7 +64,7 @@ backfill 시딩은 level과 일치: `level<=1 ? 0 : neededExp(level-1)`(그 레�
 
 `train()`이 새 `Character`를 반환하고 `LiveCharacter.character`가 `readonly`라 in-place 갱신(`world:move` 방식)이 불가능해 엔트리를 통째로 교체한다. 이는 **턴 밖으로 `LiveCharacter` 참조를 보유하는 코드가 0건**이라는 불변식 위에 선다(현재 모든 소비자가 매 호출마다 `liveRegistry.get`으로 재조회한다). `register`가 순수 Map 교체라는 사실만으로는 근거가 부족하다. 회귀 테스트는 **디스패치 경로 위의 캐시만** 잡으므로(같은 명령 2회 디스패치), 후속 토픽이 `ConnectionContext`나 세션 바인딩에 `LiveCharacter`를 캐시하려면 이 불변식을 먼저 다시 판단한다 — 깨지면 결과 필드 in-place 복사로 전환해야 한다.
 
-**권한 정책은 기본 allow다.** `permissionPort`에 명령별 정책을 두지 않는다 — 연마 게이트는 `train()`의 3게이트가 단독 담당하므로 권한 레이어에 중복 게이트를 두면 두 레이어가 분기하고 거부 코드도 `rule_rejected`/`forbidden`으로 갈린다. 클래스·레벨·방 플래그 기반 실 RBAC는 E5 실 어댑터 담당이다.
+**권한 정책은 기본 allow다.** `permissionPort`에 명령별 정책을 두지 않는다 — 수련 게이트는 `train()`의 3게이트가 단독 담당하므로 권한 레이어에 중복 게이트를 두면 두 레이어가 분기하고 거부 코드도 `rule_rejected`/`forbidden`으로 갈린다. 클래스·레벨·방 플래그 기반 실 RBAC는 E5 실 어댑터 담당이다.
 
 핸들러는 동기 `CommandHandler` 계약을 유지한다 — train은 DB 조회가 불필요하다(라이브 레지스트리·방 그래프만 사용). 와이어 계약은 [`transport-protocol.md`](transport-protocol.md)가 기준이다.
 
@@ -110,10 +110,10 @@ backfill 시딩은 level과 일치: `level<=1 ? 0 : neededExp(level-1)`(그 레�
 
 - **HP/MP 최대치 미저장** — 저장하지 않고 compute-on-read. 최대치 재계산 goal은 on-read 계산으로 재해석한다(D2).
 - **RHEALR `interval/=3` 케이던스 가속은 health-pulse가 재현한다** — `regenVitals`는 +100 가산만 하고, 방별 케이던스(`trunc(5/3)=1`초)는 플레이어별 `LT_HEALS` 스케줄이 담당한다.
-- **오라클 상태 guard** — 재생의 `RPHARM`/질병/독 guard(`!ill && !PPOISN`)는 health-pulse 분기 디스패치가 맡고(`regenVitals`는 guard 통과 후 재생량만 계산), 사망의 독/질병 해제(`PPOISN`/`PDISEA`)는 `applyPlayerDeath`가 한다. 연마의 `PBLIND`/`PUPDMG` guard는 여전히 이식하지 않았다.
+- **오라클 상태 guard** — 재생의 `RPHARM`/질병/독 guard(`!ill && !PPOISN`)는 health-pulse 분기 디스패치가 맡고(`regenVitals`는 guard 통과 후 재생량만 계산), 사망의 독/질병 해제(`PPOISN`/`PDISEA`)는 `applyPlayerDeath`가 한다. 수련의 `PBLIND`/`PUPDMG` guard는 여전히 이식하지 않았다.
 - **오라클 대비 의도된 차이**: 정상 레벨업 `hpCurrent` 미상승(원본 `%4` 풀회복 비재현, 재생이 채움); 사망 시 `down_level` 미호출·레벨 유지(오라클은 down_level 호출, A7 §11 재해석); 무적 리셋이 `level=1`에서 종료(원본 fall-through +1 비재현).
 - **regen·death·train 모두 연결됨** — train은 `progress:train`으로 라이브 연결됐고, death seam은 사망 seam `firePlayerDeath`가 실행한다. regen은 #189가 health-pulse 분기 A로 연결했다(플레이어별 `LT_HEALS` 스케줄, `ws/healthPulseWiring.ts`). 그래서 사망 취소 상태(hp 0 저장)도 다음 pulse 재생으로 해소된다. cross-topic 접합면 X1(death seam 실행·연결)·X2(level 변경 후 라이브 뷰 refresh·초인 4d4+4 주사위)·X3(hpCurrent/mpCurrent 이중 홈 sync)은 #82 combat-resolve 인터페이스 확정(rebase) 시점의 조정점으로 남긴다.
-- **write-path 조정 — gold가 write-behind에 진입했다** — train·regen은 full Character 스냅샷을 markDirty한다. dirtyTracker가 키당 full 스냅샷 last-write-wins 교체라, bank 직접 write·#82 이중 홈 같은 out-of-band DB write를 이후 flush가 알림 없이 revert할 수 있다(특히 regen은 반복 writer). train 연결로 **연마 비용 차감이 write-behind로 흐르기 시작**했으므로 이제 한쪽 경로는 활성화된 상태다 — 충돌 상대인 은행 직접 write가 dormant라 아직 도달 불가하며, 은행 명령 연결은 #43 해소까지 blocking이다([`save-policy.md`](save-policy.md) §제약사항).
+- **write-path 조정 — gold가 write-behind에 진입했다** — train·regen은 full Character 스냅샷을 markDirty한다. dirtyTracker가 키당 full 스냅샷 last-write-wins 교체라, bank 직접 write·#82 이중 홈 같은 out-of-band DB write를 이후 flush가 알림 없이 revert할 수 있다(특히 regen은 반복 writer). train 연결로 **수련 비용 차감이 write-behind로 흐르기 시작**했으므로 이제 한쪽 경로는 활성화된 상태다 — 충돌 상대인 은행 직접 write가 dormant라 아직 도달 불가하며, 은행 명령 연결은 #43 해소까지 blocking이다([`save-policy.md`](save-policy.md) §제약사항).
 - **재접속 re-hydrate revert** — link-dead 후 재접속이 DB를 다시 읽어 아직 flush되지 않은 진행도(레벨·gold)를 알림 없이 revert할 수 있다(pre-existing, [#124](https://github.com/smalljiny/muhan/issues/124)).
 - **범위 밖**: DoT(독/질병, #189로 연결 완료)·PvP 사망 특수(→#204)·사망 exp 분배(라이브, #121), gold 소싱(→#87), 마법 데미지(→#84/#85), 직업전환(`chg_class_main`), 전투 데미지(→#82).
 
