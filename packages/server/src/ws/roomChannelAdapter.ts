@@ -13,9 +13,9 @@ import type { ChannelPort, ChannelDeliveryContext } from './channelPort.js'
  * 실제로 발화를 인지하는지(어둠/투명 판정)와 발화자 자신 제외는 송신 시점 seam(sendTo 구현부)의
  * 담당이다. 이 어댑터는 방 멤버십에 따른 fan-out 대상 집합만 결정한다.
  *
- * plugin.ts의 no-op 기본 어댑터 교체는 이 토픽 범위에서 수행하지 않는다 — 런타임 방 배치(enterWorld·
- * 초기 occupancy)가 E3/후속 담당이라 관찰 가능한 fan-out을 아직 exercise할 수 없다. 어댑터는 주입
- * 가능한 실 구현으로 제공만 하고, 기본 어댑터 교체는 방 배치 seam이 붙는 시점으로 보류한다.
+ * 프로덕션은 plugin.ts에 `liveWorldDeps` 묶음이 주입되면 `assembleRoomChannelPort`
+ * (roomChannelPortAssembly.ts)를 거쳐 이 어댑터를 방 채널 포트로 쓴다. no-op 어댑터는 묶음이 없을 때의
+ * 기본값이다.
  *
  * 동기 시그니처: deliver는 Promise를 반환하지 않는다(channelPort.ts 계약 유지). fan-out은 주입된
  * sendTo에 위임하며, 네트워크 async가 필요해지면 sendTo 구현부가 내부에서 처리한다.

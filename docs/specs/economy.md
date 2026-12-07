@@ -4,7 +4,7 @@
 
 ## 개요
 
-이 시스템은 금화(gold)의 이동과 상거래 규칙을 **순수 함수**로 담당한다 — MongoDB·`Character`·`ObjectInstance`에 의존하지 않고 좁은 숫자·구조 입력만 다룬다. 영속화·바닥 배치·인벤토리 연결·재고 소싱·소유자 연결은 라이브 command 라우팅 계층(#106)의 책임이다.
+이 시스템은 금화(gold)의 이동과 상거래 규칙을 **순수 함수**로 담당한다 — MongoDB·`Character`·`ObjectInstance`에 의존하지 않고 좁은 숫자·구조 입력만 다룬다. 영속화·바닥 배치·인벤토리 연결·재고 소싱·소유자 연결은 라이브 command 라우팅 계층의 책임이며, 상점 명령 연결(사·팔아·가치·품목·수리)은 #203이 담당한다.
 
 네 축으로 구성된다:
 
@@ -33,7 +33,7 @@
 
 ### 금화 경제 (moneyService)
 
-MONEY 아이템(objnum 0 "동전", type 10)의 이동을 gold↔디스크립터 순수 변환으로 이식한다. 반환 `MoneyDescriptor`는 `{ objnum: 0, type: 10, value }`인 **소유자 없는 bare 디스크립터**이며 영속 `ObjectInstance`가 아니다 — 소유자 연결은 #106의 몫이다. 방 바닥 금화 줍기는 `item:get` 핸들러(`ws/handlers/get.ts`, #196)가 `pickupMoney(gold, { objnum: 0, type: 10, value })`로 가산한다. 금액 범위(음수·비정수·`Number.MAX_SAFE_INTEGER` 초과)는 판정 게이트 `resolveGet`이 호출 전에 걸러 `overflow`로 거부하므로 핸들러 경로에서 이 함수가 던지지 않는다.
+MONEY 아이템(objnum 0 "동전", type 10)의 이동을 gold↔디스크립터 순수 변환으로 이식한다. 반환 `MoneyDescriptor`는 `{ objnum: 0, type: 10, value }`인 **소유자 없는 bare 디스크립터**이며 영속 `ObjectInstance`가 아니다 — 소유자 연결은 라이브 경로의 몫이다. 줍기 경로는 금화(#196)·일반 아이템(#222) 줍기로 일부 해소됐고, 상점 거래 경로의 소유자 연결은 #203이 담당한다. 방 바닥 금화 줍기는 `item:get` 핸들러(`ws/handlers/get.ts`, #196)가 `pickupMoney(gold, { objnum: 0, type: 10, value })`로 가산한다. 금액 범위(음수·비정수·`Number.MAX_SAFE_INTEGER` 초과)는 판정 게이트 `resolveGet`이 호출 전에 걸러 `overflow`로 거부하므로 핸들러 경로에서 이 함수가 던지지 않는다.
 
 | 함수 | 동작 | 거부 |
 |------|------|------|
@@ -66,11 +66,11 @@ MONEY 아이템(objnum 0 "동전", type 10)의 이동을 gold↔디스크립터 
 - 개수: 구매 *전* `invCount > 200` → `count-limit`(오라클 pre-purchase strict `>` 경계, 정확히 200 보유자는 성공).
 - 성공: `goldAfter = gold − value`.
 
-재고 소싱 위치는 보류한다 — `shopItem`을 파라미터로 받고 `rom_num+1` 인접방 규칙(D5)을 재현하지 않는다. 오라클이 클론 직후 하는 영구 플래그 해제(OPERM2/OPERMT/OTEMPP)는 `ShopItem`이 플래그를 담지 않으므로 완전 인스턴스 연결 시점에 #106이 수행한다.
+재고 소싱 위치는 보류한다 — `shopItem`을 파라미터로 받고 `rom_num+1` 인접방 규칙(D5)을 재현하지 않는다. 오라클이 클론 직후 하는 영구 플래그 해제(OPERM2/OPERMT/OTEMPP)는 `ShopItem`이 플래그를 담지 않으므로 완전 인스턴스 연결 시점에 상점 명령 연결(#203)이 수행한다.
 
 ### 몬스터 상점 구매 (purchase, MPURIT)
 
-`purchase(char, item)` — 몬스터는 템플릿을 무한 복제하므로 buy와 동일하게 소유자 없는 클론을 반환한다. 어느 템플릿을 클론할지(몬스터 `carry[]`에서 itemRef→템플릿 해석)는 #106의 책임이며, purchase는 이미 해석된 템플릿 아이템을 받는다.
+`purchase(char, item)` — 몬스터는 템플릿을 무한 복제하므로 buy와 동일하게 소유자 없는 클론을 반환한다. 어느 템플릿을 클론할지(몬스터 `carry[]`에서 itemRef→템플릿 해석)는 상점 명령 연결(#203)의 책임이며, purchase는 이미 해석된 템플릿 아이템을 받는다.
 
 - 게이트: `gold < mobBuyPrice(value)`(= `max(10, value)`) → `insufficient-gold`.
 - 개수: 얻기 *전* `invCount > 150` → `count-limit`(buy와 동일 strict `>` 경계, 정확히 150 보유자는 성공).
@@ -121,7 +121,7 @@ RNG 순서: `broke(1,100)`를 먼저 굴리고, **성공일 때만** `durability
 - **RNG seam(D4)** — 새 seam 파일을 만들지 않는다. sell·repair는 combat의 `CombatRng`(`packages/server/src/combat/dice.ts`)를 직접 주입받고, RNG 분기 결정은 server 서비스에 둔다. 오라클의 `time(0)` 벽시계 의존은 버리고 확률·공식은 콘텐츠로 보존한다.
 - **재고 소싱 위치 보류(D5, Open Q#2)** — buy는 `shopItem`을, purchase는 해석된 템플릿을 파라미터로 받는다. 월드 데이터 확장 vs 상점 config vs 인접방 규칙 이식은 결정하지 않으며, `rom_num+1` 인접 규칙은 재현하지 않는다.
 - **gold 상한 값 보류(Open Q#3)** — service-layer·min0-only. 수치 상한은 발명하지 않으며 `bankTransactionService` Open Q3와 함께 확정한다.
-- **라이브 command 라우팅 보류** — `구매`/`판매`/`수리`/`양도` 명령 파싱·라우팅, 영속화·바닥 배치·인벤토리 이동·소유자 연결은 #106이 담당한다. 이 시스템은 순수 서비스·seam만 제공한다.
+- **라이브 command 라우팅 보류** — `구매`/`판매`/`수리` 명령 파싱·라우팅, 영속화·바닥 배치·인벤토리 이동·소유자 연결은 상점 명령 연결(#203)이 담당한다. `양도` 명령은 #203 작업 목록에 없어 담당 이슈 미등록이다. 이 시스템은 순수 서비스·seam만 제공한다.
 - **trade 물물교환 미이식(Open Q#4)** — A8 §8·§10-g의 미완성 로직은 보류한다.
 
 ## 관련 문서
@@ -129,4 +129,4 @@ RNG 순서: `broke(1,100)`를 먼저 굴리고, **성공일 때만** `durability
 - **오라클**: `docs/notes/game-analysis-20260625/a8-items-economy.md`(§7 금화 경제·§8 상점/전당포/수리·§10 구현 버그) · `legacy/muhan/src/`(`command7.c` buy/sell·`command8.c` repair·`command10.c` purchase·`command2.c` money·`creature.c` drop)
 - **의존 스펙**: [items-equipment.md](items-equipment.md)(object·value·weight·owner 소비) · [stats-core.md](stats-core.md)(`maxWeight`·`bonusOf` 소비) · [combat.md](combat.md)(`CombatRng` seam 재사용) · [golden-fixture-harness.md](golden-fixture-harness.md)(fixture 규약)
 - **형제 시스템**: [bank-items.md](bank-items.md)(은행 물품 보관 G8) · [save-policy.md](save-policy.md)(은행 현금 트랜잭션 `bankTransactionService`)
-- **후속**: #106(라이브 command 라우팅) · #43(write-behind 라이브 강제)
+- **후속**: #203(상점 명령 연결) · #43(write-behind 라이브 강제) · `양도` 명령(담당 이슈 미등록)

@@ -25,7 +25,7 @@ import { RHEALR } from '../world/roomFlags.js'
  * 같은 out-of-band DB write가 라이브 객체를 우회하면, 이후 flush가 그 write를 조용한 revert할 수
  * 있다. 부분 스냅샷({hpCurrent,mpCurrent})은 해가 아니다 — last-write-wins 교체가 형제 writer의 full
  * 스냅샷을 evict해 오히려 durability를 깬다. 정답은 field-ownership/versioning 병합 계약(X1/X2/X3와
- * 함께 연결 토픽 담당)이다. health-pulse는 5초 주기 반복 writer라, 라이브 연결 뒤에는 이 위험 창이
+ * 함께 #43 담당)이다. health-pulse는 5초 주기 반복 writer라, 라이브 연결 뒤에는 이 위험 창이
  * 상시화된다.
  */
 

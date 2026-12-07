@@ -33,7 +33,7 @@ import { realmGrowthAmount } from './realmGrowth.js'
  * `if(class != MAGE && class < INVINCIBLE) return(0)`로 차단한다(magic1.c:1093-1115, "도술사만이 쓸 수 있는 마법").
  * 이 포트도 같은 자리 — `applySpellDamage` 1단계(주사위·max(1)) 직후 — 에서 검사해 `{blocked:'mage-only'}`를
  * 돌려준다. 주사위 난수는 이미 소비됐고, 대상 HP·장부·적대 리스트·사망 seam은 건드리지 않는다.
- * 검사는 `ctx.gated`(CAST — 플레이어·몬스터 시전)일 때만 한다. `gated=false`(아이템 전달 seam, #86)는
+ * 검사는 `ctx.gated`(CAST — 플레이어·몬스터 시전)일 때만 한다. `gated=false`(아이템 전달 seam, #205)는
  * `CastContext`의 게이트 우회 계약대로 차단하지 않는다 — 오라클 검사는 입력 주문명(`str[1]`) 접두 비교라
  * 아이템 경로에서는 사실상 발동하지 않는다.
  *
@@ -67,7 +67,7 @@ const BNS_DIVISOR: Record<number, number> = { 1: 10, 2: 6, 3: 4 }
  *
  * `realmGrowth`는 이번 피해로 시전자 `realm[osp.realm-1]`이 자라는 양이다(magic1.c:1128, PvE 한정 —
  * PLAYER 대상은 0). deathDistribution의 exp delta 반환 선례처럼 **성장량만 보고**하고 실 realm write는
- * 호출부가 한다 — 플레이어 시전자는 #122 시전 핸들러(`applyRealmGrowth`, D13), 몬스터 시전자는 #99.
+ * 호출부가 한다 — 플레이어 시전자는 #122 시전 핸들러(`applyRealmGrowth`, D13), 몬스터 시전자는 담당 이슈 미등록.
  * offensiveSpell은 caster.realm을 변형하지 않는다.
  */
 export interface SpellDamageOutcome {
@@ -138,8 +138,8 @@ function applyRoomAffinity(bns: number, realm: number, roomFlags: number[]): num
  * ## gated 한정 (오라클 divergence 명시)
  * 오라클은 bns 산술만 `if(how==CAST)`로 게이팅하고 방 상성 블록은 게이트 **밖**이라 아이템 경로에도
  * 상성 약화(-5)를 적용한다(magic1.c:867). 이 포트는 상성까지 gated로 접는다 — gated=false는 #86
- * 아이템-delivery seam이고 #84엔 아이템 caster가 없어 그 -5 edge는 관측 불가하다(#86 보류).
- * 아이템-경로 상성은 #86이 실 delivery와 함께 정밀화한다.
+ * 아이템-delivery seam이고 #84엔 아이템 caster가 없어 그 -5 edge는 관측 불가하다(#205).
+ * 아이템-경로 상성은 #205가 실 delivery와 함께 정밀화한다.
  *
  * ctx는 `room`·`gated`만 읽는다.
  */
@@ -188,7 +188,7 @@ export function rollSpellDamage(
  *   5. ledger 누적 accumulateDamage(casterId, m) → 적대 등록 registerEnemy(casterId) → realm 성장량.
  *      creature 대상만 탄다(magic1.c:1122-1132, 오라클 crt->type != PLAYER 단일 가드). hp 차감 前.
  *      성장량만 보고한다(caster.realm write 없음 — 플레이어는 #122 시전 핸들러 applyRealmGrowth(D13),
- *      몬스터 시전자는 #99). 기존 데미지·ledger·death 순서 불변.
+ *      몬스터 시전자는 담당 이슈 미등록). 기존 데미지·ledger·death 순서 불변.
  *   6. hp -= dmg (원본 ref in-place)
  *   7. hp<1이면 death seam 정확히 1회(auto-hit — 다중공격·hit 굴림 없음, #82 seam 재사용)
  */
@@ -219,7 +219,7 @@ function applySpellDamage(
   // 5. ledger 누적 + realm 성장량 — creature 대상만(오라클 crt->type != PLAYER 단일 가드). ledger→growth
   // 순서 유지. PLAYER 대상(PvP·자기대상)은 이 블록을 건너뛰어 성장 0. experience는 선택 필드 → ?? 0
   // (deathDistribution 선례). 성장량만 보고 — caster.realm 실 write는 플레이어면 #122 시전 핸들러
-  // (applyRealmGrowth, D13), 몬스터 시전자면 #99.
+  // (applyRealmGrowth, D13), 몬스터 시전자면 담당 이슈 미등록.
   let realmGrowth = 0
   if (target.kind === 'creature') {
     accumulateDamage(ctx.ledger, casterId, m)
@@ -243,7 +243,7 @@ function applySpellDamage(
  * gated 시전에서 비-MAGE의 tier5는 주사위 뒤 `{blocked:'mage-only'}`로 끝난다(상태 불변).
  * casterId는 caster가 creature면 instanceId, player면 characterId(ledger 키). realm 성장(addrealm)은
  * outcome.realmGrowth로 보고한다(PvE 한정, magic1.c:1128) — 실 realm write는 플레이어면 #122 시전
- * 핸들러(applyRealmGrowth, D13), 몬스터 시전자면 #99.
+ * 핸들러(applyRealmGrowth, D13), 몬스터 시전자면 담당 이슈 미등록.
  */
 export function offensiveSpell(
   req: OffensiveSpellRequest,

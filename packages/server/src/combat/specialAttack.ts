@@ -30,7 +30,8 @@ import {
  *   - breath와 energy-drain은 상호배제(XOR)다 — 브레스가 발동하면 else 분기에 진입하지 않아 MENEDR을
  *     굴리지 않는다.
  *   - status는 boolean 마커만 반환한다(Story 3 grant 헬퍼는 Character/statusEffects 타입이라 여기 적용
- *     대상이 아니다). MDISIT 장비용해·lower_prof는 굴림만 하고 효과는 미이식(Non-goal)이다.
+ *     대상이 아니다). MDISIT 장비용해·lower_prof는 굴림만 하고 효과는 이식하지 않았다 — MDISIT 장비
+ *     용해는 #205 담당이고, lower_prof(숙련 하향, combat.md:572)는 담당 이슈 미등록이다.
  */
 
 /** 특수공격 시전자 — 레벨스케일 주사위 q·특수공격 M-flag 읽기에 필요한 최소 필드(CreatureInstance 부분집합). */
