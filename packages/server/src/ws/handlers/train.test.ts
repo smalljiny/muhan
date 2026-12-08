@@ -23,6 +23,7 @@ import { createTrainHandler, type TrainHandlerDeps } from './train.js'
 import { dispatch, createCommandRegistry, normalizeHandlerEvents } from '../router.js'
 import type { ChannelPort } from '../channelPort.js'
 import type { PermissionPort } from '../permissionPort.js'
+import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 
 /**
  * progress:train 핸들러 스펙 — 라이브 레지스트리·방 해석·train() 3게이트를 하나의 명령 경로로 연결한다.
@@ -86,6 +87,7 @@ function makeChar(overrides: Partial<Character> = {}): Character {
     accountId: 'acc-1',
     status: 'active',
     alignment: 1,
+    dailyUses: { fullHeal: { cur: 10, lastReset: 0 } },
     ...overrides,
   }
 }
@@ -590,17 +592,12 @@ describe('createCommandRegistry — progress:train 조건부 등록', () => {
    * 한 번만 로드하는 설계라 그 손실을 되돌릴 경로가 없다(다음 재접속까지 빈손이 된다).
    */
   it('연마 성공 후에도 라이브 엔트리의 인벤토리가 유실되지 않는다', () => {
-    const book: ObjectInstance = {
+    const book: ObjectInstance = makeObjectInstance({
       _id: 'obj-book',
       objnum: 42,
       type: 7,
-      owner: { type: 'character', id: 'char-1' },
-      slot: null,
-      equipped: false,
       value: 100,
-      shotscur: 0,
-      schemaVersion: 1,
-    }
+    })
     const { deps, registry: liveRegistry } = makeDeps({
       live: { character: makeSuccessChar(), inventory: [book] },
       room: makeRoom(1, trainingFlagsForClass(1)),

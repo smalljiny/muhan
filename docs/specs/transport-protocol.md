@@ -26,9 +26,22 @@
 
 `shared`의 기존 `schema/`(영속·도메인)와는 **별개 모듈**이다. 프로토콜은 와이어 메시지 계약이고, `schema/`는 저장 도메인 모델이다. 모든 TS 타입은 `z.infer`로만 파생하며 병렬로 손으로 쓴 타입을 두지 않는다. `index.ts` 배럴이 스키마, 타입, `PROTOCOL_VERSION`을 함께 재노출하고, `shared/src/index.ts`가 이를 `export *`로 상위에 노출한다. 파생 타입 이름은 DOM 전역(`Event`·`Command`)과 충돌하지 않도록 `ClientCommand`·`ServerEvent`로 한정한다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 7`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-- 직전 bump(6 → 7)는 `world:presence` 이벤트 신설이다. 같은 방 점유자에게 다른 사람의 입·퇴장 델타를 보내는 variant라, 구버전 클라가 신규 `type`을 `unknown_type`으로 거부하지 않도록 올렸다.
+**`version.ts`** — `PROTOCOL_VERSION = 18`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+
+- 직전 bump(17 → 18)는 인벤 패널의 `inventory:added` 필드 추가다. 삽입 위치 `index`(0 이상 정수)가 필수 필드로 더해졌다. 구버전 클라가 `strictObject`의 모르는 키를 거부하고, 구버전 서버의 `inventory:added`는 새 필수 필드가 없어 신버전 클라가 거부하기 때문에 올렸다.
+- 그 전 bump(16 → 17)는 스탯·전투 패널의 `character:stats` 필드 추가다. 능력치 5-튜플 `stats`와 `gold`가 필수 필드로 더해졌다. 구버전 클라가 `strictObject`의 모르는 키를 거부하고, 구버전 서버의 `character:stats`는 새 필수 필드가 없어 신버전 클라가 거부하기 때문에 올렸다.
+- 그 전 bump(15 → 16)는 구조화 명령 UI의 명령 필드 추가다. `combat:attack`·`item:get`의 `target`이 선택이 되고 `instanceId`가 더해졌으며, `progress:cast`에 `instanceId`·`characterId`가, `chat:said`에 필수 `speakerName`이 더해졌다. 구버전 서버·클라가 `strictObject`의 모르는 키를 거부하고, 구버전 클라가 `speakerName` 없는 `chat:said`와 `target` 없는 명령 형태를 다루지 못하기 때문에 올렸다.
+- 그 전 bump(14 → 15)는 #228의 `magic:cast` outcome `restored`, `magic:received` 이벤트 신설과 `magic:observed` target `player` 추가다. 새 `type`·`outcome`은 구버전 클라가 거부하고, `magic:observed`의 target 유니언에 variant가 늘면 구버전 클라가 `player` target을 파싱하지 못하기 때문에 올렸다.
+- 그 전 bump(13 → 14)는 #122의 `progress:cast` 명령과 `magic:cast`·`magic:observed` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하기 때문에 올렸다.
+- 그 전 bump(12 → 13)는 #222의 `inventory:list` 명령과 `inventory:snapshot`·`inventory:added`·`item:got` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하기 때문에 올렸다. 이 bump로 진입 이벤트 순서에도 `inventory:snapshot`이 붙는다(아래 §진입 이벤트 순서).
+- 그 전 bump(11 → 12)는 #196의 `item:get` 명령과 `item:gotGold`·`item:observed` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하기 때문에 올렸다.
+- 그 전 bump(10 → 11)는 #195의 `combat:aggro` 이벤트 신설이다. 선공 시작을 방 점유자 전원에게 알리는 variant라, 구버전 클라가 신규 `type`을 `unknown_type`으로 거부하지 않도록 올렸다.
+- 그 전 bump(9 → 10)는 #212의 `world:room` 선택 필드 `refresh` 신설이다. optional 필드지만 variant가 `z.strictObject`라 구버전 클라가 모르는 키로 `safeParse`를 거부하므로 올렸다.
+- 그보다 앞선 bump(8 → 9)는 #186의 `combat:observed` 이벤트 신설이다. 공격자 외 같은 방 점유자에게 공격 결과를 보내는 variant라, 구버전 클라가 신규 `type`을 `unknown_type`으로 거부하지 않도록 올렸다.
+- 7 → 8은 `combat:round` 이벤트 신설이다. 몬스터 tick 라운드 결과를 수신자별로 보내는 variant라, 구버전 클라가 신규 `type`을 `unknown_type`으로 거부하지 않도록 올렸다.
+- 그 전 bump(6 → 7)는 `world:presence` 이벤트 신설이다. 같은 방 점유자에게 다른 사람의 입·퇴장 델타를 보내는 variant라, 구버전 클라가 신규 `type`을 `unknown_type`으로 거부하지 않도록 올렸다.
 - 그 전 bump(5 → 6)는 #121의 `combat:attack` 명령과 `combat:attacked`·`character:stats` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버가 신규 `type`을 `unknown_type`으로 거부하기 때문에 올렸다.
 - 그 전 bump는 #120의 `progress:study` 명령·`progress:studied` 이벤트 신설(4 → 5)이었다.
 - 그 전은 E11(#60)의 `world:room` 페이로드 확장이었다. 기존 variant가 `z.strictObject`라 required 필드를 추가하면 구버전 클라의 `safeParse`가 깨진다.
@@ -38,7 +51,8 @@
 | 스키마 | shape | 용도 |
 |------|------|------|
 | `noArgsPayloadSchema` | `{}` | (a) 무인자. 대상이나 텍스트 없이 동작만 한다(예: 둘러보기) |
-| `targetOrdinalPayloadSchema` | `{ target: string(1..32), ordinal?: int(1..99) }` | (b) 대상+서수. 같은 이름의 대상이 여럿일 때 n번째를 지목한다(생략 시 첫 번째). 상한은 모듈 상수 `COMMAND_TARGET_MAX`(32)·`COMMAND_ORDINAL_MAX`(99)가 정하고, `progress:study`·`combat:attack`이 이 블록을 spread한다(#121) |
+| `targetOrdinalPayloadSchema` | `{ target: string(1..32), ordinal?: int(1..99) }` | (b) 대상+서수. 같은 이름의 대상이 여럿일 때 n번째를 지목한다(생략 시 첫 번째). 상한은 모듈 상수 `COMMAND_TARGET_MAX`(32)·`COMMAND_ORDINAL_MAX`(99)가 정하고, `progress:study`가 이 블록을 spread한다. `combat:attack`·`item:get`·`progress:cast`는 `target`이 선택이라 spread하지 않고 `shape.target`·`shape.ordinal`을 필드 단위로 가져와 형태·상한의 단일 출처를 지킨다 |
+| `commandIdSchema` | `string(1..64)` | (4패턴 외 보조) 명령이 지목하는 개체·사람 id(`instanceId`·`characterId`). 상한은 `COMMAND_ID_MAX`(64)이고 입력 위생용이다. 완전 일치로 해석한다. 이벤트 쪽 id는 서버가 만드는 값이라 상한을 두지 않는다. 배럴이 `COMMAND_ID_MAX`·`CHAT_TEXT_MAX`·`COMMAND_TARGET_MAX`를 노출해 클라이언트 입력란의 `maxLength`가 같은 값을 쓴다 |
 | `targetSecondaryPayloadSchema` | `{ target: string, secondary: string }` | (c) 대상+보조대상. 두 대상을 엮는다(예: 상자에 열쇠 사용) |
 | `freeTextPayloadSchema` | `{ text: string }` | (d) 자유 텍스트. 임의 문자열 한 덩어리다(예: 말하기·echo) |
 
@@ -65,7 +79,7 @@
   - `direction`은 방 그래프 출구 **이름**과 정확히 일치해야 하는 문자열이다. 상한 32는 입력 위생용이다(어떤 출구 이름도 이 안에 든다).
   - 방향 별칭과 단축키 해석은 클라 책임이다. 서버는 해석된 최종 문자열만 받고 `resolveExit` mode를 `directional`로 고정한다. flee/sneak/named는 와이어에 노출하지 않는다. `targetOrdinalPayloadSchema`를 재사용하지 않는 이유가 이것이다.
   - 기준은 [`live-world-foundation.md`](live-world-foundation.md)다.
-- `{ type: 'progress:train', id?: string }` — 연마.
+- `{ type: 'progress:train', id?: string }` — 수련(오라클 `수련`, `연마`는 학습 별칭).
   - **인자가 없다.** 훈련방 여부, 클래스 일치, exp·gold 게이트를 전부 서버(`progression/train`)가 담당한다. 그래서 클라는 의도만 보내고, 대상이나 수량 같은 인자를 두지 않는다(입력 위생 부담 0).
   - `id`는 선택적인 상관 키다. 성공 통지 `progress:trained`는 상태 이벤트라 상관 키를 싣지 않는다. 거부하면 `error` 이벤트가 이 `id`를 `correlationId`로 돌려준다.
   - 기준은 [`progression.md`](progression.md)다.
@@ -75,11 +89,23 @@
   - 하한 `min 1`은 오라클 파서가 서수가 없을 때 `val[1]=1`을 넣는 것과 일치한다.
   - 기준은 [`magic-progression.md`](magic-progression.md)다.
 
-- `{ type: 'combat:attack', target: string(min 1, max 32), ordinal?: int(min 1, max 99), id?: string }` — 근접 공격(#121).
-  - `targetOrdinalPayloadSchema.shape`를 spread해 `progress:study`와 같은 지목 문법을 쓴다(상한 정의를 두 곳에 흩지 않는다). `target`은 방 안 몬스터 이름이나 별칭과 대조할 문자열이고, `ordinal`은 같은 이름의 몬스터 중 몇 번째인지다.
-  - **몬스터 `instanceId`를 와이어로 받지 않는다.** 클라가 다른 방 개체를 지목할 여지 자체를 없애기 위해서다. 대상 해석은 서버가 행위자의 현재 방 스코프 안에서만 한다.
+- `{ type: 'item:get', target?: string(min 1, max 32), ordinal?: int(min 1, max 99), instanceId?: string(min 1, max 64), id?: string }` — 방 바닥 아이템 줍기(금화 #196, 일반 아이템 #222).
+  - `combat:attack`과 같은 지목 문법이다. `target`·`ordinal`은 `targetOrdinalPayloadSchema.shape`에서 필드 단위로 가져오고(`target`만 optional), `instanceId`는 `commandIdSchema`다. **`target`·`instanceId` 중 정확히 하나**가 있어야 하고(`refine`), `ordinal`은 `target`이 있을 때만 허용한다(`refine`, 위반은 `ordinal` 경로의 `bad_payload`). 두 술어는 `combat:attack`과 공유한다. `target`은 방 아이템 이름이나 별칭(`keys`)과 대조할 문자열이고, `instanceId`는 방 안 아이템을 완전 일치로 지목한다. 서버는 어느 쪽이든 행위자의 현재 방 스코프 안에서만 해석한다.
+  - 스키마 위반(빈 `target`, 문자열이 아닌 `id` 등)은 라우터가 `bad_payload`와 같은 `correlationId`로 거부하고 핸들러를 부르지 않는다. 게임 규칙 거부(초인의 돌·경비·실명·대상 없음·줍기 불가·`not-yet`·`overflow`·`too-heavy`)는 `error{rule_rejected}`이고 `id`를 `correlationId`로 반향한다. 성공 통지(`item:gotGold`·`item:got`)는 상태 이벤트라 상관 키를 싣지 않는다. 주운 아이템을 소유 문서로 바꾸지 못한 경우(내용물이 저장 스키마 밖)는 `error{internal}`이다.
+  - 금화(MONEY)는 `item:gotGold`, 일반 아이템은 `item:got` → `inventory:added`로 답한다. 무게·개수 초과는 `too-heavy`, 퀘스트 아이템(`questnum > 0`)·`type > 14`는 `not-yet`이다. 기준은 [`items-equipment.md`](items-equipment.md) §줍기다.
+- `{ type: 'inventory:list', id?: string }` — 소지품 조회(#222). 인자가 없다(`progress:train` 선례). `id`는 상관 키(선택)이며 거부 시 `error`가 이를 `correlationId`로 반향한다.
+  - PBLIND면 `error{rule_rejected, "당신은 눈이 멀어서 아무것도 볼 수가 없습니다!"}` 1개로 거부한다. 아니면 `inventory:snapshot{reason:'list'}` 1개로 답한다. 응답은 상태 이벤트라 상관 키를 싣지 않는다.
+- `{ type: 'combat:attack', target?: string(min 1, max 32), ordinal?: int(min 1, max 99), instanceId?: string(min 1, max 64), id?: string }` — 근접 공격(#121).
+  - `target`·`ordinal`은 `targetOrdinalPayloadSchema.shape`에서 필드 단위로 가져와(상한 정의를 두 곳에 흩지 않는다. `target`만 optional) `progress:study`와 같은 지목 문법을 쓴다. `target`은 방 안 몬스터 이름이나 별칭과 대조할 문자열이고, `ordinal`은 같은 이름의 몬스터 중 몇 번째인지다.
+  - **`target`·`instanceId` 중 정확히 하나**가 있어야 하고(`refine`), `ordinal`은 `target`이 있을 때만 허용한다(`refine`, 위반은 `ordinal` 경로의 `bad_payload`). `instanceId`는 방 안 몬스터를 완전 일치로 지목한다. 클라가 다른 방 개체를 지목할 여지를 없애기 위해 대상 해석은 서버가 행위자의 현재 방 스코프 안에서만 한다.
   - 사람을 지목하면 PvP는 범위 밖이므로 `rule_rejected`로 거부한다.
   - 기준은 [`combat.md`](combat.md)다.
+- `{ type: 'progress:cast', spell: string(min 1, max 32), target?: string(min 1, max 32), ordinal?: int(min 1, max 99), instanceId?: string(min 1, max 64), characterId?: string(min 1, max 64), id?: string }` — 공격 주문 시전(#122)과 지원 주문(회복·치유 8종) 시전(#228). 명령 형태는 같고 서버가 주문 종류로 경로를 가른다. 지원 주문의 `target`은 같은 방 플레이어 이름이다.
+  - `spell`은 주문명(완전 일치 또는 유일 접두)이며 해석은 서버가 한다. `targetOrdinalPayloadSchema`를 통째로 spread하지 않고(그 블록의 `target`은 필수라 대상 생략과 충돌한다) 필드 단위로 가져와 형태·상한의 단일 출처를 지키되 `target`만 optional로 둔다.
+  - **대상 필드 `target`·`instanceId`·`characterId`는 최대 하나**다(`refine`). `instanceId`는 방 안 몬스터, `characterId`는 방 안 사람을 완전 일치로 지목한다. 셋 다 없으면 대상 생략이고, 의미는 주문별 대상 생략 규칙이다(공격 주문·single은 자기대상 등 — [`magic.md`](magic.md) §플레이어 시전).
+  - **`ordinal`은 `target`이 있을 때만 허용한다**(`refine`, 위반은 `ordinal` 경로의 `bad_payload`).
+  - 사전 게이트 ①~⑧·대상 거부는 `error{rule_rejected}`이고 `id`를 `correlationId`로 반향한다. 성공 통지(`magic:cast`)는 상태 이벤트라 상관 키를 싣지 않는다. 라이브 상태·방을 해석하지 못하면 `error{internal}`이다.
+  - 기준은 [`magic.md`](magic.md) §플레이어 시전이다.
 
 **`events.ts`** — `serverEventSchema = z.discriminatedUnion('type', [...])` + `errorCodeSchema`.
 
@@ -90,7 +116,7 @@
 - `{ type: 'session:prompt', promptId: string(min 1), kind: PromptKind, options?: PromptOption[] }` — 세션 prompt 제시(T2). `promptId`로 질문을 식별하고, `kind`로 단계(`selectCharacter`/`createField`)를, `options`로 선택지를 싣는다.
 - `{ type: 'session:characterList', characters: CharacterSummary[] }` — 캐릭터 선택 화면에 보낼 와이어 전용 요약 배열(T2).
 - `{ type: 'session:entered', characterId: string(min 1) }` — 지목한 캐릭터로 월드에 입장했음을 확정하는 통지(T2).
-- `{ type: 'world:room', roomId: int(min 0), exits: string[], name: string, longDesc: string, occupants: {characterId: string(min 1), name: string(min 1)}[], items: {instanceId: string(min 1), name: string}[], creatures: {instanceId: string(min 1), name: string, level: int(min 0)}[] }` — 방 상태 스냅샷. 입장이나 이동에 성공하면 본인에게 1회 보낸다.
+- `{ type: 'world:room', roomId: int(min 0), exits: string[], name: string, longDesc: string, occupants: {characterId: string(min 1), name: string(min 1)}[], items: {instanceId: string(min 1), name: string}[], creatures: {instanceId: string(min 1), name: string, level: int(min 0)}[], refresh?: true }` — 방 상태 스냅샷. 입장이나 이동에 성공하면 본인에게 1회 보낸다. 방의 몬스터가 죽으면(tick 라운드, 플레이어 공격) 그 방의 점유자에게 갱신된 스냅샷을 보낸다(공격 명령에서는 공격자 외 점유자에게, 공격자는 핸들러 반환으로 받는다). 월드 틱(배회 몬스터 등장·wander-out·scavenge)이 방을 바꾸면 그 방 점유자 전원에게 `refresh: true`를 단 스냅샷을 보낸다([`creature-spawn.md`](creature-spawn.md)). `refresh`는 플레이어 조작의 결과가 아닌 같은 방 갱신이라는 표지이며, 다른 경로는 싣지 않는다.
   - `exits`는 출구 **이름** 목록이다(인덱스가 아니며, `world:move.direction`과 같은 어휘). 문 상태(`XLOCKD`/`XCLOSD`)를 노출하지 않도록 `z.array(z.string())`을 유지한다. 잠긴 문은 이동을 시도했을 때 `error{rule_rejected}`로 답한다.
   - `name`·`longDesc`는 빈 문자열도 유효하다(각각 97방·433방). 그래서 `.min(1)`을 걸지 않고, 표시 fallback은 클라이언트가 맡는다.
   - `occupants`는 **본인을 포함**하며, 본인을 빼는 것은 클라이언트 책임이다. 수신자마다 다른 페이로드를 만들면 방 단위 fan-out 캐시를 쓸 수 없기 때문이다.
@@ -102,8 +128,8 @@
   - `subject.kind`는 확장용 판별자다(지금은 `'player'`뿐). `subject.name`은 `world:room`의 `occupants[].name`과 같은 출처다. 이름을 해석하지 못하면 서버가 이벤트를 생략한다.
   - `world:room` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트). 이동자 본인에게는 보내지 않는다.
   - 기준은 [`movement-rooms.md`](movement-rooms.md)·[`live-world-foundation.md`](live-world-foundation.md)다.
-- `{ type: 'chat:said', channel: 'say'|'yell'|'broadcast'|'emote', speakerCharacterId: string(min 1), text: string(min 1, max 512), target?: string(min 1, max 64) }` — 채널 fan-out을 받는 쪽에 보내는 통지. `ChannelDeliveryContext`와 1:1로 매핑되며, 발화자는 `speakerCharacterId`로 평탄화한다. 인바운드 `chat:message`와 이름을 다르게 해(said vs message) 방향을 구분한다. 길이 상한은 인바운드 chat 명령과 같은 값을 아웃바운드에도 적용한다.
-- `{ type: 'progress:trained', level: int(min 1), levelsGained: int(min 0), experience: int(min 0), gold: int(min 0), hpCurrent: int(min 0), mpCurrent: int(min 0), stats: [int×5], prestige: 'invincible'|'caretaker'|'none' }` — 연마 성공 통지. `train()`이 확정한 성장 결과 스냅샷을 본인에게 1회 보낸다.
+- `{ type: 'chat:said', channel: 'say'|'yell'|'broadcast'|'emote', speakerCharacterId: string(min 1), speakerName: string(min 1), text: string(min 1, max 512), target?: string(min 1, max 64) }` — 채널 fan-out을 받는 쪽에 보내는 통지. `ChannelDeliveryContext`와 1:1로 매핑되며, 발화자는 `speakerCharacterId`로 평탄화하고 `speakerName`은 그대로 옮긴다. `speakerName`은 서버가 전달 전에 해석한 발화 시점의 표시 이름이고, 이름을 해석하지 못한 화자의 발화는 서버가 전달하지 않는다. 인바운드 `chat:message`와 이름을 다르게 해(said vs message) 방향을 구분한다. 길이 상한은 인바운드 chat 명령과 같은 값을 아웃바운드에도 적용한다.
+- `{ type: 'progress:trained', level: int(min 1), levelsGained: int(min 0), experience: int(min 0), gold: int(min 0), hpCurrent: int(min 0), mpCurrent: int(min 0), stats: [int×5], prestige: 'invincible'|'caretaker'|'none' }` — 수련 성공 통지. `train()`이 확정한 성장 결과 스냅샷을 본인에게 1회 보낸다.
   - `world:room` 선례를 따라 **`correlationId`를 싣지 않는다**. 상태 이벤트이기 때문이다. 거부할 때만 `error`로 상관 키를 돌려준다.
   - train이 실제로 바꾸는 필드만 싣는다. 전체 캐릭터 상태 직렬화는 후속 토픽이 맡는다.
   - `levelsGained`가 0이어도 유효하다. 승급(무적·초인) 경로는 레벨을 올리지 않고 전이만 하기 때문이다.
@@ -117,14 +143,84 @@
   - 형태가 어긋나면 `events.test.ts`의 `characterSchema.spells` 교차 드리프트 테스트가 잡는다.
   - 기준은 [`magic-progression.md`](magic-progression.md)다.
 
-- `{ type: 'combat:attacked', targetName: string(min 1), targetInstanceId: int(min 0), hit: boolean, damage: int(min 0), critical: boolean, fumble: boolean, died: boolean, attacks: {hit, damage, critical, fumble, durabilityHit, weaponDropped}[] }` — 공격 결과 통지(#121). 공격한 본인에게 1회 보낸다.
+- `{ type: 'combat:attacked', targetName: string(min 1), targetInstanceId: string(min 1), hit: boolean, damage: int, critical: boolean, fumble: boolean, died: boolean, attacks: {hit, damage, critical, fumble, durabilityHit, weaponDropped}[] }` — 공격 결과 통지(#121). 공격한 본인에게 1회 보낸다.
   - `world:room` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트).
   - `targetInstanceId`를 이름과 함께 싣는 이유는, 같은 이름의 몬스터가 방에 여럿일 때 클라가 어느 개체를 맞혔는지 짝지어야 하기 때문이다.
   - `attacks`는 타격별 배열이다. 지금은 `PUPDMG`가 영속되지 않아 항상 원소가 1개다(다중공격은 구조상 동작하지 않음). 그래도 배열 형태를 지금 고정해 두면, #61이 타격별 연출을 붙일 때 version bump를 다시 하지 않아도 된다.
   - 서버측 원천은 `combat/resolveAttack.ts`의 `AttackDescriptor`다. shared는 server를 import할 수 없으므로, 일치 여부는 반대편(`combat/attackDescriptorWire.test.ts` 컴파일타임 대조)에서 강제한다.
   - 기준은 [`combat.md`](combat.md)다.
-- `{ type: 'character:stats', hpCurrent: int(min 0), hpMax: int, mpCurrent: int(min 0), mpMax: int, experience: int(min 0), level: int(min 1) }` — 스탯 스냅샷(#121).
-  - `combat:attack`·`progress:train`·`progress:study` **세 명령 모두** 성공하면 이 이벤트를 함께 보낸다. 스탯 변화 통지 경로를 하나로 통일해, 클라이언트가 이벤트 한 종만 보고 패널을 갱신하게 한다.
+- `{ type: 'combat:observed', attacker: { characterId: string(min 1), name: string(min 1) }, targetName: string(min 1), targetInstanceId: string(min 1), hit: boolean, damage: int, critical: boolean, died: boolean, attacks: {hit, damage, critical, fumble, durabilityHit, weaponDropped}[] }` — 공격 관찰자 통지(#186). 플레이어 공격 명령이 게이트를 통과할 때마다 **공격자를 뺀** 같은 방 점유자 각자에게 1건씩 보낸다. 몬스터가 죽었으면 이어서 `world:room`을 같은 수신자에게 보낸다.
+  - `attacker`는 공격자를 식별한다. 서버가 공격자 이름을 해석하지 못하면 이 이벤트를 생략한다.
+  - `targetName`·`targetInstanceId`·`hit`·`damage`·`critical`·`died`·`attacks`는 `combat:attacked`의 같은 필드와 같은 값이다. `attacks` 원소 스키마는 두 variant가 같은 상수 하나(`wireAttackSchema`)를 참조한다.
+- `{ type: 'combat:aggro', creature: { instanceId: string(min 1), name: string(min 1) }, target: { characterId: string(min 1), name: string(min 1) } }` — 선공 시작 통지(#195). 공격형 몬스터가 몬스터 tick에서 선공 표적에게 적대를 걸 때마다 방 점유자 전원(표적 포함)에게 **같은 페이로드**로 1건씩 보낸다. correlationId는 싣지 않는다(tick 통지).
+  - 클라이언트는 `target.characterId`를 자기 id와 비교해 "X이(가) 당신을 공격합니다." 또는 "X이(가) Y을(를) 공격합니다."를 고른다.
+  - 선공 tick에는 타격이 없으므로 결과 필드가 없다. 실제 타격은 몬스터의 다음 행동 시각에 `combat:round`가 알린다.
+  - 서버가 몬스터나 표적 이름을 해석하지 못하면(빈 문자열 포함) 이 통지를 생략한다. 적대 등록은 그대로 일어난다.
+  - 일시 오류를 해제하지 않는다(본인 조작 결과가 아니다).
+  - **top-level `fumble`을 싣지 않는다.** 관찰자에게 필요한 요약이 아니다(타격별 `attacks[].fumble`은 그대로 싣는다). `durabilityHit`은 무기 파손 신호가 아니다.
+  - 빗맞음도 보낸다(`hit: false`).
+  - `combat:attacked` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트). 공격자 본인에게는 보내지 않는다.
+  - `combat:attacked`와 별개 타입이라 클라가 본인 공격과 관찰을 타입으로 구분한다.
+  - 기준은 [`combat.md`](combat.md)다.
+- `{ type: 'magic:cast', outcome, spellName: string(min 1), ... }` — 주문 시전 본인 결과(#122). `progress:cast`가 시전 판정까지 간 경우 **본인에게만** 1회 보낸다(핸들러 반환). `outcome`으로 판별하는 유니온이며 각 variant는 strict라 해당하지 않는 필드를 거부한다.
+  - `hit`(몬스터 대상): `targetName: string(min 1)`, `damage: int`, `killed: boolean`
+  - `self`(자기대상): `damage: int`, `clampedToOne: boolean` — 자기대상은 사망하지 않아 HP가 1에서 멈췄는지만 싣는다.
+  - `failed`: 주문 실패(`spell_fail`). 추가 필드 없음
+  - `mage-only`: tier5 도술사 전용 주문을 다른 클래스가 시전. 추가 필드 없음
+  - `restored`(지원 주문 성공, #228): `target: SupportTarget`, `effect: SupportEffect`. 지원 주문의 spell_fail은 `failed`를 그대로 쓴다.
+    - `SupportTarget`(`kind` 판별, strict): `{kind:'self'}` · `{kind:'player', name: string(min 1)}` · `{kind:'room'}`(전회복). 대상 id는 싣지 않는다.
+    - `SupportEffect`(`kind` 판별, strict, `magic:received`와 같은 `supportEffectSchema` 상수를 공유): `{kind:'heal', amount: int(min 0)}`(회복·원기회복·전회복) · `{kind:'fullHeal'}`(완치) · `{kind:'restore', amount: int(min 0), manaRestored: boolean}`(도력반, `manaRestored: false`는 오라클의 "아무 반응 없음" 분기) · `{kind:'cure', status: 'poison' | 'disease' | 'blind'}`(해독·치료·개안술).
+    - **`amount`는 최대 HP 상한을 적용하기 전의 굴림값이다**(`max(0, 굴림)`). 실제 HP 증가량과 다를 수 있다. 정확한 현재 HP는 `character:stats`가 싣는다.
+  - `damage`에 하한을 두지 않는다(`combat:attacked` 선례). **`correlationId`를 싣지 않는다**(상태 이벤트). 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['magic:cast'] = true`).
+- `{ type: 'magic:received', actor: { characterId: string(min 1), name: string(min 1) }, spellName: string(min 1), effect: SupportEffect }` — 지원 주문 대상 통지(#228). `actor`는 시전자다.
+  - 타인 시전의 대상, 그리고 전회복에서 시전자를 뺀 방 안 플레이어 각자에게 1건씩 보낸다. **실제로 효과가 반영된 대상에게만** 보낸다(시전 사이 라이브에서 이탈한 대상은 반영과 통지가 모두 빠진다). 시전자 본인에게는 보내지 않는다(본인은 `magic:cast restored`를 받는다).
+  - **`correlationId`를 싣지 않는다.** 다른 사람이 일으킨 상태 통지이고 **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['magic:received'] = false`, `magic:observed` 선례).
+- `{ type: 'magic:observed', actor: { characterId: string(min 1), name: string(min 1) }, spellName: string(min 1), target: { kind: 'self' } | { kind: 'creature', name: string(min 1) } | { kind: 'player', name: string(min 1) }, killed?: boolean }` — 주문 시전 관찰자 통지(#122, `player` target은 #228). 시전자를 뺀 같은 방 점유자 각자에게 1건씩 보낸다. 서버가 시전자 이름을 해석하지 못하면 생략한다.
+  - **공격 주문은 `hit`·`self` 결과에만** 보낸다. `failed`·`mage-only`는 오라클도 시전자에게만 출력하므로 관찰자에게 보내지 않는다.
+  - **지원 주문은 `restored` 중 자기 시전·타인 시전에만** 보낸다(전회복과 `failed`에는 보내지 않는다). 수신자는 아래 표를 따른다.
+  - `killed` 규칙: `target.kind === 'creature'`이면 **필수**, `'self'`·`'player'`이면 **금지**한다(`refine`, 경로 `killed`). 자기대상·지원 주문은 사망이 없기 때문이다. 추론 타입은 `killed?: boolean`으로 느슨하므로 정확한 판별 타입 `MagicObservedEvent`(target 세 갈래 모두 포함)와 같은 판정을 쓰는 타입 가드 `isWellFormedMagicObserved`를 함께 export한다.
+  - **`correlationId`를 싣지 않는다.** 다른 사람이 일으킨 상태 통지이고 **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['magic:observed'] = false`, `combat:observed` 선례).
+- **지원 주문 수신자 표**(#228)
+
+  | 시전 형태 | 시전자 | `magic:received` | `magic:observed` |
+  |----------|--------|------------------|------------------|
+  | 자기 시전 | `magic:cast restored`(target self) | 없음 | 시전자를 뺀 방 안 전원(target self) |
+  | 타인 시전 | `magic:cast restored`(target player) | 대상 1명 | 시전자와 대상을 뺀 방 안 전원(target player) |
+  | 전회복 | `magic:cast restored`(target room) | 시전자를 뺀 방 안 라이브 플레이어 전원(각자 1건) | 보내지 않음 |
+  | `failed` | `magic:cast failed` | 없음 | 없음 |
+
+  `magic:observed`는 서버가 `magic:received` 수신자를 제외 목록(`alsoExclude`)에 넣어 같은 사람에게 두 이벤트가 가지 않는다.
+- **주문 시전 응답 순서**(소켓별 순서 계약, #122·#228) — 본인은 `magic:cast` → `character:stats`를 핸들러 반환으로 받고, 몬스터를 처치했으면 `world:room`이 세 번째로 붙는다. 지원 주문은 `[magic:cast, character:stats]` 둘뿐이다(`restored`·`failed` 모두). 공격 주문의 관찰자(`hit`·`self`에만)는 `magic:observed`를 받고 처치면 이어서 `world:room`을 받는다. 지원 주문의 대상 플레이어는 **`character:stats` → `magic:received`** 순서로 받는다(대상 반영 뒤 stats, 이어서 통지). 순서는 소켓마다 보장하고 시전자와 대상·관찰자 사이의 상대 순서는 계약하지 않는다. 처치 시 오프너 보상을 받은 기여자(시전자 외)에게는 최신 문서 기준 통지가 따로 간다. 대상 stats와 `magic:received`의 송신 실패는 수신자별로 격리되어 다른 수신자·시전자 응답에 영향을 주지 않는다.
+- `{ type: 'item:gotGold', name: string, amount: int(min 0), gold: int(min 0) }` — 금화 줍기 성공 통지(#196). **줍는 본인에게만** 1회 보낸다(핸들러 반환).
+  - `name`은 주운 금화의 표시 이름(`N냥`), `amount`는 더한 금액, `gold`는 더한 뒤 소지금이다. `progress:trained`처럼 그 연산이 바꾼 필드를 싣는다.
+  - `progress:trained` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트).
+  - 본인 조작 성공이라 **transient 오류를 해제한다**(클라이언트 `CLEARS_TRANSIENT_ERROR['item:gotGold'] = true`).
+- `{ type: 'item:observed', actor: { characterId: string(min 1), name: string(min 1) }, itemName: string }` — 줍기 관찰자 통지(#196, 금화·일반 아이템 공용 #222). 줍는 사람을 뺀 같은 방 점유자 각자에게 `sendToRoom`으로 보낸다.
+  - `actor`는 `world:presence`·`combat:observed`와 같은 점유자 참조 형태다. 서버가 행위자 이름을 해석하지 못하면(빈 문자열 포함) 이 통지만 생략한다.
+  - **`correlationId`를 싣지 않는다**(다른 사람이 일으킨 상태 통지). **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['item:observed'] = false`, `world:presence` 선례).
+- `{ type: 'item:got', itemName: string }` — 일반 아이템 줍기 성공 통지(#222). **줍는 본인에게만** 1회 보낸다(핸들러 반환). 본인 문구 전용이라 `itemName`만 싣는다 — 인벤 상태 변화는 뒤이은 `inventory:added`가, 방 바닥 변화는 `world:room`이 알린다.
+  - `item:gotGold` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트). 본인 조작 성공이라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['item:got'] = true`).
+- `{ type: 'inventory:snapshot', reason: 'entry' | 'list', items: InventoryItemView[] }` — 소지품 스냅샷(#222). 착용품을 포함한 본인 인벤 전체를 싣는다. 델타가 아니라 스냅샷이라 놓친 `inventory:added`가 있어도 다음 스냅샷에서 수렴한다(`world:room` 선례).
+  - `reason: 'entry'`는 신규 진입·재연결 때 `world:room` 다음에 1회 보내는 상태 동기화이고, `reason: 'list'`는 `inventory:list` 응답이다. `entry`는 실명(PBLIND)과 무관하게 이름을 그대로 싣고 이벤트 로그 줄을 쓰지 않는다.
+  - `InventoryItemView = { id: string(min 1), name: string, equipped: boolean, slot: int | null }`. `id`는 아이템 인스턴스 id(`_id`)로, `progress:studied.consumedObjectId`·후속 제거 델타가 같은 id로 짝짓는다. 착용하지 않으면 `slot`은 누락이 아니라 `null`이다. **OINVIS를 거르지 않고**(#222 D14), adjustment는 싣지 않는다(PDMAGI 관찰자 전용 정보, #222 D8). 스냅샷과 `inventory:added`가 같은 `inventoryItemViewSchema` 상수를 직접 참조해 어긋나지 않는다.
+  - **`correlationId`를 싣지 않는다**(상태 이벤트). 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['inventory:snapshot'] = true`).
+- `{ type: 'inventory:added', item: InventoryItemView, index: int(min 0) }` — 소지품 추가 델타(#222). `index`는 삽입한 뒤 라이브 인벤 배열에서 그 아이템의 위치로, `inventory:snapshot.items[]`와 같은 좌표계(착용품 포함)다. 서버 위치 판정의 단일 출처인 `insertById`의 결과를 그대로 싣고, 클라는 같은 위치에 끼워 서버 배열과 같은 순서를 유지한다(길이보다 크면 끝에 붙인다). 본인 인벤에 아이템 하나가 들어왔을 때 보낸다(줍기, 후속 꺼내기 등). 제거 델타 `inventory:removed`는 후속 이슈(버리기·넣기)에서 추가한다. **`correlationId`를 싣지 않고** transient 오류를 해제한다(`CLEARS_TRANSIENT_ERROR['inventory:added'] = true`).
+- **진입 이벤트 순서**(소켓별 순서 계약, #222) — 신규 진입(`session:entered`)과 link-dead 재연결(`session:resumed`) 모두 `enterCommand`가 `session:entered|resumed` → `world:room` → `inventory:snapshot{reason:'entry'}` → `character:stats` 순서로 보낸다(v17에서 `character:stats` 추가 — 클라가 첫 전투 전에도 스탯을 안다). 재연결은 레지스트리 등록을 건너뛰지만 스냅샷은 `place`가 돌려준 레지스트리 기준 엔트리에서 투영하므로(겹친 hydrate가 버려지는 사본을 돌려줘도) 두 경로 모두 현재 인벤이 실린다. 미해석 방이면 `world:room`만 생략하고 `inventory:snapshot{reason:'entry'}` → `character:stats`는 보낸다. 라이브 엔트리가 없으면(`live` 미지정) `world:room`과 두 스냅샷 모두 생략한다. 재접속 때 저장 대기 중이던 줍기·삭제도 반영된 인벤이 실린다([`save-policy.md`](save-policy.md) §재적재 시 미영속 objects 반영).
+- **줍기 성공 뒤 후속 `world:room`**(소켓별 순서 계약) — 줍는 사람은 금화면 `item:gotGold` → `character:stats` → `world:room`(`character:stats`는 가산 뒤 문서로 만들어 `gold`가 `item:gotGold.gold`와 같다), 일반 아이템이면 `item:got` → `inventory:added` → `world:room`을 핸들러 반환으로, 관찰자는 `item:observed` → `world:room`을 `sendToRoom`으로 받는다(`item:observed`는 금화·일반 아이템 공용이다). 방 뷰는 주운 아이템을 뺀 뒤 변환한다. 순서는 소켓마다 보장하고 줍는 사람과 관찰자 사이의 상대 순서는 계약하지 않는다. 이 `world:room`은 `refresh` 표지가 없는 플레이어 조작 경로 산출이라 관찰자의 transient 오류도 해제한다(다른 플레이어의 처치가 만든 `world:room`과 같은 기존 규칙). 처치로 방 바닥에 생긴 금화는 기존 통지기가 보내는 `world:room`의 `items`로 보인다.
+- `{ type: 'combat:round', creatureInstanceId: string(min 1), creatureName: string(min 1), received: null | { kind: 'melee', hit: boolean, damage: int, critical: boolean, fumble: boolean } | { kind: 'cast', damage: int }, counter: { hit: boolean, damage: int, critical: boolean, fumble: boolean } | null, monsterDied: boolean, youDied: boolean }` — 몬스터 tick 라운드 결과 통지. 몬스터가 행동한 라운드마다 라운드 수신자(표적·반격자) 각자에게 1건씩 보낸다.
+  - 와이어 계약은 **수신자별 투영**이다. 같은 라운드라도 수신자마다 `received`·`counter`·`youDied`가 다르다.
+  - `creatureInstanceId`·`creatureName`은 `combat:attacked`의 `targetInstanceId`·`targetName`과 같은 관용구(인스턴스 id와 표시 이름)로 몬스터를 식별한다.
+  - `received`는 수신자가 이번 라운드의 표적이 아니면(반격만 한 플레이어) `null`이다. 표적이면 몬스터의 행동을 싣는다. `kind: 'melee'`는 근접 타격 결과이며 빗맞음은 `hit: false`·`damage: 0`이다. 사망 취소 상태 표적이 받는 근접도 `damage: 0`이다. `kind: 'cast'`는 시전이며 표적이 실제로 잃은 HP만 `damage`로 싣는다(피해 없는 시전은 0).
+  - `counter`는 수신자가 이번 라운드에 반격을 굴렸을 때만 채워지고, 굴리지 않았으면 `null`이다. 필드 형태는 `received`의 `melee`와 같다(`strikeResultShape` 공유).
+  - `monsterDied`는 이번 라운드에 몬스터가 죽었는지, `youDied`는 수신자가 이번 라운드에 사망 seam을 거쳤는지다.
+  - `damage`에 하한을 두지 않는 것은 `combat:attacked`와 같다(값 범위 해석은 전투 규칙이 담당).
+  - **`correlationId`를 싣지 않는다.** 조작 응답이 아닌 tick 통지(상태 이벤트)다.
+  - `combat:attacked`(플레이어 공격 명령에 대한 오프너 응답)와는 별개 이벤트다. 몬스터 쪽 라운드를 한 메시지로 묶어 순서와 사망 표시를 맞춘다.
+  - 기준은 [`combat.md`](combat.md)다.
+- `{ type: 'character:stats', hpCurrent: int(min 0), hpMax: int, mpCurrent: int(min 0), mpMax: int, experience: int(min 0), level: int(min 1), stats: [int, int, int, int, int], gold: int(min 0) }` — 스탯 스냅샷(#121, v17에서 `stats`·`gold` 추가).
+  - `stats`는 정수 5개 튜플로 `characterSchema.stats`와 같은 형태이며, 순서는 원작 순서 strength·dexterity·constitution·intelligence·piety다(`progress:trained.stats`와 같은 와이어 상수 `wireStatsSchema`를 공유한다). `gold`는 0 이상 정수(`min(0)`)로 `characterSchema.gold`를 미러한다. 형태·하한 일치는 `events.test.ts`의 교차 드리프트 테스트가 강제한다.
+  - `combat:attack`·`progress:train`·`progress:study`·`progress:cast` **네 명령 모두** 성공하면(`progress:cast`는 `failed`·`mage-only`도 마나가 소비되므로 포함) 이 이벤트를 함께 보낸다. 스탯 변화 통지 경로를 하나로 통일해, 클라이언트가 이벤트 한 종만 보고 패널을 갱신하게 한다.
+  - 그 밖의 발생 지점(아래 둘 외에 tick 라운드·재생 pulse·처치 기여자·지원 주문 대상 경로는 [`combat.md`](combat.md)·[`magic.md`](magic.md) 참조): 신규 진입·재연결 진입 뷰의 마지막 프레임(아래 §진입 이벤트 순서)과 금화 줍기 응답(`item:gotGold` 다음, 아래 §줍기 성공 뒤 후속 `world:room`). 금화·능력치를 바꾸는 새 경로는 같은 응답에 이 이벤트를 덧붙인다(`characterStatsEvent.ts` 규약). 본인에게만 보내고 관찰자 브로드캐스트에는 싣지 않는다.
   - 상태 이벤트라 `correlationId`를 싣지 않는다.
   - 최대치(`hpMax`·`mpMax`)는 저장하지 않고 `resolveHpMax`·`resolveMpMax`로 파생한다(`progression/maxResolvers.ts`의 compute-on-read 계약 유지). numeric 하한은 `characterSchema`를 그대로 따른다.
   - `progress:trained`·`progress:studied`의 기존 필드는 그대로 둔다. 두 이벤트는 "무엇이 일어났는지"를 서술하는 도메인 이벤트이고, 이 이벤트는 현재 스탯 스냅샷이라 역할이 다르다.
@@ -154,7 +250,7 @@
   - null 가드는 반드시 필요하다. 없으면 `key in null`이 message 핸들러 안에서 throw한다. `key`는 호출부의 리터럴이라 동적 키를 주입할 수 있는 지점이 아니다.
 - **`heartbeat.ts`** — 연결별 하트비트 매니저. 아래 §동작을 참조한다.
 - **`router.ts`** — `Map<type, handler>` 레지스트리와 `dispatch` 순수 함수. 아래 §동작을 참조한다. E3-4가 actor·permission threading과 chat 엔트리를 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)).
-- **`handlers/echo.ts`** — 무인증 `echoHandler`. **`handlers/chat.ts`** — 자유채팅 `createChatHandler`(E3-4). 명령 디스패치 seam(`actorContext.ts`·`channelPort.ts`·`permissionPort.ts`와 no-op/permissive 어댑터)은 [`freechat-permission-seam.md`](freechat-permission-seam.md)를 기준으로 한다.
+- **`handlers/echo.ts`** — 무인증 `echoHandler`. **`handlers/chat.ts`** — 자유채팅 `createChatHandler(channelPort, resolveSpeakerName)`(E3-4). 전달 전에 `resolveSpeakerName(actor.characterId)`로 화자 이름을 해석해 컨텍스트의 `speakerName`에 싣고, 미해석(`undefined`·빈 문자열)이면 발화를 전달하지 않는다. 방 채널 포트 조립(`ws/roomChannelPortAssembly.ts`)이 `speakerName`을 `chat:said`로 복사한다. 명령 디스패치 seam(`actorContext.ts`·`channelPort.ts`·`permissionPort.ts`와 no-op/permissive 어댑터)은 [`freechat-permission-seam.md`](freechat-permission-seam.md)를 기준으로 한다.
 
 `FastifyInstance`에 `wsConnections: Map<WebSocket, ConnectionContext>`를 module augmentation으로 선언하고 `app.decorate`로 노출한다. 진단, 하트비트 스윕, 테스트 관찰이 모두 이것을 단일 출처로 쓴다.
 
@@ -232,12 +328,13 @@ if (!isCurrentBinding || ctx.closed) break   // 조용히 무시, idle 재-arm �
 
 상관 키 `id`는 type 판별 직후, payload 검증 전에 `readStringField`로 꺼낸다(빈 문자열도 유효하므로 `typeof`로 판별). 그래서 `bad_payload`·`forbidden`·`internal` 응답에도 상관 키를 실어, 클라이언트가 어느 요청이 실패했는지 짝지을 수 있다. `unknown_type`은 type 판별 이전 단계라 상관 키를 싣지 않는다. `errorEvent()`는 `correlationId`가 있을 때만 키를 넣는다(undefined 키 금지).
 
-`createCommandRegistry(channelPort, deps?)`는 무인증 `debug:echo`와 자유채팅 `chat:message`·`chat:emote`(→ `createChatHandler(channelPort)` 클로저)를 무조건 연결한다. E3-4부터 `channelPort`는 필수 파라미터다. 레지스트리 팩토리가 어댑터를 소유하지 않고, `registerWebsocket`이 default를 주입한다. 또 모듈 싱글턴이던 레지스트리를 `registerWebsocket` 스코프로 옮겼다. 레지스트리는 의도적으로 `clientCommandSchema`보다 좁은 런타임 디스패치 집합이다. `system:ready`는 스키마에 있지만 핸드셰이크가 `pass` 전에 소비하므로 등록하지 않는다. 새 핸들러를 넣으면 반드시 `clientCommandSchema`에도 variant를 추가해야 한다. 스키마에 없는 type의 핸들러는 `safeParse`가 매칭하지 못해 언제나 `bad_payload`로 떨어진다.
+`createCommandRegistry(channelPort, deps?)`는 무인증 `debug:echo`와 자유채팅 `chat:message`·`chat:emote`(→ `createChatHandler(channelPort, resolveSpeakerName)` 클로저)를 무조건 연결한다. 화자 이름 출처는 `deps.chat.resolveSpeakerName`이고, `chat` 미주입이면 항상 미해석 리졸버를 써서 chat 명령은 handled로 끝나되 발화는 전달되지 않는다. `plugin.ts`는 묶음 파생 바인딩 하나(`wiring.liveWorldBinding`)인 라이브 월드의 `resolveCharacterName`을 주입한다(`ws/commandRegistryDeps.ts` `buildGameCommandDeps`). 라이브 월드가 없으면 `chat`을 싣지 않는다. E3-4부터 `channelPort`는 필수 파라미터다. 레지스트리 팩토리가 어댑터를 소유하지 않고, `registerWebsocket`이 default를 주입한다. 또 모듈 싱글턴이던 레지스트리를 `registerWebsocket` 스코프로 옮겼다. 레지스트리는 의도적으로 `clientCommandSchema`보다 좁은 런타임 디스패치 집합이다. `system:ready`는 스키마에 있지만 핸드셰이크가 `pass` 전에 소비하므로 등록하지 않는다. 새 핸들러를 넣으면 반드시 `clientCommandSchema`에도 variant를 추가해야 한다. 스키마에 없는 type의 핸들러는 `safeParse`가 매칭하지 못해 언제나 `bad_payload`로 떨어진다.
 
 **조건부 등록 deps 번들 (`GameCommandDeps`)** — 라이브 상태 seam이 필요한 게임 명령은 deps가 주입될 때만 등록된다. 명령 하나당 필드 하나를 갖는 번들 객체로 받는다.
 
 ```ts
 export interface GameCommandDeps {
+  readonly chat?: ChatCommandDeps // 등록 여부가 아니라 chat 화자 이름 출처만 공급
   readonly move?: MoveHandlerDeps
   readonly train?: TrainHandlerDeps
   readonly study?: StudyHandlerDeps
@@ -260,7 +357,7 @@ type DispatchResult = { outcome: 'handled'; events: readonly ServerEvent[] }
 
 - 호출부는 연결할 명령의 필드만 채운다. 필드가 없으면 그 명령은 등록되지 않고, dispatch가 `unknown_type`을 반환한다. 방 배치나 영속 seam이 아직 없는 컨텍스트에서는 이것이 기본 동작이다.
 - 모든 필드가 optional이라 번들 자체도 optional이다. deps 없이 부르는 호출부(라우터 순수 단위 테스트 등)는 1-인자 형태 그대로 쓴다.
-- 현재 받는 필드는 넷이다: `deps.move`(→ `world:move`), `deps.train`(→ `progress:train`), `deps.study`(→ `progress:study`), `deps.attack`(→ `combat:attack`). 후속 규칙 명령(teach·cast)도 같은 형태로 필드를 더한다.
+- 현재 받는 명령 필드는 일곱이다: `deps.move`(→ `world:move`), `deps.train`(→ `progress:train`), `deps.study`(→ `progress:study`), `deps.attack`(→ `combat:attack`), `deps.cast`(→ `progress:cast`), `deps.get`(→ `item:get`), `deps.inventory`(→ `inventory:list`). `deps.chat`은 등록 여부가 아니라 화자 이름 출처다(`chat:message`·`chat:emote` 핸들러는 항상 등록된다). 후속 규칙 명령(teach 등)도 같은 형태로 필드를 더한다.
 
 `echoHandler(command, _actor)`는 `debug:echo{text, id?}`를 `debug:echo:result{text, correlationId?}`로 되돌려 준다. `actor`를 받지만 쓰지 않는, 권한 검사 없는 진단 핸들러다. 라우터가 이미 검증한 `ClientCommand`만 받으므로 payload를 다시 검증하지 않는다. `id`가 있을 때만(`!== undefined`, 빈 문자열도 유효) `correlationId` 키를 싣는다.
 
@@ -315,15 +412,26 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 - **`debug:echo`는 무권한 노출** — 진단과 파이프라인 검증 전용이다. 프로덕션 빌드에서 제거할지, 플래그로 게이트할지는 후속 하드닝에서 다시 검토한다.
 - **`WS_HEARTBEAT_PONG_TIMEOUT_MS`는 미소비 예약 seam** — 현재 단일 인터벌 모델에서 pong별 실질 마감은 `PING_INTERVAL`이다. 이 필드를 낮춰도 종료 타이밍은 바뀌지 않는다.
 - **TLS는 TLS-ready pass-through만** — `buildApp`이 `https` 서버 옵션을 Fastify로 그대로 넘겨 `wss`를 지원한다. dev는 평문 loopback `ws`를 쓴다. 프로덕션 TLS 종단 지점(Fastify https vs 리버스 프록시)과 하트비트 인터벌 확정값(프록시 idle timeout 75% 규칙)은 배포/인프라 토픽에서 다시 조정한다.
-- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `7`). 지금까지의 변경 이력은 다음과 같다.
+- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `18`). 지금까지의 변경 이력은 다음과 같다.
   - 1→2: 라이브 월드 foundation의 `world:move`·`world:room`·`chat:said` 신설
   - 2→3: `progress:train` 명령·`progress:trained` 이벤트 신설
   - 3→4: E11 `world:room` 페이로드 확장
   - 4→5: #120 `progress:study` 명령·`progress:studied` 이벤트 신설
   - 5→6: #121 `combat:attack` 명령과 `combat:attacked`·`character:stats` 이벤트 신설
   - 6→7: `world:presence` 이벤트 신설
+  - 7→8: `combat:round` 이벤트 신설
+  - 8→9: #186 `combat:observed` 이벤트 신설
+  - 9→10: #212 `world:room` 선택 필드 `refresh` 신설
+  - 10→11: #195 `combat:aggro` 이벤트 신설
+  - 11→12: #196 `item:get` 명령과 `item:gotGold`·`item:observed` 이벤트 신설
+  - 12→13: #222 `inventory:list` 명령과 `inventory:snapshot`·`inventory:added`·`item:got` 이벤트 신설
+  - 13→14: #122 `progress:cast` 명령과 `magic:cast`·`magic:observed` 이벤트 신설
+  - 14→15: #228 `magic:cast` outcome `restored`·`magic:received` 이벤트 신설, `magic:observed` target `player` 추가
+  - 15→16: `combat:attack`·`item:get`의 `target` 선택화와 `instanceId` 추가, `progress:cast`의 `instanceId`·`characterId` 추가, `chat:said` 필수 `speakerName` 추가
+  - 16→17: `character:stats`에 `stats`(능력치 5-튜플)·`gold` 추가
+  - 17→18: `inventory:added`에 필수 `index`(삽입 위치) 추가
 
-  *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 required 필드가 늘거나 variant가 신설되면 올린다"이다.
+  *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.
   - 전서버 방송, 외쳐 1홉 인접 전파, 구독 필터: 소셜 에픽(#37)
   - 동사-후치 자유 텍스트 파서: 자유 모드 UI 토픽(구조화 명령은 클라가 이미 분리해 보냄)

@@ -1,0 +1,62 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+
+import { ActionBar } from './ActionBar'
+
+describe('ActionBar', () => {
+  it('calls onTrain when the 수련 button is clicked', async () => {
+    const user = userEvent.setup()
+    const onTrain = vi.fn()
+    const onListInventory = vi.fn()
+    render(<ActionBar onTrain={onTrain} onListInventory={onListInventory} />)
+
+    await user.click(screen.getByRole('button', { name: '수련' }))
+
+    expect(onTrain).toHaveBeenCalledTimes(1)
+    expect(onListInventory).not.toHaveBeenCalled()
+  })
+
+  it('calls onListInventory when the 소지품 button is clicked', async () => {
+    const user = userEvent.setup()
+    const onTrain = vi.fn()
+    const onListInventory = vi.fn()
+    render(<ActionBar onTrain={onTrain} onListInventory={onListInventory} />)
+
+    await user.click(screen.getByRole('button', { name: '소지품' }))
+
+    expect(onListInventory).toHaveBeenCalledTimes(1)
+    expect(onTrain).not.toHaveBeenCalled()
+  })
+
+  it('uses type="button" so the buttons never submit an enclosing form', () => {
+    render(<ActionBar onTrain={vi.fn()} onListInventory={vi.fn()} />)
+
+    expect(screen.getByRole('button', { name: '수련' })).toHaveAttribute('type', 'button')
+    expect(screen.getByRole('button', { name: '소지품' })).toHaveAttribute('type', 'button')
+  })
+
+  it('does not use the study alias 연마 as a label (D6)', () => {
+    render(<ActionBar onTrain={vi.fn()} onListInventory={vi.fn()} />)
+
+    expect(screen.queryByRole('button', { name: '연마' })).not.toBeInTheDocument()
+  })
+
+  it('disables both buttons and never calls the callbacks when disabled', async () => {
+    const user = userEvent.setup()
+    const onTrain = vi.fn()
+    const onListInventory = vi.fn()
+    render(<ActionBar onTrain={onTrain} onListInventory={onListInventory} disabled />)
+
+    const train = screen.getByRole('button', { name: '수련' })
+    const inventory = screen.getByRole('button', { name: '소지품' })
+    expect(train).toBeDisabled()
+    expect(inventory).toBeDisabled()
+
+    await user.click(train)
+    await user.click(inventory)
+
+    expect(onTrain).not.toHaveBeenCalled()
+    expect(onListInventory).not.toHaveBeenCalled()
+  })
+})

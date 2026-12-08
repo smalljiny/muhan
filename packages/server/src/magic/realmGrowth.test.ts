@@ -3,10 +3,13 @@ import { describe, it, expect } from 'vitest'
 import {
   approve,
   goldenFixtureSchema,
+  REALM,
   type CreatureInstance,
+  type Realm,
   type RoomNode,
 } from 'shared'
-import { realmGrowthAmount } from './realmGrowth.js'
+import { applyRealmGrowth, realmGrowthAmount } from './realmGrowth.js'
+import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { distributeCreatureDeath } from '../combat/deathDistribution.js'
 import { createDamageLedger } from '../combat/enmity.js'
 
@@ -140,5 +143,47 @@ describe('체크인된 addrealm.json 골든 fixture', () => {
       expect(dist.awards).toHaveLength(1)
       expect(dist.awards[0]?.exp).toBe(growth)
     }
+  })
+})
+
+/**
+ * applyRealmGrowth 단위 테스트 — 성장량을 캐릭터 문서 `realm[realm-1]`에 반영한 새 문서(#122 D13).
+ * 입력 문서·튜플을 변형하지 않고, growth 0이면 같은 참조를 돌려준다.
+ */
+describe('applyRealmGrowth — realm 슬롯 성장 반영', () => {
+  const BASE_REALM: [number, number, number, number] = [10, 20, 30, 40]
+
+  it.each<[string, Realm, [number, number, number, number]]>([
+    ['EARTH(1) → 슬롯 0', REALM.EARTH, [17, 20, 30, 40]],
+    ['WIND(2) → 슬롯 1', REALM.WIND, [10, 27, 30, 40]],
+    ['FIRE(3) → 슬롯 2', REALM.FIRE, [10, 20, 37, 40]],
+    ['WATER(4) → 슬롯 3', REALM.WATER, [10, 20, 30, 47]],
+  ])('%s에만 growth를 더한다', (_label, realm, expected) => {
+    const character = makeCharacter({ realm: [...BASE_REALM] })
+
+    const next = applyRealmGrowth(character, realm, 7)
+
+    expect(next.realm).toEqual(expected)
+  })
+
+  it('입력 문서와 realm 튜플을 변형하지 않고 새 문서·새 튜플을 돌려준다', () => {
+    const character = makeCharacter({ realm: [...BASE_REALM] })
+    const before = structuredClone(character)
+    const realmRef = character.realm
+
+    const next = applyRealmGrowth(character, REALM.FIRE, 5)
+
+    expect(character).toEqual(before)
+    expect(character.realm).toBe(realmRef)
+    expect(next).not.toBe(character)
+    expect(next.realm).not.toBe(character.realm)
+    // realm 외 필드는 그대로 이어진다.
+    expect({ ...next, realm: character.realm }).toEqual(character)
+  })
+
+  it('growth 0이면 같은 문서 참조를 돌려준다(저장 마킹·재조립 불필요 신호)', () => {
+    const character = makeCharacter({ realm: [...BASE_REALM] })
+
+    expect(applyRealmGrowth(character, REALM.WATER, 0)).toBe(character)
   })
 })

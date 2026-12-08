@@ -1,9 +1,14 @@
 // WebSocket 전송 레이어 — 순수 TS(프레임워크 비의존). React UI는 subscribe/getSnapshot을
 // useSyncExternalStore로 소비한다. 송신 전 clientCommandSchema 검증, 수신 후 serverEventSchema parse,
 // hello→ready 버전 협상, 세션 상태(phase·characterList·activePrompt·lastError·본인 characterId)와
-// 방 상태(room) 노출, selectCharacter/replyPrompt/move 사용자 조작 기반 명령, debug:echo 송신을 제공한다.
+// 방 상태(room) 노출, selectCharacter/replyPrompt/move 사용자 조작 기반 명령, attack/getItem/cast/train/listInventory/say
+// 게임 명령, debug:echo 송신을 제공한다. 송신은 소켓이 OPEN일 때만 하고, 실패는 false + errors 기록으로 알린다.
 // 방 상태는 world:room 스냅샷으로 교체되고, 그 사이 world:presence 델타가 점유자·알림(notices)을 고친다.
-// lastError 수명: transient 오류는 해제 집합 이벤트(errorLifetime.ts의 CLEARS_TRANSIENT_ERROR) 처리 뒤 지우고,
+// 스탯 상태(stats)는 character:stats 스냅샷으로만 통째로 교체되고, 재연결 중에도 직전 값을 유지한다.
+// 본인 인벤 상태(inventory)는 inventory:snapshot으로 통째로 교체되고, inventory:added가 index 위치에 끼우며
+// progress:studied가 소비 항목을 뺀다(inventoryState.ts). 재연결 중에도 직전 값을 유지한다.
+// lastError 수명: transient 오류는 해제 집합 이벤트(errorLifetime.ts의 CLEARS_TRANSIENT_ERROR, refresh 표지가 붙은
+// world:room 제외) 처리 뒤 지우고,
 // sticky 오류(unauthorized·forbidden)는 새 transient 오류로 덮어쓰지 않고 dismissError()로만 지운다.
 // 로그 상한: events는 seq를 매긴 최근 EVENT_LOG_LIMIT건, errors는 최근 TRANSPORT_ERROR_LIMIT건만 유지한다.
 
@@ -17,9 +22,11 @@ import {
   type PromptKind,
   type PromptOption,
   type ServerEvent,
+  type ServerEventPayload,
 } from 'shared/protocol'
 import { appendBounded } from './appendBounded.js'
-import { clearsTransientError, isStickyError } from './errorLifetime.js'
+import { clearsTransientErrorOn, isStickyError } from './errorLifetime.js'
+import { insertAt, removeById, type InventoryState } from './inventoryState.js'
 import { applyPresence } from './presence.js'
 
 /** 스냅샷 events가 유지하는 최근 수신 이벤트 건수 상한. */
@@ -27,6 +34,9 @@ export const EVENT_LOG_LIMIT = 200
 
 /** 스냅샷 errors가 유지하는 최근 전송 오류 건수 상한. */
 export const TRANSPORT_ERROR_LIMIT = 50
+
+/** WebSocket.OPEN과 같은 값 — 이 readyState일 때만 송신한다. */
+const SOCKET_OPEN = 1
 
 /**
  * 기록된 수신 이벤트 — seq는 WsClient 인스턴스 단위로 0부터 단조 증가하며 재연결에도 이어진다.
@@ -67,16 +77,24 @@ export interface SessionState {
 }
 
 /**
- * 방 서브상태 — world:room 페이로드에서 판별자 type만 뺀 형태다. 서버의 `RoomView`와 같은
+ * 방 서브상태 — world:room 페이로드(`ServerEventPayload`)에서 전송 메타 refresh를 뺀 형태다. 서버의 `RoomView`와 같은
  * shared 계약 파생이라 와이어 계약이 바뀌면 양쪽이 함께 타입 에러로 드러난다.
  * `notices`는 클라이언트 전용 필드로, announce된 world:presence 문장을 최근 20개까지 담는다.
  */
-export type RoomState = Omit<Extract<ServerEvent, { type: 'world:room' }>, 'type'> & {
+export type RoomState = Omit<ServerEventPayload<'world:room'>, 'refresh'> & {
   readonly notices: readonly string[]
 }
 
+/**
+ * 스탯 서브상태 — character:stats 페이로드(`ServerEventPayload`)를 그대로 쓰는 계약 파생 타입이다.
+ * 와이어 계약이 바뀌면 패널 쪽 사용처가 함께 타입 에러로 드러난다.
+ */
+export type StatsState = ServerEventPayload<'character:stats'>
+
 /** 브라우저 WebSocket과 호환되는 최소 인터페이스 — 테스트가 fake를 주입할 수 있게 한다. */
 export interface SocketLike {
+  /** WebSocket readyState — 0 CONNECTING, 1 OPEN, 2 CLOSING, 3 CLOSED. */
+  readonly readyState: number
   send(data: string): void
   close(): void
   onopen: ((ev: Event) => void) | null
@@ -86,6 +104,15 @@ export interface SocketLike {
 }
 
 export type SocketFactory = (url: string) => SocketLike
+
+/**
+ * 시전 대상 — self는 대상 필드 없는 프레임(서버가 주문별 대상 생략 규칙을 적용), creature는 방 몬스터 instanceId,
+ * player는 사람 characterId로 지목한다. 텍스트 지목(target·ordinal)은 두지 않는다.
+ */
+export type CastTarget =
+  | { kind: 'self' }
+  | { kind: 'creature'; instanceId: string }
+  | { kind: 'player'; characterId: string }
 
 /** 관측 가능한 오류 채널 — throw 대신 스냅샷의 errors에 누적한다. */
 export type WsError =
@@ -119,6 +146,20 @@ export interface WsClientSnapshot {
    * 같은 방의 world:presence 델타가 점유자 목록과 notices에 반영된다.
    */
   room: RoomState | null
+  /**
+   * 마지막으로 통지받은 본인 스탯. 진입 전에는 null이고, character:stats 수신마다 통째로 교체된다.
+   * 다른 이벤트(progress:trained·item:gotGold 등)로는 고치지 않는다(출처는 character:stats 하나).
+   * 재연결 구간에는 직전 값을 유지하고 새 진입 스냅샷의 character:stats가 교체한다(room 선례).
+   * 그래서 다른 캐릭터로 재진입하면 진입 뷰의 character:stats가 도착할 때까지 이전 값이 잠깐 남는다.
+   */
+  stats: StatsState | null
+  /**
+   * 본인 소지품(착용품 포함). 진입 전에는 null이고, inventory:snapshot(entry·list) 수신마다 items 순서
+   * 그대로 통째로 교체된다. inventory:added는 index 위치에 끼운 새 배열로(길이보다 크면 끝에 붙인다),
+   * progress:studied는 consumedObjectId 항목을 뺀 새 배열로 고친다. null인 동안 델타는 무시한다 —
+   * 진입 스냅샷이 곧 기준을 세운다. 재연결 구간에는 직전 값을 유지하고 새 진입 스냅샷이 교체한다(stats 선례).
+   */
+  inventory: InventoryState | null
 }
 
 export interface WsClientOptions {
@@ -147,6 +188,8 @@ export class WsClient {
       characterId: null,
     },
     room: null,
+    stats: null,
+    inventory: null,
   }
 
   constructor(options: WsClientOptions) {
@@ -209,25 +252,40 @@ export class WsClient {
     this.connect()
   }
 
-  /** ClientCommand를 검증 후 송신. 검증 실패·미연결 시 false를 돌려주고 프레임을 보내지 않는다. */
+  /**
+   * ClientCommand를 검증 후 송신한다.
+   *
+   * `true`는 "스키마 검증을 통과했고 브라우저 송신 호출이 예외 없이 끝났다"는 뜻이다. 서버 도달이나 처리 성공을
+   * 뜻하지 않는다(결과·거부는 수신 이벤트로 온다). 다음 경우는 `false`를 돌려주고 errors에 기록한다.
+   * - 검증 실패 → `send-validation`, 프레임 없음
+   * - 소켓이 없거나 readyState가 OPEN이 아님(CONNECTING·CLOSING·CLOSED) → `not-connected`, 프레임 없음
+   * - socket.send가 예외를 던짐 → `socket`
+   */
   send(cmd: unknown): boolean {
     const parsed = clientCommandSchema.safeParse(cmd)
     if (!parsed.success) {
       this.pushError({ kind: 'send-validation', message: parsed.error.message })
       return false
     }
-    if (!this.socket) {
+    const socket = this.socket
+    if (!socket || socket.readyState !== SOCKET_OPEN) {
       this.pushError({ kind: 'not-connected', message: 'socket is not connected' })
       return false
     }
-    this.socket.send(JSON.stringify(parsed.data))
+    try {
+      socket.send(JSON.stringify(parsed.data))
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'socket send failed'
+      this.pushError({ kind: 'socket', message })
+      return false
+    }
     return true
   }
 
   /** debug:echo ClientCommand를 조립해 송신한다. 빈 text는 freeText min(1) 위반으로 차단된다. */
-  sendEcho(text: string): void {
+  sendEcho(text: string): boolean {
     const command: ClientCommand = { type: 'debug:echo', text }
-    this.send(command)
+    return this.send(command)
   }
 
   /** 캐릭터 선택 명령 송신. send 검증 경로를 재사용하며, characterId min(1) 위반은 차단된다. */
@@ -249,6 +307,43 @@ export class WsClient {
   /** 이동 명령 송신. send 검증 경로를 재사용하며, direction min(1)·max(32) 위반은 차단된다. */
   move(direction: string): boolean {
     return this.send({ type: 'world:move', direction })
+  }
+
+  /** 공격 명령 송신 — 방 몬스터를 instanceId로 지목한다. send 반환값 계약을 따른다. */
+  attack(instanceId: string): boolean {
+    return this.send({ type: 'combat:attack', instanceId })
+  }
+
+  /** 줍기 명령 송신 — 방 사물을 instanceId로 지목한다. send 반환값 계약을 따른다. */
+  getItem(instanceId: string): boolean {
+    return this.send({ type: 'item:get', instanceId })
+  }
+
+  /** 시전 명령 송신. 대상 종류에 맞는 id 필드 하나만 싣고, self면 대상 필드를 싣지 않는다. 빈 spell은 차단된다. */
+  cast(spell: string, target: CastTarget): boolean {
+    switch (target.kind) {
+      case 'self':
+        return this.send({ type: 'progress:cast', spell })
+      case 'creature':
+        return this.send({ type: 'progress:cast', spell, instanceId: target.instanceId })
+      case 'player':
+        return this.send({ type: 'progress:cast', spell, characterId: target.characterId })
+    }
+  }
+
+  /** 수련 명령 송신(인자 없음). send 반환값 계약을 따른다. */
+  train(): boolean {
+    return this.send({ type: 'progress:train' })
+  }
+
+  /** 소지품 조회 명령 송신(인자 없음). send 반환값 계약을 따른다. */
+  listInventory(): boolean {
+    return this.send({ type: 'inventory:list' })
+  }
+
+  /** 방 대화(say 채널) 송신. 빈 text는 min(1) 위반으로 차단된다. */
+  say(text: string): boolean {
+    return this.send({ type: 'chat:message', channel: 'say', text })
   }
 
   private handleMessage(ev: MessageEvent): void {
@@ -298,8 +393,9 @@ export class WsClient {
         break
       case 'world:room': {
         // 스냅샷이지 델타가 아니다 — 판별자만 떼고 방 전체를 통째로 교체한다. 알림은 같은 방
-        // 스냅샷(몬스터 사망 등)이면 유지하고, 방이 바뀌었거나 처음이면 비운다.
-        const { type: _type, ...wire } = event
+        // 스냅샷(몬스터 사망 등)이면 유지하고, 방이 바뀌었거나 처음이면 비운다. refresh 표지는 오류 해제
+        // 판정(clearsTransientErrorOn)에만 쓰는 전송 메타라 방 상태에 저장하지 않는다.
+        const { type: _type, refresh: _refresh, ...wire } = event
         const prev = this.snapshot.room
         const notices = prev !== null && prev.roomId === wire.roomId ? prev.notices : []
         this.setRoom({ ...wire, notices })
@@ -312,13 +408,38 @@ export class WsClient {
         this.setRoom(applyPresence(room, event))
         break
       }
+      case 'character:stats': {
+        // 스냅샷이지 델타가 아니다 — 판별자만 떼고 스탯 전체를 통째로 교체한다.
+        const { type: _type, ...stats } = event
+        this.setStats(stats)
+        break
+      }
+      case 'inventory:snapshot':
+        // 스냅샷이지 델타가 아니다 — items 순서 그대로 통째로 교체한다.
+        this.setInventory(event.items)
+        break
+      case 'inventory:added': {
+        // 기준 상태가 없으면 무시한다 — 곧 올 진입 스냅샷이 기준을 세운다.
+        const inventory = this.snapshot.inventory
+        if (inventory === null) break
+        this.setInventory(insertAt(inventory, event.item, event.index))
+        break
+      }
+      case 'progress:studied': {
+        // 소비 항목이 없으면 removeById가 같은 참조를 돌려준다 — 변화가 없으니 통지하지 않는다.
+        const inventory = this.snapshot.inventory
+        if (inventory === null) break
+        const next = removeById(inventory, event.consumedObjectId)
+        if (next !== inventory) this.setInventory(next)
+        break
+      }
       case 'error':
         this.applyError({ code: event.code, message: event.message })
         break
       default:
         break
     }
-    if (clearsTransientError(event.type)) this.clearTransientError()
+    if (clearsTransientErrorOn(event)) this.clearTransientError()
   }
 
   /** 새 서버 오류를 저장한다 — sticky가 걸려 있으면 transient 오류로 덮어쓰지 않는다. */
@@ -356,6 +477,18 @@ export class WsClient {
    */
   private setRoom(room: RoomState): void {
     this.snapshot = { ...this.snapshot, room }
+    this.notify()
+  }
+
+  /** 스탯 서브상태를 불변 재할당한다. 페이로드는 매번 새 객체라 동등성 조기 반환은 두지 않는다(setRoom 선례). */
+  private setStats(stats: StatsState): void {
+    this.snapshot = { ...this.snapshot, stats }
+    this.notify()
+  }
+
+  /** 인벤 서브상태를 불변 재할당한다. 호출부가 매번 새 배열을 넘기므로 동등성 조기 반환은 두지 않는다(setStats 선례). */
+  private setInventory(inventory: InventoryState): void {
+    this.snapshot = { ...this.snapshot, inventory }
     this.notify()
   }
 

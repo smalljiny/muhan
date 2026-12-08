@@ -9,6 +9,7 @@ import { DEV_SEED_CHARACTER } from './devSeedSessionAuth.js'
 import { START_ROOM, STARTING_GOLD } from './characterStartDefaults.js'
 import {
   CURRENT_CHARACTER_SCHEMA_VERSION,
+  seedDailyUses,
   seedSpellStore,
   seedVitals,
 } from '../repo/characterBackfill.js'
@@ -35,6 +36,13 @@ describe('buildDevSeedCharacterDoc', () => {
       currentRoom: START_ROOM,
       gold: STARTING_GOLD,
     })
+  })
+
+  it('dailyUses를 시드 레벨 기준으로 갖고 strict characterSchema를 통과한다 (G1 b)', () => {
+    const doc = buildDevSeedCharacterDoc(ACCOUNT_ID)
+
+    expect(doc.dailyUses).toEqual(seedDailyUses(DEV_SEED_CHARACTER.level))
+    expect(characterSchema.safeParse(doc).success).toBe(true)
   })
 
   it('공유 출처 필드의 값이 스펙 §3.2 표의 값과 같다', () => {

@@ -11,6 +11,9 @@ import {
   promptKindSchema,
   promptOptionSchema,
   PROTOCOL_VERSION,
+  COMMAND_ID_MAX,
+  CHAT_TEXT_MAX,
+  COMMAND_TARGET_MAX,
 } from '../index.js'
 
 describe('shared 루트 배럴 re-export', () => {
@@ -25,7 +28,10 @@ describe('shared 루트 배럴 re-export', () => {
     expect(characterSummarySchema).toBeDefined()
     expect(promptKindSchema).toBeDefined()
     expect(promptOptionSchema).toBeDefined()
-    expect(PROTOCOL_VERSION).toBe(7)
+    expect(PROTOCOL_VERSION).toBe(18)
+    expect(COMMAND_ID_MAX).toBe(64)
+    expect(CHAT_TEXT_MAX).toBe(512)
+    expect(COMMAND_TARGET_MAX).toBe(32)
   })
 
   it('세션 command·event variant를 루트 배럴로 파싱한다', () => {

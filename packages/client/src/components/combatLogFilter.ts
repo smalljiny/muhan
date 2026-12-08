@@ -1,0 +1,50 @@
+// 전투 로그 판별 — 수신 이벤트가 전투 로그 패널 대상인지 가리는 순수 함수(스펙 G5).
+// - 대상은 전투·주문 7타입(combat:attacked·combat:round·combat:observed·combat:aggro·magic:cast·
+//   magic:received·magic:observed)이다. 나머지는 이벤트 로그에 남는다.
+// - 분류표를 Record<ServerEvent['type'], boolean>으로 선언해, shared 프로토콜에 이벤트 타입이 추가되면
+//   분류하지 않은 키가 컴파일 오류로 드러나게 한다(errorLifetime.ts 선례).
+// - shared/protocol의 타입만 import한다 — wsClient.ts를 import하지 않아 클라 모듈 사이에 새 순환을 만들지
+//   않는다.
+import type { ServerEvent } from 'shared/protocol'
+
+const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
+  // 본인 공격 결과.
+  'combat:attacked': true,
+  // 몬스터 tick 라운드 결과.
+  'combat:round': true,
+  // 같은 방 다른 플레이어의 공격 관찰.
+  'combat:observed': true,
+  // 몬스터 선공 시작.
+  'combat:aggro': true,
+  // 본인 주문 시전 결과.
+  'magic:cast': true,
+  // 타인이 나에게 건 지원 주문.
+  'magic:received': true,
+  // 같은 방 다른 플레이어의 시전 관찰.
+  'magic:observed': true,
+  'system:hello': false,
+  'system:reload': false,
+  'debug:echo:result': false,
+  error: false,
+  'session:prompt': false,
+  'session:characterList': false,
+  'session:entered': false,
+  'session:resumed': false,
+  'world:room': false,
+  'world:presence': false,
+  'chat:said': false,
+  'progress:trained': false,
+  'progress:studied': false,
+  'item:gotGold': false,
+  'item:observed': false,
+  'item:got': false,
+  'inventory:snapshot': false,
+  'inventory:added': false,
+  // 스탯 스냅샷은 스탯 패널이 그린다(로그 줄 없음).
+  'character:stats': false,
+}
+
+/** 이 이벤트가 전투 로그 패널에 그릴 대상인지 판정한다. */
+export function isCombatLogEvent(event: ServerEvent): boolean {
+  return COMBAT_LOG_TYPES[event.type]
+}

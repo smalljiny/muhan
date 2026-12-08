@@ -155,7 +155,7 @@ toPlayerCombatState(character, effectiveContext, weaponDamage, flags: string): P
 
 `world:presence`의 `announce` 판정(`world/presence.ts`의 `isPresenceAnnounced`)도 `PHIDDN`·`PDMINV`를 읽는 소비 지점이다. 이동자 플래그는 `ws/liveWorldWiring.ts`의 `resolveActorFlags`가 라이브 레지스트리 문서에 `composeCharacterFlags`를 적용해 넘기며(미등록이면 빈 hex), 이 경계 밖에서 플래그를 따로 합성하지 않는다. 두 비트는 영속 경로가 없어 항상 0이므로 현재 이동(`moved-out`·`moved-in`)과 진입(`entered`)은 **항상 announce**된다. `exited`는 원본이 알리지 않아 두 비트와 무관하게 항상 `announce: false`다. 영속화가 붙으면 `moved-out`은 `PDMINV`, `moved-in`·`entered`는 `PDMINV` 또는 `PHIDDN`일 때 억제된다(퇴장은 은신을 억제하지 않는 원본 비대칭). 단 억제되는 것은 `announce`뿐이다 — 이벤트는 여전히 `subject`를 싣고 클라이언트는 그 사람을 점유자 목록에 넣으므로, 영속화와 함께 `projectRoomView`의 점유자 필터를 열 때 presence 방송도 함께 수신자별로 걸러야 한다(#129).
 
-위 표의 두 경우 모두 **동작을 바꾸지 않고 소비 지점에 기록만 남겼다.** 6종 영속화는 별도 이슈가 담당하며, 붙는 시점에 두 규칙이 함께 살아난다.
+위 표의 두 경우 모두 **동작을 바꾸지 않고 소비 지점에 기록만 남겼다.** 6종 영속화는 #204가 담당하며, 붙는 시점에 두 규칙이 함께 살아난다.
 
 ### `ActorContext.flags` 타입
 
@@ -165,14 +165,14 @@ toPlayerCombatState(character, effectiveContext, weaponDamage, flags: string): P
 
 ## 제약사항
 
-- **명령 연결 미포함** — teach(#119)·cast(#122) 명령의 파싱·대상 해석·broadcast·응답 메시지는 각 연결 토픽이 담당한다. 이 계층은 그들이 소비할 입력원과 합성 경로만 세운다. study(#120)·attack(#121)은 연결이 끝났고, 실제로 이 계층의 `composeCharacterFlags`를 소비한다 — attack 핸들러가 `now` 1회로 합성한 스냅샷을 대상 리졸버·전투상태 조립기·실명 판정 셋에 같은 값으로 넘긴다(두 번 합성하면 두 `now()` 사이 만료로 판정이 갈린다).
+- **명령 연결 미포함** — teach(#119) 명령의 파싱·대상 해석·broadcast·응답 메시지는 연결 토픽이 담당한다. 이 계층은 그들이 소비할 입력원과 합성 경로만 세운다. study(#120)·attack(#121)·cast(#122 공격 주문, #228 회복·치유)는 연결이 끝났고, 실제로 이 계층의 `composeCharacterFlags`를 소비한다 — attack 핸들러가 `now` 1회로 합성한 스냅샷을 대상 리졸버·전투상태 조립기·실명 판정 셋에 같은 값으로 넘긴다(두 번 합성하면 두 `now()` 사이 만료로 판정이 갈린다).
 - **플레이어 대상 디버프 부여 경로 미연결** — `magic/debuffEffects.ts`는 `target.kind !== 'creature'`에서 전면 보류 중이다. 플레이어에게 침묵·공포를 **거는** writer는 이 계층 밖이며, 여기서는 값이 안착할 영속 필드와 읽기 경로만 제공한다.
 - **미소유 비트의 영속처 없음** — PHIDDN·PDMINV·PWIMPY·PCHAOS·PFAMIL·PUPDMG. 위 봉쇄 경고 참조.
 - **E6 성향 시스템 미포함** — alignment 값 체계 확장, 성향 증감 규칙(살해·PvP), 4개 게이트의 실제 동작은 [#123](https://github.com/smalljiny/muhan/issues/123) 담당이다.
-- **`ActorContext.flags` 실 값 주입 미포함** — 타입만 정정하고 `buildActorContext`의 미충전 상태는 유지한다([#106](https://github.com/smalljiny/muhan/issues/106) 담당).
+- **`ActorContext.flags` 실 값 주입 미포함** — 타입만 정정하고 `buildActorContext`의 미충전 상태는 유지한다([#204](https://github.com/smalljiny/muhan/issues/204) 담당).
 - **몬스터 M-flag 경로 무변경** — `CreatureInstance.flags`는 이미 라이브 hex를 보유한다.
 - **`statusEffects.blind`의 영구 실명 표현 미결** — 오라클의 `blindEffect`는 dur를 부여하지 않으나(개안술 전까지 영구) 스키마는 `until`이 필수다. sentinel 관례는 플레이어 실명 부여 writer가 생기는 연결 토픽으로 넘긴다. 침묵·공포는 실 dur이 있어 이 문제가 없다.
-- **`flags` 스냅샷 재조립 시점 미결** — 전투 라운드 루프에서 언제 재조립할지(매 라운드 vs 만료 이벤트 시)는 연결 토픽(#121)이 담당한다.
+- **`flags` 스냅샷 재조립 시점** — 명령 핸들러는 명령마다 `now` 1회로 합성한다(`ws/handlers/attack.ts:273`, `cast.ts:127`, `get.ts:269`, `study.ts:139`, `inventory.ts:53`). 전투상태 스냅샷은 진입 때 조립하고(`ws/liveWorldWiring.ts:436`), 상태가 바뀌는 지점에서 `refreshCombatState`(`ws/refreshCombatState.ts:33`)로 다시 조립한다(호출처 `statusGrant.ts:81`, `healthPulseWiring.ts:137`, `cast.ts:230`, `castSupport.ts:251`, `applySupportEffect.ts:86`). 몬스터 선공 후보 flags는 tick 시각에 다시 합성한다(`liveWorldWiring.ts:342`, [combat.md](combat.md) D7).
 
 ## 관련 문서
 

@@ -7,6 +7,7 @@ import {
   DEFAULT_START_ROOM,
   type LiveCharacterEntryDeps,
 } from './liveCharacterEntry.js'
+import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
 
 /**
  * liveCharacterEntry — hydrate(로드) / place(방 배치) / release(퇴장) 코어.
@@ -34,22 +35,13 @@ function makeCharacter(id: string, currentRoom = 1): Character {
     accountId: 'acct-1',
     status: 'active',
     alignment: 1,
+    dailyUses: { fullHeal: { cur: 10, lastReset: 0 } },
   }
 }
 
 /** 테스트용 유효 ObjectInstance 팩토리 — objectSchema shape를 정확히 만족한다. */
 function makeObject(id: string): ObjectInstance {
-  return {
-    _id: id,
-    objnum: 100,
-    type: 3,
-    owner: { type: 'character', id: 'char-1' },
-    slot: null,
-    equipped: false,
-    value: 50,
-    shotscur: 0,
-    schemaVersion: 1,
-  }
+  return makeObjectInstance({ _id: id, type: 3 })
 }
 
 function makeRoom(roomId: number): RoomNode {
@@ -80,6 +72,7 @@ type Harness = {
   warn: ReturnType<typeof vi.fn>
   error: ReturnType<typeof vi.fn>
   peekPendingCharacter: ReturnType<typeof vi.fn>
+  peekPendingObjects: Mock<() => ReadonlyArray<unknown>>
   rooms: Map<number, RoomNode>
   registry: ReturnType<typeof createLiveCharacterRegistry>
 }
@@ -101,6 +94,8 @@ function makeHarness(character: Character | null, inventory: ObjectInstance[] = 
   const error = vi.fn()
   // 기본값은 "미영속 스냅샷 없음" — 기존 케이스의 의미를 바꾸지 않는다(#8.12 회귀 없음).
   const peekPendingCharacter = vi.fn((_id: string): unknown => undefined)
+  // 기본값은 "미영속 objects 없음" — 저장소 인벤이 그대로 실린다.
+  const peekPendingObjects = vi.fn((): ReadonlyArray<unknown> => [])
 
   const deps: LiveCharacterEntryDeps = {
     characterRepo: { findById, hydrateInventory },
@@ -111,6 +106,7 @@ function makeHarness(character: Character | null, inventory: ObjectInstance[] = 
     broadcastJoin,
     broadcastLeave,
     peekPendingCharacter,
+    peekPendingObjects,
     logger: { warn, error },
   }
   return {
@@ -124,6 +120,7 @@ function makeHarness(character: Character | null, inventory: ObjectInstance[] = 
     warn,
     error,
     peekPendingCharacter,
+    peekPendingObjects,
     rooms,
     registry,
   }
@@ -259,6 +256,94 @@ describe('createLiveCharacterEntry', () => {
   })
 
   /**
+   * 미영속 objects overlay(D15) — 엔트리 해제 뒤 flush 전 재진입이 아직 쓰이지 않은 인벤 변경(줍기
+   * upsert·연마 툼스톤)을 디스크 스냅샷으로 가리지 않는지. 규칙 자체는 overlayPendingObjects.test.ts가 덮는다.
+   */
+  describe('hydrate pending objects overlay (D15)', () => {
+    it('peekPendingObjects를 findById await 전에 동기로 호출한다(캐릭터 pending과 같은 선형화 지점)', async () => {
+      const character = makeCharacter('char-1', 5)
+      h = makeHarness(character)
+
+      const calls: string[] = []
+      let openGate!: () => void
+      const gate = new Promise<void>((resolve) => {
+        openGate = resolve
+      })
+      h.peekPendingCharacter.mockImplementation((_id: string) => {
+        calls.push('peekCharacter')
+        return undefined
+      })
+      h.peekPendingObjects.mockImplementation(() => {
+        calls.push('peekObjects')
+        return []
+      })
+      h.findById.mockImplementation(async (_id: string) => {
+        calls.push('findById')
+        await gate
+        return character
+      })
+
+      const entry = createLiveCharacterEntry(h.deps)
+      const pending = entry.hydrate('char-1')
+      await Promise.resolve()
+      expect(calls).toEqual(['peekCharacter', 'peekObjects', 'findById'])
+
+      openGate()
+      await pending
+      expect(h.peekPendingObjects).toHaveBeenCalledTimes(1)
+    })
+
+    it('pending 문서·툼스톤을 저장소 인벤에 겹치고 바이트 순으로 정렬한다', async () => {
+      const character = makeCharacter('char-1', 5)
+      h = makeHarness(character, [makeObject('obj-a'), makeObject('obj-c')])
+      const picked = makeObject('obj-b')
+      h.peekPendingObjects.mockReturnValue([{ _id: 'obj-a', deleted: true }, picked])
+
+      const entry = createLiveCharacterEntry(h.deps)
+      const result = await entry.hydrate('char-1')
+
+      expect(result.inventory.map((o) => o._id)).toEqual(['obj-b', 'obj-c'])
+      expect(h.error).not.toHaveBeenCalled()
+    })
+
+    it('orphan 폴백 경로도 겹친 인벤을 싣는다', async () => {
+      const character = makeCharacter('char-1', 9999)
+      h = makeHarness(character, [makeObject('obj-a')])
+      h.rooms.delete(9999)
+      h.peekPendingObjects.mockReturnValue([{ _id: 'obj-a', deleted: true }])
+
+      const entry = createLiveCharacterEntry(h.deps)
+      const result = await entry.hydrate('char-1')
+
+      expect(result.character.currentRoom).toBe(DEFAULT_START_ROOM)
+      expect(result.inventory).toEqual([])
+    })
+
+    it('손상 pending 스냅샷 1건은 error 후 건너뛰고 진입은 성공한다', async () => {
+      const character = makeCharacter('char-1', 5)
+      h = makeHarness(character, [makeObject('obj-a')])
+      h.peekPendingObjects.mockReturnValue([{ _id: 'bad', junk: true }])
+
+      const entry = createLiveCharacterEntry(h.deps)
+      const result = await entry.hydrate('char-1')
+
+      expect(result.inventory.map((o) => o._id)).toEqual(['obj-a'])
+      expect(h.error).toHaveBeenCalledTimes(1)
+    })
+
+    it('등록된 엔트리 조기 반환은 peekPendingObjects를 호출하지 않는다(D-G 1 보존)', async () => {
+      const character = makeCharacter('char-1')
+      h = makeHarness(character)
+      h.registry.register({ character, inventory: [] })
+
+      const entry = createLiveCharacterEntry(h.deps)
+      await entry.hydrate('char-1')
+
+      expect(h.peekPendingObjects).not.toHaveBeenCalled()
+    })
+  })
+
+  /**
    * pending 스냅샷 overlay(#124) — 재진입 hydrate가 write-behind 미영속 진행도를 잃지 않는지.
    *
    * 계약 순서는 peekPending(동기 선형화 지점) → findById → characterPatchSchema 검증 → overlay →
@@ -359,7 +444,7 @@ describe('createLiveCharacterEntry', () => {
     /**
      * 중첩 컨테이너까지 참조가 끊겨야 한다.
      *
-     * hydrate가 돌려주는 캐릭터는 in-place로 변이되는 라이브 객체다(regen이 hpCurrent를 직접
+     * hydrate가 돌려주는 캐릭터는 in-place로 변이되는 라이브 객체다(전투·health-pulse가 hpCurrent를 직접
      * 바꾼다). 중첩 배열이 pending 스냅샷과 참조를 공유하면 그 라이브 변이가 곧 flush될 스냅샷을
      * 오염시킨다. 지금 이 성질은 safeParse가 배열·객체를 새로 만들어 주는 데서 나오므로, 검증을
      * `as Partial<Character>` 캐스트로 대체하는 "최적화"가 들어오면 여기서 잡힌다.
@@ -522,6 +607,33 @@ describe('createLiveCharacterEntry', () => {
       expect(presentAtBroadcast).toBe(true) // add가 방송보다 선행
       expect(registeredAtBroadcast).toBe(true) // 등록이 방송보다 선행
       expect(order).toEqual(['broadcastJoin', 'onRoomEntered'])
+    })
+
+    it('신규 배치는 인자로 받은 live를 그대로 등록하고 그 참조를 반환한다', () => {
+      const character = makeCharacter('char-1', 5)
+      h = makeHarness(character)
+      const entry = createLiveCharacterEntry(h.deps)
+      const live: LiveCharacter = { character, inventory: [] }
+
+      const placed = entry.place(live)
+
+      expect(placed).toBe(live)
+      expect(h.registry.get('char-1')).toBe(live)
+    })
+
+    it('이미 점유자면(멱등 no-op) 인자가 아니라 레지스트리의 기준 엔트리를 반환한다(겹친 hydrate)', () => {
+      // 두 hydrate가 겹치면 뒤 place의 인자는 hydrate했다가 버려지는 사본이다. 기준은 먼저 등록된 엔트리다.
+      const character = makeCharacter('char-1', 5)
+      h = makeHarness(character)
+      const entry = createLiveCharacterEntry(h.deps)
+      const registered: LiveCharacter = { character, inventory: [makeObject('obj-picked')] }
+      entry.place(registered)
+      const discarded: LiveCharacter = { character: { ...character }, inventory: [] }
+
+      const placed = entry.place(discarded)
+
+      expect(placed).toBe(registered)
+      expect(h.registry.get('char-1')).toBe(registered)
     })
 
     it('재접속(이미 점유자)이면 broadcastJoin을 다시 호출하지 않는다', () => {

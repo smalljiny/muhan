@@ -12,12 +12,12 @@ import {
 import { flagsHex } from '../../world/roomFixtures.testutil.js'
 import { OCLSEL, OEVILO } from '../../world/hexFlags.js'
 import { MISC, SCROLL } from '../../items/taxonomy.js'
-import type { ObjectTemplate } from '../../items/objectTemplate.js'
 import {
   makeObjectInstance,
   makeObjectTemplate,
-  makeTemplateIndex as makeIndex,
+  makeTemplateIndex,
 } from '../../items/objectFixtures.testutil.js'
+import { promoteV1 } from '../../repo/objectPromotion.js'
 import { createLiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { MarkObjectDeleted } from '../../save/markObjectDeleted.js'
@@ -31,8 +31,9 @@ import type { PermissionPort } from '../permissionPort.js'
  * progress:study 핸들러 스펙 — 소지품 이름 해석(#120)·study() 게이트·비법서 소멸·라이브 교체를
  * 하나의 명령 경로로 연결한다.
  *
- * 인스턴스·템플릿 팩토리는 `items/objectFixtures.testutil.ts`(단일 출처)에서 상속하고, 여기서는
- * study 도메인 기본값("연마 가능한 비법서")만 덮어쓴다. 게이트 임계는 magic/learning.test.ts와
+ * 인스턴스 팩토리는 `items/objectFixtures.testutil.ts`(단일 출처)에서 상속하고, 여기서는
+ * study 도메인 기본값("연마 가능한 비법서")만 덮어쓴다. 이름·type·ndice·magicpower·flags는 인스턴스가
+ * 직접 싣는다(자기기술 v2). 게이트 임계는 magic/learning.test.ts와
  * 같은 값을 쓴다.
  */
 
@@ -65,23 +66,15 @@ function makeChar(overrides: Partial<Character> = {}): Character {
     accountId: 'acc-1',
     status: 'active',
     alignment: 1,
+    dailyUses: { fullHeal: { cur: 10, lastReset: 0 } },
     ...overrides,
   }
 }
 
-/** 테스트용 ObjectInstance 팩토리 — 기본값이 곧 "소지 중인 비법서"다. */
+/** 테스트용 ObjectInstance 팩토리 — 기본값이 곧 "소지 중인, 연마 가능한 비법서"다. */
 function makeInstance(overrides: Partial<ObjectInstance> = {}): ObjectInstance {
   return makeObjectInstance({
     _id: 'book-1',
-    objnum: BOOK_OBJNUM,
-    type: SCROLL,
-    ...overrides,
-  })
-}
-
-/** 테스트용 ObjectTemplate 팩토리 — 기본값이 곧 "연마 가능한 비법서"다. */
-function makeTemplate(overrides: Partial<ObjectTemplate> = {}): ObjectTemplate {
-  return makeObjectTemplate({
     objnum: BOOK_OBJNUM,
     name: '비법서',
     type: SCROLL,
@@ -95,7 +88,7 @@ function makeTemplate(overrides: Partial<ObjectTemplate> = {}): ObjectTemplate {
 const actor: ActorContext = { accountId: 'acc-1', characterId: 'char-1' }
 
 /**
- * 핸들러 deps 조립기 — 라이브 엔트리·템플릿 인덱스를 주입하고 두 마킹 seam·now를 spy로 노출한다.
+ * 핸들러 deps 조립기 — 라이브 엔트리를 주입하고 두 마킹 seam·now를 spy로 노출한다.
  *
  * 두 마킹은 `createMark*`를 거치지 않은 순수 spy다 — OQ1 순서 단언이 두 spy의
  * `mock.invocationCallOrder` 비교에 서기 때문이다(래퍼를 끼우면 호출 순서가 아니라 원시 seam의
@@ -104,7 +97,6 @@ const actor: ActorContext = { accountId: 'acc-1', characterId: 'char-1' }
 function makeDeps(options: {
   character?: Character
   inventory?: readonly ObjectInstance[]
-  templates?: readonly ObjectTemplate[]
   registry?: ReturnType<typeof createLiveCharacterRegistry>
 }) {
   const registry = options.registry ?? createLiveCharacterRegistry()
@@ -116,7 +108,6 @@ function makeDeps(options: {
   const now = vi.fn(() => NOW)
   const deps: StudyHandlerDeps = {
     liveRegistry: registry,
-    objectTemplates: makeIndex(options.templates ?? [makeTemplate()]),
     now,
     markCharacterDirty,
     markObjectDeleted,
@@ -244,13 +235,12 @@ describe('createStudyHandler', () => {
     })
 
     it('라이브 엔트리에서 소모된 인스턴스만 빠지고 나머지는 순서대로 남는다', () => {
-      const first = makeInstance({ _id: 'misc-1', objnum: 9 })
+      const first = makeInstance({ _id: 'misc-1', objnum: 9, name: '단도', type: MISC })
       const book = makeInstance({ _id: 'book-1' })
-      const last = makeInstance({ _id: 'misc-2', objnum: 9 })
+      const last = makeInstance({ _id: 'misc-2', objnum: 9, name: '단도', type: MISC })
       const { deps, registry } = makeDeps({
         character: makeChar(),
         inventory: [first, book, last],
-        templates: [makeTemplate(), makeTemplate({ objnum: 9, name: '단도', type: MISC })],
       })
 
       createStudyHandler(deps)({ type: 'progress:study', target: '비법서' }, actor)
@@ -306,25 +296,25 @@ describe('createStudyHandler', () => {
     const cases: {
       name: string
       character: Character
-      template: ObjectTemplate
+      book: ObjectInstance
       target: string
     }[] = [
       {
         name: 'blind',
         character: makeChar({ statusEffects: { blind: { until: NOW + 10 } } }),
-        template: makeTemplate(),
+        book: makeInstance(),
         target: '비법서',
       },
       {
         name: 'not-a-book',
         character: makeChar(),
-        template: makeTemplate({ type: MISC }),
+        book: makeInstance({ type: MISC }),
         target: '비법서',
       },
       {
         name: 'level',
         character: makeChar({ level: 1 }),
-        template: makeTemplate({ ndice: 99 }),
+        book: makeInstance({ ndice: 99 }),
         target: '비법서',
       },
       {
@@ -332,38 +322,37 @@ describe('createStudyHandler', () => {
         // 무제한 int라 게이트 자체는 여기서 정확히 재현된다.
         name: 'alignment',
         character: makeChar({ alignment: 200 }),
-        template: makeTemplate({ flags: flagsHex(OEVILO) }),
+        book: makeInstance({ flags: flagsHex(OEVILO) }),
         target: '비법서',
       },
       {
         // OCLSEL 세트 + (OCLSEL+class) 비트 없음 + class < CARETAKER.
         name: 'class',
         character: makeChar({ class: 1 }),
-        template: makeTemplate({ flags: flagsHex(OCLSEL) }),
+        book: makeInstance({ flags: flagsHex(OCLSEL) }),
         target: '비법서',
       },
       {
         name: 'no-spell',
         character: makeChar(),
-        template: makeTemplate({ magicpower: 0 }),
+        book: makeInstance({ magicpower: 0 }),
         target: '비법서',
       },
       {
         // 해석 실패 — 소지품 어디에도 그 이름이 없다.
         name: 'not-found',
         character: makeChar(),
-        template: makeTemplate(),
+        book: makeInstance(),
         target: '방패',
       },
     ]
 
     it.each(cases)(
       '$name → rule_rejected + 한국어 message, 두 마킹 모두 미호출',
-      ({ character, template, target }) => {
+      ({ character, book, target }) => {
         const { deps, markCharacterDirty, markObjectDeleted, registry } = makeDeps({
           character,
-          inventory: [makeInstance()],
-          templates: [template],
+          inventory: [book],
         })
 
         const event = createStudyHandler(deps)({ type: 'progress:study', target }, actor)
@@ -385,11 +374,10 @@ describe('createStudyHandler', () => {
      */
     it.each(cases)(
       '$name 거부는 이벤트 1개만 낸다 (character:stats 없음)',
-      ({ character, template, target }) => {
+      ({ character, book, target }) => {
         const { deps } = makeDeps({
           character,
-          inventory: [makeInstance()],
-          templates: [template],
+          inventory: [book],
         })
 
         const events = run(deps, { type: 'progress:study', target })
@@ -400,11 +388,10 @@ describe('createStudyHandler', () => {
     )
 
     it('실패 7종이 서로 다른 message를 갖는다 (사유별 사상 누락 적발)', () => {
-      const messages = cases.map(({ character, template, target }) => {
+      const messages = cases.map(({ character, book, target }) => {
         const { deps } = makeDeps({
           character,
-          inventory: [makeInstance()],
-          templates: [template],
+          inventory: [book],
         })
         const event = createStudyHandler(deps)({ type: 'progress:study', target }, actor)
         return (event as { message: string }).message
@@ -421,6 +408,69 @@ describe('createStudyHandler', () => {
       )
 
       expect(event).toMatchObject({ type: 'error', code: 'rule_rejected', correlationId: 's9' })
+    })
+  })
+
+  /**
+   * v1 승격 경계(스펙 D9, 리뷰 Note 1) — 승격은 저장값 우선이라 v1 문서의 저장 type이 템플릿 type을 이긴다.
+   * 템플릿이 SCROLL(7)이어도 저장 type이 5면 승격 인스턴스는 type 5이고, ② SCROLL 게이트에서 거부된다.
+   * 템플릿 type으로 판정하던 이전 동작과 다른 **의도된 변화**를 고정한다.
+   */
+  describe('v1 승격 경계 — 저장 type이 템플릿 type을 이긴다(D9)', () => {
+    const bookTemplate = makeObjectTemplate({
+      objnum: BOOK_OBJNUM,
+      name: '비법서',
+      type: SCROLL,
+      magicpower: BOOK_SPELL_NO + 1,
+    })
+
+    function promotedBook(storedType: number): ObjectInstance {
+      const promoted = promoteV1(
+        {
+          _id: 'book-v1',
+          objnum: BOOK_OBJNUM,
+          type: storedType,
+          owner: { type: 'character', id: 'char-1' },
+          slot: null,
+          equipped: false,
+          value: 50,
+          shotscur: 0,
+          schemaVersion: 1,
+        },
+        makeTemplateIndex([bookTemplate]),
+      )
+      if (promoted === undefined) throw new Error('승격 실패 — 템플릿 픽스처 불일치')
+      return promoted
+    }
+
+    it('템플릿 SCROLL·저장 type 5 문서를 승격해 연마하면 rule_rejected(비법서 아님)이고 상태가 불변이다', () => {
+      const book = promotedBook(5)
+      const { deps, registry, markCharacterDirty, markObjectDeleted } = makeDeps({
+        character: makeChar(),
+        inventory: [book],
+      })
+
+      const events = run(deps, { type: 'progress:study', target: '비법서' })
+
+      expect(book.type).toBe(5)
+      expect(events).toEqual([
+        expect.objectContaining({
+          type: 'error',
+          code: 'rule_rejected',
+          message: '이것은 비법서가 아닙니다',
+        }),
+      ])
+      expect(markCharacterDirty).not.toHaveBeenCalled()
+      expect(markObjectDeleted).not.toHaveBeenCalled()
+      expect(registry.get('char-1')?.inventory).toEqual([book])
+    })
+
+    it('대조 — 같은 템플릿에서 저장 type도 SCROLL이면 연마에 성공한다', () => {
+      const { deps } = makeDeps({ character: makeChar(), inventory: [promotedBook(SCROLL)] })
+
+      const events = run(deps, { type: 'progress:study', target: '비법서' })
+
+      expect(events[0]).toMatchObject({ type: 'progress:studied', consumedObjectId: 'book-v1' })
     })
   })
 

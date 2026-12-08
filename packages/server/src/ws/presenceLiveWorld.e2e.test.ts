@@ -62,6 +62,7 @@ function makeCharacter(
     accountId,
     status: 'active',
     alignment: 1,
+    dailyUses: { fullHeal: { cur: 10, lastReset: 0 } },
   }
 }
 
@@ -116,11 +117,12 @@ function buildHarness(): PresenceHarness {
       findById: (id) => Promise.resolve(store.get(id) ?? null),
       hydrateInventory: () => Promise.resolve([]),
     },
-    objectTemplates: new Map(),
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),
     markDirty: vi.fn(),
+    markDirtyRelocating: vi.fn(),
     peekPending: () => undefined,
+    peekPendingObjects: () => [],
     currentHour: () => 12, // 밤 게이트 회피
     now: () => 0,
     onRoomEntered: vi.fn(),
@@ -141,7 +143,8 @@ function buildHarness(): PresenceHarness {
 }
 
 /**
- * connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room까지 왕복한다.
+ * connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room→inventory:snapshot→character:stats
+ * 까지 왕복한다.
  * 진입 프레임(session:entered 또는 session:resumed)을 함께 돌려줘 호출자가 진입 경로를 단언하게 한다.
  */
 async function enterWorldWithFrame(
@@ -157,6 +160,8 @@ async function enterWorldWithFrame(
   client.send(JSON.stringify({ type: 'session:selectCharacter', characterId }))
   const entered = await reader.next() // session:entered | session:resumed
   await reader.next() // world:room(배치 통지)
+  await reader.next() // inventory:snapshot{reason:'entry'}(진입 인벤 동기화)
+  await reader.next() // character:stats(진입 스탯 스냅샷)
   return { reader, entered }
 }
 

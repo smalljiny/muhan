@@ -1,9 +1,77 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ItemInstance, RoomNode } from 'shared'
 import { loadWorldGraph, DEFAULT_EXIT_INTERVAL_SEC } from './worldGraph.js'
+
+// raw 번들 주입 seam — 기본은 실제 loadWorldFile을 그대로 통과시킨다. keys 참조 공유 검사처럼
+// 로더가 받은 raw 객체를 테스트가 직접 쥐어야 할 때만 `injectedRooms`로 반환값을 바꿔 끼운다.
+const injected = vi.hoisted((): { rooms: unknown } => ({ rooms: undefined }))
+vi.mock('shared', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('shared')>()
+  return {
+    ...actual,
+    loadWorldFile: <T>(name: string, root?: string): T =>
+      injected.rooms !== undefined ? (injected.rooms as T) : actual.loadWorldFile<T>(name, root),
+  }
+})
+
+afterEach(() => {
+  injected.rooms = undefined
+})
+
+/** 오라클 struct object의 13개 수치 필드(rooms.json items[] 순서). */
+const OBJECT_NUMERIC_FIELDS = [
+  'weight',
+  'adjustment',
+  'shotsmax',
+  'shotscur',
+  'ndice',
+  'sdice',
+  'pdice',
+  'armor',
+  'wearflag',
+  'magicpower',
+  'magicrealm',
+  'special',
+  'questnum',
+] as const
+
+/**
+ * 로더 입력(rooms.json `items[]`·중첩 `contains[]`) 형태의 raw 아이템을 만든다 — 라이브
+ * `makeItem`과 별개로 실제 디스크 산출물 shape(13필드 + keys·type·flags)를 그대로 갖춘다.
+ */
+function rawItem(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    name: '물건',
+    description: '',
+    keys: [],
+    value: 0,
+    type: 0,
+    flags: '0000000000000000',
+    weight: 0,
+    adjustment: 0,
+    shotsmax: 0,
+    shotscur: 0,
+    ndice: 0,
+    sdice: 0,
+    pdice: 0,
+    armor: 0,
+    wearflag: 0,
+    magicpower: 0,
+    magicrealm: 0,
+    special: 0,
+    questnum: 0,
+    contains: [],
+    ...overrides,
+  }
+}
+
+// 아이템 트리를 중첩 contains까지 평탄화한다.
+function flattenItems(items: readonly ItemInstance[]): ItemInstance[] {
+  return items.flatMap((item) => [item, ...flattenItems(item.contains)])
+}
 
 // 인메모리 그래프의 모든 instanceId를 중첩 contains까지 훑어 수집한다.
 function collectInstanceIds(items: readonly ItemInstance[]): string[] {
@@ -63,6 +131,8 @@ describe('loadWorldGraph — 실제 번들', () => {
     expect(pouch?.flags).toBe('0300000000000000')
     // Story 4: 별칭 keys를 rooms.json items[]에서 전파한다.
     expect(pouch?.keys).toEqual(['돈주머니', '숨겨진'])
+    // G1: 원본 OBJ.type을 전파한다. 돈주머니는 MONEY(10) — 금화 줍기 게이트가 이 값을 읽는다.
+    expect(pouch?.type).toBe(10)
   })
 
   it('컨테이너 중첩 contains[]의 별칭 keys도 전파한다(방1079 사물함)', () => {
@@ -79,6 +149,19 @@ describe('loadWorldGraph — 실제 번들', () => {
     const allIds: string[] = []
     for (const node of graph.values()) allIds.push(...collectInstanceIds(node.items))
     expect(new Set(allIds).size).toBe(allIds.length)
+  })
+
+  it('모든 방 아이템(중첩 포함)이 13개 수치 필드·keys 배열·정수 type을 싣는다', () => {
+    const graph = loadWorldGraph()
+    const items = [...graph.values()].flatMap((node) => flattenItems(node.items))
+    expect(items.length).toBeGreaterThan(0)
+    const broken = items.filter(
+      (item) =>
+        !Array.isArray(item.keys) ||
+        !Number.isInteger(item.type) ||
+        OBJECT_NUMERIC_FIELDS.some((field) => !Number.isInteger(item[field])),
+    )
+    expect(broken.map((item) => item.instanceId)).toEqual([])
   })
 
   it('RoomNode는 라이브 필드 + 스폰 필드만 갖고 raw monsters 필드는 새지 않는다(스코프 가드)', () => {
@@ -105,9 +188,19 @@ describe('loadWorldGraph — 실제 번들', () => {
       ].sort(),
     )
     const pouch = room50.items.find((i) => i.name === '숨겨진 돈주머니')
-    // 아이템에 objnum/type 같은 템플릿 필드가 새지 않았다.
+    // 원본 type은 싣고 objnum 같은 템플릿 링크는 새지 않았다.
     expect(Object.keys(pouch ?? {}).sort()).toEqual(
-      ['contains', 'description', 'flags', 'instanceId', 'keys', 'name', 'value'].sort(),
+      [
+        'contains',
+        'description',
+        'flags',
+        'instanceId',
+        'keys',
+        'name',
+        'type',
+        'value',
+        ...OBJECT_NUMERIC_FIELDS,
+      ].sort(),
     )
   })
 
@@ -166,12 +259,12 @@ describe('loadWorldGraph — fixture worldRoot 오버라이드', () => {
       ],
       monsters: [],
       items: [
-        {
+        rawItem({
           name: '상자',
           description: '나무 상자',
           value: 10,
-          contains: [{ name: '금화', description: '반짝인다', value: 5, contains: [] }],
-        },
+          contains: [rawItem({ name: '금화', description: '반짝인다', value: 5 })],
+        }),
       ],
       short_desc: 'A단문',
       long_desc: 'A장문',
@@ -224,13 +317,85 @@ describe('loadWorldGraph — fixture worldRoot 오버라이드', () => {
     })
   })
 
-  it('raw 아이템에 keys가 없으면 빈 배열이다(undefined 아님 — 중첩 포함)', () => {
-    // fixtureRooms의 상자·금화는 keys를 갖지 않는다. 기준 JSON은 별칭 없는 아이템도 []를
-    // 실으므로, `?? []` 계약은 이 합성 픽스처가 유일한 방어선이다.
-    withFixtureWorld(fixtureRooms, (root) => {
-      const box = loadWorldGraph(root).get(1)?.items.find((i) => i.name === '상자')
-      expect(box?.keys).toEqual([])
-      expect(box?.contains[0]?.keys).toEqual([])
+  it('raw keys를 새 배열로 복사한다(참조 공유 없음 — 중첩 포함)', () => {
+    const childKeys = ['금화', '동전']
+    const parentKeys = ['상자']
+    const rooms = [
+      {
+        id: 7,
+        name: '방G',
+        flags: [0, 0, 0, 0, 0, 0, 0, 0],
+        exits: [],
+        items: [
+          rawItem({
+            name: '상자',
+            keys: parentKeys,
+            contains: [rawItem({ name: '금화', keys: childKeys })],
+          }),
+        ],
+        short_desc: 'G단문',
+        long_desc: 'G장문',
+      },
+    ]
+    injected.rooms = rooms
+    const box = loadWorldGraph().get(7)?.items[0]
+    expect(box?.keys).toEqual(['상자'])
+    expect(box?.keys).not.toBe(parentKeys)
+    expect(box?.contains[0]?.keys).toEqual(['금화', '동전'])
+    expect(box?.contains[0]?.keys).not.toBe(childKeys)
+  })
+
+  it('raw 아이템의 13개 수치 필드를 그대로 복사한다(중첩 contains 포함)', () => {
+    const numeric = (base: number): Record<string, number> =>
+      Object.fromEntries(OBJECT_NUMERIC_FIELDS.map((field, i) => [field, base + i]))
+    const raw = [
+      {
+        id: 8,
+        name: '방H',
+        flags: [0, 0, 0, 0, 0, 0, 0, 0],
+        exits: [],
+        items: [
+          rawItem({
+            name: '갑옷함',
+            ...numeric(100),
+            contains: [rawItem({ name: '갑옷', ...numeric(200), armor: -3 })],
+          }),
+        ],
+        short_desc: 'H단문',
+        long_desc: 'H장문',
+      },
+    ]
+    withFixtureWorld(raw, (root) => {
+      const box = loadWorldGraph(root).get(8)?.items[0]
+      expect(box).toMatchObject(numeric(100))
+      expect(box?.contains[0]).toMatchObject({ ...numeric(200), armor: -3 })
+    })
+  })
+
+  it('raw 아이템의 type을 중첩 contains 자식까지 복사한다', () => {
+    const raw = [
+      {
+        id: 3,
+        name: '방C',
+        flags: [0, 0, 0, 0, 0, 0, 0, 0],
+        exits: [],
+        items: [
+          rawItem({
+            name: '주머니',
+            description: '가죽 주머니',
+            value: 1,
+            type: 7,
+            contains: [rawItem({ name: '금화', description: '반짝인다', value: 5, type: 10 })],
+          }),
+        ],
+        short_desc: 'C단문',
+        long_desc: 'C장문',
+      },
+    ]
+    withFixtureWorld(raw, (root) => {
+      const bag = loadWorldGraph(root).get(3)?.items[0]
+      expect(bag?.type).toBe(7)
+      expect(bag?.contains[0]?.type).toBe(10)
     })
   })
 

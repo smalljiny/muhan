@@ -16,7 +16,12 @@ describe('DirtyTracker', () => {
     const checked = tracker.checkout()
 
     expect(checked).toHaveLength(1)
-    expect(checked[0]).toEqual({ collection: 'characters', id: 'char-1', snapshot: { v: 3 } })
+    expect(checked[0]).toEqual({
+      collection: 'characters',
+      id: 'char-1',
+      snapshot: { v: 3 },
+      seq: expect.any(Number) as number,
+    })
   })
 
   it('서로 다른 키 M개 markDirty 후 checkout하면 M개를 반환하고 size는 0이 된다', () => {
@@ -61,6 +66,44 @@ describe('DirtyTracker', () => {
     expect(tracker.size).toBe(2)
   })
 
+  /**
+   * 마킹 순번(seq) — 큐가 같은 키의 낡은 엔트리를 수락 시점에 걸러내는 근거다(D17).
+   * 같은 키 재-mark가 더 큰 seq를 받아야 "늦게 수락을 받은 이전 스냅샷"을 판별할 수 있다.
+   */
+  describe('seq (마킹 순번)', () => {
+    it('같은 키를 재-mark하면 이전 엔트리보다 큰 seq를 받는다', () => {
+      tracker.markDirty('characters', 'char-1', { v: 1 })
+      const [first] = tracker.checkout()
+      tracker.markDirty('characters', 'char-1', { v: 2 })
+      const [second] = tracker.checkout()
+
+      expect(second!.seq).toBeGreaterThan(first!.seq)
+    })
+
+    it('키가 달라도 tracker 인스턴스 안에서 markDirty 호출 순서대로 단조 증가한다', () => {
+      tracker.markDirty('characters', 'char-1', {})
+      tracker.markDirty('bankAccounts', 'b-1', {})
+      tracker.markDirty('roomStates', 'r-1', {})
+
+      const seqs = tracker.checkout().map((e) => e.seq)
+
+      expect(seqs).toHaveLength(3)
+      expect(seqs.every((seq) => Number.isInteger(seq))).toBe(true)
+      expect([...seqs].sort((a, b) => a - b)).toEqual(seqs)
+      expect(new Set(seqs).size).toBe(3)
+    })
+
+    it('coalescing된 엔트리는 마지막 markDirty의 seq를 싣는다', () => {
+      tracker.markDirty('characters', 'char-1', { v: 1 })
+      tracker.markDirty('characters', 'char-2', { v: 1 })
+      tracker.markDirty('characters', 'char-1', { v: 2 })
+
+      const [c1, c2] = tracker.checkout()
+
+      expect(c1!.seq).toBeGreaterThan(c2!.seq)
+    })
+  })
+
   describe('evict (per-key 삭제)', () => {
     it('해당 collection:id 항목만 registry에서 제거하고 다른 키는 남긴다', () => {
       tracker.markDirty('characters', 'char-1', { v: 1 })
@@ -71,7 +114,12 @@ describe('DirtyTracker', () => {
       expect(tracker.size).toBe(1)
       const checked = tracker.checkout()
       expect(checked).toHaveLength(1)
-      expect(checked[0]).toEqual({ collection: 'characters', id: 'char-2', snapshot: { v: 2 } })
+      expect(checked[0]).toEqual({
+        collection: 'characters',
+        id: 'char-2',
+        snapshot: { v: 2 },
+        seq: expect.any(Number) as number,
+      })
     })
 
     it('존재하지 않는 키를 evict하면 no-op이다(throw 없음, size 불변)', () => {
@@ -94,6 +142,7 @@ describe('DirtyTracker', () => {
         collection: 'characters',
         id: 'char-1',
         snapshot: { v: 2 },
+        seq: expect.any(Number) as number,
       })
     })
   })
@@ -117,7 +166,7 @@ describe('DirtyTracker', () => {
 
       const checked = tracker.checkout()
 
-      expect(checked).toEqual([{ collection: 'characters', id: 'char-1', snapshot }])
+      expect(checked).toEqual([{ collection: 'characters', id: 'char-1', snapshot, seq: expect.any(Number) as number }])
       expect(tracker.size).toBe(0)
       expect(tracker.peek('characters', 'char-1')).toBe(checked[0])
     })
@@ -127,19 +176,19 @@ describe('DirtyTracker', () => {
      *
      * checkout은 Map 삽입 순서를 그대로 내보내며, 재-mark는 값만 갱신하고 최초 삽입 위치를
      * 보존한다. flush가 이 배열 순서대로 enqueue하므로 이 성질이 깨지면 `save/saveEngine.ts`
-     * 헤더의 순서 계약과, study 핸들러의 characters→objectDeletions 순서가 세션 종료의
+     * 헤더의 순서 계약과, study 핸들러의 characters→objects(툼스톤) 순서가 세션 종료의
      * characters 재-mark를 지나서도 살아남는 근거가 조용히 무너진다. 여기서 고정하지 않으면
      * 유일한 감시자가 실 소켓 e2e(가장 느리고 간접적인 층)가 된다.
      */
     it('checkout은 Map 삽입 순서를 보존한다(checkout 순서 = write 시도 순서)', () => {
       tracker.markDirty('characters', 'char-1', { v: 1 })
-      tracker.markDirty('objectDeletions', 'obj-9', { deleted: true })
+      tracker.markDirty('objects', 'obj-9', { _id: 'obj-9', deleted: true })
       // characters 재-mark — 최신 삽입이라고 뒤로 밀리면 안 된다.
       tracker.markDirty('characters', 'char-1', { v: 2 })
 
       const checked = tracker.checkout()
 
-      expect(checked.map((e) => e.collection)).toEqual(['characters', 'objectDeletions'])
+      expect(checked.map((e) => e.collection)).toEqual(['characters', 'objects'])
       expect(checked[0]?.snapshot).toEqual({ v: 2 })
     })
 
@@ -180,7 +229,7 @@ describe('DirtyTracker', () => {
       tracker.markDirty('characters', 'char-1', { v: 1 })
       const [entry] = tracker.checkout()
       // collection·id는 같고 참조만 다른 위조 엔트리 — 키가 아니라 참조가 해제 조건임을 고정한다.
-      const impostor = { collection: 'characters', id: 'char-1', snapshot: { v: 1 } }
+      const impostor = { collection: 'characters', id: 'char-1', snapshot: { v: 1 }, seq: entry!.seq }
 
       tracker.ack(impostor)
       tracker.discard(impostor)
@@ -190,7 +239,7 @@ describe('DirtyTracker', () => {
     })
 
     it('inProgress에 없는 키를 ack·discard해도 throw하지 않는다', () => {
-      const ghost = { collection: 'characters', id: 'ghost', snapshot: {} }
+      const ghost = { collection: 'characters', id: 'ghost', snapshot: {}, seq: 0 }
 
       expect(() => tracker.ack(ghost)).not.toThrow()
       expect(() => tracker.discard(ghost)).not.toThrow()
@@ -281,6 +330,93 @@ describe('DirtyTracker', () => {
       expect(tracker.inProgressSize).toBe(1)
 
       tracker.discard(checked[1]!)
+      expect(tracker.inProgressSize).toBe(0)
+    })
+  })
+
+  /**
+   * markDirtyRelocating — 같은 키가 registry에 대기 중이면 꼬리로 옮겨 다시 마킹한다.
+   *
+   * 학습 경로가 "캐릭터 먼저, 툼스톤 나중"으로 마킹할 때, 줍기로 먼저 들어온 같은 objects 키가
+   * 최초 삽입 위치(캐릭터 앞)를 유지하면 write 시도 순서가 뒤집힌다. inProgress는 건드리지 않는다 —
+   * evict처럼 inProgress까지 지우면 진행 중 write가 끝나기 전 peek이 그 스냅샷을 잃는다.
+   */
+  describe('markDirtyRelocating (꼬리 이동 마킹)', () => {
+    it('registry에 있던 같은 키를 꼬리로 옮기고 값을 바꾼다', () => {
+      tracker.markDirty('objects', 'obj-9', { v: 'doc' })
+      tracker.markDirty('characters', 'char-1', { v: 1 })
+
+      tracker.markDirtyRelocating('objects', 'obj-9', { _id: 'obj-9', deleted: true })
+
+      const checked = tracker.checkout()
+      expect(checked.map((e) => e.collection)).toEqual(['characters', 'objects'])
+      expect(checked[1]?.snapshot).toEqual({ _id: 'obj-9', deleted: true })
+    })
+
+    it('registry에 없는 키는 markDirty처럼 꼬리에 추가한다', () => {
+      tracker.markDirty('characters', 'char-1', { v: 1 })
+
+      tracker.markDirtyRelocating('objects', 'obj-9', { deleted: true })
+
+      expect(tracker.size).toBe(2)
+      expect(tracker.checkout().map((e) => e.id)).toEqual(['char-1', 'obj-9'])
+    })
+
+    it('새 엔트리는 이전 엔트리보다 큰 seq를 받는다', () => {
+      tracker.markDirty('objects', 'obj-9', { v: 'doc' })
+      const before = tracker.peek('objects', 'obj-9')
+
+      tracker.markDirtyRelocating('objects', 'obj-9', { deleted: true })
+
+      const after = tracker.peek('objects', 'obj-9')
+      expect(after?.seq).toBeGreaterThan(before?.seq ?? Infinity)
+    })
+
+    it('inProgress의 같은 키 엔트리는 그대로 두고 registry에만 새 엔트리를 쌓는다', () => {
+      tracker.markDirty('objects', 'obj-9', { v: 'doc' })
+      const [inFlight] = tracker.checkout()
+
+      tracker.markDirtyRelocating('objects', 'obj-9', { deleted: true })
+
+      expect(tracker.inProgressSize).toBe(1)
+      expect(tracker.size).toBe(1)
+      expect(tracker.peek('objects', 'obj-9')?.snapshot).toEqual({ deleted: true })
+      // 진행 중 엔트리의 반납 토큰이 여전히 유효하다.
+      tracker.ack(inFlight!)
+      expect(tracker.inProgressSize).toBe(0)
+    })
+  })
+
+  /**
+   * peekCollection — collection 하나의 미영속 엔트리를 id당 1건씩 조회한다(재적재 겹치기용).
+   * 우선순위는 단건 peek와 같다: registry가 inProgress보다 우선한다.
+   */
+  describe('peekCollection', () => {
+    it('다른 collection 엔트리는 빼고 해당 collection만 돌려준다', () => {
+      tracker.markDirty('objects', 'obj-1', { a: 1 })
+      tracker.markDirty('characters', 'obj-1', { c: 1 })
+
+      expect(tracker.peekCollection('objects').map((e) => e.snapshot)).toEqual([{ a: 1 }])
+    })
+
+    it('registry와 inProgress에 같은 id가 있으면 registry 엔트리 1건만 돌려준다', () => {
+      tracker.markDirty('objects', 'obj-1', { v: 'old' })
+      tracker.markDirty('objects', 'obj-2', { v: 'flight' })
+      tracker.checkout()
+      tracker.markDirty('objects', 'obj-1', { v: 'new' })
+
+      const entries = tracker.peekCollection('objects')
+
+      expect(entries).toHaveLength(2)
+      expect(entries.find((e) => e.id === 'obj-1')?.snapshot).toEqual({ v: 'new' })
+      expect(entries.find((e) => e.id === 'obj-2')?.snapshot).toEqual({ v: 'flight' })
+    })
+
+    it('엔트리가 없으면 빈 배열이고 tracker 상태를 바꾸지 않는다', () => {
+      tracker.markDirty('characters', 'char-1', {})
+
+      expect(tracker.peekCollection('objects')).toEqual([])
+      expect(tracker.size).toBe(1)
       expect(tracker.inProgressSize).toBe(0)
     })
   })

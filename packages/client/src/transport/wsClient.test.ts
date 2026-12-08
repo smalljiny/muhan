@@ -255,6 +255,28 @@ describe('WsClient room state', () => {
     // room 갱신은 session 서브객체를 복제하지 않는다 — 구조 공유 유지.
     expect(client.getSnapshot().session).toBe(before.session)
   })
+
+  // 방 상태의 단일 출처는 world:room 스냅샷이다(D12) — 몬스터가 죽은 라운드라도 combat:round로
+  // 몬스터 목록을 고치지 않고 이벤트 기록에만 남긴다.
+  it('keeps the room reference unchanged on combat:round but still records the event', () => {
+    const { client, last } = makeHarness()
+    client.connect()
+    last().fireOpen()
+    last().emit(roomEvent(roomA))
+    const before = client.getSnapshot().room
+    const event: Extract<ServerEvent, { type: 'combat:round' }> = {
+      type: 'combat:round',
+      creatureInstanceId: 'm1',
+      creatureName: '고블린',
+      received: { kind: 'melee', hit: true, damage: 12, critical: false, fumble: false },
+      counter: { hit: true, damage: 5, critical: false, fumble: false },
+      monsterDied: true,
+      youDied: false,
+    }
+    last().emit(event)
+    expect(client.getSnapshot().room).toBe(before)
+    expect(client.getSnapshot().events.map((e) => e.event)).toContainEqual(event)
+  })
 })
 
 describe('WsClient world:presence', () => {
@@ -433,7 +455,7 @@ describe('WsClient sendEcho', () => {
     const { client, last } = makeHarness()
     client.connect()
     last().fireOpen()
-    client.sendEcho('hello')
+    expect(client.sendEcho('hello')).toBe(true)
     expect(sentFrames(last())).toContainEqual({ type: 'debug:echo', text: 'hello' })
   })
 
@@ -441,7 +463,7 @@ describe('WsClient sendEcho', () => {
     const { client, last } = makeHarness()
     client.connect()
     last().fireOpen()
-    client.sendEcho('')
+    expect(client.sendEcho('')).toBe(false)
     expect(last().sent).toHaveLength(0)
     expect(client.getSnapshot().errors.some((e) => e.kind === 'send-validation')).toBe(true)
   })
@@ -609,10 +631,48 @@ describe('WsClient lastError lifetime', () => {
     change: { change: 'moved-in', announce: true },
   }
 
-  // 해제 집합에서 제외된 비오류 이벤트 7종.
+  // 공격 관찰자 통지 — 같은 방 다른 플레이어가 기본 방(makeRoom)의 들쥐(m1)를 처치했다.
+  const COMBAT_OBSERVED: Extract<ServerEvent, { type: 'combat:observed' }> = {
+    type: 'combat:observed',
+    attacker: { characterId: 'c2', name: '개발전사' },
+    targetInstanceId: 'm1',
+    targetName: '들쥐',
+    hit: true,
+    damage: 5,
+    critical: false,
+    died: true,
+    attacks: [
+      {
+        hit: true,
+        damage: 5,
+        critical: false,
+        fumble: false,
+        durabilityHit: false,
+        weaponDropped: false,
+      },
+    ],
+  }
+
+  // 선공 시작 통지 — 기본 방(makeRoom)의 들쥐(m1)가 이 클라이언트 캐릭터(c1)에게 적대를 걸었다.
+  const COMBAT_AGGRO: Extract<ServerEvent, { type: 'combat:aggro' }> = {
+    type: 'combat:aggro',
+    creature: { instanceId: 'm1', name: '들쥐' },
+    target: { characterId: 'c1', name: '개발전사' },
+  }
+
+  // 해제 집합에서 제외된 비오류 이벤트 9종.
   const NON_CLEARING_EVENTS: readonly [string, ServerEvent][] = [
     ['world:presence', WORLD_PRESENCE],
-    ['chat:said', { type: 'chat:said', channel: 'say', speakerCharacterId: 'c2', text: '안녕' }],
+    [
+      'chat:said',
+      {
+        type: 'chat:said',
+        channel: 'say',
+        speakerCharacterId: 'c2',
+        speakerName: '가람',
+        text: '안녕',
+      },
+    ],
     [
       'character:stats',
       {
@@ -623,12 +683,16 @@ describe('WsClient lastError lifetime', () => {
         mpMax: 10,
         experience: 100,
         level: 2,
+        stats: [10, 11, 12, 13, 14],
+        gold: 50,
       },
     ],
     ['system:hello', SYSTEM_HELLO],
     ['system:reload', { type: 'system:reload', reason: '월드 리로드' }],
     ['debug:echo:result', { type: 'debug:echo:result', text: 'pong' }],
     ['session:characterList', CHARACTER_LIST],
+    ['combat:observed', COMBAT_OBSERVED],
+    ['combat:aggro', COMBAT_AGGRO],
   ]
 
   // 연결·open을 마치고, world:room으로 방을 세운 뒤 선행 오류를 받은 하네스.
@@ -705,6 +769,43 @@ describe('WsClient lastError lifetime', () => {
       name: '개발전사',
     })
     expect(lastErrorCode(client)).toBe('rule_rejected')
+  })
+
+  // D9 — combat:observed는 배너를 지우지 않고 방 상태도 고치지 않는다(D12). 처치 뒤 같은 방
+  // world:room이 와야 배너가 지워지고 몬스터 목록이 새 스냅샷으로 바뀐다.
+  it('C8b keeps rule_rejected and creatures on combat:observed, then world:room clears and replaces', () => {
+    const h = harnessWithError('rule_rejected')
+    const creaturesBefore = h.client.getSnapshot().room?.creatures
+    expect(creaturesBefore).toHaveLength(1)
+    expectRetainedWithNormalReceive(h, COMBAT_OBSERVED, 'rule_rejected')
+    expect(h.client.getSnapshot().room?.creatures).toEqual(creaturesBefore)
+    h.last().emit(roomEvent(makeRoom({ creatures: [] })))
+    const after = h.client.getSnapshot()
+    expect(after.session.lastError).toBeNull()
+    expect(after.room?.roomId).toBe(makeRoom().roomId)
+    expect(after.room?.creatures).toEqual([])
+  })
+
+  // 틱 경로 방 갱신(refresh: true) — 이동이 거부된 직후 배회 몬스터가 스폰·퇴장해도 몬스터 목록만 바꾸고
+  // 이동 실패 배너는 남긴다. 표지는 전송 메타라 방 상태에 저장하지 않는다.
+  it('C9 world:room refresh replaces creatures but keeps a transient rule_rejected', () => {
+    const h = harnessWithError('rule_rejected')
+    const refreshed = roomEvent(makeRoom({ creatures: [] }))
+    expectRetainedWithNormalReceive(h, { ...refreshed, refresh: true }, 'rule_rejected')
+    const room = h.client.getSnapshot().room
+    expect(room?.roomId).toBe(makeRoom().roomId)
+    expect(room?.creatures).toEqual([])
+    expect(room).not.toHaveProperty('refresh')
+  })
+
+  it('C9b world:room refresh keeps the notices of the same room', () => {
+    const h = harnessWithError('rule_rejected')
+    h.last().emit(WORLD_PRESENCE)
+    const notices = h.client.getSnapshot().room?.notices
+    expect(notices).toHaveLength(1)
+    h.last().emit({ ...roomEvent(makeRoom({ creatures: [] })), refresh: true })
+    expect(h.client.getSnapshot().room?.creatures).toEqual([])
+    expect(h.client.getSnapshot().room?.notices).toEqual(notices)
   })
 
   it('D1 replaces a transient rule_rejected with a newer transient session_state', () => {

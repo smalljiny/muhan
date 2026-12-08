@@ -26,8 +26,9 @@
 | `shared/src/naming/matchSpellName.ts` | shared | 주문명 규칙 — 완전일치 우선 + 유일 접두 + 모호 거부 |
 | `shared/src/naming/matchTarget.ts` | shared | 대상 규칙 — 4필드 순수 접두 + 서수 선택 |
 | `shared/src/magic/catalog.ts` | shared | `spellByName(query)` — `SPELL_CATALOG`를 바인딩한 얇은 래퍼 |
-| `server/src/world/roomTargetResolvers.ts` | world | 방 스코프 크리처·플레이어 리졸버 + `find_crt` 가시성 게이트 |
-| `server/src/ws/liveWorldWiring.ts` | ws | 리졸버 2종을 확장 지점(seam)으로 노출 (1회 생성 공유) |
+| `server/src/world/roomTargetResolvers.ts` | world | 방 스코프 크리처·플레이어·아이템 리졸버(이름 경로·id 경로) + `RoomTargetSelector` + `find_crt`·`find_obj` 가시성 게이트 |
+| `server/src/ws/targetSelector.ts` | ws | 와이어 명령의 지목 필드(`target`·`ordinal`·`instanceId`)를 `RoomTargetSelector`로 접는다(`toRoomTargetSelector`) |
+| `server/src/ws/liveWorldWiring.ts` | ws | 리졸버를 확장 지점(seam)으로 노출 (1회 생성 공유) |
 | `port/templates.js`·`parseRoom.js` | port | `key[3][20]` 추출 (OBJ 오프셋 160 · CRT 오프셋 255, 3×20B) |
 
 매처는 shared 순수 함수이고 가시성 게이트·관찰자 flags는 server 리졸버에 격리된다. 매처는 `{ name, keys? }` 형태만 보므로 몬스터·아이템·플레이어 타입에 무관하다.
@@ -43,6 +44,17 @@ matchTarget(candidates, query, ordinal = 1) → T | undefined
 // 방 스코프 리졸버
 resolveRoomCreature(room, query, observerFlags, ordinal = 1) → CreatureInstance | undefined
 createRoomPlayerResolver(resolveCharacterName)(room, query, ordinal = 1) → characterId | undefined
+resolveRoomItem(room, query, observerFlags, ordinal = 1) → ItemInstance | undefined
+
+// 방 스코프 id 리졸버 — instanceId·characterId 완전 일치(접두·서수 없음)
+resolveRoomCreatureById(room, instanceId, observerFlags) → CreatureInstance | undefined
+resolveRoomItemById(room, instanceId, observerFlags) → ItemInstance | undefined
+createRoomPlayerByIdResolver(resolveCharacterName)(room, characterId) → characterId | undefined
+
+// 지목 selector — 호출부가 kind로 이름 리졸버와 id 리졸버 중 하나를 고른다
+type RoomTargetSelector =
+  | { kind: 'name'; query: string; ordinal?: number }
+  | { kind: 'instance'; instanceId: string }
 ```
 
 **매처는 관찰자를 받지 않는다.** 오라클이 가시성 게이트를 `match++` **앞**에 두므로 게이트에 걸린 후보는 서수 슬롯을 소모하면 안 되고, 따라서 리졸버가 후보를 **먼저 거른 뒤** 매처에 넘긴다. 매처 시그니처에 관찰자를 넣으면 순수 함수가 flag 표상에 결합된다.
@@ -82,9 +94,19 @@ else if(!strncmp(str, spllist[c].splstr, strlen(str))) { match++; splno = c; }
 
 게이트가 `match++` 앞이라는 점이 곧 구현 계약이다 — 매칭 *후에* 거르면 투명 후보가 앞에 있을 때 `고블린 2`가 엉뚱한 대상을 고른다.
 
+### 방 아이템 지목 (`find_obj`)
+
+`resolveRoomItem`은 `room.items`의 최상위 아이템만 후보로 삼는다(중첩 `contains`는 후보가 아니다). 오라클 `find_obj`(object.c:143-147)처럼 관찰자가 `PDINVI`가 없으면 `OINVIS` 아이템을 **먼저 걸러** 서수 슬롯을 차지하지 않게 한 뒤 `matchTarget`에 넘긴다. `OHIDDN` 아이템은 후보로 남는다. 서수 기준은 `room.items` 배열 순서이고, 반환값은 그 배열 원소의 참조 그대로다 — 금화 줍기 핸들러가 참조 동일성으로 제거한다. 소비자는 금화 줍기 게이트 `resolveGet`이며 판정 순서는 [`items-equipment.md`](items-equipment.md) §금화 줍기가 기준이다.
+
+`resolveRoomItemById`는 같은 후보(`room.items` 최상위)에서 `instanceId` 완전 일치로 찾고, `OINVIS` 게이트(`isItemTargetable`)를 이름 경로와 같은 함수로 적용한다. 반환값도 `room.items` 원소 참조 그대로다.
+
+### id 지목
+
+id 지목은 대상 해석 단계만 이름 지목과 갈린다. `resolveRoomCreatureById`·`resolveRoomItemById`·`createRoomPlayerByIdResolver`는 이름·서수 매칭 대신 id **완전 일치**로 찾고, 후보 자격은 이름 리졸버와 같은 함수(`isCreatureTargetable`·`isItemTargetable`·`resolveOccupantName`)로 거른다. 그래서 DM 투명·`MINVIS`·`OINVIS`에 걸린 개체는 id를 알아도 찾히지 않고, 이름이 해석되지 않는 점유자는 id로도 지목되지 않는다. 사람 id 리졸버는 `room.occupants`에 있는 characterId만 돌려준다. 명령의 앞 게이트와 뒤 판정은 호출부가 이름 경로와 같은 코드·같은 순서로 태운다.
+
 ### 연결 (1회 생성 공유)
 
-`resolveRoomCreature`는 의존이 없어 모듈 함수를 그대로 노출한다(참조가 곧 단일 인스턴스). `resolveRoomPlayer`는 기존 `resolveCharacterName` **인스턴스를 재사용해** 1회 생성한다 — 지목 경로가 표시 경로와 다른 클로저를 배후에 두면 "보이는 이름"과 "지목되는 이름"이 갈린다. 기준은 [`live-world-foundation.md`](live-world-foundation.md) §조립.
+`resolveRoomCreature`·`resolveRoomCreatureById`·`resolveRoomItemById`는 의존이 없어 모듈 함수를 그대로 노출한다(참조가 곧 단일 인스턴스). `resolveRoomPlayer`와 `resolveRoomPlayerById`는 기존 `resolveCharacterName` **인스턴스를 재사용해** 각각 1회 생성한다(`resolveRoomPlayerById`는 `liveWorldWiring`이 만들고 공격·시전 deps와 `LiveWorldWiring`이 같은 인스턴스를 쓴다) — 지목 경로가 표시 경로와 다른 클로저를 배후에 두면 "보이는 이름"과 "지목되는 이름"이 갈린다. 기준은 [`live-world-foundation.md`](live-world-foundation.md) §조립.
 
 ### 별칭 추출 위생
 
@@ -113,7 +135,7 @@ else if(!strncmp(str, spllist[c].splstr, strlen(str))) { match++; splno = c; }
   - 세 비트의 도달 가능성이 다르다: `PHIDDN`·`PDMINV`는 영속 경로가 없어 영구 0이지만, **`PINVIS`는 `SINVIS` 버프 → `projectBuffFlags` → `composeCharacterFlags` 경로가 이미 완성돼 있고 시전 커맨드가 없다는 점만이 차단막**이다. 그 커맨드를 다는 #122(cast)가 머지되면 이 게이트는 즉시 필요해진다.
 - **자기 자신 제외 · `strlen(str) < 2` 거부** — `command5.c:79`의 2단 해석 조건은 **#121**(attack) 몫이다. 질의가 빈 문자열이면 `strncmp(a,b,0)===0`이라 첫 후보에 매치한다(오라클 그대로).
 - **질의 전처리** — `command5.c:76`의 첫 바이트 대문자화는 영문 플레이어명 관례이며 한글에 무효라 이식하지 않는다. 서수 토큰 분해·SOV 어순 처리도 입력 계층 담당이다.
-- **생존·은신 게이트** — `hpcur > 0`과 `MHIDDN`은 `find_crt`에 없어 두지 않는다. 결과적으로 **숨은 몬스터는 방 목록에 안 보여도 이름으로는 지목된다** — 표시 경로(`roomView.isCreatureHidden`)와 의도된 비대칭이다.
+- **생존·은신 게이트** — `hpcur > 0`과 `MHIDDN`은 `find_crt`에 없어 두지 않는다. 결과적으로 **숨은 몬스터는 방 목록에 안 보여도 이름으로는 지목된다** — 표시 경로(`roomView.isCreatureHidden`)와 의도된 비대칭이다. id 경로(`resolveRoomCreatureById`)도 `MHIDDN`을 거르지 않아 숨은 몬스터가 `instanceId`로 찾힌다. 방 목록에 안 보이는 개체의 id를 클라이언트가 알 경로는 표시 경로(`roomView`)가 막고, 리졸버가 따로 막지는 않는다.
 
 ### 미연결 소비자
 

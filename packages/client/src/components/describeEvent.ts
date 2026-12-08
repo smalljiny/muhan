@@ -1,11 +1,358 @@
-// 이벤트 로그 한 행의 표시 문자열을 만드는 순수 함수.
+// 이벤트 로그·전투 로그 한 행의 표시 문자열을 만드는 순수 함수.
 // world:room은 방 스냅샷 전체가 실려 직렬화 비용·가독성이 모두 나쁘므로 `<방 이름> (#<roomId>)` 한 줄로
 // 요약하고(직렬화하지 않는다), 그 밖의 타입은 원시 JSON을 그대로 돌려준다.
-import type { ServerEvent } from 'shared/protocol'
+//
+// combat:round도 직렬화하지 않고 `[전투] <몬스터 이름>` 뒤에 ` · `로 세그먼트를 이어 한 줄로 요약한다.
+// 세그먼트 순서는 피격 → 반격 → 처치 → 사망이며, 해당 사항이 없는 세그먼트는 생략한다.
+// - received: 근접 명중 `피격 <damage>`(치명타면 `피격 <damage> 치명`), 근접 빗맞음 `피격 빗나감`,
+//   시전 `주문 <damage>`, null이면 생략. 몬스터의 근접 실수(fumble)는 빗맞음이므로 `피격 빗나감`으로 쓴다.
+// - counter: 명중 `반격 <damage>`, 실수(fumble) `반격 불발`, 빗맞음 `반격 빗나감`, null이면 생략.
+// - monsterDied면 `처치`, youDied면 `사망`.
+// 방의 몬스터 목록은 이 이벤트로 고치지 않는다 — 방 상태의 출처는 world:room 스냅샷뿐이다(D12).
+//
+// combat:observed(같은 방 다른 플레이어의 공격 관찰)도 직렬화하지 않고 `[전투] <공격자> → <대상>` 뒤에
+// ` · `로 세그먼트를 이어 한 줄로 요약한다. 세그먼트 순서는 결과 → 무기 떨굼 → 처치다.
+// - 결과: 명중이면 `피해 <damage>`(치명타면 `피해 <damage> 치명`), 전부 빗맞음이면 `빗나감`.
+// - 타격(attacks) 중 하나라도 weaponDropped면 `무기 떨굼`. durabilityHit은 파손 신호가 아니라 쓰지 않는다.
+// - died면 `처치`.
+// 이 요약도 방 상태는 고치지 않는다 — 처치된 몬스터는 뒤이어 오는 world:room 스냅샷이 빼낸다(D12).
+//
+// combat:attacked(본인 공격 명령의 결과)는 `[전투] 당신 → <대상>` 뒤에 ` · `로 세그먼트를 이어 한 줄로 쓴다.
+// 세그먼트 순서는 결과 → 무기 떨굼 → 실수 → 처치다. 결과·무기 떨굼·처치 규칙은 combat:observed와 같다.
+// - top-level fumble(본인 공격 실수)이면 `실수`. combat:observed에는 이 필드가 없어 관찰 요약에는 없다.
+//
+// combat:aggro(몬스터의 선공 통지)는 `[전투]` 접두어 없이 한 문장으로 쓴다. 표적이 자신인지는 호출자가 넘긴
+// selfCharacterId(기본 null)와 target.characterId를 비교해 가린다.
+// - 표적이 자신: `<몬스터>이(가) 당신을 공격합니다.`
+// - 그 밖(타인이거나 selfCharacterId가 null): `<몬스터>이(가) <표적>을(를) 공격합니다.`
+// 조사는 `이(가)`·`을(를)`로 병기한다 — 클라이언트에 받침 판정 유틸이 없고 기존 요약도 조사를 다루지 않으므로,
+// 이름의 받침에 따라 조사를 고르지 않고 두 형태를 함께 적는다.
+//
+// item:gotGold(본인의 금화 줍기 성공)는 오라클 문구 두 문장을 공백 하나로 이어 한 줄로 쓴다.
+// - `당신은 <name>을(를) 줍습니다. 당신은 이제 <gold>냥을 갖고 있습니다.` — gold는 더한 뒤 소지금 스냅샷이다.
+// item:observed(같은 방 다른 플레이어의 줍기 관찰)는 한 문장으로 쓴다.
+// - `<actor.name>이(가) <itemName>을(를) 줍습니다.` — 본인은 item:gotGold로 받으므로 selfCharacterId로 가르지 않는다.
+// 두 이벤트 모두 조사를 combat:aggro 선례대로 `이(가)`·`을(를)`로 병기한다(근거는 위와 같다 — 받침 판정
+// 유틸이 없다). 방 바닥 목록은 고치지 않는다 — 뒤이어 오는 world:room 스냅샷이 금화를 빼낸다(D12).
+//
+// item:got(본인의 일반 아이템 줍기 성공)은 `당신은 <itemName>을(를) 줍습니다.` 한 문장으로 쓴다(조사 병기는 위와 같다).
+// inventory:snapshot은 reason으로 가른다(#222 spec §3.5).
+// - list(소지품 조회 응답): `equipped: false`만 남긴 뒤 이웃한 같은 이름을 `<이름> N개`(N≥2)로 묶어 쉼표로
+//   나열하고 마침표로 끝낸다 — `소지품: A, B 2개.`. 남은 항목이 없으면 `소지품: 없음.`.
+//   adjustment가 와이어에 없어 이름만으로 묶는다(spec D8 known-divergence).
+// - entry(진입 상태 동기화): 로그 줄을 쓰지 않는다 — null을 돌려주고, EventLog는 null 행을 그리지 않는다.
+// inventory:added는 별도 문구 없이 기본(원시 JSON) 표시를 따른다.
+//
+// magic:cast(본인 주문 시전 결과)는 outcome으로 가르고, 오라클(magic1.c·magic8.c) 문장 여러 개를 공백 하나로
+// 이어 한 줄로 쓴다(item:gotGold 선례).
+// - hit: `당신은 <spell> 주문을 <target>에게 걸었습니다. 주문이 <damage>만큼의 피해를 주었습니다.`
+//   killed면 뒤에 `당신은 <target>을(를) 죽였습니다.`
+// - self: `당신은 <spell> 주문을 자신에게 겁니다. 주술이 <damage>만큼의 피해를 주었습니다.`
+//   clampedToOne이면 뒤에 `!! 좋아요.. 죽을려면 무슨짓을 못하겠어요. !!`
+// - failed: `당신의 주문이 실패했습니다.` / mage-only: `도술사만이 쓸 수 있는 마법입니다.`
+// - restored(지원 주문 성공): `당신은 <spell> 주문을 <T> 걸었습니다. <E>` — T는 self `자신에게`,
+//   player `<name>에게`, room `방 안의 모두에게`. E는 아래 효과 문장이다.
+// 지원 주문은 주문별 묘사문 없이 효과별 공통 한 줄을 쓴다(#228 D5). 효과 문장 E(effect):
+// - heal·restore: `체력이 <amount>만큼 회복되었습니다.` restore가 manaRestored면 뒤에 `도력이 모두 회복되었습니다.`
+// - fullHeal: `체력이 모두 회복되었습니다.`
+// - cure: poison `독이 해독되었습니다.` / disease `병이 치료되었습니다.` / blind `눈이 다시 보입니다.`
+// magic:received(타인이 나에게 건 지원 주문)는 `<actor>이(가) 당신에게 <spell> 주문을 걸었습니다. <E>`로 쓴다.
+// magic:observed(같은 방 다른 플레이어의 시전 관찰)는 target.kind로 가른다.
+// - creature: `<actor>이(가) <spell> 주문을 <name>에게 외웁니다.` killed면 뒤에 `<actor>이(가) <name>을(를) 죽여버렸습니다.`
+// - player(지원 주문 타인 시전): `<actor>이(가) <spell> 주문을 <name>에게 외웁니다.` — 사망이 없어 처치 문장이 없다.
+// - self: `<actor>이(가) <spell> 주술을 자신에게 걸고 있습니다.`
+// 오라클 원문은 이름 뒤 조사를 `이`·`을`로 고정하지만, 이름 뒤 조사는 combat:aggro 선례대로 `이(가)`·`을(를)`로
+// 병기한다(받침 판정 유틸이 없다). 고정 낱말 뒤 조사(`주문을`·`주술을`)는 원문 그대로다.
+// magic:observed는 shared의 isWellFormedMagicObserved로 정확한 판별 타입(MagicObservedEvent)까지 좁혀 쓰고,
+// 좁혀지지 않는 값(스키마 refine이 막아 와이어로는 오지 않는다)은 기본(원시 JSON) 표시를 따른다.
+//
+// chat:said(방 채팅 등 채널 발화)는 `[<채널 표시>] <speakerName>: <text>` 한 줄로 쓴다. 채널 표시는 say면 `말`,
+// 그 밖의 채널(yell·broadcast·emote)은 채널 이름 그대로다(`[yell] 가람: …`). 본인 발화도 같은 형태로 쓴다 —
+// 화자 이름은 서버가 발화 시점에 실어 보내므로 selfCharacterId로 가르지 않는다. 문자열은 React 텍스트 노드로만
+// 렌더되므로 여기서 이스케이프하지 않는다.
+//
+// progress:trained(본인 수련 결과)는 `[수련] 레벨 <level>` 뒤에 오른 레벨 수와 승급을 붙여 한 줄로 쓴다.
+// 머리말은 오라클 동사 `수련`(train)이다 — `연마`는 학습(study) 별칭이라 쓰지 않는다(ActionBar D6과 같다).
+// - levelsGained가 0보다 크면 ` (+<levelsGained>)`를 붙인다(무적·초인 승급은 레벨이 오르지 않아 0일 수 있다).
+// - prestige가 invincible이면 ` · 무적`, caretaker면 ` · 초인`, none이면 붙이지 않는다.
+// character:stats(스탯 스냅샷)는 로그 줄을 쓰지 않는다 — null을 돌려준다. 값은 스탯 패널이 보여 준다
+// (inventory:snapshot{entry} 선례).
+import {
+  isWellFormedMagicObserved,
+  type MagicObservedEvent,
+  type ServerEvent,
+  type SupportEffect,
+  type SupportTarget,
+} from 'shared/protocol'
+import { formatNameGroup, groupAdjacentNames } from './groupAdjacentNames'
 
-export function describeEvent(event: ServerEvent): string {
+type CombatRoundEvent = Extract<ServerEvent, { type: 'combat:round' }>
+type CombatAttackedEvent = Extract<ServerEvent, { type: 'combat:attacked' }>
+type CombatObservedEvent = Extract<ServerEvent, { type: 'combat:observed' }>
+type CombatAggroEvent = Extract<ServerEvent, { type: 'combat:aggro' }>
+type ItemGotGoldEvent = Extract<ServerEvent, { type: 'item:gotGold' }>
+type ItemObservedEvent = Extract<ServerEvent, { type: 'item:observed' }>
+type InventorySnapshotEvent = Extract<ServerEvent, { type: 'inventory:snapshot' }>
+type MagicCastEvent = Extract<ServerEvent, { type: 'magic:cast' }>
+type MagicReceivedEvent = Extract<ServerEvent, { type: 'magic:received' }>
+type ChatSaidEvent = Extract<ServerEvent, { type: 'chat:said' }>
+type ProgressTrainedEvent = Extract<ServerEvent, { type: 'progress:trained' }>
+
+/**
+ * 이벤트 로그 한 행의 표시 문자열. null이면 로그 줄을 쓰지 않는 이벤트다(진입 소지품 스냅샷 등).
+ */
+export function describeEvent(
+  event: ServerEvent,
+  selfCharacterId: string | null = null,
+): string | null {
   if (event.type === 'world:room') {
     return `${event.name} (#${event.roomId})`
   }
+  if (event.type === 'character:stats') {
+    return null
+  }
+  if (event.type === 'progress:trained') {
+    return describeProgressTrained(event)
+  }
+  if (event.type === 'combat:round') {
+    return describeCombatRound(event)
+  }
+  if (event.type === 'combat:attacked') {
+    return describeCombatAttacked(event)
+  }
+  if (event.type === 'combat:observed') {
+    return describeCombatObserved(event)
+  }
+  if (event.type === 'combat:aggro') {
+    return describeCombatAggro(event, selfCharacterId)
+  }
+  if (event.type === 'item:gotGold') {
+    return describeItemGotGold(event)
+  }
+  if (event.type === 'item:observed') {
+    return describeItemObserved(event)
+  }
+  if (event.type === 'item:got') {
+    return `당신은 ${event.itemName}을(를) 줍습니다.`
+  }
+  if (event.type === 'inventory:snapshot') {
+    return describeInventorySnapshot(event)
+  }
+  if (event.type === 'magic:cast') {
+    return describeMagicCast(event)
+  }
+  if (event.type === 'magic:received') {
+    return describeMagicReceived(event)
+  }
+  if (event.type === 'magic:observed') {
+    // 스키마 refine이 보장하는 killed 불변식으로 정확한 판별 타입까지 좁힌다. 좁혀지지 않는 값(와이어로는 오지
+    // 않는다)은 기본 표시(원시 JSON)로 둔다.
+    return isWellFormedMagicObserved(event) ? describeMagicObserved(event) : JSON.stringify(event)
+  }
+  if (event.type === 'chat:said') {
+    return describeChatSaid(event)
+  }
   return JSON.stringify(event)
+}
+
+function describeCombatRound(event: CombatRoundEvent): string {
+  const segments = [
+    `[전투] ${event.creatureName}`,
+    describeReceived(event.received),
+    describeCounter(event.counter),
+    event.monsterDied ? '처치' : null,
+    event.youDied ? '사망' : null,
+  ]
+  return joinSegments(segments)
+}
+
+function describeReceived(received: CombatRoundEvent['received']): string | null {
+  if (received === null) return null
+  if (received.kind === 'cast') return `주문 ${received.damage}`
+  if (!received.hit) return '피격 빗나감'
+  return received.critical ? `피격 ${received.damage} 치명` : `피격 ${received.damage}`
+}
+
+function describeCounter(counter: CombatRoundEvent['counter']): string | null {
+  if (counter === null) return null
+  if (counter.fumble) return '반격 불발'
+  if (!counter.hit) return '반격 빗나감'
+  return `반격 ${counter.damage}`
+}
+
+function describeCombatAttacked(event: CombatAttackedEvent): string {
+  const segments = [
+    `[전투] 당신 → ${event.targetName}`,
+    describeAttackOutcome(event),
+    describeWeaponDropped(event.attacks),
+    event.fumble ? '실수' : null,
+    event.died ? '처치' : null,
+  ]
+  return joinSegments(segments)
+}
+
+function describeCombatObserved(event: CombatObservedEvent): string {
+  const segments = [
+    `[전투] ${event.attacker.name} → ${event.targetName}`,
+    describeAttackOutcome(event),
+    describeWeaponDropped(event.attacks),
+    event.died ? '처치' : null,
+  ]
+  return joinSegments(segments)
+}
+
+// 공격 집계(combat:attacked·combat:observed 공통 필드)의 결과 문구 — 명중이면 피해, 전부 빗맞으면 빗나감.
+function describeAttackOutcome(
+  outcome: Pick<CombatAttackedEvent, 'hit' | 'damage' | 'critical'>,
+): string {
+  if (!outcome.hit) return '빗나감'
+  return outcome.critical ? `피해 ${outcome.damage} 치명` : `피해 ${outcome.damage}`
+}
+
+// 타격 중 하나라도 무기를 떨궜으면 `무기 떨굼`. durabilityHit은 파손 신호가 아니라 쓰지 않는다.
+function describeWeaponDropped(attacks: CombatAttackedEvent['attacks']): string | null {
+  return attacks.some((attack) => attack.weaponDropped) ? '무기 떨굼' : null
+}
+
+function describeCombatAggro(event: CombatAggroEvent, selfCharacterId: string | null): string {
+  const isSelf = selfCharacterId !== null && event.target.characterId === selfCharacterId
+  const targetText = isSelf ? '당신을' : `${event.target.name}을(를)`
+  return `${event.creature.name}이(가) ${targetText} 공격합니다.`
+}
+
+function describeItemGotGold(event: ItemGotGoldEvent): string {
+  return `당신은 ${event.name}을(를) 줍습니다. 당신은 이제 ${event.gold}냥을 갖고 있습니다.`
+}
+
+function describeItemObserved(event: ItemObservedEvent): string {
+  return `${event.actor.name}이(가) ${event.itemName}을(를) 줍습니다.`
+}
+
+function describeMagicCast(event: MagicCastEvent): string {
+  switch (event.outcome) {
+    case 'hit':
+      return joinSentences([
+        `당신은 ${event.spellName} 주문을 ${event.targetName}에게 걸었습니다.`,
+        `주문이 ${event.damage}만큼의 피해를 주었습니다.`,
+        event.killed ? `당신은 ${event.targetName}을(를) 죽였습니다.` : null,
+      ])
+    case 'self':
+      return joinSentences([
+        `당신은 ${event.spellName} 주문을 자신에게 겁니다.`,
+        `주술이 ${event.damage}만큼의 피해를 주었습니다.`,
+        event.clampedToOne ? '!! 좋아요.. 죽을려면 무슨짓을 못하겠어요. !!' : null,
+      ])
+    case 'failed':
+      return '당신의 주문이 실패했습니다.'
+    case 'mage-only':
+      return '도술사만이 쓸 수 있는 마법입니다.'
+    case 'restored':
+      return joinSentences([
+        `당신은 ${event.spellName} 주문을 ${describeSupportTarget(event.target)} 걸었습니다.`,
+        describeSupportEffect(event.effect),
+      ])
+  }
+}
+
+function describeMagicReceived(event: MagicReceivedEvent): string {
+  return joinSentences([
+    `${event.actor.name}이(가) 당신에게 ${event.spellName} 주문을 걸었습니다.`,
+    describeSupportEffect(event.effect),
+  ])
+}
+
+// 지원 주문 대상 표시 — 조사 `에게`까지 붙인 형태다.
+function describeSupportTarget(target: SupportTarget): string {
+  switch (target.kind) {
+    case 'self':
+      return '자신에게'
+    case 'player':
+      return `${target.name}에게`
+    case 'room':
+      return '방 안의 모두에게'
+  }
+}
+
+// 지원 주문 효과 문장 — kind별로 빠짐없이 분기한다(새 kind가 생기면 반환 누락이 컴파일 오류로 드러난다).
+function describeSupportEffect(effect: SupportEffect): string {
+  switch (effect.kind) {
+    case 'heal':
+      return hpRestoredText(effect.amount)
+    case 'fullHeal':
+      return '체력이 모두 회복되었습니다.'
+    case 'restore':
+      return joinSentences([
+        hpRestoredText(effect.amount),
+        effect.manaRestored ? '도력이 모두 회복되었습니다.' : null,
+      ])
+    case 'cure':
+      return CURE_TEXT[effect.status]
+  }
+}
+
+function hpRestoredText(amount: number): string {
+  return `체력이 ${amount}만큼 회복되었습니다.`
+}
+
+// 해제 효과 문장 — Record라 상태 값이 늘면 키 누락이 컴파일 오류로 드러난다.
+const CURE_TEXT: Record<Extract<SupportEffect, { kind: 'cure' }>['status'], string> = {
+  poison: '독이 해독되었습니다.',
+  disease: '병이 치료되었습니다.',
+  blind: '눈이 다시 보입니다.',
+}
+
+function describeMagicObserved(event: MagicObservedEvent): string {
+  const actorName = event.actor.name
+  if (event.target.kind === 'self') {
+    return `${actorName}이(가) ${event.spellName} 주술을 자신에게 걸고 있습니다.`
+  }
+  if (event.target.kind === 'player') {
+    return `${actorName}이(가) ${event.spellName} 주문을 ${event.target.name}에게 외웁니다.`
+  }
+  const targetName = event.target.name
+  return joinSentences([
+    `${actorName}이(가) ${event.spellName} 주문을 ${targetName}에게 외웁니다.`,
+    event.killed ? `${actorName}이(가) ${targetName}을(를) 죽여버렸습니다.` : null,
+  ])
+}
+
+function describeProgressTrained(event: ProgressTrainedEvent): string {
+  const gained = event.levelsGained > 0 ? ` (+${event.levelsGained})` : ''
+  return joinSegments([`[수련] 레벨 ${event.level}${gained}`, PRESTIGE_TEXT[event.prestige]])
+}
+
+// 승급 표시 — Record라 승급 값이 늘면 키 누락이 컴파일 오류로 드러난다. none은 표시하지 않는다.
+const PRESTIGE_TEXT: Record<ProgressTrainedEvent['prestige'], string | null> = {
+  invincible: '무적',
+  caretaker: '초인',
+  none: null,
+}
+
+function describeChatSaid(event: ChatSaidEvent): string {
+  const label = event.channel === 'say' ? '말' : event.channel
+  return `[${label}] ${event.speakerName}: ${event.text}`
+}
+
+function describeInventorySnapshot(event: InventorySnapshotEvent): string | null {
+  if (event.reason === 'entry') return null
+  const carriedNames = event.items.filter((item) => !item.equipped).map((item) => item.name)
+  if (carriedNames.length === 0) return '소지품: 없음.'
+  const groups = groupAdjacentNames(carriedNames)
+  const entries = groups.map(formatNameGroup)
+  return `소지품: ${entries.join(', ')}.`
+}
+
+// null 조각(해당 사항 없음)을 빼고 separator로 잇는다.
+function joinNonNull(parts: readonly (string | null)[], separator: string): string {
+  return parts.filter((part): part is string => part !== null).join(separator)
+}
+
+// 여러 문장을 공백 하나로 이어 한 줄로 만든다.
+function joinSentences(sentences: readonly (string | null)[]): string {
+  return joinNonNull(sentences, ' ')
+}
+
+// 세그먼트를 ` · `로 잇는다.
+function joinSegments(segments: readonly (string | null)[]): string {
+  return joinNonNull(segments, ' · ')
 }

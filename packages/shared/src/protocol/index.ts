@@ -9,13 +9,28 @@ export {
   targetOrdinalPayloadSchema,
   targetSecondaryPayloadSchema,
   freeTextPayloadSchema,
+  COMMAND_ID_MAX,
+  COMMAND_TARGET_MAX,
+  CHAT_TEXT_MAX,
   type NoArgsPayload,
   type TargetOrdinalPayload,
   type TargetSecondaryPayload,
   type FreeTextPayload,
 } from './payloads.js'
 export { clientCommandSchema, type ClientCommand } from './commands.js'
-export { serverEventSchema, errorCodeSchema, type ServerEvent, type ErrorCode } from './events.js'
+export {
+  serverEventSchema,
+  errorCodeSchema,
+  inventoryItemViewSchema,
+  isWellFormedMagicObserved,
+  type ServerEvent,
+  type ServerEventPayload,
+  type MagicObservedEvent,
+  type ErrorCode,
+  type InventoryItemView,
+  type SupportEffect,
+  type SupportTarget,
+} from './events.js'
 export {
   characterSummarySchema,
   promptKindSchema,

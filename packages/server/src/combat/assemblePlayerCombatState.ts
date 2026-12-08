@@ -1,9 +1,7 @@
-import type { EffectiveStatContext } from 'shared'
-import { findWieldedPair, projectEquipStats, type EquippedPair } from '../items/equipStats.js'
+import { findWieldedPair, type EquippedPair } from '../items/equipStats.js'
 import { pairObjects } from '../items/objectPairing.js'
-import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
 import type { LiveCharacter } from '../world/liveCharacterRegistry.js'
-import { F_ISSET, PPROTE } from '../world/hexFlags.js'
+import { buildStatContext, UNPERSISTED_PROFICIENCY } from './buildStatContext.js'
 import { toPlayerCombatState, type PlayerCombatState, type WeaponDamage } from './playerState.js'
 
 /**
@@ -44,26 +42,22 @@ import { toPlayerCombatState, type PlayerCombatState, type WeaponDamage } from '
  */
 
 /**
- * D2 divergence의 단일 출처 — 무기 숙련도 영속 필드가 없어 싣는 값이다.
- *
- * 두 자리(`weapon.proficiency`·`projectEquipStats`의 `weaponProficiency`)가 같은 divergence라
- * 상수 하나로 묶는다. 숙련도 영속화가 붙는 날 이 상수를 실값으로 바꾸면 두 자리가 함께 움직인다 —
- * 리터럴 0을 두 곳에 흩어 두면 한쪽만 고쳐 명중과 피해의 숙련 기준이 갈릴 수 있다.
- */
-const UNPERSISTED_PROFICIENCY = 0
-
-/**
- * 재조립 시 넘겨줄 가변 상태 — 전투 중 in-place로 갱신되는 3필드다.
+ * 재조립 시 넘겨줄 가변 상태 — 전투 중 in-place로 갱신되는 4필드다.
  *
  * 재조립(장비 교체·버프 만료로 armor/thaco가 바뀔 때)은 캐릭터 문서에서 값을 다시 읽으므로,
- * 진행 중인 전투의 현재 HP/MP와 공격 쿨다운이 조용히 되돌아간다. 그 3필드만 넘겨 유지한다(D4).
+ * 진행 중인 전투의 현재 HP/MP와 공격 쿨다운·재시전 대기시간이 조용히 되돌아간다. 그 4필드만 넘겨
+ * 유지한다(D4). `nextCastAt`은 영속하지 않으므로 재조립을 건너 살아남는 유일한 경로가 이 carry다
+ * (#122 D6 — 시전 직후 영역 성장 반영이 재조립을 일으켜도 대기시간이 풀리지 않는다).
  */
-export type CombatStateCarry = Pick<PlayerCombatState, 'hpCurrent' | 'mpCurrent' | 'nextAttackAt'>
+export type CombatStateCarry = Pick<
+  PlayerCombatState,
+  'hpCurrent' | 'mpCurrent' | 'nextAttackAt' | 'nextCastAt'
+>
 
 /**
  * 등록된 전투상태에서 넘겨줄 값을 뽑는다 — `CombatStateCarry` 필드 목록의 유일한 생산자다.
  *
- * 호출부가 `{ hpCurrent, mpCurrent, nextAttackAt }`을 손으로 적으면 넘겨줄 대상이 늘 때 타입만 넓어지고
+ * 호출부가 `{ hpCurrent, mpCurrent, nextAttackAt, nextCastAt }`을 손으로 적으면 넘겨줄 대상이 늘 때 타입만 넓어지고
  * 값은 조용히 빠진다(`assemblePlayerCombatState` 본문이 목록을 안 적는 것과 같은 이유). 생산자를
  * 여기 하나로 모아 타입과 값이 함께 움직이게 한다.
  *
@@ -74,6 +68,7 @@ export function toCarry(state: PlayerCombatState): CombatStateCarry {
     hpCurrent: state.hpCurrent,
     mpCurrent: state.mpCurrent,
     nextAttackAt: state.nextAttackAt,
+    nextCastAt: state.nextCastAt,
   }
 }
 
@@ -95,33 +90,18 @@ function resolveWieldedWeapon(paired: readonly EquippedPair[]): WeaponDamage | n
  * 라이브 캐릭터에서 전투상태를 조립한다. 입력을 변형하지 않고 새 객체를 반환한다.
  *
  * @param live 라이브 캐릭터 엔트리(캐릭터 문서 + 소유 아이템 인스턴스).
- * @param objectTemplates objnum → 템플릿 인덱스. 미해석 인스턴스는 조용히 빠진다(`pairObjects` 정책).
  * @param flags P-flag hex 스냅샷. 연결 계층이 `composeCharacterFlags(character, now)`로 합성해 주입한다.
- * @param carry 넘겨줄 가변 3필드. 최초 조립에는 생략한다(캐릭터 문서 HP/MP + nextAttackAt 0).
+ * @param carry 넘겨줄 가변 4필드. 최초 조립에는 생략한다(캐릭터 문서 HP/MP + nextAttackAt·nextCastAt 0).
  */
 export function assemblePlayerCombatState(
   live: LiveCharacter,
-  objectTemplates: ObjectTemplateIndex,
   flags: string,
   carry?: CombatStateCarry,
 ): PlayerCombatState {
   const { character } = live
-  const paired = pairObjects(live.inventory, objectTemplates)
-  const equipContribution = projectEquipStats(paired, UNPERSISTED_PROFICIENCY)
-
-  const effectiveContext: EffectiveStatContext = {
-    // spread를 **맨 앞**에 둔다 — 장비 기여가 나중에 능력치 필드로 넓어져도 아래 명시 필드를
-    // 조용히 덮어쓰지 못한다(명시가 항상 이긴다). 지금은 키가 겹치지 않아 순서가 무해하지만,
-    // 겹치는 날 사고가 나는 쪽 순서를 굳이 남겨 둘 이유가 없다.
-    ...equipContribution,
-    // 오라클 능력치 튜플 순서: strength0·dexterity1·constitution2·intelligence3·piety4.
-    // D1 — 능력치 수정자가 0개라 base가 곧 effective다.
-    effectiveStrength: character.stats[0],
-    effectiveDexterity: character.stats[1],
-    protection: F_ISSET(flags, PPROTE),
-    characterClass: character.class,
-    level: character.level,
-  }
+  const paired = pairObjects(live.inventory)
+  // 장비 기여·능력치·PPROTE 조립은 소지 판정과 공유하는 buildStatContext가 단일 출처다.
+  const effectiveContext = buildStatContext(live, flags)
 
   const state = toPlayerCombatState(
     character,

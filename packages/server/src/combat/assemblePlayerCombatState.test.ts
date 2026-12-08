@@ -1,11 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { computeAc, computeThaco, type EffectiveStatContext, type ObjectInstance } from 'shared'
-import { assemblePlayerCombatState } from './assemblePlayerCombatState.js'
-import {
-  makeObjectInstance,
-  makeObjectTemplate,
-  makeTemplateIndex,
-} from '../items/objectFixtures.testutil.js'
+import { assemblePlayerCombatState, toCarry } from './assemblePlayerCombatState.js'
+import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
 import { flagsHex, NO_FLAGS } from '../world/roomFixtures.testutil.js'
 import { PPROTE, PBLESS, F_ISSET } from '../world/hexFlags.js'
 import { HELD, WIELD_SLOT } from '../items/taxonomy.js'
@@ -46,9 +42,12 @@ function expectedContext(overrides: Partial<EffectiveStatContext> = {}): Effecti
   }
 }
 
-/** 무기 템플릿(objnum 200) — WIELD 슬롯 착용 시 weapon으로 해석돼야 한다. */
+/**
+ * 무기 속성(objnum 200) — WIELD 슬롯 착용 시 weapon으로 해석돼야 한다. 인스턴스가 스탯을 직접 싣는다
+ * (자기기술 v2 — 템플릿 인덱스 없이 `projectStats`로 페어링된다).
+ */
 const WEAPON_FLAGS = flagsHex(3)
-const weaponTemplate = makeObjectTemplate({
+const WEAPON_STATS = {
   objnum: 200,
   name: '장검',
   type: 0,
@@ -58,13 +57,13 @@ const weaponTemplate = makeObjectTemplate({
   adjustment: 4,
   armor: 1,
   flags: WEAPON_FLAGS,
-})
+} as const
 
 /**
- * 두 번째 무기 템플릿(objnum 201) — 첫 무기와 adjustment가 뚜렷이 달라, 명중 보정과 피해 서술자가
+ * 두 번째 무기 속성(objnum 201) — 첫 무기와 adjustment가 뚜렷이 달라, 명중 보정과 피해 서술자가
  * 서로 다른 무기를 가리키면 단언이 반드시 깨진다.
  */
-const secondWeaponTemplate = makeObjectTemplate({
+const SECOND_WEAPON_STATS = {
   objnum: 201,
   name: '단검',
   type: 0,
@@ -73,18 +72,15 @@ const secondWeaponTemplate = makeObjectTemplate({
   pdice: 0,
   adjustment: 50,
   armor: 0,
-})
+} as const
 
-/** 방어구 템플릿(objnum 300) — equipArmor에만 기여한다. */
-const armorTemplate = makeObjectTemplate({ objnum: 300, name: '갑옷', armor: 5 })
-
-const templates = makeTemplateIndex([weaponTemplate, secondWeaponTemplate, armorTemplate])
+/** 방어구 속성(objnum 300) — equipArmor에만 기여한다. */
+const ARMOR_STATS = { objnum: 300, name: '갑옷', armor: 5 } as const
 
 function wieldedWeapon(overrides: Partial<ObjectInstance> = {}): ObjectInstance {
   return makeObjectInstance({
     _id: 'obj-weapon',
-    objnum: 200,
-    type: 0,
+    ...WEAPON_STATS,
     slot: WIELD_SLOT,
     equipped: true,
     ...overrides,
@@ -94,7 +90,7 @@ function wieldedWeapon(overrides: Partial<ObjectInstance> = {}): ObjectInstance 
 function wornArmor(overrides: Partial<ObjectInstance> = {}): ObjectInstance {
   return makeObjectInstance({
     _id: 'obj-armor',
-    objnum: 300,
+    ...ARMOR_STATS,
     slot: 0,
     equipped: true,
     ...overrides,
@@ -103,8 +99,8 @@ function wornArmor(overrides: Partial<ObjectInstance> = {}): ObjectInstance {
 
 describe('assemblePlayerCombatState', () => {
   describe('무기 해석', () => {
-    it('WIELD 착용이면 weapon 6필드가 템플릿 값(+proficiency 0)과 일치한다', () => {
-      const state = assemblePlayerCombatState(makeLive([wieldedWeapon()]), templates, NO_FLAGS)
+    it('WIELD 착용이면 weapon 6필드가 인스턴스 속성 값(+proficiency 0)과 일치한다', () => {
+      const state = assemblePlayerCombatState(makeLive([wieldedWeapon()]), NO_FLAGS)
       expect(state.weapon).toEqual({
         ndice: 2,
         sdice: 6,
@@ -121,10 +117,9 @@ describe('assemblePlayerCombatState', () => {
       ['WIELD 미착용(방어구만)', () => [wornArmor()], false],
       ['빈 인벤', () => [], false],
       ['WIELD가 아닌 슬롯(HELD)에 착용', () => [wieldedWeapon({ slot: HELD - 1 })], false],
-      ['템플릿이 인덱스에 없음', () => [wieldedWeapon({ objnum: 999 })], true],
       ['equipped=false인 WIELD 슬롯', () => [wieldedWeapon({ equipped: false })], true],
     ])('%s이면 weapon이 null이다(맨손 분기)', (_label, makeInventory, assertNoStatContribution) => {
-      const state = assemblePlayerCombatState(makeLive(makeInventory()), templates, NO_FLAGS)
+      const state = assemblePlayerCombatState(makeLive(makeInventory()), NO_FLAGS)
       expect(state.weapon).toBeNull()
       if (assertNoStatContribution) {
         // 무기 인스턴스가 인벤에 있으나 집계되지 않아야 하는 갈래 — armor(무기 armor 미반영)와
@@ -140,31 +135,67 @@ describe('assemblePlayerCombatState', () => {
     it('WIELD 착용 후보가 둘이면 명중 보정과 피해 서술자가 같은 무기(입력 순서 첫 매치)에서 온다', () => {
       // 단검(adjustment 50)을 앞에, 장검(adjustment 4)을 뒤에 둔다. 두 산출물이 갈리면
       // weapon은 한쪽을, thaco는 다른 쪽 adjustment를 반영해 아래 두 단언 중 하나가 깨진다.
-      const dagger = wieldedWeapon({ _id: 'obj-dagger', objnum: 201 })
-      const sword = wieldedWeapon({ _id: 'obj-sword', objnum: 200 })
-      const state = assemblePlayerCombatState(makeLive([dagger, sword]), templates, NO_FLAGS)
+      const dagger = wieldedWeapon({ _id: 'obj-dagger', ...SECOND_WEAPON_STATS })
+      const sword = wieldedWeapon({ _id: 'obj-sword', ...WEAPON_STATS })
+      const state = assemblePlayerCombatState(makeLive([dagger, sword]), NO_FLAGS)
 
       expect(state.weapon?.adjustment).toBe(50)
       expect(state.thaco).toBe(computeThaco(expectedContext({ weaponAdjustment: 50 })))
     })
   })
 
+  describe('자기기술 인스턴스 페어링', () => {
+    /** 템플릿 번호가 없는 v2 인스턴스(바닥에서 주운 아이템 형태). */
+    function withoutObjnum(instance: ObjectInstance): ObjectInstance {
+      const { objnum: _omit, ...rest } = instance
+      return rest
+    }
+
+    it('objnum 없는 착용 무기·방어구가 페어링되어 AC·무기 주사위에 반영된다', () => {
+      const live = makeLive([withoutObjnum(wieldedWeapon()), withoutObjnum(wornArmor())])
+
+      const state = assemblePlayerCombatState(live, NO_FLAGS)
+
+      expect(state.weapon).toEqual({
+        ndice: 2,
+        sdice: 6,
+        pdice: 3,
+        adjustment: 4,
+        proficiency: 0,
+        flags: WEAPON_FLAGS,
+      })
+      expect(state.armor).toBe(computeAc(expectedContext({ equipArmor: 6 })))
+      expect(state.thaco).toBe(
+        computeThaco(expectedContext({ equipArmor: 6, weaponAdjustment: 4 })),
+      )
+    })
+
+    it('템플릿 인덱스에 없을 objnum이어도 인스턴스 속성으로 집계된다(미해석 제외 없음)', () => {
+      const state = assemblePlayerCombatState(
+        makeLive([wieldedWeapon({ objnum: 999_999 })]),
+        NO_FLAGS,
+      )
+
+      expect(state.weapon?.ndice).toBe(2)
+    })
+  })
+
   describe('EffectiveStatContext 조립', () => {
     it('effectiveStrength·dexterity를 stats 튜플(0·1)에서 취한다', () => {
-      const state = assemblePlayerCombatState(makeLive([]), templates, NO_FLAGS)
+      const state = assemblePlayerCombatState(makeLive([]), NO_FLAGS)
       expect(state.effectiveStrength).toBe(STRENGTH)
       expect(state.dexterity).toBe(DEXTERITY)
     })
 
     it('armor를 착용 장비 armor 합이 반영된 computeAc 결과로 파생한다', () => {
       const live = makeLive([wieldedWeapon(), wornArmor()])
-      const state = assemblePlayerCombatState(live, templates, NO_FLAGS)
+      const state = assemblePlayerCombatState(live, NO_FLAGS)
       expect(state.armor).toBe(computeAc(expectedContext({ equipArmor: 6 })))
     })
 
     it('thaco를 WIELD 무기 adjustment가 반영된 computeThaco 결과로 파생한다', () => {
       const live = makeLive([wieldedWeapon(), wornArmor()])
-      const state = assemblePlayerCombatState(live, templates, NO_FLAGS)
+      const state = assemblePlayerCombatState(live, NO_FLAGS)
       expect(state.thaco).toBe(
         computeThaco(expectedContext({ equipArmor: 6, weaponAdjustment: 4 })),
       )
@@ -173,20 +204,20 @@ describe('assemblePlayerCombatState', () => {
     it('protection이 F_ISSET(flags, PPROTE)와 일치한다(세팅 시 AC가 protection=true 결과)', () => {
       const flags = flagsHex(PPROTE)
       expect(F_ISSET(flags, PPROTE)).toBe(true)
-      const state = assemblePlayerCombatState(makeLive([]), templates, flags)
+      const state = assemblePlayerCombatState(makeLive([]), flags)
       expect(state.armor).toBe(computeAc(expectedContext({ protection: true })))
     })
 
     it('PPROTE가 없는 flags면 protection=false 결과를 쓴다', () => {
       const flags = flagsHex(PBLESS)
       expect(F_ISSET(flags, PPROTE)).toBe(false)
-      const state = assemblePlayerCombatState(makeLive([]), templates, flags)
+      const state = assemblePlayerCombatState(makeLive([]), flags)
       expect(state.armor).toBe(computeAc(expectedContext({ protection: false })))
     })
 
     it('class·level을 캐릭터에서 취한다', () => {
       const character = makeCharacter({ class: 2, level: 11 })
-      const state = assemblePlayerCombatState(makeLive([], character), templates, NO_FLAGS)
+      const state = assemblePlayerCombatState(makeLive([], character), NO_FLAGS)
       expect(state.class).toBe(2)
       expect(state.level).toBe(11)
       expect(state.thaco).toBe(computeThaco(expectedContext({ characterClass: 2, level: 11 })))
@@ -194,31 +225,47 @@ describe('assemblePlayerCombatState', () => {
 
     it('주입 flags를 그대로 싣는다', () => {
       const flags = flagsHex(PPROTE)
-      const state = assemblePlayerCombatState(makeLive([]), templates, flags)
+      const state = assemblePlayerCombatState(makeLive([]), flags)
       expect(state.flags).toBe(flags)
     })
   })
 
   describe('carry override', () => {
     it('carry 미지정이면 캐릭터 HP/MP와 nextAttackAt 0을 쓴다', () => {
-      const state = assemblePlayerCombatState(makeLive([]), templates, NO_FLAGS)
+      const state = assemblePlayerCombatState(makeLive([]), NO_FLAGS)
       expect(state.hpCurrent).toBe(42)
       expect(state.mpCurrent).toBe(15)
       expect(state.nextAttackAt).toBe(0)
     })
 
-    it('carry를 주면 hpCurrent·mpCurrent·nextAttackAt 3개만 덮어쓴다', () => {
+    it('carry 미지정이면 재시전 대기시간 nextCastAt은 0이다', () => {
+      const state = assemblePlayerCombatState(makeLive([]), NO_FLAGS)
+      expect(state.nextCastAt).toBe(0)
+    })
+
+    it('carry가 있으면 등록 상태의 nextCastAt을 이어받는다 — toCarry가 함께 싣는다', () => {
+      const live = makeLive([])
+      const registered = { ...assemblePlayerCombatState(live, NO_FLAGS), nextCastAt: 2468 }
+
+      const state = assemblePlayerCombatState(live, NO_FLAGS, toCarry(registered))
+
+      expect(state.nextCastAt).toBe(2468)
+    })
+
+    it('carry를 주면 hpCurrent·mpCurrent·nextAttackAt·nextCastAt만 덮어쓴다', () => {
       const live = makeLive([wieldedWeapon(), wornArmor()])
-      const baseline = assemblePlayerCombatState(live, templates, NO_FLAGS)
-      const state = assemblePlayerCombatState(live, templates, NO_FLAGS, {
+      const baseline = assemblePlayerCombatState(live, NO_FLAGS)
+      const state = assemblePlayerCombatState(live, NO_FLAGS, {
         hpCurrent: 7,
         mpCurrent: 3,
         nextAttackAt: 1234,
+        nextCastAt: 5678,
       })
 
       expect(state.hpCurrent).toBe(7)
       expect(state.mpCurrent).toBe(3)
       expect(state.nextAttackAt).toBe(1234)
+      expect(state.nextCastAt).toBe(5678)
 
       // 나머지는 재조립 값을 유지한다.
       expect(state.level).toBe(baseline.level)
@@ -230,13 +277,13 @@ describe('assemblePlayerCombatState', () => {
     })
 
     it('입력을 변형하지 않는다 — live·inventory·carry가 조립 전후로 같다', () => {
-      const carry = { hpCurrent: 7, mpCurrent: 3, nextAttackAt: 1234 }
+      const carry = { hpCurrent: 7, mpCurrent: 3, nextAttackAt: 1234, nextCastAt: 5678 }
       const live = makeLive([wieldedWeapon(), wornArmor()])
       // 조립 전 깊은 사본 — 조립기가 인벤 배열이나 그 원소를 건드리면 아래 대조가 깨진다.
       const liveBefore = structuredClone(live)
       const carryBefore = structuredClone(carry)
 
-      assemblePlayerCombatState(live, templates, NO_FLAGS, carry)
+      assemblePlayerCombatState(live, NO_FLAGS, carry)
 
       expect(live).toEqual(liveBefore)
       expect(carry).toEqual(carryBefore)

@@ -12,9 +12,16 @@ import { NOOP_LOGGER } from './logger.js'
 import { DocumentNotFoundError } from '../repo/types.js'
 import { ZodError } from 'zod'
 
-/** 테스트용 DirtyEntry 팩토리. */
+/** 마지막으로 발급한 테스트 마킹 순번 — DirtyTracker처럼 생성 순서대로 단조 증가한다. */
+let lastSeq = 0
+
+/**
+ * 테스트용 DirtyEntry 팩토리. 호출마다 더 큰 seq를 붙인다 — 같은 키를 나중에 만든 엔트리가
+ * 더 최신이라는 DirtyTracker의 마킹 순번 계약을 그대로 흉내 낸다.
+ */
 function job(collection: string, id: string, snapshot: unknown): DirtyEntry {
-  return { collection, id, snapshot }
+  lastSeq += 1
+  return { collection, id, snapshot, seq: lastSeq }
 }
 
 /** backoff을 즉시 resolve해 비결정적 타이밍을 제거하는 주입 sleep. */
@@ -596,6 +603,214 @@ describe('AsyncWriteQueue (unit)', () => {
     })
   })
 
+  /**
+   * 같은 키의 최신 스냅샷 보존(D17).
+   *
+   * 스케줄러는 enqueue 수락을 기다리지 않고 발사하므로, backpressure로 늦게 수락을 받은 이전
+   * 스냅샷이 그 사이 먼저 수락된 최신 스냅샷을 덮을 수 있다. 최종 값만 보면 이전·최신이 차례로
+   * 쓰여도 통과하므로, 어댑터 호출 로그와 종결 통지 순서를 단정한다.
+   */
+  describe('같은 키 최신 스냅샷 보존 (seq, superseded)', () => {
+    it('대기에서 늦게 깨어난 낮은 seq 엔트리는 먼저 수락된 최신을 덮지 않고 superseded로 끝난다', async () => {
+      const log: string[] = []
+      const adapter = vi.fn<WriteAdapter>((id, snapshot) => {
+        log.push(`write:${id}:${JSON.stringify(snapshot)}`)
+        return Promise.resolve()
+      })
+      const queue = new AsyncWriteQueue({ characters: adapter }, NOOP_LOGGER, {
+        capacity: 1,
+        sleep: immediate,
+        onSettled: (entry, outcome) => {
+          log.push(`settled:${entry.id}:${JSON.stringify(entry.snapshot)}:${outcome}`)
+        },
+      })
+      const older = job('characters', 'x', { v: 1 })
+      const newest = job('characters', 'x', { v: 2 })
+
+      // 모두 동기로 진행한다 — 워커는 microtask로 시작하므로 그 전에 상황을 만든다.
+      const filler = queue.enqueue(job('characters', 'f', {}))
+      const olderP = queue.enqueue(older) // capacity 1이 차 있어 수락 대기
+      expect(queue.waiterCount).toBe(1)
+      void queue.evict('characters', 'f') // 슬롯이 비어 older가 깨우기 신호를 받는다(아직 미실행)
+      const newestP = queue.enqueue(newest) // older보다 먼저 빈 슬롯을 차지해 즉시 수락된다
+      expect(queue.pendingSize).toBe(1)
+      log.push('accepted:x:{"v":2}')
+
+      await queue.drain()
+      await Promise.all([filler, olderP, newestP])
+
+      // 이전 스냅샷은 한 번도 어댑터에 가지 않는다.
+      expect(log).not.toContain('write:x:{"v":1}')
+      expect(adapter).toHaveBeenCalledTimes(1)
+      expect(adapter).toHaveBeenCalledWith('x', { v: 2 })
+      // older의 종결은 superseded이고, 그 통지는 최신 수락 뒤에 기록된다.
+      const supersededAt = log.indexOf('settled:x:{"v":1}:superseded')
+      expect(supersededAt).toBeGreaterThan(log.indexOf('accepted:x:{"v":2}'))
+      expect(log).toContain('settled:x:{"v":2}:acked')
+      expect(queue.waiterCount).toBe(0)
+      expect(queue.awaitingAcceptanceCount).toBe(0)
+    })
+
+    it('같은 키에 더 높은 seq가 이미 수락돼 있으면 대기 없이 들어온 낮은 seq도 superseded로 끝난다', async () => {
+      const adapter = vi.fn<WriteAdapter>(() => Promise.resolve())
+      const onSettled = vi.fn<OnWriteSettled>()
+      const queue = new AsyncWriteQueue({ characters: adapter }, NOOP_LOGGER, {
+        sleep: immediate,
+        onSettled,
+      })
+      const older = job('characters', 'x', { v: 1 })
+      const newest = job('characters', 'x', { v: 2 })
+
+      const enqueues = [queue.enqueue(newest), queue.enqueue(older)]
+      await queue.drain()
+      await Promise.all(enqueues)
+
+      expect(adapter).toHaveBeenCalledTimes(1)
+      expect(adapter).toHaveBeenCalledWith('x', { v: 2 })
+      expect(onSettled).toHaveBeenCalledWith(older, 'superseded')
+      expect(onSettled).toHaveBeenCalledWith(newest, 'acked')
+      expect(onSettled).toHaveBeenCalledTimes(2)
+    })
+
+    it('키의 작업이 모두 끝나면 seq 기록을 지운다(이후 같은 키는 다시 수락된다)', async () => {
+      const adapter = vi.fn<WriteAdapter>(() => Promise.resolve())
+      const queue = new AsyncWriteQueue({ characters: adapter }, NOOP_LOGGER, { sleep: immediate })
+      // seq 기록이 남아 있었다면 낮은 seq라 superseded로 걸러졌을 엔트리.
+      const earlierMade = job('characters', 'x', { v: 1 })
+      const laterMade = job('characters', 'x', { v: 2 })
+
+      await queue.enqueue(laterMade)
+      await queue.drain()
+      await queue.enqueue(earlierMade)
+      await queue.drain()
+
+      expect(adapter.mock.calls).toEqual([
+        ['x', { v: 2 }],
+        ['x', { v: 1 }],
+      ])
+    })
+
+    /**
+     * 활동 카운터 균형(evict 경로) — evict가 pending의 최신을 빼도, 수락 대기 중인 이전 엔트리가
+     * 그 키의 활동으로 남아 있으므로 seq 기록이 지워지면 안 된다. 카운터를 과하게 빼면 기록이
+     * 사라져 이전 엔트리가 수락되고 낡은 스냅샷이 저장소에 간다.
+     */
+    it('evict로 최신이 빠져도 수락 대기 중인 이전 엔트리는 superseded로 끝난다(활동 카운터 균형)', async () => {
+      const adapter = vi.fn<WriteAdapter>(() => Promise.resolve())
+      const onSettled = vi.fn<OnWriteSettled>()
+      const queue = new AsyncWriteQueue({ characters: adapter }, NOOP_LOGGER, {
+        capacity: 1,
+        sleep: immediate,
+        onSettled,
+      })
+      const older = job('characters', 'x', { v: 1 })
+      const newest = job('characters', 'x', { v: 2 })
+
+      const pF = queue.enqueue(job('characters', 'f', {}))
+      const pOlder = queue.enqueue(older) // capacity 대기
+      void queue.evict('characters', 'f') // older가 깨우기 신호를 받는다(미실행)
+      const pNewest = queue.enqueue(newest) // 빈 슬롯을 먼저 차지해 수락된다
+      void queue.evict('characters', 'x') // 최신을 pending에서 뺀다(saveNow 협조 경로)
+
+      await queue.drain()
+      await Promise.all([pF, pOlder, pNewest])
+
+      expect(onSettled).toHaveBeenCalledWith(older, 'superseded')
+      expect(adapter).not.toHaveBeenCalledWith('x', { v: 1 })
+      expect(queue.awaitingAcceptanceCount).toBe(0)
+    })
+
+    /**
+     * 활동 카운터 균형(coalescing 경로) — 같은 burst에서 최신이 더 최신으로 덮여도(밀려난 엔트리의
+     * 활동만 닫힌다) 이전 엔트리가 깨어날 때까지 seq 기록이 남아야 한다. 이전 엔트리가 최신 write
+     * 종결 **뒤**에 깨어나도록 다른 키 대기자 둘을 앞에 세운다 — 그래야 in-flight 활동이 카운터
+     * 과감소를 가리지 않는다.
+     */
+    it('coalescing으로 최신이 더 최신에 밀려도 늦게 깨어난 이전 엔트리는 superseded로 끝난다(활동 카운터 균형)', async () => {
+      const written: string[] = []
+      const adapter = vi.fn<WriteAdapter>((id, snapshot) => {
+        written.push(`${id}:${JSON.stringify(snapshot)}`)
+        return Promise.resolve()
+      })
+      const onSettled = vi.fn<OnWriteSettled>()
+      const queue = new AsyncWriteQueue({ characters: adapter }, NOOP_LOGGER, {
+        capacity: 1,
+        sleep: immediate,
+        onSettled,
+      })
+      const older = job('characters', 'x', { v: 1 })
+
+      const pF = queue.enqueue(job('characters', 'f', {}))
+      const pW1 = queue.enqueue(job('characters', 'w1', {})) // 대기 1
+      const pW2 = queue.enqueue(job('characters', 'w2', {})) // 대기 2
+      const pOlder = queue.enqueue(older) // 대기 3
+      void queue.evict('characters', 'f') // w1이 깨우기 신호를 받는다(미실행)
+      const pNewer = queue.enqueue(job('characters', 'x', { v: 2 })) // 빈 슬롯을 먼저 차지
+      const pNewest = queue.enqueue(job('characters', 'x', { v: 3 })) // 같은 burst에서 coalescing
+      expect(queue.pendingSize).toBe(1)
+
+      await queue.drain()
+      await Promise.all([pF, pW1, pW2, pOlder, pNewer, pNewest])
+
+      expect(onSettled).toHaveBeenCalledWith(older, 'superseded')
+      expect(written).not.toContain('x:{"v":1}')
+      expect(written).not.toContain('x:{"v":2}')
+      expect(written.filter((w) => w.startsWith('x:'))).toEqual(['x:{"v":3}'])
+      expect(written).toEqual(expect.arrayContaining(['w1:{}', 'w2:{}']))
+      expect(queue.awaitingAcceptanceCount).toBe(0)
+    })
+
+    /**
+     * 슬롯 승계 — 깨어난 대기자가 superseded로 끝나면 자기가 받은 빈 슬롯을 다음 대기자에게
+     * 넘겨야 한다. 넘기지 않으면 워커가 일을 마친 뒤 남은 대기자를 깨울 경로가 없어 영구 대기한다.
+     * 이 테스트는 drain을 부르지 않고 단정한다 — drain의 구조 깨우기가 승계 누락을 가리지 않게 한다.
+     */
+    it('깨어난 대기자가 superseded로 끝나면 슬롯을 다음 대기자에게 넘긴다(drain 없이 모두 수락)', async () => {
+      let openBlocker!: () => void
+      const blockerGate = new Promise<void>((resolve) => {
+        openBlocker = resolve
+      })
+      const written: string[] = []
+      const adapter = vi.fn<WriteAdapter>(async (id, snapshot) => {
+        written.push(`${id}:${JSON.stringify(snapshot)}`)
+        if (id === 'blocker') await blockerGate
+      })
+      const onSettled = vi.fn<OnWriteSettled>()
+      const queue = new AsyncWriteQueue({ characters: adapter }, NOOP_LOGGER, {
+        capacity: 1,
+        sleep: immediate,
+        onSettled,
+      })
+
+      const pBlocker = queue.enqueue(job('characters', 'blocker', {}))
+      await flush() // 워커가 blocker를 in-flight로 가져가 게이트에 걸린다
+      const pF = queue.enqueue(job('characters', 'f', {})) // pending 1 = capacity
+      const mOld = job('characters', 'm', { v: 1 })
+      const pA = queue.enqueue(job('characters', 'a', {}))
+      const pMOld = queue.enqueue(mOld)
+      const pC = queue.enqueue(job('characters', 'c', {}))
+      expect(queue.waiterCount).toBe(3)
+      expect(queue.awaitingAcceptanceCount).toBe(3)
+
+      void queue.evict('characters', 'f') // a가 깨우기 신호를 받는다
+      const pMNew = queue.enqueue(job('characters', 'm', { v: 2 })) // a보다 먼저 슬롯을 차지한다
+      await flush() // a는 슬롯이 이미 차 있어 다시 잠든다(기존 while 재확인)
+      expect(queue.waiterCount).toBe(3)
+
+      openBlocker()
+      for (let i = 0; i < 5; i += 1) await flush()
+
+      // m 최신 수락 뒤 깨어난 mOld는 superseded로 끝나고, 그 슬롯이 c→a로 이어진다.
+      expect(written).not.toContain('m:{"v":1}')
+      expect(written).toEqual(expect.arrayContaining(['blocker:{}', 'm:{"v":2}', 'c:{}', 'a:{}']))
+      expect(onSettled).toHaveBeenCalledWith(mOld, 'superseded')
+      expect(queue.waiterCount).toBe(0)
+      expect(queue.awaitingAcceptanceCount).toBe(0)
+      expect(queue.pendingSize).toBe(0)
+      await Promise.all([pBlocker, pF, pA, pMOld, pC, pMNew])
+    })
+  })
+
   describe('drain', () => {
     it('pending이 없으면 즉시 반환한다', async () => {
       const queue = new AsyncWriteQueue({}, NOOP_LOGGER, { sleep: immediate })
@@ -620,6 +835,38 @@ describe('AsyncWriteQueue (unit)', () => {
 
       expect(written.sort()).toEqual(['a', 'b', 'c'])
       expect(queue.pendingSize).toBe(0)
+    })
+
+    /**
+     * 수락 대기 카운터는 대기열 길이가 아니다 — 깨우기 신호를 받아 대기열에서 빠졌지만 아직
+     * 실행되지 않은 enqueue도 센다. 대기열 길이만 보면 그 창에서 drain이 빈 큐로 오판해 반환하고,
+     * 셧다운 뒤에 수락된 write가 유실된다.
+     */
+    it('깨우기 신호를 받았지만 아직 실행되지 않은 enqueue가 있으면 drain이 반환하지 않는다', async () => {
+      const written: string[] = []
+      const adapter = vi.fn<WriteAdapter>((id) => {
+        written.push(id)
+        return Promise.resolve()
+      })
+      const queue = new AsyncWriteQueue({ characters: adapter }, NOOP_LOGGER, {
+        capacity: 1,
+        sleep: immediate,
+      })
+
+      const pF = queue.enqueue(job('characters', 'f', {}))
+      const pB = queue.enqueue(job('characters', 'b', {})) // capacity 대기
+      void queue.evict('characters', 'f') // b가 깨우기 신호를 받는다(대기열에서 빠짐, 미실행)
+      expect(queue.waiterCount).toBe(0)
+      expect(queue.awaitingAcceptanceCount).toBe(1)
+
+      let writtenAtDrain: string[] | null = null
+      await queue.drain().then(() => {
+        writtenAtDrain = [...written]
+      })
+
+      expect(writtenAtDrain).toEqual(['b'])
+      expect(queue.awaitingAcceptanceCount).toBe(0)
+      await Promise.all([pF, pB])
     })
   })
 })

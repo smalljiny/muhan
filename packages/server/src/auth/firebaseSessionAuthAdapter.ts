@@ -5,6 +5,7 @@ import type { CharacterRepository } from '../repo/characterRepository.js'
 import {
   seedVitals,
   seedSpellStore,
+  seedDailyUses,
   CURRENT_CHARACTER_SCHEMA_VERSION,
 } from '../repo/characterBackfill.js'
 import type {
@@ -99,6 +100,8 @@ export class FirebaseSessionAuthAdapter implements SessionAuthPort {
       // 빈 spell store(빈 지식 비트마스크·realm [0,0,0,0])를 시딩한다. backfillCharacterV5와 동일
       // 시드 출처(seedSpellStore)를 공유해 신규 문서와 버전을 올린 문서의 버전 드리프트를 차단한다.
       ...seedSpellStore(),
+      // 완치 일일 카운터를 시작 레벨 최대치로 시딩한다. backfillCharacterV7과 같은 시드 출처(seedDailyUses).
+      dailyUses: seedDailyUses(STARTING_LEVEL),
       schemaVersion: CHARACTER_SCHEMA_VERSION,
       accountId,
       status: 'active',

@@ -24,10 +24,11 @@ function makeCharacter(overrides: Partial<Character> = {}): Character {
     experience: 1234,
     spells: new Array<number>(16).fill(0),
     realm: [0, 0, 0, 0],
-    schemaVersion: 5,
+    schemaVersion: 7,
     accountId: 'acct-1',
     status: 'active',
     alignment: 1,
+    dailyUses: { fullHeal: { cur: 10, lastReset: 0 } },
     ...overrides,
   }
 }
@@ -135,6 +136,47 @@ describe('createMarkCharacterDirty', () => {
     })
   })
 
+  describe('dailyUses 별칭 격리 — 컨테이너 + fullHeal 엔트리 복사', () => {
+    it('마킹 뒤 라이브 dailyUses.fullHeal.cur를 바꿔도 스냅샷 값은 그대로다', () => {
+      const h = harness()
+      const character = makeCharacter({
+        dailyUses: { fullHeal: { cur: 5, lastReset: 1_765_000_000 } },
+      })
+
+      h.markCharacterDirty('char-1', character)
+      const snap = h.snapshot()
+      character.dailyUses.fullHeal.cur = 0
+      character.dailyUses.fullHeal.lastReset = 1_765_100_000
+
+      expect(snap.dailyUses.fullHeal).toEqual({ cur: 5, lastReset: 1_765_000_000 })
+    })
+
+    it('마킹 뒤 라이브 dailyUses 컨테이너의 fullHeal을 교체해도 스냅샷 값은 그대로다', () => {
+      const h = harness()
+      const character = makeCharacter({
+        dailyUses: { fullHeal: { cur: 5, lastReset: 1_765_000_000 } },
+      })
+
+      h.markCharacterDirty('char-1', character)
+      const snap = h.snapshot()
+      character.dailyUses.fullHeal = { cur: 1, lastReset: 9 }
+
+      expect(snap.dailyUses.fullHeal).toEqual({ cur: 5, lastReset: 1_765_000_000 })
+    })
+
+    it('스냅샷의 dailyUses·dailyUses.fullHeal은 원본과 다른 참조다', () => {
+      const h = harness()
+      const character = makeCharacter()
+
+      h.markCharacterDirty('char-1', character)
+      const snap = h.snapshot()
+
+      expect(snap.dailyUses).not.toBe(character.dailyUses)
+      expect(snap.dailyUses.fullHeal).not.toBe(character.dailyUses.fullHeal)
+      expect(snap.dailyUses).toEqual(character.dailyUses)
+    })
+  })
+
   describe('optional 키 형태 보존', () => {
     it('buffs·statusEffects 미보유 캐릭터의 스냅샷에는 두 키가 존재하지 않는다', () => {
       const h = harness()
@@ -206,7 +248,7 @@ describe('createMarkCharacterDirty', () => {
 
   describe('스키마 드리프트 가드', () => {
     it('characterSchema 키 인벤토리가 스냅샷 복사 목록과 동기화돼 있다', () => {
-      // snapshotCharacter는 얕은 spread + stats/spells/realm/buffs/statusEffects 명시 복사다.
+      // snapshotCharacter는 얕은 spread + stats/spells/realm/buffs/statusEffects/dailyUses 명시 복사다.
       // 스키마에 필드가 추가되면 이 단언이 실패한다 — 새 필드가 배열·객체 같은 **가변 컨테이너**면
       // snapshotCharacter의 복사 목록에 추가하고(별칭 잔존 방지), 스칼라면 이 기대 목록만 갱신하라.
       const EXPECTED_KEYS = [
@@ -216,6 +258,7 @@ describe('createMarkCharacterDirty', () => {
         'buffs',
         'class',
         'currentRoom',
+        'dailyUses',
         'deletedAt',
         'experience',
         'gender',

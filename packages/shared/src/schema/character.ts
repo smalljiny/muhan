@@ -26,6 +26,19 @@ const buffsShape = Object.fromEntries(
 const untilOnlyEffectSchema = z.strictObject({ until: z.int().min(0) })
 
 /**
+ * 일일 횟수 제한 카운터 하나 — 오라클 `struct daily`(mstruct.h:47-51)의 `cur`·`ltime` 대응.
+ * 오라클의 `max`는 저장하지 않는다(D3) — 리셋 시점에 그때의 level로 계산하므로 레벨 변화가
+ * 다음 리셋에 반영되고, 저장 값과 식이 어긋나는 드리프트가 생기지 않는다. strictObject라 `max` 등
+ * 미정의 키를 거부한다.
+ */
+const dailyCounterSchema = z.strictObject({
+  // 남은 횟수. 0이면 그날은 더 쓸 수 없다.
+  cur: z.int().min(0),
+  /** 마지막 리셋 시각(epoch 초). 오라클 daily.ltime과 같은 의미 — 리셋 때만 갱신한다. */
+  lastReset: z.int().min(0),
+})
+
+/**
  * 캐릭터 영속 문서 — 저장의 단일 출처.
  *
  * accountId로 소유 계정(account 문서)을 역참조한다(다대일 FK). 자격증명·권한 인벤토리
@@ -67,6 +80,12 @@ export const characterSchema = z.strictObject({
   // 키를 거부하고, .partial()로 개별 선택, .optional()로 buffs 자체를 선택으로 둔다(.default 금지 —
   // 추론 타입에서 필수가 돼 기존 픽스처를 깬다. backfillCharacterV5는 statusEffects 선례대로 무시딩).
   buffs: z.strictObject(buffsShape).partial().optional(),
+  // 일일 횟수 제한 주문 카운터 — 오라클 `daily[]` 배열(mstruct.h:47-51) 중 포트가 쓰는 항목만 이름 키로
+  // 둔다(현재 완치 DL_FHEAL 하나). hpCurrent·spells와 동렬의 required 필드다(.default 금지) — 판정
+  // 경로마다 필드 부재 분기를 두지 않기 위해서다. 카운터의 `max`는 저장하지 않는다(D3). v6 이하 문서는
+  // load 직전 backfillCharacterV7이 level 기준 최대치·lastReset 0으로 시딩하고, 신규 문서는 생성
+  // 경로에서 같은 시드로 연결한다. strictObject라 fullHeal 밖 키를 거부한다.
+  dailyUses: z.strictObject({ fullHeal: dailyCounterSchema }),
   schemaVersion: z.int(),
   // 소유 계정 id(account._id = Firebase UID)로의 필수 FK.
   accountId: z.string().min(1),

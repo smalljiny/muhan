@@ -9,9 +9,15 @@ import {
   MHASSC,
   MBEFUD,
   MSUMMO,
+  MNRGLD,
+  MGUARD,
   OPERMT,
   OHIDDN,
   OSCENE,
+  OCONTN,
+  OWTLES,
+  OTEMPP,
+  OPERM2,
   PBLIND,
   PFEARS,
   PSILNC,
@@ -39,6 +45,15 @@ describe('F_ISSET — hex string 비트 조회', () => {
     // byte7 = 0x20 = bit61 (61>>3=7, 61&7=5, 1<<5=0x20)
     const flags = '0000000000000020'
     expect(F_ISSET(flags, MSUMMO)).toBe(true)
+  })
+
+  it('고정 금화 MNRGLD=25(byte3 bit1)를 읽는다(mtype.h:436)', () => {
+    // byte3 = 0x02 = bit25 (25>>3=3, 25&7=1, 1<<1=0x02)
+    expect(MNRGLD).toBe(25)
+    expect(F_ISSET('0000000200000000', MNRGLD)).toBe(true)
+    expect(F_ISSET('0112000000000000', MNRGLD)).toBe(false)
+    // 이웃 비트 24·26(byte3 = 0x05)만 켜져 있으면 false — 비트 경계 오프바이원 방지
+    expect(F_ISSET('0000000500000000', MNRGLD)).toBe(false)
   })
 
   it('빈/짧은 hex는 세팅 안 된 것으로 취급한다(안전 가드)', () => {
@@ -155,5 +170,31 @@ describe('orFlags — 폭 보존 hex OR', () => {
     orFlags(a, b)
     expect(a).toBe('00000000001c0000')
     expect(b).toBe('00ff')
+  })
+})
+
+describe('MGUARD — 보물 경비 몬스터 비트', () => {
+  it('mtype.h:418 `#define MGUARD 7` ("Guards treasure")과 같다', () => {
+    expect(MGUARD).toBe(7)
+  })
+})
+
+/**
+ * 소지 판정·소유 문서 변환이 읽는 object flag 비트 — mtype.h:482~485 기준. OCONTN·OWTLES는 byte0,
+ * OTEMPP·OPERM2는 byte1이라 off-by-one이면 이웃 바이트로 넘어가 조용히 어긋난다.
+ */
+describe('O-flag 비트 번호 — 컨테이너·무게 없음·임시 영구', () => {
+  it('OCONTN=6 · OWTLES=7 · OTEMPP=8 · OPERM2=9 (mtype.h)', () => {
+    expect(OCONTN).toBe(6)
+    expect(OWTLES).toBe(7)
+    expect(OTEMPP).toBe(8)
+    expect(OPERM2).toBe(9)
+  })
+
+  it('OWTLES(byte0 0x80)와 OTEMPP(byte1 0x01)를 서로 다른 바이트에서 읽는다', () => {
+    expect(F_ISSET('8000000000000000', OWTLES)).toBe(true)
+    expect(F_ISSET('8000000000000000', OTEMPP)).toBe(false)
+    expect(F_ISSET('0001000000000000', OTEMPP)).toBe(true)
+    expect(F_ISSET('4000000000000000', OCONTN)).toBe(true)
   })
 })

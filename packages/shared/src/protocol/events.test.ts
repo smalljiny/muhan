@@ -331,6 +331,19 @@ describe('serverEventSchema (server→client 봉투)', () => {
       expect(serverEventSchema.safeParse({ ...baseRoom, shortDesc: '광장' }).success).toBe(false)
     })
 
+    // refresh는 이동 없이 같은 방 표시만 다시 보낸 스냅샷 표지다(틱 경로) — true만 싣고, 없으면 일반 스냅샷이다.
+    it('refresh: true를 실으면 통과하고 값을 보존한다', () => {
+      const parsed = serverEventSchema.safeParse({ ...baseRoom, refresh: true })
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'world:room') {
+        expect(parsed.data.refresh).toBe(true)
+      }
+    })
+
+    it.each([false, 'true', 1])('refresh가 true가 아닌 값(%j)이면 거부한다', (refresh) => {
+      expect(serverEventSchema.safeParse({ ...baseRoom, refresh }).success).toBe(false)
+    })
+
     // 7필드 전량이 required다 — 하나라도 빠지면 거부한다.
     it.each(['roomId', 'name', 'longDesc', 'exits', 'occupants', 'items', 'creatures'] as const)(
       '%s가 없으면 거부한다 (required)',
@@ -483,6 +496,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
         type: 'chat:said',
         channel: 'say',
         speakerCharacterId: 'char-1',
+        speakerName: '가람',
         text: '안녕',
         target: 'char-2',
       })
@@ -490,6 +504,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
       if (parsed.success && parsed.data.type === 'chat:said') {
         expect(parsed.data.channel).toBe('say')
         expect(parsed.data.speakerCharacterId).toBe('char-1')
+        expect(parsed.data.speakerName).toBe('가람')
         expect(parsed.data.text).toBe('안녕')
         expect(parsed.data.target).toBe('char-2')
       }
@@ -500,6 +515,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
         type: 'chat:said',
         channel: 'emote',
         speakerCharacterId: 'char-1',
+        speakerName: '가람',
         text: '웃는다',
       })
       expect(parsed.success).toBe(true)
@@ -514,6 +530,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
           type: 'chat:said',
           channel: 'say',
           speakerCharacterId: 'char-1',
+          speakerName: '가람',
           text: '',
         }).success,
       ).toBe(false)
@@ -525,6 +542,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
           type: 'chat:said',
           channel: 'say',
           speakerCharacterId: '',
+          speakerName: '가람',
           text: '안녕',
         }).success,
       ).toBe(false)
@@ -536,6 +554,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
           type: 'chat:said',
           channel: 'gtalk',
           speakerCharacterId: 'char-1',
+          speakerName: '가람',
           text: '안녕',
         }).success,
       ).toBe(false)
@@ -547,6 +566,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
           type: 'chat:said',
           channel: 'say',
           speakerCharacterId: 'char-1',
+          speakerName: '가람',
           text: 'ㄱ'.repeat(513),
         }).success,
       ).toBe(false)
@@ -555,6 +575,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
           type: 'chat:said',
           channel: 'say',
           speakerCharacterId: 'char-1',
+          speakerName: '가람',
           text: 'ㄱ'.repeat(512),
         }).success,
       ).toBe(true)
@@ -566,8 +587,32 @@ describe('serverEventSchema (server→client 봉투)', () => {
           type: 'chat:said',
           channel: 'say',
           speakerCharacterId: 'char-1',
+          speakerName: '가람',
           text: '안녕',
           target: 'ㄱ'.repeat(65),
+        }).success,
+      ).toBe(false)
+    })
+
+    it('speakerName이 없으면 거부한다 (필수 필드)', () => {
+      expect(
+        serverEventSchema.safeParse({
+          type: 'chat:said',
+          channel: 'say',
+          speakerCharacterId: 'char-1',
+          text: '안녕',
+        }).success,
+      ).toBe(false)
+    })
+
+    it('speakerName이 빈 문자열이면 거부한다', () => {
+      expect(
+        serverEventSchema.safeParse({
+          type: 'chat:said',
+          channel: 'say',
+          speakerCharacterId: 'char-1',
+          speakerName: '',
+          text: '안녕',
         }).success,
       ).toBe(false)
     })
@@ -578,6 +623,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
           type: 'chat:said',
           channel: 'say',
           speakerCharacterId: 'char-1',
+          speakerName: '가람',
           text: '안녕',
           extra: true,
         }).success,
@@ -745,9 +791,11 @@ describe('serverEventSchema (server→client 봉투)', () => {
       mpMax: 10,
       experience: 250,
       level: 3,
+      stats: [10, 11, 12, 13, 14],
+      gold: 537,
     }
 
-    it('6필드가 채워지면 통과한다', () => {
+    it('모든 필드가 채워지면 통과한다', () => {
       const parsed = serverEventSchema.safeParse(validStats)
       expect(parsed.success).toBe(true)
       if (parsed.success && parsed.data.type === 'character:stats') {
@@ -757,10 +805,12 @@ describe('serverEventSchema (server→client 봉투)', () => {
         expect(parsed.data.mpMax).toBe(10)
         expect(parsed.data.experience).toBe(250)
         expect(parsed.data.level).toBe(3)
+        expect(parsed.data.stats).toEqual([10, 11, 12, 13, 14])
+        expect(parsed.data.gold).toBe(537)
       }
     })
 
-    it('경계값은 통과한다 (자원 0, level 1)', () => {
+    it('경계값은 통과한다 (자원 0, level 1, gold 0)', () => {
       const boundary = {
         ...validStats,
         hpCurrent: 0,
@@ -769,6 +819,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
         mpMax: 0,
         experience: 0,
         level: 1,
+        gold: 0,
       }
       expect(serverEventSchema.safeParse(boundary).success).toBe(true)
     })
@@ -782,6 +833,11 @@ describe('serverEventSchema (server→client 봉투)', () => {
       ['mpCurrent -1', { mpCurrent: -1 }],
       ['mpMax -1', { mpMax: -1 }],
       ['level 비정수', { level: 1.5 }],
+      ['gold -1', { gold: -1 }],
+      ['gold 비정수', { gold: 1.5 }],
+      ['stats 4원소', { stats: [1, 2, 3, 4] }],
+      ['stats 6원소', { stats: [1, 2, 3, 4, 5, 6] }],
+      ['stats 원소 비정수', { stats: [1, 2, 3, 4, 1.5] }],
       // 상태 이벤트라 상관 키를 싣지 않는다(progress:trained 선례) — strict가 막는다.
       ['correlationId 동승', { correlationId: 'c1' }],
       ['알 수 없는 키', { extra: true }],
@@ -792,6 +848,10 @@ describe('serverEventSchema (server→client 봉투)', () => {
     it('필수 필드가 빠지면 거부한다', () => {
       const { mpMax: _mpMax, ...withoutMpMax } = validStats
       expect(serverEventSchema.safeParse(withoutMpMax).success).toBe(false)
+      const { gold: _gold, ...withoutGold } = validStats
+      expect(serverEventSchema.safeParse(withoutGold).success).toBe(false)
+      const { stats: _stats, ...withoutStats } = validStats
+      expect(serverEventSchema.safeParse(withoutStats).success).toBe(false)
     })
 
     /**
@@ -800,10 +860,12 @@ describe('serverEventSchema (server→client 봉투)', () => {
      * 리터럴 0과 대조하는 테스트는 그 약속을 지키지 못한다. 같은 입력을 양쪽에 통과시켜
      * accept/reject가 일치하는지 본다.
      *
+     * `gold`도 같은 약속(`characterSchema.gold` 미러)을 하므로 대상에 포함한다.
+     *
      * `hpMax`·`mpMax`는 대상이 아니다 — `characterSchema`에 대응 필드가 없고(compute-on-read),
      * 미러할 출처가 없어 자원 하한 0만 두기 때문이다.
      */
-    it.each(['hpCurrent', 'mpCurrent', 'experience', 'level'] as const)(
+    it.each(['hpCurrent', 'mpCurrent', 'experience', 'level', 'gold'] as const)(
       '%s 하한이 characterSchema와 일치한다 (드리프트 차단)',
       (field) => {
         const persisted = characterSchema.shape[field]
@@ -813,6 +875,24 @@ describe('serverEventSchema (server→client 봉투)', () => {
         }
       },
     )
+
+    /** 능력치 튜플 형태 드리프트 차단 — spells 테스트와 같은 관용구로 `characterSchema.stats`와 대조한다. */
+    it('stats 형태가 characterSchema.stats와 일치한다 (드리프트 차단)', () => {
+      const statsField = characterSchema.shape.stats
+      const cases: readonly number[][] = [
+        [1, 2, 3, 4],
+        [1, 2, 3, 4, 5],
+        [1, 2, 3, 4, 5, 6],
+        [1, 2, 3, 4, 1.5],
+        [0, 0, 0, 0, 0],
+        [-1, 1, 2, 3, 4],
+      ]
+
+      for (const stats of cases) {
+        const wireAccepts = serverEventSchema.safeParse({ ...validStats, stats }).success
+        expect(wireAccepts).toBe(statsField.safeParse(stats).success)
+      }
+    })
   })
 
   it('command 전용 type(debug:echo)을 거부한다', () => {

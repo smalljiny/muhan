@@ -1,17 +1,18 @@
 import { loadWorldFile } from 'shared'
-import type { CreatureInstance, ExitEdge, ItemInstance, PermMonSlot, RoomNode } from 'shared'
+import type {
+  CreatureInstance,
+  ExitEdge,
+  ItemInstance,
+  ObjectProperties,
+  PermMonSlot,
+  RoomNode,
+} from 'shared'
 import { fromEmbedded, type CreatureSource } from './creatureFactory.js'
 
 // data/world/rooms.json 파싱 입력 형태(raw 디스크 산출물). loadWorldFile이 이 shape를 준다.
 type RawExit = { name: string; room: number; flags: number[]; key: number }
-type RawItem = {
-  name: string
-  description: string
-  value: number
-  flags?: string
-  keys?: string[]
-  contains: RawItem[]
-}
+// 아이템은 오라클 struct object 속성(13 수치 필드 + keys·type·flags 포함)을 전부 싣는다(#222 G2).
+type RawItem = ObjectProperties & { contains: RawItem[] }
 // embedded 몬스터는 T2.0 이후 완전한 creature 필드를 담는다(CreatureSource + rom_num·inventory 등).
 type RawMonster = CreatureSource & { rom_num: number }
 type RawPermMon = { interval: number; ltime: number; misc: number }
@@ -33,7 +34,7 @@ type RawRoom = {
  * 출구 문 재잠금/재닫힘 지연의 런타임 기본값(초). 오라클 a4 §111 `check_exits`는
  * `ltime + interval < now`이면 문을 자동 재잠금/재닫힘하지만 원본은 구체 interval 값을
  * 명시하지 않는다(디스크 라이브 상태에 기록될 뿐). 여기서 런타임 기본값으로 고정하고,
- * 후속 write-back(문 상태 영속화) 토픽에서 방별 값으로 바꾸도록 넘긴다. 코드·테스트가 이 상수를
+ * 문 상태 영속화(write-back)를 맡는 #206에서 방별 값으로 바꾸도록 넘긴다. 코드·테스트가 이 상수를
  * 함께 참조해 값 불일치를 없앤다.
  */
 export const DEFAULT_EXIT_INTERVAL_SEC = 60
@@ -62,14 +63,24 @@ function toItemInstance(raw: RawItem, roomId: number, path: string): ItemInstanc
     instanceId: `${roomId}:${path}`,
     name: raw.name,
     description: raw.description,
+    // 별칭 배열은 복사한다 — 노드가 폐기될 raw 번들과 공유하지 않게(exit flags·random 복사 관례와 일치).
+    keys: [...raw.keys],
+    type: raw.type,
     value: raw.value,
-    // flags는 scavenge 제외 판정용 hex string(D8). 합성 픽스처 등 raw.flags가 없으면 all-zero로
-    // 기본값(플래그 없음=회수 가능)을 준다 — 타입은 항상 string 계약을 유지한다.
-    flags: raw.flags ?? '0000000000000000',
-    // 이름 매칭용 별칭(Story 4). flags 선례처럼 합성 픽스처 등 raw.keys가 없으면 빈 배열로
-    // 정규화한다 — 타입은 항상 string[] 계약을 유지한다(undefined 금지). 배열은 복사한다 —
-    // 노드가 폐기될 raw 번들과 공유하지 않게(exit flags·random 복사 관례와 일치).
-    keys: [...(raw.keys ?? [])],
+    weight: raw.weight,
+    adjustment: raw.adjustment,
+    shotsmax: raw.shotsmax,
+    shotscur: raw.shotscur,
+    ndice: raw.ndice,
+    sdice: raw.sdice,
+    pdice: raw.pdice,
+    armor: raw.armor,
+    wearflag: raw.wearflag,
+    magicpower: raw.magicpower,
+    magicrealm: raw.magicrealm,
+    special: raw.special,
+    questnum: raw.questnum,
+    flags: raw.flags,
     contains: raw.contains.map((child, i) => toItemInstance(child, roomId, `${path}.${i}`)),
   }
 }

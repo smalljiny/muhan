@@ -10,7 +10,7 @@ import type { DiceSpec } from './dice.js'
  * 담아 `mdice(state.weapon, rng)`(DiceSpec 구조 호환)로 바로 소비한다.
  *
  * 가변 carve-out: coding-style immutability 원칙과 달리 이 객체는 **가변**이다. 전투 resolver가
- * hpCurrent/mpCurrent/nextAttackAt을 in-place로 차감·갱신하고, 레지스트리는 그 참조를 보유한다.
+ * hpCurrent/mpCurrent/nextAttackAt/nextCastAt을 in-place로 차감·갱신하고, 레지스트리는 그 참조를 보유한다.
  * 조립 헬퍼(toPlayerCombatState)는 새 객체를 반환하지만(조립 자체는 불변), 반환 객체는 freeze하지
  * 않는다.
  */
@@ -58,6 +58,12 @@ export type PlayerCombatState = {
    * 하면 재조립이 기준 경로다). 상태 플래그가 없는 플레이어는 빈 hex 또는 all-zero hex다.
    */
   readonly flags: string
+  /**
+   * 신앙심(piety) — 선공(#195) 표적 가중치의 입력. 오라클 능력치 튜플 순서
+   * strength0·dexterity1·constitution2·intelligence3·piety4의 character.stats[4]에서 소싱한다.
+   * piety를 바꾸는 능력치 수정자가 0개라(effectiveIntelligence 선례) base가 곧 effective다.
+   */
+  readonly piety: number
   /** 성향(PALADIN 성향 보정에 Story 5가 소비). */
   readonly alignment: number
   /** 무기 데미지 서술자 — 미착용이면 null(맨손 분기). mdice(weapon)은 착용 시에만 소비. */
@@ -67,6 +73,14 @@ export type PlayerCombatState = {
    * 몬스터 CreatureInstance.nextActionAt과 **구분되는 별도 필드**다(플레이어 세션 액터 타이머).
    */
   nextAttackAt: number
+  /**
+   * LT_SPELL 재시전 대기시간 게이트 — 다음 시전이 허용되는 시각(초).
+   *
+   * 시전 성공(`hit`·`self`) 직후 `now + spellCooldownSeconds(class)`로 in-place 갱신한다(magic1.c:103-112).
+   * `nextAttackAt`과 같이 **영속하지 않는다** — 캐릭터 문서에 대응 필드가 없고, 재조립 시 `toCarry`가
+   * 등록 상태에서 이어받는다. 최초 조립은 0(즉시 시전 가능)이다.
+   */
+  nextCastAt: number
 }
 
 /**
@@ -90,7 +104,7 @@ export type WeaponDamage = DiceSpec & {
  * armor/thaco는 반드시 computeAc/computeThaco로 파생한다(재구현 금지 — stats-core 소비).
  * base 필드는 character에서, dexterity/effectiveStrength는 effectiveContext에서, 무기는 weaponDamage에서
  * 취한다(미착용이면 null 전달). alignment는 character.alignment를 그대로 싣고(v6 required — 필드가 없는 문서는
- * backfillCharacterV6 담당), flags는 주입값을 그대로, nextAttackAt은 초기값 0. 새 객체를 반환한다.
+ * backfillCharacterV6 담당), flags는 주입값을 그대로, nextAttackAt·nextCastAt은 초기값 0. 새 객체를 반환한다.
  *
  * @param flags P-flag hex 스냅샷. **호출부(연결 계층)가 `composeCharacterFlags(character, now)`를 계산해
  *   주입한다** — 이 헬퍼는 hex를 인자로만 받고 합성하지 않는다. 두 가지 이유다. ① `now` 의존성을 조립
@@ -114,6 +128,7 @@ export function toPlayerCombatState(
     // 오라클 능력치 튜플 순서: strength0·dexterity1·constitution2·intelligence3·piety4.
     // #84엔 int-수정 장비가 없어 base==effective — #85가 실 effective 합성으로 대체한다.
     effectiveIntelligence: character.stats[3],
+    piety: character.stats[4],
     armor: computeAc(effectiveContext),
     thaco: computeThaco(effectiveContext),
     dexterity: effectiveContext.effectiveDexterity,
@@ -126,5 +141,6 @@ export function toPlayerCombatState(
     alignment: character.alignment,
     weapon: weaponDamage,
     nextAttackAt: 0,
+    nextCastAt: 0,
   }
 }

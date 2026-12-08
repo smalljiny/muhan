@@ -16,11 +16,22 @@
  *    **호출 계약**: coalescing이 "최종 write 1회"로 성립하려면 같은 키를 yield 없이 동기
  *    burst로 enqueue해야 한다(워커 시작을 microtask로 지연해 burst가 pending에 먼저 쌓이게
  *    한다). SaveScheduler는 이미 coalesce된 DirtyTracker를 checkout해 동기 enqueue하므로 성립한다.
+ *    coalescing은 값만 갱신하고 **최초 삽입 위치**를 유지한다(Map 시맨틱).
+ *
+ * 2-1. 같은 키의 최신 스냅샷 보존(D17) — 스케줄러는 enqueue 수락을 기다리지 않고 발사하므로,
+ *    backpressure로 수락이 늦은 이전 스냅샷이 그 사이 수락된 최신 스냅샷을 덮을 수 있다. 그래서
+ *    키별로 **수락한 최대 마킹 순번(DirtyEntry.seq)**을 기록하고, 수락 시점(대기에서 깨어난 뒤
+ *    포함)에 그보다 낮은 seq는 pending에 넣지 않고 `superseded`로 종결 통지한다. 기록은 그 키에
+ *    pending·in-flight·수락 대기 작업이 모두 0이 될 때 지운다 — 낡은 엔트리는 수락 대기로 활동에
+ *    잡혀 있으므로, 활동이 0이면 비교할 상대가 남아 있지 않다(키별 활동 카운터로 판정).
  *
  * 3. capacity-full backpressure (pending-only) — capacity는 pending Map 크기만 제한한다.
  *    coalescing 후에도 pending이 capacity 이상이면 enqueue가 공간이 생길 때까지 await(block)해
  *    무한 성장을 막는다. 워커가 항목을 in-flight로 **가져갈 때**(take) 슬롯 1개를 비우고
  *    대기 중인 enqueue 하나를 깨운다. 대기자는 while로 재확인하므로 spurious wake에 안전하다.
+ *    깨어난 대기자가 수락하지 않고 끝나면(superseded) 받은 깨우기를 다음 대기자에게 넘긴다(슬롯
+ *    승계) — 넘기지 않으면 남은 대기자를 깨울 경로가 없다. 깨어났는데 슬롯이 이미 찬 대기자는
+ *    while 재확인으로 다시 잠든다.
  *
  * 4. 재시도 분류 — DocumentNotFoundError(matched=0)와 ZodError(스키마 검증 실패)는 permanent로
  *    분류해 재시도 없이 logger로 기록하고 폐기한다(stale id·malformed snapshot은 재시도해도
@@ -72,13 +83,18 @@ export type WriteAdapter = (id: string, snapshot: unknown) => Promise<void>
 export type DispatchMap = Record<string, WriteAdapter>
 
 /**
- * job 종결 결과 — `acked`는 어댑터 write 성공, `discarded`는 스냅샷 폐기다.
+ * job 종결 결과 — `acked`는 어댑터 write 성공, `discarded`는 스냅샷 폐기, `superseded`는 같은
+ * 키의 더 최신(seq가 큰) 엔트리가 이미 수락돼 이 엔트리를 수락하지 않고 끝냈다는 뜻이다.
+ *
+ * `superseded`는 write를 시도하지 않았다. 최신 엔트리가 그 키의 영속을 맡으므로 소비자는 이
+ * 엔트리의 소유권만 놓으면 된다(SaveEngine은 tracker.discard로 반납하고, 참조 동일성 규칙상
+ * 최신 엔트리의 inProgress는 건드리지 않는다).
  *
  * 폐기는 permanent 실패(DocumentNotFoundError·ZodError)·재시도 소진·어댑터 미발견을 모두 포함하며,
  * 결과를 확정하지 못한 경로(주입 logger·sleep이 throw)도 보수적으로 여기 속한다 — write 성공을
  * 확인하지 못했는데 `acked`로 통지하면 아직 영속되지 않은 스냅샷이 소유자에게서 사라진다.
  */
-export type WriteOutcome = 'acked' | 'discarded'
+export type WriteOutcome = 'acked' | 'discarded' | 'superseded'
 
 /** job 종결 통지 seam — 계약은 `AsyncWriteQueueOptions.onSettled` 선언부 참조. */
 export type OnWriteSettled = (entry: DirtyEntry, outcome: WriteOutcome) => void
@@ -95,7 +111,8 @@ export interface AsyncWriteQueueOptions {
   readonly baseDelayMs?: number
   /**
    * job 종결 통지(기본 없음). **워커가 dispatch한** job은 성공·폐기 어느 경로로 끝나도 정확히
-   * 1회 통지된다.
+   * 1회 통지된다. 수락 시점에 더 높은 seq에 밀려 pending에 들어가지 못한 job은 `superseded`로
+   * 정확히 1회 통지된다(enqueue 안에서, 같은 키의 최신 엔트리가 수락된 뒤).
    *
    * dispatch에 도달하지 못하고 사라지는 두 경로는 통지가 **없다**(설계상 의도) —
    *   (a) `evict`가 pending에서 취소한 job. saveNow가 `tracker.evict`를 먼저 부르므로 소비자
@@ -129,6 +146,15 @@ export class AsyncWriteQueue {
   private readonly pending = new Map<string, DirtyEntry>()
   /** capacity로 block된 enqueue의 resolver 큐(슬롯이 비면 하나씩 깨운다). */
   private readonly waiters: Array<() => void> = []
+  /**
+   * 수락 대기 중인 enqueue 수 — 대기열(waiters) 길이와 다르다. 깨우기 신호를 받아 대기열에서
+   * 빠졌지만 아직 실행되지 않은 enqueue도 센다. drain이 이 창을 빈 큐로 오판하지 않게 한다.
+   */
+  private awaitingAcceptance = 0
+  /** 키별 수락한 최대 seq — 낡은 엔트리 판별 기준. 그 키의 활동이 0이 되면 지운다. */
+  private readonly acceptedSeq = new Map<string, number>()
+  /** 키별 미종결 작업 수(수락 대기 + pending + in-flight) — acceptedSeq 정리 시점 판정용. */
+  private readonly keyActivity = new Map<string, number>()
   /** 현재 어댑터가 write 중인 in-flight job 수(drain 완료 판정용). */
   private inFlight = 0
   /** 현재 in-flight write의 키(collection:id) — 없으면 null. evict가 이 write 완료를 await한다. */
@@ -159,36 +185,80 @@ export class AsyncWriteQueue {
     return this.pending.size
   }
 
+  /** capacity 대기열에 잠들어 있는 enqueue 수(테스트·검사용). 깨우기 신호를 받은 것은 빠진다. */
+  get waiterCount(): number {
+    return this.waiters.length
+  }
+
+  /** 수락 대기 중인 enqueue 수 — 깨우기 신호를 받고 아직 실행되지 않은 것 포함(테스트·검사용). */
+  get awaitingAcceptanceCount(): number {
+    return this.awaitingAcceptance
+  }
+
   /**
    * job을 큐에 넣는다. pending에 여유가 있으면 즉시 반환하고(틱 비블로킹) 워커가 백그라운드로
    * drain한다. 같은 키가 이미 pending이면 최신값으로 coalescing한다(성장 없음, 즉시 수락).
    * pending이 capacity 이상이고 새 키면 공간이 생길 때까지 await한다(backpressure).
+   *
+   * 수락 시점(대기에서 깨어난 뒤 포함)에 같은 키로 더 높은 seq가 이미 수락돼 있으면 pending에
+   * 넣지 않고 `superseded`로 통지한 뒤 반환한다(파일 상단 설계 결정 2-1). 깨어난 대기자가 그렇게
+   * 끝나면 깨우기를 다음 대기자에게 넘긴다(설계 결정 3).
    */
   async enqueue(job: DirtyEntry): Promise<void> {
     const key = dirtyKey(job.collection, job.id)
-    // coalescing으로 흡수되지 않는(새 키) 경우에만 capacity를 강제한다.
-    // 여유 있는 공통 경로에서 Map.has() 조회를 건너뛰도록 저렴한 size 비교를 먼저 둔다.
-    while (this.pending.size >= this.capacity && !this.pending.has(key)) {
-      await new Promise<void>((resolve) => {
-        this.waiters.push(resolve)
-      })
+    this.beginActivity(key)
+    this.awaitingAcceptance += 1
+    let woken = false
+    try {
+      // coalescing으로 흡수되지 않는(새 키) 경우에만 capacity를 강제한다. 이미 낡은 엔트리는
+      // 슬롯을 기다릴 이유가 없으므로 바로 빠져나와 superseded로 끝낸다.
+      while (
+        !this.isSuperseded(key, job) &&
+        this.pending.size >= this.capacity &&
+        !this.pending.has(key)
+      ) {
+        await new Promise<void>((resolve) => {
+          this.waiters.push(resolve)
+        })
+        woken = true
+      }
+    } finally {
+      this.awaitingAcceptance -= 1
     }
-    this.pending.set(key, job)
-    this.schedulePump()
+    if (this.isSuperseded(key, job)) {
+      if (woken) this.releaseWaiter()
+      this.endActivity(key)
+      this.notifySettled(job, 'superseded')
+      return
+    }
+    this.accept(key, job)
   }
 
   /**
    * 현재 pending·in-flight write가 모두 완료될 때까지 await한다. 반환 후 큐가 빈다.
-   * SaveEngine.shutdown이 소비한다. enqueue가 멈춘 상태(셧다운)를 전제한다.
+   * SaveEngine.shutdown이 소비한다. 새 enqueue 발사가 멈춘 상태(셧다운)를 전제한다.
+   *
+   * 수락 대기 중인 enqueue(깨우기 신호를 받고 아직 실행되지 않은 것 포함)도 소진 대상이다 —
+   * 그 창을 빈 큐로 오판해 반환하면 셧다운 뒤에 수락된 write가 유실된다. 워커가 놀고 슬롯이
+   * 비었는데 잠든 대기자가 남아 있으면 하나를 깨워 무한 대기를 막는다(방어 — 정상 경로에서는
+   * take·evict·슬롯 승계가 이미 깨운다).
    */
   async drain(): Promise<void> {
-    while (this.pending.size > 0 || this.workerPromise !== null || this.inFlight > 0) {
+    while (
+      this.pending.size > 0 ||
+      this.workerPromise !== null ||
+      this.inFlight > 0 ||
+      this.awaitingAcceptance > 0
+    ) {
       this.ensureWorker()
       if (this.workerPromise !== null) {
         await this.workerPromise
-      } else {
-        await Promise.resolve()
+        continue
       }
+      if (this.pending.size < this.capacity && this.waiters.length > 0) {
+        this.releaseWaiter()
+      }
+      await Promise.resolve()
     }
   }
 
@@ -217,11 +287,50 @@ export class AsyncWriteQueue {
     // 이를 빠뜨리면 워커가 이 키를 take하며 슬롯을 비우는 유일한 경로가 사라져(evict가 대신 제거),
     // capacity 대기자가 영구히 방치돼 flush/shutdown이 hang한다(deadlock).
     if (this.pending.delete(key)) {
+      this.endActivity(key)
       this.releaseWaiter()
     }
     if (this.inFlightKey === key && this.inFlightSettled !== null) {
       await this.inFlightSettled
     }
+  }
+
+  /**
+   * job을 pending에 넣고 seq를 기록한다. 같은 키가 이미 pending이면 값만 갱신하고(coalescing,
+   * 최초 삽입 위치 유지) 밀려난 이전 엔트리의 활동을 끝낸다 — 밀려난 엔트리는 통지하지 않는다
+   * (onSettled 선언부 (b) 참조).
+   */
+  private accept(key: string, job: DirtyEntry): void {
+    const replaced = this.pending.has(key)
+    this.pending.set(key, job)
+    this.acceptedSeq.set(key, job.seq)
+    if (replaced) this.endActivity(key)
+    this.schedulePump()
+  }
+
+  /** 같은 키로 job보다 높은 seq가 이미 수락됐는지 — 참이면 job은 낡은 스냅샷이다. */
+  private isSuperseded(key: string, job: DirtyEntry): boolean {
+    const accepted = this.acceptedSeq.get(key)
+    return accepted !== undefined && job.seq < accepted
+  }
+
+  /** 키의 미종결 작업 하나를 연다(enqueue 진입 시). */
+  private beginActivity(key: string): void {
+    this.keyActivity.set(key, (this.keyActivity.get(key) ?? 0) + 1)
+  }
+
+  /**
+   * 키의 미종결 작업 하나를 닫는다(superseded·coalescing 밀림·evict·write 종결). 0이 되면 그 키의
+   * seq 기록을 지운다 — 비교할 낡은 엔트리가 더 이상 큐 안에 없으므로 기록을 남길 이유가 없다.
+   */
+  private endActivity(key: string): void {
+    const remaining = (this.keyActivity.get(key) ?? 0) - 1
+    if (remaining > 0) {
+      this.keyActivity.set(key, remaining)
+      return
+    }
+    this.keyActivity.delete(key)
+    this.acceptedSeq.delete(key)
   }
 
   /**
@@ -280,6 +389,7 @@ export class AsyncWriteQueue {
           // 다음 job으로 진행하게 한다. 바깥 catch만 두면 여기서 루프를 이탈해 후속 job이 유실된다.
         } finally {
           this.notifySettled(entry, outcome)
+          this.endActivity(key)
           this.inFlight -= 1
           this.inFlightKey = null
           this.inFlightSettled = null

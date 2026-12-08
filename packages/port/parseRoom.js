@@ -14,15 +14,23 @@
 
 const { readCreature, readKeys, OBJ } = require('./templates.js');
 
+function pick(src, keys) {
+  return Object.fromEntries(keys.map((k) => [k, src[k]]));
+}
+
 const SZ = { room: 480, exit_: 44, object: 352, creature: 1184 };
 const OFF = {
   room: { rom_num: 0, name: 2, lolevel: 96, hilevel: 97, special: 98,
           trap: 100, trapexit: 102, track: 104, flags: 184, random: 192,
           traffic: 212, perm_mon: 216 },
   exit_: { name: 0, room: 20, flags: 22, key: 40 },
-  // key는 리터럴을 복제하지 않고 templates.js OBJ(오프셋 기준)를 참조한다 — 두 테이블의
-  // 드리프트는 조용히 어긋나므로(예: type 119 vs OBJ.type 306) 신규 필드는 기준에 연결한다.
-  object: { name: 0, description: 80, key: OBJ.key, value: 300, type: 119 /* 추정: 미사용 PoC */, flags: 324 },
+  // object 오프셋은 리터럴을 복제하지 않고 templates.js OBJ(오프셋 기준)에서 고른다 — 두 테이블이
+  // 따로 리터럴을 가지면 드리프트가 조용히 어긋난다. use_output·first_obj는 방 아이템에 싣지 않는다.
+  object: pick(OBJ, [
+    'name', 'description', 'key', 'value', 'type', 'flags',
+    'weight', 'adjustment', 'shotsmax', 'shotscur', 'ndice', 'sdice', 'pdice',
+    'armor', 'wearflag', 'magicpower', 'magicrealm', 'special', 'questnum',
+  ]),
   creature: { name: 0, level: -1 /* 아래서 직접 계산 안 함, 이름만 */, rom_num: 458 },
 };
 
@@ -51,8 +59,25 @@ function parseObject(c) {
     // 별칭 키 `char key[3][20]`@160. 위생 규칙 중복 정의를 피해 templates.js readKeys를 재사용한다.
     keys: readKeys(b, base + OFF.object.key),
     value: b.readInt32LE(base + OFF.object.value),
-    // D8: scavenge 제외 판정용 object flags(8B hex). templates.js OBJ.flags=324와 동일 오프셋.
+    // #196: 원본 OBJ.type(int8@306). 금화 줍기 게이트가 MONEY(10)를 판정한다. C 구조체 순서상 value 뒤·flags 앞.
+    type: b.readInt8(base + OFF.object.type),
+    // D8: scavenge 제외 판정용 object flags(8B hex). OFF.object.flags는 OBJ.flags에서 파생된다.
     flags: b.subarray(base + OFF.object.flags, base + OFF.object.flags + 8).toString('hex'),
+    // #222 G1: 오라클 struct object 속성 13개. 폭·부호는 templates.js readObject와 같다.
+    // 기존 키 순서 뒤(flags 뒤·contains 앞)에 붙여 rooms/*.json diff를 필드 추가로 한정한다.
+    weight: b.readInt16LE(base + OFF.object.weight),
+    adjustment: b.readInt8(base + OFF.object.adjustment),
+    shotsmax: b.readInt16LE(base + OFF.object.shotsmax),
+    shotscur: b.readInt16LE(base + OFF.object.shotscur),
+    ndice: b.readInt16LE(base + OFF.object.ndice),
+    sdice: b.readInt16LE(base + OFF.object.sdice),
+    pdice: b.readInt16LE(base + OFF.object.pdice),
+    armor: b.readInt8(base + OFF.object.armor),
+    wearflag: b.readInt8(base + OFF.object.wearflag),
+    magicpower: b.readInt8(base + OFF.object.magicpower),
+    magicrealm: b.readInt8(base + OFF.object.magicrealm),
+    special: b.readInt16LE(base + OFF.object.special),
+    questnum: b.readInt8(base + OFF.object.questnum),
   };
   c.off += SZ.object;
   const cnt = c.i32();

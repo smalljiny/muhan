@@ -11,7 +11,9 @@ import {
   type LiveCharacter,
 } from '../../world/liveCharacterRegistry.js'
 import { createLiveCharacterEntry } from '../../world/liveCharacterEntry.js'
+import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 import { noopBroadcastJoin, noopBroadcastLeave } from '../../world/presence.js'
+import { characterStatsEvent } from '../characterStatsEvent.js'
 import {
   ConnectionState,
   SELECT_CHARACTER_PROMPT_ID,
@@ -1384,6 +1386,7 @@ function makeLiveCharacter(id: string, currentRoom: number): Character {
     accountId: SEED_ACCOUNT_ID,
     status: 'active',
     alignment: 1,
+    dailyUses: { fullHeal: { cur: 10, lastReset: 0 } },
   }
 }
 
@@ -1433,15 +1436,21 @@ function makeRoomView(
 }
 
 describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', () => {
-  it('배치(entry): enterWorld→place→session:entered→world:room 순서로 발생시키고 place는 1회, world:room은 exit 이름을 싣는다', async () => {
+  it('배치(entry): enterWorld→place→session:entered→world:room→inventory:snapshot→character:stats 순서로 발생시키고 place는 1회, world:room은 exit 이름을 싣는다', async () => {
     const R = 501
     const live: LiveCharacter = {
       character: makeLiveCharacter(SEED_CHARACTER_ID, R),
-      inventory: [],
+      inventory: [
+        makeObjectInstance({ _id: 'obj-1', name: '장검', equipped: true, slot: 3 }),
+        makeObjectInstance({ _id: 'obj-2', name: '단검' }),
+      ],
     }
     const order: string[] = []
     const events: ServerEvent[] = []
-    const place = vi.fn(() => void order.push('place'))
+    const place = vi.fn((l: LiveCharacter) => {
+      order.push('place')
+      return l
+    })
     const hydrate = vi.fn(() => Promise.resolve(live))
     const roomSummary = vi.fn((roomId: number) => makeRoomView(roomId, ['북', '남']))
     const enterWorld = vi.fn((): 'entered' | 'resumed' => {
@@ -1470,8 +1479,27 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
     expect(next).toBe(ConnectionState.command)
     expect(hydrate).toHaveBeenCalledWith(SEED_CHARACTER_ID)
     expect(place).toHaveBeenCalledTimes(1)
-    // 순서 불변식: register(enterWorld) → place → session:entered → world:room.
-    expect(order).toEqual(['enterWorld', 'place', 'emit:session:entered', 'emit:world:room'])
+    // 순서 불변식: register(enterWorld) → place → session:entered → world:room → inventory:snapshot
+    // → character:stats(진입 뷰의 마지막 프레임).
+    expect(order).toEqual([
+      'enterWorld',
+      'place',
+      'emit:session:entered',
+      'emit:world:room',
+      'emit:inventory:snapshot',
+      'emit:character:stats',
+    ])
+    // 진입 스냅샷은 정확히 1회, 착용품 포함 라이브 인벤 전체를 순서대로 싣는다(#222 §3.5).
+    expect(events.filter((e) => e.type === 'inventory:snapshot')).toEqual([
+      {
+        type: 'inventory:snapshot',
+        reason: 'entry',
+        items: [
+          { id: 'obj-1', name: '장검', equipped: true, slot: 3 },
+          { id: 'obj-2', name: '단검', equipped: false, slot: null },
+        ],
+      },
+    ])
     const roomEvents = events.filter((e) => e.type === 'world:room')
     expect(roomEvents).toHaveLength(1)
     // 요약 필드를 재열거하지 않고 통째로 스프레드해 발생시킨다(계약 확장이 조용히 누락되지 않는다).
@@ -1497,6 +1525,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       broadcastJoin: noopBroadcastJoin,
       broadcastLeave: noopBroadcastLeave,
       peekPendingCharacter: () => undefined,
+      peekPendingObjects: () => [],
       logger: { warn: vi.fn(), error: vi.fn() },
     })
 
@@ -1550,7 +1579,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
     expect(events.some((e) => e.type === 'world:room')).toBe(true)
   })
 
-  it('재연결(resumed): 재로드·재배치 없이 world:room을 발생시키고 currentRoom을 보존한다', async () => {
+  it('재연결(resumed): 재로드·재배치 없이 world:room과 진입 인벤 스냅샷을 발생시키고 currentRoom을 보존한다', async () => {
     const R = 888
     const room = makeRoomNode(R, ['동', '서'])
     const rooms = new Map<number, RoomNode>([[R, room]])
@@ -1567,11 +1596,13 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       broadcastJoin: noopBroadcastJoin,
       broadcastLeave: noopBroadcastLeave,
       peekPendingCharacter: () => undefined,
+      peekPendingObjects: () => [],
       logger: { warn: vi.fn(), error: vi.fn() },
     })
 
-    // 이미 등록·배치된 상태(link-dead 세션의 라이브 엔트리 잔존).
-    entry.place({ character, inventory: [] })
+    // 이미 등록·배치된 상태(link-dead 세션의 라이브 엔트리 잔존). 라이브 인벤은 재연결 스냅샷의 출처다.
+    const carried = makeObjectInstance({ _id: 'obj-r', name: '방패', equipped: true, slot: 5 })
+    entry.place({ character, inventory: [carried] })
     onRoomEntered.mockClear()
 
     const events: ServerEvent[] = []
@@ -1606,9 +1637,120 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
     expect(onRoomEntered).not.toHaveBeenCalled()
     // currentRoom은 라이브 값으로 보존된다(디스크 문서로 덮어쓰지 않음).
     expect(registry.get(SEED_CHARACTER_ID)?.character.currentRoom).toBe(R)
-    // resumed + world:room이 여전히 발생한다(재연결 클라도 위치가 필요 — D-C).
-    expect(events.some((e) => e.type === 'session:resumed')).toBe(true)
-    expect(events.some((e) => e.type === 'world:room')).toBe(true)
+    // resumed + world:room이 여전히 발생한다(재연결 클라도 위치가 필요 — D-C). 그 뒤 기존 라이브 엔트리의
+    // 인벤으로 진입 스냅샷이 정확히 1회 나가고(#222 §3.5), 같은 엔트리의 문서로 스탯 스냅샷이 마지막에 나간다.
+    const resumedEntry = registry.get(SEED_CHARACTER_ID)
+    if (resumedEntry === undefined) throw new Error('registry entry missing')
+    expect(events).toEqual([
+      { type: 'session:resumed', characterId: SEED_CHARACTER_ID },
+      { type: 'world:room', ...makeRoomView(R, ['동', '서']) },
+      {
+        type: 'inventory:snapshot',
+        reason: 'entry',
+        items: [{ id: 'obj-r', name: '방패', equipped: true, slot: 5 }],
+      },
+      characterStatsEvent(resumedEntry.character),
+    ])
+  })
+
+  it('겹친 hydrate: place가 no-op이면 진입 스냅샷은 hydrate 사본이 아니라 레지스트리 기준 엔트리에서 투영한다', async () => {
+    // 인계 로그인이 DB 왕복 중일 때 두 hydrate가 겹치면, 뒤쪽 hydrate는 등록 전이라 새 사본을 받는다. 그 사이
+    // 먼저 배치된 엔트리에서 줍기가 일어났다면 뒤쪽 place는 멱등 no-op이고 진실은 레지스트리 엔트리다.
+    const R = 889
+    const room = makeRoomNode(R, ['남'])
+    const rooms = new Map<number, RoomNode>([[R, room]])
+    const character = makeLiveCharacter(SEED_CHARACTER_ID, R)
+    const registry = createLiveCharacterRegistry()
+    const entry = createLiveCharacterEntry({
+      characterRepo: {
+        findById: vi.fn(() => Promise.resolve(character)),
+        hydrateInventory: vi.fn(() => Promise.resolve([])),
+      },
+      liveRegistry: registry,
+      resolveRoom: (id) => rooms.get(id),
+      onRoomEntered: vi.fn(),
+      onRoomLeft: vi.fn(),
+      broadcastJoin: noopBroadcastJoin,
+      broadcastLeave: noopBroadcastLeave,
+      peekPendingCharacter: () => undefined,
+      peekPendingObjects: () => [],
+      logger: { warn: vi.fn(), error: vi.fn() },
+    })
+    // 앞선 세션이 배치한 뒤 줍기로 인벤이 갱신된 기준 엔트리.
+    const picked = makeObjectInstance({ _id: 'obj-new', name: '단검' })
+    entry.place({ character, inventory: [picked] })
+    // 뒤쪽 hydrate가 등록 전에 디스크에서 읽은 사본(줍기 이전 인벤).
+    const staleCopy: LiveCharacter = { character: { ...character }, inventory: [] }
+
+    const events: ServerEvent[] = []
+    const session: SessionContext = {
+      account: { accountId: SEED_ACCOUNT_ID },
+      sessionAuth: createSeededAuthAdapter(),
+      emit: (e) => void events.push(e),
+      rearmDeadline: vi.fn(),
+      clearDeadline: vi.fn(),
+      enterWorld: vi.fn((): 'entered' | 'resumed' => 'entered'),
+      isClosed: () => false,
+      liveWorld: {
+        hydrate: vi.fn(() => Promise.resolve(staleCopy)),
+        place: (l) => entry.place(l),
+        roomSummary: (roomId) => makeRoomView(roomId, ['남']),
+      },
+    }
+
+    await stateHandlers[ConnectionState.characterSelect].handleInput(makeCtx(), session, {
+      type: 'session:selectCharacter',
+      characterId: SEED_CHARACTER_ID,
+    })
+
+    expect(events.filter((e) => e.type === 'inventory:snapshot')).toEqual([
+      {
+        type: 'inventory:snapshot',
+        reason: 'entry',
+        items: [{ id: 'obj-new', name: '단검', equipped: false, slot: null }],
+      },
+    ])
+  })
+
+  it('실명(PBLIND) 캐릭터도 진입 스냅샷은 그대로 받는다(D12 — 거부는 inventory:list에만 있다)', async () => {
+    const R = 502
+    const live: LiveCharacter = {
+      character: {
+        ...makeLiveCharacter(SEED_CHARACTER_ID, R),
+        statusEffects: { blind: { until: Number.MAX_SAFE_INTEGER } },
+      },
+      inventory: [makeObjectInstance({ _id: 'obj-b', name: '횃불' })],
+    }
+    const events: ServerEvent[] = []
+    const session: SessionContext = {
+      account: { accountId: SEED_ACCOUNT_ID },
+      sessionAuth: createSeededAuthAdapter(),
+      emit: (e) => void events.push(e),
+      rearmDeadline: vi.fn(),
+      clearDeadline: vi.fn(),
+      enterWorld: vi.fn((): 'entered' | 'resumed' => 'entered'),
+      isClosed: () => false,
+      liveWorld: {
+        hydrate: vi.fn(() => Promise.resolve(live)),
+        place: vi.fn((l: LiveCharacter) => l),
+        roomSummary: (roomId) => makeRoomView(roomId, []),
+      },
+    }
+
+    await stateHandlers[ConnectionState.characterSelect].handleInput(makeCtx(), session, {
+      type: 'session:selectCharacter',
+      characterId: SEED_CHARACTER_ID,
+    })
+
+    expect(events.filter((e) => e.type === 'inventory:snapshot')).toEqual([
+      {
+        type: 'inventory:snapshot',
+        reason: 'entry',
+        items: [{ id: 'obj-b', name: '횃불', equipped: false, slot: null }],
+      },
+    ])
+    // 스탯 스냅샷도 실명과 무관하게 진입 뷰의 마지막 프레임으로 나간다.
+    expect(events.at(-1)).toEqual(characterStatsEvent(live.character))
   })
 
   it('close-race: hydrate await 뒤 isClosed면 enterWorld·place 없이 bail한다(hydrate는 부수효과 없음)', async () => {
@@ -1619,7 +1761,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
     }
     const events: ServerEvent[] = []
     const hydrate = vi.fn(() => Promise.resolve(live))
-    const place = vi.fn()
+    const place = vi.fn((l: LiveCharacter) => l)
     const enterWorld = vi.fn((): 'entered' | 'resumed' => 'entered')
     const session: SessionContext = {
       account: { accountId: SEED_ACCOUNT_ID },
@@ -1650,7 +1792,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
     const R = 601
     const created: LiveCharacter = { character: makeLiveCharacter('char-1', R), inventory: [] }
     const events: ServerEvent[] = []
-    const place = vi.fn()
+    const place = vi.fn((l: LiveCharacter) => l)
     const hydrate = vi.fn(() => Promise.resolve(created))
     const session: SessionContext = {
       account: { accountId: SEED_ACCOUNT_ID },
@@ -1681,6 +1823,8 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
     expect(events).toEqual([
       { type: 'session:entered', characterId: 'char-1' },
       { type: 'world:room', ...makeRoomView(R, ['북']) },
+      { type: 'inventory:snapshot', reason: 'entry', items: [] },
+      characterStatsEvent(created.character),
     ])
   })
 

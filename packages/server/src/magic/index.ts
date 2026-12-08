@@ -25,10 +25,20 @@ export {
   RWINDR,
   RFIRER,
   RWATER,
+  TIER5_MAGE_ONLY,
   type SpellDamageOutcome,
+  type SpellBlocked,
   type OffensiveSpellRequest,
   type OffensiveSpellHandler,
 } from './offensiveSpell.js'
+export {
+  castOffensiveAt,
+  castOffensiveSelf,
+  type CastOffensiveResult,
+  type CastOffensiveSelfResult,
+  type CastMageOnly,
+  type SelfCastContext,
+} from './castOffensive.js'
 export { crtSpell, selectSpell, isSelfTargetSpell } from './crtSpell.js'
 export {
   resistBuff,

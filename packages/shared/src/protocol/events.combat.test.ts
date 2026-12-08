@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { serverEventSchema } from './events.js'
 
 /**
- * 전투 이벤트(`combat:attacked`) 계약 테스트.
+ * 전투 이벤트(`combat:attacked`·`combat:observed`·`combat:aggro`·`combat:round`) 계약 테스트.
  *
  * events.test.ts에서 떼어 낸 파일이다 — 이 이벤트를 더하자 그 파일이 프로젝트 상한(800줄)을
  * 넘겼고, 후속 토픽(#37 채널 이벤트·#122 cast)이 이벤트를 더 붙일 예정이라 갈랐다. 분리 축은
@@ -100,6 +100,208 @@ describe('serverEventSchema (전투 이벤트)', () => {
       // targetInstanceId는 대상 짝짓기의 유일한 키라 optional이 아니다 — 누락도 거부된다.
       const { targetInstanceId: _instanceId, ...withoutInstanceId } = validAttacked
       expect(serverEventSchema.safeParse(withoutInstanceId).success).toBe(false)
+    })
+  })
+
+  describe('combat:observed', () => {
+    /** 단일 타격 서술자의 유효 형태 — combat:attacked의 attacks 원소와 같은 6필드다. */
+    const validAttack = {
+      hit: true,
+      damage: 12,
+      critical: true,
+      fumble: false,
+      durabilityHit: false,
+      weaponDropped: false,
+    }
+
+    /** 공격 관찰자 통지의 최소 유효 payload. 각 케이스가 필요한 필드만 덮어쓴다. */
+    const validObserved = {
+      type: 'combat:observed',
+      attacker: { characterId: 'char-1', name: '갑돌' },
+      targetInstanceId: '3001:c7',
+      targetName: '고블린',
+      hit: true,
+      damage: 12,
+      critical: true,
+      died: false,
+      attacks: [validAttack],
+    }
+
+    it('전 필드가 채워지면 통과한다', () => {
+      const parsed = serverEventSchema.safeParse(validObserved)
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'combat:observed') {
+        expect(parsed.data.attacker).toEqual({ characterId: 'char-1', name: '갑돌' })
+        expect(parsed.data.targetInstanceId).toBe('3001:c7')
+        expect(parsed.data.targetName).toBe('고블린')
+        expect(parsed.data.damage).toBe(12)
+        expect(parsed.data.attacks).toEqual([validAttack])
+      }
+    })
+
+    it('빗맞음 공격도 통과한다 (D4 — 게이트를 통과한 공격은 빗맞음도 알린다)', () => {
+      expect(
+        serverEventSchema.safeParse({
+          ...validObserved,
+          hit: false,
+          damage: 0,
+          critical: false,
+          attacks: [{ ...validAttack, hit: false, damage: 0, critical: false }],
+        }).success,
+      ).toBe(true)
+    })
+
+    it('처치 공격을 통과시킨다', () => {
+      expect(serverEventSchema.safeParse({ ...validObserved, died: true }).success).toBe(true)
+    })
+
+    // 거부 케이스는 형식이 같아 표로 묶는다(combat:attacked 선례).
+    it.each([
+      // fumble은 공격자 본인 정보라 top-level에 싣지 않는다 — 타격별 fumble만 attacks[]에 남는다.
+      ['top-level fumble 동승', { fumble: false }],
+      // 다른 사람이 일으킨 상태 통지라 상관 키를 싣지 않는다 — strict가 막는다.
+      ['correlationId 동승', { correlationId: 'c1' }],
+      ['attacker.name 빈 문자열', { attacker: { characterId: 'char-1', name: '' } }],
+      ['attacker.characterId 빈 문자열', { attacker: { characterId: '', name: '갑돌' } }],
+      ['attacker에 여분 필드', { attacker: { characterId: 'char-1', name: '갑돌', extra: 1 } }],
+      ['targetInstanceId 빈 문자열', { targetInstanceId: '' }],
+      ['targetName 빈 문자열', { targetName: '' }],
+      ['attacks 원소에 specialAttack 동승', { attacks: [{ ...validAttack, specialAttack: null }] }],
+      ['damage 비정수', { damage: 1.5 }],
+      ['알 수 없는 키', { extra: true }],
+    ])('%s이면 거부한다', (_label, patch) => {
+      expect(serverEventSchema.safeParse({ ...validObserved, ...patch }).success).toBe(false)
+    })
+
+    it('필수 필드가 빠지면 거부한다', () => {
+      const { attacker: _attacker, ...withoutAttacker } = validObserved
+      expect(serverEventSchema.safeParse(withoutAttacker).success).toBe(false)
+      const { died: _died, ...withoutDied } = validObserved
+      expect(serverEventSchema.safeParse(withoutDied).success).toBe(false)
+    })
+  })
+
+  describe('combat:aggro', () => {
+    /** 선공 시작 통지의 최소 유효 payload. 각 케이스가 필요한 필드만 덮어쓴다. */
+    const validAggro = {
+      type: 'combat:aggro',
+      creature: { instanceId: '3001:c7', name: '고블린' },
+      target: { characterId: 'char-1', name: '갑돌' },
+    }
+
+    it('전 필드가 채워지면 통과한다', () => {
+      expect(serverEventSchema.parse(validAggro)).toEqual(validAggro)
+    })
+
+    // 거부 케이스는 형식이 같아 표로 묶는다(combat:observed 선례).
+    it.each([
+      ['creature.instanceId 빈 문자열', { creature: { instanceId: '', name: '고블린' } }],
+      ['creature.name 빈 문자열', { creature: { instanceId: '3001:c7', name: '' } }],
+      ['target.characterId 빈 문자열', { target: { characterId: '', name: '갑돌' } }],
+      ['target.name 빈 문자열', { target: { characterId: 'char-1', name: '' } }],
+      // tick 통지라 상관 키를 싣지 않는다 — strict가 막는다.
+      ['correlationId 동승', { correlationId: 'c1' }],
+      ['알 수 없는 키', { extra: true }],
+      ['creature에 여분 필드', { creature: { instanceId: '3001:c7', name: '고블린', extra: 1 } }],
+      ['target에 여분 필드', { target: { characterId: 'char-1', name: '갑돌', extra: 1 } }],
+    ])('%s이면 거부한다', (_label, patch) => {
+      expect(serverEventSchema.safeParse({ ...validAggro, ...patch }).success).toBe(false)
+    })
+
+    it('creature나 target이 빠지면 거부한다', () => {
+      const { creature: _creature, ...withoutCreature } = validAggro
+      expect(serverEventSchema.safeParse(withoutCreature).success).toBe(false)
+      const { target: _target, ...withoutTarget } = validAggro
+      expect(serverEventSchema.safeParse(withoutTarget).success).toBe(false)
+    })
+  })
+
+  describe('combat:round', () => {
+    /** 근접 피격 형태의 received. */
+    const meleeReceived = { kind: 'melee', hit: true, damage: 12, critical: false, fumble: false }
+    /** 시전 피격 형태의 received. */
+    const castReceived = { kind: 'cast', damage: 9 }
+    /** 반격 결과. */
+    const validCounter = { hit: true, damage: 5, critical: false, fumble: false }
+
+    /** 몬스터 tick 라운드 통지의 최소 유효 payload. 각 케이스가 필요한 필드만 덮어쓴다. */
+    const validRound = {
+      type: 'combat:round',
+      creatureInstanceId: '3001:c7',
+      creatureName: '고블린',
+      received: meleeReceived,
+      counter: validCounter,
+      monsterDied: false,
+      youDied: false,
+    }
+
+    it('근접 피격·반격이 담긴 라운드를 통과시킨다', () => {
+      const parsed = serverEventSchema.safeParse(validRound)
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'combat:round') {
+        expect(parsed.data.creatureInstanceId).toBe('3001:c7')
+        expect(parsed.data.received).toEqual(meleeReceived)
+        expect(parsed.data.counter).toEqual(validCounter)
+      }
+    })
+
+    // received 세 형태: 반격만 한 수신자(null)·근접 표적·시전 표적.
+    it.each([
+      ['null (반격만 한 수신자)', null],
+      ['melee 명중', meleeReceived],
+      ['melee 빗맞음 (damage 0)', { ...meleeReceived, hit: false, damage: 0 }],
+      ['cast', castReceived],
+      ['cast damage 0 (표적 피해 없는 시전)', { kind: 'cast', damage: 0 }],
+    ])('received가 %s이면 통과한다', (_label, received) => {
+      expect(serverEventSchema.safeParse({ ...validRound, received }).success).toBe(true)
+    })
+
+    it.each([
+      ['null (반격을 굴리지 않음)', null],
+      ['객체', validCounter],
+    ])('counter가 %s이면 통과한다', (_label, counter) => {
+      expect(serverEventSchema.safeParse({ ...validRound, counter }).success).toBe(true)
+    })
+
+    it('몬스터 사망·수신자 사망 라운드를 통과시킨다', () => {
+      expect(
+        serverEventSchema.safeParse({ ...validRound, monsterDied: true, youDied: true }).success,
+      ).toBe(true)
+    })
+
+    const { kind: _kind, ...meleeWithoutKind } = meleeReceived
+    const { critical: _critical, ...meleeWithoutCritical } = meleeReceived
+
+    // 거부 케이스는 형식이 같아 표로 묶는다(combat:attacked 선례).
+    it.each([
+      ['creatureInstanceId 빈 문자열', { creatureInstanceId: '' }],
+      ['creatureName 빈 문자열', { creatureName: '' }],
+      ['received의 kind 누락', { received: meleeWithoutKind }],
+      ['received melee의 critical 누락', { received: meleeWithoutCritical }],
+      ['received의 kind가 알 수 없는 값', { received: { ...castReceived, kind: 'breath' } }],
+      ['received melee에 여분 필드', { received: { ...meleeReceived, extra: true } }],
+      ['received cast에 근접 필드 동승', { received: { ...castReceived, hit: true } }],
+      ['received damage 비정수', { received: { ...castReceived, damage: 1.5 } }],
+      ['counter에 여분 필드', { counter: { ...validCounter, kind: 'melee' } }],
+      ['counter damage 비정수', { counter: { ...validCounter, damage: 1.5 } }],
+      ['monsterDied가 boolean이 아님', { monsterDied: 'yes' }],
+      ['youDied가 boolean이 아님', { youDied: 1 }],
+      // 상태 이벤트라 상관 키를 싣지 않는다(combat:attacked 선례) — strict가 막는다.
+      ['correlationId 동승', { correlationId: 'c1' }],
+      ['알 수 없는 키', { extra: true }],
+    ])('%s이면 거부한다', (_label, patch) => {
+      expect(serverEventSchema.safeParse({ ...validRound, ...patch }).success).toBe(false)
+    })
+
+    it('필수 필드가 빠지면 거부한다', () => {
+      const { youDied: _youDied, ...withoutYouDied } = validRound
+      expect(serverEventSchema.safeParse(withoutYouDied).success).toBe(false)
+
+      // received·counter는 nullable이지 optional이 아니다 — 누락은 거부된다.
+      const { received: _received, ...withoutReceived } = validRound
+      expect(serverEventSchema.safeParse(withoutReceived).success).toBe(false)
+      const { counter: _counter, ...withoutCounter } = validRound
+      expect(serverEventSchema.safeParse(withoutCounter).success).toBe(false)
     })
   })
 })

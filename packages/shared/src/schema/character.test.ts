@@ -23,6 +23,8 @@ function validCharacter(): Character {
     schemaVersion: 1,
     status: 'active',
     alignment: 1,
+    // 완치 일일 카운터. v7에서 required로 도입.
+    dailyUses: { fullHeal: { cur: 10, lastReset: 0 } },
   }
 }
 
@@ -413,6 +415,62 @@ describe('characterSchema', () => {
     const result = characterSchema.safeParse({
       ...validCharacter(),
       buffs: { '4': { until: -1 } },
+    })
+    expect(result.success).toBe(false)
+  })
+})
+
+describe('characterSchema dailyUses (v7)', () => {
+  it('dailyUses가 없으면 거부한다 (required)', () => {
+    const doc = validCharacter() as Partial<Character>
+    delete doc.dailyUses
+    expect(characterSchema.safeParse(doc).success).toBe(false)
+  })
+
+  it('정상 dailyUses 문서를 통과시킨다', () => {
+    const result = characterSchema.safeParse({
+      ...validCharacter(),
+      dailyUses: { fullHeal: { cur: 3, lastReset: 1_765_000_000 } },
+    })
+    expect(result.success).toBe(true)
+    if (result.success) {
+      expect(result.data.dailyUses.fullHeal).toEqual({ cur: 3, lastReset: 1_765_000_000 })
+    }
+  })
+
+  it('fullHeal 밖의 키를 담으면 거부한다 (strictObject)', () => {
+    const result = characterSchema.safeParse({
+      ...validCharacter(),
+      dailyUses: { fullHeal: { cur: 10, lastReset: 0 }, teleport: { cur: 1, lastReset: 0 } },
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it('fullHeal이 없으면 거부한다', () => {
+    const result = characterSchema.safeParse({ ...validCharacter(), dailyUses: {} })
+    expect(result.success).toBe(false)
+  })
+
+  it('카운터에 max 같은 미정의 키를 담으면 거부한다 (max 미저장)', () => {
+    const result = characterSchema.safeParse({
+      ...validCharacter(),
+      dailyUses: { fullHeal: { cur: 10, lastReset: 0, max: 10 } },
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it('cur가 음수이면 거부한다', () => {
+    const result = characterSchema.safeParse({
+      ...validCharacter(),
+      dailyUses: { fullHeal: { cur: -1, lastReset: 0 } },
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it('lastReset이 정수가 아니면 거부한다', () => {
+    const result = characterSchema.safeParse({
+      ...validCharacter(),
+      dailyUses: { fullHeal: { cur: 10, lastReset: 1.5 } },
     })
     expect(result.success).toBe(false)
   })

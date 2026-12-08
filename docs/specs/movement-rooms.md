@@ -72,7 +72,7 @@ export function getDirectionHints(room: RoomNode): DirectionHints
 4. 공유 게이트 검사 `evaluateMoveGates` 실행. 거부면 이동 취소(재배치·방송 없음).
 5. 통과 시 순서: `broadcastLeave`(actor가 아직 출발 방 점유자) → `occupants` 재배치(`source.delete`/`target.add`) → `broadcastJoin`(actor가 이미 도착 방 점유자).
 
-방송 seam 시그니처는 `broadcastLeave(room, actor, ctx)`·`broadcastJoin(room, actor, ctx)`다. `ctx`는 변화 문맥이다 — 이동 퇴장은 `{ change: 'moved-out', mode, exit }`, 이동 도착은 `{ change: 'moved-in', mode, exit }`로 사용한 mode와 출구를 싣는다(`world/presence.ts`의 `PresenceLeaveContext`·`PresenceJoinContext`). 같은 seam을 세션 진입(`entered`)·종료(`exited`)도 쓰며 이때 ctx는 `change`만 갖는다. 종료의 `exited`는 `release`가 **실제로 점유를 해제했을 때만** 방송한다. 프로덕션 연결은 `ws/presenceBroadcaster.ts`가 이를 `world:presence`로 바꿔 이동자를 제외한 방 점유자에게 보낸다([`live-world-foundation.md`](live-world-foundation.md)). 전송이 연결되지 않은 호출자의 기본값은 no-op이다.
+방송 seam 시그니처는 `broadcastLeave(room, actor, ctx)`·`broadcastJoin(room, actor, ctx)`다. `ctx`는 변화 문맥이다 — 이동 퇴장은 `{ change: 'moved-out', mode, exit }`, 이동 도착은 `{ change: 'moved-in', mode, exit }`로 사용한 mode와 출구를 싣는다(`world/presence.ts`의 `PresenceLeaveContext`·`PresenceJoinContext`). 같은 seam을 세션 진입(`entered`)·종료(`exited`)도 쓰며 이때 ctx는 `change`만 갖는다. 종료의 `exited`는 `release`가 **실제로 점유를 해제했을 때만** 방송한다. 프로덕션 연결은 `ws/presenceBroadcaster.ts`가 이를 `world:presence`로 바꿔 방 송신기(`ws/roomBroadcast.ts`)로 이동자를 제외한 방 점유자에게 보낸다([`live-world-foundation.md`](live-world-foundation.md)). 전송이 연결되지 않은 호출자의 기본값은 no-op이다.
 
 `flee` 확률 선택은 `FleeRng` seam에 위임한다. E4-1b 기본 `defaultFleeRng`는 첫 가시 출구를 고르는 결정적 stub이라 단위 테스트가 결정적으로 통과한다. 실 확률(65%+dex 굴림)·시드 규약은 E8-2 RNG 규약과 일치하도록 맞춰 이 seam에 주입한다. `directional/named/sneak`는 출구 선택 단계에서 의도적으로 동일한 이름 탐색이다 — 은신 유지 판정은 게이트 14(stub) 담당이라 선택 단계에서 갈리지 않는다.
 
@@ -130,14 +130,14 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 
 `name`·`longDesc`는 빈 문자열도 그대로 옮긴다(표시 fallback은 클라이언트 담당). `contains`(컨테이너 중첩 아이템)로 재귀하지 않는다 — 오라클 방 표시는 바닥 아이템만 나열한다. 점유자는 **본인을 제외하지 않는다**(제외는 클라이언트 책임).
 
-**표시 필터 ≠ 통행 게이트 (의도된 비대칭)**: `world:room.exits`는 `XSECRT`·`XINVIS`를 제외하지만, `tryMove`의 출구 해석(위 §게이트 검사 — `XNOSEE`만 제외)은 그대로다. 비밀 출구는 버튼 목록에서 사라지되 방향 문자열을 직접 보내면 통행 가능하다 — 오라클과 일치하는 동작이다. `tryMove`를 "일관성 정정" 목적으로 고치면 이동 동작이 조용히 바뀐다.
+**표시 필터 ≠ 통행 게이트 (의도된 비대칭)**: `world:room.exits`는 `XSECRT`·`XINVIS`·`XNOSEE`를 제외하지만, `tryMove`의 출구 해석(위 §게이트 검사 — `XNOSEE`만 제외)은 그대로다. 비밀 출구는 버튼 목록에서 사라지되 방향 문자열을 직접 보내면 통행 가능하다 — 오라클과 일치하는 동작이다. `tryMove`를 "일관성 정정" 목적으로 고치면 이동 동작이 조용히 바뀐다. 이름·방향 이동의 출구 탐색(`tryMove.ts` `isNotNoSee`)은 오라클(command2.c:347-355)과 일치하지만, 도주 후보는 같은 필터를 공용으로 써서 가시성 비트 기준으로도 XSECRT·XINVIS를 빼지 않아 오라클(command7.c:49-52)과 다르다. 오라클 도주는 닫힌 출구·통행 조건 출구 등도 후보 단계에서 미리 거르므로 그 밖의 후보 필터도 다르며, 모두 #198에서 다룬다.
 
 **관찰자 비의존 (봉인된 게이트 2개)**: `projectRoomView`는 관찰자를 인자로 받지 않아 오라클의 다음 두 게이트를 구현하지 않는다.
 
-1. **점유자 은신·투명** — 오라클은 `PHIDDN`·`PINVIS`(`PDINVI` 보유자는 예외 통과)·`PDMINV` 플레이어를 방 표시에서 뺀다. 현재 도달 불가: `PHIDDN`·`PDMINV`는 영속 경로가 없어 항상 0이고(`character/flags.ts` 파티션 표), `PINVIS`는 `buffs`에서 파생되나 `magic/`이 라이브 세션에 미연결이다.
-2. **광원·실명** — 오라클은 어두운 방에서 광원이 없거나 관찰자가 `PBLIND`면 방 표시 전체를 숨긴다. 이 포트는 `RDARK`·`has_light`를 모델링하지 않았고 `combat/`도 미연결이다.
+1. **점유자 은신·투명** — 오라클은 `PHIDDN`·`PINVIS`(`PDINVI` 보유자는 예외 통과)·`PDMINV` 플레이어를 방 표시에서 뺀다. 현재 도달 불가: `PHIDDN`·`PDMINV`는 영속 경로가 없어 항상 0이고(`character/flags.ts` 파티션 표), `PINVIS`는 `buffs`(SINVIS)에서 파생되나 그 버프를 거는 라이브 writer가 버프 시전(#229) 전까지 없다.
+2. **광원·실명** — 오라클은 어두운 방에서 광원이 없거나 관찰자가 `PBLIND`면 방 표시 전체를 숨긴다. 이 포트는 `RDARK`·`has_light`를 모델링하지 않았다. `PBLIND`는 `statusEffects`에서 파생되고 라이브(#189, 개안술 #228)이므로 실명 플레이어에게도 방 내용이 그대로 표시되는 차이가 지금 재현된다. 게이트 구현은 #129 담당이다.
 
-두 게이트 모두 관찰자 캐릭터를 변환 인자로 요구하므로, 여는 순간 `world:room`이 방 단위 fan-out 캐시가 아니라 수신자별 페이로드가 된다. `magic/`·`combat/` 연결 토픽 또는 광원 이식 토픽이 이 반환 계약을 함께 재검토해야 한다.
+두 게이트 모두 관찰자 캐릭터를 변환 인자로 요구하므로, 여는 순간 `world:room`이 방 단위 fan-out 캐시가 아니라 수신자별 페이로드가 된다. 버프 시전(#229)·실명 게이트(#129) 또는 광원 이식 토픽이 이 반환 계약을 함께 재검토해야 한다.
 
 ### 출구 자동 재잠금 (`checkExits.ts`)
 
@@ -169,7 +169,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 - **비밀·투명 출구 이름이 `moved-out` 방향으로 노출된다(as-shipped)** — `world:room`의 `exits`는 `XSECRT`·`XINVIS`·`XNOSEE` 출구를 숨기지만, `tryMove`는 `XSECRT`·`XINVIS` 출구도 통행시키고 그 출구로 나간 이동자의 `moved-out` 통지는 `direction`에 출구 이름(`ExitEdge.name`)을 그대로 싣는다. 원본 `command2.c` `move()`의 `"%M이 %s쪽으로 갔습니다."`도 같은 이름을 출력하므로 원본 동작을 유지했다. 숨은 출구 방향을 가리는 결정은 수신자별 가시성(#129)과 함께 다룬다.
 - **라이브 상태만 — write-back 없음** — 방 점유자·문 상태는 인메모리 라이브 상태다. 영속화(write-back)는 seam이며 재부팅 시 문 상태는 기본값(`ltime=0`·`interval=60`)으로 복귀한다.
 - **좌표 없음** — 서버가 기준으로 삼는 것은 그래프+방향 힌트뿐이다. automap 좌표 합성·렌더는 클라 파생(E11에서도 미구현 — 현재 방만 렌더한다).
-- **방 표시 가시성 필터가 관찰자 비의존** — 점유자 은신(`PHIDDN`/`PINVIS`/`PDMINV`)·광원/실명 게이트를 구현하지 않는다. 지금은 해당 상태를 세울 라이브 경로가 없어 누출이 없으나, `magic/`·`combat/` 연결 또는 광원 이식이 이 전제를 깬다(위 §방 표시 가시성 필터).
+- **방 표시 가시성 필터가 관찰자 비의존** — 점유자 은신(`PHIDDN`/`PINVIS`/`PDMINV`)·광원/실명 게이트를 구현하지 않는다. 은신·투명은 버프 시전(#229) 전까지 해당 상태를 세울 라이브 경로가 없지만, 실명(`PBLIND`)은 라이브(#189, 개안술 #228)라 실명 플레이어에게 방 내용이 표시되는 차이가 지금 재현된다(#129 담당). #229 연결 또는 광원 이식도 이 전제를 깬다(위 §방 표시 가시성 필터).
 - **flag 52 latent bug 미재현** — A4 §8이 경고한 `F_ISSET(ext, 52)` 경계 밖 접근(비트 52는 4바이트 출구 flags 범위 밖 → ltime 침범)은 어떤 게이트·flee 로직도 읽지 않는다.
 
 ## 관련 문서

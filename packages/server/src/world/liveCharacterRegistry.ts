@@ -5,9 +5,9 @@ import type { Character, ObjectInstance } from 'shared'
  *
  * 이 레지스트리는 combatRegistry와 **분리한다**(결정 D-A). 이 토픽은 장비·유효 스탯을 다루지
  * 않으므로 `PlayerCombatState`(유효 스탯 컨텍스트·장비 해석을 요구)를 파생할 수 없고,
- * combatRegistry는 현재 런타임 caller가 0건(dormant)이라 지금 통합해도 이득이 없다. 후속 전투
- * 연결 토픽이 `LiveCharacter.character`에서 `PlayerCombatState`를 필요 시점에 파생해
- * combatRegistry에 등록하면 되므로, 지금의 분리가 후속 재설계를 강제하지 않는다. 이 모듈은
+ * 전투상태는 `liveWorldWiring`이 진입 시 `LiveCharacter`에서 `PlayerCombatState`를 파생해
+ * combatRegistry에 따로 등록한다(ws/liveWorldWiring.ts). 두 레지스트리를 나눠 두어도 통합 재설계가
+ * 필요하지 않다. 이 모듈은
  * `combat/`에서 아무것도 import하지 않는다.
  */
 
@@ -17,8 +17,9 @@ import type { Character, ObjectInstance } from 'shared'
  * 방 위치의 단일 출처는 `character.currentRoom`이며, LiveCharacter에 별도 방 필드를 두지
  * 않는다(D-A1). 같은 원칙을 소유 계정에도 적용한다 — 소유 계정은 `character.accountId`(필수 FK,
  * character.ts:64)로 역참조하고 별도 `accountId` 필드를 복제하지 않는다(같은 값의 출처가 둘이 되어
- * 분기하는 것을 구조적으로 막는다). `character`는 라이브 가변 문서로, 이 토픽은 `currentRoom`만
- * in-place 갱신하고 HP/MP/spells/realm 등 나머지 필드는 로드되나 dormant다.
+ * 분기하는 것을 구조적으로 막는다). `character`는 라이브 가변 문서로, `currentRoom`은 in-place
+ * 갱신하고 나머지 필드(HP·MP·spells·realm·gold·statusEffects)는 각 핸들러가 새 문서로 `register`
+ * 교체한다.
  *
  * `inventory`는 소유 아이템 인스턴스의 라이브 사본이다. **필수 필드로 둔다** — optional이면
  * 로드를 빠뜨린 엔트리가 조용히 "빈 인벤"으로 관측되어, 소지품이 있는 캐릭터가 아무것도 못 찾는

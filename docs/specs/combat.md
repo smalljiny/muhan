@@ -3,8 +3,9 @@
 > 서버 전투 계층이다. 무한에서 4곳에 인라인으로 복제돼 있던 근접 전투를 단일 `resolveAttack` 파이프로
 > 통합했다(#82, E6a-1). 여기에 다음을 더했다(#83, E6a-2): 몬스터 특수공격 6종, 상태이상 DoT, 몬스터 사망
 > 후처리(exp, 성향, 전리품), 전투 AI의 타깃 선정과 도주, #91 라운드 순서의 충실한 재현.
-> **플레이어 오프너(`combat:attack`)는 #121이 라이브 세션에 연결했다.** 몬스터 틱 기반 라운드, 특수공격
-> 마커, DoT 조립은 여전히 #99가 담당한다.
+> **플레이어 오프너(`combat:attack`)는 #121이 라이브 세션에 연결했다.** 몬스터 틱 기반 라운드와 사망 seam은
+> #99가 프로덕션 월드 런타임에 연결했다(`ws/liveWorldWiring.ts`). 특수공격 마커의 status 부여(독·질병·실명),
+> 플레이어별 health-pulse(재생·DoT 단일 resolver)와 오프너 처치 기여자 통지는 #189가 연결했다.
 
 ## 개요
 
@@ -25,17 +26,17 @@
 
 - **콘텐츠(충실히 이식)**: 공식, 수치, 라운드 박자, 게이트 의미.
 - **구현 방식(재설계)**: 연결 리스트 순회, 인라인 복제, 초 단위 폴링, 데이터 표현(hex flags→명명 필드,
-  floor 골드→아이템 드롭).
+  floor 골드→아이템 드롭; 드롭은 사망 seam이 `room.items`에 넣고 금화는 `item:get`으로 줍는다).
 
 전투가 참조하는 파생 스탯(플레이어 thaco/AC)은 [stats-core](stats-core.md)가 순수 함수로 확정한 값을
 **소비만** 한다(재구현 금지). 몬스터 operand, 활성 집합, 틱은 [creature-spawn](creature-spawn.md)이 확정한
 런타임을 그대로 쓴다.
 
 **순수 로직·확장 지점(seam) 수준의 경계**: 이 계층은 규칙(확률 게이트, 공식, 순서, 데이터 계약)까지만
-구현한다. production boot에서 이 seam들을 조립하는 일은 전부 #99가 담당한다. 조립할 것은 health-pulse xor
-접합, 특수공격 status 실적용, exp/성향 실누적, 전리품의 방 floor push, flee/aggro dispatch다. 각 함수는
-무엇을 반환하는지로 자기 계약을 표현한다. 호출부가 없는 것은 결함이 아니라 설계다(`creatureDeath.ts`·`progression/death.ts`
-선례).
+구현한다. 몬스터 전투 tick과 사망 seam(`fireCreatureDeath`·`firePlayerDeath`)은 production boot에서 조립돼
+있다(아래 "프로덕션 연결"). health-pulse와 특수공격 status 부여도 #189가 연결했다. 아직 조립되지 않은 것은
+성향 실누적, 전리품의 방 floor push, flee dispatch다. 선공(aggro) dispatch는 #195가 연결했다. 각 함수는 무엇을 반환하는지로 자기 계약을 표현한다. 호출부가
+없는 것은 결함이 아니라 설계다(`creatureDeath.ts`·`progression/death.ts` 선례).
 
 위치는 `packages/server/src/combat/`이다. 라이브 인스턴스(`CreatureInstance`), RNG, stats-core를 소비하므로
 server에 두고, 순수 공식 하위 모듈로 나눠 테스트하기 쉽게 한다. flag 상수는
@@ -56,17 +57,27 @@ server에 두고, 순수 공식 하위 모듈로 나눠 테스트하기 쉽게 �
 | `enmity.ts` | 적대 등록(`registerEnemy`)과 병렬 데미지 원장(`createDamageLedger`/`accumulateDamage`). |
 | `resolveAttack.ts` | 단일 파이프 `resolveAttack(attacker, defender, ctx)`. 명중→피해→특수공격 훅→크리/불발→적용 순서, 다중공격 루프, 내구도를 처리한다. **fire-free**다(died만 반환하고 death seam 실행은 호출자가 담당). |
 | `specialAttack.ts` | 몬스터 특수공격 6종(브레스, 에너지드레인, 독, 질병, 실명, 장비용해)의 확률 게이트와 효과를 순수 함수로 이식한 `resolveSpecialAttack`. |
-| `statusEffects.ts` | 명명 상태이상(poison/disease/blind/silence/fear)을 부여·해제·읽는 순수 헬퍼. 명명 필드를 combat flag hex 뷰로 바꾸는 `projectStatusFlags`도 있다. silence와 fear는 읽기만 연결됐고 시전 경로는 연결되지 않았다. |
-| `dot.ts` | `resolvePlayerDot(char, room, ctx)`. 독/질병/위험방 DoT를 피해만 계산하는 resolver다. `dotApplied`를 반환해 재생과의 xor 계약을 확정한다. |
+| `statusEffects.ts` | 명명 상태이상(poison/disease/blind/silence/fear)을 부여·해제·읽는 순수 헬퍼. 명명 필드를 combat flag hex 뷰로 바꾸는 `projectStatusFlags`도 있다. silence와 fear는 읽기만 연결됐고 시전 경로는 연결되지 않았다. `isIll`(독 또는 질병 활성)을 export해 `healthPulse.ts`와 `dot.ts`가 같은 술어를 쓴다. |
+| `dot.ts` | `resolvePlayerDot(char, room, ctx)`. 독/질병/위험방 DoT를 계산하는 resolver다. ctx는 `rng`·`now`·`flags`를 받고 `{ character, died, attackCooldownSec }`를 반환한다. 분기 B·C의 피해·재생·쿨다운·사망 래치를 담당한다. |
+| `healthPulse.ts` | `resolveHealthPulse(char, room, ctx)`. 플레이어 `LT_HEALS` pulse의 **분기 디스패치 단일 출처**다. 분기 A는 `regenVitals`, B·C는 `resolvePlayerDot`에 위임하고 다음 `LT_HEALS.interval`(`intervalSec`)을 함께 반환한다. `isIll` 헬퍼(`statusEffects.ts`)로 질병·독 여부를 판정한다. |
 | `deathDistribution.ts` | `distributeCreatureDeath(dead, room, ledger, deps)`. 데미지 비례 exp 분배, 성향 보정, 전리품/골드 드롭을 순수하게 계산해 반환한다. |
 | `aggro.ts` | `selectAggroTarget`/`dexEvades`/`resolveAggro`. 선공 대상을 가중 랜덤으로 고르고 민첩 회피를 판정한다. |
 | `flee.ts` | `decideFlee`. PWIMPY/PFEARS 도주를 결정한다(순수, boolean 반환). |
-| `combatTick.ts` | `createCombatTick(deps)`. `onCombatTick` 핸들러 팩토리다(몬스터 근접, MMAGIC seam, 적 플레이어 반격, #91 라운드 순서). |
+| `combatTick.ts` | `createCombatTick(deps)`. `onCombatTick` 핸들러 팩토리다(몬스터 근접, MMAGIC seam, 적 플레이어 반격, #91 라운드 순서, 라운드 보고 seam `onRoundResolved`). `CombatRoundReport`·`IncomingAction` 타입도 여기서 정의한다. |
 | `initiateAttack.ts` | 플레이어 오프너 `initiateAttack`. 개시 게이트(pre/post 무적 분해), `resolveAttack` 1회, death ripple, 적대 등록을 묶는다. **#121이 `ws/handlers/attack.ts`에서 라이브로 호출한다.** |
-| `assemblePlayerCombatState.ts` | `LiveCharacter` → `PlayerCombatState` 조립기(순수, #121). 장비 페어링, `projectEquipStats` 변환, WIELD 무기 해석을 묶어 전투 입력을 만든다. `flags`는 합성하지 않고 주입받는다. 다음 조립으로 넘길 3필드를 만드는 `toCarry`도 함께 export한다. |
+| `assemblePlayerCombatState.ts` | `LiveCharacter` → `PlayerCombatState` 조립기(순수, #121). 장비 페어링, `projectEquipStats` 변환, WIELD 무기 해석을 묶어 전투 입력을 만든다. `flags`는 합성하지 않고 주입받는다. 다음 조립으로 넘길 4필드(hp·mp·`nextAttackAt`·`nextCastAt`)를 만드는 `toCarry`도 함께 export한다. |
 | `applyVitals.ts` | 전투상태의 hp·mp를 캐릭터 문서에 병합한다(순수, #121). 하한 0 클램프를 담당한다. `combatant.ts`의 피해 차감에는 클램프가 없어 음수가 될 수 있다. 그런데 `characterSchema`와 와이어 `character:stats`가 둘 다 `min(0)`이라 음수 값은 조용한 flush 실패로 이어진다. 되쓰기 지점이 둘(공격 핸들러, 세션 종료)이라 별도 모듈로 뺐다. |
-| `creatureLedgers.ts` | `createCreatureLedgers()`. `Map<instanceId, DamageLedger>` 라우터다(#121). 아래 "ledger per-creature 스코핑" 문제를 해결한다. |
-| `index.ts` | 공개 배럴. dice(+`defaultCombatRng`)/constants/playerState/combatRegistry/combatant/attackStats/pvp/enmity/resolveAttack/combatTick/initiateAttack에 #121이 더한 assemblePlayerCombatState·applyVitals·creatureLedgers를 내보낸다. specialAttack·statusEffects·dot·aggro·flee는 여전히 내부에서만 쓴다(#99 대기). |
+| `creatureLedgers.ts` | `createCreatureLedgers()`. `Map<instanceId, DamageLedger>` 라우터다(#121). 아래 "ledger per-creature 스코핑" 문제를 해결한다. `for`(없으면 생성)·`discard`(원장 폐기)·`forget`(공격자 항목 하나 제거, 원장을 만들지 않고 비면 라우터에서 삭제)·`has`(조회 전용)와, 적 항목·원장 항목을 짝으로 지우는 `forgetEnemy`를 제공한다. |
+| `clearCharacterEnmity.ts` | `clearCharacterEnmity(rooms, ledgers, characterId)`. 주어진 방들의 모든 몬스터에서 한 캐릭터의 적 항목·원장 항목을 짝으로 지운다(세션 종결 정리, 오라클 `clear_enm_crt`). |
+| `playerDeathSeam.ts` | `FirePlayerDeath` 타입. 죽인 주체(`killer`)를 받는 플레이어 사망 seam 4인자 시그니처의 단일 출처다. |
+| `ws/statusGrant.ts` | `createStatusGrant(deps)`. 라운드 통지기 0단계(되쓰기 앞)에서 근접 `specialAttack` 마커(poison·disease·blind)를 표적 라이브 문서 `statusEffects`에 무기한(`INDEFINITE_UNTIL`) 부여한다. 그 라운드에 사망한 표적은 제외한다(D13). |
+| `ws/refreshCombatState.ts` | statusEffects 변경 뒤 flags 재합성과 carry 보존 재조립을 하는 공용 헬퍼다(`statusGrant`·`healthPulseWiring`이 공유). |
+| `ws/healthPulseWiring.ts` | 플레이어별 `LT_HEALS` 스케줄 처리기. 아래 "health-pulse 라이브 연결"에서 설명한다. 1Hz 지연 바인딩 슬롯은 `world/healthPulseBinding.ts`다. |
+| `ws/revivalNotice.ts` | `sendRevivalNotice`. 라운드 통지기와 health-pulse가 공유하는 부활 이동 알림 전송이다(stats 전송은 호출자 책임). |
+| `ws/enmityLifecycleWiring.ts` | 원장·적 목록 수명의 조립 조각. `createCreatureRemovedHandler`(wander-out된 몬스터의 원장 폐기)와 `createReleaseEnmityCleanup`(세션 종결 시 전 방 적대 정리)이다. 둘 다 예외를 스스로 삼키고 로그 1건을 남긴다. |
+| `ws/isolate.ts` | `safeLogError`와 `isolateCall` — 외부 호출 하나를 격리해 실패를 로그 1건으로 삼키는 공용 헬퍼. 사망 seam의 단계 격리와 위 조립 조각이 쓴다. |
+| `ws/roomBroadcast.ts` | `createRoomBroadcast(deps)`가 만드는 `sendToRoom(room, event, exclude?)`. 호출 시점의 점유자 스냅샷을 순회해 `exclude`를 건너뛰고 수신자마다 격리해 보내며 절대 던지지 않는다. presence 방송기·라운드 통지기·공격 핸들러가 같은 인스턴스를 쓴다. |
+| `index.ts` | 공개 배럴. dice(+`defaultCombatRng`)/constants/playerState/combatRegistry/combatant/attackStats/pvp/enmity/resolveAttack/combatTick/initiateAttack에 #121이 더한 assemblePlayerCombatState·applyVitals·creatureLedgers를 내보낸다. `combatTick` 계열은 `createCombatTick`과 타입 `CombatTickDeps`·`CastSpellSeam`·`SpellCastResult`·`CombatRoundReport`·`IncomingAction`을 내보낸다. `rollHit`·`noDamageOutcome`은 `resolveAttack.ts`에서 export하지만 배럴에는 없다(`combatTick.ts`가 파일에서 직접 import). #195가 선공 seam 타입 `AggroReport`를 더했다. specialAttack·statusEffects·dot·aggro·flee 모듈 자체는 여전히 배럴 밖에서 쓴다(aggro는 `combatTick.ts`가 파일에서 직접 import). |
 
 이 토픽에서 두 모듈에 새 상수를 추가했다.
 
@@ -161,17 +172,18 @@ stale 공격이나 재진입 공격이 사망 뒤에 death seam을 다시 실행
 | 특수공격 | M-flag | 확률 게이트 | 효과 | 적용 여부 |
 |---|---|---|---|---|
 | 브레스(4타입) | MBRETH(+MBRWP1/2) | `rng(1,30)<5` | 침(`dice(q,3,0)`), 악취+독(`dice(q,2,1)`), 냉기(`dice(q,4/2,0)`, PRCOLD면 반감), 화염(`dice(q,4/2,0)`, PRFIRE면 반감). `q=trunc((level+3)/4)` | **적용**. breath-replace(`??` lazy)로 normal melee를 대체하고, MBEFUD면 breath에도 `/3` |
-| 에너지드레인 | MENEDR | `rng(1,100)<10`(브레스가 발동하지 않았을 때만, XOR) | `dice(q,5,q*5)`로 흡수량을 내고 defender.experience로 상한을 둠 | 흡수량 계산만 함. 실제 exp 차감은 substrate gap(#99, `PlayerCombatState`에 experience 필드 없음) |
-| 중독 | MPOISS | `rng(1,100)<=15` | poison 마커 | 마커만. 실제 status 부여는 #99 |
-| 질병 | MDISEA | `rng(1,100)<=10` | disease 마커 | 마커만 |
-| 실명 | MBLNDR | `rng(1,100)<=10` | blind 마커 | 마커만 |
-| 장비용해 | MDISIT | `rng(1,100)<=15` | dissolveItemRolled 마커 | 굴림만, 효과 미적용(Non-goal, #86 substrate 없음) |
+| 에너지드레인 | MENEDR | `rng(1,100)<10`(브레스가 발동하지 않았을 때만, XOR) | `dice(q,5,q*5)`로 흡수량을 내고 defender.experience로 상한을 둠 | 흡수량 계산만 함. 실제 exp 차감은 substrate gap(`PlayerCombatState`에 experience 필드 없음. 후속) |
+| 중독 | MPOISS | `rng(1,100)<=15` | poison 마커 | 마커 후 `ws/statusGrant.ts`가 무기한 부여 |
+| 질병 | MDISEA | `rng(1,100)<=10` | disease 마커 | 마커 후 `ws/statusGrant.ts`가 무기한 부여 |
+| 실명 | MBLNDR | `rng(1,100)<=10` | blind 마커 | 마커 후 `ws/statusGrant.ts`가 무기한 부여 |
+| 장비용해 | MDISIT | `rng(1,100)<=15` | dissolveItemRolled 마커 | 굴림만, 효과 미적용(Non-goal, #86 substrate 없음. 담당 #205) |
 
 브레스만 바로 피해에 반영된다. 나머지 5종은 `SpecialAttackResult` 마커로 `AttackOutcome.specialAttack`에
-드러날 뿐 defender를 바꾸지 않는다. `resolveSpecialAttack`은 순수 함수라 throwaway
+드러날 뿐 `resolveAttack`이 defender를 바꾸지 않는다. `resolveSpecialAttack`은 순수 함수라 throwaway
 `{flags, experience: MAX_SAFE_INTEGER}` defender shape로 굴린다. 이렇게 하면 실제 exp 기준 상한이 사실상
-걸리지 않는다. 상태 부여, exp 차감, 장비용해 적용은 전부 #99가 이 마커를 읽어 수행한다. 플레이어 attacker
-경로는 특수공격을 호출하지 않는다(몬스터 한정).
+걸리지 않는다. 마커 중 poison·disease·blind는 #189가 만든 상태 부여기(`ws/statusGrant.ts`)가 라운드 통지기
+0단계에서 읽어 표적의 `statusEffects`에 부여한다(아래 "상태이상 데이터 모델·변환"). exp 차감과 장비용해 적용은
+여전히 연결되지 않았다. 플레이어 attacker 경로는 특수공격을 호출하지 않는다(몬스터 한정).
 
 ### 상태이상 데이터 모델·변환
 
@@ -192,43 +204,95 @@ stale 공격이나 재진입 공격이 사망 뒤에 death seam을 다시 실행
 
 `projectStatusFlags(character, now)`는 활성 명명 필드를 combat flag hex 뷰(PPOISN/PDISEA/PBLIND)로
 바꾼다. 덕분에 combat이 이미 쓰던 `F_ISSET(flags, PBLIND)` 관용을 깨지 않고 유지한다. Character에는 combat
-flags 필드가 없으므로 병합하지 않고, ZERO_FLAGS에서 활성 비트만 세팅한 새 hex를 반환한다. 이 변환 함수를
-실제로 쓰는 일(라이브 `PlayerCombatState.flags`와 접합)은 #99로 미룬다.
+flags 필드가 없으므로 병합하지 않고, ZERO_FLAGS에서 활성 비트만 세팅한 새 hex를 반환한다. 이 변환 함수는
+`character/flags.ts`의 `composeCharacterFlags`가 호출한다. 몬스터 특수공격 마커가 `statusEffects`에
+상태를 부여하는 경로는 `ws/statusGrant.ts`다(#189).
+
+**상태 부여(`ws/statusGrant.ts`)**: 라운드 통지기 0단계(되쓰기 앞)에서 라운드 보고서 하나를 받는다. 근접
+`specialAttack` 마커의 poison·disease·blind를 표적 라이브 문서에 **무기한**(`INDEFINITE_UNTIL`, 오라클 `F_SET`은
+지속시간이 없고 해독·사망으로만 풀린다)으로 부여한다. `interval`은 0이다(DoT 주기는 health-pulse가 계산한다).
+그 라운드에 사망한 표적은 제외한다(D13 — 사망 seam이 부활·해제를 끝냈으므로 부여하면 부활한 플레이어가 다시
+중독된다). 이미 무기한으로 걸린 마커는 재부여하지 않고, 새로 건 마커가 없으면 아래 재조립·등록·마킹을 생략한다. 부여한 문서로 `refreshCombatState`가 전투상태를 재조립하고(flags 재합성 + carry 보존), 재조립 상태의
+hp·mp를 얹은 문서 하나를 라이브 레지스트리 등록과 영속 마킹에 함께 쓴다(등록·마킹 문서 일치). 실명이 부여된
+라운드의 표적 반격 쿨다운은 부여 전 flags로 계산된다(스펙상 "다음 라운드부터" 적용). `applyPlayerDeath`는
+poison·disease를 해제하고 blind는 유지한다(D4, [progression.md](progression.md)). 사망 seam은 부활 전투상태의
+flags도 재합성한다(D15).
+
+**실명 해제 경로(#228 D15)**: 부여된 실명(`blind`)은 무기한이라 타이머로 풀리지 않는다. 풀 수 있는 것은 개안술(SRMBLD)뿐이다. 실명 본인은 시전 게이트 ①(PBLIND)에서 모든 시전이 막혀 스스로 풀 수 없고, **같은 방의 다른 플레이어가 건 개안술로만 해제된다**(오라클 `cast()` magic1.c:37-42와 같다). 대상 반영은 `clearBlind`로 `statusEffects.blind`를 지운 뒤 `refreshCombatState`로 flags를 재합성해 PBLIND 비트를 끈다. 해독(SCUREP)·치료(SRMDIS)도 같은 방식으로 `clearPoison`·`clearDisease`를 쓴다. 시전 경로는 [magic.md](magic.md) §지원 주문 경로다.
 
 ### 플레이어 DoT
 
-`resolvePlayerDot(character, room, ctx)`는 독, 질병, 위험방 DoT의 피해만 계산해
-`{ character, died, dotApplied }`를 반환한다(입력 불변, `applyPlayerDeath` 선례).
+`resolvePlayerDot(character, room, ctx)`는 독, 질병, 위험방 DoT를 계산해
+`{ character, died, attackCooldownSec }`를 반환한다(입력 불변, `applyPlayerDeath` 선례). ctx는 `rng`·`now`·
+`flags`를 받는다. 재생과의 분기 선택은 `resolveHealthPulse`가 단독으로 하고(아래 "health-pulse"), 이 함수는 분기
+B·C를 맡는다.
 
 - **독**(활성 상태이상 또는 harm-room RPPOIS): `hpCurrent -= max(1, rng(1, trunc(hpmax/5)) - bonus[체력])`.
-  오라클의 harm-room 변형(`mrand(1,4)`)은 이 공식 하나로 **합쳤다**(의도적 divergence).
-- **질병**(활성 상태이상): `hpCurrent -= max(1, rng(1,6) - bonus[체력])`. 공격 쿨다운 증가는
-  `PlayerCombatState.nextAttackAt`(combat-state)이 담당해 Character 반환 범위 밖이므로 미룬다.
+  오라클의 harm-room 변형(`mrand(1,4)`)은 이 공식 하나로 **합쳤다**(의도적 divergence, D6).
+  RPPOIS 방에서는 무기한 독을 부여하고(`RPPOIS` 부여는 기존 poison `interval`을 0으로 덮어쓴다 — 소비처 없음),
+  이미 무기한 독이면 재부여를 생략해 `statusEffects` 참조를 보존한다.
+- **질병**(활성 상태이상): `hpCurrent -= max(1, rng(1,6) - bonus[체력])`. 공격 쿨다운 증가는 결과의
+  `attackCooldownSec`으로 반환하고, 호출부(`healthPulseWiring`)가 `nextAttackAt = now + attackCooldownSec`으로
+  덮어쓴다(D14).
 - **위험방**(`room.flags`, `hasFlag`): RPHARM이 진입 게이트다. 그 안에서 RPMPDR은 mp를 `-= min(mp,3)`만큼 깎는다.
   realm(REARTH/RWINDR/RFIRER/RWATER)이거나 저항 없는 순수 RPHARM이면 `hp -= 8 - min(con,2)` 무형 피해를 준다.
-  저항 게이트(PRFIRE/PBRWAT/PSSHLD/PRCOLD)는 `PlayerCombatState` substrate가 없어 걸지 않았다. 그래서
-  realm 피해는 항상 저항 없이 발동한다(#99로 미룸). RPBEFU 쿨다운은 combat-state 담당이라 이식하지 않았다.
-- **사망 판정**: 클램프 전 raw 값이 `hp<1`이면 `died=true`다. 반환하는 `character.hpCurrent`는 스키마
-  `min(0)`에 맞추려고 0으로 클램프한다. 사망 seam 실행은 연결되지 않았다(#99).
-- **재생 xor 계약**: `dotApplied`는 이번 틱에 hp/mp 차감이 일어났는지 알린다. DoT와 progression 재생은
-  **같은 LT_HEALS 슬롯을 공유하며 서로 배타적**이다. 이 xor 의미론을 반환값으로 확정한다.
-  `dotApplied===true`인 틱에는 재생을 건너뛰어야 한다. 실제 펄스 조립(DoT resolver와 재생 provider를 누가
-  xor로 접합하는가)은 #99(또는 progression 슬롯 개정)가 담당한다.
+  **저항 게이트 4종**(PRFIRE/PBRWAT/PSSHLD/PRCOLD)을 `ctx.flags`(`composeCharacterFlags`)로 건다. RPBEFU는
+  공격 쿨다운(`attackCooldownSec`)으로 반영하며, 이 대입은 사망 전에 일어나므로 사망해도 유지된다. 분기 C는 말단에서
+  재생을 수행한다.
+- **사망 판정**: 피해 **직후 체크포인트**(오라클 `die` 지점)에서 hp<1이면 `died=true`로 래치한다. 클램프 전
+  최종 hp로 판정하지 않는다. 사망이 래치되면 같은 pulse의 질병 피해, 질병 쿨다운, 위험방 말단(RPMPDR·realm·재생)은
+  평가하지 않는다(오라클 `die()`가 PDISEA를 지우고 1008로 이동한다). 반환하는 `character.hpCurrent`는 스키마
+  `min(0)`에 맞추려고 0으로 클램프한다. 사망 seam 실행은 호출부(`healthPulseWiring`)가 담당한다.
+- **재생 xor**: DoT와 재생은 **같은 `LT_HEALS` 슬롯을 공유하며 서로 배타적**이다. 별도 적용 신호 없이
+  `resolveHealthPulse`가 분기(A/B/C)를 한 번에 정해 한 pulse에는 한 분기만 실행한다.
+
+### health-pulse — 재생·DoT 단일 resolver
+
+`resolveHealthPulse(character, room, ctx)`(`combat/healthPulse.ts`)는 오라클 `LT_HEALS` dangling-else 체인(player.c:578~736)의
+분기 디스패치 단일 출처다. 결과는 `resolvePlayerDot` 결과에 다음 `LT_HEALS.interval`(`intervalSec`)을 더한 것이다.
+
+| 분기 | 조건 | 처리 | 다음 interval |
+|------|------|------|---------------|
+| A | `!RPHARM && !isIll` | `regenVitals`(`progression/regen.ts`) | 5초, `RHEALR` 방이면 `trunc(5/3)=1` |
+| B | `!RPHARM && isIll` | `resolvePlayerDot`(독·질병) | `30 - 3*bonus[체력]` |
+| C | `RPHARM` | `resolvePlayerDot`(위험방, 말단 재생) | `5 - 3*bonus[신앙]` |
+
+interval은 음수로 클램프하지 않는다. 도래 판정이 `now > lastAt + interval`이라 0 이하도 다음 틱에 실행된다.
+`isIll`(`statusEffects.ts`)을 resolver와 DoT가 공유하고, `RHEALR` 상수는 `world/roomFlags.ts`에 있다.
+
+#### health-pulse 라이브 연결
+
+- **1Hz 슬롯**: `world/healthPulseBinding.ts`가 지연 바인딩 슬롯을 만들고, `ws/liveWorldWiring.ts`의
+  `assembleAndBindHealthPulse`가 처리기를 조립해 `bind`하며 `index.ts` boot가 슬롯을 월드 clock에 등록한다.
+- **플레이어별 스케줄**: `ws/healthPulseWiring.ts`가 `Map<characterId, {lastAt, interval}>`을 소유한다(영속하지
+  않음). 처음 보는 플레이어는 `INITIAL_HEAL_INTERVAL_SEC=5`로 시작하고, `now > lastAt + interval`일 때만 처리한다.
+  도래하면 처리 전에 `lastAt = now`로 당겨 두어, 건너뜀·예외 시 다음 시도가 한 주기 뒤가 되게 한다(백오프).
+- **반영**: statusEffects(RPPOIS 부여)만 라이브 문서에 반영하고 `refreshCombatState`로 재조립한다. 전투상태 hp·mp를
+  결과값으로 갱신하고 쿨다운이 있으면 `nextAttackAt`을 덮어쓴다(D14).
+- **사망**: `firePlayerDeath` → 부활 이동 알림(`sendRevivalNotice`) → 부활 문서 `character:stats` 순서이고(스펙 §3.3),
+  각 단계를 격리한다. 라운드 통지기는 반대로 stats → revival 순서다. 영속 마킹은 경로당 최대 1회(생존 경로는 pulse가,
+  사망 경로는 사망 seam이)다. 생존 경로는 pulse 전 라이브 문서 대비 hp·mp·statusEffects 중 하나라도 바뀌었을
+  때만 등록·마킹한다(풀피 분기 A 같은 무변경 pulse는 쓰기 없음). `character:stats`는 hp·mp가 바뀐 경우에만 보낸다.
+- **예외**: 플레이어 단위로 격리해 `{err, characterId}`를 남기고 다음 플레이어로 넘어간다.
+
+health-pulse는 5초 주기 반복 writer라 write-behind의 field-ownership 위험 창이 상시화된다. 이는 Non-goal이며 기존
+서술([progression.md](progression.md), [save-policy.md](save-policy.md))을 유지한다.
 
 ### 몬스터 사망 exp 분배·전리품 드롭
 
 `distributeCreatureDeath(dead, room, ledger, deps)`는 순수 함수로 `{ awards, drops }`를 계산해
 **반환만** 한다(dead, room, ledger를 바꾸지 않음). `ledger`는 명시적 파라미터로 받으며 `fireCreatureDeath`
-시그니처는 바꾸지 않았다. 라이브 조립(사망 seam에서 이 함수를 누가 호출하는가)은 #99가 담당한다.
+시그니처는 바꾸지 않았다. 라이브 조립에서는 `ws/assembleDeathSeams.ts`의 `fireCreatureDeath`가 몬스터별
+원장으로 이 함수를 호출한다.
 
 - **기여자 집합**: `dead.enemies`에 속하고 `ledger.get(id) > 0`인 플레이어다(순서는 `enemies` 배열
   순서). 이 필터로 오라클의 적 리스트 멤버십 게이트를 분배 시점에 재현한다(§오라클과 다른 구현 참조).
 - **exp**: `expdiv = trunc(exp * dmg / max(hpmax,1))`. 그룹킬(기여자 2명 이상)이면
   `expdiv + trunc(exp/10)`이고, `min(., exp)`로 상한을 둔다.
-- **성향**: 기여자마다 `alignmentDelta = -trunc(alignment/5)`를 준다(delta만 반환하고, 누적과 ±1000 클램프는 #99).
+- **성향**: 기여자마다 `alignmentDelta = -trunc(alignment/5)`를 준다(delta만 반환한다. 라이브 사망 seam은 적용하지 않고, 누적과 ±1000 클램프는 #123을 기다린다).
 - **전리품**: MTRADE 몬스터는 인벤토리를 떨어뜨리지 않는다(creature.c:311). 그 외에는 `dead.inventory`를 그대로
   drops에 넣는다. **골드는 MTRADE와 관계없이 항상 떨어진다**(creature.c:325, 루프 밖이고 게이트 없음).
-  골드는 `ItemInstance(instanceId=\`${dead.instanceId}:gold\`, name=\`${gold}냥\`, value=gold)`로 만든다.
+  골드는 `ItemInstance(instanceId=\`${dead.instanceId}:gold\`, name=\`${gold}냥\`, value=gold, type=10, keys·flags는 템플릿 0 미러)`로 만든다.
   `RoomNode.items`의 실제 원소 타입이 `ObjectInstance`가 아니라 `ItemInstance`이므로, 이 표현을 쓰면 room
   필드를 새로 만들지 않아도 되고 roomState 스키마도 넓히지 않는다.
 - **exp/alignment 소스**: `CreatureInstance.experience`/`alignment` 선택 필드(`?? 0` 폴백). 인스턴스 생성
@@ -252,8 +316,8 @@ flags 필드가 없으므로 병합하지 않고, ZERO_FLAGS에서 활성 비트
 `decideFlee(player, rng)`는 PWIMPY(`hpCurrent <= wimpyValue`, 굴림 없음)를 먼저 보고, 아니면
 PFEARS(`ff` 공식 굴림)를 보는 else-if 체인으로 도주 여부를 boolean으로 정한다(PFEARS 공식 정정은 §오라클과 다른 구현 참조).
 
-두 모듈 모두 결정 로직까지만 제공한다. 실제 aggro 등록(`registerEnemy`)과 flee 이동 dispatch는 #99로
-미룬다. MDINVI 은신 플레이어 탐지는 substrate가 없고, 몬스터 자체 도주(MFLEER)는 오라클에서 dead code라서
+두 모듈 모두 결정 로직까지만 제공한다. 선공은 #195가 `combatTick`의 선공 분기로 연결했다(아래 1단계).
+flee 이동 dispatch는 연결되지 않았다(#198). MDINVI 은신 플레이어 탐지는 substrate가 없고, 몬스터 자체 도주(MFLEER)는 오라클에서 dead code라서
 둘 다 이식하지 않았다.
 
 ### 몬스터 기반 틱(`onCombatTick`) — #91 라운드순서
@@ -261,30 +325,156 @@ PFEARS(`ff` 공식 굴림)를 보는 else-if 체인으로 도주 여부를 boole
 `createCombatTick(deps)`는 deps를 클로저로 묶어 creature-spawn의 `onCombatTick` 핸들러를 만든다.
 `resolveAttack`이 fire-free가 되면서(위 절) 오라클의 근접 라운드 순서를 충실히 재현할 수 있게 됐다.
 
-1. 적이 없으면(`enemies.length===0`) 바로 끝낸다(선공 타깃 선정 dispatch는 #99).
-2. **stale-dead 가드**: 몬스터가 이미 HP<1이면 바로 끝낸다. 사망 제거가 커넥션 계층으로 미뤄져 있어 다시
+deps는 다음과 같다. `rng`·`registry`·`now`·`fireCreatureDeath`·`firePlayerDeath`는 필수이고 `castSpell`·
+`onRoundResolved`·`onAggro`는 선택이다. 데미지 원장은 단일 `ledger`가 아니라 몬스터별 라우터 `ledgers`(`Pick<CreatureLedgers,
+'for'>`)로 받는다. 라운드마다 `ledgers.for(creature.instanceId)`로 이번 몬스터의 원장을 얻고, 조기 반환
+경로(몬스터 사망·present 적 없음 — 선공 분기 포함)에서는 `for()`를 부르지 않는다. 공격 핸들러와 같은 라우터 인스턴스를
+주입해야 반격 피해가 오프너 처치 보상에 합산된다.
+
+1. **stale-dead 가드**: 몬스터가 이미 HP<1이면 바로 끝낸다. 사망 제거가 커넥션 계층으로 미뤄져 있어 다시
    디스패치될 수 있기 때문이다. 이 가드가 death seam 재실행을 막는다.
-3. **present 적 해석**: `enemies` 순서를 지키면서, 방 `occupants`에 있고 레지스트리에 등록된 플레이어만
+2. **present 적 해석**: `enemies` 순서를 지키면서, 방 `occupants`에 있고 레지스트리에 등록된 플레이어만
    모은다. "첫 적"은 `enemies[0]`이 아니라 첫 present 플레이어다. 틱을 시작할 때의 생존 여부를
    `aliveAtStart`로 스냅샷한다. 이것은 counter 자격의 범위를 정한다. 이번 라운드 근접에 죽는 target은
    시작 시점에 살아 있었으므로 자격을 유지하고, stale-dead만 빠진다.
+3. **선공 분기(#195)**: present 적이 없으면(적 목록이 비었거나 모두 방에 없음) 선공을 시도하고 끝낸다.
+   후보는 방 `occupants` 순서대로 레지스트리에 있는 플레이어를 `AggroPlayer`(`id`=characterId, level·piety·
+   alignment·dexterity·flags)로 옮긴 것이고 HP로 거르지 않는다. `resolveAggro`가 표적을 고르면
+   `registerEnemy`로 적대를 걸고 `deps.onAggro({ creature, room, targetId })`를 1회 부른다. 회피·후보 없음·
+   비공격형이면 아무것도 하지 않는다(비공격형은 굴림도 없다). 어느 경우든 같은 tick에는 근접·시전·반격이 없고
+   `ledgers.for`도 부르지 않는다. 실제 공격은 다음 행동 도래 tick의 라운드에서 일어난다(오라클 `update.c:587-617`).
 4. **MMAGIC 분기**: `MMAGIC && !MCHARM`이고 `rng(1,100) <= 20`(`MONSTER_SPELL_CAST_CHANCE`)을 통과하면
-   `castSpell` seam을 호출한다. 결과가 `'cast'`면 그 라운드의 근접만 건너뛴다(반격은 유지).
-5. **몬스터 근접(target melee)**: `doMelee`면 `resolveAttack(creature, target, ctx)`을 부른다. fire-free이므로
-   target이 HP<1로 떨어져도 바로 실행하지 않고 `meleeOutcome.died`로 보류해 둔다.
+   `castSpell` seam을 호출한다. 결과가 `'cast'`면 그 라운드의 근접만 건너뛴다(반격은 유지). 시전 피해는
+   `castSpell` 전후 표적 전투상태 객체의 `hpCurrent` 차이다(`IncomingAction`의 `cast.damage`).
+   **시전 치사(D7)**: `castSpell` 안에서 표적의 사망 seam이 실행되면(offensiveSpell 치사 경로) 근접·반격 없이
+   라운드를 끝낸다. 다른 적의 반격도 없다(오라클: `crt_spell` 뒤 표적 재조회 실패 → `end_enm_crt` 후 `continue`).
+5. **몬스터 근접(target melee)**: 시전하지 않았으면 표적을 근접한다. fire-free이므로 target이 HP<1로
+   떨어져도 바로 실행하지 않고 사망 대기(`pendingTargetDeath`)로 보류해 둔다. 일반 표적은
+   `resolveAttack(creature, target, ctx)`의 `died`가 사망 대기다.
+   **사망 취소 상태 표적(D8)**: 반격으로 몬스터가 죽어 사망이 취소된 표적은 HP<1인 채 생존한다. 라운드 시작
+   `hpCurrent<1`인 표적에게는 `resolveAttack` 대신 `rollHit` 굴림 1개만 소비하고, 피해 차감·원장 누적 없이
+   `noDamageOutcome(hit)`(피해 0)을 근접 결과로 쓴다. `resolveAttack`의 `DEAD_DEFENDER_NOOP` 가드는 그대로다.
+   명중이 곧 사망 대기다(오라클 사망 판정이 명중 분기 안에 있다). 이 표적은 `aliveAtStart`가 false라 반격하지
+   않는다. MMAGIC `'cast'`면 근접이 없어 그 라운드엔 사망하지 않는다.
 6. **counter 역순**: `[...presentEnemies.slice(1), target]` 순서다. 나머지 적(OTHER enemies)이 먼저, TARGET이 마지막이다.
    `attack_crt`에는 attacker-HP 가드가 없으므로 근접에 죽어가는 target도 마지막에 반격한다.
    `aliveAtStart`가 false인(stale-dead) 플레이어는 반격 자격이 없다. 몬스터가 어떤 counter에 죽으면
    그 자리에서 `fireDeath`를 1회 실행하고 `monsterDied=true`로 break한다. 오라클의 `goto crt_died; if(rtn)
    continue`가 target 사망 체크를 건너뛰는 것과 같아서, **막타를 치면 target이 산다**(보류된 death를
-   취소).
-7. **라운드 끝 target 사망 판정**: `!monsterDied && meleeOutcome?.died===true`일 때만 `fireDeath`를
-   1회 실행한다.
+   취소). 반격으로 몬스터를 처치하면 사망 취소 상태 표적(D8)의 대기 중인 사망도 다시 취소된다.
+7. **라운드 끝 target 사망 판정**: `!monsterDied && pendingTargetDeath`일 때만 `fireDeath`를
+   1회 실행한다(D8 명중 포함).
+8. **라운드 보고**: `deps.onRoundResolved`가 있으면 모든 상태 변경(라운드 끝 사망 실행 포함) 뒤에
+   `CombatRoundReport`를 1회 넘긴다. 몬스터가 표적에게 시전이나 근접으로 행동한 라운드마다 정확히 1회이며,
+   시전 치사(D7)도 보고한다. 행동 전에 끝나는 경로(적 없음·몬스터 사망·present 적 없음)는 보고하지 않는다.
+   콜백 주입 여부는 라운드 진행에 영향을 주지 않는다.
+
+`CombatRoundReport`는 `creature`·`room`·`targetId`·`incoming`·`counters`·`monsterDied`·`playerDeaths`·
+`statsBefore`를 담는다. `incoming`은 `IncomingAction`으로 `{ kind: 'melee', outcome: AttackOutcome }` 또는
+`{ kind: 'cast', damage }`다. `counters`는 실제로 굴린 반격만 굴린 순서대로 담고(쿨다운 미도래·stale-dead는
+빠진다), `playerDeaths`는 사망 seam이 실행된 플레이어의 characterId를 실행 순서대로 담으며, `statsBefore`는
+라운드 시작 시 present 적 전원의 hp·mp 스냅샷이다. 콜백은 **throw하지 않는 것이 계약**이다(전송 실패는 콜백
+안에서 격리한다). `createCombatTick`은 try/catch를 하지 않고, 프로덕션 조립의 래퍼가 몬스터 단위로 잡는다.
+콜백은 모든 상태 변경 뒤에 불리므로 그 시점의 예외는 통지 누락으로만 나타난다.
 
 death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 몬스터는 counter kill 시점에, target은 취소되지
 않았을 때만 end-of-round 시점에 실행된다. `onCombatTick`은 몬스터 케이던스(`nextActionAt`)를 절대 읽거나
 쓰지 않는다. 재스케줄은 `creatureTick` 슬롯이 담당하고, 플레이어 반격 쿨다운은 `nextAttackAt` 필드로만
-관리한다. 실제로 연결할 때는 `creatureTick`과 같은 monotonic tick 소스(`deps.now`)를 읽어야 한다.
+관리한다. `deps.now`는 `creatureTick`과 같은 monotonic tick 소스를 읽어야 한다.
+
+### 프로덕션 연결 — `ws/liveWorldWiring.ts`
+
+`createLiveWorldWiring`이 `combatTick`을 1회 조립한다. 공격 핸들러와 **같은 인스턴스**를 공유하는 대상은
+전투 레지스트리(`combatRegistry`), 몬스터별 원장 라우터(`ledgers`), 사망 seam(`deathSeams`), 굴림 seam
+(`defaultCombatRng`), 시계(`bundle.now`)다. 원장이 갈리면 반격 피해가 오프너 처치 보상에서 빠지고, 레지스트리가
+갈리면 반격으로 깎인 hp가 공격 핸들러와 세션 종료에 보이지 않는다. 시전 seam은 `crtSpell`이고, 라운드 보고는
+라운드 통지기(`ws/combatRoundNotifier.ts`)가 받아 수신자별로 `combat:round`·`character:stats` 등을 보낸다
+(수신자 투영은 `ws/combatRoundProjection.ts`, 와이어 계약은 [transport-protocol.md](transport-protocol.md)).
+통지기·공격 핸들러·presence 방송기는 `createLiveWorldWiring`이 한 번 만든 **같은 `sendToRoom` 인스턴스**를 쓴다.
+선공 seam `onAggro`에는 선공 통지기(`ws/aggroNotifier.ts`의 `createAggroNotifier`)를 꽂는다. 통지기는 라운드
+통지기와 같은 `sendToRoom`·`resolveCharacterName`을 받아 방 점유자 전원(표적 포함)에게 `combat:aggro`를 보낸다.
+몬스터나 표적 이름을 해석하지 못하면 통지만 생략하고 적대 등록은 유지된다. 예외는 삼키고 로그만 남긴다.
+
+- **방 전파(#186)**: 라운드 통지기의 방 뷰 단계(4단계)는 몬스터가 죽은 라운드에 `sendToRoom(report.room, view)`로
+  그 방 점유자 전원에게 `world:room`을 보낸다. 라운드 수신자(`combat:round`·`character:stats`)는 그대로 표적·반격자
+  기준이다. 공격 핸들러는 기여자 `character:stats` 통지 뒤, 공격자 되쓰기 재조회 앞에서 공격자를 `exclude`한
+  `sendToRoom`으로 두 단계를 보낸다. 2a는 `combat:observed`다. 게이트(쿨다운·사람 지목·미해석·MUNKIL)를
+  통과한 공격마다 보내며 빗맞음도 포함한다(D4). 공격자 이름을 해석하지 못하면(`undefined`·빈 문자열) 생략한다.
+  2b는 몬스터가 죽었을 때만이며 `world:room`(죽은 몬스터가 빠진 방 뷰)이다. 2a·2b는 각각 `isolateCall`로 격리해
+  하나가 던져도 다른 하나와 공격자 응답은 영향받지 않는다(핸들러 deps의 `logger`로 로그 1건). 공격자 본인은
+  핸들러 반환(`combat:attacked`·`character:stats`·사망 시 `world:room`)이 맡는다. 이 전파에 tick 관찰자 문장,
+  수신자별 가시성 필터(#129), 무기 파손 문장은 없다.
+
+- **공격 명령 대상 해석**: 핸들러는 `toRoomTargetSelector`(`ws/targetSelector.ts`)로 와이어 지목 필드를
+  `RoomTargetSelector`(이름 `name` 또는 id `instance`)로 접는다. 쿨다운 게이트가 먼저이고, 대상 해석은 그
+  다음이며 이 단계만 지목 방식에 따라 갈린다. 앞의 게이트와 뒤의 판정(무적·PvP·오프너)은 두 경로가 같다.
+  - `name`: 몬스터를 **먼저** 찾고(접두·서수), 못 찾으면 플레이어를 찾는다. 사람이면 "사람 지목" 거부,
+    둘 다 없으면 미해석 거부다.
+  - `instance`(`instanceId`): `resolveRoomCreatureById`(완전 일치)만 부른다. 몬스터 지목이므로 플레이어
+    해석으로 넘어가지 않는다 — 미해석이면(방에 없음·가시성 게이트에 걸림·점유자 id) "그런 것이 여기에
+    없습니다"로 거부하고 사람 지목 거부가 되지 않는다. 가시성 게이트는 이름 경로와 같은 함수다
+    ([`name-matching.md`](name-matching.md) §id 지목).
+  - 스키마가 막는 조합이 핸들러에 오면(`toRoomTargetSelector`가 `undefined`) 라우터와 같은 문구
+    (`BAD_PAYLOAD_MESSAGE`)의 `bad_payload`로 끊는다. `target` 없이 `ordinal`만 실린 입력은 스키마가 거부한다.
+
+- **지연 바인딩 슬롯**: 조립한 핸들러는 `world/combatTickBinding.ts`의 슬롯에 `bindCombatTick`으로 1회
+  꽂혀 world runtime의 `onCombatTick`에 연결된다. boot가 슬롯을 1회 만들어 `onCombatTick`은 worldRuntime에,
+  `bind`는 wiring 묶음에 싣는다. 슬롯은 두 번째 `bind`에 throw한다. `bindCombatTick`이 없으면(단위 테스트·부분
+  조립) 핸들러를 만들지만 어디에도 꽂지 않아 몬스터가 반격하지 않는다.
+- **몬스터 단위 예외 격리**: 핸들러 래퍼가 tick 호출을 try/catch로 감싸 `{ err, creatureInstanceId, roomId }`를
+  로그로 남기고 삼킨다. `creatureTick`이 `onCombatTick`을 try/catch 없이 부르므로, 격리가 없으면 한 몬스터의
+  예외가 그 tick의 나머지 방·몬스터를 건너뛰게 한다. 사망 seam은 스스로 단계 격리를 하므로(아래 "사망 seam
+  원자성") 사망 처리 도중의 외부 호출 실패는 이 래퍼까지 올라오지 않는다. 올라오는 것은 준비 단계 예외뿐이다.
+- **tick 범위 경험치 수집기**: 래퍼가 호출 시작에 수집기 `begin()`, `finally`에서 `end()`를 부른다. 수집기가 켜진
+  동안 사망 seam의 경험치 수령자 관찰자(`onCreatureDeathAwards`)가 기록하고, 통지기가 라운드 수신자 밖의
+  기여자에게도 `character:stats`를 보낸다. 이 tick 인스턴스는 오프너 처치 시점에는 꺼져 있다.
+- **오프너 전용 수집기(OQ3 결정, G5)**: 오프너 처치의 기여자 통지를 위해 `createTickAwardCollector()`
+  인스턴스를 **하나 더**(`openerAwardCollector`) 만든다. 사망 seam 관찰자는 두 인스턴스에 fan-out하고, 각자
+  자기 범위(`begin`~`end`)에서만 기록한다. 공격 핸들러(`ws/handlers/attack.ts`)가 `initiateAttack` 직전에
+  `begin()`, `finally`에서 `end()`를 부르며, 처치 직후(공격자 되쓰기 재조회와 무관) 공격자를 뺀 기여자에게
+  `character:stats`를 보낸다(공격자 본인은 핸들러 반환이 맡는다). 단일 인스턴스를 공유하면 오프너 처치가 tick
+  수집기를 오염시키므로 분리하며, 이 분리는 `combatWiring.test`의 identity 가드로 고정한다.
+- **health-pulse**: 위 "health-pulse 라이브 연결"의 처리기를 `assembleAndBindHealthPulse`가 같은 레지스트리·
+  사망 seam·rng·시계로 조립해 1Hz 슬롯에 꽂는다. 상태 부여기 `createStatusGrant`는 라운드 통지기 0단계에서
+  호출된다. 부활 알림 전송은 통지기와 health-pulse가 `sendRevivalNotice`를 공유한다.
+- **사망 seam(`firePlayerDeath`) 실처리**: `ws/assembleDeathSeams.ts`가 상태만 바꾸고 아무것도 전송하지 않는다.
+  **준비**와 **확정**으로 나뉜다. 준비는 상태를 바꾸지 않는다: 부활 방(`DEFAULT_REVIVE_ROOM` 1008 또는 주입값)과
+  라이브 엔트리를 확인하고(실패하면 로그만 남기고 아무것도 바꾸지 않음), `applyPlayerDeath`(경험치 손실·부활 방·
+  hp/mp 풀회복)로 부활 문서를, 그 문서로 flags를 다시 합성한 **새** 전투상태 객체를 만든다(인자 `dead`는 바꾸지
+  않아 이번 라운드 보고서의 시전 피해 산출과 반격 자격 판정이 옛 값을 본다). 확정 순서는 (1) **죽인 몬스터
+  하나**의 `enemies`와 원장에서 사망자 항목을 짝으로 제거(`forgetEnemy` — 오라클 `die()`의 `del_enm_crt`.
+  죽인 주체가 없는 DoT 사망은 어느 몬스터에서도 지우지 않는다), (2) 출발 방과 부활 방이 다르면 점유 이동과
+  `onRoomLeft`·`onRoomEntered` 훅, (3) 전투 레지스트리 등록, (4) 라이브 레지스트리 재등록과 `markCharacterDirty`
+  1회다. 레지스트리 등록은 훅 뒤라 훅은 사망 전 문서를 본다. 장비 낙하와 사망 전체 방송은 옮기지 않았다.
+- **죽인 주체(`killer`) 전달**: 사망 seam의 4인자 시그니처 `FirePlayerDeath`(`combat/playerDeathSeam.ts`)가 단일
+  출처다. `combatTick`의 라운드 로컬 클로저가 이번 라운드의 몬스터를 `killer`로 덧붙이므로 근접 치사와 시전
+  치사가 모두 죽인 몬스터를 넘긴다. `ResolveContext`의 3인자 seam은 그대로이고, health-pulse(DoT)와 공격
+  핸들러는 `killer` 없이 부른다(공격 핸들러 경로에서는 플레이어가 죽지 않는다).
+- **사망 seam 원자성**: 두 seam 모두 어느 단계가 예외를 만나도 상태가 반쯤 적용된 채 남지 않는다. 롤백이 아니라
+  "준비·확정 분리 + 외부 호출 단계 격리"로 보장한다 — 실패할 수 있는 조회·계산은 상태 변경 전에 끝내고, 확정
+  단계의 외부 호출(훅·영속 마킹·관찰자)은 하나씩 격리해 하나가 던져도 뒤의 대입과 호출이 실행된다. 삼킨 예외는
+  `{ err, step, characterId 또는 creatureInstanceId, roomId }` 로그 1건을 남긴다.
+  - `fireCreatureDeath`: 분배 계산과 기여자별 적립 문서 생성(준비) → 기여자마다 `register`·`markCharacterDirty`를
+    각각 격리해 적립 → `onCreatureDeathAwards` 격리 호출 → `finally`에서 `onCreatureDeath`(격리)와 원장 폐기.
+    기여자 한 명의 적립 실패가 다른 기여자를 막지 않고, 경험치는 기여자마다 최대 1회이며, seam이 끝나면 죽은
+    몬스터는 방에 없고 원장은 폐기돼 있다. `register`가 실패한 기여자는 수령자 목록에서 빠지고, `markCharacterDirty`만
+    실패한 기여자는 라이브 경험치가 올랐으므로 목록에 남는다. `onCreatureDeath`(`world/creatureDeath.ts`)도 타이머·
+    소환이 던져도 방 제거를 `finally`로 끝낸다. 준비 단계 예외(분배 계산)는 삼키지 않는다 — 방 제거와 원장 폐기를
+    끝낸 뒤 올라가고, 그 사망의 보상은 지급되지 않는다. 같은 몬스터로 seam이 다시 불리면(재진입) 원장이 이미
+    폐기돼 보상이 나가지 않고, 몬스터가 방에 없으므로 `onCreatureDeath`도 건너뛰어 perm 리셋·MSUMMO 소환이
+    반복되지 않는다.
+  - `firePlayerDeath`: `onRoomLeft`·`onRoomEntered`·`markCharacterDirty`를 격리한다. 어느 것이 던져도 사망자의
+    방 점유, 라이브 문서의 `currentRoom`, 전투 레지스트리의 hp·mp·flags가 모두 "부활 방, 풀회복"을 가리킨다.
+    훅이 던지면 그 훅이 맡은 방 활성화 상태는 실제 점유와 어긋난 채 남을 수 있고, 다음 입·퇴장 훅이 다시 맞춘다.
+- **원장·적 목록 수명**: 몬스터별 원장과 `enemies`의 항목은 네 지점에서 회수된다. (a) 몬스터 사망 — 원장 폐기.
+  (b) 몬스터의 비사망 소멸(wander-out) — `creatureTick`의 `onCreatureRemoved` 훅이 지연 바인딩 슬롯
+  (`world/creatureRemovedBinding.ts`)을 거쳐 같은 원장 라우터에서 폐기한다. (c) 플레이어 사망 — 죽인 몬스터
+  하나에서만 적 항목과 원장 항목을 짝으로 제거. (d) 세션 종결 — 진입 래퍼의 `release`가 월드의 모든 방을 한 번
+  돌아(`combat/clearCharacterEnmity.ts`) 모든 몬스터에서 그 캐릭터의 적 항목과 원장 항목을 짝으로 제거한다(오라클
+  `clear_enm_crt`). `release`는 grace 만료·정상 종료·새 로그인 축출·유휴 타임아웃·shutdown에서 실행되고, grace 안
+  재접속(`rebind`)은 닿지 않아 link-dead 캐릭터의 적대는 유지된다. 정리가 실패해도 점유 해제와 전투상태 제거는
+  실행된다. 짝 제거는 `forgetEnemy`(`combat/creatureLedgers.ts`) 한 곳이 맡는다 — 원장이 없으면 만들지 않고,
+  항목을 지워 원장이 비면 라우터에서도 지운다.
 
 ### 개시 게이트(`initiateAttack` / pvp)
 
@@ -318,17 +508,20 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 
 - `toPlayerCombatState(character, effectiveContext, weaponDamage)`는 `characterSchema` base와
   stats-core 파생값(`armor=computeAc`, `thaco=computeThaco`)으로 `PlayerCombatState`를 조립한다.
+  `piety`(#195)는 `character.stats[4]`를 그대로 싣는다(수정자가 없어 base가 곧 effective). 선공 가중치 입력이다.
 - **가변 carve-out**: 이 객체는 가변이다. 전투 resolver가 `hpCurrent`/`mpCurrent`/`nextAttackAt`을
   in-place로 갱신하고, 레지스트리는 그 참조를 들고 있다.
 - `nextAttackAt`은 몬스터의 `nextActionAt`과 다른 별도 필드(플레이어 세션 액터 타이머)다.
+- `nextCastAt`(#122)은 재시전 대기시간 타이머다. 시전 핸들러가 `hit`·`self`·`restored`(지원 주문 성공, #228) 뒤 등록 상태에 쓰고, 근접 `nextAttackAt`과 독립이며 저장하지 않는다(재부팅·세션 종료 시 0).
+- **전투 중 대상 회복(#228 D14)**: 지원 주문의 대상이 전투 중이면 HP·MP의 진실은 등록된 전투상태다. `applySupportEffect`는 등록 전투상태가 있으면 그 `hpCurrent`·`mpCurrent`를 기준으로 회복을 계산하고(상한은 문서의 class·level로 `resolveHpMax`·`resolveMpMax`), 전투상태 값을 in-place로 갱신한 뒤 `applyVitals`로 문서에도 쓴다. 등록 전투상태가 없으면 문서 값이 기준이다. 문서만 바꾸면 다음 재조립(`toCarry`)에서 전투상태 값이 문서를 덮어써 회복이 사라지기 때문이다. 이어서 `refreshCombatState`가 flags를 재합성하며 갱신된 HP·MP를 이어받는다.
 
 **세션 lifecycle 연결은 #121이 채웠다.** `ws/liveWorldWiring.ts`가 진입 코어의 `place`/`release`를 감싸서
 월드에 들어올 때 `register`하고 세션이 끝날 때 `remove`한다. `world/`가 `combat/`을 import하지 않는 규약을
 지키려고 `liveCharacterEntry`를 고치지 않고 감쌌다. 등록과 제거를 같은 래퍼가 대칭으로 담당하므로 세션 수명
 어댑터는 제거를 하지 않는다.
 
-조립 입력은 `assemblePlayerCombatState(live, objectTemplates, flags, carry?)`가 만든다. 다시 조립하는 시점은
-**공격할 때마다, 그리고 세션 진입(`place`)** 두 가지다. 진행 중인 전투의 hp, mp, `nextAttackAt`은 `toCarry`로
+조립 입력은 `assemblePlayerCombatState(live, flags, carry?)`가 만든다. 다시 조립하는 시점은
+**공격·시전할 때마다, 그리고 세션 진입(`place`)**이다. 진행 중인 전투의 hp, mp, `nextAttackAt`, `nextCastAt`(#122 재시전 대기시간)은 `toCarry`로
 이어받는다. 이렇게 하면 무효화 규칙 없이도 레벨업과 장비 변경이 다음 공격에 자동으로 반영되고, 진행 중인
 전투는 초기화되지 않는다. `place`에도 carry가 필요한 이유는 다음과 같다. 진입 코어가 멱등이라 재접속 시
 일찍 반환하는데, 래퍼가 무조건 덮어쓰면 `nextAttackAt`이 0으로 돌아가 재접속으로 쿨다운을 지울 수 있다.
@@ -340,38 +533,45 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 | 소비 | stats-core `computeThaco`/`computeAc`/`bonusOf`/`proficDivisorOf`/`resolveHpMax` + 테이블 | 플레이어 파생 전투 스탯, hp 상한 |
 | 소비 | creature-spawn `CreatureInstance`·`nextAction` 케이던스·`activeSet` | 몬스터 operand, 틱 케이던스, 활성 집합 |
 | 채움 | creature-spawn `onCombatTick(creature, room)` | 몬스터 라운드 실행 |
-| 실행 | creature-spawn `onCreatureDeath`, 플레이어 사망 seam(#81) | HP<1을 감지하면 호출자(`combatTick`/`initiateAttack`)가 실행. 제거와 `distributeCreatureDeath` 접합은 #99 |
+| 실행 | creature-spawn `onCreatureDeath`, 플레이어 사망 seam(#81) | HP<1을 감지하면 호출자(`combatTick`/`initiateAttack`)가 실행. 프로덕션에서는 `ws/assembleDeathSeams.ts`가 몬스터 제거·`distributeCreatureDeath` 접합과 플레이어 사망 처리를 수행한다 |
 | 공유 | `resolveAttack.fireDeath`·`combatant.combatantHp`/`applyCombatantDamage` | [magic](magic.md) offensive 데미지가 재사용(auto-hit이라 hit path를 건너뛰고, 사망은 1회 실행). fire-free로 바꾼 뒤에도 seam 시그니처는 그대로 |
 | 제공 | `castSpell` seam([magic](magic.md)이 `crtSpell`로 소비) | 몬스터 시전 게이트 |
-| 제공 | `resolveSpecialAttack`·`resolvePlayerDot`·`distributeCreatureDeath`·`selectAggroTarget`/`dexEvades`·`decideFlee` | #99 라이브 조립이 소비할 순수 resolver와 마커 계약 |
+| 제공 | `resolveSpecialAttack`·`resolveHealthPulse`(`resolvePlayerDot` 포함)·`distributeCreatureDeath`·`selectAggroTarget`/`dexEvades`·`decideFlee` | `distributeCreatureDeath`는 라이브 사망 seam이, `resolveSpecialAttack` 마커(poison·disease·blind)는 `ws/statusGrant.ts`가, `resolveHealthPulse`는 `ws/healthPulseWiring.ts`가 소비한다. `selectAggroTarget`/`dexEvades`는 `resolveAggro`를 거쳐 `combatTick`의 선공 분기가 소비한다(#195). `decideFlee`는 순수 resolver이며 라이브 소비처 조립은 후속이다 |
 
 ## 제약사항 / 범위 밖
 
-**#99(production boot 연결)로 미룬 것**:
-- MMAGIC 시전 seam은 채워졌다(magic). 하지만 다음은 이 토픽이 계산까지만 하고 연결하지 않는다: 특수공격
-  마커(status 부여, exp 차감, 장비용해), DoT 재생 xor 조립, aggro 실제 등록, flee 실제 이동 dispatch.
-- `distributeCreatureDeath`의 **exp 실제 누적은 #121이 연결했다**(`ws/assembleDeathSeams.ts`가 라이브
-  레지스트리에 반영). `alignmentDelta`는 아직 적용하지 않는다. 현재 `alignment` 값 범위가 `[0,2]`(#123)라
-  델타를 더하면 학습 게이트가 쓰는 1|2 인코딩이 깨진다. ±1000 클램프도 #123을 기다린다. `drops`를
-  `room.items`에 push하는 일은 일부러 연결하지 않았다. 방 바닥 아이템을 주울 방법이 없어서(`objectOwnerSchema`에
-  room owner 없음) 넣으면 못 줍는 아이템만 쌓인다.
+**연결되지 않은 것(후속)**:
+- 몬스터 전투 tick과 사망 seam(몬스터·플레이어)은 production boot에 연결돼 있다(위 "프로덕션 연결").
+  MMAGIC 시전 seam도 채워졌다(magic). 특수공격 마커의 status 부여(독·질병·실명), 플레이어 HP·MP 재생 펄스,
+  DoT와 재생의 단일 resolver 조립은 #189가 연결했다. 하지만 다음은 계산까지만 하고 연결하지 않는다.
+  - 에너지드레인 exp 차감, flee 실제 이동 dispatch(PWIMPY/PFEARS)는 후속이다(flee는 #198).
+    선공 등록과 표적 선정 dispatch는 #195가 연결했다.
+- `distributeCreatureDeath`의 **exp 실제 누적은 연결돼 있다**(`ws/assembleDeathSeams.ts`가 라이브
+  레지스트리에 반영하며, 오프너 처치와 tick 처치가 같은 seam을 쓴다). `alignmentDelta`는 아직 적용하지 않는다. 현재 `alignment` 값 범위가 `[0,2]`(#123)라
+  델타를 더하면 학습 게이트가 쓰는 1|2 인코딩이 깨진다. ±1000 클램프도 #123을 기다린다.
+- **`drops`는 사망 seam이 `room.items`에 넣는다(#196).** 적립 확정 뒤 `onCreatureDeath` 앞의 격리 단계
+  `placeDrops`가 `drops`를 `room.items` 끝에 순서대로 넣는다(MTRADE가 아니면 인벤토리, 이어서 gold > 0이면
+  금화 — 오라클 `die` 순서). 던져도 로그 1건을 남기고 몬스터 제거·원장 폐기는 계속된다. 투입은 `onCreatureDeath`와
+  같은 방 소속 검사(`room.creatures.includes(dead)`, 1회 평가) 아래라서, 같은 몬스터에 seam이 다시 불려도
+  드롭은 한 번만 들어간다. 분배 계산이 던져 결과가 없으면 투입하지 않는다. 금화는 줍기 명령(`item:get`)으로
+  주울 수 있다([items-equipment.md](items-equipment.md) §금화 줍기). 일반 아이템 드롭은 방에 보이지만 아직 주울 수
+  없다(#222). 처치 드롭은 방 바닥 비영속이라 재부팅 때 사라진다.
 - ~~**ledger per-creature 스코핑(BLOCKING)**~~ — **#121이 해결했다.** `DamageLedger` 타입은 그대로 두고
   연결 코드가 `creatureLedgers.ts`(`Map<instanceId, DamageLedger>`)로 라우팅한다. `distributeCreatureDeath`는
   전달받은 ledger를 "이 죽은 몬스터에 한정된 데미지"로 믿는다. 이 전제는 그대로이며, 이제 호출자가 실제로
   지킨다. 타입 자체를 defender-scoped로 바꾸면 `enmity`, `resolveAttack`, `combatTick`까지 영향이 가므로
-  여전히 #99가 담당한다.
+  바꾸지 않았다. `combatTick`은 `ledgers.for(creature.instanceId)`로 라우팅한다.
 
-  남은 갭: `discard`를 부르는 곳이 사망 경로 하나뿐이다. 그래서 공격받다가 **배회로 방을 떠난** 몬스터의
-  원장은 회수되지 않는다(`instanceId`가 방별 monotonic이라 키를 재사용하지도 않아 Map이 계속 커진다). 사망이
-  아닌 소멸을 알리는 seam이 없어 지금은 해결할 수 없고, **#147**이 담당한다.
-- 건강 펄스(health-pulse) xor를 어디서 조립할지(`resolvePlayerDot`과 progression 재생 provider를 누가
-  접합하는가)는 #99 또는 progression 슬롯 개정이 정한다.
+  원장 회수는 사망 경로와 비사망 소멸 훅(`onCreatureRemoved`) 양쪽에서 일어난다(위 "원장·적 목록 수명"). boot가
+  creatureTick의 배회 확률 seam(`autonomicRng`)을 주입하므로 wander-out이 실제로 일어나고, 그때 훅이 떠난
+  몬스터의 원장을 폐기한다([creature-spawn.md](creature-spawn.md)).
+- 건강 펄스(health-pulse)는 #189가 연결했다. 미결 항목은 아래 "알려진 차이·후속(#189)"에 둔다.
 
 **Non-goal(다른 토픽 담당)**:
-- 장비 용해(MDISIT)와 명중 후 방어구 마모 → #86(착용 슬롯·내구도 substrate 없음).
+- 장비 용해(MDISIT)와 명중 후 방어구 마모 → #205(착용 슬롯·내구도 substrate 없음).
 - exp드레인의 `lower_prof`(숙련 하향) → proficiency[5] 배열(E6).
 - MDINVI 은신 플레이어 탐지 → 은신 플래그 substrate를 다루는 토픽(현재 없음).
-- spell_fail gate-timing 재작업 → #100.
+- tier5 class 검사 시점 재배치(D5) — 범위 밖(#221), [magic.md](magic.md) as-built 참조.
 - 플레이어 사망 페널티(exp 손실, 부활, 레벨 하락) → progression(#81) `applyPlayerDeath` 담당. 이 토픽은
   몬스터 사망 분배만 다룬다.
 - 몬스터 자체 도주(MFLEER)는 오라클에서 dead code라 이식하지 않았다.
@@ -401,20 +601,80 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 - **aggro 레벨 게이트 통일**: 오라클 `low_piety_alg`에는 레벨 게이트를 weight-sum 패스에만 적용하고 pick
   패스에서는 빠뜨리는 two-pass desync 버그가 있다. `selectAggroTarget`은 eligible set을 1회만 계산하고
   weight-sum과 pick 모두 이 집합에서 파생한다.
+- **선공 연결의 알려진 차이(#195)**:
+  - **성향형 선공(D2)**: MGAGGR(선인만)·MEAGGR(악인만) 필터는 오라클 임계값(±100)을 그대로 둔다. 현재
+    `alignment`가 `[0,2]`라(위 PALADIN 성향 보정 문단과 같은 이유) MAGGRE 없이 이 플래그만 가진 12종은 선공
+    표적을 고르지 못한다. #123이 성향 값을 채우면 코드 변경 없이 동작한다.
+  - **방에 없는 적(D4)**: 오라클은 첫 적만 보고 방에 없으면 지우거나(`del_enm_crt`) 목록 끝으로 돌린 뒤
+    (`end_enm_crt`) 같은 tick에 선공 블록으로 내려간다(`update.c:334-343`). 포트는 present 적이 하나도 없을 때만
+    선공하고 적 항목을 지우거나 돌리지 않는다. 첫 적만 방에 없고 다른 적이 방에 있으면 오라클은 그 tick에 선공을
+    시도하지만, 포트는 방에 있는 적과 라운드를 진행한다.
+  - **후보 순서(D5)**: 오라클 `first_ply`는 이름 순 정렬 목록이다(`room.c` `add_ply_rom`). 포트는 `occupants`
+    입장 순서다. 가중 랜덤 분포는 같지만 같은 굴림 값이 다른 플레이어를 가리킬 수 있다.
+  - **선공 후 첫 공격 시점(D6)**: 오라클은 선공 때 `LT_ATTCK`를 0으로 초기화해 다음 tick에 바로 때린다. 포트는
+    몬스터 행동 주기(`nextActionAt`, 민첩 기반 2~3초)를 그대로 따르므로 첫 공격이 최대 2~3초 늦다. `combatTick`이
+    `nextActionAt`을 건드리지 않는 계약 때문이다.
+  - **은신·투명 필터 입력(D7)**: PHIDDN·PDMINV는 영속 경로가 없어 `composeCharacterFlags`가 항상 0을 돌려주므로
+    필터가 실효하지 않는다. PINVIS는 `buffs`의 활성 SINVIS에서 파생되므로, 저장된 활성 투명 버프가 있는 플레이어는
+    MDINVI 없는 몬스터의 후보에서 빠진다. 후보 flags는 진입 때 조립한 전투상태 스냅샷이 아니라 선공 tick 시각에
+    `composeCharacterFlags`로 다시 합성한 값(`currentFlags` seam)이라, 버프가 만료된 뒤 첫 행동 tick부터 다시 후보가 된다. 플레이 중 투명 버프를 새로 거는 라이브 경로(버프 시전 #229, 아이템 delivery)는 아직 없다. #122는 공격 주문만 연결했다.
 - **기여자 기준 divergence(오라클보다 좁음)**: 오라클 분배 루프의 게이트는 `find_who(ep->enemy)`다. 즉 그 자리에
   있는지(present)만 보고 데미지는 보지 않는다. 그래서 present인 0-데미지 적도 exp(버림 후 0), 성향 페널티,
   groupkill 카운트를 받는다. 이 포트는 기여자를 `damage > 0`으로 좁혀 그런 적을 뺀다. 즉 awards, groupkill,
-  alignment가 present 기준이 아니라 damage 기준으로 게이팅된다. 라이브 조립(#99)에서 이 기준을 present
-  기준으로 다시 검토할 수 있다.
+  alignment가 present 기준이 아니라 damage 기준으로 게이팅된다. 라이브 조립에서도 이 기준을 그대로 쓴다.
+  present 기준으로의 재검토는 열려 있다.
+- **플레이어 사망 시 적대 해제 범위는 오라클과 같다**: 죽인 몬스터 하나에서만 적 항목과 누적 피해를 함께
+  지운다(`creature.c:400-413`). 같은 방의 다른 몬스터는 사망자를 계속 적으로 기억한다 — 부활한 플레이어가 그
+  방에 돌아오면 다시 공격하고, 그 몬스터를 잡으면 사망 전 누적 피해가 보상에 포함된다. 죽인 몬스터를 다시 잡으면
+  보상은 부활 이후 피해만으로 계산된다.
+- **세션 종결 시 적대 정리 시점(오라클보다 이르다)**: 오라클 `clear_enm_crt`는 활성 몬스터만 돌고, 비활성 방의
+  몬스터는 다음 활성화 때 지연 삭제(`update.c:337-341`)로 정리된다. 그래서 오라클에서는 지연 삭제 전에 다시
+  접속하면 비활성 방 몬스터의 적 항목이 유지된다. 이 포트는 종결 시점에 모든 방에서 지우므로 그 경우에만 결과가
+  다르다. 지연 삭제와 `end_enm_crt`(표적이 다른 방에 있으면 적 목록 끝으로 재배치)는 표적 선정 순서를 바꾸는
+  변경이라 이식하지 않았다.
+- **사망 취소 상태는 health-pulse 재생이 해소한다**: 반격으로 몬스터가 죽어 사망이 취소된 플레이어는
+  HP<1인 채 생존하고, 문서에는 `applyVitals`가 0으로 맞춰 저장한다. health-pulse 분기 A가 입력 hp를 `applyVitals`로
+  0에 맞춘 값에서 재생하므로(#189) 다음 pulse부터 hp가 회복된다. 이후 표적이 된 라운드에서 근접이 명중해 사망 seam이
+  실행되는 경로도 그대로 남는다.
 - **골드 드롭 표현**: 별도 room 필드 없이 골드를 `ItemInstance(value=금액)`로 만들어 `room.items[]`에
   떨어뜨린다(`RoomNode.items`의 실제 원소 타입은 `ObjectInstance`가 아니라 `ItemInstance`다). roomState
-  스키마는 넓히지 않는다.
+  스키마는 넓히지 않는다. 형태는 오라클 `load_obj(0)`의 템플릿 0(`동전`)을 미러한다 — type 10(MONEY),
+  keys `GOLD_DROP_KEYS`(`동전`·`돈`·`금`), flags `GOLD_DROP_FLAGS`(`0800000000000000`)는 `deathDistribution.ts`
+  상수이고 `data/world/objects.json` id 0과 교차 테스트로 맞춘다. 이름 `"%d냥"`, value=금액이다. id
+  `${dead.instanceId}:gold`는 몬스터 instanceId가 방별 단조 발급(사망·제거 후에도 재사용하지 않음)이라 프로세스
+  안에서 유일하다. 줍기 제거는 id가 아니라 참조 동일성으로 한다. 내장 몬스터의 초기 소지품을 라이브 인벤으로
+  연결하는 일은 아직 없다(#222).
 - **rng 순서 divergence(inert)**: 특수공격 게이트 순서(MBRETH→breath|drain→MPOISS→MDISEA→MBLNDR→
   MDISIT)는 오라클과 정확히 같다. 다만 `monsterDamage`(melee)는 오라클처럼 중간에 굴리지 않고, `??` 지연
   때문에 post-status 게이트 **뒤**에 굴린다. status 게이트가 melee 값과 무관하므로 동작에는 영향이 없다(behaviorally inert).
 
+### 알려진 차이·후속(#189)
+
+- **OQ1 — 첫 pulse 시점(오라클 확인 결과)**: 포트는 `INITIAL_HEAL_INTERVAL_SEC=5`를 쓰고 1Hz로 평가하며, 도래 판정이
+  `now > lastAt + interval`(엄격 비교)이라 첫 pulse는 최초 관측 후 6초에 실행된다. 오라클은 신규 캐릭터가 `zero()`
+  (command1.c:217) 뒤 `init_ply`(player.c:92, 121-126)로 `LT_HEALS={ltime:t, interval:0}`에서 시작하고, 기존 캐릭터는
+  저장된 잔여 대기를 이어받는다. 평가는 진입 시 `init_ply`의 `update_ply`(player.c:219 — 재생 조건 `t > LT(...)`는
+  엄격 비교라 같은 초면 거짓이고 초 경계를 넘었으면 통과할 수 있다, player.c:587), `update_users` 20초 정기 호출
+  (update.c:49-50), 종료 경로(command5.c:1093, player.c:325)에서 일어나 포트의 1Hz 평가와 다르다. 상수 정합은 재생
+  주기 정합과 함께 다룰 후속이며 담당 이슈 미등록이다.
+- **OQ2 — statusEffects 와이어 미노출(유보)**: `character:stats`는 자원·레벨·경험치·능력치·금화를 싣지만 `statusEffects`는
+  클라이언트에 보내지 않는다. 클라이언트 표시 요구가 생기면 그때 결정한다. 지금은 hp·mp 변화로만 관측한다.
+- **OQ3 — 오프너 수집기(결정)**: 오프너 처치 기여자 통지는 tick 수집기와 **분리한 오프너 전용 인스턴스**로 한다
+  (위 "프로덕션 연결").
+- **사망 래치 시점**: 토픽 스펙 §3.2의 "클램프 전 raw hp<1" 문구보다 구체화해, 피해 직후 체크포인트(오라클 `die`
+  지점)에서 래치한다. 사망 이후의 질병 피해·쿨다운·위험방 말단은 평가하지 않는다.
+- **실명 부여 라운드의 반격 쿨다운**: 부여 전 flags로 계산한다(스펙상 "다음 라운드부터" 적용).
+- **write-behind 위험 창**: health-pulse는 5초 주기 반복 writer라 field-ownership 위험 창이 상시화된다(Non-goal).
+  hp·mp·statusEffects가 하나도 바뀌지 않은 pulse(풀피 분기 A 등)는 등록·영속 마킹을 생략해 창을 좁힌다.
+  상태 부여도 이미 무기한으로 걸린 마커는 재부여하지 않고, 새로 건 마커가 없으면 재조립·마킹을 하지 않는다.
+- **해독 주문 라이브 미연결 — 실명은 현재 영구**: 무기한 상태의 해제 경로는 해독 주문(`magic/instantEffects.ts`의
+  SCUREP·SRMDIS·SRMBLD)과 사망뿐이다. 그런데 플레이어 주문 시전 핸들러가 `ws/handlers/`에 없어 해독 주문이
+  라이브에 연결돼 있지 않다. 따라서 지금은 독·질병이 사망으로만 풀리고, 실명(사망 시 유지, D4)은 재접속·사망
+  뒤에도 영구로 남는다. 오라클 `F_SET` 동작(D3)은 유지하고, 해독 주문 라이브 연결은 후속 토픽으로 넘긴다.
+
 ## 관련 문서
 
 - 오라클: `docs/notes/game-analysis-20260625/a5-combat.md` §5~7·§9
-- 의존 스펙: [stats-core.md](stats-core.md)(파생 thaco/AC·테이블·hp 상한) · [creature-spawn.md](creature-spawn.md)(활성 집합·`onCombatTick`/`onCreatureDeath` seam·`CreatureInstance`) · [persistence.md](persistence.md)(`characterSchema` 영속 필드·`statusEffects` v4) · [runtime-foundation.md](runtime-foundation.md)(1Hz `WorldClock`) · [progression.md](progression.md)(`applyPlayerDeath`·재생 슬롯 — DoT xor·사망 분배가 접합할 경계)
-- 후속: #99(전투/마법 tick production boot 연결 — ledger per-creature 라우팅·특수공격 실적용·DoT xor 조립·사망 분배 실누적·aggro/flee dispatch) · #86(아이템·장비 — 장비용해·마모 substrate) · #100(offensive spell_fail 연결) · [magic.md](magic.md)(마법 코어 — `castSpell`·`fireDeath` seam 소비)
+- 의존 스펙: [stats-core.md](stats-core.md)(파생 thaco/AC·테이블·hp 상한) · [creature-spawn.md](creature-spawn.md)(활성 집합·`onCombatTick`/`onCreatureDeath` seam·`CreatureInstance`) · [persistence.md](persistence.md)(`characterSchema` 영속 필드·`statusEffects` v4) · [runtime-foundation.md](runtime-foundation.md)(1Hz `WorldClock`) · [progression.md](progression.md)(`applyPlayerDeath`·`regenVitals` — health-pulse 분기 A가 소비)
+- 이력: #189가 플레이어 재생·특수공격 상태 부여·DoT를 연결했다.
+- 후속: flee dispatch(#198) · #129(수신자별 가시성 필터)·tick 관찰자 문장·무기 파손 문장(방 전파에는 없다) · #205(아이템·장비 — 장비용해·마모 substrate) · [magic.md](magic.md)(마법 코어 — `castSpell`·`fireDeath` seam 소비)

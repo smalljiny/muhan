@@ -1,15 +1,15 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
   createMarkObjectDeleted,
-  OBJECT_DELETIONS_COLLECTION,
+  OBJECTS_COLLECTION,
   type RawMarkDirty,
 } from './markObjectDeleted.js'
 
 /**
- * markObjectDeleted — objectDeletions 컬렉션 markDirty의 단일 계약 지점.
+ * markObjectDeleted — objects 라우트 툼스톤 마킹의 단일 계약 지점.
  *
- * 세 가지를 고정한다: (a) collection 리터럴이 `objectDeletions`이고 id가 그대로 전달된다,
- * (b) 스냅샷이 툼스톤(`{_id, deleted:true}`)이라 flush 로그에 삭제 의도가 남는다,
+ * 세 가지를 고정한다: (a) collection 리터럴이 `objects`이고 id가 그대로 전달된다,
+ * (b) 스냅샷이 툼스톤(`{_id, deleted:true}`)이라 dispatch가 삭제로 분기한다,
  * (c) objectId 형태 가드가 빈 문자열·비문자열을 markDirty에 도달하기 전에 막는다.
  * (c)가 깨지면 객체 id가 Mongo `_id` 필터에 실려 연산자 주입 표면이 열린다.
  */
@@ -23,20 +23,20 @@ function harness() {
 
 describe('createMarkObjectDeleted', () => {
   describe('markDirty 위임 형태', () => {
-    it("collection은 'objectDeletions' 리터럴, id는 그대로 전달하고 1회만 호출한다", () => {
+    it("collection은 'objects' 리터럴, id는 그대로 전달하고 1회만 호출한다", () => {
       const h = harness()
 
       h.markObjectDeleted('obj-9')
 
       expect(h.markDirty).toHaveBeenCalledTimes(1)
-      expect(h.markDirty).toHaveBeenCalledWith('objectDeletions', 'obj-9', expect.anything())
+      expect(h.markDirty).toHaveBeenCalledWith('objects', 'obj-9', expect.anything())
     })
 
     it('컬렉션 상수를 리터럴과 동일하게 내보낸다(호출처 공유 단일 출처)', () => {
-      expect(OBJECT_DELETIONS_COLLECTION).toBe('objectDeletions')
+      expect(OBJECTS_COLLECTION).toBe('objects')
     })
 
-    it('툼스톤 스냅샷 {_id, deleted:true}를 실어 로그 컨텍스트를 남긴다', () => {
+    it('툼스톤 스냅샷 {_id, deleted:true}를 실어 dispatch가 삭제로 분기하게 한다', () => {
       const h = harness()
 
       h.markObjectDeleted('obj-9')

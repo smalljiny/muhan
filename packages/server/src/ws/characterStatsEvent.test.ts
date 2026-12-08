@@ -8,7 +8,7 @@ import { characterStatsEvent } from './characterStatsEvent.js'
  *
  * 이 헬퍼는 여러 명령(공격·연마·훈련)이 공유하는 단일 생산자다 — 각자 변환하면 같은 이벤트의
  * 필드 파생 규칙이 갈린다. 그래서 여기서 고정하는 것은 **어느 값이 문서에서 오고 어느 값이
- * 파생인가**다: 4필드는 캐릭터 문서 그대로, 최대치 2필드는 `resolveHpMax`·`resolveMpMax` 파생이다
+ * 파생인가**다: 최대치(`hpMax`·`mpMax`)를 뺀 필드는 캐릭터 문서 그대로, 최대치는 `resolveHpMax`·`resolveMpMax` 파생이다
  * (저장하지 않는 compute-on-read 계약).
  */
 describe('characterStatsEvent', () => {
@@ -27,6 +27,17 @@ describe('characterStatsEvent', () => {
       experience: 4200,
       level: 9,
     })
+  })
+
+  it('stats·gold를 캐릭터 문서에서 그대로 싣는다', () => {
+    const character = makeCharacter({ stats: [16, 18, 12, 10, 14], gold: 537 })
+
+    const event = characterStatsEvent(character)
+
+    expect(event.stats).toEqual([16, 18, 12, 10, 14])
+    expect(event.gold).toBe(537)
+    // 라이브 문서 배열을 공유하지 않는다(복사 계약)
+    expect(event.stats).not.toBe(character.stats)
   })
 
   it('hpMax·mpMax를 resolveHpMax·resolveMpMax로 파생한다 (저장값 아님)', () => {

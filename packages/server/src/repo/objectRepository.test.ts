@@ -1,30 +1,63 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest'
+import { ZodError } from 'zod'
 import type { Db } from 'mongodb'
-import type { ObjectInstance } from 'shared'
-import { ObjectRepository } from './objectRepository.js'
+import {
+  objectSchemaV1,
+  objectSchemaV2,
+  type ObjectInstance,
+  type ObjectInstanceV1,
+  type ObjectOwner,
+} from 'shared'
+import { ObjectRepository, type ObjectRepositoryLogger } from './objectRepository.js'
 import { DocumentNotFoundError } from './types.js'
 import { createMongoTestDb, type MongoTestDb } from './mongoTestDb.testutil.js'
+import {
+  makeObjectInstance,
+  makeObjectTemplate,
+  makeTemplateIndex,
+} from '../items/objectFixtures.testutil.js'
 
-/** 테스트용 유효 ObjectInstance 팩토리 — 스키마 shape를 정확히 만족한다. */
-function makeObject(overrides: Partial<ObjectInstance> = {}): ObjectInstance {
+/** 승격 출처 템플릿 — objnum 100. 저장값과 구분되도록 type·value를 일부러 다르게 둔다. */
+const TEMPLATE = makeObjectTemplate({
+  objnum: 100,
+  name: '롱소드',
+  description: '날카로운 검',
+  keys: ['검'],
+  type: 1,
+  value: 999,
+  ndice: 2,
+  sdice: 6,
+})
+const TEMPLATES = makeTemplateIndex([TEMPLATE])
+/** 템플릿 인덱스에 없는 objnum. */
+const MISSING_OBJNUM = 4242
+
+/** 원시 v1 문서 — `insert`(v2 검증)를 거치지 않고 컬렉션에 직접 시드한다. */
+function rawV1(overrides: Partial<ObjectInstanceV1> = {}): ObjectInstanceV1 {
   return {
-    _id: 'obj-1',
+    _id: 'v1-1',
     objnum: 100,
     type: 3,
     owner: { type: 'character', id: 'char-1' },
     slot: null,
     equipped: false,
     value: 50,
-    shotscur: 0,
+    shotscur: 7,
     schemaVersion: 1,
     ...overrides,
   }
+}
+
+/** 테스트용 유효 ObjectInstance 팩토리 — 스키마 shape를 정확히 만족한다. */
+function makeObject(overrides: Partial<ObjectInstance> = {}): ObjectInstance {
+  return makeObjectInstance({ type: 3, ...overrides })
 }
 
 describe('ObjectRepository (integration)', () => {
   let harness: MongoTestDb
   let db: Db
   let repo: ObjectRepository
+  let warn: ReturnType<typeof vi.fn<ObjectRepositoryLogger['warn']>>
 
   beforeAll(async () => {
     harness = await createMongoTestDb('muhan_object_repo_test')
@@ -37,8 +70,17 @@ describe('ObjectRepository (integration)', () => {
 
   beforeEach(async () => {
     await db.collection('objects').deleteMany({})
-    repo = new ObjectRepository(db)
+    warn = vi.fn<ObjectRepositoryLogger['warn']>()
+    repo = new ObjectRepository(db, TEMPLATES, { warn })
   })
+
+  async function seedRaw(...docs: object[]): Promise<void> {
+    await db.collection('objects').insertMany(docs.map((d) => ({ ...d })))
+  }
+
+  async function readRaw(id: string): Promise<unknown> {
+    return db.collection('objects').findOne({ _id: id } as never)
+  }
 
   it('insert 후 findById로 동일한 ObjectInstance를 되돌려준다(roundtrip)', async () => {
     const doc = makeObject()
@@ -183,5 +225,192 @@ describe('ObjectRepository (integration)', () => {
 
   it('존재하지 않는 id deleteById는 DocumentNotFoundError를 던진다', async () => {
     await expect(repo.deleteById('missing')).rejects.toThrow(DocumentNotFoundError)
+  })
+
+  describe('upsert·deleteIfExists — objects 저장 라우트 어댑터', () => {
+    it('upsert는 문서가 없으면 만든다', async () => {
+      const doc = makeObject({ _id: 'up-1' })
+
+      await repo.upsert(doc)
+
+      expect(await repo.findById('up-1')).toEqual(doc)
+    })
+
+    it('upsert는 같은 _id 문서를 통째로 교체한다', async () => {
+      await repo.insert(makeObject({ _id: 'up-1', shotscur: 1 }))
+      const next = makeObject({ _id: 'up-1', shotscur: 9, owner: { type: 'bank', id: 'b-1' } })
+
+      await repo.upsert(next)
+
+      expect(await repo.findById('up-1')).toEqual(next)
+      expect(await db.collection('objects').countDocuments({ _id: 'up-1' } as never)).toBe(1)
+    })
+
+    it('upsert는 v2 검증에 실패한 문서를 쓰지 않고 던진다', async () => {
+      await expect(repo.upsert(makeObject({ _id: 'up-bad', type: 99 }))).rejects.toThrow(ZodError)
+      expect(await repo.findById('up-bad')).toBeNull()
+    })
+
+    it('upsert는 v1 원시 문서를 v2로 교체한다', async () => {
+      await seedRaw(rawV1({ _id: 'v1-up' }))
+      const next = makeObject({ _id: 'v1-up' })
+
+      await repo.upsert(next)
+
+      expect(await readRaw('v1-up')).toEqual(next)
+    })
+
+    it('deleteIfExists는 존재하는 문서를 지운다', async () => {
+      await repo.insert(makeObject({ _id: 'del-1' }))
+
+      await repo.deleteIfExists('del-1')
+
+      expect(await repo.findById('del-1')).toBeNull()
+    })
+
+    it('deleteIfExists는 문서가 없어도 성공한다(멱등 — 미영속 삭제)', async () => {
+      await expect(repo.deleteIfExists('missing')).resolves.toBeUndefined()
+    })
+  })
+  describe('v1 읽기 경계 승격', () => {
+    it.each<[string, ObjectOwner]>([
+      ['character', { type: 'character', id: 'char-A' }],
+      ['bank', { type: 'bank', id: 'bank-A' }],
+    ])(
+      '%s 소유 v1·v2 혼재 findByOwner가 _id 오름차순 v2 배열을 돌려준다',
+      async (_label, owner) => {
+        await seedRaw(
+          rawV1({ _id: 'c', owner }),
+          makeObject({ _id: 'b', owner }),
+          rawV1({ _id: 'a', owner, type: 4, value: 12, shotscur: 3 }),
+        )
+
+        const found = await repo.findByOwner(owner)
+
+        expect(found.map((o) => o._id)).toEqual(['a', 'b', 'c'])
+        for (const doc of found) expect(objectSchemaV2.safeParse(doc).success).toBe(true)
+        // 저장값 우선 — type·value·shotscur는 v1 문서 값, 나머지 속성은 템플릿에서 온다.
+        expect(found[0]).toMatchObject({
+          schemaVersion: 2,
+          objnum: 100,
+          type: 4,
+          value: 12,
+          shotscur: 3,
+          name: '롱소드',
+          description: '날카로운 검',
+          ndice: 2,
+          contains: [],
+        })
+        expect(warn).not.toHaveBeenCalled()
+      },
+    )
+
+    it('템플릿 없는 v1 문서는 findByOwner에서 빠지고 warn 1건을 남긴다', async () => {
+      const owner: ObjectOwner = { type: 'character', id: 'char-A' }
+      await seedRaw(
+        rawV1({ _id: 'a', owner }),
+        rawV1({ _id: 'orphan', owner, objnum: MISSING_OBJNUM }),
+        makeObject({ _id: 'z', owner }),
+      )
+
+      const found = await repo.findByOwner(owner)
+
+      expect(found.map((o) => o._id)).toEqual(['a', 'z'])
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn.mock.calls[0]?.[0]).toEqual({ objectId: 'orphan', objnum: MISSING_OBJNUM })
+    })
+
+    it('findById는 v1 문서를 승격한 v2를 돌려준다', async () => {
+      await seedRaw(rawV1())
+
+      const found = await repo.findById('v1-1')
+
+      expect(objectSchemaV2.safeParse(found).success).toBe(true)
+      expect(found).toMatchObject({ _id: 'v1-1', type: 3, shotscur: 7, name: '롱소드' })
+    })
+
+    it('findById는 템플릿 없는 v1 문서에 null을 돌려주고 warn 1건을 남긴다', async () => {
+      await seedRaw(rawV1({ _id: 'orphan', objnum: MISSING_OBJNUM }))
+
+      const found = await repo.findById('orphan')
+
+      expect(found).toBeNull()
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn.mock.calls[0]?.[0]).toEqual({ objectId: 'orphan', objnum: MISSING_OBJNUM })
+    })
+
+    it('v1·v2 어느 스키마도 통과하지 못하는 문서는 던진다', async () => {
+      await seedRaw({ _id: 'broken', schemaVersion: 1, owner: { type: 'character', id: 'char-1' } })
+
+      await expect(repo.findById('broken')).rejects.toThrow(ZodError)
+      await expect(repo.findByOwner({ type: 'character', id: 'char-1' })).rejects.toThrow(ZodError)
+    })
+
+    it('템플릿 필드가 v2 스키마에 어긋나면(flags 형식 위반) 승격 결과를 읽기 경계에서 ZodError로 거부한다', async () => {
+      // 템플릿은 검증 없이 인덱스에 들어올 수 있다. 승격이 그 값을 그대로 옮기므로 v2 재검증이 마지막 방어선이다.
+      const badTemplates = makeTemplateIndex([{ ...TEMPLATE, flags: 'not-hex' }])
+      const badRepo = new ObjectRepository(db, badTemplates, { warn })
+      await seedRaw(rawV1())
+
+      await expect(badRepo.findById('v1-1')).rejects.toThrow(ZodError)
+      await expect(badRepo.findByOwner({ type: 'character', id: 'char-1' })).rejects.toThrow(ZodError)
+    })
+
+    it('insert는 v1 문서를 거부한다(쓰기 검증은 v2)', async () => {
+      await expect(repo.insert(rawV1() as unknown as ObjectInstance)).rejects.toThrow(ZodError)
+      expect(await readRaw('v1-1')).toBeNull()
+    })
+  })
+
+  describe('updateById 부분 갱신 — v1·v2 공통 필드·공통 값만', () => {
+    it('원시 v1 문서에 owner patch를 하면 v1으로 남고 findById는 승격된 v2를 돌려준다', async () => {
+      await seedRaw(rawV1())
+      const bank: ObjectOwner = { type: 'bank', id: 'bank-1' }
+
+      await repo.updateById('v1-1', { owner: bank })
+
+      expect(objectSchemaV1.safeParse(await readRaw('v1-1')).success).toBe(true)
+      const found = await repo.findById('v1-1')
+      expect(found?.owner).toEqual(bank)
+      expect(found?.schemaVersion).toBe(2)
+    })
+
+    it.each<[string, Record<string, unknown>]>([
+      ['value: -1', { value: -1 }],
+      ['schemaVersion: 2', { schemaVersion: 2 }],
+      ['name', { name: 'x' }],
+      ['contains', { contains: [] }],
+    ])('원시 v1 문서에 %s patch는 ZodError이고 문서가 불변이다', async (_label, patch) => {
+      await seedRaw(rawV1())
+      const before = await readRaw('v1-1')
+
+      await expect(
+        repo.updateById('v1-1', patch as Parameters<ObjectRepository['updateById']>[1]),
+      ).rejects.toThrow(ZodError)
+
+      expect(await readRaw('v1-1')).toEqual(before)
+    })
+
+    it('v2 문서에 공통 필드 patch는 성공하고 v2로 남는다', async () => {
+      await repo.insert(makeObject({ _id: 'v2-1' }))
+
+      await repo.updateById('v2-1', {
+        owner: { type: 'bank', id: 'bank-9' },
+        slot: 3,
+        equipped: true,
+        value: 0,
+        shotscur: 9,
+      })
+
+      const raw = await readRaw('v2-1')
+      expect(objectSchemaV2.safeParse(raw).success).toBe(true)
+      expect(raw).toMatchObject({
+        owner: { type: 'bank', id: 'bank-9' },
+        slot: 3,
+        equipped: true,
+        value: 0,
+        shotscur: 9,
+      })
+    })
   })
 })

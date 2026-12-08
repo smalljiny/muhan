@@ -95,6 +95,7 @@ export {
   // object 템플릿 인덱스(objnum → ObjectTemplate)
   buildObjectTemplateIndex,
   loadObjectTemplates,
+  type ObjectStats,
   type ObjectTemplate,
   type ObjectTemplateIndex,
 } from './objectTemplate.js'
@@ -110,6 +111,8 @@ export {
   // 인스턴스↔템플릿 결합(EquippedPair 단일 출처) — 미해석은 호출자가 판단한다
   pairObject,
   pairObjects,
+  // 인스턴스 속성 → ObjectStats 투영(description·shotscur 제외)
+  projectStats,
 } from './objectPairing.js'
 
 export {

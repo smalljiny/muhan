@@ -24,6 +24,8 @@ import type { WorldRepository } from '../repo/worldRepository.js'
 import type { ObjectRepository } from '../repo/objectRepository.js'
 import type { LiveWorldWiringBundle } from './liveWorldWiring.js'
 import { createInstanceIdAllocator } from '../world/spawn.js'
+import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
+import { makeItem } from '../world/roomFixtures.testutil.js'
 import {
   startTestServer,
   newAuthedClient,
@@ -48,6 +50,10 @@ const ACCOUNT_A = 'e2e-account-a'
 const ACCOUNT_B = 'e2e-account-b'
 const CHAR_A = 'e2e-char-a'
 const CHAR_B = 'e2e-char-b'
+// A·B의 표시 이름 — 캐릭터 문서와 세션 시드가 공유한다. 라이브 월드 이름 리졸버는 하이드레이트된 문서의
+// name을 읽으므로 chat:said.speakerName이 이 값이어야 한다.
+const NAME_A = '무한전사'
+const NAME_B = '무한도적'
 // 연마 시나리오 전용 3번째 세션. 기존 이동·채팅 시나리오는 A·B만 관측하므로(occupants·updates.get(A/B))
 // 이 시드는 그 케이스들에 inert하다 — 훈련방 플래그를 시작 방에 얹어 이동 게이트를 흔들지 않기 위해
 // 별도 방·별도 캐릭터로 분리한다.
@@ -94,6 +100,7 @@ function makeCharacter(id: string, accountId: string, currentRoom: number): Char
     accountId,
     status: 'active',
     alignment: 1,
+    dailyUses: { fullHeal: { cur: 10, lastReset: 0 } },
   }
 }
 
@@ -166,6 +173,8 @@ interface LiveWorldHarness {
   roomTrain: RoomNode
   characterRepo: FakeCharacterRepo
   saveEngine: SaveEngine
+  /** app에 넘긴 라이브 월드 묶음 — 실 SaveEngine 위임 단정용. */
+  bundle: LiveWorldWiringBundle
 }
 
 /**
@@ -194,8 +203,9 @@ function buildHarness(): LiveWorldHarness {
   ])
 
   const characterRepo = makeCharacterRepo([
-    makeCharacter(CHAR_A, ACCOUNT_A, ROOM_START),
-    makeCharacter(CHAR_B, ACCOUNT_B, ROOM_START),
+    // A·B는 서로 다른 표시 이름을 갖는다 — chat:said.speakerName이 상대를 구분해 실리는지 단언하기 위함이다.
+    { ...makeCharacter(CHAR_A, ACCOUNT_A, ROOM_START), name: NAME_A },
+    { ...makeCharacter(CHAR_B, ACCOUNT_B, ROOM_START), name: NAME_B },
     // char C는 훈련방에 상주하며 정확히 1레벨분 exp·gold를 갖는다(연마 시나리오 전용).
     {
       ...makeCharacter(CHAR_C, ACCOUNT_C, ROOM_TRAIN),
@@ -231,12 +241,14 @@ function buildHarness(): LiveWorldHarness {
     // 이 하네스의 다른 의존과 같이 합성으로 둔다 — 아직 소비자가 없고, 이 파일은 bundle 리터럴을
     // 자체 구성하므로 boot가 무엇을 실었는지는 여기서 검출되지 않는다. 필수 필드 type-check는
     // 필드 존재만 증명하고 값의 정합성은 증명하지 못한다 — 실 검출자는 기준 인덱스를 싣는 study e2e다.
-    objectTemplates: new Map(),
     // 사망 seam 원재료 — 이 하네스는 소환·리스폰 경로를 검증하지 않아 빈 인덱스와 신규 발급기를 싣는다.
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),
     markDirty: (collection, id, snapshot) => saveEngine.markDirty(collection, id, snapshot),
+    markDirtyRelocating: (collection, id, snapshot) =>
+      saveEngine.markDirtyRelocating(collection, id, snapshot),
     peekPending: (collection, id) => saveEngine.peekPending(collection, id),
+    peekPendingObjects: () => saveEngine.peekPendingObjects(),
     currentHour: () => 12, // pass-move 시간 게이트 통과(밤 게이트 회피)
     // P-flag 합성 시점 seam(#120 study 경로). 테스트는 고정 틱을 쓴다 — 만료 판정이 시간에 흔들리지 않게.
     now: () => 0,
@@ -248,8 +260,8 @@ function buildHarness(): LiveWorldHarness {
   const sessionAuth = new InMemorySessionAuthAdapter({
     cookieToAccount: { [COOKIE_A]: ACCOUNT_A, [COOKIE_B]: ACCOUNT_B, [COOKIE_C]: ACCOUNT_C },
     characters: {
-      [ACCOUNT_A]: [{ characterId: CHAR_A, name: '무한전사', class: CHAR_CLASS, race: 1, level: 7 }],
-      [ACCOUNT_B]: [{ characterId: CHAR_B, name: '무한도적', class: CHAR_CLASS, race: 1, level: 7 }],
+      [ACCOUNT_A]: [{ characterId: CHAR_A, name: NAME_A, class: CHAR_CLASS, race: 1, level: 7 }],
+      [ACCOUNT_B]: [{ characterId: CHAR_B, name: NAME_B, class: CHAR_CLASS, race: 1, level: 7 }],
       [ACCOUNT_C]: [
         { characterId: CHAR_C, name: '무한수련생', class: CHAR_CLASS, race: 1, level: 7 },
       ],
@@ -257,20 +269,29 @@ function buildHarness(): LiveWorldHarness {
   })
 
   const app = buildApp({ sessionAuth, liveWorldDeps: bundle })
-  return { app, roomStart, roomDest, roomTrain, characterRepo, saveEngine }
+  return { app, roomStart, roomDest, roomTrain, characterRepo, saveEngine, bundle }
 }
 
 /**
- * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room까지 왕복시킨다.
+ * 소켓을 connect→hello→ready→characterList→prompt→selectCharacter→entered→world:room→inventory:snapshot
+ * →character:stats까지 왕복시킨다.
  *
- * 라이브 월드 주입 시 배치가 entered 직후 world:room을 발생시키므로(constraint #5), 그 여분 프레임을 명시적으로
- * 소비해 이후 chat/echo 단언이 어긋나지 않게 한다. 진입 프레임(session:entered 또는 session:resumed)과 뒤이은
- * world:room을 함께 돌려줘 호출자가 재접속(resumed) 여부를 단언하게 한다.
+ * 라이브 월드 주입 시 배치가 entered 직후 world:room·진입 인벤 스냅샷(`reason:'entry'`)·진입 스탯 스냅샷
+ * (`character:stats`)을 발생시키므로(constraint #5, #222 §3.5), 그 여분 프레임을 명시적으로 소비해 이후
+ * chat/echo 단언이 어긋나지 않게 한다. 진입 프레임(session:entered 또는 session:resumed)과 뒤이은
+ * world:room·inventory:snapshot·character:stats를 함께 돌려줘 호출자가 재접속(resumed) 여부와 진입 순서를
+ * 단언하게 한다(헬퍼의 소비 순서가 곧 프레임 순서다).
  */
 async function enterWorld(
   client: WebSocket,
   characterId: string,
-): Promise<{ reader: MessageReader; entered: ServerEvent; room: ServerEvent }> {
+): Promise<{
+  reader: MessageReader
+  entered: ServerEvent
+  room: ServerEvent
+  inventory: ServerEvent
+  stats: ServerEvent
+}> {
   const reader = createMessageReader(client)
   await waitForOpen(client)
   await reader.next() // system:hello
@@ -280,7 +301,9 @@ async function enterWorld(
   client.send(JSON.stringify({ type: 'session:selectCharacter', characterId }))
   const entered = await reader.next() // session:entered | session:resumed
   const room = await reader.next() // world:room(배치 통지)
-  return { reader, entered, room }
+  const inventory = await reader.next() // inventory:snapshot{reason:'entry'}(진입 인벤 동기화)
+  const stats = await reader.next() // character:stats(진입 스탯 스냅샷)
+  return { reader, entered, room, inventory, stats }
 }
 
 /**
@@ -336,6 +359,15 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
     return client
   }
 
+  it('묶음 markDirtyRelocating은 실 SaveEngine.markDirtyRelocating으로 위임된다(툼스톤이 pending으로 보인다)', () => {
+    const h = buildHarness()
+    apps.push(h.app)
+
+    h.bundle.markDirtyRelocating('objects', 'probe-obj', { _id: 'probe-obj', deleted: true })
+
+    expect(h.saveEngine.peekPending('objects', 'probe-obj')).toEqual({ deleted: true })
+  })
+
   it('입장→배치→이동→occupants 갱신→방 채팅 전파→종료 저장을 한 흐름으로 관통한다', async () => {
     const h = buildHarness()
     const url = await startTracked(h.app)
@@ -345,6 +377,15 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
     const a = await enterWorld(clientA, CHAR_A)
     expect(a.entered).toMatchObject({ type: 'session:entered', characterId: CHAR_A })
     expect(a.room).toMatchObject({ type: 'world:room', roomId: ROOM_START })
+    expect(a.inventory).toEqual({ type: 'inventory:snapshot', reason: 'entry', items: [] })
+    // 진입 뷰의 마지막 프레임은 문서 값을 실은 스탯 스냅샷이다(room → inventory → stats 순서는 헬퍼 소비 순서).
+    expect(a.stats).toMatchObject({
+      type: 'character:stats',
+      hpCurrent: 42,
+      level: 7,
+      stats: [16, 18, 12, 10, 14],
+      gold: 100,
+    })
 
     const clientB = trackedClient(url, COOKIE_B)
     const b = await enterWorld(clientB, CHAR_B)
@@ -370,6 +411,7 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
       type: 'chat:said',
       channel: 'say',
       speakerCharacterId: CHAR_A,
+      speakerName: NAME_A,
       text: '안녕',
     })
     const bHeardA = await b.reader.next()
@@ -377,6 +419,7 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
       type: 'chat:said',
       channel: 'say',
       speakerCharacterId: CHAR_A,
+      speakerName: NAME_A,
       text: '안녕',
     })
 
@@ -395,16 +438,28 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
     // A가 도착 방에서 발화 → A는 자기 것을 받는다(fan-out 완료 증명). 분리된 B에는 도달하지 않아야 한다.
     clientA.send(JSON.stringify({ type: 'chat:message', channel: 'say', text: '멀리서', id: 'a2' }))
     const aHeardOwn2 = await a.reader.next()
-    expect(aHeardOwn2).toMatchObject({ type: 'chat:said', speakerCharacterId: CHAR_A, text: '멀리서' })
+    expect(aHeardOwn2).toMatchObject({
+      type: 'chat:said',
+      speakerCharacterId: CHAR_A,
+      speakerName: NAME_A,
+      text: '멀리서',
+    })
 
     // A의 발화 fan-out이 완결된 뒤 B가 시작 방에서 sentinel을 발화한다. A의 chat이 방 경계를 넘어 B에 샜다면
     // 서버 처리 순서상 B 큐에서 sentinel보다 앞에 놓이므로, B가 받는 다음 chat:said는 반드시 B 자신의
     // sentinel이어야 한다 — 방 경계 준수(A 미도달)와 소켓 liveness(B 수신)를 한 단언으로 증명한다. 타임아웃
     // race('아무 것도 안 옴') 대신 결정적 predicate라 CI 지터에 강하고, nextChatSaid가 비-chat 프레임을 걸러
     // 미래 이동-방송 기능에도 견고하다.
-    clientB.send(JSON.stringify({ type: 'chat:message', channel: 'say', text: '여기있음', id: 'b2' }))
+    clientB.send(
+      JSON.stringify({ type: 'chat:message', channel: 'say', text: '여기있음', id: 'b2' }),
+    )
     const bNextChat = await nextChatSaid(b.reader)
-    expect(bNextChat).toMatchObject({ type: 'chat:said', speakerCharacterId: CHAR_B, text: '여기있음' })
+    expect(bNextChat).toMatchObject({
+      type: 'chat:said',
+      speakerCharacterId: CHAR_B,
+      speakerName: NAME_B,
+      text: '여기있음',
+    })
 
     // ── 7) 종료 저장 — 서버 주도 일괄 종료로 onSessionEnd(markDirty→release)를 실행한 뒤 강제 flush. ──
     // 소켓 close 단독으로는 onSessionEnd가 실행되지 않으므로(link-dead만 표시), markShuttingDown→converge로
@@ -417,6 +472,37 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
     // markDirty에서만 온다(종료 lifecycle 경로가 실제 실행됐음 증명, constraint #2).
     expect(h.characterRepo.updates.get(CHAR_A)).toMatchObject({ currentRoom: ROOM_DEST })
     expect(h.characterRepo.updates.get(CHAR_B)).toMatchObject({ currentRoom: ROOM_START })
+  })
+
+  it('같은 방 두 세션이 서로 say를 보내면 양쪽이 상대 speakerName이 실린 chat:said를 받는다', async () => {
+    const h = buildHarness()
+    const url = await startTracked(h.app)
+
+    const clientA = trackedClient(url, COOKIE_A)
+    const a = await enterWorld(clientA, CHAR_A)
+    const clientB = trackedClient(url, COOKIE_B)
+    const b = await enterWorld(clientB, CHAR_B)
+    await waitFor(() => h.roomStart.occupants.has(CHAR_A) && h.roomStart.occupants.has(CHAR_B))
+
+    // A가 먼저 말한다 — B는 A의 이름이 실린 chat:said를 받는다(A의 presence 프레임 등은 nextChatSaid가 건너뛴다).
+    clientA.send(JSON.stringify({ type: 'chat:message', channel: 'say', text: '안녕', id: 'a1' }))
+    expect(await nextChatSaid(b.reader)).toEqual({
+      type: 'chat:said',
+      channel: 'say',
+      speakerCharacterId: CHAR_A,
+      speakerName: NAME_A,
+      text: '안녕',
+    })
+    // A 자신의 에코를 소비한 뒤 B가 답한다 — A는 B의 이름이 실린 chat:said를 받는다.
+    expect(await nextChatSaid(a.reader)).toMatchObject({ speakerCharacterId: CHAR_A })
+    clientB.send(JSON.stringify({ type: 'chat:message', channel: 'say', text: '반가워', id: 'b1' }))
+    expect(await nextChatSaid(a.reader)).toEqual({
+      type: 'chat:said',
+      channel: 'say',
+      speakerCharacterId: CHAR_B,
+      speakerName: NAME_B,
+      text: '반가워',
+    })
   })
 
   it('훈련방에서 progress:train으로 레벨업하고 상승한 level·차감된 gold가 전체 문서로 저장된다', async () => {
@@ -501,6 +587,14 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
     expect(second.entered).toMatchObject({ type: 'session:resumed', characterId: CHAR_A })
     // 라이브 currentRoom(도착 방)이 world:room에 보존돼 통지된다.
     expect(second.room).toMatchObject({ type: 'world:room', roomId: ROOM_DEST })
+    // 재연결도 world:room 뒤 진입 인벤 스냅샷을 정확히 1회 받는다(#222 §3.5).
+    expect(second.inventory).toEqual({ type: 'inventory:snapshot', reason: 'entry', items: [] })
+    // 재연결 진입 뷰도 스탯 스냅샷으로 끝난다 — 라이브 엔트리의 문서 값(재로드 없음)을 싣는다.
+    expect(second.stats).toMatchObject({
+      type: 'character:stats',
+      stats: [16, 18, 12, 10, 14],
+      gold: 100,
+    })
 
     // 재접속은 재로드하지 않는다 — findById 호출수가 초기값(캐릭터당 1)으로 불변이다.
     expect(findByIdCallsForA()).toBe(1)
@@ -508,5 +602,121 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
     expect(inventoryCallsForA()).toBe(1)
     // 라이브 레지스트리의 단일 출처(currentRoom)도 도착 방을 유지한다.
     expect(h.app.wsSessionRegistry.get(CHAR_A)?.link).toBe('live')
+  })
+
+  it('진입 뒤 실 소켓으로 보낸 inventory:list에 라이브 인벤 전체를 inventory:snapshot{reason:list}로 답한다(#222 G7)', async () => {
+    const h = buildHarness()
+    // char A는 착용품 하나와 미착용품 하나를 소지한다 — 진입 스냅샷과 조회 스냅샷이 같은 전체를 싣는다.
+    const owned = [
+      makeObjectInstance({
+        _id: 'obj-a1',
+        owner: { type: 'character', id: CHAR_A },
+        name: '장검',
+        equipped: true,
+        slot: 3,
+      }),
+      makeObjectInstance({ _id: 'obj-a2', owner: { type: 'character', id: CHAR_A }, name: '단검' }),
+    ]
+    h.characterRepo.hydrateInventory.mockImplementation((id) =>
+      Promise.resolve(id === CHAR_A ? owned : []),
+    )
+    const url = await startTracked(h.app)
+    const expectedItems = [
+      { id: 'obj-a1', name: '장검', equipped: true, slot: 3 },
+      { id: 'obj-a2', name: '단검', equipped: false, slot: null },
+    ]
+
+    const clientA = trackedClient(url, COOKIE_A)
+    const a = await enterWorld(clientA, CHAR_A)
+    expect(a.inventory).toEqual({
+      type: 'inventory:snapshot',
+      reason: 'entry',
+      items: expectedItems,
+    })
+
+    clientA.send(JSON.stringify({ type: 'inventory:list', id: 'inv-1' }))
+
+    // 플러그인이 inventory deps를 등록하지 않으면 여기서 error{unknown_type}이 온다.
+    expect(await a.reader.next()).toEqual({
+      type: 'inventory:snapshot',
+      reason: 'list',
+      items: expectedItems,
+    })
+  })
+
+  /**
+   * reader에서 `type` 프레임이 나올 때까지 소비한다 — 진입 순서에 따라 끼어드는 presence 방송 등은 건너뛴다.
+   * 관찰자 소켓의 다른 세션발 프레임 순서는 계약 밖이라 정확한 다음 프레임 대신 종류로 기다린다.
+   */
+  async function nextOfType<T extends ServerEvent['type']>(
+    reader: MessageReader,
+    type: T,
+  ): Promise<Extract<ServerEvent, { type: T }>> {
+    for (;;) {
+      const frame = await reader.next()
+      if (frame.type === type) return frame as Extract<ServerEvent, { type: T }>
+    }
+  }
+
+  it('실 소켓 item:get으로 방 바닥 일반 아이템을 주우면 item:got → inventory:added → world:room이 오고, inventory:list가 그 아이템을 싣는다(#222 G8 c)', async () => {
+    const h = buildHarness()
+    h.roomStart.items.push(
+      makeItem(`${ROOM_START}:i0`, '단검', undefined, [], { type: 5, weight: 1 }),
+    )
+    const url = await startTracked(h.app)
+
+    const clientA = trackedClient(url, COOKIE_A)
+    const a = await enterWorld(clientA, CHAR_A)
+    expect(a.inventory).toEqual({ type: 'inventory:snapshot', reason: 'entry', items: [] })
+
+    clientA.send(JSON.stringify({ type: 'item:get', target: '단검', id: 'g1' }))
+
+    expect(await a.reader.next()).toEqual({ type: 'item:got', itemName: '단검' })
+    const added = await a.reader.next()
+    expect(added).toMatchObject({
+      type: 'inventory:added',
+      item: { name: '단검', equipped: false, slot: null },
+      index: 0,
+    })
+    const room = await a.reader.next()
+    expect(room).toMatchObject({ type: 'world:room', roomId: ROOM_START })
+    // 방 뷰에서 주운 아이템이 빠졌다.
+    expect(JSON.stringify(room)).not.toContain('단검')
+    expect(h.roomStart.items).toHaveLength(0)
+
+    const addedItem = added.type === 'inventory:added' ? added.item : undefined
+    clientA.send(JSON.stringify({ type: 'inventory:list', id: 'inv-1' }))
+    expect(await a.reader.next()).toEqual({
+      type: 'inventory:snapshot',
+      reason: 'list',
+      items: [addedItem],
+    })
+  })
+
+  it('같은 방 다른 플레이어가 이미 주워진 아이템을 다시 주우려 하면 not-found 문구로 거부된다(#222 G8 d)', async () => {
+    const h = buildHarness()
+    h.roomStart.items.push(
+      makeItem(`${ROOM_START}:i0`, '단검', undefined, [], { type: 5, weight: 1 }),
+    )
+    const url = await startTracked(h.app)
+
+    const clientA = trackedClient(url, COOKIE_A)
+    const a = await enterWorld(clientA, CHAR_A)
+    const clientB = trackedClient(url, COOKIE_B)
+    const b = await enterWorld(clientB, CHAR_B)
+    await waitFor(() => h.roomStart.occupants.has(CHAR_A) && h.roomStart.occupants.has(CHAR_B))
+
+    // A가 먼저 줍는다 — B는 관찰자로 item:observed를 받는다(재줍기 시점에 줍기가 끝났음을 보장).
+    clientA.send(JSON.stringify({ type: 'item:get', target: '단검', id: 'ga' }))
+    expect(await nextOfType(a.reader, 'item:got')).toEqual({ type: 'item:got', itemName: '단검' })
+    expect(await nextOfType(b.reader, 'item:observed')).toMatchObject({ itemName: '단검' })
+
+    clientB.send(JSON.stringify({ type: 'item:get', target: '단검', id: 'gb' }))
+    expect(await nextOfType(b.reader, 'error')).toEqual({
+      type: 'error',
+      code: 'rule_rejected',
+      message: '그런건 여기 없어요.',
+      correlationId: 'gb',
+    })
   })
 })

@@ -1,7 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import type { CreatureInstance, PermMonSlot, RoomNode } from 'shared'
 import { onCreatureDeath, onDeathSummon } from './creatureDeath.js'
-import { buildSpawnTemplateIndex, createInstanceIdAllocator, type SpawnTemplate } from './spawn.js'
+import {
+  buildSpawnTemplateIndex,
+  createInstanceIdAllocator,
+  type SpawnTemplate,
+  type SpawnTemplateIndex,
+} from './spawn.js'
 import { F_SET, MPERMT, MSUMMO } from './hexFlags.js'
 import { cadenceSec } from './nextAction.js'
 
@@ -190,6 +195,47 @@ describe('onCreatureDeath — 활성 집합·방 creatures[] 제거', () => {
 
     expect(() => onCreatureDeath(dead, room, 500, deps())).not.toThrow()
     expect(room.creatures).toHaveLength(0)
+  })
+})
+
+describe('onCreatureDeath — 의존 실패에도 제거는 항상 실행된다(finally)', () => {
+  // 프로덕션 의존은 던질 경로가 없지만 deps가 주입 seam이므로 방어한다. 죽은 몬스터가 방에 남으면
+  // hp<1 몬스터가 재지목·재사망한다(사망 seam 불변식 I2). 예외는 삼키지 않는다 — 격리는 seam 책임이다.
+  it('소환 단계에서 id 발급기가 던지면 예외를 다시 던지되 죽은 몬스터는 방에서 빠져 있다', () => {
+    const survivor = creature({ instanceId: '50:c0', name: '생존몹' })
+    const dead = creature({
+      instanceId: '50:c1',
+      flags: F_SET(EMPTY_FLAGS, MSUMMO),
+      special: 123,
+    })
+    const room = makeRoom({ creatures: [survivor, dead] })
+    const failing = {
+      templates: buildSpawnTemplateIndex([template()]),
+      alloc: {
+        next: (): number => {
+          throw new Error('alloc 실패')
+        },
+      },
+    }
+
+    expect(() => onCreatureDeath(dead, room, 500, failing)).toThrow('alloc 실패')
+
+    expect(room.creatures).toEqual([survivor])
+  })
+
+  it('타이머 단계에서 템플릿 조회가 던져도(MPERMT) 죽은 몬스터는 방에서 빠져 있다', () => {
+    const dead = creature({ flags: F_SET(EMPTY_FLAGS, MPERMT), name: '고정몹' })
+    const room = makeRoom({ permMon: [permSlot({ ltime: 0, interval: 100, misc: 123 })], creatures: [dead] })
+    const throwingTemplates: SpawnTemplateIndex = Object.assign(new Map<number, SpawnTemplate>(), {
+      get: (): SpawnTemplate | undefined => {
+        throw new Error('templates 실패')
+      },
+    })
+    const failing = { templates: throwingTemplates, alloc: createInstanceIdAllocator() }
+
+    expect(() => onCreatureDeath(dead, room, 500, failing)).toThrow('templates 실패')
+
+    expect(room.creatures.includes(dead)).toBe(false)
   })
 })
 

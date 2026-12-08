@@ -9,6 +9,7 @@ import {
   CLEARS_TRANSIENT_ERROR,
   ERROR_LIFETIME,
   clearsTransientError,
+  clearsTransientErrorOn,
   isStickyError,
   type ErrorLifetime,
 } from './errorLifetime.js'
@@ -33,12 +34,23 @@ const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'progress:trained',
   'progress:studied',
   'combat:attacked',
+  'item:gotGold',
+  'item:got',
+  'inventory:added',
+  'inventory:snapshot',
+  'magic:cast',
 ]
 
 const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'world:presence',
   'chat:said',
   'character:stats',
+  'combat:round',
+  'combat:observed',
+  'combat:aggro',
+  'item:observed',
+  'magic:observed',
+  'magic:received',
   'system:hello',
   'system:reload',
   'debug:echo:result',
@@ -72,9 +84,43 @@ describe('clearsTransientError', () => {
   })
 })
 
+describe('clearsTransientErrorOn', () => {
+  const ROOM = {
+    type: 'world:room',
+    roomId: 1,
+    name: '',
+    longDesc: '',
+    exits: [],
+    occupants: [],
+    items: [],
+    creatures: [],
+  } as const satisfies ServerEvent
+
+  it('일반 world:room 스냅샷(이동·진입 결과)은 일시 오류를 해제한다', () => {
+    expect(clearsTransientErrorOn(ROOM)).toBe(true)
+  })
+
+  it('refresh 표지가 붙은 world:room(틱 경로 갱신)은 일시 오류를 해제하지 않는다', () => {
+    expect(clearsTransientErrorOn({ ...ROOM, refresh: true })).toBe(false)
+  })
+
+  it('world:room 밖의 이벤트는 타입 분류표를 따른다', () => {
+    expect(clearsTransientErrorOn({ type: 'session:entered', characterId: 'c1' })).toBe(true)
+    expect(clearsTransientErrorOn({ type: 'system:reload', reason: 'r' })).toBe(false)
+  })
+})
+
 describe('CLEARS_TRANSIENT_ERROR', () => {
   it('키 집합이 serverEventSchema의 type 리터럴 집합과 같다', () => {
-    const schemaTypes = serverEventSchema.options.map((option) => option.shape.type.value)
+    // magic:cast처럼 판별 유니언이 중첩된 멤버는 모든 하위 멤버의 type을 펼쳐 모은다 — 하위 멤버마다 type이
+    // 다르게 잘못 선언돼도 누락 없이 드러나도록 첫 멤버만 읽지 않는다. 중복은 Set으로 합친다.
+    const schemaTypes = new Set(
+      serverEventSchema.options.flatMap((option) =>
+        'shape' in option
+          ? [option.shape.type.value]
+          : option.options.map((member) => member.shape.type.value),
+      ),
+    )
     expect(Object.keys(CLEARS_TRANSIENT_ERROR).sort()).toEqual([...schemaTypes].sort())
   })
 

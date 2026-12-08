@@ -14,10 +14,15 @@
 export const MPERMT = 0
 /** 숨음(hidden) 상태 — MHIDDN(mtype.h). 방 표시 루틴이 목록에서 제외(room.c 방 표시 + creature 나열). */
 export const MHIDDN = 1
-/** 투명(invisibility) 상태 — MINVIS(mtype.h). 방 표시 루틴이 목록에서 제외(관찰자 PDINVI 예외는 후속 항목). */
+/** 투명(invisibility) 상태 — MINVIS(mtype.h). 방 표시 루틴이 목록에서 제외(관찰자 PDINVI 예외는 #129 담당). */
 export const MINVIS = 2
 /** 무차별 공격형. */
 export const MAGGRE = 6
+/**
+ * 보물 경비 — MGUARD(mtype.h:418 "Guards treasure"). 방에 이 비트를 든 몬스터가 있으면 class < CARETAKER
+ * 플레이어의 줍기를 막는다(command2.c `get`의 `first_mon` 순회, 가시성 무관).
+ */
+export const MGUARD = 7
 /** 투명 탐지(Detect invisibility) — MDINVI(mtype.h:432). aggro 타깃선정 시 PINVIS 플레이어 자격 부여(update.c:589~592). */
 export const MDINVI = 21
 /** 독 특수공격 — MPOISS(mtype.h). 근접 후 독 부여 게이트 rng(1,100)<=15(update.c:387~480). */
@@ -50,6 +55,11 @@ export const MMGONL = 20
 export const MENONL = 22
 /** 절대 해칠 수 없음 — MUNKIL(mtype.h:435). 전투 대상 무적 무조건 거부(command5.c:146). */
 export const MUNKIL = 24
+/**
+ * 고정 금화 — MNRGLD(mtype.h:436 "Monster has fixed amt of gold"). 스폰 금화 랜덤화 제외
+ * 게이트(update.c:186·room.c:378·creature.c:881).
+ */
+export const MNRGLD = 25
 /** 마법 저항(몬스터) — MRMAGI(mtype.h:438). offensive_spell 데미지 감산 게이트(magic1.c:1113). */
 export const MRMAGI = 27
 /** 혼동(befuddle) 저항 — MRBEFD(mtype.h:454 "Monster resists stun only"). 혼동술 dur=3 단축(magic3.c:775). */
@@ -154,9 +164,18 @@ export const PRMAGI = 32
 export const OPERMT = 0
 /** 숨겨진 아이템(회수 불가). */
 export const OHIDDN = 1
-/** 투명 아이템 — OINVIS(mtype.h). 방 바닥 목록에서 제외(object.c:174 list_obj, 관찰자 PDINVI 예외는 후속 항목). */
+/** 투명 아이템 — OINVIS(mtype.h). 방 바닥 목록에서 제외(object.c:174 list_obj, 관찰자 PDINVI 예외는 #129 담당). */
 export const OINVIS = 2
-/** 영구2(회수 불가). */
+/** 컨테이너 — OCONTN(mtype.h:482). 미착용 컨테이너의 `shotscur`(내용물 수)를 소지 개수에 더한다(count_inv). */
+export const OCONTN = 6
+/**
+ * 무게 없는 보관 — OWTLES(mtype.h:483). 부모 컨테이너의 무게 합산(weight_obj)과 미착용 소지 무게
+ * 합산(weight_ply)에서 제외된다. 착용품은 OWTLES여도 무게를 센다.
+ */
+export const OWTLES = 7
+/** 임시 영구 — OTEMPP(mtype.h:484). 줍기 성공 시 OPERM2와 함께 해제된다(command2.c `get`). */
+export const OTEMPP = 8
+/** 영구2(회수 불가). 영구 인벤 아이템 — OPERM2(mtype.h:485). */
 export const OPERM2 = 9
 /** 집을 수 없음(회수 불가). */
 export const ONOTAK = 17

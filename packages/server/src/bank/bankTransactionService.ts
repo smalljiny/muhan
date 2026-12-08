@@ -24,7 +24,7 @@ import { DocumentNotFoundError } from '../repo/types.js'
  * 못한다 — 존재하지 않는 은행 계좌 입금은 BankCapExceededError로, 존재하지 않는 캐릭터 차감은
  * InsufficientFundsError로 표면화된다. 어느 경우든 돈은 이동하지 않고 트랜잭션이 abort되므로
  * 무결성 문제가 아닌 진단 정확도 한계다. 호출자가 없음/위반을 구분해야 하면 트랜잭션 내 존재
- * 사전조회를 추가한다(후속 seam).
+ * 사전조회를 추가한다(#203 담당).
  *
  * 불변식 6(은행 gold 상한 3억, 오라클 bank.c:314 유래): 입금은 value+amt ≤ 3억일 때만
  * 성공한다. MAX_BANK_GOLD 조건부 필터가 이를 원자적으로 강제한다.

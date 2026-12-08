@@ -1,0 +1,33 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.mjs"],
+      "project": ["scripts/**/*.{js,mjs}"],
+      "ignoreDependencies": ["prettier"]
+    },
+    "packages/server": {
+      "entry": ["src/index.ts"],
+      "project": ["src/**/*.ts"]
+    },
+    "packages/client": {
+      "entry": ["src/main.tsx"],
+      "project": ["src/**/*.{ts,tsx}", "e2e/**/*.ts"]
+    },
+    "packages/shared": {
+      "entry": ["src/index.ts", "src/protocol/index.ts"],
+      "project": ["src/**/*.ts"]
+    },
+    "packages/port": {
+      "entry": [
+        "convertWorld.js",
+        "parseRoom.js",
+        "templates.js",
+        "convertWorld.test.js",
+        "parseRoom.test.js",
+        "templates.test.js"
+      ],
+      "project": ["*.js"]
+    }
+  }
+}

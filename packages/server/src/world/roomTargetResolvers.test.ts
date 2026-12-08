@@ -1,8 +1,15 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { RoomNode } from 'shared'
-import { makeCreature, makeRoom, flagsHex, NO_FLAGS } from './roomFixtures.testutil.js'
-import { PDMINV, PDINVI, MINVIS } from './hexFlags.js'
-import { resolveRoomCreature, createRoomPlayerResolver } from './roomTargetResolvers.js'
+import { makeCreature, makeItem, makeRoom, flagsHex, NO_FLAGS } from './roomFixtures.testutil.js'
+import { PDMINV, PDINVI, MINVIS, MHIDDN, OINVIS, OHIDDN } from './hexFlags.js'
+import {
+  resolveRoomCreature,
+  resolveRoomItem,
+  createRoomPlayerResolver,
+  resolveRoomCreatureById,
+  resolveRoomItemById,
+  createRoomPlayerByIdResolver,
+} from './roomTargetResolvers.js'
 
 /**
  * 방 스코프 리졸버 2종 — 오라클 `creature.c:29-60 find_crt`의 가시성 게이트 + 순수 매처 위임.
@@ -220,5 +227,269 @@ describe('createRoomPlayerResolver', () => {
     resolve(room, '테', 2)
 
     expect([...room.occupants]).toEqual(['char-1', 'char-2'])
+  })
+})
+
+/**
+ * 방 아이템 리졸버 — 오라클 `object.c:143-147 find_obj`. OINVIS 게이트가 `match++` 앞이라 관찰자가
+ * PDINVI가 없으면 투명 아이템은 서수 슬롯을 차지하지 않는다. OHIDDN은 `find_obj`가 보지 않는다.
+ */
+describe('resolveRoomItem', () => {
+  it('이름 접두로 방 아이템을 고르고 room.items의 같은 참조를 돌려준다', () => {
+    const coin = makeItem('i-coin', '금화 5개')
+    const room = makeRoom({ items: [makeItem('i-sword', '단검'), coin] })
+
+    expect(resolveRoomItem(room, '금화', NO_FLAGS)).toBe(coin)
+  })
+
+  it('별칭(keys) 접두로도 고른다', () => {
+    const coin = { ...makeItem('i-coin', '금화 5개'), keys: ['동전', '돈', '금'] }
+    const room = makeRoom({ items: [coin] })
+
+    expect(resolveRoomItem(room, '동', NO_FLAGS)).toBe(coin)
+  })
+
+  it('서수는 room.items 배열 순서를 따른다(D11)', () => {
+    const room = makeRoom({
+      items: [makeItem('i-1', '동전'), makeItem('i-2', '동전'), makeItem('i-3', '동전')],
+    })
+
+    expect(resolveRoomItem(room, '동전', NO_FLAGS, 1)?.instanceId).toBe('i-1')
+    expect(resolveRoomItem(room, '동전', NO_FLAGS, 2)?.instanceId).toBe('i-2')
+    expect(resolveRoomItem(room, '동전', NO_FLAGS, 3)?.instanceId).toBe('i-3')
+    expect(resolveRoomItem(room, '동전', NO_FLAGS, 4)).toBeUndefined()
+  })
+
+  it('매치가 없으면 undefined', () => {
+    const room = makeRoom({ items: [makeItem('i-1', '단검')] })
+
+    expect(resolveRoomItem(room, '동전', NO_FLAGS)).toBeUndefined()
+  })
+
+  it('OINVIS 아이템은 PDINVI 없는 관찰자에게 후보가 아니며 서수 슬롯을 차지하지 않는다', () => {
+    const room = makeRoom({
+      items: [makeItem('i-invis', '동전', flagsHex(OINVIS)), makeItem('i-visible', '동전')],
+    })
+
+    expect(resolveRoomItem(room, '동전', NO_FLAGS, 1)?.instanceId).toBe('i-visible')
+    expect(resolveRoomItem(room, '동전', NO_FLAGS, 2)).toBeUndefined()
+  })
+
+  it('OINVIS 아이템도 PDINVI 관찰자에게는 후보로 남아 서수 슬롯을 차지한다', () => {
+    const room = makeRoom({
+      items: [makeItem('i-invis', '동전', flagsHex(OINVIS)), makeItem('i-visible', '동전')],
+    })
+
+    expect(resolveRoomItem(room, '동전', flagsHex(PDINVI), 1)?.instanceId).toBe('i-invis')
+    expect(resolveRoomItem(room, '동전', flagsHex(PDINVI), 2)?.instanceId).toBe('i-visible')
+  })
+
+  it('OHIDDN 아이템은 후보로 남는다(find_obj가 검사하지 않음)', () => {
+    const room = makeRoom({ items: [makeItem('i-hidden', '동전', flagsHex(OHIDDN))] })
+
+    expect(resolveRoomItem(room, '동전', NO_FLAGS)?.instanceId).toBe('i-hidden')
+  })
+
+  it('중첩 contains 안의 아이템은 후보가 아니다(방 바닥 목록만)', () => {
+    const room = makeRoom({
+      items: [makeItem('i-bag', '자루', NO_FLAGS, [makeItem('i-inner', '동전')])],
+    })
+
+    expect(resolveRoomItem(room, '동전', NO_FLAGS)).toBeUndefined()
+  })
+
+  it('room과 room.items를 변형하지 않는다', () => {
+    const items = [makeItem('i-invis', '동전', flagsHex(OINVIS)), makeItem('i-visible', '동전')]
+    const room = makeRoom({ items })
+    const snapshot = structuredClone(items)
+
+    resolveRoomItem(room, '동전', NO_FLAGS, 1)
+
+    expect(room.items).toBe(items)
+    expect(room.items).toEqual(snapshot)
+  })
+})
+
+/**
+ * id 리졸버 3종 — 이름 리졸버와 같은 가시성 게이트·후보 자격을 지키면서 id **완전 일치**로 찾는다.
+ * id 지목은 대상 해석 단계만 바꾸므로(D3) 게이트에 걸린 개체는 id가 맞아도 찾히지 않아야 한다.
+ */
+describe('resolveRoomCreatureById', () => {
+  it('id가 완전 일치하는 몬스터를 room.creatures 원소 참조 그대로 돌려준다', () => {
+    const target = makeCreature('c-2', '고블린')
+    const room = roomWithCreatures(makeCreature('c-1', '고블린'), target)
+
+    expect(resolveRoomCreatureById(room, 'c-2', NO_FLAGS)).toBe(target)
+  })
+
+  it('없는 id·접두만 맞는 id는 undefined', () => {
+    const room = roomWithCreatures(makeCreature('c-10', '고블린'))
+
+    expect(resolveRoomCreatureById(room, 'c-99', NO_FLAGS)).toBeUndefined()
+    expect(resolveRoomCreatureById(room, 'c-1', NO_FLAGS)).toBeUndefined()
+    expect(resolveRoomCreatureById(room, '', NO_FLAGS)).toBeUndefined()
+  })
+
+  it('DM 투명(class >= CARETAKER && PDMINV) 몬스터는 id가 맞아도 undefined', () => {
+    const room = roomWithCreatures(
+      makeCreature('c-dm', '고블린', { class: CARETAKER_CLASS, flags: flagsHex(PDMINV) }),
+    )
+
+    expect(resolveRoomCreatureById(room, 'c-dm', NO_FLAGS)).toBeUndefined()
+    expect(resolveRoomCreatureById(room, 'c-dm', flagsHex(PDINVI))).toBeUndefined()
+  })
+
+  it('DM 투명 결합 조건의 한쪽만 참이면 id로 찾힌다', () => {
+    const room = roomWithCreatures(
+      makeCreature('c-caretaker', '고블린', { class: CARETAKER_CLASS, flags: NO_FLAGS }),
+      makeCreature('c-bit', '고블린', { class: CARETAKER_CLASS - 1, flags: flagsHex(PDMINV) }),
+    )
+
+    expect(resolveRoomCreatureById(room, 'c-caretaker', NO_FLAGS)?.instanceId).toBe('c-caretaker')
+    expect(resolveRoomCreatureById(room, 'c-bit', NO_FLAGS)?.instanceId).toBe('c-bit')
+  })
+
+  it('MINVIS 몬스터는 PDINVI 없는 관찰자에게 undefined, PDINVI 관찰자에게는 찾힌다', () => {
+    const room = roomWithCreatures(makeCreature('c-invis', '유령', { flags: flagsHex(MINVIS) }))
+
+    expect(resolveRoomCreatureById(room, 'c-invis', NO_FLAGS)).toBeUndefined()
+    expect(resolveRoomCreatureById(room, 'c-invis', flagsHex(PDINVI))?.instanceId).toBe('c-invis')
+  })
+
+  it('MHIDDN(숨은) 몬스터도 id로 찾힌다 — 이름 해석과 같은 오라클 비대칭', () => {
+    const room = roomWithCreatures(makeCreature('c-hidden', '고블린', { flags: flagsHex(MHIDDN) }))
+
+    expect(resolveRoomCreatureById(room, 'c-hidden', NO_FLAGS)?.instanceId).toBe('c-hidden')
+    expect(resolveRoomCreature(room, '고블린', NO_FLAGS)?.instanceId).toBe('c-hidden')
+  })
+
+  it('room과 하위 배열을 변형하지 않는다', () => {
+    const room = roomWithCreatures(
+      makeCreature('c-dm', '고블린', { class: CARETAKER_CLASS, flags: flagsHex(PDMINV) }),
+      makeCreature('c-1', '고블린'),
+    )
+    const creatures = room.creatures
+    const snapshot = structuredClone(room)
+
+    resolveRoomCreatureById(room, 'c-1', NO_FLAGS)
+    resolveRoomCreatureById(room, 'c-dm', NO_FLAGS)
+
+    expect(room.creatures).toBe(creatures)
+    expect(room).toEqual(snapshot)
+  })
+})
+
+describe('resolveRoomItemById', () => {
+  it('id가 완전 일치하는 아이템을 room.items 원소 참조 그대로 돌려준다', () => {
+    const coin = makeItem('i-coin', '금화 5개')
+    const room = makeRoom({ items: [makeItem('i-sword', '단검'), coin] })
+
+    expect(resolveRoomItemById(room, 'i-coin', NO_FLAGS)).toBe(coin)
+  })
+
+  it('없는 id·접두만 맞는 id는 undefined', () => {
+    const room = makeRoom({ items: [makeItem('i-coin', '금화')] })
+
+    expect(resolveRoomItemById(room, 'i-none', NO_FLAGS)).toBeUndefined()
+    expect(resolveRoomItemById(room, 'i-co', NO_FLAGS)).toBeUndefined()
+  })
+
+  it('OINVIS 아이템은 PDINVI 관찰자일 때만 후보다', () => {
+    const invis = makeItem('i-invis', '동전', flagsHex(OINVIS))
+    const room = makeRoom({ items: [invis] })
+
+    expect(resolveRoomItemById(room, 'i-invis', NO_FLAGS)).toBeUndefined()
+    expect(resolveRoomItemById(room, 'i-invis', flagsHex(PDINVI))).toBe(invis)
+  })
+
+  it('OHIDDN 아이템은 id로 찾힌다(find_obj가 검사하지 않음)', () => {
+    const hidden = makeItem('i-hidden', '동전', flagsHex(OHIDDN))
+    const room = makeRoom({ items: [hidden] })
+
+    expect(resolveRoomItemById(room, 'i-hidden', NO_FLAGS)).toBe(hidden)
+  })
+
+  it('중첩 contains 안의 아이템은 id로도 찾히지 않는다(방 바닥 목록만)', () => {
+    const room = makeRoom({
+      items: [makeItem('i-bag', '자루', NO_FLAGS, [makeItem('i-inner', '동전')])],
+    })
+
+    expect(resolveRoomItemById(room, 'i-inner', NO_FLAGS)).toBeUndefined()
+  })
+
+  it('room과 room.items를 변형하지 않는다', () => {
+    const items = [makeItem('i-invis', '동전', flagsHex(OINVIS)), makeItem('i-visible', '동전')]
+    const room = makeRoom({ items })
+    const snapshot = structuredClone(room)
+
+    resolveRoomItemById(room, 'i-visible', NO_FLAGS)
+    resolveRoomItemById(room, 'i-invis', NO_FLAGS)
+
+    expect(room.items).toBe(items)
+    expect(room).toEqual(snapshot)
+  })
+})
+
+describe('createRoomPlayerByIdResolver', () => {
+  const names: Record<string, string> = {
+    'char-1': '가람',
+    'char-2': '가람별',
+    blank: '',
+  }
+  const resolveName = (characterId: string): string | undefined => names[characterId]
+
+  it('방 점유자이고 이름이 해석되는 characterId를 그대로 돌려준다', () => {
+    const resolve = createRoomPlayerByIdResolver(resolveName)
+    const room = makeRoom({ occupants: new Set(['char-1', 'char-2']) })
+
+    expect(resolve(room, 'char-1')).toBe('char-1')
+    expect(resolve(room, 'char-2')).toBe('char-2')
+  })
+
+  it('접두 매칭을 하지 않는다 — id 완전 일치만, 이름으로도 지목되지 않는다', () => {
+    const resolve = createRoomPlayerByIdResolver(resolveName)
+    const room = makeRoom({ occupants: new Set(['char-2']) })
+
+    expect(resolve(room, 'char-')).toBeUndefined()
+    expect(resolve(room, '가람')).toBeUndefined()
+    expect(resolve(room, '가람별')).toBeUndefined()
+  })
+
+  it('방에 없는 id는 이름이 해석돼도 undefined', () => {
+    const resolve = createRoomPlayerByIdResolver(resolveName)
+    const room = makeRoom({ occupants: new Set(['char-2']) })
+
+    expect(resolve(room, 'char-1')).toBeUndefined()
+  })
+
+  it('이름 미해석(undefined)·빈 문자열 이름 점유자는 undefined', () => {
+    const resolve = createRoomPlayerByIdResolver(resolveName)
+    const room = makeRoom({ occupants: new Set(['ghost', 'blank', 'char-1']) })
+
+    expect(resolve(room, 'ghost')).toBeUndefined()
+    expect(resolve(room, 'blank')).toBeUndefined()
+    expect(resolve(room, 'char-1')).toBe('char-1')
+  })
+
+  it('주입된 이름 리졸버에만 위임한다', () => {
+    const spy = vi.fn((characterId: string) => names[characterId])
+    const resolve = createRoomPlayerByIdResolver(spy)
+    const room = makeRoom({ occupants: new Set(['char-1']) })
+
+    expect(resolve(room, 'char-1')).toBe('char-1')
+    expect(spy).toHaveBeenCalledWith('char-1')
+  })
+
+  it('room과 occupants를 변형하지 않는다', () => {
+    const resolve = createRoomPlayerByIdResolver(resolveName)
+    const occupants = new Set(['char-1', 'ghost'])
+    const room = makeRoom({ occupants })
+    const snapshot = structuredClone(room)
+
+    resolve(room, 'char-1')
+    resolve(room, 'ghost')
+
+    expect(room.occupants).toBe(occupants)
+    expect(room).toEqual(snapshot)
   })
 })

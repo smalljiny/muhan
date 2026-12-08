@@ -4,7 +4,18 @@ import { SpellDispatch } from './dispatch.js'
 import { toCombatant } from '../combat/combatant.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
 import { seqRng } from '../combat/dice.testutil.js'
-import { F_SET, MPERMT, MNOCHA, MRMAGI, MRBEFD, MFEARS, MSILNC, MBLIND, MCHARM, MBEFUD } from '../world/hexFlags.js'
+import {
+  F_SET,
+  MPERMT,
+  MNOCHA,
+  MRMAGI,
+  MRBEFD,
+  MFEARS,
+  MSILNC,
+  MBLIND,
+  MCHARM,
+  MBEFUD,
+} from '../world/hexFlags.js'
 import { MAGE, FIGHTER } from '../combat/constants.js'
 import type { Caster } from './caster.js'
 import type { CastContext } from './castContext.js'
@@ -73,6 +84,7 @@ function makePlayer(over: Partial<PlayerCombatState> = {}): PlayerCombatState {
     class: FIGHTER,
     effectiveStrength: 10,
     effectiveIntelligence: 10,
+    piety: 0,
     armor: 0,
     thaco: 10,
     dexterity: 12,
@@ -82,6 +94,7 @@ function makePlayer(over: Partial<PlayerCombatState> = {}): PlayerCombatState {
     alignment: 0,
     weapon: null,
     nextAttackAt: 0,
+    nextCastAt: 0,
     ...over,
   }
 }
@@ -360,15 +373,18 @@ describe('player 대상은 보류(applied=false)', () => {
     ['befuddle', SPELL_NO.SBEFUD],
     ['blind', SPELL_NO.SBLIND],
     ['drain_exp', SPELL_NO.SDREXP],
-  ])('%s를 player 대상에 걸면 미부여(offensiveSpell player-resist defer 선례)', (_name, spellNo) => {
-    const h = dispatch().resolve(spellNo)!
-    const out = h({
-      caster: makeCaster(),
-      target: toCombatant(makePlayer()),
-      ctx: makeCtx([]), // player defer는 굴림 前 반환 — rng 미소비
-    })
-    expect(out).toEqual({ applied: false })
-  })
+  ])(
+    '%s를 player 대상에 걸면 미부여(offensiveSpell player-resist defer 선례)',
+    (_name, spellNo) => {
+      const h = dispatch().resolve(spellNo)!
+      const out = h({
+        caster: makeCaster(),
+        target: toCombatant(makePlayer()),
+        ctx: makeCtx([]), // player defer는 굴림 前 반환 — rng 미소비
+      })
+      expect(out).toEqual({ applied: false })
+    },
+  )
 })
 
 // ── 순수성(immutability) ─────────────────────────────────────────────────────
@@ -385,7 +401,11 @@ describe('순수 함수 — 입력 creature를 변형하지 않는다', () => {
   it('drain_exp가 target.instance.experience를 변형하지 않는다(pure-report)', () => {
     const h = dispatch().resolve(SPELL_NO.SDREXP)!
     const creature = makeCreature({ experience: 1000 })
-    h({ caster: makeCaster({ level: 20 }), target: toCombatant(creature), ctx: makeCtx([5, 5, 5, 5, 5]) })
+    h({
+      caster: makeCaster({ level: 20 }),
+      target: toCombatant(creature),
+      ctx: makeCtx([5, 5, 5, 5, 5]),
+    })
     expect(creature.experience).toBe(1000)
   })
 })

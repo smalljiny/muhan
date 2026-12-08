@@ -1,7 +1,7 @@
 /**
  * 상점 서비스 순수 함수 — A8 §8(RSHOPP 상점)의 매매·수리를 gold-게이트 순수 변환으로 이식한다.
  * MongoDB·Character·ObjectInstance에 의존하지 않고 좁은 구조 입력만 다룬다. 영속화·인벤토리
- * 연결(_id·owner·slot·schemaVersion)·재고 소싱은 호출자(#106, 후속 토픽)의 책임이다.
+ * 연결(_id·owner·slot·schemaVersion)·재고 소싱은 호출자(#203, 후속 토픽)의 책임이다.
  *
  * 입력 self-defense: 각 함수는 진입점에서 숫자 입력(gold·invCount·value·piety·shotscur·shotsmax)을
  * assertNonNegativeInt로 0 이상 정수로 강제한다 — 음수·소수·NaN이면 가격/잔액 산술이 gold 생성·손실
@@ -16,9 +16,9 @@
  * 공식을 재유도하지 않는다. 재고 소싱 위치(월드 데이터 vs 상점 설정)는 Open Q#2로 보류하며,
  * shopItem을 파라미터로 받아 D5(rom_num+1 인접 규칙) 같은 방 번호 로직을 두지 않는다.
  *
- * 확장 설계: buy는 shopService.ts의 첫 함수다. 후속 purchase(G4)·sell(G5)·repair(G6)가 같은
- * 파일에 추가되며 ShopRejectError·ShopRejectReason을 재사용한다. buy는 RNG가 없어 ctx 파라미터를
- * 두지 않는다 — G5/G6가 `ctx: { rng }`를 자체 시그니처에 도입한다.
+ * 확장 설계: buy는 shopService.ts의 첫 함수다. purchase(G4)·sell(G5)·repair(G6)가 같은 파일에
+ * 있으며 ShopRejectError·ShopRejectReason을 재사용한다. 이들의 라이브 명령 연결은 #203 담당이다.
+ * buy는 RNG가 없어 ctx 파라미터를 두지 않는다 — G5/G6가 `ctx: { rng }`를 자체 시그니처에 도입한다.
  */
 
 import { buyPrice, mobBuyPrice, sellPrice, repairCost, bonusOf } from 'shared'
@@ -26,7 +26,7 @@ import type { CombatRng } from '../combat/dice.js'
 
 /**
  * 상점 재고/얻는 아이템의 좁은 구조 입력 — 완전한 ObjectInstance가 아니다. 캐릭터 인벤토리
- * 연결(_id·owner·slot·schemaVersion)은 호출자(#106)가 담당한다.
+ * 연결(_id·owner·slot·schemaVersion)은 호출자(#203)가 담당한다.
  */
 export interface ShopItem {
   readonly objnum: number
@@ -42,7 +42,7 @@ export interface BuyerState {
 }
 
 /**
- * 상점 거래 거부 사유 — buy(G3)는 gold 부족·개수 상한을 낸다. 후속 G4/G5/G6가 사유를 추가한다
+ * 상점 거래 거부 사유 — buy(G3)는 gold 부족·개수 상한을 낸다. G4/G5/G6가 사유를 더한다(명령 연결은 #203)
  * (mob-count-limit·low-value·low-quality·bound-item·non-empty-container·unsellable-type ...).
  */
 export type ShopRejectReason =
@@ -107,9 +107,9 @@ function cloneShopItem(item: ShopItem): ShopItem {
 
 /**
  * 상점 아이템을 구매한다(buy, A8 §8 RSHOPP). 상점은 복제·무소진이므로 재고 원본을 변이하지 않고
- * 소유자 없는 클론 디스크립터를 반환한다(_id·owner 연결은 #106의 몫). 오라클이 클론 직후 수행하는
+ * 소유자 없는 클론 디스크립터를 반환한다(_id·owner 연결은 #203의 몫). 오라클이 클론 직후 수행하는
  * 영구 플래그 해제(OPERM2/OPERMT/OTEMPP)는 ShopItem이 플래그를 담지 않으므로 완전 인스턴스
- * 연결 시점에 호출자(#106)가 수행한다.
+ * 연결 시점에 호출자(#203)가 수행한다.
  *
  * 게이트: gold < buyPrice(value)면 insufficient-gold로 거부. 개수는 구매 *전* invCount가 200을
  * 넘으면(invCount > 200) count-limit으로 거부한다 — 오라클 pre-purchase strict `>` 경계이며,
@@ -143,8 +143,8 @@ export function buy(
 
 /**
  * 몬스터 상점에서 아이템을 얻는다(purchase, A8 §8 MPURIT). 몬스터는 템플릿을 무한 복제하므로 재고 원본을
- * 변이하지 않고 소유자 없는 클론 디스크립터를 반환한다(_id·owner 연결은 #106의 몫). 어느 템플릿을
- * 클론할지 — 몬스터의 carry[]에서 itemRef→템플릿 해석 — 는 호출자(#106)의 책임이다. purchase는 이미
+ * 변이하지 않고 소유자 없는 클론 디스크립터를 반환한다(_id·owner 연결은 #203의 몫). 어느 템플릿을
+ * 클론할지 — 몬스터의 carry[]에서 itemRef→템플릿 해석 — 는 호출자(#203)의 책임이다. purchase는 이미
  * 해석된 템플릿 아이템을 파라미터로 받는다(몬스터 AI·carry[] 인덱싱 없음).
  *
  * 게이트: gold < mobBuyPrice(value)(= max(10, value))면 insufficient-gold로 거부한다 — 저가
@@ -230,7 +230,7 @@ export interface PawnItem {
  * (`gold += sellPrice` 두 번)를 그대로 재현해 payout에 sellPrice를 한 번 더 더한다 → lucky payout은
  * 2*sellPrice다. A8 §10-e에 따라 오라클의 time(0) 벽시계 의존은 버리고 확률 1/250(콘텐츠)만 보존한다.
  *
- * 순수 함수: char·item을 변이하지 않고 새 결과 객체를 반환한다. 영속화·인벤토리 제거는 호출자(#106)의 몫.
+ * 순수 함수: char·item을 변이하지 않고 새 결과 객체를 반환한다. 영속화·인벤토리 제거는 호출자(#203)의 몫.
  */
 export function sell(
   char: { gold: number },
@@ -300,7 +300,7 @@ export interface RepairItem {
  * 성공은 2회다. 순수 함수: char·item을 변이하지 않고 새 결과 객체를 반환한다.
  *
  * 보류 범위(이 좁은 타입 밖 — 기록된 결정):
- *   - 자격 게이트(#106, caller-eligibility): ONOFIX(수리 불가 플래그), "무기·방어구만"
+ *   - 자격 게이트(#203, caller-eligibility): ONOFIX(수리 불가 플래그), "무기·방어구만"
  *     (type > MISSILE && type != ARMOR), "아직 멀쩡"(shotscur > MAX(3, trunc(shotsmax/10)))은
  *     item flags/type을 요구하므로 RepairItem 밖이다. 호출자가 repair 호출 전 검사한다.
  *   - 인챈트 저하(#85/#86, 인챈트 토픽): OENCHA 아이템의 adjustment 강등(mrand(1,50) > piety면

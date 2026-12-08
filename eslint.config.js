@@ -6,6 +6,7 @@ import tseslint from 'typescript-eslint'
 // - TS 패키지(shared·server·client): 타입 인지 규칙 (projectService)
 // - config .ts(vitest.config 등): 어느 tsconfig에도 없어 projectService 불가 → non-type-checked 블록
 // - port(packages/port/**/*.js): 1993 파생 순수 CommonJS, non-type-checked 블록으로 분리
+// - scripts/**: 루트 Node 실행 스크립트(ESM .mjs 포함), non-type-checked 블록
 export default tseslint.config(
   {
     ignores: ['**/dist/**', '**/coverage/**', '**/.turbo/**', '**/node_modules/**'],
@@ -57,6 +58,14 @@ export default tseslint.config(
     extends: [tseslint.configs.disableTypeChecked],
     languageOptions: {
       sourceType: 'commonjs',
+      globals: { ...globals.node },
+    },
+  },
+  // 루트 scripts — Node 실행 스크립트(ESM .mjs 포함), 타입 인지 비활성
+  {
+    files: ['scripts/**/*.{js,mjs}'],
+    extends: [tseslint.configs.disableTypeChecked],
+    languageOptions: {
       globals: { ...globals.node },
     },
   },

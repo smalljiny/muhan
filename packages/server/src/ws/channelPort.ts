@@ -13,9 +13,13 @@ import type { ActorContext } from './actorContext.js'
  * 호출부(채팅 핸들러)를 조정한다. 지금은 async seam을 주석으로만 남기고 동기로 유지한다.
  */
 
-/** 채널 전달 컨텍스트 — 발화자·채널·내용 + 선택적 대상. target은 값이 있을 때만 키를 싣는다. */
+/**
+ * 채널 전달 컨텍스트 — 발화자·발화자 표시 이름·채널·내용 + 선택적 대상. target은 값이 있을 때만 키를 싣는다.
+ * speakerName은 채팅 핸들러가 전달 전에 해석한 발화 시점의 이름이다(미해석이면 전달 자체를 하지 않는다).
+ */
 export interface ChannelDeliveryContext {
   readonly speaker: ActorContext
+  readonly speakerName: string
   readonly channel: 'say' | 'yell' | 'broadcast' | 'emote'
   readonly text: string
   readonly target?: string

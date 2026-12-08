@@ -1,15 +1,16 @@
-import { bonusOf, ospellOf, type CreatureInstance } from 'shared'
+import { bonusOf, ospellOf, type CreatureInstance, type OspellEntry } from 'shared'
 import type { CombatRng } from '../combat/dice.js'
 import type { ResolveContext } from '../combat/resolveAttack.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
 import type { SpellCastResult } from '../combat/combatTick.js'
 import { toCombatant } from '../combat/combatant.js'
-import { MAGE } from '../combat/constants.js'
+import { ASSASSIN, BARBARIAN, CLERIC, FIGHTER, INVINCIBLE, PALADIN } from '../combat/constants.js'
 import { F_ISSET } from '../world/hexFlags.js'
-import { toCaster } from './caster.js'
-import { applyCastGate } from './gate.js'
+import { toCaster, type Caster } from './caster.js'
+import { evaluateGate } from './gate.js'
+import { spellFail } from './spellFail.js'
 import { SpellDispatch } from './dispatch.js'
-import { registerOffensiveSpells, type OffensiveSpellHandler } from './offensiveSpell.js'
+import { castOffensiveAt } from './castOffensive.js'
 import {
   registerInstantEffects,
   type HealOutcome,
@@ -24,11 +25,14 @@ import type { CastContext } from './castContext.js'
  *   - 'cast' = 이번 라운드 근접을 주문이 대체한다(combatTick doMelee=false, update.c:348 return 1).
  *   - 'none' = 주문이 발동하지 않아 근접이 진행된다(return 0).
  *
- * ## 게이트가 곧 라운드 분기 (magic1.c:820-841 offensive_spell CAST 게이트)
+ * ## 게이트가 곧 라운드 분기 (magic1.c:820-841·1086-1115 offensive_spell CAST 경로)
  * 오라클 offensive_spell은 how==CAST일 때 함수 진입부에서 mana(`mpcur<mp`)·knowledge(`!S_ISSET`)를
- * 검사해 실패 시 return(0)한다. 이 포트는 그 게이트를 S4 applyCastGate(mana→class→knowledge)로 분리
- * 연결하고, 통과(마나 소비 발생) 시에만 S5 offensiveSpell(데미지 전용)을 호출한다. 게이트 실패는 곧
- * 'none'(근접 진행)이라 mana·class·knowledge 어느 게이트가 막든 오라클 return(0)과 동일하게 접힌다.
+ * 검사해 실패 시 return(0)한다. 이 포트는 그 검사를 `evaluateGate`(mana·knowledge만, 클래스 단계 없음)로
+ * 하고, 통과하면 공통 코어 `castOffensiveAt`(castOffensive.ts)에 넘긴다. 코어는 오라클 순서대로
+ * 마나 소비 → spell_fail → 피해 주사위 → tier5 도술사 검사 → 피해 적용을 진행한다(#221). 결과 매핑:
+ *   - hit → 'cast'(근접 대체)
+ *   - failed(spell_fail 실패)·mage-only(비-MAGE tier5 차단) → 'none'(근접 진행, 마나 소비 유지)
+ * 게이트 실패도 'none'(마나 미소비)이라 어느 단계가 막든 오라클 return(0)과 동일하게 접힌다.
  *
  * ## 한 pick 규칙 (재추첨 금지, update.c:672-680)
  * 아는 주문에서 **한 번만** 선택한다. 선택된 주문이 비-offensive여도 재추첨하지 않는다 — 오라클은
@@ -36,9 +40,13 @@ import type { CastContext } from './castContext.js'
  *
  * ## 비-offensive 분기 (G8 self-cast 치유 + #85 보류 경계)
  * offensive 20종은 S5 본체(게이트→데미지)를 탄다. 비-offensive 중 self-target 치유 3종(SVIGOR/SMENDW/
- * SFHEAL)은 G7 healing effect(Story 10 instantEffects)를 재사용해 자기 hp를 회복하고 'cast'(근접 대체)로
- * 접는다(update.c:686 cmnd.num==2). 그 외 비-offensive는 게이트 진입 없이 'none'(근접 진행)으로 접는다 —
- * live delivery/버프 소비는 #106 보류. self-target 판정은 isSelfTargetSpell가 단일 지점에 고정한다.
+ * SFHEAL)은 주문별 게이트(passesSelfHealGate)를 통과하면 G7 healing effect(Story 10 instantEffects)를
+ * 재사용해 자기 hp를 회복하고 'cast'(근접 대체)로 접는다(update.c:686 cmnd.num==2). 게이트는 오라클 주문별
+ * 규칙을 따른다 — SVIGOR·SFHEAL은 CLERIC·PALADIN·class ≥ INVINCIBLE만 시전(magic2.c:40-43·magic5.c:266-270),
+ * SMENDW는 class 게이트 없이(magic2.c:481-484 주석 처리) BARBARIAN·FIGHTER·ASSASSIN일 때만 spell_fail을
+ * 굴린다. 게이트에 막히면 회복 없이 'none'(근접 진행)이다. 그 외 비-offensive는 게이트 진입 없이
+ * 'none'(근접 진행)으로 접는다 — live delivery/버프 소비는 #106 보류. self-target 판정은 isSelfTargetSpell가
+ * 단일 지점에 고정한다.
  */
 
 // ── 주문번호 상수(mtype.h:233-289) ──────────────────────────────────────────
@@ -46,44 +54,33 @@ import type { CastContext } from './castContext.js'
 const SVIGOR = 0
 /** 삭풍(offensive tier1 WIND) — 빈 spells 폴백 기본값(update.c:673). */
 const SHURTS = 1
-/** 동설주(offensive tier5 WATER) — MAGE 전용. */
-const SICEBL = 14
 /** 원기회복(healing, self) — 비-offensive. */
 const SMENDW = 18
 /** 완치(healing, self) — 비-offensive. */
 const SFHEAL = 19
-/** 파천풍(offensive tier5 WIND) — MAGE 전용. */
-const STHUND = 38
-/** 지옥패(offensive tier5 EARTH) — MAGE 전용. */
-const SEQUAK = 39
-/** 태양안(offensive tier5 FIRE) — MAGE 전용. */
-const SFLFIL = 40
 
 /** spells 비트셋 폭 — 16바이트 = 128비트(update.c:663 for i<16, j<i*8+8). */
 const SPELLS_BIT_WIDTH = 128
 /** 아는 주문 후보 상한 — 오라클 known[10](update.c:661). */
 const KNOWN_CAP = 10
 
-/**
- * MAGE 전용 tier5 공격주문 4종(SICEBL·STHUND·SEQUAK·SFLFIL). 오라클 offensive_spell은 이 4종을
- * `if(class != MAGE && class < INVINCIBLE) return(0)`로 차단한다(magic1.c:900·1085, "도술사만이 쓸 수
- * 있는 마법"). A6 §3 · 검증: 88개 비-MAGE·비-INVINCIBLE 몬스터(구리 용 class0·황금 용 class2·사악한
- * 여사제 class3 등)가 이 tier5 주문을 오탑재하므로, 게이트로 라우팅해 근접 진행으로 접어야 한다.
- */
-const TIER5_MAGE_ONLY: ReadonlySet<number> = new Set([SICEBL, STHUND, SEQUAK, SFLFIL])
-
-/** tier5 게이트에 넘길 requiredClasses — 모듈 상수로 hoist(per-call 배열 할당 회피, cast hot path). */
-const MAGE_ONLY: readonly number[] = [MAGE]
-
 /** self 대상 치유 3종(update.c:681-684, cmnd.num==2). 전부 비-offensive라 #84 offensive 경로엔 미도달. */
 const SELF_TARGET_SPELLS: ReadonlySet<number> = new Set([SVIGOR, SMENDW, SFHEAL])
 
 /**
- * 공격주문 디스패치 — OSPELL_GRID 20종을 모듈 로드 시 1회 등록한다(정적 격자, per-round hot path는
- * O(1) 조회). spellNo → offensiveSpell 핸들러 해석으로 dispatch seam(S3)을 실사용 검증한다.
+ * healer-class 게이트 대상 self-heal 주문 — SVIGOR(magic2.c:40-43)·SFHEAL(magic5.c:266-270)은
+ * `class != CLERIC && class != PALADIN && class < INVINCIBLE`이면 return(0)한다.
  */
-const offensiveDispatch = new SpellDispatch<OffensiveSpellHandler>()
-registerOffensiveSpells(offensiveDispatch)
+const HEALER_GATED_SPELLS: ReadonlySet<number> = new Set([SVIGOR, SFHEAL])
+
+/** healer-class 게이트 허용 클래스 — `class >= INVINCIBLE`은 passesSelfHealGate가 별도 비교로 허용한다. */
+const HEALER_CLASSES: ReadonlySet<number> = new Set([CLERIC, PALADIN])
+
+/**
+ * SMENDW spell_fail 대상 클래스 — magic2.c mend는 class 게이트가 주석 처리돼(481-484) 모든 클래스가
+ * 시전하되, BARBARIAN·FIGHTER·ASSASSIN이면 spell_fail을 굴려 실패 시 return(0)한다.
+ */
+const SMENDW_FAIL_CLASSES: ReadonlySet<number> = new Set([BARBARIAN, FIGHTER, ASSASSIN])
 
 /**
  * 즉발 effect 디스패치 — G7 report 핸들러(Story 10 instantEffects)를 모듈 로드 시 1회 등록한다. G8
@@ -105,14 +102,6 @@ function applySelfHeal(creature: CreatureInstance, outcome: HealOutcome): void {
   } else {
     creature.hpcur = Math.min(creature.hpmax, creature.hpcur + outcome.healed)
   }
-}
-
-/**
- * tier5 MAGE 전용 여부를 requiredClasses로 매핑한다. tier5 4종이면 [MAGE](비-MAGE·비-INVINCIBLE 차단),
- * 아니면 undefined(클래스 무제한). 게이트는 이 값으로 오라클 per-spell 클래스 제약을 재현한다.
- */
-function mageOnly(spellNo: number): readonly number[] | undefined {
-  return TIER5_MAGE_ONLY.has(spellNo) ? MAGE_ONLY : undefined
 }
 
 /**
@@ -141,15 +130,34 @@ export function isSelfTargetSpell(spellNo: number): boolean {
 }
 
 /**
- * castSelfHeal — G8 몬스터 self-target 치유(update.c:686 cmnd.num==2). G7 healing effect(Story 10
- * instantEffects)를 재사용해 회복량을 산출하고 시전자 자기 hp에 적용한 뒤 'cast'(근접 대체)를 반환한다.
+ * self-heal 주문별 오라클 게이트. 통과하면 true, 막히면 false(회복 없이 근접 진행).
+ *   - SVIGOR·SFHEAL: CLERIC·PALADIN·class ≥ INVINCIBLE만 통과(magic2.c:40-43·magic5.c:266-270). 굴림 없음.
+ *     SVIGOR의 BARBARIAN/FIGHTER spell_fail은 class 게이트가 먼저 걸러 CAST에선 도달 불가라 굴리지 않는다.
+ *   - SMENDW: BARBARIAN·FIGHTER·ASSASSIN이면 spell_fail을 굴려 실패 시 false(magic2.c mend). 그 외 클래스는
+ *     굴림 없이 통과(class 게이트는 481-484에서 주석 처리).
+ */
+function passesSelfHealGate(spellNo: number, caster: Caster, rng: CombatRng): boolean {
+  if (HEALER_GATED_SPELLS.has(spellNo)) {
+    return HEALER_CLASSES.has(caster.class) || caster.class >= INVINCIBLE
+  }
+  if (spellNo === SMENDW && SMENDW_FAIL_CLASSES.has(caster.class)) {
+    return !spellFail(caster.class, caster.level, caster.intBonus, rng)
+  }
+  return true
+}
+
+/**
+ * castSelfHeal — G8 몬스터 self-target 치유(update.c:686 cmnd.num==2). 주문별 게이트(passesSelfHealGate)를
+ * 통과하면 G7 healing effect(Story 10 instantEffects)를 재사용해 회복량을 산출하고 시전자 자기 hp에 적용한
+ * 뒤 'cast'(근접 대체)를 반환한다. 게이트에 막히면 회복 없이 'none'(근접 진행)이다.
  *
  *   - caster: toCaster(creature) — 회복 공식의 level/class/intBonus 입력.
  *   - pietyBonus: bonusOf(creature.piety) — Caster 6필드 계약이 piety를 노출하지 않아 사전 계산해 전달한다
  *     (instantEffects InstantEffectRequest.pietyBonus 계약, offensiveSpell.casterId 별도 필드 선례).
  *   - target: toCombatant(creature) — self 대상 참조. healing 핸들러는 target hp를 읽지 않으므로(회복량은
  *     caster 파생) 실 회복은 applySelfHeal이 creature에 직접 적용한다.
- *   - gated: false — self-heal은 마나·클래스 게이트를 태우지 않는다(healing effect 핸들러는 gated를 읽지 않음).
+ *   - gated: false — 마나 게이트(evaluateGate)는 태우지 않는다. 주문별 class·spell_fail 게이트는
+ *     passesSelfHealGate가 핸들러 호출 전에 판정한다(healing effect 핸들러는 gated를 읽지 않음).
  */
 function castSelfHeal(
   creature: CreatureInstance,
@@ -159,9 +167,11 @@ function castSelfHeal(
   const handler = instantDispatch.resolve(spellNo)
   // self-target 3종(SVIGOR/SMENDW/SFHEAL)은 전부 REPORT_HANDLERS에 등록(방어적 가드).
   if (typeof handler !== 'function') return 'none'
+  const selfCaster = toCaster(creature)
+  if (!passesSelfHealGate(spellNo, selfCaster, ctx.rng)) return 'none'
   const castContext: CastContext = { ...ctx, gated: false }
   const outcome = handler({
-    caster: toCaster(creature),
+    caster: selfCaster,
     pietyBonus: bonusOf(creature.piety),
     target: toCombatant(creature),
     ctx: castContext,
@@ -173,7 +183,8 @@ function castSelfHeal(
 
 /**
  * crtSpell — MMAGIC 몬스터의 시전 seam. CastSpellSeam(`(caster, target, ctx) => 'cast'|'none'`)을
- * 직접 만족한다. 한 pick → offensive면 게이트 후 시전('cast'), 비-offensive·게이트 실패면 'none'.
+ * 직접 만족한다. 한 pick → offensive면 게이트 → 공통 코어(마나·spell_fail·주사위·도술사 검사) 후
+ * 명중이면 'cast', 비-offensive·게이트 실패·spell_fail 실패·도술사 차단이면 'none'.
  */
 export function crtSpell(
   caster: CreatureInstance,
@@ -187,39 +198,47 @@ export function crtSpell(
   //    테스트로 고정돼(catalog.test.ts) ospellOf===undefined는 !offensive와 동치다.
   const osp = ospellOf(spellNo)
   if (osp === undefined) {
-    // 2a. 비-offensive 중 self-target 치유(update.c:686 cmnd.num==2)는 G7 healing effect를 재사용해
-    //     자기 hp를 회복하고 'cast'(근접 대체)로 접는다. 그 외 비-offensive는 기존대로 'none'(근접 진행).
-    //     ⚠️ 오라클 self-heal(magic2.c vigor)의 두 부수효과를 이식하지 않는다 — 근거가 서로 다르다:
-    //       - 마나 소비(mpcur-=2/4/20): 카탈로그에 치유 주문 mana 기준 값이 없다(offensive tier grid만 mp 보유).
-    //         날조 없이 이식 불가 → 라이브 게이트가 채우는 #106 보류.
-    //       - healer-class 게이트(vigor: class!=CLERIC && !=PALADIN && <INVINCIBLE): class·상수 모두 존재해
-    //         이식은 가능하나 T11.1의 무조건 시전 계약(criterion #1)이 범위를 좁혔다 → 스코프 보류(#108).
-    //         SMENDW/SFHEAL의 게이트는 미대조라 3종 동일 규칙으로 단정하지 않는다(per-spell 확인은 #108).
+    // 2a. 비-offensive 중 self-target 치유(update.c:686 cmnd.num==2)는 주문별 게이트(passesSelfHealGate)를
+    //     통과하면 G7 healing effect를 재사용해 자기 hp를 회복하고 'cast'(근접 대체)로 접는다. 게이트에
+    //     막히거나 그 외 비-offensive면 'none'(근접 진행).
+    //     ⚠️ 오라클 self-heal의 남은 차이는 이식하지 않는다:
+    //       - 마나 검사·소비(mpcur<2/4/20 return 0, mpcur-=2/4/20, SMENDW spell_fail 실패 시 mpcur-=4):
+    //         카탈로그에 치유 주문 mana 기준 값이 없다(offensive tier grid만 mp 보유). 날조 없이 이식 불가 →
+    //         라이브 시전 배선이 채우는 #106 보류(D7).
+    //       - SFHEAL 일일 제한(dec_daily(DL_FHEAL), class < CARETAKER만): 플레이어 시전 경로는 #232에서
+    //         구현했다(`magic/dailyLimit.ts`). 몬스터 경로 일일 제한은 몬스터 daily 저장소가 없어 #106 보류(D8).
     if (isSelfTargetSpell(spellNo)) return castSelfHeal(caster, spellNo, ctx)
     return 'none'
   }
 
-  // 3. 시전 게이트 — mana → class(tier5 MAGE 전용) → knowledge. 통과 시에만 마나 소비.
-  //    실패는 곧 근접 진행('none') — 오라클 offensive_spell CAST 게이트 return(0)과 동치.
+  return castOffensive(caster, target, spellNo, osp, ctx)
+}
+
+/**
+ * castOffensive — offensive 시전 본체(게이트 → 공통 코어 castOffensiveAt). 게이트가 막으면 마나 미소비
+ * 'none', 코어가 spell_fail 실패·도술사 차단이면 마나 소비 뒤 'none', 명중이면 'cast'(근접 대체)다.
+ */
+function castOffensive(
+  caster: CreatureInstance,
+  target: PlayerCombatState,
+  spellNo: number,
+  osp: OspellEntry,
+  ctx: ResolveContext,
+): SpellCastResult {
+  // 3. 시전 게이트 — mana → knowledge(순수, 마나 미소비). tier5 도술사 판정은 코어(offensiveSpell)가 한다.
   const spellCaster = toCaster(caster)
-  const gate = applyCastGate(
-    spellCaster,
-    { manaCost: osp.mp, requiredClasses: mageOnly(spellNo), spellNo },
-    true,
-  )
+  const gate = evaluateGate(spellCaster, { manaCost: osp.mp, spellNo }, true)
   if (!gate.passed) return 'none'
 
-  // 4. offensive 시전 — dispatch로 spellNo→핸들러 해석(dispatch seam 검증). CAST 경로는 gated=true.
-  const handler = offensiveDispatch.resolve(spellNo)
-  if (typeof handler !== 'function') return 'none' // offensive 20종은 전부 등록(방어적 가드).
-
-  const castContext: CastContext = { ...ctx, gated: true }
-  handler({
-    caster: spellCaster,
-    casterId: caster.instanceId,
-    target: toCombatant(target),
-    ctx: castContext,
-  })
-  // 시전 성공 → 이번 라운드 근접을 대체한다(update.c:348 return 1).
-  return 'cast'
+  // 4. 공통 코어 — 마나 소비 → spell_fail → 주사위 → 도술사 검사 → 피해(magic1.c:1086-1132, #221).
+  const result = castOffensiveAt(
+    spellCaster,
+    caster.instanceId,
+    toCombatant(target),
+    spellNo,
+    osp,
+    { ...ctx, gated: true },
+  )
+  // 명중 → 이번 라운드 근접을 대체한다(update.c:348 return 1). 실패·차단은 근접 진행(return 0).
+  return result.kind === 'hit' ? 'cast' : 'none'
 }

@@ -1,15 +1,16 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
 import type { Db } from 'mongodb'
-import type { Character } from 'shared'
+import { characterSchema, type Character } from 'shared'
 import { AccountRepository } from '../repo/accountRepository.js'
 import { CharacterRepository } from '../repo/characterRepository.js'
-import { seedVitals } from '../repo/characterBackfill.js'
+import { seedDailyUses, seedVitals } from '../repo/characterBackfill.js'
 import { ObjectRepository } from '../repo/objectRepository.js'
 import { createMongoTestDb, type MongoTestDb } from '../repo/mongoTestDb.testutil.js'
 import { FirebaseSessionAuthAdapter } from './firebaseSessionAuthAdapter.js'
 import type { SessionCookieVerifier } from './sessionCookieVerifier.js'
 import { OwnershipError } from './sessionAuthPort.js'
+import { makeTemplateIndex } from '../items/objectFixtures.testutil.js'
 
 /** 테스트용 유효 Character 팩토리 — characterRepository 픽스처와 동일 shape. */
 function makeCharacter(overrides: Partial<Character> = {}): Character {
@@ -32,6 +33,8 @@ function makeCharacter(overrides: Partial<Character> = {}): Character {
     accountId: 'acc-1',
     status: 'active',
     alignment: 1,
+    // v7 완치 일일 카운터 — Character required 필드 충족.
+    dailyUses: seedDailyUses(1),
     ...overrides,
   }
 }
@@ -52,7 +55,7 @@ describe('FirebaseSessionAuthAdapter (integration)', () => {
     harness = await createMongoTestDb('muhan_firebase_session_auth_test')
     db = harness.db
     accounts = new AccountRepository(db)
-    const objects = new ObjectRepository(db)
+    const objects = new ObjectRepository(db, makeTemplateIndex([]), { warn: vi.fn() })
     characters = new CharacterRepository(db, objects)
     await accounts.init()
     await objects.init()
@@ -231,14 +234,25 @@ describe('FirebaseSessionAuthAdapter (integration)', () => {
       expect(persisted?.level).toBe(1)
       expect(persisted?.hpCurrent).toBe(seedVitals(2, 1).hpCurrent)
       expect(persisted?.mpCurrent).toBe(seedVitals(2, 1).mpCurrent)
-      // 1레벨 신규는 experience 0으로 시딩하고 최신 스키마 버전(6)으로 스탬프한다.
+      // 1레벨 신규는 experience 0으로 시딩하고 최신 스키마 버전(7)으로 스탬프한다.
       // 생성 경로가 CURRENT_CHARACTER_SCHEMA_VERSION을 공유하므로 load 경로 backfill 목표 버전과
       // 항상 일치한다(버전 드리프트 차단).
       expect(persisted?.experience).toBe(0)
-      expect(persisted?.schemaVersion).toBe(6)
+      expect(persisted?.schemaVersion).toBe(7)
       // 신규 문서는 backfillCharacterV5와 동일 시드값(빈 spells·[0,0,0,0] realm)을 갖는다(버전 드리프트 차단).
       expect(persisted?.spells).toEqual(new Array<number>(16).fill(0))
       expect(persisted?.realm).toEqual([0, 0, 0, 0])
+    })
+
+    it('insert한 문서에 시작 레벨 기준 dailyUses 시드가 있고 strict parse를 통과한다 (G1 b)', async () => {
+      const summary = await adapter.createCharacter('uid-1', makeDto())
+
+      // load 경로 backfill(V7)이 채운 값이 아니라 실제 insert된 raw 문서를 본다.
+      const raw = await db
+        .collection<{ _id: string } & Record<string, unknown>>('characters')
+        .findOne({ _id: summary.characterId })
+      expect(raw?.dailyUses).toEqual(seedDailyUses(1))
+      expect(characterSchema.safeParse(raw).success).toBe(true)
     })
 
     it('gender·weapon(선택)과 alignment(v6 필수)를 영속한다', async () => {

@@ -1,6 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import type { CreatureInstance, RoomNode } from 'shared'
-import { resolveAttack, type ResolveContext } from './resolveAttack.js'
+import { resolveAttack, rollHit, noDamageOutcome, type ResolveContext } from './resolveAttack.js'
 import { toCombatant } from './combatant.js'
 import type { PlayerCombatState } from './playerState.js'
 import type { DamageLedger } from './enmity.js'
@@ -47,6 +47,7 @@ function makePlayer(overrides: Partial<PlayerCombatState> = {}): PlayerCombatSta
     class: 4,
     effectiveStrength: 10,
     effectiveIntelligence: 10,
+    piety: 0,
     armor: 0,
     thaco: 10,
     dexterity: 12,
@@ -56,6 +57,7 @@ function makePlayer(overrides: Partial<PlayerCombatState> = {}): PlayerCombatSta
     alignment: 1,
     weapon: { ndice: 1, sdice: 6, pdice: 0, adjustment: 0, proficiency: 0 },
     nextAttackAt: 0,
+    nextCastAt: 0,
     ...overrides,
   }
 }
@@ -171,7 +173,10 @@ describe('resolveAttack — 플레이어 attacker 기본 파이프', () => {
 
   it('정상타 min-1: base<1이어도 max(1,n)로 최소 1 피해', () => {
     // effectiveStrength=0 → bonusOf=-4; mdice=1 → base=1-4=-3 → max(1)=1
-    const player = makePlayer({ effectiveStrength: 0, weapon: { ndice: 1, sdice: 1, pdice: 0, adjustment: 0, proficiency: 0 } })
+    const player = makePlayer({
+      effectiveStrength: 0,
+      weapon: { ndice: 1, sdice: 1, pdice: 0, adjustment: 0, proficiency: 0 },
+    })
     const creature = makeCreature({ hpcur: 30 })
     const { ctx } = makeCtx([20, 1, 50, 50, 1])
 
@@ -183,7 +188,9 @@ describe('resolveAttack — 플레이어 attacker 기본 파이프', () => {
 
   it('크리티컬: mrand(1,100)<=p면 n*=mrand(3,6)', () => {
     // proficiency=20, class=4(나눗수20) → p=1; base term trunc(20/10)=2
-    const player = makePlayer({ weapon: { ndice: 1, sdice: 6, pdice: 0, adjustment: 0, proficiency: 20 } })
+    const player = makePlayer({
+      weapon: { ndice: 1, sdice: 6, pdice: 0, adjustment: 0, proficiency: 20 },
+    })
     const creature = makeCreature({ hpcur: 100 })
     // seq: hit=20, mdice=4 → base=4+0+2=6, crit=1(<=1), mult=3 → 18, dura=1
     const { ctx } = makeCtx([20, 4, 1, 3, 1])
@@ -198,7 +205,14 @@ describe('resolveAttack — 플레이어 attacker 기본 파이프', () => {
 
   it('OALCRT 무기: 크리 굴림 실패해도 자동 크리티컬(굴림은 소비)', () => {
     const player = makePlayer({
-      weapon: { ndice: 1, sdice: 6, pdice: 0, adjustment: 0, proficiency: 0, flags: flagsWith(OALCRT) },
+      weapon: {
+        ndice: 1,
+        sdice: 6,
+        pdice: 0,
+        adjustment: 0,
+        proficiency: 0,
+        flags: flagsWith(OALCRT),
+      },
     })
     const creature = makeCreature({ hpcur: 100 })
     // seq: hit=20, mdice=4, crit=50(p=0 미달이나 OALCRT로 크리), mult=3 → 12, dura=1
@@ -211,7 +225,9 @@ describe('resolveAttack — 플레이어 attacker 기본 파이프', () => {
   })
 
   it('불발: mrand(1,100)<=(5-p) & 무기 & !OCURSE면 n=0·무기 낙하 (내구도 굴림 없음)', () => {
-    const player = makePlayer({ weapon: { ndice: 1, sdice: 6, pdice: 0, adjustment: 0, proficiency: 20 } })
+    const player = makePlayer({
+      weapon: { ndice: 1, sdice: 6, pdice: 0, adjustment: 0, proficiency: 20 },
+    })
     const creature = makeCreature({ hpcur: 30 })
     // p=1: crit=50(미크리), fumble=2(<=5-1=4) → 불발. 무기 낙하로 내구도 굴림 생략(seq에 없음)
     const { ctx, ledger } = makeCtx([20, 4, 50, 2])
@@ -227,7 +243,14 @@ describe('resolveAttack — 플레이어 attacker 기본 파이프', () => {
 
   it('OCURSE 무기: 불발 굴림 통과해도 낙하 안 함(불발 미발동)', () => {
     const player = makePlayer({
-      weapon: { ndice: 1, sdice: 6, pdice: 0, adjustment: 0, proficiency: 0, flags: flagsWith(OCURSE) },
+      weapon: {
+        ndice: 1,
+        sdice: 6,
+        pdice: 0,
+        adjustment: 0,
+        proficiency: 0,
+        flags: flagsWith(OCURSE),
+      },
     })
     const creature = makeCreature({ hpcur: 30 })
     // p=0: crit=50, fumble=2(<=5) 하지만 OCURSE → 불발 안 함. n=4 유지. 내구도 굴림 발생
@@ -301,7 +324,14 @@ describe('resolveAttack — 몬스터 attacker (단타·무크리)', () => {
   })
 
   it('MBEFUD 약한 몬스터: monsterDamage 0을 파이프가 1로 되돌리지 않음(0 유지)', () => {
-    const monster = makeCreature({ instanceId: 'mon-1', thaco: 10, flags: flagsWith(MBEFUD), ndice: 1, sdice: 6, pdice: 0 })
+    const monster = makeCreature({
+      instanceId: 'mon-1',
+      thaco: 10,
+      flags: flagsWith(MBEFUD),
+      ndice: 1,
+      sdice: 6,
+      pdice: 0,
+    })
     const player = makePlayer({ hpCurrent: 50, armor: 0 })
     // mdice=2 → 2−14=-12 → n=1 → MBEFUD → trunc(1/3)=0
     const { ctx } = makeCtx([15, 2])
@@ -501,7 +531,12 @@ describe('resolveAttack — 이미 사망한 defender 진입 가드(stale/재진
 describe('resolveAttack — 몬스터 특수공격 연결 (Story 9)', () => {
   it('breath 발동: normal melee를 대체하고 specialAttack 마커를 드러냄 (monsterDamage 미굴림)', () => {
     // level 5 → q=trunc(8/4)=2. spit=dice(2,3,0). MBEFUD 없음.
-    const monster = makeCreature({ instanceId: 'mon-1', level: 5, flags: flagsWith(MBRETH, MBRWP1), thaco: 10 })
+    const monster = makeCreature({
+      instanceId: 'mon-1',
+      level: 5,
+      flags: flagsWith(MBRETH, MBRWP1),
+      thaco: 10,
+    })
     const player = makePlayer({ hpCurrent: 50, armor: 0 })
     // seq 정확히 [hit=15, MBRETH gate=4, breath 3, breath 3]: monsterDamage mdice 시도 시 seqRng throw.
     const { ctx, ledger } = makeCtx([15, 4, 3, 3])
@@ -518,7 +553,14 @@ describe('resolveAttack — 몬스터 특수공격 연결 (Story 9)', () => {
   })
 
   it('breath 미발동: monsterDamage로 fall through (?? lazy 굴림)', () => {
-    const monster = makeCreature({ instanceId: 'mon-1', flags: flagsWith(MBRETH), thaco: 10, ndice: 1, sdice: 6, pdice: 0 })
+    const monster = makeCreature({
+      instanceId: 'mon-1',
+      flags: flagsWith(MBRETH),
+      thaco: 10,
+      ndice: 1,
+      sdice: 6,
+      pdice: 0,
+    })
     const player = makePlayer({ hpCurrent: 50, armor: 0 })
     // seq [hit=15, MBRETH gate=5(미발동), monsterDamage mdice=5] → n=5-trunc(70/5)=-9→1.
     const { ctx } = makeCtx([15, 5, 5])
@@ -532,7 +574,14 @@ describe('resolveAttack — 몬스터 특수공격 연결 (Story 9)', () => {
   })
 
   it('post-status 마커(MPOISS)를 monsterDamage와 함께 드러낸다', () => {
-    const monster = makeCreature({ instanceId: 'mon-1', flags: flagsWith(MPOISS), thaco: 10, ndice: 1, sdice: 6, pdice: 0 })
+    const monster = makeCreature({
+      instanceId: 'mon-1',
+      flags: flagsWith(MPOISS),
+      thaco: 10,
+      ndice: 1,
+      sdice: 6,
+      pdice: 0,
+    })
     const player = makePlayer({ hpCurrent: 50, armor: 70 })
     // seq [hit=15, MPOISS gate=15(<=15 발동), monsterDamage mdice=5] → n=5-trunc(0/5)=5.
     const { ctx } = makeCtx([15, 15, 5])
@@ -574,7 +623,12 @@ describe('resolveAttack — 몬스터 특수공격 연결 (Story 9)', () => {
 
   it('MBEFUD + breath: breath 데미지에도 trunc(/3) 적용 (marker는 raw 보존)', () => {
     // level 5 → q=2. fire=dice(2,4,0). MBEFUD → 적용 피해 trunc(8/3)=2, marker breathDamage=8.
-    const monster = makeCreature({ instanceId: 'mon-1', level: 5, flags: flagsWith(MBRETH, MBEFUD), thaco: 10 })
+    const monster = makeCreature({
+      instanceId: 'mon-1',
+      level: 5,
+      flags: flagsWith(MBRETH, MBEFUD),
+      thaco: 10,
+    })
     const player = makePlayer({ hpCurrent: 50, armor: 0 })
     // seq [hit=15, MBRETH gate=4, breath 4, breath 4]: monsterDamage 미굴림.
     const { ctx } = makeCtx([15, 4, 4, 4])
@@ -600,5 +654,71 @@ describe('resolveAttack — 몬스터 특수공격 연결 (Story 9)', () => {
     expect(out.specialAttack).toBeNull()
     expect(out.messageInputs.attacks[0]?.specialAttack).toBeNull()
     expect(creature.hpcur).toBe(25)
+  })
+})
+
+/**
+ * rollHit — performStrike 첫 단계(명중 판정)를 추출한 판정(D8 재사용 지점, 굴림 1개 외 상태 불변). 굴림 rng(1, 상한)
+ * 1개만 소비하고 굴림 >= hitThreshold면 명중이다. 피해·원장·사망 seam·HP 가드와 무관하다 —
+ * combatTick이 사망 취소 상태 표적(HP<1)에게 피해 없이 명중 판정만 굴릴 때 쓴다.
+ */
+describe('rollHit — 명중 판정 단독 굴림(D8)', () => {
+  // 몬스터 attacker thaco=10 vs 플레이어 armor=0 → threshold = max(1, 10 - 0) = 10.
+  it('굴림이 threshold-1이면 빗맞음(false)', () => {
+    const monster = makeCreature({ thaco: 10 })
+    const player = makePlayer({ armor: 0 })
+
+    expect(rollHit(toCombatant(monster), toCombatant(player), seqRng([9]))).toBe(false)
+  })
+
+  it('굴림이 threshold와 같으면 명중(true)', () => {
+    const monster = makeCreature({ thaco: 10 })
+    const player = makePlayer({ armor: 0 })
+
+    expect(rollHit(toCombatant(monster), toCombatant(player), seqRng([10]))).toBe(true)
+  })
+
+  it('굴림을 정확히 1개 소비한다 — 몬스터 상한 d20', () => {
+    const monster = makeCreature({ thaco: 10 })
+    const player = makePlayer({ armor: 0 })
+    const rng = vi.fn(seqRng([15]))
+
+    rollHit(toCombatant(monster), toCombatant(player), rng)
+
+    expect(rng).toHaveBeenCalledTimes(1)
+    expect(rng).toHaveBeenCalledWith(1, 20)
+  })
+
+  it('플레이어 attacker는 상한 d30으로 1개 굴린다', () => {
+    const player = makePlayer({ thaco: 10 })
+    const creature = makeCreature({ armor: 0 })
+    const rng = vi.fn(seqRng([10]))
+
+    expect(rollHit(toCombatant(player), toCombatant(creature), rng)).toBe(true)
+    expect(rng).toHaveBeenCalledTimes(1)
+    expect(rng).toHaveBeenCalledWith(1, 30)
+  })
+
+  it('HP<1 defender에도 HP 가드 없이 판정만 하고 피해·상태를 바꾸지 않는다', () => {
+    const monster = makeCreature({ thaco: 10 })
+    const deadPlayer = makePlayer({ hpCurrent: -3, armor: 0 })
+
+    expect(rollHit(toCombatant(monster), toCombatant(deadPlayer), seqRng([20]))).toBe(true)
+    expect(deadPlayer.hpCurrent).toBe(-3)
+  })
+})
+
+describe('noDamageOutcome — 피해 없는 판정 결과(D8)', () => {
+  it('hit 여부만 다르고 피해·치명·사망·타격 기술자는 모두 비어 있다', () => {
+    const empty = {
+      damage: 0,
+      critical: false,
+      fumble: false,
+      died: false,
+      specialAttack: null,
+      messageInputs: { attacks: [] },
+    }
+    expect(noDamageOutcome(true)).toEqual({ hit: true, ...empty })
+    expect(noDamageOutcome(false)).toEqual({ hit: false, ...empty })
   })
 })

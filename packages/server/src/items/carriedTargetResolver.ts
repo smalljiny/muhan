@@ -1,9 +1,8 @@
 import { matchTarget, type NameMatchable, type ObjectInstance } from 'shared'
 import { F_ISSET, OINVIS, PDINVI } from '../world/hexFlags.js'
 import type { EquippedPair } from './equipStats.js'
+import { isSlotted } from './inventoryIntegrity.js'
 import { pairObjects } from './objectPairing.js'
-import type { ObjectTemplateIndex } from './objectTemplate.js'
-import { MAXWEAR } from './taxonomy.js'
 
 /**
  * 인벤 스코프 대상 리졸버 — 오라클 `study`(`legacy/muhan/src/magic1.c:279-293`)의 2단 탐색을 이식한다.
@@ -58,11 +57,10 @@ import { MAXWEAR } from './taxonomy.js'
  * 넘긴다(`world/roomTargetResolvers.ts`·`combat/playerState.ts` 선례). `now` 의존성을 순수 리졸버 밖에
  * 두어 이 모듈이 시간에 무관한 순수 함수로 남는다.
  *
- * ## 템플릿 미해석은 별도 결과로 보고하지 않는다
- * `ObjectInstance`에 `name`·`keys`가 없어 템플릿 미해석 인스턴스는 **원리적으로 이름이 없다**. 따라서
- * 질의 시점에 "템플릿 미해석"과 "미소지"를 구분할 수단이 없고, 리졸버는 미해석을 별도 결과로 보고하지
- * 않는다 — 데이터 일치 실패를 관측하려면 결합 시점(hydrate·pairing)의 로그가 맞는 자리다.
- * 미해석 인스턴스는 후보에서 빠지며 서수 슬롯도 소모하지 않는다.
+ * ## 이름·별칭·flags는 인스턴스가 싣는다
+ * v2 인스턴스는 자기기술이라 `name`·`keys`·`flags`를 직접 싣는다. 후보는 `pairObjects`가 인스턴스를
+ * 투영해 만들며 템플릿 인덱스를 조회하지 않는다. v1 문서의 템플릿 미해석은 저장소 읽기 경계에서 이미
+ * 걸러져 라이브 인벤에 들어오지 않는다.
  *
  * ## ⚠ 알려진 divergence — 1단 서수 기준 순서
  * 이 모듈은 인벤 배열 순서를 **서수 기준으로 처음 소비하는 코드**다. 그 순서는 오라클과 다르다 —
@@ -81,15 +79,14 @@ import { MAXWEAR } from './taxonomy.js'
  */
 export type CarriedObjectResolver = (
   inventory: readonly ObjectInstance[],
-  index: ObjectTemplateIndex,
   query: string,
   observerFlags: string,
   ordinal?: number,
 ) => EquippedPair | undefined
 
 /**
- * `matchTarget`에 넘길 중간 후보 — 이름·별칭은 템플릿이 소유하므로 쌍에서 끌어올려 붙인다.
- * `NameMatchable`을 확장해 매처 계약에 묶는다(`keys`는 템플릿이 항상 배열을 주므로 필수로 좁힌다).
+ * `matchTarget`에 넘길 중간 후보 — 이름·별칭을 쌍의 투영(`template`)에서 끌어올려 붙인다.
+ * `NameMatchable`을 확장해 매처 계약에 묶는다(`keys`는 투영이 항상 배열을 주므로 필수로 좁힌다).
  */
 interface CarriedCandidate extends NameMatchable {
   readonly pair: EquippedPair
@@ -100,8 +97,8 @@ interface CarriedCandidate extends NameMatchable {
  * `find_obj` 가시성 게이트 — 후보 자격이 있으면 true.
  *
  * 관찰자가 `PDINVI`(투명 감지)를 들면 무조건 통과, 아니면 아이템의 `OINVIS`가 없어야 한다.
- * 오라클은 `op->obj`(object 구조체)의 flags를 읽는데, 이 포트에서 flags는 템플릿이 소유하므로
- * 호출부가 쌍의 템플릿 쪽 flags를 넘긴다(인스턴스는 런타임 가변값만 담는다 — `objectPairing.ts` 헤더 참조).
+ * 오라클은 `op->obj`(object 구조체)의 flags를 읽는다. 이 포트에서는 인스턴스가 싣는 flags를
+ * 쌍의 투영(`template.flags`)으로 넘긴다(`objectPairing.ts` 헤더 참조).
  */
 function isCarriedVisible(objectFlags: string, observerFlags: string): boolean {
   if (F_ISSET(observerFlags, PDINVI)) return true
@@ -109,36 +106,11 @@ function isCarriedVisible(objectFlags: string, observerFlags: string): boolean {
 }
 
 /**
- * 2단 스캔 자격 판정 — 착용 상태이면서 `ready[]`에 자리가 있는 슬롯 번호를 가진 인스턴스.
- *
- * 슬롯 범위를 `0 <= slot < MAXWEAR`로 제한하는 것은 오라클 루프 `for(n=0; n<MAXWEAR; n++)`가
- * 그 밖의 번호에 도달할 수 없기 때문이다. `objectSchema.slot`은 `z.int().nullable()`이라 음수·20 이상도
- * 통과하므로(현재 생산 경로 `wear.ts:resolveSlot`은 0..19만 낸다) `null`을 뺀 것과 같은 논리로 뺀다.
- *
- * 타입 술어를 쓰는 이유는 정렬 비교자에서 `slot`을 `number`로 좁히기 위해서다. 술어 없이
- * `.filter(...).sort((a, b) => (a.slot ?? 0) - ...)`로 쓰면 `?? 0`이 **도달 불가능한 죽은 분기**로
- * 남는다(직전 필터가 null을 이미 제거했다).
- *
- * ⚠ `equipped === true`인데 slot이 무효(`null`·음수·`>= MAXWEAR`)인 인스턴스는 여기서도 빠지고
- * 1단 스캔(`equipped === false` 필터)에서도 빠져 **이름으로 영구히 지목 불가**가 된다. 무로그라
- * 운영 중 추적 수단이 없다 — 정상 미착용 탈락과 구분해 경고를 내는 것이 후속 과제다.
- * <!-- 추적 이슈: #143 -->
+ * 인스턴스 배열을 투영과 결합해 매처 후보로 만든다. 결합·순서 보존은 `pairObjects`가 담당하고,
+ * 이 함수는 매처가 요구하는 `name`·`keys`를 투영에서 끌어올리기만 한다.
  */
-function isSlotted(instance: ObjectInstance): instance is ObjectInstance & { slot: number } {
-  if (instance.equipped !== true || instance.slot === null) return false
-  return instance.slot >= 0 && instance.slot < MAXWEAR
-}
-
-/**
- * 인스턴스 배열을 템플릿과 결합해 매처 후보로 만든다. 결합·미해석 드롭·순서 보존은 전부
- * `pairObjects`가 담당하고(같은 정책을 여기 다시 쓰지 않는다), 이 함수는 매처가 요구하는
- * `name`·`keys`를 템플릿에서 끌어올리기만 한다.
- */
-function toCandidates(
-  instances: readonly ObjectInstance[],
-  index: ObjectTemplateIndex,
-): readonly CarriedCandidate[] {
-  return pairObjects(instances, index).map((pair) => ({
+function toCandidates(instances: readonly ObjectInstance[]): readonly CarriedCandidate[] {
+  return pairObjects(instances).map((pair) => ({
     pair,
     name: pair.template.name,
     keys: pair.template.keys,
@@ -149,14 +121,12 @@ function toCandidates(
  * 소지품(인벤 → 착용 슬롯)에서 아이템을 이름(별칭 포함)·서수로 해석한다. 미달이면 `undefined`.
  *
  * @param inventory 소유자의 전 소지품(착용·미착용 혼재). 두 단계가 `equipped`로 스스로 갈라 쓴다
- * @param index objnum → 템플릿 인덱스(이름·별칭·flags의 출처)
  * @param query 사용자가 친 이름 접두(질의 전처리는 호출부 담당)
  * @param observerFlags 관찰자 P-flag hex 스냅샷. 호출부가 `composeCharacterFlags(character, now)`로 합성해 넘긴다
  * @param ordinal 몇 번째 매치를 고를지(1-base, 오라클 `cmnd->val[1]`)
  */
 export const resolveCarriedObject: CarriedObjectResolver = (
   inventory,
-  index,
   query,
   observerFlags,
   ordinal = 1,
@@ -164,7 +134,7 @@ export const resolveCarriedObject: CarriedObjectResolver = (
   // ── 1단: 미착용 인벤(find_obj) ──────────────────────────────────────────────
   // 가시성 게이트를 `matchTarget` **호출 전** 필터로 둔다(서수 슬롯 보존).
   const unworn = inventory.filter((instance) => instance.equipped === false)
-  const carried = toCandidates(unworn, index).filter((candidate) =>
+  const carried = toCandidates(unworn).filter((candidate) =>
     isCarriedVisible(candidate.pair.template.flags, observerFlags),
   )
   const carriedMatch = matchTarget(carried, query, ordinal)?.pair
@@ -176,10 +146,10 @@ export const resolveCarriedObject: CarriedObjectResolver = (
   // 오라클은 `ready[]`를 인덱스 오름차순으로 훑으므로 슬롯 번호가 곧 서수 기준이다(인벤 배열 순서가 아니다).
   // `slot`이 null이거나 `[0, MAXWEAR)` 밖인 착용 인스턴스는 `ready[]`에 자리가 없어 오라클 루프가
   // 도달할 수 없으므로 후보에서 뺀다(`isSlotted` 참조) — 착용 상태와 슬롯 번호가 어긋난 데이터 일치
-  // 실패이지, 이름으로 지목 가능한 대상이 아니다.
+  // 실패이지, 이름으로 지목 가능한 대상이 아니다. 이 탈락은 세션 진입 시 `diagnoseInventory`가 경고로 남긴다.
   const wornSorted = inventory.filter(isSlotted).sort((a, b) => a.slot - b.slot)
   // 가시성 게이트를 두지 않는다 — 오라클 `ready[]` 루프 조건이 `EQUAL` 하나뿐이다(magic1.c:285).
-  const worn = toCandidates(wornSorted, index)
+  const worn = toCandidates(wornSorted)
   // ordinal 0의 선택 조건은 `match == val || !val`의 뒷항이라 **첫 매치**다 → 서수 1과 동치다.
   const wornMatch = matchTarget(worn, query, ordinal === 0 ? 1 : ordinal)?.pair
 

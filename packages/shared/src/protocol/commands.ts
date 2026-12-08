@@ -1,9 +1,11 @@
 import { z } from 'zod'
 import {
+  commandIdSchema,
   freeTextPayloadSchema,
   targetOrdinalPayloadSchema,
   CHAT_TEXT_MAX,
   CHAT_TARGET_MAX,
+  COMMAND_TARGET_MAX,
 } from './payloads.js'
 
 /**
@@ -13,6 +15,34 @@ import {
  * 상한을 둔다(DoS 방어 floor).
  */
 const CHAT_EMOTE_MAX = 64
+
+/**
+ * 방 대상 지목 규칙 — 이름(`target`, 선택 `ordinal`)과 개체 id(`instanceId`) 중 **정확히 하나**를 싣는다.
+ * ordinal은 같은 이름 대상의 서수라 target이 있을 때만 뜻이 있다. combat:attack·item:get이 쓰고, 같은 지목 형태를
+ * 가진 명령이 공유하도록 모듈 로컬 술어로 둔다(복제 금지).
+ */
+type RoomTargetFields = { target?: string; ordinal?: number; instanceId?: string }
+
+function hasExactlyOneRoomTarget(command: RoomTargetFields): boolean {
+  return (command.target === undefined) !== (command.instanceId === undefined)
+}
+
+function hasOrdinalOnlyWithTarget(command: RoomTargetFields): boolean {
+  return command.ordinal === undefined || command.target !== undefined
+}
+
+/**
+ * 시전 대상 지목 규칙 — 이름(`target`)·몬스터 id(`instanceId`)·사람 id(`characterId`) 중 **최대 하나**.
+ * 셋 다 없으면 "대상 생략"이고 의미는 주문별 대상 생략 규칙이다(서버 castGates 담당). progress:cast 전용이다.
+ */
+type CastTargetFields = RoomTargetFields & { characterId?: string }
+
+function hasAtMostOneCastTarget(command: CastTargetFields): boolean {
+  const present = [command.target, command.instanceId, command.characterId].filter(
+    (field) => field !== undefined,
+  )
+  return present.length <= 1
+}
 
 /**
  * client→server 명령 봉투 — 판별 유니온의 단일 출처.
@@ -101,12 +131,83 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   // id는 상관 키(선택) — 성공 통지 combat:attacked는 상태 이벤트라 상관 키를 싣지 않고, 거부 시
   // error 이벤트가 이 id를 correlationId로 반향한다(progress:study 선례).
   //
-  // progress:study와 같은 "대상 + 서수" 패턴이라 같은 building block을 spread한다.
+  // 지목은 이름(target·ordinal)과 개체 id(instanceId) 중 정확히 하나다 — 버튼은 instanceId로 방 개체를
+  // 정확히 지목하고, 이름 지목은 기존 접두·서수 해석을 그대로 탄다. targetOrdinalPayloadSchema를 통째로
+  // spread하지 않고(그 블록의 target은 필수다) progress:cast처럼 필드 단위로 가져와 형태·상한의 단일 출처를
+  // 지킨다. 두 refine이 "정확히 하나"와 "ordinal은 target이 있을 때만"을 강제한다.
+  z
+    .strictObject({
+      type: z.literal('combat:attack'),
+      target: targetOrdinalPayloadSchema.shape.target.optional(),
+      ordinal: targetOrdinalPayloadSchema.shape.ordinal,
+      instanceId: commandIdSchema.optional(),
+      id: z.string().optional(),
+    })
+    .refine(hasExactlyOneRoomTarget, {
+      message: 'target·instanceId 중 정확히 하나가 필요하다',
+    })
+    .refine(hasOrdinalOnlyWithTarget, {
+      path: ['ordinal'],
+      message: 'ordinal은 target이 있을 때만 허용한다',
+    }),
+  // 줍기 명령 — 방 바닥 아이템을 지목해 줍는다. 접근·가시성·소지 가능 여부와 금액 판정은 전부
+  // 서버(resolveGet)가 담당하고, 클라는 지목만 보낸다. 이번 범위는 금화(MONEY)만 수령한다(#196 D1).
+  // id는 상관 키(선택) — 성공 통지 item:gotGold는 상태 이벤트라 상관 키를 싣지 않고, 거부 시
+  // error 이벤트가 이 id를 correlationId로 반향한다(combat:attack 선례).
+  //
+  // 지목은 combat:attack과 같다 — 이름(target·ordinal)과 개체 id(instanceId) 중 정확히 하나. 필드 단위로
+  // 가져와 형태·상한의 단일 출처를 지키고, refine 술어는 combat:attack과 공유한다(복제 금지).
+  z
+    .strictObject({
+      type: z.literal('item:get'),
+      target: targetOrdinalPayloadSchema.shape.target.optional(),
+      ordinal: targetOrdinalPayloadSchema.shape.ordinal,
+      instanceId: commandIdSchema.optional(),
+      id: z.string().optional(),
+    })
+    .refine(hasExactlyOneRoomTarget, {
+      message: 'target·instanceId 중 정확히 하나가 필요하다',
+    })
+    .refine(hasOrdinalOnlyWithTarget, {
+      path: ['ordinal'],
+      message: 'ordinal은 target이 있을 때만 허용한다',
+    }),
+  // 소지품 조회 명령 — 인자가 없다(progress:train 선례). 실명(PBLIND) 거부와 투영은 전부 서버가 담당하고,
+  // 응답은 inventory:snapshot{reason:'list'} 상태 이벤트다. id는 상관 키(선택) — 거부 시 error 이벤트가
+  // 이 id를 correlationId로 반향한다.
   z.strictObject({
-    type: z.literal('combat:attack'),
-    ...targetOrdinalPayloadSchema.shape,
+    type: z.literal('inventory:list'),
     id: z.string().optional(),
   }),
+  // 주문 시전 명령 — spell은 주문명(정확 일치 또는 유일 접두 — 해석은 서버 담당). 대상은 이름(target·ordinal)·
+  // 몬스터 id(instanceId)·사람 id(characterId) 중 최대 하나이고, 대상 필드가 모두 없으면 주문별 대상 생략 규칙
+  // (공격 주문·single은 자기대상, 전회복은 방 전체, 도력반은 클래스에 따라 자기대상 또는 거부)을 따른다.
+  // 주문 해석·게이트·피해 판정은 전부 서버가 담당하고 클라는 지목만 보낸다.
+  // id는 상관 키(선택) — 성공 통지 magic:cast는 상태 이벤트라 상관 키를 싣지 않고, 거부 시 error 이벤트가
+  // 이 id를 correlationId로 반향한다(combat:attack 선례).
+  //
+  // targetOrdinalPayloadSchema를 통째로 spread하지 않는다 — 그 블록의 target은 필수라 "대상 생략" 의도와
+  // 충돌한다. 대신 필드 단위로 가져와(target만 optional로) 형태·상한의 단일 출처를 지킨다. id 필드는
+  // combat:attack과 같은 commandIdSchema다. 두 refine이 "대상 필드는 최대 하나"와 "ordinal은 target이 있을
+  // 때만"(같은 이름 대상의 서수)을 강제한다.
+  // Zod 4의 refine은 ZodObject를 그대로 돌려줘 discriminatedUnion 멤버로 둘 수 있다(commands.test.ts가 확인).
+  z
+    .strictObject({
+      type: z.literal('progress:cast'),
+      spell: z.string().min(1).max(COMMAND_TARGET_MAX),
+      target: targetOrdinalPayloadSchema.shape.target.optional(),
+      ordinal: targetOrdinalPayloadSchema.shape.ordinal,
+      instanceId: commandIdSchema.optional(),
+      characterId: commandIdSchema.optional(),
+      id: z.string().optional(),
+    })
+    .refine(hasAtMostOneCastTarget, {
+      message: 'target·instanceId·characterId 중 최대 하나만 허용한다',
+    })
+    .refine(hasOrdinalOnlyWithTarget, {
+      path: ['ordinal'],
+      message: 'ordinal은 target이 있을 때만 허용한다',
+    }),
 ])
 
 export type ClientCommand = z.infer<typeof clientCommandSchema>

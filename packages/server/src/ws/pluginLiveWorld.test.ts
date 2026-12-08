@@ -11,10 +11,13 @@ import type { ConnectionContext } from './connection.js'
 import type { SessionLifecyclePort } from './sessionLifecyclePort.js'
 import type { LiveWorldWiringBundle } from './liveWorldWiring.js'
 import { createInstanceIdAllocator } from '../world/spawn.js'
+import { makeCreature } from '../world/roomFixtures.testutil.js'
+import { registerEnemy } from '../combat/enmity.js'
 import {
   buildSeededApp,
   injectAuthedWS,
   enterCommandState,
+  waitFor,
   DEFAULT_TEST_ORIGIN,
 } from './wsTestClient.testutil.js'
 
@@ -42,6 +45,7 @@ function makeCharacter(id: string, currentRoom: number): Character {
     accountId: 'acct-1',
     status: 'active',
     alignment: 1,
+    dailyUses: { fullHeal: { cur: 10, lastReset: 0 } },
   }
 }
 
@@ -82,12 +86,13 @@ function makeBundle(): BundleHarness {
       findById: vi.fn(() => Promise.resolve(null)),
       hydrateInventory: vi.fn(() => Promise.resolve([])),
     },
-    objectTemplates: new Map(),
     // 사망 seam 원재료 — 이 하네스는 소환·리스폰 경로를 검증하지 않아 빈 인덱스와 신규 발급기를 싣는다.
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),
     markDirty,
+    markDirtyRelocating: vi.fn(),
     peekPending: () => undefined,
+    peekPendingObjects: () => [],
     currentHour: () => 12,
     // P-flag 합성 시점 seam(#120 study 경로). 테스트는 고정 틱을 쓴다 — 만료 판정이 시간에 흔들리지 않게.
     now: () => 0,
@@ -217,12 +222,13 @@ function makeEvictHarness(): EvictHarness {
       findById: vi.fn(() => Promise.resolve(character)),
       hydrateInventory: vi.fn(() => Promise.resolve([])),
     },
-    objectTemplates: new Map(),
     // 사망 seam 원재료 — 이 하네스는 소환·리스폰 경로를 검증하지 않아 빈 인덱스와 신규 발급기를 싣는다.
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),
     markDirty,
+    markDirtyRelocating: vi.fn(),
     peekPending: () => undefined,
+    peekPendingObjects: () => [],
     currentHour: () => 12, // 이동 시간 게이트 통과(밤 게이트 회피)
     // P-flag 합성 시점 seam(#120 study 경로). 테스트는 고정 틱을 쓴다 — 만료 판정이 시간에 흔들리지 않게.
     now: () => 0,
@@ -313,6 +319,61 @@ describe('evict된 소켓의 라이브 명령 차단', () => {
 
     ws2.terminate()
     // 등록 바인딩을 일괄 종결해 grace·idle 실 타이머를 걷어낸다(vitest 열린 핸들 hang 방지).
+    app.wsShutdown.markShuttingDown()
+    app.wsShutdown.converge()
+    await app.close()
+  })
+
+  // G2c(축출) — 실제 소켓 경로(register evict-old → resolveDisconnect → 수명 포트 → release 래퍼)를 지난다.
+  // 원장은 plugin이 조립한 wiring 안에 있어 여기서 관측하지 않는다(원장까지는 sessionEnd 통합 테스트가 단정).
+  it('같은 캐릭터 재로그인으로 축출되면 방 몬스터의 적 목록에서 그 캐릭터가 빠진다', async () => {
+    const h = makeEvictHarness()
+    const orc = makeCreature(`${EVICT_ROOM_TRAIN}:c0`, '오크')
+    h.roomTrain.creatures.push(orc)
+    const app = buildSeededApp({ liveWorldDeps: h.bundle })
+    await app.ready()
+
+    const ws1 = await injectAuthedWS(app)
+    await enterCommandState(ws1)
+    registerEnemy(orc, SEED_CHARACTER_ID)
+
+    const ws2 = await injectAuthedWS(app)
+    await enterCommandState(ws2)
+
+    expect(orc.enemies).not.toContain(SEED_CHARACTER_ID)
+    expect(h.roomTrain.occupants.has(SEED_CHARACTER_ID)).toBe(true)
+
+    ws2.terminate()
+    app.wsShutdown.markShuttingDown()
+    app.wsShutdown.converge()
+    await app.close()
+  })
+
+  // G2c(grace 안 재접속) — 실제 소켓 경로(close → link-dead → enterWorld의 rebind 분기)를 지난다. rebind는
+  // release에 닿지 않으므로 link-dead 캐릭터의 적대는 유지된다. enterWorld가 재접속을 축출로 보내게
+  // 퇴행하면 위 테스트처럼 적 목록에서 빠져 이 단정이 실패한다.
+  it('grace 안에 재접속하면 방 몬스터의 적 목록에 그 캐릭터가 그대로 남는다', async () => {
+    const h = makeEvictHarness()
+    const orc = makeCreature(`${EVICT_ROOM_TRAIN}:c0`, '오크')
+    h.roomTrain.creatures.push(orc)
+    const app = buildSeededApp({ liveWorldDeps: h.bundle })
+    await app.ready()
+
+    const ws1 = await injectAuthedWS(app)
+    await enterCommandState(ws1)
+    registerEnemy(orc, SEED_CHARACTER_ID)
+
+    ws1.terminate()
+    await waitFor(() => app.wsSessionRegistry.get(SEED_CHARACTER_ID)?.link === 'link-dead')
+
+    const ws2 = await injectAuthedWS(app)
+    await enterCommandState(ws2)
+
+    expect(app.wsSessionRegistry.get(SEED_CHARACTER_ID)?.link).toBe('live')
+    expect(orc.enemies).toContain(SEED_CHARACTER_ID)
+    expect(h.roomTrain.occupants.has(SEED_CHARACTER_ID)).toBe(true)
+
+    ws2.terminate()
     app.wsShutdown.markShuttingDown()
     app.wsShutdown.converge()
     await app.close()

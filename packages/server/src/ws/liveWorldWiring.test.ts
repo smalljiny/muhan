@@ -12,12 +12,11 @@ import {
   NO_FLAGS,
 } from '../world/roomFixtures.testutil.js'
 import { MINVIS, PDINVI } from '../world/hexFlags.js'
-import { OBJECT_DELETIONS_COLLECTION } from '../save/markObjectDeleted.js'
-import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
 import { resolveRoomCreature } from '../world/roomTargetResolvers.js'
+import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
 import { createConnectionContext, type ConnectionContext } from './connection.js'
 import { createSessionRegistry } from './sessionRegistry.js'
-import { createCommandRegistry } from './router.js'
+import { createCommandRegistry, dispatch } from './router.js'
 import { createMoveHandler } from './handlers/move.js'
 import { buildSessionLiveWorld } from './liveWorldBinding.js'
 import { createNoopChannelAdapter } from './noopChannelAdapter.js'
@@ -54,6 +53,7 @@ function makeCharacter(id: string, currentRoom: number): Character {
     accountId: 'acct-1',
     status: 'active',
     alignment: 1,
+    dailyUses: { fullHeal: { cur: 10, lastReset: 0 } },
   }
 }
 
@@ -82,39 +82,42 @@ type BundleHarness = {
   worldGraph: Map<number, RoomNode>
   liveRegistry: ReturnType<typeof createLiveCharacterRegistry>
   markDirty: ReturnType<typeof vi.fn>
+  markDirtyRelocating: ReturnType<typeof vi.fn>
   onRoomEntered: ReturnType<typeof vi.fn>
   onRoomLeft: ReturnType<typeof vi.fn>
   warn: ReturnType<typeof vi.fn>
   error: ReturnType<typeof vi.fn>
   findById: ReturnType<typeof vi.fn>
   peekPending: ReturnType<typeof vi.fn>
+  peekPendingObjects: ReturnType<typeof vi.fn>
   now: ReturnType<typeof vi.fn>
-  objectTemplates: ObjectTemplateIndex
 }
 
 function makeBundle(worldGraph: Map<number, RoomNode>, character?: Character): BundleHarness {
   const liveRegistry = createLiveCharacterRegistry()
   const markDirty = vi.fn()
+  const markDirtyRelocating = vi.fn()
   const onRoomEntered = vi.fn()
   const onRoomLeft = vi.fn()
   const warn = vi.fn()
   const error = vi.fn()
   const findById = vi.fn((_id: string) => Promise.resolve(character ?? null))
   const peekPending = vi.fn((_collection: string, _id: string): unknown => undefined)
+  const peekPendingObjects = vi.fn((): ReadonlyArray<unknown> => [])
   const hydrateInventory = vi.fn((_id: string) => Promise.resolve([]))
   const now = vi.fn(() => NOW_TICK)
-  const objectTemplates: ObjectTemplateIndex = new Map()
 
   const bundle: LiveWorldWiringBundle = {
     worldGraph,
     liveRegistry,
     characterRepo: { findById, hydrateInventory },
-    objectTemplates,
     // 사망 seam 원재료 — 이 하네스는 소환·리스폰 경로를 검증하지 않아 빈 인덱스와 신규 발급기를 싣는다.
     spawnTemplates: new Map(),
     alloc: createInstanceIdAllocator(),
     markDirty,
+    markDirtyRelocating,
     peekPending,
+    peekPendingObjects,
     currentHour: () => 12,
     now,
     onRoomEntered,
@@ -126,14 +129,15 @@ function makeBundle(worldGraph: Map<number, RoomNode>, character?: Character): B
     worldGraph,
     liveRegistry,
     markDirty,
+    markDirtyRelocating,
     onRoomEntered,
     onRoomLeft,
     warn,
     error,
     findById,
     peekPending,
+    peekPendingObjects,
     now,
-    objectTemplates,
   }
 }
 
@@ -254,7 +258,10 @@ describe('createLiveWorldWiring — presence 방송기 연결', () => {
     expect(roomFrom.occupants.has('char-1')).toBe(false)
 
     expect(() =>
-      wiring.liveWorldBinding.entry.place({ character: makeCharacter('char-9', 100), inventory: [] }),
+      wiring.liveWorldBinding.entry.place({
+        character: makeCharacter('char-9', 100),
+        inventory: [],
+      }),
     ).not.toThrow()
     expect(roomFrom.occupants.has('char-9')).toBe(true)
 
@@ -388,9 +395,29 @@ describe('createLiveWorldWiring (순수 팩토리)', () => {
     expect(h.peekPending).toHaveBeenCalledWith('characters', 'char-1')
   })
 
+  it('hydrate는 묶음 peekPendingObjects를 1회 호출해 pending 문서를 인벤에 겹친다(D15 연결)', async () => {
+    const character = makeCharacter('char-1', 3)
+    const worldGraph = new Map<number, RoomNode>([[3, makeRoom(3)]])
+    const h = makeBundle(worldGraph, character)
+    const picked = makeObjectInstance({
+      _id: 'obj-picked',
+      owner: { type: 'character', id: 'char-1' },
+    })
+    h.peekPendingObjects.mockReturnValue([picked])
+
+    const wiring = createLiveWorldWiring(h.bundle)
+    const live = await wiring.liveWorldBinding.entry.hydrate('char-1')
+
+    expect(h.peekPendingObjects).toHaveBeenCalledTimes(1)
+    expect(live.inventory).toEqual([picked])
+  })
+
   it('lifecyclePort·entry는 같은 레지스트리/방을 배후에 둔다(#3 — place 후 onSessionEnd가 정리)', () => {
     const room = makeRoom(4)
-    const worldGraph = new Map<number, RoomNode>([[4, makeRoom(4)], [4, room]])
+    const worldGraph = new Map<number, RoomNode>([
+      [4, makeRoom(4)],
+      [4, room],
+    ])
     const character = makeCharacter('char-1', 4)
     const h = makeBundle(worldGraph, character)
 
@@ -430,14 +457,19 @@ describe('createLiveWorldWiring (순수 팩토리)', () => {
     expect(wiring.trainDeps.resolveRoom).toBe(wiring.resolveRoom)
   })
 
-  it('studyDeps는 묶음 원재료(liveRegistry·objectTemplates·now)와 공유 markCharacterDirty로 파생된다', () => {
+  it('studyDeps는 묶음 원재료(liveRegistry·now)와 공유 markCharacterDirty로 파생된다', () => {
     const h = makeBundle(new Map<number, RoomNode>([[7, makeRoom(7)]]))
 
     const wiring = createLiveWorldWiring(h.bundle)
 
     expect(wiring.studyDeps.liveRegistry).toBe(h.liveRegistry)
-    // 템플릿 인덱스는 부팅 시 1회 로드된 기준을 그대로 실어야 한다(재구축 금지 — #3의 확장).
-    expect(wiring.studyDeps.objectTemplates).toBe(h.objectTemplates)
+    // 템플릿 인덱스 의존은 없다 — 학습 판정은 인벤 인스턴스 속성을 읽는다(의존 키 전수 고정).
+    expect(Object.keys(wiring.studyDeps).sort()).toEqual([
+      'liveRegistry',
+      'markCharacterDirty',
+      'markObjectDeleted',
+      'now',
+    ])
     // characters 스냅샷 헬퍼는 moveDeps·trainDeps와 **같은 인스턴스**다(계약 단일화).
     expect(wiring.studyDeps.markCharacterDirty).toBe(wiring.markCharacterDirty)
     // now는 묶음이 준 tick seam을 그대로 위임한다(별도 시계를 만들면 훅 now와 도메인이 갈린다).
@@ -445,16 +477,69 @@ describe('createLiveWorldWiring (순수 팩토리)', () => {
     expect(h.now).toHaveBeenCalledTimes(1)
   })
 
-  it('studyDeps.markObjectDeleted는 묶음 markDirty에 objectDeletions 툼스톤으로 위임한다', () => {
+  it('studyDeps.markObjectDeleted는 묶음 markDirtyRelocating에 objects 툼스톤으로 위임한다(markDirty 미사용)', () => {
     const h = makeBundle(new Map<number, RoomNode>([[7, makeRoom(7)]]))
 
     const wiring = createLiveWorldWiring(h.bundle)
     wiring.studyDeps.markObjectDeleted('obj-9')
 
-    expect(h.markDirty).toHaveBeenCalledWith(OBJECT_DELETIONS_COLLECTION, 'obj-9', {
+    // 꼬리 이동 seam이어야 tracker 대기 중인 같은 키 upsert 뒤로 툼스톤이 옮겨진다(학습 저장 순서).
+    expect(h.markDirtyRelocating).toHaveBeenCalledTimes(1)
+    expect(h.markDirtyRelocating).toHaveBeenCalledWith('objects', 'obj-9', {
       _id: 'obj-9',
       deleted: true,
     })
+    expect(h.markDirty).not.toHaveBeenCalled()
+  })
+
+  it('getDeps는 기존 인스턴스(liveRegistry·markCharacterDirty·resolveRoom·이름 리졸버·방 송신기·now·logger)를 재사용한다(#3)', () => {
+    const h = makeBundle(new Map<number, RoomNode>([[7, makeRoom(7)]]))
+
+    const wiring = createLiveWorldWiring(h.bundle)
+
+    expect(wiring.getDeps.liveRegistry).toBe(h.liveRegistry)
+    expect(wiring.getDeps.markCharacterDirty).toBe(wiring.markCharacterDirty)
+    expect(wiring.getDeps.resolveRoom).toBe(wiring.resolveRoom)
+    expect(wiring.getDeps.resolveCharacterName).toBe(wiring.liveWorldBinding.resolveCharacterName)
+    expect(wiring.getDeps.sendToRoom).toBe(wiring.attackDeps.sendToRoom)
+    expect(wiring.getDeps.now).toBe(h.bundle.now)
+    expect(wiring.getDeps.logger).toBe(h.bundle.logger)
+  })
+
+  it('inventoryDeps는 묶음 원재료(liveRegistry·now)를 그대로 싣는다(의존 키 전수 고정)', () => {
+    const h = makeBundle(new Map<number, RoomNode>([[7, makeRoom(7)]]))
+
+    const wiring = createLiveWorldWiring(h.bundle)
+
+    expect(Object.keys(wiring.inventoryDeps).sort()).toEqual(['liveRegistry', 'now'])
+    expect(wiring.inventoryDeps.liveRegistry).toBe(h.liveRegistry)
+    expect(wiring.inventoryDeps.now).toBe(h.bundle.now)
+  })
+
+  it('getDeps.markObjectDirty는 일반 markDirty seam으로 objects 문서 스냅샷을 1회 마킹한다(꼬리 이동 아님)', () => {
+    const h = makeBundle(new Map<number, RoomNode>([[7, makeRoom(7)]]))
+    const wiring = createLiveWorldWiring(h.bundle)
+    const doc = makeObjectInstance({ _id: 'obj-picked' })
+
+    wiring.getDeps.markObjectDirty(doc)
+
+    expect(h.markDirty).toHaveBeenCalledTimes(1)
+    expect(h.markDirty).toHaveBeenCalledWith('objects', 'obj-picked', doc)
+    // 스냅샷은 라이브 참조가 아니라 검증 출력(새 객체)이다.
+    expect(h.markDirty.mock.calls[0]?.[2]).not.toBe(doc)
+    expect(h.markDirtyRelocating).not.toHaveBeenCalled()
+  })
+
+  it('getDeps.newObjectId는 호출마다 서로 다른 Mongo ObjectId 16진 문자열을 만든다', () => {
+    const h = makeBundle(new Map<number, RoomNode>([[7, makeRoom(7)]]))
+    const wiring = createLiveWorldWiring(h.bundle)
+
+    const first = wiring.getDeps.newObjectId()
+    const second = wiring.getDeps.newObjectId()
+
+    expect(first).toMatch(/^[0-9a-f]{24}$/)
+    expect(second).toMatch(/^[0-9a-f]{24}$/)
+    expect(second).not.toBe(first)
   })
 
   it('resolveCharacterName은 1회 생성돼 liveWorldBinding·moveDeps가 같은 참조를 공유한다(#3)', () => {
@@ -560,6 +645,35 @@ describe('방 스코프 대상 리졸버 노출 (몬스터·플레이어)', () =
     expect(getSpy).toHaveBeenCalledWith('char-1')
     getSpy.mockRestore()
   })
+
+  it('노출된 플레이어 id 리졸버가 이름이 해석되는 점유자 id만 돌려주고 attackDeps와 같은 인스턴스다(#3)', () => {
+    const room = makeRoom(3, ['char-1', 'char-ghost'])
+    const h = makeBundle(new Map<number, RoomNode>([[3, room]]))
+    h.liveRegistry.register({ character: makeCharacter('char-1', 3), inventory: [] })
+
+    const wiring = createLiveWorldWiring(h.bundle)
+
+    expect(wiring.resolveRoomPlayerById(room, 'char-1')).toBe('char-1')
+    // 점유자지만 라이브 이름이 없으면 후보가 아니다 — 이름 리졸버와 같은 후보 자격.
+    expect(wiring.resolveRoomPlayerById(room, 'char-ghost')).toBeUndefined()
+    expect(wiring.resolveRoomPlayerById(room, 'char-absent')).toBeUndefined()
+    expect(wiring.attackDeps.resolveRoomPlayerById).toBe(wiring.resolveRoomPlayerById)
+  })
+
+  it('플레이어 id 리졸버는 world:room 생산자와 같은 레지스트리 인스턴스를 배후에 둔다(#3)', () => {
+    const room = makeRoom(3, ['char-1'])
+    const h = makeBundle(new Map<number, RoomNode>([[3, room]]))
+    h.liveRegistry.register({ character: makeCharacter('char-1', 3), inventory: [] })
+    const getSpy = vi.spyOn(h.liveRegistry, 'get')
+
+    const wiring = createLiveWorldWiring(h.bundle)
+
+    const before = getSpy.mock.calls.length
+    expect(wiring.resolveRoomPlayerById(room, 'char-1')).toBe('char-1')
+    expect(getSpy.mock.calls.length).toBe(before + 1)
+    expect(getSpy).toHaveBeenCalledWith('char-1')
+    getSpy.mockRestore()
+  })
 })
 
 describe('world:room 두 생산자 페이로드 동일성 (진입 vs 이동)', () => {
@@ -572,7 +686,10 @@ describe('world:room 두 생산자 페이로드 동일성 (진입 vs 이동)', (
       items: [makeItem('obj-1', '녹슨 검')],
       creatures: [makeCreature('crt-1', '박쥐', { level: 2 })],
     })
-    const worldGraph = new Map<number, RoomNode>([[100, roomA], [200, roomB]])
+    const worldGraph = new Map<number, RoomNode>([
+      [100, roomA],
+      [200, roomB],
+    ])
     const h = makeBundle(worldGraph)
     h.liveRegistry.register({ character: makeCharacter('char-1', 100), inventory: [] })
 
@@ -656,6 +773,23 @@ describe('createCommandRegistry with wiring.moveDeps (#4 world:move 등록)', ()
   })
 })
 
+describe('createCommandRegistry with wiring.getDeps (item:get 등록)', () => {
+  it('묶음 파생 getDeps 주입 시 item:get 디스패치가 unknown_type이 아니다', () => {
+    const { bundle } = makeBundle(new Map<number, RoomNode>([[1, makeRoom(1)]]))
+    const wiring = createLiveWorldWiring(bundle)
+    const noop = createNoopChannelAdapter({ info: vi.fn() })
+    const registry = createCommandRegistry(noop, { get: wiring.getDeps })
+    const actor: ActorContext = { accountId: 'acct-1', characterId: 'char-x' }
+
+    const result = dispatch(registry, { type: 'item:get', target: '동전' }, actor, {
+      check: () => true,
+    })
+
+    expect(registry.has('item:get')).toBe(true)
+    expect(result.events[0]).not.toMatchObject({ code: 'unknown_type' })
+  })
+})
+
 describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
   type FakeSocket = { readonly id: string }
 
@@ -668,7 +802,10 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
     // 방 1: char-a1·char-a2 점유. 방 2: char-b1 점유.
     const roomA = makeRoom(1, ['char-a1', 'char-a2'])
     const roomB = makeRoom(2, ['char-b1'])
-    const worldGraph = new Map<number, RoomNode>([[1, roomA], [2, roomB]])
+    const worldGraph = new Map<number, RoomNode>([
+      [1, roomA],
+      [2, roomB],
+    ])
     const h = makeBundle(worldGraph)
     h.liveRegistry.register({ character: makeCharacter('char-a1', 1), inventory: [] })
     h.liveRegistry.register({ character: makeCharacter('char-a2', 1), inventory: [] })
@@ -698,7 +835,12 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
   it('같은 방 점유자 소켓에는 chat:said가 전달되고 다른 방 점유자에는 전달되지 않는다', () => {
     const { channelPort, safeSend } = makeChatHarness()
 
-    const ctx: ChannelDeliveryContext = { speaker, channel: 'say', text: '안녕' }
+    const ctx: ChannelDeliveryContext = {
+      speaker,
+      speakerName: '가람',
+      channel: 'say',
+      text: '안녕',
+    }
     channelPort.deliver(ctx)
 
     // 소켓 id로 fan-out 대상을 확인한다(sock-<characterId> 규약). 같은 방(char-a2) 포함, 다른 방(char-b1) 배제.
@@ -710,16 +852,16 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
   it('발화자 자신도 자기 chat:said를 받는다(#7 전 멤버 전달)', () => {
     const { channelPort, safeSend } = makeChatHarness()
 
-    channelPort.deliver({ speaker, channel: 'say', text: '안녕' })
+    channelPort.deliver({ speaker, speakerName: '가람', channel: 'say', text: '안녕' })
 
     const targetedIds = new Set(safeSend.mock.calls.map((call) => call[0].id))
     expect(targetedIds.has('sock-char-a1')).toBe(true)
   })
 
-  it('전달 이벤트는 chat:said로 channel·speakerCharacterId·text를 담는다(target 없으면 키 생략)', () => {
+  it('전달 이벤트는 chat:said로 channel·speakerCharacterId·speakerName·text를 담는다(target 없으면 키 생략)', () => {
     const { channelPort, safeSend } = makeChatHarness()
 
-    channelPort.deliver({ speaker, channel: 'say', text: '안녕' })
+    channelPort.deliver({ speaker, speakerName: '가람', channel: 'say', text: '안녕' })
 
     const firstCall = safeSend.mock.calls[0]
     expect(firstCall).toBeDefined()
@@ -727,6 +869,7 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
       type: 'chat:said',
       channel: 'say',
       speakerCharacterId: 'char-a1',
+      speakerName: '가람',
       text: '안녕',
     })
   })
@@ -734,7 +877,13 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
   it('target이 있으면 chat:said에 target 키를 싣는다', () => {
     const { channelPort, safeSend } = makeChatHarness()
 
-    channelPort.deliver({ speaker, channel: 'emote', text: '인사', target: 'char-a2' })
+    channelPort.deliver({
+      speaker,
+      speakerName: '가람',
+      channel: 'emote',
+      text: '인사',
+      target: 'char-a2',
+    })
 
     const firstCall = safeSend.mock.calls[0]
     expect(firstCall).toBeDefined()
@@ -742,6 +891,7 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
       type: 'chat:said',
       channel: 'emote',
       speakerCharacterId: 'char-a1',
+      speakerName: '가람',
       text: '인사',
       target: 'char-a2',
     })
@@ -772,7 +922,7 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
       safeSend,
     })
 
-    channelPort.deliver({ speaker, channel: 'say', text: '안녕' })
+    channelPort.deliver({ speaker, speakerName: '가람', channel: 'say', text: '안녕' })
 
     // 발화자에게만 전달되고, 미등록 멤버(char-ghost)에는 safeSend가 호출되지 않는다.
     const targetedIds = new Set(safeSend.mock.calls.map((call) => call[0].id))
@@ -804,7 +954,7 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
       safeSend,
     })
 
-    channelPort.deliver({ speaker, channel: 'say', text: '안녕' })
+    channelPort.deliver({ speaker, speakerName: '가람', channel: 'say', text: '안녕' })
 
     // 발화자에게만 전달되고, 소켓이 정리된 멤버(char-dropped)에는 safeSend가 호출되지 않는다.
     const targetedIds = new Set(safeSend.mock.calls.map((call) => call[0].id))

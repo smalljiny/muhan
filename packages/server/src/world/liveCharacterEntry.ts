@@ -3,6 +3,7 @@ import { characterPatchSchema } from '../repo/characterSchemas.js'
 import type { LiveCharacter, LiveCharacterRegistry } from './liveCharacterRegistry.js'
 import type { PresenceJoinContext, PresenceLeaveContext } from './presence.js'
 import type { MoveActor } from './tryMove.js'
+import { overlayPendingObjects } from './overlayPendingObjects.js'
 
 /**
  * 라이브 캐릭터 진입 코어 — hydrate(로드) / place(방 배치) / release(퇴장)를 담당한다.
@@ -29,16 +30,21 @@ import type { MoveActor } from './tryMove.js'
  * 조기 반환(이미 등록된 엔트리)은 인벤을 **재로드하지 않는다**(D-G 1의 확장). 재로드하면 아직
  * 영속되지 않은 라이브 변경(연마로 소모된 비법서 등)이 디스크 스냅샷으로 되살아나 아이템이 복제된다.
  *
- * ⚠ 이 재로드 금지는 **엔트리가 살아 있는 동안**만 유효하다. grace 만료로 엔트리가 완전히 release된
- * 뒤 재접속하면 인벤은 디스크 스냅샷으로 돌아간다 — 세션 종료 스냅샷(`liveSessionLifecycleAdapter`)이
- * `character`만 dirty로 표시하고 인벤은 표시하지 않기 때문이다. #124(캐릭터 문서의 pending 스냅샷
- * 무시)와 뿌리는 같지만 **대조로 읽어라** — 캐릭터 문서 쪽은 hydrate의 pending overlay로 닫혔고,
- * 인벤은 닫히지 않았다.
+ * 엔트리가 완전히 release된 뒤(grace 만료·정상 종료)의 재진입은 저장소 인벤을 다시 읽되, objects
+ * 라우트의 **미영속 스냅샷을 겹친다**(D15, `overlayPendingObjects`). 줍기 등은 `markObjectDirty`로 문서
+ * upsert를, 연마 소모는 `markObjectDeleted`로 툼스톤을 같은 `objects` 라우트에 쌓는다. release 뒤 flush
+ * 전에 재진입하면 저장소에는 아직 그 변경이 없으므로, 겹치지 않으면 새 줍기가 사라지고 삭제 대기 중인
+ * 비법서가 되살아난다(복제). 캐릭터 문서의 pending overlay(#124)와 같은 구조다.
  *
- * 이 공백은 **삭제에 한해서만** 닫힌다 — 후속 Story가 `objectDeletions` 삭제 어댑터를 추가하지만
- * objects의 update·insert 어댑터는 없다. 따라서 삭제 이외의 인벤 변경(equip 토글·`shotscur` 감소·
- * 줍기)은 영속 경로가 아예 없고, 캐릭터 필드와 달리 종료 스냅샷이라는 구제자도 없다.
- * 라이브 인벤을 메모리 기준 데이터로 쓰되 **영속화까지 닫힌 것으로 읽지 말 것.**
+ *  - **선형화 지점**: `peekPendingObjects()`는 `peekPendingCharacter`와 같은 동기 구간에서, 저장소
+ *    조회 await **전에** 읽는다. 뒤에 읽으면 그 사이 ack된 write가 pending에서 빠지는데 이미 발행된
+ *    조회 결과에도 없어 변경이 통째로 사라진다. 반대 순서의 최악은 이미 저장된 값을 같은 값으로 덮는 것뿐이다.
+ *  - **겹치기 규칙**: 툼스톤 id는 제외, owner가 이 캐릭터인 문서는 추가·교체, owner가 다른 주체인
+ *    문서는 제외(저장소에 남은 옛 소유 문서까지 빠진다). 검증 실패 스냅샷은 error 1건 뒤 그 건만 건너뛴다.
+ *  - **순서**: 결과를 `compareIdBytes`(UTF-8 바이트) 오름차순으로 정렬한다 — 저장소 `_id` 정렬과 같은
+ *    기준이라 flush 전후로 서수가 바뀌지 않는다.
+ *
+ * 은행 소유(`owner.type === 'bank'`) 조회의 pending 반영은 범위 밖이다 — 은행 서비스가 아직 연결되지 않았다.
  *
  * ### 진입 비용 추적 임계(OQ3)
  * 지금은 측정하지 않는다 — `objects`에 캐릭터 소유 문서를 만드는 경로(줍기·시드)가 아직 없어 측정
@@ -117,12 +123,27 @@ export interface LiveCharacterEntryDeps {
    * 반환값은 tracker가 보관한 **라이브 참조일 수 있다**. 읽기만 하고 mutate하지 않는다.
    */
   readonly peekPendingCharacter: (characterId: string) => unknown
+  /**
+   * objects 라우트의 미영속 스냅샷 조회 seam — `SaveEngine.peekPendingObjects()` 위임(D15). 원소는
+   * id당 1건의 문서(upsert 대기) 또는 툼스톤(삭제 대기)이며, 순서는 계약이 아니다.
+   *
+   * **필수 필드다**. 미주입이면 엔트리 해제 뒤 flush 전 재진입이 저장소 인벤만 읽어 새 줍기가 사라지고
+   * 삭제 대기 중인 비법서가 되살아난다(복제) — 예외도 로그도 없는 실패라 연결 누락을 타입으로 차단한다.
+   *
+   * 반환은 검증 전 원시 스냅샷(`unknown`)이고 라이브 참조일 수 있다. 소비 지점(hydrate의 overlay)이
+   * 스키마로 검증하며, 읽기만 하고 mutate하지 않는다.
+   */
+  readonly peekPendingObjects: () => ReadonlyArray<unknown>
   readonly logger: EntryLogger
 }
 
 export interface LiveCharacterEntry {
   hydrate(characterId: string): Promise<LiveCharacter>
-  place(live: LiveCharacter): void
+  /**
+   * 배치하고 **유효 라이브 엔트리**(레지스트리 기준)를 반환한다. 신규 배치면 인자 `live` 자체, 이미 점유자면
+   * (멱등 no-op) 먼저 등록된 엔트리다 — 겹친 hydrate에서 인자는 버려지는 사본이라 그 뒤 투영은 반환값을 쓴다.
+   */
+  place(live: LiveCharacter): LiveCharacter
   release(characterId: string): void
 }
 
@@ -171,7 +192,7 @@ function overlayPendingCharacter(
 
   // pending은 앞으로 영속될 라이브 참조일 수 있어 오염시키면 안 된다. merged는 stored 사본이고,
   // 얹는 값도 safeParse가 배열·객체를 전부 새로 만들어 준 것이라 중첩 컨테이너(stats·spells·
-  // realm·buffs)까지 참조가 끊긴다. 이 성질이 깨지면 라이브 캐릭터의 in-place 변이(regen이
+  // realm·buffs)까지 참조가 끊긴다. 이 성질이 깨지면 라이브 캐릭터의 in-place 변이(전투·health-pulse가
   // hpCurrent를 직접 바꾼다)가 곧 flush될 스냅샷을 오염시킨다.
   merged._id = characterId
   return merged
@@ -192,7 +213,10 @@ export function createLiveCharacterEntry(deps: LiveCharacterEntryDeps): LiveChar
       // 선형화 지점(§8.5): pending 조회를 **동기로 먼저** 끝낸다. findById를 await한 뒤에 읽으면
       // 그 사이 in-flight write가 ack되어 pending이 사라지고, 이미 낡은 문서를 손에 쥔 채 "미영속
       // 없음"으로 판정해 진행도가 되돌아간다. 반대 순서는 최악이라도 이미 저장된 값을 다시 덮는 것뿐이다.
+      // objects pending도 **같은 동기 구간**에서 읽는다(D15) — hydrateInventory await 뒤에 읽으면 그 사이
+      // ack된 upsert·툼스톤이 pending에서도 사라지고 이미 낡은 인벤 조회 결과에도 없어 같은 창이 열린다.
       const pending = deps.peekPendingCharacter(characterId)
+      const pendingObjects = deps.peekPendingObjects()
 
       const stored = await deps.characterRepo.findById(characterId)
       if (stored === null) {
@@ -205,7 +229,13 @@ export function createLiveCharacterEntry(deps: LiveCharacterEntryDeps): LiveChar
 
       // 인벤 로드 — 진입당 정확히 1회(OQ3 상한). findById 뒤에 두어 미존재 캐릭터에는 조회하지
       // 않는다(순차 왕복 2회). 아래 두 반환 지점이 이 결과를 공유하므로 orphan 폴백도 인벤을 싣는다.
-      const inventory = await deps.characterRepo.hydrateInventory(characterId)
+      // 저장소 인벤 위에 미영속 objects(upsert·툼스톤)를 겹친다(D15).
+      const inventory = overlayPendingObjects(
+        await deps.characterRepo.hydrateInventory(characterId),
+        pendingObjects,
+        characterId,
+        deps.logger,
+      )
 
       // T3.2 orphan 폴백 — currentRoom이 미해석이면 DEFAULT_START_ROOM으로 교정한다.
       // 라이브 엔트리의 단일 출처(currentRoom)가 처음부터 유효하도록 불변 교체한다.
@@ -232,8 +262,9 @@ export function createLiveCharacterEntry(deps: LiveCharacterEntryDeps): LiveChar
         throw new Error(`place: room not resolved: ${live.character.currentRoom}`)
       }
 
-      // 멱등(재접속): 이미 방 점유자면 중복 추가·중복 훅 호출을 하지 않는다.
-      if (room.occupants.has(characterId)) return
+      // 멱등(재접속·겹친 hydrate): 이미 방 점유자면 중복 추가·중복 훅 호출을 하지 않고 기준 엔트리를 돌려준다.
+      // `?? live`는 도달 불가 방어선이다 — 점유(occupants)와 레지스트리 엔트리는 `release`가 함께 지운다.
+      if (room.occupants.has(characterId)) return deps.liveRegistry.get(characterId) ?? live
 
       deps.liveRegistry.register(live)
       room.occupants.add(characterId)
@@ -241,6 +272,7 @@ export function createLiveCharacterEntry(deps: LiveCharacterEntryDeps): LiveChar
       // 진입 방송은 add 뒤(actor가 이미 점유자) · entry-hook 앞 — tryMove의 join → onRoomEntered 미러.
       deps.broadcastJoin(room, actor, { change: 'entered' })
       deps.onRoomEntered(room, actor)
+      return live
     },
 
     release(characterId) {

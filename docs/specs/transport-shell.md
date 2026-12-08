@@ -12,18 +12,30 @@
 
 ### 클라이언트 (`packages/client`)
 
-- `src/transport/wsClient.ts` — 프레임워크 비의존 순수 TS `WsClient`. 연결/해제/수동 재연결, 송신 전 `clientCommandSchema` 검증, 수신 후 `serverEventSchema` parse, hello→ready 버전 협상, `sendEcho(text)` 송신을 제공한다. `SocketFactory`(테스트가 fake `SocketLike`를 주입하는 확장 지점(seam))로 실제 `WebSocket` 생성을 감싸고, 불변 `WsClientSnapshot`을 `subscribe`/`getSnapshot`으로 노출한다(React `useSyncExternalStore` 호환). 세션 진입 서브상태(`session`)와 사용자 조작 기반 명령(`selectCharacter`·`replyPrompt`)은 E10이 확장한다([`session-entry.md`](session-entry.md)). 수신 이벤트 기록 `events`는 `LoggedEvent { seq, event }`의 최근 `EVENT_LOG_LIMIT`(200)건만 유지한다 — `seq`는 인스턴스 단위로 0부터 단조 증가하며 재연결에도 이어지고(로그도 비우지 않는다), 상한으로 앞 항목이 빠져도 남은 항목의 `seq`·참조는 바뀌지 않는다. 전송 오류 `errors`는 최근 `TRANSPORT_ERROR_LIMIT`(50)건만 들어온 순서대로 유지한다. 상태 갱신(`dispatch`)은 원본 `ServerEvent`를 받는다.
+- `src/transport/wsClient.ts` — 프레임워크 비의존 순수 TS `WsClient`. 연결/해제/수동 재연결, 송신 전 `clientCommandSchema` 검증, 수신 후 `serverEventSchema` parse, hello→ready 버전 협상, `sendEcho(text)` 송신(다른 송신 메서드와 같은 boolean 반환)을 제공한다. 명령 송신의 단일 경로는 `send(cmd): boolean`이다. `true`는 "스키마 검증을 통과했고 `socket.send` 호출이 예외 없이 끝났다"는 뜻이며 서버 도달이나 처리 성공이 아니다(결과·거부는 수신 이벤트로 온다). `false`는 검증 실패(`send-validation`), 소켓이 없거나 `readyState`가 OPEN이 아님(`not-connected`), `socket.send` 예외(`socket`) 중 하나이고 모두 `errors`에 기록한다. 사용자 조작 송신 메서드는 `send`를 재사용해 같은 boolean을 돌려준다 — `attack(instanceId)`·`getItem(instanceId)`(방 개체를 id로 지목), `cast(spell, CastTarget)`(`CastTarget`은 `self`·`creature{instanceId}`·`player{characterId}`이며 self는 대상 필드를 싣지 않는다), `train()`·`listInventory()`(인자 없음), `say(text)`(`chat:message` say 채널). 스냅샷에 이 조작을 위한 새 상태는 없다. `SocketFactory`(테스트가 fake `SocketLike`를 주입하는 확장 지점(seam))로 실제 `WebSocket` 생성을 감싸고, 불변 `WsClientSnapshot`을 `subscribe`/`getSnapshot`으로 노출한다(React `useSyncExternalStore` 호환). 세션 진입 서브상태(`session`)와 사용자 조작 기반 명령(`selectCharacter`·`replyPrompt`)은 E10이 확장한다([`session-entry.md`](session-entry.md)). 수신 이벤트 기록 `events`는 `LoggedEvent { seq, event }`의 최근 `EVENT_LOG_LIMIT`(200)건만 유지한다 — `seq`는 인스턴스 단위로 0부터 단조 증가하며 재연결에도 이어지고(로그도 비우지 않는다), 상한으로 앞 항목이 빠져도 남은 항목의 `seq`·참조는 바뀌지 않는다. 전송 오류 `errors`는 최근 `TRANSPORT_ERROR_LIMIT`(50)건만 들어온 순서대로 유지한다. 상태 갱신(`dispatch`)은 원본 `ServerEvent`를 받는다. 본인 인벤 상태 `inventory: readonly InventoryItemView[] | null`은 진입 전 `null`이고, `inventory:snapshot`(entry·list)이 `items` 순서 그대로 통째로 교체하며, `inventory:added`는 `index` 위치에 끼운 새 배열로(길이보다 크면 끝에), `progress:studied`는 `consumedObjectId` 항목을 뺀 새 배열로 고친다. `null`인 동안 델타는 무시하고, 뺄 항목이 없으면 같은 참조를 유지해 통지하지 않는다. 재연결 구간에는 직전 값을 유지하고 새 진입 스냅샷이 교체한다(`stats` 선례). 세 이벤트의 이벤트 로그 기록과 transient 오류 해제는 기존과 같다.
+- `src/transport/inventoryState.ts` — 인벤 상태 전이 순수 함수 `insertAt(inventory, item, index)`(clamp)·`removeById(inventory, id)`(일치 없으면 같은 참조)와 `InventoryState` 타입. `shared/protocol` 타입만 import한다(`wsClient.ts` 순환 회피).
 - `src/transport/appendBounded.ts` — 끝에 항목을 덧붙이고 최근 `limit`건만 남긴 새 배열을 돌려주는 순수 헬퍼(입력 불변, `limit`이 1 이상 정수가 아니면 `RangeError`). `events`·`errors` 기록과 `presence.ts`의 통지 목록이 공유한다.
-- `src/App.tsx` — 전송 셸 최상위. `WsClient`를 마운트 동안 단일 인스턴스로 유지하고 스냅샷을 구독해 하위 컴포넌트에 데이터·콜백을 주입한다. 게임 소켓 URL을 `window.location`에서 파생한다(하드코딩 host 없음 — same-origin이라야 쿠키가 upgrade에 첨부된다).
+- `src/App.tsx` — 전송 셸 최상위. `WsClient`를 마운트 동안 단일 인스턴스로 유지하고 스냅샷을 구독해 하위 컴포넌트에 데이터·콜백을 주입한다. 진입 분기(entered·resumed)에서 `RoomPanel`과 `ActionBar` 사이에 `InventoryPanel`을 방 유무와 무관하게 렌더한다(진입 스냅샷은 방과 별개로 온다). 게임 소켓 URL을 `window.location`에서 파생한다(하드코딩 host 없음 — same-origin이라야 쿠키가 upgrade에 첨부된다).
 - `src/main.tsx` — React 마운트 엔트리(`#root`).
-- `src/components/EventLog.tsx` — `WsClient`가 기록한 최근 `EVENT_LOG_LIMIT`건의 `LoggedEvent`를 순차 렌더하는 순수 표시 컴포넌트. 행은 `seq`를 키로 쓰는 `React.memo` 행(`EventLogRow`)이고 표시 문자열은 `useMemo`로 계산해, 같은 마운트에서 유지되는 행은 새 이벤트가 덧붙어도 다시 직렬화하지 않는다(`App`의 `entered`/`resumed` 분기를 벗어났다 돌아와 재마운트되는 경우는 보장 밖). 각 행은 `<span>type</span> <code>표시 문자열</code>`이다.
-- `src/components/describeEvent.ts` — 행 표시 문자열을 만드는 순수 함수. `world:room`은 `<방 이름> (#<roomId>)` 한 줄로 요약하고(직렬화하지 않음), 그 밖의 타입은 원시 JSON(`JSON.stringify(event)`)을 돌려준다.
+- `src/components/EventLog.tsx` — 호출자가 넘긴 `LoggedEvent`(`WsClient`가 기록한 최근 `EVENT_LOG_LIMIT`건 중 `App`은 전투 로그 대상 7타입을 뺀 나머지)를 순차 렌더하는 순수 표시 컴포넌트. `describeEvent`가 `null`을 돌려준 이벤트(상태 동기화 전용)는 행을 그리지 않는다. 행은 `seq`를 키로 쓰는 `React.memo` 행(`EventLogRow`)이고 표시 문자열은 `useMemo`로 계산해, 같은 마운트에서 유지되는 행은 새 이벤트가 덧붙어도 다시 직렬화하지 않는다(`App`의 `entered`/`resumed` 분기를 벗어났다 돌아와 재마운트되는 경우는 보장 밖). 각 행은 `<span>type</span> <code>표시 문자열</code>`이다.
+- `src/components/describeEvent.ts` — 행 표시 문자열을 만드는 순수 함수. `world:room`은 `<방 이름> (#<roomId>)` 한 줄로 요약하고(직렬화하지 않음), `combat:round`는 `[전투] <몬스터> · 받은 결과 · 반격 결과[ · 처치][ · 사망]` 한 줄로, `combat:observed`는 `[전투] <공격자> → <대상> · 피해 N[ 치명]|빗나감[ · 무기 떨굼][ · 처치]` 한 줄로 요약하며(방 상태는 고치지 않는다), `item:gotGold`는 `당신은 <이름>을(를) 줍습니다. 당신은 이제 <gold>냥을 갖고 있습니다.`, `item:observed`는 `<행위자>이(가) <이름>을(를) 줍습니다.` 한 줄로 요약하고(받침 판정이 없어 조사를 병기 — `combat:aggro` 선례, 방 목록은 이어지는 `world:room`이 교체한다), `item:got`은 `당신은 <이름>을(를) 줍습니다.`로 요약한다. `chat:said`는 `[말] <speakerName>: <text>`(`say` 채널) 한 줄로, 그 밖의 채널은 `[<channel>] <speakerName>: <text>`로 요약한다(본인 발화도 같은 형태다). `inventory:snapshot`은 `reason:'list'`일 때만 `소지품: A, B 2개.` 한 줄로 표시한다 — 착용하지 않은 아이템만 남긴 뒤 이웃한 같은 이름을 공용 모듈 `groupAdjacentNames.ts`로 `이름 N개`(N≥2)로 묶어 쉼표로 나열하고, 없으면 `소지품: 없음.`이다(adjustment는 받지 않으므로 이름이 같으면 묶인다). `reason:'entry'`는 `null`(로그 행 없음, 진입 상태 동기화 전용)이다. `combat:attacked`는 `[전투] 당신 → <대상> · 피해 N[ 치명]|빗나감[ · 무기 떨굼][ · 실수][ · 처치]` 한 줄로 요약한다(결과·무기 떨굼 문구는 `combat:observed`와 같은 함수를 쓰고, top-level `fumble`이면 `실수`). `progress:trained`는 `[수련] 레벨 <level>[ (+<levelsGained>)][ · 무적|초인]` 한 줄로 요약한다(`levelsGained`가 0이면 괄호 생략, `prestige`가 `invincible`이면 `무적`, `caretaker`면 `초인`). `character:stats`는 `null`(로그 줄 없음, 값은 `StatsPanel`이 보인다)이다. 반환 타입은 `string | null`이고, 그 밖의 타입(`inventory:added` 포함)은 원시 JSON(`JSON.stringify(event)`)을 돌려준다.
+- `src/components/StatsPanel.tsx` — `character:stats` 스냅샷(`WsClientSnapshot.stats`)을 그리는 순수 컴포넌트(`<section aria-label="스탯">`). 체력·도력은 `<meter min=0 max value aria-label>`와 `현재/최대` 텍스트로 보이고, 최대치가 0이면 meter를 빼고 텍스트만 보인다. 이어서 레벨·경험치·돈(`<gold>냥`)과 능력치 5개(`힘`·`민첩`·`맷집`·`지식`·`신앙심`, 원작 `command4.c` 문구, 튜플 순서)를 보인다. `stats`가 `null`이면 `스탯 정보를 기다리는 중…`이다. 라이브 영역이 아니다(`aria-live` 없음).
+- `src/components/groupAdjacentNames.ts` — 이웃한 같은 이름 묶음 `groupAdjacentNames(names)`와 표시 `formatNameGroup`(`이름 N개`, N≥2) 순수 함수. `describeEvent`의 `소지품:` 문구와 `InventoryPanel` 소지품 구역이 같은 묶음을 쓴다. import 없음.
+- `src/components/wearSlots.ts` — 오라클 `equip_list`(`legacy/muhan/src/command3.c:637-682`) 표시 순서의 착용 슬롯 표 `WEAR_SLOT_ORDER`(20칸, slot = wearflag − 1: 머리·얼굴·목·목·몸·팔·손·손가락×8·다리·발·쥔물건·방패·무기)와 착용품을 그 순서로 라벨과 짝짓는 `orderEquipped`. slot이 `null`·범위 밖인 착용품은 빠지고, 같은 slot이 여럿이면 인벤 순서대로 모두 나온다.
+- `src/components/InventoryPanel.tsx` — 본인 인벤(`WsClientSnapshot.inventory`)을 그리는 순수 컴포넌트(`<section aria-label="소지품">`). `착용 장비` 구역은 `orderEquipped` 순서로 `<라벨> <이름>`을, `소지품` 구역은 착용품을 뺀 뒤 `groupAdjacentNames`로 묶은 항목을 각각 `<h2>`와 `aria-labelledby` 네이티브 `<ul>`로 보인다. 비면 `걸치고 있는 것이 없습니다.`·`없음.`, `inventory`가 `null`이면 `소지품 정보를 기다리는 중…`이다. 라이브 영역이 아니다(`aria-live`·`listbox`·`grid` 없음).
+- `src/components/CombatLog.tsx` — 전투 로그 패널(`<ol role="log" aria-label="전투 로그">`). 받은 `LoggedEvent`를 거르지 않고 `describeEvent` 문자열 한 줄씩 그린다(EventLog와 같은 `seq` 키·memo 행·`null`이면 행 없음 규칙). `combat:attacked` 행에만 `data-target-instance-id`를 단다. 바닥에서 24px 이내이면 새 행을 따라 내려간다 — 바닥 거리는 클래스 컴포넌트 `CombatLogScroller`의 `getSnapshotBeforeUpdate`로 커밋의 DOM 변경 직전에 재고, 스크롤은 마지막 `seq`가 바뀐 커밋에서만 한다(앞 행 제거만 있는 커밋·같은 행의 새 배열은 스크롤하지 않는다). 브라우저 스크롤 앵커링이 판정 기준과 실제 위치를 어긋나게 하지 않도록 `overflow-anchor: none`을 둔다.
+- `src/components/combatLogFilter.ts` — `isCombatLogEvent(event)` 순수 판별 함수. 분류표가 `Record<ServerEvent['type'], boolean>`이라 새 이벤트 타입을 분류하지 않으면 컴파일 오류가 난다. 전투 로그 대상은 `combat:attacked`·`combat:round`·`combat:observed`·`combat:aggro`·`magic:cast`·`magic:received`·`magic:observed` 7타입이다. `shared/protocol` 타입만 import한다(`wsClient.ts` 순환 회피).
 - `src/components/CommandInput.tsx` — 텍스트 입력 폼. submit 시 주입된 `onSubmitEcho` 콜백을 호출한다. `disabled`가 참이면 제출 버튼을 비활성화하고 submit 핸들러도 송신하지 않는다(입력란은 유지). `App`은 전송 `status`가 `ready`가 아닐 때 `disabled`를 넘긴다([`session-entry.md`](session-entry.md)).
+- `src/components/ActionBar.tsx` — 인자 없는 명령 버튼 막대. `수련`(`progress:train`)·`소지품`(`inventory:list`) 두 버튼이 주입된 콜백을 부른다. `disabled`면 두 버튼을 비활성화한다.
+- `src/components/CastForm.tsx` — 주문 시전 폼. 주문명 입력란(`maxLength`는 `COMMAND_TARGET_MAX`)과 대상 `select`, `주문` 버튼으로 구성한다. 대상 목록은 `자신`(기본) → 방 몬스터(`이름 Lv.N`, 같은 이름이 둘 이상이면 `이름 (n) Lv.N`처럼 도착 순서 번호를 붙인다) → 본인을 뺀 방 사람이다. 송신은 번호가 아니라 `instanceId`·`characterId`로 한다. 고른 대상이 방 목록에서 사라지면 선택을 비우고 `대상을 다시 고르세요`(`role="status"`)를 보이며 제출을 막는다(`주문` 버튼도 비활성). 같은 id가 다시 나타나도 자동으로 되살리지 않고 사용자가 다시 고를 때만 풀린다. 빈 주문명은 제출하지 않는다. 송신 콜백이 `false`를 돌려주면 `보내지 못했습니다.`(`role="alert"`)를 보이고, 주문명은 성공·실패와 무관하게 유지한다.
+- `src/components/SayInput.tsx` — 방 채팅 입력 폼. 입력란 `maxLength`는 `CHAT_TEXT_MAX`이고 빈 문자열은 제출하지 않는다. 송신 콜백이 `true`를 돌려줄 때만 초안을 비우며, `false`면 초안을 남기고 `보내지 못했습니다.`(`role="alert"`)를 보인다.
 - `src/components/ConnectionStatus.tsx` — 연결 상태 표시 + 수동 재연결 버튼(`onReconnect` 콜백).
 - `vite.config.ts` — React 플러그인, dev 프록시(`/game`·`/dev/login`), `shared`/`shared/protocol` 소스 alias.
 - `vitest.config.ts` — jsdom + React Testing Library 유닛 하네스, 동일 `shared` 소스 alias, 커버리지 80%+ 게이트.
 - `playwright.config.ts` — 호스트 Playwright e2e 설정. `webServer`는 호스트 Vite(5173)만 실행한다.
 - `e2e/transport.spec.ts` — compose 스택을 SUT로 삼는 실브라우저 왕복 검증.
+- `e2e/attack.spec.ts` — 몬스터 공격 왕복 검증. 1번 방에서 출구 버튼(`밑`·`나가는길`·`북`·`동`·`동`·`동`)으로 64번 방까지 걸어가 `생쥐` 행의 `공격`을 누르고, 클릭 뒤 전투 로그에 처음 생긴 `combat:attacked` 행의 `data-target-instance-id`가 그 행의 `data-instance-id`와 같은지 단언한다. 클릭 전에는 그런 행이 0건이어야 한다. 진입 직후 `스탯` 영역에 `체력`이 보이는지와, `소지품` 영역에 시드 캐릭터의 빈 상태 문구(`걸치고 있는 것이 없습니다.`·`없음.`)가 보이는지도 단언한다.
+- `e2e/stackReset.ts` — `attack.spec.ts`가 `beforeAll`에서 부르는 출발 상태 초기화. compose 스택을 재생성하고 서버가 응답할 때까지 기다린다(§G4).
 
 ### 서버 dev 연결 (`packages/server/src/auth`, `config/env.ts`, `app.ts`, `index.ts`)
 
@@ -92,13 +104,60 @@ dev 로그인으로 부팅한 서버는 `buildApp`·listen 전에 시드 캐릭�
 
 Playwright e2e(`e2e/transport.spec.ts`)는 호스트에서 실행하며 compose(server+mongo)를 SUT로 삼는다 — `playwright.config.ts`의 `webServer`는 호스트 Vite(5173)만 실행하고, compose 스택은 caller가 `docker compose up -d --build`로 미리 띄운다. compose는 서버 listen을 기다리지 않으므로 README 절차의 2단계가 `/health`를 폴링해(전체 기한 60초, 요청마다 `--max-time 2`) `status`가 `ok`가 된 뒤에만 `pnpm --filter client e2e`를 실행한다. 시드가 listen 전에 끝나므로 `/health`가 `ok`라는 것은 시드도 끝났다는 뜻이다. 대기는 서브셸 안에서 돌아, 시간 초과(실제 최대 약 63초) 시 사용자의 셸을 닫지 않고 종료 코드 1로 끝나며 e2e는 실행되지 않는다. 각 테스트는 `beforeEach`에서 `/dev/login`으로 쿠키를 먼저 심은 뒤 앱을 로드하고(순서가 바뀌면 쿠키 없는 upgrade가 401난다), 캐릭터 목록이 도착하면 시드 캐릭터의 '선택' 버튼을 눌러(autoSelect 스텁 제거 후 진입은 사용자 조작 기반 — [`session-entry.md`](session-entry.md)) `연결 상태` 텍스트가 `ready`에 도달함(G1+G2)과 `이벤트 로그`에 `debug:echo:result`·에코 텍스트가 나타남(G3)을 web-first assertion(자동 재시도, 고정 sleep 없음)으로 단언한다.
 
+공격 왕복 e2e(`e2e/attack.spec.ts`)는 위 절차와 달리 스택을 스스로 초기화한다. 호스트에 docker CLI가 있어야 하며, `test.beforeAll`이 `stackReset.ts`의 `resetStack()`을 불러 `docker compose -f <저장소 루트>/docker-compose.yml up -d --force-recreate --renew-anon-volumes --wait mongo server`를 `execFileSync`에 인자 배열로 실행한다(셸을 거치지 않는다). `--force-recreate`가 서버의 메모리 월드(방 몬스터·바닥 아이템)를 부팅 상태로 되돌리고, `--renew-anon-volumes`가 mongo 익명 볼륨을 새로 만들어 시드 캐릭터의 저장 위치를 지운다. 그래서 최초·반복·재시도 모두 시작 방 1번의 같은 출발 상태에서 돌고, **dev 스택의 DB가 이때 초기화된다**. server 서비스에는 healthcheck가 없어 컨테이너 시작까지만 보장되므로, 이어서 `http://localhost:3000/dev/login`이 200을 줄 때까지 폴링한다(요청별 2초, 전체 60초, 간격 500ms). `up`에 `--build`가 없으므로 소스를 바꿨다면 먼저 `docker compose up -d --build`로 이미지를 새로 만들어야 하고, 다른 체크아웃의 스택이 3000·27017 포트를 쥐고 있으면 `up`이 실패한다. 경로 통과 가능성(닫힌 문·0~23시 시간 게이트)과 `생쥐`의 `MUNKIL`·`MGUARD`·`MAGGRE` 부재는 서버 단위 테스트 `packages/server/src/world/e2eAttackRoute.test.ts`가 같은 월드 데이터로 고정한다.
+
 compose는 선택적 `test` profile로 `docker compose --profile test run --rm test`가 `shared`·`client`·`server`(mongodb-memory-server 통합 테스트 제외) 유닛 스위트를 클린 컨테이너에서 실행하는 도커 재현 경로를 제공한다. 기본 `up`에는 포함되지 않으며, 커버리지 게이트는 호스트/CI가 담당한다.
+
+### e2e CI 실행
+
+`.github/workflows/ci.yml`의 `e2e` job이 위 로컬 절차를 push·PR마다 실행한다. `verify` job과 `needs` 없이 병렬로 돌고, 트리거(`develop`·`main` push와 모든 `pull_request`)와 `permissions: contents: read`를 `verify`와 공유하며 경로 필터·`concurrency`는 두지 않는다. 스텝은 다음 순서다.
+
+1. Checkout → 2a Setup pnpm(`packageManager` 단일 출처) → 2b Setup Node 24 → 3 `pnpm install --frozen-lockfile` → 4 `playwright install --with-deps chromium`
+5. Start stack — 저장소 루트에서 `docker compose up -d --build`. `set -o pipefail`과 `tee`로 출력을 `<runner.temp>/e2e-logs/stack-up.log`에 남긴다. 로그를 워크스페이스 밖에 두는 것은 `Dockerfile.dev`의 `COPY . .` 빌드 컨텍스트에 쓰는 중인 로그가 섞이지 않게 하기 위해서다. 루트에서 기본 프로젝트 이름으로 띄우므로 `attack.spec.ts`의 `resetStack()`(`-f <루트>/docker-compose.yml`)과 같은 compose 프로젝트·이미지를 쓴다.
+6. Wait for server — README 2단계와 같은 `/health` 폴링(전체 60초, 요청마다 2초).
+7. Run e2e — `pnpm --filter client e2e`. 러너가 `CI=true`를 설정하므로 재시도 1회(재시도에서 통과하면 `flaky`로 보고되고 job은 green), `globalTimeout` 12분(스텝 7 상한 15분보다 먼저 끊어 결과 출력·trace 기록 시간을 남긴다), `trace: 'retain-on-failure'`(실패한 각 시도의 trace 보존)가 적용된다. 로컬은 `globalTimeout` 0(무제한)과 `on-first-retry`를 유지한다.
+8. Collect compose logs(`if: failure()`) — `docker compose ps -a`와 `docker compose logs --no-color --timestamps`를 `compose.log`에 남긴다. 컨테이너가 없거나 목록 조회가 실패하면 그 사유를, logs 명령의 종료 코드를 함께 적고, 스텝 자체는 항상 성공으로 끝난다.
+9. Upload diagnostics(`if: failure()`) — `packages/client/test-results/`와 `<runner.temp>/e2e-logs/`를 `e2e-diagnostics-<run_attempt>` artifact로 올린다. 보존 7일, `if-no-files-found: warn`. 성공 런에서는 올리지 않는다.
+10. Stop stack(`if: always()`, `continue-on-error: true`) — `docker compose down -v`. 정리 실패는 job 결과에 영향을 주지 않는다.
+
+e2e는 turbo 태스크로 두지 않는다. 결과가 Docker 스택이라는 외부 상태에 달려 있어 turbo 캐시 적중이 회귀를 숨기고, 태스크로 두면 `verify-turbo-hash.mjs` 계약도 함께 늘어나기 때문이다. 브라우저·Docker 레이어 캐시도 두지 않는다 — 아래 실측상 e2e job이 `verify`보다 짧다.
+
+실패 유형별 artifact는 다음과 같다. artifact 안에서는 두 업로드 경로의 공통 상위 기준으로 `_temp/e2e-logs/`와 `<repo>/<repo>/packages/client/test-results/`로 나뉜다.
+
+| 실패 유형 | CI 결과 | artifact 내용 |
+|---|---|---|
+| 정상 통과(재시도 통과 포함) | green | 업로드 없음 |
+| 테스트 본문 최종 실패(재시도 후에도 단언·조작 실패) | red | 실패한 각 시도의 trace(`test-results/**/trace.zip`, 재시도는 `-retry1` 디렉토리), `stack-up.log`, `compose.log` |
+| 준비 스텝 실패 — Checkout·pnpm/Node 설정·install·브라우저 설치(스텝 1~4) | red | `compose.log`만 올라간다. Checkout 실패면 compose 파일이 없어 컨테이너 목록 조회 실패 사유(ps 종료 코드)가, 그 뒤 스텝 실패면 컨테이너 없음 사유가 수집 명령 종료 코드와 함께 기록된다. 원인은 job 로그에 남는다 |
+| 컨테이너 생성 전 실패 — 이미지 빌드·`up` 실패 | red | `stack-up.log`(실패 원인 메시지 포함). `compose.log`에는 컨테이너 로그가 없다는 사유와 수집 명령 종료 코드 |
+| trace 미생성 실패 — `/health` 대기 실패, Vite 부팅 실패, `attack.spec.ts` `beforeAll`의 스택 재생성 실패 | red | `stack-up.log`, `compose.log`(서버·mongo 로그). Vite·Playwright 오류 출력은 job 로그에 남는다. `test-results/`가 비어도 업로드는 실패하지 않는다 |
+| 실행 중 시간 초과 — Playwright `globalTimeout` 또는 스텝 7 상한 | red | `stack-up.log`, `compose.log`는 보장한다. 중단 시점까지 생성된 `test-results/`는 포함하되 trace 생성은 보장하지 않는다 |
+
+job이 취소되거나 job 상한(70분)으로 끊기면 `failure()` 조건인 스텝 8·9의 실행은 보장되지 않는다(스텝 10은 `always()`라 실행될 수 있으나 역시 보장하지 않는다). 시간 초과는 스텝별 `timeout-minutes`로 먼저 끊어 실패 후 스텝이 돌게 한다. `attack.spec.ts`가 재시도하면 스택을 다시 만들므로 `compose.log`에는 마지막으로 만든 컨테이너의 로그만 남는다(첫 실패 시점 로그 보존은 후속 과제).
+
+스텝 상한과 실측(2026-12-08, PR #243의 정상 런 [47992967287](https://github.com/smalljiny/muhan/actions/runs/47992967287)·[47997567070](https://github.com/smalljiny/muhan/actions/runs/47997567070), 8·9는 실패 관찰 런의 최대값)은 다음과 같다. 모든 스텝이 상한의 50% 이하라 상한을 조정하지 않았다. job 상한 70분은 스텝 상한 합 56분에 여유 14분을 더한 값이다.
+
+| # | 스텝 | 상한 | 실측 최대 | 비율 |
+|---|------|------|----------|------|
+| 1 | Checkout | 3분 | 6초 | 3% |
+| 2a | Setup pnpm | 3분 | 2초 | 1% |
+| 2b | Setup Node | 5분 | 7초 | 2% |
+| 3 | Install dependencies | 5분 | 2초 | 1% |
+| 4 | Install Playwright browser | 5분 | 34초 | 11% |
+| 5 | Start stack | 10분 | 58초 | 10% |
+| 6 | Wait for server | 2분 | 2초 | 2% |
+| 7 | Run e2e | 15분 | 13초 | 1% |
+| 8 | Collect compose logs | 2분 | 1초 | 1% |
+| 9 | Upload diagnostics | 3분 | 2초 | 1% |
+| 10 | Stop stack | 3분 | 1초 | 1% |
+
+e2e job 전체는 1분 39초~1분 52초, 같은 런의 `verify` job은 2분 3초~2분 10초였다.
 
 ## 제약사항
 
 - **dev/test 전용** — `DEV_LOGIN_ENABLED`·시드 인증·`Dockerfile.dev`·compose 스택은 모두 dev/test 하네스다. 프로덕션 배포용 이미지 최적화·멀티스테이지 Dockerfile은 범위 밖이며, 프로덕션 Firebase 인증은 다루지 않는다(dev seed만).
 - **수동 재연결만** — `WsClient.reconnect()`는 사용자가 트리거하는 명시 호출뿐이다. 자동 재연결·백오프·`session:resumed`를 통한 상태 복원 흐름은 이 토픽에 없다.
 - **캐릭터 선택·게임플레이 뷰는 범위 밖** — 캐릭터 목록·선택·생성·진입 UI는 E10([`session-entry.md`](session-entry.md)), 방·전투·인벤·채팅 등 게임플레이 뷰는 E11~E13(대응 프로토콜 미존재)이 담당한다. E9-1이 두었던 자동 `selectCharacter` 스텁은 E10이 사용자 조작 기반 선택으로 대체했다.
-- **CI 파이프라인 통합 없음** — 로컬 Docker 실행 절차만 다루며, CI 연결은 후속 토픽이다.
+- **e2e CI는 실행만** — e2e는 CI `e2e` job이 push·PR마다 실행한다. 브라우저·Docker 레이어 캐시와 브랜치 보호 필수 체크 지정은 범위 밖이다.
 - **디자인·테마·레이아웃 폴리시 없음** — 컴포넌트는 최소 시맨틱 마크업만 제공한다(FE-6 경계).
 - **인증·세션·핸드셰이크 로직은 소비만** — `preValidation` 게이트·버전 협상 상태표·세션 FSM 자체의 기준은 [`transport-protocol.md`](transport-protocol.md)·[`auth-session.md`](auth-session.md)이며, 이 문서는 그 계약을 client가 어떻게 소비하는지만 기술한다.

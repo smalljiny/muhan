@@ -67,8 +67,18 @@ describe('SaveScheduler', () => {
       clock.tick()
 
       expect(enqueue).toHaveBeenCalledTimes(2)
-      expect(enqueue).toHaveBeenCalledWith({ collection: 'characters', id: 'c1', snapshot: { gold: 10 } })
-      expect(enqueue).toHaveBeenCalledWith({ collection: 'roomStates', id: 'r42', snapshot: { open: true } })
+      expect(enqueue).toHaveBeenCalledWith({
+        collection: 'characters',
+        id: 'c1',
+        snapshot: { gold: 10 },
+        seq: expect.any(Number) as number,
+      })
+      expect(enqueue).toHaveBeenCalledWith({
+        collection: 'roomStates',
+        id: 'r42',
+        snapshot: { open: true },
+        seq: expect.any(Number) as number,
+      })
     })
 
     it('flush 후 DirtyTracker.size는 0이 된다', () => {

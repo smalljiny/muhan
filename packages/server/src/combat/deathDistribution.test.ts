@@ -1,8 +1,16 @@
 import { describe, it, expect } from 'vitest'
-import type { CreatureInstance, ItemInstance, RoomNode } from 'shared'
-import { distributeCreatureDeath } from './deathDistribution.js'
+import { loadWorldFile, type CreatureInstance, type ItemInstance, type RoomNode } from 'shared'
+import {
+  distributeCreatureDeath,
+  GOLD_DROP_FLAGS,
+  GOLD_DROP_KEYS,
+  GOLD_DROP_PROPERTIES,
+} from './deathDistribution.js'
+import { loadObjectTemplates, type RawObjectTemplate } from '../items/objectTemplate.js'
+import { MONEY } from '../items/taxonomy.js'
 import { createDamageLedger, type DamageLedger } from './enmity.js'
 import { MTRADE } from '../world/hexFlags.js'
+import { makeItem as makeItemFixture } from '../world/roomFixtures.testutil.js'
 
 /**
  * deathDistribution.ts — 몬스터 사망 exp 분배·전리품 드롭 resolver(creature.c:274~341 이식) 테스트.
@@ -20,7 +28,7 @@ function flagsWith(...bits: number[]): string {
   const bytes = new Array<number>(8).fill(0)
   for (const bit of bits) {
     const idx = Math.floor(bit / 8)
-    bytes[idx] = (bytes[idx] ?? 0) | (1 << bit % 8)
+    bytes[idx] = (bytes[idx] ?? 0) | (1 << (bit % 8))
   }
   return bytes.map((b) => b.toString(16).padStart(2, '0')).join('')
 }
@@ -28,17 +36,32 @@ function flagsWith(...bits: number[]): string {
 /** 빈 flags(M-flag 미세팅). */
 const NO_FLAGS = flagsWith()
 
-/** 최소 ItemInstance 픽스처. */
-function makeItem(overrides: Partial<ItemInstance> = {}): ItemInstance {
+/** objects.json id 0(금화 템플릿) raw 엔트리 — 골드 드롭 교차 검증의 기준. */
+function goldTemplate(): RawObjectTemplate {
+  const template = loadWorldFile<RawObjectTemplate[]>('objects.json').find((o) => o.id === 0)
+  if (!template) throw new Error('objects.json에 id 0 템플릿이 없다')
+  return template
+}
+
+/**
+ * 기대 골드 드롭 — 이름(`N냥`)·value(금액)·instanceId·contains 외 모든 속성은 objects.json id 0과 같다
+ * (오라클 `load_obj(0)` 후 이름·value만 덮어쓰기, creature.c:325~327).
+ */
+function expectedGoldDrop(gold: number, deadId = 'mon-1'): ItemInstance {
+  const { id: _id, name: _name, value: _value, keys, ...rest } = goldTemplate()
   return {
-    instanceId: 'item-1',
-    name: '단검',
-    description: '',
-    value: 5,
-    flags: '',
+    ...rest,
+    instanceId: `${deadId}:gold`,
+    name: `${gold}냥`,
+    value: gold,
+    keys: [...(keys ?? [])],
     contains: [],
-    ...overrides,
   }
+}
+
+/** 최소 ItemInstance 픽스처 — 전체 속성 기본값은 공용 팩토리가 채운다. */
+function makeItem(overrides: Partial<ItemInstance> = {}): ItemInstance {
+  return makeItemFixture('item-1', '단검', '', [], { value: 5, ...overrides })
 }
 
 /** 죽은 몬스터 픽스처. experience/alignment/gold/inventory/enemies·flags는 override. */
@@ -234,17 +257,7 @@ describe('distributeCreatureDeath', () => {
       const dead = makeDead({ gold: 250, enemies: ['p1'] })
       const ledger = ledgerOf([['p1', 40]])
       const result = distributeCreatureDeath(dead, makeRoom(), ledger, {})
-      expect(result.drops).toEqual([
-        {
-          instanceId: 'mon-1:gold',
-          name: '250냥',
-          description: '',
-          value: 250,
-          flags: '',
-          keys: [],
-          contains: [],
-        },
-      ])
+      expect(result.drops).toEqual([expectedGoldDrop(250)])
     })
 
     it('gold 0이면 골드 드롭이 없다', () => {
@@ -258,17 +271,56 @@ describe('distributeCreatureDeath', () => {
       const dead = makeDead({ gold: 100, flags: flagsWith(MTRADE), enemies: ['p1'] })
       const ledger = ledgerOf([['p1', 40]])
       const result = distributeCreatureDeath(dead, makeRoom(), ledger, {})
-      expect(result.drops).toEqual([
-        {
-          instanceId: 'mon-1:gold',
-          name: '100냥',
-          description: '',
-          value: 100,
-          flags: '',
-          keys: [],
-          contains: [],
-        },
-      ])
+      expect(result.drops).toEqual([expectedGoldDrop(100)])
+    })
+  })
+
+  describe('골드 드롭 형태(템플릿 0 미러 — D3)', () => {
+    it('금화는 type 10(MONEY)·별칭 동전/돈/금·flags 0800000000000000을 갖는다', () => {
+      const dead = makeDead({ gold: 7, enemies: [] })
+      const [gold] = distributeCreatureDeath(dead, makeRoom(), createDamageLedger(), {}).drops
+      expect(gold?.type).toBe(10)
+      expect(gold?.keys).toEqual(['동전', '돈', '금'])
+      expect(gold?.flags).toBe('0800000000000000')
+    })
+
+    it('이름 N냥·value·id 파생 규칙은 그대로다', () => {
+      const dead = makeDead({ instanceId: 'orc-42', gold: 1234, enemies: [] })
+      const [gold] = distributeCreatureDeath(dead, makeRoom(), createDamageLedger(), {}).drops
+      expect(gold?.instanceId).toBe('orc-42:gold')
+      expect(gold?.name).toBe('1234냥')
+      expect(gold?.value).toBe(1234)
+    })
+
+    it('드롭마다 별칭 배열을 새로 복사한다(상수 공유로 인한 변형 전파 없음)', () => {
+      const a = distributeCreatureDeath(makeDead({ gold: 1 }), makeRoom(), createDamageLedger(), {})
+      const b = distributeCreatureDeath(makeDead({ gold: 2 }), makeRoom(), createDamageLedger(), {})
+      expect(a.drops[0]?.keys).not.toBe(b.drops[0]?.keys)
+      expect(a.drops[0]?.keys).not.toBe(GOLD_DROP_KEYS)
+    })
+
+    it('gold 37 드롭은 이름 37냥·value 37이고 나머지 속성은 objects.json id 0과 같다', () => {
+      const dead = makeDead({ gold: 37, enemies: [] })
+      const [gold] = distributeCreatureDeath(dead, makeRoom(), createDamageLedger(), {}).drops
+      expect(gold?.name).toBe('37냥')
+      expect(gold?.value).toBe(37)
+      expect(gold).toEqual(expectedGoldDrop(37))
+      // 기대값 자체가 템플릿을 실제로 싣는지 — description이 빈 문자열이 아님을 고정한다.
+      expect(gold?.description).toBe(goldTemplate().description)
+      expect(gold?.description).not.toBe('')
+    })
+
+    it('상수가 objects.json 템플릿 0의 type·keys·flags와 같다(교차 테스트)', () => {
+      const template = loadObjectTemplates().get(0)
+      expect(template).toBeDefined()
+      expect(template?.type).toBe(MONEY)
+      expect(template?.keys).toEqual(GOLD_DROP_KEYS)
+      expect(template?.flags).toBe(GOLD_DROP_FLAGS)
+    })
+
+    it('GOLD_DROP_PROPERTIES가 objects.json id 0의 이름·value·별칭 외 속성과 같다(교차 테스트)', () => {
+      const { id: _id, name: _name, value: _value, keys: _keys, ...rest } = goldTemplate()
+      expect(GOLD_DROP_PROPERTIES).toEqual(rest)
     })
   })
 
@@ -294,18 +346,7 @@ describe('distributeCreatureDeath', () => {
       const dead = makeDead({ inventory: [sword], gold: 50, enemies: ['p1'] })
       const ledger = ledgerOf([['p1', 40]])
       const result = distributeCreatureDeath(dead, makeRoom(), ledger, {})
-      expect(result.drops).toEqual([
-        sword,
-        {
-          instanceId: 'mon-1:gold',
-          name: '50냥',
-          description: '',
-          value: 50,
-          flags: '',
-          keys: [],
-          contains: [],
-        },
-      ])
+      expect(result.drops).toEqual([sword, expectedGoldDrop(50)])
     })
   })
 
@@ -316,18 +357,7 @@ describe('distributeCreatureDeath', () => {
       const ledger = createDamageLedger()
       const result = distributeCreatureDeath(dead, makeRoom(), ledger, {})
       expect(result.awards).toEqual([])
-      expect(result.drops).toEqual([
-        sword,
-        {
-          instanceId: 'mon-1:gold',
-          name: '30냥',
-          description: '',
-          value: 30,
-          flags: '',
-          keys: [],
-          contains: [],
-        },
-      ])
+      expect(result.drops).toEqual([sword, expectedGoldDrop(30)])
     })
   })
 
@@ -372,7 +402,13 @@ describe('distributeCreatureDeath', () => {
       // p1이 몬스터 A에 40, 다른 몬스터 B에 60을 준 상황을 attackerId 단일 키(=100)로 합산한 leaky ledger.
       // A만이면 trunc(1000*40/100)=400이어야 하나, 오염 ledger로 trunc(1000*100/100)=1000(캡)이 된다.
       // #99가 per-creature ledger를 라우팅하지 않으면 발생하는 결함을 계약으로 드러낸다.
-      const deadA = makeDead({ instanceId: 'mon-A', experience: 1000, hpmax: 100, alignment: 0, enemies: ['p1'] })
+      const deadA = makeDead({
+        instanceId: 'mon-A',
+        experience: 1000,
+        hpmax: 100,
+        alignment: 0,
+        enemies: ['p1'],
+      })
       const crossCreatureLedger = ledgerOf([['p1', 100]]) // 40(A) + 60(B) 오염
       const result = distributeCreatureDeath(deadA, makeRoom(), crossCreatureLedger, {})
       expect(result.awards).toEqual([{ playerId: 'p1', exp: 1000, alignmentDelta: 0 }])

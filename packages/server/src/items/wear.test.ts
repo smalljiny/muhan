@@ -39,20 +39,11 @@ import {
   type ReadyParams,
   type HoldParams,
 } from './wear.js'
+import { makeObjectInstance } from './objectFixtures.testutil.js'
 
 // ── 최소 팩토리 — 모든 게이트를 통과하는 baseline. 테스트마다 필드 하나만 뒤집는다. ──
 function baseInstance(): ObjectInstance {
-  return {
-    _id: 'obj-1',
-    objnum: 100,
-    type: ARMOR,
-    owner: { type: 'character', id: 'char-1' },
-    slot: null,
-    equipped: false,
-    value: 10,
-    shotscur: 10,
-    schemaVersion: 1,
-  }
+  return makeObjectInstance({ type: ARMOR, wearflag: BODY, value: 10, shotsmax: 10, shotscur: 10 })
 }
 
 function baseActor(): WearActor {

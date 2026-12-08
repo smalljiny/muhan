@@ -51,6 +51,7 @@ function makePlayerState(overrides: Partial<PlayerCombatState> = {}): PlayerComb
     class: 4,
     effectiveStrength: 16,
     effectiveIntelligence: 14,
+    piety: 0,
     armor: 12,
     thaco: 15,
     dexterity: 18,
@@ -60,6 +61,7 @@ function makePlayerState(overrides: Partial<PlayerCombatState> = {}): PlayerComb
     alignment: 1,
     weapon: null,
     nextAttackAt: 0,
+    nextCastAt: 0,
     ...overrides,
   }
 }

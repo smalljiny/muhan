@@ -20,6 +20,7 @@ import { AccountRepository } from '../repo/accountRepository.js'
 import { CharacterRepository } from '../repo/characterRepository.js'
 import { ObjectRepository } from '../repo/objectRepository.js'
 import { createMongoTestDb, type MongoTestDb } from '../repo/mongoTestDb.testutil.js'
+import { makeTemplateIndex } from '../items/objectFixtures.testutil.js'
 
 /** raw 문서 직접 주입·조회용 컬렉션 스키마 — 문자열 _id를 강제하고 임의 필드를 허용한다. */
 type RawCharacterDoc = { _id: string } & Record<string, unknown>
@@ -61,7 +62,7 @@ describe('assembleSessionAuth (integration)', () => {
   beforeAll(async () => {
     harness = await createMongoTestDb('muhan_session_auth_assembly_test')
     raw = harness.db.collection<RawCharacterDoc>('characters')
-    const objects = new ObjectRepository(harness.db)
+    const objects = new ObjectRepository(harness.db, makeTemplateIndex([]), { warn: vi.fn() })
     characters = new CharacterRepository(harness.db, objects)
     accounts = new AccountRepository(harness.db)
     await Promise.all([objects.init(), characters.init(), accounts.init()])

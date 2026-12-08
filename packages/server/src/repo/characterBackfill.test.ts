@@ -12,8 +12,10 @@ import {
   backfillCharacterV4,
   backfillCharacterV5,
   backfillCharacterV6,
+  backfillCharacterV7,
   seedVitals,
   seedSpellStore,
+  seedDailyUses,
   CURRENT_CHARACTER_SCHEMA_VERSION,
 } from './characterBackfill.js'
 
@@ -58,13 +60,13 @@ describe('backfillCharacterV2', () => {
   })
 
   it('V2 단독으로 올린 결과는 experience·spells가 없어 아직 parse를 통과하지 못한다 (후속 스텝 필요)', () => {
-    // V2는 v1→v2(vitals)만 담당하고 experience는 V3, spells·realm은 V5, alignment는 V6 스텝 담당이다.
-    // 전 체인(V6∘V5∘V4∘V3∘V2)을 합성해야 parse를 통과한다.
+    // V2는 v1→v2(vitals)만 담당하고 experience는 V3, spells·realm은 V5, alignment는 V6, dailyUses는
+    // V7 스텝 담당이다. 전 체인(V7∘V6∘V5∘V4∘V3∘V2)을 합성해야 parse를 통과한다.
     const v2Only = backfillCharacterV2(rawV1())
     expect('experience' in v2Only).toBe(false)
     expect(characterSchema.safeParse(v2Only).success).toBe(false)
-    const chained = backfillCharacterV6(
-      backfillCharacterV5(backfillCharacterV4(backfillCharacterV3(v2Only))),
+    const chained = backfillCharacterV7(
+      backfillCharacterV6(backfillCharacterV5(backfillCharacterV4(backfillCharacterV3(v2Only)))),
     )
     expect(characterSchema.safeParse(chained).success).toBe(true)
   })
@@ -189,8 +191,8 @@ function rawV3(overrides: Record<string, unknown> = {}): Record<string, unknown>
 // 최신 버전 상수는 어느 스텝에도 속하지 않는다 — 최상위 describe로 둬야 버전 bump 때
 // 무관한 스텝 블록을 건드리지 않고, `CURRENT_CHARACTER_SCHEMA_VERSION` grep으로 바로 찾힌다.
 describe('CURRENT_CHARACTER_SCHEMA_VERSION', () => {
-  it('현재 스키마 버전은 6이다', () => {
-    expect(CURRENT_CHARACTER_SCHEMA_VERSION).toBe(6)
+  it('현재 스키마 버전은 7이다', () => {
+    expect(CURRENT_CHARACTER_SCHEMA_VERSION).toBe(7)
   })
 })
 
@@ -415,10 +417,79 @@ describe('backfillCharacterV6', () => {
   })
 })
 
-describe('backfill 합성 체인 (V6 ∘ V5 ∘ V4 ∘ V3 ∘ V2)', () => {
-  it('v1 raw → V2 vitals, V3 experience=0, V4 stamp, V5 spells·realm, V6 alignment=0, parse 통과', () => {
-    const result = backfillCharacterV6(
-      backfillCharacterV5(backfillCharacterV4(backfillCharacterV3(backfillCharacterV2(rawV1())))),
+/** dailyUses 없는 v6 raw 문서(완치 일일 카운터 도입 전). */
+function rawV6(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return rawV5({ schemaVersion: 6, alignment: 1, ...overrides })
+}
+
+describe('seedDailyUses', () => {
+  it('level 1 → fullHeal {cur: 10, lastReset: 0}', () => {
+    expect(seedDailyUses(1)).toEqual({ fullHeal: { cur: 10, lastReset: 0 } })
+  })
+
+  it('level 100 → fullHeal.cur 16 (fullHealDailyMax 식)', () => {
+    expect(seedDailyUses(100).fullHeal.cur).toBe(16)
+  })
+
+  it('호출마다 새 객체를 돌려준다 (공유 별칭 없음)', () => {
+    const a = seedDailyUses(1)
+    const b = seedDailyUses(1)
+    expect(a).not.toBe(b)
+    expect(a.fullHeal).not.toBe(b.fullHeal)
+  })
+})
+
+describe('backfillCharacterV7', () => {
+  it('v6 문서에 level 기준 dailyUses를 시딩하고 schemaVersion=7로 스탬프한다', () => {
+    const result = backfillCharacterV7(rawV6({ level: 40 }))
+    expect(result.dailyUses).toEqual(seedDailyUses(40))
+    expect(result.dailyUses).toEqual({ fullHeal: { cur: 11, lastReset: 0 } })
+    expect(result.schemaVersion).toBe(7)
+  })
+
+  it('v6 문서를 올린 결과는 strict parse를 통과한다', () => {
+    expect(characterSchema.safeParse(backfillCharacterV7(rawV6())).success).toBe(true)
+  })
+
+  it('schemaVersion>=7 문서는 같은 참조로 반환한다 (passthrough, 카운터 재시딩 없음)', () => {
+    const v7 = rawV6({
+      schemaVersion: 7,
+      dailyUses: { fullHeal: { cur: 0, lastReset: 1_765_000_000 } },
+    })
+    const result = backfillCharacterV7(v7)
+    expect(result).toBe(v7)
+    expect(result.dailyUses).toEqual({ fullHeal: { cur: 0, lastReset: 1_765_000_000 } })
+  })
+
+  it('원본을 변형하지 않고 새 객체를 반환한다 (immutability)', () => {
+    const raw = rawV6()
+    const result = backfillCharacterV7(raw)
+    expect(result).not.toBe(raw)
+    expect('dailyUses' in raw).toBe(false)
+    expect(raw.schemaVersion).toBe(6)
+  })
+
+  it('level이 정수가 아니면 level 1 기준으로 시딩한다', () => {
+    expect(backfillCharacterV7(rawV6({ level: 1.5 })).dailyUses).toEqual(seedDailyUses(1))
+    expect(backfillCharacterV7(rawV6({ level: null })).dailyUses).toEqual(seedDailyUses(1))
+    expect(backfillCharacterV7(rawV6({ level: Number.NaN })).dailyUses).toEqual(seedDailyUses(1))
+  })
+
+  it('schemaVersion이 없는 문서도 v0으로 취급해 올린다 (누락 버전 방어)', () => {
+    const noVersion = rawV6()
+    delete noVersion.schemaVersion
+    const result = backfillCharacterV7(noVersion)
+    expect(result.schemaVersion).toBe(7)
+    expect(result.dailyUses).toEqual(seedDailyUses(1))
+  })
+})
+
+describe('backfill 합성 체인 (V7 ∘ V6 ∘ V5 ∘ V4 ∘ V3 ∘ V2)', () => {
+  it('v1 raw → V2 vitals, V3 experience=0, V4 stamp, V5 spells·realm, V6 alignment=0, V7 dailyUses, parse 통과', () => {
+    const result = backfillCharacterV7(
+      backfillCharacterV6(
+        backfillCharacterV5(backfillCharacterV4(backfillCharacterV3(backfillCharacterV2(rawV1())))),
+      ),
     )
     expect(result.level).toBe(1)
     expect(result.hpCurrent).toBe(computeHpMax(ctx(3, 1)))
@@ -426,7 +497,8 @@ describe('backfill 합성 체인 (V6 ∘ V5 ∘ V4 ∘ V3 ∘ V2)', () => {
     expect(result.spells).toEqual(new Array<number>(16).fill(0))
     expect(result.realm).toEqual([0, 0, 0, 0])
     expect(result.alignment).toBe(0)
-    expect(result.schemaVersion).toBe(6)
+    expect(result.dailyUses).toEqual(seedDailyUses(1))
+    expect(result.schemaVersion).toBe(7)
     expect(characterSchema.safeParse(result).success).toBe(true)
   })
 
@@ -440,5 +512,22 @@ describe('backfill 합성 체인 (V6 ∘ V5 ∘ V4 ∘ V3 ∘ V2)', () => {
     expect(result.experience).toBe(999)
     expect(result.realm).toEqual([1, 2, 3, 4])
     expect(result.alignment).toBe(2)
+  })
+
+  it('v7 문서는 여섯 스텝 모두 passthrough (같은 참조, 카운터 재시딩 없음)', () => {
+    const v7 = rawV5({
+      schemaVersion: 7,
+      level: 40,
+      experience: 999,
+      alignment: 2,
+      dailyUses: { fullHeal: { cur: 2, lastReset: 1_765_000_000 } },
+    })
+    const result = backfillCharacterV7(
+      backfillCharacterV6(
+        backfillCharacterV5(backfillCharacterV4(backfillCharacterV3(backfillCharacterV2(v7)))),
+      ),
+    )
+    expect(result).toBe(v7)
+    expect(result.dailyUses).toEqual({ fullHeal: { cur: 2, lastReset: 1_765_000_000 } })
   })
 })

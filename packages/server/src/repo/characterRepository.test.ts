@@ -1,12 +1,13 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest'
 import type { Db, Filter } from 'mongodb'
 import { ZodError } from 'zod'
 import { neededExp, type Character, type ObjectInstance } from 'shared'
 import { CharacterRepository } from './characterRepository.js'
-import { seedVitals } from './characterBackfill.js'
+import { seedDailyUses, seedVitals } from './characterBackfill.js'
 import { ObjectRepository } from './objectRepository.js'
 import { DocumentNotFoundError } from './types.js'
 import { createMongoTestDb, type MongoTestDb } from './mongoTestDb.testutil.js'
+import { makeObjectInstance, makeTemplateIndex } from '../items/objectFixtures.testutil.js'
 
 /** raw v1 문서 직접 주입용 컬렉션 스키마 — 문자열 _id를 강제하고 임의 필드를 허용한다. */
 type RawCharacterDoc = { _id: string } & Record<string, unknown>
@@ -29,29 +30,20 @@ function makeCharacter(overrides: Partial<Character> = {}): Character {
     spells: new Array<number>(16).fill(0),
     realm: [0, 0, 0, 0],
     // CURRENT 버전으로 시딩해 findById roundtrip이 backfill passthrough가 되게 한다.
-    schemaVersion: 6,
+    schemaVersion: 7,
     // 계정 링크 FK(Story 1로 필수화)와 soft-delete 상태 기본값.
     accountId: 'acc-1',
     status: 'active',
     alignment: 1,
+    // v7 완치 일일 카운터 시드 — Character required 필드 충족.
+    dailyUses: seedDailyUses(1),
     ...overrides,
   }
 }
 
 /** 테스트용 유효 ObjectInstance 팩토리. */
 function makeObject(overrides: Partial<ObjectInstance> = {}): ObjectInstance {
-  return {
-    _id: 'obj-1',
-    objnum: 100,
-    type: 3,
-    owner: { type: 'character', id: 'char-1' },
-    slot: null,
-    equipped: false,
-    value: 50,
-    shotscur: 0,
-    schemaVersion: 1,
-    ...overrides,
-  }
+  return makeObjectInstance({ type: 3, ...overrides })
 }
 
 describe('CharacterRepository (integration)', () => {
@@ -64,7 +56,7 @@ describe('CharacterRepository (integration)', () => {
     harness = await createMongoTestDb('muhan_character_repo_test')
     db = harness.db
     // unique 인덱스는 mongod 수명 동안 1회만 만들면 된다(deleteMany는 인덱스를 지우지 않는다).
-    objects = new ObjectRepository(db)
+    objects = new ObjectRepository(db, makeTemplateIndex([]), { warn: vi.fn() })
     repo = new CharacterRepository(db, objects)
     await objects.init()
     await repo.init()
@@ -249,7 +241,7 @@ describe('CharacterRepository (integration)', () => {
     await expect(repo.deleteById('missing')).rejects.toThrow(DocumentNotFoundError)
   })
 
-  it('findById는 vitals·experience·spells·alignment 없는 v1 문서를 backfill 체인(V6∘V5∘V4∘V3∘V2)으로 올려 parse 통과시킨다', async () => {
+  it('findById는 vitals·experience·spells·alignment 없는 v1 문서를 backfill 체인(V7∘V6∘V5∘V4∘V3∘V2)으로 올려 parse 통과시킨다', async () => {
     // repo.insert는 최신 스키마로 거부하므로 untyped 컬렉션에 raw v1 문서를 직접 주입한다.
     await db.collection<RawCharacterDoc>('characters').insertOne({
       _id: 'v1-load',
@@ -270,12 +262,13 @@ describe('CharacterRepository (integration)', () => {
     expect(found?.hpCurrent).toBe(seedVitals(3, 1).hpCurrent)
     expect(found?.mpCurrent).toBe(seedVitals(3, 1).mpCurrent)
     // V3 스텝: level=1이라 experience 0으로 시딩. V5 스텝: 빈 spell store 시딩.
-    // V6 스텝: alignment 중립 sentinel 0 시딩 + 최신 버전(6)으로 스탬프.
+    // V6 스텝: alignment 중립 sentinel 0 시딩. V7 스텝: dailyUses 시딩 + 최신 버전(7)으로 스탬프.
     expect(found?.experience).toBe(0)
     expect(found?.spells).toEqual(new Array<number>(16).fill(0))
     expect(found?.realm).toEqual([0, 0, 0, 0])
     expect(found?.alignment).toBe(0)
-    expect(found?.schemaVersion).toBe(6)
+    expect(found?.dailyUses).toEqual(seedDailyUses(1))
+    expect(found?.schemaVersion).toBe(7)
   })
 
   it('findByAccount도 v1 문서를 backfill로 올려 반환한다 (parse 이전에 올림)', async () => {
@@ -298,7 +291,8 @@ describe('CharacterRepository (integration)', () => {
     expect(list[0]?.level).toBe(1)
     expect(list[0]?.experience).toBe(0)
     expect(list[0]?.alignment).toBe(0)
-    expect(list[0]?.schemaVersion).toBe(6)
+    expect(list[0]?.dailyUses).toEqual(seedDailyUses(1))
+    expect(list[0]?.schemaVersion).toBe(7)
   })
 
   it('★판별: level=50 v2 문서를 load하면 level·vitals를 보존하고 experience를 level에 맞게 시딩한다', async () => {
@@ -325,12 +319,13 @@ describe('CharacterRepository (integration)', () => {
     expect(found?.hpCurrent).toBe(777) // vitals 재시딩 금지
     expect(found?.mpCurrent).toBe(333)
     expect(found?.experience).toBe(neededExp(49)) // level L 도달 최소 누적 = neededExp(L-1)
-    expect(found?.schemaVersion).toBe(6)
+    expect(found?.dailyUses).toEqual(seedDailyUses(50)) // 보존된 level 기준 최대치로 시딩
+    expect(found?.schemaVersion).toBe(7)
   })
 
-  it('v3 문서를 load하면 V4·V5·V6가 schemaVersion=6으로 스탬프하되 기존 필드는 보존한다 (statusEffects 미시딩)', async () => {
+  it('v3 문서를 load하면 V4·V5·V6·V7이 schemaVersion=7로 스탬프하되 기존 필드는 보존한다 (statusEffects 미시딩)', async () => {
     // statusEffects·buffs는 선택 필드라 미시딩. V4는 버전만 3→4, V5는 spells·realm 시딩 + 4→5,
-    // V6는 alignment 0 시딩 + 5→6. vitals·level·experience는 불변.
+    // V6는 alignment 0 시딩 + 5→6, V7은 dailyUses 시딩 + 6→7. vitals·level·experience는 불변.
     await db.collection<RawCharacterDoc>('characters').insertOne({
       _id: 'v3-load',
       name: '삼세대',
@@ -349,7 +344,8 @@ describe('CharacterRepository (integration)', () => {
     })
 
     const found = await repo.findById('v3-load')
-    expect(found?.schemaVersion).toBe(6)
+    expect(found?.schemaVersion).toBe(7)
+    expect(found?.dailyUses).toEqual(seedDailyUses(12))
     expect(found?.alignment).toBe(0)
     expect(found?.level).toBe(12)
     expect(found?.hpCurrent).toBe(60)
@@ -359,7 +355,7 @@ describe('CharacterRepository (integration)', () => {
     expect(found?.spells).toEqual(new Array<number>(16).fill(0))
   })
 
-  it('v5 문서를 load하면 V6가 스탬프만 6으로 올리고 기존 alignment를 보존한다', async () => {
+  it('v5 문서를 load하면 V6가 기존 alignment를 보존하고 V7이 dailyUses 시딩 후 7로 스탬프한다', async () => {
     // v5는 실 프로덕션 Mongo에 있는 모든 문서의 버전이며 V6가 **보존 분기**를 타는 유일한 입력이다
     // (v1~v3는 전부 시딩 분기). 생성 경로가 dto.alignment 실값을 이미 저장했으므로 이 분기가
     // 실 마이그레이션의 대표 케이스다 — 통합 레벨에서 고정한다.
@@ -384,10 +380,66 @@ describe('CharacterRepository (integration)', () => {
     })
 
     const found = await repo.findById('v5-load')
-    expect(found?.schemaVersion).toBe(6)
+    expect(found?.schemaVersion).toBe(7)
+    expect(found?.dailyUses).toEqual(seedDailyUses(20))
     expect(found?.alignment).toBe(2) // 시딩 sentinel 0으로 덮어쓰지 않는다
     expect(found?.level).toBe(20)
     expect(found?.experience).toBe(123456)
+  })
+
+  it('findById는 dailyUses 없는 v6 문서를 V7로 올려 level 기준 dailyUses를 시딩한다 (G1 a)', async () => {
+    await db.collection<RawCharacterDoc>('characters').insertOne({
+      _id: 'v6-load',
+      name: '육세대',
+      class: 4,
+      race: 1,
+      stats: [11, 12, 13, 14, 15],
+      gold: 700,
+      currentRoom: 2,
+      hpCurrent: 80,
+      mpCurrent: 60,
+      level: 100,
+      experience: 123456,
+      spells: new Array<number>(16).fill(0),
+      realm: [0, 0, 0, 0],
+      alignment: 1,
+      schemaVersion: 6,
+      accountId: 'acc-v6',
+      status: 'active',
+    })
+
+    const found = await repo.findById('v6-load')
+    expect(found?.schemaVersion).toBe(7)
+    expect(found?.dailyUses).toEqual({ fullHeal: { cur: 16, lastReset: 0 } })
+    expect(found?.alignment).toBe(1)
+    expect(found?.level).toBe(100)
+  })
+
+  it('findByAccount도 v6 문서를 V7로 올려 dailyUses를 시딩한다 (G1 a)', async () => {
+    await db.collection<RawCharacterDoc>('characters').insertOne({
+      _id: 'v6-acc',
+      name: '육세대사제',
+      class: 4,
+      race: 1,
+      stats: [11, 12, 13, 14, 15],
+      gold: 700,
+      currentRoom: 2,
+      hpCurrent: 80,
+      mpCurrent: 60,
+      level: 1,
+      experience: 0,
+      spells: new Array<number>(16).fill(0),
+      realm: [0, 0, 0, 0],
+      alignment: 2,
+      schemaVersion: 6,
+      accountId: 'acc-v6b',
+      status: 'active',
+    })
+
+    const list = await repo.findByAccount('acc-v6b')
+    expect(list).toHaveLength(1)
+    expect(list[0]?.schemaVersion).toBe(7)
+    expect(list[0]?.dailyUses).toEqual(seedDailyUses(1))
   })
 
   describe('insertIfAbsent (멱등 시딩)', () => {

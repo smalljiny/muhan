@@ -1,4 +1,4 @@
-import type { RoomNode, ServerEvent } from 'shared'
+import type { RoomNode, ServerEventPayload } from 'shared'
 import { hasFlag, XSECRT, XINVIS, XNOSEE } from './door.js'
 import { F_ISSET, OHIDDN, OSCENE, OINVIS, MHIDDN, MINVIS } from './hexFlags.js'
 
@@ -14,32 +14,38 @@ import { F_ISSET, OHIDDN, OSCENE, OINVIS, MHIDDN, MINVIS } from './hexFlags.js'
  * 입력하면 지나갈 수 있는 오라클 동작이다. 일관성 목적으로 `tryMove`를 고치지 않는다.
  *
  * **관찰자 비의존**: 투명체 감지(PDINVI) 보유자가 숨김 개체를 보는 오라클 예외는 관찰자 상태를
- * 요구하므로 이 함수의 범위 밖이다(후속 항목). 관찰자를 인자로 받지 않고 PDINVI 미보유 플레이어
+ * 요구하므로 이 함수의 범위 밖이다(후속 항목, #129). 관찰자를 인자로 받지 않고 PDINVI 미보유 플레이어
  * 기준(오라클 기본 경로)으로 무조건 제외한다. 본인 제외도 하지 않는다 — 방 점유자 전원을 싣고
  * 본인 필터는 클라이언트가 수행한다(스펙 §4).
  *
- * ## ⚠ 관찰자 비의존이 봉인한 두 게이트 — 연결 토픽이 먼저 여기를 열어야 한다
- * 오라클 `room.c` 방 표시는 이 함수가 구현하지 않은 게이트를 둘 더 갖는다. 지금은 **입력 자체가
- * 도달 불가**라 누출이 없지만, 아래 전제가 깨지는 순간 조용히 새기 시작한다 — 그때 이 함수를 함께
- * 고치지 않으면 회귀 테스트가 잡지 못한다(누락된 필터는 실패가 아니라 과다 노출로 나타난다).
+ * ## ⚠ 관찰자 비의존으로 구현하지 않은 두 게이트 — 연결 토픽이 먼저 여기를 열어야 한다
+ * 오라클 `room.c` 방 표시는 이 함수가 구현하지 않은 게이트를 둘 더 갖는다. 두 게이트의 현재 상태는
+ * 다르다 — 1번은 아직 누출 경로가 없고, 2번(실명)은 지금 오라클과 다르게 동작한다. 게이트를 열 때
+ * 이 함수를 함께 고치지 않으면 회귀 테스트가 잡지 못한다(누락된 필터는 실패가 아니라 과다 노출로
+ * 나타난다).
  *
  * 1. **점유자 은신·투명 필터 없음** — `room.c:637` 표시 루틴은 `PHIDDN`(은신)·`PINVIS`(투명, PDINVI
  *    보유자는 예외 통과)·`PDMINV`(DM 투명) 플레이어를 제외한다. 이 함수의 `occupants`는 이름이
  *    해석되면 무조건 싣는다. 아이템(`isItemHidden`)·몬스터(`isCreatureHidden`)에 대칭 필터가 있는
- *    것과 달리 점유자에만 없다는 점이 함정이다. 현재 도달 불가인 근거: `PHIDDN`·`PDMINV`는
- *    `character/flags.ts`의 파티션 표상 영속 경로가 없어 `composeCharacterFlags`가 영원히 0을
- *    돌려주고, `PINVIS`는 `buffs`(SINVIS)에서 파생되나 `magic/`이 `ws/`·부트스트랩 어디에서도
- *    import되지 않아 라이브 세션에 시전 명령이 없다(`clientCommandSchema`에 시전 커맨드가 없음).
+ *    것과 달리 점유자에만 없다는 점이 함정이다. 아직 누출 경로가 없는 근거: `PHIDDN`·`PDMINV`는
+ *    `character/flags.ts`의 파티션 표상 영속 경로가 없어 `composeCharacterFlags`가 항상 0을
+ *    돌려주고, `PINVIS`는 `buffs`(SINVIS)에서 파생되나 그 버프를 거는 라이브 writer가 버프 시전(#229)
+ *    전까지 없다. #229가 연결되면 이 필터를 함께 열어야 한다.
  * 2. **광원·실명 게이트 없음** — `room.c:540`은 어두운 방에서 광원이 없거나 관찰자가 `PBLIND`면
  *    이름·설명·출구·내용물 **전부**를 숨기고 "너무 어두워서 볼 수가 없습니다."만 출력한다. 이 포트는
- *    `RDARK`·`has_light`를 어디에도 모델링하지 않았고(`packages/`·`data/world/` 전수 grep 0건),
- *    `PBLIND`는 `statusEffects`에서 파생되나 `combat/` 역시 라이브 연결이 없다. 광원 서브시스템을
- *    이식하는 토픽이 이 함수의 반환 계약(무조건 전량 노출)을 함께 재검토해야 한다.
+ *    `RDARK`·`has_light`를 어디에도 모델링하지 않았다(`packages/`·`data/world/` 전수 grep 0건).
+ *    `PBLIND`는 `statusEffects`에서 파생되고 라이브(#189, 개안술 #228)이므로, 실명 플레이어에게도 방
+ *    내용이 그대로 표시되는 차이가 지금 재현된다. 게이트 구현(이 함수의 반환 계약 재검토 포함)은
+ *    #129 담당이다.
  *
  * **같은 전제에 기대는 두 번째 지점**: `ws/presenceBroadcaster.ts`의 `world:presence`도 `announce`가
  * false여도 `subject`(characterId·name)를 싣고, 클라이언트는 announce와 무관하게 그 사람을 점유자
  * 목록에 넣는다. 1번 게이트를 열 때 이 함수만 고치면 `world:room`에서 숨긴 사람이 presence 델타로 목록에
- * 다시 나타난다 — 두 곳을 함께 열어야 한다(#129).
+ * 다시 나타난다 — 함께 열어야 한다(#129).
+ *
+ * **세 번째 지점**: `ws/handlers/attack.ts`의 `buildObservedEvent`가 보내는 `combat:observed`도
+ * 공격자의 `characterId`·이름을 가시성 게이트 없이 방 점유자 전원에게 싣는다(D7). 숨은 공격자가
+ * 공격하면 이 이벤트로 노출되므로, 1번 게이트를 열 때 `world:presence`와 함께 이 지점도 같이 열어야 한다(#129).
  *
  * 두 게이트 모두 관찰자 캐릭터를 변환 인자로 요구하므로, 여는 순간 `world:room`이 방 단위 fan-out
  * 캐시가 아니라 수신자별 페이로드가 된다 — 연결 전에 설계 결정이 선행돼야 한다.
@@ -49,11 +55,12 @@ import { F_ISSET, OHIDDN, OSCENE, OINVIS, MHIDDN, MINVIS } from './hexFlags.js'
  */
 
 /**
- * 방 표시 뷰 — shared `world:room` 와이어 계약에서 discriminator만 뺀 파생 타입이다. 수기 재선언을
+ * 방 표시 뷰 — shared `world:room` 와이어 계약의 페이로드(`ServerEventPayload`)에서 전송 메타 `refresh`를 뺀 파생 타입이다.
+ * `refresh`는 방 내용이 아니라 보낸 경로의 표지라 송신 측(roomChangedNotifier)이 붙인다. 수기 재선언을
  * 두지 않아 스키마-변환 드리프트가 타입 에러로 즉시 드러난다(계약에 필드가 늘면 이 함수가 깨진다).
  * `shortDesc`는 계약에 없다 — 2341방 중 2327방이 빈 문자열이라 싣지 않는다(스펙 §3.1).
  */
-export type RoomView = Omit<Extract<ServerEvent, { type: 'world:room' }>, 'type'>
+export type RoomView = Omit<ServerEventPayload<'world:room'>, 'refresh'>
 
 /** 방 표시에서 감추는 출구 비트(XSECRT 비밀·XINVIS 투명·XNOSEE 불가시)가 하나라도 있으면 true. */
 function isExitHidden(flags: number[]): boolean {

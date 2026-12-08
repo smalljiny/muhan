@@ -58,6 +58,14 @@ describe('재접속 진행도 revert 회귀 (#124 · grace 만료 비정상 종�
     vi.clearAllMocks()
   })
 
+  it('묶음 markDirtyRelocating은 실 SaveEngine.markDirtyRelocating으로 위임된다(툼스톤이 pending으로 보인다)', () => {
+    const h = buildHarness()
+
+    h.bundle.markDirtyRelocating(...KEY_BOOK, { _id: BOOK_INSTANCE_ID, deleted: true })
+
+    expect(h.saveEngine.peekPending(...KEY_BOOK)).toEqual({ deleted: true })
+  })
+
   it('시드 비법서가 기준 objects.json에서 연마 가능한 SCROLL로 해석된다', () => {
     // 시나리오 전제를 기준 데이터에 대해 직접 고정한다 — 데이터가 바뀌면 아래 회귀들이 알 수 없는
     // 이유로 깨지는 대신 여기가 먼저 터진다.
@@ -104,7 +112,8 @@ describe('재접속 진행도 revert 회귀 (#124 · grace 만료 비정상 종�
     expect(storedKnowsSpell(h)).toBe(true)
     expect(h.docs.get(CHAR)?.currentRoom).toBe(ROOM_DEST)
     expect(h.objects.has(BOOK_INSTANCE_ID)).toBe(false)
-    expect(h.objectRepo.deleteById).toHaveBeenCalledWith(BOOK_INSTANCE_ID)
+    expect(h.objectRepo.deleteIfExists).toHaveBeenCalledWith(BOOK_INSTANCE_ID)
+    expect(h.objectRepo.upsert).not.toHaveBeenCalled()
 
     expectNoSilentFallback(h)
     expect(h.saveLogger.error).not.toHaveBeenCalled()
@@ -223,7 +232,7 @@ describe('재접속 진행도 revert 회귀 (#124 · grace 만료 비정상 종�
     )
 
     // 이 시점 상태: filler A = in-flight(게이트 대기), filler B = pending,
-    // characters:CHAR·objectDeletions:BOOK = **checkout됐지만 enqueue 수락 전**(capacity 대기).
+    // characters:CHAR·objects:BOOK(툼스톤) = **checkout됐지만 enqueue 수락 전**(capacity 대기).
     // 스냅샷이 그 구간에서도 조회된다는 것이 수명 계약의 요점이다(스펙 §8.3 구간 ②의 관통 실증).
     const blockedPending = characterPatchSchema.parse(
       h.saveEngine.peekPending(CHARACTERS_COLLECTION, CHAR),

@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { bonusOf, class_stats, type CreatureInstance } from 'shared'
-import { hitThreshold, playerBaseDamage, monsterDamage, applyPaladinAlignment } from './attackStats.js'
+import {
+  hitThreshold,
+  playerBaseDamage,
+  monsterDamage,
+  applyPaladinAlignment,
+} from './attackStats.js'
 import { toCombatant } from './combatant.js'
 import type { PlayerCombatState } from './playerState.js'
 import { seqRng } from './dice.testutil.js'
@@ -31,6 +36,7 @@ function makePlayer(overrides: Partial<PlayerCombatState> = {}): PlayerCombatSta
     class: 4,
     effectiveStrength: 16,
     effectiveIntelligence: 10,
+    piety: 0,
     armor: 8,
     thaco: 15,
     dexterity: 18,
@@ -40,6 +46,7 @@ function makePlayer(overrides: Partial<PlayerCombatState> = {}): PlayerCombatSta
     alignment: 1,
     weapon: { ndice: 2, sdice: 6, pdice: 3, adjustment: 2, proficiency: 60 },
     nextAttackAt: 0,
+    nextCastAt: 0,
     ...overrides,
   }
 }
@@ -195,14 +202,18 @@ describe('monsterDamage', () => {
 
   it('MBEFUD면 clamp 이후 trunc(n/3)로 나눈다', () => {
     // pdice 40 → 40+5−10=35, MBEFUD → trunc(35/3)=11
-    const attacker = toCombatant(makeCreature({ ndice: 1, sdice: 6, pdice: 40, flags: flagsWith(MBEFUD) }))
+    const attacker = toCombatant(
+      makeCreature({ ndice: 1, sdice: 6, pdice: 40, flags: flagsWith(MBEFUD) }),
+    )
     const defender = toCombatant(makePlayer({ armor: 20 }))
     expect(monsterDamage(attacker, defender, seqRng([5]))).toBe(11)
   })
 
   it('약한 MBEFUD 몬스터는 clamp(1) 후 trunc(1/3)=0 피해다(오라클 순서: clamp→befuddle, 재clamp 없음)', () => {
     // 2+5−10=−3 → clamp 1 → MBEFUD trunc(1/3)=0. Story 8 파이프는 몬스터 피해가 0이 될 수 있음에 유의.
-    const attacker = toCombatant(makeCreature({ ndice: 1, sdice: 6, pdice: 2, flags: flagsWith(MBEFUD) }))
+    const attacker = toCombatant(
+      makeCreature({ ndice: 1, sdice: 6, pdice: 2, flags: flagsWith(MBEFUD) }),
+    )
     const defender = toCombatant(makePlayer({ armor: 20 }))
     expect(monsterDamage(attacker, defender, seqRng([5]))).toBe(0)
   })

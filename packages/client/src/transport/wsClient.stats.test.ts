@@ -1,0 +1,94 @@
+// WsClient stats 상태 — character:stats 스냅샷이 snapshot.stats를 통째로 교체하고,
+// 다른 이벤트·재연결로는 바뀌지 않음을 검증한다(room 선례).
+import { describe, it, expect } from 'vitest'
+import type { ServerEvent } from 'shared'
+import { makeRoom, roomEvent } from '../test/roomFixtures.testutil.js'
+import { makeStats, statsEvent } from '../test/statsFixtures.testutil.js'
+import { makeHarness } from '../test/wsHarness.testutil.js'
+
+const STATS_A = makeStats()
+
+// 모든 필드가 STATS_A와 다르다 — 얕은 병합·누적 버그가 남긴 값이 드러나게 한다.
+const STATS_B = makeStats({
+  hpCurrent: 7,
+  hpMax: 40,
+  mpCurrent: 0,
+  mpMax: 12,
+  experience: 250,
+  level: 3,
+  stats: [16, 18, 12, 10, 9],
+  gold: 537,
+})
+
+const PROGRESS_TRAINED: ServerEvent = {
+  type: 'progress:trained',
+  level: 3,
+  levelsGained: 1,
+  experience: 0,
+  gold: 10,
+  hpCurrent: 30,
+  mpCurrent: 8,
+  stats: [11, 11, 12, 13, 14],
+  prestige: 'none',
+}
+
+const ITEM_GOT_GOLD: ServerEvent = {
+  type: 'item:gotGold',
+  name: '금화',
+  amount: 87,
+  gold: 137,
+}
+
+function connectedHarness() {
+  const h = makeHarness()
+  h.client.connect()
+  h.last().fireOpen()
+  return h
+}
+
+describe('WsClient stats state', () => {
+  it('starts with stats null', () => {
+    const { client } = makeHarness()
+    expect(client.getSnapshot().stats).toBeNull()
+  })
+
+  it('replaces stats with the character:stats payload without type', () => {
+    const { client, last } = connectedHarness()
+    last().emit(statsEvent(STATS_A))
+    // toEqual은 잉여 속성에서 실패한다 — type이 새어 들어오면 여기서 잡힌다.
+    expect(client.getSnapshot().stats).toEqual(STATS_A)
+    last().emit(statsEvent(STATS_B))
+    expect(client.getSnapshot().stats).toEqual(STATS_B)
+  })
+
+  it('keeps the stats reference on non-stats events', () => {
+    const { client, last } = connectedHarness()
+    last().emit(statsEvent(STATS_A))
+    const before = client.getSnapshot().stats
+    last().emit(roomEvent(makeRoom()))
+    last().emit(PROGRESS_TRAINED)
+    last().emit(ITEM_GOT_GOLD)
+    // 패널 상태의 출처는 character:stats 하나다 — 다른 이벤트의 금화·능력치로 고치지 않는다.
+    expect(client.getSnapshot().stats).toBe(before)
+    // 이벤트 기록은 그대로 된다.
+    expect(client.getSnapshot().events.map((e) => e.event.type)).toEqual([
+      'character:stats',
+      'world:room',
+      'progress:trained',
+      'item:gotGold',
+    ])
+  })
+
+  it('keeps stats across disconnect and reconnect until the next character:stats', () => {
+    const { client, last } = connectedHarness()
+    last().emit(statsEvent(STATS_A))
+    const before = client.getSnapshot().stats
+    client.disconnect()
+    expect(client.getSnapshot().stats).toBe(before)
+    client.reconnect()
+    last().fireOpen()
+    expect(client.getSnapshot().stats).toBe(before)
+    last().emit(statsEvent(STATS_B))
+    expect(client.getSnapshot().stats).toEqual(STATS_B)
+  })
+})

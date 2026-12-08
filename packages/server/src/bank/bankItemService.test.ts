@@ -10,6 +10,7 @@ import {
   InvalidOwnerError,
   BANK_SLOT_LIMIT,
 } from './bankItemService.js'
+import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
 
 /**
  * 은행 아이템 보관/인출 단위 테스트 — objectRepository·bankRepository를 mock으로 주입한다.
@@ -19,18 +20,7 @@ import {
 
 /** 테스트용 유효 ObjectInstance 팩토리 — 스키마 shape를 정확히 만족한다. */
 function makeObject(overrides: Partial<ObjectInstance> = {}): ObjectInstance {
-  return {
-    _id: 'obj-1',
-    objnum: 100,
-    type: 3,
-    owner: { type: 'character', id: 'char-1' },
-    slot: null,
-    equipped: false,
-    value: 50,
-    shotscur: 0,
-    schemaVersion: 1,
-    ...overrides,
-  }
+  return makeObjectInstance({ type: 3, ...overrides })
 }
 
 /** 길이 n의 더미 holdings 배열(내용은 무관, 길이만 slot 판정에 쓰인다). */

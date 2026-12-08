@@ -50,6 +50,38 @@ describe('EventLog', () => {
   })
 })
 
+describe('EventLog inventory snapshots', () => {
+  it('does not render a row for an entry inventory snapshot', () => {
+    const events: ServerEvent[] = [
+      { type: 'debug:echo:result', text: '퐁' },
+      { type: 'inventory:snapshot', reason: 'entry', items: [] },
+      { type: 'session:entered', characterId: 'char-1' },
+    ]
+
+    render(<EventLog events={logged(events)} />)
+
+    const items = screen.getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(items[0]).toHaveTextContent('debug:echo:result')
+    expect(items[1]).toHaveTextContent('session:entered')
+  })
+
+  it('renders a list inventory snapshot row with the inventory sentence', () => {
+    const events: ServerEvent[] = [
+      {
+        type: 'inventory:snapshot',
+        reason: 'list',
+        items: [{ id: 'o1', name: '단검', equipped: false, slot: null }],
+      },
+    ]
+
+    render(<EventLog events={logged(events)} />)
+
+    const item = screen.getByRole('listitem')
+    expect(item.querySelector('code')?.textContent).toBe('소지품: 단검.')
+  })
+})
+
 describe('EventLog memoized rows', () => {
   let spy: MockInstance<typeof JSON.stringify>
 
@@ -138,5 +170,18 @@ describe('EventLog memoized rows', () => {
     const items = screen.getAllByRole('listitem')
     expect(items).toHaveLength(EVENT_LOG_LIMIT)
     expect(items[0]?.querySelector('code')?.textContent).toBe(JSON.stringify(initial[1]))
+  })
+
+  it('renders a combat:aggro row with the self sentence when selfCharacterId matches the target', () => {
+    const aggro: ServerEvent = {
+      type: 'combat:aggro',
+      creature: { instanceId: '3001:c7', name: '고블린' },
+      target: { characterId: 'c1', name: '개발전사' },
+    }
+
+    render(<EventLog events={logged([aggro])} selfCharacterId="c1" />)
+
+    const item = screen.getByRole('listitem')
+    expect(item.querySelector('code')?.textContent).toBe('고블린이(가) 당신을 공격합니다.')
   })
 })

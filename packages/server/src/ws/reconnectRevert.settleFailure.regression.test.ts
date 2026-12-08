@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { isKnown, setKnown, type Character } from 'shared'
 import { AsyncWriteQueue } from '../save/asyncWriteQueue.js'
 import { DirtyTracker } from '../save/dirtyTracker.js'
+import { OBJECTS_COLLECTION } from '../save/markObjectDeleted.js'
 import { SaveScheduler } from '../save/saveScheduler.js'
 import { FakeClock } from '../util/clock.testutil.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
@@ -91,6 +92,9 @@ describe('§8.8 완료 통지 실패로 잔류한 스냅샷의 hydrate 측 귀�
       // SaveEngine.peekPending과 같은 정규화(`stripImmutableId`)를 적용한 조회 seam.
       peekPendingCharacter: (id) =>
         stripImmutableId(tracker.peek(CHARACTERS_COLLECTION, id)?.snapshot),
+      // SaveEngine.peekPendingObjects와 같은 조회(원시 스냅샷, id당 1건).
+      peekPendingObjects: () =>
+        tracker.peekCollection(OBJECTS_COLLECTION).map((entry) => entry.snapshot),
       logger,
     })
     const markCharacterDirty = createMarkCharacterDirty((collection, id, snapshot) => {

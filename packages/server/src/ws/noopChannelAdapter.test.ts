@@ -11,7 +11,7 @@ describe('createNoopChannelAdapter', () => {
     const logger: ChannelLogger = { info }
     const adapter = createNoopChannelAdapter(logger)
 
-    adapter.deliver({ speaker, channel: 'say', text: '안녕' })
+    adapter.deliver({ speaker, speakerName: '가람', channel: 'say', text: '안녕' })
 
     expect(info).toHaveBeenCalledTimes(1)
     expect(info).toHaveBeenCalledWith(
@@ -25,7 +25,13 @@ describe('createNoopChannelAdapter', () => {
     const logger: ChannelLogger = { info }
     const adapter = createNoopChannelAdapter(logger)
 
-    adapter.deliver({ speaker, channel: 'emote', text: '인사', target: 'char-2' })
+    adapter.deliver({
+      speaker,
+      speakerName: '가람',
+      channel: 'emote',
+      text: '인사',
+      target: 'char-2',
+    })
 
     expect(info).toHaveBeenCalledWith(
       { characterId: 'char-1', channel: 'emote', target: 'char-2' },

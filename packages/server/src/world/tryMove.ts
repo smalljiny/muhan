@@ -124,10 +124,20 @@ export function chooseFleeExit(
 // ── mode별 출구 해석 ──────────────────────────────────────────────────────────
 
 /**
- * 이름/방향 탐색에서 XNOSEE 출구를 제외한다(6번째 강제 게이트 gate 1). XNOSEE 출구는
- * 이름·방향으로 도달 불가하며, flee의 가시 후보에서도 빠진다.
+ * 이름·방향으로 출구를 찾을 때 XNOSEE 출구만 제외한다(6번째 강제 게이트 gate 1).
+ *
+ * 방 표시 필터(`roomView.ts`)는 XSECRT·XINVIS·XNOSEE를 숨기지만, 이름·방향 탐색은
+ * 가시성 비트 중 XNOSEE만 제외한다. 오라클 출구 탐색(command2.c:347-355)과 같은 의도된
+ * 비대칭이다. 표시 필터를 여기에 적용하면 오라클에서 지나갈 수 있던 비밀 출구 통행이
+ * 조용히 막힌다. 잠금·닫힘 등 통행 게이트는 이 필터 뒤에서 `evaluateMoveGates`가
+ * 따로 검사한다(아래 gate 검사 단계).
+ *
+ * 주의: flee 후보 목록도 이 필터를 공용으로 써서 오라클과 다르다. 오라클 도주
+ * (command7.c:49-52)는 XSECRT와, PDINVI가 없을 때 XINVIS 출구도 후보에서 뺀다.
+ * 가시성 비트 외에도 오라클 도주는 닫힌 출구·통행 조건 출구 등을 후보 단계에서 미리 거른다.
+ * 도주 동작 수정은 #198(도망) 담당이며 여기서는 동작을 바꾸지 않는다.
  */
-function isVisible(exit: ExitEdge): boolean {
+function isNotNoSee(exit: ExitEdge): boolean {
   return !hasFlag(exit.flags, XNOSEE)
 }
 
@@ -147,10 +157,10 @@ function resolveExit(
   rng: FleeRng,
 ): ExitEdge | undefined {
   if (mode === 'flee') {
-    const visibleExits = sourceRoom.exits.filter(isVisible)
+    const visibleExits = sourceRoom.exits.filter(isNotNoSee)
     return chooseFleeExit(visibleExits, rng)
   }
-  return sourceRoom.exits.find((exit) => isVisible(exit) && exit.name === selector)
+  return sourceRoom.exits.find((exit) => isNotNoSee(exit) && exit.name === selector)
 }
 
 // ── 통합 이동 경로 ────────────────────────────────────────────────────────────

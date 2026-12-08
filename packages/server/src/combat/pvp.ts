@@ -4,6 +4,13 @@ import { RNOKIL, RSUVIV } from '../world/moveGates.js'
 import { PVP_COOLDOWN_INCREMENT, CARETAKER } from './constants.js'
 
 /**
+ * 플레이어 지목 거부 문구 — PvP 영속 경로(PCHAOS·PFAMIL)가 없는 동안 근접 공격(attack.ts)과 공격 주문
+ * (castGates.ts)이 사람을 지목하면 `checkPvpGate`에 닿기 전에 이 문구로 끊는다(포트 신규, #122 D2).
+ * 두 경로가 같은 문구를 내야 하므로 단일 출처로 둔다.
+ */
+export const PLAYER_TARGET_REJECT = '아직 사람은 공격할 수 없습니다'
+
+/**
  * 전투 개시 자격 게이트 — command5.c:146-201 오라클 충실 이식.
  *   - checkTargetImmunityPre: 플레이어→몬스터 MUNKIL 판정(:146). registerEnemy **전** 거부(aggro 미등록).
  *   - checkTargetImmunityPost: 플레이어→몬스터 MMGONL/MENONL 판정(:160-173). registerEnemy **후** 거부
@@ -58,7 +65,9 @@ export interface PvpGateInput {
  * 대상 무적 게이트 pre-단계 — 플레이어→몬스터 MUNKIL(command5.c:146). registerEnemy **전** 판정한다:
  * MUNKIL 몬스터는 절대 해칠 수 없어 aggro 등록조차 하지 않는다(:148 이전). 통과 시 쿨다운 증분 0.
  */
-export function checkTargetImmunityPre(input: Pick<TargetImmunityInput, 'defender'>): CombatGateResult {
+export function checkTargetImmunityPre(
+  input: Pick<TargetImmunityInput, 'defender'>,
+): CombatGateResult {
   if (F_ISSET(input.defender.flags, MUNKIL)) {
     return { ok: false, reason: '당신은 그것을 해칠 수 없습니다.' }
   }

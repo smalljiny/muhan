@@ -85,6 +85,6 @@ shared·server 양쪽 테스트가 arbitrary를 **단일 shared 위치**에서 �
 
 - **fast-check는 테스트 범위에만.** devDependency(pnpm catalog `^3.23.0`)로 도입하며 `*.test.ts`·`*.testutil.ts`에서만 import한다. shared 런타임 public API·dist 산출물에 노출하지 않는다.
 - **seededRng는 비암호 PRNG.** dist public API로 노출되나 보안 컨텍스트 사용은 JSDoc 경고로 금지한다. 하드 런타임/API 경계 강제는 후속 과제로 남는다.
-- **RNG seam 신설·이동 없음.** e4-2 server 소유 `SpawnRng`·`CreatureRng`를 재사용한다. 프로덕션 randomSpawn에 실 rng를 연결하지 않는다(테스트 어댑터만). 실 연결은 E6/해당 규칙 토픽에서, 그 시점에 RPLWAN 그룹 굴림 전 `occupants.size === 0` 가드가 필요하다.
+- **RNG seam 신설·이동 없음.** e4-2 server 소유 `SpawnRng`·`CreatureRng`를 재사용한다. 이 어댑터는 테스트 전용이다. 프로덕션 연결은 boot가 `createWorldRngs(defaultCombatRng)`로 한다([`creature-spawn.md`](creature-spawn.md)). RPLWAN 그룹 굴림은 활성(점유) 방에서만 돌고, `occupants.size`가 0이어도 `mrand(1, 0)`이 오라클과 같이 1을 돌려준다(오라클 `a > b`이면 `a`, `defaultCombatRng`는 `width <= 1`이면 `min`).
 - **커스텀 shrinking 엔진 없음.** fast-check 내장 shrinking을 사용한다.
 - **실 게임 공식 불변식은 범위 밖.** 전투 데미지·명중률·exp 곡선 등은 E6에서 이 프레임워크 위에 얹는다.

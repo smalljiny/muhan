@@ -17,11 +17,11 @@ import {
  * 두 개념을 별도 함수로 나눈다:
  *   - spellFail/spellFailChance = chance 테이블. 8클래스(MAGE·CLERIC **포함**)의 chance 공식을 보유하고
  *     굴림한다. 이 테이블은 fixture로 고정된다.
- *   - rollsSpellFail = 호출 조건 predicate. 실제로 이 굴림을 호출하는 건 전사계 6클래스뿐이다 —
- *     정규 캐스터(MAGE·CLERIC)의 주문 fn은 spell_fail을 굴리지 않는다. chance 테이블에 MAGE·CLERIC이
- *     있는 것과 호출 여부는 별개다.
- * #84 offensive 데미지 경로(S5)는 spell_fail을 굴리지 않으므로(A6 §4 단계에 없음) 여기 함수는 독립
- * 유닛으로 두고 데미지 파이프에 연결하지 않는다.
+ *   - rollsSpellFail = 전사계 6클래스 집합 predicate. 단, 오라클의 호출 조건은 주문 fn마다 다르다 —
+ *     offensive_spell(magic1.c:1089)은 클래스 무관 호출, mend(SMENDW)는 BARBARIAN/FIGHTER/ASSASSIN만,
+ *     vigor는 class 게이트가 먼저 막아 CAST에서 도달하지 않는다. 그래서 이 predicate는 범용 호출 조건이 아니다.
+ * 공격 주문 공통 코어(castOffensiveAt — 마나 소비 뒤·데미지 핸들러 앞)와 몬스터 SMENDW self-heal(crtSpell)이
+ * spellFail을 직접 호출한다. offensive 데미지 함수(offensiveSpell) 안에는 굴림이 없다.
  */
 
 /**
@@ -45,7 +45,8 @@ const CHANCE_COEFFS: ReadonlyMap<number, readonly [mult: number, add: number]> =
  * 클래스별 chance를 계산한다. base = L4 + bonus[intelligence].
  *   L4 = (level+3)/4 (C 정수 나눗셈 = Math.trunc), bonus[intelligence] = intBonus(사전 계산).
  *
- * 반환 null은 magic8.c의 `default: return 0` — 굴림 없이 무조건 성공하는 클래스(비전사)를 뜻한다.
+ * 반환 null은 magic8.c의 `default: return 0` — 무조건 성공하는 클래스를 뜻한다(포트는 굴림도 소비하지
+ * 않는다 — spellFail 주석 참조).
  * chance=0(모든 n에서 실패)과 구분하려 sentinel로 null을 쓴다.
  *
  * chance에 **cap 없음** — 고레벨·고지능은 chance>100이 되어 어떤 n(1~100)에서도 실패하지 않는다.
@@ -60,8 +61,9 @@ export function spellFailChance(cls: number, level: number, intBonus: number): n
 /**
  * spell_fail 굴림 — true=실패, false=성공. `n = rng(1,100)`을 굴려 `n > chance`면 실패한다.
  *
- * default 클래스(chance=null)는 굴림 자체를 하지 않고 무조건 성공(false)한다 — magic8.c가 default에서
- * 굴림 전에 return 0 하는 것을 그대로 옮긴다.
+ * default 클래스(chance=null)는 굴림 없이 무조건 성공(false)한다. 오라클은 magic8.c:800에서 `n = mrand(1,100)`을
+ * 먼저 굴린 뒤 switch default에서 return 0 한다 — 포트는 기존 fixture 계약을 유지해 굴림을 소비하지 않는다
+ * (known-divergence, 오라클 난수열 재현은 목표가 아니다).
  */
 export function spellFail(cls: number, level: number, intBonus: number, rng: CombatRng): boolean {
   const chance = spellFailChance(cls, level, intBonus)
@@ -70,7 +72,7 @@ export function spellFail(cls: number, level: number, intBonus: number, rng: Com
   return n > chance // cap 없음 — chance>100이면 n<=100이라 항상 성공.
 }
 
-/** 전사계 6클래스 — spell_fail 굴림을 실제로 호출하는 클래스(MAGE·CLERIC 제외). */
+/** 전사계 6클래스 — rollsSpellFail 집합. 오라클 호출 조건은 주문 fn마다 달라 이 집합이 곧 호출 조건은 아니다. */
 const WARRIOR_CLASSES: ReadonlySet<number> = new Set([
   FIGHTER,
   BARBARIAN,
@@ -81,10 +83,10 @@ const WARRIOR_CLASSES: ReadonlySet<number> = new Set([
 ])
 
 /**
- * 호출 조건 predicate(A6 §3) — 이 클래스가 spell_fail을 굴리는가?
+ * 전사계 6클래스 집합 predicate(A6 §3).
  *
- * 전사계 6클래스만 true다. 정규 캐스터(MAGE·CLERIC)는 chance 테이블엔 있어도 개별 주문 fn이
- * spell_fail을 호출하지 않으므로 false다. 굴림 함수(spellFail)와 호출 여부(이 predicate)는 별개다.
+ * offensive_spell은 클래스 무관하게 spell_fail을 부르므로(magic1.c:1089) 공격 주문 코어(castOffensiveAt)는 이
+ * predicate를 쓰지 않는다. 주문 fn별 호출 조건이 필요한 후속 경로(#86 아이템 delivery 등)를 위해 남겨 둔다.
  */
 export function rollsSpellFail(cls: number): boolean {
   return WARRIOR_CLASSES.has(cls)

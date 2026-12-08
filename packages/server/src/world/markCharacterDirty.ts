@@ -12,7 +12,7 @@ import type { Character } from 'shared'
  * ## 강제 범위(과대 주장 금지)
  * 타입 강제는 이 헬퍼를 소비하는 세 라이브 경로(move 핸들러·세션 lifecycle 어댑터·`TrainDeps`)에
  * 한정된다. 하위 원시 seam `SaveEngine.markDirty(collection, id, snapshot: unknown)`은 여전히 열려
- * 있고 `progression/regen.ts`가 그것을 직접 소비한다(라이브 호출부 0건이라 본 토픽 Non-goal). 즉
+ * 있다(현재 원시 seam을 직접 소비하는 characters writer는 없다). 즉
  * 계약은 "이 헬퍼를 경유하는 코드"에서 타입으로 강제되고, 원시 seam을 직접 쓰는 신규 코드는 여전히
  * `markDirty('characters', id, {gold})` 같은 부분 스냅샷을 넣을 수 있다. characters 쓰기를 추가할
  * 때는 이 헬퍼를 경유하라.
@@ -27,6 +27,9 @@ import type { Character } from 'shared'
  *  - 객체 필드 `buffs`(주문번호 → `{until}`)·`statusEffects`(poison/disease → `{until, interval}`,
  *    blind → `{until}`): 컨테이너 + **각 엔트리 객체**를 복사한다. 엔트리는 만료 타이머라 in-place로
  *    갱신될 수 있어 컨테이너만 복사하면 별칭이 남는다.
+ *  - 객체 필드 `dailyUses`(→ `fullHeal: {cur, lastReset}`): 컨테이너 + `fullHeal` 엔트리 객체를 복사한다.
+ *    판정 경로는 카운터를 in-place로 바꾸지 않고 새 객체로 교체하지만, 스냅샷 계약은 쓰기 방식과
+ *    무관하게 지킨다(엔트리가 number 두 개뿐이라 1단 spread로 충분하다).
  *  - `deletedAt`(Date)은 **참조를 그대로 둔다** — soft-delete 시각이라 라이브 경로가 in-place로
  *    변이하지 않고(삭제 시 새 Date를 대입한다) 매 flush마다 Date를 재생성할 이유가 없다.
  *
@@ -48,7 +51,8 @@ import type { Character } from 'shared'
  *
  * ## 전체 문서라서 함께 실리는 필드(호출처 주의)
  * 부분 스냅샷과 달리 `schemaVersion`도 매 flush마다 `$set`된다. 라이브 캐릭터는 load 시 backfill 체인으로
- * `schemaVersion=5`로 올라가 있으므로, 첫 flush가 구버전 저장 문서를 v5로 영구히 올린다(migration-on-save).
+ * 현재 버전(`CURRENT_CHARACTER_SCHEMA_VERSION`)까지 올라가 있으므로, 첫 flush가 구버전 저장 문서를 현재
+ * 버전으로 영구히 올린다(migration-on-save). backfill이 시딩한 필드(예 v7의 `dailyUses`)도 함께 실린다.
  *
  * ## optional 키 형태 보존
  * 스냅샷은 `updateById` patch로 `$set`에 실리므로, 원본에 없는 키를 `undefined`로 만들면 문서 형태가
@@ -70,6 +74,7 @@ export type MarkCharacterDirty = (id: string, character: Character) => void
 type Buffs = NonNullable<Character['buffs']>
 type StatusEffects = NonNullable<Character['statusEffects']>
 type StatusEffectName = keyof StatusEffects
+type DailyUses = Character['dailyUses']
 
 /** 라이브 스냅샷 형태 — `status`를 제외한 전체 Character 문서(파일 상단 "`status`는 싣지 않는다" 참조). */
 export type CharacterSnapshot = Omit<Character, 'status'>
@@ -81,6 +86,11 @@ function copyBuffs(buffs: Buffs): Buffs {
     if (entry !== undefined) entries.push([spellNo, { ...entry }])
   }
   return Object.fromEntries(entries)
+}
+
+/** dailyUses 컨테이너 + fullHeal 엔트리 객체를 복사한다. */
+function copyDailyUses(dailyUses: DailyUses): DailyUses {
+  return { ...dailyUses, fullHeal: { ...dailyUses.fullHeal } }
 }
 
 /** statusEffects 효과 하나를 원본에서 복사본으로 옮긴다(값이 없으면 키를 만들지 않는다). */
@@ -133,6 +143,7 @@ function snapshotCharacter(character: Character): CharacterSnapshot {
   snapshot.stats = [...character.stats]
   snapshot.spells = [...character.spells]
   snapshot.realm = [...character.realm]
+  snapshot.dailyUses = copyDailyUses(character.dailyUses)
   if (character.buffs !== undefined) snapshot.buffs = copyBuffs(character.buffs)
   if (character.statusEffects !== undefined) {
     snapshot.statusEffects = copyStatusEffects(character.statusEffects)

@@ -27,6 +27,7 @@ function makePlayer(overrides: Partial<PlayerCombatState> = {}): PlayerCombatSta
     class: 4,
     effectiveStrength: 10,
     effectiveIntelligence: 10,
+    piety: 0,
     armor: 0,
     thaco: 10,
     dexterity: 12,
@@ -36,6 +37,7 @@ function makePlayer(overrides: Partial<PlayerCombatState> = {}): PlayerCombatSta
     alignment: 1,
     weapon: { ndice: 1, sdice: 6, pdice: 0, adjustment: 0, proficiency: 0 },
     nextAttackAt: 0,
+    nextCastAt: 0,
     ...overrides,
   }
 }
@@ -181,7 +183,11 @@ describe('initiateAttack — 게이트 통과(개시 성공)', () => {
 
   it('PvP defender 통과: resolveAttack 1회 + cooldownIncrement 3 + 적대 등록 생략', () => {
     const attacker = toCombatant(makePlayer({ flags: F_SET('', PCHAOS), level: 1 }))
-    const defenderState = makePlayer({ characterId: 'char-2', hpCurrent: 50, flags: F_SET('', PCHAOS) })
+    const defenderState = makePlayer({
+      characterId: 'char-2',
+      hpCurrent: 50,
+      flags: F_SET('', PCHAOS),
+    })
     // 양측 PCHAOS·평범한 방 → PvP 게이트 통과. seq: hit=20, mdice=5, crit=50, fumble=50, durability=2
     const { ctx, ledger } = makeCtx([20, 5, 50, 50, 2])
 
@@ -268,9 +274,18 @@ describe('initiateAttack — 오프너 킬 death 실행 (T10.1 ripple)', () => {
 
   it('PvP 오프너가 대상 플레이어를 죽이면 firePlayerDeath 정확히 1회 + died=true', () => {
     const attacker = toCombatant(makePlayer({ flags: F_SET('', PCHAOS), level: 1 }))
-    const defenderState = makePlayer({ characterId: 'char-2', hpCurrent: 1, flags: F_SET('', PCHAOS) })
+    const defenderState = makePlayer({
+      characterId: 'char-2',
+      hpCurrent: 1,
+      flags: F_SET('', PCHAOS),
+    })
     // 양측 PCHAOS·평범한 방 → PvP 게이트 통과. seq: hit=20, mdice=5(1-5=-4 사망), crit=50, fumble=50, dura=2
-    const { ctx, creatureDeaths, playerDeaths } = makeCtx([20, 5, 50, 50, 2], makeRoom(), false, 4000)
+    const { ctx, creatureDeaths, playerDeaths } = makeCtx(
+      [20, 5, 50, 50, 2],
+      makeRoom(),
+      false,
+      4000,
+    )
 
     const result = initiateAttack(attacker, toCombatant(defenderState), ctx)
 
@@ -310,7 +325,12 @@ describe('initiateAttack — 무적 게이트 분해 (T10.3)', () => {
 
   it('MENONL 몬스터 + 비마법무기(class<CARETAKER): 공격 실패하나 aggro 등록', () => {
     // class=4(<CARETAKER=10), weapon adjustment=0(비마법) → MENONL 관통 불가.
-    const attacker = toCombatant(makePlayer({ class: 4, weapon: { ndice: 1, sdice: 6, pdice: 0, adjustment: 0, proficiency: 0 } }))
+    const attacker = toCombatant(
+      makePlayer({
+        class: 4,
+        weapon: { ndice: 1, sdice: 6, pdice: 0, adjustment: 0, proficiency: 0 },
+      }),
+    )
     const defender = makeCreature({ flags: F_SET('', MENONL) })
     const { ctx } = makeCtx([])
 

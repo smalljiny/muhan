@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { neededExp, resolveHpMax, resolveMpMax, type Character } from 'shared'
-import { applyPlayerDeath } from './death.js'
+import { applyPlayerDeath, assertReviveRoom, DEFAULT_REVIVE_ROOM } from './death.js'
+import { INDEFINITE_UNTIL } from '../combat/statusEffects.js'
+import { loadWorldGraph } from '../world/worldGraph.js'
 
 /**
  * PvE 사망 페널티 seam(applyPlayerDeath) 단위 테스트.
@@ -31,6 +33,7 @@ function makeChar(overrides: Partial<Character> = {}): Character {
     accountId: 'acc-1',
     status: 'active',
     alignment: 1,
+    dailyUses: { fullHeal: { cur: 10, lastReset: 0 } },
     ...overrides,
   }
 }
@@ -114,9 +117,47 @@ describe('applyPlayerDeath — 부활·회복', () => {
   })
 })
 
+describe('applyPlayerDeath — 독·질병 해제, 실명 유지(D4)', () => {
+  it('poison·disease를 해제하고 blind는 같은 값으로 유지한다(creature.c:468-469)', () => {
+    const char = makeChar({
+      statusEffects: {
+        poison: { until: INDEFINITE_UNTIL, interval: 0 },
+        disease: { until: 900, interval: 3 },
+        blind: { until: 1200 },
+      },
+    })
+    const result = applyPlayerDeath(char)
+    expect(result.statusEffects).toEqual({ blind: { until: 1200 } })
+  })
+
+  it('statusEffects가 없는 입력이면 결과에 statusEffects 키를 새로 만들지 않는다', () => {
+    const result = applyPlayerDeath(makeChar())
+    expect('statusEffects' in result).toBe(false)
+  })
+
+  it('상태이상 해제가 입력 문서·입력 statusEffects 객체를 변형하지 않는다', () => {
+    const statusEffects = {
+      poison: { until: 500, interval: 0 },
+      disease: { until: 500, interval: 0 },
+      blind: { until: 500 },
+    }
+    const char = makeChar({ statusEffects })
+    const snapshot = structuredClone(char)
+    applyPlayerDeath(char)
+    expect(char).toEqual(snapshot)
+    expect(char.statusEffects).toBe(statusEffects)
+  })
+})
+
 describe('applyPlayerDeath — 순수성(입력 무변이)', () => {
   it('criterion 7: 입력 char를 변형하지 않고 distinct 참조를 반환한다', () => {
-    const char = makeChar({ level: 10, experience: 100_000, currentRoom: 500, hpCurrent: 5, mpCurrent: 3 })
+    const char = makeChar({
+      level: 10,
+      experience: 100_000,
+      currentRoom: 500,
+      hpCurrent: 5,
+      mpCurrent: 3,
+    })
     const snapshot = { ...char }
     const result = applyPlayerDeath(char)
     expect(result).not.toBe(char) // distinct 참조
@@ -127,5 +168,33 @@ describe('applyPlayerDeath — 순수성(입력 무변이)', () => {
     expect(result.race).toBe(char.race)
     expect(result.stats).toEqual(char.stats)
     expect(result.gold).toBe(char.gold)
+  })
+})
+
+describe('assertReviveRoom — 부팅 시 부활 방 존재 확인(D9)', () => {
+  it('기본 부활 방 번호는 1008이다', () => {
+    expect(DEFAULT_REVIVE_ROOM).toBe(1008)
+  })
+
+  it('그래프에 1008번 방이 있으면 throw하지 않는다', () => {
+    const rooms = new Set<number>([1, 1008])
+    expect(() => assertReviveRoom(rooms)).not.toThrow()
+  })
+
+  it('그래프에 1008번 방이 없으면 방 번호를 담은 메시지로 throw한다', () => {
+    const rooms = new Set<number>([1, 1007])
+    expect(() => assertReviveRoom(rooms)).toThrow(/1008/)
+  })
+
+  it('reviveRoom 인자를 주입하면 그 번호로 검사한다', () => {
+    const rooms = new Set<number>([1008, 42])
+    expect(() => assertReviveRoom(rooms, 42)).not.toThrow()
+    expect(() => assertReviveRoom(rooms, 77)).toThrow(/77/)
+  })
+
+  it('기본 월드 번들 그래프는 1008번 방을 포함하고 검증을 통과한다', () => {
+    const graph = loadWorldGraph()
+    expect(graph.has(1008)).toBe(true)
+    expect(() => assertReviveRoom(graph)).not.toThrow()
   })
 })

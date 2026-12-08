@@ -6,14 +6,17 @@ import {
   type PresenceLeaveContext,
 } from '../world/presence.js'
 import type { MoveActor, TryMoveDeps } from '../world/tryMove.js'
+import { safeLogError } from './isolate.js'
+import type { SendToRoom } from './roomBroadcast.js'
 
 /**
  * presence 방송기 — 이동자의 이름·플래그와 방송 문맥으로 `world:presence` 이벤트를 만들어
- * 방의 이동자 이외 점유자에게 `sendToCharacter`로 보낸다.
+ * 방 송신기(`sendToRoom`)에 이동자를 제외 대상으로 넘겨 보낸다.
  *
- * - 수신자는 호출 시점의 `room.occupants`에서 이동자를 뺀 전원이다. 퇴장은 이동자가 아직 출발 방
- *   점유자, 도착은 이미 도착 방 점유자인 상태로 호출된다. 이미 방을 떠난 점유자는 받지 않는다(OQ2).
- * - 바인딩·소켓 유무 판단은 `sendToCharacter`가 맡는다. 방송기는 점유자를 걸러 내지 않는다.
+ * - 수신자는 송신기가 정한다 — 호출 시점의 `room.occupants` 스냅샷에서 이동자를 뺀 전원이다. 퇴장은
+ *   이동자가 아직 출발 방 점유자, 도착은 이미 도착 방 점유자인 상태로 호출된다. 이미 방을 떠난 점유자는
+ *   받지 않는다(OQ2).
+ * - 바인딩·소켓 유무 판단은 송신기 뒤의 캐릭터 전송 함수가 맡는다. 방송기는 점유자를 걸러 내지 않는다.
  * - 이름이 해석되지 않는(undefined·빈 문자열) 이동자는 이벤트를 만들지 않는다 — `projectRoomView`가
  *   그런 점유자를 목록에서 빼는 기준과 같다.
  * - `announce`는 이동자 플래그만으로 판정한다(`isPresenceAnnounced`). 받는 사람별 가시성은 #129 몫이라
@@ -21,8 +24,9 @@ import type { MoveActor, TryMoveDeps } from '../world/tryMove.js'
  *
  * 예외 계약: 방송기는 **절대 예외를 밖으로 던지지 않는다**. 호출자(`tryMove`, 진입 코어의
  * `place/release`)는 방송 뒤에 점유 상태 갱신을 이어 가므로, 방송 예외가 새면 갱신이 중간에 끊긴다.
- * 이름·플래그 조회 실패는 이번 방송 전체를 건너뛰고, 수신자별 전송 실패는 그 수신자만 건너뛴 뒤
- * 나머지 수신자에게 계속 보낸다. 어느 쪽이든 `logger.error`로 흔적을 남긴다(무로그 삼킴 금지).
+ * 이름·플래그 조회 실패는 이번 방송 전체를 건너뛰고 `logger.error`로 흔적을 남긴다(무로그 삼킴 금지).
+ * 수신자별 전송 실패의 격리·로깅은 송신기 계약(`ws/roomBroadcast.ts`)이 맡는다 — 그 수신자만 건너뛰고
+ * 나머지 수신자에게 계속 보낸다.
  */
 
 /** 방송기 logger seam — 진입 코어의 `EntryLogger` 관례를 그대로 쓴다(라이브 월드 묶음 logger와 호환). */
@@ -33,9 +37,9 @@ export interface PresenceBroadcasterDeps {
   readonly resolveCharacterName: (characterId: string) => string | undefined
   /** 이동자 플래그(hex string) 조회 — PHIDDN·PDMINV 억제 판정 입력. */
   readonly resolveActorFlags: (characterId: string) => string
-  /** 한 캐릭터에게 이벤트 전송. 바인딩·소켓이 없으면 조용히 건너뛰는 것은 구현의 몫. */
-  readonly sendToCharacter: (characterId: string, event: ServerEvent) => void
-  /** 조회·전송 예외를 삼킬 때 흔적을 남긴다. */
+  /** 방 점유자(제외 대상 뺌)에게 이벤트 전송. 수신자별 격리·로깅은 송신기의 몫이며 던지지 않는다. */
+  readonly sendToRoom: SendToRoom
+  /** 조회 예외와 최후 방어선 예외를 삼킬 때 흔적을 남긴다. */
   readonly logger: PresenceBroadcasterLogger
 }
 
@@ -88,16 +92,8 @@ function toWireChange(
 }
 
 export function createPresenceBroadcaster(deps: PresenceBroadcasterDeps): PresenceBroadcaster {
-  const { logger } = deps
-
   // 로깅 자체의 실패도 호출자(점유 상태 갱신 경로)로 새지 않게 삼킨다.
-  const logError = (fields: Record<string, unknown>, msg: string): void => {
-    try {
-      logger.error(fields, msg)
-    } catch {
-      // 의도적으로 무시 — 방송기는 어떤 경우에도 던지지 않는다.
-    }
-  }
+  const logError = safeLogError(deps.logger)
 
   // 이름·플래그 조회 → 이벤트 생성. 조회 실패·이름 미해석이면 undefined(방송 생략).
   const prepare = (
@@ -124,28 +120,6 @@ export function createPresenceBroadcaster(deps: PresenceBroadcasterDeps): Presen
     }
   }
 
-  // 수신자는 호출 시점 점유자 스냅샷이다(전송 중 재진입으로 Set이 바뀌어도 대상이 흔들리지 않는다).
-  // room.occupants는 읽기만 한다. 수신자별 실패는 그 수신자만 건너뛴다.
-  const deliver = (room: RoomNode, actor: MoveActor, event: PresenceEvent): void => {
-    for (const characterId of [...room.occupants]) {
-      if (characterId === actor.characterId) continue
-      try {
-        deps.sendToCharacter(characterId, event)
-      } catch (err) {
-        logError(
-          {
-            err,
-            characterId,
-            actorId: actor.characterId,
-            roomId: room.roomId,
-            change: event.change.change,
-          },
-          'presence 전송 실패 — 이 수신자만 건너뛴다',
-        )
-      }
-    }
-  }
-
   const broadcast = (
     room: RoomNode,
     actor: MoveActor,
@@ -153,9 +127,10 @@ export function createPresenceBroadcaster(deps: PresenceBroadcasterDeps): Presen
   ): void => {
     try {
       const event = prepare(room, actor, ctx)
-      if (event !== undefined) deliver(room, actor, event)
+      // 이동자를 제외 대상으로 넘겨 송신기에 위임한다. 점유자 스냅샷·수신자별 격리는 송신기 계약이다.
+      if (event !== undefined) deps.sendToRoom(room, event, new Set([actor.characterId]))
     } catch (err) {
-      // 최후 방어선 — 위 단계별 catch 밖에서 난 예외(예: 점유자 순회)도 호출자로 새지 않게 한다.
+      // 최후 방어선 — 준비 단계 catch·송신기 밖에서 난 예외도 호출자로 새지 않게 한다.
       logError({ err, actorId: actor.characterId, roomId: room.roomId }, 'presence 방송 실패')
     }
   }

@@ -1,36 +1,27 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import {
-  serverEventSchema,
-  type Character,
-  type ClientCommand,
-  type CreatureInstance,
-  type ObjectInstance,
-  type ServerEvent,
-} from 'shared'
+import { serverEventSchema, type Character } from 'shared'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
-import { makeCreature, makeRoom, flagsHex } from '../../world/roomFixtures.testutil.js'
-import { makeObjectInstance, makeTemplateIndex } from '../../items/objectFixtures.testutil.js'
-import { MUNKIL } from '../../world/hexFlags.js'
-import { createLiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
-import { createRoomPlayerResolver, resolveRoomCreature } from '../../world/roomTargetResolvers.js'
-import { buildSpawnTemplateIndex, createInstanceIdAllocator } from '../../world/spawn.js'
-import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
-import { createCombatRegistry } from '../../combat/combatRegistry.js'
-import { createCreatureLedgers } from '../../combat/creatureLedgers.js'
-import {
-  assemblePlayerCombatState,
-  type CombatStateCarry,
-} from '../../combat/assemblePlayerCombatState.js'
+import { flagsHex } from '../../world/roomFixtures.testutil.js'
+import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
+import { MHIDDN, MINVIS, MUNKIL } from '../../world/hexFlags.js'
 import { grantBlind } from '../../combat/statusEffects.js'
-import type { CombatRng } from '../../combat/dice.js'
-import { maxRollRng, minRollRng } from '../../combat/dice.testutil.js'
-import { assembleDeathSeams } from '../assembleDeathSeams.js'
-import { normalizeHandlerEvents } from '../router.js'
-import type { ActorContext } from '../actorContext.js'
+import { minRollRng } from '../../combat/dice.testutil.js'
+import { characterStatsEvent } from '../characterStatsEvent.js'
+import { createTickAwardCollector, type TickAwardCollector } from '../tickAwardCollector.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { checkPvpGate } from '../../combat/pvp.js'
 import { initiateAttack } from '../../combat/initiateAttack.js'
-import { createAttackHandler, type AttackHandlerDeps } from './attack.js'
+import {
+  NOW,
+  attackByIdCommand,
+  attackCommand,
+  makeFragileCreature,
+  makeToughCreature,
+  run,
+  setup,
+  staticNames,
+  statsCalls,
+} from './attack.testutil.js'
 
 /**
  * combat:attack 핸들러 스펙 — 대상 지목 2단(몬스터 우선)·쿨다운 게이트·전투상태 재조립·공격 판정·
@@ -58,138 +49,6 @@ vi.mock('../../combat/initiateAttack.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../combat/initiateAttack.js')>()
   return { ...actual, initiateAttack: vi.fn(actual.initiateAttack) }
 })
-
-// ── 픽스처 ───────────────────────────────────────────────────────────────────
-
-/** 현재 틱(고정). 쿨다운 비교·flags 만료 판정 기준이 이 값이다. */
-const NOW = 100
-
-const actor: ActorContext = { accountId: 'acc-1', characterId: 'char-1' }
-
-/** 공격 명령 팩토리 — 와이어 계약 필드만 싣는다. */
-function attackCommand(
-  target: string,
-  extra: { ordinal?: number; id?: string } = {},
-): ClientCommand {
-  return { type: 'combat:attack', target, ...extra }
-}
-
-/**
- * 죽일 수 있는 몬스터 — hpmax·hpcur 1, exp 100이라 한 대 맞으면 죽고 보상이 정확히 100이다
- * (expdiv = trunc(exp * dmg / hpmax) = 100).
- */
-function makeFragileCreature(overrides: Partial<CreatureInstance> = {}): CreatureInstance {
-  return makeCreature('1:c0', '고블린', { hpmax: 1, hpcur: 1, experience: 100, ...overrides })
-}
-
-/** 잘 버티는 몬스터 — 한 대로는 죽지 않는다(비-킬 경로 기본). */
-function makeToughCreature(overrides: Partial<CreatureInstance> = {}): CreatureInstance {
-  return makeCreature('1:c0', '고블린', { hpmax: 500, hpcur: 500, experience: 100, ...overrides })
-}
-
-interface SetupOptions {
-  readonly character?: Character
-  readonly inventory?: readonly ObjectInstance[]
-  readonly others?: readonly Character[]
-  readonly creatures?: readonly CreatureInstance[]
-  readonly carry?: CombatStateCarry
-  readonly rng?: CombatRng
-  readonly roomless?: boolean
-  readonly now?: number
-}
-
-/**
- * 핸들러 하네스 — 라이브 레지스트리·전투 레지스트리·원장·사망 seam을 실 구현으로 조립하고
- * 관측 지점(마킹·시각·방 해석·라이브 조회)만 spy로 감싼다.
- */
-function setup(options: SetupOptions = {}) {
-  const now = options.now ?? NOW
-  const nowFn = vi.fn(() => now)
-  const character = options.character ?? makeCharacter({ _id: 'char-1' })
-  const inventory = options.inventory ?? []
-
-  const liveRegistry = createLiveCharacterRegistry()
-  liveRegistry.register({ character, inventory })
-  for (const other of options.others ?? [])
-    liveRegistry.register({ character: other, inventory: [] })
-
-  const occupants = new Set<string>([
-    character._id,
-    ...(options.others ?? []).map((other) => other._id),
-  ])
-  const room = makeRoom({ roomId: 1, occupants, creatures: [...(options.creatures ?? [])] })
-
-  const combatRegistry = createCombatRegistry()
-  const ledgers = createCreatureLedgers()
-  const markCharacterDirty = vi.fn<MarkCharacterDirty>()
-  const logger = { error: vi.fn() }
-  const seams = assembleDeathSeams({
-    liveRegistry,
-    ledgers,
-    markCharacterDirty,
-    creatureDeathDeps: {
-      templates: buildSpawnTemplateIndex([]),
-      alloc: createInstanceIdAllocator(),
-    },
-    logger,
-  })
-  const resolveCharacterName = (characterId: string): string | undefined =>
-    liveRegistry.get(characterId)?.character.name
-
-  const deps: AttackHandlerDeps = {
-    liveRegistry,
-    combatRegistry,
-    objectTemplates: makeTemplateIndex([]),
-    resolveRoom: vi.fn(() => (options.roomless === true ? undefined : room)),
-    resolveRoomCreature,
-    resolveRoomPlayer: createRoomPlayerResolver(resolveCharacterName),
-    resolveCharacterName,
-    now: nowFn,
-    rng: options.rng ?? maxRollRng,
-    ledgers,
-    fireCreatureDeath: seams.fireCreatureDeath,
-    firePlayerDeath: seams.firePlayerDeath,
-    markCharacterDirty,
-  }
-
-  if (options.carry !== undefined) {
-    combatRegistry.register(
-      assemblePlayerCombatState(
-        { character, inventory },
-        deps.objectTemplates,
-        composeCharacterFlags(character, now),
-        options.carry,
-      ),
-    )
-  }
-
-  // 시드 조립에서 쓴 호출은 계수에서 제외한다(명령당 1회 단언의 기준선).
-  vi.mocked(composeCharacterFlags).mockClear()
-  const liveGet = vi.spyOn(liveRegistry, 'get')
-
-  return {
-    handler: createAttackHandler(deps),
-    deps,
-    liveRegistry,
-    combatRegistry,
-    ledgers,
-    room,
-    markCharacterDirty,
-    logger,
-    liveGet,
-    now,
-    nowFn,
-  }
-}
-
-/** 핸들러 반환을 라우터와 같은 규칙으로 배열 정규화한다. */
-function run(
-  handler: ReturnType<typeof createAttackHandler>,
-  command: ClientCommand,
-  who: ActorContext = actor,
-): readonly ServerEvent[] {
-  return normalizeHandlerEvents(handler(command, who))
-}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -235,7 +94,7 @@ describe('createAttackHandler — 쿨다운 게이트', () => {
   it('now < nextAttackAt이면 rule_rejected로 거부하고 initiateAttack을 부르지 않는다', () => {
     const { handler } = setup({
       creatures: [makeToughCreature()],
-      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5 },
+      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5, nextCastAt: 0 },
     })
 
     const events = run(handler, attackCommand('고블린'))
@@ -248,7 +107,7 @@ describe('createAttackHandler — 쿨다운 게이트', () => {
   it('now === nextAttackAt이면 공격이 통과한다 (경계)', () => {
     const { handler } = setup({
       creatures: [makeToughCreature()],
-      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW },
+      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW, nextCastAt: 0 },
     })
 
     const events = run(handler, attackCommand('고블린'))
@@ -339,6 +198,121 @@ describe('createAttackHandler — 대상 해석', () => {
   })
 })
 
+// ── id 지목 ──────────────────────────────────────────────────────────────────
+
+/**
+ * `instanceId` 지목은 대상 해석 단계만 바꾼다(D3) — 앞의 쿨다운 게이트와 뒤의 판정은 이름 경로와 같다.
+ * id는 몬스터만 찾고 플레이어 해석으로 넘어가지 않는다.
+ */
+describe('createAttackHandler — id 지목', () => {
+  /** 숨은 고블린이 먼저, 보이는 고블린이 뒤에 있는 방 — 이름 지목과 id 지목이 갈리는 배치. */
+  const hiddenThenVisible = () => [
+    makeToughCreature({ instanceId: '1:c0', flags: flagsHex(MHIDDN) }),
+    makeToughCreature({ instanceId: '1:c1' }),
+  ]
+
+  it('보이는 개체의 instanceId로 공격하면 그 개체를 친다 (숨은 동명 개체가 앞에 있어도)', () => {
+    const { handler } = setup({ creatures: hiddenThenVisible() })
+
+    const events = run(handler, attackByIdCommand('1:c1'))
+
+    expect(events[0]).toMatchObject({ type: 'combat:attacked', targetInstanceId: '1:c1' })
+  })
+
+  it('대조: 같은 방에서 이름 지목은 숨은 개체를 친다 (오라클 find_crt에 은신 게이트 없음)', () => {
+    const { handler } = setup({ creatures: hiddenThenVisible() })
+
+    const events = run(handler, attackCommand('고블린'))
+
+    expect(events[0]).toMatchObject({ type: 'combat:attacked', targetInstanceId: '1:c0' })
+  })
+
+  it('미해석 id는 미해석 거부 메시지를 내고 initiateAttack을 부르지 않는다', () => {
+    const { handler } = setup({ creatures: [makeToughCreature()] })
+
+    const events = run(handler, attackByIdCommand('1:c9', { id: 'a1' }))
+
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({
+      type: 'error',
+      code: 'rule_rejected',
+      message: '그런 것이 여기에 없습니다',
+      correlationId: 'a1',
+    })
+    expect(vi.mocked(initiateAttack)).not.toHaveBeenCalled()
+  })
+
+  it('방 점유자 characterId를 instanceId로 보내도 사람 거부가 아니라 미해석 거부다 (플레이어 해석 없음)', () => {
+    const { handler } = setup({ others: [makeCharacter({ _id: 'char-2', name: '타이' })] })
+
+    const events = run(handler, attackByIdCommand('char-2'))
+
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({
+      type: 'error',
+      code: 'rule_rejected',
+      message: '그런 것이 여기에 없습니다',
+    })
+  })
+
+  it('쿨다운 게이트가 id 해석보다 먼저다 (쿨다운 중 미해석 id → 쿨다운 문구)', () => {
+    const { handler } = setup({
+      creatures: [makeToughCreature()],
+      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5, nextCastAt: 0 },
+    })
+
+    const events = run(handler, attackByIdCommand('1:c9'))
+
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({
+      type: 'error',
+      code: 'rule_rejected',
+      message: '아직 공격할 준비가 되지 않았습니다',
+    })
+  })
+
+  it('MINVIS 몬스터 id는 관찰자 PDINVI 없이 미해석 거부다', () => {
+    const { handler } = setup({
+      creatures: [makeToughCreature({ instanceId: '1:c0', flags: flagsHex(MINVIS) })],
+    })
+
+    const events = run(handler, attackByIdCommand('1:c0'))
+
+    expect(events[0]).toMatchObject({
+      type: 'error',
+      code: 'rule_rejected',
+      message: '그런 것이 여기에 없습니다',
+    })
+    expect(vi.mocked(initiateAttack)).not.toHaveBeenCalled()
+  })
+
+  it('id 지목도 무적 게이트를 그대로 탄다 (뒤 판정은 이름 경로와 같다)', () => {
+    const { handler } = setup({
+      creatures: [makeToughCreature({ instanceId: '1:c0', flags: flagsHex(MUNKIL) })],
+    })
+
+    const events = run(handler, attackByIdCommand('1:c0'))
+
+    expect(events[0]).toMatchObject({ type: 'error', code: 'rule_rejected' })
+    expect(vi.mocked(initiateAttack)).toHaveBeenCalledTimes(1)
+  })
+
+  it('지목 필드가 모두 없는 명령은 bad_payload로 끊는다 (스키마가 막는 방어선)', () => {
+    const { handler } = setup({ creatures: [makeToughCreature()] })
+
+    const events = run(handler, { type: 'combat:attack', id: 'a2' })
+
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({
+      type: 'error',
+      code: 'bad_payload',
+      message: '명령 payload 형식이 올바르지 않다',
+      correlationId: 'a2',
+    })
+    expect(vi.mocked(initiateAttack)).not.toHaveBeenCalled()
+  })
+})
+
 // ── 게이트 실패 ──────────────────────────────────────────────────────────────
 
 describe('createAttackHandler — 무적 게이트', () => {
@@ -359,7 +333,7 @@ describe('createAttackHandler — 무적 게이트', () => {
   it('게이트에 막혀도 쿨다운을 소모한다 (오라클 command5.c:138 순서)', () => {
     const { handler, combatRegistry } = setup({
       creatures: [makeToughCreature({ flags: flagsHex(MUNKIL) })],
-      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW },
+      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW, nextCastAt: 0 },
     })
 
     run(handler, attackCommand('고블린'))
@@ -369,7 +343,11 @@ describe('createAttackHandler — 무적 게이트', () => {
 
   // 거부 경로는 캐릭터 상태를 건드리지 않는다 — 쿨다운만 소모하고 hp·경험치·영속 마킹은 불변이다.
   it.each([
-    ['쿨다운 미도래', { carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5 } }, '고블린'],
+    [
+      '쿨다운 미도래',
+      { carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5, nextCastAt: 0 } },
+      '고블린',
+    ],
     ['대상 미해소', {}, '없는것'],
     ['무적 게이트', { creatureFlags: flagsHex(MUNKIL) }, '고블린'],
   ])(
@@ -480,7 +458,7 @@ describe('createAttackHandler — hp·mp 되쓰기', () => {
       character: makeCharacter({ _id: 'char-1', hpCurrent: 42, mpCurrent: 15 }),
       creatures: [makeToughCreature()],
       // 몬스터 반격으로 이미 깎인 전투상태(캐릭터 문서와 다른 값).
-      carry: { hpCurrent: 20, mpCurrent: 5, nextAttackAt: NOW },
+      carry: { hpCurrent: 20, mpCurrent: 5, nextAttackAt: NOW, nextCastAt: 0 },
     })
 
     const events = run(handler, attackCommand('고블린'))
@@ -509,7 +487,11 @@ describe('createAttackHandler — hp·mp 되쓰기', () => {
   })
 
   it('되쓰기 직전에 라이브 엔트리를 다시 읽는다 (명령당 get 2회 이상)', () => {
-    const { handler, liveGet } = setup({ creatures: [makeToughCreature()] })
+    // 독립 이름 리졸버 — 이름 조회가 get 계수에 섞이면 재조회를 지워도 2회가 채워진다.
+    const { handler, liveGet } = setup({
+      creatures: [makeToughCreature()],
+      resolveCharacterName: staticNames,
+    })
 
     run(handler, attackCommand('고블린'))
 
@@ -525,7 +507,7 @@ describe('createAttackHandler — 킬 경로', () => {
     const { handler, liveRegistry } = setup({
       character: makeCharacter({ _id: 'char-1', experience: 30, hpCurrent: 42, mpCurrent: 15 }),
       creatures: [makeFragileCreature()],
-      carry: { hpCurrent: 20, mpCurrent: 5, nextAttackAt: NOW },
+      carry: { hpCurrent: 20, mpCurrent: 5, nextAttackAt: NOW, nextCastAt: 0 },
     })
 
     run(handler, attackCommand('고블린'))
@@ -606,7 +588,11 @@ describe('createAttackHandler — 연결 계약', () => {
   // 되쓰기 직전 재조회가 빈손이면 조립 오류다 — 사망 seam이 엔트리를 지우는 경로가 이 토픽에 없다.
   // 이 갈래를 비워 두면 실제로 그런 연결이 생겼을 때 undefined 역참조로 터진다.
   it('되쓰기 직전 재조회가 빈손이면 error{internal}로 격리한다', () => {
-    const { handler, liveRegistry } = setup({ creatures: [makeToughCreature()] })
+    // 독립 이름 리졸버 — 관찰자 통지의 공격자 이름 조회가 두 번째 get을 먹지 않게 한다.
+    const { handler, liveRegistry } = setup({
+      creatures: [makeToughCreature()],
+      resolveCharacterName: staticNames,
+    })
     // 첫 조회(핸들러 진입)는 통과시키고 두 번째(되쓰기 직전)만 빈손으로 만든다.
     const real = liveRegistry.get.bind(liveRegistry)
     let calls = 0
@@ -629,5 +615,135 @@ describe('createAttackHandler — 연결 계약', () => {
     run(handler, attackCommand('고블린'))
 
     expect(logger.error).not.toHaveBeenCalled()
+  })
+})
+
+// ── 오프너 처치 기여자 통지 (G5·OQ3) ─────────────────────────────────────────
+
+describe('createAttackHandler — 오프너 처치 기여자 통지', () => {
+  /**
+   * 공격자(char-1) 외 기여자 B — 몬스터 enemies에 있고 원장에 데미지가 있어(분배 기여자 게이트) 처치 시
+   * 경험치를 나눠 받는다.
+   */
+  const contributor = (): Character =>
+    makeCharacter({ _id: 'char-2', name: '조력자', accountId: 'acc-2', experience: 7 })
+
+  it('공격자를 뺀 기여자에게 최신 라이브 문서로 character:stats를 1건씩 보낸다', () => {
+    const { handler, ledgers, liveRegistry, sendToCharacter } = setup({
+      creatures: [makeFragileCreature({ enemies: ['char-2'] })],
+      others: [contributor()],
+    })
+    ledgers.for('1:c0').set('char-2', 1)
+
+    run(handler, attackCommand('고블린'))
+
+    const latest = liveRegistry.get('char-2')?.character
+    expect(latest?.experience).toBeGreaterThan(7)
+    // character:stats 호출 목록 완전 일치 — 공격자(char-1)에게 sendToCharacter로 중복 stats가 가지 않는다
+    // (공격자는 반환 이벤트로만 받는다). 같은 방 char-2가 받는 관찰자 이벤트는 아래 관찰자 전송 describe가 본다.
+    expect(statsCalls(sendToCharacter)).toEqual([
+      ['char-2', characterStatsEvent(latest as Character)],
+    ])
+  })
+
+  it('처치하지 못하면 기여자 통지를 보내지 않는다', () => {
+    const { handler, ledgers, sendToCharacter } = setup({
+      creatures: [makeToughCreature({ enemies: ['char-2'] })],
+      others: [contributor()],
+    })
+    ledgers.for('1:c0').set('char-2', 1)
+
+    const events = run(handler, attackCommand('고블린'))
+
+    expect(events[0]).toMatchObject({ type: 'combat:attacked', died: false })
+    // 기여자 통지(character:stats)가 없다 — 같은 방 char-2는 관찰자 통지만 받는다.
+    expect(statsCalls(sendToCharacter)).toEqual([])
+  })
+
+  it('라이브 레지스트리에 없는 수령자 id는 건너뛴다', () => {
+    // 사망 seam은 미등록 기여자를 관찰자에 넘기지 않으므로, 수집 결과에 직접 끼워 넣어 갈래를 연다.
+    const real = createTickAwardCollector()
+    const openerAwards: TickAwardCollector = {
+      ...real,
+      current: () => new Set([...real.current(), 'ghost']),
+    }
+    const { handler, sendToCharacter } = setup({
+      creatures: [makeFragileCreature()],
+      openerAwards,
+    })
+
+    run(handler, attackCommand('고블린'))
+
+    expect(sendToCharacter).not.toHaveBeenCalled()
+  })
+
+  // 기여자 통지는 공격자 되쓰기 앞에 있다 — 공격자 재조회가 빈손(internal)이어도 처치는 확정이므로 보낸다.
+  it('공격자 재조회가 빈손이어도 기여자에게는 보낸다', () => {
+    // 2b 관찰자 world:room 위임이 끝난 뒤에만 공격자 조회를 빈손으로 만든다 — 호출 횟수로 겨누면 사망 seam의
+    // 보상 적립 조회까지 깨진다(공격자도 원장 기여자다).
+    let armed = false
+    const { handler, ledgers, liveRegistry, liveGet, sendToCharacter } = setup({
+      creatures: [makeFragileCreature({ enemies: ['char-2'] })],
+      others: [contributor()],
+      resolveCharacterName: staticNames,
+      sendToRoom: (real) => (room, event, exclude) => {
+        real(room, event, exclude)
+        if (event.type === 'world:room') armed = true
+      },
+    })
+    ledgers.for('1:c0').set('char-2', 1)
+    const expBefore = liveRegistry.get('char-1')?.character.experience ?? 0
+    liveGet.mockRestore() // setup의 관측 spy를 걷어 실 get을 잡는다(spy를 bind하면 재귀한다).
+    const real = liveRegistry.get.bind(liveRegistry)
+    vi.spyOn(liveRegistry, 'get').mockImplementation((id) =>
+      id === 'char-1' && armed ? undefined : real(id),
+    )
+
+    const events = run(handler, attackCommand('고블린'))
+
+    expect(events[0]).toMatchObject({ type: 'error', code: 'internal' })
+    expect(statsCalls(sendToCharacter)).toEqual([
+      ['char-2', characterStatsEvent(real('char-2')?.character as Character)],
+    ])
+    // 보상 적립 조회는 통과했다 — 사망 seam이 공격자 적립 문서를 등록했다.
+    expect(real('char-1')?.character.experience ?? 0).toBeGreaterThan(expBefore)
+  })
+
+  it('initiateAttack(사망 seam 포함)이 throw하면 end를 부르고 예외를 전파한다', () => {
+    const openerAwards = createTickAwardCollector()
+    const end = vi.spyOn(openerAwards, 'end')
+    const { handler, sendToCharacter } = setup({
+      creatures: [makeFragileCreature()],
+      openerAwards,
+    })
+    vi.mocked(initiateAttack).mockImplementationOnce(() => {
+      throw new Error('사망 seam 실패')
+    })
+
+    expect(() => run(handler, attackCommand('고블린'))).toThrow('사망 seam 실패')
+    expect(end).toHaveBeenCalledTimes(1)
+    expect(sendToCharacter).not.toHaveBeenCalled()
+  })
+
+  // begin은 핸들러 게이트(쿨다운·대상 해석) 뒤, `initiateAttack` 직전에 부른다. 그래서 여기서 말하는
+  // "게이트"는 initiateAttack 내부 게이트(MUNKIL)다 — 범위를 연 뒤 거부되어도 finally가 닫아야 한다.
+  it('initiateAttack 게이트 실패에도 begin 뒤 end가 호출된다', () => {
+    const openerAwards = createTickAwardCollector()
+    const begin = vi.spyOn(openerAwards, 'begin')
+    const end = vi.spyOn(openerAwards, 'end')
+    const { handler, sendToCharacter } = setup({
+      creatures: [makeToughCreature({ flags: flagsHex(MUNKIL) })],
+      openerAwards,
+    })
+
+    const events = run(handler, attackCommand('고블린'))
+
+    expect(events[0]).toMatchObject({ type: 'error', code: 'rule_rejected' })
+    expect(begin).toHaveBeenCalledTimes(1)
+    expect(end).toHaveBeenCalledTimes(1)
+    expect(begin.mock.invocationCallOrder[0]).toBeLessThan(
+      end.mock.invocationCallOrder[0] ?? Number.NEGATIVE_INFINITY,
+    )
+    expect(sendToCharacter).not.toHaveBeenCalled()
   })
 })
