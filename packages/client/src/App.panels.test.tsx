@@ -69,7 +69,7 @@ describe('App 이벤트 로그의 스탯 줄 생략', () => {
     emit(socket, roomEvent(makeRoom()))
     emit(socket, statsEvent(makeStats({ hpCurrent: 20, hpMax: 30 })))
 
-    // 유효한 v17 프레임이 수신 검증을 통과해 반영됐음을 먼저 확인한다 — 거부된 프레임으로 행 부재가
+    // 유효한 v18 프레임이 수신 검증을 통과해 반영됐음을 먼저 확인한다 — 거부된 프레임으로 행 부재가
     // 통과하는 경우를 막는다.
     const panel = screen.getByRole('region', { name: '스탯' })
     expect(within(panel).getByText('20/30')).toBeInTheDocument()

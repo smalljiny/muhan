@@ -414,6 +414,7 @@ describe('createGetHandler — 일반 아이템 줍기 성공', () => {
       {
         type: 'inventory:added',
         item: { id: NEW_OBJECT_ID, name: '장검', equipped: false, slot: null },
+        index: 0,
       },
       { type: 'world:room', ...projectRoomView(room, resolveCharacterName) },
     ])
@@ -422,6 +423,24 @@ describe('createGetHandler — 일반 아이템 줍기 성공', () => {
     for (const event of events) {
       expect(serverEventSchema.safeParse(event).success).toBe(true)
     }
+  })
+
+  it('inventory:added.index는 삽입 뒤 라이브 인벤에서 새 문서의 위치다(중간 삽입)', () => {
+    const room = makeRoom({ items: [makeSword()] })
+    // NEW_OBJECT_ID보다 작은 id 하나·큰 id 하나 사이로 들어간다.
+    const inventory = [
+      makeObjectInstance({ _id: '000000000000000000000001' }),
+      makeObjectInstance({ _id: 'seed-book' }),
+    ]
+    const { deps, registry } = makeDeps({ character: makeChar(), inventory, room })
+
+    const events = run(deps, { type: 'item:get', target: '장검' })
+
+    expect(events.map((e) => e.type)).toEqual(['item:got', 'inventory:added', 'world:room'])
+    const added = events[1]
+    if (added?.type !== 'inventory:added') throw new Error('inventory:added가 아니다')
+    expect(added.index).toBe(1)
+    expect(registry.get(ACTOR_ID)?.inventory[added.index]?._id).toBe(NEW_OBJECT_ID)
   })
 
   it('관찰자에게 item:observed → world:room을 본인을 제외해 보낸다', () => {

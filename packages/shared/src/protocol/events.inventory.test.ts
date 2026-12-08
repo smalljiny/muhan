@@ -61,10 +61,14 @@ describe('serverEventSchema (소지품 이벤트)', () => {
   })
 
   describe('inventory:added', () => {
-    const validAdded = { type: 'inventory:added', item }
+    const validAdded = { type: 'inventory:added', item, index: 0 }
 
-    it('item을 그대로 싣고 통과한다 (slot null 허용)', () => {
+    it('item·index를 그대로 싣고 통과한다 (slot null 허용)', () => {
       expect(serverEventSchema.parse(validAdded)).toEqual(validAdded)
+    })
+
+    it('양의 정수 index를 허용한다', () => {
+      expect(serverEventSchema.safeParse({ ...validAdded, index: 3 }).success).toBe(true)
     })
 
     it('정수 slot을 허용한다', () => {
@@ -78,6 +82,10 @@ describe('serverEventSchema (소지품 이벤트)', () => {
       ['item 누락', { item: undefined }],
       ['item 미지 필드', { item: { ...item, extra: true } }],
       ['미지 필드', { correlationId: 'g1' }],
+      ['index 누락', { index: undefined }],
+      ['index 음수', { index: -1 }],
+      ['index 소수', { index: 1.5 }],
+      ['index 문자열', { index: '0' }],
     ])('%s를 거부한다', (_label, patch) => {
       expect(serverEventSchema.safeParse({ ...validAdded, ...patch }).success).toBe(false)
     })

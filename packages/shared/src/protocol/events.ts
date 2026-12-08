@@ -449,9 +449,12 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   }),
   // 소지품 추가 델타 — 본인 인벤에 아이템 하나가 들어왔을 때 발생시킨다(줍기, 후속 B의 꺼내기 등).
   // 제거 델타(inventory:removed)는 B에서 추가한다(spec D11). correlationId는 싣지 않는다(상태 이벤트).
+  // index는 삽입한 뒤 라이브 인벤 배열에서 그 아이템의 위치다 — inventory:snapshot.items[]와 같은 좌표계라
+  // 클라가 같은 위치에 끼워 넣으면 서버 배열과 같은 순서가 된다.
   z.strictObject({
     type: z.literal('inventory:added'),
     item: inventoryItemViewSchema,
+    index: z.int().min(0),
   }),
   // 주문 시전 본인 결과 — progress:cast가 시전 판정까지 간 경우 **본인에게만** 1회 발생시킨다(핸들러 반환).
   // outcome으로 결과 형태를 가른다(오라클 magic1.c 문구에 대응 — 표시는 클라 describeEvent 담당).

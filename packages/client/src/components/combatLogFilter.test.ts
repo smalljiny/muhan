@@ -140,6 +140,7 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
   'inventory:added': {
     type: 'inventory:added',
     item: { id: 'o1', name: '단검', equipped: false, slot: null },
+    index: 0,
   },
   'character:stats': statsEvent(makeStats()),
 }
