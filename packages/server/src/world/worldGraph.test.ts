@@ -166,7 +166,9 @@ describe('loadWorldGraph — 실제 번들', () => {
 
   it('방 레벨 제한(lolevel·hilevel)을 싣는다 — 기준 데이터 lolevel>0 37곳·hilevel>0 2곳(#199 G1)', () => {
     const rooms = [...loadWorldGraph().values()]
-    const unfilled = rooms.filter((r) => typeof r.lolevel !== 'number' || typeof r.hilevel !== 'number')
+    const unfilled = rooms.filter(
+      (r) => typeof r.lolevel !== 'number' || typeof r.hilevel !== 'number',
+    )
     expect(unfilled.map((r) => r.roomId)).toEqual([])
     expect(rooms.filter((r) => (r.lolevel ?? 0) > 0)).toHaveLength(37)
     const hi = rooms.filter((r) => (r.hilevel ?? 0) > 0)

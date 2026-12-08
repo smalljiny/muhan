@@ -2,7 +2,8 @@ import type { ClientCommand, ServerEvent } from 'shared'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
 import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
-import { tryMove, type MoveActor, type TryMoveDeps } from '../../world/tryMove.js'
+import { tryMove, type TryMoveActor, type TryMoveDeps } from '../../world/tryMove.js'
+import { composeCharacterFlags } from '../../character/flags.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import { projectRoomView } from '../../world/roomView.js'
 import { makeErrorEvent } from '../serverEvent.js'
@@ -17,12 +18,15 @@ import { makeErrorEvent } from '../serverEvent.js'
  * 통일하는 타입 좁힌 헬퍼다(부분 스냅샷은 타입 에러 — markCharacterDirty.ts 참조).
  * `resolveCharacterName`은 도착 방 점유자 characterId를 표시 이름으로 바꾸는 seam으로, 진입 경로
  * (`LiveWorldBinding.resolveCharacterName`)와 **같은 인스턴스**를 공유한다(liveWorldWiring 불변식 #3).
+ * `now`는 현재 절대 틱 시계로, 이동 게이트(경비 PINVIS)가 읽는 P-flag를
+ * `composeCharacterFlags(character, now)`로 합성하는 기준 시각이다(번들 시계와 같은 인스턴스).
  */
 export interface MoveHandlerDeps {
   readonly liveRegistry: Pick<LiveCharacterRegistry, 'get'>
   readonly tryMoveDeps: TryMoveDeps
   readonly markCharacterDirty: MarkCharacterDirty
   readonly resolveCharacterName: (characterId: string) => string | undefined
+  readonly now: () => number
 }
 
 /**
@@ -61,9 +65,14 @@ export function createMoveHandler(deps: MoveHandlerDeps): CommandHandler {
     }
 
     // (3) currentRoom은 오직 registry 엔트리에서 얻는다(D2 — actor에는 방 필드가 없다).
-    const moveActor: MoveActor = {
+    //     이동 게이트(전투·경비·레벨)가 읽는 level·class·flags도 라이브 문서에서 싣는다.
+    //     flags는 deps.now() 시각으로 1회 합성한다(경비 게이트의 PINVIS).
+    const moveActor: TryMoveActor = {
       characterId: actor.characterId,
       currentRoomId: live.character.currentRoom,
+      level: live.character.level,
+      class: live.character.class,
+      flags: composeCharacterFlags(live.character, deps.now()),
     }
 
     // (4) 통합 이동 — mode는 directional 고정(D-B). tryMove가 점유자 재배치·방송·훅을 담당한다.

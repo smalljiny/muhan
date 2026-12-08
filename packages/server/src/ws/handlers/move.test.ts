@@ -1,11 +1,18 @@
 import { describe, it, expect, vi } from 'vitest'
-import type { Character, RoomNode } from 'shared'
+import { SPELL_NO, type Character, type RoomNode } from 'shared'
 import { XLOCKD, XSECRT } from '../../world/door.js'
-import { OHIDDN, MINVIS } from '../../world/hexFlags.js'
+import { OHIDDN, MINVIS, MPGUAR } from '../../world/hexFlags.js'
+import { XPGUAR } from '../../world/moveGates.js'
 import { defaultFleeRng, type TryMoveDeps } from '../../world/tryMove.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { createMarkCharacterDirty } from '../../world/markCharacterDirty.js'
-import { exitFlags, flagsHex, makeExitTo, makeItem, makeCreature } from '../../world/roomFixtures.testutil.js'
+import {
+  exitFlags,
+  flagsHex,
+  makeExitTo,
+  makeItem,
+  makeCreature,
+} from '../../world/roomFixtures.testutil.js'
 import type { ActorContext } from '../actorContext.js'
 import { createMoveHandler, type MoveHandlerDeps } from './move.js'
 import { dispatch, createCommandRegistry } from '../router.js'
@@ -110,6 +117,7 @@ function makeHandler(rooms: RoomNode[], overrides: Partial<MoveHandlerDeps> = {}
     tryMoveDeps: deps,
     markCharacterDirty: vi.fn(),
     resolveCharacterName: noNames,
+    now: () => 0,
     ...overrides,
   })
   return { handler, deps }
@@ -163,13 +171,18 @@ describe('createMoveHandler', () => {
     })
 
     it('도착 방의 숨김 아이템·숨김 몬스터·비밀 출구를 걸러 낸다', () => {
-      const dest = makeRoom(200, [makeExitTo('서', 100), makeExitTo('숨은문', 300, exitFlags(XSECRT))], [], {
-        items: [makeItem('obj-1', '녹슨 검'), makeItem('obj-2', '숨은 열쇠', flagsHex(OHIDDN))],
-        creatures: [
-          makeCreature('crt-1', '박쥐', { level: 2 }),
-          makeCreature('crt-2', '투명 유령', { level: 2, flags: flagsHex(MINVIS) }),
-        ],
-      })
+      const dest = makeRoom(
+        200,
+        [makeExitTo('서', 100), makeExitTo('숨은문', 300, exitFlags(XSECRT))],
+        [],
+        {
+          items: [makeItem('obj-1', '녹슨 검'), makeItem('obj-2', '숨은 열쇠', flagsHex(OHIDDN))],
+          creatures: [
+            makeCreature('crt-1', '박쥐', { level: 2 }),
+            makeCreature('crt-2', '투명 유령', { level: 2, flags: flagsHex(MINVIS) }),
+          ],
+        },
+      )
       const source = makeRoom(100, [makeExitTo('동', 200)], ['me'])
       const { handler } = makeHandler([source, dest])
 
@@ -186,8 +199,13 @@ describe('createMoveHandler', () => {
       // 도착 방에 먼저 다른 사람(char-2)이 있고, 이동한 본인('me')도 tryMove가 추가한다.
       const dest = makeRoom(200, [makeExitTo('서', 100)], ['char-2'])
       const source = makeRoom(100, [makeExitTo('동', 200)], ['me'])
-      const names = new Map<string, string>([['me', '무한전사'], ['char-2', '테스토스']])
-      const { handler } = makeHandler([source, dest], { resolveCharacterName: (id) => names.get(id) })
+      const names = new Map<string, string>([
+        ['me', '무한전사'],
+        ['char-2', '테스토스'],
+      ])
+      const { handler } = makeHandler([source, dest], {
+        resolveCharacterName: (id) => names.get(id),
+      })
 
       const event = handler({ type: 'world:move', direction: '동' }, actor)
 
@@ -229,7 +247,11 @@ describe('createMoveHandler', () => {
 
       const event = handler({ type: 'world:move', direction: '동' }, actor)
 
-      expect(event).toMatchObject({ type: 'error', code: 'rule_rejected', message: '문이 잠겨 있습니다' })
+      expect(event).toMatchObject({
+        type: 'error',
+        code: 'rule_rejected',
+        message: '문이 잠겨 있습니다',
+      })
       expect(source.occupants.has('me')).toBe(true)
       expect(dest.occupants.size).toBe(0)
       expect(live.character.currentRoom).toBe(100)
@@ -243,6 +265,97 @@ describe('createMoveHandler', () => {
       const event = handler({ type: 'world:move', direction: '동', id: 'm1' }, actor)
 
       expect(event).toMatchObject({ type: 'error', code: 'rule_rejected', correlationId: 'm1' })
+    })
+  })
+
+  describe('이동 게이트 — 전투·레벨·경비 (G2)', () => {
+    it('출발 방에서 싸우는 중이면 rule_rejected이고 재배치·방송·훅·영속화가 없다', () => {
+      const dest = makeRoom(200, [makeExitTo('서', 100)], ['other'])
+      const source = makeRoom(100, [makeExitTo('동', 200)], ['me'], {
+        creatures: [makeCreature('crt-1', '오크', { enemies: ['me'] })],
+      })
+      const live = makeLive(100)
+      const markDirty = vi.fn()
+      const { handler, deps } = makeHandler([source, dest], {
+        liveRegistry: { get: vi.fn(() => live) },
+        markCharacterDirty: markDirty,
+      })
+
+      const event = handler({ type: 'world:move', direction: '동', id: 'm9' }, actor)
+
+      expect(event).toEqual({
+        type: 'error',
+        code: 'rule_rejected',
+        message: '싸우는 중에는 이동할 수 없습니다',
+        correlationId: 'm9',
+      })
+      expect([...source.occupants]).toEqual(['me'])
+      expect([...dest.occupants]).toEqual(['other'])
+      expect(deps.broadcastLeave).not.toHaveBeenCalled()
+      expect(deps.broadcastJoin).not.toHaveBeenCalled()
+      expect(deps.onRoomLeft).not.toHaveBeenCalled()
+      expect(deps.onRoomEntered).not.toHaveBeenCalled()
+      expect(markDirty).not.toHaveBeenCalled()
+      expect(live.character.currentRoom).toBe(100)
+    })
+
+    it('lolevel 방으로 level 미달 이동은 거부하고 now를 1회 호출한다', () => {
+      // makeCharacter의 level은 7이다.
+      const dest = makeRoom(200, [makeExitTo('서', 100)], [], { lolevel: 8 })
+      const source = makeRoom(100, [makeExitTo('동', 200)], ['me'])
+      const now = vi.fn(() => 500)
+      const markDirty = vi.fn()
+      const { handler, deps } = makeHandler([source, dest], { now, markCharacterDirty: markDirty })
+
+      const event = handler({ type: 'world:move', direction: '동' }, actor)
+
+      expect(event).toMatchObject({
+        type: 'error',
+        code: 'rule_rejected',
+        message: '레벨 8 이상이어야 그 곳으로 갈 수 있습니다',
+      })
+      expect(now).toHaveBeenCalledTimes(1)
+      expect(source.occupants.has('me')).toBe(true)
+      expect(deps.broadcastLeave).not.toHaveBeenCalled()
+      expect(markDirty).not.toHaveBeenCalled()
+    })
+
+    it('lolevel이 level과 같으면 통과한다(live.character.level을 넘긴다)', () => {
+      const dest = makeRoom(200, [makeExitTo('서', 100)], [], { lolevel: 7 })
+      const source = makeRoom(100, [makeExitTo('동', 200)], ['me'])
+      const { handler } = makeHandler([source, dest])
+
+      expect(handler({ type: 'world:move', direction: '동' }, actor)).toEqual(
+        ROOM_200_ARRIVAL_EVENT,
+      )
+    })
+
+    it('flags를 deps.now 시각으로 합성한다 — 투명 버프가 now에 활성이면 경비를 지나고, 만료면 막힌다', () => {
+      const run = (nowTick: number) => {
+        const dest = makeRoom(200, [makeExitTo('서', 100)])
+        const source = makeRoom(100, [makeExitTo('동', 200, exitFlags(XPGUAR))], ['me'], {
+          creatures: [makeCreature('crt-1', '문지기', { flags: flagsHex(MPGUAR) })],
+        })
+        const live: LiveCharacter = {
+          character: {
+            ...makeCharacter(100),
+            buffs: { [String(SPELL_NO.SINVIS)]: { until: 100 } },
+          },
+          inventory: [],
+        }
+        const { handler } = makeHandler([source, dest], {
+          liveRegistry: { get: vi.fn(() => live) },
+          now: () => nowTick,
+        })
+        return handler({ type: 'world:move', direction: '동' }, actor)
+      }
+
+      expect(run(100)).toEqual(ROOM_200_ARRIVAL_EVENT)
+      expect(run(101)).toMatchObject({
+        type: 'error',
+        code: 'rule_rejected',
+        message: '문지기이(가) 당신의 길을 막습니다',
+      })
     })
   })
 
@@ -304,7 +417,9 @@ describe('createMoveHandler', () => {
       // resolveRoom 호출 인자로 확인한다 — 방 위치가 오직 registry에서 왔음을 증명한다.
       const dest = makeRoom(888, [makeExitTo('북', 777)])
       const source = makeRoom(777, [makeExitTo('동', 888)], ['me'])
-      const { handler, deps } = makeHandler([source, dest], { liveRegistry: { get: vi.fn(() => makeLive(777)) } })
+      const { handler, deps } = makeHandler([source, dest], {
+        liveRegistry: { get: vi.fn(() => makeLive(777)) },
+      })
 
       handler({ type: 'world:move', direction: '동' }, actor)
 
@@ -326,7 +441,12 @@ describe('createCommandRegistry — world:move 조건부 등록', () => {
 
   it('moveDeps 없이 만들면 world:move는 미등록 → unknown_type', () => {
     const registry = createCommandRegistry(testChannelPort)
-    const result = dispatch(registry, { type: 'world:move', direction: '동' }, actor, testPermission)
+    const result = dispatch(
+      registry,
+      { type: 'world:move', direction: '동' },
+      actor,
+      testPermission,
+    )
     expect(result.outcome).toBe('rejected')
     expect(result.events[0]).toMatchObject({ type: 'error', code: 'unknown_type' })
   })
@@ -341,10 +461,16 @@ describe('createCommandRegistry — world:move 조건부 등록', () => {
         tryMoveDeps: deps,
         markCharacterDirty: vi.fn(),
         resolveCharacterName: noNames,
+        now: () => 0,
       },
     })
 
-    const result = dispatch(registry, { type: 'world:move', direction: '동' }, actor, testPermission)
+    const result = dispatch(
+      registry,
+      { type: 'world:move', direction: '동' },
+      actor,
+      testPermission,
+    )
 
     expect(result.outcome).toBe('handled')
     expect(result.events[0]).toEqual(ROOM_200_ARRIVAL_EVENT)

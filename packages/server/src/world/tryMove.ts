@@ -1,6 +1,6 @@
 import type { ExitEdge, RoomNode } from 'shared'
 import { hasFlag, XNOSEE } from './door.js'
-import { evaluateMoveGates } from './moveGates.js'
+import { evaluateMoveGates, type MoveGateActor } from './moveGates.js'
 // type-only import라 presence.ts와의 순환은 컴파일 시 지워진다.
 import type { PresenceJoinContext, PresenceLeaveContext } from './presence.js'
 
@@ -39,6 +39,13 @@ export type MoveActor = {
   readonly characterId: string
   readonly currentRoomId: number
 }
+
+/**
+ * tryMove의 이동자 — 방송·훅 seam이 받는 `MoveActor`에 게이트가 읽는 level·class·flags를 더한다.
+ * `MoveActor` 자체는 넓히지 않는다(presence 방송·사망 재배치·부활 통지는 게이트를 타지 않는다).
+ * 상위 타입이라 방송·훅 seam에 그대로 넘어간다. flags는 호출부가 `composeCharacterFlags`로 합성한다.
+ */
+export type TryMoveActor = MoveActor & Pick<MoveGateActor, 'level' | 'class' | 'flags'>
 
 /**
  * 이동 mode — 출구 **선택 방식**만 결정한다(게이트 검사 본체는 공유). spec §3.4:
@@ -177,7 +184,7 @@ const NO_EXIT: TryMoveResult = { ok: false, reason: '길이 막혀 있습니다'
  */
 export function tryMove(
   deps: TryMoveDeps,
-  actor: MoveActor,
+  actor: TryMoveActor,
   selector: string,
   mode: MoveMode,
 ): TryMoveResult {
@@ -193,12 +200,19 @@ export function tryMove(
   //     undefined를 그대로 게이트 검사에 넘긴다.
   const targetRoom = deps.resolveRoom(exit.targetRoomId)
 
-  // (4) 공유 게이트 검사(Story 6) — dangling·XLOCKD·XCLOSD·시간·정원 등 순서 보존.
+  // (4) 공유 게이트 검사(Story 6) — dangling·전투·XLOCKD·XCLOSD·시간·경비·레벨·정원 등 순서 보존.
   //     flee 도착 후 정원(17) 재검사도 이 1회 실행이 표현한다(별도 2차 실행 불필요).
+  //     전투·경비는 출발 방 몬스터를, 레벨·경비는 이동자 level·class·flags를 읽는다.
   const gate = evaluateMoveGates({
     exit,
+    sourceRoom,
     targetRoom,
-    actor: { characterId: actor.characterId },
+    actor: {
+      characterId: actor.characterId,
+      level: actor.level,
+      class: actor.class,
+      flags: actor.flags,
+    },
     currentHour: deps.currentHour(),
   })
   if (!gate.ok) return { ok: false, reason: gate.reason }

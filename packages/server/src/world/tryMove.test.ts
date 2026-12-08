@@ -10,10 +10,17 @@ import {
   chooseFleeExit,
   defaultFleeRng,
   type MoveActor,
+  type TryMoveActor,
   type TryMoveDeps,
 } from './tryMove.js'
+import { flagsHex, makeCreature } from './roomFixtures.testutil.js'
+import { MPGUAR } from './hexFlags.js'
+import { XPGUAR } from './moveGates.js'
 
 // ── 테스트 픽스처 팩토리 ──────────────────────────────────────────────────────
+
+// 게이트가 읽는 이동자 능력치의 중립 값 — level 10·FIGHTER(4)·플래그 없음. 레벨·경비 게이트에 걸리지 않는다.
+const GATE_STATS = { level: 10, class: 4, flags: flagsHex() } as const
 
 // 출구 엣지(4바이트=32비트 flags). name·targetRoomId·세팅 비트만 지정.
 function makeExit(name: string, targetRoomId: number, bits: number[] = []): ExitEdge {
@@ -99,7 +106,7 @@ describe('chooseFleeExit', () => {
 describe('tryMove 출구 해석', () => {
   it('source room을 actor.currentRoomId로 해석하지 못하면 거부한다', () => {
     const { deps } = makeDeps([])
-    const actor: MoveActor = { characterId: 'me', currentRoomId: 999 }
+    const actor: TryMoveActor = { characterId: 'me', currentRoomId: 999, ...GATE_STATS }
     const result = tryMove(deps, actor, '동', 'directional')
     expect(result.ok).toBe(false)
   })
@@ -110,7 +117,7 @@ describe('tryMove 출구 해석', () => {
       const target = makeRoom(200, [])
       const source = makeRoom(100, [makeExit('동', 200)], ['me'])
       const { deps } = makeDeps([source, target])
-      const actor: MoveActor = { characterId: 'me', currentRoomId: 100 }
+      const actor: TryMoveActor = { characterId: 'me', currentRoomId: 100, ...GATE_STATS }
       const result = tryMove(deps, actor, '동', mode)
       expect(result.ok).toBe(true)
       if (result.ok) expect(result.arrivedRoom.roomId).toBe(200)
@@ -120,7 +127,7 @@ describe('tryMove 출구 해석', () => {
   it('일치하는 출구가 없으면 "길이 막혀 있습니다"로 거부한다', () => {
     const source = makeRoom(100, [makeExit('동', 200)], ['me'])
     const { deps } = makeDeps([source, makeRoom(200, [])])
-    const actor: MoveActor = { characterId: 'me', currentRoomId: 100 }
+    const actor: TryMoveActor = { characterId: 'me', currentRoomId: 100, ...GATE_STATS }
     const result = tryMove(deps, actor, '서', 'named')
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.reason).toBe('길이 막혀 있습니다')
@@ -130,7 +137,7 @@ describe('tryMove 출구 해석', () => {
     const target = makeRoom(200, [])
     const source = makeRoom(100, [makeExit('비밀문', 200, [XNOSEE])], ['me'])
     const { deps } = makeDeps([source, target])
-    const actor: MoveActor = { characterId: 'me', currentRoomId: 100 }
+    const actor: TryMoveActor = { characterId: 'me', currentRoomId: 100, ...GATE_STATS }
     const result = tryMove(deps, actor, '비밀문', 'named')
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.reason).toBe('길이 막혀 있습니다')
@@ -140,7 +147,7 @@ describe('tryMove 출구 해석', () => {
     const target = makeRoom(200, [])
     const source = makeRoom(100, [makeExit('동', 200)], ['me'])
     const { deps } = makeDeps([source, target])
-    const actor: MoveActor = { characterId: 'me', currentRoomId: 100 }
+    const actor: TryMoveActor = { characterId: 'me', currentRoomId: 100, ...GATE_STATS }
     const result = tryMove(deps, actor, '', 'flee')
     expect(result.ok).toBe(true)
     if (result.ok) expect(result.arrivedRoom.roomId).toBe(200)
@@ -150,7 +157,7 @@ describe('tryMove 출구 해석', () => {
     // 유일 출구가 XNOSEE라 가시 후보가 비어 flee가 거부된다.
     const source = makeRoom(100, [makeExit('비밀문', 200, [XNOSEE])], ['me'])
     const { deps } = makeDeps([source, makeRoom(200, [])])
-    const actor: MoveActor = { characterId: 'me', currentRoomId: 100 }
+    const actor: TryMoveActor = { characterId: 'me', currentRoomId: 100, ...GATE_STATS }
     const result = tryMove(deps, actor, '', 'flee')
     expect(result.ok).toBe(false)
   })
@@ -159,7 +166,7 @@ describe('tryMove 출구 해석', () => {
     const target = makeRoom(555, [])
     const source = makeRoom(100, [makeExit('동', 555)], ['me'])
     const { deps } = makeDeps([source, target])
-    const actor: MoveActor = { characterId: 'me', currentRoomId: 100 }
+    const actor: TryMoveActor = { characterId: 'me', currentRoomId: 100, ...GATE_STATS }
     const result = tryMove(deps, actor, '동', 'directional')
     expect(result.ok).toBe(true)
     if (result.ok) expect(result.arrivedRoom.roomId).toBe(555)
@@ -173,7 +180,7 @@ describe('tryMove 통과 시 재배치·방송', () => {
     const target = makeRoom(200, [])
     const source = makeRoom(100, [makeExit('동', 200)], ['me', 'other'])
     const { deps } = makeDeps([source, target])
-    const actor: MoveActor = { characterId: 'me', currentRoomId: 100 }
+    const actor: TryMoveActor = { characterId: 'me', currentRoomId: 100, ...GATE_STATS }
     tryMove(deps, actor, '동', 'directional')
     expect(source.occupants.has('me')).toBe(false)
     expect(source.occupants.has('other')).toBe(true)
@@ -184,7 +191,7 @@ describe('tryMove 통과 시 재배치·방송', () => {
     const target = makeRoom(200, [])
     const source = makeRoom(100, [makeExit('동', 200)], ['me'])
     const { deps, log } = makeDeps([source, target])
-    const actor: MoveActor = { characterId: 'me', currentRoomId: 100 }
+    const actor: TryMoveActor = { characterId: 'me', currentRoomId: 100, ...GATE_STATS }
     tryMove(deps, actor, '동', 'directional')
     expect(log).toEqual([
       { event: 'leave', room: 100, hasActor: true }, // leave 시점: 아직 출발 방에 있다
@@ -199,7 +206,7 @@ describe('tryMove 통과 시 재배치·방송', () => {
     const target = makeRoom(200, [])
     const source = makeRoom(100, [exit], ['me'])
     const { deps } = makeDeps([source, target])
-    const actor: MoveActor = { characterId: 'me', currentRoomId: 100 }
+    const actor: TryMoveActor = { characterId: 'me', currentRoomId: 100, ...GATE_STATS }
     tryMove(deps, actor, '동', 'directional')
 
     expect(deps.broadcastLeave).toHaveBeenCalledTimes(1)
@@ -228,7 +235,7 @@ describe('tryMove 통과 시 재배치·방송', () => {
     const westRoom = makeRoom(300, [])
     const { deps: base } = makeDeps([source, makeRoom(200, []), westRoom])
     const deps: TryMoveDeps = { ...base, rng: (exits) => exits[exits.length - 1] }
-    const actor: MoveActor = { characterId: 'me', currentRoomId: 100 }
+    const actor: TryMoveActor = { characterId: 'me', currentRoomId: 100, ...GATE_STATS }
     const result = tryMove(deps, actor, '', 'flee')
 
     expect(result.ok).toBe(true)
@@ -250,7 +257,7 @@ describe('tryMove 통과 시 재배치·방송', () => {
     const target = makeRoom(200, [])
     const source = makeRoom(100, [makeExit('동', 200)], ['me'])
     const { deps } = makeDeps([source, target])
-    const actor: MoveActor = { characterId: 'me', currentRoomId: 100 }
+    const actor: TryMoveActor = { characterId: 'me', currentRoomId: 100, ...GATE_STATS }
     tryMove(deps, actor, '동', 'directional')
     expect(deps.onRoomEntered).toHaveBeenCalledTimes(1)
     expect(deps.onRoomEntered).toHaveBeenCalledWith(target, actor)
@@ -262,7 +269,7 @@ describe('tryMove 통과 시 재배치·방송', () => {
     const target = makeRoom(200, [])
     const source = makeRoom(100, [makeExit('동', 200, [XLOCKD])], ['me'])
     const { deps } = makeDeps([source, target])
-    const actor: MoveActor = { characterId: 'me', currentRoomId: 100 }
+    const actor: TryMoveActor = { characterId: 'me', currentRoomId: 100, ...GATE_STATS }
     tryMove(deps, actor, '동', 'directional')
     expect(deps.onRoomEntered).not.toHaveBeenCalled()
   })
@@ -271,7 +278,7 @@ describe('tryMove 통과 시 재배치·방송', () => {
     const target = makeRoom(200, [])
     const source = makeRoom(100, [makeExit('동', 200)], ['me'])
     const { deps } = makeDeps([source, target])
-    const actor: MoveActor = { characterId: 'me', currentRoomId: 100 }
+    const actor: TryMoveActor = { characterId: 'me', currentRoomId: 100, ...GATE_STATS }
     tryMove(deps, actor, '동', 'directional')
     expect(deps.onRoomLeft).toHaveBeenCalledTimes(1)
     expect(deps.onRoomLeft).toHaveBeenCalledWith(source, actor)
@@ -283,7 +290,7 @@ describe('tryMove 통과 시 재배치·방송', () => {
     const target = makeRoom(200, [])
     const source = makeRoom(100, [makeExit('동', 200, [XLOCKD])], ['me'])
     const { deps } = makeDeps([source, target])
-    const actor: MoveActor = { characterId: 'me', currentRoomId: 100 }
+    const actor: TryMoveActor = { characterId: 'me', currentRoomId: 100, ...GATE_STATS }
     tryMove(deps, actor, '동', 'directional')
     expect(deps.onRoomLeft).not.toHaveBeenCalled()
   })
@@ -296,7 +303,7 @@ describe('tryMove 게이트 거부 시 무변경', () => {
     const target = makeRoom(200, [])
     const source = makeRoom(100, [makeExit('동', 200, [XLOCKD])], ['me'])
     const { deps } = makeDeps([source, target])
-    const actor: MoveActor = { characterId: 'me', currentRoomId: 100 }
+    const actor: TryMoveActor = { characterId: 'me', currentRoomId: 100, ...GATE_STATS }
     const result = tryMove(deps, actor, '동', 'directional')
     expect(result.ok).toBe(false)
     expect(source.occupants.has('me')).toBe(true)
@@ -308,7 +315,7 @@ describe('tryMove 게이트 거부 시 무변경', () => {
   it('dangling 대상(그래프에 없음)은 이동 취소 — 무변경', () => {
     const source = makeRoom(100, [makeExit('동', 777)], ['me'])
     const { deps } = makeDeps([source])
-    const actor: MoveActor = { characterId: 'me', currentRoomId: 100 }
+    const actor: TryMoveActor = { characterId: 'me', currentRoomId: 100, ...GATE_STATS }
     const result = tryMove(deps, actor, '동', 'directional')
     expect(result.ok).toBe(false)
     expect(source.occupants.has('me')).toBe(true)
@@ -321,7 +328,7 @@ describe('tryMove 게이트 거부 시 무변경', () => {
     const target = makeRoom(200, [], ['resident'], [RONEPL])
     const source = makeRoom(100, [makeExit('동', 200)], ['me'])
     const { deps } = makeDeps([source, target])
-    const actor: MoveActor = { characterId: 'me', currentRoomId: 100 }
+    const actor: TryMoveActor = { characterId: 'me', currentRoomId: 100, ...GATE_STATS }
     const result = tryMove(deps, actor, '', 'flee')
     expect(result.ok).toBe(false)
     expect(source.occupants.has('me')).toBe(true)
@@ -333,12 +340,66 @@ describe('tryMove 게이트 거부 시 무변경', () => {
     const target = makeRoom(200, [], ['resident'], [RONEPL])
     const source = makeRoom(100, [makeExit('동', 200)], ['me'])
     const { deps } = makeDeps([source, target])
-    const actor: MoveActor = { characterId: 'me', currentRoomId: 100 }
+    const actor: TryMoveActor = { characterId: 'me', currentRoomId: 100, ...GATE_STATS }
     const result = tryMove(deps, actor, '동', 'directional')
     expect(result.ok).toBe(false)
     expect(source.occupants.has('me')).toBe(true)
     expect(target.occupants.has('me')).toBe(false)
     expect(deps.broadcastLeave).not.toHaveBeenCalled()
+  })
+})
+
+// ── tryMove — 게이트에 출발 방·이동자 능력치를 넘긴다 ──────────────────────────
+
+describe('tryMove 게이트 입력 (출발 방·level·class·flags)', () => {
+  it('출발 방에서 싸우는 중이면 전투 게이트로 거부하고 재배치·방송이 없다', () => {
+    const target = makeRoom(200, [])
+    const source = {
+      ...makeRoom(100, [makeExit('동', 200)], ['me']),
+      creatures: [makeCreature('m-1', '오크', { enemies: ['me'] })],
+    }
+    const { deps } = makeDeps([source, target])
+    const actor: TryMoveActor = { characterId: 'me', currentRoomId: 100, ...GATE_STATS }
+    const result = tryMove(deps, actor, '동', 'directional')
+    expect(result).toEqual({ ok: false, reason: '싸우는 중에는 이동할 수 없습니다' })
+    expect(source.occupants.has('me')).toBe(true)
+    expect(target.occupants.has('me')).toBe(false)
+    expect(deps.broadcastLeave).not.toHaveBeenCalled()
+  })
+
+  it('이동자 level을 레벨 게이트에 넘긴다(lolevel 미달 거부, 충족 통과)', () => {
+    const run = (level: number) => {
+      const target = { ...makeRoom(200, []), lolevel: 11 }
+      const source = makeRoom(100, [makeExit('동', 200)], ['me'])
+      const { deps } = makeDeps([source, target])
+      return tryMove(
+        deps,
+        { characterId: 'me', currentRoomId: 100, ...GATE_STATS, level },
+        '동',
+        'directional',
+      )
+    }
+    expect(run(10)).toEqual({ ok: false, reason: '레벨 11 이상이어야 그 곳으로 갈 수 있습니다' })
+    expect(run(11).ok).toBe(true)
+  })
+
+  it('이동자 class·flags를 경비 게이트에 넘긴다(SUB_DM 면제)', () => {
+    const run = (cls: number) => {
+      const target = makeRoom(200, [])
+      const source = {
+        ...makeRoom(100, [makeExit('동', 200, [XPGUAR])], ['me']),
+        creatures: [makeCreature('m-1', '문지기', { flags: flagsHex(MPGUAR) })],
+      }
+      const { deps } = makeDeps([source, target])
+      return tryMove(
+        deps,
+        { characterId: 'me', currentRoomId: 100, ...GATE_STATS, class: cls },
+        '동',
+        'directional',
+      )
+    }
+    expect(run(4)).toEqual({ ok: false, reason: '문지기이(가) 당신의 길을 막습니다' })
+    expect(run(11).ok).toBe(true)
   })
 })
 

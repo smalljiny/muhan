@@ -364,6 +364,7 @@ describe('createLiveWorldWiring (순수 팩토리)', () => {
     expect(wiring.moveDeps.tryMoveDeps.resolveRoom(3)).toBe(worldGraph.get(3))
     expect(wiring.moveDeps.tryMoveDeps.currentHour()).toBe(12)
     expect(wiring.moveDeps.tryMoveDeps.rng).toBe(defaultFleeRng)
+    expect(wiring.moveDeps.now).toBe(h.bundle.now)
   })
 
   it('markCharacterDirty는 1회 생성돼 moveDeps와 같은 인스턴스이고 묶음 markDirty로 위임한다', () => {

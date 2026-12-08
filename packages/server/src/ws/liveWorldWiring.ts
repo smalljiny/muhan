@@ -477,6 +477,7 @@ export function createLiveWorldWiring(
     tryMoveDeps,
     markCharacterDirty,
     resolveCharacterName,
+    now: bundle.now,
   }
 
   // 세션 종료 수명 어댑터 — release는 진입 코어의 것을 그대로 주입해 같은 레지스트리/방을 정리한다(#3).
