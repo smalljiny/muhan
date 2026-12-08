@@ -23,7 +23,7 @@
 | `get.ts` | `resolveGet` — 방 바닥 줍기 판정 게이트(금화·일반 아이템, 상태를 바꾸지 않는다) |
 | `carryState.ts` | `carryState(live, flags)`·`toWeightNode` — 오라클 `weight_ply`·`count_inv(-1)` 공식의 소지 무게·개수 산출 |
 | `toOwnedObject.ts` | `toOwnedObject(item, characterId, id)` — 바닥 아이템 → 소유 문서(v2) 변환(오라클 `get` 플래그 전이) |
-| `inventoryOrder.ts` | `insertById` — 라이브 인벤을 `_id` 바이트 사전순 위치에 삽입 |
+| `inventoryOrder.ts` | `insertById` — 라이브 인벤을 `_id` 바이트 사전순 위치에 삽입하고 `{ inventory, index }`(새 배열과 삽입 위치)를 돌려준다. 위치 판정의 단일 출처라 호출부가 다시 찾지 않는다 |
 | `equipStats.ts` | `projectEquipStats` — 착용 객체 → `EffectiveStatContext` 기여 필드 compute-on-read 변환. **`findWieldedPair`** — 착용 WIELD 무기 선택의 단일 출처 |
 | `wear.ts` | `wearGate`(방어구)·`readyGate`(무기 장착)·`holdGate`(쥠) 다층 게이트 순수 함수 |
 | `enchant.ts` | `randEnchant(rng)` 확률 순수 함수(rng 주입) |
@@ -172,8 +172,8 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 
 **일반 아이템 성공 경로(#222)** — 실패할 수 있는 준비를 모두 끝낸 뒤에만 상태를 바꾼다.
 1. 새 `_id`(Mongo ObjectId 16진 문자열)를 만들고 `toOwnedObject`로 소유 문서(v2)를 만든 뒤 `objectSchema`로 검증한다. 최상위 게이트를 통과해도 내용물이 저장 스키마 밖(`type > 14` 등)이면 변환이 실패한다 — 이때는 로그를 남기고 `error{internal}`로 끝내며 방·인벤·마킹·전송은 그대로다.
-2. `room.items`에서 참조로 제거 → 라이브 인벤의 `_id` 정렬 위치에 삽입(`insertById`, 새 배열) → `markObjectDirty(doc)` 1회. 이 세 단계는 던지지 않는다. 캐릭터 문서는 바뀌지 않아 `markCharacterDirty`는 부르지 않는다.
-3. 관찰자에게 `item:observed` → `world:room`(`sendToRoom`, 본인 제외), 본인에게 핸들러 반환 `[item:got, inventory:added, world:room]`.
+2. `room.items`에서 참조로 제거 → 라이브 인벤의 `_id` 정렬 위치에 삽입(`insertById`, 새 배열과 삽입 위치 `index`) → `markObjectDirty(doc)` 1회. 이 세 단계는 던지지 않는다. 캐릭터 문서는 바뀌지 않아 `markCharacterDirty`는 부르지 않는다.
+3. 관찰자에게 `item:observed` → `world:room`(`sendToRoom`, 본인 제외), 본인에게 핸들러 반환 `[item:got, inventory:added, world:room]`. `inventory:added.index`는 2단계 `insertById`가 돌려준 삽입 위치다(핸들러 안에서는 방 위치와 구분해 `insertedAt`으로 받는다).
 
 **소유 문서 변환과 인벤 순서(`toOwnedObject`·`insertById`)** — 변환은 오라클 `get` 성공 처리 순서대로 최상위 플래그를 바꾼다: (1) OTEMPP면 OPERM2·OTEMPP 해제, (2) OPERMT면 OPERM2 설정·OPERMT 해제(`get_perm_obj`의 플래그 부분), (3) OHIDDN 해제. 결과 문서는 `owner = {type:'character', id}`, `slot: null`, `equipped: false`, `objnum` 없음, `schemaVersion: 2`이고 속성은 필드를 하나씩 골라 복사한다(`instanceId` 같은 런타임 필드가 새지 않는다). `contains`는 재귀 변환하되 **내용물의 플래그는 바꾸지 않는다**(오라클은 최상위에만 적용). 라이브 인벤과 저장소 조회는 모두 `_id` UTF-8 바이트 사전순(`compareIdBytes`)이고, 줍기는 끝에 붙이지 않고 정렬 위치에 삽입한다. 그래서 `seed-book` 같은 기존 id와 새 ObjectId가 섞여도 재접속 전후로 순서·서수가 같다. 제품 계약은 "재접속 전후 순서·서수가 같다"까지이고 "획득 순서"는 보장하지 않는다. 오라클 이름 정렬 순서는 #137이다.
 
