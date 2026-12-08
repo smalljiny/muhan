@@ -530,9 +530,10 @@
 
 <div class="wrap">
   <header>
-    <p class="eyebrow">muhan · github issues → roadmap · 2026-12-05 · <strong>v0.1.0</strong> · 12-05 기준</p>
+    <p class="eyebrow">muhan · github issues → roadmap · 2026-12-09 · <strong>v0.2.0</strong> · 12-09 기준</p>
     <h1>지금 어디에 있나 — 무한 포팅 진행 궤도</h1>
     <p class="lede">1991–93년 Mordor에서 파생된 한국어 MUD "무한"을 Node.js와 웹으로 재구현하는 프로젝트입니다. 이 페이지는 에픽 E1~E13과 토픽·부채 이슈를 바탕으로 현황을 정리합니다. <strong>규칙 엔진의 순수 레이어(전투·마법·진행·스탯·아이템·경제)는 전부 닫혔고, 11-30에 에픽 E6(#36)도 닫았습니다.</strong> 지금 남은 것은 그 규칙을 살아 있는 세션에 잇는 "연결"입니다. 크리티컬 패스는 여전히 라이브 명령 연결 체인입니다. 다만 체인의 첫 이슈였던 <a href="https://github.com/smalljiny/muhan/issues/118">#118</a>이 08-10에 닫히면서 체인의 모든 이슈에 착수할 수 있게 됐습니다. 이제 병목은 선행 이슈가 아니라 각 토픽 내부의 설계 결정입니다.</p>
+    <p class="lede" style="margin-top:8px"><strong>12-09 기준 — CP2 통과 · v0.2.0 릴리스</strong> — v0.2.0 (CP2) 마일스톤의 게이트 16건이 모두 닫혀 <strong>v0.2.0</strong>을 냈습니다. 12-05 이후 남아 있던 클라이언트·CI 게이트가 차례로 닫혔습니다. <a href="https://github.com/smalljiny/muhan/issues/194">#194</a>(PR #236, 12-05)로 웹 클라이언트에서 공격·주문·수련·줍기·소지품·말 명령을 보내고 방 채팅을 봅니다(<code>PROTOCOL_VERSION</code> 16). <a href="https://github.com/smalljiny/muhan/issues/61">#61</a>(E12)은 두 PR로 닫혔습니다. PR #242(12-07)로 스탯 패널과 전투 로그 패널이 생겼고 <code>character:stats</code>에 능력치·금화가 실립니다(17). PR #244(12-08)로 착용 장비와 소지품을 보이는 인벤 패널이 생겼고, 주운 아이템이 서버와 같은 순서로 끼도록 <code>inventory:added</code>에 삽입 위치 <code>index</code>가 실립니다(<strong>18</strong>). 12-01에 인벤 패널을 v0.2.0 밖으로 뺐던 이유(인벤 이벤트 부재)가 #222로 해소돼 12-08에 다시 넣었습니다. <a href="https://github.com/smalljiny/muhan/issues/149">#149</a>(PR #243, 12-08)로 전송 왕복 e2e가 GitHub Actions job으로 돕니다. 회복·치유 후속 <a href="https://github.com/smalljiny/muhan/issues/232">#232</a>(완치 일일 제한)·<a href="https://github.com/smalljiny/muhan/issues/234">#234</a>(HP 0 대상)도 PR #238(12-07)로 닫혔습니다. knip·dependency-cruiser는 경고 모드로 들어갔고(PR #240, <a href="https://github.com/smalljiny/muhan/issues/177">#177</a>은 정리와 error 승격이 남아 열려 있음), 낡은 주석·스펙 진술 정리 <a href="https://github.com/smalljiny/muhan/issues/207">#207</a>는 일부 남았습니다(PR #241). <strong>v0.2.0의 알려진 제약</strong> — 도망·전투 중 이동 차단·길막이 없어 전투 중에도 걸어 나갈 수 있습니다(<a href="https://github.com/smalljiny/muhan/issues/198">#198</a>·<a href="https://github.com/smalljiny/muhan/issues/199">#199</a>·<a href="https://github.com/smalljiny/muhan/issues/200">#200</a>). 버프·디버프 주문은 시전할 수 없습니다(<a href="https://github.com/smalljiny/muhan/issues/229">#229</a>·<a href="https://github.com/smalljiny/muhan/issues/230">#230</a>). 주운 아이템을 착용·버릴 수 없고(<a href="https://github.com/smalljiny/muhan/issues/201">#201</a>·<a href="https://github.com/smalljiny/muhan/issues/224">#224</a>), 사망해도 장비가 떨어지지 않습니다(<a href="https://github.com/smalljiny/muhan/issues/226">#226</a>). 인증은 dev 로그인뿐입니다(<a href="https://github.com/smalljiny/muhan/issues/208">#208</a>·<a href="https://github.com/smalljiny/muhan/issues/89">#89</a>).</p>
     <p class="lede" style="margin-top:8px"><strong>12-05 기준 — CP2 서버 게이트가 모두 닫힘</strong> — 12-02 이후 v0.2.0의 서버 쪽 이슈가 모두 닫혔습니다. <a href="https://github.com/smalljiny/muhan/issues/212">#212</a>(PR #218, 12-02)로 월드 확률 seam이 부팅 때 주입돼 배회 스폰·wander-out·scavenge·금화 랜덤화가 운영 서버에서 돕니다(침공 슬롯은 계속 꺼 둠). <a href="https://github.com/smalljiny/muhan/issues/195">#195</a>(PR #219, 12-02)로 공격형 몬스터가 먼저 적대를 걸고 방 전원에게 <code>combat:aggro</code>를 보냅니다. <a href="https://github.com/smalljiny/muhan/issues/100">#100</a>·<a href="https://github.com/smalljiny/muhan/issues/108">#108</a>(PR #220, 12-03)로 몬스터 공격 주문이 <code>spell_fail</code>로 실패할 수 있고, 자기 회복은 주문별 오라클 게이트를 지납니다. <a href="https://github.com/smalljiny/muhan/issues/196">#196</a>(PR #223, 12-03)으로 처치 드롭이 방 바닥에 떨어지고 <code>item:get</code>으로 금화를 줍습니다. <a href="https://github.com/smalljiny/muhan/issues/222">#222</a>(PR #227, 12-03)로 일반 아이템 줍기·소지품 조회와 인벤 이벤트(<code>inventory:snapshot</code>·<code>inventory:added</code>)가 생겼습니다. <a href="https://github.com/smalljiny/muhan/issues/122">#122</a>·<a href="https://github.com/smalljiny/muhan/issues/221">#221</a>(PR #231, 12-04)로 공격 주문 20종을 <code>progress:cast</code>로 시전합니다. <a href="https://github.com/smalljiny/muhan/issues/228">#228</a>(PR #233, 12-04)로 회복·치유 8종을 시전하고, 개안술로 영구 실명을 풀 수 있습니다. <code>PROTOCOL_VERSION</code>은 9→<strong>15</strong>입니다. <strong>v0.2.0에 남은 것은 클라이언트와 CI 세 건</strong>입니다. 명령 UI <a href="https://github.com/smalljiny/muhan/issues/194">#194</a>, 스탯·전투 패널 <a href="https://github.com/smalljiny/muhan/issues/61">#61</a>, e2e CI <a href="https://github.com/smalljiny/muhan/issues/149">#149</a>입니다. 후속 이슈 일곱 건이 열렸습니다. #222 후속은 <a href="https://github.com/smalljiny/muhan/issues/224">#224</a>(버리기·넣기·꺼내기·모두, <code>inventory:removed</code>)·<a href="https://github.com/smalljiny/muhan/issues/225">#225</a>(몬스터 초기 소지품)·<a href="https://github.com/smalljiny/muhan/issues/226">#226</a>(플레이어 사망 장비 낙하)이고, #122 후속은 <a href="https://github.com/smalljiny/muhan/issues/229">#229</a>(버프 14종)·<a href="https://github.com/smalljiny/muhan/issues/230">#230</a>(디버프 6종), #228 후속은 <a href="https://github.com/smalljiny/muhan/issues/232">#232</a>(완치 일일 제한)·<a href="https://github.com/smalljiny/muhan/issues/234">#234</a>(HP 0 대상 회복)입니다. <strong>12-05 이슈 점검에서 확인한 위험</strong> — #229가 은둔법(SINVIS)을 연결하면 PINVIS의 첫 라이브 writer가 생겨, <a href="https://github.com/smalljiny/muhan/issues/129">#129</a>의 점유자 투명 필터 누락이 실제 노출이 됩니다. #129의 투명 필터를 #229 전에 넣거나 #229 범위에 포함합니다. 완료된 GitHub 마일스톤 <code>게임 분석</code>·<code>스택·아키텍처 결정</code>은 닫았습니다.</p>
     <p class="lede" style="margin-top:8px"><strong>12-02 기준 — 전투가 방 단위로 보이고 사망 처리가 원자적이 됨</strong> — 11-28 이후 CP2 게이트 다섯 건이 닫혔습니다. <a href="https://github.com/smalljiny/muhan/issues/189">#189</a>은 PR #193(11-30)으로 닫혔습니다. 플레이어 health-pulse가 5초 주기로 연결돼 <strong>사망 말고도 회복 경로가 생겼고</strong>, 특수공격 상태 부여가 라이브가 됐습니다. 다만 실명은 지금 사실상 영구입니다. 푸는 경로가 해독 주문과 사망뿐인데, 플레이어 시전(<a href="https://github.com/smalljiny/muhan/issues/122">#122</a>)이 아직 연결되지 않았고 실명은 사망해도 남습니다. <a href="https://github.com/smalljiny/muhan/issues/197">#197</a>(사망 seam 원자성)·<a href="https://github.com/smalljiny/muhan/issues/147">#147</a>(원장·적 목록 수명)·<a href="https://github.com/smalljiny/muhan/issues/143">#143</a>(아이템 정합 실패 로그)은 PR #211(12-01)로 함께 닫혔습니다. <a href="https://github.com/smalljiny/muhan/issues/186">#186</a>은 PR #214(12-02)로 닫혔습니다. 공용 방송기 <code>sendToRoom</code>(<code>ws/roomBroadcast.ts</code>)이 생겼고, 새 이벤트 <code>combat:observed</code>가 공격자를 뺀 같은 방 점유자에게 갑니다. 몬스터가 죽으면 공격 경로와 tick 경로 모두 그 방 전원에게 <code>world:room</code>을 보냅니다(<code>PROTOCOL_VERSION</code> 8→<strong>9</strong>, 하위 비호환). <a href="https://github.com/smalljiny/muhan/issues/154">#154</a>는 PR #215로 닫혔습니다. A2 카탈로그에 수련·직업전환 행을 넣었고, 가입·탈퇴는 명령 테이블에서 주석 처리된 비활성 엔트리로 확인했습니다. <strong>12-01 이슈 점검으로 CP2 범위를 다시 정했습니다</strong>(근거: <code>docs/research/issue-review-20261201.md</code>, PR #210). v0.2.0에는 필수만 더했습니다. 명령 UI <a href="https://github.com/smalljiny/muhan/issues/194">#194</a>, 선공 <a href="https://github.com/smalljiny/muhan/issues/195">#195</a>, 드롭·줍기·인벤 이벤트 <a href="https://github.com/smalljiny/muhan/issues/196">#196</a>, 사망 seam 원자성 <a href="https://github.com/smalljiny/muhan/issues/197">#197</a>, 원장 수명 <a href="https://github.com/smalljiny/muhan/issues/147">#147</a>입니다. 도망 <a href="https://github.com/smalljiny/muhan/issues/198">#198</a>, 이동 게이트 실강제 <a href="https://github.com/smalljiny/muhan/issues/199">#199</a>, 길막·추적 몬스터 <a href="https://github.com/smalljiny/muhan/issues/200">#200</a>, <a href="https://github.com/smalljiny/muhan/issues/108">#108</a>은 v0.2.x로 미뤘습니다. 그래서 v0.2.0에서는 <strong>전투 중에도 언제든 걸어 나갈 수 있습니다</strong>(릴리스 노트의 알려진 제약). <a href="https://github.com/smalljiny/muhan/issues/43">#43</a>은 CP2에서 빠져 상점·은행 명령 <a href="https://github.com/smalljiny/muhan/issues/203">#203</a>의 선행이 됐습니다. #135는 <a href="https://github.com/smalljiny/muhan/issues/177">#177</a>로 통합해 닫았습니다. <strong>사후 정정 두 가지</strong> — CP1의 "같은 방 사람과 대화한다"는 서버 경로만 통과한 상태였습니다. 클라이언트에는 채팅 입력도 <code>chat:said</code> 표시도 없습니다(<a href="https://github.com/smalljiny/muhan/issues/194">#194</a>가 맡습니다). 릴리스 대상은 <strong>개발자 로컬 전용</strong>입니다. 실 로그인 <a href="https://github.com/smalljiny/muhan/issues/208">#208</a>과 프로덕션 빌드·배포 <a href="https://github.com/smalljiny/muhan/issues/209">#209</a>는 v1.0.0 전의 운영 트랙이고 체크포인트 게이트가 아닙니다. 새 이슈 <a href="https://github.com/smalljiny/muhan/issues/212">#212</a>(월드 확률 seam이 프로덕션에 주입되지 않아 배회 스폰·wander-out·scavenge·침공·금화 랜덤화가 꺼져 있음)와 <a href="https://github.com/smalljiny/muhan/issues/213">#213</a>(PR #211 후속)이 열렸습니다. #212는 같은 날 v0.2.0 (CP2) 게이트로 넣었습니다. 처치 금화가 항상 템플릿 기본값이면 #196의 금화 루프가 오라클과 다르게 돌기 때문입니다.</p>
     <p class="lede" style="margin-top:8px"><strong>11-28 기준 — 몬스터 전투 tick 연결 완료</strong> — CP2의 병목이던 <a href="https://github.com/smalljiny/muhan/issues/99">#99</a>가 PR #190으로 닫혔습니다. 이제 실행 중인 서버에서 몬스터가 매 라운드 근접·시전으로 공격하고, 플레이어는 반격합니다. 라운드 결과는 새 이벤트 <code>combat:round</code>로 당사자에게 수신자별로 갑니다(<code>PROTOCOL_VERSION</code> 7→<strong>8</strong>, 하위 비호환). 플레이어가 죽으면 경험치를 잃고 1008번 방에서 풀회복으로 부활합니다. 부팅할 때 1008번 방이 없으면 서버가 뜨지 않습니다. 남은 차이는 새 이슈 <a href="https://github.com/smalljiny/muhan/issues/189">#189</a>로 발행해 CP2 게이트에 넣었습니다. 플레이어 HP·MP 재생이 아직 연결되지 않아 회복 경로가 사망뿐이고, 특수공격 상태 부여와 DoT도 연결되지 않았습니다. 그 밖의 알려진 차이는 두 가지입니다. 플레이어가 죽어도 그 플레이어의 피해 원장 항목이 남고, 사망 처리 도중 예외가 나면 상태가 반쯤 적용된 채 남을 수 있습니다. 같은 방 관찰자에게 전투를 알리는 일은 여전히 <a href="https://github.com/smalljiny/muhan/issues/186">#186</a>이 맡습니다.</p>
@@ -542,21 +543,21 @@
     <p class="lede" style="margin-top:8px"><strong>11-25 정정</strong> — 진행 상황은 10-22와 같습니다. 열린 이슈와 맞지 않던 표기만 고쳤습니다. CP3 체크리스트에서 08-18에 닫힌 #113을 통합 이슈 <a href="https://github.com/smalljiny/muhan/issues/144">#144</a>로 바꾸고, <a href="https://github.com/smalljiny/muhan/issues/154">#154</a>를 CP3 항목으로 넣었습니다. 언급만 되고 카드가 없던 <a href="https://github.com/smalljiny/muhan/issues/143">#143</a>·<a href="https://github.com/smalljiny/muhan/issues/149">#149</a>·<a href="https://github.com/smalljiny/muhan/issues/135">#135</a>·#154는 부채 절에 카드를 만들었습니다.</p>
     <p class="lede" style="margin-top:8px"><strong>10-22 기준</strong> — 08-20 이후 기능 개발은 진척이 없습니다. 진행 궤도, CP1 잔여(<a href="https://github.com/smalljiny/muhan/issues/116">#116</a>·<a href="https://github.com/smalljiny/muhan/issues/138">#138</a>), 크리티컬 패스는 08-20과 같습니다. 그사이에는 저장소를 정리했습니다. Windows에서 체크아웃이 실패하던 파일을 지웠고(PR #150), 문서와 코드 주석의 용어·문장을 다듬었습니다(PR #151~#168). 이때 정한 한국어 용어 기준은 <code>docs/glossary.md</code>에 있습니다. 새 이슈는 두 건입니다. <a href="https://github.com/smalljiny/muhan/issues/149">#149</a>는 <a href="https://github.com/smalljiny/muhan/issues/138">#138</a>에서 분리한 e2e CI 편입이고, <a href="https://github.com/smalljiny/muhan/issues/154">#154</a>는 A2 명령 카탈로그에서 빠진 명령 4개입니다.</p>
     <p class="lede" style="margin-top:8px"><strong>08-20 기준</strong> — 08-19 이후 <a href="https://github.com/smalljiny/muhan/issues/121">#121</a>이 닫혔습니다(PR #148). 이제 <strong>플레이어가 몬스터를 때릴 수 있습니다</strong>. 대상 지목, 전투 판정, 사망, 경험치 획득까지 한 바퀴가 라이브 세션에서 돕니다. 테스트가 아닌 코드에서 <code>initiateAttack</code>을 호출하는 곳이 0건이던 문제가 해소됐습니다. <code>combatRegistry</code>, 장비 해석 파이프, 몬스터별 데미지 원장, 사망 확장 지점(seam)도 함께 만들어졌습니다. 프로토콜도 바뀝니다. <code>PROTOCOL_VERSION</code>이 5→6으로 올라가고, <code>ClientCommand</code>는 10종, <code>ServerEvent</code>는 14종이 됩니다. <code>combat:attack</code> 명령과 <code>combat:attacked</code>·<code>character:stats</code> 이벤트가 새로 생겼습니다. 이로써 <a href="https://github.com/smalljiny/muhan/issues/61">#61</a>(E12)의 게이트가 열렸고, <a href="https://github.com/smalljiny/muhan/issues/122">#122</a>(cast)의 유일한 선행 이슈가 사라졌습니다. CP1 잔여는 그대로 <a href="https://github.com/smalljiny/muhan/issues/116">#116</a>·<a href="https://github.com/smalljiny/muhan/issues/138">#138</a> 두 건입니다. 새 부채 <a href="https://github.com/smalljiny/muhan/issues/147">#147</a>(사망하지 않은 몬스터의 원장 미회수)이 발행됐습니다.</p>
-    <p class="lede" style="margin-top:8px"><strong>릴리스 계획</strong> — <strong>CP1이 첫 릴리스 지점</strong>이었고, 11-27에 <strong>v0.1.0</strong>으로 <code>develop</code>을 <code>main</code>에 병합했습니다. 다음 릴리스는 CP2 통과 시점의 v0.2.0입니다. 그 사이 <code>main</code>에서 고칠 결함은 <code>hotfix/</code> 브랜치로 v0.1.x를 냅니다.</p>
+    <p class="lede" style="margin-top:8px"><strong>릴리스 계획</strong> — <strong>CP1이 첫 릴리스 지점</strong>이었고 11-27에 <strong>v0.1.0</strong>을, 12-09에 CP2 통과로 <strong>v0.2.0</strong>을 냈습니다(<code>PROTOCOL_VERSION</code> 18). 다음 릴리스는 CP3 통과 시점의 v0.3.0이고, 마일스톤 <code>v0.3.0 (CP3)</code>은 이 릴리스 뒤에 만듭니다. v0.2.x로 미룬 도망·이동 게이트·길막(#198·#199·#200)과 <code>main</code>의 결함 수정은 v0.2.x로 냅니다.</p>
 
     <!-- ══ HERO 다이어그램 ══ -->
     <div class="orbit">
       <div class="orbit-head">
         <h2>진행 궤도</h2>
         <span class="tag">M0 → M7 · 체크포인트 3</span>
-        <span class="pct"><b>10 / 13</b> 에픽 (E6 11-30 종료)</span>
+        <span class="pct"><b>11 / 13</b> 에픽 (E12 12-08 종료)</span>
       </div>
 
       <div class="rail-box">
         <div class="rail" aria-hidden="true"></div>
-        <div class="rail-fill" style="--fill: 70%; --fill-v: 72%;" aria-hidden="true"></div>
+        <div class="rail-fill" style="--fill: 82%; --fill-v: 84%;" aria-hidden="true"></div>
 
-        <div class="now-flag" style="--now-x: 72%;" aria-hidden="true">
+        <div class="now-flag" style="--now-x: 84%;" aria-hidden="true">
           <span class="now-pill">지금 여기</span>
           <span class="now-stem"></span>
           <span class="now-tip"></span>
@@ -611,20 +612,20 @@
             <div class="st-lbl">걸어볼 수 있는 무한</div>
           </div>
 
-          <div class="st wip now">
-            <div class="node">13/15</div>
+          <div class="st done">
+            <div class="node">15/15</div>
             <div class="st-id">M6</div>
             <div class="st-lbl">싸우기</div>
-            <div class="st-bar"><i style="width:87%"></i></div>
+            <div class="st-bar"><i style="width:100%"></i></div>
           </div>
 
-          <div class="st gate locked">
+          <div class="st gate">
             <div class="node"><span>◆</span></div>
             <div class="st-id">CP2</div>
             <div class="st-lbl">싸울 수 있는 무한</div>
           </div>
 
-          <div class="st todo">
+          <div class="st todo now">
             <div class="node">0/2</div>
             <div class="st-id">M7</div>
             <div class="st-lbl">어울리기</div>
@@ -653,25 +654,27 @@
     <div class="status">
       <div class="s-card past">
         <div class="s-k">방금 끝낸 것</div>
-        <div class="s-t">CP2 서버 게이트 전부 — 금화·줍기 · 선공 · cast · 회복</div>
-        <p class="s-d"><strong>12-04 <a href="https://github.com/smalljiny/muhan/issues/122">#122</a>·<a href="https://github.com/smalljiny/muhan/issues/228">#228</a> 완료(PR #231·#233)</strong> — 공격 주문 20종과 회복·치유 8종을 <code>progress:cast</code>로 시전합니다. 개안술로 영구 실명이 풀립니다(<code>PROTOCOL_VERSION</code> <strong>15</strong>).<br><br><strong>12-03 <a href="https://github.com/smalljiny/muhan/issues/196">#196</a>·<a href="https://github.com/smalljiny/muhan/issues/222">#222</a>·<a href="https://github.com/smalljiny/muhan/issues/100">#100</a> 완료(PR #223·#227·#220)</strong> — 처치 드롭과 금화·일반 아이템 줍기, 소지품 조회, 인벤 이벤트가 생겼고, 몬스터 시전에 <code>spell_fail</code>이 들어갔습니다.<br><br><strong>12-02 <a href="https://github.com/smalljiny/muhan/issues/195">#195</a>·<a href="https://github.com/smalljiny/muhan/issues/212">#212</a>·<a href="https://github.com/smalljiny/muhan/issues/186">#186</a> 완료(PR #219·#218·#214)</strong> — 몬스터가 먼저 공격하고, 배회·금화 랜덤화가 운영에서 돌고, 전투가 같은 방에 보입니다.<br><br><strong>이전 기록 — 12-02 <a href="https://github.com/smalljiny/muhan/issues/186">#186</a> 완료(PR #214)</strong> — 같은 방 점유자가 <code>combat:observed</code>로 옆 사람의 공격을 보고, 몬스터가 죽으면 방 전원이 새 <code>world:room</code>을 받습니다. 공용 방송기 <code>sendToRoom</code>은 이후 선공·cast·teach·줍기의 방 통지가 그대로 씁니다(<code>PROTOCOL_VERSION</code> <strong>9</strong>).<br><br><strong>12-01 <a href="https://github.com/smalljiny/muhan/issues/197">#197</a>·<a href="https://github.com/smalljiny/muhan/issues/147">#147</a>·<a href="https://github.com/smalljiny/muhan/issues/143">#143</a> 완료(PR #211)</strong> — 사망 처리 도중 예외가 나도 상태가 반쯤 적용된 채 남지 않고, 피해 원장·적 목록 항목이 플레이어 사망·세션 종결·비사망 소멸 때 회수됩니다.<br><br><strong>11-30 <a href="https://github.com/smalljiny/muhan/issues/189">#189</a> 완료(PR #193)</strong> — health-pulse(5초)로 회복 경로가 생겼고 특수공격 상태 부여가 라이브가 됐습니다. 11-28에는 <a href="https://github.com/smalljiny/muhan/issues/99">#99</a>(PR #190)로 몬스터가 반격하기 시작했습니다.</p>
+        <div class="s-t">CP2 통과 · v0.2.0 릴리스 — 명령 UI · 패널 · e2e CI</div>
+        <p class="s-d"><strong>12-09 v0.2.0 릴리스</strong> — v0.2.0 (CP2) 마일스톤 16건이 모두 닫혔습니다(<code>PROTOCOL_VERSION</code> <strong>18</strong>).<br><br><strong>12-08 <a href="https://github.com/smalljiny/muhan/issues/61">#61</a>·<a href="https://github.com/smalljiny/muhan/issues/149">#149</a> 완료(PR #244·#243)</strong> — 착용 장비와 소지품을 보이는 인벤 패널이 생겼고, 전송 왕복 e2e가 CI job으로 돕니다.<br><br><strong>12-07 <a href="https://github.com/smalljiny/muhan/issues/61">#61</a> 스탯·전투 로그 패널(PR #242) · <a href="https://github.com/smalljiny/muhan/issues/232">#232</a>·<a href="https://github.com/smalljiny/muhan/issues/234">#234</a>(PR #238)</strong> — HP·도력·능력치·금화와 전투·시전 결과가 패널에 보이고, 완치 일일 제한과 HP 0 대상 처리가 이식됐습니다.<br><br><strong>12-05 <a href="https://github.com/smalljiny/muhan/issues/194">#194</a> 완료(PR #236)</strong> — 웹 클라이언트에서 공격·주문·수련·줍기·소지품·말 명령을 보냅니다.<br><br><strong>이전 기록 — 12-02~12-04 CP2 서버 게이트</strong> — 선공 #195 · 월드 확률 seam #212 · 전투 방 전파 #186 · spell_fail #100·#108 · 드롭·줍기 #196·#222 · cast #122 · 회복·치유 #228.</p>
       </div>
       <div class="s-card here">
-        <div class="s-k">지금 해야 할 것 — CP2 클라이언트 · CI</div>
-        <div class="s-t">스탯·전투 패널 · e2e CI</div>
+        <div class="s-k">지금 해야 할 것 — CP3 준비 · v0.2.x</div>
+        <div class="s-t">마일스톤 v0.3.0 · 알려진 제약 해소</div>
         <ul class="s-list">
-          <li><strong><a href="https://github.com/smalljiny/muhan/issues/61">#61</a> 스탯·전투 패널</strong> — <code>character:stats</code> 상태화와 전투 로그(<code>combat:round</code>·<code>combat:observed</code>·<code>combat:aggro</code>·<code>magic:*</code>). 인벤 이벤트도 생겼지만 인벤 패널은 v0.2.0 밖</li>
-          <li>마지막에 <strong><a href="https://github.com/smalljiny/muhan/issues/149">#149</a></strong> — "공격 → 처치 → 줍기 → 연마" 흐름을 e2e로 고정하고 CI에 편입</li>
+          <li><strong>마일스톤 <code>v0.3.0 (CP3)</code> 생성</strong> — 아래 CP3 게이트 이슈를 넣고, 범위를 이슈 점검으로 다시 정합니다</li>
+          <li><strong>v0.2.x</strong> — <a href="https://github.com/smalljiny/muhan/issues/198">#198</a> 도망 · <a href="https://github.com/smalljiny/muhan/issues/199">#199</a> 이동 게이트 · <a href="https://github.com/smalljiny/muhan/issues/200">#200</a> 길막·추적 — v0.2.0의 "전투 중 걸어 나가기" 제약을 닫습니다</li>
+          <li><a href="https://github.com/smalljiny/muhan/issues/129">#129</a> 투명 필터 → <a href="https://github.com/smalljiny/muhan/issues/229">#229</a> 버프 — 은둔법이 PINVIS의 첫 라이브 writer가 되기 전에 필터를 넣습니다</li>
         </ul>
       </div>
       <div class="s-card nextup">
-        <div class="s-k">열린 트랙 — CP2 밖</div>
-        <div class="s-t">v0.2.x 연기분 · 운영 트랙 · 정리</div>
+        <div class="s-k">열린 트랙 — CP3 · 운영</div>
+        <div class="s-t">아이템·명령 어휘 · 소셜 · 운영 트랙 · 정리</div>
         <ul class="s-list">
-          <li><strong>v0.2.x</strong> — <a href="https://github.com/smalljiny/muhan/issues/198">#198</a> 도망 · <a href="https://github.com/smalljiny/muhan/issues/199">#199</a> 이동 게이트 · <a href="https://github.com/smalljiny/muhan/issues/200">#200</a> 길막·추적 (#108은 12-03 PR #220으로 닫힘)</li>
-          <li><strong>시전·아이템 후속</strong> — 버프 <a href="https://github.com/smalljiny/muhan/issues/229">#229</a> · 디버프 <a href="https://github.com/smalljiny/muhan/issues/230">#230</a> · 완치 제한 <a href="https://github.com/smalljiny/muhan/issues/232">#232</a> · HP 0 대상 <a href="https://github.com/smalljiny/muhan/issues/234">#234</a> · 아이템 <a href="https://github.com/smalljiny/muhan/issues/224">#224</a>·<a href="https://github.com/smalljiny/muhan/issues/225">#225</a>·<a href="https://github.com/smalljiny/muhan/issues/226">#226</a> · 착수 가능해진 <a href="https://github.com/smalljiny/muhan/issues/201">#201</a> 착용·<a href="https://github.com/smalljiny/muhan/issues/205">#205</a> 아이템 사용</li>
+          <li><strong>아이템</strong> — 버리기·넣기 <a href="https://github.com/smalljiny/muhan/issues/224">#224</a>(<code>inventory:removed</code> — 인벤 패널의 제거 델타) · 착용 <a href="https://github.com/smalljiny/muhan/issues/201">#201</a> · 몬스터 소지품 <a href="https://github.com/smalljiny/muhan/issues/225">#225</a> · 사망 장비 낙하 <a href="https://github.com/smalljiny/muhan/issues/226">#226</a> · 아이템 사용 <a href="https://github.com/smalljiny/muhan/issues/205">#205</a></li>
+          <li><strong>명령 어휘 <a href="https://github.com/smalljiny/muhan/issues/206">#206</a></strong> — 정보 <a href="https://github.com/smalljiny/muhan/issues/202">#202</a> · 상점·은행 <a href="https://github.com/smalljiny/muhan/issues/203">#203</a>(+<a href="https://github.com/smalljiny/muhan/issues/43">#43</a>) · 성격 플래그 <a href="https://github.com/smalljiny/muhan/issues/204">#204</a> · teach <a href="https://github.com/smalljiny/muhan/issues/119">#119</a> · 디버프 <a href="https://github.com/smalljiny/muhan/issues/230">#230</a></li>
+          <li><strong>소셜(M7)</strong> — <a href="https://github.com/smalljiny/muhan/issues/37">#37</a> E7 · <a href="https://github.com/smalljiny/muhan/issues/62">#62</a> E13 · 채팅 사칭 방지 <a href="https://github.com/smalljiny/muhan/issues/237">#237</a></li>
           <li><strong>운영 트랙</strong>(v1.0.0 전) — <a href="https://github.com/smalljiny/muhan/issues/208">#208</a> 실 로그인 · <a href="https://github.com/smalljiny/muhan/issues/209">#209</a> 빌드·배포 · <a href="https://github.com/smalljiny/muhan/issues/89">#89</a></li>
-          <li>부채 <a href="https://github.com/smalljiny/muhan/issues/129">#129</a>(가시성 필터) — <strong>#229(은둔법) 전에 투명 필터</strong> · 정리 <a href="https://github.com/smalljiny/muhan/issues/207">#207</a>·<a href="https://github.com/smalljiny/muhan/issues/213">#213</a></li>
+          <li>정리 — <a href="https://github.com/smalljiny/muhan/issues/177">#177</a> knip·depcruise error 승격 · <a href="https://github.com/smalljiny/muhan/issues/207">#207</a> · <a href="https://github.com/smalljiny/muhan/issues/213">#213</a> · <a href="https://github.com/smalljiny/muhan/issues/137">#137</a> · <a href="https://github.com/smalljiny/muhan/issues/123">#123</a> · <a href="https://github.com/smalljiny/muhan/issues/51">#51</a></li>
         </ul>
       </div>
     </div>
@@ -714,7 +717,7 @@
       <h2>마일스톤 상세</h2>
       <span class="sec-tag">epics · topics · gates</span>
     </div>
-    <p class="sec-note"><strong>M0~M7, CP1, CP3은 GitHub 마일스톤 필드가 아니라, 이 페이지가 이슈 의존 관계에서 도출한 그룹입니다.</strong> GitHub 마일스톤은 <code>게임 분석</code>·<code>스택·아키텍처 결정</code>·<code>구현</code>과, 11-27에 만든 릴리스 마일스톤 <a href="https://github.com/smalljiny/muhan/milestone/4">v0.2.0 (CP2)</a>입니다. <strong>CP2부터는 체크포인트가 릴리스 마일스톤과 1:1로 대응합니다</strong>. CP3 마일스톤은 CP2 릴리스 뒤에 만듭니다(버전 정책은 <code>docs/release.md</code>). 그 전의 토픽과 E9~E13(<code>#58</code>~<code>#62</code>)에는 마일스톤이 지정돼 있지 않습니다. 에픽 이슈가 열려 있는지 닫혀 있는지만으로도 진행 상황을 판단할 수 없습니다. E6(<code>#36</code>)은 하위 규칙 토픽 8개가 모두 닫힌 뒤에도 열려 있다가 11-30에 닫혔습니다. 남은 "명령 연결"은 v0.2.0 마일스톤과 명령 어휘 에픽 <code>#206</code>이 추적합니다. E4(<code>#34</code>)는 보류 항목 <code>#116</code> 하나 때문에 열려 있다가, #116이 닫힌 뒤 11-27에 닫혔습니다. 그래서 아래 내용은 실제로 완료된 토픽을 기준으로 합니다.</p>
+    <p class="sec-note"><strong>M0~M7, CP1, CP3은 GitHub 마일스톤 필드가 아니라, 이 페이지가 이슈 의존 관계에서 도출한 그룹입니다.</strong> GitHub 마일스톤은 <code>게임 분석</code>·<code>스택·아키텍처 결정</code>·<code>구현</code>과, 11-27에 만든 릴리스 마일스톤 <a href="https://github.com/smalljiny/muhan/milestone/4">v0.2.0 (CP2)</a>입니다. <strong>CP2부터는 체크포인트가 릴리스 마일스톤과 1:1로 대응합니다</strong>. CP3 마일스톤은 CP2 릴리스(12-09 v0.2.0) 뒤에 만듭니다(버전 정책은 <code>docs/release.md</code>). 그 전의 토픽과 E9~E13(<code>#58</code>~<code>#62</code>)에는 마일스톤이 지정돼 있지 않습니다. 에픽 이슈가 열려 있는지 닫혀 있는지만으로도 진행 상황을 판단할 수 없습니다. E6(<code>#36</code>)은 하위 규칙 토픽 8개가 모두 닫힌 뒤에도 열려 있다가 11-30에 닫혔습니다. 남은 "명령 연결"은 v0.2.0 마일스톤과 명령 어휘 에픽 <code>#206</code>이 추적합니다. E4(<code>#34</code>)는 보류 항목 <code>#116</code> 하나 때문에 열려 있다가, #116이 닫힌 뒤 11-27에 닫혔습니다. 그래서 아래 내용은 실제로 완료된 토픽을 기준으로 합니다.</p>
 
     <div class="track">
 
@@ -941,8 +944,7 @@
         <div class="ms-head">
           <span class="ms-id">M6</span>
           <span class="ms-name">싸우기 — 전투 · 마법 · 아이템 라이브화</span>
-          <span class="ms-now">현재 위치</span>
-          <span class="ms-meta">13/15 · <strong>서버 게이트 전부 닫힘(12-04)</strong> · 남은 CP2 항목 #61 · CI #149</span>
+          <span class="ms-meta">15/15 · <strong>CP2 통과 · v0.2.0 (12-09)</strong></span>
         </div>
         <div class="cards">
           <div class="card d">
@@ -1035,12 +1037,12 @@
             <div class="kv"><span class="k">머지</span><span class="v">PR #220 (12-03) — 몬스터 공격 주문은 마나를 소비한 뒤 <code>spell_fail</code>로 실패할 수 있고, 실패하면 그 라운드에 근접 공격합니다. 자기 회복 3종은 주문별 오라클 게이트를 지납니다(SVIGOR·SFHEAL은 CLERIC·PALADIN·INVINCIBLE 이상, SMENDW는 전사계만 실패 굴림). 12-01에는 #108을 v0.2.x로 미뤘으나 #100과 한 토픽으로 묶어 함께 닫았습니다</span></div>
             <div class="kv rest"><span class="k">후속</span><span class="v">tier5 검사 시점 차이는 <a href="https://github.com/smalljiny/muhan/issues/221">#221</a>(PR #231)로 닫힘 · SFHEAL 일일 제한은 <a href="https://github.com/smalljiny/muhan/issues/232">#232</a></span></div>
           </div>
-          <div class="card t">
-            <div class="card-top"><span class="chip t">부분 착수 가능 ★</span><span class="card-title">E12 캐릭터·전투·인벤 패널</span>
+          <div class="card d">
+            <div class="card-top"><span class="chip d">완료 ★</span><span class="card-title">E12 캐릭터·전투·인벤 패널</span>
               <a class="card-num" href="https://github.com/smalljiny/muhan/issues/61">#61</a></div>
-            <div class="kv"><span class="k">범위</span><span class="v">스탯 패널(HP·MP·레벨·경험치·능력치) · 전투 로그(라운드·데미지·명중) · 인벤토리·장비 뷰</span></div>
-            <div class="kv"><span class="k">게이트</span><span class="v"><strong>열렸습니다</strong> — 08-20 #121이 <code>character:stats</code>(HP·MP·경험치·레벨 스냅샷)와 <code>combat:attacked</code>(명중·피해·크리티컬·사망 + 타격별 배열)를 계약에 넣었습니다. <code>character:stats</code>는 <code>combat:attack</code>·<code>progress:train</code>·<code>progress:study</code> 세 명령과 몬스터 tick 라운드에서 모두 발생하므로, 패널은 이 이벤트 하나만 받으면 됩니다. 11-28 #99가 라운드 단위 <code>combat:round</code>(피격·반격·처치·사망)를 더했습니다</span></div>
-            <div class="kv rest"><span class="k">주의</span><span class="v"><strong>12-05 — 인벤 이벤트도 계약에 들어왔습니다</strong>(<code>inventory:snapshot</code>·<code>inventory:added</code>, <a href="https://github.com/smalljiny/muhan/issues/222">#222</a>). 다만 12-01 결정대로 v0.2.0 범위는 <strong>스탯 패널</strong>(<code>character:stats</code> 상태화)과 <strong>전투 로그</strong>입니다. 전투 로그가 받을 이벤트는 <code>combat:attacked</code>·<code>combat:round</code>·<code>combat:observed</code>·<code>combat:aggro</code>와 시전 결과 <code>magic:cast</code>·<code>magic:observed</code>·<code>magic:received</code>입니다. 인벤·장비 패널은 v0.2.0 밖이고, 제거 델타는 <a href="https://github.com/smalljiny/muhan/issues/224">#224</a>가 맡습니다. 독·질병·실명 상태를 와이어에 낼지(#189 OQ2)는 스탯 패널에서 정합니다. 다중공격 배열은 지금도 항상 원소가 1개입니다(<code>PUPDMG</code> 미영속, <a href="https://github.com/smalljiny/muhan/issues/204">#204</a>)</span></div>
+            <div class="kv"><span class="k">머지</span><span class="v">PR #242 (12-07) — 스탯 패널(체력·도력 meter, 레벨·경험치·금화, 능력치 5종)과 전투 로그 패널(<code>combat:*</code>·<code>magic:*</code>)을 더했습니다. <code>character:stats</code>에 능력치·금화가 실리고 진입·금화 줍기 때도 갑니다. <code>PROTOCOL_VERSION</code> 16→<strong>17</strong></span></div>
+            <div class="kv"><span class="k">머지</span><span class="v">PR #244 (12-08) — 인벤 패널: '착용 장비'는 오라클 <code>equip_list</code>의 슬롯 이름·순서로, '소지품'은 착용품을 뺀 뒤 이웃한 같은 이름을 묶어 보입니다. 클라이언트가 스냅샷·추가 델타·학습 소비로 인벤 상태를 유지하고, 서버가 <code>inventory:added</code>에 삽입 위치 <code>index</code>를 실어 순서가 서버와 같습니다. <code>PROTOCOL_VERSION</code> 17→<strong>18</strong></span></div>
+            <div class="kv rest"><span class="k">후속</span><span class="v">제거 델타 <code>inventory:removed</code>는 <a href="https://github.com/smalljiny/muhan/issues/224">#224</a> · 실명 중에도 패널이 이름을 보이는 오라클 차이는 실명 상태가 와이어에 실릴 때(#189 OQ2) 다시 정합니다 · 착용·벗기 동작은 <a href="https://github.com/smalljiny/muhan/issues/201">#201</a></span></div>
           </div>
         </div>
       </div>
@@ -1050,7 +1052,7 @@
           <span class="cp-mark">◆</span>
           <span class="cp-id">CP2</span>
           <span class="cp-title">싸울 수 있는 무한 — 핵심 루프</span>
-          <span class="cp-when">진행 중 · 게이트 18건 중 15건 통과 · v0.2.0</span>
+          <span class="cp-when">통과 · v0.2.0 (12-09)</span>
         </div>
         <p class="cp-desc">몬스터를 만나 때리고, 주문을 시전하고, 죽고, 경험치를 얻고, 연마해 레벨이 오른다. 규칙 코어(M3)는 이미 완성돼 있으므로 이 체크포인트의 작업은 <strong>순수 함수를 살아 있는 세션에 잇는 일</strong>입니다.</p>
         <div class="gates">
@@ -1070,17 +1072,18 @@
           <span class="gate ok">✓ #122 cast — 공격 주문 시전 · #221 tier5 검사 순서 (PR #231)</span>
           <span class="gate ok">✓ #228 회복·치유 — 해독·개안술 실명 해제 (PR #233 · 후속 <a href="https://github.com/smalljiny/muhan/issues/232">#232</a>·<a href="https://github.com/smalljiny/muhan/issues/234">#234</a>)</span>
           <span class="gate ok">✓ #194 구조화 명령 UI — 공격·연마·방 채팅 (PR #236)</span>
-          <span class="gate open">#61 E12 패널 — 스탯·전투 (인벤 패널은 v0.2.0 밖)</span>
-          <span class="gate open">#149 e2e CI 편입 — v0.2.0 릴리스 전</span>
+          <span class="gate ok">✓ #61 E12 패널 — 스탯·전투·인벤 (PR #242·#244)</span>
+          <span class="gate ok">✓ #149 e2e CI 편입 (PR #243)</span>
           <span class="gate held">⏸ v0.2.x — #198 도망 · #199 이동 게이트 · #200 길막·추적</span>
         </div>
-        <p class="cp-foot"><b>12-05 — 서버 쪽 게이트가 모두 닫혔습니다.</b> 12-02~12-04에 #212·#195·#100·#108·#196·#222·#122·#221·#228이 닫혔습니다. 남은 게이트는 클라이언트 <a href="https://github.com/smalljiny/muhan/issues/61">#61</a>과 CI <a href="https://github.com/smalljiny/muhan/issues/149">#149</a>입니다(클라이언트 명령 UI #194는 같은 날 PR #236으로 닫힘). 마일스톤 <a href="https://github.com/smalljiny/muhan/milestone/4">v0.2.0 (CP2)</a>의 열린 이슈도 이 두 건이며, 0건이 되면 릴리스 절차를 시작합니다. 회복·치유 후속 <a href="https://github.com/smalljiny/muhan/issues/232">#232</a>(완치 일일 제한)·<a href="https://github.com/smalljiny/muhan/issues/234">#234</a>(HP 0 대상)는 게이트에 넣지 않았습니다. 지금은 완치를 횟수 제한 없이 시전할 수 있어, v0.2.0 릴리스 노트의 알려진 제약 후보입니다.<br><br><b>12-01 범위 재조정 — v0.2.0에는 필수만 더했습니다.</b> 명령 UI <a href="https://github.com/smalljiny/muhan/issues/194">#194</a>, 선공 <a href="https://github.com/smalljiny/muhan/issues/195">#195</a>, 드롭·줍기·인벤 이벤트 <a href="https://github.com/smalljiny/muhan/issues/196">#196</a>, 사망 seam 원자성 <a href="https://github.com/smalljiny/muhan/issues/197">#197</a>, 원장 수명 <a href="https://github.com/smalljiny/muhan/issues/147">#147</a>을 넣었고, 그중 #197·#147은 12-01에 닫혔습니다. 도망 <a href="https://github.com/smalljiny/muhan/issues/198">#198</a>, 이동 게이트 실강제 <a href="https://github.com/smalljiny/muhan/issues/199">#199</a>, 길막·추적 몬스터 <a href="https://github.com/smalljiny/muhan/issues/200">#200</a>, <a href="https://github.com/smalljiny/muhan/issues/108">#108</a>은 v0.2.x로 미뤘습니다. 그래서 <strong>v0.2.0에서는 전투 중에도 언제든 걸어 나갈 수 있으며</strong>, 이를 릴리스 노트의 알려진 제약으로 적습니다. <a href="https://github.com/smalljiny/muhan/issues/43">#43</a>은 CP2 게이트에서 빠져 상점·은행 명령 <a href="https://github.com/smalljiny/muhan/issues/203">#203</a>의 선행이 됐고, 성향 <a href="https://github.com/smalljiny/muhan/issues/123">#123</a>은 CP3로 옮겼습니다. 권장 순서는 #196(+#212) ∥ #195 → #122 ∥ #100 → #194 ∥ #61 → #149입니다. <b>12-02</b> — 월드 확률 seam 미주입 <a href="https://github.com/smalljiny/muhan/issues/212">#212</a>를 게이트에 더했습니다. 운영 서버에서 배회 스폰·wander-out·scavenge·침공이 일어나지 않고 몬스터 소지 금화가 템플릿 기본값으로 고정돼 있어, 이대로는 CP2의 "싸워서 얻는다" 루프가 오라클과 다르게 돕니다. 릴리스 대상은 개발자 로컬 전용이고, 실 로그인 <a href="https://github.com/smalljiny/muhan/issues/208">#208</a>·배포 <a href="https://github.com/smalljiny/muhan/issues/209">#209</a>는 v1.0.0 전 운영 트랙입니다.<br><br><b>11-28 — 병목이던 <a href="https://github.com/smalljiny/muhan/issues/99">#99</a>가 닫혔습니다.</b> 이제 몬스터가 반격하고 플레이어가 죽고 부활합니다. 남은 것은 같은 방 관찰자에게 전투를 전파하는 #186과, 회복 경로를 만드는 #189입니다. 아래는 08-20 시점의 기록입니다. <b>08-20 기준 이 체크포인트의 병목은 #99입니다.</b> #121로 플레이어가 전투를 시작할 수는 있지만 <strong>몬스터는 반격하지 않습니다</strong>. 무한의 전투는 몬스터 틱마다 라운드가 진행되는 구조입니다. <code>attack</code>은 전투를 <em>개시</em>할 뿐이고, 라운드를 진행시키는 것은 1Hz 틱입니다. 그래서 지금은 플레이어가 일방적으로 때리기만 하는 상태이고, 전투처럼 보이지만 실제 전투는 아닙니다. <b><a href="https://github.com/smalljiny/muhan/issues/43">#43</a>은 작업 카드가 아니라 지켜야 할 계약입니다</b>(12-01부터 CP2가 아니라 #203 상점·은행 명령의 선행). 이슈 본문이 "#43 해소 전 은행 명령 연결 금지"를 blocking 조건으로 정해 두었습니다. 상점·은행 명령을 연결하면 그 순간부터 gold가 write-behind와 Mongo 트랜잭션 두 경로로 기록됩니다. 그러면 커밋 이후 도착한 stale flush가 트랜잭션 결과를 조용히 revert합니다.</p>
+        <p class="cp-foot"><b>12-09 — CP2를 통과해 v0.2.0을 냈습니다.</b> 남아 있던 클라이언트 #61(PR #242·#244)과 CI #149(PR #243)가 12-07~12-08에 닫혀 마일스톤 <a href="https://github.com/smalljiny/muhan/milestone/4">v0.2.0 (CP2)</a>의 열린 이슈가 0건이 됐습니다. 인벤 패널은 12-01에 v0.2.0 밖으로 뺐다가, 인벤 이벤트가 #222로 생겨 12-08에 다시 넣었습니다. 완치 일일 제한 #232·HP 0 대상 #234도 PR #238로 닫혀 알려진 제약에서 빠졌습니다. 알려진 제약은 전투 중 걸어 나가기(#198·#199·#200 v0.2.x), 버프·디버프 미연결(#229·#230), 착용·버리기 불가(#201·#224)입니다.<br><br><b>12-05 — 서버 쪽 게이트가 모두 닫혔습니다.</b> 12-02~12-04에 #212·#195·#100·#108·#196·#222·#122·#221·#228이 닫혔습니다. 남은 게이트는 클라이언트 <a href="https://github.com/smalljiny/muhan/issues/61">#61</a>과 CI <a href="https://github.com/smalljiny/muhan/issues/149">#149</a>입니다(클라이언트 명령 UI #194는 같은 날 PR #236으로 닫힘). 마일스톤 <a href="https://github.com/smalljiny/muhan/milestone/4">v0.2.0 (CP2)</a>의 열린 이슈도 이 두 건이며, 0건이 되면 릴리스 절차를 시작합니다. 회복·치유 후속 <a href="https://github.com/smalljiny/muhan/issues/232">#232</a>(완치 일일 제한)·<a href="https://github.com/smalljiny/muhan/issues/234">#234</a>(HP 0 대상)는 게이트에 넣지 않았습니다. 지금은 완치를 횟수 제한 없이 시전할 수 있어, v0.2.0 릴리스 노트의 알려진 제약 후보입니다.<br><br><b>12-01 범위 재조정 — v0.2.0에는 필수만 더했습니다.</b> 명령 UI <a href="https://github.com/smalljiny/muhan/issues/194">#194</a>, 선공 <a href="https://github.com/smalljiny/muhan/issues/195">#195</a>, 드롭·줍기·인벤 이벤트 <a href="https://github.com/smalljiny/muhan/issues/196">#196</a>, 사망 seam 원자성 <a href="https://github.com/smalljiny/muhan/issues/197">#197</a>, 원장 수명 <a href="https://github.com/smalljiny/muhan/issues/147">#147</a>을 넣었고, 그중 #197·#147은 12-01에 닫혔습니다. 도망 <a href="https://github.com/smalljiny/muhan/issues/198">#198</a>, 이동 게이트 실강제 <a href="https://github.com/smalljiny/muhan/issues/199">#199</a>, 길막·추적 몬스터 <a href="https://github.com/smalljiny/muhan/issues/200">#200</a>, <a href="https://github.com/smalljiny/muhan/issues/108">#108</a>은 v0.2.x로 미뤘습니다. 그래서 <strong>v0.2.0에서는 전투 중에도 언제든 걸어 나갈 수 있으며</strong>, 이를 릴리스 노트의 알려진 제약으로 적습니다. <a href="https://github.com/smalljiny/muhan/issues/43">#43</a>은 CP2 게이트에서 빠져 상점·은행 명령 <a href="https://github.com/smalljiny/muhan/issues/203">#203</a>의 선행이 됐고, 성향 <a href="https://github.com/smalljiny/muhan/issues/123">#123</a>은 CP3로 옮겼습니다. 권장 순서는 #196(+#212) ∥ #195 → #122 ∥ #100 → #194 ∥ #61 → #149입니다. <b>12-02</b> — 월드 확률 seam 미주입 <a href="https://github.com/smalljiny/muhan/issues/212">#212</a>를 게이트에 더했습니다. 운영 서버에서 배회 스폰·wander-out·scavenge·침공이 일어나지 않고 몬스터 소지 금화가 템플릿 기본값으로 고정돼 있어, 이대로는 CP2의 "싸워서 얻는다" 루프가 오라클과 다르게 돕니다. 릴리스 대상은 개발자 로컬 전용이고, 실 로그인 <a href="https://github.com/smalljiny/muhan/issues/208">#208</a>·배포 <a href="https://github.com/smalljiny/muhan/issues/209">#209</a>는 v1.0.0 전 운영 트랙입니다.<br><br><b>11-28 — 병목이던 <a href="https://github.com/smalljiny/muhan/issues/99">#99</a>가 닫혔습니다.</b> 이제 몬스터가 반격하고 플레이어가 죽고 부활합니다. 남은 것은 같은 방 관찰자에게 전투를 전파하는 #186과, 회복 경로를 만드는 #189입니다. 아래는 08-20 시점의 기록입니다. <b>08-20 기준 이 체크포인트의 병목은 #99입니다.</b> #121로 플레이어가 전투를 시작할 수는 있지만 <strong>몬스터는 반격하지 않습니다</strong>. 무한의 전투는 몬스터 틱마다 라운드가 진행되는 구조입니다. <code>attack</code>은 전투를 <em>개시</em>할 뿐이고, 라운드를 진행시키는 것은 1Hz 틱입니다. 그래서 지금은 플레이어가 일방적으로 때리기만 하는 상태이고, 전투처럼 보이지만 실제 전투는 아닙니다. <b><a href="https://github.com/smalljiny/muhan/issues/43">#43</a>은 작업 카드가 아니라 지켜야 할 계약입니다</b>(12-01부터 CP2가 아니라 #203 상점·은행 명령의 선행). 이슈 본문이 "#43 해소 전 은행 명령 연결 금지"를 blocking 조건으로 정해 두었습니다. 상점·은행 명령을 연결하면 그 순간부터 gold가 write-behind와 Mongo 트랜잭션 두 경로로 기록됩니다. 그러면 커밋 이후 도착한 stale flush가 트랜잭션 결과를 조용히 revert합니다.</p>
       </div>
 
       <div class="ms">
         <div class="ms-head">
           <span class="ms-id">M7</span>
           <span class="ms-name">어울리기 — 소셜 · 채널</span>
+          <span class="ms-now">현재 위치</span>
           <span class="ms-meta">0/2 · 방 채팅 절반은 이미 충족</span>
         </div>
         <div class="cards">
@@ -1104,11 +1107,11 @@
           <span class="cp-mark">◆</span>
           <span class="cp-id">CP3</span>
           <span class="cp-title">as-shipped 무한 — 콘텐츠 완성</span>
-          <span class="cp-when">잠김 · CP2 이후</span>
+          <span class="cp-when">다음 목표 · v0.3.0</span>
         </div>
         <p class="cp-desc">1993년에 실제로 운영되던 무한이 그대로 동작한다. ADR의 <strong>as-shipped 정책</strong>(P1 버그 ~40건은 재현하되 개별 태깅)을 기준으로 콘텐츠, 규칙, 명령 어휘가 모두 이식된 지점입니다. 그 이후는 구현 방식 개선과 신규 설계의 영역입니다.</p>
         <div class="gates">
-          <span class="gate open">CP2 통과</span>
+          <span class="gate ok">✓ CP2 통과 (v0.2.0)</span>
           <span class="gate open">#37 E7 소셜·채널</span>
           <span class="gate open">#62 E13 채널·귓속말 UI</span>
           <span class="gate open">#123 성향 스칼라 — 게이트 동작 회귀</span>
@@ -1122,7 +1125,7 @@
           <span class="gate open">#51 타이머 소유권</span>
           <span class="gate held">⏸ FE-6 디자인 시스템 — 기능 freeze 후</span>
         </div>
-        <p class="cp-foot">프론트엔드 정책은 <b>"기능-우선 → 디자인-후"</b>입니다. 디자인 시스템(FE-6)은 E11·E12·E13이 닫힌 뒤에 착수하며, 체크포인트 순서에는 들어가지 않습니다. A13 DM/빌더 명령 연결도 이 지점 이후의 별도 트랙입니다. CP3 마일스톤(v0.3.0)은 CP2 릴리스 뒤에 만듭니다. 12-02 #154로 A2 카탈로그가 활성 175행·비활성 2행(가입·탈퇴)으로 완성돼, 명령 어휘 에픽 #206을 하위 토픽으로 나눌 기준이 섰습니다.</p>
+        <p class="cp-foot">프론트엔드 정책은 <b>"기능-우선 → 디자인-후"</b>입니다. 디자인 시스템(FE-6)은 E11·E12·E13이 닫힌 뒤에 착수하며, 체크포인트 순서에는 들어가지 않습니다. A13 DM/빌더 명령 연결도 이 지점 이후의 별도 트랙입니다. CP3 마일스톤(v0.3.0)은 CP2 릴리스(12-09 v0.2.0) 뒤에 만듭니다. 12-02 #154로 A2 카탈로그가 활성 175행·비활성 2행(가입·탈퇴)으로 완성돼, 명령 어휘 에픽 #206을 하위 토픽으로 나눌 기준이 섰습니다.</p>
       </div>
 
     </div>
@@ -1213,7 +1216,7 @@
         <div class="debt-top"><span class="sev">검증 공백</span><span class="debt-title">e2e CI 편입 · <code>scripts/</code> lint 설정</span>
           <span class="debt-num"><a href="https://github.com/smalljiny/muhan/issues/149">#149</a> · <a href="https://github.com/smalljiny/muhan/issues/135">#135</a></span></div>
         <div class="debt-body"><strong>#149</strong> — <code>e2e</code>가 <code>turbo.json</code>에도 <code>ci.yml</code>에도 없어서 CI는 <code>build type-check lint test</code> 4개만 돌립니다. #138로 깨끗한 환경에서 통과하게 됐지만(11-26) 그 상태를 지키는 장치가 없습니다. Actions에 Mongo를 띄워야 해서 토픽 크기가 두 배가 되므로, CP1을 CI 인프라 작업에 묶지 않으려고 #138에서 분리했습니다. <strong>#135</strong> — 루트 <code>eslint.config.js</code>에 <code>scripts/**</code> 블록이 없어 <code>scripts/verify-turbo-hash.mjs</code>가 <code>no-undef</code> 33건을 냅니다. <code>turbo run lint</code>는 패키지별로만 돌기 때문에 루트 <code>scripts/</code>는 lint 대상이 아니고, 이 공백은 저절로 드러나지 않습니다. 설정 블록 하나만 추가하면 됩니다.</div>
-        <div class="debt-gate">▸ #149는 v0.2.0 게이트 · #194 이후 "공격 → 처치 → 줍기 → 연마" 흐름을 e2e로 고정한 뒤 편입 · #135는 11-30 <a href="https://github.com/smalljiny/muhan/issues/177">#177</a>(knip·dependency-cruiser 도입)로 통합해 닫힘</div>
+        <div class="debt-gate">▸ #149는 12-08 PR #243으로 닫힘 — 전송 왕복 e2e가 GitHub Actions job으로 돎 · #135는 11-30 <a href="https://github.com/smalljiny/muhan/issues/177">#177</a>(knip·dependency-cruiser 도입)로 통합해 닫힘</div>
       </div>
       <div class="debt-card">
         <div class="debt-top"><span class="sev">해소 12-02</span><span class="debt-title">A2 명령 카탈로그에 빠진 명령 4개 (닫힘)</span>
@@ -1242,23 +1245,28 @@
       <h2>다음 한 수</h2>
       <span class="sec-tag">recommended order</span>
     </div>
-    <p class="sec-note">순서는 얼마나 많은 의존성을 풀어 주는지와 되돌리는 비용을 기준으로 정했습니다(근거: <code>docs/research/issue-review-20261201.md</code> §6, 12-05 이슈 점검). 12-04까지 CP2의 서버 쪽 게이트가 모두 닫혔습니다. 12-05에 명령 UI #194도 PR #236으로 닫혔습니다. 남은 v0.2.0 게이트는 클라이언트 #61과 CI #149 두 건이므로, 스탯·전투 패널을 만들고 "공격 → 처치 → 줍기 → 연마" 흐름을 e2e로 고정하면 v0.2.0을 릴리스할 수 있습니다. 서버 쪽 후속(#229 등)은 v0.2.0 게이트가 아니며, #229에 손대기 전에 #129의 투명 필터를 먼저 정합니다.</p>
+    <p class="sec-note">순서는 얼마나 많은 의존성을 풀어 주는지와 되돌리는 비용을 기준으로 정했습니다(근거: <code>docs/research/issue-review-20261201.md</code> §6, 12-05 이슈 점검). 12-09에 v0.2.0을 냈으므로 다음은 CP3 범위를 마일스톤으로 확정하고, v0.2.0의 알려진 제약을 v0.2.x로 닫는 일입니다. 서버 쪽 시전 후속(#229 등)에 손대기 전에 #129의 투명 필터를 먼저 정합니다.</p>
     <div class="next">
       <div class="next-card">
         <div class="next-n">01</div>
-        <div class="next-t"><a href="https://github.com/smalljiny/muhan/issues/61">#61</a> 스탯 · 전투 패널</div>
-        <div class="next-d"><code>character:stats</code>를 클라이언트 상태로 저장해 HP·MP·레벨·경험치 패널을 만들고, 전투·시전 이벤트(<code>combat:*</code>·<code>magic:*</code>)를 전투 로그로 보여 줍니다. #194(PR #236)로 명령 송신과 채팅 표시가 갖춰졌으니 그 위에 패널을 더합니다. 인벤 이벤트도 이제 있지만 인벤 패널은 v0.2.0 밖입니다.</div>
+        <div class="next-t">마일스톤 v0.3.0 (CP3) · 이슈 점검</div>
+        <div class="next-d">CP3 게이트(E7 #37·E13 #62·명령 어휘 #206·시전·아이템 후속·#129·#123·#89)를 마일스톤에 넣고, 12-01처럼 이슈 점검으로 필수와 연기분을 나눕니다.</div>
       </div>
       <div class="next-card">
         <div class="next-n">02</div>
-        <div class="next-t"><a href="https://github.com/smalljiny/muhan/issues/149">#149</a> e2e CI 편입 → v0.2.0 릴리스</div>
-        <div class="next-d">"공격 → 처치 → 줍기 → 연마" 흐름을 Playwright로 고정하고, Actions에 Mongo를 띄워 CI에 편입합니다. 실패 시 trace와 서버 로그를 artifact로 올립니다. 이 두 건이 닫히면 v0.2.0 마일스톤의 열린 이슈가 0건이 되어 릴리스 절차(<code>docs/release.md</code>)를 시작합니다.</div>
+        <div class="next-t"><a href="https://github.com/smalljiny/muhan/issues/198">#198</a>·<a href="https://github.com/smalljiny/muhan/issues/199">#199</a>·<a href="https://github.com/smalljiny/muhan/issues/200">#200</a> → v0.2.x</div>
+        <div class="next-d">도망과 전투 중 이동 차단, 길막·추적 몬스터를 연결해 "전투 중 걸어 나가기" 제약을 닫습니다. 자동 도주(PWIMPY)는 성격 플래그 영속화 <a href="https://github.com/smalljiny/muhan/issues/204">#204</a>과 경계가 겹칩니다.</div>
+      </div>
+      <div class="next-card">
+        <div class="next-n">03</div>
+        <div class="next-t"><a href="https://github.com/smalljiny/muhan/issues/129">#129</a> 투명 필터 → <a href="https://github.com/smalljiny/muhan/issues/229">#229</a> 버프 · <a href="https://github.com/smalljiny/muhan/issues/224">#224</a> 인벤 제거 델타</div>
+        <div class="next-d">은둔법이 PINVIS의 첫 라이브 writer가 되기 전에 수신자별 가시성 필터를 넣습니다. #224는 인벤 패널이 기다리는 <code>inventory:removed</code>를 더하고, 착용 #201로 이어집니다.</div>
       </div>
     </div>
   </section>
 
   <footer>
-    <span>출처: GitHub 이슈 #1~#234 · PR ~#233 (2026-12-05)</span>
+    <span>출처: GitHub 이슈 #1~#237 · PR ~#244 (2026-12-09)</span>
     <span>설계 기준: docs/specs/architecture.md (ADR #14)</span>
     <span>구현 명세: docs/specs/ 30개 문서 · 용어 기준: docs/glossary.md</span>
     <span>SoT는 GitHub 이슈·PR·docs/specs/ — 이 페이지는 그 내용을 정리한 요약이고, M0~M7·CP1~CP3은 이슈 의존 관계에서 도출한 그룹핑입니다</span>
@@ -1297,7 +1305,7 @@
     [119, 5, "todo", 610, 42,  "teach 명령 연결", "같은 방의 대상 플레이어에게 전수"],
     [120, 6, "done", 610, 100, "아이템 라이브화 + study (완료)", "PR #145 — 인벤 라이브화 · PROTOCOL_VERSION 5"],
     [121, 6, "done", 610, 158, "attack 명령 라이브 연결", "PR #148 머지 — 전투·스탯 이벤트 계약 신설"],
-    [61,  6, "todo", 610, 342, "E12 캐릭터·전투·인벤 패널", "스탯·전투 착수 가능 · 인벤 이벤트는 #222로 생김(인벤 패널은 v0.2.0 밖) · CP2"],
+    [61,  6, "done", 610, 342, "E12 캐릭터·전투·인벤 패널 (완료)", "PR #242 스탯·전투 로그 · PR #244 인벤 패널 · PROTOCOL_VERSION 18"],
     [122, 6, "done", 710, 158, "cast 연결 — 플레이어 시전 (완료)", "PR #231 — 공격 주문 20종 · 회복·치유는 #228(PR #233) · 후속 #229·#230·#232·#234"],
     [189, 6, "done", 610, 220, "플레이어 재생 · 특수공격 상태 (완료)", "PR #193 — health-pulse 5초 · 상태 부여 라이브"],
     [197, 6, "done", 560, 182, "사망 seam 원자성 · 원장 수명 (완료)", "PR #211 — #147·#143 함께 닫힘"],
