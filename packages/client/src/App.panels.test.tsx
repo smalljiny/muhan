@@ -3,6 +3,11 @@ import { describe, expect, it } from 'vitest'
 
 import { App } from './App'
 import { driveToEntered, driveToResumed, emit, makeFakeSocket } from './test/appHarness.testutil'
+import {
+  inventoryAddedEvent,
+  inventorySnapshotEvent,
+  makeItemView,
+} from './test/inventoryFixtures.testutil'
 import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import { makeStats, statsEvent } from './test/statsFixtures.testutil'
 
@@ -169,5 +174,89 @@ describe('App 전투 로그 분리', () => {
       if (next === undefined) break
       expect(element.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     }
+  })
+})
+
+describe('App 인벤 패널 배치', () => {
+  const DAGGER = makeItemView({ id: 'item-a', name: '단검' })
+  const HERB = makeItemView({ id: 'item-c', name: '약초' })
+  const SWORD = makeItemView({ id: 'item-w', name: '장검', equipped: true, slot: 19 })
+
+  // 같은 이름 '소지품'인 ActionBar 버튼·구역 제목과 구분되게 region 역할로 한정한다.
+  function inventoryRegion() {
+    return screen.getByRole('region', { name: '소지품' })
+  }
+
+  it('entered 직후 방이 없어도 소지품 영역에 대기 문구를 보인다', () => {
+    renderEntered()
+
+    expect(screen.queryByRole('region', { name: '방' })).not.toBeInTheDocument()
+    expect(within(inventoryRegion()).getByText('소지품 정보를 기다리는 중…')).toBeInTheDocument()
+  })
+
+  it('entry 스냅샷 뒤 항목을 보이고 inventory:added의 index 위치에 반영한다', () => {
+    const socket = renderEntered()
+
+    emit(socket, inventorySnapshotEvent('entry', [DAGGER, HERB, SWORD]))
+
+    const panel = within(inventoryRegion())
+    expect(panel.getByText('무기 장검')).toBeInTheDocument()
+    const carried = panel.getByRole('list', { name: '소지품' })
+    expect(
+      within(carried)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['단검', '약초'])
+
+    emit(socket, inventoryAddedEvent(makeItemView({ id: 'item-b', name: '횃불' }), 1))
+
+    expect(
+      within(carried)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['단검', '횃불', '약초'])
+  })
+
+  it('방을 받으면 방 → 소지품 → 수련 순서로 놓는다', () => {
+    const socket = renderEntered()
+
+    emit(socket, roomEvent(makeRoom()))
+
+    const ordered = [
+      screen.getByRole('region', { name: '방' }),
+      inventoryRegion(),
+      screen.getByRole('button', { name: '수련' }),
+    ]
+    for (const [index, element] of ordered.entries()) {
+      const next = ordered[index + 1]
+      if (next === undefined) break
+      expect(element.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+  })
+
+  it('resumed 경로에서도 소지품 패널을 렌더한다', () => {
+    const socket = makeFakeSocket()
+    render(<App socketFactory={() => socket} />)
+    driveToResumed(socket)
+
+    expect(screen.getByText('재접속됨')).toBeInTheDocument()
+    emit(socket, inventorySnapshotEvent('entry', [DAGGER]))
+    expect(within(inventoryRegion()).getByText('단검')).toBeInTheDocument()
+  })
+
+  it('entry 스냅샷은 패널에만 반영되고 이벤트 로그에는 행을 그리지 않는다', () => {
+    const socket = renderEntered()
+
+    emit(socket, roomEvent(makeRoom()))
+    emit(socket, inventorySnapshotEvent('entry', [DAGGER]))
+
+    // 프레임이 수신 검증을 통과해 반영됐음을 먼저 확인한다 — 거부된 프레임으로 행 부재가 통과하는 경우를 막는다.
+    expect(within(inventoryRegion()).getByText('단검')).toBeInTheDocument()
+
+    const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
+    // 양성 대조: 같은 로그에 앞서 받은 world:room 행은 그려진다.
+    expect(log.getByText('world:room')).toBeInTheDocument()
+    expect(log.queryByText('inventory:snapshot')).not.toBeInTheDocument()
+    expect(log.queryByText(/^소지품:/)).not.toBeInTheDocument()
   })
 })
