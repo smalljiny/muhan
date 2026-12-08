@@ -56,7 +56,9 @@ import { createStatusGrant } from './statusGrant.js'
 import { createHealthPulseHandler, type HealthPulseWiringDeps } from './healthPulseWiring.js'
 import type { AttackHandlerDeps } from './handlers/attack.js'
 import type { CastHandlerDeps } from './handlers/cast.js'
+import type { FleeHandlerDeps } from './handlers/flee.js'
 import { createCastDeps } from './castWiring.js'
+import { createFleeDeps } from './fleeWiring.js'
 import type { GetHandlerDeps } from './handlers/get.js'
 import type { InventoryHandlerDeps } from './handlers/inventory.js'
 import type { LiveWorldBinding } from './liveWorldBinding.js'
@@ -253,6 +255,8 @@ export interface LiveWorldWiring {
   readonly attackDeps: AttackHandlerDeps
   /** progress:cast 연결용 시전 의존 — `attackDeps`의 seam 인스턴스를 그대로 공유한다(castWiring, #3). */
   readonly castDeps: CastHandlerDeps
+  /** combat:flee 연결용 도망 의존 — 이동·공격 의존의 seam 인스턴스를 그대로 싣는다(fleeWiring, #3). */
+  readonly fleeDeps: FleeHandlerDeps
   /**
    * item:get 연결용 줍기 의존. 신규 원재료 없이 위에서 만든 인스턴스(레지스트리·by-character 방 리졸버·
    * markCharacterDirty·이름 리졸버·방 송신기·시계·logger)를 그대로 재사용해 1회 조립한다(#3).
@@ -577,6 +581,7 @@ export function createLiveWorldWiring(
   }
 
   const castDeps = createCastDeps(attackDeps)
+  const fleeDeps = createFleeDeps(moveDeps, attackDeps)
 
   // 줍기 의존 — 이름 리졸버·방 송신기는 world:room 생산자·presence 방송기와 같은 참조여야 관찰자 방 뷰의
   // 이름 규칙과 전송 경로가 갈리지 않는다(#3). 일반 아이템 소유 문서 마킹은 일반 markDirty seam으로
@@ -645,6 +650,7 @@ export function createLiveWorldWiring(
     studyDeps,
     attackDeps,
     castDeps,
+    fleeDeps,
     getDeps,
     inventoryDeps,
     combatRegistry,

@@ -19,6 +19,7 @@ const wiring = {
   castDeps: { tag: 'cast' },
   getDeps: { tag: 'get' },
   inventoryDeps: { tag: 'inventory' },
+  fleeDeps: { tag: 'flee' },
 } as unknown as CommandDepsWiring
 
 describe('buildGameCommandDeps', () => {
@@ -37,6 +38,7 @@ describe('buildGameCommandDeps', () => {
     expect(deps?.cast).toBe(wiring.castDeps)
     expect(deps?.get).toBe(wiring.getDeps)
     expect(deps?.inventory).toBe(wiring.inventoryDeps)
+    expect(deps?.flee).toBe(wiring.fleeDeps)
   })
 
   it('명시 라이브 월드만 있으면(묶음 없음) 채팅 이름 출처만 싣고 규칙 명령은 미등록이다', () => {

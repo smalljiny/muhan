@@ -1,0 +1,441 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Character, ClientCommand, RoomNode, ServerEvent } from 'shared'
+import { XCLOSD } from '../../world/door.js'
+import { RONEPL } from '../../world/moveGates.js'
+import {
+  exitFlags,
+  makeCreature,
+  makeExitTo,
+  makeRoom,
+  roomFlags,
+} from '../../world/roomFixtures.testutil.js'
+import { makeCharacter } from '../../world/characterFixtures.testutil.js'
+import {
+  createLiveCharacterRegistry,
+  type LiveCharacterRegistry,
+} from '../../world/liveCharacterRegistry.js'
+import { projectRoomView } from '../../world/roomView.js'
+import type { TryMoveDeps } from '../../world/tryMove.js'
+import { createCombatRegistry, type CombatRegistry } from '../../combat/combatRegistry.js'
+import { assemblePlayerCombatState } from '../../combat/assemblePlayerCombatState.js'
+import { CARETAKER, PALADIN } from '../../combat/constants.js'
+import { composeCharacterFlags } from '../../character/flags.js'
+import { normalizeHandlerEvents } from '../router.js'
+import type { ActorContext } from '../actorContext.js'
+import { characterStatsEvent } from '../characterStatsEvent.js'
+import { createFleeHandler, type FleeHandlerDeps } from './flee.js'
+
+/**
+ * combat:flee 핸들러 — 오라클 command7.c `flee()` 순서(출구 선택 → 팔라딘 손실 → 도착 판정 → 재배치)와
+ * 스펙 G3 응답 순서·방송·영속화 규칙(G5a)을 고정한다. 순수 판정은 world/flee·combat/flee가 따로 고정하므로
+ * 여기서는 핸들러가 결과를 사상·반영·영속화하는 방식만 본다.
+ */
+
+const ME = 'char-1'
+const SOURCE = 100
+const TARGET = 200
+const NOW = 50
+
+const actor: ActorContext = { accountId: 'acct-1', characterId: ME }
+const flee = (id?: string): ClientCommand =>
+  id === undefined ? { type: 'combat:flee' } : { type: 'combat:flee', id }
+
+/** 출발 방 몬스터 — enemies에 도망자가 있으면 전투 중이다. */
+function enemyMonster(enemies: string[] = [ME]) {
+  return makeCreature('100:c0', '고블린', { enemies })
+}
+
+function sourceRoom(overrides: Partial<RoomNode> = {}): RoomNode {
+  return makeRoom({
+    roomId: SOURCE,
+    name: '출발방',
+    exits: [makeExitTo('북', TARGET)],
+    occupants: new Set([ME]),
+    creatures: [enemyMonster()],
+    ...overrides,
+  })
+}
+
+function targetRoom(overrides: Partial<RoomNode> = {}): RoomNode {
+  return makeRoom({
+    roomId: TARGET,
+    name: '도착방',
+    exits: [makeExitTo('남', SOURCE)],
+    ...overrides,
+  })
+}
+
+/** 스크립트 큐 rng — 값을 앞에서부터 꺼낸다. 큐가 비면 실패 굴림(100)이다. 소비 횟수를 센다. */
+function scriptedRng(values: number[] = []) {
+  const queue = [...values]
+  const rng = vi.fn((_min: number, _max: number): number => queue.shift() ?? 100)
+  return rng
+}
+
+interface Fixture {
+  readonly character?: Partial<Character>
+  readonly rooms?: readonly RoomNode[]
+  readonly rolls?: number[]
+  /** 전투상태를 등록한다. hp·mp는 문서 값과 다르게 덮어쓴다. */
+  readonly combat?: { readonly hpCurrent: number; readonly mpCurrent: number }
+}
+
+function setup(fixture: Fixture = {}) {
+  const rooms = fixture.rooms ?? [sourceRoom(), targetRoom()]
+  const graph = new Map<number, RoomNode>(rooms.map((room) => [room.roomId, room]))
+  const character = makeCharacter({
+    _id: ME,
+    currentRoom: SOURCE,
+    experience: 1000,
+    ...fixture.character,
+  })
+  const registry: LiveCharacterRegistry = createLiveCharacterRegistry()
+  registry.register({ character, inventory: [] })
+  const register = vi.spyOn(registry, 'register')
+
+  const combatRegistry: CombatRegistry = createCombatRegistry()
+  if (fixture.combat !== undefined) {
+    const live = { character, inventory: [] }
+    const state = assemblePlayerCombatState(live, composeCharacterFlags(character, NOW))
+    combatRegistry.register({ ...state, ...fixture.combat })
+  }
+
+  const tryMoveDeps: TryMoveDeps = {
+    resolveRoom: vi.fn((roomId: number) => graph.get(roomId)),
+    currentHour: () => 12,
+    broadcastLeave: vi.fn(),
+    broadcastJoin: vi.fn(),
+    onRoomEntered: vi.fn(),
+    onRoomLeft: vi.fn(),
+  }
+  const rng = scriptedRng(fixture.rolls)
+  const markCharacterDirty = vi.fn<(id: string, character: Character) => void>()
+  const deps: FleeHandlerDeps = {
+    liveRegistry: registry,
+    combatRegistry,
+    tryMoveDeps,
+    rng,
+    now: () => NOW,
+    markCharacterDirty,
+    resolveCharacterName: () => undefined,
+  }
+  const handler = createFleeHandler(deps)
+  const run = (command: ClientCommand = flee()): ServerEvent[] => [
+    ...normalizeHandlerEvents(handler(command, actor)),
+  ]
+  return { run, registry, register, tryMoveDeps, rng, markCharacterDirty, graph }
+}
+
+type Harness = ReturnType<typeof setup>
+
+/** 재배치·방송·훅이 없었음을 단언한다(G5a). */
+function expectNoRelocation(h: Harness): void {
+  expect(h.graph.get(SOURCE)?.occupants.has(ME)).toBe(true)
+  expect(h.graph.get(TARGET)?.occupants.has(ME) ?? false).toBe(false)
+  expect(h.tryMoveDeps.broadcastLeave).not.toHaveBeenCalled()
+  expect(h.tryMoveDeps.broadcastJoin).not.toHaveBeenCalled()
+  expect(h.tryMoveDeps.onRoomLeft).not.toHaveBeenCalled()
+  expect(h.tryMoveDeps.onRoomEntered).not.toHaveBeenCalled()
+  expect(h.registry.get(ME)?.character.currentRoom).toBe(SOURCE)
+}
+
+const PALADIN_21 = { class: PALADIN, level: 21, experience: 1000 } as const
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('createFleeHandler — 거부', () => {
+  it('combat:flee가 아닌 명령은 undefined다(방어선)', () => {
+    const h = setup()
+    expect(h.run({ type: 'debug:echo', text: 'x' })).toEqual([])
+  })
+
+  it('라이브 미등록이면 error{internal}이고 id를 반향한다', () => {
+    const h = setup()
+    h.registry.remove(ME)
+    expect(h.run(flee('c1'))).toEqual([
+      expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'c1' }),
+    ])
+    expect(h.rng).not.toHaveBeenCalled()
+  })
+
+  it('출발 방을 해석하지 못하면 error{internal}이다', () => {
+    const h = setup({ rooms: [targetRoom()] })
+    expect(h.run(flee('c2'))).toEqual([
+      expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'c2' }),
+    ])
+    expect(h.rng).not.toHaveBeenCalled()
+  })
+
+  it('비전투 + 후보 있음이면 rule_rejected이고 아무 부작용이 없다(G5a)', () => {
+    const h = setup({
+      rooms: [sourceRoom({ creatures: [enemyMonster([])] }), targetRoom()],
+      character: PALADIN_21,
+    })
+
+    expect(h.run(flee('c3'))).toEqual([
+      {
+        type: 'error',
+        code: 'rule_rejected',
+        message: '누구에게서 도망가시려구요?',
+        correlationId: 'c3',
+      },
+    ])
+    expect(h.rng).not.toHaveBeenCalled()
+    expectNoRelocation(h)
+    expect(h.register).not.toHaveBeenCalled()
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
+  })
+})
+
+describe('createFleeHandler — failed', () => {
+  const FAILED = { type: 'combat:flee', outcome: { kind: 'failed' }, expLost: 0 }
+
+  it('후보 0개(모든 출구 XCLOSD)면 failed이고 재배치·방송·마킹이 없다', () => {
+    const closed = [makeExitTo('북', TARGET, exitFlags(XCLOSD))]
+    const h = setup({ rooms: [sourceRoom({ exits: closed }), targetRoom()] })
+
+    expect(h.run()).toEqual([FAILED])
+    expect(h.rng).not.toHaveBeenCalled()
+    expectNoRelocation(h)
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
+  })
+
+  it('전 굴림 실패면 failed이고 rng 소비 = 후보 수다', () => {
+    const exits = [makeExitTo('북', TARGET), makeExitTo('동', TARGET), makeExitTo('서', TARGET)]
+    const h = setup({ rooms: [sourceRoom({ exits }), targetRoom()], rolls: [100, 100, 100] })
+
+    expect(h.run()).toEqual([FAILED])
+    expect(h.rng).toHaveBeenCalledTimes(3)
+    expectNoRelocation(h)
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
+  })
+
+  it('팔라딘 level 21이 후보 0개로 failed면 expLost 0이고 마킹이 없다', () => {
+    const closed = [makeExitTo('북', TARGET, exitFlags(XCLOSD))]
+    const h = setup({ rooms: [sourceRoom({ exits: closed }), targetRoom()], character: PALADIN_21 })
+
+    expect(h.run()).toEqual([FAILED])
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
+    expect(h.registry.get(ME)?.character.experience).toBe(1000)
+  })
+
+  it('팔라딘 level 21이 전 굴림 실패로 failed면 expLost 0이고 마킹이 없다', () => {
+    const h = setup({ character: PALADIN_21, rolls: [100] })
+
+    expect(h.run()).toEqual([FAILED])
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
+    expect(h.register).not.toHaveBeenCalled()
+  })
+})
+
+describe('createFleeHandler — bounced', () => {
+  const bounced = (reason: string, expLost = 0) => ({
+    type: 'combat:flee',
+    outcome: { kind: 'bounced', reason },
+    expLost,
+  })
+
+  it('dangling 출구가 선택되면 "그쪽으로 지도가 없습니다"로 되돌아온다', () => {
+    const h = setup({ rooms: [sourceRoom()], rolls: [1] })
+
+    expect(h.run()).toEqual([bounced('그쪽으로 지도가 없습니다')])
+    expectNoRelocation(h)
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
+  })
+
+  it('대상 방 lolevel > level이면 "어떤 힘에 의해 다시 되돌아 왔습니다."다', () => {
+    const h = setup({ rooms: [sourceRoom(), targetRoom({ lolevel: 50 })], rolls: [1] })
+
+    expect(h.run()).toEqual([bounced('어떤 힘에 의해 다시 되돌아 왔습니다.')])
+    expectNoRelocation(h)
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
+  })
+
+  it('CARETAKER여도 레벨 제한 방이면 되돌아온다(D13 도망 면제 없음)', () => {
+    const h = setup({
+      rooms: [sourceRoom(), targetRoom({ lolevel: 50 })],
+      character: { class: CARETAKER, level: 21 },
+      rolls: [1],
+    })
+
+    expect(h.run()).toEqual([bounced('어떤 힘에 의해 다시 되돌아 왔습니다.')])
+    expectNoRelocation(h)
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
+  })
+
+  it('대상 방 정원 초과면 "도망갈려는 방의 정원이 가득 찼습니다!"다', () => {
+    const full = targetRoom({ flags: roomFlags(RONEPL), occupants: new Set(['other']) })
+    const h = setup({ rooms: [sourceRoom(), full], rolls: [1] })
+
+    expect(h.run()).toEqual([bounced('도망갈려는 방의 정원이 가득 찼습니다!')])
+    expectNoRelocation(h)
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
+  })
+
+  it('팔라딘 level 21·exp 1000이 되돌아오면 손실 60을 반영·마킹하고 stats를 잇는다(D5·D16)', () => {
+    const h = setup({
+      rooms: [sourceRoom(), targetRoom({ lolevel: 50 })],
+      character: PALADIN_21,
+      rolls: [1],
+    })
+
+    const events = h.run()
+
+    const relive = h.registry.get(ME)
+    expect(relive?.character.experience).toBe(940)
+    expect(events).toEqual([
+      bounced('어떤 힘에 의해 다시 되돌아 왔습니다.', 60),
+      characterStatsEvent(relive!.character),
+    ])
+    expect(events.map((e) => e.type)).toEqual(['combat:flee', 'character:stats'])
+    expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)
+    expect(h.markCharacterDirty.mock.calls[0]?.[1].experience).toBe(940)
+    expect(h.markCharacterDirty.mock.calls[0]?.[1].currentRoom).toBe(SOURCE)
+    expectNoRelocation(h)
+  })
+})
+
+describe('createFleeHandler — bounced 재조회 실패', () => {
+  it('손실 반영 직전 재조회에 실패하면 error{internal}이고 마킹이 없다', () => {
+    const h = setup({
+      rooms: [sourceRoom(), targetRoom({ lolevel: 50 })],
+      character: PALADIN_21,
+      rolls: [1],
+    })
+    const first = h.registry.get(ME)
+    vi.spyOn(h.registry, 'get').mockReturnValueOnce(first).mockReturnValue(undefined)
+
+    expect(h.run(flee('c11'))).toEqual([
+      expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'c11' }),
+    ])
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
+  })
+})
+
+describe('createFleeHandler — fled', () => {
+  it('비팔라딘 성공 — combat:flee → world:room, 재배치·방송·훅·마킹 1회(P13)', () => {
+    const h = setup({ rolls: [1] })
+
+    const events = h.run(flee('c9'))
+
+    const target = h.graph.get(TARGET)!
+    const source = h.graph.get(SOURCE)!
+    expect(events).toEqual([
+      { type: 'combat:flee', outcome: { kind: 'fled', direction: '북' }, expLost: 0 },
+      { type: 'world:room', ...projectRoomView(target, () => undefined) },
+    ])
+    expect(source.occupants.has(ME)).toBe(false)
+    expect(target.occupants.has(ME)).toBe(true)
+    const exit = source.exits[0]
+    expect(h.tryMoveDeps.broadcastLeave).toHaveBeenCalledWith(
+      source,
+      { characterId: ME, currentRoomId: SOURCE },
+      { change: 'moved-out', mode: 'flee', exit },
+    )
+    expect(h.tryMoveDeps.broadcastJoin).toHaveBeenCalledWith(
+      target,
+      { characterId: ME, currentRoomId: SOURCE },
+      { change: 'moved-in', mode: 'flee', exit },
+    )
+    expect(h.tryMoveDeps.onRoomLeft).toHaveBeenCalledTimes(1)
+    expect(h.tryMoveDeps.onRoomEntered).toHaveBeenCalledTimes(1)
+    expect(h.registry.get(ME)?.character.currentRoom).toBe(TARGET)
+    expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)
+    expect(h.markCharacterDirty.mock.calls[0]?.[1].currentRoom).toBe(TARGET)
+  })
+
+  it('팔라딘 level 21 성공 — combat:flee → character:stats → world:room, 마킹 1회에 방·경험치 함께', () => {
+    const h = setup({ character: PALADIN_21, rolls: [1] })
+
+    const events = h.run()
+
+    const relive = h.registry.get(ME)!
+    expect(events).toEqual([
+      { type: 'combat:flee', outcome: { kind: 'fled', direction: '북' }, expLost: 60 },
+      characterStatsEvent(relive.character),
+      { type: 'world:room', ...projectRoomView(h.graph.get(TARGET)!, () => undefined) },
+    ])
+    expect(events.map((e) => e.type)).toEqual(['combat:flee', 'character:stats', 'world:room'])
+    expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)
+    const snapshot = h.markCharacterDirty.mock.calls[0]?.[1]
+    expect(snapshot?.currentRoom).toBe(TARGET)
+    expect(snapshot?.experience).toBe(940)
+  })
+
+  it('전투상태가 등록된 채 손실이 나면 stats.hpCurrent는 전투상태 hp다(P12)', () => {
+    const h = setup({ character: PALADIN_21, rolls: [1], combat: { hpCurrent: 7, mpCurrent: 3 } })
+
+    const stats = h.run().find((e) => e.type === 'character:stats')
+
+    expect(stats).toMatchObject({ hpCurrent: 7, mpCurrent: 3, experience: 940 })
+  })
+
+  it('비팔라딘이 전투상태가 등록된 채 fled하면 마킹 스냅샷 hp·mp가 전투상태 값이다(P12)', () => {
+    const h = setup({ rolls: [1], combat: { hpCurrent: 9, mpCurrent: 2 } })
+
+    const events = h.run()
+
+    expect(events.map((e) => e.type)).toEqual(['combat:flee', 'world:room'])
+    const snapshot = h.markCharacterDirty.mock.calls[0]?.[1]
+    expect(snapshot).toMatchObject({ hpCurrent: 9, mpCurrent: 2, currentRoom: TARGET })
+    expect(h.registry.get(ME)?.character).toBe(snapshot)
+  })
+
+  it('출발 방 몬스터의 enemies에 도망자가 그대로 남는다(§3)', () => {
+    const h = setup({ rolls: [1] })
+
+    h.run()
+
+    expect(h.graph.get(SOURCE)?.creatures[0]?.enemies).toEqual([ME])
+  })
+
+  it('이동 게이트를 거치지 않는다 — 출발 방이 전투 중이어도 도망은 성공한다', () => {
+    // 전투 게이트라면 "싸우는 중에는 이동할 수 없습니다"로 막혔을 상태다(enemies에 도망자 있음).
+    const h = setup({ rolls: [1] })
+
+    const [first] = h.run()
+
+    expect(first).toEqual({
+      type: 'combat:flee',
+      outcome: { kind: 'fled', direction: '북' },
+      expLost: 0,
+    })
+  })
+
+  it('재배치 훅이 엔트리를 교체하면 반영은 교체된 최신 문서 위에 한다(재조회)', () => {
+    const h = setup({ character: PALADIN_21, rolls: [1] })
+    vi.mocked(h.tryMoveDeps.onRoomEntered).mockImplementation(() => {
+      const current = h.registry.get(ME)!
+      h.registry.register({ ...current, character: { ...current.character, gold: 777 } })
+    })
+
+    h.run()
+
+    const character = h.registry.get(ME)?.character
+    expect(character).toMatchObject({ gold: 777, experience: 940, currentRoom: TARGET })
+    expect(h.markCharacterDirty.mock.calls[0]?.[1]).toBe(character)
+  })
+
+  it('재배치 뒤 재조회에 실패하면 error{internal}이고 마킹이 없다', () => {
+    const h = setup({ rolls: [1] })
+    vi.mocked(h.tryMoveDeps.onRoomEntered).mockImplementation(() => h.registry.remove(ME))
+
+    expect(h.run(flee('c10'))).toEqual([
+      expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'c10' }),
+    ])
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
+  })
+
+  it('첫 굴림이 실패하면 다음 후보 출구로 도망한다', () => {
+    const other = makeRoom({ roomId: 300, name: '동쪽방' })
+    const exits = [makeExitTo('북', TARGET), makeExitTo('동', 300)]
+    const h = setup({ rooms: [sourceRoom({ exits }), targetRoom(), other], rolls: [100, 1] })
+
+    const [first] = h.run()
+
+    expect(first).toMatchObject({ outcome: { kind: 'fled', direction: '동' } })
+    expect(h.registry.get(ME)?.character.currentRoom).toBe(300)
+  })
+})
