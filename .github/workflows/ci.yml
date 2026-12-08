@@ -47,7 +47,8 @@ jobs:
 
   # 전송 왕복 e2e — compose 스택(server+mongo)을 띄우고 Playwright 스위트를 실행한다.
   # verify와 의존이 없어 병렬로 돈다. turbo 태스크로 두지 않는다(스택 기동이 turbo 캐시 대상이 아님).
-  # 스텝마다 timeout-minutes를 두어, 어느 스텝이 멈춰도 실패 진단(8·9)과 정리(10)가 실행되게 한다.
+  # 스텝마다 timeout-minutes를 두어, 어느 스텝이 멈춰도 실패 진단(Collect compose logs·Upload diagnostics)과
+  # 정리(Stop stack)가 실행되게 한다.
   # job 상한 70분 = 스텝 상한 합 56분 + 여유 14분.
   e2e:
     runs-on: ubuntu-latest
