@@ -5,6 +5,7 @@ import { COMPOSE_TIMEOUT_MS, READY_TIMEOUT_MS, resetStack } from './stackReset'
 // 몬스터 공격 왕복 e2e(G4) — 시작 방(1번)에서 64번 쓰레기장까지 출구 버튼으로 걸어가 `생쥐` 행의 `공격`을 누르고,
 // 클릭 뒤 전투 로그에 새로 그려진 combat:attacked 행의 data-target-instance-id가 그 행의 data-instance-id와
 // 같은지 단언한다. 진입 직후 스탯 패널에 체력이 보이는지도 함께 확인한다(character:stats 진입 송신).
+// 진입 직후 소지품 패널이 빈 상태 문구를 보이는지도 확인한다(inventory:snapshot{entry} 진입 송신, 시드 캐릭터는 아이템 없음).
 //
 // 사전 조건: 호스트에 docker CLI가 있어야 한다. 이 스펙은 compose 스택(server+mongo, mongo 익명 볼륨 포함)을
 // **매 시도 재생성**한다(`stackReset.ts`) — 생쥐는 처치되면 100틱 뒤에야 돌아오고 시드 캐릭터는 마지막 위치에
@@ -61,6 +62,17 @@ test('몬스터 공격 왕복: 64번 방 생쥐 행의 공격이 그 instanceId�
     await expect(page.getByRole('region', { name: '스탯' })).toContainText('체력', {
       timeout: HANDSHAKE_TIMEOUT,
     })
+  })
+
+  await test.step('소지품 영역이 보인다', async () => {
+    // 진입 뷰가 inventory:snapshot{entry}를 보내므로 대기 문구 대신 두 구역의 빈 상태 문구가 그려진다.
+    // 시드 캐릭터 dev-char-1은 아이템이 없다. 줍기 경로는 처치 드롭이 확률적이라 단위·핸들러 테스트가 덮는다.
+    const inventoryRegion = page.getByRole('region', { name: '소지품', exact: true })
+    await expect(inventoryRegion).toBeVisible({ timeout: HANDSHAKE_TIMEOUT })
+    await expect(inventoryRegion).toContainText('걸치고 있는 것이 없습니다.', {
+      timeout: HANDSHAKE_TIMEOUT,
+    })
+    await expect(inventoryRegion).toContainText('없음.', { timeout: HANDSHAKE_TIMEOUT })
   })
 
   await test.step('출발 상태 확인 — 시작 방이 1번이다', async () => {

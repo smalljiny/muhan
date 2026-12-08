@@ -10,6 +10,7 @@ import { isCombatLogEvent } from './components/combatLogFilter'
 import { CommandInput } from './components/CommandInput'
 import { ConnectionStatus } from './components/ConnectionStatus'
 import { EventLog } from './components/EventLog'
+import { InventoryPanel } from './components/InventoryPanel'
 import { RoomPanel } from './components/RoomPanel'
 import { SayInput } from './components/SayInput'
 import { SessionErrorBanner } from './components/SessionErrorBanner'
@@ -146,7 +147,11 @@ export function App({ socketFactory }: AppProps = {}) {
                 disabled={controlsDisabled}
               />
             )}
-            {/* 방 패널과 이벤트 로그 사이 — 결과(progress:trained·소지품 요약)는 바로 아래 로그에, 거부는 오류
+            {/* 방 패널과 행동 막대 사이 — 방 상태 바로 아래에서 내 소지품을 보고, 이어지는 행동 막대의 `소지품`
+                버튼 결과(이벤트 로그 요약)와 위아래로 함께 읽힌다. 진입 스냅샷(inventory:snapshot{entry})은 방과
+                별개로 오므로 방이 없어도(room === null) 무조건 렌더하고, 첫 스냅샷 전에는 패널이 대기 문구를 보인다. */}
+            <InventoryPanel inventory={snapshot.inventory} />
+            {/* 소지품 패널 아래, 이벤트 로그 위 — 결과(progress:trained·소지품 요약)는 바로 아래 로그에, 거부는 오류
                 배너에 기존 경로로 보인다. 방이 아직 없어도(room === null) 명령은 보낼 수 있어 무조건 렌더한다. */}
             <ActionBar
               onTrain={train}

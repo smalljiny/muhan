@@ -5,6 +5,8 @@
 // 게임 명령, debug:echo 송신을 제공한다. 송신은 소켓이 OPEN일 때만 하고, 실패는 false + errors 기록으로 알린다.
 // 방 상태는 world:room 스냅샷으로 교체되고, 그 사이 world:presence 델타가 점유자·알림(notices)을 고친다.
 // 스탯 상태(stats)는 character:stats 스냅샷으로만 통째로 교체되고, 재연결 중에도 직전 값을 유지한다.
+// 본인 인벤 상태(inventory)는 inventory:snapshot으로 통째로 교체되고, inventory:added가 index 위치에 끼우며
+// progress:studied가 소비 항목을 뺀다(inventoryState.ts). 재연결 중에도 직전 값을 유지한다.
 // lastError 수명: transient 오류는 해제 집합 이벤트(errorLifetime.ts의 CLEARS_TRANSIENT_ERROR, refresh 표지가 붙은
 // world:room 제외) 처리 뒤 지우고,
 // sticky 오류(unauthorized·forbidden)는 새 transient 오류로 덮어쓰지 않고 dismissError()로만 지운다.
@@ -24,6 +26,7 @@ import {
 } from 'shared/protocol'
 import { appendBounded } from './appendBounded.js'
 import { clearsTransientErrorOn, isStickyError } from './errorLifetime.js'
+import { insertAt, removeById, type InventoryState } from './inventoryState.js'
 import { applyPresence } from './presence.js'
 
 /** 스냅샷 events가 유지하는 최근 수신 이벤트 건수 상한. */
@@ -150,6 +153,13 @@ export interface WsClientSnapshot {
    * 그래서 다른 캐릭터로 재진입하면 진입 뷰의 character:stats가 도착할 때까지 이전 값이 잠깐 남는다.
    */
   stats: StatsState | null
+  /**
+   * 본인 소지품(착용품 포함). 진입 전에는 null이고, inventory:snapshot(entry·list) 수신마다 items 순서
+   * 그대로 통째로 교체된다. inventory:added는 index 위치에 끼운 새 배열로(길이보다 크면 끝에 붙인다),
+   * progress:studied는 consumedObjectId 항목을 뺀 새 배열로 고친다. null인 동안 델타는 무시한다 —
+   * 진입 스냅샷이 곧 기준을 세운다. 재연결 구간에는 직전 값을 유지하고 새 진입 스냅샷이 교체한다(stats 선례).
+   */
+  inventory: InventoryState | null
 }
 
 export interface WsClientOptions {
@@ -179,6 +189,7 @@ export class WsClient {
     },
     room: null,
     stats: null,
+    inventory: null,
   }
 
   constructor(options: WsClientOptions) {
@@ -403,6 +414,25 @@ export class WsClient {
         this.setStats(stats)
         break
       }
+      case 'inventory:snapshot':
+        // 스냅샷이지 델타가 아니다 — items 순서 그대로 통째로 교체한다.
+        this.setInventory(event.items)
+        break
+      case 'inventory:added': {
+        // 기준 상태가 없으면 무시한다 — 곧 올 진입 스냅샷이 기준을 세운다.
+        const inventory = this.snapshot.inventory
+        if (inventory === null) break
+        this.setInventory(insertAt(inventory, event.item, event.index))
+        break
+      }
+      case 'progress:studied': {
+        // 소비 항목이 없으면 removeById가 같은 참조를 돌려준다 — 변화가 없으니 통지하지 않는다.
+        const inventory = this.snapshot.inventory
+        if (inventory === null) break
+        const next = removeById(inventory, event.consumedObjectId)
+        if (next !== inventory) this.setInventory(next)
+        break
+      }
       case 'error':
         this.applyError({ code: event.code, message: event.message })
         break
@@ -453,6 +483,12 @@ export class WsClient {
   /** 스탯 서브상태를 불변 재할당한다. 페이로드는 매번 새 객체라 동등성 조기 반환은 두지 않는다(setRoom 선례). */
   private setStats(stats: StatsState): void {
     this.snapshot = { ...this.snapshot, stats }
+    this.notify()
+  }
+
+  /** 인벤 서브상태를 불변 재할당한다. 호출부가 매번 새 배열을 넘기므로 동등성 조기 반환은 두지 않는다(setStats 선례). */
+  private setInventory(inventory: InventoryState): void {
+    this.snapshot = { ...this.snapshot, inventory }
     this.notify()
   }
 

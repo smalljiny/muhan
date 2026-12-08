@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 17`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 18`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(16 → 17)는 스탯·전투 패널의 `character:stats` 필드 추가다. 능력치 5-튜플 `stats`와 `gold`가 필수 필드로 더해졌다. 구버전 클라가 `strictObject`의 모르는 키를 거부하고, 구버전 서버의 `character:stats`는 새 필수 필드가 없어 신버전 클라가 거부하기 때문에 올렸다.
+- 직전 bump(17 → 18)는 인벤 패널의 `inventory:added` 필드 추가다. 삽입 위치 `index`(0 이상 정수)가 필수 필드로 더해졌다. 구버전 클라가 `strictObject`의 모르는 키를 거부하고, 구버전 서버의 `inventory:added`는 새 필수 필드가 없어 신버전 클라가 거부하기 때문에 올렸다.
+- 그 전 bump(16 → 17)는 스탯·전투 패널의 `character:stats` 필드 추가다. 능력치 5-튜플 `stats`와 `gold`가 필수 필드로 더해졌다. 구버전 클라가 `strictObject`의 모르는 키를 거부하고, 구버전 서버의 `character:stats`는 새 필수 필드가 없어 신버전 클라가 거부하기 때문에 올렸다.
 - 그 전 bump(15 → 16)는 구조화 명령 UI의 명령 필드 추가다. `combat:attack`·`item:get`의 `target`이 선택이 되고 `instanceId`가 더해졌으며, `progress:cast`에 `instanceId`·`characterId`가, `chat:said`에 필수 `speakerName`이 더해졌다. 구버전 서버·클라가 `strictObject`의 모르는 키를 거부하고, 구버전 클라가 `speakerName` 없는 `chat:said`와 `target` 없는 명령 형태를 다루지 못하기 때문에 올렸다.
 - 그 전 bump(14 → 15)는 #228의 `magic:cast` outcome `restored`, `magic:received` 이벤트 신설과 `magic:observed` target `player` 추가다. 새 `type`·`outcome`은 구버전 클라가 거부하고, `magic:observed`의 target 유니언에 variant가 늘면 구버전 클라가 `player` target을 파싱하지 못하기 때문에 올렸다.
 - 그 전 bump(13 → 14)는 #122의 `progress:cast` 명령과 `magic:cast`·`magic:observed` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하기 때문에 올렸다.
@@ -203,7 +204,7 @@
   - `reason: 'entry'`는 신규 진입·재연결 때 `world:room` 다음에 1회 보내는 상태 동기화이고, `reason: 'list'`는 `inventory:list` 응답이다. `entry`는 실명(PBLIND)과 무관하게 이름을 그대로 싣고 이벤트 로그 줄을 쓰지 않는다.
   - `InventoryItemView = { id: string(min 1), name: string, equipped: boolean, slot: int | null }`. `id`는 아이템 인스턴스 id(`_id`)로, `progress:studied.consumedObjectId`·후속 제거 델타가 같은 id로 짝짓는다. 착용하지 않으면 `slot`은 누락이 아니라 `null`이다. **OINVIS를 거르지 않고**(#222 D14), adjustment는 싣지 않는다(PDMAGI 관찰자 전용 정보, #222 D8). 스냅샷과 `inventory:added`가 같은 `inventoryItemViewSchema` 상수를 직접 참조해 어긋나지 않는다.
   - **`correlationId`를 싣지 않는다**(상태 이벤트). 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['inventory:snapshot'] = true`).
-- `{ type: 'inventory:added', item: InventoryItemView }` — 소지품 추가 델타(#222). 본인 인벤에 아이템 하나가 들어왔을 때 보낸다(줍기, 후속 꺼내기 등). 제거 델타 `inventory:removed`는 후속 이슈(버리기·넣기)에서 추가한다. **`correlationId`를 싣지 않고** transient 오류를 해제한다(`CLEARS_TRANSIENT_ERROR['inventory:added'] = true`).
+- `{ type: 'inventory:added', item: InventoryItemView, index: int(min 0) }` — 소지품 추가 델타(#222). `index`는 삽입한 뒤 라이브 인벤 배열에서 그 아이템의 위치로, `inventory:snapshot.items[]`와 같은 좌표계(착용품 포함)다. 서버 위치 판정의 단일 출처인 `insertById`의 결과를 그대로 싣고, 클라는 같은 위치에 끼워 서버 배열과 같은 순서를 유지한다(길이보다 크면 끝에 붙인다). 본인 인벤에 아이템 하나가 들어왔을 때 보낸다(줍기, 후속 꺼내기 등). 제거 델타 `inventory:removed`는 후속 이슈(버리기·넣기)에서 추가한다. **`correlationId`를 싣지 않고** transient 오류를 해제한다(`CLEARS_TRANSIENT_ERROR['inventory:added'] = true`).
 - **진입 이벤트 순서**(소켓별 순서 계약, #222) — 신규 진입(`session:entered`)과 link-dead 재연결(`session:resumed`) 모두 `enterCommand`가 `session:entered|resumed` → `world:room` → `inventory:snapshot{reason:'entry'}` → `character:stats` 순서로 보낸다(v17에서 `character:stats` 추가 — 클라가 첫 전투 전에도 스탯을 안다). 재연결은 레지스트리 등록을 건너뛰지만 스냅샷은 `place`가 돌려준 레지스트리 기준 엔트리에서 투영하므로(겹친 hydrate가 버려지는 사본을 돌려줘도) 두 경로 모두 현재 인벤이 실린다. 미해석 방이면 `world:room`만 생략하고 `inventory:snapshot{reason:'entry'}` → `character:stats`는 보낸다. 라이브 엔트리가 없으면(`live` 미지정) `world:room`과 두 스냅샷 모두 생략한다. 재접속 때 저장 대기 중이던 줍기·삭제도 반영된 인벤이 실린다([`save-policy.md`](save-policy.md) §재적재 시 미영속 objects 반영).
 - **줍기 성공 뒤 후속 `world:room`**(소켓별 순서 계약) — 줍는 사람은 금화면 `item:gotGold` → `character:stats` → `world:room`(`character:stats`는 가산 뒤 문서로 만들어 `gold`가 `item:gotGold.gold`와 같다), 일반 아이템이면 `item:got` → `inventory:added` → `world:room`을 핸들러 반환으로, 관찰자는 `item:observed` → `world:room`을 `sendToRoom`으로 받는다(`item:observed`는 금화·일반 아이템 공용이다). 방 뷰는 주운 아이템을 뺀 뒤 변환한다. 순서는 소켓마다 보장하고 줍는 사람과 관찰자 사이의 상대 순서는 계약하지 않는다. 이 `world:room`은 `refresh` 표지가 없는 플레이어 조작 경로 산출이라 관찰자의 transient 오류도 해제한다(다른 플레이어의 처치가 만든 `world:room`과 같은 기존 규칙). 처치로 방 바닥에 생긴 금화는 기존 통지기가 보내는 `world:room`의 `items`로 보인다.
 - `{ type: 'combat:round', creatureInstanceId: string(min 1), creatureName: string(min 1), received: null | { kind: 'melee', hit: boolean, damage: int, critical: boolean, fumble: boolean } | { kind: 'cast', damage: int }, counter: { hit: boolean, damage: int, critical: boolean, fumble: boolean } | null, monsterDied: boolean, youDied: boolean }` — 몬스터 tick 라운드 결과 통지. 몬스터가 행동한 라운드마다 라운드 수신자(표적·반격자) 각자에게 1건씩 보낸다.
@@ -411,7 +412,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 - **`debug:echo`는 무권한 노출** — 진단과 파이프라인 검증 전용이다. 프로덕션 빌드에서 제거할지, 플래그로 게이트할지는 후속 하드닝에서 다시 검토한다.
 - **`WS_HEARTBEAT_PONG_TIMEOUT_MS`는 미소비 예약 seam** — 현재 단일 인터벌 모델에서 pong별 실질 마감은 `PING_INTERVAL`이다. 이 필드를 낮춰도 종료 타이밍은 바뀌지 않는다.
 - **TLS는 TLS-ready pass-through만** — `buildApp`이 `https` 서버 옵션을 Fastify로 그대로 넘겨 `wss`를 지원한다. dev는 평문 loopback `ws`를 쓴다. 프로덕션 TLS 종단 지점(Fastify https vs 리버스 프록시)과 하트비트 인터벌 확정값(프록시 idle timeout 75% 규칙)은 배포/인프라 토픽에서 다시 조정한다.
-- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `17`). 지금까지의 변경 이력은 다음과 같다.
+- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `18`). 지금까지의 변경 이력은 다음과 같다.
   - 1→2: 라이브 월드 foundation의 `world:move`·`world:room`·`chat:said` 신설
   - 2→3: `progress:train` 명령·`progress:trained` 이벤트 신설
   - 3→4: E11 `world:room` 페이로드 확장
@@ -428,6 +429,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 14→15: #228 `magic:cast` outcome `restored`·`magic:received` 이벤트 신설, `magic:observed` target `player` 추가
   - 15→16: `combat:attack`·`item:get`의 `target` 선택화와 `instanceId` 추가, `progress:cast`의 `instanceId`·`characterId` 추가, `chat:said` 필수 `speakerName` 추가
   - 16→17: `character:stats`에 `stats`(능력치 5-튜플)·`gold` 추가
+  - 17→18: `inventory:added`에 필수 `index`(삽입 위치) 추가
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.

@@ -499,7 +499,7 @@ describe('describeEvent inventory events', () => {
   })
 
   it('renders inventory:added with the default raw JSON display', () => {
-    const event: ServerEvent = { type: 'inventory:added', item: item('단검') }
+    const event: ServerEvent = { type: 'inventory:added', item: item('단검'), index: 0 }
     expect(describeEvent(event)).toBe(JSON.stringify(event))
   })
 })

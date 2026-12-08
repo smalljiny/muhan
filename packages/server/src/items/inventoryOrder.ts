@@ -7,16 +7,20 @@ import { compareIdBytes } from 'shared'
  * 섞여도 라이브 순서와 재적재 순서(Mongo simple 콜레이션)가 같고, 서수 선택이 재접속 전후로 같다.
  */
 
+/** `insertById` 결과 — 새 인벤 배열과 그 안에서 넣은 문서의 위치. */
+export type InsertByIdResult<T> = { readonly inventory: T[]; readonly index: number }
+
 /**
- * `doc`을 `compareIdBytes` 순 위치에 넣은 새 배열을 돌려준다. 입력 배열은 변형하지 않는다.
+ * `doc`을 `compareIdBytes` 순 위치에 넣은 새 배열과 그 위치를 돌려준다. 입력 배열은 변형하지 않는다.
  *
  * 입력이 이미 정렬돼 있다고 가정한다. 같은 `_id`가 있으면 그 뒤에 넣는다(안정 삽입).
+ * `index`는 위치 판정 1회의 결과라 `inventory[index]`가 곧 `doc`이다 — 호출부가 다시 찾지 않는다.
  */
 export function insertById<T extends { readonly _id: string }>(
   inventory: readonly T[],
   doc: T,
-): T[] {
-  const index = inventory.findIndex((existing) => compareIdBytes(existing._id, doc._id) > 0)
-  const at = index === -1 ? inventory.length : index
-  return [...inventory.slice(0, at), doc, ...inventory.slice(at)]
+): InsertByIdResult<T> {
+  const found = inventory.findIndex((existing) => compareIdBytes(existing._id, doc._id) > 0)
+  const index = found === -1 ? inventory.length : found
+  return { inventory: [...inventory.slice(0, index), doc, ...inventory.slice(index)], index }
 }

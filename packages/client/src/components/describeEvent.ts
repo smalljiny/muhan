@@ -84,6 +84,7 @@ import {
   type SupportEffect,
   type SupportTarget,
 } from 'shared/protocol'
+import { formatNameGroup, groupAdjacentNames } from './groupAdjacentNames'
 
 type CombatRoundEvent = Extract<ServerEvent, { type: 'combat:round' }>
 type CombatAttackedEvent = Extract<ServerEvent, { type: 'combat:attacked' }>
@@ -337,24 +338,8 @@ function describeInventorySnapshot(event: InventorySnapshotEvent): string | null
   const carriedNames = event.items.filter((item) => !item.equipped).map((item) => item.name)
   if (carriedNames.length === 0) return '소지품: 없음.'
   const groups = groupAdjacentNames(carriedNames)
-  const entries = groups.map(({ name, count }) => (count >= 2 ? `${name} ${count}개` : name))
+  const entries = groups.map(formatNameGroup)
   return `소지품: ${entries.join(', ')}.`
-}
-
-interface NameGroup {
-  readonly name: string
-  readonly count: number
-}
-
-// 이웃한 같은 이름을 하나의 묶음으로 센다. 떨어져 있는 같은 이름은 별도 묶음으로 남긴다.
-function groupAdjacentNames(names: readonly string[]): readonly NameGroup[] {
-  return names.reduce<readonly NameGroup[]>((groups, name) => {
-    const last = groups.at(-1)
-    if (last !== undefined && last.name === name) {
-      return [...groups.slice(0, -1), { name, count: last.count + 1 }]
-    }
-    return [...groups, { name, count: 1 }]
-  }, [])
 }
 
 // null 조각(해당 사항 없음)을 빼고 separator로 잇는다.

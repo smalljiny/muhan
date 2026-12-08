@@ -676,6 +676,7 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
     expect(added).toMatchObject({
       type: 'inventory:added',
       item: { name: '단검', equipped: false, slot: null },
+      index: 0,
     })
     const room = await a.reader.next()
     expect(room).toMatchObject({ type: 'world:room', roomId: ROOM_START })

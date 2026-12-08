@@ -22,14 +22,17 @@ const SUPPLEMENTARY = '\u{1F600}'
 const HIGH_BMP = '�'
 
 describe('insertById', () => {
-  it('빈 인벤에 넣으면 원소 하나짜리 새 배열이다', () => {
+  it('빈 인벤에 넣으면 원소 하나짜리 새 배열이고 위치는 0이다', () => {
     const inventory: readonly ObjectInstance[] = []
-    const result = insertById(inventory, doc(OBJECT_ID))
-    expect(ids(result)).toEqual([OBJECT_ID])
-    expect(result).not.toBe(inventory)
+    const added = doc(OBJECT_ID)
+    const result = insertById(inventory, added)
+    expect(ids(result.inventory)).toEqual([OBJECT_ID])
+    expect(result.inventory).not.toBe(inventory)
+    expect(result.index).toBe(0)
+    expect(result.inventory[result.index]).toBe(added)
   })
 
-  it('혼재 id에서 compareIdBytes 순 위치에 삽입한다', () => {
+  it('혼재 id에서 compareIdBytes 순 위치에 삽입하고 그 위치를 돌려준다', () => {
     const sorted = [OBJECT_ID, SEED, KOREAN, HIGH_BMP, SUPPLEMENTARY]
     // 전제 — 고정한 기대 순서가 실제 compareIdBytes 순이다(JS 기본 정렬과는 다르다).
     expect([...sorted].sort(compareIdBytes)).toEqual(sorted)
@@ -37,16 +40,39 @@ describe('insertById', () => {
 
     for (const [index, id] of sorted.entries()) {
       const others = sorted.filter((other) => other !== id).map(doc)
-      const result = insertById(others, doc(id))
-      expect(ids(result)).toEqual(sorted)
-      expect(result[index]?._id).toBe(id)
+      const added = doc(id)
+      const result = insertById(others, added)
+      expect(ids(result.inventory)).toEqual(sorted)
+      expect(result.index).toBe(index)
+      expect(result.inventory[result.index]).toBe(added)
     }
   })
 
-  it('맨 앞·맨 끝 삽입', () => {
+  it('맨 앞 삽입은 위치 0, 맨 끝 삽입은 기존 길이다', () => {
     const inventory = [doc(SEED), doc(KOREAN)]
-    expect(ids(insertById(inventory, doc(OBJECT_ID)))).toEqual([OBJECT_ID, SEED, KOREAN])
-    expect(ids(insertById(inventory, doc(SUPPLEMENTARY)))).toEqual([SEED, KOREAN, SUPPLEMENTARY])
+
+    const first = doc(OBJECT_ID)
+    const atFront = insertById(inventory, first)
+    expect(ids(atFront.inventory)).toEqual([OBJECT_ID, SEED, KOREAN])
+    expect(atFront.index).toBe(0)
+    expect(atFront.inventory[atFront.index]).toBe(first)
+
+    const last = doc(SUPPLEMENTARY)
+    const atEnd = insertById(inventory, last)
+    expect(ids(atEnd.inventory)).toEqual([SEED, KOREAN, SUPPLEMENTARY])
+    expect(atEnd.index).toBe(inventory.length)
+    expect(atEnd.inventory[atEnd.index]).toBe(last)
+  })
+
+  it('같은 _id가 이미 있으면 그 뒤에 넣고 그 위치를 돌려준다(안정 삽입)', () => {
+    const existing = doc(SEED)
+    const inventory = [doc(OBJECT_ID), existing, doc(KOREAN)]
+    const added = doc(SEED)
+    const result = insertById(inventory, added)
+    expect(ids(result.inventory)).toEqual([OBJECT_ID, SEED, SEED, KOREAN])
+    expect(result.index).toBe(2)
+    expect(result.inventory[1]).toBe(existing)
+    expect(result.inventory[result.index]).toBe(added)
   })
 
   it('입력 배열과 원소를 변형하지 않고, 기존 원소 참조는 유지한다', () => {
@@ -58,8 +84,10 @@ describe('insertById', () => {
     const result = insertById(inventory, added)
     expect(inventory).toEqual(snapshot)
     expect(inventory).toHaveLength(2)
-    expect(result[0]).toBe(first)
-    expect(result[1]).toBe(added)
-    expect(result[2]).toBe(second)
+    expect(result.inventory[0]).toBe(first)
+    expect(result.inventory[1]).toBe(added)
+    expect(result.inventory[2]).toBe(second)
+    expect(result.index).toBe(1)
+    expect(result.inventory[result.index]).toBe(added)
   })
 })
