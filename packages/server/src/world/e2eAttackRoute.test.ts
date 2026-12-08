@@ -31,7 +31,6 @@ function makeDeps(graph: Map<number, RoomNode>, hour: number): TryMoveDeps {
     broadcastJoin: () => {},
     onRoomEntered: noopOnRoomEntered,
     onRoomLeft: noopOnRoomLeft,
-    rng: (exits) => exits[0],
   }
 }
 

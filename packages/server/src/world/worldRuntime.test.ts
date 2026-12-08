@@ -282,7 +282,6 @@ describe('createWorldRuntime — onRoomLeft를 tryMove leave 경로로 실행', 
       broadcastJoin: () => undefined,
       onRoomEntered: runtime.onRoomEntered,
       onRoomLeft: runtime.onRoomLeft,
-      rng: (exits) => exits[0],
     }
     // 게이트가 읽는 level·class·flags는 중립 값(level 10·FIGHTER·플래그 없음)이다.
     const mover = {

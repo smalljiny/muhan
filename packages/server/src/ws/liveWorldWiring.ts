@@ -31,7 +31,7 @@ import {
   type RoomPlayerByIdResolver,
   type RoomPlayerResolver,
 } from '../world/roomTargetResolvers.js'
-import { defaultFleeRng, type MoveActor, type TryMoveDeps } from '../world/tryMove.js'
+import { type MoveActor, type TryMoveDeps } from '../world/tryMove.js'
 import { ObjectId } from 'mongodb'
 import { createMarkObjectDeleted, type RawMarkDirty } from '../save/markObjectDeleted.js'
 import { createMarkObjectDirty } from '../save/markObjectDirty.js'
@@ -470,7 +470,6 @@ export function createLiveWorldWiring(
     broadcastJoin: presence.broadcastJoin,
     onRoomEntered: bundle.onRoomEntered,
     onRoomLeft: bundle.onRoomLeft,
-    rng: defaultFleeRng,
   }
   const moveDeps: MoveHandlerDeps = {
     liveRegistry: bundle.liveRegistry,

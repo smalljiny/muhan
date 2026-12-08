@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from 'vitest'
 import type { Character, RoomNode, ServerEvent } from 'shared'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import { createInstanceIdAllocator } from '../world/spawn.js'
-import { defaultFleeRng } from '../world/tryMove.js'
 import {
   makeExitTo,
   makeItem,
@@ -363,7 +362,6 @@ describe('createLiveWorldWiring (순수 팩토리)', () => {
     expect(wiring.moveDeps.liveRegistry).toBe(h.liveRegistry)
     expect(wiring.moveDeps.tryMoveDeps.resolveRoom(3)).toBe(worldGraph.get(3))
     expect(wiring.moveDeps.tryMoveDeps.currentHour()).toBe(12)
-    expect(wiring.moveDeps.tryMoveDeps.rng).toBe(defaultFleeRng)
     expect(wiring.moveDeps.now).toBe(h.bundle.now)
   })
 

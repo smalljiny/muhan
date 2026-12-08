@@ -50,16 +50,13 @@ export type TryMoveActor = MoveActor & Pick<MoveGateActor, 'level' | 'class' | '
 /**
  * 이동 mode — 출구 **선택 방식**만 결정한다(게이트 검사 본체는 공유). spec §3.4:
  *   - directional/named/sneak: 이름/방향 문자열(selector)로 출구를 선형 탐색.
- *   - flee: selector 무시, chooseFleeExit로 가시 출구를 선택.
+ *   - flee: 출구 선택·도착 판정은 `world/flee.ts`가 맡는다. `tryMove`는 받지 않고,
+ *     presence 문맥과 `relocateOccupant` ctx만 이 값을 쓴다.
  */
 export type MoveMode = 'directional' | 'named' | 'flee' | 'sneak'
 
-/**
- * flee 출구 선택자(rng) seam. 가시 출구 목록에서 하나를 고른다. E4-1b 기본은 결정적 stub
- * (`defaultFleeRng`, 첫 출구)이라 단위 테스트가 결정적으로 통과한다. 실 확률(65%+dex 굴림)·
- * 시드 규약은 E8-2 RNG 규약과 일치시켜 이 seam에 주입한다.
- */
-export type FleeRng = (exits: readonly ExitEdge[]) => ExitEdge | undefined
+/** `tryMove`가 받는 mode — 이름/방향 탐색 mode만. flee는 `relocateOccupant`로 직접 재배치한다. */
+export type TryMoveMode = Exclude<MoveMode, 'flee'>
 
 /**
  * tryMove 의존성 주입 seam(전역 금지 — 인자 주입). 실 연결은 워드 그래프·G2 게임시각·Story 5
@@ -93,8 +90,6 @@ export interface TryMoveDeps {
    * delete 後에 호출돼야 한다. E4-1b/기본 주입은 no-op이라 이동 로직·기존 테스트가 불변이다.
    */
   readonly onRoomLeft: (room: RoomNode, actor: MoveActor) => void
-  /** flee 출구 선택자 — chooseFleeExit에 위임된다. */
-  readonly rng: FleeRng
 }
 
 /** 결정적 기본 entry-hook — no-op. E4-2가 활성화·perm 리스폰 연결로 대체 주입한다. */
@@ -108,26 +103,6 @@ export type TryMoveResult =
   | { readonly ok: true; readonly arrivedRoom: RoomNode }
   | { readonly ok: false; readonly reason: string }
 
-// ── flee 출구 선택 (순수 함수) ────────────────────────────────────────────────
-
-/**
- * 결정적 기본 rng — 첫 가시 출구를 선택한다. E4-1b 단위 테스트를 결정적으로 통과시키는 stub.
- * 실 확률·시드는 E8-2에서 이 자리에 다른 FleeRng를 주입해 대체한다.
- */
-export const defaultFleeRng: FleeRng = (exits) => exits[0]
-
-/**
- * flee 시 가시 출구 중 하나를 rng로 선택한다. 빈 목록이면 undefined(도망칠 출구 없음).
- * 확률 로직은 주입 rng seam에 위임해 이 함수는 순수·결정적으로 유지된다.
- */
-export function chooseFleeExit(
-  visibleExits: readonly ExitEdge[],
-  rng: FleeRng,
-): ExitEdge | undefined {
-  if (visibleExits.length === 0) return undefined
-  return rng(visibleExits)
-}
-
 // ── mode별 출구 해석 ──────────────────────────────────────────────────────────
 
 /**
@@ -139,10 +114,7 @@ export function chooseFleeExit(
  * 조용히 막힌다. 잠금·닫힘 등 통행 게이트는 이 필터 뒤에서 `evaluateMoveGates`가
  * 따로 검사한다(아래 gate 검사 단계).
  *
- * 주의: flee 후보 목록도 이 필터를 공용으로 써서 오라클과 다르다. 오라클 도주
- * (command7.c:49-52)는 XSECRT와, PDINVI가 없을 때 XINVIS 출구도 후보에서 뺀다.
- * 가시성 비트 외에도 오라클 도주는 닫힌 출구·통행 조건 출구 등을 후보 단계에서 미리 거른다.
- * 도주 동작 수정은 #198(도망) 담당이며 여기서는 동작을 바꾸지 않는다.
+ * 도망 후보 필터(XSECRT·XINVIS·닫힌 출구 등)는 `world/flee.ts`가 담당하며 이 필터와 무관하다.
  */
 function isNotNoSee(exit: ExitEdge): boolean {
   return !hasFlag(exit.flags, XNOSEE)
@@ -150,23 +122,13 @@ function isNotNoSee(exit: ExitEdge): boolean {
 
 /**
  * mode에 따라 source 방에서 사용할 출구를 해석한다. 못 찾으면 undefined.
- *   - directional/named/sneak: selector와 이름이 일치하고 XNOSEE 아닌 출구를 선형 탐색.
- *   - flee: 가시 출구(XNOSEE 제외) 중 rng로 선택.
+ * selector와 이름이 일치하고 XNOSEE 아닌 출구를 선형 탐색한다.
  *
  * directional/named/sneak 3개 mode는 이 seam에서 **의도적으로 동일한** 이름 탐색이다 —
  * 원본은 방향어(2/ㄴ→남)를 이름으로 정규화(A3 §2)하고, sneak의 은신 유지 판정은 §3.3 게이트 14
- * (은신, E5/E6 대기) stub 담당이라 출구 선택 단계에서는 갈리지 않는다. flee만 확률 선택으로 분기.
+ * (은신, E5/E6 대기) stub 담당이라 출구 선택 단계에서는 갈리지 않는다.
  */
-function resolveExit(
-  sourceRoom: RoomNode,
-  selector: string,
-  mode: MoveMode,
-  rng: FleeRng,
-): ExitEdge | undefined {
-  if (mode === 'flee') {
-    const visibleExits = sourceRoom.exits.filter(isNotNoSee)
-    return chooseFleeExit(visibleExits, rng)
-  }
+function resolveExit(sourceRoom: RoomNode, selector: string): ExitEdge | undefined {
   return sourceRoom.exits.find((exit) => isNotNoSee(exit) && exit.name === selector)
 }
 
@@ -176,24 +138,51 @@ function resolveExit(
 const NO_EXIT: TryMoveResult = { ok: false, reason: '길이 막혀 있습니다' }
 
 /**
- * 통합 이동. 4개 mode가 이 단일 경로를 공유하고 출구 선택 방식만 분기한다.
+ * 통과 후 재배치 — leave 방송 → 출발 방 점유자 제거 → onRoomLeft → 도착 방 점유자 추가 →
+ * join 방송 → onRoomEntered. 이동(`tryMove`)과 도망이 같은 순서를 공유한다.
+ * 라이브 가변 carve-out: occupants Set in-place 변경(worldGraph 타입 주석과 일치).
+ * 게이트 검사는 호출부 책임이며 이 함수는 검사 없이 재배치만 한다.
+ */
+export type RelocateDeps = Pick<
+  TryMoveDeps,
+  'broadcastLeave' | 'broadcastJoin' | 'onRoomLeft' | 'onRoomEntered'
+>
+
+export function relocateOccupant(
+  deps: RelocateDeps,
+  sourceRoom: RoomNode,
+  targetRoom: RoomNode,
+  actor: MoveActor,
+  ctx: { readonly mode: MoveMode; readonly exit: ExitEdge },
+): void {
+  const { mode, exit } = ctx
+  deps.broadcastLeave(sourceRoom, actor, { change: 'moved-out', mode, exit }) // actor는 아직 출발 방 점유자
+  sourceRoom.occupants.delete(actor.characterId)
+  deps.onRoomLeft(sourceRoom, actor) // delete 後여야 빈 방 deactivate 성립(E4-2)
+  targetRoom.occupants.add(actor.characterId)
+  deps.broadcastJoin(targetRoom, actor, { change: 'moved-in', mode, exit }) // actor는 이미 도착 방 점유자
+  deps.onRoomEntered(targetRoom, actor) // 활성화·perm 리스폰(E4-2 Story 4)
+}
+
+/**
+ * 통합 이동. 이름/방향 mode가 이 단일 경로를 공유하고 출구 선택 방식만 분기한다.
  *
  * 순서: (1) source 방 해석 → (2) mode별 출구 해석(gate 1 + XNOSEE 제외) → (3) target 해석 →
- * (4) 공유 게이트 검사 실행 → 통과 시 (5a) leave 방송 (5b) 점유자 재배치 (5c) join 방송.
+ * (4) 공유 게이트 검사 실행 → 통과 시 (5) relocateOccupant.
  * 어느 단계든 거부되면 이동을 취소하고(재배치·방송 없음) 거부 결과를 반환한다.
  */
 export function tryMove(
   deps: TryMoveDeps,
   actor: TryMoveActor,
   selector: string,
-  mode: MoveMode,
+  mode: TryMoveMode,
 ): TryMoveResult {
   // (1) 출발 방 = resolveRoom(actor.currentRoomId). 없으면 거부.
   const sourceRoom = deps.resolveRoom(actor.currentRoomId)
   if (sourceRoom === undefined) return NO_EXIT
 
   // (2) mode별 출구 해석 — gate 1(존재) + XNOSEE 탐색 제외. 못 찾으면 거부.
-  const exit = resolveExit(sourceRoom, selector, mode, deps.rng)
+  const exit = resolveExit(sourceRoom, selector)
   if (exit === undefined) return NO_EXIT
 
   // (3) 도착 방 = resolveRoom(exit.targetRoomId). 미해석(dangling)이면 게이트 검사가 거부하므로
@@ -201,7 +190,6 @@ export function tryMove(
   const targetRoom = deps.resolveRoom(exit.targetRoomId)
 
   // (4) 공유 게이트 검사(Story 6) — dangling·전투·XLOCKD·XCLOSD·시간·경비·레벨·정원 등 순서 보존.
-  //     flee 도착 후 정원(17) 재검사도 이 1회 실행이 표현한다(별도 2차 실행 불필요).
   //     전투·경비는 출발 방 몬스터를, 레벨·경비는 이동자 level·class·flags를 읽는다.
   const gate = evaluateMoveGates({
     exit,
@@ -221,14 +209,8 @@ export function tryMove(
   // 타입 좁힘을 위한 방어 — 도달 불가 경로.
   if (targetRoom === undefined) return NO_EXIT
 
-  // (5) 통과 — spec §3.3 순서. 라이브 가변 carve-out: occupants Set in-place 변경(worldGraph
-  //     타입 주석과 일치, 프로젝트 immutability 규칙의 승인된 예외).
-  deps.broadcastLeave(sourceRoom, actor, { change: 'moved-out', mode, exit }) // (5a) actor는 아직 출발 방 점유자
-  sourceRoom.occupants.delete(actor.characterId) // (5b) 재배치
-  deps.onRoomLeft(sourceRoom, actor) // (5b') leave-hook — 빈 방 비활성화(E4-2). delete 後여야 deactivate 성립
-  targetRoom.occupants.add(actor.characterId)
-  deps.broadcastJoin(targetRoom, actor, { change: 'moved-in', mode, exit }) // (5c) actor는 이미 도착 방 점유자
-  deps.onRoomEntered(targetRoom, actor) // (5d) entry-hook — 활성화·perm 리스폰(E4-2 Story 4)
+  // (5) 통과 — 공용 재배치(leave 방송 → 이동 → 훅 → join 방송).
+  relocateOccupant(deps, sourceRoom, targetRoom, actor, { mode, exit })
 
   return { ok: true, arrivedRoom: targetRoom }
 }

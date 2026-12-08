@@ -3,7 +3,7 @@ import { SPELL_NO, type Character, type RoomNode } from 'shared'
 import { XLOCKD, XSECRT } from '../../world/door.js'
 import { OHIDDN, MINVIS, MPGUAR } from '../../world/hexFlags.js'
 import { XPGUAR } from '../../world/moveGates.js'
-import { defaultFleeRng, type TryMoveDeps } from '../../world/tryMove.js'
+import type { TryMoveDeps } from '../../world/tryMove.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { createMarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import {
@@ -86,7 +86,6 @@ function makeTryMoveDeps(rooms: RoomNode[]) {
     broadcastJoin: vi.fn(),
     onRoomEntered: vi.fn(),
     onRoomLeft: vi.fn(),
-    rng: defaultFleeRng,
   }
   return { deps, graph }
 }
