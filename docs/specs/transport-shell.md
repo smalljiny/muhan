@@ -104,11 +104,56 @@ Playwright e2e(`e2e/transport.spec.ts`)는 호스트에서 실행하며 compose(
 
 compose는 선택적 `test` profile로 `docker compose --profile test run --rm test`가 `shared`·`client`·`server`(mongodb-memory-server 통합 테스트 제외) 유닛 스위트를 클린 컨테이너에서 실행하는 도커 재현 경로를 제공한다. 기본 `up`에는 포함되지 않으며, 커버리지 게이트는 호스트/CI가 담당한다.
 
+### e2e CI 실행
+
+`.github/workflows/ci.yml`의 `e2e` job이 위 로컬 절차를 push·PR마다 실행한다. `verify` job과 `needs` 없이 병렬로 돌고, 트리거(`develop`·`main` push와 모든 `pull_request`)와 `permissions: contents: read`를 `verify`와 공유하며 경로 필터·`concurrency`는 두지 않는다. 스텝은 다음 순서다.
+
+1. Checkout → 2a Setup pnpm(`packageManager` 단일 출처) → 2b Setup Node 24 → 3 `pnpm install --frozen-lockfile` → 4 `playwright install --with-deps chromium`
+5. Start stack — 저장소 루트에서 `docker compose up -d --build`. `set -o pipefail`과 `tee`로 출력을 `<runner.temp>/e2e-logs/stack-up.log`에 남긴다. 로그를 워크스페이스 밖에 두는 것은 `Dockerfile.dev`의 `COPY . .` 빌드 컨텍스트에 쓰는 중인 로그가 섞이지 않게 하기 위해서다. 루트에서 기본 프로젝트 이름으로 띄우므로 `attack.spec.ts`의 `resetStack()`(`-f <루트>/docker-compose.yml`)과 같은 compose 프로젝트·이미지를 쓴다.
+6. Wait for server — README 2단계와 같은 `/health` 폴링(전체 60초, 요청마다 2초).
+7. Run e2e — `pnpm --filter client e2e`. 러너가 `CI=true`를 설정하므로 재시도 1회(재시도에서 통과하면 `flaky`로 보고되고 job은 green), `globalTimeout` 12분(스텝 7 상한 15분보다 먼저 끊어 결과 출력·trace 기록 시간을 남긴다), `trace: 'retain-on-failure'`(실패한 각 시도의 trace 보존)가 적용된다. 로컬은 `globalTimeout` 0(무제한)과 `on-first-retry`를 유지한다.
+8. Collect compose logs(`if: failure()`) — `docker compose ps -a`와 `docker compose logs --no-color --timestamps`를 `compose.log`에 남긴다. 컨테이너가 없거나 목록 조회가 실패하면 그 사유를, logs 명령의 종료 코드를 함께 적고, 스텝 자체는 항상 성공으로 끝난다.
+9. Upload diagnostics(`if: failure()`) — `packages/client/test-results/`와 `<runner.temp>/e2e-logs/`를 `e2e-diagnostics-<run_attempt>` artifact로 올린다. 보존 7일, `if-no-files-found: warn`. 성공 런에서는 올리지 않는다.
+10. Stop stack(`if: always()`, `continue-on-error: true`) — `docker compose down -v`. 정리 실패는 job 결과에 영향을 주지 않는다.
+
+e2e는 turbo 태스크로 두지 않는다. 결과가 Docker 스택이라는 외부 상태에 달려 있어 turbo 캐시 적중이 회귀를 숨기고, 태스크로 두면 `verify-turbo-hash.mjs` 계약도 함께 늘어나기 때문이다. 브라우저·Docker 레이어 캐시도 두지 않는다 — 아래 실측상 e2e job이 `verify`보다 짧다.
+
+실패 유형별 artifact는 다음과 같다. artifact 안에서는 두 업로드 경로의 공통 상위 기준으로 `_temp/e2e-logs/`와 `<repo>/<repo>/packages/client/test-results/`로 나뉜다.
+
+| 실패 유형 | CI 결과 | artifact 내용 |
+|---|---|---|
+| 정상 통과(재시도 통과 포함) | green | 업로드 없음 |
+| 테스트 본문 최종 실패(재시도 후에도 단언·조작 실패) | red | 실패한 각 시도의 trace(`test-results/**/trace.zip`, 재시도는 `-retry1` 디렉토리), `stack-up.log`, `compose.log` |
+| 준비 스텝 실패 — Checkout·pnpm/Node 설정·install·브라우저 설치(스텝 1~4) | red | `compose.log`만 올라간다. Checkout 실패면 compose 파일이 없어 컨테이너 목록 조회 실패 사유(ps 종료 코드)가, 그 뒤 스텝 실패면 컨테이너 없음 사유가 수집 명령 종료 코드와 함께 기록된다. 원인은 job 로그에 남는다 |
+| 컨테이너 생성 전 실패 — 이미지 빌드·`up` 실패 | red | `stack-up.log`(실패 원인 메시지 포함). `compose.log`에는 컨테이너 로그가 없다는 사유와 수집 명령 종료 코드 |
+| trace 미생성 실패 — `/health` 대기 실패, Vite 부팅 실패, `attack.spec.ts` `beforeAll`의 스택 재생성 실패 | red | `stack-up.log`, `compose.log`(서버·mongo 로그). Vite·Playwright 오류 출력은 job 로그에 남는다. `test-results/`가 비어도 업로드는 실패하지 않는다 |
+| 실행 중 시간 초과 — Playwright `globalTimeout` 또는 스텝 7 상한 | red | `stack-up.log`, `compose.log`는 보장한다. 중단 시점까지 생성된 `test-results/`는 포함하되 trace 생성은 보장하지 않는다 |
+
+job이 취소되거나 job 상한(70분)으로 끊기면 `failure()` 조건인 스텝 8·9의 실행은 보장되지 않는다(스텝 10은 `always()`라 실행될 수 있으나 역시 보장하지 않는다). 시간 초과는 스텝별 `timeout-minutes`로 먼저 끊어 실패 후 스텝이 돌게 한다. `attack.spec.ts`가 재시도하면 스택을 다시 만들므로 `compose.log`에는 마지막으로 만든 컨테이너의 로그만 남는다(첫 실패 시점 로그 보존은 후속 과제).
+
+스텝 상한과 실측(2026-12-08, PR #243의 정상 런 [47992967287](https://github.com/smalljiny/muhan/actions/runs/47992967287)·[47997567070](https://github.com/smalljiny/muhan/actions/runs/47997567070), 8·9는 실패 관찰 런의 최대값)은 다음과 같다. 모든 스텝이 상한의 50% 이하라 상한을 조정하지 않았다. job 상한 70분은 스텝 상한 합 56분에 여유 14분을 더한 값이다.
+
+| # | 스텝 | 상한 | 실측 최대 | 비율 |
+|---|------|------|----------|------|
+| 1 | Checkout | 3분 | 6초 | 3% |
+| 2a | Setup pnpm | 3분 | 2초 | 1% |
+| 2b | Setup Node | 5분 | 7초 | 2% |
+| 3 | Install dependencies | 5분 | 2초 | 1% |
+| 4 | Install Playwright browser | 5분 | 34초 | 11% |
+| 5 | Start stack | 10분 | 58초 | 10% |
+| 6 | Wait for server | 2분 | 2초 | 2% |
+| 7 | Run e2e | 15분 | 13초 | 1% |
+| 8 | Collect compose logs | 2분 | 1초 | 1% |
+| 9 | Upload diagnostics | 3분 | 2초 | 1% |
+| 10 | Stop stack | 3분 | 1초 | 1% |
+
+e2e job 전체는 1분 39초~1분 52초, 같은 런의 `verify` job은 2분 3초~2분 10초였다.
+
 ## 제약사항
 
 - **dev/test 전용** — `DEV_LOGIN_ENABLED`·시드 인증·`Dockerfile.dev`·compose 스택은 모두 dev/test 하네스다. 프로덕션 배포용 이미지 최적화·멀티스테이지 Dockerfile은 범위 밖이며, 프로덕션 Firebase 인증은 다루지 않는다(dev seed만).
 - **수동 재연결만** — `WsClient.reconnect()`는 사용자가 트리거하는 명시 호출뿐이다. 자동 재연결·백오프·`session:resumed`를 통한 상태 복원 흐름은 이 토픽에 없다.
 - **캐릭터 선택·게임플레이 뷰는 범위 밖** — 캐릭터 목록·선택·생성·진입 UI는 E10([`session-entry.md`](session-entry.md)), 방·전투·인벤·채팅 등 게임플레이 뷰는 E11~E13(대응 프로토콜 미존재)이 담당한다. E9-1이 두었던 자동 `selectCharacter` 스텁은 E10이 사용자 조작 기반 선택으로 대체했다.
-- **CI 파이프라인 통합 없음** — 로컬 Docker 실행 절차만 다루며, CI 연결은 후속 토픽이다.
+- **e2e CI는 실행만** — e2e는 CI `e2e` job이 push·PR마다 실행한다. 브라우저·Docker 레이어 캐시와 브랜치 보호 필수 체크 지정은 범위 밖이다.
 - **디자인·테마·레이아웃 폴리시 없음** — 컴포넌트는 최소 시맨틱 마크업만 제공한다(FE-6 경계).
 - **인증·세션·핸드셰이크 로직은 소비만** — `preValidation` 게이트·버전 협상 상태표·세션 FSM 자체의 기준은 [`transport-protocol.md`](transport-protocol.md)·[`auth-session.md`](auth-session.md)이며, 이 문서는 그 계약을 client가 어떻게 소비하는지만 기술한다.
