@@ -6,7 +6,7 @@
 
 E4-1a 런타임 뼈대(1Hz `WorldClock`·타이머 주입 확장 지점(seam)·graceful shutdown) 위에 무한 월드의 이동·방 서브시스템을 얹는다. 콘텐츠 출처는 `docs/notes/game-analysis-20260625/a4-movement-rooms.md`(A4)이며, 무한 월드가 **좌표 없는 방향성 그래프**, 이동이 **순차 게이트 검사 → 점유자 리스트 재배치**, 문이 별도 엔티티가 아니라 **출구 플래그 상태머신**, 방이 곧 **메시지 채널**이라는 오라클 분석을 충실히 이식한다. 구현 방식(원본 4중 이동 코드 복제·`load_rom` LRU 캐시·연결 리스트·`F_ISSET` 비트 배열)은 신규 스택으로 재설계한다.
 
-캐릭터 스탯·전투·진영·레벨 게이트의 *실 강제*, 인벤토리·플레이어 WS 명령 연결, 클라측 automap 렌더는 범위 밖이며 seam으로 남긴다. A4 §1 20단 게이트 순서는 콘텐츠로 보존하되 **입력이 존재하는 강제 게이트 6종만 실 거부**하고 나머지는 순서-유지 pass-through stub이다.
+진영·인벤토리 게이트, 클라측 automap 렌더는 범위 밖이며 seam으로 남긴다. A4 §1 20단 게이트 순서는 콘텐츠로 보존하되 **입력이 존재하는 강제 게이트 9종만 실 거부**하고(전투·경비·레벨 포함) 나머지는 순서-유지 pass-through stub이다.
 
 ## 구조 / 스키마
 
@@ -17,8 +17,10 @@ E4-1a 런타임 뼈대(1Hz `WorldClock`·타이머 주입 확장 지점(seam)·g
 | `RoomNode`·`ExitEdge`·`getDirectionHints` | `packages/shared/src/worldGraph.ts` | 인메모리 그래프 타입 + 방향 힌트 파생 순수 함수 |
 | `loadWorldGraph` | `packages/server/src/world/worldGraph.ts` | `data/world/rooms.json` → `Map<roomId, RoomNode>` 로드 |
 | `createGameTime` | `packages/server/src/world/gameTime.ts` | 게임시각 진행 월드클럭 슬롯 + `currentHour()` seam |
-| `tryMove`·`chooseFleeExit` | `packages/server/src/world/tryMove.ts` | 통합 이동 경로 + flee 출구 선택 |
-| `evaluateMoveGates` + 게이트 predicate | `packages/server/src/world/moveGates.ts` | A4 §1 게이트 검사(강제 6 + 순서-유지 stub) |
+| `tryMove`·`relocateOccupant` | `packages/server/src/world/tryMove.ts` | 통합 이동 경로 + 이동·도망이 공유하는 점유자 재배치 |
+| `selectFleeExit`·`checkFleeArrival` | `packages/server/src/world/flee.ts` | 도망 출구 선택(후보 필터·비전투 판정·순차 굴림)과 도착 판정(순수) |
+| `createFleeHandler` | `packages/server/src/ws/handlers/flee.ts` | `combat:flee` 핸들러(조립은 `ws/fleeWiring.ts`) |
+| `evaluateMoveGates` + 게이트 predicate | `packages/server/src/world/moveGates.ts` | A4 §1 게이트 검사(강제 9종 + 순서-유지 stub) |
 | door 전이 함수·`keyMatch`·플래그 헬퍼 | `packages/server/src/world/door.ts` | open/close/lock/unlock 상태머신 + 열쇠 매칭 |
 | `createCheckExitsSlot` | `packages/server/src/world/checkExits.ts` | 출구 타이머 자동 재잠금/재닫힘 월드클럭 슬롯 |
 | `createRoomChannelAdapter` | `packages/server/src/ws/roomChannelAdapter.ts` | `ChannelPort` 실 구현 — 방 멤버 동기 fan-out |
@@ -44,6 +46,8 @@ export type RoomNode = {
   items: ItemInstance[]
   flags: number[]         // 64비트 raw 방 flags(8바이트). 불변(콘텐츠)
   occupants: Set<string>  // 방에 있는 characterId 집합. 라이브 가변
+  lolevel?: number        // 방 레벨 하한(원본 room.lolevel). 0은 제한 없음. 불변
+  hilevel?: number        // 방 레벨 상한(원본 room.hilevel). 0은 제한 없음. 불변
 }
 
 export type DirectionHints = { cardinal: ExitEdge[]; other: ExitEdge[] }
@@ -51,6 +55,8 @@ export function getDirectionHints(room: RoomNode): DirectionHints
 ```
 
 **가변성 경계** (프로젝트 CRITICAL immutability 규칙의 의도된 carve-out): 라이브 가변은 `RoomNode.occupants`(점유자 Set)와 `ExitEdge.flags`·`ExitEdge.ltime`(문 상태머신)뿐이다. 정적 로드 필드 전부와 `RoomNode.flags`(64비트 방 flags)는 불변이다. 방 flags(불변)와 출구 flags(가변 문 상태)를 혼동하지 않는다.
+
+`lolevel`·`hilevel`은 타입상 선택 필드지만 `loadWorldGraph`가 항상 채운다(`rooms.json`의 값, 없으면 0). 소비자(`levelGate`·`checkFleeArrival`)는 `?? 0`으로 읽어 필드가 없는 손수 만든 노드도 "제한 없음"으로 다룬다. 기준 데이터에서 `lolevel > 0`인 방은 37곳, `hilevel > 0`인 방은 2곳이다.
 
 `getDirectionHints`는 노드 필드로 인스턴스를 생성하지 않는 on-demand 파생 조회다. 출구를 기본 6방향(`동/서/남/북/위/밑`)과 그 외(명명·대각·밖)로 분류한다. 무한 월드에는 좌표(x/y/z)가 없어 좌표를 합성하지 않는다.
 
@@ -62,19 +68,55 @@ export function getDirectionHints(room: RoomNode): DirectionHints
 
 ### tryMove 통합 이동 경로
 
-원본 A4 §8의 4중 복제 이동 코드(`move`/`go`/`flee`/`sneak`)를 단일 `tryMove(deps, actor, selector, mode)`로 통합한다. `mode ∈ {directional, named, flee, sneak}`는 **출구 선택 방식만** 분기하고 게이트 검사 본체·통과 후 부수효과는 전 mode가 공유한다.
+원본 A4 §8의 4중 복제 이동 코드(`move`/`go`/`flee`/`sneak`)를 단일 `tryMove(deps, actor, selector, mode)`로 통합한다. `tryMove`가 받는 mode는 `TryMoveMode = Exclude<MoveMode, 'flee'>`, 곧 `directional | named | sneak`다. 셋은 **출구 선택 방식만** 갈리고 게이트 검사 본체·통과 후 부수효과를 공유한다. `flee`는 `MoveMode`에는 남아 있지만 `tryMove`가 받지 않는다. 도망은 자체 출구 선택·도착 판정(아래 §도망 경로)을 쓰고 공용 게이트 검사를 타지 않으며, 재배치만 `relocateOccupant`로 공유한다. `flee` mode 값은 presence 문맥과 `relocateOccupant` ctx에만 쓰인다.
 
-의존성은 인자 주입 seam(`TryMoveDeps`: `resolveRoom`·`currentHour`·`broadcastLeave`·`broadcastJoin`·`rng`)으로 받는다(전역 금지). 순서:
+이동자는 `TryMoveActor = MoveActor & { level, class, flags }`다. 전투·경비·레벨 게이트가 읽는 값이며, `flags`는 호출부(move 핸들러)가 `composeCharacterFlags(character, now)`로 1회 합성한다. 그래서 `MoveHandlerDeps`가 `now: () => number`(번들 시계와 같은 인스턴스)를 주입받는다. 방송·훅 seam이 받는 `MoveActor`는 넓히지 않는다(presence 방송·사망 재배치·부활 통지는 게이트를 타지 않는다).
+
+의존성은 인자 주입 seam(`TryMoveDeps`: `resolveRoom`·`currentHour`·`broadcastLeave`·`broadcastJoin`·`onRoomEntered`·`onRoomLeft`)으로 받는다(전역 금지). 순서:
 
 1. 출발 방 = `resolveRoom(actor.currentRoomId)`. 없으면 거부.
-2. mode별 출구 해석 — `directional/named/sneak`는 `selector`와 이름이 일치하고 `XNOSEE` 아닌 출구를 선형 탐색, `flee`는 가시 출구 중 `chooseFleeExit(visibleExits, rng)`로 선택. 못 찾으면 거부.
+2. 출구 해석 — `selector`와 이름이 일치하고 `XNOSEE` 아닌 출구를 선형 탐색. 못 찾으면 거부.
 3. 도착 방 = `resolveRoom(exit.targetRoomId)`. 미해석(dangling)이면 undefined를 그대로 게이트 검사에 넘긴다.
-4. 공유 게이트 검사 `evaluateMoveGates` 실행. 거부면 이동 취소(재배치·방송 없음).
-5. 통과 시 순서: `broadcastLeave`(actor가 아직 출발 방 점유자) → `occupants` 재배치(`source.delete`/`target.add`) → `broadcastJoin`(actor가 이미 도착 방 점유자).
+4. 공유 게이트 검사 `evaluateMoveGates({ exit, sourceRoom, targetRoom, actor: { characterId, level, class, flags }, currentHour })` 실행. 거부면 이동 취소(재배치·방송 없음).
+5. 통과 시 `relocateOccupant(deps, sourceRoom, targetRoom, actor, { mode, exit })`.
+
+**`relocateOccupant`** — 이동과 도망이 공유하는 재배치다. 게이트 검사는 호출부 책임이고 이 함수는 검사 없이 재배치만 한다. 순서: `broadcastLeave`(actor가 아직 출발 방 점유자, ctx `{ change: 'moved-out', mode, exit }`) → 출발 방 `occupants.delete` → `onRoomLeft`(delete 後여야 빈 방 deactivate가 성립) → 도착 방 `occupants.add` → `broadcastJoin`(actor가 이미 도착 방 점유자, ctx `{ change: 'moved-in', mode, exit }`) → `onRoomEntered`.
 
 방송 seam 시그니처는 `broadcastLeave(room, actor, ctx)`·`broadcastJoin(room, actor, ctx)`다. `ctx`는 변화 문맥이다 — 이동 퇴장은 `{ change: 'moved-out', mode, exit }`, 이동 도착은 `{ change: 'moved-in', mode, exit }`로 사용한 mode와 출구를 싣는다(`world/presence.ts`의 `PresenceLeaveContext`·`PresenceJoinContext`). 같은 seam을 세션 진입(`entered`)·종료(`exited`)도 쓰며 이때 ctx는 `change`만 갖는다. 종료의 `exited`는 `release`가 **실제로 점유를 해제했을 때만** 방송한다. 프로덕션 연결은 `ws/presenceBroadcaster.ts`가 이를 `world:presence`로 바꿔 방 송신기(`ws/roomBroadcast.ts`)로 이동자를 제외한 방 점유자에게 보낸다([`live-world-foundation.md`](live-world-foundation.md)). 전송이 연결되지 않은 호출자의 기본값은 no-op이다.
 
-`flee` 확률 선택은 `FleeRng` seam에 위임한다. E4-1b 기본 `defaultFleeRng`는 첫 가시 출구를 고르는 결정적 stub이라 단위 테스트가 결정적으로 통과한다. 실 확률(65%+dex 굴림)·시드 규약은 E8-2 RNG 규약과 일치하도록 맞춰 이 seam에 주입한다. `directional/named/sneak`는 출구 선택 단계에서 의도적으로 동일한 이름 탐색이다 — 은신 유지 판정은 게이트 14(stub) 담당이라 선택 단계에서 갈리지 않는다.
+`directional/named/sneak`는 출구 선택 단계에서 의도적으로 동일한 이름 탐색이다 — 은신 유지 판정은 게이트 14(stub) 담당이라 선택 단계에서 갈리지 않는다. 방송 ctx의 `mode`는 `world:presence` `moved-out`의 `fled`(`mode === 'flee'`)를 가르는 데만 쓰인다.
+
+### 도망 경로 (`world/flee.ts`·`ws/handlers/flee.ts`)
+
+오라클 command7.c `flee()`를 순수 계층과 핸들러로 나눠 옮긴다. 이전의 `flee` mode·`FleeRng`·`defaultFleeRng`·`chooseFleeExit`은 없다. 도망은 공용 게이트 검사(특히 전투 게이트)를 타지 않는다. 전투 게이트에 막히면 도망이 성립하지 않기 때문이다.
+
+**`selectFleeExit(input, rng)`** — 입력 `{ sourceRoom, actor: { characterId, class, flags, dexterity }, currentHour }`, 굴림 seam은 `(min,max)=>number`(`CombatRng`와 구조가 같다. world/는 combat/을 import하지 않는다). 순서:
+
+1. 출구를 앞에서부터 후보 필터에 걸러 후보 목록을 만든다. 제외 조건은 `XCLOSD`, `XINVIS`(이동자에게 `PDINVI`가 없을 때), `XSECRT`, `XNOSEE`, 시간(`isTimeBlocked` — 이동 시간 게이트와 같은 경계), 경비(`XPGUAR` 출구 + 출발 방 `MPGUAR` 몬스터, 이동자 `PINVIS` 없음 + class < CARETAKER. 오라클 flee는 이동과 달리 MDINVI 분기·SUB_DM 임계가 없다)다.
+2. 후보가 0개면 `failed`다(굴림·비전투 검사 없음).
+3. 첫 후보에서 한 번 `isFightingInRoom(sourceRoom, characterId)`를 본다. 거짓이면 `not-fighting`이다. 후보가 있는 한 비전투 판정은 출구와 무관하다.
+4. 후보마다 `rng(1,100) < 65 + bonusOf(dex)*5`를 굴려 처음 성공한 후보를 `chosen`으로 정한다. 앞쪽 출구일수록 잘 뽑히는 편향은 오라클 그대로이며 균등 무작위가 아니다. 전부 실패하면 `failed`다.
+
+결과는 `{ kind: 'not-fighting' } | { kind: 'failed' } | { kind: 'chosen', exit }`다. 순수 함수이며 입력을 변형하지 않는다.
+
+**`checkFleeArrival(targetRoom, level)`** — 도착 판정이며 판정 순서는 dangling → 레벨 → 정원이다. 실패하면 `{ ok: false, reason }`이고 `reason`이 `combat:flee` `bounced`의 표시 문구다. 이동 게이트와 달리 class 면제가 없다.
+
+| 판정 | 조건 | reason |
+|---|---|---|
+| dangling | `targetRoom === undefined` | `그쪽으로 지도가 없습니다`(이동 dangling 게이트 문구 재사용) |
+| 레벨 | `lolevel > level` 또는 `hilevel !== 0 && level > hilevel` | `어떤 힘에 의해 다시 되돌아 왔습니다.`(command7.c:117 원문, 마침표 유지) |
+| 정원 | `isRoomFull`(이동 정원 게이트와 같은 근사) | `도망갈려는 방의 정원이 가득 찼습니다!`(command7.c:125) |
+
+**핸들러 순서** (`createFleeHandler(deps)`가 만드는 `combat:flee` 핸들러):
+
+1. 라이브 캐릭터·출발 방을 해석하고 `composeCharacterFlags(character, now)`를 1회 합성한다. 못 찾으면 `error{internal}`이다.
+2. `selectFleeExit`를 호출한다. `not-fighting`이면 `error{rule_rejected, "누구에게서 도망가시려구요?"}`로 끝나고 `id`를 `correlationId`로 반향한다. `failed`면 outcome `failed`(`expLost: 0`)로 끝난다.
+3. 출구가 정해지면 팔라딘 경험치 손실 `paladinFleePenalty(class, level, exp)`를 먼저 매긴 뒤(오라클 순서) 도착을 판정한다.
+4. 도착 판정이 실패하면 outcome `bounced{reason}`이다. 재배치·방송은 없고, 경험치를 잃었을 때만 영속화(`markCharacterDirty`)하고 `character:stats`를 보낸다.
+5. 통과하면 `relocateOccupant(..., { mode: 'flee', exit })`로 재배치한다(leave 방송이 `world:presence` `moved-out`에 `fled: true`를 싣는다). 이어 라이브 엔트리를 **다시 읽어** `max(0, exp − expLost)`와 새 `currentRoom`, 등록된 전투상태의 hp·mp를 얹은 새 문서를 `register`·`markCharacterDirty`한다(훅이 엔트리를 교체했을 수 있다). 재조회에 실패하면 `error{internal}`이며 점유 이동·방송은 되돌리지 않는다(조립 오류 한정).
+6. 응답 순서는 `fled`가 `combat:flee` → (잃었으면) `character:stats` → 도착 방 `world:room`, `failed`·`bounced`가 `combat:flee` → (잃었으면) `character:stats`다.
+
+출발 방 몬스터의 `enemies`는 지우지 않는다(오라클 그대로). 같은 방으로 돌아오면 다시 전투 중이 된다. 프로토콜 계약은 [`transport-protocol.md`](transport-protocol.md), 경험치 손실 계산은 [`combat.md`](combat.md) §도망 명령이 기준이다.
 
 ### 게이트 검사 (`moveGates.ts`)
 
@@ -83,22 +125,33 @@ A4 §1 순서(1b~20)를 `MOVE_GATE_GAUNTLET` 배열 순서로 인코딩한다. `
 | 순서 | 게이트 | 처리 | 대기 에픽 |
 |---|---|---|---|
 | 1b | dangling(`targetRoom===undefined`) | **강제** | — |
-| 2 | 침묵 `PSILNC` | stub(pass) | E5 |
-| 3 | 전투 중 | stub(pass) | E6 |
+| 2 | 침묵 `PSILNC` | stub(pass) | #199 3단계 |
+| 3 | 전투 중 | **강제** | — |
 | 4 | 잠김 `XLOCKD` | **강제** | — |
 | 5 | 닫힘 `XCLOSD` | **강제** | — |
-| 6 | 비행 `XFLYSP` | stub(pass) | E5/E6 |
+| 6 | 비행 `XFLYSP` | stub(pass) | #199 3단계 |
 | 7·8 | 야간/주간 `XNGHTO`/`XDAYON` | **강제** | — |
-| 9 | 경비 `XPGUAR`+`MPGUAR` | stub(pass) | E4-2 |
-| 10·11 | 성별 `XFEMAL`/`XMALES` | stub(pass) | E5 |
-| 12 | 무소지 `XNAKED` | stub(pass) | E5/E6 |
-| 13 | 등반 `XCLIMB`/`XREPEL` | stub(pass) | E5/E6 |
-| 14 | 은신 유지 | stub(pass) | E5/E6 |
-| 15·16 | 레벨 `lolevel`/`hilevel` | stub(pass) | E5 |
+| 9 | 경비 `XPGUAR`+`MPGUAR` | **강제** | — |
+| 10·11 | 성별 `XFEMAL`/`XMALES` | stub(pass) | #199 3단계 |
+| 12 | 무소지 `XNAKED` | stub(pass) | #199 3단계 |
+| 13 | 등반 `XCLIMB`/`XREPEL` | stub(pass) | #199 3단계 |
+| 14 | 은신 유지 | stub(pass) | #199 3단계 |
+| 15·16 | 레벨 `lolevel`/`hilevel` | **강제** | — |
 | 17 | 정원 `RONEPL`/`RTWOPL`/`RTHREE` | **강제(근사)** | 가시성 필터 E5 |
-| 18·19·20 | 패거리·결혼 | stub(pass) | E5/E7 |
+| 18·19·20 | 패거리·결혼 | stub(pass) | #199 3단계 |
 
 gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한다(게이트 검사 밖). `MOVE_GATE_ORDER`는 게이트 이름을 순서대로 노출해 순서 검증 테스트에 쓴다.
+
+`MoveGateInput`은 `{ exit, sourceRoom, targetRoom, actor: { characterId, level, class, flags }, currentHour }`다. 새로 강제되는 세 게이트의 판정은 다음과 같다. 거부 문구는 기존 게이트처럼 마침표를 붙이지 않는다.
+
+| 게이트 | 거부 조건 | 문구 |
+|---|---|---|
+| 전투(3) | 출발 방 `creatures` 중 `enemies`에 이동자 `characterId`가 있는 개체가 하나라도 있다(`isFightingInRoom`, 오라클 `ply_is_attacking`). 도망 판정과 같은 술어다 | `싸우는 중에는 이동할 수 없습니다` |
+| 경비(9) | 출구에 `XPGUAR`가 있고 이동자 class < `SUB_DM`이며 출발 방에 `MPGUAR` 몬스터가 있는데, 이동자에게 `PINVIS`가 없거나 그 몬스터에게 `MDINVI`가 있다. 걸린 첫 몬스터 이름을 쓴다 | `<몬스터 이름>이(가) 당신의 길을 막습니다`(조사는 `이(가)` 병기로 고정) |
+| 레벨(15) | `lolevel > level`이고 class < `INVINCIBLE` | `레벨 N 이상이어야 그 곳으로 갈 수 있습니다` |
+| 레벨(16) | `hilevel !== 0`이고 `level > hilevel`이며 class < `CARETAKER` | `그곳으로 갈려면 레벨 N이하여야만 합니다` |
+
+`PINVIS`는 읽기만 한다(현재 라이브 writer가 없고 은둔법 #229가 writer가 되면 맞는다). 레벨 게이트의 class 면제는 이동에만 있다. 도망 도착 판정에는 면제가 없다. 오라클 `move()`와 `flee()`의 차이를 그대로 옮겼다. 이동 대기(`LT_MOVED`·`LT_ATTCK`·`LT_SPELL`, command2.c:306~325)는 오라클에서 주석으로 꺼져 있어 이식하지 않는다.
 
 **시간 게이트**는 게임시각(`currentHour`, 0~23)으로 strict 비교한다 — `XNGHTO`(야간전용)는 `6<t<20`에 거부(t=6·20 통과), `XDAYON`(주간전용)은 `t<6 || t>20`에 거부. **정원 게이트**는 알려진 근사다 — 원본은 가시 플레이어 수(`PINVIS` 제외)로 판정하나 여기서는 `occupants.size` 전 카운트로 근사한다(E5 가시성 필터 도입 후 정정).
 
@@ -130,7 +183,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 
 `name`·`longDesc`는 빈 문자열도 그대로 옮긴다(표시 fallback은 클라이언트 담당). `contains`(컨테이너 중첩 아이템)로 재귀하지 않는다 — 오라클 방 표시는 바닥 아이템만 나열한다. 점유자는 **본인을 제외하지 않는다**(제외는 클라이언트 책임).
 
-**표시 필터 ≠ 통행 게이트 (의도된 비대칭)**: `world:room.exits`는 `XSECRT`·`XINVIS`·`XNOSEE`를 제외하지만, `tryMove`의 출구 해석(위 §게이트 검사 — `XNOSEE`만 제외)은 그대로다. 비밀 출구는 버튼 목록에서 사라지되 방향 문자열을 직접 보내면 통행 가능하다 — 오라클과 일치하는 동작이다. `tryMove`를 "일관성 정정" 목적으로 고치면 이동 동작이 조용히 바뀐다. 이름·방향 이동의 출구 탐색(`tryMove.ts` `isNotNoSee`)은 오라클(command2.c:347-355)과 일치하지만, 도주 후보는 같은 필터를 공용으로 써서 가시성 비트 기준으로도 XSECRT·XINVIS를 빼지 않아 오라클(command7.c:49-52)과 다르다. 오라클 도주는 닫힌 출구·통행 조건 출구 등도 후보 단계에서 미리 거르므로 그 밖의 후보 필터도 다르며, 모두 #198에서 다룬다.
+**표시 필터 ≠ 통행 게이트 (의도된 비대칭)**: `world:room.exits`는 `XSECRT`·`XINVIS`·`XNOSEE`를 제외하지만, `tryMove`의 출구 해석(위 §게이트 검사 — `XNOSEE`만 제외)은 그대로다. 비밀 출구는 버튼 목록에서 사라지되 방향 문자열을 직접 보내면 통행 가능하다 — 오라클과 일치하는 동작이다. `tryMove`를 "일관성 정정" 목적으로 고치면 이동 동작이 조용히 바뀐다. 이름·방향 이동의 출구 탐색(`tryMove.ts` `isNotNoSee`)은 오라클(command2.c:347-355)과 일치한다. 도망 후보는 이 필터와 무관하게 `world/flee.ts`가 따로 거른다(XSECRT·XINVIS·XNOSEE·XCLOSD 등, 위 §도망 경로). 그래서 비밀 출구는 직접 방향을 보내면 걸어서는 통행되지만 도망 후보에서는 빠진다(오라클 command7.c:49-52와 일치).
 
 **관찰자 비의존 (봉인된 게이트 2개)**: `projectRoomView`는 관찰자를 인자로 받지 않아 오라클의 다음 두 게이트를 구현하지 않는다.
 
@@ -162,7 +215,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 
 ## 제약사항
 
-- **강제 게이트 6종만 실 거부** — 출구 존재+`XNOSEE`·dangling·`XLOCKD`·`XCLOSD`·시간·정원. 나머지 15종(진영·레벨·전투·경비 등)은 순서-유지 pass-through stub이며 입력 에픽(E4-2/E5/E6/E7) 대기다.
+- **강제 게이트 9종만 실 거부** — 출구 존재+`XNOSEE`·dangling·전투(3)·`XLOCKD`·`XCLOSD`·시간·경비(9)·레벨(15·16)·정원. 나머지(침묵 2·비행 6·성별 10·11·무소지 12·등반 13·은신 14·패거리결혼 18~20)는 순서-유지 pass-through stub이며 #199 3단계 대기다.
 - **정원 게이트 근사** — 전 점유자 카운트로 판정한다(가시 플레이어 필터 `PINVIS`는 E5 입력). 투명 플레이어가 있으면 원본보다 빨리 만원 판정될 수 있다.
 - **문 명령·인벤토리·picklock 미연결** — 전이 함수·`keyMatch` predicate만 제공한다. 플레이어 WS 명령(openexit/lock 등)·열쇠 아이템 실 조회·picklock(도둑 클래스·쿨다운·dex)은 호출자 seam(명령/인벤토리 에픽·E5).
 - **이동 통지는 `world:presence`로 연결됨, 수신자별 가시성은 없다** — `broadcastLeave`/`broadcastJoin`은 프로덕션에서 presence 방송기에 연결돼 `world:presence`를 보낸다. `announce` 판정은 이동자 플래그만 보고 수신자를 보지 않으므로, 관찰자별 가시성은 #129 몫이다. 방 채팅 전파는 여전히 채널 포트가 담당한다.
@@ -170,7 +223,15 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 - **라이브 상태만 — write-back 없음** — 방 점유자·문 상태는 인메모리 라이브 상태다. 영속화(write-back)는 seam이며 재부팅 시 문 상태는 기본값(`ltime=0`·`interval=60`)으로 복귀한다.
 - **좌표 없음** — 서버가 기준으로 삼는 것은 그래프+방향 힌트뿐이다. automap 좌표 합성·렌더는 클라 파생(E11에서도 미구현 — 현재 방만 렌더한다).
 - **방 표시 가시성 필터가 관찰자 비의존** — 점유자 은신(`PHIDDN`/`PINVIS`/`PDMINV`)·광원/실명 게이트를 구현하지 않는다. 은신·투명은 버프 시전(#229) 전까지 해당 상태를 세울 라이브 경로가 없지만, 실명(`PBLIND`)은 라이브(#189, 개안술 #228)라 실명 플레이어에게 방 내용이 표시되는 차이가 지금 재현된다(#129 담당). #229 연결 또는 광원 이식도 이 전제를 깬다(위 §방 표시 가시성 필터).
-- **flag 52 latent bug 미재현** — A4 §8이 경고한 `F_ISSET(ext, 52)` 경계 밖 접근(비트 52는 4바이트 출구 flags 범위 밖 → ltime 침범)은 어떤 게이트·flee 로직도 읽지 않는다.
+- **flag 52 latent bug 미재현** — A4 §8이 경고한 `F_ISSET(ext, 52)` 경계 밖 접근(비트 52는 4바이트 출구 flags 범위 밖 → ltime 침범)은 어떤 게이트·flee 로직도 읽지 않는다. 그 뒤의 `mrand(1,5) < 2` 굴림도 없다.
+- **dangling 1b 순서(known-divergence)** — 포트 게이트 순서는 dangling(1b)이 맨 앞이라, dangling 출구에서 전투·경비 조건이 겹쳐도 dangling 문구가 먼저 나온다. 오라클은 전투·경비를 먼저 본다.
+- **도망 후보 필터 범위(known-divergence)** — 등반(`XCLIMB`·`XDCLIM`)·무소지(`XNAKED`)·성별(`XFEMAL`·`XMALES`)·비행(`XFLYSP`)은 후보 필터에 적용하지 않는다. 이동 게이트의 같은 조건이 stub이라 둘을 맞췄고 #199 3단계가 함께 연다.
+- **도망 후 함정 미이식** — 도착 후 `check_traps`(command7.c:131)를 이식하지 않는다. 이동 경로도 함정을 이식하지 않았다(A4 §5 범위 밖). 방 추적(`RPTRAK`)도 기록하지 않는다.
+- **도망 시 `PHIDDN` 미해제** — 오라클은 출구가 정해지면 `PHIDDN`을 해제하지만 `PHIDDN`은 영속·라이브 소유 경로가 없는 비트(항상 0)라 해제를 생략한다(`character/flags.ts` 규약, `study.ts`·`get.ts`와 같다). 은신 상태를 도입하는 토픽이 함께 연다.
+- **되돌아옴(`bounced`) 방송 없음** — 오라클은 출발 방에 "도망을 갑니다"를, 되돌아오면 대상 방에 도착을 방송하지만 포트는 둘 다 하지 않는다. 실제 이동이 없어 재현하면 `world:presence`가 점유자 목록과 어긋난다.
+- **도망 연타 대기 없음** — 오라클의 도망 대기 검사(`t < MAX(LT_ATTCK.ltime, LT_SPELL.ltime)`)는 과거 시각 비교라 죽은 분기라서 이식하지 않는다. 연타는 계정별 인바운드 프레임 한도만 받는다.
+- **자동 도주 미연결** — PWIMPY·PFEARS 도주(`decideFlee`)는 이동 dispatch에 연결되지 않았다([`combat.md`](combat.md) §도망 명령).
+- **`bounced` 문구의 문장부호는 오라클 원문 유지** — 레벨 되돌아옴 문구는 마침표를 포함한다(`어떤 힘에 의해 다시 되돌아 왔습니다.`). 이동 게이트 거부 문구가 마침표를 빼는 관례와 다르다.
 
 ## 관련 문서
 

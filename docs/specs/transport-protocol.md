@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 18`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 19`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(17 → 18)는 인벤 패널의 `inventory:added` 필드 추가다. 삽입 위치 `index`(0 이상 정수)가 필수 필드로 더해졌다. 구버전 클라가 `strictObject`의 모르는 키를 거부하고, 구버전 서버의 `inventory:added`는 새 필수 필드가 없어 신버전 클라가 거부하기 때문에 올렸다.
+- 직전 bump(18 → 19)는 #198의 `combat:flee` 명령과 `combat:flee` 이벤트 신설, `world:presence` `moved-out`의 필수 필드 `fled` 추가다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하고, 구버전 클라가 `strictObject`의 모르는 키 `fled`를 거부하기 때문에 올렸다.
+- 그 전 bump(17 → 18)는 인벤 패널의 `inventory:added` 필드 추가다. 삽입 위치 `index`(0 이상 정수)가 필수 필드로 더해졌다. 구버전 클라가 `strictObject`의 모르는 키를 거부하고, 구버전 서버의 `inventory:added`는 새 필수 필드가 없어 신버전 클라가 거부하기 때문에 올렸다.
 - 그 전 bump(16 → 17)는 스탯·전투 패널의 `character:stats` 필드 추가다. 능력치 5-튜플 `stats`와 `gold`가 필수 필드로 더해졌다. 구버전 클라가 `strictObject`의 모르는 키를 거부하고, 구버전 서버의 `character:stats`는 새 필수 필드가 없어 신버전 클라가 거부하기 때문에 올렸다.
 - 그 전 bump(15 → 16)는 구조화 명령 UI의 명령 필드 추가다. `combat:attack`·`item:get`의 `target`이 선택이 되고 `instanceId`가 더해졌으며, `progress:cast`에 `instanceId`·`characterId`가, `chat:said`에 필수 `speakerName`이 더해졌다. 구버전 서버·클라가 `strictObject`의 모르는 키를 거부하고, 구버전 클라가 `speakerName` 없는 `chat:said`와 `target` 없는 명령 형태를 다루지 못하기 때문에 올렸다.
 - 그 전 bump(14 → 15)는 #228의 `magic:cast` outcome `restored`, `magic:received` 이벤트 신설과 `magic:observed` target `player` 추가다. 새 `type`·`outcome`은 구버전 클라가 거부하고, `magic:observed`의 target 유니언에 variant가 늘면 구버전 클라가 `player` target을 파싱하지 못하기 때문에 올렸다.
@@ -100,6 +101,10 @@
   - **`target`·`instanceId` 중 정확히 하나**가 있어야 하고(`refine`), `ordinal`은 `target`이 있을 때만 허용한다(`refine`, 위반은 `ordinal` 경로의 `bad_payload`). `instanceId`는 방 안 몬스터를 완전 일치로 지목한다. 클라가 다른 방 개체를 지목할 여지를 없애기 위해 대상 해석은 서버가 행위자의 현재 방 스코프 안에서만 한다.
   - 사람을 지목하면 PvP는 범위 밖이므로 `rule_rejected`로 거부한다.
   - 기준은 [`combat.md`](combat.md)다.
+- `{ type: 'combat:flee', id?: string }` — 도망(#198). 인자가 없다(`progress:train` 선례). `id`는 상관 키(선택)이며 거부 시 `error`가 이를 `correlationId`로 반향한다.
+  - 출구 선택·도착 판정은 전부 서버가 담당하고 클라는 명령만 보낸다.
+  - 비전투 도망은 `error{rule_rejected, "누구에게서 도망가시려구요?"}` 1개로 거부하고 `id`를 반향한다. 라이브 상태·출발 방을 해석하지 못하면 `error{internal}`이다. 굴림 실패·되돌아옴은 명령이 실행된 결과라 거부가 아니라 `combat:flee` 이벤트의 outcome이다.
+  - 기준은 [`movement-rooms.md`](movement-rooms.md) §도망 경로와 [`combat.md`](combat.md) §도망 명령이다.
 - `{ type: 'progress:cast', spell: string(min 1, max 32), target?: string(min 1, max 32), ordinal?: int(min 1, max 99), instanceId?: string(min 1, max 64), characterId?: string(min 1, max 64), id?: string }` — 공격 주문 시전(#122)과 지원 주문(회복·치유 8종) 시전(#228). 명령 형태는 같고 서버가 주문 종류로 경로를 가른다. 지원 주문의 `target`은 같은 방 플레이어 이름이다.
   - `spell`은 주문명(완전 일치 또는 유일 접두)이며 해석은 서버가 한다. `targetOrdinalPayloadSchema`를 통째로 spread하지 않고(그 블록의 `target`은 필수라 대상 생략과 충돌한다) 필드 단위로 가져와 형태·상한의 단일 출처를 지키되 `target`만 optional로 둔다.
   - **대상 필드 `target`·`instanceId`·`characterId`는 최대 하나**다(`refine`). `instanceId`는 방 안 몬스터, `characterId`는 방 안 사람을 완전 일치로 지목한다. 셋 다 없으면 대상 생략이고, 의미는 주문별 대상 생략 규칙이다(공격 주문·single은 자기대상 등 — [`magic.md`](magic.md) §플레이어 시전).
@@ -123,7 +128,8 @@
   - `shortDesc`는 싣지 않는다(2341방 중 2327방이 빈 문자열).
   - 서버가 싣는 목록은 오라클 방 표시 규칙으로 걸러진 것이다. [`movement-rooms.md`](movement-rooms.md) §방 표시 가시성 필터를 참조한다. 기준은 [`live-world-foundation.md`](live-world-foundation.md)다.
 - `{ type: 'world:presence', roomId: int(min 0), subject: {kind: 'player', characterId: string(min 1), name: string(min 1)}, change: ... }` — 방 입·퇴장 델타. 같은 방의 **다른** 점유자가 들어오거나 나갈 때 그 방에 남은(또는 도착 시점에 있는) 수신자에게 보낸다. `roomId`는 통지가 일어난 방이다.
-  - `change`는 `change` 키로 판별하는 유니온이다: `moved-out`(이동 퇴장, `direction: string(min 1)` 필수) · `moved-in`(이동 도착) · `entered`(접속 진입) · `exited`(세션 종료). 앞 셋은 `announce: boolean`을 싣고, `exited`는 `announce: false` 리터럴만 허용한다(원본이 접속 종료를 알리지 않는다). 방향 필수·`exited` 무음 규칙은 `refine` 없이 strict 판별 유니온이 파싱 단계에서 강제하므로, 다른 변화에 `direction`이 붙으면 거부된다.
+  - `change`는 `change` 키로 판별하는 유니온이다: `moved-out`(이동 퇴장, `direction: string(min 1)`·`fled: boolean` 필수) · `moved-in`(이동 도착) · `entered`(접속 진입) · `exited`(세션 종료). 앞 셋은 `announce: boolean`을 싣고, `exited`는 `announce: false` 리터럴만 허용한다(원본이 접속 종료를 알리지 않는다). 방향 필수·`exited` 무음 규칙은 `refine` 없이 strict 판별 유니온이 파싱 단계에서 강제하므로, 다른 변화에 `direction`이 붙으면 거부된다.
+  - `fled`는 `moved-out`에만 있고(다른 변화에 붙으면 거부) 도망(`combat:flee`)으로 떠났는지를 가른다(v19). 표시 문구만 달라지고 점유자 목록 갱신은 걸어 나간 경우와 같다. 생산자가 빠뜨리지 않도록 필수이며 서버가 방송 ctx의 `mode === 'flee'`로 채운다. `announce` 규칙(`PDMINV` 등)은 이동과 같다.
   - `announce`는 원본 문장을 출력할지 여부다. 은신·투명 억제는 이벤트를 막지 않고 `announce`만 `false`로 만든다 — 점유자 목록 갱신은 항상 일어난다. 판정은 이동자 플래그만 보며 수신자별로 달라지지 않는다([`character-flags.md`](character-flags.md)).
   - `subject.kind`는 확장용 판별자다(지금은 `'player'`뿐). `subject.name`은 `world:room`의 `occupants[].name`과 같은 출처다. 이름을 해석하지 못하면 서버가 이벤트를 생략한다.
   - `world:room` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트). 이동자 본인에게는 보내지 않는다.
@@ -143,6 +149,12 @@
   - 형태가 어긋나면 `events.test.ts`의 `characterSchema.spells` 교차 드리프트 테스트가 잡는다.
   - 기준은 [`magic-progression.md`](magic-progression.md)다.
 
+- `{ type: 'combat:flee', outcome: {kind:'fled', direction: string(min 1)} | {kind:'failed'} | {kind:'bounced', reason: string(min 1)}, expLost: int(min 0) }` — 도망 결과 통지(#198). 명령이 출구 판정까지 간 경우 도망한 **본인에게만** 1회 보낸다. `outcome`은 `kind`로 판별하는 유니온이다.
+  - `fled`: 도망 성공. `direction`은 떠난 출구 이름(`ExitEdge.name`)이다. `failed`: 후보 출구가 없거나 모든 굴림이 실패해 그 자리에 남았다. `bounced`: 출구는 정했지만 대상 방(지도 없음·레벨 제한·정원)에 막혀 되돌아왔고 `reason`이 표시 문구다.
+  - `expLost`는 이번 도망으로 잃은 경험치(팔라딘 level>20)다. `bounced`여도 손실은 유지된다.
+  - **응답 순서**: `fled`는 `combat:flee` → (잃었으면) `character:stats` → 도착 방 `world:room`, `failed`·`bounced`는 `combat:flee` → (잃었으면) `character:stats`다.
+  - `combat:attacked` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트). 거부(비전투)만 `error`로 상관 키를 반향한다. 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['combat:flee'] = true`, `failed`·`bounced` 포함).
+  - 출발 방의 다른 점유자는 이 이벤트가 아니라 `world:presence` `moved-out`(`fled: true`)을 받는다.
 - `{ type: 'combat:attacked', targetName: string(min 1), targetInstanceId: string(min 1), hit: boolean, damage: int, critical: boolean, fumble: boolean, died: boolean, attacks: {hit, damage, critical, fumble, durabilityHit, weaponDropped}[] }` — 공격 결과 통지(#121). 공격한 본인에게 1회 보낸다.
   - `world:room` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트).
   - `targetInstanceId`를 이름과 함께 싣는 이유는, 같은 이름의 몬스터가 방에 여럿일 때 클라가 어느 개체를 맞혔는지 짝지어야 하기 때문이다.
@@ -357,7 +369,7 @@ type DispatchResult = { outcome: 'handled'; events: readonly ServerEvent[] }
 
 - 호출부는 연결할 명령의 필드만 채운다. 필드가 없으면 그 명령은 등록되지 않고, dispatch가 `unknown_type`을 반환한다. 방 배치나 영속 seam이 아직 없는 컨텍스트에서는 이것이 기본 동작이다.
 - 모든 필드가 optional이라 번들 자체도 optional이다. deps 없이 부르는 호출부(라우터 순수 단위 테스트 등)는 1-인자 형태 그대로 쓴다.
-- 현재 받는 명령 필드는 일곱이다: `deps.move`(→ `world:move`), `deps.train`(→ `progress:train`), `deps.study`(→ `progress:study`), `deps.attack`(→ `combat:attack`), `deps.cast`(→ `progress:cast`), `deps.get`(→ `item:get`), `deps.inventory`(→ `inventory:list`). `deps.chat`은 등록 여부가 아니라 화자 이름 출처다(`chat:message`·`chat:emote` 핸들러는 항상 등록된다). 후속 규칙 명령(teach 등)도 같은 형태로 필드를 더한다.
+- 현재 받는 명령 필드는 여덟이다: `deps.move`(→ `world:move`), `deps.train`(→ `progress:train`), `deps.study`(→ `progress:study`), `deps.attack`(→ `combat:attack`), `deps.flee`(→ `combat:flee`), `deps.cast`(→ `progress:cast`), `deps.get`(→ `item:get`), `deps.inventory`(→ `inventory:list`). `deps.chat`은 등록 여부가 아니라 화자 이름 출처다(`chat:message`·`chat:emote` 핸들러는 항상 등록된다). 후속 규칙 명령(teach 등)도 같은 형태로 필드를 더한다.
 
 `echoHandler(command, _actor)`는 `debug:echo{text, id?}`를 `debug:echo:result{text, correlationId?}`로 되돌려 준다. `actor`를 받지만 쓰지 않는, 권한 검사 없는 진단 핸들러다. 라우터가 이미 검증한 `ClientCommand`만 받으므로 payload를 다시 검증하지 않는다. `id`가 있을 때만(`!== undefined`, 빈 문자열도 유효) `correlationId` 키를 싣는다.
 
@@ -412,7 +424,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 - **`debug:echo`는 무권한 노출** — 진단과 파이프라인 검증 전용이다. 프로덕션 빌드에서 제거할지, 플래그로 게이트할지는 후속 하드닝에서 다시 검토한다.
 - **`WS_HEARTBEAT_PONG_TIMEOUT_MS`는 미소비 예약 seam** — 현재 단일 인터벌 모델에서 pong별 실질 마감은 `PING_INTERVAL`이다. 이 필드를 낮춰도 종료 타이밍은 바뀌지 않는다.
 - **TLS는 TLS-ready pass-through만** — `buildApp`이 `https` 서버 옵션을 Fastify로 그대로 넘겨 `wss`를 지원한다. dev는 평문 loopback `ws`를 쓴다. 프로덕션 TLS 종단 지점(Fastify https vs 리버스 프록시)과 하트비트 인터벌 확정값(프록시 idle timeout 75% 규칙)은 배포/인프라 토픽에서 다시 조정한다.
-- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `18`). 지금까지의 변경 이력은 다음과 같다.
+- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `19`). 지금까지의 변경 이력은 다음과 같다.
   - 1→2: 라이브 월드 foundation의 `world:move`·`world:room`·`chat:said` 신설
   - 2→3: `progress:train` 명령·`progress:trained` 이벤트 신설
   - 3→4: E11 `world:room` 페이로드 확장
@@ -430,6 +442,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 15→16: `combat:attack`·`item:get`의 `target` 선택화와 `instanceId` 추가, `progress:cast`의 `instanceId`·`characterId` 추가, `chat:said` 필수 `speakerName` 추가
   - 16→17: `character:stats`에 `stats`(능력치 5-튜플)·`gold` 추가
   - 17→18: `inventory:added`에 필수 `index`(삽입 위치) 추가
+  - 18→19: #198 `combat:flee` 명령과 `combat:flee` 이벤트 신설, `world:presence` `moved-out`에 필수 `fled` 추가
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.
