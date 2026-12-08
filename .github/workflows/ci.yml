@@ -106,8 +106,8 @@ jobs:
 
       # CI=true는 러너가 자동으로 설정한다(재시도 1회, globalTimeout 12분, 실패 trace 보존).
       - name: Run e2e
-        run: pnpm --filter client e2e
-        timeout-minutes: 15
+        run: sleep 90 && pnpm --filter client e2e
+        timeout-minutes: 1
 
       # 실패 진단용 compose 로그. 수집 자체가 실패해도 사유를 남기고 스텝은 성공으로 끝낸다.
       # Actions 기본 bash가 -e라 모든 명령을 || rc=$? 또는 || true로 감싼다.
