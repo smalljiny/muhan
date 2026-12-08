@@ -96,7 +96,7 @@ jobs:
         timeout-minutes: 2
         run: |
           deadline=$((SECONDS + 60))
-          until curl -sf --max-time 2 http://localhost:3000/health | grep -q '"status":"ok"'; do
+          until curl -sf --max-time 2 http://localhost:3000/health-missing | grep -q '"status":"ok"'; do
             if [ "$SECONDS" -ge "$deadline" ]; then
               echo "서버가 60초 안에 준비되지 않았습니다. artifact의 compose.log로 원인을 확인하세요." >&2
               exit 1
