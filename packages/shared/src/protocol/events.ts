@@ -223,7 +223,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   //
   // change는 네 변화의 판별 유니온이다:
   // - moved-out(이동 퇴장): 걸어서 이 방을 떠났다. direction은 원본 `%s`에 들어가는 출구 이름(ExitEdge.name)
-  //   그대로이며 moved-out에만 있고 비어 있을 수 없다.
+  //   그대로이며 moved-out에만 있고 비어 있을 수 없다. fled는 도망(combat:flee)으로 떠났는지다 — 표시 문구만
+  //   가르고 점유자 목록 갱신은 같다. 생산자가 빠뜨리지 않도록 필수이며 moved-out에만 있다(v19).
   // - moved-in(이동 도착): 다른 방에서 걸어서 이 방에 도착했다.
   // - entered(접속 진입): 접속하며 이 방에 나타났다.
   // - exited(세션 종료): 세션이 끝나 이 방에서 사라졌다. 원본이 알리지 않으므로 announce는 항상 false다.
@@ -244,6 +245,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
         change: z.literal('moved-out'),
         direction: z.string().min(1),
         announce: z.boolean(),
+        fled: z.boolean(),
       }),
       z.strictObject({ change: z.literal('moved-in'), announce: z.boolean() }),
       z.strictObject({ change: z.literal('entered'), announce: z.boolean() }),
@@ -455,6 +457,25 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     type: z.literal('inventory:added'),
     item: inventoryItemViewSchema,
     index: z.int().min(0),
+  }),
+  // 도망 결과 — combat:flee 명령이 출구 판정까지 간 경우 **본인에게만** 1회 발생시킨다(핸들러 반환).
+  // 비전투 등 명령 전제가 틀린 거부는 이 이벤트가 아니라 error{rule_rejected}다.
+  // outcome은 kind 판별 유니언이다(오라클 command7.c flee() 문구에 대응 — 표시는 클라 describeEvent 담당).
+  // - fled: 도망 성공. direction은 떠난 출구 이름(ExitEdge.name)이다.
+  // - failed: 후보 출구가 없거나 모든 굴림이 실패해 그 자리에 남았다("겁에 질려 다리가 떨어지지 않습니다").
+  // - bounced: 출구는 정했지만 대상 방(지도 없음·레벨 제한·정원)에 막혀 되돌아왔다. reason은 표시 문구다.
+  // expLost는 이번 도망으로 잃은 경험치(팔라딘 level>20)다. bounced여도 손실은 유지된다.
+  // 응답 순서: fled는 combat:flee → (잃었으면) character:stats → 도착 방 world:room,
+  // failed·bounced는 combat:flee → (잃었으면) character:stats다.
+  // correlationId는 싣지 않는다 — 상태 이벤트라 거부만 error로 상관 키를 반향한다(combat:attacked 선례).
+  z.strictObject({
+    type: z.literal('combat:flee'),
+    outcome: z.discriminatedUnion('kind', [
+      z.strictObject({ kind: z.literal('fled'), direction: z.string().min(1) }),
+      z.strictObject({ kind: z.literal('failed') }),
+      z.strictObject({ kind: z.literal('bounced'), reason: z.string().min(1) }),
+    ]),
+    expLost: z.int().min(0),
   }),
   // 주문 시전 본인 결과 — progress:cast가 시전 판정까지 간 경우 **본인에게만** 1회 발생시킨다(핸들러 반환).
   // outcome으로 결과 형태를 가른다(오라클 magic1.c 문구에 대응 — 표시는 클라 describeEvent 담당).

@@ -1,6 +1,6 @@
 // 전투 로그 판별 — 수신 이벤트가 전투 로그 패널 대상인지 가리는 순수 함수(스펙 G5).
-// - 대상은 전투·주문 7타입(combat:attacked·combat:round·combat:observed·combat:aggro·magic:cast·
-//   magic:received·magic:observed)이다. 나머지는 이벤트 로그에 남는다.
+// - 대상은 전투·주문 8타입(combat:attacked·combat:round·combat:observed·combat:aggro·combat:flee·
+//   magic:cast·magic:received·magic:observed)이다. 나머지는 이벤트 로그에 남는다.
 // - 분류표를 Record<ServerEvent['type'], boolean>으로 선언해, shared 프로토콜에 이벤트 타입이 추가되면
 //   분류하지 않은 키가 컴파일 오류로 드러나게 한다(errorLifetime.ts 선례).
 // - shared/protocol의 타입만 import한다 — wsClient.ts를 import하지 않아 클라 모듈 사이에 새 순환을 만들지
@@ -16,6 +16,8 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'combat:observed': true,
   // 몬스터 선공 시작.
   'combat:aggro': true,
+  // 본인 도망 결과.
+  'combat:flee': true,
   // 본인 주문 시전 결과.
   'magic:cast': true,
   // 타인이 나에게 건 지원 주문.

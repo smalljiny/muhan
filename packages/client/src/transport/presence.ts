@@ -17,7 +17,10 @@ export function formatPresenceNotice(event: PresenceEvent): string | null {
   const name = event.subject.name
   switch (event.change.change) {
     case 'moved-out':
-      return `${name}님이 ${event.change.direction}쪽으로 갔습니다.`
+      // 도망 퇴장은 오라클 flee() 방송 문구로 가른다. 점유자 목록 갱신은 걸어 나간 경우와 같다.
+      return event.change.fled
+        ? `${name}님이 ${event.change.direction}쪽으로 도망을 갑니다.`
+        : `${name}님이 ${event.change.direction}쪽으로 갔습니다.`
     case 'moved-in':
     case 'entered':
       return `${name}님이 도착하였습니다.`

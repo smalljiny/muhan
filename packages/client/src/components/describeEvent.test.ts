@@ -257,6 +257,60 @@ describe('describeEvent combat:aggro', () => {
   })
 })
 
+describe('describeEvent combat:flee', () => {
+  type CombatFleeEvent = Extract<ServerEvent, { type: 'combat:flee' }>
+  type FleeOutcome = CombatFleeEvent['outcome']
+
+  const FLED: FleeOutcome = { kind: 'fled', direction: '북' }
+  const FAILED: FleeOutcome = { kind: 'failed' }
+  const BOUNCED: FleeOutcome = { kind: 'bounced', reason: '어떤 힘에 의해 다시 되돌아 왔습니다.' }
+
+  function flee(outcome: FleeOutcome, expLost = 0): CombatFleeEvent {
+    return { type: 'combat:flee', outcome, expLost }
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    ['fled', FLED, '당신은 줄행랑을 칩니다.'],
+    ['failed', FAILED, '당신은 겁에 질려 다리가 떨어지지 않습니다!'],
+    ['bounced', BOUNCED, '어떤 힘에 의해 다시 되돌아 왔습니다.'],
+  ] as const)(
+    'renders a %s outcome without exp loss as its sentence alone',
+    (_l, outcome, line) => {
+      expect(describeEvent(flee(outcome))).toBe(line)
+    },
+  )
+
+  it.each([
+    ['fled', FLED, '당신은 줄행랑을 칩니다.'],
+    ['failed', FAILED, '당신은 겁에 질려 다리가 떨어지지 않습니다!'],
+    ['bounced', BOUNCED, '어떤 힘에 의해 다시 되돌아 왔습니다.'],
+  ] as const)(
+    'appends the exp loss sentence to a %s outcome when expLost > 0',
+    (_l, outcome, line) => {
+      expect(describeEvent(flee(outcome, 60))).toBe(
+        `${line} 당신은 도망을 간 댓가로 60 만큼의 경험치를 잃었습니다.`,
+      )
+    },
+  )
+
+  it('does not serialize a combat:flee event', () => {
+    const event = flee(FLED)
+    const other: ServerEvent = { type: 'debug:echo:result', text: '퐁' }
+    const spy = vi.spyOn(JSON, 'stringify')
+
+    describeEvent(event)
+    describeEvent(other)
+
+    expect(spy.mock.calls.filter(([arg]) => arg === event)).toHaveLength(0)
+    // 양성 대조: spy가 실제로 호출을 잡고 있음을 같은 테스트에서 확인한다.
+    expect(spy.mock.calls.filter(([arg]) => arg === other)).toHaveLength(1)
+  })
+})
+
 describe('describeEvent item events', () => {
   const GOT_GOLD: ServerEvent = { type: 'item:gotGold', name: '37냥', amount: 37, gold: 537 }
   const OBSERVED: ServerEvent = {

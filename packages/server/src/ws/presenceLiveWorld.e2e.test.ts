@@ -274,7 +274,7 @@ describe('world:presence end-to-end (실 소켓 2세션)', () => {
       type: 'world:presence',
       roomId: ROOM_START,
       subject: { kind: 'player', characterId: CHAR_A, name: NAME_A },
-      change: { change: 'moved-out', direction: EXIT_EAST, announce: true },
+      change: { change: 'moved-out', direction: EXIT_EAST, announce: true, fled: false },
     })
 
     // A: (4)부터 A 자신의 표식까지 같은 관찰 구간에서 subject A의 presence는 0건이다.

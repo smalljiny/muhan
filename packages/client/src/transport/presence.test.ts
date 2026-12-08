@@ -18,7 +18,8 @@ function presence(
   return { type: 'world:presence', roomId: 1, subject: { kind: 'player', ...subject }, change }
 }
 
-const OUT_ANNOUNCED: Change = { change: 'moved-out', direction: '북', announce: true }
+const OUT_ANNOUNCED: Change = { change: 'moved-out', direction: '북', announce: true, fled: false }
+const FLED_ANNOUNCED: Change = { change: 'moved-out', direction: '북', announce: true, fled: true }
 const IN_ANNOUNCED: Change = { change: 'moved-in', announce: true }
 const ENTERED_ANNOUNCED: Change = { change: 'entered', announce: true }
 const EXITED: Change = { change: 'exited', announce: false }
@@ -32,6 +33,11 @@ describe('formatPresenceNotice', () => {
   it.each(['개발전사', '무한검'])('formats moved-out for %s with a fixed 님이 particle', (name) => {
     const event = presence(OUT_ANNOUNCED, { characterId: 'c2', name })
     expect(formatPresenceNotice(event)).toBe(`${name}님이 북쪽으로 갔습니다.`)
+  })
+
+  it.each(['개발전사', '무한검'])('formats a fled moved-out for %s as a flee sentence', (name) => {
+    const event = presence(FLED_ANNOUNCED, { characterId: 'c2', name })
+    expect(formatPresenceNotice(event)).toBe(`${name}님이 북쪽으로 도망을 갑니다.`)
   })
 
   it.each(['개발전사', '무한검'])('formats moved-in for %s as an arrival sentence', (name) => {
@@ -53,6 +59,11 @@ describe('applyPresence occupants', () => {
   it.each([IN_ANNOUNCED, ENTERED_ANNOUNCED])('adds the subject on $change', (change) => {
     const room = makeRoom({ occupants: [C1], notices: [] })
     expect(applyPresence(room, presence(change)).occupants).toEqual([C1, C2])
+  })
+
+  it('removes the subject on a fled moved-out just like a walked one', () => {
+    const room = makeRoom({ occupants: [C1, C2], notices: [] })
+    expect(applyPresence(room, presence(FLED_ANNOUNCED)).occupants).toEqual([C1])
   })
 
   it.each([OUT_ANNOUNCED, EXITED])('removes the subject on $change', (change) => {
@@ -85,7 +96,8 @@ describe('applyPresence occupants', () => {
 
 describe('applyPresence notices', () => {
   it.each<Change>([
-    { change: 'moved-out', direction: '북', announce: false },
+    { change: 'moved-out', direction: '북', announce: false, fled: false },
+    { change: 'moved-out', direction: '북', announce: false, fled: true },
     { change: 'moved-in', announce: false },
     { change: 'entered', announce: false },
   ])('leaves notices unchanged when $change is not announced', (change) => {

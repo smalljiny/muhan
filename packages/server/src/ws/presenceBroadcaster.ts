@@ -58,8 +58,8 @@ export interface PresenceSubject {
 }
 
 /**
- * `world:presence` 이벤트를 만드는 순수 헬퍼. `moved-out`에만 `direction`(사용 출구 이름)을 싣고,
- * 나머지 변화에는 `direction` 키를 두지 않는다. `mode`는 이벤트에 싣지 않는다.
+ * `world:presence` 이벤트를 만드는 순수 헬퍼. `moved-out`에만 `direction`(사용 출구 이름)과 `fled`(도망 퇴장
+ * 여부, `mode === 'flee'`)를 싣고, 나머지 변화에는 두 키를 두지 않는다. `mode` 자체는 이벤트에 싣지 않는다.
  */
 export function buildPresenceEvent(
   roomId: number,
@@ -82,7 +82,8 @@ function toWireChange(
 ): PresenceEvent['change'] {
   switch (ctx.change) {
     case 'moved-out':
-      return { change: 'moved-out', direction: ctx.exit.name, announce }
+      // 도망 퇴장(mode flee)이면 fled true — 클라는 문구만 "도망을 갑니다"로 가른다.
+      return { change: 'moved-out', direction: ctx.exit.name, announce, fled: ctx.mode === 'flee' }
     case 'exited':
       return { change: 'exited', announce: false }
     case 'moved-in':

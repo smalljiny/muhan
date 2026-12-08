@@ -351,7 +351,14 @@ describe('WsClient world:presence', () => {
   })
 
   it.each([
-    ['moved-out without direction', { change: { change: 'moved-out', announce: true } }],
+    [
+      'moved-out without direction',
+      { change: { change: 'moved-out', announce: true, fled: false } },
+    ],
+    [
+      'moved-out without fled',
+      { change: { change: 'moved-out', direction: '북', announce: true } },
+    ],
     ['exited with announce true', { change: { change: 'exited', announce: true } }],
   ])('rejects a %s frame as receive-validation without touching state', (_label, patch) => {
     const { client, last } = enteredHarness()
@@ -380,7 +387,9 @@ describe('WsClient world:presence', () => {
     client.connect()
     last().fireOpen()
     last().emit(roomEvent(makeRoom({ occupants: [...roomA.occupants, C2] })))
-    last().emit(presenceEvent({ change: 'moved-out', direction: '북', announce: false }))
+    last().emit(
+      presenceEvent({ change: 'moved-out', direction: '북', announce: false, fled: false }),
+    )
     const room = client.getSnapshot().room
     expect(room?.occupants).toEqual(roomA.occupants)
     expect(room?.notices).toEqual([])

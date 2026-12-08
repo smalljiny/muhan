@@ -179,6 +179,14 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     type: z.literal('inventory:list'),
     id: z.string().optional(),
   }),
+  // 도망 명령 — 인자가 없다(inventory:list 선례). 출구 선택(후보 필터·순차 굴림)·비전투 판정·경험치 손실·
+  // 도착 판정은 전부 서버가 담당하고, 클라는 명령만 보낸다.
+  // id는 상관 키(선택) — 거부(비전투 등)만 error 이벤트가 이 id를 correlationId로 반향하고, 실행 결과
+  // (fled·failed·bounced)는 상관 키 없는 상태 이벤트 combat:flee로 온다(combat:attack 선례).
+  z.strictObject({
+    type: z.literal('combat:flee'),
+    id: z.string().optional(),
+  }),
   // 주문 시전 명령 — spell은 주문명(정확 일치 또는 유일 접두 — 해석은 서버 담당). 대상은 이름(target·ordinal)·
   // 몬스터 id(instanceId)·사람 id(characterId) 중 최대 하나이고, 대상 필드가 모두 없으면 주문별 대상 생략 규칙
   // (공격 주문·single은 자기대상, 전회복은 방 전체, 도력반은 클래스에 따라 자기대상 또는 거부)을 따른다.

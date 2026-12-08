@@ -75,6 +75,10 @@
 // 머리말은 오라클 동사 `수련`(train)이다 — `연마`는 학습(study) 별칭이라 쓰지 않는다(ActionBar D6과 같다).
 // - levelsGained가 0보다 크면 ` (+<levelsGained>)`를 붙인다(무적·초인 승급은 레벨이 오르지 않아 0일 수 있다).
 // - prestige가 invincible이면 ` · 무적`, caretaker면 ` · 초인`, none이면 붙이지 않는다.
+// combat:flee(본인 도망 결과)는 outcome kind로 가르고, 오라클(command7.c flee()) 문구를 한 줄로 쓴다.
+// - fled `당신은 줄행랑을 칩니다.` / failed `당신은 겁에 질려 다리가 떨어지지 않습니다!` / bounced는 reason 그대로.
+// - expLost > 0이면 뒤에 공백 하나를 두고 `당신은 도망을 간 댓가로 <expLost> 만큼의 경험치를 잃었습니다.`를 잇는다
+//   (이벤트 하나에 로그 한 행 — item:gotGold 선례).
 // character:stats(스탯 스냅샷)는 로그 줄을 쓰지 않는다 — null을 돌려준다. 값은 스탯 패널이 보여 준다
 // (inventory:snapshot{entry} 선례).
 import {
@@ -90,6 +94,7 @@ type CombatRoundEvent = Extract<ServerEvent, { type: 'combat:round' }>
 type CombatAttackedEvent = Extract<ServerEvent, { type: 'combat:attacked' }>
 type CombatObservedEvent = Extract<ServerEvent, { type: 'combat:observed' }>
 type CombatAggroEvent = Extract<ServerEvent, { type: 'combat:aggro' }>
+type CombatFleeEvent = Extract<ServerEvent, { type: 'combat:flee' }>
 type ItemGotGoldEvent = Extract<ServerEvent, { type: 'item:gotGold' }>
 type ItemObservedEvent = Extract<ServerEvent, { type: 'item:observed' }>
 type InventorySnapshotEvent = Extract<ServerEvent, { type: 'inventory:snapshot' }>
@@ -125,6 +130,9 @@ export function describeEvent(
   }
   if (event.type === 'combat:aggro') {
     return describeCombatAggro(event, selfCharacterId)
+  }
+  if (event.type === 'combat:flee') {
+    return describeCombatFlee(event)
   }
   if (event.type === 'item:gotGold') {
     return describeItemGotGold(event)
@@ -226,6 +234,25 @@ function describeItemGotGold(event: ItemGotGoldEvent): string {
 
 function describeItemObserved(event: ItemObservedEvent): string {
   return `${event.actor.name}이(가) ${event.itemName}을(를) 줍습니다.`
+}
+
+function describeCombatFlee(event: CombatFleeEvent): string {
+  const lossSentence =
+    event.expLost > 0
+      ? `당신은 도망을 간 댓가로 ${event.expLost} 만큼의 경험치를 잃었습니다.`
+      : null
+  return joinSentences([describeFleeOutcome(event.outcome), lossSentence])
+}
+
+function describeFleeOutcome(outcome: CombatFleeEvent['outcome']): string {
+  switch (outcome.kind) {
+    case 'fled':
+      return '당신은 줄행랑을 칩니다.'
+    case 'failed':
+      return '당신은 겁에 질려 다리가 떨어지지 않습니다!'
+    case 'bounced':
+      return outcome.reason
+  }
 }
 
 function describeMagicCast(event: MagicCastEvent): string {

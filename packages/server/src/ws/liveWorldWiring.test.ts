@@ -190,7 +190,7 @@ describe('createLiveWorldWiring — presence 방송기 연결', () => {
         type: 'world:presence',
         roomId: 100,
         subject: { kind: 'player', characterId: 'char-1', name: '테스토스' },
-        change: { change: 'moved-out', direction: '동', announce: true },
+        change: { change: 'moved-out', direction: '동', announce: true, fled: false },
       },
     ])
     expect(presenceTo(sendToCharacter, 'char-3')).toEqual([
