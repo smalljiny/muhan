@@ -44,3 +44,112 @@ jobs:
 
       - name: Build, type-check, lint, test
         run: pnpm turbo run build type-check lint test
+
+  # 전송 왕복 e2e — compose 스택(server+mongo)을 띄우고 Playwright 스위트를 실행한다.
+  # verify와 의존이 없어 병렬로 돈다. turbo 태스크로 두지 않는다(스택 기동이 turbo 캐시 대상이 아님).
+  # 스텝마다 timeout-minutes를 두어, 어느 스텝이 멈춰도 실패 진단(8·9)과 정리(10)가 실행되게 한다.
+  # job 상한 70분 = 스텝 상한 합 56분 + 여유 14분.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        timeout-minutes: 3
+
+      # pnpm 버전은 verify job과 같이 packageManager를 단일 출처로 둔다.
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        timeout-minutes: 3
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        timeout-minutes: 5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+        timeout-minutes: 5
+
+      - name: Install Playwright browser
+        run: pnpm --filter client exec playwright install --with-deps chromium
+        timeout-minutes: 5
+
+      # 저장소 루트에서 기본 compose 프로젝트 이름(디렉토리명)으로 띄운다. attack.spec.ts의 resetStack()도
+      # -f <루트>/docker-compose.yml을 써서 같은 프로젝트 이름이 되므로, 여기서 만든 이미지를 재사용한다.
+      # pipefail이 없으면 tee의 종료 코드가 스텝 결과가 되어 빌드 실패가 가려진다.
+      # 로그는 워크스페이스 밖(runner.temp/e2e-logs)에 둔다. 워크스페이스에 두면 Dockerfile.dev의
+      # COPY . . 빌드 컨텍스트에 쓰는 중인 로그 파일이 섞인다.
+      - name: Start stack
+        timeout-minutes: 10
+        env:
+          E2E_LOG_DIR: ${{ runner.temp }}/e2e-logs
+        run: |
+          set -o pipefail
+          mkdir -p "$E2E_LOG_DIR"
+          docker compose up -d --build 2>&1 | tee "$E2E_LOG_DIR/stack-up.log"
+
+      # README 전송 왕복 e2e 2단계와 같은 판정이다(전체 기한 60초, 요청마다 2초 제한).
+      - name: Wait for server
+        timeout-minutes: 2
+        run: |
+          deadline=$((SECONDS + 60))
+          until curl -sf --max-time 2 http://localhost:3000/health | grep -q '"status":"ok"'; do
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "서버가 60초 안에 준비되지 않았습니다. artifact의 compose.log로 원인을 확인하세요." >&2
+              exit 1
+            fi
+            sleep 1
+          done
+
+      # CI=true는 러너가 자동으로 설정한다(재시도 1회, globalTimeout 12분, 실패 trace 보존).
+      - name: Run e2e
+        run: pnpm --filter client e2e
+        timeout-minutes: 15
+
+      # 실패 진단용 compose 로그. 수집 자체가 실패해도 사유를 남기고 스텝은 성공으로 끝낸다.
+      # Actions 기본 bash가 -e라 모든 명령을 || rc=$? 또는 || true로 감싼다.
+      - name: Collect compose logs
+        if: failure()
+        timeout-minutes: 2
+        env:
+          E2E_LOG_DIR: ${{ runner.temp }}/e2e-logs
+        run: |
+          mkdir -p "$E2E_LOG_DIR" || true
+          log="$E2E_LOG_DIR/compose.log"
+          ps_rc=0
+          ps_out=$(docker compose ps -a 2>&1) || ps_rc=$?
+          if [ "$ps_rc" -ne 0 ]; then
+            echo "컨테이너 목록 조회 실패(ps 종료 코드: $ps_rc)" >> "$log" || true
+          elif [ -z "$(docker compose ps -a -q 2>/dev/null)" ]; then
+            echo "컨테이너 없음(스택이 만들어지기 전 실패)" >> "$log" || true
+          fi
+          { echo "--- docker compose ps -a ---"; echo "$ps_out"; echo "--- docker compose logs ---"; } >> "$log" || true
+          rc=0
+          docker compose logs --no-color --timestamps >> "$log" 2>&1 || rc=$?
+          echo "logs 종료 코드: $rc" >> "$log" || true
+          if [ "$rc" -ne 0 ]; then
+            echo "실패 사유: docker compose logs가 0이 아닌 코드로 끝났습니다." >> "$log" || true
+          fi
+          exit 0
+
+      # 재실행(run_attempt)마다 이름을 달리해 artifact 이름 충돌을 막는다. 성공 런에서는 올리지 않는다.
+      - name: Upload diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        timeout-minutes: 3
+        with:
+          name: e2e-diagnostics-${{ github.run_attempt }}
+          path: |
+            packages/client/test-results/
+            ${{ runner.temp }}/e2e-logs/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Stop stack
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 3
+        run: docker compose down -v
