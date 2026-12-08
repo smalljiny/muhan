@@ -121,6 +121,7 @@ e2e는 turbo 태스크로 두지 않는다. 결과가 Docker 스택이라는 외
 |---|---|---|
 | 정상 통과(재시도 통과 포함) | green | 업로드 없음 |
 | 테스트 본문 최종 실패(재시도 후에도 단언·조작 실패) | red | 실패한 각 시도의 trace(`test-results/**/trace.zip`, 재시도는 `-retry1` 디렉토리)와 `compose.log` |
+| 준비 스텝 실패 — Checkout·pnpm/Node 설정·install·브라우저 설치(스텝 1~4) | red | `compose.log`(컨테이너 없음 사유와 수집 명령 종료 코드)만 올라간다. 원인은 job 로그에 남는다 |
 | 컨테이너 생성 전 실패 — 이미지 빌드·`up` 실패 | red | `stack-up.log`(실패 원인 메시지 포함). `compose.log`에는 컨테이너 로그가 없다는 사유와 수집 명령 종료 코드 |
 | trace 미생성 실패 — `/health` 대기 실패, Vite 부팅 실패, `attack.spec.ts` `beforeAll`의 스택 재생성 실패 | red | `stack-up.log`, `compose.log`(서버·mongo 로그). Vite·Playwright 오류 출력은 job 로그에 남는다. `test-results/`가 비어도 업로드는 실패하지 않는다 |
 | 실행 중 시간 초과 — Playwright `globalTimeout` 또는 스텝 7 상한 | red | `compose.log`는 보장한다. 중단 시점까지 생성된 `test-results/`는 포함하되 trace 생성은 보장하지 않는다 |
