@@ -20,6 +20,8 @@ import {
   guardGate,
   levelGate,
   isFightingInRoom,
+  isTimeBlocked,
+  isRoomFull,
   MOVE_GATE_ORDER,
   MOVE_GATE_CLASS,
   XPGUAR,
@@ -480,5 +482,45 @@ describe('게이트 순수성', () => {
     expect(room.occupants.size).toBe(sizeBefore)
     expect(exit.flags).toEqual(exitFlagsBefore)
     expect(room.flags).toEqual(roomFlagsBefore)
+  })
+})
+
+// ── 공용 술어: 시간·정원 (도망 후보 필터·도착 판정이 공유) ─────────────────────
+
+describe('isTimeBlocked', () => {
+  it('XNGHTO 출구는 t=7..19에서 night-only, t=6·20에서 undefined다', () => {
+    const exit = makeExit([XNGHTO])
+    expect(isTimeBlocked(exit, 6)).toBeUndefined()
+    expect(isTimeBlocked(exit, 7)).toBe('night-only')
+    expect(isTimeBlocked(exit, 19)).toBe('night-only')
+    expect(isTimeBlocked(exit, 20)).toBeUndefined()
+  })
+
+  it('XDAYON 출구는 t<=5·t>=21에서 day-only, t=6·20에서 undefined다', () => {
+    const exit = makeExit([XDAYON])
+    expect(isTimeBlocked(exit, 5)).toBe('day-only')
+    expect(isTimeBlocked(exit, 6)).toBeUndefined()
+    expect(isTimeBlocked(exit, 20)).toBeUndefined()
+    expect(isTimeBlocked(exit, 21)).toBe('day-only')
+  })
+
+  it('시간 플래그가 없는 출구는 어느 시각에도 undefined다', () => {
+    expect(isTimeBlocked(makeExit([]), 0)).toBeUndefined()
+    expect(isTimeBlocked(makeExit([]), 12)).toBeUndefined()
+  })
+})
+
+describe('isRoomFull', () => {
+  it('RONEPL은 1명, RTWOPL은 2명, RTHREE는 3명부터 만원이다', () => {
+    expect(isRoomFull(makeRoom([RONEPL], 0))).toBe(false)
+    expect(isRoomFull(makeRoom([RONEPL], 1))).toBe(true)
+    expect(isRoomFull(makeRoom([RTWOPL], 1))).toBe(false)
+    expect(isRoomFull(makeRoom([RTWOPL], 2))).toBe(true)
+    expect(isRoomFull(makeRoom([RTHREE], 2))).toBe(false)
+    expect(isRoomFull(makeRoom([RTHREE], 3))).toBe(true)
+  })
+
+  it('정원 플래그가 없으면 점유자 수와 무관하게 false다', () => {
+    expect(isRoomFull(makeRoom([], 10))).toBe(false)
   })
 })

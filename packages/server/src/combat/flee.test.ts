@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { decideFlee, type FleePlayer } from './flee.js'
+import { decideFlee, paladinFleePenalty, type FleePlayer } from './flee.js'
 import { seqRng } from './dice.testutil.js'
 import { F_SET, PWIMPY, PFEARS } from '../world/hexFlags.js'
 import { PALADIN, FIGHTER } from './constants.js'
@@ -125,5 +125,32 @@ describe('decideFlee — 플래그 없음·불변', () => {
     const snapshot = structuredClone(p)
     decideFlee(p, seqRng([50]))
     expect(p).toEqual(snapshot)
+  })
+})
+
+describe('paladinFleePenalty — 팔라딘 도망 경험치 손실(command7.c flee)', () => {
+  it('PALADIN level 21·exp 1000이면 min(1000, trunc(24/4)*10) = 60이다', () => {
+    expect(paladinFleePenalty(PALADIN, 21, 1000)).toBe(60)
+  })
+
+  it('level 20이면 0이다(level > 20 경계)', () => {
+    expect(paladinFleePenalty(PALADIN, 20, 1000)).toBe(0)
+  })
+
+  it('손실은 보유 경험치를 넘지 않는다(level 22·exp 5 → 5)', () => {
+    expect(paladinFleePenalty(PALADIN, 22, 5)).toBe(5)
+  })
+
+  it('경험치 0이면 0이다', () => {
+    expect(paladinFleePenalty(PALADIN, 30, 0)).toBe(0)
+  })
+
+  it('PALADIN이 아니면 level과 무관하게 0이다', () => {
+    expect(paladinFleePenalty(FIGHTER, 30, 1000)).toBe(0)
+  })
+
+  it('(level+3)/4는 C 정수 나눗셈이다(level 23 → 6 → 60, level 25 → 7 → 70)', () => {
+    expect(paladinFleePenalty(PALADIN, 23, 1000)).toBe(60)
+    expect(paladinFleePenalty(PALADIN, 25, 1000)).toBe(70)
   })
 })

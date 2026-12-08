@@ -59,3 +59,20 @@ export function decideFlee(player: FleePlayer, rng: CombatRng): boolean {
   }
   return false
 }
+
+/** 팔라딘 도망 손실이 시작되는 레벨 — level > 20(command7.c flee). */
+const PALADIN_FLEE_PENALTY_LEVEL = 20
+
+/**
+ * 팔라딘 도망 경험치 손실 — 오라클 command7.c `flee()`의 `class == PALADIN && level > 20`이면
+ * `n = MIN(experience, ((level+3)/4)*10)`. `(level+3)/4`는 C 정수 나눗셈이라 Math.trunc로 재현한다.
+ * 손실량만 반환하고 경험치를 직접 줄이지 않는다(호출자가 새 문서에 반영). 오라클은 손실을 도착 판정보다
+ * 먼저 매기므로, 되돌아와도 손실은 유지된다(D5).
+ *
+ * known-divergence(D5): 오라클이 이어 부르는 `lower_prof(ply_ptr, n)`(숙련 하향)은 생략한다. 포트에 대응
+ * 함수가 없다(specialAttack.ts·debuffEffects.ts 선례).
+ */
+export function paladinFleePenalty(cls: number, level: number, exp: number): number {
+  if (cls !== PALADIN || level <= PALADIN_FLEE_PENALTY_LEVEL) return 0
+  return Math.min(exp, Math.trunc((level + 3) / 4) * 10)
+}

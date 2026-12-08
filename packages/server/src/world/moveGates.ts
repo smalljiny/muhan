@@ -133,6 +133,17 @@ export function closedGate(input: MoveGateInput): MoveGateResult {
 }
 
 /**
+ * 시간 술어 — 출구가 게임시각 hour에 막혔으면 그 종류를, 아니면 undefined를 반환한다.
+ * `'night-only'`는 XNGHTO 출구의 낮(6<t<20), `'day-only'`는 XDAYON 출구의 밤(t<6 || t>20)이다.
+ * 이동 시간 게이트와 도망 후보 필터(command7.c `flee()`)가 같은 경계를 공유한다.
+ */
+export function isTimeBlocked(exit: ExitEdge, hour: number): 'night-only' | 'day-only' | undefined {
+  if (hasFlag(exit.flags, XNGHTO) && hour > 6 && hour < 20) return 'night-only'
+  if (hasFlag(exit.flags, XDAYON) && (hour < 6 || hour > 20)) return 'day-only'
+  return undefined
+}
+
+/**
  * 7·8 시간 — 야간/주간 전용 출구를 게임시각(Time%24)으로 게이트한다.
  *
  * XNGHTO(야간전용)는 낮(6<t<20, command2.c:401)에 거부, XDAYON(주간전용)은 밤
@@ -141,13 +152,9 @@ export function closedGate(input: MoveGateInput): MoveGateResult {
  * 한 시간 게이트 행(7·8)으로 묶으므로 XNGHTO를 먼저(원본 순서) 평가한다.
  */
 export function timeGate(input: MoveGateInput): MoveGateResult {
-  const t = input.currentHour
-  if (hasFlag(input.exit.flags, XNGHTO) && t > 6 && t < 20) {
-    return { ok: false, reason: '그 출구는 밤에만 열려 있습니다' }
-  }
-  if (hasFlag(input.exit.flags, XDAYON) && (t < 6 || t > 20)) {
-    return { ok: false, reason: '그 출구는 밤에는 닫혀 있습니다' }
-  }
+  const blocked = isTimeBlocked(input.exit, input.currentHour)
+  if (blocked === 'night-only') return { ok: false, reason: '그 출구는 밤에만 열려 있습니다' }
+  if (blocked === 'day-only') return { ok: false, reason: '그 출구는 밤에는 닫혀 있습니다' }
   return PASS
 }
 
@@ -195,6 +202,19 @@ export function levelGate(input: MoveGateInput): MoveGateResult {
 }
 
 /**
+ * 정원 술어 — 방 정원 플래그(RONEPL·RTWOPL·RTHREE)와 점유자 수로 만원 여부를 판정한다. 가시 플레이어 대신
+ * 전 점유자 수로 근사한다(capacityGate known deviation 참조). 이동 정원 게이트와 도망 도착 판정이 공유한다.
+ */
+export function isRoomFull(room: RoomNode): boolean {
+  const n = room.occupants.size
+  return (
+    (hasFlag(room.flags, RONEPL) && n > 0) ||
+    (hasFlag(room.flags, RTWOPL) && n > 1) ||
+    (hasFlag(room.flags, RTHREE) && n > 2)
+  )
+}
+
+/**
  * 17 정원 — 방 정원 플래그와 점유자 수를 대조해 만원이면 거부한다(command2.c:530).
  *
  * known deviation: 원본은 **가시 플레이어 수**(PINVIS 투명 플레이어 제외)로 판정하나,
@@ -208,12 +228,7 @@ export function levelGate(input: MoveGateInput): MoveGateResult {
 export function capacityGate(input: MoveGateInput): MoveGateResult {
   const room = input.targetRoom
   if (room === undefined) return PASS
-  const n = room.occupants.size
-  const over =
-    (hasFlag(room.flags, RONEPL) && n > 0) ||
-    (hasFlag(room.flags, RTWOPL) && n > 1) ||
-    (hasFlag(room.flags, RTHREE) && n > 2)
-  return over ? { ok: false, reason: '그 방에 있는 사용자가 너무 많습니다' } : PASS
+  return isRoomFull(room) ? { ok: false, reason: '그 방에 있는 사용자가 너무 많습니다' } : PASS
 }
 
 // ── 순서-유지 stub ────────────────────────────────────────────────────────────
