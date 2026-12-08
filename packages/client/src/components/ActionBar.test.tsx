@@ -9,7 +9,7 @@ describe('ActionBar', () => {
     const user = userEvent.setup()
     const onTrain = vi.fn()
     const onListInventory = vi.fn()
-    render(<ActionBar onTrain={onTrain} onListInventory={onListInventory} />)
+    render(<ActionBar onTrain={onTrain} onListInventory={onListInventory} onFlee={vi.fn()} />)
 
     await user.click(screen.getByRole('button', { name: '수련' }))
 
@@ -21,7 +21,7 @@ describe('ActionBar', () => {
     const user = userEvent.setup()
     const onTrain = vi.fn()
     const onListInventory = vi.fn()
-    render(<ActionBar onTrain={onTrain} onListInventory={onListInventory} />)
+    render(<ActionBar onTrain={onTrain} onListInventory={onListInventory} onFlee={vi.fn()} />)
 
     await user.click(screen.getByRole('button', { name: '소지품' }))
 
@@ -30,14 +30,14 @@ describe('ActionBar', () => {
   })
 
   it('uses type="button" so the buttons never submit an enclosing form', () => {
-    render(<ActionBar onTrain={vi.fn()} onListInventory={vi.fn()} />)
+    render(<ActionBar onTrain={vi.fn()} onListInventory={vi.fn()} onFlee={vi.fn()} />)
 
     expect(screen.getByRole('button', { name: '수련' })).toHaveAttribute('type', 'button')
     expect(screen.getByRole('button', { name: '소지품' })).toHaveAttribute('type', 'button')
   })
 
   it('does not use the study alias 연마 as a label (D6)', () => {
-    render(<ActionBar onTrain={vi.fn()} onListInventory={vi.fn()} />)
+    render(<ActionBar onTrain={vi.fn()} onListInventory={vi.fn()} onFlee={vi.fn()} />)
 
     expect(screen.queryByRole('button', { name: '연마' })).not.toBeInTheDocument()
   })
@@ -46,7 +46,9 @@ describe('ActionBar', () => {
     const user = userEvent.setup()
     const onTrain = vi.fn()
     const onListInventory = vi.fn()
-    render(<ActionBar onTrain={onTrain} onListInventory={onListInventory} disabled />)
+    render(
+      <ActionBar onTrain={onTrain} onListInventory={onListInventory} onFlee={vi.fn()} disabled />,
+    )
 
     const train = screen.getByRole('button', { name: '수련' })
     const inventory = screen.getByRole('button', { name: '소지품' })
@@ -58,5 +60,33 @@ describe('ActionBar', () => {
 
     expect(onTrain).not.toHaveBeenCalled()
     expect(onListInventory).not.toHaveBeenCalled()
+  })
+  it('calls onFlee with no arguments when the 도망 button is clicked', async () => {
+    const user = userEvent.setup()
+    const onTrain = vi.fn()
+    const onListInventory = vi.fn()
+    const onFlee = vi.fn()
+    render(<ActionBar onTrain={onTrain} onListInventory={onListInventory} onFlee={onFlee} />)
+
+    const flee = screen.getByRole('button', { name: '도망' })
+    expect(flee).toHaveAttribute('type', 'button')
+    await user.click(flee)
+
+    expect(onFlee).toHaveBeenCalledTimes(1)
+    expect(onFlee).toHaveBeenCalledWith()
+    expect(onTrain).not.toHaveBeenCalled()
+    expect(onListInventory).not.toHaveBeenCalled()
+  })
+
+  it('disables the 도망 button and never calls onFlee when disabled', async () => {
+    const user = userEvent.setup()
+    const onFlee = vi.fn()
+    render(<ActionBar onTrain={vi.fn()} onListInventory={vi.fn()} onFlee={onFlee} disabled />)
+
+    const flee = screen.getByRole('button', { name: '도망' })
+    expect(flee).toBeDisabled()
+    await user.click(flee)
+
+    expect(onFlee).not.toHaveBeenCalled()
   })
 })

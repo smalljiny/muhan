@@ -506,6 +506,23 @@ describe('App', () => {
       expect(log.getByText('소지품: 단검, 약초 2개.')).toBeInTheDocument()
     })
 
+    it('sends combat:flee when 도망 is clicked', async () => {
+      const { user, send } = renderInRoom()
+
+      await user.click(screen.getByRole('button', { name: '도망' }))
+
+      expect(parsedFrame(send, 'combat:flee')).toEqual({ type: 'combat:flee' })
+    })
+
+    it('disables 도망 when the status is not ready', () => {
+      const { socket } = renderInRoom()
+      expect(screen.getByRole('button', { name: '도망' })).toBeEnabled()
+
+      act(() => socket.onclose?.(new CloseEvent('close')))
+
+      expect(screen.getByRole('button', { name: '도망' })).toBeDisabled()
+    })
+
     it('disables 수련 and 소지품 when the status is not ready', () => {
       const { socket } = renderInRoom()
       const buttons = () => [

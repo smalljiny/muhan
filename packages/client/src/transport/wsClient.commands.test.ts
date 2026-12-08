@@ -142,6 +142,12 @@ describe('WsClient game command methods', () => {
     expect(sentFrames(h.last())).toEqual([{ type: 'inventory:list' }])
   })
 
+  it('flee sends combat:flee', () => {
+    const h = openHarness()
+    expect(h.client.flee()).toBe(true)
+    expect(sentFrames(h.last())).toEqual([{ type: 'combat:flee' }])
+  })
+
   it('say sends chat:message on the say channel', () => {
     const h = openHarness()
     expect(h.client.say('안녕')).toBe(true)
