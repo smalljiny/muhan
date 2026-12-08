@@ -143,5 +143,16 @@ describe('전투 중 이동 거부와 도망 — 프로덕션 조립 경로', ()
 
     // (6) 출발 방 몬스터의 적대 목록은 지우지 않는다(오라클 그대로).
     expect(h.creatureIn(h.arena, VICTIM)?.enemies).toContain(A)
+
+    // (7) 출발 방 전투 tick — 적대 목록에 A가 남아 있어도 ARENA occupants에 없으므로 공격하지 않는다
+    // (combatTick present 적 필터). 굴림 0, A는 전투 이벤트를 받지 않고 HP가 그대로다.
+    const hpBefore = h.state(A).hpCurrent
+    h.clearSent()
+    combatRngScript.load([])
+    h.runCreatureTick()
+    expect(combatRngScript.remaining()).toBe(0)
+    expect(combatRngScript.consumed()).toEqual([])
+    expect(h.eventsFor(A).filter((e) => e.type.startsWith('combat:'))).toEqual([])
+    expect(h.state(A).hpCurrent).toBe(hpBefore)
   })
 })

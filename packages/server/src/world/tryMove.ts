@@ -12,6 +12,7 @@ import type { PresenceJoinContext, PresenceLeaveContext } from './presence.js'
  *   원본은 방향 이동·명명 이동·flee·sneak가 각기 거의 동일한 게이트 검사를 복제해 갖고 있었다.
  *   본 이식은 **출구 선택 방식만 mode로 분기**하고, 선택된 출구에 대한 게이트 검사 본체
  *   (`evaluateMoveGates`, Story 6)와 통과 후 leave/join 방송·점유자 재배치를 전 mode가 공유한다.
+ *   도망(flee)은 게이트 검사를 타지 않고(`ws/handlers/flee.ts`) 재배치(`relocateOccupant`)만 공유한다.
  *
  * 게이트 순서(콘텐츠)는 `moveGates.ts`가 보존한다. 여기서는 그 앞단인
  *   - gate 1(출구 존재) + XNOSEE 이름/방향 탐색 제외(6번째 강제 게이트)
@@ -137,17 +138,18 @@ function resolveExit(sourceRoom: RoomNode, selector: string): ExitEdge | undefin
 /** 출구를 못 찾았을 때의 거부 사유(막힌 방향). */
 const NO_EXIT: TryMoveResult = { ok: false, reason: '길이 막혀 있습니다' }
 
+/** `relocateOccupant`가 쓰는 방송·훅 seam — `TryMoveDeps`의 부분집합이다. */
+export type RelocateDeps = Pick<
+  TryMoveDeps,
+  'broadcastLeave' | 'broadcastJoin' | 'onRoomLeft' | 'onRoomEntered'
+>
+
 /**
  * 통과 후 재배치 — leave 방송 → 출발 방 점유자 제거 → onRoomLeft → 도착 방 점유자 추가 →
  * join 방송 → onRoomEntered. 이동(`tryMove`)과 도망이 같은 순서를 공유한다.
  * 라이브 가변 carve-out: occupants Set in-place 변경(worldGraph 타입 주석과 일치).
  * 게이트 검사는 호출부 책임이며 이 함수는 검사 없이 재배치만 한다.
  */
-export type RelocateDeps = Pick<
-  TryMoveDeps,
-  'broadcastLeave' | 'broadcastJoin' | 'onRoomLeft' | 'onRoomEntered'
->
-
 export function relocateOccupant(
   deps: RelocateDeps,
   sourceRoom: RoomNode,

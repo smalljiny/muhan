@@ -61,6 +61,7 @@ describe('ActionBar', () => {
     expect(onTrain).not.toHaveBeenCalled()
     expect(onListInventory).not.toHaveBeenCalled()
   })
+
   it('calls onFlee with no arguments when the 도망 button is clicked', async () => {
     const user = userEvent.setup()
     const onTrain = vi.fn()

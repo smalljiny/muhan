@@ -222,7 +222,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   // roomId는 통지가 일어난 방(수신자가 지금 있는 방)이다.
   //
   // change는 네 변화의 판별 유니온이다:
-  // - moved-out(이동 퇴장): 걸어서 이 방을 떠났다. direction은 원본 `%s`에 들어가는 출구 이름(ExitEdge.name)
+  // - moved-out(이동 퇴장): 걸어서 또는 도망으로(`fled`) 이 방을 떠났다. direction은 원본 `%s`에 들어가는 출구 이름(ExitEdge.name)
   //   그대로이며 moved-out에만 있고 비어 있을 수 없다. fled는 도망(combat:flee)으로 떠났는지다 — 표시 문구만
   //   가르고 점유자 목록 갱신은 같다. 생산자가 빠뜨리지 않도록 필수이며 moved-out에만 있다(v19).
   // - moved-in(이동 도착): 다른 방에서 걸어서 이 방에 도착했다.

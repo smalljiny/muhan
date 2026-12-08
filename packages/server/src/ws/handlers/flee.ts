@@ -1,4 +1,11 @@
-import { StatIndex, type Character, type ClientCommand, type ServerEvent } from 'shared'
+import {
+  StatIndex,
+  type Character,
+  type ClientCommand,
+  type ExitEdge,
+  type RoomNode,
+  type ServerEvent,
+} from 'shared'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
 import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
@@ -72,12 +79,64 @@ function persistChange(
   const base = state === undefined ? relive.character : applyVitals(relive.character, state)
   const character: Character = {
     ...base,
-    experience: base.experience - change.expLost,
+    // 시작 시점 경험치로 계산한 손실을 재조회 문서에 반영한다. 사이에 훅이 경험치를 바꿨어도 음수가 되지 않게 막는다.
+    experience: Math.max(0, base.experience - change.expLost),
     currentRoom: change.currentRoom ?? base.currentRoom,
   }
   deps.liveRegistry.register({ ...relive, character })
   deps.markCharacterDirty(characterId, character)
   return character
+}
+
+/** 출구가 정해진 도망 한 건의 공통 입력 — 도망자·명령 id·(이미 매긴) 경험치 손실. */
+interface Flight {
+  readonly characterId: string
+  readonly commandId: string | undefined
+  readonly expLost: number
+}
+
+/** 도착 판정을 통과한 이동 — 출발·도착 방, 쓴 출구, 출발 방 번호(재배치 입력). */
+interface FleeRoute {
+  readonly sourceRoom: RoomNode
+  readonly targetRoom: RoomNode
+  readonly exit: ExitEdge
+  readonly currentRoomId: number
+}
+
+type BounceReason = Extract<FleeOutcome, { kind: 'bounced' }>['reason']
+type FleeResponse = ServerEvent | readonly ServerEvent[]
+
+/** 되돌아옴 — 재배치·방송 없음. 잃었을 때만 반영·마킹·stats. */
+function respondBounced(deps: FleeHandlerDeps, flight: Flight, reason: BounceReason): FleeResponse {
+  const head = fleeEvent({ kind: 'bounced', reason }, flight.expLost)
+  if (flight.expLost === 0) return [head]
+  const updated = persistChange(deps, flight.characterId, { expLost: flight.expLost })
+  if (updated === undefined) return makeErrorEvent('internal', LIVE_MISSING, flight.commandId)
+  return [head, characterStatsEvent(updated)]
+}
+
+/** 통과 — 공용 재배치(leave 방송 → 이동 → 훅 → join 방송) 후 재조회해 반영한다. */
+function respondFled(deps: FleeHandlerDeps, flight: Flight, route: FleeRoute): FleeResponse {
+  const { sourceRoom, targetRoom, exit } = route
+  relocateOccupant(
+    deps.tryMoveDeps,
+    sourceRoom,
+    targetRoom,
+    { characterId: flight.characterId, currentRoomId: route.currentRoomId },
+    { mode: 'flee', exit },
+  )
+  const updated = persistChange(deps, flight.characterId, {
+    expLost: flight.expLost,
+    currentRoom: targetRoom.roomId,
+  })
+  // 재조회 실패는 재배치 훅이 라이브 엔트리를 지운 조립 오류에서만 생긴다. 점유 이동·방송은 이미 끝났고
+  // 되돌리지 않는다 — 이때 문서 위치는 출발 방으로 남는다(조립 오류 한정의 알려진 한계).
+  if (updated === undefined) return makeErrorEvent('internal', LIVE_MISSING, flight.commandId)
+
+  const events: ServerEvent[] = [fleeEvent({ kind: 'fled', direction: exit.name }, flight.expLost)]
+  if (flight.expLost > 0) events.push(characterStatsEvent(updated))
+  events.push({ type: 'world:room', ...projectRoomView(targetRoom, deps.resolveCharacterName) })
+  return events
 }
 
 /**
@@ -93,6 +152,8 @@ function persistChange(
  *   8. 대상 방 레벨(command7.c:117)·정원(:125) — `checkFleeArrival`. dangling도 되돌아옴이다(D16).
  *      손실은 되돌아와도 유지되고, 잃었을 때만 반영·마킹·stats를 낸다.
  *   9. 방 이동 — `relocateOccupant`(이동과 공유하는 재배치). 방 추적(RPTRAK)은 기록하지 않는다(D8).
+ *      도착 후 함정 발동(`check_traps`, :131)은 이동 경로와 마찬가지로 이식하지 않았다.
+ *   후보 필터 범위(등반·무소지·성별·비행 미적용)는 `world/flee.ts`의 D6 known-divergence를 따른다.
  *
  * 공용 이동 게이트(`evaluateMoveGates`)는 타지 않는다 — 전투 게이트에 막히면 도망이 성립하지 않는다.
  * 출발 방 몬스터의 `enemies`는 지우지 않는다(오라클 그대로, 같은 방으로 돌아오면 다시 전투 중이다).
@@ -142,41 +203,19 @@ export function createFleeHandler(deps: FleeHandlerDeps): CommandHandler {
     }
     if (selection.kind === 'failed') return [fleeEvent({ kind: 'failed' }, 0)]
 
-    // (4) 출구가 정해졌다 — 손실을 먼저 매기고(오라클 순서) 도착을 판정한다.
+    // (4) 출구가 정해졌다 — 손실을 먼저 매기고(오라클 순서) 도착을 판정해 (5) 되돌아옴·(6) 통과로 나눈다.
     const { exit } = selection
     const expLost = paladinFleePenalty(character.class, character.level, character.experience)
-    const arrival = checkFleeArrival(
-      deps.tryMoveDeps.resolveRoom(exit.targetRoomId),
-      character.level,
-    )
+    const target = deps.tryMoveDeps.resolveRoom(exit.targetRoomId)
+    const arrival = checkFleeArrival(target, character.level)
 
-    // (5) 되돌아옴 — 재배치·방송 없음. 잃었을 때만 반영·마킹·stats.
-    if (!arrival.ok) {
-      const head = fleeEvent({ kind: 'bounced', reason: arrival.reason }, expLost)
-      if (expLost === 0) return [head]
-      const updated = persistChange(deps, actor.characterId, { expLost })
-      if (updated === undefined) return makeErrorEvent('internal', LIVE_MISSING, command.id)
-      return [head, characterStatsEvent(updated)]
-    }
-
-    // (6) 통과 — 공용 재배치(leave 방송 → 이동 → 훅 → join 방송) 후 재조회해 반영한다.
-    const targetRoom = arrival.room
-    relocateOccupant(
-      deps.tryMoveDeps,
+    const flight: Flight = { characterId: actor.characterId, commandId: command.id, expLost }
+    if (!arrival.ok) return respondBounced(deps, flight, arrival.reason)
+    return respondFled(deps, flight, {
       sourceRoom,
-      targetRoom,
-      { characterId: actor.characterId, currentRoomId: character.currentRoom },
-      { mode: 'flee', exit },
-    )
-    const updated = persistChange(deps, actor.characterId, {
-      expLost,
-      currentRoom: targetRoom.roomId,
+      targetRoom: arrival.room,
+      exit,
+      currentRoomId: character.currentRoom,
     })
-    if (updated === undefined) return makeErrorEvent('internal', LIVE_MISSING, command.id)
-
-    const events: ServerEvent[] = [fleeEvent({ kind: 'fled', direction: exit.name }, expLost)]
-    if (expLost > 0) events.push(characterStatsEvent(updated))
-    events.push({ type: 'world:room', ...projectRoomView(targetRoom, deps.resolveCharacterName) })
-    return events
   }
 }
