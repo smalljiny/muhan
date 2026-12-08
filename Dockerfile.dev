@@ -13,7 +13,6 @@ FROM node:24-slim
 RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
 
 WORKDIR /app
-RUN echo "임시 — 빌드 실패 확인용" && false
 
 # 워크스페이스 소스 전체를 복사한다(.dockerignore가 node_modules·dist·legacy 등을 제외).
 # dev 이미지라 레이어 캐시보다 단순성을 택한다.
