@@ -167,6 +167,53 @@ describe('createMarkCharacterDirty', () => {
     })
   })
 
+  describe('upDmg 스냅샷 복사 (PUPDMG 잠력격발)', () => {
+    it('키가 없으면 스냅샷에도 키가 없다', () => {
+      const h = harness()
+
+      h.markCharacterDirty('char-1', makeCharacter())
+
+      expect('upDmg' in h.snapshot()).toBe(false)
+    })
+
+    it('null이면 스냅샷 값도 null이다', () => {
+      const h = harness()
+
+      h.markCharacterDirty('char-1', makeCharacter({ upDmg: null }))
+
+      expect(h.snapshot().upDmg).toBeNull()
+    })
+
+    it('객체는 값 보존 + 별개 참조이고 라이브 변이가 스냅샷에 새지 않는다', () => {
+      const h = harness()
+      const character = makeCharacter({ upDmg: { until: 1_120, readyAt: 2_200 } })
+
+      h.markCharacterDirty('char-1', character)
+      const snap = h.snapshot()
+
+      expect(snap.upDmg).toEqual({ until: 1_120, readyAt: 2_200 })
+      expect(snap.upDmg).not.toBe(character.upDmg)
+
+      const { upDmg } = character
+      if (upDmg == null) throw new Error('픽스처 불변식: upDmg가 있어야 한다')
+      upDmg.until = null
+      upDmg.readyAt = 9_999
+
+      expect(snap.upDmg).toEqual({ until: 1_120, readyAt: 2_200 })
+    })
+
+    it('끄기 값 {until: null}이 담긴 객체를 그대로 싣는다', () => {
+      const h = harness()
+      const character = makeCharacter({ upDmg: { until: null, readyAt: 2_200 } })
+
+      h.markCharacterDirty('char-1', character)
+      const snap = h.snapshot()
+
+      expect(snap.upDmg).toEqual({ until: null, readyAt: 2_200 })
+      expect(snap.upDmg).not.toBe(character.upDmg)
+    })
+  })
+
   describe('dailyUses 별칭 격리 — 컨테이너 + fullHeal 엔트리 복사', () => {
     it('마킹 뒤 라이브 dailyUses.fullHeal.cur를 바꿔도 스냅샷 값은 그대로다', () => {
       const h = harness()
@@ -407,6 +454,7 @@ describe('createMarkCharacterDirty', () => {
         'stats',
         'status',
         'statusEffects',
+        'upDmg',
         'weapon',
         'wimpy',
       ]

@@ -139,6 +139,15 @@ export const characterSchema = z.strictObject({
     .strictObject({ until: z.int().min(0) })
     .nullable()
     .optional(),
+  // PUPDMG(59) 잠력격발 — 오라클 LT_UPDMG 한 슬롯의 두 의미(효과 만료·재사용 대기)를 한 엔트리에 담는다.
+  // 끄기는 키 삭제가 아니라 `until: null` 대입이다(hidden D3 선례). 키 부재·null = 사용 이력 없음.
+  upDmg: z
+    .strictObject({
+      until: z.int().min(0).nullable(), // 효과 만료 틱. null = 꺼짐(만료 정리·해제 후)
+      readyAt: z.int().min(0), // 다음 시도 가능 틱
+    })
+    .nullable()
+    .optional(),
   // PDMINV(10) DM 투명.
   dmInvisible: z.boolean().optional(),
   // PCHAOS(28) 혼돈.

@@ -13,6 +13,8 @@ import { INDEFINITE_UNTIL } from '../combat/statusEffects.js'
  *  - `buffs`의 모든 엔트리 `until`.
  *  - `statusEffects`의 다섯 효과(`poison`·`disease`·`blind`·`silence`·`fear`) `until`.
  *  - `hidden.until`(값이 객체일 때만 — `null`은 꺼짐이라 그대로 싣는다).
+ *  - `upDmg.until`(null이 아닐 때만 — `null`은 꺼짐)과 `upDmg.readyAt`(값이 객체일 때만 — `upDmg: null`은
+ *    그대로 싣는다). 잠력격발의 잔여 효과·재사용 대기를 보존한다.
  *
  * ## 비대상
  *  - `poison`·`disease`의 `interval` — 만료 시각이 아니라 주기라 오프라인 경과와 무관하다.
@@ -29,7 +31,7 @@ import { INDEFINITE_UNTIL } from '../combat/statusEffects.js'
  *
  * ## 불변성·optional 키 형태 보존
  * 입력을 바꾸지 않고 새 객체를 돌려준다. 이동한 컨테이너와 엔트리는 새 참조다. 원본에 없는 키는 결과에도
- * 만들지 않는다 — `buffs`·`statusEffects`·`hidden` 키가 없으면 결과에도 없고, 값이 `undefined`인 엔트리
+ * 만들지 않는다 — `buffs`·`statusEffects`·`hidden`·`upDmg` 키가 없으면 결과에도 없고, 값이 `undefined`인 엔트리
  * 키도 만들지 않는다(`world/markCharacterDirty.ts`의 optional 키 규약과 같다).
  *
  * ## 의존 방향 — 연결 계층만 소비한다
@@ -111,7 +113,7 @@ function shiftStatusEffects(effects: StatusEffects, delta: number): StatusEffect
 }
 
 /**
- * `character`의 영속 만료 타이머(buffs·statusEffects 5종·hidden)를 `delta`만큼 민 새 `Character`를 돌려준다.
+ * `character`의 영속 만료 타이머(buffs·statusEffects 5종·hidden·upDmg)를 `delta`만큼 민 새 `Character`를 돌려준다.
  * 대상·비대상·센티널 규칙은 파일 상단 참조. 입력은 바꾸지 않는다.
  * `delta`가 양의 정수가 아니면(0·음수·소수·NaN) 타이머를 밀지 않고 입력과 같은 내용을 돌려준다 —
  * 호출자 분기가 빠져도 `until`이 음수·소수가 되어 스키마를 어기는 일이 없게 하는 방어다.
@@ -127,6 +129,13 @@ export function shiftCharacterTimers(character: Character, delta: number): Chara
     // hidden — 키가 없으면(undefined) 만들지 않고, null(꺼짐)은 위 spread가 이미 실었다.
     ...(character.hidden != null && {
       hidden: { ...character.hidden, until: shiftUntil(character.hidden.until, delta) },
+    }),
+    // upDmg — 키가 없으면 만들지 않고, null은 위 spread가 이미 실었다. until null(꺼짐)은 그대로 둔다.
+    ...(character.upDmg != null && {
+      upDmg: {
+        until: character.upDmg.until === null ? null : shiftUntil(character.upDmg.until, delta),
+        readyAt: shiftUntil(character.upDmg.readyAt, delta),
+      },
     }),
   }
 }
