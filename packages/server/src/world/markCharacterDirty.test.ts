@@ -330,6 +330,7 @@ describe('createMarkCharacterDirty', () => {
         'gold',
         'hidden',
         'hpCurrent',
+        'lastSeenTick',
         'level',
         'mpCurrent',
         'name',

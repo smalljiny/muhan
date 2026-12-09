@@ -38,3 +38,14 @@ describe('characterPatchSchema 성격 플래그', () => {
     expect(characterPatchSchema.safeParse(patch).success).toBe(false)
   })
 })
+
+// lastSeenTick도 파생으로 같은 범위 검증을 받는다(G2) — 패치 스키마를 따로 고치지 않는다.
+describe('characterPatchSchema lastSeenTick', () => {
+  it('lastSeenTick 하나만 담은 부분 패치를 통과시킨다', () => {
+    expect(characterPatchSchema.safeParse({ lastSeenTick: 5 }).success).toBe(true)
+  })
+
+  it('음수 lastSeenTick을 거부한다', () => {
+    expect(characterPatchSchema.safeParse({ lastSeenTick: -1 }).success).toBe(false)
+  })
+})

@@ -541,3 +541,27 @@ describe('characterSchema 성격 플래그', () => {
     expect(characterSchema.safeParse({ ...validCharacter(), ...patch }).success).toBe(false)
   })
 })
+
+describe('characterSchema lastSeenTick', () => {
+  it('필드가 없는 기존 문서를 통과시키고 키를 만들지 않는다 (.default 없음 — G5·D8)', () => {
+    const result = characterSchema.safeParse(validCharacter())
+    expect(result.success).toBe(true)
+    if (result.success) expect('lastSeenTick' in result.data).toBe(false)
+  })
+
+  it.each([0, 1_765_000_000])('0 이상 정수를 그대로 왕복한다: %d', (tick) => {
+    const result = characterSchema.safeParse({ ...validCharacter(), lastSeenTick: tick })
+    expect(result.success).toBe(true)
+    if (result.success) expect(result.data.lastSeenTick).toBe(tick)
+  })
+
+  it.each([
+    ['음수 -1', -1],
+    ['소수 1.5', 1.5],
+    ["문자열 '1'", '1'],
+  ])('범위·타입 밖 값을 거부한다: %s', (_label, tick) => {
+    expect(characterSchema.safeParse({ ...validCharacter(), lastSeenTick: tick }).success).toBe(
+      false,
+    )
+  })
+})
