@@ -9,7 +9,7 @@ import {
 import { toCombatant } from './combatant.js'
 import type { PlayerCombatState } from './playerState.js'
 import { seqRng } from './dice.testutil.js'
-import { F_SET, PFEARS, PBLIND, MBEFUD } from '../world/hexFlags.js'
+import { F_SET, PFEARS, PBLIND, MBEFUD, PUPDMG } from '../world/hexFlags.js'
 
 /**
  * 비트가 세팅된 well-formed flag hex를 만든다. 고바이트 비트(PFEARS=43·MBEFUD=51 등)를 명시적으로
@@ -181,6 +181,45 @@ describe('playerBaseDamage', () => {
     // 분기(else, 맨손): mdice(self) 1회 → 무시. override(맨손): mdice(self) 1회 재실행.
     const n = playerBaseDamage(attacker, seqRng([2, 3]))
     expect(n).toBe(self.pdice + 3 + strBonus)
+  })
+})
+
+describe('playerBaseDamage — PUPDMG 맨손 주사위 +5(잠력격발, command9.c:236)', () => {
+  const strBonus = bonusOf(16)
+
+  it('무적(9) 맨손 + PUPDMG: "그 밖" 분기에서 pdice가 class_stats[9].pdice + 5', () => {
+    const self = class_stats[9]!
+    const rolls = new Array<number>(self.ndice).fill(1)
+    const attacker = toCombatant(
+      makePlayer({ class: 9, weapon: null, level: 50, flags: flagsWith(PUPDMG) }),
+    )
+    const n = playerBaseDamage(attacker, seqRng(rolls))
+    expect(n).toBe(self.pdice + 5 + self.ndice + strBonus)
+  })
+
+  it('초인(10) 맨손 + PUPDMG: 바바리안 분기에서 pdice가 class_stats[10].pdice + 5', () => {
+    const self = class_stats[10]!
+    const rolls = new Array<number>(self.ndice).fill(1)
+    const attacker = toCombatant(
+      makePlayer({ class: 10, weapon: null, level: 5, flags: flagsWith(PUPDMG) }),
+    )
+    // level 5 → trunc(8/4)=2
+    const n = playerBaseDamage(attacker, seqRng(rolls))
+    expect(n).toBe(self.pdice + 5 + self.ndice + strBonus + 2)
+  })
+
+  it('무기 착용 + PUPDMG: 무기 주사위 그대로(보너스 없음)', () => {
+    const attacker = toCombatant(makePlayer({ class: 4, flags: flagsWith(PUPDMG) }))
+    const n = playerBaseDamage(attacker, seqRng([2, 5]))
+    expect(n).toBe(3 + 2 + 5 + strBonus + 6)
+  })
+
+  it('PUPDMG 없음: 맨손 pdice는 class_stats 그대로', () => {
+    const self = class_stats[10]!
+    const rolls = new Array<number>(self.ndice).fill(1)
+    const attacker = toCombatant(makePlayer({ class: 10, weapon: null, level: 5 }))
+    const n = playerBaseDamage(attacker, seqRng(rolls))
+    expect(n).toBe(self.pdice + self.ndice + strBonus + 2)
   })
 })
 

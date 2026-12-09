@@ -37,6 +37,7 @@ import {
   PKNOWA,
   PFLYSP,
   PLIGHT,
+  PUPDMG,
 } from '../world/hexFlags.js'
 import { setFlag } from '../world/door.js'
 import { RPMEXT } from '../world/roomFlags.js'
@@ -498,6 +499,36 @@ describe('projectBuffFlags — 활성 버프/감지 → P-flag hex(projectResist
     ]) {
       expect(F_ISSET(hex, bit)).toBe(false)
     }
+  })
+})
+
+// ── #249 projectBuffFlags: 활성 잠력격발(upDmg) → PUPDMG(59) ──────────────────────
+describe('projectBuffFlags — 활성 잠력격발 upDmg → PUPDMG(#249)', () => {
+  const UNTIL = 1120
+
+  it('활성(now < until) → PUPDMG set', () => {
+    const c = makeCharacter({ upDmg: { until: UNTIL, readyAt: 2200 } })
+    expect(F_ISSET(projectBuffFlags(c, 1000), PUPDMG)).toBe(true)
+  })
+
+  it('until === now 경계 → PUPDMG set', () => {
+    const c = makeCharacter({ upDmg: { until: UNTIL, readyAt: 2200 } })
+    expect(F_ISSET(projectBuffFlags(c, UNTIL), PUPDMG)).toBe(true)
+  })
+
+  it('만료(now = until + 1) → PUPDMG unset', () => {
+    const c = makeCharacter({ upDmg: { until: UNTIL, readyAt: 2200 } })
+    expect(F_ISSET(projectBuffFlags(c, UNTIL + 1), PUPDMG)).toBe(false)
+  })
+
+  it('until: null(대기만 남음) → PUPDMG unset', () => {
+    const c = makeCharacter({ upDmg: { until: null, readyAt: 2200 } })
+    expect(F_ISSET(projectBuffFlags(c, 1000), PUPDMG)).toBe(false)
+  })
+
+  it('upDmg 키 부재·null → PUPDMG unset', () => {
+    expect(F_ISSET(projectBuffFlags(makeCharacter(), 1000), PUPDMG)).toBe(false)
+    expect(F_ISSET(projectBuffFlags(makeCharacter({ upDmg: null }), 1000), PUPDMG)).toBe(false)
   })
 })
 

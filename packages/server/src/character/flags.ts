@@ -5,7 +5,7 @@ import { projectResistFlags, projectBuffFlags } from '../magic/buffEffects.js'
 import { projectPersonalityFlags } from './personalityFlags.js'
 
 /**
- * character/flags — 캐릭터 P-flag hex의 **합성 계층**. 영속 필드(statusEffects·buffs·성격 플래그 5종)에서
+ * character/flags — 캐릭터 P-flag hex의 **합성 계층**. 영속 필드(statusEffects·buffs·upDmg·성격 플래그 5종)에서
  * 파생된 네 변환 결과를 OR해 소비측이 F_ISSET로 읽는 단일 16자 hex를 만든다.
  *
  * ## 왜 합성인가 — raw flags 영속 필드를 두지 않는다
@@ -36,13 +36,8 @@ import { projectPersonalityFlags } from './personalityFlags.js'
  * |---|---|---|
  * | `projectStatusFlags` | `statusEffects` | PPOISN(16)·PDISEA(41)·PBLIND(42)·PFEARS(43)·PSILNC(44) |
  * | `projectResistFlags` | `buffs`(저항 4주문) | PRFIRE(30)·PRMAGI(32)·PRCOLD(36)·PSSHLD(38) |
- * | `projectBuffFlags` | `buffs`(타이머 10주문) | PBLESS(0)·PINVIS(2)·PPROTE(8)·PLIGHT(17)·PDMAGI(20)·PDINVI(21)·PLEVIT(25)·PFLYSP(31)·PKNOWA(33)·PBRWAT(37) |
+ * | `projectBuffFlags` | `buffs`(타이머 10주문)·`upDmg` | PBLESS(0)·PINVIS(2)·PPROTE(8)·PLIGHT(17)·PDMAGI(20)·PDINVI(21)·PLEVIT(25)·PFLYSP(31)·PKNOWA(33)·PBRWAT(37)·PUPDMG(59) |
  * | `projectPersonalityFlags` | `hidden`·`dmInvisible`·`chaos`·`wimpy`·`family` | PHIDDN(1)·PDMINV(10)·PWIMPY(14)·PCHAOS(28)·PFAMIL(55) |
- * | (미소유 — #249) | 없음 | PUPDMG(59) |
- *
- * ### ⚠ 마지막 행은 영속 경로가 없어 **구조적으로 봉쇄**된 상태다
- * PUPDMG는 어떤 영속 필드에서도 파생되지 않으므로 `composeCharacterFlags`는 이 비트를 항상 0으로
- * 반환한다. 그 결과 초인 다중공격은 항상 1타다. 영속 표현과 연결은 #249에서 다룬다.
  *
  * PFEARS(43)·PSILNC(44)의 생산자는 `projectStatusFlags` 단독이다 — `magic/buffEffects.ts`의
  * `TIMED_BUFF_META`에 SFEARS/SSILNC를 추가하지 않는다(추가하면 두 변환이 같은 비트를 생산해 이중
@@ -56,8 +51,8 @@ import { projectPersonalityFlags } from './personalityFlags.js'
 /**
  * composeCharacterFlags — 캐릭터의 16자 P-flag hex를 반환한다.
  *
- * **스코프: 상태이상·저항·버프·성격 플래그 네 변환의 OR이다. PUPDMG(59)만 미생산이다**(파티션 표의
- * 미소유 행, #249).
+ * **스코프: 상태이상·저항·버프·성격 플래그 네 변환의 OR이다**(파티션 표). PUPDMG(59)는 버프 변환이
+ * 활성 `upDmg`에서 세운다(#249).
  *
  * 네 변환 모두 16자 폭에서 시작하고 `orFlags`가 8바이트를 고정 순회하므로 반환 폭은 항상 16자다
  * (고바이트 절단 없음 — PFEARS 43·PSILNC 44는 byte 5, PFAMIL 55는 byte 6에 안착).
