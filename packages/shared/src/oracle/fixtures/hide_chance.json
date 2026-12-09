@@ -1,0 +1,319 @@
+{
+  "fn": "hide_chance",
+  "oracle": {
+    "method": "manual",
+    "source": "command5.c:765-796",
+    "generatedAt": "2026-12-09T00:00:00.000Z",
+    "seed": null
+  },
+  "cases": [
+    {
+      "input": {
+        "class": 8,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "n": 23
+      },
+      "expected": true,
+      "note": "class 8 6*L4 식: n==chance(23) → 성공(경계)"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "n": 24
+      },
+      "expected": false,
+      "note": "class 8 6*L4 식: n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "class": 1,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "n": 23
+      },
+      "expected": true,
+      "note": "class 1 6*L4 식: n==chance(23) → 성공(경계)"
+    },
+    {
+      "input": {
+        "class": 1,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "n": 24
+      },
+      "expected": false,
+      "note": "class 1 6*L4 식: n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "class": 10,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "n": 23
+      },
+      "expected": true,
+      "note": "class 10 6*L4 식: n==chance(23) → 성공(경계)"
+    },
+    {
+      "input": {
+        "class": 10,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "n": 24
+      },
+      "expected": false,
+      "note": "class 10 6*L4 식: n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "class": 11,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "n": 23
+      },
+      "expected": true,
+      "note": "class 11 6*L4 식: n==chance(23) → 성공(경계)"
+    },
+    {
+      "input": {
+        "class": 11,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "n": 24
+      },
+      "expected": false,
+      "note": "class 11 6*L4 식: n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "class": 12,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "n": 23
+      },
+      "expected": true,
+      "note": "class 12 6*L4 식: n==chance(23) → 성공(경계)"
+    },
+    {
+      "input": {
+        "class": 12,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "n": 24
+      },
+      "expected": false,
+      "note": "class 12 6*L4 식: n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "n": 31
+      },
+      "expected": true,
+      "note": "RANGER 10*L4 식: n==chance(31) → 성공(경계)"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "n": 32
+      },
+      "expected": false,
+      "note": "RANGER 10*L4 식: n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "n": 15
+      },
+      "expected": true,
+      "note": "class 4 2*L4 식: n==chance(15) → 성공(경계)"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "n": 16
+      },
+      "expected": false,
+      "note": "class 4 2*L4 식: n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "class": 5,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "n": 15
+      },
+      "expected": true,
+      "note": "class 5 2*L4 식: n==chance(15) → 성공(경계)"
+    },
+    {
+      "input": {
+        "class": 5,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "n": 16
+      },
+      "expected": false,
+      "note": "class 5 2*L4 식: n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "class": 9,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "n": 15
+      },
+      "expected": true,
+      "note": "class 9 2*L4 식: n==chance(15) → 성공(경계)"
+    },
+    {
+      "input": {
+        "class": 9,
+        "level": 5,
+        "dexBonus": 2,
+        "blind": false,
+        "n": 16
+      },
+      "expected": false,
+      "note": "class 9 2*L4 식: n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 100,
+        "dexBonus": 7,
+        "blind": false,
+        "n": 90
+      },
+      "expected": true,
+      "note": "THIEF 176 → 상한 90: n=90 성공"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 100,
+        "dexBonus": 7,
+        "blind": false,
+        "n": 91
+      },
+      "expected": false,
+      "note": "THIEF 상한 90: n=91 실패"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 160,
+        "dexBonus": 7,
+        "blind": false,
+        "n": 90
+      },
+      "expected": true,
+      "note": "그 밖 106 → 상한 90: n=90 성공"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 160,
+        "dexBonus": 7,
+        "blind": false,
+        "n": 91
+      },
+      "expected": false,
+      "note": "그 밖 상한 90: n=91 실패"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 100,
+        "dexBonus": 7,
+        "blind": false,
+        "n": 100
+      },
+      "expected": true,
+      "note": "RANGER 무상한 chance=276: n=100 성공"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 100,
+        "dexBonus": 7,
+        "blind": true,
+        "n": 20
+      },
+      "expected": true,
+      "note": "실명 RANGER 276 → 20: n=20 성공"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 100,
+        "dexBonus": 7,
+        "blind": true,
+        "n": 21
+      },
+      "expected": false,
+      "note": "실명 RANGER 20: n=21 실패"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 1,
+        "dexBonus": 0,
+        "blind": true,
+        "n": 7
+      },
+      "expected": true,
+      "note": "실명 FIGHTER L1 B0 chance 7 유지: n==chance(7) → 성공(경계)"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 1,
+        "dexBonus": 0,
+        "blind": true,
+        "n": 8
+      },
+      "expected": false,
+      "note": "실명 FIGHTER L1 B0 chance 7 유지: n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 1,
+        "dexBonus": -4,
+        "blind": false,
+        "n": 1
+      },
+      "expected": false,
+      "note": "음수 chance(-5): n=1 실패"
+    }
+  ]
+}
