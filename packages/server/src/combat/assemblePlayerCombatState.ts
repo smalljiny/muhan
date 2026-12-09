@@ -36,8 +36,8 @@ import { toPlayerCombatState, type PlayerCombatState, type WeaponDamage } from '
  *
  * `resolveAttack`은 `state.flags`의 `PUPDMG`를 읽어 `multiAttackCount`를 정한다. 그런데 이 모듈이
  * 싣는 `flags`의 유일한 생산자인 `composeCharacterFlags`에서 `PUPDMG`는 파티션 표의 미소유 비트다
- * (`character/flags.ts` 헤더, #249). 영속 경로가 없어 항상 0을 반환하므로 초인 다중공격은 구조적으로
- * 동작하지 않는다 — 값이 틀린 것이 아니라 입력이 없다. `PUPDMG` 영속화(#249)가 붙기 전에는 이 모듈
+ * (`character/flags.ts` 헤더, #249). 영속 경로가 없어 이 비트(PUPDMG)는 항상 0이므로 초인 다중공격은
+ * 구조적으로 동작하지 않는다 — 값이 틀린 것이 아니라 입력이 없다. `PUPDMG` 영속화(#249)가 붙기 전에는 이 모듈
  * 출력으로 다중공격을 기대하면 안 된다(#121 스펙 D11).
  */
 

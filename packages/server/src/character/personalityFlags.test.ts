@@ -9,6 +9,7 @@ import {
   setFamily,
 } from './personalityFlags.js'
 import { F_ISSET } from '../world/hexFlags.js'
+import { CURRENT_CHARACTER_SCHEMA_VERSION } from '../repo/characterBackfill.js'
 
 /**
  * 성격 플래그 변환·갱신 seam 테스트.
@@ -35,7 +36,7 @@ function makeCharacter(over: Partial<Character> = {}): Character {
     experience: 0,
     spells: new Array<number>(16).fill(0),
     realm: [0, 0, 0, 0],
-    schemaVersion: 6,
+    schemaVersion: CURRENT_CHARACTER_SCHEMA_VERSION,
     accountId: 'a-1',
     status: 'active',
     alignment: 1,
@@ -178,13 +179,16 @@ describe('성격 플래그 갱신 seam', () => {
   })
 
   describe('범위 밖 입력은 RangeError', () => {
-    it.each([-1, 1.5, Number.NaN])('setHidden(c, %s)는 RangeError를 던진다', (until) => {
-      expect(() => setHidden(makeCharacter(), until)).toThrow(RangeError)
-    })
-    it.each([1, 0, 2.5])('setWimpy(c, %s)는 RangeError를 던진다', (threshold) => {
+    it.each([-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+      'setHidden(c, %s)는 RangeError를 던진다',
+      (until) => {
+        expect(() => setHidden(makeCharacter(), until)).toThrow(RangeError)
+      },
+    )
+    it.each([1, 0, 2.5, Number.NaN])('setWimpy(c, %s)는 RangeError를 던진다', (threshold) => {
       expect(() => setWimpy(makeCharacter(), threshold)).toThrow(RangeError)
     })
-    it.each([0, -1, 1.5])('setFamily(c, %s)는 RangeError를 던진다', (id) => {
+    it.each([0, -1, 1.5, Number.NaN])('setFamily(c, %s)는 RangeError를 던진다', (id) => {
       expect(() => setFamily(makeCharacter(), id)).toThrow(RangeError)
     })
   })

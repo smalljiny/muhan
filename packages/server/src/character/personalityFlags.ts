@@ -20,6 +20,12 @@ import { F_SET, PHIDDN, PDMINV, PWIMPY, PCHAOS, PFAMIL } from '../world/hexFlags
  * 은신만 절대 틱 타이머다(오라클 300초 자동 해제, D4). 만료된 `hidden`은 지우지 않고 비트만 내지
  * 않는다(buffs 선례). 필드가 없거나 null/false면 꺼짐이다.
  *
+ * ## 알려진 divergence — 은신 만료 틱은 오프라인 보정·재시작 기준이 없다
+ * `hidden.until`은 buffs·statusEffects와 같은 절대 틱(`worldClock` 단조 카운터, 1틱=1초)이다. 오라클
+ * `init_ply`(player.c:121-126)는 오프라인 시간만큼 ltime을 밀어 남은 은신을 이어 주지만 포트는 그
+ * 보정이 없다. 또 틱 카운터는 프로세스 재시작 시 0부터 다시 세므로 저장된 `until`과 기준이 어긋난다 —
+ * 이는 모든 절대 틱 타이머의 기존 문제이며 별도 이슈(#250)에서 다룬다.
+ *
  * ## 끄기 = null/false 대입 (D3)
  * 갱신 함수는 필드를 삭제하지 않고 `null`(객체 필드) 또는 `false`(boolean 필드)를 대입한다.
  * flush는 `$set`만 쓰고 `$unset` 경로가 없어, 키를 지우면 영속 문서에 이전 값이 남는다.
@@ -28,6 +34,10 @@ import { F_SET, PHIDDN, PDMINV, PWIMPY, PCHAOS, PFAMIL } from '../world/hexFlags
  * 갱신 함수는 이미 해석된 값을 저장만 한다. 예컨대 wimpy "인자 1 → 10, 최소 2" 같은 변환이나 은신
  * 만료 시각(시도 시각 + 300초) 계산은 해당 명령(`set`·숨어)이 한다. 스키마 범위 밖 값은 호출자 버그로
  * 보고 `RangeError`를 던진다(D14) — flush 단계의 스키마 거부는 로그만 남아 원인 추적이 어렵다.
+ *
+ * ## 권한·자격 검사는 호출자 책임
+ * 갱신 함수는 누가 호출하는지 검사하지 않는다. DM 투명·PvP 동의처럼 권한·자격이 걸린 플래그는 오라클
+ * 경로에 해당하는 명령만 호출하고, 그 명령이 검사를 끝낸 뒤 호출한다(각 함수 JSDoc 참조).
  *
  * ## 의존 방향 — 연결 계층만 소비한다 (순환 의존 없음)
  * 이 모듈은 `shared`(Character 타입)와 `world/hexFlags`(비트 상수·F_SET)만 import한다. `combat/`·
@@ -70,12 +80,22 @@ export function setHidden(c: Character, until: number | null): Character {
   return { ...c, hidden: { until } }
 }
 
-/** DM 투명(PDMINV)을 켜거나 끈다. */
+/**
+ * DM 투명(PDMINV)을 켜거나 끈다.
+ *
+ * 권한 검사는 호출자 책임이다. DM 명령(오라클 dm1.c:652·dm2.c:681)에서만 호출하고, 그 호출처가 DM
+ * 등급을 먼저 검사해야 한다 — 이 함수는 등급을 보지 않으므로 일반 명령에서 호출하면 누구나 투명해진다.
+ */
 export function setDmInvisible(c: Character, on: boolean): Character {
   return { ...c, dmInvisible: on }
 }
 
-/** 선악 PvP 동의(PCHAOS)를 켜거나 끈다. */
+/**
+ * 선악 PvP 동의(PCHAOS)를 켜거나 끈다.
+ *
+ * 자격 검사는 호출자 책임이다. PvP 동의 게이트(#248)의 입력이므로 오라클 경로(물약 magic1.c:548)에서만
+ * 켠다 — 다른 경로에서 켜면 본인 동의 없이 PvP 대상이 된다.
+ */
 export function setChaos(c: Character, on: boolean): Character {
   return { ...c, chaos: on }
 }
@@ -87,7 +107,12 @@ export function setWimpy(c: Character, threshold: number | null): Character {
   return { ...c, wimpy: { threshold } }
 }
 
-/** 패거리 번호를 대입한다. `null`이면 끈다. `id`는 1 이상 정수. */
+/**
+ * 패거리 번호를 대입한다. `null`이면 끈다. `id`는 1 이상 정수.
+ *
+ * 자격 검사는 호출자 책임이다. PvP 동의 게이트(#248)의 입력이므로 오라클 경로(패거리 가입
+ * command11.c:636)에서만 켠다 — 다른 경로에서 켜면 본인 동의 없이 PvP 대상이 된다.
+ */
 export function setFamily(c: Character, id: number | null): Character {
   if (id === null) return { ...c, family: null }
   assertIntAtLeast('id', id, 1)
