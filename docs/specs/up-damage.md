@@ -133,7 +133,7 @@ upDmg: z
 
 - 문서: `upDmg = { until: now+120, readyAt: now+1200 }`, `hpCurrent = resolveEffectiveHpMax(새 문서, now)`, `mpCurrent = resolveEffectiveMpMax(새 문서, now)`.
 - 확정 순서: `commitRefreshedCharacter`가 (등록된 전투상태가 있으면) 새 문서로 `refreshCombatState` → 돌려받은 **새** 전투상태의 hp·mp를 문서 값으로 in-place 갱신 → 라이브 `register` → `markCharacterDirty`를 차례로 한다.
-- 재조립이 던지면 register·마킹을 하지 않는다. 라이브 문서(`upDmg`·hp·mp)·등록 전투상태·저장 대기열이 바뀌지 않고 대기도 소모되지 않으며 결과·관찰자 이벤트도 나가지 않는다. 라우터가 `error{internal}`로 격리한다. 6단계 굴림의 난수는 이미 소비됐을 수 있고, 2단계 만료 우선 정리는 확정된 채 남는다.
+- 재조립이 던지면 register·마킹을 하지 않는다. 라이브 문서(`upDmg`·hp·mp)·등록 전투상태·저장 대기열이 바뀌지 않고 대기도 소모되지 않으며 결과·관찰자 이벤트도 나가지 않는다. 라우터가 `error{internal}`로 격리한다. 7단계 굴림의 난수는 이미 소비됐을 수 있고, 2단계 만료 우선 정리는 확정된 채 남는다.
 - 반환: `[combat:upDmgResult{true}, character:stats]`.
 
 **실패** (`:244-249`)

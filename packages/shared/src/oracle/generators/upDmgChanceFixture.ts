@@ -41,7 +41,7 @@ function oracleChance(level: number, dexBonus: number): number {
   return Math.min(85, Math.trunc((level + 3) / 4) * 20 + dexBonus)
 }
 
-/** 독립 옮겨 적기 굴림 — command9.c:226 `mrand(1,100) <= chance`면 성공(true). */
+/** 독립 옮겨 적기 굴림 — command9.c:232 `mrand(1,100) <= chance`면 성공(true). */
 function oracleSucceeds(input: UpDmgChanceInput): boolean {
   return input.n <= oracleChance(input.level, input.dexBonus)
 }
