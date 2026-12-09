@@ -140,8 +140,7 @@ boolean 2개(`dmInvisible`·`chaos`)는 원시값이라 spread로 충분하다.
 ### 성격 플래그의 알려진 차이(known-divergence)
 
 - **패거리 해체 검사 미이식** — 오라클은 로그인 때 해체된 패거리의 PFAMIL을 지운다(player.c:75). 패거리 목록(`fmboss_str`)이 포트에 없어 이식하지 않는다. 패거리 명령 이슈가 다룬다.
-- **은신은 절대 틱 기준이고 오프라인 보정이 없다** — 오라클 `init_ply`는 모든 `lasttime[]`을 오프라인 시간만큼 뒤로 밀어 은신 잔여 시간이 로그아웃을 건너 이어진다. 포트의 `hidden.until`은 buffs·statusEffects와 같이 절대 틱이며 새 오프라인 규칙이 없다.
-- **재시작 기준 상실** — `worldClock` 틱은 프로세스 재시작 때 기준이 바뀌므로, 저장된 `hidden.until`의 의미가 재시작을 건너 유지되지 않는다([#250](https://github.com/smalljiny/muhan/issues/250)). 같은 성질이 `buffs`·`statusEffects`에도 있다.
+- **은신은 절대 틱 기준이며 로그인 때 오프라인 경과만큼 보정된다** — 오라클 `init_ply`는 모든 `lasttime[]`을 오프라인 시간만큼 뒤로 밀어 은신 잔여 시간이 로그아웃을 건너 이어진다. 포트의 `hidden.until`은 buffs·statusEffects와 같이 절대 틱(epoch 초)이고, hydrate가 `delta = now - lastSeenTick > 0`일 때 세 필드를 함께 `delta`만큼 민다([live-world-foundation.md](live-world-foundation.md) §오프라인 타이머 보정). 월드 틱이 epoch 초로 시작하므로 재시작을 건너서도 `until`의 기준이 유지된다([runtime-foundation.md](runtime-foundation.md)). `hidden: null`은 그대로 두며, 크래시·시계 역행 같은 남은 차이는 같은 절이 담당한다.
 - **PFMBOS(57)·PRDFML(56)은 범위 밖** — 두목 여부는 패거리 목록에서 파생되고 가입 대기는 패거리 명령에 속한다.
 - **프로토콜 노출 없음** — 플래그를 켜는 명령이 없어 `PROTOCOL_VERSION`을 올리지 않는다.
 

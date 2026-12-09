@@ -46,6 +46,7 @@
 | `gender` | `int().optional()` | 생성 인터뷰 성별 1=남/2=여 |
 | `alignment` | `int()` | 생성 인터뷰 성향 1=선/2=악. 세 인터뷰 스칼라 중 유일하게 **required**이며, 값 범위 제약은 없다([character-flags.md](character-flags.md)) |
 | `weapon` | `int().optional()` | 생성 인터뷰 주력 무기 1~5(도/검/봉/창/궁) |
+| `lastSeenTick` | `int().min(0).optional()` | 마지막 접속 틱(월드 틱 = epoch 초, 선택). 오라클 `lasttime[LT_HOURS].ltime`에 대응하며 스냅샷마다 찍힌다. 로그인 hydrate가 `now - lastSeenTick`으로 오프라인 경과를 계산해 영속 타이머를 보정한다([live-world-foundation.md](live-world-foundation.md) §오프라인 타이머 보정). 없는 문서(배포 전 데이터)는 보정 대상이 아니다 |
 | `hidden` | `strictObject({ until: int().min(0) }).nullable().optional()` | 은신(PHIDDN) 만료 영속. 선택 필드, `null`=꺼짐, 절대-틱 만료([character-flags.md](character-flags.md)) |
 | `dmInvisible` | `boolean().optional()` | DM 투명(PDMINV). 선택 필드, `false`=꺼짐([character-flags.md](character-flags.md)) |
 | `chaos` | `boolean().optional()` | 혼돈(PCHAOS). 선택 필드, `false`=꺼짐([character-flags.md](character-flags.md)) |

@@ -95,6 +95,9 @@ describe('§8.8 완료 통지 실패로 잔류한 스냅샷의 hydrate 측 귀�
       // SaveEngine.peekPendingObjects와 같은 조회(원시 스냅샷, id당 1건).
       peekPendingObjects: () =>
         tracker.peekCollection(OBJECTS_COLLECTION).map((entry) => entry.snapshot),
+      // 무보정 — 오프라인 타이머 보정은 이 회귀 테스트의 관심사가 아니다.
+      now: () => 0,
+      shiftTimers: (c) => c,
       logger,
     })
     const markCharacterDirty = createMarkCharacterDirty((collection, id, snapshot) => {
@@ -129,7 +132,8 @@ describe('§8.8 완료 통지 실패로 잔류한 스냅샷의 hydrate 측 귀�
 
     // 안전한 실패: 잔류 스냅샷을 overlay해도 결과가 DB 문서와 일치한다(과거로 되돌리지 않는다).
     const live = await entry.hydrate(CHAR)
-    expect(live.character).toEqual(docs.get(CHAR))
+    // 진입은 lastSeenTick만 하네스 now(0)로 맞춘다(#250 §3.3) — 나머지는 DB 문서 그대로다.
+    expect(live.character).toEqual({ ...docs.get(CHAR), lastSeenTick: 0 })
     expect(logger.error).not.toHaveBeenCalled()
 
     // 워커가 생존해 후속 job을 계속 처리한다.

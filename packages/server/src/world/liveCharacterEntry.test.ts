@@ -73,6 +73,8 @@ type Harness = {
   error: ReturnType<typeof vi.fn>
   peekPendingCharacter: ReturnType<typeof vi.fn>
   peekPendingObjects: Mock<() => ReadonlyArray<unknown>>
+  now: Mock<() => number>
+  shiftTimers: Mock<(character: Character, delta: number) => Character>
   rooms: Map<number, RoomNode>
   registry: ReturnType<typeof createLiveCharacterRegistry>
 }
@@ -96,6 +98,9 @@ function makeHarness(character: Character | null, inventory: ObjectInstance[] = 
   const peekPendingCharacter = vi.fn((_id: string): unknown => undefined)
   // 기본값은 "미영속 objects 없음" — 저장소 인벤이 그대로 실린다.
   const peekPendingObjects = vi.fn((): ReadonlyArray<unknown> => [])
+  // 기본값은 "틱 0 · 무보정(identity)" — lastSeenTick이 없는 기존 케이스의 의미를 바꾸지 않는다.
+  const now = vi.fn((): number => 0)
+  const shiftTimers = vi.fn((c: Character, _delta: number): Character => c)
 
   const deps: LiveCharacterEntryDeps = {
     characterRepo: { findById, hydrateInventory },
@@ -107,6 +112,8 @@ function makeHarness(character: Character | null, inventory: ObjectInstance[] = 
     broadcastLeave,
     peekPendingCharacter,
     peekPendingObjects,
+    now,
+    shiftTimers,
     logger: { warn, error },
   }
   return {
@@ -121,6 +128,8 @@ function makeHarness(character: Character | null, inventory: ObjectInstance[] = 
     error,
     peekPendingCharacter,
     peekPendingObjects,
+    now,
+    shiftTimers,
     rooms,
     registry,
   }
@@ -181,6 +190,167 @@ describe('createLiveCharacterEntry', () => {
       expect(h.warn).toHaveBeenCalledTimes(1)
       // 교정된 엔트리는 즉시 배치 가능해야 한다(fallback 방은 그래프에 해석됨 — invariant 5 end-to-end).
       expect(() => entry.place(result)).not.toThrow()
+    })
+  })
+
+  /**
+   * 오프라인 타이머 보정(#250, D3·D5·D10) — 저장소에서 새로 읽는 hydrate만 overlay 뒤
+   * `delta = now - lastSeenTick > 0`일 때 주입된 `shiftTimers`로 타이머를 민다.
+   */
+  describe('hydrate 오프라인 타이머 보정', () => {
+    /** 보정 결과임을 식별할 수 있도록 gold를 바꾼 새 캐릭터를 돌려주는 shift 대역. */
+    function markShifted(c: Character, delta: number): Character {
+      return { ...c, gold: c.gold + delta * 1000 }
+    }
+
+    it('lastSeenTick 100, now 130이면 shiftTimers(character, 30)을 1회 호출하고 그 반환값을 싣는다', async () => {
+      const character: Character = { ...makeCharacter('char-1', 5), lastSeenTick: 100 }
+      h = makeHarness(character)
+      h.now.mockReturnValue(130)
+      h.shiftTimers.mockImplementation(markShifted)
+
+      const entry = createLiveCharacterEntry(h.deps)
+      const result = await entry.hydrate('char-1')
+
+      expect(h.shiftTimers).toHaveBeenCalledTimes(1)
+      expect(h.shiftTimers).toHaveBeenCalledWith(character, 30)
+      // 보정 결과 위에 lastSeenTick만 now로 맞춘 캐릭터다(§3.3 — 라이브 짝 일관성).
+      expect(result.character).toEqual({
+        ...h.shiftTimers.mock.results[0]?.value,
+        lastSeenTick: 130,
+      })
+      expect(result.character.gold).toBe(100 + 30_000)
+    })
+
+    it('delta는 now - lastSeenTick 차이 그대로 넘긴다(최소 양수 1틱)', async () => {
+      const character: Character = { ...makeCharacter('char-1', 5), lastSeenTick: 1_765_000_000 }
+      h = makeHarness(character)
+      h.now.mockReturnValue(1_765_000_001)
+
+      const entry = createLiveCharacterEntry(h.deps)
+      await entry.hydrate('char-1')
+
+      expect(h.shiftTimers).toHaveBeenCalledTimes(1)
+      expect(h.shiftTimers.mock.calls[0]?.[1]).toBe(1)
+    })
+
+    it.each([
+      ['보정함(delta > 0)', 100, 130],
+      ['lastSeenTick 부재', undefined, 130],
+      ['delta === 0', 130, 130],
+      ['delta < 0', 200, 130],
+    ])(
+      '저장소에서 새로 읽으면 %s 여부와 관계없이 lastSeenTick을 now로 맞추고 now는 1회만 읽는다',
+      async (_label, lastSeenTick, nowTick) => {
+        const base = makeCharacter('char-1', 5)
+        const character: Character = lastSeenTick === undefined ? base : { ...base, lastSeenTick }
+        h = makeHarness(character)
+        h.now.mockReturnValue(nowTick)
+
+        const entry = createLiveCharacterEntry(h.deps)
+        const result = await entry.hydrate('char-1')
+
+        expect(result.character.lastSeenTick).toBe(nowTick)
+        expect(h.now).toHaveBeenCalledTimes(1)
+      },
+    )
+
+    it('lastSeenTick이 없으면 shiftTimers를 호출하지 않고 문서를 그대로 싣는다(G5)', async () => {
+      const character = makeCharacter('char-1', 5)
+      h = makeHarness(character)
+      h.now.mockReturnValue(1_765_000_000)
+
+      const entry = createLiveCharacterEntry(h.deps)
+      const result = await entry.hydrate('char-1')
+
+      expect(h.shiftTimers).not.toHaveBeenCalled()
+      expect(result.character).toEqual({ ...character, lastSeenTick: 1_765_000_000 })
+    })
+
+    it('delta === 0이면 shiftTimers를 호출하지 않는다(D5)', async () => {
+      const character: Character = { ...makeCharacter('char-1', 5), lastSeenTick: 200 }
+      h = makeHarness(character)
+      h.now.mockReturnValue(200)
+
+      const entry = createLiveCharacterEntry(h.deps)
+      const result = await entry.hydrate('char-1')
+
+      expect(h.shiftTimers).not.toHaveBeenCalled()
+      expect(result.character).toEqual(character)
+    })
+
+    it('delta < 0(now < lastSeenTick, 시계 역행)이면 shiftTimers를 호출하지 않는다(D5)', async () => {
+      const character: Character = { ...makeCharacter('char-1', 5), lastSeenTick: 200 }
+      h = makeHarness(character)
+      h.now.mockReturnValue(150)
+
+      const entry = createLiveCharacterEntry(h.deps)
+      const result = await entry.hydrate('char-1')
+
+      expect(h.shiftTimers).not.toHaveBeenCalled()
+      expect(result.character).toEqual({ ...character, lastSeenTick: 150 })
+    })
+
+    it('레지스트리 hit 재접속은 now·shiftTimers 모두 호출하지 않는다(D10·D-G 1)', async () => {
+      const character: Character = { ...makeCharacter('char-1', 5), lastSeenTick: 100 }
+      h = makeHarness(character)
+      h.now.mockReturnValue(130)
+      const live: LiveCharacter = { character, inventory: [] }
+      h.registry.register(live)
+
+      const entry = createLiveCharacterEntry(h.deps)
+      const result = await entry.hydrate('char-1')
+
+      expect(result).toBe(live)
+      expect(h.now).not.toHaveBeenCalled()
+      expect(h.shiftTimers).not.toHaveBeenCalled()
+    })
+
+    it('pending 스냅샷의 lastSeenTick이 저장소 값과 다르면 pending 값으로 delta를 계산한다(overlay 뒤 보정)', async () => {
+      const character: Character = { ...makeCharacter('char-1', 5), lastSeenTick: 100 }
+      h = makeHarness(character)
+      h.peekPendingCharacter.mockReturnValue({ lastSeenTick: 120, gold: 7 })
+      h.now.mockReturnValue(130)
+
+      const entry = createLiveCharacterEntry(h.deps)
+      await entry.hydrate('char-1')
+
+      expect(h.shiftTimers).toHaveBeenCalledTimes(1)
+      const [shiftedInput, delta] = h.shiftTimers.mock.calls[0] ?? []
+      expect(delta).toBe(10)
+      // overlay가 얹힌 캐릭터를 받는다 — pending gold가 반영돼 있어야 한다.
+      expect(shiftedInput?.gold).toBe(7)
+      expect(shiftedInput?.lastSeenTick).toBe(120)
+    })
+
+    it('orphan currentRoom 폴백도 보정된 캐릭터에 DEFAULT_START_ROOM을 얹어 반환한다', async () => {
+      const character: Character = { ...makeCharacter('char-1', 9999), lastSeenTick: 100 }
+      h = makeHarness(character)
+      h.rooms.delete(9999)
+      h.now.mockReturnValue(130)
+      h.shiftTimers.mockImplementation(markShifted)
+
+      const entry = createLiveCharacterEntry(h.deps)
+      const result = await entry.hydrate('char-1')
+
+      expect(h.shiftTimers).toHaveBeenCalledTimes(1)
+      expect(result.character.currentRoom).toBe(DEFAULT_START_ROOM)
+      expect(result.character.gold).toBe(100 + 30_000)
+      expect(result.character.lastSeenTick).toBe(130)
+      expect(h.warn).toHaveBeenCalledTimes(1)
+    })
+
+    it('보정 결과를 입력 캐릭터에 덮어쓰지 않는다(저장소 문서 불변)', async () => {
+      const character: Character = { ...makeCharacter('char-1', 5), lastSeenTick: 100 }
+      const before = structuredClone(character)
+      h = makeHarness(character)
+      h.now.mockReturnValue(130)
+      h.shiftTimers.mockImplementation(markShifted)
+
+      const entry = createLiveCharacterEntry(h.deps)
+      await entry.hydrate('char-1')
+
+      expect(character).toEqual(before)
     })
   })
 
@@ -389,7 +559,8 @@ describe('createLiveCharacterEntry', () => {
       const entry = createLiveCharacterEntry(h.deps)
       const result = await entry.hydrate('char-1')
 
-      expect(result.character).toEqual(character)
+      // 하네스 기본 now(0)가 lastSeenTick으로 찍힌다.
+      expect(result.character).toEqual({ ...character, lastSeenTick: 0 })
       expect(h.error).toHaveBeenCalledTimes(1)
       expect(h.warn).not.toHaveBeenCalled()
     })
@@ -529,7 +700,8 @@ describe('createLiveCharacterEntry', () => {
 
       expect(h.peekPendingCharacter).toHaveBeenCalledTimes(1)
       expect(h.peekPendingCharacter).toHaveBeenCalledWith('char-1')
-      expect(result.character).toEqual(character)
+      // 하네스 기본 now(0)가 lastSeenTick으로 찍힌다.
+      expect(result.character).toEqual({ ...character, lastSeenTick: 0 })
       expect(result.inventory.map((o) => o._id)).toEqual(['obj-a'])
       expect(h.error).not.toHaveBeenCalled()
       expect(h.warn).not.toHaveBeenCalled()

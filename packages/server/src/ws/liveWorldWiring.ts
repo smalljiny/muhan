@@ -8,6 +8,7 @@ import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacte
 import type { InstanceIdAllocator, SpawnTemplateIndex } from '../world/spawn.js'
 import type { CreatureRng } from '../world/creatureFactory.js'
 import { composeCharacterFlags } from '../character/flags.js'
+import { shiftCharacterTimers } from '../character/timerShift.js'
 import { assemblePlayerCombatState, toCarry } from '../combat/assemblePlayerCombatState.js'
 import { createCombatRegistry, type CombatRegistry } from '../combat/combatRegistry.js'
 import { createCreatureLedgers, type CreatureLedgers } from '../combat/creatureLedgers.js'
@@ -314,7 +315,8 @@ export function createLiveWorldWiring(
   const resolveRoomById = (roomId: number): RoomNode | undefined => bundle.worldGraph.get(roomId)
 
   // characters 스냅샷 seam — 1회 생성해 moveDeps·lifecyclePort가 같은 인스턴스를 공유한다(계약 단일화).
-  const markCharacterDirty = createMarkCharacterDirty(bundle.markDirty)
+  // 묶음의 단일 `now`를 넘겨 스냅샷마다 lastSeenTick을 찍는다(#3, D4 — 별도 시계를 만들지 않는다).
+  const markCharacterDirty = createMarkCharacterDirty(bundle.markDirty, bundle.now)
 
   // objects 라우트 툼스톤 마킹 seam — 같은 이유로 **1회** 생성한다(#3). 삭제 호출처가 늘어도
   // (버림·소모품 등) 같은 인스턴스를 나눠 쓴다. 꼬리 이동 seam(`markDirtyRelocating`)으로 조립해
@@ -377,6 +379,9 @@ export function createLiveWorldWiring(
     broadcastLeave: presence.broadcastLeave,
     peekPendingCharacter,
     peekPendingObjects: bundle.peekPendingObjects,
+    // 오프라인 타이머 보정(#250) — 단일 시계(bundle.now)와 이동 규칙을 연결 계층에서 주입한다(D11 순환 회피).
+    now: bundle.now,
+    shiftTimers: shiftCharacterTimers,
     logger: bundle.logger,
   })
 

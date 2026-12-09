@@ -153,6 +153,8 @@ export const characterSchema = z.strictObject({
     .strictObject({ id: z.int().min(1) })
     .nullable()
     .optional(),
+  // 마지막 접속 틱(선택) — 오라클 lasttime[LT_HOURS].ltime. 스냅샷마다 찍고 hydrate 보정에 쓴다.
+  lastSeenTick: z.int().min(0).optional(),
 })
 
 export type Character = z.infer<typeof characterSchema>

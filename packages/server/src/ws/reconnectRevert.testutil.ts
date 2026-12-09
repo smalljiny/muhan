@@ -115,7 +115,8 @@ export const ACTOR: ActorContext = { accountId: ACCOUNT, characterId: CHAR }
  * `snapshotCharacter`가 스키마 밖 키를 하나 더 싣기 시작하면 `characterPatchSchema`(strict)가 patch를
  * 거부하는데, 그 거부는 hydrate에서 `stored` 폴백으로 조용히 흡수된다 — 여기가 먼저 터져 원인을 가리킨다.
  * `_id`는 `peekPending`·flush 어댑터가 공유하는 `stripImmutableId`가 벗기고, `status`는 라이브가 소유하지
- * 않는 필드라 `snapshotCharacter`가 애초에 싣지 않는다.
+ * 않는 필드라 `snapshotCharacter`가 애초에 싣지 않는다. `lastSeenTick`은 시드에 없지만 운영 연결이
+ * 묶음 `now`를 넘겨 스냅샷마다 찍으므로(D4) 함께 실린다.
  */
 export const SNAPSHOT_KEYS = [
   'accountId',
@@ -126,6 +127,7 @@ export const SNAPSHOT_KEYS = [
   'experience',
   'gold',
   'hpCurrent',
+  'lastSeenTick',
   'level',
   'mpCurrent',
   'name',
