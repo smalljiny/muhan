@@ -509,6 +509,28 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     ]),
     expLost: z.int().min(0),
   }),
+  // 잠력격발 본인 결과 — combat:upDmg 명령이 성공 굴림까지 간 경우 **본인에게만** 1회 발생시킨다(핸들러
+  // 반환). succeeded는 굴림 성공 여부다(오라클 command9.c up_dmg). 자격·사용 중·대기 거부는 이 이벤트가
+  // 아니라 error{rule_rejected}다. 성공 시 늘어난 최대치·회복된 현재치는 뒤이어 오는 character:stats가
+  // 알린다. 상태 이벤트라 correlationId를 싣지 않는다(world:hid 선례).
+  z.strictObject({
+    type: z.literal('combat:upDmgResult'),
+    succeeded: z.boolean(),
+  }),
+  // 잠력격발 관찰자 통지 — 같은 방의 **본인을 뺀** 점유자 전원에게 1건씩 발생한다(world:hideObserved 선례).
+  // actor는 occupantRefShape이고 succeeded는 combat:upDmgResult와 같다. 문장 전용이며 correlationId는 싣지
+  // 않는다.
+  z.strictObject({
+    type: z.literal('combat:upDmgObserved'),
+    actor: z.strictObject(occupantRefShape),
+    succeeded: z.boolean(),
+  }),
+  // 잠력격발 만료 통지 — 만료 정리 루틴이 효과를 정리했을 때 **본인에게만** 1회 발생한다(오라클 "당신의
+  // 기가 빠져나갑니다."). 원본 문구에 인자가 없어 필드가 없다. 기본 최대치로 돌아간 값은 뒤이어 오는
+  // character:stats가 알린다. 상태 이벤트라 correlationId를 싣지 않는다.
+  z.strictObject({
+    type: z.literal('combat:upDmgExpired'),
+  }),
   // 주문 시전 본인 결과 — progress:cast가 시전 판정까지 간 경우 **본인에게만** 1회 발생시킨다(핸들러 반환).
   // outcome으로 결과 형태를 가른다(오라클 magic1.c 문구에 대응 — 표시는 클라 describeEvent 담당).
   // - hit: 몬스터 대상 시전. targetName은 대상 표시 이름, damage는 준 피해, killed는 이번 시전으로 처치했는지.

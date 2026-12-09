@@ -8,13 +8,16 @@ import { isCombatLogEvent } from './combatLogFilter'
 type EventType = ServerEvent['type']
 
 // 기대표 — Record<ServerEvent['type'], boolean>이라 shared 프로토콜에 이벤트 타입이 추가되면 분류하지 않은
-// 키가 컴파일 오류로 드러난다. 전투 로그 대상은 전투·주문 8타입뿐이다(스펙 G5, combat:flee 포함).
+// 키가 컴파일 오류로 드러난다. 전투 로그 대상은 전투·주문 11타입뿐이다(스펙 G5, combat:flee·잠력격발 3종 포함).
 const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'combat:attacked': true,
   'combat:round': true,
   'combat:observed': true,
   'combat:aggro': true,
   'combat:flee': true,
+  'combat:upDmgResult': true,
+  'combat:upDmgObserved': true,
+  'combat:upDmgExpired': true,
   'magic:cast': true,
   'magic:received': true,
   'magic:observed': true,
@@ -81,6 +84,13 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
     target: { characterId: 'c1', name: '개발전사' },
   },
   'combat:flee': { type: 'combat:flee', outcome: { kind: 'failed' }, expLost: 0 },
+  'combat:upDmgResult': { type: 'combat:upDmgResult', succeeded: true },
+  'combat:upDmgObserved': {
+    type: 'combat:upDmgObserved',
+    actor: { characterId: 'c2', name: '개발전사' },
+    succeeded: false,
+  },
+  'combat:upDmgExpired': { type: 'combat:upDmgExpired' },
   'magic:cast': { type: 'magic:cast', outcome: 'failed', spellName: '화염' },
   'magic:received': {
     type: 'magic:received',
