@@ -34,6 +34,8 @@ import { normalizeHandlerEvents } from '../router.js'
 import { createRoomBroadcast, type SendToRoom } from '../roomBroadcast.js'
 import type { ActorContext } from '../actorContext.js'
 import { composeCharacterFlags } from '../../character/flags.js'
+import { createStealthRelease, type ReleaseStealth } from '../stealthRelease.js'
+import type { BroadcastVisibility } from '../presenceBroadcaster.js'
 import { createAttackHandler, type AttackHandlerDeps } from './attack.js'
 
 /**
@@ -118,6 +120,10 @@ export interface AttackHarness {
   readonly now: number
   readonly nowFn: Mock<() => number>
   readonly sendToCharacter: SendToCharacterSpy
+  /** 은신 해제 헬퍼 spy — 실 헬퍼(같은 레지스트리·마킹)에 위임한다(#247). */
+  readonly releaseStealth: Mock<ReleaseStealth>
+  /** 해제 헬퍼의 `revealed` 전이 방송 spy. */
+  readonly broadcastVisibility: Mock<BroadcastVisibility>
 }
 
 /**
@@ -172,6 +178,21 @@ export function setup(options: SetupOptions = {}): AttackHarness {
   // wiring과 같은 결합 — 같은 sendToCharacter·logger로 만든 실 방 송신기.
   const realSendToRoom = createRoomBroadcast({ sendToCharacter, logger })
   const sendToRoom = options.sendToRoom?.(realSendToRoom) ?? realSendToRoom
+  // 은신 해제 헬퍼(#247) — 실 헬퍼를 같은 레지스트리·마킹으로 조립해 spy로 감싼다. 조회는 관측 spy(`liveGet`)
+  // 설치 **전**의 원본 get에 묶는다 — 핸들러의 재조회 계수·`mockReturnValueOnce` 시퀀스에 해제 조회가 섞이지
+  // 않게 한다. 쓰기는 레지스트리 메서드를 그때그때 불러 테스트의 register spy가 해제 쓰기를 볼 수 있게 한다.
+  const broadcastVisibility = vi.fn<BroadcastVisibility>()
+  const rawGet = liveRegistry.get.bind(liveRegistry)
+  const releaseStealth = vi.fn<ReleaseStealth>(
+    createStealthRelease({
+      liveRegistry: { get: rawGet, register: (entry) => liveRegistry.register(entry) },
+      markCharacterDirty,
+      // 핸들러의 `nowFn` 계수(명령당 1회)에 섞이지 않게 같은 값을 돌려주는 별도 시계를 쓴다.
+      now: () => now,
+      resolveRoom: () => (options.roomless === true ? undefined : room),
+      presence: { broadcastVisibility },
+    }),
+  )
 
   const deps: AttackHandlerDeps = {
     liveRegistry,
@@ -192,6 +213,7 @@ export function setup(options: SetupOptions = {}): AttackHarness {
     openerAwards,
     sendToCharacter,
     sendToRoom,
+    releaseStealth,
     logger,
   }
 
@@ -222,6 +244,8 @@ export function setup(options: SetupOptions = {}): AttackHarness {
     now,
     nowFn,
     sendToCharacter,
+    releaseStealth,
+    broadcastVisibility,
   }
 }
 

@@ -635,6 +635,8 @@ export function createLiveWorldWiring(
     sendToCharacter,
     // presence 방송기·라운드 통지기와 같은 방 송신기(#3) — 관찰자 통지·사망 방 뷰를 공격자 외 점유자에게 보낸다.
     sendToRoom,
+    // 은신 해제 헬퍼(#247) — 위에서 1회 만든 인스턴스(#3). 시전(castDeps)·도망(fleeDeps)도 이 참조를 잇는다.
+    releaseStealth,
     // 관찰자 전송 하위 단계 격리 로그.
     logger: bundle.logger,
   }

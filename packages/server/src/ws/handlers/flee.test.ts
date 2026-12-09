@@ -23,6 +23,8 @@ import { composeCharacterFlags } from '../../character/flags.js'
 import { normalizeHandlerEvents } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
+import { createStealthRelease, type ReleaseStealth } from '../stealthRelease.js'
+import type { BroadcastVisibility } from '../presenceBroadcaster.js'
 import { createFleeHandler, type FleeHandlerDeps } from './flee.js'
 
 /**
@@ -93,6 +95,9 @@ function setup(fixture: Fixture = {}) {
   })
   const registry: LiveCharacterRegistry = createLiveCharacterRegistry()
   registry.register({ character, inventory: [] })
+  // 은신 해제 헬퍼(#247)의 조회는 spy 설치 전 원본 get에 묶는다 — 테스트의 get 시퀀스(mockReturnValueOnce)에
+  // 해제 조회가 섞이지 않게 한다. 쓰기는 레지스트리 메서드를 그때그때 불러 register spy가 해제 쓰기를 본다.
+  const rawGet = registry.get.bind(registry)
   const register = vi.spyOn(registry, 'register')
 
   const combatRegistry: CombatRegistry = createCombatRegistry()
@@ -114,6 +119,16 @@ function setup(fixture: Fixture = {}) {
   }
   const rng = scriptedRng(fixture.rolls)
   const markCharacterDirty = vi.fn<(id: string, character: Character) => void>()
+  const broadcastVisibility = vi.fn<BroadcastVisibility>()
+  const releaseStealth = vi.fn<ReleaseStealth>(
+    createStealthRelease({
+      liveRegistry: { get: rawGet, register: (entry) => registry.register(entry) },
+      markCharacterDirty,
+      now: () => NOW,
+      resolveRoom: () => graph.get(SOURCE),
+      presence: { broadcastVisibility },
+    }),
+  )
   const deps: FleeHandlerDeps = {
     liveRegistry: registry,
     combatRegistry,
@@ -123,12 +138,23 @@ function setup(fixture: Fixture = {}) {
     markCharacterDirty,
     resolveCharacterName: () => undefined,
     isOccupantHidden: () => false,
+    releaseStealth,
   }
   const handler = createFleeHandler(deps)
   const run = (command: ClientCommand = flee()): ServerEvent[] => [
     ...normalizeHandlerEvents(handler(command, actor)),
   ]
-  return { run, registry, register, tryMoveDeps, rng, markCharacterDirty, graph }
+  return {
+    run,
+    registry,
+    register,
+    tryMoveDeps,
+    rng,
+    markCharacterDirty,
+    graph,
+    releaseStealth,
+    broadcastVisibility,
+  }
 }
 
 type Harness = ReturnType<typeof setup>
@@ -445,5 +471,77 @@ describe('createFleeHandler — fled', () => {
 
     expect(first).toMatchObject({ outcome: { kind: 'fled', direction: '동' } })
     expect(h.registry.get(ME)?.character.currentRoom).toBe(300)
+  })
+})
+
+// ── 은신 해제(#247) ──────────────────────────────────────────────────────────
+
+/**
+ * 도망 은신 해제 지점(스펙 §3.3) — 오라클 flee()는 출구가 정해진 뒤 "줄행랑" 출력 다음에 `F_CLR(PHIDDN)`
+ * (command7.c:95)을 하고, 그 뒤에 방송·팔라딘 손실·도착 판정(:117·:125)을 한다. 즉 비전투·failed는 풀지 않고,
+ * fled·bounced는 (손실 여부와 무관하게) 푼다.
+ */
+describe('createFleeHandler — 은신 해제', () => {
+  const HIDDEN = { hidden: { until: NOW + 100 } } as const
+
+  it('비전투 거부는 은신을 풀지 않는다', () => {
+    const h = setup({
+      character: HIDDEN,
+      rooms: [sourceRoom({ creatures: [enemyMonster([])] }), targetRoom()],
+    })
+
+    expect(h.run()[0]).toMatchObject({ type: 'error', code: 'rule_rejected' })
+    expect(h.releaseStealth).not.toHaveBeenCalled()
+    expect(h.registry.get(ME)?.character.hidden).toEqual({ until: NOW + 100 })
+  })
+
+  it('failed(전 굴림 실패)는 은신을 풀지 않는다', () => {
+    const h = setup({ character: HIDDEN, rolls: [100] })
+
+    expect(h.run()).toEqual([{ type: 'combat:flee', outcome: { kind: 'failed' }, expLost: 0 }])
+    expect(h.releaseStealth).not.toHaveBeenCalled()
+    expect(h.registry.get(ME)?.character.hidden).toEqual({ until: NOW + 100 })
+  })
+
+  it('fled는 leave 방송 전에 1회 풀고 도착 반영 문서도 hidden === null이다', () => {
+    const h = setup({ character: HIDDEN, rolls: [1] })
+
+    const [first] = h.run()
+
+    expect(first).toMatchObject({ outcome: { kind: 'fled' } })
+    expect(h.releaseStealth).toHaveBeenCalledTimes(1)
+    expect(h.releaseStealth).toHaveBeenCalledWith(ME)
+    const releaseOrder = h.releaseStealth.mock.invocationCallOrder[0] ?? Infinity
+    const leaveOrder = vi.mocked(h.tryMoveDeps.broadcastLeave).mock.invocationCallOrder[0] ?? 0
+    expect(releaseOrder).toBeLessThan(leaveOrder)
+    expect(h.broadcastVisibility).toHaveBeenCalledWith(
+      h.graph.get(SOURCE),
+      { characterId: ME },
+      'revealed',
+    )
+    const live = h.registry.get(ME)?.character
+    expect(live).toMatchObject({ hidden: null, currentRoom: TARGET })
+    expect(h.markCharacterDirty).toHaveBeenLastCalledWith(
+      ME,
+      expect.objectContaining({ hidden: null, currentRoom: TARGET }),
+    )
+  })
+
+  it('bounced이면서 손실 0이어도 은신이 풀려 라이브 문서 hidden === null이다', () => {
+    const h = setup({
+      character: HIDDEN,
+      rooms: [sourceRoom(), targetRoom({ lolevel: 50 })],
+      rolls: [1],
+    })
+
+    expect(h.run()).toEqual([
+      {
+        type: 'combat:flee',
+        outcome: { kind: 'bounced', reason: '어떤 힘에 의해 다시 되돌아 왔습니다.' },
+        expLost: 0,
+      },
+    ])
+    expect(h.releaseStealth).toHaveBeenCalledTimes(1)
+    expect(h.registry.get(ME)?.character.hidden).toBeNull()
   })
 })

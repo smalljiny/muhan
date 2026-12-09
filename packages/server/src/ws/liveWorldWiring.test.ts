@@ -301,6 +301,16 @@ describe('createLiveWorldWiring — presence 방송기 연결', () => {
     expect(wiring.studyDeps.releaseStealth).toBe(wiring.releaseStealth)
   })
 
+  it('attackDeps·castDeps·fleeDeps는 묶음의 releaseStealth와 같은 해제 헬퍼 참조를 싣는다(#247 #3)', () => {
+    const { h } = makePresenceWorld()
+
+    const wiring = createLiveWorldWiring(h.bundle, { sendToCharacter: vi.fn() })
+
+    expect(wiring.attackDeps.releaseStealth).toBe(wiring.releaseStealth)
+    expect(wiring.castDeps.releaseStealth).toBe(wiring.releaseStealth)
+    expect(wiring.fleeDeps.releaseStealth).toBe(wiring.releaseStealth)
+  })
+
   it('hideDeps는 다른 명령 deps와 같은 레지스트리·마킹·방 리졸버·이름 리졸버·방 송신기를 싣는다(#247 #3)', () => {
     const { h } = makePresenceWorld()
 

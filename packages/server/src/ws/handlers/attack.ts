@@ -33,6 +33,7 @@ import type { SendToRoom } from '../roomBroadcast.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
 import { withOpenerAwards } from '../withOpenerAwards.js'
 import { toRoomTargetSelector } from '../targetSelector.js'
+import type { ReleaseStealth } from '../stealthRelease.js'
 
 /**
  * attack 핸들러 의존성 seam(전역 금지 — 인자 주입).
@@ -83,6 +84,11 @@ export interface AttackHandlerDeps extends DeathSeams {
   readonly openerAwards: Pick<TickAwardCollector, 'begin' | 'end' | 'current'>
   readonly sendToCharacter: (characterId: string, event: ServerEvent) => void
   readonly sendToRoom: SendToRoom
+  /**
+   * 은신 해제 헬퍼(#247) — 대상 해석 통과 뒤 전투상태 조립 전에 공격자의 은신을 푼다. 다른 해제 지점과 같은
+   * 참조다(#3). 시전 핸들러는 `createCastDeps` spread로 같은 참조를 받는다.
+   */
+  readonly releaseStealth: ReleaseStealth
   readonly logger: Pick<EntryLogger, 'error'>
 }
 
@@ -212,7 +218,15 @@ function buildObservedEvent(
  * ## 관찰자 flags는 **1회만** 합성한다
  * `composeCharacterFlags(live.character, now)`의 결과를 대상 리졸버·전투상태 조립기·쿨다운 실명 판정
  * 세 곳에 같은 스냅샷으로 넘긴다. 두 번 합성하면 두 `now()` 사이에 타이머 효과가 만료돼 가시성 판정과
- * 실명 판정이 서로 다른 시점을 보게 된다(study 핸들러 선례). `now()`도 1회만 부른다.
+ * 실명 판정이 서로 다른 시점을 보게 된다(study 핸들러 선례). `now()`도 1회만 부른다. 예외는 은신 해제가
+ * 엔트리를 바꾼 경우 하나다 — 같은 `now`로 해제된 문서를 다시 합성해 PHIDDN만 빠진 스냅샷을 쓴다.
+ *
+ * ## 은신 해제 (#247, 스펙 §3.3)
+ * 오라클 `attack_crt`는 쿨다운(command5.c:119)·대상 해석 뒤 `F_CLR(PHIDDN)`(:130)을 하고, 그다음 타이머를
+ * 세팅(:138)한 뒤 무적 게이트(:147)를 본다. 포트도 (7) 대상 해석 통과 뒤·(8) 전투상태 조립 앞에서 푼다 —
+ * 무적 게이트에 막혀도 풀리고, 쿨다운·대상 미해석·사람 지목 거부는 풀지 않는다. 해제는 관찰자 통지
+ * (`combat:observed`)보다 앞이라 숨은 채로 공격자 이름이 방에 나가지 않는다. 이후 단계(조립·되쓰기)는 해제
+ * 헬퍼가 돌려준 엔트리를 쓴다 — 옛 `live`로 되쓰면 hidden이 되살아난다.
  *
  * ## ★ 공격 뒤 라이브 엔트리를 **다시 읽는다** (이 순서가 load-bearing이다)
  * `initiateAttack`은 대상이 죽으면 그 안에서 사망 seam을 실행하고, 그 seam은 기여자 경험치를 올린
@@ -296,11 +310,17 @@ export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
     }
     const { creature } = resolved
 
+    // (7b) 은신 해제(#247, command5.c:130) — 대상 해석 뒤·타이머 세팅 앞. undefined(미연결 등)면 명령을 끊지
+    //      않고 조회한 엔트리로 폴백한다. 해제로 엔트리가 바뀌었으면 같은 `now`로 flags를 다시 합성해
+    //      전투상태에 PHIDDN이 남지 않게 한다(바뀌지 않았으면 기존 스냅샷 그대로 — 합성 1회 유지).
+    const current = deps.releaseStealth(actor.characterId) ?? live
+    const combatFlags = current === live ? flags : composeCharacterFlags(current.character, now)
+
     // (8) 전투상태 재조립 + 교체 등록(D4) — 레벨업·장비 변경이 다음 공격에 자동 반영되고,
     //     진행 중 전투의 hp·mp·쿨다운만 등록 상태에서 이어받는다(carry). 미등록이면 carry 없이
     //     캐릭터 문서 값으로 시작한다.
     const carry = registered === undefined ? undefined : toCarry(registered)
-    const state = assemblePlayerCombatState(live, flags, carry)
+    const state = assemblePlayerCombatState(current, combatFlags, carry)
     deps.combatRegistry.register(state)
 
     // (9) 쿨다운 베이스를 **오프너 앞에서** 소모한다 — 오라클 순서다(`command5.c:138`이 타이머를
@@ -308,7 +328,7 @@ export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
     //     먹는다. 뒤로 미루면 무적 몬스터 대상 공격이 공짜가 되어 이 명령의 유일한 유량 제한이
     //     사라진다 — 명령마다 장비 페어링·스탯 변환이 돌고 MMGONL/MENONL 경로는 적대 등록까지 간다.
     //     등록된 상태 객체를 in-place로 갱신한다(라이브 가변 필드 carve-out — combatTick:173 관용).
-    const base = F_ISSET(flags, PBLIND) ? ATTACK_COOLDOWN_BLIND : ATTACK_COOLDOWN_INTERVAL
+    const base = F_ISSET(combatFlags, PBLIND) ? ATTACK_COOLDOWN_BLIND : ATTACK_COOLDOWN_INTERVAL
     state.nextAttackAt = now + base
 
     // (10) 공격 판정 일체를 오프너에 위임한다. 원장은 이 몬스터 전용이어야 한다 — 단일 원장을 쓰면

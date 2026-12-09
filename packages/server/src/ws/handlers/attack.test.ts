@@ -3,7 +3,7 @@ import { serverEventSchema, type Character } from 'shared'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { flagsHex } from '../../world/roomFixtures.testutil.js'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
-import { MHIDDN, MINVIS, MUNKIL } from '../../world/hexFlags.js'
+import { F_ISSET, MHIDDN, MINVIS, MUNKIL, PHIDDN } from '../../world/hexFlags.js'
 import { grantBlind } from '../../combat/statusEffects.js'
 import { minRollRng } from '../../combat/dice.testutil.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
@@ -746,5 +746,112 @@ describe('createAttackHandler — 오프너 처치 기여자 통지', () => {
       end.mock.invocationCallOrder[0] ?? Number.NEGATIVE_INFINITY,
     )
     expect(sendToCharacter).not.toHaveBeenCalled()
+  })
+})
+
+// ── 은신 해제(#247) ──────────────────────────────────────────────────────────
+
+/**
+ * 공격 은신 해제 지점(스펙 §3.3) — 오라클 `attack_crt`는 쿨다운(command5.c:119)·대상 해석 뒤 `F_CLR(PHIDDN)`
+ * (:130)을 하고 그다음 타이머를 세팅(:138)한 뒤 무적 게이트(:147)를 본다. 포트는 대상 해석 통과 뒤·전투상태
+ * 조립 앞에서 풀고, 이후 단계는 해제된 엔트리와 재합성한 flags를 쓴다.
+ */
+describe('createAttackHandler — 은신 해제', () => {
+  const hiddenAttacker = (): Character =>
+    makeCharacter({ _id: 'char-1', hidden: { until: NOW + 100 } })
+
+  it.each([
+    [
+      '쿨다운 거부',
+      { carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5, nextCastAt: 0 } },
+      '고블린',
+    ],
+    ['대상 미해석', {}, '없는것'],
+    ['사람 지목 거부', { others: [makeCharacter({ _id: 'char-2', name: '조력자' })] }, '조력자'],
+  ])('%s은 은신을 풀지 않는다', (_label, opts, target) => {
+    const h = setup({ character: hiddenAttacker(), creatures: [makeToughCreature()], ...opts })
+
+    const events = run(h.handler, attackCommand(target))
+
+    expect(events[0]).toMatchObject({ type: 'error', code: 'rule_rejected' })
+    expect(h.releaseStealth).not.toHaveBeenCalled()
+    expect(h.liveRegistry.get('char-1')?.character.hidden).toEqual({ until: NOW + 100 })
+  })
+
+  it('대상 해석을 통과하면 쿨다운 세팅·관찰자 통지보다 먼저 1회 푼다', () => {
+    const h = setup({
+      character: hiddenAttacker(),
+      others: [makeCharacter({ _id: 'char-2', name: '조력자' })],
+      creatures: [makeToughCreature()],
+      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW, nextCastAt: 0 },
+    })
+    const real = h.releaseStealth.getMockImplementation()
+    const cooldownAtRelease: Array<number | undefined> = []
+    h.releaseStealth.mockImplementation((id) => {
+      cooldownAtRelease.push(h.combatRegistry.get(id)?.nextAttackAt)
+      return real?.(id)
+    })
+
+    const events = run(h.handler, attackCommand('고블린'))
+
+    expect(events[0]).toMatchObject({ type: 'combat:attacked' })
+    expect(h.releaseStealth).toHaveBeenCalledTimes(1)
+    expect(h.releaseStealth).toHaveBeenCalledWith('char-1')
+    // 해제 시점에는 아직 이번 공격의 쿨다운(NOW + 1)이 세팅되지 않았다(command5.c:130 → :138).
+    expect(cooldownAtRelease).toEqual([NOW])
+    expect(h.combatRegistry.get('char-1')?.nextAttackAt).toBe(NOW + 1)
+    // 관찰자 통지(combat:observed)보다 먼저 — 숨은 채로 공격자 이름이 방에 나가지 않는다.
+    const observedOrder = h.sendToCharacter.mock.calls
+      .map(([, event], index) => ({
+        event,
+        order: h.sendToCharacter.mock.invocationCallOrder[index],
+      }))
+      .filter(({ event }) => event.type === 'combat:observed')
+      .map(({ order }) => order ?? 0)
+    expect(observedOrder.length).toBeGreaterThan(0)
+    const releaseOrder = h.releaseStealth.mock.invocationCallOrder[0] ?? Infinity
+    for (const order of observedOrder) expect(releaseOrder).toBeLessThan(order)
+    expect(h.broadcastVisibility).toHaveBeenCalledWith(
+      h.room,
+      { characterId: 'char-1' },
+      'revealed',
+    )
+  })
+
+  it('무적(MUNKIL) 게이트에 막혀도 은신은 풀린다(오라클 순서상 타이머 세팅 앞)', () => {
+    const h = setup({
+      character: hiddenAttacker(),
+      creatures: [makeToughCreature({ flags: flagsHex(MUNKIL) })],
+    })
+
+    const events = run(h.handler, attackCommand('고블린'))
+
+    expect(events[0]).toMatchObject({ type: 'error', code: 'rule_rejected' })
+    expect(h.releaseStealth).toHaveBeenCalledTimes(1)
+    expect(h.liveRegistry.get('char-1')?.character.hidden).toBeNull()
+  })
+
+  it('되쓰기 문서는 hidden === null이고 전투상태 flags에 PHIDDN이 남지 않는다', () => {
+    const h = setup({ character: hiddenAttacker(), creatures: [makeToughCreature()] })
+
+    run(h.handler, attackCommand('고블린'))
+
+    expect(h.liveRegistry.get('char-1')?.character.hidden).toBeNull()
+    expect(h.markCharacterDirty).toHaveBeenLastCalledWith(
+      'char-1',
+      expect.objectContaining({ hidden: null }),
+    )
+    const state = h.combatRegistry.get('char-1')
+    expect(state !== undefined && F_ISSET(state.flags, PHIDDN)).toBe(false)
+  })
+
+  it('숨지 않은 공격자는 해제 헬퍼를 부르되 추가 쓰기·방송이 없다', () => {
+    const h = setup({ creatures: [makeToughCreature()] })
+
+    run(h.handler, attackCommand('고블린'))
+
+    expect(h.releaseStealth).toHaveBeenCalledTimes(1)
+    expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)
+    expect(h.broadcastVisibility).not.toHaveBeenCalled()
   })
 })
