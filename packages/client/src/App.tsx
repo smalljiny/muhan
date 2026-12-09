@@ -84,6 +84,7 @@ export function App({ socketFactory }: AppProps = {}) {
   // 인자 없는 명령 송신 — 반환 boolean은 위와 같은 이유로 버린다.
   const train = useCallback(() => client.train(), [client])
   const listInventory = useCallback(() => client.listInventory(), [client])
+  const flee = useCallback(() => client.flee(), [client])
   // 방 채팅 송신 — 반환 boolean을 그대로 넘긴다. SayInput이 성공 시에만 초안을 비우고 실패 문구를 보인다(D15).
   const say = useCallback((text: string) => client.say(text), [client])
   // 주문 시전 송신 — 반환 boolean을 그대로 넘긴다. CastForm이 실패 시 `보내지 못했습니다.`를 보인다(D15).
@@ -156,6 +157,7 @@ export function App({ socketFactory }: AppProps = {}) {
             <ActionBar
               onTrain={train}
               onListInventory={listInventory}
+              onFlee={flee}
               disabled={controlsDisabled}
             />
             {/* 행동 막대와 말 입력란 사이 — 결과(magic:cast)는 전투 로그에, 거부는 오류 배너에 기존 경로로 보인다.

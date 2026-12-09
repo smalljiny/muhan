@@ -31,7 +31,6 @@ function makeDeps(graph: Map<number, RoomNode>, hour: number): TryMoveDeps {
     broadcastJoin: () => {},
     onRoomEntered: noopOnRoomEntered,
     onRoomLeft: noopOnRoomLeft,
-    rng: (exits) => exits[0],
   }
 }
 
@@ -44,7 +43,8 @@ function walkRoute(hour: number): number {
   for (const [step, exitName] of ROUTE.entries()) {
     const result = tryMove(
       deps,
-      { characterId: 'e2e-walker', currentRoomId },
+      // 게이트가 읽는 level·class·flags는 중립 값(level 10·FIGHTER·플래그 없음)이다.
+      { characterId: 'e2e-walker', currentRoomId, level: 10, class: 4, flags: '0'.repeat(16) },
       exitName,
       'directional',
     )

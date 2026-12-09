@@ -54,6 +54,9 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   // 본인 주문 시전 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다. failed·mage-only도 명령이 시전 판정까지
   // 간 결과라 해제한다(combat:attacked 선례, #122 §3.1).
   'magic:cast': true,
+  // 본인 도망 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다(magic:cast 선례). failed·bounced도 명령이
+  // 출구 판정까지 간 결과라 해제한다.
+  'combat:flee': true,
   // 다른 플레이어가 일으키는 통지라 자신의 조작 결과가 아니다.
   'world:presence': false,
   'chat:said': false,

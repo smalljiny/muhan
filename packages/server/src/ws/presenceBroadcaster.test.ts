@@ -124,7 +124,7 @@ describe('createPresenceBroadcaster', () => {
         type: 'world:presence',
         roomId: 7,
         subject: { kind: 'player', characterId: ACTOR_ID, name: '가나' },
-        change: { change: 'moved-out', direction: '동', announce: true },
+        change: { change: 'moved-out', direction: '동', announce: true, fled: false },
       })
       expect(() => serverEventSchema.parse(event)).not.toThrow()
     })
@@ -180,7 +180,7 @@ describe('createPresenceBroadcaster', () => {
       h.broadcaster.broadcastLeave(roomWith(1, ACTOR_ID, OBS_B), actor(), MOVED_OUT)
       expect(h.sent.map((s) => s.to)).toEqual([OBS_B])
       expect(h.sent[0]?.event).toMatchObject({
-        change: { change: 'moved-out', direction: '동', announce: false },
+        change: { change: 'moved-out', direction: '동', announce: false, fled: false },
       })
     })
 
@@ -297,9 +297,35 @@ describe('buildPresenceEvent', () => {
       type: 'world:presence',
       roomId: 3,
       subject: { kind: 'player', characterId: ACTOR_ID, name: '가나' },
-      change: { change: 'moved-out', direction: '동', announce: false },
+      change: { change: 'moved-out', direction: '동', announce: false, fled: false },
     })
   })
+
+  it('도망(mode flee) moved-out은 fled: true를 싣는다', () => {
+    const fleeOut: PresenceLeaveContext = { change: 'moved-out', mode: 'flee', exit: EAST }
+    const event = buildPresenceEvent(3, subject, fleeOut, true)
+    expect(event).toEqual({
+      type: 'world:presence',
+      roomId: 3,
+      subject: { kind: 'player', characterId: ACTOR_ID, name: '가나' },
+      change: { change: 'moved-out', direction: '동', announce: true, fled: true },
+    })
+    expect(() => serverEventSchema.parse(event)).not.toThrow()
+  })
+
+  it.each(['directional', 'named'] as const)(
+    '%s 이동의 moved-out은 fled: false를 싣는다',
+    (mode) => {
+      const out: PresenceLeaveContext = { change: 'moved-out', mode, exit: EAST }
+      const event = buildPresenceEvent(3, subject, out, true)
+      expect(event.change).toEqual({
+        change: 'moved-out',
+        direction: '동',
+        announce: true,
+        fled: false,
+      })
+    },
+  )
 
   it('moved-in은 mode·exit을 싣지 않는다', () => {
     expect(buildPresenceEvent(3, subject, MOVED_IN, true)).toEqual({

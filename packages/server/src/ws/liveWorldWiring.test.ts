@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from 'vitest'
 import type { Character, RoomNode, ServerEvent } from 'shared'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import { createInstanceIdAllocator } from '../world/spawn.js'
-import { defaultFleeRng } from '../world/tryMove.js'
 import {
   makeExitTo,
   makeItem,
@@ -191,7 +190,7 @@ describe('createLiveWorldWiring — presence 방송기 연결', () => {
         type: 'world:presence',
         roomId: 100,
         subject: { kind: 'player', characterId: 'char-1', name: '테스토스' },
-        change: { change: 'moved-out', direction: '동', announce: true },
+        change: { change: 'moved-out', direction: '동', announce: true, fled: false },
       },
     ])
     expect(presenceTo(sendToCharacter, 'char-3')).toEqual([
@@ -363,7 +362,7 @@ describe('createLiveWorldWiring (순수 팩토리)', () => {
     expect(wiring.moveDeps.liveRegistry).toBe(h.liveRegistry)
     expect(wiring.moveDeps.tryMoveDeps.resolveRoom(3)).toBe(worldGraph.get(3))
     expect(wiring.moveDeps.tryMoveDeps.currentHour()).toBe(12)
-    expect(wiring.moveDeps.tryMoveDeps.rng).toBe(defaultFleeRng)
+    expect(wiring.moveDeps.now).toBe(h.bundle.now)
   })
 
   it('markCharacterDirty는 1회 생성돼 moveDeps와 같은 인스턴스이고 묶음 markDirty로 위임한다', () => {

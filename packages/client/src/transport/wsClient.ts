@@ -1,7 +1,7 @@
 // WebSocket 전송 레이어 — 순수 TS(프레임워크 비의존). React UI는 subscribe/getSnapshot을
 // useSyncExternalStore로 소비한다. 송신 전 clientCommandSchema 검증, 수신 후 serverEventSchema parse,
 // hello→ready 버전 협상, 세션 상태(phase·characterList·activePrompt·lastError·본인 characterId)와
-// 방 상태(room) 노출, selectCharacter/replyPrompt/move 사용자 조작 기반 명령, attack/getItem/cast/train/listInventory/say
+// 방 상태(room) 노출, selectCharacter/replyPrompt/move 사용자 조작 기반 명령, attack/getItem/cast/train/listInventory/flee/say
 // 게임 명령, debug:echo 송신을 제공한다. 송신은 소켓이 OPEN일 때만 하고, 실패는 false + errors 기록으로 알린다.
 // 방 상태는 world:room 스냅샷으로 교체되고, 그 사이 world:presence 델타가 점유자·알림(notices)을 고친다.
 // 스탯 상태(stats)는 character:stats 스냅샷으로만 통째로 교체되고, 재연결 중에도 직전 값을 유지한다.
@@ -339,6 +339,11 @@ export class WsClient {
   /** 소지품 조회 명령 송신(인자 없음). send 반환값 계약을 따른다. */
   listInventory(): boolean {
     return this.send({ type: 'inventory:list' })
+  }
+
+  /** 도망 명령 송신(인자 없음). 비전투 거부는 서버가 error{rule_rejected}로 알린다. send 반환값 계약을 따른다. */
+  flee(): boolean {
+    return this.send({ type: 'combat:flee' })
   }
 
   /** 방 대화(say 채널) 송신. 빈 text는 min(1) 위반으로 차단된다. */

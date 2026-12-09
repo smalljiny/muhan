@@ -238,6 +238,13 @@ export type RoomNode = {
   permMon: PermMonSlot[]
   random: number[]
   traffic: number
+  /**
+   * 방 레벨 하한 — 원본 `room.lolevel`(port `parseRoom.js` 오프셋 96, int8). 0은 제한 없음. 이동 게이트(15)와
+   * 도망 도착 판정이 읽는다. 로더는 항상 채운다 — 선택 필드인 것은 리터럴 픽스처 호환을 위해서다. 불변 콘텐츠다.
+   */
+  lolevel?: number
+  /** 방 레벨 상한 — 원본 `room.hilevel`(오프셋 97, int8). 0은 제한 없음. 그 외는 `lolevel`과 같다. */
+  hilevel?: number
 }
 
 /**

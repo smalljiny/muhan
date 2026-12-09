@@ -133,7 +133,7 @@ import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
  *      다시 공격하고, 그 몬스터를 잡으면 사망 전 피해가 보상에 들어간다(오라클 동작). `killer`가 없으면
  *      (DoT 사망) 어느 몬스터에서도 지우지 않는다. 두 대입 모두 던지지 않으므로 격리하지 않는다.
  *   2. 출발 방과 부활 방이 다르면 출발 방 점유 제거 → `onRoomLeft`(격리) → 부활 방 점유 추가 →
- *      `onRoomEntered`(격리). `tryMove` 5b~5d와 같은 순서다. 훅이 던지면 그 훅이 맡은 방 활성화 상태는
+ *      `onRoomEntered`(격리). `relocateOccupant`의 점유 제거 → onRoomLeft → 점유 추가 → onRoomEntered 구간과 같은 순서다. 훅이 던지면 그 훅이 맡은 방 활성화 상태는
  *      실제 점유와 어긋난 채 남을 수 있다 — 불변식 밖이며 다음 입·퇴장 훅이 다시 맞춘다(#197 D2).
  *   3. 새 전투상태를 전투 레지스트리에 등록한다.
  *   4. 라이브 레지스트리에 재등록하고 `markCharacterDirty`(격리)를 1회 부른다. 마킹이 던져도 라이브 상태는

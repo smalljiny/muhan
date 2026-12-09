@@ -746,6 +746,34 @@ describe('clientCommandSchema (client→server 봉투)', () => {
     })
   })
 
+  describe('combat:flee', () => {
+    it('id 없이도 통과한다 (인자 없는 명령)', () => {
+      const parsed = clientCommandSchema.safeParse({ type: 'combat:flee' })
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'combat:flee') {
+        expect(parsed.data.id).toBeUndefined()
+      }
+    })
+
+    it('id가 있으면 통과하고 상관 키를 보존한다', () => {
+      const parsed = clientCommandSchema.safeParse({ type: 'combat:flee', id: 'f1' })
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'combat:flee') {
+        expect(parsed.data.id).toBe('f1')
+      }
+    })
+
+    it('id가 문자열이 아니면 거부한다', () => {
+      expect(clientCommandSchema.safeParse({ type: 'combat:flee', id: 1 }).success).toBe(false)
+    })
+
+    it('알 수 없는 키를 거부한다 (strict)', () => {
+      expect(clientCommandSchema.safeParse({ type: 'combat:flee', target: '북' }).success).toBe(
+        false,
+      )
+    })
+  })
+
   describe('progress:cast', () => {
     it('spell만 있으면 통과한다 (자기대상, id 생략)', () => {
       const parsed = clientCommandSchema.safeParse({ type: 'progress:cast', spell: '화염' })

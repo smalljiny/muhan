@@ -1,6 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import type { ExitEdge, RoomNode } from 'shared'
+import type { CreatureInstance, ExitEdge, RoomNode } from 'shared'
 import { setFlag } from './door.js'
+import { MDINVI, MPGUAR, PINVIS } from './hexFlags.js'
+import { flagsHex, makeCreature, NO_FLAGS } from './roomFixtures.testutil.js'
+import {
+  CARETAKER as COMBAT_CARETAKER,
+  FIGHTER,
+  INVINCIBLE as COMBAT_INVINCIBLE,
+  SUB_DM as COMBAT_SUB_DM,
+} from '../combat/constants.js'
 import {
   evaluateMoveGates,
   danglingGate,
@@ -8,7 +16,15 @@ import {
   closedGate,
   timeGate,
   capacityGate,
+  combatGate,
+  guardGate,
+  levelGate,
+  isFightingInRoom,
+  isTimeBlocked,
+  isRoomFull,
   MOVE_GATE_ORDER,
+  MOVE_GATE_CLASS,
+  XPGUAR,
   XNGHTO,
   XDAYON,
   RONEPL,
@@ -49,12 +65,46 @@ function makeRoom(bits: number[], occupantCount: number): RoomNode {
   }
 }
 
-const actor: MoveGateActor = { characterId: 'me' }
+// 중립 이동자 — level 10·FIGHTER·플래그 없음. 레벨·class·flags를 바꾸는 케이스는 withActor로 덮어쓴다.
+const actor: MoveGateActor = { characterId: 'me', level: 10, class: FIGHTER, flags: NO_FLAGS }
 
 // 모든 강제 게이트를 통과하는 중립 입력. 각 리젝트 케이스는 이 위에 한 게이트만 토글한다
 // (다층 guard 원칙 — 검증 대상 이전 게이트를 모두 통과시킨다).
 function baseInput(over: Partial<MoveGateInput> = {}): MoveGateInput {
-  return { exit: makeExit([]), targetRoom: makeRoom([], 0), actor, currentHour: 12, ...over }
+  return {
+    exit: makeExit([]),
+    sourceRoom: makeRoom([], 0),
+    targetRoom: makeRoom([], 0),
+    actor,
+    currentHour: 12,
+    ...over,
+  }
+}
+
+// 이동자 필드 일부만 바꾼 actor.
+function withActor(over: Partial<MoveGateActor>): MoveGateActor {
+  return { ...actor, ...over }
+}
+
+// 몬스터 픽스처 — 게이트가 읽는 name·enemies·flags만 의미가 있다.
+function makeMonster(
+  name: string,
+  over: { enemies?: string[]; flags?: string } = {},
+): CreatureInstance {
+  return makeCreature(`m-${name}`, name, {
+    enemies: over.enemies ?? [],
+    flags: over.flags ?? NO_FLAGS,
+  })
+}
+
+// 몬스터를 둔 출발 방.
+function sourceWith(...creatures: CreatureInstance[]): RoomNode {
+  return { ...makeRoom([], 0), creatures }
+}
+
+// lolevel·hilevel을 지정한 도착 방.
+function targetWithLevels(lolevel: number, hilevel: number): RoomNode {
+  return { ...makeRoom([], 0), lolevel, hilevel }
 }
 
 // ── 게이트 검사 전체: 중립 입력 통과 ───────────────────────────────────────────────
@@ -148,17 +198,23 @@ describe('정원 게이트 (17)', () => {
   const OVER = { ok: false, reason: '그 방에 있는 사용자가 너무 많습니다' }
 
   it('RONEPL: 점유자 0명 통과, 1명 이상 거부', () => {
-    expect(evaluateMoveGates(baseInput({ targetRoom: makeRoom([RONEPL], 0) }))).toEqual({ ok: true })
+    expect(evaluateMoveGates(baseInput({ targetRoom: makeRoom([RONEPL], 0) }))).toEqual({
+      ok: true,
+    })
     expect(evaluateMoveGates(baseInput({ targetRoom: makeRoom([RONEPL], 1) }))).toEqual(OVER)
   })
 
   it('RTWOPL: 점유자 1명 이하 통과, 2명 이상 거부', () => {
-    expect(evaluateMoveGates(baseInput({ targetRoom: makeRoom([RTWOPL], 1) }))).toEqual({ ok: true })
+    expect(evaluateMoveGates(baseInput({ targetRoom: makeRoom([RTWOPL], 1) }))).toEqual({
+      ok: true,
+    })
     expect(evaluateMoveGates(baseInput({ targetRoom: makeRoom([RTWOPL], 2) }))).toEqual(OVER)
   })
 
   it('RTHREE: 점유자 2명 이하 통과, 3명 이상 거부', () => {
-    expect(evaluateMoveGates(baseInput({ targetRoom: makeRoom([RTHREE], 2) }))).toEqual({ ok: true })
+    expect(evaluateMoveGates(baseInput({ targetRoom: makeRoom([RTHREE], 2) }))).toEqual({
+      ok: true,
+    })
     expect(evaluateMoveGates(baseInput({ targetRoom: makeRoom([RTHREE], 3) }))).toEqual(OVER)
   })
 
@@ -168,6 +224,183 @@ describe('정원 게이트 (17)', () => {
 
   it('targetRoom이 undefined면 방어적으로 통과한다(dangling이 선행 거부하므로 도달 불가 경로)', () => {
     expect(capacityGate(baseInput({ targetRoom: undefined }))).toEqual({ ok: true })
+  })
+})
+
+// ── 강제 게이트: 전투 (3) ─────────────────────────────────────────────────────
+
+describe('전투 게이트 (3)', () => {
+  const FIGHTING = { ok: false, reason: '싸우는 중에는 이동할 수 없습니다' }
+
+  it('출발 방 몬스터의 enemies에 이동자가 있으면 거부한다', () => {
+    const sourceRoom = sourceWith(makeMonster('오크', { enemies: ['me'] }))
+    expect(evaluateMoveGates(baseInput({ sourceRoom }))).toEqual(FIGHTING)
+  })
+
+  it('다른 id만 적대하면 통과한다', () => {
+    const sourceRoom = sourceWith(makeMonster('오크', { enemies: ['other'] }))
+    expect(evaluateMoveGates(baseInput({ sourceRoom }))).toEqual({ ok: true })
+  })
+
+  it('enemies가 비면 통과한다', () => {
+    expect(combatGate(baseInput({ sourceRoom: sourceWith(makeMonster('오크')) }))).toEqual({
+      ok: true,
+    })
+  })
+
+  it('둘째 몬스터만 적대여도 거부한다', () => {
+    const sourceRoom = sourceWith(
+      makeMonster('쥐'),
+      makeMonster('오크', { enemies: ['other', 'me'] }),
+    )
+    expect(combatGate(baseInput({ sourceRoom }))).toEqual(FIGHTING)
+  })
+
+  it('isFightingInRoom은 방 몬스터 중 하나라도 적대하면 true다', () => {
+    expect(isFightingInRoom(sourceWith(), 'me')).toBe(false)
+    expect(isFightingInRoom(sourceWith(makeMonster('쥐', { enemies: ['x'] })), 'me')).toBe(false)
+    expect(
+      isFightingInRoom(
+        sourceWith(makeMonster('쥐'), makeMonster('오크', { enemies: ['me'] })),
+        'me',
+      ),
+    ).toBe(true)
+  })
+})
+
+// ── 강제 게이트: 경비 (9) ─────────────────────────────────────────────────────
+
+describe('경비 게이트 (9)', () => {
+  const guardExit = () => makeExit([XPGUAR])
+  const guard = (name: string, ...extra: number[]) =>
+    makeMonster(name, { flags: flagsHex(MPGUAR, ...extra) })
+  const blocked = (name: string) => ({ ok: false, reason: `${name}이(가) 당신의 길을 막습니다` })
+  const invisible = flagsHex(PINVIS)
+
+  it('XPGUAR 출구 + MPGUAR 몬스터 + PINVIS 없음 + class < SUB_DM이면 거부한다', () => {
+    const input = baseInput({ exit: guardExit(), sourceRoom: sourceWith(guard('문지기')) })
+    expect(evaluateMoveGates(input)).toEqual(blocked('문지기'))
+  })
+
+  it('PINVIS 있음 + MDINVI 없는 몬스터면 통과한다', () => {
+    const input = baseInput({
+      exit: guardExit(),
+      sourceRoom: sourceWith(guard('문지기')),
+      actor: withActor({ flags: invisible }),
+    })
+    expect(guardGate(input)).toEqual({ ok: true })
+  })
+
+  it('PINVIS 있음 + MDINVI 몬스터면 거부한다', () => {
+    const input = baseInput({
+      exit: guardExit(),
+      sourceRoom: sourceWith(guard('문지기', MDINVI)),
+      actor: withActor({ flags: invisible }),
+    })
+    expect(guardGate(input)).toEqual(blocked('문지기'))
+  })
+
+  it('PINVIS 없음 + MDINVI 몬스터면 거부한다', () => {
+    const input = baseInput({ exit: guardExit(), sourceRoom: sourceWith(guard('문지기', MDINVI)) })
+    expect(guardGate(input)).toEqual(blocked('문지기'))
+  })
+
+  it('class = SUB_DM이면 PINVIS 없음·MDINVI 있음 모두 통과하고, SUB_DM-1은 거부한다', () => {
+    const sourceRoom = sourceWith(guard('문지기', MDINVI))
+    const at = (cls: number) =>
+      guardGate(baseInput({ exit: guardExit(), sourceRoom, actor: withActor({ class: cls }) }))
+    expect(at(COMBAT_SUB_DM)).toEqual({ ok: true })
+    expect(at(COMBAT_SUB_DM - 1)).toEqual(blocked('문지기'))
+    const plain = guardGate(
+      baseInput({
+        exit: guardExit(),
+        sourceRoom: sourceWith(guard('문지기')),
+        actor: withActor({ class: COMBAT_SUB_DM }),
+      }),
+    )
+    expect(plain).toEqual({ ok: true })
+  })
+
+  it('XPGUAR 없는 출구는 MPGUAR 몬스터가 있어도 통과한다', () => {
+    expect(guardGate(baseInput({ sourceRoom: sourceWith(guard('문지기')) }))).toEqual({ ok: true })
+  })
+
+  it('MPGUAR 없는 몬스터는 XPGUAR 출구에서도 막지 않는다', () => {
+    const input = baseInput({ exit: guardExit(), sourceRoom: sourceWith(makeMonster('쥐')) })
+    expect(guardGate(input)).toEqual({ ok: true })
+  })
+
+  it('경비 몬스터가 둘이고 PINVIS 없음이면 첫 MPGUAR 몬스터 이름이 나온다', () => {
+    const sourceRoom = sourceWith(makeMonster('쥐'), guard('갑'), guard('을', MDINVI))
+    expect(guardGate(baseInput({ exit: guardExit(), sourceRoom }))).toEqual(blocked('갑'))
+  })
+
+  it('경비 몬스터가 둘이고 PINVIS 있음이면 MDINVI가 있는 첫 MPGUAR 몬스터 이름이 나온다', () => {
+    const sourceRoom = sourceWith(guard('갑'), guard('을', MDINVI), guard('병', MDINVI))
+    const input = baseInput({
+      exit: guardExit(),
+      sourceRoom,
+      actor: withActor({ flags: invisible }),
+    })
+    expect(guardGate(input)).toEqual(blocked('을'))
+  })
+})
+
+// ── 강제 게이트: 레벨 (15·16) ─────────────────────────────────────────────────
+
+describe('레벨 게이트 (15·16)', () => {
+  const LOW = { ok: false, reason: '레벨 11 이상이어야 그 곳으로 갈 수 있습니다' }
+  const HIGH = { ok: false, reason: '그곳으로 갈려면 레벨 20이하여야만 합니다' }
+  const at = (targetRoom: RoomNode, over: Partial<MoveGateActor>) =>
+    evaluateMoveGates(baseInput({ targetRoom, actor: withActor(over) }))
+
+  it('lolevel 11·level 10이면 거부하고 level 11은 통과한다(경계)', () => {
+    expect(at(targetWithLevels(11, 0), { level: 10 })).toEqual(LOW)
+    expect(at(targetWithLevels(11, 0), { level: 11 })).toEqual({ ok: true })
+  })
+
+  it('class = INVINCIBLE이면 lolevel을 면제하고 INVINCIBLE-1은 거부한다', () => {
+    expect(at(targetWithLevels(11, 0), { level: 10, class: COMBAT_INVINCIBLE })).toEqual({
+      ok: true,
+    })
+    expect(at(targetWithLevels(11, 0), { level: 10, class: COMBAT_INVINCIBLE - 1 })).toEqual(LOW)
+  })
+
+  it('hilevel 20·level 21이면 거부하고 level 20은 통과한다(경계)', () => {
+    expect(at(targetWithLevels(0, 20), { level: 21 })).toEqual(HIGH)
+    expect(at(targetWithLevels(0, 20), { level: 20 })).toEqual({ ok: true })
+  })
+
+  it('class = CARETAKER이면 hilevel을 면제하고 CARETAKER-1은 거부한다', () => {
+    expect(at(targetWithLevels(0, 20), { level: 21, class: COMBAT_CARETAKER })).toEqual({
+      ok: true,
+    })
+    expect(at(targetWithLevels(0, 20), { level: 21, class: COMBAT_CARETAKER - 1 })).toEqual(HIGH)
+  })
+
+  it('hilevel 0이면 level과 무관하게 통과한다', () => {
+    expect(at(targetWithLevels(0, 0), { level: 999 })).toEqual({ ok: true })
+  })
+
+  it('lolevel·hilevel 미지정 방은 제한 없음으로 통과한다', () => {
+    expect(levelGate(baseInput({ actor: withActor({ level: 0 }) }))).toEqual({ ok: true })
+    expect(levelGate(baseInput({ actor: withActor({ level: 999 }) }))).toEqual({ ok: true })
+  })
+
+  it('targetRoom이 undefined면 방어적으로 통과한다(dangling이 선행 거부)', () => {
+    expect(levelGate(baseInput({ targetRoom: undefined }))).toEqual({ ok: true })
+  })
+})
+
+// ── class 상수 일치 (P2) ──────────────────────────────────────────────────────
+
+describe('이동 게이트 class 상수', () => {
+  it('world 로컬 상수가 combat/constants.ts 값과 같다', () => {
+    expect(MOVE_GATE_CLASS).toEqual({
+      INVINCIBLE: COMBAT_INVINCIBLE,
+      CARETAKER: COMBAT_CARETAKER,
+      SUB_DM: COMBAT_SUB_DM,
+    })
   })
 })
 
@@ -198,13 +431,28 @@ describe('게이트 검사 순서 (§3.3)', () => {
     const result = evaluateMoveGates(baseInput({ targetRoom: undefined, exit: makeExit([2]) }))
     expect(result).toEqual({ ok: false, reason: '그쪽으로 지도가 없습니다' })
   })
+
+  it('전투와 XLOCKD가 동시 성립하면 전투(3)가 잠김(4)보다 먼저 거부한다', () => {
+    const sourceRoom = sourceWith(makeMonster('오크', { enemies: ['me'] }))
+    const result = evaluateMoveGates(baseInput({ sourceRoom, exit: makeExit([2]) }))
+    expect(result).toEqual({ ok: false, reason: '싸우는 중에는 이동할 수 없습니다' })
+  })
+
+  it('경비와 레벨이 동시 성립하면 경비(9)가 레벨(15)보다 먼저 거부한다', () => {
+    const sourceRoom = sourceWith(makeMonster('문지기', { flags: flagsHex(MPGUAR) }))
+    const result = evaluateMoveGates(
+      baseInput({ sourceRoom, exit: makeExit([XPGUAR]), targetRoom: targetWithLevels(99, 0) }),
+    )
+    expect(result).toEqual({ ok: false, reason: '문지기이(가) 당신의 길을 막습니다' })
+  })
 })
 
 // ── stub 게이트: 항상 통과 ────────────────────────────────────────────────────
 
 describe('순서-유지 stub 게이트', () => {
   it('강제 게이트에 안 걸리는 입력은 stub 자리를 지나 통과한다', () => {
-    // 비행(XFLYSP=11)·경비(XPGUAR=18) 등 stub 대상 플래그를 세팅해도 거부하지 않는다.
+    // 비행(XFLYSP=11) stub 대상 플래그를 세팅해도 거부하지 않는다. XPGUAR(18)는 출발 방에 MPGUAR
+    // 몬스터가 없으면 경비 게이트도 통과한다.
     const result = evaluateMoveGates(baseInput({ exit: makeExit([11, 18]) }))
     expect(result).toEqual({ ok: true })
   })
@@ -213,6 +461,14 @@ describe('순서-유지 stub 게이트', () => {
 // ── 순수성: 입력 비변형 ───────────────────────────────────────────────────────
 
 describe('게이트 순수성', () => {
+  it('전투·경비 판정은 출발 방 몬스터를 변형하지 않는다', () => {
+    const monster = makeMonster('문지기', { enemies: ['other'], flags: flagsHex(MPGUAR) })
+    const sourceRoom = sourceWith(monster)
+    evaluateMoveGates(baseInput({ sourceRoom, exit: makeExit([XPGUAR]) }))
+    expect(monster.enemies).toEqual(['other'])
+    expect(sourceRoom.creatures).toEqual([monster])
+  })
+
   it('evaluateMoveGates는 입력을 변형하지 않는다', () => {
     const room = makeRoom([RTWOPL], 1)
     const exit = makeExit([XNGHTO])
@@ -226,5 +482,45 @@ describe('게이트 순수성', () => {
     expect(room.occupants.size).toBe(sizeBefore)
     expect(exit.flags).toEqual(exitFlagsBefore)
     expect(room.flags).toEqual(roomFlagsBefore)
+  })
+})
+
+// ── 공용 술어: 시간·정원 (도망 후보 필터·도착 판정이 공유) ─────────────────────
+
+describe('isTimeBlocked', () => {
+  it('XNGHTO 출구는 t=7..19에서 night-only, t=6·20에서 undefined다', () => {
+    const exit = makeExit([XNGHTO])
+    expect(isTimeBlocked(exit, 6)).toBeUndefined()
+    expect(isTimeBlocked(exit, 7)).toBe('night-only')
+    expect(isTimeBlocked(exit, 19)).toBe('night-only')
+    expect(isTimeBlocked(exit, 20)).toBeUndefined()
+  })
+
+  it('XDAYON 출구는 t<=5·t>=21에서 day-only, t=6·20에서 undefined다', () => {
+    const exit = makeExit([XDAYON])
+    expect(isTimeBlocked(exit, 5)).toBe('day-only')
+    expect(isTimeBlocked(exit, 6)).toBeUndefined()
+    expect(isTimeBlocked(exit, 20)).toBeUndefined()
+    expect(isTimeBlocked(exit, 21)).toBe('day-only')
+  })
+
+  it('시간 플래그가 없는 출구는 어느 시각에도 undefined다', () => {
+    expect(isTimeBlocked(makeExit([]), 0)).toBeUndefined()
+    expect(isTimeBlocked(makeExit([]), 12)).toBeUndefined()
+  })
+})
+
+describe('isRoomFull', () => {
+  it('RONEPL은 1명, RTWOPL은 2명, RTHREE는 3명부터 만원이다', () => {
+    expect(isRoomFull(makeRoom([RONEPL], 0))).toBe(false)
+    expect(isRoomFull(makeRoom([RONEPL], 1))).toBe(true)
+    expect(isRoomFull(makeRoom([RTWOPL], 1))).toBe(false)
+    expect(isRoomFull(makeRoom([RTWOPL], 2))).toBe(true)
+    expect(isRoomFull(makeRoom([RTHREE], 2))).toBe(false)
+    expect(isRoomFull(makeRoom([RTHREE], 3))).toBe(true)
+  })
+
+  it('정원 플래그가 없으면 점유자 수와 무관하게 false다', () => {
+    expect(isRoomFull(makeRoom([], 10))).toBe(false)
   })
 })

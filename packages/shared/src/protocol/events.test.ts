@@ -420,13 +420,21 @@ describe('serverEventSchema (server→client 봉투)', () => {
       const parsed = serverEventSchema.parse({
         ...basePresence,
         roomId: 5,
-        change: { change: 'moved-out', direction: '북', announce: true },
+        change: { change: 'moved-out', direction: '북', announce: true, fled: false },
       })
       expect(parsed).toEqual({
         type: 'world:presence',
         roomId: 5,
         subject: { kind: 'player', characterId: 'char-1', name: '타이' },
-        change: { change: 'moved-out', direction: '북', announce: true },
+        change: { change: 'moved-out', direction: '북', announce: true, fled: false },
+      })
+    })
+
+    it('도망 퇴장 moved-out은 fled: true로 통과한다', () => {
+      const change = { change: 'moved-out', direction: '북', announce: true, fled: true }
+      expect(serverEventSchema.parse({ ...basePresence, change })).toEqual({
+        ...basePresence,
+        change,
       })
     })
 
@@ -444,21 +452,35 @@ describe('serverEventSchema (server→client 봉투)', () => {
 
     // change 판별 유니온이 조합 규칙을 파싱 단계에서 강제한다 — refine 없이 거부되어야 한다.
     it.each([
-      ['direction 없는 moved-out', { change: 'moved-out', announce: true }],
-      ['빈 문자열 direction의 moved-out', { change: 'moved-out', direction: '', announce: true }],
+      ['direction 없는 moved-out', { change: 'moved-out', announce: true, fled: false }],
+      ['fled 없는 moved-out', { change: 'moved-out', direction: '북', announce: true }],
+      [
+        'boolean이 아닌 fled',
+        { change: 'moved-out', direction: '북', announce: true, fled: 'yes' },
+      ],
+      [
+        '빈 문자열 direction의 moved-out',
+        { change: 'moved-out', direction: '', announce: true, fled: false },
+      ],
       ['direction이 붙은 moved-in', { change: 'moved-in', direction: '북', announce: true }],
       ['direction이 붙은 entered', { change: 'entered', direction: '북', announce: true }],
       ['direction이 붙은 exited', { change: 'exited', direction: '북', announce: false }],
+      ['fled가 붙은 moved-in', { change: 'moved-in', announce: true, fled: false }],
+      ['fled가 붙은 entered', { change: 'entered', announce: true, fled: true }],
+      ['fled가 붙은 exited', { change: 'exited', announce: false, fled: false }],
       ['announce: true인 exited', { change: 'exited', announce: true }],
       ['알 수 없는 change', { change: 'teleported', announce: true }],
       ['announce 없는 entered', { change: 'entered' }],
       ['change 내부의 알 수 없는 필드', { change: 'entered', announce: true, extra: 1 }],
       [
         'moved-out 내부의 알 수 없는 필드',
-        { change: 'moved-out', direction: '북', announce: true, extra: 1 },
+        { change: 'moved-out', direction: '북', announce: true, fled: false, extra: 1 },
       ],
       ['boolean이 아닌 announce', { change: 'entered', announce: 'yes' }],
-      ['string이 아닌 direction', { change: 'moved-out', direction: 1, announce: true }],
+      [
+        'string이 아닌 direction',
+        { change: 'moved-out', direction: 1, announce: true, fled: false },
+      ],
     ])('%s를 거부한다', (_label, change) => {
       expect(serverEventSchema.safeParse({ ...basePresence, change }).success).toBe(false)
     })

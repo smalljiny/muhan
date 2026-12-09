@@ -10,7 +10,7 @@ import { F_ISSET, MNRGLD } from './hexFlags.js'
  *
  * instanceId는 결정적(`${roomId}:c${idx}`, Math.random/Date.now 미사용, ItemInstance instanceId 선례).
  * carry/gold 랜덤화(A9 §17)는 주입 `rng` seam으로 위임하며 기본 stub은 결정적 identity다 —
- * 실 loot 굴림은 E6이 다른 `CreatureRng`를 주입해 대체한다(전투/loot 범위 밖, `defaultFleeRng` 선례).
+ * 실 loot 굴림은 E6이 다른 `CreatureRng`를 주입해 대체한다(전투/loot 범위 밖).
  */
 
 /**

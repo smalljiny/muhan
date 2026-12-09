@@ -26,6 +26,8 @@ type RawRoom = {
   perm_mon?: RawPermMon[]
   random?: number[]
   traffic?: number
+  lolevel?: number
+  hilevel?: number
   short_desc: string
   long_desc: string
 }
@@ -112,6 +114,9 @@ function toRoomNode(raw: RawRoom): RoomNode {
     permMon: (raw.perm_mon ?? []).map(toPermMonSlot),
     random: [...(raw.random ?? [])],
     traffic: raw.traffic ?? 0,
+    // 방 레벨 제한(이동 게이트 15·16·도망 도착 판정). 키가 없으면 0(제한 없음).
+    lolevel: raw.lolevel ?? 0,
+    hilevel: raw.hilevel ?? 0,
   }
 }
 
@@ -120,7 +125,7 @@ function toRoomNode(raw: RawRoom): RoomNode {
  *
  * rooms.json 배열을 한 번 읽어 `room.id`를 키로 하는 Map을 구성한다. 출구는 엣지로,
  * 바닥 아이템은 고유 id를 가진 ItemInstance로, 방 embedded 몬스터는 `CreatureInstance`로
- * 인스턴스를 생성하고 스폰 정의 필드(`permMon`·`random`·`traffic`)를 노드에 싣는다(E4-2 G1). objmon
+ * 인스턴스를 생성하고 스폰 정의 필드(`permMon`·`random`·`traffic`)와 방 레벨 제한(`lolevel`·`hilevel`)을 노드에 싣는다(E4-2 G1). objmon
  * 템플릿 번호 재인스턴스화·리스폰 스케줄은 하지 않는다(입장 lazy·tick 담당). 순수 함수 —
  * 전역·부수효과 없이 Map만 반환한다.
  *

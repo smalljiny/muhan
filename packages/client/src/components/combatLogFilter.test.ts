@@ -8,12 +8,13 @@ import { isCombatLogEvent } from './combatLogFilter'
 type EventType = ServerEvent['type']
 
 // 기대표 — Record<ServerEvent['type'], boolean>이라 shared 프로토콜에 이벤트 타입이 추가되면 분류하지 않은
-// 키가 컴파일 오류로 드러난다. 전투 로그 대상은 전투·주문 7타입뿐이다(스펙 G5).
+// 키가 컴파일 오류로 드러난다. 전투 로그 대상은 전투·주문 8타입뿐이다(스펙 G5, combat:flee 포함).
 const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'combat:attacked': true,
   'combat:round': true,
   'combat:observed': true,
   'combat:aggro': true,
+  'combat:flee': true,
   'magic:cast': true,
   'magic:received': true,
   'magic:observed': true,
@@ -76,6 +77,7 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
     creature: { instanceId: 'm1', name: '들쥐' },
     target: { characterId: 'c1', name: '개발전사' },
   },
+  'combat:flee': { type: 'combat:flee', outcome: { kind: 'failed' }, expLost: 0 },
   'magic:cast': { type: 'magic:cast', outcome: 'failed', spellName: '화염' },
   'magic:received': {
     type: 'magic:received',

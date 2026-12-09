@@ -39,6 +39,7 @@ const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'inventory:added',
   'inventory:snapshot',
   'magic:cast',
+  'combat:flee',
 ]
 
 const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [

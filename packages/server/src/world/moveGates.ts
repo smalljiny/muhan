@@ -1,5 +1,6 @@
 import type { ExitEdge, RoomNode } from 'shared'
 import { hasFlag, XLOCKD, XCLOSD } from './door.js'
+import { F_ISSET, MDINVI, MPGUAR, PINVIS } from './hexFlags.js'
 
 /**
  * 이동 게이트 검사 — A4 §1의 순차 거부 검사를 순수 predicate 배열로 이식한다.
@@ -8,7 +9,11 @@ import { hasFlag, XLOCKD, XCLOSD } from './door.js'
  *   원본 `move()`(command2.c:284)는 정규화된 출구명 이후 ~20단 게이트를 순서대로 평가하고,
  *   하나라도 걸리면 즉시 거부·이동 취소한다. 본 이식은 그 순서(콘텐츠)를 보존하되 각 게이트를
  *   부수효과 없는 순수 predicate로 만든다. 강제 게이트는 실 거부하고, 입력 에픽 대기 게이트는
- *   순서상 자리만 지키는 pass-through stub이다.
+ *   순서상 자리만 지키는 pass-through stub이다. 전투(3)·경비(9)·레벨(15·16)은 이동자 level·class·
+ *   flags와 출발 방을 입력으로 받아 강제한다.
+ *
+ * 문구: 오라클 문구 끝의 마침표는 빼고 옮긴다(기존 게이트 문구 관례 — "문이 잠겨 있습니다" 등).
+ *   `%M%j`의 조사 선택 유틸이 서버에 없어 경비 문구는 `이(가)`를 고정 병기한다(get.ts 관례).
  *
  * 범위: gate 1(출구 존재)·XNOSEE 이름 탐색 제외는 이 모듈 밖(tryMove 담당, Story 7)이다.
  *   여기서는 gate 1b(dangling)부터 20까지를 다룬다. 통과 시 leave/join·점유자 재배치도 tryMove가 한다.
@@ -24,6 +29,19 @@ import { hasFlag, XLOCKD, XCLOSD } from './door.js'
 export const XNGHTO = 16
 /** 주간 전용 출구 — exit.flags 비트 17(32비트 배열). 밤에는 닫혀 있다. */
 export const XDAYON = 17
+/** 경비 출구 — exit.flags 비트 18(XPGUAR, mtype.h:547). 출발 방 MPGUAR 몬스터가 통행을 막는다. */
+export const XPGUAR = 18
+
+// ── class 임계 상수 (mtype.h:102~104) ─────────────────────────────────────────
+// world/ 는 combat/ 을 import하지 않는다(계층 규약). roomTargetResolvers.ts의 로컬 CARETAKER와 같은
+// 이유로 여기 로컬 상수를 두고, 테스트가 combat/constants.ts 값과 같음을 단언한다.
+
+/** 이동 게이트가 읽는 class 임계값. INVINCIBLE=9·CARETAKER=10·SUB_DM=11(mtype.h). */
+export const MOVE_GATE_CLASS = {
+  INVINCIBLE: 9,
+  CARETAKER: 10,
+  SUB_DM: 11,
+} as const
 
 // 주의: 아래 방 플래그는 room.flags(8바이트=64비트) 배열을 읽는다. XNGHTO(16, 출구)와
 // RTHREE(16, 방)는 비트 번호가 같지만 서로 다른 flags 배열이라 충돌하지 않는다.
@@ -42,21 +60,28 @@ export const RTHREE = 16
 // ── 입력·결과 타입 ────────────────────────────────────────────────────────────
 
 /**
- * 게이트가 참조하는 actor의 최소 shape. server `ActorContext`가 구조적으로 이 타입에
- * 할당 가능하므로(characterId 보유) world/ 를 ws/ 에 결합하지 않는다. 현 강제 게이트는
- * actor를 읽지 않지만, 진영·레벨 등 후속 강제 게이트(E5/E6)가 소비할 seam으로 계약에 둔다.
+ * 게이트가 참조하는 이동자 shape. world/ 를 ws/ 에 결합하지 않도록 로컬 최소 타입으로 둔다.
+ *   - characterId: 전투 게이트가 출발 방 몬스터 `enemies`와 대조한다.
+ *   - level·class: 레벨 게이트(15·16)와 경비·레벨 class 면제가 읽는다.
+ *   - flags: P-flag 16자 hex. 호출부가 `composeCharacterFlags(character, now)`로 합성한다. 경비 게이트가
+ *     PINVIS를 읽는다.
  */
 export type MoveGateActor = {
   readonly characterId: string
+  readonly level: number
+  readonly class: number
+  readonly flags: string
 }
 
 /**
  * 게이트 검사 입력. exit·targetRoom은 이미 해석된 상태로 주입된다(출구 선택·대상 해석은
  * tryMove의 mode 분기 담당). currentHour는 G2 gameTime.currentHour() 주입값(0~23)이다.
- * targetRoom이 undefined면 dangling(대상 방 없음)이다.
+ * targetRoom이 undefined면 dangling(대상 방 없음)이다. sourceRoom은 이동자가 떠나는 방으로,
+ * 전투·경비 게이트가 그 방 몬스터를 읽는다.
  */
 export interface MoveGateInput {
   readonly exit: ExitEdge
+  readonly sourceRoom: RoomNode
   readonly targetRoom: RoomNode | undefined
   readonly actor: MoveGateActor
   readonly currentHour: number
@@ -81,6 +106,22 @@ export function danglingGate(input: MoveGateInput): MoveGateResult {
   return input.targetRoom === undefined ? { ok: false, reason: '그쪽으로 지도가 없습니다' } : PASS
 }
 
+/**
+ * 방 안 몬스터 중 하나라도 characterId를 적대(`enemies`)하면 true다. 오라클 `ply_is_attacking`
+ * (command1.c)이 방 몬스터의 적 목록에서 플레이어를 찾는 판정의 이식이다. 이동 전투 게이트와
+ * 도망 판정이 같은 술어를 공유한다.
+ */
+export function isFightingInRoom(room: RoomNode, characterId: string): boolean {
+  return room.creatures.some((creature) => creature.enemies.includes(characterId))
+}
+
+/** 3 전투 — 출발 방에서 싸우는 중이면 거부한다(command2.c:367). */
+export function combatGate(input: MoveGateInput): MoveGateResult {
+  return isFightingInRoom(input.sourceRoom, input.actor.characterId)
+    ? { ok: false, reason: '싸우는 중에는 이동할 수 없습니다' }
+    : PASS
+}
+
 /** 4 잠김 — 출구에 XLOCKD가 세팅됐으면 거부한다(command2.c:387). */
 export function lockedGate(input: MoveGateInput): MoveGateResult {
   return hasFlag(input.exit.flags, XLOCKD) ? { ok: false, reason: '문이 잠겨 있습니다' } : PASS
@@ -92,6 +133,17 @@ export function closedGate(input: MoveGateInput): MoveGateResult {
 }
 
 /**
+ * 시간 술어 — 출구가 게임시각 hour에 막혔으면 그 종류를, 아니면 undefined를 반환한다.
+ * `'night-only'`는 XNGHTO 출구의 낮(6<t<20), `'day-only'`는 XDAYON 출구의 밤(t<6 || t>20)이다.
+ * 이동 시간 게이트와 도망 후보 필터(command7.c `flee()`)가 같은 경계를 공유한다.
+ */
+export function isTimeBlocked(exit: ExitEdge, hour: number): 'night-only' | 'day-only' | undefined {
+  if (hasFlag(exit.flags, XNGHTO) && hour > 6 && hour < 20) return 'night-only'
+  if (hasFlag(exit.flags, XDAYON) && (hour < 6 || hour > 20)) return 'day-only'
+  return undefined
+}
+
+/**
  * 7·8 시간 — 야간/주간 전용 출구를 게임시각(Time%24)으로 게이트한다.
  *
  * XNGHTO(야간전용)는 낮(6<t<20, command2.c:401)에 거부, XDAYON(주간전용)은 밤
@@ -100,14 +152,66 @@ export function closedGate(input: MoveGateInput): MoveGateResult {
  * 한 시간 게이트 행(7·8)으로 묶으므로 XNGHTO를 먼저(원본 순서) 평가한다.
  */
 export function timeGate(input: MoveGateInput): MoveGateResult {
-  const t = input.currentHour
-  if (hasFlag(input.exit.flags, XNGHTO) && t > 6 && t < 20) {
-    return { ok: false, reason: '그 출구는 밤에만 열려 있습니다' }
+  const blocked = isTimeBlocked(input.exit, input.currentHour)
+  if (blocked === 'night-only') return { ok: false, reason: '그 출구는 밤에만 열려 있습니다' }
+  if (blocked === 'day-only') return { ok: false, reason: '그 출구는 밤에는 닫혀 있습니다' }
+  return PASS
+}
+
+/**
+ * 9 경비 — XPGUAR 출구에서 출발 방 MPGUAR 몬스터가 길을 막는다(command2.c:411).
+ *
+ * 오라클은 `first_mon`을 앞에서부터 돌며 MPGUAR 몬스터마다 (a) 이동자 PINVIS 없음 && class < SUB_DM,
+ * (b) 몬스터 MDINVI && class < SUB_DM을 차례로 보고, 처음 걸린 몬스터의 이름으로 거부한다.
+ * 두 조건을 합치면 `class < SUB_DM && (!PINVIS || MDINVI)`다.
+ */
+export function guardGate(input: MoveGateInput): MoveGateResult {
+  if (!hasFlag(input.exit.flags, XPGUAR)) return PASS
+  const { actor } = input
+  if (actor.class >= MOVE_GATE_CLASS.SUB_DM) return PASS
+  const invisible = F_ISSET(actor.flags, PINVIS)
+  const blocker = input.sourceRoom.creatures.find(
+    (creature) =>
+      F_ISSET(creature.flags, MPGUAR) && (!invisible || F_ISSET(creature.flags, MDINVI)),
+  )
+  return blocker === undefined
+    ? PASS
+    : { ok: false, reason: `${blocker.name}이(가) 당신의 길을 막습니다` }
+}
+
+/**
+ * 15·16 레벨 — 도착 방의 lolevel·hilevel로 이동자 level을 제한한다(command2.c:509·514).
+ *
+ * lolevel > level이고 class < INVINCIBLE이면 거부한다. 그렇지 않으면 hilevel이 0이 아니고
+ * level > hilevel이며 class < CARETAKER일 때 거부한다. 두 필드는 선택 필드라 `?? 0`(제한 없음)으로 읽는다.
+ * targetRoom undefined는 dangling 게이트가 선행 거부한다. 직접 호출 방어로 통과한다(capacityGate 관례).
+ */
+export function levelGate(input: MoveGateInput): MoveGateResult {
+  const room = input.targetRoom
+  if (room === undefined) return PASS
+  const { level, class: cls } = input.actor
+  const lolevel = room.lolevel ?? 0
+  const hilevel = room.hilevel ?? 0
+  if (lolevel > level && cls < MOVE_GATE_CLASS.INVINCIBLE) {
+    return { ok: false, reason: `레벨 ${lolevel} 이상이어야 그 곳으로 갈 수 있습니다` }
   }
-  if (hasFlag(input.exit.flags, XDAYON) && (t < 6 || t > 20)) {
-    return { ok: false, reason: '그 출구는 밤에는 닫혀 있습니다' }
+  if (hilevel !== 0 && level > hilevel && cls < MOVE_GATE_CLASS.CARETAKER) {
+    return { ok: false, reason: `그곳으로 갈려면 레벨 ${hilevel}이하여야만 합니다` }
   }
   return PASS
+}
+
+/**
+ * 정원 술어 — 방 정원 플래그(RONEPL·RTWOPL·RTHREE)와 점유자 수로 만원 여부를 판정한다. 가시 플레이어 대신
+ * 전 점유자 수로 근사한다(capacityGate known deviation 참조). 이동 정원 게이트와 도망 도착 판정이 공유한다.
+ */
+export function isRoomFull(room: RoomNode): boolean {
+  const n = room.occupants.size
+  return (
+    (hasFlag(room.flags, RONEPL) && n > 0) ||
+    (hasFlag(room.flags, RTWOPL) && n > 1) ||
+    (hasFlag(room.flags, RTHREE) && n > 2)
+  )
 }
 
 /**
@@ -124,12 +228,7 @@ export function timeGate(input: MoveGateInput): MoveGateResult {
 export function capacityGate(input: MoveGateInput): MoveGateResult {
   const room = input.targetRoom
   if (room === undefined) return PASS
-  const n = room.occupants.size
-  const over =
-    (hasFlag(room.flags, RONEPL) && n > 0) ||
-    (hasFlag(room.flags, RTWOPL) && n > 1) ||
-    (hasFlag(room.flags, RTHREE) && n > 2)
-  return over ? { ok: false, reason: '그 방에 있는 사용자가 너무 많습니다' } : PASS
+  return isRoomFull(room) ? { ok: false, reason: '그 방에 있는 사용자가 너무 많습니다' } : PASS
 }
 
 // ── 순서-유지 stub ────────────────────────────────────────────────────────────
@@ -150,23 +249,23 @@ interface MoveGate {
 
 /**
  * 게이트 검사 — spec §3.3 표 순서(1b~20)를 배열 순서로 인코딩한다. 각 stub 항목의 주석은
- * 실 강제를 붙일 대기 에픽이다. 시간(7·8)·성별(10·11)·레벨(15·16)·패거리결혼(18·19·20)은
+ * 실 강제를 붙일 대기 에픽이고, 강제 항목은 "강제"로 표기한다. 시간(7·8)·성별(10·11)·레벨(15·16)·패거리결혼(18·19·20)은
  * §3.3가 묶은 행 단위로 한 항목씩 배치한다.
  */
 const MOVE_GATE_GAUNTLET: readonly MoveGate[] = [
   { name: 'dangling', evaluate: danglingGate }, // 1b 강제
   { name: '침묵', evaluate: passStub }, // 2 PSILNC — E5
-  { name: '전투', evaluate: passStub }, // 3 ply_is_attacking — E6
+  { name: '전투', evaluate: combatGate }, // 3 ply_is_attacking 강제
   { name: 'XLOCKD', evaluate: lockedGate }, // 4 강제
   { name: 'XCLOSD', evaluate: closedGate }, // 5 강제
   { name: '비행', evaluate: passStub }, // 6 XFLYSP — E5/E6
   { name: '시간', evaluate: timeGate }, // 7·8 XNGHTO/XDAYON 강제(G2)
-  { name: '경비', evaluate: passStub }, // 9 XPGUAR+MPGUAR — E4-2
+  { name: '경비', evaluate: guardGate }, // 9 XPGUAR+MPGUAR 강제
   { name: '성별', evaluate: passStub }, // 10·11 XFEMAL/XMALES — E5
   { name: '무소지', evaluate: passStub }, // 12 XNAKED — E5/E6
   { name: '등반', evaluate: passStub }, // 13 XCLIMB/XREPEL — E5/E6
   { name: '은신', evaluate: passStub }, // 14 은신 유지 — E5/E6
-  { name: '레벨', evaluate: passStub }, // 15·16 lolevel/hilevel — E5
+  { name: '레벨', evaluate: levelGate }, // 15·16 lolevel/hilevel 강제
   { name: '정원', evaluate: capacityGate }, // 17 강제(근사)
   { name: '패거리결혼', evaluate: passStub }, // 18·19·20 RFAMIL/RONFML/RONMAR — E5/E7
 ]
