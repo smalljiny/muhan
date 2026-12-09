@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { freeTextPayloadSchema, CHAT_TEXT_MAX, CHAT_TARGET_MAX } from './payloads.js'
 import { characterSummarySchema, promptKindSchema, promptOptionSchema } from './session.js'
+import { optionKeySchema } from './commands.js'
 
 /**
  * 주문 지식 비트마스크의 바이트 폭 — `progress:studied`의 `spells` 길이와 `spellNo` 상한이 함께 파생한다.
@@ -640,6 +641,19 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     level: z.int().min(1),
     stats: wireStatsSchema,
     gold: z.int().min(0),
+  }),
+  // 설정 목록 — character:setOption 성공 시 **본인에게만** 1회 발생시킨다(핸들러 반환). 원본 flag_list()의
+  // 투영이고 지금은 도망수치만 싣는다(D8). wimpy는 해석된 임계값(2 이상 정수), 꺼짐은 null이다.
+  // 상태 이벤트라 correlationId를 싣지 않는다(도망 결과 이벤트 선례).
+  z.strictObject({
+    type: z.literal('character:options'),
+    wimpy: z.int().min(2).nullable(),
+  }),
+  // 해제 결과 — character:clearOption이 본인에게만 1회 발생시킨다. 원본 clear()는 이전 상태를 보지 않아
+  // 이미 꺼진 키를 해제해도 같은 결과다. 상태 이벤트라 correlationId를 싣지 않는다.
+  z.strictObject({
+    type: z.literal('character:optionCleared'),
+    option: optionKeySchema,
   }),
 ])
 

@@ -17,6 +17,16 @@ import {
 const CHAT_EMOTE_MAX = 64
 
 /**
+ * 설정·해제 명령과 설정 이벤트가 공유하는 설정 키 — 지금은 도망수치(`wimpy`) 하나다. 다른 키는 #206이
+ * 이 enum에 더한다(D8). events.ts가 이 스키마를 가져다 써 키 목록의 단일 출처를 지킨다.
+ */
+export const optionKeySchema = z.enum(['wimpy'])
+
+/** setOption value 범위 — 원본 인자가 C `long`(i386 32비트)이라 그 범위만 와이어에서 받는다(D9). */
+const INT32_MIN = -2147483648
+const INT32_MAX = 2147483647
+
+/**
  * 방 대상 지목 규칙 — 이름(`target`, 선택 `ordinal`)과 개체 id(`instanceId`) 중 **정확히 하나**를 싣는다.
  * ordinal은 같은 이름 대상의 서수라 target이 있을 때만 뜻이 있다. combat:attack·item:get이 쓰고, 같은 지목 형태를
  * 가진 명령이 공유하도록 모듈 로컬 술어로 둔다(복제 금지).
@@ -232,6 +242,22 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
       path: ['ordinal'],
       message: 'ordinal은 target이 있을 때만 허용한다',
     }),
+  // 설정·해제 명령 — 원본 `설정 <키>`·`해제 <키>` 두 동사(global.c:294-295)를 키 하나를 받는 모양으로
+  // 옮긴다. setOption의 value 생략은 원본 인자 없음(val[1] = 1)이고, 범위는 원본 C long 32비트다(D9) —
+  // 16비트 잘림과 최소값 보정은 서버 해석(resolveWimpyThreshold)이 맡는다. clearOption은 인자를 받지
+  // 않는다. 결과는 상관 키 없는 상태 이벤트(character:options·character:optionCleared)이고, 거부
+  // (internal)만 error가 이 id를 correlationId로 반향한다.
+  z.strictObject({
+    type: z.literal('character:setOption'),
+    option: optionKeySchema,
+    value: z.int().min(INT32_MIN).max(INT32_MAX).optional(),
+    id: z.string().optional(),
+  }),
+  z.strictObject({
+    type: z.literal('character:clearOption'),
+    option: optionKeySchema,
+    id: z.string().optional(),
+  }),
 ])
 
 export type ClientCommand = z.infer<typeof clientCommandSchema>

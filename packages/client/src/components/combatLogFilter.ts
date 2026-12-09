@@ -54,6 +54,9 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'inventory:added': false,
   // 스탯 스냅샷은 스탯 패널이 그린다(로그 줄 없음).
   'character:stats': false,
+  // 본인 설정 목록·해제 결과 — 비전투 본인 조작 결과라 이벤트 로그에 남는다(world:hid 선례, #198).
+  'character:options': false,
+  'character:optionCleared': false,
 }
 
 /** 이 이벤트가 전투 로그 패널에 그릴 대상인지 판정한다. */
