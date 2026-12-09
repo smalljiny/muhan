@@ -74,6 +74,8 @@ function setup(rooms: readonly RoomNode[]) {
   const resolveCharacterName = (id: string): string | undefined => NAMES[id]
   const roomsById = new Map(rooms.map((room) => [room.roomId, room]))
   const awarded = { ids: new Set<string>() }
+  // 숨은(PHIDDN) 점유자 — 테스트가 직접 채운다. 방 뷰 생산자(4·5단계)가 관찰자 기준으로 뺀다.
+  const hidden = new Set<string>()
   // presence 방송기와 통지기가 같은 방 송신기 인스턴스를 공유한다(wiring과 같은 조립).
   const sendToRoom = createRoomBroadcast({
     sendToCharacter: (to, event) => sendToCharacter(to, event),
@@ -86,6 +88,7 @@ function setup(rooms: readonly RoomNode[]) {
     sendToCharacter,
     resolveRoomById: (roomId: number) => roomsById.get(roomId),
     resolveCharacterName,
+    isOccupantHidden: (id: string) => hidden.has(id),
     sendToRoom,
     presence: createPresenceBroadcaster({
       resolveCharacterName,
@@ -112,7 +115,7 @@ function setup(rooms: readonly RoomNode[]) {
     })
   }
   const order = () => sent.map(({ to, event }) => `${event.type}>${to}`)
-  return { deps, liveRegistry, combatRegistry, sent, logger, awarded, place, order }
+  return { deps, liveRegistry, combatRegistry, sent, logger, awarded, hidden, place, order }
 }
 
 function fightRoom(...occupants: string[]): RoomNode {
@@ -352,6 +355,27 @@ describe('createCombatRoundNotifier', () => {
       expect(h.sent.filter((s) => s.to === 'o1').map((s) => s.event.type)).toEqual(['world:room'])
     })
 
+    it('몬스터 사망 world:room 전송은 점유자 은신 판정을 점유자당 1회만 한다(관찰자 수 무관)', () => {
+      const room = fightRoom('t1', 'o1', 'r1')
+      const h = setup([room])
+      h.place('t1', { hp: 50, mp: 10 })
+      h.place('o1', { hp: 60, mp: 0 })
+      h.place('r1', { hp: 60, mp: 0 })
+      h.combatRegistry.register(makeState('t1', 50, 10))
+      const isOccupantHidden = vi.fn(h.deps.isOccupantHidden)
+
+      createCombatRoundNotifier({ ...h.deps, isOccupantHidden })(
+        makeReport(room, { monsterDied: true }),
+      )
+
+      expect(h.sent.filter((s) => s.event.type === 'world:room').map((s) => s.to)).toEqual([
+        't1',
+        'o1',
+        'r1',
+      ])
+      expect(isOccupantHidden).toHaveBeenCalledTimes(3)
+    })
+
     it('몬스터 사망 world:room은 그 방의 스냅샷이며 방을 떠난 수신자는 받지 않는다', () => {
       const room = fightRoom('t1')
       const h = setup([room])
@@ -370,6 +394,44 @@ describe('createCombatRoundNotifier', () => {
       const views = h.sent.filter((s) => s.event.type === 'world:room')
       expect(views.map((s) => s.to)).toEqual(['t1'])
       expect(views[0]?.event).toMatchObject({ roomId: FIGHT_ROOM, creatures: [] })
+    })
+  })
+
+  describe('4·5단계 — 방 뷰 점유자 은신 필터(#247)', () => {
+    it('몬스터 사망 world:room은 수신자마다 숨은 점유자를 빼고 숨은 본인에게는 본인을 남긴다', () => {
+      const room = fightRoom('t1', 'o1')
+      const h = setup([room])
+      h.place('t1', { hp: 50, mp: 10 })
+      h.place('o1', { hp: 60, mp: 0 })
+      h.combatRegistry.register(makeState('t1', 50, 10))
+      h.hidden.add('o1')
+
+      createCombatRoundNotifier(h.deps)(makeReport(room, { monsterDied: true }))
+
+      const occupantsOf = (to: string): string[] => {
+        const view = h.sent.find((s) => s.to === to && s.event.type === 'world:room')?.event
+        if (view?.type !== 'world:room') throw new Error(`${to}가 world:room을 받지 않았다`)
+        return view.occupants.map((o) => o.characterId)
+      }
+      expect(occupantsOf('t1')).toEqual(['t1'])
+      expect(occupantsOf('o1')).toEqual(['t1', 'o1'])
+    })
+
+    it('부활 방 world:room은 부활자 기준으로 숨은 점유자를 뺀다', () => {
+      const from = fightRoom('o1')
+      const to = reviveRoom('t1', 'r1')
+      const h = setup([from, to])
+      h.place('t1', { hp: 200, mp: 40, room: DEFAULT_REVIVE_ROOM })
+      h.place('r1', { hp: 10, mp: 0, room: DEFAULT_REVIVE_ROOM })
+      h.place('o1', { hp: 10, mp: 0 })
+      h.combatRegistry.register(makeState('t1', 200, 40))
+      h.hidden.add('r1')
+
+      createCombatRoundNotifier(h.deps)(makeReport(from, { playerDeaths: ['t1'] }))
+
+      const view = h.sent.find((s) => s.to === 't1' && s.event.type === 'world:room')?.event
+      if (view?.type !== 'world:room') throw new Error('부활 방 world:room이 없다')
+      expect(view.occupants.map((o) => o.characterId)).toEqual(['t1'])
     })
   })
 
@@ -537,8 +599,13 @@ describe('createCombatRoundNotifier', () => {
         ),
       ).not.toThrow()
 
+      // 수신자별 뷰 빌더 예외는 방 송신기가 그 수신자만 건너뛰며 남긴다(빌드 실패 표지 'per-recipient').
       expect(h.logger.error).toHaveBeenCalledWith(
-        expect.objectContaining({ step: 'room' }),
+        expect.objectContaining({
+          characterId: 'c1',
+          roomId: FIGHT_ROOM,
+          eventType: 'per-recipient',
+        }),
         expect.any(String),
       )
       expect(h.order()).toEqual([

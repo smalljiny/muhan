@@ -12,6 +12,7 @@ import {
   tryMove,
   noopOnRoomEntered,
   noopOnRoomLeft,
+  noopReleaseStealth,
   type TryMoveDeps,
   type MoveActor,
 } from './tryMove.js'
@@ -282,14 +283,17 @@ describe('createWorldRuntime — onRoomLeft를 tryMove leave 경로로 실행', 
       broadcastJoin: () => undefined,
       onRoomEntered: runtime.onRoomEntered,
       onRoomLeft: runtime.onRoomLeft,
+      stealthRng: () => 1,
+      releaseStealth: noopReleaseStealth,
     }
-    // 게이트가 읽는 level·class·flags는 중립 값(level 10·FIGHTER·플래그 없음)이다.
+    // 게이트가 읽는 level·class·flags는 중립 값(level 10·FIGHTER·플래그 없음·dex 10)이다.
     const mover = {
       characterId: 'me',
       currentRoomId: 100,
       level: 10,
       class: 4,
       flags: '0'.repeat(16),
+      dexterity: 10,
     }
     const result = tryMove(deps, mover, '동', 'directional')
     expect(result.ok).toBe(true)

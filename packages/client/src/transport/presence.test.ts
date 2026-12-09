@@ -23,6 +23,8 @@ const FLED_ANNOUNCED: Change = { change: 'moved-out', direction: '북', announce
 const IN_ANNOUNCED: Change = { change: 'moved-in', announce: true }
 const ENTERED_ANNOUNCED: Change = { change: 'entered', announce: true }
 const EXITED: Change = { change: 'exited', announce: false }
+const CONCEALED: Change = { change: 'concealed', announce: false }
+const REVEALED: Change = { change: 'revealed', announce: false }
 
 // 본인 c1 + 대상 c2가 함께 있는 방 — 퇴장 변화의 제거를 확인하는 시작 상태.
 const C1 = { characterId: 'c1', name: '타이' }
@@ -154,4 +156,43 @@ describe('applyPresence immutability', () => {
       expect(next).not.toBe(room)
     },
   )
+})
+
+// 은신 전이(v20, #247) — 점유자 목록만 고치고 문장은 만들지 않는다.
+describe('applyPresence stealth transitions', () => {
+  it.each([CONCEALED, REVEALED])('formats no sentence for $change', (change) => {
+    expect(formatPresenceNotice(presence(change))).toBeNull()
+  })
+
+  it('removes a present subject on concealed', () => {
+    const room = makeRoom({ occupants: [C1, C2], notices: [] })
+    expect(applyPresence(room, presence(CONCEALED)).occupants).toEqual([C1])
+  })
+
+  it('keeps occupants unchanged on concealed when the subject is absent', () => {
+    const room = makeRoom({ occupants: [C1], notices: [] })
+    expect(applyPresence(room, presence(CONCEALED)).occupants).toEqual([C1])
+  })
+
+  it('adds an absent subject on revealed', () => {
+    const room = makeRoom({ occupants: [C1], notices: [] })
+    expect(applyPresence(room, presence(REVEALED)).occupants).toEqual([C1, C2])
+  })
+
+  it('does not duplicate an existing characterId on revealed', () => {
+    const room = makeRoom({ occupants: [C1, C2], notices: [] })
+    expect(applyPresence(room, presence(REVEALED)).occupants).toEqual([C1, C2])
+  })
+
+  it.each([CONCEALED, REVEALED])('leaves notices unchanged on $change', (change) => {
+    const room = makeRoom({ occupants: [C1, C2], notices: ['이전 알림'] })
+    expect(applyPresence(room, presence(change)).notices).toEqual(['이전 알림'])
+  })
+
+  it.each([CONCEALED, REVEALED])('does not mutate the input room on $change', (change) => {
+    const room = makeRoom({ occupants: [C1, C2], notices: ['이전 알림'] })
+    const snapshot = structuredClone(room)
+    applyPresence(room, presence(change))
+    expect(room).toEqual(snapshot)
+  })
 })

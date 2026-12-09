@@ -13,7 +13,7 @@ import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { ResolveCharacterName } from '../../world/roomTargetResolvers.js'
 import { relocateOccupant, type TryMoveDeps } from '../../world/tryMove.js'
 import { checkFleeArrival, selectFleeExit } from '../../world/flee.js'
-import { projectRoomView } from '../../world/roomView.js'
+import { projectRoomView, type IsOccupantHidden } from '../../world/roomView.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import type { CombatRegistry } from '../../combat/combatRegistry.js'
 import type { CombatRng } from '../../combat/dice.js'
@@ -21,6 +21,7 @@ import { paladinFleePenalty } from '../../combat/flee.js'
 import { applyVitals } from '../../combat/applyVitals.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { makeErrorEvent } from '../serverEvent.js'
+import type { ReleaseStealth } from '../stealthRelease.js'
 
 /**
  * flee 핸들러 의존성 seam(전역 금지 — 인자 주입). 조립은 `ws/fleeWiring.ts` `createFleeDeps`가 맡고,
@@ -28,12 +29,15 @@ import { makeErrorEvent } from '../serverEvent.js'
  *
  * - `liveRegistry`: 라이브 캐릭터 단일 출처. 반영은 새 문서를 `register`한다(P13).
  * - `combatRegistry`: 라이브 전투상태(hp·mp). 등록돼 있으면 되쓰기 문서에 `applyVitals`로 얹는다(P12).
- * - `tryMoveDeps`: 방 해석·게임시각·leave/join 방송·leave/enter 훅. 게이트 검사(`evaluateMoveGates`)는
- *   타지 않고 재배치(`relocateOccupant`)만 공유한다.
+ * - `tryMoveDeps`: 방 해석·게임시각·leave/join 방송·leave/enter 훅. 게이트 검사(`evaluateDepartureGates`·
+ *   `evaluateDestinationGates`)와 이동 은신 유지 단계는 타지 않고 재배치(`relocateOccupant`)만 공유한다.
  * - `rng`: 출구별 굴림 `rng(1,100)`. 공격과 같은 `CombatRng` 인스턴스다.
  * - `now`: flags 합성 기준 단조 틱.
- * - `markCharacterDirty`: write-behind 영속화. 성공·손실 경로에서 정확히 1회 부른다.
+ * - `markCharacterDirty`: write-behind 영속화. 핸들러는 성공·손실 경로에서 정확히 1회 부른다(숨어 있었으면
+ *   해제 헬퍼가 그와 별도로 해제 문서를 1회 마킹한다).
  * - `resolveCharacterName`: 도착 방 `world:room` 점유자 이름 리졸버(진입 경로와 같은 인스턴스).
+ * - `isOccupantHidden`: 도착 방 `world:room` 점유자 은신(PHIDDN) 판정(진입 경로와 같은 인스턴스, #247).
+ * - `releaseStealth`: 은신 해제 헬퍼(#247) — 출구가 정해진 뒤 도망자의 은신을 푼다(공격과 같은 참조, #3).
  */
 export interface FleeHandlerDeps {
   readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
@@ -43,6 +47,8 @@ export interface FleeHandlerDeps {
   readonly now: () => number
   readonly markCharacterDirty: MarkCharacterDirty
   readonly resolveCharacterName: ResolveCharacterName
+  readonly isOccupantHidden: IsOccupantHidden
+  readonly releaseStealth: ReleaseStealth
 }
 
 type FleeEvent = Extract<ServerEvent, { type: 'combat:flee' }>
@@ -135,7 +141,13 @@ function respondFled(deps: FleeHandlerDeps, flight: Flight, route: FleeRoute): F
 
   const events: ServerEvent[] = [fleeEvent({ kind: 'fled', direction: exit.name }, flight.expLost)]
   if (flight.expLost > 0) events.push(characterStatsEvent(updated))
-  events.push({ type: 'world:room', ...projectRoomView(targetRoom, deps.resolveCharacterName) })
+  events.push({
+    type: 'world:room',
+    ...projectRoomView(targetRoom, deps.resolveCharacterName, {
+      observerId: flight.characterId,
+      isOccupantHidden: deps.isOccupantHidden,
+    }),
+  })
   return events
 }
 
@@ -146,8 +158,9 @@ function respondFled(deps: FleeHandlerDeps, flight: Flight, route: FleeRoute): F
  *   1. 대기 검사(`t < MAX(LT_ATTCK, LT_SPELL ltime)`) — 이식하지 않는다(D2, 죽은 분기).
  *   2~5. 출구 루프(후보 필터 → 첫 후보에서 `ply_is_attacking` → 출구별 굴림) — `selectFleeExit`.
  *        비전투는 `error{rule_rejected}`(D10), 후보 없음·전 굴림 실패는 outcome `failed`다.
- *   6. PHIDDN 해제·출발 방 "도망을 갑니다" 방송 — 해제는 하지 않고(D15), 방송은 재배치의 leave 방송
- *      (`world:presence` moved-out `fled:true`)이 대신한다. 되돌아오면 방송하지 않는다(D7).
+ *   6. PHIDDN 해제·출발 방 "도망을 갑니다" 방송 — 출구가 정해진 직후 `releaseStealth`로 해제한다(command7.c:95,
+ *      #247 — fled·bounced 모두, 손실과 무관). 방송은 재배치의 leave 방송(`world:presence` moved-out
+ *      `fled:true`)이 대신한다. 되돌아오면 방송하지 않는다(D7).
  *   7. 팔라딘 level>20 경험치 손실 — `paladinFleePenalty`. `lower_prof`는 생략한다(D5).
  *   8. 대상 방 레벨(command7.c:117)·정원(:125) — `checkFleeArrival`. dangling도 되돌아옴이다(D16).
  *      손실은 되돌아와도 유지되고, 잃었을 때만 반영·마킹·stats를 낸다.
@@ -155,7 +168,7 @@ function respondFled(deps: FleeHandlerDeps, flight: Flight, route: FleeRoute): F
  *      도착 후 함정 발동(`check_traps`, :131)은 이동 경로와 마찬가지로 이식하지 않았다.
  *   후보 필터 범위(등반·무소지·성별·비행 미적용)는 `world/flee.ts`의 D6 known-divergence를 따른다.
  *
- * 공용 이동 게이트(`evaluateMoveGates`)는 타지 않는다 — 전투 게이트에 막히면 도망이 성립하지 않는다.
+ * 공용 이동 게이트(`evaluateDepartureGates`·`evaluateDestinationGates`)는 타지 않는다 — 전투 게이트에 막히면 도망이 성립하지 않는다.
  * 출발 방 몬스터의 `enemies`는 지우지 않는다(오라클 그대로, 같은 방으로 돌아오면 다시 전투 중이다).
  *
  * ## 응답 순서 (스펙 G3)
@@ -165,7 +178,8 @@ function respondFled(deps: FleeHandlerDeps, flight: Flight, route: FleeRoute): F
  *
  * ## 영속화
  * fled는 손실이 없어도 방 위치가 바뀌므로 새 문서를 1회 마킹한다(P13 — 라이브 참조 in-place 갱신 대신 새 문서).
- * failed는 마킹하지 않는다. bounced는 경험치를 잃었을 때만 마킹한다.
+ * failed는 마킹하지 않는다. bounced는 경험치를 잃었을 때만 핸들러가 마킹한다. 이와 별도로 fled·bounced에서
+ * 도망자에게 `hidden`이 남아 있었으면 해제 헬퍼가 해제 문서를 1회 마킹한다(failed는 출구 전이라 풀지 않는다).
  */
 export function createFleeHandler(deps: FleeHandlerDeps): CommandHandler {
   return (
@@ -203,11 +217,14 @@ export function createFleeHandler(deps: FleeHandlerDeps): CommandHandler {
     }
     if (selection.kind === 'failed') return [fleeEvent({ kind: 'failed' }, 0)]
 
-    // (4) 출구가 정해졌다 — 손실을 먼저 매기고(오라클 순서) 도착을 판정해 (5) 되돌아옴·(6) 통과로 나눈다.
+    // (4) 출구가 정해졌다 — 은신을 풀고(command7.c:95, #247), 손실을 매기고(오라클 순서) 도착을 판정해
+    //     (5) 되돌아옴·(6) 통과로 나눈다. 해제는 재배치 leave 방송보다 앞이다. undefined(미연결 등)면 조회한
+    //     엔트리로 폴백한다. 이후 반영(`persistChange`)은 레지스트리를 재조회하므로 해제된 문서 위에 쓴다.
     const { exit } = selection
-    const expLost = paladinFleePenalty(character.class, character.level, character.experience)
+    const current = (deps.releaseStealth(actor.characterId) ?? live).character
+    const expLost = paladinFleePenalty(current.class, current.level, current.experience)
     const target = deps.tryMoveDeps.resolveRoom(exit.targetRoomId)
-    const arrival = checkFleeArrival(target, character.level)
+    const arrival = checkFleeArrival(target, current.level)
 
     const flight: Flight = { characterId: actor.characterId, commandId: command.id, expLost }
     if (!arrival.ok) return respondBounced(deps, flight, arrival.reason)
@@ -215,7 +232,7 @@ export function createFleeHandler(deps: FleeHandlerDeps): CommandHandler {
       sourceRoom,
       targetRoom: arrival.room,
       exit,
-      currentRoomId: character.currentRoom,
+      currentRoomId: current.currentRoom,
     })
   }
 }

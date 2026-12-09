@@ -168,8 +168,18 @@ describe('createPresenceBroadcaster', () => {
   })
 
   describe('announce 억제 (G3)', () => {
-    it('재현 1: PHIDDN 이동자의 moved-in은 announce false로 B에게 간다', () => {
+    it.each([
+      ['moved-in', MOVED_IN],
+      ['entered', ENTERED],
+    ] as const)('PHIDDN 이동자의 %s는 보내지 않는다(subject 누출 차단, PD1)', (_change, ctx) => {
       const h = makeHarness({ resolveActorFlags: vi.fn(() => F_SET('', PHIDDN)) })
+      h.broadcaster.broadcastJoin(roomWith(2, ACTOR_ID, OBS_B, OBS_C), actor(2), ctx)
+      expect(h.deps.sendToCharacter).not.toHaveBeenCalled()
+      expect(h.deps.logger.error).not.toHaveBeenCalled()
+    })
+
+    it('PDMINV만 켜진 이동자의 moved-in은 announce false로 B에게 간다', () => {
+      const h = makeHarness({ resolveActorFlags: vi.fn(() => F_SET('', PDMINV)) })
       h.broadcaster.broadcastJoin(roomWith(2, ACTOR_ID, OBS_B), actor(2), MOVED_IN)
       expect(h.sent.map((s) => s.to)).toEqual([OBS_B])
       expect(h.sent[0]?.event).toMatchObject({ change: { change: 'moved-in', announce: false } })
@@ -184,10 +194,18 @@ describe('createPresenceBroadcaster', () => {
       })
     })
 
-    it('PHIDDN 이동자의 moved-out은 announce true다(퇴장 은신 비대칭)', () => {
+    it('PHIDDN 이동자의 moved-out은 announce true로 1회 보낸다(퇴장 은신 비대칭)', () => {
       const h = makeHarness({ resolveActorFlags: vi.fn(() => F_SET('', PHIDDN)) })
       h.broadcaster.broadcastLeave(roomWith(1, ACTOR_ID, OBS_B), actor(), MOVED_OUT)
-      expect(h.sent[0]?.event).toMatchObject({ change: { announce: true } })
+      expect(h.sent.map((s) => s.to)).toEqual([OBS_B])
+      expect(h.sent[0]?.event).toMatchObject({ change: { change: 'moved-out', announce: true } })
+    })
+
+    it('PHIDDN 주체의 exited는 보내지 않는다(원본 uninit_ply 무통지, 관찰자 목록에 이미 없음)', () => {
+      const h = makeHarness({ resolveActorFlags: vi.fn(() => F_SET('', PHIDDN)) })
+      h.broadcaster.broadcastLeave(roomWith(1, ACTOR_ID, OBS_B), actor(), EXITED)
+      expect(h.deps.sendToCharacter).not.toHaveBeenCalled()
+      expect(h.deps.logger.error).not.toHaveBeenCalled()
     })
 
     it('플래그는 이동자 characterId로 조회한다', () => {
@@ -289,8 +307,103 @@ describe('createPresenceBroadcaster', () => {
   })
 })
 
+describe('broadcastVisibility — 은신 전이 델타 (PD1)', () => {
+  afterEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it.each(['concealed', 'revealed'] as const)(
+    '%s: announce false로 주체 외 점유자 전원에게 1회씩 보내고 스키마를 통과한다',
+    (change) => {
+      // 전이 시점의 주체 플래그와 무관하다 — concealed는 이미 PHIDDN인 상태에서 호출된다.
+      const h = makeHarness({ resolveActorFlags: vi.fn(() => F_SET('', PHIDDN)) })
+      h.broadcaster.broadcastVisibility(roomWith(4, ACTOR_ID, OBS_B, OBS_C), actor(4), change)
+      expect(h.sent.map((s) => s.to).sort()).toEqual([OBS_B, OBS_C])
+      const event = h.sent[0]?.event
+      expect(event).toEqual({
+        type: 'world:presence',
+        roomId: 4,
+        subject: { kind: 'player', characterId: ACTOR_ID, name: '가나' },
+        change: { change, announce: false },
+      })
+      expect(() => serverEventSchema.parse(event)).not.toThrow()
+    },
+  )
+
+  it('점유자가 주체뿐이면 보내지 않는다', () => {
+    const h = makeHarness()
+    h.broadcaster.broadcastVisibility(roomWith(4, ACTOR_ID), actor(4), 'revealed')
+    expect(h.deps.sendToCharacter).not.toHaveBeenCalled()
+  })
+
+  it.each([[undefined], ['']])('주체 이름이 %j이면 보내지 않는다', (name) => {
+    const h = makeHarness({ resolveCharacterName: vi.fn(() => name) })
+    h.broadcaster.broadcastVisibility(roomWith(4, ACTOR_ID, OBS_B), actor(4), 'concealed')
+    expect(h.deps.sendToCharacter).not.toHaveBeenCalled()
+    expect(h.deps.logger.error).not.toHaveBeenCalled()
+  })
+
+  it('이름 조회가 던지면 보내지 않고 던지지 않으며 로깅한다', () => {
+    const boom = new Error('boom')
+    const h = makeHarness({
+      resolveCharacterName: vi.fn(() => {
+        throw boom
+      }),
+    })
+    expect(() =>
+      h.broadcaster.broadcastVisibility(roomWith(4, ACTOR_ID, OBS_B), actor(4), 'revealed'),
+    ).not.toThrow()
+    expect(h.deps.sendToCharacter).not.toHaveBeenCalled()
+    expect(h.deps.logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ err: boom, change: 'revealed' }),
+      expect.any(String),
+    )
+  })
+
+  it('플래그 조회가 던지면 보내지 않고 던지지 않으며 로깅한다', () => {
+    const boom = new Error('boom')
+    const h = makeHarness({
+      resolveActorFlags: vi.fn(() => {
+        throw boom
+      }),
+    })
+    expect(() =>
+      h.broadcaster.broadcastVisibility(roomWith(4, ACTOR_ID, OBS_B), actor(4), 'concealed'),
+    ).not.toThrow()
+    expect(h.deps.sendToCharacter).not.toHaveBeenCalled()
+    expect(h.deps.logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ err: boom, actorId: ACTOR_ID, change: 'concealed' }),
+      expect.any(String),
+    )
+  })
+
+  it('한 수신자 전송이 던져도 나머지에게 보내고 밖으로 던지지 않는다', () => {
+    const delivered: string[] = []
+    const h = makeHarness({
+      sendToCharacter: vi.fn((to: string) => {
+        if (to === OBS_B) throw new Error('boom')
+        delivered.push(to)
+      }),
+    })
+    expect(() =>
+      h.broadcaster.broadcastVisibility(roomWith(4, ACTOR_ID, OBS_B, OBS_C), actor(4), 'concealed'),
+    ).not.toThrow()
+    expect(delivered).toEqual([OBS_C])
+  })
+})
+
 describe('buildPresenceEvent', () => {
   const subject = { characterId: ACTOR_ID, name: '가나' }
+
+  it.each(['concealed', 'revealed'] as const)(
+    '%s는 announce 인자와 무관하게 리터럴 false만 싣는다',
+    (change) => {
+      expect(buildPresenceEvent(3, subject, { change }, true).change).toEqual({
+        change,
+        announce: false,
+      })
+    },
+  )
 
   it('moved-out에만 direction(ctx.exit.name)을 싣는다', () => {
     expect(buildPresenceEvent(3, subject, MOVED_OUT, false)).toEqual({

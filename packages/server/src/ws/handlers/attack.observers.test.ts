@@ -11,6 +11,7 @@ import {
   makeToughCreature,
   receivedBy,
   run,
+  sentEventType,
   setup,
   staticNames,
   type SetupOptions,
@@ -228,7 +229,7 @@ describe('createAttackHandler — 관찰자 전송', () => {
       others: [observer()],
       resolveCharacterName: staticNames,
       sendToRoom: (real) => (room, event, exclude) => {
-        if (event.type === 'combat:observed') throw new Error('2a 전송 실패')
+        if (sentEventType(event) === 'combat:observed') throw new Error('2a 전송 실패')
         real(room, event, exclude)
       },
     })
@@ -246,7 +247,7 @@ describe('createAttackHandler — 관찰자 전송', () => {
       others: [observer()],
       resolveCharacterName: staticNames,
       sendToRoom: (real) => (room, event, exclude) => {
-        if (event.type === 'world:room') throw new Error('2b 전송 실패')
+        if (sentEventType(event) === 'world:room') throw new Error('2b 전송 실패')
         real(room, event, exclude)
       },
     })
@@ -268,7 +269,7 @@ describe('createAttackHandler — 관찰자 전송', () => {
       resolveCharacterName: staticNames,
       sendToRoom: (real) => (room, event, exclude) => {
         real(room, event, exclude)
-        if (event.type === 'world:room') armed = true
+        if (sentEventType(event) === 'world:room') armed = true
       },
     })
     ledgers.for('1:c0').set('char-2', 1)

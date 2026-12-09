@@ -42,7 +42,8 @@ describe('emitEntryView', () => {
 
     emitEntryView(liveWorld, placed, (e) => void events.push(e))
 
-    expect(liveWorld.roomSummary).toHaveBeenCalledWith(7)
+    // 관찰자는 진입하는 본인이다 — 숨은 점유자 필터가 본인 기준으로 걸린다(#247).
+    expect(liveWorld.roomSummary).toHaveBeenCalledWith(7, 'char-1')
     expect(events).toEqual([
       { type: 'world:room', ...view },
       {

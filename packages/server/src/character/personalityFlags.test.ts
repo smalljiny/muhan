@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { characterSchema, type Character } from 'shared'
 import {
+  isHiddenActive,
   projectPersonalityFlags,
   setHidden,
   setDmInvisible,
@@ -106,6 +107,26 @@ describe('projectPersonalityFlags — 성격 플래그 5종 비트 변환', () =
     const hex = projectPersonalityFlags(c, NOW)
     expect(hex).toHaveLength(16)
     expect(setBits(hex)).toEqual([1, 10, 14, 28, 55])
+  })
+})
+
+describe('isHiddenActive — 은신 활성 판정(until >= now)', () => {
+  it('hidden이 null이면 비활성이다', () => {
+    expect(isHiddenActive(makeCharacter({ hidden: null }), NOW)).toBe(false)
+  })
+
+  it('hidden 키가 없으면 비활성이다', () => {
+    const c = makeCharacter()
+    expect('hidden' in c).toBe(false)
+    expect(isHiddenActive(c, NOW)).toBe(false)
+  })
+
+  it('until === now면 활성이다', () => {
+    expect(isHiddenActive(makeCharacter({ hidden: { until: NOW } }), NOW)).toBe(true)
+  })
+
+  it('until === now - 1이면 만료(비활성)다', () => {
+    expect(isHiddenActive(makeCharacter({ hidden: { until: NOW - 1 } }), NOW)).toBe(false)
   })
 })
 

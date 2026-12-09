@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { createChatHandler } from './chat.js'
 import type { ChannelDeliveryContext, ChannelPort } from '../channelPort.js'
 import type { ActorContext } from '../actorContext.js'
+import type { ReleaseStealth } from '../stealthRelease.js'
 
 const actor: ActorContext = { accountId: 'acc-1', characterId: 'char-1' }
 
@@ -130,6 +131,85 @@ describe('createChatHandler', () => {
       handler({ type: 'chat:message', channel: 'say', text: '안녕' }, actor)
 
       expect(resolve).toHaveBeenCalledWith('char-1')
+    })
+  })
+
+  /**
+   * 은신 해제 지점(#247, 스펙 §3.3) — say·yell(command2.c:672·command6.c:50)과 소셜(action.c:58)은 전달 전에
+   * PHIDDN을 푼다. 잡담(broadcast, 원본 broadsend)은 원본이 풀지 않는다. 포트 chat에는 침묵 검사가 없어 진입 직후
+   * 해제한다.
+   */
+  describe('은신 해제', () => {
+    function spyRelease() {
+      return vi.fn<ReleaseStealth>(() => undefined)
+    }
+
+    it.each(['say', 'yell'] as const)(
+      'chat:message(%s)는 전달 전에 releaseStealth(발화자)를 1회 부른다',
+      (channel) => {
+        const { port, deliver } = spyPort()
+        const release = spyRelease()
+        const handler = createChatHandler(port, resolveName, release)
+
+        handler({ type: 'chat:message', channel, text: '안녕' }, actor)
+
+        expect(release).toHaveBeenCalledTimes(1)
+        expect(release).toHaveBeenCalledWith('char-1')
+        expect(deliver).toHaveBeenCalledTimes(1)
+        expect(release.mock.invocationCallOrder[0]).toBeLessThan(
+          deliver.mock.invocationCallOrder[0] ?? 0,
+        )
+      },
+    )
+
+    it('chat:emote는 전달 전에 releaseStealth(발화자)를 1회 부른다', () => {
+      const { port, deliver } = spyPort()
+      const release = spyRelease()
+      const handler = createChatHandler(port, resolveName, release)
+
+      handler({ type: 'chat:emote', emote: '인사', target: 'char-2' }, actor)
+
+      expect(release).toHaveBeenCalledTimes(1)
+      expect(release).toHaveBeenCalledWith('char-1')
+      expect(release.mock.invocationCallOrder[0]).toBeLessThan(
+        deliver.mock.invocationCallOrder[0] ?? 0,
+      )
+    })
+
+    it('잡담(broadcast, 원본 broadsend) 채널은 은신을 풀지 않는다(원본 불변)', () => {
+      const { port, deliver } = spyPort()
+      const release = spyRelease()
+      const handler = createChatHandler(port, resolveName, release)
+
+      handler({ type: 'chat:message', channel: 'broadcast', text: '방송' }, actor)
+
+      expect(release).not.toHaveBeenCalled()
+      expect(deliver).toHaveBeenCalledTimes(1)
+    })
+
+    it('해제가 이름 해석 앞이라 화자 이름이 미해석이어도 해제는 실행된다', () => {
+      const { port, deliver } = spyPort()
+      const release = spyRelease()
+      const resolve = vi.fn<(characterId: string) => string | undefined>(() => undefined)
+      const handler = createChatHandler(port, resolve, release)
+
+      handler({ type: 'chat:message', channel: 'say', text: '안녕' }, actor)
+
+      expect(release).toHaveBeenCalledTimes(1)
+      expect(deliver).not.toHaveBeenCalled()
+      expect(release.mock.invocationCallOrder[0]).toBeLessThan(
+        resolve.mock.invocationCallOrder[0] ?? 0,
+      )
+    })
+
+    it('chat이 아닌 명령은 은신을 풀지 않는다', () => {
+      const { port } = spyPort()
+      const release = spyRelease()
+      const handler = createChatHandler(port, resolveName, release)
+
+      handler({ type: 'debug:echo', text: '핑' }, actor)
+
+      expect(release).not.toHaveBeenCalled()
     })
   })
 })

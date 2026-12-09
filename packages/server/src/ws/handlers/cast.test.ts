@@ -9,14 +9,16 @@ import {
 } from 'shared'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { flagsHex } from '../../world/roomFixtures.testutil.js'
-import { MUNKIL } from '../../world/hexFlags.js'
-import { FIGHTER, MAGE } from '../../combat/constants.js'
+import { F_ISSET, MUNKIL, PHIDDN } from '../../world/hexFlags.js'
+import { setFlag } from '../../world/door.js'
+import { RNOMAG } from '../../world/roomFlags.js'
+import { CLERIC, FIGHTER, MAGE } from '../../combat/constants.js'
 import { maxRollRng } from '../../combat/dice.testutil.js'
 import { PLAYER_TARGET_REJECT } from '../../combat/pvp.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { realmGrowthAmount } from '../../magic/realmGrowth.js'
 import { spellCooldownSeconds } from '../../magic/castCooldown.js'
-import { grantBlind } from '../../combat/statusEffects.js'
+import { grantBlind, grantSilence } from '../../combat/statusEffects.js'
 import { ospOrThrow } from '../../magic/offensiveSpell.testutil.js'
 import {
   NOW,
@@ -25,6 +27,7 @@ import {
   makeToughCreature,
   receivedBy,
   run,
+  sentEventType,
   statsCalls,
   type SetupOptions,
 } from './attack.testutil.js'
@@ -703,7 +706,7 @@ describe('createCastHandler — 관찰자 전송', () => {
       others: [observer()],
       creatures: [makeFragileCreature()],
       sendToRoom: (real) => (room, event, exclude) => {
-        if (event.type === 'magic:observed') throw new Error('boom')
+        if (sentEventType(event) === 'magic:observed') throw new Error('boom')
         real(room, event, exclude)
       },
     })
@@ -719,7 +722,7 @@ describe('createCastHandler — 관찰자 전송', () => {
     const throwingObserved =
       (real: SendToRoom): SendToRoom =>
       (room, event, exclude) => {
-        if (event.type === 'magic:observed') throw new Error('boom')
+        if (sentEventType(event) === 'magic:observed') throw new Error('boom')
         real(room, event, exclude)
       }
     const creature = makeToughCreature()
@@ -748,5 +751,191 @@ describe('createCastHandler — 관찰자 전송', () => {
     const selfFields = selfCalls.map(([fields]) => fields)
     expect(selfFields.length).toBeGreaterThan(0)
     for (const fields of selfFields) expect(fields).not.toHaveProperty('targetInstanceId')
+  })
+})
+
+// ── 은신 해제(#247) ──────────────────────────────────────────────────────────
+
+/**
+ * 시전 은신 해제 지점(스펙 §3.3) — 오라클 cast()는 ⑤ 대기 통과 직후 `F_CLR(PHIDDN)`(magic1.c:86)을 하고 그
+ * 뒤에 주문 종류·class·마나·습득·대상을 본다. 즉 ①~⑤ 거부는 풀지 않고, ⑥ 이후 거부·성공은 푼다. 지원 주문
+ * 경로도 같은 지점(⑥ 통과)이라 같은 규칙이다.
+ */
+describe('createCastHandler — 은신 해제', () => {
+  const HIDDEN = { hidden: { until: NOW + 100 } } as const
+  const hiddenCaster = (overrides: Partial<Character> = {}): Character =>
+    caster({ ...HIDDEN, ...overrides })
+
+  /** 은신이 그대로 남았는지 — 해제 0회와 라이브 문서 hidden 유지를 함께 본다. */
+  function expectStillHidden(h: ReturnType<typeof castSetup>): void {
+    expect(h.releaseStealth).not.toHaveBeenCalled()
+    expect(h.liveRegistry.get(actor.characterId)?.character.hidden).toEqual({ until: NOW + 100 })
+  }
+
+  /** 해제가 정확히 1회였고 라이브 문서가 풀린 상태인지. */
+  function expectReleased(h: ReturnType<typeof castSetup>): void {
+    expect(h.releaseStealth).toHaveBeenCalledTimes(1)
+    expect(h.releaseStealth).toHaveBeenCalledWith(actor.characterId)
+    expect(h.liveRegistry.get(actor.characterId)?.character.hidden).toBeNull()
+  }
+
+  it.each([
+    ['① 실명', () => grantBlind(hiddenCaster(), NOW + 10), SPELL_NAME],
+    ['② 침묵', () => grantSilence(hiddenCaster(), NOW + 10), SPELL_NAME],
+    ['③ 주문명 없음', () => hiddenCaster(), '없는주문'],
+  ])('%s 거부는 은신을 풀지 않는다', (_label, character, spell) => {
+    const h = castSetup({ character: character(), creatures: [makeToughCreature()] })
+
+    const events = run(h.handler, castCommand(spell))
+
+    expect(events).toEqual([expect.objectContaining({ code: 'rule_rejected' })])
+    expectStillHidden(h)
+  })
+
+  it('④ RNOMAG 거부는 은신을 풀지 않는다', () => {
+    const h = castSetup({ character: hiddenCaster(), creatures: [makeToughCreature()] })
+    setFlag(h.room.flags, RNOMAG)
+
+    const events = run(h.handler, castCommand(SPELL_NAME))
+
+    expect(events).toEqual([
+      expect.objectContaining({
+        code: 'rule_rejected',
+        message: '주술을 출수 하는데 실패 하셨습니다.',
+      }),
+    ])
+    expectStillHidden(h)
+  })
+
+  it('⑤ 대기 거부는 은신을 풀지 않는다', () => {
+    const h = castSetup({
+      character: hiddenCaster(),
+      carry: { hpCurrent: 42, mpCurrent: 50, nextAttackAt: 0, nextCastAt: NOW + 2 },
+    })
+
+    const events = run(h.handler, castCommand(SPELL_NAME))
+
+    expect(events).toEqual([expect.objectContaining({ message: '2초동안 기다리세요.' })])
+    expectStillHidden(h)
+  })
+
+  it('⑥ 미지원 주문 거부는 ⑤ 통과 뒤라 은신을 푼다', () => {
+    const h = castSetup({ character: hiddenCaster() })
+
+    const events = run(h.handler, castCommand(nameOf(SPELL_NO.SBLESS)))
+
+    expect(events).toEqual([expect.objectContaining({ message: '아직 쓸 수 없는 주문입니다.' })])
+    expectReleased(h)
+  })
+
+  it.each([
+    ['⑦ class 0', { class: 0 }, '당신은 공격주문을 쓸 수 없는 직업을 갖고 있습니다.'],
+    ['⑧ 마나 부족', { mpCurrent: 0 }, '당신의 도력이 부족합니다.'],
+  ])('%s 거부도 은신을 푼다', (_label, overrides, message) => {
+    const h = castSetup({ character: hiddenCaster(overrides), creatures: [makeToughCreature()] })
+
+    const events = run(h.handler, castCommand(SPELL_NAME))
+
+    expect(events).toEqual([expect.objectContaining({ code: 'rule_rejected', message })])
+    expectReleased(h)
+  })
+
+  it('대상 거부(없는 대상)도 은신을 푼다', () => {
+    const h = castSetup({ character: hiddenCaster(), creatures: [makeToughCreature()] })
+
+    const events = run(h.handler, castCommand(SPELL_NAME, { target: '없는것' }))
+
+    expect(events).toEqual([expect.objectContaining({ code: 'rule_rejected' })])
+    expectReleased(h)
+  })
+
+  it('몬스터 대상 성공은 관찰자 통지 전에 1회 풀고 되쓰기 문서·전투상태 flags에 은신이 남지 않는다', () => {
+    const h = castSetup({
+      character: hiddenCaster(),
+      others: [observer()],
+      creatures: [makeToughCreature()],
+    })
+
+    const events = run(h.handler, castCommand(SPELL_NAME, { target: '고블린' }))
+
+    expect(events[0]).toMatchObject({ type: 'magic:cast' })
+    expectReleased(h)
+    expect(h.markCharacterDirty).toHaveBeenLastCalledWith(
+      actor.characterId,
+      expect.objectContaining({ hidden: null }),
+    )
+    const state = h.combatRegistry.get(actor.characterId)
+    expect(state !== undefined && F_ISSET(state.flags, PHIDDN)).toBe(false)
+    const releaseOrder = h.releaseStealth.mock.invocationCallOrder[0] ?? Infinity
+    const observedOrders = h.sendToCharacter.mock.calls
+      .map(([, event], index) => ({
+        event,
+        order: h.sendToCharacter.mock.invocationCallOrder[index],
+      }))
+      .filter(({ event }) => event.type === 'magic:observed')
+      .map(({ order }) => order ?? 0)
+    expect(observedOrders.length).toBeGreaterThan(0)
+    for (const order of observedOrders) expect(releaseOrder).toBeLessThan(order)
+  })
+
+  it('자기대상 성공도 1회 풀고 되쓰기 문서는 hidden === null이다', () => {
+    const h = castSetup({ character: hiddenCaster() })
+
+    run(h.handler, castCommand(SPELL_NAME))
+
+    expectReleased(h)
+  })
+
+  describe('지원 주문 경로', () => {
+    const supportCaster = (overrides: Partial<Character> = {}): Character =>
+      hiddenCaster({
+        class: CLERIC,
+        spells: setKnown(emptySpellStore(), SPELL_NO.SVIGOR),
+        ...overrides,
+      })
+
+    it('① 실명 거부는 은신을 풀지 않는다', () => {
+      const h = castSetup({ character: grantBlind(supportCaster(), NOW + 10) })
+
+      run(h.handler, castCommand(nameOf(SPELL_NO.SVIGOR)))
+
+      expectStillHidden(h)
+    })
+
+    it('⑧ 클래스 거부(MAGE의 회복)도 은신을 푼다', () => {
+      const h = castSetup({ character: supportCaster({ class: MAGE }) })
+
+      const events = run(h.handler, castCommand(nameOf(SPELL_NO.SVIGOR)))
+
+      expect(events).toEqual([expect.objectContaining({ code: 'rule_rejected' })])
+      expectReleased(h)
+    })
+
+    it('대상 거부(없는 대상)도 ⑤ 통과 뒤라 은신을 푼다', () => {
+      const h = castSetup({ character: supportCaster() })
+
+      const events = run(h.handler, castCommand(nameOf(SPELL_NO.SVIGOR), { target: '없는사람' }))
+
+      expect(events).toEqual([expect.objectContaining({ code: 'rule_rejected' })])
+      expectReleased(h)
+      expect(h.broadcastVisibility).toHaveBeenCalledWith(
+        h.room,
+        { characterId: actor.characterId },
+        'revealed',
+      )
+    })
+
+    it('자기 시전 성공은 1회 풀고 마지막 마킹 문서도 hidden === null이다', () => {
+      const h = castSetup({ character: supportCaster() })
+
+      const events = run(h.handler, castCommand(nameOf(SPELL_NO.SVIGOR)))
+
+      expect(events[0]).toMatchObject({ type: 'magic:cast' })
+      expectReleased(h)
+      expect(h.markCharacterDirty).toHaveBeenLastCalledWith(
+        actor.characterId,
+        expect.objectContaining({ hidden: null }),
+      )
+    })
   })
 })

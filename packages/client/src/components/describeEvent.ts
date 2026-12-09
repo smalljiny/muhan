@@ -79,6 +79,15 @@
 // - fled `당신은 줄행랑을 칩니다.` / failed `당신은 겁에 질려 다리가 떨어지지 않습니다!` / bounced는 reason 그대로.
 // - expLost > 0이면 뒤에 공백 하나를 두고 `당신은 도망을 간 댓가로 <expLost> 만큼의 경험치를 잃었습니다.`를 잇는다
 //   (이벤트 하나에 로그 한 행 — item:gotGold 선례).
+// world:hid(본인 숨어 결과)는 오라클(command5.c hide()) 문구를 한 줄로 쓴다. 원문은 시도 문장 뒤 성공 문장을
+// 줄바꿈으로 잇지만 로그 한 행이라 공백 하나로 잇는다(item:gotGold 선례).
+// - 성공 `당신은 애써 숨어보려고 합니다. 당신은 성공적으로 숨었습니다.` / 실패 `당신은 애써 숨어보려고 합니다.`
+// world:hideObserved(같은 방 다른 플레이어의 숨어 관찰)는 원문대로 성공해도 방에 알린다(D3). actor.name만으로
+// 문장을 만든다 — 실패 시 뒤이어 오는 world:presence{revealed}보다 먼저 도착하므로 점유자 목록에 기대지 않는다.
+// - 성공 `<actor>이(가) 그림자 사이로 숨었습니다.` / 실패 `<actor>이(가) 애써 숨어보려고 합니다.`
+// 원문 `%M%j`의 조사는 combat:aggro 선례대로 `이(가)`로 병기한다(받침 판정 유틸이 없다).
+// world:stealthFailed(이동 중 은신 유지 실패)는 오라클(command2.c move()) 문구
+// `당신은 은신술을 사용하는데 실패하였습니다.`를 쓴다.
 // character:stats(스탯 스냅샷)는 로그 줄을 쓰지 않는다 — null을 돌려준다. 값은 스탯 패널이 보여 준다
 // (inventory:snapshot{entry} 선례).
 import {
@@ -102,6 +111,8 @@ type MagicCastEvent = Extract<ServerEvent, { type: 'magic:cast' }>
 type MagicReceivedEvent = Extract<ServerEvent, { type: 'magic:received' }>
 type ChatSaidEvent = Extract<ServerEvent, { type: 'chat:said' }>
 type ProgressTrainedEvent = Extract<ServerEvent, { type: 'progress:trained' }>
+
+const HIDE_ATTEMPT_TEXT = '당신은 애써 숨어보려고 합니다.'
 
 /**
  * 이벤트 로그 한 행의 표시 문자열. null이면 로그 줄을 쓰지 않는 이벤트다(진입 소지품 스냅샷 등).
@@ -159,6 +170,19 @@ export function describeEvent(
   }
   if (event.type === 'chat:said') {
     return describeChatSaid(event)
+  }
+  if (event.type === 'world:hid') {
+    return joinSentences([
+      HIDE_ATTEMPT_TEXT,
+      event.succeeded ? '당신은 성공적으로 숨었습니다.' : null,
+    ])
+  }
+  if (event.type === 'world:hideObserved') {
+    const verb = event.succeeded ? '그림자 사이로 숨었습니다.' : '애써 숨어보려고 합니다.'
+    return `${event.actor.name}이(가) ${verb}`
+  }
+  if (event.type === 'world:stealthFailed') {
+    return '당신은 은신술을 사용하는데 실패하였습니다.'
   }
   return JSON.stringify(event)
 }

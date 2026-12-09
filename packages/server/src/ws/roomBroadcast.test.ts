@@ -108,6 +108,60 @@ describe('createRoomBroadcast', () => {
     )
   })
 
+  it('이벤트 빌더를 넘기면 수신자마다 그 수신자 id로 빌드한 이벤트를 보낸다', () => {
+    const h = makeHarness()
+    const build = vi.fn((recipientId: string): ServerEvent => ({
+      type: 'system:reload',
+      reason: `to:${recipientId}`,
+    }))
+    h.sendToRoom(roomWith('a', 'b', 'c'), build)
+    expect(build.mock.calls.map(([id]) => id)).toEqual(['a', 'b', 'c'])
+    expect(h.sent).toEqual([
+      { to: 'a', event: { type: 'system:reload', reason: 'to:a' } },
+      { to: 'b', event: { type: 'system:reload', reason: 'to:b' } },
+      { to: 'c', event: { type: 'system:reload', reason: 'to:c' } },
+    ])
+  })
+
+  it('이벤트 빌더도 exclude를 적용해 제외된 수신자로는 빌드하지 않는다', () => {
+    const h = makeHarness()
+    const build = vi.fn((recipientId: string): ServerEvent => ({
+      type: 'system:reload',
+      reason: `to:${recipientId}`,
+    }))
+    h.sendToRoom(roomWith('a', 'b', 'c'), build, new Set(['b']))
+    expect(build.mock.calls.map(([id]) => id)).toEqual(['a', 'c'])
+    expect(h.sent.map((s) => s.to)).toEqual(['a', 'c'])
+  })
+
+  it('한 수신자의 빌더가 던지면 그 수신자만 건너뛰고 나머지에게 보내며 per-recipient로 로깅한다', () => {
+    const boom = new Error('build down')
+    const h = makeHarness()
+    const build = (recipientId: string): ServerEvent => {
+      if (recipientId === 'b') throw boom
+      return { type: 'system:reload', reason: `to:${recipientId}` }
+    }
+    expect(() => h.sendToRoom(roomWith('a', 'b', 'c'), build)).not.toThrow()
+    expect(h.sent.map((s) => s.to)).toEqual(['a', 'c'])
+    expect(h.logger.error).toHaveBeenCalledTimes(1)
+    expect(h.logger.error).toHaveBeenCalledWith(
+      { err: boom, characterId: 'b', roomId: ROOM_ID, eventType: 'per-recipient' },
+      expect.any(String),
+    )
+  })
+
+  it('빌드한 이벤트의 전송이 던지면 빌드된 이벤트의 type으로 로깅한다', () => {
+    const boom = new Error('send down')
+    const h = makeHarness((to) => {
+      if (to === 'a') throw boom
+    })
+    h.sendToRoom(roomWith('a'), () => EVENT)
+    expect(h.logger.error).toHaveBeenCalledWith(
+      { err: boom, characterId: 'a', roomId: ROOM_ID, eventType: EVENT.type },
+      expect.any(String),
+    )
+  })
+
   it('정상 경로에서는 로깅하지 않는다', () => {
     const h = makeHarness()
     h.sendToRoom(roomWith('a', 'b'), EVENT, new Set(['a']))

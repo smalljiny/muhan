@@ -27,10 +27,13 @@ import { pickupMoney } from '../../economy/moneyService.js'
 import type { ActorContext } from '../actorContext.js'
 import type { ChannelPort } from '../channelPort.js'
 import type { PermissionPort } from '../permissionPort.js'
+import type { SendToRoom } from '../roomBroadcast.js'
 import { createCommandRegistry, dispatch, normalizeHandlerEvents } from '../router.js'
 import { createGetHandler, type GetHandlerDeps } from './get.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { BAD_PAYLOAD_MESSAGE } from '../serverEvent.js'
+import { createStealthRelease, type ReleaseStealth } from '../stealthRelease.js'
+import type { BroadcastVisibility } from '../presenceBroadcaster.js'
 import { distributeCreatureDeath } from '../../combat/deathDistribution.js'
 import { createDamageLedger } from '../../combat/enmity.js'
 
@@ -100,11 +103,23 @@ function makeCoin(instanceId: string, overrides: Partial<ItemInstance> = {}): It
   }
 }
 
+/** 방 송신기에 넘긴 이벤트(또는 관찰자별 빌더)를 `recipientId` 기준으로 푼다. 기본 수신자는 관찰자 char-2다. */
+function eventFor(
+  event: Parameters<SendToRoom>[1] | undefined,
+  recipientId = 'char-2',
+): ServerEvent | undefined {
+  return typeof event === 'function' ? event(recipientId) : event
+}
+
+/** 행위자 본인 기준·숨은 점유자 없음 — 본인 반환 world:room 기대값의 가시성. */
+const ACTOR_VIEW = { observerId: ACTOR_ID, isOccupantHidden: () => false } as const
+
 function makeDeps(options: {
   character?: Character
   inventory?: readonly ObjectInstance[]
   room?: RoomNode
   name?: string | undefined
+  hidden?: readonly string[]
 }) {
   const registry = createLiveCharacterRegistry()
   if (options.character !== undefined) {
@@ -112,9 +127,8 @@ function makeDeps(options: {
     registry.register(live)
   }
   const markCharacterDirty = vi.fn((_id: string, _character: Character) => {})
-  const sendToRoom = vi.fn(
-    (_room: RoomNode, _event: ServerEvent, _exclude?: ReadonlySet<string>) => {},
-  )
+  const sendToRoom = vi.fn<SendToRoom>()
+  const hidden = new Set(options.hidden ?? [])
   const resolveCharacterName = vi.fn((_id: string) =>
     'name' in options ? options.name : '무한도사',
   )
@@ -128,6 +142,16 @@ function makeDeps(options: {
     seq += 1
     return `65000000000000000000000${seq}`
   })
+  // 실 해제 헬퍼를 같은 레지스트리·마킹으로 조립해 spy로 감싼다 — 해제가 라이브 문서에 반영되는지까지 본다(#247).
+  const broadcastVisibility = vi.fn<BroadcastVisibility>()
+  const releaseStealth = vi.fn<ReleaseStealth>(
+    createStealthRelease({
+      liveRegistry: registry,
+      markCharacterDirty,
+      resolveRoom: (_id: string) => options.room,
+      presence: { broadcastVisibility },
+    }),
+  )
   const deps: GetHandlerDeps = {
     liveRegistry: registry,
     resolveRoom: (_id: string) => options.room,
@@ -136,11 +160,15 @@ function makeDeps(options: {
     markObjectDirty,
     newObjectId,
     resolveCharacterName,
+    isOccupantHidden: (id: string) => hidden.has(id),
     sendToRoom,
+    releaseStealth,
     logger,
   }
   return {
     deps,
+    releaseStealth,
+    broadcastVisibility,
     registry,
     markCharacterDirty,
     markObjectDirty,
@@ -255,7 +283,7 @@ describe('createGetHandler — 금화 줍기 성공', () => {
     expect(stats.gold).toBe(gotGold.gold)
     expect(room2).toEqual({
       type: 'world:room',
-      ...projectRoomView(room, resolveCharacterName),
+      ...projectRoomView(room, resolveCharacterName, ACTOR_VIEW),
     })
     expect(room2.items.map((i) => i.instanceId)).toEqual(['i-sword'])
     for (const event of events) {
@@ -279,13 +307,35 @@ describe('createGetHandler — 금화 줍기 성공', () => {
     })
     expect(observedCall?.[2]?.has(ACTOR_ID)).toBe(true)
     expect(roomCall?.[0]).toBe(room)
-    expect(roomCall?.[1]).toMatchObject({ type: 'world:room', items: [] })
+    expect(eventFor(roomCall?.[1])).toMatchObject({ type: 'world:room', items: [] })
     expect(roomCall?.[2]?.has(ACTOR_ID)).toBe(true)
     for (const call of sendToRoom.mock.calls) {
-      expect(serverEventSchema.safeParse(call[1]).success).toBe(true)
+      expect(serverEventSchema.safeParse(eventFor(call[1])).success).toBe(true)
       // 스탯 스냅샷은 본인 전용이다 — 관찰자 브로드캐스트로 새지 않는다.
-      expect(call[1]).not.toMatchObject({ type: 'character:stats' })
+      expect(eventFor(call[1])).not.toMatchObject({ type: 'character:stats' })
     }
+  })
+
+  it('본인·관찰자 world:room은 각자 기준으로 숨은 점유자를 빼고 숨은 본인에게는 본인을 남긴다(#247)', () => {
+    const room = makeRoom({
+      items: [makeCoin('i-coin')],
+      occupants: new Set([ACTOR_ID, 'char-2', 'char-3']),
+    })
+    const { deps, sendToRoom } = makeDeps({ character: makeChar(), room, hidden: ['char-3'] })
+
+    const events = run(deps, { type: 'item:get', target: '동전' })
+
+    const own = events[2]
+    if (own?.type !== 'world:room') throw new Error('본인 world:room이 아니다')
+    expect(own.occupants.map((o) => o.characterId)).toEqual([ACTOR_ID, 'char-2'])
+    const build = sendToRoom.mock.calls[1]?.[1]
+    const observerView = eventFor(build, 'char-2')
+    const hiderView = eventFor(build, 'char-3')
+    if (observerView?.type !== 'world:room' || hiderView?.type !== 'world:room') {
+      throw new Error('관찰자 world:room이 아니다')
+    }
+    expect(observerView.occupants.map((o) => o.characterId)).toEqual([ACTOR_ID, 'char-2'])
+    expect(hiderView.occupants.map((o) => o.characterId)).toEqual([ACTOR_ID, 'char-2', 'char-3'])
   })
 
   it('행위자 이름이 해석되지 않으면 item:observed만 생략하고 world:room과 본인 반환은 유지한다', () => {
@@ -295,7 +345,7 @@ describe('createGetHandler — 금화 줍기 성공', () => {
     const events = run(deps, { type: 'item:get', target: '동전' })
 
     expect(sendToRoom).toHaveBeenCalledTimes(1)
-    expect(sendToRoom.mock.calls[0]?.[1]).toMatchObject({ type: 'world:room' })
+    expect(eventFor(sendToRoom.mock.calls[0]?.[1])).toMatchObject({ type: 'world:room' })
     expect(sendToRoom.mock.calls[0]?.[2]?.has(ACTOR_ID)).toBe(true)
     expect(events.map((e) => e.type)).toEqual(['item:gotGold', 'character:stats', 'world:room'])
   })
@@ -310,7 +360,7 @@ describe('createGetHandler — 금화 줍기 성공', () => {
     const events = run(deps, { type: 'item:get', target: '동전' })
 
     expect(sendToRoom).toHaveBeenCalledTimes(2)
-    expect(sendToRoom.mock.calls[1]?.[1]).toMatchObject({ type: 'world:room' })
+    expect(eventFor(sendToRoom.mock.calls[1]?.[1])).toMatchObject({ type: 'world:room' })
     expect(logger.error).toHaveBeenCalledTimes(1)
     expect(events.map((e) => e.type)).toEqual(['item:gotGold', 'character:stats', 'world:room'])
   })
@@ -416,7 +466,7 @@ describe('createGetHandler — 일반 아이템 줍기 성공', () => {
         item: { id: NEW_OBJECT_ID, name: '장검', equipped: false, slot: null },
         index: 0,
       },
-      { type: 'world:room', ...projectRoomView(room, resolveCharacterName) },
+      { type: 'world:room', ...projectRoomView(room, resolveCharacterName, ACTOR_VIEW) },
     ])
     const view = events[2]
     expect(view?.type === 'world:room' && view.items.map((i) => i.instanceId)).toEqual(['i-coin'])
@@ -449,7 +499,7 @@ describe('createGetHandler — 일반 아이템 줍기 성공', () => {
 
     run(deps, { type: 'item:get', target: '장검' })
 
-    expect(sendToRoom.mock.calls.map((call) => call[1].type)).toEqual([
+    expect(sendToRoom.mock.calls.map((call) => eventFor(call[1])?.type)).toEqual([
       'item:observed',
       'world:room',
     ])
@@ -458,7 +508,7 @@ describe('createGetHandler — 일반 아이템 줍기 성공', () => {
       actor: { characterId: ACTOR_ID, name: '무한도사' },
       itemName: '장검',
     })
-    expect(sendToRoom.mock.calls[1]?.[1]).toMatchObject({ type: 'world:room', items: [] })
+    expect(eventFor(sendToRoom.mock.calls[1]?.[1])).toMatchObject({ type: 'world:room', items: [] })
     for (const call of sendToRoom.mock.calls) {
       expect(call[0]).toBe(room)
       expect(call[2]?.has(ACTOR_ID)).toBe(true)
@@ -740,6 +790,120 @@ describe('createGetHandler — instanceId 지목', () => {
     expect(room.items).toEqual([coin])
     expect(markCharacterDirty).not.toHaveBeenCalled()
     expect(sendToRoom).not.toHaveBeenCalled()
+  })
+})
+
+// ── 은신 해제(#247) ──────────────────────────────────────────────────────────
+
+/**
+ * 줍기 은신 해제 지점(스펙 §3.3) — 오라클 get()은 인자 검사(command2.c:705) 뒤 `F_CLR(PHIDDN)`(712)을 하고
+ * 그다음 판정을 한다. 즉 지목이 있으면 판정 거부여도 풀리고, 지목이 없으면 풀리지 않는다.
+ */
+describe('createGetHandler — 은신 해제', () => {
+  const HIDDEN = { hidden: { until: NOW + 100 } } as const
+
+  it('숨은 줍는 사람은 판정 거부(not-found)여도 은신이 풀린다', () => {
+    const room = makeRoom({ items: [makeCoin('i-coin')] })
+    const { deps, registry, releaseStealth, broadcastVisibility } = makeDeps({
+      character: makeChar(HIDDEN),
+      room,
+    })
+
+    const events = run(deps, { type: 'item:get', target: '사과', id: 'h1' })
+
+    expect(events[0]).toMatchObject({ type: 'error', code: 'rule_rejected' })
+    expect(releaseStealth).toHaveBeenCalledTimes(1)
+    expect(releaseStealth).toHaveBeenCalledWith(ACTOR_ID)
+    expect(registry.get(ACTOR_ID)?.character.hidden).toBeNull()
+    expect(broadcastVisibility).toHaveBeenCalledWith(room, { characterId: ACTOR_ID }, 'revealed')
+  })
+
+  it('지목 필드가 없으면(bad_payload) 은신을 풀지 않는다', () => {
+    const room = makeRoom({ items: [makeCoin('i-coin')] })
+    const { deps, registry, releaseStealth } = makeDeps({ character: makeChar(HIDDEN), room })
+
+    const events = run(deps, { type: 'item:get', id: 'h2' })
+
+    expect(events[0]).toMatchObject({ type: 'error', code: 'bad_payload' })
+    expect(releaseStealth).not.toHaveBeenCalled()
+    expect(registry.get(ACTOR_ID)?.character.hidden).toEqual({ until: NOW + 100 })
+  })
+
+  it('금화 줍기 성공 후 라이브 문서의 hidden이 null로 남는다(옛 엔트리로 되쓰지 않음)', () => {
+    const room = makeRoom({ items: [makeCoin('i-coin')] })
+    const { deps, registry, markCharacterDirty } = makeDeps({ character: makeChar(HIDDEN), room })
+
+    run(deps, { type: 'item:get', target: '동전' })
+
+    const after = registry.get(ACTOR_ID)?.character
+    expect(after?.gold).toBe(137)
+    expect(after?.hidden).toBeNull()
+    // 해제 1회 + 금화 가산 1회 — 마지막 마킹 문서도 해제된 상태다.
+    expect(markCharacterDirty).toHaveBeenCalledTimes(2)
+    expect(markCharacterDirty).toHaveBeenLastCalledWith(
+      ACTOR_ID,
+      expect.objectContaining({ hidden: null, gold: 137 }),
+    )
+  })
+
+  it('일반 아이템 줍기 성공 후 라이브 문서의 hidden이 null로 남는다(옛 엔트리로 되쓰지 않음)', () => {
+    const room = makeRoom({ items: [makeSword()] })
+    const { deps, registry } = makeDeps({ character: makeChar(HIDDEN), room })
+
+    run(deps, { type: 'item:get', target: '장검' })
+
+    const after = registry.get(ACTOR_ID)
+    expect(after?.inventory.map((o) => o._id)).toEqual([NEW_OBJECT_ID])
+    expect(after?.character.hidden).toBeNull()
+  })
+
+  it('방 미해석(internal)이면 은신을 풀지 않는다', () => {
+    const { deps, registry, releaseStealth } = makeDeps({ character: makeChar(HIDDEN) })
+
+    const events = run(deps, { type: 'item:get', target: '장검', id: 'h3' })
+
+    expect(events[0]).toMatchObject({ type: 'error', code: 'internal' })
+    expect(releaseStealth).not.toHaveBeenCalled()
+    expect(registry.get(ACTOR_ID)?.character.hidden).toEqual({ until: NOW + 100 })
+  })
+
+  it('라이브 미등록(internal)이면 해제 헬퍼를 부르지 않는다', () => {
+    const { deps, releaseStealth } = makeDeps({ room: makeRoom({ items: [makeSword()] }) })
+
+    const events = run(deps, { type: 'item:get', target: '장검', id: 'h4' })
+
+    expect(events[0]).toMatchObject({ type: 'error', code: 'internal' })
+    expect(releaseStealth).not.toHaveBeenCalled()
+  })
+
+  it('해제 헬퍼가 undefined를 돌려주면 조회한 엔트리로 폴백해 줍기를 마친다', () => {
+    const room = makeRoom({ items: [makeSword()] })
+    const { deps, registry } = makeDeps({ character: makeChar(), room })
+
+    const events = run(
+      { ...deps, releaseStealth: () => undefined },
+      {
+        type: 'item:get',
+        target: '장검',
+      },
+    )
+
+    expect(events.map((e) => e.type)).toEqual(['item:got', 'inventory:added', 'world:room'])
+    expect(registry.get(ACTOR_ID)?.inventory.map((o) => o._id)).toEqual([NEW_OBJECT_ID])
+  })
+
+  it('숨지 않은 줍는 사람은 해제 헬퍼를 부르되 추가 마킹이 없다', () => {
+    const room = makeRoom({ items: [makeSword()] })
+    const { deps, releaseStealth, markCharacterDirty, broadcastVisibility } = makeDeps({
+      character: makeChar(),
+      room,
+    })
+
+    run(deps, { type: 'item:get', target: '장검' })
+
+    expect(releaseStealth).toHaveBeenCalledTimes(1)
+    expect(markCharacterDirty).not.toHaveBeenCalled()
+    expect(broadcastVisibility).not.toHaveBeenCalled()
   })
 })
 

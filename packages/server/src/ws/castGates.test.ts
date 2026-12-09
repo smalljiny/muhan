@@ -47,10 +47,13 @@ function noMagicRoom(): RoomNode {
   return room
 }
 
-/** 거부를 단언하고 시전자 MP가 그대로임을 함께 단언한다(거부 시 부작용 없음). */
-function expectRejected(input: CastGateInput, message: string): void {
+/**
+ * 거부를 단언하고 시전자 MP가 그대로임을 함께 단언한다(거부 시 부작용 없음). `passedWait`는 ⑤ 대기를 통과한
+ * 뒤의 `checkSpellGates` 거부(⑥)만 true다 — 합성 함수 `checkCastGates`는 그 값을 그대로 옮긴다(#247).
+ */
+function expectRejected(input: CastGateInput, message: string, passedWait = false): void {
   const before = input.caster.mpCurrent
-  expect(checkCastGates(input)).toEqual({ ok: false, message })
+  expect(checkCastGates(input)).toEqual({ ok: false, message, passedWait })
   expect(input.caster.mpCurrent).toBe(before)
 }
 
@@ -166,6 +169,7 @@ describe('checkCastGates — ⑥ 공격도 지원도 아닌 주문', () => {
     expectRejected(
       passingInput({ spellQuery: nameOf(SPELL_NO.SBLESS) }),
       '아직 쓸 수 없는 주문입니다.',
+      true,
     )
   })
 
@@ -174,6 +178,7 @@ describe('checkCastGates — ⑥ 공격도 지원도 아닌 주문', () => {
     expectRejected(
       passingInput({ spellQuery: nameOf(SPELL_NO.SBLESS), caster }),
       '아직 쓸 수 없는 주문입니다.',
+      true,
     )
   })
 
@@ -278,17 +283,23 @@ describe('단계 분리 — checkSpellGates(①~⑥)·checkCasterGates(⑦·⑧)
 
   it('checkSpellGates는 ①~⑥ 거부 문구를 checkCastGates와 같게 낸다', () => {
     const { caster: _caster, ...spellInput } = passingInput({ now: 100, nextCastAt: 102 })
-    expect(checkSpellGates(spellInput)).toEqual({ ok: false, message: '2초동안 기다리세요.' })
+    expect(checkSpellGates(spellInput)).toEqual({
+      ok: false,
+      message: '2초동안 기다리세요.',
+      passedWait: false,
+    })
   })
 
   it('checkCasterGates는 ⑦ → ⑧ 순으로 시전자만 판정한다', () => {
     expect(checkCasterGates(makeCaster({ class: 0, mpCurrent: 0 }), SPELL, OSP)).toEqual({
       ok: false,
       message: '당신은 공격주문을 쓸 수 없는 직업을 갖고 있습니다.',
+      passedWait: false,
     })
     expect(checkCasterGates(makeCaster({ mpCurrent: OSP.mp - 1 }), SPELL, OSP)).toEqual({
       ok: false,
       message: '당신의 도력이 부족합니다.',
+      passedWait: false,
     })
     expect(checkCasterGates(makeCaster({ mpCurrent: OSP.mp }), SPELL, OSP)).toEqual({
       ok: true,
@@ -307,5 +318,51 @@ describe('pleaseWaitMessage — misc.c:734-742', () => {
   it('1이 아니면 "{n}초동안 기다리세요."', () => {
     expect(pleaseWaitMessage(2)).toBe('2초동안 기다리세요.')
     expect(pleaseWaitMessage(5)).toBe('5초동안 기다리세요.')
+  })
+})
+
+/**
+ * 은신 해제 경계(#247, 스펙 §3.3) — 오라클 cast()는 ⑤ 대기 통과 직후 `F_CLR(PHIDDN)`(magic1.c:86)을 한다.
+ * 호출부(`handlers/cast.ts`)는 `checkSpellGates`의 `ok || passedWait`로 해제 여부를 정하므로, ①~⑤ 거부는 false,
+ * ⑤ 뒤의 ⑥ 거부만 true여야 한다. ⑦·⑧(공격)·지원 ⑧ 거부는 해제 판단에 쓰이지 않아 false다.
+ */
+describe('checkSpellGates — 거부 단계별 passedWait', () => {
+  const spellOnly = (over: Partial<CastGateInput> = {}) => {
+    const { caster: _caster, ...rest } = passingInput(over)
+    return rest
+  }
+
+  it.each([
+    ['① 실명', (): ReturnType<typeof spellOnly> => spellOnly({ flags: F_SET('', PBLIND) })],
+    ['② 침묵', (): ReturnType<typeof spellOnly> => spellOnly({ flags: F_SET('', PSILNC) })],
+    ['③ 주문명 없음', (): ReturnType<typeof spellOnly> => spellOnly({ spellQuery: '없는주문' })],
+    ['④ RNOMAG', (): ReturnType<typeof spellOnly> => spellOnly({ room: noMagicRoom() })],
+    ['⑤ 대기', (): ReturnType<typeof spellOnly> => spellOnly({ now: 100, nextCastAt: 101 })],
+  ])('%s 거부는 passedWait false다', (_label, input) => {
+    expect(checkSpellGates(input())).toMatchObject({ ok: false, passedWait: false })
+  })
+
+  it('⑥ 미지원 주문 거부는 passedWait true다(⑤ 통과 뒤)', () => {
+    expect(checkSpellGates(spellOnly({ spellQuery: nameOf(SPELL_NO.SBLESS) }))).toEqual({
+      ok: false,
+      message: '아직 쓸 수 없는 주문입니다.',
+      passedWait: true,
+    })
+  })
+
+  it('⑦ class 0·⑧ 마나 거부(checkCasterGates)는 passedWait false다', () => {
+    expect(checkCasterGates(makeCaster({ class: 0 }), SPELL, OSP)).toMatchObject({
+      passedWait: false,
+    })
+    expect(checkCasterGates(makeCaster({ mpCurrent: 0 }), SPELL, OSP)).toMatchObject({
+      passedWait: false,
+    })
+  })
+
+  it('지원 ⑧ 거부(checkCastGates 합성)는 passedWait false다', () => {
+    expect(checkCastGates(passingInput({ spellQuery: nameOf(SPELL_NO.SVIGOR) }))).toMatchObject({
+      ok: false,
+      passedWait: false,
+    })
   })
 })

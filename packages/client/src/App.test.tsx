@@ -523,6 +523,23 @@ describe('App', () => {
       expect(screen.getByRole('button', { name: '도망' })).toBeDisabled()
     })
 
+    it('sends world:hide when 숨어 is clicked', async () => {
+      const { user, send } = renderInRoom()
+
+      await user.click(screen.getByRole('button', { name: '숨어' }))
+
+      expect(parsedFrame(send, 'world:hide')).toEqual({ type: 'world:hide' })
+    })
+
+    it('disables 숨어 when the status is not ready', () => {
+      const { socket } = renderInRoom()
+      expect(screen.getByRole('button', { name: '숨어' })).toBeEnabled()
+
+      act(() => socket.onclose?.(new CloseEvent('close')))
+
+      expect(screen.getByRole('button', { name: '숨어' })).toBeDisabled()
+    })
+
     it('disables 수련 and 소지품 when the status is not ready', () => {
       const { socket } = renderInRoom()
       const buttons = () => [

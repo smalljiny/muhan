@@ -695,3 +695,30 @@ describe('describeEvent chat:said', () => {
     expect(describeEvent(chatSaid({ speakerCharacterId: 'c1' }), 'c1')).toBe('[말] 가람: 안녕')
   })
 })
+
+describe('describeEvent stealth events', () => {
+  const actor = { characterId: 'c2', name: '가람' }
+
+  it.each([
+    [true, '당신은 애써 숨어보려고 합니다. 당신은 성공적으로 숨었습니다.'],
+    [false, '당신은 애써 숨어보려고 합니다.'],
+  ] as const)('renders world:hid{succeeded:%s} with the oracle sentences', (succeeded, line) => {
+    expect(describeEvent({ type: 'world:hid', succeeded })).toBe(line)
+  })
+
+  it.each([
+    [true, '가람이(가) 그림자 사이로 숨었습니다.'],
+    [false, '가람이(가) 애써 숨어보려고 합니다.'],
+  ] as const)(
+    'renders world:hideObserved{succeeded:%s} from actor.name alone',
+    (succeeded, line) => {
+      expect(describeEvent({ type: 'world:hideObserved', actor, succeeded })).toBe(line)
+    },
+  )
+
+  it('renders world:stealthFailed with the oracle sentence', () => {
+    expect(describeEvent({ type: 'world:stealthFailed' })).toBe(
+      '당신은 은신술을 사용하는데 실패하였습니다.',
+    )
+  })
+})

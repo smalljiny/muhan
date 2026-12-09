@@ -11,13 +11,13 @@ import { composeCharacterFlags } from '../character/flags.js'
 import { shiftCharacterTimers } from '../character/timerShift.js'
 import { assemblePlayerCombatState, toCarry } from '../combat/assemblePlayerCombatState.js'
 import { createCombatRegistry, type CombatRegistry } from '../combat/combatRegistry.js'
-import { createCreatureLedgers, type CreatureLedgers } from '../combat/creatureLedgers.js'
+import { createCreatureLedgers } from '../combat/creatureLedgers.js'
 import { defaultCombatRng } from '../combat/dice.js'
-import { createCombatTick } from '../combat/combatTick.js'
-import { crtSpell } from '../magic/crtSpell.js'
 import type { OnCombatTick, OnCreatureRemoved } from '../world/creatureTick.js'
 import type { HealthPulseHandler } from '../world/healthPulseBinding.js'
 import type { OnRoomChanged } from '../world/roomChangedBinding.js'
+import { F_ISSET, PHIDDN } from '../world/hexFlags.js'
+import type { IsOccupantHidden } from '../world/roomView.js'
 import {
   CHARACTERS_COLLECTION,
   createMarkCharacterDirty,
@@ -39,8 +39,8 @@ import { createMarkObjectDirty } from '../save/markObjectDirty.js'
 import type { MoveHandlerDeps } from './handlers/move.js'
 import type { TrainHandlerDeps } from './handlers/train.js'
 import type { StudyHandlerDeps } from './handlers/study.js'
-import { safeLogError } from './isolate.js'
 import { createPresenceBroadcaster } from './presenceBroadcaster.js'
+import type { ReleaseStealth } from './stealthRelease.js'
 import { createRoomBroadcast } from './roomBroadcast.js'
 import { createRoomChangedNotifier } from './roomChangedNotifier.js'
 import {
@@ -49,15 +49,15 @@ import {
 } from './enmityLifecycleWiring.js'
 import { reportInventoryIntegrity } from './inventoryIntegrityLog.js'
 import { createLiveSessionLifecycleAdapter } from './liveSessionLifecycleAdapter.js'
-import { assembleDeathSeams, type DeathSeams } from './assembleDeathSeams.js'
-import { createTickAwardCollector, type TickAwardCollector } from './tickAwardCollector.js'
-import { createCombatRoundNotifier, type CombatRoundNotifierDeps } from './combatRoundNotifier.js'
-import { createAggroNotifier } from './aggroNotifier.js'
+import { assembleDeathSeams } from './assembleDeathSeams.js'
+import { createTickAwardCollector } from './tickAwardCollector.js'
 import { createStatusGrant } from './statusGrant.js'
-import { createHealthPulseHandler, type HealthPulseWiringDeps } from './healthPulseWiring.js'
+import { assembleAndBindCombatTick, assembleAndBindHealthPulse } from './tickHandlerWiring.js'
 import type { AttackHandlerDeps } from './handlers/attack.js'
 import type { CastHandlerDeps } from './handlers/cast.js'
 import type { FleeHandlerDeps } from './handlers/flee.js'
+import type { HideHandlerDeps } from './handlers/hide.js'
+import { createHideWiring } from './hideWiring.js'
 import { createCastDeps } from './castWiring.js'
 import { createFleeDeps } from './fleeWiring.js'
 import type { GetHandlerDeps } from './handlers/get.js'
@@ -82,7 +82,9 @@ import type { SessionLifecyclePort } from './sessionLifecyclePort.js'
  * 단일 공유 불변식(#3): entry(진입 코어)·liveRegistry는 hydrate/place(liveWorldBinding)·이동(moveDeps)·
  * 종료 정리(lifecyclePort.release)·발화자 방 해석(resolveRoom)이 **동일 인스턴스**를 배후에 둬야 상태가
  * 분기하지 않는다. 팩토리가 entry를 1회 생성해 네 소비자에 같은 참조를 전달한다. 같은 이유로 점유자 이름
- * 리졸버(resolveCharacterName)도 1회 생성해 진입·이동 두 world:room 생산자가 같은 참조를 공유한다.
+ * 리졸버(resolveCharacterName)도 1회 생성해 진입·이동 두 world:room 생산자가 같은 참조를 공유한다. 점유자 은신
+ * 판정(isOccupantHidden, #247)도 1회 생성해 모든 world:room 생산자(진입·이동·도망·공격·시전·줍기·관찰자 2b·방 변화
+ * 통지·라운드 통지·부활 알림)가 같은 참조를 공유한다 — 생산자마다 판정이 갈리면 숨은 사람이 일부 경로로 샌다.
  * 방 송신기(sendToRoom)도 전송 함수(sendToCharacter) 참조로 1회 생성해 presence 방송기·라운드 통지기·공격
  * 핸들러에 넣는다 — 방 단위 전송이 경로마다 다른 송신기를 쓰면 수신자 스냅샷·격리 규칙이 갈릴 수 있다.
  * 방 스코프 플레이어 리졸버(resolveRoomPlayer)와 id 리졸버(resolveRoomPlayerById)는 그 이름 리졸버를 **재사용해**
@@ -259,6 +261,11 @@ export interface LiveWorldWiring {
   /** combat:flee 연결용 도망 의존 — 이동·공격 의존의 seam 인스턴스를 그대로 싣는다(fleeWiring, #3). */
   readonly fleeDeps: FleeHandlerDeps
   /**
+   * world:hide 연결용 숨어 의존(#247). 대기 저장소·굴림 seam만 새로 1회 만들고 나머지(레지스트리·마킹·
+   * by-character 방 리졸버·이름 리졸버·방 송신기·presence 방송기·시계·logger)는 기존 인스턴스다(#3).
+   */
+  readonly hideDeps: HideHandlerDeps
+  /**
    * item:get 연결용 줍기 의존. 신규 원재료 없이 위에서 만든 인스턴스(레지스트리·by-character 방 리졸버·
    * markCharacterDirty·이름 리졸버·방 송신기·시계·logger)를 그대로 재사용해 1회 조립한다(#3).
    */
@@ -282,6 +289,12 @@ export interface LiveWorldWiring {
   readonly markCharacterDirty: MarkCharacterDirty
   /** 발화자(characterId) 현재 방 리졸버 — 방 채널 어댑터가 fan-out 대상 방을 얻는 데 쓴다. */
   readonly resolveRoom: (characterId: string) => RoomNode | undefined
+  /**
+   * 은신 해제 헬퍼(#247, 단일 인스턴스) — hidden이 남아 있으면(만료 포함) 풀어 교체 등록·마킹하고 같은 방
+   * 관찰자에게 `revealed`를 보낸다. 해제 지점 명령 deps가 같은 참조를 싣는다(#3). ★ 반환 엔트리를 이후 단계에서
+   * 써야 하고, undefined(미등록)면 `releaseStealth(id) ?? live`로 폴백한다.
+   */
+  readonly releaseStealth: ReleaseStealth
   /**
    * 방 스코프 크리처 리졸버(이름·별칭 접두 + 서수 + `find_crt` 가시성 게이트). 의존이 없는 순수 함수라
    * 모듈 함수를 그대로 싣는다 — 관찰자 flags는 호출 인자이지 연결 원재료가 아니다(#121이 합성해 넘긴다).
@@ -346,6 +359,10 @@ export function createLiveWorldWiring(
     return live === undefined ? '' : composeCharacterFlags(live.character, bundle.now())
   }
 
+  // 점유자 은신 판정(#247) — 위 플래그 합성의 PHIDDN이다. **1회** 생성해 모든 world:room 생산자 deps에 같은
+  // 참조를 싣는다(#3). 만료된 `hidden`은 PHIDDN을 내지 않으므로 다음 스냅샷부터 자동으로 다시 보인다.
+  const isOccupantHidden: IsOccupantHidden = (id) => F_ISSET(resolveActorFlags(id), PHIDDN)
+
   // 전송 함수 — **1회** 계산해 presence 방송기와 라운드 통지기가 같은 참조를 쓴다(#3). 전송 인자가 없으면
   // 둘 다 아무것도 보내지 않는다.
   const sendToCharacter = transport?.sendToCharacter ?? sendNothing
@@ -365,7 +382,12 @@ export function createLiveWorldWiring(
 
   // 방 표시 변화 통지기 — 위 방 송신기·이름 리졸버 인스턴스로 만들어 꽂는다(#3). 통지기는 던지지 않는다.
   bundle.bindRoomChanged?.(
-    createRoomChangedNotifier({ sendToRoom, resolveCharacterName, logger: bundle.logger }),
+    createRoomChangedNotifier({
+      sendToRoom,
+      resolveCharacterName,
+      isOccupantHidden,
+      logger: bundle.logger,
+    }),
   )
 
   // 진입 코어 — 단일 인스턴스로 생성해 liveWorldBinding·lifecyclePort가 공유한다(#3).
@@ -396,6 +418,28 @@ export function createLiveWorldWiring(
 
   // 세션 종결 적대 정리 — 같은 원장 라우터로 1회 만들어 아래 진입 래퍼의 `release`가 부른다(G2c).
   const clearEnmity = createReleaseEnmityCleanup(bundle.worldGraph, ledgers, bundle.logger)
+
+  // 발화자 방 리졸버(by-character): registry로 라이브 엔트리를 찾고 currentRoom(단일 출처)으로 방을 얻는다.
+  const resolveRoom = (characterId: string): RoomNode | undefined => {
+    const live = bundle.liveRegistry.get(characterId)
+    if (live === undefined) return undefined
+    return bundle.worldGraph.get(live.character.currentRoom)
+  }
+
+  // 숨어·은신 조립(#247, hideWiring.ts) — 대기 저장소·굴림 seam(공격과 같은 mrand)·해제 헬퍼를 **1회씩** 만든다.
+  // 대기는 진입 래퍼의 `release`가 지우고, 굴림·해제 헬퍼는 이동 seam과 해제 지점 명령 deps가 같은 참조를 쓴다(#3).
+  const hide = createHideWiring({
+    liveRegistry: bundle.liveRegistry,
+    markCharacterDirty,
+    now: bundle.now,
+    resolveRoom,
+    resolveCharacterName,
+    sendToRoom,
+    presence,
+    mrand: defaultCombatRng,
+    logger: bundle.logger,
+  })
+  const { releaseStealth } = hide
 
   /**
    * 진입 코어에 전투상태 등록을 덧씌운 entry — 배치 직후 전투상태를 조립해 레지스트리에 넣는다.
@@ -455,6 +499,7 @@ export function createLiveWorldWiring(
       clearEnmity(characterId)
       entryCore.release(characterId)
       combatRegistry.remove(characterId)
+      hide.hideCooldowns.clear(characterId)
     },
   }
 
@@ -468,10 +513,11 @@ export function createLiveWorldWiring(
     entry,
     resolveRoom: resolveRoomById,
     resolveCharacterName,
+    isOccupantHidden,
   }
 
   // 이동 방송 seam — 진입 코어와 같은 presence 방송기 인스턴스를 넣는다(moved-out·moved-in).
-  // 방 채팅 전파(#6)는 채널 포트가 담당한다.
+  // 방 채팅 전파(#6)는 채널 포트가 담당한다. 이동 은신 유지 단계는 위 굴림·해제 헬퍼를 그대로 싣는다.
   const tryMoveDeps: TryMoveDeps = {
     resolveRoom: resolveRoomById,
     currentHour: bundle.currentHour,
@@ -479,12 +525,17 @@ export function createLiveWorldWiring(
     broadcastJoin: presence.broadcastJoin,
     onRoomEntered: bundle.onRoomEntered,
     onRoomLeft: bundle.onRoomLeft,
+    stealthRng: hide.stealthRng,
+    releaseStealth: (actor) => {
+      releaseStealth(actor.characterId)
+    },
   }
   const moveDeps: MoveHandlerDeps = {
     liveRegistry: bundle.liveRegistry,
     tryMoveDeps,
     markCharacterDirty,
     resolveCharacterName,
+    isOccupantHidden,
     now: bundle.now,
   }
 
@@ -497,13 +548,6 @@ export function createLiveWorldWiring(
     combatRegistry,
   })
 
-  // 발화자 방 리졸버(by-character): registry로 라이브 엔트리를 찾고 currentRoom(단일 출처)으로 방을 얻는다.
-  const resolveRoom = (characterId: string): RoomNode | undefined => {
-    const live = bundle.liveRegistry.get(characterId)
-    if (live === undefined) return undefined
-    return bundle.worldGraph.get(live.character.currentRoom)
-  }
-
   // 연마 의존 — 신규 원재료 없이 기존 세 seam의 조합이다(레지스트리·by-character 방 리졸버·스냅샷 헬퍼).
   // moveDeps와 달리 by-roomId 리졸버가 아니라 위의 by-character resolveRoom을 쓰므로 그 선언 뒤에 둔다.
   const trainDeps: TrainHandlerDeps = {
@@ -513,12 +557,13 @@ export function createLiveWorldWiring(
   }
 
   // 학습 의존 — 방을 읽지 않는다(대상이 소지품 스코프라 방 리졸버가 필요 없다). 신규 원재료는 `now`뿐이고,
-  // 두 마킹은 위에서 1회씩 만든 인스턴스를 그대로 싣는다(#3).
+  // 두 마킹과 은신 해제 헬퍼(#247)는 위에서 1회씩 만든 인스턴스를 그대로 싣는다(#3).
   const studyDeps: StudyHandlerDeps = {
     liveRegistry: bundle.liveRegistry,
     now: bundle.now,
     markCharacterDirty,
     markObjectDeleted,
+    releaseStealth,
   }
 
   // 경험치 수령자 수집기 두 인스턴스 — 각각 **1회** 생성한다(D11·OQ3). 사망 seam 관찰자가 둘 다에 기록하고
@@ -571,6 +616,7 @@ export function createLiveWorldWiring(
     // characterId 지목 사람 리졸버 — 위에서 1회 만든 인스턴스(#3). 시전 핸들러가 castDeps spread로 받는다.
     resolveRoomPlayerById,
     resolveCharacterName,
+    isOccupantHidden,
     now: bundle.now,
     // 굴림 seam — 전투 모듈은 순수 함수로 남고 프로덕션 연결이 실 rng를 꽂는다(attack.ts 헤더).
     rng: defaultCombatRng,
@@ -581,6 +627,8 @@ export function createLiveWorldWiring(
     sendToCharacter,
     // presence 방송기·라운드 통지기와 같은 방 송신기(#3) — 관찰자 통지·사망 방 뷰를 공격자 외 점유자에게 보낸다.
     sendToRoom,
+    // 은신 해제 헬퍼(#247) — 위에서 1회 만든 인스턴스(#3). 시전(castDeps)·도망(fleeDeps)도 이 참조를 잇는다.
+    releaseStealth,
     // 관찰자 전송 하위 단계 격리 로그.
     logger: bundle.logger,
   }
@@ -600,7 +648,9 @@ export function createLiveWorldWiring(
     markObjectDirty: createMarkObjectDirty(bundle.markDirty),
     newObjectId: () => new ObjectId().toHexString(),
     resolveCharacterName,
+    isOccupantHidden,
     sendToRoom,
+    releaseStealth,
     logger: bundle.logger,
   }
 
@@ -626,6 +676,7 @@ export function createLiveWorldWiring(
       sendToRoom,
       resolveRoomById,
       resolveCharacterName,
+      isOccupantHidden,
       presence,
       awardedPlayerIds: () => awardCollector.current(),
       // 특수공격 상태 부여 — 같은 라이브·전투 레지스트리·시계·영속 마킹 인스턴스를 싣는다(#3).
@@ -645,7 +696,7 @@ export function createLiveWorldWiring(
     markCharacterDirty,
     sendToCharacter,
     resolveRoomById,
-    revival: { resolveCharacterName, presence },
+    revival: { resolveCharacterName, isOccupantHidden, presence },
   })
 
   return {
@@ -656,110 +707,19 @@ export function createLiveWorldWiring(
     attackDeps,
     castDeps,
     fleeDeps,
+    hideDeps: hide.hideDeps,
     getDeps,
     inventoryDeps,
     combatRegistry,
     lifecyclePort,
     resolveRoom,
+    releaseStealth,
     markCharacterDirty,
     // 크리처 리졸버는 의존이 없어 모듈 함수를 그대로 노출한다(재생성 없음 — 참조가 곧 단일 인스턴스).
     resolveRoomCreature,
     resolveRoomPlayer,
     resolveRoomPlayerById,
   }
-}
-
-/** 전투 tick 조립 재료 — `createLiveWorldWiring`이 공격 핸들러용으로 1회씩 만든 인스턴스들이다(#3). */
-interface CombatTickParts {
-  readonly combatRegistry: CombatRegistry
-  readonly ledgers: CreatureLedgers
-  readonly deathSeams: DeathSeams
-  readonly awardCollector: TickAwardCollector
-  readonly notifierDeps: CombatRoundNotifierDeps
-  /** tick 시각 P-flag 합성 — presence 방송기와 같은 `resolveActorFlags` 참조다(#3). */
-  readonly resolveActorFlags: (characterId: string) => string
-}
-
-/**
- * 몬스터 전투 tick을 1회 조립해 묶음의 슬롯에 꽂는다(스펙 §3.3).
- *
- * 공격 핸들러와 같은 레지스트리·원장 라우터·사망 seam·굴림 seam·시계로 combatTick을 만들고, 라운드 보고는
- * 통지기로 보낸다. 선공 보고(`onAggro`)는 라운드 통지기와 같은 방 송신기·이름 리졸버·묶음 logger로 만든 선공
- * 통지기(`createAggroNotifier`)로 보낸다(#195 A2 — 새 인스턴스를 만들지 않는다).
- * 핸들러는 수집기 래퍼로 감싼다 — 호출 시작에 `begin()`, `finally`에서 `end()`라 tick이
- * throw해도 수집기가 켜진 채 남지 않는다. 다음 tick의 `begin()`이 잔여를 비우므로 켜진 채 남아도 통지가
- * 섞이지는 않는다 — `finally` 해제는 "범위 밖에서는 꺼져 있고 수령자를 보관하지 않는다"는 방어적 불변식이다.
- *
- * 예외는 **몬스터 단위로 격리**한다 — 래퍼가 잡아 `{ err, creatureInstanceId, roomId }`를 로그로 남기고
- * 삼킨다. creatureTick은 `onCombatTick`을 try/catch 없이 부르므로, 올리면 한 몬스터의 예외가 그 tick의
- * 나머지 방·몬스터(autonomic·전투) 전체를 건너뛰게 하고 WorldClock 슬롯 catch는 어느 몬스터인지 남기지
- * 않는다. 로깅 자체의 실패도 `safeLogError`가 삼킨다.
- *
- * 사망 seam은 준비·확정 분리와 단계 격리로 I1~I5를 스스로 보장한다(`assembleDeathSeams.ts` 헤더) — 확정
- * 단계의 외부 호출 예외는 seam 안에서 삼켜진다. 여기까지 올라오는 것은 준비 단계의 예외뿐이고(확정 단계의
- * 대입은 던지지 않는다), 몬스터 사망이면 그때도 방 제거·원장 폐기는 끝나 있다.
- */
-function assembleAndBindCombatTick(bundle: LiveWorldWiringBundle, parts: CombatTickParts): void {
-  const tick = createCombatTick({
-    rng: defaultCombatRng,
-    registry: parts.combatRegistry,
-    ledgers: parts.ledgers,
-    fireCreatureDeath: parts.deathSeams.fireCreatureDeath,
-    firePlayerDeath: parts.deathSeams.firePlayerDeath,
-    now: bundle.now,
-    castSpell: crtSpell,
-    onRoundResolved: createCombatRoundNotifier(parts.notifierDeps),
-    // 선공 시작 통지 — 라운드 통지기와 같은 deps(송신기·리졸버·logger)를 그대로 쓴다(A2).
-    onAggro: createAggroNotifier(parts.notifierDeps),
-    // 선공 자격은 tick 시각 flags로 판정한다 — 진입 스냅샷의 만료된 PINVIS로 후보를 빼지 않는다.
-    currentFlags: parts.resolveActorFlags,
-  })
-  const collector = parts.awardCollector
-  const logError = safeLogError(bundle.logger)
-  const handler: OnCombatTick = (creature, room) => {
-    collector.begin()
-    try {
-      tick(creature, room)
-    } catch (err) {
-      logError(
-        { err, creatureInstanceId: creature.instanceId, roomId: room.roomId },
-        '몬스터 전투 tick 실패 — 이 몬스터만 건너뛴다',
-      )
-    } finally {
-      collector.end()
-    }
-  }
-  bundle.bindCombatTick?.(handler)
-}
-
-/** health-pulse 조립 재료 — `createLiveWorldWiring`이 공격 핸들러·전투 tick용으로 1회씩 만든 인스턴스들이다(#3). */
-interface HealthPulseParts {
-  readonly combatRegistry: CombatRegistry
-  readonly deathSeams: DeathSeams
-  readonly markCharacterDirty: MarkCharacterDirty
-  readonly sendToCharacter: (characterId: string, event: ServerEvent) => void
-  readonly resolveRoomById: (roomId: number) => RoomNode | undefined
-  readonly revival: HealthPulseWiringDeps['revival']
-}
-
-/**
- * 플레이어 health-pulse 처리기를 1회 조립해 묶음의 슬롯에 꽂는다(스펙 §3.3). 공격 핸들러·전투 tick과 같은
- * 레지스트리·사망 seam·굴림 seam·시계를 쓴다. 예외 격리는 처리기 자신이 한다(`ws/healthPulseWiring.ts` 7단계).
- */
-function assembleAndBindHealthPulse(bundle: LiveWorldWiringBundle, parts: HealthPulseParts): void {
-  const handler = createHealthPulseHandler({
-    liveRegistry: bundle.liveRegistry,
-    combatRegistry: parts.combatRegistry,
-    resolveRoomById: parts.resolveRoomById,
-    now: bundle.now,
-    rng: defaultCombatRng,
-    markCharacterDirty: parts.markCharacterDirty,
-    sendToCharacter: parts.sendToCharacter,
-    firePlayerDeath: parts.deathSeams.firePlayerDeath,
-    revival: parts.revival,
-    logger: bundle.logger,
-  })
-  bundle.bindHealthPulse?.(handler)
 }
 
 // 방 채널 포트 조립(chat:said 평탄화)·소켓 전송 결합 지점은 roomChannelPortAssembly.ts로 분리했다. 기존 import

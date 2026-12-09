@@ -58,6 +58,14 @@ import { F_SET, PHIDDN, PDMINV, PWIMPY, PCHAOS, PFAMIL } from '../world/hexFlags
 const ZERO16 = '0000000000000000'
 
 /**
+ * 은신이 지금 활성인지 판정한다(`hidden != null && hidden.until >= now`). 비트 변환과 해제 경로(#247)가
+ * 같은 기준을 쓰도록 한 곳에 둔다 — `until === now`는 활성, `until < now`는 만료다.
+ */
+export function isHiddenActive(c: Character, now: number): boolean {
+  return c.hidden != null && c.hidden.until >= now
+}
+
+/**
  * projectPersonalityFlags — 성격 플래그 5종을 16자 P-flag hex로 변환한다(입력 불변, 순수 함수).
  *
  * @param character 읽기 대상 캐릭터.
@@ -65,7 +73,7 @@ const ZERO16 = '0000000000000000'
  */
 export function projectPersonalityFlags(character: Character, now: number): string {
   let hex = ZERO16
-  if (character.hidden != null && character.hidden.until >= now) hex = F_SET(hex, PHIDDN)
+  if (isHiddenActive(character, now)) hex = F_SET(hex, PHIDDN)
   if (character.dmInvisible === true) hex = F_SET(hex, PDMINV)
   if (character.wimpy != null) hex = F_SET(hex, PWIMPY)
   if (character.chaos === true) hex = F_SET(hex, PCHAOS)

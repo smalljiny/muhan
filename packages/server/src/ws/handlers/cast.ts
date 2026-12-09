@@ -89,10 +89,18 @@ function castAtCreature(
  * P-flag는 `composeCharacterFlags`로 1회 합성한다. 반영 단계의 `refreshCombatState`는 스펙 §3.3 4단계대로
  * 같은 `now`로 다시 합성한다(영역 성장이 바뀐 문서로 전투상태를 재조립하는 단계다).
  *
+ * ## 은신 해제 (#247, 스펙 §3.3)
+ * 오라클 cast()는 ⑤ 대기 통과 직후 `F_CLR(PHIDDN)`(magic1.c:86)을 한다. 포트는 `checkSpellGates` 직후
+ * `ok || passedWait`이면 `releaseStealth`로 푼다 — ①~⑤ 거부는 풀지 않고 ⑥ 미지원 주문 거부·⑦·⑧·대상 거부·
+ * 성공(공격·지원 경로 모두)은 푼다. 이후 단계(조립·대상 해석·지원 경로)는 해제된 엔트리와 재합성 flags를 쓰고,
+ * 관찰자 통지는 해제 뒤라 숨은 채로 시전자 이름이 방에 나가지 않는다.
+ *
  * ## ①~⑥ 통과 뒤에만 조립하고, 게이트·대상을 통과한 뒤에만 등록한다
  * ①~⑥은 플래그·방·등록 상태의 `nextCastAt`(미등록 0)만으로 판정한다 — 조립(인벤토리 비례 비용)은 그 뒤다.
  * ⑦·⑧용 시전자는 `assemblePlayerCombatState`로 **순수 조립**한 상태에서 만든다(등록 상태가 있으면 hp·mp·
- * 대기시간을 carry로 이어받는다). 거부 갈래는 레지스트리·문서·몬스터를 건드리지 않는다(G2).
+ * 대기시간을 carry로 이어받는다). 거부 갈래는 전투 레지스트리·몬스터를 건드리지 않고 시전 결과(HP·MP·영역·
+ * 대기시간)를 문서에 쓰지 않는다(G2). 예외는 은신 해제 하나다 — ⑥ 이후 거부(⑦·⑧·대상 거부 포함)는 위 해제가
+ * 이미 라이브 엔트리 교체·마킹·`revealed` 방송을 마친 뒤다.
  *
  * ## ★ 실행 뒤 라이브 엔트리를 다시 읽는다
  * 몬스터를 처치하면 사망 seam이 경험치를 올린 새 엔트리를 등록한다 — 시작 시점 `live`로 되쓰면 그
@@ -146,14 +154,22 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
       now,
       nextCastAt: registered?.nextCastAt ?? 0,
     })
+
+    // 은신 해제(#247, magic1.c:86) — ⑤ 대기 통과 직후다. ①~⑤ 거부는 풀지 않고, ⑥ 거부(`passedWait`)·통과는
+    //    푼다(이후 ⑦·⑧·대상 거부도 이미 풀린 상태). undefined(미연결 등)면 명령을 끊지 않고 조회한 엔트리로
+    //    폴백한다. 해제로 엔트리가 바뀌었으면 같은 `now`로 flags를 다시 합성해 조립·대상 해석에 PHIDDN이
+    //    남지 않게 한다(바뀌지 않았으면 기존 스냅샷 그대로 — 합성 1회 유지).
+    const current =
+      spellGate.ok || spellGate.passedWait ? (deps.releaseStealth(casterId) ?? live) : live
     if (!spellGate.ok) return makeErrorEvent('rule_rejected', spellGate.message, command.id)
+    const casterFlags = current === live ? flags : composeCharacterFlags(current.character, now)
     if (spellGate.kind === 'support') {
       const { spellNo, spell } = spellGate
       return castSupportPath({
         command,
         casterId,
-        live,
-        flags,
+        live: current,
+        flags: casterFlags,
         room,
         now,
         registered,
@@ -165,8 +181,8 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
 
     // 전투상태 순수 조립 — 진행 중 전투의 hp·mp·대기시간은 등록 상태에서 이어받는다. 등록은 게이트 뒤다.
     const state = assemblePlayerCombatState(
-      live,
-      flags,
+      current,
+      casterFlags,
       registered === undefined ? undefined : toCarry(registered),
     )
 
@@ -179,7 +195,7 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
     }
 
     // 대상 해석(부작용 없음) — 이름은 몬스터 먼저, 다음 플레이어. id는 해당 종류만(자기 자신 제외·사람 거부·MUNKIL).
-    const target = resolveCastTarget(deps, room, casterId, flags, selector)
+    const target = resolveCastTarget(deps, room, casterId, casterFlags, selector)
     if (target.kind === 'rejected') {
       return makeErrorEvent('rule_rejected', target.message, command.id)
     }
@@ -228,8 +244,8 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
       // 재조립 前에 등록 상태에 쓴다 — `toCarry`가 다음 단계의 새 전투상태로 이어 나른다(D6, 비영속).
       // registry에서 다시 꺼내는 것은 실행 중 사망 seam이 엔트리를 교체했을 수 있어서다(스펙 §3.3).
       // 미등록이면 실행에 쓴 state에 써서 대기시간이 우회되지 않게 한다.
-      const current = deps.combatRegistry.get(casterId) ?? state
-      current.nextCastAt = now + spellCooldownSeconds(state.class)
+      const registeredState = deps.combatRegistry.get(casterId) ?? state
+      registeredState.nextCastAt = now + spellCooldownSeconds(state.class)
     }
     const nextLive = { ...relive, character }
     deps.liveRegistry.register(nextLive)
@@ -242,7 +258,13 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
     ]
     if (killed) {
       // 사망 seam이 이미 방 creatures[]에서 제거했다. 다른 점유자는 관찰자 2b 단계에서 받는다.
-      events.push({ type: 'world:room', ...projectRoomView(room, deps.resolveCharacterName) })
+      events.push({
+        type: 'world:room',
+        ...projectRoomView(room, deps.resolveCharacterName, {
+          observerId: casterId,
+          isOccupantHidden: deps.isOccupantHidden,
+        }),
+      })
     }
     return events
   }

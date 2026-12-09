@@ -63,7 +63,7 @@ function required<T>(value: T | undefined, what: string): T {
 }
 
 const OK = { ok: true }
-const rejected = (message: string) => ({ ok: false, message })
+const rejected = (message: string) => ({ ok: false, message, passedWait: false })
 
 // ── passesSupportClassGate (P7) ───────────────────────────────────────────────
 

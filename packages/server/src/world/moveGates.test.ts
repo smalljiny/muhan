@@ -10,7 +10,8 @@ import {
   SUB_DM as COMBAT_SUB_DM,
 } from '../combat/constants.js'
 import {
-  evaluateMoveGates,
+  evaluateDepartureGates,
+  evaluateDestinationGates,
   danglingGate,
   lockedGate,
   closedGate,
@@ -23,6 +24,8 @@ import {
   isTimeBlocked,
   isRoomFull,
   MOVE_GATE_ORDER,
+  MOVE_DEPARTURE_GATE_ORDER,
+  MOVE_DESTINATION_GATE_ORDER,
   MOVE_GATE_CLASS,
   XPGUAR,
   XNGHTO,
@@ -32,7 +35,15 @@ import {
   RTHREE,
   type MoveGateActor,
   type MoveGateInput,
+  type MoveGateResult,
 } from './moveGates.js'
+
+// 출발 측 → 목적지 측을 잇는 전체 게이트 평가. tryMove는 두 절반 사이에 은신 단계(14)를 두지만,
+// 게이트 거부 판정만 보는 아래 케이스는 두 절반을 이어 평가하면 된다.
+function evaluateMoveGates(input: MoveGateInput): MoveGateResult {
+  const departure = evaluateDepartureGates(input)
+  return departure.ok ? evaluateDestinationGates(input) : departure
+}
 
 // ── 테스트 픽스처 팩토리 ──────────────────────────────────────────────────────
 
@@ -447,6 +458,70 @@ describe('게이트 검사 순서 (§3.3)', () => {
   })
 })
 
+// ── 출발 측·목적지 측 분할 (D9 — 은신 단계 14가 둘 사이에 온다) ───────────────
+
+describe('게이트 분할 (D9)', () => {
+  it('출발 측은 dangling~등반, 목적지 측은 레벨~패거리결혼이다', () => {
+    expect(MOVE_DEPARTURE_GATE_ORDER).toEqual([
+      'dangling',
+      '침묵',
+      '전투',
+      'XLOCKD',
+      'XCLOSD',
+      '비행',
+      '시간',
+      '경비',
+      '성별',
+      '무소지',
+      '등반',
+    ])
+    expect(MOVE_DESTINATION_GATE_ORDER).toEqual(['레벨', '정원', '패거리결혼'])
+  })
+
+  it('전체 순서는 출발 측 뒤 은신, 그 뒤 목적지 측이다', () => {
+    expect(MOVE_GATE_ORDER).toEqual([
+      ...MOVE_DEPARTURE_GATE_ORDER,
+      '은신',
+      ...MOVE_DESTINATION_GATE_ORDER,
+    ])
+  })
+
+  it('출발 측 평가는 목적지 측 거부(레벨·정원)를 보지 않는다', () => {
+    expect(evaluateDepartureGates(baseInput({ targetRoom: targetWithLevels(99, 0) }))).toEqual({
+      ok: true,
+    })
+    expect(evaluateDepartureGates(baseInput({ targetRoom: makeRoom([RONEPL], 1) }))).toEqual({
+      ok: true,
+    })
+  })
+
+  it('출발 측 평가는 dangling·잠김을 거부한다', () => {
+    expect(evaluateDepartureGates(baseInput({ targetRoom: undefined }))).toEqual({
+      ok: false,
+      reason: '그쪽으로 지도가 없습니다',
+    })
+    expect(evaluateDepartureGates(baseInput({ exit: makeExit([2]) }))).toEqual({
+      ok: false,
+      reason: '문이 잠겨 있습니다',
+    })
+  })
+
+  it('목적지 측 평가는 출발 측 거부(잠김·전투)를 보지 않는다', () => {
+    const sourceRoom = sourceWith(makeMonster('오크', { enemies: ['me'] }))
+    expect(evaluateDestinationGates(baseInput({ sourceRoom, exit: makeExit([2]) }))).toEqual({
+      ok: true,
+    })
+  })
+
+  it('목적지 측 평가는 레벨을 거부한다', () => {
+    expect(
+      evaluateDestinationGates(
+        baseInput({ targetRoom: targetWithLevels(11, 0), actor: withActor({ level: 10 }) }),
+      ),
+    ).toEqual({ ok: false, reason: '레벨 11 이상이어야 그 곳으로 갈 수 있습니다' })
+  })
+})
+
 // ── stub 게이트: 항상 통과 ────────────────────────────────────────────────────
 
 describe('순서-유지 stub 게이트', () => {
@@ -469,7 +544,7 @@ describe('게이트 순수성', () => {
     expect(sourceRoom.creatures).toEqual([monster])
   })
 
-  it('evaluateMoveGates는 입력을 변형하지 않는다', () => {
+  it('출발 측·목적지 측 평가는 입력을 변형하지 않는다', () => {
     const room = makeRoom([RTWOPL], 1)
     const exit = makeExit([XNGHTO])
     const input = baseInput({ exit, targetRoom: room, currentHour: 3 })

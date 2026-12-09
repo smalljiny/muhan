@@ -485,6 +485,30 @@ describe('serverEventSchema (server→client 봉투)', () => {
       expect(serverEventSchema.safeParse({ ...basePresence, change }).success).toBe(false)
     })
 
+    // 은신 전이 델타(v20) — 목록에서 빼기(concealed)·되돌리기(revealed)만 하고 문장은 없다.
+    it.each([
+      ['concealed announce false', { change: 'concealed', announce: false }],
+      ['revealed announce false', { change: 'revealed', announce: false }],
+    ])('%s는 통과한다', (_label, change) => {
+      expect(serverEventSchema.parse({ ...basePresence, change })).toEqual({
+        ...basePresence,
+        change,
+      })
+    })
+
+    it.each([
+      ['announce: true인 concealed', { change: 'concealed', announce: true }],
+      ['announce: true인 revealed', { change: 'revealed', announce: true }],
+      ['announce 없는 concealed', { change: 'concealed' }],
+      ['announce 없는 revealed', { change: 'revealed' }],
+      ['direction이 붙은 concealed', { change: 'concealed', direction: '북', announce: false }],
+      ['direction이 붙은 revealed', { change: 'revealed', direction: '북', announce: false }],
+      ['fled가 붙은 concealed', { change: 'concealed', announce: false, fled: false }],
+      ['fled가 붙은 revealed', { change: 'revealed', announce: false, fled: true }],
+    ])('%s를 거부한다', (_label, change) => {
+      expect(serverEventSchema.safeParse({ ...basePresence, change }).success).toBe(false)
+    })
+
     it.each([
       ['subject.kind가 creature', { kind: 'creature', characterId: 'char-1', name: '타이' }],
       ['subject.kind 누락', { characterId: 'char-1', name: '타이' }],
@@ -509,6 +533,74 @@ describe('serverEventSchema (server→client 봉투)', () => {
     it.each(['roomId', 'subject', 'change'] as const)('%s가 없으면 거부한다 (required)', (key) => {
       const { [key]: _omitted, ...without } = basePresence
       expect(serverEventSchema.safeParse(without).success).toBe(false)
+    })
+  })
+
+  describe('world:hid', () => {
+    it.each([true, false])('succeeded %s를 싣고 통과한다', (succeeded) => {
+      const event = { type: 'world:hid', succeeded }
+      expect(serverEventSchema.parse(event)).toEqual(event)
+    })
+
+    it('succeeded가 없으면 거부한다', () => {
+      expect(serverEventSchema.safeParse({ type: 'world:hid' }).success).toBe(false)
+    })
+
+    it('boolean이 아닌 succeeded를 거부한다', () => {
+      expect(serverEventSchema.safeParse({ type: 'world:hid', succeeded: 'yes' }).success).toBe(
+        false,
+      )
+    })
+
+    it('알 수 없는 키(correlationId 포함)를 거부한다 (상태 이벤트·strict)', () => {
+      expect(
+        serverEventSchema.safeParse({ type: 'world:hid', succeeded: true, correlationId: 'c' })
+          .success,
+      ).toBe(false)
+    })
+  })
+
+  describe('world:hideObserved', () => {
+    const baseObserved = {
+      type: 'world:hideObserved',
+      actor: { characterId: 'char-1', name: '타이' },
+      succeeded: true,
+    }
+
+    it.each([true, false])('succeeded %s를 싣고 통과한다', (succeeded) => {
+      const event = { ...baseObserved, succeeded }
+      expect(serverEventSchema.parse(event)).toEqual(event)
+    })
+
+    it.each(['actor', 'succeeded'] as const)('%s가 없으면 거부한다 (required)', (key) => {
+      const { [key]: _omitted, ...without } = baseObserved
+      expect(serverEventSchema.safeParse(without).success).toBe(false)
+    })
+
+    it.each([
+      ['빈 characterId', { characterId: '', name: '타이' }],
+      ['빈 name', { characterId: 'char-1', name: '' }],
+      ['actor의 알 수 없는 필드', { characterId: 'char-1', name: '타이', kind: 'player' }],
+    ])('%s를 거부한다', (_label, actor) => {
+      expect(serverEventSchema.safeParse({ ...baseObserved, actor }).success).toBe(false)
+    })
+
+    it('최상위의 알 수 없는 키를 거부한다 (strict)', () => {
+      expect(serverEventSchema.safeParse({ ...baseObserved, extra: 1 }).success).toBe(false)
+    })
+  })
+
+  describe('world:stealthFailed', () => {
+    it('필드 없이 통과한다', () => {
+      expect(serverEventSchema.parse({ type: 'world:stealthFailed' })).toEqual({
+        type: 'world:stealthFailed',
+      })
+    })
+
+    it('알 수 없는 키를 거부한다 (strict)', () => {
+      expect(
+        serverEventSchema.safeParse({ type: 'world:stealthFailed', succeeded: false }).success,
+      ).toBe(false)
     })
   })
 

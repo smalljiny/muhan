@@ -1,7 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import type { RoomNode } from 'shared'
 import { F_ISSET, MAGGRE, MGUARD, MUNKIL } from './hexFlags.js'
-import { noopOnRoomEntered, noopOnRoomLeft, tryMove, type TryMoveDeps } from './tryMove.js'
+import {
+  noopOnRoomEntered,
+  noopOnRoomLeft,
+  noopReleaseStealth,
+  tryMove,
+  type TryMoveDeps,
+} from './tryMove.js'
 import { loadWorldGraph } from './worldGraph.js'
 
 /**
@@ -31,6 +37,8 @@ function makeDeps(graph: Map<number, RoomNode>, hour: number): TryMoveDeps {
     broadcastJoin: () => {},
     onRoomEntered: noopOnRoomEntered,
     onRoomLeft: noopOnRoomLeft,
+    stealthRng: () => 1,
+    releaseStealth: noopReleaseStealth,
   }
 }
 
@@ -43,8 +51,15 @@ function walkRoute(hour: number): number {
   for (const [step, exitName] of ROUTE.entries()) {
     const result = tryMove(
       deps,
-      // 게이트가 읽는 level·class·flags는 중립 값(level 10·FIGHTER·플래그 없음)이다.
-      { characterId: 'e2e-walker', currentRoomId, level: 10, class: 4, flags: '0'.repeat(16) },
+      // 게이트가 읽는 level·class·flags는 중립 값(level 10·FIGHTER·플래그 없음·dex 10)이다.
+      {
+        characterId: 'e2e-walker',
+        currentRoomId,
+        level: 10,
+        class: 4,
+        flags: '0'.repeat(16),
+        dexterity: 10,
+      },
       exitName,
       'directional',
     )

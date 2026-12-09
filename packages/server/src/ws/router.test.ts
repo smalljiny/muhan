@@ -5,6 +5,9 @@ import { echoHandler } from './handlers/echo.js'
 import type { ActorContext } from './actorContext.js'
 import type { ChannelPort } from './channelPort.js'
 import type { PermissionPort } from './permissionPort.js'
+import type { HideHandlerDeps } from './handlers/hide.js'
+import { createHideCooldowns } from './hideCooldowns.js'
+import { makeRoom } from '../world/roomFixtures.testutil.js'
 
 // dispatch/echoHandler 시그니처에 추가된 actor 인자용 fixture. 이 스펙에서 actor는 inert(무영향)이며,
 // 레이어 순서·correlationId 반향·Map 안전성·echo 왕복 단언은 actor 값과 무관하게 성립한다.
@@ -407,6 +410,68 @@ describe('dispatch', () => {
       )
       expect(result).toEqual({ outcome: 'handled', events: [] })
       expect(deliver).not.toHaveBeenCalled()
+    })
+
+    it('chat deps의 releaseStealth를 채팅 핸들러에 연결해 say 전달 전에 발화자 은신을 푼다(#247)', () => {
+      const deliver = vi.fn()
+      const releaseStealth = vi.fn(() => undefined)
+      const registry = createCommandRegistry(
+        { deliver },
+        { chat: { resolveSpeakerName: () => '가람', releaseStealth } },
+      )
+      dispatch(
+        registry,
+        { type: 'chat:message', channel: 'say', text: 'x' },
+        testActor,
+        testPermission,
+      )
+      expect(releaseStealth).toHaveBeenCalledTimes(1)
+      expect(releaseStealth).toHaveBeenCalledWith('char-1')
+      expect(deliver).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('world:hide 조건부 등록 (#247)', () => {
+    it('hide deps가 없으면 world:hide는 미등록이라 rejected{unknown_type}이다', () => {
+      const result = dispatch(
+        createCommandRegistry(testChannelPort),
+        { type: 'world:hide' },
+        testActor,
+        testPermission,
+      )
+      expect(result.outcome).toBe('rejected')
+      expect(result.events).toEqual([expect.objectContaining({ code: 'unknown_type' })])
+    })
+
+    it('hide deps가 있으면 world:hide를 숨어 핸들러로 디스패치한다', () => {
+      const live = {
+        character: { _id: 'char-1', class: 8, level: 5, stats: [10, 17, 10, 10, 10] },
+        inventory: [],
+      }
+      const register = vi.fn()
+      const hide = {
+        liveRegistry: { get: () => live, register },
+        resolveRoom: () => makeRoom({ roomId: 5, occupants: new Set(['char-1']) }),
+        now: () => 1000,
+        markCharacterDirty: vi.fn(),
+        stealthRng: () => 1,
+        cooldowns: createHideCooldowns(),
+        resolveCharacterName: () => '가람',
+        sendToRoom: vi.fn(),
+        presence: { broadcastVisibility: vi.fn() },
+        logger: { error: vi.fn() },
+      } as unknown as HideHandlerDeps
+      const result = dispatch(
+        createCommandRegistry(testChannelPort, { hide }),
+        { type: 'world:hide' },
+        testActor,
+        testPermission,
+      )
+      expect(result).toEqual({
+        outcome: 'handled',
+        events: [{ type: 'world:hid', succeeded: true }],
+      })
+      expect(register).toHaveBeenCalledTimes(1)
     })
   })
 

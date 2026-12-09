@@ -85,7 +85,10 @@ export interface HealthPulseWiringDeps {
    * 부활 이동 알림 전용 의존. 방 해석·전송은 최상위 `resolveRoomById`·`sendToCharacter`를, `logError`는 이
    * 처리기의 안전 로거를 합성해 쓴다.
    */
-  readonly revival: Pick<RevivalNoticeDeps, 'resolveCharacterName' | 'presence'>
+  readonly revival: Pick<
+    RevivalNoticeDeps,
+    'resolveCharacterName' | 'isOccupantHidden' | 'presence'
+  >
   readonly logger: EntryLogger
 }
 

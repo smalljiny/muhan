@@ -20,6 +20,11 @@ import { F_ISSET, MDINVI, MPGUAR, PINVIS } from './hexFlags.js'
  *
  * 순수성: 모든 게이트는 입력을 읽기만 하고 변형하지 않는다(출구 flags·방 occupants·actor 불변).
  *   문 상태 변경은 door.ts 전이 함수의 carve-out이지 게이트의 책임이 아니다.
+ *
+ * 분할(#247 D9): 게이트 14 '은신'은 거부가 아니라 부수효과(은신 유지 굴림·해제)라 게이트 배열 밖에 둔다.
+ *   게이트를 출발 측(1b~13, `evaluateDepartureGates`)과 목적지 측(15~20, `evaluateDestinationGates`)으로
+ *   나누고, tryMove가 그 사이에서 은신 단계를 실행한다. 출발 측에 거부되면 굴리지 않고, 목적지 측에
+ *   거부되면 이미 굴린 결과(해제 포함)가 남는다 — 원본 `command2.c:467-492` 뒤 `:509-550` 거부와 같다.
  */
 
 // ── 신규 플래그 비트 상수 (mtype.h 오라클 검증 완료) ──────────────────────────
@@ -247,12 +252,20 @@ interface MoveGate {
   readonly evaluate: (input: MoveGateInput) => MoveGateResult
 }
 
+/** 게이트 목록을 순서대로 평가해 첫 거부를 반환한다. 모두 통과하면 PASS. */
+function evaluateGates(gates: readonly MoveGate[], input: MoveGateInput): MoveGateResult {
+  for (const gate of gates) {
+    const result = gate.evaluate(input)
+    if (!result.ok) return result
+  }
+  return PASS
+}
+
 /**
- * 게이트 검사 — spec §3.3 표 순서(1b~20)를 배열 순서로 인코딩한다. 각 stub 항목의 주석은
- * 실 강제를 붙일 대기 에픽이고, 강제 항목은 "강제"로 표기한다. 시간(7·8)·성별(10·11)·레벨(15·16)·패거리결혼(18·19·20)은
- * §3.3가 묶은 행 단위로 한 항목씩 배치한다.
+ * 출발 측 게이트(1b~13) — spec §3.3 표 순서를 배열 순서로 인코딩한다. 각 stub 항목의 주석은 실 강제를 붙일
+ * 대기 에픽이고, 강제 항목은 "강제"로 표기한다. 시간(7·8)·성별(10·11)은 §3.3가 묶은 행 단위로 한 항목씩 둔다.
  */
-const MOVE_GATE_GAUNTLET: readonly MoveGate[] = [
+const MOVE_DEPARTURE_GATES: readonly MoveGate[] = [
   { name: 'dangling', evaluate: danglingGate }, // 1b 강제
   { name: '침묵', evaluate: passStub }, // 2 PSILNC — E5
   { name: '전투', evaluate: combatGate }, // 3 ply_is_attacking 강제
@@ -264,24 +277,47 @@ const MOVE_GATE_GAUNTLET: readonly MoveGate[] = [
   { name: '성별', evaluate: passStub }, // 10·11 XFEMAL/XMALES — E5
   { name: '무소지', evaluate: passStub }, // 12 XNAKED — E5/E6
   { name: '등반', evaluate: passStub }, // 13 XCLIMB/XREPEL — E5/E6
-  { name: '은신', evaluate: passStub }, // 14 은신 유지 — E5/E6
+]
+
+/**
+ * 목적지 측 게이트(15~20) — 도착 방 레벨·정원·패거리결혼. 레벨(15·16)·패거리결혼(18·19·20)은 §3.3가 묶은
+ * 행 단위로 한 항목씩 둔다.
+ */
+const MOVE_DESTINATION_GATES: readonly MoveGate[] = [
   { name: '레벨', evaluate: levelGate }, // 15·16 lolevel/hilevel 강제
   { name: '정원', evaluate: capacityGate }, // 17 강제(근사)
   { name: '패거리결혼', evaluate: passStub }, // 18·19·20 RFAMIL/RONFML/RONMAR — E5/E7
 ]
 
-/** 게이트 검사의 게이트 이름을 §3.3 순서대로 나열한다 — 순서 검증 테스트에 노출한다. */
-export const MOVE_GATE_ORDER: readonly string[] = MOVE_GATE_GAUNTLET.map((gate) => gate.name)
+/** 출발 측 게이트 이름(1b~13 순서) — 분할 검증 테스트에 노출한다. */
+export const MOVE_DEPARTURE_GATE_ORDER: readonly string[] = MOVE_DEPARTURE_GATES.map((g) => g.name)
+
+/** 목적지 측 게이트 이름(15~20 순서) — 분할 검증 테스트에 노출한다. */
+export const MOVE_DESTINATION_GATE_ORDER: readonly string[] = MOVE_DESTINATION_GATES.map(
+  (g) => g.name,
+)
 
 /**
- * 이동 게이트 검사를 순차 평가한다. §3.3 순서대로 각 게이트를 호출하고, 첫 거부에서
- * 즉시 정지해 그 거부 결과를 반환한다. 모든 게이트를 통과하면 { ok: true }를 반환한다.
- * 순수 함수 — 입력을 변형하지 않는다.
+ * 이동 단계 전체 이름을 §3.3 순서대로 나열한다 — 출발 측, 은신 유지 단계(14, tryMove 담당), 목적지 측.
+ * 순서 검증 테스트에 노출한다.
  */
-export function evaluateMoveGates(input: MoveGateInput): MoveGateResult {
-  for (const gate of MOVE_GATE_GAUNTLET) {
-    const result = gate.evaluate(input)
-    if (!result.ok) return result
-  }
-  return PASS
+export const MOVE_GATE_ORDER: readonly string[] = [
+  ...MOVE_DEPARTURE_GATE_ORDER,
+  '은신',
+  ...MOVE_DESTINATION_GATE_ORDER,
+]
+
+/**
+ * 출발 측 게이트(1b~13)를 순차 평가한다. 첫 거부에서 즉시 정지해 그 결과를 반환하고, 모두 통과하면
+ * { ok: true }다. 순수 함수 — 입력을 변형하지 않는다.
+ */
+export function evaluateDepartureGates(input: MoveGateInput): MoveGateResult {
+  return evaluateGates(MOVE_DEPARTURE_GATES, input)
+}
+
+/**
+ * 목적지 측 게이트(15~20)를 순차 평가한다. tryMove가 은신 유지 단계(14) 뒤에 부른다. 순수 함수.
+ */
+export function evaluateDestinationGates(input: MoveGateInput): MoveGateResult {
+  return evaluateGates(MOVE_DESTINATION_GATES, input)
 }

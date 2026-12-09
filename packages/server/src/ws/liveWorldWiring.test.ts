@@ -17,6 +17,7 @@ import { createConnectionContext, type ConnectionContext } from './connection.js
 import { createSessionRegistry } from './sessionRegistry.js'
 import { createCommandRegistry, dispatch } from './router.js'
 import { createMoveHandler } from './handlers/move.js'
+import { createHideHandler } from './handlers/hide.js'
 import { buildSessionLiveWorld } from './liveWorldBinding.js'
 import { createNoopChannelAdapter } from './noopChannelAdapter.js'
 import type { ChannelDeliveryContext, ChannelPort } from './channelPort.js'
@@ -240,6 +241,132 @@ describe('createLiveWorldWiring — presence 방송기 연결', () => {
     ])
     // 다른 방(200) 점유자에게는 가지 않는다.
     expect(presenceTo(sendToCharacter, 'char-3')).toEqual([])
+  })
+
+  it('releaseStealth는 같은 레지스트리·마킹·presence 방송기로 활성 은신을 풀고 관찰자에게 revealed를 보낸다(#247)', () => {
+    const { h } = makePresenceWorld()
+    h.liveRegistry.register({
+      character: { ...makeCharacter('char-1', 100), hidden: { until: NOW_TICK } },
+      inventory: [],
+    })
+    const sendToCharacter: SendSpy = vi.fn()
+
+    const wiring = createLiveWorldWiring(h.bundle, { sendToCharacter })
+    const released = wiring.releaseStealth('char-1')
+
+    expect(released?.character.hidden).toBeNull()
+    expect(h.liveRegistry.get('char-1')).toBe(released)
+    expect(h.markDirty).toHaveBeenCalledTimes(1)
+    expect(h.markDirty).toHaveBeenCalledWith(
+      'characters',
+      'char-1',
+      expect.objectContaining({ hidden: null }),
+    )
+    expect(presenceTo(sendToCharacter, 'char-2')).toEqual([
+      {
+        type: 'world:presence',
+        roomId: 100,
+        subject: { kind: 'player', characterId: 'char-1', name: '테스토스' },
+        change: { change: 'revealed', announce: false },
+      },
+    ])
+    expect(presenceTo(sendToCharacter, 'char-1')).toEqual([])
+    expect(presenceTo(sendToCharacter, 'char-3')).toEqual([])
+  })
+
+  it('tryMoveDeps는 숨어와 같은 stealthRng를 싣고 releaseStealth가 같은 해제 헬퍼로 은신을 푼다(#247)', () => {
+    const { h } = makePresenceWorld()
+    h.liveRegistry.register({
+      character: { ...makeCharacter('char-1', 100), hidden: { until: NOW_TICK } },
+      inventory: [],
+    })
+    const sendToCharacter: SendSpy = vi.fn()
+
+    const wiring = createLiveWorldWiring(h.bundle, { sendToCharacter })
+    wiring.moveDeps.tryMoveDeps.releaseStealth({ characterId: 'char-1', currentRoomId: 100 })
+
+    expect(wiring.moveDeps.tryMoveDeps.stealthRng).toBe(wiring.hideDeps.stealthRng)
+    expect(h.liveRegistry.get('char-1')?.character.hidden).toBeNull()
+    expect(presenceTo(sendToCharacter, 'char-2')).toEqual([
+      expect.objectContaining({ change: { change: 'revealed', announce: false } }),
+    ])
+  })
+
+  it('getDeps·studyDeps는 묶음의 releaseStealth와 같은 해제 헬퍼 참조를 싣는다(#247 #3)', () => {
+    const { h } = makePresenceWorld()
+
+    const wiring = createLiveWorldWiring(h.bundle, { sendToCharacter: vi.fn() })
+
+    expect(wiring.getDeps.releaseStealth).toBe(wiring.releaseStealth)
+    expect(wiring.studyDeps.releaseStealth).toBe(wiring.releaseStealth)
+  })
+
+  it('attackDeps·castDeps·fleeDeps는 묶음의 releaseStealth와 같은 해제 헬퍼 참조를 싣는다(#247 #3)', () => {
+    const { h } = makePresenceWorld()
+
+    const wiring = createLiveWorldWiring(h.bundle, { sendToCharacter: vi.fn() })
+
+    expect(wiring.attackDeps.releaseStealth).toBe(wiring.releaseStealth)
+    expect(wiring.castDeps.releaseStealth).toBe(wiring.releaseStealth)
+    expect(wiring.fleeDeps.releaseStealth).toBe(wiring.releaseStealth)
+  })
+
+  it('hideDeps는 다른 명령 deps와 같은 레지스트리·마킹·방 리졸버·이름 리졸버·방 송신기를 싣는다(#247 #3)', () => {
+    const { h } = makePresenceWorld()
+
+    const wiring = createLiveWorldWiring(h.bundle, { sendToCharacter: vi.fn() })
+
+    expect(wiring.hideDeps.liveRegistry).toBe(h.liveRegistry)
+    expect(wiring.hideDeps.markCharacterDirty).toBe(wiring.markCharacterDirty)
+    expect(wiring.hideDeps.resolveRoom).toBe(wiring.resolveRoom)
+    expect(wiring.hideDeps.resolveCharacterName).toBe(wiring.getDeps.resolveCharacterName)
+    expect(wiring.hideDeps.sendToRoom).toBe(wiring.getDeps.sendToRoom)
+    expect(wiring.hideDeps.now).toBe(h.bundle.now)
+  })
+
+  it('숨어 성공은 같은 presence 방송기·전송 함수로 관찰자에게 hideObserved와 concealed를 보낸다(#247)', () => {
+    const { h } = makePresenceWorld()
+    const sendToCharacter: SendSpy = vi.fn()
+    const wiring = createLiveWorldWiring(h.bundle, { sendToCharacter })
+
+    const result = createHideHandler({ ...wiring.hideDeps, stealthRng: () => 1 })(
+      { type: 'world:hide' },
+      { accountId: 'acct-1', characterId: 'char-1' },
+    )
+
+    expect(result).toEqual([{ type: 'world:hid', succeeded: true }])
+    expect(h.liveRegistry.get('char-1')?.character.hidden).toEqual({ until: NOW_TICK + 300 })
+    const toObserver = sendToCharacter.mock.calls
+      .filter(([to]) => to === 'char-2')
+      .map(([, event]) => event)
+    expect(toObserver).toEqual([
+      {
+        type: 'world:hideObserved',
+        actor: { characterId: 'char-1', name: '테스토스' },
+        succeeded: true,
+      },
+      {
+        type: 'world:presence',
+        roomId: 100,
+        subject: { kind: 'player', characterId: 'char-1', name: '테스토스' },
+        change: { change: 'concealed', announce: false },
+      },
+    ])
+    expect(sendToCharacter.mock.calls.filter(([to]) => to === 'char-1')).toEqual([])
+  })
+
+  it('세션 종결(entry.release)은 숨어 대기를 지운다(#247 D4)', () => {
+    const { h } = makePresenceWorld()
+    const wiring = createLiveWorldWiring(h.bundle, { sendToCharacter: vi.fn() })
+    createHideHandler({ ...wiring.hideDeps, stealthRng: () => 100 })(
+      { type: 'world:hide' },
+      { accountId: 'acct-1', characterId: 'char-1' },
+    )
+    expect(wiring.hideDeps.cooldowns.remaining('char-1', NOW_TICK)).toBe(15)
+
+    wiring.liveWorldBinding.entry.release('char-1')
+
+    expect(wiring.hideDeps.cooldowns.remaining('char-1', NOW_TICK)).toBe(0)
   })
 
   it('전송 인자가 없으면 이동·진입·종료가 예외 없이 끝나고 점유 상태가 갱신된다', () => {
@@ -503,6 +630,7 @@ describe('createLiveWorldWiring (순수 팩토리)', () => {
       'markCharacterDirty',
       'markObjectDeleted',
       'now',
+      'releaseStealth',
     ])
     // characters 스냅샷 헬퍼는 moveDeps·trainDeps와 **같은 인스턴스**다(계약 단일화).
     expect(wiring.studyDeps.markCharacterDirty).toBe(wiring.markCharacterDirty)
@@ -710,6 +838,83 @@ describe('방 스코프 대상 리졸버 노출 (몬스터·플레이어)', () =
   })
 })
 
+/**
+ * 점유자 은신 판정(#247) — wiring이 `resolveActorFlags`의 PHIDDN으로 **1회** 만들어 모든 world:room 생산자
+ * deps에 같은 참조를 싣는다(#3). 노출되지 않는 통지기 deps(방 변화·라운드·health-pulse)는 동작으로 확인한다
+ * (`liveWorldWiring.roomChanged.test.ts`).
+ */
+describe('createLiveWorldWiring — 점유자 은신 판정(isOccupantHidden)', () => {
+  function hiddenCharacter(id: string, room: number, until: number | null): Character {
+    return { ...makeCharacter(id, room), hidden: until === null ? null : { until } }
+  }
+
+  it('노출된 모든 world:room 생산자 deps가 같은 isOccupantHidden 참조를 싣는다(#3)', () => {
+    const h = makeBundle(new Map<number, RoomNode>([[3, makeRoom(3)]]))
+
+    const wiring = createLiveWorldWiring(h.bundle)
+
+    const shared = wiring.liveWorldBinding.isOccupantHidden
+    expect(typeof shared).toBe('function')
+    expect(wiring.moveDeps.isOccupantHidden).toBe(shared)
+    expect(wiring.fleeDeps.isOccupantHidden).toBe(shared)
+    expect(wiring.attackDeps.isOccupantHidden).toBe(shared)
+    expect(wiring.castDeps.isOccupantHidden).toBe(shared)
+    expect(wiring.getDeps.isOccupantHidden).toBe(shared)
+  })
+
+  it('라이브 문서의 활성 은신(until >= now)만 true다 — 만료·null·미등록은 false', () => {
+    const h = makeBundle(new Map<number, RoomNode>([[3, makeRoom(3)]]))
+    h.liveRegistry.register({ character: hiddenCharacter('active', 3, NOW_TICK), inventory: [] })
+    h.liveRegistry.register({
+      character: hiddenCharacter('expired', 3, NOW_TICK - 1),
+      inventory: [],
+    })
+    h.liveRegistry.register({ character: hiddenCharacter('plain', 3, null), inventory: [] })
+
+    const isHidden = createLiveWorldWiring(h.bundle).liveWorldBinding.isOccupantHidden
+
+    expect(isHidden('active')).toBe(true)
+    expect(isHidden('expired')).toBe(false)
+    expect(isHidden('plain')).toBe(false)
+    expect(isHidden('unknown')).toBe(false)
+  })
+
+  it('진입·이동 world:room이 숨은 다른 점유자를 빼고 숨은 본인은 남긴다', () => {
+    const roomA = makeRoom(100, ['mover'], [{ name: '동', targetRoomId: 200 }])
+    const roomB = makeRoom(200, ['hider'], [{ name: '서', targetRoomId: 100 }])
+    const h = makeBundle(
+      new Map<number, RoomNode>([
+        [100, roomA],
+        [200, roomB],
+      ]),
+    )
+    h.liveRegistry.register({ character: makeCharacter('mover', 100), inventory: [] })
+    h.liveRegistry.register({
+      character: hiddenCharacter('hider', 200, NOW_TICK + 10),
+      inventory: [],
+    })
+
+    const wiring = createLiveWorldWiring(h.bundle)
+    const moveEvent = createMoveHandler(wiring.moveDeps)(
+      { type: 'world:move', direction: '동' },
+      { accountId: 'acct-1', characterId: 'mover' },
+    )
+    const liveWorld = buildSessionLiveWorld(wiring.liveWorldBinding)
+
+    expect(moveEvent).toMatchObject({
+      type: 'world:room',
+      occupants: [{ characterId: 'mover', name: '테스토스' }],
+    })
+    expect(liveWorld.roomSummary(200, 'hider')?.occupants.map((o) => o.characterId)).toEqual([
+      'hider',
+      'mover',
+    ])
+    expect(liveWorld.roomSummary(200, 'mover')?.occupants.map((o) => o.characterId)).toEqual([
+      'mover',
+    ])
+  })
+})
+
 describe('world:room 두 생산자 페이로드 동일성 (진입 vs 이동)', () => {
   it('같은 방에 대해 enterCommand 경로(roomSummary)와 이동 경로(move 핸들러)가 같은 페이로드를 낸다', () => {
     // A=100 →'동'→ B=200. char-1이 A에 있다가 B로 이동한 뒤, 같은 B에 대한 두 경로의 페이로드를 비교한다.
@@ -736,7 +941,7 @@ describe('world:room 두 생산자 페이로드 동일성 (진입 vs 이동)', (
     )
 
     // 이동이 끝난 뒤(점유자가 B에 있는 상태)의 같은 방을 진입 경로가 요약한다.
-    const entrySummary = buildSessionLiveWorld(wiring.liveWorldBinding).roomSummary(200)
+    const entrySummary = buildSessionLiveWorld(wiring.liveWorldBinding).roomSummary(200, 'char-1')
 
     expect(entrySummary).toBeDefined()
     // non-vacuous: 두 페이로드 모두 실제 점유자·아이템·몬스터·출구를 담는다(빈 값 비교가 아니다).

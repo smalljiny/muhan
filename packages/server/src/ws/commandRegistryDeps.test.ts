@@ -20,6 +20,8 @@ const wiring = {
   getDeps: { tag: 'get' },
   inventoryDeps: { tag: 'inventory' },
   fleeDeps: { tag: 'flee' },
+  hideDeps: { tag: 'hide' },
+  releaseStealth: () => undefined,
 } as unknown as CommandDepsWiring
 
 describe('buildGameCommandDeps', () => {
@@ -31,6 +33,7 @@ describe('buildGameCommandDeps', () => {
     const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
 
     expect(deps?.chat?.resolveSpeakerName).toBe(resolveFromWiring)
+    expect(deps?.chat?.releaseStealth).toBe(wiring.releaseStealth)
     expect(deps?.move).toBe(wiring.moveDeps)
     expect(deps?.train).toBe(wiring.trainDeps)
     expect(deps?.study).toBe(wiring.studyDeps)
@@ -39,6 +42,7 @@ describe('buildGameCommandDeps', () => {
     expect(deps?.get).toBe(wiring.getDeps)
     expect(deps?.inventory).toBe(wiring.inventoryDeps)
     expect(deps?.flee).toBe(wiring.fleeDeps)
+    expect(deps?.hide).toBe(wiring.hideDeps)
   })
 
   it('명시 라이브 월드만 있으면(묶음 없음) 채팅 이름 출처만 싣고 규칙 명령은 미등록이다', () => {

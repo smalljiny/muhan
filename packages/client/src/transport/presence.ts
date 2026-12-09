@@ -1,6 +1,7 @@
 // world:presence 델타를 방 상태에 반영하는 순수 함수 — 점유자 목록 갱신과 원본 문장 알림 조립.
 // 문장은 원본처럼 조사를 계산하지 않는 고정 문장이다: 원본은 플레이어 이름 뒤에 항상 `님`을 붙이므로
-// 받침 유무와 상관없이 `<이름>님이 …`가 된다. exited는 원본이 알리지 않아 문장이 없다.
+// 받침 유무와 상관없이 `<이름>님이 …`가 된다. exited는 원본이 알리지 않아 문장이 없다. 은신 전이
+// concealed·revealed(#247)도 문장 없이 점유자 목록만 고친다.
 
 import type { ServerEvent } from 'shared/protocol'
 import { appendBounded } from './appendBounded.js'
@@ -12,7 +13,10 @@ export type PresenceEvent = Extract<ServerEvent, { type: 'world:presence' }>
 /** 방 상태가 유지하는 최근 알림 문장 수 상한. */
 export const NOTICE_LIMIT = 20
 
-/** 통지를 원본 문장으로 만든다. 문장이 없는 변화(exited)는 null이다. announce 여부는 보지 않는다. */
+/**
+ * 통지를 원본 문장으로 만든다. 문장이 없는 변화(exited·concealed·revealed)는 null이다. announce 여부는
+ * 보지 않는다.
+ */
 export function formatPresenceNotice(event: PresenceEvent): string | null {
   const name = event.subject.name
   switch (event.change.change) {
@@ -25,6 +29,8 @@ export function formatPresenceNotice(event: PresenceEvent): string | null {
     case 'entered':
       return `${name}님이 도착하였습니다.`
     case 'exited':
+    case 'concealed':
+    case 'revealed':
       return null
   }
 }
@@ -39,9 +45,11 @@ function nextOccupants(
   switch (event.change.change) {
     case 'moved-in':
     case 'entered':
+    case 'revealed':
       return present ? occupants : [...occupants, { characterId, name }]
     case 'moved-out':
     case 'exited':
+    case 'concealed':
       return present ? occupants.filter((o) => o.characterId !== characterId) : occupants
   }
 }

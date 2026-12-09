@@ -43,6 +43,7 @@ import { CARETAKER } from '../combat/constants.js'
  * 뒤에만 전투상태를 조립한다. `checkCastGates`는 둘의 합성이다.
  *
  * 오라클의 `F_CLR(ply_ptr, PHIDDN)`(magic1.c:86 — 대기시간 통과 뒤 은신 해제)은 부작용이라 여기서 하지 않는다.
+ * 해제는 호출부가 ⑤ 통과(ok 또는 passedWait)로 판단한다(#247).
  * 플래그는 호출부가 `composeCharacterFlags(character, now)`로 1회 합성해 넘긴다(공격 핸들러 선례).
  */
 
@@ -68,10 +69,18 @@ export interface CastGateInput extends CastSpellGateInput {
   readonly caster: Caster
 }
 
-/** 게이트 거부 — 사람용 문구. */
+/**
+ * 게이트 거부 — 사람용 문구와 ⑤ 대기 통과 여부.
+ *
+ * `passedWait`는 `checkSpellGates` 호출부(`handlers/cast.ts`) 전용 의미다 — ⑤를 통과한 뒤의 거부(⑥ 미지원 주문)만
+ * true이고, 호출부는 `ok || passedWait`이면 은신을 푼다(magic1.c:86, #247). ⑦·⑧(`checkCasterGates`)·지원 ⑧
+ * (`checkSupportGates`) 거부는 ⑤ 뒤에 오지만 false다 — 그 시점에는 호출부가 이미 ①~⑥ 통과로 해제를 마쳤다.
+ * 따라서 합성 함수 `checkCastGates`는 ⑤ 통과 후 거부여도 `passedWait: false`일 수 있다.
+ */
 export interface CastGateRejection {
   readonly ok: false
   readonly message: string
+  readonly passedWait: boolean
 }
 
 /** 공격 주문 통과 — 해석된 주문번호와 공격 주문 파라미터. */
@@ -129,8 +138,8 @@ export function pleaseWaitMessage(seconds: number): string {
   return seconds === 1 ? '1초만 기다리세요.' : `${seconds}초동안 기다리세요.`
 }
 
-function reject(message: string): CastGateRejection {
-  return { ok: false, message }
+function reject(message: string, passedWait = false): CastGateRejection {
+  return { ok: false, message, passedWait }
 }
 
 /**
@@ -175,7 +184,7 @@ export function checkSpellGates(input: CastSpellGateInput): CastGateResult {
   if (osp !== undefined) return { ok: true, kind: 'offensive', spellNo, osp }
   const spell = SUPPORT_SPELLS.get(spellNo)
   if (spell !== undefined) return { ok: true, kind: 'support', spellNo, spell }
-  return reject(CAST_GATE_MESSAGES.notOffensive)
+  return reject(CAST_GATE_MESSAGES.notOffensive, true)
 }
 
 /**
@@ -373,7 +382,7 @@ function passesSupportStep(caster: Caster, spell: SupportSpell, step: SupportGat
 export function checkSupportGates(caster: Caster, spell: SupportSpell): SupportGateResult {
   for (const step of spell.gateOrder) {
     if (!passesSupportStep(caster, spell, step)) {
-      return { ok: false, message: supportMessage(spell, step) }
+      return reject(supportMessage(spell, step))
     }
   }
   return { ok: true }

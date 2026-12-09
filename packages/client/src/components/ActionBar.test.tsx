@@ -9,7 +9,14 @@ describe('ActionBar', () => {
     const user = userEvent.setup()
     const onTrain = vi.fn()
     const onListInventory = vi.fn()
-    render(<ActionBar onTrain={onTrain} onListInventory={onListInventory} onFlee={vi.fn()} />)
+    render(
+      <ActionBar
+        onTrain={onTrain}
+        onListInventory={onListInventory}
+        onFlee={vi.fn()}
+        onHide={vi.fn()}
+      />,
+    )
 
     await user.click(screen.getByRole('button', { name: '수련' }))
 
@@ -21,7 +28,14 @@ describe('ActionBar', () => {
     const user = userEvent.setup()
     const onTrain = vi.fn()
     const onListInventory = vi.fn()
-    render(<ActionBar onTrain={onTrain} onListInventory={onListInventory} onFlee={vi.fn()} />)
+    render(
+      <ActionBar
+        onTrain={onTrain}
+        onListInventory={onListInventory}
+        onFlee={vi.fn()}
+        onHide={vi.fn()}
+      />,
+    )
 
     await user.click(screen.getByRole('button', { name: '소지품' }))
 
@@ -30,14 +44,18 @@ describe('ActionBar', () => {
   })
 
   it('uses type="button" so the buttons never submit an enclosing form', () => {
-    render(<ActionBar onTrain={vi.fn()} onListInventory={vi.fn()} onFlee={vi.fn()} />)
+    render(
+      <ActionBar onTrain={vi.fn()} onListInventory={vi.fn()} onFlee={vi.fn()} onHide={vi.fn()} />,
+    )
 
     expect(screen.getByRole('button', { name: '수련' })).toHaveAttribute('type', 'button')
     expect(screen.getByRole('button', { name: '소지품' })).toHaveAttribute('type', 'button')
   })
 
   it('does not use the study alias 연마 as a label (D6)', () => {
-    render(<ActionBar onTrain={vi.fn()} onListInventory={vi.fn()} onFlee={vi.fn()} />)
+    render(
+      <ActionBar onTrain={vi.fn()} onListInventory={vi.fn()} onFlee={vi.fn()} onHide={vi.fn()} />,
+    )
 
     expect(screen.queryByRole('button', { name: '연마' })).not.toBeInTheDocument()
   })
@@ -47,7 +65,13 @@ describe('ActionBar', () => {
     const onTrain = vi.fn()
     const onListInventory = vi.fn()
     render(
-      <ActionBar onTrain={onTrain} onListInventory={onListInventory} onFlee={vi.fn()} disabled />,
+      <ActionBar
+        onTrain={onTrain}
+        onListInventory={onListInventory}
+        onFlee={vi.fn()}
+        onHide={vi.fn()}
+        disabled
+      />,
     )
 
     const train = screen.getByRole('button', { name: '수련' })
@@ -67,7 +91,14 @@ describe('ActionBar', () => {
     const onTrain = vi.fn()
     const onListInventory = vi.fn()
     const onFlee = vi.fn()
-    render(<ActionBar onTrain={onTrain} onListInventory={onListInventory} onFlee={onFlee} />)
+    render(
+      <ActionBar
+        onTrain={onTrain}
+        onListInventory={onListInventory}
+        onFlee={onFlee}
+        onHide={vi.fn()}
+      />,
+    )
 
     const flee = screen.getByRole('button', { name: '도망' })
     expect(flee).toHaveAttribute('type', 'button')
@@ -82,12 +113,59 @@ describe('ActionBar', () => {
   it('disables the 도망 button and never calls onFlee when disabled', async () => {
     const user = userEvent.setup()
     const onFlee = vi.fn()
-    render(<ActionBar onTrain={vi.fn()} onListInventory={vi.fn()} onFlee={onFlee} disabled />)
+    render(
+      <ActionBar
+        onTrain={vi.fn()}
+        onListInventory={vi.fn()}
+        onFlee={onFlee}
+        onHide={vi.fn()}
+        disabled
+      />,
+    )
 
     const flee = screen.getByRole('button', { name: '도망' })
     expect(flee).toBeDisabled()
     await user.click(flee)
 
     expect(onFlee).not.toHaveBeenCalled()
+  })
+
+  it('places the 숨어 button after 도망 and calls onHide once with no arguments', async () => {
+    const user = userEvent.setup()
+    const onFlee = vi.fn()
+    const onHide = vi.fn()
+    render(
+      <ActionBar onTrain={vi.fn()} onListInventory={vi.fn()} onFlee={onFlee} onHide={onHide} />,
+    )
+
+    const labels = screen.getAllByRole('button').map((button) => button.textContent)
+    expect(labels).toEqual(['수련', '소지품', '도망', '숨어'])
+    const hide = screen.getByRole('button', { name: '숨어' })
+    expect(hide).toHaveAttribute('type', 'button')
+    await user.click(hide)
+
+    expect(onHide).toHaveBeenCalledTimes(1)
+    expect(onHide).toHaveBeenCalledWith()
+    expect(onFlee).not.toHaveBeenCalled()
+  })
+
+  it('disables the 숨어 button and never calls onHide when disabled', async () => {
+    const user = userEvent.setup()
+    const onHide = vi.fn()
+    render(
+      <ActionBar
+        onTrain={vi.fn()}
+        onListInventory={vi.fn()}
+        onFlee={vi.fn()}
+        onHide={onHide}
+        disabled
+      />,
+    )
+
+    const hide = screen.getByRole('button', { name: '숨어' })
+    expect(hide).toBeDisabled()
+    await user.click(hide)
+
+    expect(onHide).not.toHaveBeenCalled()
   })
 })

@@ -105,10 +105,37 @@ raw `flags` hex 필드를 두지 않는 규약대로, 성격 플래그도 플래
 |---|---|---|
 | `combat/aggro.ts` `selectAggroTarget` | PHIDDN(1)·PDMINV(10) | 은신·DM투명 대상을 선공 후보에서 제외한다(같은 함수가 읽는 PINVIS는 `projectBuffFlags` 소유) |
 | `combat/pvp.ts` `checkPvpGate` | PCHAOS(28)·PFAMIL(55) | 입력 비트가 이제 생산된다. 다만 `attack.ts`가 플레이어 대상을 일괄 거부하므로 게이트는 열리지 않는다([#248](https://github.com/smalljiny/muhan/issues/248)) |
-| `world/presence.ts` | PHIDDN·PDMINV | `announce` 억제 판정 |
+| `world/presence.ts` | PHIDDN·PDMINV | `announce` 억제 판정과 숨은 주체 등장·종료 이벤트 미전송 판정 |
+| `world/roomView.ts` | PHIDDN | 방 점유자 목록에서 숨은 사람을 뺀다(본인 목록은 유지) |
 | `combat/flee.ts` `wimpyValue` | PWIMPY(14) | 자동 도주 판정. 연결은 [#198](https://github.com/smalljiny/muhan/issues/198) 잔여 범위다 |
 
-플래그를 켜고 끄는 명령(은신·sneak [#247](https://github.com/smalljiny/muhan/issues/247), 혼돈 물약, "도망수치", 패거리, DM 투명)은 이 계층 밖이다. 그 명령은 아래 갱신 seam으로 필드만 바꾼다.
+은신의 활성 판정은 `isHiddenActive(c, now)`(`hidden != null && hidden.until >= now`) 한 곳이다. 비트 변환과 이동 은신 유지, 숨어 재시도 판정이 같은 기준을 쓴다. 해제 헬퍼만 만료 은신도 정리하려고 `hidden != null`을 본다(아래 §은신 라이브 작성자와 해제 지점). `until === now`는 활성이고 `until < now`는 만료다.
+
+플래그를 켜고 끄는 명령(혼돈 물약, "도망수치", 패거리, DM 투명)은 이 계층 밖이다. 그 명령은 아래 갱신 seam으로 필드만 바꾼다.
+
+### 은신 라이브 작성자와 해제 지점 ([#247](https://github.com/smalljiny/muhan/issues/247))
+
+`hidden`의 라이브 작성자는 두 곳이다.
+
+- **숨어(`world:hide`)** — 성공하면 `setHidden(c, now + 300)`, 실패하면 이미 활성 은신일 때만 `setHidden(c, null)`이다. `now`는 묶음 단일 월드 틱이다. 만료 기준 "마지막 시도 시각 + 300"은 실패 시 은신이 꺼지므로 "성공 시각 + 300"과 같다.
+- **해제 헬퍼(`ws/stealthRelease.ts`의 `releaseStealth`)** — `hidden` 키가 남아 있으면 만료 여부와 무관하게 null로 정리하고 dirty 표시한 뒤 같은 방 관찰자에게 `revealed`를 보낸다. `hidden`이 null이거나 키가 없으면 쓰지 않는다. 반환 엔트리를 이후 단계에서 써야 하며(`releaseStealth(id) ?? live`), 이전 엔트리로 되쓰면 `hidden`이 되살아난다.
+
+해제 지점은 원본 `F_CLR(PHIDDN)` 위치를 따른다.
+
+| 명령 | 해제 시점 |
+|---|---|
+| say·yell(`chat:message`) | 핸들러 진입 직후(포트 chat에는 침묵 검사가 없다) |
+| 소셜(`chat:emote`) | 핸들러 진입 직후 |
+| 줍기(`item:get`) | 인자 검증 뒤, 대상 해석 전(판정 거부여도 풀린다) |
+| 연마(`progress:study`) | 클래스 검사 뒤(성공과 `no-spell` 거부) |
+| 공격(`combat:attack`) | 쿨다운 게이트와 대상 해석 뒤, 공격 타이머 세팅 앞 |
+| 시전(`progress:cast`) | 대기 검사 통과 직후(`passedWait`), 미지원 주문 거부 앞 |
+| 도망(`combat:flee`) | 출구 확정 뒤 |
+| 이동(`world:move`) | 은신 유지 굴림 단계([movement-rooms.md](movement-rooms.md) §은신 유지 단계) |
+
+잡담(`broadcast` 채널)·환호는 원본이 은신을 풀지 않아 해제하지 않는다.
+
+**sneak(은신술)·MBLOCK은 이식하지 않는다.** 원본에서 도달할 수 없기 때문이다. 명령표 항목이 주석 처리돼 있고(`global.c:351` `/* { "은신술", 70, sneak }, */`, 같은 번호 70은 환호가 쓴다), 배포 바이너리(`bin/frp`·`bin/frp.new`·`bin/MUHAN.EXE`)의 명령표 문자열 영역에도 `은신술`이 없다. 디스패치는 명령표 문자열로만 함수를 찾으므로 sneak 본문과 그 안의 MBLOCK 루프(`command10.c:153-168`)는 죽은 코드다. move·go의 MBLOCK 루프도 전투 중 이동 차단에 막혀 도달하지 않는다. `hexFlags`에 MBLOCK 상수를 두지 않는다.
 
 ### 갱신 seam — `personalityFlags.ts`
 
@@ -116,7 +143,7 @@ raw `flags` hex 필드를 두지 않는 규약대로, 성격 플래그도 플래
 
 | 함수 | 결과 | 입력 검증 | 호출자 권한 책임 |
 |---|---|---|---|
-| `setHidden(c, until \| null)` | `hidden: { until }` 또는 `null` | `until` 0 이상 정수 | 만료 시각(시도 시각 + 300초를 틱으로) 계산은 숨어 명령 몫 |
+| `setHidden(c, until \| null)` | `hidden: { until }` 또는 `null` | `until` 0 이상 정수 | 만료 시각(성공 시각 + 300초를 틱으로) 계산은 숨어 명령 몫 |
 | `setDmInvisible(c, on)` | `dmInvisible: on` | — | DM 명령(오라클 dm1.c:652·dm2.c:681)에서만 호출하고 호출처가 DM 등급을 먼저 검사한다. seam은 등급을 보지 않는다 |
 | `setChaos(c, on)` | `chaos: on` | — | 오라클 경로(물약 magic1.c:548)에서만 켠다. 다른 경로에서 켜면 본인 동의 없이 PvP 대상이 된다 |
 | `setWimpy(c, threshold \| null)` | `wimpy: { threshold }` 또는 `null` | `threshold` 2 이상 정수 | "인자 1 → 10, 최소 2" 같은 오라클 해석은 `set` 명령 몫 |
@@ -142,7 +169,13 @@ boolean 2개(`dmInvisible`·`chaos`)는 원시값이라 spread로 충분하다.
 - **패거리 해체 검사 미이식** — 오라클은 로그인 때 해체된 패거리의 PFAMIL을 지운다(player.c:75). 패거리 목록(`fmboss_str`)이 포트에 없어 이식하지 않는다. 패거리 명령 이슈가 다룬다.
 - **은신은 절대 틱 기준이며 로그인 때 오프라인 경과만큼 보정된다** — 오라클 `init_ply`는 모든 `lasttime[]`을 오프라인 시간만큼 뒤로 밀어 은신 잔여 시간이 로그아웃을 건너 이어진다. 포트의 `hidden.until`은 buffs·statusEffects와 같이 절대 틱(epoch 초)이고, hydrate가 `delta = now - lastSeenTick > 0`일 때 세 필드를 함께 `delta`만큼 민다([live-world-foundation.md](live-world-foundation.md) §오프라인 타이머 보정). 월드 틱이 epoch 초로 시작하므로 재시작을 건너서도 `until`의 기준이 유지된다([runtime-foundation.md](runtime-foundation.md)). `hidden: null`은 그대로 두며, 크래시·시계 역행 같은 남은 차이는 같은 절이 담당한다.
 - **PFMBOS(57)·PRDFML(56)은 범위 밖** — 두목 여부는 패거리 목록에서 파생되고 가입 대기는 패거리 명령에 속한다.
-- **프로토콜 노출 없음** — 플래그를 켜는 명령이 없어 `PROTOCOL_VERSION`을 올리지 않는다.
+- **프로토콜 노출은 은신뿐** — 은신 명령과 이벤트만 와이어에 노출한다([transport-protocol.md](transport-protocol.md)). 나머지 성격 플래그는 노출하지 않는다.
+- **순수 만료는 관찰자 목록에 늦게 반영된다** — 해제 지점 명령 없이 `hidden.until`이 지나면 PHIDDN은 내려가지만 전이 델타는 없다. 관찰자 목록 복귀는 해제 지점 명령의 `revealed` 또는 다음 `world:room`에서 일어난다.
+- **sneak·MBLOCK 미이식** — 위 §은신 라이브 작성자와 해제 지점을 따른다.
+- **숨어 대기(LT_HIDES)는 비영속이다** — 원본은 `lasttime`을 영속하지만 대기 간격이 5·15초라 재접속을 넘겨 의미가 없다. 대기 저장소는 세션 연결 계층이 소유한다. grace 안 재접속(rebind)은 대기가 유지되고, 세션이 완전히 종결된 뒤 재로그인에서만 사라진다. 은신 만료는 영속 `hidden.until`이 맡아 대기와 분리된다.
+- **숨어 재시도는 방에 이름을 알린다** — 이미 숨은 상태에서 숨어를 다시 시도하면 `world:hideObserved`로 같은 방에 알린다. 원본도 PHIDDN 여부와 무관하게 방에 알리는 의도적 노출이다.
+- **숨어 실패는 만료된 은신에 쓰지 않는다** — 실패했을 때 `hidden`이 이미 만료돼 있으면 쓸 것이 없어 `revealed`도 보내지 않는다.
+- **해제 지점이 없는 명령** — 원본에서 은신을 푸는 명령 가운데 포트에 아직 없는 명령(버리기·착용·열기·사기·주기 등)은 각 명령을 옮길 때 함께 연다. 원본 attack의 실명·이미 공격 중 거부가 포트에 없어 그 경우에도 은신이 풀리고, 사람 지목 공격은 PvP 일괄 거부가 앞서 은신이 유지된다([combat.md](combat.md)).
 
 ### `orFlags` — 폭 보존 불변식
 
@@ -205,7 +238,7 @@ toPlayerCombatState(character, effectiveContext, weaponDamage, flags: string): P
 | `combat/resolveAttack.ts`의 `multiAttackCount` | `PUPDMG` | 초인 다중공격이 **항상 1타**다. 값이 틀린 게 아니라 입력이 없다. 와이어 `combat:attacked.attacks`는 배열 형태를 유지해 입력이 생기는 날 프로토콜을 다시 올리지 않게 한다 |
 | `combat/pvp.ts`의 `checkPvpGate` | `PCHAOS`·`PFAMIL` | 두 비트는 이제 생산되지만, `attack.ts`가 게이트에 닿기 전에 사람 대상을 무조건 거부하는 fail-closed 설계를 유지한다. 게이트 개방은 [#248](https://github.com/smalljiny/muhan/issues/248)이 담당한다 |
 
-`world:presence`의 `announce` 판정(`world/presence.ts`의 `isPresenceAnnounced`)은 `PHIDDN`·`PDMINV`를 읽는다. 이동자 플래그는 `ws/liveWorldWiring.ts`의 `resolveActorFlags`가 라이브 레지스트리 문서에 `composeCharacterFlags`를 적용해 넘기며(미등록이면 빈 hex), 이 경계 밖에서 플래그를 따로 합성하지 않는다. 두 비트가 켜진 이동자는 `moved-out`이 `PDMINV`일 때, `moved-in`·`entered`가 `PDMINV` 또는 `PHIDDN`일 때 억제된다(퇴장은 은신을 억제하지 않는 원본 비대칭). `exited`는 원본이 알리지 않아 두 비트와 무관하게 항상 `announce: false`다. 두 비트를 켜는 명령이 아직 없어 현재 플레이어는 항상 announce된다. 억제되는 것은 `announce`뿐이다 — 이벤트는 여전히 `subject`를 싣고 클라이언트는 그 사람을 점유자 목록에 넣으므로, `projectRoomView`의 점유자 필터를 열 때 presence 방송도 함께 수신자별로 걸러야 한다(#129).
+`world:presence`의 `announce` 판정(`world/presence.ts`의 `isPresenceAnnounced`)은 `PHIDDN`·`PDMINV`를 읽는다. 이동자 플래그는 `ws/liveWorldWiring.ts`의 `resolveActorFlags`가 라이브 레지스트리 문서에 `composeCharacterFlags`를 적용해 넘기며(미등록이면 빈 hex), 이 경계 밖에서 플래그를 따로 합성하지 않는다. 두 비트가 켜진 이동자는 `moved-out`이 `PDMINV`일 때 `announce`가 억제된다(퇴장은 은신을 억제하지 않는 원본 비대칭). `moved-in`·`entered`는 `PDMINV`면 `announce`가 억제되고, 숨은 주체(`PHIDDN`)면 이벤트 자체를 보내지 않는다. `announce`만 false로 보내면 이벤트의 `subject`로 클라이언트가 그 사람을 점유자 목록에 넣어 이름이 새기 때문이다. `exited`는 원본이 알리지 않아 `announce: false`이고, 숨은 주체의 `exited`도 보내지 않는다(관찰자 목록에 이미 없다). 은신 전이 `concealed`·`revealed`는 `announce: false`다. `moved-out`은 숨은 주체여도 원본대로 보낸다. PDMINV 점유자 필터와 PINVIS 예외는 [#129](https://github.com/smalljiny/muhan/issues/129) 담당이다.
 
 ### `ActorContext.flags` 타입
 
@@ -217,7 +250,7 @@ toPlayerCombatState(character, effectiveContext, weaponDamage, flags: string): P
 
 - **명령 연결 미포함** — teach(#119) 명령의 파싱·대상 해석·broadcast·응답 메시지는 연결 토픽이 담당한다. 이 계층은 그들이 소비할 입력원과 합성 경로만 세운다. study(#120)·attack(#121)·cast(#122 공격 주문, #228 회복·치유)는 연결이 끝났고, 실제로 이 계층의 `composeCharacterFlags`를 소비한다 — attack 핸들러가 `now` 1회로 합성한 스냅샷을 대상 리졸버·전투상태 조립기·실명 판정 셋에 같은 값으로 넘긴다(두 번 합성하면 두 `now()` 사이 만료로 판정이 갈린다).
 - **플레이어 대상 디버프 부여 경로 미연결** — `magic/debuffEffects.ts`는 `target.kind !== 'creature'`에서 전면 보류 중이다. 플레이어에게 침묵·공포를 **거는** writer는 이 계층 밖이며, 여기서는 값이 안착할 영속 필드와 읽기 경로만 제공한다.
-- **성격 플래그를 켜는 명령 미포함** — 숨어·sneak([#247](https://github.com/smalljiny/muhan/issues/247)), PvP 동의 개방([#248](https://github.com/smalljiny/muhan/issues/248)), 자동 도주 연결([#198](https://github.com/smalljiny/muhan/issues/198)), 패거리 명령이 필드를 갱신 seam으로 바꾼다. 이 계층은 필드·변환·seam만 제공한다.
+- **은신 외 성격 플래그를 켜는 명령 미포함** — PvP 동의 개방([#248](https://github.com/smalljiny/muhan/issues/248)), 자동 도주 연결([#198](https://github.com/smalljiny/muhan/issues/198)), 패거리 명령이 필드를 갱신 seam으로 바꾼다. 이 계층은 필드·변환·seam만 제공한다.
 - **PUPDMG 영속처 없음** — [#249](https://github.com/smalljiny/muhan/issues/249) 담당.
 - **E6 성향 시스템 미포함** — alignment 값 체계 확장, 성향 증감 규칙(살해·PvP), 4개 게이트의 실제 동작은 [#123](https://github.com/smalljiny/muhan/issues/123) 담당이다.
 - **`ActorContext.flags`는 채우지 않는다** — 플래그 소비처는 모두 연결 계층에서 `composeCharacterFlags(character, now)`로 직접 합성하므로 이 필드를 읽는 코드가 없다. 명령마다 `now` 1회로 합성하는 규약(위 "`flags` 스냅샷 재조립 시점")과 어긋나는 세션 수명 캐시가 되지 않도록 비워 둔다.
