@@ -28,6 +28,9 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'session:resumed': false,
   'world:room': false,
   'world:presence': false,
+  'world:hid': false,
+  'world:hideObserved': false,
+  'world:stealthFailed': false,
   'chat:said': false,
   'progress:trained': false,
   'progress:studied': false,
@@ -106,6 +109,13 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
     subject: { kind: 'player', characterId: 'c2', name: '개발전사' },
     change: { change: 'moved-in', announce: true },
   },
+  'world:hid': { type: 'world:hid', succeeded: true },
+  'world:hideObserved': {
+    type: 'world:hideObserved',
+    actor: { characterId: 'c2', name: '개발전사' },
+    succeeded: false,
+  },
+  'world:stealthFailed': { type: 'world:stealthFailed' },
   'chat:said': {
     type: 'chat:said',
     channel: 'say',

@@ -105,6 +105,13 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     direction: z.string().min(1).max(32),
     id: z.string().optional(),
   }),
+  // 숨어 명령 — 인자가 없다(D2 — 원본의 물건 숨기기 분기는 미이식, 자기 은신만). 대기 간격·성공률·실명 상한
+  // 판정은 전부 서버(world/stealth)가 담당한다. id는 상관 키(선택) — 결과는 상관 키 없는 상태 이벤트
+  // world:hid로 오고, 거부(대기 중 등) 시에만 error 이벤트가 이 id를 correlationId로 반향한다.
+  z.strictObject({
+    type: z.literal('world:hide'),
+    id: z.string().optional(),
+  }),
   // 연마 명령 — 인자가 없다. 훈련방 여부·클래스 일치·exp·gold 게이트는 전부 서버(progression/train)가
   // 담당하므로 클라는 의도만 보낸다(대상·수량 같은 인자 인터페이스를 두지 않아 입력 위생 부담이 0이다).
   // id는 상관 키(선택) — 성공 통지 progress:trained는 상태 이벤트라 상관 키를 싣지 않고, 거부 시

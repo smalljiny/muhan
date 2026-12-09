@@ -40,6 +40,8 @@ const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'inventory:snapshot',
   'magic:cast',
   'combat:flee',
+  'world:hid',
+  'world:stealthFailed',
 ]
 
 const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
@@ -50,6 +52,7 @@ const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'combat:observed',
   'combat:aggro',
   'item:observed',
+  'world:hideObserved',
   'magic:observed',
   'magic:received',
   'system:hello',

@@ -57,6 +57,11 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   // 본인 도망 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다(magic:cast 선례). failed·bounced도 명령이
   // 출구 판정까지 간 결과라 해제한다.
   'combat:flee': true,
+  // 본인 숨어 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다. 실패도 명령이 은신 굴림까지 간 결과라
+  // 해제한다(magic:cast 선례, #247).
+  'world:hid': true,
+  // 본인 이동 중 은신 실패 통지 — 이동하는 본인에게만 돌아가는 본인 조작 결과다(#247).
+  'world:stealthFailed': true,
   // 다른 플레이어가 일으키는 통지라 자신의 조작 결과가 아니다.
   'world:presence': false,
   'chat:said': false,
@@ -70,6 +75,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'combat:aggro': false,
   // 다른 플레이어의 줍기 통지라 본인 조작 결과가 아니다(world:presence 선례). 함께 오는 world:room은 해제한다.
   'item:observed': false,
+  // 다른 플레이어의 숨어 통지라 본인 조작 결과가 아니다(item:observed 선례, #247).
+  'world:hideObserved': false,
   // 다른 플레이어의 주문 시전 통지라 본인 조작 결과가 아니다(combat:observed 선례, #122 §3.1). 처치 뒤 함께
   // 오는 world:room은 해제한다.
   'magic:observed': false,

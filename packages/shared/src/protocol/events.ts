@@ -228,7 +228,12 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   // - moved-in(이동 도착): 다른 방에서 걸어서 이 방에 도착했다.
   // - entered(접속 진입): 접속하며 이 방에 나타났다.
   // - exited(세션 종료): 세션이 끝나 이 방에서 사라졌다. 원본이 알리지 않으므로 announce는 항상 false다.
-  // arrived 성격(점유자 목록에 추가)은 moved-in·entered, departed 성격(목록에서 제거)은 moved-out·exited다.
+  // - concealed(은신 시작): 같은 방에서 숨어에 성공해 관찰자에게 보이지 않게 됐다(v20, #247). 수신자의
+  //   점유자 목록에서 뺀다. 원본은 목록 변화를 따로 알리지 않으므로 문장이 없고 announce는 항상 false다.
+  // - revealed(은신 해제): 같은 방의 숨은 사람이 숨어 실패·해제 지점 명령·이동 은신 실패로 다시 보이게
+  //   됐다(v20, #247). 목록에 없으면 추가한다. 문장이 없고 announce는 항상 false다.
+  // arrived 성격(점유자 목록에 추가)은 moved-in·entered·revealed, departed 성격(목록에서 제거)은
+  // moved-out·exited·concealed다.
   //
   // announce는 원본 문장을 출력할지 여부다 — 은신·투명 등의 억제는 이벤트를 막지 않고 announce만 false로
   // 만든다(목록 갱신은 항상 일어난다). 조합 규칙(방향 필수·exited 무음)은 refine 없이 strictObject 판별
@@ -250,6 +255,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
       z.strictObject({ change: z.literal('moved-in'), announce: z.boolean() }),
       z.strictObject({ change: z.literal('entered'), announce: z.boolean() }),
       z.strictObject({ change: z.literal('exited'), announce: z.literal(false) }),
+      z.strictObject({ change: z.literal('concealed'), announce: z.literal(false) }),
+      z.strictObject({ change: z.literal('revealed'), announce: z.literal(false) }),
     ]),
   }),
   // 채팅 발화 통지 — ChannelDeliveryContext와 1:1 매핑(speaker→speakerCharacterId로 평탄화, speakerName은
@@ -430,6 +437,28 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     type: z.literal('item:observed'),
     actor: z.strictObject(occupantRefShape),
     itemName: z.string(),
+  }),
+  // 숨어 결과 통지 — world:hide 명령의 결과로 **본인에게만** 1회 발생한다(핸들러 반환). succeeded는 은신
+  // 굴림 성공 여부다(원본 command5.c hide 자기 은신 분기). 상태 이벤트라 correlationId를 싣지 않는다 —
+  // 대기 중 거부는 이 이벤트가 아니라 error{rule_rejected}다. 관찰자 목록 변화는 world:presence
+  // concealed·revealed가 따로 알린다.
+  z.strictObject({
+    type: z.literal('world:hid'),
+    succeeded: z.boolean(),
+  }),
+  // 숨어 관찰자 통지 — 같은 방의 **본인을 뺀** 점유자 전원에게 1건씩 발생한다(item:observed 선례). 원본은
+  // 성공해도 방에 알린다(D3). actor는 occupantRefShape이고 succeeded는 world:hid와 같다. 문장 전용이라
+  // 점유자 목록은 건드리지 않는다(목록 델타는 world:presence가 단일 출처). correlationId는 싣지 않는다.
+  z.strictObject({
+    type: z.literal('world:hideObserved'),
+    actor: z.strictObject(occupantRefShape),
+    succeeded: z.boolean(),
+  }),
+  // 이동 은신 실패 통지 — 숨은 채 이동하다 은신 유지 굴림에 실패하거나 은신 이동 자격이 없어 은신이 풀렸을
+  // 때 **이동하는 본인에게만** 발생한다(원본 command2.c move 은신 분기). 원본 문구에 인자가 없어 필드가
+  // 없다. 이동 결과(world:room)나 거부(error)보다 먼저 반환 배열에 실린다.
+  z.strictObject({
+    type: z.literal('world:stealthFailed'),
   }),
   // 일반 아이템 줍기 성공 통지 — item:get이 방 바닥의 일반 아이템(금화 밖)을 주웠을 때 **본인에게만**
   // 1회 발생시킨다. 본인 문구 전용이라 itemName만 싣는다 — 인벤 상태 변화는 뒤이어 오는 inventory:added가,

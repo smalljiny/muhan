@@ -331,6 +331,30 @@ describe('clientCommandSchema (client→server 봉투)', () => {
     })
   })
 
+  describe('world:hide', () => {
+    it('id 없이도 통과한다 (인자 없는 명령)', () => {
+      const parsed = clientCommandSchema.safeParse({ type: 'world:hide' })
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'world:hide') {
+        expect(parsed.data.id).toBeUndefined()
+      }
+    })
+
+    it('상관 키 id를 싣고 통과한다', () => {
+      const parsed = clientCommandSchema.safeParse({ type: 'world:hide', id: 'x' })
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'world:hide') {
+        expect(parsed.data.id).toBe('x')
+      }
+    })
+
+    it('대상 인자(target)를 거부한다 (D2 — 물건 숨기기 미이식)', () => {
+      expect(clientCommandSchema.safeParse({ type: 'world:hide', target: '검' }).success).toBe(
+        false,
+      )
+    })
+  })
+
   describe('progress:train', () => {
     it('id 없이도 통과한다 (인자 없는 명령)', () => {
       const parsed = clientCommandSchema.safeParse({ type: 'progress:train' })
