@@ -185,3 +185,36 @@ describe('EventLog memoized rows', () => {
     expect(item.querySelector('code')?.textContent).toBe('고블린이(가) 당신을 공격합니다.')
   })
 })
+
+// 설정 목록 행만 공백·개행을 접지 않는다(D13). 다른 행의 표시는 바뀌지 않는다.
+describe('EventLog option rows', () => {
+  const events: ServerEvent[] = [
+    { type: 'character:options', wimpy: 30 },
+    { type: 'character:optionCleared', option: 'wimpy' },
+    { type: 'debug:echo:result', text: '퐁' },
+  ]
+
+  function codeOf(item: HTMLElement): HTMLElement {
+    const code = item.querySelector('code')
+    expect(code).not.toBeNull()
+    return code as HTMLElement
+  }
+
+  it('applies pre-wrap to the character:options row and keeps its newline and alignment spaces', () => {
+    render(<EventLog events={logged(events)} />)
+
+    const code = codeOf(screen.getAllByRole('listitem')[0] as HTMLElement)
+    expect(code).toHaveStyle({ whiteSpace: 'pre-wrap' })
+    expect(code.textContent).toBe('현재 설정 상태:\n  도망수치  : 30    ')
+  })
+
+  it('leaves white-space unset on the other rows in the same log', () => {
+    render(<EventLog events={logged(events)} />)
+
+    const items = screen.getAllByRole('listitem')
+    expect(codeOf(items[1] as HTMLElement).textContent).toBe('도망수치 설정이 해제되었습니다.')
+    for (const item of items.slice(1)) {
+      expect(codeOf(item).style.whiteSpace).toBe('')
+    }
+  })
+})

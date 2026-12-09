@@ -1,7 +1,7 @@
 // WebSocket 전송 레이어 — 순수 TS(프레임워크 비의존). React UI는 subscribe/getSnapshot을
 // useSyncExternalStore로 소비한다. 송신 전 clientCommandSchema 검증, 수신 후 serverEventSchema parse,
 // hello→ready 버전 협상, 세션 상태(phase·characterList·activePrompt·lastError·본인 characterId)와
-// 방 상태(room) 노출, selectCharacter/replyPrompt/move 사용자 조작 기반 명령, attack/getItem/cast/train/listInventory/flee/hide/upDmg/say
+// 방 상태(room) 노출, selectCharacter/replyPrompt/move 사용자 조작 기반 명령, attack/getItem/cast/train/listInventory/flee/hide/upDmg/setOption/clearOption/say
 // 게임 명령, debug:echo 송신을 제공한다. 송신은 소켓이 OPEN일 때만 하고, 실패는 false + errors 기록으로 알린다.
 // 방 상태는 world:room 스냅샷으로 교체되고, 그 사이 world:presence 델타가 점유자·알림(notices)을 고친다.
 // 스탯 상태(stats)는 character:stats 스냅샷으로만 통째로 교체되고, 재연결 중에도 직전 값을 유지한다.
@@ -34,6 +34,9 @@ export const EVENT_LOG_LIMIT = 200
 
 /** 스냅샷 errors가 유지하는 최근 전송 오류 건수 상한. */
 export const TRANSPORT_ERROR_LIMIT = 50
+
+/** 설정·해제 명령의 키 — shared optionKeySchema에서 파생해 #206이 enum을 늘리면 함께 넓어진다. */
+export type OptionKey = Extract<ClientCommand, { type: 'character:setOption' }>['option']
 
 /** WebSocket.OPEN과 같은 값 — 이 readyState일 때만 송신한다. */
 const SOCKET_OPEN = 1
@@ -354,6 +357,23 @@ export class WsClient {
   /** 잠력격발 명령 송신(인자 없음). 자격·사용 중·대기 거부는 서버가 error{rule_rejected}로 알린다. send 반환값 계약을 따른다. */
   upDmg(): boolean {
     return this.send({ type: 'combat:upDmg' })
+  }
+
+  /**
+   * 설정 명령 송신 — 원본 `설정 <키> [값]`. value를 생략하면 프레임에 value 키를 싣지 않는다(원본 인자 없음).
+   * 해석(1·생략 → 10, 16비트 잘림, 최소 2)은 서버가 맡고 결과는 character:options로 온다. send 반환값 계약을 따른다.
+   */
+  setOption(option: OptionKey, value?: number): boolean {
+    return this.send(
+      value === undefined
+        ? { type: 'character:setOption', option }
+        : { type: 'character:setOption', option, value },
+    )
+  }
+
+  /** 해제 명령 송신 — 원본 `해제 <키>`. 결과는 character:optionCleared로 온다. send 반환값 계약을 따른다. */
+  clearOption(option: OptionKey): boolean {
+    return this.send({ type: 'character:clearOption', option })
   }
 
   /** 방 대화(say 채널) 송신. 빈 text는 min(1) 위반으로 차단된다. */

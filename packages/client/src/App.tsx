@@ -11,6 +11,7 @@ import { CommandInput } from './components/CommandInput'
 import { ConnectionStatus } from './components/ConnectionStatus'
 import { EventLog } from './components/EventLog'
 import { InventoryPanel } from './components/InventoryPanel'
+import { OptionsForm } from './components/OptionsForm'
 import { RoomPanel } from './components/RoomPanel'
 import { SayInput } from './components/SayInput'
 import { SessionErrorBanner } from './components/SessionErrorBanner'
@@ -87,6 +88,9 @@ export function App({ socketFactory }: AppProps = {}) {
   const flee = useCallback(() => client.flee(), [client])
   const hide = useCallback(() => client.hide(), [client])
   const upDmg = useCallback(() => client.upDmg(), [client])
+  // 도망수치 설정·해제 송신 — 반환 boolean은 위와 같은 이유로 버린다. 지금 폼이 다루는 키는 도망수치뿐이다.
+  const setWimpy = useCallback((value?: number) => client.setOption('wimpy', value), [client])
+  const clearWimpy = useCallback(() => client.clearOption('wimpy'), [client])
   // 방 채팅 송신 — 반환 boolean을 그대로 넘긴다. SayInput이 성공 시에만 초안을 비우고 실패 문구를 보인다(D15).
   const say = useCallback((text: string) => client.say(text), [client])
   // 주문 시전 송신 — 반환 boolean을 그대로 넘긴다. CastForm이 실패 시 `보내지 못했습니다.`를 보인다(D15).
@@ -164,6 +168,9 @@ export function App({ socketFactory }: AppProps = {}) {
               onUpDmg={upDmg}
               disabled={controlsDisabled}
             />
+            {/* 행동 막대 바로 옆(아래) — 결과(character:options·character:optionCleared)는 이벤트 로그에, 거부는 오류
+                배너에 기존 경로로 보인다. 방과 무관한 명령이라 room === null이어도 렌더한다. */}
+            <OptionsForm onSet={setWimpy} onClear={clearWimpy} disabled={controlsDisabled} />
             {/* 행동 막대와 말 입력란 사이 — 결과(magic:cast)는 전투 로그에, 거부는 오류 배너에 기존 경로로 보인다.
                 방이 없으면 대상은 `자신`뿐이다. 본인 제외는 RoomPanel과 같은 규약으로 CastForm이 맡는다. */}
             <CastForm

@@ -160,6 +160,37 @@ describe('WsClient game command methods', () => {
     expect(sentFrames(h.last())).toEqual([{ type: 'combat:upDmg' }])
   })
 
+  it('setOption sends character:setOption with the value', () => {
+    const h = openHarness()
+    expect(h.client.setOption('wimpy', 30)).toBe(true)
+    expect(sentFrames(h.last())).toEqual([
+      { type: 'character:setOption', option: 'wimpy', value: 30 },
+    ])
+  })
+
+  it('setOption omits the value key when no value is given', () => {
+    const h = openHarness()
+    expect(h.client.setOption('wimpy')).toBe(true)
+    const frames = sentFrames(h.last())
+    expect(frames).toEqual([{ type: 'character:setOption', option: 'wimpy' }])
+    expect(Object.hasOwn(frames[0] as object, 'value')).toBe(false)
+  })
+
+  it('clearOption sends character:clearOption', () => {
+    const h = openHarness()
+    expect(h.client.clearOption('wimpy')).toBe(true)
+    expect(sentFrames(h.last())).toEqual([{ type: 'character:clearOption', option: 'wimpy' }])
+  })
+
+  it('returns false from setOption and clearOption when the socket is not connected', () => {
+    const h = openHarness()
+    h.last().readyState = SOCKET_CLOSED
+    expect(h.client.setOption('wimpy', 30)).toBe(false)
+    expect(h.client.clearOption('wimpy')).toBe(false)
+    expect(lastErrorKind(h)).toBe('not-connected')
+    expect(h.last().sent).toEqual([])
+  })
+
   it('say sends chat:message on the say channel', () => {
     const h = openHarness()
     expect(h.client.say('안녕')).toBe(true)
