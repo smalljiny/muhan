@@ -1,14 +1,16 @@
 import type { RoomNode, ServerEvent } from 'shared'
 import type { EntryLogger } from '../world/liveCharacterEntry.js'
 import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
-import { projectRoomView } from '../world/roomView.js'
+import { projectRoomView, type IsOccupantHidden } from '../world/roomView.js'
 import { isolateCall, safeLogError } from './isolate.js'
 import type { SendToRoom } from './roomBroadcast.js'
 
-/** 관찰자 전송 의존성 — 핸들러 deps의 부분집합(방 송신기·이름 리졸버·error 로거). */
+/** 관찰자 전송 의존성 — 핸들러 deps의 부분집합(방 송신기·이름 리졸버·은신 판정·error 로거). */
 export interface ObserverBroadcastDeps {
   readonly sendToRoom: SendToRoom
   readonly resolveCharacterName: ResolveCharacterName
+  /** 2b 방 뷰의 점유자 은신(PHIDDN) 판정 — 수신자마다 관찰자 기준으로 투영한다. */
+  readonly isOccupantHidden: IsOccupantHidden
   readonly logger: Pick<EntryLogger, 'error'>
 }
 
@@ -60,7 +62,7 @@ export function broadcastToObservers(
     },
   )
 
-  // 2b — 사망 방 뷰.
+  // 2b — 사망 방 뷰. 수신자마다 그 관찰자 기준으로 숨은 점유자를 뺀다(빌더 예외는 그 수신자만 건너뛴다).
   if (!broadcast.killed) return
   isolateCall(
     logError,
@@ -69,7 +71,13 @@ export function broadcastToObservers(
     () => {
       deps.sendToRoom(
         room,
-        { type: 'world:room', ...projectRoomView(room, deps.resolveCharacterName) },
+        (observerId) => ({
+          type: 'world:room',
+          ...projectRoomView(room, deps.resolveCharacterName, {
+            observerId,
+            isOccupantHidden: deps.isOccupantHidden,
+          }),
+        }),
         exclude,
       )
     },

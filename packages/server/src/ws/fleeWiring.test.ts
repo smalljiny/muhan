@@ -12,6 +12,7 @@ import { createFleeDeps } from './fleeWiring.js'
 
 const FLEE_DEPS_KEYS = [
   'combatRegistry',
+  'isOccupantHidden',
   'liveRegistry',
   'markCharacterDirty',
   'now',
@@ -21,7 +22,7 @@ const FLEE_DEPS_KEYS = [
 ]
 
 describe('createFleeDeps', () => {
-  it('키 집합이 정확히 도망 seam 7개다', () => {
+  it('키 집합이 정확히 도망 seam 8개다', () => {
     const { wiring } = buildHarness({ seeds: [player('char-a', '도망자', ARENA)] })
 
     expect(Object.keys(createFleeDeps(wiring.moveDeps, wiring.attackDeps)).sort()).toEqual(
@@ -43,6 +44,7 @@ describe('createFleeDeps', () => {
     expect(deps.markCharacterDirty).toBe(moveDeps.markCharacterDirty)
     expect(deps.markCharacterDirty).toBe(wiring.markCharacterDirty)
     expect(deps.resolveCharacterName).toBe(moveDeps.resolveCharacterName)
+    expect(deps.isOccupantHidden).toBe(moveDeps.isOccupantHidden)
   })
 
   it('라이브 조립의 fleeDeps가 createFleeDeps 산출과 같은 참조 집합이다', () => {

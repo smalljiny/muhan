@@ -100,6 +100,8 @@ export interface SetupOptions {
    * 이름 조회가 `liveRegistry.get` 호출 수에 섞이지 않아 재조회 지점을 정확히 겨눌 수 있다.
    */
   readonly resolveCharacterName?: (characterId: string) => string | undefined
+  /** 점유자 은신(PHIDDN) 판정. 미지정이면 아무도 숨지 않았다(`() => false`). */
+  readonly isOccupantHidden?: (characterId: string) => boolean
 }
 
 /** `setup`이 돌려주는 하네스 — 반환 타입을 명시해 vitest 내부 타입이 선언 추론에 새지 않게 한다. */
@@ -180,6 +182,7 @@ export function setup(options: SetupOptions = {}): AttackHarness {
     resolveRoomPlayer: createRoomPlayerResolver(resolveCharacterName),
     resolveRoomPlayerById: createRoomPlayerByIdResolver(resolveCharacterName),
     resolveCharacterName,
+    isOccupantHidden: options.isOccupantHidden ?? (() => false),
     now: nowFn,
     rng: options.rng ?? maxRollRng,
     ledgers,
@@ -235,6 +238,14 @@ export function callsOfType(
 /** `sendToCharacter` 호출 중 `character:stats`만 — 기여자 통지 단언이 관찰자 이벤트와 섞이지 않게 거른다. */
 export function statsCalls(spy: SendToCharacterSpy): Array<[string, ServerEvent]> {
   return callsOfType(spy, 'character:stats')
+}
+
+/**
+ * 방 송신기에 넘긴 이벤트의 type — 수신자별 빌더(`world:room` 관찰자 투영)는 임의 수신자로 빌드해 읽는다.
+ * 빌더는 순수 투영이라 미리 빌드해도 부작용이 없다.
+ */
+export function sentEventType(event: Parameters<SendToRoom>[1]): ServerEvent['type'] {
+  return typeof event === 'function' ? event('type-probe').type : event.type
 }
 
 /** 한 캐릭터가 `sendToCharacter`로 받은 이벤트를 순서대로. */

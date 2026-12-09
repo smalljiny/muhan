@@ -11,7 +11,7 @@ import type {
   RoomPlayerByIdResolver,
   RoomPlayerResolver,
 } from '../../world/roomTargetResolvers.js'
-import { projectRoomView } from '../../world/roomView.js'
+import { projectRoomView, type IsOccupantHidden } from '../../world/roomView.js'
 import { F_ISSET, PBLIND } from '../../world/hexFlags.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import type { CombatRegistry } from '../../combat/combatRegistry.js'
@@ -74,6 +74,8 @@ export interface AttackHandlerDeps extends DeathSeams {
   readonly resolveRoomPlayer: RoomPlayerResolver
   readonly resolveRoomPlayerById: RoomPlayerByIdResolver
   readonly resolveCharacterName: ResolveCharacterName
+  /** 방 뷰 점유자 은신(PHIDDN) 판정 — 본인 사망 방 뷰·관찰자 2b가 관찰자 기준으로 투영한다(#247). */
+  readonly isOccupantHidden: IsOccupantHidden
   readonly now: () => number
   readonly rng: CombatRng
   readonly ledgers: CreatureLedgers
@@ -373,7 +375,13 @@ export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
       //
       // 이 방 뷰는 공격자 소켓에만 간다(핸들러 반환은 요청 소켓으로 나간다). 같은 방 다른 점유자는
       // 위 관찰자 전송 2b 단계에서 `sendToRoom`으로 받는다 — 공격자는 여기서만 받으므로 중복 전송이 없다.
-      events.push({ type: 'world:room', ...projectRoomView(room, deps.resolveCharacterName) })
+      events.push({
+        type: 'world:room',
+        ...projectRoomView(room, deps.resolveCharacterName, {
+          observerId: actor.characterId,
+          isOccupantHidden: deps.isOccupantHidden,
+        }),
+      })
     }
     return events
   }

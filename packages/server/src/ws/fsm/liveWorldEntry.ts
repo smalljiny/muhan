@@ -22,8 +22,9 @@ export interface SessionLiveWorld {
    * 방 뷰 파생 — world:room이 싣는 필드 전량(id·이름·설명·출구·점유자·아이템·몬스터)을 돌려준다.
    * 반환 타입을 shared 와이어 계약에서 파생해 FSM이 셸 모듈 타입(`world/roomView.ts`)에 의존하지 않는다
    * (3층 경계 유지). 셸측 구현(`buildRoomSummary`)이 같은 계약에서 파생한 `RoomView`를 돌려 구조적으로 맞물린다.
+   * `observerId`는 뷰를 받는 캐릭터다 — 숨은(PHIDDN) 다른 점유자를 그 관찰자 기준으로 뺀다(#247).
    */
-  roomSummary(roomId: number): ServerEventPayload<'world:room'> | undefined
+  roomSummary(roomId: number, observerId: string): ServerEventPayload<'world:room'> | undefined
 }
 
 /**
@@ -42,7 +43,7 @@ export function emitEntryView(
   placed: LiveCharacter,
   emit: (event: ServerEvent) => void,
 ): void {
-  const summary = liveWorld.roomSummary(placed.character.currentRoom)
+  const summary = liveWorld.roomSummary(placed.character.currentRoom, placed.character._id)
   if (summary !== undefined) {
     // 필드를 재열거하지 않고 스프레드한다 — 계약이 넓어질 때 진입 경로가 조용히 뒤처지지 않는다.
     emit({ type: 'world:room', ...summary })

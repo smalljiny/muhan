@@ -242,7 +242,13 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
     ]
     if (killed) {
       // 사망 seam이 이미 방 creatures[]에서 제거했다. 다른 점유자는 관찰자 2b 단계에서 받는다.
-      events.push({ type: 'world:room', ...projectRoomView(room, deps.resolveCharacterName) })
+      events.push({
+        type: 'world:room',
+        ...projectRoomView(room, deps.resolveCharacterName, {
+          observerId: casterId,
+          isOccupantHidden: deps.isOccupantHidden,
+        }),
+      })
     }
     return events
   }

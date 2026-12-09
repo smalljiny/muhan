@@ -13,7 +13,7 @@ import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { ResolveCharacterName } from '../../world/roomTargetResolvers.js'
 import { relocateOccupant, type TryMoveDeps } from '../../world/tryMove.js'
 import { checkFleeArrival, selectFleeExit } from '../../world/flee.js'
-import { projectRoomView } from '../../world/roomView.js'
+import { projectRoomView, type IsOccupantHidden } from '../../world/roomView.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import type { CombatRegistry } from '../../combat/combatRegistry.js'
 import type { CombatRng } from '../../combat/dice.js'
@@ -34,6 +34,7 @@ import { makeErrorEvent } from '../serverEvent.js'
  * - `now`: flags 합성 기준 단조 틱.
  * - `markCharacterDirty`: write-behind 영속화. 성공·손실 경로에서 정확히 1회 부른다.
  * - `resolveCharacterName`: 도착 방 `world:room` 점유자 이름 리졸버(진입 경로와 같은 인스턴스).
+ * - `isOccupantHidden`: 도착 방 `world:room` 점유자 은신(PHIDDN) 판정(진입 경로와 같은 인스턴스, #247).
  */
 export interface FleeHandlerDeps {
   readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
@@ -43,6 +44,7 @@ export interface FleeHandlerDeps {
   readonly now: () => number
   readonly markCharacterDirty: MarkCharacterDirty
   readonly resolveCharacterName: ResolveCharacterName
+  readonly isOccupantHidden: IsOccupantHidden
 }
 
 type FleeEvent = Extract<ServerEvent, { type: 'combat:flee' }>
@@ -135,7 +137,13 @@ function respondFled(deps: FleeHandlerDeps, flight: Flight, route: FleeRoute): F
 
   const events: ServerEvent[] = [fleeEvent({ kind: 'fled', direction: exit.name }, flight.expLost)]
   if (flight.expLost > 0) events.push(characterStatsEvent(updated))
-  events.push({ type: 'world:room', ...projectRoomView(targetRoom, deps.resolveCharacterName) })
+  events.push({
+    type: 'world:room',
+    ...projectRoomView(targetRoom, deps.resolveCharacterName, {
+      observerId: flight.characterId,
+      isOccupantHidden: deps.isOccupantHidden,
+    }),
+  })
   return events
 }
 

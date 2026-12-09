@@ -20,6 +20,7 @@ import {
   run,
   setup,
   staticNames,
+  sentEventType,
   statsCalls,
 } from './attack.testutil.js'
 
@@ -688,7 +689,7 @@ describe('createAttackHandler — 오프너 처치 기여자 통지', () => {
       resolveCharacterName: staticNames,
       sendToRoom: (real) => (room, event, exclude) => {
         real(room, event, exclude)
-        if (event.type === 'world:room') armed = true
+        if (sentEventType(event) === 'world:room') armed = true
       },
     })
     ledgers.for('1:c0').set('char-2', 1)

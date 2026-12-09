@@ -96,6 +96,7 @@ function setup(options: SetupOptions = {}) {
     firePlayerDeath,
     revival: {
       resolveCharacterName: () => '테스토스',
+      isOccupantHidden: () => false,
       presence: options.presence ?? { broadcastLeave: vi.fn(), broadcastJoin: vi.fn() },
     },
     logger,

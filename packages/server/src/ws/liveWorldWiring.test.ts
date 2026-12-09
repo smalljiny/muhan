@@ -710,6 +710,83 @@ describe('방 스코프 대상 리졸버 노출 (몬스터·플레이어)', () =
   })
 })
 
+/**
+ * 점유자 은신 판정(#247) — wiring이 `resolveActorFlags`의 PHIDDN으로 **1회** 만들어 모든 world:room 생산자
+ * deps에 같은 참조를 싣는다(#3). 노출되지 않는 통지기 deps(방 변화·라운드·health-pulse)는 동작으로 확인한다
+ * (`liveWorldWiring.roomChanged.test.ts`).
+ */
+describe('createLiveWorldWiring — 점유자 은신 판정(isOccupantHidden)', () => {
+  function hiddenCharacter(id: string, room: number, until: number | null): Character {
+    return { ...makeCharacter(id, room), hidden: until === null ? null : { until } }
+  }
+
+  it('노출된 모든 world:room 생산자 deps가 같은 isOccupantHidden 참조를 싣는다(#3)', () => {
+    const h = makeBundle(new Map<number, RoomNode>([[3, makeRoom(3)]]))
+
+    const wiring = createLiveWorldWiring(h.bundle)
+
+    const shared = wiring.liveWorldBinding.isOccupantHidden
+    expect(typeof shared).toBe('function')
+    expect(wiring.moveDeps.isOccupantHidden).toBe(shared)
+    expect(wiring.fleeDeps.isOccupantHidden).toBe(shared)
+    expect(wiring.attackDeps.isOccupantHidden).toBe(shared)
+    expect(wiring.castDeps.isOccupantHidden).toBe(shared)
+    expect(wiring.getDeps.isOccupantHidden).toBe(shared)
+  })
+
+  it('라이브 문서의 활성 은신(until >= now)만 true다 — 만료·null·미등록은 false', () => {
+    const h = makeBundle(new Map<number, RoomNode>([[3, makeRoom(3)]]))
+    h.liveRegistry.register({ character: hiddenCharacter('active', 3, NOW_TICK), inventory: [] })
+    h.liveRegistry.register({
+      character: hiddenCharacter('expired', 3, NOW_TICK - 1),
+      inventory: [],
+    })
+    h.liveRegistry.register({ character: hiddenCharacter('plain', 3, null), inventory: [] })
+
+    const isHidden = createLiveWorldWiring(h.bundle).liveWorldBinding.isOccupantHidden
+
+    expect(isHidden('active')).toBe(true)
+    expect(isHidden('expired')).toBe(false)
+    expect(isHidden('plain')).toBe(false)
+    expect(isHidden('unknown')).toBe(false)
+  })
+
+  it('진입·이동 world:room이 숨은 다른 점유자를 빼고 숨은 본인은 남긴다', () => {
+    const roomA = makeRoom(100, ['mover'], [{ name: '동', targetRoomId: 200 }])
+    const roomB = makeRoom(200, ['hider'], [{ name: '서', targetRoomId: 100 }])
+    const h = makeBundle(
+      new Map<number, RoomNode>([
+        [100, roomA],
+        [200, roomB],
+      ]),
+    )
+    h.liveRegistry.register({ character: makeCharacter('mover', 100), inventory: [] })
+    h.liveRegistry.register({
+      character: hiddenCharacter('hider', 200, NOW_TICK + 10),
+      inventory: [],
+    })
+
+    const wiring = createLiveWorldWiring(h.bundle)
+    const moveEvent = createMoveHandler(wiring.moveDeps)(
+      { type: 'world:move', direction: '동' },
+      { accountId: 'acct-1', characterId: 'mover' },
+    )
+    const liveWorld = buildSessionLiveWorld(wiring.liveWorldBinding)
+
+    expect(moveEvent).toMatchObject({
+      type: 'world:room',
+      occupants: [{ characterId: 'mover', name: '테스토스' }],
+    })
+    expect(liveWorld.roomSummary(200, 'hider')?.occupants.map((o) => o.characterId)).toEqual([
+      'hider',
+      'mover',
+    ])
+    expect(liveWorld.roomSummary(200, 'mover')?.occupants.map((o) => o.characterId)).toEqual([
+      'mover',
+    ])
+  })
+})
+
 describe('world:room 두 생산자 페이로드 동일성 (진입 vs 이동)', () => {
   it('같은 방에 대해 enterCommand 경로(roomSummary)와 이동 경로(move 핸들러)가 같은 페이로드를 낸다', () => {
     // A=100 →'동'→ B=200. char-1이 A에 있다가 B로 이동한 뒤, 같은 B에 대한 두 경로의 페이로드를 비교한다.
@@ -736,7 +813,7 @@ describe('world:room 두 생산자 페이로드 동일성 (진입 vs 이동)', (
     )
 
     // 이동이 끝난 뒤(점유자가 B에 있는 상태)의 같은 방을 진입 경로가 요약한다.
-    const entrySummary = buildSessionLiveWorld(wiring.liveWorldBinding).roomSummary(200)
+    const entrySummary = buildSessionLiveWorld(wiring.liveWorldBinding).roomSummary(200, 'char-1')
 
     expect(entrySummary).toBeDefined()
     // non-vacuous: 두 페이로드 모두 실제 점유자·아이템·몬스터·출구를 담는다(빈 값 비교가 아니다).

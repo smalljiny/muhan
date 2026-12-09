@@ -27,6 +27,7 @@ import { pickupMoney } from '../../economy/moneyService.js'
 import type { ActorContext } from '../actorContext.js'
 import type { ChannelPort } from '../channelPort.js'
 import type { PermissionPort } from '../permissionPort.js'
+import type { SendToRoom } from '../roomBroadcast.js'
 import { createCommandRegistry, dispatch, normalizeHandlerEvents } from '../router.js'
 import { createGetHandler, type GetHandlerDeps } from './get.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
@@ -100,11 +101,23 @@ function makeCoin(instanceId: string, overrides: Partial<ItemInstance> = {}): It
   }
 }
 
+/** 방 송신기에 넘긴 이벤트(또는 관찰자별 빌더)를 `recipientId` 기준으로 푼다. 기본 수신자는 관찰자 char-2다. */
+function eventFor(
+  event: Parameters<SendToRoom>[1] | undefined,
+  recipientId = 'char-2',
+): ServerEvent | undefined {
+  return typeof event === 'function' ? event(recipientId) : event
+}
+
+/** 행위자 본인 기준·숨은 점유자 없음 — 본인 반환 world:room 기대값의 가시성. */
+const ACTOR_VIEW = { observerId: ACTOR_ID, isOccupantHidden: () => false } as const
+
 function makeDeps(options: {
   character?: Character
   inventory?: readonly ObjectInstance[]
   room?: RoomNode
   name?: string | undefined
+  hidden?: readonly string[]
 }) {
   const registry = createLiveCharacterRegistry()
   if (options.character !== undefined) {
@@ -112,9 +125,8 @@ function makeDeps(options: {
     registry.register(live)
   }
   const markCharacterDirty = vi.fn((_id: string, _character: Character) => {})
-  const sendToRoom = vi.fn(
-    (_room: RoomNode, _event: ServerEvent, _exclude?: ReadonlySet<string>) => {},
-  )
+  const sendToRoom = vi.fn<SendToRoom>()
+  const hidden = new Set(options.hidden ?? [])
   const resolveCharacterName = vi.fn((_id: string) =>
     'name' in options ? options.name : '무한도사',
   )
@@ -136,6 +148,7 @@ function makeDeps(options: {
     markObjectDirty,
     newObjectId,
     resolveCharacterName,
+    isOccupantHidden: (id: string) => hidden.has(id),
     sendToRoom,
     logger,
   }
@@ -255,7 +268,7 @@ describe('createGetHandler — 금화 줍기 성공', () => {
     expect(stats.gold).toBe(gotGold.gold)
     expect(room2).toEqual({
       type: 'world:room',
-      ...projectRoomView(room, resolveCharacterName),
+      ...projectRoomView(room, resolveCharacterName, ACTOR_VIEW),
     })
     expect(room2.items.map((i) => i.instanceId)).toEqual(['i-sword'])
     for (const event of events) {
@@ -279,13 +292,35 @@ describe('createGetHandler — 금화 줍기 성공', () => {
     })
     expect(observedCall?.[2]?.has(ACTOR_ID)).toBe(true)
     expect(roomCall?.[0]).toBe(room)
-    expect(roomCall?.[1]).toMatchObject({ type: 'world:room', items: [] })
+    expect(eventFor(roomCall?.[1])).toMatchObject({ type: 'world:room', items: [] })
     expect(roomCall?.[2]?.has(ACTOR_ID)).toBe(true)
     for (const call of sendToRoom.mock.calls) {
-      expect(serverEventSchema.safeParse(call[1]).success).toBe(true)
+      expect(serverEventSchema.safeParse(eventFor(call[1])).success).toBe(true)
       // 스탯 스냅샷은 본인 전용이다 — 관찰자 브로드캐스트로 새지 않는다.
-      expect(call[1]).not.toMatchObject({ type: 'character:stats' })
+      expect(eventFor(call[1])).not.toMatchObject({ type: 'character:stats' })
     }
+  })
+
+  it('본인·관찰자 world:room은 각자 기준으로 숨은 점유자를 빼고 숨은 본인에게는 본인을 남긴다(#247)', () => {
+    const room = makeRoom({
+      items: [makeCoin('i-coin')],
+      occupants: new Set([ACTOR_ID, 'char-2', 'char-3']),
+    })
+    const { deps, sendToRoom } = makeDeps({ character: makeChar(), room, hidden: ['char-3'] })
+
+    const events = run(deps, { type: 'item:get', target: '동전' })
+
+    const own = events[2]
+    if (own?.type !== 'world:room') throw new Error('본인 world:room이 아니다')
+    expect(own.occupants.map((o) => o.characterId)).toEqual([ACTOR_ID, 'char-2'])
+    const build = sendToRoom.mock.calls[1]?.[1]
+    const observerView = eventFor(build, 'char-2')
+    const hiderView = eventFor(build, 'char-3')
+    if (observerView?.type !== 'world:room' || hiderView?.type !== 'world:room') {
+      throw new Error('관찰자 world:room이 아니다')
+    }
+    expect(observerView.occupants.map((o) => o.characterId)).toEqual([ACTOR_ID, 'char-2'])
+    expect(hiderView.occupants.map((o) => o.characterId)).toEqual([ACTOR_ID, 'char-2', 'char-3'])
   })
 
   it('행위자 이름이 해석되지 않으면 item:observed만 생략하고 world:room과 본인 반환은 유지한다', () => {
@@ -295,7 +330,7 @@ describe('createGetHandler — 금화 줍기 성공', () => {
     const events = run(deps, { type: 'item:get', target: '동전' })
 
     expect(sendToRoom).toHaveBeenCalledTimes(1)
-    expect(sendToRoom.mock.calls[0]?.[1]).toMatchObject({ type: 'world:room' })
+    expect(eventFor(sendToRoom.mock.calls[0]?.[1])).toMatchObject({ type: 'world:room' })
     expect(sendToRoom.mock.calls[0]?.[2]?.has(ACTOR_ID)).toBe(true)
     expect(events.map((e) => e.type)).toEqual(['item:gotGold', 'character:stats', 'world:room'])
   })
@@ -310,7 +345,7 @@ describe('createGetHandler — 금화 줍기 성공', () => {
     const events = run(deps, { type: 'item:get', target: '동전' })
 
     expect(sendToRoom).toHaveBeenCalledTimes(2)
-    expect(sendToRoom.mock.calls[1]?.[1]).toMatchObject({ type: 'world:room' })
+    expect(eventFor(sendToRoom.mock.calls[1]?.[1])).toMatchObject({ type: 'world:room' })
     expect(logger.error).toHaveBeenCalledTimes(1)
     expect(events.map((e) => e.type)).toEqual(['item:gotGold', 'character:stats', 'world:room'])
   })
@@ -416,7 +451,7 @@ describe('createGetHandler — 일반 아이템 줍기 성공', () => {
         item: { id: NEW_OBJECT_ID, name: '장검', equipped: false, slot: null },
         index: 0,
       },
-      { type: 'world:room', ...projectRoomView(room, resolveCharacterName) },
+      { type: 'world:room', ...projectRoomView(room, resolveCharacterName, ACTOR_VIEW) },
     ])
     const view = events[2]
     expect(view?.type === 'world:room' && view.items.map((i) => i.instanceId)).toEqual(['i-coin'])
@@ -449,7 +484,7 @@ describe('createGetHandler — 일반 아이템 줍기 성공', () => {
 
     run(deps, { type: 'item:get', target: '장검' })
 
-    expect(sendToRoom.mock.calls.map((call) => call[1].type)).toEqual([
+    expect(sendToRoom.mock.calls.map((call) => eventFor(call[1])?.type)).toEqual([
       'item:observed',
       'world:room',
     ])
@@ -458,7 +493,7 @@ describe('createGetHandler — 일반 아이템 줍기 성공', () => {
       actor: { characterId: ACTOR_ID, name: '무한도사' },
       itemName: '장검',
     })
-    expect(sendToRoom.mock.calls[1]?.[1]).toMatchObject({ type: 'world:room', items: [] })
+    expect(eventFor(sendToRoom.mock.calls[1]?.[1])).toMatchObject({ type: 'world:room', items: [] })
     for (const call of sendToRoom.mock.calls) {
       expect(call[0]).toBe(room)
       expect(call[2]?.has(ACTOR_ID)).toBe(true)

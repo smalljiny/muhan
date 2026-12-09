@@ -6,7 +6,7 @@ import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { EntryLogger } from '../../world/liveCharacterEntry.js'
 import type { ResolveCharacterName } from '../../world/roomTargetResolvers.js'
-import { projectRoomView } from '../../world/roomView.js'
+import { projectRoomView, type IsOccupantHidden } from '../../world/roomView.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { pickupMoney } from '../../economy/moneyService.js'
 import { resolveGet, type GetOutcome } from '../../items/get.js'
@@ -29,7 +29,7 @@ import { toRoomTargetSelector } from '../targetSelector.js'
  * 일반 아이템은 인벤 삽입)만 쓴다. `resolveRoom`은 by-character 방 리졸버(방 위치 단일 출처는
  * `character.currentRoom`)다. `now`는 관찰자 P-flag 합성 시점이다(`worldClock.currentTick()` 도메인).
  * `markCharacterDirty`(금화)·`markObjectDirty`(일반 아이템 소유 문서)는 write-behind 영속화 seam이다.
- * `newObjectId`는 새 소유 문서 `_id`(Mongo ObjectId 16진 문자열) 생성기다 — 테스트가 결정적 시퀀스를 넣는다. `resolveCharacterName`·`sendToRoom`은 wiring이 world:room 생산자·presence 방송기에 준 것과
+ * `newObjectId`는 새 소유 문서 `_id`(Mongo ObjectId 16진 문자열) 생성기다 — 테스트가 결정적 시퀀스를 넣는다. `resolveCharacterName`·`isOccupantHidden`·`sendToRoom`은 wiring이 world:room 생산자·presence 방송기에 준 것과
  * **같은 인스턴스**다(#3). `sendToRoom`은 수신자별 실패를 삼키지만, 핸들러는 그래도 하위 단계별로 격리한다.
  * `logger`는 그 격리 로그용이다.
  */
@@ -41,6 +41,8 @@ export interface GetHandlerDeps {
   readonly markObjectDirty: MarkObjectDirty
   readonly newObjectId: () => string
   readonly resolveCharacterName: ResolveCharacterName
+  /** 방 뷰 점유자 은신(PHIDDN) 판정 — 본인·관찰자 방 뷰를 받는 사람 기준으로 투영한다(#247). */
+  readonly isOccupantHidden: IsOccupantHidden
   readonly sendToRoom: SendToRoom
   readonly logger: Pick<EntryLogger, 'error'>
 }
@@ -81,9 +83,10 @@ function rejectMessage(outcome: Exclude<GetOutcome, SuccessOutcome>): string {
  * 두 하위 단계를 **각각** 격리해 앞 단계 실패와 무관하게 뒤 단계를 실행하고, 이 함수는 던지지 않는다
  * (attack 핸들러 `sendToObservers` 선례). 행위자 이름이 해석되지 않으면(`undefined`·빈 문자열)
  * `item:observed`만 생략한다(presence 방송기 관례). 방 뷰는 금화를 뺀 뒤 변환하므로 주운 금화가 없다.
+ * 방 뷰는 수신자별 빌더로 투영해 관찰자마다 숨은 점유자를 뺀다(#247).
  */
 function sendToObservers(
-  deps: Pick<GetHandlerDeps, 'sendToRoom' | 'resolveCharacterName' | 'logger'>,
+  deps: Pick<GetHandlerDeps, 'sendToRoom' | 'resolveCharacterName' | 'isOccupantHidden' | 'logger'>,
   room: RoomNode,
   actorId: string,
   item: ItemInstance,
@@ -103,12 +106,23 @@ function sendToObservers(
   })
 
   isolateCall(logError, { ...fields, step: 'room' }, '줍기 관찰자 방 뷰 전송 실패', () => {
-    deps.sendToRoom(
-      room,
-      { type: 'world:room', ...projectRoomView(room, deps.resolveCharacterName) },
-      exclude,
-    )
+    deps.sendToRoom(room, (observerId) => roomViewFor(deps, room, observerId), exclude)
   })
+}
+
+/** 관찰자 `observerId` 기준 방 뷰 — 숨은(PHIDDN) 다른 점유자를 뺀다(본인은 남긴다, D8). */
+function roomViewFor(
+  deps: Pick<GetHandlerDeps, 'resolveCharacterName' | 'isOccupantHidden'>,
+  room: RoomNode,
+  observerId: string,
+): ServerEvent {
+  return {
+    type: 'world:room',
+    ...projectRoomView(room, deps.resolveCharacterName, {
+      observerId,
+      isOccupantHidden: deps.isOccupantHidden,
+    }),
+  }
 }
 
 /** 핸들러 반환 타입 — 라우터 `CommandHandler` 반환과 같다. */
@@ -144,7 +158,7 @@ function pickUpMoney(
   return [
     { type: 'item:gotGold', name: item.name, amount: item.value, gold: goldAfter },
     statsEvent,
-    { type: 'world:room', ...projectRoomView(room, deps.resolveCharacterName) },
+    roomViewFor(deps, room, character._id),
   ]
 }
 
@@ -196,7 +210,7 @@ function pickUpObject(
   return [
     { type: 'item:got', itemName: item.name },
     { type: 'inventory:added', item: toInventoryItemView(doc), index: insertedAt },
-    { type: 'world:room', ...projectRoomView(room, deps.resolveCharacterName) },
+    roomViewFor(deps, room, characterId),
   ]
 }
 

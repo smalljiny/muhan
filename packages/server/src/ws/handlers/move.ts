@@ -5,7 +5,7 @@ import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js
 import { tryMove, type TryMoveActor, type TryMoveDeps } from '../../world/tryMove.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
-import { projectRoomView } from '../../world/roomView.js'
+import { projectRoomView, type IsOccupantHidden } from '../../world/roomView.js'
 import { makeErrorEvent } from '../serverEvent.js'
 
 /**
@@ -26,6 +26,8 @@ export interface MoveHandlerDeps {
   readonly tryMoveDeps: TryMoveDeps
   readonly markCharacterDirty: MarkCharacterDirty
   readonly resolveCharacterName: (characterId: string) => string | undefined
+  /** 도착 방 뷰의 점유자 은신(PHIDDN) 판정 — 이동자 기준으로 숨은 다른 점유자를 뺀다(#247). */
+  readonly isOccupantHidden: IsOccupantHidden
   readonly now: () => number
 }
 
@@ -89,6 +91,12 @@ export function createMoveHandler(deps: MoveHandlerDeps): CommandHandler {
     deps.markCharacterDirty(actor.characterId, live.character)
     // 필드를 손으로 열거하지 않고 진입 경로와 같은 변환(projectRoomView)을 스프레드한다 — 두 생산자가
     // 같은 방에 대해 같은 페이로드를 내야 한다(가시성 필터 포함).
-    return { type: 'world:room', ...projectRoomView(result.arrivedRoom, deps.resolveCharacterName) }
+    return {
+      type: 'world:room',
+      ...projectRoomView(result.arrivedRoom, deps.resolveCharacterName, {
+        observerId: actor.characterId,
+        isOccupantHidden: deps.isOccupantHidden,
+      }),
+    }
   }
 }

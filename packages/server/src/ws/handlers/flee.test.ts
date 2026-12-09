@@ -32,6 +32,8 @@ import { createFleeHandler, type FleeHandlerDeps } from './flee.js'
  */
 
 const ME = 'char-1'
+/** 도망자 본인 기준·숨은 점유자 없음 — 도착 방 world:room 기대값의 가시성. */
+const NO_HIDDEN_FOR_ME = { observerId: ME, isOccupantHidden: () => false } as const
 const SOURCE = 100
 const TARGET = 200
 const NOW = 50
@@ -118,6 +120,7 @@ function setup(fixture: Fixture = {}) {
     now: () => NOW,
     markCharacterDirty,
     resolveCharacterName: () => undefined,
+    isOccupantHidden: () => false,
   }
   const handler = createFleeHandler(deps)
   const run = (command: ClientCommand = flee()): ServerEvent[] => [
@@ -324,7 +327,7 @@ describe('createFleeHandler — fled', () => {
     const source = h.graph.get(SOURCE)!
     expect(events).toEqual([
       { type: 'combat:flee', outcome: { kind: 'fled', direction: '북' }, expLost: 0 },
-      { type: 'world:room', ...projectRoomView(target, () => undefined) },
+      { type: 'world:room', ...projectRoomView(target, () => undefined, NO_HIDDEN_FOR_ME) },
     ])
     expect(source.occupants.has(ME)).toBe(false)
     expect(target.occupants.has(ME)).toBe(true)
@@ -355,7 +358,10 @@ describe('createFleeHandler — fled', () => {
     expect(events).toEqual([
       { type: 'combat:flee', outcome: { kind: 'fled', direction: '북' }, expLost: 60 },
       characterStatsEvent(relive.character),
-      { type: 'world:room', ...projectRoomView(h.graph.get(TARGET)!, () => undefined) },
+      {
+        type: 'world:room',
+        ...projectRoomView(h.graph.get(TARGET)!, () => undefined, NO_HIDDEN_FOR_ME),
+      },
     ])
     expect(events.map((e) => e.type)).toEqual(['combat:flee', 'character:stats', 'world:room'])
     expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)

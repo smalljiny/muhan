@@ -3,26 +3,43 @@ import type { ServerEvent } from 'shared'
 import { makeCreature, makeRoom, NO_FLAGS } from '../world/roomFixtures.testutil.js'
 import { projectRoomView } from '../world/roomView.js'
 import { createRoomChangedNotifier } from './roomChangedNotifier.js'
-import type { SendToRoom } from './roomBroadcast.js'
+import { createRoomBroadcast, type SendToRoom } from './roomBroadcast.js'
 
 /**
  * roomChangedNotifier — 틱 처리(wander-out·scavenge·random 스폰)로 방 표시 내용이 바뀌면 그 방 점유자 전원에게
- * 새 `world:room` 뷰를 보낸다. 뷰 생성 실패는 로그 1건으로 삼키고, 어떤 경우에도 던지지 않는다
- * (라운드 통지기 `sendRoomViews` 관례).
+ * 새 `world:room` 뷰를 보낸다. 뷰는 수신자별 빌더로 투영해 관찰자마다 숨은 점유자를 뺀다(#247). 수신자별 뷰
+ * 생성 실패는 방 송신기가 그 수신자만 건너뛰고, 통지기는 어떤 경우에도 던지지 않는다.
  */
 
-function fixture() {
+type SentEvent = Parameters<SendToRoom>[1]
+
+/** 송신기에 넘긴 수신자별 빌더를 `recipientId`로 푼다. */
+function eventFor(event: SentEvent | undefined, recipientId: string): ServerEvent | undefined {
+  return typeof event === 'function' ? event(recipientId) : event
+}
+
+function fixture(hiddenIds: readonly string[] = []) {
   const sendToRoom = vi.fn<SendToRoom>()
   const error = vi.fn()
-  const names = new Map([['p1', '갑돌']])
+  const names = new Map([
+    ['p1', '갑돌'],
+    ['p2', '을순'],
+  ])
   const resolveCharacterName = vi.fn((id: string) => names.get(id))
-  const notify = createRoomChangedNotifier({ sendToRoom, resolveCharacterName, logger: { error } })
-  return { sendToRoom, error, resolveCharacterName, notify }
+  const hidden = new Set(hiddenIds)
+  const isOccupantHidden = (id: string): boolean => hidden.has(id)
+  const notify = createRoomChangedNotifier({
+    sendToRoom,
+    resolveCharacterName,
+    isOccupantHidden,
+    logger: { error },
+  })
+  return { sendToRoom, error, resolveCharacterName, isOccupantHidden, notify }
 }
 
 describe('createRoomChangedNotifier', () => {
   it('방의 현재 뷰를 refresh 표지를 단 world:room으로 그 방 점유자 전원에게(exclude 없이) 보낸다', () => {
-    const { sendToRoom, error, resolveCharacterName, notify } = fixture()
+    const { sendToRoom, error, resolveCharacterName, isOccupantHidden, notify } = fixture()
     const room = makeRoom({
       roomId: 100,
       occupants: new Set(['p1']),
@@ -37,26 +54,60 @@ describe('createRoomChangedNotifier', () => {
     expect(exclude).toBeUndefined()
     const expected: ServerEvent = {
       type: 'world:room',
-      ...projectRoomView(room, resolveCharacterName),
+      ...projectRoomView(room, resolveCharacterName, { observerId: 'p1', isOccupantHidden }),
       refresh: true,
     }
-    expect(event).toEqual(expected)
+    expect(eventFor(event, 'p1')).toEqual(expected)
     expect(error).not.toHaveBeenCalled()
   })
 
-  it('뷰 생성이 던지면 전송하지 않고 { err, roomId, step } 로그 1건을 남기며 던지지 않는다', () => {
-    const { sendToRoom, error, resolveCharacterName, notify } = fixture()
-    resolveCharacterName.mockImplementation(() => {
-      throw new Error('이름 해석 실패')
+  it('수신자마다 그 관찰자 기준으로 숨은 점유자를 빼고 본인 뷰에는 본인을 남긴다', () => {
+    const { sendToRoom, notify } = fixture(['p2'])
+    const room = makeRoom({ roomId: 100, occupants: new Set(['p1', 'p2']) })
+
+    notify(room)
+
+    const event = sendToRoom.mock.calls[0]?.[1]
+    const p1View = eventFor(event, 'p1')
+    const p2View = eventFor(event, 'p2')
+    if (p1View?.type !== 'world:room' || p2View?.type !== 'world:room') {
+      throw new Error('world:room이 아니다')
+    }
+    expect(p1View.occupants).toEqual([{ characterId: 'p1', name: '갑돌' }])
+    expect(p2View.occupants).toEqual([
+      { characterId: 'p1', name: '갑돌' },
+      { characterId: 'p2', name: '을순' },
+    ])
+  })
+
+  it('한 수신자의 뷰 생성이 던지면 실 방 송신기가 그 수신자만 건너뛰고 나머지에게 보낸다', () => {
+    const sent: Array<{ to: string; event: ServerEvent }> = []
+    const error = vi.fn()
+    const sendToRoom = createRoomBroadcast({
+      sendToCharacter: (to, event) => sent.push({ to, event }),
+      logger: { error },
     })
-    const room = makeRoom({ roomId: 100, occupants: new Set(['p1']) })
+    const notify = createRoomChangedNotifier({
+      sendToRoom,
+      resolveCharacterName: (id) => id,
+      isOccupantHidden: (id) => {
+        if (id === 'p2') throw new Error('은신 판정 실패')
+        return false
+      },
+      logger: { error },
+    })
+    const room = makeRoom({ roomId: 100, occupants: new Set(['p1', 'p2']) })
 
     expect(() => notify(room)).not.toThrow()
 
-    expect(sendToRoom).not.toHaveBeenCalled()
+    // p2 판정은 p1 뷰(관찰자 p1)에서만 불린다 — p2 본인 뷰는 본인 판정을 건너뛰므로 p2는 받는다.
+    expect(sent.map((s) => s.to)).toEqual(['p2'])
     expect(error).toHaveBeenCalledTimes(1)
-    expect(error.mock.calls[0]?.[0]).toMatchObject({ roomId: 100, step: 'onRoomChanged' })
-    expect(error.mock.calls[0]?.[0]).toHaveProperty('err', expect.any(Error))
+    expect(error.mock.calls[0]?.[0]).toMatchObject({
+      characterId: 'p1',
+      roomId: 100,
+      eventType: 'per-recipient',
+    })
   })
 
   it('송신기가 던져도 던지지 않고 로그를 남긴다', () => {
@@ -71,9 +122,9 @@ describe('createRoomChangedNotifier', () => {
   })
 
   it('로거 자체가 던져도 던지지 않는다', () => {
-    const { error, resolveCharacterName, notify } = fixture()
-    resolveCharacterName.mockImplementation(() => {
-      throw new Error('이름 해석 실패')
+    const { sendToRoom, error, notify } = fixture()
+    sendToRoom.mockImplementation(() => {
+      throw new Error('송신 실패')
     })
     error.mockImplementation(() => {
       throw new Error('로거 실패')
@@ -83,7 +134,10 @@ describe('createRoomChangedNotifier', () => {
   })
 
   it('roomId 읽기마저 던져도 던지지 않는다', () => {
-    const { error, notify } = fixture()
+    const { sendToRoom, error, notify } = fixture()
+    sendToRoom.mockImplementation(() => {
+      throw new Error('송신 실패')
+    })
     const room = Object.defineProperty({ ...makeRoom() }, 'roomId', {
       get(): number {
         throw new Error('roomId 읽기 실패')

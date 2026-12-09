@@ -116,6 +116,7 @@ function makeHandler(rooms: RoomNode[], overrides: Partial<MoveHandlerDeps> = {}
     tryMoveDeps: deps,
     markCharacterDirty: vi.fn(),
     resolveCharacterName: noNames,
+    isOccupantHidden: () => false,
     now: () => 0,
     ...overrides,
   })
@@ -217,6 +218,28 @@ describe('createMoveHandler', () => {
           { characterId: 'me', name: '무한전사' },
         ]),
       )
+    })
+
+    it('도착 방의 숨은 다른 점유자를 빼고 숨은 본인은 남긴다(이동자 기준, #247)', () => {
+      const dest = makeRoom(200, [makeExitTo('서', 100)], ['char-2', 'char-3'])
+      const source = makeRoom(100, [makeExitTo('동', 200)], ['me'])
+      const hidden = new Set(['me', 'char-3'])
+      const { handler } = makeHandler([source, dest], {
+        resolveCharacterName: (id) => `이름:${id}`,
+        isOccupantHidden: (id) => hidden.has(id),
+      })
+
+      const event = handler({ type: 'world:move', direction: '동' }, actor)
+
+      if (
+        event === undefined ||
+        Array.isArray(event) ||
+        !('type' in event) ||
+        event.type !== 'world:room'
+      ) {
+        throw new Error('world:room이 아니다')
+      }
+      expect(event.occupants.map((o) => o.characterId)).toEqual(['char-2', 'me'])
     })
 
     it('hook 순서: onRoomLeft는 source delete 후, onRoomEntered는 dest add 후 각 1회', () => {
@@ -460,6 +483,7 @@ describe('createCommandRegistry — world:move 조건부 등록', () => {
         tryMoveDeps: deps,
         markCharacterDirty: vi.fn(),
         resolveCharacterName: noNames,
+        isOccupantHidden: () => false,
         now: () => 0,
       },
     })

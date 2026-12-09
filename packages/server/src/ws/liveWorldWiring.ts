@@ -18,6 +18,8 @@ import { crtSpell } from '../magic/crtSpell.js'
 import type { OnCombatTick, OnCreatureRemoved } from '../world/creatureTick.js'
 import type { HealthPulseHandler } from '../world/healthPulseBinding.js'
 import type { OnRoomChanged } from '../world/roomChangedBinding.js'
+import { F_ISSET, PHIDDN } from '../world/hexFlags.js'
+import type { IsOccupantHidden } from '../world/roomView.js'
 import {
   CHARACTERS_COLLECTION,
   createMarkCharacterDirty,
@@ -82,7 +84,9 @@ import type { SessionLifecyclePort } from './sessionLifecyclePort.js'
  * 단일 공유 불변식(#3): entry(진입 코어)·liveRegistry는 hydrate/place(liveWorldBinding)·이동(moveDeps)·
  * 종료 정리(lifecyclePort.release)·발화자 방 해석(resolveRoom)이 **동일 인스턴스**를 배후에 둬야 상태가
  * 분기하지 않는다. 팩토리가 entry를 1회 생성해 네 소비자에 같은 참조를 전달한다. 같은 이유로 점유자 이름
- * 리졸버(resolveCharacterName)도 1회 생성해 진입·이동 두 world:room 생산자가 같은 참조를 공유한다.
+ * 리졸버(resolveCharacterName)도 1회 생성해 진입·이동 두 world:room 생산자가 같은 참조를 공유한다. 점유자 은신
+ * 판정(isOccupantHidden, #247)도 1회 생성해 모든 world:room 생산자(진입·이동·도망·공격·시전·줍기·관찰자 2b·방 변화
+ * 통지·라운드 통지·부활 알림)가 같은 참조를 공유한다 — 생산자마다 판정이 갈리면 숨은 사람이 일부 경로로 샌다.
  * 방 송신기(sendToRoom)도 전송 함수(sendToCharacter) 참조로 1회 생성해 presence 방송기·라운드 통지기·공격
  * 핸들러에 넣는다 — 방 단위 전송이 경로마다 다른 송신기를 쓰면 수신자 스냅샷·격리 규칙이 갈릴 수 있다.
  * 방 스코프 플레이어 리졸버(resolveRoomPlayer)와 id 리졸버(resolveRoomPlayerById)는 그 이름 리졸버를 **재사용해**
@@ -346,6 +350,10 @@ export function createLiveWorldWiring(
     return live === undefined ? '' : composeCharacterFlags(live.character, bundle.now())
   }
 
+  // 점유자 은신 판정(#247) — 위 플래그 합성의 PHIDDN이다. **1회** 생성해 모든 world:room 생산자 deps에 같은
+  // 참조를 싣는다(#3). 만료된 `hidden`은 PHIDDN을 내지 않으므로 다음 스냅샷부터 자동으로 다시 보인다.
+  const isOccupantHidden: IsOccupantHidden = (id) => F_ISSET(resolveActorFlags(id), PHIDDN)
+
   // 전송 함수 — **1회** 계산해 presence 방송기와 라운드 통지기가 같은 참조를 쓴다(#3). 전송 인자가 없으면
   // 둘 다 아무것도 보내지 않는다.
   const sendToCharacter = transport?.sendToCharacter ?? sendNothing
@@ -365,7 +373,12 @@ export function createLiveWorldWiring(
 
   // 방 표시 변화 통지기 — 위 방 송신기·이름 리졸버 인스턴스로 만들어 꽂는다(#3). 통지기는 던지지 않는다.
   bundle.bindRoomChanged?.(
-    createRoomChangedNotifier({ sendToRoom, resolveCharacterName, logger: bundle.logger }),
+    createRoomChangedNotifier({
+      sendToRoom,
+      resolveCharacterName,
+      isOccupantHidden,
+      logger: bundle.logger,
+    }),
   )
 
   // 진입 코어 — 단일 인스턴스로 생성해 liveWorldBinding·lifecyclePort가 공유한다(#3).
@@ -468,6 +481,7 @@ export function createLiveWorldWiring(
     entry,
     resolveRoom: resolveRoomById,
     resolveCharacterName,
+    isOccupantHidden,
   }
 
   // 이동 방송 seam — 진입 코어와 같은 presence 방송기 인스턴스를 넣는다(moved-out·moved-in).
@@ -485,6 +499,7 @@ export function createLiveWorldWiring(
     tryMoveDeps,
     markCharacterDirty,
     resolveCharacterName,
+    isOccupantHidden,
     now: bundle.now,
   }
 
@@ -571,6 +586,7 @@ export function createLiveWorldWiring(
     // characterId 지목 사람 리졸버 — 위에서 1회 만든 인스턴스(#3). 시전 핸들러가 castDeps spread로 받는다.
     resolveRoomPlayerById,
     resolveCharacterName,
+    isOccupantHidden,
     now: bundle.now,
     // 굴림 seam — 전투 모듈은 순수 함수로 남고 프로덕션 연결이 실 rng를 꽂는다(attack.ts 헤더).
     rng: defaultCombatRng,
@@ -600,6 +616,7 @@ export function createLiveWorldWiring(
     markObjectDirty: createMarkObjectDirty(bundle.markDirty),
     newObjectId: () => new ObjectId().toHexString(),
     resolveCharacterName,
+    isOccupantHidden,
     sendToRoom,
     logger: bundle.logger,
   }
@@ -626,6 +643,7 @@ export function createLiveWorldWiring(
       sendToRoom,
       resolveRoomById,
       resolveCharacterName,
+      isOccupantHidden,
       presence,
       awardedPlayerIds: () => awardCollector.current(),
       // 특수공격 상태 부여 — 같은 라이브·전투 레지스트리·시계·영속 마킹 인스턴스를 싣는다(#3).
@@ -645,7 +663,7 @@ export function createLiveWorldWiring(
     markCharacterDirty,
     sendToCharacter,
     resolveRoomById,
-    revival: { resolveCharacterName, presence },
+    revival: { resolveCharacterName, isOccupantHidden, presence },
   })
 
   return {

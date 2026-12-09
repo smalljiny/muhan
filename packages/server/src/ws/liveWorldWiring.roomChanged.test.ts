@@ -3,6 +3,7 @@ import type { RoomNode, ServerEvent } from 'shared'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import { createInstanceIdAllocator } from '../world/spawn.js'
 import type { OnRoomChanged } from '../world/roomChangedBinding.js'
+import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { makeCreature, makeRoom } from '../world/roomFixtures.testutil.js'
 import { createLiveWorldWiring, type LiveWorldWiringBundle } from './liveWorldWiring.js'
 
@@ -80,6 +81,30 @@ describe('createLiveWorldWiring — 방 표시 변화 통지 핸들러', () => {
     if (event?.type !== 'world:room') return
     expect(event.roomId).toBe(ROOM_ID)
     expect(event.creatures.map((c) => c.instanceId)).toEqual([`${ROOM_ID}:c0`])
+  })
+
+  it('핸들러는 수신자마다 그 관찰자 기준으로 숨은 점유자를 뺀 world:room을 보낸다(#247)', () => {
+    const { bundle, bind, send, room } = makeFixture()
+    room.occupants.add('p2')
+    bundle.liveRegistry.register({
+      character: makeCharacter({ _id: 'p1', name: '갑돌' }),
+      inventory: [],
+    })
+    bundle.liveRegistry.register({
+      character: makeCharacter({ _id: 'p2', name: '을순', hidden: { until: 100 } }),
+      inventory: [],
+    })
+    createLiveWorldWiring(bundle, { sendToCharacter: send })
+
+    boundHandler(bind)(room)
+
+    const occupantsOf = (to: string): string[] => {
+      const event = send.mock.calls.find(([id]) => id === to)?.[1]
+      if (event?.type !== 'world:room') throw new Error(`${to}가 world:room을 받지 않았다`)
+      return event.occupants.map((o) => o.characterId)
+    }
+    expect(occupantsOf('p1')).toEqual(['p1'])
+    expect(occupantsOf('p2')).toEqual(['p1', 'p2'])
   })
 
   it('transport가 없으면 핸들러는 아무것도 보내지 않고 던지지 않는다', () => {

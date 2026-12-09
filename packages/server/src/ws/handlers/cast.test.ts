@@ -25,6 +25,7 @@ import {
   makeToughCreature,
   receivedBy,
   run,
+  sentEventType,
   statsCalls,
   type SetupOptions,
 } from './attack.testutil.js'
@@ -703,7 +704,7 @@ describe('createCastHandler — 관찰자 전송', () => {
       others: [observer()],
       creatures: [makeFragileCreature()],
       sendToRoom: (real) => (room, event, exclude) => {
-        if (event.type === 'magic:observed') throw new Error('boom')
+        if (sentEventType(event) === 'magic:observed') throw new Error('boom')
         real(room, event, exclude)
       },
     })
@@ -719,7 +720,7 @@ describe('createCastHandler — 관찰자 전송', () => {
     const throwingObserved =
       (real: SendToRoom): SendToRoom =>
       (room, event, exclude) => {
-        if (event.type === 'magic:observed') throw new Error('boom')
+        if (sentEventType(event) === 'magic:observed') throw new Error('boom')
         real(room, event, exclude)
       }
     const creature = makeToughCreature()
