@@ -14,6 +14,7 @@ export type CommandDepsWiring = Pick<
   | 'getDeps'
   | 'inventoryDeps'
   | 'fleeDeps'
+  | 'releaseStealth'
 >
 
 /**

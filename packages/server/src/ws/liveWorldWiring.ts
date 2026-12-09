@@ -43,6 +43,7 @@ import type { TrainHandlerDeps } from './handlers/train.js'
 import type { StudyHandlerDeps } from './handlers/study.js'
 import { safeLogError } from './isolate.js'
 import { createPresenceBroadcaster } from './presenceBroadcaster.js'
+import { createStealthRelease, type ReleaseStealth } from './stealthRelease.js'
 import { createRoomBroadcast } from './roomBroadcast.js'
 import { createRoomChangedNotifier } from './roomChangedNotifier.js'
 import {
@@ -287,6 +288,11 @@ export interface LiveWorldWiring {
   /** 발화자(characterId) 현재 방 리졸버 — 방 채널 어댑터가 fan-out 대상 방을 얻는 데 쓴다. */
   readonly resolveRoom: (characterId: string) => RoomNode | undefined
   /**
+   * 은신 해제 헬퍼(#247, 단일 인스턴스) — 활성 은신이면 hidden을 풀어 교체 등록·마킹하고 같은 방 관찰자에게
+   * `revealed`를 보낸다. 해제 지점 명령 deps가 같은 참조를 싣는다(#3).
+   */
+  readonly releaseStealth: ReleaseStealth
+  /**
    * 방 스코프 크리처 리졸버(이름·별칭 접두 + 서수 + `find_crt` 가시성 게이트). 의존이 없는 순수 함수라
    * 모듈 함수를 그대로 싣는다 — 관찰자 flags는 호출 인자이지 연결 원재료가 아니다(#121이 합성해 넘긴다).
    */
@@ -484,6 +490,24 @@ export function createLiveWorldWiring(
     isOccupantHidden,
   }
 
+  // 발화자 방 리졸버(by-character): registry로 라이브 엔트리를 찾고 currentRoom(단일 출처)으로 방을 얻는다.
+  const resolveRoom = (characterId: string): RoomNode | undefined => {
+    const live = bundle.liveRegistry.get(characterId)
+    if (live === undefined) return undefined
+    return bundle.worldGraph.get(live.character.currentRoom)
+  }
+
+  // 은신 해제 헬퍼(#247) — **1회** 생성해 해제 지점 명령(이동·대화·줍기·학습·공격·시전·도망)이 같은 참조를
+  // 쓴다(#3). 레지스트리·마킹·presence 방송기·by-character 방 리졸버는 위에서 만든 인스턴스를 그대로 싣는다.
+  // 이동 seam(tryMoveDeps)이 소비할 수 있게 그 앞에 둔다.
+  const releaseStealth = createStealthRelease({
+    liveRegistry: bundle.liveRegistry,
+    markCharacterDirty,
+    now: bundle.now,
+    resolveRoom,
+    presence,
+  })
+
   // 이동 방송 seam — 진입 코어와 같은 presence 방송기 인스턴스를 넣는다(moved-out·moved-in).
   // 방 채팅 전파(#6)는 채널 포트가 담당한다.
   const tryMoveDeps: TryMoveDeps = {
@@ -511,13 +535,6 @@ export function createLiveWorldWiring(
     markCharacterDirty,
     combatRegistry,
   })
-
-  // 발화자 방 리졸버(by-character): registry로 라이브 엔트리를 찾고 currentRoom(단일 출처)으로 방을 얻는다.
-  const resolveRoom = (characterId: string): RoomNode | undefined => {
-    const live = bundle.liveRegistry.get(characterId)
-    if (live === undefined) return undefined
-    return bundle.worldGraph.get(live.character.currentRoom)
-  }
 
   // 연마 의존 — 신규 원재료 없이 기존 세 seam의 조합이다(레지스트리·by-character 방 리졸버·스냅샷 헬퍼).
   // moveDeps와 달리 by-roomId 리졸버가 아니라 위의 by-character resolveRoom을 쓰므로 그 선언 뒤에 둔다.
@@ -679,6 +696,7 @@ export function createLiveWorldWiring(
     combatRegistry,
     lifecyclePort,
     resolveRoom,
+    releaseStealth,
     markCharacterDirty,
     // 크리처 리졸버는 의존이 없어 모듈 함수를 그대로 노출한다(재생성 없음 — 참조가 곧 단일 인스턴스).
     resolveRoomCreature,

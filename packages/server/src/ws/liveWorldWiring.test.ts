@@ -242,6 +242,37 @@ describe('createLiveWorldWiring — presence 방송기 연결', () => {
     expect(presenceTo(sendToCharacter, 'char-3')).toEqual([])
   })
 
+  it('releaseStealth는 같은 레지스트리·마킹·presence 방송기로 활성 은신을 풀고 관찰자에게 revealed를 보낸다(#247)', () => {
+    const { h } = makePresenceWorld()
+    h.liveRegistry.register({
+      character: { ...makeCharacter('char-1', 100), hidden: { until: NOW_TICK } },
+      inventory: [],
+    })
+    const sendToCharacter: SendSpy = vi.fn()
+
+    const wiring = createLiveWorldWiring(h.bundle, { sendToCharacter })
+    const released = wiring.releaseStealth('char-1')
+
+    expect(released?.character.hidden).toBeNull()
+    expect(h.liveRegistry.get('char-1')).toBe(released)
+    expect(h.markDirty).toHaveBeenCalledTimes(1)
+    expect(h.markDirty).toHaveBeenCalledWith(
+      'characters',
+      'char-1',
+      expect.objectContaining({ hidden: null }),
+    )
+    expect(presenceTo(sendToCharacter, 'char-2')).toEqual([
+      {
+        type: 'world:presence',
+        roomId: 100,
+        subject: { kind: 'player', characterId: 'char-1', name: '테스토스' },
+        change: { change: 'revealed', announce: false },
+      },
+    ])
+    expect(presenceTo(sendToCharacter, 'char-1')).toEqual([])
+    expect(presenceTo(sendToCharacter, 'char-3')).toEqual([])
+  })
+
   it('전송 인자가 없으면 이동·진입·종료가 예외 없이 끝나고 점유 상태가 갱신된다', () => {
     const { h, roomFrom, roomTo } = makePresenceWorld()
 
