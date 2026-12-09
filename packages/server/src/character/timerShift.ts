@@ -6,7 +6,8 @@ import { INDEFINITE_UNTIL } from '../combat/statusEffects.js'
  *
  * 로그인 hydrate가 `delta = now - lastSeenTick > 0`일 때 호출해, 접속하지 않은 동안 버프·상태이상·
  * 은신이 흘러가지 않게 한다(오라클 `lasttime[LT_HOURS].ltime` 보정 대응). `delta` 계산과 `lastSeenTick`
- * 유무·`delta <= 0` 분기는 호출자가 맡고, 이 모듈은 필드별 이동 규칙만 정한다.
+ * 유무·`delta <= 0` 분기는 호출자가 맡고, 이 모듈은 필드별 이동 규칙만 정한다(양의 정수가 아닌
+ * `delta`는 방어적으로 무보정 처리한다).
  *
  * ## 대상
  *  - `buffs`의 모든 엔트리 `until`.
@@ -112,8 +113,11 @@ function shiftStatusEffects(effects: StatusEffects, delta: number): StatusEffect
 /**
  * `character`의 영속 만료 타이머(buffs·statusEffects 5종·hidden)를 `delta`만큼 민 새 `Character`를 돌려준다.
  * 대상·비대상·센티널 규칙은 파일 상단 참조. 입력은 바꾸지 않는다.
+ * `delta`가 양의 정수가 아니면(0·음수·소수·NaN) 타이머를 밀지 않고 입력과 같은 내용을 돌려준다 —
+ * 호출자 분기가 빠져도 `until`이 음수·소수가 되어 스키마를 어기는 일이 없게 하는 방어다.
  */
 export function shiftCharacterTimers(character: Character, delta: number): Character {
+  if (!Number.isInteger(delta) || delta <= 0) return { ...character }
   return {
     ...character,
     ...(character.buffs !== undefined && { buffs: shiftBuffs(character.buffs, delta) }),

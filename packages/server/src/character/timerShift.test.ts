@@ -287,12 +287,34 @@ describe('shiftCharacterTimers', () => {
       expect(result.buffs).toEqual({ 5: { until: INDEFINITE_UNTIL - 1 } })
     })
 
-    it('상한 미만 결과는 자르지 않는다', () => {
+    it('결과가 정확히 상한(INDEFINITE_UNTIL - 1)이면 그대로 둔다', () => {
       const character = makeCharacter({ buffs: { 5: { until: INDEFINITE_UNTIL - 1 - DELTA } } })
 
       const result = shiftCharacterTimers(character, DELTA)
 
       expect(result.buffs).toEqual({ 5: { until: INDEFINITE_UNTIL - 1 } })
+    })
+
+    it('상한 미만 결과는 자르지 않는다', () => {
+      const character = makeCharacter({ buffs: { 5: { until: INDEFINITE_UNTIL - 2 - DELTA } } })
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect(result.buffs).toEqual({ 5: { until: INDEFINITE_UNTIL - 2 } })
+    })
+  })
+
+  describe('양의 정수가 아닌 delta', () => {
+    it.each([0, -5, 1.5, Number.NaN])('delta=%s이면 타이머를 바꾸지 않는다', (delta) => {
+      const character = makeCharacter({
+        buffs: { 5: { until: 100 } },
+        statusEffects: { poison: { until: 200, interval: 5 } },
+        hidden: { until: 300 },
+      })
+
+      const result = shiftCharacterTimers(character, delta)
+
+      expect(result).toEqual(character)
     })
   })
 
