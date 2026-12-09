@@ -83,6 +83,24 @@ export function buildCases(): GoldenFixture<MoveStealthInput, MoveStealthOutcome
     cases.push(makeCase({ ...at, n: chance + 1 }, `class ${cls}: n==chance+1 → lost-roll`))
   }
 
+  // 정수 나눗셈 lock — L6 → L4=2, chance 17. 실수 나눗셈·반올림이면 경계가 어긋난다.
+  const l6 = { class: 8, level: 6, dexBonus: 0, blind: false, hidden: true }
+  cases.push(makeCase({ ...l6, n: 17 }, 'THIEF L6 B0 정수 나눗셈: n=17 kept(경계)'))
+  cases.push(makeCase({ ...l6, n: 18 }, 'THIEF L6 B0 정수 나눗셈: n=18 lost-roll'))
+
+  // 실명이어도 chance가 20 미만이면 그대로 — L1 B0 chance 11.
+  const lowBlind = { class: 8, level: 1, dexBonus: 0, blind: true, hidden: true }
+  cases.push(makeCase({ ...lowBlind, n: 11 }, '실명 THIEF L1 B0 chance 11 유지: n=11 kept'))
+  cases.push(makeCase({ ...lowBlind, n: 12 }, '실명 THIEF L1 B0 chance 11 유지: n=12 lost-roll'))
+
+  // 음수 chance — 하한 없음(L1 B-4 → -1).
+  cases.push(
+    makeCase(
+      { class: 8, level: 1, dexBonus: -4, blind: false, hidden: true, n: 1 },
+      'THIEF L1 B-4 chance -1: n=1 lost-roll',
+    ),
+  )
+
   // 자격 밖 — 굴림 없이 해제.
   for (const cls of [9, 7, 4]) {
     cases.push(

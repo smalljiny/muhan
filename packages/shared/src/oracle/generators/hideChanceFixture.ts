@@ -107,6 +107,11 @@ export function buildCases(): GoldenFixture<HideChanceInput, boolean>['cases'] {
   pushBoundary(cases, 7, 5, 2, false, 'RANGER 10*L4 식')
   for (const cls of [4, 5, 9]) pushBoundary(cases, cls, 5, 2, false, `class ${cls} 2*L4 식`)
 
+  // 정수 나눗셈 lock — L6 → (6+3)/4 = 2.25 → L4=2. 실수 나눗셈·반올림이면 경계가 어긋난다.
+  pushBoundary(cases, 8, 6, 0, false, 'THIEF L6 B0 정수 나눗셈(17)')
+  pushBoundary(cases, 7, 6, 0, false, 'RANGER L6 B0 정수 나눗셈(25)')
+  pushBoundary(cases, 4, 6, 0, false, 'FIGHTER L6 B0 정수 나눗셈(9)')
+
   // 상한 90.
   cases.push(
     makeCase(
@@ -120,6 +125,13 @@ export function buildCases(): GoldenFixture<HideChanceInput, boolean>['cases'] {
       'THIEF 상한 90: n=91 실패',
     ),
   )
+  for (const cls of [1, 10, 11, 12])
+    cases.push(
+      makeCase(
+        { class: cls, level: 100, dexBonus: 7, blind: false, n: 91 },
+        `class ${cls} 176 → 상한 90: n=91 실패`,
+      ),
+    )
   cases.push(
     makeCase(
       { class: 4, level: 160, dexBonus: 7, blind: false, n: 90 },

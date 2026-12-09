@@ -208,6 +208,72 @@
     {
       "input": {
         "class": 8,
+        "level": 6,
+        "dexBonus": 0,
+        "blind": false,
+        "n": 17
+      },
+      "expected": true,
+      "note": "THIEF L6 B0 정수 나눗셈(17): n==chance(17) → 성공(경계)"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 6,
+        "dexBonus": 0,
+        "blind": false,
+        "n": 18
+      },
+      "expected": false,
+      "note": "THIEF L6 B0 정수 나눗셈(17): n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 6,
+        "dexBonus": 0,
+        "blind": false,
+        "n": 25
+      },
+      "expected": true,
+      "note": "RANGER L6 B0 정수 나눗셈(25): n==chance(25) → 성공(경계)"
+    },
+    {
+      "input": {
+        "class": 7,
+        "level": 6,
+        "dexBonus": 0,
+        "blind": false,
+        "n": 26
+      },
+      "expected": false,
+      "note": "RANGER L6 B0 정수 나눗셈(25): n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 6,
+        "dexBonus": 0,
+        "blind": false,
+        "n": 9
+      },
+      "expected": true,
+      "note": "FIGHTER L6 B0 정수 나눗셈(9): n==chance(9) → 성공(경계)"
+    },
+    {
+      "input": {
+        "class": 4,
+        "level": 6,
+        "dexBonus": 0,
+        "blind": false,
+        "n": 10
+      },
+      "expected": false,
+      "note": "FIGHTER L6 B0 정수 나눗셈(9): n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "class": 8,
         "level": 100,
         "dexBonus": 7,
         "blind": false,
@@ -226,6 +292,50 @@
       },
       "expected": false,
       "note": "THIEF 상한 90: n=91 실패"
+    },
+    {
+      "input": {
+        "class": 1,
+        "level": 100,
+        "dexBonus": 7,
+        "blind": false,
+        "n": 91
+      },
+      "expected": false,
+      "note": "class 1 176 → 상한 90: n=91 실패"
+    },
+    {
+      "input": {
+        "class": 10,
+        "level": 100,
+        "dexBonus": 7,
+        "blind": false,
+        "n": 91
+      },
+      "expected": false,
+      "note": "class 10 176 → 상한 90: n=91 실패"
+    },
+    {
+      "input": {
+        "class": 11,
+        "level": 100,
+        "dexBonus": 7,
+        "blind": false,
+        "n": 91
+      },
+      "expected": false,
+      "note": "class 11 176 → 상한 90: n=91 실패"
+    },
+    {
+      "input": {
+        "class": 12,
+        "level": 100,
+        "dexBonus": 7,
+        "blind": false,
+        "n": 91
+      },
+      "expected": false,
+      "note": "class 12 176 → 상한 90: n=91 실패"
     },
     {
       "input": {

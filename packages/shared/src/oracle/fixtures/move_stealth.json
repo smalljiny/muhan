@@ -129,6 +129,66 @@
     },
     {
       "input": {
+        "class": 8,
+        "level": 6,
+        "dexBonus": 0,
+        "blind": false,
+        "hidden": true,
+        "n": 17
+      },
+      "expected": "kept",
+      "note": "THIEF L6 B0 정수 나눗셈: n=17 kept(경계)"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 6,
+        "dexBonus": 0,
+        "blind": false,
+        "hidden": true,
+        "n": 18
+      },
+      "expected": "lost-roll",
+      "note": "THIEF L6 B0 정수 나눗셈: n=18 lost-roll"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 1,
+        "dexBonus": 0,
+        "blind": true,
+        "hidden": true,
+        "n": 11
+      },
+      "expected": "kept",
+      "note": "실명 THIEF L1 B0 chance 11 유지: n=11 kept"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 1,
+        "dexBonus": 0,
+        "blind": true,
+        "hidden": true,
+        "n": 12
+      },
+      "expected": "lost-roll",
+      "note": "실명 THIEF L1 B0 chance 11 유지: n=12 lost-roll"
+    },
+    {
+      "input": {
+        "class": 8,
+        "level": 1,
+        "dexBonus": -4,
+        "blind": false,
+        "hidden": true,
+        "n": 1
+      },
+      "expected": "lost-roll",
+      "note": "THIEF L1 B-4 chance -1: n=1 lost-roll"
+    },
+    {
+      "input": {
         "class": 9,
         "level": 5,
         "dexBonus": 2,
