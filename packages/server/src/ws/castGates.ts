@@ -102,6 +102,12 @@ export interface SupportSpellGatePass {
 /** 게이트 결과 — 거부 문구, 또는 `kind`로 갈리는 공격·지원 통과. */
 export type CastGateResult = CastGateRejection | OffensiveSpellGatePass | SupportSpellGatePass
 
+/**
+ * 게이트 ⑥ 미연결 문구 — 공격·지원·(연결 전) 디버프 표 어디에도 없는 주문의 거부 문구다(포트 신규, D1).
+ * 디버프 대상 해석(`debuffCastGates.ts`)이 대상 없음(`none`) 거부에 같은 문구를 재사용한다.
+ */
+export const SPELL_NOT_WIRED_MESSAGE = '아직 쓸 수 없는 주문입니다.'
+
 /** 사람용 거부 문구 — 스펙 §3.3 표 원문 그대로. `Record`가 누락을 컴파일에서 막는다(attack.ts 선례). */
 const CAST_GATE_MESSAGES: Record<
   | 'blind'
@@ -125,7 +131,7 @@ const CAST_GATE_MESSAGES: Record<
   // ④ magic1.c:73-75
   noMagic: '주술을 출수 하는데 실패 하셨습니다.',
   // ⑥ 포트 신규(D1) — 공격 주문도 지원 주문(회복·치유 8종)도 아닌 주문(버프·디버프·이동 등)은 아직 연결되지 않았다.
-  notOffensive: '아직 쓸 수 없는 주문입니다.',
+  notOffensive: SPELL_NOT_WIRED_MESSAGE,
   // ⑦ magic1.c:91-93
   classZero: '당신은 공격주문을 쓸 수 없는 직업을 갖고 있습니다.',
   // ⑧ magic1.c:835-843
