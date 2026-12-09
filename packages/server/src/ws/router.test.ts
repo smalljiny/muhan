@@ -411,6 +411,24 @@ describe('dispatch', () => {
       expect(result).toEqual({ outcome: 'handled', events: [] })
       expect(deliver).not.toHaveBeenCalled()
     })
+
+    it('chat deps의 releaseStealth를 채팅 핸들러에 연결해 say 전달 전에 발화자 은신을 푼다(#247)', () => {
+      const deliver = vi.fn()
+      const releaseStealth = vi.fn(() => undefined)
+      const registry = createCommandRegistry(
+        { deliver },
+        { chat: { resolveSpeakerName: () => '가람', releaseStealth } },
+      )
+      dispatch(
+        registry,
+        { type: 'chat:message', channel: 'say', text: 'x' },
+        testActor,
+        testPermission,
+      )
+      expect(releaseStealth).toHaveBeenCalledTimes(1)
+      expect(releaseStealth).toHaveBeenCalledWith('char-1')
+      expect(deliver).toHaveBeenCalledTimes(1)
+    })
   })
 
   describe('world:hide 조건부 등록 (#247)', () => {

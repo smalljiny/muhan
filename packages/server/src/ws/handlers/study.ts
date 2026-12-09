@@ -9,6 +9,7 @@ import { composeCharacterFlags } from '../../character/flags.js'
 import { study, type StudyFailure } from '../../magic/learning.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { makeErrorEvent } from '../serverEvent.js'
+import type { ReleaseStealth } from '../stealthRelease.js'
 
 /**
  * study 핸들러 의존성 seam(전역 금지 — 인자 주입).
@@ -23,6 +24,8 @@ export interface StudyHandlerDeps {
   readonly now: () => number
   readonly markCharacterDirty: MarkCharacterDirty
   readonly markObjectDeleted: MarkObjectDeleted
+  /** 은신 해제 헬퍼(#247) — 클래스 검사 뒤 연마하는 사람의 은신을 푼다. 다른 해제 지점과 같은 참조다(#3). */
+  readonly releaseStealth: ReleaseStealth
 }
 
 /**
@@ -32,7 +35,7 @@ export interface StudyHandlerDeps {
  * 문구는 오라클 `study`(`legacy/muhan/src/magic1.c:259-342`)를 따른다. 줄번호는 전부 **거부 메시지를
  * 출력하는 `print` 행**을 가리킨다(게이트 조건 행이 아니다 — 기준 통일). 두 곳만 오라클과 다르다:
  *  - `alignment`: 오라클 문구는 비법서가 화염에 휩싸여 사라졌다고 말하지만 이 포트는 아이템을
- *    소모하지 않으므로(아래 divergence ②) 그 서술을 쓰면 message가 거짓이 된다.
+ *    소모하지 않으므로(아래 divergence ①) 그 서술을 쓰면 message가 거짓이 된다.
  *  - `no-spell`: 오라클에 대응 분기가 없다(그 입력은 `spllist[-1]`을 읽는다). study()가 추가한
  *    방어 게이트라 문구도 여기서 짓는다.
  */
@@ -90,17 +93,19 @@ const REJECT_MESSAGES: Record<StudyFailure | 'not-found', string> = {
  * 마킹·미영속 비법서 삭제가 모두 무해하다. `saveNow`는 실패를 rethrow하는 즉시 경로라 이 핸들러의
  * 동기 계약에 맞지 않는다.
  *
- * ## 미재현 divergence 3건
- * ① **`PHIDDN` 해제 미재현** — 오라클은 연마 성공 시 `F_CLR(ply_ptr, PHIDDN)`(magic1.c:328)으로 은신을
- *    푼다. 이 포트에서 `PHIDDN`은 영속 필드 `hidden`으로 표현되고 `composeCharacterFlags`가 합성하지만,
- *    해제 지점 이식은 #247(숨어) 범위라 여기서는 풀지 않는다. <!-- 추적 이슈: #247 -->
- * ② **성향 실패 시 방 낙하 보류** — 오라클은 `alignment` 실패 시 비법서를 손에서 떼어 방 바닥에 떨어뜨린다
+ * ## 은신 해제 (#247)
+ * 오라클은 클래스 검사(magic1.c:320-325) 뒤 `F_CLR(ply_ptr, PHIDDN)`(magic1.c:328)으로 은신을 푼다. `study()`
+ * 판정 순서상 클래스 뒤 거부는 `no-spell`뿐이라, 성공과 `no-spell` 거부에서만 `releaseStealth`를 부른다.
+ * 성공 경로의 엔트리 교체는 해제 헬퍼가 돌려준 엔트리 기준이다 — 옛 `live`로 되쓰면 hidden이 되살아난다.
+ *
+ * ## 미재현 divergence 2건
+ * ① **성향 실패 시 방 낙하 보류** — 오라클은 `alignment` 실패 시 비법서를 손에서 떼어 방 바닥에 떨어뜨린다
  *    (`del_obj_crt` + `add_obj_rom`, magic1.c:315-316). 이 포트의 `objectOwnerSchema`에는 room owner가
  *    없어(`character`|`bank` 둘뿐) 아이템을 방으로 옮길 표현 자체가 없으므로 인벤에 잔류시킨다. **즉
  *    alignment 거부는 아이템을 소모하지 않는다** — 다른 거부 사유와 동일하게 상태 무변이다. 방 바닥
  *    아이템 상태는 이 토픽 범위 밖이고(스펙 §5), 게다가 현 `alignment` 값 범위가 `[0,2]`라 이 게이트 자체가
  *    구조적으로 동작하지 않으므로 지금은 관측되지 않는다. <!-- 추적 이슈: #123 (값 범위), 방 owner 표현은 미개설 -->
- * ③ **성공 시 방 브로드캐스트 미재현** — 오라클은 연마 성공을 방 전체에 알린다(magic1.c:333-334,
+ * ② **성공 시 방 브로드캐스트 미재현** — 오라클은 연마 성공을 방 전체에 알린다(magic1.c:333-334,
  *    `%M이 %1i의 내용을 읽고 연마합니다`). 이 핸들러는 발화자 본인에게만 `progress:studied`를 낸다.
  *    누락이 아니라 **와이어에 대응 이벤트가 없어서**다 — `ServerEvent`에 방 스코프 "누가 무엇을
  *    했다" 통지가 없다. 재현하려면 프로토콜 확장(version bump)이 선행돼야 한다. <!-- 추적 이슈: #116 -->
@@ -162,14 +167,21 @@ export function createStudyHandler(deps: StudyHandlerDeps): CommandHandler {
       found.template,
     )
 
-    // (6) 거부 — 게임 규칙 거부(D-D). `ok`가 boolean이라 그것으로는 `failure`가 좁혀지지 않으므로
+    // (6) 은신 해제(#247, magic1.c:328) — 클래스 검사 뒤라 성공과 `no-spell`만 푼다. 이후 엔트리 교체는
+    //     해제된 엔트리(`current`) 기준이다. undefined(미연결 등)면 조회한 엔트리로 폴백한다.
+    const current =
+      result.failure === null || result.failure === 'no-spell'
+        ? (deps.releaseStealth(actor.characterId) ?? live)
+        : live
+
+    // (7) 거부 — 게임 규칙 거부(D-D). `ok`가 boolean이라 그것으로는 `failure`가 좁혀지지 않으므로
     //     `failure`를 직접 판별한다(study() 계약상 `failure !== null`과 `!ok`는 동치다).
     //     study()는 거부 시 store를 그대로 돌려주므로 라이브 상태·마킹 모두 불변이다.
     if (result.failure !== null) {
       return makeErrorEvent('rule_rejected', REJECT_MESSAGES[result.failure], command.id)
     }
 
-    // (7) 표시용 주문 이름. study()의 마지막 게이트가 카탈로그 멤버십을 이미 확인했으므로 여기서
+    // (8) 표시용 주문 이름. study()의 마지막 게이트가 카탈로그 멤버십을 이미 확인했으므로 여기서
     //     undefined는 도달 불가하지만, 비-null 단언 대신 조립 오류로 격리한다(계약이 갈리면 신호를 준다).
     const spellNo = found.template.magicpower - 1
     const entry = spellByNo(spellNo)
@@ -177,16 +189,16 @@ export function createStudyHandler(deps: StudyHandlerDeps): CommandHandler {
       return makeErrorEvent('internal', '주문 정보를 찾을 수 없습니다', command.id)
     }
 
-    // (8) 라이브 엔트리 교체 — 학습한 spells를 실은 새 Character + 소모된 인스턴스를 뺀 새 인벤.
-    //     `{ ...live }`로 나머지 필드를 그대로 옮긴다(train 핸들러 선례 — 새 객체를 통째로 만들면
+    // (9) 라이브 엔트리 교체 — 학습한 spells를 실은 새 Character + 소모된 인스턴스를 뺀 새 인벤.
+    //     `{ ...current }`로 나머지 필드를 그대로 옮긴다(train 핸들러 선례 — 새 객체를 통째로 만들면
     //     이 토픽 밖의 필드가 조용히 사라진다). stats·realm은 참조 그대로 실려 튜플 계약이 보존된다.
     //     `[...result.spells]`는 방어 복사가 아니라 타입 폭 맞춤이다 — study()는 `readonly number[]`를
     //     돌려주는데 `Character.spells`는 가변 `number[]`다(setKnown이 이미 새 배열을 준다).
-    const character: Character = { ...live.character, spells: [...result.spells] }
-    const inventory = live.inventory.filter((instance) => instance._id !== found.instance._id)
-    deps.liveRegistry.register({ ...live, character, inventory })
+    const character: Character = { ...current.character, spells: [...result.spells] }
+    const inventory = current.inventory.filter((instance) => instance._id !== found.instance._id)
+    deps.liveRegistry.register({ ...current, character, inventory })
 
-    // (9) 영속 마킹 — characters 먼저, objects 툼스톤 나중(최선 노력, 위 헤더 "마킹 순서" 참조).
+    // (10) 영속 마킹 — characters 먼저, objects 툼스톤 나중(최선 노력, 위 헤더 "마킹 순서" 참조).
     deps.markCharacterDirty(actor.characterId, character)
     deps.markObjectDeleted(found.instance._id)
 

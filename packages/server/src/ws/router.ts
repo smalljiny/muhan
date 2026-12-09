@@ -16,6 +16,7 @@ import type { ActorContext } from './actorContext.js'
 import type { ChannelPort } from './channelPort.js'
 import type { PermissionPort } from './permissionPort.js'
 import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
+import { noReleaseStealth, type ReleaseStealth } from './stealthRelease.js'
 
 /**
  * 검증된 명령을 소비해 응답 이벤트(들)를 계산하는 핸들러.
@@ -40,6 +41,8 @@ export type HandlerRegistry = Map<string, CommandHandler>
 /** 채팅 명령 deps — 전달 전에 화자 characterId를 발화 시점의 표시 이름으로 해석한다. */
 export interface ChatCommandDeps {
   readonly resolveSpeakerName: ResolveCharacterName
+  /** 은신 해제 헬퍼(#247) — say·yell·소셜 전달 전에 화자 은신을 푼다. 미주입이면 `noReleaseStealth`. */
+  readonly releaseStealth?: ReleaseStealth
 }
 
 /** 이름 출처가 없는 조립의 화자 리졸버 — 항상 미해석이라 채팅 핸들러가 발화를 전달하지 않는다. */
@@ -104,6 +107,7 @@ export function createCommandRegistry(
   const chatHandler = createChatHandler(
     channelPort,
     deps?.chat?.resolveSpeakerName ?? resolveNoSpeakerName,
+    deps?.chat?.releaseStealth ?? noReleaseStealth,
   )
   const registry = new Map<string, CommandHandler>([
     ['debug:echo', echoHandler],

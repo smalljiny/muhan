@@ -292,6 +292,15 @@ describe('createLiveWorldWiring — presence 방송기 연결', () => {
     ])
   })
 
+  it('getDeps·studyDeps는 묶음의 releaseStealth와 같은 해제 헬퍼 참조를 싣는다(#247 #3)', () => {
+    const { h } = makePresenceWorld()
+
+    const wiring = createLiveWorldWiring(h.bundle, { sendToCharacter: vi.fn() })
+
+    expect(wiring.getDeps.releaseStealth).toBe(wiring.releaseStealth)
+    expect(wiring.studyDeps.releaseStealth).toBe(wiring.releaseStealth)
+  })
+
   it('hideDeps는 다른 명령 deps와 같은 레지스트리·마킹·방 리졸버·이름 리졸버·방 송신기를 싣는다(#247 #3)', () => {
     const { h } = makePresenceWorld()
 
@@ -611,6 +620,7 @@ describe('createLiveWorldWiring (순수 팩토리)', () => {
       'markCharacterDirty',
       'markObjectDeleted',
       'now',
+      'releaseStealth',
     ])
     // characters 스냅샷 헬퍼는 moveDeps·trainDeps와 **같은 인스턴스**다(계약 단일화).
     expect(wiring.studyDeps.markCharacterDirty).toBe(wiring.markCharacterDirty)

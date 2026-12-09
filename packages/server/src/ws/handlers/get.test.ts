@@ -32,6 +32,8 @@ import { createCommandRegistry, dispatch, normalizeHandlerEvents } from '../rout
 import { createGetHandler, type GetHandlerDeps } from './get.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { BAD_PAYLOAD_MESSAGE } from '../serverEvent.js'
+import { createStealthRelease, type ReleaseStealth } from '../stealthRelease.js'
+import type { BroadcastVisibility } from '../presenceBroadcaster.js'
 import { distributeCreatureDeath } from '../../combat/deathDistribution.js'
 import { createDamageLedger } from '../../combat/enmity.js'
 
@@ -140,6 +142,17 @@ function makeDeps(options: {
     seq += 1
     return `65000000000000000000000${seq}`
   })
+  // 실 해제 헬퍼를 같은 레지스트리·마킹으로 조립해 spy로 감싼다 — 해제가 라이브 문서에 반영되는지까지 본다(#247).
+  const broadcastVisibility = vi.fn<BroadcastVisibility>()
+  const releaseStealth = vi.fn<ReleaseStealth>(
+    createStealthRelease({
+      liveRegistry: registry,
+      markCharacterDirty,
+      now: () => NOW,
+      resolveRoom: (_id: string) => options.room,
+      presence: { broadcastVisibility },
+    }),
+  )
   const deps: GetHandlerDeps = {
     liveRegistry: registry,
     resolveRoom: (_id: string) => options.room,
@@ -150,10 +163,13 @@ function makeDeps(options: {
     resolveCharacterName,
     isOccupantHidden: (id: string) => hidden.has(id),
     sendToRoom,
+    releaseStealth,
     logger,
   }
   return {
     deps,
+    releaseStealth,
+    broadcastVisibility,
     registry,
     markCharacterDirty,
     markObjectDirty,
@@ -775,6 +791,85 @@ describe('createGetHandler — instanceId 지목', () => {
     expect(room.items).toEqual([coin])
     expect(markCharacterDirty).not.toHaveBeenCalled()
     expect(sendToRoom).not.toHaveBeenCalled()
+  })
+})
+
+// ── 은신 해제(#247) ──────────────────────────────────────────────────────────
+
+/**
+ * 줍기 은신 해제 지점(스펙 §3.3) — 오라클 get()은 인자 검사(command2.c:705) 뒤 `F_CLR(PHIDDN)`(712)을 하고
+ * 그다음 판정을 한다. 즉 지목이 있으면 판정 거부여도 풀리고, 지목이 없으면 풀리지 않는다.
+ */
+describe('createGetHandler — 은신 해제', () => {
+  const HIDDEN = { hidden: { until: NOW + 100 } } as const
+
+  it('숨은 줍는 사람은 판정 거부(not-found)여도 은신이 풀린다', () => {
+    const room = makeRoom({ items: [makeCoin('i-coin')] })
+    const { deps, registry, releaseStealth, broadcastVisibility } = makeDeps({
+      character: makeChar(HIDDEN),
+      room,
+    })
+
+    const events = run(deps, { type: 'item:get', target: '사과', id: 'h1' })
+
+    expect(events[0]).toMatchObject({ type: 'error', code: 'rule_rejected' })
+    expect(releaseStealth).toHaveBeenCalledTimes(1)
+    expect(releaseStealth).toHaveBeenCalledWith(ACTOR_ID)
+    expect(registry.get(ACTOR_ID)?.character.hidden).toBeNull()
+    expect(broadcastVisibility).toHaveBeenCalledWith(room, { characterId: ACTOR_ID }, 'revealed')
+  })
+
+  it('지목 필드가 없으면(bad_payload) 은신을 풀지 않는다', () => {
+    const room = makeRoom({ items: [makeCoin('i-coin')] })
+    const { deps, registry, releaseStealth } = makeDeps({ character: makeChar(HIDDEN), room })
+
+    const events = run(deps, { type: 'item:get', id: 'h2' })
+
+    expect(events[0]).toMatchObject({ type: 'error', code: 'bad_payload' })
+    expect(releaseStealth).not.toHaveBeenCalled()
+    expect(registry.get(ACTOR_ID)?.character.hidden).toEqual({ until: NOW + 100 })
+  })
+
+  it('금화 줍기 성공 후 라이브 문서의 hidden이 null로 남는다(옛 엔트리로 되쓰지 않음)', () => {
+    const room = makeRoom({ items: [makeCoin('i-coin')] })
+    const { deps, registry, markCharacterDirty } = makeDeps({ character: makeChar(HIDDEN), room })
+
+    run(deps, { type: 'item:get', target: '동전' })
+
+    const after = registry.get(ACTOR_ID)?.character
+    expect(after?.gold).toBe(137)
+    expect(after?.hidden).toBeNull()
+    // 해제 1회 + 금화 가산 1회 — 마지막 마킹 문서도 해제된 상태다.
+    expect(markCharacterDirty).toHaveBeenCalledTimes(2)
+    expect(markCharacterDirty).toHaveBeenLastCalledWith(
+      ACTOR_ID,
+      expect.objectContaining({ hidden: null, gold: 137 }),
+    )
+  })
+
+  it('일반 아이템 줍기 성공 후 라이브 문서의 hidden이 null로 남는다(옛 엔트리로 되쓰지 않음)', () => {
+    const room = makeRoom({ items: [makeSword()] })
+    const { deps, registry } = makeDeps({ character: makeChar(HIDDEN), room })
+
+    run(deps, { type: 'item:get', target: '장검' })
+
+    const after = registry.get(ACTOR_ID)
+    expect(after?.inventory.map((o) => o._id)).toEqual([NEW_OBJECT_ID])
+    expect(after?.character.hidden).toBeNull()
+  })
+
+  it('숨지 않은 줍는 사람은 해제 헬퍼를 부르되 추가 마킹이 없다', () => {
+    const room = makeRoom({ items: [makeSword()] })
+    const { deps, releaseStealth, markCharacterDirty, broadcastVisibility } = makeDeps({
+      character: makeChar(),
+      room,
+    })
+
+    run(deps, { type: 'item:get', target: '장검' })
+
+    expect(releaseStealth).toHaveBeenCalledTimes(1)
+    expect(markCharacterDirty).not.toHaveBeenCalled()
+    expect(broadcastVisibility).not.toHaveBeenCalled()
   })
 })
 

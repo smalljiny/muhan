@@ -21,6 +21,7 @@ import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
 import { isolateCall, safeLogError } from '../isolate.js'
 import type { SendToRoom } from '../roomBroadcast.js'
 import { toRoomTargetSelector } from '../targetSelector.js'
+import type { ReleaseStealth } from '../stealthRelease.js'
 
 /**
  * item:get 핸들러 의존성 seam(전역 금지 — 인자 주입).
@@ -44,6 +45,8 @@ export interface GetHandlerDeps {
   /** 방 뷰 점유자 은신(PHIDDN) 판정 — 본인·관찰자 방 뷰를 받는 사람 기준으로 투영한다(#247). */
   readonly isOccupantHidden: IsOccupantHidden
   readonly sendToRoom: SendToRoom
+  /** 은신 해제 헬퍼(#247) — 지목 검증 뒤 판정 전에 줍는 사람의 은신을 푼다. 다른 해제 지점과 같은 참조다(#3). */
+  readonly releaseStealth: ReleaseStealth
   readonly logger: Pick<EntryLogger, 'error'>
 }
 
@@ -233,7 +236,9 @@ function pickUpObject(
  * - #222 D6 일반 아이템은 OTEMPP·OPERMT·OHIDDN 플래그 전이만 한다(`toOwnedObject`) — 방 영구 아이템
  *   재생성은 다루지 않는다. 주운 MONEY는 사라진다.
  * - #196 D6 `모두` 줍기는 지원하지 않는다 — 이름 질의로 처리된다.
- * - #196 D8 PHIDDN 해제는 생략한다 — PHIDDN은 `hidden` 필드로 표현되나 해제 지점 이식은 #247 범위다.
+ * - #247 은신 해제 — 오라클은 인자 검사(command2.c:705) 뒤 `F_CLR(PHIDDN)`(712)을 하고 판정한다. 포트도 지목
+ *   검증 뒤·flags 합성 전에 `releaseStealth`로 풀어 판정 거부여도 풀리고, 지목이 없으면(bad_payload) 풀지 않는다.
+ *   이후 단계는 해제 헬퍼가 돌려준 엔트리를 쓴다 — 옛 `live`로 되쓰면 hidden이 되살아난다.
  * - #196 D12·D14 금액 범위 밖이면 `resolveGet`이 상태 변경 **전에** `overflow`로 거부하고, 가산은
  *   `pickupMoney`를 재사용한다.
  *
@@ -288,29 +293,33 @@ export function createGetHandler(deps: GetHandlerDeps): CommandHandler {
       return makeErrorEvent('bad_payload', BAD_PAYLOAD_MESSAGE, command.id)
     }
 
-    // (5) 판정 일체를 순수 게이트에 위임한다. 관찰자 flags는 여기서 1회만 합성한다.
-    const flags = composeCharacterFlags(live.character, deps.now())
+    // (5) 은신 해제(#247, command2.c:712) — 지목 검증 뒤·판정 전. 이후 단계는 해제된 엔트리(`current`)를 쓴다.
+    //     undefined(미연결 등)면 명령을 끊지 않고 조회한 엔트리로 폴백한다.
+    const current = deps.releaseStealth(actor.characterId) ?? live
+
+    // (6) 판정 일체를 순수 게이트에 위임한다. 관찰자 flags는 여기서 1회만 합성한다.
+    const flags = composeCharacterFlags(current.character, deps.now())
     const outcome = resolveGet({
       room,
       selector,
       observerFlags: flags,
-      observerClass: live.character.class,
-      gold: live.character.gold,
-      carrier: carryState(live, flags),
+      observerClass: current.character.class,
+      gold: current.character.gold,
+      carrier: carryState(current, flags),
     })
     if (outcome.kind !== 'money' && outcome.kind !== 'object') {
       return makeErrorEvent('rule_rejected', rejectMessage(outcome), command.id)
     }
 
-    // (6) 참조 동일성으로 위치를 찾는다. 게이트가 같은 틱에 room.items 원소를 돌려주므로 -1은 불변식
+    // (7) 참조 동일성으로 위치를 찾는다. 게이트가 같은 틱에 room.items 원소를 돌려주므로 -1은 불변식
     //     위반이며, 그대로 splice(-1, 1)하면 엉뚱한 마지막 아이템이 사라지므로 상태를 바꾸기 전에 막는다.
     const index = room.items.indexOf(outcome.item)
     if (index < 0) {
       return makeErrorEvent('internal', '주울 아이템을 방에서 찾을 수 없습니다', command.id)
     }
 
-    // (7) 성공 분기 — 상태 변경·마킹·관찰자 전송·본인 반환.
-    if (outcome.kind === 'money') return pickUpMoney(deps, live, room, index, outcome.item)
-    return pickUpObject(deps, live, room, index, outcome.item, command.id)
+    // (8) 성공 분기 — 상태 변경·마킹·관찰자 전송·본인 반환.
+    if (outcome.kind === 'money') return pickUpMoney(deps, current, room, index, outcome.item)
+    return pickUpObject(deps, current, room, index, outcome.item, command.id)
   }
 }

@@ -3,6 +3,7 @@ import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
 import type { ChannelDeliveryContext, ChannelPort } from '../channelPort.js'
 import type { ResolveCharacterName } from '../../world/roomTargetResolvers.js'
+import { noReleaseStealth, type ReleaseStealth } from '../stealthRelease.js'
 
 /**
  * 자유채팅 핸들러 팩토리 — 검증된 채팅 명령을 ChannelPort로 핸드오프한다.
@@ -19,6 +20,11 @@ import type { ResolveCharacterName } from '../../world/roomTargetResolvers.js'
  * 빈 문자열이면 발화를 전달하지 않는다 — `combat:observed`의 "이름 미해석이면 생략" 선례와 같은 규칙이다.
  * 이름 출처는 world:room·combat:observed와 같은 라이브 월드 이름 리졸버 인스턴스다(liveWorldWiring 불변식 #3).
  *
+ * 은신 해제(#247, 스펙 §3.3): say·yell(`command2.c:672`·`command6.c:50`)과 소셜(`action.c:58`)은 전달 **전에**
+ * `releaseStealth(actor.characterId)`로 PHIDDN을 푼다. 포트 chat에는 침묵 검사가 없어 진입 직후(이름 해석 앞)에
+ * 부르므로 이름이 미해석이어도 해제는 일어난다. 환호(`broadcast`)는 원본이 풀지 않아 부르지 않는다.
+ * 해제가 관찰자 방송(`chat:said`)보다 먼저라 숨은 화자 이름이 방송에서 걸러지지 않는다.
+ *
  * 매핑:
  * - chat:message → { speaker, speakerName, channel: command.channel, text: command.text }
  * - chat:emote → { speaker, speakerName, channel: 'emote', text: command.emote, target: command.target? }
@@ -28,12 +34,22 @@ import type { ResolveCharacterName } from '../../world/roomTargetResolvers.js'
 export function createChatHandler(
   channelPort: ChannelPort,
   resolveSpeakerName: ResolveCharacterName,
+  releaseStealth: ReleaseStealth = noReleaseStealth,
 ): CommandHandler {
   return (command: ClientCommand, actor): undefined => {
+    if (releasesStealth(command)) releaseStealth(actor.characterId)
     const ctx = toDeliveryContext(command, actor, resolveSpeakerName)
     if (ctx !== undefined) channelPort.deliver(ctx)
     return undefined
   }
+}
+
+/** 은신을 푸는 채팅 명령인가 — 소셜과 say·yell. 환호(broadcast)는 원본이 풀지 않는다. */
+function releasesStealth(command: ClientCommand): boolean {
+  return (
+    command.type === 'chat:emote' ||
+    (command.type === 'chat:message' && command.channel !== 'broadcast')
+  )
 }
 
 /** 채팅 명령을 전달 컨텍스트로 바꾼다. chat이 아니거나 화자 이름이 미해석(`undefined`·`''`)이면 `undefined`. */

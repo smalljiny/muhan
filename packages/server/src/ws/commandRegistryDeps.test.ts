@@ -21,6 +21,7 @@ const wiring = {
   inventoryDeps: { tag: 'inventory' },
   fleeDeps: { tag: 'flee' },
   hideDeps: { tag: 'hide' },
+  releaseStealth: () => undefined,
 } as unknown as CommandDepsWiring
 
 describe('buildGameCommandDeps', () => {
@@ -32,6 +33,7 @@ describe('buildGameCommandDeps', () => {
     const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
 
     expect(deps?.chat?.resolveSpeakerName).toBe(resolveFromWiring)
+    expect(deps?.chat?.releaseStealth).toBe(wiring.releaseStealth)
     expect(deps?.move).toBe(wiring.moveDeps)
     expect(deps?.train).toBe(wiring.trainDeps)
     expect(deps?.study).toBe(wiring.studyDeps)

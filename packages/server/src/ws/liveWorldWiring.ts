@@ -565,12 +565,13 @@ export function createLiveWorldWiring(
   }
 
   // 학습 의존 — 방을 읽지 않는다(대상이 소지품 스코프라 방 리졸버가 필요 없다). 신규 원재료는 `now`뿐이고,
-  // 두 마킹은 위에서 1회씩 만든 인스턴스를 그대로 싣는다(#3).
+  // 두 마킹과 은신 해제 헬퍼(#247)는 위에서 1회씩 만든 인스턴스를 그대로 싣는다(#3).
   const studyDeps: StudyHandlerDeps = {
     liveRegistry: bundle.liveRegistry,
     now: bundle.now,
     markCharacterDirty,
     markObjectDeleted,
+    releaseStealth,
   }
 
   // 경험치 수령자 수집기 두 인스턴스 — 각각 **1회** 생성한다(D11·OQ3). 사망 seam 관찰자가 둘 다에 기록하고
@@ -655,6 +656,7 @@ export function createLiveWorldWiring(
     resolveCharacterName,
     isOccupantHidden,
     sendToRoom,
+    releaseStealth,
     logger: bundle.logger,
   }
 
