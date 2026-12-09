@@ -142,6 +142,10 @@ describe('연마 — 재조립 실패 무확정(D13)', () => {
       const stateBefore = h.state()
       const hpBefore = stateBefore.hpCurrent
       const mpBefore = stateBefore.mpCurrent
+      const goldBefore = before.gold
+      const liveHpBefore = before.hpCurrent
+      const liveMpBefore = before.mpCurrent
+      const experienceBefore = before.experience
       const marksBefore = h.markedCharacters().length
       const sentBefore = h.sent.length
       expect(isUpDmgActive(before, now)).toBe(true)
@@ -169,9 +173,10 @@ describe('연마 — 재조립 실패 무확정(D13)', () => {
       const live = h.live()
       expect(live).toBe(before)
       expect(live.level).toBe(LEVEL)
-      expect(live.gold).toBe(before.gold)
-      expect(live.hpCurrent).toBe(before.hpCurrent)
-      expect(live.mpCurrent).toBe(before.mpCurrent)
+      expect(live.gold).toBe(goldBefore)
+      expect(live.hpCurrent).toBe(liveHpBefore)
+      expect(live.mpCurrent).toBe(liveMpBefore)
+      expect(live.experience).toBe(experienceBefore)
       expect(live.upDmg).toEqual({ until: UNTIL, readyAt: READY_AT })
 
       // 등록 전투상태 — 같은 참조, hp·mp·PUPDMG 그대로.
@@ -226,11 +231,14 @@ describe('연마 — 틱 경계 진입의 정리 전 만료값(§3.5 "진입 도
     expect(noticeTypes(h)).toEqual([])
 
     // 다음 틱 슬롯이 정리하고 만료 이벤트·character:stats를 1회씩 보낸다. 이후 슬롯은 재통지하지 않는다.
-    runSlotThrough(h, 2002, 2030)
+    h.setNow(2002)
+    h.runExpirySlot()
     expect(noticeTypes(h)).toEqual(['combat:upDmgExpired', 'character:stats'])
     expect(h.live().upDmg).toEqual({ until: null, readyAt: shifted.readyAt })
     expect(h.live().hpCurrent).toBe(before.hpCurrent)
     expect(h.live().mpCurrent).toBe(before.mpCurrent)
+    runSlotThrough(h, 2003, 2030)
+    expect(noticeTypes(h)).toEqual(['combat:upDmgExpired', 'character:stats'])
     expectWireValid(h.sent.map(({ event }) => event))
     expect(h.logger.error).not.toHaveBeenCalled()
   })
@@ -281,6 +289,7 @@ describe('연마 — 정리 전 만료값에서 성공한 뒤 만료 정리의 �
 
     // 다음 슬롯 — 정리 문서·저장 스냅샷·character:stats의 hp·mp가 연마 결과와 같다.
     const marksBefore = h.markedCharacters().length
+    const sentBefore = h.sent.length
     h.setNow(now + 1)
     h.runExpirySlot()
     expect(noticeTypes(h)).toEqual(['combat:upDmgExpired', 'character:stats'])
@@ -296,7 +305,9 @@ describe('연마 — 정리 전 만료값에서 성공한 뒤 만료 정리의 �
       hpCurrent: trainedHp,
       mpCurrent: trainedMp,
     })
-    const stats = h.sent.find(({ to, event }) => to === ID && event.type === 'character:stats')
+    const stats = h.sent
+      .slice(sentBefore)
+      .find(({ to, event }) => to === ID && event.type === 'character:stats')
     expect(stats?.event).toMatchObject({
       level: LEVEL + 1,
       hpCurrent: trainedHp,

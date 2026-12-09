@@ -183,11 +183,14 @@ describe('잠력격발 명령 — 시전 성공(전투 중)', () => {
     expect(h.eventsFor(A)).toEqual([])
     h.setNow(until + 1)
     h.runUpDmgExpiry()
-    h.setNow(until + 2)
-    h.runUpDmgExpiry()
     expect(h.eventsFor(A).map((e) => e.type)).toEqual(['combat:upDmgExpired', 'character:stats'])
     expect(h.live(A).upDmg).toEqual({ until: null, readyAt })
     expect(F_ISSET(h.state(A).flags, PUPDMG)).toBe(false)
+    for (let tick = until + 2; tick <= until + 30; tick += 1) {
+      h.setNow(tick)
+      h.runUpDmgExpiry()
+    }
+    expect(h.eventsFor(A).map((e) => e.type)).toEqual(['combat:upDmgExpired', 'character:stats'])
     expect(h.logger.error).not.toHaveBeenCalled()
   })
 })
@@ -200,13 +203,14 @@ describe('잠력격발 명령 — 성공 재조립 실패(D5)', () => {
     const hpBefore = staleState.hpCurrent
     const mpBefore = staleState.mpCurrent
     const marksBefore = characterMarks(h, A)
-    vi.spyOn(h.wiring.combatRegistry, 'register').mockImplementationOnce(() => {
+    const register = vi.spyOn(h.wiring.combatRegistry, 'register').mockImplementationOnce(() => {
       throw new Error('재조립 실패 주입')
     })
 
     combatRngScript.load([UP_DMG_PASS])
     const result = dispatchUpDmg(h.wiring, A, `acct-${A}`)
     expect(combatRngScript.remaining()).toBe(0)
+    expect(register).toHaveBeenCalledTimes(1)
 
     expect(result.outcome).toBe('rejected')
     expect(result.events).toHaveLength(1)
@@ -224,6 +228,8 @@ describe('잠력격발 명령 — 성공 재조립 실패(D5)', () => {
     expect(h.state(A).mpCurrent).toBe(mpBefore)
     expect(characterMarks(h, A)).toBe(marksBefore)
     expect(h.allSent()).toEqual([])
+    // 예외는 라우터가 internal로 격리한다 — 묶음 logger로는 기록하지 않는다.
+    expect(h.logger.error).not.toHaveBeenCalled()
   })
 })
 
