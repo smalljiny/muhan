@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 21`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 22`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(20 → 21)는 #249의 `combat:upDmg` 명령과 `combat:upDmgResult`·`combat:upDmgObserved`·`combat:upDmgExpired` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하기 때문에 올렸다.
+- 직전 bump(21 → 22)는 #198의 `character:setOption`·`character:clearOption` 명령과 `character:options`·`character:optionCleared` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하기 때문에 올렸다. 자동 도주는 기존 `combat:flee` 이벤트를 그대로 써서 bump 사유가 아니다.
+- 그 전 bump(20 → 21)는 #249의 `combat:upDmg` 명령과 `combat:upDmgResult`·`combat:upDmgObserved`·`combat:upDmgExpired` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하기 때문에 올렸다.
 - 그 전 bump(19 → 20)는 #247의 `world:hide` 명령과 `world:hid`·`world:hideObserved`·`world:stealthFailed` 이벤트 신설, `world:presence`의 `change` 유니온에 `concealed`·`revealed` variant 추가다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`과 신규 `change`를 거부하기 때문에 올렸다.
 - 그 전 bump(18 → 19)는 #198의 `combat:flee` 명령과 `combat:flee` 이벤트 신설, `world:presence` `moved-out`의 필수 필드 `fled` 추가다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하고, 구버전 클라가 `strictObject`의 모르는 키 `fled`를 거부하기 때문에 올렸다.
 - 그 전 bump(17 → 18)는 인벤 패널의 `inventory:added` 필드 추가다. 삽입 위치 `index`(0 이상 정수)가 필수 필드로 더해졌다. 구버전 클라가 `strictObject`의 모르는 키를 거부하고, 구버전 서버의 `inventory:added`는 새 필수 필드가 없어 신버전 클라가 거부하기 때문에 올렸다.
@@ -113,6 +114,13 @@
 - `{ type: 'combat:upDmg', id?: string }` — 잠력격발(#249, 원본 `up_dmg`). 인자가 없다(`progress:train` 선례). `id`는 상관 키(선택)다. 네임스페이스는 효과가 맨손 피해·다중공격과 체력·도력에 걸리므로 `combat`이다.
   - 자격(무적 이상)·사용 중·대기·성공률 판정은 전부 서버가 한다. 클래스 미달은 `error{rule_rejected, "무적만 사용할 수 있는 기술입니다."}`, 사용 중은 `"당신은 지금 잠력격발을 사용중입니다."`, 대기 중은 `"N분 NN초 기다리세요."`로 거부하고 `id`를 `correlationId`로 반향한다. 거부는 대기를 소모하지 않고 굴리지 않는다. 라이브 상태·방을 해석하지 못하거나 전투상태 재조립이 실패하면 `error{internal}`이다.
   - 굴림까지 간 시도는 성공이든 실패든 `combat:upDmgResult` 1개로 답한다(성공은 `character:stats`가 뒤따른다). 기준은 [`combat.md`](combat.md)·[`character-flags.md`](character-flags.md)다.
+- `{ type: 'character:setOption', option: 'wimpy', value?: int(−2147483648..2147483647), id?: string }` — 설정(#198, 원본 `설정 <키>`). 지금 키는 도망수치(`wimpy`) 하나다. `option`은 `optionKeySchema`(`z.enum(['wimpy'])`)이고 다른 키는 #206이 이 enum에 더한다.
+  - `value` 생략은 원본 인자 없음(`val[1] = 1`)이다. 범위는 원본 인자인 C `long`(32비트)이고 그 밖·비정수는 `bad_payload`다. 해석(1·생략 → 10, 하위 16비트 부호 잘림, 최소 2)은 서버 `resolveWimpyThreshold`(`character/wimpyThreshold.ts`)가 한다.
+  - 성공하면 PWIMPY를 켜고 해석한 임계값을 `wimpy{threshold}`에 저장한 뒤 `character:options` 1개로 답한다. 라이브 상태를 해석하지 못하면 `error{internal}`이고 `id`를 `correlationId`로 반향한다. 저장한 값은 전투상태 재조립 없이 다음 자동 도주 판정부터 쓰인다.
+  - 클라는 `OptionsForm`(라벨 `도망수치`, 정수 입력, 버튼 `설정`·`해제`)으로 보낸다. 입력을 비우면 `value`를 싣지 않고, 정수가 아니거나 범위 밖이면 보내지 않는다.
+- `{ type: 'character:clearOption', option: 'wimpy', id?: string }` — 해제(#198, 원본 `해제 <키>`). 인자를 받지 않는다(`value`가 있으면 `bad_payload`).
+  - PWIMPY를 끄고(`wimpy = null`) `character:optionCleared` 1개로 답한다. 원본 `clear()`처럼 이전 상태를 보지 않아 이미 꺼져 있어도 같은 결과다. 라이브 상태를 해석하지 못하면 `error{internal}`이다.
+  - 기준은 [`character-flags.md`](character-flags.md)·[`combat.md`](combat.md) §자동 도주다.
 - `{ type: 'progress:cast', spell: string(min 1, max 32), target?: string(min 1, max 32), ordinal?: int(min 1, max 99), instanceId?: string(min 1, max 64), characterId?: string(min 1, max 64), id?: string }` — 공격 주문 시전(#122)과 지원 주문(회복·치유 8종) 시전(#228). 명령 형태는 같고 서버가 주문 종류로 경로를 가른다. 지원 주문의 `target`은 같은 방 플레이어 이름이다.
   - `spell`은 주문명(완전 일치 또는 유일 접두)이며 해석은 서버가 한다. `targetOrdinalPayloadSchema`를 통째로 spread하지 않고(그 블록의 `target`은 필수라 대상 생략과 충돌한다) 필드 단위로 가져와 형태·상한의 단일 출처를 지키되 `target`만 optional로 둔다.
   - **대상 필드 `target`·`instanceId`·`characterId`는 최대 하나**다(`refine`). `instanceId`는 방 안 몬스터, `characterId`는 방 안 사람을 완전 일치로 지목한다. 셋 다 없으면 대상 생략이고, 의미는 주문별 대상 생략 규칙이다(공격 주문·single은 자기대상 등 — [`magic.md`](magic.md) §플레이어 시전).
@@ -176,6 +184,7 @@
   - **응답 순서**: `fled`는 `combat:flee` → (잃었으면) `character:stats` → 도착 방 `world:room`, `failed`·`bounced`는 `combat:flee` → (잃었으면) `character:stats`다.
   - `combat:attacked` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트). 거부(비전투)만 `error`로 상관 키를 반향한다. 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['combat:flee'] = true`, `failed`·`bounced` 포함).
   - 출발 방의 다른 점유자는 이 이벤트가 아니라 `world:presence` `moved-out`(`fled: true`)을 받는다.
+  - **자동 도주 push 경로(#198)**: 몬스터 근접에 맞은 PWIMPY·PFEARS 플레이어가 자동으로 도망하면 서버가 명령과 같은 실행 코어의 결과를 위 응답 순서 그대로 본인에게 push한다. 자동임을 표시하는 필드는 없고, 클라 분류(전투 로그 true, transient 오류 해제 true)도 명령 경로와 같다. 자동 경로의 실행 실패는 이벤트 없이 서버 로그로만 남는다. 기준은 [`combat.md`](combat.md) §자동 도주다.
 - `{ type: 'combat:upDmgResult', succeeded: boolean }` — 잠력격발 본인 결과 통지(#249). `combat:upDmg`가 성공 굴림까지 간 경우 **본인에게만** 1회 보낸다(핸들러 반환). `succeeded`는 굴림 성공 여부다.
   - 성공 응답은 `combat:upDmgResult` → `character:stats`(늘어난 최대치·회복된 현재치) 순서이고, 실패는 `combat:upDmgResult` 1개다.
   - 상태 이벤트라 **`correlationId`를 싣지 않는다**. 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['combat:upDmgResult'] = true`, 실패도 해제). 전투 로그 대상이다(`combatLogFilter` true).
@@ -185,6 +194,11 @@
   - **`correlationId`를 싣지 않는다.** **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['combat:upDmgObserved'] = false`). 전투 로그 대상이다.
 - `{ type: 'combat:upDmgExpired' }` — 잠력격발 만료 통지(#249). 만료 정리 루틴이 효과를 정리했을 때 **본인에게만** 1회 보낸다. 필드가 없다(원본 문구에 인자가 없다). 기본 최대치로 돌아간 값은 이어서 오는 `character:stats`가 알린다.
   - 클라는 `당신의 기가 빠져나갑니다.`를 그린다. 시스템 통지라 **transient 오류를 해제하지 않고**(`CLEARS_TRANSIENT_ERROR['combat:upDmgExpired'] = false`) `correlationId`도 싣지 않는다. 전송은 보장하지 않는다(소켓 부재·재시작 경계에서 누락·재통지 가능).
+- `{ type: 'character:options', wimpy: int(min 2) | null }` — 설정 목록(#198). `character:setOption` 성공 시 **본인에게만** 1회 보낸다(핸들러 반환). 원본 `flag_list()`의 변환이고 지금은 도망수치만 싣는다. `wimpy`는 해석된 임계값, 꺼짐은 `null`이다.
+  - 클라는 두 줄 `현재 설정 상태:` / `  도망수치  : <값>`을 그린다. 값은 원문 `%-6d`대로 6칸 왼쪽 정렬(`padEnd(6)`), `null`은 `미설정`이다. 미이식 키 줄과 꼬리 `[설정 도움말]…` 줄은 내지 않는다. 이벤트 로그는 이 행의 `<code>`에만 `white-space: pre-wrap`을 걸어 개행과 정렬 공백을 보존한다.
+  - 상태 이벤트라 **`correlationId`를 싣지 않는다**. 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['character:options'] = true`). 비전투 결과라 전투 로그 대상이 아니다(`combatLogFilter` false).
+- `{ type: 'character:optionCleared', option: 'wimpy' }` — 해제 결과(#198). `character:clearOption`이 **본인에게만** 1회 보낸다. 클라는 원본 문구 `도망수치 설정이 해제되었습니다.`를 그린다.
+  - **`correlationId`를 싣지 않는다.** transient 오류를 해제하고(`CLEARS_TRANSIENT_ERROR['character:optionCleared'] = true`) 전투 로그 대상이 아니다(`combatLogFilter` false).
 - `{ type: 'combat:attacked', targetName: string(min 1), targetInstanceId: string(min 1), hit: boolean, damage: int, critical: boolean, fumble: boolean, died: boolean, attacks: {hit, damage, critical, fumble, durabilityHit, weaponDropped}[] }` — 공격 결과 통지(#121). 공격한 본인에게 1회 보낸다.
   - `world:room` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트).
   - `targetInstanceId`를 이름과 함께 싣는 이유는, 같은 이름의 몬스터가 방에 여럿일 때 클라가 어느 개체를 맞혔는지 짝지어야 하기 때문이다.
@@ -475,6 +489,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 18→19: #198 `combat:flee` 명령과 `combat:flee` 이벤트 신설, `world:presence` `moved-out`에 필수 `fled` 추가
   - 19→20: #247 `world:hide` 명령과 `world:hid`·`world:hideObserved`·`world:stealthFailed` 이벤트 신설, `world:presence` `change`에 `concealed`·`revealed` 추가
   - 20→21: #249 `combat:upDmg` 명령과 `combat:upDmgResult`·`combat:upDmgObserved`·`combat:upDmgExpired` 이벤트 신설
+  - 21→22: #198 `character:setOption`·`character:clearOption` 명령과 `character:options`·`character:optionCleared` 이벤트 신설
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.

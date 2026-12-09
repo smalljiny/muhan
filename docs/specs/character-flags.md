@@ -106,11 +106,11 @@ raw `flags` hex 필드를 두지 않는 규약대로, 성격 플래그도 플래
 | `combat/pvp.ts` `checkPvpGate` | PCHAOS(28)·PFAMIL(55) | 입력 비트가 이제 생산된다. 다만 `attack.ts`가 플레이어 대상을 일괄 거부하므로 게이트는 열리지 않는다([#248](https://github.com/smalljiny/muhan/issues/248)) |
 | `world/presence.ts` | PHIDDN·PDMINV | `announce` 억제 판정과 숨은 주체 등장·종료 이벤트 미전송 판정 |
 | `world/roomView.ts` | PHIDDN | 방 점유자 목록에서 숨은 사람을 뺀다(본인 목록은 유지) |
-| `combat/flee.ts` `wimpyValue` | PWIMPY(14) | 자동 도주 판정. 연결은 [#198](https://github.com/smalljiny/muhan/issues/198) 잔여 범위다 |
+| `combat/flee.ts` `wimpyValue` | PWIMPY(14) | 자동 도주 판정. `ws/autoFleeWiring.ts`의 `profile`이 판정 시각에 `resolveActorFlags`로 합성한 hex와 `wimpy?.threshold ?? 0`을 넣는다([#198](https://github.com/smalljiny/muhan/issues/198), [combat.md](combat.md) §자동 도주) |
 
 은신의 활성 판정은 `isHiddenActive(c, now)`(`hidden != null && hidden.until >= now`) 한 곳이다. 비트 변환과 이동 은신 유지, 숨어 재시도 판정이 같은 기준을 쓴다. 해제 헬퍼만 만료 은신도 정리하려고 `hidden != null`을 본다(아래 §은신 라이브 작성자와 해제 지점). `until === now`는 활성이고 `until < now`는 만료다.
 
-플래그를 켜고 끄는 명령(혼돈 물약, "도망수치", 패거리, DM 투명)은 이 계층 밖이다. 그 명령은 아래 갱신 seam으로 필드만 바꾼다.
+플래그를 켜고 끄는 명령(혼돈 물약, "도망수치", 패거리, DM 투명)은 이 계층 밖이다. 그 명령은 아래 갱신 seam으로 필드만 바꾼다. 도망수치는 설정·해제 핸들러(`ws/handlers/options.ts`)가 `setWimpy`를 부른다(아래 표).
 
 ### 은신 라이브 작성자와 해제 지점 ([#247](https://github.com/smalljiny/muhan/issues/247))
 
@@ -145,7 +145,7 @@ raw `flags` hex 필드를 두지 않는 규약대로, 성격 플래그도 플래
 | `setHidden(c, until \| null)` | `hidden: { until }` 또는 `null` | `until` 0 이상 정수 | 만료 시각(성공 시각 + 300초를 틱으로) 계산은 숨어 명령 몫 |
 | `setDmInvisible(c, on)` | `dmInvisible: on` | — | DM 명령(오라클 dm1.c:652·dm2.c:681)에서만 호출하고 호출처가 DM 등급을 먼저 검사한다. seam은 등급을 보지 않는다 |
 | `setChaos(c, on)` | `chaos: on` | — | 오라클 경로(물약 magic1.c:548)에서만 켠다. 다른 경로에서 켜면 본인 동의 없이 PvP 대상이 된다 |
-| `setWimpy(c, threshold \| null)` | `wimpy: { threshold }` 또는 `null` | `threshold` 2 이상 정수 | "인자 1 → 10, 최소 2" 같은 오라클 해석은 `set` 명령 몫 |
+| `setWimpy(c, threshold \| null)` | `wimpy: { threshold }` 또는 `null` | `threshold` 2 이상 정수 | 호출처는 설정·해제 핸들러(`ws/handlers/options.ts`, #198)다. 오라클 해석(1·생략 → 10, 16비트 잘림, 최소 2)은 `character/wimpyThreshold.ts` `resolveWimpyThreshold`가 하고, 해제는 `null`을 넘긴다 |
 | `setFamily(c, id \| null)` | `family: { id }` 또는 `null` | `id` 1 이상 정수 | 오라클 경로(패거리 가입 command11.c:636)에서만 켠다. 다른 경로에서 켜면 본인 동의 없이 PvP 대상이 된다 |
 
 - 범위 밖 입력에는 `RangeError`를 던진다. 호출자 버그를 저장 전에 드러내기 위해서다(flush 단계의 스키마 거부는 로그만 남아 원인 추적이 어렵다).
@@ -250,7 +250,7 @@ toPlayerCombatState(character, effectiveContext, weaponDamage, flags: string): P
 
 - **명령 연결 미포함** — teach(#119) 명령의 파싱·대상 해석·broadcast·응답 메시지는 연결 토픽이 담당한다. 이 계층은 그들이 소비할 입력원과 합성 경로만 세운다. study(#120)·attack(#121)·cast(#122 공격 주문, #228 회복·치유)는 연결이 끝났고, 실제로 이 계층의 `composeCharacterFlags`를 소비한다 — attack 핸들러가 `now` 1회로 합성한 스냅샷을 대상 리졸버·전투상태 조립기·실명 판정 셋에 같은 값으로 넘긴다(두 번 합성하면 두 `now()` 사이 만료로 판정이 갈린다).
 - **플레이어 대상 디버프 부여 경로 미연결** — `magic/debuffEffects.ts`는 `target.kind !== 'creature'`에서 전면 보류 중이다. 플레이어에게 침묵·공포를 **거는** writer는 이 계층 밖이며, 여기서는 값이 안착할 영속 필드와 읽기 경로만 제공한다.
-- **은신 외 성격 플래그를 켜는 명령 미포함** — PvP 동의 개방([#248](https://github.com/smalljiny/muhan/issues/248)), 자동 도주 연결([#198](https://github.com/smalljiny/muhan/issues/198)), 패거리 명령이 필드를 갱신 seam으로 바꾼다. 이 계층은 필드·변환·seam만 제공한다.
+- **은신·도망수치 외 성격 플래그를 켜는 명령 미포함** — PvP 동의 개방([#248](https://github.com/smalljiny/muhan/issues/248))과 패거리 명령이 필드를 갱신 seam으로 바꾼다. 도망수치(PWIMPY)는 설정·해제 명령(`character:setOption`·`character:clearOption`, [#198](https://github.com/smalljiny/muhan/issues/198))이 켜고 끈다. 이 계층은 필드·변환·seam만 제공한다.
 - **PUPDMG는 `upDmg` 필드에서만 파생한다** — 저장·읽기 규칙은 [persistence.md](persistence.md)의 `upDmg` 항목을 따른다.
 - **E6 성향 시스템 미포함** — alignment 값 체계 확장, 성향 증감 규칙(살해·PvP), 4개 게이트의 실제 동작은 [#123](https://github.com/smalljiny/muhan/issues/123) 담당이다.
 - **`ActorContext.flags`는 채우지 않는다** — 플래그 소비처는 모두 연결 계층에서 `composeCharacterFlags(character, now)`로 직접 합성하므로 이 필드를 읽는 코드가 없다. 명령마다 `now` 1회로 합성하는 규약(위 "`flags` 스냅샷 재조립 시점")과 어긋나는 세션 수명 캐시가 되지 않도록 비워 둔다.
