@@ -109,7 +109,7 @@ raw `flags` hex 필드를 두지 않는 규약대로, 성격 플래그도 플래
 | `world/roomView.ts` | PHIDDN | 방 점유자 목록에서 숨은 사람을 뺀다(본인 목록은 유지) |
 | `combat/flee.ts` `wimpyValue` | PWIMPY(14) | 자동 도주 판정. 연결은 [#198](https://github.com/smalljiny/muhan/issues/198) 잔여 범위다 |
 
-은신의 활성 판정은 `isHiddenActive(c, now)`(`hidden != null && hidden.until >= now`) 한 곳이다. 비트 변환과 해제 경로, 숨어 재시도 판정이 같은 기준을 쓴다. `until === now`는 활성이고 `until < now`는 만료다.
+은신의 활성 판정은 `isHiddenActive(c, now)`(`hidden != null && hidden.until >= now`) 한 곳이다. 비트 변환과 이동 은신 유지, 숨어 재시도 판정이 같은 기준을 쓴다. 해제 헬퍼만 만료 은신도 정리하려고 `hidden != null`을 본다(아래 §은신 라이브 작성자와 해제 지점). `until === now`는 활성이고 `until < now`는 만료다.
 
 플래그를 켜고 끄는 명령(혼돈 물약, "도망수치", 패거리, DM 투명)은 이 계층 밖이다. 그 명령은 아래 갱신 seam으로 필드만 바꾼다.
 

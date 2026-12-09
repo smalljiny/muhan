@@ -47,8 +47,9 @@ import { F_ISSET, OHIDDN, OSCENE, OINVIS, MHIDDN, MINVIS } from './hexFlags.js'
  * PDMINV 몫은 #129에 남는다 — 1번 게이트를 그쪽으로 넓힐 때 `isPresenceListed`도 함께 넓혀야 한다.
  *
  * **세 번째 지점**: `ws/handlers/attack.ts`의 `buildObservedEvent`가 보내는 `combat:observed`도
- * 공격자의 `characterId`·이름을 가시성 게이트 없이 방 점유자 전원에게 싣는다(D7). 숨은 공격자가
- * 공격하면 이 이벤트로 노출되므로, 1번 게이트를 열 때 `world:presence`와 함께 이 지점도 같이 열어야 한다(#129).
+ * 공격자의 `characterId`·이름을 가시성 게이트 없이 방 점유자 전원에게 싣는다(D7). PHIDDN 공격자는
+ * 이 이벤트 전에 은신이 풀리므로(#247) 남은 것은 PINVIS·PDMINV 몫이다 — 1번 게이트를 그쪽으로 열 때
+ * `world:presence`와 함께 이 지점도 같이 열어야 한다(#129).
  *
  * 1번 게이트가 관찰자를 변환 인자로 요구하므로 `world:room`은 방 단위 fan-out 캐시가 아니라 수신자별
  * 페이로드다 — 방 단위 전송 경로는 `SendToRoom`의 수신자별 이벤트 빌더로 투영한다(`ws/roomBroadcast.ts`).

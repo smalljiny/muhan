@@ -236,7 +236,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   // moved-out·exited·concealed다.
   //
   // announce는 원본 문장을 출력할지 여부다. DM 투명 등의 억제는 이벤트를 막지 않고 announce만 false로
-  // 만든다(목록 갱신은 일어난다). 단 은신(PHIDDN) 주체의 moved-in·entered는 subject 이름이 새지 않도록
+  // 만든다(목록 갱신은 일어난다). 단 은신(PHIDDN) 주체의 moved-in·entered·exited는 subject 이름이 새지 않도록
   // 다른 관찰자에게 이벤트 자체를 보내지 않는다(v20, #247). 출발(moved-out)은 원본대로 은신과 무관하게
   // 방송한다. 조합 규칙(방향 필수·exited·concealed·revealed 무음 — announce 리터럴 false)은 refine 없이
   // strictObject 판별 유니온이 파싱 단계에서 강제한다 — 다른 변화에 direction이 붙으면 strict가 거부한다.

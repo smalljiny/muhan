@@ -71,7 +71,7 @@ export function getDirectionHints(room: RoomNode): DirectionHints
 
 원본 A4 §8의 4중 복제 이동 코드(`move`/`go`/`flee`/`sneak`)를 단일 `tryMove(deps, actor, selector, mode)`로 통합한다. `tryMove`가 받는 mode는 `TryMoveMode = Exclude<MoveMode, 'flee'>`, 곧 `directional | named | sneak`다(`sneak` 값은 타입에만 남고 이 값으로 부르는 명령은 없다 — §은신 유지 단계). 셋은 **출구 선택 방식만** 갈리고 게이트 검사 본체·통과 후 부수효과를 공유한다. `flee`는 `MoveMode`에는 남아 있지만 `tryMove`가 받지 않는다. 도망은 자체 출구 선택·도착 판정(아래 §도망 경로)을 쓰고 공용 게이트 검사를 타지 않으며, 재배치만 `relocateOccupant`로 공유한다. `flee` mode 값은 presence 문맥과 `relocateOccupant` ctx에만 쓰인다.
 
-이동자는 `TryMoveActor = MoveActor & { level, class, flags }`다. 전투·경비·레벨 게이트가 읽는 값이며, `flags`는 호출부(move 핸들러)가 `composeCharacterFlags(character, now)`로 1회 합성한다. 그래서 `MoveHandlerDeps`가 `now: () => number`(번들 시계와 같은 인스턴스)를 주입받는다. 방송·훅 seam이 받는 `MoveActor`는 넓히지 않는다(presence 방송·사망 재배치·부활 통지는 게이트를 타지 않는다).
+이동자는 `TryMoveActor = MoveActor & { level, class, flags, dexterity }`다. 전투·경비·레벨 게이트와 은신 유지 굴림(`dexterity` → 보너스)이 읽는 값이며, `flags`는 호출부(move 핸들러)가 `composeCharacterFlags(character, now)`로 1회 합성한다. 그래서 `MoveHandlerDeps`가 `now: () => number`(번들 시계와 같은 인스턴스)를 주입받는다. 방송·훅 seam이 받는 `MoveActor`는 넓히지 않는다(presence 방송·사망 재배치·부활 통지는 게이트를 타지 않는다).
 
 의존성은 인자 주입 seam(`TryMoveDeps`: `resolveRoom`·`currentHour`·`broadcastLeave`·`broadcastJoin`·`onRoomEntered`·`onRoomLeft`·`stealthRng`·`releaseStealth`)으로 받는다(전역 금지). 순서:
 
