@@ -30,6 +30,10 @@ import type { Character } from 'shared'
  *  - 객체 필드 `dailyUses`(→ `fullHeal: {cur, lastReset}`): 컨테이너 + `fullHeal` 엔트리 객체를 복사한다.
  *    판정 경로는 카운터를 in-place로 바꾸지 않고 새 객체로 교체하지만, 스냅샷 계약은 쓰기 방식과
  *    무관하게 지킨다(엔트리가 number 두 개뿐이라 1단 spread로 충분하다).
+ *  - 성격 플래그 객체 필드 `hidden`(`{until}`)·`wimpy`(`{threshold}`)·`family`(`{id}`): 값이 객체일 때만
+ *    `{ ...value }` 새 참조로 복사한다(`buffs` 선례 — 원소가 number라 1단 spread로 충분하다).
+ *    `null`(꺼짐, D3)은 rest spread가 그대로 싣는다. boolean `dmInvisible`·`chaos`는 원시값이라 rest
+ *    spread로 충분해 별도 복사가 없다.
  *  - `deletedAt`(Date)은 **참조를 그대로 둔다** — soft-delete 시각이라 라이브 경로가 in-place로
  *    변이하지 않고(삭제 시 새 Date를 대입한다) 매 flush마다 Date를 재생성할 이유가 없다.
  *
@@ -57,7 +61,9 @@ import type { Character } from 'shared'
  * ## optional 키 형태 보존
  * 스냅샷은 `updateById` patch로 `$set`에 실리므로, 원본에 없는 키를 `undefined`로 만들면 문서 형태가
  * 바뀐다. `buffs`·`statusEffects`는 값이 있을 때만 대입하고(얕은 spread는 원본에 없는 키를 만들지
- * 않는다), 엔트리 값이 `undefined`인 키도 스냅샷에 만들지 않는다.
+ * 않는다), 엔트리 값이 `undefined`인 키도 스냅샷에 만들지 않는다. 성격 플래그 `hidden`·`wimpy`·`family`도
+ * 같다 — 원본에 키가 없으면 스냅샷에도 키가 없고, `null`이면 `null`을, 객체면 새 참조를 싣는다. 끄기 값
+ * `null`/`false`를 지우지 않고 싣는 것은 `$set`만 쓰는 flush가 꺼짐을 저장하는 유일한 경로이기 때문이다(D3).
  */
 
 /** characters 컬렉션 이름 — 라이브 markDirty 호출처가 공유하는 단일 리터럴. */
@@ -123,7 +129,8 @@ const STATUS_EFFECT_COPIERS = {
 } satisfies Record<StatusEffectName, StatusEffectCopier>
 
 /** 복사기 목록을 모듈 로드 시 1회 파생한다 — flush 경로에서 호출마다 배열을 재생성하지 않는다. */
-const STATUS_EFFECT_COPIER_LIST: readonly StatusEffectCopier[] = Object.values(STATUS_EFFECT_COPIERS)
+const STATUS_EFFECT_COPIER_LIST: readonly StatusEffectCopier[] =
+  Object.values(STATUS_EFFECT_COPIERS)
 
 /** statusEffects 컨테이너 + 각 엔트리 객체를 복사한다(등록된 복사기 전부 적용). */
 function copyStatusEffects(effects: StatusEffects): StatusEffects {
@@ -148,6 +155,10 @@ function snapshotCharacter(character: Character): CharacterSnapshot {
   if (character.statusEffects !== undefined) {
     snapshot.statusEffects = copyStatusEffects(character.statusEffects)
   }
+  // 성격 플래그 객체 필드 — undefined는 키를 만들지 않고 null은 rest spread가 이미 실었다.
+  if (character.hidden != null) snapshot.hidden = { ...character.hidden }
+  if (character.wimpy != null) snapshot.wimpy = { ...character.wimpy }
+  if (character.family != null) snapshot.family = { ...character.family }
   return snapshot
 }
 

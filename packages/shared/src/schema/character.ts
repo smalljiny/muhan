@@ -130,6 +130,29 @@ export const characterSchema = z.strictObject({
     })
     .partial()
     .optional(),
+  // 성격 플래그 5종(선택) — 오라클 PHIDDN·PDMINV·PCHAOS·PWIMPY·PFAMIL 비트의 명명 필드 표현이다.
+  // 필드가 없거나 null/false면 꺼짐이다. .default 금지(buffs 선례 — 추론 타입에서 필수가 돼 기존
+  // 픽스처를 깬다). backfill·schemaVersion bump 없이 기존 문서는 꺼짐으로 읽힌다(D2). 끄기는 키 삭제가
+  // 아니라 null/false 명시 대입이다(D3 — flush는 $set만 쓰고 $unset 경로가 없어 키를 지우면 저장 값이 남는다).
+  // PHIDDN(1) 은신 — until은 buffs·statusEffects와 같은 절대-틱 만료 관례다(D4).
+  hidden: z
+    .strictObject({ until: z.int().min(0) })
+    .nullable()
+    .optional(),
+  // PDMINV(10) DM 투명.
+  dmInvisible: z.boolean().optional(),
+  // PCHAOS(28) 혼돈.
+  chaos: z.boolean().optional(),
+  // PWIMPY(14) 자동 도주 — threshold는 오라클 MAX(WIMPYVALUE, 2)라 2 이상이다(D8).
+  wimpy: z
+    .strictObject({ threshold: z.int().min(2) })
+    .nullable()
+    .optional(),
+  // PFAMIL(55) 패거리 소속 — id 0("패거리 없음")은 null로 표현하므로 1 이상이다(D9).
+  family: z
+    .strictObject({ id: z.int().min(1) })
+    .nullable()
+    .optional(),
 })
 
 export type Character = z.infer<typeof characterSchema>

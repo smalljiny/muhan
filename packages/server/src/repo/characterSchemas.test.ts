@@ -1,0 +1,31 @@
+import { describe, it, expect } from 'vitest'
+import { characterPatchSchema } from './characterSchemas.js'
+
+/**
+ * characterPatchSchema — characterSchema에서 `.extend().partial()`로 파생된다. 성격 플래그 5종이
+ * 별도 수정 없이 같은 범위 검증을 받는지 고정한다(파생이 끊기면 flush·hydrate 검증이 갈라진다).
+ */
+describe('characterPatchSchema 성격 플래그', () => {
+  it('켜짐 값 하나만 담은 부분 패치를 통과시킨다', () => {
+    expect(characterPatchSchema.safeParse({ hidden: { until: 5 } }).success).toBe(true)
+  })
+
+  it('꺼짐 값(null/false) 5종을 담은 패치를 통과시킨다 (D3 — 끄기는 명시 대입)', () => {
+    const result = characterPatchSchema.safeParse({
+      hidden: null,
+      dmInvisible: false,
+      chaos: false,
+      wimpy: null,
+      family: null,
+    })
+    expect(result.success).toBe(true)
+  })
+
+  it.each([
+    ['wimpy.threshold 1', { wimpy: { threshold: 1 } }],
+    ['family.id 0', { family: { id: 0 } }],
+    ['hidden.until -1', { hidden: { until: -1 } }],
+  ])('범위 밖 값을 거부한다: %s', (_label, patch) => {
+    expect(characterPatchSchema.safeParse(patch).success).toBe(false)
+  })
+})
