@@ -154,6 +154,12 @@ describe('WsClient game command methods', () => {
     expect(sentFrames(h.last())).toEqual([{ type: 'world:hide' }])
   })
 
+  it('upDmg sends combat:upDmg with no arguments', () => {
+    const h = openHarness()
+    expect(h.client.upDmg()).toBe(true)
+    expect(sentFrames(h.last())).toEqual([{ type: 'combat:upDmg' }])
+  })
+
   it('say sends chat:message on the say channel', () => {
     const h = openHarness()
     expect(h.client.say('안녕')).toBe(true)

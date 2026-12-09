@@ -139,7 +139,7 @@ describe('ActionBar', () => {
     )
 
     const labels = screen.getAllByRole('button').map((button) => button.textContent)
-    expect(labels).toEqual(['수련', '소지품', '도망', '숨어'])
+    expect(labels).toEqual(['수련', '소지품', '도망', '숨어', '잠력격발'])
     const hide = screen.getByRole('button', { name: '숨어' })
     expect(hide).toHaveAttribute('type', 'button')
     await user.click(hide)
@@ -167,5 +167,66 @@ describe('ActionBar', () => {
     await user.click(hide)
 
     expect(onHide).not.toHaveBeenCalled()
+  })
+
+  it('places the 잠력격발 button after 숨어 and calls onUpDmg once with no arguments', async () => {
+    const user = userEvent.setup()
+    const onHide = vi.fn()
+    const onUpDmg = vi.fn()
+    render(
+      <ActionBar
+        onTrain={vi.fn()}
+        onListInventory={vi.fn()}
+        onFlee={vi.fn()}
+        onHide={onHide}
+        onUpDmg={onUpDmg}
+      />,
+    )
+
+    const labels = screen.getAllByRole('button').map((button) => button.textContent)
+    expect(labels.at(-1)).toBe('잠력격발')
+    const upDmg = screen.getByRole('button', { name: '잠력격발' })
+    expect(upDmg).toHaveAttribute('type', 'button')
+    await user.click(upDmg)
+
+    expect(onUpDmg).toHaveBeenCalledTimes(1)
+    expect(onUpDmg).toHaveBeenCalledWith()
+    expect(onHide).not.toHaveBeenCalled()
+  })
+
+  it('disables the 잠력격발 button and never calls onUpDmg when disabled', async () => {
+    const user = userEvent.setup()
+    const onUpDmg = vi.fn()
+    render(
+      <ActionBar
+        onTrain={vi.fn()}
+        onListInventory={vi.fn()}
+        onFlee={vi.fn()}
+        onHide={vi.fn()}
+        onUpDmg={onUpDmg}
+        disabled
+      />,
+    )
+
+    const upDmg = screen.getByRole('button', { name: '잠력격발' })
+    expect(upDmg).toBeDisabled()
+    await user.click(upDmg)
+
+    expect(onUpDmg).not.toHaveBeenCalled()
+  })
+
+  it('renders the 잠력격발 button without any class or eligibility input', () => {
+    // ActionBar는 클래스·대기 상태를 받지 않는다 — 자격·대기 거부는 서버가 error{rule_rejected}로 알린다.
+    render(
+      <ActionBar
+        onTrain={vi.fn()}
+        onListInventory={vi.fn()}
+        onFlee={vi.fn()}
+        onHide={vi.fn()}
+        onUpDmg={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: '잠력격발' })).toBeEnabled()
   })
 })
