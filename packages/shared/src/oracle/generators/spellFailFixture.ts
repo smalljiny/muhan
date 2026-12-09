@@ -39,7 +39,7 @@ interface SpellFailInput {
  *   L4 = (level+3)/4 (C 정수 나눗셈 = Math.trunc). null = default(굴림 없이 무조건 성공).
  * cap 없음 — chance>100은 그대로 둔다(무cap 앵커가 이 성질을 검증한다).
  */
-function oracleChance(cls: number, level: number, intBonus: number): number | null {
+export function oracleChance(cls: number, level: number, intBonus: number): number | null {
   const base = Math.trunc((level + 3) / 4) + intBonus
   switch (cls) {
     case 1:
