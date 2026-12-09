@@ -11,6 +11,11 @@ import {
   type ServerEvent,
 } from 'shared'
 import { setFlag } from '../../world/door.js'
+import { assemblePlayerCombatState } from '../../combat/assemblePlayerCombatState.js'
+import { createCombatRegistry } from '../../combat/combatRegistry.js'
+import type { PlayerCombatState } from '../../combat/playerState.js'
+import { composeCharacterFlags } from '../../character/flags.js'
+import { F_ISSET, PUPDMG } from '../../world/hexFlags.js'
 import { RTRAIN, goldToTrain } from '../../progression/train.js'
 import { trainingFlagsForClass } from '../../progression/train.testutil.js'
 import {
@@ -121,30 +126,65 @@ function makeSuccessChar(overrides: Partial<Character> = {}): Character {
  *
  * `live.inventory`는 생략 가능하다(기본 빈 인벤). 연마는 소지품을 읽지도 쓰지도 않으므로 대부분의
  * 케이스가 인벤을 진술할 이유가 없고, 인벤 보존 회귀 테스트만 명시적으로 채워 넣는다.
+ *
+ * `combat`을 주면 그 hp·mp를 실은 전투상태를 실 레지스트리에 등록한다(플래그는 NOW 합성). 확정 순서는
+ * `calls`에 `combat.register`·`live.register`·`mark` 순으로 기록한다. `failCombatRegister`는 재조립 실패 주입이다.
  */
 function makeDeps(options: {
   live?: { character: Character; inventory?: readonly ObjectInstance[] }
   room?: RoomNode
   registry?: ReturnType<typeof createLiveCharacterRegistry>
+  combat?: { hpCurrent: number; mpCurrent: number }
+  failCombatRegister?: boolean
 }) {
-  const markDirty = vi.fn()
+  const calls: string[] = []
+  const markDirty = vi.fn(() => {
+    calls.push('mark')
+  })
   const registry = options.registry ?? createLiveCharacterRegistry()
+  const realCombat = createCombatRegistry()
   if (options.live !== undefined) {
     const live: LiveCharacter = {
       character: options.live.character,
       inventory: options.live.inventory ?? [],
     }
     registry.register(live)
+    if (options.combat !== undefined) {
+      realCombat.register(
+        assemblePlayerCombatState(live, composeCharacterFlags(live.character, NOW), {
+          ...options.combat,
+          nextAttackAt: 0,
+          nextCastAt: 0,
+        }),
+      )
+    }
   }
+  const combatRegistry = {
+    get: (id: string) => realCombat.get(id),
+    register: vi.fn((state: PlayerCombatState) => {
+      calls.push('combat.register')
+      if (options.failCombatRegister === true) throw new Error('재조립 실패 주입')
+      realCombat.register(state)
+    }),
+  }
+  const liveRegister = vi.fn((l: LiveCharacter) => {
+    calls.push('live.register')
+    registry.register(l)
+  })
   const resolveRoom = vi.fn((_characterId: string) => options.room)
   const now = vi.fn(() => NOW)
   return {
+    calls,
     markDirty,
     registry,
+    realCombat,
+    combatRegistry,
+    liveRegister,
     resolveRoom,
     now,
     deps: {
-      liveRegistry: registry,
+      liveRegistry: { get: (id: string) => registry.get(id), register: liveRegister },
+      combatRegistry,
       resolveRoom,
       markCharacterDirty: createMarkCharacterDirty(markDirty),
       now,
@@ -253,20 +293,24 @@ describe('createTrainHandler', () => {
     })
 
     /**
-     * 잠력격발 유효 최대치는 통지 시점 `now`로 판정한다(#249) — 핸들러가 `deps.now()`를 1회 읽어
-     * 확정 문서와 함께 넘긴다. 활성 효과(`until == NOW`)를 심어 `now` 누락(기본 최대치)과 구분한다.
+     * 명령당 시각은 1회다(#249 D13) — 플래그 합성·train()의 해제 판정·`character:stats` 변환이 같은 `now`를
+     * 쓴다. 활성 경계(`until == NOW`)를 심고 두 번째 이후 호출은 `NOW + 1`을 돌려주게 해, 시각을 다시 읽는
+     * 구현이면 해제 판정이나 통지가 다른 시각으로 갈린다.
      */
-    it('character:stats가 deps.now 1회 시점의 유효 최대치로 확정 문서를 변환한다', () => {
+    it('deps.now를 1회만 읽어 해제 판정과 character:stats 변환에 같은 시각을 쓴다', () => {
       const { deps, registry, now } = makeDeps({
         live: { character: makeSuccessChar({ upDmg: { until: NOW, readyAt: NOW + 1080 } }) },
         room: makeRoom(1, trainingFlagsForClass(1)),
       })
+      now.mockReturnValueOnce(NOW).mockReturnValue(NOW + 1)
 
       const events = run(deps, { type: 'progress:train' })
 
       const after = registry.get('char-1')?.character
       if (after === undefined) throw new Error('라이브 엔트리 없음')
       expect(now).toHaveBeenCalledTimes(1)
+      // NOW에 활성이었으므로 해제됐다(NOW + 1로 판정했다면 해제 없이 정리 전 값이 남는다).
+      expect(after.upDmg).toEqual({ until: null, readyAt: NOW + 1080 })
       expect(events[1]).toEqual(characterStatsEvent(after, NOW))
     })
 
@@ -346,8 +390,8 @@ describe('createTrainHandler', () => {
       }
     })
 
-    it('markCharacterDirty가 정확히 1회 호출된다 (핸들러 중복 마킹 없음 — train.finalize가 담당)', () => {
-      const { deps, markDirty } = makeDeps({
+    it('markCharacterDirty가 결과 문서로 정확히 1회 호출된다 (마킹은 핸들러가 한다 — train()은 마킹하지 않음)', () => {
+      const { deps, markDirty, registry } = makeDeps({
         live: { character: makeSuccessChar() },
         room: makeRoom(1, trainingFlagsForClass(1)),
       })
@@ -356,8 +400,13 @@ describe('createTrainHandler', () => {
 
       expect(markDirty).toHaveBeenCalledTimes(1)
       expect(markDirty.mock.calls[0]?.slice(0, 2)).toEqual(['characters', 'char-1'])
-      const snapshot = markDirty.mock.calls[0]?.[2] as Character
+      const snapshot = (markDirty.mock.calls[0] as unknown[] | undefined)?.[2] as Character
       expect(snapshot.level).toBe(SUCCESS_LEVEL + 1)
+      // 스냅샷은 라이브 문서와 별개 참조다(실 헬퍼의 distinct화 — 배열 필드도 별개).
+      const after = registry.get('char-1')?.character
+      expect(snapshot).toMatchObject({ _id: 'char-1', level: after?.level, gold: after?.gold })
+      expect(snapshot).not.toBe(after)
+      expect(snapshot.stats).not.toBe(after?.stats)
     })
 
     it('성공 시 라이브 엔트리를 새 Character로 교체한다', () => {
@@ -373,7 +422,7 @@ describe('createTrainHandler', () => {
     })
   })
 
-  describe('거부 사유 5종 → rule_rejected + 한국어 message', () => {
+  describe('거부 사유 6종 → rule_rejected + 한국어 message', () => {
     /** 사유별 픽스처 — 각 케이스는 선행 게이트를 모두 통과하는 입력을 쓴다(다층 guard 원칙). */
     const cases: { name: string; character: Character; flags: number[] }[] = [
       {
@@ -391,6 +440,12 @@ describe('createTrainHandler', () => {
         name: 'caretaker-forbidden',
         character: makeChar({ class: 10, level: 127 }),
         flags: trainingFlagsForClass(10),
+      },
+      {
+        name: 'blind',
+        // 초인이 아니고 PBLIND(statusEffects.blind 활성)면 훈련방·성장 조건과 무관하게 거부.
+        character: makeSuccessChar({ statusEffects: { blind: { until: NOW + 10 } } }),
+        flags: trainingFlagsForClass(1),
       },
       {
         name: 'insufficient-exp',
@@ -430,7 +485,7 @@ describe('createTrainHandler', () => {
       },
     )
 
-    it('거부 사유 5종이 서로 다른 message를 갖는다 (사유별 사상 누락 적발)', () => {
+    it('거부 사유 6종이 서로 다른 message를 갖는다 (사유별 사상 누락 적발)', () => {
       const messages = cases.map(({ character, flags }) => {
         const { deps } = makeDeps({ live: { character }, room: makeRoom(1, flags) })
         const event = createTrainHandler(deps)({ type: 'progress:train' }, actor)
@@ -464,6 +519,206 @@ describe('createTrainHandler', () => {
       const event = createTrainHandler(deps)({ type: 'progress:train', id: 't9' }, actor)
 
       expect(event).toMatchObject({ type: 'error', code: 'rule_rejected', correlationId: 't9' })
+    })
+  })
+
+  describe('실명·잠력격발 해제·전투상태 동기화 (#249 D13)', () => {
+    /** 활성 잠력격발 — NOW에 활성, readyAt은 해제 뒤에도 유지돼야 한다. */
+    const ACTIVE = { until: NOW + 60, readyAt: NOW + 1080 }
+    const BLIND = { blind: { until: NOW + 10 } }
+
+    it('실명 + 활성 잠력격발 → 오라클 문구 error 1개, 문서·전투상태·저장 대기열 불변', () => {
+      const character = makeSuccessChar({ upDmg: ACTIVE, statusEffects: BLIND, hpCurrent: 3 })
+      const h = makeDeps({
+        live: { character },
+        room: makeRoom(1, trainingFlagsForClass(1)),
+        combat: { hpCurrent: 7, mpCurrent: 4 },
+      })
+      const combatBefore = h.realCombat.get('char-1')
+
+      const events = run(h.deps, { type: 'progress:train', id: 'b1' })
+
+      expect(events).toEqual([
+        {
+          type: 'error',
+          code: 'rule_rejected',
+          message: '당신은 눈이 멀어 수련할 수 없습니다!',
+          correlationId: 'b1',
+        },
+      ])
+      expect(h.registry.get('char-1')?.character).toBe(character)
+      expect(h.realCombat.get('char-1')).toBe(combatBefore)
+      expect(h.calls).toEqual([])
+    })
+
+    it('PBLIND는 명령 시각으로 합성한다 — 만료된 blind(until < NOW)는 거부하지 않는다', () => {
+      const h = makeDeps({
+        live: { character: makeSuccessChar({ statusEffects: { blind: { until: NOW - 1 } } }) },
+        room: makeRoom(1, trainingFlagsForClass(1)),
+      })
+
+      const events = run(h.deps, { type: 'progress:train' })
+
+      expect(events[0]).toMatchObject({ type: 'progress:trained' })
+    })
+
+    it('해제 동반 거부 → [character:stats, error{rule_rejected}], 재조립 → register → 마킹 순 확정', () => {
+      const character = makeChar({ class: 1, level: 5, upDmg: ACTIVE, hpCurrent: 3, mpCurrent: 2 })
+      const h = makeDeps({
+        live: { character },
+        room: makeRoom(1, roomFlags()),
+        combat: { hpCurrent: 9, mpCurrent: 8 },
+      })
+      expect(F_ISSET(h.realCombat.get('char-1')?.flags ?? '', PUPDMG)).toBe(true)
+
+      const events = run(h.deps, { type: 'progress:train', id: 'r1' })
+
+      const after = h.registry.get('char-1')?.character
+      if (after === undefined) throw new Error('라이브 엔트리 없음')
+      expect(after.upDmg).toEqual({ until: null, readyAt: ACTIVE.readyAt })
+      expect(after.hpCurrent).toBe(resolveHpMax(character))
+      expect(after.mpCurrent).toBe(resolveMpMax(character))
+      expect(events).toEqual([
+        characterStatsEvent(after, NOW),
+        {
+          type: 'error',
+          code: 'rule_rejected',
+          message: '이곳에서는 연마할 수 없습니다',
+          correlationId: 'r1',
+        },
+      ])
+      expect(h.calls).toEqual(['combat.register', 'live.register', 'mark'])
+      expect(h.markDirty).toHaveBeenCalledWith(
+        'characters',
+        'char-1',
+        expect.objectContaining({
+          upDmg: after.upDmg,
+          hpCurrent: after.hpCurrent,
+          mpCurrent: after.mpCurrent,
+        }),
+      )
+      const state = h.realCombat.get('char-1')
+      expect(state?.hpCurrent).toBe(after.hpCurrent)
+      expect(state?.mpCurrent).toBe(after.mpCurrent)
+      expect(F_ISSET(state?.flags ?? '', PUPDMG)).toBe(false)
+    })
+
+    it('활성 해제 + 성공 → 재조립 → register → 마킹 → 송신, 전투상태 hp·mp·PUPDMG가 결과 문서와 일치', () => {
+      const h = makeDeps({
+        live: { character: makeSuccessChar({ upDmg: ACTIVE, hpCurrent: 3, mpCurrent: 2 }) },
+        room: makeRoom(1, trainingFlagsForClass(1)),
+        combat: { hpCurrent: 9, mpCurrent: 8 },
+      })
+      expect(F_ISSET(h.realCombat.get('char-1')?.flags ?? '', PUPDMG)).toBe(true)
+
+      const events = run(h.deps, { type: 'progress:train' })
+
+      const after = h.registry.get('char-1')?.character
+      if (after === undefined) throw new Error('라이브 엔트리 없음')
+      expect(after.level).toBe(SUCCESS_LEVEL + 1)
+      expect(after.upDmg).toEqual({ until: null, readyAt: ACTIVE.readyAt })
+      expect(events[0]).toMatchObject({ type: 'progress:trained', hpCurrent: after.hpCurrent })
+      expect(events[1]).toEqual(characterStatsEvent(after, NOW))
+      expect(h.calls).toEqual(['combat.register', 'live.register', 'mark'])
+      const state = h.realCombat.get('char-1')
+      expect(state?.hpCurrent).toBe(after.hpCurrent)
+      expect(state?.mpCurrent).toBe(after.mpCurrent)
+      expect(F_ISSET(state?.flags ?? '', PUPDMG)).toBe(false)
+    })
+
+    it('train() 입력은 등록 전투상태 hp·mp를 얹은 문서다 (세션 중 hp·mp의 진실)', () => {
+      // 문서 hp 1·mp 1, 전투상태 hp 7·mp 6 — 성공 후 resync 클램프(L3 최대치 이하)는 7·6을 그대로 둔다.
+      const h = makeDeps({
+        live: { character: makeSuccessChar({ hpCurrent: 1, mpCurrent: 1 }) },
+        room: makeRoom(1, trainingFlagsForClass(1)),
+        combat: { hpCurrent: 7, mpCurrent: 6 },
+      })
+
+      run(h.deps, { type: 'progress:train' })
+
+      const after = h.registry.get('char-1')?.character
+      expect(after?.hpCurrent).toBe(7)
+      expect(after?.mpCurrent).toBe(6)
+      expect(h.realCombat.get('char-1')?.hpCurrent).toBe(7)
+      expect(h.realCombat.get('char-1')?.mpCurrent).toBe(6)
+    })
+
+    it('전투상태가 없으면 재조립을 건너뛰고 register → 마킹 순으로 확정한다', () => {
+      const h = makeDeps({
+        live: { character: makeSuccessChar() },
+        room: makeRoom(1, trainingFlagsForClass(1)),
+      })
+
+      run(h.deps, { type: 'progress:train' })
+
+      expect(h.calls).toEqual(['live.register', 'mark'])
+      expect(h.combatRegistry.register).not.toHaveBeenCalled()
+    })
+
+    it('released 없는 거부 → 전투상태가 있어도 문서·전투상태 불변, 마킹 0회', () => {
+      const character = makeChar({ class: 1, level: 2, experience: 0, gold: 1_000_000_000 })
+      const h = makeDeps({
+        live: { character },
+        room: makeRoom(1, trainingFlagsForClass(1)),
+        combat: { hpCurrent: 7, mpCurrent: 6 },
+      })
+      const combatBefore = h.realCombat.get('char-1')
+
+      const events = run(h.deps, { type: 'progress:train' })
+
+      expect(events).toHaveLength(1)
+      expect(events[0]).toMatchObject({ type: 'error', code: 'rule_rejected' })
+      expect(h.registry.get('char-1')?.character).toBe(character)
+      expect(h.realCombat.get('char-1')).toBe(combatBefore)
+      expect(h.calls).toEqual([])
+    })
+
+    it.each([
+      ['성공 연마', makeSuccessChar({ upDmg: ACTIVE }), trainingFlagsForClass(1)],
+      ['활성 해제 동반 거부', makeChar({ class: 1, upDmg: ACTIVE }), roomFlags()],
+    ])(
+      '%s에서 재조립이 던지면 register·마킹·송신 0회, 라이브 문서·등록 전투상태 불변',
+      (_name, character, flags) => {
+        const h = makeDeps({
+          live: { character },
+          room: makeRoom(1, flags),
+          combat: { hpCurrent: 7, mpCurrent: 6 },
+          failCombatRegister: true,
+        })
+        const combatBefore = h.realCombat.get('char-1')
+
+        expect(() => createTrainHandler(h.deps)({ type: 'progress:train' }, actor)).toThrow(
+          '재조립 실패 주입',
+        )
+
+        expect(h.liveRegister).not.toHaveBeenCalled()
+        expect(h.markDirty).not.toHaveBeenCalled()
+        expect(h.registry.get('char-1')?.character).toBe(character)
+        expect(h.realCombat.get('char-1')).toBe(combatBefore)
+        expect(combatBefore?.hpCurrent).toBe(7)
+      },
+    )
+
+    it('재조립 실패는 라우터가 error{internal} 1개로 격리한다 (character:stats·결과 이벤트 없음)', () => {
+      const h = makeDeps({
+        live: { character: makeChar({ class: 1, upDmg: ACTIVE }) },
+        room: makeRoom(1, roomFlags()),
+        combat: { hpCurrent: 7, mpCurrent: 6 },
+        failCombatRegister: true,
+      })
+      const registry = createCommandRegistry({ deliver: () => {} }, { train: h.deps })
+
+      const result = dispatch(registry, { type: 'progress:train', id: 'x1' }, actor, {
+        check: () => true,
+      })
+
+      expect(result.events).toHaveLength(1)
+      expect(result.events[0]).toMatchObject({
+        type: 'error',
+        code: 'internal',
+        correlationId: 'x1',
+      })
+      expect(h.markDirty).not.toHaveBeenCalled()
     })
   })
 

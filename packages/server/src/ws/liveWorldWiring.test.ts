@@ -660,6 +660,8 @@ describe('createLiveWorldWiring (순수 팩토리)', () => {
     expect(wiring.trainDeps.liveRegistry).toBe(h.liveRegistry)
     expect(wiring.trainDeps.markCharacterDirty).toBe(wiring.markCharacterDirty)
     expect(wiring.trainDeps.resolveRoom).toBe(wiring.resolveRoom)
+    // 재조립(#249 D13)은 다른 명령과 같은 전투 레지스트리 인스턴스를 쓴다.
+    expect(wiring.trainDeps.combatRegistry).toBe(wiring.combatRegistry)
   })
 
   it('studyDeps는 묶음 원재료(liveRegistry·now)와 공유 markCharacterDirty로 파생된다', () => {

@@ -577,8 +577,10 @@ export function createLiveWorldWiring(
 
   // 연마 의존 — 신규 원재료 없이 기존 seam의 조합이다(레지스트리·by-character 방 리졸버·스냅샷 헬퍼·묶음 시계).
   // moveDeps와 달리 by-roomId 리졸버가 아니라 위의 by-character resolveRoom을 쓰므로 그 선언 뒤에 둔다.
+  // 전투 레지스트리는 다른 명령과 같은 인스턴스다 — 입력 hp·mp 조회와 결과 문서 재조립(#249 D13)에 쓴다.
   const trainDeps: TrainHandlerDeps = {
     liveRegistry: bundle.liveRegistry,
+    combatRegistry,
     resolveRoom,
     markCharacterDirty,
     // 성공 응답 `character:stats`의 유효 최대치 판정 시계 — 다른 핸들러와 같은 묶음 시계다.
