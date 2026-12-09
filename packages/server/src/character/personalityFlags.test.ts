@@ -185,12 +185,18 @@ describe('성격 플래그 갱신 seam', () => {
         expect(() => setHidden(makeCharacter(), until)).toThrow(RangeError)
       },
     )
-    it.each([1, 0, 2.5, Number.NaN])('setWimpy(c, %s)는 RangeError를 던진다', (threshold) => {
-      expect(() => setWimpy(makeCharacter(), threshold)).toThrow(RangeError)
-    })
-    it.each([0, -1, 1.5, Number.NaN])('setFamily(c, %s)는 RangeError를 던진다', (id) => {
-      expect(() => setFamily(makeCharacter(), id)).toThrow(RangeError)
-    })
+    it.each([1, 0, 2.5, Number.NaN, Number.POSITIVE_INFINITY])(
+      'setWimpy(c, %s)는 RangeError를 던진다',
+      (threshold) => {
+        expect(() => setWimpy(makeCharacter(), threshold)).toThrow(RangeError)
+      },
+    )
+    it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+      'setFamily(c, %s)는 RangeError를 던진다',
+      (id) => {
+        expect(() => setFamily(makeCharacter(), id)).toThrow(RangeError)
+      },
+    )
   })
 
   describe('경계값 허용', () => {

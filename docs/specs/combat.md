@@ -317,7 +317,7 @@ health-pulse는 5초 주기 반복 writer라 write-behind의 field-ownership 위
 PFEARS(`ff` 공식 굴림)를 보는 else-if 체인으로 도주 여부를 boolean으로 정한다(PFEARS 공식 정정은 §오라클과 다른 구현 참조).
 
 두 모듈 모두 결정 로직까지만 제공한다. 선공은 #195가 `combatTick`의 선공 분기로 연결했다(아래 1단계).
-`decideFlee`가 정하는 자동 도주(PWIMPY·PFEARS)의 이동 dispatch는 연결되지 않았다. PWIMPY 임계값(`wimpyValue`) 영속화가 선행 과제다(#204). MDINVI 은신 플레이어 탐지는 substrate가 없고, 몬스터 자체 도주(MFLEER)는 오라클에서 dead code라서
+`decideFlee`가 정하는 자동 도주(PWIMPY·PFEARS)의 이동 dispatch는 연결되지 않았다. PWIMPY 임계값(`wimpyValue`)은 `wimpy{threshold}` 필드로 영속되며([character-flags.md](character-flags.md)), 남은 것은 dispatch 연결이다(#198). MDINVI 은신 플레이어 탐지는 substrate가 없고, 몬스터 자체 도주(MFLEER)는 오라클에서 dead code라서
 둘 다 이식하지 않았다.
 
 ### 도망 명령 (#198)
@@ -329,7 +329,7 @@ PFEARS(`ff` 공식 굴림)를 보는 else-if 체인으로 도주 여부를 boole
 - **팔라딘 경험치 손실**: `paladinFleePenalty(class, level, exp)`는 `class === PALADIN && level > 20`일 때 `min(exp, trunc((level+3)/4) * 10)`을 반환하고 아니면 0이다. 손실량만 계산하며(C 정수 나눗셈은 `Math.trunc`) 반영은 핸들러가 한다. 손실은 도착 판정보다 먼저 매기므로 `bounced`여도 유지되고, 반영은 재조회한 문서에 `max(0, exp − expLost)`로 한다. 오라클이 이어 부르는 `lower_prof`(숙련 하향)는 포트에 대응 함수가 없어 생략한다(`specialAttack.ts`·`debuffEffects.ts` 선례).
 - **적대 상태는 남는다**: 도망해도 몬스터의 `enemies`와 피해 원장은 지우지 않는다(오라클 그대로). 몬스터는 도망자를 쫓지 않고(추적은 #200), 같은 방으로 돌아오면 다시 전투 중이다. 전투 tick은 몬스터와 같은 방에 있는 점유자만 공격하므로, 도망으로 방을 옮긴 플레이어는 남은 몬스터의 공격 대상에서 빠진다. 이 흐름은 라이브 통합 테스트가 고정한다.
 - **전투 중 걸어 나가기 차단**: 이동의 전투 게이트(`world:move`)가 같은 `enemies` 판정으로 거부한다(`싸우는 중에는 이동할 수 없습니다`). 전투에서 나가는 길은 도망과 사망뿐이다.
-- **자동 도주 미연결**: PWIMPY·PFEARS(`decideFlee`)는 연결되지 않았다(#204 선행).
+- **자동 도주 미연결**: PWIMPY·PFEARS(`decideFlee`)는 연결되지 않았다(#198 잔여 범위).
 - **도망 연타**: 도망 전용 대기를 두지 않는다. 오라클 대기 검사가 죽은 분기라 as-shipped가 연타 가능이기 때문이다.
 
 ### 몬스터 기반 틱(`onCombatTick`) — #91 라운드순서
@@ -548,7 +548,7 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 | 실행 | creature-spawn `onCreatureDeath`, 플레이어 사망 seam(#81) | HP<1을 감지하면 호출자(`combatTick`/`initiateAttack`)가 실행. 프로덕션에서는 `ws/assembleDeathSeams.ts`가 몬스터 제거·`distributeCreatureDeath` 접합과 플레이어 사망 처리를 수행한다 |
 | 공유 | `resolveAttack.fireDeath`·`combatant.combatantHp`/`applyCombatantDamage` | [magic](magic.md) offensive 데미지가 재사용(auto-hit이라 hit path를 건너뛰고, 사망은 1회 실행). fire-free로 바꾼 뒤에도 seam 시그니처는 그대로 |
 | 제공 | `castSpell` seam([magic](magic.md)이 `crtSpell`로 소비) | 몬스터 시전 게이트 |
-| 제공 | `resolveSpecialAttack`·`resolveHealthPulse`(`resolvePlayerDot` 포함)·`distributeCreatureDeath`·`selectAggroTarget`/`dexEvades`·`decideFlee` | `distributeCreatureDeath`는 라이브 사망 seam이, `resolveSpecialAttack` 마커(poison·disease·blind)는 `ws/statusGrant.ts`가, `resolveHealthPulse`는 `ws/healthPulseWiring.ts`가 소비한다. `selectAggroTarget`/`dexEvades`는 `resolveAggro`를 거쳐 `combatTick`의 선공 분기가 소비한다(#195). `decideFlee`는 순수 resolver이며 라이브 소비처 조립은 후속이다(#204 선행). 같은 모듈의 `paladinFleePenalty`는 도망 핸들러(`ws/handlers/flee.ts`)가 소비한다(#198) |
+| 제공 | `resolveSpecialAttack`·`resolveHealthPulse`(`resolvePlayerDot` 포함)·`distributeCreatureDeath`·`selectAggroTarget`/`dexEvades`·`decideFlee` | `distributeCreatureDeath`는 라이브 사망 seam이, `resolveSpecialAttack` 마커(poison·disease·blind)는 `ws/statusGrant.ts`가, `resolveHealthPulse`는 `ws/healthPulseWiring.ts`가 소비한다. `selectAggroTarget`/`dexEvades`는 `resolveAggro`를 거쳐 `combatTick`의 선공 분기가 소비한다(#195). `decideFlee`는 순수 resolver이며 라이브 소비처 조립은 후속이다(#198 잔여 범위). 같은 모듈의 `paladinFleePenalty`는 도망 핸들러(`ws/handlers/flee.ts`)가 소비한다(#198) |
 
 ## 제약사항 / 범위 밖
 
@@ -556,7 +556,7 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 - 몬스터 전투 tick과 사망 seam(몬스터·플레이어)은 production boot에 연결돼 있다(위 "프로덕션 연결").
   MMAGIC 시전 seam도 채워졌다(magic). 특수공격 마커의 status 부여(독·질병·실명), 플레이어 HP·MP 재생 펄스,
   DoT와 재생의 단일 resolver 조립은 #189가 연결했다. 하지만 다음은 계산까지만 하고 연결하지 않는다.
-  - 에너지드레인 exp 차감, 자동 도주 이동 dispatch(PWIMPY/PFEARS)는 후속이다(#204 선행).
+  - 에너지드레인 exp 차감, 자동 도주 이동 dispatch(PWIMPY/PFEARS)는 후속이다(#198 잔여 범위).
     선공 등록과 표적 선정 dispatch는 #195가, 플레이어 도망 명령은 #198이 연결했다.
 - `distributeCreatureDeath`의 **exp 실제 누적은 연결돼 있다**(`ws/assembleDeathSeams.ts`가 라이브
   레지스트리에 반영하며, 오프너 처치와 tick 처치가 같은 seam을 쓴다). `alignmentDelta`는 아직 적용하지 않는다. 현재 `alignment` 값 범위가 `[0,2]`(#123)라
@@ -690,4 +690,4 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 - 오라클: `docs/notes/game-analysis-20260625/a5-combat.md` §5~7·§9
 - 의존 스펙: [stats-core.md](stats-core.md)(파생 thaco/AC·테이블·hp 상한) · [creature-spawn.md](creature-spawn.md)(활성 집합·`onCombatTick`/`onCreatureDeath` seam·`CreatureInstance`) · [persistence.md](persistence.md)(`characterSchema` 영속 필드·`statusEffects` v4) · [runtime-foundation.md](runtime-foundation.md)(1Hz `WorldClock`) · [progression.md](progression.md)(`applyPlayerDeath`·`regenVitals` — health-pulse 분기 A가 소비)
 - 이력: #189가 플레이어 재생·특수공격 상태 부여·DoT를 연결했다.
-- 후속: 자동 도주 dispatch(#204 선행) · 몬스터 길막·추적(#200) · #129(수신자별 가시성 필터)·tick 관찰자 문장·무기 파손 문장(방 전파에는 없다) · #205(아이템·장비 — 장비용해·마모 substrate) · [magic.md](magic.md)(마법 코어 — `castSpell`·`fireDeath` seam 소비)
+- 후속: 자동 도주 dispatch(#198 잔여 범위) · 몬스터 길막·추적(#200) · #129(수신자별 가시성 필터)·tick 관찰자 문장·무기 파손 문장(방 전파에는 없다) · #205(아이템·장비 — 장비용해·마모 substrate) · [magic.md](magic.md)(마법 코어 — `castSpell`·`fireDeath` seam 소비)

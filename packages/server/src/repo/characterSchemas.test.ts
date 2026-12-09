@@ -28,4 +28,13 @@ describe('characterPatchSchema 성격 플래그', () => {
   ])('범위 밖 값을 거부한다: %s', (_label, patch) => {
     expect(characterPatchSchema.safeParse(patch).success).toBe(false)
   })
+
+  it.each([
+    ['dmInvisible 문자열', { dmInvisible: 'yes' }],
+    ['dmInvisible 숫자', { dmInvisible: 1 }],
+    ['chaos 문자열', { chaos: 'yes' }],
+    ['chaos 숫자', { chaos: 1 }],
+  ])('boolean 필드의 타입 위반을 거부한다: %s', (_label, patch) => {
+    expect(characterPatchSchema.safeParse(patch).success).toBe(false)
+  })
 })

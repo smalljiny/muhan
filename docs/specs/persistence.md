@@ -46,6 +46,11 @@
 | `gender` | `int().optional()` | 생성 인터뷰 성별 1=남/2=여 |
 | `alignment` | `int()` | 생성 인터뷰 성향 1=선/2=악. 세 인터뷰 스칼라 중 유일하게 **required**이며, 값 범위 제약은 없다([character-flags.md](character-flags.md)) |
 | `weapon` | `int().optional()` | 생성 인터뷰 주력 무기 1~5(도/검/봉/창/궁) |
+| `hidden` | `strictObject({ until: int().min(0) }).nullable().optional()` | 은신(PHIDDN) 만료 영속. 선택 필드, `null`=꺼짐, 절대-틱 만료([character-flags.md](character-flags.md)) |
+| `dmInvisible` | `boolean().optional()` | DM 투명(PDMINV). 선택 필드, `false`=꺼짐([character-flags.md](character-flags.md)) |
+| `chaos` | `boolean().optional()` | 혼돈(PCHAOS). 선택 필드, `false`=꺼짐([character-flags.md](character-flags.md)) |
+| `wimpy` | `strictObject({ threshold: int().min(2) }).nullable().optional()` | 자동 도주 임계값(PWIMPY). 선택 필드, `null`=꺼짐([character-flags.md](character-flags.md)) |
+| `family` | `strictObject({ id: int().min(1) }).nullable().optional()` | 패거리 소속(PFAMIL). 선택 필드, `null`=꺼짐([character-flags.md](character-flags.md)) |
 | `schemaVersion` | `int()` | |
 
 기준 인벤토리 배열은 없다. `object.owner={type:'character'}`를 역참조해 파생한다. 게임 비밀번호는 담지 않는다(인증은 Firebase 담당).

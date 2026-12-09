@@ -30,8 +30,8 @@
 | `packages/server/src/world/hexFlags.ts` | `orFlags(a, b)` 바이트 OR 헬퍼 + `PSILNC`(44)·`PFEARS`(43) 상수. |
 | `packages/server/src/combat/statusEffects.ts` | `projectStatusFlags` + silence·fear의 grant/clear/is\*Active 헬퍼. |
 | `packages/server/src/magic/buffEffects.ts` | `projectResistFlags`·`projectBuffFlags`(기존). |
-| `packages/shared/src/schema/character.ts` | `statusEffects.silence`·`.fear`(`{until}`), `alignment` required. |
-| `packages/server/src/repo/characterBackfill.ts` | `backfillCharacterV6` — `alignment` 중립 sentinel 시딩, `CURRENT_CHARACTER_SCHEMA_VERSION = 6`. |
+| `packages/shared/src/schema/character.ts` | `statusEffects.silence`·`.fear`(`{until}`), `alignment` required, 성격 플래그 5필드(`hidden`·`dmInvisible`·`chaos`·`wimpy`·`family`). |
+| `packages/server/src/repo/characterBackfill.ts` | `backfillCharacterV6` — `alignment` 중립 sentinel 시딩, `CURRENT_CHARACTER_SCHEMA_VERSION = 7`. |
 
 ### 모듈 배치 — 순환 의존 회피
 
@@ -42,7 +42,7 @@
 ### 데이터 흐름
 
 ```
-characterSchema (MongoDB 영속, v6)
+characterSchema (MongoDB 영속, v7)
   ├─ statusEffects: { poison?, disease?, blind?, silence?, fear? }
   ├─ buffs: { "<spellNo>": { until } }
   └─ hidden?·dmInvisible?·chaos?·wimpy?·family?
@@ -84,7 +84,7 @@ characterSchema (MongoDB 영속, v6)
 
 ### 성격 플래그 5종 — 명명 필드와 `projectPersonalityFlags`
 
-raw `flags` hex 필드를 두지 않는 규약대로, 비-타이머 성격 플래그도 플래그마다 명명 필드를 둔다. 필드는 전부 선택이고 `.default`를 쓰지 않는다(`buffs` 선례). 필드가 없거나 `null`/`false`면 꺼짐이다. 기존 문서는 backfill·`schemaVersion` bump 없이 꺼짐으로 읽힌다.
+raw `flags` hex 필드를 두지 않는 규약대로, 성격 플래그도 플래그마다 명명 필드를 둔다. 필드는 전부 선택이고 `.default`를 쓰지 않는다(`buffs` 선례). 필드가 없거나 `null`/`false`면 꺼짐이다. 기존 문서는 backfill·`schemaVersion` bump 없이 꺼짐으로 읽힌다.
 
 | 필드 | 스키마 | 비트 | 켜짐 조건 |
 |---|---|---|---|

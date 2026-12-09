@@ -2,7 +2,7 @@ import { type Character } from 'shared'
 import { F_SET, PHIDDN, PDMINV, PWIMPY, PCHAOS, PFAMIL } from '../world/hexFlags.js'
 
 /**
- * character/personalityFlags — 비-타이머 성격 플래그 5종의 **비트 변환과 갱신 seam**.
+ * character/personalityFlags — 성격 플래그 5종의 **비트 변환과 갱신 seam**.
  * 영속 명명 필드(characterSchema의 hidden·dmInvisible·chaos·wimpy·family)가 기준이고 hex 비트는
  * 항상 파생값이다(flags.ts의 "raw flags 영속 필드를 두지 않는다" 규약). 표현·비트·갱신을 이 파일 한
  * 곳에 모으고, 합성과 파티션 표는 flags.ts가 맡는다.
