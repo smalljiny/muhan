@@ -66,7 +66,7 @@ describe('오프너 처치 기여자 통지 — 프로덕션 조립 경로', () 
     // 전송 전체 완전 일치 — B는 기여자 stats → 관찰자 통지 → 사망 방 뷰 순서로 받고, 공격자 A에게는 전송 0건
     // (반환 이벤트로만 받는다).
     expect(h.allSent()).toEqual([
-      [B, characterStatsEvent(h.live(B))],
+      [B, characterStatsEvent(h.live(B), h.now())],
       [
         B,
         expect.objectContaining({

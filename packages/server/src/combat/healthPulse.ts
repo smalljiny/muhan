@@ -40,7 +40,7 @@ export function resolveHealthPulse(
     // player.c:594·600 — interval = 5, RHEALR이면 `/= 3`(정수 나눗셈).
     const intervalSec = hasFlag(room.flags, RHEALR) ? Math.trunc(5 / 3) : 5
     return {
-      character: regenVitals(character, room),
+      character: regenVitals(character, room, ctx.now),
       died: false,
       intervalSec,
       attackCooldownSec: null,

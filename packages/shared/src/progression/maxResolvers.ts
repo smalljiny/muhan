@@ -1,6 +1,7 @@
 import { computeHpMax, computeMpMax } from '../stats/derived.js'
 import type { EffectiveStatContext } from '../stats/context.js'
 import type { Character } from '../schema/character.js'
+import { isUpDmgActive, UP_DMG_VITAL_BONUS } from './upDmg.js'
 
 /**
  * progression/maxResolvers — HP/MP 최대치의 단일 소비 지점(D2). stats-core 닫힌 식
@@ -59,6 +60,26 @@ export function resolveHpMax(char: Pick<Character, 'class' | 'level'>): number {
 export function resolveMpMax(char: Pick<Character, 'class' | 'level'>): number {
   if (char.class === CARETAKER) return CARETAKER_MP_MAX
   return computeMpMax(closedFormContext(char.class, char.level))
+}
+
+/**
+ * 잠력격발(PUPDMG)을 반영한 HP 유효 최대치. `isUpDmgActive(char, now)`이면 `resolveHpMax`에
+ * `UP_DMG_VITAL_BONUS`(100)를 더한다 — 오라클 `hpmax += 100`의 투영. 재생·DoT 클램프, DoT 피해
+ * 상한, 부활 풀회복, 치유 상한, 스탯 통지가 쓴다. 연마·승급·backfill은 `resolveHpMax`를 그대로 쓴다.
+ */
+export function resolveEffectiveHpMax(
+  char: Pick<Character, 'class' | 'level' | 'upDmg'>,
+  now: number,
+): number {
+  return resolveHpMax(char) + (isUpDmgActive(char, now) ? UP_DMG_VITAL_BONUS : 0)
+}
+
+/** 잠력격발을 반영한 MP 유효 최대치. `resolveEffectiveHpMax`와 대칭이다(오라클 `mpmax += 100`). */
+export function resolveEffectiveMpMax(
+  char: Pick<Character, 'class' | 'level' | 'upDmg'>,
+  now: number,
+): number {
+  return resolveMpMax(char) + (isUpDmgActive(char, now) ? UP_DMG_VITAL_BONUS : 0)
 }
 
 /**

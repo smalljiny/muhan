@@ -15,6 +15,7 @@ describe('ActionBar', () => {
         onListInventory={onListInventory}
         onFlee={vi.fn()}
         onHide={vi.fn()}
+        onUpDmg={vi.fn()}
       />,
     )
 
@@ -34,6 +35,7 @@ describe('ActionBar', () => {
         onListInventory={onListInventory}
         onFlee={vi.fn()}
         onHide={vi.fn()}
+        onUpDmg={vi.fn()}
       />,
     )
 
@@ -45,7 +47,13 @@ describe('ActionBar', () => {
 
   it('uses type="button" so the buttons never submit an enclosing form', () => {
     render(
-      <ActionBar onTrain={vi.fn()} onListInventory={vi.fn()} onFlee={vi.fn()} onHide={vi.fn()} />,
+      <ActionBar
+        onTrain={vi.fn()}
+        onListInventory={vi.fn()}
+        onFlee={vi.fn()}
+        onHide={vi.fn()}
+        onUpDmg={vi.fn()}
+      />,
     )
 
     expect(screen.getByRole('button', { name: '수련' })).toHaveAttribute('type', 'button')
@@ -54,7 +62,13 @@ describe('ActionBar', () => {
 
   it('does not use the study alias 연마 as a label (D6)', () => {
     render(
-      <ActionBar onTrain={vi.fn()} onListInventory={vi.fn()} onFlee={vi.fn()} onHide={vi.fn()} />,
+      <ActionBar
+        onTrain={vi.fn()}
+        onListInventory={vi.fn()}
+        onFlee={vi.fn()}
+        onHide={vi.fn()}
+        onUpDmg={vi.fn()}
+      />,
     )
 
     expect(screen.queryByRole('button', { name: '연마' })).not.toBeInTheDocument()
@@ -70,6 +84,7 @@ describe('ActionBar', () => {
         onListInventory={onListInventory}
         onFlee={vi.fn()}
         onHide={vi.fn()}
+        onUpDmg={vi.fn()}
         disabled
       />,
     )
@@ -97,6 +112,7 @@ describe('ActionBar', () => {
         onListInventory={onListInventory}
         onFlee={onFlee}
         onHide={vi.fn()}
+        onUpDmg={vi.fn()}
       />,
     )
 
@@ -119,6 +135,7 @@ describe('ActionBar', () => {
         onListInventory={vi.fn()}
         onFlee={onFlee}
         onHide={vi.fn()}
+        onUpDmg={vi.fn()}
         disabled
       />,
     )
@@ -135,11 +152,17 @@ describe('ActionBar', () => {
     const onFlee = vi.fn()
     const onHide = vi.fn()
     render(
-      <ActionBar onTrain={vi.fn()} onListInventory={vi.fn()} onFlee={onFlee} onHide={onHide} />,
+      <ActionBar
+        onTrain={vi.fn()}
+        onListInventory={vi.fn()}
+        onFlee={onFlee}
+        onHide={onHide}
+        onUpDmg={vi.fn()}
+      />,
     )
 
     const labels = screen.getAllByRole('button').map((button) => button.textContent)
-    expect(labels).toEqual(['수련', '소지품', '도망', '숨어'])
+    expect(labels).toEqual(['수련', '소지품', '도망', '숨어', '잠력격발'])
     const hide = screen.getByRole('button', { name: '숨어' })
     expect(hide).toHaveAttribute('type', 'button')
     await user.click(hide)
@@ -158,6 +181,7 @@ describe('ActionBar', () => {
         onListInventory={vi.fn()}
         onFlee={vi.fn()}
         onHide={onHide}
+        onUpDmg={vi.fn()}
         disabled
       />,
     )
@@ -167,5 +191,67 @@ describe('ActionBar', () => {
     await user.click(hide)
 
     expect(onHide).not.toHaveBeenCalled()
+  })
+
+  it('places the 잠력격발 button after 숨어 and calls onUpDmg once with no arguments', async () => {
+    const user = userEvent.setup()
+    const onHide = vi.fn()
+    const onUpDmg = vi.fn()
+    render(
+      <ActionBar
+        onTrain={vi.fn()}
+        onListInventory={vi.fn()}
+        onFlee={vi.fn()}
+        onHide={onHide}
+        onUpDmg={onUpDmg}
+      />,
+    )
+
+    const labels = screen.getAllByRole('button').map((button) => button.textContent)
+    expect(labels.at(-2)).toBe('숨어')
+    expect(labels.at(-1)).toBe('잠력격발')
+    const upDmg = screen.getByRole('button', { name: '잠력격발' })
+    expect(upDmg).toHaveAttribute('type', 'button')
+    await user.click(upDmg)
+
+    expect(onUpDmg).toHaveBeenCalledTimes(1)
+    expect(onUpDmg).toHaveBeenCalledWith()
+    expect(onHide).not.toHaveBeenCalled()
+  })
+
+  it('disables the 잠력격발 button and never calls onUpDmg when disabled', async () => {
+    const user = userEvent.setup()
+    const onUpDmg = vi.fn()
+    render(
+      <ActionBar
+        onTrain={vi.fn()}
+        onListInventory={vi.fn()}
+        onFlee={vi.fn()}
+        onHide={vi.fn()}
+        onUpDmg={onUpDmg}
+        disabled
+      />,
+    )
+
+    const upDmg = screen.getByRole('button', { name: '잠력격발' })
+    expect(upDmg).toBeDisabled()
+    await user.click(upDmg)
+
+    expect(onUpDmg).not.toHaveBeenCalled()
+  })
+
+  it('renders the 잠력격발 button without any class or eligibility input', () => {
+    // ActionBar는 클래스·대기 상태를 받지 않는다 — 자격·대기 거부는 서버가 error{rule_rejected}로 알린다.
+    render(
+      <ActionBar
+        onTrain={vi.fn()}
+        onListInventory={vi.fn()}
+        onFlee={vi.fn()}
+        onHide={vi.fn()}
+        onUpDmg={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: '잠력격발' })).toBeEnabled()
   })
 })

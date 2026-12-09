@@ -79,6 +79,17 @@ resolver 5종이 읽는 필드의 합집합. 각 필드는 이미 합성된 유�
 | `computeHpMax` | `hpstart + trunc(hp*(level-1)/2)` | `player.c:805` |
 | `computeMpMax` | `mpstart + trunc(mp*(level-1)/2)` | `player.c:806` |
 
+### HP/MP 유효 최대치 래퍼 (잠력격발)
+
+`shared/src/progression/maxResolvers.ts`의 `resolveHpMax`·`resolveMpMax`는 기본 최대치(초인 800/600 고정, 그 밖은 닫힌 식)이고 시그니처가 `(char)`다. 잠력격발(`upDmg`)이 활성이면 최대치가 100 늘어나므로 래퍼 `resolveEffectiveHpMax(char, now)`·`resolveEffectiveMpMax(char, now)`가 기본 최대치에 `isUpDmgActive(char, now)`일 때 `UP_DMG_VITAL_BONUS`(100)를 더한다. 값은 저장하지 않고 읽는 시점의 `now`로 파생한다.
+
+| 쓰는 곳 | 최대치 |
+|---|---|
+| 재생 클램프(`progression/regen.ts`), DoT 피해 상한·재생 클램프(`combat/dot.ts`), 사망 후 풀회복(`progression/death.ts`), 치유 상한·도력 회복(`ws/applySupportEffect.ts`), 클라이언트 `character:stats`의 `hpMax`·`mpMax`(`ws/characterStatsEvent.ts`), 잠력격발 성공 시 풀회복(`ws/handlers/upDmg.ts`) | 유효 최대치(래퍼) |
+| 레벨업·강등 `resync` 클램프(`shared/progression/levelUp.ts`), 승급 풀회복(`prestige.ts`), 연마 해제 대입(`progression/train.ts`), 로드 backfill | 기본 최대치(`resolveHpMax`·`resolveMpMax`) |
+
+기본 최대치를 쓰는 경로는 연마·`downLevel`이 활성 잠력격발을 먼저 해제하므로 비활성 상태에서 계산한다. 만료로 최대치가 줄면 현재치가 새 최대치를 넘은 채 남을 수 있고, 다음 재생·DoT 틱의 클램프가 깎는다.
+
 ### 접근자 clamp·fail-fast 정책
 
 - `bonusOf(score)` — 인덱스를 `[0,63]`으로 clamp 후 조회(항상 안전).

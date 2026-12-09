@@ -44,13 +44,13 @@ backfill 시딩은 level과 일치: `level<=1 ? 0 : neededExp(level-1)`(그 레�
 
 ### 명시 수련 (train)
 
-`수련` 명령은 3게이트를 순서대로 판정한다:
+`수련`(`연마`) 명령은 초인 거부 → 실명(PBLIND) 거부 → 잠력격발 해제 → 3게이트 순서로 판정한다. 초인(CARETAKER)은 수련 금지, 실명이면 활성 잠력격발도 풀지 않고 `blind`로 거부한다("당신은 눈이 멀어 수련할 수 없습니다!"). 활성 잠력격발(`isUpDmgActive`)은 게이트보다 먼저 해제한다 — `upDmg`를 `{ until: null, readyAt: 유지 }`로 만들고 hp·mp를 기본 최대치로 **대입**한다(클램프 아님, 해제 문구 없음). 뒤 게이트가 거부해도 해제는 유지되고 `released`에 해제 문서가 실린다. 정리 전 만료값(`until < now`)이면 해제를 건너뛰고 `upDmg`를 그대로 두며, 정리·통지는 만료 정리 루틴이 한다. 3게이트는 다음과 같다:
 
 1. **위치 게이트** — 방 `RTRAIN`(비트 3) 필수. 클래스 매칭: `bit[i]=(class-1)&(1<<i)`(i=0..2)를 방의 `RTRAIN+3-i`(비트 6/5/4, **역순**)와 대조, 불일치면 실패. `class≥무적(9)`은 클래스 서브매칭 면제(base `RTRAIN`은 필수). `초인(10)`은 수련 금지. (help/rflags의 `RTRAIN=4`는 off-by-one이라 무시 — mtype.h·컴파일 코드의 3이 기준.)
 2. **exp 게이트** — `experience ≥ neededExp(level)`.
 3. **gold 게이트** — `gold ≥ goldToTrain(level)`. `goldToTrain(level) = trunc(neededExp(min(level, 127)) / 20)` — `level<128`은 `trunc(neededExp(level)/20)`, **`level≥128`은 `trunc(neededExp(127)/20)=5,000,000`으로 clamp**(오라클 command7.c:595-596). exp 게이트의 expNeeded는 clamp 없이 선형 확장하므로 별개다.
 
-세 게이트 통과 시: **prestige 우선 분기**(train 진입 시 1회 평가) — 승급 대상이면 gold 차감 후 전이하고 종료(배치 루프 스킵). 아니면 **배치 do-while 루프**: gold 차감 → `upLevel` → 다음 임계 재계산, `neededExp≤experience && goldToTrain≤gold`인 동안 반복. 일반직(`class<9`)은 정확히 `level===100`에서 정지(다음 수련에서 무적 승급); 무적(`class 9`)은 exp/gold 소진까지 상승. train은 exp를 깎지 않는다 — 레벨만 오르고 임계가 올라가 결국 종료한다. 성공 시 새 Character를 반환하고 최종 스냅샷을 `markCharacterDirty`로 1회 기록(입력 무변이).
+세 게이트 통과 시: **prestige 우선 분기**(train 진입 시 1회 평가) — 승급 대상이면 gold 차감 후 전이하고 종료(배치 루프 스킵). 아니면 **배치 do-while 루프**: gold 차감 → `upLevel` → 다음 임계 재계산, `neededExp≤experience && goldToTrain≤gold`인 동안 반복. 일반직(`class<9`)은 정확히 `level===100`에서 정지(다음 수련에서 무적 승급); 무적(`class 9`)은 exp/gold 소진까지 상승. train은 exp를 깎지 않는다 — 레벨만 오르고 임계가 올라가 결국 종료한다. 성공 시 새 Character를 반환한다(입력 무변이). `train()`은 마킹하지 않고 결과 문서(성공의 `character`, 해제 동반 거부의 `released`)만 돌려주며, 저장 대기열 마킹은 핸들러가 한다.
 
 #### 라이브 연결 (`progress:train`)
 
@@ -58,9 +58,9 @@ backfill 시딩은 level과 일치: `level<=1 ? 0 : neededExp(level-1)`(그 레�
 
 1. `liveRegistry.get(actor.characterId)` 미등록 → `error{internal}`(연결 격리)
 2. `resolveRoom(actor.characterId)` 미해석 → `error{internal}`. 방 위치의 단일 출처가 `character.currentRoom`이므로 by-character 리졸버를 쓴다
-3. `train(live.character, room, { markCharacterDirty })` — 3게이트·승급·배치 루프를 규칙 모듈이 단독 담당
-4. 거부 → `error{rule_rejected, message}`. 5개 사유를 한국어 message로 사상하며 `Record<reason, string>`이 누락을 컴파일에서 막는다. `id`가 있으면 `correlationId` 반향
-5. 성공 → `liveRegistry.register({ character: result.character })`로 라이브 엔트리를 **교체**한 뒤 `progress:trained` 반환
+3. 명령당 `now`를 1회 읽는다. 입력 문서는 등록 전투상태가 있으면 `applyVitals(live.character, 등록 상태)`(세션 중 hp·mp의 진실은 전투상태), 없으면 `live.character`다. 같은 `now`로 입력 문서에서 `composeCharacterFlags`를 합성해 `train(입력, room, flags, now)`에 넘긴다 — 초인·실명 거부, 잠력격발 해제, 3게이트·승급·배치 루프는 규칙 모듈이 단독 담당한다(플래그 합성은 연결 계층 계약이라 `train()`이 하지 않는다)
+4. 거부 → `error{rule_rejected, message}`. 6개 사유를 한국어 message로 사상하며 `Record<reason, string>`이 누락을 컴파일에서 막는다. `id`가 있으면 `correlationId` 반향. 해제 없는 거부는 문서·전투상태를 건드리지 않고 `error` 1개만 보낸다. 해제 동반 거부(`released`)는 아래 5의 확정을 거쳐 `[character:stats, error{rule_rejected}]`를 보낸다
+5. 문서가 바뀌는 모든 경우(성공, 해제 동반 거부)의 확정 순서: 등록 전투상태가 있으면 결과 문서로 `refreshCombatState`(PUPDMG·PBLIND 비트도 결과 문서 기준으로 재합성) → 돌려받은 **새** 전투상태의 hp·mp를 결과 문서 값으로 맞춤 → `liveRegistry.register({ ...live, character })`로 라이브 엔트리를 **교체** → `markCharacterDirty` 1회 → 성공이면 `progress:trained`·`character:stats` 반환. 재조립이 던지면 register·마킹을 하지 않아 라이브 문서·전투상태·저장 대기열이 모두 불변이고, 라우터가 `error{internal}`로 격리한다
 
 `train()`이 새 `Character`를 반환하고 `LiveCharacter.character`가 `readonly`라 in-place 갱신(`world:move` 방식)이 불가능해 엔트리를 통째로 교체한다. 이는 **턴 밖으로 `LiveCharacter` 참조를 보유하는 코드가 0건**이라는 불변식 위에 선다(현재 모든 소비자가 매 호출마다 `liveRegistry.get`으로 재조회한다). `register`가 순수 Map 교체라는 사실만으로는 근거가 부족하다. 회귀 테스트는 **디스패치 경로 위의 캐시만** 잡으므로(같은 명령 2회 디스패치), 후속 토픽이 `ConnectionContext`나 세션 바인딩에 `LiveCharacter`를 캐시하려면 이 불변식을 먼저 다시 판단한다 — 깨지면 결과 필드 in-place 복사로 전환해야 한다.
 
@@ -110,7 +110,7 @@ backfill 시딩은 level과 일치: `level<=1 ? 0 : neededExp(level-1)`(그 레�
 
 - **HP/MP 최대치 미저장** — 저장하지 않고 compute-on-read. 최대치 재계산 goal은 on-read 계산으로 재해석한다(D2).
 - **RHEALR `interval/=3` 케이던스 가속은 health-pulse가 재현한다** — `regenVitals`는 +100 가산만 하고, 방별 케이던스(`trunc(5/3)=1`초)는 플레이어별 `LT_HEALS` 스케줄이 담당한다.
-- **오라클 상태 guard** — 재생의 `RPHARM`/질병/독 guard(`!ill && !PPOISN`)는 health-pulse 분기 디스패치가 맡고(`regenVitals`는 guard 통과 후 재생량만 계산), 사망의 독/질병 해제(`PPOISN`/`PDISEA`)는 `applyPlayerDeath`가 한다. 수련의 `PBLIND`/`PUPDMG` guard는 여전히 이식하지 않았다.
+- **오라클 상태 guard** — 재생의 `RPHARM`/질병/독 guard(`!ill && !PPOISN`)는 health-pulse 분기 디스패치가 맡고(`regenVitals`는 guard 통과 후 재생량만 계산), 사망의 독/질병 해제(`PPOISN`/`PDISEA`)는 `applyPlayerDeath`가 한다. 수련의 `PBLIND` guard(`blind` 거부)와 `PUPDMG` 해제는 `train()`이 이식한다(위 "명시 수련"). `downLevel(char, now)`은 입력이 활성 잠력격발이면 `upDmg`를 `{ until: null, readyAt: 유지 }`로 풀고 이어서 `resync` 클램프가 기본 최대치로 맞춘다. 정리 전 만료값이면 해제를 건너뛴다. 사망은 잠력격발을 해제하지 않는다. `downLevel`의 프로덕션 호출처는 아직 없다.
 - **오라클 대비 의도된 차이**: 정상 레벨업 `hpCurrent` 미상승(원본 `%4` 풀회복 비재현, 재생이 채움); 사망 시 `down_level` 미호출·레벨 유지(오라클은 down_level 호출, A7 §11 재해석); 무적 리셋이 `level=1`에서 종료(원본 fall-through +1 비재현).
 - **regen·death·train 모두 연결됨** — train은 `progress:train`으로 라이브 연결됐고, death seam은 사망 seam `firePlayerDeath`가 실행한다. regen은 #189가 health-pulse 분기 A로 연결했다(플레이어별 `LT_HEALS` 스케줄, `ws/healthPulseWiring.ts`). 그래서 사망 취소 상태(hp 0 저장)도 다음 pulse 재생으로 해소된다. cross-topic 접합면 X1(death seam 실행·연결)·X2(level 변경 후 라이브 뷰 refresh·초인 4d4+4 주사위)·X3(hpCurrent/mpCurrent 이중 홈 sync)은 #82 combat-resolve 인터페이스 확정(rebase) 시점의 조정점으로 남긴다.
 - **write-path 조정 — gold가 write-behind에 진입했다** — train·regen은 full Character 스냅샷을 markDirty한다. dirtyTracker가 키당 full 스냅샷 last-write-wins 교체라, bank 직접 write·#82 이중 홈 같은 out-of-band DB write를 이후 flush가 알림 없이 revert할 수 있다(특히 regen은 반복 writer). train 연결로 **수련 비용 차감이 write-behind로 흐르기 시작**했으므로 이제 한쪽 경로는 활성화된 상태다 — 충돌 상대인 은행 직접 write가 dormant라 아직 도달 불가하며, 은행 명령 연결은 #43 해소까지 blocking이다([`save-policy.md`](save-policy.md) §제약사항).

@@ -21,6 +21,7 @@ const wiring = {
   inventoryDeps: { tag: 'inventory' },
   fleeDeps: { tag: 'flee' },
   hideDeps: { tag: 'hide' },
+  upDmgDeps: { tag: 'upDmg' },
   releaseStealth: () => undefined,
 } as unknown as CommandDepsWiring
 
@@ -43,6 +44,7 @@ describe('buildGameCommandDeps', () => {
     expect(deps?.inventory).toBe(wiring.inventoryDeps)
     expect(deps?.flee).toBe(wiring.fleeDeps)
     expect(deps?.hide).toBe(wiring.hideDeps)
+    expect(deps?.upDmg).toBe(wiring.upDmgDeps)
   })
 
   it('명시 라이브 월드만 있으면(묶음 없음) 채팅 이름 출처만 싣고 규칙 명령은 미등록이다', () => {

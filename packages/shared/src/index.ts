@@ -55,7 +55,28 @@ export { neededExp, expToLevel } from './progression/expCurve.js'
 // HP/MP 최대치 compute-on-read 래퍼(stats-core 닫힌 식 + 초인 오버라이드 단일 소비 지점, D2)와
 // 현재치 불변식 클램프 헬퍼. 최대치는 저장하지 않고 class·level로 읽을 때마다 파생한다.
 // Story 4·5·7·8(레벨업·강등·재생·승급)이 이 세 함수를 공유 소비한다.
-export { resolveHpMax, resolveMpMax, clampVital } from './progression/maxResolvers.js'
+// resolveEffectiveHpMax/MpMax는 활성 잠력격발(+100)을 반영한 유효 최대치다.
+export {
+  resolveHpMax,
+  resolveMpMax,
+  resolveEffectiveHpMax,
+  resolveEffectiveMpMax,
+  clampVital,
+} from './progression/maxResolvers.js'
+
+// 잠력격발(PUPDMG) 단일 출처 상수와 활성 판정 — shared(downLevel·최대치 래퍼)와 server(명령·투영·
+// 만료 정리)가 함께 읽는다. 활성 판정은 isUpDmgActive 하나뿐이다.
+export {
+  UP_DMG_EFFECT_SEC,
+  UP_DMG_SUCCESS_COOLDOWN_SEC,
+  UP_DMG_FAIL_COOLDOWN_SEC,
+  UP_DMG_VITAL_BONUS,
+  UP_DMG_DICE_BONUS,
+  UP_DMG_CHANCE_CAP,
+  isUpDmgActive,
+  upDmgEffectOff,
+  releaseUpDmgIfActive,
+} from './progression/upDmg.js'
 
 // 레벨업·강등 순수 변이(level_cycle 능력치 성장 + 최대치 재동기화 + 현재치 클램프). level_cycle
 // 원시 테이블은 배럴로 노출하지 않는다 — 소비자(Story 6 train·강등 경로)는 함수만 쓰고, 성장

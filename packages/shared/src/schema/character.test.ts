@@ -542,6 +542,37 @@ describe('characterSchema 성격 플래그', () => {
   })
 })
 
+describe('characterSchema upDmg (PUPDMG 잠력격발)', () => {
+  it('키가 없는 문서를 통과시키고 파싱 결과에 키를 만들지 않는다 (backfill·.default 없음)', () => {
+    const result = characterSchema.safeParse(validCharacter())
+    expect(result.success).toBe(true)
+    if (result.success) expect('upDmg' in result.data).toBe(false)
+  })
+
+  it.each([
+    ['null', null],
+    ['꺼짐 {until: null, readyAt: 0}', { until: null, readyAt: 0 }],
+    ['켜짐 {until: 1120, readyAt: 2200}', { until: 1120, readyAt: 2200 }],
+  ])('값을 그대로 왕복한다: %s', (_label, upDmg) => {
+    const result = characterSchema.safeParse({ ...validCharacter(), upDmg })
+    expect(result.success).toBe(true)
+    if (result.success) expect(result.data.upDmg).toEqual(upDmg)
+  })
+
+  it.each([
+    ['until -1', { until: -1, readyAt: 0 }],
+    ['until 1.5', { until: 1.5, readyAt: 0 }],
+    ['readyAt -1', { until: null, readyAt: -1 }],
+    ['readyAt 1.5', { until: null, readyAt: 1.5 }],
+    ['readyAt 누락', { until: 10 }],
+    ['readyAt null', { until: 10, readyAt: null }],
+    ['until 누락', { readyAt: 10 }],
+    ['미정의 키', { until: 10, readyAt: 20, extra: 1 }],
+  ])('범위·형태 밖 값을 거부한다: %s', (_label, upDmg) => {
+    expect(characterSchema.safeParse({ ...validCharacter(), upDmg }).success).toBe(false)
+  })
+})
+
 describe('characterSchema lastSeenTick', () => {
   it('필드가 없는 기존 문서를 통과시키고 키를 만들지 않는다 (.default 없음 — G5·D8)', () => {
     const result = characterSchema.safeParse(validCharacter())

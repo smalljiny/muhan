@@ -94,11 +94,13 @@ function persistChange(
   return character
 }
 
-/** 출구가 정해진 도망 한 건의 공통 입력 — 도망자·명령 id·(이미 매긴) 경험치 손실. */
+/** 출구가 정해진 도망 한 건의 공통 입력 — 도망자·명령 id·(이미 매긴) 경험치 손실·명령 시각. */
 interface Flight {
   readonly characterId: string
   readonly commandId: string | undefined
   readonly expLost: number
+  /** 명령당 1회 읽은 `now` — `character:stats` 유효 최대치 판정 시점. */
+  readonly now: number
 }
 
 /** 도착 판정을 통과한 이동 — 출발·도착 방, 쓴 출구, 출발 방 번호(재배치 입력). */
@@ -118,7 +120,7 @@ function respondBounced(deps: FleeHandlerDeps, flight: Flight, reason: BounceRea
   if (flight.expLost === 0) return [head]
   const updated = persistChange(deps, flight.characterId, { expLost: flight.expLost })
   if (updated === undefined) return makeErrorEvent('internal', LIVE_MISSING, flight.commandId)
-  return [head, characterStatsEvent(updated)]
+  return [head, characterStatsEvent(updated, flight.now)]
 }
 
 /** 통과 — 공용 재배치(leave 방송 → 이동 → 훅 → join 방송) 후 재조회해 반영한다. */
@@ -140,7 +142,7 @@ function respondFled(deps: FleeHandlerDeps, flight: Flight, route: FleeRoute): F
   if (updated === undefined) return makeErrorEvent('internal', LIVE_MISSING, flight.commandId)
 
   const events: ServerEvent[] = [fleeEvent({ kind: 'fled', direction: exit.name }, flight.expLost)]
-  if (flight.expLost > 0) events.push(characterStatsEvent(updated))
+  if (flight.expLost > 0) events.push(characterStatsEvent(updated, flight.now))
   events.push({
     type: 'world:room',
     ...projectRoomView(targetRoom, deps.resolveCharacterName, {
@@ -226,7 +228,7 @@ export function createFleeHandler(deps: FleeHandlerDeps): CommandHandler {
     const target = deps.tryMoveDeps.resolveRoom(exit.targetRoomId)
     const arrival = checkFleeArrival(target, current.level)
 
-    const flight: Flight = { characterId: actor.characterId, commandId: command.id, expLost }
+    const flight: Flight = { characterId: actor.characterId, commandId: command.id, expLost, now }
     if (!arrival.ok) return respondBounced(deps, flight, arrival.reason)
     return respondFled(deps, flight, {
       sourceRoom,

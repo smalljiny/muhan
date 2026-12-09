@@ -722,3 +722,50 @@ describe('describeEvent stealth events', () => {
     )
   })
 })
+
+describe('describeEvent up-damage events', () => {
+  const actor = { characterId: 'c2', name: '가람' }
+
+  it.each([
+    [
+      true,
+      '당신은 자신의 혈도를 짚으며 몸의 잠력을 격발시킵니다. 온몸으로 기가 퍼져나가는것을 느낍니다.',
+    ],
+    [false, '힘을 격발시키는데 실패했습니다.'],
+  ] as const)(
+    'renders combat:upDmgResult{succeeded:%s} with the oracle sentences',
+    (succeeded, line) => {
+      expect(describeEvent({ type: 'combat:upDmgResult', succeeded })).toBe(line)
+    },
+  )
+
+  it.each([
+    [true, '가람이(가) 자신의 혈도를 짚으며 힘을 끌어들입니다.'],
+    [false, '가람이(가) 잠력격발을 시도합니다.'],
+  ] as const)(
+    'renders combat:upDmgObserved{succeeded:%s} from actor.name alone',
+    (succeeded, line) => {
+      expect(describeEvent({ type: 'combat:upDmgObserved', actor, succeeded })).toBe(line)
+    },
+  )
+
+  it('renders combat:upDmgExpired with the oracle sentence', () => {
+    expect(describeEvent({ type: 'combat:upDmgExpired' })).toBe('당신의 기가 빠져나갑니다.')
+  })
+
+  it('does not serialize up-damage events', () => {
+    const events: ServerEvent[] = [
+      { type: 'combat:upDmgResult', succeeded: true },
+      { type: 'combat:upDmgResult', succeeded: false },
+      { type: 'combat:upDmgObserved', actor, succeeded: true },
+      { type: 'combat:upDmgExpired' },
+    ]
+    const spy = vi.spyOn(JSON, 'stringify')
+
+    for (const event of events) {
+      expect(describeEvent(event)).not.toMatch(/[\r\n]/)
+    }
+    expect(spy.mock.calls.filter(([arg]) => events.includes(arg as ServerEvent))).toHaveLength(0)
+    spy.mockRestore()
+  })
+})

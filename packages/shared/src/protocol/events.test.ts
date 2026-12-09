@@ -590,6 +590,85 @@ describe('serverEventSchema (server→client 봉투)', () => {
     })
   })
 
+  describe('combat:upDmgResult', () => {
+    it.each([true, false])('succeeded %s를 싣고 통과한다', (succeeded) => {
+      const event = { type: 'combat:upDmgResult', succeeded }
+      expect(serverEventSchema.parse(event)).toEqual(event)
+    })
+
+    it('succeeded가 없으면 거부한다', () => {
+      expect(serverEventSchema.safeParse({ type: 'combat:upDmgResult' }).success).toBe(false)
+    })
+
+    it('boolean이 아닌 succeeded를 거부한다', () => {
+      expect(
+        serverEventSchema.safeParse({ type: 'combat:upDmgResult', succeeded: 1 }).success,
+      ).toBe(false)
+    })
+
+    it('알 수 없는 키(correlationId 포함)를 거부한다 (상태 이벤트·strict)', () => {
+      expect(
+        serverEventSchema.safeParse({
+          type: 'combat:upDmgResult',
+          succeeded: true,
+          correlationId: 'c',
+        }).success,
+      ).toBe(false)
+    })
+  })
+
+  describe('combat:upDmgObserved', () => {
+    const baseObserved = {
+      type: 'combat:upDmgObserved',
+      actor: { characterId: 'char-1', name: '타이' },
+      succeeded: true,
+    }
+
+    it.each([true, false])('succeeded %s를 싣고 통과한다', (succeeded) => {
+      const event = { ...baseObserved, succeeded }
+      expect(serverEventSchema.parse(event)).toEqual(event)
+    })
+
+    it.each(['actor', 'succeeded'] as const)('%s가 없으면 거부한다 (required)', (key) => {
+      const { [key]: _omitted, ...without } = baseObserved
+      expect(serverEventSchema.safeParse(without).success).toBe(false)
+    })
+
+    it.each([
+      ['빈 characterId', { characterId: '', name: '타이' }],
+      ['빈 name', { characterId: 'char-1', name: '' }],
+      ['actor의 알 수 없는 필드', { characterId: 'char-1', name: '타이', kind: 'player' }],
+    ])('%s를 거부한다', (_label, actor) => {
+      expect(serverEventSchema.safeParse({ ...baseObserved, actor }).success).toBe(false)
+    })
+
+    it('알 수 없는 키(correlationId 포함)를 거부한다 (상태 이벤트·strict)', () => {
+      expect(serverEventSchema.safeParse({ ...baseObserved, correlationId: 'c' }).success).toBe(
+        false,
+      )
+    })
+  })
+
+  describe('combat:upDmgExpired', () => {
+    it('필드 없이 통과한다', () => {
+      expect(serverEventSchema.parse({ type: 'combat:upDmgExpired' })).toEqual({
+        type: 'combat:upDmgExpired',
+      })
+    })
+
+    it('correlationId를 거부한다 (상태 이벤트)', () => {
+      expect(
+        serverEventSchema.safeParse({ type: 'combat:upDmgExpired', correlationId: 'c' }).success,
+      ).toBe(false)
+    })
+
+    it('그 밖의 알 수 없는 키를 거부한다 (strict)', () => {
+      expect(
+        serverEventSchema.safeParse({ type: 'combat:upDmgExpired', succeeded: true }).success,
+      ).toBe(false)
+    })
+  })
+
   describe('world:stealthFailed', () => {
     it('필드 없이 통과한다', () => {
       expect(serverEventSchema.parse({ type: 'world:stealthFailed' })).toEqual({

@@ -4,7 +4,7 @@ import { characterStatsEvent } from '../characterStatsEvent.js'
 import { toInventoryItemViews } from '../inventoryView.js'
 
 /**
- * `SessionContext.liveWorld`의 구조적 형태 — 라이브 월드 진입 seam의 3콜백 계약.
+ * `SessionContext.liveWorld`의 구조적 형태 — 라이브 월드 진입 seam의 콜백 계약.
  *
  * 소비자(FSM)가 이 계약을 담당한다(DIP — 인터페이스는 사용처가 정의). 셸측 연결(liveWorldBinding.ts의
  * `buildSessionLiveWorld`)이 이 타입을 `import type`으로 참조해 구현한다. 타입 전용 import는 런타임에
@@ -25,6 +25,11 @@ export interface SessionLiveWorld {
    * `observerId`는 뷰를 받는 캐릭터다 — 숨은(PHIDDN) 다른 점유자를 그 관찰자 기준으로 뺀다(#247).
    */
   roomSummary(roomId: number, observerId: string): ServerEventPayload<'world:room'> | undefined
+  /**
+   * 현재 절대 틱 — 셸측 구현은 라이브 월드 묶음 시계(배치 래퍼와 같은 시계)다. 진입 뷰 `character:stats`의
+   * 유효 최대치(활성 잠력격발 +100)를 배치 시점으로 판정한다(hydrate 보정값이 아니다).
+   */
+  now(): number
 }
 
 /**
@@ -36,7 +41,8 @@ export interface SessionLiveWorld {
  * world:room은 place 실행 여부와 독립적으로 `placed.character.currentRoom`으로 조회하며 미해석 방이면 생략한다.
  * 인벤 스냅샷(#222 §3.5)은 실명(PBLIND)과 무관하게 보낸다 — 상태 동기화이고 로그 줄을 쓰지 않는다(D12).
  * 스탯 스냅샷도 같은 이유로 무조건 보낸다 — 클라 패널이 첫 전투·훈련 전에도 체력·금화를 알아야 하며,
- * 그 값의 단일 출처가 `character:stats`다. 진입 뷰의 마지막 프레임이다.
+ * 그 값의 단일 출처가 `character:stats`다. 진입 뷰의 마지막 프레임이다. 최대치 판정 시점은 `liveWorld.now()`
+ * 1회다 — hydrate 틱이 아니라 이 프레임을 만드는 시점에 효과가 활성인지 다시 본다.
  */
 export function emitEntryView(
   liveWorld: SessionLiveWorld,
@@ -53,5 +59,5 @@ export function emitEntryView(
     reason: 'entry',
     items: toInventoryItemViews(placed.inventory),
   })
-  emit(characterStatsEvent(placed.character))
+  emit(characterStatsEvent(placed.character, liveWorld.now()))
 }

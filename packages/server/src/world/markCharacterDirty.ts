@@ -35,6 +35,8 @@ import type { Character } from 'shared'
  *    `{ ...value }` 새 참조로 복사한다(`buffs` 선례 — 원소가 number라 1단 spread로 충분하다).
  *    `null`(꺼짐, D3)은 rest spread가 그대로 싣는다. boolean `dmInvisible`·`chaos`는 원시값이라 rest
  *    spread로 충분해 별도 복사가 없다.
+ *  - 잠력격발 객체 필드 `upDmg`(`{until, readyAt}`): 값이 객체일 때만 `{ ...value }` 새 참조로 복사한다
+ *    (원소가 number·null이라 1단 spread로 충분하다). `null`은 rest spread가 그대로 싣는다.
  *  - `deletedAt`(Date)은 **참조를 그대로 둔다** — soft-delete 시각이라 라이브 경로가 in-place로
  *    변이하지 않고(삭제 시 새 Date를 대입한다) 매 flush마다 Date를 재생성할 이유가 없다.
  *
@@ -79,6 +81,8 @@ import type { Character } from 'shared'
  * 않는다), 엔트리 값이 `undefined`인 키도 스냅샷에 만들지 않는다. 성격 플래그 `hidden`·`wimpy`·`family`도
  * 같다 — 원본에 키가 없으면 스냅샷에도 키가 없고, `null`이면 `null`을, 객체면 새 참조를 싣는다. 끄기 값
  * `null`/`false`를 지우지 않고 싣는 것은 `$set`만 쓰는 flush가 꺼짐을 저장하는 유일한 경로이기 때문이다(D3).
+ * 잠력격발 `upDmg`도 같다 — 키 부재는 키 없음, `null`은 `null`, 객체는 새 참조이고, 끄기 값 `until: null`이
+ * 담긴 객체도 그대로 실어야 flush가 정리 상태를 저장한다.
  */
 
 /** characters 컬렉션 이름 — 라이브 markDirty 호출처가 공유하는 단일 리터럴. */
@@ -174,6 +178,8 @@ function snapshotCharacter(character: Character): CharacterSnapshot {
   if (character.hidden != null) snapshot.hidden = { ...character.hidden }
   if (character.wimpy != null) snapshot.wimpy = { ...character.wimpy }
   if (character.family != null) snapshot.family = { ...character.family }
+  // 잠력격발 — undefined는 키를 만들지 않고 null은 rest spread가 이미 실었다.
+  if (character.upDmg != null) snapshot.upDmg = { ...character.upDmg }
   return snapshot
 }
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, expectTypeOf, vi } from 'vitest'
-import type { ServerEvent } from 'shared'
+import { resolveHpMax, type ServerEvent } from 'shared'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
@@ -17,11 +17,15 @@ function makePlaced(currentRoom: number): LiveCharacter {
   }
 }
 
+/** 진입 시점 틱(`SessionLiveWorld.now`) — `character:stats` 유효 최대치 판정 기준. */
+const NOW = 5000
+
 function makeLiveWorld(summary: ReturnType<SessionLiveWorld['roomSummary']>): SessionLiveWorld {
   return {
     hydrate: vi.fn(),
     place: vi.fn((l: LiveCharacter) => l),
     roomSummary: vi.fn(() => summary),
+    now: vi.fn(() => NOW),
   }
 }
 
@@ -51,7 +55,7 @@ describe('emitEntryView', () => {
         reason: 'entry',
         items: [{ id: 'obj-1', name: '단검', equipped: false, slot: null }],
       },
-      characterStatsEvent(placed.character),
+      characterStatsEvent(placed.character, NOW),
     ])
   })
 
@@ -61,6 +65,21 @@ describe('emitEntryView', () => {
     emitEntryView(makeLiveWorld(undefined), makePlaced(404), (e) => void events.push(e))
 
     expect(events.map((e) => e.type)).toEqual(['inventory:snapshot', 'character:stats'])
+  })
+
+  it('character:stats는 liveWorld.now() 1회 시점으로 활성 잠력격발 유효 최대치(+100)를 싣는다', () => {
+    const liveWorld = makeLiveWorld(undefined)
+    const placed: LiveCharacter = {
+      character: makeCharacter({ _id: 'char-1', upDmg: { until: NOW, readyAt: NOW + 1080 } }),
+      inventory: [],
+    }
+    const events: ServerEvent[] = []
+
+    emitEntryView(liveWorld, placed, (e) => void events.push(e))
+
+    expect(liveWorld.now).toHaveBeenCalledTimes(1)
+    expect(events.at(-1)).toEqual(characterStatsEvent(placed.character, NOW))
+    expect(events.at(-1)).toMatchObject({ hpMax: resolveHpMax(placed.character) + 100 })
   })
 })
 

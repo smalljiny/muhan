@@ -31,14 +31,12 @@ const UNTIL = NOW + 100
 const STATUS_BITS = [16, 41, 42, 43, 44]
 /** resist 변환 소유 비트 — PRFIRE(30)·PRMAGI(32)·PRCOLD(36)·PSSHLD(38). */
 const RESIST_BITS = [30, 32, 36, 38]
-/** buff 변환 소유 비트 — PBLESS(0)·PINVIS(2)·PPROTE(8)·PLIGHT(17)·PDMAGI(20)·PDINVI(21)·PLEVIT(25)·PFLYSP(31)·PKNOWA(33)·PBRWAT(37). */
-const BUFF_BITS = [0, 2, 8, 17, 20, 21, 25, 31, 33, 37]
+/** buff 변환 소유 비트 — PBLESS(0)·PINVIS(2)·PPROTE(8)·PLIGHT(17)·PDMAGI(20)·PDINVI(21)·PLEVIT(25)·PFLYSP(31)·PKNOWA(33)·PBRWAT(37)·PUPDMG(59). */
+const BUFF_BITS = [0, 2, 8, 17, 20, 21, 25, 31, 33, 37, 59]
 /** personality 변환 소유 비트 — PHIDDN(1)·PDMINV(10)·PWIMPY(14)·PCHAOS(28)·PFAMIL(55). */
 const PERSONALITY_BITS = [1, 10, 14, 28, 55]
 /** 비-타이머 성격 비트(은신 PHIDDN 제외) — PDMINV(10)·PWIMPY(14)·PCHAOS(28)·PFAMIL(55). */
 const UNTIMED_PERSONALITY_BITS = [10, 14, 28, 55]
-/** 미소유 — PUPDMG(59), #249. */
-const UNOWNED_BITS = [PUPDMG]
 
 /** resist 4주문(리터럴 열거 — RESIST_SPELLS 파생 금지). */
 const RESIST_SPELL_NOS = [SPELL_NO.SRFIRE, SPELL_NO.SRMAGI, SPELL_NO.SRCOLD, SPELL_NO.SSSHLD]
@@ -104,6 +102,16 @@ function withBuffs(base: Character, spellNos: readonly number[]): Character {
   return spellNos.reduce((c, spellNo) => grantBuff(c, spellNo, UNTIL), base)
 }
 
+/** 잠력격발(upDmg)을 UNTIL까지 활성화한 Character — buff 변환의 PUPDMG(59) 입력(#249). */
+function withUpDmg(base: Character): Character {
+  return { ...base, upDmg: { until: UNTIL, readyAt: UNTIL + 1000 } }
+}
+
+/** buff 변환 입력 전부 — 타이머 10주문 + 잠력격발. */
+function withAllBuffInputs(base: Character): Character {
+  return withUpDmg(withBuffs(base, BUFF_SPELL_NOS))
+}
+
 /** 성격 플래그 5종을 전부 켠 Character(은신은 UNTIL까지 활성). */
 function withAllPersonality(base: Character): Character {
   return {
@@ -119,7 +127,7 @@ function withAllPersonality(base: Character): Character {
 /** 네 출처를 전부 활성화한 Character — 활성화 집합의 단일 출처(케이스별 재조립 금지). */
 function makeAllActive(): Character {
   return withAllPersonality(
-    withBuffs(withAllStatus(makeCharacter()), [...RESIST_SPELL_NOS, ...BUFF_SPELL_NOS]),
+    withUpDmg(withBuffs(withAllStatus(makeCharacter()), [...RESIST_SPELL_NOS, ...BUFF_SPELL_NOS])),
   )
 }
 
@@ -160,7 +168,7 @@ describe('composeCharacterFlags — 비트 소유권 파티션', () => {
   })
 
   it('buff 단독 활성: 세팅 비트가 buff 소유 비트와 정확히 일치(PFEARS 43·PSILNC 44 미포함)', () => {
-    const hex = composeCharacterFlags(withBuffs(makeCharacter(), BUFF_SPELL_NOS), NOW)
+    const hex = composeCharacterFlags(withAllBuffInputs(makeCharacter()), NOW)
     expect(setBits(hex)).toEqual(BUFF_BITS)
   })
 
@@ -209,9 +217,11 @@ describe('composeCharacterFlags — 비트 소유권 파티션', () => {
    * 카탈로그 전 주문의 버프 + 상태이상 5종을 동시에 켜 미열거 주문 등재까지 사정권에 넣는다.
    */
   it('카탈로그 전 주문 활성 시에도 세 변환의 생산 비트는 쌍마다 서로소다', () => {
-    const saturated = withBuffs(
-      withAllStatus(makeCharacter()),
-      SPELL_CATALOG.map((entry) => entry.spellNo),
+    const saturated = withUpDmg(
+      withBuffs(
+        withAllStatus(makeCharacter()),
+        SPELL_CATALOG.map((entry) => entry.spellNo),
+      ),
     )
     const status = new Set(setBits(projectStatusFlags(saturated, NOW)))
     const resist = new Set(setBits(projectResistFlags(saturated, NOW)))
@@ -233,14 +243,17 @@ describe('composeCharacterFlags — 비트 소유권 파티션', () => {
   })
 })
 
-// 단독 활성 4케이스는 위 파티션 describe가 이미 *정확일치*로 단언하므로 미소유 비트 미세팅을
-// 뜻한다. 여기서는 최대 활성(네 출처 동시) 한 케이스만 명시적으로 고정한다.
-describe('composeCharacterFlags — 미소유 비트는 어떤 입력에서도 미세팅', () => {
-  it('전체 활성: PUPDMG(59)만 미세팅(#249)', () => {
+// PUPDMG(59)의 생산자는 projectBuffFlags(upDmg 입력) 단독이다(#249). 전체 활성에서 비트가 서고,
+// upDmg만 빼면 내려감을 고정해 생산 경로가 upDmg 하나임을 명시한다.
+describe('composeCharacterFlags — PUPDMG(59)는 upDmg에서만 파생', () => {
+  it('전체 활성: PUPDMG(59) 포함', () => {
     const hex = composeCharacterFlags(makeAllActive(), NOW)
-    for (const bit of UNOWNED_BITS) {
-      expect(F_ISSET(hex, bit)).toBe(false)
-    }
+    expect(F_ISSET(hex, PUPDMG)).toBe(true)
+  })
+
+  it('upDmg만 뺀 전체 활성: PUPDMG(59) 미세팅', () => {
+    const hex = composeCharacterFlags({ ...makeAllActive(), upDmg: null }, NOW)
+    expect(F_ISSET(hex, PUPDMG)).toBe(false)
   })
 })
 

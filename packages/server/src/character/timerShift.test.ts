@@ -190,6 +190,64 @@ describe('shiftCharacterTimers', () => {
     })
   })
 
+  describe('upDmg', () => {
+    it('{until, readyAt}이면 둘 다 delta만큼 민다', () => {
+      const character = makeCharacter({ upDmg: { until: 1_120, readyAt: 2_200 } })
+
+      const result = shiftCharacterTimers(character, 1_000)
+
+      expect(result.upDmg).toEqual({ until: 2_120, readyAt: 3_200 })
+    })
+
+    it('until이 null(꺼짐)이면 null을 유지하고 readyAt만 민다', () => {
+      const character = makeCharacter({ upDmg: { until: null, readyAt: 2_200 } })
+
+      const result = shiftCharacterTimers(character, 1_000)
+
+      expect(result.upDmg).toEqual({ until: null, readyAt: 3_200 })
+    })
+
+    it('null이면 null을 유지한다', () => {
+      const character = makeCharacter({ upDmg: null })
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect(result.upDmg).toBeNull()
+    })
+
+    it('키가 없으면 결과에도 키를 만들지 않는다', () => {
+      const character = makeCharacter()
+      expect('upDmg' in character).toBe(false)
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect('upDmg' in result).toBe(false)
+    })
+
+    it('입력을 바꾸지 않고 새 참조를 돌려준다', () => {
+      const character = makeCharacter({ upDmg: { until: 1_120, readyAt: 2_200 } })
+      const before = structuredClone(character)
+
+      const result = shiftCharacterTimers(character, 1_000)
+
+      expect(character).toEqual(before)
+      expect(result.upDmg).not.toBe(character.upDmg)
+    })
+
+    it('센티널을 넘는 결과를 INDEFINITE_UNTIL - 1로 자른다(스키마 z.int() 보존)', () => {
+      const nearMax = INDEFINITE_UNTIL - 10
+      const character = makeCharacter({ upDmg: { until: nearMax, readyAt: nearMax } })
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect(result.upDmg).toEqual({
+        until: INDEFINITE_UNTIL - 1,
+        readyAt: INDEFINITE_UNTIL - 1,
+      })
+      expect(() => characterSchema.parse(result)).not.toThrow()
+    })
+  })
+
   it('이미 만료된 엔트리(until < lastSeenTick)도 똑같이 민다(D7)', () => {
     const character = makeCharacter({
       lastSeenTick: LAST_SEEN,

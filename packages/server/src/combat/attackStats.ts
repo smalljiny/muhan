@@ -1,7 +1,7 @@
-import { bonusOf, class_stats } from 'shared'
+import { bonusOf, class_stats, UP_DMG_DICE_BONUS } from 'shared'
 import type { CombatRng, DiceSpec } from './dice.js'
 import { mdice } from './dice.js'
-import { F_ISSET, PFEARS, PBLIND, MBEFUD } from '../world/hexFlags.js'
+import { F_ISSET, PFEARS, PBLIND, MBEFUD, PUPDMG } from '../world/hexFlags.js'
 import { BARBARIAN, CLERIC, MAGE, INVINCIBLE } from './constants.js'
 import type { Combatant, PlayerCombatant, CreatureCombatant } from './combatant.js'
 
@@ -36,11 +36,17 @@ export function hitThreshold(attacker: Combatant, defender: Combatant): number {
  * 플레이어 base 피해 — command5.c:237-262. base 분기 → MAGE/CLERIC override 2단계(평탄화 금지).
  * MAX(1,·)·PALADIN·크리티컬은 여기서 제외(Story 8 시퀀싱). 오라클의 self 주사위는 클래스 성장
  * 주사위(class_stats[class])다(플레이어도 creature 구조체 — mdice(ply_ptr)가 자기 ndice/sdice/pdice를 읽음).
+ * PUPDMG(잠력격발 활성)면 그 self 주사위의 pdice에 UP_DMG_DICE_BONUS(5)를 더한다 — 오라클은 시전 때
+ * `ply_ptr->pdice += 5`로 self 주사위를 직접 바꾸므로(command9.c:236) 맨손 분기에만 반영되고 무기 분기는
+ * 변하지 않는다. 이 포트는 pdice를 영속 필드로 두지 않고 PUPDMG에서 투영한다(#249).
  */
 export function playerBaseDamage(attacker: PlayerCombatant, rng: CombatRng): number {
   const { state } = attacker
   const strBonus = bonusOf(state.effectiveStrength)
-  const selfDice: DiceSpec = class_stats[state.class] ?? class_stats[0]!
+  const classDice: DiceSpec = class_stats[state.class] ?? class_stats[0]!
+  const selfDice: DiceSpec = F_ISSET(state.flags, PUPDMG)
+    ? { ...classDice, pdice: classDice.pdice + UP_DMG_DICE_BONUS }
+    : classDice
 
   // 1단계 — base 분기(무기 착용 / 바바리안·초인 초과 / 그 외).
   let n: number

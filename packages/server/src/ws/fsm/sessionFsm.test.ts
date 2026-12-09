@@ -1366,6 +1366,9 @@ describe('delete 와이어 계약 보존 (T8.5 — 신규 메시지 타입 없�
 
 // ── Story 4: 월드 진입 seam(liveWorld) — hydrate→enterWorld→place→world:room ──────
 
+/** 진입 뷰 시계(`SessionLiveWorld.now`) — `character:stats` 유효 최대치 판정 시점. */
+const ENTRY_NOW = 5000
+
 /** liveWorld 테스트용 Character 문서(currentRoom 지정). liveCharacterEntry.test.ts 픽스처 미러. */
 function makeLiveCharacter(id: string, currentRoom: number): Character {
   return {
@@ -1468,7 +1471,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       clearDeadline: vi.fn(),
       enterWorld,
       isClosed: () => false,
-      liveWorld: { hydrate, place, roomSummary },
+      liveWorld: { hydrate, place, roomSummary, now: () => ENTRY_NOW },
     }
 
     const next = await stateHandlers[ConnectionState.characterSelect].handleInput(makeCtx(), session, {
@@ -1555,6 +1558,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       enterWorld,
       isClosed: () => false,
       liveWorld: {
+        now: () => ENTRY_NOW,
         hydrate: (id) => entry.hydrate(id),
         place: (l) => entry.place(l),
         roomSummary: (roomId) => {
@@ -1622,6 +1626,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       enterWorld,
       isClosed: () => false,
       liveWorld: {
+        now: () => ENTRY_NOW,
         hydrate: (id) => entry.hydrate(id),
         place: (l) => entry.place(l),
         roomSummary: (roomId) => {
@@ -1655,7 +1660,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
         reason: 'entry',
         items: [{ id: 'obj-r', name: '방패', equipped: true, slot: 5 }],
       },
-      characterStatsEvent(resumedEntry.character),
+      characterStatsEvent(resumedEntry.character, ENTRY_NOW),
     ])
   })
 
@@ -1701,6 +1706,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       enterWorld: vi.fn((): 'entered' | 'resumed' => 'entered'),
       isClosed: () => false,
       liveWorld: {
+        now: () => ENTRY_NOW,
         hydrate: vi.fn(() => Promise.resolve(staleCopy)),
         place: (l) => entry.place(l),
         roomSummary: (roomId) => makeRoomView(roomId, ['남']),
@@ -1740,6 +1746,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       enterWorld: vi.fn((): 'entered' | 'resumed' => 'entered'),
       isClosed: () => false,
       liveWorld: {
+        now: () => ENTRY_NOW,
         hydrate: vi.fn(() => Promise.resolve(live)),
         place: vi.fn((l: LiveCharacter) => l),
         roomSummary: (roomId) => makeRoomView(roomId, []),
@@ -1759,7 +1766,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       },
     ])
     // 스탯 스냅샷도 실명과 무관하게 진입 뷰의 마지막 프레임으로 나간다.
-    expect(events.at(-1)).toEqual(characterStatsEvent(live.character))
+    expect(events.at(-1)).toEqual(characterStatsEvent(live.character, ENTRY_NOW))
   })
 
   it('close-race: hydrate await 뒤 isClosed면 enterWorld·place 없이 bail한다(hydrate는 부수효과 없음)', async () => {
@@ -1780,7 +1787,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       clearDeadline: vi.fn(),
       enterWorld,
       isClosed: () => true, // hydrate await 도중 소켓이 닫혔다.
-      liveWorld: { hydrate, place, roomSummary: vi.fn() },
+      liveWorld: { hydrate, place, roomSummary: vi.fn(), now: () => ENTRY_NOW },
     }
 
     const next = await stateHandlers[ConnectionState.characterSelect].handleInput(makeCtx(), session, {
@@ -1811,7 +1818,12 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       clearDeadline: vi.fn(),
       enterWorld: vi.fn((): 'entered' | 'resumed' => 'entered'),
       isClosed: () => false,
-      liveWorld: { hydrate, place, roomSummary: (roomId) => makeRoomView(roomId, ['북']) },
+      liveWorld: {
+        hydrate,
+        place,
+        roomSummary: (roomId) => makeRoomView(roomId, ['북']),
+        now: () => ENTRY_NOW,
+      },
     }
     const ctx: FsmContext = {
       state: ConnectionState.create,
@@ -1833,7 +1845,7 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       { type: 'session:entered', characterId: 'char-1' },
       { type: 'world:room', ...makeRoomView(R, ['북']) },
       { type: 'inventory:snapshot', reason: 'entry', items: [] },
-      characterStatsEvent(created.character),
+      characterStatsEvent(created.character, ENTRY_NOW),
     ])
   })
 

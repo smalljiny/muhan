@@ -1,0 +1,407 @@
+{
+  "fn": "up_dmg_chance",
+  "oracle": {
+    "method": "manual",
+    "source": "command9.c:196-254",
+    "generatedAt": "2026-12-09T00:00:00.000Z",
+    "seed": null
+  },
+  "cases": [
+    {
+      "input": {
+        "level": 1,
+        "dexBonus": 0,
+        "n": 20
+      },
+      "expected": true,
+      "note": "L1 B0 L4 경계: n==chance(20) → 성공(경계)"
+    },
+    {
+      "input": {
+        "level": 1,
+        "dexBonus": 0,
+        "n": 21
+      },
+      "expected": false,
+      "note": "L1 B0 L4 경계: n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "level": 1,
+        "dexBonus": 0,
+        "n": 1
+      },
+      "expected": true,
+      "note": "L1 B0 L4 경계: n=1 → 성공"
+    },
+    {
+      "input": {
+        "level": 1,
+        "dexBonus": 0,
+        "n": 100
+      },
+      "expected": false,
+      "note": "L1 B0 L4 경계: n=100 → 실패"
+    },
+    {
+      "input": {
+        "level": 4,
+        "dexBonus": 0,
+        "n": 20
+      },
+      "expected": true,
+      "note": "L4 B0 L4 경계: n==chance(20) → 성공(경계)"
+    },
+    {
+      "input": {
+        "level": 4,
+        "dexBonus": 0,
+        "n": 21
+      },
+      "expected": false,
+      "note": "L4 B0 L4 경계: n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "level": 4,
+        "dexBonus": 0,
+        "n": 1
+      },
+      "expected": true,
+      "note": "L4 B0 L4 경계: n=1 → 성공"
+    },
+    {
+      "input": {
+        "level": 4,
+        "dexBonus": 0,
+        "n": 100
+      },
+      "expected": false,
+      "note": "L4 B0 L4 경계: n=100 → 실패"
+    },
+    {
+      "input": {
+        "level": 5,
+        "dexBonus": 0,
+        "n": 40
+      },
+      "expected": true,
+      "note": "L5 B0 L4 경계: n==chance(40) → 성공(경계)"
+    },
+    {
+      "input": {
+        "level": 5,
+        "dexBonus": 0,
+        "n": 41
+      },
+      "expected": false,
+      "note": "L5 B0 L4 경계: n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "level": 5,
+        "dexBonus": 0,
+        "n": 1
+      },
+      "expected": true,
+      "note": "L5 B0 L4 경계: n=1 → 성공"
+    },
+    {
+      "input": {
+        "level": 5,
+        "dexBonus": 0,
+        "n": 100
+      },
+      "expected": false,
+      "note": "L5 B0 L4 경계: n=100 → 실패"
+    },
+    {
+      "input": {
+        "level": 8,
+        "dexBonus": 0,
+        "n": 40
+      },
+      "expected": true,
+      "note": "L8 B0 L4 경계: n==chance(40) → 성공(경계)"
+    },
+    {
+      "input": {
+        "level": 8,
+        "dexBonus": 0,
+        "n": 41
+      },
+      "expected": false,
+      "note": "L8 B0 L4 경계: n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "level": 8,
+        "dexBonus": 0,
+        "n": 1
+      },
+      "expected": true,
+      "note": "L8 B0 L4 경계: n=1 → 성공"
+    },
+    {
+      "input": {
+        "level": 8,
+        "dexBonus": 0,
+        "n": 100
+      },
+      "expected": false,
+      "note": "L8 B0 L4 경계: n=100 → 실패"
+    },
+    {
+      "input": {
+        "level": 9,
+        "dexBonus": 0,
+        "n": 60
+      },
+      "expected": true,
+      "note": "L9 B0 L4 경계: n==chance(60) → 성공(경계)"
+    },
+    {
+      "input": {
+        "level": 9,
+        "dexBonus": 0,
+        "n": 61
+      },
+      "expected": false,
+      "note": "L9 B0 L4 경계: n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "level": 9,
+        "dexBonus": 0,
+        "n": 1
+      },
+      "expected": true,
+      "note": "L9 B0 L4 경계: n=1 → 성공"
+    },
+    {
+      "input": {
+        "level": 9,
+        "dexBonus": 0,
+        "n": 100
+      },
+      "expected": false,
+      "note": "L9 B0 L4 경계: n=100 → 실패"
+    },
+    {
+      "input": {
+        "level": 12,
+        "dexBonus": 0,
+        "n": 60
+      },
+      "expected": true,
+      "note": "L12 B0 L4 경계: n==chance(60) → 성공(경계)"
+    },
+    {
+      "input": {
+        "level": 12,
+        "dexBonus": 0,
+        "n": 61
+      },
+      "expected": false,
+      "note": "L12 B0 L4 경계: n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "level": 12,
+        "dexBonus": 0,
+        "n": 1
+      },
+      "expected": true,
+      "note": "L12 B0 L4 경계: n=1 → 성공"
+    },
+    {
+      "input": {
+        "level": 12,
+        "dexBonus": 0,
+        "n": 100
+      },
+      "expected": false,
+      "note": "L12 B0 L4 경계: n=100 → 실패"
+    },
+    {
+      "input": {
+        "level": 13,
+        "dexBonus": 0,
+        "n": 80
+      },
+      "expected": true,
+      "note": "L13 B0 L4 경계: n==chance(80) → 성공(경계)"
+    },
+    {
+      "input": {
+        "level": 13,
+        "dexBonus": 0,
+        "n": 81
+      },
+      "expected": false,
+      "note": "L13 B0 L4 경계: n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "level": 13,
+        "dexBonus": 0,
+        "n": 1
+      },
+      "expected": true,
+      "note": "L13 B0 L4 경계: n=1 → 성공"
+    },
+    {
+      "input": {
+        "level": 13,
+        "dexBonus": 0,
+        "n": 100
+      },
+      "expected": false,
+      "note": "L13 B0 L4 경계: n=100 → 실패"
+    },
+    {
+      "input": {
+        "level": 13,
+        "dexBonus": 4,
+        "n": 84
+      },
+      "expected": true,
+      "note": "L13 B4 상한 미달(84): n==chance(84) → 성공(경계)"
+    },
+    {
+      "input": {
+        "level": 13,
+        "dexBonus": 4,
+        "n": 85
+      },
+      "expected": false,
+      "note": "L13 B4 상한 미달(84): n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "level": 13,
+        "dexBonus": 4,
+        "n": 1
+      },
+      "expected": true,
+      "note": "L13 B4 상한 미달(84): n=1 → 성공"
+    },
+    {
+      "input": {
+        "level": 13,
+        "dexBonus": 4,
+        "n": 100
+      },
+      "expected": false,
+      "note": "L13 B4 상한 미달(84): n=100 → 실패"
+    },
+    {
+      "input": {
+        "level": 13,
+        "dexBonus": 5,
+        "n": 85
+      },
+      "expected": true,
+      "note": "L13 B5 정확히 상한(85): n==chance(85) → 성공(경계)"
+    },
+    {
+      "input": {
+        "level": 13,
+        "dexBonus": 5,
+        "n": 86
+      },
+      "expected": false,
+      "note": "L13 B5 정확히 상한(85): n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "level": 13,
+        "dexBonus": 5,
+        "n": 1
+      },
+      "expected": true,
+      "note": "L13 B5 정확히 상한(85): n=1 → 성공"
+    },
+    {
+      "input": {
+        "level": 13,
+        "dexBonus": 5,
+        "n": 100
+      },
+      "expected": false,
+      "note": "L13 B5 정확히 상한(85): n=100 → 실패"
+    },
+    {
+      "input": {
+        "level": 13,
+        "dexBonus": 7,
+        "n": 85
+      },
+      "expected": true,
+      "note": "L13 B7 상한 초과 87 → 85: n==chance(85) → 성공(경계)"
+    },
+    {
+      "input": {
+        "level": 13,
+        "dexBonus": 7,
+        "n": 86
+      },
+      "expected": false,
+      "note": "L13 B7 상한 초과 87 → 85: n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "level": 13,
+        "dexBonus": 7,
+        "n": 1
+      },
+      "expected": true,
+      "note": "L13 B7 상한 초과 87 → 85: n=1 → 성공"
+    },
+    {
+      "input": {
+        "level": 13,
+        "dexBonus": 7,
+        "n": 100
+      },
+      "expected": false,
+      "note": "L13 B7 상한 초과 87 → 85: n=100 → 실패"
+    },
+    {
+      "input": {
+        "level": 1,
+        "dexBonus": -4,
+        "n": 16
+      },
+      "expected": true,
+      "note": "L1 B-4 하한 쪽(16): n==chance(16) → 성공(경계)"
+    },
+    {
+      "input": {
+        "level": 1,
+        "dexBonus": -4,
+        "n": 17
+      },
+      "expected": false,
+      "note": "L1 B-4 하한 쪽(16): n==chance+1 → 실패"
+    },
+    {
+      "input": {
+        "level": 1,
+        "dexBonus": -4,
+        "n": 1
+      },
+      "expected": true,
+      "note": "L1 B-4 하한 쪽(16): n=1 → 성공"
+    },
+    {
+      "input": {
+        "level": 1,
+        "dexBonus": -4,
+        "n": 100
+      },
+      "expected": false,
+      "note": "L1 B-4 하한 쪽(16): n=100 → 실패"
+    }
+  ]
+}

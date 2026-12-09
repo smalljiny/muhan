@@ -151,6 +151,7 @@ function pickUpMoney(
   room: RoomNode,
   index: number,
   item: ItemInstance,
+  now: number,
 ): HandlerResult {
   const { goldAfter } = pickupMoney(live.character.gold, {
     objnum: 0,
@@ -159,7 +160,7 @@ function pickUpMoney(
   })
   const character: Character = { ...live.character, gold: goldAfter }
   // 상태를 바꾸기 전에 응답 스탯을 만든다 — 파생(resolveHpMax 등)이 던져도 방·레지스트리가 바뀌지 않게 한다.
-  const statsEvent = characterStatsEvent(character)
+  const statsEvent = characterStatsEvent(character, now)
   room.items.splice(index, 1)
   deps.liveRegistry.register({ ...live, character })
   deps.markCharacterDirty(character._id, character)
@@ -304,8 +305,10 @@ export function createGetHandler(deps: GetHandlerDeps): CommandHandler {
     //     undefined(미연결 등)면 명령을 끊지 않고 조회한 엔트리로 폴백한다.
     const current = deps.releaseStealth(actor.characterId) ?? live
 
-    // (6) 판정 일체를 순수 게이트에 위임한다. 관찰자 flags는 여기서 1회만 합성한다.
-    const flags = composeCharacterFlags(current.character, deps.now())
+    // (6) 판정 일체를 순수 게이트에 위임한다. 관찰자 flags는 여기서 1회만 합성한다. `now`도 1회만 읽어
+    //     금화 성공 응답의 `character:stats`(유효 최대치)에 같은 시점을 쓴다.
+    const now = deps.now()
+    const flags = composeCharacterFlags(current.character, now)
     const outcome = resolveGet({
       room,
       selector,
@@ -326,7 +329,7 @@ export function createGetHandler(deps: GetHandlerDeps): CommandHandler {
     }
 
     // (8) 성공 분기 — 상태 변경·마킹·관찰자 전송·본인 반환.
-    if (outcome.kind === 'money') return pickUpMoney(deps, current, room, index, outcome.item)
+    if (outcome.kind === 'money') return pickUpMoney(deps, current, room, index, outcome.item, now)
     return pickUpObject(deps, current, room, index, outcome.item, command.id)
   }
 }

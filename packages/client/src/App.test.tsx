@@ -540,6 +540,23 @@ describe('App', () => {
       expect(screen.getByRole('button', { name: '숨어' })).toBeDisabled()
     })
 
+    it('sends combat:upDmg when 잠력격발 is clicked', async () => {
+      const { user, send } = renderInRoom()
+
+      await user.click(screen.getByRole('button', { name: '잠력격발' }))
+
+      expect(parsedFrame(send, 'combat:upDmg')).toEqual({ type: 'combat:upDmg' })
+    })
+
+    it('disables 잠력격발 when the status is not ready', () => {
+      const { socket } = renderInRoom()
+      expect(screen.getByRole('button', { name: '잠력격발' })).toBeEnabled()
+
+      act(() => socket.onclose?.(new CloseEvent('close')))
+
+      expect(screen.getByRole('button', { name: '잠력격발' })).toBeDisabled()
+    })
+
     it('disables 수련 and 소지품 when the status is not ready', () => {
       const { socket } = renderInRoom()
       const buttons = () => [

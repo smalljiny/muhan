@@ -15,8 +15,9 @@ import { safeLogError } from './isolate.js'
 import type { LiveWorldWiringBundle } from './liveWorldWiring.js'
 
 /**
- * 틱 처리기 조립 — `createLiveWorldWiring`이 1회씩 만든 인스턴스로 몬스터 전투 tick과 플레이어 health-pulse
+ * 틱 처리기 조립 — `createLiveWorldWiring`이 1회씩 만든 인스턴스로 몬스터 전투 tick·플레이어 health-pulse
  * 처리기를 조립해 묶음의 지연 바인딩 슬롯에 꽂는다. liveWorldWiring.ts 파일 크기 관리를 위해 분리했다(동작 동일).
+ * 잠력격발 만료 처리기 조립·바인딩은 `upDmgWiring.ts`의 `assembleUpDmg`가 맡는다.
  */
 
 /** 전투 tick 조립 재료 — `createLiveWorldWiring`이 공격 핸들러용으로 1회씩 만든 인스턴스들이다(#3). */

@@ -47,6 +47,7 @@ function makeBundle(): LiveWorldWiringBundle {
     onRoomLeft: vi.fn(),
     bindCombatTick: vi.fn(),
     bindHealthPulse: vi.fn(),
+    bindUpDmgExpiry: vi.fn(),
     bindRoomChanged: vi.fn(),
     logger: { warn: vi.fn(), error: vi.fn() },
   }

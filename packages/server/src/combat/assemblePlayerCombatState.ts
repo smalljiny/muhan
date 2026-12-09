@@ -31,14 +31,6 @@ import { toPlayerCombatState, type PlayerCombatState, type WeaponDamage } from '
  * 영속 필드가 아직 `Character` 스키마에 없어 여기서는 `proficiency: 0`을 싣고, 같은 이유로
  * `projectEquipStats(..., 0)`으로 `weaponProficiency`도 0을 넘긴다. 결과적으로 모든 플레이어가
  * 숙련 보너스 0인 상태로 계산된다 — 숙련도 영속화가 붙는 시점에 두 자리를 함께 교체한다.
- *
- * ## 알려진 divergence D11 — `PUPDMG` 미영속 → 초인 다중공격이 항상 1타
- *
- * `resolveAttack`은 `state.flags`의 `PUPDMG`를 읽어 `multiAttackCount`를 정한다. 그런데 이 모듈이
- * 싣는 `flags`의 유일한 생산자인 `composeCharacterFlags`에서 `PUPDMG`는 파티션 표의 미소유 비트다
- * (`character/flags.ts` 헤더, #249). 영속 경로가 없어 이 비트(PUPDMG)는 항상 0이므로 초인 다중공격은
- * 구조적으로 동작하지 않는다 — 값이 틀린 것이 아니라 입력이 없다. `PUPDMG` 영속화(#249)가 붙기 전에는 이 모듈
- * 출력으로 다중공격을 기대하면 안 된다(#121 스펙 D11).
  */
 
 /**

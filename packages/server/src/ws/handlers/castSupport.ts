@@ -181,7 +181,7 @@ export function createCastSupport(
     if (finalLive === undefined) return makeErrorEvent('internal', LIVE_MISSING, command.id)
     return [
       buildSupportCastEvent(spellName, result, target),
-      characterStatsEvent(finalLive.character),
+      characterStatsEvent(finalLive.character, now),
     ]
   }
 }

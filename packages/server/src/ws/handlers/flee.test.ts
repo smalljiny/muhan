@@ -317,7 +317,7 @@ describe('createFleeHandler — bounced', () => {
     expect(relive?.character.experience).toBe(940)
     expect(events).toEqual([
       bounced('어떤 힘에 의해 다시 되돌아 왔습니다.', 60),
-      characterStatsEvent(relive!.character),
+      characterStatsEvent(relive!.character, NOW),
     ])
     expect(events.map((e) => e.type)).toEqual(['combat:flee', 'character:stats'])
     expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)
@@ -384,7 +384,7 @@ describe('createFleeHandler — fled', () => {
     const relive = h.registry.get(ME)!
     expect(events).toEqual([
       { type: 'combat:flee', outcome: { kind: 'fled', direction: '북' }, expLost: 60 },
-      characterStatsEvent(relive.character),
+      characterStatsEvent(relive.character, NOW),
       {
         type: 'world:room',
         ...projectRoomView(h.graph.get(TARGET)!, () => undefined, NO_HIDDEN_FOR_ME),

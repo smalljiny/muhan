@@ -140,7 +140,9 @@ export function createStudyHandler(deps: StudyHandlerDeps): CommandHandler {
     }
 
     // (3) 관찰자 P-flag를 1회 합성해 리졸버와 study() 양쪽에 같은 스냅샷을 넘긴다(위 헤더 참조).
-    const observerFlags = composeCharacterFlags(live.character, deps.now())
+    //     `now`도 1회만 읽어 응답 `character:stats`(유효 최대치)에 같은 시점을 쓴다.
+    const now = deps.now()
+    const observerFlags = composeCharacterFlags(live.character, now)
 
     // (4) 대상 지목 — 오라클 2단 탐색(인벤 find_obj → ready 착용 슬롯). `ordinal` 미지정은 리졸버
     //     기본값 1로 떨어진다(와이어 스키마가 하한 1을 강제하므로 0은 도달 불가).
@@ -211,7 +213,7 @@ export function createStudyHandler(deps: StudyHandlerDeps): CommandHandler {
         consumedObjectId: found.instance._id,
       },
       // 이 명령이 확정한 문서에서 변환한다(위 헤더 참조) — 라이브 엔트리에 실은 것과 같은 객체다.
-      characterStatsEvent(character),
+      characterStatsEvent(character, now),
     ]
   }
 }

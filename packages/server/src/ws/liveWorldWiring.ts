@@ -15,6 +15,7 @@ import { createCreatureLedgers } from '../combat/creatureLedgers.js'
 import { defaultCombatRng } from '../combat/dice.js'
 import type { OnCombatTick, OnCreatureRemoved } from '../world/creatureTick.js'
 import type { HealthPulseHandler } from '../world/healthPulseBinding.js'
+import type { UpDmgExpiryHandler } from '../world/upDmgExpiryBinding.js'
 import type { OnRoomChanged } from '../world/roomChangedBinding.js'
 import { F_ISSET, PHIDDN } from '../world/hexFlags.js'
 import type { IsOccupantHidden } from '../world/roomView.js'
@@ -53,10 +54,13 @@ import { assembleDeathSeams } from './assembleDeathSeams.js'
 import { createTickAwardCollector } from './tickAwardCollector.js'
 import { createStatusGrant } from './statusGrant.js'
 import { assembleAndBindCombatTick, assembleAndBindHealthPulse } from './tickHandlerWiring.js'
+import type { UpDmgExpire } from './upDmgExpiry.js'
+import { assembleUpDmg } from './upDmgWiring.js'
 import type { AttackHandlerDeps } from './handlers/attack.js'
 import type { CastHandlerDeps } from './handlers/cast.js'
 import type { FleeHandlerDeps } from './handlers/flee.js'
 import type { HideHandlerDeps } from './handlers/hide.js'
+import type { UpDmgHandlerDeps } from './handlers/upDmg.js'
 import { createHideWiring } from './hideWiring.js'
 import { createCastDeps } from './castWiring.js'
 import { createFleeDeps } from './fleeWiring.js'
@@ -214,6 +218,12 @@ export interface LiveWorldWiringBundle {
    */
   readonly bindHealthPulse?: (handler: HealthPulseHandler) => void
   /**
+   * 잠력격발 만료 지연 바인딩 슬롯의 `bind`(선택, #249). 팩토리가 공유 만료 정리 루틴으로 조립한 슬롯 처리기를
+   * 1회 꽂는다 — 슬롯 생성·등록 순서(creatureTick 앞, D19)·2회 바인딩 금지 계약은 `world/upDmgExpiryBinding.ts`
+   * 헤더와 `index.ts`. 없으면 처리기를 꽂지 않는다(만료 정리·통지 없음, 투영은 `now` 기준이라 비활성은 그대로).
+   */
+  readonly bindUpDmgExpiry?: (handler: UpDmgExpiryHandler) => void
+  /**
    * 비사망 소멸 지연 바인딩 슬롯의 `bind`(선택). 팩토리가 공유 원장 라우터로 조립한 원장 폐기 핸들러를 1회
    * 꽂는다 — 슬롯 생성·2회 바인딩 금지 계약은 `world/creatureRemovedBinding.ts` 헤더. 없으면 핸들러를 꽂지
    * 않는다(배회로 사라진 몬스터의 원장이 남는다).
@@ -266,6 +276,12 @@ export interface LiveWorldWiring {
    */
   readonly hideDeps: HideHandlerDeps
   /**
+   * combat:upDmg 연결용 잠력격발 의존(#249). 굴림 seam만 새로 1회 만들고, 만료 정리 루틴은 아래 `upDmgExpiry`와
+   * **같은 참조**(D21), 나머지(레지스트리·마킹·by-character 방 리졸버·이름 리졸버·방 송신기·시계·logger)는 기존
+   * 인스턴스다(#3).
+   */
+  readonly upDmgDeps: UpDmgHandlerDeps
+  /**
    * item:get 연결용 줍기 의존. 신규 원재료 없이 위에서 만든 인스턴스(레지스트리·by-character 방 리졸버·
    * markCharacterDirty·이름 리졸버·방 송신기·시계·logger)를 그대로 재사용해 1회 조립한다(#3).
    */
@@ -311,6 +327,11 @@ export interface LiveWorldWiring {
    * 이름 리졸버를 **재사용해 1회 생성**하고 `attackDeps`(→ `castDeps`)에 같은 참조로 싣는다(#3).
    */
   readonly resolveRoomPlayerById: RoomPlayerByIdResolver
+  /**
+   * 잠력격발 만료 정리 루틴(#249, 단일 인스턴스) — 만료 슬롯 처리기와 잠력격발 명령 핸들러(판정 전 "만료 우선",
+   * D21)가 같은 참조를 쓴다(#3). 라이브·전투 레지스트리·markCharacterDirty·전송 함수는 위 인스턴스를 공유한다.
+   */
+  readonly upDmgExpiry: UpDmgExpire
 }
 
 /**
@@ -514,6 +535,8 @@ export function createLiveWorldWiring(
     resolveRoom: resolveRoomById,
     resolveCharacterName,
     isOccupantHidden,
+    // 진입 뷰 `character:stats` 유효 최대치 판정 시계 — 배치 래퍼·핸들러와 같은 묶음 시계다.
+    now: bundle.now,
   }
 
   // 이동 방송 seam — 진입 코어와 같은 presence 방송기 인스턴스를 넣는다(moved-out·moved-in).
@@ -548,12 +571,16 @@ export function createLiveWorldWiring(
     combatRegistry,
   })
 
-  // 연마 의존 — 신규 원재료 없이 기존 세 seam의 조합이다(레지스트리·by-character 방 리졸버·스냅샷 헬퍼).
+  // 연마 의존 — 신규 원재료 없이 기존 seam의 조합이다(레지스트리·by-character 방 리졸버·스냅샷 헬퍼·묶음 시계).
   // moveDeps와 달리 by-roomId 리졸버가 아니라 위의 by-character resolveRoom을 쓰므로 그 선언 뒤에 둔다.
+  // 전투 레지스트리는 다른 명령과 같은 인스턴스다 — 입력 hp·mp 조회와 결과 문서 재조립(#249 D13)에 쓴다.
   const trainDeps: TrainHandlerDeps = {
     liveRegistry: bundle.liveRegistry,
+    combatRegistry,
     resolveRoom,
     markCharacterDirty,
+    // 성공 응답 `character:stats`의 유효 최대치 판정 시계 — 다른 핸들러와 같은 묶음 시계다.
+    now: bundle.now,
   }
 
   // 학습 의존 — 방을 읽지 않는다(대상이 소지품 스코프라 방 리졸버가 필요 없다). 신규 원재료는 `now`뿐이고,
@@ -686,8 +713,22 @@ export function createLiveWorldWiring(
         now: bundle.now,
         markCharacterDirty,
       }),
+      // 라운드 `character:stats` 유효 최대치 판정 시계 — combatTick과 같은 묶음 시계다.
+      now: bundle.now,
       logger: bundle.logger,
     },
+  })
+
+  // 잠력격발(#249, upDmgWiring.ts) — 만료 정리 루틴을 1회 만들어 만료 슬롯 처리기와 명령 deps가 같은 참조를 쓴다
+  // (#3, D21). 굴림 seam은 공격과 같은 mrand다.
+  const { upDmgExpiry, upDmgDeps } = assembleUpDmg(bundle, {
+    combatRegistry,
+    markCharacterDirty,
+    sendToCharacter,
+    resolveRoom,
+    resolveCharacterName,
+    sendToRoom,
+    mrand: defaultCombatRng,
   })
 
   assembleAndBindHealthPulse(bundle, {
@@ -708,6 +749,7 @@ export function createLiveWorldWiring(
     castDeps,
     fleeDeps,
     hideDeps: hide.hideDeps,
+    upDmgDeps,
     getDeps,
     inventoryDeps,
     combatRegistry,
@@ -719,6 +761,7 @@ export function createLiveWorldWiring(
     resolveRoomCreature,
     resolveRoomPlayer,
     resolveRoomPlayerById,
+    upDmgExpiry,
   }
 }
 

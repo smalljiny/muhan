@@ -106,7 +106,8 @@ interface StrikeDamage extends StrikeCore {
 }
 
 /**
- * 다중공격 count — 초인 전용, 플레이어 attacker 한정(command5.c:207-215). PUPDMG 미보유·몬스터는 1.
+ * 다중공격 count — PUPDMG 활성인 무적(level>100)·초인 이상, 플레이어 attacker 한정(command5.c:207-215).
+ * PUPDMG 미보유·몬스터는 1.
  * count 굴림(rng(0,3)·rng(1,4))은 타격 루프 이전에 소비된다(오라클 순서).
  */
 function multiAttackCount(state: PlayerCombatState, rng: CombatRng): number {

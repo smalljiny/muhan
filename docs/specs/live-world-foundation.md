@@ -86,10 +86,10 @@ interface LiveCharacter {
 
 #### 오프라인 타이머 보정
 
-영속 타이머(`buffs`·`statusEffects`·`hidden`의 `until`)는 절대 월드 틱이다. 접속하지 않은 동안 이 타이머가 흘러가지 않게, hydrate가 저장소에서 새로 읽은 캐릭터에 오프라인 경과만큼 보정을 적용한다. 오라클 `init_ply`(player.c:121-126)가 오프라인 시간 `tdiff`만큼 `lasttime[].ltime`을 미는 동작에 대응한다. 틱 기준은 epoch 초라 재시작을 건너서도 같은 기준이 유지된다([runtime-foundation.md](runtime-foundation.md) §`WorldClock`).
+영속 타이머(`buffs`·`statusEffects`·`hidden`·`upDmg`의 `until`과 `upDmg.readyAt`)는 절대 월드 틱이다. 접속하지 않은 동안 이 타이머가 흘러가지 않게, hydrate가 저장소에서 새로 읽은 캐릭터에 오프라인 경과만큼 보정을 적용한다. 오라클 `init_ply`(player.c:121-126)가 오프라인 시간 `tdiff`만큼 `lasttime[].ltime`을 미는 동작에 대응한다. 틱 기준은 epoch 초라 재시작을 건너서도 같은 기준이 유지된다([runtime-foundation.md](runtime-foundation.md) §`WorldClock`).
 
 - **계산** — hydrate가 `now()`를 1회 읽고 `delta = now - lastSeenTick`을 구한다. `delta > 0`이면 주입된 `shiftCharacterTimers(character, delta)`(`character/timerShift.ts`)를 호출한다. 이동 규칙을 연결 계층이 주입하는 것은 `combat/statusEffects.ts`가 `world/hexFlags.ts`를 import해 직접 import하면 `world → character → combat → world` 순환이 생기기 때문이다.
-- **이동 대상** — `buffs`·`statusEffects`·`hidden`의 `until`. 만료된 엔트리도 함께 민다(밀어도 만료 상태로 남는다). `dailyUses.lastReset`과 `lastSeenTick`을 포함한 다른 필드는 바꾸지 않는다. `dailyUses.lastReset`은 별도 벽시계(epoch 초)이고 오라클에서도 `daily[]`는 `lasttime[]`과 따로이기 때문이다.
+- **이동 대상** — `buffs`·`statusEffects`·`hidden`의 `until`과 `upDmg`의 `until`(null이 아닐 때)·`readyAt`. `upDmg`는 키가 없으면 만들지 않고 `null`은 그대로 둔다. 만료된 엔트리도 함께 민다(밀어도 만료 상태로 남는다). 보정 직후 `until >= hydrate 틱`이어도 활성 여부는 정하지 않는다 — 배치·스탯·플래그는 각자의 소비 시점 `now`로 `isUpDmgActive`를 다시 판정한다. `dailyUses.lastReset`과 `lastSeenTick`을 포함한 다른 필드는 바꾸지 않는다. `dailyUses.lastReset`은 별도 벽시계(epoch 초)이고 오라클에서도 `daily[]`는 `lasttime[]`과 따로이기 때문이다.
 - **무기한 센티널** — `until === INDEFINITE_UNTIL`은 시각이 아니라 "만료 없음"이므로 밀지 않는다. 더하면 `MAX_SAFE_INTEGER`를 넘어 스키마 `z.int()` 검증과 `=== INDEFINITE_UNTIL` 판정이 깨진다. 센티널이 아닌 `until + delta`는 `INDEFINITE_UNTIL - 1`로 상한만 클램프한다.
 - **순서** — pending overlay **뒤**(아직 flush되지 않은 스냅샷의 `lastSeenTick`이 기준), orphan `currentRoom` 폴백 **앞**.
 - **`lastSeenTick` 맞춤** — 저장소에서 새로 읽은 캐릭터는 보정 여부와 관계없이 반환 전에 `lastSeenTick`을 같은 `now`로 맞춘다. 라이브 메모리의 `(until, lastSeenTick)` 짝이 진입 시점부터 서로 맞으므로 같은 오프라인 구간이 두 번 보정되지 않는다. 보정 결과는 즉시 저장하지 않는다(`markDirty` 호출 없음). 다음 스냅샷이 밀린 `until`과 새 `lastSeenTick`을 함께 싣는다([save-policy.md](save-policy.md) 스냅샷 계약). 그 전에 크래시해도 저장소는 옛 쌍을 유지해 다음 hydrate가 같은 보정을 다시 한다.

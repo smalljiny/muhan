@@ -358,7 +358,7 @@ export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
 
     // 기여자 통지(G5) — 처치는 이미 확정됐고 기여자 경험치는 사망 seam이 등록했다. 공격자 되쓰기와 무관하므로
     // 아래 공격자 재조회 실패 갈래에 묶이지 않게 여기서 보낸다.
-    notifyContributors(deps, awardedIds, actor.characterId)
+    notifyContributors(deps, awardedIds, actor.characterId, now)
 
     // 관찰자 전송(스펙 §3.4 2단계) — 공격 확정·몬스터 제거 뒤, 공격자 재조회 **앞**이다(D10). 공격자 쪽
     // 실패가 방의 상태 갱신을 막으면 죽은 몬스터 잔존 버그가 되살아난다. 이 호출은 던지지 않는다.
@@ -393,7 +393,7 @@ export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
       // 판정 필드는 관찰자 통지와 같은 함수로 짓고, 공격자 본인 정보인 `fumble`만 덧붙인다.
       { type: 'combat:attacked', ...judgementFields(creature, outcome), fumble: outcome.fumble },
       // 되쓰기 후 문서에서 변환한다 — 공격 시작 스냅샷을 쓰면 사망 보상 경험치가 한 박자 늦는다.
-      characterStatsEvent(character),
+      characterStatsEvent(character, now),
     ]
     if (outcome.died) {
       // 사망 seam이 이미 방 creatures[]에서 제거한 뒤라, 이 변환에는 죽은 개체가 없다(D14).

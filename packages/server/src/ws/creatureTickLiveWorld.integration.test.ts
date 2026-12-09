@@ -173,7 +173,7 @@ describe('몬스터 전투 tick 프로덕션 조립 — 피해·사망', () => {
       monsterDied: false,
       youDied: true,
     })
-    const revived = applyPlayerDeath(liveBefore)
+    const revived = applyPlayerDeath(liveBefore, START_TICK)
     expect(revived.experience).toBeLessThan(RICH_EXP)
     expect(events[1]).toMatchObject<Partial<StatsEvent>>({
       type: 'character:stats',
@@ -255,7 +255,7 @@ describe('몬스터 전투 tick 프로덕션 조립 — 피해·사망', () => {
       monsterDied: false,
       youDied: true,
     })
-    const revived = applyPlayerDeath(liveBefore)
+    const revived = applyPlayerDeath(liveBefore, START_TICK)
     expect(events[1]).toMatchObject<Partial<StatsEvent>>({
       type: 'character:stats',
       hpCurrent: resolveHpMax(liveBefore),

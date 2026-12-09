@@ -15,6 +15,7 @@ import { createCombatTickBinding } from '../world/combatTickBinding.js'
 import { createCreatureRemovedBinding } from '../world/creatureRemovedBinding.js'
 import { createHealthPulseBinding } from '../world/healthPulseBinding.js'
 import { createRoomChangedBinding } from '../world/roomChangedBinding.js'
+import { createUpDmgExpiryBinding } from '../world/upDmgExpiryBinding.js'
 import { combatRngScript } from './scriptedCombatRng.testutil.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import { createWorldRuntime, type WorldRuntime } from '../world/worldRuntime.js'
@@ -42,7 +43,9 @@ import {
  * `bind`는 묶음 `bindCreatureRemoved`에 싣는다. 방 표시 변화 슬롯도 boot처럼 `createRoomChangedBinding()`을 1회
  * 만들어 `onRoomChanged`는 worldRuntime(creatureTick·randomSpawn)에, `bind`는 묶음 `bindRoomChanged`에 싣는다.
  * health-pulse도 boot처럼 `createHealthPulseBinding()`을 1회 만들어 묶음 `bindHealthPulse`에 `bind`를 싣고,
- * 그 슬롯(`slot.run`)을 `runHealthPulse()`로 노출한다.
+ * 그 슬롯(`slot.run`)을 `runHealthPulse()`로 노출한다. 잠력격발 만료 슬롯도 boot처럼
+ * `createUpDmgExpiryBinding()`을 1회 만들어 묶음 `bindUpDmgExpiry`에 `bind`를 싣고 `runUpDmgExpiry()`로 노출한다 —
+ * boot 순서(만료 → creatureTick, #249 D19)는 테스트가 두 메서드를 그 순서로 부르는 것으로 재현한다.
  * autonomic 확률 seam도 boot처럼 worldRuntime `autonomicRng`로 주입한다 — `HarnessOptions.autonomicRng`(미지정 시
  * creatureTick 기본 `neverFireRng`, scavenge·wander-out 없음)를 그대로 넘긴다.
  * 묶음의 `onRoomEntered`/`onRoomLeft`·`spawnTemplates`·`alloc`도 boot처럼 worldRuntime 산출물을 싣는다 —
@@ -187,6 +190,8 @@ export interface LiveWorldHarness {
   runCreatureTick(): void
   /** health-pulse 슬롯을 현재 시각으로 1회 실행한다. */
   runHealthPulse(): void
+  /** 잠력격발 만료 슬롯을 현재 시각으로 1회 실행한다. boot에서는 크리처 tick보다 먼저 돈다(D19). */
+  runUpDmgExpiry(): void
   /** random 배회 스폰 슬롯을 현재 시각으로 1회 실행한다. */
   runRandomSpawn(): void
   /** 한 캐릭터가 받은 이벤트(전송 순서). */
@@ -240,6 +245,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
   // boot와 같은 조립 순서 — 슬롯 1회 생성 → worldRuntime에 onCombatTick·onCreatureRemoved·onRoomChanged → 묶음에 bind.
   const combatTickBinding = createCombatTickBinding()
   const healthPulseBinding = createHealthPulseBinding()
+  const upDmgExpiryBinding = createUpDmgExpiryBinding()
   const creatureRemovedBinding = createCreatureRemovedBinding()
   const roomChangedBinding = createRoomChangedBinding()
   const worldRuntime = createWorldRuntime(worldGraph, {
@@ -276,6 +282,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     onRoomLeft: worldRuntime.onRoomLeft,
     bindCombatTick: (handler) => combatTickBinding.bind(handler),
     bindHealthPulse: (handler) => healthPulseBinding.bind(handler),
+    bindUpDmgExpiry: (handler) => upDmgExpiryBinding.bind(handler),
     bindCreatureRemoved: (handler) => creatureRemovedBinding.bind(handler),
     bindRoomChanged: (handler) => roomChangedBinding.bind(handler),
     logger,
@@ -303,6 +310,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     },
     runCreatureTick: () => slot.run(clock),
     runHealthPulse: () => healthPulseBinding.slot.run(clock),
+    runUpDmgExpiry: () => upDmgExpiryBinding.slot.run(clock),
     runRandomSpawn: () => randomSpawnSlot.run(clock),
     eventsFor: (characterId) =>
       send.mock.calls.filter(([id]) => id === characterId).map(([, event]) => event),

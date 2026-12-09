@@ -1,12 +1,20 @@
-import { resolveHpMax, resolveMpMax, clampVital, bonusOf, StatIndex, type Character } from 'shared'
+import {
+  resolveEffectiveHpMax,
+  resolveEffectiveMpMax,
+  clampVital,
+  bonusOf,
+  StatIndex,
+  type Character,
+} from 'shared'
 import { hasFlag } from '../world/door.js'
 import { RHEALR } from '../world/roomFlags.js'
 
 /**
  * progression/regen — HP/MP 재생 산술. 순수 함수 `regenVitals`만 제공한다.
  *
- * 원본 충실: player.c:588-604의 재생 본문을 이식한다. shared 순수 함수(resolveHpMax·resolveMpMax·
- * clampVital·bonusOf)를 소비하고, room flag는 hasFlag(F_ISSET 이식)로 읽는다.
+ * 원본 충실: player.c:588-604의 재생 본문을 이식한다. shared 순수 함수(resolveEffectiveHpMax·
+ * resolveEffectiveMpMax·clampVital·bonusOf)를 소비하고, room flag는 hasFlag(F_ISSET 이식)로 읽는다.
+ * 클램프 상한은 `now` 기준 유효 최대치다 — 활성 잠력격발이면 기본 +100(오라클 `player.c:603`, #249).
  *
  * ## guard·주기는 health-pulse 담당
  * 오라클 outer guard(`!RPHARM && !ill && !PPOISN`)와 다음 `LT_HEALS.interval`(5, RHEALR이면 `/=3`)은
@@ -45,9 +53,10 @@ const REGEN_FLOOR = 4
  * 한 플레이어의 HP/MP를 재생 공식으로 올려 새 Character를 반환한다(순수 — 입력 무변이).
  *
  * player.c:589-599 이식. 정상 재생 → RHEALR 방이면 +100 → 최종 클램프 순서로 적용한다(클램프는
- * RHEALR 가산 뒤 1회만). hpGain/mpGain은 각각 MAX(4,…) 바닥을 가진다.
+ * RHEALR 가산 뒤 1회만). hpGain/mpGain은 각각 MAX(4,…) 바닥을 가진다. `now`는 잠력격발 활성 판정
+ * 틱이다(유효 최대치 클램프).
  */
-export function regenVitals(char: Character, room: { flags: number[] }): Character {
+export function regenVitals(char: Character, room: { flags: number[] }, now: number): Character {
   // con=stats[2], int=stats[3] — 기준 StatIndex enum(shared/stats/tables.ts)으로 인덱싱.
   const con = char.stats[StatIndex.constitution]
   const int = char.stats[StatIndex.intelligence]
@@ -69,7 +78,7 @@ export function regenVitals(char: Character, room: { flags: number[] }): Charact
   // player.c:597-598 최종 클램프(정상재생·RHEALR 가산을 모두 반영한 뒤 1회).
   return {
     ...char,
-    hpCurrent: clampVital(hp, resolveHpMax(char)),
-    mpCurrent: clampVital(mp, resolveMpMax(char)),
+    hpCurrent: clampVital(hp, resolveEffectiveHpMax(char, now)),
+    mpCurrent: clampVital(mp, resolveEffectiveMpMax(char, now)),
   }
 }

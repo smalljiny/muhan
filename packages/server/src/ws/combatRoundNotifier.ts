@@ -75,6 +75,11 @@ export interface CombatRoundNotifierDeps {
   readonly awardedPlayerIds: () => ReadonlySet<string>
   /** 0단계 특수공격 상태 부여(`createStatusGrant`). 표적 단위로 격리해 호출한다. */
   readonly grantStatuses: (report: CombatRoundReport) => void
+  /**
+   * 현재 절대 틱 — combatTick과 같은 묶음 시계. 라운드 1건당 1회 읽어 3단계 `character:stats`의 유효 최대치
+   * (활성 잠력격발 +100) 판정 시점으로 쓴다.
+   */
+  readonly now: () => number
   readonly logger: CombatRoundNotifierLogger
 }
 
@@ -84,6 +89,8 @@ interface RoundContext {
   readonly logError: SafeLogError
   /** 이번 라운드에서 "라이브 엔트리 없음"을 이미 남긴 id — 같은 원인을 단계마다 반복해 남기지 않는다. */
   readonly missingLogged: Set<string>
+  /** 라운드 처리 시점 틱(`deps.now()` 1회) — 수신자마다 같은 시점으로 스탯을 변환한다. */
+  readonly now: number
 }
 
 /** 수신자 단위 격리 — 한 사람의 실패가 나머지 수신자·단계를 끊지 않는다. */
@@ -124,7 +131,7 @@ function writeBack(ctx: RoundContext, characterId: string): void {
 function sendStats(ctx: RoundContext, characterId: string): void {
   const live = readLive(ctx, characterId, 'stats')
   if (live !== undefined) {
-    ctx.deps.sendToCharacter(characterId, characterStatsEvent(live.character))
+    ctx.deps.sendToCharacter(characterId, characterStatsEvent(live.character, ctx.now))
   }
 }
 
@@ -201,7 +208,7 @@ export function createCombatRoundNotifier(
   const logError = safeLogError(deps.logger)
   return (report) => {
     try {
-      notifyRound({ deps, logError, missingLogged: new Set() }, report)
+      notifyRound({ deps, logError, missingLogged: new Set(), now: deps.now() }, report)
     } catch (err) {
       // 최후 방어선 — 집합 계산·수집분 조회 등 수신자 단위 격리 밖에서 난 예외.
       logError(

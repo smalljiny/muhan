@@ -1,4 +1,4 @@
-import { SPELL_NO, type Character } from 'shared'
+import { SPELL_NO, isUpDmgActive, type Character } from 'shared'
 import { hasFlag } from '../world/door.js'
 import {
   F_SET,
@@ -16,6 +16,7 @@ import {
   PKNOWA,
   PFLYSP,
   PLIGHT,
+  PUPDMG,
 } from '../world/hexFlags.js'
 import { RPMEXT } from '../world/roomFlags.js'
 import { isBuffActive, computeBuffDur, computeSpecialBuffDur, grantBuff, type BuffDurInput } from './spellDuration.js'
@@ -42,6 +43,10 @@ import type { SpellDispatch } from './dispatch.js'
  * until = ctx.now + computeBuffDur(spellNo, {intBonus, level, casterClass, gated, rpmext}). 마나(A6 §2 =12)·
  * knowledge·spell_fail 게이트는 시전 진입(gate.ts S4)이 담당하므로 effect는 마나를 소비하지 않는다 —
  * offensiveSpell이 데미지 전용이듯 이 모듈은 effect 전용이다.
+ *
+ * ## 영속 필드 — `buffs`·`upDmg`
+ * 저항·타이머 버프는 `buffs`(`{until}`)에서, 잠력격발 PUPDMG(59)는 `upDmg`(`isUpDmgActive`)에서 파생한다
+ * (projectBuffFlags, #249). `upDmg`는 주문이 아니라 명령 효과라 TIMED_BUFF_META에 넣지 않는다.
  *
  * ## 순수 함수·immutability
  * resistBuff는 입력 Character·buffs를 변형하지 않고 새 Character를 반환한다(grantBuff 위임). projectResistFlags는
@@ -198,12 +203,14 @@ export const TIMED_BUFF_SPELLS: readonly number[] = [...TIMED_BUFF_META.keys()]
  * projectBuffFlags — 활성(만료 안 된) Story 9 버프 → P-flag hex 변환(projectResistFlags 승계).
  * 각 주문이 활성이면 대응 P-flag(PBLESS/PPROTE/PINVIS/…)를 세팅한다. 만료 버프는 제외한다. 반환 hex는
  * F_ISSET로 읽을 수 있다(감지·비행·발광 등 라이브 상태 read 소비 관용 무파괴).
+ * 활성 잠력격발(`upDmg`, `now <= until`)이면 PUPDMG(59)도 세팅한다(command9.c:235, #249).
  */
 export function projectBuffFlags(character: Character, now: number): string {
   let hex = ZERO_FLAGS
   for (const [spellNo, meta] of TIMED_BUFF_META) {
     if (isBuffActive(character, spellNo, now)) hex = F_SET(hex, meta.flag)
   }
+  if (isUpDmgActive(character, now)) hex = F_SET(hex, PUPDMG)
   return hex
 }
 

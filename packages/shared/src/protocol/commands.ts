@@ -194,6 +194,15 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     type: z.literal('combat:flee'),
     id: z.string().optional(),
   }),
+  // 잠력격발 명령(오라클 up_dmg) — 인자가 없다(combat:flee 선례). 클래스(무적·초인) 자격·사용 중·대기·성공률
+  // 판정은 전부 서버가 담당하고, 클라는 명령만 보낸다. 효과가 전투 능력(PUPDMG·맨손 주사위)을 바꾸는 전투
+  // 기술이라 combat 네임스페이스에 둔다(스펙 §3.7).
+  // id는 상관 키(선택) — 거부(자격·사용 중·대기)만 error{rule_rejected} 이벤트가 이 id를 correlationId로
+  // 반향하고, 결과는 상관 키 없는 상태 이벤트 combat:upDmgResult로 온다.
+  z.strictObject({
+    type: z.literal('combat:upDmg'),
+    id: z.string().optional(),
+  }),
   // 주문 시전 명령 — spell은 주문명(정확 일치 또는 유일 접두 — 해석은 서버 담당). 대상은 이름(target·ordinal)·
   // 몬스터 id(instanceId)·사람 id(characterId) 중 최대 하나이고, 대상 필드가 모두 없으면 주문별 대상 생략 규칙
   // (공격 주문·single은 자기대상, 전회복은 방 전체, 도력반은 클래스에 따라 자기대상 또는 거부)을 따른다.

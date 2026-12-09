@@ -28,6 +28,22 @@ import {
   createSendToCharacter,
   type LiveWorldWiringBundle,
 } from './liveWorldWiring.js'
+import type { UpDmgExpiryWiringDeps } from './upDmgExpiryWiring.js'
+
+// 만료 슬롯 처리기 생성 pass-through spy — `.harness/rules/testing.md` "비즈니스 로직 mock 금지"의 문서화된
+// 예외다(combatWiring.test.ts 관례). 처리기는 루틴을 클로저에 가둬 슬롯 쪽 참조를 관찰할 창구가 없으므로,
+// 생성 인자만 잡아 두고 실제 구현에 위임한다(동작 불변). 잠력격발 명령 deps와의 참조 동일성(D21)에 쓴다.
+const expiryHandlerSpy = vi.hoisted(() => ({ deps: [] as UpDmgExpiryWiringDeps[] }))
+vi.mock('./upDmgExpiryWiring.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./upDmgExpiryWiring.js')>()
+  return {
+    ...actual,
+    createUpDmgExpiryHandler: (deps: UpDmgExpiryWiringDeps) => {
+      expiryHandlerSpy.deps.push(deps)
+      return actual.createUpDmgExpiryHandler(deps)
+    },
+  }
+})
 
 /**
  * liveWorldWiring — 라이브 월드 의존 묶음을 진입 코어·이동·수명 어댑터·방 리졸버로 파생하는 순수 팩토리
@@ -402,6 +418,34 @@ describe('createLiveWorldWiring — presence 방송기 연결', () => {
   })
 })
 
+describe('createLiveWorldWiring — 잠력격발 명령 deps(#249)', () => {
+  it('upDmgDeps.upDmgExpiry는 만료 슬롯 처리기가 받은 루틴·노출 루틴과 같은 참조다(D21)', () => {
+    const h = makeBundle(new Map([[5, makeRoom(5)]]))
+    expiryHandlerSpy.deps.length = 0
+
+    const wiring = createLiveWorldWiring(h.bundle, { sendToCharacter: vi.fn() })
+
+    expect(expiryHandlerSpy.deps).toHaveLength(1)
+    expect(expiryHandlerSpy.deps[0]?.expire).toBe(wiring.upDmgExpiry)
+    expect(wiring.upDmgDeps.upDmgExpiry).toBe(wiring.upDmgExpiry)
+  })
+
+  it('upDmgDeps는 다른 명령 deps와 같은 레지스트리·마킹·방 리졸버·이름 리졸버·방 송신기·시계를 싣는다(#3)', () => {
+    const h = makeBundle(new Map([[5, makeRoom(5)]]))
+
+    const wiring = createLiveWorldWiring(h.bundle, { sendToCharacter: vi.fn() })
+
+    expect(wiring.upDmgDeps.liveRegistry).toBe(h.liveRegistry)
+    expect(wiring.upDmgDeps.combatRegistry).toBe(wiring.combatRegistry)
+    expect(wiring.upDmgDeps.markCharacterDirty).toBe(wiring.markCharacterDirty)
+    expect(wiring.upDmgDeps.resolveRoom).toBe(wiring.resolveRoom)
+    expect(wiring.upDmgDeps.resolveCharacterName).toBe(wiring.getDeps.resolveCharacterName)
+    expect(wiring.upDmgDeps.sendToRoom).toBe(wiring.getDeps.sendToRoom)
+    expect(wiring.upDmgDeps.sendToRoom).toBe(wiring.hideDeps.sendToRoom)
+    expect(wiring.upDmgDeps.now).toBe(h.bundle.now)
+  })
+})
+
 describe('createSendToCharacter (characterId → 소켓 전송)', () => {
   type FakeSocket = { readonly id: string }
   const event: ServerEvent = {
@@ -616,6 +660,8 @@ describe('createLiveWorldWiring (순수 팩토리)', () => {
     expect(wiring.trainDeps.liveRegistry).toBe(h.liveRegistry)
     expect(wiring.trainDeps.markCharacterDirty).toBe(wiring.markCharacterDirty)
     expect(wiring.trainDeps.resolveRoom).toBe(wiring.resolveRoom)
+    // 재조립(#249 D13)은 다른 명령과 같은 전투 레지스트리 인스턴스를 쓴다.
+    expect(wiring.trainDeps.combatRegistry).toBe(wiring.combatRegistry)
   })
 
   it('studyDeps는 묶음 원재료(liveRegistry·now)와 공유 markCharacterDirty로 파생된다', () => {

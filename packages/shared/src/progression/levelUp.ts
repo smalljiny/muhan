@@ -1,6 +1,7 @@
 import type { Character } from '../schema/character.js'
 import { level_cycle } from './tables.js'
 import { resolveHpMax, resolveMpMax, clampVital } from './maxResolvers.js'
+import { releaseUpDmgIfActive } from './upDmg.js'
 
 /**
  * progression/levelUp — 레벨업(`upLevel`)·강등(`downLevel`) 순수 변이.
@@ -21,7 +22,10 @@ import { resolveHpMax, resolveMpMax, clampVital } from './maxResolvers.js'
  *   %4==0에서 풀회복(hpcur=hpmax)했지만 신규는 재생이 격차를 메우도록 의도적으로 다르게 둔다(D4).
  */
 
-/** CARETAKER 등 dice·PUPDMG 분기는 progression 담당이 아니라 무시한다(combat/prestige X2). */
+/**
+ * CARETAKER 등 dice 분기는 progression 담당이 아니라 무시한다(combat/prestige X2).
+ * PUPDMG(잠력격발)는 `downLevel`이 원본 `player.c:826-831`대로 활성일 때 해제한다 — 아래 downLevel 참조.
+ */
 
 /**
  * 레벨업 — level+1, newLevel%4==0이면 level_cycle 슬롯 대상 능력치 +1, 최대치 재동기화,
@@ -42,11 +46,20 @@ export function upLevel(char: Character): Character {
  * 보장한다(clampVital의 음수 미방어와 동일한 소비자-책임 관례). 이 토픽에는 런타임 소비자가
  * 없고(D7 death는 down_level 미호출·레벨 유지, chg_class_main은 Non-goal) inverse-property
  * 페어링으로만 소비되며, upLevel이 항상 level>=2를 방출하므로 그 경로에선 위반이 없다.
+ *
+ * **잠력격발 해제(D14)**: 원본 `player.c:826-831`은 PUPDMG가 켜져 있으면 끄고 최대치·주사위
+ * 보너스를 되돌린다. 포트는 `isUpDmgActive(char, now)`일 때 `upDmg`를 `{ until: null, readyAt 유지 }`로
+ * 만든다(메시지 없음, 재사용 대기 유지). 효과 보너스는 투영이라 따로 되돌릴 것이 없고, 이어지는
+ * `resync`가 hp·mp를 기본 최대치로 클램프한다. 정리 전 만료값(`until < now`)·`until: null`·null·키
+ * 부재는 해제하지 않고 그대로 둔다(정리는 만료 정리 루틴 몫).
+ * **현재 프로덕션 호출처는 0건이다** — 사망은 레벨을 유지하고 전직은 이식되지 않았다. 단위 테스트로만
+ * 고정하며, 호출처가 생기면(전직 등) 별도 작업 없이 원본과 맞는다.
  */
-export function downLevel(char: Character): Character {
+export function downLevel(char: Character, now: number): Character {
   const newLevel = char.level - 1
   const stats = applyGrowth(char, char.level, -1)
-  return resync({ ...char, level: newLevel, stats })
+  const released = releaseUpDmgIfActive(char, now)
+  return resync({ ...released, level: newLevel, stats })
 }
 
 /**

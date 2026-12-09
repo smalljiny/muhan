@@ -88,6 +88,14 @@
 // 원문 `%M%j`의 조사는 combat:aggro 선례대로 `이(가)`로 병기한다(받침 판정 유틸이 없다).
 // world:stealthFailed(이동 중 은신 유지 실패)는 오라클(command2.c move()) 문구
 // `당신은 은신술을 사용하는데 실패하였습니다.`를 쓴다.
+// combat:upDmgResult(본인 잠력격발 결과)는 오라클(command9.c up_dmg()) 문구를 쓴다. 성공 원문은 두 문장을
+// 줄바꿈으로 잇지만 로그 한 행이라 공백 하나로 잇는다(world:hid 선례).
+// - 성공 `당신은 자신의 혈도를 짚으며 몸의 잠력을 격발시킵니다. 온몸으로 기가 퍼져나가는것을 느낍니다.`
+// - 실패 `힘을 격발시키는데 실패했습니다.`
+// combat:upDmgObserved(같은 방 다른 플레이어의 잠력격발 관찰)는 actor.name만으로 문장을 만든다. 원문 `%M이`의
+// 조사는 world:hideObserved 선례대로 `이(가)`로 병기한다.
+// - 성공 `<actor>이(가) 자신의 혈도를 짚으며 힘을 끌어들입니다.` / 실패 `<actor>이(가) 잠력격발을 시도합니다.`
+// combat:upDmgExpired(잠력격발 만료)는 오라클 만료 문구 `당신의 기가 빠져나갑니다.`를 쓴다.
 // character:stats(스탯 스냅샷)는 로그 줄을 쓰지 않는다 — null을 돌려준다. 값은 스탯 패널이 보여 준다
 // (inventory:snapshot{entry} 선례).
 import {
@@ -183,6 +191,23 @@ export function describeEvent(
   }
   if (event.type === 'world:stealthFailed') {
     return '당신은 은신술을 사용하는데 실패하였습니다.'
+  }
+  if (event.type === 'combat:upDmgResult') {
+    return event.succeeded
+      ? joinSentences([
+          '당신은 자신의 혈도를 짚으며 몸의 잠력을 격발시킵니다.',
+          '온몸으로 기가 퍼져나가는것을 느낍니다.',
+        ])
+      : '힘을 격발시키는데 실패했습니다.'
+  }
+  if (event.type === 'combat:upDmgObserved') {
+    const verb = event.succeeded
+      ? '자신의 혈도를 짚으며 힘을 끌어들입니다.'
+      : '잠력격발을 시도합니다.'
+    return `${event.actor.name}이(가) ${verb}`
+  }
+  if (event.type === 'combat:upDmgExpired') {
+    return '당신의 기가 빠져나갑니다.'
   }
   return JSON.stringify(event)
 }

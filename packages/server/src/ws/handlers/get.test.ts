@@ -279,7 +279,7 @@ describe('createGetHandler — 금화 줍기 성공', () => {
     }
     expect(gotGold).toEqual({ type: 'item:gotGold', name: '37냥', amount: 37, gold: 137 })
     // 스탯 스냅샷은 가산 **이후** 문서에서 만든다 — 패널 금화의 단일 출처가 item:gotGold와 일치해야 한다.
-    expect(stats).toEqual(characterStatsEvent({ ...makeChar(), gold: 137 }))
+    expect(stats).toEqual(characterStatsEvent({ ...makeChar(), gold: 137 }, NOW))
     expect(stats.gold).toBe(gotGold.gold)
     expect(room2).toEqual({
       type: 'world:room',

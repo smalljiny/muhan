@@ -74,11 +74,10 @@ characterSchema (MongoDB 영속, v7)
 |---|---|---|---|
 | `projectStatusFlags` | `statusEffects` | PPOISN(16)·PDISEA(41)·PBLIND(42)·PFEARS(43)·PSILNC(44) | 타이머 보유 디버프 |
 | `projectResistFlags` | `buffs`(저항 4주문) | PRFIRE(30)·PRMAGI(32)·PRCOLD(36)·PSSHLD(38) | 타이머 보유 저항 버프 |
-| `projectBuffFlags` | `buffs`(타이머 10주문) | PBLESS(0)·PINVIS(2)·PPROTE(8)·PLIGHT(17)·PDMAGI(20)·PDINVI(21)·PLEVIT(25)·PFLYSP(31)·PKNOWA(33)·PBRWAT(37) | 타이머 보유 이로운 버프 |
+| `projectBuffFlags` | `buffs`(타이머 10주문)·`upDmg` | PBLESS(0)·PINVIS(2)·PPROTE(8)·PLIGHT(17)·PDMAGI(20)·PDINVI(21)·PLEVIT(25)·PFLYSP(31)·PKNOWA(33)·PBRWAT(37)·PUPDMG(59) | 타이머 보유 이로운 버프. PUPDMG는 `isUpDmgActive(character, now)`일 때 선다 |
 | `projectPersonalityFlags` | `hidden`·`dmInvisible`·`chaos`·`wimpy`·`family` | PHIDDN(1)·PDMINV(10)·PWIMPY(14)·PCHAOS(28)·PFAMIL(55) | 은신은 타이머 보유, 나머지 넷은 비-타이머 성격 플래그 |
-| **(미소유)** | 없음 | PUPDMG(59) | 영속 표현 없음 — 영구 0([#249](https://github.com/smalljiny/muhan/issues/249)) |
 
-`flags.test.ts`가 각 비트가 정확히 한 출처에서만 세팅됨을 검증한다. 미소유 행에는 PUPDMG만 남는다.
+`flags.test.ts`가 각 비트가 정확히 한 출처에서만 세팅됨을 검증한다. 출처가 없는 비트는 없다.
 
 **PFEARS·PSILNC 이중 출처 금지.** 두 비트의 생산자는 `projectStatusFlags` 단독이다 — `magic/buffEffects.ts`의 `TIMED_BUFF_META`에 SFEARS/SSILNC를 추가하지 않는다. 소유 비트 정확일치 테스트만으로는 **등재 추가** 드리프트를 못 잡으므로, `flags.test.ts`가 SFEARS·SSILNC buffs 엔트리를 직접 활성화해 아무 비트도 서지 않음을 고정하는 회귀 케이스로 강제한다.
 
@@ -229,13 +228,14 @@ toPlayerCombatState(character, effectiveContext, weaponDamage, flags: string): P
 
 **임계값을 현 값 범위에 맞춰 재조정하지 않는다.** 오라클 상수를 보존하면 E6가 `-1000..+1000`을 도입할 때 **코드 변경 없이** 네 게이트가 동시에 동작한다. "고치면" 오라클 상수가 소실되고 E6에서 값 재해석이 필요해진다. 이를 "성향 게이트 수정"으로 보고하지 않는다.
 
-### 미소유 PUPDMG와 소비 지점 (#121 관측)
+### PUPDMG와 소비 지점
 
-`PUPDMG`(59)는 영속 표현이 없어 `composeCharacterFlags`가 영원히 0을 반환한다([#249](https://github.com/smalljiny/muhan/issues/249)).
+`PUPDMG`(59)는 영속 필드 `upDmg`(`{ until, readyAt }`)에서 `projectBuffFlags`가 파생한다. 활성 판정은 `isUpDmgActive(character, now)`(`now <= until`) 하나뿐이며, 만료 뒤 정리 전 값(`until < now`)도 비활성으로 읽는다. 효과·만료·해제 규칙은 [combat.md](combat.md)·[progression.md](progression.md)를 따른다.
 
 | 소비 지점 | 읽는 비트 | 결과 |
 |---|---|---|
-| `combat/resolveAttack.ts`의 `multiAttackCount` | `PUPDMG` | 초인 다중공격이 **항상 1타**다. 값이 틀린 게 아니라 입력이 없다. 와이어 `combat:attacked.attacks`는 배열 형태를 유지해 입력이 생기는 날 프로토콜을 다시 올리지 않게 한다 |
+| `combat/resolveAttack.ts`의 `multiAttackCount` | `PUPDMG` | 비트가 서면 무적(class 9) 레벨 100 초과·초인(class 10) 이상이 다중공격을 한다. 비트가 없으면 굴림 없이 1타다. 와이어 `combat:attacked.attacks`는 배열이라 타수가 늘어도 프로토콜 형태는 같다 |
+| `combat/attackStats.ts`의 `playerBaseDamage` | `PUPDMG` | 맨손 `pdice`에 5를 더한다. 무기 분기는 바뀌지 않는다 |
 | `combat/pvp.ts`의 `checkPvpGate` | `PCHAOS`·`PFAMIL` | 두 비트는 이제 생산되지만, `attack.ts`가 게이트에 닿기 전에 사람 대상을 무조건 거부하는 fail-closed 설계를 유지한다. 게이트 개방은 [#248](https://github.com/smalljiny/muhan/issues/248)이 담당한다 |
 
 `world:presence`의 `announce` 판정(`world/presence.ts`의 `isPresenceAnnounced`)은 `PHIDDN`·`PDMINV`를 읽는다. 이동자 플래그는 `ws/liveWorldWiring.ts`의 `resolveActorFlags`가 라이브 레지스트리 문서에 `composeCharacterFlags`를 적용해 넘기며(미등록이면 빈 hex), 이 경계 밖에서 플래그를 따로 합성하지 않는다. 두 비트가 켜진 이동자는 `moved-out`이 `PDMINV`일 때 `announce`가 억제된다(퇴장은 은신을 억제하지 않는 원본 비대칭). `moved-in`·`entered`는 `PDMINV`면 `announce`가 억제되고, 숨은 주체(`PHIDDN`)면 이벤트 자체를 보내지 않는다. `announce`만 false로 보내면 이벤트의 `subject`로 클라이언트가 그 사람을 점유자 목록에 넣어 이름이 새기 때문이다. `exited`는 원본이 알리지 않아 `announce: false`이고, 숨은 주체의 `exited`도 보내지 않는다(관찰자 목록에 이미 없다). 은신 전이 `concealed`·`revealed`는 `announce: false`다. `moved-out`은 숨은 주체여도 원본대로 보낸다. PDMINV 점유자 필터와 PINVIS 예외는 [#129](https://github.com/smalljiny/muhan/issues/129) 담당이다.
@@ -251,12 +251,12 @@ toPlayerCombatState(character, effectiveContext, weaponDamage, flags: string): P
 - **명령 연결 미포함** — teach(#119) 명령의 파싱·대상 해석·broadcast·응답 메시지는 연결 토픽이 담당한다. 이 계층은 그들이 소비할 입력원과 합성 경로만 세운다. study(#120)·attack(#121)·cast(#122 공격 주문, #228 회복·치유)는 연결이 끝났고, 실제로 이 계층의 `composeCharacterFlags`를 소비한다 — attack 핸들러가 `now` 1회로 합성한 스냅샷을 대상 리졸버·전투상태 조립기·실명 판정 셋에 같은 값으로 넘긴다(두 번 합성하면 두 `now()` 사이 만료로 판정이 갈린다).
 - **플레이어 대상 디버프 부여 경로 미연결** — `magic/debuffEffects.ts`는 `target.kind !== 'creature'`에서 전면 보류 중이다. 플레이어에게 침묵·공포를 **거는** writer는 이 계층 밖이며, 여기서는 값이 안착할 영속 필드와 읽기 경로만 제공한다.
 - **은신 외 성격 플래그를 켜는 명령 미포함** — PvP 동의 개방([#248](https://github.com/smalljiny/muhan/issues/248)), 자동 도주 연결([#198](https://github.com/smalljiny/muhan/issues/198)), 패거리 명령이 필드를 갱신 seam으로 바꾼다. 이 계층은 필드·변환·seam만 제공한다.
-- **PUPDMG 영속처 없음** — [#249](https://github.com/smalljiny/muhan/issues/249) 담당.
+- **PUPDMG는 `upDmg` 필드에서만 파생한다** — 저장·읽기 규칙은 [persistence.md](persistence.md)의 `upDmg` 항목을 따른다.
 - **E6 성향 시스템 미포함** — alignment 값 체계 확장, 성향 증감 규칙(살해·PvP), 4개 게이트의 실제 동작은 [#123](https://github.com/smalljiny/muhan/issues/123) 담당이다.
 - **`ActorContext.flags`는 채우지 않는다** — 플래그 소비처는 모두 연결 계층에서 `composeCharacterFlags(character, now)`로 직접 합성하므로 이 필드를 읽는 코드가 없다. 명령마다 `now` 1회로 합성하는 규약(위 "`flags` 스냅샷 재조립 시점")과 어긋나는 세션 수명 캐시가 되지 않도록 비워 둔다.
 - **몬스터 M-flag 경로 무변경** — `CreatureInstance.flags`는 이미 라이브 hex를 보유한다.
 - **`statusEffects.blind`의 영구 실명 표현 미결** — 오라클의 `blindEffect`는 dur를 부여하지 않으나(개안술 전까지 영구) 스키마는 `until`이 필수다. sentinel 관례는 플레이어 실명 부여 writer가 생기는 연결 토픽으로 넘긴다. 침묵·공포는 실 dur이 있어 이 문제가 없다.
-- **`flags` 스냅샷 재조립 시점** — 명령 핸들러는 명령마다 `now` 1회로 합성한다(`ws/handlers/attack.ts:273`, `cast.ts:127`, `get.ts:269`, `study.ts:139`, `inventory.ts:53`). 전투상태 스냅샷은 진입 때 조립하고(`ws/liveWorldWiring.ts:436`), 상태가 바뀌는 지점에서 `refreshCombatState`(`ws/refreshCombatState.ts:33`)로 다시 조립한다(호출처 `statusGrant.ts:81`, `healthPulseWiring.ts:137`, `cast.ts:230`, `castSupport.ts:251`, `applySupportEffect.ts:86`). 몬스터 선공 후보 flags는 tick 시각에 다시 합성한다(`liveWorldWiring.ts:342`, [combat.md](combat.md) D7).
+- **`flags` 스냅샷 재조립 시점** — 명령 핸들러는 명령마다 `now` 1회로 합성한다(`ws/handlers/attack.ts:273`, `cast.ts:127`, `get.ts:269`, `study.ts:139`, `inventory.ts:53`, `train.ts`). 전투상태 스냅샷은 진입 때 조립하고(`ws/liveWorldWiring.ts:436`), 상태가 바뀌는 지점에서 `refreshCombatState`(`ws/refreshCombatState.ts:33`)로 다시 조립한다(호출처 `statusGrant.ts:81`, `healthPulseWiring.ts:137`, `cast.ts:230`, `castSupport.ts:251`, `applySupportEffect.ts:86`, 연마 `handlers/train.ts`, 잠력격발 `handlers/upDmg.ts`, 잠력격발 만료 루틴 `ws/upDmgExpiry.ts`). 몬스터 선공 후보 flags는 tick 시각에 다시 합성한다(`liveWorldWiring.ts:342`, [combat.md](combat.md) D7).
 
 ## 관련 문서
 
