@@ -201,7 +201,7 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 - **self-heal 마나 검사·소비**(D7) → 담당 이슈 미등록. **SFHEAL 일일 제한** → #106(D8).
 - **realm 성장 write 위치**: `realmGrowthAmount`는 순수 성장량 스칼라만 반환한다. 플레이어 시전의 write는 `applyRealmGrowth`와 핸들러의 저장 마킹이 담당한다(#122, D13). 몬스터 시전자의 `caster.realm[]` in-place write와 `markDirty` 연결은 이 계층에서 하지 않는다(담당 이슈 미등록). full-스냅샷 dirtyTracker의 last-write-wins와 충돌할 수 있는 부분은 연결할 때 조정한다.
 - **PvP 마법 사망과 숙련 손실**(`realm[n-5] -= profloss/(9-n)`) → 사망 처리 토픽이 담당한다. 이 계층의 realm 성장은 증가(+) write만 다룬다.
-- **PINVIS 해제**(시전할 때 caster의 은신 해제) → 라이브 caster 상태를 가진 토픽이 담당한다. 플레이어 공격 시전(#122)도 해제하지 않으며 #229로 이월했다.
+- **PINVIS 해제**(시전할 때 caster의 투명 해제) → 라이브 caster 상태를 가진 토픽이 담당한다. 플레이어 시전도 해제하지 않으며 #229로 이월했다. PHIDDN 해제는 시전 핸들러가 한다(#247, [magic.md](magic.md)).
 
 ## 관련 문서
 

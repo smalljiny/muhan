@@ -317,7 +317,7 @@ health-pulse는 5초 주기 반복 writer라 write-behind의 field-ownership 위
 PFEARS(`ff` 공식 굴림)를 보는 else-if 체인으로 도주 여부를 boolean으로 정한다(PFEARS 공식 정정은 §오라클과 다른 구현 참조).
 
 두 모듈 모두 결정 로직까지만 제공한다. 선공은 #195가 `combatTick`의 선공 분기로 연결했다(아래 1단계).
-`decideFlee`가 정하는 자동 도주(PWIMPY·PFEARS)의 이동 dispatch는 연결되지 않았다. PWIMPY 임계값(`wimpyValue`)은 `wimpy{threshold}` 필드로 영속되며([character-flags.md](character-flags.md)), 남은 것은 dispatch 연결이다(#198). MDINVI 은신 플레이어 탐지는 substrate가 없고, 몬스터 자체 도주(MFLEER)는 오라클에서 dead code라서
+`decideFlee`가 정하는 자동 도주(PWIMPY·PFEARS)의 이동 dispatch는 연결되지 않았다. PWIMPY 임계값(`wimpyValue`)은 `wimpy{threshold}` 필드로 영속되며([character-flags.md](character-flags.md)), 남은 것은 dispatch 연결이다(#198). MDINVI 은신 플레이어 탐지는 소비처가 없고, 몬스터 자체 도주(MFLEER)는 오라클에서 dead code라서
 둘 다 이식하지 않았다.
 
 ### 도망 명령 (#198)
@@ -428,6 +428,10 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
     ([`name-matching.md`](name-matching.md) §id 지목).
   - 스키마가 막는 조합이 핸들러에 오면(`toRoomTargetSelector`가 `undefined`) 라우터와 같은 문구
     (`BAD_PAYLOAD_MESSAGE`)의 `bad_payload`로 끊는다. `target` 없이 `ordinal`만 실린 입력은 스키마가 거부한다.
+- **공격 시 은신 해제(#247)**: 공격자의 PHIDDN은 쿨다운 게이트와 대상 해석을 통과한 뒤, 공격 타이머 세팅 앞에서
+  `releaseStealth`로 푼다(`command5.c:130`). 다음 두 차이가 있다. (a) 사람 지목 공격은 원본이 해제 뒤 PvP를 거부하지만 포트는
+  일괄 거부가 앞서 은신이 유지된다(PvP를 연결하는 #248에서 해제 위치를 옮긴다). (b) 원본 attack의 실명·이미 공격 중
+  거부가 포트에 없어 해당 경우에도 은신이 풀린다(이전부터의 차이). 도망 명령은 출구가 정해진 뒤 은신을 푼다.
 
 - **지연 바인딩 슬롯**: 조립한 핸들러는 `world/combatTickBinding.ts`의 슬롯에 `bindCombatTick`으로 1회
   꽂혀 world runtime의 `onCombatTick`에 연결된다. boot가 슬롯을 1회 만들어 `onCombatTick`은 worldRuntime에,
@@ -582,7 +586,7 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 **Non-goal(다른 토픽 담당)**:
 - 장비 용해(MDISIT)와 명중 후 방어구 마모 → #205(착용 슬롯·내구도 substrate 없음).
 - exp드레인의 `lower_prof`(숙련 하향) → proficiency[5] 배열(E6).
-- MDINVI 은신 플레이어 탐지 → 은신 플래그 substrate를 다루는 토픽(현재 없음).
+- MDINVI 은신 플레이어 탐지 → 후속 토픽(은신 플래그는 #247이 연결했으나 탐지 소비처는 아직 없다).
 - tier5 class 검사 시점 재배치(D5) — 범위 밖(#221), [magic.md](magic.md) as-built 참조.
 - 플레이어 사망 페널티(exp 손실, 부활, 레벨 하락) → progression(#81) `applyPlayerDeath` 담당. 이 토픽은
   몬스터 사망 분배만 다룬다.
@@ -627,7 +631,8 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
     몬스터 행동 주기(`nextActionAt`, 민첩 기반 2~3초)를 그대로 따르므로 첫 공격이 최대 2~3초 늦다. `combatTick`이
     `nextActionAt`을 건드리지 않는 계약 때문이다.
   - **은신·투명 필터 입력(D7)**: PHIDDN·PDMINV는 `hidden`·`dmInvisible` 필드에서
-    `composeCharacterFlags`가 파생하므로 필터가 실효한다. 두 필드를 켜는 명령은 아직 없어(#247 등) 현재 플레이어에게는 꺼져 있다
+    `composeCharacterFlags`가 파생하므로 필터가 실효한다. `hidden`은 숨어 명령(#247)이 켜므로 숨은 플레이어는 선공 후보에서 빠지고,
+    `dmInvisible`을 켜는 명령은 아직 없어 현재 플레이어에게는 꺼져 있다
     ([character-flags.md](character-flags.md)). PINVIS는 `buffs`의 활성 SINVIS에서 파생되므로, 저장된 활성 투명 버프가 있는 플레이어는
     MDINVI 없는 몬스터의 후보에서 빠진다. 후보 flags는 진입 때 조립한 전투상태 스냅샷이 아니라 선공 tick 시각에
     `composeCharacterFlags`로 다시 합성한 값(`currentFlags` seam)이라, 버프가 만료된 뒤 첫 행동 tick부터 다시 후보가 된다. 플레이 중 투명 버프를 새로 거는 라이브 경로(버프 시전 #229, 아이템 delivery)는 아직 없다. #122는 공격 주문만 연결했다.

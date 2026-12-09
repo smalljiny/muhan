@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 19`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 20`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(18 → 19)는 #198의 `combat:flee` 명령과 `combat:flee` 이벤트 신설, `world:presence` `moved-out`의 필수 필드 `fled` 추가다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하고, 구버전 클라가 `strictObject`의 모르는 키 `fled`를 거부하기 때문에 올렸다.
+- 직전 bump(19 → 20)는 #247의 `world:hide` 명령과 `world:hid`·`world:hideObserved`·`world:stealthFailed` 이벤트 신설, `world:presence`의 `change` 유니온에 `concealed`·`revealed` variant 추가다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`과 신규 `change`를 거부하기 때문에 올렸다.
+- 그 전 bump(18 → 19)는 #198의 `combat:flee` 명령과 `combat:flee` 이벤트 신설, `world:presence` `moved-out`의 필수 필드 `fled` 추가다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하고, 구버전 클라가 `strictObject`의 모르는 키 `fled`를 거부하기 때문에 올렸다.
 - 그 전 bump(17 → 18)는 인벤 패널의 `inventory:added` 필드 추가다. 삽입 위치 `index`(0 이상 정수)가 필수 필드로 더해졌다. 구버전 클라가 `strictObject`의 모르는 키를 거부하고, 구버전 서버의 `inventory:added`는 새 필수 필드가 없어 신버전 클라가 거부하기 때문에 올렸다.
 - 그 전 bump(16 → 17)는 스탯·전투 패널의 `character:stats` 필드 추가다. 능력치 5-튜플 `stats`와 `gold`가 필수 필드로 더해졌다. 구버전 클라가 `strictObject`의 모르는 키를 거부하고, 구버전 서버의 `character:stats`는 새 필수 필드가 없어 신버전 클라가 거부하기 때문에 올렸다.
 - 그 전 bump(15 → 16)는 구조화 명령 UI의 명령 필드 추가다. `combat:attack`·`item:get`의 `target`이 선택이 되고 `instanceId`가 더해졌으며, `progress:cast`에 `instanceId`·`characterId`가, `chat:said`에 필수 `speakerName`이 더해졌다. 구버전 서버·클라가 `strictObject`의 모르는 키를 거부하고, 구버전 클라가 `speakerName` 없는 `chat:said`와 `target` 없는 명령 형태를 다루지 못하기 때문에 올렸다.
@@ -105,6 +106,9 @@
   - 출구 선택·도착 판정은 전부 서버가 담당하고 클라는 명령만 보낸다.
   - 비전투 도망은 `error{rule_rejected, "누구에게서 도망가시려구요?"}` 1개로 거부하고 `id`를 반향한다. 라이브 상태·출발 방을 해석하지 못하면 `error{internal}`이다. 굴림 실패·되돌아옴은 명령이 실행된 결과라 거부가 아니라 `combat:flee` 이벤트의 outcome이다.
   - 기준은 [`movement-rooms.md`](movement-rooms.md) §도망 경로와 [`combat.md`](combat.md) §도망 명령이다.
+- `{ type: 'world:hide', id?: string }` — 숨어(#247). 인자가 없다(`progress:train` 선례). 물건 숨기기(`숨겨 <물건>`)는 옮기지 않았고 `숨겨`·`숨어`는 둘 다 자기 은신 명령이다. `id`는 상관 키(선택)다.
+  - 대기 간격·성공률·실명 상한은 전부 서버가 판정한다. 대기 중이면 `error{rule_rejected, "N초동안 기다리세요."}`(1초면 `1초만 기다리세요.`)로 거부하고 `id`를 `correlationId`로 반향한다. 라이브 상태·방을 해석하지 못하면 `error{internal}`이며 대기를 소모하지 않는다.
+  - 시도가 성공이든 실패든 대기를 소모하고 `world:hid` 1개로 답한다. 기준은 [`character-flags.md`](character-flags.md) §은신 라이브 작성자와 해제 지점이다.
 - `{ type: 'progress:cast', spell: string(min 1, max 32), target?: string(min 1, max 32), ordinal?: int(min 1, max 99), instanceId?: string(min 1, max 64), characterId?: string(min 1, max 64), id?: string }` — 공격 주문 시전(#122)과 지원 주문(회복·치유 8종) 시전(#228). 명령 형태는 같고 서버가 주문 종류로 경로를 가른다. 지원 주문의 `target`은 같은 방 플레이어 이름이다.
   - `spell`은 주문명(완전 일치 또는 유일 접두)이며 해석은 서버가 한다. `targetOrdinalPayloadSchema`를 통째로 spread하지 않고(그 블록의 `target`은 필수라 대상 생략과 충돌한다) 필드 단위로 가져와 형태·상한의 단일 출처를 지키되 `target`만 optional로 둔다.
   - **대상 필드 `target`·`instanceId`·`characterId`는 최대 하나**다(`refine`). `instanceId`는 방 안 몬스터, `characterId`는 방 안 사람을 완전 일치로 지목한다. 셋 다 없으면 대상 생략이고, 의미는 주문별 대상 생략 규칙이다(공격 주문·single은 자기대상 등 — [`magic.md`](magic.md) §플레이어 시전).
@@ -128,12 +132,25 @@
   - `shortDesc`는 싣지 않는다(2341방 중 2327방이 빈 문자열).
   - 서버가 싣는 목록은 오라클 방 표시 규칙으로 걸러진 것이다. [`movement-rooms.md`](movement-rooms.md) §방 표시 가시성 필터를 참조한다. 기준은 [`live-world-foundation.md`](live-world-foundation.md)다.
 - `{ type: 'world:presence', roomId: int(min 0), subject: {kind: 'player', characterId: string(min 1), name: string(min 1)}, change: ... }` — 방 입·퇴장 델타. 같은 방의 **다른** 점유자가 들어오거나 나갈 때 그 방에 남은(또는 도착 시점에 있는) 수신자에게 보낸다. `roomId`는 통지가 일어난 방이다.
-  - `change`는 `change` 키로 판별하는 유니온이다: `moved-out`(이동 퇴장, `direction: string(min 1)`·`fled: boolean` 필수) · `moved-in`(이동 도착) · `entered`(접속 진입) · `exited`(세션 종료). 앞 셋은 `announce: boolean`을 싣고, `exited`는 `announce: false` 리터럴만 허용한다(원본이 접속 종료를 알리지 않는다). 방향 필수·`exited` 무음 규칙은 `refine` 없이 strict 판별 유니온이 파싱 단계에서 강제하므로, 다른 변화에 `direction`이 붙으면 거부된다.
+  - `change`는 `change` 키로 판별하는 유니온이다: `moved-out`(이동 퇴장, `direction: string(min 1)`·`fled: boolean` 필수) · `moved-in`(이동 도착) · `entered`(접속 진입) · `exited`(세션 종료) · `concealed`(은신 시작, v20) · `revealed`(은신 해제, v20). `moved-out`·`moved-in`·`entered`는 `announce: boolean`을 싣고, `exited`·`concealed`·`revealed`는 `announce: false` 리터럴만 허용한다(원본이 접속 종료·은신 전이를 알리지 않는다). 방향 필수·무음 규칙은 `refine` 없이 strict 판별 유니온이 파싱 단계에서 강제하므로, 다른 변화에 `direction`이 붙으면 거부된다.
+  - `concealed`·`revealed`는 같은 방의 은신 전이로 점유자 목록만 바꾼다. 같은 방 점유자가 숨어에 성공하면 `concealed`(목록에서 제거), 숨어 실패·해제 지점 명령·이동 은신 실패로 다시 보이게 되면 `revealed`(목록에 추가, 이미 있으면 멱등)다. 주체 본인에게는 보내지 않는다. arrived 성격(목록에 추가)은 `moved-in`·`entered`·`revealed`, departed 성격(목록에서 제거)은 `moved-out`·`exited`·`concealed`다.
+  - 숨은 주체(PHIDDN)의 `moved-in`·`entered`·`exited`는 이벤트 자체를 보내지 않는다. 이벤트가 `subject`를 싣고 클라가 `announce`와 무관하게 목록에 넣으므로 보내면 이름이 샌다. `moved-out`은 원본대로 보낸다.
   - `fled`는 `moved-out`에만 있고(다른 변화에 붙으면 거부) 도망(`combat:flee`)으로 떠났는지를 가른다(v19). 표시 문구만 달라지고 점유자 목록 갱신은 걸어 나간 경우와 같다. 생산자가 빠뜨리지 않도록 필수이며 서버가 방송 ctx의 `mode === 'flee'`로 채운다. `announce` 규칙(`PDMINV` 등)은 이동과 같다.
-  - `announce`는 원본 문장을 출력할지 여부다. 은신·투명 억제는 이벤트를 막지 않고 `announce`만 `false`로 만든다 — 점유자 목록 갱신은 항상 일어난다. 판정은 이동자 플래그만 보며 수신자별로 달라지지 않는다([`character-flags.md`](character-flags.md)).
+  - `announce`는 원본 문장을 출력할지 여부다. DM 투명(`PDMINV`) 억제는 이벤트를 막지 않고 `announce`만 `false`로 만든다 — 점유자 목록 갱신은 일어난다. 은신(`PHIDDN`) 주체의 등장·종료는 이벤트를 보내지 않는다(위). 판정은 이동자 플래그만 보며 수신자별로 달라지지 않는다([`character-flags.md`](character-flags.md)).
   - `subject.kind`는 확장용 판별자다(지금은 `'player'`뿐). `subject.name`은 `world:room`의 `occupants[].name`과 같은 출처다. 이름을 해석하지 못하면 서버가 이벤트를 생략한다.
   - `world:room` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트). 이동자 본인에게는 보내지 않는다.
   - 기준은 [`movement-rooms.md`](movement-rooms.md)·[`live-world-foundation.md`](live-world-foundation.md)다.
+- `{ type: 'world:hid', succeeded: boolean }` — 숨어 결과 통지(#247). `world:hide`가 은신 굴림까지 간 경우 **본인에게만** 1회 보낸다(핸들러 반환). `succeeded`는 굴림 성공 여부다.
+  - 상태 이벤트라 **`correlationId`를 싣지 않는다**. 대기 중 거부는 이 이벤트가 아니라 `error{rule_rejected}`다. 관찰자 목록 변화는 `world:presence`의 `concealed`·`revealed`가 따로 알린다.
+  - 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['world:hid'] = true`, 실패도 해제).
+  - 클라는 `당신은 애써 숨어보려고 합니다.`를 항상 그리고, `succeeded`이면 `당신은 성공적으로 숨었습니다.`를 이어 그린다. 전투 로그 대상이 아니라 이벤트 로그에 남는다(`combatLogFilter`는 false).
+- `{ type: 'world:hideObserved', actor: { characterId: string(min 1), name: string(min 1) }, succeeded: boolean }` — 숨어 관찰자 통지(#247). 같은 방의 **본인을 뺀** 점유자 각자에게 1건씩 보낸다(`item:observed` 선례). 원본은 성공해도 방에 알리므로(as-shipped) `succeeded`와 무관하게 보내고, 이미 숨은 채 다시 시도해도 보낸다 — 숨은 사람의 이름이 그 방에 드러나는 의도적 노출이다.
+  - 문장 전용이라 점유자 목록은 건드리지 않는다(목록 델타는 `world:presence`가 단일 출처). 클라는 `X이(가) 그림자 사이로 숨었습니다.`(`succeeded`) 또는 `X이(가) 애써 숨어보려고 합니다.`를 그린다.
+  - **`correlationId`를 싣지 않는다.** 다른 사람이 일으킨 통지이고 **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['world:hideObserved'] = false`). 전투 로그 대상이 아니다.
+- `{ type: 'world:stealthFailed' }` — 이동 은신 실패 통지(#247). 숨은 채 이동하다 은신 유지 굴림에 져(`lost-roll`) 은신이 풀렸을 때만 **이동하는 본인에게** 보낸다. 필드가 없다(원본 문구에 인자가 없다). 은신 이동 자격이 없어 굴림 없이 풀리는 경우는 원본에 문구가 없어 보내지 않는다.
+  - 이동 결과(`world:room`)나 거부 응답(`error`)보다 먼저 반환 배열에 실린다. 이동이 목적지 측 게이트에서 거부돼도 실패 알림 뒤에 거부 응답이 간다.
+  - 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['world:stealthFailed'] = true`). 전투 로그 대상이 아니다. 클라 문장은 `당신은 은신술을 사용하는데 실패하였습니다.`다.
+  - 기준은 [`movement-rooms.md`](movement-rooms.md) §은신 유지 단계다.
 - `{ type: 'chat:said', channel: 'say'|'yell'|'broadcast'|'emote', speakerCharacterId: string(min 1), speakerName: string(min 1), text: string(min 1, max 512), target?: string(min 1, max 64) }` — 채널 fan-out을 받는 쪽에 보내는 통지. `ChannelDeliveryContext`와 1:1로 매핑되며, 발화자는 `speakerCharacterId`로 평탄화하고 `speakerName`은 그대로 옮긴다. `speakerName`은 서버가 전달 전에 해석한 발화 시점의 표시 이름이고, 이름을 해석하지 못한 화자의 발화는 서버가 전달하지 않는다. 인바운드 `chat:message`와 이름을 다르게 해(said vs message) 방향을 구분한다. 길이 상한은 인바운드 chat 명령과 같은 값을 아웃바운드에도 적용한다.
 - `{ type: 'progress:trained', level: int(min 1), levelsGained: int(min 0), experience: int(min 0), gold: int(min 0), hpCurrent: int(min 0), mpCurrent: int(min 0), stats: [int×5], prestige: 'invincible'|'caretaker'|'none' }` — 수련 성공 통지. `train()`이 확정한 성장 결과 스냅샷을 본인에게 1회 보낸다.
   - `world:room` 선례를 따라 **`correlationId`를 싣지 않는다**. 상태 이벤트이기 때문이다. 거부할 때만 `error`로 상관 키를 돌려준다.
