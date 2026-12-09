@@ -6,7 +6,7 @@ import type { EntryLogger } from '../world/liveCharacterEntry.js'
 import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
-import { projectRoomView, type IsOccupantHidden } from '../world/roomView.js'
+import { createRoomViewProjector, type IsOccupantHidden } from '../world/roomView.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
 import { computeRoundAudience, projectCombatRound } from './combatRoundProjection.js'
 import { sendRevivalNotice } from './revivalNotice.js'
@@ -128,24 +128,23 @@ function sendStats(ctx: RoundContext, characterId: string): void {
   }
 }
 
-/** 관찰자 `observerId` 기준 방 뷰 — 숨은(PHIDDN) 점유자는 관찰자 본인이 아니면 빠진다. */
-function roomEvent(ctx: RoundContext, room: RoomNode, observerId: string): ServerEvent {
-  return {
-    type: 'world:room',
-    ...projectRoomView(room, ctx.deps.resolveCharacterName, {
-      observerId,
-      isOccupantHidden: ctx.deps.isOccupantHidden,
-    }),
-  }
-}
-
 /**
  * (4) 몬스터가 죽었으면 그 방 뷰를 방 점유자 전원에게 보낸다(exclude 없음). 뷰는 수신자별 빌더로 투영한다
  * (#247). 수신자별 뷰 생성·전송 실패는 방 송신기가 그 수신자만 건너뛰며 남기고 던지지 않는다 — 5단계 사망자
  * 이동 알림이 반드시 실행된다.
  */
 function sendRoomViews(ctx: RoundContext, room: RoomNode): void {
-  ctx.deps.sendToRoom(room, (observerId) => roomEvent(ctx, room, observerId))
+  // 관찰자 `observerId` 기준 방 뷰 — 숨은(PHIDDN) 점유자는 관찰자 본인이 아니면 빠진다. 투영기는 전송 1회에
+  // 하나라 점유자 은신 판정·이름을 관찰자끼리 재사용한다.
+  const project = createRoomViewProjector(
+    room,
+    ctx.deps.resolveCharacterName,
+    ctx.deps.isOccupantHidden,
+  )
+  ctx.deps.sendToRoom(room, (observerId): ServerEvent => ({
+    type: 'world:room',
+    ...project(observerId),
+  }))
 }
 
 /**

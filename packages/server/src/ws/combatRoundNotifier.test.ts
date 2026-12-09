@@ -355,6 +355,27 @@ describe('createCombatRoundNotifier', () => {
       expect(h.sent.filter((s) => s.to === 'o1').map((s) => s.event.type)).toEqual(['world:room'])
     })
 
+    it('몬스터 사망 world:room 전송은 점유자 은신 판정을 점유자당 1회만 한다(관찰자 수 무관)', () => {
+      const room = fightRoom('t1', 'o1', 'r1')
+      const h = setup([room])
+      h.place('t1', { hp: 50, mp: 10 })
+      h.place('o1', { hp: 60, mp: 0 })
+      h.place('r1', { hp: 60, mp: 0 })
+      h.combatRegistry.register(makeState('t1', 50, 10))
+      const isOccupantHidden = vi.fn(h.deps.isOccupantHidden)
+
+      createCombatRoundNotifier({ ...h.deps, isOccupantHidden })(
+        makeReport(room, { monsterDied: true }),
+      )
+
+      expect(h.sent.filter((s) => s.event.type === 'world:room').map((s) => s.to)).toEqual([
+        't1',
+        'o1',
+        'r1',
+      ])
+      expect(isOccupantHidden).toHaveBeenCalledTimes(3)
+    })
+
     it('몬스터 사망 world:room은 그 방의 스냅샷이며 방을 떠난 수신자는 받지 않는다', () => {
       const room = fightRoom('t1')
       const h = setup([room])

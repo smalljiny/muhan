@@ -1,7 +1,7 @@
 import type { RoomNode } from 'shared'
 import type { OnRoomChanged } from '../world/roomChangedBinding.js'
 import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
-import { projectRoomView, type IsOccupantHidden } from '../world/roomView.js'
+import { createRoomViewProjector, type IsOccupantHidden } from '../world/roomView.js'
 import { safeLogError, type IsolateLogger } from './isolate.js'
 import type { SendToRoom } from './roomBroadcast.js'
 
@@ -42,12 +42,15 @@ export function createRoomChangedNotifier(deps: RoomChangedNotifierDeps): OnRoom
 
   return (room: RoomNode) => {
     try {
+      // 투영기는 전송 1회에 하나 — 점유자 은신 판정·이름을 관찰자끼리 재사용한다.
+      const project = createRoomViewProjector(
+        room,
+        deps.resolveCharacterName,
+        deps.isOccupantHidden,
+      )
       deps.sendToRoom(room, (observerId) => ({
         type: 'world:room',
-        ...projectRoomView(room, deps.resolveCharacterName, {
-          observerId,
-          isOccupantHidden: deps.isOccupantHidden,
-        }),
+        ...project(observerId),
         refresh: true,
       }))
     } catch (err) {

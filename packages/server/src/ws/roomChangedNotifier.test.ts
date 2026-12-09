@@ -110,6 +110,36 @@ describe('createRoomChangedNotifier', () => {
     })
   })
 
+  it('전송 1회 안에서 점유자 은신 판정·이름 해석을 점유자당 1회만 한다(관찰자 수에 비례하지 않음)', () => {
+    const sent: Array<{ to: string; event: ServerEvent }> = []
+    const sendToRoom = createRoomBroadcast({
+      sendToCharacter: (to, event) => sent.push({ to, event }),
+      logger: { error: vi.fn() },
+    })
+    const isOccupantHidden = vi.fn((id: string) => id === 'p3')
+    const resolveCharacterName = vi.fn((id: string) => `이름:${id}`)
+    const notify = createRoomChangedNotifier({
+      sendToRoom,
+      resolveCharacterName,
+      isOccupantHidden,
+      logger: { error: vi.fn() },
+    })
+    const ids = ['p1', 'p2', 'p3', 'p4']
+    const room = makeRoom({ roomId: 100, occupants: new Set(ids) })
+
+    notify(room)
+
+    expect(sent.map((s) => s.to)).toEqual(ids)
+    expect(isOccupantHidden).toHaveBeenCalledTimes(ids.length)
+    expect(resolveCharacterName).toHaveBeenCalledTimes(ids.length)
+    expect(sent.find((s) => s.to === 'p3')?.event).toMatchObject({
+      occupants: ids.map((id) => ({ characterId: id, name: `이름:${id}` })),
+    })
+    expect(sent.find((s) => s.to === 'p1')?.event).toMatchObject({
+      occupants: ['p1', 'p2', 'p4'].map((id) => ({ characterId: id, name: `이름:${id}` })),
+    })
+  })
+
   it('송신기가 던져도 던지지 않고 로그를 남긴다', () => {
     const { sendToRoom, error, notify } = fixture()
     sendToRoom.mockImplementation(() => {

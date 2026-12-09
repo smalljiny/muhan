@@ -6,7 +6,11 @@ import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { EntryLogger } from '../../world/liveCharacterEntry.js'
 import type { ResolveCharacterName } from '../../world/roomTargetResolvers.js'
-import { projectRoomView, type IsOccupantHidden } from '../../world/roomView.js'
+import {
+  createRoomViewProjector,
+  projectRoomView,
+  type IsOccupantHidden,
+} from '../../world/roomView.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { pickupMoney } from '../../economy/moneyService.js'
 import { resolveGet, type GetOutcome } from '../../items/get.js'
@@ -30,7 +34,8 @@ import type { ReleaseStealth } from '../stealthRelease.js'
  * 일반 아이템은 인벤 삽입)만 쓴다. `resolveRoom`은 by-character 방 리졸버(방 위치 단일 출처는
  * `character.currentRoom`)다. `now`는 관찰자 P-flag 합성 시점이다(`worldClock.currentTick()` 도메인).
  * `markCharacterDirty`(금화)·`markObjectDirty`(일반 아이템 소유 문서)는 write-behind 영속화 seam이다.
- * `newObjectId`는 새 소유 문서 `_id`(Mongo ObjectId 16진 문자열) 생성기다 — 테스트가 결정적 시퀀스를 넣는다. `resolveCharacterName`·`isOccupantHidden`·`sendToRoom`은 wiring이 world:room 생산자·presence 방송기에 준 것과
+ * `newObjectId`는 새 소유 문서 `_id`(Mongo ObjectId 16진 문자열) 생성기다 — 테스트가 결정적 시퀀스를 넣는다.
+ * `resolveCharacterName`·`isOccupantHidden`·`sendToRoom`은 wiring이 world:room 생산자·presence 방송기에 준 것과
  * **같은 인스턴스**다(#3). `sendToRoom`은 수신자별 실패를 삼키지만, 핸들러는 그래도 하위 단계별로 격리한다.
  * `logger`는 그 격리 로그용이다.
  */
@@ -109,7 +114,9 @@ function sendToObservers(
   })
 
   isolateCall(logError, { ...fields, step: 'room' }, '줍기 관찰자 방 뷰 전송 실패', () => {
-    deps.sendToRoom(room, (observerId) => roomViewFor(deps, room, observerId), exclude)
+    // 관찰자 기준 방 뷰 — 숨은(PHIDDN) 다른 점유자를 뺀다(본인은 남긴다, D8). 투영기는 전송 1회에 하나다.
+    const project = createRoomViewProjector(room, deps.resolveCharacterName, deps.isOccupantHidden)
+    deps.sendToRoom(room, (observerId) => ({ type: 'world:room', ...project(observerId) }), exclude)
   })
 }
 

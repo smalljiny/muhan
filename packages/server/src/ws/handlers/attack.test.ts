@@ -845,6 +845,30 @@ describe('createAttackHandler — 은신 해제', () => {
     expect(state !== undefined && F_ISSET(state.flags, PHIDDN)).toBe(false)
   })
 
+  it('만료된 은신(until < now)이 남은 공격자는 hidden을 null로 정리하고 revealed를 1회 보낸다(목록 복귀)', () => {
+    const h = setup({
+      character: makeCharacter({ _id: 'char-1', hidden: { until: NOW - 1 } }),
+      creatures: [makeToughCreature()],
+    })
+
+    const events = run(h.handler, attackCommand('고블린'))
+
+    expect(events[0]).toMatchObject({ type: 'combat:attacked' })
+    expect(h.liveRegistry.get('char-1')?.character.hidden).toBeNull()
+    expect(h.broadcastVisibility).toHaveBeenCalledTimes(1)
+    expect(h.broadcastVisibility).toHaveBeenCalledWith(
+      h.room,
+      { characterId: 'char-1' },
+      'revealed',
+    )
+    // 정리 1회 + 되쓰기 1회 — 마지막 문서도 정리된 상태다(옛 엔트리로 되살리지 않는다).
+    expect(h.markCharacterDirty).toHaveBeenCalledTimes(2)
+    expect(h.markCharacterDirty).toHaveBeenLastCalledWith(
+      'char-1',
+      expect.objectContaining({ hidden: null }),
+    )
+  })
+
   it('숨지 않은 공격자는 해제 헬퍼를 부르되 추가 쓰기·방송이 없다', () => {
     const h = setup({ creatures: [makeToughCreature()] })
 

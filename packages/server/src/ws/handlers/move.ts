@@ -39,12 +39,14 @@ export interface MoveHandlerDeps {
  * 방향 별칭·단축키 해석은 클라이언트 책임이라(D-B) 서버는 해석된 최종 `direction` 문자열만 받아
  * mode를 `directional`로 고정한다(flee/sneak/named를 노출하지 않는다).
  *
- * 점유자 재배치·leave/join 방송·leave/enter 훅은 `tryMove`가 담당한다(tryMove.ts:194-199) —
+ * 점유자 재배치·leave/join 방송·leave/enter 훅은 `tryMove`가 담당한다(`relocateOccupant`, tryMove.ts:200-213) —
  * 핸들러는 occupants Set을 건드리지 않고, 성공 시 `live.character.currentRoom`만 in-place 갱신
  * (immutability 규칙의 승인된 라이브 carve-out)한 뒤 **그 갱신 이후에** 라이브 캐릭터를
  * markCharacterDirty에 흘린다(순서가 뒤집히면 출발 방이 스냅샷에 실린다).
- * tryMove는 거부(gate.ok=false) 시 어떤 mutation·방송보다 먼저 bail하므로(tryMove.ts:186),
- * 거부 경로에서 핸들러는 live·markCharacterDirty를 건드리지 않는다.
+ * tryMove는 거부 시 재배치·이동 방송 전에 bail한다 — 출발 측 거부(tryMove.ts:258)는 은신 단계 앞이라 아무것도
+ * 바꾸지 않고, 목적지 측 거부(tryMove.ts:265)는 은신 단계 뒤라 은신을 잃었으면 해제 헬퍼가 이미 라이브 엔트리
+ * 교체·마킹·`revealed` 방송을 마친 상태다. 어느 쪽이든 거부 경로에서 핸들러 자신은 live·markCharacterDirty를
+ * 건드리지 않는다.
  *
  * 은신 유지 단계(#247 G2·D9): tryMove가 출발 측·목적지 측 게이트 사이에서 굴리고, 은신을 잃으면 해제 헬퍼가
  * 라이브 엔트리를 **새 객체로 교체**한다. 그래서 성공 경로는 tryMove 뒤 레지스트리에서 엔트리를 다시 읽어

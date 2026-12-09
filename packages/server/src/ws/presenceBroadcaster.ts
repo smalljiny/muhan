@@ -21,12 +21,14 @@ import type { SendToRoom } from './roomBroadcast.js'
  * - 바인딩·소켓 유무 판단은 송신기 뒤의 캐릭터 전송 함수가 맡는다. 방송기는 점유자를 걸러 내지 않는다.
  * - 이름이 해석되지 않는(undefined·빈 문자열) 이동자는 이벤트를 만들지 않는다 — `projectRoomView`가
  *   그런 점유자를 목록에서 빼는 기준과 같다.
- * - 숨은(PHIDDN) 주체의 등장(`moved-in`·`entered`)은 이벤트를 만들지 않는다(`isPresenceListed`) —
- *   이벤트가 subject 이름을 싣기 때문이다(#247 PD1). 출발(`moved-out`)은 원본대로 보낸다.
+ * - 숨은(PHIDDN) 주체의 등장(`moved-in`·`entered`)과 종료(`exited`)는 이벤트를 만들지 않는다
+ *   (`isPresenceListed`) — 이벤트가 subject 이름을 싣기 때문이다(#247 PD1). 출발(`moved-out`)은 원본대로 보낸다.
  * - `announce`는 이동자 플래그만으로 판정한다(`isPresenceAnnounced`). 받는 사람별 가시성(PINVIS·PDMINV)은
  *   #129 몫이라 이벤트 객체를 한 번 만들어 모든 수신자에게 같은 값을 보낸다.
  * - `broadcastVisibility`는 은신 전이(`concealed`·`revealed`, announce false)를 같은 수신 규칙으로 보낸다.
- *   주체는 호출 시점에 그 방 점유자여야 한다.
+ *   주체는 호출 시점에 그 방 점유자여야 한다. 방송기는 직전 상태를 모르므로 전이 여부는 호출자가 보장한다 —
+ *   `concealed`는 직전에 활성 은신이 아니었다가 숨은 경우(숨어 성공)에만, `revealed`는 남아 있던 `hidden`을
+ *   푼 경우(해제 헬퍼)에만 부른다.
  *
  * 예외 계약: 방송기는 **절대 예외를 밖으로 던지지 않는다**. 호출자(`tryMove`, 진입 코어의
  * `place/release`)는 방송 뒤에 점유 상태 갱신을 이어 가므로, 방송 예외가 새면 갱신이 중간에 끊긴다.

@@ -456,9 +456,10 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     actor: z.strictObject(occupantRefShape),
     succeeded: z.boolean(),
   }),
-  // 이동 은신 실패 통지 — 숨은 채 이동하다 은신 유지 굴림에 실패하거나 은신 이동 자격이 없어 은신이 풀렸을
-  // 때 **이동하는 본인에게만** 발생한다(원본 command2.c move 은신 분기). 원본 문구에 인자가 없어 필드가
-  // 없다. 이동 결과(world:room)나 거부(error)보다 먼저 반환 배열에 실린다.
+  // 이동 은신 실패 통지 — 숨은 채 이동하다 은신 유지 굴림에 실패해(lost-roll) 은신이 풀렸을 때만 **이동하는
+  // 본인에게** 발생한다(원본 command2.c move 은신 분기의 실패 문구). 은신 이동 자격이 없어 굴림 없이 풀리는
+  // 경우(lost-ineligible)는 원본에 문구가 없어 보내지 않는다. 원본 문구에 인자가 없어 필드가 없다. 이동
+  // 결과(world:room)나 거부(error)보다 먼저 반환 배열에 실린다.
   z.strictObject({
     type: z.literal('world:stealthFailed'),
   }),

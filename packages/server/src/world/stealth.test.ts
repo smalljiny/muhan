@@ -4,10 +4,12 @@ import { approve, goldenFixtureSchema } from 'shared'
 import {
   ASSASSIN,
   CARETAKER,
+  DM,
   FIGHTER,
   INVINCIBLE,
   MAGE,
   RANGER,
+  SUB_DM,
   THIEF,
 } from '../combat/constants.js'
 import {
@@ -74,6 +76,32 @@ describe('hideChance — 클래스 식과 실명 상한 순서', () => {
     expect(hideChance({ class: MAGE, level: 160, dexBonus: 7, blind: false })).toBe(90)
   })
 
+  it('ASSASSIN은 THIEF와 같은 식이다 — L5 B2 → 23, 고레벨은 90 상한', () => {
+    expect(hideChance({ class: ASSASSIN, level: 5, dexBonus: 2, blind: false })).toBe(23)
+    expect(hideChance({ class: ASSASSIN, level: 160, dexBonus: 7, blind: false })).toBe(90)
+  })
+
+  it.each([CARETAKER, SUB_DM, DM])(
+    'class %i(≥ CARETAKER)는 THIEF 식이다 — L5 B2 → 23, 고레벨은 90 상한',
+    (cls) => {
+      expect(hideChance({ class: cls, level: 5, dexBonus: 2, blind: false })).toBe(23)
+      expect(hideChance({ class: cls, level: 160, dexBonus: 7, blind: false })).toBe(90)
+    },
+  )
+
+  it('INVINCIBLE(9)은 CARETAKER 경계 아래라 그 밖 식이다 — L5 B2 → 15', () => {
+    expect(hideChance({ class: INVINCIBLE, level: 5, dexBonus: 2, blind: false })).toBe(15)
+  })
+
+  it('음수 bonus는 그대로 뺀다 — 하한 없이 음수 chance가 된다', () => {
+    // THIEF L1 B-4 → 5 + 6*1 - 12 = -1, FIGHTER L1 B-4 → 5 + 2 - 12 = -5, RANGER L1 B-4 → 5 + 10 - 12 = 3
+    expect(hideChance({ class: THIEF, level: 1, dexBonus: -4, blind: false })).toBe(-1)
+    expect(hideChance({ class: FIGHTER, level: 1, dexBonus: -4, blind: false })).toBe(-5)
+    expect(hideChance({ class: RANGER, level: 1, dexBonus: -4, blind: false })).toBe(3)
+    // 음수 chance면 n = 1도 실패한다(mrand(1,100) <= chance가 거짓).
+    expect(hideSucceeds({ class: THIEF, level: 1, dexBonus: -4, blind: false }, 1)).toBe(false)
+  })
+
   it('실명이면 클래스 식 뒤에 20 상한 — RANGER 276 → 20, 7은 그대로', () => {
     expect(hideChance({ class: RANGER, level: 100, dexBonus: 7, blind: true })).toBe(20)
     expect(hideChance({ class: FIGHTER, level: 1, dexBonus: 0, blind: true })).toBe(7)
@@ -93,7 +121,7 @@ describe('hideWaitInterval — THIEF·ASSASSIN·RANGER 5초, 그 밖 15초', () 
     expect(hideWaitInterval(cls)).toBe(5)
   })
 
-  it.each([0, FIGHTER, INVINCIBLE, CARETAKER, 12])('class %i → 15', (cls) => {
+  it.each([0, FIGHTER, INVINCIBLE, CARETAKER, SUB_DM, DM])('class %i → 15', (cls) => {
     expect(hideWaitInterval(cls)).toBe(15)
   })
 })

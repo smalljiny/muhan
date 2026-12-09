@@ -66,8 +66,8 @@ describe('isPresenceAnnounced — 은신 전이', () => {
 })
 
 /**
- * 목록 전달 판정 — 숨은(PHIDDN) 주체의 등장은 이벤트 자체를 보내지 않는다(PD1, #247).
- * 출발·종료·은신 전이는 플래그와 무관하게 보낸다.
+ * 목록 전달 판정 — 숨은(PHIDDN) 주체의 등장·종료는 이벤트 자체를 보내지 않는다(PD1, #247).
+ * 종료는 원본 `uninit_ply`가 방에 알리지 않고 관찰자 목록에도 이미 없다. 출발·은신 전이는 플래그와 무관하게 보낸다.
  */
 describe('isPresenceListed', () => {
   const all: readonly PresenceChange[] = [
@@ -83,7 +83,7 @@ describe('isPresenceListed', () => {
     ['moved-out', true],
     ['moved-in', false],
     ['entered', false],
-    ['exited', true],
+    ['exited', false],
     ['concealed', true],
     ['revealed', true],
   ])('PHIDDN 주체의 %s → %s', (change, expected) => {
@@ -100,5 +100,9 @@ describe('isPresenceListed', () => {
 
   it('PHIDDN|PDMINV 주체의 moved-in은 전달하지 않는다', () => {
     expect(isPresenceListed(BOTH, 'moved-in')).toBe(false)
+  })
+
+  it('PHIDDN|PDMINV 주체의 exited는 전달하지 않는다', () => {
+    expect(isPresenceListed(BOTH, 'exited')).toBe(false)
   })
 })

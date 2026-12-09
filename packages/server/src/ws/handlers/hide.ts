@@ -78,7 +78,9 @@ function notifyObservers(
  *   4. 굴림(`command5.c:782-796`) — 성공이면 은신을 `now + 300`까지 켠다(D5 — 원본 만료 기준 "마지막 hide
  *      시도 + 300"과 동치). 실패면 끈다(이미 숨어 있었어도). 직전 은신이 없거나 만료면 쓰지 않는다.
  *   5. 통지 — 본인 `world:hid{succeeded}`(반환), 방 관찰자 `world:hideObserved{succeeded}`.
- *      D3: 원본은 성공해도 방에 알린다(as-shipped). 점유자 목록 변화는 presence `concealed`(비은신 →
+ *      D3: 원본은 성공해도 방에 알린다(as-shipped, `command5.c:785`·`:790` `broadcast_rom`). 이미 숨은 상태에서
+ *      다시 시도해도 원본처럼 `world:hideObserved`(이름 포함)를 보낸다 — 숨은 사람의 존재·이름이 그 방에 드러나는
+ *      의도적 노출이다(원본 우선, PHIDDN 여부로 거르지 않는다). 점유자 목록 변화는 presence `concealed`(비은신 →
  *      성공)·`revealed`(활성 은신 → 실패)가 맡는다. 전이 방송은 레지스트리 교체 **뒤**다 — 방송기가 flags를
  *      레지스트리에서 다시 합성한다.
  *
@@ -132,7 +134,8 @@ export function createHideHandler(deps: HideHandlerDeps): CommandHandler {
       deps.markCharacterDirty(characterId, updated)
     }
 
-    // (6) 관찰자 통지(D3) → 은신 전이 방송.
+    // (6) 관찰자 통지(D3) → 은신 전이 방송. 통지는 직전 은신 여부와 무관하다 — 이미 숨은 채 재시도해도 원본처럼
+    //     방에 알린다(의도적 노출, D3).
     notifyObservers(deps, room, characterId, succeeded)
     if (succeeded && !wasHidden)
       deps.presence.broadcastVisibility(room, { characterId }, 'concealed')

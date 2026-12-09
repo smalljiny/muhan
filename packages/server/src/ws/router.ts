@@ -45,8 +45,11 @@ export interface ChatCommandDeps {
   readonly releaseStealth?: ReleaseStealth
 }
 
-/** 이름 출처가 없는 조립의 화자 리졸버 — 항상 미해석이라 채팅 핸들러가 발화를 전달하지 않는다. */
-const resolveNoSpeakerName: ResolveCharacterName = () => undefined
+/**
+ * 이름 출처가 없는 조립의 화자 리졸버 — 항상 미해석이라 채팅 핸들러가 발화를 전달하지 않는다. 라우터 기본값과
+ * 명령 deps 조립(`commandRegistryDeps.ts`)이 이 하나를 공유한다.
+ */
+export const resolveNoSpeakerName: ResolveCharacterName = () => undefined
 
 /**
  * 조건부 등록 명령의 deps 번들 — 명령 하나당 필드 하나다.

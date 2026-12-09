@@ -22,8 +22,9 @@ import { noReleaseStealth, type ReleaseStealth } from '../stealthRelease.js'
  *
  * 은신 해제(#247, 스펙 §3.3): say·yell(`command2.c:672`·`command6.c:50`)과 소셜(`action.c:58`)은 전달 **전에**
  * `releaseStealth(actor.characterId)`로 PHIDDN을 푼다. 포트 chat에는 침묵 검사가 없어 진입 직후(이름 해석 앞)에
- * 부르므로 이름이 미해석이어도 해제는 일어난다. 환호(`broadcast`)는 원본이 풀지 않아 부르지 않는다.
- * 해제가 관찰자 방송(`chat:said`)보다 먼저라 숨은 화자 이름이 방송에서 걸러지지 않는다.
+ * 부르므로 이름이 미해석이어도 해제는 일어난다. `broadcast` 채널은 원본 잡담(`broadsend`, command4.c:493)이고
+ * 원본이 풀지 않아 부르지 않는다(원본 환호 `broadsend2`도 PHIDDN을 풀지 않는다).
+ * 해제가 관찰자 방송보다 먼저라 관찰자는 `revealed`(world:presence)를 `chat:said`보다 먼저 받는다.
  *
  * 매핑:
  * - chat:message → { speaker, speakerName, channel: command.channel, text: command.text }
@@ -44,7 +45,7 @@ export function createChatHandler(
   }
 }
 
-/** 은신을 푸는 채팅 명령인가 — 소셜과 say·yell. 환호(broadcast)는 원본이 풀지 않는다. */
+/** 은신을 푸는 채팅 명령인가 — 소셜과 say·yell. 잡담(broadcast, 원본 broadsend)은 원본이 풀지 않는다. */
 function releasesStealth(command: ClientCommand): boolean {
   return (
     command.type === 'chat:emote' ||

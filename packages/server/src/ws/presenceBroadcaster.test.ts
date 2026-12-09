@@ -201,11 +201,11 @@ describe('createPresenceBroadcaster', () => {
       expect(h.sent[0]?.event).toMatchObject({ change: { change: 'moved-out', announce: true } })
     })
 
-    it('PHIDDN 이동자의 exited는 지금처럼 announce false로 보낸다', () => {
+    it('PHIDDN 주체의 exited는 보내지 않는다(원본 uninit_ply 무통지, 관찰자 목록에 이미 없음)', () => {
       const h = makeHarness({ resolveActorFlags: vi.fn(() => F_SET('', PHIDDN)) })
       h.broadcaster.broadcastLeave(roomWith(1, ACTOR_ID, OBS_B), actor(), EXITED)
-      expect(h.sent.map((s) => s.to)).toEqual([OBS_B])
-      expect(h.sent[0]?.event).toMatchObject({ change: { change: 'exited', announce: false } })
+      expect(h.deps.sendToCharacter).not.toHaveBeenCalled()
+      expect(h.deps.logger.error).not.toHaveBeenCalled()
     })
 
     it('플래그는 이동자 characterId로 조회한다', () => {
@@ -356,6 +356,23 @@ describe('broadcastVisibility — 은신 전이 델타 (PD1)', () => {
     expect(h.deps.sendToCharacter).not.toHaveBeenCalled()
     expect(h.deps.logger.error).toHaveBeenCalledWith(
       expect.objectContaining({ err: boom, change: 'revealed' }),
+      expect.any(String),
+    )
+  })
+
+  it('플래그 조회가 던지면 보내지 않고 던지지 않으며 로깅한다', () => {
+    const boom = new Error('boom')
+    const h = makeHarness({
+      resolveActorFlags: vi.fn(() => {
+        throw boom
+      }),
+    })
+    expect(() =>
+      h.broadcaster.broadcastVisibility(roomWith(4, ACTOR_ID, OBS_B), actor(4), 'concealed'),
+    ).not.toThrow()
+    expect(h.deps.sendToCharacter).not.toHaveBeenCalled()
+    expect(h.deps.logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ err: boom, actorId: ACTOR_ID, change: 'concealed' }),
       expect.any(String),
     )
   })

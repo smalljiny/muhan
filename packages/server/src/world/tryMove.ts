@@ -102,7 +102,7 @@ export interface TryMoveDeps {
    * delete 後에 호출돼야 한다. E4-1b/기본 주입은 no-op이라 이동 로직·기존 테스트가 불변이다.
    */
   readonly onRoomLeft: (room: RoomNode, actor: MoveActor) => void
-  /** 은신 유지 굴림 `mrand(1,100)`(command2.c:474). 호출 여부는 `resolveMoveStealth`가 정한다. */
+  /** 은신 유지 굴림 `mrand(1,100)`(command2.c:475). 호출 여부는 `resolveMoveStealth`가 정한다. */
   readonly stealthRng: StealthRng
   /**
    * 은신 해제 seam — 은신 유지 단계가 `lost-roll`·`lost-ineligible`일 때 출발 방 점유 중(leave 방송 前)에
@@ -219,8 +219,8 @@ export function relocateOccupant(
  * 순서: (1) source 방 해석 → (2) mode별 출구 해석(gate 1 + XNOSEE 제외) → (3) target 해석 →
  * (4) 출발 측 게이트(1b~13) → (5) 은신 유지 단계(14) → (6) 목적지 측 게이트(15~20) → 통과 시
  * (7) relocateOccupant.
- * 어느 게이트든 거부되면 이동을 취소하고(재배치·방송 없음) 거부 결과를 반환한다. 은신 단계의 해제는
- * 목적지 측 거부 뒤에도 남는다(D9 — 원본과 같다).
+ * 어느 게이트든 거부되면 이동을 취소하고(재배치·이동 방송 없음) 거부 결과를 반환한다. 은신 단계의 해제는
+ * 목적지 측 거부 뒤에도 남는다(D9 — 원본과 같다) — 그 해제가 보낸 `revealed` 방송도 함께 남는다.
  */
 export function tryMove(
   deps: TryMoveDeps,

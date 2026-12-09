@@ -10,6 +10,8 @@ import { isolateCall, safeLogError, type IsolateLogger } from './isolate.js'
  * - `event`가 이벤트 객체면 그 하나를 모든 수신자에게 그대로 보낸다. 수신자마다 페이로드가 다른 경로
  *   (관찰자별 `world:room` 점유자 은신 필터, #247)는 `(recipientId) => ServerEvent` 빌더를 넘긴다 —
  *   빌더는 exclude를 거친 수신자마다 한 번, 그 수신자의 격리 안에서 호출된다(새 송신 경로를 만들지 않는다).
+ *   `world:room` 빌더는 전송마다 `createRoomViewProjector`(world/roomView.ts)를 1회 만들어 관찰자 무관 판정을
+ *   수신자끼리 재사용한다 — 수신자마다 `projectRoomView`를 새로 부르면 점유자 플래그 합성이 O(N²)이 된다.
  * - 바인딩·소켓 유무 판단은 `sendToCharacter`가 맡는다. 송신기는 점유자를 걸러 내지 않는다.
  *
  * 예외 계약: 송신기는 **절대 예외를 밖으로 던지지 않는다**. 수신자별 빌드·전송 실패는 그 수신자만 건너뛰고

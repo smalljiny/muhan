@@ -136,7 +136,8 @@ describe('createChatHandler', () => {
 
   /**
    * 은신 해제 지점(#247, 스펙 §3.3) — say·yell(command2.c:672·command6.c:50)과 소셜(action.c:58)은 전달 전에
-   * PHIDDN을 푼다. 환호(broadcast)는 원본이 풀지 않는다. 포트 chat에는 침묵 검사가 없어 진입 직후 해제한다.
+   * PHIDDN을 푼다. 잡담(broadcast, 원본 broadsend)은 원본이 풀지 않는다. 포트 chat에는 침묵 검사가 없어 진입 직후
+   * 해제한다.
    */
   describe('은신 해제', () => {
     function spyRelease() {
@@ -175,7 +176,7 @@ describe('createChatHandler', () => {
       )
     })
 
-    it('환호(broadcast) 채널은 은신을 풀지 않는다(원본 불변)', () => {
+    it('잡담(broadcast, 원본 broadsend) 채널은 은신을 풀지 않는다(원본 불변)', () => {
       const { port, deliver } = spyPort()
       const release = spyRelease()
       const handler = createChatHandler(port, resolveName, release)

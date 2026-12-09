@@ -911,6 +911,20 @@ describe('createCastHandler — 은신 해제', () => {
       expectReleased(h)
     })
 
+    it('대상 거부(없는 대상)도 ⑤ 통과 뒤라 은신을 푼다', () => {
+      const h = castSetup({ character: supportCaster() })
+
+      const events = run(h.handler, castCommand(nameOf(SPELL_NO.SVIGOR), { target: '없는사람' }))
+
+      expect(events).toEqual([expect.objectContaining({ code: 'rule_rejected' })])
+      expectReleased(h)
+      expect(h.broadcastVisibility).toHaveBeenCalledWith(
+        h.room,
+        { characterId: actor.characterId },
+        'revealed',
+      )
+    })
+
     it('자기 시전 성공은 1회 풀고 마지막 마킹 문서도 hidden === null이다', () => {
       const h = castSetup({ character: supportCaster() })
 

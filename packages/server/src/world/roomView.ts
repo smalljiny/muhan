@@ -41,9 +41,9 @@ import { F_ISSET, OHIDDN, OSCENE, OINVIS, MHIDDN, MINVIS } from './hexFlags.js'
  *
  * **같은 전제에 기대는 두 번째 지점**: `ws/presenceBroadcaster.ts`의 `world:presence`는 `announce`가
  * false여도 `subject`(characterId·name)를 싣고, 클라이언트는 announce와 무관하게 그 사람을 점유자
- * 목록에 넣는다. PHIDDN 몫은 닫혔다(#247) — 숨은 주체의 등장(`moved-in`·`entered`)은 이벤트 자체를
- * 보내지 않고(`world/presence.ts` `isPresenceListed`), 같은 방에서 은신이 켜지고 풀리면 `concealed`·
- * `revealed`(announce false)로 관찰자 목록에서 빼고 넣는다. 출발(`moved-out`)은 원본대로 보낸다. PINVIS·
+ * 목록에 넣는다. PHIDDN 몫은 닫혔다(#247) — 숨은 주체의 등장(`moved-in`·`entered`)과 종료(`exited`)는
+ * 이벤트 자체를 보내지 않고(`world/presence.ts` `isPresenceListed`), 같은 방에서 은신이 켜지고 풀리면
+ * `concealed`·`revealed`(announce false)로 관찰자 목록에서 빼고 넣는다. 출발(`moved-out`)은 원본대로 보낸다. PINVIS·
  * PDMINV 몫은 #129에 남는다 — 1번 게이트를 그쪽으로 넓힐 때 `isPresenceListed`도 함께 넓혀야 한다.
  *
  * **세 번째 지점**: `ws/handlers/attack.ts`의 `buildObservedEvent`가 보내는 `combat:observed`도
@@ -52,6 +52,7 @@ import { F_ISSET, OHIDDN, OSCENE, OINVIS, MHIDDN, MINVIS } from './hexFlags.js'
  *
  * 1번 게이트가 관찰자를 변환 인자로 요구하므로 `world:room`은 방 단위 fan-out 캐시가 아니라 수신자별
  * 페이로드다 — 방 단위 전송 경로는 `SendToRoom`의 수신자별 이벤트 빌더로 투영한다(`ws/roomBroadcast.ts`).
+ * 그 빌더는 전송마다 `createRoomViewProjector`를 1회 만들어 관찰자 무관 판정을 관찰자끼리 재사용한다.
  *
  * 두 flags 표현이 섞인다: 출구는 바이트당 한 원소인 `number[]`라 `door.hasFlag`, 아이템·몬스터는
  * 16자 hex string이라 `hexFlags.F_ISSET`을 쓴다.
@@ -80,13 +81,13 @@ function isCreatureHidden(flags: string): boolean {
   return F_ISSET(flags, MHIDDN) || F_ISSET(flags, MINVIS)
 }
 
+/** characterId가 지금 은신(PHIDDN) 중이면 true — wiring이 1회 만들어 모든 방 뷰 생산자가 공유한다. */
+export type IsOccupantHidden = (characterId: string) => boolean
+
 /**
  * 점유자 가시성 — 누가 보는가(`observerId`)와 어떤 점유자가 숨었는가(`isOccupantHidden`, PHIDDN).
  * 선택 인자로 두지 않는다: 새 호출처가 필터를 빠뜨리면 타입 단계에서 드러나야 한다(누락은 과다 노출).
  */
-/** characterId가 지금 은신(PHIDDN) 중이면 true — wiring이 1회 만들어 모든 방 뷰 생산자가 공유한다. */
-export type IsOccupantHidden = (characterId: string) => boolean
-
 export interface OccupantVisibility {
   /** 이 뷰를 받는 캐릭터. 숨어 있어도 본인 뷰에는 본인이 남는다(D8). */
   readonly observerId: string
@@ -94,34 +95,17 @@ export interface OccupantVisibility {
   readonly isOccupantHidden: IsOccupantHidden
 }
 
-/**
- * 방 노드를 표시용 뷰로 변환한다. 입력 `room`과 그 하위 배열·객체를 변형하지 않고 새 배열·새
- * 객체만 만든다(프로젝트 immutability 규칙).
- *
- * @param room 변환할 라이브 방 노드
- * @param resolveCharacterName characterId → 표시 이름 리졸버. `undefined`(미접속·미해석)나 빈
- *   문자열을 돌려준 점유자는 목록에서 빠진다 — 와이어 계약이 `name`에 최소 1자를 요구한다.
- * @param visibility 관찰자 기준 점유자 은신 판정. 관찰자 본인이 아닌 숨은 점유자는 이름을 해석하기 전에 뺀다.
- */
-export function projectRoomView(
-  room: RoomNode,
-  resolveCharacterName: (characterId: string) => string | undefined,
-  visibility: OccupantVisibility,
-): RoomView {
-  const occupants: RoomView['occupants'] = []
-  for (const characterId of room.occupants) {
-    if (characterId !== visibility.observerId && visibility.isOccupantHidden(characterId)) continue
-    const name = resolveCharacterName(characterId)
-    if (name) occupants.push({ characterId, name })
-  }
+/** 관찰자 기준 방 뷰 투영기 — 같은 방·같은 전송 안에서 관찰자마다 부른다. */
+export type RoomViewProjector = (observerId: string) => RoomView
 
+/** 관찰자 무관 부분(출구·아이템·몬스터). 방 노드만으로 정해진다. */
+function projectRoomBase(room: RoomNode): Omit<RoomView, 'occupants'> {
   return {
     roomId: room.roomId,
     // 빈 문자열도 그대로 옮긴다 — 표시 fallback('이름 없는 곳'·'설명이 없다.')은 표시 계층 담당이다.
     name: room.name,
     longDesc: room.longDesc,
     exits: room.exits.filter((exit) => !isExitHidden(exit.flags)).map((exit) => exit.name),
-    occupants,
     // `contains`(컨테이너 중첩 아이템)로 재귀하지 않는다 — 오라클 방 표시는 바닥 아이템만 나열한다.
     items: room.items
       .filter((item) => !isItemHidden(item.flags))
@@ -134,4 +118,70 @@ export function projectRoomView(
         level: creature.level,
       })),
   }
+}
+
+/** 성공한 결과만 기억하는 키별 캐시 — 던지면 기억하지 않아 다음 호출이 다시 계산한다. */
+function memoize<V>(compute: (key: string) => V): (key: string) => V {
+  // 값이 undefined일 수 있어(미해석 이름) 상자로 감싸 "없음"과 구분한다.
+  const cache = new Map<string, { readonly value: V }>()
+  return (key) => {
+    const hit = cache.get(key)
+    if (hit !== undefined) return hit.value
+    const value = compute(key)
+    cache.set(key, { value })
+    return value
+  }
+}
+
+/**
+ * 방 단위 수신자별 전송용 투영기를 만든다. 반환 함수는 관찰자마다 `projectRoomView`와 같은 뷰를 같은 판정
+ * 순서로 돌려주되, 관찰자 무관 결과 — 출구·아이템·몬스터 투영, 점유자별 은신 판정, 점유자별 이름 — 를 이
+ * 투영기 안에서 캐시해 관찰자끼리 재사용한다. 관찰자마다 점유자 전원의 플래그를 다시 합성하던 O(N²) 판정이
+ * 점유자당 1회로 줄고, 관찰자별로 남는 것은 점유자 순회뿐이다.
+ *
+ * 생성 시점에는 아무것도 계산하지 않는다. 판정·해석이 던지면 그 관찰자 호출만 던지고 결과를 기억하지 않는다 —
+ * 관찰자 본인의 은신 판정은 건너뛰므로 실패 범위가 `projectRoomView`를 관찰자마다 부를 때와 같다(방 송신기의
+ * 수신자별 격리 계약). 반환 뷰의 출구·아이템·몬스터 배열은 관찰자끼리 공유하므로 소비자는 변형하지 않는다.
+ *
+ * 투영기는 한 전송 안에서만 쓴다 — 전송을 넘겨 보관하면 그 사이의 방·은신·이름 변화가 반영되지 않는다.
+ */
+export function createRoomViewProjector(
+  room: RoomNode,
+  resolveCharacterName: (characterId: string) => string | undefined,
+  isOccupantHidden: IsOccupantHidden,
+): RoomViewProjector {
+  let base: Omit<RoomView, 'occupants'> | undefined
+  const hiddenOf = memoize(isOccupantHidden)
+  const nameOf = memoize(resolveCharacterName)
+  return (observerId) => {
+    const occupants: RoomView['occupants'] = []
+    for (const characterId of room.occupants) {
+      if (characterId !== observerId && hiddenOf(characterId)) continue
+      const name = nameOf(characterId)
+      if (name) occupants.push({ characterId, name })
+    }
+    base ??= projectRoomBase(room)
+    return { ...base, occupants }
+  }
+}
+
+/**
+ * 방 노드를 표시용 뷰로 변환한다. 입력 `room`과 그 하위 배열·객체를 변형하지 않고 새 배열·새
+ * 객체만 만든다(프로젝트 immutability 규칙).
+ *
+ * @param room 변환할 라이브 방 노드
+ * @param resolveCharacterName characterId → 표시 이름 리졸버. `undefined`(미접속·미해석)나 빈
+ *   문자열을 돌려준 점유자는 목록에서 빠진다 — 와이어 계약이 `name`에 최소 1자를 요구한다.
+ * @param visibility 관찰자 기준 점유자 은신 판정. 관찰자 본인이 아닌 숨은 점유자는 이름을 해석하지 않고 뺀다.
+ */
+export function projectRoomView(
+  room: RoomNode,
+  resolveCharacterName: (characterId: string) => string | undefined,
+  visibility: OccupantVisibility,
+): RoomView {
+  return createRoomViewProjector(
+    room,
+    resolveCharacterName,
+    visibility.isOccupantHidden,
+  )(visibility.observerId)
 }

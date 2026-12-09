@@ -7,8 +7,8 @@ import type { BroadcastVisibility } from './presenceBroadcaster.js'
 import { createStealthRelease, noReleaseStealth } from './stealthRelease.js'
 
 /**
- * 은신 해제 공통 헬퍼 — "활성 은신이면 풀고 라이브 교체·dirty·revealed 방송"을 한 번에 한다(#247, 스펙 §3.2).
- * 이미 null이거나 만료된 은신은 쓰지 않는다.
+ * 은신 해제 공통 헬퍼 — "hidden이 남아 있으면(만료 포함) 풀고 라이브 교체·dirty·revealed 방송"을 한 번에
+ * 한다(#247, 스펙 §3.2). hidden이 null이거나 키가 없으면 쓰지 않는다.
  */
 
 const NOW = 1000
@@ -54,7 +54,6 @@ function makeHarness(
   const release = createStealthRelease({
     liveRegistry: { get, register },
     markCharacterDirty,
-    now: () => NOW,
     resolveRoom,
     presence: { broadcastVisibility },
   })
@@ -98,6 +97,38 @@ describe('createStealthRelease — 활성 은신 해제', () => {
     expect(hiddenAtBroadcast).toBeNull()
   })
 
+  it('만료된 hidden(until < now)이 남아 있어도 null로 정리하고 revealed를 방송한다(관찰자 목록 복귀)', () => {
+    const live: LiveCharacter = {
+      character: makeCharacter({ hidden: { until: NOW - 1 } }),
+      inventory: [],
+    }
+    const h = makeHarness(live)
+
+    const result = h.release(ACTOR)
+
+    expect(result?.character.hidden).toBeNull()
+    expect(h.register).toHaveBeenCalledTimes(1)
+    expect(h.markCharacterDirty).toHaveBeenCalledWith(ACTOR, result?.character)
+    expect(h.broadcastVisibility).toHaveBeenCalledTimes(1)
+    expect(h.broadcastVisibility).toHaveBeenCalledWith(h.room, { characterId: ACTOR }, 'revealed')
+  })
+
+  it('연속 두 번 호출하면 두 번째는 무동작이고 첫 반환 엔트리를 그대로 돌려준다', () => {
+    const live: LiveCharacter = {
+      character: makeCharacter({ hidden: { until: NOW + 5 } }),
+      inventory: [],
+    }
+    const h = makeHarness(live)
+
+    const first = h.release(ACTOR)
+    const second = h.release(ACTOR)
+
+    expect(second).toBe(first)
+    expect(h.register).toHaveBeenCalledTimes(1)
+    expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)
+    expect(h.broadcastVisibility).toHaveBeenCalledTimes(1)
+  })
+
   it('입력 라이브 엔트리는 불변이다(이전 참조의 hidden 유지)', () => {
     const character = makeCharacter({ hidden: { until: NOW + 10 } })
     const live: LiveCharacter = { character, inventory: [] }
@@ -115,7 +146,6 @@ describe('createStealthRelease — 쓰지 않는 경우', () => {
   it.each<[string, Partial<Character>]>([
     ['hidden: null', { hidden: null }],
     ['hidden 키 부재', {}],
-    ['만료(until === now - 1)', { hidden: { until: NOW - 1 } }],
   ])('%s → register·mark·broadcast 0회, 기존 엔트리를 그대로 반환한다', (_name, over) => {
     const live: LiveCharacter = { character: makeCharacter(over), inventory: [] }
     const h = makeHarness(live)

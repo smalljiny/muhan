@@ -173,3 +173,32 @@ describe('broadcastToObservers', () => {
     expect(h.logger.error.mock.calls[0]?.[0]).toMatchObject({ step: 'room' })
   })
 })
+
+describe('broadcastToObservers — 2b 방 뷰 전송 1회 캐시', () => {
+  it('수신자별 빌더가 점유자 은신 판정을 관찰자 수와 무관하게 점유자당 1회만 한다', () => {
+    const ids = ['actor', 'o1', 'o2', 'o3']
+    const room = makeRoom({ roomId: 3, occupants: new Set(ids) })
+    const sendToRoom = vi.fn<ObserverBroadcastDeps['sendToRoom']>()
+    const isOccupantHidden = vi.fn((id: string) => id === 'o2')
+    const deps: ObserverBroadcastDeps = {
+      sendToRoom,
+      resolveCharacterName: (id) => `이름:${id}`,
+      isOccupantHidden,
+      logger: { error: vi.fn() },
+    }
+
+    broadcastToObservers(deps, room, 'actor', {
+      observed: () => OBSERVED,
+      killed: true,
+      logFields: {},
+    })
+    const roomCall = sendToRoom.mock.calls.find(([, event]) => typeof event === 'function')
+    const builder = roomCall?.[1]
+    for (const observerId of ['o1', 'o2', 'o3']) eventFor(builder, observerId)
+
+    expect(isOccupantHidden).toHaveBeenCalledTimes(ids.length)
+    expect(eventFor(builder, 'o2')).toMatchObject({
+      occupants: ids.map((id) => ({ characterId: id, name: `이름:${id}` })),
+    })
+  })
+})

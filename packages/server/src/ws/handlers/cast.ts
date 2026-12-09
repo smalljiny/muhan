@@ -98,7 +98,9 @@ function castAtCreature(
  * ## ①~⑥ 통과 뒤에만 조립하고, 게이트·대상을 통과한 뒤에만 등록한다
  * ①~⑥은 플래그·방·등록 상태의 `nextCastAt`(미등록 0)만으로 판정한다 — 조립(인벤토리 비례 비용)은 그 뒤다.
  * ⑦·⑧용 시전자는 `assemblePlayerCombatState`로 **순수 조립**한 상태에서 만든다(등록 상태가 있으면 hp·mp·
- * 대기시간을 carry로 이어받는다). 거부 갈래는 레지스트리·문서·몬스터를 건드리지 않는다(G2).
+ * 대기시간을 carry로 이어받는다). 거부 갈래는 전투 레지스트리·몬스터를 건드리지 않고 시전 결과(HP·MP·영역·
+ * 대기시간)를 문서에 쓰지 않는다(G2). 예외는 은신 해제 하나다 — ⑥ 이후 거부(⑦·⑧·대상 거부 포함)는 위 해제가
+ * 이미 라이브 엔트리 교체·마킹·`revealed` 방송을 마친 뒤다.
  *
  * ## ★ 실행 뒤 라이브 엔트리를 다시 읽는다
  * 몬스터를 처치하면 사망 seam이 경험치를 올린 새 엔트리를 등록한다 — 시작 시점 `live`로 되쓰면 그
@@ -242,8 +244,8 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
       // 재조립 前에 등록 상태에 쓴다 — `toCarry`가 다음 단계의 새 전투상태로 이어 나른다(D6, 비영속).
       // registry에서 다시 꺼내는 것은 실행 중 사망 seam이 엔트리를 교체했을 수 있어서다(스펙 §3.3).
       // 미등록이면 실행에 쓴 state에 써서 대기시간이 우회되지 않게 한다.
-      const current = deps.combatRegistry.get(casterId) ?? state
-      current.nextCastAt = now + spellCooldownSeconds(state.class)
+      const registeredState = deps.combatRegistry.get(casterId) ?? state
+      registeredState.nextCastAt = now + spellCooldownSeconds(state.class)
     }
     const nextLive = { ...relive, character }
     deps.liveRegistry.register(nextLive)

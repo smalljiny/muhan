@@ -1,7 +1,7 @@
 import type { RoomNode, ServerEvent } from 'shared'
 import type { EntryLogger } from '../world/liveCharacterEntry.js'
 import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
-import { projectRoomView, type IsOccupantHidden } from '../world/roomView.js'
+import { createRoomViewProjector, type IsOccupantHidden } from '../world/roomView.js'
 import { isolateCall, safeLogError } from './isolate.js'
 import type { SendToRoom } from './roomBroadcast.js'
 
@@ -63,21 +63,21 @@ export function broadcastToObservers(
   )
 
   // 2b — 사망 방 뷰. 수신자마다 그 관찰자 기준으로 숨은 점유자를 뺀다(빌더 예외는 그 수신자만 건너뛴다).
+  // 투영기는 전송 1회에 하나 — 점유자 은신 판정·이름을 관찰자끼리 재사용한다.
   if (!broadcast.killed) return
   isolateCall(
     logError,
     { ...fields, step: 'room' },
     '관찰자 방 뷰 전송 실패 — 2b만 건너뛴다',
     () => {
+      const project = createRoomViewProjector(
+        room,
+        deps.resolveCharacterName,
+        deps.isOccupantHidden,
+      )
       deps.sendToRoom(
         room,
-        (observerId) => ({
-          type: 'world:room',
-          ...projectRoomView(room, deps.resolveCharacterName, {
-            observerId,
-            isOccupantHidden: deps.isOccupantHidden,
-          }),
-        }),
+        (observerId) => ({ type: 'world:room', ...project(observerId) }),
         exclude,
       )
     },

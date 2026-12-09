@@ -413,7 +413,6 @@ describe('createMoveHandler', () => {
       const release = createStealthRelease({
         liveRegistry,
         markCharacterDirty,
-        now: () => 0,
         resolveRoom: () => source,
         presence: { broadcastVisibility: vi.fn() },
       })
@@ -450,6 +449,21 @@ describe('createMoveHandler', () => {
       expect(last.hidden).toBeNull()
       expect(last.currentRoom).toBe(200)
       expect(entries.get('me')?.character).toMatchObject({ hidden: null, currentRoom: 200 })
+    })
+
+    it('자격 없는 숨은 이동자(lost-ineligible)는 알림 없이 해제되고 world:room 하나만 보낸다', () => {
+      const { handler, entries, markDirty } = setupHidden(1)
+      const thief = entries.get('me')
+      if (thief === undefined) throw new Error('fixture')
+      // FIGHTER(4)는 은신 이동 자격이 없다 — 굴림 없이 조용히 해제(원본 command2.c:467-492에 문구 없음).
+      entries.set('me', { ...thief, character: { ...thief.character, class: 4 } })
+
+      const event = handler({ type: 'world:move', direction: '동' }, actor)
+
+      expect(event).toEqual(ROOM_200_ARRIVAL_EVENT)
+      expect(entries.get('me')?.character).toMatchObject({ hidden: null, currentRoom: 200 })
+      const last = markDirty.mock.calls.at(-1)?.[2] as Character
+      expect(last).toMatchObject({ hidden: null, currentRoom: 200 })
     })
 
     it('굴림 n = chance(23)면 은신을 유지하고 world:room 하나만 보낸다(dex는 stats[dexterity])', () => {

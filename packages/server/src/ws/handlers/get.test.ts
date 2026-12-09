@@ -148,7 +148,6 @@ function makeDeps(options: {
     createStealthRelease({
       liveRegistry: registry,
       markCharacterDirty,
-      now: () => NOW,
       resolveRoom: (_id: string) => options.room,
       presence: { broadcastVisibility },
     }),
@@ -856,6 +855,41 @@ describe('createGetHandler — 은신 해제', () => {
     const after = registry.get(ACTOR_ID)
     expect(after?.inventory.map((o) => o._id)).toEqual([NEW_OBJECT_ID])
     expect(after?.character.hidden).toBeNull()
+  })
+
+  it('방 미해석(internal)이면 은신을 풀지 않는다', () => {
+    const { deps, registry, releaseStealth } = makeDeps({ character: makeChar(HIDDEN) })
+
+    const events = run(deps, { type: 'item:get', target: '장검', id: 'h3' })
+
+    expect(events[0]).toMatchObject({ type: 'error', code: 'internal' })
+    expect(releaseStealth).not.toHaveBeenCalled()
+    expect(registry.get(ACTOR_ID)?.character.hidden).toEqual({ until: NOW + 100 })
+  })
+
+  it('라이브 미등록(internal)이면 해제 헬퍼를 부르지 않는다', () => {
+    const { deps, releaseStealth } = makeDeps({ room: makeRoom({ items: [makeSword()] }) })
+
+    const events = run(deps, { type: 'item:get', target: '장검', id: 'h4' })
+
+    expect(events[0]).toMatchObject({ type: 'error', code: 'internal' })
+    expect(releaseStealth).not.toHaveBeenCalled()
+  })
+
+  it('해제 헬퍼가 undefined를 돌려주면 조회한 엔트리로 폴백해 줍기를 마친다', () => {
+    const room = makeRoom({ items: [makeSword()] })
+    const { deps, registry } = makeDeps({ character: makeChar(), room })
+
+    const events = run(
+      { ...deps, releaseStealth: () => undefined },
+      {
+        type: 'item:get',
+        target: '장검',
+      },
+    )
+
+    expect(events.map((e) => e.type)).toEqual(['item:got', 'inventory:added', 'world:room'])
+    expect(registry.get(ACTOR_ID)?.inventory.map((o) => o._id)).toEqual([NEW_OBJECT_ID])
   })
 
   it('숨지 않은 줍는 사람은 해제 헬퍼를 부르되 추가 마킹이 없다', () => {

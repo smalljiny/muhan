@@ -109,14 +109,13 @@ function makeDeps(options: {
   const markCharacterDirty = vi.fn<MarkCharacterDirty>()
   const markObjectDeleted = vi.fn<MarkObjectDeleted>()
   const now = vi.fn(() => NOW)
-  // 실 해제 헬퍼를 같은 레지스트리·마킹으로 조립해 spy로 감싼다(#247). 자기 시계를 써서 `now` 1회 합성
-  // 단언(T7.2)과 섞이지 않게 한다.
+  // 실 해제 헬퍼를 같은 레지스트리·마킹으로 조립해 spy로 감싼다(#247). 헬퍼는 시계를 읽지 않아 `now` 1회
+  // 합성 단언(T7.2)과 섞이지 않는다.
   const broadcastVisibility = vi.fn<BroadcastVisibility>()
   const releaseStealth = vi.fn<ReleaseStealth>(
     createStealthRelease({
       liveRegistry: registry,
       markCharacterDirty,
-      now: () => NOW,
       resolveRoom: () => makeRoom({ roomId: 1 }),
       presence: { broadcastVisibility },
     }),

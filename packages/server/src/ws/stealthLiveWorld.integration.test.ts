@@ -339,4 +339,67 @@ describe('은신 라이브 월드 — 프로덕션 조립 경로', () => {
     expect(h.eventsFor(B)).toEqual([])
     expect(h.live(A).hidden).toEqual({ until: START_TICK + 300 })
   })
+  it('E: 숨은 채(영속 hidden 활성) 재접속하면 같은 방 관찰자는 entered를 받지 않는다', async () => {
+    const hiddenSeed = { ...thief(), hidden: { until: START_TICK + 300 } }
+    const world = await buildWorld({ seeds: [hiddenSeed, player(B, B_NAME, ARENA)] }, [B])
+    const { h } = world
+
+    await h.enter(A)
+
+    expect(h.arena.occupants.has(A)).toBe(true)
+    expect(presenceFor(h, B)).toEqual([])
+    expect(h.wiring.liveWorldBinding.isOccupantHidden(A)).toBe(true)
+    const viewB = h.wiring.liveWorldBinding.isOccupantHidden(B)
+    expect(viewB).toBe(false)
+    expect(h.logger.error).not.toHaveBeenCalled()
+  })
+
+  it('F: 숨은 A의 세션이 끝나면 관찰자는 exited를 받지 않는다(원본 uninit_ply 무통지)', async () => {
+    const world = await buildWorld({ seeds: [thief(), player(B, B_NAME, ARENA)] }, [A, B])
+    const { h } = world
+    hideSuccessfully(world)
+    h.clearSent()
+
+    h.wiring.lifecyclePort.onSessionEnd({
+      accountId: `acct-${A}`,
+      characterId: A,
+      reason: 'graceExpired',
+    })
+
+    expect(h.arena.occupants.has(A)).toBe(false)
+    expect(presenceFor(h, B)).toEqual([])
+    expect(h.logger.error).not.toHaveBeenCalled()
+  })
+
+  it('F 대조: 숨지 않은 A의 세션이 끝나면 관찰자는 exited를 받는다', async () => {
+    const world = await buildWorld({ seeds: [thief(), player(B, B_NAME, ARENA)] }, [A, B])
+    const { h } = world
+
+    h.wiring.lifecyclePort.onSessionEnd({
+      accountId: `acct-${A}`,
+      characterId: A,
+      reason: 'graceExpired',
+    })
+
+    expect(presenceFor(h, B).map((e) => e.change)).toEqual([{ change: 'exited', announce: false }])
+  })
+
+  it('G: 은신이 만료된 뒤 해제 지점 명령(말하기)을 하면 관찰자는 revealed로 A를 목록에 되돌린 뒤 chat:said를 받는다', async () => {
+    const world = await buildWorld({ seeds: [thief(), player(B, B_NAME, ARENA)] }, [A, B])
+    const { h } = world
+    hideSuccessfully(world)
+    h.setNow(START_TICK + 301)
+    h.clearSent()
+
+    combatRngScript.load([])
+    world.run(A, { type: 'chat:message', channel: 'say', text: '안녕' })
+
+    expect(h.eventsFor(B).map((e) => e.type)).toEqual(['world:presence', 'chat:said'])
+    expect(presenceFor(h, B)[0]).toMatchObject({
+      subject: { characterId: A, name: A_NAME },
+      change: { change: 'revealed', announce: false },
+    })
+    expect(h.live(A).hidden).toBeNull()
+    expect(h.lastSaved(A)?.hidden).toBeNull()
+  })
 })

@@ -187,8 +187,6 @@ export function setup(options: SetupOptions = {}): AttackHarness {
     createStealthRelease({
       liveRegistry: { get: rawGet, register: (entry) => liveRegistry.register(entry) },
       markCharacterDirty,
-      // 핸들러의 `nowFn` 계수(명령당 1회)에 섞이지 않게 같은 값을 돌려주는 별도 시계를 쓴다.
-      now: () => now,
       resolveRoom: () => (options.roomless === true ? undefined : room),
       presence: { broadcastVisibility },
     }),

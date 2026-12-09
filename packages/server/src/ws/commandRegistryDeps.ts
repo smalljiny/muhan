@@ -1,10 +1,6 @@
 import type { LiveWorldBinding } from './liveWorldBinding.js'
 import type { LiveWorldWiring } from './liveWorldWiring.js'
-import type { GameCommandDeps } from './router.js'
-import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
-
-/** 이름 출처 없는 조립의 화자 리졸버 — 항상 미해석이라 발화는 전달되지 않는다(라우터 기본값과 같은 규칙). */
-const resolveNoSpeakerName: ResolveCharacterName = () => undefined
+import { resolveNoSpeakerName, type GameCommandDeps } from './router.js'
 
 /** 명령 deps 조립이 읽는 라이브 월드 묶음 필드. */
 export type CommandDepsWiring = Pick<

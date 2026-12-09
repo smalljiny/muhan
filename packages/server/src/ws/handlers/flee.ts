@@ -33,7 +33,8 @@ import type { ReleaseStealth } from '../stealthRelease.js'
  *   `evaluateDestinationGates`)와 이동 은신 유지 단계는 타지 않고 재배치(`relocateOccupant`)만 공유한다.
  * - `rng`: 출구별 굴림 `rng(1,100)`. 공격과 같은 `CombatRng` 인스턴스다.
  * - `now`: flags 합성 기준 단조 틱.
- * - `markCharacterDirty`: write-behind 영속화. 성공·손실 경로에서 정확히 1회 부른다.
+ * - `markCharacterDirty`: write-behind 영속화. 핸들러는 성공·손실 경로에서 정확히 1회 부른다(숨어 있었으면
+ *   해제 헬퍼가 그와 별도로 해제 문서를 1회 마킹한다).
  * - `resolveCharacterName`: 도착 방 `world:room` 점유자 이름 리졸버(진입 경로와 같은 인스턴스).
  * - `isOccupantHidden`: 도착 방 `world:room` 점유자 은신(PHIDDN) 판정(진입 경로와 같은 인스턴스, #247).
  * - `releaseStealth`: 은신 해제 헬퍼(#247) — 출구가 정해진 뒤 도망자의 은신을 푼다(공격과 같은 참조, #3).
@@ -177,7 +178,8 @@ function respondFled(deps: FleeHandlerDeps, flight: Flight, route: FleeRoute): F
  *
  * ## 영속화
  * fled는 손실이 없어도 방 위치가 바뀌므로 새 문서를 1회 마킹한다(P13 — 라이브 참조 in-place 갱신 대신 새 문서).
- * failed는 마킹하지 않는다. bounced는 경험치를 잃었을 때만 마킹한다.
+ * failed는 마킹하지 않는다. bounced는 경험치를 잃었을 때만 핸들러가 마킹한다. 이와 별도로 fled·bounced에서
+ * 도망자에게 `hidden`이 남아 있었으면 해제 헬퍼가 해제 문서를 1회 마킹한다(failed는 출구 전이라 풀지 않는다).
  */
 export function createFleeHandler(deps: FleeHandlerDeps): CommandHandler {
   return (

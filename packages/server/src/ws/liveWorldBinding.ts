@@ -28,8 +28,8 @@ export interface LiveWorldBinding {
 
 /**
  * roomId → world:room 방 뷰 파생기를 만든다. 변환 규칙(숨김 아이템·몬스터·비밀 출구 제외, 점유자 이름
- * 해석, 관찰자 기준 숨은 점유자 제외)은 전부 `projectRoomView`가 담당하고 이 함수는 방 해석만 얹는다 — 이동 경로(handlers/move.ts)가
- * 같은 변환을 직접 호출하므로 진입·이동 페이로드가 구조적으로 같다.
+ * 해석, 관찰자 기준 숨은 점유자 제외)은 전부 `projectRoomView`가 담당하고 이 함수는 방 해석만 얹는다 —
+ * 이동 경로(handlers/move.ts)가 같은 변환을 직접 호출하므로 진입·이동 페이로드가 구조적으로 같다.
  *
  * exits는 반드시 exit **이름**(ExitEdge.name)이다 — `world:room.exits`는 이름 목록이지 인덱스가 아니다
  * (tryMove selector 계약, tryMove.ts:145). 미해석 방은 undefined를 돌려 enterCommand가 world:room을 생략하게 한다.

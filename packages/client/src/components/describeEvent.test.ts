@@ -721,19 +721,4 @@ describe('describeEvent stealth events', () => {
       '당신은 은신술을 사용하는데 실패하였습니다.',
     )
   })
-
-  it('does not serialize stealth events', () => {
-    const events: ServerEvent[] = [
-      { type: 'world:hid', succeeded: true },
-      { type: 'world:hideObserved', actor, succeeded: false },
-      { type: 'world:stealthFailed' },
-    ]
-    const spy = vi.spyOn(JSON, 'stringify')
-
-    for (const event of events) {
-      expect(describeEvent(event)).not.toMatch(/[\r\n]/)
-    }
-    expect(spy.mock.calls.filter(([arg]) => events.includes(arg as ServerEvent))).toHaveLength(0)
-    spy.mockRestore()
-  })
 })

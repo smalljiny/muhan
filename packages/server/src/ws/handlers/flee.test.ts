@@ -124,7 +124,6 @@ function setup(fixture: Fixture = {}) {
     createStealthRelease({
       liveRegistry: { get: rawGet, register: (entry) => registry.register(entry) },
       markCharacterDirty,
-      now: () => NOW,
       resolveRoom: () => graph.get(SOURCE),
       presence: { broadcastVisibility },
     }),
@@ -543,5 +542,42 @@ describe('createFleeHandler — 은신 해제', () => {
     ])
     expect(h.releaseStealth).toHaveBeenCalledTimes(1)
     expect(h.registry.get(ME)?.character.hidden).toBeNull()
+  })
+
+  it('팔라딘 level 21 bounced는 은신을 풀고 손실을 반영한 마지막 마킹 문서도 hidden === null이다', () => {
+    const h = setup({
+      character: { ...PALADIN_21, ...HIDDEN },
+      rooms: [sourceRoom(), targetRoom({ lolevel: 50 })],
+      rolls: [1],
+    })
+
+    const events = h.run()
+
+    expect(events[0]).toMatchObject({ outcome: { kind: 'bounced' }, expLost: 60 })
+    expect(h.releaseStealth).toHaveBeenCalledTimes(1)
+    expect(h.registry.get(ME)?.character).toMatchObject({ hidden: null, experience: 940 })
+    // 해제 1회 + 손실 반영 1회 — 손실 반영이 옛 엔트리로 hidden을 되살리지 않는다.
+    expect(h.markCharacterDirty).toHaveBeenCalledTimes(2)
+    expect(h.markCharacterDirty).toHaveBeenLastCalledWith(
+      ME,
+      expect.objectContaining({ hidden: null, experience: 940, currentRoom: SOURCE }),
+    )
+  })
+
+  it('팔라딘 level 21 fled는 은신을 풀고 손실·도착을 함께 반영한 문서가 hidden === null이다', () => {
+    const h = setup({ character: { ...PALADIN_21, ...HIDDEN }, rolls: [1] })
+
+    const events = h.run()
+
+    expect(events[0]).toMatchObject({ outcome: { kind: 'fled' }, expLost: 60 })
+    expect(h.registry.get(ME)?.character).toMatchObject({
+      hidden: null,
+      experience: 940,
+      currentRoom: TARGET,
+    })
+    expect(h.markCharacterDirty).toHaveBeenLastCalledWith(
+      ME,
+      expect.objectContaining({ hidden: null, experience: 940, currentRoom: TARGET }),
+    )
   })
 })

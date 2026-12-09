@@ -14,7 +14,8 @@ import type { AutonomicRng } from './autonomic.js'
  * |                | `groupSize(max)`  | `mrand(1, n)`                                  |
  * | `CreatureRng`  | `(baseGold)`      | `mrand(gold/10, gold)` (C 정수 나눗셈 → trunc) |
  * | `AutonomicRng` | `(max)`           | `mrand(1,100)` (scavenge 15%·wander traffic%)  |
- * | `StealthRng`   | `()`              | `mrand(1,100)` (move 은신 유지, command2.c:474) |
+ * | `StealthRng`   | `()`              | `mrand(1,100)` (move 은신 유지 command2.c:475,  |
+ * |                |                   | hide 성공 굴림 command5.c:782)                 |
  *
  * 분포 충실도: 오라클 `mrand`의 결과 범위 `[a, b]`(양끝 포함)와 각 게이트의 임계만 보존한다. 범위 안의
  * 미세한 불균등은 libc `rand()`의 모듈로 편향에서 오며 플랫폼마다 달라 재현 기준이 없으므로, 범위 안은
