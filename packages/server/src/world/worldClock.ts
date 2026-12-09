@@ -6,6 +6,11 @@
  * (`tickSec % intervalSec === 0`)로 해당 슬롯의 실행 시점만 걸러 호출한다. 즉 서로 다른 주기
  * (매초·N초)의 주기 작업을 하나의 단조 tick 위에 얹는 프레임워크다.
  *
+ * 틱 기준: 카운터는 initialTick(기본 0)에서 시작해 1초마다 1씩 오른다. 운영 부트는 epoch 초
+ * (bootTickFromEpochMs에 부팅 시각을 넣은 값)를 initialTick으로 넘겨, 재시작한 프로세스의 틱이 이전 프로세스의 틱
+ * 이상이 되게 한다(저장된 until과 같은 기준). 실제 시각은 부팅 때 한 번만 읽고 매 tick에는 읽지 않는다 —
+ * 이벤트 루프 지연으로 초가 건너뛰면 modulo 게이트 슬롯이 실행되지 않을 수 있기 때문이다.
+ *
  * 슬롯 격리: 한 슬롯의 run이 throw해도 try/catch로 잡아 logger로 기록하고 다음 슬롯을 계속
  * 호출한다. 한 슬롯의 실패가 틱 전체나 형제 슬롯을 죽이지 않는다.
  *
@@ -43,6 +48,13 @@ export interface WorldClockOptions {
   readonly clock?: SchedulerClock
   /** 슬롯 실패 logger(기본 NOOP_WORLD_TICK_LOGGER). */
   readonly logger?: WorldTickLogger
+  /** 카운터 시작값(초, 0 이상 정수 — 기본 0). 첫 tick은 initialTick + 1이다. */
+  readonly initialTick?: number
+}
+
+/** epoch 밀리초를 부트 틱(epoch 초, 내림)으로 바꾼다. 운영 부트의 initialTick 시드 계산용 순수 함수. */
+export function bootTickFromEpochMs(epochMs: number): number {
+  return Math.floor(epochMs / 1000)
 }
 
 export class WorldClock {
@@ -52,12 +64,17 @@ export class WorldClock {
 
   /** 활성 interval 핸들(정지 상태면 null). */
   private handle: IntervalHandle | null = null
-  /** 단조 tick 카운터(초). onTick에서 호출 전 pre-increment → 첫 tick=1. */
-  private tickCounter = 0
+  /** 단조 tick 카운터(초). onTick에서 호출 전 pre-increment → 첫 tick=initialTick+1. */
+  private tickCounter: number
 
   constructor(options: WorldClockOptions = {}) {
     this.clock = options.clock ?? defaultClock
     this.logger = options.logger ?? NOOP_WORLD_TICK_LOGGER
+    const initialTick = options.initialTick ?? 0
+    if (!Number.isInteger(initialTick) || initialTick < 0) {
+      throw new RangeError(`initialTick은 0 이상 정수여야 한다: ${initialTick}`)
+    }
+    this.tickCounter = initialTick
   }
 
   /** 실행 중이면 true(테스트·검사용). */

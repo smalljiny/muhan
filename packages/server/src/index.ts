@@ -15,7 +15,7 @@ import type { SaveLogger } from './save/logger.js'
 import { loadObjectTemplates } from './items/objectTemplate.js'
 import { loadWorldGraph } from './world/worldGraph.js'
 import { assertReviveRoom } from './progression/death.js'
-import { WorldClock, type WorldTickLogger } from './world/worldClock.js'
+import { WorldClock, bootTickFromEpochMs, type WorldTickLogger } from './world/worldClock.js'
 import { createGameTime } from './world/gameTime.js'
 import { createCheckExitsSlot } from './world/checkExits.js'
 import { createWorldRuntime } from './world/worldRuntime.js'
@@ -86,7 +86,12 @@ async function boot(): Promise<void> {
   const worldTickLogger: WorldTickLogger = {
     error: (context, message) => app.log.error(context, message),
   }
-  const worldClock = new WorldClock({ logger: worldTickLogger })
+  // 틱은 부팅 시 epoch 초에서 시작한다 — 재시작한 프로세스의 틱이 이전 프로세스 틱 이상이 되어 저장된 until과
+  // 같은 기준을 쓴다(D1). 실제 시각은 여기서 한 번만 읽고 이후 카운터는 1초마다 1씩 오른다(D2).
+  const worldClock = new WorldClock({
+    logger: worldTickLogger,
+    initialTick: bootTickFromEpochMs(Date.now()),
+  })
   // 절대 틱 seam — **1회 생성해 공유**한다(liveWorldWiring #3 불변식의 boot 쪽 적용). worldRuntime 훅
   // (활성화·리스폰)과 P-flag 합성이 같은 기준선을 봐야 만료 판정이 갈리지 않는데, 두 번 만들면 나중에
   // 한쪽만 다른 시계로 갈아끼워도 타입·테스트가 잡지 못한다(둘 다 `() => number`다).
