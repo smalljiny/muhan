@@ -28,8 +28,8 @@ import { F_ISSET, OHIDDN, OSCENE, OINVIS, MHIDDN, MINVIS } from './hexFlags.js'
  *    보유자는 예외 통과)·`PDMINV`(DM 투명) 플레이어를 제외한다. 이 함수의 `occupants`는 이름이
  *    해석되면 무조건 싣는다. 아이템(`isItemHidden`)·몬스터(`isCreatureHidden`)에 대칭 필터가 있는
  *    것과 달리 점유자에만 없다는 점이 함정이다. 아직 누출 경로가 없는 근거: `PHIDDN`·`PDMINV`는
- *    `character/flags.ts`의 파티션 표상 영속 경로가 없어 `composeCharacterFlags`가 항상 0을
- *    돌려주고, `PINVIS`는 `buffs`(SINVIS)에서 파생되나 그 버프를 거는 라이브 writer가 버프 시전(#229)
+ *    이제 영속 필드(`hidden`·`dmInvisible`)에서 `composeCharacterFlags`로 합성되지만 그 필드를 켜는
+ *    명령(숨어 #247, DM 투명)이 아직 없고, `PINVIS`는 `buffs`(SINVIS)에서 파생되나 그 버프를 거는 라이브 writer가 버프 시전(#229)
  *    전까지 없다. #229가 연결되면 이 필터를 함께 열어야 한다.
  * 2. **광원·실명 게이트 없음** — `room.c:540`은 어두운 방에서 광원이 없거나 관찰자가 `PBLIND`면
  *    이름·설명·출구·내용물 **전부**를 숨기고 "너무 어두워서 볼 수가 없습니다."만 출력한다. 이 포트는

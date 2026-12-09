@@ -219,7 +219,7 @@ function pickUpObject(
  * - #222 D6 일반 아이템은 OTEMPP·OPERMT·OHIDDN 플래그 전이만 한다(`toOwnedObject`) — 방 영구 아이템
  *   재생성은 다루지 않는다. 주운 MONEY는 사라진다.
  * - #196 D6 `모두` 줍기는 지원하지 않는다 — 이름 질의로 처리된다.
- * - #196 D8 PHIDDN 해제는 생략한다 — 영속 경로가 없어 항상 0이다.
+ * - #196 D8 PHIDDN 해제는 생략한다 — PHIDDN은 `hidden` 필드로 표현되나 해제 지점 이식은 #247 범위다.
  * - #196 D12·D14 금액 범위 밖이면 `resolveGet`이 상태 변경 **전에** `overflow`로 거부하고, 가산은
  *   `pickupMoney`를 재사용한다.
  *

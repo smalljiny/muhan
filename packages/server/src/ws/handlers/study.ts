@@ -92,9 +92,8 @@ const REJECT_MESSAGES: Record<StudyFailure | 'not-found', string> = {
  *
  * ## 미재현 divergence 3건
  * ① **`PHIDDN` 해제 미재현** — 오라클은 연마 성공 시 `F_CLR(ply_ptr, PHIDDN)`(magic1.c:328)으로 은신을
- *    푼다. 이 포트의 `composeCharacterFlags`는 **타이머 보유 효과 전용**이라 `PHIDDN`에 영속 경로가 없고
- *    (`character/flags.ts` 파티션 표의 마지막 행 — 구조적으로 봉쇄된 비트), 따라서 세울 수도 해제할 수도
- *    없다. 그 비트의 영속 표현이 정해지기 전에는 재현 불가다. <!-- 추적 이슈: #121 -->
+ *    푼다. 이 포트에서 `PHIDDN`은 영속 필드 `hidden`으로 표현되고 `composeCharacterFlags`가 합성하지만,
+ *    해제 지점 이식은 #247(숨어) 범위라 여기서는 풀지 않는다. <!-- 추적 이슈: #247 -->
  * ② **성향 실패 시 방 낙하 보류** — 오라클은 `alignment` 실패 시 비법서를 손에서 떼어 방 바닥에 떨어뜨린다
  *    (`del_obj_crt` + `add_obj_rom`, magic1.c:315-316). 이 포트의 `objectOwnerSchema`에는 room owner가
  *    없어(`character`|`bank` 둘뿐) 아이템을 방으로 옮길 표현 자체가 없으므로 인벤에 잔류시킨다. **즉

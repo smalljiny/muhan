@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { SPELL_NO, SPELL_CATALOG, type Character } from 'shared'
 import { composeCharacterFlags } from './flags.js'
-import { F_ISSET, PHIDDN, PDMINV, PWIMPY, PCHAOS, PFAMIL, PUPDMG } from '../world/hexFlags.js'
+import { F_ISSET, PUPDMG } from '../world/hexFlags.js'
 import {
   grantPoison,
   grantDisease,
@@ -14,7 +14,7 @@ import { projectResistFlags, projectBuffFlags } from '../magic/buffEffects.js'
 import { grantBuff } from '../magic/spellDuration.js'
 
 /**
- * flags 합성 테스트 — 세 변환(status·resist·buff)의 OR 결과와 **비트 소유권 파티션**을 고정한다.
+ * flags 합성 테스트 — 네 변환(status·resist·buff·personality)의 OR 결과와 **비트 소유권 파티션**을 고정한다.
  *
  * anti-drift 원칙: 기대 비트 집합도, 활성화할 주문 목록도 프로덕션 자료구조(TIMED_BUFF_META·
  * RESIST_FLAG_BY_SPELL·TIMED_BUFF_SPELLS·RESIST_SPELLS)에서 파생하지 않고 리터럴로 적는다. 파생하면
@@ -33,8 +33,12 @@ const STATUS_BITS = [16, 41, 42, 43, 44]
 const RESIST_BITS = [30, 32, 36, 38]
 /** buff 변환 소유 비트 — PBLESS(0)·PINVIS(2)·PPROTE(8)·PLIGHT(17)·PDMAGI(20)·PDINVI(21)·PLEVIT(25)·PFLYSP(31)·PKNOWA(33)·PBRWAT(37). */
 const BUFF_BITS = [0, 2, 8, 17, 20, 21, 25, 31, 33, 37]
-/** 미소유(범위 밖) 비트 — PHIDDN(1)·PDMINV(10)·PWIMPY(14)·PCHAOS(28)·PFAMIL(55)·PUPDMG(59). */
-const UNOWNED_BITS = [PHIDDN, PDMINV, PWIMPY, PCHAOS, PFAMIL, PUPDMG]
+/** personality 변환 소유 비트 — PHIDDN(1)·PDMINV(10)·PWIMPY(14)·PCHAOS(28)·PFAMIL(55). */
+const PERSONALITY_BITS = [1, 10, 14, 28, 55]
+/** 비-타이머 성격 비트(은신 PHIDDN 제외) — PDMINV(10)·PWIMPY(14)·PCHAOS(28)·PFAMIL(55). */
+const UNTIMED_PERSONALITY_BITS = [10, 14, 28, 55]
+/** 미소유 — PUPDMG(59), #249. */
+const UNOWNED_BITS = [PUPDMG]
 
 /** resist 4주문(리터럴 열거 — RESIST_SPELLS 파생 금지). */
 const RESIST_SPELL_NOS = [SPELL_NO.SRFIRE, SPELL_NO.SRMAGI, SPELL_NO.SRCOLD, SPELL_NO.SSSHLD]
@@ -100,12 +104,26 @@ function withBuffs(base: Character, spellNos: readonly number[]): Character {
   return spellNos.reduce((c, spellNo) => grantBuff(c, spellNo, UNTIL), base)
 }
 
-/** 세 출처를 전부 활성화한 Character — 활성화 집합의 단일 출처(케이스별 재조립 금지). */
-function makeAllActive(): Character {
-  return withBuffs(withAllStatus(makeCharacter()), [...RESIST_SPELL_NOS, ...BUFF_SPELL_NOS])
+/** 성격 플래그 5종을 전부 켠 Character(은신은 UNTIL까지 활성). */
+function withAllPersonality(base: Character): Character {
+  return {
+    ...base,
+    hidden: { until: UNTIL },
+    dmInvisible: true,
+    wimpy: { threshold: 2 },
+    chaos: true,
+    family: { id: 1 },
+  }
 }
 
-describe('composeCharacterFlags — 세 변환 OR 합성', () => {
+/** 네 출처를 전부 활성화한 Character — 활성화 집합의 단일 출처(케이스별 재조립 금지). */
+function makeAllActive(): Character {
+  return withAllPersonality(
+    withBuffs(withAllStatus(makeCharacter()), [...RESIST_SPELL_NOS, ...BUFF_SPELL_NOS]),
+  )
+}
+
+describe('composeCharacterFlags — 네 변환 OR 합성', () => {
   it('무효과 캐릭터는 16자 0을 반환한다', () => {
     const hex = composeCharacterFlags(makeCharacter(), NOW)
     expect(hex).toBe(ZERO16)
@@ -117,8 +135,16 @@ describe('composeCharacterFlags — 세 변환 OR 합성', () => {
   })
 
   it('만료된 효과는 합성에 반영되지 않는다', () => {
-    // until = NOW+100 < now → 전부 만료.
-    expect(composeCharacterFlags(makeAllActive(), UNTIL + 1)).toBe(ZERO16)
+    // until = NOW+100 < now → 타이머 효과(은신 포함) 전부 만료, 비-타이머 성격 4비트만 남는다.
+    expect(setBits(composeCharacterFlags(makeAllActive(), UNTIL + 1))).toEqual(
+      UNTIMED_PERSONALITY_BITS,
+    )
+  })
+
+  it('은신이 만료되면(hidden.until = now - 1) 합성에 PHIDDN(1)이 없다', () => {
+    const hex = composeCharacterFlags(makeCharacter({ hidden: { until: NOW - 1 } }), NOW)
+    expect(F_ISSET(hex, 1)).toBe(false)
+    expect(hex).toBe(ZERO16)
   })
 })
 
@@ -136,6 +162,11 @@ describe('composeCharacterFlags — 비트 소유권 파티션', () => {
   it('buff 단독 활성: 세팅 비트가 buff 소유 비트와 정확히 일치(PFEARS 43·PSILNC 44 미포함)', () => {
     const hex = composeCharacterFlags(withBuffs(makeCharacter(), BUFF_SPELL_NOS), NOW)
     expect(setBits(hex)).toEqual(BUFF_BITS)
+  })
+
+  it('personality 단독 활성: 세팅 비트가 personality 소유 비트와 정확히 일치', () => {
+    const hex = composeCharacterFlags(withAllPersonality(makeCharacter()), NOW)
+    expect(setBits(hex)).toEqual(PERSONALITY_BITS)
   })
 
   /**
@@ -160,13 +191,15 @@ describe('composeCharacterFlags — 비트 소유권 파티션', () => {
     expect(setBits(viaStatus)).toEqual([43, 44])
   })
 
-  it('세 출처 동시 활성: union이 정확히 나온다', () => {
-    const expected = [...STATUS_BITS, ...RESIST_BITS, ...BUFF_BITS].sort((a, b) => a - b)
+  it('네 출처 동시 활성: union이 정확히 나온다', () => {
+    const expected = [...STATUS_BITS, ...RESIST_BITS, ...BUFF_BITS, ...PERSONALITY_BITS].sort(
+      (a, b) => a - b,
+    )
     expect(setBits(composeCharacterFlags(makeAllActive(), NOW))).toEqual(expected)
   })
 
-  it('세 소유 비트 집합은 서로소다(파티션 전제)', () => {
-    const all = [...STATUS_BITS, ...RESIST_BITS, ...BUFF_BITS]
+  it('네 소유 비트 집합은 서로소다(파티션 전제)', () => {
+    const all = [...STATUS_BITS, ...RESIST_BITS, ...BUFF_BITS, ...PERSONALITY_BITS]
     expect(new Set(all).size).toBe(all.length)
   })
 
@@ -200,10 +233,10 @@ describe('composeCharacterFlags — 비트 소유권 파티션', () => {
   })
 })
 
-// 단독 활성 3케이스는 위 파티션 describe가 이미 *정확일치*로 단언하므로 미소유 비트 미세팅을
-// 뜻한다. 여기서는 최대 활성(세 출처 동시) 한 케이스만 명시적으로 고정한다.
+// 단독 활성 4케이스는 위 파티션 describe가 이미 *정확일치*로 단언하므로 미소유 비트 미세팅을
+// 뜻한다. 여기서는 최대 활성(네 출처 동시) 한 케이스만 명시적으로 고정한다.
 describe('composeCharacterFlags — 미소유 비트는 어떤 입력에서도 미세팅', () => {
-  it('전체 활성: PHIDDN·PDMINV·PWIMPY·PCHAOS·PFAMIL·PUPDMG 미세팅', () => {
+  it('전체 활성: PUPDMG(59)만 미세팅(#249)', () => {
     const hex = composeCharacterFlags(makeAllActive(), NOW)
     for (const bit of UNOWNED_BITS) {
       expect(F_ISSET(hex, bit)).toBe(false)
