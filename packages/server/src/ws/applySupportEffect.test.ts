@@ -232,3 +232,33 @@ describe('applySupportEffect — 라이브 미등록 대상', () => {
     expect(s.logger.error).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('applySupportEffect — 잠력격발 유효 최대치(#249)', () => {
+  /** `now === until` 경계까지 활성인 잠력격발 대상. */
+  const activeDoc = (): Character => targetDoc({ upDmg: { until: NOW, readyAt: NOW + 1080 } })
+
+  it('활성 대상의 heal 상한은 기본 최대치 +100이다', () => {
+    const s = setup({ character: activeDoc(), withCombat: true })
+    applySupportEffect(s.deps, TARGET, { kind: 'heal', amount: HP_MAX * 10 }, NOW, CASTER)
+    expect(docOf(s)).toMatchObject({ hpCurrent: HP_MAX + 100, mpCurrent: STATE_MP })
+    expect(s.state).toMatchObject({ hpCurrent: HP_MAX + 100 })
+  })
+
+  it('활성 대상의 fullHeal·restore(manaRestored)는 유효 최대치까지 채운다', () => {
+    const full = setup({ character: activeDoc(), withCombat: false })
+    applySupportEffect(full.deps, TARGET, { kind: 'fullHeal' }, NOW, CASTER)
+    expect(docOf(full).hpCurrent).toBe(HP_MAX + 100)
+
+    const restore = setup({ character: activeDoc(), withCombat: false })
+    const effect: SupportEffect = { kind: 'restore', amount: 0, manaRestored: true }
+    applySupportEffect(restore.deps, TARGET, effect, NOW, CASTER)
+    expect(docOf(restore).mpCurrent).toBe(MP_MAX + 100)
+  })
+
+  it('만료(now = until + 1)된 대상의 heal 상한은 기본 최대치다', () => {
+    const expired = targetDoc({ upDmg: { until: NOW - 1, readyAt: NOW + 1080 } })
+    const s = setup({ character: expired, withCombat: false })
+    applySupportEffect(s.deps, TARGET, { kind: 'heal', amount: HP_MAX * 10 }, NOW, CASTER)
+    expect(docOf(s).hpCurrent).toBe(HP_MAX)
+  })
+})

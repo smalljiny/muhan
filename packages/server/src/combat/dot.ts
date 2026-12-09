@@ -2,8 +2,8 @@ import {
   StatIndex,
   bonusOf,
   clampVital,
-  resolveHpMax,
-  resolveMpMax,
+  resolveEffectiveHpMax,
+  resolveEffectiveMpMax,
   type Character,
   type RoomNode,
 } from 'shared'
@@ -58,6 +58,8 @@ import {
  * ## 독 공식 단일화(T5.1 — 의도된 divergence, D6)
  * 오라클 harm-room 변형 `mrand(1,4)`를 축약해, 독 피해는 어느 분기든 `MAX(1, rng(1,trunc(hpmax/5)) - con)`
  * 단일 공식을 쓴다(이식 누락 아님). 질병은 `MAX(1, rng(1,6) - con)`.
+ * `hpmax`와 말단 재생 클램프는 `ctx.now` 기준 유효 최대치(`resolveEffectiveHpMax/MpMax`)다 — 활성
+ * 잠력격발이면 기본 +100(오라클 `player.c:613·732`가 증가된 hpmax를 읽는다, #249).
  *
  * ## RPPOIS 독 부여(D5)
  * `grantPoison(c, INDEFINITE_UNTIL, 0)`은 기존 poison의 interval도 0으로 덮어쓴다. 오라클 `F_SET(PPOISN)`은
@@ -159,7 +161,7 @@ export function resolvePlayerDot(
   if (harm && hasFlag(roomFlags, RPBEFU)) attackCooldownSec = Math.max(dice(2, 6, 0, rng), 6)
 
   if (poisoned || grantsPoison) {
-    hp -= Math.max(1, rng(1, Math.trunc(resolveHpMax(base) / 5)) - con)
+    hp -= Math.max(1, rng(1, Math.trunc(resolveEffectiveHpMax(base, now) / 5)) - con)
     died ||= hp < 1
   }
   if (!died && diseased) {
@@ -174,7 +176,7 @@ export function resolvePlayerDot(
     } else if (!ill) {
       const int = base.stats[StatIndex.intelligence]
       const mpGain = Math.max(1, 2 + (int > 17 ? 1 : 0) + (base.class === MAGE ? 2 : 0))
-      mp = clampVital(mp + mpGain, resolveMpMax(base))
+      mp = clampVital(mp + mpGain, resolveEffectiveMpMax(base, now))
     }
 
     const prot = !hasUnresistedRealm(roomFlags, ctx.flags) && !isBareHarm(roomFlags)
@@ -183,7 +185,7 @@ export function resolvePlayerDot(
       died ||= hp < 1
     } else if (!ill) {
       const hpGain = Math.max(1, 3 + con + (base.class === BARBARIAN ? 2 : 0))
-      hp = clampVital(hp + hpGain, resolveHpMax(base))
+      hp = clampVital(hp + hpGain, resolveEffectiveHpMax(base, now))
     }
   }
 

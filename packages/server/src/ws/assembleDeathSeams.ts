@@ -456,7 +456,7 @@ function preparePlayerRevival(
     return undefined
   }
 
-  const character = applyPlayerDeath(live.character, { reviveRoom: reviveRoomId })
+  const character = applyPlayerDeath(live.character, now, { reviveRoom: reviveRoomId })
   const revivedCombat: PlayerCombatState = {
     ...dead,
     hpCurrent: character.hpCurrent,

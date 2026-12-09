@@ -111,7 +111,7 @@ describe('사망 취소 상태 표적(D8) — 프로덕션 조립 경로', () =>
       youDied: true,
     })
     // 사망 1회 — 경험치 손실이 한 번만 적용됐고, 부활 방에 풀회복으로 배치됐다.
-    expect(h.live(P).experience).toBe(applyPlayerDeath(liveBefore).experience)
+    expect(h.live(P).experience).toBe(applyPlayerDeath(liveBefore, NEXT_TICK).experience)
     expect(h.live(P).currentRoom).toBe(REVIVE)
     expect(h.revive.occupants.has(P)).toBe(true)
     expect(h.state(P).hpCurrent).toBe(resolveHpMax(liveBefore))

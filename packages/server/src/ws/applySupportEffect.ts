@@ -1,4 +1,10 @@
-import { clampVital, resolveHpMax, resolveMpMax, type Character, type SupportEffect } from 'shared'
+import {
+  clampVital,
+  resolveEffectiveHpMax,
+  resolveEffectiveMpMax,
+  type Character,
+  type SupportEffect,
+} from 'shared'
 import { applyVitals } from '../combat/applyVitals.js'
 import { CURE_CLEARERS } from '../combat/statusEffects.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
@@ -16,12 +22,18 @@ export type ApplySupportEffectDeps = Pick<
 type Vitals = Readonly<Pick<Character, 'hpCurrent' | 'mpCurrent'>>
 
 /**
- * 효과 반영 뒤 HP·MP — 상한은 문서의 class·level에서 파생한다(D14). cure는 자원을 바꾸지 않는다.
+ * 효과 반영 뒤 HP·MP — 상한은 문서의 class·level에서 파생하고, `now`에 활성인 잠력격발이면 기본 +100인
+ * 유효 최대치다(D14, #249). cure는 자원을 바꾸지 않는다.
  * 가산 뒤 상한으로 자르는 것은 오라클(`hpcur += n; if (hpcur > hpmax) hpcur = hpmax`)과 같다. 기준 HP가 이미
  * 상한을 넘는 경우(강등 직후 등)에는 회복이 HP를 상한까지 낮춘다. `base`가 등록 전투상태여도 두 값만 복사한다.
  */
-function nextVitals(character: Character, base: Vitals, effect: SupportEffect): Vitals {
-  const hpMax = resolveHpMax(character)
+function nextVitals(
+  character: Character,
+  base: Vitals,
+  effect: SupportEffect,
+  now: number,
+): Vitals {
+  const hpMax = resolveEffectiveHpMax(character, now)
   const { hpCurrent, mpCurrent } = base
   switch (effect.kind) {
     case 'heal':
@@ -31,7 +43,7 @@ function nextVitals(character: Character, base: Vitals, effect: SupportEffect): 
     case 'restore':
       return {
         hpCurrent: clampVital(hpCurrent + effect.amount, hpMax),
-        mpCurrent: effect.manaRestored ? resolveMpMax(character) : mpCurrent,
+        mpCurrent: effect.manaRestored ? resolveEffectiveMpMax(character, now) : mpCurrent,
       }
     case 'cure':
       return { hpCurrent, mpCurrent }
@@ -72,7 +84,7 @@ export function applySupportEffect(
   }
 
   const state = deps.combatRegistry.get(targetId)
-  const vitals = nextVitals(live.character, state ?? live.character, effect)
+  const vitals = nextVitals(live.character, state ?? live.character, effect, now)
   if (state !== undefined) {
     // 가변 carve-out(JSDoc) — 등록 전투상태를 in-place로 갱신한다.
     state.hpCurrent = vitals.hpCurrent

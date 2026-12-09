@@ -74,7 +74,7 @@ function pulseAt(h: LiveWorldHarness, tick: number, rolls: readonly number[] = [
 function expectRegenPulse(h: LiveWorldHarness, tick: number): void {
   const before = h.state(P).hpCurrent
   const room = h.live(P).currentRoom === REVIVE ? h.revive : h.arena
-  const expected = regenVitals(applyVitals(h.live(P), h.state(P)), room).hpCurrent
+  const expected = regenVitals(applyVitals(h.live(P), h.state(P)), room, tick).hpCurrent
   expect(expected).toBeGreaterThan(before)
 
   pulseAt(h, tick)
@@ -101,7 +101,7 @@ describe('health-pulse — 프로덕션 조립 경로', () => {
     expect(combatRngScript.remaining()).toBe(0)
     const hurt = h.state(P).hpCurrent
     expect(hurt).toBeLessThan(seedHp)
-    const expected = regenVitals(applyVitals(h.live(P), h.state(P)), h.arena).hpCurrent
+    const expected = regenVitals(applyVitals(h.live(P), h.state(P)), h.arena, FIRST_PULSE).hpCurrent
     expect(expected).toBeGreaterThan(hurt)
 
     pulseAt(h, FIRST_PULSE)

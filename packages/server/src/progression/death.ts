@@ -1,4 +1,4 @@
-import { neededExp, resolveHpMax, resolveMpMax, type Character } from 'shared'
+import { neededExp, resolveEffectiveHpMax, resolveEffectiveMpMax, type Character } from 'shared'
 import { clearDisease, clearPoison } from '../combat/statusEffects.js'
 
 /**
@@ -17,6 +17,10 @@ import { clearDisease, clearPoison } from '../combat/statusEffects.js'
  * 본 이식은 A7 §11 근거로 **레벨을 유지**한다. `level` 필드는 절대 변경하지 않고, 깎인 exp가 현재
  * 레벨 임계 아래로 내려가면 하한 `expFloor(level)`로 되끌어올려 레벨 일치를 흉내낸다. 결과적으로
  * 레벨 강등(down_level)이 발생하지 않는다.
+ *
+ * ## 잠력격발 미해제(#249 D15)
+ * 오라클은 레벨 강등의 `down_level`이 PUPDMG를 푼다. 본 이식은 레벨을 유지하므로 `upDmg`를 건드리지
+ * 않는다. 부활 풀회복은 `now` 기준 유효 최대치(활성이면 기본 +100)까지다.
  *
  * ## immutability
  * 입력 char를 변형하지 않는다 — 새 Character(distinct 참조)를 반환한다(train.ts·levelUp.ts 선례).
@@ -64,24 +68,30 @@ function expFloor(level: number): number {
 /**
  * PvE 사망 페널티를 적용한 새 Character를 반환한다 — exp 손실·레벨 유지·하한 클램프·부활·풀회복.
  *
- * 입력 char는 변형하지 않는다(순수). 플레이어 사망 seam(firePlayerDeath)이 호출한다.
+ * 입력 char는 변형하지 않는다(순수). 플레이어 사망 seam(firePlayerDeath)이 호출한다. `now`는
+ * 잠력격발 활성 판정 틱이다(부활 풀회복의 유효 최대치).
  */
-export function applyPlayerDeath(char: Character, opts?: PlayerDeathOptions): Character {
+export function applyPlayerDeath(
+  char: Character,
+  now: number,
+  opts?: PlayerDeathOptions,
+): Character {
   const reviveRoom = opts?.reviveRoom ?? DEFAULT_REVIVE_ROOM
 
   // 1. exp 손실 → 하한 클램프(레벨 강등 대신 exp를 하한으로 고정, D7).
   const lossExp = applyExpLoss(char.experience, char.level)
   const experience = Math.max(lossExp, expFloor(char.level))
 
-  // 2. 부활·회복 — 몬스터 피살은 hp/mp 풀회복(#83 플랜 D4 예외). class/level 불변이라 최대치는 기존 값 기준.
+  // 2. 부활·회복 — 몬스터 피살은 hp/mp 풀회복(#83 플랜 D4 예외). class/level 불변이라 최대치는 기존 값 기준
+  //    (활성 잠력격발이면 유효 최대치 +100, D15).
   //    독·질병은 statusEffects에서 해제한다(#189 D4, 오라클 F_CLR PPOISN·PDISEA). 실명(blind)은 오라클이
   //    사망 시 지우지 않으므로(creature.c:468-469) 그대로 둔다.
   const revived: Character = {
     ...char,
     experience,
     currentRoom: reviveRoom,
-    hpCurrent: resolveHpMax(char),
-    mpCurrent: resolveMpMax(char),
+    hpCurrent: resolveEffectiveHpMax(char, now),
+    mpCurrent: resolveEffectiveMpMax(char, now),
   }
   return clearDisease(clearPoison(revived))
 }
