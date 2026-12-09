@@ -14,9 +14,9 @@
  * 슬롯 격리: 한 슬롯의 run이 throw해도 try/catch로 잡아 logger로 기록하고 다음 슬롯을 계속
  * 호출한다. 한 슬롯의 실패가 틱 전체나 형제 슬롯을 죽이지 않는다.
  *
- * 이 모듈은 순수 프레임워크다(YAGNI). 실 슬롯(게임시간 진행·몬스터 행동 큐·출구 타이머 등)은
- * 붙이지 않으며 후속 토픽에서 register로 연결한다. 현재는 단위 테스트가 등록하는 fake 슬롯으로만
- * 검증한다.
+ * 이 모듈은 순수 프레임워크다(YAGNI). 실 슬롯(게임시각·몬스터 tick·출구 타이머·random 스폰·
+ * health-pulse 등)은 이 모듈이 알지 못하며, 부트 조립(`index.ts`)이 register로 연결한다. 이 모듈의
+ * 단위 테스트는 fake 슬롯으로 프레임워크 동작만 검증한다.
  *
  * clock seam: 전역 setInterval/clearInterval을 직접 부르지 않고 주입된 SchedulerClock을 통해
  * 호출한다(../util/clock.js 단일 출처). 테스트는 FakeClock을 주입해 tick을 수동 실행한다.
