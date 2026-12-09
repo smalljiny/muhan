@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { createWorldRngs, type WorldMrand, type WorldRngs } from './worldRng.js'
+import { createStealthRng, createWorldRngs, type WorldMrand, type WorldRngs } from './worldRng.js'
 
 /**
  * 기록형 stub mrand — 호출 인자 `[min, max]`를 기록하고 고정 상수를 반환한다.
@@ -33,6 +33,7 @@ const MAPPING_CASES: ReadonlyArray<
   ['creatureRng(155) — 하한 버림', (r) => r.creatureRng(155), [15, 155]],
   ['autonomicRng(100)', (r) => r.autonomicRng(100), [1, 100]],
   ['autonomicRng(37)', (r) => r.autonomicRng(37), [1, 37]],
+  ['stealthRng()', (r) => r.stealthRng(), [1, 100]],
 ]
 
 describe('createWorldRngs — §3.2 오라클 매핑', () => {
@@ -64,5 +65,16 @@ describe('createWorldRngs — §3.2 오라클 매핑', () => {
     createWorldRngs(mrand)
 
     expect(calls).toEqual([])
+  })
+})
+
+describe('createStealthRng — 은신 굴림 seam', () => {
+  it('stealthRng()는 mrand(1,100)을 정확히 1회 부르고 그 값을 그대로 돌려준다', () => {
+    const { mrand, calls } = recordingMrand()
+    const stealthRng = createStealthRng(mrand)
+
+    expect(calls).toEqual([])
+    expect(stealthRng()).toBe(STUB_RESULT)
+    expect(calls).toEqual([[1, 100]])
   })
 })
