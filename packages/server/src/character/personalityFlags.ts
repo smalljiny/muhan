@@ -20,11 +20,14 @@ import { F_SET, PHIDDN, PDMINV, PWIMPY, PCHAOS, PFAMIL } from '../world/hexFlags
  * 은신만 절대 틱 타이머다(오라클 300초 자동 해제, D4). 만료된 `hidden`은 지우지 않고 비트만 내지
  * 않는다(buffs 선례). 필드가 없거나 null/false면 꺼짐이다.
  *
- * ## 알려진 divergence — 은신 만료 틱은 오프라인 보정·재시작 기준이 없다
- * `hidden.until`은 buffs·statusEffects와 같은 절대 틱(`worldClock` 단조 카운터, 1틱=1초)이다. 오라클
- * `init_ply`(player.c:121-126)는 오프라인 시간만큼 ltime을 밀어 남은 은신을 이어 주지만 포트는 그
- * 보정이 없다. 또 틱 카운터는 프로세스 재시작 시 0부터 다시 세므로 저장된 `until`과 기준이 어긋난다 —
- * 이는 모든 절대 틱 타이머의 기존 문제이며 별도 이슈(#250)에서 다룬다.
+ * ## 은신 만료 틱의 재시작·오프라인 기준 (#250)
+ * `hidden.until`은 buffs·statusEffects와 같은 절대 틱(`worldClock`, 1틱=1초)이다. 운영 부트는 틱을
+ * epoch 초에서 시작하므로 재시작 뒤에도 저장된 `until`과 같은 기준을 쓴다. 오라클 `init_ply`
+ * (player.c:121-126)처럼 로그인 hydrate가 오프라인 경과(`now - lastSeenTick`)만큼 `until`을 밀어
+ * 남은 은신을 이어 준다(`character/timerShift.ts`, `world/liveCharacterEntry.ts`).
+ *
+ * 남은 차이: 크래시하면 마지막 스냅샷 이후 접속 시간까지 오프라인으로 보정돼 은신이 그만큼 길어지고,
+ * 시스템 시계가 뒤로 가면(delta <= 0) 오라클과 달리 보정을 건너뛴다(D5).
  *
  * ## 끄기 = null/false 대입 (D3)
  * 갱신 함수는 필드를 삭제하지 않고 `null`(객체 필드) 또는 `false`(boolean 필드)를 대입한다.

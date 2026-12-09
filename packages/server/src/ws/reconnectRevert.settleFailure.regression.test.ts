@@ -95,6 +95,9 @@ describe('§8.8 완료 통지 실패로 잔류한 스냅샷의 hydrate 측 귀�
       // SaveEngine.peekPendingObjects와 같은 조회(원시 스냅샷, id당 1건).
       peekPendingObjects: () =>
         tracker.peekCollection(OBJECTS_COLLECTION).map((entry) => entry.snapshot),
+      // 무보정 — 오프라인 타이머 보정은 이 회귀 테스트의 관심사가 아니다.
+      now: () => 0,
+      shiftTimers: (c) => c,
       logger,
     })
     const markCharacterDirty = createMarkCharacterDirty((collection, id, snapshot) => {

@@ -80,6 +80,9 @@ function setup(loadRoom: number) {
     broadcastLeave: noopBroadcastLeave,
     peekPendingCharacter: () => undefined,
     peekPendingObjects: () => [],
+    // 무보정 — 오프라인 타이머 보정은 이 테스트의 관심사가 아니다.
+    now: () => 0,
+    shiftTimers: (c) => c,
     logger: { warn: vi.fn(), error: vi.fn() },
   })
   return { registry, rooms, entry, onRoomEntered, onRoomLeft, character }

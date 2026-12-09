@@ -8,6 +8,7 @@ import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacte
 import type { InstanceIdAllocator, SpawnTemplateIndex } from '../world/spawn.js'
 import type { CreatureRng } from '../world/creatureFactory.js'
 import { composeCharacterFlags } from '../character/flags.js'
+import { shiftCharacterTimers } from '../character/timerShift.js'
 import { assemblePlayerCombatState, toCarry } from '../combat/assemblePlayerCombatState.js'
 import { createCombatRegistry, type CombatRegistry } from '../combat/combatRegistry.js'
 import { createCreatureLedgers, type CreatureLedgers } from '../combat/creatureLedgers.js'
@@ -378,6 +379,9 @@ export function createLiveWorldWiring(
     broadcastLeave: presence.broadcastLeave,
     peekPendingCharacter,
     peekPendingObjects: bundle.peekPendingObjects,
+    // 오프라인 타이머 보정(#250) — 단일 시계(bundle.now)와 이동 규칙을 연결 계층에서 주입한다(D11 순환 회피).
+    now: bundle.now,
+    shiftTimers: shiftCharacterTimers,
     logger: bundle.logger,
   })
 

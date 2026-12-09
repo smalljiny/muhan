@@ -1526,6 +1526,9 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       broadcastLeave: noopBroadcastLeave,
       peekPendingCharacter: () => undefined,
       peekPendingObjects: () => [],
+      // 무보정 — 오프라인 타이머 보정은 이 테스트의 관심사가 아니다.
+      now: () => 0,
+      shiftTimers: (c) => c,
       logger: { warn: vi.fn(), error: vi.fn() },
     })
 
@@ -1597,6 +1600,9 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       broadcastLeave: noopBroadcastLeave,
       peekPendingCharacter: () => undefined,
       peekPendingObjects: () => [],
+      // 무보정 — 오프라인 타이머 보정은 이 테스트의 관심사가 아니다.
+      now: () => 0,
+      shiftTimers: (c) => c,
       logger: { warn: vi.fn(), error: vi.fn() },
     })
 
@@ -1674,6 +1680,9 @@ describe('월드 진입 seam (Story 4 — liveWorld hydrate/place/world:room)', 
       broadcastLeave: noopBroadcastLeave,
       peekPendingCharacter: () => undefined,
       peekPendingObjects: () => [],
+      // 무보정 — 오프라인 타이머 보정은 이 테스트의 관심사가 아니다.
+      now: () => 0,
+      shiftTimers: (c) => c,
       logger: { warn: vi.fn(), error: vi.fn() },
     })
     // 앞선 세션이 배치한 뒤 줍기로 인벤이 갱신된 기준 엔트리.
