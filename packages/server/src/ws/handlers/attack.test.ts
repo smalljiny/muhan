@@ -643,7 +643,7 @@ describe('createAttackHandler — 오프너 처치 기여자 통지', () => {
     // character:stats 호출 목록 완전 일치 — 공격자(char-1)에게 sendToCharacter로 중복 stats가 가지 않는다
     // (공격자는 반환 이벤트로만 받는다). 같은 방 char-2가 받는 관찰자 이벤트는 아래 관찰자 전송 describe가 본다.
     expect(statsCalls(sendToCharacter)).toEqual([
-      ['char-2', characterStatsEvent(latest as Character)],
+      ['char-2', characterStatsEvent(latest as Character, NOW)],
     ])
   })
 
@@ -704,7 +704,7 @@ describe('createAttackHandler — 오프너 처치 기여자 통지', () => {
 
     expect(events[0]).toMatchObject({ type: 'error', code: 'internal' })
     expect(statsCalls(sendToCharacter)).toEqual([
-      ['char-2', characterStatsEvent(real('char-2')?.character as Character)],
+      ['char-2', characterStatsEvent(real('char-2')?.character as Character, NOW)],
     ])
     // 보상 적립 조회는 통과했다 — 사망 seam이 공격자 적립 문서를 등록했다.
     expect(real('char-1')?.character.experience ?? 0).toBeGreaterThan(expBefore)

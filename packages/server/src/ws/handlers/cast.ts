@@ -70,7 +70,7 @@ function castAtCreature(
     }),
   )
   // 기여자 통지 — 처치 시 사망 seam이 등록한 최신 문서로 시전자 외 수령자에게 1회씩(시전자는 응답으로 받는다).
-  notifyContributors(deps, awardedIds, casterId)
+  notifyContributors(deps, awardedIds, casterId, scene.now)
   return { kind: 'creature', creature, result }
 }
 
@@ -254,7 +254,7 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
 
     const events: ServerEvent[] = [
       buildMagicCastEvent(spellName, execution),
-      characterStatsEvent(character),
+      characterStatsEvent(character, now),
     ]
     if (killed) {
       // 사망 seam이 이미 방 creatures[]에서 제거했다. 다른 점유자는 관찰자 2b 단계에서 받는다.

@@ -514,6 +514,8 @@ export function createLiveWorldWiring(
     resolveRoom: resolveRoomById,
     resolveCharacterName,
     isOccupantHidden,
+    // 진입 뷰 `character:stats` 유효 최대치 판정 시계 — 배치 래퍼·핸들러와 같은 묶음 시계다.
+    now: bundle.now,
   }
 
   // 이동 방송 seam — 진입 코어와 같은 presence 방송기 인스턴스를 넣는다(moved-out·moved-in).
@@ -548,12 +550,14 @@ export function createLiveWorldWiring(
     combatRegistry,
   })
 
-  // 연마 의존 — 신규 원재료 없이 기존 세 seam의 조합이다(레지스트리·by-character 방 리졸버·스냅샷 헬퍼).
+  // 연마 의존 — 신규 원재료 없이 기존 seam의 조합이다(레지스트리·by-character 방 리졸버·스냅샷 헬퍼·묶음 시계).
   // moveDeps와 달리 by-roomId 리졸버가 아니라 위의 by-character resolveRoom을 쓰므로 그 선언 뒤에 둔다.
   const trainDeps: TrainHandlerDeps = {
     liveRegistry: bundle.liveRegistry,
     resolveRoom,
     markCharacterDirty,
+    // 성공 응답 `character:stats`의 유효 최대치 판정 시계 — 다른 핸들러와 같은 묶음 시계다.
+    now: bundle.now,
   }
 
   // 학습 의존 — 방을 읽지 않는다(대상이 소지품 스코프라 방 리졸버가 필요 없다). 신규 원재료는 `now`뿐이고,
@@ -686,6 +690,8 @@ export function createLiveWorldWiring(
         now: bundle.now,
         markCharacterDirty,
       }),
+      // 라운드 `character:stats` 유효 최대치 판정 시계 — combatTick과 같은 묶음 시계다.
+      now: bundle.now,
       logger: bundle.logger,
     },
   })

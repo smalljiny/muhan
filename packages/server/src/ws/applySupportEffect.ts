@@ -103,7 +103,7 @@ export function applySupportEffect(
     logError,
     { targetId, casterId },
     '지원 주문 대상 stats 송신 실패 — 송신만 건너뛴다',
-    () => deps.sendToCharacter(targetId, characterStatsEvent(character)),
+    () => deps.sendToCharacter(targetId, characterStatsEvent(character, now)),
   )
   return true
 }

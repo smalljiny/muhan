@@ -172,7 +172,7 @@ describe.each([
     expect(s.markCharacterDirty).toHaveBeenCalledTimes(1)
     expect(s.markCharacterDirty).toHaveBeenCalledWith(TARGET, doc)
     expect(s.sendToCharacter).toHaveBeenCalledTimes(1)
-    expect(s.sendToCharacter).toHaveBeenCalledWith(TARGET, characterStatsEvent(doc))
+    expect(s.sendToCharacter).toHaveBeenCalledWith(TARGET, characterStatsEvent(doc, NOW))
   })
 
   it('대상이 시전자 본인이면 마킹·stats 송신을 하지 않는다(반영은 한다)', () => {

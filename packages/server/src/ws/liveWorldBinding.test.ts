@@ -153,7 +153,7 @@ describe('buildRoomSummary', () => {
 })
 
 describe('buildSessionLiveWorld', () => {
-  it('hydrate/place는 진입 코어에 위임하고 roomSummary는 월드 그래프에서 파생한다', async () => {
+  it('hydrate/place는 진입 코어에 위임하고 roomSummary는 월드 그래프에서 파생하며 now는 묶음 시계다', async () => {
     const character = { _id: 'char-1', currentRoom: 12 } as unknown as Character
     const live: LiveCharacter = { character, inventory: [] }
     const hydrate = vi.fn(() => Promise.resolve(live))
@@ -168,8 +168,11 @@ describe('buildSessionLiveWorld', () => {
       resolveRoom: (id) => rooms.get(id),
       resolveCharacterName: (id) => (id === 'char-1' ? '타이' : undefined),
       isOccupantHidden: noneHidden,
+      now: () => 4321,
     })
 
+    // 진입 뷰 스탯 시점은 라이브 월드 묶음 시계를 그대로 위임한다.
+    expect(liveWorld.now()).toBe(4321)
     await expect(liveWorld.hydrate('char-1')).resolves.toBe(live)
     expect(hydrate).toHaveBeenCalledWith('char-1')
     expect(liveWorld.place(live)).toBe(live)

@@ -20,6 +20,7 @@ import {
 import { createMarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { ActorContext } from '../actorContext.js'
 import { createTrainHandler, type TrainHandlerDeps } from './train.js'
+import { characterStatsEvent } from '../characterStatsEvent.js'
 import { dispatch, createCommandRegistry, normalizeHandlerEvents } from '../router.js'
 import type { ChannelPort } from '../channelPort.js'
 import type { PermissionPort } from '../permissionPort.js'
@@ -102,6 +103,8 @@ const PRESTIGE_LEVEL = 100
 const INVINCIBLE_CLASS = 9
 const SUCCESS_EXP = neededExp(SUCCESS_LEVEL)
 const SUCCESS_GOLD = goldToTrain(SUCCESS_LEVEL)
+/** 핸들러 시계 seam이 돌려주는 명령 시각(`character:stats` 유효 최대치 판정 시점). */
+const NOW = 5000
 
 function makeSuccessChar(overrides: Partial<Character> = {}): Character {
   return makeChar({
@@ -134,14 +137,17 @@ function makeDeps(options: {
     registry.register(live)
   }
   const resolveRoom = vi.fn((_characterId: string) => options.room)
+  const now = vi.fn(() => NOW)
   return {
     markDirty,
     registry,
     resolveRoom,
+    now,
     deps: {
       liveRegistry: registry,
       resolveRoom,
       markCharacterDirty: createMarkCharacterDirty(markDirty),
+      now,
     },
   }
 }
@@ -244,6 +250,24 @@ describe('createTrainHandler', () => {
       // 통과하므로 계약을 검증하지 못한다.
       expect(resolveHpMax(before)).not.toBe(resolveHpMax(grown))
       expect(resolveMpMax(before)).not.toBe(resolveMpMax(grown))
+    })
+
+    /**
+     * 잠력격발 유효 최대치는 통지 시점 `now`로 판정한다(#249) — 핸들러가 `deps.now()`를 1회 읽어
+     * 확정 문서와 함께 넘긴다. 활성 효과(`until == NOW`)를 심어 `now` 누락(기본 최대치)과 구분한다.
+     */
+    it('character:stats가 deps.now 1회 시점의 유효 최대치로 확정 문서를 변환한다', () => {
+      const { deps, registry, now } = makeDeps({
+        live: { character: makeSuccessChar({ upDmg: { until: NOW, readyAt: NOW + 1080 } }) },
+        room: makeRoom(1, trainingFlagsForClass(1)),
+      })
+
+      const events = run(deps, { type: 'progress:train' })
+
+      const after = registry.get('char-1')?.character
+      if (after === undefined) throw new Error('라이브 엔트리 없음')
+      expect(now).toHaveBeenCalledTimes(1)
+      expect(events[1]).toEqual(characterStatsEvent(after, NOW))
     })
 
     /**

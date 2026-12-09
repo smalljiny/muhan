@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { serverEventSchema, type RoomNode, type ServerEvent } from 'shared'
+import { resolveHpMax, serverEventSchema, type RoomNode, type ServerEvent } from 'shared'
 import type { AttackOutcome, CombatRoundReport } from '../combat/index.js'
 import { createCombatRegistry } from '../combat/combatRegistry.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
@@ -19,6 +19,8 @@ import { createCombatRoundNotifier, type CombatRoundNotifierDeps } from './comba
  */
 
 const FIGHT_ROOM = 50
+/** 라운드 처리 시점 틱(`deps.now`) — `character:stats` 유효 최대치 판정 기준. */
+const NOW = 5000
 const NAMES: Record<string, string> = {
   t1: '표적',
   c1: '반격자',
@@ -98,6 +100,7 @@ function setup(rooms: readonly RoomNode[]) {
     }),
     awardedPlayerIds: () => awarded.ids,
     grantStatuses: vi.fn<(report: CombatRoundReport) => void>(),
+    now: vi.fn(() => NOW),
     logger,
   } satisfies CombatRoundNotifierDeps
   /** 라이브 문서와 전투상태를 함께 등록한다. */
@@ -293,8 +296,42 @@ describe('createCombatRoundNotifier', () => {
       createCombatRoundNotifier(h.deps)(makeReport(fightRoom('t1')))
 
       const stats = h.sent.find((s) => s.event.type === 'character:stats')
-      expect(stats?.event).toEqual(characterStatsEvent(h.liveRegistry.get('t1')!.character))
+      expect(stats?.event).toEqual(characterStatsEvent(h.liveRegistry.get('t1')!.character, NOW))
       expect(stats?.event).toMatchObject({ hpCurrent: 30, experience: 500 })
+    })
+
+    it('character:stats는 라운드당 1회 읽은 deps.now로 활성 잠력격발 유효 최대치(+100)를 싣는다', () => {
+      const h = setup([fightRoom('t1', 'c1')])
+      h.place('t1', { hp: 50, mp: 10 })
+      h.place('c1', { hp: 40, mp: 5 })
+      for (const id of ['t1', 'c1']) {
+        const live = h.liveRegistry.get(id)!
+        h.liveRegistry.register({
+          ...live,
+          character: { ...live.character, upDmg: { until: NOW, readyAt: NOW + 1080 } },
+        })
+      }
+      h.combatRegistry.register(makeState('t1', 30, 10))
+      h.combatRegistry.register(makeState('c1', 35, 5))
+
+      createCombatRoundNotifier(h.deps)(
+        makeReport(fightRoom('t1', 'c1'), {
+          counters: [{ characterId: 'c1', outcome: makeOutcome() }],
+          statsBefore: new Map([
+            ['t1', { hpCurrent: 50, mpCurrent: 10 }],
+            ['c1', { hpCurrent: 40, mpCurrent: 5 }],
+          ]),
+        }),
+      )
+
+      expect(h.deps.now).toHaveBeenCalledTimes(1)
+      const stats = h.sent.filter((s) => s.event.type === 'character:stats')
+      expect(stats).toHaveLength(2)
+      for (const { to, event } of stats) {
+        const doc = h.liveRegistry.get(to)!.character
+        expect(event).toEqual(characterStatsEvent(doc, NOW))
+        expect(event).toMatchObject({ hpMax: resolveHpMax(doc) + 100 })
+      }
     })
 
     it('경험치 수령자 중 라운드 수신자 밖 기여자도 character:stats 1건을 받는다', () => {

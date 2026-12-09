@@ -15,11 +15,14 @@ import { makeErrorEvent } from '../serverEvent.js'
  * `resolveRoom`은 발화자(characterId) 현재 방 리졸버로, 훈련방 flag 판정 입력을 준다(방 위치 단일
  * 출처는 `character.currentRoom`이므로 by-character 리졸버를 쓴다 — D-A1).
  * `markCharacterDirty`는 write-behind 영속화 seam으로, train()이 성공 경로에서 1회 소비한다.
+ * `now`는 현재 절대 틱 seam(`worldClock.currentTick()` 도메인)으로, 성공 응답 `character:stats`의
+ * 유효 최대치(활성 잠력격발 +100) 판정 시점을 준다. 명령당 1회 읽는다.
  */
 export interface TrainHandlerDeps {
   readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
   readonly resolveRoom: (characterId: string) => RoomNode | undefined
   readonly markCharacterDirty: MarkCharacterDirty
+  readonly now: () => number
 }
 
 /** train() 거부 사유의 사람용 한국어 message. 5개 사유 전부를 빠짐없이 사상한다(Record로 강제). */
@@ -104,6 +107,7 @@ export function createTrainHandler(deps: TrainHandlerDeps): CommandHandler {
     //     1회 로드한 인벤이 조용히 사라지고, 이 토픽 범위에는 그것을 되돌릴 경로가 없다.
     //     stats는 참조 그대로 싣는다(map/spread는 5-튜플을 number[]로 넓혀 와이어 계약을 깬다).
     deps.liveRegistry.register({ ...live, character: result.character })
+    const now = deps.now()
     return [
       {
         type: 'progress:trained',
@@ -117,7 +121,7 @@ export function createTrainHandler(deps: TrainHandlerDeps): CommandHandler {
         prestige: result.prestige,
       },
       // 연마가 확정한 문서에서 변환한다(위 헤더 참조) — 라이브 엔트리에 실은 것과 같은 객체다.
-      characterStatsEvent(result.character),
+      characterStatsEvent(result.character, now),
     ]
   }
 }

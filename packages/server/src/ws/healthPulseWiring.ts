@@ -171,7 +171,9 @@ function handleDeath(
     logError: ctx.logError,
   }
   isolate(ctx, id, 'revival', () => sendRevivalNotice(revivalDeps, id, revived.character, room))
-  isolate(ctx, id, 'stats', () => deps.sendToCharacter(id, characterStatsEvent(revived.character)))
+  isolate(ctx, id, 'stats', () =>
+    deps.sendToCharacter(id, characterStatsEvent(revived.character, ctx.now)),
+  )
 }
 
 /**
@@ -205,7 +207,7 @@ function writeBackSurvivor(
     deps.markCharacterDirty(id, character)
   }
   if (character.hpCurrent !== before.hpCurrent || character.mpCurrent !== before.mpCurrent) {
-    deps.sendToCharacter(id, characterStatsEvent(character))
+    deps.sendToCharacter(id, characterStatsEvent(character, ctx.now))
   }
 }
 

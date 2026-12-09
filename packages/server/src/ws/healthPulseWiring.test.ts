@@ -207,7 +207,7 @@ describe('createHealthPulseHandler', () => {
     expect(doc).toMatchObject({ hpCurrent: state?.hpCurrent, mpCurrent: state?.mpCurrent })
     expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)
     expect(h.markCharacterDirty).toHaveBeenCalledWith(P, doc)
-    expect(h.sent).toEqual([{ to: P, event: characterStatsEvent(doc) }])
+    expect(h.sent).toEqual([{ to: P, event: characterStatsEvent(doc, FIRST_DUE) }])
   })
 
   it('hp·mp·statusEffects가 바뀌지 않으면(풀피 분기 A) stats·등록·영속 마킹이 모두 0건이다', () => {
@@ -421,7 +421,7 @@ describe('createHealthPulseHandler', () => {
     h.runAt(ENTER)
     h.runAt(FIRST_DUE)
 
-    expect(h.statsTo(P)).toEqual([{ to: P, event: characterStatsEvent(h.liveDoc(P)) }])
+    expect(h.statsTo(P)).toEqual([{ to: P, event: characterStatsEvent(h.liveDoc(P), FIRST_DUE) }])
     const [fields] = h.logger.error.mock.calls[0] ?? []
     expect(fields).toMatchObject({ characterId: P, err: new Error('presence 고장') })
   })

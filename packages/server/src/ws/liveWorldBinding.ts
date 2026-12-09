@@ -24,6 +24,8 @@ export interface LiveWorldBinding {
   readonly resolveCharacterName: (characterId: string) => string | undefined
   /** 점유자 은신(PHIDDN) 판정 — 다른 world:room 생산자와 **같은 인스턴스**(불변식 #3, #247). */
   readonly isOccupantHidden: IsOccupantHidden
+  /** 현재 절대 틱 — 라이브 월드 묶음 시계(배치 래퍼와 같은 시계). 진입 뷰 `character:stats` 판정 시점이다. */
+  readonly now: () => number
 }
 
 /**
@@ -48,7 +50,7 @@ export function buildRoomSummary(
 
 /**
  * 주입된 `LiveWorldBinding`에서 SessionContext.liveWorld를 조립한다. hydrate/place는 진입 코어에 위임하고,
- * roomSummary는 월드 그래프에서 파생한다. FSM은 이 객체의 콜백만 호출해 registry·그래프 접근을 셸에 가둔다.
+ * roomSummary는 월드 그래프에서 파생한다. now는 묶음 시계를 그대로 위임한다. FSM은 이 객체의 콜백만 호출해 registry·그래프 접근을 셸에 가둔다.
  */
 export function buildSessionLiveWorld(binding: LiveWorldBinding): SessionLiveWorld {
   return {
@@ -59,5 +61,6 @@ export function buildSessionLiveWorld(binding: LiveWorldBinding): SessionLiveWor
       binding.resolveCharacterName,
       binding.isOccupantHidden,
     ),
+    now: () => binding.now(),
   }
 }
