@@ -32,6 +32,7 @@ import type { AttackHandlerDeps } from './attack.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
 import { withOpenerAwards } from '../withOpenerAwards.js'
 import { buildMagicCastEvent, buildMagicObservedEvent, type CastExecution } from './castEvents.js'
+import { createCastDebuff } from './castDebuff.js'
 import { createCastSupport } from './castSupport.js'
 
 /**
@@ -78,7 +79,8 @@ function castAtCreature(
  * `progress:cast{spell, target?, ordinal?, instanceId?, characterId?, id?}` 명령 핸들러 팩토리(스펙 §3.2·§3.3).
  *
  * 단계: 사전 게이트 ①~⑧ → 대상 해석 → 전투상태 등록 → 실행(몬스터·자기) → 관찰자·기여자 통지 → 반영 → 응답.
- * 게이트 ⑥이 지원 주문(`kind: 'support'`)이면 여기서 `castSupport.ts`(`createCastSupport`)로 넘기고, 아래 설명은
+ * 게이트 ⑥이 지원 주문(`kind: 'support'`)이면 여기서 `castSupport.ts`(`createCastSupport`)로 넘기고, 디버프
+ * 주문(`kind: 'debuff'`)이면 `castDebuff.ts`(`createCastDebuff`)로 넘긴다(몬스터 대상 6종, #230). 아래 설명은
  * 공격 경로(`kind: 'offensive'`)에 대한 것이다.
  * 게임 규칙(마나 소비·spell_fail·피해·도술사 차단·적대 등록·사망)은 `magic/castOffensive`가, 게이트·대상
  * 해석은 `ws/castGates`(부작용 없음)가 담당한다. 핸들러는 라이브 상태 조회·결과 사상·되쓰기만 한다.
@@ -120,6 +122,7 @@ function castAtCreature(
  */
 export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
   const castSupportPath = createCastSupport(deps)
+  const castDebuffPath = createCastDebuff(deps)
   return (
     command: ClientCommand,
     actor: ActorContext,
@@ -175,6 +178,19 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
         registered,
         spellNo,
         spell,
+        selector,
+      })
+    }
+    if (spellGate.kind === 'debuff') {
+      return castDebuffPath({
+        command,
+        casterId,
+        live: current,
+        flags: casterFlags,
+        room,
+        now,
+        registered,
+        rule: spellGate.rule,
         selector,
       })
     }

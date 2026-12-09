@@ -1,5 +1,7 @@
 import type { CreatureInstance, MagicObservedEvent, ServerEvent, SupportEffect } from 'shared'
+import type { DebuffCastResult } from '../../magic/castDebuff.js'
 import type { CastOffensiveResult, CastOffensiveSelfResult } from '../../magic/castOffensive.js'
+import type { DebuffCastRule } from '../../magic/debuffSpells.js'
 import type { SupportCastResult } from '../../magic/castSupport.js'
 import type { SupportTargetResult } from '../castGates.js'
 
@@ -135,4 +137,52 @@ export function buildMagicReceivedEvent(
   effect: SupportEffect,
 ): MagicReceivedEvent {
   return { type: 'magic:received', actor, spellName, effect }
+}
+
+/** 와이어 `magic:debuffObserved` — 스키마에서 파생한다. */
+type MagicDebuffObservedEvent = Extract<ServerEvent, { type: 'magic:debuffObserved' }>
+
+/**
+ * 디버프 본인 결과 `magic:cast`를 짓는다(스펙 D12).
+ *   - spell_fail → 기존 failed.
+ *   - 면역·반탄 → debuffed{resisted:true}. 공포(MPERMT)·이혼대법(레벨·MNOCHA)에서만 나온다(스키마 refine).
+ *   - 적용 → debuffed{resisted:false}. 백치술 손실량은 싣지 않는다(오라클은 대상에게만 출력).
+ * effect는 표 행(`rule.effect`)에서 꺼낸다 — 클라이언트가 이 값으로 주문별 원문을 고른다.
+ */
+export function buildDebuffCastEvent(
+  spellName: string,
+  targetName: string,
+  rule: DebuffCastRule,
+  result: DebuffCastResult,
+): MagicCastEvent {
+  if (result.kind === 'failed') return { type: 'magic:cast', outcome: 'failed', spellName }
+  return {
+    type: 'magic:cast',
+    outcome: 'debuffed',
+    spellName,
+    targetName,
+    effect: rule.effect,
+    resisted: result.kind === 'resisted',
+  }
+}
+
+/**
+ * 디버프 관찰자 통지 `magic:debuffObserved`를 짓는다(스펙 D11). 호출부는 적용 전부와 이혼대법 반탄에만 부른다
+ * (spell_fail·공포 면역은 오라클도 시전자에게만 출력). 시전자 이름은 공용 관찰자 전송이 해석해 넘긴다.
+ */
+export function buildDebuffObservedEvent(
+  actor: ActorRef,
+  spellName: string,
+  rule: DebuffCastRule,
+  targetName: string,
+  resisted: boolean,
+): MagicDebuffObservedEvent {
+  return {
+    type: 'magic:debuffObserved',
+    actor,
+    spellName,
+    effect: rule.effect,
+    targetName,
+    resisted,
+  }
 }

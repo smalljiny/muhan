@@ -14,7 +14,15 @@ import type {
   RoomPlayerByIdResolver,
   RoomPlayerResolver,
 } from '../world/roomTargetResolvers.js'
-import { SPELL_NOT_WIRED_MESSAGE, type CastTargetSelector } from './castGates.js'
+import {
+  SPELL_NOT_WIRED_MESSAGE,
+  checkCastGates,
+  checkSpellGates,
+  type CastGateInput,
+  type CastSpellGateInput,
+  type CastTargetSelector,
+} from './castGates.js'
+import { nameOf } from './castFixtures.testutil.js'
 import { checkDebuffGates, resolveDebuffTarget } from './debuffCastGates.js'
 
 /**
@@ -526,5 +534,51 @@ describe('resolveDebuffTarget — 부작용 없음(G2)', () => {
         }
       }
     }
+  })
+})
+
+// ── 게이트 ⑥ 디버프 통과(Story 5) ────────────────────────────────────────────
+
+describe('checkSpellGates ⑥ — 디버프 통과', () => {
+  /** ①~⑤를 모두 통과하는 입력 — 플래그 없음·일반 방·대기 없음. */
+  function spellGateInput(spellNo: number): CastSpellGateInput {
+    return {
+      flags: '0'.repeat(16),
+      spellQuery: nameOf(spellNo),
+      room: PLAIN_ROOM,
+      now: 100,
+      nextCastAt: 0,
+    }
+  }
+
+  it.each(ALL)('%s: kind debuff와 표 행을 싣고 통과한다', (_, rule) => {
+    expect(checkSpellGates(spellGateInput(rule.spellNo))).toEqual({
+      ok: true,
+      kind: 'debuff',
+      spellNo: rule.spellNo,
+      rule,
+    })
+  })
+
+  it('버프(축복)는 여전히 미연결 문구로 거부하고 ⑤ 통과(passedWait)를 알린다', () => {
+    expect(checkSpellGates(spellGateInput(SPELL_NO.SBLESS))).toEqual({
+      ok: false,
+      message: SPELL_NOT_WIRED_MESSAGE,
+      passedWait: true,
+    })
+  })
+
+  it('checkCastGates는 디버프면 ①~⑥ 통과 결과를 그대로 돌려준다(⑧은 checkDebuffGates 몫)', () => {
+    // 마나 0·미습득 시전자여도 합성 함수는 디버프 ⑧을 평가하지 않는다.
+    const input: CastGateInput = {
+      ...spellGateInput(SPELL_NO.SBEFUD),
+      caster: caster({ mp: 0, cls: MAGE, knows: false }),
+    }
+    expect(checkCastGates(input)).toEqual({
+      ok: true,
+      kind: 'debuff',
+      spellNo: SPELL_NO.SBEFUD,
+      rule: BEFUDDLE,
+    })
   })
 })

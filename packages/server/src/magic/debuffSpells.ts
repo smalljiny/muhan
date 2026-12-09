@@ -1,4 +1,4 @@
-import { SPELL_NO } from 'shared'
+import { SPELL_NO, type DebuffEffectKind } from 'shared'
 import { DM, SUB_DM } from '../combat/constants.js'
 
 /**
@@ -24,9 +24,10 @@ import { DM, SUB_DM } from '../combat/constants.js'
 type DebuffGateStep = 'mana' | 'knowledge' | 'class' | 'arena'
 
 /**
- * 효과 종류 — 서버 로컬 유니언. 프로토콜(shared)에 같은 이름 타입이 생기면 그쪽으로 옮겨 단일 출처로 만든다.
+ * 효과 종류 — 프로토콜(shared `debuffEffectKindSchema`)이 단일 출처다. 서버 소비처가 이 모듈에서 가져올 수
+ * 있게 re-export한다.
  */
-export type DebuffEffectKind = 'befuddle' | 'blind' | 'charm' | 'drainExp' | 'fear' | 'silence'
+export type { DebuffEffectKind }
 
 /** 주문별 거부 문구. `gateOrder`에 있는 단계의 문구만 둔다. `notFound`는 대상 없음 문구다. */
 interface DebuffCastMessages {
