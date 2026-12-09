@@ -14,7 +14,6 @@
 //
 // `잠력격발`은 `숨어` 뒤에 클래스와 무관하게 항상 두고 disabled를 공유한다(숨어 선례). 무적·초인 자격, 사용 중,
 // 대기 거부는 서버가 error{rule_rejected}로 알리고, 결과·관찰·만료는 combat:upDmg* 문장이 로그에 보인다.
-// onUpDmg는 선택 prop이다 — 넘기지 않으면 버튼은 그려지되 눌러도 아무것도 보내지 않는다(기존 호출부 보존).
 
 export interface ActionBarProps {
   /** `수련` — 레벨업 명령 송신 콜백(인자 없음). */
@@ -26,7 +25,7 @@ export interface ActionBarProps {
   /** `숨어` — 숨어 명령 송신 콜백(인자 없음). */
   onHide: () => void
   /** `잠력격발` — 잠력격발 명령 송신 콜백(인자 없음). */
-  onUpDmg?: () => void
+  onUpDmg: () => void
   /** 미연결 시 조작 차단 — 참이면 모든 버튼을 비활성화한다. */
   disabled?: boolean
 }
@@ -53,7 +52,7 @@ export function ActionBar({
       <button type="button" disabled={disabled} onClick={() => onHide()}>
         숨어
       </button>{' '}
-      <button type="button" disabled={disabled} onClick={() => onUpDmg?.()}>
+      <button type="button" disabled={disabled} onClick={() => onUpDmg()}>
         잠력격발
       </button>
     </div>
