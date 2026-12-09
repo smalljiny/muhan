@@ -29,6 +29,10 @@ import { F_SET, PHIDDN, PDMINV, PWIMPY, PCHAOS, PFAMIL } from '../world/hexFlags
  * 남은 차이: 크래시하면 마지막 스냅샷 이후 접속 시간까지 오프라인으로 보정돼 은신이 그만큼 길어지고,
  * 시스템 시계가 뒤로 가면(delta <= 0) 오라클과 달리 보정을 건너뛴다(D5).
  *
+ * 보정하지 않는 예외:
+ *  - 배포 전 옛 카운터 기준으로 저장된 `until`은 epoch 기준으로 옮기지 않는다 — 보정 없이 만료된다(D8).
+ *  - `lastSeenTick`이 없는 문서(스탬프 이전 — G5)와 레지스트리에 남은 재접속(D10)은 보정하지 않는다.
+ *
  * ## 끄기 = null/false 대입 (D3)
  * 갱신 함수는 필드를 삭제하지 않고 `null`(객체 필드) 또는 `false`(boolean 필드)를 대입한다.
  * flush는 `$set`만 쓰고 `$unset` 경로가 없어, 키를 지우면 영속 문서에 이전 값이 남는다.

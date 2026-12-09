@@ -78,9 +78,15 @@ import { overlayPendingObjects } from './overlayPendingObjects.js'
  *    orphan 폴백 **앞**(폴백은 보정된 캐릭터에 시작 방만 얹는다).
  *  - **보정 없음**: 레지스트리에 남은 재접속(오프라인이 아니다 — D10·D-G 1), `lastSeenTick` 부재
  *    (스탬프 이전 문서 — G5), `delta <= 0`(같은 틱 재진입·시계 역행 — D5).
- *  - **일관성(§3.3)**: 보정 결과를 즉시 저장하지 않는다(`markDirty` 호출 없음). 다음 스냅샷이 밀린
- *    `until`과 새 `lastSeenTick`을 함께 싣으므로, 그 전에 크래시해도 저장소는 옛 `until`·옛
- *    `lastSeenTick` 쌍을 유지해 다음 hydrate가 같은 보정을 다시 한다.
+ *  - **lastSeenTick 맞춤**: 저장소에서 새로 읽은 캐릭터는 보정 여부(위 "보정 없음" 포함)와 관계없이
+ *    반환 전에 `lastSeenTick`을 같은 `now`로 맞춘다. `now()`는 hydrate당 1회만 읽는다. 레지스트리 hit은
+ *    건드리지 않는다.
+ *  - **일관성(§3.3)**: 라이브 메모리의 `(until, lastSeenTick)` 짝은 진입 시점부터 서로 맞는다 — 밀린
+ *    `until`과 그 기준 `now`를 함께 든다. 그래서 `now` 없이 만든 스냅샷 팩토리(라이브 값을 그대로
+ *    싣는다)가 생겨도 다음 hydrate가 같은 오프라인 구간을 두 번 보정하지 않는다. 보정 결과는 즉시
+ *    저장하지 않는다(`markDirty` 호출 없음). 다음 스냅샷이 밀린 `until`과 새 `lastSeenTick`을 함께
+ *    실으므로, 그 전에 크래시해도 저장소는 옛 `until`·옛 `lastSeenTick` 쌍을 유지해 다음 hydrate가
+ *    같은 보정을 다시 한다.
  *  - 이동 규칙(대상 필드·무기한 센티널)은 `character/timerShift.ts`가 정하고 연결 계층이 주입한다(D11).
  */
 
@@ -150,14 +156,15 @@ export interface LiveCharacterEntryDeps {
   readonly peekPendingObjects: () => ReadonlyArray<unknown>
   /**
    * 현재 절대 틱 조회 seam — 연결 지점이 `bundle.now`(WorldClock)를 넘긴다. hydrate가 저장소에서 새로
-   * 읽을 때만 오프라인 경과 `delta = now - lastSeenTick`을 계산하려고 부른다(레지스트리 재접속은 부르지 않는다).
+   * 읽을 때만 1회 불러 오프라인 경과 `delta = now - lastSeenTick`을 계산하고 반환 캐릭터의 `lastSeenTick`으로
+   * 쓴다(레지스트리 재접속은 부르지 않는다).
    *
    * **필수 필드다**. 미주입이면 오프라인 보정이 조용히 빠진다 — 연결 누락을 타입으로 차단한다.
    */
   readonly now: () => number
   /**
    * 오프라인 타이머 이동 seam — 연결 지점이 `character/timerShift.ts`의 `shiftCharacterTimers`를 넘긴다.
-   * `delta`는 항상 0보다 큰 정수로만 호출되며, 입력을 바꾸지 않고 새 캐릭터를 돌려줘야 한다.
+   * `delta`(`now - lastSeenTick`)가 0보다 클 때만 호출되며, 입력을 바꾸지 않고 새 캐릭터를 돌려줘야 한다.
    *
    * **필수 필드다**. 미주입이면 오프라인 보정이 조용히 빠진다 — 연결 누락을 타입으로 차단한다.
    * 직접 import하지 않고 주입받는 이유는 순환 회피다(D11): `timerShift`는 `combat/statusEffects`를,
@@ -229,20 +236,20 @@ function overlayPendingCharacter(
 }
 
 /**
- * 오프라인 경과만큼 영속 타이머를 민다(#250, D3·D5).
+ * 오프라인 경과만큼 영속 타이머를 밀고 `lastSeenTick`을 `nowTick`으로 맞춘 새 캐릭터를 돌려준다(#250, D3·D5).
  *
  * `lastSeenTick`이 없으면(스탬프 이전 문서 — G5) 또는 `delta <= 0`이면(같은 틱 재진입·시계 역행 — D5)
- * 원본을 그대로 돌려주고 `shiftTimers`를 부르지 않는다. 그 밖에는 `delta > 0`인 정수로만 부른다
- * (`now`·`lastSeenTick` 모두 정수 틱).
+ * `shiftTimers`를 부르지 않는다. 그 밖에는 `delta = nowTick - lastSeenTick > 0`으로 부른다. 어느 경우든
+ * 결과의 `lastSeenTick`은 `nowTick`이다(파일 상단 "lastSeenTick 맞춤" — §3.3 짝 일관성). 입력은 바꾸지 않는다.
  */
 function shiftOfflineTimers(
   character: Character,
-  deps: Pick<LiveCharacterEntryDeps, 'now' | 'shiftTimers'>,
+  nowTick: number,
+  shiftTimers: LiveCharacterEntryDeps['shiftTimers'],
 ): Character {
-  if (character.lastSeenTick === undefined) return character
-  const delta = deps.now() - character.lastSeenTick
-  if (delta <= 0) return character
-  return deps.shiftTimers(character, delta)
+  const delta = character.lastSeenTick === undefined ? 0 : nowTick - character.lastSeenTick
+  const shifted = delta > 0 ? shiftTimers(character, delta) : character
+  return { ...shifted, lastSeenTick: nowTick }
 }
 
 /** live.character에서 이동/배치용 MoveActor를 파생한다. */
@@ -275,7 +282,8 @@ export function createLiveCharacterEntry(deps: LiveCharacterEntryDeps): LiveChar
       const overlaid = overlayPendingCharacter(stored, pending, characterId, deps.logger)
 
       // 오프라인 타이머 보정 — overlay **뒤**(pending의 lastSeenTick이 기준), orphan 폴백 **앞**에 둔다.
-      const character = shiftOfflineTimers(overlaid, deps)
+      // now는 hydrate당 1회만 읽는다 — delta 계산과 lastSeenTick 맞춤이 같은 틱을 써야 짝이 맞는다.
+      const character = shiftOfflineTimers(overlaid, deps.now(), deps.shiftTimers)
 
       // 인벤 로드 — 진입당 정확히 1회(OQ3 상한). findById 뒤에 두어 미존재 캐릭터에는 조회하지
       // 않는다(순차 왕복 2회). 아래 두 반환 지점이 이 결과를 공유하므로 orphan 폴백도 인벤을 싣는다.

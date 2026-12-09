@@ -21,7 +21,10 @@ import { INDEFINITE_UNTIL } from '../combat/statusEffects.js'
  * ## 센티널·만료 규칙
  *  - `until === INDEFINITE_UNTIL`(무기한)은 시각이 아니라 "만료 없음"이므로 밀지 않는다(D11). 더하면
  *    `MAX_SAFE_INTEGER`를 넘어 스키마 `z.int()` 검증과 `=== INDEFINITE_UNTIL` 판정이 깨진다.
- *  - 클램프하지 않고(D6), 이미 만료된 엔트리도 똑같이 민다(D7) — 밀어도 `now` 이전이라 되살아나지 않는다.
+ *  - 센티널이 아닌 `until + delta`는 `INDEFINITE_UNTIL - 1`로 **상한만** 클램프한다. 넘치면 스키마
+ *    `z.int()` 위반으로 저장·hydrate가 실패해 접속할 수 없게 되고, 센티널과 같아지면 무기한으로 오인된다.
+ *  - 오라클의 `MIN(t, ltime)` 하한 클램프는 옮기지 않고(D6), 이미 만료된 엔트리도 똑같이 민다(D7) —
+ *    밀어도 `now` 이전이라 되살아나지 않는다.
  *
  * ## 불변성·optional 키 형태 보존
  * 입력을 바꾸지 않고 새 객체를 돌려준다. 이동한 컨테이너와 엔트리는 새 참조다. 원본에 없는 키는 결과에도
@@ -38,9 +41,12 @@ type Buffs = NonNullable<Character['buffs']>
 type StatusEffects = NonNullable<Character['statusEffects']>
 type StatusEffectName = keyof StatusEffects
 
-/** 단일 `until` 이동 — 무기한 센티널은 그대로 둔다(D11). */
+/** 센티널이 아닌 `until`이 밀려 닿을 수 있는 상한 — 센티널 바로 아래 값이다. */
+const MAX_FINITE_UNTIL = INDEFINITE_UNTIL - 1
+
+/** 단일 `until` 이동 — 무기한 센티널은 그대로 두고(D11), 그 밖에는 상한으로 클램프한다. */
 function shiftUntil(until: number, delta: number): number {
-  return until === INDEFINITE_UNTIL ? until : until + delta
+  return until === INDEFINITE_UNTIL ? until : Math.min(until + delta, MAX_FINITE_UNTIL)
 }
 
 /** buffs 컨테이너의 모든 엔트리 `until`을 민 새 컨테이너를 만든다. 값이 undefined인 키는 만들지 않는다. */
@@ -61,7 +67,7 @@ type StatusEffectShifter = (from: StatusEffects, to: StatusEffects, delta: numbe
  * `interval`은 spread로 그대로 옮기고 `until`만 덮어쓴다.
  *
  * 리터럴 끝의 `satisfies`(키 집합 = StatusEffectName)가 exhaustive를 컴파일에서 강제한다 — 스키마에 효과가
- * 이 리터럴에서 누락 프로퍼티 에러가 나서, 새 효과의 타이머가 조용히 밀리지 않는 일을 막는다.
+ * 추가되면 이 리터럴에서 누락 프로퍼티 에러가 나서, 새 효과의 타이머가 조용히 밀리지 않는 일을 막는다.
  */
 const STATUS_EFFECT_SHIFTERS = {
   poison: (from, to, delta) => {

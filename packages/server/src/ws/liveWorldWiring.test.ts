@@ -396,6 +396,27 @@ describe('createLiveWorldWiring (순수 팩토리)', () => {
     )
   })
 
+  it('세션 종료(lifecyclePort.onSessionEnd) 스냅샷도 묶음 now로 lastSeenTick을 찍는다(D4)', () => {
+    const worldGraph = new Map<number, RoomNode>([[3, makeRoom(3)]])
+    const h = makeBundle(worldGraph)
+    // 라이브 값은 다른 틱을 든다 — 스냅샷이 라이브 값이 아니라 now를 싣는지 구분한다.
+    const character: Character = { ...makeCharacter('char-1', 3), lastSeenTick: 1 }
+
+    const wiring = createLiveWorldWiring(h.bundle)
+    wiring.liveWorldBinding.entry.place({ character, inventory: [] })
+    wiring.lifecyclePort.onSessionEnd({
+      accountId: 'acct-1',
+      characterId: 'char-1',
+      reason: 'shutdown',
+    })
+
+    expect(h.markDirty).toHaveBeenCalledWith(
+      'characters',
+      'char-1',
+      expect.objectContaining({ lastSeenTick: NOW_TICK }),
+    )
+  })
+
   it("hydrate는 묶음 peekPending을 'characters'로 1회 좁혀 호출한다(#124 연결)", async () => {
     const character = makeCharacter('char-1', 3)
     const worldGraph = new Map<number, RoomNode>([[3, makeRoom(3)]])

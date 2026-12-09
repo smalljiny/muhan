@@ -48,4 +48,11 @@ describe('characterPatchSchema lastSeenTick', () => {
   it('음수 lastSeenTick을 거부한다', () => {
     expect(characterPatchSchema.safeParse({ lastSeenTick: -1 }).success).toBe(false)
   })
+
+  it.each([
+    ['소수', 1.5],
+    ['문자열', '1'],
+  ])('%s lastSeenTick을 거부한다', (_label, lastSeenTick) => {
+    expect(characterPatchSchema.safeParse({ lastSeenTick }).success).toBe(false)
+  })
 })

@@ -127,7 +127,7 @@ function liveCharacter(f: Fixture): Character {
   return live.character
 }
 
-/** T6.2 시나리오의 세션 중 타이머 — 버프·poison(interval)·무기한 blind·은신. */
+/** 저장·재진입 시나리오의 세션 중 타이머 — 버프·poison(interval)·무기한 blind·은신. */
 const SESSION_TIMERS: Partial<Character> = {
   buffs: { [BUFF_SPELL]: { until: 1030 } },
   statusEffects: {
@@ -168,6 +168,8 @@ describe('createLiveWorldWiring — 오프라인 경과 영속 타이머 보정(
     expect(live.statusEffects?.poison).toEqual({ until: 1520, interval: 5 })
     expect(live.hidden).toEqual({ until: 1800 })
     expect(live.statusEffects?.blind?.until).toBe(INDEFINITE_UNTIL)
+    // 라이브 (until, lastSeenTick) 짝이 진입 시점부터 일관된다 — 밀린 until과 함께 now를 든다.
+    expect(live.lastSeenTick).toBe(1500)
   })
 
   it('lastSeenTick이 없는 기존 문서는 재진입해도 until을 옮기지 않는다(G5)', async () => {
@@ -186,6 +188,8 @@ describe('createLiveWorldWiring — 오프라인 경과 영속 타이머 보정(
     expect(live.buffs?.[BUFF_SPELL]?.until).toBe(30)
     expect(live.statusEffects?.poison).toEqual({ until: 20, interval: 5 })
     expect(live.hidden).toEqual({ until: 40 })
+    // 보정은 없지만 라이브 lastSeenTick은 진입 시점 now로 맞춘다.
+    expect(live.lastSeenTick).toBe(1500)
   })
 
   it.each([
@@ -210,6 +214,7 @@ describe('createLiveWorldWiring — 오프라인 경과 영속 타이머 보정(
     expect(live.buffs?.[BUFF_SPELL]?.until).toBe(2030)
     expect(live.statusEffects?.poison).toEqual({ until: 2020, interval: 5 })
     expect(live.hidden).toEqual({ until: 2300 })
+    expect(live.lastSeenTick).toBe(reenterTick)
   })
 
   it('flush 전 재진입은 저장 문서가 아니라 pending 스냅샷의 (until, lastSeenTick) 짝으로 보정한다(§3.1·§3.3)', async () => {
@@ -220,7 +225,9 @@ describe('createLiveWorldWiring — 오프라인 경과 영속 타이머 보정(
     )
     f.setTick(1000)
     await enter(f)
-    // 진입 자체도 저장 짝으로 보정된다(1000 - 400 = 600) — 세션 중 값으로 덮어 pending 짝을 만든다.
+    // 진입 자체도 저장 짝으로 보정된다(500 + (1000 - 400) = 1100) — 세션 중 값으로 덮어 pending 짝을 만든다.
+    expect(liveCharacter(f).buffs?.[BUFF_SPELL]?.until).toBe(1100)
+    expect(liveCharacter(f).lastSeenTick).toBe(1000)
     setLiveTimers(f, { buffs: { [BUFF_SPELL]: { until: 1030 } } })
     endSession(f)
     expect(f.store.get(CHARACTER_ID)?.lastSeenTick).toBe(400)
@@ -233,6 +240,7 @@ describe('createLiveWorldWiring — 오프라인 경과 영속 타이머 보정(
     await enter(f)
 
     expect(liveCharacter(f).buffs?.[BUFF_SPELL]?.until).toBe(1530)
+    expect(liveCharacter(f).lastSeenTick).toBe(1500)
   })
 
   it('release 없는 grace 재접속(레지스트리 엔트리 유지)은 틱이 올라도 until을 옮기지 않는다(D10)', async () => {

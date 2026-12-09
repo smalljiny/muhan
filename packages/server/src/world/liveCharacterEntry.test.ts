@@ -214,11 +214,15 @@ describe('createLiveCharacterEntry', () => {
 
       expect(h.shiftTimers).toHaveBeenCalledTimes(1)
       expect(h.shiftTimers).toHaveBeenCalledWith(character, 30)
-      expect(result.character).toBe(h.shiftTimers.mock.results[0]?.value)
+      // 보정 결과 위에 lastSeenTick만 now로 맞춘 캐릭터다(§3.3 — 라이브 짝 일관성).
+      expect(result.character).toEqual({
+        ...h.shiftTimers.mock.results[0]?.value,
+        lastSeenTick: 130,
+      })
       expect(result.character.gold).toBe(100 + 30_000)
     })
 
-    it('넘기는 delta는 항상 0보다 큰 정수다', async () => {
+    it('delta는 now - lastSeenTick 차이 그대로 넘긴다(최소 양수 1틱)', async () => {
       const character: Character = { ...makeCharacter('char-1', 5), lastSeenTick: 1_765_000_000 }
       h = makeHarness(character)
       h.now.mockReturnValue(1_765_000_001)
@@ -227,10 +231,29 @@ describe('createLiveCharacterEntry', () => {
       await entry.hydrate('char-1')
 
       expect(h.shiftTimers).toHaveBeenCalledTimes(1)
-      const delta = h.shiftTimers.mock.calls[0]?.[1]
-      expect(Number.isInteger(delta)).toBe(true)
-      expect(delta).toBe(1)
+      expect(h.shiftTimers.mock.calls[0]?.[1]).toBe(1)
     })
+
+    it.each([
+      ['보정함(delta > 0)', 100, 130],
+      ['lastSeenTick 부재', undefined, 130],
+      ['delta === 0', 130, 130],
+      ['delta < 0', 200, 130],
+    ])(
+      '저장소에서 새로 읽으면 %s 여부와 관계없이 lastSeenTick을 now로 맞추고 now는 1회만 읽는다',
+      async (_label, lastSeenTick, nowTick) => {
+        const base = makeCharacter('char-1', 5)
+        const character: Character = lastSeenTick === undefined ? base : { ...base, lastSeenTick }
+        h = makeHarness(character)
+        h.now.mockReturnValue(nowTick)
+
+        const entry = createLiveCharacterEntry(h.deps)
+        const result = await entry.hydrate('char-1')
+
+        expect(result.character.lastSeenTick).toBe(nowTick)
+        expect(h.now).toHaveBeenCalledTimes(1)
+      },
+    )
 
     it('lastSeenTick이 없으면 shiftTimers를 호출하지 않고 문서를 그대로 싣는다(G5)', async () => {
       const character = makeCharacter('char-1', 5)
@@ -241,7 +264,7 @@ describe('createLiveCharacterEntry', () => {
       const result = await entry.hydrate('char-1')
 
       expect(h.shiftTimers).not.toHaveBeenCalled()
-      expect(result.character).toEqual(character)
+      expect(result.character).toEqual({ ...character, lastSeenTick: 1_765_000_000 })
     })
 
     it('delta === 0이면 shiftTimers를 호출하지 않는다(D5)', async () => {
@@ -265,7 +288,7 @@ describe('createLiveCharacterEntry', () => {
       const result = await entry.hydrate('char-1')
 
       expect(h.shiftTimers).not.toHaveBeenCalled()
-      expect(result.character).toEqual(character)
+      expect(result.character).toEqual({ ...character, lastSeenTick: 150 })
     })
 
     it('레지스트리 hit 재접속은 now·shiftTimers 모두 호출하지 않는다(D10·D-G 1)', async () => {
@@ -313,6 +336,7 @@ describe('createLiveCharacterEntry', () => {
       expect(h.shiftTimers).toHaveBeenCalledTimes(1)
       expect(result.character.currentRoom).toBe(DEFAULT_START_ROOM)
       expect(result.character.gold).toBe(100 + 30_000)
+      expect(result.character.lastSeenTick).toBe(130)
       expect(h.warn).toHaveBeenCalledTimes(1)
     })
 
@@ -535,7 +559,8 @@ describe('createLiveCharacterEntry', () => {
       const entry = createLiveCharacterEntry(h.deps)
       const result = await entry.hydrate('char-1')
 
-      expect(result.character).toEqual(character)
+      // 하네스 기본 now(0)가 lastSeenTick으로 찍힌다.
+      expect(result.character).toEqual({ ...character, lastSeenTick: 0 })
       expect(h.error).toHaveBeenCalledTimes(1)
       expect(h.warn).not.toHaveBeenCalled()
     })
@@ -675,7 +700,8 @@ describe('createLiveCharacterEntry', () => {
 
       expect(h.peekPendingCharacter).toHaveBeenCalledTimes(1)
       expect(h.peekPendingCharacter).toHaveBeenCalledWith('char-1')
-      expect(result.character).toEqual(character)
+      // 하네스 기본 now(0)가 lastSeenTick으로 찍힌다.
+      expect(result.character).toEqual({ ...character, lastSeenTick: 0 })
       expect(result.inventory.map((o) => o._id)).toEqual(['obj-a'])
       expect(h.error).not.toHaveBeenCalled()
       expect(h.warn).not.toHaveBeenCalled()

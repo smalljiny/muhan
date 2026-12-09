@@ -10,9 +10,10 @@ import type { Character } from 'shared'
  * 인자를 `Character`로 좁혀 부분 스냅샷 리터럴을 **컴파일 단계에서** 거부한다.
  *
  * ## 강제 범위(과대 주장 금지)
- * 타입 강제는 이 헬퍼를 소비하는 세 라이브 경로(move 핸들러·세션 lifecycle 어댑터·`TrainDeps`)에
- * 한정된다. 하위 원시 seam `SaveEngine.markDirty(collection, id, snapshot: unknown)`은 여전히 열려
- * 있다(현재 원시 seam을 직접 소비하는 characters writer는 없다). 즉
+ * 타입 강제는 이 헬퍼(`MarkCharacterDirty`)를 경유하는 라이브 경로에 한정된다 — 연결 계층
+ * (`ws/liveWorldWiring.ts`)이 묶음당 인스턴스 1개를 만들어 이동·세션 종료·수련·전투·지원 효과·사망
+ * 경로에 같은 인스턴스로 넘긴다. 하위 원시 seam `SaveEngine.markDirty(collection, id, snapshot: unknown)`은
+ * 여전히 열려 있다(현재 원시 seam을 직접 소비하는 characters writer는 없다). 즉
  * 계약은 "이 헬퍼를 경유하는 코드"에서 타입으로 강제되고, 원시 seam을 직접 쓰는 신규 코드는 여전히
  * `markDirty('characters', id, {gold})` 같은 부분 스냅샷을 넣을 수 있다. characters 쓰기를 추가할
  * 때는 이 헬퍼를 경유하라.
@@ -39,7 +40,8 @@ import type { Character } from 'shared'
  *
  * ## `status`는 싣지 않는다 — 라이브가 소유하지 않는 필드
  * 규칙: **라이브가 소유하지 않는 필드는 라이브 값으로 싣지 않는다.** (스냅샷 시점이 소유하는
- * `lastSeenTick`은 라이브 값이 아니라 `now()`로 찍으므로 이 규칙과 충돌하지 않는다 — 아래 D4 절.)
+ * `lastSeenTick`은 `now`가 주입되면 라이브 값 대신 `now()`로 덮어써 이 규칙을 따른다. `now` 미주입이면
+ * 라이브 값을 그대로 싣는 예외가 있다 — 아래 D4 절.)
  * `status`는 soft-delete 경로
  * (`characterRepository.softDelete`)가 단독으로 소유하는 권한 필드이고, 라이브 경로는 이 값을 변이하지
  * 않는다. 라이브 스냅샷이 `status`를 실으면 LWW에서 **라이브가 삭제 경로를 되돌린다** — 세션이 살아 있는
@@ -56,7 +58,9 @@ import type { Character } from 'shared'
  * 소유하지 않으면서 **실리면 권한 경로의 write를 되돌리는** 필드"이고, 현재 그 유일한 원소가 `status`다.
  *
  * ## `lastSeenTick`은 스냅샷 시점이 소유한다 — 라이브가 아니다(D4)
- * `lastSeenTick`(마지막 접속 틱)은 라이브 객체에 싣지 않고 **스냅샷을 뜨는 시점**에 찍는다. 오라클은
+ * `lastSeenTick`(마지막 접속 틱)은 `now`가 주입되면 라이브 값을 스냅샷 기준으로 쓰지 않고 **스냅샷을 뜨는
+ * 시점**의 `now()`로 덮어쓴다(라이브 객체도 hydrate가 진입 시점 `now`로 맞춘 값을 들지만 저장 기준은 스냅샷
+ * 시점이다). 오라클은
  * `update_ply`마다 `lasttime[LT_HOURS].ltime`을 갱신하는데, 포트에는 접속자 주기 저장이 없으므로 변이·세션
  * 종료 스냅샷이 가장 가까운 지점이다. 팩토리가 `now`를 주입받으면 갓 만든 스냅샷 로컬에만
  * `lastSeenTick = now()`를 대입하고 라이브 객체는 건드리지 않는다(라이브에 키가 없으면 계속 없고, 있으면 그

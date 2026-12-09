@@ -38,6 +38,14 @@ describe('shiftCharacterTimers', () => {
       })
     })
 
+    it('빈 buffs 컨테이너는 빈 객체로 유지한다', () => {
+      const character = makeCharacter({ buffs: {} })
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect(result.buffs).toEqual({})
+    })
+
     it('buffs 키가 없으면 결과에도 키를 만들지 않는다', () => {
       const character = makeCharacter()
       expect('buffs' in character).toBe(false)
@@ -99,6 +107,30 @@ describe('shiftCharacterTimers', () => {
         disease: { until: INDEFINITE_UNTIL, interval: 9 },
         blind: { until: INDEFINITE_UNTIL },
       })
+    })
+
+    it('INDEFINITE_UNTIL인 silence·fear는 그대로 둔다(D11)', () => {
+      const character = makeCharacter({
+        statusEffects: {
+          silence: { until: INDEFINITE_UNTIL },
+          fear: { until: INDEFINITE_UNTIL },
+        },
+      })
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect(result.statusEffects).toEqual({
+        silence: { until: INDEFINITE_UNTIL },
+        fear: { until: INDEFINITE_UNTIL },
+      })
+    })
+
+    it('빈 statusEffects 컨테이너는 빈 객체로 유지한다', () => {
+      const character = makeCharacter({ statusEffects: {} })
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect(result.statusEffects).toEqual({})
     })
 
     it('statusEffects 키가 없으면 결과에도 키를 만들지 않는다', () => {
@@ -216,6 +248,52 @@ describe('shiftCharacterTimers', () => {
     expect(result.statusEffects).not.toBe(character.statusEffects)
     expect(result.statusEffects?.poison).not.toBe(character.statusEffects?.poison)
     expect(result.hidden).not.toBe(character.hidden)
+  })
+
+  /**
+   * 상한 클램프 — 센티널이 아닌 until에 delta를 더한 값이 무기한 센티널 이상이 되면
+   * `INDEFINITE_UNTIL - 1`로 자른다. 넘치면 스키마 `z.int()` 위반으로 저장·hydrate가 실패하고,
+   * 센티널과 같아지면 무기한으로 오인된다.
+   */
+  describe('상한 클램프', () => {
+    const NEAR_MAX = INDEFINITE_UNTIL - 10
+
+    it('센티널을 넘는 결과를 INDEFINITE_UNTIL - 1로 자른다(buffs·statusEffects·hidden)', () => {
+      const character = makeCharacter({
+        buffs: { 5: { until: NEAR_MAX } },
+        statusEffects: {
+          poison: { until: NEAR_MAX, interval: 6 },
+          fear: { until: NEAR_MAX },
+        },
+        hidden: { until: NEAR_MAX },
+      })
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect(result.buffs).toEqual({ 5: { until: INDEFINITE_UNTIL - 1 } })
+      expect(result.statusEffects).toEqual({
+        poison: { until: INDEFINITE_UNTIL - 1, interval: 6 },
+        fear: { until: INDEFINITE_UNTIL - 1 },
+      })
+      expect(result.hidden).toEqual({ until: INDEFINITE_UNTIL - 1 })
+      expect(() => characterSchema.parse(result)).not.toThrow()
+    })
+
+    it('결과가 정확히 센티널과 같아지면 INDEFINITE_UNTIL - 1로 자른다', () => {
+      const character = makeCharacter({ buffs: { 5: { until: INDEFINITE_UNTIL - DELTA } } })
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect(result.buffs).toEqual({ 5: { until: INDEFINITE_UNTIL - 1 } })
+    })
+
+    it('상한 미만 결과는 자르지 않는다', () => {
+      const character = makeCharacter({ buffs: { 5: { until: INDEFINITE_UNTIL - 1 - DELTA } } })
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect(result.buffs).toEqual({ 5: { until: INDEFINITE_UNTIL - 1 } })
+    })
   })
 
   it('결과가 characterSchema.parse를 통과한다', () => {
