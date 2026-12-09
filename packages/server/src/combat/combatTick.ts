@@ -163,7 +163,10 @@ export interface AggroReport {
  * HP)은 `profile`을 주입하는 연결 계층 몫이다.
  */
 export interface AutoFleeSeam {
-  /** 표적 전투상태(라운드 끝 값)와 틱 시각으로 판정 입력을 만든다. 판정할 수 없으면(라이브 미등록 등) undefined. */
+  /**
+   * 표적 전투상태(라운드 끝 값)와 틱 시각으로 판정 입력을 만든다. 판정할 수 없으면(라이브 미등록 등) undefined.
+   * 던지지 않는 계약 — 조립 실패는 안에서 격리하고(로그) undefined를 돌려준다.
+   */
   profile(target: PlayerCombatState, now: number): FleePlayer | undefined
   /** 도주를 실행한다(도망 명령과 같은 실행 코어). 던지지 않는 계약 — 실패는 안에서 격리한다. */
   execute(characterId: string, room: RoomNode, now: number): void
@@ -249,7 +252,7 @@ export interface CombatTickDeps {
   /**
    * 자동 도주 seam(옵셔널, #198) — 근접 명중·반격 처치 없음·라운드 끝 사망 없음일 때만 보고 뒤에 표적에게
    * 도주를 판정한다(파일 머리 "자동 도주 판정 seam" 절). 미주입이면 판정도 굴림도 없다 — 기존 라운드의 난수
-   * 소비가 그대로다. `execute`는 던지지 않아야 한다(계약 — `onRoundResolved`와 같은 선. 모든 상태 변경과
+   * 소비가 그대로다. `profile`·`execute`는 던지지 않아야 한다(계약 — `onRoundResolved`와 같은 선. 모든 상태 변경과
    * 보고 뒤에 불리므로 위반은 그 몬스터 라운드 뒤처리만 끊는다). `combat/`은 `character/flags`를 import하지
    * 않으므로 `profile` 조립은 연결 계층이 주입한다.
    */

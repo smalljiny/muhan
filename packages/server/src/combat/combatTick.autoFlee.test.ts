@@ -156,6 +156,16 @@ describe('createCombatTick — 자동 도주 판정 체인(D1)', () => {
     expect(spy.execute).not.toHaveBeenCalled()
   })
 
+  it('PWIMPY + PFEARS hp ≤ 임계: PFEARS 굴림 0, execute 1회 (PWIMPY 분기가 결정)', () => {
+    const spy = seamSpy({ flags: flagsWith(PWIMPY, PFEARS), wimpyValue: 45 })
+    const { deps, room, script } = hitRound([], spy)
+
+    expect(spy.profile).toHaveBeenCalledTimes(1)
+    expect(deps.rng).toHaveBeenCalledTimes(script.length)
+    expect(spy.execute).toHaveBeenCalledTimes(1)
+    expect(spy.execute).toHaveBeenCalledWith('p1', room, NOW)
+  })
+
   it('도주 플래그 없음: profile 1회, 굴림 0, execute 0회', () => {
     const spy = seamSpy({ flags: '' })
     const { deps, script } = hitRound([], spy)
@@ -206,6 +216,23 @@ describe('createCombatTick — 자동 도주 판정 지점(D2)', () => {
     expect(castSpell).toHaveBeenCalledTimes(1)
     expect(deps.rng).toHaveBeenCalledTimes(1)
     expect(spy.profile).not.toHaveBeenCalled()
+  })
+
+  it("MMAGIC 시전 굴림 뒤 'none'(근접 전환)이고 근접이 명중하면 판정한다", () => {
+    const spy = seamSpy(WIMPY_ALWAYS)
+    const castSpell = vi.fn<CastSpellSeam>(() => 'none')
+    const player = makePlayer({ characterId: 'p1', nextAttackAt: NO_COUNTER })
+    const room = makeRoom(['p1'])
+    // 시전 확률 [10](≤ 20 → castSpell 시도, 'none') → 근접 [15,5] 명중.
+    const { deps, registry } = makeDeps([10, 15, 5], { now: NOW, castSpell, autoFlee: spy.seam })
+    registry.register(player)
+
+    createCombatTick(deps)(makeCreature({ enemies: ['p1'], flags: flagsWith(MMAGIC) }), room)
+
+    expect(castSpell).toHaveBeenCalledTimes(1)
+    expect(deps.rng).toHaveBeenCalledTimes(3)
+    expect(spy.profile).toHaveBeenCalledTimes(1)
+    expect(spy.execute).toHaveBeenCalledWith('p1', room, NOW)
   })
 
   it('반격으로 몬스터가 죽으면 근접이 명중했어도 profile 0회', () => {

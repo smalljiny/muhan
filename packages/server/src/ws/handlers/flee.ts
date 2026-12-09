@@ -164,7 +164,7 @@ function respondFled(deps: FleeHandlerDeps, flight: Flight, route: FleeRoute): F
 
 /**
  * 도망 실행 코어 — 오라클 command7.c `flee()`의 출구 선택부터 재배치·반영·영속화까지(코드 표지 (2)~(6) = 오라클 단계 2~9, 아래 명령 핸들러
- * 주석의 단계 대응 참조). 명령 핸들러와 자동 경로(연결 예정)가 같은 출구 선택·팔라딘 손실·도착 판정·재배치·
+ * 주석의 단계 대응 참조). 명령 핸들러와 자동 경로(`ws/autoFleeWiring.ts`)가 같은 출구 선택·팔라딘 손실·도착 판정·재배치·
  * 은신 해제를 공유한다. 출발 방은 호출자가 넘기지 않고 라이브 문서 `currentRoom`으로 여기서 해석한다.
  * `error` 이벤트와 상관 id는 만들지 않는다 — 호출자가 {@link FleeRun}을 자기 응답으로 옮긴다.
  */
@@ -235,7 +235,7 @@ export function runFlee(deps: FleeHandlerDeps, characterId: string, now: number)
  * ## 실행 코어 공유
  * 오라클 단계 2~9(코드 표지 (2)~(6))는 `runFlee`가 소유한다. 이 핸들러는 `now`를 1회 읽어 `runFlee`를 부르고 결과를 기존 응답으로
  * 옮길 뿐이다(`not-fighting` → `error{rule_rejected}`, `internal` → `error{internal}`, `events` → 그대로).
- * 자동 도주 경로(연결 예정)도 같은 `runFlee`를 불러 출구 선택·팔라딘 손실·도착 판정·재배치·은신 해제를
+ * 자동 도주 경로(`ws/autoFleeWiring.ts`)도 같은 `runFlee`를 불러 출구 선택·팔라딘 손실·도착 판정·재배치·은신 해제를
  * 명령과 똑같이 거친다. 출발 방은 `runFlee`가 라이브 문서 `currentRoom`으로 해석한다(호출자가 방을 넘기지 않는다).
  *
  * 공용 이동 게이트(`evaluateDepartureGates`·`evaluateDestinationGates`)는 타지 않는다 — 전투 게이트에 막히면 도망이 성립하지 않는다.

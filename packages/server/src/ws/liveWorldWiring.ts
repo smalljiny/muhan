@@ -696,6 +696,7 @@ export function createLiveWorldWiring(
     deathSeams,
     awardCollector,
     resolveActorFlags,
+    fleeDeps,
     notifierDeps: {
       liveRegistry: bundle.liveRegistry,
       combatRegistry,
