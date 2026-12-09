@@ -395,6 +395,11 @@ deps는 다음과 같다. `rng`·`registry`·`now`·`fireCreatureDeath`·`firePl
 4. **MMAGIC 분기**: `MMAGIC && !MCHARM`이고 `rng(1,100) <= 20`(`MONSTER_SPELL_CAST_CHANCE`)을 통과하면
    `castSpell` seam을 호출한다. 결과가 `'cast'`면 그 라운드의 근접만 건너뛴다(반격은 유지). 시전 피해는
    `castSpell` 전후 표적 전투상태 객체의 `hpCurrent` 차이다(`IncomingAction`의 `cast.damage`).
+   **MCHARM 근사(#230)**: 오라클은 매혹당한 몬스터가 자기를 매혹한 플레이어를 표적으로 할 때만 시전·근접을 하지
+   않지만(update.c:344-347·352·383), 포트는 매혹 목록(`add_charm_crt`·`is_charm_crt`)을 이식하지 않아 MCHARM이면
+   표적과 무관하게 시전하지 않는다(blanket no-cast, 시전 확률 굴림 미소비, 근접은 함). 플레이어 이혼대법 시전이
+   MCHARM과 `charmedUntil`을 쓰며 만료는 autonomic이 지운다. 시전자 특정 억제와 근접 억제는 미이식이다(OQ3).
+   MBEFUD 몬스터의 근접 피해 `/3`은 플레이어 혼동 시전으로도 켜진다(`befuddledUntil` 만료).
    **시전 치사(D7)**: `castSpell` 안에서 표적의 사망 seam이 실행되면(offensiveSpell 치사 경로) 근접·반격 없이
    라운드를 끝낸다. 다른 적의 반격도 없다(오라클: `crt_spell` 뒤 표적 재조회 실패 → `end_enm_crt` 후 `continue`).
 5. **몬스터 근접(target melee)**: 시전하지 않았으면 표적을 근접한다. fire-free이므로 target이 HP<1로

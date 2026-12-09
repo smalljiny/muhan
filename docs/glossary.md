@@ -41,6 +41,20 @@
 | 몬스터 근접에 맞은 뒤 도망수치·공포(PFEARS) 판정으로 명령 없이 일어나는 도망 | 자동 도주 | `autoFlee`, `AutoFleeSeam`, `createAutoFlee` (auto-flee) | — |
 | 이동할 때 순서대로 거치는 거부 검사 목록 | 게이트 검사 | `evaluateMoveGates`, `MOVE_GATE_ORDER` | 건틀릿 |
 
+## 디버프 주문의 이름
+
+플레이어가 몬스터에게 거는 디버프 주문 6종과 그 결과 말이다. 문장에서는 한글 주문 이름을 쓰고, 영어 이름과 코드 이름은 코드·경로를 가리킬 때만 쓴다.
+
+| 문장에서 쓰는 말 | 영어 이름 | 코드에서만 쓰는 말 |
+|---|---|---|
+| 혼동 | befuddle | `SBEFUD`(주문), `MBEFUD`(몬스터 flag) |
+| 실명 | blind | `SBLIND`, `MBLIND` |
+| 이혼대법 | charm | `SCHARM`, `MCHARM` |
+| 백치술 | drain_exp | `SDREXP`, `drainExp`(효과 종류) |
+| 공포 | fear | `SFEARS`, `MFEARS` |
+| 봉합구 | silence | `SSILNC`, `MSILNC` |
+| 반탄 (이혼대법이 상대의 기에 튕겨 나감) | resisted | `resisted`(결과 종류). 공포의 MPERMT 면역도 같은 `resisted`로 다루지만 문장에서는 "면역"이라 쓴다 |
+
 ## 서버 상태 용어
 
 | 용어 | 뜻 |
