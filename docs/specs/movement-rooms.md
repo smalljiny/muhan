@@ -199,7 +199,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 - 만료 `XLOCKS` → `XLOCKD`·`XCLOSD`를 **둘 다** 재설정(잠금은 닫힘을 포함). 이 분기가 잡히면 `XCLOSS`는 별도 평가하지 않는다.
 - 만료 `XCLOSS`(단, `XLOCKS` 아님) → `XCLOSD`만 재설정.
 
-즉 열고 들어간 문은 `interval`초 후 다시 닫히고 잠긴다. `ltime`은 재설정하지 않는다(재설정은 open/unlock만 담당). 라이브 문 상태를 in-place 변경하는 carve-out이며 그 외 입력은 변형하지 않는다.
+즉 열고 들어간 문은 `interval`초 후 다시 닫히고 잠긴다. 월드 틱이 운영 부트에서 epoch 초로 시작하고 출구 `ltime`은 부팅 때 0이므로, 재잠금·재닫힘 능력이 있는 출구는 부팅 뒤 첫 틱에 바로 재설정된다(오라클과 같은 방향). `ltime`은 재설정하지 않는다(재설정은 open/unlock만 담당). 라이브 문 상태를 in-place 변경하는 carve-out이며 그 외 입력은 변형하지 않는다.
 
 ### 게임시각 소스 (`gameTime.ts`)
 

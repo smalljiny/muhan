@@ -106,6 +106,8 @@ E4 월드 상태 엔진의 세 번째 토픽이다. E4-1a(`runtime-foundation.md
 | **random** | 20초마다 폴링하는 슬롯 | 활성 방 순회, `roll ≤ traffic` | `RPLWAN`이면 플레이어 수, 그 외 `numwander` |
 | **invasion** | 이벤트 주기 슬롯 | `periodSec`마다 무조건 `count` 스폰 | 데이터에 정의된 `count` |
 
+perm의 `ltime`은 오라클이 저장한 epoch 초이고, 비교 기준 `now`는 월드 틱(운영 부트에서 epoch 초로 시작, [runtime-foundation.md](runtime-foundation.md) §`WorldClock`)이다. 두 값이 같은 기준이라 `ltime + interval ≤ now` 판정이 오라클과 같은 의미를 갖는다. `ltime ≠ 0`인 슬롯(유효 1019개 중 984개)도 첫 입장 때 오라클처럼 리스폰된다. 방 3601은 `ltime`이 1953723648(2031년)이라 그 시각까지 스폰되지 않는다(오라클 데이터 그대로). 원래 배치 몬스터가 없는 280개 방의 슬롯 347개가 첫 입장 때 몬스터를 낸다.
+
 perm은 스케줄러를 쓰지 않고 입장 시점에 lazy하게 재계산한다. 빈 방에서는 미리 리젠하지 않으므로 "빈 방=시간 정지" 원칙과 일관된다. random의 `traffic`은 진입(이 슬롯)과 퇴장(§3.4 wander-out) 양쪽의 확률로 재사용된다. 스폰 3경로는 모두 방별 monotonic `InstanceIdAllocator`(D7)를 공유해, 사망 후 idx가 충돌하지 않게 한다.
 
 ### 사망 라이프사이클 + special 3도메인

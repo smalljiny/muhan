@@ -59,7 +59,9 @@ export interface WorldTickLogger {
 export interface WorldClockOptions {
   readonly clock?: SchedulerClock    // 기본 defaultClock
   readonly logger?: WorldTickLogger  // 슬롯 실패 logger(기본 no-op)
+  readonly initialTick?: number      // 카운터 시작값(초, 기본 0). 첫 tick = initialTick + 1
 }
+export function bootTickFromEpochMs(epochMs: number): number  // epoch ms → epoch 초(내림)
 class WorldClock {
   constructor(options?: WorldClockOptions)
   get running(): boolean
@@ -69,7 +71,9 @@ class WorldClock {
 }
 ```
 
-- **케이던스**: 1초(`1000ms`)짜리 `setInterval` 1개를 쓴다. `onTick`은 단조 tick 카운터를 pre-increment(`++tickCounter` → 첫 tick=1)한다. wall-clock이 아니라 단조 카운터이므로 결과가 결정적이고 테스트하기 쉽다.
+- **케이던스**: 1초(`1000ms`)짜리 `setInterval` 1개를 쓴다. `onTick`은 단조 tick 카운터를 pre-increment(`++tickCounter`)한다. 카운터는 `initialTick`(0 이상 정수, 기본 0)에서 시작하므로 첫 tick은 `initialTick + 1`이다. 정수가 아니거나 음수인 `initialTick`은 생성자가 `RangeError`로 거부한다.
+- **틱 기준**: 운영 부트(`index.ts`)는 `initialTick: bootTickFromEpochMs(Date.now())`를 넘겨 카운터를 epoch 초로 시드한다(`bootTickFromEpochMs(epochMs) = floor(epochMs / 1000)`, 순수 함수). 재시작한 프로세스의 틱이 이전 프로세스의 틱 이상이 되므로, 저장된 `until`과 같은 기준이 재시작을 건너 이어진다. 실제 시각은 부팅 때 한 번만 읽고 매 tick에는 읽지 않는다. 이후에는 1초마다 1씩 단조 증가한다. 매 tick에 시각을 읽으면 이벤트 루프가 늦어질 때 초가 건너뛰어 `tickSec % intervalSec === 0` 슬롯이 실행되지 않을 수 있기 때문이다. `setInterval`은 늦을 수만 있으므로 카운터는 실제 시각 이하로 남는다. 테스트는 `initialTick`을 생략해 0부터 결정적으로 돈다.
+- **슬롯 첫 실행 위상**: 주기 슬롯은 `tickSec % intervalSec === 0`인 틱에 실행되므로 첫 실행이 부팅 뒤 `intervalSec`초가 아니라 epoch 배수 시각이다. 주기가 1초보다 긴 등록 슬롯은 `gameTime`(150초)과 `randomSpawn`(20초)이며, 주기는 그대로이고 첫 실행 위상만 달라진다.
 - **슬롯 컬렉션**: `Set<WorldTickSlot>`. `register`는 slot을 추가하고, 그 slot만 제거하는 해제 함수를 반환한다. 해제 함수는 여러 번 호출해도 안전하다.
 - **logger seam**: 슬롯 실패는 주입받은 `WorldTickLogger.error`로 기록한다. `console`은 쓰지 않는다(`save/logger.ts` 관례를 따름). 기본값은 no-op logger다.
 
@@ -95,7 +99,7 @@ export function createShutdownConverger(deps: ShutdownConvergerDeps): ShutdownCo
 
 ### 1Hz modulo 게이트 + 슬롯 격리
 
-`onTick`은 매초 `tickSec = ++tickCounter`로 카운터를 올린다. 그리고 슬롯 컬렉션의 스냅샷(`[...slots]`)을 돌며 `tickSec % slot.intervalSec === 0`인 슬롯만 `run(tickSec)`한다. 스냅샷을 순회하므로 슬롯이 자기 콜백 안에서 해제해도 안전하다. 각 `run`은 try/catch로 감싸서, throw가 나면 logger에 기록하고 다음 슬롯을 계속 호출한다. 서버가 오래 떠 있어야 하므로, 서브시스템 하나의 오류가 전체 틱이나 다른 슬롯을 죽이면 안 된다. `start`는 이미 arm돼 있으면 다시 arm하지 않는다. `stop`은 정지 상태에서 불러도 아무 일도 하지 않는다(no-op).
+`onTick`은 매초 `tickSec = ++tickCounter`로 카운터를 올린다(시작값은 `initialTick`). 그리고 슬롯 컬렉션의 스냅샷(`[...slots]`)을 돌며 `tickSec % slot.intervalSec === 0`인 슬롯만 `run(tickSec)`한다. 스냅샷을 순회하므로 슬롯이 자기 콜백 안에서 해제해도 안전하다. 각 `run`은 try/catch로 감싸서, throw가 나면 logger에 기록하고 다음 슬롯을 계속 호출한다. 서버가 오래 떠 있어야 하므로, 서브시스템 하나의 오류가 전체 틱이나 다른 슬롯을 죽이면 안 된다. `start`는 이미 arm돼 있으면 다시 arm하지 않는다. `stop`은 정지 상태에서 불러도 아무 일도 하지 않는다(no-op).
 
 ### shutdown 정리 순서 (`index.ts` `gracefulShutdown`)
 

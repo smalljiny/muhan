@@ -84,6 +84,18 @@ interface LiveCharacter {
 - **overlay는 orphan 폴백보다 앞에 온다** — pending의 새 `currentRoom`이 유효한데 저장소 문서의 것이 orphan이면, 순서가 뒤집힐 경우 멀쩡한 위치를 버리고 시작 방으로 되돌린다.
 - **보장 범위** — "pending이 `DirtyTracker`에 살아 있는 동안 hydrate가 그것을 채택한다"이고, 그 수명은 [`save-policy.md`](save-policy.md) §스냅샷 수명 계약이 정의한다. write가 영구 실패해 `discard`된 스냅샷은 범위 밖이다.
 
+#### 오프라인 타이머 보정
+
+영속 타이머(`buffs`·`statusEffects`·`hidden`의 `until`)는 절대 월드 틱이다. 접속하지 않은 동안 이 타이머가 흘러가지 않게, hydrate가 저장소에서 새로 읽은 캐릭터에 오프라인 경과만큼 보정을 적용한다. 오라클 `init_ply`(player.c:121-126)가 오프라인 시간 `tdiff`만큼 `lasttime[].ltime`을 미는 동작에 대응한다. 틱 기준은 epoch 초라 재시작을 건너서도 같은 기준이 유지된다([runtime-foundation.md](runtime-foundation.md) §`WorldClock`).
+
+- **계산** — hydrate가 `now()`를 1회 읽고 `delta = now - lastSeenTick`을 구한다. `delta > 0`이면 주입된 `shiftCharacterTimers(character, delta)`(`character/timerShift.ts`)를 호출한다. 이동 규칙을 연결 계층이 주입하는 것은 `combat/statusEffects.ts`가 `world/hexFlags.ts`를 import해 직접 import하면 `world → character → combat → world` 순환이 생기기 때문이다.
+- **이동 대상** — `buffs`·`statusEffects`·`hidden`의 `until`. 만료된 엔트리도 함께 민다(밀어도 만료 상태로 남는다). `dailyUses.lastReset`과 `lastSeenTick`을 포함한 다른 필드는 바꾸지 않는다. `dailyUses.lastReset`은 별도 벽시계(epoch 초)이고 오라클에서도 `daily[]`는 `lasttime[]`과 따로이기 때문이다.
+- **무기한 센티널** — `until === INDEFINITE_UNTIL`은 시각이 아니라 "만료 없음"이므로 밀지 않는다. 더하면 `MAX_SAFE_INTEGER`를 넘어 스키마 `z.int()` 검증과 `=== INDEFINITE_UNTIL` 판정이 깨진다. 센티널이 아닌 `until + delta`는 `INDEFINITE_UNTIL - 1`로 상한만 클램프한다.
+- **순서** — pending overlay **뒤**(아직 flush되지 않은 스냅샷의 `lastSeenTick`이 기준), orphan `currentRoom` 폴백 **앞**.
+- **`lastSeenTick` 맞춤** — 저장소에서 새로 읽은 캐릭터는 보정 여부와 관계없이 반환 전에 `lastSeenTick`을 같은 `now`로 맞춘다. 라이브 메모리의 `(until, lastSeenTick)` 짝이 진입 시점부터 서로 맞으므로 같은 오프라인 구간이 두 번 보정되지 않는다. 보정 결과는 즉시 저장하지 않는다(`markDirty` 호출 없음). 다음 스냅샷이 밀린 `until`과 새 `lastSeenTick`을 함께 싣는다([save-policy.md](save-policy.md) 스냅샷 계약). 그 전에 크래시해도 저장소는 옛 쌍을 유지해 다음 hydrate가 같은 보정을 다시 한다.
+- **보정하지 않는 경우** — 레지스트리에 남은 재접속(오프라인이 아니므로 조기 반환 경로), `lastSeenTick`이 없는 문서(배포 전 데이터는 옮기지 않는다 — 옛 카운터 값을 epoch로 바꿀 기준이 없고 잃는 것은 진행 중이던 짧은 타이머뿐이다), `delta <= 0`(같은 틱 재진입·시계 역행). `lastSeenTick`이 없거나 `delta <= 0`이어도 저장소에서 새로 읽었다면 반환 캐릭터의 `lastSeenTick`은 `now`다.
+- **알려진 차이** — 접속자 주기 저장(오라클 `LT_PSAVE`)이 없어, 크래시하면 마지막 스냅샷 이후 접속해 있던 시간도 오프라인으로 계산돼 타이머가 그만큼 더 길어진다. 시스템 시계가 뒤로 가면 오라클은 음수 `tdiff`로 타이머를 줄이지만 포트는 보정을 건너뛴다(줄이는 쪽이 효과를 잃게 하므로). 틱 시드는 부팅 순간의 시스템 시각을 그대로 믿으므로, 시계가 튄 채 부팅하면 그 기준으로 저장된 값이 미래가 되어 보정이 건너뛰어지고 타이머가 길어진다(오라클도 `time(0)`을 그대로 써 같은 차이가 생긴다). 오라클의 `MIN(t, ltime)` 클램프는 옮기지 않는다.
+
 인벤 로드가 추가하는 DB 왕복은 **세션당 정확히 1회**이며(단위 테스트가 이 상한을 고정해 N+1 유입을 막는다) `owner` 복합 인덱스를 탄다. 조회 실패는 **fail-closed**다 — 예외가 FSM으로 올라가 `error{internal}`로 진입이 거부된다. 빈 인벤으로 degrade하지 않는 이유는 소지품을 조용히 감추는 쪽이 더 나쁘기 때문이다. 소유 object 수 p95 > 50건 또는 hydrate p95 > 200ms가 관측되면 진입 지연 측정 토픽을 연다(구현부 헤더가 이 임계를 담당한다).
 
 `place(live)`는 동기이며 occupants Set을 in-place 변경하고 **유효 라이브 엔트리**(레지스트리 기준)를 반환한다.
