@@ -23,6 +23,7 @@ import { createWorldRngs } from './world/worldRng.js'
 import { defaultCombatRng } from './combat/dice.js'
 import { createCombatTickBinding } from './world/combatTickBinding.js'
 import { createHealthPulseBinding } from './world/healthPulseBinding.js'
+import { createUpDmgExpiryBinding } from './world/upDmgExpiryBinding.js'
 import { createCreatureRemovedBinding } from './world/creatureRemovedBinding.js'
 import { createRoomChangedBinding } from './world/roomChangedBinding.js'
 import { createLiveCharacterRegistry } from './world/liveCharacterRegistry.js'
@@ -103,6 +104,9 @@ async function boot(): Promise<void> {
   // 플레이어 health-pulse 지연 바인딩 슬롯 — **1회** 만든다. `slot`은 아래 슬롯 등록부에서 월드 시계에,
   // `bind`는 라이브 월드 묶음에 싣는다(바인딩 전 구간은 세션이 없어 no-op이 안전하다 — 슬롯 모듈 헤더).
   const healthPulseBinding = createHealthPulseBinding()
+  // 잠력격발 만료 지연 바인딩 슬롯(#249) — **1회** 만든다. `slot`은 아래 슬롯 등록부에서 creatureTick **앞**에,
+  // `bind`는 라이브 월드 묶음에 싣는다(바인딩 전 구간은 세션이 없어 no-op이 안전하다 — 슬롯 모듈 헤더).
+  const upDmgExpiryBinding = createUpDmgExpiryBinding()
   // 비사망 소멸(wander-out) 지연 바인딩 슬롯 — **1회** 만든다. `onCreatureRemoved`는 creatureTick(worldRuntime)에,
   // `bind`는 라이브 월드 묶음에 싣는다. 원장 폐기 핸들러는 createLiveWorldWiring이 공유 원장 라우터로 꽂는다
   // (바인딩 전 구간은 세션이 없어 폐기할 원장이 없다 — creatureRemovedBinding.ts 헤더).
@@ -159,6 +163,8 @@ async function boot(): Promise<void> {
     bindCombatTick: (handler) => combatTickBinding.bind(handler),
     // 위 슬롯의 bind — wiring이 전투 tick과 같은 인스턴스로 조립한 health-pulse 처리기를 1회 꽂는다.
     bindHealthPulse: (handler) => healthPulseBinding.bind(handler),
+    // 위 슬롯의 bind — wiring이 명령 핸들러와 공유하는 만료 정리 루틴으로 조립한 만료 처리기를 1회 꽂는다.
+    bindUpDmgExpiry: (handler) => upDmgExpiryBinding.bind(handler),
     // 위 슬롯의 bind — wiring이 공격 핸들러·사망 seam과 같은 원장 라우터로 조립한 원장 폐기 핸들러를 1회 꽂는다.
     bindCreatureRemoved: (handler) => creatureRemovedBinding.bind(handler),
     // 위 슬롯의 bind — wiring이 presence 방송기·라운드 통지기와 같은 방 송신기로 조립한 방 뷰 재전송 핸들러를 1회 꽂는다.
@@ -188,10 +194,16 @@ async function boot(): Promise<void> {
   app.log.info(`object templates loaded: ${objectTemplates.size} objects`)
 
   // 저장 스케줄러·월드 틱을 시작한다(구성은 buildApp 전에 끝났고, 여기서는 슬롯 등록·start만 수행한다). 게임시각
-  // 진행(150초마다 Time++)·출구 자동 재잠금(매 틱)·크리처 tick·스폰·health-pulse 슬롯을 등록한 뒤 start한다.
+  // 진행(150초마다 Time++)·출구 자동 재잠금(매 틱)·잠력격발 만료·크리처 tick·스폰·health-pulse 슬롯을 등록한 뒤
+  // start한다.
   saveEngine.start()
   worldClock.register(gameTime.slot)
   worldClock.register(createCheckExitsSlot(worldGraph))
+  // 잠력격발 만료는 worldRuntime 슬롯(creatureTick) **앞**이어야 한다(#249 D19). WorldClock은 등록 순으로 슬롯을
+  // 동기 호출하고 한 틱 안의 `now`가 같으므로, `now = until + 1` 틱에 만료 처리기가 전투상태를 먼저 재조립해야
+  // 같은 틱 몬스터 자동 반격(등록 전투상태를 그대로 읽는다)이 PUPDMG 없이 판정된다. health-pulse 뒤에 두면
+  // 반격이 낡은 PUPDMG(다중공격 굴림·맨손 +5)를 읽는다. 재생·DoT(health-pulse)도 만료 뒤에 돈다.
+  worldClock.register(upDmgExpiryBinding.slot)
   for (const slot of worldRuntime.slots) worldClock.register(slot)
   worldClock.register(healthPulseBinding.slot)
   worldClock.start()

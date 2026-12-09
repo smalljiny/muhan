@@ -12,11 +12,13 @@ import { createCombatRoundNotifier, type CombatRoundNotifierDeps } from './comba
 import { createAggroNotifier } from './aggroNotifier.js'
 import { createHealthPulseHandler, type HealthPulseWiringDeps } from './healthPulseWiring.js'
 import { safeLogError } from './isolate.js'
+import type { UpDmgExpire } from './upDmgExpiry.js'
+import { createUpDmgExpiryHandler } from './upDmgExpiryWiring.js'
 import type { LiveWorldWiringBundle } from './liveWorldWiring.js'
 
 /**
- * 틱 처리기 조립 — `createLiveWorldWiring`이 1회씩 만든 인스턴스로 몬스터 전투 tick과 플레이어 health-pulse
- * 처리기를 조립해 묶음의 지연 바인딩 슬롯에 꽂는다. liveWorldWiring.ts 파일 크기 관리를 위해 분리했다(동작 동일).
+ * 틱 처리기 조립 — `createLiveWorldWiring`이 1회씩 만든 인스턴스로 몬스터 전투 tick·플레이어 health-pulse·
+ * 잠력격발 만료 처리기를 조립해 묶음의 지연 바인딩 슬롯에 꽂는다. liveWorldWiring.ts 파일 크기 관리를 위해 분리했다(동작 동일).
  */
 
 /** 전투 tick 조립 재료 — `createLiveWorldWiring`이 공격 핸들러용으로 1회씩 만든 인스턴스들이다(#3). */
@@ -116,4 +118,22 @@ export function assembleAndBindHealthPulse(
     logger: bundle.logger,
   })
   bundle.bindHealthPulse?.(handler)
+}
+
+/**
+ * 잠력격발 만료 슬롯 처리기를 1회 조립해 묶음의 슬롯에 꽂는다(#249, 스펙 §3.5·D19). 정리 루틴은 `createLiveWorldWiring`이
+ * 1회 만든 인스턴스를 그대로 받는다 — 명령 핸들러와 같은 참조여야 같은 만료를 두 경로가 따로 처리하지 않는다(D21).
+ * 시계는 전투 tick·health-pulse와 같은 묶음 시계다. 예외 격리는 처리기 자신이 한다.
+ */
+export function assembleAndBindUpDmgExpiry(
+  bundle: LiveWorldWiringBundle,
+  expire: UpDmgExpire,
+): void {
+  const handler = createUpDmgExpiryHandler({
+    liveRegistry: bundle.liveRegistry,
+    now: bundle.now,
+    expire,
+    logger: bundle.logger,
+  })
+  bundle.bindUpDmgExpiry?.(handler)
 }

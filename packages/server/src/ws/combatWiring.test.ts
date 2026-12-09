@@ -4,6 +4,7 @@ import type { CombatRng } from '../combat/dice.js'
 import type { TickAwardCollector } from './tickAwardCollector.js'
 import type { OnCombatTick } from '../world/creatureTick.js'
 import type { HealthPulseHandler } from '../world/healthPulseBinding.js'
+import type { UpDmgExpiryHandler } from '../world/upDmgExpiryBinding.js'
 
 // 아래 세 mock은 `.harness/rules/testing.md` "비즈니스 로직 mock 금지"의 문서화된 예외다
 // (resolverIdentity.test.ts 관례). 셋 다 실제 구현으로 위임하는 pass-through라 기존 테스트의 동작은 같다.
@@ -768,5 +769,53 @@ describe('createLiveWorldWiring — health-pulse 조립', () => {
     const h = makeBundle(new Map([[4, makeRoom(4)]]), makeCharacter('char-1', 4))
 
     expect(() => createLiveWorldWiring(h.bundle, { sendToCharacter: vi.fn() })).not.toThrow()
+  })
+})
+
+describe('createLiveWorldWiring — 잠력격발 만료 슬롯 조립(#249)', () => {
+  it('bindUpDmgExpiry가 처리기 함수를 정확히 1회 받는다', () => {
+    const h = makeBundle(new Map([[4, makeRoom(4)]]), makeCharacter('char-1', 4))
+    const bind = vi.fn<(handler: UpDmgExpiryHandler) => void>()
+
+    createLiveWorldWiring({ ...h.bundle, bindUpDmgExpiry: bind }, { sendToCharacter: vi.fn() })
+
+    expect(bind).toHaveBeenCalledTimes(1)
+    expect(bind.mock.calls[0]?.[0]).toBeTypeOf('function')
+  })
+
+  it('bindUpDmgExpiry 미주입 묶음도 throw 없이 조립되고 만료 정리 루틴을 노출한다', () => {
+    const h = makeBundle(new Map([[4, makeRoom(4)]]), makeCharacter('char-1', 4))
+
+    const wiring = createLiveWorldWiring(h.bundle, { sendToCharacter: vi.fn() })
+
+    expect(wiring.upDmgExpiry).toBeTypeOf('function')
+    expect(wiring.upDmgExpiry('char-1', NOW_TICK)).toBe('none')
+  })
+
+  it('바인딩된 처리기는 노출된 루틴과 같은 라이브 레지스트리·전송으로 정리 전 만료값을 정리·통지한다', async () => {
+    const character = makeCharacter('char-1', 4, {
+      lastSeenTick: NOW_TICK,
+      upDmg: { until: NOW_TICK - 1, readyAt: 2200 },
+    })
+    const h = makeBundle(new Map([[4, makeRoom(4)]]), character)
+    const send = vi.fn<(characterId: string, event: ServerEvent) => void>()
+    const bind = vi.fn<(handler: UpDmgExpiryHandler) => void>()
+    const wiring = createLiveWorldWiring(
+      { ...h.bundle, bindUpDmgExpiry: bind },
+      { sendToCharacter: send },
+    )
+    wiring.liveWorldBinding.entry.place(await wiring.liveWorldBinding.entry.hydrate('char-1'))
+    const handler = bind.mock.calls[0]?.[0]
+    if (handler === undefined) throw new Error('bindUpDmgExpiry에 처리기가 꽂히지 않았다')
+
+    handler(1)
+
+    expect(h.liveRegistry.get('char-1')?.character.upDmg).toEqual({ until: null, readyAt: 2200 })
+    expect(send.mock.calls.map(([, event]) => event.type)).toEqual([
+      'combat:upDmgExpired',
+      'character:stats',
+    ])
+    // 정리된 뒤 노출된 루틴은 같은 엔트리를 대상 아님으로 본다(라이브 until=null이 처리 표시).
+    expect(wiring.upDmgExpiry('char-1', NOW_TICK)).toBe('none')
   })
 })

@@ -1,7 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { resolveHpMax, resolveMpMax, serverEventSchema } from 'shared'
+import { resolveHpMax, resolveMpMax, serverEventSchema, type ServerEvent } from 'shared'
 import { F_ISSET, PUPDMG } from '../world/hexFlags.js'
-import { buildUpDmgHarness, seedUpDmgCharacter } from './upDmgLiveWorld.testutil.js'
+import {
+  UP_DMG_CHARACTER_ID,
+  buildUpDmgHarness,
+  seedUpDmgCharacter,
+  type UpDmgLiveWorldHarness,
+} from './upDmgLiveWorld.testutil.js'
 
 /**
  * 잠력격발 재시작 복원(#249 G2) — 저장 문서의 `upDmg`가 재진입에서 어떻게 보이는가.
@@ -11,8 +16,8 @@ import { buildUpDmgHarness, seedUpDmgCharacter } from './upDmgLiveWorld.testutil
  * 시점, 등록 전투상태 flags(PUPDMG)는 배치 래퍼가 합성하는 시점이다. 그래서 hydrate 틱에 `until`과 같아진
  * 효과도 배치 틱이 한 틱 늦으면 비활성으로 보인다(경계 4번째 경우).
  *
- * 실 `createLiveWorldWiring` 진입 경로만 탄다(`upDmgLiveWorld.testutil.ts`). 만료 슬롯 통지 단언은 만료 슬롯을
- * 조립하는 Story가 이 파일에 더한다.
+ * 실 `createLiveWorldWiring` 진입 경로만 탄다(`upDmgLiveWorld.testutil.ts`). 진입 경로는 만료를 정리하지 않으므로,
+ * 정리 전 만료값으로 배치된 경우는 접속 뒤 첫 만료 슬롯이 만료 이벤트·`character:stats`를 1회씩 보낸다(D19·D21).
  */
 
 describe('잠력격발 재시작 복원 — 저장 상태 4경우(G2)', () => {
@@ -64,5 +69,64 @@ describe('잠력격발 재시작 복원 — 저장 상태 4경우(G2)', () => {
     // 소비 시점(배치 틱 2001)에는 만료라 진입 스탯·등록 flags 모두 비활성으로 본다.
     expect(h.entryStats()).toMatchObject({ hpMax: resolveHpMax(seed), mpMax: resolveMpMax(seed) })
     expect(F_ISSET(h.state().flags, PUPDMG)).toBe(false)
+  })
+})
+
+/** 본인에게 간 만료 통지(만료 이벤트·슬롯 스탯) — 진입 뷰 이벤트는 `sent`에 섞이지 않는다. */
+function expiryNotices(h: UpDmgLiveWorldHarness): ServerEvent[] {
+  return h.sent
+    .filter(
+      ({ to, event }) =>
+        to === UP_DMG_CHARACTER_ID &&
+        (event.type === 'combat:upDmgExpired' || event.type === 'character:stats'),
+    )
+    .map(({ event }) => event)
+}
+
+/** 배치 다음 틱부터 만료 슬롯을 `count`틱 실행한다. */
+function runSlotsAfterPlace(h: UpDmgLiveWorldHarness, count: number): void {
+  const placed = h.now()
+  for (let i = 1; i <= count; i += 1) {
+    h.setNow(placed + i)
+    h.runExpirySlot()
+  }
+}
+
+describe('잠력격발 재시작 복원 — 접속 뒤 첫 만료 슬롯 통지(G2·D21)', () => {
+  it('정리 전 만료 스냅샷: 다음 슬롯이 만료 이벤트·기본 최대치 character:stats를 1회씩 보내고 이후 슬롯은 0회', async () => {
+    const seed = seedUpDmgCharacter({ lastSeenTick: 1121, upDmg: { until: 1120, readyAt: 2200 } })
+    const h = buildUpDmgHarness(seed)
+    await h.enter({ hydrateTick: 2000 })
+    expect(expiryNotices(h)).toEqual([])
+
+    runSlotsAfterPlace(h, 3)
+
+    const notices = expiryNotices(h)
+    expect(notices.map((e) => e.type)).toEqual(['combat:upDmgExpired', 'character:stats'])
+    expect(notices[1]).toMatchObject({ hpMax: resolveHpMax(seed), mpMax: resolveMpMax(seed) })
+    expect(h.live().upDmg).toEqual({ until: null, readyAt: 3079 })
+  })
+
+  it('hydrate·배치 경계: 배치 틱 2001 다음 슬롯이 만료 이벤트·character:stats를 1회씩 보낸다', async () => {
+    const seed = seedUpDmgCharacter({ lastSeenTick: 1120, upDmg: { until: 1120, readyAt: 2200 } })
+    const h = buildUpDmgHarness(seed)
+    await h.enter({ hydrateTick: 2000, placeTick: 2001 })
+    expect(expiryNotices(h)).toEqual([])
+
+    runSlotsAfterPlace(h, 3)
+
+    expect(expiryNotices(h).map((e) => e.type)).toEqual(['combat:upDmgExpired', 'character:stats'])
+    expect(h.live().upDmg).toEqual({ until: null, readyAt: 3080 })
+  })
+
+  it('정리 저장 후: 이후 슬롯은 아무것도 보내지 않는다', async () => {
+    const seed = seedUpDmgCharacter({ lastSeenTick: 1121, upDmg: { until: null, readyAt: 2200 } })
+    const h = buildUpDmgHarness(seed)
+    await h.enter({ hydrateTick: 2000 })
+
+    runSlotsAfterPlace(h, 3)
+
+    expect(expiryNotices(h)).toEqual([])
+    expect(h.live().upDmg).toEqual({ until: null, readyAt: 3079 })
   })
 })

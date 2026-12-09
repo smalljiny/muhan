@@ -15,6 +15,7 @@ import { createCreatureLedgers } from '../combat/creatureLedgers.js'
 import { defaultCombatRng } from '../combat/dice.js'
 import type { OnCombatTick, OnCreatureRemoved } from '../world/creatureTick.js'
 import type { HealthPulseHandler } from '../world/healthPulseBinding.js'
+import type { UpDmgExpiryHandler } from '../world/upDmgExpiryBinding.js'
 import type { OnRoomChanged } from '../world/roomChangedBinding.js'
 import { F_ISSET, PHIDDN } from '../world/hexFlags.js'
 import type { IsOccupantHidden } from '../world/roomView.js'
@@ -52,7 +53,12 @@ import { createLiveSessionLifecycleAdapter } from './liveSessionLifecycleAdapter
 import { assembleDeathSeams } from './assembleDeathSeams.js'
 import { createTickAwardCollector } from './tickAwardCollector.js'
 import { createStatusGrant } from './statusGrant.js'
-import { assembleAndBindCombatTick, assembleAndBindHealthPulse } from './tickHandlerWiring.js'
+import {
+  assembleAndBindCombatTick,
+  assembleAndBindHealthPulse,
+  assembleAndBindUpDmgExpiry,
+} from './tickHandlerWiring.js'
+import { createUpDmgExpiry, type UpDmgExpire } from './upDmgExpiry.js'
 import type { AttackHandlerDeps } from './handlers/attack.js'
 import type { CastHandlerDeps } from './handlers/cast.js'
 import type { FleeHandlerDeps } from './handlers/flee.js'
@@ -214,6 +220,12 @@ export interface LiveWorldWiringBundle {
    */
   readonly bindHealthPulse?: (handler: HealthPulseHandler) => void
   /**
+   * 잠력격발 만료 지연 바인딩 슬롯의 `bind`(선택, #249). 팩토리가 공유 만료 정리 루틴으로 조립한 슬롯 처리기를
+   * 1회 꽂는다 — 슬롯 생성·등록 순서(creatureTick 앞, D19)·2회 바인딩 금지 계약은 `world/upDmgExpiryBinding.ts`
+   * 헤더와 `index.ts`. 없으면 처리기를 꽂지 않는다(만료 정리·통지 없음, 투영은 `now` 기준이라 비활성은 그대로).
+   */
+  readonly bindUpDmgExpiry?: (handler: UpDmgExpiryHandler) => void
+  /**
    * 비사망 소멸 지연 바인딩 슬롯의 `bind`(선택). 팩토리가 공유 원장 라우터로 조립한 원장 폐기 핸들러를 1회
    * 꽂는다 — 슬롯 생성·2회 바인딩 금지 계약은 `world/creatureRemovedBinding.ts` 헤더. 없으면 핸들러를 꽂지
    * 않는다(배회로 사라진 몬스터의 원장이 남는다).
@@ -311,6 +323,11 @@ export interface LiveWorldWiring {
    * 이름 리졸버를 **재사용해 1회 생성**하고 `attackDeps`(→ `castDeps`)에 같은 참조로 싣는다(#3).
    */
   readonly resolveRoomPlayerById: RoomPlayerByIdResolver
+  /**
+   * 잠력격발 만료 정리 루틴(#249, 단일 인스턴스) — 만료 슬롯 처리기와 잠력격발 명령 핸들러(판정 전 "만료 우선",
+   * D21)가 같은 참조를 쓴다(#3). 라이브·전투 레지스트리·markCharacterDirty·전송 함수는 위 인스턴스를 공유한다.
+   */
+  readonly upDmgExpiry: UpDmgExpire
 }
 
 /**
@@ -696,6 +713,16 @@ export function createLiveWorldWiring(
     },
   })
 
+  // 잠력격발 만료 정리 루틴 — **1회** 생성해 만료 슬롯 처리기와 명령 핸들러가 같은 참조를 쓴다(#3, D21).
+  const upDmgExpiry = createUpDmgExpiry({
+    liveRegistry: bundle.liveRegistry,
+    combatRegistry,
+    markCharacterDirty,
+    sendToCharacter,
+    logger: bundle.logger,
+  })
+  assembleAndBindUpDmgExpiry(bundle, upDmgExpiry)
+
   assembleAndBindHealthPulse(bundle, {
     combatRegistry,
     deathSeams,
@@ -725,6 +752,7 @@ export function createLiveWorldWiring(
     resolveRoomCreature,
     resolveRoomPlayer,
     resolveRoomPlayerById,
+    upDmgExpiry,
   }
 }
 

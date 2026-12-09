@@ -6,6 +6,7 @@ import { createLiveCharacterRegistry, type LiveCharacter } from '../world/liveCh
 import { CHARACTERS_COLLECTION } from '../world/markCharacterDirty.js'
 import { makeRoom } from '../world/roomFixtures.testutil.js'
 import { createInstanceIdAllocator } from '../world/spawn.js'
+import { createUpDmgExpiryBinding } from '../world/upDmgExpiryBinding.js'
 import type { CharacterStatsEvent } from './characterStatsEvent.js'
 import { emitEntryView } from './fsm/liveWorldEntry.js'
 import { buildSessionLiveWorld } from './liveWorldBinding.js'
@@ -27,8 +28,13 @@ import {
  * 배치 틱을 따로 받아, hydrate 직후 시계를 배치 틱으로 옮긴 뒤 place·진입 뷰를 실행한다 — 보정 결과와 소비
  * 시점 판정이 갈리는 경계(hydrate 틱 == until, 배치 틱 == until + 1)를 재현하기 위해서다.
  *
+ * 만료 슬롯은 boot처럼 `createUpDmgExpiryBinding()`을 1회 만들어 묶음 `bindUpDmgExpiry`에 `bind`를 싣고,
+ * 슬롯(`slot.run`)을 `runExpirySlot()`으로 노출한다. 재접속은 `flush()`(마지막 마킹 스냅샷을 저장 문서로 확정 —
+ * write-behind flush 자리) 뒤 `enter`를 다시 부르는 것으로 재현한다.
+ *
  * 기록:
- *  - `sent` — `sendToCharacter` 전송(수신자·이벤트) 순서 그대로.
+ *  - `sent` — `sendToCharacter` 전송 시도(수신자·이벤트) 순서 그대로. `failSend`로 실패를 주입한 시도도 기록한
+ *    뒤 던진다.
  *  - `entryEvents` — 진입 뷰가 낸 이벤트(세션 emit 자리).
  *  - `markedCharacters()` — `markCharacterDirty`가 묶음 `markDirty`로 넘긴 characters 스냅샷 순서 그대로.
  */
@@ -56,9 +62,20 @@ export interface UpDmgEnterTicks {
   readonly placeTick?: number
 }
 
+/** 하네스 선택 — 송신 실패 주입. */
+export interface UpDmgHarnessOptions {
+  /** true를 돌려준 이벤트는 전송 시도를 기록한 뒤 던진다. */
+  readonly failSend?: (event: ServerEvent) => boolean
+}
+
 export interface UpDmgLiveWorldHarness {
   readonly wiring: LiveWorldWiring
   readonly bundle: LiveWorldWiringBundle
+  /** 묶음 logger spy. */
+  readonly logger: {
+    readonly warn: ReturnType<typeof vi.fn>
+    readonly error: ReturnType<typeof vi.fn>
+  }
   /** 전송 기록(`sendToCharacter`) — 수신자·이벤트 순서 그대로. */
   readonly sent: ReadonlyArray<{ readonly to: string; readonly event: ServerEvent }>
   /** 진입 뷰가 낸 이벤트(`world:room` → `inventory:snapshot` → `character:stats`). */
@@ -75,10 +92,19 @@ export interface UpDmgLiveWorldHarness {
   entryStats(): CharacterStatsEvent
   /** `markCharacterDirty`가 넘긴 characters 스냅샷(호출 순서). */
   markedCharacters(): readonly Character[]
+  /** 잠력격발 만료 슬롯을 현재 시각으로 1회 실행한다. */
+  runExpirySlot(): void
+  /** 마지막 characters 마킹 스냅샷을 저장 문서로 확정한다(다음 `enter`의 hydrate가 읽는다). 없으면 던진다. */
+  flush(): void
+  /** 진입 뷰 기록을 비운다(재접속 전). */
+  clearEntryEvents(): void
 }
 
 /** 저장 문서 하나를 시드로 한 잠력격발 라이브 월드 하네스를 조립한다. */
-export function buildUpDmgHarness(seed: Character): UpDmgLiveWorldHarness {
+export function buildUpDmgHarness(
+  seed: Character,
+  options: UpDmgHarnessOptions = {},
+): UpDmgLiveWorldHarness {
   const store = new Map<string, Character>([[seed._id, seed]])
   let clock = 0
   const now = (): number => clock
@@ -90,6 +116,8 @@ export function buildUpDmgHarness(seed: Character): UpDmgLiveWorldHarness {
     if (collection === CHARACTERS_COLLECTION) marked.push(snapshot as Character)
   })
 
+  const logger = { warn: vi.fn(), error: vi.fn() }
+  const upDmgExpiryBinding = createUpDmgExpiryBinding()
   const bundle: LiveWorldWiringBundle = {
     worldGraph: new Map<number, RoomNode>([[UP_DMG_ROOM, makeRoom({ roomId: UP_DMG_ROOM })]]),
     liveRegistry: createLiveCharacterRegistry(),
@@ -107,11 +135,13 @@ export function buildUpDmgHarness(seed: Character): UpDmgLiveWorldHarness {
     now,
     onRoomEntered: vi.fn(),
     onRoomLeft: vi.fn(),
-    logger: { warn: vi.fn(), error: vi.fn() },
+    bindUpDmgExpiry: (handler) => upDmgExpiryBinding.bind(handler),
+    logger,
   }
   const wiring = createLiveWorldWiring(bundle, {
     sendToCharacter: (to, event) => {
       sent.push({ to, event })
+      if (options.failSend?.(event) === true) throw new Error(`송신 실패 주입: ${event.type}`)
     },
   })
   const sessionLiveWorld = buildSessionLiveWorld(wiring.liveWorldBinding)
@@ -125,6 +155,7 @@ export function buildUpDmgHarness(seed: Character): UpDmgLiveWorldHarness {
   return {
     wiring,
     bundle,
+    logger,
     sent,
     entryEvents,
     now,
@@ -155,5 +186,14 @@ export function buildUpDmgHarness(seed: Character): UpDmgLiveWorldHarness {
       return stats
     },
     markedCharacters: () => [...marked],
+    runExpirySlot: () => upDmgExpiryBinding.slot.run(clock),
+    flush: () => {
+      const last = marked[marked.length - 1]
+      if (last === undefined) throw new Error('확정할 마킹 스냅샷 없음')
+      store.set(last._id, last)
+    },
+    clearEntryEvents: () => {
+      entryEvents.length = 0
+    },
   }
 }
