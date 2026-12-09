@@ -1,0 +1,239 @@
+import { describe, it, expect } from 'vitest'
+import { characterSchema, type Character } from 'shared'
+import { makeCharacter } from '../world/characterFixtures.testutil.js'
+import { INDEFINITE_UNTIL } from '../combat/statusEffects.js'
+import { shiftCharacterTimers } from './timerShift.js'
+
+/** 오프라인 경과 틱 — 테스트 전반이 공유하는 이동량. */
+const DELTA = 3_600
+
+/** 마지막 접속 틱 — 만료 판정(D7)의 기준점. */
+const LAST_SEEN = 1_765_000_000
+
+describe('shiftCharacterTimers', () => {
+  describe('buffs', () => {
+    it('모든 엔트리의 until을 delta만큼 민다', () => {
+      const character = makeCharacter({
+        buffs: { 5: { until: LAST_SEEN + 10 }, 12: { until: LAST_SEEN + 200 } },
+      })
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect(result.buffs).toEqual({
+        5: { until: LAST_SEEN + 10 + DELTA },
+        12: { until: LAST_SEEN + 200 + DELTA },
+      })
+    })
+
+    it('INDEFINITE_UNTIL 버프는 그대로 둔다', () => {
+      const character = makeCharacter({
+        buffs: { 5: { until: INDEFINITE_UNTIL }, 12: { until: LAST_SEEN } },
+      })
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect(result.buffs).toEqual({
+        5: { until: INDEFINITE_UNTIL },
+        12: { until: LAST_SEEN + DELTA },
+      })
+    })
+
+    it('buffs 키가 없으면 결과에도 키를 만들지 않는다', () => {
+      const character = makeCharacter()
+      expect('buffs' in character).toBe(false)
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect('buffs' in result).toBe(false)
+    })
+
+    it('값이 undefined인 엔트리는 결과에 키를 만들지 않는다', () => {
+      const character: Character = {
+        ...makeCharacter(),
+        buffs: { 5: undefined, 12: { until: 100 } },
+      }
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect(result.buffs).toEqual({ 12: { until: 100 + DELTA } })
+      expect(Object.keys(result.buffs ?? {})).toEqual(['12'])
+    })
+  })
+
+  describe('statusEffects', () => {
+    it('다섯 효과의 until을 모두 밀고 poison·disease의 interval은 그대로 둔다', () => {
+      const character = makeCharacter({
+        statusEffects: {
+          poison: { until: LAST_SEEN + 1, interval: 6 },
+          disease: { until: LAST_SEEN + 2, interval: 9 },
+          blind: { until: LAST_SEEN + 3 },
+          silence: { until: LAST_SEEN + 4 },
+          fear: { until: LAST_SEEN + 5 },
+        },
+      })
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect(result.statusEffects).toEqual({
+        poison: { until: LAST_SEEN + 1 + DELTA, interval: 6 },
+        disease: { until: LAST_SEEN + 2 + DELTA, interval: 9 },
+        blind: { until: LAST_SEEN + 3 + DELTA },
+        silence: { until: LAST_SEEN + 4 + DELTA },
+        fear: { until: LAST_SEEN + 5 + DELTA },
+      })
+    })
+
+    it('INDEFINITE_UNTIL인 poison·disease·blind는 그대로 둔다(D11)', () => {
+      const character = makeCharacter({
+        statusEffects: {
+          poison: { until: INDEFINITE_UNTIL, interval: 6 },
+          disease: { until: INDEFINITE_UNTIL, interval: 9 },
+          blind: { until: INDEFINITE_UNTIL },
+        },
+      })
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect(result.statusEffects).toEqual({
+        poison: { until: INDEFINITE_UNTIL, interval: 6 },
+        disease: { until: INDEFINITE_UNTIL, interval: 9 },
+        blind: { until: INDEFINITE_UNTIL },
+      })
+    })
+
+    it('statusEffects 키가 없으면 결과에도 키를 만들지 않는다', () => {
+      const character = makeCharacter()
+      expect('statusEffects' in character).toBe(false)
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect('statusEffects' in result).toBe(false)
+    })
+
+    it('없는 효과·값이 undefined인 효과는 결과에 키를 만들지 않는다', () => {
+      const character: Character = {
+        ...makeCharacter(),
+        statusEffects: { blind: { until: 50 }, fear: undefined },
+      }
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect(result.statusEffects).toEqual({ blind: { until: 50 + DELTA } })
+      expect(Object.keys(result.statusEffects ?? {})).toEqual(['blind'])
+    })
+  })
+
+  describe('hidden', () => {
+    it('{ until }이면 until을 delta만큼 민다', () => {
+      const character = makeCharacter({ hidden: { until: LAST_SEEN + 30 } })
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect(result.hidden).toEqual({ until: LAST_SEEN + 30 + DELTA })
+    })
+
+    it('INDEFINITE_UNTIL이면 그대로 둔다', () => {
+      const character = makeCharacter({ hidden: { until: INDEFINITE_UNTIL } })
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect(result.hidden).toEqual({ until: INDEFINITE_UNTIL })
+    })
+
+    it('null이면 null을 유지한다', () => {
+      const character = makeCharacter({ hidden: null })
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect(result.hidden).toBeNull()
+    })
+
+    it('키가 없으면 결과에도 키를 만들지 않는다', () => {
+      const character = makeCharacter()
+      expect('hidden' in character).toBe(false)
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect('hidden' in result).toBe(false)
+    })
+  })
+
+  it('이미 만료된 엔트리(until < lastSeenTick)도 똑같이 민다(D7)', () => {
+    const character = makeCharacter({
+      lastSeenTick: LAST_SEEN,
+      buffs: { 5: { until: LAST_SEEN - 100 } },
+      statusEffects: { poison: { until: LAST_SEEN - 50, interval: 6 } },
+      hidden: { until: LAST_SEEN - 1 },
+    })
+
+    const result = shiftCharacterTimers(character, DELTA)
+
+    expect(result.buffs).toEqual({ 5: { until: LAST_SEEN - 100 + DELTA } })
+    expect(result.statusEffects).toEqual({
+      poison: { until: LAST_SEEN - 50 + DELTA, interval: 6 },
+    })
+    expect(result.hidden).toEqual({ until: LAST_SEEN - 1 + DELTA })
+  })
+
+  it('dailyUses.lastReset·lastSeenTick·기타 필드는 바꾸지 않는다(D9)', () => {
+    const character = makeCharacter({
+      lastSeenTick: LAST_SEEN,
+      gold: 777,
+      wimpy: { threshold: 10 },
+      buffs: { 5: { until: LAST_SEEN + 10 } },
+    })
+
+    const result = shiftCharacterTimers(character, DELTA)
+
+    const { buffs: _resultBuffs, ...resultRest } = result
+    const { buffs: _inputBuffs, ...inputRest } = character
+    expect(resultRest).toEqual(inputRest)
+    expect(result.dailyUses.fullHeal.lastReset).toBe(character.dailyUses.fullHeal.lastReset)
+    expect(result.lastSeenTick).toBe(LAST_SEEN)
+  })
+
+  it('입력을 바꾸지 않고 새 컨테이너를 돌려준다', () => {
+    const character = makeCharacter({
+      lastSeenTick: LAST_SEEN,
+      buffs: { 5: { until: LAST_SEEN + 10 } },
+      statusEffects: {
+        poison: { until: LAST_SEEN + 1, interval: 6 },
+        disease: { until: LAST_SEEN + 2, interval: 9 },
+        blind: { until: LAST_SEEN + 3 },
+        silence: { until: LAST_SEEN + 4 },
+        fear: { until: LAST_SEEN + 5 },
+      },
+      hidden: { until: LAST_SEEN + 30 },
+    })
+    const before = structuredClone(character)
+
+    const result = shiftCharacterTimers(character, DELTA)
+
+    expect(character).toEqual(before)
+    expect(result).not.toBe(character)
+    expect(result.buffs).not.toBe(character.buffs)
+    expect(result.buffs?.[5]).not.toBe(character.buffs?.[5])
+    expect(result.statusEffects).not.toBe(character.statusEffects)
+    expect(result.statusEffects?.poison).not.toBe(character.statusEffects?.poison)
+    expect(result.hidden).not.toBe(character.hidden)
+  })
+
+  it('결과가 characterSchema.parse를 통과한다', () => {
+    const character = makeCharacter({
+      lastSeenTick: LAST_SEEN,
+      buffs: { 5: { until: LAST_SEEN + 10 }, 12: { until: INDEFINITE_UNTIL } },
+      statusEffects: {
+        poison: { until: INDEFINITE_UNTIL, interval: 6 },
+        disease: { until: LAST_SEEN + 2, interval: 9 },
+        blind: { until: LAST_SEEN + 3 },
+        silence: { until: LAST_SEEN + 4 },
+        fear: { until: LAST_SEEN + 5 },
+      },
+      hidden: { until: LAST_SEEN + 30 },
+    })
+
+    const result = shiftCharacterTimers(character, DELTA)
+
+    expect(() => characterSchema.parse(result)).not.toThrow()
+  })
+})
