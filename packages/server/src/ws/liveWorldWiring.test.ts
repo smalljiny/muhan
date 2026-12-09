@@ -382,6 +382,20 @@ describe('createLiveWorldWiring (순수 팩토리)', () => {
     )
   })
 
+  it('markCharacterDirty는 묶음 now로 스냅샷에 lastSeenTick을 찍는다(단일 now — #3, D4)', () => {
+    const worldGraph = new Map<number, RoomNode>([[3, makeRoom(3)]])
+    const h = makeBundle(worldGraph)
+
+    const wiring = createLiveWorldWiring(h.bundle)
+    wiring.markCharacterDirty('char-1', makeCharacter('char-1', 3))
+
+    expect(h.markDirty).toHaveBeenCalledWith(
+      'characters',
+      'char-1',
+      expect.objectContaining({ lastSeenTick: NOW_TICK }),
+    )
+  })
+
   it("hydrate는 묶음 peekPending을 'characters'로 1회 좁혀 호출한다(#124 연결)", async () => {
     const character = makeCharacter('char-1', 3)
     const worldGraph = new Map<number, RoomNode>([[3, makeRoom(3)]])

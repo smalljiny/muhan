@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { characterSchema, type Character } from 'shared'
+import { characterPatchSchema } from '../repo/characterSchemas.js'
 import { createMarkCharacterDirty, type RawMarkDirty } from './markCharacterDirty.js'
 
 /**
@@ -305,6 +306,71 @@ describe('createMarkCharacterDirty', () => {
       h.markCharacterDirty('char-1', makeCharacter({ status: 'deleted' }))
 
       expect('status' in h.snapshot()).toBe(false)
+    })
+  })
+
+  describe('lastSeenTick 스탬프(D4 — 스냅샷 시점이 소유한다)', () => {
+    it('now를 주입하면 스냅샷에 lastSeenTick === now()를 싣는다', () => {
+      const markDirty = vi.fn<RawMarkDirty>()
+      const markCharacterDirty = createMarkCharacterDirty(markDirty, () => 1_765_000_000)
+
+      markCharacterDirty('char-1', makeCharacter())
+
+      const snapshot = markDirty.mock.calls[0]?.[2] as Character
+      expect(snapshot.lastSeenTick).toBe(1_765_000_000)
+    })
+
+    it('호출 사이 now 값이 바뀌면 각 스냅샷은 호출 시점 값을 가진다', () => {
+      const markDirty = vi.fn<RawMarkDirty>()
+      let tick = 100
+      const markCharacterDirty = createMarkCharacterDirty(markDirty, () => tick)
+      const character = makeCharacter()
+
+      markCharacterDirty('char-1', character)
+      tick = 105
+      markCharacterDirty('char-1', character)
+
+      expect((markDirty.mock.calls[0]?.[2] as Character).lastSeenTick).toBe(100)
+      expect((markDirty.mock.calls[1]?.[2] as Character).lastSeenTick).toBe(105)
+    })
+
+    it('라이브 객체에 lastSeenTick 키를 만들지 않는다(스냅샷에만 싣는다)', () => {
+      const markDirty = vi.fn<RawMarkDirty>()
+      const markCharacterDirty = createMarkCharacterDirty(markDirty, () => 200)
+      const character = makeCharacter()
+
+      markCharacterDirty('char-1', character)
+
+      expect('lastSeenTick' in character).toBe(false)
+    })
+
+    it('라이브 객체에 기존 lastSeenTick이 있으면 그 값을 유지하고 스냅샷만 now()로 덮는다', () => {
+      const markDirty = vi.fn<RawMarkDirty>()
+      const markCharacterDirty = createMarkCharacterDirty(markDirty, () => 300)
+      const character = makeCharacter({ lastSeenTick: 50 })
+
+      markCharacterDirty('char-1', character)
+
+      expect(character.lastSeenTick).toBe(50)
+      expect((markDirty.mock.calls[0]?.[2] as Character).lastSeenTick).toBe(300)
+    })
+
+    it('now 미주입이면 라이브에 키가 없을 때 스냅샷에도 lastSeenTick 키가 없다', () => {
+      const h = harness()
+
+      h.markCharacterDirty('char-1', makeCharacter())
+
+      expect('lastSeenTick' in h.snapshot()).toBe(false)
+    })
+
+    it('스탬프된 스냅샷은 characterPatchSchema를 통과한다', () => {
+      const markDirty = vi.fn<RawMarkDirty>()
+      const markCharacterDirty = createMarkCharacterDirty(markDirty, () => 1_765_000_000)
+
+      markCharacterDirty('char-1', makeCharacter())
+
+      const result = characterPatchSchema.safeParse(markDirty.mock.calls[0]?.[2])
+      expect(result.success).toBe(true)
     })
   })
 

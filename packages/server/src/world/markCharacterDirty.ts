@@ -38,7 +38,9 @@ import type { Character } from 'shared'
  *    변이하지 않고(삭제 시 새 Date를 대입한다) 매 flush마다 Date를 재생성할 이유가 없다.
  *
  * ## `status`는 싣지 않는다 — 라이브가 소유하지 않는 필드
- * 규칙: **라이브가 소유하지 않는 필드는 스냅샷이 싣지 않는다.** `status`는 soft-delete 경로
+ * 규칙: **라이브가 소유하지 않는 필드는 라이브 값으로 싣지 않는다.** (스냅샷 시점이 소유하는
+ * `lastSeenTick`은 라이브 값이 아니라 `now()`로 찍으므로 이 규칙과 충돌하지 않는다 — 아래 D4 절.)
+ * `status`는 soft-delete 경로
  * (`characterRepository.softDelete`)가 단독으로 소유하는 권한 필드이고, 라이브 경로는 이 값을 변이하지
  * 않는다. 라이브 스냅샷이 `status`를 실으면 LWW에서 **라이브가 삭제 경로를 되돌린다** — 세션이 살아 있는
  * 동안 형제 세션이 그 캐릭터를 삭제하면(계정당 다중 소켓이 허용되고 `assertOwnership`은 라이브 레지스트리를
@@ -52,6 +54,15 @@ import type { Character } from 'shared'
  * 키가 `$set`에 실리지 않아 저장 값이 보존된다). 게다가 삭제된 캐릭터는 hydrate되지 않으므로 라이브
  * 객체가 `deletedAt`을 들고 있는 경로 자체가 실질적으로 없다. 따라서 제외 규칙의 대상은 "라이브가
  * 소유하지 않으면서 **실리면 권한 경로의 write를 되돌리는** 필드"이고, 현재 그 유일한 원소가 `status`다.
+ *
+ * ## `lastSeenTick`은 스냅샷 시점이 소유한다 — 라이브가 아니다(D4)
+ * `lastSeenTick`(마지막 접속 틱)은 라이브 객체에 싣지 않고 **스냅샷을 뜨는 시점**에 찍는다. 오라클은
+ * `update_ply`마다 `lasttime[LT_HOURS].ltime`을 갱신하는데, 포트에는 접속자 주기 저장이 없으므로 변이·세션
+ * 종료 스냅샷이 가장 가까운 지점이다. 팩토리가 `now`를 주입받으면 갓 만든 스냅샷 로컬에만
+ * `lastSeenTick = now()`를 대입하고 라이브 객체는 건드리지 않는다(라이브에 키가 없으면 계속 없고, 있으면 그
+ * 값이 유지된다). 그래서 저장되는 `(until들, lastSeenTick)`은 항상 같은 스냅샷에서 나온 짝이다(§3.3).
+ * `now`를 주입하지 않으면(단위 테스트·1인자 호출처) 라이브 값을 rest spread로 그대로 싣는다 — 라이브에
+ * 키가 없으면 스냅샷에도 키가 없다. 운영 연결(`liveWorldWiring`)은 묶음의 단일 `now`를 넘긴다.
  *
  * ## 전체 문서라서 함께 실리는 필드(호출처 주의)
  * 부분 스냅샷과 달리 `schemaVersion`도 매 flush마다 `$set`된다. 라이브 캐릭터는 load 시 backfill 체인으로
@@ -167,9 +178,16 @@ function snapshotCharacter(character: Character): CharacterSnapshot {
  *
  * 반환 함수는 호출 시점의 전체 문서 스냅샷을 떠서 `markDirty('characters', id, snapshot)`으로 넘긴다.
  * 호출처는 스냅샷 복사를 직접 하지 않는다 — distinct 참조 책임은 이 헬퍼가 단독으로 담당한다.
+ * `now`(월드 틱)를 주면 스냅샷마다 `lastSeenTick: now()`를 싣는다(파일 상단 D4 절 참조).
  */
-export function createMarkCharacterDirty(markDirty: RawMarkDirty): MarkCharacterDirty {
+export function createMarkCharacterDirty(
+  markDirty: RawMarkDirty,
+  now?: () => number,
+): MarkCharacterDirty {
   return (id: string, character: Character): void => {
-    markDirty(CHARACTERS_COLLECTION, id, snapshotCharacter(character))
+    const snapshot = snapshotCharacter(character)
+    // 갓 만든 스냅샷 로컬에만 대입한다 — 라이브 객체는 변이하지 않는다.
+    if (now !== undefined) snapshot.lastSeenTick = now()
+    markDirty(CHARACTERS_COLLECTION, id, snapshot)
   }
 }

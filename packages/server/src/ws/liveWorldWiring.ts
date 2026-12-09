@@ -314,7 +314,8 @@ export function createLiveWorldWiring(
   const resolveRoomById = (roomId: number): RoomNode | undefined => bundle.worldGraph.get(roomId)
 
   // characters 스냅샷 seam — 1회 생성해 moveDeps·lifecyclePort가 같은 인스턴스를 공유한다(계약 단일화).
-  const markCharacterDirty = createMarkCharacterDirty(bundle.markDirty)
+  // 묶음의 단일 `now`를 넘겨 스냅샷마다 lastSeenTick을 찍는다(#3, D4 — 별도 시계를 만들지 않는다).
+  const markCharacterDirty = createMarkCharacterDirty(bundle.markDirty, bundle.now)
 
   // objects 라우트 툼스톤 마킹 seam — 같은 이유로 **1회** 생성한다(#3). 삭제 호출처가 늘어도
   // (버림·소모품 등) 같은 인스턴스를 나눠 쓴다. 꼬리 이동 seam(`markDirtyRelocating`)으로 조립해
