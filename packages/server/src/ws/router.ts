@@ -9,6 +9,7 @@ import { createCastHandler, type CastHandlerDeps } from './handlers/cast.js'
 import { createGetHandler, type GetHandlerDeps } from './handlers/get.js'
 import { createInventoryHandler, type InventoryHandlerDeps } from './handlers/inventory.js'
 import { createFleeHandler, type FleeHandlerDeps } from './handlers/flee.js'
+import { createHideHandler, type HideHandlerDeps } from './handlers/hide.js'
 import { readStringField } from './frame.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from './serverEvent.js'
 import type { ActorContext } from './actorContext.js'
@@ -68,6 +69,7 @@ export interface GameCommandDeps {
   readonly get?: GetHandlerDeps
   readonly inventory?: InventoryHandlerDeps
   readonly flee?: FleeHandlerDeps
+  readonly hide?: HideHandlerDeps
 }
 
 /**
@@ -131,6 +133,9 @@ export function createCommandRegistry(
   }
   if (deps?.flee !== undefined) {
     registry.set('combat:flee', createFleeHandler(deps.flee))
+  }
+  if (deps?.hide !== undefined) {
+    registry.set('world:hide', createHideHandler(deps.hide))
   }
   return registry
 }

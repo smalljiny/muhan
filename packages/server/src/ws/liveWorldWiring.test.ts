@@ -17,6 +17,7 @@ import { createConnectionContext, type ConnectionContext } from './connection.js
 import { createSessionRegistry } from './sessionRegistry.js'
 import { createCommandRegistry, dispatch } from './router.js'
 import { createMoveHandler } from './handlers/move.js'
+import { createHideHandler } from './handlers/hide.js'
 import { buildSessionLiveWorld } from './liveWorldBinding.js'
 import { createNoopChannelAdapter } from './noopChannelAdapter.js'
 import type { ChannelDeliveryContext, ChannelPort } from './channelPort.js'
@@ -271,6 +272,64 @@ describe('createLiveWorldWiring — presence 방송기 연결', () => {
     ])
     expect(presenceTo(sendToCharacter, 'char-1')).toEqual([])
     expect(presenceTo(sendToCharacter, 'char-3')).toEqual([])
+  })
+
+  it('hideDeps는 다른 명령 deps와 같은 레지스트리·마킹·방 리졸버·이름 리졸버·방 송신기를 싣는다(#247 #3)', () => {
+    const { h } = makePresenceWorld()
+
+    const wiring = createLiveWorldWiring(h.bundle, { sendToCharacter: vi.fn() })
+
+    expect(wiring.hideDeps.liveRegistry).toBe(h.liveRegistry)
+    expect(wiring.hideDeps.markCharacterDirty).toBe(wiring.markCharacterDirty)
+    expect(wiring.hideDeps.resolveRoom).toBe(wiring.resolveRoom)
+    expect(wiring.hideDeps.resolveCharacterName).toBe(wiring.getDeps.resolveCharacterName)
+    expect(wiring.hideDeps.sendToRoom).toBe(wiring.getDeps.sendToRoom)
+    expect(wiring.hideDeps.now).toBe(h.bundle.now)
+  })
+
+  it('숨어 성공은 같은 presence 방송기·전송 함수로 관찰자에게 hideObserved와 concealed를 보낸다(#247)', () => {
+    const { h } = makePresenceWorld()
+    const sendToCharacter: SendSpy = vi.fn()
+    const wiring = createLiveWorldWiring(h.bundle, { sendToCharacter })
+
+    const result = createHideHandler({ ...wiring.hideDeps, stealthRng: () => 1 })(
+      { type: 'world:hide' },
+      { accountId: 'acct-1', characterId: 'char-1' },
+    )
+
+    expect(result).toEqual([{ type: 'world:hid', succeeded: true }])
+    expect(h.liveRegistry.get('char-1')?.character.hidden).toEqual({ until: NOW_TICK + 300 })
+    const toObserver = sendToCharacter.mock.calls
+      .filter(([to]) => to === 'char-2')
+      .map(([, event]) => event)
+    expect(toObserver).toEqual([
+      {
+        type: 'world:hideObserved',
+        actor: { characterId: 'char-1', name: '테스토스' },
+        succeeded: true,
+      },
+      {
+        type: 'world:presence',
+        roomId: 100,
+        subject: { kind: 'player', characterId: 'char-1', name: '테스토스' },
+        change: { change: 'concealed', announce: false },
+      },
+    ])
+    expect(sendToCharacter.mock.calls.filter(([to]) => to === 'char-1')).toEqual([])
+  })
+
+  it('세션 종결(entry.release)은 숨어 대기를 지운다(#247 D4)', () => {
+    const { h } = makePresenceWorld()
+    const wiring = createLiveWorldWiring(h.bundle, { sendToCharacter: vi.fn() })
+    createHideHandler({ ...wiring.hideDeps, stealthRng: () => 100 })(
+      { type: 'world:hide' },
+      { accountId: 'acct-1', characterId: 'char-1' },
+    )
+    expect(wiring.hideDeps.cooldowns.remaining('char-1', NOW_TICK)).toBe(15)
+
+    wiring.liveWorldBinding.entry.release('char-1')
+
+    expect(wiring.hideDeps.cooldowns.remaining('char-1', NOW_TICK)).toBe(0)
   })
 
   it('전송 인자가 없으면 이동·진입·종료가 예외 없이 끝나고 점유 상태가 갱신된다', () => {

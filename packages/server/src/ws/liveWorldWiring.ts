@@ -61,6 +61,9 @@ import { createHealthPulseHandler, type HealthPulseWiringDeps } from './healthPu
 import type { AttackHandlerDeps } from './handlers/attack.js'
 import type { CastHandlerDeps } from './handlers/cast.js'
 import type { FleeHandlerDeps } from './handlers/flee.js'
+import type { HideHandlerDeps } from './handlers/hide.js'
+import { createHideCooldowns } from './hideCooldowns.js'
+import { createStealthRng } from '../world/worldRng.js'
 import { createCastDeps } from './castWiring.js'
 import { createFleeDeps } from './fleeWiring.js'
 import type { GetHandlerDeps } from './handlers/get.js'
@@ -264,6 +267,11 @@ export interface LiveWorldWiring {
   /** combat:flee 연결용 도망 의존 — 이동·공격 의존의 seam 인스턴스를 그대로 싣는다(fleeWiring, #3). */
   readonly fleeDeps: FleeHandlerDeps
   /**
+   * world:hide 연결용 숨어 의존(#247). 대기 저장소·굴림 seam만 새로 1회 만들고 나머지(레지스트리·마킹·
+   * by-character 방 리졸버·이름 리졸버·방 송신기·presence 방송기·시계·logger)는 기존 인스턴스다(#3).
+   */
+  readonly hideDeps: HideHandlerDeps
+  /**
    * item:get 연결용 줍기 의존. 신규 원재료 없이 위에서 만든 인스턴스(레지스트리·by-character 방 리졸버·
    * markCharacterDirty·이름 리졸버·방 송신기·시계·logger)를 그대로 재사용해 1회 조립한다(#3).
    */
@@ -416,6 +424,10 @@ export function createLiveWorldWiring(
   // 세션 종결 적대 정리 — 같은 원장 라우터로 1회 만들어 아래 진입 래퍼의 `release`가 부른다(G2c).
   const clearEnmity = createReleaseEnmityCleanup(bundle.worldGraph, ledgers, bundle.logger)
 
+  // 숨어 대기(LT_HIDES, 비영속 D4) — **1회** 생성해 숨어 의존과 진입 래퍼의 `release`(세션 종결 시 삭제)가 같은
+  // 저장소를 본다. 갈리면 종결된 캐릭터의 대기가 남아 누수가 된다.
+  const hideCooldowns = createHideCooldowns()
+
   /**
    * 진입 코어에 전투상태 등록을 덧씌운 entry — 배치 직후 전투상태를 조립해 레지스트리에 넣는다.
    *
@@ -474,6 +486,7 @@ export function createLiveWorldWiring(
       clearEnmity(characterId)
       entryCore.release(characterId)
       combatRegistry.remove(characterId)
+      hideCooldowns.clear(characterId)
     },
   }
 
@@ -638,6 +651,20 @@ export function createLiveWorldWiring(
     logger: bundle.logger,
   }
 
+  // 숨어 의존(#247) — 굴림 seam은 공격과 같은 mrand(defaultCombatRng)로 1회 만든다. 나머지는 위 인스턴스다(#3).
+  const hideDeps: HideHandlerDeps = {
+    liveRegistry: bundle.liveRegistry,
+    resolveRoom,
+    now: bundle.now,
+    markCharacterDirty,
+    stealthRng: createStealthRng(defaultCombatRng),
+    cooldowns: hideCooldowns,
+    resolveCharacterName,
+    sendToRoom,
+    presence,
+    logger: bundle.logger,
+  }
+
   // 소지품 조회 의존 — 읽기 전용이라 레지스트리 조회와 실명 판정 시계만 싣는다.
   const inventoryDeps: InventoryHandlerDeps = {
     liveRegistry: bundle.liveRegistry,
@@ -691,6 +718,7 @@ export function createLiveWorldWiring(
     attackDeps,
     castDeps,
     fleeDeps,
+    hideDeps,
     getDeps,
     inventoryDeps,
     combatRegistry,
