@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Character, RoomNode, ServerEvent } from 'shared'
+import { characterSchema, type Character, type RoomNode, type ServerEvent } from 'shared'
 import type { PlayerCombatState } from '../combat/playerState.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { createLiveCharacterRegistry, type LiveCharacter } from '../world/liveCharacterRegistry.js'
@@ -113,7 +113,8 @@ export function buildUpDmgHarness(
   const entryEvents: ServerEvent[] = []
   const marked: Character[] = []
   const markDirty = vi.fn((collection: string, _id: string, snapshot: unknown): void => {
-    if (collection === CHARACTERS_COLLECTION) marked.push(snapshot as Character)
+    // 스냅샷은 `status`를 뺀 전체 문서다(`CharacterSnapshot`) — 스키마 파싱으로 형태를 검증하고 기본값을 채운다.
+    if (collection === CHARACTERS_COLLECTION) marked.push(characterSchema.parse(snapshot))
   })
 
   const logger = { warn: vi.fn(), error: vi.fn() }

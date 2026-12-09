@@ -9,7 +9,7 @@ import { buildCases, buildFixture, writeFixtureFile } from './upDmgChanceFixture
  * upDmgChanceFixture 생성기 테스트 — buildCases/buildFixture/writeFixtureFile + 체크인 json 검증.
  *
  * SUT(upDmgSucceeds) approve는 server가 담당한다(shared는 server import 불가). 여기서는 생성기의 독립
- * 옮겨 적기가 command9.c:224-226 식을 맞게 옮겼는지 손계산 값으로 lock한다.
+ * 옮겨 적기가 command9.c:230 식을 맞게 옮겼는지 손계산 값으로 lock한다.
  */
 
 const FIXED_CLOCK = (): Date => new Date('2026-12-09T00:00:00.000Z')
@@ -100,7 +100,7 @@ describe('upDmgChanceFixture — buildFixture', () => {
     expect(goldenFixtureSchema.safeParse(fixture).success).toBe(true)
     expect(fixture.fn).toBe('up_dmg_chance')
     expect(fixture.oracle.method).toBe('manual')
-    expect(fixture.oracle.source).toBe('command9.c:196-258')
+    expect(fixture.oracle.source).toBe('command9.c:196-254')
   })
 
   it('generatedAt이 주입 clock으로 결정적이다', () => {

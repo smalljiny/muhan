@@ -1,7 +1,7 @@
 import type { Character } from '../schema/character.js'
 import { level_cycle } from './tables.js'
 import { resolveHpMax, resolveMpMax, clampVital } from './maxResolvers.js'
-import { isUpDmgActive } from './upDmg.js'
+import { releaseUpDmgIfActive } from './upDmg.js'
 
 /**
  * progression/levelUp — 레벨업(`upLevel`)·강등(`downLevel`) 순수 변이.
@@ -60,12 +60,6 @@ export function downLevel(char: Character, now: number): Character {
   const stats = applyGrowth(char, char.level, -1)
   const released = releaseUpDmgIfActive(char, now)
   return resync({ ...released, level: newLevel, stats })
-}
-
-/** 활성 잠력격발이면 `until`만 null로 푼 새 Character를, 아니면 입력을 그대로 반환한다. */
-function releaseUpDmgIfActive(char: Character, now: number): Character {
-  if (char.upDmg == null || !isUpDmgActive(char, now)) return char
-  return { ...char, upDmg: { until: null, readyAt: char.upDmg.readyAt } }
 }
 
 /**

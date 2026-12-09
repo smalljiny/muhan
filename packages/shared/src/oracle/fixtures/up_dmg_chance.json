@@ -2,7 +2,7 @@
   "fn": "up_dmg_chance",
   "oracle": {
     "method": "manual",
-    "source": "command9.c:196-258",
+    "source": "command9.c:196-254",
     "generatedAt": "2026-12-09T00:00:00.000Z",
     "seed": null
   },

@@ -131,6 +131,7 @@ export function shiftCharacterTimers(character: Character, delta: number): Chara
       hidden: { ...character.hidden, until: shiftUntil(character.hidden.until, delta) },
     }),
     // upDmg — 키가 없으면 만들지 않고, null은 위 spread가 이미 실었다. until null(꺼짐)은 그대로 둔다.
+    // INDEFINITE_UNTIL 값은 밀지 않지만 upDmg에서는 도달 불가다 — 성공 확정이 now+120·now+1200만 쓴다.
     ...(character.upDmg != null && {
       upDmg: {
         until: character.upDmg.until === null ? null : shiftUntil(character.upDmg.until, delta),

@@ -1,13 +1,14 @@
-import type { Character, ClientCommand, RoomNode, ServerEvent } from 'shared'
+import type { ClientCommand, RoomNode, ServerEvent } from 'shared'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { applyVitals } from '../../combat/applyVitals.js'
-import type { LiveCharacter, LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
+import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import { train, type TrainResult } from '../../progression/train.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
-import { refreshCombatState, type RefreshCombatStateDeps } from '../refreshCombatState.js'
+import { commitRefreshedCharacter } from '../commitRefreshedCharacter.js'
+import type { RefreshCombatStateDeps } from '../refreshCombatState.js'
 import { makeErrorEvent } from '../serverEvent.js'
 
 /**
@@ -41,30 +42,6 @@ const REJECT_MESSAGES: Record<Extract<TrainResult, { ok: false }>['reason'], str
 }
 
 /**
- * 결과 문서를 확정한다(D13) — (등록 시) 재조립 → 새 전투상태 hp·mp 갱신 → 라이브 register → 마킹.
- *
- * 재조립(`refreshCombatState`)을 맨 앞에 둔다. 재조립이 던지면 register·마킹 없이 그대로 전파해(라우터가
- * `error{internal}`로 격리) 라이브 문서·등록 전투상태·저장 대기열이 모두 불변이다. 재조립 전에는 기존 등록
- * 상태를 변이하지 않고, 재조립이 돌려준 **새** 전투상태의 hp·mp만 결과 문서 값으로 맞춘다 — `toCarry`가
- * 이전 전투상태 hp·mp를 이어받으므로, 맞추지 않으면 세션 중 hp·mp의 진실인 전투상태가 연마 결과를 덮는다.
- */
-function commit(
-  deps: TrainHandlerDeps,
-  live: LiveCharacter,
-  character: Character,
-  now: number,
-): void {
-  const nextLive: LiveCharacter = { ...live, character }
-  const state = refreshCombatState(deps, nextLive, now)
-  if (state !== undefined) {
-    state.hpCurrent = character.hpCurrent
-    state.mpCurrent = character.mpCurrent
-  }
-  deps.liveRegistry.register(nextLive)
-  deps.markCharacterDirty(character._id, character)
-}
-
-/**
  * `progress:train{id?}` 명령을 실 연마(레벨업)로 연결하는 핸들러 팩토리.
  *
  * 게임 규칙 판정(초인·실명 거부, 잠력격발 해제, 훈련방·클래스 일치·exp·gold 게이트, prestige 승급, 배치
@@ -79,13 +56,15 @@ function commit(
  *
  * ## 권한 정책(OQ3) — 기본 allow
  * `progress:train`은 permissionPort에 명령별 정책을 두지 않는다(현 어댑터는 항상 allow하는
- * permissive stub이고, 클래스·레벨·방 플래그 기반 실 RBAC는 E5의 실 어댑터가 담당한다). 연마 게이트는
- * 이미 train()의 3게이트(location→exp→gold)가 단독 담당하므로 권한 레이어에 중복 게이트를 두지
- * 않는다 — 같은 판정이 두 레이어에 흩어지면 분기하고, 거부 코드도 rule_rejected/forbidden으로 갈린다.
+ * permissive stub이고, 클래스·레벨·방 플래그 기반 실 RBAC는 E5의 실 어댑터가 담당한다). 연마 판정은
+ * 이미 train()이 단독 담당한다 — 초인 거부 → 실명 거부 → 잠력격발 해제 → 3게이트(location→exp→gold) 순서다.
+ * 그래서 권한 레이어에 중복 게이트를 두지 않는다 — 같은 판정이 두 레이어에 흩어지면 분기하고, 거부 코드도
+ * rule_rejected/forbidden으로 갈린다.
  *
  * ## 라이브 엔트리 교체
- * train()은 새 Character를 반환하고 `LiveCharacter.character`는 readonly라, 성공 시
- * `liveRegistry.register`로 엔트리를 통째로 교체한다(같은 _id 키를 덮어쓴다). 이는 턴 밖으로
+ * train()은 새 Character를 반환하고 `LiveCharacter.character`는 readonly라, 성공 시와 해제 동반 거부
+ * (`released`) 시 `liveRegistry.register`로 엔트리를 통째로 교체한다(같은 _id 키를 덮어쓴다 — 확정은
+ * `commitRefreshedCharacter`). 해제 없는 거부는 교체하지 않는다. 이는 턴 밖으로
  * LiveCharacter 참조를 보유하는 코드가 0건이라는 불변식 위에 선다(현재 모든 소비자가 매 호출마다
  * `liveRegistry.get`으로 재조회한다).
  *
@@ -137,7 +116,7 @@ export function createTrainHandler(deps: TrainHandlerDeps): CommandHandler {
 
     // (4) 입력 조립 → 플래그 합성 → 판정. 입력은 등록 전투상태 hp·mp를 얹은 문서(없으면 라이브 문서)이고,
     //     같은 `now`로 그 문서에서 플래그를 합성해 PBLIND 판정에 넘긴다. train()은 결과 문서만 돌려주고
-    //     마킹하지 않는다 — 확정(재조립 → register → 마킹)은 아래 commit()이 한다.
+    //     마킹하지 않는다 — 확정(재조립 → register → 마킹)은 commitRefreshedCharacter가 한다.
     const registered = deps.combatRegistry.get(actor.characterId)
     const input =
       registered === undefined ? live.character : applyVitals(live.character, registered)
@@ -148,7 +127,7 @@ export function createTrainHandler(deps: TrainHandlerDeps): CommandHandler {
     if (!result.ok) {
       const rejected = makeErrorEvent('rule_rejected', REJECT_MESSAGES[result.reason], command.id)
       if (result.released === undefined) return rejected
-      commit(deps, live, result.released, now)
+      commitRefreshedCharacter(deps, live, result.released, now)
       return [characterStatsEvent(result.released, now), rejected]
     }
 
@@ -156,7 +135,7 @@ export function createTrainHandler(deps: TrainHandlerDeps): CommandHandler {
     //     `{ ...live }`로 나머지 필드(인벤토리)를 그대로 옮긴다 — 새 객체를 통째로 만들면 진입에서
     //     1회 로드한 인벤이 조용히 사라지고, 이 토픽 범위에는 그것을 되돌릴 경로가 없다.
     //     stats는 참조 그대로 싣는다(map/spread는 5-튜플을 number[]로 넓혀 와이어 계약을 깬다).
-    commit(deps, live, result.character, now)
+    commitRefreshedCharacter(deps, live, result.character, now)
     return [
       {
         type: 'progress:trained',

@@ -12,8 +12,6 @@ import { createCombatRoundNotifier, type CombatRoundNotifierDeps } from './comba
 import { createAggroNotifier } from './aggroNotifier.js'
 import { createHealthPulseHandler, type HealthPulseWiringDeps } from './healthPulseWiring.js'
 import { safeLogError } from './isolate.js'
-import type { UpDmgExpire } from './upDmgExpiry.js'
-import { createUpDmgExpiryHandler } from './upDmgExpiryWiring.js'
 import type { LiveWorldWiringBundle } from './liveWorldWiring.js'
 
 /**
@@ -118,22 +116,4 @@ export function assembleAndBindHealthPulse(
     logger: bundle.logger,
   })
   bundle.bindHealthPulse?.(handler)
-}
-
-/**
- * 잠력격발 만료 슬롯 처리기를 1회 조립해 묶음의 슬롯에 꽂는다(#249, 스펙 §3.5·D19). 정리 루틴은 `createLiveWorldWiring`이
- * 1회 만든 인스턴스를 그대로 받는다 — 명령 핸들러와 같은 참조여야 같은 만료를 두 경로가 따로 처리하지 않는다(D21).
- * 시계는 전투 tick·health-pulse와 같은 묶음 시계다. 예외 격리는 처리기 자신이 한다.
- */
-export function assembleAndBindUpDmgExpiry(
-  bundle: LiveWorldWiringBundle,
-  expire: UpDmgExpire,
-): void {
-  const handler = createUpDmgExpiryHandler({
-    liveRegistry: bundle.liveRegistry,
-    now: bundle.now,
-    expire,
-    logger: bundle.logger,
-  })
-  bundle.bindUpDmgExpiry?.(handler)
 }

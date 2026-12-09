@@ -19,6 +19,7 @@ import { WorldClock, bootTickFromEpochMs, type WorldTickLogger } from './world/w
 import { createGameTime } from './world/gameTime.js'
 import { createCheckExitsSlot } from './world/checkExits.js'
 import { createWorldRuntime } from './world/worldRuntime.js'
+import { registerWorldSlots } from './world/registerWorldSlots.js'
 import { createWorldRngs } from './world/worldRng.js'
 import { defaultCombatRng } from './combat/dice.js'
 import { createCombatTickBinding } from './world/combatTickBinding.js'
@@ -197,15 +198,14 @@ async function boot(): Promise<void> {
   // 진행(150초마다 Time++)·출구 자동 재잠금(매 틱)·잠력격발 만료·크리처 tick·스폰·health-pulse 슬롯을 등록한 뒤
   // start한다.
   saveEngine.start()
-  worldClock.register(gameTime.slot)
-  worldClock.register(createCheckExitsSlot(worldGraph))
-  // 잠력격발 만료는 worldRuntime 슬롯(creatureTick) **앞**이어야 한다(#249 D19). WorldClock은 등록 순으로 슬롯을
-  // 동기 호출하고 한 틱 안의 `now`가 같으므로, `now = until + 1` 틱에 만료 처리기가 전투상태를 먼저 재조립해야
-  // 같은 틱 몬스터 자동 반격(등록 전투상태를 그대로 읽는다)이 PUPDMG 없이 판정된다. health-pulse 뒤에 두면
-  // 반격이 낡은 PUPDMG(다중공격 굴림·맨손 +5)를 읽는다. 재생·DoT(health-pulse)도 만료 뒤에 돈다.
-  worldClock.register(upDmgExpiryBinding.slot)
-  for (const slot of worldRuntime.slots) worldClock.register(slot)
-  worldClock.register(healthPulseBinding.slot)
+  // 등록 순서(잠력격발 만료 < creatureTick < health-pulse, #249 D19)의 근거·고정은 registerWorldSlots가 소유한다.
+  registerWorldSlots(worldClock, {
+    gameTime: gameTime.slot,
+    checkExits: createCheckExitsSlot(worldGraph),
+    upDmgExpiry: upDmgExpiryBinding.slot,
+    runtime: worldRuntime.slots,
+    healthPulse: healthPulseBinding.slot,
+  })
   worldClock.start()
 
   // graceful shutdown — SaveEngine.shutdown()으로 잔여 dirty를 flush·drain한 뒤 DB 연결을 닫는다.

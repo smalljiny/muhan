@@ -14,6 +14,7 @@ import type { UpDmgExpire } from './upDmgExpiry.js'
  * - **플레이어 단위 격리**: 루틴은 던지지 않는 계약이지만, 그래도 던지면 `{err, characterId}`를 남기고 다음
  *   플레이어로 넘어간다(health-pulse 7단계와 같음). 슬롯 전체 예외는 `WorldClock.onTick`이 다시 격리한다.
  * - **상태 없음**: 처리기는 메모리 상태를 갖지 않는다. 라이브 `until = null`이 "처리함" 표시를 겸한다(D7).
+ *   재조립 연속 실패의 로그 억제 카운트는 루틴(`upDmgExpiry.ts`)이 소유하고, 재시도는 매 틱 그대로 일어난다.
  */
 
 export interface UpDmgExpiryWiringDeps {

@@ -4,7 +4,7 @@ import {
   classifyPrestige,
   invinciblePrestige,
   caretakerPrestige,
-  isUpDmgActive,
+  releaseUpDmgIfActive,
   resolveHpMax,
   resolveMpMax,
   type Character,
@@ -17,7 +17,7 @@ import { F_ISSET, PBLIND } from '../world/hexFlags.js'
  * 비트) → exp → gold 게이트 → prestige 우선 분기 → gold 차감 배치 upLevel(D6)을 결정적 순수 로직으로 옮긴다.
  *
  * 원본 `command7.c:530-650`(train 명령)의 progression 담당 부분을 이식한다. shared 순수 함수
- * (neededExp·upLevel·classifyPrestige·invinciblePrestige·caretakerPrestige·isUpDmgActive)를 소비하고, room
+ * (neededExp·upLevel·classifyPrestige·invinciblePrestige·caretakerPrestige·releaseUpDmgIfActive)를 소비하고, room
  * flag는 `hasFlag`(F_ISSET 이식), 플레이어 PBLIND는 호출자가 넘긴 합성 플래그 hex로 읽는다. 플래그 합성
  * (`composeCharacterFlags`)은 연결 계층(ws/) 계약이라 여기서 import하지 않는다. class·level·experience·vitals
  * 전이는 shared가 담당하고, train은 게이트·해제·gold 차감·배치 시퀀싱만 담당한다.
@@ -106,13 +106,9 @@ export type TrainResult =
  * 정리 전 만료값의 정리·통지는 만료 정리 루틴 몫이다.
  */
 function releaseUpDmg(char: Character, now: number): Character | undefined {
-  if (!isUpDmgActive(char, now) || char.upDmg == null) return undefined
-  return {
-    ...char,
-    upDmg: { until: null, readyAt: char.upDmg.readyAt },
-    hpCurrent: resolveHpMax(char),
-    mpCurrent: resolveMpMax(char),
-  }
+  const released = releaseUpDmgIfActive(char, now)
+  if (released === char) return undefined
+  return { ...released, hpCurrent: resolveHpMax(char), mpCurrent: resolveMpMax(char) }
 }
 
 /**

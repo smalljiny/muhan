@@ -53,13 +53,9 @@ import { createLiveSessionLifecycleAdapter } from './liveSessionLifecycleAdapter
 import { assembleDeathSeams } from './assembleDeathSeams.js'
 import { createTickAwardCollector } from './tickAwardCollector.js'
 import { createStatusGrant } from './statusGrant.js'
-import {
-  assembleAndBindCombatTick,
-  assembleAndBindHealthPulse,
-  assembleAndBindUpDmgExpiry,
-} from './tickHandlerWiring.js'
-import { createUpDmgExpiry, type UpDmgExpire } from './upDmgExpiry.js'
-import { createUpDmgDeps } from './upDmgWiring.js'
+import { assembleAndBindCombatTick, assembleAndBindHealthPulse } from './tickHandlerWiring.js'
+import type { UpDmgExpire } from './upDmgExpiry.js'
+import { assembleUpDmg } from './upDmgWiring.js'
 import type { AttackHandlerDeps } from './handlers/attack.js'
 import type { CastHandlerDeps } from './handlers/cast.js'
 import type { FleeHandlerDeps } from './handlers/flee.js'
@@ -723,27 +719,16 @@ export function createLiveWorldWiring(
     },
   })
 
-  // 잠력격발 만료 정리 루틴 — **1회** 생성해 만료 슬롯 처리기와 명령 핸들러가 같은 참조를 쓴다(#3, D21).
-  const upDmgExpiry = createUpDmgExpiry({
-    liveRegistry: bundle.liveRegistry,
+  // 잠력격발(#249, upDmgWiring.ts) — 만료 정리 루틴을 1회 만들어 만료 슬롯 처리기와 명령 deps가 같은 참조를 쓴다
+  // (#3, D21). 굴림 seam은 공격과 같은 mrand다.
+  const { upDmgExpiry, upDmgDeps } = assembleUpDmg(bundle, {
     combatRegistry,
     markCharacterDirty,
     sendToCharacter,
-    logger: bundle.logger,
-  })
-  assembleAndBindUpDmgExpiry(bundle, upDmgExpiry)
-  // 잠력격발 명령 deps(#249, upDmgWiring.ts) — 굴림 seam(공격과 같은 mrand)만 새로 만들고 루틴은 같은 참조다.
-  const upDmgDeps = createUpDmgDeps({
-    liveRegistry: bundle.liveRegistry,
-    combatRegistry,
-    markCharacterDirty,
-    now: bundle.now,
     resolveRoom,
     resolveCharacterName,
     sendToRoom,
-    upDmgExpiry,
     mrand: defaultCombatRng,
-    logger: bundle.logger,
   })
 
   assembleAndBindHealthPulse(bundle, {

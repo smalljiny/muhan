@@ -656,10 +656,13 @@ describe('serverEventSchema (server→client 봉투)', () => {
       })
     })
 
-    it('알 수 없는 키(correlationId 포함)를 거부한다 (상태 이벤트·strict)', () => {
+    it('correlationId를 거부한다 (상태 이벤트)', () => {
       expect(
         serverEventSchema.safeParse({ type: 'combat:upDmgExpired', correlationId: 'c' }).success,
       ).toBe(false)
+    })
+
+    it('그 밖의 알 수 없는 키를 거부한다 (strict)', () => {
       expect(
         serverEventSchema.safeParse({ type: 'combat:upDmgExpired', succeeded: true }).success,
       ).toBe(false)

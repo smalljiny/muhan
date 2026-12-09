@@ -3,11 +3,11 @@ import { INVINCIBLE } from './constants.js'
 import type { CombatRng } from './dice.js'
 
 /**
- * combat/upDmg — 잠력격발(오라클 `up_dmg()`, `command9.c:196-258`)의 순수 판정.
+ * combat/upDmg — 잠력격발(오라클 `up_dmg()`, `command9.c:196-254`)의 순수 판정.
  *
  * - 자격 `:211` — `class < INVINCIBLE`이면 거부(`:212` 문구).
  * - 사용 중 `:216` — `F_ISSET(PUPDMG)`이면 거부(`:217` 문구). 판정 자체는 shared `isUpDmgActive`가 맡는다.
- * - 대기 `:224-226` — `%d분 %02d초 기다리세요.` 문구(D9). 공용 대기 문구 헬퍼(초 단위 형식)와
+ * - 대기 검사 `:224`, 문구 `:225-226` — `%d분 %02d초 기다리세요.`(D9). 공용 대기 문구 헬퍼(초 단위 형식)와
  *   형식이 달라 쓰지 않는다. 대기 소모(성공 1200·실패 240)와 검사 순서(클래스 → 사용 중 → 대기 → 굴림)는 핸들러가
  *   정한다(D8).
  * - 성공률 `:230` — `MIN(85, ((level+3)/4)*20 + bonus[dexterity])`. C 정수 나눗셈은 `Math.trunc`. 하한 없음.

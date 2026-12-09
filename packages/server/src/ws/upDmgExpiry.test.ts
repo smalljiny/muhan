@@ -99,6 +99,10 @@ function setup(options: SetupOptions = {}) {
   const arm = (): void => {
     failCombatRegister = options.failCombatRegister === true
   }
+  /** 재조립 실패 주입을 켜고 끈다 — 연속 실패·재시도 시나리오용. */
+  const setFail = (fail: boolean): void => {
+    failCombatRegister = fail
+  }
 
   return {
     deps,
@@ -114,6 +118,7 @@ function setup(options: SetupOptions = {}) {
     enterLiveOnly,
     enterWithCombat,
     arm,
+    setFail,
   }
 }
 
@@ -267,7 +272,7 @@ describe('createUpDmgExpiry — 실패 경계(D20)', () => {
     expect(t.realLive.get(ID)?.character.upDmg?.until).toBe(UNTIL)
     expect(t.realCombat.get(ID)).toBe(state)
     expect(t.logger.error).toHaveBeenCalledTimes(1)
-    expect(t.logger.error.mock.calls[0]?.[0]).toMatchObject({ characterId: ID })
+    expect(t.logger.error.mock.calls[0]?.[0]).toMatchObject({ characterId: ID, step: 'rebuild' })
   })
 
   it('(d) 마킹이 던지면 로그를 남기고 (e)·(f)를 이어 간다, expired', () => {
@@ -330,5 +335,121 @@ describe('createUpDmgExpiry — 실패 경계(D20)', () => {
 
     expect(() => t.expire(ID, EXPIRED_NOW)).not.toThrow()
     expect(t.sent).toHaveLength(2)
+  })
+})
+
+describe('createUpDmgExpiry — 재조립 연속 실패 로그 억제', () => {
+  /** 재조립이 실패하도록 만료값 캐릭터와 전투상태를 등록한다. */
+  const enterFailing = (t: ReturnType<typeof setup>): void => {
+    t.enterWithCombat(expiredCharacter(), { hpCurrent: 42, mpCurrent: 7 })
+    t.setFail(true)
+  }
+
+  it('같은 캐릭터의 연속 실패는 첫 실패와 이후 60회마다 1번만 error 로그를 남긴다', () => {
+    const t = setup()
+    enterFailing(t)
+
+    for (let i = 0; i < 60; i++) expect(t.expire(ID, EXPIRED_NOW + i)).toBe('failed')
+    expect(t.logger.error).toHaveBeenCalledTimes(1)
+    expect(t.logger.error.mock.calls[0]?.[0]).toMatchObject({
+      characterId: ID,
+      step: 'rebuild',
+      consecutiveFailures: 1,
+    })
+
+    expect(t.expire(ID, EXPIRED_NOW + 60)).toBe('failed')
+    expect(t.logger.error).toHaveBeenCalledTimes(2)
+    expect(t.logger.error.mock.calls[1]?.[0]).toMatchObject({
+      characterId: ID,
+      step: 'rebuild',
+      consecutiveFailures: 61,
+    })
+
+    for (let i = 61; i < 120; i++) t.expire(ID, EXPIRED_NOW + i)
+    expect(t.logger.error).toHaveBeenCalledTimes(2)
+    t.expire(ID, EXPIRED_NOW + 120)
+    expect(t.logger.error).toHaveBeenCalledTimes(3)
+  })
+
+  it('억제 중에도 매 호출이 재조립을 다시 시도한다(다음 틱 재시도 유지)', () => {
+    const t = setup()
+    enterFailing(t)
+
+    for (let i = 0; i < 5; i++) t.expire(ID, EXPIRED_NOW + i)
+
+    expect(t.combatRegistry.register).toHaveBeenCalledTimes(5)
+  })
+
+  it('실패 뒤 재시도가 성공하면 expired와 만료 통지 1회, 카운트가 초기화된다', () => {
+    const t = setup()
+    enterFailing(t)
+    expect(t.expire(ID, EXPIRED_NOW)).toBe('failed')
+    expect(t.expire(ID, EXPIRED_NOW + 1)).toBe('failed')
+    expect(t.sent).toEqual([])
+
+    t.setFail(false)
+    expect(t.expire(ID, EXPIRED_NOW + 2)).toBe('expired')
+    expect(t.expire(ID, EXPIRED_NOW + 3)).toBe('none')
+    expect(t.sent.filter(({ event }) => event.type === 'combat:upDmgExpired')).toHaveLength(1)
+    expect(t.realLive.get(ID)?.character.upDmg).toEqual({ until: null, readyAt: READY_AT })
+
+    // 성공 뒤 새 만료가 다시 실패하면 첫 실패로 센다.
+    t.enterWithCombat(expiredCharacter(), { hpCurrent: 42, mpCurrent: 7 })
+    t.setFail(true)
+    t.expire(ID, EXPIRED_NOW + 4)
+    expect(t.logger.error).toHaveBeenCalledTimes(2)
+    expect(t.logger.error.mock.calls[1]?.[0]).toMatchObject({ consecutiveFailures: 1 })
+  })
+
+  it('다른 경로가 정리해 대상이 아니게 되면(none) 카운트가 초기화된다', () => {
+    const t = setup()
+    enterFailing(t)
+    t.expire(ID, EXPIRED_NOW)
+    t.expire(ID, EXPIRED_NOW + 1)
+
+    // 다른 경로(연마 해제 등)가 until을 null로 정리했다.
+    t.realLive.register({
+      character: expiredCharacter({ upDmg: { until: null, readyAt: READY_AT } }),
+      inventory: [],
+    })
+    expect(t.expire(ID, EXPIRED_NOW + 2)).toBe('none')
+
+    t.realLive.register({ character: expiredCharacter(), inventory: [] })
+    t.expire(ID, EXPIRED_NOW + 3)
+    expect(t.logger.error).toHaveBeenCalledTimes(2)
+    expect(t.logger.error.mock.calls[1]?.[0]).toMatchObject({ consecutiveFailures: 1 })
+  })
+
+  it('퇴장(라이브 미등록)한 캐릭터의 카운트는 본인 호출이 없어도 다른 캐릭터 호출에서 지운다', () => {
+    const t = setup()
+    enterFailing(t)
+    t.expire(ID, EXPIRED_NOW)
+    t.expire(ID, EXPIRED_NOW + 1)
+
+    t.realLive.remove(ID)
+    t.enterLiveOnly(makeCharacter({ _id: 'char-other' }))
+    expect(t.expire('char-other', EXPIRED_NOW + 2)).toBe('none')
+
+    // 재진입 — 새 세션의 첫 실패로 센다.
+    t.realLive.register({ character: expiredCharacter(), inventory: [] })
+    t.expire(ID, EXPIRED_NOW + 3)
+    expect(t.logger.error).toHaveBeenCalledTimes(2)
+    expect(t.logger.error.mock.calls[1]?.[0]).toMatchObject({ consecutiveFailures: 1 })
+  })
+
+  it('캐릭터마다 따로 센다', () => {
+    const t = setup()
+    enterFailing(t)
+    t.enterWithCombat(expiredCharacter({ _id: 'char-b' }), { hpCurrent: 1, mpCurrent: 1 })
+
+    t.expire(ID, EXPIRED_NOW)
+    t.expire('char-b', EXPIRED_NOW)
+    t.expire(ID, EXPIRED_NOW + 1)
+    t.expire('char-b', EXPIRED_NOW + 1)
+
+    expect(t.logger.error.mock.calls.map(([fields]) => fields['characterId'])).toEqual([
+      ID,
+      'char-b',
+    ])
   })
 })

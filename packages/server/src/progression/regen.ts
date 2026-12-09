@@ -54,7 +54,7 @@ const REGEN_FLOOR = 4
  *
  * player.c:589-599 이식. 정상 재생 → RHEALR 방이면 +100 → 최종 클램프 순서로 적용한다(클램프는
  * RHEALR 가산 뒤 1회만). hpGain/mpGain은 각각 MAX(4,…) 바닥을 가진다. `now`는 잠력격발 활성 판정
- *틱이다(유효 최대치 클램프).
+ * 틱이다(유효 최대치 클램프).
  */
 export function regenVitals(char: Character, room: { flags: number[] }, now: number): Character {
   // con=stats[2], int=stats[3] — 기준 StatIndex enum(shared/stats/tables.ts)으로 인덱싱.

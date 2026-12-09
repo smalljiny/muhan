@@ -7,6 +7,7 @@ import {
   isUpDmgActive,
   resolveEffectiveHpMax,
   resolveEffectiveMpMax,
+  upDmgEffectOff,
   type Character,
   type ClientCommand,
   type RoomNode,
@@ -27,8 +28,9 @@ import {
   type UpDmgRng,
 } from '../../combat/upDmg.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
-import { isolateCall, safeLogError } from '../isolate.js'
-import { refreshCombatState, type RefreshCombatStateDeps } from '../refreshCombatState.js'
+import { isolateCall, safeLogError, type SafeLogError } from '../isolate.js'
+import { commitRefreshedCharacter } from '../commitRefreshedCharacter.js'
+import type { RefreshCombatStateDeps } from '../refreshCombatState.js'
 import type { SendToRoom } from '../roomBroadcast.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import type { UpDmgExpire } from '../upDmgExpiry.js'
@@ -65,12 +67,13 @@ const EXPIRY_FAILED = '잠력격발 만료 정리에 실패했습니다'
 /** 관찰자 통지 — 본인을 뺀 방 점유자에게 `combat:upDmgObserved`. 이름 미해석이면 생략, 던지지 않는다. */
 function notifyObservers(
   deps: UpDmgHandlerDeps,
+  logError: SafeLogError,
   room: RoomNode,
   actorId: string,
   succeeded: boolean,
 ): void {
   const fields = { actorId, roomId: room.roomId, step: 'upDmgObserved' }
-  isolateCall(safeLogError(deps.logger), fields, '잠력격발 관찰자 통지 전송 실패', () => {
+  isolateCall(logError, fields, '잠력격발 관찰자 통지 전송 실패', () => {
     const name = deps.resolveCharacterName(actorId)
     if (name === undefined || name === '') return
     deps.sendToRoom(
@@ -91,9 +94,9 @@ function rejectReason(character: Character, now: number): string | undefined {
 }
 
 /**
- * 성공 확정(D5) — 재조립을 확정 앞에 둔다. 재조립이 던지면 register·마킹을 하지 않고 그대로 전파한다
- * (라우터가 `internal`로 격리한다). 재조립 전에는 기존 등록 상태를 변이하지 않고, 재조립이 돌려준 **새**
- * 전투상태의 hp·mp만 새 문서 값으로 맞춘다(세션 중 hp·mp의 진실은 전투상태라 `toCarry`가 덮어쓰지 않게).
+ * 성공 확정(D5) — 효과를 켜고 hp·mp를 유효 최대치까지 채운 새 문서를 `commitRefreshedCharacter`로 확정한다
+ * (재조립 → 새 전투상태 hp·mp 동기 → register → 마킹). 재조립이 던지면 register·마킹 없이 그대로 전파한다
+ * (라우터가 `internal`로 격리한다).
  */
 function commitSuccess(deps: UpDmgHandlerDeps, live: LiveCharacter, now: number): Character {
   const activated: Character = {
@@ -105,29 +108,29 @@ function commitSuccess(deps: UpDmgHandlerDeps, live: LiveCharacter, now: number)
     hpCurrent: resolveEffectiveHpMax(activated, now),
     mpCurrent: resolveEffectiveMpMax(activated, now),
   }
-  const nextLive: LiveCharacter = { ...live, character: healed }
-  const state = refreshCombatState(deps, nextLive, now)
-  if (state !== undefined) {
-    state.hpCurrent = healed.hpCurrent
-    state.mpCurrent = healed.mpCurrent
-  }
-  deps.liveRegistry.register(nextLive)
-  deps.markCharacterDirty(healed._id, healed)
+  commitRefreshedCharacter(deps, live, healed, now)
   return healed
 }
 
-/** 실패 확정(D8) — 대기만 240초 남긴다. 스탯·PUPDMG가 바뀌지 않아 재조립하지 않는다. */
+/**
+ * 실패 확정(D8) — 대기만 240초 남긴다(`upDmgEffectOff`). 스탯·PUPDMG가 바뀌지 않아 재조립하지 않는다.
+ *
+ * 기준 문서는 `live.character`이고 등록 전투상태의 hp·mp 현재치를 얹지 않는다 — 문서의 hp·mp는 전투상태보다
+ * 낡았을 수 있지만, 세션 중 hp·mp의 진실은 전투상태이고 재조립하지 않으므로 그 값은 그대로 남는다. 은신
+ * (`handlers/hide.ts`)이 `live.character`만 고쳐 확정하는 것과 같은 **의도된 동작**이다(현재치 되쓰기는
+ * 라운드 통지·health-pulse·세션 종료·만료 정리의 `applyVitals` 몫).
+ */
 function commitFailure(deps: UpDmgHandlerDeps, live: LiveCharacter, now: number): void {
   const updated: Character = {
     ...live.character,
-    upDmg: { until: null, readyAt: now + UP_DMG_FAIL_COOLDOWN_SEC },
+    upDmg: upDmgEffectOff({ readyAt: now + UP_DMG_FAIL_COOLDOWN_SEC }),
   }
   deps.liveRegistry.register({ ...live, character: updated })
   deps.markCharacterDirty(updated._id, updated)
 }
 
 /**
- * `combat:upDmg` 명령을 오라클 up_dmg()(잠력격발, `command9.c:196-258`)로 연결하는 핸들러 팩토리.
+ * `combat:upDmg` 명령을 오라클 up_dmg()(잠력격발, `command9.c:196-254`)로 연결하는 핸들러 팩토리.
  *
  * ## 처리 순서(스펙 §3.4)
  *   1. 시각 1회 → 라이브·방 해석(없으면 `error{internal}`) → **만료 우선**(D21): 같은 `now`로 공유 만료 정리
@@ -136,9 +139,9 @@ function commitFailure(deps: UpDmgHandlerDeps, live: LiveCharacter, now: number)
  *      정리는 이후 판정과 무관하게 남고, 판정은 루틴이 등록한 문서를 다시 읽어 한다.
  *   2. 클래스(`command9.c:211-214`) — `class < INVINCIBLE`이면 거부.
  *   3. 사용 중(`:216-219`) — `isUpDmgActive`면 거부.
- *   4. 대기(`:221-228`) — `now < readyAt`이면 `%d분 %02d초 기다리세요.`(D9).
+ *   4. 대기(검사 `:224`, 문구 `:225-226`) — `now < readyAt`이면 `%d분 %02d초 기다리세요.`(D9).
  *   5. 2~4 거부는 정리 이후 문서를 바꾸지 않고 굴리지 않는다(D8 — 대기 미소모). 응답은 `error` 1개.
- *   6. 굴림(`:230-232`) — `min(85, trunc((level+3)/4)*20 + bonus[dex])`, dex는 기본 스탯
+ *   6. 굴림(성공률 `:230`, 굴림 `:232`) — `min(85, trunc((level+3)/4)*20 + bonus[dex])`, dex는 기본 스탯
  *      `bonusOf(stats[dexterity])`(D10).
  *   7. 성공(`:233-243`) — `upDmg = {now+120, now+1200}`, hp·mp를 유효 최대치까지. 재조립 → register → 마킹 →
  *      송신(D5). 반환 `[combat:upDmgResult{true}, character:stats]`.
@@ -147,6 +150,8 @@ function commitFailure(deps: UpDmgHandlerDeps, live: LiveCharacter, now: number)
  *  10. 은신은 풀지 않는다(D12 — 원본에 `F_CLR(PHIDDN)`이 없다). 마나·전투·침묵 검사도 없다.
  */
 export function createUpDmgHandler(deps: UpDmgHandlerDeps): CommandHandler {
+  // 관찰자 통지 격리 로거 — 팩토리에서 1회 만든다(명령마다 새로 감싸지 않는다).
+  const logError = safeLogError(deps.logger)
   return (
     command: ClientCommand,
     actor: ActorContext,
@@ -180,11 +185,11 @@ export function createUpDmgHandler(deps: UpDmgHandlerDeps): CommandHandler {
     // (7)·(8) 확정 → (9) 관찰자 통지.
     if (succeeded) {
       const healed = commitSuccess(deps, live, now)
-      notifyObservers(deps, room, characterId, true)
+      notifyObservers(deps, logError, room, characterId, true)
       return [{ type: 'combat:upDmgResult', succeeded: true }, characterStatsEvent(healed, now)]
     }
     commitFailure(deps, live, now)
-    notifyObservers(deps, room, characterId, false)
+    notifyObservers(deps, logError, room, characterId, false)
     return [{ type: 'combat:upDmgResult', succeeded: false }]
   }
 }

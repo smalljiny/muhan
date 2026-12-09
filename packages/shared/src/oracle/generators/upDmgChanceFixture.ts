@@ -7,7 +7,7 @@ export { writeFixtureFile }
 /**
  * up_dmg_chance 골든 옮겨 적기-diff fixture 생성기 — manual 오라클.
  *
- * 원본 `command9.c:196-258`(up_dmg 잠력격발)의 성공률 식(`:224-226`)을 **독립 리터럴**로 옮겨 적어
+ * 원본 `command9.c:196-254`(up_dmg 잠력격발)의 성공률 식(`:230`)을 **독립 리터럴**로 옮겨 적어
  * (옮겨 적기 pass 2) 결정적 굴림 n과 함께 성공/실패(boolean, 성공 = `n <= chance`) 케이스로 감싼다.
  * SUT `upDmgSucceeds`(server/combat/upDmg)는 pass 1 구현이므로 approve가 두 결과의 불일치를 잡는다.
  *
@@ -36,7 +36,7 @@ interface UpDmgChanceInput {
 
 type UpDmgChanceCases = GoldenFixture<UpDmgChanceInput, boolean>['cases']
 
-/** 독립 옮겨 적기(pass 2) — command9.c:224. L4 = (level+3)/4 (C 정수 나눗셈 = Math.trunc). */
+/** 독립 옮겨 적기(pass 2) — command9.c:230. L4 = (level+3)/4 (C 정수 나눗셈 = Math.trunc). */
 function oracleChance(level: number, dexBonus: number): number {
   return Math.min(85, Math.trunc((level + 3) / 4) * 20 + dexBonus)
 }
@@ -81,5 +81,5 @@ export function buildCases(): UpDmgChanceCases {
 
 /** 케이스를 골든 fixture로 감싼다. `generatedAt`은 주입 clock으로 결정적 스탬프. */
 export function buildFixture(clock: () => Date): GoldenFixture<UpDmgChanceInput, boolean> {
-  return makeManualFixture('up_dmg_chance', 'command9.c:196-258', buildCases(), clock)
+  return makeManualFixture('up_dmg_chance', 'command9.c:196-254', buildCases(), clock)
 }

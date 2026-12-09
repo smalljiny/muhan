@@ -74,6 +74,8 @@ export {
   UP_DMG_DICE_BONUS,
   UP_DMG_CHANCE_CAP,
   isUpDmgActive,
+  upDmgEffectOff,
+  releaseUpDmgIfActive,
 } from './progression/upDmg.js'
 
 // 레벨업·강등 순수 변이(level_cycle 능력치 성장 + 최대치 재동기화 + 현재치 클램프). level_cycle

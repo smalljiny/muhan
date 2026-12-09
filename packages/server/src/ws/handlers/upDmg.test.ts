@@ -21,7 +21,7 @@ import { upDmgWaitMessage } from '../../combat/upDmg.js'
 import { createUpDmgHandler } from './upDmg.js'
 
 /**
- * combat:upDmg 핸들러 — 오라클 up_dmg()(`command9.c:196-258`)의 검사 순서 만료 우선 → 클래스 → 사용 중 →
+ * combat:upDmg 핸들러 — 오라클 up_dmg()(`command9.c:196-254`)의 검사 순서 만료 우선 → 클래스 → 사용 중 →
  * 대기 → 굴림과 성공 확정 순서(재조립 → register → 마킹 → 송신, D5)를 고정한다(#249 G1, D8, D12, D21).
  * 라이브·전투 레지스트리는 실물에 가깝게 Map·실 레지스트리로 두고 호출 순서를 기록한다. 만료 정리 루틴은
  * fake다 — 루틴 자체의 (a)–(f)는 `upDmgExpiry.test.ts`가 고정한다.

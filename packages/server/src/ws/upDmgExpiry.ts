@@ -1,4 +1,4 @@
-import type { Character, ServerEvent } from 'shared'
+import { upDmgEffectOff, type Character, type ServerEvent } from 'shared'
 import { applyVitals } from '../combat/applyVitals.js'
 import type { EntryLogger } from '../world/liveCharacterEntry.js'
 import type { LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
@@ -29,6 +29,9 @@ import { refreshCombatState, type RefreshCombatStateDeps } from './refreshCombat
  * ## 실패 경계
  * - (b)가 던지면 (c) 이후를 하지 않고 로그를 남긴 뒤 `'failed'`. 라이브 `until`이 정리 전 값으로 남아 다음
  *   호출이 처음부터 다시 처리한다. 전투상태 등록은 조립이 끝난 뒤에만 일어나므로 실패 시 둘 다 불변이다.
+ *   같은 캐릭터가 연속으로 실패하면 1Hz 슬롯이 매 틱 같은 error를 남기게 되므로, 캐릭터별 연속 실패 수를
+ *   세어 첫 실패와 이후 60회마다 1번만 로그한다(`step: 'rebuild'`, `consecutiveFailures`). 재시도 자체는
+ *   억제하지 않는다. 카운트는 `'failed'`가 아닌 결과(확정·대상 아님·라이브 미등록)에서 지운다.
  * - (c)는 Map 교체라 실패를 가정하지 않는다.
  * - (d)는 던지지 않는다는 기존 계약에 기대되, 던지면 로그를 남기고 (e)·(f)를 이어 간다(만료는 이미 확정).
  * - (e)·(f)는 health-pulse의 `isolate`처럼 각각 격리한다. 재전송하지 않는다.
@@ -58,10 +61,39 @@ function pendingExpiryReadyAt(character: Character, now: number): number | undef
   return upDmg.readyAt
 }
 
-/** 만료 정리 루틴을 만든다. 상태를 갖지 않으므로 슬롯과 명령 핸들러가 같은 인스턴스를 공유한다. */
+/** 재조립 연속 실패 로그 간격 — 첫 실패와 이후 이 횟수마다 1번만 error 로그를 남긴다(1Hz 기준 약 1분). */
+const REBUILD_FAILURE_LOG_EVERY = 60
+
+/**
+ * 만료 정리 루틴을 만든다. 슬롯과 명령 핸들러가 같은 인스턴스를 공유한다(D21).
+ *
+ * 유일한 내부 상태는 재조립 연속 실패 수(`rebuildFailures`, 로그 억제용)다. 실패 중인 캐릭터만 담으므로
+ * 크기가 작고, 결과가 `'failed'`가 아니면 지운다. 퇴장한 캐릭터는 본인 호출이 다시 오지 않으므로 매 호출
+ * 첫머리에 라이브 미등록 키를 쓸어 낸다 — 엔트리가 남아 메모리가 새거나 재진입 뒤 카운트가 이어지지 않게 한다.
+ */
 export function createUpDmgExpiry(deps: UpDmgExpiryDeps): UpDmgExpire {
   const logError = safeLogError(deps.logger)
-  return (characterId, now) => {
+  const rebuildFailures = new Map<string, number>()
+
+  /** 라이브에서 빠진 캐릭터의 카운트를 지운다. 실패 중인 캐릭터만 순회하므로 비용이 작다. */
+  const sweepDeparted = (): void => {
+    for (const id of rebuildFailures.keys()) {
+      if (deps.liveRegistry.get(id) === undefined) rebuildFailures.delete(id)
+    }
+  }
+
+  /** 재조립 실패를 센다. 첫 실패와 이후 `REBUILD_FAILURE_LOG_EVERY`회마다 1번만 로그한다. */
+  const recordRebuildFailure = (characterId: string, err: unknown): void => {
+    const count = (rebuildFailures.get(characterId) ?? 0) + 1
+    rebuildFailures.set(characterId, count)
+    if ((count - 1) % REBUILD_FAILURE_LOG_EVERY !== 0) return
+    logError(
+      { err, characterId, step: 'rebuild', consecutiveFailures: count },
+      'upDmg 만료: 전투상태 재조립 실패 — 다음 호출에서 다시 처리한다',
+    )
+  }
+
+  const expireOne: UpDmgExpire = (characterId, now) => {
     const live = deps.liveRegistry.get(characterId)
     if (live === undefined) return 'none'
     const readyAt = pendingExpiryReadyAt(live.character, now)
@@ -70,20 +102,17 @@ export function createUpDmgExpiry(deps: UpDmgExpiryDeps): UpDmgExpire {
     // (a) 최종 문서.
     const registered = deps.combatRegistry.get(characterId)
     const base = registered === undefined ? live.character : applyVitals(live.character, registered)
-    const final: Character = { ...base, upDmg: { until: null, readyAt } }
+    const final: Character = { ...base, upDmg: upDmgEffectOff({ readyAt }) }
     const finalLive = { ...live, character: final }
 
-    // (b) 재조립 — 실패하면 아무것도 확정하지 않는다.
+    // (b) 재조립 — 실패하면 아무것도 확정하지 않는다(로그는 연속 실패 억제 규칙을 따른다).
     if (registered !== undefined) {
-      const rebuilt = isolateCall(
-        logError,
-        { characterId },
-        'upDmg 만료: 전투상태 재조립 실패 — 다음 호출에서 다시 처리한다',
-        () => {
-          refreshCombatState(deps, finalLive, now)
-        },
-      )
-      if (!rebuilt) return 'failed'
+      try {
+        refreshCombatState(deps, finalLive, now)
+      } catch (err) {
+        recordRebuildFailure(characterId, err)
+        return 'failed'
+      }
     }
 
     // (c) 만료 확정.
@@ -106,4 +135,13 @@ export function createUpDmgExpiry(deps: UpDmgExpiryDeps): UpDmgExpire {
     })
     return 'expired'
   }
+
+  const expire: UpDmgExpire = (characterId, now) => {
+    if (rebuildFailures.size > 0) sweepDeparted()
+    const outcome = expireOne(characterId, now)
+    if (outcome !== 'failed') rebuildFailures.delete(characterId)
+    return outcome
+  }
+
+  return expire
 }
