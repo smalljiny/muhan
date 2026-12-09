@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 20`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 21`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(19 → 20)는 #247의 `world:hide` 명령과 `world:hid`·`world:hideObserved`·`world:stealthFailed` 이벤트 신설, `world:presence`의 `change` 유니온에 `concealed`·`revealed` variant 추가다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`과 신규 `change`를 거부하기 때문에 올렸다.
+- 직전 bump(20 → 21)는 #249의 `combat:upDmg` 명령과 `combat:upDmgResult`·`combat:upDmgObserved`·`combat:upDmgExpired` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하기 때문에 올렸다.
+- 그 전 bump(19 → 20)는 #247의 `world:hide` 명령과 `world:hid`·`world:hideObserved`·`world:stealthFailed` 이벤트 신설, `world:presence`의 `change` 유니온에 `concealed`·`revealed` variant 추가다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`과 신규 `change`를 거부하기 때문에 올렸다.
 - 그 전 bump(18 → 19)는 #198의 `combat:flee` 명령과 `combat:flee` 이벤트 신설, `world:presence` `moved-out`의 필수 필드 `fled` 추가다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하고, 구버전 클라가 `strictObject`의 모르는 키 `fled`를 거부하기 때문에 올렸다.
 - 그 전 bump(17 → 18)는 인벤 패널의 `inventory:added` 필드 추가다. 삽입 위치 `index`(0 이상 정수)가 필수 필드로 더해졌다. 구버전 클라가 `strictObject`의 모르는 키를 거부하고, 구버전 서버의 `inventory:added`는 새 필수 필드가 없어 신버전 클라가 거부하기 때문에 올렸다.
 - 그 전 bump(16 → 17)는 스탯·전투 패널의 `character:stats` 필드 추가다. 능력치 5-튜플 `stats`와 `gold`가 필수 필드로 더해졌다. 구버전 클라가 `strictObject`의 모르는 키를 거부하고, 구버전 서버의 `character:stats`는 새 필수 필드가 없어 신버전 클라가 거부하기 때문에 올렸다.
@@ -109,6 +110,9 @@
 - `{ type: 'world:hide', id?: string }` — 숨어(#247). 인자가 없다(`progress:train` 선례). 물건 숨기기(`숨겨 <물건>`)는 옮기지 않았고 `숨겨`·`숨어`는 둘 다 자기 은신 명령이다. `id`는 상관 키(선택)다.
   - 대기 간격·성공률·실명 상한은 전부 서버가 판정한다. 대기 중이면 `error{rule_rejected, "N초동안 기다리세요."}`(1초면 `1초만 기다리세요.`)로 거부하고 `id`를 `correlationId`로 반향한다. 라이브 상태·방을 해석하지 못하면 `error{internal}`이며 대기를 소모하지 않는다.
   - 시도가 성공이든 실패든 대기를 소모하고 `world:hid` 1개로 답한다. 기준은 [`character-flags.md`](character-flags.md) §은신 라이브 작성자와 해제 지점이다.
+- `{ type: 'combat:upDmg', id?: string }` — 잠력격발(#249, 원본 `up_dmg`). 인자가 없다(`progress:train` 선례). `id`는 상관 키(선택)다. 네임스페이스는 효과가 맨손 피해·다중공격과 체력·도력에 걸리므로 `combat`이다.
+  - 자격(무적 이상)·사용 중·대기·성공률 판정은 전부 서버가 한다. 클래스 미달은 `error{rule_rejected, "무적만 사용할 수 있는 기술입니다."}`, 사용 중은 `"당신은 지금 잠력격발을 사용중입니다."`, 대기 중은 `"N분 NN초 기다리세요."`로 거부하고 `id`를 `correlationId`로 반향한다. 거부는 대기를 소모하지 않고 굴리지 않는다. 라이브 상태·방을 해석하지 못하거나 전투상태 재조립이 실패하면 `error{internal}`이다.
+  - 굴림까지 간 시도는 성공이든 실패든 `combat:upDmgResult` 1개로 답한다(성공은 `character:stats`가 뒤따른다). 기준은 [`combat.md`](combat.md)·[`character-flags.md`](character-flags.md)다.
 - `{ type: 'progress:cast', spell: string(min 1, max 32), target?: string(min 1, max 32), ordinal?: int(min 1, max 99), instanceId?: string(min 1, max 64), characterId?: string(min 1, max 64), id?: string }` — 공격 주문 시전(#122)과 지원 주문(회복·치유 8종) 시전(#228). 명령 형태는 같고 서버가 주문 종류로 경로를 가른다. 지원 주문의 `target`은 같은 방 플레이어 이름이다.
   - `spell`은 주문명(완전 일치 또는 유일 접두)이며 해석은 서버가 한다. `targetOrdinalPayloadSchema`를 통째로 spread하지 않고(그 블록의 `target`은 필수라 대상 생략과 충돌한다) 필드 단위로 가져와 형태·상한의 단일 출처를 지키되 `target`만 optional로 둔다.
   - **대상 필드 `target`·`instanceId`·`characterId`는 최대 하나**다(`refine`). `instanceId`는 방 안 몬스터, `characterId`는 방 안 사람을 완전 일치로 지목한다. 셋 다 없으면 대상 생략이고, 의미는 주문별 대상 생략 규칙이다(공격 주문·single은 자기대상 등 — [`magic.md`](magic.md) §플레이어 시전).
@@ -172,10 +176,19 @@
   - **응답 순서**: `fled`는 `combat:flee` → (잃었으면) `character:stats` → 도착 방 `world:room`, `failed`·`bounced`는 `combat:flee` → (잃었으면) `character:stats`다.
   - `combat:attacked` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트). 거부(비전투)만 `error`로 상관 키를 반향한다. 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['combat:flee'] = true`, `failed`·`bounced` 포함).
   - 출발 방의 다른 점유자는 이 이벤트가 아니라 `world:presence` `moved-out`(`fled: true`)을 받는다.
+- `{ type: 'combat:upDmgResult', succeeded: boolean }` — 잠력격발 본인 결과 통지(#249). `combat:upDmg`가 성공 굴림까지 간 경우 **본인에게만** 1회 보낸다(핸들러 반환). `succeeded`는 굴림 성공 여부다.
+  - 성공 응답은 `combat:upDmgResult` → `character:stats`(늘어난 최대치·회복된 현재치) 순서이고, 실패는 `combat:upDmgResult` 1개다.
+  - 상태 이벤트라 **`correlationId`를 싣지 않는다**. 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['combat:upDmgResult'] = true`, 실패도 해제). 전투 로그 대상이다(`combatLogFilter` true).
+  - 클라는 성공이면 `당신은 자신의 혈도를 짚으며 몸의 잠력을 격발시킵니다.`와 `온몸으로 기가 퍼져나가는것을 느낍니다.`를 `joinSentences`로 공백 연결한 한 행으로, 실패이면 `힘을 격발시키는데 실패했습니다.`를 그린다.
+- `{ type: 'combat:upDmgObserved', actor: { characterId: string(min 1), name: string(min 1) }, succeeded: boolean }` — 잠력격발 관찰자 통지(#249). 같은 방의 **본인을 뺀** 점유자 각자에게 1건씩 보낸다(`world:hideObserved` 선례). 이름을 해석하지 못하면 생략한다.
+  - 문장 전용이다. 클라는 `X이(가) 자신의 혈도를 짚으며 힘을 끌어들입니다.`(`succeeded`) 또는 `X이(가) 잠력격발을 시도합니다.`를 그린다.
+  - **`correlationId`를 싣지 않는다.** **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['combat:upDmgObserved'] = false`). 전투 로그 대상이다.
+- `{ type: 'combat:upDmgExpired' }` — 잠력격발 만료 통지(#249). 만료 정리 루틴이 효과를 정리했을 때 **본인에게만** 1회 보낸다. 필드가 없다(원본 문구에 인자가 없다). 기본 최대치로 돌아간 값은 이어서 오는 `character:stats`가 알린다.
+  - 클라는 `당신의 기가 빠져나갑니다.`를 그린다. 시스템 통지라 **transient 오류를 해제하지 않고**(`CLEARS_TRANSIENT_ERROR['combat:upDmgExpired'] = false`) `correlationId`도 싣지 않는다. 전송은 보장하지 않는다(소켓 부재·재시작 경계에서 누락·재통지 가능).
 - `{ type: 'combat:attacked', targetName: string(min 1), targetInstanceId: string(min 1), hit: boolean, damage: int, critical: boolean, fumble: boolean, died: boolean, attacks: {hit, damage, critical, fumble, durabilityHit, weaponDropped}[] }` — 공격 결과 통지(#121). 공격한 본인에게 1회 보낸다.
   - `world:room` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트).
   - `targetInstanceId`를 이름과 함께 싣는 이유는, 같은 이름의 몬스터가 방에 여럿일 때 클라가 어느 개체를 맞혔는지 짝지어야 하기 때문이다.
-  - `attacks`는 타격별 배열이다. 지금은 `PUPDMG`가 영속되지 않아 항상 원소가 1개다(다중공격은 구조상 동작하지 않음). 그래도 배열 형태를 지금 고정해 두면, #61이 타격별 연출을 붙일 때 version bump를 다시 하지 않아도 된다.
+  - `attacks`는 타격별 배열이다. 잠력격발(`PUPDMG`) 중인 무적·초인의 다중공격이 성립하면 원소가 둘 이상이고, 그 밖에는 1개다. 배열 형태가 처음부터 고정돼 있어 타수가 늘어도 version bump가 필요 없었고, #61이 타격별 연출을 붙일 때도 같다.
   - 서버측 원천은 `combat/resolveAttack.ts`의 `AttackDescriptor`다. shared는 server를 import할 수 없으므로, 일치 여부는 반대편(`combat/attackDescriptorWire.test.ts` 컴파일타임 대조)에서 강제한다.
   - 기준은 [`combat.md`](combat.md)다.
 - `{ type: 'combat:observed', attacker: { characterId: string(min 1), name: string(min 1) }, targetName: string(min 1), targetInstanceId: string(min 1), hit: boolean, damage: int, critical: boolean, died: boolean, attacks: {hit, damage, critical, fumble, durabilityHit, weaponDropped}[] }` — 공격 관찰자 통지(#186). 플레이어 공격 명령이 게이트를 통과할 때마다 **공격자를 뺀** 같은 방 점유자 각자에게 1건씩 보낸다. 몬스터가 죽었으면 이어서 `world:room`을 같은 수신자에게 보낸다.
@@ -441,7 +454,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 - **`debug:echo`는 무권한 노출** — 진단과 파이프라인 검증 전용이다. 프로덕션 빌드에서 제거할지, 플래그로 게이트할지는 후속 하드닝에서 다시 검토한다.
 - **`WS_HEARTBEAT_PONG_TIMEOUT_MS`는 미소비 예약 seam** — 현재 단일 인터벌 모델에서 pong별 실질 마감은 `PING_INTERVAL`이다. 이 필드를 낮춰도 종료 타이밍은 바뀌지 않는다.
 - **TLS는 TLS-ready pass-through만** — `buildApp`이 `https` 서버 옵션을 Fastify로 그대로 넘겨 `wss`를 지원한다. dev는 평문 loopback `ws`를 쓴다. 프로덕션 TLS 종단 지점(Fastify https vs 리버스 프록시)과 하트비트 인터벌 확정값(프록시 idle timeout 75% 규칙)은 배포/인프라 토픽에서 다시 조정한다.
-- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `19`). 지금까지의 변경 이력은 다음과 같다.
+- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `21`). 지금까지의 변경 이력은 다음과 같다.
   - 1→2: 라이브 월드 foundation의 `world:move`·`world:room`·`chat:said` 신설
   - 2→3: `progress:train` 명령·`progress:trained` 이벤트 신설
   - 3→4: E11 `world:room` 페이로드 확장
@@ -460,6 +473,8 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 16→17: `character:stats`에 `stats`(능력치 5-튜플)·`gold` 추가
   - 17→18: `inventory:added`에 필수 `index`(삽입 위치) 추가
   - 18→19: #198 `combat:flee` 명령과 `combat:flee` 이벤트 신설, `world:presence` `moved-out`에 필수 `fled` 추가
+  - 19→20: #247 `world:hide` 명령과 `world:hid`·`world:hideObserved`·`world:stealthFailed` 이벤트 신설, `world:presence` `change`에 `concealed`·`revealed` 추가
+  - 20→21: #249 `combat:upDmg` 명령과 `combat:upDmgResult`·`combat:upDmgObserved`·`combat:upDmgExpired` 이벤트 신설
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.

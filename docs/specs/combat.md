@@ -137,7 +137,8 @@ stale 공격이나 재진입 공격이 사망 뒤에 death seam을 다시 실행
 | 성향 보정 | PALADIN: `alignment<0`→`trunc(n/2)`, `>250`→`n+rng(1,3)` | 없음 |
 | 크리티컬/불발 | `rng(1,100) <= mod_profic` 또는 OALCRT면 `n *= rng(3,6)`. 크리티컬이 아니고 무기를 착용했을 때 `rng(1,100) <= (5−mod_profic)`이고 OCURSE가 아니면 `n=0`, 무기 낙하 | 없음 |
 | 적용 | 정상타만 `max(1,n)`. 내구도는 `rng(0,3)===0`이면 durabilityHit | breath 발동 시 MBEFUD면 `/3`을 추가 적용(melee path와 별도 분기). 다시 클램프하지 않음 |
-| 다중공격 | 초인 전용 `count` 증가 루프(PUPDMG) | 단타 |
+| 다중공격 | PUPDMG(잠력격발 활성)일 때만 `count` 증가 루프. 무적(class 9)은 level>100에서 `trunc((level-97)/10)+rng(0,3)>2`로 +1, 초인(class 10) 이상은 이 조건에 더해 `rng(1,4)==1`로 +1. PUPDMG가 없으면 굴림 없이 1타 | 단타 |
+| 맨손 주사위 | PUPDMG이면 `playerBaseDamage`의 맨손 `selfDice.pdice`에 +5(무적은 맨손 분기, 초인 이상은 바바리안 분기). 무기 분기는 그대로 | 해당 없음 |
 
 - **파생값 기준은 stats-core**: 플레이어 `thaco`/`armor`/`bonus[]`/`mod_profic`은 다시 구현하지 않고
   소비한다.

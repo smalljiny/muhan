@@ -48,6 +48,7 @@
 | `weapon` | `int().optional()` | 생성 인터뷰 주력 무기 1~5(도/검/봉/창/궁) |
 | `lastSeenTick` | `int().min(0).optional()` | 마지막 접속 틱(월드 틱 = epoch 초, 선택). 오라클 `lasttime[LT_HOURS].ltime`에 대응하며 스냅샷마다 찍힌다. 로그인 hydrate가 `now - lastSeenTick`으로 오프라인 경과를 계산해 영속 타이머를 보정한다([live-world-foundation.md](live-world-foundation.md) §오프라인 타이머 보정). 없는 문서(배포 전 데이터)는 보정 대상이 아니다 |
 | `hidden` | `strictObject({ until: int().min(0) }).nullable().optional()` | 은신(PHIDDN) 만료 영속. 선택 필드, `null`=꺼짐, 절대-틱 만료([character-flags.md](character-flags.md)) |
+| `upDmg` | `strictObject({ until: int().min(0).nullable(), readyAt: int().min(0) }).nullable().optional()` | 잠력격발(PUPDMG) 효과·대기 영속. 선택 필드, 키 부재·`null`=사용 이력 없음. `until`은 효과 만료 틱(`null`=꺼짐), `readyAt`은 다음 시도 가능 틱이며 둘 다 절대 틱이다. 끄기는 키 삭제가 아니라 `until: null` 대입이고 `readyAt`은 남는다. 로그인 hydrate의 오프라인 보정이 `until`(null이 아닐 때)과 `readyAt`을 함께 민다([character-flags.md](character-flags.md)) |
 | `dmInvisible` | `boolean().optional()` | DM 투명(PDMINV). 선택 필드, `false`=꺼짐([character-flags.md](character-flags.md)) |
 | `chaos` | `boolean().optional()` | 혼돈(PCHAOS). 선택 필드, `false`=꺼짐([character-flags.md](character-flags.md)) |
 | `wimpy` | `strictObject({ threshold: int().min(2) }).nullable().optional()` | 자동 도주 임계값(PWIMPY). 선택 필드, `null`=꺼짐([character-flags.md](character-flags.md)) |
