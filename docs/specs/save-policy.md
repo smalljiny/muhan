@@ -90,11 +90,12 @@ BankTransactionService (bank/, index.ts와 독립 조립)
   - top-level 얕은 spread
   - 배열 필드 `stats`·`spells`·`realm`(원소가 number라 1단으로 충분)
   - 객체 필드 `buffs`·`statusEffects`는 컨테이너와 **각 엔트리 객체까지** 복사한다. 엔트리가 만료 타이머라 in-place로 갱신될 수 있기 때문이다.
+  - 성격 플래그 객체 필드 `hidden`·`wimpy`·`family`는 값이 `!= null`이면 `{ ...value }` 새 참조로 복사한다. `null`(꺼짐)은 rest spread가 그대로 실어 끄기를 저장한다. boolean `dmInvisible`·`chaos`는 원시값이라 별도 복사가 없다([character-flags.md](character-flags.md)).
   - `deletedAt`(Date)은 참조 그대로 둔다(라이브가 in-place로 바꾸지 않는다).
 
   `statusEffects`는 효과마다 값 형태가 다르다(poison/disease에는 `interval`이 있고, blind/silence/fear에는 없다). 그래서 인덱스로 순회하면 타입이 좁혀지지 않으므로 **키별 복사기 목록**(`STATUS_EFFECT_COPIERS`)으로 나눈다. 이 리터럴은 `satisfies Record<StatusEffectName, …>`로 **빠짐없이 다뤘는지 컴파일 단계에서 강제**한다. 스키마에 효과가 추가되면 여기서 누락 프로퍼티 에러가 나므로, 스냅샷에서 조용히 빠지는 일(=stale write)이 다시 생기지 않는다. `silence`·`fear`를 추가할 때 이 강제가 실제로 누락을 잡았다([character-flags.md](character-flags.md)).
 - **`status`는 싣지 않는다**: 스냅샷 형태는 `Omit<Character, 'status'>`다. `status`는 soft-delete 경로(`characterRepository.softDelete`)만 쓰는 권한 필드다. 라이브 스냅샷이 이 필드를 실으면 스키마 default `'active'`가 LWW로 **삭제된 캐릭터를 되살린다**. 즉 형제 세션이 삭제한 캐릭터를 뒤이은 이동·종료 flush가 `$set {status:'active'}`로 복구하고, 그 캐릭터가 `findByAccount`의 `status:{$ne:'deleted'}` 필터를 다시 통과한다. 이 계약이 막으려는 write-loss와 정확히 반대 방향의 문제라서 이 키를 뺀다. `characterRepository`의 `status.removeDefault()` 방어와 같은 목적이다. 짝인 `deletedAt`은 빼지 않는다. 라이브 객체에 없으면 키가 `$set`에 실리지 않아 저장된 값이 보존되므로 되돌릴 수 없기 때문이다. 제외 규칙의 대상은 "라이브가 소유하지 않으면서, **실리면 권한 경로의 write를 되돌리는** 필드"이며, 현재 해당하는 것은 `status` 하나다.
-- **optional 키 형태 보존**: 스냅샷은 `updateById` patch로 `$set`에 실린다. 그래서 원본에 없는 키를 `undefined`로 만들면 문서 형태가 바뀐다. `buffs`·`statusEffects`는 값이 있을 때만 대입하고, 엔트리 값이 `undefined`인 키도 만들지 않는다.
+- **optional 키 형태 보존**: 스냅샷은 `updateById` patch로 `$set`에 실린다. 그래서 원본에 없는 키를 `undefined`로 만들면 문서 형태가 바뀐다. `buffs`·`statusEffects`는 값이 있을 때만 대입하고, 엔트리 값이 `undefined`인 키도 만들지 않는다. `hidden`·`wimpy`·`family`도 같아서 원본에 키가 없으면 스냅샷에도 키가 없고, `null`이면 `null`을, 객체면 새 참조를 싣는다. 끄기 값 `null`/`false`를 지우지 않고 싣는 것은 `$set`만 쓰는 flush가 꺼짐을 저장하는 유일한 경로이기 때문이다.
 - **함께 실리는 필드 주의**: 부분 스냅샷과 달리 `schemaVersion`도 flush마다 `$set`된다. 라이브 캐릭터는 load할 때 backfill로 최신 버전이 돼 있다. 따라서 첫 flush가 구버전으로 저장된 문서를 영구히 최신 버전으로 올린다(migration-on-save).
 
 `SaveEngine`은 이미 전체 문서 스냅샷을 전제로 한다. `stripImmutableId`가 `_id`를 벗겨 `$set` immutable-`_id` 에러를 막는다. `roomStates`는 원래 전체 스냅샷 계약이라 영향이 없다.

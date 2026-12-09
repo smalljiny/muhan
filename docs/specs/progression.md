@@ -115,7 +115,7 @@ backfill 시딩은 level과 일치: `level<=1 ? 0 : neededExp(level-1)`(그 레�
 - **regen·death·train 모두 연결됨** — train은 `progress:train`으로 라이브 연결됐고, death seam은 사망 seam `firePlayerDeath`가 실행한다. regen은 #189가 health-pulse 분기 A로 연결했다(플레이어별 `LT_HEALS` 스케줄, `ws/healthPulseWiring.ts`). 그래서 사망 취소 상태(hp 0 저장)도 다음 pulse 재생으로 해소된다. cross-topic 접합면 X1(death seam 실행·연결)·X2(level 변경 후 라이브 뷰 refresh·초인 4d4+4 주사위)·X3(hpCurrent/mpCurrent 이중 홈 sync)은 #82 combat-resolve 인터페이스 확정(rebase) 시점의 조정점으로 남긴다.
 - **write-path 조정 — gold가 write-behind에 진입했다** — train·regen은 full Character 스냅샷을 markDirty한다. dirtyTracker가 키당 full 스냅샷 last-write-wins 교체라, bank 직접 write·#82 이중 홈 같은 out-of-band DB write를 이후 flush가 알림 없이 revert할 수 있다(특히 regen은 반복 writer). train 연결로 **수련 비용 차감이 write-behind로 흐르기 시작**했으므로 이제 한쪽 경로는 활성화된 상태다 — 충돌 상대인 은행 직접 write가 dormant라 아직 도달 불가하며, 은행 명령 연결은 #43 해소까지 blocking이다([`save-policy.md`](save-policy.md) §제약사항).
 - **재접속 re-hydrate revert** — link-dead 후 재접속이 DB를 다시 읽어 아직 flush되지 않은 진행도(레벨·gold)를 알림 없이 revert할 수 있다(pre-existing, [#124](https://github.com/smalljiny/muhan/issues/124)).
-- **범위 밖**: DoT(독/질병, #189로 연결 완료)·PvP 사망 특수(→#204)·사망 exp 분배(라이브, #121), gold 소싱(→#87), 마법 데미지(→#84/#85), 직업전환(`chg_class_main`), 전투 데미지(→#82).
+- **범위 밖**: DoT(독/질병, #189로 연결 완료)·PvP 사망 특수(→#248)·사망 exp 분배(라이브, #121), gold 소싱(→#87), 마법 데미지(→#84/#85), 직업전환(`chg_class_main`), 전투 데미지(→#82).
 
 ## 관련 문서
 
@@ -123,4 +123,4 @@ backfill 시딩은 level과 일치: `level<=1 ? 0 : neededExp(level-1)`(그 레�
 - `docs/specs/runtime-foundation.md` — WorldClock `register` seam(health-pulse 1Hz 슬롯 배치 지점).
 - `docs/specs/save-policy.md` — SaveEngine write-behind·dirtyTracker 계약(진행 변이 영속).
 - `docs/specs/golden-fixture-harness.md` — 골든 fixture 옮겨 적기+독립 참조 관례(needed_exp·level_cycle).
-- 이슈 #81(진행 루프)·#82(combat-resolve, 필드 경계·X1/X2/X3)·#43(write-path 조정)·#189(DoT 연결 완료)·#204(PvP 사망 특수)·#121(사망 exp 분배 라이브).
+- 이슈 #81(진행 루프)·#82(combat-resolve, 필드 경계·X1/X2/X3)·#43(write-path 조정)·#189(DoT 연결 완료)·#248(PvP 사망 특수)·#121(사망 exp 분배 라이브).

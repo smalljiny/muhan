@@ -82,9 +82,9 @@ describe('characterSchema', () => {
   })
 
   it('자격증명 필드를 담으면 거부한다 (strict)', () => {
-    expect(
-      characterSchema.safeParse({ ...validCharacter(), password: 'secret' }).success,
-    ).toBe(false)
+    expect(characterSchema.safeParse({ ...validCharacter(), password: 'secret' }).success).toBe(
+      false,
+    )
   })
 
   it('accountId가 없으면 거부한다 (필수 FK)', () => {
@@ -358,21 +358,21 @@ describe('characterSchema', () => {
 
   it('realm이 4-length 튜플이 아니면 거부한다', () => {
     expect(characterSchema.safeParse({ ...validCharacter(), realm: [0, 0, 0] }).success).toBe(false)
-    expect(
-      characterSchema.safeParse({ ...validCharacter(), realm: [0, 0, 0, 0, 0] }).success,
-    ).toBe(false)
+    expect(characterSchema.safeParse({ ...validCharacter(), realm: [0, 0, 0, 0, 0] }).success).toBe(
+      false,
+    )
   })
 
   it('realm 원소가 정수가 아니면 거부한다', () => {
-    expect(
-      characterSchema.safeParse({ ...validCharacter(), realm: [0, 1.5, 0, 0] }).success,
-    ).toBe(false)
+    expect(characterSchema.safeParse({ ...validCharacter(), realm: [0, 1.5, 0, 0] }).success).toBe(
+      false,
+    )
   })
 
   it('realm 원소가 음수이면 거부한다 (누적경험치는 비음수)', () => {
-    expect(
-      characterSchema.safeParse({ ...validCharacter(), realm: [0, -1, 0, 0] }).success,
-    ).toBe(false)
+    expect(characterSchema.safeParse({ ...validCharacter(), realm: [0, -1, 0, 0] }).success).toBe(
+      false,
+    )
   })
 
   it('buffs를 생략해도 통과한다 (선택 필드 — 기존 픽스처 불변)', () => {
@@ -486,3 +486,58 @@ const _noPassword: _NoPassword = true
 void _noInventory
 void _hasAccountId
 void _noPassword
+
+describe('characterSchema 성격 플래그', () => {
+  const PERSONALITY_KEYS = ['hidden', 'dmInvisible', 'chaos', 'wimpy', 'family'] as const
+
+  it('5필드가 없는 문서를 통과시키고 파싱 결과에 5개 키를 만들지 않는다 (.default 없음)', () => {
+    const result = characterSchema.safeParse(validCharacter())
+    expect(result.success).toBe(true)
+    if (result.success) {
+      for (const key of PERSONALITY_KEYS) expect(key in result.data).toBe(false)
+    }
+  })
+
+  it('켜짐 값을 그대로 왕복한다', () => {
+    const on = {
+      hidden: { until: 0 },
+      dmInvisible: true,
+      chaos: true,
+      wimpy: { threshold: 2 },
+      family: { id: 1 },
+    }
+    const result = characterSchema.safeParse({ ...validCharacter(), ...on })
+    expect(result.success).toBe(true)
+    if (result.success) expect(result.data).toMatchObject(on)
+  })
+
+  it('꺼짐 값(null/false)을 그대로 왕복한다 (D3 — 끄기는 명시 대입)', () => {
+    const off = { hidden: null, dmInvisible: false, chaos: false, wimpy: null, family: null }
+    const result = characterSchema.safeParse({ ...validCharacter(), ...off })
+    expect(result.success).toBe(true)
+    if (result.success) expect(result.data).toMatchObject(off)
+  })
+
+  it.each([
+    ['hidden.until -1', { hidden: { until: -1 } }],
+    ['hidden.until 1.5', { hidden: { until: 1.5 } }],
+    ['wimpy.threshold 1', { wimpy: { threshold: 1 } }],
+    ['wimpy.threshold 2.5', { wimpy: { threshold: 2.5 } }],
+    ['family.id 0', { family: { id: 0 } }],
+    ['family.id 1.5', { family: { id: 1.5 } }],
+    ['dmInvisible 1', { dmInvisible: 1 }],
+    ["dmInvisible 'true'", { dmInvisible: 'true' }],
+    ['chaos 1', { chaos: 1 }],
+    ["chaos 'true'", { chaos: 'true' }],
+  ])('범위·타입 밖 값을 거부한다: %s', (_label, patch) => {
+    expect(characterSchema.safeParse({ ...validCharacter(), ...patch }).success).toBe(false)
+  })
+
+  it.each([
+    ['hidden 미정의 키', { hidden: { until: 5, extra: 1 } }],
+    ['wimpy 빈 객체', { wimpy: {} }],
+    ['family 미정의 키', { family: { id: 1, name: 'x' } }],
+  ])('strictObject 형태 위반을 거부한다: %s', (_label, patch) => {
+    expect(characterSchema.safeParse({ ...validCharacter(), ...patch }).success).toBe(false)
+  })
+})

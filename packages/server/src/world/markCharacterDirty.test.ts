@@ -134,6 +134,36 @@ describe('createMarkCharacterDirty', () => {
       expect(snap.statusEffects?.silence).not.toBe(character.statusEffects?.silence)
       expect(snap.statusEffects?.fear).not.toBe(character.statusEffects?.fear)
     })
+    it('hidden·wimpy·family는 값 보존 + 별개 참조이고 라이브 변이가 스냅샷에 새지 않는다', () => {
+      const h = harness()
+      const character = makeCharacter({
+        hidden: { until: 300 },
+        wimpy: { threshold: 5 },
+        family: { id: 3 },
+      })
+
+      h.markCharacterDirty('char-1', character)
+      const snap = h.snapshot()
+
+      expect(snap.hidden).toEqual({ until: 300 })
+      expect(snap.wimpy).toEqual({ threshold: 5 })
+      expect(snap.family).toEqual({ id: 3 })
+      expect(snap.hidden).not.toBe(character.hidden)
+      expect(snap.wimpy).not.toBe(character.wimpy)
+      expect(snap.family).not.toBe(character.family)
+
+      const { hidden, wimpy, family } = character
+      if (hidden == null || wimpy == null || family == null) {
+        throw new Error('픽스처 불변식: hidden·wimpy·family가 있어야 한다')
+      }
+      hidden.until = 999
+      wimpy.threshold = 99
+      family.id = 77
+
+      expect(snap.hidden).toEqual({ until: 300 })
+      expect(snap.wimpy).toEqual({ threshold: 5 })
+      expect(snap.family).toEqual({ id: 3 })
+    })
   })
 
   describe('dailyUses 별칭 격리 — 컨테이너 + fullHeal 엔트리 복사', () => {
@@ -203,6 +233,38 @@ describe('createMarkCharacterDirty', () => {
       expect(snap.statusEffects).toEqual({ poison: { until: 200, interval: 10 } })
     })
 
+    it('성격 플래그 5필드 미보유 캐릭터의 스냅샷에는 5개 키가 존재하지 않는다', () => {
+      const h = harness()
+
+      h.markCharacterDirty('char-1', makeCharacter())
+      const snap = h.snapshot()
+
+      for (const key of ['hidden', 'dmInvisible', 'chaos', 'wimpy', 'family']) {
+        expect(key in snap, key).toBe(false)
+      }
+    })
+
+    it('hidden·wimpy·family가 null이면 스냅샷 값도 null이다 (D3 — 끄기 값 보존)', () => {
+      const h = harness()
+
+      h.markCharacterDirty('char-1', makeCharacter({ hidden: null, wimpy: null, family: null }))
+      const snap = h.snapshot()
+
+      expect(snap.hidden).toBeNull()
+      expect(snap.wimpy).toBeNull()
+      expect(snap.family).toBeNull()
+    })
+
+    it('dmInvisible·chaos boolean을 스냅샷에 그대로 싣는다', () => {
+      const h = harness()
+
+      h.markCharacterDirty('char-1', makeCharacter({ dmInvisible: true, chaos: false }))
+      const snap = h.snapshot()
+
+      expect(snap.dmInvisible).toBe(true)
+      expect(snap.chaos).toBe(false)
+    })
+
     it('deletedAt은 같은 Date 참조를 유지한다(soft-delete 필드 — 라이브 in-place 변이 없음)', () => {
       const h = harness()
       const deletedAt = new Date('2026-07-29T00:00:00.000Z')
@@ -256,13 +318,17 @@ describe('createMarkCharacterDirty', () => {
         'accountId',
         'alignment',
         'buffs',
+        'chaos',
         'class',
         'currentRoom',
         'dailyUses',
         'deletedAt',
+        'dmInvisible',
         'experience',
+        'family',
         'gender',
         'gold',
+        'hidden',
         'hpCurrent',
         'level',
         'mpCurrent',
@@ -275,6 +341,7 @@ describe('createMarkCharacterDirty', () => {
         'status',
         'statusEffects',
         'weapon',
+        'wimpy',
       ]
 
       expect(

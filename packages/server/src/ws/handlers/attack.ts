@@ -220,9 +220,9 @@ function buildObservedEvent(
  * 다시 읽어 그 최신 문서에 hp·mp만 얹고, `character:stats`도 **그 문서에서** 변환한다.
  *
  * ## 사람 대상은 PvP 게이트에 닿기 전에 거부한다 (D5)
- * `checkPvpGate`가 읽는 `PCHAOS`·`PFAMIL`은 `composeCharacterFlags`가 영원히 0을 돌려주는 비트라
- * (`character/flags.ts` 파티션 표), 연결하면 동의 관문이 영구 거부되면서도 회귀 테스트에는 잡히지
- * 않는다. 그래서 사람이 지목되면 `initiateAttack`을 아예 부르지 않는다. 자기 자신 지목·짧은 질의
+ * `checkPvpGate`가 읽는 `PCHAOS`·`PFAMIL`은 영속 필드(`chaos`·`family`)에서 `composeCharacterFlags`로
+ * 합성되지만, 그 필드를 켜는 명령이 아직 없어 연결하면 동의 관문이 사실상 항상 거부된다. 그래서 켜는
+ * 명령이 생길 때까지 D5 일괄 거부를 유지한다(#248). 사람이 지목되면 `initiateAttack`을 아예 부르지 않는다. 자기 자신 지목·짧은 질의
  * 게이트는 따로 두지 않는다 — 자기 지목은 이 플레이어 거부 분기로 떨어진다.
  *
  * ## 영속화 빈도 판정 (save-policy 대조)

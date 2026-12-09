@@ -4,7 +4,7 @@ import { RNOKIL, RSUVIV } from '../world/moveGates.js'
 import { PVP_COOLDOWN_INCREMENT, CARETAKER } from './constants.js'
 
 /**
- * 플레이어 지목 거부 문구 — PvP 영속 경로(PCHAOS·PFAMIL)가 없는 동안 근접 공격(attack.ts)과 공격 주문
+ * 플레이어 지목 거부 문구 — PvP 플래그(PCHAOS·PFAMIL)를 켜는 명령이 없는 동안(#248) 근접 공격(attack.ts)과 공격 주문
  * (castGates.ts)이 사람을 지목하면 `checkPvpGate`에 닿기 전에 이 문구로 끊는다(포트 신규, #122 D2).
  * 두 경로가 같은 문구를 내야 하므로 단일 출처로 둔다.
  */

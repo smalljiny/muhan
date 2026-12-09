@@ -484,6 +484,42 @@ describe('createLiveCharacterEntry', () => {
       expect(result.character.level).toBe(9) // 정상 값은 그대로 overlay된다
     })
 
+    /**
+     * D3 회귀 — 끄기 값(null/false)은 "값 없음"이 아니라 **덮어써야 할 값**이다.
+     *
+     * 성격 플래그 갱신 함수는 끄기를 키 삭제 대신 null/false 대입으로 표현한다(flush가 `$set`만 쓰기
+     * 때문). overlay 조건이 `!== undefined`가 아니라 `!= null`이나 truthy 검사로 느슨해지면, 저장된
+     * 켜짐 값이 pending의 끄기를 이기고 재진입 시 은신·자동 도망·DM 투명·PvP 동의·패거리가 되살아난다.
+     */
+    it('pending의 끄기 값(null/false)이 저장된 켜짐 값을 덮는다(D3)', async () => {
+      const character: Character = {
+        ...makeCharacter('char-1', 5),
+        hidden: { until: 100 },
+        wimpy: { threshold: 5 },
+        dmInvisible: true,
+        chaos: true,
+        family: { id: 3 },
+      }
+      h = makeHarness(character)
+      h.peekPendingCharacter.mockReturnValue({
+        hidden: null,
+        wimpy: null,
+        dmInvisible: false,
+        chaos: false,
+        family: null,
+      })
+
+      const entry = createLiveCharacterEntry(h.deps)
+      const result = await entry.hydrate('char-1')
+
+      expect(result.character.hidden).toBeNull()
+      expect(result.character.wimpy).toBeNull()
+      expect(result.character.dmInvisible).toBe(false)
+      expect(result.character.chaos).toBe(false)
+      expect(result.character.family).toBeNull()
+      expect(h.error).not.toHaveBeenCalled()
+    })
+
     it('pending이 없으면 저장소 문서를 그대로 쓴다(§8.12 회귀 없음)', async () => {
       const character = makeCharacter('char-1', 5)
       h = makeHarness(character, [makeObject('obj-a')])
