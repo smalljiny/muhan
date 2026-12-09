@@ -1,6 +1,14 @@
-import type { ExitEdge, RoomNode } from 'shared'
+import { bonusOf, type ExitEdge, type RoomNode } from 'shared'
 import { hasFlag, XNOSEE } from './door.js'
-import { evaluateMoveGates, type MoveGateActor } from './moveGates.js'
+import { F_ISSET, PBLIND, PHIDDN } from './hexFlags.js'
+import {
+  evaluateDepartureGates,
+  evaluateDestinationGates,
+  type MoveGateActor,
+  type MoveGateInput,
+} from './moveGates.js'
+import { resolveMoveStealth, type MoveStealthOutcome } from './stealth.js'
+import type { StealthRng } from './worldRng.js'
 // type-only import라 presence.ts와의 순환은 컴파일 시 지워진다.
 import type { PresenceJoinContext, PresenceLeaveContext } from './presence.js'
 
@@ -11,11 +19,12 @@ import type { PresenceJoinContext, PresenceLeaveContext } from './presence.js'
  * spec §3.3·§3.4 이식:
  *   원본은 방향 이동·명명 이동·flee·sneak가 각기 거의 동일한 게이트 검사를 복제해 갖고 있었다.
  *   본 이식은 **출구 선택 방식만 mode로 분기**하고, 선택된 출구에 대한 게이트 검사 본체
- *   (`evaluateMoveGates`, Story 6)와 통과 후 leave/join 방송·점유자 재배치를 전 mode가 공유한다.
+ *   (`evaluateDepartureGates`·`evaluateDestinationGates`)와 그 사이 은신 유지 단계(14), 통과 후 leave/join 방송·점유자 재배치를 전 mode가 공유한다.
  *   도망(flee)은 게이트 검사를 타지 않고(`ws/handlers/flee.ts`) 재배치(`relocateOccupant`)만 공유한다.
  *
  * 게이트 순서(콘텐츠)는 `moveGates.ts`가 보존한다. 여기서는 그 앞단인
  *   - gate 1(출구 존재) + XNOSEE 이름/방향 탐색 제외(6번째 강제 게이트)
+ *   - 출발 측·목적지 측 게이트 사이의 은신 유지 단계(14, #247 D9 — 거부가 아닌 부수효과)
  *   - 통과 후 부수효과(방송·재배치)
  * 만 담당한다. dangling(대상 방 없음)은 게이트 검사 내부(danglingGate)가 처리하므로 미해석 target을
  * 그대로 게이트 검사에 넘긴다.
@@ -45,8 +54,10 @@ export type MoveActor = {
  * tryMove의 이동자 — 방송·훅 seam이 받는 `MoveActor`에 게이트가 읽는 level·class·flags를 더한다.
  * `MoveActor` 자체는 넓히지 않는다(presence 방송·사망 재배치·부활 통지는 게이트를 타지 않는다).
  * 상위 타입이라 방송·훅 seam에 그대로 넘어간다. flags는 호출부가 `composeCharacterFlags`로 합성한다.
+ * dexterity는 캐릭터 기본 스탯 원값(`stats[dexterity]`)이다 — 은신 유지 굴림이 `bonusOf`로 바꾼다(D6).
  */
-export type TryMoveActor = MoveActor & Pick<MoveGateActor, 'level' | 'class' | 'flags'>
+export type TryMoveActor = MoveActor &
+  Pick<MoveGateActor, 'level' | 'class' | 'flags'> & { readonly dexterity: number }
 
 /**
  * 이동 mode — 출구 **선택 방식**만 결정한다(게이트 검사 본체는 공유). spec §3.4:
@@ -91,6 +102,14 @@ export interface TryMoveDeps {
    * delete 後에 호출돼야 한다. E4-1b/기본 주입은 no-op이라 이동 로직·기존 테스트가 불변이다.
    */
   readonly onRoomLeft: (room: RoomNode, actor: MoveActor) => void
+  /** 은신 유지 굴림 `mrand(1,100)`(command2.c:474). 호출 여부는 `resolveMoveStealth`가 정한다. */
+  readonly stealthRng: StealthRng
+  /**
+   * 은신 해제 seam — 은신 유지 단계가 `lost-roll`·`lost-ineligible`일 때 출발 방 점유 중(leave 방송 前)에
+   * 1회 부른다. 실 연결은 `ws/stealthRelease.ts` 헬퍼다(라이브 hidden을 먼저 풀어야 presence 방송이 다시
+   * 합성하는 flags가 해제를 읽는다).
+   */
+  readonly releaseStealth: (actor: MoveActor) => void
 }
 
 /** 결정적 기본 entry-hook — no-op. E4-2가 활성화·perm 리스폰 연결로 대체 주입한다. */
@@ -99,10 +118,17 @@ export const noopOnRoomEntered = (_room: RoomNode, _actor: MoveActor): void => {
 /** 결정적 기본 leave-hook — no-op. E4-2가 활성 집합 비활성화 연결로 대체 주입한다. */
 export const noopOnRoomLeft = (_room: RoomNode, _actor: MoveActor): void => {}
 
-/** tryMove 결과. 통과면 arrivedRoom(도착 방), 거부면 reason(사유). MoveGateResult와 동형. */
+/** 결정적 기본 은신 해제 — no-op. 실 조립은 `ws/stealthRelease.ts` 헬퍼를 주입한다. */
+export const noopReleaseStealth = (_actor: MoveActor): void => {}
+
+/**
+ * tryMove 결과. 통과면 arrivedRoom(도착 방), 거부면 reason(사유). 두 갈래 모두 은신 유지 단계 결과
+ * `stealth`를 싣는다 — 은신 단계 앞(출구 해석·출발 측 게이트)에서 거부되면 굴리지 않았으므로 `not-hidden`
+ * (은신 상태 변화 없음)이다. 목적지 측 거부는 이미 실행한 단계 결과(해제 포함)를 그대로 싣는다(D9).
+ */
 export type TryMoveResult =
-  | { readonly ok: true; readonly arrivedRoom: RoomNode }
-  | { readonly ok: false; readonly reason: string }
+  | { readonly ok: true; readonly arrivedRoom: RoomNode; readonly stealth: MoveStealthOutcome }
+  | { readonly ok: false; readonly reason: string; readonly stealth: MoveStealthOutcome }
 
 // ── mode별 출구 해석 ──────────────────────────────────────────────────────────
 
@@ -112,7 +138,7 @@ export type TryMoveResult =
  * 방 표시 필터(`roomView.ts`)는 XSECRT·XINVIS·XNOSEE를 숨기지만, 이름·방향 탐색은
  * 가시성 비트 중 XNOSEE만 제외한다. 오라클 출구 탐색(command2.c:347-355)과 같은 의도된
  * 비대칭이다. 표시 필터를 여기에 적용하면 오라클에서 지나갈 수 있던 비밀 출구 통행이
- * 조용히 막힌다. 잠금·닫힘 등 통행 게이트는 이 필터 뒤에서 `evaluateMoveGates`가
+ * 조용히 막힌다. 잠금·닫힘 등 통행 게이트는 이 필터 뒤에서 `evaluateDepartureGates`가
  * 따로 검사한다(아래 gate 검사 단계).
  *
  * 도망 후보 필터(XSECRT·XINVIS·닫힌 출구 등)는 `world/flee.ts`가 담당하며 이 필터와 무관하다.
@@ -126,8 +152,9 @@ function isNotNoSee(exit: ExitEdge): boolean {
  * selector와 이름이 일치하고 XNOSEE 아닌 출구를 선형 탐색한다.
  *
  * directional/named/sneak 3개 mode는 이 seam에서 **의도적으로 동일한** 이름 탐색이다 —
- * 원본은 방향어(2/ㄴ→남)를 이름으로 정규화(A3 §2)하고, sneak의 은신 유지 판정은 §3.3 게이트 14
- * (은신, E5/E6 대기) stub 담당이라 출구 선택 단계에서는 갈리지 않는다.
+ * 원본은 방향어(2/ㄴ→남)를 이름으로 정규화(A3 §2)한다. 은신 유지 판정은 출구 선택이 아니라 게이트 사이의
+ * 은신 단계(14, `tryMove`)가 mode와 무관하게 맡는다. sneak 명령은 원본에서 도달 불가라 옮기지 않았고
+ * (#247 D1) `'sneak'` 값은 타입에만 남는다.
  */
 function resolveExit(sourceRoom: RoomNode, selector: string): ExitEdge | undefined {
   return sourceRoom.exits.find((exit) => isNotNoSee(exit) && exit.name === selector)
@@ -135,8 +162,28 @@ function resolveExit(sourceRoom: RoomNode, selector: string): ExitEdge | undefin
 
 // ── 통합 이동 경로 ────────────────────────────────────────────────────────────
 
-/** 출구를 못 찾았을 때의 거부 사유(막힌 방향). */
-const NO_EXIT: TryMoveResult = { ok: false, reason: '길이 막혀 있습니다' }
+/** 출구를 못 찾았을 때의 거부 사유(막힌 방향). 은신 단계 앞이라 은신 변화가 없다. */
+const NO_EXIT: TryMoveResult = { ok: false, reason: '길이 막혀 있습니다', stealth: 'not-hidden' }
+
+/**
+ * 은신 유지 단계(14, command2.c:467-492) — 굴림 자격·은신 여부를 `resolveMoveStealth`로 판정하고,
+ * 은신을 잃으면(`lost-roll`·`lost-ineligible`) 출발 방 점유 중에 해제 seam을 1회 부른다. 이동은 계속한다.
+ * PHIDDN·PBLIND는 호출부가 합성한 flags에서, dex 보너스는 기본 스탯 원값의 `bonusOf`로 읽는다(D6).
+ */
+function runStealthStep(deps: TryMoveDeps, actor: TryMoveActor): MoveStealthOutcome {
+  const outcome = resolveMoveStealth(
+    {
+      class: actor.class,
+      level: actor.level,
+      dexBonus: bonusOf(actor.dexterity),
+      blind: F_ISSET(actor.flags, PBLIND),
+      hidden: F_ISSET(actor.flags, PHIDDN),
+    },
+    deps.stealthRng,
+  )
+  if (outcome === 'lost-roll' || outcome === 'lost-ineligible') deps.releaseStealth(actor)
+  return outcome
+}
 
 /** `relocateOccupant`가 쓰는 방송·훅 seam — `TryMoveDeps`의 부분집합이다. */
 export type RelocateDeps = Pick<
@@ -170,8 +217,10 @@ export function relocateOccupant(
  * 통합 이동. 이름/방향 mode가 이 단일 경로를 공유하고 출구 선택 방식만 분기한다.
  *
  * 순서: (1) source 방 해석 → (2) mode별 출구 해석(gate 1 + XNOSEE 제외) → (3) target 해석 →
- * (4) 공유 게이트 검사 실행 → 통과 시 (5) relocateOccupant.
- * 어느 단계든 거부되면 이동을 취소하고(재배치·방송 없음) 거부 결과를 반환한다.
+ * (4) 출발 측 게이트(1b~13) → (5) 은신 유지 단계(14) → (6) 목적지 측 게이트(15~20) → 통과 시
+ * (7) relocateOccupant.
+ * 어느 게이트든 거부되면 이동을 취소하고(재배치·방송 없음) 거부 결과를 반환한다. 은신 단계의 해제는
+ * 목적지 측 거부 뒤에도 남는다(D9 — 원본과 같다).
  */
 export function tryMove(
   deps: TryMoveDeps,
@@ -191,9 +240,9 @@ export function tryMove(
   //     undefined를 그대로 게이트 검사에 넘긴다.
   const targetRoom = deps.resolveRoom(exit.targetRoomId)
 
-  // (4) 공유 게이트 검사(Story 6) — dangling·전투·XLOCKD·XCLOSD·시간·경비·레벨·정원 등 순서 보존.
-  //     전투·경비는 출발 방 몬스터를, 레벨·경비는 이동자 level·class·flags를 읽는다.
-  const gate = evaluateMoveGates({
+  // (4) 출발 측 게이트(1b~13) — dangling·전투·XLOCKD·XCLOSD·시간·경비 등 순서 보존. 거부면 굴리지 않는다.
+  //     전투·경비는 출발 방 몬스터를, 경비는 이동자 class·flags를 읽는다.
+  const gateInput: MoveGateInput = {
     exit,
     sourceRoom,
     targetRoom,
@@ -204,15 +253,23 @@ export function tryMove(
       flags: actor.flags,
     },
     currentHour: deps.currentHour(),
-  })
-  if (!gate.ok) return { ok: false, reason: gate.reason }
+  }
+  const departure = evaluateDepartureGates(gateInput)
+  if (!departure.ok) return { ok: false, reason: departure.reason, stealth: 'not-hidden' }
 
-  // 게이트 검사 통과 시 targetRoom은 반드시 정의됨(dangling 게이트가 undefined를 선행 거부).
+  // (5) 은신 유지 단계(14) — 굴림·해제는 부수효과라 게이트 배열 밖에서 실행한다(D9).
+  const stealth = runStealthStep(deps, actor)
+
+  // (6) 목적지 측 게이트(15~20) — 레벨·정원. 거부돼도 (5)의 해제는 남는다.
+  const destination = evaluateDestinationGates(gateInput)
+  if (!destination.ok) return { ok: false, reason: destination.reason, stealth }
+
+  // 출발 측 통과 시 targetRoom은 반드시 정의됨(dangling 게이트가 undefined를 선행 거부).
   // 타입 좁힘을 위한 방어 — 도달 불가 경로.
   if (targetRoom === undefined) return NO_EXIT
 
-  // (5) 통과 — 공용 재배치(leave 방송 → 이동 → 훅 → join 방송).
+  // (7) 통과 — 공용 재배치(leave 방송 → 이동 → 훅 → join 방송).
   relocateOccupant(deps, sourceRoom, targetRoom, actor, { mode, exit })
 
-  return { ok: true, arrivedRoom: targetRoom }
+  return { ok: true, arrivedRoom: targetRoom, stealth }
 }

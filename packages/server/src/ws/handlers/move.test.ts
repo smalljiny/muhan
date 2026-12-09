@@ -3,8 +3,9 @@ import { SPELL_NO, type Character, type RoomNode } from 'shared'
 import { XLOCKD, XSECRT } from '../../world/door.js'
 import { OHIDDN, MINVIS, MPGUAR } from '../../world/hexFlags.js'
 import { XPGUAR } from '../../world/moveGates.js'
-import type { TryMoveDeps } from '../../world/tryMove.js'
+import { noopReleaseStealth, type TryMoveDeps } from '../../world/tryMove.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
+import { createStealthRelease } from '../stealthRelease.js'
 import { createMarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import {
   exitFlags,
@@ -86,6 +87,8 @@ function makeTryMoveDeps(rooms: RoomNode[]) {
     broadcastJoin: vi.fn(),
     onRoomEntered: vi.fn(),
     onRoomLeft: vi.fn(),
+    stealthRng: vi.fn(() => 1),
+    releaseStealth: noopReleaseStealth,
   }
   return { deps, graph }
 }
@@ -378,6 +381,113 @@ describe('createMoveHandler', () => {
         code: 'rule_rejected',
         message: '문지기이(가) 당신의 길을 막습니다',
       })
+    })
+  })
+
+  describe('이동 은신 유지 단계 (#247 G2·D9)', () => {
+    // 숨은 THIEF(8) L5 dex 17(bonus 2) → 유지 chance 23. 은신 만료 1000, now 0.
+    function hiddenThief(currentRoom: number): LiveCharacter {
+      const character: Character = {
+        ...makeCharacter(currentRoom),
+        class: 8,
+        level: 5,
+        stats: [16, 17, 12, 10, 14],
+        hidden: { until: 1000 },
+      }
+      return { character, inventory: [] }
+    }
+
+    // 실 해제 헬퍼를 Map 레지스트리에 붙인다 — 해제가 엔트리를 새 객체로 교체하는 경로를 그대로 탄다.
+    function setupHidden(roll: number, destOver: Partial<RoomNode> = {}, exitBits: number[] = []) {
+      const dest = makeRoom(200, [makeExitTo('서', 100)], [], destOver)
+      const source = makeRoom(100, [makeExitTo('동', 200, exitFlags(...exitBits))], ['me'])
+      const entries = new Map<string, LiveCharacter>([['me', hiddenThief(100)]])
+      const liveRegistry = {
+        get: vi.fn((id: string) => entries.get(id)),
+        register: vi.fn((entry: LiveCharacter) => {
+          entries.set(entry.character._id, entry)
+        }),
+      }
+      const markDirty = vi.fn()
+      const markCharacterDirty = createMarkCharacterDirty(markDirty)
+      const release = createStealthRelease({
+        liveRegistry,
+        markCharacterDirty,
+        now: () => 0,
+        resolveRoom: () => source,
+        presence: { broadcastVisibility: vi.fn() },
+      })
+      const { deps } = makeTryMoveDeps([source, dest])
+      const tryMoveDeps: TryMoveDeps = {
+        ...deps,
+        stealthRng: vi.fn(() => roll),
+        releaseStealth: (a) => {
+          release(a.characterId)
+        },
+      }
+      const handler = createMoveHandler({
+        liveRegistry,
+        tryMoveDeps,
+        markCharacterDirty,
+        resolveCharacterName: noNames,
+        isOccupantHidden: () => false,
+        now: () => 0,
+      })
+      return { handler, entries, markDirty, source, dest }
+    }
+
+    it('굴림 실패(lost-roll)면 world:stealthFailed를 world:room보다 먼저 보낸다', () => {
+      const { handler } = setupHidden(24)
+      const events = handler({ type: 'world:move', direction: '동' }, actor)
+      expect(events).toEqual([{ type: 'world:stealthFailed' }, ROOM_200_ARRIVAL_EVENT])
+    })
+
+    it('해제 뒤 재조회한 엔트리에 도착 방을 대입해 hidden === null과 currentRoom이 함께 마킹된다', () => {
+      const { handler, entries, markDirty } = setupHidden(24)
+      handler({ type: 'world:move', direction: '동' }, actor)
+
+      const last = markDirty.mock.calls.at(-1)?.[2] as Character
+      expect(last.hidden).toBeNull()
+      expect(last.currentRoom).toBe(200)
+      expect(entries.get('me')?.character).toMatchObject({ hidden: null, currentRoom: 200 })
+    })
+
+    it('굴림 n = chance(23)면 은신을 유지하고 world:room 하나만 보낸다(dex는 stats[dexterity])', () => {
+      const { handler, entries } = setupHidden(23)
+      const event = handler({ type: 'world:move', direction: '동' }, actor)
+      expect(event).toEqual(ROOM_200_ARRIVAL_EVENT)
+      expect(entries.get('me')?.character).toMatchObject({
+        hidden: { until: 1000 },
+        currentRoom: 200,
+      })
+    })
+
+    it('목적지 측 거부(레벨)여도 굴림 실패면 world:stealthFailed 뒤 rule_rejected를 보내고 해제는 남는다', () => {
+      const { handler, entries, source } = setupHidden(24, { lolevel: 11 })
+      const events = handler({ type: 'world:move', direction: '동', id: 'c-1' }, actor)
+      expect(events).toEqual([
+        { type: 'world:stealthFailed' },
+        {
+          type: 'error',
+          code: 'rule_rejected',
+          message: '레벨 11 이상이어야 그 곳으로 갈 수 있습니다',
+          correlationId: 'c-1',
+        },
+      ])
+      expect(entries.get('me')?.character).toMatchObject({ hidden: null, currentRoom: 100 })
+      expect(source.occupants.has('me')).toBe(true)
+    })
+
+    it('출발 측 거부(잠김)면 굴리지 않아 rule_rejected 하나만 보내고 은신이 그대로다', () => {
+      const { handler, entries, markDirty } = setupHidden(24, {}, [XLOCKD])
+      const events = handler({ type: 'world:move', direction: '동' }, actor)
+      expect(events).toEqual({
+        type: 'error',
+        code: 'rule_rejected',
+        message: '문이 잠겨 있습니다',
+      })
+      expect(markDirty).not.toHaveBeenCalled()
+      expect(entries.get('me')?.character.hidden).toEqual({ until: 1000 })
     })
   })
 

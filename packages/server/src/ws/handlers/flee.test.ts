@@ -15,7 +15,7 @@ import {
   type LiveCharacterRegistry,
 } from '../../world/liveCharacterRegistry.js'
 import { projectRoomView } from '../../world/roomView.js'
-import type { TryMoveDeps } from '../../world/tryMove.js'
+import { noopReleaseStealth, type TryMoveDeps } from '../../world/tryMove.js'
 import { createCombatRegistry, type CombatRegistry } from '../../combat/combatRegistry.js'
 import { assemblePlayerCombatState } from '../../combat/assemblePlayerCombatState.js'
 import { CARETAKER, PALADIN } from '../../combat/constants.js'
@@ -109,6 +109,8 @@ function setup(fixture: Fixture = {}) {
     broadcastJoin: vi.fn(),
     onRoomEntered: vi.fn(),
     onRoomLeft: vi.fn(),
+    stealthRng: vi.fn(() => 1),
+    releaseStealth: noopReleaseStealth,
   }
   const rng = scriptedRng(fixture.rolls)
   const markCharacterDirty = vi.fn<(id: string, character: Character) => void>()

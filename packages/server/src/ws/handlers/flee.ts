@@ -28,8 +28,8 @@ import { makeErrorEvent } from '../serverEvent.js'
  *
  * - `liveRegistry`: 라이브 캐릭터 단일 출처. 반영은 새 문서를 `register`한다(P13).
  * - `combatRegistry`: 라이브 전투상태(hp·mp). 등록돼 있으면 되쓰기 문서에 `applyVitals`로 얹는다(P12).
- * - `tryMoveDeps`: 방 해석·게임시각·leave/join 방송·leave/enter 훅. 게이트 검사(`evaluateMoveGates`)는
- *   타지 않고 재배치(`relocateOccupant`)만 공유한다.
+ * - `tryMoveDeps`: 방 해석·게임시각·leave/join 방송·leave/enter 훅. 게이트 검사(`evaluateDepartureGates`·
+ *   `evaluateDestinationGates`)와 이동 은신 유지 단계는 타지 않고 재배치(`relocateOccupant`)만 공유한다.
  * - `rng`: 출구별 굴림 `rng(1,100)`. 공격과 같은 `CombatRng` 인스턴스다.
  * - `now`: flags 합성 기준 단조 틱.
  * - `markCharacterDirty`: write-behind 영속화. 성공·손실 경로에서 정확히 1회 부른다.
@@ -163,7 +163,7 @@ function respondFled(deps: FleeHandlerDeps, flight: Flight, route: FleeRoute): F
  *      도착 후 함정 발동(`check_traps`, :131)은 이동 경로와 마찬가지로 이식하지 않았다.
  *   후보 필터 범위(등반·무소지·성별·비행 미적용)는 `world/flee.ts`의 D6 known-divergence를 따른다.
  *
- * 공용 이동 게이트(`evaluateMoveGates`)는 타지 않는다 — 전투 게이트에 막히면 도망이 성립하지 않는다.
+ * 공용 이동 게이트(`evaluateDepartureGates`·`evaluateDestinationGates`)는 타지 않는다 — 전투 게이트에 막히면 도망이 성립하지 않는다.
  * 출발 방 몬스터의 `enemies`는 지우지 않는다(오라클 그대로, 같은 방으로 돌아오면 다시 전투 중이다).
  *
  * ## 응답 순서 (스펙 G3)

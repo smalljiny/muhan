@@ -521,8 +521,11 @@ export function createLiveWorldWiring(
     presence,
   })
 
+  // 은신 굴림 seam(#247) — 공격과 같은 mrand(defaultCombatRng)로 1회 만들어 숨어·이동 은신 유지가 공유한다(#3).
+  const stealthRng = createStealthRng(defaultCombatRng)
+
   // 이동 방송 seam — 진입 코어와 같은 presence 방송기 인스턴스를 넣는다(moved-out·moved-in).
-  // 방 채팅 전파(#6)는 채널 포트가 담당한다.
+  // 방 채팅 전파(#6)는 채널 포트가 담당한다. 이동 은신 유지 단계는 위 굴림·해제 헬퍼를 그대로 싣는다.
   const tryMoveDeps: TryMoveDeps = {
     resolveRoom: resolveRoomById,
     currentHour: bundle.currentHour,
@@ -530,6 +533,10 @@ export function createLiveWorldWiring(
     broadcastJoin: presence.broadcastJoin,
     onRoomEntered: bundle.onRoomEntered,
     onRoomLeft: bundle.onRoomLeft,
+    stealthRng,
+    releaseStealth: (actor) => {
+      releaseStealth(actor.characterId)
+    },
   }
   const moveDeps: MoveHandlerDeps = {
     liveRegistry: bundle.liveRegistry,
@@ -651,13 +658,13 @@ export function createLiveWorldWiring(
     logger: bundle.logger,
   }
 
-  // 숨어 의존(#247) — 굴림 seam은 공격과 같은 mrand(defaultCombatRng)로 1회 만든다. 나머지는 위 인스턴스다(#3).
+  // 숨어 의존(#247) — 굴림 seam은 이동 은신 유지와 같은 stealthRng 인스턴스다. 나머지도 위 인스턴스다(#3).
   const hideDeps: HideHandlerDeps = {
     liveRegistry: bundle.liveRegistry,
     resolveRoom,
     now: bundle.now,
     markCharacterDirty,
-    stealthRng: createStealthRng(defaultCombatRng),
+    stealthRng,
     cooldowns: hideCooldowns,
     resolveCharacterName,
     sendToRoom,

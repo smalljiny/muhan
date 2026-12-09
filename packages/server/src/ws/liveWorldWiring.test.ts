@@ -274,6 +274,24 @@ describe('createLiveWorldWiring — presence 방송기 연결', () => {
     expect(presenceTo(sendToCharacter, 'char-3')).toEqual([])
   })
 
+  it('tryMoveDeps는 숨어와 같은 stealthRng를 싣고 releaseStealth가 같은 해제 헬퍼로 은신을 푼다(#247)', () => {
+    const { h } = makePresenceWorld()
+    h.liveRegistry.register({
+      character: { ...makeCharacter('char-1', 100), hidden: { until: NOW_TICK } },
+      inventory: [],
+    })
+    const sendToCharacter: SendSpy = vi.fn()
+
+    const wiring = createLiveWorldWiring(h.bundle, { sendToCharacter })
+    wiring.moveDeps.tryMoveDeps.releaseStealth({ characterId: 'char-1', currentRoomId: 100 })
+
+    expect(wiring.moveDeps.tryMoveDeps.stealthRng).toBe(wiring.hideDeps.stealthRng)
+    expect(h.liveRegistry.get('char-1')?.character.hidden).toBeNull()
+    expect(presenceTo(sendToCharacter, 'char-2')).toEqual([
+      expect.objectContaining({ change: { change: 'revealed', announce: false } }),
+    ])
+  })
+
   it('hideDeps는 다른 명령 deps와 같은 레지스트리·마킹·방 리졸버·이름 리졸버·방 송신기를 싣는다(#247 #3)', () => {
     const { h } = makePresenceWorld()
 

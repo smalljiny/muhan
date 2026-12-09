@@ -1,4 +1,4 @@
-import type { ClientCommand, ServerEvent } from 'shared'
+import { StatIndex, type ClientCommand, type ServerEvent } from 'shared'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
 import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
@@ -46,6 +46,12 @@ export interface MoveHandlerDeps {
  * tryMove는 거부(gate.ok=false) 시 어떤 mutation·방송보다 먼저 bail하므로(tryMove.ts:186),
  * 거부 경로에서 핸들러는 live·markCharacterDirty를 건드리지 않는다.
  *
+ * 은신 유지 단계(#247 G2·D9): tryMove가 출발 측·목적지 측 게이트 사이에서 굴리고, 은신을 잃으면 해제 헬퍼가
+ * 라이브 엔트리를 **새 객체로 교체**한다. 그래서 성공 경로는 tryMove 뒤 레지스트리에서 엔트리를 다시 읽어
+ * currentRoom을 대입·마킹한다 — 해제 전 엔트리에 쓰면 hidden이 되살아난 문서가 마킹된다. 굴림 실패
+ * (`lost-roll`)면 본인에게 `world:stealthFailed`를 이동 결과·거부보다 **먼저** 보낸다(원본도 실패 문구 뒤
+ * 이동한다). 자격 없는 해제(`lost-ineligible`)는 원본에 문구가 없어 알리지 않는다.
+ *
  * 반환:
  *   - 성공 → `world:room{roomId, name, longDesc, exits, occupants, items, creatures}`(상태 이벤트,
  *     correlationId 없음). 페이로드는 `projectRoomView`가 도착 방에서 변환하며, 진입 경로
@@ -55,7 +61,10 @@ export interface MoveHandlerDeps {
  *     미해석인 경우는 이 경로가 아니라 tryMove가 `NO_EXIT`→`rule_rejected`로 처리한다.
  */
 export function createMoveHandler(deps: MoveHandlerDeps): CommandHandler {
-  return (command: ClientCommand, actor: ActorContext): ServerEvent | undefined => {
+  return (
+    command: ClientCommand,
+    actor: ActorContext,
+  ): ServerEvent | readonly ServerEvent[] | undefined => {
     // (1) defensive narrow — router는 world:move type에만 이 핸들러를 연결하므로 false 갈래는
     //     구조적으로 도달 불가한 방어선이다.
     if (command.type !== 'world:move') return undefined
@@ -75,28 +84,38 @@ export function createMoveHandler(deps: MoveHandlerDeps): CommandHandler {
       level: live.character.level,
       class: live.character.class,
       flags: composeCharacterFlags(live.character, deps.now()),
+      dexterity: live.character.stats[StatIndex.dexterity],
     }
 
     // (4) 통합 이동 — mode는 directional 고정(D-B). tryMove가 점유자 재배치·방송·훅을 담당한다.
     const result = tryMove(deps.tryMoveDeps, moveActor, command.direction, 'directional')
 
-    // (5) 거부 — 게임 규칙 거부(D-D). tryMove가 mutation 전 bail하므로 live·markCharacterDirty 불변.
+    // 굴림 실패 알림 — 이동 결과·거부보다 먼저 간다(스펙 §3.2).
+    const stealthFailed: readonly ServerEvent[] =
+      result.stealth === 'lost-roll' ? [{ type: 'world:stealthFailed' }] : []
+
+    // (5) 거부 — 게임 규칙 거부(D-D). tryMove가 재배치 전 bail하므로 currentRoom은 불변이다. 목적지 측 거부
+    //     전에 은신 단계가 해제했다면 그 해제(헬퍼의 등록·마킹)는 남는다(D9).
     if (!result.ok) {
-      return makeErrorEvent('rule_rejected', result.reason, command.id)
+      const rejected = makeErrorEvent('rule_rejected', result.reason, command.id)
+      return stealthFailed.length === 0 ? rejected : [...stealthFailed, rejected]
     }
 
-    // (6) 성공 — live 방 위치를 도착 방으로 갱신(D-A1 라이브 carve-out) 후 그 시점 문서를 write-behind.
-    //     갱신이 마킹보다 반드시 먼저다 — 순서가 뒤집히면 출발 방이 스냅샷에 실린다.
-    live.character.currentRoom = result.arrivedRoom.roomId
-    deps.markCharacterDirty(actor.characterId, live.character)
+    // (6) 성공 — 해제가 엔트리를 교체했을 수 있으니 다시 읽고, 방 위치를 도착 방으로 갱신(D-A1 라이브
+    //     carve-out)한 뒤 그 시점 문서를 write-behind. 갱신이 마킹보다 반드시 먼저다 — 순서가 뒤집히면
+    //     출발 방이 스냅샷에 실린다.
+    const current = deps.liveRegistry.get(actor.characterId) ?? live
+    current.character.currentRoom = result.arrivedRoom.roomId
+    deps.markCharacterDirty(actor.characterId, current.character)
     // 필드를 손으로 열거하지 않고 진입 경로와 같은 변환(projectRoomView)을 스프레드한다 — 두 생산자가
     // 같은 방에 대해 같은 페이로드를 내야 한다(가시성 필터 포함).
-    return {
+    const room: ServerEvent = {
       type: 'world:room',
       ...projectRoomView(result.arrivedRoom, deps.resolveCharacterName, {
         observerId: actor.characterId,
         isOccupantHidden: deps.isOccupantHidden,
       }),
     }
+    return stealthFailed.length === 0 ? room : [...stealthFailed, room]
   }
 }
