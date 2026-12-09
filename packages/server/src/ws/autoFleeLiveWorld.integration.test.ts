@@ -401,3 +401,88 @@ describe('자동 도주 — 설정 직후 새 임계값 (G2)', () => {
     expect(h.lastSaved(A)?.wimpy).toBeNull()
   })
 })
+
+describe('자동 도주 — 출발 방 동결', () => {
+  it('출발 방의 유일한 점유자가 도망하면 같은 tick의 남은 몬스터는 행동하지 않는다', async () => {
+    const hpAfter = hpAfterHit(player(A, A_NAME, ARENA))
+    const second = `${ARENA}:c1`
+    const h = harness({
+      arenaCreatures: [
+        monster(VICTIM, '고블린', { enemies: [A] }),
+        monster(second, '오크', { enemies: [A] }),
+      ],
+      seeds: [player(A, A_NAME, ARENA, { wimpy: { threshold: hpAfter } })],
+    })
+    h.arena.exits.push(NORTH_TO_REVIVE)
+    await h.enter(A)
+    h.clearSent()
+    const secondBefore = h.creatureIn(h.arena, second)?.nextActionAt
+
+    // 예산 3: 첫 몬스터 근접 명중 + A 반격 빗맞음 + 출구 굴림 성공. 도망으로 ARENA가 비어 비활성화되므로 둘째
+    // 몬스터는 autonomic·재스케줄·전투 디스패치를 받지 않는다(굴림 0).
+    tick(h, [MONSTER_HIT, MISS, FLEE_PASS])
+
+    expect(h.live(A).currentRoom).toBe(REVIVE)
+    const rounds = h.eventsFor(A).filter((e) => e.type === 'combat:round')
+    expect(rounds.map((e) => e.creatureInstanceId)).toEqual([VICTIM])
+    expect(h.creatureIn(h.arena, second)?.nextActionAt).toBe(secondBefore)
+  })
+})
+
+describe('자동 도주 — bounced(레벨 제한 되돌아옴)', () => {
+  const BOUNCE_REASON = '어떤 힘에 의해 다시 되돌아 왔습니다.'
+
+  it('도착 방 lolevel > level이면 combat:round → character:stats → combat:flee{bounced} 순서이고 방에 남는다', async () => {
+    const hpAfter = hpAfterHit(player(A, A_NAME, ARENA))
+    const h = await setup({ a: { wimpy: { threshold: hpAfter } }, b: {} })
+    h.revive.lolevel = 50
+    expect(h.live(A).level).toBeLessThan(50)
+
+    // 예산 3: 근접 명중 + A 반격 빗맞음 + 출구 굴림 성공(도착 판정에서 되돌아온다).
+    tick(h, [MONSTER_HIT, MISS, FLEE_PASS])
+
+    const events = h.eventsFor(A)
+    expect(events.map((e) => e.type)).toEqual(['combat:round', 'character:stats', 'combat:flee'])
+    expect(only(events, 'combat:flee')).toEqual({
+      type: 'combat:flee',
+      outcome: { kind: 'bounced', reason: BOUNCE_REASON },
+      expLost: 0,
+    })
+    expect(h.live(A).currentRoom).toBe(ARENA)
+    expect(h.arena.occupants.has(A)).toBe(true)
+    expect(h.revive.occupants.has(A)).toBe(false)
+    expect(h.eventsFor(B).filter((e) => e.type === 'world:presence')).toEqual([])
+  })
+
+  it('level > 20 팔라딘이 되돌아오면 손실을 반영하고 combat:flee 뒤에 character:stats를 잇는다', async () => {
+    const level = 21
+    const experience = 100_000
+    const seed = player(A, A_NAME, ARENA, { class: PALADIN, level, experience })
+    const hpAfter = hpAfterHit(seed)
+    const h = await setup({
+      a: { class: PALADIN, level, experience, wimpy: { threshold: hpAfter } },
+    })
+    h.revive.lolevel = 50
+    expect(hitThreshold(toCombatant(h.state(A)), toCombatant(victim(h)))).toBeGreaterThan(MISS)
+    const expLost = paladinFleePenalty(PALADIN, level, experience)
+    expect(expLost).toBeGreaterThan(0)
+
+    // 예산 3: 근접 명중 + 반격 빗맞음 + 출구 굴림 성공(되돌아옴). 손실은 굴림이 없다.
+    tick(h, [MONSTER_HIT, MISS, FLEE_PASS])
+
+    const events = h.eventsFor(A)
+    expect(events.map((e) => e.type)).toEqual([
+      'combat:round',
+      'character:stats',
+      'combat:flee',
+      'character:stats',
+    ])
+    expect(only(events, 'combat:flee')).toEqual({
+      type: 'combat:flee',
+      outcome: { kind: 'bounced', reason: BOUNCE_REASON },
+      expLost,
+    })
+    expect(h.live(A).experience).toBe(experience - expLost)
+    expect(h.lastSaved(A)).toMatchObject({ currentRoom: ARENA, experience: experience - expLost })
+  })
+})

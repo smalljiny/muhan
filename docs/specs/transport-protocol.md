@@ -117,7 +117,7 @@
 - `{ type: 'character:setOption', option: 'wimpy', value?: int(−2147483648..2147483647), id?: string }` — 설정(#198, 원본 `설정 <키>`). 지금 키는 도망수치(`wimpy`) 하나다. `option`은 `optionKeySchema`(`z.enum(['wimpy'])`)이고 다른 키는 #206이 이 enum에 더한다.
   - `value` 생략은 원본 인자 없음(`val[1] = 1`)이다. 범위는 원본 인자인 C `long`(32비트)이고 그 밖·비정수는 `bad_payload`다. 해석(1·생략 → 10, 하위 16비트 부호 잘림, 최소 2)은 서버 `resolveWimpyThreshold`(`character/wimpyThreshold.ts`)가 한다.
   - 성공하면 PWIMPY를 켜고 해석한 임계값을 `wimpy{threshold}`에 저장한 뒤 `character:options` 1개로 답한다. 라이브 상태를 해석하지 못하면 `error{internal}`이고 `id`를 `correlationId`로 반향한다. 저장한 값은 전투상태 재조립 없이 다음 자동 도주 판정부터 쓰인다.
-  - 클라는 `OptionsForm`(라벨 `도망수치`, 정수 입력, 버튼 `설정`·`해제`)으로 보낸다. 입력을 비우면 `value`를 싣지 않고, 정수가 아니거나 범위 밖이면 보내지 않는다.
+  - 클라는 `OptionsForm`(라벨 `도망수치`, 정수 입력, 버튼 `설정`·`해제`)으로 보낸다. 입력을 비우면 `value`를 싣지 않고, 정수가 아니거나 범위 밖이면 보내지 않고 폼 안에 `정수를 입력하세요.`를 보이며 입력란에 `aria-invalid`를 붙인다(입력이 유효해지거나 유효한 설정을 보내면 지운다).
 - `{ type: 'character:clearOption', option: 'wimpy', id?: string }` — 해제(#198, 원본 `해제 <키>`). 인자를 받지 않는다(`value`가 있으면 `bad_payload`).
   - PWIMPY를 끄고(`wimpy = null`) `character:optionCleared` 1개로 답한다. 원본 `clear()`처럼 이전 상태를 보지 않아 이미 꺼져 있어도 같은 결과다. 라이브 상태를 해석하지 못하면 `error{internal}`이다.
   - 기준은 [`character-flags.md`](character-flags.md)·[`combat.md`](combat.md) §자동 도주다.
@@ -468,7 +468,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 - **`debug:echo`는 무권한 노출** — 진단과 파이프라인 검증 전용이다. 프로덕션 빌드에서 제거할지, 플래그로 게이트할지는 후속 하드닝에서 다시 검토한다.
 - **`WS_HEARTBEAT_PONG_TIMEOUT_MS`는 미소비 예약 seam** — 현재 단일 인터벌 모델에서 pong별 실질 마감은 `PING_INTERVAL`이다. 이 필드를 낮춰도 종료 타이밍은 바뀌지 않는다.
 - **TLS는 TLS-ready pass-through만** — `buildApp`이 `https` 서버 옵션을 Fastify로 그대로 넘겨 `wss`를 지원한다. dev는 평문 loopback `ws`를 쓴다. 프로덕션 TLS 종단 지점(Fastify https vs 리버스 프록시)과 하트비트 인터벌 확정값(프록시 idle timeout 75% 규칙)은 배포/인프라 토픽에서 다시 조정한다.
-- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `21`). 지금까지의 변경 이력은 다음과 같다.
+- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `22`). 지금까지의 변경 이력은 다음과 같다.
   - 1→2: 라이브 월드 foundation의 `world:move`·`world:room`·`chat:said` 신설
   - 2→3: `progress:train` 명령·`progress:trained` 이벤트 신설
   - 3→4: E11 `world:room` 페이로드 확장

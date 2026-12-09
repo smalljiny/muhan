@@ -64,6 +64,51 @@ describe('OptionsForm', () => {
     },
   )
 
+  it.each(['1.5', 'abc', '2147483648'])(
+    'shows an inline hint and marks the input invalid for %s',
+    async (text) => {
+      const { user, input, setButton } = renderForm()
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(input).not.toHaveAttribute('aria-invalid')
+
+      await user.type(input, text)
+      await user.click(setButton)
+
+      expect(screen.getByRole('alert')).toHaveTextContent('정수를 입력하세요.')
+      expect(input).toHaveAttribute('aria-invalid', 'true')
+    },
+  )
+
+  it('clears the hint once the input becomes a valid integer', async () => {
+    const { user, onSet, input, setButton } = renderForm()
+
+    await user.type(input, 'abc')
+    await user.click(setButton)
+    await user.clear(input)
+    await user.type(input, '3')
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(input).not.toHaveAttribute('aria-invalid')
+    expect(onSet).not.toHaveBeenCalled()
+  })
+
+  it('keeps the hint while the edited input is still invalid, and clears it on a valid set', async () => {
+    const { user, onSet, input, setButton } = renderForm()
+
+    await user.type(input, 'abc')
+    await user.click(setButton)
+    await user.type(input, 'd')
+    expect(screen.getByRole('alert')).toHaveTextContent('정수를 입력하세요.')
+
+    await user.clear(input)
+    await user.click(setButton)
+
+    expect(onSet.mock.calls).toEqual([[undefined]])
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(input).not.toHaveAttribute('aria-invalid')
+  })
+
   it('calls onClear once when 해제 is clicked', async () => {
     const { user, onSet, onClear, clearButton } = renderForm()
 

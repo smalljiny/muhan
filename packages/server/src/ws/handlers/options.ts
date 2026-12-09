@@ -21,6 +21,7 @@ import { makeErrorEvent } from '../serverEvent.js'
  * 두 명령 모두 새 문서를 라이브 `register` → `markCharacterDirty` 1회 순서로 확정한다. 전투상태는 다시
  * 조립하지 않는다 — deps에 전투 레지스트리가 없다. PWIMPY는 `resolveActorFlags` 라이브 합성으로 읽히므로
  * 저장한 값이 다음 판정부터 효력을 낸다(선공 `currentFlags` 선례).
+ * vitals(hp·mp)는 라운드 통지기 되쓰기에 맡긴다(D6) — 이 핸들러는 라이브 문서의 vitals를 전투상태로 갱신하지 않는다.
  *
  * ## 출력 범위 (D8)
  * 설정 목록은 머리와 도망수치 줄만 그린다(클라이언트 문구). 이벤트는 도망수치 하나만 싣고, 다른 키는 #206이

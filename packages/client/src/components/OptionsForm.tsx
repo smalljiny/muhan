@@ -4,7 +4,9 @@
 //
 // 입력 해석: 앞뒤 공백을 뗀 값이 비었으면 onSet(undefined)(원본 인자 없음 → 서버가 10으로 해석). `/^-?\d+$/`이고
 // −2147483648 ~ 2147483647(서버 스키마 setOption.value와 같은 C long 32비트 경계, D9)이면 onSet(n). 그 밖
-// (`1.5`·`abc`·범위 밖)은 보내지 않는다. 1·0·음수 같은 값의 해석(10, 최소 2, 16비트 잘림)은 서버가 맡는다.
+// (`1.5`·`abc`·범위 밖)은 보내지 않고 `정수를 입력하세요.`(role="alert")를 보이며 input에 aria-invalid를 붙인다
+// (CastForm 실패 문구 선례). 이 표시는 입력이 유효한 값으로 바뀌거나 유효한 설정을 보낼 때 지운다.
+// 1·0·음수 같은 값의 해석(10, 최소 2, 16비트 잘림)은 서버가 맡는다.
 //
 // 결과는 이 컴포넌트가 다루지 않는다 — character:options·character:optionCleared는 이벤트 로그가 보인다.
 // 입력 초안은 로컬 상태이고 송신 뒤에도 비우지 않는다. 폼 안에 놓여도 제출하지 않도록 버튼은 type="button"이다.
@@ -23,6 +25,7 @@ export interface OptionsFormProps {
 const INT32_MIN = -2147483648
 const INT32_MAX = 2147483647
 const INTEGER_PATTERN = /^-?\d+$/
+const INVALID_TEXT = '정수를 입력하세요.'
 
 type ParsedInput =
   { readonly ok: true; readonly value: number | undefined } | { readonly ok: false }
@@ -38,9 +41,16 @@ function parseThreshold(raw: string): ParsedInput {
 
 export function OptionsForm({ disabled, onSet, onClear }: OptionsFormProps) {
   const [draft, setDraft] = useState('')
+  const [invalid, setInvalid] = useState(false)
+
+  function handleChange(next: string): void {
+    setDraft(next)
+    if (invalid && parseThreshold(next).ok) setInvalid(false)
+  }
 
   function handleSet(): void {
     const parsed = parseThreshold(draft)
+    setInvalid(!parsed.ok)
     if (!parsed.ok) return
     onSet(parsed.value)
   }
@@ -53,7 +63,8 @@ export function OptionsForm({ disabled, onSet, onClear }: OptionsFormProps) {
         inputMode="numeric"
         value={draft}
         disabled={disabled}
-        onChange={(event) => setDraft(event.target.value)}
+        aria-invalid={invalid || undefined}
+        onChange={(event) => handleChange(event.target.value)}
       />{' '}
       <button type="button" disabled={disabled} onClick={handleSet}>
         설정
@@ -61,6 +72,7 @@ export function OptionsForm({ disabled, onSet, onClear }: OptionsFormProps) {
       <button type="button" disabled={disabled} onClick={() => onClear()}>
         해제
       </button>
+      {invalid && <p role="alert">{INVALID_TEXT}</p>}
     </div>
   )
 }

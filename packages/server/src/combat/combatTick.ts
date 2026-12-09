@@ -74,8 +74,8 @@ import {
  *
  * ## 자동 도주 판정 seam (#198, update.c:525-553)
  * `deps.autoFlee`(옵셔널)가 주입되면 라운드 보고 뒤에 표적(presentEnemies[0]) 1명에게만 도주를 판정한다.
- * 판정 조건은 세 가지다 — (1) 이번 라운드에 근접이 있었고 명중했다(미명중 분기 update.c:555-·주문 분기
- * rtn == 2 update.c:366-369에는 체인이 없다), (2) 반격으로 몬스터가 죽지 않았다(update.c:518-523 continue),
+ * 판정 조건은 세 가지다 — (1) 이번 라운드에 근접이 있었고 명중했다(미명중 분기 update.c:555-에는 체인이 없고,
+ * `'cast'`(원본 rtn==1 → n=21 → 미명중 분기)에도 체인이 없다), (2) 반격으로 몬스터가 죽지 않았다(update.c:518-523 continue),
  * (3) 표적의 라운드 끝 사망이 대기하지 않는다(update.c:525-531 death가 체인의 첫 분기 — 사망 취소 상태
  * 표적(D8)의 명중도 사망 대기라 판정하지 않는다). `profile`이 FleePlayer를 주면 `decideFlee`가 PWIMPY(굴림
  * 없음) → PFEARS(rng(1,100) 1회) 체인으로 결정하고, 도주면 `execute`를 1회 부른다. 미주입이면 판정도 굴림도
@@ -253,7 +253,9 @@ export interface CombatTickDeps {
    * 자동 도주 seam(옵셔널, #198) — 근접 명중·반격 처치 없음·라운드 끝 사망 없음일 때만 보고 뒤에 표적에게
    * 도주를 판정한다(파일 머리 "자동 도주 판정 seam" 절). 미주입이면 판정도 굴림도 없다 — 기존 라운드의 난수
    * 소비가 그대로다. `profile`·`execute`는 던지지 않아야 한다(계약 — `onRoundResolved`와 같은 선. 모든 상태 변경과
-   * 보고 뒤에 불리므로 위반은 그 몬스터 라운드 뒤처리만 끊는다). `combat/`은 `character/flags`를 import하지
+   * 보고 뒤에 불리므로 위반은 그 몬스터 라운드 뒤처리만 끊는다). 판정 블록은 여기서 try/catch로 감싸지 않는다 —
+   * 프로덕션 전투 tick 래퍼(`ws/tickHandlerWiring.ts`)가 몬스터 단위로 잡아 로그를 남기고 같은 tick의 다음
+   * 몬스터를 진행한다(`ws/autoFleeLiveWorld.isolation.integration.test.ts`가 고정). `combat/`은 `character/flags`를 import하지
    * 않으므로 `profile` 조립은 연결 계층이 주입한다.
    */
   readonly autoFlee?: AutoFleeSeam

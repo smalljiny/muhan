@@ -103,6 +103,7 @@
 // 미이식 키 줄과 꼬리 `[설정 도움말]…` 줄은 내지 않는다(D8). 이벤트 하나를 두 행으로 쪼개지 않고, 개행·정렬
 // 공백은 EventLog가 이 행에만 pre-wrap으로 보존한다(D13).
 // character:optionCleared(해제 결과)는 오라클(command5.c clear()) 문구 `도망수치 설정이 해제되었습니다.`를 쓴다.
+// 문구는 키별 Record 맵에서 고른다 — 설정 키 enum이 늘면 맵 누락이 컴파일 오류가 된다.
 import {
   isWellFormedMagicObserved,
   type MagicObservedEvent,
@@ -125,8 +126,12 @@ type MagicReceivedEvent = Extract<ServerEvent, { type: 'magic:received' }>
 type ChatSaidEvent = Extract<ServerEvent, { type: 'chat:said' }>
 type ProgressTrainedEvent = Extract<ServerEvent, { type: 'progress:trained' }>
 type CharacterOptionsEvent = Extract<ServerEvent, { type: 'character:options' }>
+type ClearedOptionKey = Extract<ServerEvent, { type: 'character:optionCleared' }>['option']
 
 const HIDE_ATTEMPT_TEXT = '당신은 애써 숨어보려고 합니다.'
+const OPTION_CLEARED_TEXT: Readonly<Record<ClearedOptionKey, string>> = {
+  wimpy: '도망수치 설정이 해제되었습니다.',
+}
 
 /**
  * 이벤트 로그 한 행의 표시 문자열. null이면 로그 줄을 쓰지 않는 이벤트다(진입 소지품 스냅샷 등).
@@ -145,7 +150,7 @@ export function describeEvent(
     return describeCharacterOptions(event)
   }
   if (event.type === 'character:optionCleared') {
-    return '도망수치 설정이 해제되었습니다.'
+    return OPTION_CLEARED_TEXT[event.option]
   }
   if (event.type === 'progress:trained') {
     return describeProgressTrained(event)

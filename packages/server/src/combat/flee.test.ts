@@ -5,8 +5,9 @@ import { F_SET, PWIMPY, PFEARS } from '../world/hexFlags.js'
 import { PALADIN, FIGHTER } from './constants.js'
 
 /**
- * flee — 플레이어 도주 결정(update.c:534~551)의 순수 함수 이식. boolean(도주 여부)만 반환하며 실 이동은
- * movement seam(#99)으로 보류한다.
+ * flee — 플레이어 도주 결정(update.c:534~551)의 순수 함수 이식. boolean(도주 여부)만 반환한다. 호출자는
+ * combatTick 자동 도주 seam(`AutoFleeSeam`, #198)이고, 출구 선택·재배치는 연결 계층(`ws/autoFleeWiring.ts`)이
+ * 도망 명령과 같은 실행 코어로 한다.
  *
  * PWIMPY: hpCurrent<=wimpyValue면 도주(굴림 없음). else-if PFEARS: ff 공식 굴림 후 ff<rng(1,100)면 도주.
  *
