@@ -66,6 +66,21 @@
 // magic:observed는 shared의 isWellFormedMagicObserved로 정확한 판별 타입(MagicObservedEvent)까지 좁혀 쓰고,
 // 좁혀지지 않는 값(스키마 refine이 막아 와이어로는 오지 않는다)은 기본(원시 JSON) 표시를 따른다.
 //
+// 디버프 시전(#230)은 지원 주문의 효과별 공통 한 줄과 달리 주문별 오라클 원문을 그대로 쓴다(spec D13 — 사용자
+// 사전 결정 "문구 오라클 그대로"). 원본은 주문마다 묘사문이 달라 공통 문장으로 묶으면 원문이 사라진다.
+// 변환 규칙: 원문의 `\n` 조각은 앞뒤 공백을 다듬어 공백 하나로 잇고, `%M`·`%s`는 이름, 이름 바로 뒤 조사
+// `이`는 `이(가)`로 병기한다. 그 밖 낱말·대명사 "그"·띄어쓰기·마침표(누락 포함)는 원문 그대로다.
+// magic:cast debuffed(본인)는 effect·resisted로 가른다. 원문 위치(스펙 §3.8 표):
+// - 적용: befuddle magic3.c:794 / blind magic8.c:275 / fear magic8.c:407 / silence magic8.c:540 /
+//   charm magic8.c:760 / drainExp magic7.c:509 + :517(손실량 숫자는 대상에게만 출력되어 쓰지 않는다)
+// - 반탄: fear 면역 magic8.c:391 / charm 반탄 magic8.c:749
+// magic:debuffObserved(같은 방 관찰자)는 첫 `%M`=actor.name, 둘째 `%M`=targetName이다.
+// - 적용: befuddle magic3.c:796 / blind magic8.c:277 / fear magic8.c:409 / silence magic8.c:542 /
+//   charm magic8.c:762 / drainExp magic7.c:511
+// - 반탄: charm magic8.c:751
+// 반탄 원문이 없는 effect의 resisted:true(스키마 refine이 막는다)는 기본(원시 JSON) 표시를 따른다.
+// 디버프 spell_fail은 기존 outcome failed 문구(`당신의 주문이 실패했습니다.`)를 쓴다.
+//
 // chat:said(방 채팅 등 채널 발화)는 `[<채널 표시>] <speakerName>: <text>` 한 줄로 쓴다. 채널 표시는 say면 `말`,
 // 그 밖의 채널(yell·broadcast·emote)은 채널 이름 그대로다(`[yell] 가람: …`). 본인 발화도 같은 형태로 쓴다 —
 // 화자 이름은 서버가 발화 시점에 실어 보내므로 selfCharacterId로 가르지 않는다. 문자열은 React 텍스트 노드로만
@@ -105,6 +120,7 @@
 // character:optionCleared(해제 결과)는 오라클(command5.c clear()) 문구 `도망수치 설정이 해제되었습니다.`를 쓴다.
 // 문구는 키별 Record 맵에서 고른다 — 설정 키 enum이 늘면 맵 누락이 컴파일 오류가 된다.
 import {
+  type DebuffEffectKind,
   isWellFormedMagicObserved,
   type MagicObservedEvent,
   type ServerEvent,
@@ -123,6 +139,7 @@ type ItemObservedEvent = Extract<ServerEvent, { type: 'item:observed' }>
 type InventorySnapshotEvent = Extract<ServerEvent, { type: 'inventory:snapshot' }>
 type MagicCastEvent = Extract<ServerEvent, { type: 'magic:cast' }>
 type MagicReceivedEvent = Extract<ServerEvent, { type: 'magic:received' }>
+type DebuffObservedEvent = Extract<ServerEvent, { type: 'magic:debuffObserved' }>
 type ChatSaidEvent = Extract<ServerEvent, { type: 'chat:said' }>
 type ProgressTrainedEvent = Extract<ServerEvent, { type: 'progress:trained' }>
 type CharacterOptionsEvent = Extract<ServerEvent, { type: 'character:options' }>
@@ -192,6 +209,9 @@ export function describeEvent(
     // 스키마 refine이 보장하는 killed 불변식으로 정확한 판별 타입까지 좁힌다. 좁혀지지 않는 값(와이어로는 오지
     // 않는다)은 기본 표시(원시 JSON)로 둔다.
     return isWellFormedMagicObserved(event) ? describeMagicObserved(event) : JSON.stringify(event)
+  }
+  if (event.type === 'magic:debuffObserved') {
+    return describeDebuffObserved(event)
   }
   if (event.type === 'chat:said') {
     return describeChatSaid(event)
@@ -344,10 +364,139 @@ function describeMagicCast(event: MagicCastEvent): string {
         `당신은 ${event.spellName} 주문을 ${describeSupportTarget(event.target)} 걸었습니다.`,
         describeSupportEffect(event.effect),
       ])
-    // TEMP-debuffed: 주문별 원문은 후속 Story가 채운다
     case 'debuffed':
-      return `당신은 ${event.spellName} 주문을 ${event.targetName}에게 걸었습니다.`
+      return describeDebuffed(event)
   }
+}
+
+// 디버프 효과 하나의 적용·반탄 문구. resisted가 null이면 그 주문에는 반탄 원문이 없다(스키마 refine이 막아
+// 와이어로는 오지 않는다). 효과별 Record라 효과 종류가 늘면 키 누락이 컴파일 오류로 드러난다.
+type DebuffWording<Text> = Record<
+  DebuffEffectKind,
+  { readonly applied: Text; readonly resisted: Text | null }
+>
+
+// 본인 문구(magic:cast debuffed) — 대상 이름만 받는다.
+const DEBUFF_CAST_TEXT: DebuffWording<(target: string) => string> = {
+  befuddle: {
+    applied: (target) =>
+      joinSentences([
+        `당신은 흑기를 땅에 꼿으며 ${target}에게 일종인 흑안법을 걸었습니다.`,
+        '주술을 걸자 갑자기 흑기에서 검은기류가 피어올라 그의 정신을 혼수상태에 빠뜨립니다.',
+      ]),
+    resisted: null,
+  },
+  blind: {
+    applied: (target) =>
+      joinSentences([
+        `당신의 손가락을 ${target}의 눈을 향하고서 실명 주문를 외웁니다.`,
+        '검은안개같은 기운이 손가락에서 나와 그의 눈을 찌르자 괴성을 지릅니다. 악~~ 내눈..',
+      ]),
+    resisted: null,
+  },
+  fear: {
+    applied: (target) =>
+      joinSentences([
+        `당신은 지옥구술을 ${target}에게 던졌습니다.`,
+        '구슬이 펑하고 터지면서 공포의 기운이 그를 둘러쌉니다.',
+        '악~~~ 저리가~~ 갑자기 그가 괴성을 지르면서 공포에 떨기 시작합니다.',
+      ]),
+    resisted: (target) =>
+      joinSentences([
+        `${target}의 주위에 공포의 기운이 둘러쌉니다.`,
+        '하지만, 그가 기합을 지르자 금새 그 기운이 사라졌습니다.',
+      ]),
+  },
+  silence: {
+    applied: (target) =>
+      joinSentences([
+        `당신은 잽싸게 쫓아가 ${target}의 목을 치면서 봉합구 주문을 외웁니다.`,
+        '그는 입을 벌려 말을 하려 하지만 목소리가 들이지 않습니다.',
+      ]),
+    resisted: null,
+  },
+  charm: {
+    applied: (target) =>
+      joinSentences([
+        `당신은 ${target}에게 거울을 비추며 이혼대법을 겁니다.`,
+        '거울을 보고나자 당신을 보면서 괜히 히죽히죽 거립니다. 드디어 맛 갔군.',
+      ]),
+    resisted: () => '상대의 기가 당신의 주문을 반탄시킵니다.',
+  },
+  drainExp: {
+    applied: (target) =>
+      joinSentences([
+        `당신은 ${target}에게 백치술의 주문을 외웁니다.`,
+        '그는 갑자기 멍청해진듯 주위를 두리번 거립니다.',
+        `${target}이(가) 싸웠던 얼마간의 경험들을 잊어버린것 같습니다.`,
+      ]),
+    resisted: null,
+  },
+}
+
+// 관찰자 문구(magic:debuffObserved) — 첫 %M은 시전자, 둘째 %M은 대상 이름이다.
+const DEBUFF_OBSERVED_TEXT: DebuffWording<(actor: string, target: string) => string> = {
+  befuddle: {
+    applied: (actor, target) =>
+      joinSentences([
+        `${actor}이(가) 흑기를 땅에 꼿으며 혼동술의 일종인 흑안법을 ${target}에게 걸었습니다.`,
+        '주술을 걸자 갑자기 흑기에서 검은기류가 피어올라 그의 정신을 혼수상태에 빠뜨립니다.',
+      ]),
+    resisted: null,
+  },
+  blind: {
+    applied: (actor, target) =>
+      joinSentences([
+        `${actor}이(가) 손가락을 ${target}의 눈을 향하고서 실명 주문를 외웠습니다.`,
+        '검은안개같은 기운이 손가락에서 나와 그의 눈을 찌르자 괴성을 지릅니다. 악~~ 내눈..',
+      ]),
+    resisted: null,
+  },
+  fear: {
+    applied: (actor, target) =>
+      joinSentences([
+        `${actor}이(가) ${target}에게 지옥구술을 던졌습니다.`,
+        '구슬이 펑하고 터지자 갑자기 그가 괴성을 지릅니다. 악~~~ 저리가~~',
+        '그는 공포에 떨지만 당신의 눈에는 아무것도 보이지 않습니다.',
+      ]),
+    resisted: null,
+  },
+  silence: {
+    applied: (actor, target) =>
+      joinSentences([
+        `${actor}이(가) 잽싸게 쫓아가 ${target}의 목을 치면서 봉합구 주문을 외웁니다.`,
+        '그는 입을 벌려 말을 하려 하지만 목소리가 들이지 않습니다.',
+      ]),
+    resisted: null,
+  },
+  charm: {
+    applied: (actor, target) =>
+      joinSentences([
+        `${actor}이(가) ${target}에게 거울을 비추며 이혼대법을 겁니다.`,
+        '거울을 보고나자 당신을 보면서 괜히 히죽히죽 거립니다. 저 자식이 미쳤나?',
+      ]),
+    resisted: (actor, target) => `${actor}이(가) 이혼대법을 ${target}에게 걸려고 합니다.`,
+  },
+  drainExp: {
+    applied: (actor, target) =>
+      joinSentences([
+        `${actor}이(가) ${target}에게 백치술의 주문을 외웁니다.`,
+        '그는 갑자기 멍청해진듯 주위를 두리번 거립니다.',
+      ]),
+    resisted: null,
+  },
+}
+
+function describeDebuffed(event: Extract<MagicCastEvent, { outcome: 'debuffed' }>): string {
+  const entry = DEBUFF_CAST_TEXT[event.effect]
+  const text = event.resisted ? entry.resisted : entry.applied
+  return text === null ? JSON.stringify(event) : text(event.targetName)
+}
+
+function describeDebuffObserved(event: DebuffObservedEvent): string {
+  const entry = DEBUFF_OBSERVED_TEXT[event.effect]
+  const text = event.resisted ? entry.resisted : entry.applied
+  return text === null ? JSON.stringify(event) : text(event.actor.name, event.targetName)
 }
 
 function describeMagicReceived(event: MagicReceivedEvent): string {
