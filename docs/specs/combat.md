@@ -626,8 +626,9 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
   - **선공 후 첫 공격 시점(D6)**: 오라클은 선공 때 `LT_ATTCK`를 0으로 초기화해 다음 tick에 바로 때린다. 포트는
     몬스터 행동 주기(`nextActionAt`, 민첩 기반 2~3초)를 그대로 따르므로 첫 공격이 최대 2~3초 늦다. `combatTick`이
     `nextActionAt`을 건드리지 않는 계약 때문이다.
-  - **은신·투명 필터 입력(D7)**: PHIDDN·PDMINV는 영속 경로가 없어 `composeCharacterFlags`가 항상 0을 돌려주므로
-    필터가 실효하지 않는다. PINVIS는 `buffs`의 활성 SINVIS에서 파생되므로, 저장된 활성 투명 버프가 있는 플레이어는
+  - **은신·투명 필터 입력(D7)**: PHIDDN·PDMINV는 `hidden`·`dmInvisible` 필드에서
+    `composeCharacterFlags`가 파생하므로 필터가 실효한다. 두 필드를 켜는 명령은 아직 없어(#247 등) 현재 플레이어에게는 꺼져 있다
+    ([character-flags.md](character-flags.md)). PINVIS는 `buffs`의 활성 SINVIS에서 파생되므로, 저장된 활성 투명 버프가 있는 플레이어는
     MDINVI 없는 몬스터의 후보에서 빠진다. 후보 flags는 진입 때 조립한 전투상태 스냅샷이 아니라 선공 tick 시각에
     `composeCharacterFlags`로 다시 합성한 값(`currentFlags` seam)이라, 버프가 만료된 뒤 첫 행동 tick부터 다시 후보가 된다. 플레이 중 투명 버프를 새로 거는 라이브 경로(버프 시전 #229, 아이템 delivery)는 아직 없다. #122는 공격 주문만 연결했다.
 - **기여자 기준 divergence(오라클보다 좁음)**: 오라클 분배 루프의 게이트는 `find_who(ep->enemy)`다. 즉 그 자리에

@@ -187,7 +187,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 
 **관찰자 비의존 (봉인된 게이트 2개)**: `projectRoomView`는 관찰자를 인자로 받지 않아 오라클의 다음 두 게이트를 구현하지 않는다.
 
-1. **점유자 은신·투명** — 오라클은 `PHIDDN`·`PINVIS`(`PDINVI` 보유자는 예외 통과)·`PDMINV` 플레이어를 방 표시에서 뺀다. 현재 도달 불가: `PHIDDN`·`PDMINV`는 영속 경로가 없어 항상 0이고(`character/flags.ts` 파티션 표), `PINVIS`는 `buffs`(SINVIS)에서 파생되나 그 버프를 거는 라이브 writer가 버프 시전(#229) 전까지 없다.
+1. **점유자 은신·투명** — 오라클은 `PHIDDN`·`PINVIS`(`PDINVI` 보유자는 예외 통과)·`PDMINV` 플레이어를 방 표시에서 뺀다. 현재 도달 불가: `PHIDDN`·`PDMINV`는 `hidden`·`dmInvisible` 필드에서 파생되나(`character/flags.ts` 파티션 표) 그 필드를 켜는 명령이 없고(#247), `PINVIS`는 `buffs`(SINVIS)에서 파생되나 그 버프를 거는 라이브 writer가 버프 시전(#229) 전까지 없다.
 2. **광원·실명** — 오라클은 어두운 방에서 광원이 없거나 관찰자가 `PBLIND`면 방 표시 전체를 숨긴다. 이 포트는 `RDARK`·`has_light`를 모델링하지 않았다. `PBLIND`는 `statusEffects`에서 파생되고 라이브(#189, 개안술 #228)이므로 실명 플레이어에게도 방 내용이 그대로 표시되는 차이가 지금 재현된다. 게이트 구현은 #129 담당이다.
 
 두 게이트 모두 관찰자 캐릭터를 변환 인자로 요구하므로, 여는 순간 `world:room`이 방 단위 fan-out 캐시가 아니라 수신자별 페이로드가 된다. 버프 시전(#229)·실명 게이트(#129) 또는 광원 이식 토픽이 이 반환 계약을 함께 재검토해야 한다.
@@ -227,7 +227,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 - **dangling 1b 순서(known-divergence)** — 포트 게이트 순서는 dangling(1b)이 맨 앞이라, dangling 출구에서 전투·경비 조건이 겹쳐도 dangling 문구가 먼저 나온다. 오라클은 전투·경비를 먼저 본다.
 - **도망 후보 필터 범위(known-divergence)** — 등반(`XCLIMB`·`XDCLIM`)·무소지(`XNAKED`)·성별(`XFEMAL`·`XMALES`)·비행(`XFLYSP`)은 후보 필터에 적용하지 않는다. 이동 게이트의 같은 조건이 stub이라 둘을 맞췄고 #199 3단계가 함께 연다.
 - **도망 후 함정 미이식** — 도착 후 `check_traps`(command7.c:131)를 이식하지 않는다. 이동 경로도 함정을 이식하지 않았다(A4 §5 범위 밖). 방 추적(`RPTRAK`)도 기록하지 않는다.
-- **도망 시 `PHIDDN` 미해제** — 오라클은 출구가 정해지면 `PHIDDN`을 해제하지만 `PHIDDN`은 영속·라이브 소유 경로가 없는 비트(항상 0)라 해제를 생략한다(`character/flags.ts` 규약, `study.ts`·`get.ts`와 같다). 은신 상태를 도입하는 토픽이 함께 연다.
+- **도망 시 `PHIDDN` 미해제** — 오라클은 출구가 정해지면 `PHIDDN`을 해제하지만 `PHIDDN`은 `hidden` 필드에서 파생되나 은신을 켜는 명령이 아직 없어 플레이어에게 항상 꺼져 있으므로 해제를 생략한다(`study.ts`·`get.ts`와 같다). 은신 명령(#247)이 `setHidden(c, null)`로 함께 연다.
 - **되돌아옴(`bounced`) 방송 없음** — 오라클은 출발 방에 "도망을 갑니다"를, 되돌아오면 대상 방에 도착을 방송하지만 포트는 둘 다 하지 않는다. 실제 이동이 없어 재현하면 `world:presence`가 점유자 목록과 어긋난다.
 - **도망 연타 대기 없음** — 오라클의 도망 대기 검사(`t < MAX(LT_ATTCK.ltime, LT_SPELL.ltime)`)는 과거 시각 비교라 죽은 분기라서 이식하지 않는다. 연타는 계정별 인바운드 프레임 한도만 받는다.
 - **자동 도주 미연결** — PWIMPY·PFEARS 도주(`decideFlee`)는 이동 dispatch에 연결되지 않았다([`combat.md`](combat.md) §도망 명령).
