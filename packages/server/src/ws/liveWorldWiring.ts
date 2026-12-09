@@ -59,10 +59,12 @@ import {
   assembleAndBindUpDmgExpiry,
 } from './tickHandlerWiring.js'
 import { createUpDmgExpiry, type UpDmgExpire } from './upDmgExpiry.js'
+import { createUpDmgDeps } from './upDmgWiring.js'
 import type { AttackHandlerDeps } from './handlers/attack.js'
 import type { CastHandlerDeps } from './handlers/cast.js'
 import type { FleeHandlerDeps } from './handlers/flee.js'
 import type { HideHandlerDeps } from './handlers/hide.js'
+import type { UpDmgHandlerDeps } from './handlers/upDmg.js'
 import { createHideWiring } from './hideWiring.js'
 import { createCastDeps } from './castWiring.js'
 import { createFleeDeps } from './fleeWiring.js'
@@ -277,6 +279,12 @@ export interface LiveWorldWiring {
    * by-character 방 리졸버·이름 리졸버·방 송신기·presence 방송기·시계·logger)는 기존 인스턴스다(#3).
    */
   readonly hideDeps: HideHandlerDeps
+  /**
+   * combat:upDmg 연결용 잠력격발 의존(#249). 굴림 seam만 새로 1회 만들고, 만료 정리 루틴은 아래 `upDmgExpiry`와
+   * **같은 참조**(D21), 나머지(레지스트리·마킹·by-character 방 리졸버·이름 리졸버·방 송신기·시계·logger)는 기존
+   * 인스턴스다(#3).
+   */
+  readonly upDmgDeps: UpDmgHandlerDeps
   /**
    * item:get 연결용 줍기 의존. 신규 원재료 없이 위에서 만든 인스턴스(레지스트리·by-character 방 리졸버·
    * markCharacterDirty·이름 리졸버·방 송신기·시계·logger)를 그대로 재사용해 1회 조립한다(#3).
@@ -722,6 +730,19 @@ export function createLiveWorldWiring(
     logger: bundle.logger,
   })
   assembleAndBindUpDmgExpiry(bundle, upDmgExpiry)
+  // 잠력격발 명령 deps(#249, upDmgWiring.ts) — 굴림 seam(공격과 같은 mrand)만 새로 만들고 루틴은 같은 참조다.
+  const upDmgDeps = createUpDmgDeps({
+    liveRegistry: bundle.liveRegistry,
+    combatRegistry,
+    markCharacterDirty,
+    now: bundle.now,
+    resolveRoom,
+    resolveCharacterName,
+    sendToRoom,
+    upDmgExpiry,
+    mrand: defaultCombatRng,
+    logger: bundle.logger,
+  })
 
   assembleAndBindHealthPulse(bundle, {
     combatRegistry,
@@ -741,6 +762,7 @@ export function createLiveWorldWiring(
     castDeps,
     fleeDeps,
     hideDeps: hide.hideDeps,
+    upDmgDeps,
     getDeps,
     inventoryDeps,
     combatRegistry,

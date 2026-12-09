@@ -15,13 +15,14 @@ export type CommandDepsWiring = Pick<
   | 'inventoryDeps'
   | 'fleeDeps'
   | 'hideDeps'
+  | 'upDmgDeps'
   | 'releaseStealth'
 >
 
 /**
  * 명령 레지스트리 deps를 조립한다.
  *
- * 채팅 화자 이름은 호출자가 넘기는 리졸버를 쓴다. 규칙 명령(move·train·study·attack·cast·get·inventory·flee·hide)
+ * 채팅 화자 이름은 호출자가 넘기는 리졸버를 쓴다. 규칙 명령(move·train·study·attack·cast·get·inventory·flee·hide·upDmg)
  * deps는 묶음에서만 온다 — 묶음이 없으면 미등록(unknown_type)이다. 둘 다 없으면 undefined(채팅은 이름 출처가 없어 미전달).
  * 채팅 은신 해제 헬퍼(#247)도 묶음에서만 온다.
  */
@@ -50,5 +51,6 @@ export function buildGameCommandDeps(
     inventory: wiring.inventoryDeps,
     flee: wiring.fleeDeps,
     hide: wiring.hideDeps,
+    upDmg: wiring.upDmgDeps,
   }
 }

@@ -6,6 +6,7 @@ import type { ActorContext } from './actorContext.js'
 import type { ChannelPort } from './channelPort.js'
 import type { PermissionPort } from './permissionPort.js'
 import type { HideHandlerDeps } from './handlers/hide.js'
+import type { UpDmgHandlerDeps } from './handlers/upDmg.js'
 import { createHideCooldowns } from './hideCooldowns.js'
 import { makeRoom } from '../world/roomFixtures.testutil.js'
 
@@ -472,6 +473,56 @@ describe('dispatch', () => {
         events: [{ type: 'world:hid', succeeded: true }],
       })
       expect(register).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('combat:upDmg 조건부 등록 (#249)', () => {
+    it('upDmg deps가 없으면 combat:upDmg는 미등록이라 rejected{unknown_type}이다', () => {
+      const result = dispatch(
+        createCommandRegistry(testChannelPort),
+        { type: 'combat:upDmg' },
+        testActor,
+        testPermission,
+      )
+      expect(result.outcome).toBe('rejected')
+      expect(result.events).toEqual([expect.objectContaining({ code: 'unknown_type' })])
+    })
+
+    it('upDmg deps가 있으면 combat:upDmg를 잠력격발 핸들러로 디스패치한다', () => {
+      const live = {
+        character: { _id: 'char-1', class: 4, level: 5, stats: [10, 17, 10, 10, 10] },
+        inventory: [],
+      }
+      const upDmg = {
+        liveRegistry: { get: () => live, register: vi.fn() },
+        combatRegistry: { get: () => undefined, register: vi.fn() },
+        resolveRoom: () => makeRoom({ roomId: 5, occupants: new Set(['char-1']) }),
+        now: () => 1000,
+        markCharacterDirty: vi.fn(),
+        upDmgRng: () => 1,
+        upDmgExpiry: () => 'none',
+        resolveCharacterName: () => '가람',
+        sendToRoom: vi.fn(),
+        logger: { error: vi.fn() },
+      } as unknown as UpDmgHandlerDeps
+      const result = dispatch(
+        createCommandRegistry(testChannelPort, { upDmg }),
+        { type: 'combat:upDmg', id: 'req-1' },
+        testActor,
+        testPermission,
+      )
+      // class 4는 무적 미만 — 핸들러의 클래스 거부가 나오면 등록·디스패치가 된 것이다.
+      expect(result).toEqual({
+        outcome: 'handled',
+        events: [
+          {
+            type: 'error',
+            code: 'rule_rejected',
+            message: '무적만 사용할 수 있는 기술입니다.',
+            correlationId: 'req-1',
+          },
+        ],
+      })
     })
   })
 
