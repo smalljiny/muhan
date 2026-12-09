@@ -1,10 +1,16 @@
-import { spellByNo, type ClientCommand, type RoomNode, type ServerEvent } from 'shared'
+import {
+  spellByNo,
+  type ClientCommand,
+  type CreatureInstance,
+  type RoomNode,
+  type ServerEvent,
+} from 'shared'
 import { assemblePlayerCombatState, toCarry } from '../../combat/assemblePlayerCombatState.js'
 import { applyVitals } from '../../combat/applyVitals.js'
 import { toCombatant } from '../../combat/combatant.js'
 import { registerEnemy } from '../../combat/enmity.js'
 import type { PlayerCombatState } from '../../combat/playerState.js'
-import { toCaster } from '../../magic/caster.js'
+import { toCaster, type Caster } from '../../magic/caster.js'
 import { spellCooldownSeconds } from '../../magic/castCooldown.js'
 import { applyDebuffToCreature, castDebuff, type DebuffCastResult } from '../../magic/castDebuff.js'
 import type { DebuffCastRule } from '../../magic/debuffSpells.js'
@@ -93,28 +99,12 @@ export function createCastDebuff(
   deps: CastDebuffDeps,
 ): (input: DebuffCastInput) => ServerEvent | readonly ServerEvent[] {
   return (input) => {
-    const { command, casterId, room, now, rule } = input
+    const { casterId, rule } = input
 
-    // 1. 조립 → 게이트 ⑧ → 주문명(부작용 없음).
-    const state = assemblePlayerCombatState(
-      input.live,
-      input.flags,
-      input.registered === undefined ? undefined : toCarry(input.registered),
-    )
-    const caster = toCaster(state)
-    const gate = checkDebuffGates(caster, rule, room)
-    if (!gate.ok) return makeErrorEvent('rule_rejected', gate.message, command.id)
-    const spellName = spellByNo(rule.spellNo)?.koreanName
-    if (spellName === undefined) {
-      return makeErrorEvent('internal', '주문 카탈로그 항목을 찾을 수 없습니다', command.id)
-    }
-
-    // 2. 대상 해석(부작용 없음).
-    const target = resolveDebuffTarget(deps, room, casterId, input.flags, rule, input.selector)
-    if (target.kind === 'rejected') {
-      return makeErrorEvent('rule_rejected', target.message, command.id)
-    }
-    const { creature } = target
+    // 1·2. 조립 → 게이트 ⑧ → 주문명 → 대상 해석(부작용 없음).
+    const resolved = resolveDebuff(deps, input)
+    if (!resolved.ok) return resolved.error
+    const { state, caster, spellName, creature } = resolved
 
     // 3. 등록 → 실행(마나 write-through).
     deps.combatRegistry.register(state)
@@ -122,45 +112,111 @@ export function createCastDebuff(
 
     // 4. 몬스터 반영·적대 등록(applied만).
     if (result.kind === 'applied') {
-      applyDebuffToCreature(creature, result.outcome, now)
+      applyDebuffToCreature(creature, result.outcome, input.now)
       if (rule.enmity) registerEnemy(creature, casterId)
     }
 
     // 5. 관찰자 통지 — 던지지 않는다.
-    if (isObserved(rule, result)) {
-      const resisted = result.kind === 'resisted'
-      broadcastToObservers(deps, room, casterId, {
-        observed: (name) =>
-          buildDebuffObservedEvent(
-            { characterId: casterId, name },
-            spellName,
-            rule,
-            creature.name,
-            resisted,
-          ),
-        killed: false,
-        logFields: { casterId, targetInstanceId: creature.instanceId },
-      })
-    }
+    if (isObserved(rule, result)) notifyDebuff(deps, input, spellName, creature, result)
 
-    // 6. 반영 — 되쓰기 직전 재조회.
-    const relive = deps.liveRegistry.get(casterId)
-    if (relive === undefined) return makeErrorEvent('internal', LIVE_MISSING, command.id)
-    const character = applyVitals(relive.character, state)
-    if (result.kind === 'applied') {
-      // 재조립 前에 등록 상태에 쓴다 — `toCarry`가 새 전투상태로 이어 나른다.
-      const registeredState = deps.combatRegistry.get(casterId) ?? state
-      registeredState.nextCastAt = now + spellCooldownSeconds(state.class)
-    }
-    const nextLive = { ...relive, character }
-    deps.liveRegistry.register(nextLive)
-    refreshCombatState(deps, nextLive, now)
-    deps.markCharacterDirty(casterId, character)
-
-    // 7. 응답.
-    return [
-      buildDebuffCastEvent(spellName, creature.name, rule, result),
-      characterStatsEvent(character, now),
-    ]
+    // 6·7. 반영 → 응답.
+    return finishDebuffCaster(deps, input, state, result, { spellName, targetName: creature.name })
   }
+}
+
+/** 1·2단계 결과 — 거부(응답 이벤트) 또는 실행에 필요한 조립 상태·시전자 어댑터·주문명·대상 몬스터. */
+type ResolvedDebuff =
+  | { readonly ok: false; readonly error: ServerEvent }
+  | {
+      readonly ok: true
+      readonly state: PlayerCombatState
+      /** `state`에 write-through 되는 어댑터 — 게이트와 실행이 같은 인스턴스를 쓴다. */
+      readonly caster: Caster
+      readonly spellName: string
+      readonly creature: CreatureInstance
+    }
+
+/**
+ * 1·2단계 — 전투상태 순수 조립(등록 상태 carry) → `checkDebuffGates`(⑧) → 주문명 조회 →
+ * `resolveDebuffTarget`(부작용 없음). 거부는 `error{rule_rejected}`(id 반향)다.
+ */
+function resolveDebuff(deps: CastDebuffDeps, input: DebuffCastInput): ResolvedDebuff {
+  const { command, casterId, room, rule } = input
+  const state = assemblePlayerCombatState(
+    input.live,
+    input.flags,
+    input.registered === undefined ? undefined : toCarry(input.registered),
+  )
+  const caster = toCaster(state)
+  const gate = checkDebuffGates(caster, rule, room)
+  if (!gate.ok) return rejected('rule_rejected', gate.message, command.id)
+  const spellName = spellByNo(rule.spellNo)?.koreanName
+  if (spellName === undefined) {
+    return rejected('internal', '주문 카탈로그 항목을 찾을 수 없습니다', command.id)
+  }
+  const target = resolveDebuffTarget(deps, room, casterId, input.flags, rule, input.selector)
+  if (target.kind === 'rejected') return rejected('rule_rejected', target.message, command.id)
+  return { ok: true, state, caster, spellName, creature: target.creature }
+}
+
+function rejected(
+  code: 'rule_rejected' | 'internal',
+  message: string,
+  correlationId: string | undefined,
+): ResolvedDebuff {
+  return { ok: false, error: makeErrorEvent(code, message, correlationId) }
+}
+
+/** 5단계 — 같은 방 관찰자에게 `magic:debuffObserved`를 보낸다(처치가 없어 `killed: false`). */
+function notifyDebuff(
+  deps: CastDebuffDeps,
+  input: DebuffCastInput,
+  spellName: string,
+  creature: CreatureInstance,
+  result: DebuffCastResult,
+): void {
+  const { casterId, room, rule } = input
+  const resisted = result.kind === 'resisted'
+  broadcastToObservers(deps, room, casterId, {
+    observed: (name) =>
+      buildDebuffObservedEvent(
+        { characterId: casterId, name },
+        spellName,
+        rule,
+        creature.name,
+        resisted,
+      ),
+    killed: false,
+    logFields: { casterId, targetInstanceId: creature.instanceId },
+  })
+}
+
+/**
+ * 6·7단계 — 라이브 재조회 → `applyVitals`(MP) → (applied) 다시 읽은 등록 상태에 `nextCastAt` →
+ * `liveRegistry.register` → `refreshCombatState` → `markCharacterDirty` 1회 → `[magic:cast, character:stats]`.
+ */
+function finishDebuffCaster(
+  deps: CastDebuffDeps,
+  input: DebuffCastInput,
+  state: PlayerCombatState,
+  result: DebuffCastResult,
+  names: { readonly spellName: string; readonly targetName: string },
+): readonly ServerEvent[] | ServerEvent {
+  const { command, casterId, now, rule } = input
+  const relive = deps.liveRegistry.get(casterId)
+  if (relive === undefined) return makeErrorEvent('internal', LIVE_MISSING, command.id)
+  const character = applyVitals(relive.character, state)
+  if (result.kind === 'applied') {
+    // 재조립 前에 등록 상태에 쓴다 — `toCarry`가 새 전투상태로 이어 나른다.
+    const registeredState = deps.combatRegistry.get(casterId) ?? state
+    registeredState.nextCastAt = now + spellCooldownSeconds(state.class)
+  }
+  const nextLive = { ...relive, character }
+  deps.liveRegistry.register(nextLive)
+  refreshCombatState(deps, nextLive, now)
+  deps.markCharacterDirty(casterId, character)
+  return [
+    buildDebuffCastEvent(names.spellName, names.targetName, rule, result),
+    characterStatsEvent(character, now),
+  ]
 }

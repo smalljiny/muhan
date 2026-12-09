@@ -175,7 +175,8 @@ describe('디버프 시전 — 은신 해제(#247)', () => {
     ['대상 거부', hidden(), cast(SPELL_NO.SBEFUD, { target: '없는것' })],
     ['성공', hidden(), cast(SPELL_NO.SBEFUD)],
   ] as const)('%s도 은신을 푼다', (_label, factory, command) => {
-    const h = castSetupFor(factory, { creatures: [victim()], rng: spyRng([1]).rng })
+    // 성공 갈래는 혼동 굴림 3회(spell_fail 1 → dice(2,6) 3·4)를 모두 소비한다. 거부 갈래는 굴리지 않는다.
+    const h = castSetupFor(factory, { creatures: [victim()], rng: spyRng([1, 3, 4]).rng })
     run(h.handler, command)
     expect(h.releaseStealth).toHaveBeenCalledTimes(1)
     expect(h.liveRegistry.get(CASTER_ID)?.character.hidden).toBeNull()
