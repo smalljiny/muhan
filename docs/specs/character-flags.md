@@ -228,7 +228,7 @@ toPlayerCombatState(character, effectiveContext, weaponDamage, flags: string): P
 
 ## 관련 문서
 
-- [persistence.md](persistence.md) — `characterSchema` 필드 표, v6 backfill 체인
+- [persistence.md](persistence.md) — `characterSchema` 필드 표, backfill 체인(V2~V7)
 - [combat.md](combat.md) — `toPlayerCombatState`, 명중 임계 PFEARS/PBLIND, PALADIN 성향 보정
 - [magic-progression.md](magic-progression.md) — study·teach 게이트, `statusEffects` 헬퍼
 - [items-equipment.md](items-equipment.md) — `alignmentAllowed` 착용 게이트
