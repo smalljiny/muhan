@@ -165,7 +165,7 @@ upDmg: z
 
 | 단계 | 내용 |
 |---|---|
-| (a) 최종 문서 | 기준 문서는 등록된 전투상태가 있으면 `applyVitals(live.character, 등록 상태)`(세션 중 hp·mp의 진실은 전투상태), 없으면 `live.character`. 여기에 `upDmg = { until: null, readyAt: 유지 }`를 얹는다. hp·mp는 기준 문서 값 그대로이고 새 최대치로 클램프하지 않는다 |
+| (a) 최종 문서 | 기준 문서는 등록된 전투상태가 있으면 `applyVitals(live.character, 등록 상태)`(세션 중 hp·mp의 진실은 전투상태), 없으면 `live.character`. 여기에 `upDmg = { until: null, readyAt: 유지 }`를 얹는다. hp·mp는 기준 문서 값 그대로이고 새 최대치로 클램프하지 않는다. 전투상태 hp가 음수면 문서는 `applyVitals`로 0이 되지만 (b)에서 재조립된 전투상태는 `toCarry`로 원래 음수를 이어받는다 |
 | (b) 재조립 | 등록된 전투상태가 있으면 최종 문서를 담은 라이브 값으로 `refreshCombatState`를 불러 PUPDMG가 꺼진 flags로 다시 조립·등록한다 |
 | (c) register | 최종 문서로 라이브 `register`. **만료 확정** 시점이며, 이후 라이브 `until`이 null이라 다음 호출은 이 캐릭터를 처리하지 않는다 |
 | (d) 마킹 | 같은 최종 문서로 `markCharacterDirty` |
@@ -211,7 +211,7 @@ upDmg: z
 
 ### 오프라인 보정과 재시작 복원
 
-원본 로그인 루프는 LT_UPDMG까지 민다(`player.c:121-126`). 포트는 `shiftCharacterTimers`가 `delta = now - lastSeenTick > 0`일 때 `upDmg.until`(null 아님)과 `readyAt`을 함께 `delta`만큼 민다. 원본의 `MIN(t, ltime)` 하한 클램프는 옮기지 않았다.
+원본 로그인 루프는 LT_UPDMG까지 민다(`player.c:121-126`). 포트는 `shiftCharacterTimers`가 `delta = now - lastSeenTick > 0`일 때 `upDmg.until`(null 아님)과 `readyAt`을 함께 `delta`만큼 민다. 원본의 `MIN(t, ltime)` 상한 클램프(미래 시각을 `t` 이하로 제한)는 옮기지 않았다.
 
 보정은 저장 시점의 잔여 시간 `until - lastSeenTick`을 보존할 뿐 활성 여부를 정하지 않는다. 틱 단조 증가(`now >= lastSeenTick`, 부팅 틱을 epoch 초에서 복원)를 전제로 다음 경우로 나뉜다.
 

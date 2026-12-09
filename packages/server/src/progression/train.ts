@@ -150,11 +150,11 @@ export function train(
   flags: string,
   now: number,
 ): TrainResult {
-  // ── Gate 0: 초인·실명 (command7.c:546-557) — 해제보다 앞이라 거부 시 문서 불변 ──
+  // ── Gate 0: 초인·실명 (command7.c:539-555) — 해제보다 앞이라 거부 시 문서 불변 ──
   if (char.class === CARETAKER) return { ok: false, reason: 'caretaker-forbidden' }
   if (F_ISSET(flags, PBLIND)) return { ok: false, reason: 'blind' }
 
-  // ── 잠력격발 해제 (command7.c:559-565) — 이후 게이트가 거부해도 남는다 ──────────
+  // ── 잠력격발 해제 (command7.c:556-564) — 이후 게이트가 거부해도 남는다 ──────────
   const released = releaseUpDmg(char, now)
   const subject = released ?? char
   const reject = (reason: Extract<TrainResult, { ok: false }>['reason']): TrainResult =>
