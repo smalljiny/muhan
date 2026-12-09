@@ -115,7 +115,13 @@ export function setChaos(c: Character, on: boolean): Character {
   return { ...c, chaos: on }
 }
 
-/** 자동 도망 임계값을 대입한다. `null`이면 끈다. `threshold`는 2 이상 정수. */
+/**
+ * 자동 도망 임계값을 대입한다. `null`이면 끈다. `threshold`는 2 이상 정수.
+ *
+ * 호출처는 설정·해제 핸들러(`ws/handlers/options.ts`, #198)다 — `설정 도망수치 [N]`은 해석된 임계값을,
+ * `해제 도망수치`는 `null`을 넘긴다. 오라클 인자 해석(1·생략 → 10, short 잘림, 최소 2)은
+ * `character/wimpyThreshold.ts` `resolveWimpyThreshold`가 하고 이 함수는 결과를 저장만 한다.
+ */
 export function setWimpy(c: Character, threshold: number | null): Character {
   if (threshold === null) return { ...c, wimpy: null }
   assertIntAtLeast('threshold', threshold, 2)
