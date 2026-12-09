@@ -39,11 +39,12 @@ import { F_ISSET, OHIDDN, OSCENE, OINVIS, MHIDDN, MINVIS } from './hexFlags.js'
  *    내용이 그대로 표시되는 차이가 지금 재현된다. 게이트 구현(이 함수의 반환 계약 재검토 포함)은
  *    #129 담당이다.
  *
- * **같은 전제에 기대는 두 번째 지점**: `ws/presenceBroadcaster.ts`의 `world:presence`도 `announce`가
+ * **같은 전제에 기대는 두 번째 지점**: `ws/presenceBroadcaster.ts`의 `world:presence`는 `announce`가
  * false여도 `subject`(characterId·name)를 싣고, 클라이언트는 announce와 무관하게 그 사람을 점유자
- * 목록에 넣는다. 1번 게이트를 열 때 이 함수만 고치면 `world:room`에서 숨긴 사람이 presence 델타로 목록에
- * 다시 나타난다 — 함께 열어야 한다. PHIDDN 몫은 숨어(#247)의 presence 단계(숨은 주체 등장 미전송)가
- * 닫고, PINVIS·PDMINV 몫은 #129에 남는다.
+ * 목록에 넣는다. PHIDDN 몫은 닫혔다(#247) — 숨은 주체의 등장(`moved-in`·`entered`)은 이벤트 자체를
+ * 보내지 않고(`world/presence.ts` `isPresenceListed`), 같은 방에서 은신이 켜지고 풀리면 `concealed`·
+ * `revealed`(announce false)로 관찰자 목록에서 빼고 넣는다. 출발(`moved-out`)은 원본대로 보낸다. PINVIS·
+ * PDMINV 몫은 #129에 남는다 — 1번 게이트를 그쪽으로 넓힐 때 `isPresenceListed`도 함께 넓혀야 한다.
  *
  * **세 번째 지점**: `ws/handlers/attack.ts`의 `buildObservedEvent`가 보내는 `combat:observed`도
  * 공격자의 `characterId`·이름을 가시성 게이트 없이 방 점유자 전원에게 싣는다(D7). 숨은 공격자가

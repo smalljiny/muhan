@@ -221,7 +221,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   // 방 입·퇴장 통지 — 같은 방의 다른 사람이 들어오거나 나갈 때 그 방에 있는 수신자에게 발생하는 델타.
   // roomId는 통지가 일어난 방(수신자가 지금 있는 방)이다.
   //
-  // change는 네 변화의 판별 유니온이다:
+  // change는 여섯 변화의 판별 유니온이다:
   // - moved-out(이동 퇴장): 걸어서 또는 도망으로(`fled`) 이 방을 떠났다. direction은 원본 `%s`에 들어가는 출구 이름(ExitEdge.name)
   //   그대로이며 moved-out에만 있고 비어 있을 수 없다. fled는 도망(combat:flee)으로 떠났는지다 — 표시 문구만
   //   가르고 점유자 목록 갱신은 같다. 생산자가 빠뜨리지 않도록 필수이며 moved-out에만 있다(v19).
@@ -235,9 +235,11 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   // arrived 성격(점유자 목록에 추가)은 moved-in·entered·revealed, departed 성격(목록에서 제거)은
   // moved-out·exited·concealed다.
   //
-  // announce는 원본 문장을 출력할지 여부다 — 은신·투명 등의 억제는 이벤트를 막지 않고 announce만 false로
-  // 만든다(목록 갱신은 항상 일어난다). 조합 규칙(방향 필수·exited 무음)은 refine 없이 strictObject 판별
-  // 유니온이 파싱 단계에서 강제한다 — 다른 변화에 direction이 붙으면 strict가 거부한다.
+  // announce는 원본 문장을 출력할지 여부다. DM 투명 등의 억제는 이벤트를 막지 않고 announce만 false로
+  // 만든다(목록 갱신은 일어난다). 단 은신(PHIDDN) 주체의 moved-in·entered는 subject 이름이 새지 않도록
+  // 다른 관찰자에게 이벤트 자체를 보내지 않는다(v20, #247). 출발(moved-out)은 원본대로 은신과 무관하게
+  // 방송한다. 조합 규칙(방향 필수·exited·concealed·revealed 무음 — announce 리터럴 false)은 refine 없이
+  // strictObject 판별 유니온이 파싱 단계에서 강제한다 — 다른 변화에 direction이 붙으면 strict가 거부한다.
   //
   // subject.kind는 G5 확장 판별자다 — 지금은 'player'뿐이고, 이후 'creature'를 추가할 수 있다.
   // subject.name은 world:room의 occupants[].name과 같은 출처를 쓴다.
