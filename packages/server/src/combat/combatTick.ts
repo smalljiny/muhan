@@ -401,8 +401,9 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
 
     // MMAGIC 주문 분기 — 시전 성공('cast')이면 그 라운드 근접만 스킵한다(update.c:348).
     // MCHARM 단순화: 오라클 p는 is_charm_crt(name, target) && MCHARM(시전자 특정)이고 시전 확률 굴림
-    // 뒤에 !p로 억제하나(굴림 소비), 여기서는 MCHARM을 blanket no-cast로 근사한다(굴림 미소비, charmer
-    // 특정·charm 전반은 A2/A7 범위 밖). 시전 치사(D7)를 제외하면 반격은 주문과 무관하게 유지한다.
+    // 뒤에 !p로 억제하나(굴림 소비), 여기서는 MCHARM을 blanket no-cast로 근사한다(굴림 미소비). 플레이어
+    // 이혼대법 시전(#230)이 MCHARM·`charmedUntil`을 쓴다. 매혹 목록(시전자 특정·근접 억제)은 미이식(OQ3).
+    // 시전 치사(D7)를 제외하면 반격은 주문과 무관하게 유지한다.
     let castIncoming: IncomingAction | null = null
     if (F_ISSET(creature.flags, MMAGIC) && !F_ISSET(creature.flags, MCHARM)) {
       if (deps.rng(1, 100) <= MONSTER_SPELL_CAST_CHANCE) {
