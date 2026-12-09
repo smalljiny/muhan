@@ -1,0 +1,95 @@
+import { type Character } from 'shared'
+import { F_SET, PHIDDN, PDMINV, PWIMPY, PCHAOS, PFAMIL } from '../world/hexFlags.js'
+
+/**
+ * character/personalityFlags — 비-타이머 성격 플래그 5종의 **비트 변환과 갱신 seam**.
+ * 영속 명명 필드(characterSchema의 hidden·dmInvisible·chaos·wimpy·family)가 기준이고 hex 비트는
+ * 항상 파생값이다(flags.ts의 "raw flags 영속 필드를 두지 않는다" 규약). 표현·비트·갱신을 이 파일 한
+ * 곳에 모으고, 합성과 파티션 표는 flags.ts가 맡는다.
+ *
+ * ## 성격 플래그 5종
+ *
+ * | 필드 | 비트 | 켜짐 조건 |
+ * |---|---|---|
+ * | `hidden` | PHIDDN(1) | `hidden != null && hidden.until >= now` |
+ * | `dmInvisible` | PDMINV(10) | `dmInvisible === true` |
+ * | `wimpy` | PWIMPY(14) | `wimpy != null` |
+ * | `chaos` | PCHAOS(28) | `chaos === true` |
+ * | `family` | PFAMIL(55) | `family != null` |
+ *
+ * 은신만 절대 틱 타이머다(오라클 300초 자동 해제, D4). 만료된 `hidden`은 지우지 않고 비트만 내지
+ * 않는다(buffs 선례). 필드가 없거나 null/false면 꺼짐이다.
+ *
+ * ## 끄기 = null/false 대입 (D3)
+ * 갱신 함수는 필드를 삭제하지 않고 `null`(객체 필드) 또는 `false`(boolean 필드)를 대입한다.
+ * flush는 `$set`만 쓰고 `$unset` 경로가 없어, 키를 지우면 영속 문서에 이전 값이 남는다.
+ *
+ * ## 오라클 해석은 호출자 몫 (스펙 §3.4)
+ * 갱신 함수는 이미 해석된 값을 저장만 한다. 예컨대 wimpy "인자 1 → 10, 최소 2" 같은 변환이나 은신
+ * 만료 시각(시도 시각 + 300초) 계산은 해당 명령(`set`·숨어)이 한다. 스키마 범위 밖 값은 호출자 버그로
+ * 보고 `RangeError`를 던진다(D14) — flush 단계의 스키마 거부는 로그만 남아 원인 추적이 어렵다.
+ *
+ * ## 의존 방향 — 연결 계층만 소비한다 (순환 의존 없음)
+ * 이 모듈은 `shared`(Character 타입)와 `world/hexFlags`(비트 상수·F_SET)만 import한다. `combat/`·
+ * `magic/` 프로덕션 소스는 `character/personalityFlags.js`를 import하지 않는다(flags.ts와 같은 규약).
+ *
+ * 확인(import 문만 매칭): `grep -rn "from '.*character/personalityFlags" packages/server/src/combat
+ * packages/server/src/magic --include='*.ts'` → 프로덕션 소스 0건. 테스트 파일은 이 제약 밖이라
+ * 매칭될 수 있다 — 테스트는 런타임 모듈 그래프에 들어가지 않아 순환을 만들지 않는다.
+ */
+
+const ZERO16 = '0000000000000000'
+
+/**
+ * projectPersonalityFlags — 성격 플래그 5종을 16자 P-flag hex로 변환한다(입력 불변, 순수 함수).
+ *
+ * @param character 읽기 대상 캐릭터.
+ * @param now 현재 절대 틱. 은신의 `until >= now` 활성 판정 기준.
+ */
+export function projectPersonalityFlags(character: Character, now: number): string {
+  let hex = ZERO16
+  if (character.hidden != null && character.hidden.until >= now) hex = F_SET(hex, PHIDDN)
+  if (character.dmInvisible === true) hex = F_SET(hex, PDMINV)
+  if (character.wimpy != null) hex = F_SET(hex, PWIMPY)
+  if (character.chaos === true) hex = F_SET(hex, PCHAOS)
+  if (character.family != null) hex = F_SET(hex, PFAMIL)
+  return hex
+}
+
+/** 정수이고 min 이상이 아니면 RangeError를 던진다(스키마 범위와 같은 경계). */
+function assertIntAtLeast(name: string, value: number, min: number): void {
+  if (!(Number.isInteger(value) && value >= min)) {
+    throw new RangeError(`${name}은(는) ${min} 이상 정수여야 한다: ${value}`)
+  }
+}
+
+/** 은신 만료 절대 틱을 대입한다. `null`이면 끈다. `until`은 0 이상 정수. */
+export function setHidden(c: Character, until: number | null): Character {
+  if (until === null) return { ...c, hidden: null }
+  assertIntAtLeast('until', until, 0)
+  return { ...c, hidden: { until } }
+}
+
+/** DM 투명(PDMINV)을 켜거나 끈다. */
+export function setDmInvisible(c: Character, on: boolean): Character {
+  return { ...c, dmInvisible: on }
+}
+
+/** 선악 PvP 동의(PCHAOS)를 켜거나 끈다. */
+export function setChaos(c: Character, on: boolean): Character {
+  return { ...c, chaos: on }
+}
+
+/** 자동 도망 임계값을 대입한다. `null`이면 끈다. `threshold`는 2 이상 정수. */
+export function setWimpy(c: Character, threshold: number | null): Character {
+  if (threshold === null) return { ...c, wimpy: null }
+  assertIntAtLeast('threshold', threshold, 2)
+  return { ...c, wimpy: { threshold } }
+}
+
+/** 패거리 번호를 대입한다. `null`이면 끈다. `id`는 1 이상 정수. */
+export function setFamily(c: Character, id: number | null): Character {
+  if (id === null) return { ...c, family: null }
+  assertIntAtLeast('id', id, 1)
+  return { ...c, family: { id } }
+}
