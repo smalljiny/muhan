@@ -344,6 +344,9 @@ function describeMagicCast(event: MagicCastEvent): string {
         `당신은 ${event.spellName} 주문을 ${describeSupportTarget(event.target)} 걸었습니다.`,
         describeSupportEffect(event.effect),
       ])
+    // TEMP-debuffed: 주문별 원문은 후속 Story가 채운다
+    case 'debuffed':
+      return `당신은 ${event.spellName} 주문을 ${event.targetName}에게 걸었습니다.`
   }
 }
 
