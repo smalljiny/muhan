@@ -1,27 +1,21 @@
-import type {
-  Character,
-  ClientCommand,
-  ItemInstance,
-  ObjectInstance,
-  OwnedObject,
-  RoomNode,
-  ServerEvent,
-} from 'shared'
+import type { ClientCommand, ItemInstance, OwnedObject, RoomNode, ServerEvent } from 'shared'
 import type { LiveCharacter, LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { MarkObjectDirty } from '../../save/markObjectDirty.js'
-import { pickupMoney } from '../../economy/moneyService.js'
 import { planGetAll, type GetAllOutcome } from '../../items/all.js'
 import { carryState } from '../../items/carryState.js'
-import { insertAllById } from '../../items/inventoryOrder.js'
 import { MONEY } from '../../items/taxonomy.js'
 import { toOwnedObject } from '../../items/toOwnedObject.js'
-import { toInventoryItemView } from '../inventoryView.js'
-import { characterStatsEvent } from '../characterStatsEvent.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { safeLogError } from '../isolate.js'
 import { getRejectMessage } from './getMessages.js'
 import { roomViewFor, sendItemObservers, type ItemObserverDeps } from './itemObservers.js'
+import {
+  insertAllWithEvents,
+  retainInPlace,
+  settleAllGold,
+  type HandlerResult,
+} from './itemHandlerCommon.js'
 
 /**
  * `모두` 줍기 — `item:get{all:true, target?}`(오라클 `get_all_rom`, command2.c:909-1030, 스펙 §3.2·§3.3 `모두`).
@@ -33,9 +27,11 @@ import { roomViewFor, sendItemObservers, type ItemObserverDeps } from './itemObs
  * 1. `planGetAll` — 거부(사전 게이트·`empty`·`all-failed`)면 `error{rule_rejected}` 하나, 상태 불변.
  * 2. 준비 — 일반 물건마다 새 `_id`로 `toOwnedObject`(줍기 전이). 변환 실패 항목은 로그를 남기고 건너뛴다(전체를
  *    끊지 않는다). 남는 성공이 없으면 `error{internal}` — 상태 불변. 금화 합산 결과·응답 스탯도 여기서 만든다.
- * 3. 상태 변경 — `room.items`에서 성공분을 참조로 `splice`(라이브 가변 carve-out, get.ts 헤더), 소지품은 `_id` 정렬
- *    삽입을 차례로 접어 새 배열로 등록(불변), 마킹은 새 문서마다 `markObjectDirty`(삽입 순서) → 금화가 있으면
- *    `markCharacterDirty` 1회.
+ * 3. 상태 변경 — `room.items`에서 성공분을 참조 동일성(Set)으로 걸러 **같은 배열을 제자리에서** 재구성한다
+ *    (`retainInPlace`, 라이브 가변 carve-out, get.ts 헤더). 성공분마다 `splice(indexOf)`를 하면 O(n·m)이라 한 번
+ *    훑기로 바꿨고, 방 바닥 배열 참조는 다른 모듈(월드 그래프·몬스터 틱)이 쥐고 있어 새 배열로 바꿔 끼우지 않는다.
+ *    소지품은 `_id` 정렬 삽입을 차례로 접어 새 배열로 등록(불변), 마킹은 새 문서마다 `markObjectDirty`(삽입 순서) →
+ *    금화가 있으면 `markCharacterDirty` 1회. 금화 정산·소지품 삽입은 `모두` 꺼내기와 같은 공용 헬퍼를 쓴다.
  * 4. 통지 — 관찰자 `item:observed{action:'get', itemNames}` → `world:room` 1회(투명 행위자 생략은 공용 헬퍼).
  *
  * 본인 반환: `item:gotAll{items(바닥 순서, 금화 이름 포함), gold(새 소지금|null)}` → `inventory:added`×N(삽입 순서,
@@ -58,7 +54,6 @@ export type GetAllDeps = ItemObserverDeps & {
   readonly newObjectId: () => string
 }
 
-type HandlerResult = ServerEvent | readonly ServerEvent[]
 type GetCommand = Extract<ClientCommand, { type: 'item:get' }>
 type TakenOutcome = Extract<GetAllOutcome, { kind: 'taken' }>
 
@@ -110,21 +105,13 @@ function commitGetAll(
 ): readonly ServerEvent[] {
   const docs = picked.flatMap((entry) => (entry.doc === undefined ? [] : [entry.doc]))
   const hasMoney = picked.some((entry) => entry.doc === undefined)
-  const gold = hasMoney
-    ? pickupMoney(live.character.gold, { objnum: 0, type: MONEY, value: outcome.gold }).goldAfter
-    : live.character.gold
-  const character: Character = { ...live.character, gold }
   // 상태를 바꾸기 전에 응답 스탯을 만든다 — 파생이 던져도 방·레지스트리가 바뀌지 않게 한다(pickUpMoney 선례).
-  const stats = hasMoney ? [characterStatsEvent(character, now)] : []
-  const { inventory, inserted } = insertAllById<ObjectInstance>(live.inventory, docs)
-  const added = inserted.map(({ doc, index }): ServerEvent => ({
-    type: 'inventory:added',
-    item: toInventoryItemView(doc),
-    index,
-  }))
+  const { character, gold, stats } = settleAllGold(live, hasMoney ? outcome.gold : undefined, now)
+  const { inventory, added } = insertAllWithEvents(live.inventory, docs)
 
-  // 상태 변경은 여기서부터다.
-  for (const entry of picked) room.items.splice(room.items.indexOf(entry.item), 1)
+  // 상태 변경은 여기서부터다. 방 바닥은 한 번 훑어 제자리에서 줄인다(라이브 가변 carve-out, 헤더 참조).
+  const taken = new Set<ItemInstance>(picked.map((entry) => entry.item))
+  retainInPlace(room.items, (item) => !taken.has(item))
   deps.liveRegistry.register({ ...live, character, inventory })
   for (const doc of docs) deps.markObjectDirty(doc)
   if (hasMoney) deps.markCharacterDirty(character._id, character)
@@ -138,7 +125,7 @@ function commitGetAll(
     { roomView: true },
   )
   return [
-    { type: 'item:gotAll', items: itemNames, gold: hasMoney ? gold : null },
+    { type: 'item:gotAll', items: itemNames, gold },
     ...added,
     ...stats,
     roomViewFor(deps, room, character._id),
@@ -170,7 +157,8 @@ export function handleGetAll(
 
   const picked = preparePicked(deps, live.character._id, room, outcome.taken)
   // `planGetAll`은 같은 틱의 `room.items` 원소를 돌려주므로 위치 불일치는 불변식 위반이다 — 상태 변경 전에 막는다.
-  if (picked.length === 0 || picked.some((entry) => !room.items.includes(entry.item))) {
+  const onFloor = new Set(room.items)
+  if (picked.length === 0 || picked.some((entry) => !onFloor.has(entry.item))) {
     return makeErrorEvent('internal', '주운 아이템을 소지품으로 옮길 수 없습니다', command.id)
   }
 

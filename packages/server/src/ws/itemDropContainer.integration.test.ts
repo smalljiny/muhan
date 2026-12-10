@@ -36,8 +36,9 @@ import { createSessionRegistry } from './sessionRegistry.js'
  * `invisibleNameMasking.integration.test.ts`의 `buildWorld` 선례). 굴림이 필요 없어 주사위 mock은 두지 않는다.
  *
  * 관측: 본인 이벤트는 `dispatch` 반환, 관찰자 통지·방 뷰는 wiring transport spy(`h.send`), 저장 마킹은 묶음
- * `markDirty` spy(`h.markDirty` — 소유 문서 upsert·캐릭터). 툼스톤(`markDirtyRelocating`) 영속은 Mongo 판
- * (`itemDropContainer.save.integration.test.ts`)이 실제 삭제로 본다.
+ * `markDirty` spy(`h.markDirty` — 소유 문서 upsert·캐릭터)와 `markDirtyRelocating` spy(`h.markDirtyRelocating` —
+ * 툼스톤·내용물이 빠지는 컨테이너). 툼스톤 영속은 Mongo 판(`itemDropContainer.save.integration.test.ts`)이 실제
+ * 삭제로 본다.
  */
 
 const A = 'char-a'
@@ -150,10 +151,20 @@ function addedIds(events: readonly ServerEvent[]): string[] {
   return events.flatMap((e) => (e.type === 'inventory:added' ? [e.item.id] : []))
 }
 
-/** objects 라우트 upsert 마킹 스냅샷 중 `id`의 마지막 것. */
+/**
+ * objects 라우트 마킹 스냅샷 중 `id`의 마지막 것 — 일반 seam(`markDirty`)과 꼬리 이동 seam(`markDirtyRelocating`,
+ * 내용물이 빠지는 컨테이너·툼스톤)을 호출 순서로 합쳐 본다.
+ */
 function lastObjectMark(h: LiveWorldHarness, id: string): unknown {
-  const calls = h.markDirty.mock.calls.filter(([c, key]) => c === 'objects' && key === id)
-  return calls[calls.length - 1]?.[2]
+  const marks = [h.markDirty, h.markDirtyRelocating].flatMap((spy) =>
+    spy.mock.calls.flatMap(([c, key, snapshot], i) =>
+      c === 'objects' && key === id
+        ? [{ order: spy.mock.invocationCallOrder[i] ?? 0, snapshot }]
+        : [],
+    ),
+  )
+  marks.sort((a, b) => a.order - b.order)
+  return marks[marks.length - 1]?.snapshot
 }
 
 /** 단일 줍기 — `[item:got, inventory:added, world:room]`을 단언하고 새 소유 문서 `_id`를 돌려준다. */
@@ -250,6 +261,8 @@ function dropAndPickUpByB(world: World, objectId: string): void {
     all: false,
   })
   expect(floorIds(h)).toEqual([`drop:${objectId}`])
+  const ownView = only(dropped, 'world:room')
+  expect(ownView.items.map((i) => i.instanceId)).toEqual([`drop:${objectId}`])
   expect(inventoryOf(h, A).map((o) => o._id)).not.toContain(objectId)
   expect(typesOf(h.eventsFor(B))).toEqual(['item:observed', 'world:room'])
   expect(observedActions(h, B)).toEqual(['drop'])
@@ -276,6 +289,7 @@ describe('시나리오 B — `냥` 버리기 → 다른 플레이어 줍기', ()
     expect(h.live(A).gold).toBe(START_GOLD - amount)
     expect(h.lastSaved(A)?.gold).toBe(START_GOLD - amount)
     expect(h.arena.items.map((i) => i.name)).toEqual([`${amount}냥`])
+    expect(h.arena.items[0]?.instanceId).toMatch(/^drop:[0-9a-f]{24}$/)
     expect(typesOf(h.eventsFor(B))).toEqual(['item:observed', 'world:room'])
     expect(only(h.eventsFor(B), 'item:observed')).toEqual({
       type: 'item:observed',
@@ -324,13 +338,26 @@ describe('시나리오 C — `모두` 버리기 → 다른 플레이어 `모두`
     expect([...result.items].sort()).toEqual([...TRIO].sort())
     expect(inventoryOf(h, A)).toEqual([])
     expect([...floorIds(h)].sort()).toEqual(aIds.map((id) => `drop:${id}`).sort())
+    // 순서 계약 — 소지품(`_id` 정렬 = 주운 순서) 순서 그대로 지우고 바닥에 붙인다.
+    expect(removed.ids).toEqual(aIds)
+    expect(result.items).toEqual([...TRIO])
+    expect(floorIds(h)).toEqual(aIds.map((id) => `drop:${id}`))
     expect(typesOf(h.eventsFor(B))).toEqual(['item:observed', 'world:room'])
     expect(observedActions(h, B)).toEqual(['drop'])
 
     h.clearSent()
     const gotB = world.run(B, { type: 'item:get', all: true, id: 'gb' })
     expect(typesOf(gotB)[0]).toBe('item:gotAll')
+    expect(typesOf(gotB)).toEqual([
+      'item:gotAll',
+      'inventory:added',
+      'inventory:added',
+      'inventory:added',
+      'world:room',
+    ])
     const gotAll = only(gotB, 'item:gotAll')
+    // 바닥 순서 그대로 줍는다.
+    expect(gotAll.items).toEqual([...TRIO])
     expect(gotAll.items).toHaveLength(3)
     expect([...gotAll.items].sort()).toEqual([...TRIO].sort())
     expect(gotAll.gold).toBeNull()
@@ -487,6 +514,102 @@ describe('투명 행위자 관찰 필터(#259) — 버리기', () => {
       itemNames: [DAGGER],
     })
     expect(h.logger.error).not.toHaveBeenCalled()
+    expectAllSentWireValid(h)
+  })
+})
+
+describe('바닥 보따리 — A `모두` 넣기 → B `모두` 꺼내기', () => {
+  it('B가 이름 필터·전체로 차례로 꺼내면 contains·shotscur가 매 단계 맞고 영속 마킹은 새 문서뿐이다', async () => {
+    const world = await buildWorld({ seeds: seedsAB() })
+    const { h } = world
+    h.arena.items.push(floorItem(DAGGER_FLOOR_ID, DAGGER), floorItem(`${ARENA}:i-apple`, '사과'))
+    const daggerId = pickUp(world, A, { type: 'item:get', target: DAGGER })
+    const appleId = pickUp(world, A, { type: 'item:get', target: '사과' })
+    const bag = floorBag()
+    h.arena.items.push(bag)
+
+    world.run(A, { type: 'item:put', all: true, containerInstanceId: BAG_FLOOR_ID })
+    expect(inventoryOf(h, A)).toEqual([])
+    expect(bag.contains.map((i) => i.instanceId)).toEqual([`drop:${daggerId}`, `drop:${appleId}`])
+    expect(bag.shotscur).toBe(2)
+    h.clearSent()
+    h.markDirty.mockClear()
+    h.markDirtyRelocating.mockClear()
+
+    const some = world.run(B, {
+      type: 'item:take',
+      all: true,
+      target: '사과',
+      containerTarget: BAG,
+    })
+    expect(typesOf(some)).toEqual(['item:taken', 'inventory:added'])
+    expect(only(some, 'item:taken')).toEqual({
+      type: 'item:taken',
+      items: ['사과'],
+      containerName: BAG,
+      gold: null,
+    })
+    expect(bag.contains.map((i) => i.instanceId)).toEqual([`drop:${daggerId}`])
+    expect(bag.shotscur).toBe(1)
+
+    const rest = world.run(B, { type: 'item:take', all: true, containerTarget: BAG })
+    expect(typesOf(rest)).toEqual(['item:taken', 'inventory:added'])
+    expect(only(rest, 'item:taken').items).toEqual([DAGGER])
+    expect(bag.contains).toEqual([])
+    expect(bag.shotscur).toBe(0)
+    expect(h.arena.items).toEqual([bag])
+    const bIds = [...addedIds(some), ...addedIds(rest)]
+    expect(
+      inventoryOf(h, B)
+        .map((o) => o.name)
+        .sort(),
+    ).toEqual([DAGGER, '사과'].sort())
+    // 바닥 보따리는 비영속이라 컨테이너 마킹이 없고, 새 소유 문서 upsert만 남는다.
+    expect(h.markDirty.mock.calls.map(([c, id]) => `${c}:${id}`)).toEqual(
+      bIds.map((id) => `objects:${id}`),
+    )
+    expect(h.markDirtyRelocating).not.toHaveBeenCalled()
+    expect(observedActions(h, A)).toEqual(['take', 'take'])
+    expectAllSentWireValid(h)
+  })
+})
+
+describe('제물 방(RDUMPR) `모두` 버리기', () => {
+  it('물건을 모두 없애고 물건마다 금화 10(경험치 없음), 관찰자는 world:room 없이 item:observed만 받는다', async () => {
+    const world = await buildWorld({ seeds: seedsAB(), arenaFlags: roomFlags(RDUMPR) })
+    const { h } = world
+    h.arena.items.push(floorItem(DAGGER_FLOOR_ID, DAGGER), floorItem(`${ARENA}:i-apple`, '사과'))
+    const daggerId = pickUp(world, A, { type: 'item:get', target: DAGGER })
+    const appleId = pickUp(world, A, { type: 'item:get', target: '사과' })
+    const startExp = h.live(A).experience
+    h.clearSent()
+    h.markDirtyRelocating.mockClear()
+
+    const dropped = world.run(A, { type: 'item:drop', all: true, id: 'da' })
+
+    expect(typesOf(dropped)).toEqual(['inventory:removed', 'item:dropped', 'character:stats'])
+    expect(only(dropped, 'inventory:removed').ids).toEqual([daggerId, appleId])
+    expect(only(dropped, 'item:dropped')).toEqual({
+      type: 'item:dropped',
+      items: [DAGGER, '사과'],
+      sacrificed: true,
+      all: true,
+    })
+    expect(only(dropped, 'character:stats').gold).toBe(START_GOLD + 20)
+    expect(h.live(A).gold).toBe(START_GOLD + 20)
+    expect(h.live(A).experience).toBe(startExp)
+    expect(h.lastSaved(A)?.gold).toBe(START_GOLD + 20)
+    expect(inventoryOf(h, A)).toEqual([])
+    expect(h.arena.items).toEqual([])
+    expect(h.markDirtyRelocating.mock.calls.map(([c, id, snapshot]) => [c, id, snapshot])).toEqual([
+      ['objects', daggerId, { _id: daggerId, deleted: true }],
+      ['objects', appleId, { _id: appleId, deleted: true }],
+    ])
+    expect(typesOf(h.eventsFor(B))).toEqual(['item:observed'])
+    expect(only(h.eventsFor(B), 'item:observed')).toMatchObject({
+      action: 'drop',
+      itemNames: [DAGGER, '사과'],
+    })
     expectAllSentWireValid(h)
   })
 })

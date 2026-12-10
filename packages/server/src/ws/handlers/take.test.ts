@@ -151,14 +151,14 @@ describe('createTakeHandler — 소지 컨테이너 일반 물건', () => {
     expect(F_ISSET(flags, OHIDDN)).toBe(true)
   })
 
-  it('마킹 순서는 objectDirty(새 문서) → objectDirty(컨테이너)다(D8)', () => {
+  it('마킹 순서는 objectDirty(새 문서) → objectDirtyRelocating(컨테이너)다(D8)', () => {
     const { marks, deps } = run(BY_NAME)
 
     expect(marks).toEqual([
       ['objectDirty', NEW_ID],
-      ['objectDirty', BAG_ID],
+      ['objectDirtyRelocating', BAG_ID],
     ])
-    expect(deps.markObjectDirty).toHaveBeenLastCalledWith(bag([], { shotscur: 0 }))
+    expect(deps.markObjectDirtyRelocating).toHaveBeenLastCalledWith(bag([], { shotscur: 0 }))
   })
 
   it('관찰자는 item:observed{action:take}만 받는다(world:room 없음)', () => {
@@ -196,7 +196,7 @@ describe('createTakeHandler — 착용 컨테이너', () => {
     expect(events.map((event) => event.type)).toEqual(['item:taken', 'inventory:added'])
     expect(marks).toEqual([
       ['objectDirty', NEW_ID],
-      ['objectDirty', BAG_ID],
+      ['objectDirtyRelocating', BAG_ID],
     ])
     expect(registry.get(ACTOR_ID)?.inventory).toEqual([
       takenDoc(),
@@ -254,12 +254,12 @@ describe('createTakeHandler — 금화', () => {
     expect(registry.get(ACTOR_ID)?.inventory).toEqual([bag([], { shotscur: 0 })])
   })
 
-  it('소지 컨테이너 마킹 순서는 character → objectDirty(컨테이너)다', () => {
+  it('소지 컨테이너 마킹 순서는 character → objectDirtyRelocating(컨테이너)다', () => {
     const { marks } = run(COIN, { inventory: [bag([coinContained()])] })
 
     expect(marks).toEqual([
       ['character', ACTOR_ID],
-      ['objectDirty', BAG_ID],
+      ['objectDirtyRelocating', BAG_ID],
     ])
   })
 

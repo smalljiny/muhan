@@ -1,4 +1,4 @@
-import type { Character, ClientCommand, RoomNode, ServerEvent } from 'shared'
+import type { Character, ClientCommand, RoomNode } from 'shared'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
@@ -9,6 +9,7 @@ import type { ItemCommandDeps } from '../itemCommandDeps.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
 import { roomViewFor, sendItemObservers } from './itemObservers.js'
+import { resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
 
 /**
  * item:dropGold 핸들러 — 소지금에서 금액을 빼 금화(MONEY) 바닥 아이템을 방에 둔다. 오라클 `drop_money`
@@ -18,8 +19,9 @@ import { roomViewFor, sendItemObservers } from './itemObservers.js'
  * 사상·상태 변경·마킹·전송만 한다.
  *
  * ## 처리 순서
- * narrow → 금액 방어선(안전 정수가 아니면 bad_payload) → 라이브 조회 → 방 해석 → 은신 해제 → `resolveDropGold` →
- * 거부 문구 또는 성공 처리. 은신은 오라클 `drop`이 `drop_money`로 넘기기 전(1278)에 풀므로 거부돼도 풀린다.
+ * narrow → 라이브 조회 → 방 해석 → 금액 방어선(안전 정수가 아니면 bad_payload) → 은신 해제 → `resolveDropGold` →
+ * 거부 문구 또는 성공 처리. 다른 아이템 핸들러와 같이 조회 뒤 지목(금액)을 검증하고, 지목 오류는 지목 검증 단계라
+ * 은신을 풀지 않는다. 은신은 오라클 `drop`이 `drop_money`로 넘기기 전(1278)에 풀므로 판정 거부여도 풀린다.
  *
  * ## 성공 처리(`dropMoney`)
  * 응답 스탯을 상태 변경 전에 만든 뒤(get.ts `pickUpMoney` 선례) `room.items` 끝에 `drop:<newObjectId()>` 금화
@@ -33,9 +35,6 @@ import { roomViewFor, sendItemObservers } from './itemObservers.js'
  *   - 금액이 안전 정수가 아님(스키마가 막아 라이브 도달 불가) → `error{bad_payload}`.
  *   - 라이브 미등록 actor·방 미해석 → `error{internal}`(조립 오류).
  */
-
-/** 핸들러 반환 타입 — 라우터 `CommandHandler` 반환과 같다. */
-type HandlerResult = ServerEvent | readonly ServerEvent[]
 
 type RejectKind = Exclude<DropGoldOutcome['kind'], 'drop'>
 
@@ -82,17 +81,12 @@ function dropMoney(
 export function createDropGoldHandler(deps: ItemCommandDeps): CommandHandler {
   return (command: ClientCommand, actor: ActorContext): HandlerResult | undefined => {
     if (command.type !== 'item:dropGold') return undefined
+
+    const scope = resolveLiveScope(deps, actor.characterId, command.id)
+    if (!scope.ok) return scope.error
+    const { live, room } = scope
     if (!Number.isSafeInteger(command.amount)) {
       return makeErrorEvent('bad_payload', BAD_PAYLOAD_MESSAGE, command.id)
-    }
-
-    const live = deps.liveRegistry.get(actor.characterId)
-    if (live === undefined) {
-      return makeErrorEvent('internal', '캐릭터 라이브 상태를 찾을 수 없습니다', command.id)
-    }
-    const room = deps.resolveRoom(actor.characterId)
-    if (room === undefined) {
-      return makeErrorEvent('internal', '현재 방을 찾을 수 없습니다', command.id)
     }
 
     // 은신 해제(command2.c:1278) — 판정 전이라 거부돼도 풀린다. 이후 단계는 해제된 엔트리를 쓴다.

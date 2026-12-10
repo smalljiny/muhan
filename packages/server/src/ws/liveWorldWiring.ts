@@ -163,7 +163,8 @@ export interface LiveWorldWiringBundle {
   readonly markDirty: (collection: string, id: string, snapshot: unknown) => void
   /**
    * 꼬리 이동 마킹 seam(`SaveEngine.markDirtyRelocating`) — 같은 키가 tracker에 대기 중이면 꼬리로
-   * 옮겨 다시 마킹한다. objects 툼스톤 seam(`markObjectDeleted`)이 소비한다.
+   * 옮겨 다시 마킹한다. objects 툼스톤 seam(`markObjectDeleted`)과 아이템 명령 묶음의 컨테이너 문서 seam
+   * (`markObjectDirtyRelocating`, `itemCommandDeps.ts`)이 소비한다.
    *
    * markDirty의 선택 4번째 인자가 아니라 **별도의 필수 필드**인 이유: 3인자 위임 람다
    * `(c, i, s) => saveEngine.markDirty(c, i, s)`는 선택 인자를 조용히 버린 채 타입 검사를 통과한다.

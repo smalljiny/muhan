@@ -313,3 +313,18 @@ describe('handlePutAll — 은신·투명', () => {
     expect(deps.releaseStealth).not.toHaveBeenCalled()
   })
 })
+
+describe('`모두` 넣기 — 새 컨테이너 문서 검증은 상태 변경 전이다', () => {
+  it('넣은 결과가 저장 스키마 밖이면(type 15 물건) internal이고 소지품·마킹·관찰 전송이 그대로다', () => {
+    const broken = makeObjectInstance({ _id: SWORD_ID, name: '장검', type: 15 })
+    const { events, registry, before, marks, sendToRoom, deps } = run([bag(), broken, shield])
+
+    expect(events).toEqual([
+      expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'c1' }),
+    ])
+    expect(registry.get(ACTOR_ID)).toBe(before)
+    expect(marks).toEqual([])
+    expect(sendToRoom).not.toHaveBeenCalled()
+    expect(deps.logger.error).toHaveBeenCalledTimes(1)
+  })
+})

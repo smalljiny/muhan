@@ -11,8 +11,19 @@ import { floorInstanceIdOf, toFloorItem } from '../../items/toFloorItem.js'
 import type { ItemCommandDeps } from '../itemCommandDeps.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
 import { sendItemObservers } from './itemObservers.js'
-import { toDropSelector } from './drop.js'
 import { handlePutAll } from './putAll.js'
+import {
+  isStorableObject,
+  resolveLiveScope,
+  toDropSelector,
+  withoutObject,
+  type HandlerResult,
+} from './itemHandlerCommon.js'
+import {
+  PUT_CONTAINER_REJECT_MESSAGES,
+  PUT_STORE_FAILED_MESSAGE,
+  QUEST_EVENT_REJECT_MESSAGES,
+} from './itemRejectMessages.js'
 
 /**
  * item:put 핸들러 — 미착용 소지품 하나를 컨테이너(소지 → 방 바닥 → 착용 순)에 넣는다. 오라클 `drop` 2인자 분기
@@ -30,8 +41,9 @@ import { handlePutAll } from './putAll.js'
  * 건너뛴다 — `{all, target}`의 target은 이름 필터다.
  *
  * ## 성공 처리
- * - 소지·착용 컨테이너(`putIntoOwned`): 물건을 소지품에서 빼고 컨테이너를 `toContainedObject(물건)`을 붙이고
- *   `shotscur+1` 한 새 문서로 교체한다(새 배열 `register`). 마킹은 `markObjectDirty(컨테이너)` →
+ * - 소지·착용 컨테이너(`putIntoOwned`): 컨테이너에 `toContainedObject(물건)`을 붙이고 `shotscur+1` 한 새 문서를
+ *   먼저 만들어 저장 스키마로 검증한다(실패면 로그 후 `error{internal}`, 상태 불변). 그다음 물건을 소지품에서 빼고
+ *   컨테이너를 새 문서로 교체한다(새 배열 `register`). 마킹은 `markObjectDirty(컨테이너)` →
  *   `markObjectDeleted(물건)`(더하는 쪽 먼저, D8).
  * - 바닥 컨테이너(`putIntoFloor`): 물건을 소지품에서 빼고, `room.items`의 그 컨테이너 객체에 `drop:<_id>` 바닥
  *   아이템을 붙이고 `shotscur+1` 한다(아래 carve-out). 바닥은 비영속이라 `markObjectDeleted(물건)` 1회뿐이다.
@@ -52,29 +64,20 @@ import { handlePutAll } from './putAll.js'
  *   - 게임 규칙 거부 → `error{rule_rejected, 오라클 문구}` 1개(id 있으면 correlationId 반향). 상태·마킹·관찰 전송 없음.
  *   - `all` 지목 → `handlePutAll`의 반환(`putAll.ts` 헤더).
  *   - 물건·컨테이너 지목 형태 오류(스키마 refine이 막아 라이브 도달 불가) → `error{bad_payload}`.
- *   - 라이브 미등록 actor·방 미해석 → `error{internal}`(조립 오류).
+ *   - 라이브 미등록 actor·방 미해석 → `error{internal}`(조립 오류). 새 컨테이너 문서 검증 실패 → `error{internal}`.
  */
-
-/** 핸들러 반환 타입 — 라우터 `CommandHandler` 반환과 같다. */
-type HandlerResult = ServerEvent | readonly ServerEvent[]
 
 type PutSuccess = Extract<PutOutcome, { kind: 'destroy' | 'put' }>
 type RejectKind = Exclude<PutOutcome['kind'], PutSuccess['kind']>
 
 /** 거부 문구 — 오라클 원문(command2.c). `full`은 컨테이너 이름을 치환한다(`%I`). */
 const REJECT_MESSAGES: Record<Exclude<RejectKind, 'full'>, string> = {
-  // command2.c:1368
-  'container-not-found': '그런 물건은 없습니다.',
-  // command2.c:1373
-  'not-container': '그것은 담을수 있는것이 아닙니다.',
+  ...PUT_CONTAINER_REJECT_MESSAGES,
+  ...QUEST_EVENT_REJECT_MESSAGES,
   // command2.c:1390
   'object-not-found': '당신은 그런것을 갖고 있지 않습니다.',
   // command2.c:1395
   self: '그것을 그것 자신한테는 넣을수 없습니다.',
-  // command2.c:1400
-  quest: '임무 아이템은 버리지 못합니다.',
-  // command2.c:1404
-  event: '이벤트 아이템은 버리지 못합니다.',
   // command2.c:1414 — 원본은 문구만 내고 넣는다(버그). 포트는 거부한다(D5).
   nested: '담을수 있는 물건 안에 담을 수 있는 물건은 넣을 수 없습니다.',
 }
@@ -89,14 +92,6 @@ function rejectMessage(outcome: Extract<PutOutcome, { kind: RejectKind }>): stri
   return outcome.kind === 'full'
     ? fullMessage(outcome.containerName)
     : REJECT_MESSAGES[outcome.kind]
-}
-
-/** 소지품에서 그 참조를 뺀 새 배열. */
-function withoutObject(
-  inventory: readonly ObjectInstance[],
-  object: ObjectInstance,
-): ObjectInstance[] {
-  return inventory.filter((instance) => instance !== object)
 }
 
 /** 넣기 결과 이벤트 쌍 — 제거 델타가 결과보다 먼저다(§3.2). */
@@ -131,14 +126,13 @@ function notifyPut(
   )
 }
 
-/** 소지·착용 컨테이너에 넣기 — 새 컨테이너 문서를 먼저 만든 뒤(순수) 상태를 바꾼다. */
+/** 소지·착용 컨테이너에 넣기 — 준비 단계에서 만들고 검증한 새 컨테이너 문서로 상태를 바꾼다. */
 function putIntoOwned(
   deps: ItemCommandDeps,
   live: LiveCharacter,
-  container: ObjectInstance,
+  nextContainer: ObjectInstance,
   object: ObjectInstance,
 ): void {
-  const nextContainer = addToOwnedContainer(container, toContainedObject(object))
   const inventory = replaceById(withoutObject(live.inventory, object), nextContainer)
 
   deps.liveRegistry.register({ ...live, inventory })
@@ -174,12 +168,16 @@ function destroyInContainer(
   deps.markObjectDeleted(object._id)
 }
 
-/** 성공 outcome을 위치·소멸 여부로 갈라 상태를 바꾸고 본인 이벤트를 돌려준다. */
+/**
+ * 성공 outcome을 위치·소멸 여부로 갈라 상태를 바꾸고 본인 이벤트를 돌려준다. 소지·착용 컨테이너는 새 문서를 먼저
+ * 만들어 저장 스키마로 검증하고, 통과하지 못하면 상태를 바꾸지 않고 `error{internal}`로 끝낸다.
+ */
 function applyPut(
   deps: ItemCommandDeps,
   live: LiveCharacter,
   room: RoomNode,
   outcome: PutSuccess,
+  correlationId: string | undefined,
 ): HandlerResult {
   const { target, object } = outcome
   const containerName = target.container.name
@@ -187,7 +185,14 @@ function applyPut(
 
   if (destroyed) destroyInContainer(deps, live, object)
   else if (target.location === 'floor') putIntoFloor(deps, live, target.container, object)
-  else putIntoOwned(deps, live, target.container, object)
+  else {
+    const nextContainer = addToOwnedContainer(target.container, toContainedObject(object))
+    const context = { actorId: live.character._id, roomId: room.roomId }
+    if (!isStorableObject(deps.logger, nextContainer, context)) {
+      return makeErrorEvent('internal', PUT_STORE_FAILED_MESSAGE, correlationId)
+    }
+    putIntoOwned(deps, live, nextContainer, object)
+  }
 
   notifyPut(deps, live, room, object, containerName)
   return putEvents(object, containerName, destroyed)
@@ -198,14 +203,9 @@ export function createPutHandler(deps: ItemCommandDeps): CommandHandler {
   return (command: ClientCommand, actor: ActorContext): HandlerResult | undefined => {
     if (command.type !== 'item:put') return undefined
 
-    const live = deps.liveRegistry.get(actor.characterId)
-    if (live === undefined) {
-      return makeErrorEvent('internal', '캐릭터 라이브 상태를 찾을 수 없습니다', command.id)
-    }
-    const room = deps.resolveRoom(actor.characterId)
-    if (room === undefined) {
-      return makeErrorEvent('internal', '현재 방을 찾을 수 없습니다', command.id)
-    }
+    const scope = resolveLiveScope(deps, actor.characterId, command.id)
+    if (!scope.ok) return scope.error
+    const { live, room } = scope
 
     const containerSelector = toContainerSelector(command)
     if (containerSelector === undefined) {
@@ -235,6 +235,6 @@ export function createPutHandler(deps: ItemCommandDeps): CommandHandler {
     if (outcome.kind !== 'destroy' && outcome.kind !== 'put') {
       return makeErrorEvent('rule_rejected', rejectMessage(outcome), command.id)
     }
-    return applyPut(deps, current, room, outcome)
+    return applyPut(deps, current, room, outcome, command.id)
   }
 }

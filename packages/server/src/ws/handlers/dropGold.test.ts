@@ -193,3 +193,22 @@ describe('createDropGoldHandler — 조립·입력 방어선', () => {
     expect(createDropGoldHandler(h.deps)({ type: 'debug:echo', text: 'x' }, ACTOR)).toBeUndefined()
   })
 })
+
+describe('createDropGoldHandler — 확인 순서(라이브·방 조회 → 금액 지목 검증)', () => {
+  const NAN_DROP = { type: 'item:dropGold', amount: Number.NaN, id: 'c1' } as ClientCommand
+
+  it('라이브 미등록이면 금액 방어선보다 먼저 internal이다', () => {
+    const { events } = run(NAN_DROP, { registered: false })
+
+    expect(events).toEqual([expect.objectContaining({ type: 'error', code: 'internal' })])
+  })
+
+  it('방이 해석되지 않으면 금액 방어선보다 먼저 internal이다', () => {
+    const h = setupItemHandler()
+    const handler = createDropGoldHandler({ ...h.deps, resolveRoom: () => undefined })
+
+    const events = normalizeHandlerEvents(handler(NAN_DROP, ACTOR))
+
+    expect(events).toEqual([expect.objectContaining({ type: 'error', code: 'internal' })])
+  })
+})

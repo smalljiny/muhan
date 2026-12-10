@@ -179,6 +179,10 @@ export interface LiveWorldHarness {
   readonly markDirty: ReturnType<
     typeof vi.fn<(collection: string, id: string, snapshot: unknown) => void>
   >
+  /** 저장 spy — 묶음 `markDirtyRelocating`(objects 툼스톤·내용물이 빠지는 컨테이너 문서). */
+  readonly markDirtyRelocating: ReturnType<
+    typeof vi.fn<(collection: string, id: string, snapshot: unknown) => void>
+  >
   /** 묶음 logger spy — 몬스터 단위 격리 로그를 단언한다. */
   readonly logger: {
     readonly warn: ReturnType<typeof vi.fn>
@@ -264,6 +268,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
 
   const liveRegistry = createLiveCharacterRegistry()
   const markDirty = vi.fn<(collection: string, id: string, snapshot: unknown) => void>()
+  const markDirtyRelocating = vi.fn<(collection: string, id: string, snapshot: unknown) => void>()
   const send = vi.fn<(characterId: string, event: ServerEvent) => void>()
   const logger = { warn: vi.fn(), error: vi.fn() }
   const bundle: LiveWorldWiringBundle = {
@@ -276,7 +281,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     spawnTemplates: worldRuntime.templates,
     alloc: worldRuntime.alloc,
     markDirty,
-    markDirtyRelocating: vi.fn(),
+    markDirtyRelocating,
     peekPending: () => undefined,
     peekPendingObjects: () => [],
     currentHour: () => 12,
@@ -302,6 +307,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     liveRegistry,
     send,
     markDirty,
+    markDirtyRelocating,
     logger,
     now,
     setNow: (tick) => {

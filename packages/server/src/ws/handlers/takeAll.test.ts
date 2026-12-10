@@ -194,15 +194,15 @@ describe('`모두` 꺼내기 — 소지 컨테이너', () => {
     expect(flags).toBe(NO_FLAGS)
   })
 
-  it('마킹 순서는 objectDirty(새 문서)×N → objectDirty(컨테이너) 1회다(D8)', () => {
+  it('마킹 순서는 objectDirty(새 문서)×N → objectDirtyRelocating(컨테이너) 1회다(D8)', () => {
     const { marks, deps } = run()
 
     expect(marks).toEqual([
       ['objectDirty', NEW_ID_1],
       ['objectDirty', NEW_ID_2],
-      ['objectDirty', BAG_ID],
+      ['objectDirtyRelocating', BAG_ID],
     ])
-    expect(deps.markObjectDirty).toHaveBeenLastCalledWith(bag([], { shotscur: 0 }))
+    expect(deps.markObjectDirtyRelocating).toHaveBeenLastCalledWith(bag([], { shotscur: 0 }))
   })
 
   it('관찰자는 item:observed{action:take, itemNames} 1회만 받는다(world:room 없음)', () => {
@@ -240,13 +240,13 @@ describe('`모두` 꺼내기 — 금화', () => {
     expect(registry.get(ACTOR_ID)?.inventory.at(-1)).toEqual(bag([], { shotscur: 0 }))
   })
 
-  it('마킹 순서는 objectDirty(새 문서) → character → objectDirty(컨테이너)다', () => {
+  it('마킹 순서는 objectDirty(새 문서) → character → objectDirtyRelocating(컨테이너)다', () => {
     const { marks } = run([bag([coin(30), sword()])])
 
     expect(marks).toEqual([
       ['objectDirty', NEW_ID_1],
       ['character', ACTOR_ID],
-      ['objectDirty', BAG_ID],
+      ['objectDirtyRelocating', BAG_ID],
     ])
   })
 
@@ -259,7 +259,7 @@ describe('`모두` 꺼내기 — 금화', () => {
     ])
     expect(marks).toEqual([
       ['character', ACTOR_ID],
-      ['objectDirty', BAG_ID],
+      ['objectDirtyRelocating', BAG_ID],
     ])
     expect(sendToRoom).not.toHaveBeenCalled()
   })
@@ -272,7 +272,7 @@ describe('`모두` 꺼내기 — 착용·바닥 컨테이너', () => {
 
     expect(marks).toEqual([
       ['objectDirty', NEW_ID_1],
-      ['objectDirty', BAG_ID],
+      ['objectDirtyRelocating', BAG_ID],
     ])
     expect(registry.get(ACTOR_ID)?.inventory).toEqual([
       takenDoc(sword(), NEW_ID_1),

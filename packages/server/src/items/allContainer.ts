@@ -121,12 +121,11 @@ export type PutAllOutcome =
       readonly failed: readonly ObjectInstance[]
     }
 
-/** 순회 누적 상태. */
-interface PutAllAccumulator {
+/** 순회 누적 결과. */
+interface PutAllJudgement {
   readonly put: readonly ObjectInstance[]
   readonly destroyed: readonly ObjectInstance[]
   readonly failed: readonly ObjectInstance[]
-  readonly shotscur: number
 }
 
 /** 1606-1607 자격 + `모든X` 이름 필터. */
@@ -140,19 +139,33 @@ function isPutAllCandidate(
   return input.filter === undefined || matchesTargetName(object, input.filter)
 }
 
-/** 물건 하나를 판정해 다음 누적 상태를 만든다(1621-1640). */
-function step(
-  acc: PutAllAccumulator,
-  object: ObjectInstance,
+/**
+ * 후보를 소지품 순서대로 판정한다(1621-1640) — 앞에서 넣은 수만큼 용량이 찬다.
+ *
+ * 누적은 지역 가변 배열(push)·스칼라로 한 번 훑는다. 매 단계 누적 객체·배열을 펼쳐 새로 만들면 O(n²) 복사가
+ * 되기 때문이다. 지역 배열은 새 배열로만 함수 밖에 나가고 입력은 변형하지 않는다.
+ */
+function judgePutAll(
+  candidates: readonly ObjectInstance[],
   container: ContainerTarget['container'],
   observerClass: number,
-): PutAllAccumulator {
-  if (object.questnum > 0 && observerClass < DM) return acc
-  if (F_ISSET(object.flags, ONEWEV)) return acc
-  if (F_ISSET(object.flags, OCONTN)) return { ...acc, failed: [...acc.failed, object] }
-  if (F_ISSET(container.flags, OCNDES)) return { ...acc, destroyed: [...acc.destroyed, object] }
-  if (acc.shotscur >= container.shotsmax) return { ...acc, failed: [...acc.failed, object] }
-  return { ...acc, put: [...acc.put, object], shotscur: acc.shotscur + 1 }
+): PutAllJudgement {
+  const put: ObjectInstance[] = []
+  const destroyed: ObjectInstance[] = []
+  const failed: ObjectInstance[] = []
+  let shotscur = container.shotscur
+  for (const object of candidates) {
+    if (object.questnum > 0 && observerClass < DM) continue
+    if (F_ISSET(object.flags, ONEWEV)) continue
+    if (F_ISSET(object.flags, OCONTN)) failed.push(object)
+    else if (F_ISSET(container.flags, OCNDES)) destroyed.push(object)
+    else if (shotscur >= container.shotsmax) failed.push(object)
+    else {
+      put.push(object)
+      shotscur += 1
+    }
+  }
+  return { put, destroyed, failed }
 }
 
 /** 소지품을 컨테이너에 `모두` 넣는 판정을 한다. 순수 함수 — 입력을 변형하지 않는다. */
@@ -162,14 +175,8 @@ export function planPutAll(input: PutAllInput): PutAllOutcome {
   const { target } = gate
   const { container } = target
 
-  const result = input.inventory
-    .filter((object) => isPutAllCandidate(object, container, input))
-    .reduce<PutAllAccumulator>((acc, object) => step(acc, object, container, input.observerClass), {
-      put: [],
-      destroyed: [],
-      failed: [],
-      shotscur: container.shotscur,
-    })
+  const candidates = input.inventory.filter((object) => isPutAllCandidate(object, container, input))
+  const result = judgePutAll(candidates, container, input.observerClass)
   if (result.put.length === 0 && result.destroyed.length === 0) {
     return result.failed.length > 0
       ? { kind: 'all-failed', containerName: container.name }
@@ -238,12 +245,10 @@ interface TakeAllContent extends WeighableObject {
   readonly shotscur: number
 }
 
-/** 순회 누적 상태. */
-interface TakeAllAccumulator<T> {
+/** 순회 누적 결과. */
+interface TakeAllJudgement<T> {
   readonly taken: readonly T[]
-  readonly gold: number
   readonly goldTaken: number
-  readonly carrier: CarrierState
   readonly tooHeavy: boolean
 }
 
@@ -270,49 +275,42 @@ function carryAfterTake(
   }
 }
 
-/** 내용물 하나를 판정해 다음 누적 상태를 만든다(1084-1118). */
-function takeStep<T extends TakeAllContent>(
-  acc: TakeAllAccumulator<T>,
-  content: T,
-  weightGrows: boolean,
-): TakeAllAccumulator<T> {
-  if (content.type === MONEY) {
-    if (!isAddableAmount(acc.gold, content.value)) return acc
-    return {
-      ...acc,
-      taken: [...acc.taken, content],
-      gold: acc.gold + content.value,
-      goldTaken: acc.goldTaken + content.value,
-    }
-  }
-  if (!canCarry(acc.carrier, toWeightNode(content), 'get')) return { ...acc, tooHeavy: true }
-  return {
-    ...acc,
-    taken: [...acc.taken, content],
-    carrier: carryAfterTake(acc.carrier, content, weightGrows),
-  }
-}
-
-/** 대상 고정 → 순서대로 판정. */
+/**
+ * 대상 고정 → 컨테이너 순서대로 판정한다(1084-1118) — 앞 성공이 바꾼 소지 상태·금화로 매번 다시 본다.
+ *
+ * 누적은 지역 가변 배열(push)·스칼라로 한 번 훑는다(`judgePutAll`과 같은 이유 — 단계마다 펼쳐 복사하면 O(n²)).
+ * 지역 배열은 새 배열로만 함수 밖에 나가고 입력은 변형하지 않는다.
+ */
 function judgeContents<T extends TakeAllContent>(
   contents: readonly T[],
   weightGrows: boolean,
   input: TakeAllInput,
-): TakeAllAccumulator<T> {
-  return contents
-    .filter((content) => isTakeAllCandidate(content, input))
-    .reduce<TakeAllAccumulator<T>>((acc, content) => takeStep(acc, content, weightGrows), {
-      taken: [],
-      gold: input.gold,
-      goldTaken: 0,
-      carrier: input.carrier,
-      tooHeavy: false,
-    })
+): TakeAllJudgement<T> {
+  const taken: T[] = []
+  let gold = input.gold
+  let carrier = input.carrier
+  let goldTaken = 0
+  let tooHeavy = false
+  for (const content of contents) {
+    if (!isTakeAllCandidate(content, input)) continue
+    if (content.type === MONEY) {
+      if (!isAddableAmount(gold, content.value)) continue
+      taken.push(content)
+      gold += content.value
+      goldTaken += content.value
+    } else if (canCarry(carrier, toWeightNode(content), 'get')) {
+      taken.push(content)
+      carrier = carryAfterTake(carrier, content, weightGrows)
+    } else {
+      tooHeavy = true
+    }
+  }
+  return { taken, goldTaken, tooHeavy }
 }
 
 /** 판정 누적 → 결과. */
 function toTakeAllOutcome<T>(
-  result: TakeAllAccumulator<T>,
+  result: TakeAllJudgement<T>,
   source: (contents: readonly T[]) => TakeAllSource,
 ): TakeAllOutcome {
   if (result.taken.length === 0) return { kind: result.tooHeavy ? 'all-failed' : 'empty' }

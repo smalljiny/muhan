@@ -116,34 +116,45 @@ function carryAfter(carrier: CarrierState, item: ItemInstance): CarrierState {
   }
 }
 
-/** 순회 누적 상태. */
-interface GetAllAccumulator {
+/** 순회 누적 결과. */
+interface GetAllJudgement {
   readonly taken: readonly ItemInstance[]
-  readonly gold: number
   readonly goldTaken: number
-  readonly carrier: CarrierState
   readonly tooHeavy: boolean
 }
 
-/** 대상 하나를 판정해 다음 누적 상태를 만든다. */
-function step(acc: GetAllAccumulator, item: ItemInstance): GetAllAccumulator {
-  const judged = judgeFloorItem(item, acc.gold, acc.carrier)
-  switch (judged.kind) {
-    case 'money':
-      return {
-        ...acc,
-        taken: [...acc.taken, item],
-        gold: acc.gold + item.value,
-        goldTaken: acc.goldTaken + item.value,
-      }
-    case 'object':
-      return { ...acc, taken: [...acc.taken, item], carrier: carryAfter(acc.carrier, item) }
-    case 'too-heavy':
-      return { ...acc, tooHeavy: true }
-    case 'not-yet':
-    case 'overflow':
-      return acc
+/**
+ * 대상을 바닥 순서대로 판정한다 — 앞 성공이 바꾼 소지 상태·금화로 매번 다시 본다(헤더 3).
+ *
+ * 누적은 지역 가변 상태(배열 push·스칼라 재대입)로 한 번 훑는다. 매 단계 누적 객체·배열을 펼쳐 새로 만들면
+ * 대상 수 n에 대해 O(n²) 복사가 되기 때문이다. 지역 배열은 이 함수 밖으로 새 배열로만 나가고 입력은 변형하지
+ * 않는다(불변 계약은 함수 경계에서 지킨다).
+ */
+function judgeGetAll(
+  targets: readonly ItemInstance[],
+  gold: number,
+  carrier: CarrierState,
+): GetAllJudgement {
+  const taken: ItemInstance[] = []
+  let currentGold = gold
+  let currentCarrier = carrier
+  let goldTaken = 0
+  let tooHeavy = false
+  for (const item of targets) {
+    const judged = judgeFloorItem(item, currentGold, currentCarrier)
+    if (judged.kind === 'money') {
+      taken.push(item)
+      currentGold += item.value
+      goldTaken += item.value
+    } else if (judged.kind === 'object') {
+      taken.push(item)
+      currentCarrier = carryAfter(currentCarrier, item)
+    } else if (judged.kind === 'too-heavy') {
+      tooHeavy = true
+    }
+    // 'not-yet'·'overflow'는 안내 없이 건너뛴다(헤더 3).
   }
+  return { taken, goldTaken, tooHeavy }
 }
 
 /** 방 바닥 `모두` 줍기를 판정한다. 순수 함수 — `room`·`carrier`를 변형하지 않는다. */
@@ -157,13 +168,7 @@ export function planGetAll(input: GetAllInput): GetAllOutcome {
       isGetAllCandidate(item, observerFlags) &&
       (filter === undefined || matchesTargetName(item, filter)),
   )
-  const result = targets.reduce(step, {
-    taken: [],
-    gold: input.gold,
-    goldTaken: 0,
-    carrier: input.carrier,
-    tooHeavy: false,
-  })
+  const result = judgeGetAll(targets, input.gold, input.carrier)
   if (result.taken.length === 0) return { kind: result.tooHeavy ? 'all-failed' : 'empty' }
   return { kind: 'taken', taken: result.taken, gold: result.goldTaken, tooHeavy: result.tooHeavy }
 }

@@ -357,3 +357,20 @@ describe('createPutHandler — 지목·조립 방어선', () => {
     expect(createPutHandler(h.deps)({ type: 'debug:echo', text: 'x' }, ACTOR)).toBeUndefined()
   })
 })
+
+describe('createPutHandler — 새 컨테이너 문서 검증은 상태 변경 전이다', () => {
+  it('넣은 결과가 저장 스키마 밖이면(type 15 물건) internal이고 소지품·마킹·관찰 전송이 그대로다', () => {
+    const h = setupItemHandler({ inventory: [bag(), sword({ type: 15 })] })
+    const before = h.registry.get(ACTOR_ID)
+
+    const events = normalizeHandlerEvents(createPutHandler(h.deps)(BY_NAME, ACTOR))
+
+    expect(events).toEqual([
+      expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'c1' }),
+    ])
+    expect(h.registry.get(ACTOR_ID)).toBe(before)
+    expect(h.marks).toEqual([])
+    expect(h.sendToRoom).not.toHaveBeenCalled()
+    expect(h.deps.logger.error).toHaveBeenCalledTimes(1)
+  })
+})

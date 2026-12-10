@@ -8,6 +8,8 @@ import { floorInstanceIdOf, toFloorItem } from '../../items/toFloorItem.js'
 import type { ItemCommandDeps } from '../itemCommandDeps.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { sendItemObservers } from './itemObservers.js'
+import { isStorableObject, withoutObjects, type HandlerResult } from './itemHandlerCommon.js'
+import { PUT_CONTAINER_REJECT_MESSAGES, PUT_STORE_FAILED_MESSAGE } from './itemRejectMessages.js'
 
 /**
  * `모두` 넣기 — `item:put{all:true, target?, 컨테이너}`(오라클 `drop_all_obj`, command2.c:1584-1683, 스펙 §3.1·
@@ -21,7 +23,8 @@ import { sendItemObservers } from './itemObservers.js'
  * - 거부(`container-not-found`·`not-container`·`empty`·`all-failed`) → `error{rule_rejected, 오라클 문구}` 하나.
  *   상태·마킹·관찰 전송 없음.
  * - 소지·착용 컨테이너(`putAllIntoOwned`): 넣은 물건을 모두 `toContainedObject`로 붙이고 `shotscur`를 그만큼 늘린 새
- *   컨테이너 문서로 교체하고, 넣거나 없앤 물건을 소지품에서 뺀다(새 배열 `register`). 마킹은
+ *   컨테이너 문서를 먼저 만들어 저장 스키마로 검증한다(실패면 로그 후 `error{internal}`, 상태 불변). 그다음 그 문서로
+ *   교체하고, 넣거나 없앤 물건을 소지품에서 뺀다(새 배열 `register`). 마킹은
  *   `markObjectDirty(컨테이너)` 1회 → `markObjectDeleted`×(넣음+소멸)(더하는 쪽 먼저, D8). 들어간 것이 없으면
  *   (OCNDES 전부 소멸) 컨테이너가 그대로라 `markObjectDirty`를 하지 않는다.
  * - 바닥 컨테이너(`putAllIntoFloor`): 소지품에서 빼고, `room.items`의 그 컨테이너 객체에 `drop:<_id>` 바닥 아이템을
@@ -39,17 +42,13 @@ import { sendItemObservers } from './itemObservers.js'
  * 바뀐다). 캐릭터 문서·소지품 배열·소유 컨테이너 문서는 불변 갱신으로 새로 만든다.
  */
 
-type HandlerResult = ServerEvent | readonly ServerEvent[]
 type PutCommand = Extract<ClientCommand, { type: 'item:put' }>
 type PutAllSuccess = Extract<PutAllOutcome, { kind: 'put' }>
 type PutAllRejectKind = Exclude<PutAllOutcome['kind'], PutAllSuccess['kind'] | 'all-failed'>
 
 /** 거부 문구 — 오라클 원문(command2.c). `all-failed`는 컨테이너 이름을 치환한다(`fullMessage`). */
 const REJECT_MESSAGES: Record<PutAllRejectKind, string> = {
-  // command2.c:1368
-  'container-not-found': '그런 물건은 없습니다.',
-  // command2.c:1373
-  'not-container': '그것은 담을수 있는것이 아닙니다.',
+  ...PUT_CONTAINER_REJECT_MESSAGES,
   // command2.c:1660
   empty: '당신은 그것 안에 넣을 물건을 아무것도 갖고 있지 않습니다.',
 }
@@ -59,36 +58,43 @@ function fullMessage(containerName: string): string {
   return `${containerName}안에 더이상 물건을 넣을 수 없습니다.`
 }
 
-/** 소지품에서 빠진 참조들을 뺀 새 배열. */
-function withoutObjects(
-  inventory: readonly ObjectInstance[],
-  objects: readonly ObjectInstance[],
-): ObjectInstance[] {
-  const removed = new Set(objects)
-  return inventory.filter((instance) => !removed.has(instance))
+/** 넣은 물건을 모두 붙이고 `shotscur`를 그만큼 늘린 새 컨테이너 문서(순수). */
+function withPutContents(
+  container: ObjectInstance,
+  put: readonly ObjectInstance[],
+): ObjectInstance {
+  return {
+    ...container,
+    contains: [...container.contains, ...put.map(toContainedObject)],
+    shotscur: container.shotscur + put.length,
+  }
 }
 
-/** 소지·착용 컨테이너 — 새 컨테이너 문서를 먼저 만든 뒤(순수) 상태를 바꾼다. */
+/**
+ * 소지·착용 컨테이너 — 새 컨테이너 문서를 먼저 만들어 저장 스키마로 검증한 뒤(상태 변경 전) 상태를 바꾼다.
+ * 검증에 실패하면 로그를 남기고 false — 상태·마킹 없음. 들어간 것이 없으면(OCNDES 전부 소멸) 컨테이너를 마킹하지
+ * 않으므로 검증하지 않는다.
+ */
 function putAllIntoOwned(
   deps: ItemCommandDeps,
   live: LiveCharacter,
+  room: RoomNode,
   container: ObjectInstance,
   outcome: PutAllSuccess,
-): void {
+): boolean {
   const removed = [...outcome.put, ...outcome.destroyed]
   const changed = outcome.put.length > 0
-  const nextContainer: ObjectInstance = {
-    ...container,
-    contains: [...container.contains, ...outcome.put.map(toContainedObject)],
-    shotscur: container.shotscur + outcome.put.length,
-  }
+  const nextContainer = withPutContents(container, outcome.put)
+  const context = { actorId: live.character._id, roomId: room.roomId }
+  if (changed && !isStorableObject(deps.logger, nextContainer, context)) return false
+
   const remaining = withoutObjects(live.inventory, removed)
   const inventory = changed ? replaceById(remaining, nextContainer) : remaining
-
   deps.liveRegistry.register({ ...live, inventory })
   // 더하는 쪽(컨테이너 갱신) 먼저, 지우는 쪽(툼스톤) 나중(D8).
   if (changed) deps.markObjectDirty(nextContainer)
   for (const object of removed) deps.markObjectDeleted(object._id)
+  return true
 }
 
 /** 바닥 컨테이너 — 바닥 아이템을 먼저 모두 만든 뒤(순수) 소지품 교체·제자리 변경을 한다. */
@@ -157,7 +163,9 @@ export function handlePutAll(
 
   const { target } = outcome
   if (target.location === 'floor') putAllIntoFloor(deps, live, target.container, outcome)
-  else putAllIntoOwned(deps, live, target.container, outcome)
+  else if (!putAllIntoOwned(deps, live, room, target.container, outcome)) {
+    return makeErrorEvent('internal', PUT_STORE_FAILED_MESSAGE, command.id)
+  }
 
   if (outcome.put.length > 0) {
     sendItemObservers(

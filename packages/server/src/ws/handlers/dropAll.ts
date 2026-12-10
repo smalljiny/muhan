@@ -7,6 +7,7 @@ import type { ItemCommandDeps } from '../itemCommandDeps.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { roomViewFor, sendItemObservers, type ItemObservedPayload } from './itemObservers.js'
+import { withoutObjects, type HandlerResult } from './itemHandlerCommon.js'
 
 /**
  * `모두` 버리기 — `item:drop{all:true, target?}`(오라클 `drop_all_rom`, command2.c:1492-1574, 스펙 §3.1·§3.2·§3.3,
@@ -29,7 +30,6 @@ import { roomViewFor, sendItemObservers, type ItemObservedPayload } from './item
  * 관찰 생략은 공용 헬퍼(`sendItemObservers`)가 한다.
  */
 
-type HandlerResult = ServerEvent | readonly ServerEvent[]
 type DropCommand = Extract<ClientCommand, { type: 'item:drop' }>
 type DropAllSuccess = Extract<DropAllOutcome, { kind: 'drop' }>
 type DropAllRejectKind = Exclude<DropAllOutcome['kind'], DropAllSuccess['kind']>
@@ -40,15 +40,6 @@ const REJECT_MESSAGES: Record<DropAllRejectKind, string> = {
   'event-locked': '임무 아이템이 있어 모두 버릴 수 없습니다.',
   // command2.c:1561
   empty: '당신은 아무것도 가지고 있지 않습니다.',
-}
-
-/** 소지품에서 버린 참조들을 뺀 새 배열. */
-function withoutObjects(
-  inventory: readonly ObjectInstance[],
-  objects: readonly ObjectInstance[],
-): ObjectInstance[] {
-  const dropped = new Set(objects)
-  return inventory.filter((instance) => !dropped.has(instance))
 }
 
 /** 본인 반환 앞 두 이벤트 — 제거 델타와 결과. */

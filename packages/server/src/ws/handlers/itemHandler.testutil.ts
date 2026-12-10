@@ -12,7 +12,7 @@ import type { ItemCommandDeps } from '../itemCommandDeps.js'
  * 아이템 명령 핸들러(버리기·`냥` 버리기·넣기·꺼내기·`모두`) 단위 테스트 공용 픽스처.
  *
  * 실제 라이브 레지스트리에 행위자 한 명을 등록하고, 방 하나(행위자·관찰자·감지 관찰자 점유)를 `resolveRoom`이
- * 돌려준다. 저장 마킹 seam 셋은 호출 순서를 한 배열(`marks`)에 남겨 마킹 순서(D8)를 단언할 수 있게 한다.
+ * 돌려준다. 저장 마킹 seam 넷은 호출 순서를 한 배열(`marks`)에 남겨 마킹 순서(D8)를 단언할 수 있게 한다.
  * 파일명이 `.testutil.ts`라 build·coverage glob에서 빠진다.
  */
 
@@ -23,7 +23,10 @@ export const SEER_ID = 'char-3'
 export const ACTOR = { accountId: 'acc-1', characterId: ACTOR_ID }
 
 /** 저장 마킹 호출 기록 — `[종류, id]`. */
-export type MarkRecord = readonly ['character' | 'objectDirty' | 'objectDeleted', string]
+export type MarkRecord = readonly [
+  'character' | 'objectDirty' | 'objectDirtyRelocating' | 'objectDeleted',
+  string,
+]
 
 export interface ItemHandlerSetupOptions {
   readonly character?: Partial<Character>
@@ -74,6 +77,9 @@ export function setupItemHandler(options: ItemHandlerSetupOptions = {}) {
     }),
     markObjectDirty: vi.fn((doc: ObjectInstance) => {
       marks.push(['objectDirty', doc._id])
+    }),
+    markObjectDirtyRelocating: vi.fn((doc: ObjectInstance) => {
+      marks.push(['objectDirtyRelocating', doc._id])
     }),
     markObjectDeleted: vi.fn((id: string) => {
       marks.push(['objectDeleted', id])

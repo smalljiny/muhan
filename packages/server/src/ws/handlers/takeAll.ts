@@ -1,5 +1,4 @@
 import type {
-  Character,
   ClientCommand,
   ContainedObject,
   ItemInstance,
@@ -9,10 +8,8 @@ import type {
   ServerEvent,
 } from 'shared'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
-import { pickupMoney } from '../../economy/moneyService.js'
 import { planTakeAll, type TakeAllOutcome, type TakeAllSource } from '../../items/allContainer.js'
 import { carryState } from '../../items/carryState.js'
-import { insertAllById } from '../../items/inventoryOrder.js'
 import type { ContainerSelector } from '../../items/containerTarget.js'
 import { toOwnedFromContained } from '../../items/containedConversion.js'
 import { replaceById } from '../../items/containerContents.js'
@@ -20,11 +17,16 @@ import { takeAllTransition } from '../../items/flagTransitions.js'
 import { MONEY } from '../../items/taxonomy.js'
 import { toOwnedObject, type ToOwnedObjectResult } from '../../items/toOwnedObject.js'
 import type { ItemCommandDeps } from '../itemCommandDeps.js'
-import { characterStatsEvent } from '../characterStatsEvent.js'
 import { makeErrorEvent } from '../serverEvent.js'
-import { toInventoryItemView } from '../inventoryView.js'
 import { safeLogError } from '../isolate.js'
 import { sendItemObservers } from './itemObservers.js'
+import {
+  insertAllWithEvents,
+  retainInPlace,
+  settleAllGold,
+  type HandlerResult,
+} from './itemHandlerCommon.js'
+import { TAKE_CONTAINER_REJECT_MESSAGES } from './itemRejectMessages.js'
 
 /**
  * `모두` 꺼내기 — `item:take{all:true, target?, 컨테이너}`(오라클 `get_all_obj`, command2.c:1040-1144, 스펙 §3.1·
@@ -43,8 +45,9 @@ import { sendItemObservers } from './itemObservers.js'
  *    없으면 `error{internal}` — 상태 불변. 금화 합산 결과·응답 스탯도 여기서 만든다.
  * 3. 상태 변경 — 컨테이너에서 꺼낸 내용물을 빼고 `shotscur`를 그 수만큼 줄인다(소유 컨테이너는 새 문서로 교체,
  *    바닥 컨테이너는 아래 carve-out). 소지품은 `_id` 정렬 삽입을 차례로 접어 새 배열로 등록한다(불변). 마킹은 새
- *    문서마다 `markObjectDirty`(삽입 순서) → (금화) `markCharacterDirty` → (소유 컨테이너) `markObjectDirty(컨테이너)`
- *    1회(더하는 쪽 먼저, D8).
+ *    문서마다 `markObjectDirty`(삽입 순서) → (금화) `markCharacterDirty` → (소유 컨테이너)
+ *    `markObjectDirtyRelocating(컨테이너)` 1회(더하는 쪽 먼저, 빠지는 쪽은 꼬리 이동, D8). 금화 정산·소지품 삽입은
+ *    `모두` 줍기와 같은 공용 헬퍼(`settleAllGold`·`insertAllWithEvents`)를 쓴다.
  * 4. 통지 — 꺼낸 일반 물건 이름이 있을 때만 관찰자 `item:observed{action:'take', itemNames}` 1회. 오라클은 금화 분기
  *    (1105-1108)에서 방 문구 `str`에 금화를 넣지 않고 `str`이 비면 방송하지 않는다(1133). 방 바닥 목록 자체는
  *    바뀌지 않아 `world:room`은 보내지 않는다(§3.3). 투명 행위자의 관찰 생략은 공용 헬퍼가 한다(#259).
@@ -55,24 +58,20 @@ import { sendItemObservers } from './itemObservers.js'
  *
  * ## 바닥 컨테이너 내용물 — 라이브 가변 carve-out
  * 단일 꺼내기(`take.ts` 헤더)와 같다 — `planTakeAll`이 돌려준 **같은 참조**의 `contains` 배열을 제자리에서 바꾸고
- * `shotscur`를 줄인다. `contains` 배열은 바닥 아이템 인스턴스마다 따로 있어야 한다(#225 템플릿 공유 주의 — 공유하면
+ * `shotscur`를 줄인다. 제자리 재구성은 `retainInPlace`(한 번 훑기)로 한다 — 참조를 새 배열로 바꿔 끼우지 않는다. `contains` 배열은 바닥 아이템 인스턴스마다 따로 있어야 한다(#225 템플릿 공유 주의 — 공유하면
  * 다른 컨테이너까지 바뀐다). 캐릭터 문서·소지품 배열·소유 컨테이너 문서는 불변 갱신으로 새로 만든다.
  *
  * 오라클과 다른 점은 판정 쪽(`items/allContainer.ts` 헤더 `모두` 꺼내기)에 적었다. 핸들러 쪽 차이: OPERMT
  * 컨테이너의 방 저장·`savegame_nomsg`(1138-1142)는 없다 — 소유 문서는 저장 라우트가 영속한다.
  */
 
-type HandlerResult = ServerEvent | readonly ServerEvent[]
 type TakeCommand = Extract<ClientCommand, { type: 'item:take' }>
 type TakenOutcome = Extract<TakeAllOutcome, { kind: 'taken' }>
 type TakeAllRejectKind = Exclude<TakeAllOutcome['kind'], TakenOutcome['kind']>
 
 /** 거부 문구 — 오라클 원문(command2.c). */
 const REJECT_MESSAGES: Record<TakeAllRejectKind, string> = {
-  // command2.c:841
-  'container-not-found': '그런것은 보이지 않습니다.',
-  // command2.c:846
-  'not-container': '그것은 담는 종류가 아닙니다.',
+  ...TAKE_CONTAINER_REJECT_MESSAGES,
   // command2.c:1124
   empty: '그 안에는 아무것도 없습니다.',
   // command2.c:1129
@@ -138,9 +137,8 @@ function detachContents(
   const shotscur = Math.max(source.container.shotscur - picked.length, 0)
   if (source.location === 'floor') {
     const { container } = source
-    const remaining = container.contains.filter((content) => !removed.has(content))
-    // 라이브 가변 carve-out — 헤더 참조.
-    container.contains.splice(0, container.contains.length, ...remaining)
+    // 라이브 가변 carve-out — 헤더 참조. 같은 배열을 한 번 훑어 제자리에서 줄인다(`retainInPlace`).
+    retainInPlace(container.contains, (content) => !removed.has(content))
     container.shotscur = shotscur
     return { inventory }
   }
@@ -164,26 +162,16 @@ function commitTakeAll(
   const { source } = outcome
   const docs = picked.flatMap((entry) => (entry.doc === undefined ? [] : [entry.doc]))
   const hasMoney = picked.some((entry) => entry.doc === undefined)
-  const gold = hasMoney
-    ? pickupMoney(live.character.gold, { objnum: 0, type: MONEY, value: outcome.gold }).goldAfter
-    : live.character.gold
-  const character: Character = { ...live.character, gold }
-  // 상태를 바꾸기 전에 응답 스탯을 만든다 — 파생이 던져도 컨테이너·레지스트리가 바뀌지 않게 한다.
-  const stats = hasMoney ? [characterStatsEvent(character, now)] : []
+  const { character, gold, stats } = settleAllGold(live, hasMoney ? outcome.gold : undefined, now)
 
   // 상태 변경은 여기서부터다.
   const detached = detachContents(live.inventory, source, picked)
-  const { inventory, inserted } = insertAllById<ObjectInstance>(detached.inventory, docs)
-  const added = inserted.map(({ doc, index }): ServerEvent => ({
-    type: 'inventory:added',
-    item: toInventoryItemView(doc),
-    index,
-  }))
+  const { inventory, added } = insertAllWithEvents(detached.inventory, docs)
   deps.liveRegistry.register({ ...live, character, inventory })
-  // 더하는 쪽(새 문서) 먼저, 컨테이너 갱신 나중(D8).
+  // 더하는 쪽(새 문서·소지금) 먼저, 빠지는 쪽(컨테이너)은 꼬리 이동으로 나중(D8).
   for (const doc of docs) deps.markObjectDirty(doc)
   if (hasMoney) deps.markCharacterDirty(character._id, character)
-  if (detached.container !== undefined) deps.markObjectDirty(detached.container)
+  if (detached.container !== undefined) deps.markObjectDirtyRelocating(detached.container)
 
   const itemNames = docs.map((doc) => doc.name)
   const containerName = source.container.name
@@ -196,11 +184,7 @@ function commitTakeAll(
       { roomView: false },
     )
   }
-  return [
-    { type: 'item:taken', items: itemNames, containerName, gold: hasMoney ? gold : null },
-    ...added,
-    ...stats,
-  ]
+  return [{ type: 'item:taken', items: itemNames, containerName, gold }, ...added, ...stats]
 }
 
 /**

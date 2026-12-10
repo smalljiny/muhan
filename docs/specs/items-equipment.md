@@ -218,12 +218,15 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 - **#224 `모두` 결과 문구 묶음** — 원본은 같은 이름이 이웃하면 `obj_str(last_obj, n)`로 `(x2) 사과`처럼 묶고 adjustment까지 비교한다. 포트는 결과 이벤트가 이름 목록을 싣고 클라이언트가 이름만으로 이웃한 같은 이름을 `사과 2개`로 묶는다(adjustment 비교 없음). `모두` 버리기·넣기·꺼내기·줍기 모두 같다.
 - **#224 제물 금화 상한** — 원본은 상한 없이 더하고(1339·1550) 포트는 단일·`모두` 모두 `Number.MAX_SAFE_INTEGER`에서 멈춘다(`addCapped`, 저장 스키마의 정수 계약). `모두` 제물은 아이템마다 금화 10뿐이고 경험치가 없다(1550, 문구도 "약간의 상금"만).
 - **#224 `모두` 버리기 전체 거부** — 사전 검사(`check_event_obj`)는 DM 예외가 없고 가시성·이름 필터와 무관하다. 보이지 않는 OINVIS 소지품이나 필터에 걸리지 않는 아이템 때문에도 전체가 거부될 수 있다(오라클 그대로).
+- **#224 방 바닥 아이템 개수 상한 없음 (parity)** — 버리기·`모두` 버리기·`냥` 버리기는 방 바닥 아이템 수를 보지 않는다. 오라클 `drop`도 `add_obj_rom`(1335·`모두` 1544) 앞에 개수 검사가 없다. 한 사람이 반복해 버려 `room.items`를 키우는 속도는 인바운드 메시지 유량 게이트([ws-rate-limit.md](ws-rate-limit.md))만 제한한다. `냥` 버리기는 소지금이 남아 있는 한 바닥 금화 아이템을 새로 만든다.
+- **#224 관찰 통지의 OINVIS 아이템 이름 (parity)** — `item:observed.itemNames`는 OINVIS 아이템 이름도 그대로 싣는다(관찰자의 PDINVI를 보지 않는다). 오라클 방 문구는 `%1i`가 `obj_str`(`misc.c:193`)을 거치는데 `obj_str`은 OINVIS를 가리지 않는다. 행위자 투명(PINVIS)에 따른 관찰 생략(#259)은 이와 별개다.
+- **#224 단일 꺼내기의 내용물 자격 (parity)** — 단일 꺼내기는 내용물의 OSCENE·ONOTAK·OHIDDN·`questnum`을 보지 않고 OINVIS 가시성(PDINVI)만 본다. 오라클 `get` 2인자 분기(818-893)도 `find_obj`(`object.c:134-147`, OINVIS만 거른다)로 찾은 뒤 무게·개수만 보고 꺼낸다. 단일 줍기의 `not-takeable`·퀘스트 `not-yet`(#222 D5)과 `모두` 꺼내기의 대상 제외(1067-1069)는 꺼내기 단일 경로에 없다.
 
 **소지품 조회·이벤트** — `inventory:list`는 PBLIND면 "당신은 눈이 멀어서 아무것도 볼 수가 없습니다!"로 거부하고, 아니면 `inventory:snapshot{reason:'list'}`로 답한다. 스냅샷은 착용품을 포함한 라이브 인벤 전체의 `{id, name, equipped, slot}` 투영이다. 진입 스냅샷(`reason:'entry'`)은 실명과 무관하게 이름을 그대로 싣고 이벤트 로그에는 쓰지 않는다(#222 D12). 클라이언트 `describeEvent`는 `reason:'list'`에서 **착용품을 먼저 거른 뒤** 이웃한 같은 이름을 "이름 N개"로 묶어 쉼표로 나열한다(`소지품: A, B 2개.`, 비었으면 `소지품: 없음.`). 계약은 [transport-protocol.md](transport-protocol.md)다.
 
 ### 버리기·`냥` 버리기·넣기·꺼내기·`모두` (`items/drop.ts`·`put.ts`·`take.ts`·`all.ts`·`allContainer.ts`, `ws/handlers/`, #224)
 
-`item:drop`·`item:dropGold`·`item:put`·`item:take`와 `item:get{all}`이 아이템을 소지품·방 바닥·컨테이너 사이로 옮기고 소지품이 줄어드는 변화를 제거 델타 `inventory:removed`로 알린다(#224). 오라클은 `drop`(`command2.c:1260-1483`)과 `get`을 인자 수로 가르지만 와이어는 명령 넷으로 나눈다(D2). 어순·인자 수·`냥`·`모두` 문자열 해석은 입력 파서(#194)가 맡고 서버는 구조화된 지목만 받는다. 판정은 `items/`의 순수 게이트가 하고(상태를 바꾸지 않는다), 핸들러(`drop.ts`·`dropGold.ts`·`put.ts`·`take.ts`, `모두` 경로 `dropAll.ts`·`putAll.ts`·`takeAll.ts`·`getAll.ts`)가 결과를 보고 상태 변경·마킹·전송을 한다. 줍기 핸들러와 네 핸들러는 `ws/itemCommandDeps.ts`의 공용 deps 묶음 하나를 쓴다(D13).
+`item:drop`·`item:dropGold`·`item:put`·`item:take`와 `item:get{all}`이 아이템을 소지품·방 바닥·컨테이너 사이로 옮기고 소지품이 줄어드는 변화를 제거 델타 `inventory:removed`로 알린다(#224). 오라클은 `drop`(`command2.c:1260-1483`)과 `get`을 인자 수로 가르지만 와이어는 명령 넷으로 나눈다(D2). 어순·인자 수·`냥`·`모두` 문자열 해석은 입력 파서(#194)가 맡고 서버는 구조화된 지목만 받는다. 판정은 `items/`의 순수 게이트가 하고(상태를 바꾸지 않는다), 핸들러(`drop.ts`·`dropGold.ts`·`put.ts`·`take.ts`, `모두` 경로 `dropAll.ts`·`putAll.ts`·`takeAll.ts`·`getAll.ts`)가 결과를 보고 상태 변경·마킹·전송을 한다. 줍기 핸들러와 네 핸들러는 `ws/itemCommandDeps.ts`의 공용 deps 묶음 하나를 쓴다(D13). 핸들러 공용 조각(반환 타입·라이브 조회와 방 해석·소지품 제거·지목 접기·라이브 배열 제자리 재구성·넣기 컨테이너 사전 검증·`모두` 줍기/꺼내기 금화 정산과 소지품 삽입)은 `ws/handlers/itemHandlerCommon.ts`, 같은 게이트 키를 공유하는 오라클 거부 문구(넣기·꺼내기 컨테이너 게이트, 버리기·넣기 임무·이벤트)는 `ws/handlers/itemRejectMessages.ts`에 모았다.
 
 **공통 규칙**
 - **은신 해제** — 버리기·`냥` 버리기·넣기는 판정 전에 `releaseStealth`로 은신을 푼다(`command2.c:1278`, 거부돼도 풀린다). 꺼내기는 712가 `get` 첫머리라 같다. `모두` 경로도 같다. 지목 필드 오류(`bad_payload`)는 지목 검증 단계라 풀지 않는다.
@@ -246,7 +249,7 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 
 **제물 방 (D9)** — 단일 버리기는 아이템이 바닥에 남지 않고 소멸하며 소지금 +10·경험치 +2를 받는다(1336-1340). 가산은 `Number.MAX_SAFE_INTEGER`에서 멈춘다(`addCapped`). `모두` 버리기는 아이템마다 소지금 +10이고 경험치는 없다(1550). 관찰자 `item:observed{drop}`은 제물 방에서도 보낸다(오라클 방 문구 1332가 제물 처리 전에 나간다).
 
-**`냥` 버리기 게이트 (`resolveDropGold`)** — `drop_money`(1444-1483). 은신을 먼저 풀고 판정한다.
+**`냥` 버리기 게이트 (`resolveDropGold`)** — `drop_money`(1444-1483). 다른 아이템 명령과 같이 라이브 조회·방 해석 뒤 금액 형식(안전한 정수가 아니면 `bad_payload`, 은신을 풀지 않는다)을 보고, 은신을 푼 뒤 판정한다.
 
 | 순서 | 판정 | outcome | 문구 (문구 줄) |
 |------|------|---------|------|
@@ -335,7 +338,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 
 `inventory:added`는 항목마다 하나씩 정렬 삽입 위치(`index`)를 실어 삽입 순서대로 보낸다. 단일 꺼내기는 금화 이름도 `items`에 싣고, `모두` 꺼내기는 금화 이름을 빼고 `gold`로만 알린다(1112-1118). `모두` 줍기의 `items`는 금화 이름을 포함한다.
 
-**저장 마킹 순서 (D8)** — 소지품에서 빠지는 문서는 `markObjectDeleted`(툼스톤), 내용물이 바뀐 소지·착용 컨테이너(소유 문서)와 꺼내 새로 생긴 문서는 `markObjectDirty`, 금화·경험치 변화는 `markCharacterDirty`다. 한 명령 안에서 "더하는 쪽 먼저, 지우는 쪽 나중"이다.
+**저장 마킹 순서 (D8)** — 한 명령 안에서 "더하는 쪽 먼저, 지우는 쪽 나중"이다. 아이템이 **새로 생기는 쪽**(꺼내 새로 생긴 문서·아이템이 들어간 소지·착용 컨테이너·보상 받는 캐릭터)은 일반 seam(`markObjectDirty`·`markCharacterDirty`)으로, 아이템이 **빠지는 쪽**(소지품에서 빠지는 문서의 툼스톤 `markObjectDeleted`·내용물이 빠지는 소지·착용 컨테이너 `markObjectDirtyRelocating`)은 꼬리 이동 seam(`markDirtyRelocating`)으로 마킹한다. 일반 seam은 같은 flush에 이미 대기 중인 키의 자리를 유지하므로, 빠지는 쪽까지 일반 seam이면 앞 명령(예: 줍기)이 남긴 컨테이너 키가 앞자리에 남아 "빈 컨테이너 → 새 문서" 순으로 쓰인다. 꼬리 이동이 빠지는 쪽을 호출 시점(더하는 쪽 뒤)으로 옮긴다(`ws/itemCommandDeps.ts`). 보장 범위는 [save-policy.md](save-policy.md) §아이템 명령의 objects 마킹이다.
 
 | 명령 | 마킹 순서 |
 |------|-----------|
@@ -343,14 +346,14 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 | `냥` 버리기 | `markCharacterDirty` 1회 |
 | 소지·착용 컨테이너에 넣기 | `markObjectDirty(컨테이너)` → `markObjectDeleted(아이템)` |
 | 바닥 컨테이너에 넣기·OCNDES | `markObjectDeleted(아이템)` 1회(컨테이너는 비영속이거나 그대로다) |
-| 꺼내기(일반) | `markObjectDirty(새 문서)` → (소유 컨테이너면) `markObjectDirty(컨테이너)` |
-| 꺼내기(금화) | `markCharacterDirty` → (소유 컨테이너면) `markObjectDirty(컨테이너)` |
+| 꺼내기(일반) | `markObjectDirty(새 문서)` → (소유 컨테이너면) `markObjectDirtyRelocating(컨테이너)` |
+| 꺼내기(금화) | `markCharacterDirty` → (소유 컨테이너면) `markObjectDirtyRelocating(컨테이너)` |
 | `모두` 줍기 | 새 문서마다 `markObjectDirty`(삽입 순서) → (금화) `markCharacterDirty` |
 | `모두` 버리기 | `markObjectDeleted`×N(제물 방은 `markCharacterDirty`를 먼저) |
 | `모두` 넣기 | (들어간 것이 있으면) `markObjectDirty(컨테이너)` 1회 → `markObjectDeleted`×(넣음+소멸) |
-| `모두` 꺼내기 | 새 문서마다 `markObjectDirty` → (금화) `markCharacterDirty` → (소유 컨테이너면) `markObjectDirty(컨테이너)` 1회 |
+| `모두` 꺼내기 | 새 문서마다 `markObjectDirty` → (금화) `markCharacterDirty` → (소유 컨테이너면) `markObjectDirtyRelocating(컨테이너)` 1회 |
 
-최선 노력이며 #222 D16과 같은 위험 창을 받아들인다([save-policy.md](save-policy.md)). 중단되면 아이템이 사라지기보다 남는 쪽(복제 위험)을 택한 순서다.
+최선 노력이며 #222 D16과 같은 위험 창을 받아들인다([save-policy.md](save-policy.md)). 중단되면 아이템이 사라지기보다 남는 쪽(복제 위험)을 택한 순서다. 넣기의 소유 컨테이너 문서 검증(`objectSchema`)은 상태를 바꾸기 전에 하고, 실패하면 로그를 남기고 `error{internal}`로 끝낸다(상태·마킹 없음, 꺼내기의 소유 문서 변환 실패와 같다).
 
 **라이브 상태 갱신** — 소지품은 새 배열로 바꿔 `liveRegistry.register`한다(불변). `room.items`와 바닥 컨테이너의 `contains`·`shotscur`는 라이브 월드 그래프의 가변 객체라 제자리에서 바꾼다(줍기의 `room.items` splice와 같은 carve-out). 그래서 바닥 아이템의 `contains` 배열은 인스턴스마다 따로 있어야 한다(템플릿과 공유하면 같은 템플릿의 다른 컨테이너까지 바뀐다, #225). 버린 아이템은 `room.items` 끝에 붙는다(처치 드롭 선례, 이름순 삽입은 #137). 소유 컨테이너 문서는 불변으로 갱신하고 `shotscur`(내용물 수)를 맞춘다(넣기 +1, 꺼내기 −1이며 0 아래로 내려가지 않는다). 꺼낸 문서는 `insertById`로 `_id` 정렬 위치에 넣는다.
 
@@ -364,6 +367,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 
 - **스키마**: characterSchema는 무변경이다. objectSchema는 자기기술 v2로 바뀌었고(`schemaVersion: 2`) v1 문서는 저장소 읽기 경계에서 승격한다([persistence.md](persistence.md)). 슬롯(`slot`)·`equipped`는 기존 필드를 쓰고, 인챈트·소각 같은 per-instance 상태는 이제 인스턴스 속성(`adjustment`·`pdice`·`shotscur` 등)에 실을 수 있으나 그 변경 경로는 착용·인챈트 토픽이 담당한다.
 - **연결 보류(Non-goal)** — **연결됨**: 인벤토리 로딩(세션 진입 시 로드, 저장 대기 중인 objects 반영), 소지품 이름 해석, `progress:study`의 객체 파괴(write-behind 삭제), 처치 드롭의 룸 배치, 금화 줍기(#196), 일반 아이템 단건 줍기·소지품 조회·인벤 스냅샷·objects write-back(#222), 버리기·`냥` 버리기·넣기·꺼내기·`모두` 4종(줍기·버리기·넣기·꺼내기)·제거 델타 `inventory:removed`(#224). **여전히 보류**: 몬스터 초기 소지품 생성(#225), 플레이어 사망 장비 낙하(#226), 퀘스트 아이템 줍기(#222 D5), 웹 입력창의 `item:get`·`inventory:list` 송신과 넣기·꺼내기·`냥`·`모두` 입력(#194, 웹 클라이언트는 소지품 패널의 `버려` 버튼만 둔다), 착용/소비 WS 명령("입다"/"무장"/"마시다"/"벗다") 파싱·라우팅(#201), 착용 outcome(equipped/burned/bounced)의 실 인벤 이동, 소비 shotscur 감소(effect 성공 결합), 탈착(remove) 시점 저주 enforcement, rand_enchant per-instance 적용·저장. 은행 조회의 pending objects 반영도 은행 서비스가 연결되지 않아 범위 밖이다.
+- **두 마킹 사이 중단의 복제 창 (수용 위험, D8)** — 아이템 명령은 더하는 쪽을 먼저 쓰므로 두 write 사이에 프로세스가 죽으면 같은 아이템이 양쪽에 남을 수 있다(예: 꺼낸 새 문서는 저장되고 컨테이너는 옛 내용물 그대로). 사라지는 쪽보다 덜 해로워 받아들인 대가이고 원자성·보상 트랜잭션은 없다([save-policy.md](save-policy.md)).
 - **재구현 금지 경계**: stats-core는 소비만(computeAc/computeThaco 재구현 금지), magic은 seam 호출만(spell effect 본체 재구현 금지 — magic #84 담당), enchant는 rng 주입(Math.random 직접 호출 금지).
 - **E6 보류 필드 → 명시 입력**: 결혼 상태·수치 성향·무기 숙련(proficiency[5])·ONEWEV 소유자 일치는 순수 함수의 명시 입력 인자로 받고, Character→입력 어댑터 연결은 보류한다.
 - **경제·은행 범위 밖**: 금화·상점·전당포·수리·소지한도는 [economy.md](economy.md), 은행 물품 보관은 [bank-items.md](bank-items.md)에서 이식(#87). 거래(trade 물물교환)는 보류.

@@ -80,7 +80,8 @@ export class DirtyTracker {
    *
    * 일반 markDirty의 코얼레싱은 최초 삽입 위치를 유지하므로, 앞서 대기 중이던 키는 나중 마킹의 다른
    * 키보다 먼저 write된다. 이 메서드는 그 키를 registry에서 지운 뒤 다시 set해 호출 시점 순서로
-   * 옮긴다(objects 툼스톤이 같은 flush의 캐릭터 write 뒤에 오게 하는 용도 — `markObjectDeleted` 참조).
+   * 옮긴다(objects 툼스톤이 같은 flush의 캐릭터 write 뒤에 오게 하는 용도 — `markObjectDeleted` 참조. 아이템
+   * 명령의 내용물이 빠지는 컨테이너 문서도 같은 이유로 이 경로를 쓴다 — `ws/itemCommandDeps.ts` 참조).
    *
    * inProgress는 건드리지 않는다. 이미 checkout된 엔트리는 큐가 순서를 정하므로 옮길 수 없고,
    * 지우면 진행 중 write가 끝나기 전 peek이 그 스냅샷을 잃는다(evict를 쓰지 않는 이유).

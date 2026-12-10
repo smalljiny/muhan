@@ -1,4 +1,4 @@
-import type { Character, ClientCommand, ItemInstance, RoomNode, ServerEvent } from 'shared'
+import type { Character, ClientCommand, ItemInstance, RoomNode } from 'shared'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
@@ -25,6 +25,7 @@ import type { ReleaseStealth } from '../stealthRelease.js'
 import { roomViewFor, sendItemObservers } from './itemObservers.js'
 import { getRejectMessage } from './getMessages.js'
 import { handleGetAll } from './getAll.js'
+import { resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
 
 /**
  * item:get 핸들러 의존성 seam(전역 금지 — 인자 주입).
@@ -73,9 +74,6 @@ function sendToObservers(
     { roomView: true },
   )
 }
-
-/** 핸들러 반환 타입 — 라우터 `CommandHandler` 반환과 같다. */
-type HandlerResult = ServerEvent | readonly ServerEvent[]
 
 /**
  * 금화 성공 처리(#196 그대로) — 가산(D14) → 방 바닥에서 그 인스턴스 제거 → 라이브 교체 → 영속 마킹 →
@@ -223,17 +221,11 @@ export function createGetHandler(deps: GetHandlerDeps): CommandHandler {
     // (1) defensive narrow — router는 item:get type에만 이 핸들러를 연결한다.
     if (command.type !== 'item:get') return undefined
 
-    // (2) 라이브 캐릭터 단일 출처 조회. 미등록 actor는 조립 오류다.
-    const live = deps.liveRegistry.get(actor.characterId)
-    if (live === undefined) {
-      return makeErrorEvent('internal', '캐릭터 라이브 상태를 찾을 수 없습니다', command.id)
-    }
-
-    // (3) 현재 방 해석(by-character). 세션 액터는 항상 방 안에 있으므로 미해석은 조립 오류다.
-    const room = deps.resolveRoom(actor.characterId)
-    if (room === undefined) {
-      return makeErrorEvent('internal', '현재 방을 찾을 수 없습니다', command.id)
-    }
+    // (2)·(3) 라이브 캐릭터 단일 출처 조회 → 현재 방 해석(by-character). 미등록 actor·방 미해석은 조립 오류다
+    //     (다른 아이템 핸들러와 같은 공용 헬퍼).
+    const scope = resolveLiveScope(deps, actor.characterId, command.id)
+    if (!scope.ok) return scope.error
+    const { live, room } = scope
 
     // (4) 지목 필드를 이름·id selector로 접는다. 스키마 refine이 "정확히 하나"를 강제하므로 undefined는
     //     라이브 도달 불가인 방어선이다 — 어느 한쪽을 임의로 고르지 않고 bad_payload로 끊는다.

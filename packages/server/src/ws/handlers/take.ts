@@ -1,4 +1,4 @@
-import type { Character, ClientCommand, ObjectInstance, RoomNode, ServerEvent } from 'shared'
+import type { Character, ClientCommand, ObjectInstance, RoomNode } from 'shared'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
@@ -20,6 +20,8 @@ import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
 import { safeLogError } from '../isolate.js'
 import { sendItemObservers } from './itemObservers.js'
 import { handleTakeAll } from './takeAll.js'
+import { resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
+import { TAKE_CONTAINER_REJECT_MESSAGES } from './itemRejectMessages.js'
 
 /**
  * item:take 핸들러 — 컨테이너(소지 → 방 바닥 → 착용 순) 내용물 하나를 소지품(금화면 소지금)으로 옮긴다. 오라클
@@ -41,10 +43,12 @@ import { handleTakeAll } from './takeAll.js'
  *   컨테이너 내용물은 `toOwnedFromContained`, 둘 다 단일 꺼내기 전이 `takeSingleTransition`(OPERMT→OPERM2,
  *   OTEMPP 유지, D7). 변환이 실패하면(내용물 type 15 등) 로그를 남기고 `error{internal}` — 상태 불변(줍기
  *   `pickUpObject` 선례). 그다음 컨테이너에서 빼고 `_id` 정렬 위치에 넣는다. 마킹은 `markObjectDirty(새 문서)` →
- *   (소유 컨테이너면) `markObjectDirty(컨테이너)`(더하는 쪽 먼저, D8). 본인 반환 `[item:taken, inventory:added]`.
+ *   (소유 컨테이너면) `markObjectDirtyRelocating(컨테이너)`(더하는 쪽 먼저, D8). 본인 반환 `[item:taken, inventory:added]`.
  * - 금화(`takeMoney`): `pickupMoney`로 가산하고 응답 스탯을 먼저 만든 뒤 컨테이너에서 뺀다. 마킹은
- *   `markCharacterDirty` → (소유 컨테이너면) `markObjectDirty(컨테이너)`. 본인 반환 `[item:taken{gold}, character:stats]`.
+ *   `markCharacterDirty` → (소유 컨테이너면) `markObjectDirtyRelocating(컨테이너)`. 본인 반환 `[item:taken{gold}, character:stats]`.
  *   단일 꺼내기는 금화 이름도 `items`에 싣는다(§3.2).
+ * - 내용물이 빠지는 컨테이너는 "지우는 쪽"이라 꼬리 이동 seam으로 마킹한다 — 같은 flush 창에 줍기·넣기로 이미
+ *   대기 중인 컨테이너 키가 앞자리에 남으면 빈 컨테이너 write가 새 문서보다 먼저 나간다(`itemCommandDeps.ts` 헤더).
  *
  * 관찰자는 `item:observed{action:'take'}`만 받는다(투명 행위자는 감지 못하는 관찰자 생략, #259). 방 바닥 목록
  * 자체는 바뀌지 않아 `world:room`은 본인·관찰자 모두 보내지 않는다(§3.3).
@@ -64,18 +68,12 @@ import { handleTakeAll } from './takeAll.js'
  *   - 라이브 미등록 actor·방 미해석·소유 문서 변환 실패 → `error{internal}`.
  */
 
-/** 핸들러 반환 타입 — 라우터 `CommandHandler` 반환과 같다. */
-type HandlerResult = ServerEvent | readonly ServerEvent[]
-
 type TakeSuccess = Extract<TakeOutcome, { kind: 'money' | 'take' }>
 type RejectKind = Exclude<TakeOutcome['kind'], TakeSuccess['kind']>
 
 /** 거부 문구 — 오라클 원문(command2.c). `overflow`는 포트 전용이라 소지 상한 문구를 재사용한다(줍기 선례). */
 const REJECT_MESSAGES: Record<RejectKind, string> = {
-  // command2.c:841
-  'container-not-found': '그런것은 보이지 않습니다.',
-  // command2.c:846
-  'not-container': '그것은 담는 종류가 아닙니다.',
+  ...TAKE_CONTAINER_REJECT_MESSAGES,
   // command2.c:862
   'object-not-found': '그 안에 그런것은 없어요.',
   // #196 D12 — 포트 전용, command2.c:868 문구 재사용
@@ -142,8 +140,9 @@ function takeMoney(
 
   const detached = detachContent(live.inventory, source)
   deps.liveRegistry.register({ ...live, character, inventory: [...detached.inventory] })
+  // 더하는 쪽(캐릭터 소지금) 먼저, 빠지는 쪽(컨테이너)은 꼬리 이동으로 나중(D8).
   deps.markCharacterDirty(character._id, character)
-  if (detached.container !== undefined) deps.markObjectDirty(detached.container)
+  if (detached.container !== undefined) deps.markObjectDirtyRelocating(detached.container)
 
   notifyTake(deps, room, character._id, source)
   return [
@@ -187,9 +186,9 @@ function takeObject(
   const detached = detachContent(live.inventory, source)
   const { inventory, index } = insertById(detached.inventory, doc)
   deps.liveRegistry.register({ ...live, inventory })
-  // 더하는 쪽(새 문서) 먼저, 컨테이너 갱신 나중(D8).
+  // 더하는 쪽(새 문서) 먼저, 빠지는 쪽(컨테이너)은 꼬리 이동으로 나중(D8).
   deps.markObjectDirty(doc)
-  if (detached.container !== undefined) deps.markObjectDirty(detached.container)
+  if (detached.container !== undefined) deps.markObjectDirtyRelocating(detached.container)
 
   notifyTake(deps, room, characterId, source)
   return [
@@ -203,14 +202,9 @@ export function createTakeHandler(deps: ItemCommandDeps): CommandHandler {
   return (command: ClientCommand, actor: ActorContext): HandlerResult | undefined => {
     if (command.type !== 'item:take') return undefined
 
-    const live = deps.liveRegistry.get(actor.characterId)
-    if (live === undefined) {
-      return makeErrorEvent('internal', '캐릭터 라이브 상태를 찾을 수 없습니다', command.id)
-    }
-    const room = deps.resolveRoom(actor.characterId)
-    if (room === undefined) {
-      return makeErrorEvent('internal', '현재 방을 찾을 수 없습니다', command.id)
-    }
+    const scope = resolveLiveScope(deps, actor.characterId, command.id)
+    if (!scope.ok) return scope.error
+    const { live, room } = scope
 
     const containerSelector = toContainerSelector(command)
     if (containerSelector === undefined) {

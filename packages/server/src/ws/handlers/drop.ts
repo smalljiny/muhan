@@ -1,4 +1,4 @@
-import type { Character, ClientCommand, ObjectInstance, RoomNode, ServerEvent } from 'shared'
+import type { Character, ClientCommand, ObjectInstance, RoomNode } from 'shared'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
@@ -9,7 +9,6 @@ import {
   SACRIFICE_EXPERIENCE,
   SACRIFICE_GOLD,
   type DropOutcome,
-  type DropSelector,
 } from '../../items/drop.js'
 import { floorInstanceIdOf, toFloorItem } from '../../items/toFloorItem.js'
 import type { ItemCommandDeps } from '../itemCommandDeps.js'
@@ -17,6 +16,13 @@ import { characterStatsEvent } from '../characterStatsEvent.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
 import { roomViewFor, sendItemObservers, type ItemObservedPayload } from './itemObservers.js'
 import { handleDropAll } from './dropAll.js'
+import {
+  resolveLiveScope,
+  toDropSelector,
+  withoutObject,
+  type HandlerResult,
+} from './itemHandlerCommon.js'
+import { QUEST_EVENT_REJECT_MESSAGES } from './itemRejectMessages.js'
 
 /**
  * item:drop 핸들러 — 미착용 소지품 하나를 방 바닥에 버린다(제물 방이면 없애고 보상한다). 오라클 `drop`
@@ -49,57 +55,23 @@ import { handleDropAll } from './dropAll.js'
  *   - 라이브 미등록 actor·방 미해석 → `error{internal}`(조립 오류).
  */
 
-/** 핸들러 반환 타입 — 라우터 `CommandHandler` 반환과 같다. */
-type HandlerResult = ServerEvent | readonly ServerEvent[]
-
 type DropSuccess = Extract<DropOutcome, { kind: 'drop' }>
 type RejectKind = Exclude<DropOutcome['kind'], DropSuccess['kind']>
 
 /** 거부 문구 — 오라클 원문(command2.c). `Record`가 outcome 누락을 컴파일에서 막는다. */
 const REJECT_MESSAGES: Record<RejectKind, string> = {
+  ...QUEST_EVENT_REJECT_MESSAGES,
   // command2.c:1300
   'not-found': '당신은 그런것을 갖고 있지 않습니다.',
-  // command2.c:1306
-  quest: '임무 아이템은 버리지 못합니다.',
-  // command2.c:1310
-  event: '이벤트 아이템은 버리지 못합니다.',
   // command2.c:1317
   'contents-quest': '임무 아이템이 들어있으면 버리지 못합니다.',
   // command2.c:1321
   'contents-event': '이벤트 아이템이 들어있으면 버리지 못합니다.',
 }
 
-/**
- * 와이어 지목 필드(`objectId`·`target`+`ordinal`)를 소지품 selector로 접는다. 둘 다 없거나 둘 다 있으면 undefined.
- * 넣기 핸들러의 넣을 물건 지목도 같은 형태라 공유한다.
- */
-export function toDropSelector(fields: {
-  readonly objectId?: string
-  readonly target?: string
-  readonly ordinal?: number
-}): DropSelector | undefined {
-  const { objectId, target, ordinal } = fields
-  if (ordinal !== undefined && target === undefined) return undefined
-  if (target !== undefined && objectId === undefined) {
-    return ordinal === undefined
-      ? { kind: 'name', query: target }
-      : { kind: 'name', query: target, ordinal }
-  }
-  if (objectId !== undefined && target === undefined) return { kind: 'object', objectId }
-  return undefined
-}
-
 /** 버린 물건의 관찰 통지 내용. */
 function droppedObserved(object: ObjectInstance): ItemObservedPayload {
   return { action: 'drop', itemNames: [object.name], containerName: null, amount: null }
-}
-
-/** 소지품에서 그 참조를 뺀 새 배열. */
-function withoutObject(
-  inventory: readonly ObjectInstance[],
-  object: ObjectInstance,
-): ObjectInstance[] {
-  return inventory.filter((instance) => instance !== object)
 }
 
 /** 일반 방 버리기 — 바닥 아이템을 먼저 만든 뒤(순수) 상태를 바꾼다. */
@@ -163,14 +135,9 @@ export function createDropHandler(deps: ItemCommandDeps): CommandHandler {
   return (command: ClientCommand, actor: ActorContext): HandlerResult | undefined => {
     if (command.type !== 'item:drop') return undefined
 
-    const live = deps.liveRegistry.get(actor.characterId)
-    if (live === undefined) {
-      return makeErrorEvent('internal', '캐릭터 라이브 상태를 찾을 수 없습니다', command.id)
-    }
-    const room = deps.resolveRoom(actor.characterId)
-    if (room === undefined) {
-      return makeErrorEvent('internal', '현재 방을 찾을 수 없습니다', command.id)
-    }
+    const scope = resolveLiveScope(deps, actor.characterId, command.id)
+    if (!scope.ok) return scope.error
+    const { live, room } = scope
 
     // `모두` 버리기 — 지목 접기 전에 갈라 {all, target}이 이름 지목으로 접히지 않게 한다. 은신은 판정 전에 푼다(1278).
     if (command.all === true) {
