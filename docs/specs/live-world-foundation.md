@@ -52,7 +52,7 @@ interface LiveCharacter {
 |---|---|---|
 | client → server | `world:move` | `{ direction: string(1~32), id?: string }` |
 | server → client | `world:room` | `{ roomId, exits, name, longDesc, occupants[], items[], creatures[] }` (E11에서 7필드로 확장) |
-| server → client | `chat:said` | `{ channel, speakerCharacterId, text, target? }` |
+| server → client | `chat:said` | `{ channel, speakerCharacterId, text, target? }` (이 시점의 형태다. 현행 계약은 [transport-protocol.md](transport-protocol.md), #259) |
 
 `world:move.direction`은 방 그래프 출구 **이름**과 정확 일치할 문자열이다. 방향 별칭·단축키(numpad·자모·대각선) 해석은 **클라이언트 책임**이며, 서버는 해석된 최종 문자열만 받아 `resolveExit` mode를 `directional`로 고정한다 — flee/sneak/named mode를 와이어에 노출하지 않는다. 상한 32는 입력 위생이다(방 그래프의 어떤 출구 이름도 이 안에 든다).
 
