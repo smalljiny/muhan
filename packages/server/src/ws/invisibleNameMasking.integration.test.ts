@@ -159,8 +159,15 @@ function castInvisibility(world: World, rolls: readonly number[]): void {
   world.h.clearSent()
 }
 
-function typesFor(h: LiveWorldHarness, id: string, type: ServerEvent['type']): ServerEvent[] {
+function eventsOfType(h: LiveWorldHarness, id: string, type: ServerEvent['type']): ServerEvent[] {
   return h.eventsFor(id).filter((e) => e.type === type)
+}
+
+/** 수신자가 받은 모든 이벤트에 A의 이름·id가 실리지 않았는지 — 다른 이벤트 타입으로 새는 경로까지 잡는다. */
+function expectNoTraceOfA(h: LiveWorldHarness, id: string): void {
+  const wire = JSON.stringify(h.eventsFor(id))
+  expect(wire).not.toContain(A_NAME)
+  expect(wire).not.toContain(`"${A}"`)
 }
 
 type ChatSaid = Extract<ServerEvent, { type: 'chat:said' }>
@@ -188,8 +195,10 @@ describe('투명 이름 가림 라이브 — 줍기(G1·D1)', () => {
     expect(h.arena.items.map((i) => i.instanceId)).not.toContain(SWORD_ID)
 
     // B: 줍기 관찰 통지 0건, 방 뷰 1건(장검 빠짐, 투명 A 미포함).
-    expect(typesFor(h, B, 'item:observed')).toEqual([])
-    const bViews = typesFor(h, B, 'world:room')
+    expect(eventsOfType(h, B, 'item:observed')).toEqual([])
+    expect(h.eventsFor(B).map((e) => e.type)).toEqual(['world:room'])
+    expectNoTraceOfA(h, B)
+    const bViews = eventsOfType(h, B, 'world:room')
     expect(bViews).toHaveLength(1)
     const [bView] = bViews
     if (bView?.type !== 'world:room') throw new Error('B world:room 없음')
@@ -197,7 +206,7 @@ describe('투명 이름 가림 라이브 — 줍기(G1·D1)', () => {
     expect(bView.occupants.map((o) => o.characterId)).not.toContain(A)
 
     // D: 이름이 실린 관찰 통지 1건.
-    expect(typesFor(h, D, 'item:observed')).toEqual([
+    expect(eventsOfType(h, D, 'item:observed')).toEqual([
       { type: 'item:observed', actor: { characterId: A, name: A_NAME }, itemName: SWORD_NAME },
     ])
     // 줍기는 투명을 풀지 않는다.
@@ -217,8 +226,16 @@ describe('투명 이름 가림 라이브 — 방 채팅(G2·D2·D8)', () => {
     withRolls([], () => world.run(A, { type: 'chat:message', channel: 'yell', text: '여보세요' }))
     withRolls([], () => world.run(A, { type: 'chat:emote', emote: '웃음' }))
 
+    expect(h.eventsFor(B).map((e) => e.type)).toEqual(['chat:said', 'chat:said', 'chat:said'])
+    expectNoTraceOfA(h, B)
     expect(h.eventsFor(B).filter((e) => e.type === 'chat:said')).toEqual([
-      { type: 'chat:said', channel: 'say', speakerCharacterId: null, speakerName: null, text: '안녕' },
+      {
+        type: 'chat:said',
+        channel: 'say',
+        speakerCharacterId: null,
+        speakerName: null,
+        text: '안녕',
+      },
       {
         type: 'chat:said',
         channel: 'yell',
@@ -226,7 +243,13 @@ describe('투명 이름 가림 라이브 — 방 채팅(G2·D2·D8)', () => {
         speakerName: null,
         text: '여보세요',
       },
-      { type: 'chat:said', channel: 'emote', speakerCharacterId: null, speakerName: null, text: '웃음' },
+      {
+        type: 'chat:said',
+        channel: 'emote',
+        speakerCharacterId: null,
+        speakerName: null,
+        text: '웃음',
+      },
     ])
     const named: Array<[string | null, string | null]> = [
       [A, A_NAME],
@@ -268,13 +291,12 @@ describe('투명 이름 가림 라이브 — 잠력격발(G1·D1)', () => {
     // INVINCIBLE은 chance 표 밖 클래스라 은둔법 spell_fail을 굴리지 않는다.
     castInvisibility(world, [])
 
-    const events = withRolls([UP_DMG_PASS], () =>
-      world.run(A, { type: 'combat:upDmg', id: 'u1' }),
-    )
+    const events = withRolls([UP_DMG_PASS], () => world.run(A, { type: 'combat:upDmg', id: 'u1' }))
 
     expect(events[0]).toEqual({ type: 'combat:upDmgResult', succeeded: true })
-    expect(typesFor(h, B, 'combat:upDmgObserved')).toEqual([])
-    expect(typesFor(h, D, 'combat:upDmgObserved')).toEqual([
+    expect(eventsOfType(h, B, 'combat:upDmgObserved')).toEqual([])
+    expect(h.eventsFor(B)).toEqual([])
+    expect(eventsOfType(h, D, 'combat:upDmgObserved')).toEqual([
       { type: 'combat:upDmgObserved', actor: { characterId: A, name: A_NAME }, succeeded: true },
     ])
     expect(F_ISSET(h.state(A).flags, PINVIS)).toBe(true)
