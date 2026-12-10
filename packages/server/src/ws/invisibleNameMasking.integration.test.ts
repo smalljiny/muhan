@@ -29,8 +29,9 @@ import {
 } from './creatureTickLiveWorld.testutil.js'
 import { INVINCIBLE, MAGE } from '../combat/constants.js'
 import { upDmgSucceeds } from '../combat/upDmg.js'
-import { F_ISSET, PINVIS } from '../world/hexFlags.js'
+import { F_ISSET, PHIDDN, PINVIS } from '../world/hexFlags.js'
 import { makeItem } from '../world/roomFixtures.testutil.js'
+import { hideSucceeds } from '../world/stealth.js'
 import { CAST_OK, castCommand, knownSpells, nameOf } from './castFixtures.testutil.js'
 import { buildGameCommandDeps } from './commandRegistryDeps.js'
 import { createConnectionContext, type ConnectionContext } from './connection.js'
@@ -301,6 +302,109 @@ describe('투명 이름 가림 라이브 — 잠력격발(G1·D1)', () => {
       { type: 'combat:upDmgObserved', actor: { characterId: A, name: A_NAME }, succeeded: true },
     ])
     expect(F_ISSET(h.state(A).flags, PINVIS)).toBe(true)
+    expect(h.logger.error).not.toHaveBeenCalled()
+    expectAllSentWireValid(h)
+  })
+})
+
+/** 숨어 성공 굴림 — `mrand(1,100)` 최솟값(`stealthLiveWorld.integration.test.ts` 선례). */
+const STEALTH_PASS = 1
+
+type PresenceEvent = Extract<ServerEvent, { type: 'world:presence' }>
+
+/** 수신자가 받은 world:presence의 (주체 id, 이름, 전이) 목록(전송 순서). */
+function presenceFor(h: LiveWorldHarness, id: string): Array<[string, string, string]> {
+  return h
+    .eventsFor(id)
+    .filter((e): e is PresenceEvent => e.type === 'world:presence')
+    .map((e) => [
+      e.subject.kind === 'player' ? e.subject.characterId : '',
+      e.subject.name,
+      e.change.change,
+    ])
+}
+
+/**
+ * 투명 A가 숨어(PHIDDN)까지 켠다 — 은둔법 시전이 은신을 풀기 때문에(cast.ts releaseStealth) 시전 뒤에 숨는다.
+ * 숨어 단계의 통지(hideObserved·concealed)는 지우지 않고 남겨, 시나리오 끝의 흔적 검사가 함께 본다.
+ */
+function invisibleAndHidden(world: World): void {
+  castInvisibility(world, [CAST_OK])
+  const events = withRolls([STEALTH_PASS], () => world.run(A, { type: 'world:hide' }))
+  expect(events).toEqual([{ type: 'world:hid', succeeded: true }])
+  // PHIDDN은 라이브 문서 hidden에서 파생되므로 관찰자 판정과 같은 리졸버로 읽는다.
+  const flags = world.h.wiring.liveWorldBinding.resolveActorFlags(A)
+  expect(F_ISSET(flags, PINVIS)).toBe(true)
+  expect(F_ISSET(flags, PHIDDN)).toBe(true)
+}
+
+/** 은신만 풀리고 투명은 남았는지 — 해제 경로가 투명을 건드리지 않음을 고정한다. */
+function expectStealthReleasedInvisibleKept(h: LiveWorldHarness): void {
+  expect(h.live(A).hidden).toBeNull()
+  const flags = h.wiring.liveWorldBinding.resolveActorFlags(A)
+  expect(F_ISSET(flags, PHIDDN)).toBe(false)
+  expect(F_ISSET(flags, PINVIS)).toBe(true)
+}
+
+describe('투명 이름 가림 라이브 — 투명이면서 은신한 행위자의 은신 해제(presence revealed)', () => {
+  it('결정성 전제: 시드 MAGE A의 숨어는 굴림 1에 성공한다', () => {
+    const seed = actorA(MAGE)
+    const input = {
+      class: seed.class,
+      level: seed.level,
+      dexBonus: bonusOf(seed.stats[StatIndex.dexterity]),
+      blind: false,
+    }
+    expect(hideSucceeds(input, STEALTH_PASS)).toBe(true)
+  })
+
+  it('투명·은신 A가 말하면 은신 해제 통지까지 B에게 A 흔적이 없고, D는 A 이름의 revealed·chat:said를 받는다', async () => {
+    const world = await buildWorld(actorA(MAGE))
+    const { h } = world
+    invisibleAndHidden(world)
+
+    withRolls([], () => world.run(A, { type: 'chat:message', channel: 'say', text: '안녕' }))
+
+    // 말하기는 은신을 풀고(chat.ts releaseStealth) 투명은 유지한다.
+    expectStealthReleasedInvisibleKept(h)
+
+    // B: revealed 통지 없이 화자 null 쌍의 chat:said만.
+    expect(presenceFor(h, B)).toEqual([])
+    expect(speakersFor(h, B)).toEqual([[null, null]])
+    expectNoTraceOfA(h, B)
+
+    // D: 은둔감지 — 은신 해제 revealed와 채팅 모두 A 이름.
+    expect(presenceFor(h, D)).toContainEqual([A, A_NAME, 'revealed'])
+    expect(speakersFor(h, D)).toEqual([[A, A_NAME]])
+    expect(h.logger.error).not.toHaveBeenCalled()
+    expectAllSentWireValid(h)
+  })
+
+  it('투명·은신 A가 장검을 주우면 은신 해제 통지까지 B에게 A 흔적이 없고, D는 A 이름의 revealed·item:observed를 받는다', async () => {
+    const world = await buildWorld(actorA(MAGE))
+    const { h } = world
+    h.arena.items.push(sword())
+    invisibleAndHidden(world)
+
+    const events = withRolls([], () =>
+      world.run(A, { type: 'item:get', target: SWORD_NAME, id: 'g2' }),
+    )
+
+    expect(events.some((e) => e.type === 'error')).toBe(false)
+    expect(h.arena.items.map((i) => i.instanceId)).not.toContain(SWORD_ID)
+    // 줍기는 은신을 풀고(get.ts releaseStealth) 투명은 유지한다.
+    expectStealthReleasedInvisibleKept(h)
+
+    // B: revealed·item:observed 없이 흔적 0.
+    expect(presenceFor(h, B)).toEqual([])
+    expect(eventsOfType(h, B, 'item:observed')).toEqual([])
+    expectNoTraceOfA(h, B)
+
+    // D: 은둔감지 — 은신 해제 revealed와 줍기 관찰 통지 모두 A 이름.
+    expect(presenceFor(h, D)).toContainEqual([A, A_NAME, 'revealed'])
+    expect(eventsOfType(h, D, 'item:observed')).toEqual([
+      { type: 'item:observed', actor: { characterId: A, name: A_NAME }, itemName: SWORD_NAME },
+    ])
     expect(h.logger.error).not.toHaveBeenCalled()
     expectAllSentWireValid(h)
   })
