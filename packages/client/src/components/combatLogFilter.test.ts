@@ -8,7 +8,8 @@ import { isCombatLogEvent } from './combatLogFilter'
 type EventType = ServerEvent['type']
 
 // 기대표 — Record<ServerEvent['type'], boolean>이라 shared 프로토콜에 이벤트 타입이 추가되면 분류하지 않은
-// 키가 컴파일 오류로 드러난다. 전투 로그 대상은 전투·주문 12타입뿐이다(스펙 G5, combat:flee·잠력격발 3종 포함).
+// 키가 컴파일 오류로 드러난다. 전투 로그 대상은 전투·주문 15타입뿐이다(스펙 G5, combat:flee·잠력격발 3종,
+// #229 버프 통지 2종·투명 해제 포함).
 const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'combat:attacked': true,
   'combat:round': true,
@@ -22,6 +23,9 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'magic:received': true,
   'magic:observed': true,
   'magic:debuffObserved': true,
+  'magic:buffReceived': true,
+  'magic:buffObserved': true,
+  'world:unveiled': true,
   'system:hello': false,
   'system:reload': false,
   'debug:echo:result': false,
@@ -114,6 +118,24 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
     effect: 'fear',
     targetName: '도깨비',
     resisted: false,
+  },
+  'magic:buffReceived': {
+    type: 'magic:buffReceived',
+    actor: null,
+    spellName: '수호진',
+    effect: 'protection',
+  },
+  'magic:buffObserved': {
+    type: 'magic:buffObserved',
+    actor: { characterId: 'c2', name: '무한도사' },
+    spellName: '발광',
+    effect: 'light',
+    target: { kind: 'self' },
+  },
+  'world:unveiled': {
+    type: 'world:unveiled',
+    actor: { characterId: 'c2', name: '무한도사' },
+    cause: 'attack',
   },
   'system:hello': { type: 'system:hello', protocolVersion: 17 },
   'system:reload': { type: 'system:reload', reason: '월드 리로드' },

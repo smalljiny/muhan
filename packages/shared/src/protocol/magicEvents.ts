@@ -49,6 +49,43 @@ const supportTargetSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('room') }),
 ])
 
+/**
+ * 버프 효과 종류(#229) — magic:cast buffed·magic:buffReceived·magic:buffObserved가 같이 쓴다. 클라이언트는 이 값으로
+ * 주문별 원문을 고른다(한글 주문명 분기 금지, D14). 서버 규칙 표의 effect 열과 같은 14종이다.
+ */
+export const buffEffectKindSchema = z.enum([
+  'light',
+  'protection',
+  'bless',
+  'invisibility',
+  'detectInvisible',
+  'detectMagic',
+  'levitate',
+  'resistFire',
+  'fly',
+  'resistMagic',
+  'knowAlignment',
+  'resistCold',
+  'breatheWater',
+  'earthShield',
+])
+
+/** 버프 시전 대상 — 자기 또는 같은 방 플레이어(이름). 방 전체·몬스터 대상은 버프에 없다. */
+const buffTargetSchema = z.discriminatedUnion('kind', [selfTargetSchema, playerTargetSchema])
+
+/**
+ * 발광은 자기 시전만 있다(원본 light는 대상을 읽지 않는다, magic2.c:284-326) — 와이어에 올 수 없는 조합
+ * "발광 + player 대상"을 막는 판정. magic:cast buffed와 magic:buffObserved가 같이 쓴다.
+ */
+function isLightSelfOnly(event: {
+  readonly effect: z.infer<typeof buffEffectKindSchema>
+  readonly target: { readonly kind: 'self' | 'player' }
+}): boolean {
+  return event.effect !== 'light' || event.target.kind === 'self'
+}
+
+const LIGHT_SELF_ONLY = { path: ['target'], message: '발광(light)은 self 대상만 허용한다' }
+
 // 주문 시전 본인 결과 — progress:cast가 시전 판정까지 간 경우 **본인에게만** 1회 발생시킨다(핸들러 반환).
 // outcome으로 결과 형태를 가른다(오라클 magic1.c 문구에 대응 — 표시는 클라 describeEvent 담당).
 // - hit: 몬스터 대상 시전. targetName은 대상 표시 이름, damage는 준 피해, killed는 이번 시전으로 처치했는지.
@@ -110,13 +147,27 @@ export const magicCastEventSchema = z.discriminatedUnion('outcome', [
       path: ['resisted'],
       message: 'resisted:true는 effect가 fear·charm일 때만 허용한다',
     }),
+  // - buffed: 버프 주문 적용(#229). target은 자기·같은 방 플레이어, effect는 buffEffectKindSchema, extended는
+  //   방 RPMEXT로 지속시간이 늘었는지다(클라이언트가 RPMEXT 원문 줄을 붙인다). 발광은 self만 허용한다.
+  //   버프의 spell_fail은 기존 failed를, 마나·은둔법 전투 거부는 error{rule_rejected}를 쓴다.
+  z
+    .strictObject({
+      type: z.literal('magic:cast'),
+      outcome: z.literal('buffed'),
+      spellName: z.string().min(1),
+      target: buffTargetSchema,
+      effect: buffEffectKindSchema,
+      extended: z.boolean(),
+    })
+    .refine(isLightSelfOnly, LIGHT_SELF_ONLY),
 ])
 // 지원 주문 대상 통지 — 타인 시전의 대상, 그리고 전회복에서 시전자를 뺀 방 안 플레이어 각자에게 1건씩
 // 발생시킨다. actor는 시전자(occupantRefShape), effect는 magic:cast restored와 같은 supportEffectSchema다.
+// actor가 null이면 시전자가 그 수신자에게 투명하다는 뜻이다 — 원본처럼 "누군가"로 그린다(#229 D20, v24).
 // correlationId는 싣지 않는다 — 다른 사람이 일으킨 상태 통지라 수신자의 요청과 짝지을 것이 없다.
 export const magicReceivedEventSchema = z.strictObject({
   type: z.literal('magic:received'),
-  actor: z.strictObject(occupantRefShape),
+  actor: z.strictObject(occupantRefShape).nullable(),
   spellName: z.string().min(1),
   effect: supportEffectSchema,
 })
@@ -166,10 +217,33 @@ export const magicDebuffObservedEventSchema = z
     path: ['resisted'],
     message: 'resisted:true는 effect가 charm일 때만 허용한다',
   })
+// 버프 대상 통지(#229) — 타인 시전의 대상 1명에게만 발생시킨다. RPMEXT 줄은 시전자에게만 나가므로 싣지 않는다.
+// actor가 null이면 시전자가 그 수신자에게 투명하다는 뜻이다(D20, magic:received와 같다).
+// correlationId는 싣지 않는다 — 다른 사람이 일으킨 상태 통지라 수신자의 요청과 짝지을 것이 없다.
+export const magicBuffReceivedEventSchema = z.strictObject({
+  type: z.literal('magic:buffReceived'),
+  actor: z.strictObject(occupantRefShape).nullable(),
+  spellName: z.string().min(1),
+  effect: buffEffectKindSchema,
+})
+// 버프 관찰자 통지(#229) — 시전자와 대상(타인 시전)을 뺀 같은 방 점유자 각자에게 1건씩 발생시킨다. 시전자나
+// 대상이 투명하게 보이는 관찰자는 송신에서 빼므로 actor는 가리지 않는다(null 불가). magic:observed의 killed
+// refine을 건드리지 않으려고 별도 이벤트로 둔다(magic:debuffObserved 선례). 발광은 self만 허용한다.
+// correlationId는 싣지 않는다 — 다른 사람이 일으킨 상태 통지라 수신자의 요청과 짝지을 것이 없다.
+export const magicBuffObservedEventSchema = z
+  .strictObject({
+    type: z.literal('magic:buffObserved'),
+    actor: z.strictObject(occupantRefShape),
+    spellName: z.string().min(1),
+    effect: buffEffectKindSchema,
+    target: buffTargetSchema,
+  })
+  .refine(isLightSelfOnly, LIGHT_SELF_ONLY)
 
 export type SupportEffect = z.infer<typeof supportEffectSchema>
 export type SupportTarget = z.infer<typeof supportTargetSchema>
 export type DebuffEffectKind = z.infer<typeof debuffEffectKindSchema>
+export type BuffEffectKind = z.infer<typeof buffEffectKindSchema>
 
 /** 서버 이벤트 중 magic:observed 멤버의 스키마 추론 타입. */
 type WireMagicObserved = z.infer<typeof magicObservedEventSchema>

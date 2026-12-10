@@ -2,7 +2,11 @@ import { describe, it, expect } from 'vitest'
 import { SPELL_NO, serverEventSchema } from 'shared'
 import { DEBUFF_CAST_RULES, type DebuffCastRule } from '../../magic/debuffSpells.js'
 import { MBEFUD } from '../../world/hexFlags.js'
-import { buildDebuffCastEvent, buildDebuffObservedEvent } from './castEvents.js'
+import {
+  buildDebuffCastEvent,
+  buildDebuffObservedEvent,
+  buildMagicReceivedEvent,
+} from './castEvents.js'
 
 /**
  * 디버프 시전 이벤트 빌더(스펙 §3.3 7단계·D11·D12) — 실행 결과 3종을 본인 `magic:cast`로, 관찰자 통지를
@@ -71,6 +75,22 @@ describe('buildDebuffObservedEvent', () => {
       effect,
       targetName: '고블린',
       resisted,
+    })
+    expect(serverEventSchema.safeParse(event).success).toBe(true)
+  })
+})
+
+describe('buildMagicReceivedEvent', () => {
+  it.each([
+    ['시전자 참조', ACTOR],
+    ['null(시전자가 수신자에게 투명, D20)', null],
+  ] as const)('actor %s를 그대로 싣고 와이어를 통과한다', (_label, actor) => {
+    const event = buildMagicReceivedEvent(actor, '회복', { kind: 'heal', amount: 4 })
+    expect(event).toEqual({
+      type: 'magic:received',
+      actor,
+      spellName: '회복',
+      effect: { kind: 'heal', amount: 4 },
     })
     expect(serverEventSchema.safeParse(event).success).toBe(true)
   })

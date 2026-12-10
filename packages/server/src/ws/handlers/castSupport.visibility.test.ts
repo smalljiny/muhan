@@ -94,6 +94,39 @@ describe('지원 시전 — 관찰자 통지의 투명 필터', () => {
   })
 })
 
+describe('지원 시전 — 대상 통지의 투명 시전자 가리기 (D20)', () => {
+  const receivedActors = (h: CastHarness) =>
+    callsOfType(h.sendToCharacter, 'magic:received').map(([id, event]) => [
+      id,
+      event.type === 'magic:received' ? event.actor : undefined,
+    ])
+
+  it('투명 시전자가 PDINVI 없는 대상에게 건 회복의 magic:received는 actor: null이다', () => {
+    const h = castSetup({ [CASTER_ID]: orSeer(INVISIBLE), [SEER_ID]: SEER })
+
+    const [cast] = run(h.handler, castCommand(nameOf(SPELL_NO.SVIGOR), { target: '조력자' }))
+
+    expect(cast).toMatchObject({ type: 'magic:cast', outcome: 'restored' })
+    expect(receivedActors(h)).toEqual([[TARGET_ID, null]])
+  })
+
+  it('투명 시전자가 PDINVI 대상에게 건 회복의 magic:received는 시전자 이름을 싣는다', () => {
+    const h = castSetup({ [CASTER_ID]: orSeer(INVISIBLE), [TARGET_ID]: SEER, [SEER_ID]: SEER })
+
+    run(h.handler, castCommand(nameOf(SPELL_NO.SVIGOR), { target: '조력자' }))
+
+    expect(receivedActors(h)).toEqual([[TARGET_ID, { characterId: CASTER_ID, name: '시전자' }]])
+  })
+
+  it('시전자가 투명하지 않으면 PDINVI 없는 대상도 시전자 이름을 받는다', () => {
+    const h = castSetup({ [CASTER_ID]: SEER })
+
+    run(h.handler, castCommand(nameOf(SPELL_NO.SVIGOR), { target: '조력자' }))
+
+    expect(receivedActors(h)).toEqual([[TARGET_ID, { characterId: CASTER_ID, name: '시전자' }]])
+  })
+})
+
 /** 시전자 자신도 PDINVI를 가진 합성 hex — 시전자 doc의 은둔감지술 버프와 맞춘다. */
 function orSeer(flags: string): string {
   return F_SET(flags, PDINVI)

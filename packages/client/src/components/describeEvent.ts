@@ -57,6 +57,7 @@
 // - fullHeal: `체력이 모두 회복되었습니다.`
 // - cure: poison `독이 해독되었습니다.` / disease `병이 치료되었습니다.` / blind `눈이 다시 보입니다.`
 // magic:received(타인이 나에게 건 지원 주문)는 `<actor>이(가) 당신에게 <spell> 주문을 걸었습니다. <E>`로 쓴다.
+// actor가 null(시전자가 투명, #229 D20)이면 주어를 `누군가가`로 쓴다.
 // magic:observed(같은 방 다른 플레이어의 시전 관찰)는 target.kind로 가른다.
 // - creature: `<actor>이(가) <spell> 주문을 <name>에게 외웁니다.` killed면 뒤에 `<actor>이(가) <name>을(를) 죽여버렸습니다.`
 // - player(지원 주문 타인 시전): `<actor>이(가) <spell> 주문을 <name>에게 외웁니다.` — 사망이 없어 처치 문장이 없다.
@@ -366,6 +367,9 @@ function describeMagicCast(event: MagicCastEvent): string {
       ])
     case 'debuffed':
       return describeDebuffed(event)
+    // TEMP-buffed: 주문별 원문은 후속 Story가 채운다
+    case 'buffed':
+      return `당신은 ${event.spellName} 주문을 걸었습니다.`
   }
 }
 
@@ -501,9 +505,15 @@ function describeDebuffObserved(event: DebuffObservedEvent): string {
 
 function describeMagicReceived(event: MagicReceivedEvent): string {
   return joinSentences([
-    `${event.actor.name}이(가) 당신에게 ${event.spellName} 주문을 걸었습니다.`,
+    `${actorSubject(event.actor)} 당신에게 ${event.spellName} 주문을 걸었습니다.`,
     describeSupportEffect(event.effect),
   ])
+}
+
+// 대상 통지의 주어 — actor가 null이면 시전자가 수신자에게 투명하다는 뜻이라 원본처럼 `누군가가`로 쓴다(#229 D20).
+// "누군가"는 받침이 없는 고정 낱말이라 조사를 확정한다. 이름은 combat:aggro 선례대로 `이(가)`를 병기한다.
+function actorSubject(actor: MagicReceivedEvent['actor']): string {
+  return actor === null ? '누군가가' : `${actor.name}이(가)`
 }
 
 // 지원 주문 대상 표시 — 조사 `에게`까지 붙인 형태다.

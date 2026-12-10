@@ -24,6 +24,8 @@ export {
   inventoryItemViewSchema,
   isWellFormedMagicObserved,
   debuffEffectKindSchema,
+  buffEffectKindSchema,
+  unveilCauseSchema,
   type ServerEvent,
   type ServerEventPayload,
   type MagicObservedEvent,
@@ -32,6 +34,8 @@ export {
   type SupportEffect,
   type SupportTarget,
   type DebuffEffectKind,
+  type BuffEffectKind,
+  type UnveilCause,
 } from './events.js'
 export {
   characterSummarySchema,

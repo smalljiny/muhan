@@ -19,7 +19,7 @@ import type { SupportSpell } from '../../magic/supportSpells.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { applySupportEffect } from '../applySupportEffect.js'
 import { isolateCall, safeLogError } from '../isolate.js'
-import { broadcastToObservers } from '../observerBroadcast.js'
+import { actorRefFor, broadcastToObservers } from '../observerBroadcast.js'
 import {
   checkSupportGates,
   resolveSupportTarget,
@@ -316,6 +316,7 @@ interface SupportNotice {
 /**
  * 6단계(restored) — 스펙 §3.1 수신자 표대로 보낸다. 어느 송신도 던지지 않는다.
  *   - `magic:received`: 4단계에서 반영된 시전자 외 대상마다 1건(타인 시전의 대상, 전회복의 시전자 외 전원).
+ *     시전자가 그 대상에게 투명하면 actor는 `null`이다(D20, `actorRefFor`).
  *   - `magic:observed`: received를 받은 사람을 `alsoExclude`로 뺀 관찰자에게 — 자기 시전은 self, 타인 시전은
  *     player. 전회복은 보내지 않는다. 시전자나 player 대상(`subjectIds`)이 투명하게 보이는 관찰자는 뺀다(§3.9).
  * 시전자 이름 출처가 둘이다 — received는 입력 문서(`input.live`)의 이름, observed는 공용 관찰자 전송의
@@ -329,17 +330,22 @@ function notifySupport(
   const { casterId, room } = input
   const { spellName, target, recipients } = notice
   const logError = safeLogError(deps.logger)
-  const received = buildMagicReceivedEvent(
-    { characterId: casterId, name: input.live.character.name },
-    spellName,
-    notice.effect,
-  )
+  const casterRef = { characterId: casterId, name: input.live.character.name }
   for (const targetId of recipients) {
+    // 수신자마다 시전자 참조를 계산한다 — 시전자가 그 대상에게 투명하면 actor: null("누군가", D20).
     isolateCall(
       logError,
       { targetId, casterId },
       '지원 주문 대상 통지 송신 실패 — 이 대상만 건너뛴다',
-      () => deps.sendToCharacter(targetId, received),
+      () =>
+        deps.sendToCharacter(
+          targetId,
+          buildMagicReceivedEvent(
+            actorRefFor(deps.resolveActorFlags, casterRef, targetId),
+            spellName,
+            notice.effect,
+          ),
+        ),
     )
   }
   if (target.kind === 'room') return

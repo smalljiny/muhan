@@ -129,10 +129,11 @@ type MagicReceivedEvent = Extract<ServerEvent, { type: 'magic:received' }>
 
 /**
  * 지원 주문 대상 통지 `magic:received`를 짓는다(스펙 §3.1). 타인 시전의 대상, 전회복의 시전자 외 플레이어가
- * 받는다. 상태 통지라 correlationId를 싣지 않는다.
+ * 받는다. actor `null`은 시전자가 그 수신자에게 투명하다는 뜻이다(#229 D20 — 호출부가 수신자마다
+ * `actorRefFor`로 계산한다). 상태 통지라 correlationId를 싣지 않는다.
  */
 export function buildMagicReceivedEvent(
-  actor: ActorRef,
+  actor: ActorRef | null,
   spellName: string,
   effect: SupportEffect,
 ): MagicReceivedEvent {

@@ -2,7 +2,11 @@ import { describe, it, expect, vi } from 'vitest'
 import type { ServerEvent } from 'shared'
 import { HIDDEN_FLAGS, makeCreature, makeRoom } from '../world/roomFixtures.testutil.js'
 import { F_SET, PDINVI, PINVIS } from '../world/hexFlags.js'
-import { broadcastToObservers, type ObserverBroadcastDeps } from './observerBroadcast.js'
+import {
+  actorRefFor,
+  broadcastToObservers,
+  type ObserverBroadcastDeps,
+} from './observerBroadcast.js'
 
 /**
  * 관찰자 전송 공용 함수 — 2a 관찰자 통지(이름 해석·생략)·2b 사망 방 뷰·하위 단계별 격리를 검증한다.
@@ -339,5 +343,41 @@ describe('broadcastToObservers — 2a 투명 행위자·대상 필터', () => {
     expect(h.sendToRoom.mock.calls[1]?.[2]).toEqual(new Set(['actor']))
     expect(deliveredTo(h, 1, ['plain', 'seer', 'target'])).toEqual(['plain', 'seer', 'target'])
     expect(eventFor(h.sendToRoom.mock.calls[1]?.[1], 'plain')?.type).toBe('world:room')
+  })
+})
+
+describe('actorRefFor', () => {
+  const CASTER = { characterId: 'caster', name: '시전자' }
+  const INVISIBLE = F_SET('', PINVIS)
+  const SEER = F_SET('', PDINVI)
+
+  /** flags 표로 리졸버를 만들고 호출 인자를 기록한다. */
+  function resolverOf(flagsById: Readonly<Record<string, string>>) {
+    return vi.fn((id: string) => flagsById[id] ?? '')
+  }
+
+  it('시전자가 투명하고 수신자에게 PDINVI가 없으면 null이다 (D20 — "누군가")', () => {
+    const resolve = resolverOf({ caster: INVISIBLE })
+
+    expect(actorRefFor(resolve, CASTER, 'target')).toBeNull()
+  })
+
+  it('시전자가 투명해도 수신자가 PDINVI면 시전자 참조를 그대로 돌려준다', () => {
+    const resolve = resolverOf({ caster: INVISIBLE, target: SEER })
+
+    expect(actorRefFor(resolve, CASTER, 'target')).toEqual(CASTER)
+  })
+
+  it('시전자가 투명하지 않으면 시전자 참조를 그대로 돌려주고 수신자 flags를 읽지 않는다', () => {
+    const resolve = resolverOf({})
+
+    expect(actorRefFor(resolve, CASTER, 'target')).toEqual(CASTER)
+    expect(resolve.mock.calls.map(([id]) => id)).toEqual(['caster'])
+  })
+
+  it('수신자가 시전자 본인이면 투명해도 null이 아니다 (본인 예외)', () => {
+    const resolve = resolverOf({ caster: INVISIBLE })
+
+    expect(actorRefFor(resolve, CASTER, 'caster')).toEqual(CASTER)
   })
 })

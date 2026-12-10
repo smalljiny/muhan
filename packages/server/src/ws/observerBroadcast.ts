@@ -1,4 +1,4 @@
-import type { RoomNode, ServerEvent } from 'shared'
+import type { MagicObservedEvent, RoomNode, ServerEvent } from 'shared'
 import type { EntryLogger } from '../world/liveCharacterEntry.js'
 import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
 import { createRoomViewProjector } from '../world/roomView.js'
@@ -65,6 +65,26 @@ function invisibilityFilteredBuilder(
     )
     return unseen ? undefined : observed
   }
+}
+
+/** 행위자 참조 — 관찰자·대상 통지의 `actor`(occupantRef, 스키마에서 파생한다). */
+export type ActorRef = MagicObservedEvent['actor']
+
+/**
+ * 대상 통지의 행위자 참조 — 행위자가 그 수신자에게 투명(`isInvisibleTo`)이면 `null`을 돌려준다(D20). 원본은
+ * 대상에게도 `%M`으로 알리고 PDINVI 없는 수신자에게는 "누군가"로 찍는다(misc.c:138-140, io.c:613-620) — 포트는
+ * 송신을 막지 않고 행위자만 비운다. 행위자 flags는 송신 직전의 라이브 값이다. 행위자가 투명하지 않으면 수신자
+ * flags를 읽지 않는다. 지원 `magic:received`와 버프 `magic:buffReceived`가 같이 쓴다.
+ */
+export function actorRefFor(
+  resolveActorFlags: ResolveActorFlags,
+  actor: ActorRef,
+  recipientId: string,
+): ActorRef | null {
+  const actorFlags = resolveActorFlags(actor.characterId)
+  if (!F_ISSET(actorFlags, PINVIS)) return actor
+  const recipientFlags = resolveActorFlags(recipientId)
+  return isInvisibleTo(actorFlags, recipientFlags, actor.characterId, recipientId) ? null : actor
 }
 
 /**

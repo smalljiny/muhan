@@ -4,12 +4,16 @@ import { characterSummarySchema, promptKindSchema, promptOptionSchema } from './
 import { optionKeySchema } from './commands.js'
 import { occupantRefShape } from './occupantRef.js'
 import {
+  buffEffectKindSchema,
   debuffEffectKindSchema,
   isWellFormedMagicObserved,
+  magicBuffObservedEventSchema,
+  magicBuffReceivedEventSchema,
   magicCastEventSchema,
   magicDebuffObservedEventSchema,
   magicObservedEventSchema,
   magicReceivedEventSchema,
+  type BuffEffectKind,
   type DebuffEffectKind,
   type MagicObservedEvent,
   type SupportEffect,
@@ -101,6 +105,19 @@ export const inventoryItemViewSchema = z.strictObject({
   equipped: z.boolean(),
   slot: z.int().nullable(),
 })
+
+/**
+ * 투명 해제 원인(#229) — world:unveiled의 cause. 오라클 해제 지점(공격 주문 offensive_spell, 디버프 4종, 근접 공격)
+ * 마다 방·본인 원문이 달라 클라이언트가 이 값으로 문구를 고른다. 지원·이혼대법·백치술·버프는 해제하지 않는다.
+ */
+export const unveilCauseSchema = z.enum([
+  'offensive',
+  'befuddle',
+  'blind',
+  'fear',
+  'silence',
+  'attack',
+])
 
 /**
  * server→client 이벤트 봉투 — 판별 유니온의 단일 출처.
@@ -426,6 +443,16 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     actor: z.strictObject(occupantRefShape),
     succeeded: z.boolean(),
   }),
+  // 투명 해제 통지(#229) — 투명(PINVIS)한 플레이어가 공격 주문·디버프 4종·근접 공격으로 투명이 풀린 순간 그
+  // 방 점유자 전원(본인 포함)에게 1건씩 발생한다. 해제 지점별 원문이 달라 cause로 가른다(offensive는 공격 주문,
+  // befuddle·blind·fear·silence는 디버프, attack은 근접 공격). 본인은 actor.characterId가 자기 id인지로 본인
+  // 문구를 고른다. 문장 전용이라 점유자 목록 변화는 world:presence가 알린다. correlationId는 싣지 않는다 —
+  // 시전·공격 응답 배열에 함께 실려도 상태 통지다.
+  z.strictObject({
+    type: z.literal('world:unveiled'),
+    actor: z.strictObject(occupantRefShape),
+    cause: unveilCauseSchema,
+  }),
   // 이동 은신 실패 통지 — 숨은 채 이동하다 은신 유지 굴림에 실패해(lost-roll) 은신이 풀렸을 때만 **이동하는
   // 본인에게** 발생한다(원본 command2.c move 은신 분기의 실패 문구). 은신 이동 자격이 없어 굴림 없이 풀리는
   // 경우(lost-ineligible)는 원본에 문구가 없어 보내지 않는다. 원본 문구에 인자가 없어 필드가 없다. 이동
@@ -508,6 +535,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   magicReceivedEventSchema,
   magicObservedEventSchema,
   magicDebuffObservedEventSchema,
+  magicBuffReceivedEventSchema,
+  magicBuffObservedEventSchema,
   // 스탯 스냅샷 통지 — 전투·회복으로 바뀐 자원과 성장 수치를 본인에게 발생시킨다. 델타가 아니라 스냅샷이라
   // 놓친 이벤트가 있어도 다음 통지에서 상태가 수렴한다(world:room 선례).
   // progress:trained 선례대로 correlationId를 싣지 않는다(상태 이벤트).
@@ -553,8 +582,9 @@ export const serverEventSchema = z.discriminatedUnion('type', [
 export type ErrorCode = z.infer<typeof errorCodeSchema>
 export type ServerEvent = z.infer<typeof serverEventSchema>
 export type InventoryItemView = z.infer<typeof inventoryItemViewSchema>
-export { debuffEffectKindSchema, isWellFormedMagicObserved }
-export type { DebuffEffectKind, MagicObservedEvent, SupportEffect, SupportTarget }
+export type UnveilCause = z.infer<typeof unveilCauseSchema>
+export { buffEffectKindSchema, debuffEffectKindSchema, isWellFormedMagicObserved }
+export type { BuffEffectKind, DebuffEffectKind, MagicObservedEvent, SupportEffect, SupportTarget }
 
 /**
  * 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입.

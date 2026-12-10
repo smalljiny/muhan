@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 23`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 24`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(22 → 23)는 #230의 `magic:cast` outcome `debuffed`와 `magic:debuffObserved` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 클라가 신규 `outcome`·`type`을 거부하기 때문에 올렸다.
+- 직전 bump(23 → 24)는 #229의 `magic:cast` outcome `buffed`, `magic:buffReceived`·`magic:buffObserved`·`world:unveiled` 이벤트 신설과 `magic:received.actor`의 nullable 확장이다. 판별 union에 variant를 더하면 구버전 클라가 신규 `outcome`·`type`을 거부하고, 구버전 클라가 `actor: null`을 거부하기 때문에 올렸다.
+- 그 전 bump(22 → 23)는 #230의 `magic:cast` outcome `debuffed`와 `magic:debuffObserved` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 클라가 신규 `outcome`·`type`을 거부하기 때문에 올렸다.
 - 그 전 bump(21 → 22)는 #198의 `character:setOption`·`character:clearOption` 명령과 `character:options`·`character:optionCleared` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하기 때문에 올렸다. 자동 도주는 기존 `combat:flee` 이벤트를 그대로 써서 bump 사유가 아니다.
 - 그 전 bump(20 → 21)는 #249의 `combat:upDmg` 명령과 `combat:upDmgResult`·`combat:upDmgObserved`·`combat:upDmgExpired` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하기 때문에 올렸다.
 - 그 전 bump(19 → 20)는 #247의 `world:hide` 명령과 `world:hid`·`world:hideObserved`·`world:stealthFailed` 이벤트 신설, `world:presence`의 `change` 유니온에 `concealed`·`revealed` variant 추가다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`과 신규 `change`를 거부하기 때문에 올렸다.
@@ -510,6 +511,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 20→21: #249 `combat:upDmg` 명령과 `combat:upDmgResult`·`combat:upDmgObserved`·`combat:upDmgExpired` 이벤트 신설
   - 21→22: #198 `character:setOption`·`character:clearOption` 명령과 `character:options`·`character:optionCleared` 이벤트 신설
   - 22→23: #230 `magic:cast` outcome `debuffed`와 `magic:debuffObserved` 이벤트 신설
+  - 23→24: #229 `magic:cast` outcome `buffed`와 `magic:buffReceived`·`magic:buffObserved`·`world:unveiled` 이벤트 신설, `magic:received.actor` nullable
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.
