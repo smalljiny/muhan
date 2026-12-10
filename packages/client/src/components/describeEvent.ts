@@ -365,8 +365,9 @@ function describeItemGotGold(event: ItemGotGoldEvent): string {
   return `당신은 ${event.name}을(를) 줍습니다. 당신은 이제 ${event.gold}냥을 갖고 있습니다.`
 }
 
+// 행동 구분 없이 줍기 문구로 그린다(최소 수용). 이름이 여럿이면 쉼표로 잇는다.
 function describeItemObserved(event: ItemObservedEvent): string {
-  return `${event.actor.name}이(가) ${event.itemName}을(를) 줍습니다.`
+  return `${event.actor.name}이(가) ${event.itemNames.join(', ')}을(를) 줍습니다.`
 }
 
 function describeCombatFlee(event: CombatFleeEvent): string {

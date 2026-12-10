@@ -718,7 +718,10 @@ describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
     expect(await o.reader.next()).toEqual({
       type: 'item:observed',
       actor: { characterId: CHAR, name: CHAR_NAME },
-      itemName: COIN_NAME,
+      action: 'get',
+      itemNames: [COIN_NAME],
+      containerName: null,
+      amount: null,
     })
     const observerView = await o.reader.next()
     expect(observerView).toMatchObject({ type: 'world:room', roomId: ROOM_ARENA })

@@ -28,7 +28,7 @@ const INT32_MAX = 2147483647
 
 /**
  * 방 대상 지목 규칙 — 이름(`target`, 선택 `ordinal`)과 개체 id(`instanceId`) 중 **정확히 하나**를 싣는다.
- * ordinal은 같은 이름 대상의 서수라 target이 있을 때만 뜻이 있다. combat:attack·item:get이 쓰고, 같은 지목 형태를
+ * ordinal은 같은 이름 대상의 서수라 target이 있을 때만 뜻이 있다. combat:attack이 쓰고, 같은 지목 형태를
  * 가진 명령이 공유하도록 모듈 로컬 술어로 둔다(복제 금지).
  */
 type RoomTargetFields = { target?: string; ordinal?: number; instanceId?: string }
@@ -40,6 +40,66 @@ function hasExactlyOneRoomTarget(command: RoomTargetFields): boolean {
 function hasOrdinalOnlyWithTarget(command: RoomTargetFields): boolean {
   return command.ordinal === undefined || command.target !== undefined
 }
+
+/**
+ * 아이템 물건 지목 규칙 — id(`idField`)·이름(`target`, 선택 `ordinal`)·`all`(선택 `target` 이름 필터) 중
+ * **정확히 하나의 형태**를 싣는다. `all`과 함께 온 target은 `모든X`의 X(이름 필터)라 이름 지목으로 세지 않고,
+ * ordinal은 이름 지목일 때만 뜻이 있다(`all`이면 불허). item:get·item:drop·item:put(물건)이 공유한다.
+ * item:take(물건)는 id 형태가 없어 idField 없이 호출해 "이름·`all` 중 정확히 하나"로 쓴다.
+ */
+type ItemFormFields = { target?: string; ordinal?: number; all?: true }
+
+function hasExactlyOneItemForm<K extends string = never>(idField?: K) {
+  return (command: ItemFormFields & Partial<Record<K, string>>): boolean => {
+    const hasId = idField !== undefined && command[idField] !== undefined
+    const hasAll = command.all === true
+    const hasName = !hasAll && command.target !== undefined
+    const formCount = [hasId, hasName, hasAll].filter(Boolean).length
+    return formCount === 1 && (command.ordinal === undefined || hasName)
+  }
+}
+
+/**
+ * 컨테이너 지목 규칙 — 소지품 id(`containerObjectId`)·바닥 id(`containerInstanceId`)·이름(`containerTarget`)
+ * 중 **정확히 하나**. `containerOrdinal`은 이름 지목일 때만 허용한다. item:put·item:take가 공유한다.
+ */
+type ContainerFields = {
+  containerObjectId?: string
+  containerInstanceId?: string
+  containerTarget?: string
+  containerOrdinal?: number
+}
+
+function hasExactlyOneContainer(command: ContainerFields): boolean {
+  const present = [
+    command.containerObjectId,
+    command.containerInstanceId,
+    command.containerTarget,
+  ].filter((field) => field !== undefined)
+  return (
+    present.length === 1 &&
+    (command.containerOrdinal === undefined || command.containerTarget !== undefined)
+  )
+}
+
+/** 컨테이너 지목 필드 — 형태·상한은 기존 지목 필드(targetOrdinalPayloadSchema·commandIdSchema)를 그대로 쓴다. */
+const containerShape = {
+  containerObjectId: commandIdSchema.optional(),
+  containerInstanceId: commandIdSchema.optional(),
+  containerTarget: targetOrdinalPayloadSchema.shape.target.optional(),
+  containerOrdinal: targetOrdinalPayloadSchema.shape.ordinal,
+}
+
+/** 물건 이름·서수·`all` 필드 — item:get·item:drop·item:put·item:take가 공유한다. */
+const itemNameAllShape = {
+  target: targetOrdinalPayloadSchema.shape.target.optional(),
+  ordinal: targetOrdinalPayloadSchema.shape.ordinal,
+  all: z.literal(true).optional(),
+}
+
+const ITEM_FORM_MESSAGE = 'id·target·all 중 정확히 하나가 필요하고, ordinal은 이름 지목일 때만 허용한다'
+const CONTAINER_MESSAGE =
+  'containerObjectId·containerInstanceId·containerTarget 중 정확히 하나가 필요하고, containerOrdinal은 containerTarget이 있을 때만 허용한다'
 
 /**
  * 시전 대상 지목 규칙 — 이름(`target`)·몬스터 id(`instanceId`)·사람 id(`characterId`) 중 **최대 하나**.
@@ -172,23 +232,57 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   // id는 상관 키(선택) — 성공 통지 item:gotGold는 상태 이벤트라 상관 키를 싣지 않고, 거부 시
   // error 이벤트가 이 id를 correlationId로 반향한다(combat:attack 선례).
   //
-  // 지목은 combat:attack과 같다 — 이름(target·ordinal)과 개체 id(instanceId) 중 정확히 하나. 필드 단위로
-  // 가져와 형태·상한의 단일 출처를 지키고, refine 술어는 combat:attack과 공유한다(복제 금지).
+  // 지목은 개체 id(instanceId)·이름(target·ordinal)·`all`(선택 target 이름 필터) 중 정확히 하나다. 필드 단위로
+  // 가져와 형태·상한의 단일 출처를 지키고, refine 술어는 item:drop·item:put과 공유한다(복제 금지).
   z
     .strictObject({
       type: z.literal('item:get'),
-      target: targetOrdinalPayloadSchema.shape.target.optional(),
-      ordinal: targetOrdinalPayloadSchema.shape.ordinal,
+      ...itemNameAllShape,
       instanceId: commandIdSchema.optional(),
       id: z.string().optional(),
     })
-    .refine(hasExactlyOneRoomTarget, {
-      message: 'target·instanceId 중 정확히 하나가 필요하다',
+    .refine(hasExactlyOneItemForm('instanceId'), { message: ITEM_FORM_MESSAGE }),
+  // 버리기 명령 — 소지품(미착용)의 물건을 방 바닥에 버린다. objectId는 소지품 항목 id다. 지목은 item:get과
+  // 같은 3형태(id·이름·`all`)다. 게이트·제물 방 판정은 전부 서버가 담당한다. id는 상관 키(선택) — 결과
+  // item:dropped는 상태 이벤트라 상관 키를 싣지 않고, 거부 시 error 이벤트가 이 id를 correlationId로 반향한다.
+  z
+    .strictObject({
+      type: z.literal('item:drop'),
+      ...itemNameAllShape,
+      objectId: commandIdSchema.optional(),
+      id: z.string().optional(),
     })
-    .refine(hasOrdinalOnlyWithTarget, {
-      path: ['ordinal'],
-      message: 'ordinal은 target이 있을 때만 허용한다',
-    }),
+    .refine(hasExactlyOneItemForm('objectId'), { message: ITEM_FORM_MESSAGE }),
+  // 금화 버리기 명령 — amount냥을 방 바닥에 버린다. `냥` 문자열 해석은 클라 입력 파서 몫이고 서버는 금액만
+  // 받는다. 소지금 게이트는 서버가 담당한다. id는 상관 키(선택, 거부 error의 correlationId로 반향).
+  z.strictObject({
+    type: z.literal('item:dropGold'),
+    amount: z.int().min(1).max(Number.MAX_SAFE_INTEGER),
+    id: z.string().optional(),
+  }),
+  // 넣기 명령 — 소지품의 물건을 컨테이너에 넣는다. 물건은 item:drop과 같은 3형태, 컨테이너는 소지품 id·바닥
+  // id·이름(+서수) 중 정확히 하나다. id는 상관 키(선택, 거부 error의 correlationId로 반향).
+  z
+    .strictObject({
+      type: z.literal('item:put'),
+      ...itemNameAllShape,
+      objectId: commandIdSchema.optional(),
+      ...containerShape,
+      id: z.string().optional(),
+    })
+    .refine(hasExactlyOneItemForm('objectId'), { message: ITEM_FORM_MESSAGE })
+    .refine(hasExactlyOneContainer, { message: CONTAINER_MESSAGE }),
+  // 꺼내기 명령 — 컨테이너에서 물건을 꺼낸다. 내용물은 클라가 볼 수 없어 물건 id 지목을 두지 않고 이름(+서수)
+  // 또는 `all`(선택 target 이름 필터) 중 하나만 받는다. 컨테이너 지목은 item:put과 같다. id는 상관 키(선택).
+  z
+    .strictObject({
+      type: z.literal('item:take'),
+      ...itemNameAllShape,
+      ...containerShape,
+      id: z.string().optional(),
+    })
+    .refine(hasExactlyOneItemForm(), { message: ITEM_FORM_MESSAGE })
+    .refine(hasExactlyOneContainer, { message: CONTAINER_MESSAGE }),
   // 소지품 조회 명령 — 인자가 없다(progress:train 선례). 실명(PBLIND) 거부와 투영은 전부 서버가 담당하고,
   // 응답은 inventory:snapshot{reason:'list'} 상태 이벤트다. id는 상관 키(선택) — 거부 시 error 이벤트가
   // 이 id를 correlationId로 반향한다.

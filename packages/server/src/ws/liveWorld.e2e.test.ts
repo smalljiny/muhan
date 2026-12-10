@@ -709,7 +709,10 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
     // A가 먼저 줍는다 — B는 관찰자로 item:observed를 받는다(재줍기 시점에 줍기가 끝났음을 보장).
     clientA.send(JSON.stringify({ type: 'item:get', target: '단검', id: 'ga' }))
     expect(await nextOfType(a.reader, 'item:got')).toEqual({ type: 'item:got', itemName: '단검' })
-    expect(await nextOfType(b.reader, 'item:observed')).toMatchObject({ itemName: '단검' })
+    expect(await nextOfType(b.reader, 'item:observed')).toMatchObject({
+      action: 'get',
+      itemNames: ['단검'],
+    })
 
     clientB.send(JSON.stringify({ type: 'item:get', target: '단검', id: 'gb' }))
     expect(await nextOfType(b.reader, 'error')).toEqual({

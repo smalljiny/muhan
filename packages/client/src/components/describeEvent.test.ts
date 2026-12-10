@@ -316,7 +316,10 @@ describe('describeEvent item events', () => {
   const OBSERVED: ServerEvent = {
     type: 'item:observed',
     actor: { characterId: 'c2', name: '무한도사' },
-    itemName: '37냥',
+    action: 'get',
+    itemNames: ['37냥'],
+    containerName: null,
+    amount: null,
   }
 
   afterEach(() => {

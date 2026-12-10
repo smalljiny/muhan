@@ -123,7 +123,10 @@ describe('금화 줍기 프로덕션 조립 — 처치 → 줍기', () => {
     expect(observed[0]).toEqual({
       type: 'item:observed',
       actor: { characterId: P, name: '갑돌' },
-      itemName: COIN_NAME,
+      action: 'get',
+      itemNames: [COIN_NAME],
+      containerName: null,
+      amount: null,
     })
     const observerView = observed[1]
     expect(observerView?.type === 'world:room' ? observerView.roomId : null).toBe(ARENA)

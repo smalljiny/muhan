@@ -6,7 +6,7 @@
 // 방 상태는 world:room 스냅샷으로 교체되고, 그 사이 world:presence 델타가 점유자·알림(notices)을 고친다.
 // 스탯 상태(stats)는 character:stats 스냅샷으로만 통째로 교체되고, 재연결 중에도 직전 값을 유지한다.
 // 본인 인벤 상태(inventory)는 inventory:snapshot으로 통째로 교체되고, inventory:added가 index 위치에 끼우며
-// progress:studied가 소비 항목을 뺀다(inventoryState.ts). 재연결 중에도 직전 값을 유지한다.
+// progress:studied가 소비 항목을, inventory:removed가 나열한 항목을 뺀다(inventoryState.ts). 재연결 중에도 직전 값을 유지한다.
 // lastError 수명: transient 오류는 해제 집합 이벤트(errorLifetime.ts의 CLEARS_TRANSIENT_ERROR, refresh 표지가 붙은
 // world:room 제외) 처리 뒤 지우고,
 // sticky 오류(unauthorized·forbidden)는 새 transient 오류로 덮어쓰지 않고 dismissError()로만 지운다.
@@ -465,6 +465,14 @@ export class WsClient {
         const inventory = this.snapshot.inventory
         if (inventory === null) break
         const next = removeById(inventory, event.consumedObjectId)
+        if (next !== inventory) this.setInventory(next)
+        break
+      }
+      case 'inventory:removed': {
+        // 나열한 id를 차례로 뺀다. 하나도 맞지 않으면 같은 참조라 통지하지 않는다(progress:studied 선례).
+        const inventory = this.snapshot.inventory
+        if (inventory === null) break
+        const next = event.ids.reduce(removeById, inventory)
         if (next !== inventory) this.setInventory(next)
         break
       }

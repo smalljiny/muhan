@@ -1,5 +1,5 @@
 // WsClient 본인 인벤 상태 — inventory:snapshot이 통째로 교체하고, inventory:added가 index 위치에 끼우며,
-// progress:studied가 소비 항목을 뺀다. 재연결 구간에는 직전 값을 유지한다(stats 선례).
+// progress:studied가 소비 항목을, inventory:removed가 나열한 항목을 뺀다. 재연결 구간에는 직전 값을 유지한다(stats 선례).
 import { describe, it, expect } from 'vitest'
 import type { InventoryItemView, ServerEvent } from 'shared'
 import {
@@ -17,6 +17,11 @@ const NEW = makeItemView({ id: 'n', name: '반지' })
 // 모든 항목이 앞 스냅샷과 다르다 — 누적·병합 버그가 남긴 값이 드러나게 한다.
 const X = makeItemView({ id: 'x', name: '갑옷', equipped: true, slot: 0 })
 const Y = makeItemView({ id: 'y', name: '책' })
+
+/** 제거 델타 — 버리기·넣기 등으로 소지품에서 빠진 항목 id 목록. */
+function removedEvent(ids: [string, ...string[]]): Extract<ServerEvent, { type: 'inventory:removed' }> {
+  return { type: 'inventory:removed', ids }
+}
 
 const TRANSIENT_ERROR: ServerEvent = { type: 'error', code: 'rule_rejected', message: 'no' }
 
@@ -97,6 +102,32 @@ describe('WsClient inventory state', () => {
   it('keeps inventory null on progress:studied while inventory is null', () => {
     const { client, last } = connectedHarness()
     last().emit(studiedEvent('a'))
+    expect(client.getSnapshot().inventory).toBeNull()
+  })
+
+  it('removes every listed item on inventory:removed with one notification', () => {
+    const { client, last } = harnessWithInventory()
+    let notified = 0
+    client.subscribe(() => notified++)
+    last().emit(removedEvent(['a', 'c']))
+    expect(client.getSnapshot().inventory).toEqual([B])
+    // 이벤트 기록 1회 + 인벤 상태 1회 — id마다 따로 통지하지 않는다.
+    expect(notified).toBe(2)
+  })
+
+  it('keeps the inventory reference and does not notify when inventory:removed matches no item', () => {
+    const { client, last } = harnessWithInventory()
+    const before = client.getSnapshot().inventory
+    let notified = 0
+    client.subscribe(() => notified++)
+    last().emit(removedEvent(['missing', 'gone']))
+    expect(client.getSnapshot().inventory).toBe(before)
+    expect(notified).toBe(1)
+  })
+
+  it('ignores inventory:removed while inventory is null', () => {
+    const { client, last } = connectedHarness()
+    last().emit(removedEvent(['a']))
     expect(client.getSnapshot().inventory).toBeNull()
   })
 

@@ -111,7 +111,10 @@ function sendToObservers(
     const observed: ServerEvent = {
       type: 'item:observed',
       actor: { characterId: actorId, name },
-      itemName: item.name,
+      action: 'get',
+      itemNames: [item.name],
+      containerName: null,
+      amount: null,
     }
     // 투명 행위자는 감지 못하는 관찰자에게 보내지 않는다(#259 D1).
     deps.sendToRoom(room, actorObservedFor(deps.resolveActorFlags, observed, actorId), exclude)
@@ -277,6 +280,7 @@ function pickUpObject(
  * 반환:
  *   - 성공 → 위 본인 이벤트 배열.
  *   - 게임 규칙 거부 → `error{rule_rejected, message}` 1개(id 있으면 correlationId 반향).
+ *   - `all` 지목(`모두` 줍기, 아직 미연결) → `error{rule_rejected}`("아직 지원하지 않는 명령입니다.") — 상태 불변.
  *   - 지목 필드가 없거나 둘 다 있음(스키마 refine이 막아 라이브 도달 불가) → `error{bad_payload}`.
  *   - 라이브 미등록 actor·방 미해석·참조 위치 불일치·소유 문서 변환 실패 → `error{internal}`
  *     (조립·데이터 오류 — 게임 규칙 거부와 구분).
@@ -296,6 +300,12 @@ export function createGetHandler(deps: GetHandlerDeps): CommandHandler {
     const room = deps.resolveRoom(actor.characterId)
     if (room === undefined) {
       return makeErrorEvent('internal', '현재 방을 찾을 수 없습니다', command.id)
+    }
+
+    // (4a) `모두` 줍기는 아직 처리하지 않는다 — 지목 접기 전에 끊는다. 접기에 맡기면 {all, target}이 이름
+    //      지목으로 접혀 단일 줍기가 된다. 지목 검증 단계라 은신을 풀지 않는다.
+    if (command.all === true) {
+      return makeErrorEvent('rule_rejected', '아직 지원하지 않는 명령입니다.', command.id)
     }
 
     // (4) 지목 필드를 이름·id selector로 접는다. 스키마 refine이 "정확히 하나"를 강제하므로 undefined는

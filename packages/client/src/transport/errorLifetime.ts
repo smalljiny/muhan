@@ -51,6 +51,14 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'inventory:added': true,
   // 소지품 스냅샷 — 조회 응답(list)과 진입 동기화(entry) 모두 본인 조작·진입의 결과다(#222 §3.5).
   'inventory:snapshot': true,
+  // 본인 소지품 제거 델타 — 버리기·넣기 등 본인 조작의 결과다(inventory:added 선례, #224 §3.2).
+  'inventory:removed': true,
+  // 본인 버리기·금화 버리기·넣기·꺼내기·모두 줍기 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다(item:got 선례, #224 §3.2).
+  'item:dropped': true,
+  'item:droppedGold': true,
+  'item:put': true,
+  'item:taken': true,
+  'item:gotAll': true,
   // 본인 주문 시전 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다. failed·mage-only도 명령이 시전 판정까지
   // 간 결과라 해제한다(combat:attacked 선례, #122 §3.1).
   'magic:cast': true,
@@ -79,7 +87,7 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'combat:observed': false,
   // 몬스터 tick이 일으키는 선공 시작 통지다. 본인 조작 결과가 아니다.
   'combat:aggro': false,
-  // 다른 플레이어의 줍기 통지라 본인 조작 결과가 아니다(world:presence 선례). 함께 오는 world:room은 해제한다.
+  // 다른 플레이어의 줍기·버리기·넣기·꺼내기 통지라 본인 조작 결과가 아니다(world:presence 선례). 함께 오는 world:room은 해제한다.
   'item:observed': false,
   // 다른 플레이어의 숨어 통지라 본인 조작 결과가 아니다(item:observed 선례, #247).
   'world:hideObserved': false,
