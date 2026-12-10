@@ -1,0 +1,88 @@
+import { describe, it, expect } from 'vitest'
+import { pickupTransition, takeAllTransition, takeSingleTransition } from './flagTransitions.js'
+import { flagsHex } from '../world/roomFixtures.testutil.js'
+import { OCONTN, OHIDDN, OINVIS, OPERM2, OPERMT, OTEMPP } from '../world/hexFlags.js'
+
+/**
+ * 플래그 전이 정책 — 줍기·단일 꺼내기·`모두` 꺼내기(스펙 §3.3 D7).
+ *
+ * - 줍기(오라클 `get`): OTEMPP면 OPERM2·OTEMPP 해제 → OPERMT면 OPERM2 설정·OPERMT 해제 → OHIDDN 해제.
+ * - 단일 꺼내기(command2.c:872-873): OPERMT면 `get_perm_obj`(OPERM2 설정·OPERMT 해제)만.
+ * - `모두` 꺼내기(command2.c:1088-1093): OTEMPP면 OPERM2·OTEMPP 해제 → OPERMT면 `get_perm_obj`.
+ *   OHIDDN은 두 꺼내기 모두 건드리지 않는다.
+ */
+
+type Row = {
+  readonly label: string
+  readonly input: readonly number[]
+  readonly pickup: readonly number[]
+  readonly takeSingle: readonly number[]
+  readonly takeAll: readonly number[]
+}
+
+const ROWS: readonly Row[] = [
+  { label: '플래그 없음', input: [], pickup: [], takeSingle: [], takeAll: [] },
+  {
+    label: 'OTEMPP+OPERM2',
+    input: [OTEMPP, OPERM2],
+    pickup: [],
+    takeSingle: [OTEMPP, OPERM2],
+    takeAll: [],
+  },
+  {
+    label: 'OPERMT',
+    input: [OPERMT],
+    pickup: [OPERM2],
+    takeSingle: [OPERM2],
+    takeAll: [OPERM2],
+  },
+  {
+    label: 'OTEMPP+OPERMT',
+    input: [OTEMPP, OPERMT],
+    pickup: [OPERM2],
+    takeSingle: [OTEMPP, OPERM2],
+    takeAll: [OPERM2],
+  },
+  {
+    label: 'OHIDDN',
+    input: [OHIDDN],
+    pickup: [],
+    takeSingle: [OHIDDN],
+    takeAll: [OHIDDN],
+  },
+  {
+    label: 'OTEMPP+OPERMT+OHIDDN',
+    input: [OTEMPP, OPERMT, OHIDDN],
+    pickup: [OPERM2],
+    takeSingle: [OTEMPP, OPERM2, OHIDDN],
+    takeAll: [OPERM2, OHIDDN],
+  },
+  {
+    label: 'OPERM2만(OTEMPP 없음)',
+    input: [OPERM2],
+    pickup: [OPERM2],
+    takeSingle: [OPERM2],
+    takeAll: [OPERM2],
+  },
+  {
+    label: '전이 대상 아닌 비트(OINVIS·OCONTN)',
+    input: [OINVIS, OCONTN, OHIDDN, OPERMT],
+    pickup: [OINVIS, OCONTN, OPERM2],
+    takeSingle: [OINVIS, OCONTN, OHIDDN, OPERM2],
+    takeAll: [OINVIS, OCONTN, OHIDDN, OPERM2],
+  },
+]
+
+describe('flagTransitions — 정책 표', () => {
+  it.each(ROWS)('줍기: $label', ({ input, pickup }) => {
+    expect(pickupTransition(flagsHex(...input))).toBe(flagsHex(...pickup))
+  })
+
+  it.each(ROWS)('단일 꺼내기: $label', ({ input, takeSingle }) => {
+    expect(takeSingleTransition(flagsHex(...input))).toBe(flagsHex(...takeSingle))
+  })
+
+  it.each(ROWS)('모두 꺼내기: $label', ({ input, takeAll }) => {
+    expect(takeAllTransition(flagsHex(...input))).toBe(flagsHex(...takeAll))
+  })
+})
