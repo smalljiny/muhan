@@ -412,7 +412,11 @@ export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
     //      미등록은 이 토픽에 없는 상태이므로 조립 오류로 격리한다.
     const relive = deps.liveRegistry.get(actor.characterId)
     if (relive === undefined) {
-      return makeErrorEvent('internal', '캐릭터 라이브 상태를 찾을 수 없습니다', command.id)
+      // 투명 해제는 이미 일어났다 — 해제 문구 선두를 유지한다(castDebuff와 같은 순서).
+      return withLead(
+        lead,
+        makeErrorEvent('internal', '캐릭터 라이브 상태를 찾을 수 없습니다', command.id),
+      )
     }
     // 최신 문서에 hp·mp만 얹는다. `{ ...relive }`로 나머지(인벤토리)를 그대로 옮긴다 — 새 엔트리를
     // 통째로 지으면 진입에서 1회 로드한 인벤이 조용히 사라지고 되돌릴 경로가 없다.

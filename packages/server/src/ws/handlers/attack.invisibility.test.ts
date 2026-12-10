@@ -217,3 +217,19 @@ describe('createAttackHandler — 투명 해제 없는 거부 (D10)', () => {
     expect(receivedBy(h.sendToCharacter, OBSERVER)).toEqual([])
   })
 })
+
+describe('createAttackHandler — 투명 해제 뒤 재조회 실패', () => {
+  it('되쓰기 직전 재조회가 빈손이어도 error{internal} 앞에 world:unveiled 선두를 유지한다', () => {
+    const h = invisibleSetup()
+    // 관찰자 통지(재조회 앞) 시점에 공격자 엔트리를 지워 되쓰기 직전 재조회를 빈손으로 만든다.
+    h.sendToCharacter.mockImplementation((id, event) => {
+      if (id === OBSERVER && event.type === 'combat:observed') h.liveRegistry.remove(ATTACKER)
+    })
+
+    const events = run(h.handler, attackCommand('고블린', { id: 'z' }))
+
+    expect(events.map((e) => e.type)).toEqual(['world:unveiled', 'error'])
+    expect(events[0]).toEqual(UNVEILED)
+    expect(events[1]).toMatchObject({ code: 'internal', correlationId: 'z' })
+  })
+})

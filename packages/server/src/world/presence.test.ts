@@ -149,10 +149,12 @@ describe('isPresenceListed — 수신자별 투명 판정', () => {
     [change, audience, 'PHIDDN', false, false],
     [change, audience, 'PINVIS', false, true],
   ]
-  // revealed(invisibleTo)는 투명 해제 목록 복귀다 — 주체가 아직 은신(PHIDDN)이면 목록에 넣지 않는다(방어 한 겹).
+  // invisibleTo 은신 전이는 주체가 은신(PHIDDN)이면 아무에게도 보내지 않는다 — 은신한 사람은 감지 없는
+  // 수신자 목록에도 없으므로 은둔법 concealed로 이름이 새면 안 되고(revealed와 대칭), 투명 해제 revealed로
+  // 목록에 들어가면 안 된다(방어 한 겹).
   const recipientOnly = (change: PresenceChange): TableRow[] => [
     [change, 'invisibleTo', 'none', true, false],
-    [change, 'invisibleTo', 'PHIDDN', change !== 'revealed', false],
+    [change, 'invisibleTo', 'PHIDDN', false, false],
     [change, 'invisibleTo', 'PINVIS', true, false],
   ]
 
@@ -180,6 +182,13 @@ describe('isPresenceListed — 수신자별 투명 판정', () => {
     ['revealed', 'all', 'PINVIS', false, true],
     ...recipientOnly('revealed'),
   ]
+
+  it('은신(PHIDDN) 주체의 은둔법 concealed(invisibleTo)는 감지 없는 수신자에게도 이름을 내지 않는다', () => {
+    const subject = { characterId: 'subject', flags: SUBJECTS.PHIDDN }
+    expect(
+      isPresenceListed('concealed', subject, { characterId: 'plain', flags: NONE }, 'invisibleTo'),
+    ).toBe(false)
+  })
 
   it('표는 6 변화 × audience 2종 × 주체 3종 36행을 모두 담는다', () => {
     expect(table).toHaveLength(36)
@@ -212,7 +221,7 @@ describe('isPresenceListed — 수신자별 투명 판정', () => {
       true,
     ]),
     ['moved-out', 'invisibleTo', 'PHIDDN|PINVIS', false, true],
-    ['concealed', 'invisibleTo', 'PHIDDN|PINVIS', true, false],
+    ['concealed', 'invisibleTo', 'PHIDDN|PINVIS', false, false],
     ['revealed', 'invisibleTo', 'PHIDDN|PINVIS', false, false],
   ]
 

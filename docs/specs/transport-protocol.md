@@ -154,7 +154,7 @@
     |----------|----------------------------|
     | `moved-in`·`entered`·`exited` | 주체가 은신(PHIDDN)이거나 수신자에게 투명 |
     | `moved-out` | 주체가 수신자에게 투명(은신은 원본대로 보낸다) |
-    | `concealed` | audience `all`(숨어 성공)이면 주체가 수신자에게 투명. audience `invisibleTo`(은둔법 적용)면 수신자가 PDINVI |
+    | `concealed` | audience `all`(숨어 성공)이면 주체가 수신자에게 투명. audience `invisibleTo`(은둔법 적용)면 수신자가 PDINVI이거나 주체가 은신 |
     | `revealed` | audience `all`(은신 해제)이면 주체가 수신자에게 투명. audience `invisibleTo`(투명 해제)면 수신자가 PDINVI이거나 주체가 은신 |
 
     - audience는 와이어 필드가 아니라 서버 방송 범위다. `all`은 방의 다른 사람 전원이 후보이고, `invisibleTo`는 투명을 못 보던 사람만 후보다. 은신 전이는 `all`, 은둔법 적용·투명 해제는 `invisibleTo`다.

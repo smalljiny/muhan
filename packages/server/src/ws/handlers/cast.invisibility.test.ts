@@ -292,3 +292,19 @@ describe('디버프 — 대상 해석이 시전자 flags(input.flags)로 투명 
     expect(events).toEqual([expect.objectContaining({ code: 'rule_rejected', message })])
   })
 })
+
+describe('공격 주문 — 투명 해제 뒤 재조회 실패', () => {
+  it('되쓰기 직전 재조회가 빈손이어도 error{internal} 앞에 world:unveiled 선두를 유지한다', () => {
+    const h = invisibleSetup({ class: MAGE, level: 7 })
+    // 관찰자 통지(재조회 앞) 시점에 시전자 엔트리를 지워 되쓰기 직전 재조회를 빈손으로 만든다.
+    h.sendToCharacter.mockImplementation((id, event) => {
+      if (id === OBSERVER_ID && event.type === 'magic:observed') h.liveRegistry.remove(CASTER_ID)
+    })
+
+    const events = run(h.handler, castAt(OFFENSIVE, { id: 'z' }))
+
+    expect(events.map((e) => e.type)).toEqual(['world:unveiled', 'error'])
+    expect(events[0]).toEqual(unveiledEvent('offensive'))
+    expect(events[1]).toMatchObject({ code: 'internal', correlationId: 'z' })
+  })
+})

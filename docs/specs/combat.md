@@ -467,8 +467,8 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
   PDINVI 없음)이면 그 관찰자에게 보내지 않는다. 공격 시작 시 투명을 푸므로(아래) 근접 공격의 공격자는 해제 뒤라
   통지 시점에는 투명이 아니고, 이 필터는 같은 경로를 쓰는 다른 관찰자 통지(주문 시전)와 공유하는 단일 지점이다.
   원본처럼 "누군가"로 가리지 않고 노출만 막는다. 2b `world:room`은 이 필터를 쓰지 않고 관찰자별 방 뷰 투영이
-  투명 점유자를 뺀다. 줍기(`item:observed`)·잠력격발(`combat:upDmgObserved`)·몬스터 라운드·선공 통지의 투명
-  행위자 이름 노출은 이 필터 밖이다(후속).
+  투명 점유자를 뺀다. 줍기(`item:observed`)·잠력격발(`combat:upDmgObserved`)·방 채팅(`chat:said`·`chat:emote`)·
+  몬스터 라운드·선공 통지의 투명 행위자 이름 노출은 이 필터 밖이다(후속).
 
 - **공격 명령 대상 해석**: 핸들러는 `toRoomTargetSelector`(`ws/targetSelector.ts`)로 와이어 지목 필드를
   `RoomTargetSelector`(이름 `name` 또는 id `instance`)로 접는다. 쿨다운 게이트가 먼저이고, 대상 해석은 그

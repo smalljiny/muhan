@@ -394,6 +394,28 @@ describe('버프 시전 — 은둔법과 투명', () => {
     expect(concealed[0]?.[1]).toMatchObject({ subject: { characterId: TARGET_ID } })
   })
 
+  it('이미 투명한 사람에게 은둔법 재시전: 시간은 갱신하되 concealed는 보내지 않는다', () => {
+    // 이미 감지 없는 관찰자 목록에 없는 사람이라 concealed가 목록 델타가 아니고 이름만 샌다.
+    const { h } = castSetup([1], { casterOverrides: { buffs: activeInvisible } })
+
+    const events = run(h.handler, cast(SPELL_NO.SINVIS))
+
+    expect(events[0]).toMatchObject({ outcome: 'buffed', effect: 'invisibility' })
+    expect(docOf(h, CASTER_ID).buffs).toHaveProperty(SINVIS_KEY)
+    expect(callsOfType(h.sendToCharacter, 'world:presence')).toEqual([])
+  })
+
+  it('만료된 투명 엔트리가 남은 사람의 은둔법 재시전은 concealed를 보낸다', () => {
+    const { h } = castSetup([1], {
+      casterOverrides: { buffs: { [SINVIS_KEY]: { until: NOW - 1 } } },
+    })
+
+    run(h.handler, cast(SPELL_NO.SINVIS))
+
+    const concealed = callsOfType(h.sendToCharacter, 'world:presence')
+    expect(concealed.map(([id]) => id)).toEqual([TARGET_ID, PLAIN_ID])
+  })
+
   it('은둔법이 아닌 버프는 presence를 보내지 않는다', () => {
     const { h } = castSetup([1])
 

@@ -1,9 +1,10 @@
-import { spellByNo, type Character, type ClientCommand, type RoomNode, type ServerEvent } from 'shared'
+import { SPELL_NO, spellByNo, type Character, type ClientCommand, type RoomNode, type ServerEvent } from 'shared'
 import { assemblePlayerCombatState, toCarry } from '../../combat/assemblePlayerCombatState.js'
 import { applyVitals } from '../../combat/applyVitals.js'
 import type { PlayerCombatState } from '../../combat/playerState.js'
 import type { BuffCastRule } from '../../magic/buffSpells.js'
 import { castBuff, type BuffCastResult } from '../../magic/castBuff.js'
+import { isBuffActive } from '../../magic/spellDuration.js'
 import { toCaster, type Caster } from '../../magic/caster.js'
 import { spellCooldownSeconds } from '../../magic/castCooldown.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
@@ -81,7 +82,8 @@ const LIVE_MISSING = '캐릭터 라이브 상태를 찾을 수 없습니다'
  *    `null`, D20). 반영 전에 보내는 이유는 오라클 은둔법이 문구 뒤에 PINVIS를 켜기 때문이다(magic3.c:472→480,
  *    :528→531) — 이 시점에는 대상이 아직 투명이 아니라 은둔법 자신의 시전 통지는 걸러지지 않는다.
  * 6. 반영(`applied`): `applyBuffEffect`(buffs만 옮겨 쓰고 전투상태 재조립, D8). 은둔법이면 이어서 대상의
- *    `concealed`를 투명을 못 보는 관찰자에게만(audience `'invisibleTo'`) 보낸다(스펙 §3.9, PD7).
+ *    `concealed`를 투명을 못 보는 관찰자에게만(audience `'invisibleTo'`) 보낸다(스펙 §3.9, PD7). 반영 전 대상이
+ *    이미 활성 투명이었으면(재시전) 보내지 않는다 — 그 관찰자 목록에 이미 없는 사람의 이름을 내지 않는다.
  * 7. 시전자 반영: 재조회 → `applyVitals`(MP) → (`applied`) 다시 읽은 등록 상태에 `nextCastAt = now +
  *    spellCooldownSeconds(class)` → `liveRegistry.register` → `refreshCombatState` → `markCharacterDirty` 1회.
  *    시전자 = 대상이면 6단계 결과(buffs)를 재조회해 그 위에 MP를 쓴다 — 문서 한 벌에 둘 다 실린다.
@@ -200,15 +202,19 @@ interface BuffApplication {
 }
 
 /**
- * 5·6단계(applied) — 반영 전 통지 → `applyBuffEffect` → (은둔법이고 반영했으면) 대상의 `concealed`를 투명을
- * 못 보는 관찰자에게. 어느 송신도 던지지 않는다.
+ * 5·6단계(applied) — 반영 전 통지 → `applyBuffEffect` → (은둔법이고 반영했으며 반영 전 대상이 활성 투명이
+ * 아니었으면) 대상의 `concealed`를 투명을 못 보는 관찰자에게. 어느 송신도 던지지 않는다.
  */
 function applyBuffed(deps: CastBuffDeps, input: BuffCastInput, app: BuffApplication): void {
   const { casterId, room, now, rule } = input
   const targetId = app.target.kind === 'self' ? casterId : app.target.characterId
   notifyBuff(deps, input, app, targetId)
+  // 반영 전 대상 문서로 판정한다 — 이미 활성 투명이면 감지 없는 관찰자 목록에 없으므로 concealed는 목록 델타가
+  // 아니고 이름만 샌다.
+  const before = deps.liveRegistry.get(targetId)?.character
+  const wasInvisible = before !== undefined && isBuffActive(before, SPELL_NO.SINVIS, now)
   const applied = applyBuffEffect(deps, targetId, app.result.target, now, casterId)
-  if (applied && rule.effect === 'invisibility') {
+  if (applied && rule.effect === 'invisibility' && !wasInvisible) {
     deps.presence.broadcastVisibility(room, { characterId: targetId }, 'concealed', 'invisibleTo')
   }
 }

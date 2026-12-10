@@ -291,7 +291,11 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
     // ★ 반영 — 되쓰기 직전 재조회(사망 seam이 엔트리를 교체했을 수 있다).
     const relive = deps.liveRegistry.get(casterId)
     if (relive === undefined) {
-      return makeErrorEvent('internal', '캐릭터 라이브 상태를 찾을 수 없습니다', command.id)
+      // 투명 해제는 이미 일어났다 — 해제 문구 선두를 유지한다(castDebuff와 같은 순서).
+      return withLead(
+        unveil.lead,
+        makeErrorEvent('internal', '캐릭터 라이브 상태를 찾을 수 없습니다', command.id),
+      )
     }
     // 영역 성장은 몬스터 명중만(D13) — 성장량 0이면 applyRealmGrowth가 같은 문서를 돌려준다.
     const realmGrowth = result.kind === 'hit' ? result.outcome.realmGrowth : 0
