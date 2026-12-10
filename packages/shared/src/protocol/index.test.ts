@@ -28,7 +28,7 @@ describe('shared 루트 배럴 re-export', () => {
     expect(characterSummarySchema).toBeDefined()
     expect(promptKindSchema).toBeDefined()
     expect(promptOptionSchema).toBeDefined()
-    expect(PROTOCOL_VERSION).toBe(22)
+    expect(PROTOCOL_VERSION).toBe(23)
     expect(COMMAND_ID_MAX).toBe(64)
     expect(CHAT_TEXT_MAX).toBe(512)
     expect(COMMAND_TARGET_MAX).toBe(32)
