@@ -71,6 +71,23 @@ describe('resolveNamedPlayer', () => {
     expect(deps.isLive).not.toHaveBeenCalled()
   })
 
+  it('selfAllowed false 자기 지목은 HP를 보지 않고 notFound다', () => {
+    const deps = makeDeps({ resolveRoomPlayer: vi.fn(() => ME) })
+    expect(
+      resolveNamedPlayer(deps, room(), ME, () => NOT_FOUND, false, { kind: 'name', query: '나' }),
+    ).toEqual(rejected)
+    expect(deps.hasPositiveHp).not.toHaveBeenCalled()
+  })
+
+  it('이름 미해석이면 notFound thunk를 정확히 1회 부른다', () => {
+    const notFound = vi.fn(() => NOT_FOUND)
+    const deps = makeDeps({ resolveCharacterName: vi.fn(() => undefined) })
+    expect(
+      resolveNamedPlayer(deps, room(), ME, notFound, true, { kind: 'name', query: '길동' }),
+    ).toEqual(rejected)
+    expect(notFound).toHaveBeenCalledTimes(1)
+  })
+
   it('자기 지목은 시전자 HP 0이면 notFound다', () => {
     const deps = makeDeps({ resolveRoomPlayer: vi.fn(() => ME), hasPositiveHp: vi.fn(() => false) })
     expect(

@@ -457,30 +457,16 @@ export function resolveSupportTarget(
       characterIds: [...room.occupants].filter((id) => deps.isLive(id) && deps.hasPositiveHp(id)),
     }
   }
+  // 실패 분기에서만 평가한다(문구 누락 시 던지는 시점 유지).
+  const noTarget = (): string => supportMessage(spell, 'noTarget')
   if (selector.kind === 'creature') return noTargetRejection(spell)
   if (spell.targeting === 'single') {
-    if (selector.kind === 'none')
-      return selfIfAlive(deps, casterId, () => supportMessage(spell, 'noTarget'))
-    return resolveNamedPlayer(
-      deps,
-      room,
-      casterId,
-      () => supportMessage(spell, 'noTarget'),
-      true,
-      selector,
-    )
+    if (selector.kind === 'none') return selfIfAlive(deps, casterId, noTarget)
+    return resolveNamedPlayer(deps, room, casterId, noTarget, true, selector)
   }
   if (selector.kind === 'none') {
-    if (casterClass >= CARETAKER)
-      return selfIfAlive(deps, casterId, () => supportMessage(spell, 'noTarget'))
+    if (casterClass >= CARETAKER) return selfIfAlive(deps, casterId, noTarget)
     return { kind: 'rejected', message: supportMessage(spell, 'selfForbidden') }
   }
-  return resolveNamedPlayer(
-    deps,
-    room,
-    casterId,
-    () => supportMessage(spell, 'noTarget'),
-    false,
-    selector,
-  )
+  return resolveNamedPlayer(deps, room, casterId, noTarget, false, selector)
 }
