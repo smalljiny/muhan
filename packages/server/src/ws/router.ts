@@ -10,6 +10,7 @@ import { createGetHandler, type GetHandlerDeps } from './handlers/get.js'
 import { createDropHandler } from './handlers/drop.js'
 import { createDropGoldHandler } from './handlers/dropGold.js'
 import { createPutHandler } from './handlers/put.js'
+import { createTakeHandler } from './handlers/take.js'
 import type { ItemCommandDeps } from './itemCommandDeps.js'
 import { createInventoryHandler, type InventoryHandlerDeps } from './handlers/inventory.js'
 import { createFleeHandler, type FleeHandlerDeps } from './handlers/flee.js'
@@ -83,7 +84,7 @@ export interface GameCommandDeps {
   readonly attack?: AttackHandlerDeps
   readonly cast?: CastHandlerDeps
   readonly get?: GetHandlerDeps
-  /** 아이템 명령 공용 묶음(D13) — 버리기(item:drop)·`냥` 버리기(item:dropGold)·넣기(item:put)가 쓴다. 줍기는 같은 묶음을 `get`으로 받는다. */
+  /** 아이템 명령 공용 묶음(D13) — 버리기(item:drop)·`냥` 버리기(item:dropGold)·넣기(item:put)·꺼내기(item:take)가 쓴다. 줍기는 같은 묶음을 `get`으로 받는다. */
   readonly item?: ItemCommandDeps
   readonly inventory?: InventoryHandlerDeps
   readonly flee?: FleeHandlerDeps
@@ -154,6 +155,7 @@ export function createCommandRegistry(
     registry.set('item:drop', createDropHandler(deps.item))
     registry.set('item:dropGold', createDropGoldHandler(deps.item))
     registry.set('item:put', createPutHandler(deps.item))
+    registry.set('item:take', createTakeHandler(deps.item))
   }
   if (deps?.inventory !== undefined) {
     registry.set('inventory:list', createInventoryHandler(deps.inventory))

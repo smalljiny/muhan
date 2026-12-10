@@ -112,7 +112,8 @@ function isNonNegativeSafeInt(n: number): boolean {
   return Number.isSafeInteger(n) && n >= 0
 }
 
-function isAddableAmount(gold: number, value: number): boolean {
+/** 금화 가산 범위 판정 — 단일 꺼내기(`items/take.ts`)의 overflow 게이트도 같은 기준을 쓴다. */
+export function isAddableAmount(gold: number, value: number): boolean {
   return (
     isNonNegativeSafeInt(gold) &&
     isNonNegativeSafeInt(value) &&

@@ -15,8 +15,7 @@ import { createGetHandler, type GetHandlerDeps } from './get.js'
  *
  * - `all` 지목은 스키마를 통과하지만 `모두` 줍기는 아직 처리하지 않으므로 핸들러가 지목 해석 전에
  *   rule_rejected("아직 지원하지 않는 명령입니다.")로 끊는다. 상태·은신은 그대로다.
- * - item:drop·item:dropGold·item:put은 등록된 핸들러가 처리한다. item:take는 아직 등록하지 않아
- *   unknown_type으로 거부된다.
+ * - item:drop·item:dropGold·item:put·item:take는 등록된 핸들러가 처리한다.
  *
  * get.test.ts(960줄)에 더하지 않고 파일을 나눴다. 픽스처는 이 파일 안에 작게 다시 만든다.
  */
@@ -109,23 +108,45 @@ describe('새 명령 등록', () => {
     )
   }
 
-  it.each<[string, Record<string, unknown>]>([
-    ['item:drop', { type: 'item:drop', objectId: 'obj-1', id: 'c1' }],
-    ['item:dropGold', { type: 'item:dropGold', amount: 10, id: 'c1' }],
-    ['item:put', { type: 'item:put', objectId: 'obj-1', containerTarget: '자루', id: 'c1' }],
-  ])('%s 명령은 등록된 핸들러가 처리한다', (_label, command) => {
-    const result = dispatch(buildRegistry(), command, ACTOR, createPermissivePermissionAdapter())
+  // 네 명령마다 `handled` 단언을 따로 둔다 — 핸들러가 실행돼 결과 이벤트나 핸들러 `error`를 돌려준다.
+  function dispatchCommand(command: Record<string, unknown>) {
+    return dispatch(buildRegistry(), command, ACTOR, createPermissivePermissionAdapter())
+  }
+
+  it('item:drop 명령은 등록된 핸들러가 처리한다', () => {
+    const result = dispatchCommand({ type: 'item:drop', objectId: 'obj-1', id: 'c1' })
 
     expect(result.outcome).toBe('handled')
   })
 
-  it.each<[string, Record<string, unknown>]>([
-    ['item:take', { type: 'item:take', target: '검', containerTarget: '자루', id: 'c1' }],
-  ])('%s', (_label, command) => {
-    const result = dispatch(buildRegistry(), command, ACTOR, createPermissivePermissionAdapter())
+  it('item:dropGold 명령은 등록된 핸들러가 처리한다', () => {
+    const result = dispatchCommand({ type: 'item:dropGold', amount: 10, id: 'c1' })
 
-    expect(result.outcome).toBe('rejected')
-    expect(result.events[0]).toMatchObject({ type: 'error', code: 'unknown_type' })
+    expect(result.outcome).toBe('handled')
+  })
+
+  it('item:put 명령은 등록된 핸들러가 처리한다', () => {
+    const result = dispatchCommand({
+      type: 'item:put',
+      objectId: 'obj-1',
+      containerTarget: '자루',
+      id: 'c1',
+    })
+
+    expect(result.outcome).toBe('handled')
+  })
+
+  it('item:take 명령은 등록된 핸들러가 처리한다', () => {
+    const result = dispatchCommand({
+      type: 'item:take',
+      target: '검',
+      containerTarget: '자루',
+      id: 'c1',
+    })
+
+    expect(result.outcome).toBe('handled')
+    // 컨테이너가 없어 핸들러의 게임 규칙 거부가 돌아온다(라우터 거부가 아니다).
+    expect(result.events[0]).toMatchObject({ type: 'error', code: 'rule_rejected' })
   })
 
   it('item:get all은 등록된 핸들러가 rule_rejected로 끊는다', () => {
