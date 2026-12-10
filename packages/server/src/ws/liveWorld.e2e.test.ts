@@ -691,6 +691,26 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
       reason: 'list',
       items: [addedItem],
     })
+
+    // 소지품 패널 `버려` 버튼이 보내는 형태(objectId 지목)로 주운 단검을 바닥에 도로 버린다(#224 G7 D11).
+    if (addedItem === undefined) throw new Error('inventory:added가 아니다')
+    clientA.send(JSON.stringify({ type: 'item:drop', objectId: addedItem.id, id: 'd1' }))
+
+    expect(await a.reader.next()).toEqual({ type: 'inventory:removed', ids: [addedItem.id] })
+    expect(await a.reader.next()).toEqual({
+      type: 'item:dropped',
+      items: ['단검'],
+      sacrificed: false,
+      all: false,
+    })
+    const afterDrop = await a.reader.next()
+    expect(afterDrop).toMatchObject({ type: 'world:room', roomId: ROOM_START })
+    // 버린 아이템이 바닥 instanceId `drop:<id>`로 방 뷰에 다시 보인다(D6).
+    const dropped =
+      afterDrop.type === 'world:room'
+        ? afterDrop.items.find((item) => item.instanceId === `drop:${addedItem.id}`)
+        : undefined
+    expect(dropped?.name).toBe('단검')
   })
 
   it('같은 방 다른 플레이어가 이미 주워진 아이템을 다시 주우려 하면 not-found 문구로 거부된다(#222 G8 d)', async () => {

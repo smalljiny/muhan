@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { InventoryItemView } from 'shared'
 import { describe, expect, it } from 'vitest'
 
@@ -141,5 +142,76 @@ describe('InventoryPanel', () => {
       expect(within(panel).getByText('없음.')).toBeInTheDocument()
       expect(describeEvent(inventorySnapshotEvent('list', items))).toBe('소지품: 없음.')
     })
+  })
+})
+
+// 미착용 행 `버려` 버튼(#224 G7 D11) — 묶음 행은 첫 항목 하나만 버린다. onDropItem이 없으면 읽기 전용이다.
+describe('InventoryPanel 버려 버튼', () => {
+  const items = [
+    carried('a', '단검'),
+    carried('b', '단검'),
+    worn('w', '투구', 6),
+    carried('c', '물약'),
+  ]
+
+  function carriedRows(): HTMLElement[] {
+    return within(screen.getByRole('list', { name: '소지품' })).getAllByRole('listitem')
+  }
+
+  function dropButtonOf(row: HTMLElement | undefined): HTMLElement {
+    if (row === undefined) throw new Error('소지품 행이 없다')
+    return within(row).getByRole('button', { name: '버려' })
+  }
+
+  it('미착용 행마다 버려 버튼을 두고 착용 구역에는 두지 않는다', () => {
+    render(<InventoryPanel inventory={items} onDropItem={() => undefined} disabled={false} />)
+
+    expect(carriedRows().map(dropButtonOf)).toHaveLength(2)
+    const equipped = screen.getByRole('list', { name: '착용 장비' })
+    expect(within(equipped).queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: '버려' })).toHaveLength(2)
+  })
+
+  it('클릭하면 그 행 묶음의 첫 항목 id로 onDropItem을 부른다', async () => {
+    const user = userEvent.setup()
+    const dropped: string[] = []
+    render(
+      <InventoryPanel inventory={items} onDropItem={(id) => dropped.push(id)} disabled={false} />,
+    )
+
+    await user.click(dropButtonOf(carriedRows()[0]))
+    await user.click(dropButtonOf(carriedRows()[1]))
+
+    expect(dropped).toEqual(['a', 'c'])
+  })
+
+  it('disabled면 버려 버튼이 비활성이고 눌러도 onDropItem을 부르지 않는다', async () => {
+    const user = userEvent.setup()
+    const dropped: string[] = []
+    render(<InventoryPanel inventory={items} onDropItem={(id) => dropped.push(id)} disabled />)
+
+    for (const button of screen.getAllByRole('button', { name: '버려' })) {
+      expect(button).toBeDisabled()
+    }
+    await user.click(dropButtonOf(carriedRows()[0]))
+    expect(dropped).toEqual([])
+  })
+
+  it('소지품이 없으면 버려 버튼이 없다', () => {
+    render(
+      <InventoryPanel
+        inventory={[worn('w', '투구', 6)]}
+        onDropItem={() => undefined}
+        disabled={false}
+      />,
+    )
+
+    expect(screen.queryByRole('button', { name: '버려' })).not.toBeInTheDocument()
+  })
+
+  it('onDropItem을 주지 않으면 버튼 없는 읽기 전용 목록이다', () => {
+    render(<InventoryPanel inventory={items} />)
+
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 })

@@ -101,6 +101,20 @@ describe('WsClient game command methods', () => {
     expect(sentFrames(h.last())).toEqual([{ type: 'item:get', instanceId: '64:i1' }])
   })
 
+  it('dropItem sends item:drop with the objectId', () => {
+    const h = openHarness()
+    expect(h.client.dropItem('obj-1')).toBe(true)
+    expect(sentFrames(h.last())).toEqual([{ type: 'item:drop', objectId: 'obj-1' }])
+  })
+
+  it('returns false from dropItem when the socket is not connected', () => {
+    const h = openHarness()
+    h.last().readyState = SOCKET_CLOSED
+    expect(h.client.dropItem('obj-1')).toBe(false)
+    expect(lastErrorKind(h)).toBe('not-connected')
+    expect(h.last().sent).toEqual([])
+  })
+
   it('cast with a self target sends progress:cast without any target field', () => {
     const h = openHarness()
     expect(h.client.cast('회복', { kind: 'self' })).toBe(true)

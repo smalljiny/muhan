@@ -201,12 +201,13 @@ describe('App 인벤 패널 배치', () => {
 
     const panel = within(inventoryRegion())
     expect(panel.getByText('무기 장검')).toBeInTheDocument()
+    // 소지품 행은 이름 뒤에 `버려` 버튼을 함께 싣는다(#224 D11).
     const carried = panel.getByRole('list', { name: '소지품' })
     expect(
       within(carried)
         .getAllByRole('listitem')
         .map((li) => li.textContent),
-    ).toEqual(['단검', '약초'])
+    ).toEqual(['단검 버려', '약초 버려'])
 
     emit(socket, inventoryAddedEvent(makeItemView({ id: 'item-b', name: '횃불' }), 1))
 
@@ -214,7 +215,7 @@ describe('App 인벤 패널 배치', () => {
       within(carried)
         .getAllByRole('listitem')
         .map((li) => li.textContent),
-    ).toEqual(['단검', '횃불', '약초'])
+    ).toEqual(['단검 버려', '횃불 버려', '약초 버려'])
   })
 
   it('방을 받으면 방 → 소지품 → 수련 순서로 놓는다', () => {
