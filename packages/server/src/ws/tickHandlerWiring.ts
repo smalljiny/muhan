@@ -8,6 +8,8 @@ import type { OnCombatTick } from '../world/creatureTick.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { DeathSeams } from './assembleDeathSeams.js'
 import type { TickAwardCollector } from './tickAwardCollector.js'
+import type { FleeHandlerDeps } from './handlers/flee.js'
+import { createAutoFlee } from './autoFleeWiring.js'
 import { createCombatRoundNotifier, type CombatRoundNotifierDeps } from './combatRoundNotifier.js'
 import { createAggroNotifier } from './aggroNotifier.js'
 import { createHealthPulseHandler, type HealthPulseWiringDeps } from './healthPulseWiring.js'
@@ -29,6 +31,8 @@ export interface CombatTickParts {
   readonly notifierDeps: CombatRoundNotifierDeps
   /** tick 시각 P-flag 합성 — presence 방송기와 같은 `resolveActorFlags` 참조다(#3). */
   readonly resolveActorFlags: (characterId: string) => string
+  /** 도망 실행 코어 의존 — 도망 명령 핸들러와 같은 `fleeDeps` 인스턴스다(#3, 자동 도주 PD3). */
+  readonly fleeDeps: FleeHandlerDeps
 }
 
 /**
@@ -37,6 +41,9 @@ export interface CombatTickParts {
  * 공격 핸들러와 같은 레지스트리·원장 라우터·사망 seam·굴림 seam·시계로 combatTick을 만들고, 라운드 보고는
  * 통지기로 보낸다. 선공 보고(`onAggro`)는 라운드 통지기와 같은 방 송신기·이름 리졸버·묶음 logger로 만든 선공
  * 통지기(`createAggroNotifier`)로 보낸다(#195 A2 — 새 인스턴스를 만들지 않는다).
+ * 자동 도주 seam(`autoFlee`, #198)은 `createAutoFlee`(`autoFleeWiring.ts`)로 만든다 — 도망 명령과 같은 `fleeDeps`,
+ * 선공과 같은 `resolveActorFlags`, 라운드 통지기와 같은 송신기·묶음 logger를 싣는다(#3). seam은 판정 입력 조립과
+ * 실행을 스스로 격리하므로 아래 몬스터 단위 래퍼까지 예외가 올라오지 않는다(D7).
  * 핸들러는 수집기 래퍼로 감싼다 — 호출 시작에 `begin()`, `finally`에서 `end()`라 tick이
  * throw해도 수집기가 켜진 채 남지 않는다. 다음 tick의 `begin()`이 잔여를 비우므로 켜진 채 남아도 통지가
  * 섞이지는 않는다 — `finally` 해제는 "범위 밖에서는 꺼져 있고 수령자를 보관하지 않는다"는 방어적 불변식이다.
@@ -67,6 +74,14 @@ export function assembleAndBindCombatTick(
     onAggro: createAggroNotifier(parts.notifierDeps),
     // 선공 자격은 tick 시각 flags로 판정한다 — 진입 스냅샷의 만료된 PINVIS로 후보를 빼지 않는다.
     currentFlags: parts.resolveActorFlags,
+    // 근접 명중 뒤 자동 도주(#198) — 판정 입력·실행·실패 격리는 autoFleeWiring.ts가 맡는다.
+    autoFlee: createAutoFlee({
+      fleeDeps: parts.fleeDeps,
+      liveRegistry: bundle.liveRegistry,
+      resolveActorFlags: parts.resolveActorFlags,
+      sendToCharacter: parts.notifierDeps.sendToCharacter,
+      logger: bundle.logger,
+    }),
   })
   const collector = parts.awardCollector
   const logError = safeLogError(bundle.logger)

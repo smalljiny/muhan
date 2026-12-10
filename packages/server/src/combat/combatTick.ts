@@ -15,6 +15,7 @@ import {
 import { toCombatant } from './combatant.js'
 import { resolveAggro, type AggroPlayer } from './aggro.js'
 import { registerEnemy } from './enmity.js'
+import { decideFlee, type FleePlayer } from './flee.js'
 import type { OnCombatTick } from '../world/creatureTick.js'
 import { F_ISSET, MMAGIC, MCHARM, PBLIND } from '../world/hexFlags.js'
 import {
@@ -59,7 +60,10 @@ import {
  *   (d) target 사망 판정을 end-of-round로 지연한다(att_ptr->hpcur<1이면 die) — 몬스터 생존 시에만.
  * death seam은 이제 combatTick이 실행한다(resolveAttack fire-free) — 몬스터 death는 이를 죽인 counter가
  * 1회, target death는 end-of-round 1회(취소 안 됐을 때). 근접이 target을 HP<1로 떨어뜨려도 즉시
- * 발생시키지 않고 pending으로 남긴다. flee 실 연결(update.c:526 PWIMPY/PFEARS)은 범위 밖(Story 8 순수 함수만).
+ * 발생시키지 않고 pending으로 남긴다.
+ *   (e) 보고 뒤 자동 도주 판정(update.c:525-553 death → PWIMPY → PFEARS else-if 체인) — 근접이 표적을
+ *       명중했고, 반격으로 몬스터가 죽지 않았고, 표적의 라운드 끝 사망이 대기하지 않을 때만 표적 1명에게
+ *       `decideFlee`를 적용한다(아래 "자동 도주 판정 seam" 절).
  *
  * ## 라운드 보고 seam (§3.2)
  * `deps.onRoundResolved`(옵셔널)는 몬스터가 표적에게 시전이나 근접으로 행동한 라운드마다 정확히 1회
@@ -67,6 +71,15 @@ import {
  * 보고하지 않는다. 선공 시작은 별도 seam `deps.onAggro`가 받는다. 보고는 모든 상태 변경(end-of-round
  * 사망 실행 포함) 뒤에 하므로 콜백은 확정된 결과만 본다.
  * 콜백 주입 여부는 라운드 진행에 영향을 주지 않는다 — 보고서 조립만 달라진다.
+ *
+ * ## 자동 도주 판정 seam (#198, update.c:525-553)
+ * `deps.autoFlee`(옵셔널)가 주입되면 라운드 보고 뒤에 표적(presentEnemies[0]) 1명에게만 도주를 판정한다.
+ * 판정 조건은 세 가지다 — (1) 이번 라운드에 근접이 있었고 명중했다(미명중 분기 update.c:555-에는 체인이 없고,
+ * `'cast'`(원본 rtn==1 → n=21 → 미명중 분기)에도 체인이 없다), (2) 반격으로 몬스터가 죽지 않았다(update.c:518-523 continue),
+ * (3) 표적의 라운드 끝 사망이 대기하지 않는다(update.c:525-531 death가 체인의 첫 분기 — 사망 취소 상태
+ * 표적(D8)의 명중도 사망 대기라 판정하지 않는다). `profile`이 FleePlayer를 주면 `decideFlee`가 PWIMPY(굴림
+ * 없음) → PFEARS(rng(1,100) 1회) 체인으로 결정하고, 도주면 `execute`를 1회 부른다. 미주입이면 판정도 굴림도
+ * 없어 기존 전투 난수열이 그대로다.
  *
  * ## 시전 치사 라운드 종료 (D7)
  * `castSpell` 안에서 표적의 사망 seam이 실행되면(offensiveSpell 치사 경로) 근접·반격 없이 라운드를
@@ -142,6 +155,21 @@ export interface AggroReport {
   readonly room: RoomNode
   /** 선공 표적 플레이어의 characterId(`creature.enemies`에 등록된 값과 같다). */
   readonly targetId: string
+}
+
+/**
+ * 자동 도주 seam(#198) — combatTick이 판정 지점과 체인을, 연결 계층이 판정 입력과 실행을 맡는다.
+ * `combat/`은 `character/flags`를 import하지 않으므로 FleePlayer 조립(라이브 P-flag 합성·도망수치·유효 최대
+ * HP)은 `profile`을 주입하는 연결 계층 몫이다.
+ */
+export interface AutoFleeSeam {
+  /**
+   * 표적 전투상태(라운드 끝 값)와 틱 시각으로 판정 입력을 만든다. 판정할 수 없으면(라이브 미등록 등) undefined.
+   * 던지지 않는 계약 — 조립 실패는 안에서 격리하고(로그) undefined를 돌려준다.
+   */
+  profile(target: PlayerCombatState, now: number): FleePlayer | undefined
+  /** 도주를 실행한다(도망 명령과 같은 실행 코어). 던지지 않는 계약 — 실패는 안에서 격리한다. */
+  execute(characterId: string, room: RoomNode, now: number): void
 }
 
 /** 기본 주문 seam — 항상 'none'(근접 진행). A6 마법 연결이 대체한다. */
@@ -221,6 +249,16 @@ export interface CombatTickDeps {
    * `character/flags`를 import하지 않으므로 합성은 연결 계층이 주입한다.
    */
   readonly currentFlags?: (characterId: string) => string
+  /**
+   * 자동 도주 seam(옵셔널, #198) — 근접 명중·반격 처치 없음·라운드 끝 사망 없음일 때만 보고 뒤에 표적에게
+   * 도주를 판정한다(파일 머리 "자동 도주 판정 seam" 절). 미주입이면 판정도 굴림도 없다 — 기존 라운드의 난수
+   * 소비가 그대로다. `profile`·`execute`는 던지지 않아야 한다(계약 — `onRoundResolved`와 같은 선. 모든 상태 변경과
+   * 보고 뒤에 불리므로 위반은 그 몬스터 라운드 뒤처리만 끊는다). 판정 블록은 여기서 try/catch로 감싸지 않는다 —
+   * 프로덕션 전투 tick 래퍼(`ws/tickHandlerWiring.ts`)가 몬스터 단위로 잡아 로그를 남기고 같은 tick의 다음
+   * 몬스터를 진행한다(`ws/autoFleeLiveWorld.isolation.integration.test.ts`가 고정). `combat/`은 `character/flags`를 import하지
+   * 않으므로 `profile` 조립은 연결 계층이 주입한다.
+   */
+  readonly autoFlee?: AutoFleeSeam
 }
 
 /** 전투상태 → 선공 후보 shape(스펙 §3.3). id는 characterId, flags는 tick 시각 합성값이다. */
@@ -249,6 +287,19 @@ function runAggro(deps: CombatTickDeps, creature: CreatureInstance, room: RoomNo
   if (target === null) return
   registerEnemy(creature, target.id)
   deps.onAggro?.({ creature, room, targetId: target.id })
+}
+
+/** 자동 도주 판정(#198) — 판정 지점 조건은 호출자가 확인한다. 도주면 execute 1회. */
+function runAutoFlee(
+  seam: AutoFleeSeam,
+  rng: CombatRng,
+  target: PlayerCombatState,
+  room: RoomNode,
+  now: number,
+): void {
+  const player = seam.profile(target, now)
+  if (player === undefined) return
+  if (decideFlee(player, rng)) seam.execute(target.characterId, room, now)
 }
 
 /**
@@ -414,5 +465,18 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
 
     // 모든 상태 변경(end-of-round 사망 실행 포함) 뒤 보고 1회.
     report(action.incoming, monsterDied)
+
+    // 보고 뒤 자동 도주 판정(#198, update.c:525-553) — 근접 명중 분기에만 체인이 있고, 반격 처치(continue)와
+    // 라운드 끝 사망(체인 첫 분기)이 우선한다. 미주입이면 판정·굴림 없음.
+    if (
+      deps.autoFlee !== undefined &&
+      castIncoming === null &&
+      action.incoming.kind === 'melee' &&
+      action.incoming.outcome.hit &&
+      !monsterDied &&
+      !action.pendingTargetDeath
+    ) {
+      runAutoFlee(deps.autoFlee, deps.rng, target, room, now)
+    }
   }
 }

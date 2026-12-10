@@ -7,7 +7,10 @@ import type { DamageLedger } from './enmity.js'
 import { seqRng } from './dice.testutil.js'
 import { F_SET } from '../world/hexFlags.js'
 
-/** createCombatTick 테스트 공용 픽스처 — combatTick.test.ts와 combatTick.aggro.test.ts가 함께 쓴다. */
+/**
+ * createCombatTick 테스트 공용 픽스처 — combatTick.test.ts·combatTick.aggro.test.ts·combatTick.autoFlee.test.ts가
+ * 함께 쓴다.
+ */
 
 export const ZERO_FLAGS = '0000000000000000'
 export function flagsWith(...bits: readonly number[]): string {
@@ -110,6 +113,7 @@ export function makeDeps(
     onRoundResolved?: CombatTickDeps['onRoundResolved']
     onAggro?: CombatTickDeps['onAggro']
     currentFlags?: CombatTickDeps['currentFlags']
+    autoFlee?: CombatTickDeps['autoFlee']
   } = {},
 ): DepsHarness {
   const registry = createCombatRegistry()
@@ -133,6 +137,7 @@ export function makeDeps(
     ...(opts.onRoundResolved !== undefined ? { onRoundResolved: opts.onRoundResolved } : {}),
     ...(opts.onAggro !== undefined ? { onAggro: opts.onAggro } : {}),
     ...(opts.currentFlags !== undefined ? { currentFlags: opts.currentFlags } : {}),
+    ...(opts.autoFlee !== undefined ? { autoFlee: opts.autoFlee } : {}),
   }
   return { deps, registry, ledger, creatureDeaths, playerDeaths }
 }

@@ -60,6 +60,7 @@ import type { AttackHandlerDeps } from './handlers/attack.js'
 import type { CastHandlerDeps } from './handlers/cast.js'
 import type { FleeHandlerDeps } from './handlers/flee.js'
 import type { HideHandlerDeps } from './handlers/hide.js'
+import type { OptionsHandlerDeps } from './handlers/options.js'
 import type { UpDmgHandlerDeps } from './handlers/upDmg.js'
 import { createHideWiring } from './hideWiring.js'
 import { createCastDeps } from './castWiring.js'
@@ -281,6 +282,8 @@ export interface LiveWorldWiring {
    * 인스턴스다(#3).
    */
   readonly upDmgDeps: UpDmgHandlerDeps
+  /** 설정·해제 의존(#198) — 레지스트리·마킹만 싣는다. 전투 레지스트리가 없어 전투상태를 다시 조립하지 않는다(D6). */
+  readonly optionsDeps: OptionsHandlerDeps
   /**
    * item:get 연결용 줍기 의존. 신규 원재료 없이 위에서 만든 인스턴스(레지스트리·by-character 방 리졸버·
    * markCharacterDirty·이름 리졸버·방 송신기·시계·logger)를 그대로 재사용해 1회 조립한다(#3).
@@ -693,6 +696,7 @@ export function createLiveWorldWiring(
     deathSeams,
     awardCollector,
     resolveActorFlags,
+    fleeDeps,
     notifierDeps: {
       liveRegistry: bundle.liveRegistry,
       combatRegistry,
@@ -731,6 +735,9 @@ export function createLiveWorldWiring(
     mrand: defaultCombatRng,
   })
 
+  // 설정·해제 의존(#198) — 신규 원재료 없이 묶음 레지스트리와 위 마킹 인스턴스만 싣는다(#3, D6).
+  const optionsDeps: OptionsHandlerDeps = { liveRegistry: bundle.liveRegistry, markCharacterDirty }
+
   assembleAndBindHealthPulse(bundle, {
     combatRegistry,
     deathSeams,
@@ -750,6 +757,7 @@ export function createLiveWorldWiring(
     fleeDeps,
     hideDeps: hide.hideDeps,
     upDmgDeps,
+    optionsDeps,
     getDeps,
     inventoryDeps,
     combatRegistry,

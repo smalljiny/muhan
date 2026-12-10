@@ -43,6 +43,8 @@ const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'combat:upDmgResult',
   'world:hid',
   'world:stealthFailed',
+  'character:options',
+  'character:optionCleared',
 ]
 
 const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [

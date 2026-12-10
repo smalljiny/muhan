@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { freeTextPayloadSchema, CHAT_TEXT_MAX, CHAT_TARGET_MAX } from './payloads.js'
 import { characterSummarySchema, promptKindSchema, promptOptionSchema } from './session.js'
+import { optionKeySchema } from './commands.js'
 
 /**
  * 주문 지식 비트마스크의 바이트 폭 — `progress:studied`의 `spells` 길이와 `spellNo` 상한이 함께 파생한다.
@@ -492,6 +493,9 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   }),
   // 도망 결과 — combat:flee 명령이 출구 판정까지 간 경우 **본인에게만** 1회 발생시킨다(핸들러 반환).
   // 비전투 등 명령 전제가 틀린 거부는 이 이벤트가 아니라 error{rule_rejected}다.
+  // 자동 도주 경로(#198)도 같은 이벤트를 낸다 — 몬스터 근접 명중 뒤 도망수치·공포 판정이 도망하면 연결 계층이
+  // 명령과 같은 실행 코어의 결과를 아래 응답 순서 그대로 본인에게 push한다(D3). 자동임을 표시하는 필드는 두지
+  // 않는다(D11 — 클라이언트 분류도 명령 경로와 같다). 자동 경로의 실행 실패는 이벤트 없이 서버 로그로만 남는다.
   // outcome은 kind 판별 유니언이다(오라클 command7.c flee() 문구에 대응 — 표시는 클라 describeEvent 담당).
   // - fled: 도망 성공. direction은 떠난 출구 이름(ExitEdge.name)이다.
   // - failed: 후보 출구가 없거나 모든 굴림이 실패해 그 자리에 남았다("겁에 질려 다리가 떨어지지 않습니다").
@@ -640,6 +644,19 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     level: z.int().min(1),
     stats: wireStatsSchema,
     gold: z.int().min(0),
+  }),
+  // 설정 목록 — character:setOption 성공 시 **본인에게만** 1회 발생시킨다(핸들러 반환). 원본 flag_list()의
+  // 투영이고 지금은 도망수치만 싣는다(D8). wimpy는 해석된 임계값(2 이상 정수), 꺼짐은 null이다.
+  // 상태 이벤트라 correlationId를 싣지 않는다(도망 결과 이벤트 선례).
+  z.strictObject({
+    type: z.literal('character:options'),
+    wimpy: z.int().min(2).nullable(),
+  }),
+  // 해제 결과 — character:clearOption이 본인에게만 1회 발생시킨다. 원본 clear()는 이전 상태를 보지 않아
+  // 이미 꺼진 키를 해제해도 같은 결과다. 상태 이벤트라 correlationId를 싣지 않는다.
+  z.strictObject({
+    type: z.literal('character:optionCleared'),
+    option: optionKeySchema,
   }),
 ])
 

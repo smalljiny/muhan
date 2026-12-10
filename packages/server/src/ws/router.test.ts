@@ -7,6 +7,7 @@ import type { ChannelPort } from './channelPort.js'
 import type { PermissionPort } from './permissionPort.js'
 import type { HideHandlerDeps } from './handlers/hide.js'
 import type { UpDmgHandlerDeps } from './handlers/upDmg.js'
+import type { OptionsHandlerDeps } from './handlers/options.js'
 import { createHideCooldowns } from './hideCooldowns.js'
 import { makeRoom } from '../world/roomFixtures.testutil.js'
 
@@ -523,6 +524,47 @@ describe('dispatch', () => {
           },
         ],
       })
+    })
+  })
+
+  describe('character:setOption·character:clearOption 조건부 등록 (#198)', () => {
+    it.each([
+      [{ type: 'character:setOption', option: 'wimpy' }],
+      [{ type: 'character:clearOption', option: 'wimpy' }],
+    ])('options deps가 없으면 %o는 미등록이라 rejected{unknown_type}이다', (command) => {
+      const result = dispatch(
+        createCommandRegistry(testChannelPort),
+        command,
+        testActor,
+        testPermission,
+      )
+      expect(result.outcome).toBe('rejected')
+      expect(result.events).toEqual([expect.objectContaining({ code: 'unknown_type' })])
+    })
+
+    it.each([
+      [
+        { type: 'character:setOption', option: 'wimpy', value: 30 },
+        { type: 'character:options', wimpy: 30 },
+      ],
+      [
+        { type: 'character:clearOption', option: 'wimpy' },
+        { type: 'character:optionCleared', option: 'wimpy' },
+      ],
+    ])('options deps가 있으면 %o를 설정·해제 핸들러로 디스패치한다', (command, expected) => {
+      const live = { character: { _id: 'char-1', wimpy: null }, inventory: [] }
+      const options = {
+        liveRegistry: { get: () => live, register: vi.fn() },
+        markCharacterDirty: vi.fn(),
+      } as unknown as OptionsHandlerDeps
+      const result = dispatch(
+        createCommandRegistry(testChannelPort, { options }),
+        command,
+        testActor,
+        testPermission,
+      )
+      expect(result).toEqual({ outcome: 'handled', events: [expected] })
+      expect(options.markCharacterDirty).toHaveBeenCalledTimes(1)
     })
   })
 

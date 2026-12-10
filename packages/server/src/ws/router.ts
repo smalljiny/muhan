@@ -10,6 +10,11 @@ import { createGetHandler, type GetHandlerDeps } from './handlers/get.js'
 import { createInventoryHandler, type InventoryHandlerDeps } from './handlers/inventory.js'
 import { createFleeHandler, type FleeHandlerDeps } from './handlers/flee.js'
 import { createHideHandler, type HideHandlerDeps } from './handlers/hide.js'
+import {
+  createClearOptionHandler,
+  createSetOptionHandler,
+  type OptionsHandlerDeps,
+} from './handlers/options.js'
 import { createUpDmgHandler, type UpDmgHandlerDeps } from './handlers/upDmg.js'
 import { readStringField } from './frame.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from './serverEvent.js'
@@ -78,6 +83,8 @@ export interface GameCommandDeps {
   readonly flee?: FleeHandlerDeps
   readonly hide?: HideHandlerDeps
   readonly upDmg?: UpDmgHandlerDeps
+  /** 설정·해제 명령 두 개(character:setOption·character:clearOption)가 같은 deps를 쓴다(#198). */
+  readonly options?: OptionsHandlerDeps
 }
 
 /**
@@ -148,6 +155,10 @@ export function createCommandRegistry(
   }
   if (deps?.upDmg !== undefined) {
     registry.set('combat:upDmg', createUpDmgHandler(deps.upDmg))
+  }
+  if (deps?.options !== undefined) {
+    registry.set('character:setOption', createSetOptionHandler(deps.options))
+    registry.set('character:clearOption', createClearOptionHandler(deps.options))
   }
   return registry
 }

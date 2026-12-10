@@ -35,7 +35,7 @@
 **순수 로직·확장 지점(seam) 수준의 경계**: 이 계층은 규칙(확률 게이트, 공식, 순서, 데이터 계약)까지만
 구현한다. 몬스터 전투 tick과 사망 seam(`fireCreatureDeath`·`firePlayerDeath`)은 production boot에서 조립돼
 있다(아래 "프로덕션 연결"). health-pulse와 특수공격 status 부여도 #189가 연결했다. 아직 조립되지 않은 것은
-성향 실누적, 전리품의 방 floor push, 자동 도주(PWIMPY·PFEARS) dispatch다. 선공(aggro) dispatch는 #195가, 플레이어 도망 명령은 #198이 연결했다. 각 함수는 무엇을 반환하는지로 자기 계약을 표현한다. 호출부가
+성향 실누적, 전리품의 방 floor push다. 선공(aggro) dispatch는 #195가, 플레이어 도망 명령과 자동 도주(PWIMPY·PFEARS)는 #198이 연결했다. 각 함수는 무엇을 반환하는지로 자기 계약을 표현한다. 호출부가
 없는 것은 결함이 아니라 설계다(`creatureDeath.ts`·`progression/death.ts` 선례).
 
 위치는 `packages/server/src/combat/`이다. 라이브 인스턴스(`CreatureInstance`), RNG, stats-core를 소비하므로
@@ -62,8 +62,8 @@ server에 두고, 순수 공식 하위 모듈로 나눠 테스트하기 쉽게 �
 | `healthPulse.ts` | `resolveHealthPulse(char, room, ctx)`. 플레이어 `LT_HEALS` pulse의 **분기 디스패치 단일 출처**다. 분기 A는 `regenVitals`, B·C는 `resolvePlayerDot`에 위임하고 다음 `LT_HEALS.interval`(`intervalSec`)을 함께 반환한다. `isIll` 헬퍼(`statusEffects.ts`)로 질병·독 여부를 판정한다. |
 | `deathDistribution.ts` | `distributeCreatureDeath(dead, room, ledger, deps)`. 데미지 비례 exp 분배, 성향 보정, 전리품/골드 드롭을 순수하게 계산해 반환한다. |
 | `aggro.ts` | `selectAggroTarget`/`dexEvades`/`resolveAggro`. 선공 대상을 가중 랜덤으로 고르고 민첩 회피를 판정한다. |
-| `flee.ts` | `decideFlee`(PWIMPY/PFEARS 도주 결정, 순수 boolean)와 `paladinFleePenalty`(도망 시 팔라딘 경험치 손실량, 순수). 도망 명령 핸들러·출구 선택은 `ws/handlers/flee.ts`·`world/flee.ts`가 맡는다. |
-| `combatTick.ts` | `createCombatTick(deps)`. `onCombatTick` 핸들러 팩토리다(몬스터 근접, MMAGIC seam, 적 플레이어 반격, #91 라운드 순서, 라운드 보고 seam `onRoundResolved`). `CombatRoundReport`·`IncomingAction` 타입도 여기서 정의한다. |
+| `flee.ts` | `decideFlee`(PWIMPY/PFEARS 도주 결정, 순수 boolean)와 `paladinFleePenalty`(도망 시 팔라딘 경험치 손실량, 순수). `decideFlee`는 `combatTick`의 자동 도주 seam이 부른다. 도망 실행 코어(`runFlee`)·출구 선택은 `ws/handlers/flee.ts`·`world/flee.ts`가 맡는다. |
+| `combatTick.ts` | `createCombatTick(deps)`. `onCombatTick` 핸들러 팩토리다(몬스터 근접, MMAGIC seam, 적 플레이어 반격, #91 라운드 순서, 라운드 보고 seam `onRoundResolved`, 자동 도주 seam `autoFlee`). `CombatRoundReport`·`IncomingAction`·`AutoFleeSeam` 타입도 여기서 정의한다. |
 | `initiateAttack.ts` | 플레이어 오프너 `initiateAttack`. 개시 게이트(pre/post 무적 분해), `resolveAttack` 1회, death ripple, 적대 등록을 묶는다. **#121이 `ws/handlers/attack.ts`에서 라이브로 호출한다.** |
 | `assemblePlayerCombatState.ts` | `LiveCharacter` → `PlayerCombatState` 조립기(순수, #121). 장비 페어링, `projectEquipStats` 변환, WIELD 무기 해석을 묶어 전투 입력을 만든다. `flags`는 합성하지 않고 주입받는다. 다음 조립으로 넘길 4필드(hp·mp·`nextAttackAt`·`nextCastAt`)를 만드는 `toCarry`도 함께 export한다. |
 | `applyVitals.ts` | 전투상태의 hp·mp를 캐릭터 문서에 병합한다(순수, #121). 하한 0 클램프를 담당한다. `combatant.ts`의 피해 차감에는 클램프가 없어 음수가 될 수 있다. 그런데 `characterSchema`와 와이어 `character:stats`가 둘 다 `min(0)`이라 음수 값은 조용한 flush 실패로 이어진다. 되쓰기 지점이 둘(공격 핸들러, 세션 종료)이라 별도 모듈로 뺐다. |
@@ -318,20 +318,56 @@ health-pulse는 5초 주기 반복 writer라 write-behind의 field-ownership 위
 PFEARS(`ff` 공식 굴림)를 보는 else-if 체인으로 도주 여부를 boolean으로 정한다(PFEARS 공식 정정은 §오라클과 다른 구현 참조).
 
 두 모듈 모두 결정 로직까지만 제공한다. 선공은 #195가 `combatTick`의 선공 분기로 연결했다(아래 1단계).
-`decideFlee`가 정하는 자동 도주(PWIMPY·PFEARS)의 이동 dispatch는 연결되지 않았다. PWIMPY 임계값(`wimpyValue`)은 `wimpy{threshold}` 필드로 영속되며([character-flags.md](character-flags.md)), 남은 것은 dispatch 연결이다(#198). MDINVI 은신 플레이어 탐지는 소비처가 없고, 몬스터 자체 도주(MFLEER)는 오라클에서 dead code라서
-둘 다 이식하지 않았다.
+자동 도주는 #198이 `combatTick`의 자동 도주 seam으로 연결했다(아래 §자동 도주). PWIMPY 임계값(`wimpyValue`)은
+`wimpy{threshold}` 필드로 영속되고([character-flags.md](character-flags.md)), 설정·해제 명령(`character:setOption`·
+`character:clearOption`)이 켜고 끈다. MDINVI 은신 플레이어 탐지는 소비처가 없고, 몬스터 자체 도주(MFLEER)는
+오라클에서 dead code라서 둘 다 이식하지 않았다.
 
 ### 도망 명령 (#198)
 
-플레이어가 보내는 `combat:flee{id?}`는 오라클 command7.c `flee()`를 옮긴 것이며 자동 도주와 별개 경로다. 출구 선택·도착 판정·핸들러 순서·응답 순서는 [movement-rooms.md](movement-rooms.md) §도망 경로가 기준이고, 와이어 계약은 [transport-protocol.md](transport-protocol.md)다. 이 절은 전투 쪽 규칙만 적는다.
+플레이어가 보내는 `combat:flee{id?}`는 오라클 command7.c `flee()`를 옮긴 것이다. 실행 단계(출구 선택부터 재배치·반영까지)는 실행 코어 `runFlee`(`ws/handlers/flee.ts`)가 맡고, 명령 핸들러와 자동 도주가 같은 `runFlee`를 부른다(아래 §자동 도주). 출구 선택·도착 판정·핸들러 순서·응답 순서는 [movement-rooms.md](movement-rooms.md) §도망 경로가 기준이고, 와이어 계약은 [transport-protocol.md](transport-protocol.md)다. 이 절은 전투 쪽 규칙만 적는다.
 
 - **전투 중 판정**: 오라클 `ply_is_attacking`대로 출발 방 몬스터의 `enemies`에 도망자 `characterId`가 하나라도 있으면 전투 중이다(`world/moveGates.ts` `isFightingInRoom`). 플레이어가 공격하지 않았어도 선공 몬스터의 적이 되면 전투 중이다. 이동의 전투 게이트와 같은 술어다. 비전투 도망은 `error{rule_rejected, "누구에게서 도망가시려구요?"}`다.
 - **굴림**: 후보 출구마다 `rng(1,100) < 65 + bonusOf(dex)*5`이며 `rng`는 공격과 같은 `CombatRng` 인스턴스다. 첫 성공 출구가 도망 출구다.
 - **팔라딘 경험치 손실**: `paladinFleePenalty(class, level, exp)`는 `class === PALADIN && level > 20`일 때 `min(exp, trunc((level+3)/4) * 10)`을 반환하고 아니면 0이다. 손실량만 계산하며(C 정수 나눗셈은 `Math.trunc`) 반영은 핸들러가 한다. 손실은 도착 판정보다 먼저 매기므로 `bounced`여도 유지되고, 반영은 재조회한 문서에 `max(0, exp − expLost)`로 한다. 오라클이 이어 부르는 `lower_prof`(숙련 하향)는 포트에 대응 함수가 없어 생략한다(`specialAttack.ts`·`debuffEffects.ts` 선례).
 - **적대 상태는 남는다**: 도망해도 몬스터의 `enemies`와 피해 원장은 지우지 않는다(오라클 그대로). 몬스터는 도망자를 쫓지 않고(추적은 #200), 같은 방으로 돌아오면 다시 전투 중이다. 전투 tick은 몬스터와 같은 방에 있는 점유자만 공격하므로, 도망으로 방을 옮긴 플레이어는 남은 몬스터의 공격 대상에서 빠진다. 이 흐름은 라이브 통합 테스트가 고정한다.
 - **전투 중 걸어 나가기 차단**: 이동의 전투 게이트(`world:move`)가 같은 `enemies` 판정으로 거부한다(`싸우는 중에는 이동할 수 없습니다`). 전투에서 나가는 길은 도망과 사망뿐이다.
-- **자동 도주 미연결**: PWIMPY·PFEARS(`decideFlee`)는 연결되지 않았다(#198 잔여 범위).
+- **자동 도주**: 몬스터 근접에 맞은 PWIMPY·PFEARS 플레이어는 명령 없이 같은 실행 코어로 도망한다(아래 §자동 도주).
 - **도망 연타**: 도망 전용 대기를 두지 않는다. 오라클 대기 검사가 죽은 분기라 as-shipped가 연타 가능이기 때문이다.
+
+### 자동 도주 (#198)
+
+오라클 `update.c:525-553`의 몬스터 근접 명중 뒤 체인(death → PWIMPY → PFEARS else-if)을 전투 tick에 연결했다.
+판정 지점과 체인은 `combatTick`이, 판정 입력 조립과 실행은 연결 계층(`ws/autoFleeWiring.ts` `createAutoFlee`)이 맡는다.
+
+- **판정 지점**: 라운드 보고(아래 라운드 순서 8단계) **뒤**에 그 라운드의 표적(첫 present 적) 1명에게만 판정한다.
+  보고 뒤라 피해 통지가 도망 통지보다 먼저 나가고, 라운드 통지기의 방 송신이 재배치 전에 끝난다.
+- **판정 조건**(모두 참일 때): 이번 라운드에 시전이 없고 근접이 명중했다(미명중 분기 `update.c:555-`에는 체인이 없고,
+  `'cast'`(원본 rtn==1 → n=21 → 미명중 분기)에도 체인이 없다). 반격으로 몬스터가 죽지 않았다(`update.c:518-523` `continue`). 표적의 라운드 끝
+  사망이 대기하지 않는다(체인의 첫 분기가 death다. 사망 취소 상태 표적(D8)의 명중도 사망 대기라 빠진다).
+- **체인**: `decideFlee`가 PWIMPY(`hpCurrent <= wimpyValue`, 굴림 없음)를 먼저 보고, PWIMPY가 꺼져 있을 때만
+  PFEARS(`rng(1,100)` 1회)를 본다. PWIMPY가 켜져 있으면 hp가 임계를 넘어도 PFEARS로 내려가지 않는다. 도주로
+  정해지면 seam의 `execute`를 1회 부른다.
+- **seam**: `CombatTickDeps.autoFlee?: AutoFleeSeam { profile(target, now); execute(characterId, room, now) }`.
+  미주입이면 판정도 굴림도 없어 기존 전투 난수열이 그대로다. `profile`이 `undefined`(라이브 미등록)면 판정하지
+  않는다. `combat/`은 `character/flags`를 import하지 않으므로 판정 입력은 연결 계층이 만든다.
+- **판정 입력(`profile`)**: `flags`는 `resolveActorFlags`(선공 `currentFlags`와 같은 참조)로 판정 시각에 라이브
+  문서를 합성한 값이다. 전투상태의 `flags` 스냅샷은 쓰지 않으므로 전투 중 설정·해제가 전투상태 재조립 없이 다음
+  판정부터 효력을 낸다. `hpCurrent`는 표적 전투상태의 라운드 끝 값, `wimpyValue`는 `wimpy?.threshold ?? 0`,
+  `hpMax`는 `resolveEffectiveHpMax(character, now)`(잠력격발 +100 반영 유효 최대치), `constitution`·`class`는
+  라이브 문서 값이다.
+- **실행(`execute`)**: 도망 명령과 같은 `fleeDeps` 인스턴스로 실행 코어 `runFlee`를 부른다. 출구 선택·팔라딘
+  경험치 손실·도착 판정·재배치·은신 해제·영속화가 명령과 같다. 출발 방은 `runFlee`가 라이브 문서 `currentRoom`으로
+  해석한다(`room` 인자는 로그 필드로만 쓴다). 결과가 `events`면 이벤트를 명령 응답과 같은 순서로 본인에게
+  `sendToCharacter`로 보낸다. 자동임을 표시하는 필드는 없다. `not-fighting`이면 아무것도 보내지 않고, `internal`이면
+  로그만 남긴다(본인이 보낸 명령이 아니라 오류 이벤트를 보내지 않는다).
+- **실패 격리**: `profile`·`execute`는 던지지 않는 계약이다(`onRoundResolved`와 같은 선). `createAutoFlee`가
+  `profile` 예외를 로그 1건과 `undefined`로, `runFlee` 예외를 로그 1건으로 삼킨다. 송신은 건별로 격리해 앞 이벤트
+  송신이 실패해도 다음 이벤트를 보낸다. 상태 변경은 실행 코어 안에서 이미 끝났으므로 송신 실패는 통지 누락으로만
+  나타난다.
+- **같은 틱의 뒤 몬스터**: 실행은 creatureTick 슬롯 안에서 일어난다. 재배치는 방 점유자 집합만 바꾸므로 같은
+  틱의 뒤 몬스터는 `room.occupants`에서 도망자를 찾지 못해 공격하지 않는다. 출발 방 비활성화와 도착 방 몬스터의
+  같은 틱 행동은 [movement-rooms.md](movement-rooms.md) §도망 경로가 기준이다.
 
 ### 몬스터 기반 틱(`onCombatTick`) — #91 라운드순서
 
@@ -339,7 +375,7 @@ PFEARS(`ff` 공식 굴림)를 보는 else-if 체인으로 도주 여부를 boole
 `resolveAttack`이 fire-free가 되면서(위 절) 오라클의 근접 라운드 순서를 충실히 재현할 수 있게 됐다.
 
 deps는 다음과 같다. `rng`·`registry`·`now`·`fireCreatureDeath`·`firePlayerDeath`는 필수이고 `castSpell`·
-`onRoundResolved`·`onAggro`는 선택이다. 데미지 원장은 단일 `ledger`가 아니라 몬스터별 라우터 `ledgers`(`Pick<CreatureLedgers,
+`onRoundResolved`·`onAggro`·`autoFlee`는 선택이다. 데미지 원장은 단일 `ledger`가 아니라 몬스터별 라우터 `ledgers`(`Pick<CreatureLedgers,
 'for'>`)로 받는다. 라운드마다 `ledgers.for(creature.instanceId)`로 이번 몬스터의 원장을 얻고, 조기 반환
 경로(몬스터 사망·present 적 없음 — 선공 분기 포함)에서는 `for()`를 부르지 않는다. 공격 핸들러와 같은 라우터 인스턴스를
 주입해야 반격 피해가 오프너 처치 보상에 합산된다.
@@ -381,6 +417,8 @@ deps는 다음과 같다. `rng`·`registry`·`now`·`fireCreatureDeath`·`firePl
    `CombatRoundReport`를 1회 넘긴다. 몬스터가 표적에게 시전이나 근접으로 행동한 라운드마다 정확히 1회이며,
    시전 치사(D7)도 보고한다. 행동 전에 끝나는 경로(적 없음·몬스터 사망·present 적 없음)는 보고하지 않는다.
    콜백 주입 여부는 라운드 진행에 영향을 주지 않는다.
+9. **자동 도주 판정(#198)**: `deps.autoFlee`가 있고, 시전 없이 근접이 명중했고, `!monsterDied`이고
+   `!pendingTargetDeath`이면 표적에게 `decideFlee`를 적용하고 도주면 `execute`를 1회 부른다(위 §자동 도주).
 
 `CombatRoundReport`는 `creature`·`room`·`targetId`·`incoming`·`counters`·`monsterDied`·`playerDeaths`·
 `statsBefore`를 담는다. `incoming`은 `IncomingAction`으로 `{ kind: 'melee', outcome: AttackOutcome }` 또는
@@ -407,6 +445,9 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 선공 seam `onAggro`에는 선공 통지기(`ws/aggroNotifier.ts`의 `createAggroNotifier`)를 꽂는다. 통지기는 라운드
 통지기와 같은 `sendToRoom`·`resolveCharacterName`을 받아 방 점유자 전원(표적 포함)에게 `combat:aggro`를 보낸다.
 몬스터나 표적 이름을 해석하지 못하면 통지만 생략하고 적대 등록은 유지된다. 예외는 삼키고 로그만 남긴다.
+자동 도주 seam `autoFlee`에는 `createAutoFlee`(`ws/autoFleeWiring.ts`)를 꽂는다(조립은 `ws/tickHandlerWiring.ts`
+`assembleAndBindCombatTick`). 도망 명령 핸들러와 같은 `fleeDeps`, 선공과 같은 `resolveActorFlags`, 라운드 통지기와
+같은 `sendToCharacter`를 싣는다.
 
 - **방 전파(#186)**: 라운드 통지기의 방 뷰 단계(4단계)는 몬스터가 죽은 라운드에 `sendToRoom(report.room, view)`로
   그 방 점유자 전원에게 `world:room`을 보낸다. 라운드 수신자(`combat:round`·`character:stats`)는 그대로 표적·반격자
@@ -553,7 +594,7 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 | 실행 | creature-spawn `onCreatureDeath`, 플레이어 사망 seam(#81) | HP<1을 감지하면 호출자(`combatTick`/`initiateAttack`)가 실행. 프로덕션에서는 `ws/assembleDeathSeams.ts`가 몬스터 제거·`distributeCreatureDeath` 접합과 플레이어 사망 처리를 수행한다 |
 | 공유 | `resolveAttack.fireDeath`·`combatant.combatantHp`/`applyCombatantDamage` | [magic](magic.md) offensive 데미지가 재사용(auto-hit이라 hit path를 건너뛰고, 사망은 1회 실행). fire-free로 바꾼 뒤에도 seam 시그니처는 그대로 |
 | 제공 | `castSpell` seam([magic](magic.md)이 `crtSpell`로 소비) | 몬스터 시전 게이트 |
-| 제공 | `resolveSpecialAttack`·`resolveHealthPulse`(`resolvePlayerDot` 포함)·`distributeCreatureDeath`·`selectAggroTarget`/`dexEvades`·`decideFlee` | `distributeCreatureDeath`는 라이브 사망 seam이, `resolveSpecialAttack` 마커(poison·disease·blind)는 `ws/statusGrant.ts`가, `resolveHealthPulse`는 `ws/healthPulseWiring.ts`가 소비한다. `selectAggroTarget`/`dexEvades`는 `resolveAggro`를 거쳐 `combatTick`의 선공 분기가 소비한다(#195). `decideFlee`는 순수 resolver이며 라이브 소비처 조립은 후속이다(#198 잔여 범위). 같은 모듈의 `paladinFleePenalty`는 도망 핸들러(`ws/handlers/flee.ts`)가 소비한다(#198) |
+| 제공 | `resolveSpecialAttack`·`resolveHealthPulse`(`resolvePlayerDot` 포함)·`distributeCreatureDeath`·`selectAggroTarget`/`dexEvades`·`decideFlee` | `distributeCreatureDeath`는 라이브 사망 seam이, `resolveSpecialAttack` 마커(poison·disease·blind)는 `ws/statusGrant.ts`가, `resolveHealthPulse`는 `ws/healthPulseWiring.ts`가 소비한다. `selectAggroTarget`/`dexEvades`는 `resolveAggro`를 거쳐 `combatTick`의 선공 분기가 소비한다(#195). `decideFlee`는 `combatTick`의 자동 도주 판정이 소비한다(#198). 같은 모듈의 `paladinFleePenalty`는 도망 실행 코어(`ws/handlers/flee.ts` `runFlee`)가 소비한다(#198) |
 
 ## 제약사항 / 범위 밖
 
@@ -561,8 +602,8 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 - 몬스터 전투 tick과 사망 seam(몬스터·플레이어)은 production boot에 연결돼 있다(위 "프로덕션 연결").
   MMAGIC 시전 seam도 채워졌다(magic). 특수공격 마커의 status 부여(독·질병·실명), 플레이어 HP·MP 재생 펄스,
   DoT와 재생의 단일 resolver 조립은 #189가 연결했다. 하지만 다음은 계산까지만 하고 연결하지 않는다.
-  - 에너지드레인 exp 차감, 자동 도주 이동 dispatch(PWIMPY/PFEARS)는 후속이다(#198 잔여 범위).
-    선공 등록과 표적 선정 dispatch는 #195가, 플레이어 도망 명령은 #198이 연결했다.
+  - 에너지드레인 exp 차감은 후속이다.
+    선공 등록과 표적 선정 dispatch는 #195가, 플레이어 도망 명령과 자동 도주(PWIMPY/PFEARS)는 #198이 연결했다.
 - `distributeCreatureDeath`의 **exp 실제 누적은 연결돼 있다**(`ws/assembleDeathSeams.ts`가 라이브
   레지스트리에 반영하며, 오프너 처치와 tick 처치가 같은 seam을 쓴다). `alignmentDelta`는 아직 적용하지 않는다. 현재 `alignment` 값 범위가 `[0,2]`(#123)라
   델타를 더하면 학습 게이트가 쓰는 1|2 인코딩이 깨진다. ±1000 클램프도 #123을 기다린다.
@@ -606,6 +647,12 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
   우선순위상 `+`가 `?:`보다 먼저 묶인다. 그래서 조건이 항상 truthy가 되어 늘 `ff=-10`이고, PFEARS 플레이어는
   사실상 매 라운드 무조건 도주한다. 명백한 버그다. `flee.ts`는 삼항을 괄호로 묶어(`... + (class===PALADIN ? -10 : 0)`)
   hp 비율, 건강, 팔라딘 보정이 실제로 도주 확률에 반영되게 고쳤다(정수 나눗셈은 유지).
+- **PFEARS 도망 문구 없음**: 오라클 `flee()`는 PFEARS면 성공 시 "당신은 겁에 질린듯 얼굴이 창백하게 변해 도망을
+  갑니다!"를 더 출력한다(command7.c:96-99). 포트는 수동·자동 모두 이 문구를 내지 않는다. 플레이어에게 공포를 거는
+  프로덕션 경로가 없어 지금은 관찰되지 않는다.
+- **새로 활성화된 도착 방의 같은 틱 행동 없음**: 오라클은 자동 도주 뒤 `cp = first_active`로 활성 목록을 처음부터
+  다시 돌아, 도망으로 새로 활성화된 도착 방의 몬스터도 같은 패스에 행동할 수 있다. 포트는 creatureTick 순회 구조를
+  바꾸지 않아 그 몬스터는 다음 틱부터 행동한다([movement-rooms.md](movement-rooms.md) §도망 경로).
 - **cp 미초기화 버그는 재현하지 않음**: 오라클 `die_crt`의 그룹킬 판정 변수 `cp`는 선언만 하고 할당하지 않은
   포인터 버그다. `distributeCreatureDeath`는 이를 재현하지 않고 `contributors.length >= 2`(기여자 2명 이상)로
   결정적으로 대체한다.
@@ -696,4 +743,4 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 - 오라클: `docs/notes/game-analysis-20260625/a5-combat.md` §5~7·§9
 - 의존 스펙: [stats-core.md](stats-core.md)(파생 thaco/AC·테이블·hp 상한) · [creature-spawn.md](creature-spawn.md)(활성 집합·`onCombatTick`/`onCreatureDeath` seam·`CreatureInstance`) · [persistence.md](persistence.md)(`characterSchema` 영속 필드·`statusEffects` v4) · [runtime-foundation.md](runtime-foundation.md)(1Hz `WorldClock`) · [progression.md](progression.md)(`applyPlayerDeath`·`regenVitals` — health-pulse 분기 A가 소비)
 - 이력: #189가 플레이어 재생·특수공격 상태 부여·DoT를 연결했다.
-- 후속: 자동 도주 dispatch(#198 잔여 범위) · 몬스터 길막·추적(#200) · #129(수신자별 가시성 필터)·tick 관찰자 문장·무기 파손 문장(방 전파에는 없다) · #205(아이템·장비 — 장비용해·마모 substrate) · [magic.md](magic.md)(마법 코어 — `castSpell`·`fireDeath` seam 소비)
+- 후속: 플레이어 대상 공포(PFEARS) 부여 · 몬스터 길막·추적(#200) · #129(수신자별 가시성 필터)·tick 관찰자 문장·무기 파손 문장(방 전파에는 없다) · #205(아이템·장비 — 장비용해·마모 substrate) · [magic.md](magic.md)(마법 코어 — `castSpell`·`fireDeath` seam 소비)

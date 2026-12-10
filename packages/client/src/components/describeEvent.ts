@@ -98,6 +98,12 @@
 // combat:upDmgExpired(잠력격발 만료)는 오라클 만료 문구 `당신의 기가 빠져나갑니다.`를 쓴다.
 // character:stats(스탯 스냅샷)는 로그 줄을 쓰지 않는다 — null을 돌려준다. 값은 스탯 패널이 보여 준다
 // (inventory:snapshot{entry} 선례).
+// character:options(설정 목록)는 오라클(command5.c flag_list()) 머리와 도망수치 줄만 개행 하나로 이은 문자열
+// 하나로 쓴다 — `현재 설정 상태:\n  도망수치  : <값>`. 값은 원문 `%-6d`대로 `padEnd(6)`, 꺼짐(null)은 `미설정`이다.
+// 미이식 키 줄과 꼬리 `[설정 도움말]…` 줄은 내지 않는다(D8). 이벤트 하나를 두 행으로 쪼개지 않고, 개행·정렬
+// 공백은 EventLog가 이 행에만 pre-wrap으로 보존한다(D13).
+// character:optionCleared(해제 결과)는 오라클(command5.c clear()) 문구 `도망수치 설정이 해제되었습니다.`를 쓴다.
+// 문구는 키별 Record 맵에서 고른다 — 설정 키 enum이 늘면 맵 누락이 컴파일 오류가 된다.
 import {
   isWellFormedMagicObserved,
   type MagicObservedEvent,
@@ -119,8 +125,13 @@ type MagicCastEvent = Extract<ServerEvent, { type: 'magic:cast' }>
 type MagicReceivedEvent = Extract<ServerEvent, { type: 'magic:received' }>
 type ChatSaidEvent = Extract<ServerEvent, { type: 'chat:said' }>
 type ProgressTrainedEvent = Extract<ServerEvent, { type: 'progress:trained' }>
+type CharacterOptionsEvent = Extract<ServerEvent, { type: 'character:options' }>
+type ClearedOptionKey = Extract<ServerEvent, { type: 'character:optionCleared' }>['option']
 
 const HIDE_ATTEMPT_TEXT = '당신은 애써 숨어보려고 합니다.'
+const OPTION_CLEARED_TEXT: Readonly<Record<ClearedOptionKey, string>> = {
+  wimpy: '도망수치 설정이 해제되었습니다.',
+}
 
 /**
  * 이벤트 로그 한 행의 표시 문자열. null이면 로그 줄을 쓰지 않는 이벤트다(진입 소지품 스냅샷 등).
@@ -134,6 +145,12 @@ export function describeEvent(
   }
   if (event.type === 'character:stats') {
     return null
+  }
+  if (event.type === 'character:options') {
+    return describeCharacterOptions(event)
+  }
+  if (event.type === 'character:optionCleared') {
+    return OPTION_CLEARED_TEXT[event.option]
   }
   if (event.type === 'progress:trained') {
     return describeProgressTrained(event)
@@ -402,6 +419,12 @@ const PRESTIGE_TEXT: Record<ProgressTrainedEvent['prestige'], string | null> = {
   invincible: '무적',
   caretaker: '초인',
   none: null,
+}
+
+// 원문 `%-6d` — 6칸 왼쪽 정렬. 머리와 도망수치 줄 사이 개행은 EventLog의 pre-wrap이 보존한다(D13).
+function describeCharacterOptions(event: CharacterOptionsEvent): string {
+  const wimpy = event.wimpy === null ? '미설정' : String(event.wimpy).padEnd(6)
+  return `현재 설정 상태:\n  도망수치  : ${wimpy}`
 }
 
 function describeChatSaid(event: ChatSaidEvent): string {

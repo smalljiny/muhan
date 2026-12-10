@@ -4,9 +4,13 @@ import { F_ISSET, PWIMPY, PFEARS } from '../world/hexFlags.js'
 import { PALADIN } from './constants.js'
 
 /**
- * flee — 플레이어 도주 결정(update.c:534~551)의 순수 함수 이식. boolean(도주 여부)만 반환한다. 실제 방
- * 이동(flee 액션)은 movement seam(#99)으로 보류한다 — 이 함수는 "도주할지"만 결정하고 어디로 도주할지는
- * 연결하지 않는다.
+ * flee — 플레이어 도주 결정(update.c:534~551)의 순수 함수 이식. boolean(도주 여부)만 반환한다. 이 함수는
+ * "도주할지"만 결정한다. 호출자는 combatTick 자동 도주 seam(`AutoFleeSeam`, #198)이고, 도주면 연결 계층
+ * (`ws/autoFleeWiring.ts`)이 도망 명령과 같은 실행 코어 `runFlee`(`ws/handlers/flee.ts`)로 출구 선택·재배치를 한다.
+ *
+ * 입력 `FleePlayer`는 연결 계층이 조립한다 — `hpMax`는 저장 최대치가 아니라 판정 시각의 유효 최대치
+ * (`resolveEffectiveHpMax`, 잠력격발 +100 반영 — 오라클 hpmax는 +100이 반영된 값)이고, `hpCurrent`는 표적
+ * 전투상태의 라운드 끝 값, `flags`는 라이브 문서 합성 P-flag다.
  *
  * 오라클은 death → PWIMPY → PFEARS의 else-if 체인이다(death 검사는 연결 담당). PWIMPY가 세팅되면 PFEARS
  * 분기는 평가되지 않는다(else-if).
