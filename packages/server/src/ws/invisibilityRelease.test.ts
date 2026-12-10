@@ -139,8 +139,54 @@ describe('createInvisibilityRelease — 만료 엔트리', () => {
   })
 })
 
+describe('createInvisibilityRelease — 전투상태 동기화', () => {
+  it('등록 전투상태의 hp·mp가 문서와 다르면 등록·마킹 문서가 전투상태 vitals를 따른다', () => {
+    const live: LiveCharacter = { character: invisible(NOW + 5), inventory: [] }
+    const h = makeHarness(live)
+    const registered = h.combatRegistry.get(ACTOR)
+    expect(registered).toBeDefined()
+    const hp = live.character.hpCurrent + 7
+    const mp = live.character.mpCurrent + 4
+    h.combatRegistry.register({
+      ...(registered as NonNullable<typeof registered>),
+      hpCurrent: hp,
+      mpCurrent: mp,
+    })
+    h.combatRegister.mockClear()
+
+    const result = h.release(ACTOR, 'attack')
+
+    expect(result.live?.character.hpCurrent).toBe(hp)
+    expect(result.live?.character.mpCurrent).toBe(mp)
+    expect(h.entries.get(ACTOR)?.character.hpCurrent).toBe(hp)
+    expect(h.entries.get(ACTOR)?.character.mpCurrent).toBe(mp)
+    const marked = h.markCharacterDirty.mock.calls[0]?.[1]
+    expect(marked?.hpCurrent).toBe(hp)
+    expect(marked?.mpCurrent).toBe(mp)
+  })
+
+  it('만료 엔트리 정리 때도 등록 전투상태 flags 스냅샷에서 PINVIS를 지운다(송신은 그대로 생략)', () => {
+    const character = invisible(NOW - 1)
+    const live: LiveCharacter = { character, inventory: [] }
+    const h = makeHarness(live)
+    // 아직 활성이던 시점에 조립된 낡은 스냅샷 — PINVIS가 남아 있다.
+    h.combatRegistry.register(
+      assemblePlayerCombatState(live, composeCharacterFlags(character, NOW - 5), undefined),
+    )
+    expect(F_ISSET(h.combatRegistry.get(ACTOR)?.flags ?? '', PINVIS)).toBe(true)
+    h.combatRegister.mockClear()
+
+    const result = h.release(ACTOR, 'blind')
+
+    expect(result.unveiled).toBe(false)
+    expect(h.combatRegister).toHaveBeenCalledTimes(1)
+    expect(F_ISSET(h.combatRegistry.get(ACTOR)?.flags ?? '', PINVIS)).toBe(false)
+    expect(h.sendToRoom).not.toHaveBeenCalled()
+  })
+})
+
 describe('createInvisibilityRelease — 활성 투명', () => {
-  it('키를 뺀 새 문서 등록 → 마킹 → 전투상태 재조립 → world:unveiled(본인 제외) → revealed 순서다', () => {
+  it('전투상태 재조립 → 키를 뺀 새 문서 등록 → 마킹 → world:unveiled(본인 제외) → revealed 순서다', () => {
     const live: LiveCharacter = {
       character: invisible(NOW + 30, {
         buffs: {
@@ -190,9 +236,9 @@ describe('createInvisibilityRelease — 활성 투명', () => {
     )
 
     const order = [
+      h.combatRegister.mock.invocationCallOrder[0],
       h.register.mock.invocationCallOrder[0],
       h.markCharacterDirty.mock.invocationCallOrder[0],
-      h.combatRegister.mock.invocationCallOrder[0],
       h.sendToRoom.mock.invocationCallOrder[0],
       h.broadcastVisibility.mock.invocationCallOrder[0],
     ]

@@ -1,4 +1,5 @@
 import { SPELL_NO, type Character, type RoomNode, type ServerEvent, type UnveilCause } from 'shared'
+import { applyVitals } from '../combat/applyVitals.js'
 import type { CombatRegistry } from '../combat/combatRegistry.js'
 import { isBuffActive } from '../magic/spellDuration.js'
 import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
@@ -12,15 +13,18 @@ import type { SendToRoom } from './roomBroadcast.js'
  *
  * 오라클은 공격 주문(magic1.c:846)·혼동(magic3.c:691)·실명(magic8.c:209)·공포(:321)·봉합구(:459)·근접 공격
  * (command5.c:131)에서 `F_CLR(ply_ptr, PINVIS)`를 하고 본인·방에 지점별 문구를 낸다. 이 헬퍼는 그 블록을
- * "SINVIS 키를 뺀 새 문서를 등록·마킹하고, 활성 투명이었으면 전투상태를 다시 조립한 뒤 방에 `world:unveiled`를,
- * 투명을 못 보던 관찰자에게 `revealed`를 보낸다"로 묶는다(`ws/stealthRelease.ts` 선례).
+ * "SINVIS 키를 뺀 새 문서로 전투상태를 다시 조립하고, 그 hp·mp를 얹은 문서를 등록·마킹한 뒤, 활성 투명이었으면
+ * 방에 `world:unveiled`를, 투명을 못 보던 관찰자에게 `revealed`를 보낸다"로 묶는다(`ws/stealthRelease.ts` 선례).
+ * 세션 중 hp·mp의 진실은 전투상태다 — 등록 상태가 있으면 `applyVitals`로 얹는다(`applyBuffEffect.ts`·
+ * `statusGrant.ts`와 같은 불변식).
  *
  * - 키가 없으면 아무것도 쓰지 않고 `{live: 기존 엔트리, unveiled: false}` — 연속 호출의 두 번째는 무동작이다.
- * - 만료 엔트리(`isBuffActive` 거짓)는 키만 지우고 등록·마킹한다. 오라클은 만료 시 PINVIS가 이미 꺼져 있어 해제
+ * - 만료 엔트리(`isBuffActive` 거짓)도 키를 지워 재조립·등록·마킹한다(활성 시점에 조립된 flags 스냅샷의
+ *   PINVIS를 지운다). 오라클은 만료 시 PINVIS가 이미 꺼져 있어 해제
  *   문구가 없다 — `world:unveiled`를 보내지 않고 `unveiled: false`다. 다만 만료 뒤 다음 방 스냅샷 전까지
  *   목록에서 빠져 있던 관찰자에게 `revealed`(audience `'invisibleTo'`)를 보내 바로 돌려놓는다.
- * - 활성이면 등록 → 마킹 → `refreshCombatState`(전투상태 flags는 조립 시점 스냅샷이라 PINVIS가 남는다 —
- *   `combatTick.ts:247`) → 본인 외 점유자 전원에게 `world:unveiled{actor, cause}` → `revealed`(`'invisibleTo'`).
+ * - 활성이면 `refreshCombatState`(전투상태 flags는 조립 시점 스냅샷이라 PINVIS가 남는다 —
+ *   `combatTick.ts:247`) → 등록 → 마킹 → 본인 외 점유자 전원에게 `world:unveiled{actor, cause}` → `revealed`(`'invisibleTo'`).
  *   해제 문구는 `F_CLR` 뒤 방송이라 관찰자 모두가 이름을 본다. 본인 몫은 호출한 핸들러가 응답 첫 이벤트로
  *   싣는다(오라클은 해제 문구를 주문 결과보다 먼저 출력한다).
  * - `revealed` 수신자는 해제 뒤 주체에 PINVIS가 없으므로 관찰자 PDINVI만으로 고른다(스펙 리뷰 2회차 메모).
@@ -33,7 +37,7 @@ import type { SendToRoom } from './roomBroadcast.js'
 
 export interface InvisibilityReleaseDeps {
   readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
-  /** 활성 해제 뒤 등록 전투상태를 다시 조립한다(flags 스냅샷의 PINVIS 제거). */
+  /** 해제(만료 정리 포함) 때 등록 전투상태를 다시 조립한다(flags 스냅샷의 PINVIS 제거, hp·mp 출처). */
   readonly combatRegistry: Pick<CombatRegistry, 'get' | 'register'>
   readonly markCharacterDirty: MarkCharacterDirty
   /** 묶음 단일 시계 — 활성 판정·재조립 flags 합성에 쓴다. */
@@ -123,10 +127,15 @@ export function createInvisibilityRelease(deps: InvisibilityReleaseDeps): Releas
 
     const now = deps.now()
     const active = isBuffActive(live.character, SPELL_NO.SINVIS, now)
-    const released: LiveCharacter = { ...live, character: withoutInvisibility(live.character) }
+    const cleared: LiveCharacter = { ...live, character: withoutInvisibility(live.character) }
+    // 만료 정리도 재조립한다 — 활성일 때 조립된 flags 스냅샷에 PINVIS가 남아 있을 수 있다.
+    const state = refreshCombatState(deps, cleared, now)
+    const released: LiveCharacter =
+      state === undefined
+        ? cleared
+        : { ...cleared, character: applyVitals(cleared.character, state) }
     deps.liveRegistry.register(released)
     deps.markCharacterDirty(characterId, released.character)
-    if (active) refreshCombatState(deps, released, now)
 
     const room = deps.resolveRoom(characterId)
     if (room !== undefined) {
