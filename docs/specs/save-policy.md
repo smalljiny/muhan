@@ -189,6 +189,20 @@ pending은 save 계층이 검증 없이 보관한 원시 스냅샷(`unknown`)이
   - 이전의 `objectDeletions`(삭제 전용, `deleteById`, 없는 문서는 permanent 실패로 폐기) 라우트는 **없어졌다**. 갱신과 삭제가 서로 다른 키면 코얼레싱이 최초 삽입 위치를 유지하므로 같은 id의 upsert → delete → upsert에서 삭제가 마지막에 쓰이는 식으로 마지막 상태가 보장되지 않았다. 한 키로 합치면 같은 id의 갱신·삭제가 tracker에서 코얼레싱돼 **마지막 마킹이 이긴다**.
   - 마킹 seam은 둘이다. `markObjectDirty(doc)`는 `objectSchema.parse` 출력(중첩 `contains`까지 새로 만든 값)을 스냅샷으로 넘긴다 — 라이브 인벤 객체를 그대로 넘기면 write 시점 상태가 영속되고 같은 키 재마킹이 같은 객체를 별칭하기 때문이다. `markObjectDeleted(id)`는 툼스톤을 `markDirtyRelocating`으로 마킹한다. 둘 다 `_id` 형태 가드(비어 있지 않은 문자열)를 먼저 걸지만, 원시 `SaveEngine.markDirty('objects', …)` 직접 호출은 여전히 열려 있다.
 
+**아이템 명령의 objects 마킹(#224 D8)**: 버리기·넣기·꺼내기(`모두` 포함)도 같은 통합 라우트를 쓴다. 소지품에서 빠지는 문서는 `markObjectDeleted`(툼스톤), 내용물이 바뀐 소지·착용 컨테이너(소유 문서)와 꺼내 새로 생긴 문서는 `markObjectDirty`(upsert), 금화·경험치 변화는 `markCharacterDirty`다. 한 명령 안 호출 순서는 **더하는 쪽 먼저, 지우는 쪽 나중**이다. 중단되면 아이템이 사라지기보다 남는 쪽(복제 위험)을 택한 순서다. 최선 노력이고 아래 D16과 같은 위험 창을 받아들인다(보장은 tracker 대기 단계에 한하고 서로 다른 키 사이의 시도 순서는 큐 단계에서 보장하지 않는다).
+
+| 명령 | 마킹 순서 |
+|------|-----------|
+| 버리기 | `markObjectDeleted(아이템)`. 바닥 아이템은 비영속이라 더하는 마킹이 없다. 제물 방은 `markCharacterDirty` → `markObjectDeleted` |
+| `냥` 버리기 | `markCharacterDirty`(금화 아이템은 바닥에만 생긴다) |
+| 소지·착용 컨테이너에 넣기 | `markObjectDirty(컨테이너)` → `markObjectDeleted(아이템)` |
+| 바닥 컨테이너에 넣기·OCNDES 소멸 | `markObjectDeleted(아이템)`(바닥 컨테이너는 비영속, OCNDES 컨테이너는 그대로다) |
+| 컨테이너에서 꺼내기 | `markObjectDirty(새 문서)` → (소유 컨테이너면) `markObjectDirty(컨테이너)`. 금화는 `markCharacterDirty`가 새 문서 자리다 |
+| `모두` 줍기·`모두` 꺼내기 | 새 문서마다 `markObjectDirty`(삽입 순서) → (금화) `markCharacterDirty` → (꺼내기의 소유 컨테이너) `markObjectDirty(컨테이너)` 1회 |
+| `모두` 버리기·`모두` 넣기 | `모두` 버리기는 `markObjectDeleted`×N(제물 방은 `markCharacterDirty` 먼저). `모두` 넣기는 (들어간 것이 있으면) `markObjectDirty(컨테이너)` 1회 → `markObjectDeleted`×(넣음+소멸) |
+
+버린 아이템의 objects 문서는 툼스톤으로 삭제되고(`markObjectDeleted`의 꼬리 이동이 같은 flush에서 먼저 마킹된 upsert 뒤로 툼스톤을 옮긴다) 다시 주우면 새 `_id`의 문서가 생긴다. **방 바닥과 바닥 컨테이너 내용물은 영속하지 않는다**(#196 D9). 바닥에 버린 아이템·바닥 컨테이너에 넣은 아이템은 서버를 재시작하면 사라지고 `roomStates`에는 아이템이 없다. 바닥 컨테이너에 넣는 순간 아이템의 objects 문서가 삭제되므로 그 뒤에는 어떤 저장 경로에도 남지 않는다.
+
 **두 write의 순서 계약(#120, #222 D16)**: 비법서 연마는 `characters`(주문 학습)와 `objects`(책 소멸의 툼스톤) 두 write를 만든다. 호출부는 `markCharacterDirty`를 **먼저**, `markObjectDeleted`를 **나중에** 호출한다(중단 시 주문을 배웠는데 책이 남는 쪽이 덜 해롭다). `DirtyTracker`가 삽입 순서를 지키고 `AsyncWriteQueue`가 단일 워커 FIFO이므로, 두 키가 같은 flush에서 처음 마킹되고 큐가 포화되지 않을 때 이 호출 순서가 곧 write 시도 순서다. 원자성은 없다.
 
 **툼스톤 꼬리 이동(`markDirtyRelocating`)**: 줍기가 같은 비법서의 upsert를 먼저 마킹해 두면, 일반 `markDirty`의 코얼레싱은 툼스톤이 그 upsert 자리(캐릭터 마킹보다 앞)를 이어받게 한다. `markObjectDeleted`가 `markDirtyRelocating`을 쓰므로 같은 키가 registry에 있으면 evict하고 다시 마킹해 위치가 **호출 시점(캐릭터 마킹 뒤)**으로 옮겨진다. "줍고 같은 flush 주기 안에 학습"하는 흔한 경우가 이것으로 보장 범위에 들어온다. flush의 어댑터 호출 순서는 `character → delete`이고 미영속 upsert는 호출되지 않는다.
