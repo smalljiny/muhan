@@ -2,15 +2,19 @@ import type { RoomNode, ServerEvent } from 'shared'
 import type { EntryLogger } from '../world/liveCharacterEntry.js'
 import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
 import { createRoomViewProjector } from '../world/roomView.js'
-import type { ResolveActorFlags } from '../world/occupantVisibility.js'
+import { F_ISSET, PINVIS } from '../world/hexFlags.js'
+import { isInvisibleTo, type ResolveActorFlags } from '../world/occupantVisibility.js'
 import { isolateCall, safeLogError } from './isolate.js'
-import type { SendToRoom } from './roomBroadcast.js'
+import type { RecipientEventBuilder, SendToRoom } from './roomBroadcast.js'
 
 /** 관찰자 전송 의존성 — 핸들러 deps의 부분집합(방 송신기·이름 리졸버·은신 판정·error 로거). */
 export interface ObserverBroadcastDeps {
   readonly sendToRoom: SendToRoom
   readonly resolveCharacterName: ResolveCharacterName
-  /** 2b 방 뷰의 점유자 은신·투명 판정용 캐릭터 flags 리졸버(PHIDDN·PINVIS·관찰자 PDINVI) — 수신자마다 관찰자 기준으로 투영한다. */
+  /**
+   * 캐릭터 flags 리졸버(PHIDDN·PINVIS·관찰자 PDINVI). 2a는 행위자·`subjectIds`·관찰자의 투명 판정에, 2b는 방 뷰의
+   * 점유자 은신·투명 판정에 쓴다 — 둘 다 수신자마다 관찰자 기준이다.
+   */
   readonly resolveActorFlags: ResolveActorFlags
   readonly logger: Pick<EntryLogger, 'error'>
 }
@@ -31,6 +35,36 @@ export interface ObserverBroadcast {
    * 2a·2b 모두 `{actorId, ...alsoExclude}`를 제외한다. 미지정이면 행위자만 뺀다.
    */
   readonly alsoExclude?: readonly string[]
+  /**
+   * 행위자 외에 2a 투명 필터로 볼 플레이어 대상 id(예: 지원 주문의 player 대상). 이 중 하나라도 관찰자에게
+   * `isInvisibleTo`면 그 관찰자는 2a를 받지 않는다(스펙 §3.9, D13). 몬스터 대상은 넣지 않는다. 2b에는 쓰지 않는다.
+   */
+  readonly subjectIds?: readonly string[]
+}
+
+/**
+ * 2a 수신자별 빌더 — 행위자 또는 `subjectIds`의 대상이 그 관찰자에게 투명(`isInvisibleTo`)이면 `undefined`로
+ * 건너뛴다(D13, 원본은 "누군가"로 가리지만 포트는 노출만 막는다). 은신(PHIDDN)은 보지 않는다(D12).
+ *
+ * 행위자·대상 flags는 첫 수신자 판정 때 1회 읽어 memo한다 — 송신 시점의 라이브 값이고 관찰자 수와 무관하게
+ * 캐릭터당 1회다. 아무도 투명하지 않으면 관찰자 flags를 읽지 않고 같은 이벤트를 돌려준다.
+ */
+function invisibilityFilteredBuilder(
+  resolveActorFlags: ResolveActorFlags,
+  observed: ServerEvent,
+  partyIds: readonly string[],
+): RecipientEventBuilder {
+  let parties: ReadonlyArray<{ readonly id: string; readonly flags: string }> | undefined
+  return (observerId) => {
+    parties ??= partyIds.map((id) => ({ id, flags: resolveActorFlags(id) }))
+    // 투명한 당사자가 없으면 관찰자 PDINVI와 무관하게 결과가 같다 — 관찰자 flags 합성을 건너뛴다.
+    if (!parties.some(({ flags }) => F_ISSET(flags, PINVIS))) return observed
+    const observerFlags = resolveActorFlags(observerId)
+    const unseen = parties.some(({ id, flags }) =>
+      isInvisibleTo(flags, observerFlags, id, observerId),
+    )
+    return unseen ? undefined : observed
+  }
 }
 
 /**
@@ -39,6 +73,7 @@ export interface ObserverBroadcast {
  * 던지지 않는다 — 뒤따르는 행위자 재조회·응답이 관찰자 전송 실패에 묶이지 않는다.
  * 2b 시점에는 사망 seam이 이미 방 creatures[]에서 죽은 개체를 제거했다.
  * 근접 공격(`combat:observed`)과 주문 시전(`magic:observed`)이 함께 쓴다.
+ * 2a는 수신자별 빌더로 보내 행위자·`subjectIds` 대상을 못 보는(투명, PDINVI 없음) 관찰자를 건너뛴다(스펙 §3.9).
  */
 export function broadcastToObservers(
   deps: ObserverBroadcastDeps,
@@ -51,6 +86,7 @@ export function broadcastToObservers(
   const fields = { ...broadcast.logFields, roomId: room.roomId }
 
   // 2a — 관찰자 통지. 행위자 이름 미해석이거나 빌더가 생략하면 보내지 않는다(2b·응답에는 영향 없음).
+  // 수신자마다 행위자·subjectIds 대상의 투명 판정으로 관찰자를 거른다(스펙 §3.9 행 5).
   isolateCall(
     logError,
     { ...fields, step: 'observed' },
@@ -59,11 +95,18 @@ export function broadcastToObservers(
       const name = deps.resolveCharacterName(actorId)
       if (name === undefined || name === '') return
       const observed = broadcast.observed(name)
-      if (observed !== undefined) deps.sendToRoom(room, observed, exclude)
+      if (observed === undefined) return
+      const partyIds = [actorId, ...(broadcast.subjectIds ?? [])]
+      deps.sendToRoom(
+        room,
+        invisibilityFilteredBuilder(deps.resolveActorFlags, observed, partyIds),
+        exclude,
+      )
     },
   )
 
   // 2b — 사망 방 뷰. 수신자마다 그 관찰자 기준으로 숨은 점유자를 뺀다(빌더 예외는 그 수신자만 건너뛴다).
+  // 2a 투명 필터는 쓰지 않는다 — exclude 외 전원이 받고, 투명 행위자는 각자의 방 뷰 투영에서 빠진다.
   // 투영기는 전송 1회에 하나 — 점유자 은신 판정·이름을 관찰자끼리 재사용한다.
   if (!broadcast.killed) return
   isolateCall(

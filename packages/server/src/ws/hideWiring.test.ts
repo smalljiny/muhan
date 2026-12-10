@@ -29,6 +29,7 @@ function makeParts(character: Character) {
     resolveRoom: (_id: string): RoomNode | undefined => room,
     resolveCharacterName: (id: string) => liveRegistry.get(id)?.character.name,
     sendToRoom: vi.fn<SendToRoom>(),
+    resolveActorFlags: (_id: string) => '',
     presence: { broadcastVisibility },
     mrand: vi.fn((_a: number, _b: number) => 42),
     logger: { error: vi.fn() },
@@ -50,6 +51,7 @@ describe('createHideWiring', () => {
     expect(hide.hideDeps.resolveRoom).toBe(parts.resolveRoom)
     expect(hide.hideDeps.resolveCharacterName).toBe(parts.resolveCharacterName)
     expect(hide.hideDeps.sendToRoom).toBe(parts.sendToRoom)
+    expect(hide.hideDeps.resolveActorFlags).toBe(parts.resolveActorFlags)
     expect(hide.hideDeps.presence).toBe(parts.presence)
     expect(hide.hideDeps.logger).toBe(parts.logger)
   })

@@ -22,8 +22,8 @@
  *   - 출발(`moved-out`)은 원본 `move()`대로 PHIDDN과 무관하게 보내고, 주체가 그 수신자에게 `isInvisibleTo`일
  *     때만 보내지 않는다(D13 — 원본은 "누군가"로 출발 문장을 내지만 포트는 노출만 막는다).
  *   - 은신 전이(`concealed`·`revealed`)는 audience로 수신자 범위를 고른다. `'all'`(숨어·은신 해제)은
- *     `concealed`를 모두에게 보내고, `revealed`는 투명이 남은 주체를 감지 없는 수신자 목록에 넣지 않도록
- *     `isInvisibleTo`면 보내지 않는다. `'invisibleTo'`(은둔법 적용·투명 해제)는 투명을 못 보던 수신자 —
+ *     주체가 그 수신자에게 `isInvisibleTo`면 보내지 않는다 — 투명한 사람은 감지 없는 수신자 목록에 없으므로
+ *     숨어 성공(`concealed`)으로 이름이 새지 않고, 은신 해제(`revealed`)로 목록에 들어가지 않는다. `'invisibleTo'`(은둔법 적용·투명 해제)는 투명을 못 보던 수신자 —
  *     PDINVI가 없는 수신자 — 에게만 보낸다. 해제 시점의 주체에는 PINVIS가 없으므로 수신자 PDINVI만 본다.
  *   - 본인 수신자는 항상 true다(방 송신기가 본인을 제외하므로 실제로는 오지 않는다).
  * - **문장 여부(`isPresenceAnnounced`)** — 전달하는 이벤트의 원본 메시지 표시 여부. `PDMINV` 억제는
@@ -85,7 +85,7 @@ export function isPresenceAnnounced(flags: string, change: PresenceChange): bool
 
 /**
  * 은신 전이(`concealed`·`revealed`)의 수신자 범위.
- * - `'all'` — 숨어 성공·은신 해제. 방의 다른 사람 전원이 대상이다(`revealed`는 투명 잔존 주체를 거른다).
+ * - `'all'` — 숨어 성공·은신 해제. 방의 다른 사람 전원이 대상이다(투명한 주체는 감지 없는 사람에게서 거른다).
  * - `'invisibleTo'` — 은둔법 적용·투명 해제. 투명을 못 보던 사람(PDINVI 없음)에게만 보낸다.
  * 등장·출발·종료는 audience를 보지 않는다.
  */
@@ -104,8 +104,7 @@ export interface PresenceParty {
  * |---|---|
  * | moved-in, entered, exited | `isHiddenFrom(subject, recipient)` |
  * | moved-out | `isInvisibleTo(subject, recipient)` — PHIDDN은 보낸다 |
- * | concealed | all: 없음 / invisibleTo: 수신자 PDINVI |
- * | revealed | all: `isInvisibleTo(subject, recipient)` / invisibleTo: 수신자 PDINVI |
+ * | concealed, revealed | all: `isInvisibleTo(subject, recipient)` / invisibleTo: 수신자 PDINVI |
  *
  * 본인 수신자는 항상 true다.
  */
@@ -128,9 +127,9 @@ export function isPresenceListed(
     case 'moved-out':
       return !invisible()
     case 'concealed':
-      return audience === 'all' || !detectsInvisible(recipient.flags)
     case 'revealed':
-      // 은신 해제의 revealed는 hidden을 정리한 뒤 보내므로 주체에 PHIDDN이 없다 — 투명 잔존만 거른다.
+      // audience all — 숨어 성공·은신 해제. 투명한 주체는 감지 없는 수신자 목록에 없으므로 이름을 내지 않는다.
+      // 은신 해제의 revealed는 hidden을 정리한 뒤 보내므로 주체에 PHIDDN이 없다 — 투명만 거른다.
       return audience === 'all' ? !invisible() : !detectsInvisible(recipient.flags)
   }
 }

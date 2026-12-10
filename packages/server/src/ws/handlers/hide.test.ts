@@ -1,5 +1,11 @@
 import { describe, it, expect, vi } from 'vitest'
-import type { Character, ClientCommand, RoomNode, ServerEvent } from 'shared'
+import {
+  SPELL_NO,
+  type Character,
+  type ClientCommand,
+  type RoomNode,
+  type ServerEvent,
+} from 'shared'
 import { makeCreature, makeRoom } from '../../world/roomFixtures.testutil.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
@@ -8,6 +14,7 @@ import type { SendToRoom } from '../roomBroadcast.js'
 import { createHideCooldowns } from '../hideCooldowns.js'
 import { pleaseWaitMessage } from '../castGates.js'
 import { createHideHandler } from './hide.js'
+import { F_SET, PDINVI } from '../../world/hexFlags.js'
 
 /**
  * world:hide 핸들러 — 오라클 hide() 자기 은신(`command5.c:741-796`) 순서
@@ -56,6 +63,8 @@ interface HarnessOptions {
   readonly room?: RoomNode | undefined
   readonly rolls?: readonly number[]
   readonly name?: string | undefined
+  /** 관찰자 합성 flags(투명 감지 판정). 미지정이면 모두 빈 hex다. */
+  readonly flags?: Readonly<Record<string, string>>
 }
 
 function makeHarness(opts: HarnessOptions = {}) {
@@ -84,6 +93,8 @@ function makeHarness(opts: HarnessOptions = {}) {
   const name = 'name' in opts ? opts.name : '테스토스'
   const resolveCharacterName = vi.fn((_id: string): string | undefined => name)
   const error = vi.fn()
+  const flags = opts.flags ?? {}
+  const resolveActorFlags = vi.fn((id: string): string => flags[id] ?? '')
   const handler = createHideHandler({
     liveRegistry: { get, register },
     resolveRoom,
@@ -93,6 +104,7 @@ function makeHarness(opts: HarnessOptions = {}) {
     cooldowns,
     resolveCharacterName,
     sendToRoom,
+    resolveActorFlags,
     presence: { broadcastVisibility },
     logger: { error },
   })
@@ -406,5 +418,63 @@ describe('createHideHandler — 격리·방어', () => {
     })
 
     expect(result).toBeUndefined()
+  })
+})
+
+/**
+ * 투명(PINVIS) 행위자의 숨어 관찰자 통지(Story 6 리뷰 MEDIUM-1) — `world:hideObserved`는 이름을 싣으므로, 행위자를
+ * 감지하지 못하는(PDINVI 없는) 관찰자에게는 보내지 않는다(스펙 §3.9 `isInvisibleTo`, D13). 투명하지 않으면 D3대로
+ * 모두에게 보낸다.
+ */
+describe('createHideHandler — 투명 행위자의 관찰자 통지', () => {
+  const SEER = 'char-3'
+  const invisibleActor = (): Character =>
+    makeCharacter({ buffs: { [String(SPELL_NO.SINVIS)]: { until: NOW + 100 } } })
+  const threeRoom = (): RoomNode =>
+    makeRoom({ roomId: 5, occupants: new Set([ACTOR, OBSERVER, SEER]) })
+
+  /** hideObserved 송신(이벤트 또는 수신자별 빌더)을 관찰자마다 풀어 실제로 받는 관찰자를 돌려준다. */
+  function hideObservedRecipients(spy: ReturnType<typeof vi.fn<SendToRoom>>): string[] {
+    return spy.mock.calls.flatMap(([, event, exclude]) =>
+      [OBSERVER, SEER].filter((id) => {
+        if (exclude?.has(id) === true) return false
+        const built = typeof event === 'function' ? event(id) : event
+        return built?.type === 'world:hideObserved'
+      }),
+    )
+  }
+
+  it.each([
+    ['성공', 1, true],
+    ['실패', 100, false],
+  ] as const)(
+    '%s 통지는 PDINVI 없는 관찰자에게 보내지 않고 PDINVI 관찰자에게 1건 보낸다',
+    (_label, roll, succeeded) => {
+      const h = makeHarness({
+        character: invisibleActor(),
+        room: threeRoom(),
+        rolls: [roll],
+        flags: { [SEER]: F_SET('', PDINVI) },
+      })
+
+      expect(h.run()).toEqual([{ type: 'world:hid', succeeded }])
+
+      expect(hideObservedRecipients(h.sendToRoom)).toEqual([SEER])
+      const [, event] = h.sendToRoom.mock.calls[0]!
+      const built = typeof event === 'function' ? event(SEER) : event
+      expect(built).toEqual({
+        type: 'world:hideObserved',
+        actor: { characterId: ACTOR, name: '테스토스' },
+        succeeded,
+      })
+    },
+  )
+
+  it('투명하지 않은 행위자의 통지는 PDINVI와 무관하게 모두 받는다(D3)', () => {
+    const h = makeHarness({ room: threeRoom(), rolls: [1], flags: { [SEER]: F_SET('', PDINVI) } })
+
+    h.run()
+
+    expect(hideObservedRecipients(h.sendToRoom)).toEqual([OBSERVER, SEER])
   })
 })

@@ -47,10 +47,11 @@ import { detectsInvisible, isHiddenFrom, type ResolveActorFlags } from './occupa
  * 같은 방에서 은신·투명이 켜지고 풀리면 `concealed`·`revealed`(announce false)로 관찰자 목록에서 빼고 넣는다.
  * PDMINV 몫은 #129에 남는다.
  *
- * **세 번째 지점**: `ws/handlers/attack.ts`의 `buildObservedEvent`가 보내는 `combat:observed`도
- * 공격자의 `characterId`·이름을 가시성 게이트 없이 방 점유자 전원에게 싣는다(D7). PHIDDN 공격자는
- * 이 이벤트 전에 은신이 풀리므로(#247) 남은 것은 PINVIS·PDMINV 몫이다. PINVIS 몫은 관찰자 통지
- * (`broadcastToObservers` 2a)에 `isInvisibleTo` 필터를 다는 버프 시전(#229)의 다음 단계에서 연결된다.
+ * **세 번째 지점**: 공격(`combat:observed`)·주문 시전(`magic:observed`)의 관찰자 통지는 행위자의
+ * `characterId`·이름을 싣는다(D7). PHIDDN 공격자는 이 이벤트 전에 은신이 풀린다(#247). PINVIS는
+ * `ws/observerBroadcast.ts` `broadcastToObservers` 2a가 수신자별로 거른다 — 행위자 또는 `subjectIds`의
+ * 플레이어 대상이 그 관찰자에게 `isInvisibleTo`면 보내지 않는다(#229, 스펙 §3.9·D13). 원본처럼 "누군가"로
+ * 이름을 가리지는 않는다(OQ2 후속). 처치 뒤 2b `world:room`은 이 필터 없이 관찰자별 투영을 받는다.
  * PDMINV 몫은 #129에 남는다.
  *
  * 1번 게이트가 관찰자를 변환 인자로 요구하므로 `world:room`은 방 단위 fan-out 캐시가 아니라 수신자별

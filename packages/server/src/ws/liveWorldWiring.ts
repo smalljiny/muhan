@@ -455,6 +455,7 @@ export function createLiveWorldWiring(
     resolveRoom,
     resolveCharacterName,
     sendToRoom,
+    resolveActorFlags,
     presence,
     mrand: defaultCombatRng,
     logger: bundle.logger,

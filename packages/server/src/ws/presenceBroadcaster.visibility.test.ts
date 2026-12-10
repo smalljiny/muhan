@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { RoomNode, ServerEvent } from 'shared'
-import { F_SET, PDINVI, PHIDDN, PINVIS } from '../world/hexFlags.js'
+import { F_SET, orFlags, PDINVI, PHIDDN, PINVIS } from '../world/hexFlags.js'
 import { makeExitTo, makeRoom } from '../world/roomFixtures.testutil.js'
 import type {
   PresenceAudience,
@@ -103,6 +103,12 @@ describe('presence 방송기 — 수신자별 투명 판정', () => {
     const h = makeHarness({ [SUBJECT]: HIDDEN, [SEER]: DETECTS })
     h.broadcaster.broadcastVisibility(room(), actor, 'concealed', 'all')
     expect(h.recipients()).toEqual([PLAIN, SEER])
+  })
+
+  it('투명 주체의 concealed(audience all)는 PDINVI 없는 수신자에게 보내지 않는다(이름 노출 차단)', () => {
+    const h = makeHarness({ [SUBJECT]: orFlags(HIDDEN, INVISIBLE), [SEER]: DETECTS })
+    h.broadcaster.broadcastVisibility(room(), actor, 'concealed', 'all')
+    expect(h.recipients()).toEqual([SEER])
   })
 
   it.each<readonly [PresenceVisibilityChange, PresenceAudience]>([

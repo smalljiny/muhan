@@ -77,7 +77,11 @@ describe('isPresenceAnnounced — 은신 전이', () => {
 describe('isPresenceListed', () => {
   // 주체 플래그만 바꾸는 기존 표 — 수신자는 플래그 없는 다른 사람이다.
   const listed = (flags: string, change: PresenceChange): boolean =>
-    isPresenceListed(change, { characterId: 'subject', flags }, { characterId: 'viewer', flags: '' })
+    isPresenceListed(
+      change,
+      { characterId: 'subject', flags },
+      { characterId: 'viewer', flags: '' },
+    )
   const all: readonly PresenceChange[] = [
     'moved-out',
     'moved-in',
@@ -122,11 +126,17 @@ describe('isPresenceListed', () => {
  * - 등장·종료(`moved-in`·`entered`·`exited`)는 `isHiddenFrom` — 은신, 또는 수신자가 감지하지 못하는 투명이면 뺀다.
  * - 출발(`moved-out`)은 `isInvisibleTo` — PHIDDN 주체는 원본대로 보낸다(D13).
  * - `concealed`·`revealed` audience `invisibleTo`(은둔법 적용·투명 해제)는 수신자 PDINVI만 본다.
- * - `concealed` audience `all`(숨어)은 항상, `revealed` audience `all`(은신 해제)은 투명이 남은 주체를
- *   PDINVI 없는 수신자에게 보내지 않는다.
+ * - `concealed`·`revealed` audience `all`(숨어·은신 해제)은 투명한 주체를 PDINVI 없는 수신자에게 보내지
+ *   않는다 — 그 수신자 목록에 없는 사람의 이름이 새지 않게 한다.
+ * - 주체 `PHIDDN|PINVIS`는 은신과 투명이 함께 켜진 사람이다.
  */
 describe('isPresenceListed — 수신자별 투명 판정', () => {
-  const SUBJECTS = { none: NONE, PHIDDN: HIDDEN, PINVIS: F_SET('', PINVIS) } as const
+  const SUBJECTS = {
+    none: NONE,
+    PHIDDN: HIDDEN,
+    PINVIS: F_SET('', PINVIS),
+    'PHIDDN|PINVIS': orFlags(HIDDEN, F_SET('', PINVIS)),
+  } as const
   type SubjectKind = keyof typeof SUBJECTS
   const SEER = F_SET('', PDINVI)
 
@@ -159,7 +169,8 @@ describe('isPresenceListed — 수신자별 투명 판정', () => {
     ['moved-out', 'invisibleTo', 'PINVIS', false, true],
     ['concealed', 'all', 'none', true, true],
     ['concealed', 'all', 'PHIDDN', true, true],
-    ['concealed', 'all', 'PINVIS', true, true],
+    // 투명 주체의 숨어 성공은 감지 없는 수신자에게 이름을 내지 않는다(그 목록에 이미 없다).
+    ['concealed', 'all', 'PINVIS', false, true],
     ...recipientOnly('concealed'),
     // 은신 해제 시점의 주체는 hidden이 이미 정리돼 PHIDDN이 없다(stealthRelease). 투명 잔존만 거른다.
     ['revealed', 'all', 'none', true, true],
@@ -176,12 +187,47 @@ describe('isPresenceListed — 수신자별 투명 판정', () => {
     '%s · audience %s · 주체 %s → 감지 없는 수신자 %s, PDINVI 수신자 %s',
     (change, audience, subjectKind, toPlain, toSeer) => {
       const subject = { characterId: 'subject', flags: SUBJECTS[subjectKind] }
-      expect(isPresenceListed(change, subject, { characterId: 'plain', flags: NONE }, audience)).toBe(
-        toPlain,
-      )
-      expect(isPresenceListed(change, subject, { characterId: 'seer', flags: SEER }, audience)).toBe(
-        toSeer,
-      )
+      expect(
+        isPresenceListed(change, subject, { characterId: 'plain', flags: NONE }, audience),
+      ).toBe(toPlain)
+      expect(
+        isPresenceListed(change, subject, { characterId: 'seer', flags: SEER }, audience),
+      ).toBe(toSeer)
+    },
+  )
+
+  /** 은신과 투명이 함께 켜진 주체 — 등장·종료는 은신으로, 출발·은신 전이(all)는 투명으로 거른다. */
+  const bothTable: readonly TableRow[] = [
+    ...(['moved-in', 'entered', 'exited'] as const).flatMap((change): TableRow[] => [
+      [change, 'all', 'PHIDDN|PINVIS', false, false],
+      [change, 'invisibleTo', 'PHIDDN|PINVIS', false, false],
+    ]),
+    ...(['moved-out', 'concealed', 'revealed'] as const).map((change): TableRow => [
+      change,
+      'all',
+      'PHIDDN|PINVIS',
+      false,
+      true,
+    ]),
+    ['moved-out', 'invisibleTo', 'PHIDDN|PINVIS', false, true],
+    ['concealed', 'invisibleTo', 'PHIDDN|PINVIS', true, false],
+    ['revealed', 'invisibleTo', 'PHIDDN|PINVIS', true, false],
+  ]
+
+  it('PHIDDN|PINVIS 주체 표는 6 변화 × audience 2종 12행을 모두 담는다', () => {
+    expect(bothTable).toHaveLength(12)
+  })
+
+  it.each(bothTable)(
+    '%s · audience %s · 주체 %s → 감지 없는 수신자 %s, PDINVI 수신자 %s',
+    (change, audience, subjectKind, toPlain, toSeer) => {
+      const subject = { characterId: 'subject', flags: SUBJECTS[subjectKind] }
+      expect(
+        isPresenceListed(change, subject, { characterId: 'plain', flags: NONE }, audience),
+      ).toBe(toPlain)
+      expect(
+        isPresenceListed(change, subject, { characterId: 'seer', flags: SEER }, audience),
+      ).toBe(toSeer)
     },
   )
 

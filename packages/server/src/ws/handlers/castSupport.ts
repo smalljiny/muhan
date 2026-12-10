@@ -317,7 +317,7 @@ interface SupportNotice {
  * 6단계(restored) — 스펙 §3.1 수신자 표대로 보낸다. 어느 송신도 던지지 않는다.
  *   - `magic:received`: 4단계에서 반영된 시전자 외 대상마다 1건(타인 시전의 대상, 전회복의 시전자 외 전원).
  *   - `magic:observed`: received를 받은 사람을 `alsoExclude`로 뺀 관찰자에게 — 자기 시전은 self, 타인 시전은
- *     player. 전회복은 보내지 않는다.
+ *     player. 전회복은 보내지 않는다. 시전자나 player 대상(`subjectIds`)이 투명하게 보이는 관찰자는 뺀다(§3.9).
  * 시전자 이름 출처가 둘이다 — received는 입력 문서(`input.live`)의 이름, observed는 공용 관찰자 전송의
  * `resolveCharacterName` 계약(미해석이면 2a 생략)을 따른다.
  */
@@ -349,5 +349,7 @@ function notifySupport(
     killed: false,
     logFields: target.kind === 'player' ? { casterId, targetId: target.characterId } : { casterId },
     alsoExclude: recipients,
+    // player 대상이 투명하면 그 대상을 못 보는 관찰자에게도 보내지 않는다(스펙 §3.9, D13).
+    ...(target.kind === 'player' ? { subjectIds: [target.characterId] } : {}),
   })
 }

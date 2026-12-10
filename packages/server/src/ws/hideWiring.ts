@@ -3,6 +3,7 @@ import type { EntryLogger } from '../world/liveCharacterEntry.js'
 import type { LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
+import type { ResolveActorFlags } from '../world/occupantVisibility.js'
 import { createStealthRng, type StealthRng, type WorldMrand } from '../world/worldRng.js'
 import type { HideHandlerDeps } from './handlers/hide.js'
 import { createHideCooldowns, type HideCooldowns } from './hideCooldowns.js'
@@ -20,7 +21,7 @@ import { createStealthRelease, type ReleaseStealth } from './stealthRelease.js'
  * - `stealthRng` — 부품의 `mrand`(wiring은 공격과 같은 `defaultCombatRng`)로 만들어 숨어·이동 은신 유지가 공유한다.
  * - `releaseStealth` — 해제 지점 명령(이동·대화·줍기·학습·공격·시전·도망)이 같은 참조를 쓴다.
  *
- * 나머지(레지스트리·마킹·시계·by-character 방 리졸버·이름 리졸버·방 송신기·presence 방송기·logger)는 wiring이
+ * 나머지(레지스트리·마킹·시계·by-character 방 리졸버·이름 리졸버·방 송신기·flags 리졸버·presence 방송기·logger)는 wiring이
  * 다른 명령 deps에 준 인스턴스를 부품으로 받아 그대로 싣는다.
  */
 
@@ -34,6 +35,8 @@ export interface HideWiringParts {
   readonly resolveRoom: (characterId: string) => RoomNode | undefined
   readonly resolveCharacterName: ResolveCharacterName
   readonly sendToRoom: SendToRoom
+  /** 공용 캐릭터 flags 리졸버 — 숨어 관찰자 통지의 관찰자 투명 감지 판정. */
+  readonly resolveActorFlags: ResolveActorFlags
   readonly presence: Pick<PresenceBroadcaster, 'broadcastVisibility'>
   /** 은신 굴림의 `mrand` — 공격과 같은 굴림 seam. */
   readonly mrand: WorldMrand
@@ -67,6 +70,7 @@ export function createHideWiring(parts: HideWiringParts): HideWiring {
     cooldowns: hideCooldowns,
     resolveCharacterName: parts.resolveCharacterName,
     sendToRoom: parts.sendToRoom,
+    resolveActorFlags: parts.resolveActorFlags,
     presence: parts.presence,
     logger: parts.logger,
   }

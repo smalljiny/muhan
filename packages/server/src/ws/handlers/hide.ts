@@ -7,7 +7,8 @@ import type { EntryLogger } from '../../world/liveCharacterEntry.js'
 import type { ResolveCharacterName } from '../../world/roomTargetResolvers.js'
 import type { StealthRng } from '../../world/worldRng.js'
 import { HIDE_DURATION_SEC, hideSucceeds, hideWaitInterval } from '../../world/stealth.js'
-import { F_ISSET, PBLIND } from '../../world/hexFlags.js'
+import { F_ISSET, PBLIND, PINVIS } from '../../world/hexFlags.js'
+import { isInvisibleTo, type ResolveActorFlags } from '../../world/occupantVisibility.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { isHiddenActive, setHidden } from '../../character/personalityFlags.js'
 import type { HideCooldowns } from '../hideCooldowns.js'
@@ -27,6 +28,7 @@ import { makeErrorEvent } from '../serverEvent.js'
  * - `stealthRng`: `mrand(1,100)` 굴림 seam(`world/worldRng.ts`).
  * - `cooldowns`: LT_HIDES 대기 저장소(비영속, D4).
  * - `sendToRoom`·`resolveCharacterName`: 관찰자 `world:hideObserved` 전송.
+ * - `resolveActorFlags`: 투명 행위자의 관찰자 통지에서 관찰자 PDINVI 판정(wiring 공용 flags 리졸버).
  * - `presence`: 은신 전이(`concealed`·`revealed`) 방송.
  * - `logger`: 관찰자 전송 격리 로그.
  */
@@ -39,6 +41,7 @@ export interface HideHandlerDeps {
   readonly cooldowns: HideCooldowns
   readonly resolveCharacterName: ResolveCharacterName
   readonly sendToRoom: SendToRoom
+  readonly resolveActorFlags: ResolveActorFlags
   readonly presence: Pick<PresenceBroadcaster, 'broadcastVisibility'>
   readonly logger: Pick<EntryLogger, 'error'>
 }
@@ -46,21 +49,40 @@ export interface HideHandlerDeps {
 const LIVE_MISSING = '캐릭터 라이브 상태를 찾을 수 없습니다'
 const ROOM_MISSING = '현재 방을 찾을 수 없습니다'
 
-/** 관찰자 통지 — 본인을 뺀 방 점유자에게 `world:hideObserved`. 이름 미해석이면 생략, 던지지 않는다. */
+/**
+ * 관찰자 통지 — 본인을 뺀 방 점유자에게 `world:hideObserved`. 이름 미해석이면 생략, 던지지 않는다.
+ * 행위자가 투명(PINVIS)이면 수신자별로 판정해, 행위자가 그 관찰자에게 `isInvisibleTo`(PDINVI 없음)면 보내지
+ * 않는다 — 이벤트가 이름을 싣고 그 관찰자 목록에 행위자가 없기 때문이다(스펙 §3.9, D13). 투명하지 않으면 D3대로
+ * 같은 이벤트를 모두에게 보낸다. `actorFlags`는 굴림에 쓴 합성 스냅샷이다(숨어는 PINVIS를 바꾸지 않는다).
+ */
 function notifyObservers(
   deps: HideHandlerDeps,
   room: RoomNode,
   actorId: string,
+  actorFlags: string,
   succeeded: boolean,
 ): void {
   const fields = { actorId, roomId: room.roomId, step: 'hideObserved' }
   isolateCall(safeLogError(deps.logger), fields, '숨어 관찰자 통지 전송 실패', () => {
     const name = deps.resolveCharacterName(actorId)
     if (name === undefined || name === '') return
+    const event: ServerEvent = {
+      type: 'world:hideObserved',
+      actor: { characterId: actorId, name },
+      succeeded,
+    }
+    const exclude = new Set([actorId])
+    if (!F_ISSET(actorFlags, PINVIS)) {
+      deps.sendToRoom(room, event, exclude)
+      return
+    }
     deps.sendToRoom(
       room,
-      { type: 'world:hideObserved', actor: { characterId: actorId, name }, succeeded },
-      new Set([actorId]),
+      (observerId) =>
+        isInvisibleTo(actorFlags, deps.resolveActorFlags(observerId), actorId, observerId)
+          ? undefined
+          : event,
+      exclude,
     )
   })
 }
@@ -80,7 +102,8 @@ function notifyObservers(
  *   5. 통지 — 본인 `world:hid{succeeded}`(반환), 방 관찰자 `world:hideObserved{succeeded}`.
  *      D3: 원본은 성공해도 방에 알린다(as-shipped, `command5.c:785`·`:790` `broadcast_rom`). 이미 숨은 상태에서
  *      다시 시도해도 원본처럼 `world:hideObserved`(이름 포함)를 보낸다 — 숨은 사람의 존재·이름이 그 방에 드러나는
- *      의도적 노출이다(원본 우선, PHIDDN 여부로 거르지 않는다). 점유자 목록 변화는 presence `concealed`(비은신 →
+ *      의도적 노출이다(원본 우선, PHIDDN 여부로 거르지 않는다). 투명(PINVIS) 행위자는 감지(PDINVI) 없는 관찰자에게
+ *      보내지 않는다 — 원본은 `%M`을 "누군가"로 가리지만(`misc.c:138-140`) 포트는 노출만 막는다(D13). 점유자 목록 변화는 presence `concealed`(비은신 →
  *      성공)·`revealed`(활성 은신 → 실패)가 맡는다. 전이 방송은 레지스트리 교체 **뒤**다 — 방송기가 flags를
  *      레지스트리에서 다시 합성한다.
  *
@@ -136,7 +159,7 @@ export function createHideHandler(deps: HideHandlerDeps): CommandHandler {
 
     // (6) 관찰자 통지(D3) → 은신 전이 방송. 통지는 직전 은신 여부와 무관하다 — 이미 숨은 채 재시도해도 원본처럼
     //     방에 알린다(의도적 노출, D3).
-    notifyObservers(deps, room, characterId, succeeded)
+    notifyObservers(deps, room, characterId, flags, succeeded)
     if (succeeded && !wasHidden)
       deps.presence.broadcastVisibility(room, { characterId }, 'concealed')
     if (!succeeded && wasHidden)
