@@ -288,6 +288,22 @@ describe('broadcastToObservers — 2a 투명 행위자·대상 필터', () => {
     expect(deliveredTo(h, 0)).toEqual(['plain', 'seer'])
   })
 
+  it('행위자·대상이 투명하지 않으면 2a 빌더는 관찰자 id로 flags를 읽지 않는다', () => {
+    const h = visibilityHarness({ seer: SEER })
+
+    broadcastToObservers(h.deps, h.room, 'actor', {
+      observed: () => OBSERVED,
+      killed: false,
+      logFields: {},
+      subjectIds: ['target'],
+    })
+    deliveredTo(h, 0)
+
+    const reads = h.resolveActorFlags.mock.calls.map(([id]) => id)
+    expect(reads).not.toContain('plain')
+    expect(reads).not.toContain('seer')
+  })
+
   it('subjectIds를 주지 않으면 대상의 투명은 2a를 거르지 않는다(행위자만 본다)', () => {
     const h = visibilityHarness({ target: INVISIBLE })
 

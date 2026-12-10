@@ -444,7 +444,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     succeeded: z.boolean(),
   }),
   // 투명 해제 통지(#229) — 투명(PINVIS)한 플레이어가 공격 주문·디버프 4종·근접 공격으로 투명이 풀린 순간 그
-  // 방 점유자 전원(본인 포함)에게 1건씩 발생한다. 해제 지점별 원문이 달라 cause로 가른다(offensive는 공격 주문,
+  // 방 점유자 전원(본인 포함)에게 1건씩 발생한다. 본인 몫은 시전·공격 핸들러 응답 배열의 첫 이벤트로 가고, 방
+  // 송신은 본인을 제외한 점유자에게 간다(중복 수신 없음). 해제 지점별 원문이 달라 cause로 가른다(offensive는 공격 주문,
   // befuddle·blind·fear·silence는 디버프, attack은 근접 공격). 본인은 actor.characterId가 자기 id인지로 본인
   // 문구를 고른다. 문장 전용이라 점유자 목록 변화는 world:presence가 알린다. correlationId는 싣지 않는다 —
   // 시전·공격 응답 배열에 함께 실려도 상태 통지다.

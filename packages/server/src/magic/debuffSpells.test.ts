@@ -44,6 +44,7 @@ describe('DEBUFF_CAST_RULES 행별 오라클 값', () => {
       munkil: 'harm',
       enmity: true,
       effect: 'befuddle',
+      revealsInvisible: true,
       messages: {
         mana: '당신의 도력이 부족합니다.',
         knowledge: '당신은 아직 그 주술을 터득하지 못했습니다.',
@@ -65,6 +66,7 @@ describe('DEBUFF_CAST_RULES 행별 오라클 값', () => {
       munkil: 'spell',
       enmity: true,
       effect: 'blind',
+      revealsInvisible: true,
       messages: {
         mana: '당신의 도력이 부족합니다',
         knowledge: '당신은 아직 그런 주문을 터득하지 못했습니다.',
@@ -86,6 +88,7 @@ describe('DEBUFF_CAST_RULES 행별 오라클 값', () => {
       munkil: 'spell',
       enmity: true,
       effect: 'fear',
+      revealsInvisible: true,
       messages: {
         mana: '당신의 도력이 부족합니다.',
         knowledge: '당신은 아직 그런 주문을 터득하지 못했습니다.',
@@ -107,6 +110,7 @@ describe('DEBUFF_CAST_RULES 행별 오라클 값', () => {
       munkil: 'spell',
       enmity: true,
       effect: 'silence',
+      revealsInvisible: true,
       messages: {
         mana: '당신의 도력이 부족합니다.',
         knowledge: '당신은 아직 그런 주문을 터득하지 못했습니다.',
@@ -127,6 +131,7 @@ describe('DEBUFF_CAST_RULES 행별 오라클 값', () => {
       lookup: 'playerFirst',
       enmity: false,
       effect: 'charm',
+      revealsInvisible: false,
       messages: {
         mana: '당신의 도력이 부족합니다',
         knowledge: '당신은 아직 그런 주문을 터득하지 못했습니다.',
@@ -148,6 +153,7 @@ describe('DEBUFF_CAST_RULES 행별 오라클 값', () => {
       lookup: 'playerFirst',
       enmity: false,
       effect: 'drainExp',
+      revealsInvisible: false,
       messages: {
         knowledge: '당신은 아직 그런 주문을 터득하지 못했습니다.',
         class: '그런 주문을 외울수 없습니다.',
@@ -193,6 +199,13 @@ describe('DEBUFF_CAST_RULES 표 불변식', () => {
       expect('munkil' in rule).toBe(creatureFirst)
       expect(rule.enmity).toBe(creatureFirst)
     }
+  })
+
+  it('투명 해제는 혼동·실명·공포·봉합구 네 주문에만 있다(스펙 §3.8, D9)', () => {
+    const reveals = [...DEBUFF_CAST_RULES.values()]
+      .filter((rule) => rule.revealsInvisible)
+      .map((rule) => rule.effect)
+    expect(reveals).toEqual(['befuddle', 'blind', 'fear', 'silence'])
   })
 
   it('거부 문구에 개행 문자가 없다', () => {

@@ -24,7 +24,8 @@
  *   - 은신 전이(`concealed`·`revealed`)는 audience로 수신자 범위를 고른다. `'all'`(숨어·은신 해제)은
  *     주체가 그 수신자에게 `isInvisibleTo`면 보내지 않는다 — 투명한 사람은 감지 없는 수신자 목록에 없으므로
  *     숨어 성공(`concealed`)으로 이름이 새지 않고, 은신 해제(`revealed`)로 목록에 들어가지 않는다. `'invisibleTo'`(은둔법 적용·투명 해제)는 투명을 못 보던 수신자 —
- *     PDINVI가 없는 수신자 — 에게만 보낸다. 해제 시점의 주체에는 PINVIS가 없으므로 수신자 PDINVI만 본다.
+ *     PDINVI가 없는 수신자 — 에게만 보낸다. 해제 시점의 주체에는 PINVIS가 없으므로 수신자 PDINVI만 본다. 투명 해제 `revealed`는 주체가
+ *     아직 은신(PHIDDN)이면 보내지 않는다(방어 한 겹).
  *   - 본인 수신자는 항상 true다(방 송신기가 본인을 제외하므로 실제로는 오지 않는다).
  * - **문장 여부(`isPresenceAnnounced`)** — 전달하는 이벤트의 원본 메시지 표시 여부. `PDMINV` 억제는
  *   이벤트를 막지 않고 `announce`만 false로 만든다(PDMINV 목록 필터는 #129 몫).
@@ -104,7 +105,8 @@ export interface PresenceParty {
  * |---|---|
  * | moved-in, entered, exited | `isHiddenFrom(subject, recipient)` |
  * | moved-out | `isInvisibleTo(subject, recipient)` — PHIDDN은 보낸다 |
- * | concealed, revealed | all: `isInvisibleTo(subject, recipient)` / invisibleTo: 수신자 PDINVI |
+ * | concealed | all: `isInvisibleTo(subject, recipient)` / invisibleTo: 수신자 PDINVI |
+ * | revealed | all: `isInvisibleTo(subject, recipient)` / invisibleTo: 수신자 PDINVI 또는 주체 PHIDDN |
  *
  * 본인 수신자는 항상 true다.
  */
@@ -127,10 +129,14 @@ export function isPresenceListed(
     case 'moved-out':
       return !invisible()
     case 'concealed':
-    case 'revealed':
-      // audience all — 숨어 성공·은신 해제. 투명한 주체는 감지 없는 수신자 목록에 없으므로 이름을 내지 않는다.
-      // 은신 해제의 revealed는 hidden을 정리한 뒤 보내므로 주체에 PHIDDN이 없다 — 투명만 거른다.
       return audience === 'all' ? !invisible() : !detectsInvisible(recipient.flags)
+    case 'revealed':
+      // audience all — 은신 해제. 투명한 주체는 감지 없는 수신자 목록에 없으므로 이름을 내지 않는다.
+      // 은신 해제의 revealed는 hidden을 정리한 뒤 보내므로 주체에 PHIDDN이 없다 — 투명만 거른다.
+      if (audience === 'all') return !invisible()
+      // audience invisibleTo — 투명 해제. 주체가 아직 은신(PHIDDN)이면 목록에 넣지 않는다(방어 한 겹 — 해제
+      // 지점은 은신 해제를 먼저 하므로 실제로는 PHIDDN이 없다).
+      return !detectsInvisible(recipient.flags) && !F_ISSET(subject.flags, PHIDDN)
   }
 }
 

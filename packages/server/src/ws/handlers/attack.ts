@@ -35,6 +35,8 @@ import { broadcastToObservers } from '../observerBroadcast.js'
 import { withOpenerAwards } from '../withOpenerAwards.js'
 import { toRoomTargetSelector } from '../targetSelector.js'
 import type { ReleaseStealth } from '../stealthRelease.js'
+import { buildUnveiledEvent, type ReleaseInvisibility } from '../invisibilityRelease.js'
+import { withLead } from './castUnveil.js'
 
 /**
  * attack 핸들러 의존성 seam(전역 금지 — 인자 주입).
@@ -90,6 +92,11 @@ export interface AttackHandlerDeps extends DeathSeams {
    * 참조다(#3). 시전 핸들러는 `createCastDeps` spread로 같은 참조를 받는다.
    */
   readonly releaseStealth: ReleaseStealth
+  /**
+   * 투명 해제 헬퍼(#229) — 은신 해제 바로 뒤에 공격자의 투명을 푼다(cause `'attack'`). 시전 핸들러는 같은 참조로
+   * 공격 주문·디버프 4종의 해제를 한다. 다른 해제 지점과 같은 참조다(#3).
+   */
+  readonly releaseInvisibility: ReleaseInvisibility
   readonly logger: Pick<EntryLogger, 'error'>
 }
 
@@ -235,6 +242,13 @@ function buildObservedEvent(
  * (`combat:observed`)보다 앞이라 숨은 채로 공격자 이름이 방에 나가지 않는다. 이후 단계(조립·되쓰기)는 해제
  * 헬퍼가 돌려준 엔트리를 쓴다 — 옛 `live`로 되쓰면 hidden이 되살아난다.
  *
+ * ## 투명 해제 (#229, 스펙 §3.8)
+ * 오라클 `attack_crt`는 :130 `F_CLR(PHIDDN)` 바로 다음 :131에서 PINVIS를 풀고 본인·방에 해제 문구를 낸다. 포트도
+ * (7b) 은신 해제 바로 뒤에 `releaseInvisibility(id, 'attack')`을 부른다 — 쿨다운·대상 미해석·사람 지목 거부는
+ * 풀지 않고, 무적 게이트 거부는 푼다. 활성 투명이었으면 응답(성공·무적 거부) 첫 자리에 `world:unveiled`를 싣고,
+ * 방 점유자 몫과 `revealed`는 헬퍼가 보낸다. 해제는 조립 앞이라 전투상태 flags에 PINVIS가 남지 않고, 관찰자
+ * 통지(`combat:observed`)는 해제 뒤라 투명을 못 보던 관찰자도 받는다.
+ *
  * ## ★ 공격 뒤 라이브 엔트리를 **다시 읽는다** (이 순서가 load-bearing이다)
  * `initiateAttack`은 대상이 죽으면 그 안에서 사망 seam을 실행하고, 그 seam은 기여자 경험치를 올린
  * **새 `LiveCharacter`를 `liveRegistry.register`한다**(`ws/assembleDeathSeams.ts` 헤더 경고). 따라서
@@ -258,6 +272,7 @@ function buildObservedEvent(
  * 라이브 참조를 넘긴다. 이 토픽은 그 관례를 따르지 않는다.
  *
  * 반환:
+ *   - 활성 투명을 풀었으면 성공·무적 게이트 거부 응답 맨 앞에 `world:unveiled`가 붙는다(#229).
  *   - 성공 → `[combat:attacked, character:stats]`. 대상이 죽었으면 `world:room`을 세 번째로 덧붙인다
  *     (D14 — 이벤트 추가가 아니라 발생 지점 추가. 안 보내면 클라 방 목록에 죽은 몬스터가 남는다).
  *     셋 다 상태 이벤트라 correlationId를 싣지 않는다(progress:trained 선례).
@@ -322,7 +337,19 @@ export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
     // (7b) 은신 해제(#247, command5.c:130) — 대상 해석 뒤·타이머 세팅 앞. undefined(미연결 등)면 명령을 끊지
     //      않고 조회한 엔트리로 폴백한다. 해제로 엔트리가 바뀌었으면 같은 `now`로 flags를 다시 합성해
     //      전투상태에 PHIDDN이 남지 않게 한다(바뀌지 않았으면 기존 스냅샷 그대로 — 합성 1회 유지).
-    const current = deps.releaseStealth(actor.characterId) ?? live
+    const stealthReleased = deps.releaseStealth(actor.characterId) ?? live
+    // (7c) 투명 해제(#229, command5.c:131) — 은신 해제 바로 뒤. 활성 투명이었으면 응답 첫 자리에 `world:unveiled`를
+    //      싣는다(방 점유자 몫은 헬퍼가 보냈다). 엔트리가 바뀌었으면 아래 재합성이 PINVIS도 함께 뺀다.
+    const unveil = deps.releaseInvisibility(actor.characterId, 'attack')
+    const current = unveil.live ?? stealthReleased
+    const lead: ServerEvent[] = unveil.unveiled
+      ? [
+          buildUnveiledEvent(
+            { characterId: actor.characterId, name: current.character.name },
+            'attack',
+          ),
+        ]
+      : []
     const combatFlags = current === live ? flags : composeCharacterFlags(current.character, now)
 
     // (8) 전투상태 재조립 + 교체 등록(D4) — 레벨업·장비 변경이 다음 공격에 자동 반영되고,
@@ -357,7 +384,7 @@ export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
     if (!result.ok) {
       // 게이트 실패 — 문구는 게이트가 담당한다(여기서 다시 짓지 않는다). hp·경험치는 불변이고
       // 쿨다운은 (9)에서 **이미 소모됐다**(오라클 순서 — 위 참조).
-      return makeErrorEvent('rule_rejected', result.reason, command.id)
+      return withLead(lead, makeErrorEvent('rule_rejected', result.reason, command.id))
     }
 
     // 기여자 통지(G5) — 처치는 이미 확정됐고 기여자 경험치는 사망 seam이 등록했다. 공격자 되쓰기와 무관하므로
@@ -394,6 +421,8 @@ export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
 
     const { outcome } = result
     const events: ServerEvent[] = [
+      // 투명 해제 문구는 공격 결과보다 먼저다(오라클 출력 순서).
+      ...lead,
       // 판정 필드는 관찰자 통지와 같은 함수로 짓고, 공격자 본인 정보인 `fumble`만 덧붙인다.
       { type: 'combat:attacked', ...judgementFields(creature, outcome), fumble: outcome.fumble },
       // 되쓰기 후 문서에서 변환한다 — 공격 시작 스냅샷을 쓰면 사망 보상 경험치가 한 박자 늦는다.

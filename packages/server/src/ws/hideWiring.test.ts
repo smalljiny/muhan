@@ -1,6 +1,11 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { Character, RoomNode } from 'shared'
+import { SPELL_NO } from 'shared'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
+import { createCombatRegistry } from '../combat/combatRegistry.js'
+import { assemblePlayerCombatState } from '../combat/assemblePlayerCombatState.js'
+import { composeCharacterFlags } from '../character/flags.js'
+import { F_ISSET, PINVIS } from '../world/hexFlags.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { makeRoom } from '../world/roomFixtures.testutil.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
@@ -22,8 +27,17 @@ function makeParts(character: Character) {
   liveRegistry.register({ character, inventory: [] })
   const room = makeRoom({ roomId: 5, occupants: new Set([ACTOR, 'char-2']) })
   const broadcastVisibility = vi.fn<BroadcastVisibility>()
+  const combatRegistry = createCombatRegistry()
+  combatRegistry.register(
+    assemblePlayerCombatState(
+      { character, inventory: [] },
+      composeCharacterFlags(character, NOW),
+      undefined,
+    ),
+  )
   const parts: HideWiringParts = {
     liveRegistry,
+    combatRegistry,
     markCharacterDirty: vi.fn<MarkCharacterDirty>(),
     now: () => NOW,
     resolveRoom: (_id: string): RoomNode | undefined => room,
@@ -34,7 +48,7 @@ function makeParts(character: Character) {
     mrand: vi.fn((_a: number, _b: number) => 42),
     logger: { error: vi.fn() },
   }
-  return { parts, liveRegistry, room, broadcastVisibility }
+  return { parts, liveRegistry, combatRegistry, room, broadcastVisibility }
 }
 
 describe('createHideWiring', () => {
@@ -77,5 +91,35 @@ describe('createHideWiring', () => {
     expect(liveRegistry.get(ACTOR)).toBe(released)
     expect(parts.markCharacterDirty).toHaveBeenCalledWith(ACTOR, released?.character)
     expect(broadcastVisibility).toHaveBeenCalledWith(room, { characterId: ACTOR }, 'revealed')
+  })
+
+  it('releaseInvisibility는 부품의 레지스트리·전투 레지스트리·시계·방 송신기·presence 방송기로 투명을 푼다', () => {
+    const { parts, liveRegistry, combatRegistry, room, broadcastVisibility } = makeParts(
+      makeCharacter({
+        _id: ACTOR,
+        name: '은둔자',
+        currentRoom: 5,
+        buffs: { [String(SPELL_NO.SINVIS)]: { until: NOW + 10 } },
+      }),
+    )
+    expect(F_ISSET(combatRegistry.get(ACTOR)?.flags ?? '', PINVIS)).toBe(true)
+
+    const result = createHideWiring(parts).releaseInvisibility(ACTOR, 'attack')
+
+    expect(result.unveiled).toBe(true)
+    expect(liveRegistry.get(ACTOR)).toBe(result.live)
+    expect(parts.markCharacterDirty).toHaveBeenCalledWith(ACTOR, result.live?.character)
+    expect(F_ISSET(combatRegistry.get(ACTOR)?.flags ?? '', PINVIS)).toBe(false)
+    expect(parts.sendToRoom).toHaveBeenCalledWith(
+      room,
+      { type: 'world:unveiled', actor: { characterId: ACTOR, name: '은둔자' }, cause: 'attack' },
+      new Set([ACTOR]),
+    )
+    expect(broadcastVisibility).toHaveBeenCalledWith(
+      room,
+      { characterId: ACTOR },
+      'revealed',
+      'invisibleTo',
+    )
   })
 })

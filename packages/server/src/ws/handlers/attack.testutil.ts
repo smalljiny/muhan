@@ -35,6 +35,11 @@ import { createRoomBroadcast, type SendToRoom } from '../roomBroadcast.js'
 import type { ActorContext } from '../actorContext.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { createStealthRelease, type ReleaseStealth } from '../stealthRelease.js'
+import {
+  createInvisibilityRelease,
+  noReleaseInvisibility,
+  type ReleaseInvisibility,
+} from '../invisibilityRelease.js'
 import type { BroadcastVisibility } from '../presenceBroadcaster.js'
 import { createAttackHandler, type AttackHandlerDeps } from './attack.js'
 
@@ -104,6 +109,11 @@ export interface SetupOptions {
   readonly resolveCharacterName?: (characterId: string) => string | undefined
   /** 캐릭터 합성 flags(방 뷰 점유자 은신·투명 판정). 미지정이면 아무도 숨지 않았다(`() => ''`). */
   readonly resolveActorFlags?: (characterId: string) => string
+  /**
+   * true면 투명 해제 헬퍼를 실 구현(같은 레지스트리·전투 레지스트리·마킹·방 송신기·presence spy)으로 조립한다(#229).
+   * 미지정이면 미연결 조립 `noReleaseInvisibility`다 — 투명이 아닌 시전·공격 동작 불변을 지키는 기본값.
+   */
+  readonly invisibilityRelease?: boolean
 }
 
 /** `setup`이 돌려주는 하네스 — 반환 타입을 명시해 vitest 내부 타입이 선언 추론에 새지 않게 한다. */
@@ -124,6 +134,8 @@ export interface AttackHarness {
   readonly releaseStealth: Mock<ReleaseStealth>
   /** 해제 헬퍼의 `revealed` 전이 방송 spy. */
   readonly broadcastVisibility: Mock<BroadcastVisibility>
+  /** 투명 해제 헬퍼 spy(#229) — 기본은 `noReleaseInvisibility`, `invisibilityRelease: true`면 실 헬퍼에 위임한다. */
+  readonly releaseInvisibility: Mock<ReleaseInvisibility>
 }
 
 /**
@@ -192,6 +204,22 @@ export function setup(options: SetupOptions = {}): AttackHarness {
     }),
   )
 
+  // 투명 해제 헬퍼(#229) — 은신 해제 헬퍼와 같은 원본 get·레지스트리·마킹·presence spy에 전투 레지스트리·방 송신기를
+  // 더한다. 시계는 관측 spy(`nowFn`) 대신 같은 값의 상수 함수다 — 핸들러의 `now()` 호출 계수에 섞이지 않게 한다.
+  const releaseInvisibility = vi.fn<ReleaseInvisibility>(
+    options.invisibilityRelease === true
+      ? createInvisibilityRelease({
+          liveRegistry: { get: rawGet, register: (entry) => liveRegistry.register(entry) },
+          combatRegistry,
+          markCharacterDirty,
+          now: () => now,
+          resolveRoom: () => (options.roomless === true ? undefined : room),
+          sendToRoom,
+          presence: { broadcastVisibility },
+        })
+      : noReleaseInvisibility,
+  )
+
   // 리졸버 투명 게이트와 방 뷰 생산자가 같은 flags 리졸버를 본다(liveWorldWiring #3과 같은 구성).
   const resolveActorFlags = options.resolveActorFlags ?? ((): string => '')
   const deps: AttackHandlerDeps = {
@@ -214,6 +242,7 @@ export function setup(options: SetupOptions = {}): AttackHarness {
     sendToCharacter,
     sendToRoom,
     releaseStealth,
+    releaseInvisibility,
     logger,
   }
 
@@ -246,6 +275,7 @@ export function setup(options: SetupOptions = {}): AttackHarness {
     sendToCharacter,
     releaseStealth,
     broadcastVisibility,
+    releaseInvisibility,
   }
 }
 

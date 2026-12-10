@@ -221,6 +221,7 @@ describe('checkDebuffGates — 표 조립 오류', () => {
       lookup: DRAIN.lookup,
       enmity: DRAIN.enmity,
       effect: DRAIN.effect,
+      revealsInvisible: DRAIN.revealsInvisible,
       messages: DRAIN.messages,
     }
     expect(() =>

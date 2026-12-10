@@ -34,6 +34,7 @@ import { withOpenerAwards } from '../withOpenerAwards.js'
 import { buildMagicCastEvent, buildMagicObservedEvent, type CastExecution } from './castEvents.js'
 import { createCastDebuff } from './castDebuff.js'
 import { createCastSupport } from './castSupport.js'
+import { castUnveil, withLead } from './castUnveil.js'
 
 /**
  * cast 핸들러 의존성 seam — attack 핸들러와 **같은 seam 집합**에 벽시계 하나를 더한다(스펙 §3.3 조립:
@@ -97,6 +98,13 @@ function castAtCreature(
  * 성공(공격·지원 경로 모두)은 푼다. 이후 단계(조립·대상 해석·지원 경로)는 해제된 엔트리와 재합성 flags를 쓰고,
  * 관찰자 통지는 해제 뒤라 숨은 채로 시전자 이름이 방에 나가지 않는다.
  *
+ * ## 투명 해제 (#229, 스펙 §3.8)
+ * 오라클 `offensive_spell`은 마나·습득 게이트 뒤·대상 탐색 전에 PINVIS를 푼다(magic1.c:846-851). 포트도 ⑦·⑧
+ * (`checkCasterGates`) 통과 직후·`resolveCastTarget` 전에 `castUnveil`(cause `'offensive'`)로 푼다 — ①~⑧ 거부는
+ * 풀지 않고 대상 거부·성공은 푼다. 활성 투명이었으면 응답 첫 자리에 `world:unveiled`를 싣는다. 해제로 엔트리가
+ * 바뀌면 같은 `now`로 flags를 다시 합성하고 같은 carry로 재조립해 전투상태에 PINVIS가 남지 않는다. 디버프
+ * 4종은 `castDebuff.ts`가 같은 단계를 쓰고, 지원 경로는 풀지 않는다(D9).
+ *
  * ## ①~⑥ 통과 뒤에만 조립하고, 게이트·대상을 통과한 뒤에만 등록한다
  * ①~⑥은 플래그·방·등록 상태의 `nextCastAt`(미등록 0)만으로 판정한다 — 조립(인벤토리 비례 비용)은 그 뒤다.
  * ⑦·⑧용 시전자는 `assemblePlayerCombatState`로 **순수 조립**한 상태에서 만든다(등록 상태가 있으면 hp·mp·
@@ -115,6 +123,7 @@ function castAtCreature(
  *
  * 반환:
  *   - 성공 → `[magic:cast, character:stats]`, 처치면 `world:room`을 세 번째로 덧붙인다. correlationId 없음.
+ *     활성 투명을 풀었으면 성공·대상 거부 응답 맨 앞에 `world:unveiled`가 붙는다(#229).
  *   - 관찰자(시전자 제외)는 `hit`·`self`에서만 `magic:observed`(처치면 뒤이어 `world:room`)를 받는다.
  *   - 게이트·대상 거부 → `error{rule_rejected}`(id 반향). 라이브 미등록·방 미해석·재조회 실패 → `error{internal}`.
  *   - 대상 필드가 둘 이상(스키마 refine이 막아 라이브 도달 불가) → `error{bad_payload}`. 시각·라이브 조회 전에 끊는다.
@@ -196,24 +205,42 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
     }
 
     // 전투상태 순수 조립 — 진행 중 전투의 hp·mp·대기시간은 등록 상태에서 이어받는다. 등록은 게이트 뒤다.
-    const state = assemblePlayerCombatState(
+    const assembled = assemblePlayerCombatState(
       current,
       casterFlags,
       registered === undefined ? undefined : toCarry(registered),
     )
 
     // 사전 게이트 ⑦·⑧(부작용 없음) — 조립된 시전자의 class·MP·습득을 본다.
-    const gate = checkCasterGates(toCaster(state), spellGate.spellNo, spellGate.osp)
+    const gate = checkCasterGates(toCaster(assembled), spellGate.spellNo, spellGate.osp)
     if (!gate.ok) return makeErrorEvent('rule_rejected', gate.message, command.id)
+
+    // 투명 해제(#229, magic1.c:846) — ⑦·⑧ 통과 직후·대상 해석 전. 이후 단계는 해제 뒤 flags·재조립 state를 쓰고,
+    //    활성 해제였으면 응답(대상 거부 포함) 첫 자리에 `world:unveiled`가 붙는다.
+    const unveil = castUnveil(deps, {
+      casterId,
+      live: current,
+      flags: casterFlags,
+      state: assembled,
+      registered,
+      now,
+      cause: 'offensive',
+    })
+    const { state } = unveil
     const spellName = spellByNo(gate.spellNo)?.koreanName
     if (spellName === undefined) {
-      return makeErrorEvent('internal', '주문 카탈로그 항목을 찾을 수 없습니다', command.id)
+      const internal = makeErrorEvent(
+        'internal',
+        '주문 카탈로그 항목을 찾을 수 없습니다',
+        command.id,
+      )
+      return withLead(unveil.lead, internal)
     }
 
     // 대상 해석(부작용 없음) — 이름은 몬스터 먼저, 다음 플레이어. id는 해당 종류만(자기 자신 제외·사람 거부·MUNKIL).
-    const target = resolveCastTarget(deps, room, casterId, casterFlags, selector)
+    const target = resolveCastTarget(deps, room, casterId, unveil.flags, selector)
     if (target.kind === 'rejected') {
-      return makeErrorEvent('rule_rejected', target.message, command.id)
+      return withLead(unveil.lead, makeErrorEvent('rule_rejected', target.message, command.id))
     }
 
     // 게이트·대상을 모두 통과했다 — 이제 등록한다(실행이 이 객체를 in-place로 갱신한다).
@@ -269,6 +296,7 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
     deps.markCharacterDirty(casterId, character)
 
     const events: ServerEvent[] = [
+      ...unveil.lead,
       buildMagicCastEvent(spellName, execution),
       characterStatsEvent(character, now),
     ]

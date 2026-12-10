@@ -125,7 +125,8 @@ describe('isPresenceListed', () => {
  *
  * - 등장·종료(`moved-in`·`entered`·`exited`)는 `isHiddenFrom` — 은신, 또는 수신자가 감지하지 못하는 투명이면 뺀다.
  * - 출발(`moved-out`)은 `isInvisibleTo` — PHIDDN 주체는 원본대로 보낸다(D13).
- * - `concealed`·`revealed` audience `invisibleTo`(은둔법 적용·투명 해제)는 수신자 PDINVI만 본다.
+ * - `concealed`·`revealed` audience `invisibleTo`(은둔법 적용·투명 해제)는 수신자 PDINVI만 본다. 단 `revealed`는
+ *   주체가 아직 은신(PHIDDN)이면 아무에게도 보내지 않는다(투명 해제 헬퍼 방어 한 겹).
  * - `concealed`·`revealed` audience `all`(숨어·은신 해제)은 투명한 주체를 PDINVI 없는 수신자에게 보내지
  *   않는다 — 그 수신자 목록에 없는 사람의 이름이 새지 않게 한다.
  * - 주체 `PHIDDN|PINVIS`는 은신과 투명이 함께 켜진 사람이다.
@@ -148,9 +149,10 @@ describe('isPresenceListed — 수신자별 투명 판정', () => {
     [change, audience, 'PHIDDN', false, false],
     [change, audience, 'PINVIS', false, true],
   ]
+  // revealed(invisibleTo)는 투명 해제 목록 복귀다 — 주체가 아직 은신(PHIDDN)이면 목록에 넣지 않는다(방어 한 겹).
   const recipientOnly = (change: PresenceChange): TableRow[] => [
     [change, 'invisibleTo', 'none', true, false],
-    [change, 'invisibleTo', 'PHIDDN', true, false],
+    [change, 'invisibleTo', 'PHIDDN', change !== 'revealed', false],
     [change, 'invisibleTo', 'PINVIS', true, false],
   ]
 
@@ -211,7 +213,7 @@ describe('isPresenceListed — 수신자별 투명 판정', () => {
     ]),
     ['moved-out', 'invisibleTo', 'PHIDDN|PINVIS', false, true],
     ['concealed', 'invisibleTo', 'PHIDDN|PINVIS', true, false],
-    ['revealed', 'invisibleTo', 'PHIDDN|PINVIS', true, false],
+    ['revealed', 'invisibleTo', 'PHIDDN|PINVIS', false, false],
   ]
 
   it('PHIDDN|PINVIS 주체 표는 6 변화 × audience 2종 12행을 모두 담는다', () => {

@@ -450,6 +450,7 @@ export function createLiveWorldWiring(
   // 대기는 진입 래퍼의 `release`가 지우고, 굴림·해제 헬퍼는 이동 seam과 해제 지점 명령 deps가 같은 참조를 쓴다(#3).
   const hide = createHideWiring({
     liveRegistry: bundle.liveRegistry,
+    combatRegistry,
     markCharacterDirty,
     now: bundle.now,
     resolveRoom,
@@ -659,6 +660,7 @@ export function createLiveWorldWiring(
     sendToRoom,
     // 은신 해제 헬퍼(#247) — 위에서 1회 만든 인스턴스(#3). 시전(castDeps)·도망(fleeDeps)도 이 참조를 잇는다.
     releaseStealth,
+    releaseInvisibility: hide.releaseInvisibility, // 투명 해제(#229) — 시전(castDeps)도 이 참조를 잇는다(#3).
     // 관찰자 전송 하위 단계 격리 로그.
     logger: bundle.logger,
   }
