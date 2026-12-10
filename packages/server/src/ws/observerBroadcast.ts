@@ -1,7 +1,8 @@
 import type { RoomNode, ServerEvent } from 'shared'
 import type { EntryLogger } from '../world/liveCharacterEntry.js'
 import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
-import { createRoomViewProjector, type IsOccupantHidden } from '../world/roomView.js'
+import { createRoomViewProjector } from '../world/roomView.js'
+import type { ResolveActorFlags } from '../world/occupantVisibility.js'
 import { isolateCall, safeLogError } from './isolate.js'
 import type { SendToRoom } from './roomBroadcast.js'
 
@@ -9,8 +10,8 @@ import type { SendToRoom } from './roomBroadcast.js'
 export interface ObserverBroadcastDeps {
   readonly sendToRoom: SendToRoom
   readonly resolveCharacterName: ResolveCharacterName
-  /** 2b 방 뷰의 점유자 은신(PHIDDN) 판정 — 수신자마다 관찰자 기준으로 투영한다. */
-  readonly isOccupantHidden: IsOccupantHidden
+  /** 2b 방 뷰의 점유자 은신·투명 판정용 캐릭터 flags 리졸버(PHIDDN·PINVIS·관찰자 PDINVI) — 수신자마다 관찰자 기준으로 투영한다. */
+  readonly resolveActorFlags: ResolveActorFlags
   readonly logger: Pick<EntryLogger, 'error'>
 }
 
@@ -73,7 +74,7 @@ export function broadcastToObservers(
       const project = createRoomViewProjector(
         room,
         deps.resolveCharacterName,
-        deps.isOccupantHidden,
+        deps.resolveActorFlags,
       )
       deps.sendToRoom(
         room,

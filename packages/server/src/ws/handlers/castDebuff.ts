@@ -34,7 +34,7 @@ export type CastDebuffDeps = Pick<
   | 'resolveRoomPlayer'
   | 'resolveRoomPlayerById'
   | 'resolveCharacterName'
-  | 'isOccupantHidden'
+  | 'resolveActorFlags'
   | 'rng'
   | 'markCharacterDirty'
   | 'sendToRoom'

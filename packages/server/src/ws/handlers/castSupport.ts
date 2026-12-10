@@ -47,7 +47,7 @@ export type CastSupportDeps = Pick<
   | 'resolveRoomPlayer'
   | 'resolveRoomPlayerById'
   | 'resolveCharacterName'
-  | 'isOccupantHidden'
+  | 'resolveActorFlags'
   | 'rng'
   | 'markCharacterDirty'
   | 'sendToCharacter'

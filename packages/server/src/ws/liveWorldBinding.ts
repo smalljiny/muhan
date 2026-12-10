@@ -1,6 +1,7 @@
 import type { RoomNode } from 'shared'
 import type { LiveCharacterEntry } from '../world/liveCharacterEntry.js'
-import { projectRoomView, type IsOccupantHidden, type RoomView } from '../world/roomView.js'
+import { projectRoomView, type RoomView } from '../world/roomView.js'
+import type { ResolveActorFlags } from '../world/occupantVisibility.js'
 import type { SessionLiveWorld } from './fsm/sessionFsm.js'
 
 /**
@@ -22,8 +23,8 @@ export interface LiveWorldBinding {
   readonly entry: LiveCharacterEntry
   readonly resolveRoom: (roomId: number) => RoomNode | undefined
   readonly resolveCharacterName: (characterId: string) => string | undefined
-  /** 점유자 은신(PHIDDN) 판정 — 다른 world:room 생산자와 **같은 인스턴스**(불변식 #3, #247). */
-  readonly isOccupantHidden: IsOccupantHidden
+  /** 점유자 은신·투명 판정용 캐릭터 flags 리졸버(PHIDDN·PINVIS·관찰자 PDINVI) — 다른 world:room 생산자와 **같은 인스턴스**(불변식 #3, #247). */
+  readonly resolveActorFlags: ResolveActorFlags
   /** 현재 절대 틱 — 라이브 월드 묶음 시계(배치 래퍼와 같은 시계). 진입 뷰 `character:stats` 판정 시점이다. */
   readonly now: () => number
 }
@@ -39,12 +40,12 @@ export interface LiveWorldBinding {
 export function buildRoomSummary(
   resolveRoom: (roomId: number) => RoomNode | undefined,
   resolveCharacterName: (characterId: string) => string | undefined,
-  isOccupantHidden: IsOccupantHidden,
+  resolveActorFlags: ResolveActorFlags,
 ): (roomId: number, observerId: string) => RoomView | undefined {
   return (roomId, observerId) => {
     const room = resolveRoom(roomId)
     if (room === undefined) return undefined
-    return projectRoomView(room, resolveCharacterName, { observerId, isOccupantHidden })
+    return projectRoomView(room, resolveCharacterName, { observerId, resolveActorFlags })
   }
 }
 
@@ -59,7 +60,7 @@ export function buildSessionLiveWorld(binding: LiveWorldBinding): SessionLiveWor
     roomSummary: buildRoomSummary(
       binding.resolveRoom,
       binding.resolveCharacterName,
-      binding.isOccupantHidden,
+      binding.resolveActorFlags,
     ),
     now: () => binding.now(),
   }

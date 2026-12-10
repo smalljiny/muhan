@@ -12,11 +12,11 @@ import { createFleeDeps } from './fleeWiring.js'
 
 const FLEE_DEPS_KEYS = [
   'combatRegistry',
-  'isOccupantHidden',
   'liveRegistry',
   'markCharacterDirty',
   'now',
   'releaseStealth',
+  'resolveActorFlags',
   'resolveCharacterName',
   'rng',
   'tryMoveDeps',
@@ -45,7 +45,7 @@ describe('createFleeDeps', () => {
     expect(deps.markCharacterDirty).toBe(moveDeps.markCharacterDirty)
     expect(deps.markCharacterDirty).toBe(wiring.markCharacterDirty)
     expect(deps.resolveCharacterName).toBe(moveDeps.resolveCharacterName)
-    expect(deps.isOccupantHidden).toBe(moveDeps.isOccupantHidden)
+    expect(deps.resolveActorFlags).toBe(moveDeps.resolveActorFlags)
     expect(deps.releaseStealth).toBe(attackDeps.releaseStealth)
   })
 

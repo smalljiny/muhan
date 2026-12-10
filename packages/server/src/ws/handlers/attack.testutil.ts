@@ -102,8 +102,8 @@ export interface SetupOptions {
    * 이름 조회가 `liveRegistry.get` 호출 수에 섞이지 않아 재조회 지점을 정확히 겨눌 수 있다.
    */
   readonly resolveCharacterName?: (characterId: string) => string | undefined
-  /** 점유자 은신(PHIDDN) 판정. 미지정이면 아무도 숨지 않았다(`() => false`). */
-  readonly isOccupantHidden?: (characterId: string) => boolean
+  /** 캐릭터 합성 flags(방 뷰 점유자 은신·투명 판정). 미지정이면 아무도 숨지 않았다(`() => ''`). */
+  readonly resolveActorFlags?: (characterId: string) => string
 }
 
 /** `setup`이 돌려주는 하네스 — 반환 타입을 명시해 vitest 내부 타입이 선언 추론에 새지 않게 한다. */
@@ -201,7 +201,7 @@ export function setup(options: SetupOptions = {}): AttackHarness {
     resolveRoomPlayer: createRoomPlayerResolver(resolveCharacterName),
     resolveRoomPlayerById: createRoomPlayerByIdResolver(resolveCharacterName),
     resolveCharacterName,
-    isOccupantHidden: options.isOccupantHidden ?? (() => false),
+    resolveActorFlags: options.resolveActorFlags ?? (() => ''),
     now: nowFn,
     rng: options.rng ?? maxRollRng,
     ledgers,

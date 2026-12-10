@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { ServerEvent } from 'shared'
-import { makeCreature, makeRoom } from '../world/roomFixtures.testutil.js'
+import { HIDDEN_FLAGS, makeCreature, makeRoom } from '../world/roomFixtures.testutil.js'
 import { broadcastToObservers, type ObserverBroadcastDeps } from './observerBroadcast.js'
 
 /**
@@ -29,7 +29,7 @@ function harness(
   const deps: ObserverBroadcastDeps = {
     sendToRoom,
     resolveCharacterName: (id) => (id === 'actor' ? options.name : `이름:${id}`),
-    isOccupantHidden: (id) => hidden.has(id),
+    resolveActorFlags: (id) => (hidden.has(id) ? HIDDEN_FLAGS : ''),
     logger,
   }
   return { room, sendToRoom, logger, deps }
@@ -179,11 +179,11 @@ describe('broadcastToObservers — 2b 방 뷰 전송 1회 캐시', () => {
     const ids = ['actor', 'o1', 'o2', 'o3']
     const room = makeRoom({ roomId: 3, occupants: new Set(ids) })
     const sendToRoom = vi.fn<ObserverBroadcastDeps['sendToRoom']>()
-    const isOccupantHidden = vi.fn((id: string) => id === 'o2')
+    const resolveActorFlags = vi.fn((id: string) => (id === 'o2' ? HIDDEN_FLAGS : ''))
     const deps: ObserverBroadcastDeps = {
       sendToRoom,
       resolveCharacterName: (id) => `이름:${id}`,
-      isOccupantHidden,
+      resolveActorFlags,
       logger: { error: vi.fn() },
     }
 
@@ -196,7 +196,7 @@ describe('broadcastToObservers — 2b 방 뷰 전송 1회 캐시', () => {
     const builder = roomCall?.[1]
     for (const observerId of ['o1', 'o2', 'o3']) eventFor(builder, observerId)
 
-    expect(isOccupantHidden).toHaveBeenCalledTimes(ids.length)
+    expect(resolveActorFlags).toHaveBeenCalledTimes(ids.length)
     expect(eventFor(builder, 'o2')).toMatchObject({
       occupants: ids.map((id) => ({ characterId: id, name: `이름:${id}` })),
     })

@@ -19,6 +19,7 @@ import {
   type LiveWorldHarness,
 } from './creatureTickLiveWorld.testutil.js'
 import { THIEF } from '../combat/constants.js'
+import { F_ISSET, PHIDDN } from '../world/hexFlags.js'
 import { hideSucceeds, moveStealthOutcome, hideWaitInterval } from '../world/stealth.js'
 import { buildSpawnTemplateIndex, type SpawnTemplate } from '../world/spawn.js'
 import type { SpawnRng } from '../world/randomSpawn.js'
@@ -348,8 +349,8 @@ describe('은신 라이브 월드 — 프로덕션 조립 경로', () => {
 
     expect(h.arena.occupants.has(A)).toBe(true)
     expect(presenceFor(h, B)).toEqual([])
-    expect(h.wiring.liveWorldBinding.isOccupantHidden(A)).toBe(true)
-    const viewB = h.wiring.liveWorldBinding.isOccupantHidden(B)
+    expect(F_ISSET(h.wiring.liveWorldBinding.resolveActorFlags(A), PHIDDN)).toBe(true)
+    const viewB = F_ISSET(h.wiring.liveWorldBinding.resolveActorFlags(B), PHIDDN)
     expect(viewB).toBe(false)
     expect(h.logger.error).not.toHaveBeenCalled()
   })

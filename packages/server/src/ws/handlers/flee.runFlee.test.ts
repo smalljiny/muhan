@@ -63,7 +63,7 @@ function setup(options: { fighting?: boolean; live?: boolean; rooms?: boolean } 
     now: () => NOW,
     markCharacterDirty: vi.fn<(id: string, character: Character) => void>(),
     resolveCharacterName: () => undefined,
-    isOccupantHidden: () => false,
+    resolveActorFlags: () => '',
     releaseStealth: vi.fn(() => undefined),
   }
   return { deps, rng }

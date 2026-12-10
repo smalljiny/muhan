@@ -1,6 +1,6 @@
 import type { CreatureInstance, ExitEdge, ItemInstance, RoomNode } from 'shared'
 import { setFlag } from './door.js'
-import { F_SET } from './hexFlags.js'
+import { F_SET, PHIDDN } from './hexFlags.js'
 
 /**
  * 방·출구·아이템·몬스터 픽스처 팩토리 — test-only.
@@ -30,6 +30,12 @@ export const roomFlags = exitFlags
 export function flagsHex(...bits: number[]): string {
   return bits.reduce((hex, bit) => F_SET(hex, bit), '0'.repeat(16))
 }
+
+/**
+ * 은신(PHIDDN)만 세운 캐릭터 합성 flags — 방 뷰 생산자의 `resolveActorFlags` fake가 숨은 점유자에게
+ * 돌려준다(`(id) => (hidden.has(id) ? HIDDEN_FLAGS : '')`).
+ */
+export const HIDDEN_FLAGS = F_SET('', PHIDDN)
 
 /** 플래그 없음(16자 zero hex). 리터럴을 손으로 적으면 0 개수를 잘못 세도 테스트가 통과한다. */
 export const NO_FLAGS = flagsHex()

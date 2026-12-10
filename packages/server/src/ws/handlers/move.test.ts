@@ -10,6 +10,7 @@ import { createMarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import {
   exitFlags,
   flagsHex,
+  HIDDEN_FLAGS,
   makeExitTo,
   makeItem,
   makeCreature,
@@ -119,7 +120,7 @@ function makeHandler(rooms: RoomNode[], overrides: Partial<MoveHandlerDeps> = {}
     tryMoveDeps: deps,
     markCharacterDirty: vi.fn(),
     resolveCharacterName: noNames,
-    isOccupantHidden: () => false,
+    resolveActorFlags: () => '',
     now: () => 0,
     ...overrides,
   })
@@ -229,7 +230,7 @@ describe('createMoveHandler', () => {
       const hidden = new Set(['me', 'char-3'])
       const { handler } = makeHandler([source, dest], {
         resolveCharacterName: (id) => `이름:${id}`,
-        isOccupantHidden: (id) => hidden.has(id),
+        resolveActorFlags: (id) => (hidden.has(id) ? HIDDEN_FLAGS : ''),
       })
 
       const event = handler({ type: 'world:move', direction: '동' }, actor)
@@ -429,7 +430,7 @@ describe('createMoveHandler', () => {
         tryMoveDeps,
         markCharacterDirty,
         resolveCharacterName: noNames,
-        isOccupantHidden: () => false,
+        resolveActorFlags: () => '',
         now: () => 0,
       })
       return { handler, entries, markDirty, source, dest }
@@ -607,7 +608,7 @@ describe('createCommandRegistry — world:move 조건부 등록', () => {
         tryMoveDeps: deps,
         markCharacterDirty: vi.fn(),
         resolveCharacterName: noNames,
-        isOccupantHidden: () => false,
+        resolveActorFlags: () => '',
         now: () => 0,
       },
     })

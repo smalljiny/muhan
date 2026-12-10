@@ -5,7 +5,8 @@ import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js
 import { tryMove, type TryMoveActor, type TryMoveDeps } from '../../world/tryMove.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
-import { projectRoomView, type IsOccupantHidden } from '../../world/roomView.js'
+import { projectRoomView } from '../../world/roomView.js'
+import type { ResolveActorFlags } from '../../world/occupantVisibility.js'
 import { makeErrorEvent } from '../serverEvent.js'
 
 /**
@@ -26,8 +27,8 @@ export interface MoveHandlerDeps {
   readonly tryMoveDeps: TryMoveDeps
   readonly markCharacterDirty: MarkCharacterDirty
   readonly resolveCharacterName: (characterId: string) => string | undefined
-  /** 도착 방 뷰의 점유자 은신(PHIDDN) 판정 — 이동자 기준으로 숨은 다른 점유자를 뺀다(#247). */
-  readonly isOccupantHidden: IsOccupantHidden
+  /** 도착 방 뷰의 점유자 은신·투명 판정용 캐릭터 flags 리졸버(PHIDDN·PINVIS·관찰자 PDINVI) — 이동자 기준으로 숨은 다른 점유자를 뺀다(#247). */
+  readonly resolveActorFlags: ResolveActorFlags
   readonly now: () => number
 }
 
@@ -115,7 +116,7 @@ export function createMoveHandler(deps: MoveHandlerDeps): CommandHandler {
       type: 'world:room',
       ...projectRoomView(result.arrivedRoom, deps.resolveCharacterName, {
         observerId: actor.characterId,
-        isOccupantHidden: deps.isOccupantHidden,
+        resolveActorFlags: deps.resolveActorFlags,
       }),
     }
     return stealthFailed.length === 0 ? room : [...stealthFailed, room]

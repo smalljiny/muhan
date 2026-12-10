@@ -13,7 +13,8 @@ import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { ResolveCharacterName } from '../../world/roomTargetResolvers.js'
 import { relocateOccupant, type TryMoveDeps } from '../../world/tryMove.js'
 import { checkFleeArrival, selectFleeExit } from '../../world/flee.js'
-import { projectRoomView, type IsOccupantHidden } from '../../world/roomView.js'
+import { projectRoomView } from '../../world/roomView.js'
+import type { ResolveActorFlags } from '../../world/occupantVisibility.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import type { CombatRegistry } from '../../combat/combatRegistry.js'
 import type { CombatRng } from '../../combat/dice.js'
@@ -36,7 +37,7 @@ import type { ReleaseStealth } from '../stealthRelease.js'
  * - `markCharacterDirty`: write-behind 영속화. 핸들러는 성공·손실 경로에서 정확히 1회 부른다(숨어 있었으면
  *   해제 헬퍼가 그와 별도로 해제 문서를 1회 마킹한다).
  * - `resolveCharacterName`: 도착 방 `world:room` 점유자 이름 리졸버(진입 경로와 같은 인스턴스).
- * - `isOccupantHidden`: 도착 방 `world:room` 점유자 은신(PHIDDN) 판정(진입 경로와 같은 인스턴스, #247).
+ * - `resolveActorFlags`: 도착 방 `world:room` 점유자 은신·투명 판정용 캐릭터 flags 리졸버(PHIDDN·PINVIS·관찰자 PDINVI)(진입 경로와 같은 인스턴스, #247).
  * - `releaseStealth`: 은신 해제 헬퍼(#247) — 출구가 정해진 뒤 도망자의 은신을 푼다(공격과 같은 참조, #3).
  */
 export interface FleeHandlerDeps {
@@ -47,7 +48,7 @@ export interface FleeHandlerDeps {
   readonly now: () => number
   readonly markCharacterDirty: MarkCharacterDirty
   readonly resolveCharacterName: ResolveCharacterName
-  readonly isOccupantHidden: IsOccupantHidden
+  readonly resolveActorFlags: ResolveActorFlags
   readonly releaseStealth: ReleaseStealth
 }
 
@@ -156,7 +157,7 @@ function respondFled(deps: FleeHandlerDeps, flight: Flight, route: FleeRoute): F
     type: 'world:room',
     ...projectRoomView(targetRoom, deps.resolveCharacterName, {
       observerId: flight.characterId,
-      isOccupantHidden: deps.isOccupantHidden,
+      resolveActorFlags: deps.resolveActorFlags,
     }),
   })
   return { kind: 'events', events }

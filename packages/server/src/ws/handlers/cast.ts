@@ -278,7 +278,7 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
         type: 'world:room',
         ...projectRoomView(room, deps.resolveCharacterName, {
           observerId: casterId,
-          isOccupantHidden: deps.isOccupantHidden,
+          resolveActorFlags: deps.resolveActorFlags,
         }),
       })
     }

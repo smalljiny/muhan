@@ -11,7 +11,8 @@ import type {
   RoomPlayerByIdResolver,
   RoomPlayerResolver,
 } from '../../world/roomTargetResolvers.js'
-import { projectRoomView, type IsOccupantHidden } from '../../world/roomView.js'
+import { projectRoomView } from '../../world/roomView.js'
+import type { ResolveActorFlags } from '../../world/occupantVisibility.js'
 import { F_ISSET, PBLIND } from '../../world/hexFlags.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import type { CombatRegistry } from '../../combat/combatRegistry.js'
@@ -75,8 +76,8 @@ export interface AttackHandlerDeps extends DeathSeams {
   readonly resolveRoomPlayer: RoomPlayerResolver
   readonly resolveRoomPlayerById: RoomPlayerByIdResolver
   readonly resolveCharacterName: ResolveCharacterName
-  /** 방 뷰 점유자 은신(PHIDDN) 판정 — 본인 사망 방 뷰·관찰자 2b가 관찰자 기준으로 투영한다(#247). */
-  readonly isOccupantHidden: IsOccupantHidden
+  /** 방 뷰 점유자 은신·투명 판정용 캐릭터 flags 리졸버(PHIDDN·PINVIS·관찰자 PDINVI) — 본인 사망 방 뷰·관찰자 2b가 관찰자 기준으로 투영한다(#247). */
+  readonly resolveActorFlags: ResolveActorFlags
   readonly now: () => number
   readonly rng: CombatRng
   readonly ledgers: CreatureLedgers
@@ -404,7 +405,7 @@ export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
         type: 'world:room',
         ...projectRoomView(room, deps.resolveCharacterName, {
           observerId: actor.characterId,
-          isOccupantHidden: deps.isOccupantHidden,
+          resolveActorFlags: deps.resolveActorFlags,
         }),
       })
     }

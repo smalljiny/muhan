@@ -10,7 +10,7 @@ import {
   flagsHex,
   NO_FLAGS,
 } from '../world/roomFixtures.testutil.js'
-import { MINVIS, PDINVI } from '../world/hexFlags.js'
+import { F_ISSET, MINVIS, PDINVI, PHIDDN } from '../world/hexFlags.js'
 import { resolveRoomCreature } from '../world/roomTargetResolvers.js'
 import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
 import { createConnectionContext, type ConnectionContext } from './connection.js'
@@ -885,27 +885,27 @@ describe('방 스코프 대상 리졸버 노출 (몬스터·플레이어)', () =
 })
 
 /**
- * 점유자 은신 판정(#247) — wiring이 `resolveActorFlags`의 PHIDDN으로 **1회** 만들어 모든 world:room 생산자
- * deps에 같은 참조를 싣는다(#3). 노출되지 않는 통지기 deps(방 변화·라운드·health-pulse)는 동작으로 확인한다
+ * 점유자 은신 판정(#247) — wiring이 **1회** 만든 flags 리졸버 `resolveActorFlags`(PHIDDN·PINVIS·PDINVI를
+ * 합성한다)를 모든 world:room 생산자 deps에 같은 참조로 싣는다(#3). 노출되지 않는 통지기 deps(방 변화·라운드·health-pulse)는 동작으로 확인한다
  * (`liveWorldWiring.roomChanged.test.ts`).
  */
-describe('createLiveWorldWiring — 점유자 은신 판정(isOccupantHidden)', () => {
+describe('createLiveWorldWiring — 점유자 은신 판정(resolveActorFlags)', () => {
   function hiddenCharacter(id: string, room: number, until: number | null): Character {
     return { ...makeCharacter(id, room), hidden: until === null ? null : { until } }
   }
 
-  it('노출된 모든 world:room 생산자 deps가 같은 isOccupantHidden 참조를 싣는다(#3)', () => {
+  it('노출된 모든 world:room 생산자 deps가 같은 resolveActorFlags 참조를 싣는다(#3)', () => {
     const h = makeBundle(new Map<number, RoomNode>([[3, makeRoom(3)]]))
 
     const wiring = createLiveWorldWiring(h.bundle)
 
-    const shared = wiring.liveWorldBinding.isOccupantHidden
+    const shared = wiring.liveWorldBinding.resolveActorFlags
     expect(typeof shared).toBe('function')
-    expect(wiring.moveDeps.isOccupantHidden).toBe(shared)
-    expect(wiring.fleeDeps.isOccupantHidden).toBe(shared)
-    expect(wiring.attackDeps.isOccupantHidden).toBe(shared)
-    expect(wiring.castDeps.isOccupantHidden).toBe(shared)
-    expect(wiring.getDeps.isOccupantHidden).toBe(shared)
+    expect(wiring.moveDeps.resolveActorFlags).toBe(shared)
+    expect(wiring.fleeDeps.resolveActorFlags).toBe(shared)
+    expect(wiring.attackDeps.resolveActorFlags).toBe(shared)
+    expect(wiring.castDeps.resolveActorFlags).toBe(shared)
+    expect(wiring.getDeps.resolveActorFlags).toBe(shared)
   })
 
   it('라이브 문서의 활성 은신(until >= now)만 true다 — 만료·null·미등록은 false', () => {
@@ -917,7 +917,8 @@ describe('createLiveWorldWiring — 점유자 은신 판정(isOccupantHidden)', 
     })
     h.liveRegistry.register({ character: hiddenCharacter('plain', 3, null), inventory: [] })
 
-    const isHidden = createLiveWorldWiring(h.bundle).liveWorldBinding.isOccupantHidden
+    const flagsOf = createLiveWorldWiring(h.bundle).liveWorldBinding.resolveActorFlags
+    const isHidden = (id: string): boolean => F_ISSET(flagsOf(id), PHIDDN)
 
     expect(isHidden('active')).toBe(true)
     expect(isHidden('expired')).toBe(false)
