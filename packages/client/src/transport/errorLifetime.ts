@@ -90,6 +90,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   // 다른 플레이어의 주문 시전 통지라 본인 조작 결과가 아니다(combat:observed 선례, #122 §3.1). 처치 뒤 함께
   // 오는 world:room은 해제한다.
   'magic:observed': false,
+  // 다른 플레이어의 디버프 시전 통지라 본인 조작 결과가 아니다(magic:observed 선례, #230).
+  'magic:debuffObserved': false,
   // 타인 시전의 대상 통지라 본인 조작 결과가 아니다(magic:observed 선례, #228 §3.1).
   'magic:received': false,
   // 핸드셰이크 응답이다.

@@ -23,6 +23,7 @@ export {
   errorCodeSchema,
   inventoryItemViewSchema,
   isWellFormedMagicObserved,
+  debuffEffectKindSchema,
   type ServerEvent,
   type ServerEventPayload,
   type MagicObservedEvent,
@@ -30,6 +31,7 @@ export {
   type InventoryItemView,
   type SupportEffect,
   type SupportTarget,
+  type DebuffEffectKind,
 } from './events.js'
 export {
   characterSummarySchema,

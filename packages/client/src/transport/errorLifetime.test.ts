@@ -59,6 +59,7 @@ const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'item:observed',
   'world:hideObserved',
   'magic:observed',
+  'magic:debuffObserved',
   'magic:received',
   'system:hello',
   'system:reload',

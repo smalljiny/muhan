@@ -69,6 +69,19 @@ const supportEffectSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('cure'), status: z.enum(['poison', 'disease', 'blind']) }),
 ])
 
+/**
+ * 디버프 효과 종류 — magic:cast debuffed와 magic:debuffObserved가 같이 쓴다. 혼동(befuddle)·실명(blind)·
+ * 이혼대법(charm)·백치술(drainExp)·공포(fear)·봉합구(silence) 여섯 가지다.
+ */
+export const debuffEffectKindSchema = z.enum([
+  'befuddle',
+  'blind',
+  'charm',
+  'drainExp',
+  'fear',
+  'silence',
+])
+
 /** 자기 대상 — magic:cast restored와 magic:observed가 같이 쓴다. */
 const selfTargetSchema = z.strictObject({ kind: z.literal('self') })
 
@@ -579,6 +592,23 @@ export const serverEventSchema = z.discriminatedUnion('type', [
       target: supportTargetSchema,
       effect: supportEffectSchema,
     }),
+    // - debuffed: 디버프 주문이 몬스터 대상에 걸렸거나(resisted:false) 대상이 반탄했다(resisted:true).
+    //   반탄은 공포(MPERMT 면역)·이혼대법(레벨·MNOCHA)에만 있어 그 밖 effect의 resisted:true는 거부한다.
+    //   백치술 손실량은 싣지 않는다 — 오라클은 손실량을 대상에게만 출력한다(magic7.c:508-517).
+    //   디버프의 spell_fail은 기존 failed를 그대로 쓴다.
+    z
+      .strictObject({
+        type: z.literal('magic:cast'),
+        outcome: z.literal('debuffed'),
+        spellName: z.string().min(1),
+        targetName: z.string().min(1),
+        effect: debuffEffectKindSchema,
+        resisted: z.boolean(),
+      })
+      .refine((e) => !e.resisted || e.effect === 'fear' || e.effect === 'charm', {
+        path: ['resisted'],
+        message: 'resisted:true는 effect가 fear·charm일 때만 허용한다',
+      }),
   ]),
   // 지원 주문 대상 통지 — 타인 시전의 대상, 그리고 전회복에서 시전자를 뺀 방 안 플레이어 각자에게 1건씩
   // 발생시킨다. actor는 시전자(occupantRefShape), effect는 magic:cast restored와 같은 supportEffectSchema다.
@@ -617,6 +647,23 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     .refine(hasConsistentKilled, {
       path: ['killed'],
       message: 'killed는 target.kind가 creature일 때만 필수이고 self·player일 때는 금지한다',
+    }),
+  // 디버프 시전 관찰자 통지 — 같은 방의 본인을 뺀 점유자 전원에게 1건씩 발생시킨다. 디버프 적용 전부와
+  // 이혼대법 반탄에만 보낸다(D11 — 공포 반탄·spell_fail은 오라클도 시전자에게만 출력한다). 그래서 resisted:true는
+  // charm만 허용한다. magic:observed의 creature·killed refine을 건드리지 않으려고 별도 이벤트로 둔다(D11).
+  // correlationId는 싣지 않는다 — 다른 사람이 일으킨 상태 통지라 수신자의 요청과 짝지을 것이 없다.
+  z
+    .strictObject({
+      type: z.literal('magic:debuffObserved'),
+      actor: z.strictObject(occupantRefShape),
+      spellName: z.string().min(1),
+      effect: debuffEffectKindSchema,
+      targetName: z.string().min(1),
+      resisted: z.boolean(),
+    })
+    .refine((e) => !e.resisted || e.effect === 'charm', {
+      path: ['resisted'],
+      message: 'resisted:true는 effect가 charm일 때만 허용한다',
     }),
   // 스탯 스냅샷 통지 — 전투·회복으로 바뀐 자원과 성장 수치를 본인에게 발생시킨다. 델타가 아니라 스냅샷이라
   // 놓친 이벤트가 있어도 다음 통지에서 상태가 수렴한다(world:room 선례).
@@ -665,6 +712,7 @@ export type ServerEvent = z.infer<typeof serverEventSchema>
 export type InventoryItemView = z.infer<typeof inventoryItemViewSchema>
 export type SupportEffect = z.infer<typeof supportEffectSchema>
 export type SupportTarget = z.infer<typeof supportTargetSchema>
+export type DebuffEffectKind = z.infer<typeof debuffEffectKindSchema>
 
 /**
  * 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입.

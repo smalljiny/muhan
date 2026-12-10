@@ -1,0 +1,727 @@
+{
+  "fn": "debuff_cast_target",
+  "oracle": {
+    "method": "manual",
+    "source": "magic3.c:667-810, magic7.c:423-526, magic8.c:182-291·299-423·432-556·662-781",
+    "generatedAt": "2026-12-10T00:00:00.000Z",
+    "seed": null
+  },
+  "cases": [
+    {
+      "input": {
+        "spell": "befuddle",
+        "caster": {
+          "class": 5,
+          "level": 7,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 5,
+          "experience": 1000,
+          "mrmagi": false,
+          "mrbefd": false,
+          "mpermt": false,
+          "mnocha": false
+        },
+        "rolls": [
+          1,
+          3,
+          4
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 20,
+        "rngConsumed": 3,
+        "flag": 51,
+        "dur": 7
+      },
+      "note": "MAGE 성공: spell_fail 1≤85, dur 0+3+4=7, 마나 10 차감"
+    },
+    {
+      "input": {
+        "spell": "befuddle",
+        "caster": {
+          "class": 5,
+          "level": 7,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 5,
+          "experience": 1000,
+          "mrmagi": false,
+          "mrbefd": false,
+          "mpermt": false,
+          "mnocha": false
+        },
+        "rolls": [
+          100
+        ]
+      },
+      "expected": {
+        "kind": "failed",
+        "mpAfter": 20,
+        "rngConsumed": 1
+      },
+      "note": "MAGE 실패: 100>85, 실패 분기에서 마나 10 차감(magic3.c:700-701)"
+    },
+    {
+      "input": {
+        "spell": "befuddle",
+        "caster": {
+          "class": 5,
+          "level": 7,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 5,
+          "experience": 1000,
+          "mrmagi": false,
+          "mrbefd": false,
+          "mpermt": false,
+          "mnocha": false
+        },
+        "rolls": [
+          1,
+          1,
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 20,
+        "rngConsumed": 3,
+        "flag": 51,
+        "dur": 5
+      },
+      "note": "MAX(5,·) 하한: dur 2 → 5"
+    },
+    {
+      "input": {
+        "spell": "befuddle",
+        "caster": {
+          "class": 5,
+          "level": 7,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 5,
+          "experience": 1000,
+          "mrmagi": true,
+          "mrbefd": false,
+          "mpermt": false,
+          "mnocha": false
+        },
+        "rolls": [
+          1,
+          3,
+          4
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 20,
+        "rngConsumed": 3,
+        "flag": 51,
+        "dur": 3
+      },
+      "note": "MRMAGI 대상: dur 3(굴림은 소비)"
+    },
+    {
+      "input": {
+        "spell": "befuddle",
+        "caster": {
+          "class": 5,
+          "level": 7,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 5,
+          "experience": 1000,
+          "mrmagi": false,
+          "mrbefd": true,
+          "mpermt": false,
+          "mnocha": false
+        },
+        "rolls": [
+          1,
+          3,
+          4
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 20,
+        "rngConsumed": 3,
+        "flag": 51,
+        "dur": 3
+      },
+      "note": "MRBEFD 대상: dur 3(굴림은 소비)"
+    },
+    {
+      "input": {
+        "spell": "befuddle",
+        "caster": {
+          "class": 12,
+          "level": 20,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 5,
+          "experience": 1000,
+          "mrmagi": false,
+          "mrbefd": false,
+          "mpermt": false,
+          "mnocha": false
+        },
+        "rolls": [
+          3,
+          4
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 20,
+        "rngConsumed": 2,
+        "flag": 51,
+        "dur": 7
+      },
+      "note": "DM 시전자: chance 표 밖이라 spell_fail 무굴림(D6)"
+    },
+    {
+      "input": {
+        "spell": "blind",
+        "caster": {
+          "class": 11,
+          "level": 20,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 5,
+          "experience": 1000,
+          "mrmagi": false,
+          "mrbefd": false,
+          "mpermt": false,
+          "mnocha": false
+        },
+        "rolls": []
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 15,
+        "rngConsumed": 0,
+        "flag": 49
+      },
+      "note": "SUB_DM 성공: spell_fail 무굴림, 마나 15 차감, MBLIND"
+    },
+    {
+      "input": {
+        "spell": "blind",
+        "caster": {
+          "class": 12,
+          "level": 20,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 5,
+          "experience": 1000,
+          "mrmagi": false,
+          "mrbefd": false,
+          "mpermt": false,
+          "mnocha": false
+        },
+        "rolls": []
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 15,
+        "rngConsumed": 0,
+        "flag": 49
+      },
+      "note": "DM 성공: spell_fail 무굴림, 마나 15 차감, MBLIND"
+    },
+    {
+      "input": {
+        "spell": "blind",
+        "caster": {
+          "class": 5,
+          "level": 7,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 5,
+          "experience": 1000,
+          "mrmagi": false,
+          "mrbefd": false,
+          "mpermt": false,
+          "mnocha": false
+        },
+        "rolls": [
+          100
+        ]
+      },
+      "expected": {
+        "kind": "failed",
+        "mpAfter": 15,
+        "rngConsumed": 1
+      },
+      "note": "MAGE spell_fail 실패(마나 15 차감) — 라이브에서는 class<SUB_DM 게이트가 먼저 막아 도달 불가"
+    },
+    {
+      "input": {
+        "spell": "fear",
+        "caster": {
+          "class": 5,
+          "level": 7,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 5,
+          "experience": 1000,
+          "mrmagi": false,
+          "mrbefd": false,
+          "mpermt": false,
+          "mnocha": false
+        },
+        "rolls": [
+          5,
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 15,
+        "rngConsumed": 2,
+        "flag": 47,
+        "dur": 650
+      },
+      "note": "MAGE 성공: dur 600+5*10=650, MFEARS"
+    },
+    {
+      "input": {
+        "spell": "fear",
+        "caster": {
+          "class": 5,
+          "level": 7,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 5,
+          "experience": 1000,
+          "mrmagi": false,
+          "mrbefd": false,
+          "mpermt": false,
+          "mnocha": false
+        },
+        "rolls": [
+          5,
+          100
+        ]
+      },
+      "expected": {
+        "kind": "failed",
+        "mpAfter": 15,
+        "rngConsumed": 2
+      },
+      "note": "MAGE 실패: dur 굴림 뒤 spell_fail 실패, 마나는 이미 차감"
+    },
+    {
+      "input": {
+        "spell": "fear",
+        "caster": {
+          "class": 5,
+          "level": 7,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 5,
+          "experience": 1000,
+          "mrmagi": true,
+          "mrbefd": false,
+          "mpermt": false,
+          "mnocha": false
+        },
+        "rolls": [
+          5,
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 15,
+        "rngConsumed": 2,
+        "flag": 47,
+        "dur": 325
+      },
+      "note": "MRMAGI 반감: 650/2=325"
+    },
+    {
+      "input": {
+        "spell": "fear",
+        "caster": {
+          "class": 5,
+          "level": 7,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 5,
+          "experience": 1000,
+          "mrmagi": false,
+          "mrbefd": false,
+          "mpermt": true,
+          "mnocha": false
+        },
+        "rolls": [
+          5,
+          1
+        ]
+      },
+      "expected": {
+        "kind": "resisted",
+        "mpAfter": 15,
+        "rngConsumed": 2
+      },
+      "note": "MPERMT 면역: dur·spell_fail 굴림 2회 소비 뒤 resisted"
+    },
+    {
+      "input": {
+        "spell": "fear",
+        "caster": {
+          "class": 9,
+          "level": 7,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 5,
+          "experience": 1000,
+          "mrmagi": false,
+          "mrbefd": false,
+          "mpermt": true,
+          "mnocha": false
+        },
+        "rolls": [
+          5
+        ]
+      },
+      "expected": {
+        "kind": "resisted",
+        "mpAfter": 15,
+        "rngConsumed": 1
+      },
+      "note": "MPERMT 면역 + INVINCIBLE: spell_fail 무굴림이라 굴림 1회"
+    },
+    {
+      "input": {
+        "spell": "silence",
+        "caster": {
+          "class": 11,
+          "level": 20,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 5,
+          "experience": 1000,
+          "mrmagi": false,
+          "mrbefd": false,
+          "mpermt": false,
+          "mnocha": false
+        },
+        "rolls": []
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 18,
+        "rngConsumed": 0,
+        "flag": 48,
+        "dur": 3600
+      },
+      "note": "SUB_DM 성공: 굴림 0, dur 3600, MSILNC"
+    },
+    {
+      "input": {
+        "spell": "silence",
+        "caster": {
+          "class": 11,
+          "level": 20,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 5,
+          "experience": 1000,
+          "mrmagi": true,
+          "mrbefd": false,
+          "mpermt": false,
+          "mnocha": false
+        },
+        "rolls": []
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 18,
+        "rngConsumed": 0,
+        "flag": 48,
+        "dur": 1800
+      },
+      "note": "MRMAGI 반감: 3600/2=1800"
+    },
+    {
+      "input": {
+        "spell": "silence",
+        "caster": {
+          "class": 5,
+          "level": 7,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 5,
+          "experience": 1000,
+          "mrmagi": false,
+          "mrbefd": false,
+          "mpermt": false,
+          "mnocha": false
+        },
+        "rolls": [
+          100
+        ]
+      },
+      "expected": {
+        "kind": "failed",
+        "mpAfter": 18,
+        "rngConsumed": 1
+      },
+      "note": "MAGE spell_fail 실패: 굴림 1, 마나 12 차감 — 라이브에서는 class<SUB_DM 게이트가 먼저 막아 도달 불가"
+    },
+    {
+      "input": {
+        "spell": "charm",
+        "caster": {
+          "class": 5,
+          "level": 10,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 10,
+          "experience": 1000,
+          "mrmagi": false,
+          "mrbefd": false,
+          "mpermt": false,
+          "mnocha": false
+        },
+        "rolls": [
+          10
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 15,
+        "rngConsumed": 1,
+        "flag": 50,
+        "dur": 400
+      },
+      "note": "동레벨 성공: dur 300+10*10=400, MCHARM"
+    },
+    {
+      "input": {
+        "spell": "charm",
+        "caster": {
+          "class": 5,
+          "level": 10,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 11,
+          "experience": 1000,
+          "mrmagi": false,
+          "mrbefd": false,
+          "mpermt": false,
+          "mnocha": false
+        },
+        "rolls": [
+          10
+        ]
+      },
+      "expected": {
+        "kind": "resisted",
+        "mpAfter": 15,
+        "rngConsumed": 1
+      },
+      "note": "반탄: 시전자 레벨 < 대상 레벨, 마나 15 차감"
+    },
+    {
+      "input": {
+        "spell": "charm",
+        "caster": {
+          "class": 5,
+          "level": 10,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 10,
+          "experience": 1000,
+          "mrmagi": false,
+          "mrbefd": false,
+          "mpermt": false,
+          "mnocha": true
+        },
+        "rolls": [
+          10
+        ]
+      },
+      "expected": {
+        "kind": "resisted",
+        "mpAfter": 15,
+        "rngConsumed": 1
+      },
+      "note": "반탄: MNOCHA, 마나 15 차감"
+    },
+    {
+      "input": {
+        "spell": "charm",
+        "caster": {
+          "class": 5,
+          "level": 10,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 10,
+          "experience": 1000,
+          "mrmagi": true,
+          "mrbefd": false,
+          "mpermt": false,
+          "mnocha": false
+        },
+        "rolls": [
+          10
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 15,
+        "rngConsumed": 1,
+        "flag": 50,
+        "dur": 200
+      },
+      "note": "MRMAGI 반감: 400/2=200"
+    },
+    {
+      "input": {
+        "spell": "drainExp",
+        "caster": {
+          "class": 12,
+          "level": 20,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 5,
+          "experience": 1000,
+          "mrmagi": false,
+          "mrbefd": false,
+          "mpermt": false,
+          "mnocha": false
+        },
+        "rolls": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 30,
+        "rngConsumed": 5,
+        "expLoss": 180
+      },
+      "note": "DM L20: dice(5,5,1)=6 → 180"
+    },
+    {
+      "input": {
+        "spell": "drainExp",
+        "caster": {
+          "class": 12,
+          "level": 20,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 5,
+          "experience": 100,
+          "mrmagi": false,
+          "mrbefd": false,
+          "mpermt": false,
+          "mnocha": false
+        },
+        "rolls": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 30,
+        "rngConsumed": 5,
+        "expLoss": 100
+      },
+      "note": "MIN(loss, exp) 절단: 180 → 100"
+    },
+    {
+      "input": {
+        "spell": "drainExp",
+        "caster": {
+          "class": 12,
+          "level": 20,
+          "intBonus": 0,
+          "mpCurrent": 30
+        },
+        "target": {
+          "level": 5,
+          "experience": 0,
+          "mrmagi": false,
+          "mrbefd": false,
+          "mpermt": false,
+          "mnocha": false
+        },
+        "rolls": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "expected": {
+        "kind": "applied",
+        "mpAfter": 30,
+        "rngConsumed": 5,
+        "expLoss": 0
+      },
+      "note": "경험치 0 대상: expLoss 0"
+    }
+  ]
+}

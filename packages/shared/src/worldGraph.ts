@@ -94,7 +94,8 @@ export type ItemInstance = { instanceId: string } & ObjectProperties & { contain
  *
  * 라이브 가변 필드(hpcur·mpcur·`nextActionAt`·`lastRegenAt`·enemies)는 tick/전투가 in-place
  * 변경한다(occupants 선례, immutability 규칙 승인 예외). `flags`는 creatures.json과 동일한
- * hex string 표현을 유지한다(콘텐츠, 불변). `enemies`는 적 characterId/instanceId seam으로
+ * hex string 표현을 유지한다(콘텐츠, 불변). 예외로 플레이어 디버프 시전(#230 `applyDebuffToCreature`)과
+ * autonomic 만료 처리는 `F_SET`·`F_CLR`이 만든 새 문자열을 다시 대입한다. `enemies`는 적 characterId/instanceId seam으로
  * 부팅 시 빈 배열이며 E6 전투가 채운다.
  */
 export type CreatureInstance = {
@@ -150,7 +151,8 @@ export type CreatureInstance = {
    * blast-radius 회피). 소스 JSON은 항상 두 키를 보유하므로 인스턴스 생성이 실값을 채운다(experience/alignment는
    * 부호 있는 정수 가능 — alignment는 선/악 축이라 음수 유효).
    *
-   *   - `experience`: 몬스터 처치 시 분배할 경험치(기준 값, read-only).
+   *   - `experience`: 몬스터 처치 시 분배할 경험치. 인스턴스 생성 시 기준 값을 옮기고, 플레이어 백치술
+   *     시전이 깎는다(server `applyDebuffToCreature`, #230).
    *   - `alignment`: 성향 값(선/악 축). 처치 시 플레이어 alignment 변동 판정 입력.
    */
   experience?: number
