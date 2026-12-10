@@ -81,8 +81,16 @@ function checkObjectGates(
   return undefined
 }
 
-/** 소지품 하나를 컨테이너에 넣는 판정을 한다. */
-export function resolvePut(input: PutInput): PutOutcome {
+/** 1~2행 컨테이너 게이트 결과 — 단일·`모두` 넣기가 공유한다(`모두` 분기 1377-1384는 이 뒤다). */
+export type PutContainerOutcome =
+  | { readonly kind: 'container-not-found' }
+  | { readonly kind: 'not-container' }
+  | { readonly kind: 'found'; readonly target: ContainerTarget }
+
+/** 1~2행 — 컨테이너 탐색(소지품 → 방 바닥 → 착용)과 OCONTN 판정. */
+export function resolvePutContainer(
+  input: Pick<PutInput, 'inventory' | 'room' | 'container' | 'observerFlags'>,
+): PutContainerOutcome {
   const target = resolveContainer({
     inventory: input.inventory,
     room: input.room,
@@ -91,6 +99,14 @@ export function resolvePut(input: PutInput): PutOutcome {
   })
   if (target === undefined) return { kind: 'container-not-found' }
   if (!F_ISSET(target.container.flags, OCONTN)) return { kind: 'not-container' }
+  return { kind: 'found', target }
+}
+
+/** 소지품 하나를 컨테이너에 넣는 판정을 한다. */
+export function resolvePut(input: PutInput): PutOutcome {
+  const gate = resolvePutContainer(input)
+  if (gate.kind !== 'found') return gate
+  const { target } = gate
 
   const object = resolveUnwornTarget(input.inventory, input.object, input.observerFlags)
   if (object === undefined) return { kind: 'object-not-found' }

@@ -297,24 +297,20 @@ describe('createPutHandler — 지목·조립 방어선', () => {
       'all+이름 필터',
       { type: 'item:put', all: true, target: '장', containerTarget: '자루', id: 'c1' },
     ],
-  ])('%s는 아직 지원하지 않아 rule_rejected, 상태·은신 불변', (_label, command) => {
-    const h = setupItemHandler({ inventory: [bag(), sword()] })
-    const before = h.registry.get(ACTOR_ID)
+  ])(
+    '%s는 `모두` 넣기로 처리돼 inventory:removed·item:put을 돌려주고 은신을 푼다',
+    (_label, command) => {
+      const h = setupItemHandler({ inventory: [bag(), sword()] })
 
-    const events = normalizeHandlerEvents(createPutHandler(h.deps)(command, ACTOR))
+      const events = normalizeHandlerEvents(createPutHandler(h.deps)(command, ACTOR))
 
-    expect(events).toEqual([
-      {
-        type: 'error',
-        code: 'rule_rejected',
-        message: '아직 지원하지 않는 명령입니다.',
-        correlationId: 'c1',
-      },
-    ])
-    expect(h.registry.get(ACTOR_ID)).toBe(before)
-    expect(h.marks).toEqual([])
-    expect(h.deps.releaseStealth).not.toHaveBeenCalled()
-  })
+      expect(events).toEqual([
+        { type: 'inventory:removed', ids: [SWORD_ID] },
+        { type: 'item:put', items: ['장검'], containerName: '자루', destroyed: [] },
+      ])
+      expect(h.deps.releaseStealth).toHaveBeenCalledWith(ACTOR_ID)
+    },
+  )
 
   it.each<[string, ClientCommand]>([
     ['물건 지목 없음', { type: 'item:put', containerTarget: '자루', id: 'c1' }],

@@ -12,18 +12,22 @@ import type { ItemCommandDeps } from '../itemCommandDeps.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
 import { sendItemObservers } from './itemObservers.js'
 import { toDropSelector } from './drop.js'
+import { handlePutAll } from './putAll.js'
 
 /**
  * item:put 핸들러 — 미착용 소지품 하나를 컨테이너(소지 → 방 바닥 → 착용 순)에 넣는다. 오라클 `drop` 2인자 분기
- * (command2.c:1344-1438)다(스펙 §3.1·§3.2·§3.3, D5·D6·D8·D10).
+ * (command2.c:1344-1438)다(스펙 §3.1·§3.2·§3.3, D5·D6·D8·D10). `all`(`모두`·`모든X`)은 `handlePutAll`
+ * (`putAll.ts`, 오라클 `drop_all_obj`)로 넘긴다.
  *
  * 판정(컨테이너 탐색·OCONTN·물건 해석·자기 자신·퀘스트·ONEWEV·용량·중첩·OCNDES)은 순수 게이트 `resolvePut`
  * (`items/put.ts`)이 맡고, 핸들러는 라이브 조회·flags 합성·결과 사상·상태 변경·마킹·전송만 한다.
  *
  * ## 처리 순서
- * narrow → 라이브 조회 → 방 해석 → `all` 가드 → 지목 접기(물건·컨테이너, 없으면 bad_payload) → 은신 해제 →
- * flags 합성 1회 → `resolvePut` → 거부 문구 또는 성공 처리. 넣기는 오라클 `drop` 함수 경로라 1278의 은신 해제가
- * 판정보다 앞서고 거부돼도 풀린다. `all`·지목 오류는 지목 검증 단계라 풀지 않는다(버리기 핸들러 선례).
+ * narrow → 라이브 조회 → 방 해석 → 컨테이너 지목 접기 → (`all`이면 은신 해제 → flags 합성 → `handlePutAll`) →
+ * 물건 지목 접기(없으면 bad_payload) → 은신 해제 → flags 합성 1회 → `resolvePut` → 거부 문구 또는 성공 처리.
+ * 넣기는 오라클 `drop` 함수 경로라 1278의 은신 해제가 판정보다 앞서고 거부돼도 풀린다 — `모두` 분기(1377-1384)도
+ * 1278 뒤라 같다. 지목 오류는 지목 검증 단계라 풀지 않는다(버리기 핸들러 선례). `all`이면 물건 지목 접기를
+ * 건너뛴다 — `{all, target}`의 target은 이름 필터다.
  *
  * ## 성공 처리
  * - 소지·착용 컨테이너(`putIntoOwned`): 물건을 소지품에서 빼고 컨테이너를 `toContainedObject(물건)`을 붙이고
@@ -46,7 +50,7 @@ import { toDropSelector } from './drop.js'
  * 반환:
  *   - 성공 → 위 본인 이벤트 배열.
  *   - 게임 규칙 거부 → `error{rule_rejected, 오라클 문구}` 1개(id 있으면 correlationId 반향). 상태·마킹·관찰 전송 없음.
- *   - `all` 지목(`모두` 넣기, 아직 미연결) → `error{rule_rejected}`("아직 지원하지 않는 명령입니다.") — 상태 불변.
+ *   - `all` 지목 → `handlePutAll`의 반환(`putAll.ts` 헤더).
  *   - 물건·컨테이너 지목 형태 오류(스키마 refine이 막아 라이브 도달 불가) → `error{bad_payload}`.
  *   - 라이브 미등록 actor·방 미해석 → `error{internal}`(조립 오류).
  */
@@ -86,9 +90,6 @@ function rejectMessage(outcome: Extract<PutOutcome, { kind: RejectKind }>): stri
     ? fullMessage(outcome.containerName)
     : REJECT_MESSAGES[outcome.kind]
 }
-
-/** `모두` 넣기 임시 거부 문구 — 실제 경로는 후속 작업이 연결한다. */
-const UNSUPPORTED_MESSAGE = '아직 지원하지 않는 명령입니다.'
 
 /** 소지품에서 그 참조를 뺀 새 배열. */
 function withoutObject(
@@ -206,13 +207,18 @@ export function createPutHandler(deps: ItemCommandDeps): CommandHandler {
       return makeErrorEvent('internal', '현재 방을 찾을 수 없습니다', command.id)
     }
 
-    // `모두` 넣기는 아직 처리하지 않는다 — 지목 접기 전에 끊어 {all, target}이 이름 지목으로 접히지 않게 한다.
+    const containerSelector = toContainerSelector(command)
+    if (containerSelector === undefined) {
+      return makeErrorEvent('bad_payload', BAD_PAYLOAD_MESSAGE, command.id)
+    }
+    // `모두` 넣기 — 물건 지목 접기 전에 갈라 {all, target}이 이름 지목으로 접히지 않게 한다. 은신은 판정 전에 푼다(1278).
     if (command.all === true) {
-      return makeErrorEvent('rule_rejected', UNSUPPORTED_MESSAGE, command.id)
+      const current = deps.releaseStealth(actor.characterId) ?? live
+      const flags = composeCharacterFlags(current.character, deps.now())
+      return handlePutAll(deps, current, room, command, containerSelector, flags)
     }
     const objectSelector = toDropSelector(command)
-    const containerSelector = toContainerSelector(command)
-    if (objectSelector === undefined || containerSelector === undefined) {
+    if (objectSelector === undefined) {
       return makeErrorEvent('bad_payload', BAD_PAYLOAD_MESSAGE, command.id)
     }
 
