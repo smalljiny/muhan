@@ -427,6 +427,36 @@ describe('자동 도주 — 출발 방 동결', () => {
     expect(rounds.map((e) => e.creatureInstanceId)).toEqual([VICTIM])
     expect(h.creatureIn(h.arena, second)?.nextActionAt).toBe(secondBefore)
   })
+  it('다른 플레이어가 남아 출발 방이 활성이어도 같은 tick의 둘째 몬스터는 도망한 A를 공격하지 않는다', async () => {
+    const hpAfter = hpAfterHit(player(A, A_NAME, ARENA))
+    const second = `${ARENA}:c1`
+    const h = harness({
+      arenaCreatures: [
+        monster(VICTIM, '고블린', { enemies: [A] }),
+        monster(second, '오크', { enemies: [A] }),
+      ],
+      seeds: [
+        player(A, A_NAME, ARENA, { wimpy: { threshold: hpAfter } }),
+        player(B, B_NAME, ARENA),
+      ],
+    })
+    h.arena.exits.push(NORTH_TO_REVIVE)
+    await h.enter(A)
+    await h.enter(B)
+    h.clearSent()
+
+    // 예산 3: 첫 몬스터 근접 명중 + A 반격 빗맞음 + 출구 굴림 성공. B가 남아 ARENA는 활성으로 남지만, 둘째
+    // 몬스터의 표적 A는 이미 방에 없어 공격을 건너뛴다. B는 적이 아니고 몬스터는 비선공이라 굴림 0.
+    tick(h, [MONSTER_HIT, MISS, FLEE_PASS])
+
+    expect(h.live(A).currentRoom).toBe(REVIVE)
+    expect(h.arena.occupants.has(A)).toBe(false)
+    expect(h.arena.occupants.has(B)).toBe(true)
+    const rounds = h.eventsFor(A).filter((e) => e.type === 'combat:round')
+    expect(rounds.map((e) => e.creatureInstanceId)).toEqual([VICTIM])
+    expect(fleeEvents(h, A)).toHaveLength(1)
+    expect(h.eventsFor(B).filter((e) => e.type.startsWith('combat:'))).toEqual([])
+  })
 })
 
 describe('자동 도주 — bounced(레벨 제한 되돌아옴)', () => {

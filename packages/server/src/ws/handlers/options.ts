@@ -44,6 +44,11 @@ export interface OptionsHandlerDeps {
 
 const LIVE_MISSING = '캐릭터 라이브 상태를 찾을 수 없습니다'
 
+/** 옵션 키 망라성 검사 — `optionKeySchema`에 키가 늘면(#206) 처리 누락이 컴파일 오류로 드러난다. */
+function assertNeverOption(option: never): never {
+  throw new Error(`처리하지 않은 옵션 키: ${String(option)}`)
+}
+
 /** 갱신한 캐릭터를 새 라이브 엔트리로 register한 뒤 1회 마킹한다. */
 function commit(deps: OptionsHandlerDeps, live: LiveCharacter, updated: Character): void {
   deps.liveRegistry.register({ ...live, character: updated })
@@ -61,9 +66,15 @@ export function createSetOptionHandler(deps: OptionsHandlerDeps): CommandHandler
     const live = deps.liveRegistry.get(actor.characterId)
     if (live === undefined) return makeErrorEvent('internal', LIVE_MISSING, command.id)
 
-    const updated = setWimpy(live.character, resolveWimpyThreshold(command.value))
-    commit(deps, live, updated)
-    return [{ type: 'character:options', wimpy: updated.wimpy?.threshold ?? null }]
+    switch (command.option) {
+      case 'wimpy': {
+        const updated = setWimpy(live.character, resolveWimpyThreshold(command.value))
+        commit(deps, live, updated)
+        return [{ type: 'character:options', wimpy: updated.wimpy?.threshold ?? null }]
+      }
+      default:
+        return assertNeverOption(command.option)
+    }
   }
 }
 
@@ -78,7 +89,12 @@ export function createClearOptionHandler(deps: OptionsHandlerDeps): CommandHandl
     const live = deps.liveRegistry.get(actor.characterId)
     if (live === undefined) return makeErrorEvent('internal', LIVE_MISSING, command.id)
 
-    commit(deps, live, setWimpy(live.character, null))
-    return [{ type: 'character:optionCleared', option: command.option }]
+    switch (command.option) {
+      case 'wimpy':
+        commit(deps, live, setWimpy(live.character, null))
+        return [{ type: 'character:optionCleared', option: command.option }]
+      default:
+        return assertNeverOption(command.option)
+    }
   }
 }

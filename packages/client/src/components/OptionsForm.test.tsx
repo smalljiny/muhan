@@ -52,6 +52,16 @@ describe('OptionsForm', () => {
     expect(onSet.mock.calls).toEqual([[value]])
   })
 
+  it('trims surrounding whitespace around an integer before calling onSet', async () => {
+    const { user, onSet, input, setButton } = renderForm()
+
+    await user.type(input, '  30  ')
+    await user.click(setButton)
+
+    expect(onSet.mock.calls).toEqual([[30]])
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it.each(['1.5', 'abc', '2147483648', '-2147483649', '3e2', '+3', '--1', '1 2'])(
     'does not call onSet for %s',
     async (text) => {
