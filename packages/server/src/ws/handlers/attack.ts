@@ -35,8 +35,8 @@ import { broadcastToObservers } from '../observerBroadcast.js'
 import { withOpenerAwards } from '../withOpenerAwards.js'
 import { toRoomTargetSelector } from '../targetSelector.js'
 import type { ReleaseStealth } from '../stealthRelease.js'
-import { buildUnveiledEvent, type ReleaseInvisibility } from '../invisibilityRelease.js'
-import { withLead } from './castUnveil.js'
+import type { PresenceBroadcaster } from '../presenceBroadcaster.js'
+import { unveiledLead, withLead, type ReleaseInvisibility } from '../invisibilityRelease.js'
 
 /**
  * attack 핸들러 의존성 seam(전역 금지 — 인자 주입).
@@ -97,6 +97,11 @@ export interface AttackHandlerDeps extends DeathSeams {
    * 공격 주문·디버프 4종의 해제를 한다. 다른 해제 지점과 같은 참조다(#3).
    */
   readonly releaseInvisibility: ReleaseInvisibility
+  /**
+   * presence 방송기(#229) — 근접 공격은 쓰지 않고, 시전 핸들러의 버프 경로가 은둔법 적용 뒤 대상의 `concealed`를
+   * 투명을 못 보는 관찰자에게 보낼 때 쓴다. wiring의 진입·이동·은신 경로와 같은 인스턴스다(#3).
+   */
+  readonly presence: Pick<PresenceBroadcaster, 'broadcastVisibility'>
   readonly logger: Pick<EntryLogger, 'error'>
 }
 
@@ -342,14 +347,11 @@ export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
     //      싣는다(방 점유자 몫은 헬퍼가 보냈다). 엔트리가 바뀌었으면 아래 재합성이 PINVIS도 함께 뺀다.
     const unveil = deps.releaseInvisibility(actor.characterId, 'attack')
     const current = unveil.live ?? stealthReleased
-    const lead: ServerEvent[] = unveil.unveiled
-      ? [
-          buildUnveiledEvent(
-            { characterId: actor.characterId, name: current.character.name },
-            'attack',
-          ),
-        ]
-      : []
+    const lead = unveiledLead(
+      { characterId: actor.characterId, name: current.character.name },
+      'attack',
+      unveil.unveiled,
+    )
     const combatFlags = current === live ? flags : composeCharacterFlags(current.character, now)
 
     // (8) 전투상태 재조립 + 교체 등록(D4) — 레벨업·장비 변경이 다음 공격에 자동 반영되고,

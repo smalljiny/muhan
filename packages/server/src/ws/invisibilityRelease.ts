@@ -82,6 +82,28 @@ export function buildUnveiledEvent(
   }
 }
 
+/**
+ * 본인 응답 선두 이벤트 — 활성 투명을 풀었으면 `[world:unveiled]`, 아니면 빈 배열이다. 핸들러(공격 주문·디버프
+ * 4종·근접 공격)는 이후 응답(거부 포함) 앞에 `withLead`로 붙인다(오라클은 해제 문구를 결과보다 먼저 출력한다).
+ */
+export function unveiledLead(
+  actor: { readonly characterId: string; readonly name: string },
+  cause: UnveilCause,
+  unveiled: boolean,
+): readonly ServerEvent[] {
+  return unveiled ? [buildUnveiledEvent(actor, cause)] : []
+}
+
+/** 선두 이벤트를 응답 앞에 붙인다. 선두가 없으면 응답 모양(단일·배열)을 그대로 둔다. */
+export function withLead(
+  lead: readonly ServerEvent[],
+  response: ServerEvent | readonly ServerEvent[],
+): ServerEvent | readonly ServerEvent[] {
+  if (lead.length === 0) return response
+  // 배열은 `type`을 갖지 않는다 — `Array.isArray`는 readonly 배열을 좁히지 못해 `in`으로 가른다.
+  return 'type' in response ? [...lead, response] : [...lead, ...response]
+}
+
 const SINVIS_KEY = String(SPELL_NO.SINVIS)
 
 /** SINVIS 키를 뺀 새 문서 — 다른 버프는 그대로 둔다. */

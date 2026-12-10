@@ -1,9 +1,19 @@
-import type { CreatureInstance, MagicObservedEvent, ServerEvent, SupportEffect } from 'shared'
+import type {
+  BuffEffectKind,
+  CreatureInstance,
+  MagicObservedEvent,
+  ServerEvent,
+  SupportEffect,
+} from 'shared'
+import type { BuffCastResult } from '../../magic/castBuff.js'
+import type { BuffCastRule } from '../../magic/buffSpells.js'
 import type { DebuffCastResult } from '../../magic/castDebuff.js'
 import type { CastOffensiveResult, CastOffensiveSelfResult } from '../../magic/castOffensive.js'
 import type { DebuffCastRule } from '../../magic/debuffSpells.js'
 import type { SupportCastResult } from '../../magic/castSupport.js'
+import type { BuffTargetResult } from '../buffCastGates.js'
 import type { SupportTargetResult } from '../castGates.js'
+import type { ActorRef } from '../observerBroadcast.js'
 
 /**
  * 시전 결과·관찰자 이벤트 빌더 — `cast.ts` 핸들러가 실행 결과를 와이어 이벤트로 사상할 때 쓴다(스펙 §3.1).
@@ -22,9 +32,6 @@ export type CastExecution =
       readonly result: CastOffensiveResult
     }
   | { readonly kind: 'self'; readonly result: CastOffensiveSelfResult }
-
-/** 시전자 참조 — 관찰자·대상 통지의 `actor`(occupantRef, 스키마에서 파생한다). */
-type ActorRef = MagicObservedEvent['actor']
 
 /** 와이어 `magic:cast` — 스키마에서 파생한다. */
 export type MagicCastEvent = Extract<ServerEvent, { type: 'magic:cast' }>
@@ -186,4 +193,68 @@ export function buildDebuffObservedEvent(
     targetName,
     resisted,
   }
+}
+
+/** 해석이 끝난 버프 대상 — 거부 갈래를 뺀 `resolveBuffTarget` 결과(self 또는 같은 방 player). */
+export type ResolvedBuffTarget = Exclude<BuffTargetResult, { readonly kind: 'rejected' }>
+
+/** 와이어 버프 대상 — 대상 id는 싣지 않고 이름만 싣는다. */
+function wireBuffTarget(
+  target: ResolvedBuffTarget,
+): { readonly kind: 'self' } | { readonly kind: 'player'; readonly name: string } {
+  return target.kind === 'self' ? { kind: 'self' } : { kind: 'player', name: target.name }
+}
+
+/**
+ * 버프 본인 결과 `magic:cast`를 짓는다(#229 스펙 §3.4 8단계·§3.11).
+ *   - spell_fail → 기존 failed.
+ *   - 적용 → buffed{target, effect, extended}. effect는 표 행(`rule.effect`), extended는 시전 방 RPMEXT 여부다.
+ * 은둔법 전투 중 거부(`rejected`)는 호출부가 `error{rule_rejected}`로 답하므로 이 빌더의 입력이 아니다.
+ */
+export function buildBuffCastEvent(
+  spellName: string,
+  rule: BuffCastRule,
+  result: Exclude<BuffCastResult, { readonly kind: 'rejected' }>,
+  target: ResolvedBuffTarget,
+): MagicCastEvent {
+  if (result.kind === 'failed') return { type: 'magic:cast', outcome: 'failed', spellName }
+  return {
+    type: 'magic:cast',
+    outcome: 'buffed',
+    spellName,
+    target: wireBuffTarget(target),
+    effect: rule.effect,
+    extended: result.extended,
+  }
+}
+
+/** 와이어 `magic:buffReceived` — 스키마에서 파생한다. */
+type MagicBuffReceivedEvent = Extract<ServerEvent, { type: 'magic:buffReceived' }>
+
+/**
+ * 버프 대상 통지 `magic:buffReceived`를 짓는다(#229 스펙 §3.11). 타인 시전의 대상 1명만 받는다. actor `null`은
+ * 시전자가 그 수신자에게 투명하다는 뜻이다(D20 — 호출부가 `actorRefFor`로 계산한다). RPMEXT 여부는 싣지 않는다.
+ */
+export function buildBuffReceivedEvent(
+  actor: ActorRef | null,
+  spellName: string,
+  effect: BuffEffectKind,
+): MagicBuffReceivedEvent {
+  return { type: 'magic:buffReceived', actor, spellName, effect }
+}
+
+/** 와이어 `magic:buffObserved` — 스키마에서 파생한다. */
+type MagicBuffObservedEvent = Extract<ServerEvent, { type: 'magic:buffObserved' }>
+
+/**
+ * 버프 관찰자 통지 `magic:buffObserved`를 짓는다(#229 스펙 §3.11). 자기 시전은 target self, 타인 시전은
+ * player{name}이다. 시전자·대상이 투명하게 보이는 관찰자 거르기는 공용 관찰자 전송이 맡는다.
+ */
+export function buildBuffObservedEvent(
+  actor: ActorRef,
+  spellName: string,
+  effect: BuffEffectKind,
+  target: ResolvedBuffTarget,
+): MagicBuffObservedEvent {
+  return { type: 'magic:buffObserved', actor, spellName, effect, target: wireBuffTarget(target) }
 }

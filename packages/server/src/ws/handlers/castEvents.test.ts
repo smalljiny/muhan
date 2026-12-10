@@ -1,8 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import { SPELL_NO, serverEventSchema } from 'shared'
+import { BUFF_CAST_RULES, type BuffCastRule } from '../../magic/buffSpells.js'
 import { DEBUFF_CAST_RULES, type DebuffCastRule } from '../../magic/debuffSpells.js'
 import { MBEFUD } from '../../world/hexFlags.js'
+import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import {
+  buildBuffCastEvent,
+  buildBuffObservedEvent,
+  buildBuffReceivedEvent,
   buildDebuffCastEvent,
   buildDebuffObservedEvent,
   buildMagicReceivedEvent,
@@ -91,6 +96,87 @@ describe('buildMagicReceivedEvent', () => {
       actor,
       spellName: '회복',
       effect: { kind: 'heal', amount: 4 },
+    })
+    expect(serverEventSchema.safeParse(event).success).toBe(true)
+  })
+})
+
+// ── 버프(#229, 스펙 §3.4·§3.11) ──────────────────────────────────────────────
+
+function buffRuleOf(spellNo: number): BuffCastRule {
+  const rule = BUFF_CAST_RULES.get(spellNo)
+  if (rule === undefined) throw new Error(`BUFF_CAST_RULES에 ${spellNo}가 없다`)
+  return rule
+}
+
+const PLAYER_TARGET = { kind: 'player', characterId: 'char-2', name: '조력자' } as const
+
+describe('buildBuffCastEvent', () => {
+  it('failed는 기존 magic:cast failed다', () => {
+    const event = buildBuffCastEvent('수호진', buffRuleOf(SPELL_NO.SPROTE), { kind: 'failed' }, {
+      kind: 'self',
+    })
+    expect(event).toEqual({ type: 'magic:cast', outcome: 'failed', spellName: '수호진' })
+    expect(serverEventSchema.safeParse(event).success).toBe(true)
+  })
+
+  it('applied 자기 시전은 buffed{target self, effect, extended}다', () => {
+    const applied = { kind: 'applied', target: makeCharacter(), dur: 600, extended: true } as const
+    const event = buildBuffCastEvent('발광', buffRuleOf(SPELL_NO.SLIGHT), applied, { kind: 'self' })
+    expect(event).toEqual({
+      type: 'magic:cast',
+      outcome: 'buffed',
+      spellName: '발광',
+      target: { kind: 'self' },
+      effect: 'light',
+      extended: true,
+    })
+    expect(serverEventSchema.safeParse(event).success).toBe(true)
+  })
+
+  it('applied 타인 시전은 target player{name}만 싣는다(대상 id는 와이어에 없다)', () => {
+    const applied = { kind: 'applied', target: makeCharacter(), dur: 1200, extended: false } as const
+    const event = buildBuffCastEvent('수호진', buffRuleOf(SPELL_NO.SPROTE), applied, PLAYER_TARGET)
+    expect(event).toEqual({
+      type: 'magic:cast',
+      outcome: 'buffed',
+      spellName: '수호진',
+      target: { kind: 'player', name: '조력자' },
+      effect: 'protection',
+      extended: false,
+    })
+    expect(serverEventSchema.safeParse(event).success).toBe(true)
+  })
+})
+
+describe('buildBuffReceivedEvent', () => {
+  it.each([
+    ['시전자 참조', ACTOR],
+    ['null(시전자가 수신자에게 투명, D20)', null],
+  ] as const)('actor %s를 그대로 싣고 와이어를 통과한다', (_label, actor) => {
+    const event = buildBuffReceivedEvent(actor, '은둔법', 'invisibility')
+    expect(event).toEqual({
+      type: 'magic:buffReceived',
+      actor,
+      spellName: '은둔법',
+      effect: 'invisibility',
+    })
+    expect(serverEventSchema.safeParse(event).success).toBe(true)
+  })
+})
+
+describe('buildBuffObservedEvent', () => {
+  it.each([
+    ['자기 시전', { kind: 'self' } as const, { kind: 'self' }],
+    ['타인 시전', PLAYER_TARGET, { kind: 'player', name: '조력자' }],
+  ] as const)('%s의 target을 와이어 모양으로 싣는다', (_label, target, wire) => {
+    const event = buildBuffObservedEvent(ACTOR, '방열진', 'resistFire', target)
+    expect(event).toEqual({
+      type: 'magic:buffObserved',
+      actor: ACTOR,
+      spellName: '방열진',
+      effect: 'resistFire',
+      target: wire,
     })
     expect(serverEventSchema.safeParse(event).success).toBe(true)
   })

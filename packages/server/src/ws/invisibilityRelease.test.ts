@@ -14,6 +14,8 @@ import {
   buildUnveiledEvent,
   createInvisibilityRelease,
   noReleaseInvisibility,
+  unveiledLead,
+  withLead,
 } from './invisibilityRelease.js'
 
 /**
@@ -293,5 +295,41 @@ describe('buildUnveiledEvent', () => {
       actor: { characterId: ACTOR, name: '은둔자' },
       cause: 'blind',
     })
+  })
+})
+
+describe('withLead', () => {
+  const ERROR: ServerEvent = {
+    type: 'error',
+    code: 'rule_rejected',
+    message: '거부',
+  }
+  const UNVEILED: ServerEvent = {
+    type: 'world:unveiled',
+    actor: { characterId: 'char-1', name: '은둔자' },
+    cause: 'befuddle',
+  }
+
+  it('선두 이벤트가 없으면 응답을 그대로 돌려준다(단일 이벤트 모양 유지)', () => {
+    expect(withLead([], ERROR)).toBe(ERROR)
+    const events = [ERROR]
+    expect(withLead([], events)).toBe(events)
+  })
+
+  it('선두 이벤트가 있으면 단일·배열 응답 모두 앞에 붙인 배열을 돌려준다', () => {
+    expect(withLead([UNVEILED], ERROR)).toEqual([UNVEILED, ERROR])
+    expect(withLead([UNVEILED], [ERROR, ERROR])).toEqual([UNVEILED, ERROR, ERROR])
+  })
+})
+
+describe('unveiledLead', () => {
+  const ACTOR = { characterId: 'char-1', name: '은둔자' }
+
+  it('활성 해제면 본인 몫 world:unveiled 1건을 싣는다', () => {
+    expect(unveiledLead(ACTOR, 'attack', true)).toEqual([buildUnveiledEvent(ACTOR, 'attack')])
+  })
+
+  it('해제하지 않았으면 빈 배열이다', () => {
+    expect(unveiledLead(ACTOR, 'offensive', false)).toEqual([])
   })
 })

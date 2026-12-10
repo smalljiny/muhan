@@ -24,7 +24,8 @@ import { refreshCombatState } from '../refreshCombatState.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import type { CastHandlerDeps } from './cast.js'
 import { buildDebuffCastEvent, buildDebuffObservedEvent } from './castEvents.js'
-import { castUnveil, withLead } from './castUnveil.js'
+import { castUnveil } from './castUnveil.js'
+import { withLead } from '../invisibilityRelease.js'
 
 /** 디버프 시전 경로 의존 — cast 핸들러 seam의 부분집합이다(계획 T5.5). 원장·사망 seam·벽시계는 쓰지 않는다. */
 export type CastDebuffDeps = Pick<

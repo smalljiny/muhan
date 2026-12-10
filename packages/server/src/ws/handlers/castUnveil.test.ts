@@ -1,12 +1,12 @@
 import { describe, it, expect, vi } from 'vitest'
-import { SPELL_NO, type Character, type ServerEvent } from 'shared'
+import { SPELL_NO, type Character } from 'shared'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { F_ISSET, PINVIS } from '../../world/hexFlags.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { assemblePlayerCombatState } from '../../combat/assemblePlayerCombatState.js'
 import type { ReleaseInvisibility } from '../invisibilityRelease.js'
-import { castUnveil, withLead } from './castUnveil.js'
+import { castUnveil } from './castUnveil.js'
 
 /**
  * 시전 경로 공용 투명 해제 단계(#229, PD9) — 게이트 ⑧ 통과 뒤 해제하고, 엔트리가 바뀌었으면 같은 `now`로
@@ -110,29 +110,5 @@ describe('castUnveil', () => {
     expect(result.live).toBe(live)
     expect(result.state).toBe(input.state)
     expect(result.lead).toEqual([])
-  })
-})
-
-describe('withLead', () => {
-  const ERROR: ServerEvent = {
-    type: 'error',
-    code: 'rule_rejected',
-    message: '거부',
-  }
-  const UNVEILED: ServerEvent = {
-    type: 'world:unveiled',
-    actor: { characterId: CASTER, name: '은둔자' },
-    cause: 'befuddle',
-  }
-
-  it('선두 이벤트가 없으면 응답을 그대로 돌려준다(단일 이벤트 모양 유지)', () => {
-    expect(withLead([], ERROR)).toBe(ERROR)
-    const events = [ERROR]
-    expect(withLead([], events)).toBe(events)
-  })
-
-  it('선두 이벤트가 있으면 단일·배열 응답 모두 앞에 붙인 배열을 돌려준다', () => {
-    expect(withLead([UNVEILED], ERROR)).toEqual([UNVEILED, ERROR])
-    expect(withLead([UNVEILED], [ERROR, ERROR])).toEqual([UNVEILED, ERROR, ERROR])
   })
 })

@@ -158,16 +158,16 @@ describe('checkCastGates — ⑤ 대기시간', () => {
 
   it('대기시간은 비-공격 주문 판정보다 먼저 본다(⑤ → ⑥)', () => {
     expectRejected(
-      passingInput({ spellQuery: nameOf(SPELL_NO.SBLESS), now: 100, nextCastAt: 102 }),
+      passingInput({ spellQuery: nameOf(SPELL_NO.STELEP), now: 100, nextCastAt: 102 }),
       '2초동안 기다리세요.',
     )
   })
 })
 
 describe('checkCastGates — ⑥ 공격도 지원도 아닌 주문', () => {
-  it('공격·지원 표 어디에도 없으면(버프 성현진) "아직 쓸 수 없는 주문입니다."로 거부한다', () => {
+  it('공격·지원 표 어디에도 없으면(이동 축지법) "아직 쓸 수 없는 주문입니다."로 거부한다', () => {
     expectRejected(
-      passingInput({ spellQuery: nameOf(SPELL_NO.SBLESS) }),
+      passingInput({ spellQuery: nameOf(SPELL_NO.STELEP) }),
       '아직 쓸 수 없는 주문입니다.',
       true,
     )
@@ -176,7 +176,7 @@ describe('checkCastGates — ⑥ 공격도 지원도 아닌 주문', () => {
   it('⑥ 거부는 class 0·마나·습득보다 먼저 본다(⑥ → ⑦·⑧)', () => {
     const caster = makeCaster({ class: 0, mpCurrent: 0, knows: () => false })
     expectRejected(
-      passingInput({ spellQuery: nameOf(SPELL_NO.SBLESS), caster }),
+      passingInput({ spellQuery: nameOf(SPELL_NO.STELEP), caster }),
       '아직 쓸 수 없는 주문입니다.',
       true,
     )
@@ -343,7 +343,7 @@ describe('checkSpellGates — 거부 단계별 passedWait', () => {
   })
 
   it('⑥ 미지원 주문 거부는 passedWait true다(⑤ 통과 뒤)', () => {
-    expect(checkSpellGates(spellOnly({ spellQuery: nameOf(SPELL_NO.SBLESS) }))).toEqual({
+    expect(checkSpellGates(spellOnly({ spellQuery: nameOf(SPELL_NO.STELEP) }))).toEqual({
       ok: false,
       message: '아직 쓸 수 없는 주문입니다.',
       passedWait: true,

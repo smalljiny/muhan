@@ -661,6 +661,7 @@ export function createLiveWorldWiring(
     // 은신 해제 헬퍼(#247) — 위에서 1회 만든 인스턴스(#3). 시전(castDeps)·도망(fleeDeps)도 이 참조를 잇는다.
     releaseStealth,
     releaseInvisibility: hide.releaseInvisibility, // 투명 해제(#229) — 시전(castDeps)도 이 참조를 잇는다(#3).
+    presence, // 버프 은둔법 concealed(#229) — 진입·이동·은신과 같은 presence 방송기(#3).
     // 관찰자 전송 하위 단계 격리 로그.
     logger: bundle.logger,
   }

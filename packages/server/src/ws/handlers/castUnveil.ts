@@ -3,7 +3,7 @@ import { composeCharacterFlags } from '../../character/flags.js'
 import { assemblePlayerCombatState, toCarry } from '../../combat/assemblePlayerCombatState.js'
 import type { PlayerCombatState } from '../../combat/playerState.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
-import { buildUnveiledEvent, type ReleaseInvisibility } from '../invisibilityRelease.js'
+import { unveiledLead, type ReleaseInvisibility } from '../invisibilityRelease.js'
 
 /**
  * 시전 경로 공용 투명 해제 단계(#229, 스펙 §3.8, PD9) — 공격 주문(`cast.ts`)과 디버프 4종(`castDebuff.ts`)이
@@ -16,8 +16,8 @@ import { buildUnveiledEvent, type ReleaseInvisibility } from '../invisibilityRel
  * 미등록)를 돌려주면 입력 엔트리로 폴백한다.
  *
  * 활성 투명을 풀었으면 `lead`에 본인 몫 `world:unveiled`를 싣는다 — 호출자는 이후 응답(대상 거부 포함) 앞에
- * `withLead`로 붙인다(오라클은 해제 문구를 주문 결과·대상 없음 문구보다 먼저 출력한다). 방 점유자 몫과
- * `revealed`는 헬퍼가 보낸다.
+ * `withLead`(`invisibilityRelease.ts`, 근접 공격과 공용)로 붙인다(오라클은 해제 문구를 주문 결과·대상 없음 문구보다
+ * 먼저 출력한다). 방 점유자 몫과 `revealed`는 헬퍼가 보낸다.
  */
 
 export interface CastUnveilInput {
@@ -49,21 +49,13 @@ export function castUnveil(
   const { casterId, now, cause } = input
   const unveil = deps.releaseInvisibility(casterId, cause)
   const live = unveil.live ?? input.live
-  const lead = unveil.unveiled
-    ? [buildUnveiledEvent({ characterId: casterId, name: live.character.name }, cause)]
-    : []
+  const lead = unveiledLead(
+    { characterId: casterId, name: live.character.name },
+    cause,
+    unveil.unveiled,
+  )
   if (live === input.live) return { live, flags: input.flags, state: input.state, lead }
   const flags = composeCharacterFlags(live.character, now)
   const carry = input.registered === undefined ? undefined : toCarry(input.registered)
   return { live, flags, state: assemblePlayerCombatState(live, flags, carry), lead }
-}
-
-/** 선두 이벤트를 응답 앞에 붙인다. 선두가 없으면 응답 모양(단일·배열)을 그대로 둔다. */
-export function withLead(
-  lead: readonly ServerEvent[],
-  response: ServerEvent | readonly ServerEvent[],
-): ServerEvent | readonly ServerEvent[] {
-  if (lead.length === 0) return response
-  // 배열은 `type`을 갖지 않는다 — `Array.isArray`는 readonly 배열을 좁히지 못해 `in`으로 가른다.
-  return 'type' in response ? [...lead, response] : [...lead, ...response]
 }

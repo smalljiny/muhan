@@ -243,6 +243,8 @@ export function setup(options: SetupOptions = {}): AttackHarness {
     sendToRoom,
     releaseStealth,
     releaseInvisibility,
+    // 버프 경로의 은둔법 concealed(#229) — 해제 헬퍼와 같은 presence spy(기본 no-op).
+    presence: { broadcastVisibility },
     logger,
   }
 

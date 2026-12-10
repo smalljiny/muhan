@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { SPELL_NO, type RoomNode } from 'shared'
+import { SPELL_CATALOG, SPELL_NO, ospellOf, type RoomNode } from 'shared'
 import type { Caster } from '../magic/caster.js'
 import { BUFF_CAST_RULES, type BuffCastRule } from '../magic/buffSpells.js'
 import { makeCaster, makeCreatureTarget, makeRoom } from '../magic/offensiveSpell.testutil.js'
@@ -9,7 +9,16 @@ import {
   createRoomPlayerByIdResolver,
   createRoomPlayerResolver,
 } from '../world/roomTargetResolvers.js'
-import type { CastTargetSelector } from './castGates.js'
+import { DEBUFF_CAST_RULES } from '../magic/debuffSpells.js'
+import { SUPPORT_SPELLS } from '../magic/supportSpells.js'
+import {
+  SPELL_NOT_WIRED_MESSAGE,
+  checkCastGates,
+  checkSpellGates,
+  type CastSpellGateInput,
+  type CastTargetSelector,
+} from './castGates.js'
+import { nameOf } from './castFixtures.testutil.js'
 import type { PlayerTargetDeps } from './playerTargetGates.js'
 import { checkBuffGates, resolveBuffTarget } from './buffCastGates.js'
 
@@ -357,5 +366,69 @@ describe('resolveBuffTarget — 투명 대상(실제 플레이어 리졸버)', (
     expect(
       resolveBuffTarget(realDeps(), r, ME, flagsHex(PDINVI), rule, { kind: 'name', query: '오크' }),
     ).toEqual(notFound(rule))
+  })
+})
+
+// ── 게이트 ⑥ 버프 통과(Story 12, D2) ─────────────────────────────────────────
+
+describe('checkSpellGates ⑥ — 버프 통과', () => {
+  /** ①~⑤를 모두 통과하는 입력 — 플래그 없음·일반 방·대기 없음. */
+  function spellGateInput(spellNo: number): CastSpellGateInput {
+    return { flags: '0'.repeat(16), spellQuery: nameOf(spellNo), room: makeRoom(), now: 100, nextCastAt: 0 }
+  }
+
+  /** 네 표(공격·지원·디버프·버프) 중 하나에 들어 있는지. */
+  function isWired(spellNo: number): boolean {
+    return (
+      ospellOf(spellNo) !== undefined ||
+      SUPPORT_SPELLS.has(spellNo) ||
+      DEBUFF_CAST_RULES.has(spellNo) ||
+      BUFF_CAST_RULES.has(spellNo)
+    )
+  }
+
+  it.each(ALL_RULES.map((rule) => [rule.effect, rule] as const))(
+    '%s — kind buff와 표 행을 싣고 통과한다',
+    (_e, rule) => {
+      expect(checkSpellGates(spellGateInput(rule.spellNo))).toEqual({
+        ok: true,
+        kind: 'buff',
+        spellNo: rule.spellNo,
+        rule,
+      })
+    },
+  )
+
+  it('checkCastGates는 버프면 ①~⑥ 통과 결과를 그대로 돌려준다(⑧은 checkBuffGates 몫)', () => {
+    // 마나 0·미습득 시전자여도 합성 함수는 버프 ⑧을 평가하지 않는다.
+    const input = { ...spellGateInput(SPELL_NO.SPROTE), caster: caster({ mp: 0, knows: false }) }
+    expect(checkCastGates(input)).toEqual({
+      ok: true,
+      kind: 'buff',
+      spellNo: SPELL_NO.SPROTE,
+      rule: ruleOf(SPELL_NO.SPROTE),
+    })
+  })
+
+  it('네 표 밖 주문(카탈로그 순회의 첫 주문)은 미연결 문구로 거부하고 ⑤ 통과를 알린다', () => {
+    const unwired = SPELL_CATALOG.find((entry) => !isWired(entry.spellNo))
+    if (unwired === undefined) throw new Error('네 표 밖 주문이 카탈로그에 없다')
+    expect(checkSpellGates(spellGateInput(unwired.spellNo))).toEqual({
+      ok: false,
+      message: SPELL_NOT_WIRED_MESSAGE,
+      passedWait: true,
+    })
+  })
+
+  it('네 표는 서로 겹치지 않는다', () => {
+    const keys = [
+      ...SPELL_CATALOG.filter((entry) => ospellOf(entry.spellNo) !== undefined).map(
+        (entry) => entry.spellNo,
+      ),
+      ...SUPPORT_SPELLS.keys(),
+      ...DEBUFF_CAST_RULES.keys(),
+      ...BUFF_CAST_RULES.keys(),
+    ]
+    expect(new Set(keys).size).toBe(keys.length)
   })
 })

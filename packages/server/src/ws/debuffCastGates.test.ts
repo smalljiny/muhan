@@ -563,8 +563,8 @@ describe('checkSpellGates ⑥ — 디버프 통과', () => {
     })
   })
 
-  it('버프(축복)는 여전히 미연결 문구로 거부하고 ⑤ 통과(passedWait)를 알린다', () => {
-    expect(checkSpellGates(spellGateInput(SPELL_NO.SBLESS))).toEqual({
+  it('이동(축지법)은 미연결 문구로 거부하고 ⑤ 통과(passedWait)를 알린다', () => {
+    expect(checkSpellGates(spellGateInput(SPELL_NO.STELEP))).toEqual({
       ok: false,
       message: SPELL_NOT_WIRED_MESSAGE,
       passedWait: true,

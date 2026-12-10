@@ -1,4 +1,4 @@
-import { SPELL_NO } from 'shared'
+import { SPELL_NO, type BuffEffectKind } from 'shared'
 
 /**
  * buffSpells — 플레이어가 자기 또는 같은 방 플레이어에게 거는 버프 14종의 시전 규칙 표(스펙 §3.3, 계획 PD3).
@@ -23,26 +23,11 @@ import { SPELL_NO } from 'shared'
  * 대상 없음 문구가 없지만, 포트는 사망 처리와의 쓰기 경합을 막으려고 HP 0 시전자의 self 분기를 거부한다.
  * 필드를 하나로 두어 대상 해석이 주문과 무관하게 `rule.messages.notFound`만 읽게 한다.
  *
- * `BuffEffectKind`는 지금 서버 로컬 유니언이다. 프로토콜에 같은 이름의 타입이 생기면 shared를 단일 출처로
- * 삼아 그 타입을 가져오도록 바꾼다(`DebuffEffectKind` 선례).
+ * `BuffEffectKind`(효과 종류 — 클라이언트가 문구를 고르는 키, 주문과 1:1)는 프로토콜 `buffEffectKindSchema`가
+ * 단일 출처다. 이 모듈은 shared 타입을 가져와 다시 내보낸다(`DebuffEffectKind` 선례).
  */
 
-/** 효과 종류 — 클라이언트가 문구를 고르는 키. 주문과 1:1이다. */
-export type BuffEffectKind =
-  | 'light'
-  | 'protection'
-  | 'bless'
-  | 'invisibility'
-  | 'detectInvisible'
-  | 'detectMagic'
-  | 'levitate'
-  | 'resistFire'
-  | 'fly'
-  | 'resistMagic'
-  | 'knowAlignment'
-  | 'resistCold'
-  | 'breatheWater'
-  | 'earthShield'
+export type { BuffEffectKind }
 
 /** 버프 주문 한 행. */
 export interface BuffCastRule {

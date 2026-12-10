@@ -94,6 +94,23 @@ describe('지원 시전 — 관찰자 통지의 투명 필터', () => {
   })
 })
 
+describe('지원 시전 — 대상 해석이 시전자 flags(input.flags)로 투명 사람을 거른다 (스펙 §3.9 행 4)', () => {
+  it('은둔감지 없는 시전자가 투명 B를 이름 지목하면 noTarget이고 B는 회복되지 않는다', () => {
+    const h = castSetupFor(() => ({ ...caster(), buffs: {} }), {
+      others: [occupant(TARGET_ID, '조력자', 'acc-2')],
+      resolveActorFlags: (id) => (id === TARGET_ID ? INVISIBLE : ''),
+    })
+
+    const events = run(h.handler, castCommand(nameOf(SPELL_NO.SVIGOR), { target: '조력자' }))
+
+    expect(events).toEqual([
+      expect.objectContaining({ code: 'rule_rejected', message: '그런 사람은 존재하지 않습니다.' }),
+    ])
+    expect(h.liveRegistry.get(TARGET_ID)?.character.hpCurrent).toBe(5)
+    expect(callsOfType(h.sendToCharacter, 'magic:received')).toEqual([])
+  })
+})
+
 describe('지원 시전 — 대상 통지의 투명 시전자 가리기 (D20)', () => {
   const receivedActors = (h: CastHarness) =>
     callsOfType(h.sendToCharacter, 'magic:received').map(([id, event]) => [
