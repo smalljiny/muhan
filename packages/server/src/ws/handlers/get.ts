@@ -9,7 +9,7 @@ import type { ResolveCharacterName } from '../../world/roomTargetResolvers.js'
 import type { ResolveActorFlags } from '../../world/occupantVisibility.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { pickupMoney } from '../../economy/moneyService.js'
-import { resolveGet, type GetOutcome } from '../../items/get.js'
+import { resolveGet } from '../../items/get.js'
 import { MONEY } from '../../items/taxonomy.js'
 import { carryState } from '../../items/carryState.js'
 import { toOwnedObject } from '../../items/toOwnedObject.js'
@@ -23,6 +23,8 @@ import type { SendToRoom } from '../roomBroadcast.js'
 import { toRoomTargetSelector } from '../targetSelector.js'
 import type { ReleaseStealth } from '../stealthRelease.js'
 import { roomViewFor, sendItemObservers } from './itemObservers.js'
+import { getRejectMessage } from './getMessages.js'
+import { handleGetAll } from './getAll.js'
 
 /**
  * item:get 핸들러 의존성 seam(전역 금지 — 인자 주입).
@@ -50,37 +52,6 @@ export interface GetHandlerDeps {
   /** 은신 해제 헬퍼(#247) — 지목 검증 뒤 판정 전에 줍는 사람의 은신을 푼다. 다른 해제 지점과 같은 참조다(#3). */
   readonly releaseStealth: ReleaseStealth
   readonly logger: Pick<EntryLogger, 'error'>
-}
-
-/** `resolveGet`의 성공 outcome. */
-type SuccessOutcome = Extract<GetOutcome, { kind: 'money' | 'object' }>
-
-/** `resolveGet`의 거부 outcome 종류(성공 `money`·`object`를 뺀 8종). */
-type RejectKind = Exclude<GetOutcome['kind'], SuccessOutcome['kind']>
-
-/**
- * 거부 문구 — spec §3.3 표의 문구를 그대로 옮긴다. `Record`가 outcome 누락을 컴파일에서 막는다
- * (train·study·attack 핸들러 선례).
- *
- * `guarded`만 몬스터 이름 뒤에 붙는 꼬리다 — 오라클 `%M%j`의 조사 선택 유틸이 서버에 없어 `이(가)`를
- * 병기한다(`combat:aggro` 클라이언트 표시 선례). `not-yet`·`overflow`는 포트 전용 거부이고, `overflow`는
- * 오라클 소지 상한 문구(`too-heavy`, command2.c:772-775)를 재사용한다.
- */
-const REJECT_MESSAGES: Record<RejectKind, string> = {
-  stone: '초인의 돌의 힘이 당신이 무언가를 줍는것을 방해합니다.',
-  guarded: '이(가) 당신이 어떤것을 줍는 것을 방해합니다.',
-  blind: '그런 건 보이지 않습니다.',
-  'not-found': '그런건 여기 없어요.',
-  'not-takeable': '주을 수 있는 물건이 아닙니다.',
-  'not-yet': '아직 주울 수 없는 물건입니다.',
-  overflow: '당신은 더이상 가질 수 없습니다.',
-  'too-heavy': '당신은 더이상 가질 수 없습니다.',
-}
-
-/** 거부 outcome → 사람용 문구. guarded는 몬스터 이름을 앞에 붙인다. */
-function rejectMessage(outcome: Exclude<GetOutcome, SuccessOutcome>): string {
-  if (outcome.kind === 'guarded') return `${outcome.guardName}${REJECT_MESSAGES.guarded}`
-  return REJECT_MESSAGES[outcome.kind]
 }
 
 /**
@@ -201,8 +172,8 @@ function pickUpObject(
  * 상태 변경·전송만 한다.
  *
  * ## 거부 문구 근거
- * spec §3.3의 문구를 `REJECT_MESSAGES`로 옮긴다. 거부는 상태를 바꾸지 않고 마킹·전송 없이
- * `error{rule_rejected, message, correlationId}` 1개로 답한다(train·study 관례). 빈 target 등 스키마
+ * spec §3.3의 문구를 `getMessages.ts` `REJECT_MESSAGES`로 옮긴다(`모두` 줍기와 공유). 거부는 상태를 바꾸지
+ * 않고 마킹·전송 없이 `error{rule_rejected, message, correlationId}` 1개로 답한다(train·study 관례). 빈 target 등 스키마
  * 위반은 라우터가 `bad_payload`로 끊어 이 핸들러에 오지 않는다(§3.3 0행).
  *
  * ## 결정 요약
@@ -211,7 +182,8 @@ function pickUpObject(
  * - #222 D5 퀘스트 아이템(`questnum > 0`)·D10 `type > 14`는 `not-yet`으로 거부한다(포트 전용).
  * - #222 D6 일반 아이템은 OTEMPP·OPERMT·OHIDDN 플래그 전이만 한다(`toOwnedObject`) — 방 영구 아이템
  *   재생성은 다루지 않는다. 주운 MONEY는 사라진다.
- * - #196 D6 `모두` 줍기는 지원하지 않는다 — 이름 질의로 처리된다.
+ * - #224 `모두` 줍기(`all: true`)는 지목 접기를 건너뛰고 은신 해제·flags 합성을 공유한 뒤 `handleGetAll`
+ *   (`getAll.ts`)에 위임한다. 필터 없는 `{all:true}`도 지목 없음(bad_payload)이 아니다.
  * - #247 은신 해제 — 오라클은 인자 검사(command2.c:705) 뒤 `F_CLR(PHIDDN)`(712)을 하고 판정한다. 포트도 지목
  *   검증 뒤·flags 합성 전에 `releaseStealth`로 풀어 판정 거부여도 풀리고, 지목이 없으면(bad_payload) 풀지 않는다.
  *   이후 단계는 해제 헬퍼가 돌려준 엔트리를 쓴다 — 옛 `live`로 되쓰면 hidden이 되살아난다.
@@ -241,7 +213,7 @@ function pickUpObject(
  * 반환:
  *   - 성공 → 위 본인 이벤트 배열.
  *   - 게임 규칙 거부 → `error{rule_rejected, message}` 1개(id 있으면 correlationId 반향).
- *   - `all` 지목(`모두` 줍기, 아직 미연결) → `error{rule_rejected}`("아직 지원하지 않는 명령입니다.") — 상태 불변.
+ *   - `all` 지목(`모두` 줍기) → `getAll.ts`의 결과(본인 이벤트 배열 또는 거부 `error`).
  *   - 지목 필드가 없거나 둘 다 있음(스키마 refine이 막아 라이브 도달 불가) → `error{bad_payload}`.
  *   - 라이브 미등록 actor·방 미해석·참조 위치 불일치·소유 문서 변환 실패 → `error{internal}`
  *     (조립·데이터 오류 — 게임 규칙 거부와 구분).
@@ -263,16 +235,12 @@ export function createGetHandler(deps: GetHandlerDeps): CommandHandler {
       return makeErrorEvent('internal', '현재 방을 찾을 수 없습니다', command.id)
     }
 
-    // (4a) `모두` 줍기는 아직 처리하지 않는다 — 지목 접기 전에 끊는다. 접기에 맡기면 {all, target}이 이름
-    //      지목으로 접혀 단일 줍기가 된다. 지목 검증 단계라 은신을 풀지 않는다.
-    if (command.all === true) {
-      return makeErrorEvent('rule_rejected', '아직 지원하지 않는 명령입니다.', command.id)
-    }
-
     // (4) 지목 필드를 이름·id selector로 접는다. 스키마 refine이 "정확히 하나"를 강제하므로 undefined는
     //     라이브 도달 불가인 방어선이다 — 어느 한쪽을 임의로 고르지 않고 bad_payload로 끊는다.
-    const selector = toRoomTargetSelector(command)
-    if (selector === undefined) {
+    //     `모두` 줍기는 접지 않는다 — 접으면 {all, target}이 이름 지목이 되고 필터 없는 {all}은 bad_payload가 된다.
+    const all = command.all === true
+    const selector = all ? undefined : toRoomTargetSelector(command)
+    if (!all && selector === undefined) {
       return makeErrorEvent('bad_payload', BAD_PAYLOAD_MESSAGE, command.id)
     }
 
@@ -284,6 +252,7 @@ export function createGetHandler(deps: GetHandlerDeps): CommandHandler {
     //     금화 성공 응답의 `character:stats`(유효 최대치)에 같은 시점을 쓴다.
     const now = deps.now()
     const flags = composeCharacterFlags(current.character, now)
+    if (selector === undefined) return handleGetAll(deps, current, room, command, flags, now)
     const outcome = resolveGet({
       room,
       selector,
@@ -293,7 +262,7 @@ export function createGetHandler(deps: GetHandlerDeps): CommandHandler {
       carrier: carryState(current, flags),
     })
     if (outcome.kind !== 'money' && outcome.kind !== 'object') {
-      return makeErrorEvent('rule_rejected', rejectMessage(outcome), command.id)
+      return makeErrorEvent('rule_rejected', getRejectMessage(outcome), command.id)
     }
 
     // (7) 참조 동일성으로 위치를 찾는다. 게이트가 같은 틱에 room.items 원소를 돌려주므로 -1은 불변식

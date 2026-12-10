@@ -17,6 +17,7 @@ import { toWeightNode } from './carryState.js'
  * 게이트 순서(오라클 그대로, 앞 게이트가 이긴다):
  * 1. `stone` — `find_obj(.., "초인의 돌", cmnd->val[1])`로 사용자가 친 **같은 서수**의 돌을 찾아 value 1001이고
  *    class < CARETAKER면 거부(command2.c:727-735). id 지목은 사용자가 친 서수가 없으므로 서수 1 기준이다.
+ *    `모두` 줍기도 서수 1이다 — 오라클 `parse`가 비어 있는 서수 슬롯을 `val[1]=1`로 채운다(command1.c:505-580).
  * 2. `guarded` — `first_mon`을 순회해 처음 만난 MGUARD 몬스터가 있고 class < CARETAKER면 거부
  *    (command2.c:720-725·737-740). 가시성 게이트가 없으므로 투명 경비도 방해한다.
  * 3. `blind` — 관찰자 PBLIND(command2.c:741-744).
@@ -37,8 +38,8 @@ import { toWeightNode } from './carryState.js'
  * 9. `not-yet` — 포트 전용. `questnum > 0`이면 퀘스트 시스템이 없어 거부한다(D5 known-divergence).
  * 10. `object{item}` — 통과.
  *
- * `item`은 언제나 `room.items`의 원소 참조 그대로다. `모두` 줍기(`get_all_rom`)는 지원하지 않아 이름
- * 질의로 처리된다(#196 D6).
+ * `item`은 언제나 `room.items`의 원소 참조 그대로다. 1~3행은 `checkGetPreconditions`, 6~10행은 `judgeFloorItem`으로
+ * export해 `모두` 줍기(`items/all.ts` `planGetAll`, `get_all_rom`)가 같은 판정을 재사용한다(#224).
  */
 
 /** 오라클 `초인의 돌` 판정 이름 질의와 value 표지(command2.c:728-731). */
@@ -79,12 +80,24 @@ export type GetOutcome =
 /** 저장 스키마 `type` 상한(0..14) — 7행 not-yet 경계(D10). */
 const MAX_STORABLE_TYPE = 14
 
-/** 1~3행 — 대상 해석 전의 방·관찰자 게이트. 걸리지 않으면 `undefined`. */
-function checkPreconditions(input: GetInput): GetOutcome | undefined {
-  const { room, selector, observerFlags, observerClass } = input
+/** 사전 게이트 입력 — 방과 관찰자만 본다(대상 지목과 무관). */
+export type GetPreconditionInput = Pick<GetInput, 'room' | 'observerFlags' | 'observerClass'>
+
+/** 사전 게이트 거부 outcome(1~3행). */
+export type GetPreconditionOutcome = Extract<GetOutcome, { kind: 'stone' | 'guarded' | 'blind' }>
+
+/**
+ * 1~3행 — 대상 해석 전의 방·관찰자 게이트. 걸리지 않으면 `undefined`.
+ *
+ * @param stoneOrdinal 초인의 돌을 찾을 서수 — 이름 지목은 그 서수, id 지목·`모두`는 1이다.
+ */
+export function checkGetPreconditions(
+  input: GetPreconditionInput,
+  stoneOrdinal: number,
+): GetPreconditionOutcome | undefined {
+  const { room, observerFlags, observerClass } = input
   const privileged = observerClass >= CARETAKER
 
-  const stoneOrdinal = selector.kind === 'name' ? (selector.ordinal ?? 1) : 1
   const stone = resolveRoomItem(room, STONE_QUERY, observerFlags, stoneOrdinal)
   if (stone && !privileged && stone.value === STONE_VALUE) return { kind: 'stone' }
 
@@ -121,22 +134,45 @@ export function isAddableAmount(gold: number, value: number): boolean {
   )
 }
 
+/** 개별 아이템 판정 outcome(6~10행). */
+export type FloorItemJudgement = Extract<
+  GetOutcome,
+  { kind: 'overflow' | 'money' | 'not-yet' | 'too-heavy' | 'object' }
+>
+
+/**
+ * 6~10행 — 대상이 정해진 뒤 아이템 하나를 판정한다(금화 금액 범위, type>14, 무게·개수, 퀘스트).
+ * 가시성·ONOTAK·OSCENE(4~5행)은 보지 않는다 — 호출부가 먼저 거른다.
+ *
+ * @param gold 관찰자 현재 금화(overflow 판정)
+ * @param carrier 판정 시점 소지 상태(too-heavy 판정)
+ */
+export function judgeFloorItem(
+  item: ItemInstance,
+  gold: number,
+  carrier: CarrierState,
+): FloorItemJudgement {
+  if (item.type === MONEY) {
+    if (!isAddableAmount(gold, item.value)) return { kind: 'overflow' }
+    return { kind: 'money', item }
+  }
+  if (item.type > MAX_STORABLE_TYPE) return { kind: 'not-yet' }
+  if (!canCarry(carrier, toWeightNode(item), 'get')) return { kind: 'too-heavy' }
+  if (item.questnum > 0) return { kind: 'not-yet' }
+  return { kind: 'object', item }
+}
+
 /**
  * 방 바닥 아이템 줍기를 판정한다. 순수 함수 — `room`과 그 하위 배열·객체를 변형하지 않는다.
  */
 export function resolveGet(input: GetInput): GetOutcome {
-  const blocked = checkPreconditions(input)
+  const { selector } = input
+  const stoneOrdinal = selector.kind === 'name' ? (selector.ordinal ?? 1) : 1
+  const blocked = checkGetPreconditions(input, stoneOrdinal)
   if (blocked) return blocked
 
   const item = resolveTarget(input)
   if (!item || F_ISSET(item.flags, OINVIS)) return { kind: 'not-found' }
   if (F_ISSET(item.flags, ONOTAK) || F_ISSET(item.flags, OSCENE)) return { kind: 'not-takeable' }
-  if (item.type === MONEY) {
-    if (!isAddableAmount(input.gold, item.value)) return { kind: 'overflow' }
-    return { kind: 'money', item }
-  }
-  if (item.type > MAX_STORABLE_TYPE) return { kind: 'not-yet' }
-  if (!canCarry(input.carrier, toWeightNode(item), 'get')) return { kind: 'too-heavy' }
-  if (item.questnum > 0) return { kind: 'not-yet' }
-  return { kind: 'object', item }
+  return judgeFloorItem(item, input.gold, input.carrier)
 }

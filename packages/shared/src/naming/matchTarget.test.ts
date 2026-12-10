@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { matchTarget } from './matchTarget.js'
+import { matchesTargetName } from './matchTarget.js'
 import type { CreatureInstance } from '../worldGraph.js'
 
 /**
@@ -165,5 +166,42 @@ describe('matchTarget — 순수성 (완료 기준 8)', () => {
     const candidate: Candidate = { name: '고블린' }
 
     expect(matchTarget([candidate], '고블린')).toBe(candidate)
+  })
+})
+
+describe('matchesTargetName — 후보 하나 판정(`모두` 이름 필터)', () => {
+  it('name 접두면 참이다', () => {
+    expect(matchesTargetName({ name: '장검' }, '장')).toBe(true)
+  })
+
+  it('keys 중 하나의 접두면 참이다', () => {
+    expect(matchesTargetName({ name: '작은 거미', keys: ['잡졸', '거미'] }, '거미')).toBe(true)
+  })
+
+  it('name·keys 어디에도 접두가 아니면 거짓이다', () => {
+    expect(matchesTargetName({ name: '작은 거미', keys: ['잡졸'] }, '거미')).toBe(false)
+  })
+
+  it('keys 미보유면 name만 본다', () => {
+    expect(matchesTargetName({ name: '작은 거미' }, '거미')).toBe(false)
+  })
+
+  it('빈 질의는 모든 후보에 매치한다(strncmp 길이 0)', () => {
+    expect(matchesTargetName({ name: '장검' }, '')).toBe(true)
+  })
+
+  it('matchTarget과 같은 판정을 쓴다 — 매치 후보 순서가 서수 순서와 같다', () => {
+    const candidates: Candidate[] = [
+      { name: '장검' },
+      { name: '단검', keys: ['검'] },
+      { name: '방패' },
+      { name: '검집' },
+    ]
+
+    const matched = candidates.filter((candidate) => matchesTargetName(candidate, '검'))
+
+    expect(matched).toEqual([candidates[1], candidates[3]])
+    expect(matchTarget(candidates, '검', 1)).toBe(matched[0])
+    expect(matchTarget(candidates, '검', 2)).toBe(matched[1])
   })
 })

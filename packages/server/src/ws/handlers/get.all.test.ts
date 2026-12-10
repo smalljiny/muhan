@@ -13,15 +13,14 @@ import { createGetHandler, type GetHandlerDeps } from './get.js'
 /**
  * item:get `all` 지목과 아이템 새 명령의 서버 수용 상태.
  *
- * - `all` 지목은 스키마를 통과하지만 `모두` 줍기는 아직 처리하지 않으므로 핸들러가 지목 해석 전에
- *   rule_rejected("아직 지원하지 않는 명령입니다.")로 끊는다. 상태·은신은 그대로다.
+ * - `all` 지목(`모두` 줍기)은 지목 접기를 건너뛰고 은신 해제·flags 합성 뒤 `getAll.ts`로 간다. 필터 없는
+ *   `{all:true}`도 bad_payload가 아니다. 세부 동작은 `getAll.test.ts`가 고정한다.
  * - item:drop·item:dropGold·item:put·item:take는 등록된 핸들러가 처리한다.
  *
  * get.test.ts(960줄)에 더하지 않고 파일을 나눴다. 픽스처는 이 파일 안에 작게 다시 만든다.
  */
 
 const ACTOR = { accountId: 'acc-1', characterId: 'char-1' }
-const UNSUPPORTED_MESSAGE = '아직 지원하지 않는 명령입니다.'
 
 function makeSword(): ItemInstance {
   return { ...makeItem('i-sword', '장검'), type: 1, weight: 10, value: 200 }
@@ -55,29 +54,21 @@ function setup() {
   return { deps, registry, room, sword }
 }
 
-describe('createGetHandler — all 지목 임시 거부', () => {
+describe('createGetHandler — all 지목은 모두 줍기로 처리한다', () => {
   it.each<[string, ClientCommand]>([
     ['all', { type: 'item:get', all: true, id: 'c1' }],
     ['all+target 이름 필터', { type: 'item:get', all: true, target: '장검', id: 'c1' }],
-  ])('%s는 rule_rejected로 끊고 상태·은신을 바꾸지 않는다', (_label, command) => {
-    const { deps, registry, room, sword } = setup()
+  ])('%s는 바닥의 장검을 줍고 은신 해제를 거친다', (_label, command) => {
+    const { deps, registry, room } = setup()
 
     const events = normalizeHandlerEvents(createGetHandler(deps)(command, ACTOR))
 
-    expect(events).toEqual([
-      {
-        type: 'error',
-        code: 'rule_rejected',
-        message: UNSUPPORTED_MESSAGE,
-        correlationId: 'c1',
-      },
-    ])
-    expect(room.items).toEqual([sword])
-    expect(registry.get(ACTOR.characterId)?.inventory).toEqual([])
-    expect(deps.releaseStealth).not.toHaveBeenCalled()
-    expect(deps.markObjectDirty).not.toHaveBeenCalled()
+    expect(events[0]).toEqual({ type: 'item:gotAll', items: ['장검'], gold: null })
+    expect(room.items).toEqual([])
+    expect(registry.get(ACTOR.characterId)?.inventory.map((doc) => doc.name)).toEqual(['장검'])
+    expect(deps.releaseStealth).toHaveBeenCalledWith(ACTOR.characterId)
+    expect(deps.markObjectDirty).toHaveBeenCalledTimes(1)
     expect(deps.markCharacterDirty).not.toHaveBeenCalled()
-    expect(deps.sendToRoom).not.toHaveBeenCalled()
   })
 })
 
@@ -149,7 +140,7 @@ describe('새 명령 등록', () => {
     expect(result.events[0]).toMatchObject({ type: 'error', code: 'rule_rejected' })
   })
 
-  it('item:get all은 등록된 핸들러가 rule_rejected로 끊는다', () => {
+  it('item:get all은 등록된 핸들러가 모두 줍기로 처리한다', () => {
     const result = dispatch(
       buildRegistry(),
       { type: 'item:get', all: true, id: 'c1' },
@@ -158,8 +149,6 @@ describe('새 명령 등록', () => {
     )
 
     expect(result.outcome).toBe('handled')
-    expect(result.events).toEqual([
-      { type: 'error', code: 'rule_rejected', message: UNSUPPORTED_MESSAGE, correlationId: 'c1' },
-    ])
+    expect(result.events[0]).toEqual({ type: 'item:gotAll', items: ['장검'], gold: null })
   })
 })
