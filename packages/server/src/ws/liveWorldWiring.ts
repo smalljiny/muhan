@@ -735,6 +735,7 @@ export function createLiveWorldWiring(
     resolveRoom,
     resolveCharacterName,
     sendToRoom,
+    resolveActorFlags,
     mrand: defaultCombatRng,
   })
 

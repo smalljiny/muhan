@@ -128,6 +128,8 @@ function makeHarness(opts: HarnessOptions = {}) {
     upDmgRng,
     upDmgExpiry,
     resolveCharacterName,
+    // 빈 flags = 보임 — 기존 관찰자 케이스는 투명하지 않은 행위자다.
+    resolveActorFlags: () => '',
     sendToRoom,
     logger: { error },
   })
@@ -440,6 +442,7 @@ describe('createUpDmgHandler — 격리·은신·내부 오류', () => {
       upDmgRng: h.upDmgRng,
       upDmgExpiry: h.upDmgExpiry,
       resolveCharacterName: () => undefined,
+      resolveActorFlags: () => '',
       sendToRoom: h.sendToRoom,
       logger: { error: h.error },
     })

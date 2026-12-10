@@ -32,6 +32,8 @@ import { isolateCall, safeLogError, type SafeLogError } from '../isolate.js'
 import { commitRefreshedCharacter } from '../commitRefreshedCharacter.js'
 import type { RefreshCombatStateDeps } from '../refreshCombatState.js'
 import type { SendToRoom } from '../roomBroadcast.js'
+import { actorObservedFor } from '../observerBroadcast.js'
+import type { ResolveActorFlags } from '../../world/occupantVisibility.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import type { UpDmgExpire } from '../upDmgExpiry.js'
 
@@ -46,6 +48,7 @@ import type { UpDmgExpire } from '../upDmgExpiry.js'
  * - `upDmgRng`: `mrand(1,100)` 굴림 seam. 판정 단계에서만 1회 부른다(거부 경로 0회).
  * - `upDmgExpiry`: 만료 슬롯과 **같은 참조**의 만료 정리 루틴(`LiveWorldWiring.upDmgExpiry`, D21).
  * - `resolveCharacterName`·`sendToRoom`: 관찰자 `combat:upDmgObserved` 전송.
+ * - `resolveActorFlags`: 관찰 통지 투명 필터용 flags 리졸버(PINVIS·관찰자 PDINVI, 스펙 G1) — 다른 명령 deps와 같은 참조다.
  * - `logger`: 관찰자 전송 격리 로그.
  */
 export interface UpDmgHandlerDeps extends RefreshCombatStateDeps {
@@ -56,6 +59,7 @@ export interface UpDmgHandlerDeps extends RefreshCombatStateDeps {
   readonly upDmgRng: UpDmgRng
   readonly upDmgExpiry: UpDmgExpire
   readonly resolveCharacterName: ResolveCharacterName
+  readonly resolveActorFlags: ResolveActorFlags
   readonly sendToRoom: SendToRoom
   readonly logger: Pick<EntryLogger, 'error'>
 }
@@ -64,7 +68,10 @@ const LIVE_MISSING = '캐릭터 라이브 상태를 찾을 수 없습니다'
 const ROOM_MISSING = '현재 방을 찾을 수 없습니다'
 const EXPIRY_FAILED = '잠력격발 만료 정리에 실패했습니다'
 
-/** 관찰자 통지 — 본인을 뺀 방 점유자에게 `combat:upDmgObserved`. 이름 미해석이면 생략, 던지지 않는다. */
+/**
+ * 관찰자 통지 — 본인을 뺀 방 점유자에게 `combat:upDmgObserved`. 이름 미해석이면 생략, 던지지 않는다.
+ * 행위자가 투명(PINVIS)이면 투명 필터 빌더로 보내 감지 못하는 관찰자를 건너뛴다(스펙 G1, D1).
+ */
 function notifyObservers(
   deps: UpDmgHandlerDeps,
   logError: SafeLogError,
@@ -76,9 +83,15 @@ function notifyObservers(
   isolateCall(logError, fields, '잠력격발 관찰자 통지 전송 실패', () => {
     const name = deps.resolveCharacterName(actorId)
     if (name === undefined || name === '') return
+    const observed: ServerEvent = {
+      type: 'combat:upDmgObserved',
+      actor: { characterId: actorId, name },
+      succeeded,
+    }
+    // 투명 행위자는 감지 못하는 관찰자에게 보내지 않는다(#259 D1).
     deps.sendToRoom(
       room,
-      { type: 'combat:upDmgObserved', actor: { characterId: actorId, name }, succeeded },
+      actorObservedFor(deps.resolveActorFlags, observed, actorId),
       new Set([actorId]),
     )
   })

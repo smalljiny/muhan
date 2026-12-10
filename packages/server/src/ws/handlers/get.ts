@@ -21,6 +21,7 @@ import { characterStatsEvent } from '../characterStatsEvent.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
 import { isolateCall, safeLogError } from '../isolate.js'
 import type { SendToRoom } from '../roomBroadcast.js'
+import { actorObservedFor } from '../observerBroadcast.js'
 import { toRoomTargetSelector } from '../targetSelector.js'
 import type { ReleaseStealth } from '../stealthRelease.js'
 
@@ -89,6 +90,7 @@ function rejectMessage(outcome: Exclude<GetOutcome, SuccessOutcome>): string {
  * (attack 핸들러 `sendToObservers` 선례). 행위자 이름이 해석되지 않으면(`undefined`·빈 문자열)
  * `item:observed`만 생략한다(presence 방송기 관례). 방 뷰는 금화를 뺀 뒤 변환하므로 주운 금화가 없다.
  * 방 뷰는 수신자별 빌더로 투영해 관찰자마다 숨은 점유자를 뺀다(#247).
+ * 줍는 사람이 투명(PINVIS)이면 `item:observed`를 투명 필터 빌더로 보내 감지 못하는 관찰자를 건너뛴다(스펙 G1, D1).
  */
 function sendToObservers(
   deps: Pick<
@@ -106,11 +108,13 @@ function sendToObservers(
   isolateCall(logError, { ...fields, step: 'observed' }, '줍기 관찰자 통지 전송 실패', () => {
     const name = deps.resolveCharacterName(actorId)
     if (name === undefined || name === '') return
-    deps.sendToRoom(
-      room,
-      { type: 'item:observed', actor: { characterId: actorId, name }, itemName: item.name },
-      exclude,
-    )
+    const observed: ServerEvent = {
+      type: 'item:observed',
+      actor: { characterId: actorId, name },
+      itemName: item.name,
+    }
+    // 투명 행위자는 감지 못하는 관찰자에게 보내지 않는다(#259 D1).
+    deps.sendToRoom(room, actorObservedFor(deps.resolveActorFlags, observed, actorId), exclude)
   })
 
   isolateCall(logError, { ...fields, step: 'room' }, '줍기 관찰자 방 뷰 전송 실패', () => {
