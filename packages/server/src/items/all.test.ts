@@ -1,12 +1,21 @@
 import { describe, it, expect } from 'vitest'
-import { maxWeight, type CarrierState, type ItemInstance, type RoomNode } from 'shared'
+import {
+  maxWeight,
+  type CarrierState,
+  type ContainedObject,
+  type ItemInstance,
+  type ObjectInstance,
+  type RoomNode,
+} from 'shared'
 import {
   makeCreature,
   makeItem,
   makeRoom,
   flagsHex,
   NO_FLAGS,
+  roomFlags,
 } from '../world/roomFixtures.testutil.js'
+import { RDUMPR } from '../world/roomFlags.js'
 import {
   MGUARD,
   OCONTN,
@@ -20,7 +29,9 @@ import {
 } from '../world/hexFlags.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { carryState } from './carryState.js'
-import { planGetAll, type GetAllInput } from './all.js'
+import { makeObjectInstance } from './objectFixtures.testutil.js'
+import { OEVENT, ONEWEV } from './flags.js'
+import { planDropAll, planGetAll, type DropAllInput, type GetAllInput } from './all.js'
 
 /**
  * `모두` 줍기 계획 — 오라클 `get_all_rom`(command2.c:909-1030)과 그 앞 사전 게이트(718-744).
@@ -318,5 +329,189 @@ describe('planGetAll — 포트 not-yet과 전부 실패', () => {
     const room = makeRoom({ items: [quest, huge] })
 
     expect(planGetAll(input(room))).toEqual({ kind: 'all-failed' })
+  })
+})
+
+/*
+ * `모두` 버리기 계획 — 오라클 `drop_all_rom`(command2.c:1492-1574)과 사전 검사 `check_event_obj`(object.c:13-36).
+ * 클래스 상수는 구현과 독립으로 옮겨 적는다 — mtype.h DM 12.
+ */
+const DM_CLASS = 12
+const PLAYER_CLASS = DM_CLASS - 1
+
+function owned(id: string, name: string, overrides: Partial<ObjectInstance> = {}): ObjectInstance {
+  return makeObjectInstance({ _id: id, name, ...overrides })
+}
+
+/** 내장 내용물 — 소유 필드가 없다. */
+function inner(name: string, overrides: Partial<ContainedObject> = {}): ContainedObject {
+  const { _id, owner, slot, equipped, schemaVersion, objnum, ...props } = makeObjectInstance({
+    name,
+  })
+  void [_id, owner, slot, equipped, schemaVersion, objnum]
+  return { ...props, ...overrides }
+}
+
+function dropInput(
+  inventory: readonly ObjectInstance[],
+  overrides: Partial<DropAllInput> = {},
+): DropAllInput {
+  return {
+    inventory,
+    observerFlags: NO_FLAGS,
+    observerClass: PLAYER_CLASS,
+    roomFlags: roomFlags(),
+    ...overrides,
+  }
+}
+
+describe('planDropAll — 사전 검사 check_event_obj(object.c:13-36, DM 예외 없음)', () => {
+  it.each<[string, ObjectInstance]>([
+    ['소지품 OEVENT', owned('o-e', '증표', { flags: flagsHex(OEVENT) })],
+    ['소지품 questnum', owned('o-q', '편지', { questnum: 2 })],
+    [
+      '내용물 OEVENT',
+      owned('o-b', '자루', { contains: [inner('증표', { flags: flagsHex(OEVENT) })] }),
+    ],
+    ['내용물 questnum', owned('o-b', '자루', { contains: [inner('편지', { questnum: 2 })] })],
+    [
+      'OINVIS 소지품의 questnum(가시성과 무관)',
+      owned('o-q', '편지', { questnum: 2, flags: flagsHex(OINVIS) }),
+    ],
+  ])('%s가 있으면 event-locked로 전체 거부한다', (_label, locked) => {
+    const inventory = [owned('o-a', '장검'), locked]
+
+    expect(planDropAll(dropInput(inventory))).toEqual({ kind: 'event-locked' })
+    expect(planDropAll(dropInput(inventory, { observerClass: DM_CLASS }))).toEqual({
+      kind: 'event-locked',
+    })
+  })
+
+  it('이름 필터와 맞지 않는 소지품도 검사한다(필터 전에 본다)', () => {
+    const inventory = [owned('o-a', '장검'), owned('o-q', '편지', { questnum: 2 })]
+
+    expect(planDropAll(dropInput(inventory, { filter: '장검' }))).toEqual({ kind: 'event-locked' })
+  })
+
+  it('손자 내용물은 보지 않는다(한 단계만)', () => {
+    const grandchild = inner('편지', { questnum: 2 })
+    const bag = owned('o-b', '자루', { contains: [inner('주머니', { contains: [grandchild] })] })
+
+    expect(planDropAll(dropInput([bag]))).toMatchObject({ kind: 'drop', objects: [bag] })
+  })
+
+  it('착용품은 보지 않는다(ready[]는 first_obj 밖)', () => {
+    const worn = owned('o-w', '투구', { questnum: 2, equipped: true, slot: 0 })
+    const sword = owned('o-a', '장검')
+
+    expect(planDropAll(dropInput([worn, sword]))).toMatchObject({ kind: 'drop', objects: [sword] })
+  })
+
+  it('사전 검사는 빈 대상보다 먼저 걸린다', () => {
+    const inventory = [owned('o-q', '편지', { questnum: 2 })]
+
+    expect(planDropAll(dropInput(inventory, { filter: '방패' }))).toEqual({ kind: 'event-locked' })
+  })
+})
+
+describe('planDropAll — 대상 순회(오라클 1516-1556)', () => {
+  it('미착용 소지품을 소지품 순서대로 모두 고른다', () => {
+    const a = owned('o-a', '장검')
+    const worn = owned('o-w', '투구', { equipped: true, slot: 0 })
+    const b = owned('o-b', '방패')
+
+    expect(planDropAll(dropInput([a, worn, b]))).toEqual({
+      kind: 'drop',
+      objects: [a, b],
+      sacrifice: false,
+      sacrificeGold: 0,
+    })
+  })
+
+  it.each<[string, string, boolean]>([
+    ['PDINVI 없음', NO_FLAGS, false],
+    ['PDINVI 관찰자', flagsHex(PDINVI), true],
+  ])('OINVIS 소지품은 %s이면 포함 여부가 갈린다(1517)', (_label, observerFlags, included) => {
+    const invisible = owned('o-i', '반지', { flags: flagsHex(OINVIS) })
+    const plain = owned('o-a', '장검')
+
+    expect(planDropAll(dropInput([invisible, plain], { observerFlags }))).toMatchObject({
+      objects: included ? [invisible, plain] : [plain],
+    })
+  })
+
+  it('이름 필터는 name·keys 접두 매칭으로 고른다(소지품 순서 유지)', () => {
+    const longSword = owned('o-a', '장검')
+    const shield = owned('o-b', '방패')
+    const dagger = owned('o-c', '단검', { keys: ['검'] })
+    const sheath = owned('o-d', '검집')
+
+    expect(
+      planDropAll(dropInput([longSword, shield, dagger, sheath], { filter: '검' })),
+    ).toMatchObject({ objects: [dagger, sheath] })
+  })
+
+  it('ONEWEV 소지품은 class<DM이면 안내 없이 건너뛰고 DM이면 버린다(1532)', () => {
+    const bound = owned('o-n', '귀속검', { flags: flagsHex(ONEWEV) })
+    const plain = owned('o-a', '장검')
+
+    expect(planDropAll(dropInput([bound, plain]))).toMatchObject({ objects: [plain] })
+    expect(planDropAll(dropInput([bound, plain], { observerClass: DM_CLASS }))).toMatchObject({
+      objects: [bound, plain],
+    })
+  })
+
+  it('ONEWEV 내용물을 담은 컨테이너는 건너뛰지 않는다(순회는 내용물을 보지 않는다)', () => {
+    const bag = owned('o-b', '자루', { contains: [inner('귀속검', { flags: flagsHex(ONEWEV) })] })
+
+    expect(planDropAll(dropInput([bag]))).toMatchObject({ objects: [bag] })
+  })
+
+  it.each<[string, readonly ObjectInstance[], Partial<DropAllInput>]>([
+    ['소지품이 없음', [], {}],
+    ['착용품뿐', [owned('o-w', '투구', { equipped: true, slot: 0 })], {}],
+    ['OINVIS뿐(PDINVI 없음)', [owned('o-i', '반지', { flags: flagsHex(OINVIS) })], {}],
+    ['ONEWEV뿐(class<DM)', [owned('o-n', '귀속검', { flags: flagsHex(ONEWEV) })], {}],
+    ['필터와 맞는 것 없음', [owned('o-a', '장검')], { filter: '방패' }],
+  ])('%s이면 empty다', (_label, inventory, overrides) => {
+    expect(planDropAll(dropInput(inventory, overrides))).toEqual({ kind: 'empty' })
+  })
+})
+
+describe('planDropAll — 제물 방(RDUMPR, D9)', () => {
+  it('물건마다 금화 10을 합산하고 경험치는 없다', () => {
+    const inventory = [owned('o-a', '장검'), owned('o-b', '방패'), owned('o-c', '단검')]
+
+    expect(planDropAll(dropInput(inventory, { roomFlags: roomFlags(RDUMPR) }))).toEqual({
+      kind: 'drop',
+      objects: inventory,
+      sacrifice: true,
+      sacrificeGold: 30,
+    })
+  })
+
+  it('건너뛴 ONEWEV 물건은 보상에 세지 않는다', () => {
+    const inventory = [owned('o-n', '귀속검', { flags: flagsHex(ONEWEV) }), owned('o-a', '장검')]
+
+    expect(planDropAll(dropInput(inventory, { roomFlags: roomFlags(RDUMPR) }))).toMatchObject({
+      sacrifice: true,
+      sacrificeGold: 10,
+    })
+  })
+})
+
+describe('planDropAll — 불변', () => {
+  it('입력 소지품을 바꾸지 않고 objects는 입력 원소 참조다', () => {
+    const inventory = [owned('o-a', '장검'), owned('o-b', '자루', { contains: [inner('사과')] })]
+    const before = structuredClone(inventory)
+
+    const outcome = planDropAll(dropInput(inventory))
+
+    expect(inventory).toStrictEqual(before)
+    expect(outcome).toMatchObject({ kind: 'drop' })
+    if (outcome.kind === 'drop') {
+      expect(outcome.objects[0]).toBe(inventory[0])
+      expect(outcome.objects).not.toBe(inventory)
+    }
   })
 })

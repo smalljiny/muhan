@@ -1,4 +1,12 @@
-import { matchesTargetName, weightOf, type CarrierState, type ItemInstance } from 'shared'
+import {
+  matchesTargetName,
+  weightOf,
+  type CarrierState,
+  type ItemInstance,
+  type ObjectInstance,
+} from 'shared'
+import { DM } from '../combat/constants.js'
+import { hasFlag } from '../world/door.js'
 import {
   F_ISSET,
   OCONTN,
@@ -9,7 +17,10 @@ import {
   OWTLES,
   PDINVI,
 } from '../world/hexFlags.js'
+import { RDUMPR } from '../world/roomFlags.js'
 import { toWeightNode } from './carryState.js'
+import { SACRIFICE_GOLD } from './drop.js'
+import { OEVENT, ONEWEV } from './flags.js'
 import {
   checkGetPreconditions,
   judgeFloorItem,
@@ -43,6 +54,23 @@ import {
  *   주우면 `1 + shotscur`를 더해 150개 경계에서 오라클보다 엄격하다(단일 줍기의 소지 개수 규칙과 맞춘다).
  * - 변환 실패(스키마 밖 내용물) 항목도 판정 누적에는 들어가 있어, 뒤 항목이 too-heavy로 건너뛰어질 수 있다.
  *   상태 변경 전에 준비를 끝내므로 원자성은 지킨다.
+ *
+ * ## `모두` 버리기 — `planDropAll` (오라클 `drop_all_rom`, command2.c:1492-1574)
+ * 1. 사전 검사 — `check_event_obj`(object.c:13-36, 호출 1510). 미착용 소지품(`first_obj`, 착용품 `ready[]`는 밖)과 그 내용물
+ *    한 단계에 OEVENT 또는 questnum이 하나라도 있으면 `event-locked`로 전체 거부한다. 가시성·이름 필터·class와
+ *    무관하다(DM 예외 없음, D12). 손자 내용물은 보지 않는다.
+ * 2. 대상 — 미착용 소지품을 소지품 순서대로, PDINVI 관찰자가 아니면 OINVIS를 빼고(1517) 이름 필터(`모든X`의 X)를
+ *    `matchesTargetName`으로 거른다. 오라클 `모든X`는 `find_obj`(같은 가시성 게이트 + `EQUAL`)로 다음 매치를 찾아
+ *    전진하므로 "보이는 것 중 이름이 맞는 것 전부"와 같다.
+ * 3. 순회 건너뛰기 — questnum·ONEWEV는 class < DM일 때 안내 없이 건너뛴다(1531-1532). questnum은 1의 사전
+ *    검사가 이미 전체 거부하므로 실제로는 ONEWEV만 걸린다(오라클 조건을 그대로 둔다). 내용물의 ONEWEV는 보지 않는다.
+ * 4. 결과 — 고른 것이 없으면 `empty`("당신은 아무것도 가지고 있지 않습니다."), 있으면 `drop{objects, sacrifice,
+ *    sacrificeGold}`. 방이 RDUMPR이면 `sacrificeGold = 10 × 개수`(1550, 경험치 없음), 아니면 0.
+ *
+ * 오라클과 다른 점:
+ * - 결과 문구의 같은 이름 묶음(`obj_str(last_obj, n)` — "장검 2개")은 하지 않는다. 결과 이벤트가 이름 목록을
+ *   싣고(D3) 묶음 표시는 클라이언트 문구 몫이다.
+ * - 제물 금화는 `Number.MAX_SAFE_INTEGER`에서 멈춘다(`addCapped`) — 오라클은 상한 없이 더한다(1550).
  */
 
 /** `planGetAll` 입력 — 단일 줍기 입력에서 지목을 빼고 이름 필터를 더한다. */
@@ -138,4 +166,68 @@ export function planGetAll(input: GetAllInput): GetAllOutcome {
   })
   if (result.taken.length === 0) return { kind: result.tooHeavy ? 'all-failed' : 'empty' }
   return { kind: 'taken', taken: result.taken, gold: result.goldTaken, tooHeavy: result.tooHeavy }
+}
+
+/** `planDropAll` 입력 — 단일 버리기 입력에서 지목을 빼고 이름 필터를 더한다. */
+export interface DropAllInput {
+  /** 버리는 사람의 전 소지품(착용·미착용 혼재). */
+  readonly inventory: readonly ObjectInstance[]
+  /** 관찰자 P-flag hex 스냅샷 — OINVIS 제외(PDINVI)에 쓴다. */
+  readonly observerFlags: string
+  /** 버리는 사람 class — DM 이상이면 ONEWEV를 건너뛰지 않는다(D12). */
+  readonly observerClass: number
+  /** 현재 방 flags — RDUMPR 판정에 쓴다(D9). */
+  readonly roomFlags: readonly number[]
+  /** `모든X`의 X. 없으면 `모두`(전체). */
+  readonly filter?: string
+}
+
+/** `모두` 버리기 판정 결과. */
+export type DropAllOutcome =
+  | { readonly kind: 'event-locked' }
+  | { readonly kind: 'empty' }
+  | {
+      readonly kind: 'drop'
+      /** 버릴 소지품, 소지품 순서. 입력 `inventory`의 원소 참조 그대로다. */
+      readonly objects: readonly ObjectInstance[]
+      /** 제물 방(RDUMPR)이면 true — 물건을 없앤다. */
+      readonly sacrifice: boolean
+      /** 제물 보상 금화 합계(물건마다 10). 제물 방이 아니면 0. */
+      readonly sacrificeGold: number
+    }
+
+/** `check_event_obj` 한 항목 — OEVENT 또는 questnum. */
+function isEventMarked(object: { readonly flags: string; readonly questnum: number }): boolean {
+  return F_ISSET(object.flags, OEVENT) || object.questnum > 0
+}
+
+/** object.c:13-36 — 미착용 소지품과 내용물 한 단계에 이벤트·임무 아이템이 있는가. */
+function hasEventObject(unworn: readonly ObjectInstance[]): boolean {
+  return unworn.some((object) => isEventMarked(object) || object.contains.some(isEventMarked))
+}
+
+/** 1517 가시성 + `모든X` 이름 필터 + 1531-1532 건너뛰기를 통과하는가. */
+function isDropAllTarget(object: ObjectInstance, input: DropAllInput): boolean {
+  if (!F_ISSET(input.observerFlags, PDINVI) && F_ISSET(object.flags, OINVIS)) return false
+  if (input.filter !== undefined && !matchesTargetName(object, input.filter)) return false
+  if (input.observerClass >= DM) return true
+  return object.questnum === 0 && !F_ISSET(object.flags, ONEWEV)
+}
+
+/** 소지품 `모두` 버리기를 판정한다. 순수 함수 — 입력을 변형하지 않는다. */
+export function planDropAll(input: DropAllInput): DropAllOutcome {
+  const unworn = input.inventory.filter((object) => object.equipped === false)
+  if (hasEventObject(unworn)) return { kind: 'event-locked' }
+
+  const objects = unworn.filter((object) => isDropAllTarget(object, input))
+  if (objects.length === 0) return { kind: 'empty' }
+
+  // hasFlag는 가변 배열 타입을 받지만 읽기만 한다.
+  const sacrifice = hasFlag([...input.roomFlags], RDUMPR)
+  return {
+    kind: 'drop',
+    objects,
+    sacrifice,
+    sacrificeGold: sacrifice ? SACRIFICE_GOLD * objects.length : 0,
+  }
 }

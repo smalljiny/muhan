@@ -26,6 +26,18 @@ import { ONEWEV } from './flags.js'
  * `object`는 언제나 입력 `inventory`의 원소 참조 그대로다. 순수 함수 — 입력을 변형하지 않는다.
  */
 
+/** 제물 보상(command2.c:1338-1339 단일, 1550 `모두`는 금화만). */
+export const SACRIFICE_GOLD = 10
+export const SACRIFICE_EXPERIENCE = 2
+
+/**
+ * 제물 보상 가산 — 결과가 `Number.MAX_SAFE_INTEGER`를 넘지 않게 상한에서 멈춘다. 오라클(long 가산)에는 없는
+ * 경로이고, 저장 스키마의 정수 계약(`z.int()`)과 JSON 왕복 정밀도를 지키기 위한 포트 방어선이다.
+ */
+export function addCapped(value: number, amount: number): number {
+  return Math.min(value + amount, Number.MAX_SAFE_INTEGER)
+}
+
 /** 소지품 지목 — 이름(+서수, 생략 시 1) 또는 소지품 `_id`. */
 export type DropSelector =
   | { readonly kind: 'name'; readonly query: string; readonly ordinal?: number }

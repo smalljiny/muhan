@@ -233,24 +233,22 @@ describe('createDropHandler — 지목·조립 방어선', () => {
   it.each<[string, ClientCommand]>([
     ['all', { type: 'item:drop', all: true, id: 'c1' }],
     ['all+이름 필터', { type: 'item:drop', all: true, target: '장검', id: 'c1' }],
-  ])('%s는 아직 지원하지 않아 rule_rejected, 상태·은신 불변', (_label, command) => {
-    const h = setupItemHandler({ inventory: [sword()] })
-    const before = h.registry.get(ACTOR_ID)
+  ])(
+    '%s는 모두 버리기로 처리되고 은신을 먼저 푼다(이름 지목으로 접지 않는다)',
+    (_label, command) => {
+      const h = setupItemHandler({ inventory: [sword()] })
 
-    const events = normalizeHandlerEvents(createDropHandler(h.deps)(command, ACTOR))
+      const events = normalizeHandlerEvents(createDropHandler(h.deps)(command, ACTOR))
 
-    expect(events).toEqual([
-      {
-        type: 'error',
-        code: 'rule_rejected',
-        message: '아직 지원하지 않는 명령입니다.',
-        correlationId: 'c1',
-      },
-    ])
-    expect(h.registry.get(ACTOR_ID)).toBe(before)
-    expect(h.marks).toEqual([])
-    expect(h.deps.releaseStealth).not.toHaveBeenCalled()
-  })
+      expect(events.slice(0, 2)).toEqual([
+        { type: 'inventory:removed', ids: [SWORD_ID] },
+        { type: 'item:dropped', items: ['장검'], sacrificed: false },
+      ])
+      expect(h.registry.get(ACTOR_ID)?.inventory).toEqual([])
+      expect(h.marks).toEqual([['objectDeleted', SWORD_ID]])
+      expect(h.deps.releaseStealth).toHaveBeenCalledWith(ACTOR_ID)
+    },
+  )
 
   it('지목 필드가 없으면(스키마 우회) bad_payload이고 은신을 풀지 않는다', () => {
     const command = { type: 'item:drop', id: 'c1' } as ClientCommand
