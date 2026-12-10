@@ -461,8 +461,14 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
   통과한 공격마다 보내며 빗맞음도 포함한다(D4). 공격자 이름을 해석하지 못하면(`undefined`·빈 문자열) 생략한다.
   2b는 몬스터가 죽었을 때만이며 `world:room`(죽은 몬스터가 빠진 방 뷰)이다. 2a·2b는 각각 `isolateCall`로 격리해
   하나가 던져도 다른 하나와 공격자 응답은 영향받지 않는다(핸들러 deps의 `logger`로 로그 1건). 공격자 본인은
-  핸들러 반환(`combat:attacked`·`character:stats`·사망 시 `world:room`)이 맡는다. 이 전파에 tick 관찰자 문장,
-  수신자별 가시성 필터(#129), 무기 파손 문장은 없다.
+  핸들러 반환(`combat:attacked`·`character:stats`·사망 시 `world:room`)이 맡는다. 이 전파에 tick 관찰자 문장과
+  무기 파손 문장은 없다. 수신자별 가시성은 2a의 투명 필터와 2b의 관찰자별 방 뷰만 있다(아래).
+- **투명 공격자의 관찰자 필터(#229)**: 2a `combat:observed`는 공격자가 그 관찰자에게 투명(PINVIS이고 관찰자에게
+  PDINVI 없음)이면 그 관찰자에게 보내지 않는다. 공격 시작 시 투명을 푸므로(아래) 근접 공격의 공격자는 해제 뒤라
+  통지 시점에는 투명이 아니고, 이 필터는 같은 경로를 쓰는 다른 관찰자 통지(주문 시전)와 공유하는 단일 지점이다.
+  원본처럼 "누군가"로 가리지 않고 노출만 막는다. 2b `world:room`은 이 필터를 쓰지 않고 관찰자별 방 뷰 투영이
+  투명 점유자를 뺀다. 줍기(`item:observed`)·잠력격발(`combat:upDmgObserved`)·몬스터 라운드·선공 통지의 투명
+  행위자 이름 노출은 이 필터 밖이다(후속).
 
 - **공격 명령 대상 해석**: 핸들러는 `toRoomTargetSelector`(`ws/targetSelector.ts`)로 와이어 지목 필드를
   `RoomTargetSelector`(이름 `name` 또는 id `instance`)로 접는다. 쿨다운 게이트가 먼저이고, 대상 해석은 그
@@ -479,6 +485,13 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
   `releaseStealth`로 푼다(`command5.c:130`). 다음 두 차이가 있다. (a) 사람 지목 공격은 원본이 해제 뒤 PvP를 거부하지만 포트는
   일괄 거부가 앞서 은신이 유지된다(PvP를 연결하는 #248에서 해제 위치를 옮긴다). (b) 원본 attack의 실명·이미 공격 중
   거부가 포트에 없어 해당 경우에도 은신이 풀린다(이전부터의 차이). 도망 명령은 출구가 정해진 뒤 은신을 푼다.
+- **공격 시 투명 해제(#229)**: 은신 해제 바로 뒤(오라클 command5.c:131, `attack.ts` (7c))에서 `releaseInvisibility(id, 'attack')`로
+  공격자의 투명(PINVIS, 은둔법)을 푼다. 쿨다운·대상 미해석·사람 지목 거부는 푸는 단계에 닿지 않아 투명이 유지되고,
+  그 뒤의 무적 몬스터 게이트 거부는 푼다. 활성 투명이었으면 응답(성공·무적 거부) 첫 자리에
+  `world:unveiled{cause:'attack'}`가 붙고, 방 점유자 몫과 투명을 못 보던 관찰자의 `world:presence revealed`는 헬퍼가 보낸다.
+  해제가 전투상태 조립보다 앞이라 조립된 flags에 PINVIS가 남지 않고, `combat:observed`는 해제 뒤에 나가므로 투명을 못
+  보던 관찰자도 받는다. 사람 지목은 일괄 거부가 먼저라 해제에 닿지 않는다(#248에서 PvP 게이트를 연결할 때 위치를 정한다).
+  본인·방 문구는 근접 공격 원문이다("당신의 모습이 서서히 드러났습니다." / "%M의 모습이 서서히 드러났습니다.").
 
 - **지연 바인딩 슬롯**: 조립한 핸들러는 `world/combatTickBinding.ts`의 슬롯에 `bindCombatTick`으로 1회
   꽂혀 world runtime의 `onCombatTick`에 연결된다. boot가 슬롯을 1회 만들어 `onCombatTick`은 worldRuntime에,
@@ -688,7 +701,7 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
     `dmInvisible`을 켜는 명령은 아직 없어 현재 플레이어에게는 꺼져 있다
     ([character-flags.md](character-flags.md)). PINVIS는 `buffs`의 활성 SINVIS에서 파생되므로, 저장된 활성 투명 버프가 있는 플레이어는
     MDINVI 없는 몬스터의 후보에서 빠진다. 후보 flags는 진입 때 조립한 전투상태 스냅샷이 아니라 선공 tick 시각에
-    `composeCharacterFlags`로 다시 합성한 값(`currentFlags` seam)이라, 버프가 만료된 뒤 첫 행동 tick부터 다시 후보가 된다. 플레이 중 투명 버프를 새로 거는 라이브 경로(버프 시전 #229, 아이템 delivery)는 아직 없다. #122는 공격 주문만 연결했다.
+    `composeCharacterFlags`로 다시 합성한 값(`currentFlags` seam)이라, 버프가 만료된 뒤 첫 행동 tick부터 다시 후보가 된다. 플레이 중 투명 버프를 거는 라이브 경로는 은둔법 시전(#229, [magic.md](magic.md) §버프 주문 경로)이다. 아이템 delivery 경로는 아직 없다. 투명을 푸는 공격 주문·근접 공격이 해제하면 등록 전투상태의 flags를 다시 조립하므로 다음 선공 판정부터 후보가 된다.
 - **기여자 기준 divergence(오라클보다 좁음)**: 오라클 분배 루프의 게이트는 `find_who(ep->enemy)`다. 즉 그 자리에
   있는지(present)만 보고 데미지는 보지 않는다. 그래서 present인 0-데미지 적도 exp(버림 후 0), 성향 페널티,
   groupkill 카운트를 받는다. 이 포트는 기여자를 `damage > 0`으로 좁혀 그런 적을 뺀다. 즉 awards, groupkill,

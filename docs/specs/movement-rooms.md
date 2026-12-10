@@ -181,7 +181,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 | 레벨(15) | `lolevel > level`이고 class < `INVINCIBLE` | `레벨 N 이상이어야 그 곳으로 갈 수 있습니다` |
 | 레벨(16) | `hilevel !== 0`이고 `level > hilevel`이며 class < `CARETAKER` | `그곳으로 갈려면 레벨 N이하여야만 합니다` |
 
-`PINVIS`는 읽기만 한다(현재 라이브 writer가 없고 은둔법 #229가 writer가 되면 맞는다). 레벨 게이트의 class 면제는 이동에만 있다. 도망 도착 판정에는 면제가 없다. 오라클 `move()`와 `flee()`의 차이를 그대로 옮겼다. 이동 대기(`LT_MOVED`·`LT_ATTCK`·`LT_SPELL`, command2.c:306~325)는 오라클에서 주석으로 꺼져 있어 이식하지 않는다.
+`PINVIS`는 읽기만 한다(라이브 writer는 은둔법 시전 #229이고 이동·도망 게이트는 합성된 P-flag를 읽는다). 레벨 게이트의 class 면제는 이동에만 있다. 도망 도착 판정에는 면제가 없다. 오라클 `move()`와 `flee()`의 차이를 그대로 옮겼다. 이동 대기(`LT_MOVED`·`LT_ATTCK`·`LT_SPELL`, command2.c:306~325)는 오라클에서 주석으로 꺼져 있어 이식하지 않는다.
 
 **시간 게이트**는 게임시각(`currentHour`, 0~23)으로 strict 비교한다 — `XNGHTO`(야간전용)는 `6<t<20`에 거부(t=6·20 통과), `XDAYON`(주간전용)은 `t<6 || t>20`에 거부. **정원 게이트**는 알려진 근사다 — 원본은 가시 플레이어 수(`PINVIS` 제외)로 판정하나 여기서는 `occupants.size` 전 카운트로 근사한다(E5 가시성 필터 도입 후 정정).
 
@@ -204,20 +204,43 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 
 | 대상 | 제외 조건 | flags 표현 |
 |---|---|---|
-| 출구 | `XSECRT`(0) · `XINVIS`(1) · `XNOSEE`(19) 중 하나 | 바이트당 한 원소인 `number[]` → `door.hasFlag` |
-| 바닥 아이템 | `OHIDDN`(1) · `OSCENE`(18) · `OINVIS`(2) 중 하나 | 16자 hex string → `hexFlags.F_ISSET` |
-| 몬스터 | `MHIDDN`(1) · `MINVIS`(2) 중 하나, 또는 `hpcur ≤ 0` | 위와 동일 |
-| 점유자 | 이름 해석 실패(라이브 엔트리 없음·빈 문자열), 또는 관찰자 본인이 아닌 은신(PHIDDN) 점유자 | — |
+| 출구 | `XSECRT`(0) · `XNOSEE`(19)는 늘, `XINVIS`(1)는 관찰자에게 `PDINVI`가 없을 때 | 바이트당 한 원소인 `number[]` → `door.hasFlag` |
+| 바닥 아이템 | `OHIDDN`(1) · `OSCENE`(18)은 늘, `OINVIS`(2)는 관찰자에게 `PDINVI`가 없을 때 | 16자 hex string → `hexFlags.F_ISSET` |
+| 몬스터 | `MHIDDN`(1)은 늘, `MINVIS`(2)는 관찰자에게 `PDINVI`가 없을 때. 또는 `hpcur ≤ 0` | 위와 동일 |
+| 점유자 | 이름 해석 실패(라이브 엔트리 없음·빈 문자열), 또는 관찰자 본인이 아닌 `isHiddenFrom` 점유자(은신 PHIDDN, 또는 투명 PINVIS이고 관찰자에게 `PDINVI` 없음) | — |
 
 `door.ts`의 `XSECRT`·`XINVIS` 상수는 이 필터 전용이다 — 문 상태머신 전이 함수는 읽지 않는다. `hexFlags.ts`의 `MHIDDN=1`·`MINVIS=2`는 같은 비트값의 `PHIDDN`·`PINVIS`와 공존한다(원작이 플레이어·몬스터·아이템을 같은 `char flags[8]`로 다루므로 네임스페이스별 동일 비트 공존은 이 파일의 기존 관례다 — `MPERMT`/`PBLESS`/`OPERMT`가 전부 0인 것과 같다).
 
-`name`·`longDesc`는 빈 문자열도 그대로 옮긴다(표시 fallback은 클라이언트 담당). `contains`(컨테이너 중첩 아이템)로 재귀하지 않는다 — 오라클 방 표시는 바닥 아이템만 나열한다. 점유자는 **본인을 제외하지 않는다**(제외는 클라이언트 책임). 숨은 본인도 자기 목록에는 남는다.
+`name`·`longDesc`는 빈 문자열도 그대로 옮긴다(표시 fallback은 클라이언트 담당). `contains`(컨테이너 중첩 아이템)로 재귀하지 않는다 — 오라클 방 표시는 바닥 아이템만 나열한다. 점유자는 **본인을 제외하지 않는다**(제외는 클라이언트 책임). 숨거나 투명한 본인도 자기 목록에는 남는다.
 
 **표시 필터 ≠ 통행 게이트 (의도된 비대칭)**: `world:room.exits`는 `XSECRT`·`XINVIS`·`XNOSEE`를 제외하지만, `tryMove`의 출구 해석(위 §게이트 검사 — `XNOSEE`만 제외)은 그대로다. 비밀 출구는 버튼 목록에서 사라지되 방향 문자열을 직접 보내면 통행 가능하다 — 오라클과 일치하는 동작이다. `tryMove`를 "일관성 정정" 목적으로 고치면 이동 동작이 조용히 바뀐다. 이름·방향 이동의 출구 탐색(`tryMove.ts` `isNotNoSee`)은 오라클(command2.c:347-355)과 일치한다. 도망 후보는 이 필터와 무관하게 `world/flee.ts`가 따로 거른다(XSECRT·XINVIS·XNOSEE·XCLOSD 등, 위 §도망 경로). 그래서 비밀 출구는 직접 방향을 보내면 걸어서는 통행되지만 도망 후보에서는 빠진다(오라클 command7.c:49-52와 일치).
 
-**관찰자 의존 (PHIDDN만 열림)**: `projectRoomView`는 관찰자 `visibility`(`observerId`·`isOccupantHidden`)를 필수 인자로 받는다. 오라클의 점유자 은신 게이트 가운데 `PHIDDN`만 연결돼, 관찰자 본인이 아닌 은신 점유자를 뺀다(숨은 점유자는 이름도 해석하지 않는다). 아직 구현하지 않은 것은 다음이다.
+**관찰자 의존 (PHIDDN·PINVIS·PDINVI)**: `projectRoomView`는 관찰자 `visibility`(`observerId`·`resolveActorFlags`)를 필수 인자로 받는다. 점유자 판정은 `world/occupantVisibility.ts`의 두 함수로 나뉜다(#229, 오라클 room.c:637·creature.c:44-46). 모두 점유자와 관찰자의 합성 P-flag hex로 판정하고 본인은 항상 보인다.
 
-1. **점유자 `PINVIS`·`PDINVI` 예외·`PDMINV`** — 오라클은 `PINVIS`(`PDINVI` 보유자는 예외 통과)·`PDMINV` 플레이어도 방 표시에서 뺀다. `PDMINV`는 `dmInvisible` 필드에서 파생되나 그 필드를 켜는 명령이 없고, `PINVIS`는 `buffs`(SINVIS)에서 파생되나 그 버프를 거는 라이브 writer가 버프 시전(#229) 전까지 없다. 연결되면 `isOccupantHidden`(또는 이 필터)을 함께 넓힌다.
+| 판정 | 정의 | 쓰는 곳 |
+|------|------|--------|
+| `isInvisibleTo(점유자, 관찰자)` | 점유자 `PINVIS`이고 관찰자에게 `PDINVI`가 없음. 은신은 보지 않는다 | 플레이어 지목 리졸버, 관찰자 이벤트(`broadcastToObservers` 2a), 대상 통지의 `actor` 가리기, `world:hideObserved` 수신자 필터, presence `moved-out`·audience 판정 |
+| `isHiddenFrom(점유자, 관찰자)` | 점유자 `PHIDDN`이거나 `isInvisibleTo` | 방 점유자 투영, presence `moved-in`·`entered`·`exited` |
+
+- **방 표시 점유자**: `isHiddenFrom`인 점유자를 빼고 이름도 해석하지 않는다. 관찰자 `PDINVI`가 있으면 위 표의 `XINVIS` 출구·`OINVIS` 아이템·`MINVIS` 몬스터도 싣는다.
+- **플레이어 대상 리졸버**(`createRoomPlayerResolver`·`createRoomPlayerByIdResolver`): 관찰자 flags를 받아 `isInvisibleTo` 점유자를 매칭 **전에** 거른다. 서수 슬롯을 쓰지 않고 `PHIDDN`은 거르지 않는다(원본 `find_crt`에 은신 게이트가 없다). 호출처는 공격·공격 주문·지원·디버프·버프다. 본인은 투명이어도 자기 이름·id로 지목된다(원본에는 본인 예외가 없는 의도적 차이).
+- **관찰자 이벤트**: 행위자 또는 플레이어 대상이 그 관찰자에게 `isInvisibleTo`면 그 관찰자는 2a 통지(`combat:observed`·`magic:observed`·`magic:debuffObserved`·`magic:buffObserved`)를 받지 않는다. 사망 방 뷰(2b `world:room`)는 이 필터 없이 관찰자별 방 뷰 투영을 받는다. 숨어 관찰자 통지(`world:hideObserved`)도 행위자가 투명이면 감지 없는 수신자를 건너뛴다.
+- **`world:presence` 수신자별 전달**(PD7): 전달 여부를 수신자마다 판정한다. 문장 억제(`announce`)는 이동자 플래그만 본다.
+
+  | change | 그 수신자에게 보내지 않는 조건 |
+  |--------|----------------------------|
+  | `moved-in`·`entered`·`exited` | `isHiddenFrom(주체, 수신자)` |
+  | `moved-out` | `isInvisibleTo(주체, 수신자)` — 은신 주체의 출발은 원본대로 보낸다 |
+  | `concealed` | audience `all`: `isInvisibleTo`. `invisibleTo`: 수신자 `PDINVI` |
+  | `revealed` | audience `all`: `isInvisibleTo`. `invisibleTo`: 수신자 `PDINVI` 또는 주체 `PHIDDN` |
+
+  audience `all`은 숨어 성공·은신 해제, `invisibleTo`는 은둔법 적용·투명 해제다. `revealed`(`all`)는 `isHiddenFrom`이 아니라 `isInvisibleTo` 기준이다. 은신 해제 헬퍼가 **`PHIDDN`을 먼저 지운 뒤** `revealed`를 보내므로 실제 상태에서 결과가 같고, 이 순서(은신 해제 → `revealed` 송신)가 송신자의 계약이다. `concealed`(`all`)가 `!isInvisibleTo`인 이유는 투명이면서 숨는 주체(PHIDDN+PINVIS)의 이름이 감지 없는 수신자에게 새지 않게 하기 위해서다. `invisibleTo`의 `revealed`는 주체가 아직 `PHIDDN`이면 보내지 않는 방어가 한 겹 더 있다.
+- **투명 이동자의 도착·출발(D13)**: 오라클은 감지 없는 관찰자에게 "누군가 도착하였습니다."·출발 문장을 낸다. 포트는 `moved-in`·`moved-out` 이벤트 자체를 보내지 않는다(이름을 가리지 않고 노출만 막는다).
+- **은둔감지·투명 변화의 반영**: 오라클은 매 표시마다 판정하므로 은둔감지술을 받으면 즉시 투명 점유자가 보이지만, 포트는 다음 `world:room` 스냅샷에서 반영한다. 은둔감지·투명 만료도 같다.
+
+아직 구현하지 않은 것은 다음이다.
+
+1. **DM 투명(`PDMINV`)** — 오라클은 `PDMINV` 플레이어도 방 표시에서 뺀다. `PDMINV`는 `dmInvisible` 필드에서 파생되나 그 필드를 켜는 명령이 없다. 연결되면 두 판정을 함께 넓힌다(#129).
 2. **광원·실명** — 오라클은 어두운 방에서 광원이 없거나 관찰자가 `PBLIND`면 방 표시 전체를 숨긴다. 이 포트는 `RDARK`·`has_light`를 모델링하지 않았다. `PBLIND`는 `statusEffects`에서 파생되고 라이브(#189, 개안술 #228)이므로 실명 플레이어에게도 방 내용이 그대로 표시되는 차이가 지금 재현된다. 게이트 구현은 #129 담당이다.
 
 `world:room`은 방 단위 fan-out 캐시가 아니라 수신자별 페이로드다. 방 단위 전송은 `createRoomViewProjector`로 투영한다([world-view.md](world-view.md)).
@@ -248,11 +271,11 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 - **강제 게이트 9종만 실 거부** — 출구 존재+`XNOSEE`·dangling·전투(3)·`XLOCKD`·`XCLOSD`·시간·경비(9)·레벨(15·16)·정원. 나머지(침묵 2·비행 6·성별 10·11·무소지 12·등반 13·패거리결혼 18~20)는 순서-유지 pass-through stub이며 #199 3단계 대기다.
 - **정원 게이트 근사** — 전 점유자 카운트로 판정한다(가시 플레이어 필터 `PINVIS`는 E5 입력). 투명 플레이어가 있으면 원본보다 빨리 만원 판정될 수 있다.
 - **문 명령·인벤토리·picklock 미연결** — 전이 함수·`keyMatch` predicate만 제공한다. 플레이어 WS 명령(openexit/lock 등)·열쇠 아이템 실 조회·picklock(도둑 클래스·쿨다운·dex)은 호출자 seam(명령/인벤토리 에픽·E5).
-- **이동 통지는 `world:presence`로 연결됨, 수신자별 가시성은 없다** — `broadcastLeave`/`broadcastJoin`은 프로덕션에서 presence 방송기에 연결돼 `world:presence`를 보낸다. `announce` 판정은 이동자 플래그만 보고 수신자를 보지 않으므로, 관찰자별 가시성은 #129 몫이다. 방 채팅 전파는 여전히 채널 포트가 담당한다.
+- **이동 통지는 `world:presence`로 연결됨, 전달 여부만 수신자별이다** — `broadcastLeave`/`broadcastJoin`은 프로덕션에서 presence 방송기에 연결돼 `world:presence`를 보낸다. `announce` 판정은 이동자 플래그만 보고 수신자를 보지 않는다. 이벤트를 그 수신자에게 보낼지는 은신·투명 판정(위 §방 표시 가시성 필터)으로 수신자마다 정한다. DM 투명(`PDMINV`) 수신자별 가시성은 #129 몫이다. 방 채팅 전파는 여전히 채널 포트가 담당한다.
 - **비밀·투명 출구 이름이 `moved-out` 방향으로 노출된다(as-shipped)** — `world:room`의 `exits`는 `XSECRT`·`XINVIS`·`XNOSEE` 출구를 숨기지만, `tryMove`는 `XSECRT`·`XINVIS` 출구도 통행시키고 그 출구로 나간 이동자의 `moved-out` 통지는 `direction`에 출구 이름(`ExitEdge.name`)을 그대로 싣는다. 원본 `command2.c` `move()`의 `"%M이 %s쪽으로 갔습니다."`도 같은 이름을 출력하므로 원본 동작을 유지했다. 숨은 출구 방향을 가리는 결정은 수신자별 가시성(#129)과 함께 다룬다.
 - **라이브 상태만 — write-back 없음** — 방 점유자·문 상태는 인메모리 라이브 상태다. 영속화(write-back)는 seam이며 재부팅 시 문 상태는 기본값(`ltime=0`·`interval=60`)으로 복귀한다.
 - **좌표 없음** — 서버가 기준으로 삼는 것은 그래프+방향 힌트뿐이다. automap 좌표 합성·렌더는 클라 파생(E11에서도 미구현 — 현재 방만 렌더한다).
-- **방 표시 가시성 필터는 `PHIDDN`만 관찰자 의존** — 점유자 `PINVIS`·`PDMINV`·광원/실명 게이트를 구현하지 않는다. 투명은 버프 시전(#229) 전까지 해당 상태를 세울 라이브 경로가 없지만, 실명(`PBLIND`)은 라이브(#189, 개안술 #228)라 실명 플레이어에게 방 내용이 표시되는 차이가 지금 재현된다(#129 담당). 위 §방 표시 가시성 필터를 따른다.
+- **방 표시 가시성 필터는 `PHIDDN`·`PINVIS`(+`PDINVI` 예외)까지 관찰자 의존** — `PDMINV`·광원/실명 게이트를 구현하지 않는다. 실명(`PBLIND`)은 라이브(#189, 개안술 #228)라 실명 플레이어에게 방 내용이 표시되는 차이가 지금 재현된다(#129 담당). 위 §방 표시 가시성 필터를 따른다.
 - **dangling 1b와 은신 단계 순서(known-divergence)** — 원본은 dangling 출구를 은신 분기 뒤(`command2.c:499-503`)에서 실패시킨다. 포트는 출발 측 게이트 1b에서 거부하므로 굴림이 없고 은신이 유지된다.
 - **flag 52 latent bug 미재현** — A4 §8이 경고한 `F_ISSET(ext, 52)` 경계 밖 접근(비트 52는 4바이트 출구 flags 범위 밖 → ltime 침범)은 어떤 게이트·flee 로직도 읽지 않는다. 그 뒤의 `mrand(1,5) < 2` 굴림도 없다.
 - **dangling 1b 순서(known-divergence)** — 포트 게이트 순서는 dangling(1b)이 맨 앞이라, dangling 출구에서 전투·경비 조건이 겹쳐도 dangling 문구가 먼저 나온다. 오라클은 전투·경비를 먼저 본다.

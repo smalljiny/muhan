@@ -67,15 +67,17 @@ WsClientSnapshot
 
 ### 서버 — 단일 변환을 두 생산자가 공유
 
-`world:room` 이벤트의 플레이어 조작 경로는 진입(`sessionFsm.enterCommand`)과 이동(`handlers/move.ts`)이다. 여기에 방 상태를 바꾸는 성공 경로(몬스터 사망 갱신, 줍기 성공(금화·일반 아이템) — `handlers/get.ts`)가 같은 스프레드로 방 뷰를 다시 보낸다. 모든 경로가 `{ type: 'world:room', ...projectRoomView(room, resolveCharacterName, { observerId, isOccupantHidden }) }` 스프레드만 쓰고 필드를 손으로 열거하지 않는다 — 열거하면 경로들의 페이로드가 조용히 분기한다. 방 뷰는 관찰자별로 달라지므로 관찰자를 필수 인자로 받는다(선택 인자로 두면 새 호출처가 필터를 빠뜨려 누출한다). 통합 테스트가 같은 방에 대해 진입·이동 두 경로 산출이 동일함을 실물 점유자·아이템·몬스터로 단정한다.
+`world:room` 이벤트의 플레이어 조작 경로는 진입(`sessionFsm.enterCommand`)과 이동(`handlers/move.ts`)이다. 여기에 방 상태를 바꾸는 성공 경로(몬스터 사망 갱신, 줍기 성공(금화·일반 아이템) — `handlers/get.ts`)가 같은 스프레드로 방 뷰를 다시 보낸다. 모든 경로가 `{ type: 'world:room', ...projectRoomView(room, resolveCharacterName, { observerId, resolveActorFlags }) }` 스프레드만 쓰고 필드를 손으로 열거하지 않는다 — 열거하면 경로들의 페이로드가 조용히 분기한다. 방 뷰는 관찰자별로 달라지므로 관찰자를 필수 인자로 받는다(선택 인자로 두면 새 호출처가 필터를 빠뜨려 누출한다). 통합 테스트가 같은 방에 대해 진입·이동 두 경로 산출이 동일함을 실물 점유자·아이템·몬스터로 단정한다.
 
 `resolveCharacterName: (characterId) => string | undefined`는 `createLiveWorldWiring`이 `liveRegistry.get(id)?.character.name`으로 **1회 생성**해 `liveWorldBinding`과 `moveDeps`에 같은 참조로 넘긴다(파일이 선언한 단일 공유 불변식). 레지스트리를 통째로 넘기지 않아 바인딩이 레지스트리 전체 인터페이스에 의존하지 않는다.
 
-**점유자 은신 필터** — `projectRoomView`는 관찰자 본인이 아닌 PHIDDN 점유자를 점유자 목록에서 뺀다(그 점유자의 이름은 해석하지 않는다). 숨은 본인의 목록에는 본인이 남는다. `isOccupantHidden`은 `resolveActorFlags`(라이브 레지스트리 문서의 `composeCharacterFlags`)의 PHIDDN으로 조립에서 1회 만들어 모든 방 뷰 생산자가 같은 참조로 공유하며, 만료된 은신은 숨지 않은 것으로 본다.
+**점유자 은신·투명 필터** — `projectRoomView`는 관찰자 본인이 아닌 점유자 중 `isHiddenFrom`(`world/occupantVisibility.ts`)인 사람을 점유자 목록에서 뺀다(그 점유자의 이름은 해석하지 않는다). `isHiddenFrom`은 점유자가 은신(PHIDDN)이거나, 점유자가 투명(PINVIS)이고 관찰자가 은둔감지(PDINVI)를 갖지 않을 때 참이다(오라클 room.c:637). 은신·투명한 본인의 목록에는 본인이 남는다. `resolveActorFlags`(라이브 레지스트리 문서의 `composeCharacterFlags` 합성 P-flag)를 조립에서 1회 만들어 모든 방 뷰 생산자가 같은 참조로 공유하며, 만료된 은신·투명은 비트를 내지 않는다. 같은 판정이 `isInvisibleTo`(투명만)와 나뉘어 있는 이유는 플레이어 지목과 관찰자 이벤트가 은신을 거르지 않기 때문이다(아래 표).
 
-**수신자별 빌더** — 방 단위 전송(`SendToRoom`, `ws/roomBroadcast.ts`)은 이벤트 대신 `RecipientEventBuilder`(`(recipientId) => ServerEvent`)를 받을 수 있다. 몬스터 사망·방 갱신처럼 방 점유자 전원에게 `world:room`을 보내는 경로가 이 빌더로 수신자마다 다른 뷰를 만든다. 빌더는 전송마다 `createRoomViewProjector(room, resolveCharacterName, isOccupantHidden)`를 1회 만들고 관찰자마다 부른다. 투영기는 출구·아이템·몬스터 투영, 점유자별 은신 판정, 점유자별 이름을 캐시해 관찰자끼리 재사용하므로, 관찰자마다 점유자 전원의 플래그를 다시 합성하는 O(N²) 판정이 점유자당 1회로 준다. 투영기는 한 전송 안에서만 쓰고 보관하지 않는다. 반환 뷰의 출구·아이템·몬스터 배열은 관찰자끼리 공유하므로 변형하지 않는다.
+**감지 관찰자의 표시 범위** — 관찰자가 은둔감지(PDINVI)를 갖고 있으면 `world:room`이 MINVIS 몬스터·OINVIS 아이템·XINVIS 출구도 싣는다(room.c:570·672, object.c:190). 투영기는 관찰자의 감지 유무별로 출구·아이템·몬스터 투영을 최대 두 벌 캐시해 같은 감지 상태의 관찰자끼리 공유한다.
 
-**presence와의 짝** — 점유자 목록은 `world:room` 스냅샷과 `world:presence` 델타가 함께 채우므로, 델타도 같은 은신 규칙을 따른다. 숨은 주체의 `moved-in`·`entered`·`exited`는 보내지 않는다. 같은 방에서 은신이 켜지면 `concealed`, 풀리면 `revealed`를 보내 관찰자 목록에서 빼고 넣는다(둘 다 `announce: false`, 주체 본인에게는 보내지 않는다). 숨은 주체의 `moved-out`은 원본대로 보낸다. 순수 만료는 전이 델타가 없어, 만료된 은신 점유자는 다음 `world:room`부터 목록에 돌아온다.
+**수신자별 빌더** — 방 단위 전송(`SendToRoom`, `ws/roomBroadcast.ts`)은 이벤트 대신 `RecipientEventBuilder`(`(recipientId) => ServerEvent`)를 받을 수 있다. 몬스터 사망·방 갱신처럼 방 점유자 전원에게 `world:room`을 보내는 경로가 이 빌더로 수신자마다 다른 뷰를 만든다. 빌더는 전송마다 `createRoomViewProjector(room, resolveCharacterName, resolveActorFlags)`를 1회 만들고 관찰자마다 부른다. 투영기는 출구·아이템·몬스터 투영, 캐릭터별 합성 flags, 점유자별 이름을 캐시해 관찰자끼리 재사용하므로, 관찰자마다 점유자 전원의 플래그를 다시 합성하는 O(N²) 판정이 캐릭터당 1회로 준다. 관찰자 flags는 점유자가 투명이거나 방에 감지 유무로 갈리는 개체가 있을 때만 읽는다. 투영기는 한 전송 안에서만 쓰고 보관하지 않는다. 반환 뷰의 출구·아이템·몬스터 배열은 관찰자끼리 공유하므로 변형하지 않는다.
+
+**presence와의 짝** — 점유자 목록은 `world:room` 스냅샷과 `world:presence` 델타가 함께 채우므로, 델타도 같은 은신·투명 규칙을 수신자별로 따른다. 수신자에게 `isHiddenFrom`인 주체의 `moved-in`·`entered`·`exited`는 그 수신자에게 보내지 않는다. 같은 방에서 은신이나 투명이 켜지면 `concealed`, 풀리면 `revealed`를 보내 관찰자 목록에서 빼고 넣는다(둘 다 `announce: false`, 주체 본인에게는 보내지 않는다). 은둔법 적용·투명 해제의 전이는 투명을 못 보던 관찰자에게만 간다. 은신 주체의 `moved-out`은 원본대로 보내고 투명 주체의 `moved-out`은 수신자에게 투명일 때 보내지 않는다. 순수 만료는 전이 델타가 없어, 만료된 은신·투명 점유자는 다음 `world:room`부터 목록에 돌아온다. 수신자별 판정표는 [`transport-protocol.md`](transport-protocol.md)와 [`movement-rooms.md`](movement-rooms.md)를 따른다.
 
 가시성 필터 규칙(숨김 아이템·숨김 몬스터·죽은 개체·비밀 출구 제외)은 [`movement-rooms.md`](movement-rooms.md) §방 표시 가시성 필터가 기준이다.
 
@@ -109,13 +111,14 @@ WsClientSnapshot
 
 | 게이트 | 표시(`roomView`) | 지목(`find_crt`) |
 |---|---|---|
-| `MINVIS`(몬스터 투명) | 거름 | 거름 (관찰자 `PDINVI` 보유 시 통과) |
+| `MINVIS`(몬스터 투명) | 거름 (관찰자 `PDINVI` 보유 시 표시) | 거름 (관찰자 `PDINVI` 보유 시 통과) |
+| `OINVIS`·`XINVIS`(아이템·출구 투명) | 거름 (관찰자 `PDINVI` 보유 시 표시) | 아이템은 관찰자 `PDINVI`로 통과. 출구는 이름 해석의 `XINVIS` 게이트가 없다(`tryMove`는 `XINVIS` 출구를 항상 통행시키는 기존 차이) |
 | `MHIDDN`(몬스터 은신) | 거름 | **거르지 않음** — `find_crt`에 없다 |
 | 사망(`hpcur <= 0`) | 거름 | 거르지 않음 (제거는 `creatureDeath` 담당) |
 | 플레이어 `PHIDDN` | 거름(관찰자 본인 제외) | **거르지 않음** — `find_crt`에 없다 |
-| 플레이어 `PINVIS` | 미구현 (#129) | 미구현 (#129) |
+| 플레이어 `PINVIS` | 거름(`isHiddenFrom`, 관찰자 `PDINVI` 보유 시 표시, #229) | 거름(`isInvisibleTo`, 관찰자 `PDINVI` 보유 시 통과, 서수 슬롯을 쓰지 않음). 본인은 자기 이름·id로 지목된다 |
 
-즉 **숨은 몬스터는 방 목록에 안 보여도 이름으로는 지목된다**. 숨은 플레이어도 같다 — 점유자 목록에서는 빠지지만 이름 지목·공격·시전 대상 해석은 거르지 않는다(원본 `find_crt`도 `PHIDDN`을 거르지 않는다). 오라클 그대로이므로 여기서 맞추지 않는다. 나머지 플레이어 가시성(`PINVIS`·`PDMINV`)은 두 경로가 같은 관찰자 인자 설계를 공유해야 하므로 #129가 표시·지목을 함께 연다.
+즉 **숨은 몬스터는 방 목록에 안 보여도 이름으로는 지목된다**. 숨은 플레이어도 같다 — 점유자 목록에서는 빠지지만 이름 지목·공격·시전 대상 해석은 거르지 않는다(원본 `find_crt`도 `PHIDDN`을 거르지 않는다). 오라클 그대로이므로 여기서 맞추지 않는다. 투명(`PINVIS`) 플레이어는 표시·지목 양쪽에서 같은 관찰자 인자(`PDINVI`)로 거른다. DM 투명(`PDMINV`)은 켜는 명령이 없어 두 경로 모두 아직 거르지 않는다(#129).
 
 ### 표시 안전
 
@@ -125,15 +128,16 @@ WsClientSnapshot
 
 ## 제약사항
 
-- **`occupants`는 스냅샷 + `world:presence` 델타다** — `world:room`은 진입·이동 성공, 몬스터 사망(방 점유자 전파), 줍기 성공(금화·일반 아이템)에서 발생하지만, 다른 사람의 입·퇴장은 `world:presence`가 목록을 갱신하고 `notices`에 알림 문장을 남긴다. `notices`는 최근 20개 상한의 방 상태 필드이며 같은 방 스냅샷에서 유지된다. 몬스터·아이템은 여전히 델타가 없다. 알림 문장 억제(`announce`)는 이동자 플래그로만 정해지고, 숨은 주체의 등장·종료 이벤트는 보내지 않는다. 나머지 수신자별 가시성(`PINVIS`·`PDMINV`)은 #129 담당이다.
-- **`creatures`는 스냅샷이며 델타가 없다** — 몬스터 전투 tick은 연결됐다. 몬스터가 죽은 라운드에는 라운드 통지기가 그 방 점유자 전원에게 `world:room`을 보내며(사망 seam이 이미 몬스터를 뺀 상태), 플레이어 공격으로 몬스터가 죽으면 공격 핸들러가 공격자 외 점유자에게 `combat:observed`에 이어 `world:room`을 보낸다(공격자는 핸들러 반환으로 받는다, **#186**). 클라이언트는 `combat:round`·`combat:observed`로 방 목록을 고치지 않고 `world:room`으로 통째로 교체한다. 수신자별 가시성 필터는 적용되지 않는다(#129). 몬스터 실시간 이동도 방 뷰에 반영되지 않는다. `name`·`level`만 싣는다(hp·전투 스탯은 E12 **#61**).
+- **`occupants`는 스냅샷 + `world:presence` 델타다** — `world:room`은 진입·이동 성공, 몬스터 사망(방 점유자 전파), 줍기 성공(금화·일반 아이템)에서 발생하지만, 다른 사람의 입·퇴장은 `world:presence`가 목록을 갱신하고 `notices`에 알림 문장을 남긴다. `notices`는 최근 20개 상한의 방 상태 필드이며 같은 방 스냅샷에서 유지된다. 몬스터·아이템은 여전히 델타가 없다. 알림 문장 억제(`announce`)는 이동자 플래그로만 정해지고, 은신·투명 주체의 등장·종료 이벤트는 그 수신자에게 보내지 않는다. DM 투명(`PDMINV`) 수신자별 가시성은 #129 담당이다.
+- **`creatures`는 스냅샷이며 델타가 없다** — 몬스터 전투 tick은 연결됐다. 몬스터가 죽은 라운드에는 라운드 통지기가 그 방 점유자 전원에게 `world:room`을 보내며(사망 seam이 이미 몬스터를 뺀 상태), 플레이어 공격으로 몬스터가 죽으면 공격 핸들러가 공격자 외 점유자에게 `combat:observed`에 이어 `world:room`을 보낸다(공격자는 핸들러 반환으로 받는다, **#186**). 클라이언트는 `combat:round`·`combat:observed`로 방 목록을 고치지 않고 `world:room`으로 통째로 교체한다. 몬스터 목록의 수신자별 필터는 관찰자 은둔감지(PDINVI)로 MINVIS 몬스터를 보이는 것뿐이다. 광원·실명 게이트는 적용되지 않는다(#129). 몬스터 실시간 이동도 방 뷰에 반영되지 않는다. `name`·`level`만 싣는다(hp·전투 스탯은 E12 **#61**).
 - **몬스터 표시 문구가 근사** — 오라클 방 표시는 몬스터를 `description`으로 출력하고 동명 개체를 `(xN)`으로 묶는다. 이 계층은 `name`을 쓴다 — `CreatureInstance`에 `description` 필드가 없어 월드 로더·타입 변경이 동반되기 때문이다. 오라클 이식이 아니라 근사다.
 - **`items`는 줍기로 줄어든다** — 금화(MONEY, type 10)와 일반 아이템은 `item:get`으로 주울 수 있다(클라이언트는 사물 행 `주워` 버튼이 `instanceId`로 보낸다. 단건. 버리기·넣기·꺼내기·`모두`는 후속 **#224**). 줍기에 성공하면 `world:room`이 다시 온다. 줍는 사람은 핸들러 반환의 `item:gotGold` → `character:stats`(금화) 또는 `item:got` → `inventory:added`(일반 아이템) 뒤에, 같은 방의 다른 점유자는 `item:observed` 뒤에 `sendToRoom`으로 받는다. 클라이언트는 `creatures`와 같이 아이템도 델타로 고치지 않고 줍기로 바뀐 방을 `world:room`으로 통째로 교체한다. 바닥에 버린 아이템이 방에 쌓이는 경로는 아직 없다(방 바닥 비영속). 계약은 [`transport-protocol.md`](transport-protocol.md), 판정 게이트는 [`items-equipment.md`](items-equipment.md) §줍기가 기준이다.
 - **automap 없음** — 현재 방만 렌더한다. 좌표 합성은 서버는 그래프+방향 힌트만 기준으로 삼으므로 별도 파생이 필요하다.
 - **텍스트 명령 파서 없음** — 이동 입력은 출구 버튼뿐이다. 파서는 E12·E13도 요구하는 공통 관심사라 소비자가 셋일 때 한 번에 설계한다.
 - **방향 별칭 단축키 없음** — numpad·자모·대각선은 향후 사용자 커스텀 단축키 기능이 흡수한다.
 - **디자인 시스템 없음** — 기능-우선이며 스타일은 FE-6 담당이다. `RoomPanel`은 `aria-label`과 e2e용 `data-*` 속성만 두고 클래스·스타일을 두지 않는다.
-- **점유자 필터는 `PHIDDN`만** — 점유자 `PINVIS`·`PDINVI` 예외·`PDMINV`와 광원/실명 게이트를 구현하지 않는다. 투명 상태를 세울 라이브 경로(버프 시전 #229)가 연결되면 필터와 presence 판정을 함께 넓힌다([`movement-rooms.md`](movement-rooms.md)).
+- **점유자 필터는 `PHIDDN`·`PINVIS`(+`PDINVI` 예외)까지** — `PDMINV`(DM 투명)와 광원/실명 게이트는 구현하지 않는다(#129). 투명은 은둔법 시전(#229)이 세운다([`movement-rooms.md`](movement-rooms.md)).
+- **은둔감지 획득·상실과 투명 만료는 다음 스냅샷에 반영된다** — 오라클은 방을 표시할 때마다 판정하므로 은둔감지술을 받는 즉시 투명 점유자·MINVIS 몬스터·OINVIS 아이템·XINVIS 출구가 보이고 투명이 만료되면 곧바로 목록에 돌아온다. 포트는 이 전이에 델타를 보내지 않아 받은 사람의 다음 `world:room`부터 반영된다(은신 만료와 같다). 만료 통지는 후속이다.
 - **오류 배너 수명은 세션 진입 계층이 정한다** — 출구 버튼이 잠긴 문 거부(`rule_rejected`)를 일상 이벤트로 만들지만, 이 오류는 일시(transient) 오류라 이후 이동 성공(`world:room`)이 배너를 지운다. 사용자는 배너의 `닫기`로도 지울 수 있다. 수명 분류·해제 이벤트 집합·교체 규칙은 [`session-entry.md`](session-entry.md) §에러 표면화가 기준이다.
 - **`EventLog` 누적 비용 (해소)** — `world:room`은 세션당 1건에서 **이동 횟수 비례**로, 페이로드도 방 전체 스냅샷으로 커졌다. 이제 `WsClient`가 이벤트 기록을 최근 `EVENT_LOG_LIMIT`(현재 200)건으로 상한하고, `EventLog`는 `seq` 키 행 메모로 같은 마운트에서 유지되는 행을 다시 직렬화하지 않아 비용이 일정하다. `world:room`은 원시 JSON 대신 `<방 이름> (#<roomId>)` 한 줄로 표시된다(가상화·디바운스 없음). 기준은 [`transport-shell.md`](transport-shell.md)다.
 
