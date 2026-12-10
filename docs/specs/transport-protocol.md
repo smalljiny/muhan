@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 24`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 25`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(23 → 24)는 #229의 `magic:cast` outcome `buffed`, `magic:buffReceived`·`magic:buffObserved`·`world:unveiled` 이벤트 신설과 `magic:received.actor`의 nullable 확장이다. 판별 union에 variant를 더하면 구버전 클라가 신규 `outcome`·`type`을 거부하고, 구버전 클라가 `actor: null`을 거부하기 때문에 올렸다.
+- 직전 bump(24 → 25)는 #259의 `chat:said` `speakerCharacterId`·`speakerName` nullable 쌍 확장이다. 투명한 화자의 발화를 못 보는 수신자에게 신원 없이 보내려고 두 필드가 함께 `null`이 될 수 있게 했다. 구버전 클라가 `null`을 거부하기 때문에 올렸다.
+- 그 전 bump(23 → 24)는 #229의 `magic:cast` outcome `buffed`, `magic:buffReceived`·`magic:buffObserved`·`world:unveiled` 이벤트 신설과 `magic:received.actor`의 nullable 확장이다. 판별 union에 variant를 더하면 구버전 클라가 신규 `outcome`·`type`을 거부하고, 구버전 클라가 `actor: null`을 거부하기 때문에 올렸다.
 - 그 전 bump(22 → 23)는 #230의 `magic:cast` outcome `debuffed`와 `magic:debuffObserved` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 클라가 신규 `outcome`·`type`을 거부하기 때문에 올렸다.
 - 그 전 bump(21 → 22)는 #198의 `character:setOption`·`character:clearOption` 명령과 `character:options`·`character:optionCleared` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하기 때문에 올렸다. 자동 도주는 기존 `combat:flee` 이벤트를 그대로 써서 bump 사유가 아니다.
 - 그 전 bump(20 → 21)는 #249의 `combat:upDmg` 명령과 `combat:upDmgResult`·`combat:upDmgObserved`·`combat:upDmgExpired` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하기 때문에 올렸다.
@@ -184,7 +185,9 @@
   - 이동 결과(`world:room`)나 거부 응답(`error`)보다 먼저 반환 배열에 실린다. 이동이 목적지 측 게이트에서 거부돼도 실패 알림 뒤에 거부 응답이 간다.
   - 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['world:stealthFailed'] = true`). 전투 로그 대상이 아니다. 클라 문장은 `당신은 은신술을 사용하는데 실패하였습니다.`다.
   - 기준은 [`movement-rooms.md`](movement-rooms.md) §은신 유지 단계다.
-- `{ type: 'chat:said', channel: 'say'|'yell'|'broadcast'|'emote', speakerCharacterId: string(min 1), speakerName: string(min 1), text: string(min 1, max 512), target?: string(min 1, max 64) }` — 채널 fan-out을 받는 쪽에 보내는 통지. `ChannelDeliveryContext`와 1:1로 매핑되며, 발화자는 `speakerCharacterId`로 평탄화하고 `speakerName`은 그대로 옮긴다. `speakerName`은 서버가 전달 전에 해석한 발화 시점의 표시 이름이고, 이름을 해석하지 못한 화자의 발화는 서버가 전달하지 않는다. 인바운드 `chat:message`와 이름을 다르게 해(said vs message) 방향을 구분한다. 길이 상한은 인바운드 chat 명령과 같은 값을 아웃바운드에도 적용한다.
+- `{ type: 'chat:said', channel: 'say'|'yell'|'broadcast'|'emote', speakerCharacterId: string(min 1) | null, speakerName: string(min 1) | null, text: string(min 1, max 512), target?: string(min 1, max 64) }` — 채널 fan-out을 받는 쪽에 보내는 통지. `ChannelDeliveryContext`와 1:1로 매핑되며, 발화자는 `speakerCharacterId`로 평탄화하고 `speakerName`은 그대로 옮긴다. `speakerName`은 서버가 전달 전에 해석한 발화 시점의 표시 이름이고, 이름을 해석하지 못한 화자의 발화는 서버가 전달하지 않는다. 인바운드 `chat:message`와 이름을 다르게 해(said vs message) 방향을 구분한다. 길이 상한은 인바운드 chat 명령과 같은 값을 아웃바운드에도 적용한다.
+  - **화자 null 쌍(#259, v25)**: 화자가 수신자에게 투명(PINVIS이고 수신자에게 PDINVI가 없음)이면 `speakerCharacterId`와 `speakerName`이 둘 다 `null`이다. 한쪽만 `null`인 페이로드는 스키마가 거부한다. 송신은 막지 않고 신원만 비우며 `text`·`channel`·`target`은 그대로다. 오라클이 투명한 화자를 "누군가"로 전하는 동작이다(command2.c:679 say, command6.c:53 yell, action.c:24·27 소셜).
+  - 가림은 `say`·`yell`·`emote` 채널에만 적용하고 `broadcast`(잡담) 채널은 가리지 않는다. 원본 `broadsend`가 이름을 `%s`로 찍기 때문이다(command4.c:550). 화자 본인과 PDINVI 수신자에게는 이름을 그대로 보낸다. 수신자별 투명 판정이 실패하면 가림 쪽으로 처리한다(fail-closed). 클라이언트는 `null` 화자를 `[채널] 누군가: 본문` 한 줄로 그린다.
 - `{ type: 'progress:trained', level: int(min 1), levelsGained: int(min 0), experience: int(min 0), gold: int(min 0), hpCurrent: int(min 0), mpCurrent: int(min 0), stats: [int×5], prestige: 'invincible'|'caretaker'|'none' }` — 수련 성공 통지. `train()`이 확정한 성장 결과 스냅샷을 본인에게 1회 보낸다.
   - `world:room` 선례를 따라 **`correlationId`를 싣지 않는다**. 상태 이벤트이기 때문이다. 거부할 때만 `error`로 상관 키를 돌려준다.
   - train이 실제로 바꾸는 필드만 싣는다. 전체 캐릭터 상태 직렬화는 후속 토픽이 맡는다.
@@ -210,7 +213,7 @@
   - 성공 응답은 `combat:upDmgResult` → `character:stats`(늘어난 최대치·회복된 현재치) 순서이고, 실패는 `combat:upDmgResult` 1개다.
   - 상태 이벤트라 **`correlationId`를 싣지 않는다**. 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['combat:upDmgResult'] = true`, 실패도 해제). 전투 로그 대상이다(`combatLogFilter` true).
   - 클라는 성공이면 `당신은 자신의 혈도를 짚으며 몸의 잠력을 격발시킵니다.`와 `온몸으로 기가 퍼져나가는것을 느낍니다.`를 `joinSentences`로 공백 연결한 한 행으로, 실패이면 `힘을 격발시키는데 실패했습니다.`를 그린다.
-- `{ type: 'combat:upDmgObserved', actor: { characterId: string(min 1), name: string(min 1) }, succeeded: boolean }` — 잠력격발 관찰자 통지(#249). 같은 방의 **본인을 뺀** 점유자 각자에게 1건씩 보낸다(`world:hideObserved` 선례). 이름을 해석하지 못하면 생략한다.
+- `{ type: 'combat:upDmgObserved', actor: { characterId: string(min 1), name: string(min 1) }, succeeded: boolean }` — 잠력격발 관찰자 통지(#249). 같은 방의 **본인을 뺀** 점유자 각자에게 1건씩 보낸다(`world:hideObserved` 선례). 이름을 해석하지 못하면 생략한다. 행위자가 투명(PINVIS)이면 PDINVI가 없는 수신자에게는 보내지 않는다(#259). 원본은 "누군가"로 알리지만 포트는 이름을 가리지 않고 송신을 생략한다.
   - 문장 전용이다. 클라는 `X이(가) 자신의 혈도를 짚으며 힘을 끌어들입니다.`(`succeeded`) 또는 `X이(가) 잠력격발을 시도합니다.`를 그린다.
   - **`correlationId`를 싣지 않는다.** **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['combat:upDmgObserved'] = false`). 전투 로그 대상이다.
 - `{ type: 'combat:upDmgExpired' }` — 잠력격발 만료 통지(#249). 만료 정리 루틴이 효과를 정리했을 때 **본인에게만** 1회 보낸다. 필드가 없다(원본 문구에 인자가 없다). 기본 최대치로 돌아간 값은 이어서 오는 `character:stats`가 알린다.
@@ -315,7 +318,7 @@
   - `name`은 주운 금화의 표시 이름(`N냥`), `amount`는 더한 금액, `gold`는 더한 뒤 소지금이다. `progress:trained`처럼 그 연산이 바꾼 필드를 싣는다.
   - `progress:trained` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트).
   - 본인 조작 성공이라 **transient 오류를 해제한다**(클라이언트 `CLEARS_TRANSIENT_ERROR['item:gotGold'] = true`).
-- `{ type: 'item:observed', actor: { characterId: string(min 1), name: string(min 1) }, itemName: string }` — 줍기 관찰자 통지(#196, 금화·일반 아이템 공용 #222). 줍는 사람을 뺀 같은 방 점유자 각자에게 `sendToRoom`으로 보낸다.
+- `{ type: 'item:observed', actor: { characterId: string(min 1), name: string(min 1) }, itemName: string }` — 줍기 관찰자 통지(#196, 금화·일반 아이템 공용 #222). 줍는 사람을 뺀 같은 방 점유자 각자에게 `sendToRoom`으로 보낸다. 줍는 사람이 투명(PINVIS)이면 PDINVI가 없는 수신자에게는 보내지 않는다(#259). 원본은 "누군가"로 알리지만 포트는 송신을 생략한다.
   - `actor`는 `world:presence`·`combat:observed`와 같은 점유자 참조 형태다. 서버가 행위자 이름을 해석하지 못하면(빈 문자열 포함) 이 통지만 생략한다.
   - **`correlationId`를 싣지 않는다**(다른 사람이 일으킨 상태 통지). **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['item:observed'] = false`, `world:presence` 선례).
 - `{ type: 'item:got', itemName: string }` — 일반 아이템 줍기 성공 통지(#222). **줍는 본인에게만** 1회 보낸다(핸들러 반환). 본인 문구 전용이라 `itemName`만 싣는다 — 인벤 상태 변화는 뒤이은 `inventory:added`가, 방 바닥 변화는 `world:room`이 알린다.
@@ -532,7 +535,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 - **`debug:echo`는 무권한 노출** — 진단과 파이프라인 검증 전용이다. 프로덕션 빌드에서 제거할지, 플래그로 게이트할지는 후속 하드닝에서 다시 검토한다.
 - **`WS_HEARTBEAT_PONG_TIMEOUT_MS`는 미소비 예약 seam** — 현재 단일 인터벌 모델에서 pong별 실질 마감은 `PING_INTERVAL`이다. 이 필드를 낮춰도 종료 타이밍은 바뀌지 않는다.
 - **TLS는 TLS-ready pass-through만** — `buildApp`이 `https` 서버 옵션을 Fastify로 그대로 넘겨 `wss`를 지원한다. dev는 평문 loopback `ws`를 쓴다. 프로덕션 TLS 종단 지점(Fastify https vs 리버스 프록시)과 하트비트 인터벌 확정값(프록시 idle timeout 75% 규칙)은 배포/인프라 토픽에서 다시 조정한다.
-- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `22`). 지금까지의 변경 이력은 다음과 같다.
+- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `25`). 지금까지의 변경 이력은 다음과 같다.
   - 1→2: 라이브 월드 foundation의 `world:move`·`world:room`·`chat:said` 신설
   - 2→3: `progress:train` 명령·`progress:trained` 이벤트 신설
   - 3→4: E11 `world:room` 페이로드 확장
@@ -556,6 +559,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 21→22: #198 `character:setOption`·`character:clearOption` 명령과 `character:options`·`character:optionCleared` 이벤트 신설
   - 22→23: #230 `magic:cast` outcome `debuffed`와 `magic:debuffObserved` 이벤트 신설
   - 23→24: #229 `magic:cast` outcome `buffed`와 `magic:buffReceived`·`magic:buffObserved`·`world:unveiled` 이벤트 신설, `magic:received.actor` nullable
+  - 24→25: #259 `chat:said` `speakerCharacterId`·`speakerName` nullable 쌍
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.
