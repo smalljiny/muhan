@@ -29,6 +29,7 @@ function makeParts(): UpDmgWiringParts {
     resolveRoom: (_id: string): RoomNode | undefined => undefined,
     resolveCharacterName: (_id: string) => '가람',
     sendToRoom: vi.fn<SendToRoom>(),
+    resolveActorFlags: (_id: string) => '',
     upDmgExpiry: vi.fn<UpDmgExpire>(() => 'none'),
     mrand: vi.fn((_a: number, _b: number) => 42),
     logger: { error: vi.fn() },
@@ -49,6 +50,7 @@ describe('createUpDmgDeps', () => {
     expect(deps.resolveRoom).toBe(parts.resolveRoom)
     expect(deps.resolveCharacterName).toBe(parts.resolveCharacterName)
     expect(deps.sendToRoom).toBe(parts.sendToRoom)
+    expect(deps.resolveActorFlags).toBe(parts.resolveActorFlags)
     expect(deps.logger).toBe(parts.logger)
   })
 
@@ -83,6 +85,7 @@ describe('assembleUpDmg', () => {
       resolveRoom: (_id: string): RoomNode | undefined => undefined,
       resolveCharacterName: (_id: string) => '가람',
       sendToRoom: vi.fn<SendToRoom>(),
+      resolveActorFlags: (_id: string) => '',
       mrand: vi.fn((_a: number, _b: number) => 42),
     }
     return { bundle, parts, liveRegistry, sendToCharacter }
@@ -98,6 +101,7 @@ describe('assembleUpDmg', () => {
     expect(assembly.upDmgDeps.liveRegistry).toBe(bundle.liveRegistry)
     expect(assembly.upDmgDeps.combatRegistry).toBe(parts.combatRegistry)
     expect(assembly.upDmgDeps.now).toBe(bundle.now)
+    expect(assembly.upDmgDeps.resolveActorFlags).toBe(parts.resolveActorFlags)
   })
 
   it('bindUpDmgExpiry에 만료 슬롯 처리기를 정확히 1회 꽂고, 처리기는 노출된 루틴과 같은 레지스트리·전송으로 정리한다', () => {

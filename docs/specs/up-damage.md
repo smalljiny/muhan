@@ -141,7 +141,7 @@ upDmg: z
 - 문서: `upDmg = { until: null, readyAt: now+240 }` → `register` → `markCharacterDirty`. 스탯과 PUPDMG가 바뀌지 않아 재조립하지 않고 기준 문서는 `live.character`다.
 - 반환: `[combat:upDmgResult{false}]`. `character:stats`를 붙이지 않는다.
 
-성공·실패 모두 같은 방 다른 플레이어에게 `combat:upDmgObserved`를 보낸다(`isolateCall`로 격리 — 실패해도 본인 응답은 나간다. 이름이 해석되지 않으면 생략).
+성공·실패 모두 같은 방 다른 플레이어에게 `combat:upDmgObserved`를 보낸다(`isolateCall`로 격리 — 실패해도 본인 응답은 나간다. 이름이 해석되지 않으면 생략). 단 행위자가 투명(PINVIS)이면 은둔감지(PDINVI)가 없는 관찰자에게는 보내지 않는다(#259, 계약은 [transport-protocol.md](transport-protocol.md)).
 
 은신(PHIDDN)은 풀지 않는다(원본 `up_dmg`에 `F_CLR(PHIDDN)`이 없다). 그래서 숨은 플레이어가 쓰면 은신은 유지되지만 관찰자 이벤트에 이름이 실려 알려진다(원본 `broadcast_rom`과 같다).
 

@@ -6,6 +6,7 @@ import type { EntryLogger } from '../world/liveCharacterEntry.js'
 import type { LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
+import type { ResolveActorFlags } from '../world/occupantVisibility.js'
 import type { UpDmgHandlerDeps } from './handlers/upDmg.js'
 import type { SendToRoom } from './roomBroadcast.js'
 import type { UpDmgExpiryHandler } from '../world/upDmgExpiryBinding.js'
@@ -33,6 +34,8 @@ export interface UpDmgWiringParts {
   readonly resolveRoom: (characterId: string) => RoomNode | undefined
   readonly resolveCharacterName: ResolveCharacterName
   readonly sendToRoom: SendToRoom
+  /** 관찰 통지 투명 필터용 flags 리졸버 — wiring이 1회 만든 인스턴스(스펙 D6). */
+  readonly resolveActorFlags: ResolveActorFlags
   /** 만료 슬롯과 공유하는 만료 정리 루틴(D21). */
   readonly upDmgExpiry: UpDmgExpire
   /** 굴림의 `mrand` — 공격과 같은 굴림 seam(`defaultCombatRng`). */
@@ -51,6 +54,7 @@ export function createUpDmgDeps(parts: UpDmgWiringParts): UpDmgHandlerDeps {
     upDmgRng: createUpDmgRng(parts.mrand),
     upDmgExpiry: parts.upDmgExpiry,
     resolveCharacterName: parts.resolveCharacterName,
+    resolveActorFlags: parts.resolveActorFlags,
     sendToRoom: parts.sendToRoom,
     logger: parts.logger,
   }
@@ -74,6 +78,8 @@ export interface UpDmgAssemblyParts {
   readonly resolveRoom: (characterId: string) => RoomNode | undefined
   readonly resolveCharacterName: ResolveCharacterName
   readonly sendToRoom: SendToRoom
+  /** 관찰 통지 투명 필터용 flags 리졸버(스펙 D6). */
+  readonly resolveActorFlags: ResolveActorFlags
   readonly mrand: CombatRng
 }
 
@@ -115,6 +121,7 @@ export function assembleUpDmg(
     resolveRoom: parts.resolveRoom,
     resolveCharacterName: parts.resolveCharacterName,
     sendToRoom: parts.sendToRoom,
+    resolveActorFlags: parts.resolveActorFlags,
     upDmgExpiry,
     mrand: parts.mrand,
     logger: bundle.logger,

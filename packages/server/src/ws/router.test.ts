@@ -503,6 +503,7 @@ describe('dispatch', () => {
         upDmgRng: () => 1,
         upDmgExpiry: () => 'none',
         resolveCharacterName: () => '가람',
+        resolveActorFlags: () => '',
         sendToRoom: vi.fn(),
         logger: { error: vi.fn() },
       } as unknown as UpDmgHandlerDeps

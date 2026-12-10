@@ -252,15 +252,22 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   // 그대로). 인바운드 chat:message와 이름을 달리해(said vs message) 방향을 판별한다(D-E). channel은 채널 전달
   // 컨텍스트와 동일 열거, text·target 상한은 인바운드 chat 명령과 같은 값을 아웃바운드에도 적용한다.
   // speakerName은 서버가 전달 전에 해석한 발화 시점의 표시 이름이다 — 미해석 화자의 발화는 서버가 전달하지
-  // 않으므로 빈 값은 프로토콜 위반으로 거부한다.
-  z.strictObject({
-    type: z.literal('chat:said'),
-    channel: z.enum(['say', 'yell', 'broadcast', 'emote']),
-    speakerCharacterId: z.string().min(1),
-    speakerName: z.string().min(1),
-    text: z.string().min(1).max(CHAT_TEXT_MAX),
-    target: z.string().min(1).max(CHAT_TARGET_MAX).optional(),
-  }),
+  // 않으므로 빈 값은 프로토콜 위반으로 거부한다. 화자가 수신자에게 투명이면(PINVIS, 수신자 PDINVI 없음)
+  // speakerCharacterId·speakerName을 둘 다 null로 싣는다(#259 D2·D7). 한쪽만 null인 프레임은 신원이 남거나
+  // 표시가 깨지므로 refine으로 거부한다.
+  z
+    .strictObject({
+      type: z.literal('chat:said'),
+      channel: z.enum(['say', 'yell', 'broadcast', 'emote']),
+      speakerCharacterId: z.string().min(1).nullable(),
+      speakerName: z.string().min(1).nullable(),
+      text: z.string().min(1).max(CHAT_TEXT_MAX),
+      target: z.string().min(1).max(CHAT_TARGET_MAX).optional(),
+    })
+    .refine((e) => (e.speakerCharacterId === null) === (e.speakerName === null), {
+      path: ['speakerName'],
+      message: 'speakerCharacterId·speakerName은 함께 null이거나 함께 문자열이어야 한다',
+    }),
   // 연마 성공 통지 — train()이 확정한 성장 결과 스냅샷을 본인에게 1회 발생시킨다(D-C 최소 상태 통지).
   // world:room 선례를 따라 correlationId를 싣지 않는다(상태 이벤트 — 거부만 error로 상관 키를 반향한다).
   // stats는 characterSchema.stats와 동일한 5-튜플이다 — 와이어 계약이라 길이 드리프트를 타입으로 막는다.

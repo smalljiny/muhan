@@ -1115,6 +1115,8 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
       registry: sessionRegistry,
       resolveSocket: (connection) => socketByCtx.get(connection),
       safeSend,
+      resolveActorFlags: wiring.getDeps.resolveActorFlags,
+      logger: { error: vi.fn() },
     })
     return { channelPort, safeSend }
   }
@@ -1209,6 +1211,8 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
       registry: sessionRegistry,
       resolveSocket: (connection) => socketByCtx.get(connection),
       safeSend,
+      resolveActorFlags: wiring.getDeps.resolveActorFlags,
+      logger: { error: vi.fn() },
     })
 
     channelPort.deliver({ speaker, speakerName: '가람', channel: 'say', text: '안녕' })
@@ -1241,6 +1245,8 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
       registry: sessionRegistry,
       resolveSocket: (connection) => socketByCtx.get(connection),
       safeSend,
+      resolveActorFlags: wiring.getDeps.resolveActorFlags,
+      logger: { error: vi.fn() },
     })
 
     channelPort.deliver({ speaker, speakerName: '가람', channel: 'say', text: '안녕' })

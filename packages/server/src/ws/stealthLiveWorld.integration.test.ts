@@ -129,6 +129,8 @@ async function buildWorld(
     registry: sessionRegistry,
     resolveSocket: (connection) => socketByCtx.get(connection),
     safeSend: (socket, event) => h.send(socket, event),
+    resolveActorFlags: h.wiring.getDeps.resolveActorFlags,
+    logger: { error: vi.fn() },
   })
   const registry = createCommandRegistry(
     channelPort,

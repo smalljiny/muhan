@@ -3,6 +3,7 @@ import type { ServerEvent } from 'shared'
 import { HIDDEN_FLAGS, makeCreature, makeRoom } from '../world/roomFixtures.testutil.js'
 import { F_SET, PDINVI, PINVIS } from '../world/hexFlags.js'
 import {
+  actorObservedFor,
   actorRefFor,
   broadcastToObservers,
   type ObserverBroadcastDeps,
@@ -395,5 +396,52 @@ describe('actorRefFor', () => {
     const resolve = resolverOf({ caster: INVISIBLE })
 
     expect(actorRefFor(resolve, CASTER, 'caster')).toEqual(CASTER)
+  })
+})
+
+describe('actorObservedFor', () => {
+  const INVISIBLE = F_SET('', PINVIS)
+  const SEER = F_SET('', PDINVI)
+
+  /** flags 표로 리졸버를 만들고 호출 인자를 기록한다. */
+  function resolverOf(flagsById: Readonly<Record<string, string>>) {
+    return vi.fn((id: string) => flagsById[id] ?? '')
+  }
+
+  /** 빌더면 관찰자 기준으로 풀고, 고정 이벤트면 그대로 돌려준다. */
+  function resolveFor(sent: ReturnType<typeof actorObservedFor>, observerId: string) {
+    return typeof sent === 'function' ? sent(observerId) : sent
+  }
+
+  it('행위자가 투명하지 않으면 고정 이벤트(같은 참조)를 돌려주고 관찰자 flags를 읽지 않는다', () => {
+    const resolve = resolverOf({})
+
+    const sent = actorObservedFor(resolve, OBSERVED, 'actor')
+
+    expect(sent).toBe(OBSERVED)
+    expect(resolve.mock.calls.map(([id]) => id)).toEqual(['actor'])
+  })
+
+  it('투명 행위자를 감지 못하는 관찰자에게는 undefined를 돌려준다', () => {
+    const sent = actorObservedFor(resolverOf({ actor: INVISIBLE }), OBSERVED, 'actor')
+
+    expect(typeof sent).toBe('function')
+    expect(resolveFor(sent, 'other')).toBeUndefined()
+  })
+
+  it('투명 행위자라도 PDINVI 관찰자에게는 이벤트를 그대로 돌려준다', () => {
+    const sent = actorObservedFor(resolverOf({ actor: INVISIBLE, seer: SEER }), OBSERVED, 'actor')
+
+    expect(resolveFor(sent, 'seer')).toBe(OBSERVED)
+  })
+
+  it('관찰자 3명을 순회해도 행위자 flags는 1회만 합성한다', () => {
+    const resolve = resolverOf({ actor: INVISIBLE, seer: SEER })
+    const sent = actorObservedFor(resolve, OBSERVED, 'actor')
+
+    const results = ['o1', 'seer', 'o2'].map((id) => resolveFor(sent, id))
+
+    expect(results).toEqual([undefined, OBSERVED, undefined])
+    expect(resolve.mock.calls.filter(([id]) => id === 'actor')).toHaveLength(1)
   })
 })

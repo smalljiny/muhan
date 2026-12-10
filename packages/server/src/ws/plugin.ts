@@ -343,6 +343,7 @@ export function registerWebsocket(
 
   // 채널 포트 우선순위(explicit > bundle-derived > noop). 묶음 파생 채널은 transport 결합 sendTo가 필요하므로
   // assembleRoomChannelPort에 registry·resolveSocket·safeSend를 넘긴다(위 presence 전송과 같은 결합 함수 사용).
+  // 투명 화자 가림(#259)용 flags 리졸버는 wiring이 다른 명령 deps에 준 것과 같은 참조(getDeps.resolveActorFlags)다.
   const effectiveChannelPort =
     channelPort ??
     (wiring === undefined
@@ -352,6 +353,8 @@ export function registerWebsocket(
           registry,
           resolveSocket,
           safeSend,
+          resolveActorFlags: wiring.getDeps.resolveActorFlags,
+          logger: app.log,
         }))
 
   // 수명 포트 우선순위(explicit > bundle-derived > noop). 명시 포트(테스트 스파이)가 묶음 파생 라이브 어댑터를 덮지 않는다.
