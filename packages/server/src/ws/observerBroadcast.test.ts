@@ -3,9 +3,9 @@ import type { ServerEvent } from 'shared'
 import { HIDDEN_FLAGS, makeCreature, makeRoom } from '../world/roomFixtures.testutil.js'
 import { F_SET, PDINVI, PINVIS } from '../world/hexFlags.js'
 import {
+  actorObservedFor,
   actorRefFor,
   broadcastToObservers,
-  invisibilityFilteredBuilder,
   type ObserverBroadcastDeps,
 } from './observerBroadcast.js'
 
@@ -399,7 +399,7 @@ describe('actorRefFor', () => {
   })
 })
 
-describe('invisibilityFilteredBuilder', () => {
+describe('actorObservedFor', () => {
   const INVISIBLE = F_SET('', PINVIS)
   const SEER = F_SET('', PDINVI)
 
@@ -408,39 +408,38 @@ describe('invisibilityFilteredBuilder', () => {
     return vi.fn((id: string) => flagsById[id] ?? '')
   }
 
-  it('투명 행위자를 감지 못하는 관찰자에게는 undefined를 돌려준다', () => {
-    const build = invisibilityFilteredBuilder(resolverOf({ actor: INVISIBLE }), OBSERVED, ['actor'])
+  /** 빌더면 관찰자 기준으로 풀고, 고정 이벤트면 그대로 돌려준다. */
+  function resolveFor(sent: ReturnType<typeof actorObservedFor>, observerId: string) {
+    return typeof sent === 'function' ? sent(observerId) : sent
+  }
 
-    expect(build('other')).toBeUndefined()
+  it('행위자가 투명하지 않으면 고정 이벤트(같은 참조)를 돌려주고 관찰자 flags를 읽지 않는다', () => {
+    const resolve = resolverOf({})
+
+    const sent = actorObservedFor(resolve, OBSERVED, 'actor')
+
+    expect(sent).toBe(OBSERVED)
+    expect(resolve.mock.calls.map(([id]) => id)).toEqual(['actor'])
+  })
+
+  it('투명 행위자를 감지 못하는 관찰자에게는 undefined를 돌려준다', () => {
+    const sent = actorObservedFor(resolverOf({ actor: INVISIBLE }), OBSERVED, 'actor')
+
+    expect(typeof sent).toBe('function')
+    expect(resolveFor(sent, 'other')).toBeUndefined()
   })
 
   it('투명 행위자라도 PDINVI 관찰자에게는 이벤트를 그대로 돌려준다', () => {
-    const resolve = resolverOf({ actor: INVISIBLE, seer: SEER })
-    const build = invisibilityFilteredBuilder(resolve, OBSERVED, ['actor'])
+    const sent = actorObservedFor(resolverOf({ actor: INVISIBLE, seer: SEER }), OBSERVED, 'actor')
 
-    expect(build('seer')).toBe(OBSERVED)
-  })
-
-  it('수신자가 행위자 본인이면 투명해도 이벤트를 돌려준다 (본인 예외)', () => {
-    const build = invisibilityFilteredBuilder(resolverOf({ actor: INVISIBLE }), OBSERVED, ['actor'])
-
-    expect(build('actor')).toBe(OBSERVED)
-  })
-
-  it('행위자가 투명하지 않으면 이벤트를 돌려주고 관찰자 flags를 읽지 않는다', () => {
-    const resolve = resolverOf({})
-    const build = invisibilityFilteredBuilder(resolve, OBSERVED, ['actor'])
-
-    expect(build('other')).toBe(OBSERVED)
-    expect(build('seer')).toBe(OBSERVED)
-    expect(resolve.mock.calls.map(([id]) => id)).toEqual(['actor'])
+    expect(resolveFor(sent, 'seer')).toBe(OBSERVED)
   })
 
   it('관찰자 3명을 순회해도 행위자 flags는 1회만 합성한다', () => {
     const resolve = resolverOf({ actor: INVISIBLE, seer: SEER })
-    const build = invisibilityFilteredBuilder(resolve, OBSERVED, ['actor'])
+    const sent = actorObservedFor(resolve, OBSERVED, 'actor')
 
-    const results = ['o1', 'seer', 'o2'].map((id) => build(id))
+    const results = ['o1', 'seer', 'o2'].map((id) => resolveFor(sent, id))
 
     expect(results).toEqual([undefined, OBSERVED, undefined])
     expect(resolve.mock.calls.filter(([id]) => id === 'actor')).toHaveLength(1)

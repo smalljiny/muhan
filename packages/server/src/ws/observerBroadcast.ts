@@ -49,10 +49,10 @@ export interface ObserverBroadcast {
  * 행위자·대상 flags는 첫 수신자 판정 때 1회 읽어 memo한다 — 송신 시점의 라이브 값이고 관찰자 수와 무관하게
  * 캐릭터당 1회다. 아무도 투명하지 않으면 관찰자 flags를 읽지 않고 같은 이벤트를 돌려준다.
  *
- * 소비처: `broadcastToObservers` 2a. 행위자 1인의 관찰 통지(줍기·잠력격발)는 `actorObservedFor`를 쓴다 —
- * `broadcastToObservers`와 합치지 않는다(스펙 §3.3, 2b 사망 방 뷰가 없고 각자 격리 단계를 따로 둔다).
+ * 비공개 — 유일한 소비처는 `broadcastToObservers` 2a다(동작은 그 함수의 테스트로 검증한다). 행위자 1인의
+ * 관찰 통지(줍기·잠력격발)는 `actorObservedFor`를 쓴다 — `broadcastToObservers`와 합치지 않는다(스펙 §3.3, 2b 사망 방 뷰가 없고 각자 격리 단계를 따로 둔다).
  */
-export function invisibilityFilteredBuilder(
+function invisibilityFilteredBuilder(
   resolveActorFlags: ResolveActorFlags,
   observed: ServerEvent,
   partyIds: readonly string[],

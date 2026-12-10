@@ -24,6 +24,9 @@ interface Harness {
   readonly deliver: (ctx: ChannelDeliveryContext) => void
   readonly received: (characterId: string) => ServerEvent[]
   readonly resolveActorFlags: ReturnType<typeof vi.fn<ResolveActorFlags>>
+  readonly logError: ReturnType<
+    typeof vi.fn<(fields: Record<string, unknown>, msg: string) => void>
+  >
 }
 
 function makeHarness(speakerFlags: string): Harness {
@@ -43,6 +46,7 @@ function makeHarness(speakerFlags: string): Harness {
     socketByCtx.set(ctx, id)
   }
   const sent: Array<readonly [string, ServerEvent]> = []
+  const logError = vi.fn<(fields: Record<string, unknown>, msg: string) => void>()
   const port = assembleRoomChannelPort<string>({
     resolveRoom: () => room,
     registry,
@@ -51,11 +55,13 @@ function makeHarness(speakerFlags: string): Harness {
       sent.push([socket, event])
     },
     resolveActorFlags,
+    logger: { error: logError },
   })
   return {
     deliver: (ctx) => port.deliver(ctx),
     received: (characterId) => sent.filter(([s]) => s === characterId).map(([, e]) => e),
     resolveActorFlags,
+    logError,
   }
 }
 
@@ -173,6 +179,14 @@ describe('assembleRoomChannelPort 투명 화자 가림 (#259 G2)', () => {
 })
 
 describe('assembleRoomChannelPort 가림 판정 실패 (fail-closed)', () => {
+  /** 로거 호출마다 식별 필드와 err가 Error인지를 뽑는다(메시지 문구는 고정하지 않는다). */
+  function loggedFailures(h: Harness) {
+    return h.logError.mock.calls.map(([{ err, ...fields }, msg]) => {
+      expect(msg).toEqual(expect.stringContaining('가림'))
+      return { ...fields, errIsError: err instanceof Error }
+    })
+  }
+
   it('화자 flags 합성이 던지면 화자 본인 외 모든 수신자에게 null 쌍으로 보내고 fan-out을 끝까지 잇는다', () => {
     const h = makeHarness(INVISIBLE)
     h.resolveActorFlags.mockImplementation(() => {
@@ -184,6 +198,11 @@ describe('assembleRoomChannelPort 가림 판정 실패 (fail-closed)', () => {
     expect(h.received(SPEAKER)).toEqual([named('say')])
     expect(h.received(BLIND)).toEqual([masked('say')])
     expect(h.received(SEER)).toEqual([masked('say')])
+    // 판정 예외는 삼키지 않고 수신자마다 흔적을 남긴다(화자 본인은 판정하지 않는다).
+    expect(loggedFailures(h)).toEqual([
+      { characterId: BLIND, speakerId: SPEAKER, channel: 'say', errIsError: true },
+      { characterId: SEER, speakerId: SPEAKER, channel: 'say', errIsError: true },
+    ])
   })
 
   it('수신자 한 명의 flags 합성만 던지면 그 수신자만 null 쌍이고 나머지 판정은 그대로다', () => {
@@ -199,5 +218,18 @@ describe('assembleRoomChannelPort 가림 판정 실패 (fail-closed)', () => {
     expect(h.received(BLIND)).toEqual([masked('yell')])
     expect(h.received(SEER)).toEqual([named('yell')])
     expect(h.received(SPEAKER)).toEqual([named('yell')])
+    expect(loggedFailures(h)).toEqual([
+      { characterId: BLIND, speakerId: SPEAKER, channel: 'yell', errIsError: true },
+    ])
+  })
+
+  it('판정이 정상이면 로거를 부르지 않는다', () => {
+    const h = makeHarness(INVISIBLE)
+
+    for (const channel of ['say', 'yell', 'emote', 'broadcast'] as const) {
+      h.deliver(utterance(channel))
+    }
+
+    expect(h.logError).not.toHaveBeenCalled()
   })
 })

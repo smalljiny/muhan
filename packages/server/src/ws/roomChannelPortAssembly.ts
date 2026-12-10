@@ -3,6 +3,7 @@ import { F_ISSET, PINVIS } from '../world/hexFlags.js'
 import { isInvisibleTo, type ResolveActorFlags } from '../world/occupantVisibility.js'
 import type { ChannelPort, ChannelDeliveryContext } from './channelPort.js'
 import type { ConnectionContext } from './connection.js'
+import { safeLogError, type IsolateLogger, type SafeLogError } from './isolate.js'
 import { createRoomChannelAdapter } from './roomChannelAdapter.js'
 import type { SessionRegistry } from './sessionRegistry.js'
 
@@ -16,7 +17,7 @@ import type { SessionRegistry } from './sessionRegistry.js'
  * `broadsend`는 이름을 `%s`로 넘겨 `crt_str`를 거치지 않는다. 은신(PHIDDN)은 보지 않는다(D6).
  */
 
-/** assembleRoomChannelPort 의존 seam — 발화자 방 리졸버 + 세션 색인 + 소켓 리졸버 + 안전 전송. */
+/** assembleRoomChannelPort 의존 seam — 발화자 방 리졸버 + 세션 색인 + 소켓 리졸버 + 안전 전송 + error 로거. */
 export interface RoomChannelPortDeps<Socket> {
   /** 발화자(characterId) 현재 방 리졸버(wiring.resolveRoom). fan-out 대상 방을 얻는다. */
   readonly resolveRoom: (characterId: string) => RoomNode | undefined
@@ -28,6 +29,8 @@ export interface RoomChannelPortDeps<Socket> {
   readonly safeSend: (socket: Socket, event: ServerEvent) => void
   /** 캐릭터 flags 리졸버(wiring.getDeps.resolveActorFlags). 화자 PINVIS·수신자 PDINVI 판정에 쓴다. */
   readonly resolveActorFlags: ResolveActorFlags
+  /** 가림 판정 예외를 fail-closed로 삼킬 때 흔적을 남긴다. */
+  readonly logger: IsolateLogger
 }
 
 /**
@@ -75,12 +78,21 @@ function createSpeakerMask(
 /**
  * 가림 판정이 던지면(flags 합성 실패) 그 수신자에게는 화자를 가린다 — 이름이 새지 않는 쪽으로 실패하고, 말 자체는
  * 전한다. 판정 예외가 어댑터 fan-out을 끊어 남은 수신자가 발화를 못 받는 일도 막는다(리졸버만 새로 던질 수 있는
- * 지점이고, 소켓 전송은 safeSend가 이미 격리한다).
+ * 지점이고, 소켓 전송은 safeSend가 이미 격리한다). 예외는 `{ err, characterId, speakerId, channel }`로 로그를 남긴다.
  */
-function maskOrFailClosed(isMasked: (memberId: string) => boolean, memberId: string): boolean {
+function maskOrFailClosed(
+  isMasked: (memberId: string) => boolean,
+  memberId: string,
+  ctx: ChannelDeliveryContext,
+  logError: SafeLogError,
+): boolean {
   try {
     return isMasked(memberId)
-  } catch {
+  } catch (err) {
+    logError(
+      { err, characterId: memberId, speakerId: ctx.speaker.characterId, channel: ctx.channel },
+      '방 채팅 화자 가림 판정 실패 — 그 수신자에게 화자를 가린다',
+    )
     return true
   }
 }
@@ -106,16 +118,18 @@ function toChatSaid(ctx: ChannelDeliveryContext, masked: boolean): ServerEvent {
  *
  * 화자 가림: say·yell·emote에서 화자가 멤버에게 `isInvisibleTo`면 그 멤버에게만 화자 null 쌍을 보낸다. 화자 본인·
  * 감지(PDINVI) 멤버·`broadcast` 채널은 이름 그대로다(오라클 근거는 파일 머리 주석). 화자 flags는 발화 1건당 1회 합성한다.
- * 판정이 던지면 그 멤버에게는 화자를 가려 보내고 다음 멤버로 잇는다(fail-closed).
+ * 판정이 던지면 error 로그를 남기고 그 멤버에게는 화자를 가려 보낸 뒤 다음 멤버로 잇는다(fail-closed).
  */
 export function assembleRoomChannelPort<Socket>(deps: RoomChannelPortDeps<Socket>): ChannelPort {
   const sendToCharacter = createSendToCharacter(deps)
+  const logError = safeLogError(deps.logger)
   return {
     deliver(ctx) {
       // 발화마다 가림 판정기(화자 flags lazy memo)를 새로 만들어 fan-out 어댑터에 묶는다 — fan-out 대상은 그대로다.
       const isMasked = createSpeakerMask(deps.resolveActorFlags, ctx)
       const sendTo = (characterId: string, delivered: ChannelDeliveryContext): void => {
-        sendToCharacter(characterId, toChatSaid(delivered, maskOrFailClosed(isMasked, characterId)))
+        const masked = maskOrFailClosed(isMasked, characterId, delivered, logError)
+        sendToCharacter(characterId, toChatSaid(delivered, masked))
       }
       createRoomChannelAdapter({ resolveRoom: deps.resolveRoom, sendTo }).deliver(ctx)
     },

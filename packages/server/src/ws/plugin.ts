@@ -354,6 +354,7 @@ export function registerWebsocket(
           resolveSocket,
           safeSend,
           resolveActorFlags: wiring.getDeps.resolveActorFlags,
+          logger: app.log,
         }))
 
   // 수명 포트 우선순위(explicit > bundle-derived > noop). 명시 포트(테스트 스파이)가 묶음 파생 라이브 어댑터를 덮지 않는다.
