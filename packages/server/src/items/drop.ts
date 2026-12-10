@@ -53,9 +53,15 @@ export type DropOutcome =
   | { readonly kind: 'contents-event' }
   | { readonly kind: 'drop'; readonly object: ObjectInstance; readonly sacrifice: boolean }
 
-/** 1행 대상 해석 — 미착용 소지품에서만 찾는다. */
-function resolveTarget(input: DropInput): ObjectInstance | undefined {
-  const { inventory, selector, observerFlags } = input
+/**
+ * 1행 대상 해석 — 미착용 소지품에서만 찾는다(`find_obj(first_obj)`). 넣기의 넣을 물건 해석(command2.c:1386)도
+ * 같은 규칙이라 공유한다.
+ */
+export function resolveUnwornTarget(
+  inventory: readonly ObjectInstance[],
+  selector: DropSelector,
+  observerFlags: string,
+): ObjectInstance | undefined {
   const pair =
     selector.kind === 'object'
       ? resolveUnwornObjectById(inventory, selector.objectId)
@@ -74,7 +80,7 @@ function checkContents(contains: readonly ContainedObject[]): DropOutcome | unde
 
 /** 소지품 하나 버리기를 판정한다. */
 export function resolveDrop(input: DropInput): DropOutcome {
-  const object = resolveTarget(input)
+  const object = resolveUnwornTarget(input.inventory, input.selector, input.observerFlags)
   if (object === undefined) return { kind: 'not-found' }
 
   // 2~4행은 모두 class < DM일 때만 막는다 — DM은 셋 다 통과한다(D12).

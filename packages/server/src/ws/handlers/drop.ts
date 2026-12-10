@@ -74,8 +74,11 @@ function addCapped(value: number, amount: number): number {
   return Math.min(value + amount, Number.MAX_SAFE_INTEGER)
 }
 
-/** 와이어 지목 필드(`objectId`·`target`+`ordinal`)를 소지품 selector로 접는다. 둘 다 없거나 둘 다 있으면 undefined. */
-function toDropSelector(fields: {
+/**
+ * 와이어 지목 필드(`objectId`·`target`+`ordinal`)를 소지품 selector로 접는다. 둘 다 없거나 둘 다 있으면 undefined.
+ * 넣기 핸들러의 넣을 물건 지목도 같은 형태라 공유한다.
+ */
+export function toDropSelector(fields: {
   readonly objectId?: string
   readonly target?: string
   readonly ordinal?: number

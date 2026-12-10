@@ -1,0 +1,234 @@
+import type { ClientCommand, ItemInstance, ObjectInstance, RoomNode, ServerEvent } from 'shared'
+import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
+import type { CommandHandler } from '../router.js'
+import type { ActorContext } from '../actorContext.js'
+import { composeCharacterFlags } from '../../character/flags.js'
+import { resolvePut, type PutOutcome } from '../../items/put.js'
+import { toContainerSelector } from '../../items/containerTarget.js'
+import { toContainedObject } from '../../items/containedConversion.js'
+import { addToOwnedContainer, replaceById } from '../../items/containerContents.js'
+import { floorInstanceIdOf, toFloorItem } from '../../items/toFloorItem.js'
+import type { ItemCommandDeps } from '../itemCommandDeps.js'
+import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
+import { sendItemObservers } from './itemObservers.js'
+import { toDropSelector } from './drop.js'
+
+/**
+ * item:put 핸들러 — 미착용 소지품 하나를 컨테이너(소지 → 방 바닥 → 착용 순)에 넣는다. 오라클 `drop` 2인자 분기
+ * (command2.c:1344-1438)다(스펙 §3.1·§3.2·§3.3, D5·D6·D8·D10).
+ *
+ * 판정(컨테이너 탐색·OCONTN·물건 해석·자기 자신·퀘스트·ONEWEV·용량·중첩·OCNDES)은 순수 게이트 `resolvePut`
+ * (`items/put.ts`)이 맡고, 핸들러는 라이브 조회·flags 합성·결과 사상·상태 변경·마킹·전송만 한다.
+ *
+ * ## 처리 순서
+ * narrow → 라이브 조회 → 방 해석 → `all` 가드 → 지목 접기(물건·컨테이너, 없으면 bad_payload) → 은신 해제 →
+ * flags 합성 1회 → `resolvePut` → 거부 문구 또는 성공 처리. 넣기는 오라클 `drop` 함수 경로라 1278의 은신 해제가
+ * 판정보다 앞서고 거부돼도 풀린다. `all`·지목 오류는 지목 검증 단계라 풀지 않는다(버리기 핸들러 선례).
+ *
+ * ## 성공 처리
+ * - 소지·착용 컨테이너(`putIntoOwned`): 물건을 소지품에서 빼고 컨테이너를 `toContainedObject(물건)`을 붙이고
+ *   `shotscur+1` 한 새 문서로 교체한다(새 배열 `register`). 마킹은 `markObjectDirty(컨테이너)` →
+ *   `markObjectDeleted(물건)`(더하는 쪽 먼저, D8).
+ * - 바닥 컨테이너(`putIntoFloor`): 물건을 소지품에서 빼고, `room.items`의 그 컨테이너 객체에 `drop:<_id>` 바닥
+ *   아이템을 붙이고 `shotscur+1` 한다(아래 carve-out). 바닥은 비영속이라 `markObjectDeleted(물건)` 1회뿐이다.
+ * - OCNDES(`destroyInContainer`): 물건을 소지품에서 빼고 없앤다. 컨테이너는 내용물·`shotscur` 모두 그대로라
+ *   마킹하지 않고 `markObjectDeleted(물건)` 1회뿐이다(D10).
+ *
+ * 본인 반환은 `[inventory:removed, item:put]`이고 관찰자는 `item:observed{action:'put'}`만 받는다(OCNDES도 사라진
+ * 물건 이름으로 — 오라클 1421 방 문구). 방 바닥 목록 자체는 바뀌지 않아 `world:room`은 본인·관찰자 모두 보내지
+ * 않는다(§3.3).
+ *
+ * ## 바닥 컨테이너 내용물 — 라이브 가변 carve-out
+ * `room.items`와 그 원소는 라이브 월드 그래프의 가변 객체다. 바닥 컨테이너에 넣을 때는 `resolvePut`이 돌려준
+ * **같은 참조**의 `contains`·`shotscur`를 제자리에서 바꾼다(줍기 핸들러 `room.items` splice와 같은 carve-out,
+ * creatureTick scavenge 선례). 캐릭터 문서·소지품 배열·소유 컨테이너 문서는 불변 갱신으로 새로 만든다.
+ *
+ * 반환:
+ *   - 성공 → 위 본인 이벤트 배열.
+ *   - 게임 규칙 거부 → `error{rule_rejected, 오라클 문구}` 1개(id 있으면 correlationId 반향). 상태·마킹·관찰 전송 없음.
+ *   - `all` 지목(`모두` 넣기, 아직 미연결) → `error{rule_rejected}`("아직 지원하지 않는 명령입니다.") — 상태 불변.
+ *   - 물건·컨테이너 지목 형태 오류(스키마 refine이 막아 라이브 도달 불가) → `error{bad_payload}`.
+ *   - 라이브 미등록 actor·방 미해석 → `error{internal}`(조립 오류).
+ */
+
+/** 핸들러 반환 타입 — 라우터 `CommandHandler` 반환과 같다. */
+type HandlerResult = ServerEvent | readonly ServerEvent[]
+
+type PutSuccess = Extract<PutOutcome, { kind: 'destroy' | 'put' }>
+type RejectKind = Exclude<PutOutcome['kind'], PutSuccess['kind']>
+
+/** 거부 문구 — 오라클 원문(command2.c). `full`은 컨테이너 이름을 치환한다(`%I`). */
+const REJECT_MESSAGES: Record<Exclude<RejectKind, 'full'>, string> = {
+  // command2.c:1368
+  'container-not-found': '그런 물건은 없습니다.',
+  // command2.c:1373
+  'not-container': '그것은 담을수 있는것이 아닙니다.',
+  // command2.c:1390
+  'object-not-found': '당신은 그런것을 갖고 있지 않습니다.',
+  // command2.c:1395
+  self: '그것을 그것 자신한테는 넣을수 없습니다.',
+  // command2.c:1400
+  quest: '임무 아이템은 버리지 못합니다.',
+  // command2.c:1404
+  event: '이벤트 아이템은 버리지 못합니다.',
+  // command2.c:1414 — 원본은 문구만 내고 넣는다(버그). 포트는 거부한다(D5).
+  nested: '담을수 있는 물건 안에 담을 수 있는 물건은 넣을 수 없습니다.',
+}
+
+/** command2.c:1409 `"%I안에 더이상 넣을 수 없습니다."`. */
+function fullMessage(containerName: string): string {
+  return `${containerName}안에 더이상 넣을 수 없습니다.`
+}
+
+/** 거부 outcome → 사람용 문구. */
+function rejectMessage(outcome: Extract<PutOutcome, { kind: RejectKind }>): string {
+  return outcome.kind === 'full'
+    ? fullMessage(outcome.containerName)
+    : REJECT_MESSAGES[outcome.kind]
+}
+
+/** `모두` 넣기 임시 거부 문구 — 실제 경로는 후속 작업이 연결한다. */
+const UNSUPPORTED_MESSAGE = '아직 지원하지 않는 명령입니다.'
+
+/** 소지품에서 그 참조를 뺀 새 배열. */
+function withoutObject(
+  inventory: readonly ObjectInstance[],
+  object: ObjectInstance,
+): ObjectInstance[] {
+  return inventory.filter((instance) => instance !== object)
+}
+
+/** 넣기 결과 이벤트 쌍 — 제거 델타가 결과보다 먼저다(§3.2). */
+function putEvents(
+  object: ObjectInstance,
+  containerName: string,
+  destroyed: boolean,
+): ServerEvent[] {
+  const names = [object.name]
+  return [
+    { type: 'inventory:removed', ids: [object._id] },
+    destroyed
+      ? { type: 'item:put', items: [], containerName, destroyed: names }
+      : { type: 'item:put', items: names, containerName, destroyed: [] },
+  ]
+}
+
+/** 관찰자 통지 — 넣기는 방 바닥 목록이 바뀌지 않아 방 뷰를 보내지 않는다. */
+function notifyPut(
+  deps: ItemCommandDeps,
+  live: LiveCharacter,
+  room: RoomNode,
+  object: ObjectInstance,
+  containerName: string,
+): void {
+  sendItemObservers(
+    deps,
+    room,
+    live.character._id,
+    { action: 'put', itemNames: [object.name], containerName, amount: null },
+    { roomView: false },
+  )
+}
+
+/** 소지·착용 컨테이너에 넣기 — 새 컨테이너 문서를 먼저 만든 뒤(순수) 상태를 바꾼다. */
+function putIntoOwned(
+  deps: ItemCommandDeps,
+  live: LiveCharacter,
+  container: ObjectInstance,
+  object: ObjectInstance,
+): void {
+  const nextContainer = addToOwnedContainer(container, toContainedObject(object))
+  const inventory = replaceById(withoutObject(live.inventory, object), nextContainer)
+
+  deps.liveRegistry.register({ ...live, inventory })
+  // 더하는 쪽(컨테이너 갱신) 먼저, 지우는 쪽(툼스톤) 나중(D8).
+  deps.markObjectDirty(nextContainer)
+  deps.markObjectDeleted(object._id)
+}
+
+/** 바닥 컨테이너에 넣기 — 바닥 아이템을 먼저 만든 뒤(순수) 소지품 교체·제자리 변경을 한다. */
+function putIntoFloor(
+  deps: ItemCommandDeps,
+  live: LiveCharacter,
+  container: ItemInstance,
+  object: ObjectInstance,
+): void {
+  // 넣기 전 `_id`로 instanceId를 만든다(D6) — 내용물은 `drop:<_id>:<경로>`.
+  const floor = toFloorItem(object, floorInstanceIdOf(object._id))
+
+  deps.liveRegistry.register({ ...live, inventory: withoutObject(live.inventory, object) })
+  // 라이브 가변 carve-out — 헤더 참조.
+  container.contains.push(floor)
+  container.shotscur += 1
+  deps.markObjectDeleted(object._id)
+}
+
+/** OCNDES 컨테이너 — 물건만 없앤다. 컨테이너는 그대로라 마킹하지 않는다(D10). */
+function destroyInContainer(
+  deps: ItemCommandDeps,
+  live: LiveCharacter,
+  object: ObjectInstance,
+): void {
+  deps.liveRegistry.register({ ...live, inventory: withoutObject(live.inventory, object) })
+  deps.markObjectDeleted(object._id)
+}
+
+/** 성공 outcome을 위치·소멸 여부로 갈라 상태를 바꾸고 본인 이벤트를 돌려준다. */
+function applyPut(
+  deps: ItemCommandDeps,
+  live: LiveCharacter,
+  room: RoomNode,
+  outcome: PutSuccess,
+): HandlerResult {
+  const { target, object } = outcome
+  const containerName = target.container.name
+  const destroyed = outcome.kind === 'destroy'
+
+  if (destroyed) destroyInContainer(deps, live, object)
+  else if (target.location === 'floor') putIntoFloor(deps, live, target.container, object)
+  else putIntoOwned(deps, live, target.container, object)
+
+  notifyPut(deps, live, room, object, containerName)
+  return putEvents(object, containerName, destroyed)
+}
+
+/** `item:put{물건 objectId | target(+ordinal) | all, 컨테이너 1형태}` 명령 핸들러 팩토리. */
+export function createPutHandler(deps: ItemCommandDeps): CommandHandler {
+  return (command: ClientCommand, actor: ActorContext): HandlerResult | undefined => {
+    if (command.type !== 'item:put') return undefined
+
+    const live = deps.liveRegistry.get(actor.characterId)
+    if (live === undefined) {
+      return makeErrorEvent('internal', '캐릭터 라이브 상태를 찾을 수 없습니다', command.id)
+    }
+    const room = deps.resolveRoom(actor.characterId)
+    if (room === undefined) {
+      return makeErrorEvent('internal', '현재 방을 찾을 수 없습니다', command.id)
+    }
+
+    // `모두` 넣기는 아직 처리하지 않는다 — 지목 접기 전에 끊어 {all, target}이 이름 지목으로 접히지 않게 한다.
+    if (command.all === true) {
+      return makeErrorEvent('rule_rejected', UNSUPPORTED_MESSAGE, command.id)
+    }
+    const objectSelector = toDropSelector(command)
+    const containerSelector = toContainerSelector(command)
+    if (objectSelector === undefined || containerSelector === undefined) {
+      return makeErrorEvent('bad_payload', BAD_PAYLOAD_MESSAGE, command.id)
+    }
+
+    // 은신 해제(command2.c:1278) — 판정 전이라 거부돼도 풀린다. 이후 단계는 해제된 엔트리를 쓴다.
+    const current = deps.releaseStealth(actor.characterId) ?? live
+    const outcome = resolvePut({
+      inventory: current.inventory,
+      room,
+      object: objectSelector,
+      container: containerSelector,
+      observerFlags: composeCharacterFlags(current.character, deps.now()),
+      observerClass: current.character.class,
+    })
+    if (outcome.kind !== 'destroy' && outcome.kind !== 'put') {
+      return makeErrorEvent('rule_rejected', rejectMessage(outcome), command.id)
+    }
+    return applyPut(deps, current, room, outcome)
+  }
+}

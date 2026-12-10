@@ -194,6 +194,11 @@ export const OGOODO = 12
 export const OEVILO = 13
 /** 저주받은 무기 — OCURSE(mtype.h:498). 불발 시 무기 낙하 제외 조건(command5.c:298). */
 export const OCURSE = 22
+/**
+ * 삼키는 컨테이너 — OCNDES(mtype.h:501). 넣은 물건을 없애고 `shotscur`를 늘리지 않는다(command2.c:1417-1424,
+ * 넣기 D10).
+ */
+export const OCNDES = 25
 /** 클래스 전용 — OCLSEL(mtype.h:507). study 클래스 게이트 기준 비트(OCLSEL+class로 직업 허용 판정, magic1.c:312). */
 export const OCLSEL = 31
 /** 항상 크리티컬 무기 — OALCRT(mtype.h:518). 크리 판정 자동 통과(command5.c:281). */
