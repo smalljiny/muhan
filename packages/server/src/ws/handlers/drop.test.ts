@@ -11,6 +11,7 @@ import { createDropHandler } from './drop.js'
 import {
   ACTOR,
   ACTOR_ID,
+  NOW,
   OBSERVER_ID,
   SEER_ID,
   receivedBy,
@@ -109,6 +110,16 @@ describe('createDropHandler — 일반 방 버리기', () => {
     const { deps } = run(BY_NAME)
 
     expect(deps.releaseStealth).toHaveBeenCalledWith(ACTOR_ID)
+  })
+
+  it.each<[string, ItemHandlerSetupOptions]>([
+    ['일반 방', {}],
+    ['제물 방', { room: { flags: roomFlags(RDUMPR) } }],
+  ])('%s 성공 처리가 은신 해제된 엔트리를 등록한다(PHIDDN이 되살아나지 않는다)', (_l, options) => {
+    const { registry } = run(BY_NAME, { ...options, character: { hidden: { until: NOW + 10 } } })
+
+    expect(registry.get(ACTOR_ID)?.character.hidden).toBeNull()
+    expect(registry.get(ACTOR_ID)?.inventory).toEqual([])
   })
 })
 

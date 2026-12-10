@@ -3,7 +3,9 @@ import type { Character, ObjectInstance, RoomNode, ServerEvent } from 'shared'
 import { createLiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { makeRoom, NO_FLAGS } from '../../world/roomFixtures.testutil.js'
+import { setHidden } from '../../character/personalityFlags.js'
 import type { SendToRoom } from '../roomBroadcast.js'
+import type { ReleaseStealth } from '../stealthRelease.js'
 import type { ItemCommandDeps } from '../itemCommandDeps.js'
 
 /**
@@ -53,6 +55,16 @@ export function setupItemHandler(options: ItemHandlerSetupOptions = {}) {
   const marks: MarkRecord[] = []
   const sendToRoom = vi.fn<SendToRoom>()
   let seq = 0
+  // 은신 해제 mock — 실 헬퍼(`createStealthRelease`)처럼 hidden이 남아 있으면 null로 바꾼 새 엔트리를 등록하고
+  // 그 엔트리를 돌려준다. 핸들러가 반환 엔트리 대신 이전 `live`를 되쓰면 hidden이 되살아나는 실수를 잡는다.
+  // 해제 쪽 저장 마킹·revealed 방송은 헬퍼 몫이라 `marks`에 섞지 않는다(핸들러 마킹만 단언한다).
+  const releaseStealth = vi.fn<ReleaseStealth>((id) => {
+    const live = registry.get(id)
+    if (live === undefined || live.character.hidden == null) return live
+    const released = { ...live, character: setHidden(live.character, null) }
+    registry.register(released)
+    return released
+  })
   const deps: ItemCommandDeps = {
     liveRegistry: registry,
     resolveRoom: () => room,
@@ -73,7 +85,7 @@ export function setupItemHandler(options: ItemHandlerSetupOptions = {}) {
     resolveCharacterName: (id) => (id === ACTOR_ID ? '무한도사' : '관찰자'),
     resolveActorFlags: (id) => flags[id] ?? NO_FLAGS,
     sendToRoom,
-    releaseStealth: vi.fn(() => undefined),
+    releaseStealth,
     logger: { error: vi.fn() },
   }
   return { deps, registry, room, marks, sendToRoom }

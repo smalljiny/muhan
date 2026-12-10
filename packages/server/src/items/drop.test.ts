@@ -6,7 +6,7 @@ import { flagsHex, NO_FLAGS, roomFlags } from '../world/roomFixtures.testutil.js
 import { makeObjectInstance } from './objectFixtures.testutil.js'
 import { ONEWEV } from './flags.js'
 import { RDUMPR } from '../world/roomFlags.js'
-import { resolveDrop, type DropInput, type DropSelector } from './drop.js'
+import { resolveDrop, resolveDropGold, type DropInput, type DropSelector } from './drop.js'
 
 /**
  * 버리기 판정 게이트 표 테스트 — 오라클 `drop`(command2.c:1296-1340)의 행마다 앞 게이트를 통과하는 입력으로
@@ -186,5 +186,27 @@ describe('resolveDrop — 5행 통과와 제물 방 (command2.c:1326-1340)', () 
   it('입력 소지품을 변형하지 않는다', () => {
     const inventory = Object.freeze([sword()])
     expect(() => resolveDrop(input({ inventory }))).not.toThrow()
+  })
+})
+
+describe('resolveDropGold — 오라클 drop_money 게이트(command2.c:1456-1463)', () => {
+  it.each([0, -5])('amount %d(<1) → negative', (amount) => {
+    expect(resolveDropGold({ gold: 100, amount })).toEqual({ kind: 'negative' })
+  })
+
+  it('amount가 소지금보다 크면 insufficient', () => {
+    expect(resolveDropGold({ gold: 100, amount: 101 })).toEqual({ kind: 'insufficient' })
+  })
+
+  it('amount<1이 소지금 초과보다 먼저다', () => {
+    expect(resolveDropGold({ gold: -1, amount: 0 })).toEqual({ kind: 'negative' })
+  })
+
+  it('amount가 소지금과 같으면 통과한다', () => {
+    expect(resolveDropGold({ gold: 100, amount: 100 })).toEqual({ kind: 'drop', amount: 100 })
+  })
+
+  it('amount가 소지금보다 작으면 통과한다', () => {
+    expect(resolveDropGold({ gold: 100, amount: 1 })).toEqual({ kind: 'drop', amount: 1 })
   })
 })

@@ -89,3 +89,27 @@ export function resolveDrop(input: DropInput): DropOutcome {
   const sacrifice = hasFlag([...input.roomFlags], RDUMPR)
   return { kind: 'drop', object, sacrifice }
 }
+
+/** `냥` 버리기 판정 입력 — 현재 소지금과 버릴 금액. */
+export interface DropGoldInput {
+  readonly gold: number
+  readonly amount: number
+}
+
+/** `냥` 버리기 판정 결과 — 거부 2종과 성공 1종의 판별 유니온. */
+export type DropGoldOutcome =
+  | { readonly kind: 'negative' }
+  | { readonly kind: 'insufficient' }
+  | { readonly kind: 'drop'; readonly amount: number }
+
+/**
+ * `냥` 버리기를 판정한다 — 오라클 `drop_money`(command2.c:1456-1463) 게이트 순서 그대로다.
+ * 1. `negative` — `amt < 1`(1457). 와이어는 스키마(`min(1)`)가 막지만 순수 게이트로도 고정한다.
+ * 2. `insufficient` — `amt > gold`(1461). 소지금과 같으면 통과한다.
+ * RDUMPR(제물 방) 처리는 없다 — 금화는 제물 방에서도 바닥에 남는다.
+ */
+export function resolveDropGold(input: DropGoldInput): DropGoldOutcome {
+  if (input.amount < 1) return { kind: 'negative' }
+  if (input.amount > input.gold) return { kind: 'insufficient' }
+  return { kind: 'drop', amount: input.amount }
+}
