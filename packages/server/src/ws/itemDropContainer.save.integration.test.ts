@@ -35,6 +35,11 @@ import {
  *   2. 재로그인 — 스냅샷에 보따리만, Mongo 보따리 문서 `contains`에 단검. 꺼내기 → 종료·flush.
  *   3. 재로그인 — 스냅샷에 새 `_id` 단검·보따리, 보따리 `contains` 빈 배열. 버리기(바닥 `drop:<id>`) → 종료·flush.
  *   4. 버린 단검 문서가 Mongo에서 삭제됐고(툼스톤 반영) 재로그인 스냅샷에 보따리만 남는다.
+ *
+ * flush 전 재로그인(pending overlay) 흐름 — 앱 1에서 단검·빈 보따리를 저장소에 남긴 뒤, 앱 2 하나에서 넣기·꺼내기·
+ * 버리기마다 flush 없이 엔트리만 해제(grace 1ms)하고 같은 앱에 새 소켓으로 재진입한다. 재진입 hydrate는
+ * `overlayPendingObjects`로 저장소 위에 pending(툼스톤·컨테이너 upsert·새 문서)을 겹치므로, 스냅샷·라이브 보따리
+ * 내용물이 저장소(앱 1 상태 그대로)가 아니라 pending을 따라야 한다.
  */
 
 const COOKIE = 'drop-save-cookie'
@@ -198,6 +203,113 @@ describe('넣기·꺼내기·버리기 → 저장 → 재로그인 (실 소켓 �
     expect(view.items.map((i) => i.instanceId)).toEqual([`drop:${takenId}`])
     await closeAndFlush(third)
   }
+
+  /** objects 라우트 미영속 스냅샷 중 `id`의 것 — 없으면 `undefined`. */
+  function pendingObject(h: MongoSocketApp, id: string): unknown {
+    return h.saveEngine
+      .peekPendingObjects()
+      .find((snap) => typeof snap === 'object' && snap !== null && '_id' in snap && snap._id === id)
+  }
+
+  /** 라이브 소지품의 보따리 내용물 이름 — 재진입 hydrate 결과(저장소 + pending 겹치기)를 본다. */
+  function liveBagContents(h: MongoSocketApp, bagId: string): string[] {
+    const bag = h.liveRegistry.get(CHAR)?.inventory.find((o) => o._id === bagId)
+    if (bag === undefined) throw new Error('라이브 소지품에 보따리 없음')
+    return bag.contains.map((c) => c.name)
+  }
+
+  /** 같은 앱에 새 소켓으로 fresh 재진입한다(엔트리 해제 뒤라 hydrate가 다시 돈다). */
+  async function reenter(h: MongoSocketApp, url: string): Promise<Session> {
+    const client = connect(url, COOKIE)
+    const s = await enterWorld(client, CHAR)
+    expect(s.entered).toMatchObject({ type: 'session:entered', characterId: CHAR })
+    return { h, client, s }
+  }
+
+  /** flush 없이 엔트리만 해제한다 — 쓰기는 SaveEngine pending에 남고 Mongo는 그대로다. */
+  async function release(session: Session): Promise<void> {
+    await closeAndWaitForRelease(session.h, session.client, CHAR, ROOM)
+  }
+
+  /** 앱 1 — 단검·보따리를 줍고 flush해 저장소에 미착용 단검·빈 보따리를 남긴다. */
+  async function seedStoredDaggerAndBag(): Promise<{ daggerId: string; bagId: string }> {
+    const first = await startAndEnter(floorDaggerAndBag())
+    const daggerId = await pickUp(first, DAGGER)
+    const bagId = await pickUp(first, BAG)
+    await closeAndFlush(first)
+    expect((await storedBag()).contains).toEqual([])
+    expect(await repos.objects.findById(daggerId)).toMatchObject({ name: DAGGER })
+    return { daggerId, bagId }
+  }
+
+  /** flush 전 넣기 → 재진입. 저장소의 단검 문서·빈 보따리보다 pending 툼스톤·보따리 upsert가 이긴다. */
+  async function putThenReenter(
+    first: Session,
+    url: string,
+    ids: { daggerId: string; bagId: string },
+  ): Promise<Session> {
+    const { daggerId, bagId } = ids
+    send(first, { type: 'item:put', objectId: daggerId, containerObjectId: bagId, id: 'p1' })
+    expect(await nextOfType(first.s.reader, 'item:put')).toMatchObject({ items: [DAGGER] })
+    await release(first)
+    expect(pendingObject(first.h, daggerId)).toEqual({ _id: daggerId, deleted: true })
+    expect(pendingObject(first.h, bagId)).toMatchObject({
+      _id: bagId,
+      contains: [{ name: DAGGER }],
+    })
+    expect(await repos.objects.findById(daggerId)).toMatchObject({ name: DAGGER })
+    expect((await storedBag()).contains).toEqual([])
+
+    const second = await reenter(first.h, url)
+    expect(snapshotIds(second.s.inventory)).toEqual([bagId])
+    expect(liveBagContents(second.h, bagId)).toEqual([DAGGER])
+    return second
+  }
+
+  /** flush 전 꺼내기 → 재진입. 새 `_id` upsert와 비워진 보따리 upsert가 합성된다. 새 `_id`를 돌려준다. */
+  async function takeThenReenter(
+    second: Session,
+    url: string,
+    bagId: string,
+  ): Promise<{ third: Session; takenId: string }> {
+    send(second, { type: 'item:take', containerObjectId: bagId, target: DAGGER, id: 't1' })
+    const takenId = (await nextOfType(second.s.reader, 'inventory:added')).item.id
+    await release(second)
+    expect(pendingObject(second.h, takenId)).toMatchObject({ _id: takenId, name: DAGGER })
+    expect(pendingObject(second.h, bagId)).toMatchObject({ _id: bagId, contains: [] })
+    expect(await repos.objects.findById(takenId)).toBeNull()
+
+    const third = await reenter(second.h, url)
+    expect([...snapshotIds(third.s.inventory)].sort()).toEqual([bagId, takenId].sort())
+    expect(liveBagContents(third.h, bagId)).toEqual([])
+    return { third, takenId }
+  }
+
+  it('flush 없이 같은 앱에 재로그인해도 넣기·꺼내기·버리기 pending이 저장소 위에 합성된다', async () => {
+    const ids = await seedStoredDaggerAndBag()
+    const { daggerId, bagId } = ids
+    const room = makeRoom({ roomId: ROOM, name: '창고', items: [] })
+    const h = buildMongoSocketApp(repos, [room], ACCOUNTS, { warn: vi.fn(), error: vi.fn() })
+    apps.push(h)
+    const url = await listen(h)
+    const first = await reenter(h, url)
+    expect([...snapshotIds(first.s.inventory)].sort()).toEqual([bagId, daggerId].sort())
+
+    const second = await putThenReenter(first, url, ids)
+    const { third, takenId } = await takeThenReenter(second, url, bagId)
+
+    // flush 전 버리기 → 재진입 — 아직 저장된 적 없는 꺼낸 문서도 pending 툼스톤으로 빠진다.
+    send(third, { type: 'item:drop', objectId: takenId, id: 'd1' })
+    expect(await nextOfType(third.s.reader, 'item:dropped')).toMatchObject({ items: [DAGGER] })
+    await release(third)
+    expect(pendingObject(h, takenId)).toEqual({ _id: takenId, deleted: true })
+    const fourth = await reenter(h, url)
+    expect(snapshotIds(fourth.s.inventory)).toEqual([bagId])
+    expect(liveBagContents(h, bagId)).toEqual([])
+    // 이 앱은 한 번도 flush하지 않았다 — 저장소는 앱 1의 상태 그대로다.
+    expect(await repos.objects.findById(daggerId)).toMatchObject({ name: DAGGER })
+    expect((await storedBag()).contains).toEqual([])
+  })
 
   it('넣은 물건은 컨테이너 내용물로, 꺼낸 물건은 새 `_id`로, 버린 물건은 삭제된 채 재로그인에 남는다', async () => {
     const { daggerId, bagId } = await pickUpAndPut()

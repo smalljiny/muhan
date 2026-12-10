@@ -9,6 +9,7 @@ import {
 } from 'shared'
 import {
   ARENA,
+  REVIVE,
   START_TICK,
   expectAllSentWireValid,
   only,
@@ -611,5 +612,141 @@ describe('제물 방(RDUMPR) `모두` 버리기', () => {
       itemNames: [DAGGER, '사과'],
     })
     expectAllSentWireValid(h)
+  })
+})
+
+/**
+ * 타인·다른 방 지목 격리 — 핸들러는 `resolveLiveScope`로 행위자 본인 소지품과 현재 방만 탐색하므로, B 소유
+ * `_id`나 다른 방(부활 방) 바닥 instanceId를 보내도 대상 해석에서 `not-found` 계열로 거부된다. 거부는
+ * `error{rule_rejected}` 1개이고 B 소지품·다른 방 바닥·A 소지품·저장 마킹·관찰 전송이 모두 그대로다.
+ */
+const FOREIGN_BAG_ID = `${REVIVE}:i-foreign-bag`
+
+interface ForeignTargets {
+  readonly appleId: string
+  readonly aBagId: string
+  readonly bBagId: string
+}
+
+/**
+ * A는 사과와 빈 보따리, B는 단검이 든 보따리를 소지하고, 부활 방 바닥에 단검이 든 보따리를 둔다. 관측 기록은
+ * 지운다. A에게도 보따리를 주는 것은 넣기 게이트 순서(컨테이너 → 물건)에서 물건 지목 게이트까지 닿게 하려는 것이다.
+ */
+function setUpForeignTargets(world: World): ForeignTargets {
+  const { h } = world
+  h.arena.items.push(floorItem(`${ARENA}:i-apple`, '사과'))
+  const appleId = pickUp(world, A, { type: 'item:get', target: '사과' })
+  h.arena.items.push({ ...floorBag(), instanceId: `${ARENA}:i-a-bag` })
+  const aBagId = pickUp(world, A, { type: 'item:get', target: BAG })
+  h.arena.items.push(floorItem(DAGGER_FLOOR_ID, DAGGER), floorBag())
+  const bDaggerId = pickUp(world, B, { type: 'item:get', target: DAGGER })
+  const bBagId = pickUp(world, B, { type: 'item:get', target: BAG })
+  world.run(B, { type: 'item:put', objectId: bDaggerId, containerObjectId: bBagId })
+  const foreignBag = makeItem(FOREIGN_BAG_ID, BAG, flagsHex(OCONTN), [], {
+    type: CONTAINER,
+    weight: 1,
+    shotsmax: 5,
+  })
+  const foreignDagger = floorItem(`${REVIVE}:i-dagger`, DAGGER)
+  h.revive.items.push({ ...foreignBag, contains: [foreignDagger], shotscur: 1 })
+  h.clearSent()
+  h.markDirty.mockClear()
+  h.markDirtyRelocating.mockClear()
+  return { appleId, aBagId, bBagId }
+}
+
+const NOT_CARRIED = '당신은 그런것을 갖고 있지 않습니다.'
+const PUT_NO_CONTAINER = '그런 물건은 없습니다.'
+const TAKE_NO_CONTAINER = '그런것은 보이지 않습니다.'
+
+/** 거부 케이스 — 명령과 기대 문구. `targets`로 실제 id를 채운다. */
+const FOREIGN_CASES: ReadonlyArray<
+  readonly [string, (t: ForeignTargets) => ClientCommand, string]
+> = [
+  [
+    '버리기 — B 소유 objectId',
+    (t) => ({ type: 'item:drop', objectId: t.bBagId, id: 'x' }),
+    NOT_CARRIED,
+  ],
+  [
+    '넣기 — B 소유 objectId를 본인 컨테이너에',
+    (t) => ({ type: 'item:put', objectId: t.bBagId, containerObjectId: t.aBagId, id: 'x' }),
+    NOT_CARRIED,
+  ],
+  [
+    '넣기 — 본인 물건을 B 소유 containerObjectId에',
+    (t) => ({ type: 'item:put', objectId: t.appleId, containerObjectId: t.bBagId, id: 'x' }),
+    PUT_NO_CONTAINER,
+  ],
+  [
+    '`모두` 넣기 — B 소유 containerObjectId',
+    (t) => ({ type: 'item:put', all: true, containerObjectId: t.bBagId, id: 'x' }),
+    PUT_NO_CONTAINER,
+  ],
+  [
+    '꺼내기 — B 소유 containerObjectId',
+    (t) => ({ type: 'item:take', target: DAGGER, containerObjectId: t.bBagId, id: 'x' }),
+    TAKE_NO_CONTAINER,
+  ],
+  [
+    '`모두` 꺼내기 — B 소유 containerObjectId',
+    (t) => ({ type: 'item:take', all: true, containerObjectId: t.bBagId, id: 'x' }),
+    TAKE_NO_CONTAINER,
+  ],
+  [
+    '넣기 — 다른 방 바닥 containerInstanceId',
+    (t) => ({
+      type: 'item:put',
+      objectId: t.appleId,
+      containerInstanceId: FOREIGN_BAG_ID,
+      id: 'x',
+    }),
+    PUT_NO_CONTAINER,
+  ],
+  [
+    '`모두` 넣기 — 다른 방 바닥 containerInstanceId',
+    () => ({ type: 'item:put', all: true, containerInstanceId: FOREIGN_BAG_ID, id: 'x' }),
+    PUT_NO_CONTAINER,
+  ],
+  [
+    '꺼내기 — 다른 방 바닥 containerInstanceId',
+    () => ({ type: 'item:take', target: DAGGER, containerInstanceId: FOREIGN_BAG_ID, id: 'x' }),
+    TAKE_NO_CONTAINER,
+  ],
+  [
+    '`모두` 꺼내기 — 다른 방 바닥 containerInstanceId',
+    () => ({ type: 'item:take', all: true, containerInstanceId: FOREIGN_BAG_ID, id: 'x' }),
+    TAKE_NO_CONTAINER,
+  ],
+]
+
+describe('타인 소지품·다른 방 바닥 지목 격리', () => {
+  it.each(FOREIGN_CASES)('%s → rule_rejected, 상태 불변', async (_label, build, message) => {
+    const world = await buildWorld({ seeds: seedsAB() })
+    const { h } = world
+    const targets = setUpForeignTargets(world)
+    const before = {
+      a: structuredClone(inventoryOf(h, A)),
+      b: structuredClone(inventoryOf(h, B)),
+      arena: structuredClone(h.arena.items),
+      revive: structuredClone(h.revive.items),
+      aGold: h.live(A).gold,
+    }
+
+    const events = world.run(A, build(targets))
+
+    expect(events).toEqual([{ type: 'error', code: 'rule_rejected', message, correlationId: 'x' }])
+    expect(inventoryOf(h, B)).toEqual(before.b)
+    expect(ownedById(h, B, targets.bBagId)).toMatchObject({
+      shotscur: 1,
+      contains: [{ name: DAGGER }],
+    })
+    expect(h.revive.items).toEqual(before.revive)
+    expect(inventoryOf(h, A)).toEqual(before.a)
+    expect(h.arena.items).toEqual(before.arena)
+    expect(h.live(A).gold).toBe(before.aGold)
+    expect(h.markDirty).not.toHaveBeenCalled()
+    expect(h.markDirtyRelocating).not.toHaveBeenCalled()
+    expect(h.allSent()).toEqual([])
   })
 })
