@@ -41,6 +41,9 @@ function roomWith(creatures: CreatureInstance[], occupants: string[] = [ACTOR_ID
 
 const NONE: CastTargetSelector = { kind: 'none' }
 
+/** 점유자 합성 flags 리졸버 — 전원 빈 hex(투명 없음). */
+const NO_ACTOR_FLAGS = (): string => ''
+
 /** 이름 selector — 서수가 없으면 키를 두지 않는다(와이어 변환과 같은 형태). */
 function byName(query: string, ordinal?: number): CastTargetSelector {
   return ordinal === undefined ? { kind: 'name', query } : { kind: 'name', query, ordinal }
@@ -51,8 +54,8 @@ function realDeps(): CastTargetDeps {
   return {
     resolveRoomCreature,
     resolveRoomCreatureById,
-    resolveRoomPlayer: createRoomPlayerResolver(resolveCharacterName),
-    resolveRoomPlayerById: createRoomPlayerByIdResolver(resolveCharacterName),
+    resolveRoomPlayer: createRoomPlayerResolver(resolveCharacterName, NO_ACTOR_FLAGS),
+    resolveRoomPlayerById: createRoomPlayerByIdResolver(resolveCharacterName, NO_ACTOR_FLAGS),
   }
 }
 
@@ -144,7 +147,12 @@ describe('resolveCastTarget', () => {
     const room = roomWith([second])
     resolveCastTarget(deps, room, ACTOR_ID, 'ffff', byName('고블린', 2))
     expect(deps.resolveRoomCreature).toHaveBeenCalledWith(room, '고블린', 'ffff', 2)
-    expect(deps.resolveRoomPlayer).toHaveBeenCalledWith(room, '고블린', 2)
+    expect(deps.resolveRoomPlayer).toHaveBeenCalledWith(
+      room,
+      '고블린',
+      { characterId: ACTOR_ID, flags: 'ffff' },
+      2,
+    )
   })
 
   it('ordinal로 같은 이름의 두 번째 몬스터를 고른다', () => {
@@ -266,7 +274,10 @@ describe('resolveCastTarget — id 지목(스펙 §3.2 공격 주문 표)', () =
       const room = roomWith([], [ACTOR_ID, OTHER_ID])
       const deps = spyDeps()
       resolveCastTarget(deps, room, ACTOR_ID, '', { kind: 'player', characterId: OTHER_ID })
-      expect(deps.resolveRoomPlayerById).toHaveBeenCalledWith(room, OTHER_ID)
+      expect(deps.resolveRoomPlayerById).toHaveBeenCalledWith(room, OTHER_ID, {
+        characterId: ACTOR_ID,
+        flags: '',
+      })
       expect(deps.resolveRoomCreature).not.toHaveBeenCalled()
       expect(deps.resolveRoomCreatureById).not.toHaveBeenCalled()
       expect(deps.resolveRoomPlayer).not.toHaveBeenCalled()

@@ -66,12 +66,14 @@ export type BuffTargetResult = PlayerTargetResult
  *
  *   - `selfOnly`(발광): selector를 보지 않고 self. 시전자 HP 0이면 표의 notFound(포트 문구, D21).
  *   - `selfOrPlayer`(13종): `none`은 self(시전자 HP 0이면 notFound), `creature`는 notFound(리졸버 0회),
- *     `name`·`player`는 `resolveNamedPlayer`(자기 = self 허용).
+ *     `name`·`player`는 `resolveNamedPlayer`(자기 = self 허용). 시전자에게 투명한 사람은 notFound다(`casterFlags`
+ *     — 스펙 §3.9 행 4).
  */
 export function resolveBuffTarget(
   deps: PlayerTargetDeps,
   room: RoomNode,
   casterId: string,
+  casterFlags: string,
   rule: BuffCastRule,
   selector: CastTargetSelector,
 ): BuffTargetResult {
@@ -80,5 +82,5 @@ export function resolveBuffTarget(
     return selfIfAlive(deps, casterId, notFound)
   }
   if (selector.kind === 'creature') return { kind: 'rejected', message: notFound() }
-  return resolveNamedPlayer(deps, room, casterId, notFound, true, selector)
+  return resolveNamedPlayer(deps, room, casterId, casterFlags, notFound, true, selector)
 }

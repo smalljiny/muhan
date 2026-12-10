@@ -53,6 +53,7 @@ describe('resolveRoomPlayer 연결 — 이름 리졸버 인스턴스 공유 (불
     expect(createRoomPlayerResolver).toHaveBeenCalledTimes(1)
     expect(createRoomPlayerResolver).toHaveBeenCalledWith(
       wiring.liveWorldBinding.resolveCharacterName,
+      wiring.liveWorldBinding.resolveActorFlags,
     )
   })
 })

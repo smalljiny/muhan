@@ -793,6 +793,9 @@ describe('createLiveWorldWiring (순수 팩토리)', () => {
  * 배후에 둔다는 것(백킹 스토어 미분기)을 spy로 고정한다.
  */
 describe('방 스코프 대상 리졸버 노출 (몬스터·플레이어)', () => {
+  // 플레이어 리졸버 관찰자 — 방 밖 id, 은둔감지(PDINVI) 보유라 투명 게이트가 점유자 flags를 읽지 않는다
+  // (레지스트리 조회 증분 단언이 이름 경로만 센다). 투명 게이트 연결은 liveWorldWiring.occupantHidden.test.ts가 본다.
+  const VIEWER = { characterId: 'char-viewer', flags: flagsHex(PDINVI) }
   it('resolveRoomCreature은 모듈 순수 함수를 그대로 노출한다(재생성 없음)', () => {
     const h = makeBundle(new Map<number, RoomNode>([[3, makeRoom(3)]]))
 
@@ -827,9 +830,9 @@ describe('방 스코프 대상 리졸버 노출 (몬스터·플레이어)', () =
 
     const wiring = createLiveWorldWiring(h.bundle)
 
-    expect(wiring.resolveRoomPlayer(room, '테스')).toBe('char-1')
-    expect(wiring.resolveRoomPlayer(room, '테', 2)).toBe('char-2')
-    expect(wiring.resolveRoomPlayer(room, '없는이름')).toBeUndefined()
+    expect(wiring.resolveRoomPlayer(room, '테스', VIEWER)).toBe('char-1')
+    expect(wiring.resolveRoomPlayer(room, '테', VIEWER, 2)).toBe('char-2')
+    expect(wiring.resolveRoomPlayer(room, '없는이름', VIEWER)).toBeUndefined()
   })
 
   it('플레이어 리졸버는 world:room 생산자와 같은 레지스트리 인스턴스를 배후에 둔다(#3)', () => {
@@ -848,7 +851,7 @@ describe('방 스코프 대상 리졸버 노출 (몬스터·플레이어)', () =
     expect(getSpy.mock.calls.length).toBe(beforeName + 1)
 
     const beforePlayer = getSpy.mock.calls.length
-    expect(wiring.resolveRoomPlayer(room, '테')).toBe('char-1')
+    expect(wiring.resolveRoomPlayer(room, '테', VIEWER)).toBe('char-1')
     expect(getSpy.mock.calls.length).toBe(beforePlayer + 1)
     expect(getSpy).toHaveBeenCalledWith('char-1')
     getSpy.mockRestore()
@@ -861,10 +864,10 @@ describe('방 스코프 대상 리졸버 노출 (몬스터·플레이어)', () =
 
     const wiring = createLiveWorldWiring(h.bundle)
 
-    expect(wiring.resolveRoomPlayerById(room, 'char-1')).toBe('char-1')
+    expect(wiring.resolveRoomPlayerById(room, 'char-1', VIEWER)).toBe('char-1')
     // 점유자지만 라이브 이름이 없으면 후보가 아니다 — 이름 리졸버와 같은 후보 자격.
-    expect(wiring.resolveRoomPlayerById(room, 'char-ghost')).toBeUndefined()
-    expect(wiring.resolveRoomPlayerById(room, 'char-absent')).toBeUndefined()
+    expect(wiring.resolveRoomPlayerById(room, 'char-ghost', VIEWER)).toBeUndefined()
+    expect(wiring.resolveRoomPlayerById(room, 'char-absent', VIEWER)).toBeUndefined()
     expect(wiring.attackDeps.resolveRoomPlayerById).toBe(wiring.resolveRoomPlayerById)
   })
 
@@ -877,7 +880,7 @@ describe('방 스코프 대상 리졸버 노출 (몬스터·플레이어)', () =
     const wiring = createLiveWorldWiring(h.bundle)
 
     const before = getSpy.mock.calls.length
-    expect(wiring.resolveRoomPlayerById(room, 'char-1')).toBe('char-1')
+    expect(wiring.resolveRoomPlayerById(room, 'char-1', VIEWER)).toBe('char-1')
     expect(getSpy.mock.calls.length).toBe(before + 1)
     expect(getSpy).toHaveBeenCalledWith('char-1')
     getSpy.mockRestore()

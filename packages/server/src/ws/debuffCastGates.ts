@@ -155,7 +155,7 @@ function resolveCreatureFirst(
     case 'player':
       return creatureFirstPlayer(
         rule,
-        deps.resolveRoomPlayerById(room, selector.characterId),
+        deps.resolveRoomPlayerById(room, selector.characterId, { characterId: casterId, flags }),
         casterId,
       )
     case 'name': {
@@ -163,7 +163,12 @@ function resolveCreatureFirst(
       if (creature !== undefined) return creatureTarget(rule, creature)
       return creatureFirstPlayer(
         rule,
-        deps.resolveRoomPlayer(room, selector.query, selector.ordinal),
+        deps.resolveRoomPlayer(
+          room,
+          selector.query,
+          { characterId: casterId, flags },
+          selector.ordinal,
+        ),
         casterId,
       )
     }
@@ -174,6 +179,7 @@ function resolveCreatureFirst(
 function resolvePlayerFirst(
   deps: CastTargetDeps,
   room: RoomNode,
+  casterId: string,
   flags: string,
   rule: DebuffCastRule,
   selector: Exclude<CastTargetSelector, { readonly kind: 'none' }>,
@@ -184,11 +190,15 @@ function resolvePlayerFirst(
       return creature === undefined ? notFound(rule) : creatureTarget(rule, creature)
     }
     case 'player':
-      return deps.resolveRoomPlayerById(room, selector.characterId) === undefined
+      return deps.resolveRoomPlayerById(room, selector.characterId, {
+        characterId: casterId,
+        flags,
+      }) === undefined
         ? notFound(rule)
         : rejectTarget(PLAYER_TARGET_REJECT)
     case 'name': {
-      if (deps.resolveRoomPlayer(room, selector.query, selector.ordinal) !== undefined) {
+      const viewer = { characterId: casterId, flags }
+      if (deps.resolveRoomPlayer(room, selector.query, viewer, selector.ordinal) !== undefined) {
         return rejectTarget(PLAYER_TARGET_REJECT)
       }
       // D5 — 원본 백치술은 여기서 서수 자리에 문자열을 넘겨 몬스터를 못 찾는다. 포트는 서수를 그대로 넘긴다.
@@ -218,5 +228,5 @@ export function resolveDebuffTarget(
   if (selector.kind === 'none') return rejectTarget(SPELL_NOT_WIRED_MESSAGE)
   return rule.lookup === 'creatureFirst'
     ? resolveCreatureFirst(deps, room, casterId, flags, rule, selector)
-    : resolvePlayerFirst(deps, room, flags, rule, selector)
+    : resolvePlayerFirst(deps, room, casterId, flags, rule, selector)
 }

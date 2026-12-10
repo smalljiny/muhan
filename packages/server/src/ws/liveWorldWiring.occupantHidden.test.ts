@@ -141,3 +141,37 @@ describe('createLiveWorldWiring — world:room 점유자 투명 필터(#229)', (
     expect(idsFor(liveWorld, 'ghost')).toEqual(['ghost', 'plain', 'seer'])
   })
 })
+
+describe('createLiveWorldWiring — 플레이어 지목 투명 게이트(#229)', () => {
+  it('노출된 플레이어 리졸버 두 개가 같은 flags 리졸버로 은둔법 점유자를 감지 없는 관찰자에게서 뺀다', () => {
+    const NOW = 7
+    const room = makeRoom({ roomId: 5, occupants: new Set(['ghost', 'plain']) })
+    const liveRegistry = createLiveCharacterRegistry()
+    liveRegistry.register({
+      character: makeCharacter({
+        currentRoom: 5,
+        _id: 'ghost',
+        name: '유령',
+        buffs: { [String(SPELL_NO.SINVIS)]: { until: NOW + 100 } },
+      }),
+      inventory: [],
+    })
+    liveRegistry.register({
+      character: makeCharacter({ currentRoom: 5, _id: 'plain', name: '평범' }),
+      inventory: [],
+    })
+    const wiring = createLiveWorldWiring(
+      makeBundle(new Map<number, RoomNode>([[5, room]]), liveRegistry),
+    )
+    const plain = {
+      characterId: 'plain',
+      flags: wiring.liveWorldBinding.resolveActorFlags('plain'),
+    }
+    const self = { characterId: 'ghost', flags: wiring.liveWorldBinding.resolveActorFlags('ghost') }
+
+    expect(wiring.resolveRoomPlayer(room, '유령', plain)).toBeUndefined()
+    expect(wiring.resolveRoomPlayerById(room, 'ghost', plain)).toBeUndefined()
+    expect(wiring.resolveRoomPlayer(room, '유령', self)).toBe('ghost')
+    expect(wiring.resolveRoomPlayerById(room, 'ghost', self)).toBe('ghost')
+  })
+})

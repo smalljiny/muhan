@@ -214,6 +214,7 @@ function resolveSupport(
     targetDeps,
     room,
     casterId,
+    input.flags,
     state.class,
     spell,
     input.selector,

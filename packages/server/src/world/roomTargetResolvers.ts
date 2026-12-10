@@ -1,5 +1,6 @@
 import { matchTarget, type CreatureInstance, type ItemInstance, type RoomNode } from 'shared'
 import { F_ISSET, MINVIS, OINVIS, PDMINV, PDINVI } from './hexFlags.js'
+import { detectsInvisible, isInvisibleTo, type ResolveActorFlags } from './occupantVisibility.js'
 
 /**
  * 방 스코프 대상 리졸버 — 오라클 `creature.c:29-60 find_crt`의 가시성 게이트를 얹어 방 안 몬스터·
@@ -36,14 +37,14 @@ import { F_ISSET, MINVIS, OINVIS, PDMINV, PDINVI } from './hexFlags.js'
  * `roomView.ts`의 "관찰자 비의존이 봉인한 두 게이트" 주석과 같은 취지다. 누락이 아니라 소유권 분리이며,
  * 여기에 미리 넣으면 소비 토픽의 게이트와 중복·충돌한다.
  *
- * 1. **플레이어 후보 가시성 게이트** — 오라클 `EQUAL`은 `first_ply` 순회에도 같은 가시성 판정을 적용하지만,
- *    `PHIDDN`(은신)·`PINVIS`(투명)·`PDMINV`(DM 투명) 점유자 필터는 **표시 경로(`roomView.ts`)와 함께 #129가
- *    담당한다**. 두 경로가 같은 관찰자 인자 설계를 공유해야 하므로 한 토픽에서 함께 연다. 그때까지 이
- *    플레이어 리졸버는 이름이 해석되는 점유자를 무조건 후보로 싣는다(크리처 리졸버와 비대칭 — 함정).
- *    `roomView.ts`와 같은 트리거로 열어야 한다 — 투명 버프 시전(#229)·숨어(#247)·DM 투명 명령 중 하나라도
- *    연결되면 해당 비트가 라이브가 되어 숨은 플레이어가 지목 후보로 새어 나온다.
+ * 1. **플레이어 후보 가시성 게이트의 나머지** — 투명(PINVIS) 게이트는 여기서 연결한다: 플레이어 리졸버는 관찰자
+ *    (`RoomObserver`)를 받아 관찰자에게 `isInvisibleTo`(`occupantVisibility.ts`)인 점유자를 매칭 **전에** 뺀다 —
+ *    서수 슬롯을 소비하지 않고, 관찰자 PDINVI면 통과, 본인은 투명이어도 자기 이름·id로 지목된다(스펙 §3.9 행 4,
+ *    D12). 원본 find_crt에는 본인 예외가 없다 — 스펙 G7·§3.9의 의도적 divergence. 은신(PHIDDN)은 거르지 않는다 — 원본 `find_crt`에 은신 게이트가 없어 숨은 사람도 이름으로 지목된다
+ *    (목록에서만 빠진다 — `isHiddenFrom`은 표시 경로 전용). DM 투명(PDMINV) 점유자 필터는 켜는 명령이 없어
+ *    #129가 표시 경로와 함께 담당한다.
  * 2. **자기 자신 제외** — `command5.c:79`의 `crt_ptr == ply_ptr` 거부는 #121(attack 2단 해석) 몫이다.
- *    이 리졸버는 관찰자 characterId를 인자로 받지 않으며 후보에서 자신을 빼지 않는다.
+ *    플레이어 리졸버는 관찰자 characterId를 받지만 투명 판정의 본인 예외에만 쓰고 후보에서 자신을 빼지 않는다.
  * 3. **`strlen(str) < 2` 거부** — `command5.c:79` 동일 조건(1바이트 접두로 플레이어 지목 차단)도 #121 몫이다.
  *    질의가 빈 문자열이면 `strncmp(a,b,0) === 0`이라 첫 후보에 매치한다(오라클 그대로).
  *
@@ -73,8 +74,8 @@ import { F_ISSET, MINVIS, OINVIS, PDMINV, PDINVI } from './hexFlags.js'
  * `resolveRoomCreatureById`·`resolveRoomItemById`·`createRoomPlayerByIdResolver`는 이름·서수 매칭 대신
  * id **완전 일치**(접두 매칭 없음, 서수 없음)로 대상을 찾는다. 바뀌는 것은 "누구를 가리키는가"를 정하는
  * 해석 단계뿐이고, 후보 자격은 이름 리졸버와 **같은 함수**(`isCreatureTargetable`·`isItemTargetable`·
- * `resolveOccupantName`)로 거른다 — 그래서 DM 투명·`MINVIS`·`OINVIS`에 걸린 개체는 id를 알아도 찾히지
- * 않고, 이름이 해석되지 않는 점유자도 id로 지목되지 않는다. 명령의 앞 게이트·뒤 판정은 호출부가 이름
+ * `resolveTargetableOccupantName`)로 거른다 — 그래서 DM 투명·`MINVIS`·`OINVIS`에 걸린 개체는 id를 알아도 찾히지
+ * 않고, 이름이 해석되지 않거나 관찰자에게 투명한 점유자도 id로 지목되지 않는다. 명령의 앞 게이트·뒤 판정은 호출부가 이름
  * 경로와 같은 코드·같은 순서로 태운다. `MHIDDN` 비대칭도 그대로 이어진다 — 이름 해석이 숨은 몬스터를
  * 지목하는 오라클 동작(`find_crt`에 은신 게이트 없음)이므로 id 해석도 숨은 몬스터를 찾는다. 방 목록에
  * 안 보이는 개체의 id를 클라이언트가 알 경로는 표시 경로가 막지만, 리졸버가 따로 막지는 않는다.
@@ -89,10 +90,23 @@ const CARETAKER = 10
 /** characterId → 표시 이름 리졸버(라이브 레지스트리 조회 seam). 미접속·미해석 id에는 `undefined`. */
 export type ResolveCharacterName = (characterId: string) => string | undefined
 
-/** 방 스코프 플레이어 리졸버 — 질의·서수로 방 점유자 characterId를 고른다. */
+/**
+ * 플레이어 지목의 관찰자 — 투명 판정(`isInvisibleTo`)의 관찰자 쪽 인자. `flags`는 호출부가 합성한 P-flag hex(PDINVI
+ * 판정), `characterId`는 본인 예외(투명한 시전자가 자신을 지목) 판정에 쓴다.
+ */
+export interface RoomObserver {
+  readonly characterId: string
+  readonly flags: string
+}
+
+/**
+ * 방 스코프 플레이어 리졸버 — 질의·관찰자·서수로 방 점유자 characterId를 고른다. 관찰자 자리는 크리처 리졸버의
+ * `observerFlags`와 같은 위치다.
+ */
 export type RoomPlayerResolver = (
   room: RoomNode,
   query: string,
+  observer: RoomObserver,
   ordinal?: number,
 ) => string | undefined
 
@@ -132,8 +146,12 @@ export type RoomItemByIdResolver = (
   observerFlags: string,
 ) => ItemInstance | undefined
 
-/** 방 스코프 플레이어 id 리졸버 — 방 점유자이고 이름이 해석되는 characterId만 돌려준다. */
-export type RoomPlayerByIdResolver = (room: RoomNode, characterId: string) => string | undefined
+/** 방 스코프 플레이어 id 리졸버 — 방 점유자이고 이름이 해석되며 관찰자에게 투명하지 않은 characterId만 돌려준다. */
+export type RoomPlayerByIdResolver = (
+  room: RoomNode,
+  characterId: string,
+  observer: RoomObserver,
+) => string | undefined
 
 /**
  * 방 대상 지목 selector — 이름(접두·서수) 지목과 개체 id(완전 일치) 지목 중 하나.
@@ -186,6 +204,29 @@ function resolveOccupantName(
 ): string | undefined {
   const name = resolveCharacterName(characterId)
   return name ? name : undefined
+}
+
+/**
+ * 점유자 후보 자격 — `resolveOccupantName` 자격에 더해 관찰자에게 투명(`isInvisibleTo`)하지 않아야 한다.
+ * 이름이 먼저다 — 이름 미해석 점유자는 flags를 읽지 않는다. 본인이거나 관찰자가 PDINVI면 판정이 점유자 flags와
+ * 무관하게 "보임"이라 flags 합성을 건너뛴다. 이름·id 리졸버가 같은 함수를 쓴다.
+ */
+function resolveTargetableOccupantName(
+  resolveCharacterName: ResolveCharacterName,
+  resolveActorFlags: ResolveActorFlags,
+  characterId: string,
+  observer: RoomObserver,
+): string | undefined {
+  const name = resolveOccupantName(resolveCharacterName, characterId)
+  if (name === undefined) return undefined
+  if (characterId === observer.characterId || detectsInvisible(observer.flags)) return name
+  const hidden = isInvisibleTo(
+    resolveActorFlags(characterId),
+    observer.flags,
+    characterId,
+    observer.characterId,
+  )
+  return hidden ? undefined : name
 }
 
 /**
@@ -255,7 +296,8 @@ export const resolveRoomItemById: RoomItemByIdResolver = (room, instanceId, obse
  * 방 점유자(플레이어) 리졸버를 만든다 — 주입된 이름 리졸버로 표시 이름을 얻어 후보를 세우고
  * `matchTarget`에 위임한다. 매치된 후보에서 characterId를 꺼내 돌려준다.
  *
- * 이름이 해석되지 않는(미접속·빈 문자열) 점유자는 후보에서 빠지며 서수 슬롯도 소모하지 않는다.
+ * 이름이 해석되지 않는(미접속·빈 문자열) 점유자와 관찰자에게 투명한 점유자는 후보에서 빠지며 서수 슬롯도
+ * 소모하지 않는다(`find_crt`의 게이트가 `match++` 앞이다). 은신(PHIDDN)은 거르지 않는다(헤더 경계 1).
  * 후보는 `name`만 갖는다(`keys` 미보유) — 오라클 `EQUAL`은 `first_ply`에도 `key[]`를 검사하나 플레이어
  * 세이브의 key는 실무상 비어 있어 `characterSchema`에 별칭 필드를 두지 않는다(**의도된 divergence**).
  * `matchTarget`은 `keys` 미보유 후보를 `name` 단독으로 검사한다.
@@ -264,14 +306,21 @@ export const resolveRoomItemById: RoomItemByIdResolver = (room, instanceId, obse
  * 서수가 사전순이다 — 모듈 헤더의 "알려진 divergence" 절 참조.
  *
  * @param resolveCharacterName 연결 계층이 1회 생성해 공유하는 이름 리졸버(liveWorldWiring 불변식 #3)
+ * @param resolveActorFlags 점유자 합성 P-flag 리졸버(방 표시 생산자와 같은 wiring 인스턴스)
  */
 export function createRoomPlayerResolver(
   resolveCharacterName: ResolveCharacterName,
+  resolveActorFlags: ResolveActorFlags,
 ): RoomPlayerResolver {
-  return (room, query, ordinal = 1) => {
+  return (room, query, observer, ordinal = 1) => {
     const candidates: { characterId: string; name: string }[] = []
     for (const characterId of room.occupants) {
-      const name = resolveOccupantName(resolveCharacterName, characterId)
+      const name = resolveTargetableOccupantName(
+        resolveCharacterName,
+        resolveActorFlags,
+        characterId,
+        observer,
+      )
       if (name !== undefined) candidates.push({ characterId, name })
     }
     return matchTarget(candidates, query, ordinal)?.characterId
@@ -280,16 +329,24 @@ export function createRoomPlayerResolver(
 
 /**
  * 방 점유자(플레이어) id 리졸버를 만든다 — `room.occupants`에 있고 `createRoomPlayerResolver`와 같은
- * 후보 자격(이름이 해석되고 빈 문자열이 아님)을 갖춘 characterId만 그대로 돌려준다. 접두 매칭은 없다.
+ * 후보 자격(이름이 해석되고 빈 문자열이 아니며 관찰자에게 투명하지 않음)을 갖춘 characterId만 그대로 돌려준다.
+ * 접두 매칭은 없다.
  *
  * @param resolveCharacterName 연결 계층이 1회 생성해 공유하는 이름 리졸버(liveWorldWiring 불변식 #3)
+ * @param resolveActorFlags 점유자 합성 P-flag 리졸버(이름 리졸버와 같은 인스턴스를 받는다)
  */
 export function createRoomPlayerByIdResolver(
   resolveCharacterName: ResolveCharacterName,
+  resolveActorFlags: ResolveActorFlags,
 ): RoomPlayerByIdResolver {
-  return (room, characterId) => {
+  return (room, characterId, observer) => {
     if (!room.occupants.has(characterId)) return undefined
-    return resolveOccupantName(resolveCharacterName, characterId) === undefined
+    return resolveTargetableOccupantName(
+      resolveCharacterName,
+      resolveActorFlags,
+      characterId,
+      observer,
+    ) === undefined
       ? undefined
       : characterId
   }

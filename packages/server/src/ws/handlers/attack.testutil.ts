@@ -192,16 +192,18 @@ export function setup(options: SetupOptions = {}): AttackHarness {
     }),
   )
 
+  // 리졸버 투명 게이트와 방 뷰 생산자가 같은 flags 리졸버를 본다(liveWorldWiring #3과 같은 구성).
+  const resolveActorFlags = options.resolveActorFlags ?? ((): string => '')
   const deps: AttackHandlerDeps = {
     liveRegistry,
     combatRegistry,
     resolveRoom: vi.fn(() => (options.roomless === true ? undefined : room)),
     resolveRoomCreature,
     resolveRoomCreatureById,
-    resolveRoomPlayer: createRoomPlayerResolver(resolveCharacterName),
-    resolveRoomPlayerById: createRoomPlayerByIdResolver(resolveCharacterName),
+    resolveRoomPlayer: createRoomPlayerResolver(resolveCharacterName, resolveActorFlags),
+    resolveRoomPlayerById: createRoomPlayerByIdResolver(resolveCharacterName, resolveActorFlags),
     resolveCharacterName,
-    resolveActorFlags: options.resolveActorFlags ?? (() => ''),
+    resolveActorFlags,
     now: nowFn,
     rng: options.rng ?? maxRollRng,
     ledgers,

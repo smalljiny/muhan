@@ -13,6 +13,11 @@ import {
 const ME = 'char-me'
 const OTHER = 'char-other'
 const NOT_FOUND = '그런 사람은 없습니다.'
+/**
+ * 시전자 합성 P-flag hex — 감지(PDINVI) 없음. 플레이어 리졸버의 투명 게이트 관찰자 쪽 인자다. 빈 문자열이 아닌
+ * 0 바이트로 둬 호출 단언이 "빈 flags로 대체" 회귀를 잡게 한다.
+ */
+const CASTER_FLAGS = '000000'
 
 function room(): RoomNode {
   return makeRoom()
@@ -36,26 +41,37 @@ describe('resolveNamedPlayer', () => {
     const deps = makeDeps()
     const r = room()
     expect(
-      resolveNamedPlayer(deps, r, ME, () => NOT_FOUND, true, {
+      resolveNamedPlayer(deps, r, ME, CASTER_FLAGS, () => NOT_FOUND, true, {
         kind: 'name',
         query: '길동',
         ordinal: 2,
       }),
     ).toEqual({ kind: 'player', characterId: OTHER, name: '길동' })
-    expect(deps.resolveRoomPlayer).toHaveBeenCalledWith(r, '길동', 2)
+    expect(deps.resolveRoomPlayer).toHaveBeenCalledWith(
+      r,
+      '길동',
+      { characterId: ME, flags: CASTER_FLAGS },
+      2,
+    )
     expect(
-      resolveNamedPlayer(deps, r, ME, () => NOT_FOUND, true, {
+      resolveNamedPlayer(deps, r, ME, CASTER_FLAGS, () => NOT_FOUND, true, {
         kind: 'player',
         characterId: OTHER,
       }),
     ).toEqual({ kind: 'player', characterId: OTHER, name: '길동' })
-    expect(deps.resolveRoomPlayerById).toHaveBeenCalledWith(r, OTHER)
+    expect(deps.resolveRoomPlayerById).toHaveBeenCalledWith(r, OTHER, {
+      characterId: ME,
+      flags: CASTER_FLAGS,
+    })
   })
 
   it('리졸버 미해석이면 이후 단계를 보지 않고 notFound다', () => {
     const deps = makeDeps({ resolveRoomPlayer: vi.fn(() => undefined) })
     expect(
-      resolveNamedPlayer(deps, room(), ME, () => NOT_FOUND, true, { kind: 'name', query: 'x' }),
+      resolveNamedPlayer(deps, room(), ME, CASTER_FLAGS, () => NOT_FOUND, true, {
+        kind: 'name',
+        query: 'x',
+      }),
     ).toEqual(rejected)
     expect(deps.isLive).not.toHaveBeenCalled()
     expect(deps.hasPositiveHp).not.toHaveBeenCalled()
@@ -64,17 +80,22 @@ describe('resolveNamedPlayer', () => {
   it('자기 지목은 selfAllowed면 self, 아니면 notFound다 — isLive는 보지 않는다', () => {
     const deps = makeDeps({ resolveRoomPlayer: vi.fn(() => ME) })
     const sel = { kind: 'name', query: '나' } as const
-    expect(resolveNamedPlayer(deps, room(), ME, () => NOT_FOUND, true, sel)).toEqual({
+    expect(resolveNamedPlayer(deps, room(), ME, CASTER_FLAGS, () => NOT_FOUND, true, sel)).toEqual({
       kind: 'self',
     })
-    expect(resolveNamedPlayer(deps, room(), ME, () => NOT_FOUND, false, sel)).toEqual(rejected)
+    expect(resolveNamedPlayer(deps, room(), ME, CASTER_FLAGS, () => NOT_FOUND, false, sel)).toEqual(
+      rejected,
+    )
     expect(deps.isLive).not.toHaveBeenCalled()
   })
 
   it('selfAllowed false 자기 지목은 HP를 보지 않고 notFound다', () => {
     const deps = makeDeps({ resolveRoomPlayer: vi.fn(() => ME) })
     expect(
-      resolveNamedPlayer(deps, room(), ME, () => NOT_FOUND, false, { kind: 'name', query: '나' }),
+      resolveNamedPlayer(deps, room(), ME, CASTER_FLAGS, () => NOT_FOUND, false, {
+        kind: 'name',
+        query: '나',
+      }),
     ).toEqual(rejected)
     expect(deps.hasPositiveHp).not.toHaveBeenCalled()
   })
@@ -83,7 +104,10 @@ describe('resolveNamedPlayer', () => {
     const notFound = vi.fn(() => NOT_FOUND)
     const deps = makeDeps({ resolveCharacterName: vi.fn(() => undefined) })
     expect(
-      resolveNamedPlayer(deps, room(), ME, notFound, true, { kind: 'name', query: '길동' }),
+      resolveNamedPlayer(deps, room(), ME, CASTER_FLAGS, notFound, true, {
+        kind: 'name',
+        query: '길동',
+      }),
     ).toEqual(rejected)
     expect(notFound).toHaveBeenCalledTimes(1)
   })
@@ -91,33 +115,53 @@ describe('resolveNamedPlayer', () => {
   it('자기 지목은 시전자 HP 0이면 notFound다', () => {
     const deps = makeDeps({ resolveRoomPlayer: vi.fn(() => ME), hasPositiveHp: vi.fn(() => false) })
     expect(
-      resolveNamedPlayer(deps, room(), ME, () => NOT_FOUND, true, { kind: 'name', query: '나' }),
+      resolveNamedPlayer(deps, room(), ME, CASTER_FLAGS, () => NOT_FOUND, true, {
+        kind: 'name',
+        query: '나',
+      }),
     ).toEqual(rejected)
   })
 
   it('타인은 isLive → hasPositiveHp → 이름 순서로 거른다', () => {
     const sel = { kind: 'name', query: '길동' } as const
     const notLive = makeDeps({ isLive: vi.fn(() => false) })
-    expect(resolveNamedPlayer(notLive, room(), ME, () => NOT_FOUND, true, sel)).toEqual(rejected)
+    expect(
+      resolveNamedPlayer(notLive, room(), ME, CASTER_FLAGS, () => NOT_FOUND, true, sel),
+    ).toEqual(rejected)
     expect(notLive.hasPositiveHp).not.toHaveBeenCalled()
 
     const dead = makeDeps({ hasPositiveHp: vi.fn(() => false) })
-    expect(resolveNamedPlayer(dead, room(), ME, () => NOT_FOUND, true, sel)).toEqual(rejected)
+    expect(resolveNamedPlayer(dead, room(), ME, CASTER_FLAGS, () => NOT_FOUND, true, sel)).toEqual(
+      rejected,
+    )
     expect(dead.resolveCharacterName).not.toHaveBeenCalled()
 
     const noName = makeDeps({ resolveCharacterName: vi.fn(() => undefined) })
-    expect(resolveNamedPlayer(noName, room(), ME, () => NOT_FOUND, true, sel)).toEqual(rejected)
+    expect(
+      resolveNamedPlayer(noName, room(), ME, CASTER_FLAGS, () => NOT_FOUND, true, sel),
+    ).toEqual(rejected)
   })
 
   it('notFound thunk는 거부 분기에서만 호출된다', () => {
     const notFound = vi.fn(() => NOT_FOUND)
     const deps = makeDeps()
-    resolveNamedPlayer(deps, room(), ME, notFound, true, { kind: 'name', query: '길동' })
-    expect(notFound).not.toHaveBeenCalled()
-    resolveNamedPlayer(makeDeps({ isLive: () => false }), room(), ME, notFound, true, {
+    resolveNamedPlayer(deps, room(), ME, CASTER_FLAGS, notFound, true, {
       kind: 'name',
       query: '길동',
     })
+    expect(notFound).not.toHaveBeenCalled()
+    resolveNamedPlayer(
+      makeDeps({ isLive: () => false }),
+      room(),
+      ME,
+      CASTER_FLAGS,
+      notFound,
+      true,
+      {
+        kind: 'name',
+        query: '길동',
+      },
+    )
     expect(notFound).toHaveBeenCalledTimes(1)
   })
 })

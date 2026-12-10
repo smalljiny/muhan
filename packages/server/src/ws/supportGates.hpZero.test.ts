@@ -33,6 +33,10 @@ const rejectedWith = (message: string) => ({ kind: 'rejected', message })
 
 const ME = 'char-me'
 const OTHER = 'char-other'
+/** 시전자 합성 P-flag hex — 감지(PDINVI) 없음. 플레이어 리졸버의 투명 게이트 관찰자 쪽 인자다. */
+const CASTER_FLAGS = ''
+/** 점유자 합성 flags 리졸버 — 전원 빈 hex(투명 없음). */
+const NO_ACTOR_FLAGS = (): string => ''
 const THIRD = 'char-third'
 const NAMES: ReadonlyMap<string, string> = new Map([
   [ME, '나그네'],
@@ -57,9 +61,11 @@ function makeDeps(
 ): SupportTargetDeps {
   const resolveCharacterName: ResolveCharacterName = (id) => NAMES.get(id)
   return {
-    resolveRoomPlayer: vi.fn<RoomPlayerResolver>(createRoomPlayerResolver(resolveCharacterName)),
+    resolveRoomPlayer: vi.fn<RoomPlayerResolver>(
+      createRoomPlayerResolver(resolveCharacterName, NO_ACTOR_FLAGS),
+    ),
     resolveRoomPlayerById: vi.fn<RoomPlayerByIdResolver>(
-      createRoomPlayerByIdResolver(resolveCharacterName),
+      createRoomPlayerByIdResolver(resolveCharacterName, NO_ACTOR_FLAGS),
     ),
     resolveCharacterName,
     isLive: () => true,
@@ -77,27 +83,43 @@ describe('resolveSupportTarget — HP 0 대상(#234 §3.5 분기표)', () => {
   it('single + 지목 없음: 시전자 HP 0이면 주문별 noTarget이다(원기회복 문구)', () => {
     const room = roomWith([ME, OTHER])
     expect(
-      resolveSupportTarget(makeDeps([ME]), room, ME, CLERIC, spellOf(SPELL_NO.SMENDW), NONE),
+      resolveSupportTarget(
+        makeDeps([ME]),
+        room,
+        ME,
+        CASTER_FLAGS,
+        CLERIC,
+        spellOf(SPELL_NO.SMENDW),
+        NONE,
+      ),
     ).toEqual(rejectedWith('그러한 사람은 존재하지 않습니다.'))
-    expect(resolveSupportTarget(makeDeps([ME]), room, ME, CLERIC, vigor, NONE)).toEqual(
-      vigorNoTarget,
-    )
+    expect(
+      resolveSupportTarget(makeDeps([ME]), room, ME, CASTER_FLAGS, CLERIC, vigor, NONE),
+    ).toEqual(vigorNoTarget)
   })
 
   it('single + 자기 지목(이름·id): 시전자 HP 0이면 noTarget이다', () => {
     const room = roomWith([ME, OTHER])
-    expect(resolveSupportTarget(makeDeps([ME]), room, ME, CLERIC, vigor, byName('나그네'))).toEqual(
-      vigorNoTarget,
-    )
-    expect(resolveSupportTarget(makeDeps([ME]), room, ME, CLERIC, vigor, byId(ME))).toEqual(
-      vigorNoTarget,
-    )
+    expect(
+      resolveSupportTarget(makeDeps([ME]), room, ME, CASTER_FLAGS, CLERIC, vigor, byName('나그네')),
+    ).toEqual(vigorNoTarget)
+    expect(
+      resolveSupportTarget(makeDeps([ME]), room, ME, CASTER_FLAGS, CLERIC, vigor, byId(ME)),
+    ).toEqual(vigorNoTarget)
   })
 
   it('restore + 자기 지목: 시전자 HP와 무관하게 기존대로 noTarget이다(HP 판정을 하지 않는다)', () => {
     const deps = makeDeps([ME])
     expect(
-      resolveSupportTarget(deps, roomWith([ME, OTHER]), ME, CARETAKER, restore, byName('나그네')),
+      resolveSupportTarget(
+        deps,
+        roomWith([ME, OTHER]),
+        ME,
+        CASTER_FLAGS,
+        CARETAKER,
+        restore,
+        byName('나그네'),
+      ),
     ).toEqual(restoreNoTarget)
     expect(deps.hasPositiveHp).not.toHaveBeenCalled()
   })
@@ -105,20 +127,44 @@ describe('resolveSupportTarget — HP 0 대상(#234 §3.5 분기표)', () => {
   it('single·restore + 타인 지목: 대상 HP 0이면 noTarget이다(이름·id)', () => {
     const room = roomWith([ME, OTHER])
     expect(
-      resolveSupportTarget(makeDeps([OTHER]), room, ME, CLERIC, vigor, byName('길동')),
+      resolveSupportTarget(
+        makeDeps([OTHER]),
+        room,
+        ME,
+        CASTER_FLAGS,
+        CLERIC,
+        vigor,
+        byName('길동'),
+      ),
     ).toEqual(vigorNoTarget)
-    expect(resolveSupportTarget(makeDeps([OTHER]), room, ME, CLERIC, vigor, byId(OTHER))).toEqual(
-      vigorNoTarget,
-    )
     expect(
-      resolveSupportTarget(makeDeps([OTHER]), room, ME, INVINCIBLE, restore, byName('길동')),
+      resolveSupportTarget(makeDeps([OTHER]), room, ME, CASTER_FLAGS, CLERIC, vigor, byId(OTHER)),
+    ).toEqual(vigorNoTarget)
+    expect(
+      resolveSupportTarget(
+        makeDeps([OTHER]),
+        room,
+        ME,
+        CASTER_FLAGS,
+        INVINCIBLE,
+        restore,
+        byName('길동'),
+      ),
     ).toEqual(restoreNoTarget)
   })
 
   it('타인 지목: HP 판정은 isLive 뒤다 — 라이브 미등록이면 HP를 묻지 않고 기존 noTarget이다', () => {
     const deps = makeDeps([], { isLive: (id) => id !== OTHER })
     expect(
-      resolveSupportTarget(deps, roomWith([ME, OTHER]), ME, CLERIC, vigor, byName('길동')),
+      resolveSupportTarget(
+        deps,
+        roomWith([ME, OTHER]),
+        ME,
+        CASTER_FLAGS,
+        CLERIC,
+        vigor,
+        byName('길동'),
+      ),
     ).toEqual(vigorNoTarget)
     expect(deps.hasPositiveHp).not.toHaveBeenCalled()
   })
@@ -129,6 +175,7 @@ describe('resolveSupportTarget — HP 0 대상(#234 §3.5 분기표)', () => {
         makeDeps([ME]),
         roomWith([ME, OTHER]),
         ME,
+        CASTER_FLAGS,
         CLERIC,
         vigor,
         byName('길동'),
@@ -138,15 +185,23 @@ describe('resolveSupportTarget — HP 0 대상(#234 §3.5 분기표)', () => {
 
   it('restore + 지목 없음 + class < CARETAKER: 시전자 HP 0이어도 selfForbidden이 우선한다', () => {
     const deps = makeDeps([ME])
-    expect(resolveSupportTarget(deps, roomWith([ME]), ME, INVINCIBLE, restore, NONE)).toEqual(
-      rejectedWith('자신에게 외울수 없습니다.'),
-    )
+    expect(
+      resolveSupportTarget(deps, roomWith([ME]), ME, CASTER_FLAGS, INVINCIBLE, restore, NONE),
+    ).toEqual(rejectedWith('자신에게 외울수 없습니다.'))
     expect(deps.hasPositiveHp).not.toHaveBeenCalled()
   })
 
   it('restore + 지목 없음 + class ≥ CARETAKER: 시전자 HP 0이면 noTarget이다', () => {
     expect(
-      resolveSupportTarget(makeDeps([ME]), roomWith([ME]), ME, CARETAKER, restore, NONE),
+      resolveSupportTarget(
+        makeDeps([ME]),
+        roomWith([ME]),
+        ME,
+        CASTER_FLAGS,
+        CARETAKER,
+        restore,
+        NONE,
+      ),
     ).toEqual(restoreNoTarget)
   })
 
@@ -157,6 +212,7 @@ describe('resolveSupportTarget — HP 0 대상(#234 §3.5 분기표)', () => {
         deps,
         roomWith([OTHER, THIRD, ME]),
         ME,
+        CASTER_FLAGS,
         CLERIC,
         spellOf(SPELL_NO.SRVIGO),
         NONE,
@@ -171,6 +227,7 @@ describe('resolveSupportTarget — HP 0 대상(#234 §3.5 분기표)', () => {
         deps,
         roomWith([ME, OTHER, THIRD]),
         ME,
+        CASTER_FLAGS,
         CLERIC,
         spellOf(SPELL_NO.SRVIGO),
         NONE,
@@ -185,6 +242,7 @@ describe('resolveSupportTarget — HP 0 대상(#234 §3.5 분기표)', () => {
         makeDeps([ME, OTHER]),
         roomWith([ME, OTHER]),
         ME,
+        CASTER_FLAGS,
         CLERIC,
         spellOf(SPELL_NO.SRVIGO),
         NONE,
@@ -195,12 +253,20 @@ describe('resolveSupportTarget — HP 0 대상(#234 §3.5 분기표)', () => {
   it('HP가 양수면 모든 분기가 기존 결과 그대로다', () => {
     const deps = makeDeps([])
     const room = roomWith([ME, OTHER])
-    expect(resolveSupportTarget(deps, room, ME, CLERIC, vigor, NONE)).toEqual({ kind: 'self' })
-    expect(resolveSupportTarget(deps, room, ME, CLERIC, vigor, byName('나그네'))).toEqual({
+    expect(resolveSupportTarget(deps, room, ME, CASTER_FLAGS, CLERIC, vigor, NONE)).toEqual({
       kind: 'self',
     })
-    expect(resolveSupportTarget(deps, room, ME, CARETAKER, restore, NONE)).toEqual({ kind: 'self' })
-    expect(resolveSupportTarget(deps, room, ME, CLERIC, vigor, byName('길동'))).toEqual({
+    expect(
+      resolveSupportTarget(deps, room, ME, CASTER_FLAGS, CLERIC, vigor, byName('나그네')),
+    ).toEqual({
+      kind: 'self',
+    })
+    expect(resolveSupportTarget(deps, room, ME, CASTER_FLAGS, CARETAKER, restore, NONE)).toEqual({
+      kind: 'self',
+    })
+    expect(
+      resolveSupportTarget(deps, room, ME, CASTER_FLAGS, CLERIC, vigor, byName('길동')),
+    ).toEqual({
       kind: 'player',
       characterId: OTHER,
       name: '길동',

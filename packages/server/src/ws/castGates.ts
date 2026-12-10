@@ -331,7 +331,8 @@ function playerTarget(playerId: string | undefined, actorId: string): CastTarget
  * 오라클의 `strlen(query) < 2` 플레이어 거부(:1035)는 스펙 대상 표에 없어 두지 않는다 — 1글자 질의로
  * 다른 플레이어가 지목되면 없음 대신 D2 거부 문구가 나간다(근접 공격 핸들러와 같은 경계).
  * MMGONL·MENONL은 검사하지 않는다 — 오라클 공격 주문은 마법만 통하는 몬스터에 통하는 것이 원 의도다(D14).
- * `flags`는 시전자 P-flag 합성 스냅샷으로, 몬스터 리졸버의 가시성 게이트(PDINVI)에 쓰인다.
+ * `flags`는 시전자 P-flag 합성 스냅샷으로, 몬스터 리졸버의 가시성 게이트(PDINVI)와 플레이어 리졸버의 투명
+ * 게이트(관찰자 = 시전자, 스펙 §3.9 행 4)에 쓰인다 — 시전자에게 투명한 사람은 미해석이라 없음 문구다.
  */
 export function resolveCastTarget(
   deps: CastTargetDeps,
@@ -351,11 +352,18 @@ export function resolveCastTarget(
       return creatureTarget(creature)
     }
     case 'player':
-      return playerTarget(deps.resolveRoomPlayerById(room, selector.characterId), actorId)
+      return playerTarget(
+        deps.resolveRoomPlayerById(room, selector.characterId, { characterId: actorId, flags }),
+        actorId,
+      )
     case 'name': {
       const creature = deps.resolveRoomCreature(room, selector.query, flags, selector.ordinal)
       if (creature !== undefined) return creatureTarget(creature)
-      return playerTarget(deps.resolveRoomPlayer(room, selector.query, selector.ordinal), actorId)
+      const viewer = { characterId: actorId, flags }
+      return playerTarget(
+        deps.resolveRoomPlayer(room, selector.query, viewer, selector.ordinal),
+        actorId,
+      )
     }
   }
 }
@@ -438,6 +446,7 @@ function noTargetRejection(spell: SupportSpell): SupportTargetResult {
  *   - `restore`: `none`이면 CARETAKER↑만 self, 그 아래는 selfForbidden(magic3.c:570-573).
  *     클래스 게이트(⑧) 통과 후 호출 전제 — 실제로는 INVINCIBLE만 selfForbidden에 도달한다.
  *     대상이 있으면 다른 플레이어만 허용하고 자기 자신·부재는 noTarget이다(magic3.c:620-624).
+ *   - 투명(스펙 §3.9 행 4): 시전자(`casterFlags`)에게 투명한 사람은 리졸버가 빼므로 noTarget이다.
  *   - HP 0(#234 D9·D12, 스펙 §3.5 분기표): 실효 HP(`hasPositiveHp`)가 0 이하인 대상은 지목할 수 없다 — self로
  *     끝나는 분기는 시전자 HP, 타인 지목은 `isLive` 바로 뒤에 대상 HP를 보고 noTarget으로 거부한다. `restore`
  *     무지목 < CARETAKER의 selfForbidden·자기 지목 noTarget은 HP를 보지 않는다. `room`은 HP 0 점유자(시전자
@@ -447,6 +456,7 @@ export function resolveSupportTarget(
   deps: SupportTargetDeps,
   room: RoomNode,
   casterId: string,
+  casterFlags: string,
   casterClass: number,
   spell: SupportSpell,
   selector: CastTargetSelector,
@@ -462,11 +472,11 @@ export function resolveSupportTarget(
   if (selector.kind === 'creature') return noTargetRejection(spell)
   if (spell.targeting === 'single') {
     if (selector.kind === 'none') return selfIfAlive(deps, casterId, noTarget)
-    return resolveNamedPlayer(deps, room, casterId, noTarget, true, selector)
+    return resolveNamedPlayer(deps, room, casterId, casterFlags, noTarget, true, selector)
   }
   if (selector.kind === 'none') {
     if (casterClass >= CARETAKER) return selfIfAlive(deps, casterId, noTarget)
     return { kind: 'rejected', message: supportMessage(spell, 'selfForbidden') }
   }
-  return resolveNamedPlayer(deps, room, casterId, noTarget, false, selector)
+  return resolveNamedPlayer(deps, room, casterId, casterFlags, noTarget, false, selector)
 }

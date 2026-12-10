@@ -2,7 +2,13 @@ import { describe, it, expect, vi } from 'vitest'
 import { SPELL_NO, type RoomNode } from 'shared'
 import type { Caster } from '../magic/caster.js'
 import { BUFF_CAST_RULES, type BuffCastRule } from '../magic/buffSpells.js'
-import { makeCaster, makeRoom } from '../magic/offensiveSpell.testutil.js'
+import { makeCaster, makeCreatureTarget, makeRoom } from '../magic/offensiveSpell.testutil.js'
+import { flagsHex } from '../world/roomFixtures.testutil.js'
+import { PDINVI, PINVIS } from '../world/hexFlags.js'
+import {
+  createRoomPlayerByIdResolver,
+  createRoomPlayerResolver,
+} from '../world/roomTargetResolvers.js'
 import type { CastTargetSelector } from './castGates.js'
 import type { PlayerTargetDeps } from './playerTargetGates.js'
 import { checkBuffGates, resolveBuffTarget } from './buffCastGates.js'
@@ -100,6 +106,8 @@ describe('checkBuffGates', () => {
 
 const ME = 'char-me'
 const OTHER = 'char-other'
+/** 시전자 합성 P-flag hex — 감지(PDINVI) 없음. 플레이어 리졸버의 투명 게이트 관찰자 쪽 인자다. */
+const CASTER_FLAGS = ''
 
 function room(): RoomNode {
   return makeRoom()
@@ -154,63 +162,96 @@ const ROWS_13 = SELF_OR_PLAYER.map((rule) => [rule.effect, rule] as const)
 describe('resolveBuffTarget — selfOrPlayer 13종', () => {
   it.each(ROWS_13)('%s — none은 self이고 리졸버를 부르지 않는다', (_e, rule) => {
     const deps = makeDeps()
-    expect(resolveBuffTarget(deps, room(), ME, rule, NONE)).toEqual(SELF)
+    expect(resolveBuffTarget(deps, room(), ME, CASTER_FLAGS, rule, NONE)).toEqual(SELF)
     expectNoResolver(deps)
   })
 
   it.each(ROWS_13)('%s — 자기 이름은 self, 다른 라이브 사람 이름은 player다', (_e, rule) => {
-    expect(resolveBuffTarget(makeDeps(), room(), ME, rule, BY_SELF_NAME)).toEqual(SELF)
-    const deps = makeDeps()
-    expect(resolveBuffTarget(deps, room(), ME, rule, { ...BY_OTHER_NAME, ordinal: 2 })).toEqual(
-      OTHER_PLAYER,
+    expect(resolveBuffTarget(makeDeps(), room(), ME, CASTER_FLAGS, rule, BY_SELF_NAME)).toEqual(
+      SELF,
     )
-    expect(deps.resolveRoomPlayer).toHaveBeenCalledWith(expect.anything(), '길동', 2)
+    const deps = makeDeps()
+    expect(
+      resolveBuffTarget(deps, room(), ME, CASTER_FLAGS, rule, { ...BY_OTHER_NAME, ordinal: 2 }),
+    ).toEqual(OTHER_PLAYER)
+    expect(deps.resolveRoomPlayer).toHaveBeenCalledWith(
+      expect.anything(),
+      '길동',
+      { characterId: ME, flags: CASTER_FLAGS },
+      2,
+    )
   })
 
   it.each(ROWS_13)('%s — 미해석·몬스터 이름은 주문별 notFound다', (_e, rule) => {
     expect(
-      resolveBuffTarget(makeDeps(), room(), ME, rule, { kind: 'name', query: '없는사람' }),
+      resolveBuffTarget(makeDeps(), room(), ME, CASTER_FLAGS, rule, {
+        kind: 'name',
+        query: '없는사람',
+      }),
     ).toEqual(notFound(rule))
     // 몬스터 이름 — 사람 리졸버는 몬스터를 찾지 않으므로 미해석과 같다.
     expect(
-      resolveBuffTarget(makeDeps(), room(), ME, rule, { kind: 'name', query: '오크' }),
+      resolveBuffTarget(makeDeps(), room(), ME, CASTER_FLAGS, rule, {
+        kind: 'name',
+        query: '오크',
+      }),
     ).toEqual(notFound(rule))
   })
 
   it.each(ROWS_13)('%s — 비라이브·HP 0 타인은 notFound다', (_e, rule) => {
-    expect(resolveBuffTarget(makeDeps({ live: [ME] }), room(), ME, rule, BY_OTHER_NAME)).toEqual(
-      notFound(rule),
-    )
     expect(
-      resolveBuffTarget(makeDeps({ hpZero: [OTHER] }), room(), ME, rule, BY_OTHER_NAME),
+      resolveBuffTarget(makeDeps({ live: [ME] }), room(), ME, CASTER_FLAGS, rule, BY_OTHER_NAME),
     ).toEqual(notFound(rule))
-    expect(resolveBuffTarget(makeDeps({ hpZero: [OTHER] }), room(), ME, rule, BY_OTHER_ID)).toEqual(
-      notFound(rule),
-    )
+    expect(
+      resolveBuffTarget(
+        makeDeps({ hpZero: [OTHER] }),
+        room(),
+        ME,
+        CASTER_FLAGS,
+        rule,
+        BY_OTHER_NAME,
+      ),
+    ).toEqual(notFound(rule))
+    expect(
+      resolveBuffTarget(makeDeps({ hpZero: [OTHER] }), room(), ME, CASTER_FLAGS, rule, BY_OTHER_ID),
+    ).toEqual(notFound(rule))
   })
 
   it.each(ROWS_13)(
     '%s — player id: 자기는 self, 타인은 player, 미해석은 notFound다',
     (_e, rule) => {
-      expect(resolveBuffTarget(makeDeps(), room(), ME, rule, BY_SELF_ID)).toEqual(SELF)
-      expect(resolveBuffTarget(makeDeps(), room(), ME, rule, BY_OTHER_ID)).toEqual(OTHER_PLAYER)
+      expect(resolveBuffTarget(makeDeps(), room(), ME, CASTER_FLAGS, rule, BY_SELF_ID)).toEqual(
+        SELF,
+      )
+      expect(resolveBuffTarget(makeDeps(), room(), ME, CASTER_FLAGS, rule, BY_OTHER_ID)).toEqual(
+        OTHER_PLAYER,
+      )
       expect(
-        resolveBuffTarget(makeDeps(), room(), ME, rule, { kind: 'player', characterId: 'gone' }),
+        resolveBuffTarget(makeDeps(), room(), ME, CASTER_FLAGS, rule, {
+          kind: 'player',
+          characterId: 'gone',
+        }),
       ).toEqual(notFound(rule))
     },
   )
 
   it.each(ROWS_13)('%s — creature 지목은 notFound이고 리졸버를 부르지 않는다', (_e, rule) => {
     const deps = makeDeps()
-    expect(resolveBuffTarget(deps, room(), ME, rule, BY_CREATURE)).toEqual(notFound(rule))
+    expect(resolveBuffTarget(deps, room(), ME, CASTER_FLAGS, rule, BY_CREATURE)).toEqual(
+      notFound(rule),
+    )
     expectNoResolver(deps)
   })
 
   it('방한진·수생술의 notFound는 공백 원문이다', () => {
     const sel: CastTargetSelector = { kind: 'name', query: '없는사람' }
     const spaced = { kind: 'rejected', message: '그런 사람이 존재하지 않습니다 .' }
-    expect(resolveBuffTarget(makeDeps(), room(), ME, RESIST_COLD, sel)).toEqual(spaced)
-    expect(resolveBuffTarget(makeDeps(), room(), ME, BREATHE_WATER, sel)).toEqual(spaced)
+    expect(resolveBuffTarget(makeDeps(), room(), ME, CASTER_FLAGS, RESIST_COLD, sel)).toEqual(
+      spaced,
+    )
+    expect(resolveBuffTarget(makeDeps(), room(), ME, CASTER_FLAGS, BREATHE_WATER, sel)).toEqual(
+      spaced,
+    )
   })
 
   it.each(ROWS_13)(
@@ -218,12 +259,14 @@ describe('resolveBuffTarget — selfOrPlayer 13종', () => {
     (_e, rule) => {
       const world: FakeWorld = { hpZero: [ME] }
       for (const sel of [NONE, BY_SELF_NAME, BY_SELF_ID]) {
-        expect(resolveBuffTarget(makeDeps(world), room(), ME, rule, sel)).toEqual(notFound(rule))
+        expect(resolveBuffTarget(makeDeps(world), room(), ME, CASTER_FLAGS, rule, sel)).toEqual(
+          notFound(rule),
+        )
       }
       // 타인 지목은 시전자 HP를 보지 않는다.
-      expect(resolveBuffTarget(makeDeps(world), room(), ME, rule, BY_OTHER_NAME)).toEqual(
-        OTHER_PLAYER,
-      )
+      expect(
+        resolveBuffTarget(makeDeps(world), room(), ME, CASTER_FLAGS, rule, BY_OTHER_NAME),
+      ).toEqual(OTHER_PLAYER)
     },
   )
 })
@@ -235,7 +278,7 @@ describe('resolveBuffTarget — selfOnly(발광)', () => {
     expect(LIGHT.targeting).toBe('selfOnly')
     for (const sel of ALL_SELECTORS) {
       const deps = makeDeps()
-      expect(resolveBuffTarget(deps, room(), ME, LIGHT, sel)).toEqual(SELF)
+      expect(resolveBuffTarget(deps, room(), ME, CASTER_FLAGS, LIGHT, sel)).toEqual(SELF)
       expectNoResolver(deps)
     }
   })
@@ -243,11 +286,76 @@ describe('resolveBuffTarget — selfOnly(발광)', () => {
   it('HP 0 시전자는 모든 selector에서 포트 문구로 거부한다(D21)', () => {
     for (const sel of ALL_SELECTORS) {
       const deps = makeDeps({ hpZero: [ME] })
-      expect(resolveBuffTarget(deps, room(), ME, LIGHT, sel)).toEqual({
+      expect(resolveBuffTarget(deps, room(), ME, CASTER_FLAGS, LIGHT, sel)).toEqual({
         kind: 'rejected',
         message: LIGHT_HP_ZERO,
       })
       expectNoResolver(deps)
     }
+  })
+})
+
+/**
+ * 투명 대상(스펙 §3.9 행 4, D12) — 실제 방 플레이어 리졸버로 조립한다. 시전자 A가 은둔감지(PDINVI)가 없으면
+ * 투명(PINVIS)한 B는 이름·id 모두 리졸버 단계에서 빠져 주문별 notFound이고, PDINVI A는 B를 player로 지목한다.
+ * 몬스터 점유자 이름도 사람 리졸버가 찾지 않으므로 notFound다(가짜 리졸버가 아닌 실제 리졸버로 고정).
+ */
+describe('resolveBuffTarget — 투명 대상(실제 플레이어 리졸버)', () => {
+  const B = 'char-b'
+  const NAMES: Record<string, string> = { [ME]: '나', [B]: '길동' }
+  const FLAGS: Record<string, string> = { [B]: flagsHex(PINVIS) }
+  const BY_B_NAME: CastTargetSelector = { kind: 'name', query: '길동' }
+  const BY_B_ID: CastTargetSelector = { kind: 'player', characterId: B }
+
+  function realDeps(): PlayerTargetDeps {
+    const resolveCharacterName = (id: string): string | undefined => NAMES[id]
+    const resolveActorFlags = (id: string): string => FLAGS[id] ?? ''
+    return {
+      resolveRoomPlayer: createRoomPlayerResolver(resolveCharacterName, resolveActorFlags),
+      resolveRoomPlayerById: createRoomPlayerByIdResolver(resolveCharacterName, resolveActorFlags),
+      resolveCharacterName,
+      isLive: () => true,
+      hasPositiveHp: () => true,
+    }
+  }
+
+  function roomWithB(): RoomNode {
+    const r = makeRoom()
+    r.occupants.add(ME)
+    r.occupants.add(B)
+    r.creatures.push(makeCreatureTarget({ instanceId: 'mob-orc', name: '오크' }))
+    return r
+  }
+
+  it.each(ROWS_13)(
+    '%s — 감지 없는 시전자가 투명한 B를 이름·id로 지목하면 주문별 notFound',
+    (_e, rule) => {
+      const deps = realDeps()
+      expect(resolveBuffTarget(deps, roomWithB(), ME, CASTER_FLAGS, rule, BY_B_NAME)).toEqual(
+        notFound(rule),
+      )
+      expect(resolveBuffTarget(deps, roomWithB(), ME, CASTER_FLAGS, rule, BY_B_ID)).toEqual(
+        notFound(rule),
+      )
+    },
+  )
+
+  it.each(ROWS_13)(
+    '%s — 은둔감지(PDINVI) 시전자는 투명한 B를 이름·id로 player 지목한다',
+    (_e, rule) => {
+      const deps = realDeps()
+      const seer = flagsHex(PDINVI)
+      const expected = { kind: 'player', characterId: B, name: '길동' }
+      expect(resolveBuffTarget(deps, roomWithB(), ME, seer, rule, BY_B_NAME)).toEqual(expected)
+      expect(resolveBuffTarget(deps, roomWithB(), ME, seer, rule, BY_B_ID)).toEqual(expected)
+    },
+  )
+
+  it.each(ROWS_13)('%s — 방 몬스터 이름을 지목하면 주문별 notFound', (_e, rule) => {
+    const r = roomWithB()
+    expect(r.creatures.map((c) => c.name)).toEqual(['오크'])
+    expect(
+      resolveBuffTarget(realDeps(), r, ME, flagsHex(PDINVI), rule, { kind: 'name', query: '오크' }),
+    ).toEqual(notFound(rule))
   })
 })

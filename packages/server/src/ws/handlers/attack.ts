@@ -133,6 +133,7 @@ function resolveAttackTarget(
   deps: AttackHandlerDeps,
   room: RoomNode,
   command: AttackCommand,
+  attackerId: string,
   flags: string,
 ): TargetResolution {
   const selector = toRoomTargetSelector(command)
@@ -143,7 +144,9 @@ function resolveAttackTarget(
   }
   const creature = deps.resolveRoomCreature(room, selector.query, flags, selector.ordinal)
   if (creature !== undefined) return { ok: true, creature }
-  const playerId = deps.resolveRoomPlayer(room, selector.query, selector.ordinal)
+  // 공격자에게 투명한 사람은 후보가 아니다(스펙 §3.9 행 4) — 몬스터·사람 모두 없으면 not-found.
+  const viewer = { characterId: attackerId, flags }
+  const playerId = deps.resolveRoomPlayer(room, selector.query, viewer, selector.ordinal)
   return { ok: false, reason: playerId === undefined ? 'not-found' : 'player-target' }
 }
 
@@ -308,7 +311,7 @@ export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
     }
 
     // (7) 대상 해석 — 이 단계만 지목 방식에 따라 갈라진다(D3). 앞의 게이트와 뒤의 판정은 공통이다.
-    const resolved = resolveAttackTarget(deps, room, command, flags)
+    const resolved = resolveAttackTarget(deps, room, command, actor.characterId, flags)
     if (!resolved.ok) {
       return resolved.reason === 'bad-payload'
         ? makeErrorEvent('bad_payload', BAD_PAYLOAD_MESSAGE, command.id)

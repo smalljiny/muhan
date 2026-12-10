@@ -3,6 +3,7 @@ import type { PlayerCombatState } from '../combat/playerState.js'
 import type { LiveCharacter } from '../world/liveCharacterRegistry.js'
 import type {
   ResolveCharacterName,
+  RoomObserver,
   RoomPlayerByIdResolver,
   RoomPlayerResolver,
 } from '../world/roomTargetResolvers.js'
@@ -81,15 +82,19 @@ export function selfIfAlive(
   return deps.hasPositiveHp(casterId) ? { kind: 'self' } : notFoundRejection(notFound)
 }
 
-/** 사람 지목의 첫 단계 — selector에 따라 이름 리졸버 또는 id 리졸버로 후보 characterId를 얻는다. */
+/**
+ * 사람 지목의 첫 단계 — selector에 따라 이름 리졸버 또는 id 리졸버로 후보 characterId를 얻는다. 관찰자(시전자)에게
+ * 투명한 사람은 리졸버가 후보에서 뺀다(스펙 §3.9 행 4).
+ */
 function resolvePlayerCandidate(
   deps: PlayerTargetDeps,
   room: RoomNode,
+  observer: RoomObserver,
   selector: PlayerSelector,
 ): string | undefined {
   return selector.kind === 'name'
-    ? deps.resolveRoomPlayer(room, selector.query, selector.ordinal)
-    : deps.resolveRoomPlayerById(room, selector.characterId)
+    ? deps.resolveRoomPlayer(room, selector.query, observer, selector.ordinal)
+    : deps.resolveRoomPlayerById(room, selector.characterId, observer)
 }
 
 /**
@@ -98,16 +103,20 @@ function resolvePlayerCandidate(
  * 아니면 notFound다. 리졸버 미해석·이름 미해석·라이브 미등록도 notFound다 — 반영되지 않을 대상에
  * 마나·대기시간을 쓰지 않는다(`room` 해석의 `isLive` 필터와 대칭).
  * 자기 자신(`selfAllowed`)은 시전자 HP, 타인은 `isLive` 바로 뒤에 대상 HP를 본다 — HP 0이면 notFound(#234 D9).
+ * `casterFlags`는 시전자 합성 P-flag hex로, 리졸버의 투명 게이트 관찰자 쪽 인자다 — 시전자에게 투명한(PINVIS,
+ * 시전자 PDINVI 없음) 사람은 리졸버 단계에서 미해석이 되어 notFound다. 시전자 자신은 투명이어도 지목된다.
  */
 export function resolveNamedPlayer(
   deps: PlayerTargetDeps,
   room: RoomNode,
   casterId: string,
+  casterFlags: string,
   notFound: () => string,
   selfAllowed: boolean,
   selector: PlayerSelector,
 ): PlayerTargetResult {
-  const characterId = resolvePlayerCandidate(deps, room, selector)
+  const observer = { characterId: casterId, flags: casterFlags }
+  const characterId = resolvePlayerCandidate(deps, room, observer, selector)
   if (characterId === undefined) return notFoundRejection(notFound)
   if (characterId === casterId) {
     return selfAllowed ? selfIfAlive(deps, casterId, notFound) : notFoundRejection(notFound)

@@ -523,11 +523,14 @@ export function createLiveWorldWiring(
     },
   }
 
-  // 방 스코프 플레이어 리졸버 — 위 이름 리졸버를 감싸 **1회 생성**한다(#3의 확장). 지목 경로가 표시
-  // 경로(world:room 두 생산자)와 같은 클로저를 배후에 둬야 "보이는 이름"과 "지목되는 이름"이 갈리지 않는다.
-  const resolveRoomPlayer = createRoomPlayerResolver(resolveCharacterName)
+  // 방 스코프 플레이어 리졸버 — 위 이름·flags 리졸버를 감싸 **1회 생성**한다(#3의 확장). 지목 경로가 표시
+  // 경로(world:room 생산자)와 같은 클로저를 배후에 둬야 "보이는 이름"과 "지목되는 이름"이 갈리지 않는다(투명 게이트 #229).
+  const resolveRoomPlayer = createRoomPlayerResolver(resolveCharacterName, resolveActorFlags)
   // id 지목 플레이어 리졸버도 같은 이름 리졸버로 1회 생성한다 — 후보 자격(이름 해석)이 표시 경로와 갈리지 않는다.
-  const resolveRoomPlayerById = createRoomPlayerByIdResolver(resolveCharacterName)
+  const resolveRoomPlayerById = createRoomPlayerByIdResolver(
+    resolveCharacterName,
+    resolveActorFlags,
+  )
 
   const liveWorldBinding: LiveWorldBinding = {
     entry,
