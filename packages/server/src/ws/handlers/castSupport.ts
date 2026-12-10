@@ -27,6 +27,7 @@ import {
   type CastTargetSelector,
   type SupportTargetDeps,
 } from '../castGates.js'
+import { createPlayerTargetDeps } from '../playerTargetGates.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { refreshCombatState } from '../refreshCombatState.js'
 import { makeErrorEvent } from '../serverEvent.js'
@@ -90,20 +91,10 @@ function targetIdsOf(target: ResolvedSupportTarget, casterId: string): readonly 
 const LIVE_MISSING = '캐릭터 라이브 상태를 찾을 수 없습니다'
 
 /**
- * 대상 해석용 실효 HP(#234 D10) — 등록 전투상태가 있으면 그 `hpCurrent`, 없으면 라이브 문서 `hpCurrent`
- * (`applySupportEffect` 기준값과 같은 출처). 둘 다 없으면 0으로 본다(라이브 미등록은 `isLive`가 먼저 거른다).
- */
-function effectiveHp(deps: CastSupportDeps, characterId: string): number {
-  const registered = deps.combatRegistry.get(characterId)
-  if (registered !== undefined) return registered.hpCurrent
-  return deps.liveRegistry.get(characterId)?.character.hpCurrent ?? 0
-}
-
-/**
  * 지원 주문(회복·치유 8종) 시전 경로 팩토리 — 스펙 §3.4 1~6단계.
  *
  * 1. **게이트·대상·일일 판정**: 전투상태 순수 조립 → `checkSupportGates`(⑧, 주문별 순서) →
- *    `resolveSupportTarget`(HP 0 대상 제외 — #234 D9, 실효 HP는 `effectiveHp`) → (행에 `dailyLimit`가 있고
+ *    `resolveSupportTarget`(HP 0 대상 제외 — #234 D9, 실효 HP는 `createPlayerTargetDeps`) → (행에 `dailyLimit`가 있고
  *    class < CARETAKER면) `consumeDaily`(#232).
  *    ⑦ class 0 거부는 공격 경로 전용이라 거치지 않는다(D17). 거부 갈래는 레지스트리·문서를 건드리지 않고
  *    `error{rule_rejected}`(id 반향)를 돌려준다(D10 — 대상 해석을 spell_fail보다 먼저 한다). 일일 판정은
@@ -135,13 +126,7 @@ function effectiveHp(deps: CastSupportDeps, characterId: string): number {
 export function createCastSupport(
   deps: CastSupportDeps,
 ): (input: SupportCastInput) => ServerEvent | readonly ServerEvent[] {
-  const targetDeps: SupportTargetDeps = {
-    resolveRoomPlayer: deps.resolveRoomPlayer,
-    resolveRoomPlayerById: deps.resolveRoomPlayerById,
-    resolveCharacterName: deps.resolveCharacterName,
-    isLive: (characterId: string): boolean => deps.liveRegistry.get(characterId) !== undefined,
-    hasPositiveHp: (characterId: string): boolean => effectiveHp(deps, characterId) > 0,
-  }
+  const targetDeps: SupportTargetDeps = createPlayerTargetDeps(deps)
 
   return (input) => {
     const { command, casterId, room, now, spell } = input

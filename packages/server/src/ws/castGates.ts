@@ -8,7 +8,6 @@ import {
 } from 'shared'
 import { F_ISSET, MUNKIL, PBLIND, PSILNC } from '../world/hexFlags.js'
 import type {
-  ResolveCharacterName,
   RoomCreatureByIdResolver,
   RoomCreatureResolver,
   RoomPlayerByIdResolver,
@@ -27,6 +26,7 @@ import {
 import { SUPPORT_SPELLS, type SupportSpell } from '../magic/supportSpells.js'
 import { DEBUFF_CAST_RULES, type DebuffCastRule } from '../magic/debuffSpells.js'
 import { CARETAKER } from '../combat/constants.js'
+import { resolveNamedPlayer, selfIfAlive, type PlayerTargetDeps } from './playerTargetGates.js'
 
 /**
  * 주문 시전 사전 게이트 — 스펙 §3.3 ①~⑧을 오라클 `cast()`(magic1.c:23-115)·`offensive_spell`
@@ -419,73 +419,12 @@ export type SupportTargetResult =
   | { readonly kind: 'room'; readonly characterIds: readonly string[] }
   | { readonly kind: 'rejected'; readonly message: string }
 
-/** 지원 대상 해석 seam — 플레이어만 찾는다(몬스터 리졸버 없음, D3). id 리졸버는 `characterId` 지목 전용이다. */
-export interface SupportTargetDeps {
-  readonly resolveRoomPlayer: RoomPlayerResolver
-  readonly resolveRoomPlayerById: RoomPlayerByIdResolver
-  readonly resolveCharacterName: ResolveCharacterName
-  /** 라이브 레지스트리에 등록된(접속 중인) 캐릭터면 true. */
-  readonly isLive: (characterId: string) => boolean
-  /**
-   * 실효 HP가 양수면 true(#234 D10) — 등록 전투상태가 있으면 그 `hpCurrent`, 없으면 라이브 문서 `hpCurrent`.
-   * `applySupportEffect` 기준값과 같은 출처다. 라이브 판정(`isLive`)과 섞지 않는다.
-   */
-  readonly hasPositiveHp: (characterId: string) => boolean
-}
+/** 지원 대상 해석 seam — 플레이어만 찾는다(몬스터 리졸버 없음, D3). 공유 모듈의 `PlayerTargetDeps`와 같다. */
+export type SupportTargetDeps = PlayerTargetDeps
 
 /** 주문별 대상 없음 거부 — 실패 분기에서만 만든다. */
 function noTargetRejection(spell: SupportSpell): SupportTargetResult {
   return { kind: 'rejected', message: supportMessage(spell, 'noTarget') }
-}
-
-/** 시전자 자신을 대상으로 할 때 — 실효 HP가 양수면 self, 아니면 noTarget(#234 D9). */
-function selfIfAlive(
-  deps: SupportTargetDeps,
-  casterId: string,
-  spell: SupportSpell,
-): SupportTargetResult {
-  return deps.hasPositiveHp(casterId) ? { kind: 'self' } : noTargetRejection(spell)
-}
-
-/** 사람 지목 selector — 이름(`name`) 또는 id(`player`). */
-type PlayerSelector = Extract<CastTargetSelector, { readonly kind: 'name' | 'player' }>
-
-/** 사람 지목의 첫 단계 — selector에 따라 이름 리졸버 또는 id 리졸버로 후보 characterId를 얻는다. */
-function resolvePlayerCandidate(
-  deps: SupportTargetDeps,
-  room: RoomNode,
-  selector: PlayerSelector,
-): string | undefined {
-  return selector.kind === 'name'
-    ? deps.resolveRoomPlayer(room, selector.query, selector.ordinal)
-    : deps.resolveRoomPlayerById(room, selector.characterId)
-}
-
-/**
- * 플레이어 지목을 해석한다 — "리졸버 → 자기 판정 → 라이브 → HP → 이름" 순서. 첫 단계(리졸버)만 selector에 따라
- * 이름/id 리졸버를 고르고 나머지 단계는 두 경로가 같은 코드를 탄다. 자기 자신은 `selfAllowed`면 self,
- * 아니면 noTarget이다. 리졸버 미해석·이름 미해석·라이브 미등록도 noTarget이다 — 반영되지 않을 대상에
- * 마나·대기시간을 쓰지 않는다(`room` 해석의 `isLive` 필터와 대칭).
- * 자기 자신(`selfAllowed`)은 시전자 HP, 타인은 `isLive` 바로 뒤에 대상 HP를 본다 — HP 0이면 noTarget(#234 D9).
- */
-function resolveNamedPlayer(
-  deps: SupportTargetDeps,
-  room: RoomNode,
-  casterId: string,
-  spell: SupportSpell,
-  selfAllowed: boolean,
-  selector: PlayerSelector,
-): SupportTargetResult {
-  const characterId = resolvePlayerCandidate(deps, room, selector)
-  if (characterId === undefined) return noTargetRejection(spell)
-  if (characterId === casterId) {
-    return selfAllowed ? selfIfAlive(deps, casterId, spell) : noTargetRejection(spell)
-  }
-  if (!deps.isLive(characterId)) return noTargetRejection(spell)
-  if (!deps.hasPositiveHp(characterId)) return noTargetRejection(spell)
-  const name = deps.resolveCharacterName(characterId)
-  if (name === undefined) return noTargetRejection(spell)
-  return { kind: 'player', characterId, name }
 }
 
 /**
@@ -520,12 +459,28 @@ export function resolveSupportTarget(
   }
   if (selector.kind === 'creature') return noTargetRejection(spell)
   if (spell.targeting === 'single') {
-    if (selector.kind === 'none') return selfIfAlive(deps, casterId, spell)
-    return resolveNamedPlayer(deps, room, casterId, spell, true, selector)
+    if (selector.kind === 'none')
+      return selfIfAlive(deps, casterId, () => supportMessage(spell, 'noTarget'))
+    return resolveNamedPlayer(
+      deps,
+      room,
+      casterId,
+      () => supportMessage(spell, 'noTarget'),
+      true,
+      selector,
+    )
   }
   if (selector.kind === 'none') {
-    if (casterClass >= CARETAKER) return selfIfAlive(deps, casterId, spell)
+    if (casterClass >= CARETAKER)
+      return selfIfAlive(deps, casterId, () => supportMessage(spell, 'noTarget'))
     return { kind: 'rejected', message: supportMessage(spell, 'selfForbidden') }
   }
-  return resolveNamedPlayer(deps, room, casterId, spell, false, selector)
+  return resolveNamedPlayer(
+    deps,
+    room,
+    casterId,
+    () => supportMessage(spell, 'noTarget'),
+    false,
+    selector,
+  )
 }
