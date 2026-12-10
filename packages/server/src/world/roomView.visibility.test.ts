@@ -135,6 +135,25 @@ describe('createRoomViewProjector — 관찰자 투명 감지 캐시', () => {
     }
   })
 
+  it('투명 개체가 있는 방에서 관찰자 flags 리졸버가 던지면 그 관찰자 호출만 던지고 다음 관찰자의 base·뷰는 정상이다', () => {
+    const boom = new Error('flags down')
+    const resolveActorFlags = flagsResolver(table)
+    const project = createRoomViewProjector(room, resolveAll, (id) => {
+      if (id === 'broken') throw boom
+      return resolveActorFlags(id)
+    })
+
+    expect(() => project('broken')).toThrow(boom)
+
+    for (const observerId of ['seer', 'plain']) {
+      expect(project(observerId)).toEqual(
+        projectRoomView(room, resolveAll, { observerId, resolveActorFlags }),
+      )
+    }
+    expect(project('seer').exits).toEqual(['동', '투명문'])
+    expect(project('plain').exits).toEqual(['동'])
+  })
+
   it('base는 감지 유무별로 한 벌씩만 만들어 같은 쪽 관찰자끼리 공유한다', () => {
     const project = createRoomViewProjector(room, resolveAll, flagsResolver(table))
 

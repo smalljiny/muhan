@@ -64,7 +64,7 @@ describe('createLiveWorldWiring — 노출되지 않는 생산자의 resolveActo
     vi.clearAllMocks()
   })
 
-  it('라운드 통지기·health-pulse 부활 알림·방 변화 통지기가 노출 deps와 같은 resolveActorFlags을 받는다', () => {
+  it('라운드 통지기·health-pulse 부활 알림·방 변화 통지기가 노출 deps와 같은 resolveActorFlags를 받는다', () => {
     const wiring = createLiveWorldWiring(makeBundle())
     const shared = wiring.liveWorldBinding.resolveActorFlags
 
