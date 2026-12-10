@@ -362,7 +362,7 @@ combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 
 - **완치 일일 제한: CARETAKER↑ 카운터(#232 D6)**: 오라클은 `dec_daily`를 먼저 호출해 CARETAKER↑도 카운터가 움직이지만(거부만 안 된다) 그 `max`는 접속 시 재계산되지 않는 저장 잔존 값이다. 포트는 CARETAKER↑에서 판정도 차감도 하지 않아 카운터가 불변이다. 거부에는 영향이 없어 관찰 결과가 같다(관찰 불가 차이).
 - **완치 일일 제한: 날짜 비교(#232 D7)**: 오라클은 `tm_yday`만 비교해 정확히 1년 뒤 같은 날을 같은 날로 본다. 포트는 Asia/Seoul 연-월-일을 비교해 이 1년 주기 오판을 이식하지 않는다. 시간대는 서버 로컬이 아니라 Asia/Seoul로 고정한다(D1).
 - **지원 주문: HP 0 대상 거부(#234 D9)**: 오라클 회복 주문은 대상 hp를 검사하지 않는다. 포트는 실효 HP 0 이하의 대상을 주문별 대상 없음으로 거부하고(단일·자기·도력반), 전회복은 거부 없이 대상 목록에서 뺀다. 사망 처리 중인 대상(정상 사망 취소·저장 문서 hp 0·조립 오류 분기로 방에 남은 대상)과 회복이 경합하지 않게 하는 가드다. 거부 분기는 마나·대기시간·일일 카운터가 불변이다.
-- **디버프 주문: 대상 해석이 먼저(#230, #228 D10 승계)**: 오라클 혼동·실명은 spell_fail을, 실명·공포·봉합구는 마나 차감을 대상 탐색 전에 한다. 이혼대법·백치술은 탐색 전에 dur·loss를 굴린다(magic8.c:688-690, magic7.c:483-484). 포트는 부작용 없는 대상 해석을 먼저 하므로 대상 거부는 마나·rng를 쓰지 않고, 이혼대법 dur·백치술 loss도 대상 해석 뒤에 굴린다. 대상이 정해진 뒤의 굴림 순서는 오라클과 같다.
+- **디버프 주문: 대상 해석이 먼저(#230, #228 D10 승계)**: 오라클 혼동·실명·공포·봉합구는 모두 대상 탐색 전에 spell_fail을 굴린다(magic3.c:699-703, magic8.c:215-219·337-339·475-477). 실명·공포·봉합구는 마나도 탐색 전에 잃고(magic8.c:215-223·328-330·466-468), 혼동은 spell_fail 실패 때만 탐색 전에 잃는다. 공포는 dur까지 탐색 전에 굴린다(magic8.c:328-336). 이혼대법·백치술은 탐색 전에 dur·loss를 굴린다(magic8.c:688-690, magic7.c:483-484). 포트는 부작용 없는 대상 해석을 먼저 하므로 대상 거부는 마나·rng를 쓰지 않고, 이혼대법 dur·백치술 loss도 대상 해석 뒤에 굴린다. 대상이 정해진 뒤의 굴림 순서는 오라클과 같다.
 - **디버프 주문: 백치술 몬스터 탐색 버그 수정(#230 D5, loud divergence)**: 오라클 백치술은 몬스터 탐색에서 `find_crt(…, cmnd->str[2], cmnd->str[2])`로 서수 인자 자리에 문자열 포인터를 넘긴다(magic7.c:497-498). `find_crt`는 `match == val`일 때만 찾으므로 as-shipped 백치술은 몬스터를 찾지 못하고 항상 "그런 사람이 존재하지 않습니다 ."를 낸다. 포트는 형제 함수 다섯 곳(`cmnd->val[2]`)처럼 서수를 넘겨 몬스터를 찾는다. DM 전용 주문이라 일반 플레이어에게 영향이 없다.
 - **디버프 주문: 자기 시전 미연결(#230 D3)**: 오라클은 대상 없이 시전하면 6종 모두 자기에게 건다(`cmnd->num == 2`). 포트는 플레이어 대상 디버프를 다루지 않아 "아직 쓸 수 없는 주문입니다."로 거부한다. 이 거부는 대상 해석 단계라 은신은 풀리고 마나·대기시간은 불변이다. 이혼대법·백치술에서 자기를 포함한 사람 지목도 PvP 거부 문구로 거부한다.
 - **디버프 주문: PINVIS 해제 없음(#230)**: 오라클 혼동·실명·공포·봉합구는 탐색 전에 시전자 투명을 푼다. 공격·지원 경로와 같이 풀지 않고 #229로 넘긴다. 은신(PHIDDN)은 ⑥을 통과한 모든 시전에서 대기시간 통과 뒤 푼다.
@@ -377,6 +377,6 @@ combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 
 - 의존 스펙: [combat.md](combat.md)(`CastSpellSeam`·death seam·`CreatureInstance` operand) · [stats-core.md](stats-core.md)(파생 스탯·`bonusOf`) · [progression.md](progression.md)(MP 재생 — #84는 소비만) · [golden-fixture-harness.md](golden-fixture-harness.md)(오라클 fixture 규약)
 - 이름 조회: [name-matching.md](name-matching.md)(`spellByName` 규칙 본체 — 완전일치 우선·모호 거부)
 - 확장 계층: [magic-progression.md](magic-progression.md)(E6b-2 #85 — spell store·학습·성장·타이머·비-offensive effect·몬스터 self-heal)
-- 플레이어 시전 와이어: [transport-protocol.md](transport-protocol.md)(`progress:cast`·`magic:cast`·`magic:observed`·`magic:received`)
+- 플레이어 시전 와이어: [transport-protocol.md](transport-protocol.md)(`progress:cast`·`magic:cast`·`magic:observed`·`magic:received`·`magic:debuffObserved`)
 - 완료: #122(공격 주문 라이브 시전) · #228(회복·치유 8종 라이브 시전, 프로토콜 v15) · #232(완치 일일 제한, Character 스키마 v7) · #234(지원 시전 HP 0 대상 거부) · #230(디버프 6종 몬스터 대상 라이브 시전, 프로토콜 v22)
 - 후속: #86(E6d-1 아이템 delivery) · #106(라이브 command 라우팅, 몬스터 자기 치유 일일 제한) · #229(버프 14종·PINVIS 해제)

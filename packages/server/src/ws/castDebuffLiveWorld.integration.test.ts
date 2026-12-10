@@ -42,6 +42,8 @@ import {
   MSILNC,
   MUNKIL,
 } from '../world/hexFlags.js'
+import { RSUVIV } from '../world/moveGates.js'
+import { roomFlags } from '../world/roomFixtures.testutil.js'
 import { castCommand, knownSpells, nameOf } from './castFixtures.testutil.js'
 import { createCommandRegistry, dispatch } from './router.js'
 import { createNoopChannelAdapter } from './noopChannelAdapter.js'
@@ -101,9 +103,14 @@ function victim(overrides: Partial<CreatureInstance> = {}): CreatureInstance {
 /** 하네스를 만들고 A·B를 입장시킨 뒤 송신·저장 기록을 비운다. */
 async function enterArena(
   seed: Character,
-  creature: CreatureInstance = victim(),
+  creature: CreatureInstance | readonly CreatureInstance[] = victim(),
+  arenaFlags?: readonly number[],
 ): Promise<LiveWorldHarness> {
-  const h = harness({ arenaCreatures: [creature], seeds: [seed, player(B, B_NAME, ARENA)] })
+  const h = harness({
+    arenaCreatures: Array.isArray(creature) ? creature : [creature],
+    seeds: [seed, player(B, B_NAME, ARENA)],
+    ...(arenaFlags === undefined ? {} : { arenaFlags }),
+  })
   await h.enter(A)
   await h.enter(B)
   h.clearSent()
@@ -335,6 +342,24 @@ describe('디버프 시전 라이브 — failed·resisted', () => {
     },
   )
 
+  it('공포 failed(MPERMT 대상 + MAGE spell_fail 100): 면역보다 spell_fail이 먼저, MP −15, B 수신 없음', async () => {
+    // 오라클 magic8.c:329-339 — dur 굴림 → spell_fail 실패면 return 0. MPERMT 면역(:390-393)은 그 뒤다.
+    const creature = victim({ flags: F_SET(victim().flags, MPERMT) })
+    const h = await enterArena(caster(MAGE), creature)
+
+    const events = castWithRolls(h, castCommand(nameOf(SPELL_NO.SFEARS), target), [5, 100])
+
+    expect(only(events, 'magic:cast')).toEqual({
+      type: 'magic:cast',
+      outcome: 'failed',
+      spellName: nameOf(SPELL_NO.SFEARS),
+    })
+    expectSpentOnly(h, 15)
+    expect(victimOf(h)).toEqual(creature)
+    expect(h.eventsFor(B)).toEqual([])
+    expectAllSentWireValid(h)
+  })
+
   it.each([
     ['대상 레벨 8 > A 레벨 7', { level: 8 }],
     ['MNOCHA', { flags: F_SET(victim().flags, MNOCHA) }],
@@ -398,5 +423,77 @@ describe('디버프 시전 라이브 — 대상 거부는 아무것도 바꾸지
     expect(victimOf(h)).toEqual(before)
     expect(savesOfA(h)).toBe(0)
     expect(h.allSent()).toEqual([])
+  })
+})
+
+// ── 라이브 배선 대상 해석(playerFirst·RSUVIV·서수) ──────────────────────────
+
+/** 거부 공통 — 응답은 error 1개, MP·대기시간·저장·송신 불변. */
+function expectRejectedUntouched(
+  h: LiveWorldHarness,
+  events: readonly ServerEvent[],
+  message: string,
+): void {
+  expect(events).toEqual([{ type: 'error', code: 'rule_rejected', message, correlationId: 'q1' }])
+  expect(h.live(A).mpCurrent).toBe(CASTER_MP)
+  expect(h.state(A).mpCurrent).toBe(CASTER_MP)
+  expect(h.state(A).nextCastAt).toBe(0)
+  expect(savesOfA(h)).toBe(0)
+  expect(h.allSent()).toEqual([])
+}
+
+describe('디버프 시전 라이브 — 라이브 리졸버 관통', () => {
+  it('이혼대법(playerFirst): 같은 이름의 사람 B와 몬스터가 있으면 사람이 먼저 잡혀 PvP 거부', async () => {
+    const twin = victim({ name: B_NAME })
+    const h = await enterArena(caster(MAGE), twin)
+    const before = structuredClone(victimOf(h))
+
+    const events = castWithRolls(
+      h,
+      castCommand(nameOf(SPELL_NO.SCHARM), { target: B_NAME, id: 'q1' }),
+      [],
+    )
+
+    expectRejectedUntouched(h, events, PLAYER_TARGET_REJECT)
+    expect(victimOf(h)).toEqual(before)
+  })
+
+  it('이혼대법: RSUVIV(대련장) 방이면 arena 문구로 거부', async () => {
+    const h = await enterArena(caster(MAGE), victim(), roomFlags(RSUVIV))
+    const before = structuredClone(victimOf(h))
+
+    const events = castWithRolls(
+      h,
+      castCommand(nameOf(SPELL_NO.SCHARM), { ...target, id: 'q1' }),
+      [],
+    )
+
+    expectRejectedUntouched(h, events, '대련장에서는 이 주문을 사용할 수 없습니다.')
+    expect(victimOf(h)).toEqual(before)
+  })
+
+  it('백치술 DM L20: 서수 2 지목은 같은 이름의 둘째 몬스터에 적용된다(D5)', async () => {
+    const SECOND = `${ARENA}:c1`
+    const SECOND_EXP = 2000
+    const first = victim()
+    const second = monster(SECOND, VICTIM_NAME, { experience: SECOND_EXP })
+    const h = await enterArena(caster(DM, { level: 20 }), [first, second])
+
+    // L4 = 5, dice(5,5,1) = 6 → loss 180.
+    const events = castWithRolls(
+      h,
+      castCommand(nameOf(SPELL_NO.SDREXP), { ...target, ordinal: 2 }),
+      [1, 1, 1, 1, 1],
+    )
+
+    expect(only(events, 'magic:cast')).toMatchObject({
+      outcome: 'debuffed',
+      effect: 'drainExp',
+      targetName: VICTIM_NAME,
+      resisted: false,
+    })
+    expect(h.creatureIn(h.arena, SECOND)?.experience).toBe(SECOND_EXP - 180)
+    expect(victimOf(h)).toEqual(first)
+    expectAllSentWireValid(h)
   })
 })

@@ -267,6 +267,19 @@ describe('castDebuff — 결과 판정과 pure-report', () => {
     expect(creature).toEqual(before)
   })
 
+  it('failed(공포 MPERMT 대상 + spell_fail 실패): 면역 판정보다 spell_fail이 먼저다', () => {
+    // 오라클 magic8.c:329-339 — dur 굴림 → spell_fail 실패면 return 0. MPERMT 면역은 그 뒤(:390-393)라 닿지 않는다.
+    const creature = makeCreatureTarget({ flags: flagsWith([MPERMT]) })
+    const before = structuredClone(creature)
+    const caster = makeCaster({ class: MAGE, level: 7, mpCurrent: 30 })
+    const { rng, consumed } = countingRng([5, 100])
+    const result = castDebuff(caster, ruleOf(SPELL_NO.SFEARS), toCombatant(creature), rng)
+    expect(result).toEqual({ kind: 'failed' })
+    expect(consumed()).toBe(2)
+    expect(creature).toEqual(before)
+    expect(caster.mpCurrent).toBe(15)
+  })
+
   it('resisted(이혼대법 반탄): 대상 불변, 마나 15 차감', () => {
     const creature = makeCreatureTarget({ level: 11 })
     const before = structuredClone(creature)

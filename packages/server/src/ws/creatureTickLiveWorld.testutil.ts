@@ -148,6 +148,8 @@ export interface HarnessOptions {
   readonly reviveCreatures?: readonly CreatureInstance[]
   /** 전투 방 traffic(wander-out 확률 %, 기본 0 — 배회 소멸 없음). */
   readonly arenaTraffic?: number
+  /** 전투 방 flags(`RoomNode.flags`, 기본 makeRoom 빈 8바이트 — 예: `roomFlags(RSUVIV)`로 대련장). */
+  readonly arenaFlags?: readonly number[]
   /** worldRuntime `autonomicRng`(scavenge·wander-out 굴림 seam). 미지정 시 creatureTick 기본 `neverFireRng`. */
   readonly autonomicRng?: AutonomicRng
   /** 전투 방 random 배회 후보(`random[10]`, 기본 빈 배열 — random 스폰 없음). */
@@ -223,6 +225,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     creatures: [...(options.arenaCreatures ?? [])],
     traffic: options.arenaTraffic ?? 0,
     random: [...(options.arenaRandom ?? [])],
+    ...(options.arenaFlags === undefined ? {} : { flags: [...options.arenaFlags] }),
   })
   const revive = makeRoom({
     roomId: REVIVE,
