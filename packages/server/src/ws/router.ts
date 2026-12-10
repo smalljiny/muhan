@@ -7,6 +7,8 @@ import { createStudyHandler, type StudyHandlerDeps } from './handlers/study.js'
 import { createAttackHandler, type AttackHandlerDeps } from './handlers/attack.js'
 import { createCastHandler, type CastHandlerDeps } from './handlers/cast.js'
 import { createGetHandler, type GetHandlerDeps } from './handlers/get.js'
+import { createDropHandler } from './handlers/drop.js'
+import type { ItemCommandDeps } from './itemCommandDeps.js'
 import { createInventoryHandler, type InventoryHandlerDeps } from './handlers/inventory.js'
 import { createFleeHandler, type FleeHandlerDeps } from './handlers/flee.js'
 import { createHideHandler, type HideHandlerDeps } from './handlers/hide.js'
@@ -79,6 +81,8 @@ export interface GameCommandDeps {
   readonly attack?: AttackHandlerDeps
   readonly cast?: CastHandlerDeps
   readonly get?: GetHandlerDeps
+  /** 아이템 명령 공용 묶음(D13) — 버리기(item:drop)가 쓴다. 줍기는 같은 묶음을 `get`으로 받는다. */
+  readonly item?: ItemCommandDeps
   readonly inventory?: InventoryHandlerDeps
   readonly flee?: FleeHandlerDeps
   readonly hide?: HideHandlerDeps
@@ -143,6 +147,9 @@ export function createCommandRegistry(
   }
   if (deps?.get !== undefined) {
     registry.set('item:get', createGetHandler(deps.get))
+  }
+  if (deps?.item !== undefined) {
+    registry.set('item:drop', createDropHandler(deps.item))
   }
   if (deps?.inventory !== undefined) {
     registry.set('inventory:list', createInventoryHandler(deps.inventory))

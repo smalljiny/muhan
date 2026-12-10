@@ -15,7 +15,8 @@ import { createGetHandler, type GetHandlerDeps } from './get.js'
  *
  * - `all` 지목은 스키마를 통과하지만 `모두` 줍기는 아직 처리하지 않으므로 핸들러가 지목 해석 전에
  *   rule_rejected("아직 지원하지 않는 명령입니다.")로 끊는다. 상태·은신은 그대로다.
- * - item:drop·item:dropGold·item:put·item:take는 레지스트리에 등록하지 않아 unknown_type으로 거부된다.
+ * - item:drop은 등록된 핸들러가 처리한다. item:dropGold·item:put·item:take는 아직 등록하지 않아 unknown_type으로
+ *   거부된다.
  *
  * get.test.ts(960줄)에 더하지 않고 파일을 나눴다. 픽스처는 이 파일 안에 작게 다시 만든다.
  */
@@ -82,8 +83,8 @@ describe('createGetHandler — all 지목 임시 거부', () => {
 })
 
 describe('새 명령 등록', () => {
-  // getDeps만 실 deps이고 나머지 핸들러 deps는 이 테스트가 부르지 않으므로 표지 객체로 둔다
-  // (commandRegistryDeps.test.ts 선례).
+  // getDeps·itemDeps만 실 deps이고 나머지 핸들러 deps는 이 테스트가 부르지 않으므로 표지 객체로 둔다
+  // (commandRegistryDeps.test.ts 선례). itemDeps는 줍기 deps에 툼스톤 마킹을 더한 묶음이다.
   function buildRegistry() {
     const { deps } = setup()
     const wiring = {
@@ -94,6 +95,7 @@ describe('새 명령 등록', () => {
       attackDeps: { tag: 'attack' },
       castDeps: { tag: 'cast' },
       getDeps: deps,
+      itemDeps: { ...deps, markObjectDeleted: vi.fn() },
       inventoryDeps: { tag: 'inventory' },
       fleeDeps: { tag: 'flee' },
       hideDeps: { tag: 'hide' },
@@ -109,6 +111,13 @@ describe('새 명령 등록', () => {
 
   it.each<[string, Record<string, unknown>]>([
     ['item:drop', { type: 'item:drop', objectId: 'obj-1', id: 'c1' }],
+  ])('%s 명령은 등록된 핸들러가 처리한다', (_label, command) => {
+    const result = dispatch(buildRegistry(), command, ACTOR, createPermissivePermissionAdapter())
+
+    expect(result.outcome).toBe('handled')
+  })
+
+  it.each<[string, Record<string, unknown>]>([
     ['item:dropGold', { type: 'item:dropGold', amount: 10, id: 'c1' }],
     ['item:put', { type: 'item:put', objectId: 'obj-1', containerTarget: '자루', id: 'c1' }],
     ['item:take', { type: 'item:take', target: '검', containerTarget: '자루', id: 'c1' }],
