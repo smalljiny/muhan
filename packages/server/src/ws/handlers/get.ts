@@ -6,7 +6,6 @@ import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { EntryLogger } from '../../world/liveCharacterEntry.js'
 import type { ResolveCharacterName } from '../../world/roomTargetResolvers.js'
-import { createRoomViewProjector, projectRoomView } from '../../world/roomView.js'
 import type { ResolveActorFlags } from '../../world/occupantVisibility.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { pickupMoney } from '../../economy/moneyService.js'
@@ -19,11 +18,11 @@ import type { MarkObjectDirty } from '../../save/markObjectDirty.js'
 import { toInventoryItemView } from '../inventoryView.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
-import { isolateCall, safeLogError } from '../isolate.js'
+import { safeLogError } from '../isolate.js'
 import type { SendToRoom } from '../roomBroadcast.js'
-import { actorObservedFor } from '../observerBroadcast.js'
 import { toRoomTargetSelector } from '../targetSelector.js'
 import type { ReleaseStealth } from '../stealthRelease.js'
+import { roomViewFor, sendItemObservers } from './itemObservers.js'
 
 /**
  * item:get 핸들러 의존성 seam(전역 금지 — 인자 주입).
@@ -85,61 +84,23 @@ function rejectMessage(outcome: Exclude<GetOutcome, SuccessOutcome>): string {
 }
 
 /**
- * 관찰자 전송(spec §3.1 4단계) — 본인을 뺀 방 점유자에게 `item:observed` → `world:room`을 보낸다.
- * 두 하위 단계를 **각각** 격리해 앞 단계 실패와 무관하게 뒤 단계를 실행하고, 이 함수는 던지지 않는다
- * (attack 핸들러 `sendToObservers` 선례). 행위자 이름이 해석되지 않으면(`undefined`·빈 문자열)
- * `item:observed`만 생략한다(presence 방송기 관례). 방 뷰는 금화를 뺀 뒤 변환하므로 주운 금화가 없다.
- * 방 뷰는 수신자별 빌더로 투영해 관찰자마다 숨은 점유자를 뺀다(#247).
- * 줍는 사람이 투명(PINVIS)이면 `item:observed`를 투명 필터 빌더로 보내 감지 못하는 관찰자를 건너뛴다(스펙 G1, D1).
+ * 줍기 관찰자 전송(spec §3.1 4단계) — 본인을 뺀 방 점유자에게 `item:observed{action:'get'}` → `world:room`.
+ * 격리·이름 미해석 생략·투명 필터는 공용 헬퍼(`itemObservers.ts`)가 맡는다. 방 뷰는 금화를 뺀 뒤 변환하므로
+ * 주운 금화가 없다.
  */
 function sendToObservers(
-  deps: Pick<
-    GetHandlerDeps,
-    'sendToRoom' | 'resolveCharacterName' | 'resolveActorFlags' | 'logger'
-  >,
+  deps: GetHandlerDeps,
   room: RoomNode,
   actorId: string,
   item: ItemInstance,
 ): void {
-  const logError = safeLogError(deps.logger)
-  const exclude = new Set([actorId])
-  const fields = { actorId, roomId: room.roomId, itemInstanceId: item.instanceId }
-
-  isolateCall(logError, { ...fields, step: 'observed' }, '줍기 관찰자 통지 전송 실패', () => {
-    const name = deps.resolveCharacterName(actorId)
-    if (name === undefined || name === '') return
-    const observed: ServerEvent = {
-      type: 'item:observed',
-      actor: { characterId: actorId, name },
-      action: 'get',
-      itemNames: [item.name],
-      containerName: null,
-      amount: null,
-    }
-    // 투명 행위자는 감지 못하는 관찰자에게 보내지 않는다(#259 D1).
-    deps.sendToRoom(room, actorObservedFor(deps.resolveActorFlags, observed, actorId), exclude)
-  })
-
-  isolateCall(logError, { ...fields, step: 'room' }, '줍기 관찰자 방 뷰 전송 실패', () => {
-    // 관찰자 기준 방 뷰 — 숨은(PHIDDN)·관찰자가 감지하지 못하는 투명(PINVIS) 다른 점유자를 뺀다(본인은 남긴다, D8). 투영기는 전송 1회에 하나다.
-    const project = createRoomViewProjector(room, deps.resolveCharacterName, deps.resolveActorFlags)
-    deps.sendToRoom(room, (observerId) => ({ type: 'world:room', ...project(observerId) }), exclude)
-  })
-}
-
-/** 관찰자 `observerId` 기준 방 뷰 — 숨은(PHIDDN)·관찰자가 감지하지 못하는 투명(PINVIS) 다른 점유자를 뺀다(본인은 남긴다, D8). */
-function roomViewFor(
-  deps: Pick<GetHandlerDeps, 'resolveCharacterName' | 'resolveActorFlags'>,
-  room: RoomNode,
-  observerId: string,
-): ServerEvent {
-  return {
-    type: 'world:room',
-    ...projectRoomView(room, deps.resolveCharacterName, {
-      observerId,
-      resolveActorFlags: deps.resolveActorFlags,
-    }),
-  }
+  sendItemObservers(
+    deps,
+    room,
+    actorId,
+    { action: 'get', itemNames: [item.name], containerName: null, amount: null },
+    { roomView: true },
+  )
 }
 
 /** 핸들러 반환 타입 — 라우터 `CommandHandler` 반환과 같다. */

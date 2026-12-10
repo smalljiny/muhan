@@ -2,7 +2,7 @@ import { matchTarget, type NameMatchable, type ObjectInstance } from 'shared'
 import { F_ISSET, OINVIS, PDINVI } from '../world/hexFlags.js'
 import type { EquippedPair } from './equipStats.js'
 import { isSlotted } from './inventoryIntegrity.js'
-import { pairObjects } from './objectPairing.js'
+import { pairObject, pairObjects } from './objectPairing.js'
 
 /**
  * 인벤 스코프 대상 리졸버 — 오라클 `study`(`legacy/muhan/src/magic1.c:279-293`)의 2단 탐색을 이식한다.
@@ -118,7 +118,68 @@ function toCandidates(instances: readonly ObjectInstance[]): readonly CarriedCan
 }
 
 /**
+ * 1단 — 미착용 인벤(`find_obj`)에서 이름·서수로 해석한다. 미달이면 `undefined`.
+ *
+ * 가시성 게이트를 `matchTarget` **호출 전** 필터로 둔다(서수 슬롯 보존, 헤더 "게이트는 매칭 앞이다").
+ * 버리기·넣기처럼 착용품을 대상에서 빼는 명령은 이 단계만 쓴다.
+ *
+ * @param inventory 소유자의 전 소지품(착용·미착용 혼재). `equipped === false`만 후보다
+ * @param query 사용자가 친 이름 접두(질의 전처리는 호출부 담당)
+ * @param observerFlags 관찰자 P-flag hex 스냅샷
+ * @param ordinal 몇 번째 매치를 고를지(1-base, 오라클 `cmnd->val[1]`)
+ */
+export function resolveUnwornObject(
+  inventory: readonly ObjectInstance[],
+  query: string,
+  observerFlags: string,
+  ordinal = 1,
+): EquippedPair | undefined {
+  const unworn = inventory.filter((instance) => instance.equipped === false)
+  const carried = toCandidates(unworn).filter((candidate) =>
+    isCarriedVisible(candidate.pair.template.flags, observerFlags),
+  )
+  return matchTarget(carried, query, ordinal)?.pair
+}
+
+/**
+ * 2단 — 착용 슬롯(`ready[]`)에서 이름·서수로 해석한다. 미달이면 `undefined`. 가시성 게이트가 없다.
+ *
+ * 오라클은 `ready[]`를 인덱스 오름차순으로 훑으므로 슬롯 번호가 곧 서수 기준이다(인벤 배열 순서가 아니다).
+ * `slot`이 null이거나 `[0, MAXWEAR)` 밖인 착용 인스턴스는 `ready[]`에 자리가 없어 오라클 루프가
+ * 도달할 수 없으므로 후보에서 뺀다(`isSlotted` 참조) — 착용 상태와 슬롯 번호가 어긋난 데이터 일치
+ * 실패이지, 이름으로 지목 가능한 대상이 아니다. 이 탈락은 세션 진입 시 `diagnoseInventory`가 경고로 남긴다.
+ *
+ * @param ordinal 착용 후보 안에서 몇 번째 매치를 고를지(1-base). 서수는 1단과 별개로 0부터 센다
+ */
+export function resolveWornObject(
+  inventory: readonly ObjectInstance[],
+  query: string,
+  ordinal = 1,
+): EquippedPair | undefined {
+  const wornSorted = inventory.filter(isSlotted).sort((a, b) => a.slot - b.slot)
+  // 가시성 게이트를 두지 않는다 — 오라클 `ready[]` 루프 조건이 `EQUAL` 하나뿐이다(magic1.c:285).
+  return matchTarget(toCandidates(wornSorted), query, ordinal)?.pair
+}
+
+/**
+ * 미착용 소지품을 `_id`로 지목한다. 착용 중이거나 없으면 `undefined`.
+ *
+ * 가시성 게이트가 없다 — id 지목은 클라이언트 소지품 목록에서 오고, 그 목록은 OINVIS와 무관하게 이름을
+ * 싣는다(`shared` `inventoryItemViewSchema` 주석, D14). 본인 소지품을 본인이 고르는 경로라 가릴 대상이 없다.
+ */
+export function resolveUnwornObjectById(
+  inventory: readonly ObjectInstance[],
+  objectId: string,
+): EquippedPair | undefined {
+  const found = inventory.find(
+    (instance) => instance.equipped === false && instance._id === objectId,
+  )
+  return found === undefined ? undefined : pairObject(found)
+}
+
+/**
  * 소지품(인벤 → 착용 슬롯)에서 아이템을 이름(별칭 포함)·서수로 해석한다. 미달이면 `undefined`.
+ * 1단(`resolveUnwornObject`)과 2단(`resolveWornObject`)을 오라클 `study` 순서로 조합한다.
  *
  * @param inventory 소유자의 전 소지품(착용·미착용 혼재). 두 단계가 `equipped`로 스스로 갈라 쓴다
  * @param query 사용자가 친 이름 접두(질의 전처리는 호출부 담당)
@@ -131,27 +192,13 @@ export const resolveCarriedObject: CarriedObjectResolver = (
   observerFlags,
   ordinal = 1,
 ) => {
-  // ── 1단: 미착용 인벤(find_obj) ──────────────────────────────────────────────
-  // 가시성 게이트를 `matchTarget` **호출 전** 필터로 둔다(서수 슬롯 보존).
-  const unworn = inventory.filter((instance) => instance.equipped === false)
-  const carried = toCandidates(unworn).filter((candidate) =>
-    isCarriedVisible(candidate.pair.template.flags, observerFlags),
-  )
-  const carriedMatch = matchTarget(carried, query, ordinal)?.pair
+  const carriedMatch = resolveUnwornObject(inventory, query, observerFlags, ordinal)
 
   // 2단 진입 조건은 오라클 `if(!obj_ptr || !cmnd->val[1])` 그대로다.
   if (carriedMatch !== undefined && ordinal !== 0) return carriedMatch
 
-  // ── 2단: 착용 슬롯(ready[]) ─────────────────────────────────────────────────
-  // 오라클은 `ready[]`를 인덱스 오름차순으로 훑으므로 슬롯 번호가 곧 서수 기준이다(인벤 배열 순서가 아니다).
-  // `slot`이 null이거나 `[0, MAXWEAR)` 밖인 착용 인스턴스는 `ready[]`에 자리가 없어 오라클 루프가
-  // 도달할 수 없으므로 후보에서 뺀다(`isSlotted` 참조) — 착용 상태와 슬롯 번호가 어긋난 데이터 일치
-  // 실패이지, 이름으로 지목 가능한 대상이 아니다. 이 탈락은 세션 진입 시 `diagnoseInventory`가 경고로 남긴다.
-  const wornSorted = inventory.filter(isSlotted).sort((a, b) => a.slot - b.slot)
-  // 가시성 게이트를 두지 않는다 — 오라클 `ready[]` 루프 조건이 `EQUAL` 하나뿐이다(magic1.c:285).
-  const worn = toCandidates(wornSorted)
   // ordinal 0의 선택 조건은 `match == val || !val`의 뒷항이라 **첫 매치**다 → 서수 1과 동치다.
-  const wornMatch = matchTarget(worn, query, ordinal === 0 ? 1 : ordinal)?.pair
+  const wornMatch = resolveWornObject(inventory, query, ordinal === 0 ? 1 : ordinal)
 
   // 오라클은 2단이 아무것도 못 찾으면 `obj_ptr`에 1단 결과를 그대로 남긴다. 다만 여기 도달했다는 것은
   // "1단 미해석" 또는 "ordinal === 0"이라는 뜻이고, `matchTarget`은 ordinal 0에서 `match++` 뒤에

@@ -12,6 +12,7 @@ export type CommandDepsWiring = Pick<
   | 'attackDeps'
   | 'castDeps'
   | 'getDeps'
+  | 'itemDeps'
   | 'inventoryDeps'
   | 'fleeDeps'
   | 'hideDeps'
