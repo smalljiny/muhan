@@ -264,10 +264,10 @@ export function statsCalls(spy: SendToCharacterSpy): Array<[string, ServerEvent]
 
 /**
  * 방 송신기에 넘긴 이벤트의 type — 수신자별 빌더(`world:room` 관찰자 투영)는 임의 수신자로 빌드해 읽는다.
- * 빌더는 순수 투영이라 미리 빌드해도 부작용이 없다.
+ * 빌더는 순수 투영이라 미리 빌드해도 부작용이 없다. 빌더가 그 수신자를 건너뛰면(undefined) undefined다.
  */
-export function sentEventType(event: Parameters<SendToRoom>[1]): ServerEvent['type'] {
-  return typeof event === 'function' ? event('type-probe').type : event.type
+export function sentEventType(event: Parameters<SendToRoom>[1]): ServerEvent['type'] | undefined {
+  return typeof event === 'function' ? event('type-probe')?.type : event.type
 }
 
 /** 한 캐릭터가 `sendToCharacter`로 받은 이벤트를 순서대로. */

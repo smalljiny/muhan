@@ -41,11 +41,11 @@ import { detectsInvisible, isHiddenFrom, type ResolveActorFlags } from './occupa
  *
  * **같은 전제에 기대는 두 번째 지점**: `ws/presenceBroadcaster.ts`의 `world:presence`는 `announce`가
  * false여도 `subject`(characterId·name)를 싣고, 클라이언트는 announce와 무관하게 그 사람을 점유자
- * 목록에 넣는다. PHIDDN 몫은 닫혔다(#247) — 숨은 주체의 등장(`moved-in`·`entered`)과 종료(`exited`)는
- * 이벤트 자체를 보내지 않고(`world/presence.ts` `isPresenceListed`), 같은 방에서 은신이 켜지고 풀리면
- * `concealed`·`revealed`(announce false)로 관찰자 목록에서 빼고 넣는다. 출발(`moved-out`)은 원본대로 보낸다.
- * PINVIS 몫은 이 1번 게이트와 같은 `occupantVisibility` 판정을 수신자별로 적용하는 버프 시전(#229)의 다음
- * 단계에서 연결된다. PDMINV 몫은 #129에 남는다.
+ * 목록에 넣는다. `world/presence.ts` `isPresenceListed`가 이 1번 게이트와 같은 `occupantVisibility` 판정을
+ * 수신자별로 적용한다(#247·#229) — 주체가 그 관찰자에게 `isHiddenFrom`이면 등장(`moved-in`·`entered`)과
+ * 종료(`exited`)를 보내지 않고, 출발(`moved-out`)은 PHIDDN이면 원본대로 보내되 `isInvisibleTo`면 보내지 않는다.
+ * 같은 방에서 은신·투명이 켜지고 풀리면 `concealed`·`revealed`(announce false)로 관찰자 목록에서 빼고 넣는다.
+ * PDMINV 몫은 #129에 남는다.
  *
  * **세 번째 지점**: `ws/handlers/attack.ts`의 `buildObservedEvent`가 보내는 `combat:observed`도
  * 공격자의 `characterId`·이름을 가시성 게이트 없이 방 점유자 전원에게 싣는다(D7). PHIDDN 공격자는
