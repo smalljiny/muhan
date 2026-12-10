@@ -55,7 +55,12 @@ describe('createDropHandler — 일반 방 버리기', () => {
       'world:room',
     ])
     expect(events[0]).toEqual({ type: 'inventory:removed', ids: [SWORD_ID] })
-    expect(events[1]).toEqual({ type: 'item:dropped', items: ['장검'], sacrificed: false })
+    expect(events[1]).toEqual({
+      type: 'item:dropped',
+      items: ['장검'],
+      sacrificed: false,
+      all: false,
+    })
     expect(events[2]).toMatchObject({
       type: 'world:room',
       roomId: room.roomId,
@@ -134,7 +139,12 @@ describe('createDropHandler — 제물 방(RDUMPR, D9)', () => {
       'item:dropped',
       'character:stats',
     ])
-    expect(events[1]).toEqual({ type: 'item:dropped', items: ['장검'], sacrificed: true })
+    expect(events[1]).toEqual({
+      type: 'item:dropped',
+      items: ['장검'],
+      sacrificed: true,
+      all: false,
+    })
     expect(events[2]).toMatchObject({ type: 'character:stats', gold: 110, experience: 52 })
   })
 
@@ -242,7 +252,7 @@ describe('createDropHandler — 지목·조립 방어선', () => {
 
       expect(events.slice(0, 2)).toEqual([
         { type: 'inventory:removed', ids: [SWORD_ID] },
-        { type: 'item:dropped', items: ['장검'], sacrificed: false },
+        { type: 'item:dropped', items: ['장검'], sacrificed: false, all: true },
       ])
       expect(h.registry.get(ACTOR_ID)?.inventory).toEqual([])
       expect(h.marks).toEqual([['objectDeleted', SWORD_ID]])

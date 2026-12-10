@@ -23,11 +23,14 @@ export const inventoryRemovedEventSchema = z.strictObject({
 })
 
 // 버리기 결과 — **본인에게만**. items는 버린 이름 목록(소지품 정렬 순서, 단일 버리기도 1개 목록)이고,
-// sacrificed는 제물 방(RDUMPR)에서 물건이 사라졌는지다. 바뀐 소지금·경험치는 뒤이은 character:stats가 알린다.
+// sacrificed는 제물 방(RDUMPR)에서 물건이 사라졌는지다. all은 `모두` 버리기인지다(단일 false) — 제물 보상이
+// 단일은 금화·경험치, `모두`는 금화만이라 클라가 보상 문구를 가른다. 바뀐 소지금·경험치는 뒤이은
+// character:stats가 알린다.
 export const itemDroppedEventSchema = z.strictObject({
   type: z.literal('item:dropped'),
   items: z.array(z.string()).min(1),
   sacrificed: z.boolean(),
+  all: z.boolean(),
 })
 
 // 금화 버리기 결과 — **본인에게만**. amount는 버린 금액, gold는 버린 뒤 소지금 스냅샷이다(item:gotGold 선례).

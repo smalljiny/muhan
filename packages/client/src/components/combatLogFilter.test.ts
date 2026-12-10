@@ -207,7 +207,7 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
     index: 0,
   },
   'inventory:removed': { type: 'inventory:removed', ids: ['o1'] },
-  'item:dropped': { type: 'item:dropped', items: ['단검'], sacrificed: false },
+  'item:dropped': { type: 'item:dropped', items: ['단검'], sacrificed: false, all: false },
   'item:droppedGold': { type: 'item:droppedGold', amount: 10, gold: 527 },
   'item:put': { type: 'item:put', items: ['단검'], containerName: '자루', destroyed: [] },
   'item:taken': { type: 'item:taken', items: ['단검'], containerName: '자루', gold: null },

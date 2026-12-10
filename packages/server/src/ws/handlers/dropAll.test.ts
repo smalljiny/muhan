@@ -58,7 +58,12 @@ describe('handleDropAll — 일반 방', () => {
       'world:room',
     ])
     expect(events[0]).toEqual({ type: 'inventory:removed', ids: [SWORD_ID, SHIELD_ID] })
-    expect(events[1]).toEqual({ type: 'item:dropped', items: ['장검', '방패'], sacrificed: false })
+    expect(events[1]).toEqual({
+      type: 'item:dropped',
+      items: ['장검', '방패'],
+      sacrificed: false,
+      all: true,
+    })
     expect(events[2]).toMatchObject({ type: 'world:room', roomId: room.roomId })
   })
 
@@ -129,7 +134,12 @@ describe('handleDropAll — 제물 방(RDUMPR, D9)', () => {
       'character:stats',
     ])
     expect(events[0]).toEqual({ type: 'inventory:removed', ids: [SWORD_ID, SHIELD_ID] })
-    expect(events[1]).toEqual({ type: 'item:dropped', items: ['장검', '방패'], sacrificed: true })
+    expect(events[1]).toEqual({
+      type: 'item:dropped',
+      items: ['장검', '방패'],
+      sacrificed: true,
+      all: true,
+    })
     expect(events[2]).toMatchObject({ type: 'character:stats', gold: 120, experience: 50 })
   })
 

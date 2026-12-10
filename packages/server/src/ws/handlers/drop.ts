@@ -120,7 +120,7 @@ function dropObject(
   sendItemObservers(deps, room, characterId, droppedObserved(object), { roomView: true })
   return [
     { type: 'inventory:removed', ids: [object._id] },
-    { type: 'item:dropped', items: [object.name], sacrificed: false },
+    { type: 'item:dropped', items: [object.name], sacrificed: false, all: false },
     roomViewFor(deps, room, characterId),
   ]
 }
@@ -153,7 +153,7 @@ function sacrificeObject(
   sendItemObservers(deps, room, character._id, droppedObserved(object), { roomView: false })
   return [
     { type: 'inventory:removed', ids: [object._id] },
-    { type: 'item:dropped', items: [object.name], sacrificed: true },
+    { type: 'item:dropped', items: [object.name], sacrificed: true, all: false },
     statsEvent,
   ]
 }

@@ -58,7 +58,7 @@ function removedAndDropped(
 ): readonly ServerEvent[] {
   return [
     { type: 'inventory:removed', ids: objects.map((object) => object._id) },
-    { type: 'item:dropped', items: objects.map((object) => object.name), sacrificed },
+    { type: 'item:dropped', items: objects.map((object) => object.name), sacrificed, all: true },
   ]
 }
 

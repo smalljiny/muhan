@@ -100,9 +100,9 @@ describe('serverEventSchema (아이템 이벤트)', () => {
   })
 
   describe('item:dropped', () => {
-    const valid = { type: 'item:dropped', items: ['검'], sacrificed: false }
+    const valid = { type: 'item:dropped', items: ['검'], sacrificed: false, all: false }
 
-    it('items·sacrificed를 그대로 싣고 통과한다', () => {
+    it('items·sacrificed·all을 그대로 싣고 통과한다', () => {
       expect(serverEventSchema.parse(valid)).toEqual(valid)
     })
 
@@ -110,10 +110,16 @@ describe('serverEventSchema (아이템 이벤트)', () => {
       expect(serverEventSchema.safeParse({ ...valid, sacrificed: true }).success).toBe(true)
     })
 
+    it('`모두` 버리기 all true를 허용한다', () => {
+      expect(serverEventSchema.safeParse({ ...valid, all: true }).success).toBe(true)
+    })
+
     it.each([
       ['빈 items', { items: [] }],
       ['sacrificed 불리언 아님', { sacrificed: 'no' }],
       ['sacrificed 누락', { sacrificed: undefined }],
+      ['all 불리언 아님', { all: 'yes' }],
+      ['all 누락', { all: undefined }],
       ['미지 필드', { correlationId: 'd1' }],
     ])('%s를 거부한다', (_label, patch) => {
       expect(serverEventSchema.safeParse({ ...valid, ...patch }).success).toBe(false)
