@@ -97,3 +97,22 @@ export function giveMoney(
   }
   return { fromGoldAfter: fromGold - amt, toGoldAfter: toGold + amt }
 }
+
+/** 0 이상의 안전한 정수인지 — `pickupMoney`가 gold·value에 거는 잔액 조건을 던지지 않고 판정한다. */
+function isNonNegativeSafeInt(n: number): boolean {
+  return Number.isSafeInteger(n) && n >= 0
+}
+
+/**
+ * 금화 가산 범위 판정 — 가산 결과가 저장 계약(0 이상의 안전한 정수) 안에 머무는지. `pickupMoney`가 gold·value를
+ * 모두 0 이상 정수로 단언하므로 두 입력을 같은 기준으로 먼저 거른다. 줍기(`items/get.ts` 7행 overflow — `모두`
+ * 줍기 `items/all.ts`도 그 판정을 거친다)·단일 꺼내기(`items/take.ts`)·`모두` 꺼내기(`items/allContainer.ts`)가
+ * 같은 기준을 쓴다.
+ */
+export function isAddableAmount(gold: number, value: number): boolean {
+  return (
+    isNonNegativeSafeInt(gold) &&
+    isNonNegativeSafeInt(value) &&
+    gold + value <= Number.MAX_SAFE_INTEGER
+  )
+}

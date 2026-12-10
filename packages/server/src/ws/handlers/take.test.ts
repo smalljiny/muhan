@@ -361,23 +361,20 @@ describe('createTakeHandler — 지목·조립 방어선', () => {
       'all+이름 필터',
       { type: 'item:take', all: true, target: '장', containerTarget: '자루', id: 'c1' },
     ],
-  ])('%s는 아직 지원하지 않아 rule_rejected, 상태·은신 불변', (_label, command) => {
-    const h = setupItemHandler({ inventory: [bag()] })
-    const before = h.registry.get(ACTOR_ID)
+  ])('%s는 `모두` 꺼내기로 처리해 item:taken을 돌려주고 은신을 푼다', (_label, command) => {
+    // OHIDDN 내용물은 `모두` 대상에서 빠지므로(1068) 숨김 없는 내용물로 본다.
+    const h = setupItemHandler({ inventory: [bag([swordContained({ flags: NO_FLAGS })])] })
 
     const events = normalizeHandlerEvents(createTakeHandler(h.deps)(command, ACTOR))
 
-    expect(events).toEqual([
-      {
-        type: 'error',
-        code: 'rule_rejected',
-        message: '아직 지원하지 않는 명령입니다.',
-        correlationId: 'c1',
-      },
-    ])
-    expect(h.registry.get(ACTOR_ID)).toBe(before)
-    expect(h.marks).toEqual([])
-    expect(h.deps.releaseStealth).not.toHaveBeenCalled()
+    expect(events[0]).toEqual({
+      type: 'item:taken',
+      items: ['장검'],
+      containerName: '자루',
+      gold: null,
+    })
+    expect(events.map((event) => event.type)).toEqual(['item:taken', 'inventory:added'])
+    expect(h.deps.releaseStealth).toHaveBeenCalledWith(ACTOR_ID)
   })
 
   it.each<[string, ClientCommand]>([

@@ -9,9 +9,13 @@ import {
   type WeightNode,
 } from 'shared'
 import { F_ISSET, OCONTN, OINVIS, PDINVI } from '../world/hexFlags.js'
-import { resolveContainer, type ContainerSelector } from './containerTarget.js'
+import {
+  resolveContainer,
+  type ContainerSelector,
+  type ContainerTarget,
+} from './containerTarget.js'
 import { toWeightNode } from './carryState.js'
-import { isAddableAmount } from './get.js'
+import { isAddableAmount } from '../economy/moneyService.js'
 import { MONEY } from './taxonomy.js'
 
 /**
@@ -102,8 +106,16 @@ function findContentIndex<T extends ContentLike>(
   return found === undefined ? -1 : contents.indexOf(found)
 }
 
-/** 1~3행 — 컨테이너·내용물 해석. 실패면 거부 outcome. */
-function resolveSource(input: TakeInput): TakeSource | TakeOutcome {
+/** 꺼내기 컨테이너 게이트 결과 — 단일·`모두` 꺼내기가 공유한다. */
+export type TakeContainerGate =
+  | { readonly kind: 'container-not-found' }
+  | { readonly kind: 'not-container' }
+  | { readonly kind: 'found'; readonly target: ContainerTarget }
+
+/** 1~2행 — 컨테이너 탐색과 OCONTN 판정(822-848). `모두` 분기(850-857)는 이 뒤다. */
+export function resolveTakeContainer(
+  input: Pick<TakeInput, 'inventory' | 'room' | 'container' | 'observerFlags'>,
+): TakeContainerGate {
   const target = resolveContainer({
     inventory: input.inventory,
     room: input.room,
@@ -112,6 +124,14 @@ function resolveSource(input: TakeInput): TakeSource | TakeOutcome {
   })
   if (target === undefined) return { kind: 'container-not-found' }
   if (!F_ISSET(target.container.flags, OCONTN)) return { kind: 'not-container' }
+  return { kind: 'found', target }
+}
+
+/** 1~3행 — 컨테이너·내용물 해석. 실패면 거부 outcome. */
+function resolveSource(input: TakeInput): TakeSource | TakeOutcome {
+  const gate = resolveTakeContainer(input)
+  if (gate.kind !== 'found') return gate
+  const { target } = gate
 
   if (target.location === 'floor') {
     const { container } = target

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { compareIdBytes, type ObjectInstance } from 'shared'
-import { insertById } from './inventoryOrder.js'
+import { insertAllById, insertById } from './inventoryOrder.js'
 import { makeObjectInstance } from './objectFixtures.testutil.js'
 
 /**
@@ -89,5 +89,34 @@ describe('insertById', () => {
     expect(result.inventory[2]).toBe(second)
     expect(result.index).toBe(1)
     expect(result.inventory[result.index]).toBe(added)
+  })
+})
+
+describe('insertAllById', () => {
+  it('문서를 차례로 정렬 삽입하고 항목별로 그 시점 위치를 돌려준다', () => {
+    const first = doc(KOREAN)
+    const second = doc(OBJECT_ID)
+    const inventory = [doc(SEED)]
+    const result = insertAllById(inventory, [first, second])
+    expect(ids(result.inventory)).toEqual([OBJECT_ID, SEED, KOREAN])
+    // KOREAN은 넣을 당시 [SEED] 뒤(1), OBJECT_ID는 [SEED, KOREAN] 앞(0)이다.
+    expect(result.inserted).toEqual([
+      { doc: first, index: 1 },
+      { doc: second, index: 0 },
+    ])
+  })
+
+  it('빈 문서 목록이면 같은 내용의 인벤과 빈 inserted를 돌려준다', () => {
+    const inventory = [doc(SEED)]
+    const result = insertAllById(inventory, [])
+    expect(ids(result.inventory)).toEqual([SEED])
+    expect(result.inserted).toEqual([])
+  })
+
+  it('입력 배열을 변형하지 않는다', () => {
+    const inventory = [doc(SEED)]
+    const snapshot = structuredClone(inventory)
+    insertAllById(inventory, [doc(KOREAN), doc(OBJECT_ID)])
+    expect(inventory).toEqual(snapshot)
   })
 })

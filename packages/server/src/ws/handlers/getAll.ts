@@ -2,6 +2,7 @@ import type {
   Character,
   ClientCommand,
   ItemInstance,
+  ObjectInstance,
   OwnedObject,
   RoomNode,
   ServerEvent,
@@ -12,7 +13,7 @@ import type { MarkObjectDirty } from '../../save/markObjectDirty.js'
 import { pickupMoney } from '../../economy/moneyService.js'
 import { planGetAll, type GetAllOutcome } from '../../items/all.js'
 import { carryState } from '../../items/carryState.js'
-import { insertById } from '../../items/inventoryOrder.js'
+import { insertAllById } from '../../items/inventoryOrder.js'
 import { MONEY } from '../../items/taxonomy.js'
 import { toOwnedObject } from '../../items/toOwnedObject.js'
 import { toInventoryItemView } from '../inventoryView.js'
@@ -98,25 +99,6 @@ function preparePicked(
   })
 }
 
-/** 소지품에 문서를 차례로 정렬 삽입한다 — 새 배열과 항목별 `inventory:added`(그 시점 index). */
-function insertAll(
-  inventory: LiveCharacter['inventory'],
-  docs: readonly OwnedObject[],
-): { readonly inventory: LiveCharacter['inventory']; readonly added: readonly ServerEvent[] } {
-  return docs.reduce<{ inventory: LiveCharacter['inventory']; added: readonly ServerEvent[] }>(
-    (acc, doc) => {
-      const inserted = insertById(acc.inventory, doc)
-      const event: ServerEvent = {
-        type: 'inventory:added',
-        item: toInventoryItemView(doc),
-        index: inserted.index,
-      }
-      return { inventory: inserted.inventory, added: [...acc.added, event] }
-    },
-    { inventory, added: [] },
-  )
-}
-
 /** 상태 변경·마킹·통지 — 준비가 끝난 `picked`(1개 이상)로만 부른다. */
 function commitGetAll(
   deps: GetAllDeps,
@@ -134,7 +116,12 @@ function commitGetAll(
   const character: Character = { ...live.character, gold }
   // 상태를 바꾸기 전에 응답 스탯을 만든다 — 파생이 던져도 방·레지스트리가 바뀌지 않게 한다(pickUpMoney 선례).
   const stats = hasMoney ? [characterStatsEvent(character, now)] : []
-  const { inventory, added } = insertAll(live.inventory, docs)
+  const { inventory, inserted } = insertAllById<ObjectInstance>(live.inventory, docs)
+  const added = inserted.map(({ doc, index }): ServerEvent => ({
+    type: 'inventory:added',
+    item: toInventoryItemView(doc),
+    index,
+  }))
 
   // 상태 변경은 여기서부터다.
   for (const entry of picked) room.items.splice(room.items.indexOf(entry.item), 1)
