@@ -6,11 +6,8 @@ import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { EntryLogger } from '../../world/liveCharacterEntry.js'
 import type { ResolveCharacterName } from '../../world/roomTargetResolvers.js'
-import {
-  createRoomViewProjector,
-  projectRoomView,
-  type IsOccupantHidden,
-} from '../../world/roomView.js'
+import { createRoomViewProjector, projectRoomView } from '../../world/roomView.js'
+import type { ResolveActorFlags } from '../../world/occupantVisibility.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { pickupMoney } from '../../economy/moneyService.js'
 import { resolveGet, type GetOutcome } from '../../items/get.js'
@@ -35,7 +32,7 @@ import type { ReleaseStealth } from '../stealthRelease.js'
  * `character.currentRoom`)다. `now`는 관찰자 P-flag 합성 시점이다(`worldClock.currentTick()` 도메인).
  * `markCharacterDirty`(금화)·`markObjectDirty`(일반 아이템 소유 문서)는 write-behind 영속화 seam이다.
  * `newObjectId`는 새 소유 문서 `_id`(Mongo ObjectId 16진 문자열) 생성기다 — 테스트가 결정적 시퀀스를 넣는다.
- * `resolveCharacterName`·`isOccupantHidden`·`sendToRoom`은 wiring이 world:room 생산자·presence 방송기에 준 것과
+ * `resolveCharacterName`·`resolveActorFlags`·`sendToRoom`은 wiring이 world:room 생산자·presence 방송기에 준 것과
  * **같은 인스턴스**다(#3). `sendToRoom`은 수신자별 실패를 삼키지만, 핸들러는 그래도 하위 단계별로 격리한다.
  * `logger`는 그 격리 로그용이다.
  */
@@ -47,8 +44,8 @@ export interface GetHandlerDeps {
   readonly markObjectDirty: MarkObjectDirty
   readonly newObjectId: () => string
   readonly resolveCharacterName: ResolveCharacterName
-  /** 방 뷰 점유자 은신(PHIDDN) 판정 — 본인·관찰자 방 뷰를 받는 사람 기준으로 투영한다(#247). */
-  readonly isOccupantHidden: IsOccupantHidden
+  /** 방 뷰 점유자 은신·투명 판정용 캐릭터 flags 리졸버(PHIDDN·PINVIS·관찰자 PDINVI) — 본인·관찰자 방 뷰를 받는 사람 기준으로 투영한다(#247). */
+  readonly resolveActorFlags: ResolveActorFlags
   readonly sendToRoom: SendToRoom
   /** 은신 해제 헬퍼(#247) — 지목 검증 뒤 판정 전에 줍는 사람의 은신을 푼다. 다른 해제 지점과 같은 참조다(#3). */
   readonly releaseStealth: ReleaseStealth
@@ -94,7 +91,10 @@ function rejectMessage(outcome: Exclude<GetOutcome, SuccessOutcome>): string {
  * 방 뷰는 수신자별 빌더로 투영해 관찰자마다 숨은 점유자를 뺀다(#247).
  */
 function sendToObservers(
-  deps: Pick<GetHandlerDeps, 'sendToRoom' | 'resolveCharacterName' | 'isOccupantHidden' | 'logger'>,
+  deps: Pick<
+    GetHandlerDeps,
+    'sendToRoom' | 'resolveCharacterName' | 'resolveActorFlags' | 'logger'
+  >,
   room: RoomNode,
   actorId: string,
   item: ItemInstance,
@@ -114,15 +114,15 @@ function sendToObservers(
   })
 
   isolateCall(logError, { ...fields, step: 'room' }, '줍기 관찰자 방 뷰 전송 실패', () => {
-    // 관찰자 기준 방 뷰 — 숨은(PHIDDN) 다른 점유자를 뺀다(본인은 남긴다, D8). 투영기는 전송 1회에 하나다.
-    const project = createRoomViewProjector(room, deps.resolveCharacterName, deps.isOccupantHidden)
+    // 관찰자 기준 방 뷰 — 숨은(PHIDDN)·관찰자가 감지하지 못하는 투명(PINVIS) 다른 점유자를 뺀다(본인은 남긴다, D8). 투영기는 전송 1회에 하나다.
+    const project = createRoomViewProjector(room, deps.resolveCharacterName, deps.resolveActorFlags)
     deps.sendToRoom(room, (observerId) => ({ type: 'world:room', ...project(observerId) }), exclude)
   })
 }
 
-/** 관찰자 `observerId` 기준 방 뷰 — 숨은(PHIDDN) 다른 점유자를 뺀다(본인은 남긴다, D8). */
+/** 관찰자 `observerId` 기준 방 뷰 — 숨은(PHIDDN)·관찰자가 감지하지 못하는 투명(PINVIS) 다른 점유자를 뺀다(본인은 남긴다, D8). */
 function roomViewFor(
-  deps: Pick<GetHandlerDeps, 'resolveCharacterName' | 'isOccupantHidden'>,
+  deps: Pick<GetHandlerDeps, 'resolveCharacterName' | 'resolveActorFlags'>,
   room: RoomNode,
   observerId: string,
 ): ServerEvent {
@@ -130,7 +130,7 @@ function roomViewFor(
     type: 'world:room',
     ...projectRoomView(room, deps.resolveCharacterName, {
       observerId,
-      isOccupantHidden: deps.isOccupantHidden,
+      resolveActorFlags: deps.resolveActorFlags,
     }),
   }
 }

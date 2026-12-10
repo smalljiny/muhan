@@ -15,6 +15,7 @@ import {
 } from '../../world/liveCharacterRegistry.js'
 import {
   flagsHex,
+  HIDDEN_FLAGS,
   makeCreature,
   makeItem,
   makeRoom,
@@ -112,7 +113,7 @@ function eventFor(
 }
 
 /** 행위자 본인 기준·숨은 점유자 없음 — 본인 반환 world:room 기대값의 가시성. */
-const ACTOR_VIEW = { observerId: ACTOR_ID, isOccupantHidden: () => false } as const
+const ACTOR_VIEW = { observerId: ACTOR_ID, resolveActorFlags: () => '' } as const
 
 function makeDeps(options: {
   character?: Character
@@ -160,7 +161,7 @@ function makeDeps(options: {
     markObjectDirty,
     newObjectId,
     resolveCharacterName,
-    isOccupantHidden: (id: string) => hidden.has(id),
+    resolveActorFlags: (id: string) => (hidden.has(id) ? HIDDEN_FLAGS : ''),
     sendToRoom,
     releaseStealth,
     logger,

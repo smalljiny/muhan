@@ -6,7 +6,8 @@ import type { EntryLogger } from '../world/liveCharacterEntry.js'
 import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
-import { createRoomViewProjector, type IsOccupantHidden } from '../world/roomView.js'
+import { createRoomViewProjector } from '../world/roomView.js'
+import type { ResolveActorFlags } from '../world/occupantVisibility.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
 import { computeRoundAudience, projectCombatRound } from './combatRoundProjection.js'
 import { sendRevivalNotice } from './revivalNotice.js'
@@ -65,8 +66,8 @@ export interface CombatRoundNotifierDeps {
   readonly resolveRoomById: (roomId: number) => RoomNode | undefined
   /** 방 뷰 점유자 이름 — 공격 핸들러와 **같은 인스턴스**(liveWorldWiring 불변식 #3). */
   readonly resolveCharacterName: ResolveCharacterName
-  /** 방 뷰 점유자 은신(PHIDDN) 판정 — 다른 world:room 생산자와 **같은 인스턴스**(4·5단계 수신자별 투영). */
-  readonly isOccupantHidden: IsOccupantHidden
+  /** 방 뷰 점유자 은신·투명 판정용 캐릭터 flags 리졸버(PHIDDN·PINVIS·관찰자 PDINVI) — 다른 world:room 생산자와 **같은 인스턴스**(4·5단계 수신자별 투영). */
+  readonly resolveActorFlags: ResolveActorFlags
   /** 방 송신기 — presence 방송기에 준 것과 **같은 인스턴스**(4단계 방 뷰를 방 점유자 전원에게 보낸다). */
   readonly sendToRoom: SendToRoom
   /** 기존 presence 방송기(진입 코어·이동 seam과 같은 인스턴스). */
@@ -141,12 +142,12 @@ function sendStats(ctx: RoundContext, characterId: string): void {
  * 이동 알림이 반드시 실행된다.
  */
 function sendRoomViews(ctx: RoundContext, room: RoomNode): void {
-  // 관찰자 `observerId` 기준 방 뷰 — 숨은(PHIDDN) 점유자는 관찰자 본인이 아니면 빠진다. 투영기는 전송 1회에
+  // 관찰자 `observerId` 기준 방 뷰 — 숨은(PHIDDN)·관찰자가 감지하지 못하는 투명(PINVIS) 점유자는 관찰자 본인이 아니면 빠진다. 투영기는 전송 1회에
   // 하나라 점유자 은신 판정·이름을 관찰자끼리 재사용한다.
   const project = createRoomViewProjector(
     room,
     ctx.deps.resolveCharacterName,
-    ctx.deps.isOccupantHidden,
+    ctx.deps.resolveActorFlags,
   )
   ctx.deps.sendToRoom(room, (observerId): ServerEvent => ({
     type: 'world:room',
@@ -166,7 +167,7 @@ function revivalStep(ctx: RoundContext, characterId: string, from: RoomNode): vo
     {
       resolveRoomById: deps.resolveRoomById,
       resolveCharacterName: deps.resolveCharacterName,
-      isOccupantHidden: deps.isOccupantHidden,
+      resolveActorFlags: deps.resolveActorFlags,
       presence: deps.presence,
       sendToCharacter: deps.sendToCharacter,
       logError: ctx.logError,

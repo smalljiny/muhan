@@ -57,6 +57,7 @@
 // - fullHeal: `체력이 모두 회복되었습니다.`
 // - cure: poison `독이 해독되었습니다.` / disease `병이 치료되었습니다.` / blind `눈이 다시 보입니다.`
 // magic:received(타인이 나에게 건 지원 주문)는 `<actor>이(가) 당신에게 <spell> 주문을 걸었습니다. <E>`로 쓴다.
+// actor가 null(시전자가 투명, #229 D20)이면 주어를 `누군가가`로 쓴다.
 // magic:observed(같은 방 다른 플레이어의 시전 관찰)는 target.kind로 가른다.
 // - creature: `<actor>이(가) <spell> 주문을 <name>에게 외웁니다.` killed면 뒤에 `<actor>이(가) <name>을(를) 죽여버렸습니다.`
 // - player(지원 주문 타인 시전): `<actor>이(가) <spell> 주문을 <name>에게 외웁니다.` — 사망이 없어 처치 문장이 없다.
@@ -80,6 +81,16 @@
 // - 반탄: charm magic8.c:751
 // 반탄 원문이 없는 effect의 resisted:true(스키마 refine이 막는다)는 기본(원시 JSON) 표시를 따른다.
 // 디버프 spell_fail은 기존 outcome failed 문구(`당신의 주문이 실패했습니다.`)를 쓴다.
+//
+// 버프 시전(#229)도 주문별 오라클 원문을 쓴다(D15). 표·원문 위치·변환 규칙은 buffMessages.ts 머리 주석이다.
+// - magic:cast buffed(본인): target self면 자기 시전 본문, player면 타인 시전 본문. extended면 그 분기의 RPMEXT 줄을
+//   A형은 본문 앞, B형은 본문 뒤에 붙인다. magic:buffReceived(대상): actor가 null이면 주어 `누군가가`(D20).
+//   magic:buffObserved(관찰자): target으로 자기·타인 관찰 문구를 고른다. 발광 + player 대상(스키마 refine이 막아
+//   와이어로는 오지 않는다)은 기본(원시 JSON) 표시를 따른다. 버프 spell_fail은 기존 outcome failed 문구를 쓴다.
+// world:unveiled(투명 해제)는 cause별 오라클 해제 지점 원문(스펙 §3.1.4)을 쓴다. actor.characterId가
+// selfCharacterId면 본인 문구, 아니면(null 포함) 방 문구다. 원문 위치: offensive magic1.c:849-850 /
+// befuddle magic3.c:695-697 / blind magic8.c:211-212 / fear magic8.c:323-324 / silence magic8.c:461-462 /
+// attack command5.c:133-134. 방 문구의 `%M이`는 `이(가)`로 병기하고 오타("모습니"·"나타나개")는 원문 그대로다.
 //
 // chat:said(방 채팅 등 채널 발화)는 `[<채널 표시>] <speakerName>: <text>` 한 줄로 쓴다. 채널 표시는 say면 `말`,
 // 그 밖의 채널(yell·broadcast·emote)은 채널 이름 그대로다(`[yell] 가람: …`). 본인 발화도 같은 형태로 쓴다 —
@@ -126,7 +137,9 @@ import {
   type ServerEvent,
   type SupportEffect,
   type SupportTarget,
+  type UnveilCause,
 } from 'shared/protocol'
+import { describeBuffCast, describeBuffObserved, describeBuffReceived } from './buffMessages'
 import { formatNameGroup, groupAdjacentNames } from './groupAdjacentNames'
 
 type CombatRoundEvent = Extract<ServerEvent, { type: 'combat:round' }>
@@ -146,6 +159,26 @@ type CharacterOptionsEvent = Extract<ServerEvent, { type: 'character:options' }>
 type ClearedOptionKey = Extract<ServerEvent, { type: 'character:optionCleared' }>['option']
 
 const HIDE_ATTEMPT_TEXT = '당신은 애써 숨어보려고 합니다.'
+// 투명 해제 문구 — cause별 본인·방 원문. Record라 cause 값이 늘면 키 누락이 컴파일 오류로 드러난다.
+const UNVEIL_TEXT: Readonly<
+  Record<UnveilCause, { readonly self: string; readonly room: (actor: string) => string }>
+> = {
+  offensive: {
+    self: '당신의 모습이 원래대로 돌아왔습니다.',
+    room: (a) => `${a}이(가) 모습이 나타납니다.`,
+  },
+  befuddle: {
+    self: '당신의 모습이 보이기 시작합니다.',
+    room: (a) => `${a}이(가) 보이기 시작합니다.`,
+  },
+  blind: { self: '당신의 모습이 드러납니다.', room: (a) => `${a}의 모습니 나타나기 시작합니다.` },
+  fear: { self: '당신의 모습이 드러납니다.', room: (a) => `${a}의 모습이 나타나기 시작합니다.` },
+  silence: { self: '당신의 모습이 드러납니다.', room: (a) => `${a}의 모습이 나타나개 시작합니다.` },
+  attack: {
+    self: '당신의 모습이 서서히 드러났습니다.',
+    room: (a) => `${a}의 모습이 서서히 드러났습니다.`,
+  },
+}
 const OPTION_CLEARED_TEXT: Readonly<Record<ClearedOptionKey, string>> = {
   wimpy: '도망수치 설정이 해제되었습니다.',
 }
@@ -212,6 +245,19 @@ export function describeEvent(
   }
   if (event.type === 'magic:debuffObserved') {
     return describeDebuffObserved(event)
+  }
+  if (event.type === 'magic:buffReceived') {
+    return describeBuffReceived(event.effect, event.actor) ?? JSON.stringify(event)
+  }
+  if (event.type === 'magic:buffObserved') {
+    return (
+      describeBuffObserved(event.effect, event.actor.name, event.target) ?? JSON.stringify(event)
+    )
+  }
+  if (event.type === 'world:unveiled') {
+    const isSelf = selfCharacterId !== null && event.actor.characterId === selfCharacterId
+    const text = UNVEIL_TEXT[event.cause]
+    return isSelf ? text.self : text.room(event.actor.name)
   }
   if (event.type === 'chat:said') {
     return describeChatSaid(event)
@@ -366,6 +412,8 @@ function describeMagicCast(event: MagicCastEvent): string {
       ])
     case 'debuffed':
       return describeDebuffed(event)
+    case 'buffed':
+      return describeBuffCast(event.effect, event.target, event.extended) ?? JSON.stringify(event)
   }
 }
 
@@ -501,9 +549,15 @@ function describeDebuffObserved(event: DebuffObservedEvent): string {
 
 function describeMagicReceived(event: MagicReceivedEvent): string {
   return joinSentences([
-    `${event.actor.name}이(가) 당신에게 ${event.spellName} 주문을 걸었습니다.`,
+    `${actorSubject(event.actor)} 당신에게 ${event.spellName} 주문을 걸었습니다.`,
     describeSupportEffect(event.effect),
   ])
+}
+
+// 대상 통지의 주어 — actor가 null이면 시전자가 수신자에게 투명하다는 뜻이라 원본처럼 `누군가가`로 쓴다(#229 D20).
+// "누군가"는 받침이 없는 고정 낱말이라 조사를 확정한다. 이름은 combat:aggro 선례대로 `이(가)`를 병기한다.
+function actorSubject(actor: MagicReceivedEvent['actor']): string {
+  return actor === null ? '누군가가' : `${actor.name}이(가)`
 }
 
 // 지원 주문 대상 표시 — 조사 `에게`까지 붙인 형태다.

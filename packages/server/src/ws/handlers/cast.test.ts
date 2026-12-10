@@ -374,9 +374,9 @@ describe('createCastHandler — ①~⑥ 거부는 전투상태를 조립하지 �
       message: '2초동안 기다리세요.',
     },
     {
-      label: '⑥ 공격도 지원도 아닌 주문(버프)',
+      label: '⑥ 공격도 지원도 아닌 주문(이동 축지법)',
       options: {},
-      command: castCommand(nameOf(SPELL_NO.SBLESS)),
+      command: castCommand(nameOf(SPELL_NO.STELEP)),
       message: '아직 쓸 수 없는 주문입니다.',
     },
   ]
@@ -822,7 +822,7 @@ describe('createCastHandler — 은신 해제', () => {
   it('⑥ 미지원 주문 거부는 ⑤ 통과 뒤라 은신을 푼다', () => {
     const h = castSetup({ character: hiddenCaster() })
 
-    const events = run(h.handler, castCommand(nameOf(SPELL_NO.SBLESS)))
+    const events = run(h.handler, castCommand(nameOf(SPELL_NO.STELEP)))
 
     expect(events).toEqual([expect.objectContaining({ message: '아직 쓸 수 없는 주문입니다.' })])
     expectReleased(h)

@@ -32,8 +32,11 @@ import type { AttackHandlerDeps } from './attack.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
 import { withOpenerAwards } from '../withOpenerAwards.js'
 import { buildMagicCastEvent, buildMagicObservedEvent, type CastExecution } from './castEvents.js'
+import { createCastBuff } from './castBuff.js'
 import { createCastDebuff } from './castDebuff.js'
 import { createCastSupport } from './castSupport.js'
+import { castUnveil } from './castUnveil.js'
+import { withLead } from '../invisibilityRelease.js'
 
 /**
  * cast 핸들러 의존성 seam — attack 핸들러와 **같은 seam 집합**에 벽시계 하나를 더한다(스펙 §3.3 조립:
@@ -80,8 +83,9 @@ function castAtCreature(
  *
  * 단계: 사전 게이트 ①~⑧ → 대상 해석 → 전투상태 등록 → 실행(몬스터·자기) → 관찰자·기여자 통지 → 반영 → 응답.
  * 게이트 ⑥이 지원 주문(`kind: 'support'`)이면 여기서 `castSupport.ts`(`createCastSupport`)로 넘기고, 디버프
- * 주문(`kind: 'debuff'`)이면 `castDebuff.ts`(`createCastDebuff`)로 넘긴다(몬스터 대상 6종, #230). 아래 설명은
- * 공격 경로(`kind: 'offensive'`)에 대한 것이다.
+ * 주문(`kind: 'debuff'`)이면 `castDebuff.ts`(`createCastDebuff`)로 넘긴다(몬스터 대상 6종, #230). 버프 주문
+ * (`kind: 'buff'`)이면 `castBuff.ts`(`createCastBuff`)로 넘긴다(자기·같은 방 플레이어 대상 14종, #229 — 투명을 풀지
+ * 않는다, D9). 아래 설명은 공격 경로(`kind: 'offensive'`)에 대한 것이다.
  * 게임 규칙(마나 소비·spell_fail·피해·도술사 차단·적대 등록·사망)은 `magic/castOffensive`가, 게이트·대상
  * 해석은 `ws/castGates`(부작용 없음)가 담당한다. 핸들러는 라이브 상태 조회·결과 사상·되쓰기만 한다.
  *
@@ -96,6 +100,13 @@ function castAtCreature(
  * `ok || passedWait`이면 `releaseStealth`로 푼다 — ①~⑤ 거부는 풀지 않고 ⑥ 미지원 주문 거부·⑦·⑧·대상 거부·
  * 성공(공격·지원 경로 모두)은 푼다. 이후 단계(조립·대상 해석·지원 경로)는 해제된 엔트리와 재합성 flags를 쓰고,
  * 관찰자 통지는 해제 뒤라 숨은 채로 시전자 이름이 방에 나가지 않는다.
+ *
+ * ## 투명 해제 (#229, 스펙 §3.8)
+ * 오라클 `offensive_spell`은 마나·습득 게이트 뒤·대상 탐색 전에 PINVIS를 푼다(magic1.c:846-851). 포트도 ⑦·⑧
+ * (`checkCasterGates`) 통과 직후·`resolveCastTarget` 전에 `castUnveil`(cause `'offensive'`)로 푼다 — ①~⑧ 거부는
+ * 풀지 않고 대상 거부·성공은 푼다. 활성 투명이었으면 응답 첫 자리에 `world:unveiled`를 싣는다. 해제로 엔트리가
+ * 바뀌면 같은 `now`로 flags를 다시 합성하고 같은 carry로 재조립해 전투상태에 PINVIS가 남지 않는다. 디버프
+ * 4종은 `castDebuff.ts`가 같은 단계를 쓰고, 지원 경로는 풀지 않는다(D9).
  *
  * ## ①~⑥ 통과 뒤에만 조립하고, 게이트·대상을 통과한 뒤에만 등록한다
  * ①~⑥은 플래그·방·등록 상태의 `nextCastAt`(미등록 0)만으로 판정한다 — 조립(인벤토리 비례 비용)은 그 뒤다.
@@ -115,6 +126,7 @@ function castAtCreature(
  *
  * 반환:
  *   - 성공 → `[magic:cast, character:stats]`, 처치면 `world:room`을 세 번째로 덧붙인다. correlationId 없음.
+ *     활성 투명을 풀었으면 성공·대상 거부 응답 맨 앞에 `world:unveiled`가 붙는다(#229).
  *   - 관찰자(시전자 제외)는 `hit`·`self`에서만 `magic:observed`(처치면 뒤이어 `world:room`)를 받는다.
  *   - 게이트·대상 거부 → `error{rule_rejected}`(id 반향). 라이브 미등록·방 미해석·재조회 실패 → `error{internal}`.
  *   - 대상 필드가 둘 이상(스키마 refine이 막아 라이브 도달 불가) → `error{bad_payload}`. 시각·라이브 조회 전에 끊는다.
@@ -123,6 +135,7 @@ function castAtCreature(
 export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
   const castSupportPath = createCastSupport(deps)
   const castDebuffPath = createCastDebuff(deps)
+  const castBuffPath = createCastBuff(deps)
   return (
     command: ClientCommand,
     actor: ActorContext,
@@ -194,26 +207,57 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
         selector,
       })
     }
+    if (spellGate.kind === 'buff') {
+      return castBuffPath({
+        command,
+        casterId,
+        live: current,
+        flags: casterFlags,
+        room,
+        now,
+        registered,
+        rule: spellGate.rule,
+        selector,
+      })
+    }
 
     // 전투상태 순수 조립 — 진행 중 전투의 hp·mp·대기시간은 등록 상태에서 이어받는다. 등록은 게이트 뒤다.
-    const state = assemblePlayerCombatState(
+    const assembled = assemblePlayerCombatState(
       current,
       casterFlags,
       registered === undefined ? undefined : toCarry(registered),
     )
 
     // 사전 게이트 ⑦·⑧(부작용 없음) — 조립된 시전자의 class·MP·습득을 본다.
-    const gate = checkCasterGates(toCaster(state), spellGate.spellNo, spellGate.osp)
+    const gate = checkCasterGates(toCaster(assembled), spellGate.spellNo, spellGate.osp)
     if (!gate.ok) return makeErrorEvent('rule_rejected', gate.message, command.id)
+
+    // 투명 해제(#229, magic1.c:846) — ⑦·⑧ 통과 직후·대상 해석 전. 이후 단계는 해제 뒤 flags·재조립 state를 쓰고,
+    //    활성 해제였으면 응답(대상 거부 포함) 첫 자리에 `world:unveiled`가 붙는다.
+    const unveil = castUnveil(deps, {
+      casterId,
+      live: current,
+      flags: casterFlags,
+      state: assembled,
+      registered,
+      now,
+      cause: 'offensive',
+    })
+    const { state } = unveil
     const spellName = spellByNo(gate.spellNo)?.koreanName
     if (spellName === undefined) {
-      return makeErrorEvent('internal', '주문 카탈로그 항목을 찾을 수 없습니다', command.id)
+      const internal = makeErrorEvent(
+        'internal',
+        '주문 카탈로그 항목을 찾을 수 없습니다',
+        command.id,
+      )
+      return withLead(unveil.lead, internal)
     }
 
     // 대상 해석(부작용 없음) — 이름은 몬스터 먼저, 다음 플레이어. id는 해당 종류만(자기 자신 제외·사람 거부·MUNKIL).
-    const target = resolveCastTarget(deps, room, casterId, casterFlags, selector)
+    const target = resolveCastTarget(deps, room, casterId, unveil.flags, selector)
     if (target.kind === 'rejected') {
-      return makeErrorEvent('rule_rejected', target.message, command.id)
+      return withLead(unveil.lead, makeErrorEvent('rule_rejected', target.message, command.id))
     }
 
     // 게이트·대상을 모두 통과했다 — 이제 등록한다(실행이 이 객체를 in-place로 갱신한다).
@@ -247,7 +291,11 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
     // ★ 반영 — 되쓰기 직전 재조회(사망 seam이 엔트리를 교체했을 수 있다).
     const relive = deps.liveRegistry.get(casterId)
     if (relive === undefined) {
-      return makeErrorEvent('internal', '캐릭터 라이브 상태를 찾을 수 없습니다', command.id)
+      // 투명 해제는 이미 일어났다 — 해제 문구 선두를 유지한다(castDebuff와 같은 순서).
+      return withLead(
+        unveil.lead,
+        makeErrorEvent('internal', '캐릭터 라이브 상태를 찾을 수 없습니다', command.id),
+      )
     }
     // 영역 성장은 몬스터 명중만(D13) — 성장량 0이면 applyRealmGrowth가 같은 문서를 돌려준다.
     const realmGrowth = result.kind === 'hit' ? result.outcome.realmGrowth : 0
@@ -269,6 +317,7 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
     deps.markCharacterDirty(casterId, character)
 
     const events: ServerEvent[] = [
+      ...unveil.lead,
       buildMagicCastEvent(spellName, execution),
       characterStatsEvent(character, now),
     ]
@@ -278,7 +327,7 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
         type: 'world:room',
         ...projectRoomView(room, deps.resolveCharacterName, {
           observerId: casterId,
-          isOccupantHidden: deps.isOccupantHidden,
+          resolveActorFlags: deps.resolveActorFlags,
         }),
       })
     }

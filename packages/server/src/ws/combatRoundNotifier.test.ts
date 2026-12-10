@@ -6,7 +6,7 @@ import type { PlayerCombatState } from '../combat/playerState.js'
 import { DEFAULT_REVIVE_ROOM } from '../progression/death.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
-import { makeCreature, makeRoom } from '../world/roomFixtures.testutil.js'
+import { HIDDEN_FLAGS, makeCreature, makeRoom } from '../world/roomFixtures.testutil.js'
 import { createPresenceBroadcaster } from './presenceBroadcaster.js'
 import { createRoomBroadcast } from './roomBroadcast.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
@@ -90,7 +90,7 @@ function setup(rooms: readonly RoomNode[]) {
     sendToCharacter,
     resolveRoomById: (roomId: number) => roomsById.get(roomId),
     resolveCharacterName,
-    isOccupantHidden: (id: string) => hidden.has(id),
+    resolveActorFlags: (id: string) => (hidden.has(id) ? HIDDEN_FLAGS : ''),
     sendToRoom,
     presence: createPresenceBroadcaster({
       resolveCharacterName,
@@ -399,9 +399,9 @@ describe('createCombatRoundNotifier', () => {
       h.place('o1', { hp: 60, mp: 0 })
       h.place('r1', { hp: 60, mp: 0 })
       h.combatRegistry.register(makeState('t1', 50, 10))
-      const isOccupantHidden = vi.fn(h.deps.isOccupantHidden)
+      const resolveActorFlags = vi.fn(h.deps.resolveActorFlags)
 
-      createCombatRoundNotifier({ ...h.deps, isOccupantHidden })(
+      createCombatRoundNotifier({ ...h.deps, resolveActorFlags })(
         makeReport(room, { monsterDied: true }),
       )
 
@@ -410,7 +410,7 @@ describe('createCombatRoundNotifier', () => {
         'o1',
         'r1',
       ])
-      expect(isOccupantHidden).toHaveBeenCalledTimes(3)
+      expect(resolveActorFlags).toHaveBeenCalledTimes(3)
     })
 
     it('몬스터 사망 world:room은 그 방의 스냅샷이며 방을 떠난 수신자는 받지 않는다', () => {

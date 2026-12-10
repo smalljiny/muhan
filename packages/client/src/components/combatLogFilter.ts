@@ -1,7 +1,7 @@
 // 전투 로그 판별 — 수신 이벤트가 전투 로그 패널 대상인지 가리는 순수 함수(스펙 G5).
-// - 대상은 전투·주문 12타입(combat:attacked·combat:round·combat:observed·combat:aggro·combat:flee·
+// - 대상은 전투·주문 15타입(combat:attacked·combat:round·combat:observed·combat:aggro·combat:flee·
 //   combat:upDmgResult·combat:upDmgObserved·combat:upDmgExpired·magic:cast·magic:received·magic:observed·
-//   magic:debuffObserved)이다. 나머지는 이벤트 로그에 남는다.
+//   magic:debuffObserved·magic:buffReceived·magic:buffObserved·world:unveiled)이다. 나머지는 이벤트 로그에 남는다.
 // - 분류표를 Record<ServerEvent['type'], boolean>으로 선언해, shared 프로토콜에 이벤트 타입이 추가되면
 //   분류하지 않은 키가 컴파일 오류로 드러나게 한다(errorLifetime.ts 선례).
 // - shared/protocol의 타입만 import한다 — wsClient.ts를 import하지 않아 클라 모듈 사이에 새 순환을 만들지
@@ -33,6 +33,12 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'magic:observed': true,
   // 같은 방 다른 플레이어의 디버프 시전 관찰(magic:observed 선례).
   'magic:debuffObserved': true,
+  // 타인이 나에게 건 버프(magic:received 선례, #229).
+  'magic:buffReceived': true,
+  // 같은 방 다른 플레이어의 버프 시전 관찰(magic:debuffObserved 선례, #229).
+  'magic:buffObserved': true,
+  // 공격 주문·디버프·근접 공격으로 풀린 투명 — 전투 행동의 결과 통지다(#229).
+  'world:unveiled': true,
   'system:hello': false,
   'system:reload': false,
   'debug:echo:result': false,

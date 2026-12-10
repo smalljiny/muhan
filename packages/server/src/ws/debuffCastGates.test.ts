@@ -221,6 +221,7 @@ describe('checkDebuffGates — 표 조립 오류', () => {
       lookup: DRAIN.lookup,
       enmity: DRAIN.enmity,
       effect: DRAIN.effect,
+      revealsInvisible: DRAIN.revealsInvisible,
       messages: DRAIN.messages,
     }
     expect(() =>
@@ -234,6 +235,8 @@ describe('checkDebuffGates — 표 조립 오류', () => {
 const CASTER_ID = 'char-me'
 const OTHER_ID = 'char-other'
 const FLAGS = 'caster-flags'
+/** 플레이어 리졸버가 받는 관찰자 — 시전자 id와 같은 flags. */
+const CASTER_OBSERVER = { characterId: CASTER_ID, flags: FLAGS }
 
 const NONE: CastTargetSelector = { kind: 'none' }
 const BY_NAME: CastTargetSelector = { kind: 'name', query: '고블', ordinal: 2 }
@@ -359,7 +362,7 @@ describe('resolveDebuffTarget — creatureFirst name', () => {
     expect(resolveDebuffTarget(deps, room, CASTER_ID, FLAGS, rule, BY_NAME)).toEqual(
       rejectedTarget(notFound),
     )
-    expect(deps.resolveRoomPlayer).toHaveBeenCalledWith(room, '고블', 2)
+    expect(deps.resolveRoomPlayer).toHaveBeenCalledWith(room, '고블', CASTER_OBSERVER, 2)
   })
 
   it.each(CREATURE_FIRST)(
@@ -404,7 +407,7 @@ describe('resolveDebuffTarget — playerFirst name', () => {
       kind: 'creature',
       creature,
     })
-    expect(deps.resolveRoomPlayer).toHaveBeenCalledWith(room, '고블', 2)
+    expect(deps.resolveRoomPlayer).toHaveBeenCalledWith(room, '고블', CASTER_OBSERVER, 2)
     expect(deps.resolveRoomCreature).toHaveBeenCalledWith(room, '고블', FLAGS, 2)
   })
 
@@ -470,7 +473,7 @@ describe('resolveDebuffTarget — player(id)', () => {
     expect(resolveDebuffTarget(deps, room, CASTER_ID, FLAGS, rule, byPlayer(OTHER_ID))).toEqual(
       rejectedTarget(notFound),
     )
-    expect(deps.resolveRoomPlayerById).toHaveBeenCalledWith(room, OTHER_ID)
+    expect(deps.resolveRoomPlayerById).toHaveBeenCalledWith(room, OTHER_ID, CASTER_OBSERVER)
     expect(creatureCalls(deps)).toBe(0)
   })
 
@@ -560,8 +563,8 @@ describe('checkSpellGates ⑥ — 디버프 통과', () => {
     })
   })
 
-  it('버프(축복)는 여전히 미연결 문구로 거부하고 ⑤ 통과(passedWait)를 알린다', () => {
-    expect(checkSpellGates(spellGateInput(SPELL_NO.SBLESS))).toEqual({
+  it('이동(축지법)은 미연결 문구로 거부하고 ⑤ 통과(passedWait)를 알린다', () => {
+    expect(checkSpellGates(spellGateInput(SPELL_NO.STELEP))).toEqual({
       ok: false,
       message: SPELL_NOT_WIRED_MESSAGE,
       passedWait: true,

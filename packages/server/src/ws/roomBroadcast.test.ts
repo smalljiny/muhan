@@ -150,6 +150,18 @@ describe('createRoomBroadcast', () => {
     )
   })
 
+  it('빌더가 undefined를 돌려준 수신자만 로그 없이 건너뛰고 나머지에게 보낸다', () => {
+    const h = makeHarness()
+    const build = vi.fn((recipientId: string): ServerEvent | undefined =>
+      recipientId === 'b' ? undefined : { type: 'system:reload', reason: `to:${recipientId}` },
+    )
+    h.sendToRoom(roomWith('a', 'b', 'c'), build)
+    expect(build.mock.calls.map(([id]) => id)).toEqual(['a', 'b', 'c'])
+    expect(h.sent.map((s) => s.to)).toEqual(['a', 'c'])
+    expect(h.sendToCharacter).not.toHaveBeenCalledWith('b', expect.anything())
+    expect(h.logger.error).not.toHaveBeenCalled()
+  })
+
   it('빌드한 이벤트의 전송이 던지면 빌드된 이벤트의 type으로 로깅한다', () => {
     const boom = new Error('send down')
     const h = makeHarness((to) => {

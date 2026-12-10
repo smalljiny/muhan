@@ -22,7 +22,7 @@ export function createFleeDeps(
     now: moveDeps.now,
     markCharacterDirty: moveDeps.markCharacterDirty,
     resolveCharacterName: moveDeps.resolveCharacterName,
-    isOccupantHidden: moveDeps.isOccupantHidden,
+    resolveActorFlags: moveDeps.resolveActorFlags,
     releaseStealth: attackDeps.releaseStealth,
   }
 }

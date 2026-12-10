@@ -8,7 +8,6 @@ import {
 } from 'shared'
 import { F_ISSET, MUNKIL, PBLIND, PSILNC } from '../world/hexFlags.js'
 import type {
-  ResolveCharacterName,
   RoomCreatureByIdResolver,
   RoomCreatureResolver,
   RoomPlayerByIdResolver,
@@ -26,7 +25,9 @@ import {
 } from '../magic/gate.js'
 import { SUPPORT_SPELLS, type SupportSpell } from '../magic/supportSpells.js'
 import { DEBUFF_CAST_RULES, type DebuffCastRule } from '../magic/debuffSpells.js'
+import { BUFF_CAST_RULES, type BuffCastRule } from '../magic/buffSpells.js'
 import { CARETAKER } from '../combat/constants.js'
+import { resolveNamedPlayer, selfIfAlive, type PlayerTargetDeps } from './playerTargetGates.js'
 
 /**
  * 주문 시전 사전 게이트 — 스펙 §3.3 ①~⑧을 오라클 `cast()`(magic1.c:23-115)·`offensive_spell`
@@ -35,12 +36,14 @@ import { CARETAKER } from '../combat/constants.js'
  *
  * 순서가 곧 계약이다(각 거부는 앞선 게이트를 모두 통과한 입력에서만 나온다):
  *   ① PBLIND → ② PSILNC → ③ 주문명 해석 → ④ 방 RNOMAG → ⑤ 대기시간
- *   → ⑥ 주문 종류 판별 — 공격(`ospellOf`) → 지원(`SUPPORT_SPELLS`) → 디버프(`DEBUFF_CAST_RULES`) → 모두 아니면 거부
+ *   → ⑥ 주문 종류 판별 — 공격(`ospellOf`) → 지원(`SUPPORT_SPELLS`) → 디버프(`DEBUFF_CAST_RULES`)
+ *     → 버프(`BUFF_CAST_RULES`, #229 D2) → 모두 아니면 거부
  *   → 공격: ⑦ class 0(D8) → ⑧ 마나·습득(`evaluateGate`, 순수 — 마나 미소비)
  *   → 지원: ⑦ 없음(D17) → ⑧ 주문별 `gateOrder`(`checkSupportGates`, 순수 — 마나 미소비)
- *   → 디버프: ⑦ 없음 → ⑧ `checkDebuffGates`(`debuffCastGates.ts`, 순수 — 마나 미소비).
+ *   → 디버프: ⑦ 없음 → ⑧ `checkDebuffGates`(`debuffCastGates.ts`, 순수 — 마나 미소비)
+ *   → 버프: ⑦ 없음 → ⑧ `checkBuffGates`(`buffCastGates.ts`, 순수 — 마나 미소비, 클래스 게이트 없음 D3).
  *
- * 단계 분리: `checkSpellGates`(①~⑥)는 시전자 전투상태 없이 판정하고 `kind`로 공격·지원·디버프를 가른다.
+ * 단계 분리: `checkSpellGates`(①~⑥)는 시전자 전투상태 없이 판정하고 `kind`로 공격·지원·디버프·버프를 가른다.
  * `checkCasterGates`(공격 ⑦·⑧)·`checkSupportGates`(지원 ⑧)는 조립된 시전자를 읽는다. 핸들러는 ①~⑥ 통과
  * 뒤에만 전투상태를 조립한다. `checkCastGates`는 둘의 합성이다.
  *
@@ -109,12 +112,24 @@ export interface DebuffSpellGatePass {
   readonly rule: DebuffCastRule
 }
 
-/** 게이트 결과 — 거부 문구, 또는 `kind`로 갈리는 공격·지원·디버프 통과. */
+/** 버프 주문 통과 — 해석된 주문번호와 버프 시전 규칙 표 행(#229). */
+export interface BuffSpellGatePass {
+  readonly ok: true
+  readonly kind: 'buff'
+  readonly spellNo: number
+  readonly rule: BuffCastRule
+}
+
+/** 게이트 결과 — 거부 문구, 또는 `kind`로 갈리는 공격·지원·디버프·버프 통과. */
 export type CastGateResult =
-  CastGateRejection | OffensiveSpellGatePass | SupportSpellGatePass | DebuffSpellGatePass
+  | CastGateRejection
+  | OffensiveSpellGatePass
+  | SupportSpellGatePass
+  | DebuffSpellGatePass
+  | BuffSpellGatePass
 
 /**
- * 게이트 ⑥ 미연결 문구 — 공격·지원·디버프 표 어디에도 없는 주문의 거부 문구다(포트 신규, D1).
+ * 게이트 ⑥ 미연결 문구 — 공격·지원·디버프·버프 표 어디에도 없는 주문의 거부 문구다(포트 신규, D1).
  * 디버프 대상 해석(`debuffCastGates.ts`)이 대상 없음(`none`) 거부에 같은 문구를 재사용한다.
  */
 export const SPELL_NOT_WIRED_MESSAGE = '아직 쓸 수 없는 주문입니다.'
@@ -141,7 +156,7 @@ const CAST_GATE_MESSAGES: Record<
   ambiguous: '펼치실 주문의 이름이 이상하군요.',
   // ④ magic1.c:73-75
   noMagic: '주술을 출수 하는데 실패 하셨습니다.',
-  // ⑥ 포트 신규(D1) — 공격·지원(회복·치유 8종)·디버프(6종) 어디에도 없는 주문. 남은 미연결: 버프·이동·아이템 계열.
+  // ⑥ 포트 신규(D1) — 공격·지원(회복·치유 8종)·디버프(6종)·버프(14종) 어디에도 없는 주문. 남은 미연결: 이동·아이템 계열.
   notOffensive: SPELL_NOT_WIRED_MESSAGE,
   // ⑦ magic1.c:91-93
   classZero: '당신은 공격주문을 쓸 수 없는 직업을 갖고 있습니다.',
@@ -164,12 +179,13 @@ function reject(message: string, passedWait = false): CastGateRejection {
  * (`checkCasterGates`), 지원이면 주문별 ⑧(`checkSupportGates`)의 합성이다(테스트 전용 합성).
  * 디버프면 ①~⑥ 통과 결과를 그대로 돌려준다 — 디버프 ⑧은 방(대련장)도 읽는 `checkDebuffGates`
  * (`debuffCastGates.ts`)가 맡고, 이 모듈은 순환을 피하려고 그 모듈을 import하지 않는다.
+ * 버프도 ①~⑥ 통과 결과를 그대로 돌려준다 — 버프 ⑧은 `checkBuffGates`(`buffCastGates.ts`)가 맡는다(같은 순환 회피).
  */
 export function checkCastGates(input: CastGateInput): CastGateResult {
   const spell = checkSpellGates(input)
   if (!spell.ok) return spell
   if (spell.kind === 'offensive') return checkCasterGates(input.caster, spell.spellNo, spell.osp)
-  if (spell.kind === 'debuff') return spell
+  if (spell.kind === 'debuff' || spell.kind === 'buff') return spell
   const support = checkSupportGates(input.caster, spell.spell)
   return support.ok ? spell : support
 }
@@ -177,7 +193,7 @@ export function checkCastGates(input: CastGateInput): CastGateResult {
 /**
  * 게이트 ①~⑥ — 시전자 전투상태 없이 판정한다(순수). 통과면 해석된 주문번호와 함께 공격이면 공격 주문
  * 파라미터(`kind: 'offensive'`), 지원이면 지원 주문 표 행(`kind: 'support'`), 디버프면 디버프 시전 규칙 표 행
- * (`kind: 'debuff'`)을 싣는다.
+ * (`kind: 'debuff'`), 버프면 버프 시전 규칙 표 행(`kind: 'buff'`)을 싣는다.
  */
 export function checkSpellGates(input: CastSpellGateInput): CastGateResult {
   const { flags, spellQuery, room, now, nextCastAt } = input
@@ -199,15 +215,18 @@ export function checkSpellGates(input: CastSpellGateInput): CastGateResult {
   //    남은 시간은 올림한 정수 초로 안내한다(소수 입력 방어 — 오라클 time()은 정수 초).
   if (now < nextCastAt) return reject(pleaseWaitMessage(Math.ceil(nextCastAt - now)))
 
-  // ⑥ 주문 종류 판별 — 공격 → 지원 → 디버프 순으로 찾는다. 모두 아니면 마나 비용·규칙이 정의되지 않아 ⑧을
-  //    평가할 수 없으므로 ⑦·⑧보다 먼저 거부한다(D16). 세 표는 겹치지 않는다(supportSpells.test.ts·
-  //    debuffSpells.test.ts가 고정). 디버프는 플레이어가 몬스터에게 거는 6종이다(#230 — 플레이어 대상 없음).
+  // ⑥ 주문 종류 판별 — 공격 → 지원 → 디버프 → 버프 순으로 찾는다(#229 D2 — 기존 분기 뒤에 붙인다). 모두
+  //    아니면 마나 비용·규칙이 정의되지 않아 ⑧을 평가할 수 없으므로 ⑦·⑧보다 먼저 거부한다(D16). 네 표는
+  //    겹치지 않는다(supportSpells.test.ts·debuffSpells.test.ts·buffCastGates.test.ts가 고정). 디버프는 플레이어가
+  //    몬스터에게 거는 6종(#230), 버프는 자기·같은 방 플레이어에게 거는 14종이다(#229).
   const osp = ospellOf(spellNo)
   if (osp !== undefined) return { ok: true, kind: 'offensive', spellNo, osp }
   const spell = SUPPORT_SPELLS.get(spellNo)
   if (spell !== undefined) return { ok: true, kind: 'support', spellNo, spell }
   const rule = DEBUFF_CAST_RULES.get(spellNo)
   if (rule !== undefined) return { ok: true, kind: 'debuff', spellNo, rule }
+  const buff = BUFF_CAST_RULES.get(spellNo)
+  if (buff !== undefined) return { ok: true, kind: 'buff', spellNo, rule: buff }
   return reject(CAST_GATE_MESSAGES.notOffensive, true)
 }
 
@@ -331,7 +350,8 @@ function playerTarget(playerId: string | undefined, actorId: string): CastTarget
  * 오라클의 `strlen(query) < 2` 플레이어 거부(:1035)는 스펙 대상 표에 없어 두지 않는다 — 1글자 질의로
  * 다른 플레이어가 지목되면 없음 대신 D2 거부 문구가 나간다(근접 공격 핸들러와 같은 경계).
  * MMGONL·MENONL은 검사하지 않는다 — 오라클 공격 주문은 마법만 통하는 몬스터에 통하는 것이 원 의도다(D14).
- * `flags`는 시전자 P-flag 합성 스냅샷으로, 몬스터 리졸버의 가시성 게이트(PDINVI)에 쓰인다.
+ * `flags`는 시전자 P-flag 합성 스냅샷으로, 몬스터 리졸버의 가시성 게이트(PDINVI)와 플레이어 리졸버의 투명
+ * 게이트(관찰자 = 시전자, 스펙 §3.9 행 4)에 쓰인다 — 시전자에게 투명한 사람은 미해석이라 없음 문구다.
  */
 export function resolveCastTarget(
   deps: CastTargetDeps,
@@ -351,11 +371,18 @@ export function resolveCastTarget(
       return creatureTarget(creature)
     }
     case 'player':
-      return playerTarget(deps.resolveRoomPlayerById(room, selector.characterId), actorId)
+      return playerTarget(
+        deps.resolveRoomPlayerById(room, selector.characterId, { characterId: actorId, flags }),
+        actorId,
+      )
     case 'name': {
       const creature = deps.resolveRoomCreature(room, selector.query, flags, selector.ordinal)
       if (creature !== undefined) return creatureTarget(creature)
-      return playerTarget(deps.resolveRoomPlayer(room, selector.query, selector.ordinal), actorId)
+      const viewer = { characterId: actorId, flags }
+      return playerTarget(
+        deps.resolveRoomPlayer(room, selector.query, viewer, selector.ordinal),
+        actorId,
+      )
     }
   }
 }
@@ -419,73 +446,12 @@ export type SupportTargetResult =
   | { readonly kind: 'room'; readonly characterIds: readonly string[] }
   | { readonly kind: 'rejected'; readonly message: string }
 
-/** 지원 대상 해석 seam — 플레이어만 찾는다(몬스터 리졸버 없음, D3). id 리졸버는 `characterId` 지목 전용이다. */
-export interface SupportTargetDeps {
-  readonly resolveRoomPlayer: RoomPlayerResolver
-  readonly resolveRoomPlayerById: RoomPlayerByIdResolver
-  readonly resolveCharacterName: ResolveCharacterName
-  /** 라이브 레지스트리에 등록된(접속 중인) 캐릭터면 true. */
-  readonly isLive: (characterId: string) => boolean
-  /**
-   * 실효 HP가 양수면 true(#234 D10) — 등록 전투상태가 있으면 그 `hpCurrent`, 없으면 라이브 문서 `hpCurrent`.
-   * `applySupportEffect` 기준값과 같은 출처다. 라이브 판정(`isLive`)과 섞지 않는다.
-   */
-  readonly hasPositiveHp: (characterId: string) => boolean
-}
+/** 지원 대상 해석 seam — 플레이어만 찾는다(몬스터 리졸버 없음, D3). 공유 모듈의 `PlayerTargetDeps`와 같다. */
+export type SupportTargetDeps = PlayerTargetDeps
 
 /** 주문별 대상 없음 거부 — 실패 분기에서만 만든다. */
 function noTargetRejection(spell: SupportSpell): SupportTargetResult {
   return { kind: 'rejected', message: supportMessage(spell, 'noTarget') }
-}
-
-/** 시전자 자신을 대상으로 할 때 — 실효 HP가 양수면 self, 아니면 noTarget(#234 D9). */
-function selfIfAlive(
-  deps: SupportTargetDeps,
-  casterId: string,
-  spell: SupportSpell,
-): SupportTargetResult {
-  return deps.hasPositiveHp(casterId) ? { kind: 'self' } : noTargetRejection(spell)
-}
-
-/** 사람 지목 selector — 이름(`name`) 또는 id(`player`). */
-type PlayerSelector = Extract<CastTargetSelector, { readonly kind: 'name' | 'player' }>
-
-/** 사람 지목의 첫 단계 — selector에 따라 이름 리졸버 또는 id 리졸버로 후보 characterId를 얻는다. */
-function resolvePlayerCandidate(
-  deps: SupportTargetDeps,
-  room: RoomNode,
-  selector: PlayerSelector,
-): string | undefined {
-  return selector.kind === 'name'
-    ? deps.resolveRoomPlayer(room, selector.query, selector.ordinal)
-    : deps.resolveRoomPlayerById(room, selector.characterId)
-}
-
-/**
- * 플레이어 지목을 해석한다 — "리졸버 → 자기 판정 → 라이브 → HP → 이름" 순서. 첫 단계(리졸버)만 selector에 따라
- * 이름/id 리졸버를 고르고 나머지 단계는 두 경로가 같은 코드를 탄다. 자기 자신은 `selfAllowed`면 self,
- * 아니면 noTarget이다. 리졸버 미해석·이름 미해석·라이브 미등록도 noTarget이다 — 반영되지 않을 대상에
- * 마나·대기시간을 쓰지 않는다(`room` 해석의 `isLive` 필터와 대칭).
- * 자기 자신(`selfAllowed`)은 시전자 HP, 타인은 `isLive` 바로 뒤에 대상 HP를 본다 — HP 0이면 noTarget(#234 D9).
- */
-function resolveNamedPlayer(
-  deps: SupportTargetDeps,
-  room: RoomNode,
-  casterId: string,
-  spell: SupportSpell,
-  selfAllowed: boolean,
-  selector: PlayerSelector,
-): SupportTargetResult {
-  const characterId = resolvePlayerCandidate(deps, room, selector)
-  if (characterId === undefined) return noTargetRejection(spell)
-  if (characterId === casterId) {
-    return selfAllowed ? selfIfAlive(deps, casterId, spell) : noTargetRejection(spell)
-  }
-  if (!deps.isLive(characterId)) return noTargetRejection(spell)
-  if (!deps.hasPositiveHp(characterId)) return noTargetRejection(spell)
-  const name = deps.resolveCharacterName(characterId)
-  if (name === undefined) return noTargetRejection(spell)
-  return { kind: 'player', characterId, name }
 }
 
 /**
@@ -499,6 +465,7 @@ function resolveNamedPlayer(
  *   - `restore`: `none`이면 CARETAKER↑만 self, 그 아래는 selfForbidden(magic3.c:570-573).
  *     클래스 게이트(⑧) 통과 후 호출 전제 — 실제로는 INVINCIBLE만 selfForbidden에 도달한다.
  *     대상이 있으면 다른 플레이어만 허용하고 자기 자신·부재는 noTarget이다(magic3.c:620-624).
+ *   - 투명(스펙 §3.9 행 4): 시전자(`casterFlags`)에게 투명한 사람은 리졸버가 빼므로 noTarget이다.
  *   - HP 0(#234 D9·D12, 스펙 §3.5 분기표): 실효 HP(`hasPositiveHp`)가 0 이하인 대상은 지목할 수 없다 — self로
  *     끝나는 분기는 시전자 HP, 타인 지목은 `isLive` 바로 뒤에 대상 HP를 보고 noTarget으로 거부한다. `restore`
  *     무지목 < CARETAKER의 selfForbidden·자기 지목 noTarget은 HP를 보지 않는다. `room`은 HP 0 점유자(시전자
@@ -508,6 +475,7 @@ export function resolveSupportTarget(
   deps: SupportTargetDeps,
   room: RoomNode,
   casterId: string,
+  casterFlags: string,
   casterClass: number,
   spell: SupportSpell,
   selector: CastTargetSelector,
@@ -518,14 +486,16 @@ export function resolveSupportTarget(
       characterIds: [...room.occupants].filter((id) => deps.isLive(id) && deps.hasPositiveHp(id)),
     }
   }
+  // 실패 분기에서만 평가한다(문구 누락 시 던지는 시점 유지).
+  const noTarget = (): string => supportMessage(spell, 'noTarget')
   if (selector.kind === 'creature') return noTargetRejection(spell)
   if (spell.targeting === 'single') {
-    if (selector.kind === 'none') return selfIfAlive(deps, casterId, spell)
-    return resolveNamedPlayer(deps, room, casterId, spell, true, selector)
+    if (selector.kind === 'none') return selfIfAlive(deps, casterId, noTarget)
+    return resolveNamedPlayer(deps, room, casterId, casterFlags, noTarget, true, selector)
   }
   if (selector.kind === 'none') {
-    if (casterClass >= CARETAKER) return selfIfAlive(deps, casterId, spell)
+    if (casterClass >= CARETAKER) return selfIfAlive(deps, casterId, noTarget)
     return { kind: 'rejected', message: supportMessage(spell, 'selfForbidden') }
   }
-  return resolveNamedPlayer(deps, room, casterId, spell, false, selector)
+  return resolveNamedPlayer(deps, room, casterId, casterFlags, noTarget, false, selector)
 }

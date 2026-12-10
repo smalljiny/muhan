@@ -43,9 +43,10 @@ import { realmGrowthAmount } from './realmGrowth.js'
  * (deathDistribution) 사망 seam 전에 등록해야 첫 주문 처치도 보상된다. MAGE 차단·사망 가드(hp<1 no-op)에서
  * 멈추면 등록하지 않는다. 마법저항으로 0 피해가 나도 장부 누적 단계에 도달했으므로 등록한다.
  *
- * ## PINVIS 해제 미이식(defer)
- * 오라클은 시전 시 caster PINVIS(은둔)를 해제하지만(magic1.c:845), #84 caster는 몬스터(S6)이고 flags가
- * immutable hex라 cosmetic no-op다 — 무기 낙하 플래그 defer와 동류로 이식하지 않는다(#229로 이월).
+ * ## PINVIS 해제는 이 모듈 밖이다
+ * 오라클은 시전 시 caster PINVIS(은둔)를 해제한다(magic1.c:846-851, 마나·습득 게이트 뒤·대상 탐색 전). 이 모듈은
+ * 해제하지 않는다. 몬스터 시전(#84 S6)은 flags가 immutable hex라 여전히 cosmetic no-op이고, 플레이어 경로는 cast
+ * 핸들러(`ws/handlers/cast.ts`)가 ⑦·⑧ 통과 직후·대상 해석 전에 `castUnveil`로 `buffs[SINVIS]`를 지운다(#229).
  *
  * ## in-place carve-out
  * target hp 차감·ledger 누적·death 실행은 순수-함수 원칙의 승인된 combat carve-out이다(resolveAttack 선례).

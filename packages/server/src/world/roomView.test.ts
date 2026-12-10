@@ -8,7 +8,16 @@ import {
   type OccupantVisibility,
   type RoomView,
 } from './roomView.js'
-import { NO_FLAGS, exitFlags, flagsHex, makeExit, makeItem, makeCreature, makeRoom } from './roomFixtures.testutil.js'
+import {
+  HIDDEN_FLAGS,
+  NO_FLAGS,
+  exitFlags,
+  flagsHex,
+  makeExit,
+  makeItem,
+  makeCreature,
+  makeRoom,
+} from './roomFixtures.testutil.js'
 
 /**
  * projectRoomView — 오라클 방 표시 규칙(room.c) 변환 단위 스펙.
@@ -22,12 +31,12 @@ import { NO_FLAGS, exitFlags, flagsHex, makeExit, makeItem, makeCreature, makeRo
 const resolveAll = (characterId: string): string => `이름:${characterId}`
 
 /** 숨은 점유자가 없는 기본 가시성 — 기존 필터 케이스의 관찰자. */
-const NONE_HIDDEN: OccupantVisibility = { observerId: 'observer', isOccupantHidden: () => false }
+const NONE_HIDDEN: OccupantVisibility = { observerId: 'observer', resolveActorFlags: () => '' }
 
 /** `hiddenIds`에 든 점유자를 숨은(PHIDDN) 것으로 보는 관찰자 가시성. */
 function visibilityFor(observerId: string, ...hiddenIds: string[]): OccupantVisibility {
   const hidden = new Set(hiddenIds)
-  return { observerId, isOccupantHidden: (id) => hidden.has(id) }
+  return { observerId, resolveActorFlags: (id) => (hidden.has(id) ? HIDDEN_FLAGS : '') }
 }
 
 describe('projectRoomView — 비필터 방 전량 변환', () => {
@@ -290,7 +299,9 @@ describe('createRoomViewProjector — 전송 1회 캐시', () => {
       creatures: [makeCreature('1:m0', '들쥐')],
     })
     const hidden = new Set(['h1', 'h2'])
-    const project = createRoomViewProjector(room, resolveAll, (id) => hidden.has(id))
+    const project = createRoomViewProjector(room, resolveAll, (id) =>
+      hidden.has(id) ? HIDDEN_FLAGS : '',
+    )
 
     for (const observerId of [...ids, 'outsider']) {
       expect(project(observerId)).toEqual(
@@ -301,18 +312,20 @@ describe('createRoomViewProjector — 전송 1회 캐시', () => {
 
   it('점유자 은신 판정은 관찰자 수와 무관하게 점유자당 1회다', () => {
     const room = makeRoom({ occupants: new Set(ids) })
-    const isOccupantHidden = vi.fn((id: string) => id.startsWith('h'))
-    const project = createRoomViewProjector(room, resolveAll, isOccupantHidden)
+    const resolveActorFlags = vi.fn((id: string) => (id.startsWith('h') ? HIDDEN_FLAGS : ''))
+    const project = createRoomViewProjector(room, resolveAll, resolveActorFlags)
 
     for (const observerId of ids) project(observerId)
 
-    expect(isOccupantHidden).toHaveBeenCalledTimes(ids.length)
+    expect(resolveActorFlags).toHaveBeenCalledTimes(ids.length)
   })
 
   it('점유자 이름은 1회씩, 숨은 점유자 이름은 본인 뷰를 만들 때만 해석한다', () => {
     const room = makeRoom({ occupants: new Set(ids) })
     const resolve = vi.fn((id: string) => `이름:${id}`)
-    const project = createRoomViewProjector(room, resolve, (id) => id.startsWith('h'))
+    const project = createRoomViewProjector(room, resolve, (id) =>
+      id.startsWith('h') ? HIDDEN_FLAGS : '',
+    )
 
     for (const observerId of ['a', 'b', 'c']) project(observerId)
     expect(resolve.mock.calls.map(([id]) => id)).toEqual(['a', 'b', 'c'])
@@ -324,28 +337,28 @@ describe('createRoomViewProjector — 전송 1회 캐시', () => {
 
   it('생성 시점에는 아무것도 계산하지 않는다(첫 관찰자 빌드에서 계산)', () => {
     const room = makeRoom({ occupants: new Set(ids) })
-    const isOccupantHidden = vi.fn(() => false)
+    const resolveActorFlags = vi.fn(() => '')
     const resolve = vi.fn(resolveAll)
 
-    createRoomViewProjector(room, resolve, isOccupantHidden)
+    createRoomViewProjector(room, resolve, resolveActorFlags)
 
-    expect(isOccupantHidden).not.toHaveBeenCalled()
+    expect(resolveActorFlags).not.toHaveBeenCalled()
     expect(resolve).not.toHaveBeenCalled()
   })
 
   it('판정이 던지면 그 관찰자 호출만 던지고 기억하지 않아 다음 관찰자에서 다시 판정한다', () => {
     const room = makeRoom({ occupants: new Set(['a']) })
     let fail = true
-    const isOccupantHidden = vi.fn(() => {
+    const resolveActorFlags = vi.fn(() => {
       if (fail) throw new Error('boom')
-      return false
+      return ''
     })
-    const project = createRoomViewProjector(room, resolveAll, isOccupantHidden)
+    const project = createRoomViewProjector(room, resolveAll, resolveActorFlags)
 
     expect(() => project('x')).toThrow('boom')
     fail = false
     expect(project('y').occupants).toEqual([{ characterId: 'a', name: '이름:a' }])
-    expect(isOccupantHidden).toHaveBeenCalledTimes(2)
+    expect(resolveActorFlags).toHaveBeenCalledTimes(2)
   })
 
   it('관찰자 본인의 은신 판정은 건너뛴다(본인 판정 실패가 본인 뷰를 막지 않는다)', () => {

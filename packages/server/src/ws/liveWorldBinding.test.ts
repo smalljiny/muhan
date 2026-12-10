@@ -4,7 +4,15 @@ import type { LiveCharacter } from '../world/liveCharacterRegistry.js'
 import type { LiveCharacterEntry } from '../world/liveCharacterEntry.js'
 import { XSECRT } from '../world/door.js'
 import { OHIDDN, MHIDDN } from '../world/hexFlags.js'
-import { exitFlags, flagsHex, makeExitTo, makeItem, makeCreature, makeRoom as makeRoomBase } from '../world/roomFixtures.testutil.js'
+import {
+  exitFlags,
+  flagsHex,
+  HIDDEN_FLAGS,
+  makeExitTo,
+  makeItem,
+  makeCreature,
+  makeRoom as makeRoomBase,
+} from '../world/roomFixtures.testutil.js'
 import { buildRoomSummary, buildSessionLiveWorld } from './liveWorldBinding.js'
 
 /**
@@ -42,7 +50,7 @@ function makeRoom(
 const noNames = (): undefined => undefined
 
 /** 숨은 점유자가 없는 기본 은신 판정. */
-const noneHidden = (): boolean => false
+const noneHidden = (): string => ''
 
 /** 진입 관찰자 기본값 — 점유자를 다루지 않는 케이스에서는 의미가 없다. */
 const OBSERVER = 'observer'
@@ -139,7 +147,7 @@ describe('buildRoomSummary', () => {
     const summary = buildRoomSummary(
       (id) => rooms.get(id),
       (id) => `이름:${id}`,
-      (id) => id === 'char-2',
+      (id) => (id === 'char-2' ? HIDDEN_FLAGS : ''),
     )
 
     expect(summary(4, 'char-1')?.occupants).toEqual([
@@ -167,7 +175,7 @@ describe('buildSessionLiveWorld', () => {
       entry,
       resolveRoom: (id) => rooms.get(id),
       resolveCharacterName: (id) => (id === 'char-1' ? '타이' : undefined),
-      isOccupantHidden: noneHidden,
+      resolveActorFlags: noneHidden,
       now: () => 4321,
     })
 

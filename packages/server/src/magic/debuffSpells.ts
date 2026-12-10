@@ -61,6 +61,11 @@ export interface DebuffCastRule {
   /** 효과가 걸리면 대상 몬스터의 적대 목록에 시전자를 올린다(add_enm_crt). */
   readonly enmity: boolean
   readonly effect: DebuffEffectKind
+  /**
+   * 시전자의 투명(PINVIS)을 ⑧ 통과 직후·대상 탐색 전에 푼다(#229, 스펙 §3.8). 오라클은 혼동(magic3.c:691)·
+   * 실명(magic8.c:209)·공포(:321)·봉합구(:459)만 풀고 이혼대법·백치술은 풀지 않는다(D9).
+   */
+  readonly revealsInvisible: boolean
   readonly messages: DebuffCastMessages
 }
 
@@ -83,6 +88,7 @@ const ROWS: readonly DebuffCastRule[] = [
     munkil: 'harm',
     enmity: true,
     effect: 'befuddle',
+    revealsInvisible: true,
     messages: {
       mana: MANA_SHORT,
       knowledge: '당신은 아직 그 주술을 터득하지 못했습니다.',
@@ -101,6 +107,7 @@ const ROWS: readonly DebuffCastRule[] = [
     munkil: 'spell',
     enmity: true,
     effect: 'blind',
+    revealsInvisible: true,
     messages: {
       mana: MANA_SHORT_NO_PERIOD,
       knowledge: NOT_LEARNED_INCANTATION,
@@ -119,6 +126,7 @@ const ROWS: readonly DebuffCastRule[] = [
     munkil: 'spell',
     enmity: true,
     effect: 'fear',
+    revealsInvisible: true,
     messages: {
       mana: MANA_SHORT,
       knowledge: NOT_LEARNED_INCANTATION,
@@ -137,6 +145,7 @@ const ROWS: readonly DebuffCastRule[] = [
     munkil: 'spell',
     enmity: true,
     effect: 'silence',
+    revealsInvisible: true,
     messages: {
       mana: MANA_SHORT,
       knowledge: NOT_LEARNED_INCANTATION,
@@ -154,6 +163,7 @@ const ROWS: readonly DebuffCastRule[] = [
     lookup: 'playerFirst',
     enmity: false,
     effect: 'charm',
+    revealsInvisible: false,
     messages: {
       mana: MANA_SHORT_NO_PERIOD,
       knowledge: NOT_LEARNED_INCANTATION,
@@ -172,6 +182,7 @@ const ROWS: readonly DebuffCastRule[] = [
     lookup: 'playerFirst',
     enmity: false,
     effect: 'drainExp',
+    revealsInvisible: false,
     messages: {
       knowledge: NOT_LEARNED_INCANTATION,
       class: '그런 주문을 외울수 없습니다.',

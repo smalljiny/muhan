@@ -77,7 +77,7 @@ function setup(options: SetupOptions = {}) {
     now: () => NOW,
     markCharacterDirty: vi.fn<(id: string, character: Character) => void>(),
     resolveCharacterName: () => undefined,
-    isOccupantHidden: () => false,
+    resolveActorFlags: () => '',
     releaseStealth: vi.fn(() => undefined),
   }
   const send = vi.fn<(characterId: string, event: ServerEvent) => void>(

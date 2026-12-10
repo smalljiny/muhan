@@ -2,6 +2,23 @@ import { z } from 'zod'
 import { freeTextPayloadSchema, CHAT_TEXT_MAX, CHAT_TARGET_MAX } from './payloads.js'
 import { characterSummarySchema, promptKindSchema, promptOptionSchema } from './session.js'
 import { optionKeySchema } from './commands.js'
+import { occupantRefShape } from './occupantRef.js'
+import {
+  buffEffectKindSchema,
+  debuffEffectKindSchema,
+  isWellFormedMagicObserved,
+  magicBuffObservedEventSchema,
+  magicBuffReceivedEventSchema,
+  magicCastEventSchema,
+  magicDebuffObservedEventSchema,
+  magicObservedEventSchema,
+  magicReceivedEventSchema,
+  type BuffEffectKind,
+  type DebuffEffectKind,
+  type MagicObservedEvent,
+  type SupportEffect,
+  type SupportTarget,
+} from './magicEvents.js'
 
 /**
  * 주문 지식 비트마스크의 바이트 폭 — `progress:studied`의 `spells` 길이와 `spellNo` 상한이 함께 파생한다.
@@ -39,63 +56,6 @@ export const errorCodeSchema = z.enum([
   // 위반)·session_state(현재 단계에서 불허)·internal(서버 오류)와 구분한다 — 형식·권한·단계는 옳으나
   // 게임 세계의 규칙이 명령을 막은 경우다(D-D).
   'rule_rejected',
-])
-
-/**
- * 방 점유자 참조 필드 — world:room `occupants[]`와 world:presence `subject`가 같은 형태를 쓰도록
- * 한 곳에서 정의한다(입·퇴장 델타로 목록에 넣는 값과 스냅샷 값이 어긋나지 않게).
- */
-const occupantRefShape = {
-  characterId: z.string().min(1),
-  name: z.string().min(1),
-}
-
-/**
- * 지원 주문(회복·치유) 효과 — magic:cast restored와 magic:received가 같은 형태를 싣도록 한 곳에서 정의한다.
- * kind로 효과를 가른다(표시는 클라 describeEvent가 효과별 공통 한 줄로 담당).
- * - heal: 회복·원기회복·전회복. amount는 최대 HP 상한을 적용하기 전의 굴림값이다.
- * - fullHeal: 완치. HP를 최대로 채운다.
- * - restore: 도력반. amount는 HP 회복 굴림값, manaRestored는 도력이 모두 찼는지다(오라클의 "아무 반응 없음" 분기는 false).
- * - cure: 해독·치료·개안술. status는 해제한 상태 이상이다.
- */
-const supportEffectSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('heal'), amount: z.int().min(0) }),
-  z.strictObject({ kind: z.literal('fullHeal') }),
-  z.strictObject({
-    kind: z.literal('restore'),
-    amount: z.int().min(0),
-    manaRestored: z.boolean(),
-  }),
-  z.strictObject({ kind: z.literal('cure'), status: z.enum(['poison', 'disease', 'blind']) }),
-])
-
-/**
- * 디버프 효과 종류 — magic:cast debuffed와 magic:debuffObserved가 같이 쓴다. 혼동(befuddle)·실명(blind)·
- * 이혼대법(charm)·백치술(drainExp)·공포(fear)·봉합구(silence) 여섯 가지다.
- */
-export const debuffEffectKindSchema = z.enum([
-  'befuddle',
-  'blind',
-  'charm',
-  'drainExp',
-  'fear',
-  'silence',
-])
-
-/** 자기 대상 — magic:cast restored와 magic:observed가 같이 쓴다. */
-const selfTargetSchema = z.strictObject({ kind: z.literal('self') })
-
-/** 같은 방 플레이어 대상(이름) — magic:cast restored와 magic:observed가 같이 쓴다. */
-const playerTargetSchema = z.strictObject({ kind: z.literal('player'), name: z.string().min(1) })
-
-/**
- * 지원 주문 시전 대상 — magic:cast restored의 target. self는 자기 시전, player는 같은 방 플레이어(이름),
- * room은 방 안 전원(전회복)이다. 몬스터 대상은 지원 주문에 없다.
- */
-const supportTargetSchema = z.discriminatedUnion('kind', [
-  selfTargetSchema,
-  playerTargetSchema,
-  z.strictObject({ kind: z.literal('room') }),
 ])
 
 /**
@@ -145,6 +105,19 @@ export const inventoryItemViewSchema = z.strictObject({
   equipped: z.boolean(),
   slot: z.int().nullable(),
 })
+
+/**
+ * 투명 해제 원인(#229) — world:unveiled의 cause. 오라클 해제 지점(공격 주문 offensive_spell, 디버프 4종, 근접 공격)
+ * 마다 방·본인 원문이 달라 클라이언트가 이 값으로 문구를 고른다. 지원·이혼대법·백치술·버프는 해제하지 않는다.
+ */
+export const unveilCauseSchema = z.enum([
+  'offensive',
+  'befuddle',
+  'blind',
+  'fear',
+  'silence',
+  'attack',
+])
 
 /**
  * server→client 이벤트 봉투 — 판별 유니온의 단일 출처.
@@ -470,6 +443,17 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     actor: z.strictObject(occupantRefShape),
     succeeded: z.boolean(),
   }),
+  // 투명 해제 통지(#229) — 투명(PINVIS)한 플레이어가 공격 주문·디버프 4종·근접 공격으로 투명이 풀린 순간 그
+  // 방 점유자 전원(본인 포함)에게 1건씩 발생한다. 본인 몫은 시전·공격 핸들러 응답 배열의 첫 이벤트로 가고, 방
+  // 송신은 본인을 제외한 점유자에게 간다(중복 수신 없음). 해제 지점별 원문이 달라 cause로 가른다(offensive는 공격 주문,
+  // befuddle·blind·fear·silence는 디버프, attack은 근접 공격). 본인은 actor.characterId가 자기 id인지로 본인
+  // 문구를 고른다. 문장 전용이라 점유자 목록 변화는 world:presence가 알린다. correlationId는 싣지 않는다 —
+  // 시전·공격 응답 배열에 함께 실려도 상태 통지다.
+  z.strictObject({
+    type: z.literal('world:unveiled'),
+    actor: z.strictObject(occupantRefShape),
+    cause: unveilCauseSchema,
+  }),
   // 이동 은신 실패 통지 — 숨은 채 이동하다 은신 유지 굴림에 실패해(lost-roll) 은신이 풀렸을 때만 **이동하는
   // 본인에게** 발생한다(원본 command2.c move 은신 분기의 실패 문구). 은신 이동 자격이 없어 굴림 없이 풀리는
   // 경우(lost-ineligible)는 원본에 문구가 없어 보내지 않는다. 원본 문구에 인자가 없어 필드가 없다. 이동
@@ -548,123 +532,12 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('combat:upDmgExpired'),
   }),
-  // 주문 시전 본인 결과 — progress:cast가 시전 판정까지 간 경우 **본인에게만** 1회 발생시킨다(핸들러 반환).
-  // outcome으로 결과 형태를 가른다(오라클 magic1.c 문구에 대응 — 표시는 클라 describeEvent 담당).
-  // - hit: 몬스터 대상 시전. targetName은 대상 표시 이름, damage는 준 피해, killed는 이번 시전으로 처치했는지.
-  // - self: 자기대상 시전. damage는 준 피해, clampedToOne은 HP가 1에서 멈췄는지(자기대상은 사망이 없다).
-  // - failed: 주문 실패(magic8.c spell_fail). mage-only: 도술사 전용 주문(tier5)을 다른 클래스가 시전.
-  // - restored: 지원 주문(회복·치유) 성공. target은 자기·플레이어·방 전체, effect는 supportEffectSchema다.
-  //   지원 주문의 spell_fail도 failed를 그대로 쓴다.
-  // damage에 하한을 두지 않는 것은 combat:attacked 선례다(값 범위 해석은 주문 규칙).
-  // 같은 type 리터럴을 공유하는 outcome별 strictObject를 outcome 판별 유니언으로 묶어 바깥 type 유니언에
-  // 중첩한다 — outcome에 속하지 않는 필드는 strict가 거부한다.
-  // correlationId는 싣지 않는다 — 상태 이벤트라 거부만 error로 상관 키를 반향한다(combat:attacked 선례).
-  z.discriminatedUnion('outcome', [
-    z.strictObject({
-      type: z.literal('magic:cast'),
-      outcome: z.literal('hit'),
-      spellName: z.string().min(1),
-      targetName: z.string().min(1),
-      damage: z.int(),
-      killed: z.boolean(),
-    }),
-    z.strictObject({
-      type: z.literal('magic:cast'),
-      outcome: z.literal('self'),
-      spellName: z.string().min(1),
-      damage: z.int(),
-      clampedToOne: z.boolean(),
-    }),
-    z.strictObject({
-      type: z.literal('magic:cast'),
-      outcome: z.literal('failed'),
-      spellName: z.string().min(1),
-    }),
-    z.strictObject({
-      type: z.literal('magic:cast'),
-      outcome: z.literal('mage-only'),
-      spellName: z.string().min(1),
-    }),
-    z.strictObject({
-      type: z.literal('magic:cast'),
-      outcome: z.literal('restored'),
-      spellName: z.string().min(1),
-      target: supportTargetSchema,
-      effect: supportEffectSchema,
-    }),
-    // - debuffed: 디버프 주문이 몬스터 대상에 걸렸거나(resisted:false) 대상이 반탄했다(resisted:true).
-    //   반탄은 공포(MPERMT 면역)·이혼대법(레벨·MNOCHA)에만 있어 그 밖 effect의 resisted:true는 거부한다.
-    //   백치술 손실량은 싣지 않는다 — 오라클은 손실량을 대상에게만 출력한다(magic7.c:508-517).
-    //   디버프의 spell_fail은 기존 failed를 그대로 쓴다.
-    z
-      .strictObject({
-        type: z.literal('magic:cast'),
-        outcome: z.literal('debuffed'),
-        spellName: z.string().min(1),
-        targetName: z.string().min(1),
-        effect: debuffEffectKindSchema,
-        resisted: z.boolean(),
-      })
-      .refine((e) => !e.resisted || e.effect === 'fear' || e.effect === 'charm', {
-        path: ['resisted'],
-        message: 'resisted:true는 effect가 fear·charm일 때만 허용한다',
-      }),
-  ]),
-  // 지원 주문 대상 통지 — 타인 시전의 대상, 그리고 전회복에서 시전자를 뺀 방 안 플레이어 각자에게 1건씩
-  // 발생시킨다. actor는 시전자(occupantRefShape), effect는 magic:cast restored와 같은 supportEffectSchema다.
-  // correlationId는 싣지 않는다 — 다른 사람이 일으킨 상태 통지라 수신자의 요청과 짝지을 것이 없다.
-  z.strictObject({
-    type: z.literal('magic:received'),
-    actor: z.strictObject(occupantRefShape),
-    spellName: z.string().min(1),
-    effect: supportEffectSchema,
-  }),
-  // 주문 시전 관찰자 통지 — 같은 방의 **본인을 뺀** 점유자 전원에게 1건씩 발생시킨다(item:observed 선례).
-  // hit·self 결과에만 보낸다 — failed·mage-only는 오라클도 시전자에게만 출력한다. actor는 occupantRefShape다.
-  // 지원 주문은 restored 결과 중 자기 시전·타인 시전에만 보낸다(전회복은 magic:received가 대신한다).
-  // target은 세 형태만 허용한다.
-  // - {kind:'self'}: 자기대상. killed를 싣지 않는다(HP 1에서 멈춰 사망이 없다).
-  // - {kind:'creature', name}: 몬스터 대상. killed 필수.
-  // - {kind:'player', name}: 지원 주문의 타인 시전 대상. killed를 싣지 않는다(회복·치유라 사망이 없다).
-  // killed의 유무가 바깥 객체 필드라 target.kind만으로는 판별 유니언을 만들 수 없다 — Zod 4의 바깥 type
-  // discriminatedUnion은 같은 type 리터럴을 가진 두 strictObject(또는 plain union)를 멤버로 받지 않는다.
-  // 그래서 target만 kind 판별 유니언으로 두고, "creature이면 killed 필수, self·player이면 killed 금지"는 refine으로
-  // 강제한다. 추론 타입은 killed?: boolean으로 느슨하므로, 정확한 판별 타입 MagicObservedEvent와 같은 판정을
-  // 쓰는 타입 가드 isWellFormedMagicObserved를 함께 export한다(파일 끝).
-  // correlationId는 싣지 않는다 — 다른 사람이 일으킨 상태 통지라 수신자의 요청과 짝지을 것이 없다.
-  z
-    .strictObject({
-      type: z.literal('magic:observed'),
-      actor: z.strictObject(occupantRefShape),
-      spellName: z.string().min(1),
-      target: z.discriminatedUnion('kind', [
-        selfTargetSchema,
-        z.strictObject({ kind: z.literal('creature'), name: z.string().min(1) }),
-        playerTargetSchema,
-      ]),
-      killed: z.boolean().optional(),
-    })
-    .refine(hasConsistentKilled, {
-      path: ['killed'],
-      message: 'killed는 target.kind가 creature일 때만 필수이고 self·player일 때는 금지한다',
-    }),
-  // 디버프 시전 관찰자 통지 — 같은 방의 본인을 뺀 점유자 전원에게 1건씩 발생시킨다. 디버프 적용 전부와
-  // 이혼대법 반탄에만 보낸다(D11 — 공포 반탄·spell_fail은 오라클도 시전자에게만 출력한다). 그래서 resisted:true는
-  // charm만 허용한다. magic:observed의 creature·killed refine을 건드리지 않으려고 별도 이벤트로 둔다(D11).
-  // correlationId는 싣지 않는다 — 다른 사람이 일으킨 상태 통지라 수신자의 요청과 짝지을 것이 없다.
-  z
-    .strictObject({
-      type: z.literal('magic:debuffObserved'),
-      actor: z.strictObject(occupantRefShape),
-      spellName: z.string().min(1),
-      effect: debuffEffectKindSchema,
-      targetName: z.string().min(1),
-      resisted: z.boolean(),
-    })
-    .refine((e) => !e.resisted || e.effect === 'charm', {
-      path: ['resisted'],
-      message: 'resisted:true는 effect가 charm일 때만 허용한다',
-    }),
+  magicCastEventSchema,
+  magicReceivedEventSchema,
+  magicObservedEventSchema,
+  magicDebuffObservedEventSchema,
+  magicBuffReceivedEventSchema,
+  magicBuffObservedEventSchema,
   // 스탯 스냅샷 통지 — 전투·회복으로 바뀐 자원과 성장 수치를 본인에게 발생시킨다. 델타가 아니라 스냅샷이라
   // 놓친 이벤트가 있어도 다음 통지에서 상태가 수렴한다(world:room 선례).
   // progress:trained 선례대로 correlationId를 싣지 않는다(상태 이벤트).
@@ -710,9 +583,9 @@ export const serverEventSchema = z.discriminatedUnion('type', [
 export type ErrorCode = z.infer<typeof errorCodeSchema>
 export type ServerEvent = z.infer<typeof serverEventSchema>
 export type InventoryItemView = z.infer<typeof inventoryItemViewSchema>
-export type SupportEffect = z.infer<typeof supportEffectSchema>
-export type SupportTarget = z.infer<typeof supportTargetSchema>
-export type DebuffEffectKind = z.infer<typeof debuffEffectKindSchema>
+export type UnveilCause = z.infer<typeof unveilCauseSchema>
+export { buffEffectKindSchema, debuffEffectKindSchema, isWellFormedMagicObserved }
+export type { BuffEffectKind, DebuffEffectKind, MagicObservedEvent, SupportEffect, SupportTarget }
 
 /**
  * 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입.
@@ -724,30 +597,3 @@ export type DebuffEffectKind = z.infer<typeof debuffEffectKindSchema>
 export type ServerEventPayload<T extends ServerEvent['type']> = T extends ServerEvent['type']
   ? Omit<Extract<ServerEvent, { type: T }>, 'type'>
   : never
-
-type WireMagicObserved = Extract<ServerEvent, { type: 'magic:observed' }>
-
-/**
- * magic:observed의 정확한 판별 타입 — 스키마 추론 타입(killed?: boolean)을 target.kind별로 좁힌 형태다.
- * self·player 분기는 killed가 없고(never), creature 분기는 killed가 필수다. 스키마 refine이 이 불변식을 강제하므로
- * 와이어를 통과한 값은 isWellFormedMagicObserved로 이 타입으로 좁힐 수 있다.
- */
-export type MagicObservedEvent = Omit<WireMagicObserved, 'target' | 'killed'> &
-  (
-    | { target: { kind: 'self' }; killed?: never }
-    | { target: { kind: 'creature'; name: string }; killed: boolean }
-    | { target: { kind: 'player'; name: string }; killed?: never }
-  )
-
-/** magic:observed 스키마 refine과 타입 가드가 공유하는 판정 — killed는 creature일 때만, 그리고 반드시 있다. */
-function hasConsistentKilled(event: {
-  readonly target: { readonly kind: 'self' | 'creature' | 'player' }
-  readonly killed?: boolean | undefined
-}): boolean {
-  return (event.target.kind === 'creature') === (event.killed !== undefined)
-}
-
-/** 스키마 추론 magic:observed 값을 정확한 판별 타입 MagicObservedEvent로 좁힌다(스키마 refine과 같은 판정). */
-export function isWellFormedMagicObserved(event: WireMagicObserved): event is MagicObservedEvent {
-  return hasConsistentKilled(event)
-}

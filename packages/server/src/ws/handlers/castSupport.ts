@@ -19,7 +19,7 @@ import type { SupportSpell } from '../../magic/supportSpells.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { applySupportEffect } from '../applySupportEffect.js'
 import { isolateCall, safeLogError } from '../isolate.js'
-import { broadcastToObservers } from '../observerBroadcast.js'
+import { actorRefFor, broadcastToObservers } from '../observerBroadcast.js'
 import {
   checkSupportGates,
   resolveSupportTarget,
@@ -27,6 +27,7 @@ import {
   type CastTargetSelector,
   type SupportTargetDeps,
 } from '../castGates.js'
+import { createPlayerTargetDeps } from '../playerTargetGates.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { refreshCombatState } from '../refreshCombatState.js'
 import { makeErrorEvent } from '../serverEvent.js'
@@ -46,7 +47,7 @@ export type CastSupportDeps = Pick<
   | 'resolveRoomPlayer'
   | 'resolveRoomPlayerById'
   | 'resolveCharacterName'
-  | 'isOccupantHidden'
+  | 'resolveActorFlags'
   | 'rng'
   | 'markCharacterDirty'
   | 'sendToCharacter'
@@ -90,20 +91,10 @@ function targetIdsOf(target: ResolvedSupportTarget, casterId: string): readonly 
 const LIVE_MISSING = '캐릭터 라이브 상태를 찾을 수 없습니다'
 
 /**
- * 대상 해석용 실효 HP(#234 D10) — 등록 전투상태가 있으면 그 `hpCurrent`, 없으면 라이브 문서 `hpCurrent`
- * (`applySupportEffect` 기준값과 같은 출처). 둘 다 없으면 0으로 본다(라이브 미등록은 `isLive`가 먼저 거른다).
- */
-function effectiveHp(deps: CastSupportDeps, characterId: string): number {
-  const registered = deps.combatRegistry.get(characterId)
-  if (registered !== undefined) return registered.hpCurrent
-  return deps.liveRegistry.get(characterId)?.character.hpCurrent ?? 0
-}
-
-/**
  * 지원 주문(회복·치유 8종) 시전 경로 팩토리 — 스펙 §3.4 1~6단계.
  *
  * 1. **게이트·대상·일일 판정**: 전투상태 순수 조립 → `checkSupportGates`(⑧, 주문별 순서) →
- *    `resolveSupportTarget`(HP 0 대상 제외 — #234 D9, 실효 HP는 `effectiveHp`) → (행에 `dailyLimit`가 있고
+ *    `resolveSupportTarget`(HP 0 대상 제외 — #234 D9, 실효 HP는 `createPlayerTargetDeps`) → (행에 `dailyLimit`가 있고
  *    class < CARETAKER면) `consumeDaily`(#232).
  *    ⑦ class 0 거부는 공격 경로 전용이라 거치지 않는다(D17). 거부 갈래는 레지스트리·문서를 건드리지 않고
  *    `error{rule_rejected}`(id 반향)를 돌려준다(D10 — 대상 해석을 spell_fail보다 먼저 한다). 일일 판정은
@@ -135,13 +126,7 @@ function effectiveHp(deps: CastSupportDeps, characterId: string): number {
 export function createCastSupport(
   deps: CastSupportDeps,
 ): (input: SupportCastInput) => ServerEvent | readonly ServerEvent[] {
-  const targetDeps: SupportTargetDeps = {
-    resolveRoomPlayer: deps.resolveRoomPlayer,
-    resolveRoomPlayerById: deps.resolveRoomPlayerById,
-    resolveCharacterName: deps.resolveCharacterName,
-    isLive: (characterId: string): boolean => deps.liveRegistry.get(characterId) !== undefined,
-    hasPositiveHp: (characterId: string): boolean => effectiveHp(deps, characterId) > 0,
-  }
+  const targetDeps: SupportTargetDeps = createPlayerTargetDeps(deps)
 
   return (input) => {
     const { command, casterId, room, now, spell } = input
@@ -229,6 +214,7 @@ function resolveSupport(
     targetDeps,
     room,
     casterId,
+    input.flags,
     state.class,
     spell,
     input.selector,
@@ -330,8 +316,9 @@ interface SupportNotice {
 /**
  * 6단계(restored) — 스펙 §3.1 수신자 표대로 보낸다. 어느 송신도 던지지 않는다.
  *   - `magic:received`: 4단계에서 반영된 시전자 외 대상마다 1건(타인 시전의 대상, 전회복의 시전자 외 전원).
+ *     시전자가 그 대상에게 투명하면 actor는 `null`이다(D20, `actorRefFor`).
  *   - `magic:observed`: received를 받은 사람을 `alsoExclude`로 뺀 관찰자에게 — 자기 시전은 self, 타인 시전은
- *     player. 전회복은 보내지 않는다.
+ *     player. 전회복은 보내지 않는다. 시전자나 player 대상(`subjectIds`)이 투명하게 보이는 관찰자는 뺀다(§3.9).
  * 시전자 이름 출처가 둘이다 — received는 입력 문서(`input.live`)의 이름, observed는 공용 관찰자 전송의
  * `resolveCharacterName` 계약(미해석이면 2a 생략)을 따른다.
  */
@@ -343,17 +330,22 @@ function notifySupport(
   const { casterId, room } = input
   const { spellName, target, recipients } = notice
   const logError = safeLogError(deps.logger)
-  const received = buildMagicReceivedEvent(
-    { characterId: casterId, name: input.live.character.name },
-    spellName,
-    notice.effect,
-  )
+  const casterRef = { characterId: casterId, name: input.live.character.name }
   for (const targetId of recipients) {
+    // 수신자마다 시전자 참조를 계산한다 — 시전자가 그 대상에게 투명하면 actor: null("누군가", D20).
     isolateCall(
       logError,
       { targetId, casterId },
       '지원 주문 대상 통지 송신 실패 — 이 대상만 건너뛴다',
-      () => deps.sendToCharacter(targetId, received),
+      () =>
+        deps.sendToCharacter(
+          targetId,
+          buildMagicReceivedEvent(
+            actorRefFor(deps.resolveActorFlags, casterRef, targetId),
+            spellName,
+            notice.effect,
+          ),
+        ),
     )
   }
   if (target.kind === 'room') return
@@ -363,5 +355,7 @@ function notifySupport(
     killed: false,
     logFields: target.kind === 'player' ? { casterId, targetId: target.characterId } : { casterId },
     alsoExclude: recipients,
+    // player 대상이 투명하면 그 대상을 못 보는 관찰자에게도 보내지 않는다(스펙 §3.9, D13).
+    ...(target.kind === 'player' ? { subjectIds: [target.characterId] } : {}),
   })
 }

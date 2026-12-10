@@ -17,8 +17,6 @@ import type { OnCombatTick, OnCreatureRemoved } from '../world/creatureTick.js'
 import type { HealthPulseHandler } from '../world/healthPulseBinding.js'
 import type { UpDmgExpiryHandler } from '../world/upDmgExpiryBinding.js'
 import type { OnRoomChanged } from '../world/roomChangedBinding.js'
-import { F_ISSET, PHIDDN } from '../world/hexFlags.js'
-import type { IsOccupantHidden } from '../world/roomView.js'
 import {
   CHARACTERS_COLLECTION,
   createMarkCharacterDirty,
@@ -87,9 +85,9 @@ import type { SessionLifecyclePort } from './sessionLifecyclePort.js'
  * 단일 공유 불변식(#3): entry(진입 코어)·liveRegistry는 hydrate/place(liveWorldBinding)·이동(moveDeps)·
  * 종료 정리(lifecyclePort.release)·발화자 방 해석(resolveRoom)이 **동일 인스턴스**를 배후에 둬야 상태가
  * 분기하지 않는다. 팩토리가 entry를 1회 생성해 네 소비자에 같은 참조를 전달한다. 같은 이유로 점유자 이름
- * 리졸버(resolveCharacterName)도 1회 생성해 진입·이동 두 world:room 생산자가 같은 참조를 공유한다. 점유자 은신
- * 판정(isOccupantHidden, #247)도 1회 생성해 모든 world:room 생산자(진입·이동·도망·공격·시전·줍기·관찰자 2b·방 변화
- * 통지·라운드 통지·부활 알림)가 같은 참조를 공유한다 — 생산자마다 판정이 갈리면 숨은 사람이 일부 경로로 샌다.
+ * 리졸버(resolveCharacterName)도 1회 생성해 진입·이동 두 world:room 생산자가 같은 참조를 공유한다. 점유자
+ * 은신·투명 판정의 flags 리졸버(resolveActorFlags, #247·#229)도 1회 생성해 모든 world:room 생산자(진입·이동·
+ * 도망·공격·시전·줍기·관찰자 2b·방 변화 통지·라운드 통지·부활 알림)가 같은 참조를 공유한다 — 생산자마다 판정이 갈리면 숨은 사람이 일부 경로로 샌다.
  * 방 송신기(sendToRoom)도 전송 함수(sendToCharacter) 참조로 1회 생성해 presence 방송기·라운드 통지기·공격
  * 핸들러에 넣는다 — 방 단위 전송이 경로마다 다른 송신기를 쓰면 수신자 스냅샷·격리 규칙이 갈릴 수 있다.
  * 방 스코프 플레이어 리졸버(resolveRoomPlayer)와 id 리졸버(resolveRoomPlayerById)는 그 이름 리졸버를 **재사용해**
@@ -376,16 +374,14 @@ export function createLiveWorldWiring(
   const resolveCharacterName = (characterId: string): string | undefined =>
     bundle.liveRegistry.get(characterId)?.character.name
 
-  // 이동자 플래그 — 라이브 레지스트리 문서로 P-flag를 합성한다(전투상태 조립과 같은 tick seam). 미등록이면
-  // 빈 hex(억제 없음)다. 방송기는 이 값으로 PHIDDN·PDMINV 억제(announce)를 판정한다.
+  // 캐릭터 플래그 — 라이브 레지스트리 문서로 P-flag를 합성한다(전투상태 조립과 같은 tick seam). 미등록이면
+  // 빈 hex(억제 없음)다. 방송기는 이 값으로 PHIDDN·PDMINV 억제(announce)를 판정한다. **1회** 생성해 모든
+  // world:room 생산자 deps에도 같은 참조를 싣는다(#3) — 방 뷰는 점유자 PHIDDN·PINVIS와 관찰자 PDINVI를
+  // 읽는다(#247·#229). 만료된 `hidden`·`buffs`는 비트를 내지 않으므로 다음 스냅샷부터 자동으로 다시 보인다.
   const resolveActorFlags = (characterId: string): string => {
     const live = bundle.liveRegistry.get(characterId)
     return live === undefined ? '' : composeCharacterFlags(live.character, bundle.now())
   }
-
-  // 점유자 은신 판정(#247) — 위 플래그 합성의 PHIDDN이다. **1회** 생성해 모든 world:room 생산자 deps에 같은
-  // 참조를 싣는다(#3). 만료된 `hidden`은 PHIDDN을 내지 않으므로 다음 스냅샷부터 자동으로 다시 보인다.
-  const isOccupantHidden: IsOccupantHidden = (id) => F_ISSET(resolveActorFlags(id), PHIDDN)
 
   // 전송 함수 — **1회** 계산해 presence 방송기와 라운드 통지기가 같은 참조를 쓴다(#3). 전송 인자가 없으면
   // 둘 다 아무것도 보내지 않는다.
@@ -409,7 +405,7 @@ export function createLiveWorldWiring(
     createRoomChangedNotifier({
       sendToRoom,
       resolveCharacterName,
-      isOccupantHidden,
+      resolveActorFlags,
       logger: bundle.logger,
     }),
   )
@@ -454,11 +450,13 @@ export function createLiveWorldWiring(
   // 대기는 진입 래퍼의 `release`가 지우고, 굴림·해제 헬퍼는 이동 seam과 해제 지점 명령 deps가 같은 참조를 쓴다(#3).
   const hide = createHideWiring({
     liveRegistry: bundle.liveRegistry,
+    combatRegistry,
     markCharacterDirty,
     now: bundle.now,
     resolveRoom,
     resolveCharacterName,
     sendToRoom,
+    resolveActorFlags,
     presence,
     mrand: defaultCombatRng,
     logger: bundle.logger,
@@ -527,17 +525,20 @@ export function createLiveWorldWiring(
     },
   }
 
-  // 방 스코프 플레이어 리졸버 — 위 이름 리졸버를 감싸 **1회 생성**한다(#3의 확장). 지목 경로가 표시
-  // 경로(world:room 두 생산자)와 같은 클로저를 배후에 둬야 "보이는 이름"과 "지목되는 이름"이 갈리지 않는다.
-  const resolveRoomPlayer = createRoomPlayerResolver(resolveCharacterName)
+  // 방 스코프 플레이어 리졸버 — 위 이름·flags 리졸버를 감싸 **1회 생성**한다(#3의 확장). 지목 경로가 표시
+  // 경로(world:room 생산자)와 같은 클로저를 배후에 둬야 "보이는 이름"과 "지목되는 이름"이 갈리지 않는다(투명 게이트 #229).
+  const resolveRoomPlayer = createRoomPlayerResolver(resolveCharacterName, resolveActorFlags)
   // id 지목 플레이어 리졸버도 같은 이름 리졸버로 1회 생성한다 — 후보 자격(이름 해석)이 표시 경로와 갈리지 않는다.
-  const resolveRoomPlayerById = createRoomPlayerByIdResolver(resolveCharacterName)
+  const resolveRoomPlayerById = createRoomPlayerByIdResolver(
+    resolveCharacterName,
+    resolveActorFlags,
+  )
 
   const liveWorldBinding: LiveWorldBinding = {
     entry,
     resolveRoom: resolveRoomById,
     resolveCharacterName,
-    isOccupantHidden,
+    resolveActorFlags,
     // 진입 뷰 `character:stats` 유효 최대치 판정 시계 — 배치 래퍼·핸들러와 같은 묶음 시계다.
     now: bundle.now,
   }
@@ -561,7 +562,7 @@ export function createLiveWorldWiring(
     tryMoveDeps,
     markCharacterDirty,
     resolveCharacterName,
-    isOccupantHidden,
+    resolveActorFlags,
     now: bundle.now,
   }
 
@@ -646,7 +647,7 @@ export function createLiveWorldWiring(
     // characterId 지목 사람 리졸버 — 위에서 1회 만든 인스턴스(#3). 시전 핸들러가 castDeps spread로 받는다.
     resolveRoomPlayerById,
     resolveCharacterName,
-    isOccupantHidden,
+    resolveActorFlags,
     now: bundle.now,
     // 굴림 seam — 전투 모듈은 순수 함수로 남고 프로덕션 연결이 실 rng를 꽂는다(attack.ts 헤더).
     rng: defaultCombatRng,
@@ -659,6 +660,8 @@ export function createLiveWorldWiring(
     sendToRoom,
     // 은신 해제 헬퍼(#247) — 위에서 1회 만든 인스턴스(#3). 시전(castDeps)·도망(fleeDeps)도 이 참조를 잇는다.
     releaseStealth,
+    releaseInvisibility: hide.releaseInvisibility, // 투명 해제(#229) — 시전(castDeps)도 이 참조를 잇는다(#3).
+    presence, // 버프 은둔법 concealed(#229) — 진입·이동·은신과 같은 presence 방송기(#3).
     // 관찰자 전송 하위 단계 격리 로그.
     logger: bundle.logger,
   }
@@ -678,7 +681,7 @@ export function createLiveWorldWiring(
     markObjectDirty: createMarkObjectDirty(bundle.markDirty),
     newObjectId: () => new ObjectId().toHexString(),
     resolveCharacterName,
-    isOccupantHidden,
+    resolveActorFlags,
     sendToRoom,
     releaseStealth,
     logger: bundle.logger,
@@ -707,7 +710,7 @@ export function createLiveWorldWiring(
       sendToRoom,
       resolveRoomById,
       resolveCharacterName,
-      isOccupantHidden,
+      resolveActorFlags,
       presence,
       awardedPlayerIds: () => awardCollector.current(),
       // 특수공격 상태 부여 — 같은 라이브·전투 레지스트리·시계·영속 마킹 인스턴스를 싣는다(#3).
@@ -744,7 +747,7 @@ export function createLiveWorldWiring(
     markCharacterDirty,
     sendToCharacter,
     resolveRoomById,
-    revival: { resolveCharacterName, isOccupantHidden, presence },
+    revival: { resolveCharacterName, resolveActorFlags, presence },
   })
 
   return {

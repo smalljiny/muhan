@@ -55,6 +55,37 @@
 | 봉합구 | silence | `SSILNC`, `MSILNC` |
 | 반탄 (이혼대법이 상대의 기에 튕겨 나감) | resisted | `resisted`(결과 종류). 공포의 MPERMT 면역도 같은 `resisted`로 다루지만 문장에서는 "면역"이라 쓴다 |
 
+## 버프 주문의 이름
+
+플레이어가 자기 자신이나 같은 방 플레이어에게 거는 버프 주문 14종이다. 문장에서는 한글 주문 이름을 쓰고, 영어 이름과 코드 이름은 코드·경로를 가리킬 때만 쓴다. 효과 종류(`effect`)는 와이어와 클라이언트 문구 선택의 키다.
+
+| 문장에서 쓰는 말 | 영어 이름 | 코드에서만 쓰는 말 |
+|---|---|---|
+| 발광 | light | `SLIGHT`(주문), `PLIGHT`(P-flag), `light`(효과 종류) |
+| 수호진 | protection | `SPROTE`, `PPROTE`, `protection` |
+| 성현진 | bless | `SBLESS`, `PBLESS`, `bless` |
+| 은둔법 | invisibility | `SINVIS`, `PINVIS`, `invisibility` |
+| 은둔감지술 | detect_invisible | `SDINVI`, `PDINVI`, `detectInvisible` |
+| 주문감지술 | detect_magic | `SDMAGI`, `PDMAGI`, `detectMagic` |
+| 부양술 | levitate | `SLEVIT`, `PLEVIT`, `levitate` |
+| 방열진 | resist_fire | `SRFIRE`, `PRFIRE`, `resistFire` |
+| 비상술 | fly | `SFLYSP`, `PFLYSP`, `fly` |
+| 보마진 | resist_magic | `SRMAGI`, `PRMAGI`, `resistMagic` |
+| 선악감지 | know_alignment | `SKNOWA`, `PKNOWA`, `knowAlignment` |
+| 방한진 | resist_cold | `SRCOLD`, `PRCOLD`, `resistCold` |
+| 수생술 | breathe_water | `SBRWAT`, `PBRWAT`, `breatheWater` |
+| 지방호 | earth_shield | `SSSHLD`, `PSSHLD`, `earthShield` |
+
+### 투명과 은신
+
+두 상태는 이름이 비슷하지만 거는 방법, 보이는 범위, 판정 함수가 다르다. 한 대상을 두 이름으로 섞어 부르지 않는다.
+
+| 문장에서 쓰는 말 | 뜻 | 코드에서만 쓰는 말 |
+|---|---|---|
+| 투명 | 은둔법이 거는 시간제 상태. 은둔감지술(`PDINVI`)을 가진 사람 외에는 방 목록·지목·관찰자 통지에서 보이지 않는다. 공격 주문·혼동·실명·공포·봉합구·근접 공격을 하면 풀린다 | `PINVIS`, `buffs`의 `SINVIS`, `isInvisibleTo`, 해제 이벤트 `world:unveiled` |
+| 은신 | 숨어 명령이 켜는 상태. 방 목록에서만 빠지고 이름으로는 지목된다. 대기시간이 지난 시전·공격·도망·이동 실패로 풀린다 | `PHIDDN`, `hidden`, `isHiddenFrom`(은신 또는 투명), `world:hid`, `world:presence`의 `concealed`·`revealed` |
+| 은둔감지 | 투명한 사람과 투명 몬스터·아이템·출구를 보는 상태. 은둔감지술이 건다 | `PDINVI`, `SDINVI`, `detectsInvisible` |
+
 ## 서버 상태 용어
 
 | 용어 | 뜻 |

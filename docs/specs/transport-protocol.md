@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 23`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 24`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(22 → 23)는 #230의 `magic:cast` outcome `debuffed`와 `magic:debuffObserved` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 클라가 신규 `outcome`·`type`을 거부하기 때문에 올렸다.
+- 직전 bump(23 → 24)는 #229의 `magic:cast` outcome `buffed`, `magic:buffReceived`·`magic:buffObserved`·`world:unveiled` 이벤트 신설과 `magic:received.actor`의 nullable 확장이다. 판별 union에 variant를 더하면 구버전 클라가 신규 `outcome`·`type`을 거부하고, 구버전 클라가 `actor: null`을 거부하기 때문에 올렸다.
+- 그 전 bump(22 → 23)는 #230의 `magic:cast` outcome `debuffed`와 `magic:debuffObserved` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 클라가 신규 `outcome`·`type`을 거부하기 때문에 올렸다.
 - 그 전 bump(21 → 22)는 #198의 `character:setOption`·`character:clearOption` 명령과 `character:options`·`character:optionCleared` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하기 때문에 올렸다. 자동 도주는 기존 `combat:flee` 이벤트를 그대로 써서 bump 사유가 아니다.
 - 그 전 bump(20 → 21)는 #249의 `combat:upDmg` 명령과 `combat:upDmgResult`·`combat:upDmgObserved`·`combat:upDmgExpired` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하기 때문에 올렸다.
 - 그 전 bump(19 → 20)는 #247의 `world:hide` 명령과 `world:hid`·`world:hideObserved`·`world:stealthFailed` 이벤트 신설, `world:presence`의 `change` 유니온에 `concealed`·`revealed` variant 추가다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`과 신규 `change`를 거부하기 때문에 올렸다.
@@ -129,7 +130,7 @@
   - 사전 게이트 ①~⑧·대상 거부는 `error{rule_rejected}`이고 `id`를 `correlationId`로 반향한다. 성공 통지(`magic:cast`)는 상태 이벤트라 상관 키를 싣지 않는다. 라이브 상태·방을 해석하지 못하면 `error{internal}`이다.
   - 기준은 [`magic.md`](magic.md) §플레이어 시전이다.
 
-**`events.ts`** — `serverEventSchema = z.discriminatedUnion('type', [...])` + `errorCodeSchema`.
+**`events.ts`** — `serverEventSchema = z.discriminatedUnion('type', [...])` + `errorCodeSchema`. `magic:*` 이벤트 스키마(`magic:cast`·`magic:observed`·`magic:received`·`magic:debuffObserved`·`magic:buffReceived`·`magic:buffObserved`와 효과 종류 스키마)는 800줄 한도 때문에 `magicEvents.ts`에 두고 `events.ts`가 합친다.
 
 - `{ type: 'system:hello', protocolVersion: int }` — 연결 직후 서버가 자기 버전을 push한다.
 - `{ type: 'system:reload', reason: string(min 1) }` — 버전이 맞지 않을 때 재연결과 재동기를 지시한다. `reason`은 사람이 읽는 사유다.
@@ -143,13 +144,26 @@
   - `name`·`longDesc`는 빈 문자열도 유효하다(각각 97방·433방). 그래서 `.min(1)`을 걸지 않고, 표시 fallback은 클라이언트가 맡는다.
   - `occupants`는 **본인을 포함**하며, 본인을 빼는 것은 클라이언트 책임이다. 수신자마다 다른 페이로드를 만들면 방 단위 fan-out 캐시를 쓸 수 없기 때문이다.
   - `shortDesc`는 싣지 않는다(2341방 중 2327방이 빈 문자열).
-  - 서버가 싣는 목록은 오라클 방 표시 규칙으로 걸러진 것이다. [`movement-rooms.md`](movement-rooms.md) §방 표시 가시성 필터를 참조한다. 기준은 [`live-world-foundation.md`](live-world-foundation.md)다.
+  - 서버가 싣는 목록은 오라클 방 표시 규칙으로 걸러진 것이다. 점유자는 수신자(관찰자)에게 은신이거나 투명인 사람을 뺀다. 수신자가 PDINVI(은둔감지)이면 투명 점유자와 MINVIS 몬스터·OINVIS 아이템·XINVIS 출구도 싣는다. 그래서 같은 방이어도 수신자마다 페이로드가 다르다. [`movement-rooms.md`](movement-rooms.md) §방 표시 가시성 필터를 참조한다. 기준은 [`live-world-foundation.md`](live-world-foundation.md)다.
 - `{ type: 'world:presence', roomId: int(min 0), subject: {kind: 'player', characterId: string(min 1), name: string(min 1)}, change: ... }` — 방 입·퇴장 델타. 같은 방의 **다른** 점유자가 들어오거나 나갈 때 그 방에 남은(또는 도착 시점에 있는) 수신자에게 보낸다. `roomId`는 통지가 일어난 방이다.
   - `change`는 `change` 키로 판별하는 유니온이다: `moved-out`(이동 퇴장, `direction: string(min 1)`·`fled: boolean` 필수) · `moved-in`(이동 도착) · `entered`(접속 진입) · `exited`(세션 종료) · `concealed`(은신 시작, v20) · `revealed`(은신 해제, v20). `moved-out`·`moved-in`·`entered`는 `announce: boolean`을 싣고, `exited`·`concealed`·`revealed`는 `announce: false` 리터럴만 허용한다(원본이 접속 종료·은신 전이를 알리지 않는다). 방향 필수·무음 규칙은 `refine` 없이 strict 판별 유니온이 파싱 단계에서 강제하므로, 다른 변화에 `direction`이 붙으면 거부된다.
   - `concealed`·`revealed`는 같은 방의 은신 전이로 점유자 목록만 바꾼다. 같은 방 점유자가 숨어에 성공하면 `concealed`(목록에서 제거), 숨어 실패·해제 지점 명령·이동 은신 실패로 다시 보이게 되면 `revealed`(목록에 추가, 이미 있으면 멱등)다. 주체 본인에게는 보내지 않는다. arrived 성격(목록에 추가)은 `moved-in`·`entered`·`revealed`, departed 성격(목록에서 제거)은 `moved-out`·`exited`·`concealed`다.
-  - 숨은 주체(PHIDDN)의 `moved-in`·`entered`·`exited`는 이벤트 자체를 보내지 않는다. 이벤트가 `subject`를 싣고 클라가 `announce`와 무관하게 목록에 넣으므로 보내면 이름이 샌다. `moved-out`은 원본대로 보낸다.
+  - **수신자별 전달 판정**(#247, #229): 이벤트가 `subject`를 싣고 클라가 `announce`와 무관하게 목록에 넣으므로 목록에 없어야 할 사람의 이벤트는 그 수신자에게 보내지 않는다. 판정은 방 뷰의 점유자 목록과 같은 `occupantVisibility` 함수이며 주체(숨은 사람·투명한 사람)와 수신자의 합성 flags로 수신자마다 한다. 투명은 PINVIS이고 수신자에게 PDINVI(은둔감지)가 없을 때다. 본인은 항상 보인다.
+
+    | `change` | 그 수신자에게 보내지 않는 조건 |
+    |----------|----------------------------|
+    | `moved-in`·`entered`·`exited` | 주체가 은신(PHIDDN)이거나 수신자에게 투명 |
+    | `moved-out` | 주체가 수신자에게 투명(은신은 원본대로 보낸다) |
+    | `concealed` | audience `all`(숨어 성공)이면 주체가 수신자에게 투명. audience `invisibleTo`(은둔법 적용)면 수신자가 PDINVI이거나 주체가 은신 |
+    | `revealed` | audience `all`(은신 해제)이면 주체가 수신자에게 투명. audience `invisibleTo`(투명 해제)면 수신자가 PDINVI이거나 주체가 은신 |
+
+    - audience는 와이어 필드가 아니라 서버 방송 범위다. `all`은 방의 다른 사람 전원이 후보이고, `invisibleTo`는 투명을 못 보던 사람만 후보다. 은신 전이는 `all`, 은둔법 적용·투명 해제는 `invisibleTo`다.
+    - `revealed`(`all`)는 `isHiddenFrom`이 아니라 `isInvisibleTo`로 판정한다. 은신 해제 헬퍼가 **PHIDDN을 먼저 지운 뒤** `revealed`를 보내므로 실제 상태에서 결과가 같고, 은신이 풀려 목록에 들어갈 사람이 투명이 남아 있으면 감지 없는 수신자에게는 보내지 않는다. 이 순서(PHIDDN 해제 → `revealed` 송신)가 송신자의 계약이다. `invisibleTo` `revealed`에는 은신 방어가 한 겹 더 있다(주체가 아직 PHIDDN이면 보내지 않는다).
+    - `concealed`(`all`)는 `!isInvisibleTo`다. 투명(PINVIS)인 사람이 숨어도 감지 없는 수신자 목록에는 원래 없으므로 이름을 새로 내지 않는다.
+    - 투명 이동자의 도착·출발(`moved-in`·`moved-out`)은 감지 없는 수신자에게 가지 않는다. 오라클은 "누군가 도착하였습니다."로 알리지만 포트는 노출만 막는다.
+  - 숨은 주체(PHIDDN)의 `moved-in`·`entered`·`exited`는 이벤트 자체를 보내지 않는다(위 표). `moved-out`은 원본대로 보낸다.
   - `fled`는 `moved-out`에만 있고(다른 변화에 붙으면 거부) 도망(`combat:flee`)으로 떠났는지를 가른다(v19). 표시 문구만 달라지고 점유자 목록 갱신은 걸어 나간 경우와 같다. 생산자가 빠뜨리지 않도록 필수이며 서버가 방송 ctx의 `mode === 'flee'`로 채운다. `announce` 규칙(`PDMINV` 등)은 이동과 같다.
-  - `announce`는 원본 문장을 출력할지 여부다. DM 투명(`PDMINV`) 억제는 이벤트를 막지 않고 `announce`만 `false`로 만든다 — 점유자 목록 갱신은 일어난다. 은신(`PHIDDN`) 주체의 등장·종료는 이벤트를 보내지 않는다(위). 판정은 이동자 플래그만 보며 수신자별로 달라지지 않는다([`character-flags.md`](character-flags.md)).
+  - `announce`는 원본 문장을 출력할지 여부다. DM 투명(`PDMINV`) 억제는 이벤트를 막지 않고 `announce`만 `false`로 만든다 — 점유자 목록 갱신은 일어난다. 은신(`PHIDDN`) 주체의 등장·종료는 이벤트를 보내지 않는다(위). `announce` 판정은 이동자 플래그만 보며 수신자별로 달라지지 않는다. 이벤트 전달 여부만 수신자별이다(위 표, [`character-flags.md`](character-flags.md)).
   - `subject.kind`는 확장용 판별자다(지금은 `'player'`뿐). `subject.name`은 `world:room`의 `occupants[].name`과 같은 출처다. 이름을 해석하지 못하면 서버가 이벤트를 생략한다.
   - `world:room` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트). 이동자 본인에게는 보내지 않는다.
   - 기준은 [`movement-rooms.md`](movement-rooms.md)·[`live-world-foundation.md`](live-world-foundation.md)다.
@@ -157,9 +171,15 @@
   - 상태 이벤트라 **`correlationId`를 싣지 않는다**. 대기 중 거부는 이 이벤트가 아니라 `error{rule_rejected}`다. 관찰자 목록 변화는 `world:presence`의 `concealed`·`revealed`가 따로 알린다.
   - 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['world:hid'] = true`, 실패도 해제).
   - 클라는 `당신은 애써 숨어보려고 합니다.`를 항상 그리고, `succeeded`이면 `당신은 성공적으로 숨었습니다.`를 이어 그린다. 전투 로그 대상이 아니라 이벤트 로그에 남는다(`combatLogFilter`는 false).
-- `{ type: 'world:hideObserved', actor: { characterId: string(min 1), name: string(min 1) }, succeeded: boolean }` — 숨어 관찰자 통지(#247). 같은 방의 **본인을 뺀** 점유자 각자에게 1건씩 보낸다(`item:observed` 선례). 원본은 성공해도 방에 알리므로(as-shipped) `succeeded`와 무관하게 보내고, 이미 숨은 채 다시 시도해도 보낸다 — 숨은 사람의 이름이 그 방에 드러나는 의도적 노출이다.
+- `{ type: 'world:hideObserved', actor: { characterId: string(min 1), name: string(min 1) }, succeeded: boolean }` — 숨어 관찰자 통지(#247). 같은 방의 **본인을 뺀** 점유자 각자에게 1건씩 보낸다(`item:observed` 선례). 원본은 성공해도 방에 알리므로(as-shipped) `succeeded`와 무관하게 보내고, 이미 숨은 채 다시 시도해도 보낸다 — 숨은 사람의 이름이 그 방에 드러나는 의도적 노출이다. 단 행위자가 투명(PINVIS)이면 PDINVI가 없는 수신자에게는 보내지 않는다(#229).
   - 문장 전용이라 점유자 목록은 건드리지 않는다(목록 델타는 `world:presence`가 단일 출처). 클라는 `X이(가) 그림자 사이로 숨었습니다.`(`succeeded`) 또는 `X이(가) 애써 숨어보려고 합니다.`를 그린다.
   - **`correlationId`를 싣지 않는다.** 다른 사람이 일으킨 통지이고 **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['world:hideObserved'] = false`). 전투 로그 대상이 아니다.
+- `{ type: 'world:unveiled', actor: { characterId: string(min 1), name: string(min 1) }, cause: 'offensive' | 'befuddle' | 'blind' | 'fear' | 'silence' | 'attack' }` — 투명 해제 통지(#229). 투명(PINVIS, 은둔법)한 플레이어의 투명이 풀린 순간 그 방 점유자 전원(본인 포함)에게 1건씩 보낸다.
+  - 본인 몫은 해제를 일으킨 명령(공격 주문·디버프 4종·근접 공격)의 응답 배열 첫 이벤트이고, 방 송신은 본인을 제외한 점유자에게 간다(중복 수신 없음). 활성 투명이 아니었으면(키 없음·이미 만료) 보내지 않는다.
+  - `cause`는 해제 지점이며 지점마다 본인·방 원문이 달라 클라이언트가 이 값으로 문구를 고른다: `offensive`(공격 주문) · `befuddle`·`blind`·`fear`·`silence`(디버프 4종) · `attack`(근접 공격). 지원 주문·이혼대법·백치술·버프는 오라클도 풀지 않아 `cause`에 없다. 본인은 `actor.characterId`가 자기 id인지로 본인 문구를 고른다. 방 문구는 해제 뒤에 보내므로 관찰자 모두가 이름을 본다.
+  - 문장 전용이라 점유자 목록은 건드리지 않는다. 투명을 못 보던 관찰자(PDINVI 없음)의 목록 복귀는 `world:presence revealed`가 알린다.
+  - **`correlationId`를 싣지 않는다.** 시전·공격 응답 배열에 함께 실려도 상태 통지이고 **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['world:unveiled'] = false`). 전투 로그 대상이다(`combatLogFilter`는 true).
+  - 투명을 거는 은둔법은 이 이벤트를 쓰지 않는다. 걸린 투명의 목록 변화는 `world:presence concealed`(투명을 못 보는 관찰자에게만)가 알린다.
 - `{ type: 'world:stealthFailed' }` — 이동 은신 실패 통지(#247). 숨은 채 이동하다 은신 유지 굴림에 져(`lost-roll`) 은신이 풀렸을 때만 **이동하는 본인에게** 보낸다. 필드가 없다(원본 문구에 인자가 없다). 은신 이동 자격이 없어 굴림 없이 풀리는 경우는 원본에 문구가 없어 보내지 않는다.
   - 이동 결과(`world:room`)나 거부 응답(`error`)보다 먼저 반환 배열에 실린다. 이동이 목적지 측 게이트에서 거부돼도 실패 알림 뒤에 거부 응답이 간다.
   - 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['world:stealthFailed'] = true`). 전투 로그 대상이 아니다. 클라 문장은 `당신은 은신술을 사용하는데 실패하였습니다.`다.
@@ -232,8 +252,14 @@
     - `SupportTarget`(`kind` 판별, strict): `{kind:'self'}` · `{kind:'player', name: string(min 1)}` · `{kind:'room'}`(전회복). 대상 id는 싣지 않는다.
     - `SupportEffect`(`kind` 판별, strict, `magic:received`와 같은 `supportEffectSchema` 상수를 공유): `{kind:'heal', amount: int(min 0)}`(회복·원기회복·전회복) · `{kind:'fullHeal'}`(완치) · `{kind:'restore', amount: int(min 0), manaRestored: boolean}`(도력반, `manaRestored: false`는 오라클의 "아무 반응 없음" 분기) · `{kind:'cure', status: 'poison' | 'disease' | 'blind'}`(해독·치료·개안술).
     - **`amount`는 최대 HP 상한을 적용하기 전의 굴림값이다**(`max(0, 굴림)`). 실제 HP 증가량과 다를 수 있다. 정확한 현재 HP는 `character:stats`가 싣는다.
+  - `buffed`(버프 주문 적용, #229): `target: BuffTarget`, `effect: BuffEffectKind`, `extended: boolean`. 버프의 spell_fail은 `failed`를 그대로 쓰고, 마나 부족·습득 거부·대상 없음·은둔법 전투 중 거부는 `error{rule_rejected}`다.
+    - `BuffTarget`(`kind` 판별, strict): `{kind:'self'}` · `{kind:'player', name: string(min 1)}`. 방 전체·몬스터 대상은 버프에 없다. 대상 id는 싣지 않는다.
+    - `BuffEffectKind` = `'light' | 'protection' | 'bless' | 'invisibility' | 'detectInvisible' | 'detectMagic' | 'levitate' | 'resistFire' | 'fly' | 'resistMagic' | 'knowAlignment' | 'resistCold' | 'breatheWater' | 'earthShield'`(`buffEffectKindSchema`, 주문과 1:1이며 `magic:buffReceived`·`magic:buffObserved`와 공유). 클라이언트는 한글 주문명이 아니라 이 값으로 문구를 고른다.
+    - `extended`는 시전 방이 RPMEXT인지다. 클라이언트가 주문별 RPMEXT 원문 줄을 붙일지 정한다(시전자에게만 나가므로 대상·관찰자 이벤트에는 싣지 않는다).
+    - 발광(`light`)은 자기 시전만 있어 `target.kind: 'player'`와의 조합을 거부한다(`refine`, 경로 `target`).
   - `damage`에 하한을 두지 않는다(`combat:attacked` 선례). **`correlationId`를 싣지 않는다**(상태 이벤트). 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['magic:cast'] = true`).
-- `{ type: 'magic:received', actor: { characterId: string(min 1), name: string(min 1) }, spellName: string(min 1), effect: SupportEffect }` — 지원 주문 대상 통지(#228). `actor`는 시전자다.
+- `{ type: 'magic:received', actor: { characterId: string(min 1), name: string(min 1) } | null, spellName: string(min 1), effect: SupportEffect }` — 지원 주문 대상 통지(#228). `actor`는 시전자다.
+  - `actor`가 `null`이면 시전자가 그 수신자에게 투명(PINVIS이고 수신자에게 PDINVI가 없음)이라는 뜻이다(#229, v24). 송신은 막지 않고 이름만 비운다. 클라이언트는 "누군가"로 그린다. 오라클 `%M`이 수신자에게 투명한 시전자를 "누군가"로 찍는 동작이다(misc.c:138-140). PDINVI 수신자의 이름 뒤 "(*)" 표지는 싣지 않는다.
   - 타인 시전의 대상, 그리고 전회복에서 시전자를 뺀 방 안 플레이어 각자에게 1건씩 보낸다. **실제로 효과가 반영된 대상에게만** 보낸다(시전 사이 라이브에서 이탈한 대상은 반영과 통지가 모두 빠진다). 시전자 본인에게는 보내지 않는다(본인은 `magic:cast restored`를 받는다).
   - **`correlationId`를 싣지 않는다.** 다른 사람이 일으킨 상태 통지이고 **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['magic:received'] = false`, `magic:observed` 선례).
 - `{ type: 'magic:observed', actor: { characterId: string(min 1), name: string(min 1) }, spellName: string(min 1), target: { kind: 'self' } | { kind: 'creature', name: string(min 1) } | { kind: 'player', name: string(min 1) }, killed?: boolean }` — 주문 시전 관찰자 통지(#122, `player` target은 #228). 시전자를 뺀 같은 방 점유자 각자에게 1건씩 보낸다. 서버가 시전자 이름을 해석하지 못하면 생략한다.
@@ -245,6 +271,15 @@
   - **디버프 적용 전부와 이혼대법 반탄에만** 보낸다. spell_fail과 공포 면역은 오라클도 시전자에게만 출력하므로 보내지 않는다. 그래서 `resisted: true`는 `charm`에서만 허용한다(`refine`, 경로 `resisted`).
   - `magic:observed`의 creature·`killed` refine을 건드리지 않으려고 별도 이벤트로 둔다.
   - **`correlationId`를 싣지 않는다.** 다른 사람이 일으킨 상태 통지이고 **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['magic:debuffObserved'] = false`, `magic:observed` 선례).
+- `{ type: 'magic:buffReceived', actor: { characterId: string(min 1), name: string(min 1) } | null, spellName: string(min 1), effect: BuffEffectKind }` — 버프 주문 대상 통지(#229). 타인 시전의 대상 1명에게만 보낸다.
+  - `actor`는 시전자다. `null`이면 시전자가 대상에게 투명하다는 뜻이고 클라이언트가 "누군가"로 그린다(`magic:received`와 같다). 자기 시전에는 보내지 않는다(본인은 `magic:cast buffed`를 받는다).
+  - **적용(`applied`) 결과에만 보낸다**(반영 전에 보내므로 해석과 반영 사이 이탈한 대상에게도 간다). `failed`·거부에는 보내지 않는다. RPMEXT 줄은 시전자에게만 나가므로 싣지 않는다.
+  - **`correlationId`를 싣지 않는다.** 다른 사람이 일으킨 상태 통지이고 **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['magic:buffReceived'] = false`, `magic:debuffObserved` 선례). 전투 로그 대상이다(`combatLogFilter`는 true).
+- `{ type: 'magic:buffObserved', actor: { characterId: string(min 1), name: string(min 1) }, spellName: string(min 1), effect: BuffEffectKind, target: { kind: 'self' } | { kind: 'player', name: string(min 1) } }` — 버프 시전 관찰자 통지(#229). 시전자(와 타인 시전의 대상)를 뺀 같은 방 점유자 각자에게 1건씩 보낸다. 서버가 시전자 이름을 해석하지 못하면 생략한다.
+  - **버프 적용(`applied`)에만** 보낸다. spell_fail은 오라클도 시전자에게만 출력하므로 보내지 않는다.
+  - 시전자 또는 플레이어 대상이 그 관찰자에게 투명(PINVIS이고 관찰자에게 PDINVI가 없음)이면 그 관찰자에게는 보내지 않는다. 원본은 "누군가 …"로 알리지만 포트는 이름을 가리지 않고 노출만 막는다. 그래서 `actor`는 `null`이 될 수 없다. 은신(PHIDDN)은 이 필터에 쓰지 않는다.
+  - 발광은 자기 시전만 있어 `effect: 'light'`와 `target.kind: 'player'` 조합을 거부한다(`refine`, 경로 `target`). `magic:observed`의 `killed` refine을 건드리지 않으려고 별도 이벤트로 둔다.
+  - **`correlationId`를 싣지 않는다.** 다른 사람이 일으킨 상태 통지이고 **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['magic:buffObserved'] = false`, `magic:debuffObserved` 선례). 전투 로그 대상이다(`combatLogFilter`는 true).
 - **지원 주문 수신자 표**(#228)
 
   | 시전 형태 | 시전자 | `magic:received` | `magic:observed` |
@@ -265,7 +300,17 @@
   | `failed`(spell_fail) | `magic:cast failed` | 보내지 않음 |
 
   시전자는 항상 `[magic:cast, character:stats]` 둘을 핸들러 반환으로 받는다. 처치가 없어 `world:room`은 붙지 않는다.
-- **주문 시전 응답 순서**(소켓별 순서 계약, #122·#228) — 본인은 `magic:cast` → `character:stats`를 핸들러 반환으로 받고, 몬스터를 처치했으면 `world:room`이 세 번째로 붙는다. 지원 주문은 `[magic:cast, character:stats]` 둘뿐이다(`restored`·`failed` 모두). 공격 주문의 관찰자(`hit`·`self`에만)는 `magic:observed`를 받고 처치면 이어서 `world:room`을 받는다. 지원 주문의 대상 플레이어는 **`character:stats` → `magic:received`** 순서로 받는다(대상 반영 뒤 stats, 이어서 통지). 순서는 소켓마다 보장하고 시전자와 대상·관찰자 사이의 상대 순서는 계약하지 않는다. 처치 시 오프너 보상을 받은 기여자(시전자 외)에게는 최신 문서 기준 통지가 따로 간다. 대상 stats와 `magic:received`의 송신 실패는 수신자별로 격리되어 다른 수신자·시전자 응답에 영향을 주지 않는다.
+- **버프 주문 수신자 표**(#229)
+
+  | 시전 형태 | 시전자 | `magic:buffReceived` | `magic:buffObserved` |
+  |----------|--------|----------------------|----------------------|
+  | 자기 시전(`applied`) | `magic:cast buffed`(target self) | 없음 | 시전자를 뺀 방 안 전원(target self). 시전자가 그 관찰자에게 투명이면 제외 |
+  | 타인 시전(`applied`) | `magic:cast buffed`(target player) | 대상 1명(시전자가 대상에게 투명이면 `actor: null`) | 시전자와 대상을 뺀 방 안 전원(target player). 시전자 또는 대상이 그 관찰자에게 투명이면 제외 |
+  | `failed`(spell_fail) | `magic:cast failed` | 없음 | 없음 |
+  | 은둔법 전투 중 거부, 게이트·대상 거부 | `error{rule_rejected}` | 없음 | 없음 |
+
+  시전자는 `[magic:cast, character:stats]` 둘을 핸들러 반환으로 받는다(`buffed`·`failed` 모두). 대상에게 `character:stats`는 보내지 않는다. 버프가 스탯 스냅샷 필드를 바꾸지 않기 때문이다. `magic:buffObserved`는 대상을 제외 목록(`alsoExclude`)에 넣어 같은 사람에게 두 이벤트가 가지 않는다. 대상·관찰자 통지는 효과 반영 전에 보낸다(소켓별 순서만 보장하고 시전자와 수신자 사이 상대 순서는 계약하지 않는다). 은둔법이 반영되면 방의 관찰자 중 PDINVI가 없는 사람에게 `world:presence concealed`가 간다.
+- **주문 시전 응답 순서**(소켓별 순서 계약, #122·#228) — 본인은 `magic:cast` → `character:stats`를 핸들러 반환으로 받고, 몬스터를 처치했으면 `world:room`이 세 번째로 붙는다. 지원 주문은 `[magic:cast, character:stats]` 둘뿐이다(`restored`·`failed` 모두). 공격 주문의 관찰자(`hit`·`self`에만)는 `magic:observed`를 받고 처치면 이어서 `world:room`을 받는다. 지원 주문의 대상 플레이어는 **`character:stats` → `magic:received`** 순서로 받는다(대상 반영 뒤 stats, 이어서 통지). 순서는 소켓마다 보장하고 시전자와 대상·관찰자 사이의 상대 순서는 계약하지 않는다. 처치 시 오프너 보상을 받은 기여자(시전자 외)에게는 최신 문서 기준 통지가 따로 간다. 대상 stats와 `magic:received`의 송신 실패는 수신자별로 격리되어 다른 수신자·시전자 응답에 영향을 주지 않는다. 버프 주문은 `[magic:cast, character:stats]` 둘뿐이다(#229). 시전자의 투명을 푸는 공격 주문·디버프 4종·근접 공격은 활성 투명이었을 때 응답 맨 앞에 `world:unveiled`가 붙는다(거부 응답 포함).
 - `{ type: 'item:gotGold', name: string, amount: int(min 0), gold: int(min 0) }` — 금화 줍기 성공 통지(#196). **줍는 본인에게만** 1회 보낸다(핸들러 반환).
   - `name`은 주운 금화의 표시 이름(`N냥`), `amount`는 더한 금액, `gold`는 더한 뒤 소지금이다. `progress:trained`처럼 그 연산이 바꾼 필드를 싣는다.
   - `progress:trained` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트).
@@ -510,6 +555,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 20→21: #249 `combat:upDmg` 명령과 `combat:upDmgResult`·`combat:upDmgObserved`·`combat:upDmgExpired` 이벤트 신설
   - 21→22: #198 `character:setOption`·`character:clearOption` 명령과 `character:options`·`character:optionCleared` 이벤트 신설
   - 22→23: #230 `magic:cast` outcome `debuffed`와 `magic:debuffObserved` 이벤트 신설
+  - 23→24: #229 `magic:cast` outcome `buffed`와 `magic:buffReceived`·`magic:buffObserved`·`world:unveiled` 이벤트 신설, `magic:received.actor` nullable
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.

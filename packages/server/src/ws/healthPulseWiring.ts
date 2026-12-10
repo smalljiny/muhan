@@ -87,7 +87,7 @@ export interface HealthPulseWiringDeps {
    */
   readonly revival: Pick<
     RevivalNoticeDeps,
-    'resolveCharacterName' | 'isOccupantHidden' | 'presence'
+    'resolveCharacterName' | 'resolveActorFlags' | 'presence'
   >
   readonly logger: EntryLogger
 }

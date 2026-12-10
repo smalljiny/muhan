@@ -1,6 +1,7 @@
 import type { Character, RoomNode, ServerEvent } from 'shared'
 import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
-import { projectRoomView, type IsOccupantHidden } from '../world/roomView.js'
+import { projectRoomView } from '../world/roomView.js'
+import type { ResolveActorFlags } from '../world/occupantVisibility.js'
 import type { MoveActor } from '../world/tryMove.js'
 import type { SafeLogError } from './isolate.js'
 import type { PresenceBroadcaster } from './presenceBroadcaster.js'
@@ -22,8 +23,8 @@ export interface RevivalNoticeDeps {
   readonly resolveRoomById: (roomId: number) => RoomNode | undefined
   /** 방 뷰 점유자 이름. */
   readonly resolveCharacterName: ResolveCharacterName
-  /** 방 뷰 점유자 은신(PHIDDN) 판정 — 부활자 본인 기준으로 숨은 점유자를 뺀다. */
-  readonly isOccupantHidden: IsOccupantHidden
+  /** 방 뷰 점유자 은신·투명 판정용 캐릭터 flags 리졸버(PHIDDN·PINVIS·관찰자 PDINVI) — 부활자 본인 기준으로 숨은 점유자를 뺀다. */
+  readonly resolveActorFlags: ResolveActorFlags
   readonly presence: Pick<PresenceBroadcaster, 'broadcastLeave' | 'broadcastJoin'>
   readonly sendToCharacter: (characterId: string, event: ServerEvent) => void
   readonly logError: SafeLogError
@@ -53,7 +54,7 @@ export function sendRevivalNotice(
     type: 'world:room',
     ...projectRoomView(to, deps.resolveCharacterName, {
       observerId: characterId,
-      isOccupantHidden: deps.isOccupantHidden,
+      resolveActorFlags: deps.resolveActorFlags,
     }),
   })
 }

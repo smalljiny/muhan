@@ -1,7 +1,8 @@
 import type { RoomNode } from 'shared'
 import type { OnRoomChanged } from '../world/roomChangedBinding.js'
 import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
-import { createRoomViewProjector, type IsOccupantHidden } from '../world/roomView.js'
+import { createRoomViewProjector } from '../world/roomView.js'
+import type { ResolveActorFlags } from '../world/occupantVisibility.js'
 import { safeLogError, type IsolateLogger } from './isolate.js'
 import type { SendToRoom } from './roomBroadcast.js'
 
@@ -15,9 +16,9 @@ import type { SendToRoom } from './roomBroadcast.js'
  * 오류 배너(예: 이동 거부)는 남기게 한다.
  *
  * 뷰 생성·전송은 라운드 통지기 4단계(`combatRoundNotifier.ts` `sendRoomViews`)와 같다 — 같은 방 송신기·이름
- * 리졸버·은신 판정 인스턴스를 받아야 한다(liveWorldWiring 불변식 #3). 수신자는 `sendToRoom` 호출 시점의 점유자
+ * 리졸버·flags 리졸버 인스턴스를 받아야 한다(liveWorldWiring 불변식 #3). 수신자는 `sendToRoom` 호출 시점의 점유자
  * 스냅샷이고, 점유자가 없으면 아무에게도 가지 않는다. 뷰는 수신자별 빌더로 투영해 관찰자마다 숨은(PHIDDN)
- * 점유자를 뺀다(본인은 남긴다, #247).
+ * 점유자와 관찰자가 감지하지 못하는 투명(PINVIS) 점유자를 뺀다(본인은 남긴다, #247·#229).
  *
  * ## 예외 계약 — 절대 던지지 않는다
  * 이 함수는 creatureTick·randomSpawn 순회 한가운데서 불린다. 지연 바인딩 슬롯은 예외를 격리하지 않으므로
@@ -31,8 +32,8 @@ export interface RoomChangedNotifierDeps {
   readonly sendToRoom: SendToRoom
   /** 방 뷰 점유자 이름 — 진입·이동 경로와 **같은 인스턴스**. */
   readonly resolveCharacterName: ResolveCharacterName
-  /** 방 뷰 점유자 은신(PHIDDN) 판정 — 다른 world:room 생산자와 **같은 인스턴스**. */
-  readonly isOccupantHidden: IsOccupantHidden
+  /** 방 뷰 점유자 은신·투명 판정용 캐릭터 flags 리졸버(PHIDDN·PINVIS·관찰자 PDINVI) — 다른 world:room 생산자와 **같은 인스턴스**. */
+  readonly resolveActorFlags: ResolveActorFlags
   readonly logger: IsolateLogger
 }
 
@@ -46,7 +47,7 @@ export function createRoomChangedNotifier(deps: RoomChangedNotifierDeps): OnRoom
       const project = createRoomViewProjector(
         room,
         deps.resolveCharacterName,
-        deps.isOccupantHidden,
+        deps.resolveActorFlags,
       )
       deps.sendToRoom(room, (observerId) => ({
         type: 'world:room',

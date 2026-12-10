@@ -35,6 +35,11 @@ import { createRoomBroadcast, type SendToRoom } from '../roomBroadcast.js'
 import type { ActorContext } from '../actorContext.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { createStealthRelease, type ReleaseStealth } from '../stealthRelease.js'
+import {
+  createInvisibilityRelease,
+  noReleaseInvisibility,
+  type ReleaseInvisibility,
+} from '../invisibilityRelease.js'
 import type { BroadcastVisibility } from '../presenceBroadcaster.js'
 import { createAttackHandler, type AttackHandlerDeps } from './attack.js'
 
@@ -102,8 +107,13 @@ export interface SetupOptions {
    * 이름 조회가 `liveRegistry.get` 호출 수에 섞이지 않아 재조회 지점을 정확히 겨눌 수 있다.
    */
   readonly resolveCharacterName?: (characterId: string) => string | undefined
-  /** 점유자 은신(PHIDDN) 판정. 미지정이면 아무도 숨지 않았다(`() => false`). */
-  readonly isOccupantHidden?: (characterId: string) => boolean
+  /** 캐릭터 합성 flags(방 뷰 점유자 은신·투명 판정). 미지정이면 아무도 숨지 않았다(`() => ''`). */
+  readonly resolveActorFlags?: (characterId: string) => string
+  /**
+   * true면 투명 해제 헬퍼를 실 구현(같은 레지스트리·전투 레지스트리·마킹·방 송신기·presence spy)으로 조립한다(#229).
+   * 미지정이면 미연결 조립 `noReleaseInvisibility`다 — 투명이 아닌 시전·공격 동작 불변을 지키는 기본값.
+   */
+  readonly invisibilityRelease?: boolean
 }
 
 /** `setup`이 돌려주는 하네스 — 반환 타입을 명시해 vitest 내부 타입이 선언 추론에 새지 않게 한다. */
@@ -124,6 +134,8 @@ export interface AttackHarness {
   readonly releaseStealth: Mock<ReleaseStealth>
   /** 해제 헬퍼의 `revealed` 전이 방송 spy. */
   readonly broadcastVisibility: Mock<BroadcastVisibility>
+  /** 투명 해제 헬퍼 spy(#229) — 기본은 `noReleaseInvisibility`, `invisibilityRelease: true`면 실 헬퍼에 위임한다. */
+  readonly releaseInvisibility: Mock<ReleaseInvisibility>
 }
 
 /**
@@ -192,16 +204,34 @@ export function setup(options: SetupOptions = {}): AttackHarness {
     }),
   )
 
+  // 투명 해제 헬퍼(#229) — 은신 해제 헬퍼와 같은 원본 get·레지스트리·마킹·presence spy에 전투 레지스트리·방 송신기를
+  // 더한다. 시계는 관측 spy(`nowFn`) 대신 같은 값의 상수 함수다 — 핸들러의 `now()` 호출 계수에 섞이지 않게 한다.
+  const releaseInvisibility = vi.fn<ReleaseInvisibility>(
+    options.invisibilityRelease === true
+      ? createInvisibilityRelease({
+          liveRegistry: { get: rawGet, register: (entry) => liveRegistry.register(entry) },
+          combatRegistry,
+          markCharacterDirty,
+          now: () => now,
+          resolveRoom: () => (options.roomless === true ? undefined : room),
+          sendToRoom,
+          presence: { broadcastVisibility },
+        })
+      : noReleaseInvisibility,
+  )
+
+  // 리졸버 투명 게이트와 방 뷰 생산자가 같은 flags 리졸버를 본다(liveWorldWiring #3과 같은 구성).
+  const resolveActorFlags = options.resolveActorFlags ?? ((): string => '')
   const deps: AttackHandlerDeps = {
     liveRegistry,
     combatRegistry,
     resolveRoom: vi.fn(() => (options.roomless === true ? undefined : room)),
     resolveRoomCreature,
     resolveRoomCreatureById,
-    resolveRoomPlayer: createRoomPlayerResolver(resolveCharacterName),
-    resolveRoomPlayerById: createRoomPlayerByIdResolver(resolveCharacterName),
+    resolveRoomPlayer: createRoomPlayerResolver(resolveCharacterName, resolveActorFlags),
+    resolveRoomPlayerById: createRoomPlayerByIdResolver(resolveCharacterName, resolveActorFlags),
     resolveCharacterName,
-    isOccupantHidden: options.isOccupantHidden ?? (() => false),
+    resolveActorFlags,
     now: nowFn,
     rng: options.rng ?? maxRollRng,
     ledgers,
@@ -212,6 +242,9 @@ export function setup(options: SetupOptions = {}): AttackHarness {
     sendToCharacter,
     sendToRoom,
     releaseStealth,
+    releaseInvisibility,
+    // 버프 경로의 은둔법 concealed(#229) — 해제 헬퍼와 같은 presence spy(기본 no-op).
+    presence: { broadcastVisibility },
     logger,
   }
 
@@ -244,6 +277,7 @@ export function setup(options: SetupOptions = {}): AttackHarness {
     sendToCharacter,
     releaseStealth,
     broadcastVisibility,
+    releaseInvisibility,
   }
 }
 
@@ -264,10 +298,10 @@ export function statsCalls(spy: SendToCharacterSpy): Array<[string, ServerEvent]
 
 /**
  * 방 송신기에 넘긴 이벤트의 type — 수신자별 빌더(`world:room` 관찰자 투영)는 임의 수신자로 빌드해 읽는다.
- * 빌더는 순수 투영이라 미리 빌드해도 부작용이 없다.
+ * 빌더는 순수 투영이라 미리 빌드해도 부작용이 없다. 빌더가 그 수신자를 건너뛰면(undefined) undefined다.
  */
-export function sentEventType(event: Parameters<SendToRoom>[1]): ServerEvent['type'] {
-  return typeof event === 'function' ? event('type-probe').type : event.type
+export function sentEventType(event: Parameters<SendToRoom>[1]): ServerEvent['type'] | undefined {
+  return typeof event === 'function' ? event('type-probe')?.type : event.type
 }
 
 /** 한 캐릭터가 `sendToCharacter`로 받은 이벤트를 순서대로. */

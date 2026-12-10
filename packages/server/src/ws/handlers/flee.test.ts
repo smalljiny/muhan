@@ -35,7 +35,7 @@ import { createFleeHandler, type FleeHandlerDeps } from './flee.js'
 
 const ME = 'char-1'
 /** 도망자 본인 기준·숨은 점유자 없음 — 도착 방 world:room 기대값의 가시성. */
-const NO_HIDDEN_FOR_ME = { observerId: ME, isOccupantHidden: () => false } as const
+const NO_HIDDEN_FOR_ME = { observerId: ME, resolveActorFlags: () => '' } as const
 const SOURCE = 100
 const TARGET = 200
 const NOW = 50
@@ -136,7 +136,7 @@ function setup(fixture: Fixture = {}) {
     now: () => NOW,
     markCharacterDirty,
     resolveCharacterName: () => undefined,
-    isOccupantHidden: () => false,
+    resolveActorFlags: () => '',
     releaseStealth,
   }
   const handler = createFleeHandler(deps)
