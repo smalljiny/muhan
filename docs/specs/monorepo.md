@@ -77,7 +77,7 @@ pnpm 버전은 루트 `package.json`의 `packageManager: "pnpm@10.33.0"`가 단�
 
 `pnpm audit`(전체)과 `pnpm audit --prod`가 모두 0건인 상태를 기준으로 한다. 루트 `package.json`에는 `pnpm.overrides`를 두지 않는다. transitive 노드는 부모 패키지의 선언 범위 안에서 수정본으로 해석되며, 해석 결과는 `pnpm-lock.yaml`이 고정한다.
 
-catalog 핀 가운데 `fastify ^5.12.5`·`zod ^4.6.6`·`vite ^7.3.7`·`vitest`·`@vitest/coverage-v8 ^4.1.12`의 하한은 취약점 기준선이다. 각 하한은 그 패키지에 보고된 권고를 모두 충족하는 최소 버전이다. caret 범위는 권고의 취약 구간과 겹치지 않으므로, lockfile을 다시 만들어도 그 권고에 걸리는 버전은 선택되지 않는다. 하한을 낮추면 이 보장이 깨진다. `@vitest/coverage-v8`은 자체 권고가 없지만 vitest와 같은 버전이어야 해서 함께 맞춘다.
+catalog 핀 가운데 `fastify ^5.12.5`·`zod ^4.6.6`·`vite ^7.3.7`·`vitest`·`@vitest/coverage-v8 ^4.1.12`·`mongodb-memory-server ^12.0.0`의 하한은 취약점 기준선이다. 각 하한은 그 패키지에 보고된 권고를 모두 충족하는 최소 버전이다. caret 범위는 권고의 취약 구간과 겹치지 않으므로, lockfile을 다시 만들어도 그 권고에 걸리는 버전은 선택되지 않는다. 하한을 낮추면 이 보장이 깨진다. `@vitest/coverage-v8`은 자체 권고가 없지만 vitest와 같은 버전이어야 해서 함께 맞춘다. `mongodb-memory-server`는 11.x가 `mongodb`를 `~7.5.0`으로 고정해 드라이버 권고(SRV 검증·타임아웃 응답·OIDC)에 걸리므로 드라이버를 `^7.9.0`으로 받는 12를 하한으로 둔다.
 
 감사는 로컬 `pnpm audit`으로 확인한다. CI에는 `pnpm audit` 게이트가 없다(운영 정책을 먼저 정해야 하는 별도 토픽). 그래서 새 권고나 lockfile 재해석으로 생긴 회귀는 로컬 감사 때 드러난다.
 
