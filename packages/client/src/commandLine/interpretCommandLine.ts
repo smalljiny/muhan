@@ -4,7 +4,7 @@
 
 import { interpretItemCommand } from './interpretItemCommand.js'
 import { resolveVerb } from './resolveVerb.js'
-import { tokenizeCommandLine, type ParsedCommandLine } from './tokenizeCommandLine.js'
+import { SPEECH_VERB, tokenizeCommandLine, type ParsedCommandLine } from './tokenizeCommandLine.js'
 import type { CommandLineInterpretation } from './types.js'
 
 type CommandLineHandler = (parsed: ParsedCommandLine) => CommandLineInterpretation
@@ -17,7 +17,6 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
 
 const PASSTHROUGH: CommandLineInterpretation = { kind: 'passthrough' }
 const REPEAT_PREFIX = '!'
-const SPEECH_VERB = '말'
 
 /** 줄 한 개를 아이템 명령·로컬 거부·passthrough 중 하나로 푼다. 던지지 않는다. */
 export function interpretCommandLine(line: string): CommandLineInterpretation {

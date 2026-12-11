@@ -1,6 +1,7 @@
 // 명령 입력 줄 토크나이저 — 오라클 lowercize(misc.c:57-68)와 parse(command1.c:505-580)를 순수 함수로 옮긴다.
 // 마지막 단어가 동사, 앞 단어가 인자다. 숫자 조각은 직전 항목(동사 포함)의 서수가 된다.
-// 원본의 20바이트 절단은 하지 않는다(절단은 상위 해석 단계가 한다).
+// 원본의 20바이트 절단은 하지 않는다(절단은 상위 해석 단계가 한다). 원본은 조각을 24바이트로 자른 뒤
+// 숫자를 판정하므로 숫자 24자 이상으로 시작하는 조각을 서수로 보지만, 여기서는 조각 전체로 판정한다.
 
 /** 인자 한 개 — 단어와 그 서수(숫자가 안 붙었으면 1). */
 export type ParsedArg = { word: string; ordinal: number }
@@ -14,7 +15,8 @@ export const COMMAND_MAX = 7
 /** COMMANDMAX에 닿았을 때 남기는 항목 수(원본 num = 5: 동사 + 인자 4개). */
 const CUTOFF_ITEM_COUNT = 5
 
-const SPEECH_VERB = '말'
+/** 말하기 줄의 동사 — 해석 진입점이 passthrough 판정에 쓴다. */
+export const SPEECH_VERB = '말'
 const SPEECH_ENDINGS: ReadonlySet<string> = new Set([' ', '.', '!', '?'])
 const NUMERIC_PIECE = /^-?[0-9]*$/
 

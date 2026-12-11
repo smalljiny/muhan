@@ -388,11 +388,11 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 | `get` | 0 | `주워` | reject "뭘 주우시게요?" |
 | `get` | 1 | `모두`·`모든`·`모든모두` / `모든X` | `item:get{all}` / `item:get{all, target: X}` |
 | `get` | 1 | `X [n]` | `item:get{target, ordinal?}` |
-| `get` | 2+ | `C [m] X [n]`·`C [m] 모두` | `item:take{…, containerTarget: C, containerOrdinal?}` |
+| `get` | 2+ | `C [m] X [n]` / `C [m] 모두`·`C [m] 모든[X]` | `item:take{target, ordinal?, …}` / `item:take{all, target?: X, …}` (`…` = `containerTarget: C, containerOrdinal?`) |
 | `drop` | 0 | `버려` | reject "무엇을 버리실려구요?" |
 | `drop` | 1 | `…냥`(글자 2 이상) | `atol` 금액. `< 1` reject "돈의 단위는 음수가 될수 없습니다.", 안전 정수 초과 reject "당신은 그만큼의 돈을 가지고 있지 않습니다.", 그 밖 `item:dropGold{amount}` |
 | `drop` | 1 | `모두`·`모든[X]` / `X [n]` | `item:drop{all, target?}` / `item:drop{target, ordinal?}` |
-| `drop` | 2+ | `X [n] C [m]`·`모두 C [m]` | `item:put{…, containerTarget: C, containerOrdinal?}` (`냥`은 이름) |
+| `drop` | 2+ | `X [n] C [m]` / `모두 C [m]`·`모든[X] C [m]` | `item:put{target, ordinal?, …}` / `item:put{all, target?: X, …}` (`냥`은 이름) |
 
 `모두`·`모든X`에 붙은 서수는 범위 판정 전에 버린다. 서수가 1~99 밖(0·음수·100 이상)이면 송신하지 않고 그 지목이 실패할 때의 원본 문구로 거부한다. 컨테이너와 물건이 둘 다 범위 밖이면 컨테이너 문구다.
 
@@ -403,7 +403,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 | 꺼내기 컨테이너 / 물건 | "그런것은 보이지 않습니다." / "그 안에 그런것은 없어요." |
 | 넣기 컨테이너 | "그런 물건은 없습니다." |
 
-**원본과 다른 점**: 비교는 EUC-KR 바이트가 아니라 글자 단위다. `COMMANDMAX` 넘침의 배열 밖 쓰기는 재현하지 않는다. 원본 20바이트 절단 대신 와이어 상한 32자로 자른다. 100 이상 서수와 범위 밖 서수·금액은 은신 해제·앞선 게이트 없이 문구만 보인다. `alias_cmd`·`!` 반복과 "이런 명령어는 없네요" 안내는 하지 않는다(#206).
+**원본과 다른 점**: 비교는 EUC-KR 바이트가 아니라 글자 단위다(ASCII 뒤에 한글이 오는 명령표 항목은 원본에서 접두 일치하지 않는다). `COMMANDMAX` 넘침의 배열 밖 쓰기는 재현하지 않는다. 원본 20바이트 절단 대신 와이어 상한 32자로 자르고, 원본의 24바이트 절단 뒤 숫자 판정(숫자 24자 이상으로 시작하는 조각을 서수로 봄)은 재현하지 않는다. 100 이상 서수와 범위 밖 서수·금액은 은신 해제·앞선 게이트 없이 문구만 보인다. 꺼내기·넣기에서 물건 서수만 범위 밖이면 컨테이너 존재·종류 게이트를 보지 않고 물건 문구로 거부한다. `alias_cmd`·`!` 반복과 "이런 명령어는 없네요" 안내는 하지 않는다(#206).
 
 **표시 경로**: `App`이 `command`면 `WsClient.send`, `reject`면 `WsClient.rejectLocally(message)`, `passthrough`면 원문 `sendEcho`를 부른다. `rejectLocally`는 송신 없이 `session.lastError`를 `{ code: 'rule_rejected', message }`로 둬 서버 아이템 거부와 같은 오류 배너·transient 수명을 따르고, sticky 오류는 덮지 않는다.
 
