@@ -22,8 +22,8 @@ export const ITEM_LOCAL_REJECT = {
 const ALL_WORD = '모두'
 const ALL_PREFIX = '모든'
 const MONEY_SUFFIX = '냥'
-/** atol이 읽는 앞부분 — 부호 하나와 ASCII 숫자. */
-const ATOL_PREFIX = /^[+-]?[0-9]+/
+/** atol이 읽는 앞부분 — 앞 공백류(C isspace)를 건너뛴 뒤 부호 하나와 ASCII 숫자. */
+const ATOL_PREFIX = /^[ \t\n\v\f\r]*([+-]?[0-9]+)/
 
 type NameForm = { target: string; ordinal?: number }
 type AllForm = { all: true; target?: string }
@@ -100,7 +100,7 @@ function isMoneyWord(word: string): boolean {
 
 /** drop_money(1444-1483) — atol 금액이 1 미만이면 음수 문구, 안전 정수 초과면 "그만큼의 돈" 문구. */
 function interpretDropMoney(word: string): CommandLineInterpretation {
-  const digits = ATOL_PREFIX.exec(word)?.[0]
+  const digits = ATOL_PREFIX.exec(word)?.[1]
   const amount = digits === undefined ? 0 : Number(digits)
   if (amount < 1) return reject(ITEM_LOCAL_REJECT.moneyNotPositive)
   if (amount > Number.MAX_SAFE_INTEGER) return reject(ITEM_LOCAL_REJECT.moneyTooMuch)

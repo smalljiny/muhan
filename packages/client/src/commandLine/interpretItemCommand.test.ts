@@ -100,7 +100,10 @@ describe('interpretItemCommand — drop 표', () => {
       // 냥 인자에 붙은 서수는 버린다(drop_money는 val을 보지 않는다).
       ['100냥 3 버려', 100],
       ['100냥 0 버려', 100],
-    ])('%s → item:dropGold %d', (line, amount) => {
+      // atol처럼 앞 공백류(isspace)는 건너뛴다 — 토크나이저는 공백·#로만 자르므로 탭은 조각에 남는다.
+      ['\t100냥 버려', 100],
+      ['\t\v\f\r+7냥 버려', 7],
+    ])('%j → item:dropGold %d', (line, amount) => {
       expectCommand('drop', line, { type: 'item:dropGold', amount })
     })
 

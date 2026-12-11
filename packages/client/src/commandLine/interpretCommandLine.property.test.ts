@@ -39,7 +39,11 @@ const itemSentence = fc
     ),
     fc.constantFrom(' ', '  ', '#', ' # '),
     fc.constantFrom(...ITEM_VERBS),
-    fc.constantFrom('', ' ', '.', '!', '?'),
+    // 말하기 끝 글자는 passthrough라 아이템 해석을 밟지 않는다 — 빈 끝을 대부분으로 둔다.
+    fc.oneof(
+      { arbitrary: fc.constant(''), weight: 9 },
+      { arbitrary: fc.constantFrom(' ', '.', '!', '?'), weight: 1 },
+    ),
   )
   .map(([parts, sep, verb, tail]) => `${parts.join(sep)} ${verb}${tail}`)
 
