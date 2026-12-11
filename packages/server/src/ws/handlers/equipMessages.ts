@@ -4,6 +4,8 @@ import type {
   RemoveRejectCode,
   WearRejectCode,
 } from '../../items/equip.js'
+// 타입 전용 import라 런타임 순환이 생기지 않는다(equipment.ts가 이 표를 값으로 가져간다).
+import type { EquipmentRejectCode } from './equipment.js'
 
 /**
  * 착용 계열 명령(입어·벗어·무장·쥐어·장비)의 거부 코드 → 오라클 원문 문구 표(스펙 D7·§3.3).
@@ -115,3 +117,11 @@ export const HOLD_REJECT_MESSAGES = {
   // 911-915
   class: (ctx) => `${text(ctx.itemName)}은(는) 당신의 직업에 맞지 않습니다.`,
 } satisfies Record<HoldRejectCode, RejectMessage>
+
+/** 장비 조회 거부 문구 — 오라클 command3.c equipment(606-631). 원문이 이름·입력을 쓰지 않는다. */
+export const EQUIPMENT_REJECT_MESSAGES = {
+  // 617-620 — 실명보다 먼저 판정한다.
+  'nothing-worn': (_ctx) => '당신은 걸치고 있는게 아무것도 없습니다.',
+  // 621-626
+  blind: (_ctx) => '당신은 아무것도 볼수가 없습니다. 당신은 눈이 멀어 있습니다.',
+} satisfies Record<EquipmentRejectCode, RejectMessage>

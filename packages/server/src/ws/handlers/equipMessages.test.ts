@@ -9,7 +9,9 @@ import {
   type RemoveRejectCode,
   type WearRejectCode,
 } from '../../items/equip.js'
+import { EQUIPMENT_REJECT_CODES, type EquipmentRejectCode } from './equipment.js'
 import {
+  EQUIPMENT_REJECT_MESSAGES,
   HOLD_REJECT_MESSAGES,
   READY_REJECT_MESSAGES,
   REMOVE_REJECT_MESSAGES,
@@ -144,5 +146,26 @@ describe('HOLD_REJECT_MESSAGES — 쥐어', () => {
 
   it('표의 코드 집합이 쥐어 코드 배열과 같다', () => {
     expect(new Set(HOLD_ROWS.map((row) => row.code))).toEqual(new Set(HOLD_REJECT_CODES))
+  })
+})
+
+const EQUIPMENT_ROWS: readonly Row<EquipmentRejectCode>[] = [
+  // command3.c:617-620 — 실명보다 먼저 판정한다.
+  { code: 'nothing-worn', ctx: {}, expected: '당신은 걸치고 있는게 아무것도 없습니다.' },
+  // 621-626
+  {
+    code: 'blind',
+    ctx: {},
+    expected: '당신은 아무것도 볼수가 없습니다. 당신은 눈이 멀어 있습니다.',
+  },
+]
+
+describe('EQUIPMENT_REJECT_MESSAGES — 장비', () => {
+  it.each(EQUIPMENT_ROWS)('$code → 오라클 원문', ({ code, ctx, expected }) => {
+    expect(EQUIPMENT_REJECT_MESSAGES[code](ctx)).toBe(expected)
+  })
+
+  it('표의 코드 집합이 장비 코드 배열과 같다', () => {
+    expect(new Set(EQUIPMENT_ROWS.map((row) => row.code))).toEqual(new Set(EQUIPMENT_REJECT_CODES))
   })
 })

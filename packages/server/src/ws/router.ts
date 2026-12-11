@@ -15,6 +15,7 @@ import { createWearHandler } from './handlers/wear.js'
 import { createRemoveHandler } from './handlers/remove.js'
 import { createWieldHandler } from './handlers/wield.js'
 import { createHoldHandler } from './handlers/hold.js'
+import { createEquipmentHandler } from './handlers/equipment.js'
 import type { ItemCommandDeps } from './itemCommandDeps.js'
 import { createInventoryHandler, type InventoryHandlerDeps } from './handlers/inventory.js'
 import { createFleeHandler, type FleeHandlerDeps } from './handlers/flee.js'
@@ -164,6 +165,7 @@ export function createCommandRegistry(
     registry.set('item:remove', createRemoveHandler(deps.item))
     registry.set('item:wield', createWieldHandler(deps.item))
     registry.set('item:hold', createHoldHandler(deps.item))
+    registry.set('equipment:list', createEquipmentHandler(deps.item))
   }
   if (deps?.inventory !== undefined) {
     registry.set('inventory:list', createInventoryHandler(deps.inventory))
