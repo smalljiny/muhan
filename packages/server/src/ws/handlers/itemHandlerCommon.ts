@@ -128,13 +128,11 @@ export function isStorableObject(
   logger: IsolateLogger,
   doc: ObjectInstance,
   context: { readonly actorId: string; readonly roomId: number },
+  failureMessage = '컨테이너 문서 검증 실패',
 ): boolean {
   const parsed = objectSchema.safeParse(doc)
   if (parsed.success) return true
-  safeLogError(logger)(
-    { err: parsed.error, ...context, objectId: doc._id },
-    '컨테이너 문서 검증 실패',
-  )
+  safeLogError(logger)({ err: parsed.error, ...context, objectId: doc._id }, failureMessage)
   return false
 }
 

@@ -1,0 +1,57 @@
+import { describe, it, expect } from 'vitest'
+import { WEAR_REJECT_CODES, type WearRejectCode } from '../../items/equip.js'
+import { WEAR_REJECT_MESSAGES, type RejectMessageContext } from './equipMessages.js'
+
+/**
+ * 착용 계열 명령의 거부 코드 → 오라클 원문 문구 표(스펙 D7·§3.3, "거부 코드와 원문 매핑"). 명령마다 모든 코드의
+ * 문구를 `toBe`로 고정하고, 표의 코드 집합이 그 명령의 코드 배열과 같은지 본다 — 코드가 늘었는데 행이 빠지면
+ * 집합 단언이 실패한다. 이름이 들어가는 문구는 조사를 병기한다.
+ */
+
+interface Row<C extends string> {
+  readonly code: C
+  readonly ctx: RejectMessageContext
+  readonly expected: string
+}
+
+const ITEM = { itemName: '갑옷' }
+
+const WEAR_ROWS: readonly Row<WearRejectCode>[] = [
+  {
+    code: 'not-found-name',
+    ctx: { input: '사과' },
+    expected: '당신은 사과을(를) 가지고 있지 않습니다.',
+  },
+  { code: 'not-found-id', ctx: {}, expected: '당신은 그것을 가지고 있지 않습니다.' },
+  { code: 'not-wearable', ctx: ITEM, expected: '갑옷은(는) 입는 물건이 아닙니다.' },
+  { code: 'mage-armor', ctx: ITEM, expected: '도술사, 불제자들은 사용할수 없습니다.' },
+  { code: 'male-only', ctx: ITEM, expected: '갑옷은(는) 남자들만 입을 수 있습니다.' },
+  { code: 'female-only', ctx: ITEM, expected: '갑옷은(는) 여자들만 입을 수 있습니다.' },
+  { code: 'level', ctx: ITEM, expected: '당신의 능력으로는 사용할 수 없는 물건입니다.' },
+  { code: 'married-only', ctx: ITEM, expected: '갑옷은(는) 결혼한 사람들만 입을 수 있습니다.' },
+  { code: 'neck-full', ctx: ITEM, expected: '더이상 목에 걸 수 없습니다.' },
+  { code: 'finger-full', ctx: ITEM, expected: '더이상 손가락에 낄 수 없습니다.' },
+  {
+    code: 'occupied-head',
+    ctx: { ...ITEM, occupantName: '투구' },
+    expected: '당신은 이미 투구을(를) 머리에 쓰고 있습니다.',
+  },
+  {
+    code: 'occupied',
+    ctx: { ...ITEM, occupantName: '바지' },
+    expected: '당신은 이미 바지을(를) 입고 있습니다.',
+  },
+  { code: 'broken', ctx: ITEM, expected: '갑옷은(는) 부서져서 입을 수 없게 되었습니다.' },
+  { code: 'class', ctx: ITEM, expected: '갑옷은(는) 당신의 직업에 맞지 않습니다.' },
+  { code: 'size', ctx: ITEM, expected: '갑옷이(가) 당신 몸에 맞지 않습니다.' },
+]
+
+describe('WEAR_REJECT_MESSAGES — 입어', () => {
+  it.each(WEAR_ROWS)('$code → 오라클 원문', ({ code, ctx, expected }) => {
+    expect(WEAR_REJECT_MESSAGES[code](ctx)).toBe(expected)
+  })
+
+  it('표의 코드 집합이 입어 코드 배열과 같다', () => {
+    expect(new Set(WEAR_ROWS.map((row) => row.code))).toEqual(new Set(WEAR_REJECT_CODES))
+  })
+})

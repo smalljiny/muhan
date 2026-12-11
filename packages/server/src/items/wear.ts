@@ -106,7 +106,7 @@ export type ReadyBurnCode = 'dice' | 'shots' | 'shatter'
 export type BounceCode = 'alignment'
 
 /** 점유물 이름이 문구에 들어가는 거부 코드 — 점유 슬롯 인덱스를 함께 싣는다. */
-type OccupiedRejectCode = 'occupied' | 'occupied-head'
+export type OccupiedRejectCode = 'occupied' | 'occupied-head'
 
 /**
  * 거부 결과 — 코드마다 분배한다. 점유 코드는 `slot`(점유 슬롯, 0-based)을 싣고 나머지는 코드만 싣는다.
