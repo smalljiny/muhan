@@ -201,7 +201,7 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 - **#222 D14 소지품 OINVIS** — 스냅샷과 소지품 표시는 OINVIS를 거르지 않는다. 오라클 `inventory`는 PDINVI가 없으면 OINVIS를 숨긴다(`command2.c:1209-1239`). 스냅샷은 상태 동기화라 관찰자 플래그로 거르면 PDINVI가 바뀔 때마다 재전송이 필요하다(대상 17개).
 - **#222 D10 `type > 14`** — 저장 스키마 `type`은 0..14라 방 바닥 `type > 14`(게시판 엔트리)는 `not-yet`으로 거부한다(대부분 ONOTAK·OSCENE이라 5행에서 먼저 걸린다).
 - **#196 D5 무게·개수 게이트(MONEY)** — MONEY에는 적용하지 않는다(#222 D7로 유지). MONEY는 인벤에 들어가지 않는다. 일반 아이템만 무게·개수를 판정한다.
-- **#196 D6 `모두` 줍기** — `item:get{all: true}`가 받는다(#224, §`모두`). 이름 지목에 오는 `모두`·`모든…` 문자열은 `all`이 아니라 이름 질의라 대개 `not-found`가 된다 — `모두` 해석은 입력 파서(#194)가 `all`로 바꿔 보낸다.
+- **#196 D6 `모두` 줍기** — `item:get{all: true}`가 받는다(#224, §`모두`). 이름 지목에 오는 `모두`·`모든…` 문자열은 `all`이 아니라 이름 질의라 대개 `not-found`가 된다 — `모두` 해석은 명령 입력란 파서(#264)가 `all`로 바꿔 보낸다(§텍스트 입력).
 - **#196 D7 OPERMT·OTEMPP** — 금화는 사라지므로 플래그 해제가 관측 불가다. 일반 아이템은 소유 문서 변환에서 전이한다. 영구 아이템 재생성은 위 #222 D6이다.
 - **PHIDDN 해제(#247)** — 줍기는 인자 검증 뒤·대상 해석 전에 `releaseStealth`로 줍는 사람의 은신을 푼다(`command2.c:712`). 대상 판정이 거부돼도 풀리고, 지목이 없어 `bad_payload`로 끊기면 풀지 않는다. OHIDDN(아이템)은 소유 문서 변환에서 해제한다.
 - **#196 D9 방 바닥 비영속** — 방 바닥을 저장하지 않는다(`roomStateSchema`에 items 없음). 처치 드롭은 재부팅 시 사라진다. 주운 일반 아이템은 소유 문서로 저장된다.
@@ -228,7 +228,7 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 
 ### 버리기·`냥` 버리기·넣기·꺼내기·`모두` (`items/drop.ts`·`put.ts`·`take.ts`·`all.ts`·`allContainer.ts`, `ws/handlers/`, #224)
 
-`item:drop`·`item:dropGold`·`item:put`·`item:take`와 `item:get{all}`이 아이템을 소지품·방 바닥·컨테이너 사이로 옮기고 소지품이 줄어드는 변화를 제거 델타 `inventory:removed`로 알린다(#224). 오라클은 `drop`(`command2.c:1260-1483`)과 `get`을 인자 수로 가르지만 와이어는 명령 넷으로 나눈다(D2). 어순·인자 수·`냥`·`모두` 문자열 해석은 입력 파서(#194)가 맡고 서버는 구조화된 지목만 받는다. 판정은 `items/`의 순수 게이트가 하고(상태를 바꾸지 않는다), 핸들러(`drop.ts`·`dropGold.ts`·`put.ts`·`take.ts`, `모두` 경로 `dropAll.ts`·`putAll.ts`·`takeAll.ts`·`getAll.ts`)가 결과를 보고 상태 변경·마킹·전송을 한다. 줍기 핸들러와 네 핸들러는 `ws/itemCommandDeps.ts`의 공용 deps 묶음 하나를 쓴다(D13). 핸들러 공용 조각(반환 타입·라이브 조회와 방 해석·소지품 제거·지목 접기·라이브 배열 제자리 재구성·넣기 컨테이너 사전 검증·`모두` 줍기/꺼내기 금화 정산과 소지품 삽입)은 `ws/handlers/itemHandlerCommon.ts`, 같은 게이트 키를 공유하는 오라클 거부 문구(넣기·꺼내기 컨테이너 게이트, 버리기·넣기 임무·이벤트)는 `ws/handlers/itemRejectMessages.ts`에 모았다.
+`item:drop`·`item:dropGold`·`item:put`·`item:take`와 `item:get{all}`이 아이템을 소지품·방 바닥·컨테이너 사이로 옮기고 소지품이 줄어드는 변화를 제거 델타 `inventory:removed`로 알린다(#224). 오라클은 `drop`(`command2.c:1260-1483`)과 `get`을 인자 수로 가르지만 와이어는 명령 넷으로 나눈다(D2). 어순·인자 수·`냥`·`모두` 문자열 해석은 명령 입력란 파서(#264, §텍스트 입력)가 맡고 서버는 구조화된 지목만 받는다. 판정은 `items/`의 순수 게이트가 하고(상태를 바꾸지 않는다), 핸들러(`drop.ts`·`dropGold.ts`·`put.ts`·`take.ts`, `모두` 경로 `dropAll.ts`·`putAll.ts`·`takeAll.ts`·`getAll.ts`)가 결과를 보고 상태 변경·마킹·전송을 한다. 줍기 핸들러와 네 핸들러는 `ws/itemCommandDeps.ts`의 공용 deps 묶음 하나를 쓴다(D13). 핸들러 공용 조각(반환 타입·라이브 조회와 방 해석·소지품 제거·지목 접기·라이브 배열 제자리 재구성·넣기 컨테이너 사전 검증·`모두` 줍기/꺼내기 금화 정산과 소지품 삽입)은 `ws/handlers/itemHandlerCommon.ts`, 같은 게이트 키를 공유하는 오라클 거부 문구(넣기·꺼내기 컨테이너 게이트, 버리기·넣기 임무·이벤트)는 `ws/handlers/itemRejectMessages.ts`에 모았다.
 
 **공통 규칙**
 - **은신 해제** — 버리기·`냥` 버리기·넣기는 판정 전에 `releaseStealth`로 은신을 푼다(`command2.c:1278`, 거부돼도 풀린다). 꺼내기는 712가 `get` 첫머리라 같다. `모두` 경로도 같다. 지목 필드 오류(`bad_payload`)는 지목 검증 단계라 풀지 않는다.
@@ -365,10 +365,52 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 - **D12 계급 예외** — 퀘스트·ONEWEV의 class < DM 조건은 포트 계급 상수로 판정한다. `모두` 버리기 사전 검사(`check_event_obj`)는 DM 예외 없이 전체 거부한다.
 - **D13 배선** — 아이템 명령 deps 조립은 `liveWorldWiring.ts` 밖 `ws/itemCommandDeps.ts`에 있다(800줄 상한). 이 토픽의 deps에 한정한 이동이고 전체 정리는 #260이다.
 
+### 텍스트 입력 (`packages/client/src/commandLine/`, #264)
+
+웹 클라이언트 명령 입력란(`CommandInput`)에 친 한 줄을 오라클 `parse`·`process_cmd`·`get`·`drop` 규칙으로 해석해 위 구조화 명령으로 보낸다. 해석은 클라이언트 순수 모듈이 하고 서버·와이어는 바뀌지 않는다. 결과는 `command`(와이어 명령)·`reject`(원본 문구, 송신 없음)·`passthrough`(원문 `debug:echo`) 셋 중 하나이고, `command`는 늘 `clientCommandSchema`를 통과한다(fast-check property로 고정).
+
+| 모듈 | 역할 |
+|------|------|
+| `tokenizeCommandLine.ts` | 오라클 `lowercize`(`misc.c:57-68`, ASCII `A-Z`만)·`parse`(`command1.c:505-580`) |
+| `oracleVerbTable.ts` | 오라클 명령표(`global.c:203-557`) 활성 345항목, `{ verb, handler }` 원본 순서 |
+| `resolveVerb.ts` | `process_cmd` — 정확 일치 우선, 없으면 표 순서 첫 접두 일치(글자 단위) |
+| `interpretItemCommand.ts` | `get`·`drop` 인자 해석과 로컬 거부 문구 표 `ITEM_LOCAL_REJECT` |
+| `interpretCommandLine.ts` | 진입점. 오라클 함수 이름 → 핸들러 표(`Map`, 지금은 `get`·`drop`) |
+
+**토크나이저**: 끝 글자가 공백·`.`·`!`·`?`면 동사 `말`(말하기, passthrough). 그 밖은 마지막 공백 뒤 단어가 동사, 앞부분을 공백·`#`으로 잘라 빈 조각을 버린다. 숫자 조각(`-?[0-9]*`, `-` 단독은 0)은 직전 항목에 서수가 없으면 그 서수가 되고 아니면 새 인자다. 동사 바로 뒤 숫자는 동사 값이라 `2 사과 버려`는 `사과` 1번째, `3 버려`는 인자 0개다. 서수 없는 인자는 1. 서수 슬롯이 `COMMANDMAX`(7)에 닿으면 동사 + 앞 인자 4개로 멈춘다.
+
+**동사 해석**: `get`으로 가는 입력은 `주워`·`주`·`가져`·`꺼내`·`꺼`, `drop`은 `버려`·`버`·`넣어`·`넣`이다. `가`는 `go`의 정확 일치라 `get`이 아니다. 핸들러가 없는 동사·해석 못 한 동사·말하기와 첫 글자가 `!`인 줄은 passthrough다.
+
+**`get`·`drop` 해석** — 동사가 아니라 인자 수로 가른다. 셋째 이후 인자는 버린다. 인자는 32자(`COMMAND_TARGET_MAX`)로 자른 뒤 `냥`·`모두`·`모든` 판정을 한다. 서수 1은 생략한다.
+
+| 동사 | 인자 | 형태 | 결과 |
+|------|------|------|------|
+| `get` | 0 | `주워` | reject "뭘 주우시게요?" |
+| `get` | 1 | `모두`·`모든`·`모든모두` / `모든X` | `item:get{all}` / `item:get{all, target: X}` |
+| `get` | 1 | `X [n]` | `item:get{target, ordinal?}` |
+| `get` | 2+ | `C [m] X [n]` / `C [m] 모두`·`C [m] 모든[X]` | `item:take{target, ordinal?, …}` / `item:take{all, target?: X, …}` (`…` = `containerTarget: C, containerOrdinal?`) |
+| `drop` | 0 | `버려` | reject "무엇을 버리실려구요?" |
+| `drop` | 1 | `…냥`(글자 2 이상) | `atol` 금액. `< 1` reject "돈의 단위는 음수가 될수 없습니다.", 안전 정수 초과 reject "당신은 그만큼의 돈을 가지고 있지 않습니다.", 그 밖 `item:dropGold{amount}` |
+| `drop` | 1 | `모두`·`모든[X]` / `X [n]` | `item:drop{all, target?}` / `item:drop{target, ordinal?}` |
+| `drop` | 2+ | `X [n] C [m]` / `모두 C [m]`·`모든[X] C [m]` | `item:put{target, ordinal?, …}` / `item:put{all, target?: X, …}` (`냥`은 이름) |
+
+`모두`·`모든X`에 붙은 서수는 범위 판정 전에 버린다. 서수가 1~99 밖(0·음수·100 이상)이면 송신하지 않고 그 지목이 실패할 때의 원본 문구로 거부한다. 컨테이너와 물건이 둘 다 범위 밖이면 컨테이너 문구다.
+
+| 위치 | 문구 |
+|------|------|
+| `get` 1인자 물건 | "그런건 여기 없어요." |
+| `drop` 1인자 물건·넣기 물건 | "당신은 그런것을 갖고 있지 않습니다." |
+| 꺼내기 컨테이너 / 물건 | "그런것은 보이지 않습니다." / "그 안에 그런것은 없어요." |
+| 넣기 컨테이너 | "그런 물건은 없습니다." |
+
+**원본과 다른 점**: 비교는 EUC-KR 바이트가 아니라 글자 단위다(ASCII 뒤에 한글이 오는 명령표 항목은 원본에서 접두 일치하지 않는다). `COMMANDMAX` 넘침의 배열 밖 쓰기는 재현하지 않는다. 원본 20바이트 절단 대신 와이어 상한 32자로 자르고, 원본의 24바이트 절단 뒤 숫자 판정(숫자 24자 이상으로 시작하는 조각을 서수로 봄)은 재현하지 않는다. 100 이상 서수와 범위 밖 서수·금액은 은신 해제·앞선 게이트 없이 문구만 보인다. 꺼내기·넣기에서 물건 서수만 범위 밖이면 컨테이너 존재·종류 게이트를 보지 않고 물건 문구로 거부한다. `alias_cmd`·`!` 반복과 "이런 명령어는 없네요" 안내는 하지 않는다(#206).
+
+**표시 경로**: `App`이 `command`면 `WsClient.send`, `reject`면 `WsClient.rejectLocally(message)`, `passthrough`면 원문 `sendEcho`를 부른다. `rejectLocally`는 송신 없이 `session.lastError`를 `{ code: 'rule_rejected', message }`로 둬 서버 아이템 거부와 같은 오류 배너·transient 수명을 따르고, sticky 오류는 덮지 않는다.
+
 ## 제약사항
 
 - **스키마**: characterSchema는 무변경이다. objectSchema는 자기기술 v2로 바뀌었고(`schemaVersion: 2`) v1 문서는 저장소 읽기 경계에서 승격한다([persistence.md](persistence.md)). 슬롯(`slot`)·`equipped`는 기존 필드를 쓰고, 인챈트·소각 같은 per-instance 상태는 이제 인스턴스 속성(`adjustment`·`pdice`·`shotscur` 등)에 실을 수 있으나 그 변경 경로는 착용·인챈트 토픽이 담당한다.
-- **연결 보류(Non-goal)** — **연결됨**: 인벤토리 로딩(세션 진입 시 로드, 저장 대기 중인 objects 반영), 소지품 이름 해석, `progress:study`의 객체 파괴(write-behind 삭제), 처치 드롭의 룸 배치, 금화 줍기(#196), 일반 아이템 단건 줍기·소지품 조회·인벤 스냅샷·objects write-back(#222), 버리기·`냥` 버리기·넣기·꺼내기·`모두` 4종(줍기·버리기·넣기·꺼내기)·제거 델타 `inventory:removed`(#224). **여전히 보류**: 몬스터 초기 소지품 생성(#225), 플레이어 사망 장비 낙하(#226), 퀘스트 아이템 줍기(#222 D5), 웹 입력창의 `item:get`·`inventory:list` 송신과 넣기·꺼내기·`냥`·`모두` 입력(#194, 웹 클라이언트는 소지품 패널의 `버려` 버튼만 둔다), 착용/소비 WS 명령("입다"/"무장"/"마시다"/"벗다") 파싱·라우팅(#201), 착용 outcome(equipped/burned/bounced)의 실 인벤 이동, 소비 shotscur 감소(effect 성공 결합), 탈착(remove) 시점 저주 enforcement, rand_enchant per-instance 적용·저장. 은행 조회의 pending objects 반영도 은행 서비스가 연결되지 않아 범위 밖이다.
+- **연결 보류(Non-goal)** — **연결됨**: 인벤토리 로딩(세션 진입 시 로드, 저장 대기 중인 objects 반영), 소지품 이름 해석, `progress:study`의 객체 파괴(write-behind 삭제), 처치 드롭의 룸 배치, 금화 줍기(#196), 일반 아이템 단건 줍기·소지품 조회·인벤 스냅샷·objects write-back(#222), 버리기·`냥` 버리기·넣기·꺼내기·`모두` 4종(줍기·버리기·넣기·꺼내기)·제거 델타 `inventory:removed`(#224). **여전히 보류**: 몬스터 초기 소지품 생성(#225), 플레이어 사망 장비 낙하(#226), 퀘스트 아이템 줍기(#222 D5), 웹 입력창의 `inventory:list` 텍스트 입력(#206 — `item:get` 송신과 넣기·꺼내기·`냥`·`모두` 입력은 #264로 연결됐다. 웹 클라이언트 송신 경로는 방 패널 `주워` 버튼, 소지품 패널 `버려` 버튼, 명령 입력란이다), 착용/소비 WS 명령("입다"/"무장"/"마시다"/"벗다") 파싱·라우팅(#201), 착용 outcome(equipped/burned/bounced)의 실 인벤 이동, 소비 shotscur 감소(effect 성공 결합), 탈착(remove) 시점 저주 enforcement, rand_enchant per-instance 적용·저장. 은행 조회의 pending objects 반영도 은행 서비스가 연결되지 않아 범위 밖이다.
 - **두 마킹 사이 중단의 복제 창 (수용 위험, D8)** — 아이템 명령은 더하는 쪽을 먼저 쓰므로 두 write 사이에 프로세스가 죽으면 같은 아이템이 양쪽에 남을 수 있다(예: 꺼낸 새 문서는 저장되고 컨테이너는 옛 내용물 그대로). 사라지는 쪽보다 덜 해로워 받아들인 대가이고 원자성·보상 트랜잭션은 없다([save-policy.md](save-policy.md)).
 - **재구현 금지 경계**: stats-core는 소비만(computeAc/computeThaco 재구현 금지), magic은 seam 호출만(spell effect 본체 재구현 금지 — magic #84 담당), enchant는 rng 주입(Math.random 직접 호출 금지).
 - **E6 보류 필드 → 명시 입력**: 결혼 상태·수치 성향·무기 숙련(proficiency[5])·ONEWEV 소유자 일치는 순수 함수의 명시 입력 인자로 받고, Character→입력 어댑터 연결은 보류한다.

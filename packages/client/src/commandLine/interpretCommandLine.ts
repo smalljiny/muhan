@@ -1,0 +1,30 @@
+// 명령 입력 줄 해석 진입점(스펙 §3.2) — 토크나이즈 → 동사 해석 → 핸들러 표로 위임한다.
+// `!`로 시작하는 줄(직전 명령 반복, 범위 밖)·말하기·핸들러가 없는 동사는 passthrough로 돌려
+// 기존 echo 경로에 맡긴다(D5). #206의 다른 동사는 핸들러 표에 항목을 더해 얹는다.
+
+import { interpretItemCommand } from './interpretItemCommand.js'
+import { resolveVerb } from './resolveVerb.js'
+import { SPEECH_VERB, tokenizeCommandLine, type ParsedCommandLine } from './tokenizeCommandLine.js'
+import type { CommandLineInterpretation } from './types.js'
+
+type CommandLineHandler = (parsed: ParsedCommandLine) => CommandLineInterpretation
+
+/** 오라클 함수 이름 → 해석 핸들러. 동적 키 조회라 Map으로 두어 프로토타입 키에 걸리지 않게 한다. */
+const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, CommandLineHandler>([
+  ['get', (parsed) => interpretItemCommand('get', parsed)],
+  ['drop', (parsed) => interpretItemCommand('drop', parsed)],
+])
+
+const PASSTHROUGH: CommandLineInterpretation = { kind: 'passthrough' }
+const REPEAT_PREFIX = '!'
+
+/** 줄 한 개를 아이템 명령·로컬 거부·passthrough 중 하나로 푼다. 던지지 않는다. */
+export function interpretCommandLine(line: string): CommandLineInterpretation {
+  // 원본처럼 첫 글자만 본다 — 앞 공백이 있는 ` !…`는 펼치지 않고 일반 입력으로 해석한다(§3.8).
+  if (line.startsWith(REPEAT_PREFIX)) return PASSTHROUGH
+  const parsed = tokenizeCommandLine(line)
+  if (parsed.verb === SPEECH_VERB) return PASSTHROUGH
+  const handlerName = resolveVerb(parsed.verb)
+  const handler = handlerName === null ? undefined : HANDLERS.get(handlerName)
+  return handler ? handler(parsed) : PASSTHROUGH
+}

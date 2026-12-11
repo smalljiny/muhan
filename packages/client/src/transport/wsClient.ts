@@ -291,6 +291,14 @@ export class WsClient {
     return this.send(command)
   }
 
+  /**
+   * 송신 없이 로컬 해석 거부를 서버 거부와 같은 배너에 보인다(#264 D4). lastError를 rule_rejected로 두므로
+   * 서버 아이템 거부와 같은 transient 수명을 따르고, 걸려 있는 sticky 오류는 덮지 않는다.
+   */
+  rejectLocally(message: string): void {
+    this.applyError({ code: 'rule_rejected', message })
+  }
+
   /** 캐릭터 선택 명령 송신. send 검증 경로를 재사용하며, characterId min(1) 위반은 차단된다. */
   selectCharacter(characterId: string): boolean {
     return this.send({ type: 'session:selectCharacter', characterId })
