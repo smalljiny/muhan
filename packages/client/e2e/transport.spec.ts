@@ -55,4 +55,14 @@ test('전송 왕복: 인증 접속(G1)·버전 협상(G2)·debug:echo 왕복(G3)
     await expect(eventLog).toContainText('debug:echo:result', { timeout: HANDSHAKE_TIMEOUT })
     await expect(eventLog).toContainText(echoText, { timeout: HANDSHAKE_TIMEOUT })
   })
+
+  await test.step('G4: 명령 입력란 아이템 문장 → item:drop 송신 → 서버 거부 문구가 오류 배너에 보임', async () => {
+    // 시드 캐릭터는 아이템이 없어 `사과 버려`는 상태와 무관하게 서버 drop 핸들러의 not-found 문구로
+    // 거부된다(packages/server/src/ws/handlers/drop.ts). 입력란이 해석해 item:drop{target:'사과'}를 보낸다(#264).
+    await page.getByLabel('명령').fill('사과 버려')
+    await page.getByRole('button', { name: '보내기' }).click()
+    await expect(page.getByRole('alert')).toContainText('당신은 그런것을 갖고 있지 않습니다.', {
+      timeout: HANDSHAKE_TIMEOUT,
+    })
+  })
 })
