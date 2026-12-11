@@ -2,6 +2,7 @@
 // 경량 컴포넌트에 데이터/콜백을 주입한다. socketFactory는 테스트 주입용 seam(미주입 시 실제 WebSocket).
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 
+import { interpretCommandLine } from './commandLine/interpretCommandLine'
 import { ActionBar } from './components/ActionBar'
 import { CastForm } from './components/CastForm'
 import { CharacterList } from './components/CharacterList'
@@ -72,7 +73,24 @@ export function App({ socketFactory }: AppProps = {}) {
     return () => client.disconnect()
   }, [client])
 
-  const sendEcho = useCallback((text: string) => client.sendEcho(text), [client])
+  // 명령 입력란 한 줄 — 아이템 명령이면 구조화 명령, 로컬 거부면 오류 배너, 그 밖은 원문 debug:echo(#264 G4).
+  const submitCommandLine = useCallback(
+    (text: string) => {
+      const result = interpretCommandLine(text)
+      switch (result.kind) {
+        case 'command':
+          client.send(result.command)
+          break
+        case 'reject':
+          client.rejectLocally(result.message)
+          break
+        case 'passthrough':
+          client.sendEcho(text)
+          break
+      }
+    },
+    [client],
+  )
   const reconnect = useCallback(() => client.reconnect(), [client])
   const selectCharacter = useCallback(
     (characterId: string) => client.selectCharacter(characterId),
@@ -190,7 +208,7 @@ export function App({ socketFactory }: AppProps = {}) {
             {/* 전투·주문 이벤트는 전투 로그에, 그 밖의 이벤트는 이벤트 로그에 나눠 그린다(중복 없음). */}
             <CombatLog events={combatEvents} selfCharacterId={snapshot.session.characterId} />
             <EventLog events={otherEvents} selfCharacterId={snapshot.session.characterId} />
-            <CommandInput onSubmitEcho={sendEcho} disabled={controlsDisabled} />
+            <CommandInput onSubmit={submitCommandLine} disabled={controlsDisabled} />
           </>
         )
       default:
