@@ -220,6 +220,7 @@ describe('시나리오 A — 줍기 → 소지 컨테이너 넣기 → 꺼내기
         itemNames: [DAGGER],
         containerName: BAG,
         amount: null,
+        wearflag: null,
       },
     ])
 
@@ -299,6 +300,7 @@ describe('시나리오 B — `냥` 버리기 → 다른 플레이어 줍기', ()
       itemNames: [],
       containerName: null,
       amount,
+      wearflag: null,
     })
 
     h.clearSent()

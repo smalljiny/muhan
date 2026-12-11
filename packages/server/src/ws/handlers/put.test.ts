@@ -69,6 +69,7 @@ const PUT_OBSERVED = {
   itemNames: ['장검'],
   containerName: '자루',
   amount: null,
+  wearflag: null,
 }
 
 describe('createPutHandler — 소지 컨테이너', () => {

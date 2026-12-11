@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isWearflagOnlyForWear, WEARFLAG_ONLY_FOR_WEAR } from './equipEvents.js'
 import { occupantRefShape } from './occupantRef.js'
 
 /**
@@ -74,19 +75,23 @@ export const itemGotAllEventSchema = z.strictObject({
 })
 
 // 아이템 관찰자 통지 — 같은 방의 **본인을 뺀** 점유자 전원에게 1건씩(sendToRoom 본인 제외). action은 행동
-// (줍기·버리기·넣기·꺼내기), itemNames는 대상 이름 목록, containerName은 넣기·꺼내기의 컨테이너 이름(그 밖은
+// (줍기·버리기·넣기·꺼내기·착용 계열), itemNames는 대상 이름 목록, containerName은 넣기·꺼내기의 컨테이너 이름(그 밖은
 // null), amount는 `냥` 버리기 금액(그 밖은 null)이다. `냥` 버리기는 itemNames가 비고 amount를 싣는다 —
 // 그래서 itemNames가 비어 있으면 amount가 null이 아니어야 한다. 방 목록 변화는 함께 오는 world:room이 알린다.
 // 행위자 이름이 해석되지 않으면 서버가 이 통지를 생략한다.
+// v27에서 착용 계열 action(wear·remove·wield·hold·bounce)과 필수 필드 wearflag를 더했다. wearflag는 단일
+// 착용(wear)일 때만 그 아이템의 wearflag(문구 선택용)이고, `모두` 착용과 그 밖의 action은 null이다.
 export const itemObservedEventSchema = z
   .strictObject({
     type: z.literal('item:observed'),
     actor: z.strictObject(occupantRefShape),
-    action: z.enum(['get', 'drop', 'put', 'take']),
+    action: z.enum(['get', 'drop', 'put', 'take', 'wear', 'remove', 'wield', 'hold', 'bounce']),
     itemNames: z.array(z.string()),
     containerName: z.string().nullable(),
     amount: z.int().min(1).nullable(),
+    wearflag: z.int().nullable(),
   })
   .refine((e) => e.itemNames.length >= 1 || e.amount !== null, {
     message: 'itemNames가 비어 있으면 amount가 있어야 한다',
   })
+  .refine(isWearflagOnlyForWear, WEARFLAG_ONLY_FOR_WEAR)

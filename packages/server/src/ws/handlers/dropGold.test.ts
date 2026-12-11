@@ -93,6 +93,7 @@ describe('createDropGoldHandler — 성공', () => {
       itemNames: [],
       containerName: null,
       amount: 30,
+      wearflag: null,
     })
     expect(receivedBy(sendToRoom, ACTOR_ID)).toEqual([])
   })

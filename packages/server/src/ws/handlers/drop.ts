@@ -71,7 +71,13 @@ const REJECT_MESSAGES: Record<RejectKind, string> = {
 
 /** 버린 물건의 관찰 통지 내용. */
 function droppedObserved(object: ObjectInstance): ItemObservedPayload {
-  return { action: 'drop', itemNames: [object.name], containerName: null, amount: null }
+  return {
+    action: 'drop',
+    itemNames: [object.name],
+    containerName: null,
+    amount: null,
+    wearflag: null,
+  }
 }
 
 /** 일반 방 버리기 — 바닥 아이템을 먼저 만든 뒤(순수) 상태를 바꾼다. */

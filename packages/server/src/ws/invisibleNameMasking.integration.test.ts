@@ -216,6 +216,7 @@ describe('투명 이름 가림 라이브 — 줍기(G1·D1)', () => {
         itemNames: [SWORD_NAME],
         containerName: null,
         amount: null,
+        wearflag: null,
       },
     ])
     // 줍기는 투명을 풀지 않는다.
@@ -417,6 +418,7 @@ describe('투명 이름 가림 라이브 — 투명이면서 은신한 행위자
         itemNames: [SWORD_NAME],
         containerName: null,
         amount: null,
+        wearflag: null,
       },
     ])
     expect(h.logger.error).not.toHaveBeenCalled()

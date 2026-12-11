@@ -68,7 +68,7 @@ function dropMoney(
     deps,
     room,
     character._id,
-    { action: 'drop', itemNames: [], containerName: null, amount },
+    { action: 'drop', itemNames: [], containerName: null, amount, wearflag: null },
     { roomView: true },
   )
   return [

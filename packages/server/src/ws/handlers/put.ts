@@ -121,7 +121,7 @@ function notifyPut(
     deps,
     room,
     live.character._id,
-    { action: 'put', itemNames: [object.name], containerName, amount: null },
+    { action: 'put', itemNames: [object.name], containerName, amount: null, wearflag: null },
     { roomView: false },
   )
 }

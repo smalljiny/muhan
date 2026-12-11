@@ -722,6 +722,7 @@ describe('공격 end-to-end (실 소켓 · 실 월드 틱)', () => {
       itemNames: [COIN_NAME],
       containerName: null,
       amount: null,
+      wearflag: null,
     })
     const observerView = await o.reader.next()
     expect(observerView).toMatchObject({ type: 'world:room', roomId: ROOM_ARENA })

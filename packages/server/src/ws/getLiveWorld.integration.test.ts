@@ -127,6 +127,7 @@ describe('금화 줍기 프로덕션 조립 — 처치 → 줍기', () => {
       itemNames: [COIN_NAME],
       containerName: null,
       amount: null,
+      wearflag: null,
     })
     const observerView = observed[1]
     expect(observerView?.type === 'world:room' ? observerView.roomId : null).toBe(ARENA)

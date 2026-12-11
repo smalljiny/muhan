@@ -113,6 +113,13 @@ function describeItemObserved(event: ItemObservedEvent): string | null {
       return container === null ? null : `${actor} ${object} ${container}안에 넣었습니다.`
     case 'take':
       return container === null ? null : `${actor} ${container}에서 ${object} 꺼냅니다.`
+    // 착용 계열 관찰(v27) 문구는 아직 없다 — 호출자가 원시 JSON으로 둔다.
+    case 'wear':
+    case 'remove':
+    case 'wield':
+    case 'hold':
+    case 'bounce':
+      return null
   }
 }
 

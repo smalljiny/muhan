@@ -177,6 +177,7 @@ export function handlePutAll(
         itemNames: outcome.put.map((object) => object.name),
         containerName: target.container.name,
         amount: null,
+        wearflag: null,
       },
       { roomView: false },
     )

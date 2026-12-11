@@ -98,6 +98,7 @@ function notifyTake(
       itemNames: [source.content.name],
       containerName: source.container.name,
       amount: null,
+      wearflag: null,
     },
     { roomView: false },
   )

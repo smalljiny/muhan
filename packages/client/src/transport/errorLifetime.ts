@@ -59,6 +59,12 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'item:put': true,
   'item:taken': true,
   'item:gotAll': true,
+  // 착용·벗기·무장·쥐기 결과(v27) — 본인 조작의 결과라 일시 오류를 해제한다(item:dropped 선례).
+  'inventory:updated': true,
+  'item:equipped': true,
+  'item:unequipped': true,
+  'item:burned': true,
+  'item:bounced': true,
   // 본인 주문 시전 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다. failed·mage-only도 명령이 시전 판정까지
   // 간 결과라 해제한다(combat:attacked 선례, #122 §3.1).
   'magic:cast': true,
