@@ -1,5 +1,11 @@
 import type { ObjectInstance } from 'shared'
 import { resolveUnwornTarget, type DropSelector } from './drop.js'
+import {
+  resolveWornObjectById,
+  resolveWornObjectVisible,
+  wornInSlotOrder,
+} from './carriedTargetResolver.js'
+import { isCursed } from './flags.js'
 import { isSlotted } from './inventoryIntegrity.js'
 import {
   wearGate,
@@ -11,8 +17,9 @@ import {
 } from './wear.js'
 
 /**
- * 착용 명령 순수 판정 — 지목·게이트·결과 조립(스펙 §3.3). 상태를 바꾸지 않고 판정 결과만 돌려준다. 소지품
- * 교체·소각·마킹·전송은 핸들러(`ws/handlers/wear.ts`)와 공용 조각(`ws/handlers/equipCommon.ts`)이 결과를 보고 한다.
+ * 착용 계열 명령 순수 판정 — 지목·게이트·결과 조립(스펙 §3.3). 상태를 바꾸지 않고 판정 결과만 돌려준다. 소지품
+ * 교체·소각·마킹·전송은 핸들러(`ws/handlers/wear.ts`·`remove.ts`)와 공용 조각(`ws/handlers/equipCommon.ts`)이
+ * 결과를 보고 한다.
  *
  * 거부는 코드로 돌려준다. 원문(아이템 이름·점유물·입력·조사)은 연결 계층 문구 표(`ws/handlers/equipMessages.ts`)가
  * 만든다. 명령별 코드 = 게이트 코드(`wear.ts`) ∪ 명령 수준 코드(여기).
@@ -97,4 +104,77 @@ export function resolveWear(input: WearInput): WearResolution {
     return { ...outcome, target, occupant }
   }
   return { ...outcome, target }
+}
+
+// ── 벗어 ────────────────────────────────────────────────────────────────────
+
+/**
+ * 벗어 거부 코드 — 단일 지목 실패(`not-worn`, 이름·id 같은 문구 D17)·저주(`cursed`)·`모두` 빈 결과(`nothing-worn`).
+ * 벗기에는 게이트 코드가 없다. 문구 표와 그 테스트가 이 배열을 본다.
+ */
+export const REMOVE_REJECT_CODES = ['not-worn', 'cursed', 'nothing-worn'] as const
+export type RemoveRejectCode = (typeof REMOVE_REJECT_CODES)[number]
+
+/** `resolveRemove` 입력 — 관찰자 flags는 호출부가 `composeCharacterFlags`로 합성해 넘긴다. */
+export interface RemoveInput {
+  /** 벗는 사람의 전 소지품(착용·미착용 혼재). `isSlotted` 착용품만 대상이다. */
+  readonly inventory: readonly ObjectInstance[]
+  readonly selector: DropSelector
+  /** 관찰자 P-flag hex — 이름 지목의 OINVIS 게이트(PDINVI)에 쓴다. */
+  readonly observerFlags: string
+}
+
+/**
+ * 단일 벗기 판정 결과:
+ * - 지목 실패 — `{kind:'rejected', code:'not-worn'}`(대상 없음).
+ * - 저주 — `{kind:'rejected', code:'cursed', target}`.
+ * - 벗김 — 미착용 새 문서 `object`(`equipped:false, slot:null`)와 지목한 원본 `target`.
+ */
+export type RemoveResolution =
+  | { readonly kind: 'rejected'; readonly code: 'not-worn' }
+  | { readonly kind: 'rejected'; readonly code: 'cursed'; readonly target: ObjectInstance }
+  | { readonly kind: 'removed'; readonly object: ObjectInstance; readonly target: ObjectInstance }
+
+/** 착용품을 미착용 새 문서로 — 오라클 `F_CLR(OWEARS)`·`ready[i] = 0`을 `equipped`·`slot`으로 대신한다. */
+function unequip(doc: ObjectInstance): ObjectInstance {
+  return { ...doc, equipped: false, slot: null }
+}
+
+/**
+ * 착용품 하나의 벗기를 판정한다 — 오라클 `remove_obj`(command3.c:514-541).
+ *
+ * 1. 지목 — id는 착용품 `_id` 완전 일치(게이트 없음), 이름은 슬롯 순서 착용품에서 OINVIS 게이트(PDINVI 예외)를
+ *    매칭 앞에 건 뒤 이름·서수(D9). 없으면 `not-worn`.
+ * 2. 저주 — OCURSE면 `cursed`(command3.c:537-540).
+ *
+ * 순수 함수 — 입력을 변형하지 않는다. `target`은 입력 `inventory`의 원소 참조 그대로다.
+ */
+export function resolveRemove(input: RemoveInput): RemoveResolution {
+  const { inventory, selector } = input
+  const pair =
+    selector.kind === 'object'
+      ? resolveWornObjectById(inventory, selector.objectId)
+      : resolveWornObjectVisible(
+          inventory,
+          selector.query,
+          input.observerFlags,
+          selector.ordinal ?? 1,
+        )
+  if (pair === undefined) return { kind: 'rejected', code: 'not-worn' }
+
+  const target = pair.instance
+  if (isCursed(target.flags)) return { kind: 'rejected', code: 'cursed', target }
+  return { kind: 'removed', object: unequip(target), target }
+}
+
+/**
+ * `모두` 벗기 계획 — 오라클 `remove_all`(command3.c:573-583). 슬롯 순서로 OCURSE가 아닌 착용품 전부를 미착용 새
+ * 문서로 돌려준다. 가시성 게이트가 없다(D9). 빈 배열이면 벗을 것이 없다(`nothing-worn`은 호출부가 사상한다).
+ *
+ * 순수 함수 — 입력을 변형하지 않는다.
+ */
+export function planRemoveAll(inventory: readonly ObjectInstance[]): readonly ObjectInstance[] {
+  return wornInSlotOrder(inventory)
+    .filter((doc) => !isCursed(doc.flags))
+    .map(unequip)
 }

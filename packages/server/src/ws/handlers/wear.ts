@@ -9,7 +9,7 @@ import { toWearActor } from '../../items/wearActor.js'
 import type { ItemCommandDeps } from '../itemCommandDeps.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
 import { resolveLiveScope, toDropSelector, type HandlerResult } from './itemHandlerCommon.js'
-import { applyEquipChange, burnObject, sendEquipObserved } from './equipCommon.js'
+import { burnObject, commitEquipChange, OBSERVED_ONLY, sendEquipObserved } from './equipCommon.js'
 import { WEAR_REJECT_MESSAGES, type RejectMessageContext } from './equipMessages.js'
 
 /**
@@ -30,9 +30,6 @@ import { WEAR_REJECT_MESSAGES, type RejectMessageContext } from './equipMessages
  * - 튕김 → 본인 `[item:bounced{wear}]`, 관찰자 `item:observed{bounce}`. 상태·마킹 불변(D6 — 원본은 소지품에 다시 넣는다).
  * - 거부 → `error{rule_rejected, 원문}` 1개(상관 키 반향). 문구는 `WEAR_REJECT_MESSAGES` 표만 쓴다.
  */
-
-/** 착용 관찰 통지는 방 바닥이 바뀌지 않아 방 뷰를 보내지 않는다(§3.2 — 착용 성공·착용 튕김). */
-const OBSERVED_ONLY = { roomView: false } as const
 
 /** 거부 결과의 원문 — 이름 지목 실패는 사용자가 친 인자를, 그 밖은 대상·점유물 이름을 보간한다. */
 function rejectMessage(
@@ -79,16 +76,17 @@ function applyWearResolution(
       return { type: 'item:bounced', action: 'wear', itemName }
     }
     case 'equipped': {
-      const change = applyEquipChange(deps, current, room, [resolution.object], command.id)
-      if (!change.ok) return change.error
       const { name, wearflag } = resolution.target
-      sendEquipObserved(
+      const observed = { action: 'wear', itemNames: [name], wearflag } as const
+      const change = commitEquipChange(
         deps,
+        current,
         room,
-        actorId,
-        { action: 'wear', itemNames: [name], wearflag },
-        OBSERVED_ONLY,
+        [resolution.object],
+        observed,
+        command.id,
       )
+      if (!change.ok) return change.error
       return [change.updated, { type: 'item:equipped', action: 'wear', items: [name], wearflag }]
     }
   }

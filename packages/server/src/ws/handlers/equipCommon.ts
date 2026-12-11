@@ -114,6 +114,26 @@ export function burnObject(
   return { type: 'inventory:removed', ids: [object._id] }
 }
 
+/** 착용 계열 관찰 통지 옵션 — 착용·벗기·착용 튕김은 방 바닥이 바뀌지 않아 방 뷰를 보내지 않는다(§3.2). */
+export const OBSERVED_ONLY = { roomView: false } as const
+
+/**
+ * 착용 상태 변경을 반영하고 관찰 통지를 한 번 보낸다 — `applyEquipChange` 성공 뒤에만 `observed`를 보낸다.
+ * 실패면 상태·통지 없이 `error{internal}`을 돌려준다. 핸들러는 성공이면 `[updated, 본인 결과 이벤트]`를 반환한다.
+ */
+export function commitEquipChange(
+  deps: ItemCommandDeps,
+  current: LiveCharacter,
+  room: RoomNode,
+  changed: readonly ObjectInstance[],
+  observed: EquipObserved,
+  correlationId: string | undefined,
+): EquipChangeResult {
+  const change = applyEquipChange(deps, current, room, changed, correlationId)
+  if (change.ok) sendEquipObserved(deps, room, current.character._id, observed, OBSERVED_ONLY)
+  return change
+}
+
 /** 착용 계열 관찰 통지 — 컨테이너·금액이 없는 `item:observed`(투명 행위자 필터는 `sendItemObservers`가 한다). */
 export function sendEquipObserved(
   deps: ItemCommandDeps,

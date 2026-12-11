@@ -1,11 +1,11 @@
-import type { WearRejectCode } from '../../items/equip.js'
+import type { RemoveRejectCode, WearRejectCode } from '../../items/equip.js'
 
 /**
  * 착용 계열 명령(입어·벗어·무장·쥐어·장비)의 거부 코드 → 오라클 원문 문구 표(스펙 D7·§3.3).
  *
  * 순수 판정은 거부 코드를 돌려주고, 핸들러는 이 표로 원문을 만들어 `error{rule_rejected}`로 보낸다 — 핸들러 안에는
  * 거부 문구 리터럴을 두지 않는다. 표는 명령마다 `satisfies Record<<Cmd>RejectCode, …>`라 코드 하나라도 빠지면
- * 타입 검사가 실패한다. 이름이 들어가는 문구는 서버 관례대로 조사를 병기한다(`은(는)`·`이(가)`·`을(를)`).
+ * 타입 검사가 실패한다(문맥을 쓰지 않는 문구도 `(_ctx) =>`로 써서 값 타입이 `RejectMessage`로 남게 한다). 이름이 들어가는 문구는 서버 관례대로 조사를 병기한다(`은(는)`·`이(가)`·`을(를)`).
  *
  * 소각·튕김은 거부가 아니라 결과 이벤트라(D5) 여기에 두지 않는다 — 그 문구는 클라이언트가 그린다.
  */
@@ -56,3 +56,13 @@ export const WEAR_REJECT_MESSAGES = {
   // 168-191
   size: (ctx) => `${text(ctx.itemName)}이(가) 당신 몸에 맞지 않습니다.`,
 } satisfies Record<WearRejectCode, RejectMessage>
+
+/** 벗어 거부 문구 — 오라클 command3.c remove_obj·remove_all. 원문이 이름·입력을 쓰지 않는다(D17). */
+export const REMOVE_REJECT_MESSAGES = {
+  // 532-535 — 이름·id 지목 실패가 같은 문구다.
+  'not-worn': (_ctx) => '당신은 그것을 입고 있지 않습니다.',
+  // 537-540
+  cursed: (_ctx) => '이쿠! 그것이 몸에서 떨어지지 않습니다! 저주받은 물건 같군요.',
+  // 585-588 — `모두` 벗기에서 벗을 것이 없을 때(저주품만 착용 포함).
+  'nothing-worn': (_ctx) => '당신은 걸치고 있는게 아무것도 없습니다.',
+} satisfies Record<RemoveRejectCode, RejectMessage>

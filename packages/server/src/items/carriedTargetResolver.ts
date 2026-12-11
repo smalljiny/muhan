@@ -157,11 +157,14 @@ export function resolveWornObject(
   ordinal = 1,
 ): EquippedPair | undefined {
   // 가시성 게이트를 두지 않는다 — 오라클 `ready[]` 루프 조건이 `EQUAL` 하나뿐이다(magic1.c:285).
-  return matchTarget(toCandidates(wornBySlot(inventory)), query, ordinal)?.pair
+  return matchTarget(toCandidates(wornInSlotOrder(inventory)), query, ordinal)?.pair
 }
 
-/** 착용 슬롯에 자리가 있는 착용품을 슬롯 오름차순으로 — 오라클 `ready[]` 인덱스 순서. 새 배열을 만든다. */
-function wornBySlot(inventory: readonly ObjectInstance[]) {
+/**
+ * 착용 슬롯에 자리가 있는 착용품을 슬롯 오름차순으로 — 오라클 `ready[]` 인덱스 순서. 새 배열을 만든다.
+ * 벗기 `모두`(`planRemoveAll`, `remove_all`의 `ready[]` 루프)도 같은 순서를 쓴다.
+ */
+export function wornInSlotOrder(inventory: readonly ObjectInstance[]): ObjectInstance[] {
   return inventory.filter(isSlotted).sort((a, b) => a.slot - b.slot)
 }
 
@@ -183,7 +186,7 @@ export function resolveWornObjectVisible(
   observerFlags: string,
   ordinal = 1,
 ): EquippedPair | undefined {
-  const visible = toCandidates(wornBySlot(inventory)).filter((candidate) =>
+  const visible = toCandidates(wornInSlotOrder(inventory)).filter((candidate) =>
     isCarriedVisible(candidate.pair.template.flags, observerFlags),
   )
   return matchTarget(visible, query, ordinal)?.pair

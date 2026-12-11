@@ -1,6 +1,15 @@
 import { describe, it, expect } from 'vitest'
-import { WEAR_REJECT_CODES, type WearRejectCode } from '../../items/equip.js'
-import { WEAR_REJECT_MESSAGES, type RejectMessageContext } from './equipMessages.js'
+import {
+  REMOVE_REJECT_CODES,
+  WEAR_REJECT_CODES,
+  type RemoveRejectCode,
+  type WearRejectCode,
+} from '../../items/equip.js'
+import {
+  REMOVE_REJECT_MESSAGES,
+  WEAR_REJECT_MESSAGES,
+  type RejectMessageContext,
+} from './equipMessages.js'
 
 /**
  * 착용 계열 명령의 거부 코드 → 오라클 원문 문구 표(스펙 D7·§3.3, "거부 코드와 원문 매핑"). 명령마다 모든 코드의
@@ -53,5 +62,26 @@ describe('WEAR_REJECT_MESSAGES — 입어', () => {
 
   it('표의 코드 집합이 입어 코드 배열과 같다', () => {
     expect(new Set(WEAR_ROWS.map((row) => row.code))).toEqual(new Set(WEAR_REJECT_CODES))
+  })
+})
+
+const REMOVE_ROWS: readonly Row<RemoveRejectCode>[] = [
+  // 이름·id 지목 실패가 같은 문구다(D17) — 원문이 입력을 쓰지 않는다.
+  { code: 'not-worn', ctx: { input: '사과' }, expected: '당신은 그것을 입고 있지 않습니다.' },
+  {
+    code: 'cursed',
+    ctx: ITEM,
+    expected: '이쿠! 그것이 몸에서 떨어지지 않습니다! 저주받은 물건 같군요.',
+  },
+  { code: 'nothing-worn', ctx: {}, expected: '당신은 걸치고 있는게 아무것도 없습니다.' },
+]
+
+describe('REMOVE_REJECT_MESSAGES — 벗어', () => {
+  it.each(REMOVE_ROWS)('$code → 오라클 원문', ({ code, ctx, expected }) => {
+    expect(REMOVE_REJECT_MESSAGES[code](ctx)).toBe(expected)
+  })
+
+  it('표의 코드 집합이 벗어 코드 배열과 같다', () => {
+    expect(new Set(REMOVE_ROWS.map((row) => row.code))).toEqual(new Set(REMOVE_REJECT_CODES))
   })
 })
