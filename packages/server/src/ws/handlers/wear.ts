@@ -2,15 +2,20 @@ import type { ClientCommand, RoomNode } from 'shared'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
-import { composeCharacterFlags } from '../../character/flags.js'
 import type { DropSelector } from '../../items/drop.js'
 import { planWearAll, resolveWear, type WearResolution } from '../../items/equip.js'
-import { toWearActor } from '../../items/wearActor.js'
 import type { ItemCommandDeps } from '../itemCommandDeps.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
 import { resolveLiveScope, toDropSelector, type HandlerResult } from './itemHandlerCommon.js'
-import { burnObject, commitEquipChange, OBSERVED_ONLY, sendEquipObserved } from './equipCommon.js'
-import { WEAR_REJECT_MESSAGES, type RejectMessageContext } from './equipMessages.js'
+import {
+  burnedEvents,
+  commitEquipped,
+  OBSERVED_ONLY,
+  rejectContext,
+  sendEquipObserved,
+  toEquipJudgeBase,
+} from './equipCommon.js'
+import { WEAR_REJECT_MESSAGES } from './equipMessages.js'
 
 /**
  * item:wear 핸들러 — 미착용 소지품 하나를 오라클 `wear`(command3.c:21-278) 순서·문구로 입는다(스펙 §3.1·§3.2·§3.3,
@@ -33,19 +38,6 @@ import { WEAR_REJECT_MESSAGES, type RejectMessageContext } from './equipMessages
  * - 거부(`모두` 빈 결과 포함) → `error{rule_rejected, 원문}` 1개(상관 키 반향). 문구는 `WEAR_REJECT_MESSAGES` 표만 쓴다.
  */
 
-/** 거부 결과의 원문 — 이름 지목 실패는 사용자가 친 인자를, 그 밖은 대상·점유물 이름을 보간한다. */
-function rejectMessage(
-  resolution: Extract<WearResolution, { kind: 'rejected' }>,
-  selector: DropSelector,
-): string {
-  const ctx: RejectMessageContext = {
-    input: selector.kind === 'name' ? selector.query : undefined,
-    itemName: 'target' in resolution ? resolution.target.name : undefined,
-    occupantName: 'occupant' in resolution ? resolution.occupant.name : undefined,
-  }
-  return WEAR_REJECT_MESSAGES[resolution.code](ctx)
-}
-
 /** 판정 결과를 상태 변경·이벤트로 사상한다. `current`는 은신 해제 반환 엔트리다. */
 function applyWearResolution(
   deps: ItemCommandDeps,
@@ -54,42 +46,24 @@ function applyWearResolution(
   resolution: WearResolution,
   command: { readonly id?: string; readonly selector: DropSelector },
 ): HandlerResult {
-  const actorId = current.character._id
   switch (resolution.kind) {
-    case 'rejected':
-      return makeErrorEvent(
-        'rule_rejected',
-        rejectMessage(resolution, command.selector),
-        command.id,
-      )
-    case 'burned': {
-      const removed = burnObject(deps, current, resolution.target)
-      return [removed, { type: 'item:burned', action: 'wear', itemName: resolution.target.name }]
+    case 'rejected': {
+      // 이름 지목 실패만 사용자가 친 인자를 보간한다.
+      const input = command.selector.kind === 'name' ? command.selector.query : undefined
+      const message = WEAR_REJECT_MESSAGES[resolution.code](rejectContext(resolution, input))
+      return makeErrorEvent('rule_rejected', message, command.id)
     }
+    case 'burned':
+      return burnedEvents(deps, current, resolution.target, 'wear')
     case 'bounced': {
       const itemName = resolution.target.name
-      sendEquipObserved(
-        deps,
-        room,
-        actorId,
-        { action: 'bounce', itemNames: [itemName], wearflag: null },
-        OBSERVED_ONLY,
-      )
+      const observed = { action: 'bounce', itemNames: [itemName], wearflag: null } as const
+      sendEquipObserved(deps, room, current.character._id, observed, OBSERVED_ONLY)
       return { type: 'item:bounced', action: 'wear', itemName }
     }
     case 'equipped': {
-      const { name, wearflag } = resolution.target
-      const observed = { action: 'wear', itemNames: [name], wearflag } as const
-      const change = commitEquipChange(
-        deps,
-        current,
-        room,
-        [resolution.object],
-        observed,
-        command.id,
-      )
-      if (!change.ok) return change.error
-      return [change.updated, { type: 'item:equipped', action: 'wear', items: [name], wearflag }]
+      const head = { action: 'wear', wearflag: resolution.target.wearflag } as const
+      return commitEquipped(deps, current, room, [resolution.object], head, command.id)
     }
   }
 }
@@ -105,23 +79,13 @@ function wearAll(
   correlationId: string | undefined,
 ): HandlerResult {
   const current = deps.releaseStealth(actor.characterId) ?? scope.live
-  const changed = planWearAll({
-    inventory: current.inventory,
-    observerFlags: composeCharacterFlags(current.character, deps.now()),
-    actor: toWearActor(current.character),
-  })
+  const changed = planWearAll(toEquipJudgeBase(current, deps.now()))
   if (changed.length === 0) {
     const message = WEAR_REJECT_MESSAGES['nothing-to-wear']({})
     return makeErrorEvent('rule_rejected', message, correlationId)
   }
-  const itemNames = changed.map((doc) => doc.name)
-  const observed = { action: 'wear', itemNames, wearflag: null } as const
-  const change = commitEquipChange(deps, current, scope.room, changed, observed, correlationId)
-  if (!change.ok) return change.error
-  return [
-    change.updated,
-    { type: 'item:equipped', action: 'wear', items: itemNames, wearflag: null },
-  ]
+  const head = { action: 'wear', wearflag: null } as const
+  return commitEquipped(deps, current, scope.room, changed, head, correlationId)
 }
 
 /** `item:wear{objectId | target(+ordinal) | all}` 명령 핸들러 팩토리. */
@@ -142,12 +106,7 @@ export function createWearHandler(deps: ItemCommandDeps): CommandHandler {
 
     // 은신 해제(command3.c:38) — 판정 전이라 거부돼도 풀린다. 이후 단계는 해제된 엔트리를 쓴다.
     const current = deps.releaseStealth(actor.characterId) ?? live
-    const resolution = resolveWear({
-      inventory: current.inventory,
-      selector,
-      observerFlags: composeCharacterFlags(current.character, deps.now()),
-      actor: toWearActor(current.character),
-    })
+    const resolution = resolveWear({ ...toEquipJudgeBase(current, deps.now()), selector })
     return applyWearResolution(deps, current, room, resolution, { id: command.id, selector })
   }
 }

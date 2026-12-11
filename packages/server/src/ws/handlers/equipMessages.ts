@@ -1,4 +1,4 @@
-import type { RemoveRejectCode, WearRejectCode } from '../../items/equip.js'
+import type { ReadyRejectCode, RemoveRejectCode, WearRejectCode } from '../../items/equip.js'
 
 /**
  * 착용 계열 명령(입어·벗어·무장·쥐어·장비)의 거부 코드 → 오라클 원문 문구 표(스펙 D7·§3.3).
@@ -68,3 +68,30 @@ export const REMOVE_REJECT_MESSAGES = {
   // 585-588 — `모두` 벗기에서 벗을 것이 없을 때(저주품만 착용 포함).
   'nothing-worn': (_ctx) => '당신은 걸치고 있는게 아무것도 없습니다.',
 } satisfies Record<RemoveRejectCode, RejectMessage>
+
+/**
+ * 무장 거부 문구 — 오라클 command3.c ready(710-835). 지목 실패는 이름·id가 같은 문구다(D17). `class`는 입어와 문구가
+ * 같지만 `size`("몸 크기와")가 달라 표를 공유하지 않는다.
+ */
+export const READY_REJECT_MESSAGES = {
+  // 714-717
+  'not-found': (_ctx) => '당신은 그런 물건을 가지고 있지 않습니다.',
+  // 719-722
+  'not-wieldable': (_ctx) => '당신은 그것을 무장할 수 없습니다.',
+  // 724-730
+  'mage-weapon': (_ctx) => '도술사, 불제자는 사용할수 없습니다.',
+  // 732-736
+  'male-only': (ctx) => `${text(ctx.itemName)}은(는) 남자들만 무장할 수 있습니다.`,
+  // 737-742
+  'female-only': (ctx) => `${text(ctx.itemName)}은(는) 여자들만 무장할 수 있습니다.`,
+  // 744-747 — `<점유물>`은 WIELD 칸에 이미 든 무기다.
+  occupied: (ctx) => `당신은 이미 ${text(ctx.occupantName)}을(를) 무장하고 있습니다.`,
+  // 750-754
+  class: (ctx) => `${text(ctx.itemName)}은(는) 당신의 직업에 맞지 않습니다.`,
+  // 774-798
+  size: (ctx) => `${text(ctx.itemName)}은(는) 당신의 몸 크기와 맞지 않습니다.`,
+  // 820-830
+  level: (_ctx) => '당신의 능력으로는 사용할 수 없는 무기입니다.',
+  // 831-834
+  'bound-other': (_ctx) => '다른 사람의 물건은 사용할 수 없습니다.',
+} satisfies Record<ReadyRejectCode, RejectMessage>

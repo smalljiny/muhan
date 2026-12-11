@@ -4,12 +4,15 @@ import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 import { ARMOR, BODY, LEGS } from '../../items/taxonomy.js'
 import { setHidden } from '../../character/personalityFlags.js'
 import { toInventoryItemView } from '../inventoryView.js'
+import { floorInstanceIdOf, toFloorItem } from '../../items/toFloorItem.js'
 import {
   applyEquipChange,
+  bounceToFloor,
   burnObject,
   EQUIP_STATE_INTERNAL_MESSAGE,
   sendEquipObserved,
 } from './equipCommon.js'
+import { roomViewFor } from './itemObservers.js'
 import {
   ACTOR_ID,
   NOW,
@@ -241,5 +244,52 @@ describe('sendEquipObserved — 관찰 통지', () => {
         wearflag: BODY,
       },
     ])
+  })
+})
+
+describe('bounceToFloor — 무장·쥐기 튕김(방 바닥 이동)', () => {
+  it('소지품에서 빼고 방 바닥 끝에 drop:<_id> 바닥 아이템을 붙이고 objectDeleted 1회이며 재조립하지 않는다', () => {
+    const h = setup()
+    const registerSpy = h.seedCombatState()
+    const target = h.current.inventory[1] as ObjectInstance
+
+    bounceToFloor(h.deps, h.current, h.room, target, 'wield')
+
+    expect(h.registry.get(ACTOR_ID)?.inventory).toEqual([pants()])
+    expect(h.room.items.at(-1)).toEqual(toFloorItem(target, floorInstanceIdOf(ARMOR_ID)))
+    expect(h.marks).toEqual([['objectDeleted', ARMOR_ID]])
+    expect(registerSpy).toHaveBeenCalledTimes(0)
+  })
+
+  it('본인 이벤트 inventory:removed → item:bounced{action} → world:room을 돌려준다', () => {
+    const h = setup()
+    const target = h.current.inventory[1] as ObjectInstance
+
+    const events = bounceToFloor(h.deps, h.current, h.room, target, 'hold')
+
+    expect(events).toEqual([
+      { type: 'inventory:removed', ids: [ARMOR_ID] },
+      { type: 'item:bounced', action: 'hold', itemName: '갑옷' },
+      roomViewFor(h.deps, h.room, ACTOR_ID),
+    ])
+  })
+
+  it('관찰자는 item:observed{bounce} → world:room을 받는다', () => {
+    const h = setup()
+
+    bounceToFloor(h.deps, h.current, h.room, h.current.inventory[1] as ObjectInstance, 'wield')
+
+    const received = receivedBy(h.sendToRoom, OBSERVER_ID)
+    expect(received.map((event) => event.type)).toEqual(['item:observed', 'world:room'])
+    expect(received[0]).toMatchObject({ action: 'bounce', itemNames: ['갑옷'], wearflag: null })
+  })
+
+  it('넘겨받은 엔트리의 character를 그대로 등록한다', () => {
+    const h = setup({ character: { hidden: { until: NOW + 10 } } })
+    const released = { ...h.current, character: setHidden(h.current.character, null) }
+
+    bounceToFloor(h.deps, released, h.room, released.inventory[1] as ObjectInstance, 'wield')
+
+    expect(h.registry.get(ACTOR_ID)?.character.hidden).toBeNull()
   })
 })

@@ -169,6 +169,20 @@ export function wornInSlotOrder(inventory: readonly ObjectInstance[]): ObjectIns
 }
 
 /**
+ * 착용 슬롯 → 착용품 지도 — 착용 계열 판정(`resolveWear`·`resolveReady`·`planWearAll`)의 점유 슬롯과 점유물 이름의
+ * 단일 출처다. 같은 슬롯이 둘이면 먼저 온 것(오라클 `ready[]`는 한 칸에 하나다). 범위 밖 slot 문서는 뺀다(`isSlotted`).
+ */
+export function wornBySlot(
+  inventory: readonly ObjectInstance[],
+): ReadonlyMap<number, ObjectInstance> {
+  const bySlot = new Map<number, ObjectInstance>()
+  for (const instance of inventory) {
+    if (isSlotted(instance) && !bySlot.has(instance.slot)) bySlot.set(instance.slot, instance)
+  }
+  return bySlot
+}
+
+/**
  * 착용품 이름 지목(가시성 게이트) — 오라클 `remove_obj`(`command3.c:514-530`)를 이식한다. 미달이면 `undefined`.
  *
  * `ready[0..19]`를 슬롯 오름차순으로 훑고, 가시성(`PDINVI` 또는 `OINVIS` 아님)을 `matchTarget` **호출 전**

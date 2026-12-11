@@ -1,11 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import {
+  READY_REJECT_CODES,
   REMOVE_REJECT_CODES,
   WEAR_REJECT_CODES,
+  type ReadyRejectCode,
   type RemoveRejectCode,
   type WearRejectCode,
 } from '../../items/equip.js'
 import {
+  READY_REJECT_MESSAGES,
   REMOVE_REJECT_MESSAGES,
   WEAR_REJECT_MESSAGES,
   type RejectMessageContext,
@@ -84,5 +87,39 @@ describe('REMOVE_REJECT_MESSAGES — 벗어', () => {
 
   it('표의 코드 집합이 벗어 코드 배열과 같다', () => {
     expect(new Set(REMOVE_ROWS.map((row) => row.code))).toEqual(new Set(REMOVE_REJECT_CODES))
+  })
+})
+
+const WEAPON = { itemName: '장검' }
+
+const READY_ROWS: readonly Row<ReadyRejectCode>[] = [
+  // 이름·id 지목 실패가 같은 문구다(D17) — 원문이 입력을 쓰지 않는다.
+  {
+    code: 'not-found',
+    ctx: { input: '사과' },
+    expected: '당신은 그런 물건을 가지고 있지 않습니다.',
+  },
+  { code: 'not-wieldable', ctx: WEAPON, expected: '당신은 그것을 무장할 수 없습니다.' },
+  { code: 'mage-weapon', ctx: WEAPON, expected: '도술사, 불제자는 사용할수 없습니다.' },
+  { code: 'male-only', ctx: WEAPON, expected: '장검은(는) 남자들만 무장할 수 있습니다.' },
+  { code: 'female-only', ctx: WEAPON, expected: '장검은(는) 여자들만 무장할 수 있습니다.' },
+  {
+    code: 'occupied',
+    ctx: { ...WEAPON, occupantName: '단검' },
+    expected: '당신은 이미 단검을(를) 무장하고 있습니다.',
+  },
+  { code: 'class', ctx: WEAPON, expected: '장검은(는) 당신의 직업에 맞지 않습니다.' },
+  { code: 'size', ctx: WEAPON, expected: '장검은(는) 당신의 몸 크기와 맞지 않습니다.' },
+  { code: 'level', ctx: WEAPON, expected: '당신의 능력으로는 사용할 수 없는 무기입니다.' },
+  { code: 'bound-other', ctx: WEAPON, expected: '다른 사람의 물건은 사용할 수 없습니다.' },
+]
+
+describe('READY_REJECT_MESSAGES — 무장', () => {
+  it.each(READY_ROWS)('$code → 오라클 원문', ({ code, ctx, expected }) => {
+    expect(READY_REJECT_MESSAGES[code](ctx)).toBe(expected)
+  })
+
+  it('표의 코드 집합이 무장 코드 배열과 같다', () => {
+    expect(new Set(READY_ROWS.map((row) => row.code))).toEqual(new Set(READY_REJECT_CODES))
   })
 })
