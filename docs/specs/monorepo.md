@@ -67,7 +67,7 @@ muhan/
 | @types/node | ^22.10.0 |
 | mongodb | ^7.4.0 |
 | zod | ^4.6.6 |
-| mongodb-memory-server | ^11.2.0 |
+| mongodb-memory-server | ^12.0.0 |
 
 런타임 의존성은 소비 패키지의 `dependencies`에 `catalog:`로 참조한다: `zod`는 `shared`(스키마)·`server`, `mongodb`는 `server`, `mongodb-memory-server`는 `server` devDependency(통합 테스트). E2-1 영속화 계층이 추가했다(`docs/specs/persistence.md`).
 
