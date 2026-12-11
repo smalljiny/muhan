@@ -16,8 +16,11 @@
  * 연산자 객체 유입을 명시적으로 막는다(defense-in-depth, security.md). 강제 범위는 이 헬퍼 경유
  * 호출에 한한다(`markObjectDeleted` 헤더 참조).
  *
- * 꼬리 이동은 하지 않는다 — 일반 markDirty seam을 받는다. 순서를 옮겨야 하는 것은 학습 경로의
- * 툼스톤뿐이다(`markObjectDeleted` 헤더 참조).
+ * ## 어느 markDirty seam을 받는가
+ * 헬퍼는 받은 seam을 그대로 쓴다. 기본 조립(`markObjectDirty`)은 일반 markDirty seam이라 같은 키가 대기 중이면
+ * 그 자리를 유지한다. 아이템 명령 묶음은 같은 헬퍼에 꼬리 이동 seam(`markDirtyRelocating`)을 넣어
+ * `markObjectDirtyRelocating`을 따로 조립한다 — 내용물이 빠지는 컨테이너("지우는 쪽")를 같은 명령의 새 문서
+ * 뒤로 보내기 위해서다(D8, `ws/itemCommandDeps.ts` 헤더 참조).
  */
 
 import { objectSchema, type ObjectInstance } from 'shared'
@@ -27,7 +30,7 @@ import { assertObjectId, OBJECTS_COLLECTION, type RawMarkDirty } from './markObj
 export type MarkObjectDirty = (doc: ObjectInstance) => void
 
 /**
- * 원시 markDirty seam을 objects 문서 전용 seam으로 좁힌다.
+ * 원시 markDirty seam(일반 또는 꼬리 이동)을 objects 문서 전용 seam으로 좁힌다.
  *
  * 반환 함수는 `_id` 형태를 검증하고 스키마 검증으로 새 스냅샷을 만든 뒤
  * `markDirty('objects', doc._id, snapshot)`으로 넘긴다.

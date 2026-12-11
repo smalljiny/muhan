@@ -304,7 +304,10 @@ describe('createGetHandler — 금화 줍기 성공', () => {
     expect(observedCall?.[1]).toEqual({
       type: 'item:observed',
       actor: { characterId: ACTOR_ID, name: '무한도사' },
-      itemName: '37냥',
+      action: 'get',
+      itemNames: ['37냥'],
+      containerName: null,
+      amount: null,
     })
     expect(observedCall?.[2]?.has(ACTOR_ID)).toBe(true)
     expect(roomCall?.[0]).toBe(room)
@@ -507,7 +510,10 @@ describe('createGetHandler — 일반 아이템 줍기 성공', () => {
     expect(sendToRoom.mock.calls[0]?.[1]).toEqual({
       type: 'item:observed',
       actor: { characterId: ACTOR_ID, name: '무한도사' },
-      itemName: '장검',
+      action: 'get',
+      itemNames: ['장검'],
+      containerName: null,
+      amount: null,
     })
     expect(eventFor(sendToRoom.mock.calls[1]?.[1])).toMatchObject({ type: 'world:room', items: [] })
     for (const call of sendToRoom.mock.calls) {

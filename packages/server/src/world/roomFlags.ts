@@ -5,9 +5,16 @@
  * 회복실(RHEALR)·주술 금지(RNOMAG)·realm 4종(REARTH~RWATER)·플레이어 위험방 4종(RPHARM~RPBEFU)을 여기서 단일 정의한다.
  * magic/offensiveSpell.ts(방 상성)·combat/dot.ts·combat/healthPulse.ts(위험방 DoT·재생 주기)·
  * progression/regen.ts(회복실 가산)·ws/castGates.ts(시전 게이트 ④)가 이 모듈을 import해 중복을 없앤다.
+ * 제물 방(RDUMPR 1)은 items/drop.ts가 쓴다.
  * moveGates.ts의 RNOKIL(11)·RSUVIV(36)·RONEPL(14)·RTWOPL(15)·RTHREE(16)와 비트 충돌 없음
  * (RNOMAG 17은 RTHREE 16 바로 위 — mtype.h 방 플래그 표 순서 그대로).
  */
+
+/**
+ * 제물 방 — RDUMPR bit 1(mtype.h:305 `Dump`). 버린 물건을 바닥에 두지 않고 없애며 제물 보상(gold+10·exp+2,
+ * `모두` 버리기는 물건마다 gold+10)을 준다(command2.c:1336-1340 drop, drop_all_rom). items/drop.ts가 판정한다.
+ */
+export const RDUMPR = 1
 
 /** 회복실 방 — RHEALR bit 13(mtype.h). 재생 +100 가산(player.c:592-593)과 `LT_HEALS` interval /3 가속. */
 export const RHEALR = 13

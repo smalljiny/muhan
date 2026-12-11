@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { serverEventSchema } from './events.js'
 
 /**
- * 소지품·줍기 이벤트(`inventory:snapshot`·`inventory:added`·`item:got`) 계약 테스트.
+ * 소지품·줍기 이벤트(`inventory:snapshot`·`inventory:added`·`inventory:removed`·`item:got`) 계약 테스트.
  *
  * events.test.ts가 프로젝트 상한(800줄)을 넘겨 있어 events.item.test.ts 선례대로 "소지품" 축으로 따로
  * 둔다. 대상 스키마는 같은 `serverEventSchema`다.
@@ -88,6 +88,30 @@ describe('serverEventSchema (소지품 이벤트)', () => {
       ['index 문자열', { index: '0' }],
     ])('%s를 거부한다', (_label, patch) => {
       expect(serverEventSchema.safeParse({ ...validAdded, ...patch }).success).toBe(false)
+    })
+  })
+
+  describe('inventory:removed', () => {
+    const validRemoved = { type: 'inventory:removed', ids: ['obj-1'] }
+
+    it('ids를 그대로 싣고 통과한다', () => {
+      expect(serverEventSchema.parse(validRemoved)).toEqual(validRemoved)
+    })
+
+    it('여러 id를 허용한다', () => {
+      expect(serverEventSchema.safeParse({ ...validRemoved, ids: ['obj-1', 'obj-2'] }).success).toBe(
+        true,
+      )
+    })
+
+    it.each([
+      ['빈 ids', { ids: [] }],
+      ['빈 문자열 id', { ids: [''] }],
+      ['ids 배열 아님', { ids: 'obj-1' }],
+      ['ids 누락', { ids: undefined }],
+      ['미지 필드', { correlationId: 'r1' }],
+    ])('%s를 거부한다', (_label, patch) => {
+      expect(serverEventSchema.safeParse({ ...validRemoved, ...patch }).success).toBe(false)
     })
   })
 

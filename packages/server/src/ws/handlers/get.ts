@@ -1,4 +1,4 @@
-import type { Character, ClientCommand, ItemInstance, RoomNode, ServerEvent } from 'shared'
+import type { Character, ClientCommand, ItemInstance, RoomNode } from 'shared'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
@@ -6,11 +6,10 @@ import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { EntryLogger } from '../../world/liveCharacterEntry.js'
 import type { ResolveCharacterName } from '../../world/roomTargetResolvers.js'
-import { createRoomViewProjector, projectRoomView } from '../../world/roomView.js'
 import type { ResolveActorFlags } from '../../world/occupantVisibility.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { pickupMoney } from '../../economy/moneyService.js'
-import { resolveGet, type GetOutcome } from '../../items/get.js'
+import { resolveGet } from '../../items/get.js'
 import { MONEY } from '../../items/taxonomy.js'
 import { carryState } from '../../items/carryState.js'
 import { toOwnedObject } from '../../items/toOwnedObject.js'
@@ -19,11 +18,14 @@ import type { MarkObjectDirty } from '../../save/markObjectDirty.js'
 import { toInventoryItemView } from '../inventoryView.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
-import { isolateCall, safeLogError } from '../isolate.js'
+import { safeLogError } from '../isolate.js'
 import type { SendToRoom } from '../roomBroadcast.js'
-import { actorObservedFor } from '../observerBroadcast.js'
 import { toRoomTargetSelector } from '../targetSelector.js'
 import type { ReleaseStealth } from '../stealthRelease.js'
+import { roomViewFor, sendItemObservers } from './itemObservers.js'
+import { getRejectMessage } from './getMessages.js'
+import { handleGetAll } from './getAll.js'
+import { resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
 
 /**
  * item:get 핸들러 의존성 seam(전역 금지 — 인자 주입).
@@ -53,94 +55,25 @@ export interface GetHandlerDeps {
   readonly logger: Pick<EntryLogger, 'error'>
 }
 
-/** `resolveGet`의 성공 outcome. */
-type SuccessOutcome = Extract<GetOutcome, { kind: 'money' | 'object' }>
-
-/** `resolveGet`의 거부 outcome 종류(성공 `money`·`object`를 뺀 8종). */
-type RejectKind = Exclude<GetOutcome['kind'], SuccessOutcome['kind']>
-
 /**
- * 거부 문구 — spec §3.3 표의 문구를 그대로 옮긴다. `Record`가 outcome 누락을 컴파일에서 막는다
- * (train·study·attack 핸들러 선례).
- *
- * `guarded`만 몬스터 이름 뒤에 붙는 꼬리다 — 오라클 `%M%j`의 조사 선택 유틸이 서버에 없어 `이(가)`를
- * 병기한다(`combat:aggro` 클라이언트 표시 선례). `not-yet`·`overflow`는 포트 전용 거부이고, `overflow`는
- * 오라클 소지 상한 문구(`too-heavy`, command2.c:772-775)를 재사용한다.
- */
-const REJECT_MESSAGES: Record<RejectKind, string> = {
-  stone: '초인의 돌의 힘이 당신이 무언가를 줍는것을 방해합니다.',
-  guarded: '이(가) 당신이 어떤것을 줍는 것을 방해합니다.',
-  blind: '그런 건 보이지 않습니다.',
-  'not-found': '그런건 여기 없어요.',
-  'not-takeable': '주을 수 있는 물건이 아닙니다.',
-  'not-yet': '아직 주울 수 없는 물건입니다.',
-  overflow: '당신은 더이상 가질 수 없습니다.',
-  'too-heavy': '당신은 더이상 가질 수 없습니다.',
-}
-
-/** 거부 outcome → 사람용 문구. guarded는 몬스터 이름을 앞에 붙인다. */
-function rejectMessage(outcome: Exclude<GetOutcome, SuccessOutcome>): string {
-  if (outcome.kind === 'guarded') return `${outcome.guardName}${REJECT_MESSAGES.guarded}`
-  return REJECT_MESSAGES[outcome.kind]
-}
-
-/**
- * 관찰자 전송(spec §3.1 4단계) — 본인을 뺀 방 점유자에게 `item:observed` → `world:room`을 보낸다.
- * 두 하위 단계를 **각각** 격리해 앞 단계 실패와 무관하게 뒤 단계를 실행하고, 이 함수는 던지지 않는다
- * (attack 핸들러 `sendToObservers` 선례). 행위자 이름이 해석되지 않으면(`undefined`·빈 문자열)
- * `item:observed`만 생략한다(presence 방송기 관례). 방 뷰는 금화를 뺀 뒤 변환하므로 주운 금화가 없다.
- * 방 뷰는 수신자별 빌더로 투영해 관찰자마다 숨은 점유자를 뺀다(#247).
- * 줍는 사람이 투명(PINVIS)이면 `item:observed`를 투명 필터 빌더로 보내 감지 못하는 관찰자를 건너뛴다(스펙 G1, D1).
+ * 줍기 관찰자 전송(spec §3.1 4단계) — 본인을 뺀 방 점유자에게 `item:observed{action:'get'}` → `world:room`.
+ * 격리·이름 미해석 생략·투명 필터는 공용 헬퍼(`itemObservers.ts`)가 맡는다. 방 뷰는 금화를 뺀 뒤 변환하므로
+ * 주운 금화가 없다.
  */
 function sendToObservers(
-  deps: Pick<
-    GetHandlerDeps,
-    'sendToRoom' | 'resolveCharacterName' | 'resolveActorFlags' | 'logger'
-  >,
+  deps: GetHandlerDeps,
   room: RoomNode,
   actorId: string,
   item: ItemInstance,
 ): void {
-  const logError = safeLogError(deps.logger)
-  const exclude = new Set([actorId])
-  const fields = { actorId, roomId: room.roomId, itemInstanceId: item.instanceId }
-
-  isolateCall(logError, { ...fields, step: 'observed' }, '줍기 관찰자 통지 전송 실패', () => {
-    const name = deps.resolveCharacterName(actorId)
-    if (name === undefined || name === '') return
-    const observed: ServerEvent = {
-      type: 'item:observed',
-      actor: { characterId: actorId, name },
-      itemName: item.name,
-    }
-    // 투명 행위자는 감지 못하는 관찰자에게 보내지 않는다(#259 D1).
-    deps.sendToRoom(room, actorObservedFor(deps.resolveActorFlags, observed, actorId), exclude)
-  })
-
-  isolateCall(logError, { ...fields, step: 'room' }, '줍기 관찰자 방 뷰 전송 실패', () => {
-    // 관찰자 기준 방 뷰 — 숨은(PHIDDN)·관찰자가 감지하지 못하는 투명(PINVIS) 다른 점유자를 뺀다(본인은 남긴다, D8). 투영기는 전송 1회에 하나다.
-    const project = createRoomViewProjector(room, deps.resolveCharacterName, deps.resolveActorFlags)
-    deps.sendToRoom(room, (observerId) => ({ type: 'world:room', ...project(observerId) }), exclude)
-  })
+  sendItemObservers(
+    deps,
+    room,
+    actorId,
+    { action: 'get', itemNames: [item.name], containerName: null, amount: null },
+    { roomView: true },
+  )
 }
-
-/** 관찰자 `observerId` 기준 방 뷰 — 숨은(PHIDDN)·관찰자가 감지하지 못하는 투명(PINVIS) 다른 점유자를 뺀다(본인은 남긴다, D8). */
-function roomViewFor(
-  deps: Pick<GetHandlerDeps, 'resolveCharacterName' | 'resolveActorFlags'>,
-  room: RoomNode,
-  observerId: string,
-): ServerEvent {
-  return {
-    type: 'world:room',
-    ...projectRoomView(room, deps.resolveCharacterName, {
-      observerId,
-      resolveActorFlags: deps.resolveActorFlags,
-    }),
-  }
-}
-
-/** 핸들러 반환 타입 — 라우터 `CommandHandler` 반환과 같다. */
-type HandlerResult = ServerEvent | readonly ServerEvent[]
 
 /**
  * 금화 성공 처리(#196 그대로) — 가산(D14) → 방 바닥에서 그 인스턴스 제거 → 라이브 교체 → 영속 마킹 →
@@ -237,8 +170,8 @@ function pickUpObject(
  * 상태 변경·전송만 한다.
  *
  * ## 거부 문구 근거
- * spec §3.3의 문구를 `REJECT_MESSAGES`로 옮긴다. 거부는 상태를 바꾸지 않고 마킹·전송 없이
- * `error{rule_rejected, message, correlationId}` 1개로 답한다(train·study 관례). 빈 target 등 스키마
+ * spec §3.3의 문구를 `getMessages.ts` `REJECT_MESSAGES`로 옮긴다(`모두` 줍기와 공유). 거부는 상태를 바꾸지
+ * 않고 마킹·전송 없이 `error{rule_rejected, message, correlationId}` 1개로 답한다(train·study 관례). 빈 target 등 스키마
  * 위반은 라우터가 `bad_payload`로 끊어 이 핸들러에 오지 않는다(§3.3 0행).
  *
  * ## 결정 요약
@@ -247,7 +180,8 @@ function pickUpObject(
  * - #222 D5 퀘스트 아이템(`questnum > 0`)·D10 `type > 14`는 `not-yet`으로 거부한다(포트 전용).
  * - #222 D6 일반 아이템은 OTEMPP·OPERMT·OHIDDN 플래그 전이만 한다(`toOwnedObject`) — 방 영구 아이템
  *   재생성은 다루지 않는다. 주운 MONEY는 사라진다.
- * - #196 D6 `모두` 줍기는 지원하지 않는다 — 이름 질의로 처리된다.
+ * - #224 `모두` 줍기(`all: true`)는 지목 접기를 건너뛰고 은신 해제·flags 합성을 공유한 뒤 `handleGetAll`
+ *   (`getAll.ts`)에 위임한다. 필터 없는 `{all:true}`도 지목 없음(bad_payload)이 아니다.
  * - #247 은신 해제 — 오라클은 인자 검사(command2.c:705) 뒤 `F_CLR(PHIDDN)`(712)을 하고 판정한다. 포트도 지목
  *   검증 뒤·flags 합성 전에 `releaseStealth`로 풀어 판정 거부여도 풀리고, 지목이 없으면(bad_payload) 풀지 않는다.
  *   이후 단계는 해제 헬퍼가 돌려준 엔트리를 쓴다 — 옛 `live`로 되쓰면 hidden이 되살아난다.
@@ -277,6 +211,7 @@ function pickUpObject(
  * 반환:
  *   - 성공 → 위 본인 이벤트 배열.
  *   - 게임 규칙 거부 → `error{rule_rejected, message}` 1개(id 있으면 correlationId 반향).
+ *   - `all` 지목(`모두` 줍기) → `getAll.ts`의 결과(본인 이벤트 배열 또는 거부 `error`).
  *   - 지목 필드가 없거나 둘 다 있음(스키마 refine이 막아 라이브 도달 불가) → `error{bad_payload}`.
  *   - 라이브 미등록 actor·방 미해석·참조 위치 불일치·소유 문서 변환 실패 → `error{internal}`
  *     (조립·데이터 오류 — 게임 규칙 거부와 구분).
@@ -286,22 +221,18 @@ export function createGetHandler(deps: GetHandlerDeps): CommandHandler {
     // (1) defensive narrow — router는 item:get type에만 이 핸들러를 연결한다.
     if (command.type !== 'item:get') return undefined
 
-    // (2) 라이브 캐릭터 단일 출처 조회. 미등록 actor는 조립 오류다.
-    const live = deps.liveRegistry.get(actor.characterId)
-    if (live === undefined) {
-      return makeErrorEvent('internal', '캐릭터 라이브 상태를 찾을 수 없습니다', command.id)
-    }
-
-    // (3) 현재 방 해석(by-character). 세션 액터는 항상 방 안에 있으므로 미해석은 조립 오류다.
-    const room = deps.resolveRoom(actor.characterId)
-    if (room === undefined) {
-      return makeErrorEvent('internal', '현재 방을 찾을 수 없습니다', command.id)
-    }
+    // (2)·(3) 라이브 캐릭터 단일 출처 조회 → 현재 방 해석(by-character). 미등록 actor·방 미해석은 조립 오류다
+    //     (다른 아이템 핸들러와 같은 공용 헬퍼).
+    const scope = resolveLiveScope(deps, actor.characterId, command.id)
+    if (!scope.ok) return scope.error
+    const { live, room } = scope
 
     // (4) 지목 필드를 이름·id selector로 접는다. 스키마 refine이 "정확히 하나"를 강제하므로 undefined는
     //     라이브 도달 불가인 방어선이다 — 어느 한쪽을 임의로 고르지 않고 bad_payload로 끊는다.
-    const selector = toRoomTargetSelector(command)
-    if (selector === undefined) {
+    //     `모두` 줍기는 접지 않는다 — 접으면 {all, target}이 이름 지목이 되고 필터 없는 {all}은 bad_payload가 된다.
+    const all = command.all === true
+    const selector = all ? undefined : toRoomTargetSelector(command)
+    if (!all && selector === undefined) {
       return makeErrorEvent('bad_payload', BAD_PAYLOAD_MESSAGE, command.id)
     }
 
@@ -313,6 +244,7 @@ export function createGetHandler(deps: GetHandlerDeps): CommandHandler {
     //     금화 성공 응답의 `character:stats`(유효 최대치)에 같은 시점을 쓴다.
     const now = deps.now()
     const flags = composeCharacterFlags(current.character, now)
+    if (selector === undefined) return handleGetAll(deps, current, room, command, flags, now)
     const outcome = resolveGet({
       room,
       selector,
@@ -322,7 +254,7 @@ export function createGetHandler(deps: GetHandlerDeps): CommandHandler {
       carrier: carryState(current, flags),
     })
     if (outcome.kind !== 'money' && outcome.kind !== 'object') {
-      return makeErrorEvent('rule_rejected', rejectMessage(outcome), command.id)
+      return makeErrorEvent('rule_rejected', getRejectMessage(outcome), command.id)
     }
 
     // (7) 참조 동일성으로 위치를 찾는다. 게이트가 같은 틱에 room.items 원소를 돌려주므로 -1은 불변식

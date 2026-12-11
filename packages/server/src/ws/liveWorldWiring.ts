@@ -32,9 +32,7 @@ import {
   type RoomPlayerResolver,
 } from '../world/roomTargetResolvers.js'
 import { type MoveActor, type TryMoveDeps } from '../world/tryMove.js'
-import { ObjectId } from 'mongodb'
 import { createMarkObjectDeleted, type RawMarkDirty } from '../save/markObjectDeleted.js'
-import { createMarkObjectDirty } from '../save/markObjectDirty.js'
 import type { MoveHandlerDeps } from './handlers/move.js'
 import type { TrainHandlerDeps } from './handlers/train.js'
 import type { StudyHandlerDeps } from './handlers/study.js'
@@ -64,6 +62,7 @@ import { createHideWiring } from './hideWiring.js'
 import { createCastDeps } from './castWiring.js'
 import { createFleeDeps } from './fleeWiring.js'
 import type { GetHandlerDeps } from './handlers/get.js'
+import { assembleItemCommandDeps, type ItemCommandDeps } from './itemCommandDeps.js'
 import type { InventoryHandlerDeps } from './handlers/inventory.js'
 import type { LiveWorldBinding } from './liveWorldBinding.js'
 import type { SessionLifecyclePort } from './sessionLifecyclePort.js'
@@ -164,7 +163,8 @@ export interface LiveWorldWiringBundle {
   readonly markDirty: (collection: string, id: string, snapshot: unknown) => void
   /**
    * 꼬리 이동 마킹 seam(`SaveEngine.markDirtyRelocating`) — 같은 키가 tracker에 대기 중이면 꼬리로
-   * 옮겨 다시 마킹한다. objects 툼스톤 seam(`markObjectDeleted`)이 소비한다.
+   * 옮겨 다시 마킹한다. objects 툼스톤 seam(`markObjectDeleted`)과 아이템 명령 묶음의 컨테이너 문서 seam
+   * (`markObjectDirtyRelocating`, `itemCommandDeps.ts`)이 소비한다.
    *
    * markDirty의 선택 4번째 인자가 아니라 **별도의 필수 필드**인 이유: 3인자 위임 람다
    * `(c, i, s) => saveEngine.markDirty(c, i, s)`는 선택 인자를 조용히 버린 채 타입 검사를 통과한다.
@@ -287,6 +287,8 @@ export interface LiveWorldWiring {
    * markCharacterDirty·이름 리졸버·방 송신기·시계·logger)를 그대로 재사용해 1회 조립한다(#3).
    */
   readonly getDeps: GetHandlerDeps
+  /** 아이템 명령 공용 묶음(D13) — `getDeps`와 같은 참조에 학습 경로와 같은 툼스톤 마킹을 더 싣는다(#3). */
+  readonly itemDeps: ItemCommandDeps
   /**
    * inventory:list 연결용 소지품 조회 의존. 신규 원재료 없이 묶음 레지스트리·시계를 그대로 싣는다 —
    * 조회는 상태를 바꾸지 않아 마킹·송신 seam이 필요 없다.
@@ -356,8 +358,8 @@ export function createLiveWorldWiring(
   // objects 라우트 툼스톤 마킹 seam — 같은 이유로 **1회** 생성한다(#3). 삭제 호출처가 늘어도
   // (버림·소모품 등) 같은 인스턴스를 나눠 쓴다. 꼬리 이동 seam(`markDirtyRelocating`)으로 조립해
   // tracker 대기 중인 같은 키 upsert 뒤로 툼스톤을 옮긴다(학습 저장 순서, study.ts 헤더 참조).
-  // 노출 기준: 산출물 노출의 효용은 "여러 파생 seam이 같은 인스턴스를 쓴다"를 테스트가 단언하는 것뿐이다.
-  // 내부 소비자가 studyDeps 하나라 단언 대상이 없어 노출하지 않는다(두 번째 소비자가 생기면 노출한다).
+  // 소비자는 studyDeps와 아이템 명령 묶음(itemDeps) 둘이다. 같은 인스턴스를 `itemDeps.markObjectDeleted`로
+  // 노출하고, itemCommandDeps.test.ts가 학습 경로와의 참조 동일성을 단언한다.
   const markObjectDeleted = createMarkObjectDeleted(bundle.markDirtyRelocating)
 
   // characters pending 조회 seam — 원시 `peekPending`을 'characters'로 **1회** 좁힌다(#3, markCharacterDirty 미러).
@@ -669,23 +671,17 @@ export function createLiveWorldWiring(
   const castDeps = createCastDeps(attackDeps)
   const fleeDeps = createFleeDeps(moveDeps, attackDeps)
 
-  // 줍기 의존 — 이름 리졸버·방 송신기는 world:room 생산자·presence 방송기와 같은 참조여야 관찰자 방 뷰의
-  // 이름 규칙과 전송 경로가 갈리지 않는다(#3). 일반 아이템 소유 문서 마킹은 일반 markDirty seam으로
-  // 조립한다 — upsert는 꼬리 이동이 필요 없다(`markObjectDirty` 헤더). 새 `_id`는 Mongo ObjectId 16진
-  // 문자열이다(spec §3.4 — 저장소 `_id` 정렬과 같은 체계).
-  const getDeps: GetHandlerDeps = {
-    liveRegistry: bundle.liveRegistry,
+  // 아이템 명령 공용 묶음(D13, itemCommandDeps.ts) — 줍기·버리기·넣기·꺼내기가 공유한다. 이름 리졸버·방 송신기·
+  // 툼스톤 마킹은 위에서 1회 만든 인스턴스다(#3).
+  const itemDeps = assembleItemCommandDeps(bundle, {
     resolveRoom,
-    now: bundle.now,
     markCharacterDirty,
-    markObjectDirty: createMarkObjectDirty(bundle.markDirty),
-    newObjectId: () => new ObjectId().toHexString(),
+    markObjectDeleted,
     resolveCharacterName,
     resolveActorFlags,
     sendToRoom,
     releaseStealth,
-    logger: bundle.logger,
-  }
+  })
 
   // 소지품 조회 의존 — 읽기 전용이라 레지스트리 조회와 실명 판정 시계만 싣는다.
   const inventoryDeps: InventoryHandlerDeps = {
@@ -762,7 +758,8 @@ export function createLiveWorldWiring(
     hideDeps: hide.hideDeps,
     upDmgDeps,
     optionsDeps,
-    getDeps,
+    getDeps: itemDeps,
+    itemDeps,
     inventoryDeps,
     combatRegistry,
     lifecyclePort,

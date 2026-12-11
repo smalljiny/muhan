@@ -28,20 +28,13 @@
 // 조사는 `이(가)`·`을(를)`로 병기한다 — 클라이언트에 받침 판정 유틸이 없고 기존 요약도 조사를 다루지 않으므로,
 // 이름의 받침에 따라 조사를 고르지 않고 두 형태를 함께 적는다.
 //
-// item:gotGold(본인의 금화 줍기 성공)는 오라클 문구 두 문장을 공백 하나로 이어 한 줄로 쓴다.
-// - `당신은 <name>을(를) 줍습니다. 당신은 이제 <gold>냥을 갖고 있습니다.` — gold는 더한 뒤 소지금 스냅샷이다.
-// item:observed(같은 방 다른 플레이어의 줍기 관찰)는 한 문장으로 쓴다.
-// - `<actor.name>이(가) <itemName>을(를) 줍습니다.` — 본인은 item:gotGold로 받으므로 selfCharacterId로 가르지 않는다.
-// 두 이벤트 모두 조사를 combat:aggro 선례대로 `이(가)`·`을(를)`로 병기한다(근거는 위와 같다 — 받침 판정
-// 유틸이 없다). 방 바닥 목록은 고치지 않는다 — 뒤이어 오는 world:room 스냅샷이 금화를 빼낸다(D12).
-//
-// item:got(본인의 일반 아이템 줍기 성공)은 `당신은 <itemName>을(를) 줍습니다.` 한 문장으로 쓴다(조사 병기는 위와 같다).
+// 아이템 이벤트(item:*·inventory:removed)의 문구는 describeItemEvent.ts가 맡는다(#224 G7). inventory:added는
+// 별도 문구 없이 기본(원시 JSON) 표시를 따른다.
 // inventory:snapshot은 reason으로 가른다(#222 spec §3.5).
 // - list(소지품 조회 응답): `equipped: false`만 남긴 뒤 이웃한 같은 이름을 `<이름> N개`(N≥2)로 묶어 쉼표로
 //   나열하고 마침표로 끝낸다 — `소지품: A, B 2개.`. 남은 항목이 없으면 `소지품: 없음.`.
 //   adjustment가 와이어에 없어 이름만으로 묶는다(spec D8 known-divergence).
 // - entry(진입 상태 동기화): 로그 줄을 쓰지 않는다 — null을 돌려주고, EventLog는 null 행을 그리지 않는다.
-// inventory:added는 별도 문구 없이 기본(원시 JSON) 표시를 따른다.
 //
 // magic:cast(본인 주문 시전 결과)는 outcome으로 가르고, 오라클(magic1.c·magic8.c) 문장 여러 개를 공백 하나로
 // 이어 한 줄로 쓴다(item:gotGold 선례).
@@ -141,6 +134,7 @@ import {
   type UnveilCause,
 } from 'shared/protocol'
 import { describeBuffCast, describeBuffObserved, describeBuffReceived } from './buffMessages'
+import { describeItemEvent } from './describeItemEvent'
 import { formatNameGroup, groupAdjacentNames } from './groupAdjacentNames'
 
 type CombatRoundEvent = Extract<ServerEvent, { type: 'combat:round' }>
@@ -148,8 +142,6 @@ type CombatAttackedEvent = Extract<ServerEvent, { type: 'combat:attacked' }>
 type CombatObservedEvent = Extract<ServerEvent, { type: 'combat:observed' }>
 type CombatAggroEvent = Extract<ServerEvent, { type: 'combat:aggro' }>
 type CombatFleeEvent = Extract<ServerEvent, { type: 'combat:flee' }>
-type ItemGotGoldEvent = Extract<ServerEvent, { type: 'item:gotGold' }>
-type ItemObservedEvent = Extract<ServerEvent, { type: 'item:observed' }>
 type InventorySnapshotEvent = Extract<ServerEvent, { type: 'inventory:snapshot' }>
 type MagicCastEvent = Extract<ServerEvent, { type: 'magic:cast' }>
 type MagicReceivedEvent = Extract<ServerEvent, { type: 'magic:received' }>
@@ -221,15 +213,8 @@ export function describeEvent(
   if (event.type === 'combat:flee') {
     return describeCombatFlee(event)
   }
-  if (event.type === 'item:gotGold') {
-    return describeItemGotGold(event)
-  }
-  if (event.type === 'item:observed') {
-    return describeItemObserved(event)
-  }
-  if (event.type === 'item:got') {
-    return `당신은 ${event.itemName}을(를) 줍습니다.`
-  }
+  const itemText = describeItemEvent(event)
+  if (itemText !== undefined) return itemText
   if (event.type === 'inventory:snapshot') {
     return describeInventorySnapshot(event)
   }
@@ -359,14 +344,6 @@ function describeCombatAggro(event: CombatAggroEvent, selfCharacterId: string | 
   const isSelf = selfCharacterId !== null && event.target.characterId === selfCharacterId
   const targetText = isSelf ? '당신을' : `${event.target.name}을(를)`
   return `${event.creature.name}이(가) ${targetText} 공격합니다.`
-}
-
-function describeItemGotGold(event: ItemGotGoldEvent): string {
-  return `당신은 ${event.name}을(를) 줍습니다. 당신은 이제 ${event.gold}냥을 갖고 있습니다.`
-}
-
-function describeItemObserved(event: ItemObservedEvent): string {
-  return `${event.actor.name}이(가) ${event.itemName}을(를) 줍습니다.`
 }
 
 function describeCombatFlee(event: CombatFleeEvent): string {

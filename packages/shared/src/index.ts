@@ -108,7 +108,7 @@ export {
 // matchTarget: EQUAL(mtype.h:579) 4필드 순수 접두 + 서수 선택, 완전일치 특례·모호 거부 없음.
 // matchSpellName: magic1.c:49-70 완전일치 우선(리셋+즉시 종료) + 유일 접두 확정 + 모호 거부.
 // 가시성 게이트·자기 제외는 매처가 갖지 않는다 — 방 스코프 리졸버(#121) 책임이다.
-export { matchTarget, type NameMatchable } from './naming/matchTarget.js'
+export { matchTarget, matchesTargetName, type NameMatchable } from './naming/matchTarget.js'
 export {
   matchSpellName,
   type SpellNameEntry,

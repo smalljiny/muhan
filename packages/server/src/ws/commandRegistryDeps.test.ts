@@ -18,6 +18,7 @@ const wiring = {
   attackDeps: { tag: 'attack' },
   castDeps: { tag: 'cast' },
   getDeps: { tag: 'get' },
+  itemDeps: { tag: 'item' },
   inventoryDeps: { tag: 'inventory' },
   fleeDeps: { tag: 'flee' },
   hideDeps: { tag: 'hide' },
@@ -42,6 +43,7 @@ describe('buildGameCommandDeps', () => {
     expect(deps?.attack).toBe(wiring.attackDeps)
     expect(deps?.cast).toBe(wiring.castDeps)
     expect(deps?.get).toBe(wiring.getDeps)
+    expect(deps?.item).toBe(wiring.itemDeps)
     expect(deps?.inventory).toBe(wiring.inventoryDeps)
     expect(deps?.flee).toBe(wiring.fleeDeps)
     expect(deps?.hide).toBe(wiring.hideDeps)

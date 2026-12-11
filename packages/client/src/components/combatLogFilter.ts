@@ -60,6 +60,13 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'item:got': false,
   'inventory:snapshot': false,
   'inventory:added': false,
+  // 버리기·넣기·꺼내기·모두 줍기 결과와 제거 델타 — 비전투 본인 조작 결과다.
+  'inventory:removed': false,
+  'item:dropped': false,
+  'item:droppedGold': false,
+  'item:put': false,
+  'item:taken': false,
+  'item:gotAll': false,
   // 스탯 스냅샷은 스탯 패널이 그린다(로그 줄 없음).
   'character:stats': false,
   // 본인 설정 목록·해제 결과 — 비전투 본인 조작 결과라 이벤트 로그에 남는다(world:hid 선례, #198).

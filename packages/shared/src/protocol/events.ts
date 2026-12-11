@@ -19,6 +19,15 @@ import {
   type SupportEffect,
   type SupportTarget,
 } from './magicEvents.js'
+import {
+  inventoryRemovedEventSchema,
+  itemDroppedEventSchema,
+  itemDroppedGoldEventSchema,
+  itemGotAllEventSchema,
+  itemObservedEventSchema,
+  itemPutEventSchema,
+  itemTakenEventSchema,
+} from './itemEvents.js'
 
 /**
  * 주문 지식 비트마스크의 바이트 폭 — `progress:studied`의 `spells` 길이와 `spellNo` 상한이 함께 파생한다.
@@ -424,16 +433,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     amount: z.int().min(0),
     gold: z.int().min(0),
   }),
-  // 줍기 관찰자 통지 — 같은 방의 **본인을 뺀** 점유자 전원에게 1건씩 발생시킨다(sendToRoom 본인 제외).
-  // 본인은 item:gotGold로 받으므로 타입으로 본인/관찰을 나눈다(combat:observed 선례). actor는
-  // world:presence·world:room과 같은 occupantRefShape다. 방 목록 변화는 함께 오는 world:room이 알린다.
-  // correlationId는 싣지 않는다 — 다른 사람이 일으킨 상태 통지라 수신자의 요청과 짝지을 것이 없다.
-  // 행위자 이름이 해석되지 않으면 서버가 이 통지를 생략한다.
-  z.strictObject({
-    type: z.literal('item:observed'),
-    actor: z.strictObject(occupantRefShape),
-    itemName: z.string(),
-  }),
+  itemObservedEventSchema,
   // 숨어 결과 통지 — world:hide 명령의 결과로 **본인에게만** 1회 발생한다(핸들러 반환). succeeded는 은신
   // 굴림 성공 여부다(원본 command5.c hide 자기 은신 분기). 상태 이벤트라 correlationId를 싣지 않는다 —
   // 대기 중 거부는 이 이벤트가 아니라 error{rule_rejected}다. 관찰자 목록 변화는 world:presence
@@ -486,8 +486,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     reason: z.enum(['entry', 'list']),
     items: z.array(inventoryItemViewSchema),
   }),
-  // 소지품 추가 델타 — 본인 인벤에 아이템 하나가 들어왔을 때 발생시킨다(줍기, 후속 B의 꺼내기 등).
-  // 제거 델타(inventory:removed)는 B에서 추가한다(spec D11). correlationId는 싣지 않는다(상태 이벤트).
+  // 소지품 추가 델타 — 본인 인벤에 아이템 하나가 들어왔을 때 발생시킨다(줍기·꺼내기). 짝인 제거 델타는
+  // itemEvents.ts의 inventory:removed다. correlationId는 싣지 않는다(상태 이벤트).
   // index는 삽입한 뒤 라이브 인벤 배열에서 그 아이템의 위치다 — inventory:snapshot.items[]와 같은 좌표계라
   // 클라가 같은 위치에 끼워 넣으면 서버 배열과 같은 순서가 된다.
   z.strictObject({
@@ -495,6 +495,12 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     item: inventoryItemViewSchema,
     index: z.int().min(0),
   }),
+  inventoryRemovedEventSchema,
+  itemDroppedEventSchema,
+  itemDroppedGoldEventSchema,
+  itemPutEventSchema,
+  itemTakenEventSchema,
+  itemGotAllEventSchema,
   // 도망 결과 — combat:flee 명령이 출구 판정까지 간 경우 **본인에게만** 1회 발생시킨다(핸들러 반환).
   // 비전투 등 명령 전제가 틀린 거부는 이 이벤트가 아니라 error{rule_rejected}다.
   // 자동 도주 경로(#198)도 같은 이벤트를 낸다 — 몬스터 근접 명중 뒤 도망수치·공포 판정이 도망하면 연결 계층이

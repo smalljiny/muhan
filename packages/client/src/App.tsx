@@ -82,6 +82,7 @@ export function App({ socketFactory }: AppProps = {}) {
   // 행 조작 송신 — 반환 boolean(송신 실패)은 버린다. 실패는 WsClient가 스냅샷 errors에 이미 기록한다.
   const attack = useCallback((instanceId: string) => client.attack(instanceId), [client])
   const getItem = useCallback((instanceId: string) => client.getItem(instanceId), [client])
+  const dropItem = useCallback((objectId: string) => client.dropItem(objectId), [client])
   // 인자 없는 명령 송신 — 반환 boolean은 위와 같은 이유로 버린다.
   const train = useCallback(() => client.train(), [client])
   const listInventory = useCallback(() => client.listInventory(), [client])
@@ -157,7 +158,11 @@ export function App({ socketFactory }: AppProps = {}) {
             {/* 방 패널과 행동 막대 사이 — 방 상태 바로 아래에서 내 소지품을 보고, 이어지는 행동 막대의 `소지품`
                 버튼 결과(이벤트 로그 요약)와 위아래로 함께 읽힌다. 진입 스냅샷(inventory:snapshot{entry})은 방과
                 별개로 오므로 방이 없어도(room === null) 무조건 렌더하고, 첫 스냅샷 전에는 패널이 대기 문구를 보인다. */}
-            <InventoryPanel inventory={snapshot.inventory} />
+            <InventoryPanel
+              inventory={snapshot.inventory}
+              onDropItem={dropItem}
+              disabled={controlsDisabled}
+            />
             {/* 소지품 패널 아래, 이벤트 로그 위 — 결과(progress:trained·소지품 요약)는 바로 아래 로그에, 거부는 오류
                 배너에 기존 경로로 보인다. 방이 아직 없어도(room === null) 명령은 보낼 수 있어 무조건 렌더한다. */}
             <ActionBar

@@ -1,12 +1,12 @@
 // WebSocket 전송 레이어 — 순수 TS(프레임워크 비의존). React UI는 subscribe/getSnapshot을
 // useSyncExternalStore로 소비한다. 송신 전 clientCommandSchema 검증, 수신 후 serverEventSchema parse,
 // hello→ready 버전 협상, 세션 상태(phase·characterList·activePrompt·lastError·본인 characterId)와
-// 방 상태(room) 노출, selectCharacter/replyPrompt/move 사용자 조작 기반 명령, attack/getItem/cast/train/listInventory/flee/hide/upDmg/setOption/clearOption/say
+// 방 상태(room) 노출, selectCharacter/replyPrompt/move 사용자 조작 기반 명령, attack/getItem/dropItem/cast/train/listInventory/flee/hide/upDmg/setOption/clearOption/say
 // 게임 명령, debug:echo 송신을 제공한다. 송신은 소켓이 OPEN일 때만 하고, 실패는 false + errors 기록으로 알린다.
 // 방 상태는 world:room 스냅샷으로 교체되고, 그 사이 world:presence 델타가 점유자·알림(notices)을 고친다.
 // 스탯 상태(stats)는 character:stats 스냅샷으로만 통째로 교체되고, 재연결 중에도 직전 값을 유지한다.
 // 본인 인벤 상태(inventory)는 inventory:snapshot으로 통째로 교체되고, inventory:added가 index 위치에 끼우며
-// progress:studied가 소비 항목을 뺀다(inventoryState.ts). 재연결 중에도 직전 값을 유지한다.
+// progress:studied가 소비 항목을, inventory:removed가 나열한 항목을 뺀다(inventoryState.ts). 재연결 중에도 직전 값을 유지한다.
 // lastError 수명: transient 오류는 해제 집합 이벤트(errorLifetime.ts의 CLEARS_TRANSIENT_ERROR, refresh 표지가 붙은
 // world:room 제외) 처리 뒤 지우고,
 // sticky 오류(unauthorized·forbidden)는 새 transient 오류로 덮어쓰지 않고 dismissError()로만 지운다.
@@ -322,6 +322,11 @@ export class WsClient {
     return this.send({ type: 'item:get', instanceId })
   }
 
+  /** 버리기 명령 송신 — 본인 소지품을 objectId로 지목한다(#224 D11). send 반환값 계약을 따른다. */
+  dropItem(objectId: string): boolean {
+    return this.send({ type: 'item:drop', objectId })
+  }
+
   /** 시전 명령 송신. 대상 종류에 맞는 id 필드 하나만 싣고, self면 대상 필드를 싣지 않는다. 빈 spell은 차단된다. */
   cast(spell: string, target: CastTarget): boolean {
     switch (target.kind) {
@@ -465,6 +470,14 @@ export class WsClient {
         const inventory = this.snapshot.inventory
         if (inventory === null) break
         const next = removeById(inventory, event.consumedObjectId)
+        if (next !== inventory) this.setInventory(next)
+        break
+      }
+      case 'inventory:removed': {
+        // 나열한 id를 차례로 뺀다. 하나도 맞지 않으면 같은 참조라 통지하지 않는다(progress:studied 선례).
+        const inventory = this.snapshot.inventory
+        if (inventory === null) break
+        const next = event.ids.reduce(removeById, inventory)
         if (next !== inventory) this.setInventory(next)
         break
       }

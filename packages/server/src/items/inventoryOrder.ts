@@ -24,3 +24,32 @@ export function insertById<T extends { readonly _id: string }>(
   const index = found === -1 ? inventory.length : found
   return { inventory: [...inventory.slice(0, index), doc, ...inventory.slice(index)], index }
 }
+
+/** `insertAllById` 결과 — 새 인벤 배열과 넣은 순서대로의 (문서, 넣은 시점 위치) 목록. */
+export type InsertAllByIdResult<T> = {
+  readonly inventory: T[]
+  readonly inserted: readonly { readonly doc: T; readonly index: number }[]
+}
+
+/**
+ * `docs`를 차례로 `insertById`로 접어 넣은 새 배열과 항목별 위치를 돌려준다. 입력 배열은 변형하지 않는다.
+ *
+ * `index`는 그 문서를 넣은 **그 시점** 위치다 — 뒤 문서가 앞에 끼면 최종 배열에서의 위치와 다를 수 있다.
+ * `inventory:added`를 삽입 순서대로 보내는 `모두` 줍기(`ws/handlers/getAll.ts`)·`모두` 꺼내기
+ * (`ws/handlers/takeAll.ts`)가 같이 쓴다.
+ */
+export function insertAllById<T extends { readonly _id: string }>(
+  inventory: readonly T[],
+  docs: readonly T[],
+): InsertAllByIdResult<T> {
+  return docs.reduce<InsertAllByIdResult<T>>(
+    (acc, doc) => {
+      const result = insertById(acc.inventory, doc)
+      return {
+        inventory: result.inventory,
+        inserted: [...acc.inserted, { doc, index: result.index }],
+      }
+    },
+    { inventory: [...inventory], inserted: [] },
+  )
+}

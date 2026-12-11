@@ -209,7 +209,14 @@ describe('투명 이름 가림 라이브 — 줍기(G1·D1)', () => {
 
     // D: 이름이 실린 관찰 통지 1건.
     expect(eventsOfType(h, D, 'item:observed')).toEqual([
-      { type: 'item:observed', actor: { characterId: A, name: A_NAME }, itemName: SWORD_NAME },
+      {
+        type: 'item:observed',
+        actor: { characterId: A, name: A_NAME },
+        action: 'get',
+        itemNames: [SWORD_NAME],
+        containerName: null,
+        amount: null,
+      },
     ])
     // 줍기는 투명을 풀지 않는다.
     expect(F_ISSET(h.state(A).flags, PINVIS)).toBe(true)
@@ -403,7 +410,14 @@ describe('투명 이름 가림 라이브 — 투명이면서 은신한 행위자
     // D: 은둔감지 — 은신 해제 revealed와 줍기 관찰 통지 모두 A 이름.
     expect(presenceFor(h, D)).toContainEqual([A, A_NAME, 'revealed'])
     expect(eventsOfType(h, D, 'item:observed')).toEqual([
-      { type: 'item:observed', actor: { characterId: A, name: A_NAME }, itemName: SWORD_NAME },
+      {
+        type: 'item:observed',
+        actor: { characterId: A, name: A_NAME },
+        action: 'get',
+        itemNames: [SWORD_NAME],
+        containerName: null,
+        amount: null,
+      },
     ])
     expect(h.logger.error).not.toHaveBeenCalled()
     expectAllSentWireValid(h)
