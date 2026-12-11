@@ -253,8 +253,9 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
       id: z.string().optional(),
     })
     .refine(hasExactlyOneItemForm('objectId'), { message: ITEM_FORM_MESSAGE }),
-  // 금화 버리기 명령 — amount냥을 방 바닥에 버린다. `냥` 문자열 해석은 클라 입력 파서 몫이고 서버는 금액만
-  // 받는다. 소지금 게이트는 서버가 담당한다. id는 상관 키(선택, 거부 error의 correlationId로 반향).
+  // 금화 버리기 명령 — amount냥을 방 바닥에 버린다. `냥` 문자열 해석은 클라 명령 입력란 파서
+  // (`packages/client/src/commandLine/`, #264) 몫이고 서버는 금액만 받는다. 소지금 게이트는 서버가
+  // 담당한다. id는 상관 키(선택, 거부 error의 correlationId로 반향).
   z.strictObject({
     type: z.literal('item:dropGold'),
     amount: z.int().min(1).max(Number.MAX_SAFE_INTEGER),
