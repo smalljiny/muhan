@@ -53,6 +53,7 @@ const WEAR_ROWS: readonly Row<WearRejectCode>[] = [
   { code: 'broken', ctx: ITEM, expected: '갑옷은(는) 부서져서 입을 수 없게 되었습니다.' },
   { code: 'class', ctx: ITEM, expected: '갑옷은(는) 당신의 직업에 맞지 않습니다.' },
   { code: 'size', ctx: ITEM, expected: '갑옷이(가) 당신 몸에 맞지 않습니다.' },
+  { code: 'nothing-to-wear', ctx: {}, expected: '당신은 입을 물건을 가지고 있지 않습니다.' },
 ]
 
 describe('WEAR_REJECT_MESSAGES — 입어', () => {

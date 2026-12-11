@@ -143,7 +143,10 @@ export function isWearAcBurn(checkAc: number): boolean {
  * (command3.c:67-77·732-742). PMALES 판정은 `gender === MALE`이라 성별 미설정은 남성이 아니다.
  * 통과하면 null.
  */
-function genderRejectCode(flags: string, gender: number): 'male-only' | 'female-only' | null {
+export function genderRejectCode(
+  flags: string,
+  gender: number,
+): 'male-only' | 'female-only' | null {
   const isMale = gender === MALE
   if (F_ISSET(flags, ONOFEM) && !isMale) return 'male-only'
   if (F_ISSET(flags, ONOMAL) && isMale) return 'female-only'
@@ -154,8 +157,44 @@ function genderRejectCode(flags: string, gender: number): 'male-only' | 'female-
  * 착용(`입어`) 가능 wearflag — `1..MAXWEAR` 안이면서 HELD·WIELD가 아니다. 범위 밖 값은 `ready[]` 밖을
  * 가리키는 손상 데이터라 슬롯을 만들지 않는다(command3.c:55-59 자리).
  */
-function isWearableFlag(wearflag: number): boolean {
+export function isWearableFlag(wearflag: number): boolean {
   return wearflag >= 1 && wearflag <= MAXWEAR && wearflag !== WIELD && wearflag !== HELD
+}
+
+/** 도술사·불제자(MAGE·CLERIC) — 방어구 ONOMAG·무거운 무기 제한이 함께 쓰는 직업 판정. */
+export function isMageOrCleric(cls: number): boolean {
+  return cls === MAGE || cls === CLERIC
+}
+
+/** 착용 check_ac — BODY는 armor×2, 그 밖은 armor×5(command3.c:90-91). */
+export function wearCheckAc(wearflag: number, armor: number): number {
+  return armor * (wearflag === BODY ? BODY_AC_WEIGHT : OTHER_AC_WEIGHT)
+}
+
+/** shots 1001 초과 — shotsmax·shotscur 어느 한쪽이라도 넘으면 참(command3.c:79). questnum 판정은 호출부가 한다. */
+export function isShotsOverLimit(shotsmax: number, shotscur: number): boolean {
+  return shotsmax > SHOTS_BURN_THRESHOLD || shotscur > SHOTS_BURN_THRESHOLD
+}
+
+/** 착용 레벨 게이트 입력 — 아이템 쪽 재료. */
+export interface WearLevelItem {
+  readonly flags: string
+  readonly questnum: number
+  readonly checkAc: number
+}
+
+/**
+ * 착용 레벨 거부 — check_ac가 30 미만이면 0으로 리셋한 뒤, class<INVINCIBLE·questnum 0·ONEWEV 아님·
+ * level<check_ac이면 참(command3.c:98-100). 소각 판정은 리셋 이전 값으로 호출부가 먼저 한다.
+ */
+export function isWearLevelBlocked(actor: WearActor, item: WearLevelItem): boolean {
+  const checkAc = item.checkAc < AC_LEVEL_FLOOR ? 0 : item.checkAc
+  return (
+    actor.class < INVINCIBLE &&
+    item.questnum === 0 &&
+    !F_ISSET(item.flags, ONEWEV) &&
+    actor.level < checkAc
+  )
 }
 
 /**
@@ -223,23 +262,16 @@ function wearPreSlotGates(params: WearParams): Pending<WearOutcome> {
   if (genderCode !== null) return { kind: 'rejected', code: genderCode }
 
   // ③ 소각-shots — shotsmax/shotscur가 1001 초과면 questnum===0일 때 소각, 아니면 우회(command3.c:79).
-  if ((shotsmax > SHOTS_BURN_THRESHOLD || shotscur > SHOTS_BURN_THRESHOLD) && questnum === 0) {
+  if (isShotsOverLimit(shotsmax, shotscur) && questnum === 0) {
     return { kind: 'burned', code: 'shots' }
   }
 
   // ④ 레벨/AC — intra-순서 엄격(command3.c:90-100).
-  let checkAc = wearflag === BODY ? armor * BODY_AC_WEIGHT : armor * OTHER_AC_WEIGHT
+  const checkAc = wearCheckAc(wearflag, armor)
   // 소각은 <30 리셋 이전에 검사 — ONEWEV은 이 소각을 면제하지 않는다(questnum만).
   if (isWearAcBurn(checkAc) && questnum === 0) return { kind: 'burned', code: 'ac' }
-  // 소각 검사 이후에 리셋 — >151 아이템을 구제하지 못한다.
-  if (checkAc < AC_LEVEL_FLOOR) checkAc = 0
-  // ONEWEV은 이 레벨 거부만 면제한다.
-  if (
-    actor.class < INVINCIBLE &&
-    questnum === 0 &&
-    !F_ISSET(flags, ONEWEV) &&
-    actor.level < checkAc
-  ) {
+  // 리셋·ONEWEV 면제는 isWearLevelBlocked가 처리한다 — 소각 검사 이후라 >151 아이템을 구제하지 못한다.
+  if (isWearLevelBlocked(actor, { flags, questnum, checkAc })) {
     return { kind: 'rejected', code: 'level' }
   }
 
@@ -298,10 +330,6 @@ export function wearGate(params: WearParams): WearOutcome {
 // ── 무기 장착(ready)·쥠(hold) 게이트 상수(command3.c ready/hold) ─────────────
 // WIELD 슬롯은 WIELD−1(=19), HELD 슬롯은 HELD−1(=16)이며 단일 슬롯이므로 resolveSlot 결과를 그대로 재사용한다
 // (오라클 `ready[WIELD-1]`·`ready[HELD-1]`).
-/** 도술사·불제자(MAGE·CLERIC) — 방어구 ONOMAG·무거운 무기 제한이 함께 쓰는 직업 판정. */
-function isMageOrCleric(cls: number): boolean {
-  return cls === MAGE || cls === CLERIC
-}
 
 /** 마법사 무거운무기 dice합 임계 — 초과 시 MAGE/CLERIC 거부(command3.c:724 `> 14`). */
 const MAGE_WEAPON_DICE_LIMIT = 14

@@ -24,7 +24,7 @@ function text(value: string | undefined): string {
   return value ?? ''
 }
 
-/** 입어 거부 문구 — 오라클 command3.c wear(50-191). 이름 지목 실패만 입력을 보간한다(D17). */
+/** 입어 거부 문구 — 오라클 command3.c wear(50-191)·wear_all(475). 이름 지목 실패만 입력을 보간한다(D17). */
 export const WEAR_REJECT_MESSAGES = {
   // command3.c:50-53 — `%S`는 사용자가 친 인자다.
   'not-found-name': (ctx) => `당신은 ${text(ctx.input)}을(를) 가지고 있지 않습니다.`,
@@ -55,6 +55,8 @@ export const WEAR_REJECT_MESSAGES = {
   class: (ctx) => `${text(ctx.itemName)}은(는) 당신의 직업에 맞지 않습니다.`,
   // 168-191
   size: (ctx) => `${text(ctx.itemName)}이(가) 당신 몸에 맞지 않습니다.`,
+  // 475 — `모두` 착용에서 입을 것이 없을 때(건너뛰기 규칙에 전부 걸린 경우 포함).
+  'nothing-to-wear': (_ctx) => '당신은 입을 물건을 가지고 있지 않습니다.',
 } satisfies Record<WearRejectCode, RejectMessage>
 
 /** 벗어 거부 문구 — 오라클 command3.c remove_obj·remove_all. 원문이 이름·입력을 쓰지 않는다(D17). */
