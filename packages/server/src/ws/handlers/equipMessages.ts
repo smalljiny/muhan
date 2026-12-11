@@ -1,4 +1,9 @@
-import type { ReadyRejectCode, RemoveRejectCode, WearRejectCode } from '../../items/equip.js'
+import type {
+  HoldRejectCode,
+  ReadyRejectCode,
+  RemoveRejectCode,
+  WearRejectCode,
+} from '../../items/equip.js'
 
 /**
  * 착용 계열 명령(입어·벗어·무장·쥐어·장비)의 거부 코드 → 오라클 원문 문구 표(스펙 D7·§3.3).
@@ -95,3 +100,18 @@ export const READY_REJECT_MESSAGES = {
   // 831-834
   'bound-other': (_ctx) => '다른 사람의 물건은 사용할 수 없습니다.',
 } satisfies Record<ReadyRejectCode, RejectMessage>
+
+/**
+ * 쥐어 거부 문구 — 오라클 command3.c hold(880-915). 지목 실패는 이름·id가 같은 문구다(D17). `not-holdable`은 HELD·WIELD
+ * 아님·OEVENT·questnum>0·ONEWEV·주사위 합>100이 같은 문구다.
+ */
+export const HOLD_REJECT_MESSAGES = {
+  // 882-885
+  'not-found': (_ctx) => '당신은 그런 것을 가지고 있지 않습니다.',
+  // 887-898·904-907
+  'not-holdable': (_ctx) => '당신은 그것을 쥘 수 없습니다.',
+  // 900-903 — 점유물 이름을 쓰지 않는다.
+  'held-occupied': (_ctx) => '당신은 이미 다른것을 쥐고 있습니다.',
+  // 911-915
+  class: (ctx) => `${text(ctx.itemName)}은(는) 당신의 직업에 맞지 않습니다.`,
+} satisfies Record<HoldRejectCode, RejectMessage>

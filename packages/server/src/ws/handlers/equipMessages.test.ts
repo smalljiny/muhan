@@ -1,13 +1,16 @@
 import { describe, it, expect } from 'vitest'
 import {
+  HOLD_REJECT_CODES,
   READY_REJECT_CODES,
   REMOVE_REJECT_CODES,
   WEAR_REJECT_CODES,
+  type HoldRejectCode,
   type ReadyRejectCode,
   type RemoveRejectCode,
   type WearRejectCode,
 } from '../../items/equip.js'
 import {
+  HOLD_REJECT_MESSAGES,
   READY_REJECT_MESSAGES,
   REMOVE_REJECT_MESSAGES,
   WEAR_REJECT_MESSAGES,
@@ -121,5 +124,25 @@ describe('READY_REJECT_MESSAGES — 무장', () => {
 
   it('표의 코드 집합이 무장 코드 배열과 같다', () => {
     expect(new Set(READY_ROWS.map((row) => row.code))).toEqual(new Set(READY_REJECT_CODES))
+  })
+})
+
+const HELD_ITEM = { itemName: '횃불' }
+
+const HOLD_ROWS: readonly Row<HoldRejectCode>[] = [
+  // 이름·id 지목 실패가 같은 문구다(D17) — 원문이 입력을 쓰지 않는다.
+  { code: 'not-found', ctx: { input: '사과' }, expected: '당신은 그런 것을 가지고 있지 않습니다.' },
+  { code: 'not-holdable', ctx: HELD_ITEM, expected: '당신은 그것을 쥘 수 없습니다.' },
+  { code: 'held-occupied', ctx: HELD_ITEM, expected: '당신은 이미 다른것을 쥐고 있습니다.' },
+  { code: 'class', ctx: HELD_ITEM, expected: '횃불은(는) 당신의 직업에 맞지 않습니다.' },
+]
+
+describe('HOLD_REJECT_MESSAGES — 쥐어', () => {
+  it.each(HOLD_ROWS)('$code → 오라클 원문', ({ code, ctx, expected }) => {
+    expect(HOLD_REJECT_MESSAGES[code](ctx)).toBe(expected)
+  })
+
+  it('표의 코드 집합이 쥐어 코드 배열과 같다', () => {
+    expect(new Set(HOLD_ROWS.map((row) => row.code))).toEqual(new Set(HOLD_REJECT_CODES))
   })
 })

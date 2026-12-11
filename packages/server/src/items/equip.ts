@@ -8,10 +8,14 @@ import {
 } from './carriedTargetResolver.js'
 import { isCursed } from './flags.js'
 import {
+  holdGate,
   readyGate,
   wearGate,
+  HOLD_GATE_REJECT_CODES,
   READY_GATE_REJECT_CODES,
   WEAR_GATE_REJECT_CODES,
+  type HoldGateRejectCode,
+  type HoldOutcome,
   type ReadyGateRejectCode,
   type ReadyOutcome,
   type WearActor,
@@ -94,13 +98,7 @@ export function resolveWear(input: WearInput): WearResolution {
 
   const worn = wornBySlot(input.inventory)
   const outcome = wearGate({
-    flags: target.flags,
-    type: target.type,
-    wearflag: target.wearflag,
-    armor: target.armor,
-    shotsmax: target.shotsmax,
-    shotscur: target.shotscur,
-    questnum: target.questnum,
+    ...target,
     instance: target,
     occupiedSlots: new Set(worn.keys()),
     actor: input.actor,
@@ -262,19 +260,57 @@ export function resolveReady(input: ReadyInput): ReadyResolution {
 
   const worn = wornBySlot(input.inventory)
   const outcome = readyGate({
-    flags: target.flags,
-    type: target.type,
-    wearflag: target.wearflag,
-    ndice: target.ndice,
-    sdice: target.sdice,
-    pdice: target.pdice,
-    shotsmax: target.shotsmax,
-    shotscur: target.shotscur,
-    questnum: target.questnum,
+    ...target,
     instance: target,
     occupiedSlots: new Set(worn.keys()),
     actor: input.actor,
     isBoundOwner: isBoundOwner(target, { name: input.actorName }),
+  })
+  return withTarget(outcome, target, worn)
+}
+
+// ── 쥐어 ────────────────────────────────────────────────────────────────────
+
+/** 쥐기 명령 수준 거부 코드 — 지목 실패(command3.c:882-885). 이름·id 지목이 같은 문구라 코드도 하나다(D17). */
+export const HOLD_COMMAND_REJECT_CODES = ['not-found'] as const
+export type HoldCommandRejectCode = (typeof HOLD_COMMAND_REJECT_CODES)[number]
+
+/** 쥐기 거부 코드 전부 — 게이트 코드 ∪ 명령 수준 코드. 문구 표와 그 테스트가 이 배열을 본다. */
+export const HOLD_REJECT_CODES = [...HOLD_GATE_REJECT_CODES, ...HOLD_COMMAND_REJECT_CODES] as const
+export type HoldRejectCode = HoldGateRejectCode | HoldCommandRejectCode
+
+/** `resolveHold` 입력 — 착용 입력과 같은 모양이다(귀속 검사가 없어 행위자 이름이 필요 없다). */
+export type HoldInput = WearInput
+
+/**
+ * 쥐기 판정 결과:
+ * - 지목 실패 — `{kind:'rejected', code:'not-found'}`(대상 없음).
+ * - 게이트 결과 — `holdGate` 결과에 지목한 원본 문서 `target`을 붙인다. `held-occupied`는 점유물을 문구에 쓰지 않아
+ *   `slot`·`occupant`가 없다. 소각 멤버도 없다(holdGate 소각 코드 없음).
+ */
+export type HoldResolution =
+  | { readonly kind: 'rejected'; readonly code: HoldCommandRejectCode }
+  | (HoldOutcome & { readonly target: ObjectInstance })
+
+/**
+ * 미착용 소지품 하나의 쥐기를 판정한다 — 오라클 `hold`(command3.c:860-951) 중 판정부(880-937).
+ *
+ * 1. 지목 — `resolveUnwornTarget`(오라클 `find_obj`는 미착용 소지품만 본다. 이름은 OINVIS 게이트, id는 게이트 없음).
+ * 2. 점유 슬롯 — `isSlotted` 착용품 지도(`wornBySlot`). WIELD 무기도 HELD 칸(slot 16)에 든다.
+ * 3. `holdGate` — 결과를 그대로 전달하고 지목한 원본 문서를 붙인다.
+ *
+ * 순수 함수 — 입력을 변형하지 않는다. `target`은 입력 `inventory`의 원소 참조 그대로다.
+ */
+export function resolveHold(input: HoldInput): HoldResolution {
+  const target = resolveUnwornTarget(input.inventory, input.selector, input.observerFlags)
+  if (target === undefined) return { kind: 'rejected', code: 'not-found' }
+
+  const worn = wornBySlot(input.inventory)
+  const outcome = holdGate({
+    ...target,
+    instance: target,
+    occupiedSlots: new Set(worn.keys()),
+    actor: input.actor,
   })
   return withTarget(outcome, target, worn)
 }
