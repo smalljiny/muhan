@@ -156,9 +156,50 @@ export function resolveWornObject(
   query: string,
   ordinal = 1,
 ): EquippedPair | undefined {
-  const wornSorted = inventory.filter(isSlotted).sort((a, b) => a.slot - b.slot)
   // 가시성 게이트를 두지 않는다 — 오라클 `ready[]` 루프 조건이 `EQUAL` 하나뿐이다(magic1.c:285).
-  return matchTarget(toCandidates(wornSorted), query, ordinal)?.pair
+  return matchTarget(toCandidates(wornBySlot(inventory)), query, ordinal)?.pair
+}
+
+/** 착용 슬롯에 자리가 있는 착용품을 슬롯 오름차순으로 — 오라클 `ready[]` 인덱스 순서. 새 배열을 만든다. */
+function wornBySlot(inventory: readonly ObjectInstance[]) {
+  return inventory.filter(isSlotted).sort((a, b) => a.slot - b.slot)
+}
+
+/**
+ * 착용품 이름 지목(가시성 게이트) — 오라클 `remove_obj`(`command3.c:514-530`)를 이식한다. 미달이면 `undefined`.
+ *
+ * `ready[0..19]`를 슬롯 오름차순으로 훑고, 가시성(`PDINVI` 또는 `OINVIS` 아님)을 `matchTarget` **호출 전**
+ * 필터로 둔다 — 오라클 조건이 `match++` 앞에서 `EQUAL`과 AND로 묶여 있어 투명 착용품은 서수 슬롯을 소모하지
+ * 않는다. `study`용 `resolveWornObject`(게이트 없음)와 동작이 달라 따로 둔다(스펙 D9).
+ *
+ * @param inventory 소유자의 전 소지품(착용·미착용 혼재). `isSlotted` 착용품만 후보다
+ * @param query 사용자가 친 이름 접두
+ * @param observerFlags 관찰자 P-flag hex 스냅샷
+ * @param ordinal 착용 후보 안에서 몇 번째 매치를 고를지(1-base)
+ */
+export function resolveWornObjectVisible(
+  inventory: readonly ObjectInstance[],
+  query: string,
+  observerFlags: string,
+  ordinal = 1,
+): EquippedPair | undefined {
+  const visible = toCandidates(wornBySlot(inventory)).filter((candidate) =>
+    isCarriedVisible(candidate.pair.template.flags, observerFlags),
+  )
+  return matchTarget(visible, query, ordinal)?.pair
+}
+
+/**
+ * 착용품을 `_id`로 지목한다. 착용 슬롯에 자리가 없거나(`isSlotted` 거짓) 없으면 `undefined`.
+ *
+ * 가시성 게이트가 없다 — id 지목은 클라이언트 소지품 목록에서 오는 본인 지목이다(`resolveUnwornObjectById`와 같은 근거).
+ */
+export function resolveWornObjectById(
+  inventory: readonly ObjectInstance[],
+  objectId: string,
+): EquippedPair | undefined {
+  const found = inventory.find((instance) => isSlotted(instance) && instance._id === objectId)
+  return found === undefined ? undefined : pairObject(found)
 }
 
 /**

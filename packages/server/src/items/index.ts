@@ -118,6 +118,9 @@ export {
 export {
   // 인벤 스코프 이름 리졸버(오라클 study 2단 탐색 — find_obj 인벤 → ready 착용 스캔)
   resolveCarriedObject,
+  // 착용품 지목 — 이름(슬롯 순서·가시성 게이트, 오라클 remove_obj)·id(게이트 없음)
+  resolveWornObjectVisible,
+  resolveWornObjectById,
   type CarriedObjectResolver,
 } from './carriedTargetResolver.js'
 
@@ -127,12 +130,34 @@ export {
   // 무기 장착(ready)·쥠(hold) 다층 게이트(오라클 command3.c ready/hold)
   readyGate,
   holdGate,
+  // 단일 착용 AC 소각 술어(오라클 `check_ac > 151`)
+  isWearAcBurn,
+  // 게이트별 거부 코드 목록(문구 표·테스트의 단일 출처)
+  WEAR_GATE_REJECT_CODES,
+  READY_GATE_REJECT_CODES,
+  HOLD_GATE_REJECT_CODES,
+  type WearGateRejectCode,
+  type ReadyGateRejectCode,
+  type HoldGateRejectCode,
+  type WearBurnCode,
+  type ReadyBurnCode,
+  type BounceCode,
+  type GateRejection,
+  type GateOutcome,
   type WearActor,
   type WearParams,
   type ReadyParams,
   type HoldParams,
   type WearOutcome,
+  type ReadyOutcome,
+  type HoldOutcome,
 } from './wear.js'
+
+export {
+  // 캐릭터 문서 → 착용 주체 어댑터(성별 미설정 = 여성, 미혼), ONEWEV 소유 일치(keys[2])
+  toWearActor,
+  isBoundOwner,
+} from './wearActor.js'
 
 export {
   // rand_enchant 확률 순수 함수(오라클 object.c) — draw>98→+3(2%)·>90→+2·>50→+1·≤50→무변화
