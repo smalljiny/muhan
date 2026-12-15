@@ -8,7 +8,7 @@ import {
 import { applyVitals } from '../combat/applyVitals.js'
 import { CURE_CLEARERS } from '../combat/statusEffects.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
-import type { CastHandlerDeps } from './handlers/cast.js'
+import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 import { isolateCall, safeLogError } from './isolate.js'
 import { refreshCombatState } from './refreshCombatState.js'
 

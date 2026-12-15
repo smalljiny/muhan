@@ -18,7 +18,7 @@ import { actorRefFor, broadcastToObservers } from '../observerBroadcast.js'
 import { createPlayerTargetDeps, type PlayerTargetDeps } from '../playerTargetGates.js'
 import { refreshCombatState } from '../refreshCombatState.js'
 import { makeErrorEvent } from '../serverEvent.js'
-import type { CastHandlerDeps } from './cast.js'
+import type { CastHandlerDeps } from './combatHandlerDeps.js'
 import {
   buildBuffCastEvent,
   buildBuffObservedEvent,

@@ -1,3 +1,4 @@
+import type { CastHandlerDeps } from './combatHandlerDeps.js'
 import {
   spellByNo,
   type ClientCommand,
@@ -28,7 +29,6 @@ import { characterStatsEvent } from '../characterStatsEvent.js'
 import { notifyContributors } from '../notifyContributors.js'
 import { refreshCombatState } from '../refreshCombatState.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
-import type { AttackHandlerDeps } from './attack.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
 import { withOpenerAwards } from '../withOpenerAwards.js'
 import { buildMagicCastEvent, buildMagicObservedEvent, type CastExecution } from './castEvents.js'
@@ -38,19 +38,7 @@ import { createCastSupport } from './castSupport.js'
 import { castUnveil } from './castUnveil.js'
 import { withLead } from '../invisibilityRelease.js'
 
-/**
- * cast 핸들러 의존성 seam — attack 핸들러와 **같은 seam 집합**에 벽시계 하나를 더한다(스펙 §3.3 조립:
- * `castWiring`이 `attackDeps`의 사망 seam·원장·오프너 수집기·전투 레지스트리·방 송신기·리졸버를 그대로
- * 재사용한다). 공통 부분을 교차 타입으로 두어 두 핸들러의 seam 계약이 갈라지지 않게 한다. 각 seam의
- * 불변식(같은 인스턴스 공유·던지지 않는 송신기 등)은 `AttackHandlerDeps` JSDoc이 단일 출처다.
- */
-export type CastHandlerDeps = AttackHandlerDeps & {
-  /**
-   * epoch 초 벽시계 — 일일 판정(완치 일일 제한, #232) 전용이다. 대기시간·플래그는 부팅 기준 단조 틱
-   * `now`를 쓴다. 두 시계를 섞지 않는다(D8).
-   */
-  readonly wallClockSec: () => number
-}
+export type { CastHandlerDeps } from './combatHandlerDeps.js'
 
 /** 몬스터 대상 실행 — 오프너 범위 수집기를 이 호출에만 켜고 수령자 id를 `end()` 전에 복사한다. */
 function castAtCreature(

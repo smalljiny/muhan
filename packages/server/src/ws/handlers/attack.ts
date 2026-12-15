@@ -1,109 +1,26 @@
+import type { AttackHandlerDeps } from './combatHandlerDeps.js'
 import type { Character, ClientCommand, CreatureInstance, RoomNode, ServerEvent } from 'shared'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
-import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
-import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
-import type { EntryLogger } from '../../world/liveCharacterEntry.js'
-import type {
-  ResolveCharacterName,
-  RoomCreatureByIdResolver,
-  RoomCreatureResolver,
-  RoomPlayerByIdResolver,
-  RoomPlayerResolver,
-} from '../../world/roomTargetResolvers.js'
 import { projectRoomView } from '../../world/roomView.js'
-import type { ResolveActorFlags } from '../../world/occupantVisibility.js'
 import { F_ISSET, PBLIND } from '../../world/hexFlags.js'
 import { composeCharacterFlags } from '../../character/flags.js'
-import type { CombatRegistry } from '../../combat/combatRegistry.js'
-import type { CreatureLedgers } from '../../combat/creatureLedgers.js'
-import type { CombatRng } from '../../combat/dice.js'
 import type { AttackDescriptor } from '../../combat/resolveAttack.js'
 import { ATTACK_COOLDOWN_BLIND, ATTACK_COOLDOWN_INTERVAL } from '../../combat/constants.js'
 import { assemblePlayerCombatState, toCarry } from '../../combat/assemblePlayerCombatState.js'
 import { applyVitals } from '../../combat/applyVitals.js'
 import { toCombatant } from '../../combat/combatant.js'
 import { initiateAttack } from '../../combat/initiateAttack.js'
-import type { DeathSeams } from '../assembleDeathSeams.js'
-import type { TickAwardCollector } from '../tickAwardCollector.js'
 import { PLAYER_TARGET_REJECT } from '../../combat/pvp.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { notifyContributors } from '../notifyContributors.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
-import type { SendToRoom } from '../roomBroadcast.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
 import { withOpenerAwards } from '../withOpenerAwards.js'
 import { toRoomTargetSelector } from '../targetSelector.js'
-import type { ReleaseStealth } from '../stealthRelease.js'
-import type { PresenceBroadcaster } from '../presenceBroadcaster.js'
-import { unveiledLead, withLead, type ReleaseInvisibility } from '../invisibilityRelease.js'
+import { unveiledLead, withLead } from '../invisibilityRelease.js'
 
-/**
- * attack 핸들러 의존성 seam(전역 금지 — 인자 주입).
- *
- * 사망 seam 두 개(`fireCreatureDeath`·`firePlayerDeath`)는 시그니처를 다시 적지 않고 `DeathSeams`를
- * 확장해 받는다 — 사본을 두면 `ResolveContext`의 seam에 인자가 붙어도 타입 에러 없이 통과해(인자 적은
- * 함수는 인자 많은 함수 타입에 할당 가능) 새 인자를 조용히 무시하는 사본이 남는다.
- *
- * `liveRegistry`는 라이브 캐릭터 단일 출처로, 소비하는 두 메서드만 요구한다(최소 인터페이스). `combatRegistry`는
- * 라이브 전투상태(hp·mp·쿨다운)의 단일 출처다. `resolveRoom`은 actor가 있는 방 노드 해석 seam이고,
- * `resolveRoomCreature`·`resolveRoomPlayer`는 방 스코프 대상 지목자다(질의 전처리·서수 규칙은 그들이 담당).
- * `resolveRoomCreatureById`는 `instanceId` 지목 경로의 몬스터 리졸버로, 이름 리졸버와 같은 가시성 게이트를 탄다.
- * `resolveRoomPlayerById`는 `characterId` 지목 경로의 사람 리졸버로, 근접 공격은 쓰지 않고 시전 핸들러
- * (`CastHandlerDeps` = 이 seam 집합)가 쓴다. wiring이 `resolveCharacterName`으로 1회 만든 인스턴스다(불변식 #3).
- * `resolveCharacterName`은 방 뷰 변환과 플레이어 해석이 **같은 인스턴스**를 공유해야 한다
- * (liveWorldWiring 불변식 #3). `now`는 현재 절대 틱 seam으로 `worldClock.currentTick()` 도메인이며,
- * 쿨다운 상수 단위(초)와 1Hz 틱이 일치한다. `rng`는 굴림 seam으로 프로덕션 연결이 `defaultCombatRng`를
- * 꽂는다(전투 모듈은 순수 함수로 남는다). `ledgers`는 몬스터별 데미지 원장 라우터로, 사망 seam에 준 것과
- * **같은 인스턴스**여야 보상이 0이 되지 않는다. `markCharacterDirty`는 write-behind 영속화 seam이다.
- *
- * `openerAwards`는 오프너 범위 경험치 수령자 수집기(`ws/tickAwardCollector.ts`의 **오프너 인스턴스**)로,
- * 사망 seam 관찰자가 tick 인스턴스와 함께 fan-out으로 기록하는 대상이다 — tick 인스턴스와 공유하면 안 된다
- * (`begin()`이 집합을 비우므로 두 범위가 같은 가변 집합에 결합한다). `sendToCharacter`는 기여자 통지 전송
- * seam으로, wiring의 presence 방송기·라운드 통지기와 **같은 참조**다. **throw하지 않아야 한다**(프로덕션은
- * `safeSend` 기반이라 전송 실패를 삼킨다) — 핸들러는 통지 루프를 격리하지 않으므로, throw하면 남은 기여자
- * 통지와 공격자 되쓰기가 끊긴다.
- *
- * `sendToRoom`은 관찰자 전송(`combat:observed`·사망 `world:room`) seam으로, wiring이 presence 방송기·라운드
- * 통지기에 준 것과 **같은 인스턴스**다(같은 `sendToCharacter` 참조로 1회 생성). 송신기는 수신자별 실패를
- * 삼키고 **던지지 않는다**. `logger`는 관찰자 전송 하위 단계(2a·2b)를 격리할 때 남기는 error 로거로, wiring의
- * 묶음 logger를 그대로 받는다. 핸들러는 이를 `safeLogError`로 감싸 로깅 실패도 삼킨다.
- */
-export interface AttackHandlerDeps extends DeathSeams {
-  readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
-  readonly combatRegistry: Pick<CombatRegistry, 'get' | 'register'>
-  readonly resolveRoom: (characterId: string) => RoomNode | undefined
-  readonly resolveRoomCreature: RoomCreatureResolver
-  readonly resolveRoomCreatureById: RoomCreatureByIdResolver
-  readonly resolveRoomPlayer: RoomPlayerResolver
-  readonly resolveRoomPlayerById: RoomPlayerByIdResolver
-  readonly resolveCharacterName: ResolveCharacterName
-  /** 방 뷰 점유자 은신·투명 판정용 캐릭터 flags 리졸버(PHIDDN·PINVIS·관찰자 PDINVI) — 본인 사망 방 뷰·관찰자 2b가 관찰자 기준으로 투영한다(#247). */
-  readonly resolveActorFlags: ResolveActorFlags
-  readonly now: () => number
-  readonly rng: CombatRng
-  readonly ledgers: CreatureLedgers
-  readonly markCharacterDirty: MarkCharacterDirty
-  readonly openerAwards: Pick<TickAwardCollector, 'begin' | 'end' | 'current'>
-  readonly sendToCharacter: (characterId: string, event: ServerEvent) => void
-  readonly sendToRoom: SendToRoom
-  /**
-   * 은신 해제 헬퍼(#247) — 대상 해석 통과 뒤 전투상태 조립 전에 공격자의 은신을 푼다. 다른 해제 지점과 같은
-   * 참조다(#3). 시전 핸들러는 `createCastDeps` spread로 같은 참조를 받는다.
-   */
-  readonly releaseStealth: ReleaseStealth
-  /**
-   * 투명 해제 헬퍼(#229) — 은신 해제 바로 뒤에 공격자의 투명을 푼다(cause `'attack'`). 시전 핸들러는 같은 참조로
-   * 공격 주문·디버프 4종의 해제를 한다. 다른 해제 지점과 같은 참조다(#3).
-   */
-  readonly releaseInvisibility: ReleaseInvisibility
-  /**
-   * presence 방송기(#229) — 근접 공격은 쓰지 않고, 시전 핸들러의 버프 경로가 은둔법 적용 뒤 대상의 `concealed`를
-   * 투명을 못 보는 관찰자에게 보낼 때 쓴다. wiring의 진입·이동·은신 경로와 같은 인스턴스다(#3).
-   */
-  readonly presence: Pick<PresenceBroadcaster, 'broadcastVisibility'>
-  readonly logger: Pick<EntryLogger, 'error'>
-}
+export type { AttackHandlerDeps } from './combatHandlerDeps.js'
 
 /**
  * 거부 사유의 사람용 한국어 message — 이 핸들러가 직접 짓는 거부 2종이다(무적·PvP 게이트 문구는
