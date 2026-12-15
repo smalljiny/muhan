@@ -13,6 +13,7 @@ import { WorldRepository } from './repo/worldRepository.js'
 import { SaveEngine } from './save/saveEngine.js'
 import type { SaveLogger } from './save/logger.js'
 import { loadObjectTemplates } from './items/objectTemplate.js'
+import { createCarryRoller } from './items/carryRoll.js'
 import { loadWorldGraph } from './world/worldGraph.js'
 import { assertReviveRoom } from './progression/death.js'
 import { WorldClock, bootTickFromEpochMs, type WorldTickLogger } from './world/worldClock.js'
@@ -41,8 +42,8 @@ async function boot(): Promise<void> {
   // 부팅 시 DB 연결. 실패하면 connectMongo가 throw → 아래 boot().catch에서 fail-fast.
   const conn = await connectMongo(config.MONGODB_URI, config.MONGODB_DB_NAME)
 
-  // 기준 object 템플릿 인덱스를 1회 로드한다. 남은 소비자는 ObjectRepository의 v1 문서 승격뿐이라
-  // 저장소 생성 **전에** 로드해 주입한다(스펙 §3.6 부팅 순서).
+  // 기준 object 템플릿 인덱스를 1회 로드한다. 소비자는 ObjectRepository의 v1 문서 승격과 몬스터 소지품
+  // 굴림기(아래 carryRoller)다. 승격 때문에 저장소 생성 **전에** 로드해 주입한다(스펙 §3.6 부팅 순서).
   const objectTemplates = loadObjectTemplates()
 
   // 저장소 인덱스를 프로덕션에서 보장한다. WorldRepository는 _id=roomId 자연키라 init 없음.
@@ -81,9 +82,9 @@ async function boot(): Promise<void> {
   // worldClock.currentTick()을 훅 now에 주입한다 — onRoomEntered activate/respawn now가 creatureTick tickSec와
   // 동일 도메인이어야 재생 소급이 성립한다. onRoomEntered/onRoomLeft 훅은 이제 라이브 월드 묶음이 이동(tryMove)·
   // 세션 진입/퇴장에 연결해 활성화된다(Story 7 — 이전 dormant 경계 해소). 확률 seam은 세 개(random 스폰
-  // spawnRng·스폰 금화 creatureRng·wander-out/scavenge autonomicRng)를 주입한다. invasionRng는 주입하지
-  // 않아 invasion 슬롯은 register 대상에서 제외된 채 꺼져 있다 — 상한 없는 누적과 전역 방송 seam 부재
-  // 때문이며, 켜는 일은 상한·전역 방송과 함께 후속 이슈로 다룬다.
+  // spawnRng·스폰 금화 creatureRng·wander-out/scavenge autonomicRng)와 소지품 굴림기 carryRoller(perm·random
+  // 스폰 소지품)를 주입한다. invasionRng는 주입하지 않아 invasion 슬롯은 register 대상에서 제외된 채 꺼져
+  // 있다 — 상한 없는 누적과 전역 방송 seam 부재 때문이며, 켜는 일은 상한·전역 방송과 함께 후속 이슈로 다룬다.
   // console 금지 — 슬롯 실패 격리 logger를 app.log.error에 위임한다.
   const worldTickLogger: WorldTickLogger = {
     error: (context, message) => app.log.error(context, message),
@@ -118,12 +119,16 @@ async function boot(): Promise<void> {
   const roomChangedBinding = createRoomChangedBinding()
   // 월드 확률 seam — mrand 하나(`defaultCombatRng`, Math.random 균등 정수)로 **1회** 만든다. 같은 creatureRng
   // 인스턴스를 worldRuntime(perm·random 스폰 금화)과 라이브 월드 묶음(MSUMMO 소환 금화)에 함께 싣는다.
+  // 소지품 굴림기도 같은 mrand와 기준 object 템플릿으로 **1회** 만들어, 같은 인스턴스를 worldRuntime(perm·
+  // random 스폰 소지품)과 라이브 월드 묶음(MSUMMO 소환 소지품)에 싣는다. 침공에는 넘기지 않는다.
   const worldRngs = createWorldRngs(defaultCombatRng)
+  const carryRoller = createCarryRoller(objectTemplates, defaultCombatRng)
   const worldRuntime = createWorldRuntime(worldGraph, {
     now,
     spawnRng: worldRngs.spawnRng,
     creatureRng: worldRngs.creatureRng,
     autonomicRng: worldRngs.autonomicRng,
+    carryRoller,
     onCombatTick: combatTickBinding.onCombatTick,
     onCreatureRemoved: creatureRemovedBinding.onCreatureRemoved,
     onRoomChanged: roomChangedBinding.onRoomChanged,
@@ -146,6 +151,8 @@ async function boot(): Promise<void> {
     // MSUMMO 소환 금화 seam — worldRuntime에 넘긴 것과 **같은 인스턴스**다. 오라클 summon_crt는 perm·random
     // 스폰과 같은 게이트로 금화를 랜덤화하므로 경로마다 다른 굴림을 쓸 이유가 없다(bundle.creatureRng JSDoc).
     creatureRng: worldRngs.creatureRng,
+    // MSUMMO 소환 소지품 굴림기 — worldRuntime에 넘긴 것과 **같은 인스턴스**다(bundle.carryRoller JSDoc).
+    carryRoller,
     markDirty: (collection, id, snapshot) => saveEngine.markDirty(collection, id, snapshot),
     // 꼬리 이동 마킹 seam — objects 툼스톤이 tracker 대기 중인 같은 키 upsert 뒤로 옮겨지게 한다.
     // markDirty로 위임하면 타입은 통과하지만 꼬리 이동이 사라지므로 반드시 이 메서드로 위임한다.
