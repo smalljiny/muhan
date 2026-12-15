@@ -35,12 +35,11 @@ export interface WearAllInput {
   readonly actor: WearActor
 }
 
-/** 건너뛰기 규칙 하나의 판단 재료 — 후보·액터·관찰자 flags·지금까지 누적한 점유 슬롯. */
+/** 건너뛰기 규칙 하나의 판단 재료 — 후보·액터·관찰자 flags. 누적 점유 슬롯은 규칙이 아니라 resolveSlot이 본다. */
 interface WearAllCandidate {
   readonly item: ObjectInstance
   readonly actor: WearActor
   readonly observerFlags: string
-  readonly occupied: ReadonlySet<number>
 }
 
 /** 건너뛰기 규칙 — true면 그 후보를 안내 없이 건너뛴다. */
@@ -144,7 +143,7 @@ export function planWearAll(input: WearAllInput): readonly ObjectInstance[] {
   const planned: ObjectInstance[] = []
   for (const item of inventory) {
     if (item.equipped !== false) continue
-    const candidate: WearAllCandidate = { item, actor, observerFlags, occupied }
+    const candidate: WearAllCandidate = { item, actor, observerFlags }
     if (WEAR_ALL_PRE_SLOT_RULES.some((skips) => skips(candidate))) continue
     // 목·손가락 만석과 단일 슬롯 점유 — 누적한 점유 슬롯에 빈 칸이 없으면 건너뛴다(command3.c:356-381).
     const slot = resolveSlot(item.wearflag, occupied)

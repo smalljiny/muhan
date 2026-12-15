@@ -64,6 +64,9 @@ describe('serverEventSchema (착용 이벤트)', () => {
       ['빈 items', { items: [] }],
       ['wearflag 소수', { wearflag: 1.5 }],
       ['wearflag 누락', { wearflag: undefined }],
+      ['wearflag 0(슬롯 범위 밖)', { wearflag: 0 }],
+      ['wearflag 21(MAXWEAR 초과)', { wearflag: 21 }],
+      ['이름 둘에 wearflag 값', { items: ['가죽갑옷', '투구'], wearflag: 1 }],
       ['미지 필드 correlationId', { correlationId: 'c1' }],
     ])('%s를 거부한다', (_label, patch) => {
       expect(accepts({ ...valid, ...patch })).toBe(false)
@@ -149,9 +152,31 @@ describe('serverEventSchema (착용 이벤트)', () => {
       ['get에 wearflag 값', { action: 'get', wearflag: 1 }],
       ['bounce에 wearflag 값', { action: 'bounce', wearflag: 1 }],
       ['wearflag 소수', { wearflag: 1.5 }],
+      ['wearflag 0(슬롯 범위 밖)', { wearflag: 0 }],
+      ['wearflag 21(MAXWEAR 초과)', { wearflag: 21 }],
+      ['이름 둘에 wearflag 값', { itemNames: ['가죽갑옷', '투구'], wearflag: 1 }],
+      [
+        '착용 계열에 빈 itemNames + amount',
+        { action: 'remove', itemNames: [], amount: 1, wearflag: null },
+      ],
+      ['착용 계열에 containerName', { action: 'hold', containerName: '보따리', wearflag: null }],
+      ['착용 계열에 amount', { action: 'bounce', amount: 3, wearflag: null }],
       ['action 열거 밖', { action: 'eat', wearflag: null }],
     ])('%s를 거부한다', (_label, patch) => {
       expect(accepts({ ...valid, ...patch })).toBe(false)
+    })
+
+    it('wearflag 경계 20(MAXWEAR)은 통과한다', () => {
+      expect(accepts({ ...valid, wearflag: 20 })).toBe(true)
+    })
+
+    it('비착용 action의 기존 형태(`냥` 버리기·넣기)는 그대로 통과한다', () => {
+      expect(accepts({ ...valid, action: 'drop', itemNames: [], amount: 5, wearflag: null })).toBe(
+        true,
+      )
+      expect(accepts({ ...valid, action: 'put', containerName: '보따리', wearflag: null })).toBe(
+        true,
+      )
     })
 
     it('wearflag 누락을 거부한다', () => {

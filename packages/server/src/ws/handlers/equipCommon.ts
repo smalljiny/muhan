@@ -70,9 +70,26 @@ function isStorableChange(
 }
 
 /**
+ * 바뀐 문서 목록 전체가 저장 가능한지. 호출부는 늘 바뀐 문서를 넘기므로 빈 목록은 저장 실패로 끊는다
+ * (inventory:updated의 `items` min(1)을 어기지 않게).
+ */
+function isStorableChangeSet(
+  deps: Pick<ItemCommandDeps, 'logger'>,
+  ownedIds: ReadonlySet<string>,
+  context: { readonly actorId: string; readonly roomId: number },
+  changed: readonly ObjectInstance[],
+): boolean {
+  if (changed.length === 0) {
+    safeLogError(deps.logger)(context, '바뀐 착용 상태 문서가 없음')
+    return false
+  }
+  return changed.every((doc) => isStorableChange(deps, ownedIds, context, doc))
+}
+
+/**
  * 착용 상태 변경 — 바뀐 문서(`{...doc, equipped, slot}` 새 객체)들을 소지품의 같은 위치에 둔다.
  *
- * 순서: 문서마다 저장 전 검증(소지품에 있음·유효 slot·`objectSchema`) → 하나라도 실패면 로그 +
+ * 순서: 문서마다 저장 전 검증(바뀐 문서 하나 이상·소지품에 있음·유효 slot·`objectSchema`) → 하나라도 실패면 로그 +
  * `error{internal}`(상관 키 반향, 상태 불변) → `liveRegistry.register({...current, inventory})` → 그 새 엔트리로
  * `refreshCombatState` 한 번 → 문서마다 `markObjectDirty`(입력 순서) → `inventory:updated`. 캐릭터 문서는 바뀌지
  * 않아 캐릭터 마킹은 없다(D13).
@@ -87,7 +104,7 @@ export function applyEquipChange(
   // 소지품 id·로그 문맥은 한 번만 만든다 — `모두` 처리에서 문서마다 소지품을 다시 훑지 않는다.
   const ownedIds = new Set(current.inventory.map((doc) => doc._id))
   const context = { actorId: current.character._id, roomId: room.roomId }
-  if (!changed.every((doc) => isStorableChange(deps, ownedIds, context, doc))) {
+  if (!isStorableChangeSet(deps, ownedIds, context, changed)) {
     return {
       ok: false,
       error: makeErrorEvent('internal', EQUIP_STATE_INTERNAL_MESSAGE, correlationId),

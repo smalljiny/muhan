@@ -194,6 +194,28 @@ describe('applyEquipChange — 저장 전 검증 실패(T-P10)', () => {
     expect(h.marks).toEqual([])
     expect(h.registry.get(ACTOR_ID)?.inventory).toEqual([pants(), armor()])
   })
+
+  it('바뀐 문서가 없으면 빈 inventory:updated 대신 error{internal}이고 상태·마킹·재조립이 없다', () => {
+    const h = setup()
+    const registerSpy = h.seedCombatState()
+    const liveRegister = vi.spyOn(h.registry, 'register')
+
+    const result = applyEquipChange(h.deps, h.current, h.room, [], 'c1')
+
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        type: 'error',
+        code: 'internal',
+        message: EQUIP_STATE_INTERNAL_MESSAGE,
+        correlationId: 'c1',
+      },
+    })
+    expect(liveRegister).toHaveBeenCalledTimes(0)
+    expect(registerSpy).toHaveBeenCalledTimes(0)
+    expect(h.marks).toEqual([])
+    expect(h.deps.logger.error).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('burnObject — 소각', () => {

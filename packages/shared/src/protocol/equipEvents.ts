@@ -17,13 +17,23 @@ import { inventoryItemViewSchema } from './inventoryItemView.js'
  * character:stats는 보내지 않는다(D12).
  */
 
-// wearflag는 단일 착용(action wear)일 때만 값을 싣는다 — item:equipped와 item:observed가 이 규칙 하나를 공유한다.
-export function isWearflagOnlyForWear(e: { action: string; wearflag: number | null }): boolean {
-  return e.action === 'wear' || e.wearflag === null
+// 착용 슬롯 번호의 범위(오라클 1..MAXWEAR, 서버 items/taxonomy.ts MAXWEAR = 20). wearflag는 착용 게이트를 통과한
+// 유효 슬롯에서만 싣는다.
+export const WEARFLAG_MIN = 1
+export const WEARFLAG_MAX = 20
+export const wearflagSchema = z.int().min(WEARFLAG_MIN).max(WEARFLAG_MAX).nullable()
+
+// wearflag는 단일 착용(action wear, 이름 하나)일 때만 값을 싣는다 — item:equipped와 item:observed가 이 규칙
+// 하나를 공유한다. 이름 목록은 이벤트마다 필드 이름이 달라 호출자가 넘긴다.
+export function isWearflagOnlyForSingleWear(
+  e: { action: string; wearflag: number | null },
+  names: readonly string[],
+): boolean {
+  return e.wearflag === null || (e.action === 'wear' && names.length === 1)
 }
-export const WEARFLAG_ONLY_FOR_WEAR = {
+export const WEARFLAG_ONLY_FOR_SINGLE_WEAR = {
   path: ['wearflag'],
-  message: 'action이 wear가 아니면 wearflag는 null이어야 한다',
+  message: 'action이 wear이고 이름이 하나일 때만 wearflag가 값을 가진다',
 }
 
 // 소지품 갱신 델타 — **본인에게만**. 착용 상태(equipped·slot)가 바뀐 항목을 싣는다. 클라는 같은 id 항목을
@@ -34,15 +44,16 @@ export const inventoryUpdatedEventSchema = z.strictObject({
 })
 
 // 착용·무장·쥐기 결과 — **본인에게만**. items는 입은·무장한·쥔 이름이다. wearflag는 단일 착용일 때만 그
-// 아이템의 wearflag(문구 선택용)이고, `모두` 착용·무장·쥐기는 null이다 — 그래서 action이 wear가 아니면 null이다.
+// 아이템의 wearflag(문구 선택용)이고, `모두` 착용·무장·쥐기는 null이다 — 그래서 action이 wear가 아니거나 이름이
+// 둘 이상이면 null이다.
 export const itemEquippedEventSchema = z
   .strictObject({
     type: z.literal('item:equipped'),
     action: z.enum(['wear', 'wield', 'hold']),
     items: z.array(z.string()).min(1),
-    wearflag: z.int().nullable(),
+    wearflag: wearflagSchema,
   })
-  .refine(isWearflagOnlyForWear, WEARFLAG_ONLY_FOR_WEAR)
+  .refine((e) => isWearflagOnlyForSingleWear(e, e.items), WEARFLAG_ONLY_FOR_SINGLE_WEAR)
 
 // 벗기 결과 — **본인에게만**. items는 벗은 이름(슬롯 순서)이다.
 export const itemUnequippedEventSchema = z.strictObject({
