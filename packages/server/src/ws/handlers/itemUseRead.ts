@@ -1,30 +1,20 @@
-import type { ClientCommand, ObjectInstance, RoomNode, ServerEvent } from 'shared'
+import type { ClientCommand, ServerEvent } from 'shared'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { SCROLL } from '../../items/taxonomy.js'
-import { hasFlag } from '../../world/door.js'
 import { F_ISSET, PBLIND } from '../../world/hexFlags.js'
-import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
-import { RNOMAG } from '../../world/roomFlags.js'
 import type { ActorContext } from '../actorContext.js'
 import { pleaseWaitMessage } from '../castGates.js'
 import type { ItemUseDeps } from '../itemUseDeps.js'
 import { READ_COOLDOWN_SECONDS } from '../readCooldowns.js'
 import { resolveLiveScope, toDropSelector, type HandlerResult } from './itemHandlerCommon.js'
 import {
-  bounceUsedItem,
+  checkItemCastSideGates,
   destroyUsedItem,
-  failedItemCast,
-  isAlignmentBounced,
-  isClassForbidden,
-  itemCastSelectorOf,
-  prepareItemSpellFor,
+  prepareItemCastFor,
   resolveUsedItem,
-  rollCommandSpellFail,
   ruleRejected,
-  type CastablePreparedItemSpell,
-  type PreparedItemSpell,
 } from './itemUseCommon.js'
-import { executeItemSpell, type ItemSpellExecution } from './itemUseExecute.js'
+import { castWithCommandSpellFail, type ItemConsumption } from './itemUseExecute.js'
 
 /**
  * item:read 핸들러 — 원본 `readscroll()`(magic1.c:352-487)의 게이트 순서·문구·소비 규칙(스펙 §3.2 읽어 열, G3·D8·
@@ -111,99 +101,40 @@ function readScroll(deps: ItemUseDeps, command: ReadCommand, casterId: string): 
   if (object.ndice > live.character.level) return rejected(tooHardMessage(object.name))
 
   // 8단계와 그 직후 — 분류·대상 해석·아이템 사전 게이트(부수효과 없음).
-  const castSelection = itemCastSelectorOf(command, correlationId)
-  if (!castSelection.ok) return castSelection.error
-  const preparation = prepareItemSpellFor(deps, {
-    live,
-    flags,
-    room,
-    now,
-    delivery: 'scroll',
-    selector: castSelection.selector,
-    magicpower: object.magicpower,
-    correlationId,
-  })
+  const request = { live, flags, room, now, delivery: 'scroll', object } as const
+  const preparation = prepareItemCastFor(deps, command, request)
   if (!preparation.ok) return preparation.error
-  const { prepared, scene } = preparation
+  const { scene } = preparation
 
-  // 9~12. 성향 튕김(부수효과) → OCLSEL → 주문 금지 방·주문 없음 → 읽기 대기.
-  const sideGate = checkReadSideGates(deps, { live, room, now, object, prepared, correlationId })
-  if (sideGate !== undefined) return sideGate
-  // 11단계가 주문 없음을 이미 거부했다 — 이 갈래는 도달하지 않는 방어선이다.
-  if (prepared.kind === 'none') return rejected(READ_MESSAGES.nothingHappens)
+  // 9~12. 성향 튕김(부수효과) → OCLSEL → 주문 금지 방·주문 없음 → 읽기 대기(원본 `i > t`만 거부, 올림).
+  const sideGate = checkItemCastSideGates(
+    deps,
+    { live, room, object, prepared: preparation.prepared, correlationId },
+    {
+      action: 'read',
+      messages: READ_MESSAGES,
+      waitMessage: (characterId) => readWaitMessage(deps, characterId, now),
+    },
+  )
+  if (!sideGate.ok) return sideGate.result
 
   // 13. 은신 해제 → 14. 대기 기록. 이후 단계는 해제된 엔트리를 쓴다.
   const current = deps.releaseStealth(casterId) ?? live
   deps.readCooldowns.consume(casterId, now, READ_COOLDOWN_SECONDS)
 
-  return castFromScroll(deps, prepared, { ...scene, live: current, object, correlationId })
+  // 15~17. 명령 단계 spell_fail → 실행(scroll) → 성공이면 파괴. 실패도 파괴한다.
+  const execution = { ...scene, live: current, object, correlationId }
+  return castWithCommandSpellFail(deps, sideGate.prepared, execution, consumeScroll)
 }
 
-/** 9~12단계 입력 — 핸들러가 명령당 1회 읽은 값과 8단계 계획. */
-interface ReadSideGateInput {
-  readonly live: LiveCharacter
-  readonly room: RoomNode
-  readonly now: number
-  readonly object: ObjectInstance
-  readonly prepared: PreparedItemSpell
-  readonly correlationId: string | undefined
-}
-
-/**
- * 9~12단계(마셔 `checkPotionGates`와 대칭) — 성향 튕김(:420-426, 부수효과 — 바닥 이동만 하고 대기 기록·은신 해제는
- * 없다) → OCLSEL(:430-436) → RNOMAG 또는 담긴 주문 없음(:438-441) → 읽기 대기(:443-449, 원본 `i > t`만 거부하고
- * 남은 시간은 올림한 정수 초). 통과면 undefined.
- */
-function checkReadSideGates(
-  deps: ItemUseDeps,
-  input: ReadSideGateInput,
-): HandlerResult | undefined {
-  const { live, room, now, object, prepared, correlationId } = input
-  if (isAlignmentBounced(object.flags, live.character.alignment)) {
-    return bounceUsedItem(deps, live, room, object, 'read')
-  }
-  if (isClassForbidden(object.flags, live.character.class)) {
-    return ruleRejected(READ_MESSAGES.classForbidden, correlationId)
-  }
-  if (hasFlag(room.flags, RNOMAG) || prepared.kind === 'none') {
-    return ruleRejected(READ_MESSAGES.nothingHappens, correlationId)
-  }
-  const wait = deps.readCooldowns.remaining(live.character._id, now)
-  if (wait > 0) return ruleRejected(pleaseWaitMessage(Math.ceil(wait)), correlationId)
-  return undefined
-}
-
-/** 15~17단계 입력 — 은신 해제 뒤 실행 입력(아이템 주사위는 읽은 두루마리에서 온다)과 그 두루마리. */
-type ScrollCastInput = Omit<ItemSpellExecution, 'itemDice'> & { readonly object: ObjectInstance }
-
-/** 15. 명령 단계 spell_fail → 16. 실행(scroll) → 17. 성공이면 파괴. */
-function castFromScroll(
-  deps: ItemUseDeps,
-  prepared: CastablePreparedItemSpell,
-  input: ScrollCastInput,
-): readonly ServerEvent[] {
-  const { casterId, object, correlationId } = input
-
-  // 15. 명령 단계 spell_fail — 실패면 효과 없이 파괴한다(:456-460).
-  if (rollCommandSpellFail(prepared.caster, deps.rng)) {
-    const failed = failedItemCast(prepared.spellName, input.delivery)
-    return [failed, ...consumeScroll(deps, casterId, object, correlationId)]
-  }
-
-  // 16. 실행. 원본은 반환 n이 0이면 두루마리를 남긴다. 효과가 적용됐는데 되쓰기(라이브 재조회) 실패로
-  // succeeded=false인 갈래도 소비하지 않는다 — 부분 반영 상태와 error{internal}만 남긴다(attack 선례).
-  const result = executeItemSpell(deps, prepared, { ...input, itemDice: object })
-  if (!result.succeeded) return result.events
-  return [...result.events, ...consumeScroll(deps, casterId, object, correlationId)]
+/** 12단계 읽기 대기(:443-449) — 원본 `i > t`만 거부하고 남은 시간은 올림한 정수 초. 대기 중이 아니면 undefined. */
+function readWaitMessage(deps: ItemUseDeps, characterId: string, now: number): string | undefined {
+  const wait = deps.readCooldowns.remaining(characterId, now)
+  return wait > 0 ? pleaseWaitMessage(Math.ceil(wait)) : undefined
 }
 
 /** 소비 규칙(15·17단계) — 본인 `item:consumed{read}`(:457·480) → 파괴 `inventory:removed`. 방 문구는 없다. */
-function consumeScroll(
-  deps: ItemUseDeps,
-  casterId: string,
-  object: ObjectInstance,
-  correlationId: string | undefined,
-): readonly ServerEvent[] {
+const consumeScroll: ItemConsumption = (deps, casterId, object, correlationId) => {
   const consumed: ServerEvent = { type: 'item:consumed', action: 'read', itemName: object.name }
   return [consumed, ...destroyUsedItem(deps, casterId, object._id, correlationId)]
 }

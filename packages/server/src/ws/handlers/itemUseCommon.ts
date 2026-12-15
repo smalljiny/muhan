@@ -25,8 +25,10 @@ import { toCaster, type Caster } from '../../magic/caster.js'
 import type { DebuffCastRule } from '../../magic/debuffSpells.js'
 import { spellFail } from '../../magic/spellFail.js'
 import type { SupportSpell } from '../../magic/supportSpells.js'
+import { hasFlag } from '../../world/door.js'
 import { F_ISSET, OCLSEL, OEVILO, OGOODO } from '../../world/hexFlags.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
+import { RNOMAG } from '../../world/roomFlags.js'
 import { resolveBuffTarget } from '../buffCastGates.js'
 import {
   castTargetSelectorOf,
@@ -44,12 +46,14 @@ import { toInventoryItemView } from '../inventoryView.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { liveMissingError } from '../writeBackCaster.js'
 import type { ResolvedBuffTarget, ResolvedSupportTarget } from './castEvents.js'
+import type { HandlerResult } from './itemHandlerCommon.js'
 import { burnCarried, moveCarriedToFloor } from './carriedToFloor.js'
 import type { OffensiveTarget } from './executeOffensiveSpell.js'
 
 /**
  * 아이템 사용 명령(마셔·읽어·zap·사용, #205) 공용 조각 — 아이템 해석, 성향 튕김, OCLSEL 직업 제한, 8단계 직후
- * 판정(분류·대상 해석·아이템 사전 게이트), 소비 원시 조각(충전 감소·파괴). 언제 충전을 줄이고 언제 파괴할지(소비
+ * 판정(분류·대상 해석·아이템 사전 게이트, 읽어·zap은 `prepareItemCastFor`), 9~12단계 판정(`checkItemOwnerGates`·
+ * `checkItemCastSideGates`), 소비 원시 조각(충전 감소·파괴). 언제 충전을 줄이고 언제 파괴할지(소비
  * 규칙)는 명령 모듈(마셔·읽어·zap)이 각자 정한다. 계열별 실행기 호출은 `itemUseExecute.ts`가 맡는다.
  *
  * ## 8단계 직후 판정(D4·D5·D12·D13·D13 확장)
@@ -215,6 +219,73 @@ export function isClassForbidden(flags: string, characterClass: number): boolean
   )
 }
 
+/** 9·10단계 입력 — 쓴 아이템의 주인(라이브 엔트리)과 방. */
+export interface ItemOwnerGateInput {
+  readonly live: LiveCharacter
+  readonly room: RoomNode
+  readonly object: ObjectInstance
+  readonly correlationId: string | undefined
+}
+
+/**
+ * 9·10단계(마셔·읽어·zap 공용) — 성향 튕김(magic1.c:616·420·724, 부수효과 — 바닥 이동만 하고 대기 기록·은신
+ * 해제·소비는 없다) → OCLSEL(:626·432·736, 문구는 명령마다 다르다). 통과면 undefined.
+ */
+export function checkItemOwnerGates(
+  deps: ItemUseDeps,
+  input: ItemOwnerGateInput,
+  rules: { readonly action: ItemUseBounceAction; readonly classForbidden: string },
+): HandlerResult | undefined {
+  const { live, room, object, correlationId } = input
+  if (isAlignmentBounced(object.flags, live.character.alignment)) {
+    return bounceUsedItem(deps, live, room, object, rules.action)
+  }
+  if (isClassForbidden(object.flags, live.character.class)) {
+    return ruleRejected(rules.classForbidden, correlationId)
+  }
+  return undefined
+}
+
+/** 9~12단계 입력 — 9·10단계 입력에 8단계 계획을 더한다. */
+export interface ItemCastSideGateInput extends ItemOwnerGateInput {
+  readonly prepared: PreparedItemSpell
+}
+
+/** 9~12단계 명령별 규칙 — 튕김 action, 원본 문구, 대기 판정(저장소가 명령마다 다르다). */
+export interface ItemCastSideGateRules {
+  readonly action: Extract<ItemUseBounceAction, 'read' | 'zap'>
+  readonly messages: { readonly classForbidden: string; readonly nothingHappens: string }
+  /** 대기 중이면 거부 문구(`pleaseWaitMessage`), 아니면 undefined. */
+  readonly waitMessage: (characterId: string) => string | undefined
+}
+
+export type ItemCastSideGateResult =
+  | { readonly ok: true; readonly prepared: CastablePreparedItemSpell }
+  | { readonly ok: false; readonly result: HandlerResult }
+
+/**
+ * 9~12단계(읽어·zap 공용) — 9·10단계(`checkItemOwnerGates`) → 11 RNOMAG 또는 담긴 주문 없음(읽어 :438-441, zap
+ * :743-746) → 12 대기(`rules.waitMessage`). 통과면 실행할 주문이 있는 계획으로 좁혀 돌려준다.
+ */
+export function checkItemCastSideGates(
+  deps: ItemUseDeps,
+  input: ItemCastSideGateInput,
+  rules: ItemCastSideGateRules,
+): ItemCastSideGateResult {
+  const { live, room, prepared, correlationId } = input
+  const owner = checkItemOwnerGates(deps, input, {
+    action: rules.action,
+    classForbidden: rules.messages.classForbidden,
+  })
+  if (owner !== undefined) return { ok: false, result: owner }
+  if (hasFlag(room.flags, RNOMAG) || prepared.kind === 'none') {
+    return { ok: false, result: ruleRejected(rules.messages.nothingHappens, correlationId) }
+  }
+  const wait = rules.waitMessage(live.character._id)
+  if (wait !== undefined) return { ok: false, result: ruleRejected(wait, correlationId) }
+  return { ok: true, prepared }
+}
+
 /**
  * 8단계 직후 판정 — 분류(`classifyItemSpell`, 미이식 거부) → 주문명 → 계열별 대상 해석(D13) → 아이템 사전
  * 게이트(`checkItemPreGates`, D13 확장). 순수 함수다. `magicpower < 1`이면 계획 `none`으로 통과한다 — 담긴 주문이
@@ -280,6 +351,37 @@ export function prepareItemSpellFor(
     }
   }
   return { ok: true, prepared: preparation.prepared, scene }
+}
+
+/** `prepareItemCastFor` 입력 — 주문 대상 지목을 받는 명령(읽어·zap)이 명령당 1회 읽은 값과 쓴 아이템. */
+export interface ItemCastRequest {
+  readonly live: LiveCharacter
+  readonly flags: string
+  readonly room: RoomNode
+  readonly now: number
+  readonly delivery: ItemDelivery
+  readonly object: ObjectInstance
+}
+
+/**
+ * 8단계와 그 직후(읽어·zap 공용) — 명령의 주문 대상 필드를 selector로 접고(`itemCastSelectorOf`) 담긴 주문으로
+ * `prepareItemSpellFor`를 부른다. 부수효과가 없다. 물약은 대상이 없어 `prepareItemSpellFor`를 직접 부른다.
+ */
+export function prepareItemCastFor(
+  deps: ItemUseDeps,
+  command: ItemCastTargetFields & { readonly id?: string },
+  request: ItemCastRequest,
+): ItemSpellPreparationResult {
+  const correlationId = command.id
+  const castSelection = itemCastSelectorOf(command, correlationId)
+  if (!castSelection.ok) return { ok: false, error: castSelection.error }
+  const { object, ...rest } = request
+  return prepareItemSpellFor(deps, {
+    ...rest,
+    selector: castSelection.selector,
+    magicpower: object.magicpower,
+    correlationId,
+  })
 }
 
 /**

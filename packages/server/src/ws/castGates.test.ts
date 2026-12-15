@@ -9,6 +9,7 @@ import { makeCaster, makeRoom, ospOrThrow } from '../magic/offensiveSpell.testut
 import {
   checkCastGates,
   checkCasterGates,
+  castWaitMessage,
   checkSpellGates,
   pleaseWaitMessage,
   type CastGateInput,
@@ -318,6 +319,18 @@ describe('pleaseWaitMessage — misc.c:734-742', () => {
   it('1이 아니면 "{n}초동안 기다리세요."', () => {
     expect(pleaseWaitMessage(2)).toBe('2초동안 기다리세요.')
     expect(pleaseWaitMessage(5)).toBe('5초동안 기다리세요.')
+  })
+})
+
+describe('castWaitMessage — 시전 대기 판정(magic1.c:77-84·748-754)', () => {
+  it('now가 nextCastAt 이상이면 대기가 없다(경계 같으면 통과)', () => {
+    expect(castWaitMessage(100, 100)).toBeUndefined()
+    expect(castWaitMessage(101, 100)).toBeUndefined()
+  })
+
+  it('now < nextCastAt이면 남은 초를 올림해 안내한다', () => {
+    expect(castWaitMessage(100, 103)).toBe('3초동안 기다리세요.')
+    expect(castWaitMessage(100, 100.5)).toBe('1초만 기다리세요.')
   })
 })
 

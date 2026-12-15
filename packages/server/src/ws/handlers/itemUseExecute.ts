@@ -1,4 +1,4 @@
-import type { ServerEvent } from 'shared'
+import type { ObjectInstance, ServerEvent } from 'shared'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { assemblePlayerCombatState, toCarry } from '../../combat/assemblePlayerCombatState.js'
 import type { DiceSpec } from '../../combat/dice.js'
@@ -9,10 +9,16 @@ import { executeBuffSpell } from './executeBuffSpell.js'
 import { executeDebuffSpell } from './executeDebuffSpell.js'
 import { executeOffensiveSpell } from './executeOffensiveSpell.js'
 import { executeSupportSpell } from './executeSupportSpell.js'
-import type { ItemSpellScene, PreparedItemSpell } from './itemUseCommon.js'
+import {
+  failedItemCast,
+  rollCommandSpellFail,
+  type CastablePreparedItemSpell,
+  type ItemSpellScene,
+  type PreparedItemSpell,
+} from './itemUseCommon.js'
 
 /**
- * 아이템 사용 명령의 계열별 실행기 호출(16단계) — `prepareItemSpell`이 해석한 계획을 delivery와 함께 4계열 실행기
+ * 아이템 사용 명령의 계열별 실행기 호출(16단계)과 읽어·zap의 15~17단계 뼈대(`castWithCommandSpellFail`) — `prepareItemSpell`이 해석한 계획을 delivery와 함께 4계열 실행기
  * (`executeOffensiveSpell`·`executeSupportSpell`·`executeBuffSpell`·`executeDebuffSpell`)에 넘기고, 본인 결과
  * `magic:cast`에 와이어 경로 필드를 싣는다(#205 OQ1).
  *
@@ -124,6 +130,43 @@ export function executeItemSpell(
       }
     }
   }
+}
+
+/** 15~17단계 입력 — 은신 해제 뒤 실행 입력(아이템 주사위는 쓴 아이템에서 온다)과 그 아이템. */
+export type CommandSpellFailCastInput = Omit<ItemSpellExecution, 'itemDice'> & {
+  readonly object: ObjectInstance
+}
+
+/** 소비 규칙(명령 모듈 소유) — 15단계 실패와 17단계 성공 뒤 아이템을 줄이거나 없앤다. */
+export type ItemConsumption = (
+  deps: ItemUseDeps,
+  characterId: string,
+  object: ObjectInstance,
+  correlationId: string | undefined,
+) => readonly ServerEvent[]
+
+/**
+ * 15~17단계(읽어·zap 공용) — 명령 단계 spell_fail → 실행 → 성공이면 소비. 소비 규칙만 명령마다 다르다(읽어 파괴,
+ * zap 충전 1).
+ * - 15. 명령 단계 spell_fail 실패면 효과 없이 본인 `magic:cast{failed, delivery}`(원본 "당신의 주문이
+ *   실패했습니다.") 뒤 소비한다(읽어 :456-460, zap :761-764).
+ * - 16·17. 원본은 반환 n이 0이면 소비하지 않는다. 효과가 적용됐는데 되쓰기(라이브 재조회) 실패로 succeeded=false인
+ *   갈래도 소비하지 않는다 — 부분 반영 상태와 error{internal}만 남긴다(attack 선례).
+ */
+export function castWithCommandSpellFail(
+  deps: ItemUseDeps,
+  prepared: CastablePreparedItemSpell,
+  input: CommandSpellFailCastInput,
+  consume: ItemConsumption,
+): readonly ServerEvent[] {
+  const { casterId, object, correlationId } = input
+  if (rollCommandSpellFail(prepared.caster, deps.rng)) {
+    const failed = failedItemCast(prepared.spellName, input.delivery)
+    return [failed, ...consume(deps, casterId, object, correlationId)]
+  }
+  const result = executeItemSpell(deps, prepared, { ...input, itemDice: object })
+  if (!result.succeeded) return result.events
+  return [...result.events, ...consume(deps, casterId, object, correlationId)]
 }
 
 /** 통지 키에서 `cast`를 뺀다 — cast 문구는 와이어에서 notice 생략으로 나타낸다. */

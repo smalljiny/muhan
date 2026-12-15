@@ -170,6 +170,15 @@ export function pleaseWaitMessage(seconds: number): string {
   return seconds === 1 ? '1초만 기다리세요.' : `${seconds}초동안 기다리세요.`
 }
 
+/**
+ * 시전 대기 판정 — CAST ⑤(magic1.c:77-84)와 zap 12단계(:748-754)가 같은 `lasttime[LT_SPELL]`을 본다. 오라클은
+ * `t < i`만 거부한다(같으면 통과). 남은 시간은 올림한 정수 초로 안내한다(소수 입력 방어 — 오라클 time()은 정수 초).
+ * 대기 중이면 거부 문구, 아니면 undefined.
+ */
+export function castWaitMessage(now: number, nextCastAt: number): string | undefined {
+  return now < nextCastAt ? pleaseWaitMessage(Math.ceil(nextCastAt - now)) : undefined
+}
+
 function reject(message: string, passedWait = false): CastGateRejection {
   return { ok: false, message, passedWait }
 }
@@ -211,9 +220,9 @@ export function checkSpellGates(input: CastSpellGateInput): CastGateResult {
   // ④ 방 RNOMAG(magic1.c:73-75).
   if (hasFlag(room.flags, RNOMAG)) return reject(CAST_GATE_MESSAGES.noMagic)
 
-  // ⑤ 대기시간 — 오라클은 `t < i`만 거부한다(같으면 통과, magic1.c:77-84).
-  //    남은 시간은 올림한 정수 초로 안내한다(소수 입력 방어 — 오라클 time()은 정수 초).
-  if (now < nextCastAt) return reject(pleaseWaitMessage(Math.ceil(nextCastAt - now)))
+  // ⑤ 대기시간 — 경계·올림 규칙은 `castWaitMessage`(zap 12단계와 공유).
+  const wait = castWaitMessage(now, nextCastAt)
+  if (wait !== undefined) return reject(wait)
 
   // ⑥ 주문 종류 판별 — 계열 조회는 `spellFamilyOf`(`magic/spellFamily.ts`). 계열이 없으면 마나 비용·규칙이
   //    정의되지 않아 ⑧을 평가할 수 없으므로 ⑦·⑧보다 먼저 거부한다(D16).

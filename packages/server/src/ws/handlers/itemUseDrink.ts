@@ -11,16 +11,14 @@ import type { ItemUseDeps } from '../itemUseDeps.js'
 import { resolveLiveScope, toDropSelector, type HandlerResult } from './itemHandlerCommon.js'
 import { sendItemObservers } from './itemObservers.js'
 import {
-  bounceUsedItem,
+  checkItemOwnerGates,
   destroyUsedItem,
-  isAlignmentBounced,
-  isClassForbidden,
   prepareItemSpellFor,
   resolveUsedItem,
   ruleRejected,
   spendItemCharge,
 } from './itemUseCommon.js'
-import { executeItemSpell } from './itemUseExecute.js'
+import { executeItemSpell, type ItemConsumption } from './itemUseExecute.js'
 import { applySpecialPotion } from './itemUseSpecialPotion.js'
 
 /**
@@ -150,14 +148,13 @@ function drinkSpellPotion(deps: ItemUseDeps, input: SpellPotionInput): HandlerRe
   // 6단계가 주문 없음을 이미 거부했다 — 이 갈래는 도달하지 않는 방어선이다.
   if (prepared.kind === 'none') return rejected(DRINK_MESSAGES.empty)
 
-  // 9. 성향 튕김(부수효과 — 바닥 이동, 소비·은신 해제 없음).
-  if (isAlignmentBounced(object.flags, live.character.alignment)) {
-    return bounceUsedItem(deps, live, room, object, 'drink')
-  }
-  // 10. OCLSEL 직업 제한.
-  if (isClassForbidden(object.flags, live.character.class)) {
-    return rejected(DRINK_MESSAGES.classForbidden)
-  }
+  // 9. 성향 튕김(부수효과 — 바닥 이동, 소비·은신 해제 없음) → 10. OCLSEL 직업 제한.
+  const ownerGate = checkItemOwnerGates(
+    deps,
+    { live, room, object, correlationId },
+    { action: 'drink', classForbidden: DRINK_MESSAGES.classForbidden },
+  )
+  if (ownerGate !== undefined) return ownerGate
 
   // 13. 은신 해제 → 16. 실행(potion). 이후 단계는 해제된 엔트리를 쓴다.
   const current = deps.releaseStealth(casterId) ?? live
@@ -184,22 +181,14 @@ function checkPotionGates(object: ObjectInstance, room: RoomNode): string | unde
   return undefined
 }
 
-/** 소비 규칙 — 효과 반영 뒤 아이템을 줄이거나 없앤다. 본인 `inventory:updated | inventory:removed`. */
-type DrinkConsumption = (
-  deps: ItemUseDeps,
-  characterId: string,
-  object: ObjectInstance,
-  correlationId: string | undefined,
-) => readonly ServerEvent[]
-
 /** 충전 규칙 — `--shotscur < 1`이면 파괴, 아니면 충전만 줄인다(일반 물약 :654-658, 특수 물약 pdice 5 :592-597). */
-const consumeByCharge: DrinkConsumption = (deps, characterId, object, correlationId) =>
+const consumeByCharge: ItemConsumption = (deps, characterId, object, correlationId) =>
   object.shotscur - 1 < 1
     ? destroyUsedItem(deps, characterId, object._id, correlationId)
     : spendItemCharge(deps, characterId, object._id, correlationId)
 
 /** 특수 물약 규칙(:592-598) — pdice 5만 충전 규칙, 나머지는 충전과 무관하게 즉시 파괴한다. */
-const consumeSpecial: DrinkConsumption = (deps, characterId, object, correlationId) =>
+const consumeSpecial: ItemConsumption = (deps, characterId, object, correlationId) =>
   object.pdice === 5
     ? consumeByCharge(deps, characterId, object, correlationId)
     : destroyUsedItem(deps, characterId, object._id, correlationId)
@@ -214,7 +203,7 @@ function finishDrink(
   room: RoomNode,
   object: ObjectInstance,
   correlationId: string | undefined,
-  consume: DrinkConsumption,
+  consume: ItemConsumption,
 ): readonly ServerEvent[] {
   const actorId = current.character._id
   const consumed: ServerEvent = { type: 'item:consumed', action: 'drink', itemName: object.name }

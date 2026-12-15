@@ -12,7 +12,7 @@ import type { CombatRng } from '../../combat/dice.js'
 import { minRollRng } from '../../combat/dice.testutil.js'
 import type { CombatStateCarry } from '../../combat/assemblePlayerCombatState.js'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
-import { POTION, SCROLL } from '../../items/taxonomy.js'
+import { POTION, SCROLL, WAND } from '../../items/taxonomy.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { makeRoom } from '../../world/roomFixtures.testutil.js'
 import type { MarkObjectDeleted } from '../../save/markObjectDeleted.js'
@@ -23,6 +23,7 @@ import { actor } from './attack.testutil.js'
 import { castSetupFor, WALL_NOW, type CastHarness } from './cast.testutil.js'
 import { createDrinkHandler } from './itemUseDrink.js'
 import { createReadHandler } from './itemUseRead.js'
+import { createZapHandler } from './itemUseZap.js'
 
 /**
  * 아이템 사용 명령(마셔·읽어·zap·사용) 테스트 공용 하네스(test-only).
@@ -54,6 +55,7 @@ export interface ItemUseHarness extends CastHarness {
   readonly itemDeps: ItemUseDeps
   readonly drink: ReturnType<typeof createDrinkHandler>
   readonly read: ReturnType<typeof createReadHandler>
+  readonly zap: ReturnType<typeof createZapHandler>
   /** 두루마리 읽기 대기 저장소(실 구현) — `itemDeps.readCooldowns`와 같은 참조다. */
   readonly readCooldowns: ReadCooldowns
   readonly marks: ItemUseMark[]
@@ -117,6 +119,7 @@ export function setupItemUse(options: ItemUseSetupOptions = {}): ItemUseHarness 
     itemDeps,
     drink: createDrinkHandler(itemDeps),
     read: createReadHandler(itemDeps),
+    zap: createZapHandler(itemDeps),
     readCooldowns,
     marks,
     markObjectDirty,
@@ -155,6 +158,20 @@ export function makeScroll(overrides: Partial<ObjectInstance> = {}): ObjectInsta
   })
 }
 
+/** 막대 소지품 — 기본은 공격(SHURTS) 막대, 충전 2. 주사위(ndice·sdice·pdice)는 백치술 손실량에 쓰인다. */
+export function makeWand(overrides: Partial<ObjectInstance> = {}): ObjectInstance {
+  return makeObjectInstance({
+    _id: 'wand-1',
+    name: '삭풍막대',
+    keys: ['삭풍막대', '막대'],
+    type: WAND,
+    shotsmax: 2,
+    shotscur: 2,
+    magicpower: SPELL_NO.SHURTS + 1,
+    ...overrides,
+  })
+}
+
 /** 다른 방 픽스처 — 특수 물약 목적지. */
 export function makeOtherRoom(overrides: Partial<RoomNode> = {}): RoomNode {
   return makeRoom({ roomId: 1001, name: '광장', ...overrides })
@@ -187,6 +204,15 @@ export function readCommand(
   return { type: 'item:read', id: 'r1', ...fields }
 }
 
+/** zap 명령 — 기본은 막대 id 지목, 주문 대상 없음. */
+export function zapCommand(
+  fields: Omit<Extract<ClientCommand, { type: 'item:zap' }>, 'type' | 'id'> = {
+    objectId: 'wand-1',
+  },
+): ClientCommand {
+  return { type: 'item:zap', id: 'z1', ...fields }
+}
+
 /** 이벤트 type 목록. */
 export const typesOf = (events: readonly ServerEvent[]) => events.map((e) => e.type)
 
@@ -205,6 +231,11 @@ export function runDrink(h: ItemUseHarness, command = drinkCommand()): readonly 
 /** 읽어 명령을 실행하고 반환을 배열로 정규화한다. */
 export function runRead(h: ItemUseHarness, command = readCommand()): readonly ServerEvent[] {
   return eventsOf(h.read(command, actor))
+}
+
+/** zap 명령을 실행하고 반환을 배열로 정규화한다. */
+export function runZap(h: ItemUseHarness, command = zapCommand()): readonly ServerEvent[] {
+  return eventsOf(h.zap(command, actor))
 }
 
 /** 첫 굴림(명령 단계 spell_fail)만 최소, 이후(주문 안쪽 굴림)는 최대 — 읽어·zap의 안쪽 실패를 만든다. */
