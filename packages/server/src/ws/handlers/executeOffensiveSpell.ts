@@ -9,12 +9,11 @@ import { applyRealmGrowth } from '../../magic/realmGrowth.js'
 import type { CastTargetResult } from '../castGates.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { notifyContributors } from '../notifyContributors.js'
-import { makeErrorEvent } from '../serverEvent.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
 import { withOpenerAwards } from '../withOpenerAwards.js'
-import { writeBackCaster } from '../writeBackCaster.js'
+import { liveMissingError, writeBackCaster } from '../writeBackCaster.js'
 import { buildMagicCastEvent, buildMagicObservedEvent, type CastExecution } from './castEvents.js'
-import { castUnveil, type CastUnveilInput, type CastUnveilResult } from './castUnveil.js'
+import { resolveUnveilStep, type CastUnveilResult, type CastUnveilStep } from './castUnveil.js'
 import type { CastHandlerDeps } from './combatHandlerDeps.js'
 
 /**
@@ -58,20 +57,14 @@ export interface OffensiveSpellRef {
 /** CAST 경로 — 호출자가 이미 투명을 푼 결과를 넘긴다. */
 interface CastPathFields {
   readonly delivery: 'cast'
-  readonly unveil: { readonly kind: 'released'; readonly result: CastUnveilResult }
+  readonly unveil: Extract<CastUnveilStep, { readonly kind: 'released' }>
 }
 
 /** 아이템 경로 — 실행기가 실행 직전에 투명을 푼다(cause는 실행기가 `'offensive'`로 채운다). */
 interface ItemPathFields {
   readonly delivery: ItemDelivery
-  readonly unveil: {
-    readonly kind: 'release-before-execute'
-    readonly input: Omit<CastUnveilInput, 'cause'>
-  }
+  readonly unveil: Extract<CastUnveilStep, { readonly kind: 'release-before-execute' }>
 }
-
-/** 투명 해제 단계 — 경로 갈래의 `unveil` 필드. */
-export type OffensiveUnveilStep = (CastPathFields | ItemPathFields)['unveil']
 
 /** 실행기 입력 — delivery와 투명 해제 단계를 판별 유니온으로 묶는다. */
 export type OffensiveExecutionInput = {
@@ -117,7 +110,8 @@ export function executeOffensiveSpell(
   input: OffensiveExecutionInput,
 ): OffensiveExecutionResult {
   const { casterId, room, now, spell, target, delivery } = input
-  const unveil = resolveUnveil(deps, input.unveil)
+  // 원본은 how와 무관하게 PINVIS를 푼다(magic1.c:846-851).
+  const unveil = resolveUnveilStep(deps, input.unveil, 'offensive')
   const { state } = unveil
   // 게이트·대상을 모두 통과했다 — 이제 등록한다(실행이 이 객체를 in-place로 갱신한다).
   deps.combatRegistry.register(state)
@@ -150,15 +144,6 @@ export function executeOffensiveSpell(
   })
 
   return finishOffensive(deps, input, { unveil, execution, killed })
-}
-
-/** 투명 해제 단계를 결과로 접는다 — 아이템 경로면 여기서 `castUnveil('offensive')`를 부른다. */
-function resolveUnveil(
-  deps: ExecuteOffensiveSpellDeps,
-  step: OffensiveUnveilStep,
-): CastUnveilResult {
-  if (step.kind === 'released') return step.result
-  return castUnveil(deps, { ...step.input, cause: 'offensive' })
 }
 
 interface CreatureCastScene {
@@ -221,12 +206,7 @@ function finishOffensive(
   )
   if (character === undefined) {
     // 투명 해제는 이미 일어났다 — 해제 문구 선두를 유지한다(castDebuff와 같은 순서).
-    const internal = makeErrorEvent(
-      'internal',
-      '캐릭터 라이브 상태를 찾을 수 없습니다',
-      correlationId,
-    )
-    return { succeeded: false, events: [...unveil.lead, internal] }
+    return { succeeded: false, events: [...unveil.lead, liveMissingError(correlationId)] }
   }
   return {
     succeeded: result.kind === 'hit' || result.kind === 'self',

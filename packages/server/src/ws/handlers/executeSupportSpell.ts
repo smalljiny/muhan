@@ -26,7 +26,7 @@ import { characterStatsEvent } from '../characterStatsEvent.js'
 import { isolateCall, safeLogError } from '../isolate.js'
 import { actorRefFor, broadcastToObservers } from '../observerBroadcast.js'
 import { refreshCombatState } from '../refreshCombatState.js'
-import { makeErrorEvent } from '../serverEvent.js'
+import { liveMissingError } from '../writeBackCaster.js'
 import {
   buildMagicReceivedEvent,
   buildSupportCastEvent,
@@ -156,8 +156,6 @@ export type ExecuteSupportSpellDeps = Pick<
   | 'wallClockSec'
 >
 
-const LIVE_MISSING = '캐릭터 라이브 상태를 찾을 수 없습니다'
-
 export function executeSupportSpell(
   deps: ExecuteSupportSpellDeps,
   input: SupportExecutionInput,
@@ -167,7 +165,7 @@ export function executeSupportSpell(
   const notice = noticeOf(spell, delivery, target.kind, isPoisonActive(input.live.character, now))
   const internalError = (): SupportExecutionResult => ({
     succeeded: false,
-    events: [makeErrorEvent('internal', LIVE_MISSING, input.correlationId)],
+    events: [liveMissingError(input.correlationId)],
     notice,
   })
 

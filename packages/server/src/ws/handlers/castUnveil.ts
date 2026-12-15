@@ -42,6 +42,33 @@ export interface CastUnveilResult {
   readonly lead: readonly ServerEvent[]
 }
 
+/**
+ * 시전 실행기 공용 투명 해제 단계(공격·디버프 실행기). delivery와 짝지어 판별 유니온으로 쓴다.
+ *   - `released`: CAST 경로 — 호출자가 ⑦·⑧ 뒤·대상 해석 전에 이미 푼 결과(또는 풀지 않는 주문의 조립 상태).
+ *   - `release-before-execute`: 아이템 경로 — 실행기가 실행 직전에 푼다(원본 PINVIS 해제는 how와 무관).
+ */
+export type CastUnveilStep =
+  | { readonly kind: 'released'; readonly result: CastUnveilResult }
+  | { readonly kind: 'release-before-execute'; readonly input: Omit<CastUnveilInput, 'cause'> }
+
+/**
+ * 투명 해제 단계를 결과로 접는다. `released`면 그 결과를, `release-before-execute`면 `cause`가 있을 때만
+ * `castUnveil`을 부른다. `cause`가 undefined(투명을 풀지 않는 주문 — 이혼대법·백치술, D9)면 해제 없이 입력
+ * 조립 상태를 그대로 돌려준다(선두 이벤트 없음).
+ */
+export function resolveUnveilStep(
+  deps: { readonly releaseInvisibility: ReleaseInvisibility },
+  step: CastUnveilStep,
+  cause: UnveilCause | undefined,
+): CastUnveilResult {
+  if (step.kind === 'released') return step.result
+  if (cause === undefined) {
+    const { live, flags, state } = step.input
+    return { live, flags, state, lead: [] }
+  }
+  return castUnveil(deps, { ...step.input, cause })
+}
+
 export function castUnveil(
   deps: { readonly releaseInvisibility: ReleaseInvisibility },
   input: CastUnveilInput,

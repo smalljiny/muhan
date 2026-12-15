@@ -18,7 +18,7 @@ import { characterStatsEvent } from '../characterStatsEvent.js'
 import { isolateCall, safeLogError } from '../isolate.js'
 import { actorRefFor, broadcastToObservers } from '../observerBroadcast.js'
 import { makeErrorEvent } from '../serverEvent.js'
-import { writeBackCaster } from '../writeBackCaster.js'
+import { liveMissingError, writeBackCaster } from '../writeBackCaster.js'
 import {
   buildBuffCastEvent,
   buildBuffObservedEvent,
@@ -133,8 +133,6 @@ export type ExecuteBuffSpellDeps = Pick<
   | 'logger'
 >
 
-const LIVE_MISSING = '캐릭터 라이브 상태를 찾을 수 없습니다'
-
 export function executeBuffSpell(
   deps: ExecuteBuffSpellDeps,
   input: BuffExecutionInput,
@@ -169,7 +167,7 @@ export function executeBuffSpell(
   // 4. 시전자 되쓰기 → 응답.
   const character = writeBackCaster(deps, casterId, state, now)
   if (character === undefined) {
-    return fail(makeErrorEvent('internal', LIVE_MISSING, input.correlationId))
+    return fail(liveMissingError(input.correlationId))
   }
   return {
     succeeded: result.kind === 'applied',
@@ -194,7 +192,11 @@ interface BuffApplication {
  *
  * 통지를 반영 전에 보내는 이유는 오라클 은둔법이 문구 뒤에 PINVIS를 켜기 때문이다(magic3.c:472→480, :528→531).
  */
-function applyBuffed(deps: ExecuteBuffSpellDeps, input: BuffExecutionInput, app: BuffApplication): void {
+function applyBuffed(
+  deps: ExecuteBuffSpellDeps,
+  input: BuffExecutionInput,
+  app: BuffApplication,
+): void {
   const { casterId, room, now, target } = input
   const targetId = target.kind === 'self' ? casterId : target.characterId
   if (buffNoticeAnnouncesToRoom(app.notice)) notifyBuff(deps, input, app.spellName, targetId)

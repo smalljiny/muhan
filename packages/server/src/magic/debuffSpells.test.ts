@@ -31,6 +31,18 @@ describe('DEBUFF_CAST_RULES 키 집합', () => {
   })
 })
 
+/**
+ * 아이템 경로 통지(T6.6) — 몬스터(타인) 대상 칸만 둔다(포트에 자기 대상 디버프 없음, D3). 혼동·실명·공포·봉합구·
+ * 이혼대법은 `how == CAST || SCROLL || WAND`(magic3.c:793, magic8.c:274·406·539·758)이고 물약은 앞에서
+ * "자신에게만" 거부라 닿지 않아 `cast`로 채운다.
+ */
+const STD_NOTICE = { scroll: 'cast', potion: 'cast', wand: 'cast' }
+/**
+ * 백치술 — 통지가 `how == CAST || how == WAND`뿐이다(magic7.c:508). 두루마리는 사전 게이트가 먼저 거부해
+ * 닿지 않지만 원본 분기대로 `silent`다.
+ */
+const DRAIN_NOTICE = { scroll: 'silent', potion: 'cast', wand: 'cast' }
+
 describe('DEBUFF_CAST_RULES 행별 오라클 값', () => {
   // 혼동 befuddle — magic3.c:667-810. 마나 10(:679-683) → 습득(:685-689). spell_fail 탐색 전(:699-703).
   // 몬스터 → 사람(:742-757), MUNKIL "해칠수 없습니다"(:759-764), 적대(:803-804).
@@ -45,6 +57,8 @@ describe('DEBUFF_CAST_RULES 행별 오라클 값', () => {
       enmity: true,
       effect: 'befuddle',
       revealsInvisible: true,
+      itemPreGates: [],
+      itemNotice: STD_NOTICE,
       messages: {
         mana: '당신의 도력이 부족합니다.',
         knowledge: '당신은 아직 그 주술을 터득하지 못했습니다.',
@@ -67,6 +81,8 @@ describe('DEBUFF_CAST_RULES 행별 오라클 값', () => {
       enmity: true,
       effect: 'blind',
       revealsInvisible: true,
+      itemPreGates: ['class'],
+      itemNotice: STD_NOTICE,
       messages: {
         mana: '당신의 도력이 부족합니다',
         knowledge: '당신은 아직 그런 주문을 터득하지 못했습니다.',
@@ -89,6 +105,8 @@ describe('DEBUFF_CAST_RULES 행별 오라클 값', () => {
       enmity: true,
       effect: 'fear',
       revealsInvisible: true,
+      itemPreGates: [],
+      itemNotice: STD_NOTICE,
       messages: {
         mana: '당신의 도력이 부족합니다.',
         knowledge: '당신은 아직 그런 주문을 터득하지 못했습니다.',
@@ -111,6 +129,8 @@ describe('DEBUFF_CAST_RULES 행별 오라클 값', () => {
       enmity: true,
       effect: 'silence',
       revealsInvisible: true,
+      itemPreGates: ['class'],
+      itemNotice: STD_NOTICE,
       messages: {
         mana: '당신의 도력이 부족합니다.',
         knowledge: '당신은 아직 그런 주문을 터득하지 못했습니다.',
@@ -132,6 +152,8 @@ describe('DEBUFF_CAST_RULES 행별 오라클 값', () => {
       enmity: false,
       effect: 'charm',
       revealsInvisible: false,
+      itemPreGates: ['arena'],
+      itemNotice: STD_NOTICE,
       messages: {
         mana: '당신의 도력이 부족합니다',
         knowledge: '당신은 아직 그런 주문을 터득하지 못했습니다.',
@@ -154,6 +176,8 @@ describe('DEBUFF_CAST_RULES 행별 오라클 값', () => {
       enmity: false,
       effect: 'drainExp',
       revealsInvisible: false,
+      itemPreGates: [{ kind: 'scrollReject', message: '그런 주문을 외울수 없습니다.' }],
+      itemNotice: DRAIN_NOTICE,
       messages: {
         knowledge: '당신은 아직 그런 주문을 터득하지 못했습니다.',
         class: '그런 주문을 외울수 없습니다.',
@@ -206,6 +230,23 @@ describe('DEBUFF_CAST_RULES 표 불변식', () => {
       .filter((rule) => rule.revealsInvisible)
       .map((rule) => rule.effect)
     expect(reveals).toEqual(['befuddle', 'blind', 'fear', 'silence'])
+  })
+
+  // D13 확장 — 아이템 경로에서 무작위 없이 거부되는 how 무관 게이트: 실명 class<SUB_DM(magic8.c:204),
+  // 봉합구 class<SUB_DM(:454), 이혼대법 대련장(:684), 백치술 두루마리(magic7.c:447-450).
+  it('itemPreGates는 실명·봉합구(class)·이혼대법(arena)·백치술(scrollReject)에만 있다', () => {
+    const withGates = [...DEBUFF_CAST_RULES.values()]
+      .filter((rule) => rule.itemPreGates.length > 0)
+      .map((rule) => rule.effect)
+    expect(withGates).toEqual(['blind', 'silence', 'charm', 'drainExp'])
+  })
+
+  it('itemPreGates의 문자열 단계는 같은 행 messages에 문구가 있다', () => {
+    for (const rule of DEBUFF_CAST_RULES.values()) {
+      for (const step of rule.itemPreGates) {
+        if (typeof step === 'string') expect(rule.messages[step]?.length ?? 0).toBeGreaterThan(0)
+      }
+    }
   })
 
   it('거부 문구에 개행 문자가 없다', () => {

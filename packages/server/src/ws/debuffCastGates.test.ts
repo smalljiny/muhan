@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, expectTypeOf, vi } from 'vitest'
 import { SPELL_NO, type CreatureInstance, type RoomNode } from 'shared'
 import { CARETAKER, DM, MAGE, SUB_DM } from '../combat/constants.js'
 import { PLAYER_TARGET_REJECT } from '../combat/pvp.js'
@@ -23,7 +23,12 @@ import {
   type CastTargetSelector,
 } from './castGates.js'
 import { nameOf } from './castFixtures.testutil.js'
-import { checkDebuffGates, resolveDebuffTarget } from './debuffCastGates.js'
+import {
+  checkDebuffGates,
+  checkDebuffItemPreGates,
+  resolveDebuffTarget,
+} from './debuffCastGates.js'
+import { ITEM_DELIVERIES, type ItemDelivery } from '../magic/castContext.js'
 
 /**
  * 디버프 게이트 ⑧(`checkDebuffGates`)과 대상 해석(`resolveDebuffTarget`) — 스펙 §3.1·§3.4, D2·D3·D5·D7.
@@ -222,6 +227,8 @@ describe('checkDebuffGates — 표 조립 오류', () => {
       enmity: DRAIN.enmity,
       effect: DRAIN.effect,
       revealsInvisible: DRAIN.revealsInvisible,
+      itemPreGates: DRAIN.itemPreGates,
+      itemNotice: DRAIN.itemNotice,
       messages: DRAIN.messages,
     }
     expect(() =>
@@ -583,5 +590,88 @@ describe('checkSpellGates ⑥ — 디버프 통과', () => {
       spellNo: SPELL_NO.SBEFUD,
       rule: BEFUDDLE,
     })
+  })
+})
+
+/**
+ * 디버프 아이템 사전 게이트(D11·D13 확장) — 명령 핸들러가 분류·대상 해석 직후, 부수효과(대기 기록·은신 해제·튕김·
+ * 명령 단계 spell_fail) 전에 부르는 순수 판정이다. how 조건이 없는 게이트만 걸린다: 실명 `class < SUB_DM`
+ * (magic8.c:204), 봉합구 `class < SUB_DM`(:454), 이혼대법 대련장(:684), 백치술 두루마리(magic7.c:447-450).
+ * 마나·습득은 `how == CAST` 조건부라 아이템 경로에서 보지 않는다. 문구는 오라클 원문을 직접 적는다.
+ */
+describe('checkDebuffItemPreGates', () => {
+  /** 마나 0·미습득 — CAST 전용 단계가 아이템 경로에서 걸리지 않음을 함께 보인다. */
+  const lowly = (cls: number): Caster => caster({ mp: 0, cls, knows: false })
+
+  describe.each(ITEM_DELIVERIES)('%s', (delivery) => {
+    it.each([
+      ['실명', BLIND, '당신은 사용할 권한이 없는 주문입니다.'],
+      ['봉합구', SILENCE, '그 주문을 펼치기엔 당신의 능력이 부족합니다.'],
+    ] as const)('%s는 SUB_DM 미만이면 messages.class로 거부한다', (_l, rule, message) => {
+      expect(rule.messages.class).toBe(message)
+      expect(checkDebuffItemPreGates(rule, delivery, lowly(CARETAKER), PLAIN_ROOM)).toEqual({
+        ok: false,
+        message,
+      })
+    })
+
+    it.each([
+      ['실명', BLIND],
+      ['봉합구', SILENCE],
+    ] as const)('%s는 SUB_DM 이상이면 마나 0·미습득이어도 통과한다', (_l, rule) => {
+      expect(checkDebuffItemPreGates(rule, delivery, lowly(SUB_DM), PLAIN_ROOM)).toEqual({
+        ok: true,
+      })
+    })
+
+    it('이혼대법은 RSUVIV 방에서 messages.arena로 거부한다', () => {
+      expect(CHARM.messages.arena).toBe('대련장에서는 이 주문을 사용할 수 없습니다.')
+      expect(checkDebuffItemPreGates(CHARM, delivery, lowly(MAGE), arenaRoom())).toEqual({
+        ok: false,
+        message: '대련장에서는 이 주문을 사용할 수 없습니다.',
+      })
+    })
+
+    it('이혼대법은 대련장이 아니면 마나 0·미습득이어도 통과한다', () => {
+      expect(checkDebuffItemPreGates(CHARM, delivery, lowly(MAGE), PLAIN_ROOM)).toEqual({
+        ok: true,
+      })
+    })
+
+    it.each([
+      ['혼동', BEFUDDLE],
+      ['공포', FEAR],
+    ] as const)('%s는 항상 통과한다 — 대련장·최하 클래스·마나 0·미습득이어도', (_l, rule) => {
+      expect(checkDebuffItemPreGates(rule, delivery, lowly(0), arenaRoom())).toEqual({ ok: true })
+    })
+  })
+
+  it('백치술 두루마리는 "그런 주문을 외울수 없습니다."로 거부한다 — DM이어도', () => {
+    expect(checkDebuffItemPreGates(DRAIN, 'scroll', lowly(DM), PLAIN_ROOM)).toEqual({
+      ok: false,
+      message: '그런 주문을 외울수 없습니다.',
+    })
+  })
+
+  it.each(['wand', 'potion'] as const)(
+    '백치술 %s는 통과한다 — class < DM 게이트는 CAST만이다(magic7.c:442)',
+    (delivery: ItemDelivery) => {
+      expect(checkDebuffItemPreGates(DRAIN, delivery, lowly(MAGE), PLAIN_ROOM)).toEqual({
+        ok: true,
+      })
+    },
+  )
+
+  it('판정 중 rng를 호출하지 않는다 — 서명에 굴림 seam이 없고 마나도 바꾸지 않는다', () => {
+    expectTypeOf(checkDebuffItemPreGates).parameters.toEqualTypeOf<
+      [DebuffCastRule, ItemDelivery, Caster, Pick<RoomNode, 'flags'>]
+    >()
+    const c = caster({ mp: 7, cls: MAGE, knows: true })
+    for (const rule of DEBUFF_CAST_RULES.values()) {
+      for (const delivery of ITEM_DELIVERIES) {
+        checkDebuffItemPreGates(rule, delivery, c, arenaRoom())
+      }
+    }
+    expect(c.mpCurrent).toBe(7)
   })
 })

@@ -410,3 +410,217 @@ describe('순수 함수 — 입력 creature를 변형하지 않는다', () => {
     expect(creature.experience).toBe(1000)
   })
 })
+
+// ── 아이템 경로 지속시간·손실량(T6.1, OQ4 디버프 행) ─────────────────────────────
+/**
+ * 두루마리·막대 경로는 원본 how 분기대로 dur·loss 식이 CAST와 다르다. 굴림 범위(rng 인자)까지 기록해 식의 주사위
+ * 면 수를 고정한다. 시전자 intBonus 2(B), 대상 저항 없음. 물약은 타인 대상 분기 앞에서 "자신에게만" 거부라
+ * (magic3.c:744, magic8.c:240·360·490·718, magic7.c:486) 이 표에 없다.
+ */
+type ItemDurRow = readonly [
+  label: string,
+  spellNo: number,
+  delivery: 'scroll' | 'wand',
+  rolls: readonly number[],
+  ranges: readonly (readonly [number, number])[],
+  expected: { readonly applied: true; readonly flag: number; readonly dur: number },
+]
+
+const ITEM_DUR_TABLE: readonly ItemDurRow[] = [
+  // 혼동 magic3.c:766-770 — 비CAST dur = dice(2,5,0), 지능 항 없음. 4+5 = 9 ≥ 5.
+  [
+    '혼동 두루마리 dice(2,5)',
+    SPELL_NO.SBEFUD,
+    'scroll',
+    [4, 5],
+    [
+      [1, 5],
+      [1, 5],
+    ],
+    { applied: true, flag: MBEFUD, dur: 9 },
+  ],
+  [
+    '혼동 막대 dice(2,5)',
+    SPELL_NO.SBEFUD,
+    'wand',
+    [4, 5],
+    [
+      [1, 5],
+      [1, 5],
+    ],
+    { applied: true, flag: MBEFUD, dur: 9 },
+  ],
+  // 공포 magic8.c:328-335 — 두루마리 600 + mrand(1,15)*10 + B*50 = 600+150+100, 막대 600 + mrand(1,30)*10 = 600+300.
+  [
+    '공포 두루마리',
+    SPELL_NO.SFEARS,
+    'scroll',
+    [15],
+    [[1, 15]],
+    { applied: true, flag: MFEARS, dur: 850 },
+  ],
+  [
+    '공포 막대',
+    SPELL_NO.SFEARS,
+    'wand',
+    [30],
+    [[1, 30]],
+    { applied: true, flag: MFEARS, dur: 900 },
+  ],
+  // 봉합구 magic8.c:466-473 — 두루마리 300 + mrand(1,15)*10 + B*75 = 300+150+150, 막대 300 + mrand(1,15)*10.
+  [
+    '봉합구 두루마리',
+    SPELL_NO.SSILNC,
+    'scroll',
+    [15],
+    [[1, 15]],
+    { applied: true, flag: MSILNC, dur: 600 },
+  ],
+  [
+    '봉합구 막대',
+    SPELL_NO.SSILNC,
+    'wand',
+    [15],
+    [[1, 15]],
+    { applied: true, flag: MSILNC, dur: 450 },
+  ],
+  // 이혼대법 magic8.c:688-694 — 두루마리 100 + mrand(1,15)*10 + B*30 = 100+150+60, 막대 100 + mrand(1,15)*10.
+  [
+    '이혼대법 두루마리',
+    SPELL_NO.SCHARM,
+    'scroll',
+    [15],
+    [[1, 15]],
+    { applied: true, flag: MCHARM, dur: 310 },
+  ],
+  [
+    '이혼대법 막대',
+    SPELL_NO.SCHARM,
+    'wand',
+    [15],
+    [[1, 15]],
+    { applied: true, flag: MCHARM, dur: 250 },
+  ],
+]
+
+/** 아이템 경로 굴림 기록 ctx — 시퀀스를 넘겨 호출하면 던진다. */
+function itemCtx(
+  rolls: readonly number[],
+  delivery: 'scroll' | 'potion' | 'wand',
+  itemDice?: { ndice: number; sdice: number; pdice: number },
+) {
+  const inner = seqRng(rolls)
+  const ranges: [number, number][] = []
+  const rng = (min: number, max: number): number => {
+    ranges.push([min, max])
+    return inner(min, max)
+  }
+  return { ctx: { rng, delivery, ...(itemDice === undefined ? {} : { itemDice }) }, ranges }
+}
+
+describe('아이템 경로 지속시간 — 두루마리·막대(T6.1)', () => {
+  it.each(ITEM_DUR_TABLE)('%s', (_label, spellNo, delivery, rolls, expectedRanges, expected) => {
+    const h = dispatch().resolve(spellNo)!
+    const { ctx, ranges } = itemCtx(rolls, delivery)
+    const out = h({
+      caster: makeCaster({ level: 20, intBonus: 2 }),
+      target: toCombatant(makeCreature()),
+      ctx,
+    })
+    expect(out).toEqual(expected)
+    expect(ranges).toEqual(expectedRanges)
+  })
+
+  it('혼동 비CAST도 MAX(5,·) 하한은 경로 무관이다(magic3.c:775) — 1+1 = 2 → 5', () => {
+    const h = dispatch().resolve(SPELL_NO.SBEFUD)!
+    const { ctx } = itemCtx([1, 1], 'wand')
+    const out = h({ caster: makeCaster({ intBonus: 2 }), target: toCombatant(makeCreature()), ctx })
+    expect(out).toEqual({ applied: true, flag: MBEFUD, dur: 5 })
+  })
+
+  it('혼동 비CAST도 저항 대상이면 3이다(magic3.c:772-774)', () => {
+    const h = dispatch().resolve(SPELL_NO.SBEFUD)!
+    const { ctx } = itemCtx([5, 5], 'scroll')
+    const target = toCombatant(makeCreature({ flags: F_SET(ZERO16, MRBEFD) }))
+    expect(h({ caster: makeCaster(), target, ctx })).toEqual({
+      applied: true,
+      flag: MBEFUD,
+      dur: 3,
+    })
+  })
+
+  it('공포 두루마리도 MRMAGI 대상이면 dur/2다(magic8.c:395-397 경로 무관) — 850/2 = 425', () => {
+    const h = dispatch().resolve(SPELL_NO.SFEARS)!
+    const { ctx } = itemCtx([15], 'scroll')
+    const target = toCombatant(makeCreature({ flags: F_SET(ZERO16, MRMAGI) }))
+    const out = h({ caster: makeCaster({ intBonus: 2 }), target, ctx })
+    expect(out).toEqual({ applied: true, flag: MFEARS, dur: 425 })
+  })
+
+  it('이혼대법 막대도 반탄 판정 전에 dur을 굴린다(magic8.c:688-694 → :751)', () => {
+    const h = dispatch().resolve(SPELL_NO.SCHARM)!
+    const { ctx, ranges } = itemCtx([15], 'wand')
+    const out = h({
+      caster: makeCaster({ level: 1 }),
+      target: toCombatant(makeCreature({ level: 5 })),
+      ctx,
+    })
+    expect(out).toEqual({ applied: false })
+    expect(ranges).toEqual([[1, 15]])
+  })
+
+  it('실명은 경로와 무관하게 지속 없음(magic8.c:269-272)', () => {
+    const h = dispatch().resolve(SPELL_NO.SBLIND)!
+    const { ctx, ranges } = itemCtx([], 'wand')
+    expect(h({ caster: makeCaster(), target: toCombatant(makeCreature()), ctx })).toEqual({
+      applied: true,
+      flag: MBLIND,
+    })
+    expect(ranges).toEqual([])
+  })
+})
+
+describe('아이템 경로 백치술 손실량 — 막대 mdice(obj)(T6.3)', () => {
+  it('막대는 itemDice로 dice(ndice,sdice,pdice)를 굴린다(magic7.c:481-482) — 30배 없음', () => {
+    const h = dispatch().resolve(SPELL_NO.SDREXP)!
+    const { ctx, ranges } = itemCtx([6, 4], 'wand', { ndice: 2, sdice: 6, pdice: 3 })
+    const out = h({
+      caster: makeCaster({ level: 20 }),
+      target: toCombatant(makeCreature({ experience: 1000 })),
+      ctx,
+    })
+    // 6 + 4 + 3 = 13
+    expect(out).toEqual({ applied: true, expLoss: 13 })
+    expect(ranges).toEqual([
+      [1, 6],
+      [1, 6],
+    ])
+  })
+
+  it('막대 손실량도 대상 경험치로 자른다(magic7.c:507 MIN)', () => {
+    const h = dispatch().resolve(SPELL_NO.SDREXP)!
+    const { ctx } = itemCtx([6, 6], 'wand', { ndice: 2, sdice: 6, pdice: 100 })
+    const out = h({
+      caster: makeCaster({ level: 20 }),
+      target: toCombatant(makeCreature({ experience: 50 })),
+      ctx,
+    })
+    expect(out).toEqual({ applied: true, expLoss: 50 })
+  })
+
+  it('막대인데 itemDice가 없으면 던진다 — 명령 핸들러가 아이템 주사위를 넘겨야 한다', () => {
+    const h = dispatch().resolve(SPELL_NO.SDREXP)!
+    const { ctx } = itemCtx([], 'wand')
+    expect(() => h({ caster: makeCaster(), target: toCombatant(makeCreature()), ctx })).toThrow(
+      /itemDice/,
+    )
+  })
+
+  it('두루마리는 사전 게이트가 거부하므로 효과에 닿으면 던진다(magic7.c:447-450)', () => {
+    const h = dispatch().resolve(SPELL_NO.SDREXP)!
+    const { ctx } = itemCtx([], 'scroll', { ndice: 1, sdice: 6, pdice: 0 })
+    expect(() => h({ caster: makeCaster(), target: toCombatant(makeCreature()), ctx })).toThrow(
+      /두루마리/,
+    )
+  })
+})

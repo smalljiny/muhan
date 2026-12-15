@@ -1,9 +1,18 @@
-import type { Character } from 'shared'
+import type { Character, ServerEvent } from 'shared'
 import { applyVitals } from '../combat/applyVitals.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
 import type { LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import { refreshCombatState, type RefreshCombatStateDeps } from './refreshCombatState.js'
+import { makeErrorEvent } from './serverEvent.js'
+
+/** 시전자 라이브 재조회 실패 문구 — 시전 실행기들이 공유한다. */
+export const LIVE_MISSING_MESSAGE = '캐릭터 라이브 상태를 찾을 수 없습니다'
+
+/** 되쓰기 재조회 실패 응답 — `error{internal}`(명령 id 반향). 시전 실행기들이 `writeBackCaster` 실패 때 쓴다. */
+export function liveMissingError(correlationId: string | undefined): ServerEvent {
+  return makeErrorEvent('internal', LIVE_MISSING_MESSAGE, correlationId)
+}
 
 /** 시전자 되쓰기 의존 — 라이브 재조회·교체, 재조립, 마킹. */
 export interface WriteBackCasterDeps extends RefreshCombatStateDeps {

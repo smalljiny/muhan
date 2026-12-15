@@ -20,14 +20,9 @@ import {
   MSILNC,
   MUNKIL,
 } from '../world/hexFlags.js'
-import {
-  applyDebuffToCreature,
-  castDebuff,
-  type DebuffCastContext,
-  type DebuffCastResult,
-} from './castDebuff.js'
+import { applyDebuffToCreature, castDebuff, type DebuffCastResult } from './castDebuff.js'
 import { ITEM_DELIVERIES } from './castContext.js'
-import type { DebuffOutcome } from './debuffEffects.js'
+import type { DebuffEffectContext, DebuffOutcome } from './debuffEffects.js'
 import { DEBUFF_CAST_RULES, type DebuffCastRule } from './debuffSpells.js'
 import { makeCaster, makeCreatureTarget, ZERO16 } from './offensiveSpell.testutil.js'
 
@@ -41,7 +36,7 @@ import { makeCaster, makeCreatureTarget, ZERO16 } from './offensiveSpell.testuti
  */
 
 /** CAST 경로 시전 컨텍스트 — 기존 케이스는 모두 플레이어 시전(마나 차감) 경로다. */
-function castCtx(rng: CombatRng): DebuffCastContext {
+function castCtx(rng: CombatRng): DebuffEffectContext {
   return { rng, delivery: 'cast' }
 }
 
@@ -484,5 +479,69 @@ describe('delivery', () => {
     const result = castDebuff(caster, ruleOf(SPELL_NO.SFEARS), target, { rng, delivery })
     expect(result).toEqual({ kind: 'resisted' })
     expect(caster.mpCurrent).toBe(30)
+  })
+})
+
+/**
+ * 아이템 경로(두루마리·막대)의 spell_fail(T6.4) — 혼동·실명·공포·봉합구의 spell_fail은 how 조건이 없다
+ * (magic3.c:699, magic8.c:215·337·475). 코어는 경로와 무관하게 굴린다. MAGE L7 int0 chance 85 — 100이면 실패.
+ * 공포·봉합구는 dur 굴림이 먼저다(아이템 경로 봉합구도 mrand(1,15)를 굴린다, magic8.c:470-473).
+ */
+describe('아이템 경로 spell_fail(T6.4)', () => {
+  const rows = [
+    ['혼동', SPELL_NO.SBEFUD, [100]],
+    ['실명', SPELL_NO.SBLIND, [100]],
+    ['공포', SPELL_NO.SFEARS, [5, 100]],
+    ['봉합구', SPELL_NO.SSILNC, [5, 100]],
+  ] as const
+  const cases = rows.flatMap(([label, spellNo, rolls]) =>
+    (['scroll', 'wand'] as const).map((delivery) => [label, delivery, spellNo, rolls] as const),
+  )
+
+  it.each(cases)(
+    '아이템 경로 %s(%s)도 spell_fail을 굴려 실패하면 failed다',
+    (_l, delivery, spellNo, rolls) => {
+      const caster = makeCaster({ class: MAGE, level: 7, mpCurrent: 30 })
+      const { rng, consumed } = countingRng(rolls)
+      const result = castDebuff(caster, ruleOf(spellNo), toCombatant(makeCreatureTarget()), {
+        rng,
+        delivery,
+      })
+      expect(result).toEqual({ kind: 'failed' })
+      expect(consumed()).toBe(rolls.length)
+      expect(caster.mpCurrent).toBe(30)
+    },
+  )
+
+  it.each(['scroll', 'wand'] as const)(
+    '아이템 경로 이혼대법(%s)은 spell_fail을 굴리지 않는다 — dur 굴림 1개뿐(magic8.c:720-777)',
+    (delivery) => {
+      const caster = makeCaster({ class: MAGE, level: 7, mpCurrent: 30 })
+      const { rng, consumed } = countingRng([15])
+      const result = castDebuff(
+        caster,
+        ruleOf(SPELL_NO.SCHARM),
+        toCombatant(makeCreatureTarget()),
+        {
+          rng,
+          delivery,
+        },
+      )
+      expect(result.kind).toBe('applied')
+      expect(consumed()).toBe(1)
+    },
+  )
+
+  it('아이템 경로 막대 백치술은 ctx.itemDice로 손실량을 굴린다(magic7.c:481-482)', () => {
+    const caster = makeCaster({ class: DM, level: 20, mpCurrent: 30 })
+    const { rng, consumed } = countingRng([3, 4])
+    const result = castDebuff(
+      caster,
+      ruleOf(SPELL_NO.SDREXP),
+      toCombatant(makeCreatureTarget({ experience: 1000 })),
+      { rng, delivery: 'wand', itemDice: { ndice: 2, sdice: 8, pdice: 5 } },
+    )
+    expect(result).toEqual({ kind: 'applied', outcome: { applied: true, expLoss: 12 } })
+    expect(consumed()).toBe(2)
   })
 })

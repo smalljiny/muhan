@@ -1,5 +1,6 @@
 import type { CreatureInstance, RoomNode } from 'shared'
 import { PLAYER_TARGET_REJECT } from '../combat/pvp.js'
+import type { ItemDelivery } from '../magic/castContext.js'
 import type { Caster } from '../magic/caster.js'
 import type { DebuffCastRule } from '../magic/debuffSpells.js'
 import { passesKnowledgeGate, passesManaGate } from '../magic/gate.js'
@@ -12,6 +13,7 @@ import {
   type CastTargetDeps,
   type CastTargetSelector,
 } from './castGates.js'
+import { ITEM_PRE_GATE_PASS, rejectItemPreGate, type ItemPreGateResult } from './itemPreGates.js'
 
 /**
  * 디버프 주문 게이트 ⑧과 대상 해석 — 스펙 §3.1·§3.4(G2). 둘 다 **부작용 없는** 순수 함수다(마나·rng·몬스터 불변).
@@ -44,8 +46,11 @@ export type DebuffGateResult = { readonly ok: true } | CastGateRejection
 
 type DebuffGateStep = DebuffCastRule['gateOrder'][number]
 
-/** 표에서 단계 문구를 꺼낸다. 비어 있으면 표 조립 오류이므로 빈 문구로 흘리지 않고 던진다(`supportMessage` 선례). */
-function gateMessage(rule: DebuffCastRule, step: DebuffGateStep): string {
+/**
+ * 표에서 단계 문구를 꺼낸다. 비어 있으면 표 조립 오류이므로 빈 문구로 흘리지 않고 던진다(`supportMessage` 선례).
+ * CAST 게이트 ⑧과 아이템 사전 게이트(`checkDebuffItemPreGates`)가 같은 문구를 쓴다.
+ */
+export function debuffGateMessage(rule: DebuffCastRule, step: DebuffGateStep): string {
   const message = rule.messages[step]
   if (message === undefined) {
     throw new Error(`DEBUFF_CAST_RULES ${rule.spellNo}: messages.${step}가 없다`)
@@ -61,8 +66,11 @@ function passesMinClass(caster: Caster, rule: DebuffCastRule): boolean {
   return caster.class >= rule.minClass
 }
 
-/** 한 단계를 통과하는지 판정한다(순수). */
-function passesStep(
+/**
+ * 한 단계를 통과하는지 판정한다(순수). CAST 게이트 ⑧과 아이템 사전 게이트가 같은 술어를 쓴다(`passesSupportStep`
+ * 선례).
+ */
+export function passesDebuffStep(
   caster: Caster,
   rule: DebuffCastRule,
   room: Pick<RoomNode, 'flags'>,
@@ -90,11 +98,37 @@ export function checkDebuffGates(
   room: Pick<RoomNode, 'flags'>,
 ): DebuffGateResult {
   for (const step of rule.gateOrder) {
-    if (!passesStep(caster, rule, room, step)) {
-      return { ok: false, message: gateMessage(rule, step), passedWait: false }
+    if (!passesDebuffStep(caster, rule, room, step)) {
+      return { ok: false, message: debuffGateMessage(rule, step), passedWait: false }
     }
   }
   return { ok: true }
+}
+
+/**
+ * 디버프 아이템 사전 게이트(D11·D13 확장) — 행의 `itemPreGates`를 순서대로 판정해 첫 거부 문구를 돌려준다.
+ *
+ * 명령 핸들러(읽어·zap·사용)가 분류·대상 해석 직후, 부수효과(대기 기록·은신 해제·튕김·명령 단계 spell_fail) 전에
+ * 부른다. 거부면 아이템을 소비하지 않는다. 원본 위치는 주문 함수 안(명령 단계 부수효과 뒤)이지만 how 조건이 없는
+ * 무작위 없는 거부라 사용자 결정(D13 확장)에 따라 앞당긴다. CAST 경로는 이 함수를 부르지 않는다(⑧이 맡는다).
+ *
+ * 순수 함수다 — rng를 받지 않고 마나를 건드리지 않는다. 클래스·대련장 술어와 문구는 CAST ⑧과 같다
+ * (`passesDebuffStep`·`debuffGateMessage`). 두루마리 거부 칸은 두루마리일 때만 걸린다.
+ */
+export function checkDebuffItemPreGates(
+  rule: DebuffCastRule,
+  delivery: ItemDelivery,
+  caster: Caster,
+  room: Pick<RoomNode, 'flags'>,
+): ItemPreGateResult {
+  for (const step of rule.itemPreGates) {
+    if (typeof step === 'object') {
+      if (delivery === 'scroll') return rejectItemPreGate(step.message)
+    } else if (!passesDebuffStep(caster, rule, room, step)) {
+      return rejectItemPreGate(debuffGateMessage(rule, step))
+    }
+  }
+  return ITEM_PRE_GATE_PASS
 }
 
 // ── 대상 해석 ──────────────────────────────────────────────────────────────────
