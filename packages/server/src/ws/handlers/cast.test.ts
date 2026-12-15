@@ -19,7 +19,6 @@ import {
 } from './attack.testutil.js'
 import type { SendToRoom } from '../roomBroadcast.js'
 import { castCommand, expectWireValid, nameOf } from '../castFixtures.testutil.js'
-
 import {
   OSP,
   TIER5_OSP,
@@ -33,7 +32,8 @@ import {
   castSetup,
   magicCastOf,
   statsOf,
-} from './castOffensive.testutil.js'
+} from './castHandler.testutil.js'
+
 /**
  * progress:cast 핸들러 스펙 — 게이트 → 대상 해석 → 실행(몬스터·자기) → 관찰자·기여자 통지 → 반영 → 응답
  * (스펙 §3.1·§3.3, G2~G5·D6·D13).

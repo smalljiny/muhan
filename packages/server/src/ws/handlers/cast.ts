@@ -1,24 +1,33 @@
-import type { CastHandlerDeps } from './combatHandlerDeps.js'
 import { type ClientCommand, type ServerEvent } from 'shared'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
 import { composeCharacterFlags } from '../../character/flags.js'
-import { type CastTargetSelector, castTargetSelectorOf, checkSpellGates } from '../castGates.js'
+import {
+  type CastGateResult,
+  type CastTargetSelector,
+  castTargetSelectorOf,
+  checkSpellGates,
+} from '../castGates.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
 import { createCastBuff } from './castBuff.js'
 import { createCastDebuff } from './castDebuff.js'
+import { createCastOffensive, type OffensiveCastInput } from './castOffensive.js'
 import { createCastSupport } from './castSupport.js'
+import type { CastHandlerDeps } from './combatHandlerDeps.js'
 
-import { createCastOffensive } from './castOffensive.js'
+/** 사전 게이트 ①~⑥을 통과한 시전 — 주문 종류별 경로가 함께 쓰는 입력과 통과한 게이트 결과. */
+interface PreparedCast {
+  readonly spellGate: Extract<CastGateResult, { readonly ok: true }>
+  readonly input: OffensiveCastInput
+}
 
-export type { CastHandlerDeps } from './combatHandlerDeps.js'
-
+/** 시각·라이브·방 조회와 게이트 ①~⑥·은신 해제. 거부·조립 오류면 응답할 error 이벤트를 돌려준다. */
 function prepareCast(
   deps: CastHandlerDeps,
   command: Extract<ClientCommand, { type: 'progress:cast' }>,
   actor: ActorContext,
   selector: CastTargetSelector,
-) {
+): ServerEvent | PreparedCast {
   const casterId = actor.characterId
   const now = deps.now()
   const live = deps.liveRegistry.get(casterId)
@@ -67,16 +76,17 @@ function prepareCast(
 /**
  * `progress:cast{spell, target?, ordinal?, instanceId?, characterId?, id?}` 명령 핸들러 팩토리(스펙 §3.2·§3.3).
  *
- * 단계: 사전 게이트 ①~⑧ → 대상 해석 → 전투상태 등록 → 실행(몬스터·자기) → 관찰자·기여자 통지 → 반영 → 응답.
+ * 단계: 대상 지목 접기 → 사전 게이트 ①~⑥·은신 해제 → 주문 종류별 경로 위임.
  * 게이트 ⑥이 지원 주문(`kind: 'support'`)이면 여기서 `castSupport.ts`(`createCastSupport`)로 넘기고, 디버프
  * 주문(`kind: 'debuff'`)이면 `castDebuff.ts`(`createCastDebuff`)로 넘긴다(몬스터 대상 6종, #230). 버프 주문
  * (`kind: 'buff'`)이면 `castBuff.ts`(`createCastBuff`)로 넘긴다(자기·같은 방 플레이어 대상 14종, #229 — 투명을 풀지
- * 않는다, D9). 아래 설명은 공격 경로(`kind: 'offensive'`)에 대한 것이다.
+ * 않는다, D9). 공격 주문(`kind: 'offensive'`)은 `castOffensive.ts`(`createCastOffensive`)로 넘기며, ⑦·⑧ 뒤의
+ * 투명 해제·등록·실행·반영 순서는 그쪽 JSDoc이 설명한다.
  * 게임 규칙(마나 소비·spell_fail·피해·도술사 차단·적대 등록·사망)은 `magic/castOffensive`가, 게이트·대상
  * 해석은 `ws/castGates`(부작용 없음)가 담당한다. 핸들러는 라이브 상태 조회·결과 사상·되쓰기만 한다.
  *
  * ## 시각·플래그는 1회만 읽는다
- * `now()`를 1회 읽어 게이트 ⑤·실행·`nextCastAt` 계산·재조립에 같은 값을 쓴다. 단위는 attack 핸들러의 `now`
+ * `now()`를 1회 읽어 게이트 ⑤·실행·`nextCastAt` 계산·재조립에 같은 값을 쓴다(경로에는 입력으로 넘긴다). 단위는 attack 핸들러의 `now`
  * seam과 같은 절대 틱(1Hz = 초)이라 `spellCooldownSeconds`(초)를 그대로 더한다. 게이트·대상 단계의
  * P-flag는 `composeCharacterFlags`로 1회 합성한다. 반영 단계의 `refreshCombatState`는 스펙 §3.3 4단계대로
  * 같은 `now`로 다시 합성한다(영역 성장이 바뀐 문서로 전투상태를 재조립하는 단계다).
@@ -87,42 +97,16 @@ function prepareCast(
  * 성공(공격·지원 경로 모두)은 푼다. 이후 단계(조립·대상 해석·지원 경로)는 해제된 엔트리와 재합성 flags를 쓰고,
  * 관찰자 통지는 해제 뒤라 숨은 채로 시전자 이름이 방에 나가지 않는다.
  *
- * ## 투명 해제 (#229, 스펙 §3.8)
- * 오라클 `offensive_spell`은 마나·습득 게이트 뒤·대상 탐색 전에 PINVIS를 푼다(magic1.c:846-851). 포트도 ⑦·⑧
- * (`checkCasterGates`) 통과 직후·`resolveCastTarget` 전에 `castUnveil`(cause `'offensive'`)로 푼다 — ①~⑧ 거부는
- * 풀지 않고 대상 거부·성공은 푼다. 활성 투명이었으면 응답 첫 자리에 `world:unveiled`를 싣는다. 해제로 엔트리가
- * 바뀌면 같은 `now`로 flags를 다시 합성하고 같은 carry로 재조립해 전투상태에 PINVIS가 남지 않는다. 디버프
- * 4종은 `castDebuff.ts`가 같은 단계를 쓰고, 지원 경로는 풀지 않는다(D9).
- *
- * ## ①~⑥ 통과 뒤에만 조립하고, 게이트·대상을 통과한 뒤에만 등록한다
- * ①~⑥은 플래그·방·등록 상태의 `nextCastAt`(미등록 0)만으로 판정한다 — 조립(인벤토리 비례 비용)은 그 뒤다.
- * ⑦·⑧용 시전자는 `assemblePlayerCombatState`로 **순수 조립**한 상태에서 만든다(등록 상태가 있으면 hp·mp·
- * 대기시간을 carry로 이어받는다). 거부 갈래는 전투 레지스트리·몬스터를 건드리지 않고 시전 결과(HP·MP·영역·
- * 대기시간)를 문서에 쓰지 않는다(G2). 예외는 은신 해제 하나다 — ⑥ 이후 거부(⑦·⑧·대상 거부 포함)는 위 해제가
- * 이미 라이브 엔트리 교체·마킹·`revealed` 방송을 마친 뒤다.
- *
- * ## ★ 실행 뒤 라이브 엔트리를 다시 읽는다
- * 몬스터를 처치하면 사망 seam이 경험치를 올린 새 엔트리를 등록한다 — 시작 시점 `live`로 되쓰면 그
- * 경험치가 조용히 사라진다(attack.ts 헤더와 같은 불변식). 되쓰기 직전에 재조회한다.
- *
- * ## 반영 순서 (스펙 §3.3)
- * 재조회 → `applyVitals`(HP·MP) → (hit) `applyRealmGrowth` → (hit·self) 등록 상태 `nextCastAt = now +
- * spellCooldownSeconds(class)` → `liveRegistry.register` → `refreshCombatState`(`toCarry`가 `nextCastAt`을
- * 이어받는다) → `markCharacterDirty` 1회. `failed`·`mage-only`는 대기시간을 걸지 않는다(D6).
- *
  * 반환:
- *   - 성공 → `[magic:cast, character:stats]`, 처치면 `world:room`을 세 번째로 덧붙인다. correlationId 없음.
- *     활성 투명을 풀었으면 성공·대상 거부 응답 맨 앞에 `world:unveiled`가 붙는다(#229).
- *   - 관찰자(시전자 제외)는 `hit`·`self`에서만 `magic:observed`(처치면 뒤이어 `world:room`)를 받는다.
- *   - 게이트·대상 거부 → `error{rule_rejected}`(id 반향). 라이브 미등록·방 미해석·재조회 실패 → `error{internal}`.
+ *   - 게이트 거부 → `error{rule_rejected}`(id 반향). 라이브 미등록·방 미해석 → `error{internal}`.
  *   - 대상 필드가 둘 이상(스키마 refine이 막아 라이브 도달 불가) → `error{bad_payload}`. 시각·라이브 조회 전에 끊는다.
- *   - 재조회 실패 갈래는 실행 결과(MP 소비·피해·처치)가 이미 반영된 부분 반영 상태로 internal을 돌려준다(attack 선례).
+ *   - 그 밖에는 위임한 경로의 반환을 그대로 돌려준다.
  */
 export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
   const castSupportPath = createCastSupport(deps)
   const castDebuffPath = createCastDebuff(deps)
   const castBuffPath = createCastBuff(deps)
-  const offensive = createCastOffensive(deps)
+  const castOffensivePath = createCastOffensive(deps)
   return (
     command: ClientCommand,
     actor: ActorContext,
@@ -147,7 +131,12 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
       case 'debuff':
         return castDebuffPath({ ...input, rule: spellGate.rule })
       case 'offensive':
-        return offensive(input, spellGate)
+        return castOffensivePath(input, spellGate)
+      default: {
+        // 새 주문 종류를 빠뜨리면 무응답(undefined)이 되므로 컴파일에서 막는다.
+        const unreachable: never = spellGate
+        return unreachable
+      }
     }
   }
 }

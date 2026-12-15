@@ -1,7 +1,7 @@
-import type { AttackHandlerDeps } from './combatHandlerDeps.js'
 import type { Character, ClientCommand, CreatureInstance, RoomNode, ServerEvent } from 'shared'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
+import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { projectRoomView } from '../../world/roomView.js'
 import { F_ISSET, PBLIND } from '../../world/hexFlags.js'
 import { composeCharacterFlags } from '../../character/flags.js'
@@ -9,6 +9,7 @@ import type { AttackDescriptor } from '../../combat/resolveAttack.js'
 import { ATTACK_COOLDOWN_BLIND, ATTACK_COOLDOWN_INTERVAL } from '../../combat/constants.js'
 import { assemblePlayerCombatState, toCarry } from '../../combat/assemblePlayerCombatState.js'
 import { applyVitals } from '../../combat/applyVitals.js'
+import type { PlayerCombatState } from '../../combat/playerState.js'
 import { toCombatant } from '../../combat/combatant.js'
 import { initiateAttack } from '../../combat/initiateAttack.js'
 import { PLAYER_TARGET_REJECT } from '../../combat/pvp.js'
@@ -19,8 +20,7 @@ import { broadcastToObservers } from '../observerBroadcast.js'
 import { withOpenerAwards } from '../withOpenerAwards.js'
 import { toRoomTargetSelector } from '../targetSelector.js'
 import { unveiledLead, withLead } from '../invisibilityRelease.js'
-
-export type { AttackHandlerDeps } from './combatHandlerDeps.js'
+import type { AttackHandlerDeps } from './combatHandlerDeps.js'
 
 /**
  * 거부 사유의 사람용 한국어 message — 이 핸들러가 직접 짓는 거부 2종이다(무적·PvP 게이트 문구는
@@ -229,11 +229,33 @@ export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
   }
 }
 
+/** 대상까지 확정된 공격 — 아직 은신·투명 해제와 전투상태 등록 전이다. */
+interface PreparedAttack {
+  readonly actor: ActorContext
+  readonly command: AttackCommand
+  readonly now: number
+  readonly room: RoomNode
+  readonly creature: CreatureInstance
+  readonly registered: PlayerCombatState | undefined
+  readonly live: LiveCharacter
+  readonly flags: string
+}
+
+/** 전투상태를 등록하고 기본 쿨다운을 소모한 공격 — `lead`는 투명 해제 응답 선두다. */
+interface RegisteredAttack extends Pick<
+  PreparedAttack,
+  'actor' | 'command' | 'now' | 'room' | 'creature'
+> {
+  readonly state: PlayerCombatState
+  readonly lead: readonly ServerEvent[]
+}
+
+/** (2)~(7) 사전 검사와 대상 해석(부작용 없음). 거부·조립 오류면 응답할 error 이벤트를 돌려준다. */
 function prepareAttack(
   deps: AttackHandlerDeps,
-  command: Extract<ClientCommand, { type: 'combat:attack' }>,
+  command: AttackCommand,
   actor: ActorContext,
-) {
+): ServerEvent | PreparedAttack {
   // (2) 시각을 1회만 읽는다 — 쿨다운 비교·flags 만료·전투 컨텍스트가 같은 시점을 봐야 한다.
   const now = deps.now()
 
@@ -270,9 +292,9 @@ function prepareAttack(
 
   return { actor, command, now, room, creature, registered, live, flags }
 }
-type PreparedAttack = Exclude<ReturnType<typeof prepareAttack>, ServerEvent>
 
-function registerAttack(deps: AttackHandlerDeps, target: PreparedAttack) {
+/** (7b)~(9) 은신·투명 해제 → 전투상태 등록 → 기본 쿨다운 소모. */
+function registerAttack(deps: AttackHandlerDeps, target: PreparedAttack): RegisteredAttack {
   const { actor, live, flags, now, registered } = target
   // (7b) 은신 해제(#247, command5.c:130) — 대상 해석 뒤·타이머 세팅 앞. undefined(미연결 등)면 명령을 끊지
   //      않고 조회한 엔트리로 폴백한다. 해제로 엔트리가 바뀌었으면 같은 `now`로 flags를 다시 합성해
@@ -314,9 +336,12 @@ function registerAttack(deps: AttackHandlerDeps, target: PreparedAttack) {
     lead,
   }
 }
-type RegisteredAttack = ReturnType<typeof registerAttack>
 
-function executeAttack(deps: AttackHandlerDeps, attack: RegisteredAttack) {
+/** (10)~(11) 오프너 실행 → 기여자·관찰자 통지 → 쿨다운 증분. */
+function executeAttack(
+  deps: AttackHandlerDeps,
+  attack: RegisteredAttack,
+): ServerEvent | readonly ServerEvent[] {
   const { state, actor, command, room, now, creature, lead } = attack
   // (10) 공격 판정 일체를 오프너에 위임한다. 원장은 이 몬스터 전용이어야 한다 — 단일 원장을 쓰면
   //     다른 몬스터에 준 데미지가 합산돼 사망 보상이 부풀려진다(creatureLedgers.ts 헤더).
@@ -360,11 +385,12 @@ function executeAttack(deps: AttackHandlerDeps, attack: RegisteredAttack) {
   return finishAttack(deps, attack, result.outcome)
 }
 
+/** (12) 공격자 재조회 → 되쓰기·마킹 → 응답. */
 function finishAttack(
   deps: AttackHandlerDeps,
   attack: RegisteredAttack,
-  outcome: Parameters<typeof judgementFields>[1],
-) {
+  outcome: AttackOutcome,
+): ServerEvent | readonly ServerEvent[] {
   const { state, actor, command, room, now, creature, lead } = attack
   // (12) ★ 되쓰기 직전 재조회 — 공격 도중 사망 seam이 엔트리를 교체했을 수 있다(위 헤더 참조).
   //      미등록은 이 토픽에 없는 상태이므로 조립 오류로 격리한다.

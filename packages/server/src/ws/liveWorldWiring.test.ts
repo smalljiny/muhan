@@ -16,8 +16,14 @@ import {
   createSendToCharacter,
 } from './liveWorldWiring.js'
 import type { UpDmgExpiryWiringDeps } from './upDmgExpiryWiring.js'
-
 import { makeCharacter, makeRoom, NOW_TICK, makeBundle } from './liveWorldWiring.testutil.js'
+
+/**
+ * liveWorldWiring — 라이브 월드 의존 묶음을 진입 코어·이동·수명 어댑터·방 리졸버로 파생하는 순수 팩토리
+ * (Story 7). 팩토리는 transport 없이 단위 테스트 가능해야 하며(#5), transport 결합은 assembleRoomChannelPort
+ * 하나에 격리한다. 채팅 전파는 wiring 레벨(2세션 하네스 아님)로 검증한다(#6).
+ */
+
 // 만료 슬롯 처리기 생성 pass-through spy — `.harness/rules/testing.md` "비즈니스 로직 mock 금지"의 문서화된
 // 예외다(combatWiring.test.ts 관례). 처리기는 루틴을 클로저에 가둬 슬롯 쪽 참조를 관찰할 창구가 없으므로,
 // 생성 인자만 잡아 두고 실제 구현에 위임한다(동작 불변). 잠력격발 명령 deps와의 참조 동일성(D21)에 쓴다.

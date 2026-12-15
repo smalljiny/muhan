@@ -41,7 +41,8 @@ import {
   type ReleaseInvisibility,
 } from '../invisibilityRelease.js'
 import type { BroadcastVisibility } from '../presenceBroadcaster.js'
-import { createAttackHandler, type AttackHandlerDeps } from './attack.js'
+import { createAttackHandler } from './attack.js'
+import type { AttackHandlerDeps } from './combatHandlerDeps.js'
 
 /**
  * attack 핸들러 테스트 공용 하네스 — `attack.test.ts`와 `attack.observers.test.ts`가 함께 쓴다.

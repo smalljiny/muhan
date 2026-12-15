@@ -69,5 +69,3 @@ export function statsOf(
   if (stats?.type !== 'character:stats') throw new Error('character:stats 없음')
   return stats
 }
-
-// ── 연결 격리 ────────────────────────────────────────────────────────────────

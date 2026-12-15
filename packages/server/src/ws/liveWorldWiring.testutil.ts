@@ -5,11 +5,6 @@ import { createInstanceIdAllocator } from '../world/spawn.js'
 import { makeExitTo, makeRoom as makeRoomBase } from '../world/roomFixtures.testutil.js'
 import { type LiveWorldWiringBundle } from './liveWorldWiring.js'
 
-/**
- * liveWorldWiring — 라이브 월드 의존 묶음을 진입 코어·이동·수명 어댑터·방 리졸버로 파생하는 순수 팩토리
- * (Story 7). 팩토리는 transport 없이 단위 테스트 가능해야 하며(#5), transport 결합은 assembleRoomChannelPort
- * 하나에 격리한다. 채팅 전파는 wiring 레벨(2세션 하네스 아님)로 검증한다(#6).
- */
 export function makeCharacter(id: string, currentRoom: number): Character {
   return {
     _id: id,

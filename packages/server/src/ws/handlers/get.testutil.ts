@@ -169,5 +169,3 @@ export function makeSword(
 export function run(deps: GetHandlerDeps, command: ClientCommand): readonly ServerEvent[] {
   return normalizeHandlerEvents(createGetHandler(deps)(command, actor))
 }
-
-// ── 성공 경로 ────────────────────────────────────────────────────────────────

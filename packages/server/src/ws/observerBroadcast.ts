@@ -149,8 +149,8 @@ function sendObserved(
   room: RoomNode,
   actorId: string,
   broadcast: ObserverBroadcast,
-  exclude: Set<string>,
-) {
+  exclude: ReadonlySet<string>,
+): void {
   const name = deps.resolveCharacterName(actorId)
   if (name === undefined || name === '') return
   const observed = broadcast.observed(name)
@@ -163,7 +163,11 @@ function sendObserved(
   )
 }
 
-function sendDeathRoom(deps: ObserverBroadcastDeps, room: RoomNode, exclude: Set<string>) {
+function sendDeathRoom(
+  deps: ObserverBroadcastDeps,
+  room: RoomNode,
+  exclude: ReadonlySet<string>,
+): void {
   const project = createRoomViewProjector(room, deps.resolveCharacterName, deps.resolveActorFlags)
   deps.sendToRoom(room, (observerId) => ({ type: 'world:room', ...project(observerId) }), exclude)
 }

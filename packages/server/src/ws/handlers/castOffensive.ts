@@ -1,4 +1,3 @@
-import type { CastHandlerDeps } from './combatHandlerDeps.js'
 import {
   type Character,
   spellByNo,
@@ -8,6 +7,7 @@ import {
   type RoomNode,
   type ServerEvent,
 } from 'shared'
+import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { projectRoomView } from '../../world/roomView.js'
 import { assemblePlayerCombatState, toCarry } from '../../combat/assemblePlayerCombatState.js'
 import { applyVitals } from '../../combat/applyVitals.js'
@@ -17,23 +17,27 @@ import { toCaster } from '../../magic/caster.js'
 import { castOffensiveAt, castOffensiveSelf } from '../../magic/castOffensive.js'
 import { spellCooldownSeconds } from '../../magic/castCooldown.js'
 import { applyRealmGrowth } from '../../magic/realmGrowth.js'
-import { checkCasterGates, resolveCastTarget } from '../castGates.js'
+import {
+  type CastGateResult,
+  type CastTargetResult,
+  type CastTargetSelector,
+  checkCasterGates,
+  resolveCastTarget,
+} from '../castGates.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { notifyContributors } from '../notifyContributors.js'
 import { refreshCombatState } from '../refreshCombatState.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
 import { withOpenerAwards } from '../withOpenerAwards.js'
-import { buildMagicCastEvent, buildMagicObservedEvent, type CastExecution } from './castEvents.js'
-import { castUnveil } from './castUnveil.js'
 import { withLead } from '../invisibilityRelease.js'
+import { buildMagicCastEvent, buildMagicObservedEvent, type CastExecution } from './castEvents.js'
+import { castUnveil, type CastUnveilResult } from './castUnveil.js'
+import type { CastHandlerDeps } from './combatHandlerDeps.js'
 
-import type { CastGateResult, CastTargetResult, CastTargetSelector } from '../castGates.js'
-import type { CastUnveilResult } from './castUnveil.js'
-import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
-
-interface OffensiveInput {
-  readonly command: Extract<ClientCommand, { type: 'progress:cast' }>
+/** 공격 주문 경로 입력 — cast 핸들러가 게이트 ①~⑥·은신 해제를 마친 뒤의 스냅샷. */
+export interface OffensiveCastInput {
+  readonly command: Extract<ClientCommand, { readonly type: 'progress:cast' }>
   readonly casterId: string
   readonly live: LiveCharacter
   readonly flags: string
@@ -42,7 +46,9 @@ interface OffensiveInput {
   readonly registered: PlayerCombatState | undefined
   readonly selector: CastTargetSelector
 }
+
 type OffensiveSpell = Extract<CastGateResult, { kind: 'offensive' }>
+
 /** 몬스터 대상 실행 — 오프너 범위 수집기를 이 호출에만 켜고 수령자 id를 `end()` 전에 복사한다. */
 function castAtCreature(
   deps: CastHandlerDeps,
@@ -69,8 +75,47 @@ function castAtCreature(
   return { kind: 'creature', creature, result }
 }
 
-export function createCastOffensive(deps: CastHandlerDeps) {
-  return (input: OffensiveInput, spellGate: OffensiveSpell) => {
+/**
+ * 공격 주문 경로 팩토리 — `castOffensiveAt`(몬스터)·`castOffensiveSelf`(자기)를 명령에 연결한다.
+ * 게이트 ①~⑥·은신 해제는 cast 핸들러가 끝냈고, 시각·플래그도 거기서 읽은 값을 입력으로 받는다.
+ *
+ * 단계: 조립 → 게이트 ⑦·⑧ → 투명 해제 → 대상 해석 → 전투상태 등록 → 실행(몬스터·자기) → 기여자·관찰자 통지 →
+ * 반영 → 응답.
+ *
+ * ## 투명 해제 (#229, 스펙 §3.8)
+ * 오라클 `offensive_spell`은 마나·습득 게이트 뒤·대상 탐색 전에 PINVIS를 푼다(magic1.c:846-851). 포트도 ⑦·⑧
+ * (`checkCasterGates`) 통과 직후·`resolveCastTarget` 전에 `castUnveil`(cause `'offensive'`)로 푼다 — ①~⑧ 거부는
+ * 풀지 않고 대상 거부·성공은 푼다. 활성 투명이었으면 응답 첫 자리에 `world:unveiled`를 싣는다. 해제로 엔트리가
+ * 바뀌면 같은 `now`로 flags를 다시 합성하고 같은 carry로 재조립해 전투상태에 PINVIS가 남지 않는다. 디버프
+ * 4종은 `castDebuff.ts`가 같은 단계를 쓰고, 지원 경로는 풀지 않는다(D9).
+ *
+ * ## ①~⑥ 통과 뒤에만 조립하고, 게이트·대상을 통과한 뒤에만 등록한다
+ * ①~⑥은 플래그·방·등록 상태의 `nextCastAt`(미등록 0)만으로 판정한다 — 조립(인벤토리 비례 비용)은 그 뒤다.
+ * ⑦·⑧용 시전자는 `assemblePlayerCombatState`로 **순수 조립**한 상태에서 만든다(등록 상태가 있으면 hp·mp·
+ * 대기시간을 carry로 이어받는다). 거부 갈래는 전투 레지스트리·몬스터를 건드리지 않고 시전 결과(HP·MP·영역·
+ * 대기시간)를 문서에 쓰지 않는다(G2). 예외는 cast 핸들러의 은신 해제다 — ⑥ 이후 거부(⑦·⑧·대상 거부 포함)는 그 해제가
+ * 이미 라이브 엔트리 교체·마킹·`revealed` 방송을 마친 뒤다.
+ *
+ * ## ★ 실행 뒤 라이브 엔트리를 다시 읽는다
+ * 몬스터를 처치하면 사망 seam이 경험치를 올린 새 엔트리를 등록한다 — 시작 시점 `live`로 되쓰면 그
+ * 경험치가 조용히 사라진다(attack.ts 헤더와 같은 불변식). 되쓰기 직전에 재조회한다.
+ *
+ * ## 반영 순서 (스펙 §3.3)
+ * 재조회 → `applyVitals`(HP·MP) → (hit) `applyRealmGrowth` → (hit·self) 등록 상태 `nextCastAt = now +
+ * spellCooldownSeconds(class)` → `liveRegistry.register` → `refreshCombatState`(`toCarry`가 `nextCastAt`을
+ * 이어받는다) → `markCharacterDirty` 1회. `failed`·`mage-only`는 대기시간을 걸지 않는다(D6).
+ *
+ * 반환:
+ *   - 성공 → `[magic:cast, character:stats]`, 처치면 `world:room`을 세 번째로 덧붙인다. correlationId 없음.
+ *     활성 투명을 풀었으면 성공·대상 거부 응답 맨 앞에 `world:unveiled`가 붙는다(#229).
+ *   - 관찰자(시전자 제외)는 `hit`·`self`에서만 `magic:observed`(처치면 뒤이어 `world:room`)를 받는다.
+ *   - 게이트·대상 거부 → `error{rule_rejected}`(id 반향). 재조회 실패 → `error{internal}`.
+ *   - 재조회 실패 갈래는 실행 결과(MP 소비·피해·처치)가 이미 반영된 부분 반영 상태로 internal을 돌려준다(attack 선례).
+ */
+export function createCastOffensive(
+  deps: CastHandlerDeps,
+): (input: OffensiveCastInput, spellGate: OffensiveSpell) => ServerEvent | readonly ServerEvent[] {
+  return (input, spellGate) => {
     const { live, flags, registered, command, casterId, now, room, selector } = input
     // 전투상태 순수 조립 — 진행 중 전투의 hp·mp·대기시간은 등록 상태에서 이어받는다. 등록은 게이트 뒤다.
     const assembled = assemblePlayerCombatState(
@@ -114,14 +159,15 @@ export function createCastOffensive(deps: CastHandlerDeps) {
   }
 }
 
+/** 등록 → 실행 → 관찰자 통지. 되쓰기와 응답은 `finishOffensive`가 잇는다. */
 function executeOffensive(
   deps: CastHandlerDeps,
-  input: OffensiveInput,
+  input: OffensiveCastInput,
   gate: OffensiveSpell,
   unveil: CastUnveilResult,
   spellName: string,
   target: Exclude<CastTargetResult, { kind: 'rejected' }>,
-) {
+): ServerEvent | readonly ServerEvent[] {
   const { casterId, room, now } = input
   const { state } = unveil
   // 게이트·대상을 모두 통과했다 — 이제 등록한다(실행이 이 객체를 in-place로 갱신한다).
@@ -162,12 +208,13 @@ interface OffensiveOutcome {
   readonly killed: boolean
 }
 
+/** 시전자 재조회 → 되쓰기·재조립·마킹 → 응답. */
 function finishOffensive(
   deps: CastHandlerDeps,
-  input: OffensiveInput,
+  input: OffensiveCastInput,
   gate: OffensiveSpell,
   outcome: OffensiveOutcome,
-) {
+): ServerEvent | readonly ServerEvent[] {
   const { casterId, now, command } = input
   const { unveil, execution } = outcome
   const { state } = unveil
@@ -205,10 +252,10 @@ function finishOffensive(
 
 function offensiveEvents(
   deps: CastHandlerDeps,
-  input: OffensiveInput,
+  input: OffensiveCastInput,
   outcome: OffensiveOutcome,
   character: Character,
-) {
+): readonly ServerEvent[] {
   const { room, casterId, now } = input
   const { unveil, spellName, execution, killed } = outcome
   const events: ServerEvent[] = [
