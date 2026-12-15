@@ -353,7 +353,7 @@ const HELD_DICE_LIMIT = 100
 
 /**
  * readyGate 입력 — object의 instance + template 무기 스탯 + 점유 슬롯 + 착용 주체 + 소유자 일치 여부.
- * isBoundOwner는 오라클 `strcmp(obj->key[2], ply->name)==0`(command3.c:820)의 명시 입력이다 — `resolveReady`가 `wearActor.ts`의 `isBoundOwner`로 판정해 넘긴다(#201).
+ * isBoundOwner는 오라클 `strcmp(obj->key[2], ply->name)==0`(command3.c:831)의 명시 입력이다 — `resolveReady`가 `wearActor.ts`의 `isBoundOwner`로 판정해 넘긴다(#201).
  */
 export interface ReadyParams {
   readonly flags: string
