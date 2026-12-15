@@ -1,69 +1,67 @@
 import type { CastHandlerDeps } from './combatHandlerDeps.js'
-import {
-  spellByNo,
-  type ClientCommand,
-  type CreatureInstance,
-  type OspellEntry,
-  type RoomNode,
-  type ServerEvent,
-} from 'shared'
+import { type ClientCommand, type ServerEvent } from 'shared'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
-import { projectRoomView } from '../../world/roomView.js'
 import { composeCharacterFlags } from '../../character/flags.js'
-import { assemblePlayerCombatState, toCarry } from '../../combat/assemblePlayerCombatState.js'
-import { applyVitals } from '../../combat/applyVitals.js'
-import { toCombatant } from '../../combat/combatant.js'
-import type { PlayerCombatState } from '../../combat/playerState.js'
-import { toCaster } from '../../magic/caster.js'
-import { castOffensiveAt, castOffensiveSelf } from '../../magic/castOffensive.js'
-import { spellCooldownSeconds } from '../../magic/castCooldown.js'
-import { applyRealmGrowth } from '../../magic/realmGrowth.js'
-import {
-  castTargetSelectorOf,
-  checkCasterGates,
-  checkSpellGates,
-  resolveCastTarget,
-} from '../castGates.js'
-import { characterStatsEvent } from '../characterStatsEvent.js'
-import { notifyContributors } from '../notifyContributors.js'
-import { refreshCombatState } from '../refreshCombatState.js'
+import { type CastTargetSelector, castTargetSelectorOf, checkSpellGates } from '../castGates.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
-import { broadcastToObservers } from '../observerBroadcast.js'
-import { withOpenerAwards } from '../withOpenerAwards.js'
-import { buildMagicCastEvent, buildMagicObservedEvent, type CastExecution } from './castEvents.js'
 import { createCastBuff } from './castBuff.js'
 import { createCastDebuff } from './castDebuff.js'
 import { createCastSupport } from './castSupport.js'
-import { castUnveil } from './castUnveil.js'
-import { withLead } from '../invisibilityRelease.js'
+
+import { createCastOffensive } from './castOffensive.js'
 
 export type { CastHandlerDeps } from './combatHandlerDeps.js'
 
-/** 몬스터 대상 실행 — 오프너 범위 수집기를 이 호출에만 켜고 수령자 id를 `end()` 전에 복사한다. */
-function castAtCreature(
+function prepareCast(
   deps: CastHandlerDeps,
-  state: PlayerCombatState,
-  casterId: string,
-  creature: CreatureInstance,
-  cast: { readonly spellNo: number; readonly osp: OspellEntry },
-  scene: { readonly room: RoomNode; readonly now: number },
-): CastExecution {
-  // 원장은 이 몬스터 전용이어야 한다(creatureLedgers.ts 헤더). 수집기는 이 호출에만 켠다.
-  const { value: result, awardedIds } = withOpenerAwards(deps, () =>
-    castOffensiveAt(toCaster(state), casterId, toCombatant(creature), cast.spellNo, cast.osp, {
-      rng: deps.rng,
-      room: scene.room,
-      now: scene.now,
-      fireCreatureDeath: deps.fireCreatureDeath,
-      firePlayerDeath: deps.firePlayerDeath,
-      ledger: deps.ledgers.for(creature.instanceId),
-      gated: true,
-    }),
-  )
-  // 기여자 통지 — 처치 시 사망 seam이 등록한 최신 문서로 시전자 외 수령자에게 1회씩(시전자는 응답으로 받는다).
-  notifyContributors(deps, awardedIds, casterId, scene.now)
-  return { kind: 'creature', creature, result }
+  command: Extract<ClientCommand, { type: 'progress:cast' }>,
+  actor: ActorContext,
+  selector: CastTargetSelector,
+) {
+  const casterId = actor.characterId
+  const now = deps.now()
+  const live = deps.liveRegistry.get(casterId)
+  if (live === undefined) {
+    return makeErrorEvent('internal', '캐릭터 라이브 상태를 찾을 수 없습니다', command.id)
+  }
+  const flags = composeCharacterFlags(live.character, now)
+  const room = deps.resolveRoom(casterId)
+  if (room === undefined) {
+    return makeErrorEvent('internal', '현재 방을 찾을 수 없습니다', command.id)
+  }
+
+  // 사전 게이트 ①~⑥(부작용 없음) — 조립 없이 플래그·방·등록 상태의 대기시간만으로 거른다.
+  //    조립은 인벤토리 비례 비용이라 거부될 시전에서 돌리지 않는다(근접 공격의 쿨다운 선필터와 같은 이유).
+  const registered = deps.combatRegistry.get(casterId)
+  const spellGate = checkSpellGates({
+    flags,
+    spellQuery: command.spell,
+    room,
+    now,
+    nextCastAt: registered?.nextCastAt ?? 0,
+  })
+
+  // 은신 해제(#247, magic1.c:86) — ⑤ 대기 통과 직후다. ①~⑤ 거부는 풀지 않고, ⑥ 거부(`passedWait`)·통과는
+  //    푼다(이후 ⑦·⑧·대상 거부도 이미 풀린 상태). undefined(미연결 등)면 명령을 끊지 않고 조회한 엔트리로
+  //    폴백한다. 해제로 엔트리가 바뀌었으면 같은 `now`로 flags를 다시 합성해 조립·대상 해석에 PHIDDN이
+  //    남지 않게 한다(바뀌지 않았으면 기존 스냅샷 그대로 — 합성 1회 유지).
+  const current =
+    spellGate.ok || spellGate.passedWait ? (deps.releaseStealth(casterId) ?? live) : live
+  if (!spellGate.ok) return makeErrorEvent('rule_rejected', spellGate.message, command.id)
+  const casterFlags = current === live ? flags : composeCharacterFlags(current.character, now)
+
+  const input = {
+    command,
+    casterId,
+    live: current,
+    flags: casterFlags,
+    room,
+    now,
+    registered,
+    selector,
+  }
+  return { spellGate, input }
 }
 
 /**
@@ -124,201 +122,32 @@ export function createCastHandler(deps: CastHandlerDeps): CommandHandler {
   const castSupportPath = createCastSupport(deps)
   const castDebuffPath = createCastDebuff(deps)
   const castBuffPath = createCastBuff(deps)
+  const offensive = createCastOffensive(deps)
   return (
     command: ClientCommand,
     actor: ActorContext,
   ): ServerEvent | readonly ServerEvent[] | undefined => {
     // 라우터는 progress:cast에만 이 핸들러를 연결한다 — 형제 핸들러와 같은 방어선.
     if (command.type !== 'progress:cast') return undefined
-    const casterId = actor.characterId
+
     // 대상 지목을 selector로 접는다 — 스키마 계약 위반(대상 필드 둘 이상)은 어느 하나를 고르지 않고 끊는다.
     const selector = castTargetSelectorOf(command)
     if (selector === undefined) {
       return makeErrorEvent('bad_payload', BAD_PAYLOAD_MESSAGE, command.id)
     }
 
-    const now = deps.now()
-    const live = deps.liveRegistry.get(casterId)
-    if (live === undefined) {
-      return makeErrorEvent('internal', '캐릭터 라이브 상태를 찾을 수 없습니다', command.id)
+    const prepared = prepareCast(deps, command, actor, selector)
+    if (!('input' in prepared)) return prepared
+    const { spellGate, input } = prepared
+    switch (spellGate.kind) {
+      case 'support':
+        return castSupportPath({ ...input, spellNo: spellGate.spellNo, spell: spellGate.spell })
+      case 'buff':
+        return castBuffPath({ ...input, rule: spellGate.rule })
+      case 'debuff':
+        return castDebuffPath({ ...input, rule: spellGate.rule })
+      case 'offensive':
+        return offensive(input, spellGate)
     }
-    const flags = composeCharacterFlags(live.character, now)
-    const room = deps.resolveRoom(casterId)
-    if (room === undefined) {
-      return makeErrorEvent('internal', '현재 방을 찾을 수 없습니다', command.id)
-    }
-
-    // 사전 게이트 ①~⑥(부작용 없음) — 조립 없이 플래그·방·등록 상태의 대기시간만으로 거른다.
-    //    조립은 인벤토리 비례 비용이라 거부될 시전에서 돌리지 않는다(근접 공격의 쿨다운 선필터와 같은 이유).
-    const registered = deps.combatRegistry.get(casterId)
-    const spellGate = checkSpellGates({
-      flags,
-      spellQuery: command.spell,
-      room,
-      now,
-      nextCastAt: registered?.nextCastAt ?? 0,
-    })
-
-    // 은신 해제(#247, magic1.c:86) — ⑤ 대기 통과 직후다. ①~⑤ 거부는 풀지 않고, ⑥ 거부(`passedWait`)·통과는
-    //    푼다(이후 ⑦·⑧·대상 거부도 이미 풀린 상태). undefined(미연결 등)면 명령을 끊지 않고 조회한 엔트리로
-    //    폴백한다. 해제로 엔트리가 바뀌었으면 같은 `now`로 flags를 다시 합성해 조립·대상 해석에 PHIDDN이
-    //    남지 않게 한다(바뀌지 않았으면 기존 스냅샷 그대로 — 합성 1회 유지).
-    const current =
-      spellGate.ok || spellGate.passedWait ? (deps.releaseStealth(casterId) ?? live) : live
-    if (!spellGate.ok) return makeErrorEvent('rule_rejected', spellGate.message, command.id)
-    const casterFlags = current === live ? flags : composeCharacterFlags(current.character, now)
-    if (spellGate.kind === 'support') {
-      const { spellNo, spell } = spellGate
-      return castSupportPath({
-        command,
-        casterId,
-        live: current,
-        flags: casterFlags,
-        room,
-        now,
-        registered,
-        spellNo,
-        spell,
-        selector,
-      })
-    }
-    if (spellGate.kind === 'debuff') {
-      return castDebuffPath({
-        command,
-        casterId,
-        live: current,
-        flags: casterFlags,
-        room,
-        now,
-        registered,
-        rule: spellGate.rule,
-        selector,
-      })
-    }
-    if (spellGate.kind === 'buff') {
-      return castBuffPath({
-        command,
-        casterId,
-        live: current,
-        flags: casterFlags,
-        room,
-        now,
-        registered,
-        rule: spellGate.rule,
-        selector,
-      })
-    }
-
-    // 전투상태 순수 조립 — 진행 중 전투의 hp·mp·대기시간은 등록 상태에서 이어받는다. 등록은 게이트 뒤다.
-    const assembled = assemblePlayerCombatState(
-      current,
-      casterFlags,
-      registered === undefined ? undefined : toCarry(registered),
-    )
-
-    // 사전 게이트 ⑦·⑧(부작용 없음) — 조립된 시전자의 class·MP·습득을 본다.
-    const gate = checkCasterGates(toCaster(assembled), spellGate.spellNo, spellGate.osp)
-    if (!gate.ok) return makeErrorEvent('rule_rejected', gate.message, command.id)
-
-    // 투명 해제(#229, magic1.c:846) — ⑦·⑧ 통과 직후·대상 해석 전. 이후 단계는 해제 뒤 flags·재조립 state를 쓰고,
-    //    활성 해제였으면 응답(대상 거부 포함) 첫 자리에 `world:unveiled`가 붙는다.
-    const unveil = castUnveil(deps, {
-      casterId,
-      live: current,
-      flags: casterFlags,
-      state: assembled,
-      registered,
-      now,
-      cause: 'offensive',
-    })
-    const { state } = unveil
-    const spellName = spellByNo(gate.spellNo)?.koreanName
-    if (spellName === undefined) {
-      const internal = makeErrorEvent(
-        'internal',
-        '주문 카탈로그 항목을 찾을 수 없습니다',
-        command.id,
-      )
-      return withLead(unveil.lead, internal)
-    }
-
-    // 대상 해석(부작용 없음) — 이름은 몬스터 먼저, 다음 플레이어. id는 해당 종류만(자기 자신 제외·사람 거부·MUNKIL).
-    const target = resolveCastTarget(deps, room, casterId, unveil.flags, selector)
-    if (target.kind === 'rejected') {
-      return withLead(unveil.lead, makeErrorEvent('rule_rejected', target.message, command.id))
-    }
-
-    // 게이트·대상을 모두 통과했다 — 이제 등록한다(실행이 이 객체를 in-place로 갱신한다).
-    deps.combatRegistry.register(state)
-
-    // 실행 → 관찰자 전송. 관찰자 전송은 몬스터 제거 뒤·시전자 재조회 앞이며 던지지 않는다.
-    const execution: CastExecution =
-      target.kind === 'creature'
-        ? castAtCreature(deps, state, casterId, target.creature, gate, { room, now })
-        : {
-            kind: 'self',
-            result: castOffensiveSelf(toCaster(state), gate.spellNo, gate.osp, state, {
-              rng: deps.rng,
-              room,
-              gated: true,
-            }),
-          }
-    const { result } = execution
-    // 'hit'은 몬스터 실행에서만 나오므로 결과 종류만으로 처치를 판정한다.
-    const killed = result.kind === 'hit' && result.outcome.died
-    broadcastToObservers(deps, room, casterId, {
-      observed: (name) =>
-        buildMagicObservedEvent({ characterId: casterId, name }, spellName, execution),
-      killed,
-      logFields:
-        execution.kind === 'creature'
-          ? { casterId, targetInstanceId: execution.creature.instanceId }
-          : { casterId },
-    })
-
-    // ★ 반영 — 되쓰기 직전 재조회(사망 seam이 엔트리를 교체했을 수 있다).
-    const relive = deps.liveRegistry.get(casterId)
-    if (relive === undefined) {
-      // 투명 해제는 이미 일어났다 — 해제 문구 선두를 유지한다(castDebuff와 같은 순서).
-      return withLead(
-        unveil.lead,
-        makeErrorEvent('internal', '캐릭터 라이브 상태를 찾을 수 없습니다', command.id),
-      )
-    }
-    // 영역 성장은 몬스터 명중만(D13) — 성장량 0이면 applyRealmGrowth가 같은 문서를 돌려준다.
-    const realmGrowth = result.kind === 'hit' ? result.outcome.realmGrowth : 0
-    const character = applyRealmGrowth(
-      applyVitals(relive.character, state),
-      gate.osp.realm,
-      realmGrowth,
-    )
-    if (result.kind === 'hit' || result.kind === 'self') {
-      // 재조립 前에 등록 상태에 쓴다 — `toCarry`가 다음 단계의 새 전투상태로 이어 나른다(D6, 비영속).
-      // registry에서 다시 꺼내는 것은 실행 중 사망 seam이 엔트리를 교체했을 수 있어서다(스펙 §3.3).
-      // 미등록이면 실행에 쓴 state에 써서 대기시간이 우회되지 않게 한다.
-      const registeredState = deps.combatRegistry.get(casterId) ?? state
-      registeredState.nextCastAt = now + spellCooldownSeconds(state.class)
-    }
-    const nextLive = { ...relive, character }
-    deps.liveRegistry.register(nextLive)
-    refreshCombatState(deps, nextLive, now)
-    deps.markCharacterDirty(casterId, character)
-
-    const events: ServerEvent[] = [
-      ...unveil.lead,
-      buildMagicCastEvent(spellName, execution),
-      characterStatsEvent(character, now),
-    ]
-    if (killed) {
-      // 사망 seam이 이미 방 creatures[]에서 제거했다. 다른 점유자는 관찰자 2b 단계에서 받는다.
-      events.push({
-        type: 'world:room',
-        ...projectRoomView(room, deps.resolveCharacterName, {
-          observerId: casterId,
-          resolveActorFlags: deps.resolveActorFlags,
-        }),
-      })
-    }
-    return events
   }
 }
