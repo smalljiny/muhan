@@ -12,7 +12,7 @@ import { toCombatant } from '../../combat/combatant.js'
 import { registerEnemy } from '../../combat/enmity.js'
 import type { PlayerCombatState } from '../../combat/playerState.js'
 import { toCaster, type Caster } from '../../magic/caster.js'
-import { spellCooldownSeconds } from '../../magic/castCooldown.js'
+import { stampSpellCooldown } from '../stampSpellCooldown.js'
 import { applyDebuffToCreature, castDebuff, type DebuffCastResult } from '../../magic/castDebuff.js'
 import type { DebuffCastRule } from '../../magic/debuffSpells.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
@@ -246,8 +246,7 @@ function finishDebuffCaster(
   const character = applyVitals(relive.character, state)
   if (result.kind === 'applied') {
     // 재조립 前에 등록 상태에 쓴다 — `toCarry`가 새 전투상태로 이어 나른다.
-    const registeredState = deps.combatRegistry.get(casterId) ?? state
-    registeredState.nextCastAt = now + spellCooldownSeconds(state.class)
+    stampSpellCooldown(deps, casterId, state, now)
   }
   const nextLive = { ...relive, character }
   deps.liveRegistry.register(nextLive)

@@ -12,7 +12,7 @@ import { applyVitals } from '../../combat/applyVitals.js'
 import { CARETAKER } from '../../combat/constants.js'
 import type { PlayerCombatState } from '../../combat/playerState.js'
 import { toCaster, type Caster } from '../../magic/caster.js'
-import { spellCooldownSeconds } from '../../magic/castCooldown.js'
+import { stampSpellCooldown } from '../stampSpellCooldown.js'
 import { castSupport } from '../../magic/castSupport.js'
 import { consumeDaily, fullHealDailyMax, type DailyCounter } from '../../magic/dailyLimit.js'
 import type { SupportSpell } from '../../magic/supportSpells.js'
@@ -283,9 +283,8 @@ function applyRestored(
     const applied = applySupportEffect(deps, targetId, effect, now, casterId)
     if (applied && targetId !== casterId) recipients.push(targetId)
   }
-  // 4단계 refresh가 등록 객체를 교체했을 수 있어 다시 읽는다.
-  const current = deps.combatRegistry.get(casterId) ?? state
-  current.nextCastAt = now + spellCooldownSeconds(state.class)
+  // 4단계 refresh가 등록 객체를 교체했을 수 있어 헬퍼가 다시 읽는다.
+  stampSpellCooldown(deps, casterId, state, now)
   return recipients
 }
 

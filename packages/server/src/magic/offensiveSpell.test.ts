@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 import { REALM, OSPELL_GRID, SPELL_NO, approve, goldenFixtureSchema } from 'shared'
 import { SpellDispatch } from './dispatch.js'
+import { ITEM_DELIVERIES } from './castContext.js'
 import { toCombatant } from '../combat/combatant.js'
 import { F_SET, MRMAGI } from '../world/hexFlags.js'
 import { MAGE } from '../combat/constants.js'
@@ -33,9 +34,25 @@ import {
  * 데미지 순서: max(1) → 저항(creature만) → m=min(hpBefore,dmg) → ledger(m) → hp-=dmg → death once.
  */
 
+/** 방 realm 플래그와 같은 realm 주문 쌍(강화 ×2, magic1.c:868-891). */
+const SAME_REALM_ROOMS: readonly (readonly [number, number])[] = [
+  [REARTH, REALM.EARTH],
+  [RWINDR, REALM.WIND],
+  [RFIRER, REALM.FIRE],
+  [RWATER, REALM.WATER],
+]
+
+/** 방 realm 플래그와 상극 realm 주문 쌍(약화 min(-bns,-5)) — 물↔불, 바람↔땅. */
+const OPPOSING_REALM_ROOMS: readonly (readonly [number, number])[] = [
+  [RWATER, REALM.FIRE],
+  [RFIRER, REALM.WATER],
+  [RWINDR, REALM.EARTH],
+  [REARTH, REALM.WIND],
+]
+
 // ── T5.2 bns 계산 ────────────────────────────────────────────────────────────
-describe('computeBns — T5.2 gated 한정 bns', () => {
-  it('gated=false면 bns=0(아이템 경로 — mprofic·상성 없음)', () => {
+describe('computeBns — T5.2 지능·숙련 bns(CAST 한정)', () => {
+  it('gated=false면 중립 방에서 bns=0(아이템 경로 — 지능·숙련 없음)', () => {
     const caster = makeCaster({ intBonus: 5, realm: [3072, 0, 0, 0] })
     const osp = makeOsp({ realm: REALM.EARTH, bonusType: 1 })
     const { ctx } = makeCtx([], { gated: false })
@@ -69,30 +86,18 @@ describe('computeBns — T5.2 gated 한정 bns', () => {
 })
 
 // ── T5.3 방 상성 ─────────────────────────────────────────────────────────────
-describe('computeBns — T5.3 방 상성(gated 한정)', () => {
+describe('computeBns — T5.3 방 상성(CAST bns)', () => {
   const caster = () => makeCaster({ intBonus: 4, realm: [0, 0, 0, 0] }) // base bns=4
 
   it('동속성 강화 ×2 (4개 상극 쌍)', () => {
-    const pairs: readonly [number, number][] = [
-      [REARTH, REALM.EARTH],
-      [RWINDR, REALM.WIND],
-      [RFIRER, REALM.FIRE],
-      [RWATER, REALM.WATER],
-    ]
-    for (const [roomBit, realm] of pairs) {
+    for (const [roomBit, realm] of SAME_REALM_ROOMS) {
       const { ctx } = makeCtx([], { gated: true, room: roomWith(roomBit) })
       expect(computeBns(caster(), makeOsp({ realm, bonusType: 2 }), ctx)).toBe(8) // 4*2
     }
   })
 
   it('반대속성 약화 min(-bns,-5) (물↔불, 바람↔땅)', () => {
-    const pairs: readonly [number, number][] = [
-      [RWATER, REALM.FIRE], // 물방+불 → 약화
-      [RFIRER, REALM.WATER], // 불방+물 → 약화
-      [RWINDR, REALM.EARTH], // 바람방+땅 → 약화
-      [REARTH, REALM.WIND], // 땅방+바람 → 약화
-    ]
-    for (const [roomBit, realm] of pairs) {
+    for (const [roomBit, realm] of OPPOSING_REALM_ROOMS) {
       const { ctx } = makeCtx([], { gated: true, room: roomWith(roomBit) })
       // base bns=4 → min(-4,-5) = -5
       expect(computeBns(caster(), makeOsp({ realm, bonusType: 2 }), ctx)).toBe(-5)
@@ -104,6 +109,30 @@ describe('computeBns — T5.3 방 상성(gated 한정)', () => {
     const { ctx } = makeCtx([], { gated: true, room: roomWith(RWATER) })
     // 물방+불 realm → min(-10,-5) = -10
     expect(computeBns(bigCaster, makeOsp({ realm: REALM.FIRE, bonusType: 2 }), ctx)).toBe(-10)
+  })
+})
+
+// ── 아이템 경로 방 상성(D9) ──────────────────────────────────────────────────
+/**
+ * 원본은 bns(지능·숙련)만 `if(how == CAST)`로 더하고(magic1.c:853-866), 방 상성 블록(:868-891)은 how와 무관하다.
+ * 그래서 아이템 경로의 bns=0에도 상성이 적용된다 — 같은 realm은 `0*2=0`, 상극 realm은 `MIN(-0,-5) = -5`.
+ */
+describe('computeBns — 아이템 경로 방 상성(D9)', () => {
+  // 지능·숙련이 커도 아이템 경로에서는 더하지 않는다.
+  const strongCaster = () => makeCaster({ intBonus: 5, realm: [3072, 3072, 3072, 3072] })
+
+  it.each(ITEM_DELIVERIES)('상극 방에서 아이템 경로 bns는 -5 — %s', (delivery) => {
+    for (const [roomBit, realm] of OPPOSING_REALM_ROOMS) {
+      const { ctx } = makeCtx([], { delivery, room: roomWith(roomBit) })
+      expect(computeBns(strongCaster(), makeOsp({ realm, bonusType: 3 }), ctx)).toBe(-5)
+    }
+  })
+
+  it.each(ITEM_DELIVERIES)('같은 realm 방에서 아이템 경로 bns는 0 — %s', (delivery) => {
+    for (const [roomBit, realm] of SAME_REALM_ROOMS) {
+      const { ctx } = makeCtx([], { delivery, room: roomWith(roomBit) })
+      expect(computeBns(strongCaster(), makeOsp({ realm, bonusType: 3 }), ctx)).toBe(0)
+    }
   })
 })
 

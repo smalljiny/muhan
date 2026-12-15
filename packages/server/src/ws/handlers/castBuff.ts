@@ -13,7 +13,7 @@ import type { BuffCastRule } from '../../magic/buffSpells.js'
 import { castBuff, type BuffCastResult } from '../../magic/castBuff.js'
 import { isBuffActive } from '../../magic/spellDuration.js'
 import { toCaster, type Caster } from '../../magic/caster.js'
-import { spellCooldownSeconds } from '../../magic/castCooldown.js'
+import { stampSpellCooldown } from '../stampSpellCooldown.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { isFightingInRoom } from '../../world/moveGates.js'
 import { applyBuffEffect } from '../applyBuffEffect.js'
@@ -282,9 +282,8 @@ function finishBuffCaster(
   if (relive === undefined) return undefined
   const character = applyVitals(relive.character, state)
   if (result.kind === 'applied') {
-    // 재조립 前에 등록 상태에 쓴다 — 6단계 refresh가 등록 객체를 교체했을 수 있어 다시 읽는다.
-    const registeredState = deps.combatRegistry.get(casterId) ?? state
-    registeredState.nextCastAt = now + spellCooldownSeconds(state.class)
+    // 재조립 前에 등록 상태에 쓴다 — 6단계 refresh가 등록 객체를 교체했을 수 있어 헬퍼가 다시 읽는다.
+    stampSpellCooldown(deps, casterId, state, now)
   }
   const nextLive = { ...relive, character }
   deps.liveRegistry.register(nextLive)

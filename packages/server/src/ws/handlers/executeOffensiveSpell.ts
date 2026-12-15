@@ -1,0 +1,261 @@
+import type { Character, CreatureInstance, OspellEntry, RoomNode, ServerEvent } from 'shared'
+import { projectRoomView } from '../../world/roomView.js'
+import { toCombatant } from '../../combat/combatant.js'
+import type { PlayerCombatState } from '../../combat/playerState.js'
+import { toCaster } from '../../magic/caster.js'
+import { castContextOf, type ItemDelivery, type SpellDelivery } from '../../magic/castContext.js'
+import { castOffensiveAt, castOffensiveSelf } from '../../magic/castOffensive.js'
+import { applyRealmGrowth } from '../../magic/realmGrowth.js'
+import type { CastTargetResult } from '../castGates.js'
+import { characterStatsEvent } from '../characterStatsEvent.js'
+import { notifyContributors } from '../notifyContributors.js'
+import { makeErrorEvent } from '../serverEvent.js'
+import { broadcastToObservers } from '../observerBroadcast.js'
+import { withOpenerAwards } from '../withOpenerAwards.js'
+import { writeBackCaster } from '../writeBackCaster.js'
+import { buildMagicCastEvent, buildMagicObservedEvent, type CastExecution } from './castEvents.js'
+import { castUnveil, type CastUnveilInput, type CastUnveilResult } from './castUnveil.js'
+import type { CastHandlerDeps } from './combatHandlerDeps.js'
+
+/**
+ * executeOffensiveSpell — 공격 주문의 "게이트 뒤 실행부"를 전달 경로(delivery)와 함께 실행한다(magic1.c:894-1200,
+ * offensive_spell 실행부). CAST 경로(`castOffensive.ts`)와 아이템 사용 명령(마셔·읽어·zap·사용)이 함께 쓴다.
+ *
+ * 단계: (아이템 경로) 투명 해제 → 전투상태 등록 → 실행(몬스터·자기) → 기여자·관찰자 통지 → 되쓰기
+ * (`writeBackCaster`, 영역 성장은 변환으로) → 응답.
+ *
+ * ## 입력 경계
+ * 게이트(①~⑧)·대상 해석은 호출자가 끝낸다. 입력은 이미 해석된 대상과 delivery, 투명 해제 단계다. 두 값은
+ * 판별 유니온으로 묶여 어긋난 조합은 컴파일 오류다.
+ *   - CAST 경로는 ⑦·⑧ 뒤·대상 해석 전에 이미 투명을 풀었으므로(#229) 결과(`released`)를 넘긴다.
+ *   - 아이템 경로는 실행 직전에 `castUnveil('offensive')`를 부르도록(`release-before-execute`) 넘긴다. 원본은
+ *     how와 무관하게 PINVIS를 푼다(magic1.c:846-851).
+ *
+ * ## 경로 분기 (OQ4 공격 행)
+ * 마나 차감·bns(지능·숙련)·tier5 도술사 검사는 실행 코어가 delivery로 가른다(castOffensive.ts·offensiveSpell.ts).
+ * 영역 성장·적대 등록은 how와 무관하므로(magic1.c:1125-1132) 아이템 경로에도 반영한다. 주문별 연출 문구(:930-990)는
+ * 입력 주문명 접두 비교라 아이템 경로에서 사실상 나오지 않으므로 싣지 않는다. 와이어 이벤트에 delivery를 싣는
+ * 일은 명령 Story가 맡는다 — 지금은 이벤트 빌더 시그니처를 그대로 쓴다.
+ *
+ * ## 대기시간은 실행기 밖이다
+ * 실행기는 어떤 경로에서도 `nextCastAt`을 건드리지 않는다. 규칙은 `ws/stampSpellCooldown.ts`에 한 번 적었다.
+ *
+ * ## 응답 형태
+ * `events`는 항상 배열이다. 재조회 실패 응답(`[...해제 선두, error{internal}]`)도 형태만 배열로 통일했다 — 예전
+ * CAST 경로는 선두가 없으면 단일 이벤트를 돌려줬지만 라우터가 배열로 정규화하므로 전송 결과는 같다.
+ */
+
+/** 해석된 공격 대상 — 몬스터 또는 자기 자신(대상 거부는 호출자가 끝냈다). */
+export type OffensiveTarget = Exclude<CastTargetResult, { kind: 'rejected' }>
+
+/** 실행할 공격 주문 — 주문번호·격자 행·표시 이름. */
+export interface OffensiveSpellRef {
+  readonly spellNo: number
+  readonly osp: OspellEntry
+  readonly spellName: string
+}
+
+/** CAST 경로 — 호출자가 이미 투명을 푼 결과를 넘긴다. */
+interface CastPathFields {
+  readonly delivery: 'cast'
+  readonly unveil: { readonly kind: 'released'; readonly result: CastUnveilResult }
+}
+
+/** 아이템 경로 — 실행기가 실행 직전에 투명을 푼다(cause는 실행기가 `'offensive'`로 채운다). */
+interface ItemPathFields {
+  readonly delivery: ItemDelivery
+  readonly unveil: {
+    readonly kind: 'release-before-execute'
+    readonly input: Omit<CastUnveilInput, 'cause'>
+  }
+}
+
+/** 투명 해제 단계 — 경로 갈래의 `unveil` 필드. */
+export type OffensiveUnveilStep = (CastPathFields | ItemPathFields)['unveil']
+
+/** 실행기 입력 — delivery와 투명 해제 단계를 판별 유니온으로 묶는다. */
+export type OffensiveExecutionInput = {
+  readonly casterId: string
+  readonly room: RoomNode
+  readonly now: number
+  /** 재조회 실패 `error{internal}`에 반향할 명령 id. */
+  readonly correlationId: string | undefined
+  readonly spell: OffensiveSpellRef
+  readonly target: OffensiveTarget
+} & (CastPathFields | ItemPathFields)
+
+export interface OffensiveExecutionResult {
+  /**
+   * 효과 성공(원본 반환 `n`: hit·self). 되쓰기(라이브 재조회) 실패도 false다 — 호출자는 소비·대기시간 기록을
+   * 하지 않는다. 실행 결과(피해·처치)는 이미 적용된 부분 반영 상태다(attack 선례).
+   */
+  readonly succeeded: boolean
+  readonly events: readonly ServerEvent[]
+}
+
+/** 실행기가 실제로 읽는 seam — 실행 코어·오프너 수집기·통지·관찰자 전송·되쓰기·투명 해제. */
+export type ExecuteOffensiveSpellDeps = Pick<
+  CastHandlerDeps,
+  | 'combatRegistry'
+  | 'liveRegistry'
+  | 'markCharacterDirty'
+  | 'rng'
+  | 'ledgers'
+  | 'fireCreatureDeath'
+  | 'firePlayerDeath'
+  | 'openerAwards'
+  | 'sendToCharacter'
+  | 'sendToRoom'
+  | 'resolveCharacterName'
+  | 'resolveActorFlags'
+  | 'logger'
+  | 'releaseInvisibility'
+>
+
+export function executeOffensiveSpell(
+  deps: ExecuteOffensiveSpellDeps,
+  input: OffensiveExecutionInput,
+): OffensiveExecutionResult {
+  const { casterId, room, now, spell, target, delivery } = input
+  const unveil = resolveUnveil(deps, input.unveil)
+  const { state } = unveil
+  // 게이트·대상을 모두 통과했다 — 이제 등록한다(실행이 이 객체를 in-place로 갱신한다).
+  deps.combatRegistry.register(state)
+
+  // 실행 → 관찰자 전송. 관찰자 전송은 몬스터 제거 뒤·시전자 재조회 앞이며 던지지 않는다.
+  const execution: CastExecution =
+    target.kind === 'creature'
+      ? castAtCreature(deps, state, casterId, target.creature, { spell, delivery, room, now })
+      : {
+          kind: 'self',
+          result: castOffensiveSelf(
+            toCaster(state),
+            spell.spellNo,
+            spell.osp,
+            state,
+            castContextOf({ rng: deps.rng, room }, delivery),
+          ),
+        }
+  const { result } = execution
+  // 'hit'은 몬스터 실행에서만 나오므로 결과 종류만으로 처치를 판정한다.
+  const killed = result.kind === 'hit' && result.outcome.died
+  broadcastToObservers(deps, room, casterId, {
+    observed: (name) =>
+      buildMagicObservedEvent({ characterId: casterId, name }, spell.spellName, execution),
+    killed,
+    logFields:
+      execution.kind === 'creature'
+        ? { casterId, targetInstanceId: execution.creature.instanceId }
+        : { casterId },
+  })
+
+  return finishOffensive(deps, input, { unveil, execution, killed })
+}
+
+/** 투명 해제 단계를 결과로 접는다 — 아이템 경로면 여기서 `castUnveil('offensive')`를 부른다. */
+function resolveUnveil(
+  deps: ExecuteOffensiveSpellDeps,
+  step: OffensiveUnveilStep,
+): CastUnveilResult {
+  if (step.kind === 'released') return step.result
+  return castUnveil(deps, { ...step.input, cause: 'offensive' })
+}
+
+interface CreatureCastScene {
+  readonly spell: OffensiveSpellRef
+  readonly delivery: SpellDelivery
+  readonly room: RoomNode
+  readonly now: number
+}
+
+/** 몬스터 대상 실행 — 오프너 범위 수집기를 이 호출에만 켜고 수령자 id를 `end()` 전에 복사한다. */
+function castAtCreature(
+  deps: ExecuteOffensiveSpellDeps,
+  state: PlayerCombatState,
+  casterId: string,
+  creature: CreatureInstance,
+  scene: CreatureCastScene,
+): CastExecution {
+  const { spell, delivery, room, now } = scene
+  // 원장은 이 몬스터 전용이어야 한다(creatureLedgers.ts 헤더). 수집기는 이 호출에만 켠다.
+  // ledger 조회는 기존과 같이 수집기 안(콜백 첫 줄)에서 한다.
+  const { value: result, awardedIds } = withOpenerAwards(deps, () => {
+    const ctx = castContextOf(
+      {
+        rng: deps.rng,
+        room,
+        now,
+        fireCreatureDeath: deps.fireCreatureDeath,
+        firePlayerDeath: deps.firePlayerDeath,
+        ledger: deps.ledgers.for(creature.instanceId),
+      },
+      delivery,
+    )
+    const caster = toCaster(state)
+    return castOffensiveAt(caster, casterId, toCombatant(creature), spell.spellNo, spell.osp, ctx)
+  })
+  // 기여자 통지 — 처치 시 사망 seam이 등록한 최신 문서로 시전자 외 수령자에게 1회씩(시전자는 응답으로 받는다).
+  notifyContributors(deps, awardedIds, casterId, now)
+  return { kind: 'creature', creature, result }
+}
+
+interface OffensiveOutcome {
+  readonly unveil: CastUnveilResult
+  readonly execution: CastExecution
+  readonly killed: boolean
+}
+
+/** 되쓰기(영역 성장 변환 포함) → 응답. 재조회 실패면 `[...해제 선두, error{internal}]`, succeeded=false. */
+function finishOffensive(
+  deps: ExecuteOffensiveSpellDeps,
+  input: OffensiveExecutionInput,
+  outcome: OffensiveOutcome,
+): OffensiveExecutionResult {
+  const { casterId, now, correlationId, spell } = input
+  const { unveil, execution } = outcome
+  const { result } = execution
+  // 영역 성장은 몬스터 명중만(D13) — 성장량 0이면 applyRealmGrowth가 같은 문서를 돌려준다.
+  const realmGrowth = result.kind === 'hit' ? result.outcome.realmGrowth : 0
+  const character = writeBackCaster(deps, casterId, unveil.state, now, (doc) =>
+    applyRealmGrowth(doc, spell.osp.realm, realmGrowth),
+  )
+  if (character === undefined) {
+    // 투명 해제는 이미 일어났다 — 해제 문구 선두를 유지한다(castDebuff와 같은 순서).
+    const internal = makeErrorEvent(
+      'internal',
+      '캐릭터 라이브 상태를 찾을 수 없습니다',
+      correlationId,
+    )
+    return { succeeded: false, events: [...unveil.lead, internal] }
+  }
+  return {
+    succeeded: result.kind === 'hit' || result.kind === 'self',
+    events: offensiveEvents(deps, input, outcome, character),
+  }
+}
+
+function offensiveEvents(
+  deps: ExecuteOffensiveSpellDeps,
+  input: OffensiveExecutionInput,
+  outcome: OffensiveOutcome,
+  character: Character,
+): readonly ServerEvent[] {
+  const { room, casterId, now, spell } = input
+  const { unveil, execution, killed } = outcome
+  const events: ServerEvent[] = [
+    ...unveil.lead,
+    buildMagicCastEvent(spell.spellName, execution),
+    characterStatsEvent(character, now),
+  ]
+  if (killed) {
+    // 사망 seam이 이미 방 creatures[]에서 제거했다. 다른 점유자는 관찰자 2b 단계에서 받는다.
+    events.push({
+      type: 'world:room',
+      ...projectRoomView(room, deps.resolveCharacterName, {
+        observerId: casterId,
+        resolveActorFlags: deps.resolveActorFlags,
+      }),
+    })
+  }
+  return events
+}

@@ -136,11 +136,10 @@ function applyRoomAffinity(bns: number, realm: number, roomFlags: number[]): num
 /**
  * bns 계산 — `intBonus + trunc(mprofic(class, realm, osp.realm) / K)` 뒤 방 상성 보정(T5.2·T5.3).
  *
- * ## gated 한정 (오라클 divergence 명시)
- * 오라클은 bns 산술만 `if(how==CAST)`로 게이팅하고 방 상성 블록은 게이트 **밖**이라 아이템 경로에도
- * 상성 약화(-5)를 적용한다(magic1.c:867). 이 포트는 상성까지 gated로 접는다 — gated=false는 #86
- * 아이템-delivery seam이고 #84엔 아이템 caster가 없어 그 -5 edge는 관측 불가하다(#205).
- * 아이템-경로 상성은 #205가 실 delivery와 함께 정밀화한다.
+ * ## 아이템 경로 (D9)
+ * 원본은 지능·숙련 산술만 `if(how == CAST)`로 더하고(magic1.c:853-866), 방 상성 블록(:868-891)은 how와
+ * 무관하다. 그래서 아이템 경로(gated=false)는 bns=0에서 상성만 적용한다 — 같은 realm 방은 `0*2=0`, 상극
+ * realm 방은 `MIN(-0,-5) = -5`다. 자기대상(`castOffensiveSelf`)도 이 함수를 쓰므로 함께 적용된다.
  *
  * ctx는 `room`·`gated`만 읽는다.
  */
@@ -149,12 +148,15 @@ export function computeBns(
   osp: OspellEntry,
   ctx: Pick<CastContext, 'room' | 'gated'>,
 ): number {
-  // gated=false(아이템 경로): mprofic·상성 없이 bns=0.
-  if (!ctx.gated) return 0
-
-  const k = BNS_DIVISOR[osp.bonusType] ?? 1
-  const bns = caster.intBonus + Math.trunc(mprofic(caster.class, caster.realm, osp.realm) / k)
+  // 지능·숙련은 CAST만 더한다(아이템 경로 0). 방 상성은 경로와 무관하게 적용한다.
+  const bns = ctx.gated ? castBns(caster, osp) : 0
   return applyRoomAffinity(bns, osp.realm, ctx.room.flags)
+}
+
+/** CAST bns 산술 — `intBonus + trunc(mprofic / K)`(magic1.c:853-866). */
+function castBns(caster: Caster, osp: OspellEntry): number {
+  const k = BNS_DIVISOR[osp.bonusType] ?? 1
+  return caster.intBonus + Math.trunc(mprofic(caster.class, caster.realm, osp.realm) / k)
 }
 
 /** tier5 주문을 비-MAGE·INVINCIBLE 미만 클래스가 시전하는지(magic1.c:1097 `class != MAGE && class < INVINCIBLE`). */
