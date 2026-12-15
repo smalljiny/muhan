@@ -16,6 +16,7 @@ import { hasFlag } from '../world/door.js'
 import { RNOMAG } from '../world/roomFlags.js'
 import { PLAYER_TARGET_REJECT } from '../combat/pvp.js'
 import type { Caster } from '../magic/caster.js'
+import type { SpellDelivery } from '../magic/castContext.js'
 import {
   evaluateGate,
   passesClassGate,
@@ -414,8 +415,15 @@ export function supportMessage(spell: SupportSpell, key: SupportMessageKey): str
  */
 export { passesClassGate as passesSupportClassGate } from '../magic/gate.js'
 
-/** 한 단계를 통과하는지 판정한다(순수). */
-function passesSupportStep(caster: Caster, spell: SupportSpell, step: SupportGateStep): boolean {
+/**
+ * 한 단계를 통과하는지 판정한다(순수). CAST 게이트 ⑧과 아이템 사전 게이트(`supportItemPreGates.ts`)가 같은 술어를
+ * 쓴다.
+ */
+export function passesSupportStep(
+  caster: Caster,
+  spell: SupportSpell,
+  step: SupportGateStep,
+): boolean {
   switch (step) {
     case 'mana':
       return passesManaGate(caster.mpCurrent, spell.manaCost)
@@ -464,6 +472,8 @@ function noTargetRejection(spell: SupportSpell): SupportTargetResult {
  *     (몬스터 이름·방에 없음·이름 미해석·라이브 미등록 포함) noTarget.
  *   - `restore`: `none`이면 CARETAKER↑만 self, 그 아래는 selfForbidden(magic3.c:570-573).
  *     클래스 게이트(⑧) 통과 후 호출 전제 — 실제로는 INVINCIBLE만 selfForbidden에 도달한다.
+ *     아이템 경로(`delivery`가 cast가 아님)는 클래스 게이트(:560)·자기 시전 거부(:570)가 모두 `how == CAST`
+ *     조건부라 `none`이면 클래스와 무관하게 self다. 이름 지목 규칙(:620)은 how와 무관해 같다.
  *     대상이 있으면 다른 플레이어만 허용하고 자기 자신·부재는 noTarget이다(magic3.c:620-624).
  *   - 투명(스펙 §3.9 행 4): 시전자(`casterFlags`)에게 투명한 사람은 리졸버가 빼므로 noTarget이다.
  *   - HP 0(#234 D9·D12, 스펙 §3.5 분기표): 실효 HP(`hasPositiveHp`)가 0 이하인 대상은 지목할 수 없다 — self로
@@ -479,6 +489,7 @@ export function resolveSupportTarget(
   casterClass: number,
   spell: SupportSpell,
   selector: CastTargetSelector,
+  delivery: SpellDelivery = 'cast',
 ): SupportTargetResult {
   if (spell.targeting === 'room') {
     return {
@@ -494,7 +505,8 @@ export function resolveSupportTarget(
     return resolveNamedPlayer(deps, room, casterId, casterFlags, noTarget, true, selector)
   }
   if (selector.kind === 'none') {
-    if (casterClass >= CARETAKER) return selfIfAlive(deps, casterId, noTarget)
+    if (delivery !== 'cast' || casterClass >= CARETAKER)
+      return selfIfAlive(deps, casterId, noTarget)
     return { kind: 'rejected', message: supportMessage(spell, 'selfForbidden') }
   }
   return resolveNamedPlayer(deps, room, casterId, casterFlags, noTarget, false, selector)

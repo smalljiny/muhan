@@ -1,5 +1,5 @@
 import type { SupportEffect } from 'shared'
-import { spendCastMana, type CastContext } from './castContext.js'
+import { spendCastMana, type SpellDelivery } from './castContext.js'
 import type { Caster } from './caster.js'
 import { SpellDispatch } from './dispatch.js'
 import {
@@ -19,6 +19,7 @@ import type { SupportSpell } from './supportSpells.js'
  *      마나 차감은 `spendCastMana`(castContext.ts)가 CAST 경로에서만 한다.
  *      Caster의 mpCurrent는 라이브 소스에 write-through 되는 유일한 가변 필드다(castOffensive.ts 선례).
  *   2. `failClasses`가 `'all'`이거나 시전자 class를 포함하면 spell_fail을 굴린다(D9). 실패면 `failed`.
+ *      아이템 경로는 물약 면제·`itemFailClasses`를 따른다(D10, `rollsFail`).
  *      INVINCIBLE·class 0 등 chance 테이블 밖 클래스는 spellFail이 굴림 없이 성공으로 판정한다.
  *   3. 효과를 굴린다. 회복 계열은 instantEffects의 report 디스패치를 그대로 거친다. 해제 계열은 굴림 없이
  *      표의 status를 돌려준다. 대상 반영(hp·mp·statusEffects write)은 소비처(applySupportEffect)가 맡는다.
@@ -26,9 +27,6 @@ import type { SupportSpell } from './supportSpells.js'
  * selfCast는 원기회복의 INVINCIBLE 보너스 적용 여부를 가른다(D12). 요청에 항상 명시해 넘긴다 — 미지정은
  * 몬스터 자기치유 호환을 위해 true로 읽히므로, 타인 시전이 실수로 보너스를 받지 않게 한다.
  */
-
-/** castSupport 컨텍스트 — 회복식이 읽는 rng·room(HealContext)에 마나 차감을 가르는 전달 경로를 더한다. */
-export type SupportCastContext = HealContext & Pick<CastContext, 'delivery'>
 
 /** castSupport 결과 — spell_fail 실패 또는 대상에 반영할 효과. */
 export type SupportCastResult =
@@ -38,9 +36,16 @@ export type SupportCastResult =
 const healDispatch = new SpellDispatch<InstantEffectHandler>()
 registerInstantEffects(healDispatch)
 
-/** spell_fail 적용 대상인지 — `'all'`이면 모든 클래스, 배열이면 포함 여부(D9). */
-function rollsFail(spell: SupportSpell, cls: number): boolean {
-  return spell.failClasses === 'all' || spell.failClasses.includes(cls)
+/**
+ * spell_fail 적용 대상인지 — `'all'`이면 모든 클래스, 배열이면 포함 여부(D9).
+ * 아이템 경로(D10): 물약이면 `potionFailExempt` 행은 굴리지 않고(magic2.c:51·202·493 `how != POTION`),
+ * 비CAST면 `itemFailClasses ?? failClasses`를 쓴다(회복 magic2.c:50-58).
+ */
+function rollsFail(spell: SupportSpell, cls: number, delivery: SpellDelivery): boolean {
+  if (delivery === 'potion' && spell.potionFailExempt) return false
+  const classes =
+    delivery === 'cast' ? spell.failClasses : (spell.itemFailClasses ?? spell.failClasses)
+  return classes === 'all' || classes.includes(cls)
 }
 
 /**
@@ -65,20 +70,20 @@ function toSupportEffect(heal: HealOutcome): SupportEffect {
  * @param caster 시전자 — mpCurrent는 라이브 소스에 write-through 된다(toCaster).
  * @param pietyBonus bonusOf(piety) 사전 계산값 — Caster 계약이 piety를 노출하지 않는다.
  * @param spell SUPPORT_SPELLS 행.
- * @param ctx 회복식이 읽는 rng·room(P6)과 마나 차감을 가르는 delivery.
+ * @param ctx 회복식이 읽는 rng·room(P6)과 마나 차감·spell_fail·회복식을 가르는 delivery(HealContext).
  * @param selfCast 자기 시전 여부(D12 — 원기회복 INVINCIBLE 보너스).
  */
 export function castSupport(
   caster: Caster,
   pietyBonus: number,
   spell: SupportSpell,
-  ctx: SupportCastContext,
+  ctx: HealContext,
   selfCast: boolean,
 ): SupportCastResult {
   spendCastMana(caster, spell.manaCost, ctx.delivery)
 
   if (
-    rollsFail(spell, caster.class) &&
+    rollsFail(spell, caster.class, ctx.delivery) &&
     spellFail(caster.class, caster.level, caster.intBonus, ctx.rng)
   ) {
     return { kind: 'failed' }

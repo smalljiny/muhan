@@ -14,7 +14,7 @@ export interface StampSpellCooldownDeps {
  * ## 규칙 — 실행기는 succeeded를 돌려주고, CAST 래퍼가 대기시간을 쓴다
  * 게이트 뒤 실행기(`handlers/executeOffensiveSpell.ts` 등)는 효과 성공 여부(`succeeded`)만 돌려주고 대기시간을
  * 건드리지 않는다. CAST 래퍼가 `succeeded`일 때 반영이 끝난 등록 상태에 이 함수로 대기시간을 쓴다. 아이템 사용
- * 명령은 이 함수를 부르지 않으므로 재시전 대기를 걸지 않는다. 아직 실행기를 뽑지 않은 시전 핸들러(지원·버프·
+ * 명령은 이 함수를 부르지 않으므로 재시전 대기를 걸지 않는다. 아직 실행기를 뽑지 않은 시전 핸들러(버프·
  * 디버프)는 각자의 기존 시점에서 이 함수를 부른다.
  *
  * 등록 상태는 호출 시점에 **다시 읽는다** — 반영 중 재조립(`refreshCombatState`)이나 사망 seam이 등록 객체를

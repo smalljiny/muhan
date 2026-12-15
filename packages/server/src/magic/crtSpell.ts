@@ -158,9 +158,8 @@ function passesSelfHealGate(spellNo: number, caster: Caster, rng: CombatRng): bo
  *     caster 파생) 실 회복은 applySelfHeal이 creature에 직접 적용한다.
  *   - castContextOf(ctx, 'cast') — 몬스터 시전이므로 CAST 경로다. 마나 게이트(evaluateGate)는 여기서 태우지
  *     않고, 주문별 class·spell_fail 게이트는 passesSelfHealGate가 핸들러 호출 전에 판정한다.
- *     이전에는 gated=false로 넘겼지만, 회복 핸들러 ctx 타입이 HealContext(rng·room)라 gated·delivery를
- *     읽지 않는다(instantEffects.ts의 요청 타입 InstantEffectRequest.ctx). 그래서 CAST로 바꿔도 회복량·굴림
- *     동작은 같다.
+ *     회복 핸들러 ctx(HealContext)는 delivery를 읽어 경로별 회복식을 고른다. 몬스터 자기치유는 delivery가
+ *     'cast'로 고정되어 CAST 식(지능·신앙·클래스·RPMEXT 항 포함)을 탄다.
  */
 function castSelfHeal(
   creature: CreatureInstance,
