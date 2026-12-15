@@ -71,7 +71,7 @@ server에 두고, 순수 공식 하위 모듈로 나눠 테스트하기 쉽게 �
 | `clearCharacterEnmity.ts` | `clearCharacterEnmity(rooms, ledgers, characterId)`. 주어진 방들의 모든 몬스터에서 한 캐릭터의 적 항목·원장 항목을 짝으로 지운다(세션 종결 정리, 오라클 `clear_enm_crt`). |
 | `playerDeathSeam.ts` | `FirePlayerDeath` 타입. 죽인 주체(`killer`)를 받는 플레이어 사망 seam 4인자 시그니처의 단일 출처다. |
 | `ws/statusGrant.ts` | `createStatusGrant(deps)`. 라운드 통지기 0단계(되쓰기 앞)에서 근접 `specialAttack` 마커(poison·disease·blind)를 표적 라이브 문서 `statusEffects`에 무기한(`INDEFINITE_UNTIL`) 부여한다. 그 라운드에 사망한 표적은 제외한다(D13). |
-| `ws/refreshCombatState.ts` | statusEffects 변경 뒤 flags 재합성과 carry 보존 재조립을 하는 공용 헬퍼다(`statusGrant`·`healthPulseWiring`이 공유). |
+| `ws/refreshCombatState.ts` | statusEffects 변경 뒤 flags 재합성과 carry 보존 재조립을 하는 공용 헬퍼다(`statusGrant`·`healthPulseWiring`과 착용·벗기·무장·쥐기 핸들러의 공용 조각 `ws/handlers/equipCommon.ts`가 공유). |
 | `ws/healthPulseWiring.ts` | 플레이어별 `LT_HEALS` 스케줄 처리기. 아래 "health-pulse 라이브 연결"에서 설명한다. 1Hz 지연 바인딩 슬롯은 `world/healthPulseBinding.ts`다. |
 | `ws/revivalNotice.ts` | `sendRevivalNotice`. 라운드 통지기와 health-pulse가 공유하는 부활 이동 알림 전송이다(stats 전송은 호출자 책임). |
 | `ws/enmityLifecycleWiring.ts` | 원장·적 목록 수명의 조립 조각. `createCreatureRemovedHandler`(wander-out된 몬스터의 원장 폐기)와 `createReleaseEnmityCleanup`(세션 종결 시 전 방 적대 정리)이다. 둘 다 예외를 스스로 삼키고 로그 1건을 남긴다. |
@@ -600,7 +600,12 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 조립 입력은 `assemblePlayerCombatState(live, flags, carry?)`가 만든다. 다시 조립하는 시점은
 **공격·시전할 때마다, 그리고 세션 진입(`place`)**이다. 진행 중인 전투의 hp, mp, `nextAttackAt`, `nextCastAt`(#122 재시전 대기시간)은 `toCarry`로
 이어받는다. 이렇게 하면 무효화 규칙 없이도 레벨업과 장비 변경이 다음 공격에 자동으로 반영되고, 진행 중인
-전투는 초기화되지 않는다. `place`에도 carry가 필요한 이유는 다음과 같다. 진입 코어가 멱등이라 재접속 시
+전투는 초기화되지 않는다. 착용 명령(#201)은 여기에 더해 즉시 재조립한다 — 착용·벗기·무장·쥐기 성공 시 `ws/handlers/equipCommon.ts`가
+`refreshCombatState`로 등록 전투상태를 즉시 한 번 재조립하고(착용 상태가 바뀐 문서를 소지품에 반영한 뒤, `모두` 착용·`모두` 벗기도 문서 수와
+무관하게 1회), 소각·튕김·거부·빈 결과·장비 조회는 재조립하지 않는다. 등록 전투상태가 없으면 조립하지 않는다(진입·해제 래퍼의 몫).
+AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영되는데, 오라클은 명령마다 `compute_ac`·`compute_thaco` 호출이 달라
+쥔 아이템의 `armor` 같은 값이 다음 재계산까지 AC에 안 잡힌다(스펙 known-divergence, [items-equipment.md](items-equipment.md) §착용·벗기·무장·쥐기·장비 명령).
+`character:stats`는 AC·THAC0을 싣지 않아 보내지 않는다. `place`에도 carry가 필요한 이유는 다음과 같다. 진입 코어가 멱등이라 재접속 시
 일찍 반환하는데, 래퍼가 무조건 덮어쓰면 `nextAttackAt`이 0으로 돌아가 재접속으로 쿨다운을 지울 수 있다.
 
 ### seam 소비·제공

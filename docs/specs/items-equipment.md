@@ -6,7 +6,7 @@
 
 무한의 모든 아이템은 `object` 구조체 하나(type 0~14)로 표현되며, 착용은 오라클의 `ready[20]` 슬롯 배열에 포인터를 꽂고 다층 게이트(직업·성별·성향·크기·레벨)를 통과하는 방식이다. 이 계층은 그 규칙(무엇을)을 오라클(`command3.c`·`object.c`·`magic1.c`·`mtype.h`) 충실로 이식하되, 구현 방식(어떻게)은 순수 함수 + seam으로 재설계한다.
 
-계층 경계는 **순수 로직 + 조회 인덱스 + seam**이다. 아이템 인스턴스는 템플릿 번호 없이 오라클 `struct object`의 게임 속성을 모두 싣는 **자기기술 값**이다(#222). 방 바닥 줍기(금화·일반 아이템)·버리기·`냥` 버리기·컨테이너 넣기·꺼내기·`모두` 4종(줍기·버리기·넣기·꺼내기)·소지품 조회·objects write-back은 연결됐고(#224), 착용·WS 착용 명령 파싱·실 인벤 이동(착용 outcome)은 연결 보류(§제약사항)로 둔다. 이 계층은 입력을 받아 새 값(불변)이나 판별 outcome을 반환하는 순수 함수를 제공한다. `objectSchema`는 v2(자기기술)로 바뀌었고 v1 문서는 저장소 읽기 경계에서 승격한다([`persistence.md`](persistence.md)).
+계층 경계는 **순수 로직 + 조회 인덱스 + seam**이다. 아이템 인스턴스는 템플릿 번호 없이 오라클 `struct object`의 게임 속성을 모두 싣는 **자기기술 값**이다(#222). 방 바닥 줍기(금화·일반 아이템)·버리기·`냥` 버리기·컨테이너 넣기·꺼내기·`모두` 4종(줍기·버리기·넣기·꺼내기)·소지품 조회·objects write-back은 연결됐고(#224), 입어·벗어·무장·쥐어·장비 명령(#201)도 연결돼 착용 게이트의 판별 outcome이 실 소지품 갱신·저장·관찰 통지로 이어진다(§착용·벗기·무장·쥐기·장비 명령). 소비 명령과 그 `shotscur` 감소는 연결 보류(§제약사항)로 둔다. 이 계층은 입력을 받아 새 값(불변)이나 판별 outcome을 반환하는 순수 함수를 제공한다. `objectSchema`는 v2(자기기술)로 바뀌었고 v1 문서는 저장소 읽기 경계에서 승격한다([`persistence.md`](persistence.md)).
 
 ## 구조 / 스키마
 
@@ -18,7 +18,7 @@
 | `flags.ts` | object 플래그 비트 상수·게이트 predicate(성별·성향·직업·크기·저주·결혼·귀속·enchant) + 종족/성별 상수 |
 | `objectTemplate.ts` | `ObjectStats`·`ObjectTemplate` 타입, `buildObjectTemplateIndex(raw)` → `ReadonlyMap<objnum, ObjectTemplate>`·`loadObjectTemplates(worldRoot?)` 부팅 seam. 인덱스는 v1 승격의 출처다(페어링에는 쓰지 않는다) |
 | `objectPairing.ts` | `projectStats(instance)`(인스턴스 → `ObjectStats` 투영)·`pairObject`·`pairObjects` — `EquippedPair` 생성의 단일 출처 |
-| `carriedTargetResolver.ts` | `resolveCarriedObject` — 소지품 스코프 이름·서수 대상 해석(오라클 `find_obj` 2단 스캔) |
+| `carriedTargetResolver.ts` | `resolveCarriedObject` — 소지품 스코프 이름·서수 대상 해석(오라클 `find_obj` 2단 스캔). 착용품 지목은 `resolveWornObjectVisible`(슬롯 순서 + OINVIS 게이트, 벗기 이름 지목)·`resolveWornObjectById`(id 완전 일치, 게이트 없음)·`wornInSlotOrder`·`wornBySlot`(점유 슬롯 지도)이 맡는다. `resolveWornObject`(게이트 없음)는 연마(study)용으로 그대로 둔다 |
 | `inventoryIntegrity.ts` | `isSlotted`(착용 슬롯 유효성 조건의 단일 출처)·`diagnoseInventory` — 착용인데 slot 무효인 인스턴스를 가려내는 순수 진단 |
 | `get.ts` | `resolveGet` — 방 바닥 줍기 판정 게이트(금화·일반 아이템, 상태를 바꾸지 않는다) |
 | `carryState.ts` | `carryState(live, flags)`·`toWeightNode` — 오라클 `weight_ply`·`count_inv(-1)` 공식의 소지 무게·개수 산출 |
@@ -36,7 +36,10 @@
 | `moneyItem.ts` | `makeMoneyItem(amount, instanceId)` — 금화 바닥 아이템(템플릿 0 미러). 처치 금화 드롭과 `냥` 버리기가 공유한다 |
 | `inventoryOrder.ts` | `insertById` — 라이브 인벤을 `_id` 바이트 사전순 위치에 삽입하고 `{ inventory, index }`(새 배열과 삽입 위치)를 돌려준다. 위치 판정의 단일 출처라 호출부가 다시 찾지 않는다. `insertAllById`는 이를 차례로 접어 항목별 삽입 시점 위치를 돌려준다(`모두` 줍기·꺼내기) |
 | `equipStats.ts` | `projectEquipStats` — 착용 객체 → `EffectiveStatContext` 기여 필드 compute-on-read 변환. **`findWieldedPair`** — 착용 WIELD 무기 선택의 단일 출처 |
-| `wear.ts` | `wearGate`(방어구)·`readyGate`(무기 장착)·`holdGate`(쥠) 다층 게이트 순수 함수 |
+| `wear.ts` | `wearGate`(방어구)·`readyGate`(무기 장착)·`holdGate`(쥠) 다층 게이트 순수 함수. 거부·소각·튕김을 문구 대신 코드로 돌려준다(`WEAR_GATE_REJECT_CODES`·`READY_GATE_REJECT_CODES`·`HOLD_GATE_REJECT_CODES`) |
+| `wearActor.ts` | `toWearActor(character)`(`gender`가 없으면 여성, `married`는 항상 false)·`isBoundOwner`(`keys[2] === character.name`) — 게이트 입력 어댑터 |
+| `equip.ts` | 명령 단위 판정: `resolveWear`·`resolveRemove`·`planRemoveAll`·`resolveReady`·`resolveHold`와 명령별 거부 코드 배열(`WEAR_REJECT_CODES`·`REMOVE_REJECT_CODES`·`READY_REJECT_CODES`·`HOLD_REJECT_CODES`). `planWearAll`을 다시 내보낸다 |
+| `equipAll.ts` | `planWearAll`(`모두` 착용 계획)·`isWearAllAcSkip` — 단일 게이트를 재사용하지 않고 건너뛰기 규칙을 술어 배열로 둔다 |
 | `enchant.ts` | `randEnchant(rng)` 확률 순수 함수(rng 주입) |
 | `consume.ts` | `deliverConsumable` — POTION/SCROLL/WAND magic 배달 분류 seam |
 | `index.ts` | 공개 배럴 |
@@ -87,17 +90,17 @@ flags(hex string) 위에서 `world/hexFlags.js`의 `F_ISSET`으로 비트를 판
 - `sizeAllowed(flags, race)` — `i = OSIZE1?2:0 + OSIZE2?1:0`; 1=소형(GNOME/HOBBIT/DWARF)·2=중형(HUMAN/ELF/HALFELF/ORC)·3=대형(HALFGIANT)·0=무제한. INVINCIBLE 우회는 담지 않는다(호출자가 외부 래핑).
 - `classAllowed(flags, class)` — ONOMAG+(MAGE|CLERIC) 거부 + OCLSEL 게이트 융합. 게이트 순서상 ONOMAG·OCLSEL이 분리 검사되어야 하므로 착용 게이트는 이 융합 predicate를 쓰지 않고 아래 `oclselBlocks`를 쓴다.
 - `oclselBlocks(flags, class)` — OCLSEL 세트 + (OCLSEL+class) 비트 없음 + class<INVINCIBLE이면 거부(true). 세 게이트가 공유해 INVINCIBLE 우회를 단일 출처로 둔다.
-- `isCursed`(OCURSE)·`isPersonalBound`(ONEWEV)·`isMarriageGated`(OMARRI)·`needsRandEnchant`(ORENCH) — 단순 비트 조회. OCURSE는 `world/hexFlags.js`에서 재사용한다(중복 정의 없음).
+- `isCursed`(OCURSE)·`isPersonalBound`(ONEWEV)·`isMarriageGated`(OMARRI)·`needsRandEnchant`(ORENCH) — 단순 비트 조회. OCURSE는 `world/hexFlags.js`에서 재사용한다(중복 정의 없음). ORENCH는 오라클이 템플릿에서 아이템을 만들 때(`load_obj` 직후) `rand_enchant`를 적용하는 표지이고 착용 경로는 부르지 않는다.
 
 ### 착용 게이트 (`wear.ts`)
 
-세 게이트 모두 오라클 순서대로 첫 실패에서 즉시 판별 outcome을 반환하는 순수 함수다. E6 보류 필드(결혼 상태·수치 성향·무기 숙련·ONEWEV 소유자 일치)는 명시 입력 인자(`WearActor`·`isBoundOwner`)로 받는다. outcome은 `equipped`(slot·equipped 설정된 새 인스턴스, 불변)·`rejected`·`burned`(밸런스 소각)·`bounced`(성향 반발) 판별 유니온이다.
+세 게이트 모두 오라클 순서대로 첫 실패에서 즉시 판별 outcome을 반환하는 순수 함수다. E6 보류 필드(결혼 상태·수치 성향·무기 숙련·ONEWEV 소유자 일치)는 명시 입력 인자(`WearActor`·`isBoundOwner`)로 받는다. outcome은 `equipped`(slot·equipped 설정된 새 인스턴스, 불변)·`rejected`·`burned`(밸런스 소각)·`bounced`(성향 반발) 판별 유니온이고, `rejected`·`burned`·`bounced`는 문구 대신 코드를 싣는다. 점유 거부(`occupied`·`occupied-head`)만 점유 슬롯(0-based)을 함께 싣고, 문구는 핸들러가 명령별 표(§거부 코드와 원문)로 만든다. 명령 단위 판정(지목·점유물 해석)은 `equip.ts`가 이 게이트를 감싼다.
 
-- **`wearGate`(방어구, `command3.c` wear 52~194)**: 라우팅(WIELD/HELD/미착용 거부) → ①ONOMAG(type===ARMOR) → ②성별(type===ARMOR) → ③shots 소각(`>1001`, questnum==0) → ④레벨/AC(`check_ac`=armor×5·BODY armor×2; `>151 && questnum==0`→burned; `<30`→0; `class<INVINCIBLE && questnum==0 && !ONEWEV && level<check_ac`→rejected) → ⑤결혼(type===ARMOR) → ⑥슬롯 점유 → ⑦파손(shotscur<1) → ⑧성향→bounced → ⑨OCLSEL → ⑩OSIZE. AC 소각은 `<30→0` 리셋 이전에 검사하며, ONEWEV은 레벨 거부만 면제하고 소각은 면제하지 않는다.
+- **`wearGate`(방어구, `command3.c` wear 52~194)**: 라우팅(WIELD/HELD/미착용·슬롯 범위 1..MAXWEAR 밖 wearflag는 `not-wearable` 거부) → ①ONOMAG(type===ARMOR) → ②성별(type===ARMOR) → ③shots 소각(`>1001`, questnum==0) → ④레벨/AC(`check_ac`=armor×5·BODY armor×2; `>151 && questnum==0`→burned; `<30`→0; `class<INVINCIBLE && questnum==0 && !ONEWEV && level<check_ac`→rejected) → ⑤결혼(type===ARMOR) → ⑥슬롯 점유 → ⑦파손(shotscur<1) → ⑧성향→bounced → ⑨OCLSEL → ⑩OSIZE. AC 소각은 `<30→0` 리셋 이전에 검사하며, ONEWEV은 레벨 거부만 면제하고 소각은 면제하지 않는다.
 - **`readyGate`(무기 장착 WIELD, `command3.c` ready 691~)**: ①WIELD 아님 거부 → ②마법사 무거운무기 제한(SHARP/THRUST + dice합>14 + questnum==0 + !ONEWEV + MAGE/CLERIC — 플래그 없는 dice 규칙) → ③성별(SHARP/THRUST 조건부) → ④WIELD 슬롯 점유 → ⑤OCLSEL → ⑥성향→bounced → ⑦OSIZE → ⑧dice 소각(`>39`, questnum==0 && !ONEWEV) → ⑨shots 소각(`>600`, !ONEWEV만 — questnum 무관, ⑧과 비대칭) → ⑩ONSHAT+OALCRT 소각 → ⑪레벨(check_dmg=dice합; FIGHTER−7·ASSASSIN/THIEF−3·PALADIN/RANGER−2; `check_dmg>15 && !ONEWEV && level<check_dmg×3 && questnum==0`) → ⑫ONEWEV 귀속(isBoundOwner 불일치 거부).
 - **`holdGate`(쥠 HELD, `command3.c` hold 860~)**: ①HELD/WIELD 아님 거부 → ②이벤트템/임무템(OEVENT‖questnum>0) → ③귀속템/임무템(ONEWEV‖questnum>0) → ④HELD 슬롯 점유 → ⑤강력무기(dice합>100) → ⑥OCLSEL → ⑦성향→bounced. 통과 시 type 무관하게 equipped=true + HELD 슬롯(16)을 무조건 설정한다(오라클 `type<ARMOR` 분기는 drop된 OWHELD 플래그 전용).
 
-저주(OCURSE)는 세 착용 게이트가 검사하지 않는다 — 오라클에서 저주는 탈착(remove) 시점에 작용한다. `isCursed` predicate는 탈착 enforcement substrate로만 제공되고 그 연결은 보류된다.
+저주(OCURSE)는 세 착용 게이트가 검사하지 않는다 — 오라클에서 저주는 탈착(remove) 시점에 작용한다. 탈착 판정은 `equip.ts`의 `resolveRemove`(단일 벗기, OCURSE면 `cursed` 거부)와 `planRemoveAll`(`모두` 벗기, 저주품은 안내 없이 남김)이 `isCursed`로 한다(§착용·벗기·무장·쥐기·장비 명령).
 
 ### 파생 스탯 변환 (`equipStats.ts`)
 
@@ -112,7 +115,7 @@ flags(hex string) 위에서 `world/hexFlags.js`의 `F_ISSET`으로 비트를 판
 
 ### rand_enchant (`enchant.ts`)
 
-`randEnchant(rng)`가 rng 주입 순수 함수로 확률표를 재현한다. `rng`는 `(min,max)=>number`(포함 구간) 주입이며 `Math.random`을 직접 호출하지 않는다(shared `makeSeededRng`+`nextIntInRange`로 재현 가능). `draw = rng(1,100)`(포함 구간)에 대해 `draw>98`={99,100}→+3(**2%**)·`draw>90`→+2(8%)·`draw>50`→+1(40%)·`draw≤50`→무변화(50%). `EnchantResult`(`enchanted`·`adjustment`·`pdiceDelta`)만 반환하고 per-instance 적용·`MAX(pdice, adjustment)` 후처리는 연결 보류한다. 오라클 실소스 `object.c:258`가 기준이며, 스펙 초안의 "+3 3%"는 off-by-one 옮겨 적기 오차(합 101%)로 포팅 원칙에 따라 오라클 실값 2%를 구현한다.
+`randEnchant(rng)`가 rng 주입 순수 함수로 확률표를 재현한다. `rng`는 `(min,max)=>number`(포함 구간) 주입이며 `Math.random`을 직접 호출하지 않는다(shared `makeSeededRng`+`nextIntInRange`로 재현 가능). `draw = rng(1,100)`(포함 구간)에 대해 `draw>98`={99,100}→+3(**2%**)·`draw>90`→+2(8%)·`draw>50`→+1(40%)·`draw≤50`→무변화(50%). `EnchantResult`(`enchanted`·`adjustment`·`pdiceDelta`)만 반환한다. 오라클에서 호출자는 `load_obj` 직후의 ORENCH 검사뿐이라 착용 경로는 부르지 않고 적용 시점은 아이템 생성이다. per-instance 적용·`MAX(pdice, adjustment)` 후처리는 아이템을 템플릿에서 만드는 경로(몬스터 소지품 생성, #225)와 함께 연결한다. 오라클 실소스 `object.c:258`가 기준이며, 스펙 초안의 "+3 3%"는 off-by-one 옮겨 적기 오차(합 101%)로 포팅 원칙에 따라 오라클 실값 2%를 구현한다.
 
 ### 소비 아이템 배달 (`consume.ts`)
 
@@ -365,6 +368,100 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 - **D12 계급 예외** — 퀘스트·ONEWEV의 class < DM 조건은 포트 계급 상수로 판정한다. `모두` 버리기 사전 검사(`check_event_obj`)는 DM 예외 없이 전체 거부한다.
 - **D13 배선** — 아이템 명령 deps 조립은 `liveWorldWiring.ts` 밖 `ws/itemCommandDeps.ts`에 있다(800줄 상한). 이 토픽의 deps에 한정한 이동이고 전체 정리는 #260이다.
 
+### 착용·벗기·무장·쥐기·장비 명령 (`items/equip.ts`·`equipAll.ts`, `ws/handlers/`, #201)
+
+`item:wear`·`item:remove`·`item:wield`·`item:hold`·`equipment:list`가 소지품 아이템을 입고 벗고 무장하고 쥐고 착용 장비를 조회한다. 오라클 함수 다섯(`wear`·`remove_obj`·`ready`·`hold`·`equipment`, `global.c:265-271`)과 일대일인 와이어 명령이다. 판정은 `items/`의 순수 함수(`resolveWear`·`resolveRemove`·`planRemoveAll`·`resolveReady`·`resolveHold`·`planWearAll`)가 하고 상태를 바꾸지 않는다. 핸들러(`wear.ts`·`remove.ts`·`wield.ts`·`hold.ts`·`equipment.ts`)가 결과를 보고 상태 변경·마킹·전송을 하며, 착용 상태 변경·소각·튕김·관찰 통지 조각은 `ws/handlers/equipCommon.ts`, 거부 문구 표는 `ws/handlers/equipMessages.ts`, 방 바닥 이동은 `ws/handlers/carriedToFloor.ts`가 담는다. 다섯 핸들러는 아이템 명령 deps 묶음(`ItemCommandDeps`) 하나를 쓰고, 장비 조회만 라이브 레지스트리와 시계를 받는다. 이벤트 계약은 [transport-protocol.md](transport-protocol.md)(프로토콜 v27)다.
+
+**공통 규칙**
+- **은신 해제** — 입어·벗어·무장·쥐어는 지목 형태 검증 뒤 판정 전에 `releaseStealth`로 은신을 풀고(`command3.c:38·504·707·875`, 거부돼도 풀린다) 반환 엔트리로만 이어서 처리한다. `모두` 분기도 빈 결과여도 푼다. 지목 필드가 어긋나 `bad_payload`로 끊기면 풀지 않는다. 장비 조회는 풀지 않는다. 인자가 없는 입력은 명령 입력란이 서버에 보내지 않고 로컬로 거부한다.
+- **지목** — 입기·무장·쥐기는 미착용 소지품에서만 찾는다(`resolveUnwornTarget`: 이름은 OINVIS를 PDINVI 관찰자에게만 보이고, id는 완전 일치에 가시성 게이트가 없다). 벗기의 이름 지목은 착용품을 슬롯 번호 순으로 보고 OINVIS 게이트(PDINVI 예외)를 매칭 앞에 건다(`resolveWornObjectVisible`, 오라클 `remove_obj` 514-530). 벗기의 id 지목과 `모두` 벗기는 게이트가 없다(`remove_all` 573-583).
+- **거부** — 게임 규칙 거부는 `error{rule_rejected, 오라클 문구}` 1개이고 `id`를 `correlationId`로 반향한다. 상태·마킹·관찰 전송·전투상태 재조립이 없다. `모두` 착용·벗기의 빈 결과와 저장 전 검증 실패(`error{internal}`)도 같은 반향을 한다. 라이브 엔트리·방을 못 찾으면 `internal`이다.
+- **관찰자** — `item:observed{wear|remove|wield|hold|bounce}`를 본인을 뺀 같은 방 점유자에게 보낸다. 행위자가 투명(PINVIS)이면 PDINVI가 없는 관찰자에게는 생략한다(#259). `character:stats`는 보내지 않는다(AC·THAC0은 그 이벤트에 실리지 않는다).
+- **상태 변경** — 바뀐 문서마다 `{ ...doc, equipped, slot }` 새 객체로 소지품 배열의 같은 위치를 바꾼 새 배열을 만들어 `liveRegistry.register`한다(위치 불변). 저장 전에 문서마다 소지품 소속·유효 슬롯·`objectSchema`를 검사하고 하나라도 실패하면 로그와 `error{internal}`로 끝내며 상태·마킹·통지가 없다. 성공하면 등록된 전투상태를 한 번 재조립하고([combat.md](combat.md)) 문서마다 `markObjectDirty`를 부른다([save-policy.md](save-policy.md)). 캐릭터 문서는 바뀌지 않아 캐릭터 마킹이 없다.
+
+**거부 코드와 원문** — 판정은 코드를 돌려주고 핸들러가 명령별 표로 원문을 만든다(핸들러 안에 문구 리터럴이 없다). 표는 명령마다 `satisfies Record<<명령>RejectCode, …>`라 코드가 하나 빠지면 타입 검사가 실패하고, `equipMessages.test.ts`가 코드 집합과 원문을 고정한다. 이름이 들어가는 문구는 서버 관례대로 조사를 병기한다. `<이름>`은 대상 아이템 이름, `<점유물>`은 그 슬롯에 이미 있는 아이템, `<입력>`은 사용자가 친 첫 인자다.
+
+| 명령 | 코드 | 원문 (오라클 줄) |
+|------|------|------|
+| 입어 | `not-found-name` | `당신은 <입력>을(를) 가지고 있지 않습니다.` (50-53) |
+| 입어 | `not-found-id` | `당신은 그것을 가지고 있지 않습니다.` (포트 전용, id 지목은 입력 문자열이 없다) |
+| 입어 | `not-wearable` | `<이름>은(는) 입는 물건이 아닙니다.` (55-59) |
+| 입어 | `mage-armor` | `도술사, 불제자들은 사용할수 없습니다.` (61-65) |
+| 입어 | `male-only` / `female-only` | `<이름>은(는) 남자들만 입을 수 있습니다.` / `<이름>은(는) 여자들만 입을 수 있습니다.` (67-77) |
+| 입어 | `level` | `당신의 능력으로는 사용할 수 없는 물건입니다.` (98-102) |
+| 입어 | `married-only` | `<이름>은(는) 결혼한 사람들만 입을 수 있습니다.` (105-109) |
+| 입어 | `neck-full` / `finger-full` | `더이상 목에 걸 수 없습니다.` / `더이상 손가락에 낄 수 없습니다.` (111-124) |
+| 입어 | `occupied-head` / `occupied` | `당신은 이미 <점유물>을(를) 머리에 쓰고 있습니다.` / `당신은 이미 <점유물>을(를) 입고 있습니다.` (126-136) |
+| 입어 | `broken` | `<이름>은(는) 부서져서 입을 수 없게 되었습니다.` (138-141) |
+| 입어 | `class` / `size` | `<이름>은(는) 당신의 직업에 맞지 않습니다.` / `<이름>이(가) 당신 몸에 맞지 않습니다.` (162-191) |
+| 입어 | `nothing-to-wear` | `당신은 입을 물건을 가지고 있지 않습니다.` (475, `모두` 착용이 입을 것을 못 찾았을 때) |
+| 벗어 | `not-worn` | `당신은 그것을 입고 있지 않습니다.` (532-535, 이름·id 지목이 같다) |
+| 벗어 | `cursed` | `이쿠! 그것이 몸에서 떨어지지 않습니다! 저주받은 물건 같군요.` (537-540) |
+| 벗어 | `nothing-worn` | `당신은 걸치고 있는게 아무것도 없습니다.` (585-588, `모두` 벗기가 벗길 것을 못 찾았을 때. 저주품만 입고 있어도 같다) |
+| 무장 | `not-found` | `당신은 그런 물건을 가지고 있지 않습니다.` (714-717) |
+| 무장 | `not-wieldable` | `당신은 그것을 무장할 수 없습니다.` (719-722) |
+| 무장 | `mage-weapon` | `도술사, 불제자는 사용할수 없습니다.` (724-730) |
+| 무장 | `male-only` / `female-only` | `<이름>은(는) 남자들만 무장할 수 있습니다.` / `<이름>은(는) 여자들만 무장할 수 있습니다.` (732-742) |
+| 무장 | `occupied` | `당신은 이미 <점유물>을(를) 무장하고 있습니다.` (744-747) |
+| 무장 | `class` / `size` | `<이름>은(는) 당신의 직업에 맞지 않습니다.` / `<이름>은(는) 당신의 몸 크기와 맞지 않습니다.` (750-798) |
+| 무장 | `level` | `당신의 능력으로는 사용할 수 없는 무기입니다.` (820-830) |
+| 무장 | `bound-other` | `다른 사람의 물건은 사용할 수 없습니다.` (831-834) |
+| 쥐어 | `not-found` | `당신은 그런 것을 가지고 있지 않습니다.` (882-885) |
+| 쥐어 | `not-holdable` | `당신은 그것을 쥘 수 없습니다.` (887-898·904-907, 쥘 수 없는 종류·이벤트·임무·귀속·주사위 합 100 초과가 같은 문구다) |
+| 쥐어 | `held-occupied` | `당신은 이미 다른것을 쥐고 있습니다.` (900-903, 점유물 이름을 쓰지 않는다) |
+| 쥐어 | `class` | `<이름>은(는) 당신의 직업에 맞지 않습니다.` (911-915) |
+| 장비 | `nothing-worn` | `당신은 걸치고 있는게 아무것도 없습니다.` (617-620) |
+| 장비 | `blind` | `당신은 아무것도 볼수가 없습니다. 당신은 눈이 멀어 있습니다.` (621-626) |
+
+무장은 `class`가 입어와 문구가 같지만 `size`("몸 크기와")가 달라 표를 공유하지 않는다. 지목 실패가 이름·id에서 같은 문구인 명령(벗어·무장·쥐어)은 id 지목 문구를 따로 두지 않는다.
+
+**소각·튕김은 거부가 아니라 결과 이벤트다(D5)** — 소각은 아이템이 사라지고 튕김은 관찰자 문구가 있어 `error`로만 보내면 소지품이 어긋난다. 문구는 클라이언트가 그린다.
+
+| 결과 | 조건(코드) | 본인 | 관찰자 | 저장·재조립 |
+|------|------------|------|--------|-------------|
+| 착용·무장·쥐기 성공 | 게이트 통과 | `inventory:updated` → `item:equipped` | `item:observed{wear\|wield\|hold}` | `markObjectDirty`, 재조립 1회 |
+| 벗기 성공(단일·`모두`) | 지목·저주 통과 | `inventory:updated` → `item:unequipped` | `item:observed{remove}` | `markObjectDirty`(문서마다), 재조립 1회 |
+| 소각(착용) | `shots`(shots 1001 초과)·`ac`(check_ac 151 초과) | `inventory:removed` → `item:burned{wear}` | 없음(오라클 방 문구 없음) | `markObjectDeleted`, 재조립 없음 |
+| 소각(무장) | `dice`(주사위 합 39 초과)·`shots`(600 초과)·`shatter`(ONSHAT+OALCRT) | `inventory:removed` → `item:burned{wield}` | 없음 | `markObjectDeleted`, 재조립 없음 |
+| 튕김(착용) | `alignment` | `item:bounced{wear}` | `item:observed{bounce}` | 상태·마킹 불변(D6) |
+| 튕김(무장·쥐기) | `alignment` | `inventory:removed` → `item:bounced` → `world:room` | `item:observed{bounce}` → `world:room` | `markObjectDeleted`, 재조립 없음 |
+| 장비 조회 | 착용품 있음, 실명 아님 | `inventory:snapshot{reason:'equipment'}` | 없음 | 없음 |
+
+- **착용 튕김은 소지품에 남는다(D6)** — 오라클 `wear`는 `del_obj_crt` 뒤 `add_obj_crt`(147-148)라 문구("바닥에 떨어집니다")와 달리 아이템이 소지품에 그대로 있다. 포트는 상태를 바꾸지 않고 문구만 낸다. 무장·쥐기 튕김은 `add_obj_rom`(761·922)이라 방 바닥으로 간다. `toFloorItem`으로 바닥 아이템(`drop:<_id>`)을 먼저 만든 뒤 소지품에서 빼고 `room.items` 끝에 붙이며(#224 버리기와 같은 가변 carve-out), 방 바닥이 비영속이라(#196 D9) 재시작하면 사라진다. 지금은 성향 값 범위가 `[0,2]`라 튕김이 일어나지 않지만(이 문서 §플래그 게이트 predicate의 성향 divergence) 상태 규칙은 원본대로 구현했고 단위·핸들러 테스트가 성향 값을 직접 주입해 검증한다.
+- **단일 착용 소각 임계** — 입어의 shots 소각은 `shotsmax > 1001 || shotscur > 1001`이고 `questnum == 0`일 때다. AC 소각은 소각 판정을 `check_ac < 30 → 0` 리셋보다 먼저 하므로 ONEWEV도 면제하지 못하고 `questnum`만 면제한다(레벨 거부는 ONEWEV도 면제한다).
+
+**`모두` 착용 규칙 (`planWearAll`, `wear_all` 287-477, D19)** — `wearGate`를 재사용하지 않고 `wear_all`의 순서·임계를 규칙 함수 하나씩의 배열(슬롯 앞 규칙 → 슬롯 해석 → 슬롯 뒤 규칙)로 옮긴다. 단일 게이트를 재사용하면 `모두` 착용이 아이템을 태우거나 경계값에서 결과가 달라진다. 미착용 소지품을 소지품 순서로 돌며 아래 중 하나라도 맞으면 **안내 없이 건너뛴다**. 통과하면 빈 첫 슬롯에 입히고 점유 슬롯을 누적하므로 뒤 후보의 판정은 앞서 입은 것을 본다.
+- 슬롯 앞: 착용 슬롯 범위 밖·0·HELD·WIELD wearflag, PDINVI 없는 관찰자에게 OINVIS, ARMOR+ONOMAG+(MAGE|CLERIC), ARMOR의 성별 거부, ARMOR+OMARRI+미혼, `shots > 1001`(+`questnum == 0`), `check_ac > 150`(+`questnum == 0`), 레벨 게이트
+- 슬롯 해석: 목·손가락 만석, 단일 슬롯 점유(`resolveSlot`이 null)
+- 슬롯 뒤: `shotscur < 1`, OCLSEL, 성향(OGOODO·OEVILO), OSIZE
+
+단일 착용과 다른 세 지점: (1) shots·AC 초과를 소각하지 않고 건너뛴다, (2) AC 임계가 `> 150`(단일은 `> 151`), (3) 성향을 튕기지 않고 건너뛰며 OSIZE에 INVINCIBLE 예외가 없다(단일은 `class < INVINCIBLE`일 때만 거부). 입은 게 없으면 `nothing-to-wear`다. 입은 것이 있으면 문서 전부를 한 번에 반영하고(재조립 1회, 문서마다 `markObjectDirty`를 소지품 순서로) 본인 `item:equipped{wear, items: 소지품 순서 이름, wearflag: null}`, 관찰자 `item:observed{wear, wearflag: null}` 1회를 보낸다. `모두` 무장·쥐기는 없다 — 오라클 `ready`·`hold`에 `모두` 분기가 없어(D10) 둘은 `모두`를 이름으로 다룬다. `모든X` 필터도 없어 와이어가 `all`과 `target`을 함께 받지 않는다.
+
+**`모두` 벗기 (`planRemoveAll`, `remove_all` 564-597)** — 슬롯 0~19 순서로 OCURSE가 아닌 착용품을 전부 벗긴다. 저주품은 안내 없이 남고, 벗긴 게 없으면(저주품만 입은 경우 포함) `nothing-worn`이다(D8). 가시성 게이트가 없다. 단일 벗기는 OCURSE면 `cursed`로 거부한다. 입기·무장·쥐기는 저주를 보지 않는다. 데이터(`objects.json`)에 OCURSE 템플릿이 지금 0개라 저주 아이템은 시드·관리자 경로로만 생긴다.
+
+**유효 슬롯 범위** — 저장 스키마는 `wearflag`·`slot` 범위를 강제하지 않고 `resolveSlot`은 범위 밖 번호를 그대로 만들 수 있어, 세 지점에서 따로 막는다. (1) 단일 착용은 `wearGate` 라우팅에서 `wearflag`가 1..MAXWEAR 밖이거나 WIELD·HELD이면 `not-wearable`로 거부한다. (2) `모두` 착용은 같은 판정을 맨 앞 규칙으로 두어 안내 없이 건너뛴다. (3) 모든 착용 상태 변경은 저장 전에 착용 문서가 `0 <= slot < MAXWEAR`이고 탈착 문서가 `slot === null`인지 확인한다. 점유 슬롯도 `isSlotted` 착용품에서만 만들어(범위 밖 slot 문서는 `ready[]`에 자리가 없다) 착용품이 서로 겹치지 않는다.
+
+**AC 경계** — `check_ac`는 BODY면 `armor × 2`, 그 밖은 `armor × 5`다. 정수 `armor`로는 어느 쪽도 151이 되지 않아(짝수와 5의 배수) `> 150`과 `> 151`의 차이가 아이템 사례로 드러나지 않는다. BODY `armor` 75(`check_ac` 150)는 단일 소각과 `모두` 건너뜀 임계를 둘 다 넘지 않고, 76(152)은 단일이 소각하고 `모두`가 건너뛴다. 151 경계는 이름 붙인 수치 술어 `isWearAcBurn`(단일, `> 151`)과 `isWearAllAcSkip`(`모두`, `> 150`)에서만 구별해 고정한다.
+
+**착용 거부 문구의 이름 절단** — 입어 지목 실패 문구는 사용자가 친 첫 인자를 보간한다(`%S`). 명령 입력란이 인자를 와이어 접두 상한 32자(`COMMAND_TARGET_MAX`, UTF-16 길이, 서로게이트 쌍은 쪼개지 않는다)로 먼저 자르고 그 이름으로 `target`을 보내므로 서버 문구의 `<입력>`은 항상 잘린 이름이다. 오라클도 `parse`에서 자른 `str[1]`을 찍는다. 클라이언트가 로컬로 거부하는 범위 밖 서수 문구(`당신은 <입력>을(를) 가지고 있지 않습니다.`)도 같은 잘린 이름을 쓴다.
+
+**장비 조회 (`equipment.ts`)** — 오라클 판정 순서(착용 없음 → 실명)를 따른다. 착용품은 `isSlotted`로 센다. 통과하면 `inventory:snapshot{reason:'equipment'}`에 착용품을 포함한 소지품 전체(기존 소지품 뷰)를 싣고, 클라이언트가 `착용 장비: 머리 X, 몸 Y, …` 한 줄을 그린다(`orderEquipped` 순서·라벨). 조회라 상태·마킹·관찰 전송·재조립이 없고 은신도 풀지 않는다. 인자는 보지 않는다.
+
+**알려진 차이 (known-divergence)** — 아래 항목은 스펙의 §원본과 다른 점이다.
+- **`use_output` 미출력(D18)** — 오라클은 착용·무장·쥐기 성공 뒤 아이템의 `use_output`을 출력한다. 포트 객체 속성(`ObjectProperties`)에 없어(#222) 출력하지 않는다. 들이려면 스키마·변환기 변경이 필요해 범위 밖이다.
+- **장비 반영 시점** — 오라클은 명령마다 재계산 호출이 다르다. `hold`는 `compute_ac`·`compute_thaco`를 부르지 않고, `ready`는 `compute_thaco`만, `wear`는 `compute_ac`만, `remove_obj`는 둘 다 부른다. 그래서 원본에서는 쥔 아이템의 `armor`가 다음 재계산까지 AC에 반영되지 않는다. 포트는 compute-on-read라 착용 집합이 바뀌는 즉시 AC·THAC0 모두 반영된다([combat.md](combat.md)).
+- **벗은 아이템 위치** — 오라클 `add_obj_crt`는 이름순 삽입이고 포트는 소지품 배열의 같은 위치(`_id` 순)를 유지한다(#137).
+- **저장 시점** — 오라클 착용 계열은 저장을 부르지 않는다(주기 저장·퇴장 때 영속). 포트는 명령마다 write-behind 마킹한다(save-policy 원칙).
+- **id 지목** — 오라클에는 없는 소지품 id 지목(`objectId`)을 둔다. 가시성 게이트가 없고(#224 선례) 착용의 id 지목 실패 문구는 입력 문자열이 없어 `당신은 그것을 가지고 있지 않습니다.`다.
+- **wearflag 5·10~16 단일 착용** — 오라클 단일 `wear`의 슬롯 배치 switch(`command3.c:193-221`)에는 이 값들의 case가 없어 게이트를 통과한 아이템이 소지품에서 빠진 채 어느 슬롯에도 들지 않고 사라진다(원본 버그). 포트는 `wear_all`과 `resolveSlot`처럼 `wearflag - 1` 칸에 착용시킨다. 현재 데이터에서 해당하는 것은 wearflag 11 템플릿 1개(id 505, 방·몬스터 배치 없음)다.
+- **조사 병기** — 서버 거부 문구와 클라이언트 결과 문구는 조사를 받침으로 고르지 않고 병기한다(기존 관례).
+- **범위 밖 서수** — #264 §3.8과 같다. 원본은 은신을 푼 뒤 실패하지만 포트는 송신하지 않아 은신이 남는다.
+- **장비 조회 표시** — 원본은 여러 줄이고 포트는 로그 한 줄로 잇는다. 목록 순서·라벨은 같다(`wearSlots.ts`).
+- **OWEARS·OWHELD** — 플래그로 저장하지 않고 `equipped`·`slot`으로 대체한다. OWHELD가 하던 접속 시 WIELD 무기의 HELD 칸 복원은 `slot` 영속으로 대신한다.
+- **접속 시 재검증 없음** — 오라클 `init_ply`는 접속 때 착용품을 일부 게이트(shots·AC·주사위·레벨)로 다시 걸러 맞지 않으면 소지품으로 돌린다. 포트는 영속된 `equipped`·`slot`을 그대로 쓴다(진단은 `diagnoseInventory` 경고만).
+
+원본 특이점을 그대로 따르는 것(차이 아님): 착용 튕김은 문구와 달리 소지품에 남는다(D6). `모두` 착용은 단일 착용과 AC 임계·OSIZE class 예외·소각 처리가 다르다(D19). 착용 이름 지목은 벗어만 가시성 게이트가 있고 `모두` 벗기는 없다(D9). 무장은 `모두`가 없다. WIELD 무기를 `쥐어`로 HELD 칸에 쥘 수 있다.
+
 ### 텍스트 입력 (`packages/client/src/commandLine/`, #264)
 
 웹 클라이언트 명령 입력란(`CommandInput`)에 친 한 줄을 오라클 `parse`·`process_cmd`·`get`·`drop` 규칙으로 해석해 위 구조화 명령으로 보낸다. 해석은 클라이언트 순수 모듈이 하고 서버·와이어는 바뀌지 않는다. 결과는 `command`(와이어 명령)·`reject`(원본 문구, 송신 없음)·`passthrough`(원문 `debug:echo`) 셋 중 하나이고, `command`는 늘 `clientCommandSchema`를 통과한다(fast-check property로 고정).
@@ -375,11 +472,12 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 | `oracleVerbTable.ts` | 오라클 명령표(`global.c:203-557`) 활성 345항목, `{ verb, handler }` 원본 순서 |
 | `resolveVerb.ts` | `process_cmd` — 정확 일치 우선, 없으면 표 순서 첫 접두 일치(글자 단위) |
 | `interpretItemCommand.ts` | `get`·`drop` 인자 해석과 로컬 거부 문구 표 `ITEM_LOCAL_REJECT` |
-| `interpretCommandLine.ts` | 진입점. 오라클 함수 이름 → 핸들러 표(`Map`, 지금은 `get`·`drop`) |
+| `interpretEquipCommand.ts` | `wear`·`remove_obj`·`ready`·`hold`·`equipment` 인자 해석과 로컬 거부 문구 표 `EQUIP_LOCAL_REJECT`(#201). 인자 헬퍼(`truncateTarget` 등)는 `argForms.ts`를 `get`·`drop`과 공유한다 |
+| `interpretCommandLine.ts` | 진입점. 오라클 함수 이름 → 핸들러 표(`Map`, `get`·`drop`·`wear`·`remove_obj`·`ready`·`hold`·`equipment`) |
 
 **토크나이저**: 끝 글자가 공백·`.`·`!`·`?`면 동사 `말`(말하기, passthrough). 그 밖은 마지막 공백 뒤 단어가 동사, 앞부분을 공백·`#`으로 잘라 빈 조각을 버린다. 숫자 조각(`-?[0-9]*`, `-` 단독은 0)은 직전 항목에 서수가 없으면 그 서수가 되고 아니면 새 인자다. 동사 바로 뒤 숫자는 동사 값이라 `2 사과 버려`는 `사과` 1번째, `3 버려`는 인자 0개다. 서수 없는 인자는 1. 서수 슬롯이 `COMMANDMAX`(7)에 닿으면 동사 + 앞 인자 4개로 멈춘다.
 
-**동사 해석**: `get`으로 가는 입력은 `주워`·`주`·`가져`·`꺼내`·`꺼`, `drop`은 `버려`·`버`·`넣어`·`넣`이다. `가`는 `go`의 정확 일치라 `get`이 아니다. 핸들러가 없는 동사·해석 못 한 동사·말하기와 첫 글자가 `!`인 줄은 passthrough다.
+**동사 해석**: `get`으로 가는 입력은 `주워`·`주`·`가져`·`꺼내`·`꺼`, `drop`은 `버려`·`버`·`넣어`·`넣`이다. `가`는 `go`의 정확 일치라 `get`이 아니다. 착용 동사는 `입어`·`입`(`wear`), `벗어`·`벗`(`remove_obj`), `무장`·`무`(`ready`), `쥐어`·`쥐`(`hold`), `장비`·`장`(`equipment`)이고 `잡`은 정확 일치 `잡`(`broadsend`)이라 `hold`가 아니다. 인자 규칙은 §착용·벗기·무장·쥐기·장비 명령과 `interpretEquipCommand.ts`가 맡는다: 첫 인자만 쓰고, 인자가 없으면 로컬 거부(입어 "뭘 입으실려구요?", 벗어 "뭘 벗고 싶으세요?", 무장 "무엇을 무장하시려구요?", 쥐어 "무엇을 쥐실려구요?"), 입어·벗어는 잘린 첫 인자가 정확히 `모두`이면 `{all: true}`(서수 버림), 무장·쥐어는 `모두`도 이름이다. `장비`는 인자를 무시하고 `equipment:list`를 보낸다. 핸들러가 없는 동사·해석 못 한 동사·말하기와 첫 글자가 `!`인 줄은 passthrough다.
 
 **`get`·`drop` 해석** — 동사가 아니라 인자 수로 가른다. 셋째 이후 인자는 버린다. 인자는 32자(`COMMAND_TARGET_MAX`)로 자른 뒤 `냥`·`모두`·`모든` 판정을 한다. 서수 1은 생략한다.
 
@@ -410,7 +508,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 ## 제약사항
 
 - **스키마**: characterSchema는 무변경이다. objectSchema는 자기기술 v2로 바뀌었고(`schemaVersion: 2`) v1 문서는 저장소 읽기 경계에서 승격한다([persistence.md](persistence.md)). 슬롯(`slot`)·`equipped`는 기존 필드를 쓰고, 인챈트·소각 같은 per-instance 상태는 이제 인스턴스 속성(`adjustment`·`pdice`·`shotscur` 등)에 실을 수 있으나 그 변경 경로는 착용·인챈트 토픽이 담당한다.
-- **연결 보류(Non-goal)** — **연결됨**: 인벤토리 로딩(세션 진입 시 로드, 저장 대기 중인 objects 반영), 소지품 이름 해석, `progress:study`의 객체 파괴(write-behind 삭제), 처치 드롭의 룸 배치, 금화 줍기(#196), 일반 아이템 단건 줍기·소지품 조회·인벤 스냅샷·objects write-back(#222), 버리기·`냥` 버리기·넣기·꺼내기·`모두` 4종(줍기·버리기·넣기·꺼내기)·제거 델타 `inventory:removed`(#224). **여전히 보류**: 몬스터 초기 소지품 생성(#225), 플레이어 사망 장비 낙하(#226), 퀘스트 아이템 줍기(#222 D5), 웹 입력창의 `inventory:list` 텍스트 입력(#206 — `item:get` 송신과 넣기·꺼내기·`냥`·`모두` 입력은 #264로 연결됐다. 웹 클라이언트 송신 경로는 방 패널 `주워` 버튼, 소지품 패널 `버려` 버튼, 명령 입력란이다), 착용/소비 WS 명령("입다"/"무장"/"마시다"/"벗다") 파싱·라우팅(#201), 착용 outcome(equipped/burned/bounced)의 실 인벤 이동, 소비 shotscur 감소(effect 성공 결합), 탈착(remove) 시점 저주 enforcement, rand_enchant per-instance 적용·저장. 은행 조회의 pending objects 반영도 은행 서비스가 연결되지 않아 범위 밖이다.
+- **연결 보류(Non-goal)** — **연결됨**: 인벤토리 로딩(세션 진입 시 로드, 저장 대기 중인 objects 반영), 소지품 이름 해석, `progress:study`의 객체 파괴(write-behind 삭제), 처치 드롭의 룸 배치, 금화 줍기(#196), 일반 아이템 단건 줍기·소지품 조회·인벤 스냅샷·objects write-back(#222), 버리기·`냥` 버리기·넣기·꺼내기·`모두` 4종(줍기·버리기·넣기·꺼내기)·제거 델타 `inventory:removed`(#224), 입어·벗어·무장·쥐어·장비 명령과 착용 outcome(equipped·burned·bounced)의 실 소지품 반영, 탈착 시점 저주 판정, 소지품 갱신 델타 `inventory:updated`(#201). **여전히 보류**: 몬스터 초기 소지품 생성(#225), 플레이어 사망 장비 낙하(#226), 퀘스트 아이템 줍기(#222 D5), 웹 입력창의 `inventory:list` 텍스트 입력(#206 — `item:get` 송신과 넣기·꺼내기·`냥`·`모두` 입력은 #264로 연결됐다. 웹 클라이언트 송신 경로는 방 패널 `주워` 버튼, 소지품 패널 `버려` 버튼, 명령 입력란이다), 소비 WS 명령("마시다" 등) 파싱·라우팅과 소비 shotscur 감소(effect 성공 결합, #205), `rand_enchant` per-instance 적용·저장(아이템을 템플릿에서 만드는 경로, #225 — 오라클 호출자가 `load_obj` 직후뿐이라 착용 경로는 부르지 않는다). 은행 조회의 pending objects 반영도 은행 서비스가 연결되지 않아 범위 밖이다.
 - **두 마킹 사이 중단의 복제 창 (수용 위험, D8)** — 아이템 명령은 더하는 쪽을 먼저 쓰므로 두 write 사이에 프로세스가 죽으면 같은 아이템이 양쪽에 남을 수 있다(예: 꺼낸 새 문서는 저장되고 컨테이너는 옛 내용물 그대로). 사라지는 쪽보다 덜 해로워 받아들인 대가이고 원자성·보상 트랜잭션은 없다([save-policy.md](save-policy.md)).
 - **재구현 금지 경계**: stats-core는 소비만(computeAc/computeThaco 재구현 금지), magic은 seam 호출만(spell effect 본체 재구현 금지 — magic #84 담당), enchant는 rng 주입(Math.random 직접 호출 금지).
 - **E6 보류 필드 → 명시 입력**: 결혼 상태·수치 성향·무기 숙련(proficiency[5])·ONEWEV 소유자 일치는 순수 함수의 명시 입력 인자로 받고, Character→입력 어댑터 연결은 보류한다.

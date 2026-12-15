@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 26`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 27`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(25 → 26)는 #224의 `item:drop`·`item:dropGold`·`item:put`·`item:take` 명령 신설, `item:get`의 `all` 지목 추가, `inventory:removed`·`item:dropped`·`item:droppedGold`·`item:put`·`item:taken`·`item:gotAll` 이벤트 신설, `item:observed`의 `itemName` 필드를 `action`·`itemNames`·`containerName`·`amount`로 바꾼 변경이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하고, 구버전 클라가 `strictObject`의 모르는 키와 `itemName` 없는 `item:observed`를 거부하기 때문에 올렸다.
+- 직전 bump(26 → 27, 프로토콜 v27)는 #201의 `item:wear`·`item:remove`·`item:wield`·`item:hold`·`equipment:list` 명령 신설, `inventory:updated`·`item:equipped`·`item:unequipped`·`item:burned`·`item:bounced` 이벤트 신설, `item:observed`의 `action` 확장(`wear`·`remove`·`wield`·`hold`·`bounce`)과 필수 필드 `wearflag` 추가, `inventory:snapshot`의 `reason` 확장(`equipment`)이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하고, 구버전 클라가 `strictObject`의 모르는 키(`wearflag`)와 새 `action`·`reason` 값을 거부하기 때문에 올렸다.
+- 그 전 bump(25 → 26)는 #224의 `item:drop`·`item:dropGold`·`item:put`·`item:take` 명령 신설, `item:get`의 `all` 지목 추가, `inventory:removed`·`item:dropped`·`item:droppedGold`·`item:put`·`item:taken`·`item:gotAll` 이벤트 신설, `item:observed`의 `itemName` 필드를 `action`·`itemNames`·`containerName`·`amount`로 바꾼 변경이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하고, 구버전 클라가 `strictObject`의 모르는 키와 `itemName` 없는 `item:observed`를 거부하기 때문에 올렸다.
 - 그 전 bump(24 → 25)는 #259의 `chat:said` `speakerCharacterId`·`speakerName` nullable 쌍 확장이다. 투명한 화자의 발화를 못 보는 수신자에게 신원 없이 보내려고 두 필드가 함께 `null`이 될 수 있게 했다. 구버전 클라가 `null`을 거부하기 때문에 올렸다.
 - 그 전 bump(23 → 24)는 #229의 `magic:cast` outcome `buffed`, `magic:buffReceived`·`magic:buffObserved`·`world:unveiled` 이벤트 신설과 `magic:received.actor`의 nullable 확장이다. 판별 union에 variant를 더하면 구버전 클라가 신규 `outcome`·`type`을 거부하고, 구버전 클라가 `actor: null`을 거부하기 때문에 올렸다.
 - 그 전 bump(22 → 23)는 #230의 `magic:cast` outcome `debuffed`와 `magic:debuffObserved` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 클라가 신규 `outcome`·`type`을 거부하기 때문에 올렸다.
@@ -107,6 +108,11 @@
 - `{ type: 'item:put', objectId?: string(min 1, max 64), target?: string(min 1, max 32), ordinal?: int(min 1, max 99), all?: true, containerObjectId?: string(min 1, max 64), containerInstanceId?: string(min 1, max 64), containerTarget?: string(min 1, max 32), containerOrdinal?: int(min 1, max 99), id?: string }` — 소지품 아이템을 컨테이너에 넣기(#224). 넣을 아이템은 `item:drop`과 같은 3형태다. 컨테이너는 소지품 id(`containerObjectId`)·방 바닥 id(`containerInstanceId`)·이름(`containerTarget`) 중 정확히 하나이고(`refine` `hasExactlyOneContainer`) `containerOrdinal`은 `containerTarget`이 있을 때만 허용한다. 서버가 컨테이너를 소지품 → 방 바닥 → 착용품 순으로 찾는다. 두 `refine` 위반은 라우터가 `bad_payload`로 거부한다.
 - `{ type: 'item:take', target?: string(min 1, max 32), ordinal?: int(min 1, max 99), all?: true, containerObjectId?, containerInstanceId?, containerTarget?, containerOrdinal?, id?: string }` — 컨테이너에서 아이템 꺼내기(#224). 내용물은 클라이언트가 볼 수 없어 아이템 id 지목이 없고 **이름(+서수)·`all`(선택 `target` 이름 필터) 중 정확히 하나**다(`hasExactlyOneItemForm()`, id 필드 없이 호출). 컨테이너 지목은 `item:put`과 같다.
   - 네 명령 모두 게임 규칙 거부는 `error{rule_rejected}`이고 `id`를 `correlationId`로 반향한다. 성공 통지는 상태 이벤트라 상관 키를 싣지 않는다. 지목 필드는 `commandIdSchema`·`targetOrdinalPayloadSchema.shape`에서 필드 단위로 가져와 형태·상한의 단일 출처를 지킨다.
+- `{ type: 'item:wear', objectId?: string(min 1, max 64), target?: string(min 1, max 32), ordinal?: int(min 1, max 99), all?: true, id?: string }` — 소지품(미착용) 아이템 입기(#201). 지목은 `item:drop`과 같은 3형태다 — `objectId`·이름(+서수)·`all`(`모두` 착용) 중 정확히 하나(`refine` `hasExactlyOneItemForm('objectId')`)이고, 입기에는 `모든X` 필터가 없어 `all`은 `target`과 함께 올 수 없다(`refine` `hasNoTargetWithAll`, 위반은 `bad_payload`). `ordinal`은 이름 지목일 때만 허용한다.
+- `{ type: 'item:remove', objectId?: string(min 1, max 64), target?: string(min 1, max 32), ordinal?: int(min 1, max 99), all?: true, id?: string }` — 착용품 벗기(#201). `item:wear`와 같은 형태·술어이고 `objectId`는 착용품 id를 지목한다. `all`은 저주 아닌 착용품을 전부 벗긴다.
+- `{ type: 'item:wield', objectId?: string(min 1, max 64), target?: string(min 1, max 32), ordinal?: int(min 1, max 99), id?: string }`·`{ type: 'item:hold', … }` — 무기 무장·아이템 쥐기(#201). `all` 키가 없어(`strictObject`가 거부한다) `모두`는 이름으로 다룬다. `objectId`·이름(+서수) 중 정확히 하나이고(`hasExactlyOneItemForm('objectId')`, `all` 미정의) 필드 구성은 두 명령이 같다.
+- `{ type: 'equipment:list', id?: string }` — 착용 장비 조회(#201). 인자가 없다(`inventory:list` 선례). 착용품이 없거나 PBLIND면 `error{rule_rejected}` 1개로 거부하고(착용 없음 판정이 실명보다 앞이다), 아니면 `inventory:snapshot{reason:'equipment'}` 1개로 답한다.
+  - 다섯 명령 모두 `id`는 상관 키(선택)이고 게임 규칙 거부 `error{rule_rejected}`와 저장 전 검증 실패 `error{internal}`가 `id`를 `correlationId`로 반향한다. 스키마 위반은 라우터가 `bad_payload`로 거부하고 핸들러를 부르지 않는다. 결과 이벤트 5종(`item:equipped`·`item:unequipped`·`item:burned`·`item:bounced`·`inventory:updated`)과 `inventory:snapshot`은 상태 이벤트라 상관 키가 없다. 지목 필드는 `commandIdSchema`·`targetOrdinalPayloadSchema.shape`에서 필드 단위로 가져온다. 게이트·저주·실명 판정은 전부 서버가 담당하고 거부 문구는 [`items-equipment.md`](items-equipment.md) §착용·벗기·무장·쥐기·장비 명령이 기준이다.
 - `{ type: 'inventory:list', id?: string }` — 소지품 조회(#222). 인자가 없다(`progress:train` 선례). `id`는 상관 키(선택)이며 거부 시 `error`가 이를 `correlationId`로 반향한다.
   - PBLIND면 `error{rule_rejected, "당신은 눈이 멀어서 아무것도 볼 수가 없습니다!"}` 1개로 거부한다. 아니면 `inventory:snapshot{reason:'list'}` 1개로 답한다. 응답은 상태 이벤트라 상관 키를 싣지 않는다.
 - `{ type: 'combat:attack', target?: string(min 1, max 32), ordinal?: int(min 1, max 99), instanceId?: string(min 1, max 64), id?: string }` — 근접 공격(#121).
@@ -325,7 +331,7 @@
   - `name`은 주운 금화의 표시 이름(`N냥`), `amount`는 더한 금액, `gold`는 더한 뒤 소지금이다. `progress:trained`처럼 그 연산이 바꾼 필드를 싣는다.
   - `progress:trained` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트).
   - 본인 조작 성공이라 **transient 오류를 해제한다**(클라이언트 `CLEARS_TRANSIENT_ERROR['item:gotGold'] = true`).
-- `{ type: 'item:observed', actor: { characterId: string(min 1), name: string(min 1) }, action: 'get' | 'drop' | 'put' | 'take', itemNames: string[], containerName: string | null, amount: int(min 1) | null }` — 아이템 관찰자 통지(줍기 #196·#222, 버리기·넣기·꺼내기·`모두` #224). 행위자를 뺀 같은 방 점유자 각자에게 `sendToRoom`으로 보낸다. 행위자가 투명(PINVIS)이면 PDINVI가 없는 수신자에게는 보내지 않는다(#259). 원본은 "누군가"로 알리지만 포트는 송신을 생략한다.
+- `{ type: 'item:observed', actor: { characterId: string(min 1), name: string(min 1) }, action: 'get' | 'drop' | 'put' | 'take' | 'wear' | 'remove' | 'wield' | 'hold' | 'bounce', itemNames: string[], containerName: string | null, amount: int(min 1) | null, wearflag: int | null }` — 아이템 관찰자 통지(줍기 #196·#222, 버리기·넣기·꺼내기·`모두` #224, 착용·벗기·무장·쥐기·튕김 #201). 착용 계열 action은 `wear`·`remove`·`wield`·`hold`·`bounce`이고 `wearflag`는 단일 착용(`wear`)일 때만 그 아이템의 `wearflag`(문구 선택용), 그 밖의 모든 action(기존 action 포함)과 `모두` 착용은 `null`이다(`refine`: action이 `wear`가 아니면 `wearflag`는 `null`). 필수 필드라 기존 줍기·버리기·넣기·꺼내기 송신부도 `wearflag: null`을 싣는다. 행위자를 뺀 같은 방 점유자 각자에게 `sendToRoom`으로 보낸다. 행위자가 투명(PINVIS)이면 PDINVI가 없는 수신자에게는 보내지 않는다(#259). 원본은 "누군가"로 알리지만 포트는 송신을 생략한다.
   - `actor`는 `world:presence`·`combat:observed`와 같은 점유자 참조 형태다. 서버가 행위자 이름을 해석하지 못하면(빈 문자열 포함) 이 통지만 생략한다.
   - `action`은 행동이다. `itemNames`는 대상 이름 목록이고(단일 행동도 목록 1개), `containerName`은 넣기·꺼내기의 컨테이너 이름(그 밖은 `null`), `amount`는 `냥` 버리기 금액(그 밖은 `null`)이다. `냥` 버리기는 `itemNames`가 비고 `amount`를 싣는다 — `itemNames`가 비어 있으면 `amount`가 `null`이 아니어야 한다(`refine`). 방 바닥 목록 변화는 함께 오는 `world:room`이 알린다.
   - **`correlationId`를 싣지 않는다**(다른 사람이 일으킨 상태 통지). **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['item:observed'] = false`, `world:presence` 선례).
@@ -338,11 +344,17 @@
 - `{ type: 'item:gotAll', items: string[](min 1), gold: int(min 0) | null }` — `모두` 줍기 결과(#224). **본인에게만** 보낸다. `items`는 주운 이름(금화 이름 포함, 바닥 순서)이고 `gold`는 금화를 주웠으면 새 소지금(아니면 `null`)이다.
   - 위 다섯 결과 이벤트(`item:dropped`·`item:droppedGold`·`item:put`·`item:taken`·`item:gotAll`)는 `item:got` 선례를 따라 **`correlationId`를 싣지 않고**(상태 이벤트) 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR`의 각 항목 `= true`, 클라이언트 `errorLifetime.ts`). `combatLogFilter`는 모두 false다(전투 로그 대상이 아니다). `item:observed`는 `CLEARS_TRANSIENT_ERROR['item:observed'] = false`다.
 - `{ type: 'inventory:removed', ids: string[](min 1, 각 id min 1) }` — 소지품 제거 델타(#224). **본인에게만** 보낸다. `ids`는 소지품에서 빠진 항목 id(`InventoryItemView.id`)로, 버림·넣음·OCNDES 소멸·제물이 모두 싣는다. 결과 이벤트보다 **먼저** 보낸다. 클라이언트는 각 id를 `removeById`로 소지품 상태에서 뺀다(`inventory:added`의 짝). **`correlationId`를 싣지 않고** transient 오류를 해제한다(`CLEARS_TRANSIENT_ERROR['inventory:removed'] = true`). 로그 줄은 쓰지 않는다.
-- `{ type: 'inventory:snapshot', reason: 'entry' | 'list', items: InventoryItemView[] }` — 소지품 스냅샷(#222). 착용품을 포함한 본인 인벤 전체를 싣는다. 델타가 아니라 스냅샷이라 놓친 `inventory:added`가 있어도 다음 스냅샷에서 수렴한다(`world:room` 선례).
-  - `reason: 'entry'`는 신규 진입·재연결 때 `world:room` 다음에 1회 보내는 상태 동기화이고, `reason: 'list'`는 `inventory:list` 응답이다. `entry`는 실명(PBLIND)과 무관하게 이름을 그대로 싣고 이벤트 로그 줄을 쓰지 않는다.
+- `{ type: 'inventory:snapshot', reason: 'entry' | 'list' | 'equipment', items: InventoryItemView[] }` — 소지품 스냅샷(#222). 착용품을 포함한 본인 인벤 전체를 싣는다. 델타가 아니라 스냅샷이라 놓친 `inventory:added`가 있어도 다음 스냅샷에서 수렴한다(`world:room` 선례).
+  - `reason: 'entry'`는 신규 진입·재연결 때 `world:room` 다음에 1회 보내는 상태 동기화이고, `reason: 'list'`는 `inventory:list` 응답이고 `reason: 'equipment'`는 `equipment:list` 응답(#201)이다(`items`는 착용품을 포함한 소지품 전체로 기존 `InventoryItemView` 형태 그대로이고, 클라이언트가 착용 칸만 골라 로그 한 줄로 그린다). `entry`는 실명(PBLIND)과 무관하게 이름을 그대로 싣고 이벤트 로그 줄을 쓰지 않는다.
   - `InventoryItemView = { id: string(min 1), name: string, equipped: boolean, slot: int | null }`. `id`는 아이템 인스턴스 id(`_id`)로, `progress:studied.consumedObjectId`·`inventory:removed.ids`가 같은 id로 짝짓는다. 착용하지 않으면 `slot`은 누락이 아니라 `null`이다. **OINVIS를 거르지 않고**(#222 D14), adjustment는 싣지 않는다(PDMAGI 관찰자 전용 정보, #222 D8). 스냅샷과 `inventory:added`가 같은 `inventoryItemViewSchema` 상수를 직접 참조해 어긋나지 않는다.
   - **`correlationId`를 싣지 않는다**(상태 이벤트). 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['inventory:snapshot'] = true`).
 - `{ type: 'inventory:added', item: InventoryItemView, index: int(min 0) }` — 소지품 추가 델타(#222). `index`는 삽입한 뒤 라이브 인벤 배열에서 그 아이템의 위치로, `inventory:snapshot.items[]`와 같은 좌표계(착용품 포함)다. 서버 위치 판정의 단일 출처인 `insertById`의 결과를 그대로 싣고, 클라는 같은 위치에 끼워 서버 배열과 같은 순서를 유지한다(길이보다 크면 끝에 붙인다). 본인 인벤에 아이템 하나가 들어왔을 때 보낸다(줍기·꺼내기, #224). `모두` 줍기·`모두` 꺼내기는 항목마다 하나씩 삽입 순서대로 보내며 `index`는 그 항목을 넣은 **그 시점** 위치다. 제거 델타는 `inventory:removed`다(#224). **`correlationId`를 싣지 않고** transient 오류를 해제한다(`CLEARS_TRANSIENT_ERROR['inventory:added'] = true`).
+- `{ type: 'inventory:updated', items: InventoryItemView[](min 1) }` — 소지품 갱신 델타(#201). **본인에게만** 보낸다. 착용 상태(`equipped`·`slot`)가 바뀐 항목을 싣고, 클라이언트는 같은 `id` 항목을 같은 위치에서 제자리 교체하며 모르는 id는 무시한다(`inventory:added`·`inventory:removed`의 짝). 포트 착용품은 소지품 배열 안에 남아 있어 제거·추가 쌍이나 스냅샷 재전송 대신 이 델타를 쓴다. 로그 줄을 쓰지 않는다.
+- `{ type: 'item:equipped', action: 'wear' | 'wield' | 'hold', items: string[](min 1), wearflag: int | null }` — 착용·무장·쥐기 결과(#201). **본인에게만** 보낸다. `items`는 입은·무장한·쥔 이름이고(`모두` 착용이면 소지품 순서), `wearflag`는 단일 착용일 때만 그 아이템의 `wearflag`다(`모두` 착용·무장·쥐기는 `null`, `refine`: action이 `wear`가 아니면 `null`). 클라이언트가 `wearflag`로 문구를 고른다.
+- `{ type: 'item:unequipped', items: string[](min 1) }` — 벗기 결과(#201). **본인에게만** 보낸다. `items`는 벗은 이름이다(슬롯 순서).
+- `{ type: 'item:burned', action: 'wear' | 'wield', itemName: string }` — 착용·무장 게이트가 아이템을 소각한 결과(#201). **본인에게만** 보낸다. 소지품에서 빠진 것은 앞선 `inventory:removed`가 알린다. 관찰자 통지는 없다(오라클 방 문구 없음).
+- `{ type: 'item:bounced', action: 'wear' | 'wield' | 'hold', itemName: string }` — 성향 튕김 결과(#201). **본인에게만** 보낸다. 착용 튕김은 상태가 바뀌지 않고, 무장·쥐기 튕김은 아이템이 방 바닥으로 간다(앞선 `inventory:removed`·뒤이은 `world:room`이 알린다).
+  - 위 다섯 이벤트(`inventory:updated`·`item:equipped`·`item:unequipped`·`item:burned`·`item:bounced`)는 상태 이벤트라 **`correlationId`를 싣지 않고** 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR`의 각 항목 `= true`). `combatLogFilter`는 모두 false다. 거부만 `error{rule_rejected}`가 상관 키를 반향한다. `character:stats`는 보내지 않는다(AC·THAC0은 그 이벤트에 실리지 않는다).
 - **진입 이벤트 순서**(소켓별 순서 계약, #222) — 신규 진입(`session:entered`)과 link-dead 재연결(`session:resumed`) 모두 `enterCommand`가 `session:entered|resumed` → `world:room` → `inventory:snapshot{reason:'entry'}` → `character:stats` 순서로 보낸다(v17에서 `character:stats` 추가 — 클라가 첫 전투 전에도 스탯을 안다). 재연결은 레지스트리 등록을 건너뛰지만 스냅샷은 `place`가 돌려준 레지스트리 기준 엔트리에서 투영하므로(겹친 hydrate가 버려지는 사본을 돌려줘도) 두 경로 모두 현재 인벤이 실린다. 미해석 방이면 `world:room`만 생략하고 `inventory:snapshot{reason:'entry'}` → `character:stats`는 보낸다. 라이브 엔트리가 없으면(`live` 미지정) `world:room`과 두 스냅샷 모두 생략한다. 재접속 때 저장 대기 중이던 줍기·삭제도 반영된 인벤이 실린다([`save-policy.md`](save-policy.md) §재적재 시 미영속 objects 반영).
 - **줍기 성공 뒤 후속 `world:room`**(소켓별 순서 계약) — 줍는 사람은 금화면 `item:gotGold` → `character:stats` → `world:room`(`character:stats`는 가산 뒤 문서로 만들어 `gold`가 `item:gotGold.gold`와 같다), 일반 아이템이면 `item:got` → `inventory:added` → `world:room`을 핸들러 반환으로, 관찰자는 `item:observed` → `world:room`을 `sendToRoom`으로 받는다(`item:observed`는 금화·일반 아이템 공용이다). 방 뷰는 주운 아이템을 뺀 뒤 변환한다. 순서는 소켓마다 보장하고 줍는 사람과 관찰자 사이의 상대 순서는 계약하지 않는다. 이 `world:room`은 `refresh` 표지가 없는 플레이어 조작 경로 산출이라 관찰자의 transient 오류도 해제한다(다른 플레이어의 처치가 만든 `world:room`과 같은 기존 규칙). 처치로 방 바닥에 생긴 금화는 기존 통지기가 보내는 `world:room`의 `items`로 보인다.
 - **버리기·넣기·꺼내기·`모두` 응답 순서**(소켓별 순서 계약, #224) — 본인은 핸들러 반환 배열로, 관찰자는 `sendToRoom`(본인 제외)으로 받는다. 순서는 소켓마다 보장하고 본인과 관찰자 사이의 상대 순서는 계약하지 않는다. 소지품에서 빠진 항목은 모두 `inventory:removed`에 싣고 결과 이벤트보다 먼저 보낸다. 일부 실패 안내는 본인 반환 끝의 `error{rule_rejected, 오라클 문구}`이고, 상태가 하나도 바뀌지 않으면 결과 이벤트 없이 `error` 하나만 보낸다. `world:room`은 방 바닥 목록이 실제로 바뀐 명령에서만 본인과 관찰자에게 보낸다.
@@ -361,6 +373,18 @@
   | `item:take{all}` | `item:taken` → `inventory:added`×N → (금화) `character:stats` → (실패 안내) `error` | 꺼낸 일반 아이템 이름이 있을 때만 `item:observed{take}` |
 
   바닥 컨테이너 내용물만 바뀌는 넣기·꺼내기와 제물 방의 버리기는 `world:room`을 보내지 않는다. 게이트 순서·문구는 [`items-equipment.md`](items-equipment.md) §버리기·`냥` 버리기·넣기·꺼내기·`모두`가 기준이다.
+- **착용·벗기·무장·쥐기·장비 응답 순서**(소켓별 순서 계약, #201) — 본인은 핸들러 반환 배열로, 관찰자는 `sendToRoom`(본인 제외, 투명 행위자는 PDINVI 없는 관찰자에게 생략)으로 받는다. 순서는 소켓마다 보장하고 본인과 관찰자 사이의 상대 순서는 계약하지 않는다. 게이트 거부는 결과 이벤트 없이 `error{rule_rejected, 오라클 문구}` 1개이고 관찰 전송이 없다.
+
+  | 결과 | 본인 | 관찰자 |
+  |------|------|--------|
+  | 착용·무장·쥐기 성공(단일·`모두` 착용) | `inventory:updated` → `item:equipped` | `item:observed{wear\|wield\|hold}` |
+  | 벗기 성공(단일·`모두`) | `inventory:updated` → `item:unequipped` | `item:observed{remove}` |
+  | 소각(착용·무장) | `inventory:removed` → `item:burned` | 없음 |
+  | 튕김(착용) | `item:bounced` | `item:observed{bounce}` |
+  | 튕김(무장·쥐기) | `inventory:removed` → `item:bounced` → `world:room` | `item:observed{bounce}` → `world:room` |
+  | `equipment:list` | `inventory:snapshot{reason:'equipment'}` | 없음 |
+
+  `world:room`은 방 바닥 목록이 바뀌는 무장·쥐기 튕김에서만 보낸다. 판정 기준·문구는 [`items-equipment.md`](items-equipment.md) §착용·벗기·무장·쥐기·장비 명령이 기준이다.
 - `{ type: 'combat:round', creatureInstanceId: string(min 1), creatureName: string(min 1), received: null | { kind: 'melee', hit: boolean, damage: int, critical: boolean, fumble: boolean } | { kind: 'cast', damage: int }, counter: { hit: boolean, damage: int, critical: boolean, fumble: boolean } | null, monsterDied: boolean, youDied: boolean }` — 몬스터 tick 라운드 결과 통지. 몬스터가 행동한 라운드마다 라운드 수신자(표적·반격자) 각자에게 1건씩 보낸다.
   - 와이어 계약은 **수신자별 투영**이다. 같은 라운드라도 수신자마다 `received`·`counter`·`youDied`가 다르다.
   - `creatureInstanceId`·`creatureName`은 `combat:attacked`의 `targetInstanceId`·`targetName`과 같은 관용구(인스턴스 id와 표시 이름)로 몬스터를 식별한다.
@@ -566,7 +590,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 - **`debug:echo`는 무권한 노출** — 진단과 파이프라인 검증 전용이다. 프로덕션 빌드에서 제거할지, 플래그로 게이트할지는 후속 하드닝에서 다시 검토한다.
 - **`WS_HEARTBEAT_PONG_TIMEOUT_MS`는 미소비 예약 seam** — 현재 단일 인터벌 모델에서 pong별 실질 마감은 `PING_INTERVAL`이다. 이 필드를 낮춰도 종료 타이밍은 바뀌지 않는다.
 - **TLS는 TLS-ready pass-through만** — `buildApp`이 `https` 서버 옵션을 Fastify로 그대로 넘겨 `wss`를 지원한다. dev는 평문 loopback `ws`를 쓴다. 프로덕션 TLS 종단 지점(Fastify https vs 리버스 프록시)과 하트비트 인터벌 확정값(프록시 idle timeout 75% 규칙)은 배포/인프라 토픽에서 다시 조정한다.
-- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `26`). 지금까지의 변경 이력은 다음과 같다.
+- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `27`). 지금까지의 변경 이력은 다음과 같다.
   - 1→2: 라이브 월드 foundation의 `world:move`·`world:room`·`chat:said` 신설
   - 2→3: `progress:train` 명령·`progress:trained` 이벤트 신설
   - 3→4: E11 `world:room` 페이로드 확장
@@ -592,6 +616,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 23→24: #229 `magic:cast` outcome `buffed`와 `magic:buffReceived`·`magic:buffObserved`·`world:unveiled` 이벤트 신설, `magic:received.actor` nullable
   - 24→25: #259 `chat:said` `speakerCharacterId`·`speakerName` nullable 쌍
   - 25→26: #224 아이템 버리기·넣기·꺼내기 명령, inventory:removed, item:observed action
+  - 26→27: #201 착용·벗기·무장·쥐기·장비 조회 명령 5종, inventory:updated·item:equipped·item:unequipped·item:burned·item:bounced, item:observed action·필수 wearflag, inventory:snapshot reason `equipment`
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.
