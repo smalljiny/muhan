@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { OSPELL_GRID, SPELL_NO } from 'shared'
 import { ASSASSIN, BARBARIAN, CLERIC, FIGHTER, PALADIN } from '../combat/constants.js'
-import { SUPPORT_SPELLS, type SupportSpell } from './supportSpells.js'
+import { SUPPORT_SPELLS, supportNoticeAnnouncesToRoom, type SupportSpell } from './supportSpells.js'
 
 /**
  * SUPPORT_SPELLS 표 — 회복·치유 8종을 오라클 원문 값에 고정한다(스펙 §3.2, 계획 P7·P8).
@@ -341,5 +341,16 @@ describe('SUPPORT_SPELLS 표 불변식', () => {
     for (const [no, spell] of SUPPORT_SPELLS) {
       expect(spell.itemPreGates.length > 0).toBe(no === SPELL_NO.SRVIGO)
     }
+  })
+})
+
+describe('supportNoticeAnnouncesToRoom — 방·대상 통지 여부(T4.4)', () => {
+  it.each([
+    ['cast', true],
+    ['item', false],
+    ['itemAfflicted', false],
+    ['silent', false],
+  ] as const)('%s → %s', (notice, expected) => {
+    expect(supportNoticeAnnouncesToRoom(notice)).toBe(expected)
   })
 })

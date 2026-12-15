@@ -1,8 +1,8 @@
 import { SPELL_NO } from 'shared'
 import { ASSASSIN, BARBARIAN, CLERIC, FIGHTER, PALADIN } from '../combat/constants.js'
 import type { CureStatus } from '../combat/statusEffects.js'
-import type { ItemDelivery } from './castContext.js'
 import type { GateFailure } from './gate.js'
+import { allItems, type ItemNoticeTable } from './itemNotice.js'
 
 /**
  * supportSpells — 플레이어가 시전하는 회복·치유 8종의 시전 규칙 표(스펙 §3.2).
@@ -64,20 +64,19 @@ export type SupportItemPreGate =
  */
 export type SupportNotice = 'cast' | 'item' | 'itemAfflicted' | 'silent'
 
+/** 방·대상 통지(대상 `magic:received`·관찰자 `magic:observed`)를 보내는 통지 키인지 — `cast`만이다. */
+export function supportNoticeAnnouncesToRoom(notice: SupportNotice): boolean {
+  return notice === 'cast'
+}
+
 /** 아이템 경로 통지 규칙 한 칸 — `byPoison`은 시전 전 중독이면 `itemAfflicted`, 아니면 `item`이다. */
 export type SupportItemNoticeRule = Exclude<SupportNotice, 'itemAfflicted'> | 'byPoison'
 
-/** 경로별 통지 규칙 — 아이템 경로 3종 각각의 칸. */
-type ItemNoticeByDelivery = Readonly<Record<ItemDelivery, SupportItemNoticeRule>>
-
 /**
- * 아이템 경로 통지 규칙(T4.4). CAST는 항상 `cast`라 칸이 없다. `self`는 자기 대상, `other`는 타인·방 대상이다.
- * 타인 대상 물약은 물약 명령에 대상 필드가 없어 도달하지 않으므로 `other.potion`은 `cast`로 채워 둔다.
+ * 아이템 경로 통지 규칙(T4.4) — 공용 표(`itemNotice.ts`). `other`는 타인·방 대상이다. 타인 대상 물약은 물약
+ * 명령에 대상 필드가 없어 도달하지 않으므로 `other.potion`은 `cast`로 채워 둔다.
  */
-export interface SupportItemNotice {
-  readonly self: ItemNoticeByDelivery
-  readonly other: ItemNoticeByDelivery
-}
+export type SupportItemNotice = ItemNoticeTable<SupportItemNoticeRule>
 
 /** 지원 주문 한 행. */
 export interface SupportSpell {
@@ -131,7 +130,7 @@ const NOT_LEARNED_INCANTATION = '당신은 아직 그런 주문을 터득하지 
 const CLERIC_ONLY = '이 주술은 불제자만이 사용할 수 있습니다.'
 
 // 아이템 경로 통지 규칙 공통 조각(T4.4).
-const ALL_CAST: ItemNoticeByDelivery = { scroll: 'cast', potion: 'cast', wand: 'cast' }
+const ALL_CAST = allItems<SupportItemNoticeRule>('cast')
 /**
  * 회복·원기회복·완치 — 자기 대상은 CAST·SCROLL만 시전 문구, POTION·WAND는 아이템 문구(magic2.c:88-98·530-540,
  * magic5.c:294-304). 타인 대상은 CAST·SCROLL·WAND 모두 시전 문구(magic2.c:152-161·595-602, magic5.c:340-348).

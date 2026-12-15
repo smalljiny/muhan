@@ -13,7 +13,13 @@ import { toCaster } from '../../magic/caster.js'
 import type { ItemDelivery, SpellDelivery } from '../../magic/castContext.js'
 import { castSupport } from '../../magic/castSupport.js'
 import { consumeDaily, fullHealDailyMax, type DailyCounter } from '../../magic/dailyLimit.js'
-import { SUPPORT_SPELLS, type SupportNotice, type SupportSpell } from '../../magic/supportSpells.js'
+import { itemNoticeCell } from '../../magic/itemNotice.js'
+import {
+  SUPPORT_SPELLS,
+  supportNoticeAnnouncesToRoom,
+  type SupportNotice,
+  type SupportSpell,
+} from '../../magic/supportSpells.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { applySupportEffect } from '../applySupportEffect.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
@@ -58,7 +64,7 @@ import type { CastHandlerDeps } from './combatHandlerDeps.js'
  * `writeBackCaster`는 반영·재조립·마킹을 한 번에 하므로 어느 지점에 둬도 이 순서를 지키지 못한다.
  *
  * ## 경로별 통지(T4.4)
- * `notice`가 `cast`일 때만 대상 `magic:received`·관찰자 `magic:observed`를 보낸다. `item`·`itemAfflicted`는 본인
+ * `supportNoticeAnnouncesToRoom(notice)`(`cast`만)일 때 대상 `magic:received`·관찰자 `magic:observed`를 보낸다. `item`·`itemAfflicted`는 본인
  * 문구만 있고 방 통지가 없으며, `silent`(도력반 두루마리)는 아무 문구도 없다. 와이어에 notice를 싣는 일은 명령
  * Story가 맡는다 — 지금은 결과에만 싣고 이벤트 빌더 시그니처는 그대로 쓴다.
  */
@@ -75,10 +81,9 @@ function noticeOf(
   target: ResolvedSupportTarget['kind'],
   poisoned: boolean,
 ): SupportNotice {
-  if (delivery === 'cast') return 'cast'
-  const rule = (target === 'self' ? spell.itemNotice.self : spell.itemNotice.other)[delivery]
-  if (rule === 'byPoison') return poisoned ? 'itemAfflicted' : 'item'
-  return rule
+  const cell = itemNoticeCell(spell.itemNotice, delivery, target === 'self')
+  if (cell === 'byPoison') return poisoned ? 'itemAfflicted' : 'item'
+  return cell
 }
 
 /**
@@ -193,7 +198,7 @@ export function executeSupportSpell(
   // 4. 시전자 재조회 → 재조립 → 마킹 1회.
   const finalLive = finishCaster(deps, casterId, now)
   // 5. 대상·관찰자 송신 — 대상 반영은 이미 끝났으므로 시전자 재조회 결과와 무관하게 알린다.
-  if (result.kind === 'restored' && notice === 'cast') {
+  if (result.kind === 'restored' && supportNoticeAnnouncesToRoom(notice)) {
     notifySupport(deps, input, { spellName, effect: result.effect, recipients })
   }
   if (finalLive === undefined) return internalError()

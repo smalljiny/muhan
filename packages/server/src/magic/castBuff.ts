@@ -29,7 +29,12 @@ import { spellFail } from './spellFail.js'
  *   (magic1.c:104-112). 선악감지는 spell_fail이 없어 `failed`가 나오지 않는다.
  * - D6: 특수 dur 3종(발광·은둔법·부양술)은 원본 식이 아니라 A6 §11 복원값을 쓴다(`computeSpecialBuffDur`).
  *   골든 fixture `buff_cast.json`은 원본 값을 note에 남긴다.
- * - `extended`는 시전 방 RPMEXT 여부다. 클라이언트가 RPMEXT 줄을 고를 때 읽는다. 발광도 true일 수 있다.
+ * - `extended`는 CAST이고 시전 방이 RPMEXT인지다. 클라이언트가 RPMEXT 줄을 고를 때 읽는다. 발광도 true일 수 있다.
+ *   아이템 경로는 원본 강화 문구가 `how == CAST` 안이라 언제나 false다(magic3.c:66-70, magic2.c:308-310).
+ *
+ * ## 아이템 경로 (Story 5)
+ * spell_fail(13종 무조건 굴림, 선악감지만 없음)과 은둔법 전투 중 거부는 how와 무관하다(magic3.c:433-447). 은둔법
+ * 거부는 spell_fail 굴림 뒤라 아이템 사전 게이트(무작위 없는 판정)가 아니고 이 코어가 처리한다(R10).
  *
  * ## 원본과 다른 점 — 대상 해석이 앞선다 (스펙 §3.14 첫 항목, #228 D10 승계)
  * 원본 13종은 대상 탐색 전에 spell_fail을 굴려, spell_fail 실패가 대상 없음보다 먼저 나와 마나를 잃는
@@ -113,6 +118,9 @@ export function castBuff(
     kind: 'applied',
     target: next,
     dur: durOf(next, rule.spellNo, now),
-    extended: hasFlag(room.flags, RPMEXT),
+    // RPMEXT 강화 문구는 `if(how == CAST)` 안에서만 나온다(magic3.c:66-70 등, 발광 magic2.c:308-310). 지속시간
+    // 가산도 CAST 갈래 안이라 비CAST는 효과 핸들러가 고정 1200을 쓴다(spellDuration.ts). 발광은 예외로 지속시간이
+    // 경로 무관 식이다(magic2.c:316-317, `computeSpecialBuffDur`).
+    extended: ctx.delivery === 'cast' && hasFlag(room.flags, RPMEXT),
   }
 }

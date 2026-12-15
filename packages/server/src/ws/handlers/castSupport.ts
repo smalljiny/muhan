@@ -24,24 +24,14 @@ import { makeErrorEvent } from '../serverEvent.js'
 import { stampSpellCooldown } from '../stampSpellCooldown.js'
 import type { ResolvedSupportTarget } from './castEvents.js'
 import type { CastHandlerDeps } from './combatHandlerDeps.js'
-import { executeSupportSpell } from './executeSupportSpell.js'
+import { executeSupportSpell, type ExecuteSupportSpellDeps } from './executeSupportSpell.js'
 
-/** 지원 시전 경로 의존 — cast 핸들러 seam의 부분집합이다(스펙 §3.4 조립). 벽시계는 일일 판정 전용이다(#232 D8). */
-export type CastSupportDeps = Pick<
-  CastHandlerDeps,
-  | 'liveRegistry'
-  | 'combatRegistry'
-  | 'resolveRoomPlayer'
-  | 'resolveRoomPlayerById'
-  | 'resolveCharacterName'
-  | 'resolveActorFlags'
-  | 'rng'
-  | 'markCharacterDirty'
-  | 'sendToCharacter'
-  | 'sendToRoom'
-  | 'logger'
-  | 'wallClockSec'
->
+/**
+ * 지원 시전 경로 의존 — 실행기 seam에 대상 해석용 방 플레이어 리졸버를 더한다(스펙 §3.4 조립). 벽시계는 일일
+ * 판정 전용이다(#232 D8).
+ */
+export type CastSupportDeps = ExecuteSupportSpellDeps &
+  Pick<CastHandlerDeps, 'resolveRoomPlayer' | 'resolveRoomPlayerById'>
 
 /**
  * 지원 시전 경로 입력 — `cast.ts`가 게이트 ①~⑥(`kind: 'support'`)을 통과시킨 뒤 넘긴다. 시각·플래그·방·

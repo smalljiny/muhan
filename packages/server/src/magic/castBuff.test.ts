@@ -362,3 +362,86 @@ describe('delivery', () => {
     expect(result.dur).toBe(1200)
   })
 })
+
+/**
+ * 아이템 경로(Story 5, T5.1·T5.2) — spell_fail·은둔법 전투 중 거부는 how와 무관하고, RPMEXT 강화 표시는 CAST만이다.
+ *
+ * - spell_fail: 13종은 how 조건 없이 무조건 굴린다(magic2.c:302·360, magic3.c:45·433, magic4.c:44·165,
+ *   magic5.c:501·599·700, magic6.c:41, magic7.c:39·142·244). 선악감지는 굴림이 없다(magic6.c:120-140).
+ * - 은둔법 전투 중 거부(magic3.c:439-447)도 how 조건이 없고 spell_fail 뒤 판정이다 — 사전 게이트가 아니다(R10).
+ * - RPMEXT 강화 문구는 `if(how == CAST)` 안에서만 나온다(예: magic3.c:66-70, 발광 magic2.c:308-310).
+ */
+describe('아이템 경로 — spell_fail·전투 거부·extended', () => {
+  it.each(ITEM_DELIVERIES)('아이템 경로 은둔법은 전투 중이면 rejected — %s', (delivery) => {
+    const caster = makeCaster({ class: MAGE, level: 8, intBonus: 0, mpCurrent: 30 })
+    const { rng, consumed } = countingRng([1])
+    const target = makeCharacter()
+
+    const result = castBuff(
+      caster,
+      ruleOf(SPELL_NO.SINVIS),
+      target,
+      makeBuffCtx(rng, { delivery, inCombat: true }),
+    )
+
+    expect(result).toEqual({ kind: 'rejected', message: '지금 싸우고 있잖아요..!!.' })
+    // spell_fail 굴림 1회 뒤의 거부다(magic3.c:433 → :439).
+    expect(consumed()).toBe(1)
+    expect(target.buffs ?? {}).toEqual({})
+  })
+
+  it.each(ITEM_DELIVERIES)('아이템 경로 선악감지는 spell_fail을 굴리지 않는다 — %s', (delivery) => {
+    const caster = makeCaster({ class: FIGHTER, level: 8, intBonus: 0, mpCurrent: 30 })
+    const { rng, consumed } = countingRng([])
+
+    const result = castBuff(
+      caster,
+      ruleOf(SPELL_NO.SKNOWA),
+      makeCharacter(),
+      makeBuffCtx(rng, { delivery }),
+    )
+
+    expect(result.kind).toBe('applied')
+    expect(consumed()).toBe(0)
+  })
+
+  it.each(ITEM_DELIVERIES)('아이템 경로 13종은 spell_fail을 1회 굴린다 — %s', (delivery) => {
+    const rolled = [...BUFF_CAST_RULES.values()].filter((r) => r.spellNo !== SPELL_NO.SKNOWA)
+    expect(rolled).toHaveLength(13)
+    for (const rule of rolled) {
+      const caster = makeCaster({ class: FIGHTER, level: 8, intBonus: 0, mpCurrent: 30 })
+      const { rng, consumed } = countingRng([100])
+      const result = castBuff(caster, rule, makeCharacter(), makeBuffCtx(rng, { delivery }))
+      expect(result.kind, `주문 ${rule.spellNo}`).toBe('failed')
+      expect(consumed(), `주문 ${rule.spellNo}`).toBe(1)
+    }
+  })
+
+  it.each(ITEM_DELIVERIES)('아이템 경로 extended는 false — %s, RPMEXT 방', (delivery) => {
+    for (const spellNo of [SPELL_NO.SFLYSP, SPELL_NO.SLIGHT, SPELL_NO.SPROTE]) {
+      const caster = makeCaster({ class: FIGHTER, level: 8, intBonus: 0, mpCurrent: 30 })
+      const { rng } = countingRng([1])
+      const result = castBuff(
+        caster,
+        ruleOf(spellNo),
+        makeCharacter(),
+        makeBuffCtx(rng, { delivery, rpmext: true }),
+      )
+      if (result.kind !== 'applied') throw new Error(`applied 아님: ${result.kind}`)
+      expect(result.extended, `주문 ${spellNo}`).toBe(false)
+    }
+  })
+
+  it('CAST 경로 extended는 RPMEXT 방이면 그대로 true다', () => {
+    const caster = makeCaster({ class: FIGHTER, level: 8, intBonus: 0, mpCurrent: 30 })
+    const { rng } = countingRng([1])
+    const result = castBuff(
+      caster,
+      ruleOf(SPELL_NO.SPROTE),
+      makeCharacter(),
+      makeBuffCtx(rng, { delivery: 'cast', rpmext: true }),
+    )
+    if (result.kind !== 'applied') throw new Error(`applied 아님: ${result.kind}`)
+    expect(result.extended).toBe(true)
+  })
+})
