@@ -1,16 +1,21 @@
-import type { CreatureInstance } from 'shared'
+import type { CreatureInstance, ItemInstance } from 'shared'
 import { F_ISSET, MNRGLD } from './hexFlags.js'
+import { toItemInstance, type RawItem } from './itemInstance.js'
 
 /**
  * 크리처 인스턴스 팩토리 — 몬스터 템플릿/embedded 몬스터를 라이브 `CreatureInstance`를 생성한다.
  *
  * 두 출처(spec §2, 플랜 T2.2):
  *   (a) `fromEmbedded` — 방 파일에 박힌 완전한 creature 구조체(빌더 커스터마이즈, `templateId=null`).
+ *       방 파일에 저장된 소지품(`inventory`)을 중첩 내용물까지 아이템 인스턴스로 바꿔 그대로 싣는다
+ *       (굴림·인챈트 없음, id `${instanceId}:i<n>`, 중첩은 `.<m>`을 잇는다).
  *   (b) `fromTemplate` — `creatures.json`을 id로 조회(perm/random 스폰·MSUMMO 소환용, `templateId`=id).
  *
  * instanceId는 결정적(`${roomId}:c${idx}`, Math.random/Date.now 미사용, ItemInstance instanceId 선례).
- * carry/gold 랜덤화(A9 §17)는 주입 `rng` seam으로 위임하며 기본 stub은 결정적 identity다 —
- * 실 loot 굴림은 E6이 다른 `CreatureRng`를 주입해 대체한다(전투/loot 범위 밖).
+ * 굴림은 두 seam으로 위임한다(A9 §17):
+ *   - 금화 seam `CreatureRng` — 기본 stub은 결정적 identity, 실 굴림은 `world/worldRng.ts`의 `creatureRng`.
+ *   - 소지품 seam `CarryRoller` — 템플릿 스폰만 쓰며 기본은 빈손, 실 굴림은 `items/carryRoll.ts`의
+ *     `createCarryRoller`. 호출 순서는 소지품 → 금화다(오라클 room.c·update.c·creature.c와 같은 mrand 순서).
  */
 
 /**
@@ -53,17 +58,56 @@ export type CreatureSource = Pick<
 >
 
 /**
- * carry/gold 랜덤화 seam. base gold(템플릿/embedded 값)를 받아 실제 소지 gold를 반환한다.
+ * 금화 굴림 seam. base gold(템플릿/embedded 값)를 받아 실제 소지 gold를 반환한다.
  * 기본 stub은 결정적 identity(base 그대로) — 단위 테스트가 결정적으로 통과한다.
  *
- * 호출 여부는 materialize가 MNRGLD·gold>0으로 정한다(seam은 굴림만). 오라클
+ * 호출 여부는 rollGold가 MNRGLD·gold>0으로 정한다(seam은 굴림만). 오라클
  * `if(!F_ISSET(crt, MNRGLD) && crt->gold)` 게이트(update.c:186·room.c:378·creature.c:881)를
  * 팩토리가 재현하므로, 고정 금화(MNRGLD) 몬스터와 금화 0 몬스터에는 이 함수가 호출되지 않는다.
+ * 템플릿 스폰에서는 소지품 seam(`CarryRoller`)을 부른 뒤에 불린다.
  */
 export type CreatureRng = (baseGold: number) => number
 
-/** 결정적 기본 rng — gold를 랜덤화하지 않고 그대로 둔다. E6이 실 굴림으로 대체. */
+/** 결정적 기본 rng — gold를 랜덤화하지 않고 그대로 둔다. 실 굴림은 `world/worldRng.ts`의 `creatureRng`. */
 export const defaultCreatureRng: CreatureRng = (baseGold) => baseGold
+
+/**
+ * 템플릿 스폰 소지품의 값 변동 방식. `'fixed'` = perm 리스폰(값 그대로, 오라클 room.c),
+ * `'jitter'` = random 배회·소환(값 ±10%, 오라클 update.c·creature.c).
+ */
+export type CarryValueMode = 'fixed' | 'jitter'
+
+/** 소지품 굴림 입력 — 템플릿 `carry[10]`, 몬스터 flags(MNRGLD 판정), 소지품 id 앞부분, 값 변동 방식. */
+export interface CarryRollInput {
+  readonly carry: readonly number[]
+  readonly creatureFlags: string
+  readonly creatureInstanceId: string
+  readonly valueMode: CarryValueMode
+}
+
+/**
+ * 템플릿 스폰 소지품 굴림 seam. 구현(`items/carryRoll.ts`)은 아이템 템플릿 인덱스와 `mrand`를 쥔다.
+ * 타입을 팩토리에 두어 팩토리가 `items/`를 import하지 않게 한다(`CreatureRng`와 같은 방식).
+ */
+export type CarryRoller = (input: CarryRollInput) => ItemInstance[]
+
+/** 결정적 기본 소지품 굴림기 — 난수를 쓰지 않고 빈손을 돌려준다. */
+export const defaultCarryRoller: CarryRoller = () => []
+
+/** 템플릿 스폰 소지품 옵션 — 굴림기와 값 변동 방식(perm `'fixed'`, random·소환 `'jitter'`). */
+export interface CarrySpawn {
+  readonly roller: CarryRoller
+  readonly valueMode: CarryValueMode
+}
+
+/** 몬스터 템플릿 입력 — `CreatureSource`에 소지 슬롯 `carry[10]`(objnum, 0 = 빈칸)을 더한다. */
+export type TemplateCreatureSource = CreatureSource & { readonly carry?: readonly number[] }
+
+/**
+ * embedded 몬스터 입력 — `CreatureSource`에 방 파일에 저장된 소지품(raw 아이템 트리)을 더한다.
+ * 키가 없으면 빈손이다.
+ */
+export type EmbeddedCreatureSource = CreatureSource & { readonly inventory?: readonly RawItem[] }
 
 /** 결정적 instanceId 생성 — 방 id + 방 내 인덱스. 방 id가 유일하고 idx가 방 내 유일해 전역 유일. */
 function creatureInstanceId(roomId: number, idx: number): string {
@@ -71,18 +115,27 @@ function creatureInstanceId(roomId: number, idx: number): string {
 }
 
 /**
+ * 금화 랜덤화 게이트(오라클 update.c:186·room.c:378·creature.c:881) — 고정 금화(MNRGLD)
+ * 몬스터와 금화 0 몬스터는 rng를 호출하지 않고 소스 금화를 그대로 쓴다.
+ */
+function rollGold(src: CreatureSource, rng: CreatureRng): number {
+  return !F_ISSET(src.flags, MNRGLD) && src.gold > 0 ? rng(src.gold) : src.gold
+}
+
+/**
  * 공통 인스턴스 생성 — 소스 스탯을 라이브 인스턴스로 옮긴다. hpcur=hpmax·mpcur=mpmax(스폰 시 만신),
- * enemies는 빈 배열(E6 전투가 채우는 seam), 타이머 필드는 미설정(Story 3 next-action 큐가 세팅).
+ * enemies는 빈 배열(E6 전투가 채우는 seam), 타이머 필드는 미설정(next-action 큐가 세팅).
+ * instanceId·소지품·금화는 호출측이 정해 넘긴다(소지품 id가 instanceId를 앞부분으로 쓰므로).
  */
 function materialize(
   src: CreatureSource,
-  roomId: number,
-  idx: number,
+  instanceId: string,
   templateId: number | null,
-  rng: CreatureRng,
+  inventory: ItemInstance[],
+  gold: number,
 ): CreatureInstance {
   return {
-    instanceId: creatureInstanceId(roomId, idx),
+    instanceId,
     templateId,
     name: src.name,
     level: src.level,
@@ -91,9 +144,7 @@ function materialize(
     mpmax: src.mpmax,
     mpcur: src.mpmax,
     dexterity: src.dexterity,
-    // 금화 랜덤화 게이트(오라클 update.c:186·room.c:378·creature.c:881) — 고정 금화(MNRGLD)
-    // 몬스터와 금화 0 몬스터는 rng를 호출하지 않고 소스 금화를 그대로 쓴다.
-    gold: !F_ISSET(src.flags, MNRGLD) && src.gold > 0 ? rng(src.gold) : src.gold,
+    gold,
     special: src.special,
     // 전투 스탯(D6) — 소스에서 그대로 옮긴다(콘텐츠 불변). embedded는 templateId=null이라 재조회 불가.
     armor: src.armor,
@@ -120,37 +171,56 @@ function materialize(
     keys: [...(src.keys ?? [])],
     flags: src.flags,
     enemies: [],
-    // inventory는 라이브 가변 배열(scavenge 회수분·Story 5 드롭 출처). 스폰 시 빈 배열이며,
-    // embedded 몬스터의 초기 소지품 인스턴스 생성은 별도(아이템 에픽) 담당이다.
-    inventory: [],
+    // inventory는 라이브 가변 배열(scavenge 회수분·Story 5 드롭 출처). embedded는 방 파일 소지품을
+    // 그대로 싣고, 템플릿 스폰은 fromTemplate이 소지품 seam으로 굴린 결과를 싣는다.
+    inventory,
   }
 }
 
 /**
  * (a) 방 embedded 몬스터를 라이브 인스턴스를 생성한다. `templateId=null`(인라인 데이터라
  * 템플릿 링크 없음). embedded 스탯은 빌더 커스터마이즈로 템플릿과 다를 수 있으므로 그대로 쓴다.
+ * 저장된 소지품은 `${instanceId}:i<n>` id로 중첩까지 변환해 싣는다(굴림·인챈트 없음).
  */
 export function fromEmbedded(
-  src: CreatureSource,
+  src: EmbeddedCreatureSource,
   roomId: number,
   idx: number,
   rng: CreatureRng = defaultCreatureRng,
 ): CreatureInstance {
-  return materialize(src, roomId, idx, null, rng)
+  const instanceId = creatureInstanceId(roomId, idx)
+  const inventory = (src.inventory ?? []).map((item, n) =>
+    toItemInstance(item, instanceId, `i${n}`),
+  )
+  return materialize(src, instanceId, null, inventory, rollGold(src, rng))
 }
 
 /**
  * (b) 템플릿 번호로 `creaturesById`를 조회해 인스턴스를 생성한다(perm/random 스폰·MSUMMO 소환).
  * 알 수 없는 id면 undefined(호출측이 스폰을 건너뛴다). `templateId`=조회 id.
+ * `carry` 옵션이 있고 템플릿에 `carry`가 있으면 소지품을 먼저 굴린 뒤 금화를 굴린다. 둘 중 하나라도
+ * 없으면 빈손이고 소지품 난수를 쓰지 않는다(침공은 옵션을 넘기지 않는다).
  */
 export function fromTemplate(
   templateId: number,
   roomId: number,
   idx: number,
   rng: CreatureRng,
-  creaturesById: ReadonlyMap<number, CreatureSource>,
+  creaturesById: ReadonlyMap<number, TemplateCreatureSource>,
+  carry?: CarrySpawn,
 ): CreatureInstance | undefined {
   const src = creaturesById.get(templateId)
   if (src === undefined) return undefined
-  return materialize(src, roomId, idx, templateId, rng)
+  const instanceId = creatureInstanceId(roomId, idx)
+  const inventory =
+    src.carry === undefined || carry === undefined
+      ? []
+      : carry.roller({
+          carry: src.carry,
+          creatureFlags: src.flags,
+          creatureInstanceId: instanceId,
+          valueMode: carry.valueMode,
+        })
+  // 소지품을 만든 뒤에 금화를 굴린다 — 같은 mrand를 쓸 때 오라클 굴림 순서와 맞춘다.
+  return materialize(src, instanceId, templateId, inventory, rollGold(src, rng))
 }

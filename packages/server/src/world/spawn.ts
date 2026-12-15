@@ -1,6 +1,14 @@
 import { loadWorldFile } from 'shared'
 import type { CreatureInstance, RoomNode } from 'shared'
-import { fromTemplate, defaultCreatureRng, type CreatureRng, type CreatureSource } from './creatureFactory.js'
+import {
+  fromTemplate,
+  defaultCarryRoller,
+  defaultCreatureRng,
+  type CarryRoller,
+  type CarrySpawn,
+  type CreatureRng,
+  type TemplateCreatureSource,
+} from './creatureFactory.js'
 import { F_ISSET, F_SET, MPERMT } from './hexFlags.js'
 
 /**
@@ -8,7 +16,7 @@ import { F_ISSET, F_SET, MPERMT } from './hexFlags.js'
  *
  * 세 스폰 트리거(perm·random·invasion)가 공유하는 두 seam을 여기서 정의한다:
  *   1. `SpawnTemplateIndex` — 몬스터 번호로 몬스터 템플릿을 조회하는 인덱스(팩토리 (b)의 입력).
- *      random 그룹 크기 산정에 `numwander`(D9)가 필요하므로 `CreatureSource`에 numwander를 더한
+ *      random 그룹 크기 산정에 `numwander`(D9)가 필요하므로 `TemplateCreatureSource`에 numwander를 더한
  *      `SpawnTemplate`을 값으로 담는다. `numwander`는 스폰 그룹 크기 입력이라 `CreatureInstance`에는
  *      싣지 않고 여기 raw 템플릿 인덱스에만 둔다.
  *   2. `InstanceIdAllocator` — 방별 monotonic idx 발급기(D7). 리스폰·스폰·소환이 새 인스턴스 idx를
@@ -20,10 +28,10 @@ import { F_ISSET, F_SET, MPERMT } from './hexFlags.js'
  * carve-out(worldGraph 타입 주석과 일치)이다.
  */
 
-/** 스폰 템플릿 = 크리처 소스 + numwander(random 그룹 크기 입력, D9). */
-export type SpawnTemplate = CreatureSource & { readonly numwander: number }
+/** 스폰 템플릿 = 템플릿 크리처 소스(소지 슬롯 carry 포함) + numwander(random 그룹 크기 입력, D9). */
+export type SpawnTemplate = TemplateCreatureSource & { readonly numwander: number }
 
-/** 몬스터 번호 → 스폰 템플릿 인덱스. fromTemplate에도 그대로 넘길 수 있다(SpawnTemplate <: CreatureSource). */
+/** 몬스터 번호 → 스폰 템플릿 인덱스. fromTemplate에도 그대로 넘길 수 있다(SpawnTemplate <: TemplateCreatureSource). */
 export type SpawnTemplateIndex = ReadonlyMap<number, SpawnTemplate>
 
 /** creatures.json raw 엔트리(스폰에 필요한 필드만). */
@@ -63,6 +71,10 @@ export function buildSpawnTemplateIndex(raw: readonly RawCreatureTemplate[]): Sp
       keys: [...(c.keys ?? [])],
       flags: c.flags,
       numwander: c.numwander,
+      // 소지 슬롯 carry — 템플릿 스폰 소지품 굴림 입력. 선택 필드라 여기서 누락해도 컴파일이 통과하고
+      // 몬스터가 조용히 빈손이 되므로 spawn.carry.test.ts가 방어선이다. raw에 없으면 키를 두지 않고,
+      // 있으면 배열을 복사한다(raw 번들과 분리).
+      ...(c.carry === undefined ? {} : { carry: [...c.carry] }),
     })
   }
   return map
@@ -107,8 +119,10 @@ export interface PermRespawnDeps {
   readonly templates: SpawnTemplateIndex
   /** 방별 monotonic idx 발급기(D7). */
   readonly alloc: InstanceIdAllocator
-  /** carry/gold 랜덤화 seam(기본 결정적 identity). */
+  /** 금화 랜덤화 seam(기본 결정적 identity). */
   readonly rng?: CreatureRng
+  /** 소지품 굴림 seam(기본 빈손). perm은 값 변동 없이(`'fixed'`) 굴린다(오라클 room.c). */
+  readonly carryRoller?: CarryRoller
 }
 
 /**
@@ -120,13 +134,19 @@ export interface PermRespawnDeps {
  *   - 같은 misc의 뒤 슬롯 중 `ltime + interval < now`인 것을 합산해 총 스폰 수 n을 얻는다
  *     (원본의 바깥 `> t`·안쪽 `< t` 경계 비대칭까지 재현).
  *   - 방 내 살아있는 동명 MPERMT 수 m을 세어 n − m마리만 스폰한다(중복 방지).
- *   - 각 스폰: 팩토리 (b) 인스턴스 생성 → MPERMT 세팅 → room.creatures push. idx는 monotonic 발급기(D7).
+ *   - 각 스폰: 팩토리 (b) 인스턴스 생성(소지품 굴림은 값 변동 없는 `'fixed'`, 이어서 금화) → MPERMT 세팅
+ *     → room.creatures push. idx는 monotonic 발급기(D7).
  *
  * ltime은 여기서 쓰지 않는다(읽기만) — 사망 시 `ltime = now` 리셋은 Story 5(onCreatureDeath) 담당.
  * 스폰된 몬스터 배열을 반환한다(테스트·조립 지점 관찰용).
  */
-export function respawnPermCreatures(room: RoomNode, now: number, deps: PermRespawnDeps): CreatureInstance[] {
+export function respawnPermCreatures(
+  room: RoomNode,
+  now: number,
+  deps: PermRespawnDeps,
+): CreatureInstance[] {
   const rng = deps.rng ?? defaultCreatureRng
+  const carry: CarrySpawn = { roller: deps.carryRoller ?? defaultCarryRoller, valueMode: 'fixed' }
   const slots = room.permMon
   const checklist = new Array<boolean>(slots.length).fill(false)
   const spawned: CreatureInstance[] = []
@@ -158,7 +178,7 @@ export function respawnPermCreatures(room: RoomNode, now: number, deps: PermResp
 
     for (let k = 0; k < n - m; k += 1) {
       const idx = deps.alloc.next(room)
-      const creature = fromTemplate(slot.misc, room.roomId, idx, rng, deps.templates)
+      const creature = fromTemplate(slot.misc, room.roomId, idx, rng, deps.templates, carry)
       if (creature === undefined) continue
       creature.flags = F_SET(creature.flags, MPERMT)
       room.creatures.push(creature)

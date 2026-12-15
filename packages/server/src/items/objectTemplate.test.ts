@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { loadWorldFile } from 'shared'
 import {
   buildObjectTemplateIndex,
   loadObjectTemplates,
@@ -73,6 +74,7 @@ describe('buildObjectTemplateIndex — objnum → ObjectTemplate 인덱스', () 
       weight: 120,
       adjustment: 3,
       shotsmax: 1,
+      shotscur: 25,
       ndice: 2,
       sdice: 4,
       pdice: 1,
@@ -91,9 +93,9 @@ describe('buildObjectTemplateIndex — objnum → ObjectTemplate 인덱스', () 
     expect(t?.flags).toBe('0800000000000000')
   })
 
-  it('인스턴스 런타임값 shotscur를 템플릿에 포함하지 않는다', () => {
+  it('raw의 shotscur를 새 인스턴스 초기값으로 싣는다', () => {
     const t = buildObjectTemplateIndex([rawObject({ id: 1, shotscur: 25 })]).get(1)
-    expect(t).not.toHaveProperty('shotscur')
+    expect(t?.shotscur).toBe(25)
   })
 
   it('description을 raw 엔트리에서 복사해 싣는다 — v1 승격이 템플릿에서 description을 가져온다', () => {
@@ -183,7 +185,8 @@ describe('loadObjectTemplates — data/world/objects.json', () => {
     expect(money).toBeDefined()
     expect(money?.type).toBe(10)
     expect(money?.flags).toBe('0800000000000000')
-    expect(money).not.toHaveProperty('shotscur')
+    const rawMoney = loadWorldFile<RawObjectTemplate[]>('objects.json').find((o) => o.id === 0)
+    expect(money?.shotscur).toBe(rawMoney?.shotscur)
     expect(typeof money?.description).toBe('string')
   })
 })

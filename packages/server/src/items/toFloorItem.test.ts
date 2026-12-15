@@ -12,7 +12,7 @@ import { F_ISSET, OCONTN, OHIDDN, OPERM2, OPERMT, OTEMPP } from '../world/hexFla
  * toFloorItem — 소유 문서(또는 내장 내용물) → 바닥 아이템(스펙 §3.3 변환 표, D6).
  *
  * 최상위 instanceId는 인자 그대로(`drop:<_id>`), 내용물은 `<최상위>:<경로>`이고 경로는
- * `world/worldGraph.ts` `toItemInstance`의 점 경로 관례(`0`, `0.1`)를 따른다. 플래그는 바꾸지 않는다.
+ * `world/itemInstance.ts` `toItemInstance`의 점 경로 관례(`0`, `0.1`)를 따른다. 플래그는 바꾸지 않는다.
  */
 
 const OBJECT_ID = '65a1b2c3d4e5f60718293a4b'

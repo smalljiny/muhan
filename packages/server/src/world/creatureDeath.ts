@@ -1,5 +1,12 @@
 import type { CreatureInstance, RoomNode } from 'shared'
-import { fromTemplate, defaultCreatureRng, type CreatureRng } from './creatureFactory.js'
+import {
+  fromTemplate,
+  defaultCarryRoller,
+  defaultCreatureRng,
+  type CarryRoller,
+  type CarrySpawn,
+  type CreatureRng,
+} from './creatureFactory.js'
 import { scheduleNextAction } from './nextAction.js'
 import { F_ISSET, MPERMT, MSUMMO } from './hexFlags.js'
 import type { SpawnTemplateIndex, InstanceIdAllocator } from './spawn.js'
@@ -33,13 +40,16 @@ export interface CreatureDeathDeps {
   readonly templates: SpawnTemplateIndex
   /** 방별 monotonic idx 발급기(D7) — 소환 몬스터 instanceId 발급. */
   readonly alloc: InstanceIdAllocator
-  /** carry/gold 랜덤화 seam(기본 결정적 identity) — 소환 몬스터 loot. */
+  /** 금화 랜덤화 seam(기본 결정적 identity) — 소환 몬스터 금화. */
   readonly rng?: CreatureRng
+  /** 소지품 굴림 seam(기본 빈손) — 소환 몬스터는 값 ±10% 변동(`'jitter'`)으로 굴린다(오라클 creature.c). */
+  readonly carryRoller?: CarryRoller
 }
 
 /**
  * MSUMMO 소환(summon_crt, creature.c:821) — 사망 몬스터가 MSUMMO면 `special` 몬스터 번호로 부하 1마리를
- * 소환한다. total=1(원본 1마리). special=0이거나 템플릿이 없으면 소환하지 않는다.
+ * 소환한다. total=1(원본 1마리). special=0이거나 템플릿이 없으면 소환하지 않는다. 소환 몬스터는 소지품을
+ * 값 ±10% 변동(`'jitter'`)으로 굴린 뒤 금화를 굴린다(오라클 summon_crt creature.c:855-882).
  *
  * 타이머 초기화는 random 스폰(update.c:154)과 동일하게 소환 시각 now 기준이다 — nextActionAt=now+cadence,
  * scavenge/wander 게이트=now. idx는 방별 monotonic 발급기(D7).
@@ -60,7 +70,8 @@ export function onDeathSummon(
 
   const rng = deps.rng ?? defaultCreatureRng
   const idx = deps.alloc.next(room)
-  const summoned = fromTemplate(dead.special, room.roomId, idx, rng, deps.templates)
+  const carry: CarrySpawn = { roller: deps.carryRoller ?? defaultCarryRoller, valueMode: 'jitter' }
+  const summoned = fromTemplate(dead.special, room.roomId, idx, rng, deps.templates, carry)
   if (summoned === undefined) return [] // load_crt < 0(알 수 없는 몬스터 번호)
 
   // 소환 시각 기준 타이머 초기화(원본 summon_crt — LT_ATTCK/MSCAV/MWAND.ltime = t).
