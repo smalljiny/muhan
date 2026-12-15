@@ -69,6 +69,26 @@ export type CreatureRng = (baseGold: number) => number
 export const defaultCreatureRng: CreatureRng = (baseGold) => baseGold
 
 /**
+ * 템플릿 스폰 소지품의 값 변동 방식. `'fixed'` = perm 리스폰(값 그대로, 오라클 room.c),
+ * `'jitter'` = random 배회·소환(값 ±10%, 오라클 update.c·creature.c).
+ */
+export type CarryValueMode = 'fixed' | 'jitter'
+
+/** 소지품 굴림 입력 — 템플릿 `carry[10]`, 몬스터 flags(MNRGLD 판정), 소지품 id 앞부분, 값 변동 방식. */
+export interface CarryRollInput {
+  readonly carry: readonly number[]
+  readonly creatureFlags: string
+  readonly creatureInstanceId: string
+  readonly valueMode: CarryValueMode
+}
+
+/**
+ * 템플릿 스폰 소지품 굴림 seam. 구현(`items/carryRoll.ts`)은 아이템 템플릿 인덱스와 `mrand`를 쥔다.
+ * 타입을 팩토리에 두어 팩토리가 `items/`를 import하지 않게 한다(`CreatureRng`와 같은 방식).
+ */
+export type CarryRoller = (input: CarryRollInput) => ItemInstance[]
+
+/**
  * embedded 몬스터 입력 — `CreatureSource`에 방 파일에 저장된 소지품(raw 아이템 트리)을 더한다.
  * 키가 없으면 빈손이다.
  */
