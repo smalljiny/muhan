@@ -174,10 +174,10 @@
 `loadWorldGraph(worldRoot?)`는 `loadWorldFile<RawRoom[]>('rooms.json', worldRoot)`로 `data/world/rooms.json`(방 2341개)을 1회 읽어 `Map<number, RoomNode>`를 만드는 순수 함수다(전역 상태나 부수효과 없음).
 
 - `toExitEdge(raw)` — raw exit의 `room`(대상 방 번호)을 `targetRoomId`로 매핑한다. `flags`는 복사한다(원본 raw 번들과 배열을 공유하지 않도록). `timer`는 런타임 기본값 0이다.
-- `toItemInstance(raw, roomId, path)` — 방 JSON에 임베드된 `items` 배열을 재귀적으로 변환한다. `instanceId` 스킴은 `${roomId}:${path}`다. path는 방 아이템 트리의 인덱스 경로를 점으로 이은 값이다. 예를 들어 방50의 첫 아이템은 `50:0`, 그 중첩 첫 자식은 `50:0.0`이다. 방 id는 Map 키로 유일하고 경로는 방 안에서 유일하므로, 결정적이고 순수하게 전역 유일성이 보장된다.
+- `toItemInstance(raw, idPrefix, path)`(`world/itemInstance.ts`) — 방 JSON에 임베드된 `items` 배열을 재귀적으로 변환한다. 내장 몬스터의 저장 소지품도 같은 함수로 변환한다(idPrefix = 몬스터 instanceId, path = `i<k>`, 예 `135:c0:i0`·`135:c0:i0.0`). 방 아이템의 `instanceId` 스킴은 `${roomId}:${path}`다. path는 방 아이템 트리의 인덱스 경로를 점으로 이은 값이다. 예를 들어 방50의 첫 아이템은 `50:0`, 그 중첩 첫 자식은 `50:0.0`이다. 방 id는 Map 키로 유일하고 경로는 방 안에서 유일하므로, 결정적이고 순수하게 전역 유일성이 보장된다.
 - `toRoomNode(raw)` — 위 두 변환을 조합해 `RoomNode`를 만든다.
 
-objmon 템플릿 카탈로그(`objects.json`/`creatures.json`) 로딩과 몬스터·리스폰 로직은 포함하지 않는다(E4 범위). 방 바닥 아이템은 방 JSON에 임베드된 `items` 배열에서만 인스턴스화된다.
+objmon 템플릿 카탈로그(`objects.json`/`creatures.json`) 로딩과 몬스터·리스폰 로직은 포함하지 않는다(E4 범위). 방 바닥 아이템은 방 JSON에 임베드된 `items` 배열에서만 인스턴스화된다. 내장 몬스터는 `fromEmbedded`가 저장 소지품을 실은 인스턴스로 만든다([creature-spawn.md](creature-spawn.md)).
 
 ### 부팅 시퀀스 (`packages/server/src/index.ts`)
 

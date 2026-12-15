@@ -40,7 +40,8 @@
 | `wearActor.ts` | `toWearActor(character)`(`gender`가 없으면 여성, `married`는 항상 false)·`isBoundOwner`(`keys[2] === character.name`) — 게이트 입력 어댑터 |
 | `equip.ts` | 명령 단위 판정: `resolveWear`·`resolveRemove`·`planRemoveAll`·`resolveReady`·`resolveHold`와 명령별 거부 코드 배열(`WEAR_REJECT_CODES`·`REMOVE_REJECT_CODES`·`READY_REJECT_CODES`·`HOLD_REJECT_CODES`). `planWearAll`을 다시 내보낸다 |
 | `equipAll.ts` | `planWearAll`(`모두` 착용 계획)·`isWearAllAcSkip` — 단일 게이트를 재사용하지 않고 건너뛰기 규칙을 술어 배열로 둔다 |
-| `enchant.ts` | `randEnchant(rng)` 확률 순수 함수(rng 주입) |
+| `enchant.ts` | `randEnchant(rng)` 확률 순수 함수(rng 주입)와 적용 함수 `applyRandEnchant(props, rng)` |
+| `carryRoll.ts` | `createCarryRoller(templates, mrand)` — 몬스터 템플릿 `carry[10]`로 소지품을 굴려 새 `ItemInstance`를 만드는 굴림기(ORENCH 인챈트·값 변동 포함). 절차는 [creature-spawn.md](creature-spawn.md) §소지품 굴림 |
 | `consume.ts` | `deliverConsumable` — POTION/SCROLL/WAND magic 배달 분류 seam |
 | `index.ts` | 공개 배럴 |
 
@@ -56,12 +57,12 @@ ObjectProperties (shared)          — 오라클 struct object의 게임 속성 
                                      ContainedObject = { ...ObjectProperties, contains: ContainedObject[] }
 
 ObjectStats    = Omit<ObjectProperties, 'description' | 'shotscur'>   — 출처 없는 스탯(keys는 readonly)
-ObjectTemplate = ObjectStats & { objnum: number; description: string } — objects.json 조회 인덱스
+ObjectTemplate = ObjectStats & { objnum: number; description: string; shotscur: number } — objects.json 조회 인덱스
 EquippedPair   = { instance: ObjectInstance, template: ObjectStats }   — template = projectStats(instance)
 ```
 
 - `ObjectProperties`는 `name`·`description`·`keys`·`type`·`value`·`weight`·`adjustment`·`shotsmax`·`shotscur`·`ndice`·`sdice`·`pdice`·`armor`·`wearflag`·`magicpower`·`magicrealm`·`special`·`questnum`·`flags`다. 모두 **필수**다 — 소비처가 누락 분기를 따로 두지 않도록 생산 경로(월드 그래프 로더·금화 드롭·테스트 팩토리)가 전부 채운다. 변환기가 방 아이템(중첩 `contains`·내장 몬스터 소지품 포함)에 `weight`·`adjustment`·`shotsmax`·`shotscur`·`ndice`·`sdice`·`pdice`·`armor`·`wearflag`·`magicpower`·`magicrealm`·`special`·`questnum` 13필드를 싣고, 월드 그래프 로더가 raw → 인스턴스로 복사한다([`world-view.md`](world-view.md)).
-- 템플릿은 "새 인스턴스를 찍는 틀"로만 쓴다(오라클 `load_obj`). 현재 용도는 v1 문서 승격과 금화 드롭 교차 테스트이고, 후속 몬스터 소지품 생성이 쓴다.
+- 템플릿은 "새 인스턴스를 찍는 틀"로만 쓴다(오라클 `load_obj`). 용도는 v1 문서 승격, 금화 드롭 교차 테스트, 몬스터 소지품 굴림(`carryRoll.ts`)이다.
 - 내용물(`contains`)은 별도 문서가 아니라 소유 문서 안에 내장한다(재귀).
 - **금화 드롭 필드 구분**(오라클 `load_obj(0)` 뒤 이름·value만 바꾸는 동작, `combat/deathDistribution.ts`): `name`은 런타임 `"${gold}냥"`, `value`는 몬스터 gold이고, `description`·`keys`·`type`·`weight`·`shotsmax`·`shotscur`·그 밖의 속성·`flags`는 템플릿 0(`objects.json` id 0 미러, 교차 테스트)이다. 이전에는 드롭이 type·value·flags만 가졌고 이제 `description`·`weight`·`shotsmax`·`shotscur`도 템플릿 0 값을 싣는다.
 
@@ -69,7 +70,7 @@ EquippedPair   = { instance: ObjectInstance, template: ObjectStats }   — templ
 
 `ObjectStats`는 `ObjectProperties`에서 표시용 `description`과 런타임 가변값 `shotscur`를 뺀 투영 타입이다. 페어링·착용 스탯 계산이 읽는 단일 형태이며 템플릿과 인스턴스 투영(`projectStats`) 모두 이 형태를 만든다. `keys`는 별칭 배열(예 `["단도","도","단"]`)로, 오라클 `EQUAL`(`mtype.h:579`)이 `name` + `key[0..2]` 4필드를 검사하므로 이름 리졸버가 성립하려면 스탯이 별칭을 실어야 한다.
 
-`ObjectTemplate = ObjectStats & { objnum, description }`은 objectSchema(인스턴스 문서)와 별개인 런타임 조회 타입이다. `description`은 v1 문서 승격([`persistence.md`](persistence.md))이 템플릿에서 가져오므로 인덱스가 싣는다. `shotscur`는 여전히 싣지 않는다(인스턴스 소유). `world/spawn.ts`의 `SpawnTemplateIndex` 관례(필요 필드만 복사해 raw 번들과 분리, `ReadonlyMap` 반환, `loadWorldFile` seam)를 미러링한다.
+`ObjectTemplate = ObjectStats & { objnum, description }`은 objectSchema(인스턴스 문서)와 별개인 런타임 조회 타입이다. `description`은 v1 문서 승격([`persistence.md`](persistence.md))이 템플릿에서 가져오므로 인덱스가 싣는다. `shotscur`는 새 인스턴스의 초기값으로 싣는다(몬스터 소지품 굴림이 쓴다). 보따리처럼 `shotscur`와 `shotsmax`가 다른 템플릿이 15개라 `shotsmax`로 대신할 수 없다. `ObjectStats`에는 넣지 않는다(인스턴스의 런타임값). 소유 문서 승격은 문서 자신의 값을 쓴다. `world/spawn.ts`의 `SpawnTemplateIndex` 관례(필요 필드만 복사해 raw 번들과 분리, `ReadonlyMap` 반환, `loadWorldFile` seam)를 미러링한다.
 
 `buildObjectTemplateIndex`는 `type > 14`(게시판 엔트리 type 100~120, 18개)를 인덱스에서 제외한다. `data/world/objects.json` 709 엔트리 → 기준 691 엔트리. `flags`는 hex 문자열 비트필드(예 `"0800000000000000"`)로 그대로 보존한다.
 
@@ -115,7 +116,7 @@ flags(hex string) 위에서 `world/hexFlags.js`의 `F_ISSET`으로 비트를 판
 
 ### rand_enchant (`enchant.ts`)
 
-`randEnchant(rng)`가 rng 주입 순수 함수로 확률표를 재현한다. `rng`는 `(min,max)=>number`(포함 구간) 주입이며 `Math.random`을 직접 호출하지 않는다(shared `makeSeededRng`+`nextIntInRange`로 재현 가능). `draw = rng(1,100)`(포함 구간)에 대해 `draw>98`={99,100}→+3(**2%**)·`draw>90`→+2(8%)·`draw>50`→+1(40%)·`draw≤50`→무변화(50%). `EnchantResult`(`enchanted`·`adjustment`·`pdiceDelta`)만 반환한다. 오라클에서 호출자는 `load_obj` 직후의 ORENCH 검사뿐이라 착용 경로는 부르지 않고 적용 시점은 아이템 생성이다. per-instance 적용·`MAX(pdice, adjustment)` 후처리는 아이템을 템플릿에서 만드는 경로(몬스터 소지품 생성, #225)와 함께 연결한다. 오라클 실소스 `object.c:258`가 기준이며, 스펙 초안의 "+3 3%"는 off-by-one 옮겨 적기 오차(합 101%)로 포팅 원칙에 따라 오라클 실값 2%를 구현한다.
+`randEnchant(rng)`가 rng 주입 순수 함수로 확률표를 재현한다. `rng`는 `(min,max)=>number`(포함 구간) 주입이며 `Math.random`을 직접 호출하지 않는다(shared `makeSeededRng`+`nextIntInRange`로 재현 가능). `draw = rng(1,100)`(포함 구간)에 대해 `draw>98`={99,100}→+3(**2%**)·`draw>90`→+2(8%)·`draw>50`→+1(40%)·`draw≤50`→무변화(50%). `EnchantResult`(`enchanted`·`adjustment`·`pdiceDelta`)만 반환한다. 오라클에서 호출자는 `load_obj` 직후의 ORENCH 검사뿐이라 착용 경로는 부르지 않고 적용 시점은 아이템 생성이다. 적용은 `applyRandEnchant(props, rng)`가 한다. 걸리면 OENCHA를 켜고 `adjustment`를 그 값으로 **대입**(더하지 않음)하며 `pdice`에 변화량을 더한다. 발동 여부와 무관하게 마지막에 `pdice = MAX(pdice, adjustment)`를 적용하고, 입력을 바꾸지 않은 새 객체를 돌려준다. 호출처는 템플릿에서 새 아이템을 만드는 몬스터 소지품 굴림(`carryRoll.ts`, #225)이다. 방에 박힌 몬스터의 저장 소지품은 굴리지 않는다(내장 소지품에 ORENCH 아이템은 0개). 오라클 실소스 `object.c:258`가 기준이며, 스펙 초안의 "+3 3%"는 off-by-one 옮겨 적기 오차(합 101%)로 포팅 원칙에 따라 오라클 실값 2%를 구현한다.
 
 ### 소비 아이템 배달 (`consume.ts`)
 
@@ -208,7 +209,7 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 - **#196 D7 OPERMT·OTEMPP** — 금화는 사라지므로 플래그 해제가 관측 불가다. 일반 아이템은 소유 문서 변환에서 전이한다. 영구 아이템 재생성은 위 #222 D6이다.
 - **PHIDDN 해제(#247)** — 줍기는 인자 검증 뒤·대상 해석 전에 `releaseStealth`로 줍는 사람의 은신을 푼다(`command2.c:712`). 대상 판정이 거부돼도 풀리고, 지목이 없어 `bad_payload`로 끊기면 풀지 않는다. OHIDDN(아이템)은 소유 문서 변환에서 해제한다.
 - **#196 D9 방 바닥 비영속** — 방 바닥을 저장하지 않는다(`roomStateSchema`에 items 없음). 처치 드롭은 재부팅 시 사라진다. 주운 일반 아이템은 소유 문서로 저장된다.
-- **#196 D13 연결되는 MONEY 경로** — (1) 방 바닥 MONEY(`rooms.json` `items`), (2) 라이브 몬스터 인벤 드롭, (3) 몬스터 `gold`에서 만드는 금화 드롭 세 경로로 한정한다. 내장 몬스터의 초기 소지품을 라이브 인스턴스로 바꾸는 경로는 없다(후속 이슈).
+- **#196 D13 연결되는 MONEY 경로** — (1) 방 바닥 MONEY(`rooms.json` `items`), (2) 라이브 몬스터 인벤 드롭, (3) 몬스터 `gold`에서 만드는 금화 드롭 세 경로로 한정한다. 내장 몬스터의 초기 소지품은 이제 라이브 인스턴스로 바뀌어(#225) 처치하면 (2) 경로로 떨어진다. 몬스터 소지품의 줍기 결과는 새 규칙 없이 기존 판정을 따른다 — 일반 아이템은 소유 문서가 되고(최상위 `flags`만 `pickupTransition`을 거치며 `adjustment`·`pdice`·`value`·OENCHA와 중첩 내용물은 유지), MONEY(내장 최상위 6개, `carry` 46슬롯)는 금화에 더해지고, 퀘스트 아이템(내장 1개, `carry` 34슬롯)은 `not-yet`으로 거부돼 바닥에 남는다.
 - **#224 단일 넣기 컨테이너 중첩(D5)** — 원본은 문구만 내고 넣는 return 누락 버그이고, 포트는 `모두` 경로처럼 거부한다. 거부(8행)가 OCNDES 소멸(9행)보다 앞이라 OCONTN 아이템은 OCNDES 컨테이너에도 들어가지 못한다(원본은 소멸시킨다).
 - **#224 OCNDES 소멸 알림(D10)** — 원본 `모두` 넣기는 소멸을 `full++`로 세어 "더이상 물건을 넣을 수 없습니다."를 내고, 전부 소멸이면 "…아무것도 갖고 있지 않습니다."를 낸다. 포트는 소멸을 실패로 세지 않고 결과 이벤트 `item:put.destroyed`로 알린다. 단일 넣기의 관찰 문구도 원본(1419 "…에 넣습니다")과 달리 관찰 페이로드에 소멸 여부가 없어 일반 넣기 관찰 문구를 쓴다.
 - **#224 `모두` 넣기 전부 실패 문구** — 원본 `drop_all_obj`는 넣은 물건이 하나도 없으면(`last_obj == NULL`) `full > 0`이어도 "당신은 그것 안에 넣을 물건을 아무것도 갖고 있지 않습니다."를 내고 바로 끝낸다(`command2.c:1657-1661`이 1664-1665의 "%I안에 더이상 물건을 넣을 수 없습니다."보다 앞). 포트는 넣거나 없앤 것이 없을 때 OCONTN·용량 실패가 하나라도 있으면 `all-failed`("`<컨테이너 이름>`안에 더이상 물건을 넣을 수 없습니다.")를 내고, 실패가 없을 때만 `empty`를 낸다(`allContainer.ts` `planPutAll`).

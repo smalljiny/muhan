@@ -292,7 +292,8 @@ health-pulse는 5초 주기 반복 writer라 write-behind의 field-ownership 위
   `expdiv + trunc(exp/10)`이고, `min(., exp)`로 상한을 둔다.
 - **성향**: 기여자마다 `alignmentDelta = -trunc(alignment/5)`를 준다(delta만 반환한다. 라이브 사망 seam은 적용하지 않고, 누적과 ±1000 클램프는 #123을 기다린다).
 - **전리품**: MTRADE 몬스터는 인벤토리를 떨어뜨리지 않는다(creature.c:311). 그 외에는 `dead.inventory`를 그대로
-  drops에 넣는다. **골드는 MTRADE와 관계없이 항상 떨어진다**(creature.c:325, 루프 밖이고 게이트 없음).
+  drops에 넣는다. 인벤토리는 방 파일에 저장된 소지품(내장 몬스터)이나 `carry` 굴림 결과(템플릿 스폰)로 시작하고
+  scavenge 회수분이 더해진다([creature-spawn.md](creature-spawn.md) §소지품 굴림). 소지품 id `<instanceId>:i<n>`가 그대로 바닥 id가 된다. **골드는 MTRADE와 관계없이 항상 떨어진다**(creature.c:325, 루프 밖이고 게이트 없음).
   골드는 `ItemInstance(instanceId=\`${dead.instanceId}:gold\`, name=\`${gold}냥\`, value=gold, type=10, keys·flags는 템플릿 0 미러)`로 만든다.
   `RoomNode.items`의 실제 원소 타입이 `ObjectInstance`가 아니라 `ItemInstance`이므로, 이 표현을 쓰면 room
   필드를 새로 만들지 않아도 되고 roomState 스키마도 넓히지 않는다.
@@ -732,8 +733,8 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
   keys `GOLD_DROP_KEYS`(`동전`·`돈`·`금`), flags `GOLD_DROP_FLAGS`(`0800000000000000`)는 `deathDistribution.ts`
   상수이고 `data/world/objects.json` id 0과 교차 테스트로 맞춘다. 이름 `"%d냥"`, value=금액이다. id
   `${dead.instanceId}:gold`는 몬스터 instanceId가 방별 단조 발급(사망·제거 후에도 재사용하지 않음)이라 프로세스
-  안에서 유일하다. 줍기 제거는 id가 아니라 참조 동일성으로 한다. 내장 몬스터의 초기 소지품을 라이브 인벤으로
-  연결하는 일은 아직 없다(#222).
+  안에서 유일하다. 줍기 제거는 id가 아니라 참조 동일성으로 한다. 몬스터 소지품(`<instanceId>:i<n>`)도 같은 근거로 금화 id와
+  겹치지 않는다(#225).
 - **rng 순서 divergence(inert)**: 특수공격 게이트 순서(MBRETH→breath|drain→MPOISS→MDISEA→MBLNDR→
   MDISIT)는 오라클과 정확히 같다. 다만 `monsterDamage`(melee)는 오라클처럼 중간에 굴리지 않고, `??` 지연
   때문에 post-status 게이트 **뒤**에 굴린다. status 게이트가 melee 값과 무관하므로 동작에는 영향이 없다(behaviorally inert).
