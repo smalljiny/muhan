@@ -65,4 +65,14 @@ test('전송 왕복: 인증 접속(G1)·버전 협상(G2)·debug:echo 왕복(G3)
       timeout: HANDSHAKE_TIMEOUT,
     })
   })
+
+  await test.step('장비: 명령 입력란 `장비` → equipment:list 송신 → 서버 거부 문구가 오류 배너에 보임', async () => {
+    // 시드 캐릭터는 착용품이 없어 서버 equipment 핸들러가 nothing-worn 문구로 거부한다
+    // (packages/server/src/ws/handlers/equipment.ts). 입력란이 해석해 equipment:list를 보낸다.
+    await page.getByLabel('명령').fill('장비')
+    await page.getByRole('button', { name: '보내기' }).click()
+    await expect(page.getByRole('alert')).toContainText('당신은 걸치고 있는게 아무것도 없습니다.', {
+      timeout: HANDSHAKE_TIMEOUT,
+    })
+  })
 })
