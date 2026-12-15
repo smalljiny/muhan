@@ -43,7 +43,9 @@
 | | `debuffCastGates.ts` | 디버프 ⑧(`checkDebuffGates`)과 대상 해석(`resolveDebuffTarget`, #230). 부작용 없음. |
 | | `buffCastGates.ts` | 버프 ⑧(`checkBuffGates`)과 대상 해석(`resolveBuffTarget`, #229). 부작용 없음. |
 | | `playerTargetGates.ts` | 같은 방 플레이어 지목 규칙(`resolveNamedPlayer`·`selfIfAlive`)의 공유 모듈. 지원 경로와 버프 경로가 같은 코드를 쓰고 대상 없음 문구만 인자로 받는다(#229). |
-| | `handlers/cast.ts` | `progress:cast` 핸들러 — 게이트 ⑥의 `kind`로 공격·지원·디버프·버프를 가르고, 공격 경로의 게이트·대상 해석·실행·관찰자 통지·반영·응답을 맡는다. |
+| | `handlers/cast.ts` | `progress:cast` 핸들러 — 공통 준비(시각·플래그 1회 읽기, 게이트 ①~⑥, 은신 해제)를 마치고 게이트 ⑥의 `kind`로 공격·지원·디버프·버프 경로에 위임한다. |
+| | `handlers/castOffensive.ts` | 공격 주문 경로 — 전투상태 조립·게이트 ⑦·⑧·투명 해제·대상 해석·실행·기여자와 관찰자 통지·반영·응답. |
+| | `handlers/combatHandlerDeps.ts` | 공격·시전 핸들러가 함께 쓰는 의존성 타입(`AttackHandlerDeps`·`CastHandlerDeps`). 시전 하위 경로와 효과 반영 모듈은 핸들러가 아니라 이 모듈을 참조한다. |
 | | `handlers/castSupport.ts` | 지원 주문 경로(#228) — 게이트·대상 해석·실행·대상 반영·응답·송신. |
 | | `handlers/castDebuff.ts` | 디버프 주문 경로(#230) — 게이트·대상 해석·실행·몬스터 반영·적대 등록·관찰자 통지·응답. |
 | | `handlers/castBuff.ts` | 버프 주문 경로(#229) — 게이트·대상 해석·실행·반영 전 통지·대상 반영·응답. |
@@ -194,7 +196,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 
 ### 플레이어 시전 (`progress:cast`)
 
-`ws/handlers/cast.ts`가 공통 코어를 라이브 월드에 연결한다. 마나·`spell_fail`·피해·적대 등록·사망은 코어가 맡고 핸들러는 라이브 상태 조회·결과 사상·되쓰기만 한다.
+`ws/handlers/cast.ts`와 종류별 경로 모듈(`castOffensive.ts`·`castSupport.ts`·`castDebuff.ts`·`castBuff.ts`)이 공통 코어를 라이브 월드에 연결한다. 마나·`spell_fail`·피해·적대 등록·사망은 코어가 맡고 핸들러는 라이브 상태 조회·결과 사상·되쓰기만 한다.
 
 **사전 게이트 ①~⑧**(`ws/castGates.ts`, 부작용 없음, 첫 실패에서 멈춘다). ①~⑥은 `checkSpellGates`가 플래그·방·등록 상태의 `nextCastAt`만으로 판정하고, 통과하면 `kind`(`'offensive'`·`'support'`·`'debuff'`·`'buff'`)로 공격·지원·디버프·버프를 가른다. 공격 경로의 ⑦·⑧은 `checkCasterGates`가, 지원 경로의 ⑧은 `checkSupportGates`가, 디버프 경로의 ⑧은 `checkDebuffGates`가, 버프 경로의 ⑧은 `checkBuffGates`가 조립된 `Caster`로 판정한다. 핸들러는 ⑥을 통과한 뒤에야 `assemblePlayerCombatState`로 전투상태를 조립하므로, 앞 단계에서 거부되는 시전은 장비 페어링·스탯 변환 비용을 치르지 않는다. 표의 ⑦·⑧은 공격 경로 기준이고 지원 경로는 아래 §지원 주문 경로를, 디버프 경로는 §디버프 주문 경로를, 버프 경로는 §버프 주문 경로를 따른다:
 

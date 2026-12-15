@@ -131,38 +131,6 @@ export function createPresenceBroadcaster(deps: PresenceBroadcasterDeps): Presen
   // 로깅 자체의 실패도 호출자(점유 상태 갱신 경로)로 새지 않게 삼킨다.
   const logError = safeLogError(deps.logger)
 
-  // 주체 이름·플래그 조회 → 수신자별 빌더. 조회 실패·이름 미해석이면 undefined(방송 생략).
-  const prepare = (
-    room: RoomNode,
-    actor: Pick<MoveActor, 'characterId'>,
-    ctx: PresenceContext,
-    audience: PresenceAudience,
-  ): RecipientEventBuilder | undefined => {
-    try {
-      const name = deps.resolveCharacterName(actor.characterId)
-      if (name === undefined || name === '') return undefined
-      const flags = deps.resolveActorFlags(actor.characterId)
-      const subject = { characterId: actor.characterId, flags }
-      const event = buildPresenceEvent(
-        room.roomId,
-        { characterId: actor.characterId, name },
-        ctx,
-        isPresenceAnnounced(flags, ctx.change),
-      )
-      // 수신자 flags 조회 예외는 송신기의 수신자별 격리가 로깅하고 그 수신자만 건너뛴다.
-      return (recipientId) => {
-        const recipient = { characterId: recipientId, flags: deps.resolveActorFlags(recipientId) }
-        return isPresenceListed(ctx.change, subject, recipient, audience) ? event : undefined
-      }
-    } catch (err) {
-      logError(
-        { err, actorId: actor.characterId, roomId: room.roomId, change: ctx.change },
-        'presence 방송 준비 실패 — 이번 방송을 건너뛴다',
-      )
-      return undefined
-    }
-  }
-
   const broadcast = (
     room: RoomNode,
     actor: Pick<MoveActor, 'characterId'>,
@@ -170,7 +138,7 @@ export function createPresenceBroadcaster(deps: PresenceBroadcasterDeps): Presen
     audience: PresenceAudience = 'all',
   ): void => {
     try {
-      const build = prepare(room, actor, ctx, audience)
+      const build = preparePresence(deps, logError, room, actor, ctx, audience)
       // 이동자를 제외 대상으로 넘겨 송신기에 위임한다. 점유자 스냅샷·수신자별 격리는 송신기 계약이다.
       if (build !== undefined) deps.sendToRoom(room, build, new Set([actor.characterId]))
     } catch (err) {
@@ -184,5 +152,39 @@ export function createPresenceBroadcaster(deps: PresenceBroadcasterDeps): Presen
     broadcastJoin: broadcast,
     broadcastVisibility: (room, actor, change, audience) =>
       broadcast(room, actor, { change }, audience),
+  }
+}
+
+// 주체 이름·플래그 조회 → 수신자별 빌더. 조회 실패·이름 미해석이면 undefined(방송 생략).
+function preparePresence(
+  deps: PresenceBroadcasterDeps,
+  logError: ReturnType<typeof safeLogError>,
+  room: RoomNode,
+  actor: Pick<MoveActor, 'characterId'>,
+  ctx: PresenceContext,
+  audience: PresenceAudience,
+): RecipientEventBuilder | undefined {
+  try {
+    const name = deps.resolveCharacterName(actor.characterId)
+    if (name === undefined || name === '') return undefined
+    const flags = deps.resolveActorFlags(actor.characterId)
+    const subject = { characterId: actor.characterId, flags }
+    const event = buildPresenceEvent(
+      room.roomId,
+      { characterId: actor.characterId, name },
+      ctx,
+      isPresenceAnnounced(flags, ctx.change),
+    )
+    // 수신자 flags 조회 예외는 송신기의 수신자별 격리가 로깅하고 그 수신자만 건너뛴다.
+    return (recipientId) => {
+      const recipient = { characterId: recipientId, flags: deps.resolveActorFlags(recipientId) }
+      return isPresenceListed(ctx.change, subject, recipient, audience) ? event : undefined
+    }
+  } catch (err) {
+    logError(
+      { err, actorId: actor.characterId, roomId: room.roomId, change: ctx.change },
+      'presence 방송 준비 실패 — 이번 방송을 건너뛴다',
+    )
+    return undefined
   }
 }

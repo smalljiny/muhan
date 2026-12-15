@@ -31,7 +31,7 @@ import { createPlayerTargetDeps } from '../playerTargetGates.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { refreshCombatState } from '../refreshCombatState.js'
 import { makeErrorEvent } from '../serverEvent.js'
-import type { CastHandlerDeps } from './cast.js'
+import type { CastHandlerDeps } from './combatHandlerDeps.js'
 import {
   buildMagicReceivedEvent,
   buildSupportCastEvent,

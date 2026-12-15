@@ -26,7 +26,6 @@ import {
   createRoomPlayerByIdResolver,
   createRoomPlayerResolver,
   resolveRoomCreature,
-  resolveRoomCreatureById,
   type RoomCreatureResolver,
   type RoomPlayerByIdResolver,
   type RoomPlayerResolver,
@@ -52,15 +51,12 @@ import { createStatusGrant } from './statusGrant.js'
 import { assembleAndBindCombatTick, assembleAndBindHealthPulse } from './tickHandlerWiring.js'
 import type { UpDmgExpire } from './upDmgExpiry.js'
 import { assembleUpDmg } from './upDmgWiring.js'
-import type { AttackHandlerDeps } from './handlers/attack.js'
-import type { CastHandlerDeps } from './handlers/cast.js'
+import type { AttackHandlerDeps, CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 import type { FleeHandlerDeps } from './handlers/flee.js'
 import type { HideHandlerDeps } from './handlers/hide.js'
 import type { OptionsHandlerDeps } from './handlers/options.js'
 import type { UpDmgHandlerDeps } from './handlers/upDmg.js'
-import { createHideWiring } from './hideWiring.js'
-import { createCastDeps } from './castWiring.js'
-import { createFleeDeps } from './fleeWiring.js'
+import { assembleStealth, assembleCombatCommands } from './combatCommandDeps.js'
 import type { GetHandlerDeps } from './handlers/get.js'
 import { assembleItemCommandDeps, type ItemCommandDeps } from './itemCommandDeps.js'
 import type { InventoryHandlerDeps } from './handlers/inventory.js'
@@ -450,7 +446,7 @@ export function createLiveWorldWiring(
 
   // 숨어·은신 조립(#247, hideWiring.ts) — 대기 저장소·굴림 seam(공격과 같은 mrand)·해제 헬퍼를 **1회씩** 만든다.
   // 대기는 진입 래퍼의 `release`가 지우고, 굴림·해제 헬퍼는 이동 seam과 해제 지점 명령 deps가 같은 참조를 쓴다(#3).
-  const hide = createHideWiring({
+  const sharedParts = {
     liveRegistry: bundle.liveRegistry,
     combatRegistry,
     markCharacterDirty,
@@ -460,9 +456,9 @@ export function createLiveWorldWiring(
     sendToRoom,
     resolveActorFlags,
     presence,
-    mrand: defaultCombatRng,
     logger: bundle.logger,
-  })
+  }
+  const hide = assembleStealth(sharedParts)
   const { releaseStealth } = hide
 
   /**
@@ -634,42 +630,16 @@ export function createLiveWorldWiring(
     },
   })
 
-  // 공격 의존 — 신규 원재료는 없다. 사망 seam·원장·전투 레지스트리는 위에서 1회씩 만든 것이고,
-  // 나머지는 전부 기존 인스턴스의 재사용이다(#3). 특히 `resolveCharacterName`은 world:room 두
-  // 생산자와 같은 참조여야 "보이는 이름"과 사망 후 방 뷰 재생성의 이름이 갈리지 않는다.
-  const attackDeps: AttackHandlerDeps = {
-    ...deathSeams,
-    liveRegistry: bundle.liveRegistry,
-    combatRegistry,
-    resolveRoom,
-    resolveRoomCreature,
-    // id 지목 크리처 리졸버도 의존이 없는 순수 함수라 모듈 함수를 그대로 싣는다(castDeps는 createCastDeps로 전파).
-    resolveRoomCreatureById,
+  const { attackDeps, castDeps, fleeDeps } = assembleCombatCommands(sharedParts, {
+    deathSeams,
+    moveDeps,
+    hide,
     resolveRoomPlayer,
-    // characterId 지목 사람 리졸버 — 위에서 1회 만든 인스턴스(#3). 시전 핸들러가 castDeps spread로 받는다.
     resolveRoomPlayerById,
-    resolveCharacterName,
-    resolveActorFlags,
-    now: bundle.now,
-    // 굴림 seam — 전투 모듈은 순수 함수로 남고 프로덕션 연결이 실 rng를 꽂는다(attack.ts 헤더).
-    rng: defaultCombatRng,
     ledgers,
-    markCharacterDirty,
-    // 오프너 범위 수집기와 presence 방송기·라운드 통지기와 같은 전송 참조(#3) — 기여자 통지(G5).
     openerAwards: openerAwardCollector,
     sendToCharacter,
-    // presence 방송기·라운드 통지기와 같은 방 송신기(#3) — 관찰자 통지·사망 방 뷰를 공격자 외 점유자에게 보낸다.
-    sendToRoom,
-    // 은신 해제 헬퍼(#247) — 위에서 1회 만든 인스턴스(#3). 시전(castDeps)·도망(fleeDeps)도 이 참조를 잇는다.
-    releaseStealth,
-    releaseInvisibility: hide.releaseInvisibility, // 투명 해제(#229) — 시전(castDeps)도 이 참조를 잇는다(#3).
-    presence, // 버프 은둔법 concealed(#229) — 진입·이동·은신과 같은 presence 방송기(#3).
-    // 관찰자 전송 하위 단계 격리 로그.
-    logger: bundle.logger,
-  }
-
-  const castDeps = createCastDeps(attackDeps)
-  const fleeDeps = createFleeDeps(moveDeps, attackDeps)
+  })
 
   // 아이템 명령 공용 묶음(D13, itemCommandDeps.ts) — 줍기·버리기·넣기·꺼내기가 공유한다. 이름 리졸버·방 송신기·
   // 툼스톤 마킹은 위에서 1회 만든 인스턴스다(#3).

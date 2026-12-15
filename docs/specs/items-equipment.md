@@ -366,7 +366,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 - **D5 단일 넣기 중첩** — 컨테이너 안에 컨테이너를 넣는 단일 넣기를 거부한다(8행). 원본 단일 경로는 문구만 내고 넣는 return 누락 버그이고 `모두` 경로(1623)는 막는다. 8행이 9행(OCNDES)보다 앞이라 OCONTN 아이템은 OCNDES 컨테이너에도 들어가지 못한다(원본은 소멸시킨다).
 - **D10 OCNDES** — 넣은 아이템을 없애고(툼스톤) `shotscur`를 늘리지 않는다. 본인에게는 `item:put.destroyed`로 알리고 `inventory:removed`에 싣는다. 전부 사라져도 결과 이벤트를 보낸다. 관찰자 통지는 단일 넣기면 사라진 아이템 이름으로, `모두` 넣기면 컨테이너에 실제로 들어간 이름만으로 보내고 들어간 것이 없으면 보내지 않는다(오라클 `drop_all_obj`는 소멸분을 방 문구에 넣지 않는다).
 - **D12 계급 예외** — 퀘스트·ONEWEV의 class < DM 조건은 포트 계급 상수로 판정한다. `모두` 버리기 사전 검사(`check_event_obj`)는 DM 예외 없이 전체 거부한다.
-- **D13 배선** — 아이템 명령 deps 조립은 `liveWorldWiring.ts` 밖 `ws/itemCommandDeps.ts`에 있다(800줄 상한). 이 토픽의 deps에 한정한 이동이고 전체 정리는 #260이다.
+- **D13 배선** — 아이템 명령 deps 조립은 `liveWorldWiring.ts` 밖 `ws/itemCommandDeps.ts`에 있다(800줄 상한). 공격·시전·도망·은신 명령의 조립은 `ws/combatCommandDeps.ts`가 맡는다(#260).
 
 ### 착용·벗기·무장·쥐기·장비 명령 (`items/equip.ts`·`equipAll.ts`, `ws/handlers/`, #201)
 

@@ -1,4 +1,4 @@
-import type { AttackHandlerDeps } from './handlers/attack.js'
+import type { AttackHandlerDeps } from './handlers/combatHandlerDeps.js'
 import type { FleeHandlerDeps } from './handlers/flee.js'
 import type { MoveHandlerDeps } from './handlers/move.js'
 

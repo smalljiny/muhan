@@ -1,6 +1,6 @@
 import type { Character } from 'shared'
 import { applyVitals } from '../combat/applyVitals.js'
-import type { CastHandlerDeps } from './handlers/cast.js'
+import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 import { safeLogError } from './isolate.js'
 import { refreshCombatState } from './refreshCombatState.js'
 
