@@ -77,7 +77,7 @@ export interface RawObjectTemplate {
  * ⚠ 이 위생의 1차 담당은 상류 리더 `packages/port/templates.js`의 `readKeys`다 — 거기서 이미
  * trim + 빈 슬롯 드롭을 하므로 기준 데이터(`objects.json` 709엔트리)에서 이 함수는 동작하지 않는다.
  * 여기서 한 번 더 하는 것은 수기 픽스처·후속 데이터 경로에 대한 이중 방어일 뿐이고,
- * 형제 경로(`world/worldGraph.ts`의 `[...raw.keys]`, `creatureFactory.ts`·`spawn.ts`의 `[...(raw.keys ?? [])]`)는
+ * 형제 경로(`world/itemInstance.ts`의 `[...raw.keys]`, `creatureFactory.ts`·`spawn.ts`의 `[...(raw.keys ?? [])]`)는
  * 리더 위생을 그대로 신뢰한다. 즉 같은 소스 필드에 위생 강도가 두 갈래로 갈려 있다.
  * 통일한다면 `shared/src/naming/` 쪽(매처 옆)에 헬퍼 하나를 두고 네 지점이 함께 부르는 것이 맞다.
  *

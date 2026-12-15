@@ -175,9 +175,9 @@ export type CreatureInstance = {
   flags: string
   enemies: string[]
   /**
-   * 몬스터가 보유한 아이템(라이브 가변). 부팅 시 빈 배열이며 scavenge(A9 §3.3)가 바닥 아이템을
-   * 여기로 옮긴다. Story 5 사망 시 바닥 드롭의 출처가 된다. embedded 몬스터의 초기 인벤토리
-   * 인스턴스 생성은 별도(아이템 에픽) 담당이라 여기선 scavenge 회수분만 담는다.
+   * 몬스터가 보유한 아이템(라이브 가변). 사망 시 바닥 드롭의 출처가 된다.
+   * 방에 박힌 몬스터는 방 파일에 저장된 소지품으로, 템플릿 스폰(perm·random·소환)은 `carry` 굴림
+   * 결과로 시작한다(침공은 빈손). 그 뒤 scavenge(A9 §3.3)가 바닥 아이템을 여기로 옮겨 더한다.
    */
   inventory: ItemInstance[]
   /** 다음 autonomic/전투 행동 도래 실초 시각. Story 3 next-action 큐가 세팅. */

@@ -15,7 +15,7 @@ export function floorInstanceIdOf(objectId: string): string {
 }
 
 /**
- * 내용물 재귀 변환 — instanceId는 `<최상위>:<경로>`이고 경로는 `world/worldGraph.ts`
+ * 내용물 재귀 변환 — instanceId는 `<최상위>:<경로>`이고 경로는 `world/itemInstance.ts`
  * `toItemInstance`의 점 경로 관례(`0`, `0.1`)를 따른다.
  */
 function toFloorChild(item: ContainedLike, rootId: string, path: string): ItemInstance {
