@@ -200,6 +200,47 @@ export function describeEvent(
   if (event.type === 'progress:trained') {
     return describeProgressTrained(event)
   }
+  const combatEventText = describeCombatEvent(event, selfCharacterId)
+  if (combatEventText !== undefined) return combatEventText
+  const itemText = describeItemEvent(event)
+  if (itemText !== undefined) return itemText
+  const equipText = describeEquipEvent(event)
+  if (equipText !== undefined) return equipText
+  if (event.type === 'inventory:snapshot') {
+    return describeInventorySnapshot(event)
+  }
+  const magicEventText = describeMagicEvent(event)
+  if (magicEventText !== undefined) return magicEventText
+  const worldActionText = describeWorldAction(event, selfCharacterId)
+  if (worldActionText !== undefined) return worldActionText
+  return describeUpDmgEvent(event) ?? JSON.stringify(event)
+}
+
+function describeUpDmgEvent(event: ServerEvent): string | undefined {
+  if (event.type === 'combat:upDmgResult') {
+    return event.succeeded
+      ? joinSentences([
+          '당신은 자신의 혈도를 짚으며 몸의 잠력을 격발시킵니다.',
+          '온몸으로 기가 퍼져나가는것을 느낍니다.',
+        ])
+      : '힘을 격발시키는데 실패했습니다.'
+  }
+  if (event.type === 'combat:upDmgObserved') {
+    const verb = event.succeeded
+      ? '자신의 혈도를 짚으며 힘을 끌어들입니다.'
+      : '잠력격발을 시도합니다.'
+    return `${event.actor.name}이(가) ${verb}`
+  }
+  if (event.type === 'combat:upDmgExpired') {
+    return '당신의 기가 빠져나갑니다.'
+  }
+  return undefined
+}
+
+function describeCombatEvent(
+  event: ServerEvent,
+  selfCharacterId: string | null,
+): string | null | undefined {
   if (event.type === 'combat:round') {
     return describeCombatRound(event)
   }
@@ -215,13 +256,10 @@ export function describeEvent(
   if (event.type === 'combat:flee') {
     return describeCombatFlee(event)
   }
-  const itemText = describeItemEvent(event)
-  if (itemText !== undefined) return itemText
-  const equipText = describeEquipEvent(event)
-  if (equipText !== undefined) return equipText
-  if (event.type === 'inventory:snapshot') {
-    return describeInventorySnapshot(event)
-  }
+  return undefined
+}
+
+function describeMagicEvent(event: ServerEvent): string | null | undefined {
   if (event.type === 'magic:cast') {
     return describeMagicCast(event)
   }
@@ -244,6 +282,13 @@ export function describeEvent(
       describeBuffObserved(event.effect, event.actor.name, event.target) ?? JSON.stringify(event)
     )
   }
+  return undefined
+}
+
+function describeWorldAction(
+  event: ServerEvent,
+  selfCharacterId: string | null,
+): string | null | undefined {
   if (event.type === 'world:unveiled') {
     const isSelf = selfCharacterId !== null && event.actor.characterId === selfCharacterId
     const text = UNVEIL_TEXT[event.cause]
@@ -265,24 +310,7 @@ export function describeEvent(
   if (event.type === 'world:stealthFailed') {
     return '당신은 은신술을 사용하는데 실패하였습니다.'
   }
-  if (event.type === 'combat:upDmgResult') {
-    return event.succeeded
-      ? joinSentences([
-          '당신은 자신의 혈도를 짚으며 몸의 잠력을 격발시킵니다.',
-          '온몸으로 기가 퍼져나가는것을 느낍니다.',
-        ])
-      : '힘을 격발시키는데 실패했습니다.'
-  }
-  if (event.type === 'combat:upDmgObserved') {
-    const verb = event.succeeded
-      ? '자신의 혈도를 짚으며 힘을 끌어들입니다.'
-      : '잠력격발을 시도합니다.'
-    return `${event.actor.name}이(가) ${verb}`
-  }
-  if (event.type === 'combat:upDmgExpired') {
-    return '당신의 기가 빠져나갑니다.'
-  }
-  return JSON.stringify(event)
+  return undefined
 }
 
 function describeCombatRound(event: CombatRoundEvent): string {
