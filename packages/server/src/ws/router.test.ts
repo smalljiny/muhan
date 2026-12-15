@@ -9,6 +9,7 @@ import type { HideHandlerDeps } from './handlers/hide.js'
 import type { UpDmgHandlerDeps } from './handlers/upDmg.js'
 import type { OptionsHandlerDeps } from './handlers/options.js'
 import type { ItemUseDeps } from './itemUseDeps.js'
+import type { ItemCommandDeps } from './itemCommandDeps.js'
 import { createHideCooldowns } from './hideCooldowns.js'
 import { makeRoom } from '../world/roomFixtures.testutil.js'
 
@@ -516,6 +517,41 @@ describe('dispatch', () => {
       expect(result.events).toEqual([
         expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'c1' }),
       ])
+    })
+  })
+
+  describe('사용 명령 조건부 등록 (#205)', () => {
+    // 사용은 착용 계열(deps.item)과 마셔·읽어·zap(deps.itemUse)에 위임하므로 두 묶음이 모두 있어야 등록한다.
+    const itemUse = { liveRegistry: { get: () => undefined } } as unknown as ItemUseDeps
+    const item = { liveRegistry: { get: () => undefined } } as unknown as ItemCommandDeps
+    const command = { type: 'item:use', objectId: 'obj-1', id: 'c1' }
+
+    it('item·itemUse deps가 모두 있으면 item:use를 사용 핸들러로 디스패치한다', () => {
+      // 라이브 엔트리가 없으면 핸들러가 error{internal}로 끝낸다 — 등록 여부만 본다.
+      const result = dispatch(
+        createCommandRegistry(testChannelPort, { item, itemUse }),
+        command,
+        testActor,
+        testPermission,
+      )
+      expect(result.outcome).toBe('handled')
+      expect(result.events).toEqual([
+        expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'c1' }),
+      ])
+    })
+
+    it.each([
+      ['itemUse만', { itemUse }],
+      ['item만', { item }],
+    ])('%s 있으면 item:use는 미등록이라 rejected{unknown_type}이다', (_label, deps) => {
+      const result = dispatch(
+        createCommandRegistry(testChannelPort, deps),
+        command,
+        testActor,
+        testPermission,
+      )
+      expect(result.outcome).toBe('rejected')
+      expect(result.events).toEqual([expect.objectContaining({ code: 'unknown_type' })])
     })
   })
 

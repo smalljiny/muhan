@@ -17,20 +17,26 @@ import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { makeRoom } from '../../world/roomFixtures.testutil.js'
 import type { MarkObjectDeleted } from '../../save/markObjectDeleted.js'
 import type { MarkObjectDirty } from '../../save/markObjectDirty.js'
+import type { ItemCommandDeps } from '../itemCommandDeps.js'
 import type { ItemUseDeps } from '../itemUseDeps.js'
 import { createReadCooldowns, type ReadCooldowns } from '../readCooldowns.js'
 import { actor } from './attack.testutil.js'
 import { castSetupFor, WALL_NOW, type CastHarness } from './cast.testutil.js'
+import { createHoldHandler } from './hold.js'
+import { createUseHandler } from './itemUse.js'
 import { createDrinkHandler } from './itemUseDrink.js'
 import { createReadHandler } from './itemUseRead.js'
 import { createZapHandler } from './itemUseZap.js'
+import { createWearHandler } from './wear.js'
+import { createWieldHandler } from './wield.js'
 
 /**
  * 아이템 사용 명령(마셔·읽어·zap·사용) 테스트 공용 하네스(test-only).
  *
  * 시전 하네스(`castSetupFor` — 실 라이브·전투 레지스트리·원장·사망 seam·은신/투명 해제 헬퍼)에 아이템 명령 마킹
  * seam(`markObjectDirty`·`markObjectDeleted`)과 특수 물약 방 이동 seam(`relocate` — 목적지 방 해석 포함)을 더한다.
- * 마킹 호출 순서는 `marks` 한 배열에 남는다. 테스트 파일은 `../../character/flags.js` 부분 mock을 선언해야 한다
+ * 사용(item:use)이 위임하는 착용 계열 핸들러(무장·착용·쥐기)는 같은 seam으로 조립한 아이템 명령 묶음(`itemCommandDeps`)으로
+ * 만든다 — 라우터가 `deps.item`으로 만든 핸들러를 넘기는 것과 같은 모양이다. 마킹 호출 순서는 `marks` 한 배열에 남는다. 테스트 파일은 `../../character/flags.js` 부분 mock을 선언해야 한다
  * (시전 하네스가 `composeCharacterFlags` 계수를 비운다).
  */
 
@@ -56,6 +62,14 @@ export interface ItemUseHarness extends CastHarness {
   readonly drink: ReturnType<typeof createDrinkHandler>
   readonly read: ReturnType<typeof createReadHandler>
   readonly zap: ReturnType<typeof createZapHandler>
+  /** 사용 핸들러 — 위임 대상 착용 계열 핸들러는 아래 `wield`·`wear`·`hold`와 같은 인스턴스다. */
+  readonly use: ReturnType<typeof createUseHandler>
+  /** 착용 계열 핸들러 — `itemCommandDeps`로 만든다(라우터가 `deps.item`으로 만드는 것과 같은 모양). */
+  readonly wield: ReturnType<typeof createWieldHandler>
+  readonly wear: ReturnType<typeof createWearHandler>
+  readonly hold: ReturnType<typeof createHoldHandler>
+  /** 착용 계열 핸들러용 아이템 명령 묶음 — `itemDeps`와 같은 레지스트리·마킹 seam을 싣는다. */
+  readonly itemCommandDeps: ItemCommandDeps
   /** 두루마리 읽기 대기 저장소(실 구현) — `itemDeps.readCooldowns`와 같은 참조다. */
   readonly readCooldowns: ReadCooldowns
   readonly marks: ItemUseMark[]
@@ -114,9 +128,18 @@ export function setupItemUse(options: ItemUseSetupOptions = {}): ItemUseHarness 
     relocate,
     readCooldowns,
   }
+  const itemCommandDeps = itemCommandDepsOf(itemDeps)
+  const equip = {
+    wield: createWieldHandler(itemCommandDeps),
+    wear: createWearHandler(itemCommandDeps),
+    hold: createHoldHandler(itemCommandDeps),
+  }
   return {
     ...h,
     itemDeps,
+    itemCommandDeps,
+    ...equip,
+    use: createUseHandler(itemDeps, equip),
     drink: createDrinkHandler(itemDeps),
     read: createReadHandler(itemDeps),
     zap: createZapHandler(itemDeps),
@@ -126,6 +149,22 @@ export function setupItemUse(options: ItemUseSetupOptions = {}): ItemUseHarness 
     markObjectDeleted,
     relocate,
     rngSpy,
+  }
+}
+
+/**
+ * 아이템 사용 묶음에서 착용 계열 핸들러의 아이템 명령 묶음을 만든다 — 같은 레지스트리·마킹 seam을 그대로 싣고,
+ * 착용 계열이 쓰지 않는 새 문서 id 생성기·꼬리 이동 마킹만 테스트용으로 더한다(호출되면 테스트를 깬다).
+ */
+function itemCommandDepsOf(itemDeps: ItemUseDeps): ItemCommandDeps {
+  return {
+    ...itemDeps,
+    newObjectId: () => {
+      throw new Error('착용 계열 명령은 새 문서 id를 만들지 않는다')
+    },
+    markObjectDirtyRelocating: () => {
+      throw new Error('착용 계열 명령은 꼬리 이동 마킹을 쓰지 않는다')
+    },
   }
 }
 
@@ -213,6 +252,15 @@ export function zapCommand(
   return { type: 'item:zap', id: 'z1', ...fields }
 }
 
+/** 사용 명령 — 기본은 물약 id 지목. */
+export function useCommand(
+  fields: Omit<Extract<ClientCommand, { type: 'item:use' }>, 'type' | 'id'> = {
+    objectId: 'pot-1',
+  },
+): ClientCommand {
+  return { type: 'item:use', id: 'u1', ...fields }
+}
+
 /** 이벤트 type 목록. */
 export const typesOf = (events: readonly ServerEvent[]) => events.map((e) => e.type)
 
@@ -236,6 +284,11 @@ export function runRead(h: ItemUseHarness, command = readCommand()): readonly Se
 /** zap 명령을 실행하고 반환을 배열로 정규화한다. */
 export function runZap(h: ItemUseHarness, command = zapCommand()): readonly ServerEvent[] {
   return eventsOf(h.zap(command, actor))
+}
+
+/** 사용 명령을 실행하고 반환을 배열로 정규화한다. */
+export function runUse(h: ItemUseHarness, command = useCommand()): readonly ServerEvent[] {
+  return eventsOf(h.use(command, actor))
 }
 
 /** 첫 굴림(명령 단계 spell_fail)만 최소, 이후(주문 안쪽 굴림)는 최대 — 읽어·zap의 안쪽 실패를 만든다. */
