@@ -421,7 +421,7 @@
 
 `plugin.ts`가 연결의 중심이다. `GAME_SOCKET_PATH = '/game'`, `MAX_FRAME_BYTES = 64 * 1024`.
 
-- **`connection.ts`** — 연결마다 하나씩 두는 컨텍스트. `ConnectionContext { protocolVersion: number(불변, 서버가 기준), ready: boolean(핸드셰이크 완료 여부), heartbeat: NodeJS.Timeout | null }`. `createConnectionContext()`가 `PROTOCOL_VERSION`·`ready=false`·`heartbeat=null`로 초기화한다. `cleanupConnection()`은 남은 ping 타이머를 `clearInterval`(멱등)로 정리하고 레지스트리에서 컨텍스트를 제거한다.
+- **`connection.ts`** — 연결마다 하나씩 두는 컨텍스트. `ConnectionContext { protocolVersion: number(불변, 서버가 기준), ready: boolean(핸드셰이크 완료 여부), heartbeat: Heartbeat | null }`. `heartbeat` 슬롯은 하트비트 매니저에 대한 참조이고 타이머 핸들이 아니다(타이머는 매니저만 소유한다). `createConnectionContext()`가 `PROTOCOL_VERSION`·`ready=false`·`heartbeat=null`로 초기화한다. `cleanupConnection()`은 슬롯이 차 있으면 매니저의 `stop()`(멱등)을 부르고 슬롯을 `null`로 비운 뒤 레지스트리에서 컨텍스트를 제거한다. `connection.ts`는 `Heartbeat`를 `import type`으로만 가져오고 `clearInterval`을 직접 부르지 않는다.
 - **`frame.ts`** — 파싱된 프레임(`unknown`)에서 payload 스키마 검증 전에 필드를 안전하게 읽는 primitive.
   - `readField(parsed, key)`: 객체이고 null이 아니며 키가 있는지 확인한 뒤 값을 반환한다. 아니면 undefined를 반환한다.
   - `readStringField(parsed, key)`: 문자열일 때만 반환한다. 빈 문자열도 유효하다.
@@ -447,9 +447,9 @@
 소켓을 accept하면 message 핸들러가 다음을 연결한다.
 
 1. `createConnectionContext()`로 컨텍스트를 만들어 `wsConnections`에 등록한다.
-2. `getConfig()`의 튜닝값으로 `createHeartbeat(socket, ...)`을 만들고, `start()`의 타이머 핸들을 `ctx.heartbeat`에 연결한다. `socket.on('pong')`은 `notePong()`으로 미스 카운터를 리셋한다.
+2. `getConfig()`의 튜닝값으로 `createHeartbeat(socket, ...)`을 만들어 매니저를 `ctx.heartbeat`에 연결한 뒤 `start()`를 부른다. `socket.on('pong')`은 `notePong()`으로 미스 카운터를 리셋한다.
 3. `setImmediate`로 `system:hello{protocolVersion}`를 push한다. 동기적으로 push하면 injectWS 클라이언트가 message 리스너를 붙이기 전에 프레임이 나가 드롭되는 레이스가 생긴다. 그래서 리스너 부착(promise 기반이라 `process.nextTick`보다 늦음) 뒤로 미룬다. 버전은 연결별 기준 값인 `ctx.protocolVersion`을 단일 출처로 쓴다.
-4. `socket.on('close')`가 `heartbeat.stop()`과 `cleanupConnection()`으로 타이머를 멈추고 정리한다.
+4. `socket.on('close')`가 `heartbeat.stop()`과 `cleanupConnection()`으로 타이머를 멈추고 정리한다. 서버 주도 종결(`resolveDisconnect`의 `teardown`)은 `cleanupConnection()`이 먼저 `ctx.heartbeat.stop()`을 부른 뒤 `sock.close()`하므로, 상대가 종료 핸드셰이크에 응답하지 않아 `close` 이벤트가 늦어져도 하트비트는 곧바로 멈춘다. 두 경로가 각각 `stop()`을 불러도 멱등이라 안전하다.
 
 서버에서 클라로 가는 전송은 모두 `safeSend(socket, event)`를 거친다. `readyState === OPEN`일 때만 전송하고, 프레임을 받은 뒤 응답하기 전에 피어가 닫아서 `send`가 throw하는 경우는 삼킨다(곧 `close`가 발생해 cleanup이 실행된다). 여기에 아웃바운드 backpressure 가드가 더해져 있다. payload를 미리 직렬화해 `bufferedAmount + payloadBytes > WS_MAX_BUFFERED_BYTES`이면 느린 소비자로 보고 `close(1013)`한다. send 콜백 오류는 로깅한 뒤 코드 없는 `close()`로 끊는다(기준 [`ws-resource-guard.md`](ws-resource-guard.md)). 서버가 종료될 때 소켓 닫기는 `@fastify/websocket` 기본 `preClose`가 맡는다.
 
@@ -543,7 +543,7 @@ type DispatchResult = { outcome: 'handled'; events: readonly ServerEvent[] }
 
 서버 주도 canonical 패턴(`ws` `isAlive`/`ping`/`terminate`)의 **단일 인터벌(isAlive) 모델**이다. `createHeartbeat(socket, opts)`는 상태(미스 카운트, `awaitingPong`, 타이머 핸들)를 클로저 안에 감추고 `{ start, stop, notePong }`을 반환한다.
 
-- `start()` — `missedPongs=0`·`awaitingPong=false`로 초기화하고, `pingIntervalMs`마다 `tick`을 실행하는 인터벌 타이머 핸들을 반환한다.
+- `start()` — 먼저 `stop()`으로 이전 타이머를 해제하고, `missedPongs=0`·`awaitingPong=false`로 초기화한 뒤 `pingIntervalMs`마다 `tick`을 실행하는 인터벌을 건다. 반환 타입은 `void`라 타이머 핸들이 매니저 밖으로 나가지 않는다. 다시 불러도 타이머는 하나만 돈다(`Deadline.rearm()`과 같은 규칙).
 - `tick()` — `awaitingPong`이면(직전 ping의 pong을 받지 못함) `missedPongs += 1`하고, `maxMissed`에 도달하면 `socket.terminate()`와 `stop()`을 실행한다. 그다음 `awaitingPong=true`로 세우고 `socket.ping()`한다.
 - `notePong()` — `missedPongs=0`·`awaitingPong=false`로 리셋한다(연결이 살아 있다는 신호).
 - `stop()` — 타이머를 clear한다(멱등).
