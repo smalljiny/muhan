@@ -101,6 +101,7 @@ export function App({ socketFactory }: AppProps = {}) {
   const attack = useCallback((instanceId: string) => client.attack(instanceId), [client])
   const getItem = useCallback((instanceId: string) => client.getItem(instanceId), [client])
   const dropItem = useCallback((objectId: string) => client.dropItem(objectId), [client])
+  const removeItem = useCallback((objectId: string) => client.removeItem(objectId), [client])
   // 인자 없는 명령 송신 — 반환 boolean은 위와 같은 이유로 버린다.
   const train = useCallback(() => client.train(), [client])
   const listInventory = useCallback(() => client.listInventory(), [client])
@@ -179,6 +180,7 @@ export function App({ socketFactory }: AppProps = {}) {
             <InventoryPanel
               inventory={snapshot.inventory}
               onDropItem={dropItem}
+              onRemoveItem={removeItem}
               disabled={controlsDisabled}
             />
             {/* 소지품 패널 아래, 이벤트 로그 위 — 결과(progress:trained·소지품 요약)는 바로 아래 로그에, 거부는 오류

@@ -32,3 +32,13 @@ export function removeById(inventory: InventoryState, id: string): InventoryStat
   if (at === -1) return inventory
   return [...inventory.slice(0, at), ...inventory.slice(at + 1)]
 }
+
+/**
+ * `item.id`와 같은 id의 항목을 같은 위치에서 `item`으로 바꾼 새 배열을 돌려준다(inventory:updated, 착용 상태 델타).
+ * 일치 항목이 없거나 그 자리에 이미 같은 객체가 있으면 **같은 참조**를 돌려준다(removeById와 같은 "변화 없음" 계약).
+ */
+export function replaceById(inventory: InventoryState, item: InventoryItemView): InventoryState {
+  const at = inventory.findIndex((current) => current.id === item.id)
+  if (at === -1 || inventory[at] === item) return inventory
+  return [...inventory.slice(0, at), item, ...inventory.slice(at + 1)]
+}
