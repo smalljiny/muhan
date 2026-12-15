@@ -1,6 +1,7 @@
 /**
  * 방어구 착용(wear) 다층 게이트 — 오라클 command3.c wear()(라인 52~194)의 게이트 순서를
- * 글자 그대로 이식한 순수 함수. 실 인벤 이동·객체 파괴는 outcome만 반환하고 연결은 보류한다.
+ * 글자 그대로 이식한 순수 함수. 실 소지품 이동·소각은 outcome만 반환하고, 그 반영은 착용 명령 핸들러
+ * (`ws/handlers/wear.ts`·`wield.ts`·`hold.ts`, #201)가 맡는다.
  *
  * 게이트는 첫 실패에서 즉시 반환한다. questnum·ONEWEV(flags)를 반드시 스레드해야 소각·레벨
  * 게이트가 정확히 동작한다. 저주(OCURSE)는 게이트에 포함하지 않는다 — 저주는 탈착 시점 판정이다.
@@ -352,7 +353,7 @@ const HELD_DICE_LIMIT = 100
 
 /**
  * readyGate 입력 — object의 instance + template 무기 스탯 + 점유 슬롯 + 착용 주체 + 소유자 일치 여부.
- * isBoundOwner는 오라클 `strcmp(obj->key[2], ply->name)==0`(command3.c:820)의 명시 입력이다(연결 보류).
+ * isBoundOwner는 오라클 `strcmp(obj->key[2], ply->name)==0`(command3.c:820)의 명시 입력이다 — `resolveReady`가 `wearActor.ts`의 `isBoundOwner`로 판정해 넘긴다(#201).
  */
 export interface ReadyParams {
   readonly flags: string
