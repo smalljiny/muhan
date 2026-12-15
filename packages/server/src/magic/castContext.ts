@@ -1,17 +1,14 @@
+import type { ItemDelivery, SpellDelivery } from 'shared'
 import type { ResolveContext } from '../combat/resolveAttack.js'
 import type { Caster } from './caster.js'
 
-/** 아이템 전달 경로 3종(scroll·potion·wand) — 테스트·분류가 경로를 순회할 때 쓰는 단일 출처. */
-export const ITEM_DELIVERIES = ['scroll', 'potion', 'wand'] as const
-
-/** 아이템 전달 경로 — CAST가 아닌 3종. ITEM_DELIVERIES에서 파생한다. */
-export type ItemDelivery = (typeof ITEM_DELIVERIES)[number]
-
 /**
- * SpellDelivery — 주문 전달 경로. 원작 `how`(CAST·SCROLL·POTION·WAND)에 대응한다.
- * `cast`만 시전자 자격 게이트·마나 차감을 거치고, 아이템 경로 3종은 둘 다 건너뛴다(G1·D2).
+ * 전달 경로 — 원작 `how`(CAST·SCROLL·POTION·WAND). 단일 출처는 shared `protocol/delivery.ts`이고 여기서는 그대로
+ * 다시 내보낸다(`DebuffEffectKind` 선례). `cast`만 시전자 자격 게이트·마나 차감을 거치고, 아이템 경로
+ * 3종(ITEM_DELIVERIES·ItemDelivery)은 둘 다 건너뛴다(G1·D2).
  */
-export type SpellDelivery = 'cast' | ItemDelivery
+export { ITEM_DELIVERIES } from 'shared'
+export type { ItemDelivery, SpellDelivery }
 
 /**
  * 경로 D의 필드 — gated는 `D extends 'cast'`로 타입 수준에서 파생한다(castContextOf의 런타임 규칙과 같다).

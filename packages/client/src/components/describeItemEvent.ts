@@ -120,12 +120,14 @@ function describeItemObserved(event: ItemObservedEvent): string | null {
     case 'take':
       return container === null ? null : `${actor} ${container}에서 ${object} 꺼냅니다.`
     // 착용 계열 관찰(v27)은 describeItemEvent가 describeEquipObserved로 넘긴다 — 여기로 오지 않는다.
+    // 아이템 사용 관찰(drink, v28)은 문구가 아직 없어 호출자가 원시 JSON으로 둔다.
     // 명시 case로 두어 새 action이 늘면 망라 검사가 컴파일 오류로 드러나게 한다.
     case 'wear':
     case 'remove':
     case 'wield':
     case 'hold':
     case 'bounce':
+    case 'drink':
       return null
   }
 }

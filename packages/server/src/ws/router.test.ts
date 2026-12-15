@@ -477,6 +477,26 @@ describe('dispatch', () => {
     })
   })
 
+  describe('아이템 사용 명령 미등록 (#205 v28)', () => {
+    // 스키마(shared)만 먼저 들어오고 핸들러는 명령 Story가 연결한다 — 그 전까지 유효한 명령도 allowlist에서
+    // rejected{unknown_type}로 막혀야 한다(서버가 깨지지 않고 기존 응답을 돌려준다).
+    it.each([
+      { type: 'item:drink', objectId: 'obj-1', id: 'c1' },
+      { type: 'item:read', target: '두루마리', castTarget: '고블린', id: 'c1' },
+      { type: 'item:zap', objectId: 'obj-1', instanceId: '1:c0', id: 'c1' },
+      { type: 'item:use', all: true, id: 'c1' },
+    ])('$type는 미등록이라 rejected{unknown_type}이다', (command) => {
+      const result = dispatch(
+        createCommandRegistry(testChannelPort),
+        command,
+        testActor,
+        testPermission,
+      )
+      expect(result.outcome).toBe('rejected')
+      expect(result.events).toEqual([expect.objectContaining({ code: 'unknown_type' })])
+    })
+  })
+
   describe('combat:upDmg 조건부 등록 (#249)', () => {
     it('upDmg deps가 없으면 combat:upDmg는 미등록이라 rejected{unknown_type}이다', () => {
       const result = dispatch(

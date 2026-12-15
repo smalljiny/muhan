@@ -65,6 +65,13 @@ const BOUNCE_TAIL = {
   hold: '당신의 손에서 튕겨져 나가 땅에 떨어집니다.',
 } as const
 
+type BounceAction = Extract<ServerEvent, { type: 'item:bounced' }>['action']
+
+/** item:bounced action이 착용 계열(wear·wield·hold)인지 — 참이면 BOUNCE_TAIL 키로 좁혀진다. */
+function isEquipBounce(action: BounceAction): action is keyof typeof BOUNCE_TAIL {
+  return Object.hasOwn(BOUNCE_TAIL, action)
+}
+
 /**
  * 착용 이벤트 한 행의 표시 문자열. null이면 로그 줄을 쓰지 않고, undefined면 착용 이벤트가 아니다
  * (호출자가 다른 규칙으로 그린다).
@@ -78,7 +85,10 @@ export function describeEquipEvent(event: ServerEvent): string | null | undefine
     case 'item:burned':
       return BURN_TEXT[event.action]
     case 'item:bounced':
-      return `${event.itemName}이(가) ${BOUNCE_TAIL[event.action]}`
+      // 아이템 사용 튕김(drink·read·zap, v28)은 문구가 아직 없어 착용 모듈이 그리지 않는다 — 원시 JSON 기본 표시.
+      return isEquipBounce(event.action)
+        ? `${event.itemName}이(가) ${BOUNCE_TAIL[event.action]}`
+        : undefined
     case 'inventory:snapshot':
       return event.reason === 'equipment' ? describeEquipment(event) : undefined
     case 'inventory:updated':

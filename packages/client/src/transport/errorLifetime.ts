@@ -65,6 +65,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'item:unequipped': true,
   'item:burned': true,
   'item:bounced': true,
+  // 아이템 사용 소비 결과(v28, #205) — 요청 소켓에만 돌아가는 본인 조작 결과다(item:bounced 선례).
+  'item:consumed': true,
   // 본인 주문 시전 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다. failed·mage-only도 명령이 시전 판정까지
   // 간 결과라 해제한다(combat:attacked 선례, #122 §3.1).
   'magic:cast': true,

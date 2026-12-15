@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest'
 import { serverEventSchema } from './events.js'
-import { PROTOCOL_VERSION } from './version.js'
 
 /**
  * 착용 이벤트(`inventory:updated`·`item:equipped`·`item:unequipped`·`item:burned`·`item:bounced`)와
@@ -15,10 +14,6 @@ function accepts(event: Record<string, unknown>): boolean {
 const ITEM_VIEW = { id: 'obj-1', name: '가죽갑옷', equipped: true, slot: 0 }
 
 describe('serverEventSchema (착용 이벤트)', () => {
-  it('프로토콜 버전은 27이다', () => {
-    expect(PROTOCOL_VERSION).toBe(27)
-  })
-
   describe('inventory:updated', () => {
     const valid = { type: 'inventory:updated', items: [ITEM_VIEW] }
 

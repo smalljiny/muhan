@@ -1,5 +1,55 @@
 import { z } from 'zod'
+import { itemDeliverySchema } from './delivery.js'
 import { occupantRefShape } from './occupantRef.js'
+
+/**
+ * 주문 결과 이벤트(magic:*).
+ *
+ * ## 아이템 경로 결과(#205 OQ1, v28)
+ * 물약·두루마리·막대가 발동한 주문 효과는 본인 결과 `magic:cast`를 재사용하고 선택 필드 두 개를 더한다.
+ * - `delivery`: 아이템 경로(scroll·potion·wand). 생략이 cast이고 cast 명시는 거부한다(표현 하나 — v27 값 유효).
+ *   hit·self·failed·restored·debuffed·buffed에 둔다. mage-only에는 없다 — 원본 도술사 검사(magic1.c:899-916)는
+ *   `cmnd->str[1]` 주문명 접두 비교라 아이템 경로에서 닿지 않는다.
+ * - `notice`: 서버 통지 키(SupportNotice·BuffNotice·DebuffNotice)에서 `cast`를 뺀 값. 생략이 cast 문구이고
+ *   delivery가 있을 때만 허용한다. restored·buffed·debuffed에 계열별 열거로 둔다. 공격(hit·self)은 원본 문구가
+ *   how만으로 갈려(magic1.c:925·1003·1135) delivery로 충분하다.
+ *
+ * 관찰·대상 통지(magic:observed·received·buffReceived·buffObserved·debuffObserved)는 경로 필드를 싣지 않는다.
+ * 서버는 다음 경우에만 이들을 보내고, 그때 원본 방 문구는 how와 무관하게 CAST와 같다(magic1.c:1138).
+ * - 지원·디버프: 통지 키 `cast`. 버프: `cast`·`itemAnnounced`.
+ * - 공격: delivery가 potion이 아닐 때. 물약 공격(자기 대상)은 본인 "독을 먹었습니다" 문구만 있고 관찰 통지가
+ *   없다(magic1.c:925-1008).
+ *
+ * 소비·튕김처럼 주문 효과가 아닌 결과는 itemUseEvents.ts가 정한다.
+ */
+
+/** 지원 주문 와이어 통지 키 — 서버 SupportNotice에서 `cast`(생략)를 뺀 값(supportSpells.ts T4.4). */
+export const wireSupportNoticeSchema = z.enum(['item', 'itemAfflicted', 'silent'])
+
+/** 버프 와이어 통지 키 — 서버 BuffNotice에서 `cast`(생략)를 뺀 값(buffSpells.ts T5.3). */
+export const wireBuffNoticeSchema = z.enum(['item', 'itemAnnounced'])
+
+/**
+ * 디버프 와이어 통지 키 — 서버 DebuffNotice에서 `cast`(생략)를 뺀 값(debuffSpells.ts T6.6). `silent`(백치술
+ * 두루마리)는 사전 게이트가 먼저 거부해 닿지 않지만 서버 키와 일대일로 두어 배선이 빠짐없이 옮기게 한다.
+ */
+export const wireDebuffNoticeSchema = z.enum(['silent'])
+
+/** notice는 아이템 경로(delivery 있음)일 때만 뜻이 있다 — cast 문구는 두 필드 모두 생략으로 나타낸다. */
+function hasNoticeOnlyWithDelivery(event: {
+  readonly delivery?: string | undefined
+  readonly notice?: string | undefined
+}): boolean {
+  return event.notice === undefined || event.delivery !== undefined
+}
+
+const NOTICE_NEEDS_DELIVERY = {
+  path: ['notice'],
+  message: 'notice는 delivery(아이템 경로)가 있을 때만 허용한다',
+}
+
+/** magic:cast 아이템 경로 필드 — 생략이 cast다. */
+const deliveryField = { delivery: itemDeliverySchema.optional() }
 
 /**
  * 지원 주문(회복·치유) 효과 — magic:cast restored와 magic:received가 같은 형태를 싣도록 한 곳에서 정의한다.
@@ -105,6 +155,7 @@ export const magicCastEventSchema = z.discriminatedUnion('outcome', [
     targetName: z.string().min(1),
     damage: z.int(),
     killed: z.boolean(),
+    ...deliveryField,
   }),
   z.strictObject({
     type: z.literal('magic:cast'),
@@ -112,24 +163,30 @@ export const magicCastEventSchema = z.discriminatedUnion('outcome', [
     spellName: z.string().min(1),
     damage: z.int(),
     clampedToOne: z.boolean(),
+    ...deliveryField,
   }),
   z.strictObject({
     type: z.literal('magic:cast'),
     outcome: z.literal('failed'),
     spellName: z.string().min(1),
+    ...deliveryField,
   }),
   z.strictObject({
     type: z.literal('magic:cast'),
     outcome: z.literal('mage-only'),
     spellName: z.string().min(1),
   }),
-  z.strictObject({
-    type: z.literal('magic:cast'),
-    outcome: z.literal('restored'),
-    spellName: z.string().min(1),
-    target: supportTargetSchema,
-    effect: supportEffectSchema,
-  }),
+  z
+    .strictObject({
+      type: z.literal('magic:cast'),
+      outcome: z.literal('restored'),
+      spellName: z.string().min(1),
+      target: supportTargetSchema,
+      effect: supportEffectSchema,
+      ...deliveryField,
+      notice: wireSupportNoticeSchema.optional(),
+    })
+    .refine(hasNoticeOnlyWithDelivery, NOTICE_NEEDS_DELIVERY),
   // - debuffed: 디버프 주문이 몬스터 대상에 걸렸거나(resisted:false) 대상이 반탄했다(resisted:true).
   //   반탄은 공포(MPERMT 면역)·이혼대법(레벨·MNOCHA)에만 있어 그 밖 effect의 resisted:true는 거부한다.
   //   백치술 손실량은 싣지 않는다 — 오라클은 손실량을 대상에게만 출력한다(magic7.c:508-517).
@@ -142,11 +199,14 @@ export const magicCastEventSchema = z.discriminatedUnion('outcome', [
       targetName: z.string().min(1),
       effect: debuffEffectKindSchema,
       resisted: z.boolean(),
+      ...deliveryField,
+      notice: wireDebuffNoticeSchema.optional(),
     })
     .refine((e) => !e.resisted || e.effect === 'fear' || e.effect === 'charm', {
       path: ['resisted'],
       message: 'resisted:true는 effect가 fear·charm일 때만 허용한다',
-    }),
+    })
+    .refine(hasNoticeOnlyWithDelivery, NOTICE_NEEDS_DELIVERY),
   // - buffed: 버프 주문 적용(#229). target은 자기·같은 방 플레이어, effect는 buffEffectKindSchema, extended는
   //   방 RPMEXT로 지속시간이 늘었는지다(클라이언트가 RPMEXT 원문 줄을 붙인다). 발광은 self만 허용한다.
   //   버프의 spell_fail은 기존 failed를, 마나·은둔법 전투 거부는 error{rule_rejected}를 쓴다.
@@ -158,8 +218,11 @@ export const magicCastEventSchema = z.discriminatedUnion('outcome', [
       target: buffTargetSchema,
       effect: buffEffectKindSchema,
       extended: z.boolean(),
+      ...deliveryField,
+      notice: wireBuffNoticeSchema.optional(),
     })
-    .refine(isLightSelfOnly, LIGHT_SELF_ONLY),
+    .refine(isLightSelfOnly, LIGHT_SELF_ONLY)
+    .refine(hasNoticeOnlyWithDelivery, NOTICE_NEEDS_DELIVERY),
 ])
 // 지원 주문 대상 통지 — 타인 시전의 대상, 그리고 전회복에서 시전자를 뺀 방 안 플레이어 각자에게 1건씩
 // 발생시킨다. actor는 시전자(occupantRefShape), effect는 magic:cast restored와 같은 supportEffectSchema다.
@@ -244,6 +307,9 @@ export type SupportEffect = z.infer<typeof supportEffectSchema>
 export type SupportTarget = z.infer<typeof supportTargetSchema>
 export type DebuffEffectKind = z.infer<typeof debuffEffectKindSchema>
 export type BuffEffectKind = z.infer<typeof buffEffectKindSchema>
+export type WireSupportNotice = z.infer<typeof wireSupportNoticeSchema>
+export type WireBuffNotice = z.infer<typeof wireBuffNoticeSchema>
+export type WireDebuffNotice = z.infer<typeof wireDebuffNoticeSchema>
 
 /** 서버 이벤트 중 magic:observed 멤버의 스키마 추론 타입. */
 type WireMagicObserved = z.infer<typeof magicObservedEventSchema>

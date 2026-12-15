@@ -36,6 +36,7 @@ import {
   itemEquippedEventSchema,
   itemUnequippedEventSchema,
 } from './equipEvents.js'
+import { itemConsumedEventSchema } from './itemUseEvents.js'
 
 /**
  * 주문 지식 비트마스크의 바이트 폭 — `progress:studied`의 `spells` 길이와 `spellNo` 상한이 함께 파생한다.
@@ -500,6 +501,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   itemUnequippedEventSchema,
   itemBurnedEventSchema,
   itemBouncedEventSchema,
+  // 아이템 사용 소비 결과(v28, #205) — 본인 전용. 형태 결정은 itemUseEvents.ts 머리말이 담당한다.
+  itemConsumedEventSchema,
   // 도망 결과 — combat:flee 명령이 출구 판정까지 간 경우 **본인에게만** 1회 발생시킨다(핸들러 반환).
   // 비전투 등 명령 전제가 틀린 거부는 이 이벤트가 아니라 error{rule_rejected}다.
   // 자동 도주 경로(#198)도 같은 이벤트를 낸다 — 몬스터 근접 명중 뒤 도망수치·공포 판정이 도망하면 연결 계층이
