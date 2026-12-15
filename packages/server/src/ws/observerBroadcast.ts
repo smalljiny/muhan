@@ -132,39 +132,38 @@ export function broadcastToObservers(
     logError,
     { ...fields, step: 'observed' },
     '관찰자 통지 전송 실패 — 2a만 건너뛴다',
-    () => {
-      const name = deps.resolveCharacterName(actorId)
-      if (name === undefined || name === '') return
-      const observed = broadcast.observed(name)
-      if (observed === undefined) return
-      const partyIds = [actorId, ...(broadcast.subjectIds ?? [])]
-      deps.sendToRoom(
-        room,
-        invisibilityFilteredBuilder(deps.resolveActorFlags, observed, partyIds),
-        exclude,
-      )
-    },
+    () => sendObserved(deps, room, actorId, broadcast, exclude),
   )
 
   // 2b — 사망 방 뷰. 수신자마다 그 관찰자 기준으로 숨은 점유자를 뺀다(빌더 예외는 그 수신자만 건너뛴다).
   // 2a 투명 필터는 쓰지 않는다 — exclude 외 전원이 받고, 투명 행위자는 각자의 방 뷰 투영에서 빠진다.
   // 투영기는 전송 1회에 하나 — 점유자 은신 판정·이름을 관찰자끼리 재사용한다.
   if (!broadcast.killed) return
-  isolateCall(
-    logError,
-    { ...fields, step: 'room' },
-    '관찰자 방 뷰 전송 실패 — 2b만 건너뛴다',
-    () => {
-      const project = createRoomViewProjector(
-        room,
-        deps.resolveCharacterName,
-        deps.resolveActorFlags,
-      )
-      deps.sendToRoom(
-        room,
-        (observerId) => ({ type: 'world:room', ...project(observerId) }),
-        exclude,
-      )
-    },
+  isolateCall(logError, { ...fields, step: 'room' }, '관찰자 방 뷰 전송 실패 — 2b만 건너뛴다', () =>
+    sendDeathRoom(deps, room, exclude),
   )
+}
+
+function sendObserved(
+  deps: ObserverBroadcastDeps,
+  room: RoomNode,
+  actorId: string,
+  broadcast: ObserverBroadcast,
+  exclude: Set<string>,
+) {
+  const name = deps.resolveCharacterName(actorId)
+  if (name === undefined || name === '') return
+  const observed = broadcast.observed(name)
+  if (observed === undefined) return
+  const partyIds = [actorId, ...(broadcast.subjectIds ?? [])]
+  deps.sendToRoom(
+    room,
+    invisibilityFilteredBuilder(deps.resolveActorFlags, observed, partyIds),
+    exclude,
+  )
+}
+
+function sendDeathRoom(deps: ObserverBroadcastDeps, room: RoomNode, exclude: Set<string>) {
+  const project = createRoomViewProjector(room, deps.resolveCharacterName, deps.resolveActorFlags)
+  deps.sendToRoom(room, (observerId) => ({ type: 'world:room', ...project(observerId) }), exclude)
 }
