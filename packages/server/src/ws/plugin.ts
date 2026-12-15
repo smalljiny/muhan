@@ -503,13 +503,14 @@ export function registerWebsocket(
         }
 
         // 서버 주도 하트비트를 시작해 죽은 연결을 감지·정리한다. env로 튜닝된 간격·임계를 매니저에 넘기고,
-        // 반환된 타이머 핸들을 ctx.heartbeat에 연결해 cleanup 경로가 이를 clear할 수 있게 한다.
+        // 매니저를 ctx.heartbeat에 연결해 cleanup 경로(특히 서버 주도 종결)가 stop()을 부를 수 있게 한다.
         const config = getConfig()
         const heartbeat = createHeartbeat(socket, {
           pingIntervalMs: config.WS_HEARTBEAT_PING_INTERVAL_MS,
           maxMissed: config.WS_HEARTBEAT_MAX_MISSED,
         })
-        ctx.heartbeat = heartbeat.start()
+        ctx.heartbeat = heartbeat
+        heartbeat.start()
 
         // 진행 데드라인(논리 진행, 하트비트와 별도 슬롯)을 만든다. 만료 시 graceful close(terminate 아님).
         // socket-open 즉시 설정한다 — pre-handshake 창(open → system:ready)도 진행 데드라인으로 묶어,

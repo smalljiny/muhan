@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest'
-import { createHeartbeat, type HeartbeatSocket } from './heartbeat.js'
+import { describe, it, expect, expectTypeOf, vi } from 'vitest'
+import { createHeartbeat, type Heartbeat, type HeartbeatSocket } from './heartbeat.js'
 import { FakeClock } from '../util/clock.testutil.js'
 
 // 하트비트는 순수 로직이라 fake socket + 주입한 fake clock으로 결정적으로 검증한다.
@@ -32,17 +32,24 @@ describe('createHeartbeat', () => {
     expect(socket.terminate).not.toHaveBeenCalled()
   })
 
-  it('start는 타이머 핸들을 반환한다 (ctx.heartbeat 연결용)', () => {
+  it('start를 다시 불러도 타이머는 하나만 돈다', () => {
     const { hb, socket, clock } = makeHb()
 
-    const handle = hb.start()
+    hb.start()
+    hb.start()
+    expect(clock.activeCount).toBe(1)
 
-    // 핸들은 단순 non-null이 아니라 cleanup이 clear할 수 있는 실제 타이머 핸들이어야 한다
-    // (ctx.heartbeat 연결의 계약). 이 핸들로 clear하면 이후 tick에서 ping이 멈춰야 한다.
-    expect(handle).toBeDefined()
-    clock.clearInterval(handle)
     clock.tick(1)
-    expect(socket.ping).not.toHaveBeenCalled()
+    expect(socket.ping).toHaveBeenCalledTimes(1)
+
+    hb.stop()
+    expect(clock.activeCount).toBe(0)
+    clock.tick(3)
+    expect(socket.ping).toHaveBeenCalledTimes(1)
+  })
+
+  it('start는 타이머 핸들을 밖으로 돌려주지 않는다 (반환 타입 void)', () => {
+    expectTypeOf<ReturnType<Heartbeat['start']>>().toEqualTypeOf<void>()
   })
 
   it('pong 미수신이 임계에 도달하면 terminate하고 정지한다', () => {
