@@ -1,43 +1,37 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import {
-  objectSchema,
-  serverEventSchema,
-  type Character,
-  type ClientCommand,
-  type ItemInstance,
-  type ObjectInstance,
-  type RoomNode,
-  type ServerEvent,
-} from 'shared'
-import {
-  createLiveCharacterRegistry,
-  type LiveCharacter,
-} from '../../world/liveCharacterRegistry.js'
+import { objectSchema, serverEventSchema, type ObjectInstance } from 'shared'
 import {
   flagsHex,
-  HIDDEN_FLAGS,
   makeCreature,
   makeItem,
   makeRoom,
   NO_FLAGS,
 } from '../../world/roomFixtures.testutil.js'
-import { MGUARD, OHIDDN, ONOTAK } from '../../world/hexFlags.js'
+import { MGUARD, OHIDDN } from '../../world/hexFlags.js'
 import { projectRoomView } from '../../world/roomView.js'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 import { pickupMoney } from '../../economy/moneyService.js'
-import type { ActorContext } from '../actorContext.js'
 import type { ChannelPort } from '../channelPort.js'
 import type { PermissionPort } from '../permissionPort.js'
-import type { SendToRoom } from '../roomBroadcast.js'
-import { createCommandRegistry, dispatch, normalizeHandlerEvents } from '../router.js'
-import { createGetHandler, type GetHandlerDeps } from './get.js'
+import { createCommandRegistry, dispatch } from '../router.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { BAD_PAYLOAD_MESSAGE } from '../serverEvent.js'
-import { createStealthRelease, type ReleaseStealth } from '../stealthRelease.js'
-import type { BroadcastVisibility } from '../presenceBroadcaster.js'
 import { distributeCreatureDeath } from '../../combat/deathDistribution.js'
 import { createDamageLedger } from '../../combat/enmity.js'
 
+import {
+  NOW,
+  ACTOR_ID,
+  actor,
+  makeChar,
+  makeCoin,
+  eventFor,
+  ACTOR_VIEW,
+  makeDeps,
+  NEW_OBJECT_ID,
+  makeSword,
+  run,
+} from './get.testutil.js'
 /**
  * item:get 핸들러 스펙(spec §3.1·§3.3·§3.4) — 라이브 조회·방 조회·`resolveGet` 판정 결과를 상태 변경과
  * 전송으로 사상한다. 판정 게이트 자체의 세부(서수·가시성·경계값)는 `items/get.test.ts`가 담당하고, 여기서는
@@ -61,140 +55,6 @@ vi.mock('../characterStatsEvent.js', async (importOriginal) => {
 beforeEach(() => {
   vi.clearAllMocks()
 })
-
-// ── 픽스처 ──────────────────────────────────────────────────────────────────
-
-const MONEY_TYPE = 10
-const NOW = 100
-const ACTOR_ID = 'char-1'
-const actor: ActorContext = { accountId: 'acc-1', characterId: ACTOR_ID }
-
-function makeChar(overrides: Partial<Character> = {}): Character {
-  return {
-    _id: ACTOR_ID,
-    name: '무한도사',
-    class: 1,
-    race: 2,
-    stats: [10, 10, 10, 10, 10],
-    gold: 100,
-    currentRoom: 1,
-    level: 1,
-    hpCurrent: 55,
-    mpCurrent: 40,
-    experience: 0,
-    spells: new Array<number>(16).fill(0),
-    realm: [0, 0, 0, 0],
-    schemaVersion: 6,
-    accountId: 'acc-1',
-    status: 'active',
-    alignment: 1,
-    dailyUses: { fullHeal: { cur: 10, lastReset: 0 } },
-    ...overrides,
-  }
-}
-
-/** 템플릿 0 미러 금화(별칭 동전·돈·금, type 10). */
-function makeCoin(instanceId: string, overrides: Partial<ItemInstance> = {}): ItemInstance {
-  return {
-    ...makeItem(instanceId, '37냥'),
-    keys: ['동전', '돈', '금'],
-    type: MONEY_TYPE,
-    value: 37,
-    ...overrides,
-  }
-}
-
-/** 방 송신기에 넘긴 이벤트(또는 관찰자별 빌더)를 `recipientId` 기준으로 푼다. 기본 수신자는 관찰자 char-2다. */
-function eventFor(
-  event: Parameters<SendToRoom>[1] | undefined,
-  recipientId = 'char-2',
-): ServerEvent | undefined {
-  return typeof event === 'function' ? event(recipientId) : event
-}
-
-/** 행위자 본인 기준·숨은 점유자 없음 — 본인 반환 world:room 기대값의 가시성. */
-const ACTOR_VIEW = { observerId: ACTOR_ID, resolveActorFlags: () => '' } as const
-
-function makeDeps(options: {
-  character?: Character
-  inventory?: readonly ObjectInstance[]
-  room?: RoomNode
-  name?: string | undefined
-  hidden?: readonly string[]
-}) {
-  const registry = createLiveCharacterRegistry()
-  if (options.character !== undefined) {
-    const live: LiveCharacter = { character: options.character, inventory: options.inventory ?? [] }
-    registry.register(live)
-  }
-  const markCharacterDirty = vi.fn((_id: string, _character: Character) => {})
-  const sendToRoom = vi.fn<SendToRoom>()
-  const hidden = new Set(options.hidden ?? [])
-  const resolveCharacterName = vi.fn((_id: string) =>
-    'name' in options ? options.name : '무한도사',
-  )
-  const logger = { error: vi.fn() }
-  const getSpy = vi.spyOn(registry, 'get')
-  const registerSpy = vi.spyOn(registry, 'register')
-  const markObjectDirty = vi.fn((_doc: ObjectInstance) => {})
-  // 결정적 ObjectId 시퀀스 — 첫 값은 NEW_OBJECT_ID다.
-  let seq = 0
-  const newObjectId = vi.fn(() => {
-    seq += 1
-    return `65000000000000000000000${seq}`
-  })
-  // 실 해제 헬퍼를 같은 레지스트리·마킹으로 조립해 spy로 감싼다 — 해제가 라이브 문서에 반영되는지까지 본다(#247).
-  const broadcastVisibility = vi.fn<BroadcastVisibility>()
-  const releaseStealth = vi.fn<ReleaseStealth>(
-    createStealthRelease({
-      liveRegistry: registry,
-      markCharacterDirty,
-      resolveRoom: (_id: string) => options.room,
-      presence: { broadcastVisibility },
-    }),
-  )
-  const deps: GetHandlerDeps = {
-    liveRegistry: registry,
-    resolveRoom: (_id: string) => options.room,
-    now: () => NOW,
-    markCharacterDirty,
-    markObjectDirty,
-    newObjectId,
-    resolveCharacterName,
-    resolveActorFlags: (id: string) => (hidden.has(id) ? HIDDEN_FLAGS : ''),
-    sendToRoom,
-    releaseStealth,
-    logger,
-  }
-  return {
-    deps,
-    releaseStealth,
-    broadcastVisibility,
-    registry,
-    markCharacterDirty,
-    markObjectDirty,
-    newObjectId,
-    sendToRoom,
-    resolveCharacterName,
-    logger,
-    getSpy,
-    registerSpy,
-  }
-}
-
-/** `newObjectId` 시퀀스의 첫 값. */
-const NEW_OBJECT_ID = '650000000000000000000001'
-
-/** 방 바닥 일반 아이템(장검, type 1) — 모든 게이트를 통과하는 기본값. */
-function makeSword(instanceId = 'i-sword', overrides: Partial<ItemInstance> = {}): ItemInstance {
-  return { ...makeItem(instanceId, '장검'), type: 1, weight: 10, value: 200, ...overrides }
-}
-
-function run(deps: GetHandlerDeps, command: ClientCommand): readonly ServerEvent[] {
-  return normalizeHandlerEvents(createGetHandler(deps)(command, actor))
-}
-
-// ── 성공 경로 ────────────────────────────────────────────────────────────────
 
 describe('createGetHandler — 금화 줍기 성공', () => {
   it('서수로 고른 금화만 room.items에서 빠지고 나머지는 같은 순서로 남는다', () => {
@@ -524,212 +384,6 @@ describe('createGetHandler — 일반 아이템 줍기 성공', () => {
     }
   })
 })
-
-describe('createGetHandler — 소유 문서 변환 실패', () => {
-  /** 최상위 게이트는 통과하지만 내용물이 저장 스키마 밖(type 15)인 컨테이너. */
-  function badChest(): ItemInstance {
-    const board = { ...makeItem('i-board', '게시물'), type: 15 }
-    return makeSword('i-chest', { name: '상자', type: 5, contains: [board] })
-  }
-
-  it('error{internal}을 내고 방·라이브 인벤·마킹·관찰자 전송을 건드리지 않는다', () => {
-    const chest = badChest()
-    const other = makeCoin('i-coin')
-    const room = makeRoom({ items: [chest, other] })
-    const inventory = [makeObjectInstance({ _id: 'obj-a' })]
-    const { deps, registry, registerSpy, markObjectDirty, markCharacterDirty, sendToRoom, logger } =
-      makeDeps({ character: makeChar(), inventory, room })
-    registerSpy.mockClear()
-
-    const events = run(deps, { type: 'item:get', target: '상자', id: 'b1' })
-
-    expect(events).toEqual([
-      expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'b1' }),
-    ])
-    expect(room.items).toHaveLength(2)
-    expect(room.items[0]).toBe(chest)
-    expect(room.items[1]).toBe(other)
-    expect(registerSpy).not.toHaveBeenCalled()
-    expect(registry.get(ACTOR_ID)?.inventory).toBe(inventory)
-    expect(markObjectDirty).not.toHaveBeenCalled()
-    expect(markCharacterDirty).not.toHaveBeenCalled()
-    expect(sendToRoom).not.toHaveBeenCalled()
-    expect(logger.error).toHaveBeenCalledTimes(1)
-  })
-})
-
-describe('createGetHandler — 금화 줍기 스탯 파생 실패', () => {
-  it('characterStatsEvent가 던지면 예외를 전파하고 방·라이브 레지스트리·마킹·관찰자 전송을 건드리지 않는다', () => {
-    vi.mocked(characterStatsEvent).mockImplementationOnce(() => {
-      throw new Error('파생 실패')
-    })
-    const coin = makeCoin('i-coin')
-    const room = makeRoom({ items: [coin] })
-    const character = makeChar()
-    const { deps, registry, registerSpy, markCharacterDirty, sendToRoom } = makeDeps({
-      character,
-      room,
-    })
-    registerSpy.mockClear()
-
-    expect(() => run(deps, { type: 'item:get', target: '동전' })).toThrow('파생 실패')
-
-    expect(room.items).toEqual([coin])
-    expect(registerSpy).not.toHaveBeenCalled()
-    expect(registry.get(ACTOR_ID)?.character).toBe(character)
-    expect(markCharacterDirty).not.toHaveBeenCalled()
-    expect(sendToRoom).not.toHaveBeenCalled()
-  })
-})
-
-// ── 거부 경로 ────────────────────────────────────────────────────────────────
-
-type RejectCase = {
-  readonly label: string
-  readonly character: Character
-  readonly room: () => RoomNode
-  readonly target: string
-  readonly message: string
-}
-
-const REJECT_CASES: readonly RejectCase[] = [
-  {
-    label: 'stone',
-    character: makeChar(),
-    room: () =>
-      makeRoom({
-        items: [{ ...makeItem('i-stone', '초인의 돌'), value: 1001, type: 13 }, makeCoin('i-coin')],
-      }),
-    target: '동전',
-    message: '초인의 돌의 힘이 당신이 무언가를 줍는것을 방해합니다.',
-  },
-  {
-    label: 'guarded',
-    character: makeChar(),
-    room: () =>
-      makeRoom({
-        items: [makeCoin('i-coin')],
-        creatures: [makeCreature('m-1', '문지기', { flags: flagsHex(MGUARD) })],
-      }),
-    target: '동전',
-    message: '문지기이(가) 당신이 어떤것을 줍는 것을 방해합니다.',
-  },
-  {
-    label: 'blind',
-    character: makeChar({ statusEffects: { blind: { until: NOW + 10 } } }),
-    room: () => makeRoom({ items: [makeCoin('i-coin')] }),
-    target: '동전',
-    message: '그런 건 보이지 않습니다.',
-  },
-  {
-    label: 'not-found',
-    character: makeChar(),
-    room: () => makeRoom({ items: [makeCoin('i-coin')] }),
-    target: '사과',
-    message: '그런건 여기 없어요.',
-  },
-  {
-    label: 'not-takeable',
-    character: makeChar(),
-    room: () => makeRoom({ items: [makeCoin('i-coin', { flags: flagsHex(ONOTAK) })] }),
-    target: '동전',
-    message: '주을 수 있는 물건이 아닙니다.',
-  },
-  {
-    label: 'not-yet(type 15)',
-    character: makeChar(),
-    room: () => makeRoom({ items: [makeSword('i-board', { name: '게시물', type: 15 })] }),
-    target: '게시물',
-    message: '아직 주울 수 없는 물건입니다.',
-  },
-  {
-    label: 'too-heavy',
-    character: makeChar(),
-    // 힘 10 캐릭터의 상한(20 + 10*10 = 120)을 넘는다.
-    room: () => makeRoom({ items: [makeSword('i-anvil', { name: '모루', weight: 121 })] }),
-    target: '모루',
-    message: '당신은 더이상 가질 수 없습니다.',
-  },
-  {
-    label: 'not-yet(questnum)',
-    character: makeChar(),
-    room: () => makeRoom({ items: [makeSword('i-quest', { questnum: 1 })] }),
-    target: '장검',
-    message: '아직 주울 수 없는 물건입니다.',
-  },
-  {
-    label: 'overflow',
-    character: makeChar({ gold: Number.MAX_SAFE_INTEGER - 10 }),
-    room: () => makeRoom({ items: [makeCoin('i-coin')] }),
-    target: '동전',
-    message: '당신은 더이상 가질 수 없습니다.',
-  },
-]
-
-describe('createGetHandler — 게임 규칙 거부(spec §3.3)', () => {
-  it.each(REJECT_CASES)(
-    '$label: 상태·마킹·전송 없이 rule_rejected 1개를 correlationId와 함께 낸다',
-    ({ character, room: buildRoom, target, message }) => {
-      const room = buildRoom()
-      const itemsBefore = [...room.items]
-      const inventory = [makeObjectInstance({ _id: 'obj-a' })]
-      const { deps, registry, markCharacterDirty, markObjectDirty, newObjectId, sendToRoom } =
-        makeDeps({ character, inventory, room })
-
-      const events = run(deps, { type: 'item:get', target, id: 'r1' })
-
-      expect(events).toEqual([
-        { type: 'error', code: 'rule_rejected', message, correlationId: 'r1' },
-      ])
-      expect(room.items).toEqual(itemsBefore)
-      room.items.forEach((item, i) => expect(item).toBe(itemsBefore[i]))
-      expect(registry.get(ACTOR_ID)?.character.gold).toBe(character.gold)
-      expect(registry.get(ACTOR_ID)?.inventory).toBe(inventory)
-      expect(markCharacterDirty).not.toHaveBeenCalled()
-      expect(markObjectDirty).not.toHaveBeenCalled()
-      expect(newObjectId).not.toHaveBeenCalled()
-      expect(sendToRoom).not.toHaveBeenCalled()
-    },
-  )
-
-  it('overflow는 pickupMoney를 호출하기 전에 거부한다(D12·D14)', () => {
-    const room = makeRoom({ items: [makeCoin('i-coin')] })
-    const { deps } = makeDeps({ character: makeChar({ gold: Number.MAX_SAFE_INTEGER - 10 }), room })
-
-    const events = run(deps, { type: 'item:get', target: '동전' })
-
-    expect(events[0]).toMatchObject({ type: 'error', code: 'rule_rejected' })
-    expect(vi.mocked(pickupMoney)).not.toHaveBeenCalled()
-  })
-})
-
-describe('createGetHandler — 조립 오류(internal)', () => {
-  it('라이브 미등록 actor는 error{internal}', () => {
-    const room = makeRoom({ items: [makeCoin('i-coin')] })
-    const { deps, sendToRoom } = makeDeps({ room })
-
-    const events = run(deps, { type: 'item:get', target: '동전', id: 'x1' })
-
-    expect(events).toEqual([
-      expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'x1' }),
-    ])
-    expect(room.items).toHaveLength(1)
-    expect(sendToRoom).not.toHaveBeenCalled()
-  })
-
-  it('방 미해석은 error{internal}', () => {
-    const { deps, markCharacterDirty } = makeDeps({ character: makeChar() })
-
-    const events = run(deps, { type: 'item:get', target: '동전', id: 'x2' })
-
-    expect(events).toEqual([
-      expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'x2' }),
-    ])
-    expect(markCharacterDirty).not.toHaveBeenCalled()
-  })
-})
-
-// ── instanceId 지목 ──────────────────────────────────────────────────────────
 
 describe('createGetHandler — instanceId 지목', () => {
   it('id로 지목한 금화를 주우면 그 참조만 방에서 빠지고 item:gotGold를 낸다', () => {
