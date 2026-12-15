@@ -2,7 +2,10 @@ import { loadWorldFile } from 'shared'
 import type { CreatureInstance, RoomNode } from 'shared'
 import {
   fromTemplate,
+  defaultCarryRoller,
   defaultCreatureRng,
+  type CarryRoller,
+  type CarrySpawn,
   type CreatureRng,
   type TemplateCreatureSource,
 } from './creatureFactory.js'
@@ -116,8 +119,10 @@ export interface PermRespawnDeps {
   readonly templates: SpawnTemplateIndex
   /** 방별 monotonic idx 발급기(D7). */
   readonly alloc: InstanceIdAllocator
-  /** carry/gold 랜덤화 seam(기본 결정적 identity). */
+  /** 금화 랜덤화 seam(기본 결정적 identity). */
   readonly rng?: CreatureRng
+  /** 소지품 굴림 seam(기본 빈손). perm은 값 변동 없이(`'fixed'`) 굴린다(오라클 room.c). */
+  readonly carryRoller?: CarryRoller
 }
 
 /**
@@ -129,7 +134,8 @@ export interface PermRespawnDeps {
  *   - 같은 misc의 뒤 슬롯 중 `ltime + interval < now`인 것을 합산해 총 스폰 수 n을 얻는다
  *     (원본의 바깥 `> t`·안쪽 `< t` 경계 비대칭까지 재현).
  *   - 방 내 살아있는 동명 MPERMT 수 m을 세어 n − m마리만 스폰한다(중복 방지).
- *   - 각 스폰: 팩토리 (b) 인스턴스 생성 → MPERMT 세팅 → room.creatures push. idx는 monotonic 발급기(D7).
+ *   - 각 스폰: 팩토리 (b) 인스턴스 생성(소지품 굴림은 값 변동 없는 `'fixed'`, 이어서 금화) → MPERMT 세팅
+ *     → room.creatures push. idx는 monotonic 발급기(D7).
  *
  * ltime은 여기서 쓰지 않는다(읽기만) — 사망 시 `ltime = now` 리셋은 Story 5(onCreatureDeath) 담당.
  * 스폰된 몬스터 배열을 반환한다(테스트·조립 지점 관찰용).
@@ -140,6 +146,7 @@ export function respawnPermCreatures(
   deps: PermRespawnDeps,
 ): CreatureInstance[] {
   const rng = deps.rng ?? defaultCreatureRng
+  const carry: CarrySpawn = { roller: deps.carryRoller ?? defaultCarryRoller, valueMode: 'fixed' }
   const slots = room.permMon
   const checklist = new Array<boolean>(slots.length).fill(false)
   const spawned: CreatureInstance[] = []
@@ -171,7 +178,7 @@ export function respawnPermCreatures(
 
     for (let k = 0; k < n - m; k += 1) {
       const idx = deps.alloc.next(room)
-      const creature = fromTemplate(slot.misc, room.roomId, idx, rng, deps.templates)
+      const creature = fromTemplate(slot.misc, room.roomId, idx, rng, deps.templates, carry)
       if (creature === undefined) continue
       creature.flags = F_SET(creature.flags, MPERMT)
       room.creatures.push(creature)
