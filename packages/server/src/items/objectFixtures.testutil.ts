@@ -66,6 +66,7 @@ export function makeObjectTemplate(overrides: Partial<ObjectTemplate> = {}): Obj
     weight: 10,
     adjustment: 0,
     shotsmax: 0,
+    shotscur: 0,
     ndice: 0,
     sdice: 0,
     pdice: 0,

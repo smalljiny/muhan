@@ -4,11 +4,11 @@ import { loadWorldFile, type ObjectProperties } from 'shared'
  * object 템플릿 인덱스 — 아이템 번호(objnum)로 스탯 템플릿을 조회하는 seam.
  *
  * world/spawn.ts의 `SpawnTemplateIndex`·`buildSpawnTemplateIndex`·`loadSpawnTemplates` 관례를
- * 그대로 미러링한다. objects.json raw 엔트리에서 템플릿 스탯만 복사해 raw 번들과 분리하고,
+ * 그대로 미러링한다. objects.json raw 엔트리에서 스탯·서술·초기 `shotscur`를 복사해 raw 번들과 분리하고,
  * objnum 키의 `ReadonlyMap`으로 담는다.
  *
- * 인스턴스 런타임값 `shotscur`는 제외한다(objectSchema.shotscur가 소유). `description`은 v1 승격의
- * 출처라 싣는다. `flags`는 hex 문자열 비트필드로 그대로 보존한다(flags.ts predicate가 파싱).
+ * `shotscur`는 새 인스턴스의 초기값으로 싣는다(스펙 D7). 소유 문서 승격은 문서의 값을 쓴다.
+ * `description`은 v1 승격의 출처라 싣는다. `flags`는 hex 문자열 비트필드로 그대로 보존한다(flags.ts predicate가 파싱).
  * 이름 매칭용 별칭 `keys`는 스탯이 아니지만 인덱스가 싣는다(근거: `ObjectStats` doc).
  */
 
@@ -30,20 +30,22 @@ export type ObjectStats = Readonly<
 >
 
 /**
- * object 템플릿 = 아이템 스탯 + 템플릿 번호 + 서술.
+ * object 템플릿 = 아이템 스탯 + 템플릿 번호 + 서술 + 초기 `shotscur`.
  *
  * `description`은 스탯이 아니지만 v1 문서 승격(`repo/objectPromotion.ts`)이 템플릿에서 가져오므로
- * 인덱스가 싣는다. 인스턴스 런타임값 `shotscur`는 여전히 제외한다(인스턴스가 소유).
+ * 인덱스가 싣는다. `shotscur`는 새 인스턴스의 초기값으로 싣는다(스펙 D7). 소유 문서 승격은
+ * 문서의 값을 쓴다. `ObjectStats`에는 넣지 않는다(착용 스탯 계산과 무관).
  */
 export type ObjectTemplate = ObjectStats & {
   readonly objnum: number
   readonly description: string
+  readonly shotscur: number
 }
 
 /** objnum → object 템플릿 인덱스. */
 export type ObjectTemplateIndex = ReadonlyMap<number, ObjectTemplate>
 
-/** objects.json raw 엔트리(템플릿 스탯 + 인스턴스값 shotscur·description 포함). */
+/** objects.json raw 엔트리(템플릿 스탯 + description + 새 인스턴스 초기값 shotscur). */
 export interface RawObjectTemplate {
   readonly id: number
   readonly name: string
@@ -106,6 +108,7 @@ export function buildObjectTemplateIndex(raw: readonly RawObjectTemplate[]): Obj
       weight: o.weight,
       adjustment: o.adjustment,
       shotsmax: o.shotsmax,
+      shotscur: o.shotscur,
       ndice: o.ndice,
       sdice: o.sdice,
       pdice: o.pdice,
