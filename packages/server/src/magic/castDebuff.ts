@@ -1,7 +1,7 @@
 import type { CreatureInstance } from 'shared'
-import type { CombatRng } from '../combat/dice.js'
 import type { Combatant } from '../combat/combatant.js'
 import { F_SET, MBEFUD, MCHARM } from '../world/hexFlags.js'
+import { spendCastMana, type CastContext } from './castContext.js'
 import type { Caster } from './caster.js'
 import { registerDebuffs, type DebuffEffectHandler, type DebuffOutcome } from './debuffEffects.js'
 import type { DebuffCastRule } from './debuffSpells.js'
@@ -28,6 +28,7 @@ import { spellFail } from './spellFail.js'
  * - D8: 공포는 오라클이 dur을 굴린 뒤 spell_fail을 부른다(magic8.c:329 → :337). 핸들러를 spell_fail보다
  *   먼저 불러 굴림 순서를 지킨다. 핸들러가 pure-report라 spell_fail 실패 때 결과를 버려도 상태가 남지 않는다.
  * - D9: 실패·반탄·면역에도 마나는 이미 차감돼 있다(magic3.c:700-701, magic8.c:216-217·330·743).
+ *   단 표의 마나 차감은 `spendCastMana`(castContext.ts)가 CAST 경로에서만 한다.
  *   대기시간을 거는 일은 호출부가 applied일 때만 한다(magic1.c:104-112).
  * - spell_fail은 기존 `spellFail`이다. chance 표 밖 클래스(INVINCIBLE·CARETAKER·SUB_DM·DM)는 굴리지 않고
  *   성공한다(magic.md D6) — 그래서 SUB_DM↑ 전용인 실명·봉합구는 사실상 실패하지 않는다.
@@ -39,6 +40,9 @@ import { spellFail } from './spellFail.js'
  * 끝낸 뒤 이 함수를 부르므로, 대상 거부는 마나·굴림을 쓰지 않고 이혼대법 dur·백치술 loss도 대상 해석
  * 뒤에 굴린다. 대상이 정해진 뒤의 굴림 순서는 오라클과 같다(골든 fixture `debuff_cast.json`이 고정).
  */
+
+/** castDebuff 컨텍스트 — 굴림 seam(spell_fail·dur·loss가 오라클 순서대로 소비)과 마나 차감을 가르는 전달 경로. */
+export type DebuffCastContext = Pick<CastContext, 'rng' | 'delivery'>
 
 /** castDebuff 결과 — spell_fail 실패, 면역·반탄, 또는 대상에 반영할 효과. */
 export type DebuffCastResult =
@@ -70,19 +74,20 @@ function toResult(outcome: DebuffOutcome): DebuffCastResult {
  * @param caster 시전자 — mpCurrent는 라이브 소스에 write-through 된다(toCaster).
  * @param rule DEBUFF_CAST_RULES 행(마나·failRoll).
  * @param target 해석된 대상 몬스터(Combatant). 이 함수는 대상을 바꾸지 않는다.
- * @param rng 굴림 seam — spell_fail·dur·loss가 오라클 순서대로 소비한다.
+ * @param ctx 굴림 seam(spell_fail·dur·loss가 오라클 순서대로 소비)과 전달 경로.
  */
 export function castDebuff(
   caster: Caster,
   rule: DebuffCastRule,
   target: Combatant,
-  rng: CombatRng,
+  ctx: DebuffCastContext,
 ): DebuffCastResult {
   const handler = handlerFor(rule)
+  const { rng } = ctx
   const runEffect = (): DebuffOutcome => handler({ caster, target, ctx: { rng } })
   const fails = (): boolean => spellFail(caster.class, caster.level, caster.intBonus, rng)
 
-  caster.mpCurrent -= rule.manaCost
+  spendCastMana(caster, rule.manaCost, ctx.delivery)
 
   switch (rule.failRoll) {
     case 'beforeEffect':

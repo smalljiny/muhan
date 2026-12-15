@@ -142,7 +142,7 @@ export function createCastSupport(
       caster,
       bonusOf(state.piety),
       spell,
-      { rng: deps.rng, room },
+      { rng: deps.rng, room, delivery: 'cast' },
       target.kind === 'self',
     )
 

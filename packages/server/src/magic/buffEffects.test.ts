@@ -15,7 +15,8 @@ import {
   type BuffEffectRequest,
 } from './buffEffects.js'
 import type { Caster } from './caster.js'
-import type { CastContext } from './castContext.js'
+import type { ResolveContext } from '../combat/resolveAttack.js'
+import { castContextOf, type CastContext } from './castContext.js'
 import { offensiveSpell } from './offensiveSpell.js'
 import { expectDamage } from './offensiveSpell.testutil.js'
 import { toCombatant } from '../combat/combatant.js'
@@ -105,8 +106,7 @@ function makeRoom(flags: number[] = [0, 0, 0, 0, 0, 0, 0, 0]): RoomNode {
 }
 
 function makeCtx(opts: { gated?: boolean; now?: number; room?: RoomNode } = {}): CastContext {
-  return {
-    gated: opts.gated ?? true,
+  const base: ResolveContext = {
     rng: seqRng([]),
     room: opts.room ?? makeRoom(),
     now: opts.now ?? 1000,
@@ -114,6 +114,7 @@ function makeCtx(opts: { gated?: boolean; now?: number; room?: RoomNode } = {}):
     firePlayerDeath: () => {},
     ledger: new Map<string, number>(),
   }
+  return castContextOf(base, (opts.gated ?? true) ? 'cast' : 'scroll')
 }
 
 function req(over: Partial<BuffEffectRequest> = {}): BuffEffectRequest {

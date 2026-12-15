@@ -20,7 +20,13 @@ import {
   MSILNC,
   MUNKIL,
 } from '../world/hexFlags.js'
-import { applyDebuffToCreature, castDebuff, type DebuffCastResult } from './castDebuff.js'
+import {
+  applyDebuffToCreature,
+  castDebuff,
+  type DebuffCastContext,
+  type DebuffCastResult,
+} from './castDebuff.js'
+import { ITEM_DELIVERIES } from './castContext.js'
 import type { DebuffOutcome } from './debuffEffects.js'
 import { DEBUFF_CAST_RULES, type DebuffCastRule } from './debuffSpells.js'
 import { makeCaster, makeCreatureTarget, ZERO16 } from './offensiveSpell.testutil.js'
@@ -33,6 +39,11 @@ import { makeCaster, makeCreatureTarget, ZERO16 } from './offensiveSpell.testuti
  * - 직접 케이스: pure-report(대상 불변), 혼동·실명의 비반탄, 핸들러 미등록 throw, 그리고 fixture가
  *   전부 intBonus 0이라 놓치는 지능 보너스 연결(spell_fail chance·dur 배수)을 오라클 식 손계산으로 고정한다.
  */
+
+/** CAST 경로 시전 컨텍스트 — 기존 케이스는 모두 플레이어 시전(마나 차감) 경로다. */
+function castCtx(rng: CombatRng): DebuffCastContext {
+  return { rng, delivery: 'cast' }
+}
 
 /** 굴림 소비 수를 세는 seqRng — 스크립트를 넘겨 호출하면 던진다. */
 function countingRng(rolls: readonly number[]): { rng: CombatRng; consumed: () => number } {
@@ -132,7 +143,12 @@ describe('체크인된 debuff_cast.json 골든 fixture', () => {
       if (spellNo === undefined) throw new Error(`fixture 주문 이름 미지원: ${c.spell}`)
       const caster = makeCaster({ ...c.caster })
       const { rng, consumed } = countingRng(c.rolls)
-      const result = castDebuff(caster, ruleOf(spellNo), toCombatant(fixtureTarget(c.target)), rng)
+      const result = castDebuff(
+        caster,
+        ruleOf(spellNo),
+        toCombatant(fixtureTarget(c.target)),
+        castCtx(rng),
+      )
       return toExpected(result, caster.mpCurrent, consumed())
     }
     expect(() => approve(fixture, sut)).not.toThrow()
@@ -151,7 +167,7 @@ describe('castDebuff — 지능 보너스 연결(오라클 식 손계산, fixtur
       caster,
       ruleOf(SPELL_NO.SBEFUD),
       toCombatant(makeCreatureTarget()),
-      rng,
+      castCtx(rng),
     )
     expect(result).toEqual({ kind: 'applied', outcome: { applied: true, flag: MBEFUD, dur: 9 } })
     expect(caster.mpCurrent).toBe(20)
@@ -165,7 +181,7 @@ describe('castDebuff — 지능 보너스 연결(오라클 식 손계산, fixtur
       caster,
       ruleOf(SPELL_NO.SBEFUD),
       toCombatant(makeCreatureTarget()),
-      rng,
+      castCtx(rng),
     )
     expect(result).toEqual({ kind: 'applied', outcome: { applied: true, flag: MBEFUD, dur: 5 } })
   })
@@ -178,7 +194,7 @@ describe('castDebuff — 지능 보너스 연결(오라클 식 손계산, fixtur
       caster,
       ruleOf(SPELL_NO.SFEARS),
       toCombatant(makeCreatureTarget()),
-      rng,
+      castCtx(rng),
     )
     expect(result).toEqual({ kind: 'applied', outcome: { applied: true, flag: MFEARS, dur: 800 } })
     expect(caster.mpCurrent).toBe(15)
@@ -192,7 +208,7 @@ describe('castDebuff — 지능 보너스 연결(오라클 식 손계산, fixtur
       caster,
       ruleOf(SPELL_NO.SFEARS),
       toCombatant(makeCreatureTarget({ flags: flagsWith([MRMAGI]) })),
-      rng,
+      castCtx(rng),
     )
     expect(result).toEqual({ kind: 'applied', outcome: { applied: true, flag: MFEARS, dur: 400 } })
   })
@@ -205,7 +221,7 @@ describe('castDebuff — 지능 보너스 연결(오라클 식 손계산, fixtur
       caster,
       ruleOf(SPELL_NO.SCHARM),
       toCombatant(makeCreatureTarget({ level: 10 })),
-      rng,
+      castCtx(rng),
     )
     expect(result).toEqual({ kind: 'applied', outcome: { applied: true, flag: MCHARM, dur: 460 } })
     expect(caster.mpCurrent).toBe(15)
@@ -219,7 +235,7 @@ describe('castDebuff — 지능 보너스 연결(오라클 식 손계산, fixtur
       caster,
       ruleOf(SPELL_NO.SCHARM),
       toCombatant(makeCreatureTarget({ level: 10, flags: flagsWith([MRMAGI]) })),
-      rng,
+      castCtx(rng),
     )
     expect(result).toEqual({ kind: 'applied', outcome: { applied: true, flag: MCHARM, dur: 230 } })
   })
@@ -234,7 +250,7 @@ describe('castDebuff — 결과 판정과 pure-report', () => {
       caster,
       ruleOf(SPELL_NO.SBEFUD),
       toCombatant(creature),
-      countingRng([100]).rng,
+      castCtx(countingRng([100]).rng),
     )
     expect(result).toEqual({ kind: 'failed' })
     expect(creature).toEqual(before)
@@ -246,7 +262,7 @@ describe('castDebuff — 결과 판정과 pure-report', () => {
     const before = structuredClone(creature)
     const caster = makeCaster({ class: MAGE, level: 7, mpCurrent: 30 })
     const { rng, consumed } = countingRng([5, 100])
-    const result = castDebuff(caster, ruleOf(SPELL_NO.SFEARS), toCombatant(creature), rng)
+    const result = castDebuff(caster, ruleOf(SPELL_NO.SFEARS), toCombatant(creature), castCtx(rng))
     expect(result).toEqual({ kind: 'failed' })
     expect(consumed()).toBe(2)
     expect(creature).toEqual(before)
@@ -261,7 +277,7 @@ describe('castDebuff — 결과 판정과 pure-report', () => {
       caster,
       ruleOf(SPELL_NO.SFEARS),
       toCombatant(creature),
-      countingRng([5, 1]).rng,
+      castCtx(countingRng([5, 1]).rng),
     )
     expect(result).toEqual({ kind: 'resisted' })
     expect(creature).toEqual(before)
@@ -273,7 +289,7 @@ describe('castDebuff — 결과 판정과 pure-report', () => {
     const before = structuredClone(creature)
     const caster = makeCaster({ class: MAGE, level: 7, mpCurrent: 30 })
     const { rng, consumed } = countingRng([5, 100])
-    const result = castDebuff(caster, ruleOf(SPELL_NO.SFEARS), toCombatant(creature), rng)
+    const result = castDebuff(caster, ruleOf(SPELL_NO.SFEARS), toCombatant(creature), castCtx(rng))
     expect(result).toEqual({ kind: 'failed' })
     expect(consumed()).toBe(2)
     expect(creature).toEqual(before)
@@ -288,7 +304,7 @@ describe('castDebuff — 결과 판정과 pure-report', () => {
       caster,
       ruleOf(SPELL_NO.SCHARM),
       toCombatant(creature),
-      countingRng([10]).rng,
+      castCtx(countingRng([10]).rng),
     )
     expect(result).toEqual({ kind: 'resisted' })
     expect(creature).toEqual(before)
@@ -303,7 +319,7 @@ describe('castDebuff — 결과 판정과 pure-report', () => {
       caster,
       ruleOf(SPELL_NO.SDREXP),
       toCombatant(creature),
-      countingRng([1, 1, 1, 1, 1]).rng,
+      castCtx(countingRng([1, 1, 1, 1, 1]).rng),
     )
     expect(result).toEqual({ kind: 'applied', outcome: { applied: true, expLoss: 180 } })
     expect(creature).toEqual(before)
@@ -316,7 +332,7 @@ describe('castDebuff — 결과 판정과 pure-report', () => {
       makeCaster({ class: SUB_DM, level: 20, mpCurrent: 30 }),
       ruleOf(SPELL_NO.SBEFUD),
       toCombatant(makeCreatureTarget({ level: 99, flags: resistBits })),
-      countingRng([3, 4]).rng,
+      castCtx(countingRng([3, 4]).rng),
     )
     expect(befuddle).toEqual({ kind: 'applied', outcome: { applied: true, flag: MBEFUD, dur: 3 } })
 
@@ -324,7 +340,7 @@ describe('castDebuff — 결과 판정과 pure-report', () => {
       makeCaster({ class: SUB_DM, level: 20, mpCurrent: 30 }),
       ruleOf(SPELL_NO.SBLIND),
       toCombatant(makeCreatureTarget({ level: 99, flags: resistBits })),
-      countingRng([]).rng,
+      castCtx(countingRng([]).rng),
     )
     expect(blind).toEqual({ kind: 'applied', outcome: { applied: true, flag: MBLIND } })
   })
@@ -333,7 +349,12 @@ describe('castDebuff — 결과 판정과 pure-report', () => {
     const rogue: DebuffCastRule = { ...ruleOf(SPELL_NO.SBEFUD), spellNo: SPELL_NO.SBLESS }
     const caster = makeCaster({ class: MAGE, level: 7, mpCurrent: 30 })
     expect(() =>
-      castDebuff(caster, rogue, toCombatant(makeCreatureTarget()), countingRng([1, 3, 4]).rng),
+      castDebuff(
+        caster,
+        rogue,
+        toCombatant(makeCreatureTarget()),
+        castCtx(countingRng([1, 3, 4]).rng),
+      ),
     ).toThrow(/핸들러/)
     expect(caster.mpCurrent).toBe(30)
   })
@@ -425,5 +446,43 @@ describe('applyDebuffToCreature — 라이브 몬스터 반영(스펙 §3.6)', (
     expect(creature.enemies).toEqual(['char-a'])
     expect(creature.hpcur).toBe(17)
     expect(creature.mpcur).toBe(4)
+  })
+})
+
+/**
+ * delivery — 아이템 경로(scroll·potion·wand)는 마나를 차감하지 않는다(G1·D2). spell_fail·효과 굴림 순서는
+ * CAST와 같다.
+ */
+describe('delivery', () => {
+  it.each(ITEM_DELIVERIES)('비CAST 경로는 마나를 차감하지 않는다 — %s 적용', (delivery) => {
+    // MAGE L7 int0: chance 85 — 1이면 성공, dur = 0 + dice(2,6) = 3+4 = 7.
+    const caster = makeCaster({ class: MAGE, level: 7, mpCurrent: 30 })
+    const target = toCombatant(makeCreatureTarget())
+    const { rng } = countingRng([1, 3, 4])
+    const result = castDebuff(caster, ruleOf(SPELL_NO.SBEFUD), target, { rng, delivery })
+    expect(result.kind).toBe('applied')
+    expect(caster.mpCurrent).toBe(30)
+  })
+
+  it.each(ITEM_DELIVERIES)(
+    '비CAST 경로는 마나를 차감하지 않는다 — %s spell_fail 실패',
+    (delivery) => {
+      const caster = makeCaster({ class: MAGE, level: 7, mpCurrent: 30 })
+      const target = toCombatant(makeCreatureTarget())
+      const { rng } = countingRng([100])
+      const result = castDebuff(caster, ruleOf(SPELL_NO.SBEFUD), target, { rng, delivery })
+      expect(result).toEqual({ kind: 'failed' })
+      expect(caster.mpCurrent).toBe(30)
+    },
+  )
+
+  it.each(ITEM_DELIVERIES)('비CAST 경로는 마나를 차감하지 않는다 — %s 반탄', (delivery) => {
+    // 공포 MPERMT 면역: dur 굴림(5) → spell_fail 성공(1) → 핸들러 applied:false라 resisted.
+    const caster = makeCaster({ class: MAGE, level: 7, mpCurrent: 30 })
+    const target = toCombatant(makeCreatureTarget({ flags: flagsWith([MPERMT]) }))
+    const { rng } = countingRng([5, 1])
+    const result = castDebuff(caster, ruleOf(SPELL_NO.SFEARS), target, { rng, delivery })
+    expect(result).toEqual({ kind: 'resisted' })
+    expect(caster.mpCurrent).toBe(30)
   })
 })

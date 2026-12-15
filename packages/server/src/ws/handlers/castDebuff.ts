@@ -114,7 +114,10 @@ export function createCastDebuff(
 
     // 3. 등록 → 실행(마나 write-through).
     deps.combatRegistry.register(state)
-    const result = castDebuff(caster, rule, toCombatant(creature), deps.rng)
+    const result = castDebuff(caster, rule, toCombatant(creature), {
+      rng: deps.rng,
+      delivery: 'cast',
+    })
 
     // 4. 몬스터 반영·적대 등록(applied만).
     if (result.kind === 'applied') {

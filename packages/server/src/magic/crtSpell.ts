@@ -16,7 +16,7 @@ import {
   type HealOutcome,
   type InstantEffectHandler,
 } from './instantEffects.js'
-import type { CastContext } from './castContext.js'
+import { castContextOf, type CastContext } from './castContext.js'
 
 /**
  * crtSpell — MMAGIC 몬스터의 시전 seam(update.c:654-701 crt_spell). CastSpellSeam 시그니처
@@ -156,8 +156,11 @@ function passesSelfHealGate(spellNo: number, caster: Caster, rng: CombatRng): bo
  *     (instantEffects InstantEffectRequest.pietyBonus 계약, offensiveSpell.casterId 별도 필드 선례).
  *   - target: toCombatant(creature) — self 대상 참조. healing 핸들러는 target hp를 읽지 않으므로(회복량은
  *     caster 파생) 실 회복은 applySelfHeal이 creature에 직접 적용한다.
- *   - gated: false — 마나 게이트(evaluateGate)는 태우지 않는다. 주문별 class·spell_fail 게이트는
- *     passesSelfHealGate가 핸들러 호출 전에 판정한다(healing effect 핸들러는 gated를 읽지 않음).
+ *   - castContextOf(ctx, 'cast') — 몬스터 시전이므로 CAST 경로다. 마나 게이트(evaluateGate)는 여기서 태우지
+ *     않고, 주문별 class·spell_fail 게이트는 passesSelfHealGate가 핸들러 호출 전에 판정한다.
+ *     이전에는 gated=false로 넘겼지만, 회복 핸들러 ctx 타입이 HealContext(rng·room)라 gated·delivery를
+ *     읽지 않는다(instantEffects.ts의 요청 타입 InstantEffectRequest.ctx). 그래서 CAST로 바꿔도 회복량·굴림
+ *     동작은 같다.
  */
 function castSelfHeal(
   creature: CreatureInstance,
@@ -169,7 +172,7 @@ function castSelfHeal(
   if (typeof handler !== 'function') return 'none'
   const selfCaster = toCaster(creature)
   if (!passesSelfHealGate(spellNo, selfCaster, ctx.rng)) return 'none'
-  const castContext: CastContext = { ...ctx, gated: false }
+  const castContext: CastContext = castContextOf(ctx, 'cast')
   const outcome = handler({
     caster: selfCaster,
     pietyBonus: bonusOf(creature.piety),
@@ -237,7 +240,7 @@ function castOffensive(
     toCombatant(target),
     spellNo,
     osp,
-    { ...ctx, gated: true },
+    castContextOf(ctx, 'cast'),
   )
   // 명중 → 이번 라운드 근접을 대체한다(update.c:348 return 1). 실패·차단은 근접 진행(return 0).
   return result.kind === 'hit' ? 'cast' : 'none'

@@ -8,6 +8,7 @@ import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { RPMEXT } from '../world/roomFlags.js'
 import { BUFF_CAST_RULES, type BuffCastRule } from './buffSpells.js'
 import { castBuff, type BuffCastContext, type BuffCastResult } from './castBuff.js'
+import { ITEM_DELIVERIES, type SpellDelivery } from './castContext.js'
 import { makeCaster, makeRoom, roomWith } from './offensiveSpell.testutil.js'
 
 /**
@@ -69,11 +70,11 @@ interface FixtureInput {
 
 function makeBuffCtx(
   rng: CombatRng,
-  opts: { rpmext?: boolean; inCombat?: boolean; now?: number } = {},
+  opts: { rpmext?: boolean; inCombat?: boolean; now?: number; delivery?: SpellDelivery } = {},
 ): BuffCastContext {
   return {
     now: opts.now ?? NOW,
-    gated: true,
+    delivery: opts.delivery ?? 'cast',
     room: opts.rpmext === true ? roomWith(RPMEXT) : makeRoom(),
     rng,
     inCombat: opts.inCombat ?? false,
@@ -295,5 +296,69 @@ describe('castBuff — 결과와 대상 불변', () => {
     )
     expect(caster.mpCurrent).toBe(30)
     expect(consumed()).toBe(0)
+  })
+})
+
+/**
+ * delivery — 아이템 경로(scroll·potion·wand)는 마나를 차감하지 않는다(G1·D2). spell_fail·은둔법 전투
+ * 거부 순서는 CAST와 같다.
+ */
+describe('delivery', () => {
+  it.each(ITEM_DELIVERIES)('비CAST 경로는 마나를 차감하지 않는다 — %s 적용', (delivery) => {
+    const caster = makeCaster({ class: FIGHTER, level: 8, intBonus: 0, mpCurrent: 30 })
+    const { rng } = countingRng([1])
+    const result = castBuff(
+      caster,
+      ruleOf(SPELL_NO.SPROTE),
+      makeCharacter(),
+      makeBuffCtx(rng, { delivery }),
+    )
+    expect(result.kind).toBe('applied')
+    expect(caster.mpCurrent).toBe(30)
+  })
+
+  it.each(ITEM_DELIVERIES)(
+    '비CAST 경로는 마나를 차감하지 않는다 — %s spell_fail 실패',
+    (delivery) => {
+      const caster = makeCaster({ class: FIGHTER, level: 8, intBonus: 0, mpCurrent: 30 })
+      const { rng } = countingRng([100])
+      const result = castBuff(
+        caster,
+        ruleOf(SPELL_NO.SPROTE),
+        makeCharacter(),
+        makeBuffCtx(rng, { delivery }),
+      )
+      expect(result).toEqual({ kind: 'failed' })
+      expect(caster.mpCurrent).toBe(30)
+    },
+  )
+
+  it.each(ITEM_DELIVERIES)(
+    '비CAST 경로는 마나를 차감하지 않는다 — %s 은둔법 전투 중 거부',
+    (delivery) => {
+      const caster = makeCaster({ class: MAGE, level: 8, intBonus: 0, mpCurrent: 30 })
+      const { rng } = countingRng([1])
+      const result = castBuff(
+        caster,
+        ruleOf(SPELL_NO.SINVIS),
+        makeCharacter(),
+        makeBuffCtx(rng, { delivery, inCombat: true }),
+      )
+      expect(result.kind).toBe('rejected')
+      expect(caster.mpCurrent).toBe(30)
+    },
+  )
+
+  it('비CAST 적용은 효과 핸들러에 gated=false를 넘겨 고정 dur 1200을 쓴다', () => {
+    const caster = makeCaster({ class: FIGHTER, level: 8, intBonus: 0, mpCurrent: 30 })
+    const { rng } = countingRng([1])
+    const result = castBuff(
+      caster,
+      ruleOf(SPELL_NO.SPROTE),
+      makeCharacter(),
+      makeBuffCtx(rng, { delivery: 'potion' }),
+    )
+    if (result.kind !== 'applied') throw new Error(`applied 아님: ${result.kind}`)
+    expect(result.dur).toBe(1200)
   })
 })

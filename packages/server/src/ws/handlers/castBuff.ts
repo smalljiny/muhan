@@ -1,4 +1,11 @@
-import { SPELL_NO, spellByNo, type Character, type ClientCommand, type RoomNode, type ServerEvent } from 'shared'
+import {
+  SPELL_NO,
+  spellByNo,
+  type Character,
+  type ClientCommand,
+  type RoomNode,
+  type ServerEvent,
+} from 'shared'
 import { assemblePlayerCombatState, toCarry } from '../../combat/assemblePlayerCombatState.js'
 import { applyVitals } from '../../combat/applyVitals.js'
 import type { PlayerCombatState } from '../../combat/playerState.js'
@@ -114,7 +121,7 @@ export function createCastBuff(
     deps.combatRegistry.register(state)
     const result = castBuff(caster, rule, targetCharacter, {
       now,
-      gated: true,
+      delivery: 'cast',
       room,
       rng: deps.rng,
       inCombat: isFightingInRoom(room, casterId),

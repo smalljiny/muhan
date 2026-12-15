@@ -18,7 +18,8 @@ import {
 } from '../world/hexFlags.js'
 import { MAGE, FIGHTER } from '../combat/constants.js'
 import type { Caster } from './caster.js'
-import type { CastContext } from './castContext.js'
+import type { ResolveContext } from '../combat/resolveAttack.js'
+import { castContextOf, type CastContext } from './castContext.js'
 import { registerDebuffs, DEBUFF_SPELLS, type DebuffEffectHandler } from './debuffEffects.js'
 
 /**
@@ -100,8 +101,7 @@ function makePlayer(over: Partial<PlayerCombatState> = {}): PlayerCombatState {
 }
 
 function makeCtx(rolls: readonly number[]): CastContext {
-  return {
-    gated: true,
+  const base: ResolveContext = {
     rng: seqRng(rolls),
     room: {
       roomId: 50,
@@ -122,6 +122,7 @@ function makeCtx(rolls: readonly number[]): CastContext {
     firePlayerDeath: () => {},
     ledger: new Map<string, number>(),
   }
+  return castContextOf(base, 'cast')
 }
 
 function dispatch(): SpellDispatch<DebuffEffectHandler> {

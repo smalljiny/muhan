@@ -1,4 +1,5 @@
 import type { SupportEffect } from 'shared'
+import { spendCastMana, type CastContext } from './castContext.js'
 import type { Caster } from './caster.js'
 import { SpellDispatch } from './dispatch.js'
 import {
@@ -15,6 +16,7 @@ import type { SupportSpell } from './supportSpells.js'
  *
  * 순서는 오라클 주문 함수와 같다.
  *   1. `caster.mpCurrent -= manaCost` — 실행에 들어서면 spell_fail 실패여도 차감한다(D8). 도력반은 0이다.
+ *      마나 차감은 `spendCastMana`(castContext.ts)가 CAST 경로에서만 한다.
  *      Caster의 mpCurrent는 라이브 소스에 write-through 되는 유일한 가변 필드다(castOffensive.ts 선례).
  *   2. `failClasses`가 `'all'`이거나 시전자 class를 포함하면 spell_fail을 굴린다(D9). 실패면 `failed`.
  *      INVINCIBLE·class 0 등 chance 테이블 밖 클래스는 spellFail이 굴림 없이 성공으로 판정한다.
@@ -24,6 +26,9 @@ import type { SupportSpell } from './supportSpells.js'
  * selfCast는 원기회복의 INVINCIBLE 보너스 적용 여부를 가른다(D12). 요청에 항상 명시해 넘긴다 — 미지정은
  * 몬스터 자기치유 호환을 위해 true로 읽히므로, 타인 시전이 실수로 보너스를 받지 않게 한다.
  */
+
+/** castSupport 컨텍스트 — 회복식이 읽는 rng·room(HealContext)에 마나 차감을 가르는 전달 경로를 더한다. */
+export type SupportCastContext = HealContext & Pick<CastContext, 'delivery'>
 
 /** castSupport 결과 — spell_fail 실패 또는 대상에 반영할 효과. */
 export type SupportCastResult =
@@ -60,17 +65,17 @@ function toSupportEffect(heal: HealOutcome): SupportEffect {
  * @param caster 시전자 — mpCurrent는 라이브 소스에 write-through 된다(toCaster).
  * @param pietyBonus bonusOf(piety) 사전 계산값 — Caster 계약이 piety를 노출하지 않는다.
  * @param spell SUPPORT_SPELLS 행.
- * @param ctx 회복식이 읽는 rng·room만 담은 컨텍스트(P6).
+ * @param ctx 회복식이 읽는 rng·room(P6)과 마나 차감을 가르는 delivery.
  * @param selfCast 자기 시전 여부(D12 — 원기회복 INVINCIBLE 보너스).
  */
 export function castSupport(
   caster: Caster,
   pietyBonus: number,
   spell: SupportSpell,
-  ctx: HealContext,
+  ctx: SupportCastContext,
   selfCast: boolean,
 ): SupportCastResult {
-  caster.mpCurrent -= spell.manaCost
+  spendCastMana(caster, spell.manaCost, ctx.delivery)
 
   if (
     rollsFail(spell, caster.class) &&

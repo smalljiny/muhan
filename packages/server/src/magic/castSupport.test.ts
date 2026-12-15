@@ -11,15 +11,15 @@ import {
   PALADIN,
 } from '../combat/constants.js'
 import type { Caster } from './caster.js'
-import type { HealContext } from './instantEffects.js'
+import { ITEM_DELIVERIES, type SpellDelivery } from './castContext.js'
 import { SUPPORT_SPELLS, type SupportSpell } from './supportSpells.js'
-import { castSupport } from './castSupport.js'
+import { castSupport, type SupportCastContext } from './castSupport.js'
 import { makeCaster as makeBaseCaster, makeRoom } from './offensiveSpell.testutil.js'
 
 /**
  * castSupport 단위 테스트 — 마나 차감 → spell_fail → 효과 굴림 순서(스펙 §3.2, D8·D9·D12·D13).
  *
- * 모든 ctx는 `{ rng, room }`(HealContext, P6)로만 만든다. 굴림은 spyRng로 고정하고 `calls.length`로
+ * 모든 ctx는 `{ rng, room, delivery }`(SupportCastContext, P6)로만 만든다. 굴림은 spyRng로 고정하고 `calls.length`로
  * 소비 수를 단언한다 — 굴림 개수가 곧 계약이다(spyRng는 소진 뒤 min을 반환하므로 개수 단언이 필수다).
  *
  * 기본 시전자: level 10(L4=3), intBonus 0, pietyBonus 0, RPMEXT 없는 방.
@@ -31,12 +31,15 @@ function makeCaster(over: Partial<Caster> = {}): Caster {
   return makeBaseCaster({ level: 10, class: CLERIC, ...over })
 }
 
-function makeCtx(rolls: readonly number[]): {
-  ctx: HealContext
+function makeCtx(
+  rolls: readonly number[],
+  delivery: SpellDelivery = 'cast',
+): {
+  ctx: SupportCastContext
   calls: [number, number][]
 } {
   const { rng, calls } = spyRng(rolls)
-  const ctx: HealContext = { rng, room: makeRoom() }
+  const ctx: SupportCastContext = { rng, room: makeRoom(), delivery }
   return { ctx, calls }
 }
 
@@ -316,4 +319,30 @@ describe('castSupport', () => {
       expect(() => castSupport(makeCaster(), 0, bogus, ctx, true)).toThrow(/회복 결과/)
     })
   })
+})
+
+/**
+ * delivery — 아이템 경로(scroll·potion·wand)는 마나를 차감하지 않는다(G1·D2). spell_fail 굴림과
+ * 효과 굴림은 CAST와 같다.
+ */
+describe('delivery', () => {
+  it.each(ITEM_DELIVERIES)('비CAST 경로는 마나를 차감하지 않는다 — %s 회복 성공', (delivery) => {
+    const caster = makeCaster()
+    const { ctx } = makeCtx([2, 4], delivery)
+    const result = castSupport(caster, 0, spellOf(SPELL_NO.SVIGOR), ctx, true)
+    expect(result).toEqual({ kind: 'restored', effect: { kind: 'heal', amount: 9 } })
+    expect(caster.mpCurrent).toBe(100)
+  })
+
+  it.each(ITEM_DELIVERIES)(
+    '비CAST 경로는 마나를 차감하지 않는다 — %s spell_fail 실패',
+    (delivery) => {
+      // CLERIC chance 80 — 81이면 실패.
+      const caster = makeCaster()
+      const { ctx } = makeCtx([81], delivery)
+      const result = castSupport(caster, 0, spellOf(SPELL_NO.SCUREP), ctx, true)
+      expect(result).toEqual({ kind: 'failed' })
+      expect(caster.mpCurrent).toBe(100)
+    },
+  )
 })

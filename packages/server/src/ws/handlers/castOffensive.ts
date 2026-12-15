@@ -14,6 +14,7 @@ import { applyVitals } from '../../combat/applyVitals.js'
 import { toCombatant } from '../../combat/combatant.js'
 import type { PlayerCombatState } from '../../combat/playerState.js'
 import { toCaster } from '../../magic/caster.js'
+import { castContextOf } from '../../magic/castContext.js'
 import { castOffensiveAt, castOffensiveSelf } from '../../magic/castOffensive.js'
 import { spellCooldownSeconds } from '../../magic/castCooldown.js'
 import { applyRealmGrowth } from '../../magic/realmGrowth.js'
@@ -59,17 +60,22 @@ function castAtCreature(
   scene: { readonly room: RoomNode; readonly now: number },
 ): CastExecution {
   // 원장은 이 몬스터 전용이어야 한다(creatureLedgers.ts 헤더). 수집기는 이 호출에만 켠다.
-  const { value: result, awardedIds } = withOpenerAwards(deps, () =>
-    castOffensiveAt(toCaster(state), casterId, toCombatant(creature), cast.spellNo, cast.osp, {
-      rng: deps.rng,
-      room: scene.room,
-      now: scene.now,
-      fireCreatureDeath: deps.fireCreatureDeath,
-      firePlayerDeath: deps.firePlayerDeath,
-      ledger: deps.ledgers.for(creature.instanceId),
-      gated: true,
-    }),
-  )
+  // ledger 조회는 기존과 같이 수집기 안(콜백 첫 줄)에서 한다.
+  const { value: result, awardedIds } = withOpenerAwards(deps, () => {
+    const ctx = castContextOf(
+      {
+        rng: deps.rng,
+        room: scene.room,
+        now: scene.now,
+        fireCreatureDeath: deps.fireCreatureDeath,
+        firePlayerDeath: deps.firePlayerDeath,
+        ledger: deps.ledgers.for(creature.instanceId),
+      },
+      'cast',
+    )
+    const caster = toCaster(state)
+    return castOffensiveAt(caster, casterId, toCombatant(creature), cast.spellNo, cast.osp, ctx)
+  })
   // 기여자 통지 — 처치 시 사망 seam이 등록한 최신 문서로 시전자 외 수령자에게 1회씩(시전자는 응답으로 받는다).
   notifyContributors(deps, awardedIds, casterId, scene.now)
   return { kind: 'creature', creature, result }
@@ -179,11 +185,13 @@ function executeOffensive(
       ? castAtCreature(deps, state, casterId, target.creature, gate, { room, now })
       : {
           kind: 'self',
-          result: castOffensiveSelf(toCaster(state), gate.spellNo, gate.osp, state, {
-            rng: deps.rng,
-            room,
-            gated: true,
-          }),
+          result: castOffensiveSelf(
+            toCaster(state),
+            gate.spellNo,
+            gate.osp,
+            state,
+            castContextOf({ rng: deps.rng, room }, 'cast'),
+          ),
         }
   const { result } = execution
   // 'hit'은 몬스터 실행에서만 나오므로 결과 종류만으로 처치를 판정한다.

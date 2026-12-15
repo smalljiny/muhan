@@ -5,7 +5,8 @@ import { toCombatant } from '../combat/combatant.js'
 import { seqRng, maxRollRng } from '../combat/dice.testutil.js'
 import { CLERIC, PALADIN, FIGHTER, INVINCIBLE } from '../combat/constants.js'
 import type { Caster } from './caster.js'
-import type { CastContext } from './castContext.js'
+import type { ResolveContext } from '../combat/resolveAttack.js'
+import { castContextOf, type CastContext } from './castContext.js'
 import {
   registerInstantEffects,
   registerCureEffects,
@@ -78,8 +79,7 @@ function makeCtx(rolls: readonly number[], rpmext = false): CastContext {
 
 /** 임의 CombatRng로 CastContext를 만든다(args-sensitive rng로 mrand(1,N) 경계 pinning). */
 function ctxWith(rng: CastContext['rng'], rpmext = false): CastContext {
-  return {
-    gated: true,
+  const base: ResolveContext = {
     rng,
     room: {
       roomId: 50,
@@ -100,6 +100,7 @@ function ctxWith(rng: CastContext['rng'], rpmext = false): CastContext {
     firePlayerDeath: () => {},
     ledger: new Map<string, number>(),
   }
+  return castContextOf(base, 'cast')
 }
 
 function makeReq(over: Partial<InstantEffectRequest> = {}): InstantEffectRequest {
