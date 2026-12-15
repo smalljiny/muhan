@@ -22,7 +22,8 @@ walking-skeleton 완결 조건은 **입장 → 저장된 방 배치 → 이동 �
 | `server/src/ws/liveWorldBinding.ts` | ws | FSM이 소비하는 `SessionLiveWorld`(hydrate/place/roomSummary) 조립. |
 | `server/src/ws/fsm/liveWorldEntry.ts` | ws | `SessionLiveWorld` 계약(FSM 소유)과 진입 뷰(`world:room`·`inventory:snapshot{entry}`) 발생 `emitEntryView`. |
 | `server/src/ws/liveSessionLifecycleAdapter.ts` | ws | 세션 종결 시 `markDirty` → `release` 순으로 정리하는 실 `SessionLifecyclePort`. |
-| `server/src/ws/liveWorldWiring.ts` | ws | 부트 의존 묶음을 진입·이동·수명·방 채널 seam으로 파생하는 조립 팩토리. |
+| `server/src/ws/liveWorldWiring.ts` | ws | 부트 의존 묶음을 진입·이동·수명·방 채널 seam으로 파생하는 조립 팩토리. 조립 순서와 지연 바인딩을 관리하고 명령별 의존성 조립은 하위 모듈에 맡긴다. |
+| `server/src/ws/combatCommandDeps.ts` | ws | 은신 조립(`assembleStealth`)과 공격·시전·도망 의존성 조립(`assembleCombatCommands`). 받은 인스턴스를 그대로 싣고 `liveWorldWiring.ts`를 참조하지 않는다. |
 | `server/src/world/roomTargetResolvers.ts` | world | 방 스코프 크리처·플레이어 이름 리졸버 + `find_crt` 가시성 게이트. 기준은 [`name-matching.md`](name-matching.md). |
 
 레이어 방향은 ws → world 단방향이다. 세션 수명 어댑터는 도메인 상태를 변이하지만 **세션 종결이라는 transport 수명 이벤트에 반응하는 ws 관심사**이므로 포트·no-op 형제와 같은 `ws/`에 둔다. `world/`에 두면 도메인이 ws 포트를 역참조해 레이어링이 뒤집힌다.
@@ -186,7 +187,7 @@ fan-out 대상 결정은 `createRoomChannelAdapter`(발화자 현재 방의 occu
 - **tick 범위 경험치 수집기**(`ws/tickAwardCollector.ts`) — 사망 seam의 `onCreatureDeathAwards` 관찰자로 꽂힌다. 핸들러 래퍼가 `begin()`~`end()`로 켠 동안만 수령자를 기록하므로, 같은 seam을 쓰는 오프너 처치는 기록을 남기지 않는다. 통지기가 수령자 목록(`awardedPlayerIds`)을 읽어 `character:stats`를 보낸다.
 - **몬스터 단위 예외 격리** — 핸들러 래퍼가 예외를 잡아 `{ err, creatureInstanceId, roomId }`를 로그로 남기고 삼킨다. creatureTick이 `onCombatTick`을 try/catch 없이 부르므로, 격리하지 않으면 한 몬스터의 예외가 그 tick의 나머지 방·몬스터를 건너뛰게 한다. 사망 seam은 준비·확정 분리와 단계 격리로 사망 처리 도중의 실패를 스스로 가두므로([`combat.md`](combat.md) "사망 seam 원자성"), 이 래퍼까지 올라오는 것은 준비 단계 예외뿐이다.
 
-공격 핸들러(`attackDeps`)와 combatTick이 **같은 인스턴스**를 공유한다: 전투 레지스트리, 원장 라우터, 사망 seam, rng, `now`, 전송 함수, presence 방송기, 이름 리졸버. 원장 라우터가 둘로 갈리면 사망 시점에 읽는 원장이 비어 보상이 조용히 0이 된다. 같은 원장 라우터를 비사망 소멸 핸들러(`bindCreatureRemoved` — wander-out된 몬스터의 원장 폐기)와 진입 래퍼의 `release`(세션 종결 시 모든 몬스터에서 그 캐릭터의 적 항목·원장 항목 정리)도 쓴다. `release` 래퍼의 순서는 적대 정리(격리) → 진입 코어 `release` → 전투상태 제거이고, 정리가 실패해도 뒤 둘은 실행된다. 두 조립 조각은 `ws/enmityLifecycleWiring.ts`에 있다. `sendToCharacter`는 `transport?.sendToCharacter ?? sendNothing`으로 **한 번** 계산하고, 그 위에 방 송신기 `sendToRoom`(`ws/roomBroadcast.ts`)을 **한 번** 만들어 presence 방송기·라운드 통지기·공격 핸들러가 같은 인스턴스를 쓴다. 송신기는 호출 시점의 점유자 스냅샷을 순회하고 수신자마다 예외를 격리하며 던지지 않는다. 전송 인자가 없으면 모두 아무것도 보내지 않는다.
+공격 핸들러(`attackDeps`, 조립은 `ws/combatCommandDeps.ts`)와 combatTick이 **같은 인스턴스**를 공유한다: 전투 레지스트리, 원장 라우터, 사망 seam, rng, `now`, 전송 함수, presence 방송기, 이름 리졸버. 원장 라우터가 둘로 갈리면 사망 시점에 읽는 원장이 비어 보상이 조용히 0이 된다. 같은 원장 라우터를 비사망 소멸 핸들러(`bindCreatureRemoved` — wander-out된 몬스터의 원장 폐기)와 진입 래퍼의 `release`(세션 종결 시 모든 몬스터에서 그 캐릭터의 적 항목·원장 항목 정리)도 쓴다. `release` 래퍼의 순서는 적대 정리(격리) → 진입 코어 `release` → 전투상태 제거이고, 정리가 실패해도 뒤 둘은 실행된다. 두 조립 조각은 `ws/enmityLifecycleWiring.ts`에 있다. `sendToCharacter`는 `transport?.sendToCharacter ?? sendNothing`으로 **한 번** 계산하고, 그 위에 방 송신기 `sendToRoom`(`ws/roomBroadcast.ts`)을 **한 번** 만들어 presence 방송기·라운드 통지기·공격 핸들러가 같은 인스턴스를 쓴다. 송신기는 호출 시점의 점유자 스냅샷을 순회하고 수신자마다 예외를 격리하며 던지지 않는다. 전송 인자가 없으면 모두 아무것도 보내지 않는다.
 
 ## 제약사항
 

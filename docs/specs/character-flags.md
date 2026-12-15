@@ -256,7 +256,7 @@ toPlayerCombatState(character, effectiveContext, weaponDamage, flags: string): P
 - **`ActorContext.flags`는 채우지 않는다** — 플래그 소비처는 모두 연결 계층에서 `composeCharacterFlags(character, now)`로 직접 합성하므로 이 필드를 읽는 코드가 없다. 명령마다 `now` 1회로 합성하는 규약(위 "`flags` 스냅샷 재조립 시점")과 어긋나는 세션 수명 캐시가 되지 않도록 비워 둔다.
 - **몬스터 M-flag 경로 무변경** — `CreatureInstance.flags`는 이미 라이브 hex를 보유한다.
 - **`statusEffects.blind`의 영구 실명 표현 미결** — 오라클의 `blindEffect`는 dur를 부여하지 않으나(개안술 전까지 영구) 스키마는 `until`이 필수다. sentinel 관례는 플레이어 실명 부여 writer가 생기는 연결 토픽으로 넘긴다. 침묵·공포는 실 dur이 있어 이 문제가 없다.
-- **`flags` 스냅샷 재조립 시점** — 명령 핸들러는 명령마다 `now` 1회로 합성한다(`ws/handlers/attack.ts:273`, `cast.ts:127`, `get.ts:269`, `study.ts:139`, `inventory.ts:53`, `train.ts`). 전투상태 스냅샷은 진입 때 조립하고(`ws/liveWorldWiring.ts:436`), 상태가 바뀌는 지점에서 `refreshCombatState`(`ws/refreshCombatState.ts:33`)로 다시 조립한다(호출처 `statusGrant.ts:81`, `healthPulseWiring.ts:137`, `cast.ts:230`, `castSupport.ts:251`, `applySupportEffect.ts:86`, 연마 `handlers/train.ts`, 잠력격발 `handlers/upDmg.ts`, 잠력격발 만료 루틴 `ws/upDmgExpiry.ts`). 몬스터 선공 후보 flags는 tick 시각에 다시 합성한다(`liveWorldWiring.ts:342`, [combat.md](combat.md) D7).
+- **`flags` 스냅샷 재조립 시점** — 명령 핸들러는 명령마다 `now` 1회로 합성한다(`ws/handlers/`의 `attack.ts` `prepareAttack`, `cast.ts` `prepareCast`, `get.ts`, `study.ts`, `inventory.ts`, `train.ts`). 전투상태 스냅샷은 진입 때 조립하고(`ws/liveWorldWiring.ts` 진입 래퍼의 `place`), 상태가 바뀌는 지점에서 `refreshCombatState`(`ws/refreshCombatState.ts`)로 다시 조립한다(호출처 `statusGrant.ts`, `healthPulseWiring.ts`, `handlers/castOffensive.ts`, `handlers/castSupport.ts`, `applySupportEffect.ts`, `applyBuffEffect.ts`, 연마 `handlers/train.ts`, 잠력격발 `handlers/upDmg.ts`, 잠력격발 만료 루틴 `ws/upDmgExpiry.ts`). 몬스터 선공 후보 flags는 tick 시각에 다시 합성한다(`liveWorldWiring.ts:342`, [combat.md](combat.md) D7).
 
 ## 관련 문서
 
