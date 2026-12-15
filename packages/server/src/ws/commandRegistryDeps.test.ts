@@ -12,13 +12,13 @@ const resolveFromExplicit = (_id: string): string | undefined => '명시이름'
 // 핸들러 deps는 조립 함수가 참조만 옮기므로 식별 가능한 표지 객체로 충분하다.
 const wiring = {
   liveWorldBinding: { resolveCharacterName: resolveFromWiring },
-  moveDeps: { tag: 'move' },
+  moveDeps: { tag: 'move', tryMoveDeps: { tag: 'tryMove', resolveRoom: () => undefined } },
   trainDeps: { tag: 'train' },
   studyDeps: { tag: 'study' },
   attackDeps: { tag: 'attack' },
   castDeps: { tag: 'cast' },
   getDeps: { tag: 'get' },
-  itemDeps: { tag: 'item' },
+  itemDeps: { tag: 'item', markObjectDirty: () => {}, markObjectDeleted: () => {} },
   inventoryDeps: { tag: 'inventory' },
   fleeDeps: { tag: 'flee' },
   hideDeps: { tag: 'hide' },
@@ -49,6 +49,16 @@ describe('buildGameCommandDeps', () => {
     expect(deps?.hide).toBe(wiring.hideDeps)
     expect(deps?.upDmg).toBe(wiring.upDmgDeps)
     expect(deps?.options).toBe(wiring.optionsDeps)
+  })
+
+  it('아이템 사용 묶음은 시전·아이템 명령 deps를 합치고 방 이동 seam은 이동 deps의 참조를 그대로 싣는다', () => {
+    const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
+
+    expect(deps?.itemUse).toMatchObject({ tag: 'cast' })
+    expect(deps?.itemUse?.markObjectDirty).toBe(wiring.itemDeps.markObjectDirty)
+    expect(deps?.itemUse?.markObjectDeleted).toBe(wiring.itemDeps.markObjectDeleted)
+    expect(deps?.itemUse?.relocate).toBe(wiring.moveDeps.tryMoveDeps)
+    expect(deps?.itemUse?.relocate.resolveRoom).toBe(wiring.moveDeps.tryMoveDeps.resolveRoom)
   })
 
   it('명시 라이브 월드만 있으면(묶음 없음) 채팅 이름 출처만 싣고 규칙 명령은 미등록이다', () => {

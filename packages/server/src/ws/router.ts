@@ -18,6 +18,8 @@ import { createWieldHandler } from './handlers/wield.js'
 import { createHoldHandler } from './handlers/hold.js'
 import { createEquipmentHandler } from './handlers/equipment.js'
 import type { ItemCommandDeps } from './itemCommandDeps.js'
+import type { ItemUseDeps } from './itemUseDeps.js'
+import { createDrinkHandler } from './handlers/itemUseDrink.js'
 import { createInventoryHandler, type InventoryHandlerDeps } from './handlers/inventory.js'
 import { createFleeHandler, type FleeHandlerDeps } from './handlers/flee.js'
 import { createHideHandler, type HideHandlerDeps } from './handlers/hide.js'
@@ -92,6 +94,8 @@ export interface GameCommandDeps {
   readonly get?: GetHandlerDeps
   /** 아이템 명령 공용 묶음(D13) — 버리기(item:drop)·`냥` 버리기(item:dropGold)·넣기(item:put)·꺼내기(item:take)·착용 명령이 쓴다. 줍기는 같은 묶음을 `get`으로 받는다. */
   readonly item?: ItemCommandDeps
+  /** 아이템 사용 명령 묶음(#205) — 마셔(item:drink)가 쓴다. 시전 deps와 아이템 명령 deps를 합친 것이다. */
+  readonly itemUse?: ItemUseDeps
   readonly inventory?: InventoryHandlerDeps
   readonly flee?: FleeHandlerDeps
   readonly hide?: HideHandlerDeps
@@ -167,6 +171,9 @@ export function createCommandRegistry(
     registry.set('item:wield', createWieldHandler(deps.item))
     registry.set('item:hold', createHoldHandler(deps.item))
     registry.set('equipment:list', createEquipmentHandler(deps.item))
+  }
+  if (deps?.itemUse !== undefined) {
+    registry.set('item:drink', createDrinkHandler(deps.itemUse))
   }
   if (deps?.inventory !== undefined) {
     registry.set('inventory:list', createInventoryHandler(deps.inventory))

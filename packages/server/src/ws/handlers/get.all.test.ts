@@ -79,7 +79,7 @@ describe('새 명령 등록', () => {
     const { deps } = setup()
     const wiring = {
       liveWorldBinding: { resolveCharacterName: () => '무한도사' },
-      moveDeps: { tag: 'move' },
+      moveDeps: { tag: 'move', tryMoveDeps: { tag: 'tryMove' } },
       trainDeps: { tag: 'train' },
       studyDeps: { tag: 'study' },
       attackDeps: { tag: 'attack' },

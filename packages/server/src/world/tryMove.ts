@@ -192,8 +192,27 @@ export type RelocateDeps = Pick<
 >
 
 /**
+ * 재배치 문맥 — 출구 이동(`moved-out`·`moved-in`에 mode·출구를 싣는다) 또는 출구 없는 순간 이동(`exited`·`entered`,
+ * 특수 물약 초인의 돌 — 원본 `del_ply_rom` → `add_ply_rom`).
+ */
+export type RelocateContext =
+  { readonly mode: MoveMode; readonly exit: ExitEdge } | { readonly exitless: true }
+
+function presenceOf(ctx: RelocateContext): {
+  readonly leave: PresenceLeaveContext
+  readonly join: PresenceJoinContext
+} {
+  if ('exitless' in ctx) return { leave: { change: 'exited' }, join: { change: 'entered' } }
+  const { mode, exit } = ctx
+  return {
+    leave: { change: 'moved-out', mode, exit },
+    join: { change: 'moved-in', mode, exit },
+  }
+}
+
+/**
  * 통과 후 재배치 — leave 방송 → 출발 방 점유자 제거 → onRoomLeft → 도착 방 점유자 추가 →
- * join 방송 → onRoomEntered. 이동(`tryMove`)과 도망이 같은 순서를 공유한다.
+ * join 방송 → onRoomEntered. 이동(`tryMove`)·도망·초인의 돌(출구 없는 문맥)이 같은 순서를 공유한다.
  * 라이브 가변 carve-out: occupants Set in-place 변경(worldGraph 타입 주석과 일치).
  * 게이트 검사는 호출부 책임이며 이 함수는 검사 없이 재배치만 한다.
  */
@@ -202,14 +221,14 @@ export function relocateOccupant(
   sourceRoom: RoomNode,
   targetRoom: RoomNode,
   actor: MoveActor,
-  ctx: { readonly mode: MoveMode; readonly exit: ExitEdge },
+  ctx: RelocateContext,
 ): void {
-  const { mode, exit } = ctx
-  deps.broadcastLeave(sourceRoom, actor, { change: 'moved-out', mode, exit }) // actor는 아직 출발 방 점유자
+  const { leave, join } = presenceOf(ctx)
+  deps.broadcastLeave(sourceRoom, actor, leave) // actor는 아직 출발 방 점유자
   sourceRoom.occupants.delete(actor.characterId)
   deps.onRoomLeft(sourceRoom, actor) // delete 後여야 빈 방 deactivate 성립(E4-2)
   targetRoom.occupants.add(actor.characterId)
-  deps.broadcastJoin(targetRoom, actor, { change: 'moved-in', mode, exit }) // actor는 이미 도착 방 점유자
+  deps.broadcastJoin(targetRoom, actor, join) // actor는 이미 도착 방 점유자
   deps.onRoomEntered(targetRoom, actor) // 활성화·perm 리스폰(E4-2 Story 4)
 }
 

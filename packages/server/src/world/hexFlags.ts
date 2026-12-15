@@ -203,6 +203,11 @@ export const OCNDES = 25
 export const OCLSEL = 31
 /** 항상 크리티컬 무기 — OALCRT(mtype.h:518). 크리 판정 자동 통과(command5.c:281). */
 export const OALCRT = 42
+/**
+ * 특수 물약 — OSPECI(mtype.h:520 `special object (pdice 이용)`). 마셔 명령이 담긴 주문 대신 pdice로 특수 효과를
+ * 고른다(magic1.c:540-600, #205 D6). object 플래그라 다른 object 비트와 함께 여기에 둔다.
+ */
+export const OSPECI = 44
 
 /** hex string에서 지정 비트가 속한 바이트 값(0–255)을 읽는다. 범위 밖이면 0. */
 function byteAt(hex: string, bit: number): number {

@@ -515,4 +515,12 @@ describe('relocateOccupant', () => {
     expect(deps.onRoomLeft).toHaveBeenCalledWith(source, actor)
     expect(deps.onRoomEntered).toHaveBeenCalledWith(target, actor)
   })
+
+  it('출구 없는 재배치는 같은 순서로 exited·entered 문맥을 싣는다', () => {
+    const { source, target, actor, log, deps } = setup()
+    relocateOccupant(deps, source, target, actor, { exitless: true })
+    expect(log).toEqual(['leave:src=true', 'left:src=false', 'join:dst=true', 'entered:dst=true'])
+    expect(deps.broadcastLeave).toHaveBeenCalledWith(source, actor, { change: 'exited' })
+    expect(deps.broadcastJoin).toHaveBeenCalledWith(target, actor, { change: 'entered' })
+  })
 })

@@ -5,7 +5,7 @@ import { assemblePlayerCombatState } from '../../combat/assemblePlayerCombatStat
 import { FIGHTER } from '../../combat/constants.js'
 import { maxRollRng } from '../../combat/dice.testutil.js'
 import { ITEM_DELIVERIES, type ItemDelivery } from '../../magic/castContext.js'
-import { actor, makeToughCreature } from './attack.testutil.js'
+import { actor, callsOfType, makeToughCreature } from './attack.testutil.js'
 import type { CastHarness } from './cast.testutil.js'
 import {
   OSP,
@@ -16,6 +16,7 @@ import {
   castSetup,
   makeGrowthCreature,
   magicCastOf,
+  observer,
   statsOf,
 } from './castHandler.testutil.js'
 import { castUnveil } from './castUnveil.js'
@@ -189,6 +190,26 @@ describe('executeOffensiveSpell — 아이템 경로', () => {
     expect(h.room.creatures[0]?.hpcur).toBe(500)
     expect(nextCastAtOf(h)).toBe(0)
   })
+
+  it('물약 자기 대상은 관찰자 통지가 없다(magic1.c:925-1008, 본인 문구만)', () => {
+    const h = castSetup({ others: [observer()] })
+
+    const { succeeded } = executeOffensiveSpell(h.deps, itemInput(h, 'potion', { kind: 'self' }))
+
+    expect(succeeded).toBe(true)
+    expect(callsOfType(h.sendToCharacter, 'magic:observed')).toEqual([])
+  })
+
+  it.each(['scroll', 'wand'] as const)(
+    '두루마리·막대 자기 대상은 관찰자 통지를 보낸다(how가 potion이 아니면 CAST와 같은 방 문구) — %s',
+    (delivery) => {
+      const h = castSetup({ others: [observer()] })
+
+      executeOffensiveSpell(h.deps, itemInput(h, delivery, { kind: 'self' }))
+
+      expect(callsOfType(h.sendToCharacter, 'magic:observed')).toHaveLength(1)
+    },
+  )
 
   it.each(ITEM_DELIVERIES)('실행 직전 투명 해제를 1회 부른다 — %s', (delivery) => {
     const h = castSetup({ creatures: [makeToughCreature()] })

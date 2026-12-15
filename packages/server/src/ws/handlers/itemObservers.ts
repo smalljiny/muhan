@@ -53,11 +53,29 @@ export function sendItemObservers(
   })
 
   if (!options.roomView) return
+  sendObserverRoomView(deps, room, actorId, observed.action)
+}
 
-  isolateCall(logError, { ...fields, step: 'room' }, '아이템 관찰자 방 뷰 전송 실패', () => {
+/**
+ * 본인을 뺀 방 점유자에게 관찰자 기준 `world:room`만 보낸다(격리, 로그 `step` `room`). 이 함수는 던지지 않는다.
+ * 관찰 문구 없이 방 바닥만 바뀐 명령(아이템 사용 성향 튕김 — 원본 방 문구 없음)이 직접 부른다.
+ */
+export function sendObserverRoomView(
+  deps: ItemObserverDeps,
+  room: RoomNode,
+  actorId: string,
+  action: string,
+): void {
+  const logError = safeLogError(deps.logger)
+  const fields = { actorId, roomId: room.roomId, action, step: 'room' }
+  isolateCall(logError, fields, '아이템 관찰자 방 뷰 전송 실패', () => {
     // 투영기는 전송 1회에 하나다.
     const project = createRoomViewProjector(room, deps.resolveCharacterName, deps.resolveActorFlags)
-    deps.sendToRoom(room, (observerId) => ({ type: 'world:room', ...project(observerId) }), exclude)
+    deps.sendToRoom(
+      room,
+      (observerId) => ({ type: 'world:room', ...project(observerId) }),
+      new Set([actorId]),
+    )
   })
 }
 

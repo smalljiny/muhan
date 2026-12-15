@@ -10,7 +10,7 @@ import { toInventoryItemView } from '../inventoryView.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { safeLogError } from '../isolate.js'
 import { isStorableObject, type HandlerResult } from './itemHandlerCommon.js'
-import { moveCarriedToFloor } from './carriedToFloor.js'
+import { burnObject, moveCarriedToFloor } from './carriedToFloor.js'
 import type { RejectMessageContext } from './equipMessages.js'
 import {
   sendItemObservers,
@@ -125,22 +125,6 @@ export function applyEquipChange(
 }
 
 /**
- * 소각 — 소지품에서 빼고(새 배열 `register`) 툼스톤을 마킹한다. 미착용 아이템이 빠진 것이라 전투상태를 다시
- * 조립하지 않는다(D12). 본인 델타 `inventory:removed`를 돌려준다.
- */
-export function burnObject(
-  deps: Pick<ItemCommandDeps, 'liveRegistry' | 'markObjectDeleted'>,
-  current: LiveCharacter,
-  object: ObjectInstance,
-): ServerEvent {
-  // 참조가 아니라 _id로 뺀다 — 마킹(_id)과 같은 기준이라 호출자가 다른 참조를 넘겨도 어긋나지 않는다.
-  const inventory = current.inventory.filter((doc) => doc._id !== object._id)
-  deps.liveRegistry.register({ ...current, inventory })
-  deps.markObjectDeleted(object._id)
-  return { type: 'inventory:removed', ids: [object._id] }
-}
-
-/**
  * 튕김(무장·쥐기) — 성향으로 튕긴 물건을 방 바닥으로 옮긴다(오라클 `del_obj_crt` → `add_obj_rom`, command3.c:761·922,
  * 스펙 D6·D13). 착용 튕김은 상태 불변이라 이 조각을 쓰지 않는다.
  *
@@ -162,7 +146,7 @@ export function bounceToFloor(
     wearflag: null,
   }
   const result: ServerEvent = { type: 'item:bounced', action, itemName: object.name }
-  return moveCarriedToFloor(deps, current, room, object, observed, result)
+  return moveCarriedToFloor(deps, current, room, object, observed, result).events
 }
 
 /** 본인 이벤트 `item:equipped`·`item:burned`가 허용하는 action(프로토콜이 단일 출처). */

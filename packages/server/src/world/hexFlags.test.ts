@@ -19,6 +19,7 @@ import {
   OWTLES,
   OTEMPP,
   OPERM2,
+  OSPECI,
   PBLIND,
   PFEARS,
   PSILNC,
@@ -33,6 +34,13 @@ describe('F_ISSET — hex string 비트 조회', () => {
     const flags = '0112000000000000' // byte0=0x01, byte1=0x12
     expect(F_ISSET(flags, MPERMT)).toBe(true)
     expect(F_ISSET(flags, MSCAVE)).toBe(false)
+  })
+
+  it('특수 물약 flags 0000000000100000: OSPECI(bit44, mtype.h:520) 세팅', () => {
+    const flags = '0000000000100000' // byte5=0x10 → bit 40+4
+    expect(OSPECI).toBe(44)
+    expect(F_ISSET(flags, OSPECI)).toBe(true)
+    expect(F_ISSET('0000000000000000', OSPECI)).toBe(false)
   })
 
   it('object flags 0300: OPERMT(bit0)·OHIDDN(bit1) 세팅', () => {

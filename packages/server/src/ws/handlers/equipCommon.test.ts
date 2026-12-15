@@ -8,10 +8,10 @@ import { floorInstanceIdOf, toFloorItem } from '../../items/toFloorItem.js'
 import {
   applyEquipChange,
   bounceToFloor,
-  burnObject,
   EQUIP_STATE_INTERNAL_MESSAGE,
   sendEquipObserved,
 } from './equipCommon.js'
+import { burnObject } from './carriedToFloor.js'
 import { roomViewFor } from './itemObservers.js'
 import {
   ACTOR_ID,

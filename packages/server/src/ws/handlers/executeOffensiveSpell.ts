@@ -33,8 +33,9 @@ import type { CastHandlerDeps } from './combatHandlerDeps.js'
  * ## 경로 분기 (OQ4 공격 행)
  * 마나 차감·bns(지능·숙련)·tier5 도술사 검사는 실행 코어가 delivery로 가른다(castOffensive.ts·offensiveSpell.ts).
  * 영역 성장·적대 등록은 how와 무관하므로(magic1.c:1125-1132) 아이템 경로에도 반영한다. 주문별 연출 문구(:930-990)는
- * 입력 주문명 접두 비교라 아이템 경로에서 사실상 나오지 않으므로 싣지 않는다. 와이어 이벤트에 delivery를 싣는
- * 일은 명령 Story가 맡는다 — 지금은 이벤트 빌더 시그니처를 그대로 쓴다.
+ * 입력 주문명 접두 비교라 아이템 경로에서 사실상 나오지 않으므로 싣지 않는다. 물약(potion)은 관찰자 통지를 보내지
+ * 않는다(magic1.c:925-1008 — 물약 자기 대상은 본인 문구뿐). 와이어 이벤트에 delivery를 싣는 일은 명령 핸들러
+ * (`itemUseCommon.ts`)가 맡는다 — 실행기는 이벤트 빌더 시그니처를 그대로 쓴다.
  *
  * ## 대기시간은 실행기 밖이다
  * 실행기는 어떤 경로에서도 `nextCastAt`을 건드리지 않는다. 규칙은 `ws/stampSpellCooldown.ts`에 한 번 적었다.
@@ -133,15 +134,18 @@ export function executeOffensiveSpell(
   const { result } = execution
   // 'hit'은 몬스터 실행에서만 나오므로 결과 종류만으로 처치를 판정한다.
   const killed = result.kind === 'hit' && result.outcome.died
-  broadcastToObservers(deps, room, casterId, {
-    observed: (name) =>
-      buildMagicObservedEvent({ characterId: casterId, name }, spell.spellName, execution),
-    killed,
-    logFields:
-      execution.kind === 'creature'
-        ? { casterId, targetInstanceId: execution.creature.instanceId }
-        : { casterId },
-  })
+  // 물약(자기 대상)은 본인 문구만 있고 방 통지가 없다(magic1.c:925-1008). 물약 명령은 대상을 받지 않아 처치도 없다.
+  if (delivery !== 'potion') {
+    broadcastToObservers(deps, room, casterId, {
+      observed: (name) =>
+        buildMagicObservedEvent({ characterId: casterId, name }, spell.spellName, execution),
+      killed,
+      logFields:
+        execution.kind === 'creature'
+          ? { casterId, targetInstanceId: execution.creature.instanceId }
+          : { casterId },
+    })
+  }
 
   return finishOffensive(deps, input, { unveil, execution, killed })
 }
