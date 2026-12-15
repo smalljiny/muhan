@@ -19,6 +19,7 @@ export {
   type FreeTextPayload,
 } from './payloads.js'
 export { clientCommandSchema, type ClientCommand } from './commands.js'
+export { itemUseVerbSchema, type ItemUseVerb } from './inventoryItemView.js'
 export {
   serverEventSchema,
   errorCodeSchema,

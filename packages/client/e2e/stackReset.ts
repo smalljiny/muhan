@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url'
 // `docker volume prune`으로 정리한다.
 
 /** 저장소 루트 compose 파일 — 이 파일(packages/client/e2e) 기준 세 단계 위. */
-const COMPOSE_FILE = fileURLToPath(new URL('../../../docker-compose.yml', import.meta.url))
+export const COMPOSE_FILE = fileURLToPath(new URL('../../../docker-compose.yml', import.meta.url))
 /** Vite 프록시를 거치지 않고 서버에 직접 묻는다(Vite는 webServer가 따로 띄운다). */
 const SERVER_READY_URL = 'http://localhost:3000/dev/login'
 /** 두 대기 예산의 합(compose + 폴링)은 attack.spec.ts의 beforeAll 상한보다 작아야 마감 오류 문구가 보인다. */
@@ -26,22 +26,21 @@ export const READY_TIMEOUT_MS = 60_000
 const READY_REQUEST_TIMEOUT_MS = 2_000
 const READY_POLL_INTERVAL_MS = 500
 
+/**
+ * 루트 compose 파일로 `docker compose <args>`를 실행한다. 셸을 거치지 않고 인자 배열을 넘긴다 — 스택 재생성과
+ * 시드 삽입(seedObject.ts)이 같은 compose 프로젝트를 쓰도록 이 함수 하나를 거친다.
+ */
+export function runCompose(args: readonly string[], timeoutMs: number): void {
+  execFileSync('docker', ['compose', '-f', COMPOSE_FILE, ...args], {
+    stdio: 'pipe',
+    timeout: timeoutMs,
+  })
+}
+
 function recreateStack(): void {
-  execFileSync(
-    'docker',
-    [
-      'compose',
-      '-f',
-      COMPOSE_FILE,
-      'up',
-      '-d',
-      '--force-recreate',
-      '--renew-anon-volumes',
-      '--wait',
-      'mongo',
-      'server',
-    ],
-    { stdio: 'pipe', timeout: COMPOSE_TIMEOUT_MS },
+  runCompose(
+    ['up', '-d', '--force-recreate', '--renew-anon-volumes', '--wait', 'mongo', 'server'],
+    COMPOSE_TIMEOUT_MS,
   )
 }
 

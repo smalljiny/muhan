@@ -455,7 +455,16 @@ describe('학습 end-to-end (실 소켓 · 기준 템플릿 인덱스)', () => {
     expect(s.inventory).toEqual({
       type: 'inventory:snapshot',
       reason: 'entry',
-      items: [{ id: BOOK_INSTANCE_ID, name: BOOK_TEMPLATE?.name, equipped: false, slot: null }],
+      items: [
+        // 비법서는 두루마리(SCROLL)라 사용 동사 read를 싣는다(v29).
+        {
+          id: BOOK_INSTANCE_ID,
+          name: BOOK_TEMPLATE?.name,
+          equipped: false,
+          slot: null,
+          useVerb: 'read',
+        },
+      ],
     })
     await waitFor(() => h.room.occupants.has(CHAR))
 

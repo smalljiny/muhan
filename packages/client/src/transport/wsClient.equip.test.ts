@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import type { InventoryItemView, ServerEvent } from 'shared'
 import { inventorySnapshotEvent, makeItemView } from '../test/inventoryFixtures.testutil.js'
-import { makeHarness, sentFrames } from '../test/wsHarness.testutil.js'
+import { connectedHarness, sentFrames } from '../test/wsHarness.testutil.js'
 
 const SOCKET_CLOSED = 3
 
@@ -17,13 +17,6 @@ function updatedEvent(
   items: [InventoryItemView, ...InventoryItemView[]],
 ): Extract<ServerEvent, { type: 'inventory:updated' }> {
   return { type: 'inventory:updated', items }
-}
-
-function connectedHarness() {
-  const h = makeHarness()
-  h.client.connect()
-  h.last().fireOpen()
-  return h
 }
 
 function harnessWithInventory() {

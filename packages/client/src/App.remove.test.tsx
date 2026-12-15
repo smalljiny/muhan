@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { App } from './App'
-import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
+import { driveToEntered, emit, makeFakeSocket, sentFramesOfType } from './test/appHarness.testutil'
 import { inventorySnapshotEvent, makeItemView } from './test/inventoryFixtures.testutil'
 import type { SocketLike } from './transport/wsClient'
 
@@ -42,12 +42,6 @@ function equippedRow(text: string): HTMLElement {
     .find((li) => li.textContent?.includes(text) === true)
   if (row === undefined) throw new Error(`착용 행이 없다: ${text}`)
   return row
-}
-
-function sentFramesOfType(send: ReturnType<typeof vi.fn>, type: string): unknown[] {
-  return send.mock.calls
-    .map((call) => JSON.parse(String(call[0])) as { type?: unknown })
-    .filter((frame) => frame.type === type)
 }
 
 describe('App 착용 장비 벗어 버튼', () => {

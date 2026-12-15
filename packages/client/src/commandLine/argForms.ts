@@ -2,6 +2,8 @@
 
 import { COMMAND_ORDINAL_MAX, COMMAND_TARGET_MAX } from 'shared/protocol'
 
+import type { ParsedArg } from './tokenizeCommandLine.js'
+
 /** 인자를 와이어 접두 상한(UTF-16 길이 32) 안으로 자른다. 서로게이트 쌍 글자는 쪼개지 않는다. */
 export function truncateTarget(word: string): string {
   let truncated = ''
@@ -32,4 +34,12 @@ export type NameForm = { target: string; ordinal?: number }
 export function toNameForm(name: string, ordinal: number): NameForm | null {
   if (!isOrdinalInRange(ordinal)) return null
   return isDefaultOrdinal(ordinal) ? { target: name } : { target: name, ordinal }
+}
+
+/**
+ * 인자 하나를 잘라 이름 지목으로 만든다. 서수가 범위 밖이면 null. 컨테이너 지목·주문 대상처럼 키 이름만 다른
+ * 지목 형태가 이 결과를 옮겨 싣는다.
+ */
+export function toArgNameForm(arg: ParsedArg): NameForm | null {
+  return toNameForm(truncateTarget(arg.word), arg.ordinal)
 }

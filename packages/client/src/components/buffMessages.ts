@@ -19,6 +19,7 @@
 // 발광은 타인 시전이 없어(magic2.c:284-326) 표 타입에 타인 칸이 없다. 그 조합(스키마 refine이 막아 와이어로는
 // 오지 않는다)은 null을 돌려주고 호출자가 기본(원시 JSON) 표시를 쓴다.
 import type { BuffEffectKind } from 'shared/protocol'
+import { oracle } from './oracleText'
 
 type RpmextOrder = 'before' | 'after'
 
@@ -51,11 +52,6 @@ type BuffWordingTable = { readonly light: SelfWording } & {
 
 const SPELL_POWER = '이 방의 기운이 당신의 주술력을 강화시킵니다.'
 const SPELL = '이 방의 기운이 당신의 주문을 강화시킵니다.'
-
-// 원문 `\n` 조각을 공백 하나로 잇는다(조각 앞뒤 공백은 표에 넣을 때 이미 다듬었다).
-function oracle(...pieces: readonly string[]): string {
-  return pieces.join(' ')
-}
 
 const BUFF_TEXT: BuffWordingTable = {
   light: {

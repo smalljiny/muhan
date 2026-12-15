@@ -229,7 +229,7 @@ describe('item:drink — 실행과 소비(13·16·17단계)', () => {
     expect(events[2]).toEqual({ type: 'item:consumed', action: 'drink', itemName: '회복약' })
     expect(events[3]).toEqual({
       type: 'inventory:updated',
-      items: [{ id: 'pot-1', name: '회복약', equipped: false, slot: null }],
+      items: [{ id: 'pot-1', name: '회복약', equipped: false, slot: null, useVerb: 'drink' }],
     })
     expect(liveOf(h).inventory[0]?.shotscur).toBe(1)
     expect(liveOf(h).character.hpCurrent).toBe(11)

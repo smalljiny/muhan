@@ -4,6 +4,7 @@
 
 import { interpretEquipCommand } from './interpretEquipCommand.js'
 import { interpretItemCommand } from './interpretItemCommand.js'
+import { interpretItemUseCommand } from './interpretItemUseCommand.js'
 import { resolveVerb } from './resolveVerb.js'
 import { SPEECH_VERB, tokenizeCommandLine, type ParsedCommandLine } from './tokenizeCommandLine.js'
 import type { CommandLineInterpretation } from './types.js'
@@ -19,6 +20,10 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['ready', (parsed) => interpretEquipCommand('ready', parsed)],
   ['hold', (parsed) => interpretEquipCommand('hold', parsed)],
   ['equipment', (parsed) => interpretEquipCommand('equipment', parsed)],
+  ['drink', (parsed) => interpretItemUseCommand('drink', parsed)],
+  ['readscroll', (parsed) => interpretItemUseCommand('readscroll', parsed)],
+  ['zap', (parsed) => interpretItemUseCommand('zap', parsed)],
+  ['use', (parsed) => interpretItemUseCommand('use', parsed)],
 ])
 
 const PASSTHROUGH: CommandLineInterpretation = { kind: 'passthrough' }

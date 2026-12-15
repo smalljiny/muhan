@@ -8,7 +8,7 @@ import {
   makeItemView,
   studiedEvent,
 } from '../test/inventoryFixtures.testutil.js'
-import { makeHarness } from '../test/wsHarness.testutil.js'
+import { connectedHarness, makeHarness } from '../test/wsHarness.testutil.js'
 
 const A = makeItemView({ id: 'a', name: '단검' })
 const B = makeItemView({ id: 'b', name: '투구', equipped: true, slot: 6 })
@@ -24,13 +24,6 @@ function removedEvent(ids: [string, ...string[]]): Extract<ServerEvent, { type: 
 }
 
 const TRANSIENT_ERROR: ServerEvent = { type: 'error', code: 'rule_rejected', message: 'no' }
-
-function connectedHarness() {
-  const h = makeHarness()
-  h.client.connect()
-  h.last().fireOpen()
-  return h
-}
 
 /** 스냅샷 [A, B, C]로 인벤 상태를 세운 하네스. */
 function harnessWithInventory(items: readonly InventoryItemView[] = [A, B, C]) {

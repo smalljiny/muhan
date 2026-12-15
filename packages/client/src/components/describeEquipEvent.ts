@@ -12,13 +12,13 @@
 //   - hold: `당신은 <이름>을(를) 쥐었습니다.`(938)
 // item:unequipped: `당신은 <목록>을(를) 벗었습니다.`(547·595)
 // item:burned: 착용 "푸른 연기와 함께 사라졌습니다."(83·94), 무장 "당신이 무기를 쥐자 푸른 빛을 내며 사라집니다."(804)
-// item:bounced: 착용 `<이름>이(가) 당신 몸에서 …`(144), 무장 `… 당신의 몸에서 …`(757), 쥐기 `… 당신의 손에서 … 땅에
-//   떨어집니다.`(918)
+// item:bounced: 착용 계열·아이템 사용 튕김 문구를 action 키 표 하나(bounceMessages.ts)에 위임한다.
 // item:observed(wear·remove·wield·hold·bounce): `<actor>이(가) <목록>을(를) <동사구>`, 무장 `… <목록>으로(로)
 //   무장합니다.`(841), 튕김 `<actor>에게서 <목록>이(가) 튕겨져 나갑니다.`(145). 목록이 비면 null(원시 JSON).
 // inventory:snapshot{equipment}: `착용 장비: 머리 X, 몸 Y.` — 오라클 equip_list(637-682) 순서·라벨을 한 줄로 잇는다.
 // inventory:updated: 로그 줄을 쓰지 않는다(null) — 소지품 상태 갱신만 한다.
 import type { ServerEvent } from 'shared/protocol'
+import { describeBounced } from './bounceMessages'
 import { formatNameList } from './groupAdjacentNames'
 import { formatEquippedEntry, orderEquipped } from './wearSlots'
 
@@ -58,20 +58,6 @@ const BURN_TEXT = {
   wield: '당신이 무기를 쥐자 푸른 빛을 내며 사라집니다.',
 } as const
 
-// 튕김 본인 문구에서 이름 뒤에 붙는 부분.
-const BOUNCE_TAIL = {
-  wear: '당신 몸에서 튕겨져 나가 바닥에 떨어집니다.',
-  wield: '당신의 몸에서 튕겨져 나가 바닥에 떨어집니다.',
-  hold: '당신의 손에서 튕겨져 나가 땅에 떨어집니다.',
-} as const
-
-type BounceAction = Extract<ServerEvent, { type: 'item:bounced' }>['action']
-
-/** item:bounced action이 착용 계열(wear·wield·hold)인지 — 참이면 BOUNCE_TAIL 키로 좁혀진다. */
-function isEquipBounce(action: BounceAction): action is keyof typeof BOUNCE_TAIL {
-  return Object.hasOwn(BOUNCE_TAIL, action)
-}
-
 /**
  * 착용 이벤트 한 행의 표시 문자열. null이면 로그 줄을 쓰지 않고, undefined면 착용 이벤트가 아니다
  * (호출자가 다른 규칙으로 그린다).
@@ -85,10 +71,7 @@ export function describeEquipEvent(event: ServerEvent): string | null | undefine
     case 'item:burned':
       return BURN_TEXT[event.action]
     case 'item:bounced':
-      // 아이템 사용 튕김(drink·read·zap, v28)은 문구가 아직 없어 착용 모듈이 그리지 않는다 — 원시 JSON 기본 표시.
-      return isEquipBounce(event.action)
-        ? `${event.itemName}이(가) ${BOUNCE_TAIL[event.action]}`
-        : undefined
+      return describeBounced(event)
     case 'inventory:snapshot':
       return event.reason === 'equipment' ? describeEquipment(event) : undefined
     case 'inventory:updated':
