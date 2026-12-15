@@ -1,11 +1,14 @@
-import type { CreatureInstance } from 'shared'
+import type { CreatureInstance, ItemInstance } from 'shared'
 import { F_ISSET, MNRGLD } from './hexFlags.js'
+import { toItemInstance, type RawItem } from './itemInstance.js'
 
 /**
  * 크리처 인스턴스 팩토리 — 몬스터 템플릿/embedded 몬스터를 라이브 `CreatureInstance`를 생성한다.
  *
  * 두 출처(spec §2, 플랜 T2.2):
  *   (a) `fromEmbedded` — 방 파일에 박힌 완전한 creature 구조체(빌더 커스터마이즈, `templateId=null`).
+ *       방 파일에 저장된 소지품(`inventory`)을 중첩 내용물까지 아이템 인스턴스로 바꿔 그대로 싣는다
+ *       (굴림·인챈트 없음, id `${instanceId}:i<n>`, 중첩은 `.<m>`을 잇는다).
  *   (b) `fromTemplate` — `creatures.json`을 id로 조회(perm/random 스폰·MSUMMO 소환용, `templateId`=id).
  *
  * instanceId는 결정적(`${roomId}:c${idx}`, Math.random/Date.now 미사용, ItemInstance instanceId 선례).
@@ -65,24 +68,39 @@ export type CreatureRng = (baseGold: number) => number
 /** 결정적 기본 rng — gold를 랜덤화하지 않고 그대로 둔다. E6이 실 굴림으로 대체. */
 export const defaultCreatureRng: CreatureRng = (baseGold) => baseGold
 
+/**
+ * embedded 몬스터 입력 — `CreatureSource`에 방 파일에 저장된 소지품(raw 아이템 트리)을 더한다.
+ * 키가 없으면 빈손이다.
+ */
+export type EmbeddedCreatureSource = CreatureSource & { readonly inventory?: readonly RawItem[] }
+
 /** 결정적 instanceId 생성 — 방 id + 방 내 인덱스. 방 id가 유일하고 idx가 방 내 유일해 전역 유일. */
 function creatureInstanceId(roomId: number, idx: number): string {
   return `${roomId}:c${idx}`
 }
 
 /**
+ * 금화 랜덤화 게이트(오라클 update.c:186·room.c:378·creature.c:881) — 고정 금화(MNRGLD)
+ * 몬스터와 금화 0 몬스터는 rng를 호출하지 않고 소스 금화를 그대로 쓴다.
+ */
+function rollGold(src: CreatureSource, rng: CreatureRng): number {
+  return !F_ISSET(src.flags, MNRGLD) && src.gold > 0 ? rng(src.gold) : src.gold
+}
+
+/**
  * 공통 인스턴스 생성 — 소스 스탯을 라이브 인스턴스로 옮긴다. hpcur=hpmax·mpcur=mpmax(스폰 시 만신),
  * enemies는 빈 배열(E6 전투가 채우는 seam), 타이머 필드는 미설정(Story 3 next-action 큐가 세팅).
+ * instanceId·소지품·금화는 호출측이 정해 넘긴다(소지품 id가 instanceId를 앞부분으로 쓰므로).
  */
 function materialize(
   src: CreatureSource,
-  roomId: number,
-  idx: number,
+  instanceId: string,
   templateId: number | null,
-  rng: CreatureRng,
+  inventory: ItemInstance[],
+  gold: number,
 ): CreatureInstance {
   return {
-    instanceId: creatureInstanceId(roomId, idx),
+    instanceId,
     templateId,
     name: src.name,
     level: src.level,
@@ -91,9 +109,7 @@ function materialize(
     mpmax: src.mpmax,
     mpcur: src.mpmax,
     dexterity: src.dexterity,
-    // 금화 랜덤화 게이트(오라클 update.c:186·room.c:378·creature.c:881) — 고정 금화(MNRGLD)
-    // 몬스터와 금화 0 몬스터는 rng를 호출하지 않고 소스 금화를 그대로 쓴다.
-    gold: !F_ISSET(src.flags, MNRGLD) && src.gold > 0 ? rng(src.gold) : src.gold,
+    gold,
     special: src.special,
     // 전투 스탯(D6) — 소스에서 그대로 옮긴다(콘텐츠 불변). embedded는 templateId=null이라 재조회 불가.
     armor: src.armor,
@@ -120,23 +136,28 @@ function materialize(
     keys: [...(src.keys ?? [])],
     flags: src.flags,
     enemies: [],
-    // inventory는 라이브 가변 배열(scavenge 회수분·Story 5 드롭 출처). 스폰 시 빈 배열이며,
-    // embedded 몬스터의 초기 소지품 인스턴스 생성은 별도(아이템 에픽) 담당이다.
-    inventory: [],
+    // inventory는 라이브 가변 배열(scavenge 회수분·Story 5 드롭 출처). embedded는 방 파일 소지품을
+    // 그대로 싣고, 템플릿 스폰의 소지품은 여기서 굴리지 않아 빈 배열이다.
+    inventory,
   }
 }
 
 /**
  * (a) 방 embedded 몬스터를 라이브 인스턴스를 생성한다. `templateId=null`(인라인 데이터라
  * 템플릿 링크 없음). embedded 스탯은 빌더 커스터마이즈로 템플릿과 다를 수 있으므로 그대로 쓴다.
+ * 저장된 소지품은 `${instanceId}:i<n>` id로 중첩까지 변환해 싣는다(굴림·인챈트 없음).
  */
 export function fromEmbedded(
-  src: CreatureSource,
+  src: EmbeddedCreatureSource,
   roomId: number,
   idx: number,
   rng: CreatureRng = defaultCreatureRng,
 ): CreatureInstance {
-  return materialize(src, roomId, idx, null, rng)
+  const instanceId = creatureInstanceId(roomId, idx)
+  const inventory = (src.inventory ?? []).map((item, n) =>
+    toItemInstance(item, instanceId, `i${n}`),
+  )
+  return materialize(src, instanceId, null, inventory, rollGold(src, rng))
 }
 
 /**
@@ -152,5 +173,5 @@ export function fromTemplate(
 ): CreatureInstance | undefined {
   const src = creaturesById.get(templateId)
   if (src === undefined) return undefined
-  return materialize(src, roomId, idx, templateId, rng)
+  return materialize(src, creatureInstanceId(roomId, idx), templateId, [], rollGold(src, rng))
 }
