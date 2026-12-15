@@ -13,6 +13,7 @@ import {
   setupItemUse,
   type ItemUseHarness,
   type ItemUseSetupOptions,
+  typesOf,
 } from './itemUse.testutil.js'
 
 /**
@@ -50,7 +51,6 @@ function drinkSpecial(
   return { h, events }
 }
 
-const typesOf = (events: readonly ServerEvent[]) => events.map((e) => e.type)
 const characterOf = (h: ItemUseHarness) => {
   const live = h.liveRegistry.get(actor.characterId)
   if (live === undefined) throw new Error('라이브 엔트리 없음')

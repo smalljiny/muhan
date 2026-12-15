@@ -275,6 +275,13 @@ export type CastTargetSelector =
 type CastCommand = Extract<ClientCommand, { readonly type: 'progress:cast' }>
 
 /**
+ * 대상 필드만 — 아이템 사용 명령(item:read 등)이 접두 필드(castTarget·castOrdinal)를 이 이름으로 옮겨 넘긴다(R8,
+ * `itemCastSelectorOf`). 네 필드가 모두 선택이라 이것만 받으면, 대상 필드를 하나도 싣지 않은 progress:cast 명령이
+ * 공통 속성이 없어 TS 약한 타입 검사(TS2559)에 걸린다. 그래서 `castTargetSelectorOf`는 명령 전체와의 합집합으로 받는다.
+ */
+type CastTargetFields = Pick<CastCommand, 'target' | 'ordinal' | 'instanceId' | 'characterId'>
+
+/**
  * 와이어 대상 필드를 `CastTargetSelector`로 접는다(순수).
  *
  * 스키마 refine이 "대상 필드는 최대 하나"와 "ordinal은 target이 있을 때만"을 강제하므로, 둘 이상 실린 입력은
@@ -282,7 +289,9 @@ type CastCommand = Extract<ClientCommand, { readonly type: 'progress:cast' }>
  * `bad_payload`로 끊게 한다(`toRoomTargetSelector` 선례). ordinal은 이름 selector에만 싣고, 생략이면 키 자체를
  * 두지 않는다(리졸버 기본값 1로 떨어진다). `target` 없이 실린 ordinal(스키마가 막는 조합)도 `undefined`다.
  */
-export function castTargetSelectorOf(command: CastCommand): CastTargetSelector | undefined {
+export function castTargetSelectorOf(
+  command: CastCommand | CastTargetFields,
+): CastTargetSelector | undefined {
   const { target, ordinal, instanceId, characterId } = command
   const present = [target, instanceId, characterId].filter((field) => field !== undefined)
   if (present.length > 1) return undefined

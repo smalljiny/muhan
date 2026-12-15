@@ -1,6 +1,7 @@
 import {
   spellByNo,
   type Character,
+  type ClientCommand,
   type CreatureInstance,
   type ObjectInstance,
   type OspellEntry,
@@ -9,6 +10,7 @@ import {
 } from 'shared'
 import { assemblePlayerCombatState, toCarry } from '../../combat/assemblePlayerCombatState.js'
 import { CARETAKER } from '../../combat/constants.js'
+import type { CombatRng } from '../../combat/dice.js'
 import type { PlayerCombatState } from '../../combat/playerState.js'
 import type { DropSelector } from '../../items/drop.js'
 import {
@@ -19,13 +21,15 @@ import {
 import { classifyItemSpell } from '../../items/itemSpell.js'
 import type { BuffCastRule } from '../../magic/buffSpells.js'
 import type { ItemDelivery } from '../../magic/castContext.js'
-import { toCaster } from '../../magic/caster.js'
+import { toCaster, type Caster } from '../../magic/caster.js'
 import type { DebuffCastRule } from '../../magic/debuffSpells.js'
+import { spellFail } from '../../magic/spellFail.js'
 import type { SupportSpell } from '../../magic/supportSpells.js'
 import { F_ISSET, OCLSEL, OEVILO, OGOODO } from '../../world/hexFlags.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { resolveBuffTarget } from '../buffCastGates.js'
 import {
+  castTargetSelectorOf,
   resolveCastTarget,
   resolveSupportTarget,
   SPELL_NOT_WIRED_MESSAGE,
@@ -37,6 +41,7 @@ import type { ItemUseDeps } from '../itemUseDeps.js'
 import { createPlayerTargetDeps } from '../playerTargetGates.js'
 import { refreshCombatState } from '../refreshCombatState.js'
 import { toInventoryItemView } from '../inventoryView.js'
+import { makeErrorEvent } from '../serverEvent.js'
 import { liveMissingError } from '../writeBackCaster.js'
 import type { ResolvedBuffTarget, ResolvedSupportTarget } from './castEvents.js'
 import { burnCarried, moveCarriedToFloor } from './carriedToFloor.js'
@@ -63,9 +68,14 @@ export interface ItemUseRejection {
   readonly message: string
 }
 
-/** 대상 해석까지 마친 실행 계획 — 계열마다 실행기 입력에 필요한 것만 싣는다. `none`은 담긴 주문이 없다. */
-export type PreparedItemSpell =
-  | { readonly kind: 'none' }
+/**
+ * 명령 단계 spell_fail 입력(읽어·zap 15단계) — 직업·레벨·지능 보너스. 8단계 직후 조립한 전투상태에서 뽑는다. 이후
+ * 은신 해제(13단계)는 은신 상태만 바꾸고 이 세 값은 바꾸지 않으므로 실행 시점에 다시 조립하지 않는다.
+ */
+export type CommandSpellFailCaster = Pick<Caster, 'class' | 'level' | 'intBonus'>
+
+/** 계열별 대상 해석 결과 — 계열마다 실행기 입력에 필요한 것만 싣는다. */
+type PreparedFamilySpell =
   | {
       readonly kind: 'offensive'
       readonly spellNo: number
@@ -94,8 +104,19 @@ export type PreparedItemSpell =
       readonly creature: CreatureInstance
     }
 
+/** 실행할 주문이 있는 계획 — 계열 해석 결과에 명령 단계 spell_fail 입력(`caster`)을 더한다. */
+export type CastablePreparedItemSpell = PreparedFamilySpell & {
+  readonly caster: CommandSpellFailCaster
+}
+
+/** 대상 해석까지 마친 실행 계획. `none`은 담긴 주문이 없다. */
+export type PreparedItemSpell = { readonly kind: 'none' } | CastablePreparedItemSpell
+
 export type ItemSpellPreparation =
   { readonly ok: true; readonly prepared: PreparedItemSpell } | ItemUseRejection
+
+type FamilyResolution =
+  { readonly ok: true; readonly prepared: PreparedFamilySpell } | ItemUseRejection
 
 /** 8단계 직후 판정 입력 — 명령 핸들러가 명령당 1회 읽은 값이다. */
 export interface ItemSpellScene {
@@ -110,6 +131,45 @@ export interface ItemSpellScene {
   readonly delivery: ItemDelivery
   /** 주문 대상 지목(물약은 언제나 `none`). */
   readonly selector: CastTargetSelector
+}
+
+/** 규칙 거부 이벤트 — `error{rule_rejected}`에 상관 키를 반향한다(명령 핸들러 공용). */
+export function ruleRejected(message: string, correlationId: string | undefined): ServerEvent {
+  return makeErrorEvent('rule_rejected', message, correlationId)
+}
+
+/** 주문 대상 필드(R8 접두) — 대상을 받는 아이템 사용 명령(item:read·item:zap·item:use)이 같은 이름으로 싣는다. */
+type ItemCastTargetFields = Pick<
+  Extract<ClientCommand, { type: 'item:read' }>,
+  'castTarget' | 'castOrdinal' | 'instanceId' | 'characterId'
+>
+
+export type ItemCastSelection =
+  | { readonly ok: true; readonly selector: CastTargetSelector }
+  | { readonly ok: false; readonly error: ServerEvent }
+
+/**
+ * 주문 대상 지목을 selector로 접는다 — 접두 필드(castTarget·castOrdinal)를 progress:cast 이름(target·ordinal)으로
+ * 옮겨 `castTargetSelectorOf`에 넘긴다. 스키마 refine이 "최대 하나"를 강제하므로 거부(`bad_payload`)는 도달하지
+ * 않는 방어선이다.
+ */
+export function itemCastSelectorOf(
+  command: ItemCastTargetFields,
+  correlationId: string | undefined,
+): ItemCastSelection {
+  const selector = castTargetSelectorOf({
+    target: command.castTarget,
+    ordinal: command.castOrdinal,
+    instanceId: command.instanceId,
+    characterId: command.characterId,
+  })
+  if (selector === undefined) {
+    return {
+      ok: false,
+      error: makeErrorEvent('bad_payload', '주문 대상 지목이 올바르지 않습니다', correlationId),
+    }
+  }
+  return { ok: true, selector }
 }
 
 function reject(
@@ -171,14 +231,71 @@ export function prepareItemSpell(
   const spellName = spellByNo(classified.spellNo)?.koreanName
   if (spellName === undefined) return reject('주문 카탈로그 항목을 찾을 수 없습니다', 'internal')
 
-  const prepared = resolveTarget(deps, scene, classified, spellName)
-  if (!prepared.ok) return prepared
+  const resolved = resolveTarget(deps, scene, classified, spellName)
+  if (!resolved.ok) return resolved
 
   const carry = scene.registered === undefined ? undefined : toCarry(scene.registered)
   const caster = toCaster(assemblePlayerCombatState(scene.live, scene.flags, carry))
   const gate = checkItemPreGates(classified, scene.delivery, caster, scene.room)
   if (!gate.ok) return reject(gate.message)
-  return prepared
+  const spellFailCaster = { class: caster.class, level: caster.level, intBonus: caster.intBonus }
+  return { ok: true, prepared: { ...resolved.prepared, caster: spellFailCaster } }
+}
+
+/** `prepareItemSpellFor` 입력 — 명령 핸들러가 명령당 1회 읽은 값과 담긴 주문 번호+1, 상관 키. */
+export type ItemSpellRequest = Omit<ItemSpellScene, 'casterId' | 'registered'> & {
+  readonly magicpower: number
+  readonly correlationId: string | undefined
+}
+
+export type ItemSpellPreparationResult =
+  | {
+      readonly ok: true
+      readonly prepared: PreparedItemSpell
+      /** 판정에 쓴 장면 — 실행 입력(`ItemSpellExecution`)의 바탕이다. */
+      readonly scene: ItemSpellScene
+    }
+  | { readonly ok: false; readonly error: ServerEvent }
+
+/**
+ * 8단계 직후 판정 래퍼 — 장면 조립(시전자 id·등록 전투상태) → `prepareItemSpell` → 거부면 원본 문구 오류 이벤트.
+ * 부수효과가 없다(`prepareItemSpell`과 같다).
+ */
+export function prepareItemSpellFor(
+  deps: ItemUseDeps,
+  request: ItemSpellRequest,
+): ItemSpellPreparationResult {
+  const { magicpower, correlationId, ...rest } = request
+  const casterId = rest.live.character._id
+  const scene: ItemSpellScene = {
+    ...rest,
+    casterId,
+    registered: deps.combatRegistry.get(casterId),
+  }
+  const preparation = prepareItemSpell(deps, scene, magicpower)
+  if (!preparation.ok) {
+    return {
+      ok: false,
+      error: makeErrorEvent(preparation.code, preparation.message, correlationId),
+    }
+  }
+  return { ok: true, prepared: preparation.prepared, scene }
+}
+
+/**
+ * 명령 단계 spell_fail(읽어·zap 15단계, magic8.c spell_fail) — true면 실패다. 굴림표 밖 직업은 굴리지 않는다
+ * (`spellFail` 주석의 known-divergence).
+ */
+export function rollCommandSpellFail(caster: CommandSpellFailCaster, rng: CombatRng): boolean {
+  return spellFail(caster.class, caster.level, caster.intBonus, rng)
+}
+
+/**
+ * 명령 단계 spell_fail 실패 결과 — 본인 `magic:cast{failed, spellName, delivery}`(원본 "당신의 주문이
+ * 실패했습니다."). 효과·관찰 통지는 없다.
+ */
+export function failedItemCast(spellName: string, delivery: ItemDelivery): ServerEvent {
+  return { type: 'magic:cast', outcome: 'failed', spellName, delivery }
 }
 
 type ClassifiedFamily = Exclude<ReturnType<typeof classifyItemSpell>, { kind: 'none' | 'unported' }>
@@ -189,7 +306,7 @@ function resolveTarget(
   scene: ItemSpellScene,
   family: ClassifiedFamily,
   spellName: string,
-): ItemSpellPreparation {
+): FamilyResolution {
   const { room, casterId, flags, selector, delivery } = scene
   switch (family.kind) {
     case 'offensive': {

@@ -25,6 +25,7 @@ const wiring = {
   upDmgDeps: { tag: 'upDmg' },
   optionsDeps: { tag: 'options' },
   releaseStealth: () => undefined,
+  readCooldowns: { tag: 'readCooldowns' },
 } as unknown as CommandDepsWiring
 
 describe('buildGameCommandDeps', () => {
@@ -59,6 +60,12 @@ describe('buildGameCommandDeps', () => {
     expect(deps?.itemUse?.markObjectDeleted).toBe(wiring.itemDeps.markObjectDeleted)
     expect(deps?.itemUse?.relocate).toBe(wiring.moveDeps.tryMoveDeps)
     expect(deps?.itemUse?.relocate.resolveRoom).toBe(wiring.moveDeps.tryMoveDeps.resolveRoom)
+  })
+
+  it('아이템 사용 묶음은 묶음의 두루마리 읽기 대기 저장소를 같은 참조로 싣는다(세션 종결 정리와 공유)', () => {
+    const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
+
+    expect(deps?.itemUse?.readCooldowns).toBe(wiring.readCooldowns)
   })
 
   it('명시 라이브 월드만 있으면(묶음 없음) 채팅 이름 출처만 싣고 규칙 명령은 미등록이다', () => {

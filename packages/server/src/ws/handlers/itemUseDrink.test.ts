@@ -14,10 +14,12 @@ import { observer } from './castHandler.testutil.js'
 import {
   actor,
   drinkCommand,
-  eventsOf,
   makePotion,
   setupItemUse,
   type ItemUseHarness,
+  liveOf,
+  runDrink as run,
+  typesOf,
 } from './itemUse.testutil.js'
 
 /**
@@ -31,18 +33,6 @@ vi.mock('../../character/flags.js', async (importOriginal) => {
 })
 
 const HIDDEN_UNTIL = 10_000
-
-function run(h: ItemUseHarness, command = drinkCommand()): readonly ServerEvent[] {
-  return eventsOf(h.drink(command, actor))
-}
-
-const typesOf = (events: readonly ServerEvent[]) => events.map((e) => e.type)
-
-function liveOf(h: ItemUseHarness) {
-  const live = h.liveRegistry.get(actor.characterId)
-  if (live === undefined) throw new Error('라이브 엔트리 없음')
-  return live
-}
 
 /** 거부 단정 — 원본 문구 하나, 소지품·방 바닥·마나·은신 불변, 마킹·은신 해제·rng 없음. */
 function expectRejectedWithoutSideEffects(

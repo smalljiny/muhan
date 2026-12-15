@@ -12,15 +12,17 @@ import type { CombatRng } from '../../combat/dice.js'
 import { minRollRng } from '../../combat/dice.testutil.js'
 import type { CombatStateCarry } from '../../combat/assemblePlayerCombatState.js'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
-import { POTION } from '../../items/taxonomy.js'
+import { POTION, SCROLL } from '../../items/taxonomy.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { makeRoom } from '../../world/roomFixtures.testutil.js'
 import type { MarkObjectDeleted } from '../../save/markObjectDeleted.js'
 import type { MarkObjectDirty } from '../../save/markObjectDirty.js'
 import type { ItemUseDeps } from '../itemUseDeps.js'
+import { createReadCooldowns, type ReadCooldowns } from '../readCooldowns.js'
 import { actor } from './attack.testutil.js'
 import { castSetupFor, WALL_NOW, type CastHarness } from './cast.testutil.js'
 import { createDrinkHandler } from './itemUseDrink.js'
+import { createReadHandler } from './itemUseRead.js'
 
 /**
  * 아이템 사용 명령(마셔·읽어·zap·사용) 테스트 공용 하네스(test-only).
@@ -51,6 +53,9 @@ export interface ItemUseSetupOptions {
 export interface ItemUseHarness extends CastHarness {
   readonly itemDeps: ItemUseDeps
   readonly drink: ReturnType<typeof createDrinkHandler>
+  readonly read: ReturnType<typeof createReadHandler>
+  /** 두루마리 읽기 대기 저장소(실 구현) — `itemDeps.readCooldowns`와 같은 참조다. */
+  readonly readCooldowns: ReadCooldowns
   readonly marks: ItemUseMark[]
   readonly markObjectDirty: Mock<MarkObjectDirty>
   readonly markObjectDeleted: Mock<MarkObjectDeleted>
@@ -98,17 +103,21 @@ export function setupItemUse(options: ItemUseSetupOptions = {}): ItemUseHarness 
     onRoomLeft: vi.fn<ItemUseRelocate['onRoomLeft']>(),
     onRoomEntered: vi.fn<ItemUseRelocate['onRoomEntered']>(),
   }
+  const readCooldowns = createReadCooldowns()
   const itemDeps: ItemUseDeps = {
     ...h.deps,
     wallClockSec: () => WALL_NOW,
     markObjectDirty,
     markObjectDeleted,
     relocate,
+    readCooldowns,
   }
   return {
     ...h,
     itemDeps,
     drink: createDrinkHandler(itemDeps),
+    read: createReadHandler(itemDeps),
+    readCooldowns,
     marks,
     markObjectDirty,
     markObjectDeleted,
@@ -127,6 +136,21 @@ export function makePotion(overrides: Partial<ObjectInstance> = {}): ObjectInsta
     shotsmax: 2,
     shotscur: 2,
     magicpower: SPELL_NO.SVIGOR + 1,
+    ...overrides,
+  })
+}
+
+/** 두루마리 소지품 — 기본은 공격(SHURTS) 두루마리, 습득 레벨(ndice) 1. */
+export function makeScroll(overrides: Partial<ObjectInstance> = {}): ObjectInstance {
+  return makeObjectInstance({
+    _id: 'scr-1',
+    name: '상처비서',
+    keys: ['상처비서', '비서'],
+    type: SCROLL,
+    ndice: 1,
+    shotsmax: 0,
+    shotscur: 0,
+    magicpower: SPELL_NO.SHURTS + 1,
     ...overrides,
   })
 }
@@ -152,4 +176,39 @@ export function drinkCommand(
   fields: { objectId?: string; target?: string; ordinal?: number } = { objectId: 'pot-1' },
 ): ClientCommand {
   return { type: 'item:drink', id: 'd1', ...fields }
+}
+
+/** 읽어 명령 — 기본은 두루마리 id 지목, 주문 대상 없음. */
+export function readCommand(
+  fields: Omit<Extract<ClientCommand, { type: 'item:read' }>, 'type' | 'id'> = {
+    objectId: 'scr-1',
+  },
+): ClientCommand {
+  return { type: 'item:read', id: 'r1', ...fields }
+}
+
+/** 이벤트 type 목록. */
+export const typesOf = (events: readonly ServerEvent[]) => events.map((e) => e.type)
+
+/** 시전자의 현재 라이브 엔트리 — 없으면 테스트를 깬다. */
+export function liveOf(h: ItemUseHarness) {
+  const live = h.liveRegistry.get(actor.characterId)
+  if (live === undefined) throw new Error('라이브 엔트리 없음')
+  return live
+}
+
+/** 마셔 명령을 실행하고 반환을 배열로 정규화한다. */
+export function runDrink(h: ItemUseHarness, command = drinkCommand()): readonly ServerEvent[] {
+  return eventsOf(h.drink(command, actor))
+}
+
+/** 읽어 명령을 실행하고 반환을 배열로 정규화한다. */
+export function runRead(h: ItemUseHarness, command = readCommand()): readonly ServerEvent[] {
+  return eventsOf(h.read(command, actor))
+}
+
+/** 첫 굴림(명령 단계 spell_fail)만 최소, 이후(주문 안쪽 굴림)는 최대 — 읽어·zap의 안쪽 실패를 만든다. */
+export function innerFailRng(): CombatRng {
+  let calls = 0
+  return (min, max) => (calls++ === 0 ? min : max)
 }

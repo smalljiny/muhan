@@ -9,6 +9,7 @@ import { SPELL_NOT_WIRED_MESSAGE } from '../castGates.js'
 import {
   isAlignmentBounced,
   isClassForbidden,
+  itemCastSelectorOf,
   prepareItemSpell,
   resolveUsedItem,
   type ItemSpellScene,
@@ -213,5 +214,42 @@ describe('isClassForbidden — OCLSEL, CARETAKER 기준(magic1.c:626·432·736)'
 
   it('OCLSEL이 없으면 막지 않는다', () => {
     expect(isClassForbidden(NO_FLAGS, 1)).toBe(false)
+  })
+})
+
+describe('itemCastSelectorOf — 접두 주문 대상 필드(R8)', () => {
+  it('castTarget·castOrdinal을 이름 selector로 옮긴다', () => {
+    expect(itemCastSelectorOf({ castTarget: '고블린', castOrdinal: 2 }, 'r1')).toEqual({
+      ok: true,
+      selector: { kind: 'name', query: '고블린', ordinal: 2 },
+    })
+  })
+
+  it('대상 필드가 없으면 none이다', () => {
+    expect(itemCastSelectorOf({}, 'r1')).toEqual({ ok: true, selector: { kind: 'none' } })
+  })
+
+  it('둘 이상 실리면(스키마가 막는 조합) bad_payload로 거부한다', () => {
+    expect(itemCastSelectorOf({ castTarget: '고블린', instanceId: '1:c0' }, 'r1')).toEqual({
+      ok: false,
+      error: {
+        type: 'error',
+        code: 'bad_payload',
+        message: '주문 대상 지목이 올바르지 않습니다',
+        correlationId: 'r1',
+      },
+    })
+  })
+})
+
+describe('prepareItemSpell — 명령 단계 spell_fail 입력', () => {
+  it('실행 계획에 시전자의 직업·레벨·지능 보너스를 싣는다', () => {
+    const h = setupItemUse({ character: { class: 4, level: 7 } })
+
+    const result = prepareItemSpell(h.itemDeps, sceneOf(h, 'scroll'), SPELL_NO.SVIGOR + 1)
+
+    if (!result.ok || result.prepared.kind === 'none') throw new Error('실행 계획이 아니다')
+    expect(result.prepared.caster).toMatchObject({ class: 4, level: 7 })
+    expect(typeof result.prepared.caster.intBonus).toBe('number')
   })
 })

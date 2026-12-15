@@ -8,7 +8,6 @@ import { RSUVIV } from '../../world/moveGates.js'
 import { RNOPOT } from '../../world/roomFlags.js'
 import type { ActorContext } from '../actorContext.js'
 import type { ItemUseDeps } from '../itemUseDeps.js'
-import { makeErrorEvent } from '../serverEvent.js'
 import { resolveLiveScope, toDropSelector, type HandlerResult } from './itemHandlerCommon.js'
 import { sendItemObservers } from './itemObservers.js'
 import {
@@ -16,8 +15,9 @@ import {
   destroyUsedItem,
   isAlignmentBounced,
   isClassForbidden,
-  prepareItemSpell,
+  prepareItemSpellFor,
   resolveUsedItem,
+  ruleRejected,
   spendItemCharge,
 } from './itemUseCommon.js'
 import { executeItemSpell } from './itemUseExecute.js'
@@ -78,8 +78,7 @@ export function createDrinkHandler(
   return (command, actor) => {
     if (command.type !== 'item:drink') return undefined
     const correlationId = command.id
-    const rejected = (message: string): ServerEvent =>
-      makeErrorEvent('rule_rejected', message, correlationId)
+    const rejected = (message: string): ServerEvent => ruleRejected(message, correlationId)
 
     const scope = resolveLiveScope(deps, actor.characterId, correlationId)
     if (!scope.ok) return scope.error
@@ -129,23 +128,25 @@ interface SpellPotionInput {
 function drinkSpellPotion(deps: ItemUseDeps, input: SpellPotionInput): HandlerResult {
   const { live, room, now, flags, object, correlationId } = input
   const casterId = live.character._id
-  const rejected = (message: string): ServerEvent =>
-    makeErrorEvent('rule_rejected', message, correlationId)
+  const rejected = (message: string): ServerEvent => ruleRejected(message, correlationId)
 
   // 6·7. 충전·주문 없음 → 물약 금지 방 → 대련장.
   const roomGate = checkPotionGates(object, room)
   if (roomGate !== undefined) return rejected(roomGate)
 
   // 8단계와 그 직후 — 분류·대상 해석(물약은 대상 없음)·아이템 사전 게이트(부수효과 없음).
-  const registered = deps.combatRegistry.get(casterId)
-  const scene = { casterId, live, flags, room, now, registered, delivery: 'potion' as const }
-  const preparation = prepareItemSpell(
-    deps,
-    { ...scene, selector: { kind: 'none' } },
-    object.magicpower,
-  )
-  if (!preparation.ok) return makeErrorEvent(preparation.code, preparation.message, correlationId)
-  const { prepared } = preparation
+  const preparation = prepareItemSpellFor(deps, {
+    live,
+    flags,
+    room,
+    now,
+    delivery: 'potion',
+    selector: { kind: 'none' },
+    magicpower: object.magicpower,
+    correlationId,
+  })
+  if (!preparation.ok) return preparation.error
+  const { prepared, scene } = preparation
   // 6단계가 주문 없음을 이미 거부했다 — 이 갈래는 도달하지 않는 방어선이다.
   if (prepared.kind === 'none') return rejected(DRINK_MESSAGES.empty)
 

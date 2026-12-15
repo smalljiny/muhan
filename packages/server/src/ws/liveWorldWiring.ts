@@ -54,6 +54,7 @@ import { assembleUpDmg } from './upDmgWiring.js'
 import type { AttackHandlerDeps, CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 import type { FleeHandlerDeps } from './handlers/flee.js'
 import type { HideHandlerDeps } from './handlers/hide.js'
+import { createReadCooldowns, type ReadCooldowns } from './readCooldowns.js'
 import type { OptionsHandlerDeps } from './handlers/options.js'
 import type { UpDmgHandlerDeps } from './handlers/upDmg.js'
 import { assembleStealth, assembleCombatCommands } from './combatCommandDeps.js'
@@ -277,6 +278,11 @@ export interface LiveWorldWiring {
    */
   readonly hideDeps: HideHandlerDeps
   /**
+   * 두루마리 읽기 대기 저장소(LT_READS, #205 D8 라이브 전용) — 1회 만들어 아이템 사용 묶음과 진입 래퍼의
+   * `release`(세션 종결 시 삭제)가 같은 참조를 쓴다(#3).
+   */
+  readonly readCooldowns: ReadCooldowns
+  /**
    * combat:upDmg 연결용 잠력격발 의존(#249). 굴림 seam만 새로 1회 만들고, 만료 정리 루틴은 아래 `upDmgExpiry`와
    * **같은 참조**(D21), 나머지(레지스트리·마킹·by-character 방 리졸버·이름 리졸버·방 송신기·시계·logger)는 기존
    * 인스턴스다(#3).
@@ -466,6 +472,7 @@ export function createLiveWorldWiring(
   }
   const hide = assembleStealth(sharedParts)
   const { releaseStealth } = hide
+  const readCooldowns = createReadCooldowns()
 
   /**
    * 진입 코어에 전투상태 등록을 덧씌운 entry — 배치 직후 전투상태를 조립해 레지스트리에 넣는다.
@@ -526,6 +533,7 @@ export function createLiveWorldWiring(
       entryCore.release(characterId)
       combatRegistry.remove(characterId)
       hide.hideCooldowns.clear(characterId)
+      readCooldowns.clear(characterId)
     },
   }
 
@@ -734,6 +742,7 @@ export function createLiveWorldWiring(
     castDeps,
     fleeDeps,
     hideDeps: hide.hideDeps,
+    readCooldowns,
     upDmgDeps,
     optionsDeps,
     getDeps: itemDeps,
