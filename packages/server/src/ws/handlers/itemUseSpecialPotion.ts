@@ -7,6 +7,7 @@ import { relocateOccupant } from '../../world/tryMove.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { commitRefreshedCharacter } from '../commitRefreshedCharacter.js'
 import type { ItemUseDeps } from '../itemUseDeps.js'
+import { liveMissingError } from '../writeBackCaster.js'
 import { roomViewFor } from './itemObservers.js'
 
 /**
@@ -37,6 +38,12 @@ import { roomViewFor } from './itemObservers.js'
  * "%M%j 도착하였습니다."(PDMINV·PHIDDN이면 억제)이고, 이것이 `entered`의 announce 문구다. 본인에게는 이동처럼 도착
  * 방 `world:room`을 돌려준다. 데이터상 대상은 충전 0인 1개뿐이다.
  *
+ * 도착 방 입장 게이트(인원 제한·전용방 등)는 원본처럼 적용하지 않고 hilevel/lolevel만 본다. 현재 데이터의 돌이 가리키는
+ * 방은 모두 레벨 제한 0이고 특수 플래그가 없다(`itemUseSpecialPotion.realData.test.ts`가 고정).
+ *
+ * 재배치 뒤 문서 확정에서 라이브 엔트리가 없으면 `error{internal}`만 돌려주고 소비·통지하지 않는다 — 재배치는 이미
+ * 끝난 부분 반영 상태다(attack 선례).
+ *
  * ## 문서 확정
  * 효과는 라이브 엔트리를 다시 읽고, 등록 전투상태가 있으면 그 hp·mp를 문서에 얹은(`applyVitals`) 뒤 바꾼다. 확정은
  * `commitRefreshedCharacter`(재조립 → hp·mp 동기 → 등록 → 마킹)다 — 세션 중 hp·mp의 진실인 전투상태가 낡은 문서
@@ -49,22 +56,34 @@ export interface SpecialPotionInput {
   readonly room: RoomNode
   readonly now: number
   readonly object: ObjectInstance
+  readonly correlationId: string | undefined
 }
 
 /** 효과 결과 — 본인 효과 이벤트와 관찰 통지를 보낼 방(이동했으면 도착 방). 통지·소비는 마셔 핸들러가 한다. */
 export interface SpecialEffect {
+  readonly ok: true
   readonly events: readonly ServerEvent[]
   readonly room: RoomNode
 }
 
+/** 효과 확정 실패 — 마셔 핸들러는 이 오류만 돌려주고 소비·통지하지 않는다. */
+export interface SpecialEffectFailure {
+  readonly ok: false
+  readonly error: ServerEvent
+}
+
 /** pdice별 효과를 적용한다. 효과가 없으면 빈 이벤트와 원래 방을 돌려준다. */
-export function applySpecialPotion(deps: ItemUseDeps, input: SpecialPotionInput): SpecialEffect {
+export function applySpecialPotion(
+  deps: ItemUseDeps,
+  input: SpecialPotionInput,
+): SpecialEffect | SpecialEffectFailure {
   const { live, room, now, object } = input
-  const none: SpecialEffect = { events: [], room }
+  const none: SpecialEffect = { ok: true, events: [], room }
   switch (object.pdice) {
     case 2:
       // :547-550 — PCHAOS 토글.
       return {
+        ok: true,
         events: commitCharacter(deps, live, now, (c) => setChaos(c, !c.chaos)) ?? [],
         room,
       }
@@ -72,6 +91,7 @@ export function applySpecialPotion(deps: ItemUseDeps, input: SpecialPotionInput)
       const raised = raisedStats(live.character)
       if (raised === undefined) return none
       return {
+        ok: true,
         events: commitCharacter(deps, live, now, (c) => ({ ...c, stats: raised })) ?? [],
         room,
       }
@@ -130,12 +150,16 @@ function raisedStats(character: Character): Character['stats'] | undefined {
 
 /**
  * pdice 5 초인의 돌(:576-582) — 목적지 방(`value`)이 없거나 레벨 제한(0은 무제한) 밖이면 효과 없음(undefined).
- * 출구 없는 공용 재배치(OQ3) → 문서 `currentRoom` 확정 → 본인 도착 방 `world:room`.
+ * 출구 없는 공용 재배치(OQ3) → 문서 `currentRoom` 확정 → 본인 도착 방 `world:room`. 확정에서 라이브 엔트리가
+ * 없으면 `error{internal}` 실패다.
  *
  * 목적지가 지금 방이면 효과 없음으로 둔다. 원본은 같은 방이어도 `del_ply_rom` → `add_ply_rom`으로 도착 방송과
  * 방 재표시를 낸다 — 포트는 점유 집합이 그대로라 이 방송·재표시를 생략한다(차이).
  */
-function relocateByStone(deps: ItemUseDeps, input: SpecialPotionInput): SpecialEffect | undefined {
+function relocateByStone(
+  deps: ItemUseDeps,
+  input: SpecialPotionInput,
+): SpecialEffect | SpecialEffectFailure | undefined {
   const { live, room, now } = input
   const to = deps.relocate.resolveRoom(input.object.value)
   if (to === undefined || to.roomId === room.roomId) return undefined
@@ -155,6 +179,10 @@ function relocateByStone(deps: ItemUseDeps, input: SpecialPotionInput): SpecialE
       exitless: true,
     },
   )
-  commitCharacterDoc(deps, characterId, now, (c) => ({ ...c, currentRoom: to.roomId }))
-  return { events: [roomViewFor(deps, to, characterId)], room: to }
+  const committed = commitCharacterDoc(deps, characterId, now, (c) => ({
+    ...c,
+    currentRoom: to.roomId,
+  }))
+  if (committed === undefined) return { ok: false, error: liveMissingError(input.correlationId) }
+  return { ok: true, events: [roomViewFor(deps, to, characterId)], room: to }
 }

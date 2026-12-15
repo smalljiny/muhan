@@ -15,6 +15,7 @@ import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import {
   checkSupportGates,
   resolveSupportTarget,
+  SPELL_CATALOG_MISSING_MESSAGE,
   supportMessage,
   type CastTargetSelector,
   type SupportTargetDeps,
@@ -140,7 +141,7 @@ function resolveSupport(
   if (!gate.ok) return rejected('rule_rejected', gate.message, command.id)
   const spellName = spellByNo(input.spellNo)?.koreanName
   if (spellName === undefined) {
-    return rejected('internal', '주문 카탈로그 항목을 찾을 수 없습니다', command.id)
+    return rejected('internal', SPELL_CATALOG_MISSING_MESSAGE, command.id)
   }
   const target = resolveSupportTarget(
     targetDeps,

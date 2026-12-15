@@ -179,16 +179,8 @@ export function executeSupportSpell(
     target.kind === 'self',
   )
 
-  // 2. 시전자 HP·MP(+일일 카운터) 반영 — 대상 반영보다 먼저 문서에 써서 시전자 = 대상일 때 회복이 차감 위에
-  //    얹힌다. 카운터는 마나와 같은 register 1회로 쓴다.
-  const relive = deps.liveRegistry.get(casterId)
-  if (relive === undefined) return internalError()
-  const vitals = applyVitals(relive.character, state)
-  const dailyNext =
-    input.delivery === 'cast'
-      ? input.dailyNext
-      : itemDailyNext(spell, state.class, relive.character, deps.wallClockSec)
-  deps.liveRegistry.register({ ...relive, character: withDailyNext(vitals, dailyNext) })
+  // 2. 시전자 HP·MP(+일일 카운터) 반영.
+  if (!writeCasterVitals(deps, input)) return internalError()
 
   // 3. 대상 반영(restored만). 반영된 시전자 외 대상이 5단계 received 수신자다.
   const recipients = result.kind === 'restored' ? applyTargets(deps, input, result.effect) : []
@@ -208,6 +200,23 @@ export function executeSupportSpell(
     ],
     notice,
   }
+}
+
+/**
+ * 2단계 — 시전자 HP·MP(+일일 카운터)를 대상 반영보다 먼저 문서에 써서 시전자 = 대상일 때 회복이 차감 위에 얹힌다.
+ * 카운터는 마나와 같은 register 1회로 쓴다. 시전자 재조회에 실패하면 아무것도 쓰지 않고 false를 돌려준다.
+ */
+function writeCasterVitals(deps: ExecuteSupportSpellDeps, input: SupportExecutionInput): boolean {
+  const { casterId, state } = input
+  const relive = deps.liveRegistry.get(casterId)
+  if (relive === undefined) return false
+  const vitals = applyVitals(relive.character, state)
+  const dailyNext =
+    input.delivery === 'cast'
+      ? input.dailyNext
+      : itemDailyNext(input.spell.spell, state.class, relive.character, deps.wallClockSec)
+  deps.liveRegistry.register({ ...relive, character: withDailyNext(vitals, dailyNext) })
+  return true
 }
 
 /**

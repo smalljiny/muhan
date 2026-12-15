@@ -34,6 +34,7 @@ import {
   castTargetSelectorOf,
   resolveCastTarget,
   resolveSupportTarget,
+  SPELL_CATALOG_MISSING_MESSAGE,
   SPELL_NOT_WIRED_MESSAGE,
   type CastTargetSelector,
 } from '../castGates.js'
@@ -300,7 +301,7 @@ export function prepareItemSpell(
   if (classified.kind === 'none') return { ok: true, prepared: { kind: 'none' } }
   if (classified.kind === 'unported') return reject(SPELL_NOT_WIRED_MESSAGE)
   const spellName = spellByNo(classified.spellNo)?.koreanName
-  if (spellName === undefined) return reject('주문 카탈로그 항목을 찾을 수 없습니다', 'internal')
+  if (spellName === undefined) return reject(SPELL_CATALOG_MISSING_MESSAGE, 'internal')
 
   const resolved = resolveTarget(deps, scene, classified, spellName)
   if (!resolved.ok) return resolved
@@ -409,62 +410,88 @@ function resolveTarget(
   family: ClassifiedFamily,
   spellName: string,
 ): FamilyResolution {
-  const { room, casterId, flags, selector, delivery } = scene
   switch (family.kind) {
-    case 'offensive': {
-      const target = resolveCastTarget(deps, room, casterId, flags, selector)
-      if (target.kind === 'rejected') return reject(target.message)
-      const { spellNo } = family
-      return {
-        ok: true,
-        prepared: { kind: 'offensive', spellNo, osp: family.row, spellName, target },
-      }
+    case 'offensive':
+      return resolveOffensiveTarget(deps, scene, family, spellName)
+    case 'support':
+      return resolveSupportFamilyTarget(deps, scene, family, spellName)
+    case 'buff':
+      return resolveBuffFamilyTarget(deps, scene, family, spellName)
+    case 'debuff':
+      return resolveDebuffFamilyTarget(deps, scene, family, spellName)
+  }
+}
+
+type FamilyOf<K extends ClassifiedFamily['kind']> = Extract<ClassifiedFamily, { readonly kind: K }>
+
+function resolveOffensiveTarget(
+  deps: ItemUseDeps,
+  scene: ItemSpellScene,
+  family: FamilyOf<'offensive'>,
+  spellName: string,
+): FamilyResolution {
+  const target = resolveCastTarget(deps, scene.room, scene.casterId, scene.flags, scene.selector)
+  if (target.kind === 'rejected') return reject(target.message)
+  const { spellNo } = family
+  return { ok: true, prepared: { kind: 'offensive', spellNo, osp: family.row, spellName, target } }
+}
+
+function resolveSupportFamilyTarget(
+  deps: ItemUseDeps,
+  scene: ItemSpellScene,
+  family: FamilyOf<'support'>,
+  spellName: string,
+): FamilyResolution {
+  const { room, casterId, flags, selector, delivery } = scene
+  const target = resolveSupportTarget(
+    createPlayerTargetDeps(deps),
+    room,
+    casterId,
+    flags,
+    scene.live.character.class,
+    family.row,
+    selector,
+    delivery,
+  )
+  if (target.kind === 'rejected') return reject(target.message)
+  return { ok: true, prepared: { kind: 'support', spell: family.row, spellName, target } }
+}
+
+/** 버프 — 타인 대상이면 그 라이브 문서를 싣는다(자기 대상은 실행 시점 문서를 쓰므로 비운다). */
+function resolveBuffFamilyTarget(
+  deps: ItemUseDeps,
+  scene: ItemSpellScene,
+  family: FamilyOf<'buff'>,
+  spellName: string,
+): FamilyResolution {
+  const rule = family.row
+  const { room, casterId, flags, selector } = scene
+  const targetDeps = createPlayerTargetDeps(deps)
+  const target = resolveBuffTarget(targetDeps, room, casterId, flags, rule, selector)
+  if (target.kind === 'rejected') return reject(target.message)
+  if (target.kind === 'self') {
+    return {
+      ok: true,
+      prepared: { kind: 'buff', rule, spellName, target, targetCharacter: undefined },
     }
-    case 'support': {
-      const targetDeps = createPlayerTargetDeps(deps)
-      const cls = scene.live.character.class
-      const target = resolveSupportTarget(
-        targetDeps,
-        room,
-        casterId,
-        flags,
-        cls,
-        family.row,
-        selector,
-        delivery,
-      )
-      if (target.kind === 'rejected') return reject(target.message)
-      return { ok: true, prepared: { kind: 'support', spell: family.row, spellName, target } }
-    }
-    case 'buff': {
-      const rule = family.row
-      const target = resolveBuffTarget(
-        createPlayerTargetDeps(deps),
-        room,
-        casterId,
-        flags,
-        rule,
-        selector,
-      )
-      if (target.kind === 'rejected') return reject(target.message)
-      if (target.kind === 'self') {
-        return {
-          ok: true,
-          prepared: { kind: 'buff', rule, spellName, target, targetCharacter: undefined },
-        }
-      }
-      const targetCharacter = deps.liveRegistry.get(target.characterId)?.character
-      if (targetCharacter === undefined) return reject(rule.messages.notFound)
-      return { ok: true, prepared: { kind: 'buff', rule, spellName, target, targetCharacter } }
-    }
-    case 'debuff': {
-      const target = resolveDebuffTarget(deps, room, casterId, flags, family.row, selector)
-      if (target.kind === 'rejected') return reject(target.message)
-      return {
-        ok: true,
-        prepared: { kind: 'debuff', rule: family.row, spellName, creature: target.creature },
-      }
-    }
+  }
+  const targetCharacter = deps.liveRegistry.get(target.characterId)?.character
+  if (targetCharacter === undefined) return reject(rule.messages.notFound)
+  return { ok: true, prepared: { kind: 'buff', rule, spellName, target, targetCharacter } }
+}
+
+function resolveDebuffFamilyTarget(
+  deps: ItemUseDeps,
+  scene: ItemSpellScene,
+  family: FamilyOf<'debuff'>,
+  spellName: string,
+): FamilyResolution {
+  const { room, casterId, flags, selector } = scene
+  const target = resolveDebuffTarget(deps, room, casterId, flags, family.row, selector)
+  if (target.kind === 'rejected') return reject(target.message)
+  return {
+    ok: true,
+    prepared: { kind: 'debuff', rule: family.row, spellName, creature: target.creature },
   }
 }
 
@@ -479,7 +506,7 @@ export type ItemUseBounceAction = Exclude<
  * `[inventory:removed, item:bounced{action}, world:room]`. 원본 방 문구가 없어 관찰자는 방 뷰만 받는다. 착용품이었으면
  * 착용 집합이 바뀌었으므로 바닥 이동이 등록한 엔트리로 전투상태를 다시 조립한다.
  */
-export function bounceUsedItem(
+function bounceUsedItem(
   deps: ItemUseDeps,
   current: LiveCharacter,
   room: RoomNode,

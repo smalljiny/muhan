@@ -10,7 +10,7 @@ import type { PlayerCombatState } from '../../combat/playerState.js'
 import { debuffUnveilCauseOf, type DebuffCastRule } from '../../magic/debuffSpells.js'
 import { toCaster } from '../../magic/caster.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
-import type { CastTargetSelector } from '../castGates.js'
+import { SPELL_CATALOG_MISSING_MESSAGE, type CastTargetSelector } from '../castGates.js'
 import { checkDebuffGates, resolveDebuffTarget } from '../debuffCastGates.js'
 import { withLead } from '../invisibilityRelease.js'
 import { makeErrorEvent } from '../serverEvent.js'
@@ -146,7 +146,7 @@ function resolveDebuff(deps: CastDebuffDeps, input: DebuffCastInput): ResolvedDe
   const { flags, lead } = unveil
   const spellName = spellByNo(rule.spellNo)?.koreanName
   if (spellName === undefined) {
-    return rejected(lead, 'internal', '주문 카탈로그 항목을 찾을 수 없습니다', command.id)
+    return rejected(lead, 'internal', SPELL_CATALOG_MISSING_MESSAGE, command.id)
   }
   const target = resolveDebuffTarget(deps, room, casterId, flags, rule, input.selector)
   if (target.kind === 'rejected') return rejected(lead, 'rule_rejected', target.message, command.id)

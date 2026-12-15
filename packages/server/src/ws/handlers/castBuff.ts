@@ -5,7 +5,7 @@ import type { BuffCastRule } from '../../magic/buffSpells.js'
 import { toCaster } from '../../magic/caster.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { checkBuffGates, resolveBuffTarget } from '../buffCastGates.js'
-import type { CastTargetSelector } from '../castGates.js'
+import { SPELL_CATALOG_MISSING_MESSAGE, type CastTargetSelector } from '../castGates.js'
 import { createPlayerTargetDeps, type PlayerTargetDeps } from '../playerTargetGates.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { stampSpellCooldown } from '../stampSpellCooldown.js'
@@ -126,7 +126,7 @@ function resolveBuff(
   if (!gate.ok) return rejected('rule_rejected', gate.message, command.id)
   const spellName = spellByNo(rule.spellNo)?.koreanName
   if (spellName === undefined) {
-    return rejected('internal', '주문 카탈로그 항목을 찾을 수 없습니다', command.id)
+    return rejected('internal', SPELL_CATALOG_MISSING_MESSAGE, command.id)
   }
   const target = resolveBuffTarget(targetDeps, room, casterId, input.flags, rule, input.selector)
   if (target.kind === 'rejected') return rejected('rule_rejected', target.message, command.id)

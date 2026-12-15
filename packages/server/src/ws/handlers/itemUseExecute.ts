@@ -3,7 +3,9 @@ import { composeCharacterFlags } from '../../character/flags.js'
 import { assemblePlayerCombatState, toCarry } from '../../combat/assemblePlayerCombatState.js'
 import type { DiceSpec } from '../../combat/dice.js'
 import type { ItemDelivery } from '../../magic/castContext.js'
+import type { PlayerCombatState } from '../../combat/playerState.js'
 import type { ItemUseDeps } from '../itemUseDeps.js'
+import type { CastUnveilStep } from './castUnveil.js'
 import type { MagicCastEvent } from './castEvents.js'
 import { executeBuffSpell } from './executeBuffSpell.js'
 import { executeDebuffSpell } from './executeDebuffSpell.js'
@@ -49,87 +51,128 @@ export interface ItemSpellResult {
   readonly events: readonly ServerEvent[]
 }
 
+/** 계열 실행기 공용 입력 — 실행 시점에 다시 합성한 flags로 조립한 전투상태와 은신 해제 입력. */
+interface ItemSpellContext {
+  readonly exec: ItemSpellExecution
+  readonly common: Pick<ItemSpellExecution, 'casterId' | 'room' | 'now' | 'correlationId'>
+  readonly state: PlayerCombatState
+  /** 공격·디버프 실행기가 실행 직전에 투명을 풀 때 쓰는 입력(`release-before-execute`). */
+  readonly unveil: ReleaseBeforeExecute
+}
+
+type ReleaseBeforeExecute = Extract<CastUnveilStep, { readonly kind: 'release-before-execute' }>
+
 /** 계획(`none` 제외)을 계열 실행기로 실행한다. */
 export function executeItemSpell(
   deps: ItemUseDeps,
   prepared: Exclude<PreparedItemSpell, { kind: 'none' }>,
   exec: ItemSpellExecution,
 ): ItemSpellResult {
-  const { casterId, live, room, now, correlationId, registered, delivery } = exec
+  const ctx = itemSpellContext(exec)
+  switch (prepared.kind) {
+    case 'offensive':
+      return executeOffensiveItem(deps, prepared, ctx)
+    case 'support':
+      return executeSupportItem(deps, prepared, ctx)
+    case 'buff':
+      return executeBuffItem(deps, prepared, ctx)
+    case 'debuff':
+      return executeDebuffItem(deps, prepared, ctx)
+  }
+}
+
+/** 실행 시점 상태 — 넘겨받은 엔트리로 flags를 다시 합성하고 같은 carry로 전투상태를 다시 조립한다. */
+function itemSpellContext(exec: ItemSpellExecution): ItemSpellContext {
+  const { casterId, live, room, now, correlationId, registered } = exec
   const flags = composeCharacterFlags(live.character, now)
   const carry = registered === undefined ? undefined : toCarry(registered)
   const state = assemblePlayerCombatState(live, flags, carry)
-  const common = { casterId, room, now, correlationId }
-  const unveilInput = { casterId, live, flags, state, registered, now }
-
-  switch (prepared.kind) {
-    case 'offensive': {
-      const { spellNo, osp, spellName, target } = prepared
-      const result = executeOffensiveSpell(deps, {
-        ...common,
-        spell: { spellNo, osp, spellName },
-        target,
-        delivery,
-        unveil: { kind: 'release-before-execute', input: unveilInput },
-      })
-      return { succeeded: result.succeeded, events: stampCast(result.events, delivery) }
-    }
-    case 'support': {
-      const { spell, spellName, target } = prepared
-      const result = executeSupportSpell(deps, {
-        ...common,
-        live,
-        spell: { spell, spellName },
-        state,
-        target,
-        delivery,
-      })
-      const notice = omitCast(result.notice)
-      return {
-        succeeded: result.succeeded,
-        events: stampCast(result.events, delivery, (e) =>
-          e.outcome === 'restored' && notice !== undefined ? { ...e, notice } : e,
-        ),
-      }
-    }
-    case 'buff': {
-      const { rule, spellName, target } = prepared
-      const result = executeBuffSpell(deps, {
-        ...common,
-        live,
-        spell: { rule, spellName },
-        state,
-        target,
-        targetCharacter: prepared.targetCharacter ?? live.character,
-        delivery,
-      })
-      const notice = omitCast(result.notice)
-      return {
-        succeeded: result.succeeded,
-        events: stampCast(result.events, delivery, (e) =>
-          e.outcome === 'buffed' && notice !== undefined ? { ...e, notice } : e,
-        ),
-      }
-    }
-    case 'debuff': {
-      const { rule, spellName, creature } = prepared
-      const result = executeDebuffSpell(deps, {
-        ...common,
-        spell: { rule, spellName },
-        creature,
-        delivery,
-        unveil: { kind: 'release-before-execute', input: unveilInput },
-        itemDice: exec.itemDice,
-      })
-      const notice = omitCast(result.notice)
-      return {
-        succeeded: result.succeeded,
-        events: stampCast(result.events, delivery, (e) =>
-          e.outcome === 'debuffed' && notice !== undefined ? { ...e, notice } : e,
-        ),
-      }
-    }
+  return {
+    exec,
+    common: { casterId, room, now, correlationId },
+    state,
+    unveil: {
+      kind: 'release-before-execute',
+      input: { casterId, live, flags, state, registered, now },
+    },
   }
+}
+
+type PreparedOf<K extends CastablePreparedItemSpell['kind']> = Extract<
+  CastablePreparedItemSpell,
+  { readonly kind: K }
+>
+
+function executeOffensiveItem(
+  deps: ItemUseDeps,
+  prepared: PreparedOf<'offensive'>,
+  ctx: ItemSpellContext,
+): ItemSpellResult {
+  const { spellNo, osp, spellName, target } = prepared
+  const { delivery } = ctx.exec
+  const result = executeOffensiveSpell(deps, {
+    ...ctx.common,
+    spell: { spellNo, osp, spellName },
+    target,
+    delivery,
+    unveil: ctx.unveil,
+  })
+  return { succeeded: result.succeeded, events: stampCast(result.events, delivery) }
+}
+
+function executeSupportItem(
+  deps: ItemUseDeps,
+  prepared: PreparedOf<'support'>,
+  ctx: ItemSpellContext,
+): ItemSpellResult {
+  const { spell, spellName, target } = prepared
+  const { live, delivery } = ctx.exec
+  const result = executeSupportSpell(deps, {
+    ...ctx.common,
+    live,
+    spell: { spell, spellName },
+    state: ctx.state,
+    target,
+    delivery,
+  })
+  return withItemNotice(result, delivery, 'restored')
+}
+
+function executeBuffItem(
+  deps: ItemUseDeps,
+  prepared: PreparedOf<'buff'>,
+  ctx: ItemSpellContext,
+): ItemSpellResult {
+  const { rule, spellName, target } = prepared
+  const { live, delivery } = ctx.exec
+  const result = executeBuffSpell(deps, {
+    ...ctx.common,
+    live,
+    spell: { rule, spellName },
+    state: ctx.state,
+    target,
+    targetCharacter: prepared.targetCharacter ?? live.character,
+    delivery,
+  })
+  return withItemNotice(result, delivery, 'buffed')
+}
+
+function executeDebuffItem(
+  deps: ItemUseDeps,
+  prepared: PreparedOf<'debuff'>,
+  ctx: ItemSpellContext,
+): ItemSpellResult {
+  const { rule, spellName, creature } = prepared
+  const { delivery, itemDice } = ctx.exec
+  const result = executeDebuffSpell(deps, {
+    ...ctx.common,
+    spell: { rule, spellName },
+    creature,
+    delivery,
+    unveil: ctx.unveil,
+    itemDice,
+  })
+  return withItemNotice(result, delivery, 'debuffed')
 }
 
 /** 15~17단계 입력 — 은신 해제 뒤 실행 입력(아이템 주사위는 쓴 아이템에서 온다)과 그 아이템. */
@@ -167,6 +210,34 @@ export function castWithCommandSpellFail(
   const result = executeItemSpell(deps, prepared, { ...input, itemDice: object })
   if (!result.succeeded) return result.events
   return [...result.events, ...consume(deps, casterId, object, correlationId)]
+}
+
+/** notice를 싣는 계열 결과 형태 — 지원 restored·버프 buffed·디버프 debuffed. */
+type NoticedOutcome = 'restored' | 'buffed' | 'debuffed'
+type NoticedCast<O extends NoticedOutcome> = Extract<MagicCastEvent, { readonly outcome: O }>
+type WireNotice<O extends NoticedOutcome> = NonNullable<NoticedCast<O>['notice']>
+
+/**
+ * 계열 실행기 결과를 아이템 결과로 접는다 — 통지 키에서 `cast`를 빼고(`omitCast`), 응답 `magic:cast`마다 delivery를
+ * 싣고(`stampCast`), 결과 형태가 `outcome`인 이벤트에만 notice를 더한다.
+ */
+function withItemNotice<O extends NoticedOutcome>(
+  result: {
+    readonly succeeded: boolean
+    readonly events: readonly ServerEvent[]
+    readonly notice: NoInfer<WireNotice<O>> | 'cast'
+  },
+  delivery: ItemDelivery,
+  outcome: O,
+): ItemSpellResult {
+  const notice = omitCast(result.notice)
+  const isNoticed = (event: MagicCastEvent): event is NoticedCast<O> => event.outcome === outcome
+  return {
+    succeeded: result.succeeded,
+    events: stampCast(result.events, delivery, (event) =>
+      notice !== undefined && isNoticed(event) ? { ...event, notice } : event,
+    ),
+  }
 }
 
 /** 통지 키에서 `cast`를 뺀다 — cast 문구는 와이어에서 notice 생략으로 나타낸다. */

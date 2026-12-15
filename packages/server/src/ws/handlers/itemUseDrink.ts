@@ -95,7 +95,8 @@ export function createDrinkHandler(
 
     // 5. 특수 물약 — 효과·통지·소비 후 끝난다(6~17단계를 타지 않는다).
     if (F_ISSET(object.flags, OSPECI)) {
-      const effect = applySpecialPotion(deps, { live, room, now, object })
+      const effect = applySpecialPotion(deps, { live, room, now, object, correlationId })
+      if (!effect.ok) return effect.error
       const current = deps.liveRegistry.get(actor.characterId) ?? live
       const finished = finishDrink(
         deps,

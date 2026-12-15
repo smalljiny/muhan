@@ -3,6 +3,7 @@ import { StatIndex, type ServerEvent } from 'shared'
 import { FIGHTER, THIEF } from '../../combat/constants.js'
 import { F_SET, OSPECI } from '../../world/hexFlags.js'
 import { NO_FLAGS } from '../../world/roomFixtures.testutil.js'
+import { liveMissingError } from '../writeBackCaster.js'
 import { observer } from './castHandler.testutil.js'
 import {
   actor,
@@ -206,6 +207,24 @@ describe('item:drink — pdice 5 초인의 돌', () => {
 
     expect(characterOf(h).currentRoom).toBe(h.room.roomId)
     expect(typesOf(events)).toEqual(['item:consumed', 'inventory:removed'])
+  })
+
+  it('옮긴 뒤 문서 확정에서 라이브 엔트리가 없으면 error{internal}만 돌려주고 소비·통지하지 않는다', () => {
+    const to = makeOtherRoom()
+    const h = setupItemUse({
+      inventory: [special(5, { value: to.roomId })],
+      rooms: [to],
+      others: [observer()],
+    })
+    // 도착 훅이 라이브 엔트리를 지운 상황(세션 종료 경합) — 재배치는 이미 끝났다(부분 반영, attack 선례).
+    h.relocate.onRoomEntered.mockImplementation(() => h.liveRegistry.remove(actor.characterId))
+
+    const events = eventsOf(h.drink(drinkCommand({ objectId: 'sp-1' }), actor))
+
+    expect(events).toEqual([liveMissingError('d1')])
+    expect(h.marks).toEqual([])
+    const observed = h.sendToCharacter.mock.calls.filter(([, e]) => e.type === 'item:observed')
+    expect(observed).toEqual([])
   })
 
   it('관찰 통지는 옮긴 뒤 방에 간다(원본 broadcast_rom이 이동 뒤 rom_num을 읽는다)', () => {

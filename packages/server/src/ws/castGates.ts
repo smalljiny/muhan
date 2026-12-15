@@ -134,6 +134,9 @@ export type CastGateResult =
  */
 export const SPELL_NOT_WIRED_MESSAGE = '아직 쓸 수 없는 주문입니다.'
 
+/** 주문 카탈로그 누락 문구 — 표에는 있는데 `spellByNo`가 이름을 못 찾을 때의 `error{internal}` 문구(CAST 4계열·아이템 사용 공용). */
+export const SPELL_CATALOG_MISSING_MESSAGE = '주문 카탈로그 항목을 찾을 수 없습니다'
+
 /** 사람용 거부 문구 — 스펙 §3.3 표 원문 그대로. `Record`가 누락을 컴파일에서 막는다(attack.ts 선례). */
 const CAST_GATE_MESSAGES: Record<
   | 'blind'

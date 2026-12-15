@@ -8,13 +8,14 @@ import {
   type CastTargetSelector,
   checkCasterGates,
   resolveCastTarget,
+  SPELL_CATALOG_MISSING_MESSAGE,
 } from '../castGates.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { withLead } from '../invisibilityRelease.js'
 import { stampSpellCooldown } from '../stampSpellCooldown.js'
 import { castUnveil } from './castUnveil.js'
 import type { CastHandlerDeps } from './combatHandlerDeps.js'
-import { executeOffensiveSpell } from './executeOffensiveSpell.js'
+import { executeOffensiveSpell, type OffensiveTarget } from './executeOffensiveSpell.js'
 
 /** 공격 주문 경로 입력 — cast 핸들러가 게이트 ①~⑥·은신 해제를 마친 뒤의 스냅샷. */
 export interface OffensiveCastInput {
@@ -67,7 +68,7 @@ export function createCastOffensive(
   deps: CastHandlerDeps,
 ): (input: OffensiveCastInput, spellGate: OffensiveSpell) => ServerEvent | readonly ServerEvent[] {
   return (input, spellGate) => {
-    const { live, flags, registered, command, casterId, now, room, selector } = input
+    const { live, flags, registered, command, casterId, now, room } = input
     // 전투상태 순수 조립 — 진행 중 전투의 hp·mp·대기시간은 등록 상태에서 이어받는다. 등록은 게이트 뒤다.
     const assembled = assemblePlayerCombatState(
       live,
@@ -90,21 +91,8 @@ export function createCastOffensive(
       now,
       cause: 'offensive',
     })
-    const spellName = spellByNo(gate.spellNo)?.koreanName
-    if (spellName === undefined) {
-      const internal = makeErrorEvent(
-        'internal',
-        '주문 카탈로그 항목을 찾을 수 없습니다',
-        command.id,
-      )
-      return withLead(unveil.lead, internal)
-    }
-
-    // 대상 해석(부작용 없음) — 이름은 몬스터 먼저, 다음 플레이어. id는 해당 종류만(자기 자신 제외·사람 거부·MUNKIL).
-    const target = resolveCastTarget(deps, room, casterId, unveil.flags, selector)
-    if (target.kind === 'rejected') {
-      return withLead(unveil.lead, makeErrorEvent('rule_rejected', target.message, command.id))
-    }
+    const resolved = resolveOffensiveCast(deps, input, gate.spellNo, unveil.flags)
+    if (!resolved.ok) return withLead(unveil.lead, resolved.error)
 
     // 게이트 뒤 실행부(등록 → 실행 → 통지 → 반영 → 응답)는 공용 실행기가 맡는다.
     const { succeeded, events } = executeOffensiveSpell(deps, {
@@ -112,13 +100,42 @@ export function createCastOffensive(
       room,
       now,
       correlationId: command.id,
-      spell: { spellNo: gate.spellNo, osp: gate.osp, spellName },
+      spell: { spellNo: gate.spellNo, osp: gate.osp, spellName: resolved.spellName },
       delivery: 'cast',
-      target,
+      target: resolved.target,
       unveil: { kind: 'released', result: unveil },
     })
     // 대기시간(D6, 비영속) — 실행기가 반영을 마친 뒤의 등록 상태에 쓴다(규칙은 stampSpellCooldown JSDoc).
     if (succeeded) stampSpellCooldown(deps, casterId, unveil.state, now)
     return events
   }
+}
+
+type OffensiveCastResolution =
+  | { readonly ok: true; readonly spellName: string; readonly target: OffensiveTarget }
+  | { readonly ok: false; readonly error: ServerEvent }
+
+/**
+ * 투명 해제 뒤 이름·대상 해석(부작용 없음) — 카탈로그 누락은 `error{internal}`, 대상 거부는 `error{rule_rejected}`.
+ * 대상 이름은 몬스터 먼저, 다음 플레이어. id는 해당 종류만(자기 자신 제외·사람 거부·MUNKIL). `flags`는 해제 뒤 값이다.
+ */
+function resolveOffensiveCast(
+  deps: CastHandlerDeps,
+  input: OffensiveCastInput,
+  spellNo: number,
+  flags: string,
+): OffensiveCastResolution {
+  const { command, room, casterId, selector } = input
+  const spellName = spellByNo(spellNo)?.koreanName
+  if (spellName === undefined) {
+    return {
+      ok: false,
+      error: makeErrorEvent('internal', SPELL_CATALOG_MISSING_MESSAGE, command.id),
+    }
+  }
+  const target = resolveCastTarget(deps, room, casterId, flags, selector)
+  if (target.kind === 'rejected') {
+    return { ok: false, error: makeErrorEvent('rule_rejected', target.message, command.id) }
+  }
+  return { ok: true, spellName, target }
 }
