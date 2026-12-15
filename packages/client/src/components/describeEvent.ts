@@ -29,7 +29,8 @@
 // 이름의 받침에 따라 조사를 고르지 않고 두 형태를 함께 적는다.
 //
 // 아이템 이벤트(item:*·inventory:removed)의 문구는 describeItemEvent.ts가 맡는다(#224 G7). inventory:added는
-// 별도 문구 없이 기본(원시 JSON) 표시를 따른다.
+// 별도 문구 없이 기본(원시 JSON) 표시를 따른다. 착용 이벤트(item:equipped 등·inventory:updated)와
+// inventory:snapshot{equipment}는 describeEquipEvent.ts가 맡는다(v27).
 // inventory:snapshot은 reason으로 가른다(#222 spec §3.5).
 // - list(소지품 조회 응답): `equipped: false`만 남긴 뒤 이웃한 같은 이름을 `<이름> N개`(N≥2)로 묶어 쉼표로
 //   나열하고 마침표로 끝낸다 — `소지품: A, B 2개.`. 남은 항목이 없으면 `소지품: 없음.`.
@@ -134,8 +135,9 @@ import {
   type UnveilCause,
 } from 'shared/protocol'
 import { describeBuffCast, describeBuffObserved, describeBuffReceived } from './buffMessages'
+import { describeEquipEvent } from './describeEquipEvent'
 import { describeItemEvent } from './describeItemEvent'
-import { formatNameGroup, groupAdjacentNames } from './groupAdjacentNames'
+import { formatNameList } from './groupAdjacentNames'
 
 type CombatRoundEvent = Extract<ServerEvent, { type: 'combat:round' }>
 type CombatAttackedEvent = Extract<ServerEvent, { type: 'combat:attacked' }>
@@ -215,6 +217,8 @@ export function describeEvent(
   }
   const itemText = describeItemEvent(event)
   if (itemText !== undefined) return itemText
+  const equipText = describeEquipEvent(event)
+  if (equipText !== undefined) return equipText
   if (event.type === 'inventory:snapshot') {
     return describeInventorySnapshot(event)
   }
@@ -620,9 +624,7 @@ function describeInventorySnapshot(event: InventorySnapshotEvent): string | null
   if (event.reason === 'entry') return null
   const carriedNames = event.items.filter((item) => !item.equipped).map((item) => item.name)
   if (carriedNames.length === 0) return '소지품: 없음.'
-  const groups = groupAdjacentNames(carriedNames)
-  const entries = groups.map(formatNameGroup)
-  return `소지품: ${entries.join(', ')}.`
+  return `소지품: ${formatNameList(carriedNames)}.`
 }
 
 // null 조각(해당 사항 없음)을 빼고 separator로 잇는다.

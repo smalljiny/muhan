@@ -681,6 +681,7 @@ export function createLiveWorldWiring(
     resolveActorFlags,
     sendToRoom,
     releaseStealth,
+    combatRegistry,
   })
 
   // 소지품 조회 의존 — 읽기 전용이라 레지스트리 조회와 실명 판정 시계만 싣는다.

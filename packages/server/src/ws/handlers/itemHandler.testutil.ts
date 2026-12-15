@@ -4,6 +4,8 @@ import { createLiveCharacterRegistry } from '../../world/liveCharacterRegistry.j
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { makeRoom, NO_FLAGS } from '../../world/roomFixtures.testutil.js'
 import { setHidden } from '../../character/personalityFlags.js'
+import { createCombatRegistry } from '../../combat/combatRegistry.js'
+import { assemblePlayerCombatState } from '../../combat/assemblePlayerCombatState.js'
 import type { SendToRoom } from '../roomBroadcast.js'
 import type { ReleaseStealth } from '../stealthRelease.js'
 import type { ItemCommandDeps } from '../itemCommandDeps.js'
@@ -93,8 +95,20 @@ export function setupItemHandler(options: ItemHandlerSetupOptions = {}) {
     sendToRoom,
     releaseStealth,
     logger: { error: vi.fn() },
+    combatRegistry: createCombatRegistry(),
   }
-  return { deps, registry, room, marks, sendToRoom }
+  /**
+   * 재조립 호출 횟수 단언 준비 — 등록된 행위자 엔트리로 전투상태를 조립해 등록한 **뒤** `combatRegistry.register`
+   * spy를 만들어 돌려준다(사전 등록 호출은 spy 기록에 들어가지 않는다). `refreshCombatState`는 등록 상태가
+   * 있을 때만 `register`를 부르므로, 이 헬퍼 없이는 "재조립하지 않음"과 "등록 상태 없음"을 구별할 수 없다.
+   */
+  const seedCombatState = () => {
+    const live = registry.get(ACTOR_ID)
+    if (live === undefined) throw new Error('seedCombatState: 행위자가 등록돼 있지 않다')
+    deps.combatRegistry.register(assemblePlayerCombatState(live, NO_FLAGS))
+    return vi.spyOn(deps.combatRegistry, 'register')
+  }
+  return { deps, registry, room, marks, sendToRoom, seedCombatState }
 }
 
 /** 송신기 호출들을 `recipientId` 기준으로 풀어 그 사람이 실제로 받을 이벤트 목록을 돌려준다(본인 제외 반영). */

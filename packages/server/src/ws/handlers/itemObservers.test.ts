@@ -20,6 +20,7 @@ const DROP: ItemObservedPayload = {
   itemNames: ['장검'],
   containerName: null,
   amount: null,
+  wearflag: null,
 }
 
 function setup(overrides: { name?: string; flags?: Record<string, string> } = {}) {

@@ -1,4 +1,4 @@
-import type { Character, ClientCommand, ObjectInstance, RoomNode } from 'shared'
+import type { Character, ClientCommand, ObjectInstance, RoomNode, ServerEvent } from 'shared'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
@@ -10,11 +10,11 @@ import {
   SACRIFICE_GOLD,
   type DropOutcome,
 } from '../../items/drop.js'
-import { floorInstanceIdOf, toFloorItem } from '../../items/toFloorItem.js'
 import type { ItemCommandDeps } from '../itemCommandDeps.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
-import { roomViewFor, sendItemObservers, type ItemObservedPayload } from './itemObservers.js'
+import { sendItemObservers, type ItemObservedPayload } from './itemObservers.js'
+import { moveCarriedToFloor } from './carriedToFloor.js'
 import { handleDropAll } from './dropAll.js'
 import {
   resolveLiveScope,
@@ -71,30 +71,29 @@ const REJECT_MESSAGES: Record<RejectKind, string> = {
 
 /** 버린 물건의 관찰 통지 내용. */
 function droppedObserved(object: ObjectInstance): ItemObservedPayload {
-  return { action: 'drop', itemNames: [object.name], containerName: null, amount: null }
+  return {
+    action: 'drop',
+    itemNames: [object.name],
+    containerName: null,
+    amount: null,
+    wearflag: null,
+  }
 }
 
-/** 일반 방 버리기 — 바닥 아이템을 먼저 만든 뒤(순수) 상태를 바꾼다. */
+/** 일반 방 버리기 — 바닥 이동은 공용 원시 조각(`moveCarriedToFloor`)이 한다. */
 function dropObject(
   deps: ItemCommandDeps,
   live: LiveCharacter,
   room: RoomNode,
   object: ObjectInstance,
 ): HandlerResult {
-  const characterId = live.character._id
-  const floor = toFloorItem(object, floorInstanceIdOf(object._id))
-
-  // 상태 변경은 여기서부터다 — 아래 단계는 던지지 않는다.
-  deps.liveRegistry.register({ ...live, inventory: withoutObject(live.inventory, object) })
-  room.items.push(floor)
-  deps.markObjectDeleted(object._id)
-
-  sendItemObservers(deps, room, characterId, droppedObserved(object), { roomView: true })
-  return [
-    { type: 'inventory:removed', ids: [object._id] },
-    { type: 'item:dropped', items: [object.name], sacrificed: false, all: false },
-    roomViewFor(deps, room, characterId),
-  ]
+  const result: ServerEvent = {
+    type: 'item:dropped',
+    items: [object.name],
+    sacrificed: false,
+    all: false,
+  }
+  return moveCarriedToFloor(deps, live, room, object, droppedObserved(object), result)
 }
 
 /** 제물 방 버리기(RDUMPR) — 물건을 없애고 금화·경험치를 더한다. 바닥은 바뀌지 않는다. */

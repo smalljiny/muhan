@@ -101,6 +101,7 @@ describe('createDropHandler — 일반 방 버리기', () => {
       itemNames: ['장검'],
       containerName: null,
       amount: null,
+      wearflag: null,
     })
     expect(receivedBy(sendToRoom, ACTOR_ID)).toEqual([])
   })

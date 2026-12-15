@@ -1,4 +1,9 @@
 import { z } from 'zod'
+import {
+  isWearflagOnlyForSingleWear,
+  WEARFLAG_ONLY_FOR_SINGLE_WEAR,
+  wearflagSchema,
+} from './equipEvents.js'
 import { occupantRefShape } from './occupantRef.js'
 
 /**
@@ -15,7 +20,7 @@ import { occupantRefShape } from './occupantRef.js'
  * 일부 실패 안내는 본인 반환 배열 끝에 붙고, 상태가 하나도 바뀌지 않으면 error 하나만 보낸다.
  */
 
-// 소지품 제거 델타 — 본인 소지품에서 빠진 항목(버림·넣음·OCNDES 소멸·제물)의 id 목록이다. **본인에게만**
+// 소지품 제거 델타 — 본인 소지품에서 빠진 항목(버림·넣음·OCNDES 소멸·제물·착용 소각·무장/쥐기 튕김)의 id 목록이다. **본인에게만**
 // 결과 이벤트보다 먼저 보낸다. 클라는 각 id를 소지품 상태에서 뺀다(inventory:added의 짝).
 export const inventoryRemovedEventSchema = z.strictObject({
   type: z.literal('inventory:removed'),
@@ -73,20 +78,48 @@ export const itemGotAllEventSchema = z.strictObject({
   gold: z.int().min(0).nullable(),
 })
 
+// 착용 계열 action(wear·remove·wield·hold·bounce)은 이름이 하나 이상이고 컨테이너·금액이 없다(`냥` 버리기·넣기·꺼내기
+// 전용 필드).
+const EQUIP_OBSERVED_ACTIONS: ReadonlySet<string> = new Set([
+  'wear',
+  'remove',
+  'wield',
+  'hold',
+  'bounce',
+])
+function isEquipObservedShape(e: {
+  action: string
+  itemNames: readonly string[]
+  containerName: string | null
+  amount: number | null
+}): boolean {
+  if (!EQUIP_OBSERVED_ACTIONS.has(e.action)) return true
+  return e.itemNames.length >= 1 && e.containerName === null && e.amount === null
+}
+const EQUIP_OBSERVED_SHAPE = {
+  message: '착용 계열 action은 itemNames가 하나 이상이고 containerName·amount가 null이어야 한다',
+}
+
 // 아이템 관찰자 통지 — 같은 방의 **본인을 뺀** 점유자 전원에게 1건씩(sendToRoom 본인 제외). action은 행동
-// (줍기·버리기·넣기·꺼내기), itemNames는 대상 이름 목록, containerName은 넣기·꺼내기의 컨테이너 이름(그 밖은
+// (줍기·버리기·넣기·꺼내기·착용 계열), itemNames는 대상 이름 목록, containerName은 넣기·꺼내기의 컨테이너 이름(그 밖은
 // null), amount는 `냥` 버리기 금액(그 밖은 null)이다. `냥` 버리기는 itemNames가 비고 amount를 싣는다 —
 // 그래서 itemNames가 비어 있으면 amount가 null이 아니어야 한다. 방 목록 변화는 함께 오는 world:room이 알린다.
 // 행위자 이름이 해석되지 않으면 서버가 이 통지를 생략한다.
+// v27에서 착용 계열 action(wear·remove·wield·hold·bounce)과 필수 필드 wearflag를 더했다. wearflag는 단일
+// 착용(wear, 이름 하나)일 때만 그 아이템의 wearflag(문구 선택용)이고, `모두` 착용과 그 밖의 action은 null이다.
+// 착용 계열 action은 이름이 하나 이상이고 containerName·amount가 null이다.
 export const itemObservedEventSchema = z
   .strictObject({
     type: z.literal('item:observed'),
     actor: z.strictObject(occupantRefShape),
-    action: z.enum(['get', 'drop', 'put', 'take']),
+    action: z.enum(['get', 'drop', 'put', 'take', 'wear', 'remove', 'wield', 'hold', 'bounce']),
     itemNames: z.array(z.string()),
     containerName: z.string().nullable(),
     amount: z.int().min(1).nullable(),
+    wearflag: wearflagSchema,
   })
   .refine((e) => e.itemNames.length >= 1 || e.amount !== null, {
     message: 'itemNames가 비어 있으면 amount가 있어야 한다',
   })
+  .refine(isEquipObservedShape, EQUIP_OBSERVED_SHAPE)
+  .refine((e) => isWearflagOnlyForSingleWear(e, e.itemNames), WEARFLAG_ONLY_FOR_SINGLE_WEAR)

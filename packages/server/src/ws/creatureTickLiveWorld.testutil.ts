@@ -4,6 +4,7 @@ import {
   serverEventSchema,
   type Character,
   type CreatureInstance,
+  type ObjectInstance,
   type RoomNode,
   type ServerEvent,
 } from 'shared'
@@ -163,6 +164,11 @@ export interface HarnessOptions {
    * 실제 호출자 경유로 재현한다. `revive` 노드는 그대로 돌려주지만 어떤 리졸버도 찾지 못한다.
    */
   readonly omitReviveRoom?: boolean
+  /**
+   * 진입 소지품(캐릭터 id → 소유 문서). `characterRepo.hydrateInventory`가 그 배열의 복사본을 돌려주므로
+   * 진입(hydrate → place)이 이 착용품으로 전투상태를 조립한다. 미지정 캐릭터는 빈 소지품이다.
+   */
+  readonly inventories?: Readonly<Record<string, readonly ObjectInstance[]>>
   readonly seeds: readonly Character[]
 }
 
@@ -276,7 +282,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     liveRegistry,
     characterRepo: {
       findById: (id) => Promise.resolve(seeds.get(id) ?? null),
-      hydrateInventory: () => Promise.resolve([]),
+      hydrateInventory: (id) => Promise.resolve([...(options.inventories?.[id] ?? [])]),
     },
     spawnTemplates: worldRuntime.templates,
     alloc: worldRuntime.alloc,

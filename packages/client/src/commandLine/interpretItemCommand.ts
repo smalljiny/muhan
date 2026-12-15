@@ -2,9 +2,9 @@
 // 동사 종류가 아니라 인자 수로 가른다 — 1인자는 바닥 줍기·버리기, 2인자 이상은 꺼내기·넣기이고 셋째 이후
 // 인자는 버린다(D10). 와이어가 받지 못하는 서수·금액은 보내지 않고 원본 실패 문구로 거부한다(D6).
 
-import { COMMAND_ORDINAL_MAX, COMMAND_TARGET_MAX, type ClientCommand } from 'shared/protocol'
+import { ALL_WORD, type NameForm, toNameForm, truncateTarget } from './argForms.js'
 import type { ParsedArg, ParsedCommandLine } from './tokenizeCommandLine.js'
-import type { CommandLineInterpretation } from './types.js'
+import { command, reject, type CommandLineInterpretation } from './types.js'
 
 /** 클라이언트에서 끝나는 거부의 원본 문구(스펙 §3.1·§3.3). */
 export const ITEM_LOCAL_REJECT = {
@@ -19,13 +19,11 @@ export const ITEM_LOCAL_REJECT = {
   putContainerMissing: '그런 물건은 없습니다.',
 } as const
 
-const ALL_WORD = '모두'
 const ALL_PREFIX = '모든'
 const MONEY_SUFFIX = '냥'
 /** atol이 읽는 앞부분 — 앞 공백류(C isspace)를 건너뛴 뒤 부호 하나와 ASCII 숫자. */
 const ATOL_PREFIX = /^[ \t\n\v\f\r]*([+-]?[0-9]+)/
 
-type NameForm = { target: string; ordinal?: number }
 type AllForm = { all: true; target?: string }
 type ItemForm = NameForm | AllForm
 type ContainerForm = { containerTarget: string; containerOrdinal?: number }
@@ -37,34 +35,6 @@ type ContainerCommandSpec = {
   container: ParsedArg
   containerMissing: string
   itemMissing: string
-}
-
-/** 인자를 와이어 접두 상한(UTF-16 길이 32) 안으로 자른다. 서로게이트 쌍 글자는 쪼개지 않는다. */
-function truncateTarget(word: string): string {
-  let truncated = ''
-  for (const ch of word) {
-    if (truncated.length + ch.length > COMMAND_TARGET_MAX) break
-    truncated += ch
-  }
-  return truncated
-}
-
-function reject(message: string): CommandLineInterpretation {
-  return { kind: 'reject', message }
-}
-
-function command(cmd: ClientCommand): CommandLineInterpretation {
-  return { kind: 'command', command: cmd }
-}
-
-/** 와이어 서수 범위(1~COMMAND_ORDINAL_MAX) 안인지 — 0·음수·±Infinity는 밖이다. */
-function isOrdinalInRange(ordinal: number): boolean {
-  return Number.isInteger(ordinal) && ordinal >= 1 && ordinal <= COMMAND_ORDINAL_MAX
-}
-
-/** 서수 1은 생략 시 기본값과 같으므로 싣지 않는다. */
-function isDefaultOrdinal(ordinal: number): boolean {
-  return ordinal === 1
 }
 
 /** `모두`·`모든[X]` 판정. `모든`·`모든모두`는 필터 없는 전체다(오라클 926·1057, EQUAL 빈 접두). */
@@ -80,17 +50,16 @@ function toItemForm(arg: ParsedArg): ItemForm | null {
   const word = truncateTarget(arg.word)
   const allForm = toAllForm(word)
   if (allForm) return allForm
-  if (!isOrdinalInRange(arg.ordinal)) return null
-  return isDefaultOrdinal(arg.ordinal) ? { target: word } : { target: word, ordinal: arg.ordinal }
+  return toNameForm(word, arg.ordinal)
 }
 
 /** 컨테이너 지목 — 서수는 버리지 않고 범위 밖이면 null(컨테이너 문구로 거부된다). */
 function toContainerForm(arg: ParsedArg): ContainerForm | null {
-  if (!isOrdinalInRange(arg.ordinal)) return null
-  const containerTarget = truncateTarget(arg.word)
-  return isDefaultOrdinal(arg.ordinal)
-    ? { containerTarget }
-    : { containerTarget, containerOrdinal: arg.ordinal }
+  const nameForm = toNameForm(truncateTarget(arg.word), arg.ordinal)
+  if (!nameForm) return null
+  return nameForm.ordinal === undefined
+    ? { containerTarget: nameForm.target }
+    : { containerTarget: nameForm.target, containerOrdinal: nameForm.ordinal }
 }
 
 /** 1인자 drop의 `냥` 판정 — 글자 수 2 이상이고 냥으로 끝난다(원본 len > 2 바이트). */

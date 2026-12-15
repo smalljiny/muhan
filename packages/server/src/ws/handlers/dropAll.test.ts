@@ -111,6 +111,7 @@ describe('handleDropAll — 일반 방', () => {
       itemNames: ['장검', '방패'],
       containerName: null,
       amount: null,
+      wearflag: null,
     })
     expect(receivedBy(sendToRoom, ACTOR_ID)).toEqual([])
   })

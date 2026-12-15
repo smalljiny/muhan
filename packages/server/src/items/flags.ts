@@ -25,7 +25,7 @@ export const OENCHA = 14
 export const OSIZE1 = 19
 /** 크기 게이트 저비트 — OSIZE2(command3.c:168, ×1 가중). */
 export const OSIZE2 = 20
-/** 랜덤 인챈트 대상 — ORENCH(착용 시 rand_enchant 적용). */
+/** 랜덤 인챈트 대상 — ORENCH(템플릿에서 객체를 만들 때 load_obj 직후 rand_enchant 적용, object.c:258). 착용은 부르지 않는다. */
 export const ORENCH = 21
 /** 착용 가능 표식 — OWEARS. */
 export const OWEARS = 23
@@ -80,8 +80,10 @@ const SMALL_RACES: readonly number[] = [GNOME, HOBBIT, DWARF]
 const MEDIUM_RACES: readonly number[] = [HUMAN, ELF, HALFELF, ORC]
 
 /**
- * 성별 착용 허용 — 오라클 command3.c:67-74.
+ * 성별 착용 허용 — 오라클 command3.c:67-74를 옮긴 초기 판정.
  * ONOFEM 세트 + 여성이면 거부, ONOMAL 세트 + 남성이면 거부. 그 외 허용.
+ * @deprecated 착용 게이트는 wear.ts의 PMALES 기준 판정(성별 미설정 0도 남성 아님)을 쓴다. 이 함수는 성별 0을
+ * 허용하므로 오라클과 다르다 — 새 호출부에서 쓰지 않는다.
  */
 export function genderAllowed(flags: string, gender: number): boolean {
   if (F_ISSET(flags, ONOFEM) && gender === FEMALE) return false

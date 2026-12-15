@@ -67,6 +67,11 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'item:put': false,
   'item:taken': false,
   'item:gotAll': false,
+  'inventory:updated': false,
+  'item:equipped': false,
+  'item:unequipped': false,
+  'item:burned': false,
+  'item:bounced': false,
   // 스탯 스냅샷은 스탯 패널이 그린다(로그 줄 없음).
   'character:stats': false,
   // 본인 설정 목록·해제 결과 — 비전투 본인 조작 결과라 이벤트 로그에 남는다(world:hid 선례, #198).

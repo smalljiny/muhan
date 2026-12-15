@@ -116,6 +116,7 @@ function observed(itemName: string) {
     itemNames: [itemName],
     containerName: '자루',
     amount: null,
+    wearflag: null,
   }
 }
 

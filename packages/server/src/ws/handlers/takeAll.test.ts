@@ -138,6 +138,7 @@ function observed(itemNames: readonly string[]) {
     itemNames,
     containerName: '자루',
     amount: null,
+    wearflag: null,
   }
 }
 

@@ -90,14 +90,31 @@ const containerShape = {
   containerOrdinal: targetOrdinalPayloadSchema.shape.ordinal,
 }
 
-/** 물건 이름·서수·`all` 필드 — item:get·item:drop·item:put·item:take가 공유한다. */
-const itemNameAllShape = {
+/** 물건 이름·서수 필드 — `all` 형태가 없는 item:wield·item:hold가 쓴다. */
+const itemNameShape = {
   target: targetOrdinalPayloadSchema.shape.target.optional(),
   ordinal: targetOrdinalPayloadSchema.shape.ordinal,
+}
+
+/** 물건 이름·서수·`all` 필드 — item:get·item:drop·item:put·item:take·item:wear·item:remove가 공유한다. */
+const itemNameAllShape = {
+  ...itemNameShape,
   all: z.literal(true).optional(),
 }
 
-const ITEM_FORM_MESSAGE = 'id·target·all 중 정확히 하나가 필요하고, ordinal은 이름 지목일 때만 허용한다'
+/**
+ * `all`이면 이름 필터(target)를 싣지 않는다 — 착용·벗기에는 `모든X` 필터가 없다(D10). hasExactlyOneItemForm은
+ * `all`+target을 이름 필터로 허용하므로 item:wear·item:remove는 이 술어를 덧붙인다.
+ */
+function hasNoTargetWithAll(command: ItemFormFields): boolean {
+  return command.all !== true || command.target === undefined
+}
+
+const ITEM_FORM_MESSAGE =
+  'id·target·all 중 정확히 하나가 필요하고, ordinal은 이름 지목일 때만 허용한다'
+const ALL_TARGET_MESSAGE = 'all은 target과 함께 올 수 없다'
+const ITEM_NAME_FORM_MESSAGE =
+  'id·target 중 정확히 하나가 필요하고, ordinal은 이름 지목일 때만 허용한다'
 const CONTAINER_MESSAGE =
   'containerObjectId·containerInstanceId·containerTarget 중 정확히 하나가 필요하고, containerOrdinal은 containerTarget이 있을 때만 허용한다'
 
@@ -289,6 +306,52 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   // 이 id를 correlationId로 반향한다.
   z.strictObject({
     type: z.literal('inventory:list'),
+    id: z.string().optional(),
+  }),
+  // 착용·벗기 명령 — 소지품의 물건을 입거나(item:wear, 미착용 지목) 벗는다(item:remove, 착용품 지목). 지목은
+  // id·이름·`all` 중 정확히 하나이고 item:drop과 같은 술어를 쓴다. `모든X` 필터가 없어 `all`은 target과 함께
+  // 올 수 없다(D10). 게이트·저주 판정은 전부 서버가 담당한다. id는 상관 키(선택) — 결과 이벤트는 상태
+  // 이벤트라 상관 키를 싣지 않고, 거부 시 error 이벤트가 이 id를 correlationId로 반향한다.
+  z
+    .strictObject({
+      type: z.literal('item:wear'),
+      ...itemNameAllShape,
+      objectId: commandIdSchema.optional(),
+      id: z.string().optional(),
+    })
+    .refine(hasExactlyOneItemForm('objectId'), { message: ITEM_FORM_MESSAGE })
+    .refine(hasNoTargetWithAll, { message: ALL_TARGET_MESSAGE }),
+  z
+    .strictObject({
+      type: z.literal('item:remove'),
+      ...itemNameAllShape,
+      objectId: commandIdSchema.optional(),
+      id: z.string().optional(),
+    })
+    .refine(hasExactlyOneItemForm('objectId'), { message: ITEM_FORM_MESSAGE })
+    .refine(hasNoTargetWithAll, { message: ALL_TARGET_MESSAGE }),
+  // 무장·쥐기 명령 — `all` 형태가 없어 키 자체를 두지 않는다(strict가 거부). 같은 술어가 `all` 미정의로
+  // id·이름 중 정확히 하나를 강제한다. id는 상관 키(선택, 거부 error의 correlationId로 반향).
+  z
+    .strictObject({
+      type: z.literal('item:wield'),
+      ...itemNameShape,
+      objectId: commandIdSchema.optional(),
+      id: z.string().optional(),
+    })
+    .refine(hasExactlyOneItemForm('objectId'), { message: ITEM_NAME_FORM_MESSAGE }),
+  z
+    .strictObject({
+      type: z.literal('item:hold'),
+      ...itemNameShape,
+      objectId: commandIdSchema.optional(),
+      id: z.string().optional(),
+    })
+    .refine(hasExactlyOneItemForm('objectId'), { message: ITEM_NAME_FORM_MESSAGE }),
+  // 장비 조회 명령 — 인자가 없다(inventory:list 선례). 실명 거부와 투영은 서버가 담당하고, 응답은
+  // inventory:snapshot{reason:'equipment'} 상태 이벤트다. id는 상관 키(선택, 거부 error로 반향).
+  z.strictObject({
+    type: z.literal('equipment:list'),
     id: z.string().optional(),
   }),
   // 도망 명령 — 인자가 없다(inventory:list 선례). 출구 선택(후보 필터·순차 굴림)·비전투 판정·경험치 손실·

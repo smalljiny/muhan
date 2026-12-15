@@ -93,6 +93,7 @@ describe('assembleItemCommandDeps', () => {
       resolveActorFlags: vi.fn(() => ''),
       sendToRoom: vi.fn(),
       releaseStealth: vi.fn(),
+      combatRegistry: { get: vi.fn(), register: vi.fn() },
     }
     return { bundle, parts }
   }
@@ -112,12 +113,14 @@ describe('assembleItemCommandDeps', () => {
     expect(deps.resolveActorFlags).toBe(parts.resolveActorFlags)
     expect(deps.sendToRoom).toBe(parts.sendToRoom)
     expect(deps.releaseStealth).toBe(parts.releaseStealth)
+    expect(deps.combatRegistry).toBe(parts.combatRegistry)
   })
 
   it('원시 markDirty를 핸들러 deps에 싣지 않는다(의존 키 전수 고정)', () => {
     const { bundle, parts } = inputs()
 
     expect(Object.keys(assembleItemCommandDeps(bundle, parts)).sort()).toEqual([
+      'combatRegistry',
       'liveRegistry',
       'logger',
       'markCharacterDirty',

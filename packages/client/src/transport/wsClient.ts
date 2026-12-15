@@ -1,12 +1,13 @@
 // WebSocket 전송 레이어 — 순수 TS(프레임워크 비의존). React UI는 subscribe/getSnapshot을
 // useSyncExternalStore로 소비한다. 송신 전 clientCommandSchema 검증, 수신 후 serverEventSchema parse,
 // hello→ready 버전 협상, 세션 상태(phase·characterList·activePrompt·lastError·본인 characterId)와
-// 방 상태(room) 노출, selectCharacter/replyPrompt/move 사용자 조작 기반 명령, attack/getItem/dropItem/cast/train/listInventory/flee/hide/upDmg/setOption/clearOption/say
+// 방 상태(room) 노출, selectCharacter/replyPrompt/move 사용자 조작 기반 명령, attack/getItem/dropItem/removeItem/cast/train/listInventory/flee/hide/upDmg/setOption/clearOption/say
 // 게임 명령, debug:echo 송신을 제공한다. 송신은 소켓이 OPEN일 때만 하고, 실패는 false + errors 기록으로 알린다.
 // 방 상태는 world:room 스냅샷으로 교체되고, 그 사이 world:presence 델타가 점유자·알림(notices)을 고친다.
 // 스탯 상태(stats)는 character:stats 스냅샷으로만 통째로 교체되고, 재연결 중에도 직전 값을 유지한다.
 // 본인 인벤 상태(inventory)는 inventory:snapshot으로 통째로 교체되고, inventory:added가 index 위치에 끼우며
-// progress:studied가 소비 항목을, inventory:removed가 나열한 항목을 뺀다(inventoryState.ts). 재연결 중에도 직전 값을 유지한다.
+// progress:studied가 소비 항목을, inventory:removed가 나열한 항목을 빼고, inventory:updated가 같은 id 항목을
+// 제자리 교체한다(inventoryState.ts). 재연결 중에도 직전 값을 유지한다.
 // lastError 수명: transient 오류는 해제 집합 이벤트(errorLifetime.ts의 CLEARS_TRANSIENT_ERROR, refresh 표지가 붙은
 // world:room 제외) 처리 뒤 지우고,
 // sticky 오류(unauthorized·forbidden)는 새 transient 오류로 덮어쓰지 않고 dismissError()로만 지운다.
@@ -26,7 +27,7 @@ import {
 } from 'shared/protocol'
 import { appendBounded } from './appendBounded.js'
 import { clearsTransientErrorOn, isStickyError } from './errorLifetime.js'
-import { insertAt, removeById, type InventoryState } from './inventoryState.js'
+import { insertAt, removeById, replaceById, type InventoryState } from './inventoryState.js'
 import { applyPresence } from './presence.js'
 
 /** 스냅샷 events가 유지하는 최근 수신 이벤트 건수 상한. */
@@ -157,9 +158,10 @@ export interface WsClientSnapshot {
    */
   stats: StatsState | null
   /**
-   * 본인 소지품(착용품 포함). 진입 전에는 null이고, inventory:snapshot(entry·list) 수신마다 items 순서
+   * 본인 소지품(착용품 포함). 진입 전에는 null이고, inventory:snapshot(entry·list·equipment) 수신마다 items 순서
    * 그대로 통째로 교체된다. inventory:added는 index 위치에 끼운 새 배열로(길이보다 크면 끝에 붙인다),
-   * progress:studied는 consumedObjectId 항목을 뺀 새 배열로 고친다. null인 동안 델타는 무시한다 —
+   * progress:studied는 consumedObjectId 항목을 뺀 새 배열로, inventory:updated는 같은 id 항목을 제자리 교체한
+   * 새 배열로 고친다. null인 동안 델타는 무시한다 —
    * 진입 스냅샷이 곧 기준을 세운다. 재연결 구간에는 직전 값을 유지하고 새 진입 스냅샷이 교체한다(stats 선례).
    */
   inventory: InventoryState | null
@@ -335,6 +337,11 @@ export class WsClient {
     return this.send({ type: 'item:drop', objectId })
   }
 
+  /** 벗기 명령 송신 — 본인 착용품을 objectId로 지목한다(D16). 프레임 형태는 dropItem과 같다. send 반환값 계약을 따른다. */
+  removeItem(objectId: string): boolean {
+    return this.send({ type: 'item:remove', objectId })
+  }
+
   /** 시전 명령 송신. 대상 종류에 맞는 id 필드 하나만 싣고, self면 대상 필드를 싣지 않는다. 빈 spell은 차단된다. */
   cast(spell: string, target: CastTarget): boolean {
     switch (target.kind) {
@@ -486,6 +493,14 @@ export class WsClient {
         const inventory = this.snapshot.inventory
         if (inventory === null) break
         const next = event.ids.reduce(removeById, inventory)
+        if (next !== inventory) this.setInventory(next)
+        break
+      }
+      case 'inventory:updated': {
+        // 같은 id 항목을 제자리 교체한다. 모르는 id는 건너뛰고, 하나도 맞지 않으면 같은 참조라 통지하지 않는다.
+        const inventory = this.snapshot.inventory
+        if (inventory === null) break
+        const next = event.items.reduce(replaceById, inventory)
         if (next !== inventory) this.setInventory(next)
         break
       }

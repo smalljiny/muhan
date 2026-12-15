@@ -19,7 +19,8 @@
 // item:taken: `당신은 <container>에서 <items>을(를) 꺼냅니다.`(877·1137) + gold가 있으면
 //   `당신은 이제 <gold>냥을 가지고 있습니다.`(891·1109). items가 비면(`모두` 꺼내기 금화만) 금화 문장만.
 // item:gotAll: `당신은 <items>을(를) 줍습니다.`(1025) + 금화 문장(1027).
-// item:observed(같은 방 다른 점유자의 관찰): action별 한 문장. 본인은 결과 이벤트로 받으므로 selfCharacterId로
+// item:observed(같은 방 다른 점유자의 관찰): action별 한 문장. 착용 계열 action(wear·remove·wield·hold·bounce)은
+//   describeEquipEvent.ts의 describeEquipObserved에 위임한다. 본인은 결과 이벤트로 받으므로 selfCharacterId로
 //   가르지 않는다. 목적어는 amount가 있으면 `<amount>냥을`(`냥` 버리기는 itemNames가 비고 amount를 싣는다),
 //   아니면 `<목록>을(를)`이다.
 //   - get: `<actor>이(가) <목적어> 줍습니다.`(804·1024)
@@ -31,7 +32,8 @@
 // inventory:removed: 로그 줄을 쓰지 않는다(null) — 소지품 상태 갱신만 한다.
 // inventory:added는 별도 문구 없이 기본(원시 JSON) 표시를 따른다(아이템 이벤트로 다루지 않는다).
 import type { ServerEvent } from 'shared/protocol'
-import { formatNameGroup, groupAdjacentNames } from './groupAdjacentNames'
+import { describeEquipObserved, isEquipObserved } from './describeEquipEvent'
+import { formatNameList } from './groupAdjacentNames'
 
 type ItemObservedEvent = Extract<ServerEvent, { type: 'item:observed' }>
 type ItemPutEvent = Extract<ServerEvent, { type: 'item:put' }>
@@ -54,7 +56,7 @@ export function describeItemEvent(event: ServerEvent): string | null | undefined
       return `당신은 ${event.itemName}을(를) 줍습니다.`
     case 'item:dropped':
       return joinSentences([
-        `당신은 ${formatNames(event.items)}을(를) 버렸습니다.`,
+        `당신은 ${formatNameList(event.items)}을(를) 버렸습니다.`,
         event.sacrificed ? (event.all ? SACRIFICE_ALL_TEXT : SACRIFICE_TEXT) : null,
       ])
     case 'item:droppedGold':
@@ -65,11 +67,15 @@ export function describeItemEvent(event: ServerEvent): string | null | undefined
       return describeItemTaken(event)
     case 'item:gotAll':
       return joinSentences([
-        `당신은 ${formatNames(event.items)}을(를) 줍습니다.`,
+        `당신은 ${formatNameList(event.items)}을(를) 줍습니다.`,
         goldSentence(event.gold),
       ])
     case 'item:observed':
-      return describeItemObserved(event) ?? JSON.stringify(event)
+      // 착용 계열 action(v27)은 착용 문구 모듈이 그린다.
+      return (
+        (isEquipObserved(event) ? describeEquipObserved(event) : describeItemObserved(event)) ??
+        JSON.stringify(event)
+      )
     case 'inventory:removed':
       return null
     default:
@@ -81,10 +87,10 @@ function describeItemPut(event: ItemPutEvent): string {
   const container = event.containerName
   return joinSentences([
     event.items.length > 0
-      ? `당신은 ${formatNames(event.items)}을(를) ${container} 안에 넣습니다.`
+      ? `당신은 ${formatNameList(event.items)}을(를) ${container} 안에 넣습니다.`
       : null,
     event.destroyed.length > 0
-      ? `${formatNames(event.destroyed)}을(를) ${container}이(가) 삼켜 버려 흔적도 없이 사라집니다!`
+      ? `${formatNameList(event.destroyed)}을(를) ${container}이(가) 삼켜 버려 흔적도 없이 사라집니다!`
       : null,
   ])
 }
@@ -92,7 +98,7 @@ function describeItemPut(event: ItemPutEvent): string {
 function describeItemTaken(event: ItemTakenEvent): string {
   return joinSentences([
     event.items.length > 0
-      ? `당신은 ${event.containerName}에서 ${formatNames(event.items)}을(를) 꺼냅니다.`
+      ? `당신은 ${event.containerName}에서 ${formatNameList(event.items)}을(를) 꺼냅니다.`
       : null,
     goldSentence(event.gold),
   ])
@@ -113,6 +119,14 @@ function describeItemObserved(event: ItemObservedEvent): string | null {
       return container === null ? null : `${actor} ${object} ${container}안에 넣었습니다.`
     case 'take':
       return container === null ? null : `${actor} ${container}에서 ${object} 꺼냅니다.`
+    // 착용 계열 관찰(v27)은 describeItemEvent가 describeEquipObserved로 넘긴다 — 여기로 오지 않는다.
+    // 명시 case로 두어 새 action이 늘면 망라 검사가 컴파일 오류로 드러나게 한다.
+    case 'wear':
+    case 'remove':
+    case 'wield':
+    case 'hold':
+    case 'bounce':
+      return null
   }
 }
 
@@ -120,16 +134,11 @@ function describeItemObserved(event: ItemObservedEvent): string | null {
 function observedObject(event: ItemObservedEvent): string | null {
   if (event.amount !== null) return `${event.amount}냥을`
   if (event.itemNames.length === 0) return null
-  return `${formatNames(event.itemNames)}을(를)`
+  return `${formatNameList(event.itemNames)}을(를)`
 }
 
 function goldSentence(gold: number | null): string | null {
   return gold === null ? null : `당신은 이제 ${gold}냥을 가지고 있습니다.`
-}
-
-// 이웃한 같은 이름을 묶어 쉼표로 잇는다.
-function formatNames(names: readonly string[]): string {
-  return groupAdjacentNames(names).map(formatNameGroup).join(', ')
 }
 
 // null 조각을 빼고 문장을 공백 하나로 이어 한 줄로 만든다.

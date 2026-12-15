@@ -180,7 +180,7 @@ function commitTakeAll(
       deps,
       room,
       character._id,
-      { action: 'take', itemNames, containerName, amount: null },
+      { action: 'take', itemNames, containerName, amount: null, wearflag: null },
       { roomView: false },
     )
   }

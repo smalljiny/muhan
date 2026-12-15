@@ -11,3 +11,13 @@ export type CommandLineInterpretation =
   | { kind: 'command'; command: ClientCommand }
   | { kind: 'reject'; message: string }
   | { kind: 'passthrough' }
+
+/** 원문 거부 결과. */
+export function reject(message: string): CommandLineInterpretation {
+  return { kind: 'reject', message }
+}
+
+/** 와이어 명령 결과. */
+export function command(cmd: ClientCommand): CommandLineInterpretation {
+  return { kind: 'command', command: cmd }
+}

@@ -28,6 +28,14 @@ import {
   itemPutEventSchema,
   itemTakenEventSchema,
 } from './itemEvents.js'
+import { inventoryItemViewSchema } from './inventoryItemView.js'
+import {
+  inventoryUpdatedEventSchema,
+  itemBouncedEventSchema,
+  itemBurnedEventSchema,
+  itemEquippedEventSchema,
+  itemUnequippedEventSchema,
+} from './equipEvents.js'
 
 /**
  * 주문 지식 비트마스크의 바이트 폭 — `progress:studied`의 `spells` 길이와 `spellNo` 상한이 함께 파생한다.
@@ -98,21 +106,6 @@ const wireAttackSchema = z.strictObject({
   fumble: z.boolean(),
   durabilityHit: z.boolean(),
   weaponDropped: z.boolean(),
-})
-
-/**
- * 소지품 한 항목의 와이어 형태 — inventory:snapshot `items[]`와 inventory:added `item`이 이 상수 하나를
- * 직접 참조한다(wireAttackSchema 관용구 — 스냅샷과 델타가 어긋나지 않게).
- * - id: 아이템 인스턴스 id. 학습 소비(progress:studied.consumedObjectId)·후속 제거 델타가 같은 id로 짝짓는다.
- * - name: 표시 이름. 실명·OINVIS와 무관하게 그대로 싣는다(spec D12·D14).
- * - equipped·slot: 착용 여부와 착용 슬롯. 착용하지 않았으면 slot은 null이다 — 누락이 아니라 null로 명시한다.
- * adjustment는 싣지 않는다(spec D8 — PDMAGI 관찰자 전용 정보라 상태 이벤트에 섞지 않는다).
- */
-export const inventoryItemViewSchema = z.strictObject({
-  id: z.string().min(1),
-  name: z.string(),
-  equipped: z.boolean(),
-  slot: z.int().nullable(),
 })
 
 /**
@@ -479,11 +472,12 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   // 소지품 스냅샷 — 착용품을 포함한 본인 인벤 전체(spec §3.5). reason으로 발생 경로를 가른다.
   // - entry: 신규 진입·재연결 때 world:room 다음에 1회 보내는 상태 동기화. 이벤트 로그에 쓰지 않는다(D12).
   // - list: inventory:list 명령 응답. 클라가 "소지품: …" 문구를 쓴다.
+  // - equipment: equipment:list 명령 응답. items는 list와 같은 소지품 전체 투영이다(착용품 포함).
   // 델타가 아니라 스냅샷이라 놓친 inventory:added가 있어도 다음 스냅샷에서 수렴한다(world:room 선례).
   // correlationId는 싣지 않는다 — 상태 이벤트라 거부만 error로 상관 키를 반향한다.
   z.strictObject({
     type: z.literal('inventory:snapshot'),
-    reason: z.enum(['entry', 'list']),
+    reason: z.enum(['entry', 'list', 'equipment']),
     items: z.array(inventoryItemViewSchema),
   }),
   // 소지품 추가 델타 — 본인 인벤에 아이템 하나가 들어왔을 때 발생시킨다(줍기·꺼내기). 짝인 제거 델타는
@@ -501,6 +495,11 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   itemPutEventSchema,
   itemTakenEventSchema,
   itemGotAllEventSchema,
+  inventoryUpdatedEventSchema,
+  itemEquippedEventSchema,
+  itemUnequippedEventSchema,
+  itemBurnedEventSchema,
+  itemBouncedEventSchema,
   // 도망 결과 — combat:flee 명령이 출구 판정까지 간 경우 **본인에게만** 1회 발생시킨다(핸들러 반환).
   // 비전투 등 명령 전제가 틀린 거부는 이 이벤트가 아니라 error{rule_rejected}다.
   // 자동 도주 경로(#198)도 같은 이벤트를 낸다 — 몬스터 근접 명중 뒤 도망수치·공포 판정이 도망하면 연결 계층이
@@ -597,7 +596,12 @@ export type ErrorCode = z.infer<typeof errorCodeSchema>
 export type ServerEvent = z.infer<typeof serverEventSchema>
 export type InventoryItemView = z.infer<typeof inventoryItemViewSchema>
 export type UnveilCause = z.infer<typeof unveilCauseSchema>
-export { buffEffectKindSchema, debuffEffectKindSchema, isWellFormedMagicObserved }
+export {
+  buffEffectKindSchema,
+  debuffEffectKindSchema,
+  inventoryItemViewSchema,
+  isWellFormedMagicObserved,
+}
 export type { BuffEffectKind, DebuffEffectKind, MagicObservedEvent, SupportEffect, SupportTarget }
 
 /**

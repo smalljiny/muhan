@@ -298,6 +298,7 @@ describe('handleGetAll — 관찰자 통지', () => {
       itemNames,
       containerName: null,
       amount: null,
+      wearflag: null,
     }
   }
 

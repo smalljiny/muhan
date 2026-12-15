@@ -70,7 +70,7 @@ function sendToObservers(
     deps,
     room,
     actorId,
-    { action: 'get', itemNames: [item.name], containerName: null, amount: null },
+    { action: 'get', itemNames: [item.name], containerName: null, amount: null, wearflag: null },
     { roomView: true },
   )
 }

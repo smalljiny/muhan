@@ -50,3 +50,8 @@ export function orderEquipped(items: readonly InventoryItemView[]): readonly Equ
     equipped.filter((item) => item.slot === slot).map((item) => ({ label, item })),
   )
 }
+
+/** 착용 항목 한 줄 문구(`머리 투구`) — 장비 조회 로그와 인벤토리 패널이 같이 쓴다. */
+export function formatEquippedEntry({ label, item }: EquippedEntry): string {
+  return `${label} ${item.name}`
+}

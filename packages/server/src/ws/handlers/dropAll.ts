@@ -60,6 +60,7 @@ function droppedObserved(objects: readonly ObjectInstance[]): ItemObservedPayloa
     itemNames: objects.map((object) => object.name),
     containerName: null,
     amount: null,
+    wearflag: null,
   }
 }
 

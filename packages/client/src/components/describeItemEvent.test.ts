@@ -21,6 +21,7 @@ function observed(overrides: Partial<ItemObservedEvent> = {}): ItemObservedEvent
     itemNames: ['단검'],
     containerName: null,
     amount: null,
+    wearflag: null,
     ...overrides,
   }
 }

@@ -53,6 +53,7 @@ describe('serverEventSchema (아이템 이벤트)', () => {
       itemNames: ['37냥'],
       containerName: null,
       amount: null,
+      wearflag: null,
     }
 
     it('actor·action·itemNames·containerName·amount를 그대로 싣고 통과한다', () => {
@@ -83,7 +84,7 @@ describe('serverEventSchema (아이템 이벤트)', () => {
       ['actor 미지 필드', { actor: { characterId: 'char-1', name: '무한도사', kind: 'player' } }],
       ['itemNames 원소 문자열 아님', { itemNames: [37] }],
       ['미지 필드', { correlationId: 'g1' }],
-      ['action 열거 밖', { action: 'wear' }],
+      ['action 열거 밖', { action: 'eat' }],
       ['itemNames 빈 배열이면서 amount null', { itemNames: [] }],
       ['amount 0', { amount: 0 }],
       ['amount 소수', { amount: 1.5 }],

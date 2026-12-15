@@ -308,6 +308,7 @@ describe('createGetHandler — 금화 줍기 성공', () => {
       itemNames: ['37냥'],
       containerName: null,
       amount: null,
+      wearflag: null,
     })
     expect(observedCall?.[2]?.has(ACTOR_ID)).toBe(true)
     expect(roomCall?.[0]).toBe(room)
@@ -514,6 +515,7 @@ describe('createGetHandler — 일반 아이템 줍기 성공', () => {
       itemNames: ['장검'],
       containerName: null,
       amount: null,
+      wearflag: null,
     })
     expect(eventFor(sendToRoom.mock.calls[1]?.[1])).toMatchObject({ type: 'world:room', items: [] })
     for (const call of sendToRoom.mock.calls) {

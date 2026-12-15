@@ -60,7 +60,7 @@ describe('App 소지품 버려 버튼', () => {
 
     const region = screen.getByRole('region', { name: '소지품' })
     const equipped = within(region).getByRole('list', { name: '착용 장비' })
-    expect(within(equipped).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(equipped).queryByRole('button', { name: '버려' })).not.toBeInTheDocument()
     expect(within(region).getAllByRole('button', { name: '버려' })).toHaveLength(2)
   })
 

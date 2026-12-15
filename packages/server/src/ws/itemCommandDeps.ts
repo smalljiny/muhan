@@ -2,6 +2,7 @@ import { ObjectId } from 'mongodb'
 import type { MarkObjectDeleted, RawMarkDirty } from '../save/markObjectDeleted.js'
 import { createMarkObjectDirty, type MarkObjectDirty } from '../save/markObjectDirty.js'
 import type { GetHandlerDeps } from './handlers/get.js'
+import type { RefreshCombatStateDeps } from './refreshCombatState.js'
 
 /**
  * 아이템 명령(줍기·버리기·넣기·꺼내기) 공용 의존 묶음(D13).
@@ -12,7 +13,8 @@ import type { GetHandlerDeps } from './handlers/get.js'
  */
 
 /**
- * 줍기 deps에 버리기·넣기·꺼내기의 "지우는 쪽" 마킹 둘을 더한 공용 묶음.
+ * 줍기 deps에 버리기·넣기·꺼내기의 "지우는 쪽" 마킹 둘과 착용 계열 명령의 전투상태 재조립 의존(`combatRegistry`,
+ * 스펙 D20 — 착용 집합이 바뀌면 등록된 전투상태를 다시 조립한다)을 더한 공용 묶음.
  *
  * 마킹 seam 선택 원칙(D8 "더하는 쪽 먼저, 지우는 쪽 나중"): 명령 하나가 물건을 옮길 때 물건이 **새로 생기는
  * 쪽**(새 소유 문서·물건이 들어가는 컨테이너·보상 받는 캐릭터)은 일반 seam(`markObjectDirty`·
@@ -21,12 +23,13 @@ import type { GetHandlerDeps } from './handlers/get.js'
  * 자리를 유지하므로, 앞 명령이 남긴 같은 키가 빠지는 쪽 write를 더하는 쪽보다 앞당기는 것을 꼬리 이동이 막는다
  * (`DirtyTracker.markDirtyRelocating`). 보장 범위는 `docs/specs/save-policy.md` D8 절을 따른다.
  */
-export type ItemCommandDeps = GetHandlerDeps & {
-  /** objects 툼스톤 마킹 — 학습 경로(studyDeps)와 **같은 인스턴스**다(#3, 꼬리 이동 seam). */
-  readonly markObjectDeleted: MarkObjectDeleted
-  /** 내용물이 빠지는 컨테이너 문서 마킹(꺼내기) — 꼬리 이동 seam으로 조립한 objects 문서 마킹이다. */
-  readonly markObjectDirtyRelocating: MarkObjectDirty
-}
+export type ItemCommandDeps = GetHandlerDeps &
+  RefreshCombatStateDeps & {
+    /** objects 툼스톤 마킹 — 학습 경로(studyDeps)와 **같은 인스턴스**다(#3, 꼬리 이동 seam). */
+    readonly markObjectDeleted: MarkObjectDeleted
+    /** 내용물이 빠지는 컨테이너 문서 마킹(꺼내기) — 꼬리 이동 seam으로 조립한 objects 문서 마킹이다. */
+    readonly markObjectDirtyRelocating: MarkObjectDirty
+  }
 
 /** 조립 재료 중 묶음 원재료 — 라이브 레지스트리·시계·logger와 원시 markDirty seam(`LiveWorldWiringBundle`의 부분집합). */
 export interface ItemCommandDepsBundle {
@@ -49,6 +52,7 @@ export type ItemCommandDepsParts = Pick<
   | 'resolveActorFlags'
   | 'sendToRoom'
   | 'releaseStealth'
+  | 'combatRegistry'
 >
 
 /** 새 소유 문서 `_id` — Mongo ObjectId 16진 문자열이다(spec §3.4, 저장소 `_id` 정렬과 같은 체계). */

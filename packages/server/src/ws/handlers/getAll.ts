@@ -121,7 +121,7 @@ function commitGetAll(
     deps,
     room,
     character._id,
-    { action: 'get', itemNames, containerName: null, amount: null },
+    { action: 'get', itemNames, containerName: null, amount: null, wearflag: null },
     { roomView: true },
   )
   return [

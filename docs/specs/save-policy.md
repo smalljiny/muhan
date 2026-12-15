@@ -214,6 +214,13 @@ pending은 save 계층이 검증 없이 보관한 원시 스냅샷(`unknown`)이
 | 컨테이너에서 꺼내기 | `markObjectDirty(새 문서)` → (소유 컨테이너면) `markObjectDirtyRelocating(컨테이너)`. 금화는 `markCharacterDirty`가 새 문서 자리다 |
 | `모두` 줍기·`모두` 꺼내기 | 새 문서마다 `markObjectDirty`(삽입 순서) → (금화) `markCharacterDirty` → (꺼내기의 소유 컨테이너) `markObjectDirtyRelocating(컨테이너)` 1회 |
 | `모두` 버리기·`모두` 넣기 | `모두` 버리기는 `markObjectDeleted`×N(제물 방은 `markCharacterDirty` 먼저). `모두` 넣기는 (들어간 것이 있으면) `markObjectDirty(컨테이너)` 1회 → `markObjectDeleted`×(넣음+소멸) |
+| 착용·무장·쥐기(`모두` 착용 포함) | 착용 상태가 바뀐 문서마다 `markObjectDirty`(`모두` 착용은 소지품 순서) |
+| 벗기(`모두` 포함) | 벗은 문서마다 `markObjectDirty`(`모두` 벗기는 슬롯 순서) |
+| 소각(착용·무장) | `markObjectDeleted(아이템)` 1회 |
+| 튕김(무장·쥐기) | `markObjectDeleted(아이템)` 1회(아이템은 비영속 바닥으로 간다). 튕김(착용)은 상태가 그대로라 마킹이 없다 |
+| 착용 장비 조회 | 마킹 없음 |
+
+**착용 계열 마킹(#201, 입어·벗어·무장·쥐어)** — 아이템이 소지품 안에서 같은 문서의 `equipped`·`slot`만 바꾸므로 더하는 쪽·지우는 쪽 쌍이 없어 위 D8의 순서 제약이 걸리지 않는다. 바뀐 문서마다 `markObjectDirty`(일반 seam, upsert)만 부르고 한 명령이 문서를 옮기지 않는다. 캐릭터 문서는 바뀌지 않아 장비 처리는 `markCharacterDirty`를 부르지 않는다(은신 해제 헬퍼가 같은 명령에서 남기는 캐릭터 마킹은 장비 처리와 별개다). 소각·무장·쥐기 튕김은 소지품에서 문서가 빠지므로 `markObjectDeleted`(툼스톤, 꼬리 이동)다. 저장 전에 문서마다 `objectSchema`·유효 슬롯을 검사해 하나라도 실패하면 마킹 없이 `error{internal}`로 끝난다. 착용 상태(`equipped`·`slot`)는 objects 문서에 영속되고 저장 뒤 새 앱으로 재접속하면 그대로 유지된다. 마킹·순서 기준은 [`items-equipment.md`](items-equipment.md) §착용·벗기·무장·쥐기·장비 명령이다.
 
 버린 아이템의 objects 문서는 툼스톤으로 삭제되고(`markObjectDeleted`의 꼬리 이동이 같은 flush에서 먼저 마킹된 upsert 뒤로 툼스톤을 옮긴다) 다시 주우면 새 `_id`의 문서가 생긴다. **방 바닥과 바닥 컨테이너 내용물은 영속하지 않는다**(#196 D9). 바닥에 버린 아이템·바닥 컨테이너에 넣은 아이템은 서버를 재시작하면 사라지고 `roomStates`에는 아이템이 없다. 바닥 컨테이너에 넣는 순간 아이템의 objects 문서가 삭제되므로 그 뒤에는 어떤 저장 경로에도 남지 않는다.
 

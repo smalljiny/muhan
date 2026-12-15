@@ -320,6 +320,7 @@ describe('describeEvent item events', () => {
     itemNames: ['37냥'],
     containerName: null,
     amount: null,
+    wearflag: null,
   }
 
   afterEach(() => {

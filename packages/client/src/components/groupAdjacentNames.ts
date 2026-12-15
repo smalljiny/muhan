@@ -23,3 +23,8 @@ export function groupAdjacentNames(names: readonly string[]): readonly NameGroup
 export function formatNameGroup({ name, count }: NameGroup): string {
   return count >= 2 ? `${name} ${count}개` : name
 }
+
+/** 이웃한 같은 이름을 묶어 쉼표로 잇는다(`단검 2개, 방패`). */
+export function formatNameList(names: readonly string[]): string {
+  return groupAdjacentNames(names).map(formatNameGroup).join(', ')
+}
