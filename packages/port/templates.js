@@ -82,6 +82,17 @@ function readCreature(b, base = 0) {
   };
 }
 
+/*
+ * `short carry[10]`@438 소지 슬롯 읽기. 원소는 아이템 템플릿 번호, 0은 빈칸이다.
+ * 몬스터 템플릿(creatures.json)에만 싣는다 — readCreature는 방 파일 몬스터(parseRoom.js)도
+ * 함께 쓰므로 여기에 넣지 않는다(스펙 D6). 매 호출 새 배열을 돌려준다.
+ */
+function readCarry(b, base = 0) {
+  const carry = [];
+  for (let i = 0; i < 10; i++) carry.push(b.readInt16LE(base + CRT.carry + i * 2));
+  return carry;
+}
+
 // oracle.c와 글자 단위로 동일한 정규 라인
 function lineObj(b, base, i) {
   const o = (k) => base + OBJ[k];
@@ -111,7 +122,7 @@ function lineCrt(b, base, i) {
     `flagshex=${hexFixed(b, c('flags'), 8)} spellshex=${hexFixed(b, c('spells'), 16)}`;
 }
 
-module.exports = { readObject, readCreature, readKeys, SZ, OBJ, CRT };
+module.exports = { readObject, readCreature, readCarry, readKeys, SZ, OBJ, CRT };
 
 // CLI: node templates.js obj|crt <file> [count]  → 정규 라인 출력
 if (require.main === module) {
