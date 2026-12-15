@@ -7,7 +7,6 @@ import { createMoveHandler } from './handlers/move.js'
 import { createHideHandler } from './handlers/hide.js'
 import { buildSessionLiveWorld } from './liveWorldBinding.js'
 import { createLiveWorldWiring } from './liveWorldWiring.js'
-import type { UpDmgExpiryWiringDeps } from './upDmgExpiryWiring.js'
 import {
   makeCharacter,
   makeRoom,
@@ -15,21 +14,6 @@ import {
   type BundleHarness,
   makeBundle,
 } from './liveWorldWiring.testutil.js'
-
-// 만료 슬롯 처리기 생성 pass-through spy — `.harness/rules/testing.md` "비즈니스 로직 mock 금지"의 문서화된
-// 예외다(combatWiring.test.ts 관례). 처리기는 루틴을 클로저에 가둬 슬롯 쪽 참조를 관찰할 창구가 없으므로,
-// 생성 인자만 잡아 두고 실제 구현에 위임한다(동작 불변). 잠력격발 명령 deps와의 참조 동일성(D21)에 쓴다.
-const expiryHandlerSpy = vi.hoisted(() => ({ deps: [] as UpDmgExpiryWiringDeps[] }))
-vi.mock('./upDmgExpiryWiring.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./upDmgExpiryWiring.js')>()
-  return {
-    ...actual,
-    createUpDmgExpiryHandler: (deps: UpDmgExpiryWiringDeps) => {
-      expiryHandlerSpy.deps.push(deps)
-      return actual.createUpDmgExpiryHandler(deps)
-    },
-  }
-})
 
 /**
  * presence 방송기 연결 — 팩토리가 방송기를 **한 번** 만들어 이동(tryMoveDeps)·진입(entry.place)·
