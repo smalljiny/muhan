@@ -23,7 +23,7 @@
 |------|------|------|
 | `packages/shared/src/magic/` | `catalog.ts` | 주문 카탈로그 선언 테이블 — `SPELL_CATALOG`(56)·`OSPELL_GRID`(20)·`REALM`/`SPELL_NO` 상수·`spellByNo`/`ospellOf` O(1) 조회. read-only 메타데이터 단일 출처. |
 | `packages/server/src/magic/` | `caster.ts` | `Caster` 추상(몬스터·플레이어 공유 6필드) + `toCaster` 오버로드 어댑터. |
-| | `castContext.ts` | `CastContext` — `ResolveContext` + `gated` 한 필드. |
+| | `castContext.ts` | `CastContext` — `ResolveContext` + 판별 유니온 `DeliveryFields`(전달 경로 `delivery`와 거기서 파생한 `gated`, `delivery === 'cast'`일 때만 `true`). `castContextOf(base, delivery)`가 파생 규칙의 단일 지점이다. |
 | | `dispatch.ts` | `SpellDispatch<H>` — 주문번호 → 핸들러 O(1) 디스패처. 비-offensive는 `NOT_IMPLEMENTED` 마커. |
 | | `gate.ts` | 시전 게이트 — `evaluateGate`(순수)·`applyCastGate`(마나 소비). |
 | | `spellFail.ts` | 클래스별 `spell_fail` chance 테이블·굴림 + `rollsSpellFail` 전사계 집합 predicate. |
@@ -157,7 +157,7 @@ realm별 원시 누적경험치(`realm[]`)를 0-110 숙련 백분율로 환산�
 
 offensive effect는 **명중 굴림을 하지 않는다**(주문은 auto-hit). 따라서 combat `resolveAttack`의 hit path가 아니라 **데미지 적용·사망 부분만** 재사용한다. 마나 소비·`spell_fail`은 공통 코어 `castOffensiveAt`이 처리하고(아래 §공통 시전 코어), `offensiveSpell`은 그 **이후**의 데미지 산술과 tier5 도술사 검사를 담당한다.
 
-**bns 계산**(`computeBns`, gated 한정): `intBonus + trunc(mprofic(class, realm, osp.realm) / K)` 뒤 방 상성 보정. `K`는 `bonusType`별 나눗수(1→10, 2→6, 3→4). 방 상성은 osp.realm과 방 realm 플래그(RWATER/RFIRER/RWINDR/REARTH)를 대조해 동일 realm이면 강화(`×2`), 상극(물↔불·바람↔땅)이면 약화(`min(-bns, -5)`)한다.
+**bns 계산**(`computeBns`): 지능·숙련 항 `intBonus + trunc(mprofic(class, realm, osp.realm) / K)`은 gated(CAST)에서만 더하고 아이템 경로는 0으로 둔다. 방 상성 보정은 경로와 무관하게 그 뒤에 적용한다(#205 D9). `K`는 `bonusType`별 나눗수(1→10, 2→6, 3→4). 방 상성은 osp.realm과 방 realm 플래그(RWATER/RFIRER/RWINDR/REARTH)를 대조해 동일 realm이면 강화(`×2`), 상극(물↔불·바람↔땅)이면 약화(`min(-bns, -5)`)한다.
 
 **데미지 적용 순서**(`applySpellDamage`, magic1.c:1096-1170 원본):
 

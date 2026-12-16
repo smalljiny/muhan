@@ -509,7 +509,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 | 4 | 능력치 합이 상한 + 3 이하면 다섯 능력치 +1. 상한의 PHASTE·PPOWER·PMEDIT·PPRAYD 가산은 포트에 플래그가 없어 0이다 |
 | 5 | 아이템 `value` 방으로 이동(`relocateOccupant`, 출구 없는 문맥: 출발 무음·도착 announce). 레벨 제한(hilevel·lolevel)만 보고 입장 게이트는 적용하지 않는다. 목적지가 현재 방이면 효과 없음이다 |
 
-소비는 pdice 5만 충전 규칙(`shotscur` 감소, 1 미만이면 파괴)이고 나머지는 즉시 파괴한다. pdice 6(PPOISN)은 데이터에 없어 이식하지 않는다.
+소비는 pdice 5만 충전 규칙(`shotscur` 감소, 1 미만이면 파괴)이고 나머지는 즉시 파괴한다. pdice 2·4·5가 캐릭터 문서를 확정할 때 라이브 엔트리가 없으면(세션 종료 경합) `error{internal}`만 돌려주고 소비·관찰 통지를 하지 않는다. pdice 6(PPOISN)은 데이터에 없어 이식하지 않는다.
 
 **소비와 응답**: 마셔 성공은 본인 `[효과 이벤트, item:consumed{drink}, inventory:updated | inventory:removed]`와 관찰자 `item:observed{drink}`다. 읽어는 `item:consumed{read}` + `inventory:removed`이고 방 문구가 없다. 명령 단계 실패는 본인 `magic:cast{failed, delivery}` 뒤에 소비한다. zap은 소비 문구가 없어 `inventory:updated`만 보낸다(`InventoryItemView`에 `shotscur`가 없어 바뀐 항목만 알린다). 파괴는 `markObjectDeleted`(툼스톤)이고 착용품이면 착용에서도 빼고 전투상태를 다시 조립한다. 공격 주문 물약의 자기 대상은 관찰 통지가 없다. `use_output`은 객체 스키마에 없어 출력하지 않는다.
 
