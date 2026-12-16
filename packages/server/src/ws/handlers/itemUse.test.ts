@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { SPELL_NO, type ObjectInstance, type ServerEvent } from 'shared'
+import { SPELL_NO, type ExitEdge, type ObjectInstance, type ServerEvent } from 'shared'
 import { grantBlind } from '../../combat/statusEffects.js'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 import {
@@ -16,7 +16,10 @@ import {
   THRUST,
   WIELD,
 } from '../../items/taxonomy.js'
+import { hasFlag, XCLOSD, XCLOSS, XLOCKD, XLOCKS } from '../../world/door.js'
+import { exitFlags, makeExit } from '../../world/roomFixtures.testutil.js'
 import { knownSpells } from '../castFixtures.testutil.js'
+import { toInventoryItemView } from '../inventoryView.js'
 import { makeToughCreature, NOW } from './attack.testutil.js'
 import { observer } from './castHandler.testutil.js'
 import {
@@ -259,10 +262,7 @@ describe('item:use — 타입별 위임 표(:522-550)', () => {
     )
   })
 
-  it.each([
-    ['열쇠(문 열기는 #206 범위)', KEY],
-    ['기타', MISC],
-  ])(
+  it.each([['기타', MISC]])(
     '%s는 "그것을 어떻게 사용하시려구요?"로 거부하되 은신은 풀린다(:544-549, 해제가 switch 앞)',
     (_l, type) => {
       const h = setupItemUse({
@@ -279,6 +279,159 @@ describe('item:use — 타입별 위임 표(:522-550)', () => {
       expect(liveOf(h).character.hidden).toBeNull()
     },
   )
+})
+
+/**
+ * 열쇠(:544-545) — 오라클 `use`는 `cmnd`를 그대로 `unlock`에 넘긴다(스펙 §3.6, D7). as-shipped 특이 동작: 첫 인자
+ * (열쇠 이름)가 출구 이름으로, 둘째 인자(주문 대상 `castTarget`)가 열쇠 이름으로 해석된다. 판정·문구는 풀어
+ * 판정 표(`doorGates.ts`)의 것이다.
+ */
+describe('item:use — 열쇠는 같은 인자로 풀기에 위임(:544-545, as-shipped)', () => {
+  const KEY_NO = 7
+  const UNLOCK_WHAT = '무엇을 풀고 싶으세요?'
+  const UNLOCK_NO_KEY_ARG = '뭘 가지고 열려구요?'
+
+  /** 출구 — 닫고 잠글 수 있고(XCLOSS·XLOCKS) 닫히고 잠긴(XCLOSD·XLOCKD) 상태, 열쇠 번호 7. */
+  function lockedExit(name: string): ExitEdge {
+    return {
+      ...makeExit(name, exitFlags(XCLOSS, XLOCKS, XCLOSD, XLOCKD)),
+      key: KEY_NO,
+      ltime: 5,
+    }
+  }
+
+  /** 열쇠 소지품 — 번호 7, 충전 2. */
+  function doorKey(overrides: Partial<ObjectInstance> = {}): ObjectInstance {
+    return makeObjectInstance({
+      _id: 'key-1',
+      name: '문 열쇠',
+      type: KEY,
+      ndice: KEY_NO,
+      shotsmax: 3,
+      shotscur: 2,
+      use_output: '',
+      ...overrides,
+    })
+  }
+
+  /** 풀기 거부 단정 — 원문 하나, 은신 해제(:516)의 캐릭터 마킹 외 마킹·rng 없음. */
+  function expectUnlockRejected(
+    h: ItemUseHarness,
+    events: readonly ServerEvent[],
+    message: string,
+  ) {
+    expect(events).toEqual([{ type: 'error', code: 'rule_rejected', message, correlationId: 'u1' }])
+    expect(h.marks.filter(([kind]) => kind !== 'character')).toEqual([])
+    expect(h.rngSpy).not.toHaveBeenCalled()
+    expect(liveOf(h).character.hidden).toBeNull()
+  }
+
+  function setupKey(exit: ExitEdge | undefined, key = doorKey()): ItemUseHarness {
+    const h = setupItemUse({ inventory: [key], character: hidden })
+    if (exit !== undefined) h.room.exits.push(exit)
+    return h
+  }
+
+  it('열쇠 이름과 맞는 출구가 없으면 "무엇을 풀고 싶으세요?"로 거부되고 은신은 풀린다', () => {
+    const h = setupKey(lockedExit('북쪽'))
+
+    const events = run(h, useCommand({ target: '문', castTarget: '문' }))
+
+    expectUnlockRejected(h, events, UNLOCK_WHAT)
+  })
+
+  it('열쇠 이름이 잠긴 출구 이름의 접두이고 둘째 인자가 없으면 "뭘 가지고 열려구요?"다', () => {
+    const exit = lockedExit('문짝')
+    const h = setupKey(exit)
+
+    const events = run(h, useCommand({ target: '문' }))
+
+    expectUnlockRejected(h, events, UNLOCK_NO_KEY_ARG)
+    expect(hasFlag(exit.flags, XLOCKD)).toBe(true)
+  })
+
+  it('target과 castTarget이 출구·열쇠를 가리키면 문이 풀리고 열쇠가 1 소모된다', () => {
+    const exit = lockedExit('문')
+    const h = setupKey(exit)
+
+    const events = run(h, useCommand({ target: '문', castTarget: '문' }))
+
+    const spent = doorKey({ shotscur: 1 })
+    expect(events).toEqual([
+      { type: 'world:doorResult', action: 'unlock', exit: '문', succeeded: true },
+      { type: 'inventory:updated', items: [toInventoryItemView(spent)] },
+    ])
+    expect(hasFlag(exit.flags, XLOCKD)).toBe(false)
+    expect(exit.ltime).toBe(NOW)
+    expect(liveOf(h).inventory).toEqual([spent])
+    expect(h.markObjectDirty).toHaveBeenCalledTimes(1)
+    // :516 해제 뒤 풀기의 해제(command6.c:530)는 무동작이다 — revealed 방송은 1회다.
+    expect(h.broadcastVisibility).toHaveBeenCalledTimes(1)
+  })
+
+  it('target 서수는 출구 서수로, castOrdinal은 열쇠 서수로 넘긴다', () => {
+    const first = lockedExit('문')
+    const second = lockedExit('문')
+    const other = doorKey({ _id: 'key-0', ndice: KEY_NO + 1 })
+    const key = doorKey()
+    const h = setupItemUse({ inventory: [other, key], character: hidden })
+    h.room.exits.push(first, second)
+
+    // 첫 인자 '문' 서수 2 — 소지품에서도 둘째 열쇠(key-1)를 찾고, 출구도 둘째 '문'을 가리킨다.
+    const events = run(
+      h,
+      useCommand({ target: '문', ordinal: 2, castTarget: '문', castOrdinal: 2 }),
+    )
+
+    expect(events[0]).toEqual({
+      type: 'world:doorResult',
+      action: 'unlock',
+      exit: '문',
+      succeeded: true,
+    })
+    expect(hasFlag(first.flags, XLOCKD)).toBe(true)
+    expect(hasFlag(second.flags, XLOCKD)).toBe(false)
+  })
+
+  it('objectId로 지목하면 열쇠 이름을 출구 이름으로 넘기고 열쇠 인자는 없다', () => {
+    const exit = lockedExit('문 열쇠')
+    const h = setupKey(exit)
+
+    const events = run(h, useCommand({ objectId: 'key-1' }))
+
+    expectUnlockRejected(h, events, UNLOCK_NO_KEY_ARG)
+  })
+
+  it('objectId 지목이면 castTarget이 있어도 열쇠 인자로 넘기지 않는다', () => {
+    const exit = lockedExit('문 열쇠')
+    const h = setupKey(exit)
+
+    const events = run(h, useCommand({ objectId: 'key-1', castTarget: '문' }))
+
+    expectUnlockRejected(h, events, UNLOCK_NO_KEY_ARG)
+    expect(hasFlag(exit.flags, XLOCKD)).toBe(true)
+  })
+
+  it('objectId 지목의 출구 서수는 1이다 — 같은 이름 출구가 둘이면 첫째를 판정한다', () => {
+    const unlocked = { ...lockedExit('문 열쇠'), flags: exitFlags(XCLOSS, XLOCKS) }
+    const h = setupKey(unlocked)
+    h.room.exits.push(lockedExit('문 열쇠'))
+
+    const events = run(h, useCommand({ objectId: 'key-1' }))
+
+    expectUnlockRejected(h, events, '그것은 잠궈져 있지 않습니다.')
+  })
+
+  it.each([
+    ['instanceId', { instanceId: 'mob-1' }],
+    ['characterId', { characterId: 'char-9' }],
+  ])('instanceId·characterId는 열쇠 인자로 넘기지 않는다 — %s', (_l, fields) => {
+    const h = setupKey(lockedExit('문'))
+
+    const events = run(h, useCommand({ target: '문', ...fields }))
+
+    expectUnlockRejected(h, events, UNLOCK_NO_KEY_ARG)
+  })
 })
 
 describe('item:use — 사용 모두(:497-498)', () => {
