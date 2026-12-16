@@ -124,6 +124,53 @@ test('readCreature는 base 상대 오프셋으로 동작한다', () => {
   assert.deepEqual(readCreature(b, SZ.creature).keys, ['동굴']);
 });
 
+// --- 합성 버퍼: use_output(char[80]@220) — 열쇠 해제 문구 (door-commands 스펙 §3.5) ---
+// bfebc0c720bfefc0bd = '용의 울음'(EUC-KR).
+
+test('readObject는 use_output을 싣는다', () => {
+  const b = Buffer.alloc(SZ.object);
+  Buffer.from('bfebc0c720bfefc0bd', 'hex').copy(b, OBJ.use_output);
+  assert.equal(readObject(b).use_output, '용의 울음');
+});
+
+test('readObject는 use_output을 base 상대 오프셋으로 읽는다', () => {
+  const b = Buffer.alloc(SZ.object * 2);
+  Buffer.from('bfebc0c720bfefc0bd', 'hex').copy(b, SZ.object + OBJ.use_output);
+  assert.equal(readObject(b, 0).use_output, '');
+  assert.equal(readObject(b, SZ.object).use_output, '용의 울음');
+});
+
+test('use_output은 NUL에서 끝나고 비면 빈 문자열이다', () => {
+  const b = Buffer.alloc(SZ.object);
+  Buffer.from('41004242', 'hex').copy(b, OBJ.use_output); // 'A' NUL 'BB'
+  assert.equal(readObject(b).use_output, 'A');
+  assert.equal(readObject(Buffer.alloc(SZ.object)).use_output, '');
+});
+
+// NUL 없이 80B를 채우면 오프셋 300(value)의 바이트를 흡수하지 않아야 한다.
+test('use_output은 80바이트에서 잘리고 value(300)를 넘어 읽지 않는다', () => {
+  const b = Buffer.alloc(SZ.object);
+  b.fill(0x41, OBJ.use_output, OBJ.use_output + 80);
+  b.writeInt32LE(0x5a5a5a5a, OBJ.value); // 'ZZZZ'
+  const o = readObject(b);
+  assert.equal(o.use_output, 'A'.repeat(80));
+  assert.equal(o.value, 0x5a5a5a5a);
+  assert.equal(OBJ.use_output + 80, OBJ.value);
+});
+
+// 오라클 unlock은 `use_output[0]`이 참이면 문구를 보인다 — 공백 한 칸도 참이다(숨겨진 열쇠).
+test('use_output 공백 한 칸은 그대로 남는다', () => {
+  const b = Buffer.alloc(SZ.object);
+  b.write(' ', OBJ.use_output, 'latin1');
+  assert.equal(readObject(b).use_output, ' ');
+});
+
+test('readObject는 use_output을 flags 뒤에 둔다 (재생성 diff를 필드 추가로 한정)', () => {
+  const order = Object.keys(readObject(Buffer.alloc(SZ.object)));
+  assert.equal(order[order.indexOf('flags') + 1], 'use_output');
+  assert.equal(order.at(-1), 'use_output');
+});
+
 // --- 오프셋 lock (헤더 없이 key[3][20] 총 60B와 over-read가 없음을 증명) ---
 
 test('OBJ.key 오프셋은 오라클 160', () => {

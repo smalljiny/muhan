@@ -59,6 +59,10 @@ function readObject(b, base = 0) {
     magicpower: b.readInt8(o('magicpower')), magicrealm: b.readInt8(o('magicrealm')),
     special: b.readInt16LE(o('special')), questnum: b.readInt8(o('questnum')),
     flags: hexFixed(b, o('flags'), 8),
+    // 열쇠 해제 문구 `char use_output[80]`@220. trim하지 않는다 — 오라클 unlock은 `use_output[0]`이
+    // 참이면 문구를 보이므로 공백 한 칸(숨겨진 열쇠)도 비어 있지 않은 문구다. flags 뒤에 둬
+    // objects.json 재생성 diff를 필드 추가로 한정한다.
+    use_output: cstr(b, o('use_output'), 80),
   };
 }
 

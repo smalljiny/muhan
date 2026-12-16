@@ -25,11 +25,11 @@ const OFF = {
           traffic: 212, perm_mon: 216 },
   exit_: { name: 0, room: 20, flags: 22, key: 40 },
   // object 오프셋은 리터럴을 복제하지 않고 templates.js OBJ(오프셋 기준)에서 고른다 — 두 테이블이
-  // 따로 리터럴을 가지면 드리프트가 조용히 어긋난다. use_output·first_obj는 방 아이템에 싣지 않는다.
+  // 따로 리터럴을 가지면 드리프트가 조용히 어긋난다. first_obj(포인터)는 방 아이템에 싣지 않는다.
   object: pick(OBJ, [
     'name', 'description', 'key', 'value', 'type', 'flags',
     'weight', 'adjustment', 'shotsmax', 'shotscur', 'ndice', 'sdice', 'pdice',
-    'armor', 'wearflag', 'magicpower', 'magicrealm', 'special', 'questnum',
+    'armor', 'wearflag', 'magicpower', 'magicrealm', 'special', 'questnum', 'use_output',
   ]),
   creature: { name: 0, level: -1 /* 아래서 직접 계산 안 함, 이름만 */, rom_num: 458 },
 };
@@ -78,6 +78,9 @@ function parseObject(c) {
     magicrealm: b.readInt8(base + OFF.object.magicrealm),
     special: b.readInt16LE(base + OFF.object.special),
     questnum: b.readInt8(base + OFF.object.questnum),
+    // 열쇠 해제 문구(char[80]@220). templates.js readObject와 같게 trim하지 않는다(공백 한 칸도 문구).
+    // questnum 뒤·contains 앞에 둬 rooms/*.json diff를 필드 추가로 한정한다.
+    use_output: cstr(b, base + OFF.object.use_output, 80),
   };
   c.off += SZ.object;
   const cnt = c.i32();
