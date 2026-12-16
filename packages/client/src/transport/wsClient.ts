@@ -158,7 +158,7 @@ export interface WsClientSnapshot {
    */
   stats: StatsState | null
   /**
-   * 본인 소지품(착용품 포함). 진입 전에는 null이고, inventory:snapshot(entry·list·equipment) 수신마다 items 순서
+   * 본인 소지품(착용품 포함). 진입 전에는 null이고, inventory:snapshot(entry·list·equipment·death) 수신마다 items 순서
    * 그대로 통째로 교체된다. inventory:added는 index 위치에 끼운 새 배열로(길이보다 크면 끝에 붙인다),
    * progress:studied는 consumedObjectId 항목을 뺀 새 배열로, inventory:updated는 같은 id 항목을 제자리 교체한
    * 새 배열로 고친다. null인 동안 델타는 무시한다 —

@@ -550,6 +550,18 @@ describe('describeEvent inventory events', () => {
     expect(describeEvent(snapshot('entry', []))).toBeNull()
   })
 
+  it('사망 스냅샷은 "당신은 죽으면서 몇가지 물건을 떨어뜨렸습니다."를 쓴다', () => {
+    const event = snapshot('death', [item('단검'), item('갑옷', { equipped: true, slot: 1 })])
+    expect(describeEvent(event)).toBe('당신은 죽으면서 몇가지 물건을 떨어뜨렸습니다.')
+  })
+
+  it('사망 스냅샷은 소지품이 비어도 같은 문구를 쓴다', () => {
+    // 오라클은 낙하 여부와 무관하게 무조건 출력한다 — 빈 소지품도 같은 문구다.
+    expect(describeEvent(snapshot('death', []))).toBe(
+      '당신은 죽으면서 몇가지 물건을 떨어뜨렸습니다.',
+    )
+  })
+
   it('renders item:got as "당신은 <itemName>을(를) 줍습니다."', () => {
     expect(describeEvent({ type: 'item:got', itemName: '단검' })).toBe(
       '당신은 단검을(를) 줍습니다.',

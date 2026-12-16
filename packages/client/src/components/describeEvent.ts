@@ -657,8 +657,13 @@ function describeChatSaid(event: ChatSaidEvent): string {
   return `[${label}] ${event.speakerName ?? '누군가'}: ${event.text}`
 }
 
+// 사망 스냅샷 문구 — 오라클 사망 처리가 장비 낙하 단계에서 본인에게 출력하는 원문.
+const DEATH_DROP_TEXT = '당신은 죽으면서 몇가지 물건을 떨어뜨렸습니다.'
+
 function describeInventorySnapshot(event: InventorySnapshotEvent): string | null {
   if (event.reason === 'entry') return null
+  // 사망 스냅샷 — 오라클은 낙하 여부와 무관하게 이 문구를 무조건 출력한다. 소지품 목록은 쓰지 않는다.
+  if (event.reason === 'death') return DEATH_DROP_TEXT
   const carriedNames = event.items.filter((item) => !item.equipped).map((item) => item.name)
   if (carriedNames.length === 0) return '소지품: 없음.'
   return `소지품: ${formatNameList(carriedNames)}.`
