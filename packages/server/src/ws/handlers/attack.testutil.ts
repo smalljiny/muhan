@@ -183,6 +183,8 @@ export function setup(options: SetupOptions = {}): AttackHarness {
       combatRegistry,
       onRoomEntered: vi.fn(),
       onRoomLeft: vi.fn(),
+      markObjectDirty: vi.fn(),
+      markObjectDeleted: vi.fn(),
     },
   })
   const resolveCharacterName =

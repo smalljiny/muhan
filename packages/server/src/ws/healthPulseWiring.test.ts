@@ -81,6 +81,8 @@ function setup(options: SetupOptions = {}) {
       combatRegistry,
       onRoomEntered: () => undefined,
       onRoomLeft: () => undefined,
+      markObjectDirty: () => undefined,
+      markObjectDeleted: () => undefined,
     },
   })
   const firePlayerDeath = vi.fn(seams.firePlayerDeath)

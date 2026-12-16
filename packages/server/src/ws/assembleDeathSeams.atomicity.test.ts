@@ -66,6 +66,8 @@ function setup(options: HarnessOptions = {}) {
       combatRegistry: { register: vi.fn() },
       onRoomEntered: vi.fn(),
       onRoomLeft: vi.fn(),
+      markObjectDirty: vi.fn(),
+      markObjectDeleted: vi.fn(),
     },
   })
 
