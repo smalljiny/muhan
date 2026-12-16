@@ -16,6 +16,13 @@ import { createCommandRegistry, dispatch } from './router.js'
 import { createNoopChannelAdapter } from './noopChannelAdapter.js'
 import { createPermissivePermissionAdapter } from './permissivePermissionAdapter.js'
 import { NOW_TICK, makeBundle, makeCharacter, makeRoom } from './combatWiring.testutil.js'
+import { createHealthPulseHandler } from './healthPulseWiring.js'
+
+// health-pulse 처리기 생성 인자(조립 deps)를 관측하려고 실물로 위임하는 spy로 감싼다 — 동작은 그대로다.
+vi.mock('./healthPulseWiring.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./healthPulseWiring.js')>()
+  return { ...actual, createHealthPulseHandler: vi.fn(actual.createHealthPulseHandler) }
+})
 
 /**
  * 전투 연결 테스트(Story 7) — `combatRegistry`를 세션 수명에 연결하고 `combat:attack`을 명령
@@ -418,6 +425,19 @@ describe('createLiveWorldWiring — health-pulse 조립', () => {
 
     expect(bind).toHaveBeenCalledTimes(1)
     expect(bind.mock.calls[0]?.[0]).toBeTypeOf('function')
+  })
+
+  it('health-pulse 처리기는 라이브 월드와 같은 방 송신기(sendToRoom) 인스턴스를 받는다(#3)', () => {
+    const h = makeBundle(new Map([[4, makeRoom(4)]]), makeCharacter('char-1', 4))
+    vi.mocked(createHealthPulseHandler).mockClear()
+
+    const wiring = createLiveWorldWiring(h.bundle, { sendToCharacter: vi.fn() })
+
+    expect(createHealthPulseHandler).toHaveBeenCalledTimes(1)
+    const deps = vi.mocked(createHealthPulseHandler).mock.calls[0]?.[0]
+    expect(deps?.sendToRoom).toBeTypeOf('function')
+    expect(deps?.sendToRoom).toBe(wiring.attackDeps.sendToRoom)
+    expect(deps?.sendToRoom).toBe(wiring.getDeps.sendToRoom)
   })
 
   it('bindHealthPulse 미주입 묶음도 throw 없이 조립된다', () => {

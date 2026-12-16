@@ -11,9 +11,11 @@ import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacte
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { DeathSeams } from './assembleDeathSeams.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
+import { sendDeathInventory, sendDeathRoomView } from './deathDropNotice.js'
 import { safeLogError, type SafeLogError } from './isolate.js'
 import { refreshCombatState } from './refreshCombatState.js'
 import { sendRevivalNotice, type RevivalNoticeDeps } from './revivalNotice.js'
+import type { SendToRoom } from './roomBroadcast.js'
 
 /**
  * 플레이어별 health-pulse 라이브 처리기(스펙 §3.3, D1) — 1Hz 월드 tick 슬롯(`world/healthPulseBinding.ts`)에
@@ -37,12 +39,14 @@ import { sendRevivalNotice, type RevivalNoticeDeps } from './revivalNotice.js'
  *      이후 단계는 레지스트리에서 **다시 읽은** 전투상태를 쓴다. 그 전투상태의 hp·mp를 결과값으로
  *      in-place 갱신하고(carve-out), 쿨다운이 있으면 `nextAttackAt = now + cooldown`으로 덮어쓴다(D14).
  *      RPPOIS 상주 중에는 resolver가 같은 statusEffects 참조를 돌려주므로 재조립은 부여 pulse 1회뿐이다.
- *   5. 사망이면 사망 seam → 부활 이동 알림(출발 방 = pulse 시점 방) → 부활 문서 `character:stats`. 6단계 생략.
- *      알림과 stats는 각각 격리한다(알림이 실패해도 stats는 나간다).
+ *   5. 사망이면 사망 seam → 부활 이동 알림(출발 방 = pulse 시점 방) → 본인 `inventory:snapshot{reason:'death'}`
+ *      → 사망한 방(pulse 시점 방) 점유자 중 사망자를 뺀 전원에게 그 방의 관찰자별 `world:room`(#226,
+ *      `ws/deathDropNotice.ts`, 출발 방 = 부활 방이어도 보낸다 — 플랜 OQ1) → 부활 문서 `character:stats`.
+ *      6단계 생략. 네 전송은 각각 격리한다(앞 전송이 실패해도 뒤 전송은 나간다).
  *      - 순서가 라운드 통지기(stats → 이동 알림)와 반대인 것은 스펙 §3.3 5단계 순서를 따른 것이다. 통지기는
  *        `combat:round` 다음에 바로 stats를 묶어 보내야 하지만, pulse에는 앞선 라운드 이벤트가 없다.
  *      - 사망 seam이 조립 오류로 조기 반환하면(부활 방·라이브 엔트리 없음, seam이 로그) 레지스트리의 현재
- *        문서를 그대로 알리고 보낸다.
+ *        문서를 그대로 알리고 보낸다. death 스냅샷도 현재 라이브 소지품으로 보낸다(사망 1건 = 스냅샷 1건).
  *   6. 생존이면 최신 라이브 문서에 `applyVitals`로 되써 등록·마킹하고, hp·mp가 바뀌었을 때만 stats(D10).
  *   7. 예외는 플레이어 단위로 격리해 `{err, characterId}`를 남기고 다음 플레이어로 넘어간다.
  *
@@ -79,6 +83,8 @@ export interface HealthPulseWiringDeps {
   readonly rng: CombatRng
   readonly markCharacterDirty: MarkCharacterDirty
   readonly sendToCharacter: (characterId: string, event: ServerEvent) => void
+  /** 방 송신기 — 라이브 월드의 presence 방송기·라운드 통지기와 **같은 인스턴스**(사망한 방 world:room). */
+  readonly sendToRoom: SendToRoom
   /** DoT 사망 seam — 전투 경로와 같은 인스턴스(`assembleDeathSeams`). */
   readonly firePlayerDeath: DeathSeams['firePlayerDeath']
   /**
@@ -141,7 +147,7 @@ function settleStatusChange(
   return ctx.deps.combatRegistry.get(live.character._id)
 }
 
-/** 사망 경로 단계 격리 — 부활 알림 실패가 stats 전송을 막지 않는다. */
+/** 사망 경로 단계 격리 — 부활 알림·사망 장비 알림 실패가 뒤 전송을 막지 않는다. */
 function isolate(ctx: PulseContext, id: string, step: string, work: () => void): void {
   try {
     work()
@@ -150,7 +156,10 @@ function isolate(ctx: PulseContext, id: string, step: string, work: () => void):
   }
 }
 
-/** (5) 사망 seam → 부활 이동 알림 → 부활 문서 stats. 마킹은 seam이 한다(헤더 "영속 마킹은 경로당 1회"). */
+/**
+ * (5) 사망 seam → 부활 이동 알림 → death 스냅샷 → 사망한 방 world:room → 부활 문서 stats.
+ * 마킹은 seam이 한다(헤더 "영속 마킹은 경로당 1회").
+ */
 function handleDeath(
   ctx: PulseContext,
   id: string,
@@ -170,7 +179,15 @@ function handleDeath(
     sendToCharacter: deps.sendToCharacter,
     logError: ctx.logError,
   }
+  const noticeDeps = {
+    sendToCharacter: deps.sendToCharacter,
+    sendToRoom: deps.sendToRoom,
+    resolveCharacterName: deps.revival.resolveCharacterName,
+    resolveActorFlags: deps.revival.resolveActorFlags,
+  }
   isolate(ctx, id, 'revival', () => sendRevivalNotice(revivalDeps, id, revived.character, room))
+  isolate(ctx, id, 'death-inventory', () => sendDeathInventory(noticeDeps, id, revived))
+  isolate(ctx, id, 'death-room-view', () => sendDeathRoomView(noticeDeps, room, id))
   isolate(ctx, id, 'stats', () =>
     deps.sendToCharacter(id, characterStatsEvent(revived.character, ctx.now)),
   )

@@ -100,7 +100,13 @@ describe('사망 취소 상태 표적(D8) — 프로덕션 조립 경로', () =>
     expect(combatRngScript.remaining()).toBe(0)
 
     const events = h.eventsFor(P)
-    expect(events.map((e) => e.type)).toEqual(['combat:round', 'character:stats', 'world:room'])
+    // 부활 이동 알림 뒤 본인 death 소지품 스냅샷(#226).
+    expect(events.map((e) => e.type)).toEqual([
+      'combat:round',
+      'character:stats',
+      'world:room',
+      'inventory:snapshot',
+    ])
     expect(only(events, 'combat:round')).toEqual<RoundEvent>({
       type: 'combat:round',
       creatureInstanceId: follower.instanceId,

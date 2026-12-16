@@ -15,6 +15,7 @@ import { createAggroNotifier } from './aggroNotifier.js'
 import { createHealthPulseHandler, type HealthPulseWiringDeps } from './healthPulseWiring.js'
 import { safeLogError } from './isolate.js'
 import type { LiveWorldWiringBundle } from './liveWorldWiring.js'
+import type { SendToRoom } from './roomBroadcast.js'
 
 /**
  * 틱 처리기 조립 — `createLiveWorldWiring`이 1회씩 만든 인스턴스로 몬스터 전투 tick·플레이어 health-pulse
@@ -107,6 +108,8 @@ export interface HealthPulseParts {
   readonly deathSeams: DeathSeams
   readonly markCharacterDirty: MarkCharacterDirty
   readonly sendToCharacter: (characterId: string, event: ServerEvent) => void
+  /** 방 송신기 — presence 방송기·라운드 통지기와 같은 인스턴스다(#3, 사망한 방 world:room). */
+  readonly sendToRoom: SendToRoom
   readonly resolveRoomById: (roomId: number) => RoomNode | undefined
   readonly revival: HealthPulseWiringDeps['revival']
 }
@@ -127,6 +130,7 @@ export function assembleAndBindHealthPulse(
     rng: defaultCombatRng,
     markCharacterDirty: parts.markCharacterDirty,
     sendToCharacter: parts.sendToCharacter,
+    sendToRoom: parts.sendToRoom,
     firePlayerDeath: parts.deathSeams.firePlayerDeath,
     revival: parts.revival,
     logger: bundle.logger,

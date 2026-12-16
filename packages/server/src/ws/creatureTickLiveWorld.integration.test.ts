@@ -161,9 +161,14 @@ describe('몬스터 전투 tick 프로덕션 조립 — 피해·사망', () => {
     h.runCreatureTick()
     expect(combatRngScript.remaining()).toBe(0)
 
-    // §3.4 순서: combat:round → character:stats(부활 후 값) → 부활 방 world:room.
+    // §3.4 순서: combat:round → character:stats(부활 후 값) → 부활 방 world:room → death 스냅샷(#226).
     const events = h.eventsFor(P)
-    expect(events.map((e) => e.type)).toEqual(['combat:round', 'character:stats', 'world:room'])
+    expect(events.map((e) => e.type)).toEqual([
+      'combat:round',
+      'character:stats',
+      'world:room',
+      'inventory:snapshot',
+    ])
     expect(events[0]).toEqual<RoundEvent>({
       type: 'combat:round',
       creatureInstanceId: m.instanceId,
@@ -186,13 +191,15 @@ describe('몬스터 전투 tick 프로덕션 조립 — 피해·사망', () => {
     expect(revivalView.roomId).toBe(REVIVE)
     expect(revivalView.occupants.map((o) => o.characterId)).toContain(P)
 
-    // presence: 출발 방 점유자는 exited, 부활 방 점유자는 entered를 받는다.
+    // presence: 출발 방 점유자는 exited, 부활 방 점유자는 entered를 받는다. 출발 방 점유자는 이어서
+    // 사망한 방 world:room을 받는다(#226 — 장비 낙하 바닥 변화).
     expect(h.eventsFor(O)).toEqual([
       expect.objectContaining({
         type: 'world:presence',
         roomId: ARENA,
         change: { change: 'exited', announce: false },
       }),
+      expect.objectContaining({ type: 'world:room', roomId: ARENA }),
     ])
     expect(h.eventsFor(R)).toEqual([
       expect.objectContaining({ type: 'world:presence', roomId: REVIVE }),
@@ -241,7 +248,12 @@ describe('몬스터 전투 tick 프로덕션 조립 — 피해·사망', () => {
     expect(combatRngScript.remaining()).toBe(0)
 
     const events = h.eventsFor(P)
-    expect(events.map((e) => e.type)).toEqual(['combat:round', 'character:stats', 'world:room'])
+    expect(events.map((e) => e.type)).toEqual([
+      'combat:round',
+      'character:stats',
+      'world:room',
+      'inventory:snapshot',
+    ])
     const round = only(events, 'combat:round')
     // 피해 = 시전 전후 옛 전투상태 객체의 HP 차이(D5) — 사망 seam은 옛 객체를 바꾸지 않는다.
     const actualLoss = hpBefore - oldState.hpCurrent
@@ -278,7 +290,7 @@ describe('몬스터 전투 tick 프로덕션 조립 — 피해·사망', () => {
     expect(h.state(P).mpCurrent).toBe(resolveMpMax(live))
   })
 
-  it('같은 방 사망(1008에서 사망): presence 없이 풀회복과 본인 world:room만 처리한다', async () => {
+  it('같은 방 사망(1008에서 사망): presence 없이 풀회복·본인 world:room·death 스냅샷, 다른 점유자는 방 뷰만 받는다', async () => {
     const m = monster(`${REVIVE}:c0`, '고블린', { enemies: [P] })
     const h = harness({
       reviveCreatures: [m],
@@ -301,13 +313,16 @@ describe('몬스터 전투 tick 프로덕션 조립 — 피해·사망', () => {
       'combat:round',
       'character:stats',
       'world:room',
+      'inventory:snapshot',
     ])
     expect(only(h.eventsFor(P), 'combat:round').youDied).toBe(true)
     expect(only(h.eventsFor(P), 'world:room').roomId).toBe(REVIVE)
     expect(only(h.eventsFor(P), 'character:stats').hpCurrent).toBe(resolveHpMax(liveBefore))
     // presence 0건 — 점유 변화가 없다.
     expect(h.allSent().filter(([, e]) => e.type === 'world:presence')).toEqual([])
-    expect(h.eventsFor(O)).toEqual([])
+    // 다른 점유자는 사망한 방(= 부활 방) world:room 1건만 받는다(플랜 OQ1).
+    expect(h.eventsFor(O).map((e) => e.type)).toEqual(['world:room'])
+    expect(only(h.eventsFor(O), 'world:room').roomId).toBe(REVIVE)
     expect([...h.revive.occupants].sort()).toEqual([O, P].sort())
     expect(h.live(P).currentRoom).toBe(REVIVE)
     expect(h.live(P).hpCurrent).toBe(resolveHpMax(liveBefore))

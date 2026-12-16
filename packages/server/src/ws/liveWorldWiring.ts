@@ -732,6 +732,7 @@ export function createLiveWorldWiring(
     deathSeams,
     markCharacterDirty,
     sendToCharacter,
+    sendToRoom,
     resolveRoomById,
     revival: { resolveCharacterName, resolveActorFlags, presence },
   })
