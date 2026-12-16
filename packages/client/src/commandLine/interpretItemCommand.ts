@@ -2,7 +2,7 @@
 // 동사 종류가 아니라 인자 수로 가른다 — 1인자는 바닥 줍기·버리기, 2인자 이상은 꺼내기·넣기이고 셋째 이후
 // 인자는 버린다(D10). 와이어가 받지 못하는 서수·금액은 보내지 않고 원본 실패 문구로 거부한다(D6).
 
-import { ALL_WORD, type NameForm, toNameForm, truncateTarget } from './argForms.js'
+import { ALL_WORD, type NameForm, toArgNameForm, toNameForm, truncateTarget } from './argForms.js'
 import type { ParsedArg, ParsedCommandLine } from './tokenizeCommandLine.js'
 import { command, reject, type CommandLineInterpretation } from './types.js'
 
@@ -55,7 +55,7 @@ function toItemForm(arg: ParsedArg): ItemForm | null {
 
 /** 컨테이너 지목 — 서수는 버리지 않고 범위 밖이면 null(컨테이너 문구로 거부된다). */
 function toContainerForm(arg: ParsedArg): ContainerForm | null {
-  const nameForm = toNameForm(truncateTarget(arg.word), arg.ordinal)
+  const nameForm = toArgNameForm(arg)
   if (!nameForm) return null
   return nameForm.ordinal === undefined
     ? { containerTarget: nameForm.target }

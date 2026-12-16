@@ -3,6 +3,7 @@ import { inventoryItemViewSchema } from 'shared'
 import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
 import { flagsHex } from '../world/roomFixtures.testutil.js'
 import { OINVIS } from '../world/hexFlags.js'
+import { ARMOR, KEY, LIGHTSOURCE, POTION, SCROLL, SHARP, WAND } from '../items/taxonomy.js'
 import { toInventoryItemView, toInventoryItemViews } from './inventoryView.js'
 
 /**
@@ -33,6 +34,26 @@ describe('toInventoryItemView', () => {
 
     expect(inventoryItemViewSchema.safeParse(view).success).toBe(true)
     expect(view).not.toHaveProperty('adjustment')
+  })
+})
+
+/**
+ * 종류별 사용 동사(v29, #205 T12.2) — 물약 drink·두루마리 read·막대 zap만 싣고, 그 밖의 종류는 필드를 생략한다.
+ */
+describe('toInventoryItemView useVerb', () => {
+  it.each([
+    [POTION, 'drink'],
+    [SCROLL, 'read'],
+    [WAND, 'zap'],
+  ] as const)('type %i는 useVerb %s를 싣고 스키마를 통과한다', (type, useVerb) => {
+    const view = toInventoryItemView(makeObjectInstance({ _id: 'obj-u', name: '회복단', type }))
+
+    expect(view).toEqual({ id: 'obj-u', name: '회복단', equipped: false, slot: null, useVerb })
+    expect(inventoryItemViewSchema.safeParse(view).success).toBe(true)
+  })
+
+  it.each([SHARP, ARMOR, KEY, LIGHTSOURCE])('type %i는 useVerb 필드가 없다', (type) => {
+    expect(toInventoryItemView(makeObjectInstance({ type }))).not.toHaveProperty('useVerb')
   })
 })
 

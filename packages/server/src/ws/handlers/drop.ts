@@ -93,7 +93,7 @@ function dropObject(
     sacrificed: false,
     all: false,
   }
-  return moveCarriedToFloor(deps, live, room, object, droppedObserved(object), result)
+  return moveCarriedToFloor(deps, live, room, object, droppedObserved(object), result).events
 }
 
 /** 제물 방 버리기(RDUMPR) — 물건을 없애고 금화·경험치를 더한다. 바닥은 바뀌지 않는다. */

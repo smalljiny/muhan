@@ -19,6 +19,7 @@ export {
   type FreeTextPayload,
 } from './payloads.js'
 export { clientCommandSchema, type ClientCommand } from './commands.js'
+export { itemUseVerbSchema, type ItemUseVerb } from './inventoryItemView.js'
 export {
   serverEventSchema,
   errorCodeSchema,
@@ -38,6 +39,21 @@ export {
   type BuffEffectKind,
   type UnveilCause,
 } from './events.js'
+export {
+  deliverySchema,
+  itemDeliverySchema,
+  ITEM_DELIVERIES,
+  type SpellDelivery,
+  type ItemDelivery,
+} from './delivery.js'
+export {
+  wireSupportNoticeSchema,
+  wireBuffNoticeSchema,
+  wireDebuffNoticeSchema,
+  type WireSupportNotice,
+  type WireBuffNotice,
+  type WireDebuffNotice,
+} from './magicEvents.js'
 export {
   characterSummarySchema,
   promptKindSchema,

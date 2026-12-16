@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { describe, it, expect } from 'vitest'
 import { OSPELL_GRID, SPELL_NO } from 'shared'
 import {
@@ -11,6 +12,7 @@ import {
   BUFF_CAST_RULES,
   BUFF_GATE_ORDER,
   BUFF_MANA_MESSAGE,
+  buffNoticeAnnouncesToRoom,
   type BuffCastRule,
 } from './buffSpells.js'
 import { DEBUFF_CAST_RULES } from './debuffSpells.js'
@@ -28,6 +30,26 @@ const KNOW_SUCH_INCANTATION = '당신은 아직 그런 주문을 터득하지 �
 const NOT_FOUND_EUN = '그런 사람은 존재하지 않습니다.'
 const NOT_FOUND_I = '그런 사람이 존재하지 않습니다.'
 const NOT_FOUND_SPACED = '그런 사람이 존재하지 않습니다 .'
+
+/**
+ * 아이템 경로 통지 규칙 기대값(T5.3) — 표 상수와 독립으로 리터럴을 적는다.
+ * - A군(수호진·성현진·은둔법·은둔감지술·주문감지술): 자기는 CAST·SCROLL·WAND 시전 문구+방, POTION 물약 문구만.
+ *   타인은 CAST·SCROLL·WAND 같음(물약 타인은 도달하지 않아 `cast`로 채운다).
+ * - B군(부양술 외 7종): 방·대상 통지는 경로 무관, 시전자 문구만 CAST/비CAST로 갈린다.
+ * - 발광: 경로 무관 시전 문구+방(자기 전용).
+ */
+const GROUP_A_NOTICE = {
+  self: { scroll: 'cast', potion: 'item', wand: 'cast' },
+  other: { scroll: 'cast', potion: 'cast', wand: 'cast' },
+}
+const GROUP_B_NOTICE = {
+  self: { scroll: 'itemAnnounced', potion: 'itemAnnounced', wand: 'itemAnnounced' },
+  other: { scroll: 'itemAnnounced', potion: 'itemAnnounced', wand: 'itemAnnounced' },
+}
+const LIGHT_NOTICE = {
+  self: { scroll: 'cast', potion: 'cast', wand: 'cast' },
+  other: { scroll: 'cast', potion: 'cast', wand: 'cast' },
+}
 
 function ruleOf(spellNo: number): BuffCastRule {
   const rule = BUFF_CAST_RULES.get(spellNo)
@@ -89,6 +111,7 @@ describe('BUFF_CAST_RULES 행별 오라클 값', () => {
       failRoll: true,
       targeting: 'selfOnly',
       effect: 'light',
+      itemNotice: LIGHT_NOTICE,
       messages: { knowledge: KNOW_THAT_SPELL, notFound: '지금은 주문을 외울 수 없습니다.' },
     })
   })
@@ -101,6 +124,7 @@ describe('BUFF_CAST_RULES 행별 오라클 값', () => {
       failRoll: true,
       targeting: 'selfOrPlayer',
       effect: 'protection',
+      itemNotice: GROUP_A_NOTICE,
       messages: { knowledge: KNOW_THAT_SPELL, notFound: NOT_FOUND_EUN },
     })
   })
@@ -113,6 +137,7 @@ describe('BUFF_CAST_RULES 행별 오라클 값', () => {
       failRoll: true,
       targeting: 'selfOrPlayer',
       effect: 'bless',
+      itemNotice: GROUP_A_NOTICE,
       messages: { knowledge: KNOW_SUCH_SPELL, notFound: NOT_FOUND_I },
     })
   })
@@ -127,6 +152,7 @@ describe('BUFF_CAST_RULES 행별 오라클 값', () => {
       targeting: 'selfOrPlayer',
       inCombatReject: '지금 싸우고 있잖아요..!!.',
       effect: 'invisibility',
+      itemNotice: GROUP_A_NOTICE,
       messages: { knowledge: KNOW_THAT_SPELL, notFound: NOT_FOUND_EUN },
     })
   })
@@ -139,6 +165,7 @@ describe('BUFF_CAST_RULES 행별 오라클 값', () => {
       failRoll: true,
       targeting: 'selfOrPlayer',
       effect: 'detectInvisible',
+      itemNotice: GROUP_A_NOTICE,
       messages: { knowledge: KNOW_SUCH_SPELL, notFound: NOT_FOUND_I },
     })
   })
@@ -151,6 +178,7 @@ describe('BUFF_CAST_RULES 행별 오라클 값', () => {
       failRoll: true,
       targeting: 'selfOrPlayer',
       effect: 'detectMagic',
+      itemNotice: GROUP_A_NOTICE,
       messages: { knowledge: KNOW_SUCH_SPELL, notFound: NOT_FOUND_I },
     })
   })
@@ -163,6 +191,7 @@ describe('BUFF_CAST_RULES 행별 오라클 값', () => {
       failRoll: true,
       targeting: 'selfOrPlayer',
       effect: 'levitate',
+      itemNotice: GROUP_B_NOTICE,
       messages: { knowledge: KNOW_SUCH_SPELL, notFound: NOT_FOUND_EUN },
     })
   })
@@ -175,6 +204,7 @@ describe('BUFF_CAST_RULES 행별 오라클 값', () => {
       failRoll: true,
       targeting: 'selfOrPlayer',
       effect: 'resistFire',
+      itemNotice: GROUP_B_NOTICE,
       messages: { knowledge: KNOW_SUCH_SPELL, notFound: NOT_FOUND_I },
     })
   })
@@ -187,6 +217,7 @@ describe('BUFF_CAST_RULES 행별 오라클 값', () => {
       failRoll: true,
       targeting: 'selfOrPlayer',
       effect: 'fly',
+      itemNotice: GROUP_B_NOTICE,
       messages: { knowledge: KNOW_SUCH_SPELL, notFound: NOT_FOUND_I },
     })
   })
@@ -199,6 +230,7 @@ describe('BUFF_CAST_RULES 행별 오라클 값', () => {
       failRoll: true,
       targeting: 'selfOrPlayer',
       effect: 'resistMagic',
+      itemNotice: GROUP_B_NOTICE,
       messages: { knowledge: KNOW_SUCH_INCANTATION, notFound: NOT_FOUND_EUN },
     })
   })
@@ -212,6 +244,7 @@ describe('BUFF_CAST_RULES 행별 오라클 값', () => {
       failRoll: false,
       targeting: 'selfOrPlayer',
       effect: 'knowAlignment',
+      itemNotice: GROUP_B_NOTICE,
       messages: { knowledge: KNOW_SUCH_INCANTATION, notFound: NOT_FOUND_I },
     })
   })
@@ -224,6 +257,7 @@ describe('BUFF_CAST_RULES 행별 오라클 값', () => {
       failRoll: true,
       targeting: 'selfOrPlayer',
       effect: 'resistCold',
+      itemNotice: GROUP_B_NOTICE,
       messages: { knowledge: KNOW_SUCH_INCANTATION, notFound: NOT_FOUND_SPACED },
     })
   })
@@ -236,6 +270,7 @@ describe('BUFF_CAST_RULES 행별 오라클 값', () => {
       failRoll: true,
       targeting: 'selfOrPlayer',
       effect: 'breatheWater',
+      itemNotice: GROUP_B_NOTICE,
       messages: { knowledge: KNOW_SUCH_INCANTATION, notFound: NOT_FOUND_SPACED },
     })
   })
@@ -248,6 +283,7 @@ describe('BUFF_CAST_RULES 행별 오라클 값', () => {
       failRoll: true,
       targeting: 'selfOrPlayer',
       effect: 'earthShield',
+      itemNotice: GROUP_B_NOTICE,
       messages: { knowledge: KNOW_SUCH_INCANTATION, notFound: NOT_FOUND_I },
     })
   })
@@ -264,6 +300,31 @@ describe('BUFF_CAST_RULES 표 불변식', () => {
     expect(selfOnly.map((rule) => rule.spellNo)).toEqual([SPELL_NO.SLIGHT])
   })
 
+  it('통지 규칙 군 — A군 5종·B군 8종·발광', () => {
+    const byGroup = (notice: unknown) =>
+      [...BUFF_CAST_RULES.values()]
+        .filter((rule) => isDeepStrictEqual(rule.itemNotice, notice))
+        .map((rule) => rule.spellNo)
+    expect(byGroup(GROUP_A_NOTICE)).toEqual([
+      SPELL_NO.SPROTE,
+      SPELL_NO.SBLESS,
+      SPELL_NO.SINVIS,
+      SPELL_NO.SDINVI,
+      SPELL_NO.SDMAGI,
+    ])
+    expect(byGroup(GROUP_B_NOTICE)).toEqual([
+      SPELL_NO.SLEVIT,
+      SPELL_NO.SRFIRE,
+      SPELL_NO.SFLYSP,
+      SPELL_NO.SRMAGI,
+      SPELL_NO.SKNOWA,
+      SPELL_NO.SRCOLD,
+      SPELL_NO.SBRWAT,
+      SPELL_NO.SSSHLD,
+    ])
+    expect(byGroup(LIGHT_NOTICE)).toEqual([SPELL_NO.SLIGHT])
+  })
+
   it('전투 중 거부 문구는 은둔법 하나뿐이다', () => {
     const withReject = [...BUFF_CAST_RULES.values()].filter((rule) => 'inCombatReject' in rule)
     expect(withReject.map((rule) => rule.spellNo)).toEqual([SPELL_NO.SINVIS])
@@ -274,5 +335,15 @@ describe('BUFF_CAST_RULES 표 불변식', () => {
       const texts = [...Object.values(rule.messages), rule.inCombatReject ?? '']
       for (const text of texts) expect(text).not.toContain('\n')
     }
+  })
+})
+
+describe('buffNoticeAnnouncesToRoom — 방·대상 통지 여부(T5.3)', () => {
+  it.each([
+    ['cast', true],
+    ['itemAnnounced', true],
+    ['item', false],
+  ] as const)('%s → %s', (notice, expected) => {
+    expect(buffNoticeAnnouncesToRoom(notice)).toBe(expected)
   })
 })

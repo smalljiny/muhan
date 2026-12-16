@@ -1,7 +1,7 @@
 // WebSocket 전송 레이어 — 순수 TS(프레임워크 비의존). React UI는 subscribe/getSnapshot을
 // useSyncExternalStore로 소비한다. 송신 전 clientCommandSchema 검증, 수신 후 serverEventSchema parse,
 // hello→ready 버전 협상, 세션 상태(phase·characterList·activePrompt·lastError·본인 characterId)와
-// 방 상태(room) 노출, selectCharacter/replyPrompt/move 사용자 조작 기반 명령, attack/getItem/dropItem/removeItem/cast/train/listInventory/flee/hide/upDmg/setOption/clearOption/say
+// 방 상태(room) 노출, selectCharacter/replyPrompt/move 사용자 조작 기반 명령, attack/getItem/dropItem/removeItem/drinkItem/readItem/useItem/cast/train/listInventory/flee/hide/upDmg/setOption/clearOption/say
 // 게임 명령, debug:echo 송신을 제공한다. 송신은 소켓이 OPEN일 때만 하고, 실패는 false + errors 기록으로 알린다.
 // 방 상태는 world:room 스냅샷으로 교체되고, 그 사이 world:presence 델타가 점유자·알림(notices)을 고친다.
 // 스탯 상태(stats)는 character:stats 스냅샷으로만 통째로 교체되고, 재연결 중에도 직전 값을 유지한다.
@@ -340,6 +340,24 @@ export class WsClient {
   /** 벗기 명령 송신 — 본인 착용품을 objectId로 지목한다(D16). 프레임 형태는 dropItem과 같다. send 반환값 계약을 따른다. */
   removeItem(objectId: string): boolean {
     return this.send({ type: 'item:remove', objectId })
+  }
+
+  /** 마시기 명령 송신 — 소지품 물약을 objectId로 지목한다(#205 T12.2). 프레임 형태는 removeItem과 같다. */
+  drinkItem(objectId: string): boolean {
+    return this.send({ type: 'item:drink', objectId })
+  }
+
+  /** 읽기 명령 송신 — 소지품 두루마리를 objectId로 지목한다(#205 T12.2). 주문 대상은 싣지 않는다. */
+  readItem(objectId: string): boolean {
+    return this.send({ type: 'item:read', objectId })
+  }
+
+  /**
+   * 사용 명령 송신 — 본인 소지품을 objectId로 지목한다(#205 T12.2, 패널 막대 `사용` 버튼). 종류별 위임(막대는 zap)은
+   * 서버가 맡고 주문 대상은 싣지 않는다. 프레임 형태는 removeItem과 같다. send 반환값 계약을 따른다.
+   */
+  useItem(objectId: string): boolean {
+    return this.send({ type: 'item:use', objectId })
   }
 
   /** 시전 명령 송신. 대상 종류에 맞는 id 필드 하나만 싣고, self면 대상 필드를 싣지 않는다. 빈 spell은 차단된다. */

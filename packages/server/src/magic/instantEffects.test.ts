@@ -5,7 +5,8 @@ import { toCombatant } from '../combat/combatant.js'
 import { seqRng, maxRollRng } from '../combat/dice.testutil.js'
 import { CLERIC, PALADIN, FIGHTER, INVINCIBLE } from '../combat/constants.js'
 import type { Caster } from './caster.js'
-import type { CastContext } from './castContext.js'
+import type { ResolveContext } from '../combat/resolveAttack.js'
+import { castContextOf, ITEM_DELIVERIES, type CastContext, type SpellDelivery } from './castContext.js'
 import {
   registerInstantEffects,
   registerCureEffects,
@@ -78,8 +79,7 @@ function makeCtx(rolls: readonly number[], rpmext = false): CastContext {
 
 /** 임의 CombatRng로 CastContext를 만든다(args-sensitive rng로 mrand(1,N) 경계 pinning). */
 function ctxWith(rng: CastContext['rng'], rpmext = false): CastContext {
-  return {
-    gated: true,
+  const base: ResolveContext = {
     rng,
     room: {
       roomId: 50,
@@ -100,6 +100,7 @@ function ctxWith(rng: CastContext['rng'], rpmext = false): CastContext {
     firePlayerDeath: () => {},
     ledger: new Map<string, number>(),
   }
+  return castContextOf(base, 'cast')
 }
 
 function makeReq(over: Partial<InstantEffectRequest> = {}): InstantEffectRequest {
@@ -304,11 +305,15 @@ describe('healing family — A6 §2 회복량', () => {
 
 // ── 원기회복 자기 시전 분기(D12) + 좁힌 회복 컨텍스트(P6) ─────────────────────
 // 오라클 mend(magic2.c)의 타인 시전 공식에는 `class>=INVINCIBLE` 항이 없고 CLERIC 항만 남는다. 새 케이스의
-// 요청은 target 없이 ctx를 `{ rng, room }` 두 필드(HealContext)로만 만든다 — 좁힌 타입으로 컴파일됨을 확인한다.
+// 요청은 target 없이 ctx를 `{ rng, room, delivery }`(HealContext)로만 만든다 — 좁힌 타입으로 컴파일됨을 확인한다.
 
-/** HealContext(rng·room 두 필드만) — CastContext의 나머지 필드(now·사망 콜백·ledger·gated) 없이 만든다. */
-function healCtx(rng: HealContext['rng'], rpmext = false): HealContext {
-  return { rng, room: ctxWith(rng, rpmext).room }
+/** HealContext(rng·room·delivery만) — CastContext의 나머지 필드(now·사망 콜백·ledger·gated) 없이 만든다. */
+function healCtx(
+  rng: HealContext['rng'],
+  rpmext = false,
+  delivery: SpellDelivery = 'cast',
+): HealContext {
+  return { rng, room: ctxWith(rng, rpmext).room, delivery }
 }
 
 describe('SMENDW selfCast 분기 — D12(INVINCIBLE 보너스는 자기 시전만)', () => {
@@ -344,6 +349,53 @@ describe('SMENDW selfCast 분기 — D12(INVINCIBLE 보너스는 자기 시전�
     // heal = 3 + (6+2) + 9 = 20.
     expect(omitted).toEqual({ kind: 'heal', heal: { toFull: false, healed: 20 } })
     expect(explicit).toEqual(omitted)
+  })
+})
+
+// ── 아이템 경로 회복량(D10·G6) ───────────────────────────────────────────────
+// 원본 vigor·mend는 how == CAST일 때만 지능·신앙·클래스·RPMEXT 항을 더하고, 비CAST는 주사위만 굴린다
+// (magic2.c:63-80·:505-522). 전회복·도력반·완치 식은 how와 무관하다(magic8.c:55-60, magic3.c:574-578, magic5.c:289).
+// 시전자는 보너스 항이 모두 붙는 CLERIC·INVINCIBLE·RPMEXT 방으로 둬서 비CAST가 그 항을 버림을 드러낸다.
+describe('아이템 경로 회복량 — delivery 분기', () => {
+  it.each(ITEM_DELIVERIES)('비CAST SVIGOR 회복량은 mrand(1,6) — %s', (delivery) => {
+    const handler = reportDispatch().resolve(SPELL_NO.SVIGOR)!
+    const out = handler({
+      caster: makeCaster({ class: CLERIC }),
+      pietyBonus: 3,
+      ctx: healCtx(seqRng([4]), true, delivery),
+    })
+    expect(out).toEqual({ kind: 'heal', heal: { toFull: false, healed: 4 } })
+  })
+
+  it.each(ITEM_DELIVERIES)('비CAST SMENDW 회복량은 dice(2,6) — %s', (delivery) => {
+    const handler = reportDispatch().resolve(SPELL_NO.SMENDW)!
+    const out = handler({
+      caster: makeCaster({ class: INVINCIBLE }),
+      pietyBonus: 3,
+      ctx: healCtx(seqRng([3, 5]), true, delivery),
+    })
+    expect(out).toEqual({ kind: 'heal', heal: { toFull: false, healed: 8 } })
+  })
+
+  it('비CAST SRVIGO는 CAST와 같은 식이다 — RPMEXT 가산 포함(magic8.c:55-60)', () => {
+    const handler = reportDispatch().resolve(SPELL_NO.SRVIGO)!
+    const out = handler({
+      caster: makeCaster({ class: CLERIC }),
+      pietyBonus: 3,
+      ctx: healCtx(seqRng([4, 2]), true, 'wand'),
+    })
+    // 4 + 3 + 2 = 9
+    expect(out).toEqual({ kind: 'heal', heal: { toFull: false, healed: 9 } })
+  })
+
+  it('비CAST SRESTO는 CAST와 같은 식이다(magic3.c:574-578)', () => {
+    const handler = reportDispatch().resolve(SPELL_NO.SRESTO)!
+    const out = handler({
+      caster: makeCaster(),
+      pietyBonus: 3,
+      ctx: healCtx(seqRng([4, 5, 10]), false, 'potion'),
+    })
+    expect(out).toEqual({ kind: 'heal', heal: { toFull: false, healed: 9, restoredMana: true } })
   })
 })
 

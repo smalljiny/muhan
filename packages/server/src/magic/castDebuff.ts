@@ -1,9 +1,14 @@
 import type { CreatureInstance } from 'shared'
-import type { CombatRng } from '../combat/dice.js'
 import type { Combatant } from '../combat/combatant.js'
 import { F_SET, MBEFUD, MCHARM } from '../world/hexFlags.js'
+import { spendCastMana } from './castContext.js'
 import type { Caster } from './caster.js'
-import { registerDebuffs, type DebuffEffectHandler, type DebuffOutcome } from './debuffEffects.js'
+import {
+  registerDebuffs,
+  type DebuffEffectContext,
+  type DebuffEffectHandler,
+  type DebuffOutcome,
+} from './debuffEffects.js'
 import type { DebuffCastRule } from './debuffSpells.js'
 import { SpellDispatch } from './dispatch.js'
 import { spellFail } from './spellFail.js'
@@ -22,12 +27,16 @@ import { spellFail } from './spellFail.js'
  * | afterEffect(공포·봉합구) | 마나 차감 → 효과 핸들러(dur 굴림·면역 판정) → spell_fail → 실패면 failed → 핸들러 applied:false면 resisted, 아니면 applied |
  * | none(이혼대법·백치술) | 마나 차감(백치술 0) → 효과 핸들러 → applied:false면 resisted, 아니면 applied |
  *
+ * spell_fail 위치(failRoll)는 전달 경로와 무관하다 — 원본 혼동·실명·공포·봉합구의 spell_fail에 how 조건이 없다
+ * (magic3.c:699, magic8.c:215·337·475). 경로가 가르는 것은 마나 차감과 효과 핸들러의 dur·loss 식뿐이다(T6.1).
+ *
  * 결과 판정은 세 failRoll 모두 "spell_fail 실패 → failed, 핸들러 applied:false → resisted, 그 밖 → applied"로
  * 통일한다. 혼동·실명 핸들러는 몬스터 대상에서 applied:false를 내지 않으므로 표와 관찰 결과가 같다.
  *
  * - D8: 공포는 오라클이 dur을 굴린 뒤 spell_fail을 부른다(magic8.c:329 → :337). 핸들러를 spell_fail보다
  *   먼저 불러 굴림 순서를 지킨다. 핸들러가 pure-report라 spell_fail 실패 때 결과를 버려도 상태가 남지 않는다.
  * - D9: 실패·반탄·면역에도 마나는 이미 차감돼 있다(magic3.c:700-701, magic8.c:216-217·330·743).
+ *   단 표의 마나 차감은 `spendCastMana`(castContext.ts)가 CAST 경로에서만 한다.
  *   대기시간을 거는 일은 호출부가 applied일 때만 한다(magic1.c:104-112).
  * - spell_fail은 기존 `spellFail`이다. chance 표 밖 클래스(INVINCIBLE·CARETAKER·SUB_DM·DM)는 굴리지 않고
  *   성공한다(magic.md D6) — 그래서 SUB_DM↑ 전용인 실명·봉합구는 사실상 실패하지 않는다.
@@ -70,19 +79,21 @@ function toResult(outcome: DebuffOutcome): DebuffCastResult {
  * @param caster 시전자 — mpCurrent는 라이브 소스에 write-through 된다(toCaster).
  * @param rule DEBUFF_CAST_RULES 행(마나·failRoll).
  * @param target 해석된 대상 몬스터(Combatant). 이 함수는 대상을 바꾸지 않는다.
- * @param rng 굴림 seam — spell_fail·dur·loss가 오라클 순서대로 소비한다.
+ * @param ctx 굴림 seam(spell_fail·dur·loss가 오라클 순서대로 소비), 마나 차감·dur·loss 식을 가르는 전달 경로,
+ *   막대 백치술의 아이템 주사위(`itemDice`).
  */
 export function castDebuff(
   caster: Caster,
   rule: DebuffCastRule,
   target: Combatant,
-  rng: CombatRng,
+  ctx: DebuffEffectContext,
 ): DebuffCastResult {
   const handler = handlerFor(rule)
-  const runEffect = (): DebuffOutcome => handler({ caster, target, ctx: { rng } })
+  const { rng } = ctx
+  const runEffect = (): DebuffOutcome => handler({ caster, target, ctx })
   const fails = (): boolean => spellFail(caster.class, caster.level, caster.intBonus, rng)
 
-  caster.mpCurrent -= rule.manaCost
+  spendCastMana(caster, rule.manaCost, ctx.delivery)
 
   switch (rule.failRoll) {
     case 'beforeEffect':

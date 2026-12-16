@@ -5,7 +5,7 @@ import { toCombatant } from '../combat/combatant.js'
 import { FIGHTER, INVINCIBLE, MAGE } from '../combat/constants.js'
 import { toCaster } from './caster.js'
 import { castOffensiveAt, castOffensiveSelf } from './castOffensive.js'
-import type { CastContext } from './castContext.js'
+import { castContextOf, ITEM_DELIVERIES, type CastContext } from './castContext.js'
 import { computeBns, REARTH, RWINDR } from './offensiveSpell.js'
 import {
   makeCaster,
@@ -185,11 +185,13 @@ describe('castOffensiveSelf — HP·MP 감소', () => {
     const room = makeRoom()
     const bns = computeBns(caster, SHURTS, { room, gated: true })
 
-    const result = castOffensiveSelf(caster, SHURTS.spellNo, SHURTS, state, {
-      rng,
-      room,
-      gated: true,
-    })
+    const result = castOffensiveSelf(
+      caster,
+      SHURTS.spellNo,
+      SHURTS,
+      state,
+      castContextOf({ rng, room }, 'cast'),
+    )
 
     const dmg = Math.max(1, 5 + SHURTS.pdice + bns)
     expect(result).toEqual({ kind: 'self', dmg, clampedToOne: false })
@@ -203,11 +205,13 @@ describe('castOffensiveSelf — HP·MP 감소', () => {
     const state = makePlayerTarget({ class: FIGHTER, level: 20, hpCurrent: 100, mpCurrent: 30 })
     const { rng, calls } = spyRng([100])
 
-    const result = castOffensiveSelf(toCaster(state), SHURTS.spellNo, SHURTS, state, {
-      rng,
-      room: makeRoom(),
-      gated: true,
-    })
+    const result = castOffensiveSelf(
+      toCaster(state),
+      SHURTS.spellNo,
+      SHURTS,
+      state,
+      castContextOf({ rng, room: makeRoom() }, 'cast'),
+    )
 
     expect(result.kind).toBe('self')
     expect(calls).toEqual(diceCalls(SHURTS))
@@ -217,11 +221,13 @@ describe('castOffensiveSelf — HP·MP 감소', () => {
     const state = makePlayerTarget({ class: MAGE, hpCurrent: 100, mpCurrent: 30 })
     const { rng } = spyRng([8])
 
-    const result = castOffensiveSelf(toCaster(state), SHURTS.spellNo, SHURTS, state, {
-      rng,
-      room: makeRoom(),
-      gated: true,
-    })
+    const result = castOffensiveSelf(
+      toCaster(state),
+      SHURTS.spellNo,
+      SHURTS,
+      state,
+      castContextOf({ rng, room: makeRoom() }, 'cast'),
+    )
 
     expect(result).not.toHaveProperty('realmGrowth')
     expect(state.realm).toEqual([0, 0, 0, 0])
@@ -254,11 +260,13 @@ describe('castOffensiveSelf — HP 1 클램프', () => {
     const stateAt = makePlayerTarget({ class: MAGE, hpCurrent: dmg + 1, mpCurrent: 30 })
     const { rng } = spyRng([3])
 
-    const result = castOffensiveSelf(toCaster(stateAt), SHURTS.spellNo, SHURTS, stateAt, {
-      rng,
-      room,
-      gated: true,
-    })
+    const result = castOffensiveSelf(
+      toCaster(stateAt),
+      SHURTS.spellNo,
+      SHURTS,
+      stateAt,
+      castContextOf({ rng, room }, 'cast'),
+    )
 
     expect(result).toEqual({ kind: 'self', dmg, clampedToOne: false })
     expect(stateAt.hpCurrent).toBe(1)
@@ -270,11 +278,13 @@ describe('castOffensiveSelf — tier5 도술사 검사', () => {
     const state = makePlayerTarget({ class: FIGHTER, hpCurrent: 100, mpCurrent: 50 })
     const { rng, calls } = spyRng([1])
 
-    const result = castOffensiveSelf(toCaster(state), SICEBL.spellNo, SICEBL, state, {
-      rng,
-      room: makeRoom(),
-      gated: true,
-    })
+    const result = castOffensiveSelf(
+      toCaster(state),
+      SICEBL.spellNo,
+      SICEBL,
+      state,
+      castContextOf({ rng, room: makeRoom() }, 'cast'),
+    )
 
     expect(result).toEqual({ kind: 'mage-only' })
     expect(calls).toEqual(diceCalls(SICEBL))
@@ -286,11 +296,13 @@ describe('castOffensiveSelf — tier5 도술사 검사', () => {
     const state = makePlayerTarget({ class: cls, hpCurrent: 500, mpCurrent: 50 })
     const { rng } = spyRng([1])
 
-    const result = castOffensiveSelf(toCaster(state), SICEBL.spellNo, SICEBL, state, {
-      rng,
-      room: makeRoom(),
-      gated: true,
-    })
+    const result = castOffensiveSelf(
+      toCaster(state),
+      SICEBL.spellNo,
+      SICEBL,
+      state,
+      castContextOf({ rng, room: makeRoom() }, 'cast'),
+    )
 
     expect(result.kind).toBe('self')
     expect(state.hpCurrent).toBeLessThan(500)
@@ -301,11 +313,13 @@ describe('castOffensiveSelf — tier5 도술사 검사', () => {
     const state = makePlayerTarget({ class: FIGHTER, hpCurrent: 500, mpCurrent: 50 })
     const { rng } = spyRng([1])
 
-    const result = castOffensiveSelf(toCaster(state), SICEBL.spellNo, SICEBL, state, {
-      rng,
-      room: makeRoom(),
-      gated: false,
-    })
+    const result = castOffensiveSelf(
+      toCaster(state),
+      SICEBL.spellNo,
+      SICEBL,
+      state,
+      castContextOf({ rng, room: makeRoom() }, 'scroll'),
+    )
 
     expect(result.kind).toBe('self')
     expect(state.hpCurrent).toBeLessThan(500)
@@ -328,11 +342,13 @@ describe('castOffensiveSelf — 주사위 bns', () => {
     const state = makePlayerTarget({ ...over, hpCurrent: 500 })
     const { rng } = spyRng([4])
 
-    const result = castOffensiveSelf(toCaster(state), SHURTS.spellNo, SHURTS, state, {
-      rng,
-      room,
-      gated: true,
-    })
+    const result = castOffensiveSelf(
+      toCaster(state),
+      SHURTS.spellNo,
+      SHURTS,
+      state,
+      castContextOf({ rng, room }, 'cast'),
+    )
 
     const dmg = Math.max(1, 4 + SHURTS.pdice + roomBns)
     expect(result).toEqual({ kind: 'self', dmg, clampedToOne: false })
@@ -344,11 +360,13 @@ describe('castOffensiveSelf — 주사위 bns', () => {
     const state = makePlayerTarget({ class: MAGE, hpCurrent: 100, mpCurrent: 30 })
     const { rng } = spyRng([1])
 
-    const result = castOffensiveSelf(toCaster(state), SHURTS.spellNo, SHURTS, state, {
-      rng,
-      room: roomWith(REARTH),
-      gated: true,
-    })
+    const result = castOffensiveSelf(
+      toCaster(state),
+      SHURTS.spellNo,
+      SHURTS,
+      state,
+      castContextOf({ rng, room: roomWith(REARTH) }, 'cast'),
+    )
 
     expect(result).toEqual({ kind: 'self', dmg: 1, clampedToOne: false })
     expect(state.hpCurrent).toBe(99)
@@ -361,14 +379,230 @@ describe('castOffensiveSelf — 불변식', () => {
     const { rng, calls } = spyRng([1])
 
     expect(() =>
-      castOffensiveSelf(toCaster(state), SICEBL.spellNo, SHURTS, state, {
-        rng,
-        room: makeRoom(),
-        gated: true,
-      }),
+      castOffensiveSelf(
+        toCaster(state),
+        SICEBL.spellNo,
+        SHURTS,
+        state,
+        castContextOf({ rng, room: makeRoom() }, 'cast'),
+      ),
     ).toThrow()
     expect(calls).toEqual([])
     expect(state.hpCurrent).toBe(100)
     expect(state.mpCurrent).toBe(30)
+  })
+})
+
+/**
+ * delivery — 아이템 경로(scroll·potion·wand)는 마나를 차감하지 않는다(G1·D2, 원본 how==CAST에서만
+ * `mpcur -= osp->mp`, magic1.c:922-923·1086-1087). spell_fail·피해 순서는 CAST와 같다.
+ */
+describe('delivery', () => {
+  // makeCtx의 seqRng는 스크립트를 넘겨 호출하면 던진다 — 굴림 수가 스크립트 길이와 맞아야 통과한다.
+  describe('castOffensiveAt', () => {
+    it.each(ITEM_DELIVERIES)('비CAST 경로는 마나를 차감하지 않는다 — %s 명중', (delivery) => {
+      // spell_fail 1회(MAGE 성공) + SHURTS 1d8 주사위 1회.
+      const caster = makeCaster({ class: MAGE, mpCurrent: 30 })
+      const creature = makeCreatureTarget({ hpcur: 500, hpmax: 500 })
+      const { ctx } = makeCtx([1, 5], { delivery })
+
+      const result = castOffensiveAt(
+        caster,
+        'me',
+        toCombatant(creature),
+        SHURTS.spellNo,
+        SHURTS,
+        ctx,
+      )
+
+      expect(result.kind).toBe('hit')
+      expect(creature.hpcur).toBeLessThan(500)
+      expect(caster.mpCurrent).toBe(30)
+    })
+
+    it.each(ITEM_DELIVERIES)(
+      '비CAST 경로는 마나를 차감하지 않는다 — %s spell_fail 실패',
+      (delivery) => {
+        // FIGHTER L20 int0: chance 35. rng(1,100)=100 > 35 → 실패(주사위 없음).
+        const caster = makeCaster({ class: FIGHTER, mpCurrent: 30 })
+        const creature = makeCreatureTarget({ hpcur: 500, hpmax: 500 })
+        const { ctx } = makeCtx([100], { delivery })
+
+        const result = castOffensiveAt(
+          caster,
+          'me',
+          toCombatant(creature),
+          SHURTS.spellNo,
+          SHURTS,
+          ctx,
+        )
+
+        expect(result).toEqual({ kind: 'failed' })
+        expect(caster.mpCurrent).toBe(30)
+      },
+    )
+
+    it.each(ITEM_DELIVERIES)(
+      '비CAST 경로는 마나를 차감하지 않는다 — %s 비-MAGE tier5도 도술사 차단 없이 명중',
+      (delivery) => {
+        // FIGHTER L20 int0: spell_fail chance 35 — 1이면 성공, 이어 SICEBL 주사위 ndice회.
+        // gated=false라 tier5 도술사 검사를 하지 않는다.
+        const caster = makeCaster({ class: FIGHTER, mpCurrent: 50 })
+        const creature = makeCreatureTarget({ hpcur: 5000, hpmax: 5000 })
+        const dice = Array.from({ length: SICEBL.ndice }, () => 1)
+        const { ctx } = makeCtx([1, ...dice], { delivery })
+
+        const result = castOffensiveAt(
+          caster,
+          'me',
+          toCombatant(creature),
+          SICEBL.spellNo,
+          SICEBL,
+          ctx,
+        )
+
+        expect(result.kind).toBe('hit')
+        expect(creature.hpcur).toBeLessThan(5000)
+        expect(caster.mpCurrent).toBe(50)
+      },
+    )
+  })
+
+  describe('castOffensiveSelf', () => {
+    it.each(ITEM_DELIVERIES)('비CAST 경로는 마나를 차감하지 않는다 — %s 자기대상', (delivery) => {
+      const state = makePlayerTarget({ class: MAGE, hpCurrent: 100, mpCurrent: 30 })
+      const { rng } = spyRng([5])
+
+      const result = castOffensiveSelf(
+        toCaster(state),
+        SHURTS.spellNo,
+        SHURTS,
+        state,
+        castContextOf({ rng, room: makeRoom() }, delivery),
+      )
+
+      expect(result.kind).toBe('self')
+      expect(state.hpCurrent).toBeLessThan(100)
+      expect(state.mpCurrent).toBe(30)
+    })
+  })
+})
+
+/**
+ * 아이템 경로 — 원본 offensive_spell의 how 분기(magic1.c:820-1200)를 분기 표 1행 = 1케이스로 단정한다.
+ *   1. 마나 차감: CAST만(:922·:1086)
+ *   3. bns: 아이템은 지능·숙련 없이 방 상성만(:853-891) — 상극 방 -5
+ *   4. 대상 없음 → 자기 피해, HP 1 클램프(:894-1015) — 경로 무관
+ *   7. 대상 경로 spell_fail: 아이템 경로도 굴린다(:1089)
+ *   9. 영역 성장: how와 무관(:1125-1132)
+ */
+describe('아이템 경로', () => {
+  /** 지능·숙련이 큰 시전자 — CAST였다면 bns가 크게 붙는다. */
+  const strong = { class: MAGE, effectiveIntelligence: 18, realm: [0, 5000, 0, 0] }
+
+  it.each(ITEM_DELIVERIES)('1. 대상·자기 모두 마나를 차감하지 않는다 — %s', (delivery) => {
+    const caster = makeCaster({ class: MAGE, mpCurrent: 30 })
+    const creature = makeCreatureTarget({ hpcur: 500, hpmax: 500 })
+    const { ctx } = makeCtx([1, 5], { delivery })
+    castOffensiveAt(caster, 'me', toCombatant(creature), SHURTS.spellNo, SHURTS, ctx)
+    expect(caster.mpCurrent).toBe(30)
+
+    const state = makePlayerTarget({ class: MAGE, hpCurrent: 100, mpCurrent: 30 })
+    const { rng } = spyRng([5])
+    castOffensiveSelf(
+      toCaster(state),
+      SHURTS.spellNo,
+      SHURTS,
+      state,
+      castContextOf({ rng, room: makeRoom() }, delivery),
+    )
+    expect(state.mpCurrent).toBe(30)
+  })
+
+  it.each(ITEM_DELIVERIES)(
+    '3. 중립 방에서는 지능·숙련을 더하지 않아 피해가 주사위 그대로다 — %s',
+    (delivery) => {
+      const state = makePlayerTarget({ ...strong, hpCurrent: 500, mpCurrent: 30 })
+      const { rng } = spyRng([4])
+
+      const result = castOffensiveSelf(
+        toCaster(state),
+        SHURTS.spellNo,
+        SHURTS,
+        state,
+        castContextOf({ rng, room: makeRoom() }, delivery),
+      )
+
+      expect(result).toEqual({ kind: 'self', dmg: 4 + SHURTS.pdice, clampedToOne: false })
+    },
+  )
+
+  it.each(ITEM_DELIVERIES)('3. 상극 방에서는 bns -5가 피해에 반영된다 — %s', (delivery) => {
+    // SHURTS는 바람(WIND) — 땅 방(REARTH)이 상극. 1d8=8 → 8 + pdice - 5.
+    const state = makePlayerTarget({ ...strong, hpCurrent: 500, mpCurrent: 30 })
+    const { rng } = spyRng([8])
+
+    const result = castOffensiveSelf(
+      toCaster(state),
+      SHURTS.spellNo,
+      SHURTS,
+      state,
+      castContextOf({ rng, room: roomWith(REARTH) }, delivery),
+    )
+
+    expect(result).toEqual({ kind: 'self', dmg: 8 + SHURTS.pdice - 5, clampedToOne: false })
+    expect(state.hpCurrent).toBe(500 - (8 + SHURTS.pdice - 5))
+  })
+
+  it.each(ITEM_DELIVERIES)('3. 상극 방 대상 시전도 bns -5로 피해가 줄어든다 — %s', (delivery) => {
+    // MAGE spell_fail 1(성공) → 1d8=8 → 8 + pdice - 5.
+    const caster = toCaster(makePlayerTarget({ ...strong, mpCurrent: 30 }))
+    const creature = makeCreatureTarget({ hpcur: 500, hpmax: 500 })
+    const { ctx } = makeCtx([1, 8], { delivery, room: roomWith(REARTH) })
+
+    const result = castOffensiveAt(caster, 'me', toCombatant(creature), SHURTS.spellNo, SHURTS, ctx)
+
+    expect(result.kind).toBe('hit')
+    expect(creature.hpcur).toBe(500 - (8 + SHURTS.pdice - 5))
+  })
+
+  it.each(ITEM_DELIVERIES)('4. 자기 피해는 HP 1에서 멈추고 성공(self)이다 — %s', (delivery) => {
+    const state = makePlayerTarget({ class: MAGE, hpCurrent: 2, mpCurrent: 30 })
+    const { rng } = spyRng([8])
+
+    const result = castOffensiveSelf(
+      toCaster(state),
+      SHURTS.spellNo,
+      SHURTS,
+      state,
+      castContextOf({ rng, room: makeRoom() }, delivery),
+    )
+
+    expect(result).toEqual({ kind: 'self', dmg: 8 + SHURTS.pdice, clampedToOne: true })
+    expect(state.hpCurrent).toBe(1)
+  })
+
+  it.each(ITEM_DELIVERIES)('7. 대상 경로는 spell_fail을 굴려 실패할 수 있다 — %s', (delivery) => {
+    // FIGHTER L20 int0: chance 35. rng(1,100)=100 > 35 → 실패(주사위 없음).
+    const caster = makeCaster({ class: FIGHTER, mpCurrent: 30 })
+    const creature = makeCreatureTarget({ hpcur: 500, hpmax: 500 })
+    const { ctx } = makeCtx([100], { delivery })
+
+    const result = castOffensiveAt(caster, 'me', toCombatant(creature), SHURTS.spellNo, SHURTS, ctx)
+
+    expect(result).toEqual({ kind: 'failed' })
+    expect(creature.hpcur).toBe(500)
+  })
+
+  it.each(ITEM_DELIVERIES)('9. 몬스터 명중은 영역 성장량을 보고한다 — %s', (delivery) => {
+    const caster = makeCaster({ class: MAGE, mpCurrent: 30 })
+    const creature = makeCreatureTarget({ hpcur: 50, hpmax: 50, experience: 100 })
+    const { ctx } = makeCtx([1, 5], { delivery })
+
+    const result = castOffensiveAt(caster, 'me', toCombatant(creature), SHURTS.spellNo, SHURTS, ctx)
+
+    if (result.kind !== 'hit') throw new Error(`hit 기대: ${result.kind}`)
+    expect(result.outcome.realmGrowth).toBe(Math.trunc((result.outcome.dmg * 100) / 50))
+    expect(result.outcome.realmGrowth).toBeGreaterThan(0)
   })
 })

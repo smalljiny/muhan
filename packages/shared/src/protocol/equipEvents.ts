@@ -69,9 +69,10 @@ export const itemBurnedEventSchema = z.strictObject({
 })
 
 // 성향 튕김 결과 — **본인에게만**. 착용 튕김은 상태가 바뀌지 않고, 무장·쥐기 튕김은 물건이 방 바닥으로 간다
-// (앞선 inventory:removed·뒤이은 world:room이 알린다).
+// (앞선 inventory:removed·뒤이은 world:room이 알린다). v28에서 아이템 사용 튕김 drink·read·zap을 더했다 — 무장·쥐기와
+// 같이 물건이 바닥으로 가고 관찰자 통지가 없다(itemUseEvents.ts 머리말, #205 OQ1).
 export const itemBouncedEventSchema = z.strictObject({
   type: z.literal('item:bounced'),
-  action: z.enum(['wear', 'wield', 'hold']),
+  action: z.enum(['wear', 'wield', 'hold', 'drink', 'read', 'zap']),
   itemName: z.string(),
 })

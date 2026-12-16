@@ -27,6 +27,7 @@
 //   - drop: `<actor>이(가) <목적어> 버렸습니다.`(1332·1481·1569)
 //   - put: `<actor>이(가) <목적어> <container>안에 넣었습니다.`(1430)
 //   - take: `<actor>이(가) <container>에서 <목적어> 꺼냅니다.`(878·1135)
+//   - drink(v28, #205): `<actor>이(가) <목록>을(를) 먹었습니다.`(magic1.c:590·652, itemUseMessages.ts)
 //   목적어가 없거나(itemNames 빔 + amount 없음) 넣기·꺼내기에 컨테이너 이름이 없으면 와이어로는 오지 않는
 //   형태라 빈 문장 대신 기본 표시(원시 JSON)로 둔다(magic:observed 선례).
 // inventory:removed: 로그 줄을 쓰지 않는다(null) — 소지품 상태 갱신만 한다.
@@ -34,6 +35,7 @@
 import type { ServerEvent } from 'shared/protocol'
 import { describeEquipObserved, isEquipObserved } from './describeEquipEvent'
 import { formatNameList } from './groupAdjacentNames'
+import { drankObservedText } from './itemUseMessages'
 
 type ItemObservedEvent = Extract<ServerEvent, { type: 'item:observed' }>
 type ItemPutEvent = Extract<ServerEvent, { type: 'item:put' }>
@@ -119,6 +121,10 @@ function describeItemObserved(event: ItemObservedEvent): string | null {
       return container === null ? null : `${actor} ${object} ${container}안에 넣었습니다.`
     case 'take':
       return container === null ? null : `${actor} ${container}에서 ${object} 꺼냅니다.`
+    case 'drink':
+      // 아이템 사용 관찰(v28) — 방 소비 문구(magic1.c:590·652). 목적어가 이름 목록이라 위 observedObject 검사가
+      // 빈 목록을 이미 걸러 낸다(서버는 물약 하나의 이름만 싣고 amount를 싣지 않는다).
+      return drankObservedText(event.actor.name, formatNameList(event.itemNames))
     // 착용 계열 관찰(v27)은 describeItemEvent가 describeEquipObserved로 넘긴다 — 여기로 오지 않는다.
     // 명시 case로 두어 새 action이 늘면 망라 검사가 컴파일 오류로 드러나게 한다.
     case 'wear':

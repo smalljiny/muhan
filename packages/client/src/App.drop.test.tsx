@@ -3,7 +3,14 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { App } from './App'
-import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
+import {
+  carriedList,
+  carriedRow,
+  driveToEntered,
+  emit,
+  makeFakeSocket,
+  sentFramesOfType,
+} from './test/appHarness.testutil'
 import { inventorySnapshotEvent, makeItemView } from './test/inventoryFixtures.testutil'
 import type { SocketLike } from './transport/wsClient'
 
@@ -22,26 +29,6 @@ function renderWithInventory() {
   driveToEntered(socket)
   emit(socket, inventorySnapshotEvent('entry', [DAGGER, HERB, SWORD]))
   return { user, send, socket }
-}
-
-// 같은 이름 '소지품'인 행동 막대 버튼·구역 제목과 구분되게 region 역할로 한정한다.
-function carriedList(): HTMLElement {
-  const region = screen.getByRole('region', { name: '소지품' })
-  return within(region).getByRole('list', { name: '소지품' })
-}
-
-function carriedRow(name: string): HTMLElement {
-  const row = within(carriedList())
-    .getAllByRole('listitem')
-    .find((li) => li.textContent?.includes(name) === true)
-  if (row === undefined) throw new Error(`소지품 행이 없다: ${name}`)
-  return row
-}
-
-function sentFramesOfType(send: ReturnType<typeof vi.fn>, type: string): unknown[] {
-  return send.mock.calls
-    .map((call) => JSON.parse(String(call[0])) as { type?: unknown })
-    .filter((frame) => frame.type === type)
 }
 
 describe('App 소지품 버려 버튼', () => {

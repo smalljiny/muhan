@@ -49,6 +49,7 @@ const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'item:unequipped',
   'item:burned',
   'item:bounced',
+  'item:consumed',
   'magic:cast',
   'combat:flee',
   'combat:upDmgResult',

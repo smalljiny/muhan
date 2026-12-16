@@ -18,6 +18,11 @@ import { createWieldHandler } from './handlers/wield.js'
 import { createHoldHandler } from './handlers/hold.js'
 import { createEquipmentHandler } from './handlers/equipment.js'
 import type { ItemCommandDeps } from './itemCommandDeps.js'
+import type { ItemUseDeps } from './itemUseDeps.js'
+import { createDrinkHandler } from './handlers/itemUseDrink.js'
+import { createReadHandler } from './handlers/itemUseRead.js'
+import { createZapHandler } from './handlers/itemUseZap.js'
+import { createUseHandler, type UseEquipHandlers } from './handlers/itemUse.js'
 import { createInventoryHandler, type InventoryHandlerDeps } from './handlers/inventory.js'
 import { createFleeHandler, type FleeHandlerDeps } from './handlers/flee.js'
 import { createHideHandler, type HideHandlerDeps } from './handlers/hide.js'
@@ -92,6 +97,8 @@ export interface GameCommandDeps {
   readonly get?: GetHandlerDeps
   /** 아이템 명령 공용 묶음(D13) — 버리기(item:drop)·`냥` 버리기(item:dropGold)·넣기(item:put)·꺼내기(item:take)·착용 명령이 쓴다. 줍기는 같은 묶음을 `get`으로 받는다. */
   readonly item?: ItemCommandDeps
+  /** 아이템 사용 명령 묶음(#205) — 마셔(item:drink)·읽어(item:read)·zap(item:zap)이 쓴다. 시전 deps와 아이템 명령 deps를 합친 것이다. 사용(item:use)은 `item`과 이 묶음이 모두 있을 때 등록한다. */
+  readonly itemUse?: ItemUseDeps
   readonly inventory?: InventoryHandlerDeps
   readonly flee?: FleeHandlerDeps
   readonly hide?: HideHandlerDeps
@@ -157,16 +164,30 @@ export function createCommandRegistry(
   if (deps?.get !== undefined) {
     registry.set('item:get', createGetHandler(deps.get))
   }
+  // 사용(item:use)이 위임할 착용 계열 핸들러 — 등록한 것과 같은 인스턴스를 넘긴다. 착용 계열이 받는 아이템 명령
+  // 묶음(`item` — newObjectId·markObjectDirtyRelocating 등)이 ItemUseDeps에 없으므로 여기서 만든 핸들러를 주입한다.
+  let equip: UseEquipHandlers | undefined
   if (deps?.item !== undefined) {
+    equip = {
+      wield: createWieldHandler(deps.item),
+      wear: createWearHandler(deps.item),
+      hold: createHoldHandler(deps.item),
+    }
     registry.set('item:drop', createDropHandler(deps.item))
     registry.set('item:dropGold', createDropGoldHandler(deps.item))
     registry.set('item:put', createPutHandler(deps.item))
     registry.set('item:take', createTakeHandler(deps.item))
-    registry.set('item:wear', createWearHandler(deps.item))
+    registry.set('item:wear', equip.wear)
     registry.set('item:remove', createRemoveHandler(deps.item))
-    registry.set('item:wield', createWieldHandler(deps.item))
-    registry.set('item:hold', createHoldHandler(deps.item))
+    registry.set('item:wield', equip.wield)
+    registry.set('item:hold', equip.hold)
     registry.set('equipment:list', createEquipmentHandler(deps.item))
+  }
+  if (deps?.itemUse !== undefined) {
+    registry.set('item:drink', createDrinkHandler(deps.itemUse))
+    registry.set('item:read', createReadHandler(deps.itemUse))
+    registry.set('item:zap', createZapHandler(deps.itemUse))
+    if (equip !== undefined) registry.set('item:use', createUseHandler(deps.itemUse, equip))
   }
   if (deps?.inventory !== undefined) {
     registry.set('inventory:list', createInventoryHandler(deps.inventory))

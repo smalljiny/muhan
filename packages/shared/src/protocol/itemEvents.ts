@@ -100,6 +100,21 @@ const EQUIP_OBSERVED_SHAPE = {
   message: '착용 계열 action은 itemNames가 하나 이상이고 containerName·amount가 null이어야 한다',
 }
 
+// 아이템 사용 관찰 action(drink, v28)은 물약 하나를 먹은 통지라 이름이 정확히 하나이고 컨테이너·금액이 없다
+// (원본 "%M이 %1i을 먹었습니다.", magic1.c:590·652). wearflag는 단일 착용 규칙(isWearflagOnlyForSingleWear)이 막는다.
+function isDrinkObservedShape(e: {
+  action: string
+  itemNames: readonly string[]
+  containerName: string | null
+  amount: number | null
+}): boolean {
+  if (e.action !== 'drink') return true
+  return e.itemNames.length === 1 && e.containerName === null && e.amount === null
+}
+const DRINK_OBSERVED_SHAPE = {
+  message: 'drink action은 itemNames가 정확히 하나이고 containerName·amount가 null이어야 한다',
+}
+
 // 아이템 관찰자 통지 — 같은 방의 **본인을 뺀** 점유자 전원에게 1건씩(sendToRoom 본인 제외). action은 행동
 // (줍기·버리기·넣기·꺼내기·착용 계열), itemNames는 대상 이름 목록, containerName은 넣기·꺼내기의 컨테이너 이름(그 밖은
 // null), amount는 `냥` 버리기 금액(그 밖은 null)이다. `냥` 버리기는 itemNames가 비고 amount를 싣는다 —
@@ -108,11 +123,23 @@ const EQUIP_OBSERVED_SHAPE = {
 // v27에서 착용 계열 action(wear·remove·wield·hold·bounce)과 필수 필드 wearflag를 더했다. wearflag는 단일
 // 착용(wear, 이름 하나)일 때만 그 아이템의 wearflag(문구 선택용)이고, `모두` 착용과 그 밖의 action은 null이다.
 // 착용 계열 action은 이름이 하나 이상이고 containerName·amount가 null이다.
+// v28에서 아이템 사용 관찰 action drink(물약을 먹음, #205)를 더했다 — 이름 하나, containerName·amount·wearflag null.
 export const itemObservedEventSchema = z
   .strictObject({
     type: z.literal('item:observed'),
     actor: z.strictObject(occupantRefShape),
-    action: z.enum(['get', 'drop', 'put', 'take', 'wear', 'remove', 'wield', 'hold', 'bounce']),
+    action: z.enum([
+      'get',
+      'drop',
+      'put',
+      'take',
+      'wear',
+      'remove',
+      'wield',
+      'hold',
+      'bounce',
+      'drink',
+    ]),
     itemNames: z.array(z.string()),
     containerName: z.string().nullable(),
     amount: z.int().min(1).nullable(),
@@ -122,4 +149,5 @@ export const itemObservedEventSchema = z
     message: 'itemNames가 비어 있으면 amount가 있어야 한다',
   })
   .refine(isEquipObservedShape, EQUIP_OBSERVED_SHAPE)
+  .refine(isDrinkObservedShape, DRINK_OBSERVED_SHAPE)
   .refine((e) => isWearflagOnlyForSingleWear(e, e.itemNames), WEARFLAG_ONLY_FOR_SINGLE_WEAR)

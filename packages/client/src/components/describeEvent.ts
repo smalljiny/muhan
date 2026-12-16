@@ -28,6 +28,9 @@
 // 조사는 `이(가)`·`을(를)`로 병기한다 — 클라이언트에 받침 판정 유틸이 없고 기존 요약도 조사를 다루지 않으므로,
 // 이름의 받침에 따라 조사를 고르지 않고 두 형태를 함께 적는다.
 //
+// 아이템 사용(#205)의 소비 결과(item:consumed)와 magic:cast 아이템 경로(delivery·notice) 문구는 itemUseMessages.ts가
+// 맡는다(T12.3). magic:cast는 그 모듈이 undefined를 돌려주면 아래 CAST 문구를 쓴다. item:bounced는 착용·사용 action
+// 모두 bounceMessages.ts 표 하나가 그린다(describeEquipEvent 경유).
 // 아이템 이벤트(item:*·inventory:removed)의 문구는 describeItemEvent.ts가 맡는다(#224 G7). inventory:added는
 // 별도 문구 없이 기본(원시 JSON) 표시를 따른다. 착용 이벤트(item:equipped 등·inventory:updated)와
 // inventory:snapshot{equipment}는 describeEquipEvent.ts가 맡는다(v27).
@@ -138,6 +141,7 @@ import { describeBuffCast, describeBuffObserved, describeBuffReceived } from './
 import { describeEquipEvent } from './describeEquipEvent'
 import { describeItemEvent } from './describeItemEvent'
 import { formatNameList } from './groupAdjacentNames'
+import { describeItemDeliveryCast, describeItemUseEvent } from './itemUseMessages'
 
 type CombatRoundEvent = Extract<ServerEvent, { type: 'combat:round' }>
 type CombatAttackedEvent = Extract<ServerEvent, { type: 'combat:attacked' }>
@@ -202,6 +206,8 @@ export function describeEvent(
   }
   const combatEventText = describeCombatEvent(event, selfCharacterId)
   if (combatEventText !== undefined) return combatEventText
+  const itemUseText = describeItemUseEvent(event)
+  if (itemUseText !== undefined) return itemUseText
   const itemText = describeItemEvent(event)
   if (itemText !== undefined) return itemText
   const equipText = describeEquipEvent(event)
@@ -397,7 +403,10 @@ function describeFleeOutcome(outcome: CombatFleeEvent['outcome']): string {
   }
 }
 
-function describeMagicCast(event: MagicCastEvent): string {
+function describeMagicCast(event: MagicCastEvent): string | null {
+  // 아이템 경로 문구(#205 T12.3) — undefined면 CAST 문구(delivery·notice 생략과 같다)를 쓴다.
+  const itemText = describeItemDeliveryCast(event)
+  if (itemText !== undefined) return itemText
   switch (event.outcome) {
     case 'hit':
       return joinSentences([

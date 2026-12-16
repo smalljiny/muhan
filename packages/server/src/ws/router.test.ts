@@ -8,6 +8,8 @@ import type { PermissionPort } from './permissionPort.js'
 import type { HideHandlerDeps } from './handlers/hide.js'
 import type { UpDmgHandlerDeps } from './handlers/upDmg.js'
 import type { OptionsHandlerDeps } from './handlers/options.js'
+import type { ItemUseDeps } from './itemUseDeps.js'
+import type { ItemCommandDeps } from './itemCommandDeps.js'
 import { createHideCooldowns } from './hideCooldowns.js'
 import { makeRoom } from '../world/roomFixtures.testutil.js'
 
@@ -474,6 +476,82 @@ describe('dispatch', () => {
         events: [{ type: 'world:hid', succeeded: true }],
       })
       expect(register).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('아이템 사용 명령 미등록 (#205 v28)', () => {
+    // 스키마(shared)만 먼저 들어오고 핸들러는 명령 Story가 연결한다 — 그 전까지 유효한 명령도 allowlist에서
+    // rejected{unknown_type}로 막혀야 한다(서버가 깨지지 않고 기존 응답을 돌려준다).
+    it.each([
+      { type: 'item:drink', objectId: 'obj-1', id: 'c1' },
+      { type: 'item:read', target: '두루마리', castTarget: '고블린', id: 'c1' },
+      { type: 'item:zap', objectId: 'obj-1', instanceId: '1:c0', id: 'c1' },
+      { type: 'item:use', all: true, id: 'c1' },
+    ])('$type는 미등록이라 rejected{unknown_type}이다', (command) => {
+      const result = dispatch(
+        createCommandRegistry(testChannelPort),
+        command,
+        testActor,
+        testPermission,
+      )
+      expect(result.outcome).toBe('rejected')
+      expect(result.events).toEqual([expect.objectContaining({ code: 'unknown_type' })])
+    })
+  })
+
+  describe('아이템 사용 명령 조건부 등록 (#205)', () => {
+    it.each([
+      { type: 'item:drink', objectId: 'obj-1', id: 'c1' },
+      { type: 'item:read', objectId: 'obj-1', id: 'c1' },
+      { type: 'item:zap', objectId: 'obj-1', id: 'c1' },
+    ])('itemUse deps가 있으면 $type를 해당 핸들러로 디스패치한다', (command) => {
+      // 라이브 엔트리가 없으면 핸들러가 error{internal}로 끝낸다 — 등록 여부만 본다.
+      const itemUse = { liveRegistry: { get: () => undefined } } as unknown as ItemUseDeps
+      const result = dispatch(
+        createCommandRegistry(testChannelPort, { itemUse }),
+        command,
+        testActor,
+        testPermission,
+      )
+      expect(result.outcome).toBe('handled')
+      expect(result.events).toEqual([
+        expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'c1' }),
+      ])
+    })
+  })
+
+  describe('사용 명령 조건부 등록 (#205)', () => {
+    // 사용은 착용 계열(deps.item)과 마셔·읽어·zap(deps.itemUse)에 위임하므로 두 묶음이 모두 있어야 등록한다.
+    const itemUse = { liveRegistry: { get: () => undefined } } as unknown as ItemUseDeps
+    const item = { liveRegistry: { get: () => undefined } } as unknown as ItemCommandDeps
+    const command = { type: 'item:use', objectId: 'obj-1', id: 'c1' }
+
+    it('item·itemUse deps가 모두 있으면 item:use를 사용 핸들러로 디스패치한다', () => {
+      // 라이브 엔트리가 없으면 핸들러가 error{internal}로 끝낸다 — 등록 여부만 본다.
+      const result = dispatch(
+        createCommandRegistry(testChannelPort, { item, itemUse }),
+        command,
+        testActor,
+        testPermission,
+      )
+      expect(result.outcome).toBe('handled')
+      expect(result.events).toEqual([
+        expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'c1' }),
+      ])
+    })
+
+    it.each([
+      ['itemUse만', { itemUse }],
+      ['item만', { item }],
+    ])('%s 있으면 item:use는 미등록이라 rejected{unknown_type}이다', (_label, deps) => {
+      const result = dispatch(
+        createCommandRegistry(testChannelPort, deps),
+        command,
+        testActor,
+        testPermission,
+      )
+      expect(result.outcome).toBe('rejected')
+      expect(result.events).toEqual([expect.objectContaining({ code: 'unknown_type' })])
     })
   })
 

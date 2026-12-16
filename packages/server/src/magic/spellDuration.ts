@@ -1,5 +1,13 @@
-import { BUFF_DUR_META, DEBUFF_DUR_META, NON_CAST_BUFF_DUR, SPELL_NO, type Character } from 'shared'
+import {
+  BUFF_DUR_META,
+  DEBUFF_DUR_META,
+  NON_CAST_BUFF_DUR,
+  SPELL_NO,
+  type Character,
+  type DebuffDurMeta,
+} from 'shared'
 import type { CombatRng } from '../combat/dice.js'
+import type { ItemDelivery, SpellDelivery } from './castContext.js'
 import { isActive } from '../combat/statusEffects.js'
 import { MAGE } from '../combat/constants.js'
 
@@ -132,31 +140,76 @@ export function computeSpecialBuffDur(spellNo: number, input: BuffDurInput): num
   }
 }
 
-/** computeDebuffDur 입력 — B(intBonus)·대상 PRMAGI 보유 여부. */
+/** computeDebuffDur 입력 — B(intBonus)·대상 PRMAGI 보유 여부·전달 경로. */
 export interface DebuffDurInput {
   /** bonus[intelligence] 사전 계산값(B). */
   readonly intBonus: number
   /** 대상이 마법저항(PRMAGI/MRMAGI)을 보유하면 dur/2. */
   readonly targetHasPrmagi: boolean
+  /** 전달 경로 — 미지정이면 CAST다(CAST 전용 호출부·골든 fixture 승인 경로). */
+  readonly delivery?: SpellDelivery
 }
 
 /**
- * computeDebuffDur — A6 §7 디버프 지속(초, CAST). fear/silence/charm 3종:
+ * 비CAST 디버프 dur 식(T6.1) — shared `DEBUFF_DUR_META`(CAST 전용)를 바꾸지 않으려고 여기 로컬 표로 둔다.
+ * 원본은 `if(how == CAST) … else if(how == SCROLL) … else …`라 막대와 물약이 같은 `else` 식이다. 물약은 타인 대상
+ * 분기 앞에서 "자신에게만" 거부라(magic8.c:360·490·718) 몬스터 대상에 닿지 않지만, 식은 원본 `else`를 그대로 옮긴다.
+ *   - 공포 magic8.c:328-335: 두루마리 600 + mrand(1,15)*10 + B*50, 그 밖 600 + mrand(1,30)*10
+ *   - 봉합구 magic8.c:466-473: 두루마리 300 + mrand(1,15)*10 + B*75, 그 밖 300 + mrand(1,15)*10
+ *   - 이혼대법 magic8.c:688-694: 두루마리 100 + mrand(1,15)*10 + B*30, 그 밖 100 + mrand(1,15)*10
+ */
+type ItemDebuffDurRow = Readonly<Record<ItemDelivery, DebuffDurMeta>>
+
+function itemDurRow(scroll: DebuffDurMeta, otherwise: DebuffDurMeta): ItemDebuffDurRow {
+  return { scroll, potion: otherwise, wand: otherwise }
+}
+
+const ITEM_DEBUFF_DUR_META: ReadonlyMap<number, ItemDebuffDurRow> = new Map([
+  [
+    SPELL_NO.SFEARS,
+    itemDurRow(
+      { constant: 600, rollDie: 15, rollMult: 10, intMult: 50 },
+      { constant: 600, rollDie: 30, rollMult: 10, intMult: 0 },
+    ),
+  ],
+  [
+    SPELL_NO.SSILNC,
+    itemDurRow(
+      { constant: 300, rollDie: 15, rollMult: 10, intMult: 75 },
+      { constant: 300, rollDie: 15, rollMult: 10, intMult: 0 },
+    ),
+  ],
+  [
+    SPELL_NO.SCHARM,
+    itemDurRow(
+      { constant: 100, rollDie: 15, rollMult: 10, intMult: 30 },
+      { constant: 100, rollDie: 15, rollMult: 10, intMult: 0 },
+    ),
+  ],
+])
+
+/** 경로별 dur 메타 — CAST는 shared 표, 아이템 경로는 로컬 표. */
+function debuffDurMetaOf(spellNo: number, delivery: SpellDelivery): DebuffDurMeta | undefined {
+  if (delivery === 'cast') return DEBUFF_DUR_META.get(spellNo)
+  return ITEM_DEBUFF_DUR_META.get(spellNo)?.[delivery]
+}
+
+/**
+ * computeDebuffDur — A6 §7 디버프 지속(초). fear/silence/charm 3종:
  *   dur = constant + (rollDie>0 ? rng(1,rollDie)*rollMult : 0) + B*intMult.
- *   대상 PRMAGI면 dur = trunc(dur/2) (무효화 아님, 절반 단축).
+ *   대상 PRMAGI면 dur = trunc(dur/2) (무효화 아님, 절반 단축). PRMAGI 반감은 원본에서 how와 무관하다
+ *   (magic8.c:395-397·:529-531·:745-747).
  *
- * rng는 mrand(1,rollDie) 굴림 seam이다(dice.ts CombatRng 관례). silence(rollDie=0)는 rng를 호출하지
- * 않는다. befuddle(dur=3/MAX(5) 저항 모델)·drain_exp/blind(타이머 없음)는 미등록 → throw(Story 8 담당).
+ * rng는 mrand(1,rollDie) 굴림 seam이다(dice.ts CombatRng 관례). CAST silence(rollDie=0)는 rng를 호출하지
+ * 않는다. befuddle(dur=3/MAX(5) 저항 모델)·drain_exp/blind(타이머 없음)는 미등록 → throw.
  *
- * 스코프: **CAST 전용**이다. fear/silence/charm은 오라클(magic8.c:328·466·689)상 SCROLL·WAND/POTION
- * delivery별로 상수·굴림·intMult가 다른 별도 dur 분기를 갖지만(예: silence SCROLL≈350 vs CAST 3600),
- * 아이템 delivery는 #86(스펙 §5 Non-goal)이라 본 함수는 CAST 분기만 옮겨 적는다. non-CAST 디버프 dur
- * 변형은 Story 8 디버프 delivery 연결 시점에 추가한다(버프측 gated/NON_CAST_BUFF_DUR 대응).
+ * 전달 경로(`input.delivery`)별 식: CAST는 shared `DEBUFF_DUR_META`, 두루마리·막대(·물약)는 로컬
+ * `ITEM_DEBUFF_DUR_META`다(T6.1, magic8.c:328·466·689).
  */
 export function computeDebuffDur(spellNo: number, input: DebuffDurInput, rng: CombatRng): number {
-  const meta = DEBUFF_DUR_META.get(spellNo)
+  const meta = debuffDurMetaOf(spellNo, input.delivery ?? 'cast')
   if (meta === undefined) {
-    throw new Error(`fear/silence/charm이 아닌 주문번호: ${spellNo} (befuddle 등은 Story 8 담당)`)
+    throw new Error(`fear/silence/charm이 아닌 주문번호: ${spellNo} (befuddle 등은 별도 dur 경로)`)
   }
   const roll = meta.rollDie > 0 ? rng(1, meta.rollDie) * meta.rollMult : 0
   let dur = meta.constant + roll + input.intBonus * meta.intMult

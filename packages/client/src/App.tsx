@@ -1,6 +1,7 @@
 // 전송 셸 최상위 — WsClient를 유일하게 인스턴스화하고, 스냅샷을 useSyncExternalStore로 구독해
 // 경량 컴포넌트에 데이터/콜백을 주입한다. socketFactory는 테스트 주입용 seam(미주입 시 실제 WebSocket).
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import type { ItemUseVerb } from 'shared'
 
 import { interpretCommandLine } from './commandLine/interpretCommandLine'
 import { ActionBar } from './components/ActionBar'
@@ -29,6 +30,15 @@ import {
 // 방이 아직 없을 때(room === null) CastForm에 넘길 빈 목록 — 렌더마다 새 배열을 만들지 않게 모듈 상수로 둔다.
 const NO_CREATURES: RoomState['creatures'] = []
 const NO_OCCUPANTS: RoomState['occupants'] = []
+
+// 소지품 패널 종류별 사용 버튼 → 송신 명령(#205 T12.2). 물약 item:drink·두루마리 item:read, 막대는 원본 `사용`
+// 명령(item:use)으로 보내 서버가 zap에 넘긴다(command9.c:540 위임).
+const USE_SENDERS: Readonly<Record<ItemUseVerb, (client: WsClient, objectId: string) => boolean>> =
+  {
+    drink: (client, objectId) => client.drinkItem(objectId),
+    read: (client, objectId) => client.readItem(objectId),
+    zap: (client, objectId) => client.useItem(objectId),
+  }
 
 // 게임 소켓 URL을 현재 페이지 origin에서 파생한다(하드코딩 host 금지). same-origin이라야 dev 로그인이
 // 심은 `__session` 쿠키가 upgrade에 첨부된다 — dev는 Vite(5173)가 `/game`을 API 서버로 프록시하고,
@@ -102,6 +112,10 @@ export function App({ socketFactory }: AppProps = {}) {
   const getItem = useCallback((instanceId: string) => client.getItem(instanceId), [client])
   const dropItem = useCallback((objectId: string) => client.dropItem(objectId), [client])
   const removeItem = useCallback((objectId: string) => client.removeItem(objectId), [client])
+  const activateItem = useCallback(
+    (verb: ItemUseVerb, objectId: string) => USE_SENDERS[verb](client, objectId),
+    [client],
+  )
   // 인자 없는 명령 송신 — 반환 boolean은 위와 같은 이유로 버린다.
   const train = useCallback(() => client.train(), [client])
   const listInventory = useCallback(() => client.listInventory(), [client])
@@ -181,6 +195,7 @@ export function App({ socketFactory }: AppProps = {}) {
               inventory={snapshot.inventory}
               onDropItem={dropItem}
               onRemoveItem={removeItem}
+              onUseItem={activateItem}
               disabled={controlsDisabled}
             />
             {/* 소지품 패널 아래, 이벤트 로그 위 — 결과(progress:trained·소지품 요약)는 바로 아래 로그에, 거부는 오류

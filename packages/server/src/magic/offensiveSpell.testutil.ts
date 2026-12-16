@@ -1,11 +1,12 @@
 import { REALM, ospellOf, type CreatureInstance, type OspellEntry, type RoomNode } from 'shared'
 import type { PlayerCombatState } from '../combat/playerState.js'
 import type { DamageLedger } from '../combat/enmity.js'
+import type { ResolveContext } from '../combat/resolveAttack.js'
 import { seqRng } from '../combat/dice.testutil.js'
 import { setFlag } from '../world/door.js'
 import { MAGE, FIGHTER } from '../combat/constants.js'
 import type { Caster } from './caster.js'
-import type { CastContext } from './castContext.js'
+import { castContextOf, type CastContext, type SpellDelivery } from './castContext.js'
 import type { SpellBlocked, SpellDamageOutcome } from './offensiveSpell.js'
 
 /**
@@ -128,15 +129,22 @@ export interface CtxHarness {
   readonly playerDeaths: DeathCall[]
 }
 
-export function makeCtx(
-  rolls: readonly number[],
-  opts: { gated?: boolean; room?: RoomNode } = {},
-): CtxHarness {
+/** makeCtx 옵션 — gated와 delivery는 상호배타다(둘 다 주면 컴파일 오류). */
+export type MakeCtxOptions = { readonly room?: RoomNode } & (
+  | { readonly gated?: boolean; readonly delivery?: never }
+  | { readonly delivery: SpellDelivery; readonly gated?: never }
+)
+
+/**
+ * 시전 컨텍스트 하네스. delivery를 주면 그 경로로, 없으면 `gated`로 고른다 — gated=true는 'cast',
+ * 미지정·false는 아이템 경로 대표값 'scroll'(gated=false). gated는 castContextOf가 delivery에서 파생한다.
+ */
+export function makeCtx(rolls: readonly number[], opts: MakeCtxOptions = {}): CtxHarness {
   const ledger: DamageLedger = new Map<string, number>()
   const creatureDeaths: DeathCall[] = []
   const playerDeaths: DeathCall[] = []
-  const ctx: CastContext = {
-    gated: opts.gated ?? false,
+  const delivery = opts.delivery ?? (opts.gated === true ? 'cast' : 'scroll')
+  const base: ResolveContext = {
     rng: seqRng(rolls),
     room: opts.room ?? makeRoom(),
     now: 1000,
@@ -148,6 +156,7 @@ export function makeCtx(
     },
     ledger,
   }
+  const ctx: CastContext = castContextOf(base, delivery)
   return { ctx, ledger, creatureDeaths, playerDeaths }
 }
 

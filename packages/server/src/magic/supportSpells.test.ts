@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { OSPELL_GRID, SPELL_NO } from 'shared'
 import { ASSASSIN, BARBARIAN, CLERIC, FIGHTER, PALADIN } from '../combat/constants.js'
-import { SUPPORT_SPELLS, type SupportSpell } from './supportSpells.js'
+import { SUPPORT_SPELLS, supportNoticeAnnouncesToRoom, type SupportSpell } from './supportSpells.js'
 
 /**
  * SUPPORT_SPELLS 표 — 회복·치유 8종을 오라클 원문 값에 고정한다(스펙 §3.2, 계획 P7·P8).
@@ -18,6 +18,9 @@ const ALL_SPELL_NOS = [
   SPELL_NO.SRMDIS,
   SPELL_NO.SRMBLD,
 ]
+
+/** 아이템 경로 통지 — 세 경로 모두 시전 문구. */
+const ALL_CAST = { scroll: 'cast', potion: 'cast', wand: 'cast' }
 
 function spellOf(spellNo: number): SupportSpell {
   const spell = SUPPORT_SPELLS.get(spellNo)
@@ -48,6 +51,10 @@ describe('SUPPORT_SPELLS 행별 오라클 값', () => {
       gateOrder: ['mana', 'class', 'knowledge'],
       allowedClasses: [CLERIC, PALADIN],
       failClasses: [],
+      potionFailExempt: true,
+      itemFailClasses: [BARBARIAN, FIGHTER],
+      itemPreGates: [],
+      itemNotice: { self: { scroll: 'cast', potion: 'item', wand: 'item' }, other: ALL_CAST },
       targeting: 'single',
       effect: { kind: 'heal' },
       messages: {
@@ -68,6 +75,9 @@ describe('SUPPORT_SPELLS 행별 오라클 값', () => {
       manaCost: 4,
       gateOrder: ['mana', 'knowledge'],
       failClasses: [BARBARIAN, FIGHTER, ASSASSIN],
+      potionFailExempt: true,
+      itemPreGates: [],
+      itemNotice: { self: { scroll: 'cast', potion: 'item', wand: 'item' }, other: ALL_CAST },
       targeting: 'single',
       effect: { kind: 'heal' },
       messages: {
@@ -89,6 +99,9 @@ describe('SUPPORT_SPELLS 행별 오라클 값', () => {
       gateOrder: ['mana', 'class', 'knowledge'],
       allowedClasses: [CLERIC, PALADIN],
       failClasses: [],
+      potionFailExempt: false,
+      itemPreGates: [],
+      itemNotice: { self: { scroll: 'cast', potion: 'item', wand: 'item' }, other: ALL_CAST },
       targeting: 'single',
       effect: { kind: 'fullHeal' },
       dailyLimit: 'fullHeal',
@@ -111,6 +124,9 @@ describe('SUPPORT_SPELLS 행별 오라클 값', () => {
       manaCost: 6,
       gateOrder: ['mana', 'knowledge'],
       failClasses: 'all',
+      potionFailExempt: true,
+      itemPreGates: [],
+      itemNotice: { self: { scroll: 'cast', potion: 'byPoison', wand: 'cast' }, other: ALL_CAST },
       targeting: 'single',
       effect: { kind: 'cure', status: 'poison' },
       messages: {
@@ -131,6 +147,9 @@ describe('SUPPORT_SPELLS 행별 오라클 값', () => {
       gateOrder: ['mana', 'class', 'knowledge'],
       allowedClasses: [CLERIC],
       failClasses: 'all',
+      potionFailExempt: false,
+      itemPreGates: [],
+      itemNotice: { self: { scroll: 'cast', potion: 'item', wand: 'cast' }, other: ALL_CAST },
       targeting: 'single',
       effect: { kind: 'cure', status: 'disease' },
       messages: {
@@ -152,6 +171,9 @@ describe('SUPPORT_SPELLS 행별 오라클 값', () => {
       gateOrder: ['mana', 'class', 'knowledge'],
       allowedClasses: [CLERIC, PALADIN],
       failClasses: 'all',
+      potionFailExempt: false,
+      itemPreGates: [],
+      itemNotice: { self: { scroll: 'cast', potion: 'item', wand: 'cast' }, other: ALL_CAST },
       targeting: 'single',
       effect: { kind: 'cure', status: 'blind' },
       messages: {
@@ -173,6 +195,14 @@ describe('SUPPORT_SPELLS 행별 오라클 값', () => {
       gateOrder: ['knowledge', 'class', 'mana'],
       allowedClasses: [CLERIC],
       failClasses: 'all',
+      potionFailExempt: false,
+      itemPreGates: [
+        { kind: 'potionReject', message: '주문이 실패했습니다.' },
+        'knowledge',
+        'class',
+        'mana',
+      ],
+      itemNotice: { self: ALL_CAST, other: ALL_CAST },
       targeting: 'room',
       effect: { kind: 'heal' },
       messages: {
@@ -193,6 +223,12 @@ describe('SUPPORT_SPELLS 행별 오라클 값', () => {
       gateOrder: ['class'],
       allowedClasses: [],
       failClasses: [],
+      potionFailExempt: false,
+      itemPreGates: [],
+      itemNotice: {
+        self: { scroll: 'silent', potion: 'item', wand: 'cast' },
+        other: { scroll: 'silent', potion: 'cast', wand: 'cast' },
+      },
       targeting: 'restore',
       effect: { kind: 'restore' },
       messages: {
@@ -278,5 +314,43 @@ describe('SUPPORT_SPELLS 표 불변식', () => {
     for (const spell of SUPPORT_SPELLS.values()) {
       expect(spell.manaCost === 0).toBe(!spell.gateOrder.includes('mana'))
     }
+  })
+
+  // 아이템 경로 필드(D10·D11·D13 확장) — 원본 how 분기.
+  // 물약 spell_fail 면제: vigor magic2.c:51, curepoison :202, mend :493 (`how != POTION`). rm_disease magic7.c:559·
+  // rm_blind magic8.c:107·room_vigor magic8.c:45는 how 조건 없이 굴린다.
+  it('물약 spell_fail 면제(potionFailExempt)는 회복·해독·원기회복 3종만 true다', () => {
+    const exempt = [...SUPPORT_SPELLS.values()]
+      .filter((spell) => spell.potionFailExempt)
+      .map((spell) => spell.spellNo)
+      .sort((a, b) => a - b)
+    expect(exempt).toEqual(
+      [SPELL_NO.SVIGOR, SPELL_NO.SCUREP, SPELL_NO.SMENDW].sort((a, b) => a - b),
+    )
+  })
+
+  // vigor magic2.c:50-58 — CAST는 클래스 게이트가 먼저 막지만 아이템 경로는 BARBARIAN·FIGHTER가 굴린다.
+  it('itemFailClasses는 회복에만 있다', () => {
+    for (const [no, spell] of SUPPORT_SPELLS) {
+      expect('itemFailClasses' in spell).toBe(no === SPELL_NO.SVIGOR)
+    }
+  })
+
+  // 아이템 사전 게이트는 전회복만 있다 — 나머지 7종의 직업·습득·마나 게이트는 모두 `how == CAST` 조건부다.
+  it('itemPreGates는 전회복에만 비어 있지 않다', () => {
+    for (const [no, spell] of SUPPORT_SPELLS) {
+      expect(spell.itemPreGates.length > 0).toBe(no === SPELL_NO.SRVIGO)
+    }
+  })
+})
+
+describe('supportNoticeAnnouncesToRoom — 방·대상 통지 여부(T4.4)', () => {
+  it.each([
+    ['cast', true],
+    ['item', false],
+    ['itemAfflicted', false],
+    ['silent', false],
+  ] as const)('%s → %s', (notice, expected) => {
+    expect(supportNoticeAnnouncesToRoom(notice)).toBe(expected)
   })
 })

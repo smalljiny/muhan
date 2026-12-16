@@ -1,5 +1,4 @@
 import {
-  ospellOf,
   spellByName,
   type ClientCommand,
   type CreatureInstance,
@@ -17,15 +16,17 @@ import { hasFlag } from '../world/door.js'
 import { RNOMAG } from '../world/roomFlags.js'
 import { PLAYER_TARGET_REJECT } from '../combat/pvp.js'
 import type { Caster } from '../magic/caster.js'
+import type { SpellDelivery } from '../magic/castContext.js'
 import {
   evaluateGate,
   passesClassGate,
   passesKnowledgeGate,
   passesManaGate,
 } from '../magic/gate.js'
-import { SUPPORT_SPELLS, type SupportSpell } from '../magic/supportSpells.js'
-import { DEBUFF_CAST_RULES, type DebuffCastRule } from '../magic/debuffSpells.js'
-import { BUFF_CAST_RULES, type BuffCastRule } from '../magic/buffSpells.js'
+import type { SupportSpell } from '../magic/supportSpells.js'
+import type { DebuffCastRule } from '../magic/debuffSpells.js'
+import type { BuffCastRule } from '../magic/buffSpells.js'
+import { spellFamilyOf } from '../magic/spellFamily.js'
 import { CARETAKER } from '../combat/constants.js'
 import { resolveNamedPlayer, selfIfAlive, type PlayerTargetDeps } from './playerTargetGates.js'
 
@@ -36,8 +37,7 @@ import { resolveNamedPlayer, selfIfAlive, type PlayerTargetDeps } from './player
  *
  * 순서가 곧 계약이다(각 거부는 앞선 게이트를 모두 통과한 입력에서만 나온다):
  *   ① PBLIND → ② PSILNC → ③ 주문명 해석 → ④ 방 RNOMAG → ⑤ 대기시간
- *   → ⑥ 주문 종류 판별 — 공격(`ospellOf`) → 지원(`SUPPORT_SPELLS`) → 디버프(`DEBUFF_CAST_RULES`)
- *     → 버프(`BUFF_CAST_RULES`, #229 D2) → 모두 아니면 거부
+ *   → ⑥ 주문 종류 판별 — 계열 조회는 `spellFamilyOf`(`magic/spellFamily.ts`). 계열이 없으면 거부
  *   → 공격: ⑦ class 0(D8) → ⑧ 마나·습득(`evaluateGate`, 순수 — 마나 미소비)
  *   → 지원: ⑦ 없음(D17) → ⑧ 주문별 `gateOrder`(`checkSupportGates`, 순수 — 마나 미소비)
  *   → 디버프: ⑦ 없음 → ⑧ `checkDebuffGates`(`debuffCastGates.ts`, 순수 — 마나 미소비)
@@ -134,6 +134,9 @@ export type CastGateResult =
  */
 export const SPELL_NOT_WIRED_MESSAGE = '아직 쓸 수 없는 주문입니다.'
 
+/** 주문 카탈로그 누락 문구 — 표에는 있는데 `spellByNo`가 이름을 못 찾을 때의 `error{internal}` 문구(CAST 4계열·아이템 사용 공용). */
+export const SPELL_CATALOG_MISSING_MESSAGE = '주문 카탈로그 항목을 찾을 수 없습니다'
+
 /** 사람용 거부 문구 — 스펙 §3.3 표 원문 그대로. `Record`가 누락을 컴파일에서 막는다(attack.ts 선례). */
 const CAST_GATE_MESSAGES: Record<
   | 'blind'
@@ -168,6 +171,15 @@ const CAST_GATE_MESSAGES: Record<
 /** 오라클 `please_wait`(misc.c:734-742) — 1초면 "1초만", 아니면 "{n}초동안". */
 export function pleaseWaitMessage(seconds: number): string {
   return seconds === 1 ? '1초만 기다리세요.' : `${seconds}초동안 기다리세요.`
+}
+
+/**
+ * 시전 대기 판정 — CAST ⑤(magic1.c:77-84)와 zap 12단계(:748-754)가 같은 `lasttime[LT_SPELL]`을 본다. 오라클은
+ * `t < i`만 거부한다(같으면 통과). 남은 시간은 올림한 정수 초로 안내한다(소수 입력 방어 — 오라클 time()은 정수 초).
+ * 대기 중이면 거부 문구, 아니면 undefined.
+ */
+export function castWaitMessage(now: number, nextCastAt: number): string | undefined {
+  return now < nextCastAt ? pleaseWaitMessage(Math.ceil(nextCastAt - now)) : undefined
 }
 
 function reject(message: string, passedWait = false): CastGateRejection {
@@ -211,23 +223,24 @@ export function checkSpellGates(input: CastSpellGateInput): CastGateResult {
   // ④ 방 RNOMAG(magic1.c:73-75).
   if (hasFlag(room.flags, RNOMAG)) return reject(CAST_GATE_MESSAGES.noMagic)
 
-  // ⑤ 대기시간 — 오라클은 `t < i`만 거부한다(같으면 통과, magic1.c:77-84).
-  //    남은 시간은 올림한 정수 초로 안내한다(소수 입력 방어 — 오라클 time()은 정수 초).
-  if (now < nextCastAt) return reject(pleaseWaitMessage(Math.ceil(nextCastAt - now)))
+  // ⑤ 대기시간 — 경계·올림 규칙은 `castWaitMessage`(zap 12단계와 공유).
+  const wait = castWaitMessage(now, nextCastAt)
+  if (wait !== undefined) return reject(wait)
 
-  // ⑥ 주문 종류 판별 — 공격 → 지원 → 디버프 → 버프 순으로 찾는다(#229 D2 — 기존 분기 뒤에 붙인다). 모두
-  //    아니면 마나 비용·규칙이 정의되지 않아 ⑧을 평가할 수 없으므로 ⑦·⑧보다 먼저 거부한다(D16). 네 표는
-  //    겹치지 않는다(supportSpells.test.ts·debuffSpells.test.ts·buffCastGates.test.ts가 고정). 디버프는 플레이어가
-  //    몬스터에게 거는 6종(#230), 버프는 자기·같은 방 플레이어에게 거는 14종이다(#229).
-  const osp = ospellOf(spellNo)
-  if (osp !== undefined) return { ok: true, kind: 'offensive', spellNo, osp }
-  const spell = SUPPORT_SPELLS.get(spellNo)
-  if (spell !== undefined) return { ok: true, kind: 'support', spellNo, spell }
-  const rule = DEBUFF_CAST_RULES.get(spellNo)
-  if (rule !== undefined) return { ok: true, kind: 'debuff', spellNo, rule }
-  const buff = BUFF_CAST_RULES.get(spellNo)
-  if (buff !== undefined) return { ok: true, kind: 'buff', spellNo, rule: buff }
-  return reject(CAST_GATE_MESSAGES.notOffensive, true)
+  // ⑥ 주문 종류 판별 — 계열 조회는 `spellFamilyOf`(`magic/spellFamily.ts`). 계열이 없으면 마나 비용·규칙이
+  //    정의되지 않아 ⑧을 평가할 수 없으므로 ⑦·⑧보다 먼저 거부한다(D16).
+  const family = spellFamilyOf(spellNo)
+  if (family === undefined) return reject(CAST_GATE_MESSAGES.notOffensive, true)
+  switch (family.kind) {
+    case 'offensive':
+      return { ok: true, kind: 'offensive', spellNo, osp: family.row }
+    case 'support':
+      return { ok: true, kind: 'support', spellNo, spell: family.row }
+    case 'debuff':
+      return { ok: true, kind: 'debuff', spellNo, rule: family.row }
+    case 'buff':
+      return { ok: true, kind: 'buff', spellNo, rule: family.row }
+  }
 }
 
 /**
@@ -274,6 +287,13 @@ export type CastTargetSelector =
 type CastCommand = Extract<ClientCommand, { readonly type: 'progress:cast' }>
 
 /**
+ * 대상 필드만 — 아이템 사용 명령(item:read 등)이 접두 필드(castTarget·castOrdinal)를 이 이름으로 옮겨 넘긴다(R8,
+ * `itemCastSelectorOf`). 네 필드가 모두 선택이라 이것만 받으면, 대상 필드를 하나도 싣지 않은 progress:cast 명령이
+ * 공통 속성이 없어 TS 약한 타입 검사(TS2559)에 걸린다. 그래서 `castTargetSelectorOf`는 명령 전체와의 합집합으로 받는다.
+ */
+type CastTargetFields = Pick<CastCommand, 'target' | 'ordinal' | 'instanceId' | 'characterId'>
+
+/**
  * 와이어 대상 필드를 `CastTargetSelector`로 접는다(순수).
  *
  * 스키마 refine이 "대상 필드는 최대 하나"와 "ordinal은 target이 있을 때만"을 강제하므로, 둘 이상 실린 입력은
@@ -281,7 +301,9 @@ type CastCommand = Extract<ClientCommand, { readonly type: 'progress:cast' }>
  * `bad_payload`로 끊게 한다(`toRoomTargetSelector` 선례). ordinal은 이름 selector에만 싣고, 생략이면 키 자체를
  * 두지 않는다(리졸버 기본값 1로 떨어진다). `target` 없이 실린 ordinal(스키마가 막는 조합)도 `undefined`다.
  */
-export function castTargetSelectorOf(command: CastCommand): CastTargetSelector | undefined {
+export function castTargetSelectorOf(
+  command: CastCommand | CastTargetFields,
+): CastTargetSelector | undefined {
   const { target, ordinal, instanceId, characterId } = command
   const present = [target, instanceId, characterId].filter((field) => field !== undefined)
   if (present.length > 1) return undefined
@@ -414,8 +436,15 @@ export function supportMessage(spell: SupportSpell, key: SupportMessageKey): str
  */
 export { passesClassGate as passesSupportClassGate } from '../magic/gate.js'
 
-/** 한 단계를 통과하는지 판정한다(순수). */
-function passesSupportStep(caster: Caster, spell: SupportSpell, step: SupportGateStep): boolean {
+/**
+ * 한 단계를 통과하는지 판정한다(순수). CAST 게이트 ⑧과 아이템 사전 게이트(`supportItemPreGates.ts`)가 같은 술어를
+ * 쓴다.
+ */
+export function passesSupportStep(
+  caster: Caster,
+  spell: SupportSpell,
+  step: SupportGateStep,
+): boolean {
   switch (step) {
     case 'mana':
       return passesManaGate(caster.mpCurrent, spell.manaCost)
@@ -464,6 +493,8 @@ function noTargetRejection(spell: SupportSpell): SupportTargetResult {
  *     (몬스터 이름·방에 없음·이름 미해석·라이브 미등록 포함) noTarget.
  *   - `restore`: `none`이면 CARETAKER↑만 self, 그 아래는 selfForbidden(magic3.c:570-573).
  *     클래스 게이트(⑧) 통과 후 호출 전제 — 실제로는 INVINCIBLE만 selfForbidden에 도달한다.
+ *     아이템 경로(`delivery`가 cast가 아님)는 클래스 게이트(:560)·자기 시전 거부(:570)가 모두 `how == CAST`
+ *     조건부라 `none`이면 클래스와 무관하게 self다. 이름 지목 규칙(:620)은 how와 무관해 같다.
  *     대상이 있으면 다른 플레이어만 허용하고 자기 자신·부재는 noTarget이다(magic3.c:620-624).
  *   - 투명(스펙 §3.9 행 4): 시전자(`casterFlags`)에게 투명한 사람은 리졸버가 빼므로 noTarget이다.
  *   - HP 0(#234 D9·D12, 스펙 §3.5 분기표): 실효 HP(`hasPositiveHp`)가 0 이하인 대상은 지목할 수 없다 — self로
@@ -479,6 +510,7 @@ export function resolveSupportTarget(
   casterClass: number,
   spell: SupportSpell,
   selector: CastTargetSelector,
+  delivery: SpellDelivery = 'cast',
 ): SupportTargetResult {
   if (spell.targeting === 'room') {
     return {
@@ -494,7 +526,8 @@ export function resolveSupportTarget(
     return resolveNamedPlayer(deps, room, casterId, casterFlags, noTarget, true, selector)
   }
   if (selector.kind === 'none') {
-    if (casterClass >= CARETAKER) return selfIfAlive(deps, casterId, noTarget)
+    if (delivery !== 'cast' || casterClass >= CARETAKER)
+      return selfIfAlive(deps, casterId, noTarget)
     return { kind: 'rejected', message: supportMessage(spell, 'selfForbidden') }
   }
   return resolveNamedPlayer(deps, room, casterId, casterFlags, noTarget, false, selector)

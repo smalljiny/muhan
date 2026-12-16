@@ -40,6 +40,9 @@ export const RPMPDR = 26
 /** 플레이어 혼란 방 — RPBEFU bit 27(mtype.h). LT_ATTCK 쿨다운 부여(combat-state 담당, #99 보류). */
 export const RPBEFU = 27
 
+/** 물약 금지 방 — RNOPOT bit 31(mtype.h:332 `no potion room`). 마셔 명령 7단계 거부(magic1.c:606-609). */
+export const RNOPOT = 31
+
 /**
  * 주문 지속 강화 방 — RPMEXT bit 32(mtype.h:333 "Player magic spell extend"). 버프 시전 시 방 플래그가
  * 세팅돼 있으면 dur에 RPMEXT 보너스(표준 +800, detect/fly +600)를 가산한다(magic5-8.c

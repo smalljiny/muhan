@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest'
 import type { ServerEvent } from 'shared'
 import { makeRoom, roomEvent } from '../test/roomFixtures.testutil.js'
 import { makeStats, statsEvent } from '../test/statsFixtures.testutil.js'
-import { makeHarness } from '../test/wsHarness.testutil.js'
+import { connectedHarness, makeHarness } from '../test/wsHarness.testutil.js'
 
 const STATS_A = makeStats()
 
@@ -37,13 +37,6 @@ const ITEM_GOT_GOLD: ServerEvent = {
   name: '금화',
   amount: 87,
   gold: 137,
-}
-
-function connectedHarness() {
-  const h = makeHarness()
-  h.client.connect()
-  h.last().fireOpen()
-  return h
 }
 
 describe('WsClient stats state', () => {

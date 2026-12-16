@@ -41,6 +41,11 @@ function hasOrdinalOnlyWithTarget(command: RoomTargetFields): boolean {
   return command.ordinal === undefined || command.target !== undefined
 }
 
+/** 지목 필드 중 값이 실린 것이 **최대 하나**인지 — 시전 대상·아이템 사용 지목 술어가 공유한다. */
+function atMostOne(...fields: readonly unknown[]): boolean {
+  return fields.filter((field) => field !== undefined).length <= 1
+}
+
 /**
  * 아이템 물건 지목 규칙 — id(`idField`)·이름(`target`, 선택 `ordinal`)·`all`(선택 `target` 이름 필터) 중
  * **정확히 하나의 형태**를 싣는다. `all`과 함께 온 target은 `모든X`의 X(이름 필터)라 이름 지목으로 세지 않고,
@@ -125,10 +130,94 @@ const CONTAINER_MESSAGE =
 type CastTargetFields = RoomTargetFields & { characterId?: string }
 
 function hasAtMostOneCastTarget(command: CastTargetFields): boolean {
-  const present = [command.target, command.instanceId, command.characterId].filter(
-    (field) => field !== undefined,
+  return atMostOne(command.target, command.instanceId, command.characterId)
+}
+
+/**
+ * 아이템 사용 명령(item:drink·item:read·item:zap·item:use, #205 스펙 §3.2·§3.3)의 지목 필드와 규칙.
+ *
+ * ## 아이템 지목
+ * 소지품 id(`objectId`) 또는 이름(`target`, 선택 `ordinal`) 중 **최대 하나**다. 생략도 받는다 — 서버가 원본 1단계
+ * "인자 없음" 문구(예: "무엇을 먹습니까?")로 거부해야 하므로 스키마가 먼저 막지 않는다. ordinal은 target이 있을
+ * 때만 허용한다.
+ *
+ * ## 주문 대상(R8)
+ * 아이템 지목이 `target`·`ordinal`을 쓰므로 주문 대상 이름은 `castTarget`·`castOrdinal`로 접두를 단다.
+ * progress:cast의 `target`·`ordinal`과 이름이 다르지만 뜻(같은 방 대상 이름·같은 이름 대상의 서수)과 상한은 같다.
+ * 몬스터 id(`instanceId`)·사람 id(`characterId`)는 아이템 지목과 겹치지 않아 progress:cast 이름을 그대로 쓴다.
+ * 셋 중 **최대 하나**이고 셋 다 없으면 계열별 대상 생략 규칙(스펙 §3.3, 서버 담당)이다. castOrdinal은 castTarget이
+ * 있을 때만 허용한다. 물약(item:drink)은 대상을 받지 않아 이 필드가 없다(strict가 거부).
+ *
+ * ## 사용 모두
+ * item:use의 `all: true`(사용 모두)는 아이템 지목·주문 대상과 함께 올 수 없다.
+ */
+type UsedItemFields = Pick<RoomTargetFields, 'target' | 'ordinal'> & { objectId?: string }
+/** 주문 대상 필드 — CastTargetFields의 target·ordinal에 접두(castTarget·castOrdinal)를 단 형태다(R8). */
+type ItemCastTargetFields = Pick<CastTargetFields, 'instanceId' | 'characterId'> & {
+  castTarget?: CastTargetFields['target']
+  castOrdinal?: CastTargetFields['ordinal']
+}
+type ItemUseFields = UsedItemFields & ItemCastTargetFields & Pick<ItemFormFields, 'all'>
+
+function hasAtMostOneUsedItem(command: UsedItemFields): boolean {
+  return atMostOne(command.objectId, command.target) && hasOrdinalOnlyWithTarget(command)
+}
+
+function hasAtMostOneItemCastTarget(command: ItemCastTargetFields): boolean {
+  // castTarget·castOrdinal은 progress:cast의 target·ordinal에 대응한다 — 같은 술어에 이름만 옮겨 넘긴다.
+  const { castTarget: target, castOrdinal: ordinal } = command
+  return (
+    atMostOne(target, command.instanceId, command.characterId) &&
+    hasOrdinalOnlyWithTarget({ target, ordinal })
   )
-  return present.length <= 1
+}
+
+/** 아이템 지목 필드 — 형태·상한은 기존 지목 필드(targetOrdinalPayloadSchema·commandIdSchema)를 그대로 쓴다. */
+const usedItemShape = {
+  objectId: commandIdSchema.optional(),
+  ...itemNameShape,
+}
+
+/** 주문 대상 필드(R8 접두) — 형태·상한은 progress:cast의 대상 필드와 같다. */
+const itemCastTargetShape = {
+  castTarget: targetOrdinalPayloadSchema.shape.target.optional(),
+  castOrdinal: targetOrdinalPayloadSchema.shape.ordinal,
+  instanceId: commandIdSchema.optional(),
+  characterId: commandIdSchema.optional(),
+}
+
+/** `사용 모두`와 함께 올 수 없는 지목 필드 키 — 두 shape에서 파생한다. */
+const ITEM_USE_TARGETING_KEYS = z
+  .strictObject({ ...usedItemShape, ...itemCastTargetShape })
+  .keyof().options
+
+function hasNothingElseWithAll(command: ItemUseFields): boolean {
+  return command.all !== true || ITEM_USE_TARGETING_KEYS.every((key) => command[key] === undefined)
+}
+
+const USED_ITEM_MESSAGE =
+  'objectId·target 중 최대 하나만 허용하고, ordinal은 target이 있을 때만 허용한다'
+const ITEM_CAST_TARGET_MESSAGE =
+  'castTarget·instanceId·characterId 중 최대 하나만 허용하고, castOrdinal은 castTarget이 있을 때만 허용한다'
+const USE_ALL_MESSAGE = 'all은 아이템 지목·주문 대상과 함께 올 수 없다'
+
+/** 주문 대상을 받는 아이템 사용 명령(item:read·item:zap·item:use)의 바탕 — refine 전 strictObject다. */
+function targetedItemUseBase<T extends 'item:read' | 'item:zap' | 'item:use'>(type: T) {
+  return z.strictObject({
+    type: z.literal(type),
+    ...usedItemShape,
+    ...itemCastTargetShape,
+    id: z.string().optional(),
+  })
+}
+
+/** 주문 대상을 받는 아이템 사용 명령의 공통 refine — 아이템 지목·주문 대상 각각 최대 하나. */
+function withTargetedItemUseRules<S extends z.ZodType<UsedItemFields & ItemCastTargetFields>>(
+  schema: S,
+): S {
+  return schema
+    .refine(hasAtMostOneUsedItem, { message: USED_ITEM_MESSAGE })
+    .refine(hasAtMostOneItemCastTarget, { message: ITEM_CAST_TARGET_MESSAGE })
 }
 
 /**
@@ -400,6 +489,24 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
       path: ['ordinal'],
       message: 'ordinal은 target이 있을 때만 허용한다',
     }),
+  // 아이템 사용 명령(v28, #205) — 지목·대상 규칙은 위 ItemUseFields 머리말이 담당한다. 게이트 순서·대상 해석·
+  // 효과 실행은 전부 서버가 맡고 클라는 지목만 보낸다. id는 상관 키(선택) — 결과는 상관 키 없는 상태 이벤트
+  // (magic:cast·item:consumed 등)이고 거부만 error가 이 id를 correlationId로 반향한다(progress:cast 선례).
+  // 마셔·먹어 — 물약은 주문 대상이 없다.
+  z
+    .strictObject({
+      type: z.literal('item:drink'),
+      ...usedItemShape,
+      id: z.string().optional(),
+    })
+    .refine(hasAtMostOneUsedItem, { message: USED_ITEM_MESSAGE }),
+  // 읽어(두루마리)·zap(막대) — 주문 대상을 받는다.
+  withTargetedItemUseRules(targetedItemUseBase('item:read')),
+  withTargetedItemUseRules(targetedItemUseBase('item:zap')),
+  // 사용 — 소지품 타입별로 마셔·읽어·zap에 위임한다(서버 담당). all은 `사용 모두`다.
+  withTargetedItemUseRules(
+    targetedItemUseBase('item:use').extend({ all: z.literal(true).optional() }),
+  ).refine(hasNothingElseWithAll, { message: USE_ALL_MESSAGE }),
   // 설정·해제 명령 — 원본 `설정 <키>`·`해제 <키>` 두 동사(global.c:294-295)를 키 하나를 받는 모양으로
   // 옮긴다. setOption의 value 생략은 원본 인자 없음(val[1] = 1)이고, 범위는 원본 C long 32비트다(D9) —
   // 16비트 잘림과 최소값 보정은 서버 해석(resolveWimpyThreshold)이 맡는다. clearOption은 인자를 받지
