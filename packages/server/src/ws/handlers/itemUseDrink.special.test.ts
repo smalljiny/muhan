@@ -237,6 +237,32 @@ describe('item:drink — pdice 5 초인의 돌', () => {
   })
 })
 
+describe('item:drink — pdice 2·4 문서 확정 실패', () => {
+  it.each<[number, ItemUseSetupOptions]>([
+    [2, {}],
+    [4, { character: { class: FIGHTER, level: 7, stats: [10, 10, 10, 10, 10] } }],
+  ])(
+    'pdice %i: 확정 시점에 라이브 엔트리가 없으면 error{internal}만 돌려주고 소비·통지하지 않는다',
+    (pdice, options) => {
+      const h = setupItemUse({ inventory: [special(pdice)], others: [observer()], ...options })
+      // 확정 단계의 재조회만 실패시킨다(세션 종료 경합). 앞선 게이트 조회는 그대로 둔다.
+      // 하네스의 계수용 spy를 걷어 원래 조회를 붙잡는다.
+      vi.mocked(h.liveRegistry.get).mockRestore()
+      const realGet = h.liveRegistry.get.bind(h.liveRegistry)
+      vi.spyOn(h.liveRegistry, 'get').mockImplementation((id) =>
+        new Error().stack?.includes('commitCharacterDoc') === true ? undefined : realGet(id),
+      )
+
+      const events = eventsOf(h.drink(drinkCommand({ objectId: 'sp-1' }), actor))
+
+      expect(events).toEqual([liveMissingError('d1')])
+      expect(h.marks).toEqual([])
+      const observed = h.sendToCharacter.mock.calls.filter(([, e]) => e.type === 'item:observed')
+      expect(observed).toEqual([])
+    },
+  )
+})
+
 describe('item:drink — 특수 물약 문서 확정(전투상태 hp·mp)', () => {
   const carry = { hpCurrent: 42, mpCurrent: 7, nextAttackAt: 0, nextCastAt: 0 }
 

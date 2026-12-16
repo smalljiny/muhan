@@ -77,24 +77,16 @@ export function applySpecialPotion(
   deps: ItemUseDeps,
   input: SpecialPotionInput,
 ): SpecialEffect | SpecialEffectFailure {
-  const { live, room, now, object } = input
+  const { live, room, object } = input
   const none: SpecialEffect = { ok: true, events: [], room }
   switch (object.pdice) {
     case 2:
       // :547-550 — PCHAOS 토글.
-      return {
-        ok: true,
-        events: commitCharacter(deps, live, now, (c) => setChaos(c, !c.chaos)) ?? [],
-        room,
-      }
+      return commitCharacter(deps, input, (c) => setChaos(c, !c.chaos))
     case 4: {
       const raised = raisedStats(live.character)
       if (raised === undefined) return none
-      return {
-        ok: true,
-        events: commitCharacter(deps, live, now, (c) => ({ ...c, stats: raised })) ?? [],
-        room,
-      }
+      return commitCharacter(deps, input, (c) => ({ ...c, stats: raised }))
     }
     case 5:
       return relocateByStone(deps, input) ?? none
@@ -124,15 +116,22 @@ function commitCharacterDoc(
   return { live, character }
 }
 
-/** 능력치·성향 변경 확정 → 본인 `character:stats`. */
+/**
+ * 능력치·성향 변경 확정 → 본인 `character:stats`. 라이브 엔트리가 없으면(세션 종료 경합) pdice 5와 같이
+ * 실패를 돌려줘 소비·통지를 막는다.
+ */
 function commitCharacter(
   deps: ItemUseDeps,
-  live: LiveCharacter,
-  now: number,
+  input: SpecialPotionInput,
   change: (character: Character) => Character,
-): readonly ServerEvent[] | undefined {
-  const committed = commitCharacterDoc(deps, live.character._id, now, change)
-  return committed === undefined ? undefined : [characterStatsEvent(committed.character, now)]
+): SpecialEffect | SpecialEffectFailure {
+  const committed = commitCharacterDoc(deps, input.live.character._id, input.now, change)
+  if (committed === undefined) return { ok: false, error: liveMissingError(input.correlationId) }
+  return {
+    ok: true,
+    events: [characterStatsEvent(committed.character, input.now)],
+    room: input.room,
+  }
 }
 
 /**
