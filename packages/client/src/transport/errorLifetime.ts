@@ -49,7 +49,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'item:got': true,
   // 본인 인벤에 아이템이 들어온 델타 — 줍기 등 본인 조작의 결과다(#222 §3.5).
   'inventory:added': true,
-  // 소지품 스냅샷 — 조회 응답(list)·장비 조회 응답(equipment, #201)과 진입 동기화(entry) 모두 본인 조작·진입의 결과다(#222 §3.5).
+  // 소지품 스냅샷 — 조회 응답(list)·장비 조회 응답(equipment, #201)·진입 동기화(entry)·사망 장비 처리(death, #226) 모두
+  // 본인 조작·진입·사망의 결과다(#222 §3.5).
   'inventory:snapshot': true,
   // 본인 소지품 제거 델타 — 버리기·넣기 등 본인 조작의 결과다(inventory:added 선례, #224 §3.2).
   'inventory:removed': true,
