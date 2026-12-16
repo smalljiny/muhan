@@ -68,6 +68,12 @@ describe('buildGameCommandDeps', () => {
     expect(deps?.itemUse?.readCooldowns).toBe(wiring.readCooldowns)
   })
 
+  it('묶음이 있으면 문 명령 묶음을 싣는다(참조 동일성은 doorDeps.test.ts)', () => {
+    const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
+
+    expect(deps?.door?.markObjectDirty).toBe(wiring.itemDeps.markObjectDirty)
+  })
+
   it('명시 라이브 월드만 있으면(묶음 없음) 채팅 이름 출처만 싣고 규칙 명령은 미등록이다', () => {
     const deps = buildGameCommandDeps(undefined, { resolveCharacterName: resolveFromExplicit })
 

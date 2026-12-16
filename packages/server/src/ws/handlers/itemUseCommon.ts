@@ -524,7 +524,7 @@ function bounceUsedItem(
  * 없으면 undefined(호출처가 `error{internal}`로 끝낸다).
  */
 function liveItemOf(
-  deps: ItemUseDeps,
+  deps: Pick<ItemUseDeps, 'liveRegistry'>,
   characterId: string,
   objectId: string,
 ): { readonly live: LiveCharacter; readonly object: ObjectInstance } | undefined {
@@ -535,10 +535,11 @@ function liveItemOf(
 
 /**
  * 충전 1 소모(원시 조각) — `shotscur - 1`을 실은 새 문서로 소지품의 같은 자리를 바꾸고 `markObjectDirty` → 본인
- * `inventory:updated`. 언제 충전을 줄일지(소비 규칙)는 명령 모듈이 정한다.
+ * `inventory:updated`. 언제 충전을 줄일지(소비 규칙)는 명령 모듈이 정한다. deps는 레지스트리·마킹만 받아 문 풀기
+ * 실행기(`doorCommand.ts` `runUnlock`, 열쇠 1 소모)도 같은 조각을 쓴다.
  */
 export function spendItemCharge(
-  deps: ItemUseDeps,
+  deps: Pick<ItemUseDeps, 'liveRegistry' | 'markObjectDirty'>,
   characterId: string,
   objectId: string,
   correlationId: string | undefined,
