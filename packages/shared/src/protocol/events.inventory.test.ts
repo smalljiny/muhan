@@ -26,6 +26,11 @@ describe('serverEventSchema (소지품 이벤트)', () => {
       expect(serverEventSchema.safeParse({ ...validSnapshot, reason }).success).toBe(true)
     })
 
+    it('inventory:snapshot은 reason death를 받는다', () => {
+      const deathSnapshot = { ...validSnapshot, reason: 'death' }
+      expect(serverEventSchema.parse(deathSnapshot)).toEqual(deathSnapshot)
+    })
+
     it('빈 items를 허용한다', () => {
       expect(serverEventSchema.safeParse({ ...validSnapshot, items: [] }).success).toBe(true)
     })

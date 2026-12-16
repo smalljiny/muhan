@@ -39,6 +39,7 @@
 //   나열하고 마침표로 끝낸다 — `소지품: A, B 2개.`. 남은 항목이 없으면 `소지품: 없음.`.
 //   adjustment가 와이어에 없어 이름만으로 묶는다(spec D8 known-divergence).
 // - entry(진입 상태 동기화): 로그 줄을 쓰지 않는다 — null을 돌려주고, EventLog는 null 행을 그리지 않는다.
+// - death(사망 장비 처리, #226): 소지품과 무관하게 오라클 문구 `당신은 죽으면서 몇가지 물건을 떨어뜨렸습니다.`를 쓴다.
 //
 // magic:cast(본인 주문 시전 결과)는 outcome으로 가르고, 오라클(magic1.c·magic8.c) 문장 여러 개를 공백 하나로
 // 이어 한 줄로 쓴다(item:gotGold 선례).
@@ -657,8 +658,13 @@ function describeChatSaid(event: ChatSaidEvent): string {
   return `[${label}] ${event.speakerName ?? '누군가'}: ${event.text}`
 }
 
+// 사망 스냅샷 문구 — 오라클 사망 처리가 장비 낙하 단계에서 본인에게 출력하는 원문.
+const DEATH_DROP_TEXT = '당신은 죽으면서 몇가지 물건을 떨어뜨렸습니다.'
+
 function describeInventorySnapshot(event: InventorySnapshotEvent): string | null {
   if (event.reason === 'entry') return null
+  // 사망 스냅샷 — 오라클은 낙하 여부와 무관하게 이 문구를 무조건 출력한다. 소지품 목록은 쓰지 않는다.
+  if (event.reason === 'death') return DEATH_DROP_TEXT
   const carriedNames = event.items.filter((item) => !item.equipped).map((item) => item.name)
   if (carriedNames.length === 0) return '소지품: 없음.'
   return `소지품: ${formatNameList(carriedNames)}.`

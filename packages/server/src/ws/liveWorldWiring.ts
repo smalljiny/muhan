@@ -616,6 +616,20 @@ export function createLiveWorldWiring(
   const awardCollector = createTickAwardCollector()
   const openerAwardCollector = createTickAwardCollector()
 
+  // 아이템 명령 공용 묶음(D13, itemCommandDeps.ts) — 줍기·버리기·넣기·꺼내기가 공유한다. 이름 리졸버·방 송신기·
+  // 툼스톤 마킹은 위에서 1회 만든 인스턴스다(#3).
+  // 사망 seam이 이 묶음의 objects 마킹을 같은 참조로 받으므로 사망 seam보다 먼저 조립한다.
+  const itemDeps = assembleItemCommandDeps(bundle, {
+    resolveRoom,
+    markCharacterDirty,
+    markObjectDeleted,
+    resolveCharacterName,
+    resolveActorFlags,
+    sendToRoom,
+    releaseStealth,
+    combatRegistry,
+  })
+
   // 사망 seam — **1회** 조립한다. 소환·리스폰이 쓰는 alloc·templates는 묶음이 실어 준 worldRuntime
   // 인스턴스를 그대로 넘긴다(bundle.alloc JSDoc — instanceId 충돌 방지). 소환 금화 rng와 소지품 굴림기도
   // 묶음 값을 넘긴다(bundle.creatureRng·bundle.carryRoller JSDoc — 미지정 시 identity·빈손).
@@ -635,13 +649,15 @@ export function createLiveWorldWiring(
       carryRoller: bundle.carryRoller,
     },
     logger: bundle.logger,
-    // 플레이어 사망(§3.5) — 공격 핸들러와 같은 전투 레지스트리·방 해석기·이동 훅을 넘긴다. 전송은
-    // 사망 seam이 하지 않는다(D10).
+    // 플레이어 사망(§3.5) — 공격 핸들러와 같은 전투 레지스트리·방 해석기·이동 훅, 아이템 명령과 같은 objects
+    // 마킹 두 개를 넘긴다(#3). 전송은 사망 seam이 하지 않는다(seam 헤더 D10).
     playerDeathDeps: {
       resolveRoom: resolveRoomById,
       combatRegistry,
       onRoomEntered: bundle.onRoomEntered,
       onRoomLeft: bundle.onRoomLeft,
+      markObjectDirty: itemDeps.markObjectDirty,
+      markObjectDeleted,
     },
   })
 
@@ -654,19 +670,6 @@ export function createLiveWorldWiring(
     ledgers,
     openerAwards: openerAwardCollector,
     sendToCharacter,
-  })
-
-  // 아이템 명령 공용 묶음(D13, itemCommandDeps.ts) — 줍기·버리기·넣기·꺼내기가 공유한다. 이름 리졸버·방 송신기·
-  // 툼스톤 마킹은 위에서 1회 만든 인스턴스다(#3).
-  const itemDeps = assembleItemCommandDeps(bundle, {
-    resolveRoom,
-    markCharacterDirty,
-    markObjectDeleted,
-    resolveCharacterName,
-    resolveActorFlags,
-    sendToRoom,
-    releaseStealth,
-    combatRegistry,
   })
 
   // 소지품 조회 의존 — 읽기 전용이라 레지스트리 조회와 실명 판정 시계만 싣는다.
@@ -729,6 +732,7 @@ export function createLiveWorldWiring(
     deathSeams,
     markCharacterDirty,
     sendToCharacter,
+    sendToRoom,
     resolveRoomById,
     revival: { resolveCharacterName, resolveActorFlags, presence },
   })

@@ -575,10 +575,26 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 
 **표시 경로**: `App`이 `command`면 `WsClient.send`, `reject`면 `WsClient.rejectLocally(message)`, `passthrough`면 원문 `sendEcho`를 부른다. `rejectLocally`는 송신 없이 `session.lastError`를 `{ code: 'rule_rejected', message }`로 둬 서버 아이템 거부와 같은 오류 배너·transient 수명을 따르고, sticky 오류는 덮지 않는다.
 
+### 플레이어 사망 장비 처리 (#226)
+
+오라클 `creature.c` `die()` PLAYER 분기의 장비 단계(`creature.c:471-497`)를 사망 seam(`ws/assembleDeathSeams.ts` `firePlayerDeath`)이 처리한다. 규칙 본체는 `items/deathDrop.ts`의 순수 함수다(입력 불변, `items/index.ts` 배럴에는 재노출하지 않는다). `planDeathEquipmentDrop(inventory, cause, survivalRoom)`이 계획을, `toDeathFloorItems`가 바닥 아이템을, `applyDeathDropToInventory`가 부활 소지품을 만든다.
+
+- **사망 원인**: 죽인 몬스터(`killer`)가 있으면 `'creature'`, 없으면(DoT 사망) `'player'`다. PvP 사망도 `'player'`로 자동 분류되지만 PvP 게이트는 닫혀 있어 도달하지 않는다(#248).
+- **대상 자격**: 착용 중(`equipped`이고 `0 <= slot < MAXWEAR`)이며 `questnum === 0`(음수도 퀘스트로 보고 남긴다)이고 ONEWEV·OCURSE가 없는 아이템이다. 슬롯이 무효인 착용품은 오라클 `ready[]`에 자리가 없어 처리하지 않는다.
+- **규칙 (a) 무기 칸**: WIELD 슬롯(19)의 대상이 OPERM2(비트 9)도 아니면 원인과 무관하게 **바닥**으로 가며, `toFloor` 맨 앞에 놓이고 temp_perm 대상이다. 오라클의 `F_ISSET(obj, CONTAINER)`는 타입 상수 9를 플래그 번호로 읽어 실제로는 OPERM2를 검사하므로 비트 9로 이식했다.
+- **규칙 (b) 나머지 착용품**: (a)에서 처리한 것을 뺀 대상을 슬롯 0..19 오름차순(같은 슬롯이 둘 이상이면 소지품 순서)으로 돌며, `'creature'`면 **소지품으로 내리고**(같은 자리에서 `equipped:false`·`slot:null`) `'player'`면 **바닥**으로 보낸다(temp_perm 없음). 같은 슬롯 번호 문서가 둘 이상인 손상 데이터도 같은 순서로 모두 처리한다.
+- **temp_perm**: (a) 무기만 대상이다. 바닥 아이템의 최상위와 `contains` 전체에 OPERM2·OTEMPP를 켠다(오라클 `temp_perm`, `creature.c:533-546`).
+- **RSUVIV 방**: 사망한 방이 RSUVIV면 빈 계획이다. 장비는 그대로이고 낙하 문구와 방 뷰 통지는 그래도 나간다.
+- **바닥 투입**: 바닥 아이템의 instanceId는 `drop:<_id>`이고 사망한 방 `room.items` 끝에 `plan.toFloor` 순서대로 붙는다. 부활 전투상태는 `assemblePlayerCombatState`로 다시 조립해 armor·thaco·무기를 낙하 뒤 장비로 파생한다.
+- **영속**: 소지품에 남는 문서는 `markObjectDirty`, 바닥으로 간 문서는 `markObjectDeleted`다. 순서와 조건은 [save-policy.md](save-policy.md). 바닥은 비영속이라 서버를 재시작하면 떨어뜨린 장비는 사라진다.
+- **통지**: 본인 `inventory:snapshot{reason:'death'}`와 사망한 방 점유자(사망자 제외)의 `world:room`이다([transport-protocol.md](transport-protocol.md), [combat.md](combat.md)).
+- **실패 시 폴백**: 준비 단계(`prepareDeathDrops`)가 던지면 로그 1건을 남기고 장비 처리 없이 부활한다(부활·풀회복이 장비 처리보다 우선). 전투상태 재조립(`assembleRevivedCombat`)이 던지면 로그 1건을 남기고 `{ ...dead, ...carry, flags }` 스프레드로 폴백한다 — armor·thaco·무기 파생은 사망 전 값이 남지만 부활 방·풀회복은 지킨다.
+- **오라클과 다른 점**: 바닥 삽입이 이름순이 아니라 끝에 붙고 소지품은 같은 자리를 유지한다(#137). `check_war`(패거리 전쟁 AT_WAR)는 항상 참으로 보고 문주 사망 방송은 없다. 사망 전체 방송은 옮기지 않았다(E7 #37). PvP 사망 게이트 개방(#248), DoT 사망의 MP 회복 차이, 레벨 강등·숙련 손실은 이 토픽 밖이다.
+
 ## 제약사항
 
 - **스키마**: characterSchema는 무변경이다. objectSchema는 자기기술 v2로 바뀌었고(`schemaVersion: 2`) v1 문서는 저장소 읽기 경계에서 승격한다([persistence.md](persistence.md)). 슬롯(`slot`)·`equipped`는 기존 필드를 쓰고, 인챈트·소각 같은 per-instance 상태는 이제 인스턴스 속성(`adjustment`·`pdice`·`shotscur` 등)에 실을 수 있으나 그 변경 경로는 착용·인챈트 토픽이 담당한다.
-- **연결 보류(Non-goal)** — **연결됨**: 인벤토리 로딩(세션 진입 시 로드, 저장 대기 중인 objects 반영), 소지품 이름 해석, `progress:study`의 객체 파괴(write-behind 삭제), 처치 드롭의 룸 배치, 금화 줍기(#196), 일반 아이템 단건 줍기·소지품 조회·인벤 스냅샷·objects write-back(#222), 버리기·`냥` 버리기·넣기·꺼내기·`모두` 4종(줍기·버리기·넣기·꺼내기)·제거 델타 `inventory:removed`(#224), 입어·벗어·무장·쥐어·장비 명령과 착용 outcome(equipped·burned·bounced)의 실 소지품 반영, 탈착 시점 저주 판정, 소지품 갱신 델타 `inventory:updated`(#201), 물약·두루마리·막대 사용 명령 4종(마셔·읽어·zap·사용)과 소비 `shotscur` 감소·파괴(effect 성공 결합, #205). **여전히 보류**: 몬스터 초기 소지품 생성(#225), 플레이어 사망 장비 낙하(#226), 퀘스트 아이템 줍기(#222 D5), 웹 입력창의 `inventory:list` 텍스트 입력(#206 — `item:get` 송신과 넣기·꺼내기·`냥`·`모두` 입력은 #264로 연결됐다. 웹 클라이언트 송신 경로는 방 패널 `주워` 버튼, 소지품 패널 `버려`·`벗어` 버튼과 종류별 사용 버튼(물약 `마셔`·두루마리 `읽어`·막대 `사용`, `InventoryItemView.useVerb`로 고르고 대상 없이 보낸다), 명령 입력란이다), `rand_enchant` per-instance 적용·저장(아이템을 템플릿에서 만드는 경로, #225 — 오라클 호출자가 `load_obj` 직후뿐이라 착용 경로는 부르지 않는다). 은행 조회의 pending objects 반영도 은행 서비스가 연결되지 않아 범위 밖이다.
+- **연결 보류(Non-goal)** — **연결됨**: 인벤토리 로딩(세션 진입 시 로드, 저장 대기 중인 objects 반영), 소지품 이름 해석, `progress:study`의 객체 파괴(write-behind 삭제), 처치 드롭의 룸 배치, 금화 줍기(#196), 일반 아이템 단건 줍기·소지품 조회·인벤 스냅샷·objects write-back(#222), 버리기·`냥` 버리기·넣기·꺼내기·`모두` 4종(줍기·버리기·넣기·꺼내기)·제거 델타 `inventory:removed`(#224), 입어·벗어·무장·쥐어·장비 명령과 착용 outcome(equipped·burned·bounced)의 실 소지품 반영, 탈착 시점 저주 판정, 소지품 갱신 델타 `inventory:updated`(#201), 물약·두루마리·막대 사용 명령 4종(마셔·읽어·zap·사용)과 소비 `shotscur` 감소·파괴(effect 성공 결합, #205), 플레이어 사망 장비 낙하(#226, 위 §플레이어 사망 장비 처리). **여전히 보류**: 몬스터 초기 소지품 생성(#225), 퀘스트 아이템 줍기(#222 D5), 웹 입력창의 `inventory:list` 텍스트 입력(#206 — `item:get` 송신과 넣기·꺼내기·`냥`·`모두` 입력은 #264로 연결됐다. 웹 클라이언트 송신 경로는 방 패널 `주워` 버튼, 소지품 패널 `버려`·`벗어` 버튼과 종류별 사용 버튼(물약 `마셔`·두루마리 `읽어`·막대 `사용`, `InventoryItemView.useVerb`로 고르고 대상 없이 보낸다), 명령 입력란이다), `rand_enchant` per-instance 적용·저장(아이템을 템플릿에서 만드는 경로, #225 — 오라클 호출자가 `load_obj` 직후뿐이라 착용 경로는 부르지 않는다). 은행 조회의 pending objects 반영도 은행 서비스가 연결되지 않아 범위 밖이다.
 - **두 마킹 사이 중단의 복제 창 (수용 위험, D8)** — 아이템 명령은 더하는 쪽을 먼저 쓰므로 두 write 사이에 프로세스가 죽으면 같은 아이템이 양쪽에 남을 수 있다(예: 꺼낸 새 문서는 저장되고 컨테이너는 옛 내용물 그대로). 사라지는 쪽보다 덜 해로워 받아들인 대가이고 원자성·보상 트랜잭션은 없다([save-policy.md](save-policy.md)).
 - **재구현 금지 경계**: stats-core는 소비만(computeAc/computeThaco 재구현 금지), magic은 seam 호출만(spell effect 본체 재구현 금지 — magic #84 담당), enchant는 rng 주입(Math.random 직접 호출 금지).
 - **E6 보류 필드 → 명시 입력**: 결혼 상태·수치 성향·무기 숙련(proficiency[5])·ONEWEV 소유자 일치는 순수 함수의 명시 입력 인자로 받는다. 착용 경로의 Character→입력 어댑터는 연결됐다(#201) — `wearActor.ts`의 `toWearActor`가 캐릭터 문서를 착용 주체로 바꾸고(결혼 상태는 결혼 시스템이 없어 늘 미혼), `isBoundOwner`가 ONEWEV 소유자 일치(`keys[2] === name`)를 판정한다. 무기 숙련 어댑터(`equipStats.ts`의 `weaponProficiency`)는 여전히 보류다.

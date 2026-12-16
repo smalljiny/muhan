@@ -16,6 +16,8 @@ import { buildSpawnTemplateIndex, createInstanceIdAllocator } from '../world/spa
 import { createCreatureLedgers } from '../combat/creatureLedgers.js'
 import { accumulateDamage } from '../combat/enmity.js'
 import type { PlayerCombatState } from '../combat/playerState.js'
+import { assemblePlayerCombatState } from '../combat/assemblePlayerCombatState.js'
+import { composeCharacterFlags } from '../character/flags.js'
 import { createCombatRegistry } from '../combat/combatRegistry.js'
 import type { MoveActor } from '../world/tryMove.js'
 import { INDEFINITE_UNTIL } from '../combat/statusEffects.js'
@@ -93,6 +95,8 @@ function setup(options: SetupOptions = {}) {
       combatRegistry,
       onRoomEntered,
       onRoomLeft,
+      markObjectDirty: vi.fn(),
+      markObjectDeleted: vi.fn(),
     },
   })
 
@@ -521,7 +525,7 @@ describe('assembleDeathSeams — firePlayerDeath 상태 처리(§3.5)', () => {
     expect(ctx.liveRegistry.get('char-1')?.character.hpCurrent).toBe(resolveHpMax(seed))
   })
 
-  it('새 전투상태를 등록한다 — hp/mp만 풀회복, 나머지 필드는 dead와 같고 인자 dead는 불변이다', () => {
+  it('새 전투상태를 등록한다 — 부활 문서로 재조립하고 hp/mp는 풀회복, 쿨다운은 dead에서 잇고 인자 dead는 불변이다', () => {
     const ctx = setup()
     const { seed, dead } = arrange(ctx)
     const room = makeRoom({ roomId: 50, occupants: new Set(['char-1']) })
@@ -529,14 +533,22 @@ describe('assembleDeathSeams — firePlayerDeath 상태 처리(§3.5)', () => {
     ctx.seams.firePlayerDeath(dead, room, 500)
 
     const next = ctx.combatRegistry.get('char-1')
+    const revived = ctx.liveRegistry.get('char-1')!
     expect(next).not.toBe(dead)
     expect(ctx.combatRegister).toHaveBeenCalledTimes(1)
-    expect(next).toEqual({
-      ...makeDeadPlayer(),
-      hpCurrent: resolveHpMax(seed),
-      mpCurrent: resolveMpMax(seed),
-    })
+    // 장비 파생 값(armor·thaco 등)은 부활 라이브 엔트리로 다시 조립한 값이다(스펙 §3.2).
+    expect(next).toEqual(
+      assemblePlayerCombatState(revived, composeCharacterFlags(revived.character, 500), {
+        hpCurrent: resolveHpMax(seed),
+        mpCurrent: resolveMpMax(seed),
+        nextAttackAt: dead.nextAttackAt,
+        nextCastAt: dead.nextCastAt,
+      }),
+    )
+    expect(next?.hpCurrent).toBe(resolveHpMax(seed))
+    expect(next?.mpCurrent).toBe(resolveMpMax(seed))
     expect(next?.nextAttackAt).toBe(dead.nextAttackAt)
+    expect(next?.nextCastAt).toBe(dead.nextCastAt)
     // 옛 객체 보존(D5·반격 자격 판정 근거).
     expect(dead).toEqual(makeDeadPlayer())
     expect(dead.hpCurrent).toBe(0)
@@ -630,9 +642,15 @@ describe('assembleDeathSeams — firePlayerDeath 상태 처리(§3.5)', () => {
     expect(ctx.combatRegister).not.toHaveBeenCalled()
   })
 
-  it('playerDeathDeps에는 전송 seam이 없다(D10 — 타입으로 고정)', () => {
+  it('playerDeathDeps에는 전송 seam이 없다(seam 헤더 D10 — 타입으로 고정)', () => {
     expectTypeOf<keyof DeathSeamDeps['playerDeathDeps']>().toEqualTypeOf<
-      'resolveRoom' | 'combatRegistry' | 'onRoomEntered' | 'onRoomLeft' | 'reviveRoom'
+      | 'resolveRoom'
+      | 'combatRegistry'
+      | 'onRoomEntered'
+      | 'onRoomLeft'
+      | 'reviveRoom'
+      | 'markObjectDirty'
+      | 'markObjectDeleted'
     >()
   })
 })

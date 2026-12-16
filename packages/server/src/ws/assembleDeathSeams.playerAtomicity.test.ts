@@ -71,6 +71,8 @@ function setup() {
       combatRegistry,
       onRoomEntered,
       onRoomLeft,
+      markObjectDirty: vi.fn(),
+      markObjectDeleted: vi.fn(),
     },
   })
 

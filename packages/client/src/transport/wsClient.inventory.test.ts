@@ -47,6 +47,13 @@ describe('WsClient inventory state', () => {
     },
   )
 
+  it('reason death 스냅샷도 소지품을 통째로 교체한다', () => {
+    // 교체 경로는 reason을 보지 않는다 — 사망 뒤 최신 라이브 소지품이 앞 상태를 그대로 대신한다.
+    const { client, last } = harnessWithInventory()
+    last().emit(inventorySnapshotEvent('death', [X, Y]))
+    expect(client.getSnapshot().inventory).toEqual([X, Y])
+  })
+
   it('replaces the whole inventory on a second snapshot', () => {
     const { client, last } = harnessWithInventory()
     last().emit(inventorySnapshotEvent('list', [X, Y]))

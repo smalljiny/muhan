@@ -474,11 +474,13 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   // - entry: 신규 진입·재연결 때 world:room 다음에 1회 보내는 상태 동기화. 이벤트 로그에 쓰지 않는다(D12).
   // - list: inventory:list 명령 응답. 클라가 "소지품: …" 문구를 쓴다.
   // - equipment: equipment:list 명령 응답. items는 list와 같은 소지품 전체 투영이다(착용품 포함).
+  // - death(v30): 플레이어 사망 1건마다 사망 통지 지점(라운드 통지기·health-pulse)이 본인에게 보낸다.
+  //   items는 사망 장비 처리 뒤 다시 읽은 최신 라이브 소지품이다. 클라는 교체 뒤 오라클 사망 문구를 쓴다.
   // 델타가 아니라 스냅샷이라 놓친 inventory:added가 있어도 다음 스냅샷에서 수렴한다(world:room 선례).
   // correlationId는 싣지 않는다 — 상태 이벤트라 거부만 error로 상관 키를 반향한다.
   z.strictObject({
     type: z.literal('inventory:snapshot'),
-    reason: z.enum(['entry', 'list', 'equipment']),
+    reason: z.enum(['entry', 'list', 'equipment', 'death']),
     items: z.array(inventoryItemViewSchema),
   }),
   // 소지품 추가 델타 — 본인 인벤에 아이템 하나가 들어왔을 때 발생시킨다(줍기·꺼내기). 짝인 제거 델타는

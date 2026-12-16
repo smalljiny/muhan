@@ -10,6 +10,7 @@ import { createRoomViewProjector } from '../world/roomView.js'
 import type { ResolveActorFlags } from '../world/occupantVisibility.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
 import { computeRoundAudience, projectCombatRound } from './combatRoundProjection.js'
+import { sendDeathInventory, sendDeathRoomView } from './deathDropNotice.js'
 import { sendRevivalNotice } from './revivalNotice.js'
 import { safeLogError, type SafeLogError } from './isolate.js'
 import type { PresenceBroadcaster } from './presenceBroadcaster.js'
@@ -33,6 +34,11 @@ import type { SendToRoom } from './roomBroadcast.js'
  *      수신자는 `sendToRoom` 호출 시점의 점유자 스냅샷이다 — 라운드 비참여 점유자도 받는다(#186).
  *   5. 사망자마다: 출발 방(`report.room`) ≠ 부활 방(라이브 문서 `currentRoom`)이면 출발 방 `exited` →
  *      부활 방 `entered` presence → 본인에게 부활 방 `world:room`. 같은 방이면 본인 `world:room`만.
+ *      이어서 본인에게 최신 라이브 소지품으로 `inventory:snapshot{reason:'death'}` → 사망한 방(출발 방) 점유자 중
+ *      사망자를 뺀 전원에게 그 방의 관찰자별 `world:room`(#226 — 장비 낙하 바닥 변화, `ws/deathDropNotice.ts`).
+ *      출발 방 = 부활 방이어도 다른 점유자는 받는다(`docs/specs/combat.md` 라운드 통지기 5단계). 세 전송(이동 알림·스냅샷·방 뷰)은 각각 격리한다.
+ *      사망자 라이브 엔트리가 없으면 이동 알림·스냅샷만 건너뛰고 방 뷰는 보낸다(방 노드만으로 투영한다).
+ *      몬스터도 같은 라운드에 죽으면 4단계와 같은 방 뷰가 두 번 갈 수 있다 — 스냅샷 이벤트라 무해하다.
  * 집합 계산은 `combatRoundProjection`의 순수 함수가, presence 이벤트 생성·점유자 순회는 기존
  * presence 방송기가 맡는다(OQ1 — `exited`는 와이어에서 항상 `announce:false`).
  *
@@ -178,6 +184,13 @@ function revivalStep(ctx: RoundContext, characterId: string, from: RoomNode): vo
   )
 }
 
+/** (5') 사망자 본인 death 스냅샷 — 다시 읽은 최신 라이브 소지품. 엔트리가 없으면 dedupe 로그만 남긴다. */
+function deathInventoryStep(ctx: RoundContext, characterId: string): void {
+  const live = readLive(ctx, characterId, 'death-inventory')
+  if (live === undefined) return
+  sendDeathInventory(ctx.deps, characterId, live)
+}
+
 /** §3.4 0~5단계를 순서대로 실행한다. 단계 안에서는 수신자 단위로 격리한다. */
 function notifyRound(ctx: RoundContext, report: CombatRoundReport): void {
   const { deps } = ctx
@@ -199,6 +212,8 @@ function notifyRound(ctx: RoundContext, report: CombatRoundReport): void {
   if (report.monsterDied) sendRoomViews(ctx, report.room)
   for (const id of report.playerDeaths) {
     isolate(ctx, id, 'revival', () => revivalStep(ctx, id, report.room))
+    isolate(ctx, id, 'death-inventory', () => deathInventoryStep(ctx, id))
+    isolate(ctx, id, 'death-room-view', () => sendDeathRoomView(deps, report.room, id))
   }
 }
 
