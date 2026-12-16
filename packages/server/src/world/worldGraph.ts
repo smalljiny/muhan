@@ -26,13 +26,13 @@ type RawRoom = {
 }
 
 /**
- * 출구 문 재잠금/재닫힘 지연의 런타임 기본값(초). 오라클 a4 §111 `check_exits`는
- * `ltime + interval < now`이면 문을 자동 재잠금/재닫힘하지만 원본은 구체 interval 값을
- * 명시하지 않는다(디스크 라이브 상태에 기록될 뿐). 여기서 런타임 기본값으로 고정하고,
- * 문 상태 영속화(write-back)를 맡는 #206에서 방별 값으로 바꾸도록 넘긴다. 코드·테스트가 이 상수를
- * 함께 참조해 값 불일치를 없앤다.
+ * 출구 문 재잠금/재닫힘 지연(초). 오라클 `check_exits`(room.c:469)는 `ltime + interval < now`이면
+ * 문을 자동 재잠금/재닫힘한다. 원본 방 파일의 닫거나 잠글 수 있는 출구 111개(로드 가능한 방 2341개에서는 95개,
+ * 나머지 16개는 변환기가 제외하는 orphan 파일) 모두 `ltime.interval`이 0이고(디스크 집계), interval을 설정하는 코드는 없다(room.c:480-486은 읽기만 한다).
+ * 그래서 변환기에 싣지 않고 상수 0으로 둔다 — 연 그 초가 지나면 다음 입장에서 닫힌다.
+ * 코드·테스트가 이 상수를 함께 참조해 값 불일치를 없앤다.
  */
-export const DEFAULT_EXIT_INTERVAL_SEC = 60
+export const DEFAULT_EXIT_INTERVAL_SEC = 0
 
 // raw 출구를 런타임 엣지로 매핑한다. room(대상 방 번호) → targetRoomId.
 // ltime은 문 상태 변경 시각으로 부팅 시 0(변경 없음), interval은 런타임 기본 주입값.

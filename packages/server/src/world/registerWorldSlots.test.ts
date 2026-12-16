@@ -12,7 +12,6 @@ const slot = (name: string): WorldTickSlot => ({ name, intervalSec: 1, run: () =
 function sources(): WorldSlotSources {
   return {
     gameTime: slot('gameTime'),
-    checkExits: slot('checkExits'),
     upDmgExpiry: slot('upDmgExpiry'),
     runtime: [slot('creatureTick'), slot('randomSpawn')],
     healthPulse: slot('healthPulse'),
@@ -26,10 +25,9 @@ function registeredNames(src: WorldSlotSources): string[] {
 }
 
 describe('registerWorldSlots', () => {
-  it('gameTime → checkExits → upDmgExpiry → runtime 슬롯(순서 유지) → healthPulse 순으로 등록한다', () => {
+  it('gameTime → upDmgExpiry → runtime 슬롯(순서 유지) → healthPulse 순으로 등록한다', () => {
     expect(registeredNames(sources())).toEqual([
       'gameTime',
-      'checkExits',
       'upDmgExpiry',
       'creatureTick',
       'randomSpawn',
@@ -46,19 +44,17 @@ describe('registerWorldSlots', () => {
     expect(at('creatureTick')).toBeLessThan(at('healthPulse'))
   })
 
+  it('출구 재설정 슬롯을 등록하지 않는다(입장 훅이 담당, room.c:20-50)', () => {
+    expect(registeredNames(sources())).not.toContain('checkExits')
+  })
+
   it('같은 슬롯 인스턴스를 그대로 등록한다(감싸지 않는다)', () => {
     const src = sources()
     const registered: WorldTickSlot[] = []
 
     registerWorldSlots({ register: (s) => registered.push(s) }, src)
 
-    expect(registered).toEqual([
-      src.gameTime,
-      src.checkExits,
-      src.upDmgExpiry,
-      ...src.runtime,
-      src.healthPulse,
-    ])
-    expect(registered[2]).toBe(src.upDmgExpiry)
+    expect(registered).toEqual([src.gameTime, src.upDmgExpiry, ...src.runtime, src.healthPulse])
+    expect(registered[1]).toBe(src.upDmgExpiry)
   })
 })

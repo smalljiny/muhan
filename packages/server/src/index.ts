@@ -18,7 +18,6 @@ import { loadWorldGraph } from './world/worldGraph.js'
 import { assertReviveRoom } from './progression/death.js'
 import { WorldClock, bootTickFromEpochMs, type WorldTickLogger } from './world/worldClock.js'
 import { createGameTime } from './world/gameTime.js'
-import { createCheckExitsSlot } from './world/checkExits.js'
 import { createWorldRuntime } from './world/worldRuntime.js'
 import { registerWorldSlots } from './world/registerWorldSlots.js'
 import { createWorldRngs } from './world/worldRng.js'
@@ -202,13 +201,11 @@ async function boot(): Promise<void> {
   app.log.info(`object templates loaded: ${objectTemplates.size} objects`)
 
   // 저장 스케줄러·월드 틱을 시작한다(구성은 buildApp 전에 끝났고, 여기서는 슬롯 등록·start만 수행한다). 게임시각
-  // 진행(150초마다 Time++)·출구 자동 재잠금(매 틱)·잠력격발 만료·크리처 tick·스폰·health-pulse 슬롯을 등록한 뒤
-  // start한다.
+  // 진행(150초마다 Time++)·잠력격발 만료·크리처 tick·스폰·health-pulse 슬롯을 등록한 뒤 start한다.
   saveEngine.start()
   // 등록 순서(잠력격발 만료 < creatureTick < health-pulse, #249 D19)의 근거·고정은 registerWorldSlots가 소유한다.
   registerWorldSlots(worldClock, {
     gameTime: gameTime.slot,
-    checkExits: createCheckExitsSlot(worldGraph),
     upDmgExpiry: upDmgExpiryBinding.slot,
     runtime: worldRuntime.slots,
     healthPulse: healthPulseBinding.slot,

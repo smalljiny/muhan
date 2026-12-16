@@ -3,30 +3,27 @@ import fc from 'fast-check'
 import type { ExitEdge, RoomNode } from 'shared'
 import { intInRangeArb } from 'shared/property/arbitraries.testutil'
 import { hasFlag, setFlag, XLOCKD, XCLOSD, XLOCKS, XCLOSS } from './door.js'
-import { createCheckExitsSlot } from './checkExits.js'
+import { checkRoomExits } from './checkExits.js'
 
 /**
- * checkExits 스윕 property 테스트 — 타이머 자동 재설정의 핵심 불변식
- * "만료된 XLOCKS 출구는 XLOCKD ∧ XCLOSD가 **동시** 세팅된다(잠겼지만 열림 모순 없음)"를
- * fast-check로 실증한다(room.c:469 이식, "잠금은 닫힘을 포함").
+ * checkRoomExits property 테스트 — 입장 시 출구 재설정(room.c:469)의 불변식.
  *
- * 비-vacuity 설계(advisor 지침): 완전 임의 flags/ltime/interval/now면 만료 ∧ XLOCKS 전건이
- * 일부 실행에서만 성립해 약하다. 대신 `now = ltime + interval + delta`(delta>=1)로 만료를
- * 보장하고 XLOCKS를 항상 세팅한 뒤, 두 비트를 **무조건** 단정한다 → 만료·재설정 경로를
- * 모든 실행에서 관측한다.
+ * - 멱등: 같은 now로 두 번 불러도 한 번 부른 결과와 같다.
+ * - 단조: 재설정은 비트를 세팅만 하고 지우지 않는다.
+ * - 능력 없는 출구: XLOCKS·XCLOSS가 모두 없으면 flags가 바뀌지 않는다.
+ * - 만료 XLOCKS: XLOCKD ∧ XCLOSD가 동시에 세팅된다(잠겼지만 열린 모순 없음).
  *
- * in-place mutation 주의: 스윕은 exit.flags를 in-place 변경하므로 각 property 실행마다
- * 새 graph fixture를 만든다(공유 금지).
+ * in-place mutation 주의: checkRoomExits는 exit.flags를 in-place 변경하므로 실행마다 새
+ * fixture를 만든다(공유 금지).
  */
 
-// 단일 출구를 담는 fresh 방 노드(checkExits는 exits만 순회).
-function makeRoom(exit: ExitEdge): RoomNode {
+function makeRoom(exits: ExitEdge[]): RoomNode {
   return {
     roomId: 1,
     name: '방',
     shortDesc: '',
     longDesc: '',
-    exits: [exit],
+    exits,
     items: [],
     flags: [0, 0, 0, 0, 0, 0, 0, 0],
     occupants: new Set<string>(),
@@ -37,53 +34,80 @@ function makeRoom(exit: ExitEdge): RoomNode {
   }
 }
 
-// 지정 능력 비트를 세팅한 fresh ExitEdge(4바이트 flags, 매 호출 새 배열).
 function makeExit(bits: number[], ltime: number, interval: number): ExitEdge {
   const flags = [0, 0, 0, 0]
   for (const bit of bits) setFlag(flags, bit)
   return { name: '문', targetRoomId: 100, flags, key: 0, ltime, interval }
 }
 
+// 출구 flags 4바이트 — 임의 비트 조합(능력·상태 비트가 섞이도록).
+const flagsArb = fc.array(fc.integer({ min: 0, max: 255 }), { minLength: 4, maxLength: 4 })
 const ltimeArb = intInRangeArb(0, 100000)
-const intervalArb = intInRangeArb(1, 3600)
+const intervalArb = intInRangeArb(0, 3600)
+const nowArb = intInRangeArb(0, 200000)
 const deltaArb = intInRangeArb(1, 1000) // >=1 → strict less-than 만료 보장
 
-describe('checkExits — 만료 XLOCKS 불변식 (property)', () => {
-  it('만료된 XLOCKS 출구는 run 후 XLOCKD ∧ XCLOSD가 동시 세팅된다', () => {
+function exitFrom(flags: number[], ltime: number, interval: number): ExitEdge {
+  return { name: '문', targetRoomId: 100, flags: [...flags], key: 0, ltime, interval }
+}
+
+describe('checkRoomExits — 불변식 (property)', () => {
+  it('멱등이다(두 번 불러도 한 번 부른 결과와 같다)', () => {
+    fc.assert(
+      fc.property(flagsArb, ltimeArb, intervalArb, nowArb, (flags, ltime, interval, now) => {
+        const once = exitFrom(flags, ltime, interval)
+        const twice = exitFrom(flags, ltime, interval)
+        checkRoomExits(makeRoom([once]), now)
+        checkRoomExits(makeRoom([twice]), now)
+        checkRoomExits(makeRoom([twice]), now)
+        expect(twice.flags).toEqual(once.flags)
+      }),
+    )
+  })
+
+  it('비트를 지우지 않는다(이전에 세팅된 비트는 모두 남는다)', () => {
+    fc.assert(
+      fc.property(flagsArb, ltimeArb, intervalArb, nowArb, (flags, ltime, interval, now) => {
+        const exit = exitFrom(flags, ltime, interval)
+        checkRoomExits(makeRoom([exit]), now)
+        exit.flags.forEach((byte, i) => {
+          const before = flags[i] ?? 0
+          expect(byte & before).toBe(before)
+        })
+      }),
+    )
+  })
+
+  it('XLOCKS·XCLOSS가 없는 출구는 flags가 바뀌지 않는다', () => {
+    fc.assert(
+      fc.property(flagsArb, ltimeArb, intervalArb, nowArb, (flags, ltime, interval, now) => {
+        const exit = exitFrom(flags, ltime, interval)
+        // 능력 비트를 지운 입력을 만든다(테스트 입력 구성용 — 판정 대상과 무관).
+        const mask = makeExit([XLOCKS, XCLOSS], 0, 0).flags
+        exit.flags = exit.flags.map((b, i) => b & ~(mask[i] ?? 0))
+        const before = [...exit.flags]
+        checkRoomExits(makeRoom([exit]), now)
+        expect(exit.flags).toEqual(before)
+      }),
+    )
+  })
+
+  it('만료된 XLOCKS 출구는 XLOCKD ∧ XCLOSD가 동시에 세팅된다', () => {
     fc.assert(
       fc.property(ltimeArb, intervalArb, deltaArb, (ltime, interval, delta) => {
         const exit = makeExit([XLOCKS], ltime, interval)
-        const graph = new Map<number, RoomNode>([[1, makeRoom(exit)]])
-        const now = ltime + interval + delta // ltime+interval < now → 만료 보장
-        createCheckExitsSlot(graph).run(now)
-        // "잠겼지만 열림" 모순 없음: 두 비트가 동시에 세팅됨(무조건 단정, 성공 경로 항상 관측).
+        checkRoomExits(makeRoom([exit]), ltime + interval + delta)
         expect(hasFlag(exit.flags, XLOCKD)).toBe(true)
         expect(hasFlag(exit.flags, XCLOSD)).toBe(true)
       }),
     )
   })
 
-  it('만료된 XCLOSS-only 출구는 XCLOSD만 세팅되고 XLOCKD는 세팅되지 않는다', () => {
-    fc.assert(
-      fc.property(ltimeArb, intervalArb, deltaArb, (ltime, interval, delta) => {
-        const exit = makeExit([XCLOSS], ltime, interval)
-        const graph = new Map<number, RoomNode>([[1, makeRoom(exit)]])
-        const now = ltime + interval + delta
-        createCheckExitsSlot(graph).run(now)
-        expect(hasFlag(exit.flags, XCLOSD)).toBe(true)
-        expect(hasFlag(exit.flags, XLOCKD)).toBe(false)
-      }),
-    )
-  })
-
-  it('미만료(now <= ltime+interval) XLOCKS 출구는 상태 불변이다', () => {
-    // now = ltime + interval - offset (offset>=0) → strict less-than false, 재설정 없음.
+  it('미만료(now == ltime + interval) 출구는 바뀌지 않는다', () => {
     fc.assert(
       fc.property(ltimeArb, intervalArb, (ltime, interval) => {
-        const exit = makeExit([XLOCKS], ltime, interval)
-        const graph = new Map<number, RoomNode>([[1, makeRoom(exit)]])
-        const now = ltime + interval // 경계: ltime+interval < now false
-        createCheckExitsSlot(graph).run(now)
+        const exit = makeExit([XLOCKS, XCLOSS], ltime, interval)
+        checkRoomExits(makeRoom([exit]), ltime + interval)
         expect(hasFlag(exit.flags, XLOCKD)).toBe(false)
         expect(hasFlag(exit.flags, XCLOSD)).toBe(false)
       }),
