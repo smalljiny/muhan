@@ -74,6 +74,7 @@ server에 두고, 순수 공식 하위 모듈로 나눠 테스트하기 쉽게 �
 | `ws/refreshCombatState.ts` | statusEffects 변경 뒤 flags 재합성과 carry 보존 재조립을 하는 공용 헬퍼다(`statusGrant`·`healthPulseWiring`과 착용·벗기·무장·쥐기 핸들러의 공용 조각 `ws/handlers/equipCommon.ts`가 공유). |
 | `ws/healthPulseWiring.ts` | 플레이어별 `LT_HEALS` 스케줄 처리기. 아래 "health-pulse 라이브 연결"에서 설명한다. 1Hz 지연 바인딩 슬롯은 `world/healthPulseBinding.ts`다. |
 | `ws/revivalNotice.ts` | `sendRevivalNotice`. 라운드 통지기와 health-pulse가 공유하는 부활 이동 알림 전송이다(stats 전송은 호출자 책임). |
+| `ws/deathDropNotice.ts` | `sendDeathInventory`·`sendDeathRoomView`. 사망 장비 처리(#226) 결과를 알리는 두 전송이다. 본인에게 최신 라이브 소지품 전체로 `inventory:snapshot{reason:'death'}`를, 사망한 방(출발 방) 점유자 중 사망자를 뺀 전원에게 관찰자별 `world:room`을 보낸다. 라운드 통지기와 health-pulse가 공유하며 호출자가 단계별로 격리한다. |
 | `ws/enmityLifecycleWiring.ts` | 원장·적 목록 수명의 조립 조각. `createCreatureRemovedHandler`(wander-out된 몬스터의 원장 폐기)와 `createReleaseEnmityCleanup`(세션 종결 시 전 방 적대 정리)이다. 둘 다 예외를 스스로 삼키고 로그 1건을 남긴다. |
 | `ws/isolate.ts` | `safeLogError`와 `isolateCall` — 외부 호출 하나를 격리해 실패를 로그 1건으로 삼키는 공용 헬퍼. 사망 seam의 단계 격리와 위 조립 조각이 쓴다. |
 | `ws/roomBroadcast.ts` | `createRoomBroadcast(deps)`가 만드는 `sendToRoom(room, event, exclude?)`. 호출 시점의 점유자 스냅샷을 순회해 `exclude`를 건너뛰고 수신자마다 격리해 보내며 절대 던지지 않는다. presence 방송기·라운드 통지기·공격 핸들러가 같은 인스턴스를 쓴다. |
@@ -270,8 +271,9 @@ interval은 음수로 클램프하지 않는다. 도래 판정이 `now > lastAt 
   도래하면 처리 전에 `lastAt = now`로 당겨 두어, 건너뜀·예외 시 다음 시도가 한 주기 뒤가 되게 한다(백오프).
 - **반영**: statusEffects(RPPOIS 부여)만 라이브 문서에 반영하고 `refreshCombatState`로 재조립한다. 전투상태 hp·mp를
   결과값으로 갱신하고 쿨다운이 있으면 `nextAttackAt`을 덮어쓴다(D14).
-- **사망**: `firePlayerDeath` → 부활 이동 알림(`sendRevivalNotice`) → 부활 문서 `character:stats` 순서이고(스펙 §3.3),
-  각 단계를 격리한다. 라운드 통지기는 반대로 stats → revival 순서다. 영속 마킹은 경로당 최대 1회(생존 경로는 pulse가,
+- **사망**: `firePlayerDeath` → 부활 이동 알림(`sendRevivalNotice`) → 본인 `inventory:snapshot{reason:'death'}` →
+  사망한 방(pulse 시점 방) 점유자 중 사망자를 뺀 전원의 `world:room`(#226) → 부활 문서 `character:stats` 순서이고(스펙 §3.3),
+  각 단계를 격리한다. 사망 seam이 조립 오류로 조기 반환해도 스냅샷은 현재 라이브 소지품으로 보낸다(사망 1건 = 스냅샷 1건). 라운드 통지기는 반대로 stats → revival 순서다. 영속 마킹은 경로당 최대 1회(생존 경로는 pulse가,
   사망 경로는 사망 seam이)다. 생존 경로는 pulse 전 라이브 문서 대비 hp·mp·statusEffects 중 하나라도 바뀌었을
   때만 등록·마킹한다(풀피 분기 A 같은 무변경 pulse는 쓰기 없음). `character:stats`는 hp·mp가 바뀐 경우에만 보낸다.
 - **예외**: 플레이어 단위로 격리해 `{err, characterId}`를 남기고 다음 플레이어로 넘어간다.
@@ -515,15 +517,33 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 - **health-pulse**: 위 "health-pulse 라이브 연결"의 처리기를 `assembleAndBindHealthPulse`가 같은 레지스트리·
   사망 seam·rng·시계로 조립해 1Hz 슬롯에 꽂는다. 상태 부여기 `createStatusGrant`는 라운드 통지기 0단계에서
   호출된다. 부활 알림 전송은 통지기와 health-pulse가 `sendRevivalNotice`를 공유한다.
-- **사망 seam(`firePlayerDeath`) 실처리**: `ws/assembleDeathSeams.ts`가 상태만 바꾸고 아무것도 전송하지 않는다.
-  **준비**와 **확정**으로 나뉜다. 준비는 상태를 바꾸지 않는다: 부활 방(`DEFAULT_REVIVE_ROOM` 1008 또는 주입값)과
-  라이브 엔트리를 확인하고(실패하면 로그만 남기고 아무것도 바꾸지 않음), `applyPlayerDeath`(경험치 손실·부활 방·
+- **라운드 통지기의 사망 전송(5단계)**: 사망자마다 (a) 출발 방 ≠ 부활 방이면 출발 방 `exited` → 부활 방 `entered`
+  presence → 본인 부활 방 `world:room`(같은 방이면 본인 `world:room`만), (b) 본인 `inventory:snapshot{reason:'death'}`,
+  (c) 사망한 방(출발 방) 점유자 중 사망자를 뺀 전원에게 그 방의 관찰자별 `world:room`을 차례로 보내고 세 전송을
+  각각 격리한다(#226). (c)는 `sendToRoom(출발 방, 뷰, new Set([사망자]))` 한 번이다. 출발 방 ≠ 부활 방이면 사망자는 이미
+  점유자가 아니라 exclude가 아무 일도 하지 않고, 같은 방(예: 1008)이면 사망자 본인은 (a)가 이미 방 뷰를 받았으므로
+  다른 점유자만 갱신된 바닥을 받는다. 낙하한 것이 없어도(RSUVIV 등) 보낸다. 사망자 라이브 엔트리가 없으면
+  (a)·(b)만 건너뛰고 (c)는 방 노드만으로 투영해 보낸다. 몬스터도 같은 라운드에 죽으면 4단계와 같은 방 뷰가 두 번
+  갈 수 있으나 스냅샷 이벤트라 무해하다.
+- **사망 seam(`firePlayerDeath`) 실처리**: `ws/assembleDeathSeams.ts`가 상태와 장비를 바꾸고 아무것도 전송하지 않는다.
+  **준비**와 **확정**으로 나뉜다. 준비는 상태를 바꾸지 않는다: (0) 부활 방(`DEFAULT_REVIVE_ROOM` 1008 또는 주입값)과
+  라이브 엔트리를 확인하고(실패하면 로그만 남기고 아무것도 바꾸지 않음), (0') `applyPlayerDeath`(경험치 손실·부활 방·
   hp/mp 풀회복)로 부활 문서를, 그 문서로 flags를 다시 합성한 **새** 전투상태 객체를 만든다(인자 `dead`는 바꾸지
-  않아 이번 라운드 보고서의 시전 피해 산출과 반격 자격 판정이 옛 값을 본다). 확정 순서는 (1) **죽인 몬스터
-  하나**의 `enemies`와 원장에서 사망자 항목을 짝으로 제거(`forgetEnemy` — 오라클 `die()`의 `del_enm_crt`.
-  죽인 주체가 없는 DoT 사망은 어느 몬스터에서도 지우지 않는다), (2) 출발 방과 부활 방이 다르면 점유 이동과
-  `onRoomLeft`·`onRoomEntered` 훅, (3) 전투 레지스트리 등록, (4) 라이브 레지스트리 재등록과 `markCharacterDirty`
-  1회다. 레지스트리 등록은 훅 뒤라 훅은 사망 전 문서를 본다. 장비 낙하와 사망 전체 방송은 옮기지 않았다.
+  않아 이번 라운드 보고서의 시전 피해 산출과 반격 자격 판정이 옛 값을 본다). (0'') 장비 낙하 준비(#226)는 라이브
+  소지품·사망 원인(`killer` 있음 → `'creature'`, 없음 → `'player'`)·사망한 방의 RSUVIV로 낙하 계획을 계산해 부활
+  소지품과 바닥 아이템을 만들고([items-equipment.md](items-equipment.md) §플레이어 사망 장비 처리), 부활 전투상태를
+  `assemblePlayerCombatState`로 다시 조립해 armor·thaco·무기를 낙하 뒤 장비로 파생한다. 이때 carry는
+  `{ ...toCarry(dead), hpCurrent, mpCurrent }`로 hp·mp는 부활 문서의 풀회복 값이고 `nextAttackAt`·`nextCastAt`은 dead에서
+  이어받는다. 낙하 준비(`prepareDeathDrops`)가 던지면 로그 1건을 남기고 장비 처리 없이 부활을 계속하고,
+  재조립(`assembleRevivedCombat`)이 던지면 로그 1건을 남기고 `{ ...dead, ...carry, flags }` 스프레드로 폴백한다(I4 우선).
+  확정 순서는 (1) **죽인 몬스터 하나**의 `enemies`와 원장에서 사망자 항목을 짝으로 제거(`forgetEnemy` — 오라클
+  `die()`의 `del_enm_crt`. 죽인 주체가 없는 DoT 사망은 어느 몬스터에서도 지우지 않는다), (1') 바닥 아이템을 사망한
+  방 `room.items` 끝에 붙임(격리 단계 `placeDeathDrops`, 오라클 순서대로 점유 이동보다 앞), (2) 출발 방과 부활 방이
+  다르면 점유 이동과 `onRoomLeft`·`onRoomEntered` 훅, (3) 전투 레지스트리 등록, (4) 라이브 레지스트리 재등록과
+  `markCharacterDirty` 1회, (5) 내린 문서마다 `markObjectDirty` → (1'이 성공했을 때만) 바닥 문서마다
+  `markObjectDeleted`(문서 단위 격리, [save-policy.md](save-policy.md))다. 레지스트리 등록은 훅 뒤라 훅은 사망 전
+  문서를 본다. 같은 사망자로 seam이 다시 불려도 착용품이 이미 처리돼 계획이 비므로 바닥 아이템이 다시 생기지
+  않는다. 사망 전체 방송은 옮기지 않았다(E7 #37).
 - **죽인 주체(`killer`) 전달**: 사망 seam의 4인자 시그니처 `FirePlayerDeath`(`combat/playerDeathSeam.ts`)가 단일
   출처다. `combatTick`의 라운드 로컬 클로저가 이번 라운드의 몬스터를 `killer`로 덧붙이므로 근접 치사와 시전
   치사가 모두 죽인 몬스터를 넘긴다. `ResolveContext`의 3인자 seam은 그대로이고, health-pulse(DoT)와 공격

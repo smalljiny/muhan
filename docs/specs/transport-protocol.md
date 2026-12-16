@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 29`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 30`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(28 → 29, 프로토콜 v29)는 #205의 `InventoryItemView`에 선택 필드 `useVerb`(`drink`·`read`·`zap`) 추가다. 구버전 클라가 `strictObject`의 모르는 키를 거부하기 때문에 올렸다.
+- 직전 bump(29 → 30, 프로토콜 v30)는 #226의 `inventory:snapshot` `reason` 확장(`death`)이다. 구버전 클라가 `reason`의 새 enum 값을 거부하기 때문에 올렸다.
+- 그 전 bump(28 → 29, 프로토콜 v29)는 #205의 `InventoryItemView`에 선택 필드 `useVerb`(`drink`·`read`·`zap`) 추가다. 구버전 클라가 `strictObject`의 모르는 키를 거부하기 때문에 올렸다.
 - 그 전 bump(27 → 28)는 #205의 `item:drink`·`item:read`·`item:zap`·`item:use` 명령 신설, `item:consumed` 이벤트 신설, `magic:cast`의 선택 필드 `delivery`·`notice` 추가, `item:observed` action 확장(`drink`)과 `item:bounced` action 확장(`drink`·`read`·`zap`)이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하고, 구버전 클라가 모르는 키와 새 `action` 값을 거부하기 때문에 올렸다.
 - 그 전 bump(26 → 27, 프로토콜 v27)는 #201의 `item:wear`·`item:remove`·`item:wield`·`item:hold`·`equipment:list` 명령 신설, `inventory:updated`·`item:equipped`·`item:unequipped`·`item:burned`·`item:bounced` 이벤트 신설, `item:observed`의 `action` 확장(`wear`·`remove`·`wield`·`hold`·`bounce`)과 필수 필드 `wearflag` 추가, `inventory:snapshot`의 `reason` 확장(`equipment`)이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하고, 구버전 클라가 `strictObject`의 모르는 키(`wearflag`)와 새 `action`·`reason` 값을 거부하기 때문에 올렸다.
 - 그 전 bump(25 → 26)는 #224의 `item:drop`·`item:dropGold`·`item:put`·`item:take` 명령 신설, `item:get`의 `all` 지목 추가, `inventory:removed`·`item:dropped`·`item:droppedGold`·`item:put`·`item:taken`·`item:gotAll` 이벤트 신설, `item:observed`의 `itemName` 필드를 `action`·`itemNames`·`containerName`·`amount`로 바꾼 변경이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하고, 구버전 클라가 `strictObject`의 모르는 키와 `itemName` 없는 `item:observed`를 거부하기 때문에 올렸다.
@@ -351,8 +352,9 @@
 - `{ type: 'item:gotAll', items: string[](min 1), gold: int(min 0) | null }` — `모두` 줍기 결과(#224). **본인에게만** 보낸다. `items`는 주운 이름(금화 이름 포함, 바닥 순서)이고 `gold`는 금화를 주웠으면 새 소지금(아니면 `null`)이다.
   - 위 다섯 결과 이벤트(`item:dropped`·`item:droppedGold`·`item:put`·`item:taken`·`item:gotAll`)는 `item:got` 선례를 따라 **`correlationId`를 싣지 않고**(상태 이벤트) 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR`의 각 항목 `= true`, 클라이언트 `errorLifetime.ts`). `combatLogFilter`는 모두 false다(전투 로그 대상이 아니다). `item:observed`는 `CLEARS_TRANSIENT_ERROR['item:observed'] = false`다.
 - `{ type: 'inventory:removed', ids: string[](min 1, 각 id min 1) }` — 소지품 제거 델타(#224). **본인에게만** 보낸다. `ids`는 소지품에서 빠진 항목 id(`InventoryItemView.id`)로, 버림·넣음·OCNDES 소멸·제물과 착용 계열의 소각·무장/쥐기 튕김(#201)이 모두 싣는다. 결과 이벤트보다 **먼저** 보낸다. 클라이언트는 각 id를 `removeById`로 소지품 상태에서 뺀다(`inventory:added`의 짝). **`correlationId`를 싣지 않고** transient 오류를 해제한다(`CLEARS_TRANSIENT_ERROR['inventory:removed'] = true`). 로그 줄은 쓰지 않는다.
-- `{ type: 'inventory:snapshot', reason: 'entry' | 'list' | 'equipment', items: InventoryItemView[] }` — 소지품 스냅샷(#222). 착용품을 포함한 본인 인벤 전체를 싣는다. 델타가 아니라 스냅샷이라 놓친 `inventory:added`가 있어도 다음 스냅샷에서 수렴한다(`world:room` 선례).
+- `{ type: 'inventory:snapshot', reason: 'entry' | 'list' | 'equipment' | 'death', items: InventoryItemView[] }` — 소지품 스냅샷(#222). 착용품을 포함한 본인 인벤 전체를 싣는다. 델타가 아니라 스냅샷이라 놓친 `inventory:added`가 있어도 다음 스냅샷에서 수렴한다(`world:room` 선례).
   - `reason: 'entry'`는 신규 진입·재연결 때 `world:room` 다음에 1회 보내는 상태 동기화이고, `reason: 'list'`는 `inventory:list` 응답이고 `reason: 'equipment'`는 `equipment:list` 응답(#201)이다(`items`는 착용품을 포함한 소지품 전체로 기존 `InventoryItemView` 형태 그대로이고, 클라이언트가 착용 칸만 골라 로그 한 줄로 그린다). `entry`는 실명(PBLIND)과 무관하게 이름을 그대로 싣고 이벤트 로그 줄을 쓰지 않는다.
+  - `reason: 'death'`(v30, #226)는 플레이어 사망 1건마다 사망 통지 지점(라운드 통지기·health-pulse)이 **본인에게만** 보낸다. 부활 이동 알림 다음이고 사망한 방 점유자의 `world:room` 앞이다. `items`는 사망 장비 처리 뒤 다시 읽은 최신 라이브 소지품 전체이며, 낙하한 것이 없어도(RSUVIV 등) 보낸다. 클라이언트는 소지품 상태를 교체하고 목록 대신 오라클 문구 "당신은 죽으면서 몇가지 물건을 떨어뜨렸습니다."를 로그 한 줄로 그린다(오라클은 낙하 여부와 무관하게 출력한다).
   - `InventoryItemView = { id: string(min 1), name: string, equipped: boolean, slot: int | null, useVerb?: 'drink' | 'read' | 'zap' }`. `useVerb`(v29, #205)는 물약·두루마리·막대만 싣고 그 밖의 종류는 생략한다(소지품 패널이 종류별 사용 버튼을 고르는 키). `id`는 아이템 인스턴스 id(`_id`)로, `progress:studied.consumedObjectId`·`inventory:removed.ids`가 같은 id로 짝짓는다. 착용하지 않으면 `slot`은 누락이 아니라 `null`이다. **OINVIS를 거르지 않고**(#222 D14), adjustment는 싣지 않는다(PDMAGI 관찰자 전용 정보, #222 D8). 스냅샷과 `inventory:added`·`inventory:updated`(#201)가 같은 `inventoryItemViewSchema` 상수를 직접 참조해 어긋나지 않는다.
   - **`correlationId`를 싣지 않는다**(상태 이벤트). 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['inventory:snapshot'] = true`).
 - `{ type: 'inventory:added', item: InventoryItemView, index: int(min 0) }` — 소지품 추가 델타(#222). `index`는 삽입한 뒤 라이브 인벤 배열에서 그 아이템의 위치로, `inventory:snapshot.items[]`와 같은 좌표계(착용품 포함)다. 서버 위치 판정의 단일 출처인 `insertById`의 결과를 그대로 싣고, 클라는 같은 위치에 끼워 서버 배열과 같은 순서를 유지한다(길이보다 크면 끝에 붙인다). 본인 인벤에 아이템 하나가 들어왔을 때 보낸다(줍기·꺼내기, #224). `모두` 줍기·`모두` 꺼내기는 항목마다 하나씩 삽입 순서대로 보내며 `index`는 그 항목을 넣은 **그 시점** 위치다. 제거 델타는 `inventory:removed`다(#224). **`correlationId`를 싣지 않고** transient 오류를 해제한다(`CLEARS_TRANSIENT_ERROR['inventory:added'] = true`).
@@ -598,7 +600,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 - **`debug:echo`는 무권한 노출** — 진단과 파이프라인 검증 전용이다. 프로덕션 빌드에서 제거할지, 플래그로 게이트할지는 후속 하드닝에서 다시 검토한다.
 - **`WS_HEARTBEAT_PONG_TIMEOUT_MS`는 미소비 예약 seam** — 현재 단일 인터벌 모델에서 pong별 실질 마감은 `PING_INTERVAL`이다. 이 필드를 낮춰도 종료 타이밍은 바뀌지 않는다.
 - **TLS는 TLS-ready pass-through만** — `buildApp`이 `https` 서버 옵션을 Fastify로 그대로 넘겨 `wss`를 지원한다. dev는 평문 loopback `ws`를 쓴다. 프로덕션 TLS 종단 지점(Fastify https vs 리버스 프록시)과 하트비트 인터벌 확정값(프록시 idle timeout 75% 규칙)은 배포/인프라 토픽에서 다시 조정한다.
-- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `29`). 지금까지의 변경 이력은 다음과 같다.
+- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `30`). 지금까지의 변경 이력은 다음과 같다.
   - 1→2: 라이브 월드 foundation의 `world:move`·`world:room`·`chat:said` 신설
   - 2→3: `progress:train` 명령·`progress:trained` 이벤트 신설
   - 3→4: E11 `world:room` 페이로드 확장
@@ -627,6 +629,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 26→27: #201 착용·벗기·무장·쥐기·장비 조회 명령 5종, inventory:updated·item:equipped·item:unequipped·item:burned·item:bounced, item:observed action·필수 wearflag, inventory:snapshot reason `equipment`
   - 27→28: #205 `item:drink`·`item:read`·`item:zap`·`item:use` 명령, `item:consumed` 이벤트, `magic:cast` 선택 필드 `delivery`·`notice`, item:observed action `drink`, item:bounced action `drink`·`read`·`zap`
   - 28→29: #205 `InventoryItemView` 선택 필드 `useVerb`
+  - 29→30: #226 `inventory:snapshot` reason `death`
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.

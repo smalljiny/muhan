@@ -98,6 +98,7 @@ backfill 시딩은 level과 일치: `level<=1 ? 0 : neededExp(level-1)`(그 레�
 - **exp 손실**: `level<20`이면 `trunc(experience/20)`(5%); `level≥20`이면 `min(trunc(experience/15), 100,000)`(10만 캡). 이후 `max(0, ·)`.
 - **레벨 유지**: 깎인 exp가 레벨 임계 아래로 내려가면 하한 `expFloor(level) = level<=2 ? 0 : neededExp(level-2)`로 되끌어올린다(`level≤2`는 인덱스 OOB 가드로 0). `level` 필드는 변경하지 않는다.
 - **부활·회복**: `currentRoom = reviveRoom`(주입 상수, 기본 1008), `hpCurrent = resolveHpMax`(부활 풀회복), `mpCurrent = resolveMpMax`(몬스터 피살 풀회복).
+- **장비 단계**: `applyPlayerDeath`는 장비를 건드리지 않는다. 오라클 `die()`의 착용 장비 낙하·소지품 내림은 사망 seam이 `items/deathDrop.ts`로 처리한다(#226, [items-equipment.md](items-equipment.md) §플레이어 사망 장비 처리). 레벨 강등·숙련 손실은 여전히 옮기지 않았다.
 
 ### 승급 (prestige)
 
