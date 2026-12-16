@@ -320,7 +320,7 @@ describe('몬스터 전투 tick 프로덕션 조립 — 피해·사망', () => {
     expect(only(h.eventsFor(P), 'character:stats').hpCurrent).toBe(resolveHpMax(liveBefore))
     // presence 0건 — 점유 변화가 없다.
     expect(h.allSent().filter(([, e]) => e.type === 'world:presence')).toEqual([])
-    // 다른 점유자는 사망한 방(= 부활 방) world:room 1건만 받는다(플랜 OQ1).
+    // 다른 점유자는 사망한 방(= 부활 방) world:room 1건만 받는다.
     expect(h.eventsFor(O).map((e) => e.type)).toEqual(['world:room'])
     expect(only(h.eventsFor(O), 'world:room').roomId).toBe(REVIVE)
     expect([...h.revive.occupants].sort()).toEqual([O, P].sort())

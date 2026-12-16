@@ -10,13 +10,13 @@ import { F_ISSET, F_SET, OCURSE, OPERM2, OTEMPP } from '../world/hexFlags.js'
  *
  * 순수 함수 묶음이다 — 입력 소지품·문서를 변형하지 않고 새 배열·객체만 만든다.
  * 오라클 `check_war`(`creature.c:472`)는 패거리 전쟁 미이식이라 항상 참으로 본다(스펙 D4).
- * 소비처는 이 모듈 경로로 직접 import한다(배럴 `items/index.ts` 재노출 없음, 플랜 P1).
+ * 소비처는 이 모듈 경로로 직접 import한다(배럴 `items/index.ts` 재노출 없음).
  */
 
 /** 사망 원인 — 몬스터 처치는 `'creature'`, 자기 사망(DoT)·PvP는 `'player'`(스펙 D2). */
-export type DeathCause = 'creature' | 'player'
+type DeathCause = 'creature' | 'player'
 
-export interface DeathEquipmentDropPlan {
+interface DeathEquipmentDropPlan {
   /** 사망한 방 바닥 끝에 붙일 문서 — (a) 무기 다음 (b) 슬롯 오름차순(스펙 D6). */
   readonly toFloor: readonly OwnedObject[]
   /** 소지품으로 내릴 문서(`cause === 'creature'`의 (b)). */
@@ -29,7 +29,7 @@ const EMPTY_PLAN: DeathEquipmentDropPlan = { toFloor: [], unequip: [], tempPerm:
 
 /**
  * (a)·(b) 공통 자격 — `!questnum && !ONEWEV && !OCURSE`(`creature.c:474-475`, `484-486`).
- * `questnum`은 0일 때만 대상이다. 음수도 퀘스트로 보고 남긴다(플랜 P3).
+ * `questnum`은 0일 때만 대상이다. 음수도 퀘스트로 보고 남긴다(`docs/specs/items-equipment.md` §플레이어 사망 장비 처리).
  */
 function isDroppable(doc: OwnedObject): boolean {
   return doc.questnum === 0 && !F_ISSET(doc.flags, ONEWEV) && !F_ISSET(doc.flags, OCURSE)
@@ -37,7 +37,7 @@ function isDroppable(doc: OwnedObject): boolean {
 
 /**
  * 착용품을 슬롯 오름차순으로 — 오라클 `for(i=0; i<MAXWEAR; i++)`(`creature.c:483`).
- * 무효 슬롯은 `ready[]`에 자리가 없으므로 뺀다. 같은 슬롯이 둘 이상이면 소지품 순서를 유지한다(안정 정렬, 플랜 P2).
+ * 무효 슬롯은 `ready[]`에 자리가 없으므로 뺀다. 같은 슬롯이 둘 이상이면 소지품 순서를 유지한다(안정 정렬, `docs/specs/items-equipment.md` §플레이어 사망 장비 처리).
  */
 function wornBySlot(inventory: readonly OwnedObject[]): (OwnedObject & { slot: number })[] {
   return inventory.filter(isSlotted).sort((a, b) => a.slot - b.slot)

@@ -17,11 +17,18 @@ import { createNoopChannelAdapter } from './noopChannelAdapter.js'
 import { createPermissivePermissionAdapter } from './permissivePermissionAdapter.js'
 import { NOW_TICK, makeBundle, makeCharacter, makeRoom } from './combatWiring.testutil.js'
 import { createHealthPulseHandler } from './healthPulseWiring.js'
+import { assembleDeathSeams } from './assembleDeathSeams.js'
 
 // health-pulse 처리기 생성 인자(조립 deps)를 관측하려고 실물로 위임하는 spy로 감싼다 — 동작은 그대로다.
 vi.mock('./healthPulseWiring.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./healthPulseWiring.js')>()
   return { ...actual, createHealthPulseHandler: vi.fn(actual.createHealthPulseHandler) }
+})
+
+// 사망 seam 조립 인자(playerDeathDeps)를 관측하려고 실물로 위임하는 spy로 감싼다 — 동작은 그대로다.
+vi.mock('./assembleDeathSeams.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./assembleDeathSeams.js')>()
+  return { ...actual, assembleDeathSeams: vi.fn(actual.assembleDeathSeams) }
 })
 
 /**
@@ -438,6 +445,20 @@ describe('createLiveWorldWiring — health-pulse 조립', () => {
     expect(deps?.sendToRoom).toBeTypeOf('function')
     expect(deps?.sendToRoom).toBe(wiring.attackDeps.sendToRoom)
     expect(deps?.sendToRoom).toBe(wiring.getDeps.sendToRoom)
+  })
+
+  it('사망 seam의 objects 마킹 두 개는 아이템 명령 묶음과 같은 인스턴스다(#3)', () => {
+    const h = makeBundle(new Map([[4, makeRoom(4)]]), makeCharacter('char-1', 4))
+    vi.mocked(assembleDeathSeams).mockClear()
+
+    const wiring = createLiveWorldWiring(h.bundle, { sendToCharacter: vi.fn() })
+
+    expect(assembleDeathSeams).toHaveBeenCalledTimes(1)
+    const deps = vi.mocked(assembleDeathSeams).mock.calls[0]?.[0]
+    expect(deps?.playerDeathDeps.markObjectDirty).toBeTypeOf('function')
+    expect(deps?.playerDeathDeps.markObjectDirty).toBe(wiring.itemDeps.markObjectDirty)
+    expect(deps?.playerDeathDeps.markObjectDeleted).toBeTypeOf('function')
+    expect(deps?.playerDeathDeps.markObjectDeleted).toBe(wiring.itemDeps.markObjectDeleted)
   })
 
   it('bindHealthPulse 미주입 묶음도 throw 없이 조립된다', () => {

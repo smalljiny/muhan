@@ -41,7 +41,7 @@ import type { SendToRoom } from './roomBroadcast.js'
  *      RPPOIS 상주 중에는 resolver가 같은 statusEffects 참조를 돌려주므로 재조립은 부여 pulse 1회뿐이다.
  *   5. 사망이면 사망 seam → 부활 이동 알림(출발 방 = pulse 시점 방) → 본인 `inventory:snapshot{reason:'death'}`
  *      → 사망한 방(pulse 시점 방) 점유자 중 사망자를 뺀 전원에게 그 방의 관찰자별 `world:room`(#226,
- *      `ws/deathDropNotice.ts`, 출발 방 = 부활 방이어도 보낸다 — 플랜 OQ1) → 부활 문서 `character:stats`.
+ *      `ws/deathDropNotice.ts`, 출발 방 = 부활 방이어도 보낸다) → 부활 문서 `character:stats`.
  *      6단계 생략. 네 전송은 각각 격리한다(앞 전송이 실패해도 뒤 전송은 나간다).
  *      - 순서가 라운드 통지기(stats → 이동 알림)와 반대인 것은 스펙 §3.3 5단계 순서를 따른 것이다. 통지기는
  *        `combat:round` 다음에 바로 stats를 묶어 보내야 하지만, pulse에는 앞선 라운드 이벤트가 없다.

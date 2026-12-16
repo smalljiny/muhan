@@ -476,7 +476,7 @@ function firePlayerDeathImpl(
     deps.markCharacterDirty(revived.character._id, revived.character),
   )
 
-  // 확정 (5) objects 마킹 — 캐릭터 마킹 뒤, 내린 문서 → 바닥 문서 순서다(지우는 쪽 나중, 플랜 P4).
+  // 확정 (5) objects 마킹 — 캐릭터 마킹 뒤, 내린 문서 → 바닥 문서 순서다(지우는 쪽 나중, `docs/specs/save-policy.md` 플레이어 사망 장비 처리 행).
   markDeathDropObjects(deps.playerDeathDeps, logError, site, drop, placed)
 }
 

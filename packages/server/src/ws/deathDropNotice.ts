@@ -13,7 +13,7 @@ import type { SendToRoom } from './roomBroadcast.js'
  * - `sendDeathInventory`: 본인에게 최신 라이브 소지품 전체로 `inventory:snapshot{reason:'death'}` 1건(D7).
  *   낙하한 것이 없어도(RSUVIV 등) 보낸다 — 클라이언트가 오라클 문구를 무조건 표시한다.
  * - `sendDeathRoomView`: 사망한 방(출발 방) 점유자 중 사망자를 뺀 전원에게 그 방의 관찰자별 `world:room`(D9).
- *   출발 방 = 부활 방이어도 보낸다(플랜 OQ1 결정) — 사망자 본인은 부활 이동 알림이 이미 방 뷰를 보냈으므로 뺀다.
+ *   출발 방 = 부활 방이어도 보낸다(`docs/specs/combat.md` 라운드 통지기 5단계) — 사망자 본인은 부활 이동 알림이 이미 방 뷰를 보냈으므로 뺀다.
  *   출발 방 ≠ 부활 방이면 사망자는 이미 점유자가 아니라 exclude는 아무 일도 하지 않는다.
  *
  * 두 함수를 나눈 것은 호출자가 단계별로 격리하기 위해서다 — 스냅샷 전송 실패가 방 뷰 전송을 막지 않는다.

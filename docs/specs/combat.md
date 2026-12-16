@@ -273,7 +273,7 @@ interval은 음수로 클램프하지 않는다. 도래 판정이 `now > lastAt 
   결과값으로 갱신하고 쿨다운이 있으면 `nextAttackAt`을 덮어쓴다(D14).
 - **사망**: `firePlayerDeath` → 부활 이동 알림(`sendRevivalNotice`) → 본인 `inventory:snapshot{reason:'death'}` →
   사망한 방(pulse 시점 방) 점유자 중 사망자를 뺀 전원의 `world:room`(#226) → 부활 문서 `character:stats` 순서이고(스펙 §3.3),
-  각 단계를 격리한다. 사망 seam이 조립 오류로 조기 반환해도 스냅샷은 현재 라이브 소지품으로 보낸다(사망 1건 = 스냅샷 1건). 라운드 통지기는 반대로 stats → revival 순서다. 영속 마킹은 경로당 최대 1회(생존 경로는 pulse가,
+  각 단계를 격리한다. seam 호출 뒤 라이브 레지스트리에 사망자 엔트리가 없으면 오류를 남기고 부활 이동 알림·스냅샷·사망한 방 `world:room`·`character:stats`를 모두 건너뛴다. 엔트리가 남아 있으면 seam이 부활 방 조회 실패 같은 이유로 조기 반환했더라도 네 전송을 그대로 진행하고, 스냅샷·stats는 그 시점의 라이브 문서로 보낸다(조기 반환이면 seam이 부활·장비 처리를 적용하지 않은 문서다). 라운드 통지기는 반대로 stats → revival 순서다. 영속 마킹은 경로당 최대 1회(생존 경로는 pulse가,
   사망 경로는 사망 seam이)다. 생존 경로는 pulse 전 라이브 문서 대비 hp·mp·statusEffects 중 하나라도 바뀌었을
   때만 등록·마킹한다(풀피 분기 A 같은 무변경 pulse는 쓰기 없음). `character:stats`는 hp·mp가 바뀐 경우에만 보낸다.
 - **예외**: 플레이어 단위로 격리해 `{err, characterId}`를 남기고 다음 플레이어로 넘어간다.

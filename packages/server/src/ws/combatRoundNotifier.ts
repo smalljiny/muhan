@@ -36,7 +36,7 @@ import type { SendToRoom } from './roomBroadcast.js'
  *      부활 방 `entered` presence → 본인에게 부활 방 `world:room`. 같은 방이면 본인 `world:room`만.
  *      이어서 본인에게 최신 라이브 소지품으로 `inventory:snapshot{reason:'death'}` → 사망한 방(출발 방) 점유자 중
  *      사망자를 뺀 전원에게 그 방의 관찰자별 `world:room`(#226 — 장비 낙하 바닥 변화, `ws/deathDropNotice.ts`).
- *      출발 방 = 부활 방이어도 다른 점유자는 받는다(플랜 OQ1). 세 전송(이동 알림·스냅샷·방 뷰)은 각각 격리한다.
+ *      출발 방 = 부활 방이어도 다른 점유자는 받는다(`docs/specs/combat.md` 라운드 통지기 5단계). 세 전송(이동 알림·스냅샷·방 뷰)은 각각 격리한다.
  *      사망자 라이브 엔트리가 없으면 이동 알림·스냅샷만 건너뛰고 방 뷰는 보낸다(방 노드만으로 투영한다).
  *      몬스터도 같은 라운드에 죽으면 4단계와 같은 방 뷰가 두 번 갈 수 있다 — 스냅샷 이벤트라 무해하다.
  * 집합 계산은 `combatRoundProjection`의 순수 함수가, presence 이벤트 생성·점유자 순회는 기존
