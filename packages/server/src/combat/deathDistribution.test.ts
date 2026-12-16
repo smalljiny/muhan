@@ -55,6 +55,7 @@ function expectedGoldDrop(gold: number, deadId = 'mon-1'): ItemInstance {
     name: `${gold}냥`,
     value: gold,
     keys: [...(keys ?? [])],
+    use_output: rest.use_output ?? '',
     contains: [],
   }
 }

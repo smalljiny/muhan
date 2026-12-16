@@ -39,6 +39,7 @@ function validProperties(): ObjectProperties {
     special: 0,
     questnum: 0,
     flags: '0000000000000000',
+    use_output: '',
   }
 }
 
@@ -69,18 +70,51 @@ describe('objectPropertiesSchema', () => {
   })
 
   it('flags가 16자 hex가 아니면 거부한다', () => {
-    expect(objectPropertiesSchema.safeParse({ ...validProperties(), flags: '00' }).success).toBe(false)
+    expect(objectPropertiesSchema.safeParse({ ...validProperties(), flags: '00' }).success).toBe(
+      false,
+    )
     expect(
       objectPropertiesSchema.safeParse({ ...validProperties(), flags: 'zz00000000000000' }).success,
     ).toBe(false)
   })
 
   it('정수가 아닌 수치를 거부한다', () => {
-    expect(objectPropertiesSchema.safeParse({ ...validProperties(), weight: 1.5 }).success).toBe(false)
+    expect(objectPropertiesSchema.safeParse({ ...validProperties(), weight: 1.5 }).success).toBe(
+      false,
+    )
   })
 
   it('keys가 문자열 배열이 아니면 거부한다', () => {
-    expect(objectPropertiesSchema.safeParse({ ...validProperties(), keys: [1] }).success).toBe(false)
+    expect(objectPropertiesSchema.safeParse({ ...validProperties(), keys: [1] }).success).toBe(
+      false,
+    )
+  })
+
+  it('use_output 문자열을 보존한다(공백 한 칸 포함)', () => {
+    const dragon = { ...validProperties(), use_output: '용의 울음소리가 들립니다.' }
+    expect(objectPropertiesSchema.parse(dragon).use_output).toBe('용의 울음소리가 들립니다.')
+    const blank = { ...validProperties(), use_output: ' ' }
+    expect(objectPropertiesSchema.parse(blank).use_output).toBe(' ')
+  })
+
+  it('use_output이 문자열이 아니면 거부한다', () => {
+    expect(objectPropertiesSchema.safeParse({ ...validProperties(), use_output: 1 }).success).toBe(
+      false,
+    )
+  })
+})
+
+describe('use_output 기본값 — 필드가 없는 기존 문서(마이그레이션 없음)', () => {
+  it('use_output 없는 v2 문서는 빈 문자열로 읽힌다', () => {
+    const { use_output: _omit, ...legacy } = validOwned()
+    expect(Object.hasOwn(legacy, 'use_output')).toBe(false)
+    expect(objectSchemaV2.parse(legacy).use_output).toBe('')
+  })
+
+  it('use_output 없는 내용물도 빈 문자열로 읽힌다', () => {
+    const { use_output: _omit, ...legacyChild } = validContained()
+    const parsed = objectSchemaV2.parse({ ...validOwned(), contains: [legacyChild] })
+    expect(parsed.contains[0]?.use_output).toBe('')
   })
 })
 
@@ -176,10 +210,9 @@ function bufferSign(a: string, b: string): number {
 }
 
 // 짝 없는 서로게이트를 섞는 문자열 생성기 — 16비트 코드 단위 + 고립 상·하위 서로게이트 + 보충 평면.
-const loneSurrogate = fc.oneof(
-  fc.integer({ min: 0xd800, max: 0xdbff }),
-  fc.integer({ min: 0xdc00, max: 0xdfff }),
-).map((u) => String.fromCharCode(u))
+const loneSurrogate = fc
+  .oneof(fc.integer({ min: 0xd800, max: 0xdbff }), fc.integer({ min: 0xdc00, max: 0xdfff }))
+  .map((u) => String.fromCharCode(u))
 const idPiece = fc.oneof(
   fc.string16bits({ maxLength: 4 }),
   fc.fullUnicodeString({ maxLength: 4 }),

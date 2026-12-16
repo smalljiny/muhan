@@ -16,6 +16,7 @@ import { makeObjectTemplate, makeTemplateIndex } from './objectFixtures.testutil
 
 const SWORD = makeObjectTemplate({
   objnum: 500,
+  use_output: '칼날이 웁니다.',
   name: '장검',
   description: '잘 벼린 장검이다.',
   keys: ['장검', '검'],
@@ -341,7 +342,7 @@ describe('createCarryRoller — 굴림 순서', () => {
 })
 
 describe('createCarryRoller — 템플릿 → 인스턴스', () => {
-  /** ObjectProperties 19개 키. */
+  /** ObjectProperties 20개 키. */
   const PROPERTY_KEYS: ReadonlyArray<keyof ObjectProperties> = [
     'name',
     'description',
@@ -362,13 +363,14 @@ describe('createCarryRoller — 템플릿 → 인스턴스', () => {
     'special',
     'questnum',
     'flags',
+    'use_output',
   ]
 
-  it('굴림이 바꾸지 않은 19개 속성이 템플릿 값과 같다', () => {
+  it('굴림이 바꾸지 않은 20개 속성이 템플릿 값과 같다', () => {
     const { items, m } = roll([1, 0])
     expect(m.remaining()).toBe(0)
     const item = items[0] as ItemInstance
-    expect(PROPERTY_KEYS).toHaveLength(19)
+    expect(PROPERTY_KEYS).toHaveLength(20)
     for (const key of PROPERTY_KEYS) {
       expect(item[key], key).toEqual(SWORD[key])
     }

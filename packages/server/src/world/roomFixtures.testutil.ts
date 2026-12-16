@@ -90,6 +90,7 @@ export function makeItem(
     special: 0,
     questnum: 0,
     flags,
+    use_output: '',
     contains,
     ...overrides,
   }

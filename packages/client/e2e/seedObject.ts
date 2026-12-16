@@ -44,7 +44,7 @@ const NUMBER_FIELDS = [
   'special',
   'questnum',
 ] as const
-const STRING_FIELDS = ['name', 'description', 'flags'] as const
+const STRING_FIELDS = ['name', 'description', 'flags', 'use_output'] as const
 
 function isTemplateRecord(value: unknown): value is TemplateRecord {
   if (typeof value !== 'object' || value === null) return false

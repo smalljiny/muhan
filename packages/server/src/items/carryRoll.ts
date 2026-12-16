@@ -75,6 +75,7 @@ function instantiate(template: ObjectTemplate, instanceId: string): ItemInstance
     special: template.special,
     questnum: template.questnum,
     flags: template.flags,
+    use_output: template.use_output,
     contains: [],
   }
 }

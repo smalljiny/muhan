@@ -39,6 +39,7 @@ const TEMPLATE = makeObjectTemplate({
   special: 9,
   questnum: 11,
   flags: '0800000000000000',
+  use_output: '창이 빛납니다.',
 })
 const TEMPLATES = makeTemplateIndex([TEMPLATE])
 
@@ -84,9 +85,14 @@ describe('promoteV1 — v1 소유 문서를 자기기술 v2 문서로 승격', (
       special: 9,
       questnum: 11,
       flags: '0800000000000000',
+      use_output: '창이 빛납니다.',
       contains: [],
       schemaVersion: 2,
     })
+  })
+
+  it('use_output은 템플릿 문구에서 온다(v1 문서는 이 필드를 싣지 않는다)', () => {
+    expect(promoteV1(makeV1(), TEMPLATES)?.use_output).toBe('창이 빛납니다.')
   })
 
   it('description은 템플릿에서 온다', () => {

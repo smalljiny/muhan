@@ -26,6 +26,7 @@ describe('makeMoneyItem', () => {
     })
     expect(item.type).toBe(MONEY)
     expect(item.flags).toBe(GOLD_DROP_FLAGS)
+    expect(item.use_output).toBe('번쩍이는 동전이 있습니다')
   })
 
   it('별칭은 호출마다 새 배열이다(상수를 공유하지 않는다)', () => {

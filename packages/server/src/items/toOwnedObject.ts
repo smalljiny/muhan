@@ -46,6 +46,7 @@ export function copyProperties(item: ObjectProperties): ObjectProperties {
     special: item.special,
     questnum: item.questnum,
     flags: item.flags,
+    use_output: item.use_output,
   }
 }
 
