@@ -22,6 +22,7 @@ export type CommandDepsWiring = Pick<
   | 'optionsDeps'
   | 'releaseStealth'
   | 'readCooldowns'
+  | 'pickCooldowns'
 >
 
 /**
@@ -61,7 +62,7 @@ export function buildGameCommandDeps(
       wiring.moveDeps.tryMoveDeps,
       wiring.readCooldowns,
     ),
-    door: assembleDoorDeps(wiring.castDeps, wiring.itemDeps),
+    door: assembleDoorDeps(wiring.castDeps, wiring.itemDeps, wiring.pickCooldowns),
     inventory: wiring.inventoryDeps,
     flee: wiring.fleeDeps,
     hide: wiring.hideDeps,

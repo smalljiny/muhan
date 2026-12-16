@@ -1,6 +1,7 @@
 import type { CombatRng } from '../combat/dice.js'
 import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 import type { ItemUseDeps } from './itemUseDeps.js'
+import type { PickCooldowns } from './pickCooldowns.js'
 
 /**
  * 문 명령(열어·닫아·풀어·잠궈·따, #272) 의존 묶음 — 아이템 사용 묶음(`ItemUseDeps`)의 부분집합이다(플랜 P3).
@@ -27,19 +28,22 @@ export type DoorUnlockDeps = Pick<
   | 'logger'
 >
 
-/** 문 명령 핸들러 묶음 — 풀어 묶음에 따기 굴림 seam(`mrand(1,100)`)을 더한다. */
+/** 문 명령 핸들러 묶음 — 풀어 묶음에 따기 굴림 seam(`mrand(1,100)`)과 따기 대기 저장소를 더한다. */
 export type DoorHandlerDeps = DoorUnlockDeps & {
   /** 굴림 seam — 시전 deps와 같은 인스턴스(프로덕션 `defaultCombatRng`). */
   readonly rng: CombatRng
+  /** 따기 대기(LT_PICKL, D5 비영속) — 라이브 월드 묶음이 1회 만들고 `entry.release`가 지운다. */
+  readonly pickCooldowns: PickCooldowns
 }
 
 /**
  * 문 명령 묶음을 조립한다 — 받은 인스턴스를 참조 그대로 싣는다(재생성 없음, `assembleItemUseDeps` 선례). 아이템 명령
- * 묶음에서는 열쇠 소모 마킹 하나만 고른다.
+ * 묶음에서는 열쇠 소모 마킹 하나만 고르고, 따기 대기는 라이브 월드 묶음의 단일 인스턴스를 받는다.
  */
 export function assembleDoorDeps(
   castDeps: CastHandlerDeps,
   itemParts: Pick<ItemUseDeps, 'markObjectDirty'>,
+  pickCooldowns: PickCooldowns,
 ): DoorHandlerDeps {
   return {
     liveRegistry: castDeps.liveRegistry,
@@ -52,5 +56,6 @@ export function assembleDoorDeps(
     resolveActorFlags: castDeps.resolveActorFlags,
     logger: castDeps.logger,
     markObjectDirty: itemParts.markObjectDirty,
+    pickCooldowns,
   }
 }

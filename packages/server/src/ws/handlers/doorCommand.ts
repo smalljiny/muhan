@@ -1,21 +1,29 @@
-import type { ClientCommand, DoorAction, ExitEdge, ObjectInstance, RoomNode } from 'shared'
-import { composeCharacterFlags } from '../../character/flags.js'
+import type { ClientCommand } from 'shared'
 import { closeexit, lock, openexit, unlock } from '../../world/door.js'
 import type { ActorContext } from '../actorContext.js'
 import type { DoorHandlerDeps, DoorUnlockDeps } from '../doorDeps.js'
-import { checkDoorGates } from '../doorGates.js'
 import { makeErrorEvent } from '../serverEvent.js'
-import { resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
+import type { HandlerResult } from './itemHandlerCommon.js'
 import { notifyDoorObservers } from './doorObservers.js'
-import { ruleRejected, spendItemCharge } from './itemUseCommon.js'
+import { runPick } from './doorPick.js'
+import {
+  prepareDoor,
+  TRANSITION_MISMATCH_MESSAGE,
+  type DoorScene,
+  type DoorUnlockRequest,
+} from './doorPrepare.js'
+import { spendItemCharge } from './itemUseCommon.js'
+
+export type { DoorUnlockRequest } from './doorPrepare.js'
 
 /**
  * world:door 핸들러 — 오라클 문 명령 열어 `openexit`(command6.c:365)·닫아 `closeexit`(:419)·풀어 `unlock`(:472)·
- * 잠궈 `lock`(:553)을 잇는다(#272 G1·G2·G4, 스펙 §3.1·§3.2·§3.4). 따 `picklock`(:641)은 Story 8이 채운다.
+ * 잠궈 `lock`(:553)을 잇는다(#272 G1·G2·G4, 스펙 §3.1·§3.2·§3.4). 따 `picklock`(:641)은 `doorPick.ts`의 `runPick`으로
+ * 넘긴다(은신 해제·대기·굴림 순서가 달라 실행기를 따로 둔다).
  *
  * ## 단계(첫 거부에서 멈추고, 거부는 부수효과가 없다)
- *   1. 시각 1회(`deps.now`, 입장 훅의 재닫힘 판정과 같은 시계 — 스펙 §3.3) → 라이브·방 해석(없으면 `error{internal}`).
- *   2. P-flag 1회 합성(`composeCharacterFlags`) → 판정 표(`checkDoorGates`). 거부면 `error{rule_rejected, 원문}`.
+ *   1·2. `prepareDoor`(`doorPrepare.ts`) — 시각 1회(`deps.now`, 입장 훅의 재닫힘 판정과 같은 시계 — 스펙 §3.3) →
+ *      라이브·방 해석(없으면 `error{internal}`) → P-flag 1회 합성 → 판정 표. 거부면 `error{rule_rejected, 원문}`.
  *   3. 은신 해제(`F_CLR(ply_ptr, PHIDDN)`, :399·:453·:530·:621) — 판정 뒤·전이 전. `revealed` 방송이 관찰 통지보다 먼저다.
  *   4. 전이(`world/door.ts`) — 열어·풀어는 `ltime = now`, 닫아·잠궈는 ltime 유지. 출구 객체를 in-place로 바꾼다.
  *   5. 풀어만 열쇠 `shotscur` 1 소모(:532) — 새 문서로 교체 → `markObjectDirty` → `inventory:updated`(`spendItemCharge`).
@@ -32,56 +40,6 @@ import { ruleRejected, spendItemCharge } from './itemUseCommon.js'
  * 라우터 모듈을 import하지 않는다(플랜 P2) — 반환은 `HandlerResult`이고 시그니처는 라우터 `CommandHandler`와
  * 구조적으로 맞는다.
  */
-
-type DoorCommand = Extract<ClientCommand, { type: 'world:door' }>
-
-/** 출구·열쇠 지목 — 풀어 실행기(`runUnlock`)를 `사용 <열쇠>` 위임(Story 9)이 같은 모양으로 부른다. */
-export type DoorUnlockRequest = Pick<DoorCommand, 'exit' | 'exitOrdinal' | 'key' | 'keyOrdinal'>
-
-/** 따기 자리표시 문구 — Story 8이 따 실행기로 바꾼다. */
-export const DOOR_PICK_NOT_WIRED_MESSAGE = '따기 명령은 아직 연결되지 않았다'
-
-/** 판정 표가 통과시킨 전이를 door.ts가 거부한 조립 오류(도달하지 않는 방어선). */
-const TRANSITION_MISMATCH_MESSAGE = '문 상태 전이가 판정과 어긋났다'
-
-/** 판정 통과 장면 — 해석된 방·출구(라이브 참조)·열쇠와 명령 시각. */
-interface DoorScene {
-  readonly room: RoomNode
-  readonly exit: ExitEdge
-  readonly keyObject: ObjectInstance | undefined
-  readonly now: number
-}
-
-type DoorPreparation =
-  | { readonly ok: true; readonly scene: DoorScene }
-  | { readonly ok: false; readonly result: HandlerResult }
-
-/** 1·2단계 — 시각 1회 → 라이브·방 → flags 1회 → 판정 표. 부수효과가 없다. */
-function prepareDoor(
-  deps: DoorUnlockDeps,
-  action: DoorAction,
-  request: DoorUnlockRequest,
-  characterId: string,
-  correlationId: string | undefined,
-): DoorPreparation {
-  const now = deps.now()
-  const scope = resolveLiveScope(deps, characterId, correlationId)
-  if (!scope.ok) return { ok: false, result: scope.error }
-  const { live, room } = scope
-  const gate = checkDoorGates({
-    action,
-    room,
-    exit: request.exit,
-    exitOrdinal: request.exitOrdinal,
-    key: request.key,
-    keyOrdinal: request.keyOrdinal,
-    actorClass: live.character.class,
-    actorFlags: composeCharacterFlags(live.character, now),
-    inventory: live.inventory,
-  })
-  if (!gate.ok) return { ok: false, result: ruleRejected(gate.message, correlationId) }
-  return { ok: true, scene: { room, exit: gate.exit, keyObject: gate.keyObject, now } }
-}
 
 /** 열쇠 없이 판정되는 전이와 잠궈 — 풀어는 `runUnlock`이 열쇠를 들고 직접 전이한다. */
 type PlainDoorAction = 'open' | 'close' | 'lock'
@@ -191,7 +149,7 @@ export function createDoorHandler(
       case 'unlock':
         return runUnlock(deps, command, actor, command.id)
       case 'pick':
-        return makeErrorEvent('internal', DOOR_PICK_NOT_WIRED_MESSAGE, command.id)
+        return runPick(deps, command, actor, command.id)
     }
   }
 }

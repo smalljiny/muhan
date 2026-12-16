@@ -3,6 +3,7 @@ import type { RoomNode } from 'shared'
 import { makeBundle, makeCharacter, makeRoom } from './combatWiring.testutil.js'
 import { createLiveWorldWiring } from './liveWorldWiring.js'
 import { assembleDoorDeps } from './doorDeps.js'
+import { createPickCooldowns } from './pickCooldowns.js'
 
 /**
  * 문 명령 의존 묶음 — 시전 deps와 아이템 명령 묶음에서 받은 인스턴스를 참조 그대로 싣는다(#3, 플랜 P3).
@@ -19,7 +20,9 @@ describe('assembleDoorDeps', () => {
   it('시전 deps·아이템 명령 묶음의 인스턴스를 참조 그대로 싣는다', () => {
     const { wiring, bundle } = makeWiring()
 
-    const deps = assembleDoorDeps(wiring.castDeps, wiring.itemDeps)
+    const pickCooldowns = createPickCooldowns()
+
+    const deps = assembleDoorDeps(wiring.castDeps, wiring.itemDeps, pickCooldowns)
 
     expect(deps.liveRegistry).toBe(wiring.castDeps.liveRegistry)
     expect(deps.resolveRoom).toBe(wiring.castDeps.resolveRoom)
@@ -32,5 +35,6 @@ describe('assembleDoorDeps', () => {
     expect(deps.resolveActorFlags).toBe(wiring.castDeps.resolveActorFlags)
     expect(deps.logger).toBe(wiring.castDeps.logger)
     expect(deps.markObjectDirty).toBe(wiring.itemDeps.markObjectDirty)
+    expect(deps.pickCooldowns).toBe(pickCooldowns)
   })
 })

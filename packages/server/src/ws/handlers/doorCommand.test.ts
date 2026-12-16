@@ -15,6 +15,7 @@ import { exitFlags, makeExit } from '../../world/roomFixtures.testutil.js'
 import { DOOR_MESSAGES } from '../doorGates.js'
 import type { DoorHandlerDeps } from '../doorDeps.js'
 import { toInventoryItemView } from '../inventoryView.js'
+import { createPickCooldowns } from '../pickCooldowns.js'
 import { NOW } from './attack.testutil.js'
 import { actor, eventsOf, setupItemUse, type ItemUseHarness } from './itemUse.testutil.js'
 import { createDoorHandler } from './doorCommand.js'
@@ -76,6 +77,8 @@ interface DoorSetupOptions {
 
 interface DoorHarness extends ItemUseHarness {
   readonly exit: ExitEdge
+  /** 문 명령 묶음 — 아이템 사용 묶음에 따기 대기 저장소와 테스트별 flags 리졸버를 더한다. */
+  readonly doorDeps: DoorHandlerDeps
   readonly run: (command: Partial<Extract<ClientCommand, { type: 'world:door' }>>) => ServerEvent[]
 }
 
@@ -92,12 +95,14 @@ function setupDoor(options: DoorSetupOptions): DoorHarness {
   const flags = options.flags ?? {}
   const deps: DoorHandlerDeps = {
     ...h.itemDeps,
+    pickCooldowns: createPickCooldowns(),
     resolveActorFlags: (id) => flags[id] ?? '',
   }
   const handler = createDoorHandler(deps)
   return {
     ...h,
     exit: options.exit,
+    doorDeps: deps,
     run: (command) => {
       const result = handler(
         { type: 'world:door', action: 'open', exit: EXIT_NAME, id: 'c1', ...command },
@@ -409,7 +414,7 @@ describe('createDoorHandler — 관찰자 통지', () => {
   it('행위자 이름이 해석되지 않으면 통지를 생략하고 본인 결과는 그대로다', () => {
     const exit = door(XCLOSD)
     const h = setupDoor({ exit })
-    const handler = createDoorHandler({ ...h.itemDeps, resolveCharacterName: () => undefined })
+    const handler = createDoorHandler({ ...h.doorDeps, resolveCharacterName: () => undefined })
 
     const result = handler({ type: 'world:door', action: 'open', exit: EXIT_NAME }, actor)
 
@@ -423,7 +428,7 @@ describe('createDoorHandler — 관찰자 통지', () => {
     const exit = door(XCLOSD)
     const h = setupDoor({ exit })
     const handler = createDoorHandler({
-      ...h.itemDeps,
+      ...h.doorDeps,
       sendToRoom: () => {
         throw new Error('전송 실패')
       },
@@ -439,28 +444,10 @@ describe('createDoorHandler — 관찰자 통지', () => {
   })
 })
 
-describe('createDoorHandler — 따기 자리표시', () => {
-  it('따기는 아직 연결되지 않았다는 internal 오류를 돌려준다', () => {
-    const exit = door(XCLOSD, XLOCKD)
-    const h = setupDoor({ exit, hidden: true })
-
-    const events = h.run({ action: 'pick' })
-
-    expect(events).toEqual([
-      {
-        type: 'error',
-        code: 'internal',
-        message: '따기 명령은 아직 연결되지 않았다',
-        correlationId: 'c1',
-      },
-    ])
-    expect(hasFlag(exit.flags, XLOCKD)).toBe(true)
-    expect(h.releaseStealth).not.toHaveBeenCalled()
-  })
-
+describe('createDoorHandler — 명령 좁히기', () => {
   it('world:door가 아닌 명령은 처리하지 않는다', () => {
     const h = setupDoor({ exit: door(XCLOSD) })
-    const handler = createDoorHandler(h.itemDeps)
+    const handler = createDoorHandler(h.doorDeps)
 
     expect(handler({ type: 'world:hide' }, actor)).toBeUndefined()
   })

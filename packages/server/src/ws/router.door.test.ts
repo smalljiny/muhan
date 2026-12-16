@@ -3,6 +3,7 @@ import { dispatch, createCommandRegistry } from './router.js'
 import type { ChannelPort } from './channelPort.js'
 import type { PermissionPort } from './permissionPort.js'
 import { actor, setupItemUse } from './handlers/itemUse.testutil.js'
+import { createPickCooldowns } from './pickCooldowns.js'
 
 /**
  * 라우터 등록 — 문 명령 묶음(`deps.door`)이 주입되면 `world:door`가 문 핸들러로 디스패치된다. 묶음이 없으면
@@ -20,7 +21,9 @@ const permission: PermissionPort = { check: () => true }
 describe('createCommandRegistry — world:door', () => {
   it('door deps가 있으면 world:door를 등록한다', () => {
     const h = setupItemUse()
-    const registry = createCommandRegistry(channelPort, { door: h.itemDeps })
+    const registry = createCommandRegistry(channelPort, {
+      door: { ...h.itemDeps, pickCooldowns: createPickCooldowns() },
+    })
 
     const result = dispatch(
       registry,
