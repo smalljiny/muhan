@@ -22,6 +22,34 @@ const CHAT_EMOTE_MAX = 64
  */
 export const optionKeySchema = z.enum(['wimpy'])
 
+/**
+ * 문 명령 종류 — 열어(open)·닫아(close)·잠궈(lock)·풀어(unlock)·따(pick)(오라클 command6.c:365-713).
+ * world:door 명령과 world:doorResult·world:doorObserved 이벤트가 공유한다(doorEvents.ts가 가져다 써
+ * action 목록의 단일 출처를 지킨다, optionKeySchema 선례).
+ */
+export const doorActionSchema = z.enum(['open', 'close', 'lock', 'unlock', 'pick'])
+
+/** 열쇠 인자를 받는 문 명령 — 풀어·잠궈만 열쇠를 지목한다(오라클 :472·:553의 `cmnd->str[2]`). */
+type DoorActionValue = z.infer<typeof doorActionSchema>
+
+const KEYED_DOOR_ACTIONS: ReadonlySet<DoorActionValue> = new Set<DoorActionValue>([
+  'lock',
+  'unlock',
+])
+
+// 빈 지목어(`exit: ''`·`key: ''`)에 서수가 붙어도 받는다 — 빈 인자는 서버 판정 표가 "무엇을 …" 원문으로
+// 거부하므로 와이어에서 따로 막지 않는다.
+type DoorKeyFields = { action: DoorActionValue; key?: string; keyOrdinal?: number }
+
+function hasKeyOrdinalOnlyWithKey(command: DoorKeyFields): boolean {
+  return command.keyOrdinal === undefined || command.key !== undefined
+}
+
+function hasKeyOnlyForKeyedAction(command: DoorKeyFields): boolean {
+  const hasKeyField = command.key !== undefined || command.keyOrdinal !== undefined
+  return !hasKeyField || KEYED_DOOR_ACTIONS.has(command.action)
+}
+
 /** setOption value 범위 — 원본 인자가 C `long`(i386 32비트)이라 그 범위만 와이어에서 받는다(D9). */
 const INT32_MIN = -2147483648
 const INT32_MAX = 2147483647
@@ -288,6 +316,25 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     type: z.literal('world:hide'),
     id: z.string().optional(),
   }),
+  // 문 명령(v31, #272 D4) — 다섯 명령이 출구 지목 형태를 공유하므로 variant 하나에 action으로 가른다. exit는
+  // 출구 이름 **접두**(오라클 find_ext 접두 일치 — world:move의 정확 일치와 다르다), key는 소지품 열쇠 이름이다.
+  // exit·key는 **빈 문자열을 허용**한다 — 오라클은 인자가 모자라면(`cmnd->num < 2`·`< 3`) "무엇을 열고
+  // 싶으세요?"·"뭘 가지고 열려구요?" 같은 명령별 문구로 거부하므로, 그 판정과 문구를 서버 규칙 표가 맡도록
+  // 형식 검증에서 막지 않는다. 상한은 기존 지목 필드(COMMAND_TARGET_MAX)와 같다. 서수는 기존 ordinal 스키마
+  // (1..99)를 그대로 쓴다. 두 refine이 "keyOrdinal은 key가 있을 때만"·"key·keyOrdinal은 lock·unlock에서만"을
+  // 강제한다. 결과는 상관 키 없는 상태 이벤트(world:doorResult)이고 거부만 error가 이 id를 반향한다.
+  z
+    .strictObject({
+      type: z.literal('world:door'),
+      action: doorActionSchema,
+      exit: z.string().max(COMMAND_TARGET_MAX),
+      exitOrdinal: targetOrdinalPayloadSchema.shape.ordinal,
+      key: z.string().max(COMMAND_TARGET_MAX).optional(),
+      keyOrdinal: targetOrdinalPayloadSchema.shape.ordinal,
+      id: z.string().optional(),
+    })
+    .refine(hasKeyOrdinalOnlyWithKey, { message: 'keyOrdinal은 key가 있을 때만 허용한다' })
+    .refine(hasKeyOnlyForKeyedAction, { message: 'key·keyOrdinal은 lock·unlock에서만 허용한다' }),
   // 연마 명령 — 인자가 없다. 훈련방 여부·클래스 일치·exp·gold 게이트는 전부 서버(progression/train)가
   // 담당하므로 클라는 의도만 보낸다(대상·수량 같은 인자 인터페이스를 두지 않아 입력 위생 부담이 0이다).
   // id는 상관 키(선택) — 성공 통지 progress:trained는 상태 이벤트라 상관 키를 싣지 않고, 거부 시
@@ -526,3 +573,4 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
 ])
 
 export type ClientCommand = z.infer<typeof clientCommandSchema>
+export type DoorAction = z.infer<typeof doorActionSchema>

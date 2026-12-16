@@ -18,7 +18,13 @@ export {
   type TargetSecondaryPayload,
   type FreeTextPayload,
 } from './payloads.js'
-export { clientCommandSchema, type ClientCommand } from './commands.js'
+export {
+  clientCommandSchema,
+  doorActionSchema,
+  type ClientCommand,
+  type DoorAction,
+} from './commands.js'
+export { doorResultEventSchema, doorObservedEventSchema } from './doorEvents.js'
 export { itemUseVerbSchema, type ItemUseVerb } from './inventoryItemView.js'
 export {
   serverEventSchema,
