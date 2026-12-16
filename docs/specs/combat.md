@@ -177,7 +177,7 @@ stale 공격이나 재진입 공격이 사망 뒤에 death seam을 다시 실행
 | 중독 | MPOISS | `rng(1,100)<=15` | poison 마커 | 마커 후 `ws/statusGrant.ts`가 무기한 부여 |
 | 질병 | MDISEA | `rng(1,100)<=10` | disease 마커 | 마커 후 `ws/statusGrant.ts`가 무기한 부여 |
 | 실명 | MBLNDR | `rng(1,100)<=10` | blind 마커 | 마커 후 `ws/statusGrant.ts`가 무기한 부여 |
-| 장비용해 | MDISIT | `rng(1,100)<=15` | dissolveItemRolled 마커 | 굴림만, 효과 미적용(Non-goal, #86 substrate 없음. 담당 #205) |
+| 장비용해 | MDISIT | `rng(1,100)<=15` | dissolveItemRolled 마커 | 굴림만, 효과 미적용(Non-goal, #86 substrate 없음. 담당은 별도 후속 이슈(미발행)) |
 
 브레스만 바로 피해에 반영된다. 나머지 5종은 `SpecialAttackResult` 마커로 `AttackOutcome.specialAttack`에
 드러날 뿐 `resolveAttack`이 defender를 바꾸지 않는다. `resolveSpecialAttack`은 순수 함수라 throwaway
@@ -651,7 +651,7 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
 - 건강 펄스(health-pulse)는 #189가 연결했다. 미결 항목은 아래 "알려진 차이·후속(#189)"에 둔다.
 
 **Non-goal(다른 토픽 담당)**:
-- 장비 용해(MDISIT)와 명중 후 방어구 마모 → #205(착용 슬롯·내구도 substrate 없음).
+- 장비 용해(MDISIT)와 명중 후 방어구 마모 → 별도 후속 이슈(미발행). 착용 슬롯·내구도 substrate가 없다.
 - exp드레인의 `lower_prof`(숙련 하향) → proficiency[5] 배열(E6).
 - MDINVI 은신 플레이어 탐지 → 후속 토픽(은신 플래그는 #247이 연결했으나 탐지 소비처는 아직 없다).
 - tier5 class 검사 시점 재배치(D5) — 범위 밖(#221), [magic.md](magic.md) as-built 참조.
@@ -768,4 +768,4 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
 - 오라클: `docs/notes/game-analysis-20260625/a5-combat.md` §5~7·§9
 - 의존 스펙: [stats-core.md](stats-core.md)(파생 thaco/AC·테이블·hp 상한) · [creature-spawn.md](creature-spawn.md)(활성 집합·`onCombatTick`/`onCreatureDeath` seam·`CreatureInstance`) · [persistence.md](persistence.md)(`characterSchema` 영속 필드·`statusEffects` v4) · [runtime-foundation.md](runtime-foundation.md)(1Hz `WorldClock`) · [progression.md](progression.md)(`applyPlayerDeath`·`regenVitals` — health-pulse 분기 A가 소비)
 - 이력: #189가 플레이어 재생·특수공격 상태 부여·DoT를 연결했다.
-- 후속: 플레이어 대상 공포(PFEARS) 부여 · 몬스터 길막·추적(#200) · #129(수신자별 가시성 필터)·tick 관찰자 문장·무기 파손 문장(방 전파에는 없다) · #205(아이템·장비 — 장비용해·마모 substrate) · [magic.md](magic.md)(마법 코어 — `castSpell`·`fireDeath` seam 소비)
+- 후속: 플레이어 대상 공포(PFEARS) 부여 · 몬스터 길막·추적(#200) · #129(수신자별 가시성 필터)·tick 관찰자 문장·무기 파손 문장(방 전파에는 없다) · 별도 후속 이슈(미발행, 장비용해·마모 substrate) · [magic.md](magic.md)(마법 코어 — `castSpell`·`fireDeath` seam 소비)

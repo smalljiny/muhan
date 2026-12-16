@@ -198,10 +198,10 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 
 이 계층은 **순수 로직 + seam**만 이식한다. 다음은 명시적으로 후속 토픽이 담당한다.
 
-- **라이브 command 라우팅**: `study`는 **연결이 끝났다**(#120, `progress:study`). `cast`는 **공격 주문 연결이 끝났다**(#122, `progress:cast` — [magic.md](magic.md) §플레이어 시전). 회복·치유 8종(해독·개안술=영구 실명 해제 포함)의 플레이어 시전은 **#228 완료**다(위 §G7 플레이어 시전 소비처). 디버프 6종은 **#230 완료**, 버프 14종은 **#229 완료**다(위 §G7 플레이어 버프 시전 소비처). 이동·아이템 계열 즉발 주문의 플레이어 시전은 연결되지 않았다. `teach`는 #119, 아이템 사용(`read`/`drink`/`zap`)은 #205가 담당한다.
+- **라이브 command 라우팅**: `study`는 **연결이 끝났다**(#120, `progress:study`). `cast`는 **공격 주문 연결이 끝났다**(#122, `progress:cast` — [magic.md](magic.md) §플레이어 시전). 회복·치유 8종(해독·개안술=영구 실명 해제 포함)의 플레이어 시전은 **#228 완료**다(위 §G7 플레이어 시전 소비처). 디버프 6종은 **#230 완료**, 버프 14종은 **#229 완료**다(위 §G7 플레이어 버프 시전 소비처). 이동·아이템 계열 즉발 주문의 플레이어 시전은 연결되지 않았다. `teach`는 #119가 담당한다. 아이템 사용(`read`/`drink`/`zap`/`use`)은 **#205 완료**다([items-equipment.md](items-equipment.md) §소비 아이템 사용 명령).
 - **production boot 연결**(effect와 crtSpell을 라이브 tick에 조립) → 연결 완료(`world/creatureTick.ts`·`ws/liveWorldWiring.ts`의 castSpell).
 - **몬스터 마나 재생**(`mpcur += MAX(1, mpmax/6)`, A6 §9) → 연결 완료(`world/autonomic.ts:95-98`, `creatureTick`이 매 tick `runAutonomic`으로 hp와 함께 재생한다). 플레이어 마나 재생은 이미 이식됐다(#81 `progression.md`).
-- **아이템(scroll/potion/wand) delivery** → #205. 이 계층은 `gated=true`(CAST) effect만 다룬다.
+- **아이템(scroll/potion/wand) delivery** → **#205 완료**([magic.md](magic.md) §아이템 경로 (delivery) 분기). 이 계층의 effect 순수 함수는 `delivery`를 받아 비CAST 분기(회복량·지속시간·손실량)를 낸다. 미이식 주문 8종은 연결되지 않았다.
 - **self-heal 마나 검사·소비**(D7) → 담당 이슈 미등록. **SFHEAL 일일 제한** → #106(D8).
 - **realm 성장 write 위치**: `realmGrowthAmount`는 순수 성장량 스칼라만 반환한다. 플레이어 시전의 write는 `applyRealmGrowth`와 핸들러의 저장 마킹이 담당한다(#122, D13). 몬스터 시전자의 `caster.realm[]` in-place write와 `markDirty` 연결은 이 계층에서 하지 않는다(담당 이슈 미등록). full-스냅샷 dirtyTracker의 last-write-wins와 충돌할 수 있는 부분은 연결할 때 조정한다.
 - **PvP 마법 사망과 숙련 손실**(`realm[n-5] -= profloss/(9-n)`) → 사망 처리 토픽이 담당한다. 이 계층의 realm 성장은 증가(+) write만 다룬다.
@@ -211,5 +211,5 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 
 - **오라클**: `docs/notes/game-analysis-20260625/a6-magic.md`(§5 realm 성장·§6 버프 타이머·§7 디버프·§8 학습전수·§9 마나·§11 구현 버그) · `legacy/muhan/src/magic1.c`(study/teach·addrealm)·`magic2~8.c`(개별 effect)
 - **의존 스펙**: [magic.md](magic.md)(#84 Caster·dispatch·gate·offensiveSpell·crtSpell — 이 계층이 확장) · [progression.md](progression.md)(#81 exp 파이프·마나 재생·dirtyTracker) · [combat.md](combat.md)(#83 `statusEffects` `until` 관례·DoT) · [persistence.md](persistence.md)(characterSchema 영속·backfill)
-- **후속**: #205(아이템 delivery) · #119(`teach` 라우팅) · self-heal 마나 연결(D7, 담당 이슈 미등록) · 몬스터 시전자 realm write(담당 이슈 미등록). 라이브 라우팅 중 `study`(#120)·`cast`(#122·#228)는 연결이 끝났다.
+- **후속**: #119(`teach` 라우팅) · self-heal 마나 연결(D7, 담당 이슈 미등록) · 몬스터 시전자 realm write(담당 이슈 미등록). 라이브 라우팅 중 `study`(#120)·`cast`(#122·#228)는 연결이 끝났다.
 - **이슈**: #85(본 토픽) · 상위 #84(magic-core) · 에픽 #36(E6 규칙 엔진)
