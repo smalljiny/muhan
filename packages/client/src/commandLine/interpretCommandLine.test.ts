@@ -2,6 +2,7 @@
 // 줍기·버리기 동사는 아이템 해석으로 간다.
 import { describe, expect, it } from 'vitest'
 import { interpretCommandLine } from './interpretCommandLine.js'
+import { resolveVerb } from './resolveVerb.js'
 
 describe('interpretCommandLine', () => {
   it.each([
@@ -40,6 +41,17 @@ describe('interpretCommandLine', () => {
     ['3 버려', '무엇을 버리실려구요?'],
   ])('rejects %j locally with the oracle message', (line, message) => {
     expect(interpretCommandLine(line)).toStrictEqual({ kind: 'reject', message })
+  })
+
+  it('따라(follow)와 따(picklock)를 정확 일치 우선으로 서로 다른 핸들러로 해석한다', () => {
+    // 표에서 따라(follow)가 따(picklock)보다 앞이라 접두 일치만 보면 `따`가 follow로 갔을 것이다.
+    expect(resolveVerb('따라')).toBe('follow')
+    expect(resolveVerb('따')).toBe('picklock')
+    expect(interpretCommandLine('무한도사 따라')).toStrictEqual({ kind: 'passthrough' })
+    expect(interpretCommandLine('문 따')).toStrictEqual({
+      kind: 'command',
+      command: { type: 'world:door', action: 'pick', exit: '문' },
+    })
   })
 
   it('resolves 가 to go rather than get', () => {
