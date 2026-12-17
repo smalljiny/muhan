@@ -26,7 +26,7 @@ export type { DoorUnlockRequest } from './doorPrepare.js'
  *      라이브·방 해석(없으면 `error{internal}`) → P-flag 1회 합성 → 판정 표. 거부면 `error{rule_rejected, 원문}`.
  *   3. 은신 해제(`F_CLR(ply_ptr, PHIDDN)`, :399·:453·:530·:621) — 판정 뒤·전이 전. `revealed` 방송이 관찰 통지보다 먼저다.
  *   4. 전이(`world/door.ts`) — 열어·풀어는 `ltime = now`, 닫아·잠궈는 ltime 유지. 출구 객체를 in-place로 바꾼다.
- *   5. 풀어만 열쇠 `shotscur` 1 소모(:532) — 새 문서로 교체 → `markObjectDirty` → `inventory:updated`(`spendItemCharge`).
+ *   5. 풀어만 열쇠 `shotscur` 1 소모(:534) — 새 문서로 교체 → `markObjectDirty` → `inventory:updated`(`spendItemCharge`).
  *      0이 돼도 파괴하지 않는다(오라클은 지우지 않는다). 잠궈는 열쇠를 소모하지 않는다.
  *   6. 관찰자 `world:doorObserved`(투명 행위자 생략·격리) — 오라클처럼 전이·열쇠 소모 **뒤**(`broadcast_rom`이 마지막)
  *      → 본인 `world:doorResult`(반환).
@@ -96,7 +96,7 @@ function runPlainDoor(
 
 /**
  * 풀어 실행기 — 판정 → 은신 해제 → `XLOCKD` 해제·`ltime = now` → 열쇠 1 소모 → 관찰자 통지. 오라클 순서
- * (`obj_ptr->shotscur--`(:532) 뒤 `broadcast_rom`(:538))대로 열쇠 마킹이 관찰 통지보다 먼저다. 본인 반환은
+ * (`obj_ptr->shotscur--`(:534) 뒤 `broadcast_rom`(:540))대로 열쇠 마킹이 관찰 통지보다 먼저다. 본인 반환은
  * `[world:doorResult{unlock, useOutput?}, inventory:updated]`다.
  *
  * deps는 `ItemUseDeps`의 Pick이라 `사용 <열쇠>`(Story 9)가 자기 묶음을 그대로 넘긴다(플랜 P3).

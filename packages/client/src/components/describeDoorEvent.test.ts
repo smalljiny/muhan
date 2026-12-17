@@ -35,6 +35,12 @@ describe('describeDoorEvent 본인 결과(world:doorResult)', () => {
       },
       '열쇠가 철컥 돌아갑니다.',
     ],
+    // :536 — 공백 한 칸도 비어 있지 않은 문구(오라클 `use_output[0]`)라 그대로 보인다
+    [
+      'unlock(useOutput 공백 한 칸)',
+      { type: 'world:doorResult', action: 'unlock', exit: '북', succeeded: true, useOutput: ' ' },
+      ' ',
+    ],
     // :539 — use_output이 비면 기본 문구
     [
       'unlock(useOutput 없음)',

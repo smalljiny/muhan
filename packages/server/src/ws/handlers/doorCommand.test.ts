@@ -203,7 +203,7 @@ describe('createDoorHandler — 성공 전이', () => {
     expect(h.markObjectDirty).toHaveBeenCalledWith(spent)
   })
 
-  it('풀어는 열쇠 마킹(shotscur--) 뒤에 관찰자에게 통지한다(오라클 :532 → :538)', () => {
+  it('풀어는 열쇠 마킹(shotscur--) 뒤에 관찰자에게 통지한다(오라클 :534 → :540)', () => {
     const h = setupDoor({ exit: door(XCLOSD, XLOCKD), inventory: [makeKey()] })
 
     h.run({ action: 'unlock', key: '용의' })
