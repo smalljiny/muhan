@@ -183,7 +183,7 @@ upDmg: z
 
 ### 1Hz 슬롯 등록 순서
 
-`registerWorldSlots`가 월드 시계에 **gameTime → checkExits → upDmgExpiry → runtime 슬롯(creatureTick 포함) → healthPulse** 순으로 등록한다. `WorldClock`은 등록 순으로 슬롯을 동기 호출하고 한 틱 안의 `now`가 같다.
+`registerWorldSlots`가 월드 시계에 **gameTime → upDmgExpiry → runtime 슬롯(creatureTick 포함) → healthPulse** 순으로 등록한다. `WorldClock`은 등록 순으로 슬롯을 동기 호출하고 한 틱 안의 `now`가 같다.
 
 - 만료 슬롯이 creatureTick 앞이라, `now = until + 1` 틱에 전투상태를 먼저 재조립해야 같은 틱의 몬스터 자동 반격(등록 전투상태를 그대로 읽는다)이 PUPDMG 없이 판정된다. 이 보장은 재조립이 성공한 틱에 한한다.
 - 재생·DoT(healthPulse)는 만료 뒤에 돌아 줄어든 유효 최대치로 클램프한다. 만료 통지의 `character:stats`는 pulse 이전 현재치를 싣고, pulse가 현재치를 바꾸면 pulse가 자기 `character:stats`를 따로 보낸다.

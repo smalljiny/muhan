@@ -50,7 +50,7 @@
 오라클 `struct object`(`mstruct.h:112`)에는 템플릿 번호가 없고, 방 파일과 플레이어 파일은 구조체 전체를 저장한다. 포트도 같은 모델을 따른다. 인스턴스가 속성을 모두 싣고 템플릿을 참조하지 않는다. 이름 대조로 `objnum`을 붙이는 방식은 방·몬스터 소지품 8,622개 중 같은 이름 템플릿이 없는 976개(11%)를 연결하지 못하고 일부는 수치가 바뀌어 채택하지 않았다.
 
 ```
-ObjectProperties (shared)          — 오라클 struct object의 게임 속성 전부(use_output 제외, 19필드)
+ObjectProperties (shared)          — 오라클 struct object의 게임 속성 전부(use_output 포함, 20필드)
   ├─ ItemInstance (월드 그래프)    = { instanceId, ...ObjectProperties, contains: ItemInstance[] }
   └─ OwnedObject (objectSchema v2) = { _id, owner, slot, equipped, objnum?, schemaVersion: 2,
                                        ...ObjectProperties, contains: ContainedObject[] }
@@ -453,7 +453,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 **장비 조회 (`equipment.ts`)** — 오라클 판정 순서(착용 없음 → 실명)를 따른다. 착용품은 `isSlotted`로 센다. 통과하면 `inventory:snapshot{reason:'equipment'}`에 착용품을 포함한 소지품 전체(기존 소지품 뷰)를 싣고, 클라이언트가 `착용 장비: 머리 X, 몸 Y, …` 한 줄을 그린다(`orderEquipped` 순서·라벨). 조회라 상태·마킹·관찰 전송·재조립이 없고 은신도 풀지 않는다. 인자는 보지 않는다.
 
 **알려진 차이 (known-divergence)** — 아래 항목은 스펙의 §원본과 다른 점이다.
-- **`use_output` 미출력(D18)** — 오라클은 착용·무장·쥐기 성공 뒤 아이템의 `use_output`을 출력한다. 포트 객체 속성(`ObjectProperties`)에 없어(#222) 출력하지 않는다. 들이려면 스키마·변환기 변경이 필요해 범위 밖이다.
+- **`use_output` 미출력(D18)** — 오라클은 착용·무장·쥐기 성공 뒤 아이템의 `use_output`을 출력한다. 포트 객체 속성에 필드는 있지만(#272) 착용 계열은 출력하지 않는다. 지금 이 문구를 쓰는 곳은 열쇠 풀기뿐이다([door-commands.md](door-commands.md)).
 - **장비 반영 시점** — 오라클은 명령마다 재계산 호출이 다르다. `hold`는 `compute_ac`·`compute_thaco`를 부르지 않고, `ready`는 `compute_thaco`만, `wear`는 `compute_ac`만, `remove_obj`는 둘 다 부른다. 그래서 원본에서는 쥔 아이템의 `armor`가 다음 재계산까지 AC에 반영되지 않는다. 포트는 compute-on-read라 착용 집합이 바뀌는 즉시 AC·THAC0 모두 반영된다([combat.md](combat.md)).
 - **벗은 아이템 위치** — 오라클 `add_obj_crt`는 이름순 삽입이고 포트는 소지품 배열의 같은 위치(`_id` 순)를 유지한다(#137).
 - **저장 시점** — 오라클 착용 계열은 저장을 부르지 않는다(주기 저장·퇴장 때 영속). 포트는 명령마다 write-behind 마킹한다(save-policy 원칙).
@@ -511,7 +511,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 
 소비는 pdice 5만 충전 규칙(`shotscur` 감소, 1 미만이면 파괴)이고 나머지는 즉시 파괴한다. pdice 2·4·5가 캐릭터 문서를 확정할 때 라이브 엔트리가 없으면(세션 종료 경합) `error{internal}`만 돌려주고 소비·관찰 통지를 하지 않는다. pdice 6(PPOISN)은 데이터에 없어 이식하지 않는다.
 
-**소비와 응답**: 마셔 성공은 본인 `[효과 이벤트, item:consumed{drink}, inventory:updated | inventory:removed]`와 관찰자 `item:observed{drink}`다. 읽어는 `item:consumed{read}` + `inventory:removed`이고 방 문구가 없다. 명령 단계 실패는 본인 `magic:cast{failed, delivery}` 뒤에 소비한다. zap은 소비 문구가 없어 `inventory:updated`만 보낸다(`InventoryItemView`에 `shotscur`가 없어 바뀐 항목만 알린다). 파괴는 `markObjectDeleted`(툼스톤)이고 착용품이면 착용에서도 빼고 전투상태를 다시 조립한다. 공격 주문 물약의 자기 대상은 관찰 통지가 없다. `use_output`은 객체 스키마에 없어 출력하지 않는다.
+**소비와 응답**: 마셔 성공은 본인 `[효과 이벤트, item:consumed{drink}, inventory:updated | inventory:removed]`와 관찰자 `item:observed{drink}`다. 읽어는 `item:consumed{read}` + `inventory:removed`이고 방 문구가 없다. 명령 단계 실패는 본인 `magic:cast{failed, delivery}` 뒤에 소비한다. zap은 소비 문구가 없어 `inventory:updated`만 보낸다(`InventoryItemView`에 `shotscur`가 없어 바뀐 항목만 알린다). 파괴는 `markObjectDeleted`(툼스톤)이고 착용품이면 착용에서도 빼고 전투상태를 다시 조립한다. 공격 주문 물약의 자기 대상은 관찰 통지가 없다. `use_output`은 객체 스키마에 있지만 마셔·읽어·zap은 출력하지 않는다(열쇠 풀기만 쓴다, #272).
 
 **`읽어` 대기**: `readCooldowns`(`ws/readCooldowns.ts`)는 숨어 대기와 같은 구현의 별도 인스턴스이고 3초(`READ_COOLDOWN_SECONDS`), 라이브 전용이며 세션 종결(`entry.release`)에서 지운다. zap의 대기는 등록 전투상태의 `nextCastAt`에 쓴다(미등록이면 조립·등록 뒤 쓴다).
 
@@ -525,7 +525,8 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 | POTION | `item:drink`(주문 대상은 버린다) |
 | SCROLL | `item:read` |
 | WAND | `item:zap` |
-| 열쇠·그 밖 | "그것을 어떻게 사용하시려구요?"로 거부(은신은 풀린다) |
+| KEY | 같은 인자로 문 풀기(`runUnlock`)에 위임 — 첫 인자가 출구, 둘째 인자가 열쇠(as-shipped, [door-commands.md](door-commands.md) §`사용 <열쇠>` 위임) |
+| 그 밖 | "그것을 어떻게 사용하시려구요?"로 거부(은신은 풀린다) |
 
 위임받은 명령은 1단계부터 다시 탄다. 바닥 OUSEFL 아이템·SP_WAR·게시판 읽기·특수 두루마리(`SP_MAPSC`)는 범위 밖이다.
 
@@ -541,7 +542,8 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 | `interpretItemCommand.ts` | `get`·`drop` 인자 해석과 로컬 거부 문구 표 `ITEM_LOCAL_REJECT` |
 | `interpretEquipCommand.ts` | `wear`·`remove_obj`·`ready`·`hold`·`equipment` 인자 해석과 로컬 거부 문구 표 `EQUIP_LOCAL_REJECT`(#201). 인자 헬퍼(`truncateTarget` 등)는 `argForms.ts`를 `get`·`drop`과 공유한다 |
 | `interpretItemUseCommand.ts` | `drink`·`readscroll`·`zap`·`use` 인자 해석과 로컬 거부 문구 표 `ITEM_USE_LOCAL_REJECT`(#205) |
-| `interpretCommandLine.ts` | 진입점. 오라클 함수 이름 → 핸들러 표(`Map`, `get`·`drop`·`wear`·`remove_obj`·`ready`·`hold`·`equipment`·`drink`·`readscroll`·`zap`·`use`) |
+| `interpretDoorCommand.ts` | `openexit`·`closeexit`·`unlock`·`lock`·`picklock` 인자 해석과 로컬 거부 문구 표 `DOOR_LOCAL_REJECT`(#272, [door-commands.md](door-commands.md)) |
+| `interpretCommandLine.ts` | 진입점. 오라클 함수 이름 → 핸들러 표(`Map`, `get`·`drop`·`wear`·`remove_obj`·`ready`·`hold`·`equipment`·`drink`·`readscroll`·`zap`·`use`·`openexit`·`closeexit`·`unlock`·`lock`·`picklock`) |
 
 **토크나이저**: 끝 글자가 공백·`.`·`!`·`?`면 동사 `말`(말하기, passthrough). 그 밖은 마지막 공백 뒤 단어가 동사, 앞부분을 공백·`#`으로 잘라 빈 조각을 버린다. 숫자 조각(`-?[0-9]*`, `-` 단독은 0)은 직전 항목에 서수가 없으면 그 서수가 되고 아니면 새 인자다. 동사 바로 뒤 숫자는 동사 값이라 `2 사과 버려`는 `사과` 1번째, `3 버려`는 인자 0개다. 서수 없는 인자는 1. 서수 슬롯이 `COMMANDMAX`(7)에 닿으면 동사 + 앞 인자 4개로 멈춘다.
 
@@ -594,7 +596,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 ## 제약사항
 
 - **스키마**: characterSchema는 무변경이다. objectSchema는 자기기술 v2로 바뀌었고(`schemaVersion: 2`) v1 문서는 저장소 읽기 경계에서 승격한다([persistence.md](persistence.md)). 슬롯(`slot`)·`equipped`는 기존 필드를 쓰고, 인챈트·소각 같은 per-instance 상태는 이제 인스턴스 속성(`adjustment`·`pdice`·`shotscur` 등)에 실을 수 있으나 그 변경 경로는 착용·인챈트 토픽이 담당한다.
-- **연결 보류(Non-goal)** — **연결됨**: 인벤토리 로딩(세션 진입 시 로드, 저장 대기 중인 objects 반영), 소지품 이름 해석, `progress:study`의 객체 파괴(write-behind 삭제), 처치 드롭의 룸 배치, 금화 줍기(#196), 일반 아이템 단건 줍기·소지품 조회·인벤 스냅샷·objects write-back(#222), 버리기·`냥` 버리기·넣기·꺼내기·`모두` 4종(줍기·버리기·넣기·꺼내기)·제거 델타 `inventory:removed`(#224), 입어·벗어·무장·쥐어·장비 명령과 착용 outcome(equipped·burned·bounced)의 실 소지품 반영, 탈착 시점 저주 판정, 소지품 갱신 델타 `inventory:updated`(#201), 물약·두루마리·막대 사용 명령 4종(마셔·읽어·zap·사용)과 소비 `shotscur` 감소·파괴(effect 성공 결합, #205), 플레이어 사망 장비 낙하(#226, 위 §플레이어 사망 장비 처리). **여전히 보류**: 몬스터 초기 소지품 생성(#225), 퀘스트 아이템 줍기(#222 D5), 웹 입력창의 `inventory:list` 텍스트 입력(#206 — `item:get` 송신과 넣기·꺼내기·`냥`·`모두` 입력은 #264로 연결됐다. 웹 클라이언트 송신 경로는 방 패널 `주워` 버튼, 소지품 패널 `버려`·`벗어` 버튼과 종류별 사용 버튼(물약 `마셔`·두루마리 `읽어`·막대 `사용`, `InventoryItemView.useVerb`로 고르고 대상 없이 보낸다), 명령 입력란이다), `rand_enchant` per-instance 적용·저장(아이템을 템플릿에서 만드는 경로, #225 — 오라클 호출자가 `load_obj` 직후뿐이라 착용 경로는 부르지 않는다). 은행 조회의 pending objects 반영도 은행 서비스가 연결되지 않아 범위 밖이다.
+- **연결 보류(Non-goal)** — **연결됨**: 인벤토리 로딩(세션 진입 시 로드, 저장 대기 중인 objects 반영), 소지품 이름 해석, `progress:study`의 객체 파괴(write-behind 삭제), 처치 드롭의 룸 배치, 금화 줍기(#196), 일반 아이템 단건 줍기·소지품 조회·인벤 스냅샷·objects write-back(#222), 버리기·`냥` 버리기·넣기·꺼내기·`모두` 4종(줍기·버리기·넣기·꺼내기)·제거 델타 `inventory:removed`(#224), 입어·벗어·무장·쥐어·장비 명령과 착용 outcome(equipped·burned·bounced)의 실 소지품 반영, 탈착 시점 저주 판정, 소지품 갱신 델타 `inventory:updated`(#201), 물약·두루마리·막대 사용 명령 4종(마셔·읽어·zap·사용)과 소비 `shotscur` 감소·파괴(effect 성공 결합, #205), 플레이어 사망 장비 낙하(#226, 위 §플레이어 사망 장비 처리), `사용 <열쇠>`의 문 풀기 위임과 열쇠 `use_output`(#272). **여전히 보류**: 몬스터 초기 소지품 생성(#225), 퀘스트 아이템 줍기(#222 D5), 웹 입력창의 `inventory:list` 텍스트 입력(#206 — `item:get` 송신과 넣기·꺼내기·`냥`·`모두` 입력은 #264로 연결됐다. 웹 클라이언트 송신 경로는 방 패널 `주워` 버튼, 소지품 패널 `버려`·`벗어` 버튼과 종류별 사용 버튼(물약 `마셔`·두루마리 `읽어`·막대 `사용`, `InventoryItemView.useVerb`로 고르고 대상 없이 보낸다), 명령 입력란이다), `rand_enchant` per-instance 적용·저장(아이템을 템플릿에서 만드는 경로, #225 — 오라클 호출자가 `load_obj` 직후뿐이라 착용 경로는 부르지 않는다). 은행 조회의 pending objects 반영도 은행 서비스가 연결되지 않아 범위 밖이다.
 - **두 마킹 사이 중단의 복제 창 (수용 위험, D8)** — 아이템 명령은 더하는 쪽을 먼저 쓰므로 두 write 사이에 프로세스가 죽으면 같은 아이템이 양쪽에 남을 수 있다(예: 꺼낸 새 문서는 저장되고 컨테이너는 옛 내용물 그대로). 사라지는 쪽보다 덜 해로워 받아들인 대가이고 원자성·보상 트랜잭션은 없다([save-policy.md](save-policy.md)).
 - **재구현 금지 경계**: stats-core는 소비만(computeAc/computeThaco 재구현 금지), magic은 seam 호출만(spell effect 본체 재구현 금지 — magic #84 담당), enchant는 rng 주입(Math.random 직접 호출 금지).
 - **E6 보류 필드 → 명시 입력**: 결혼 상태·수치 성향·무기 숙련(proficiency[5])·ONEWEV 소유자 일치는 순수 함수의 명시 입력 인자로 받는다. 착용 경로의 Character→입력 어댑터는 연결됐다(#201) — `wearActor.ts`의 `toWearActor`가 캐릭터 문서를 착용 주체로 바꾸고(결혼 상태는 결혼 시스템이 없어 늘 미혼), `isBoundOwner`가 ONEWEV 소유자 일치(`keys[2] === name`)를 판정한다. 무기 숙련 어댑터(`equipStats.ts`의 `weaponProficiency`)는 여전히 보류다.

@@ -1,6 +1,6 @@
 # 이동·방 (월드 그래프·tryMove·문 상태머신·방 채널)
 
-> 무한의 첫 게임플레이 경로 — 인메모리 방 그래프 위에서 단일 `tryMove` 이동, 문 개폐/잠금 상태머신, 방=채널 방송, 출구 자동 재잠금·게임시각 월드클럭 슬롯을 제공한다.
+> 무한의 첫 게임플레이 경로 — 인메모리 방 그래프 위에서 단일 `tryMove` 이동, 문 개폐/잠금 상태머신, 방=채널 방송, 방 입장 시 출구 자동 재잠금, 게임시각 월드클럭 슬롯을 제공한다.
 
 ## 개요
 
@@ -22,8 +22,9 @@ E4-1a 런타임 뼈대(1Hz `WorldClock`·타이머 주입 확장 지점(seam)·g
 | `runFlee`·`createFleeHandler` | `packages/server/src/ws/handlers/flee.ts` | 도망 실행 코어(명령과 자동 도주가 공유)와 `combat:flee` 핸들러(조립은 `ws/fleeWiring.ts`) |
 | `evaluateDepartureGates`·`evaluateDestinationGates` + 게이트 predicate | `packages/server/src/world/moveGates.ts` | A4 §1 게이트 검사(출발 측 1b~13, 목적지 측 15~20. 강제 9종 + 순서-유지 stub) |
 | `resolveMoveStealth`·`hideChance` 등 | `packages/server/src/world/stealth.ts` | 숨어 성공률·대기 간격과 이동 은신 유지 굴림(순수) |
-| door 전이 함수·`keyMatch`·플래그 헬퍼 | `packages/server/src/world/door.ts` | open/close/lock/unlock 상태머신 + 열쇠 매칭 |
-| `createCheckExitsSlot` | `packages/server/src/world/checkExits.ts` | 출구 타이머 자동 재잠금/재닫힘 월드클럭 슬롯 |
+| door 전이 함수·`keyMatch`·플래그 헬퍼 | `packages/server/src/world/door.ts` | open/close/lock/unlock/picklock 상태머신 + 열쇠 매칭 + 따기 클래스·확률 |
+| `findExit` | `packages/server/src/world/findExit.ts` | 문 명령의 출구 이름 접두·서수 해석(오라클 `find_ext`) |
+| `checkRoomExits` | `packages/server/src/world/checkExits.ts` | 방 입장 시 그 방 출구의 자동 재잠금/재닫힘(순수 함수) |
 | `createRoomChannelAdapter` | `packages/server/src/ws/roomChannelAdapter.ts` | `ChannelPort` 실 구현 — 방 멤버 동기 fan-out |
 
 ### 그래프 타입 (`shared/worldGraph.ts`)
@@ -35,7 +36,7 @@ export type ExitEdge = {
   flags: number[]        // 32비트 출구 플래그(바이트당 1원소). 라이브 가변(문 상태)
   key: number            // 열쇠 ID(keyMatch가 obj.ndice와 대조)
   ltime: number          // 마지막 상태 변경 실초(기본 0). 라이브 가변
-  interval: number       // 재잠금/재닫힘 지연 초
+  interval: number       // 재잠금/재닫힘 지연 초(로드 시 0)
 }
 
 export type RoomNode = {
@@ -63,7 +64,7 @@ export function getDirectionHints(room: RoomNode): DirectionHints
 
 ### 로드 (`server/worldGraph.ts`)
 
-`loadWorldGraph(worldRoot?)`가 `rooms.json` 배열을 읽어 `room.id`를 키로 하는 Map을 구성한다. 출구는 `ltime=0`·`interval=DEFAULT_EXIT_INTERVAL_SEC(60)`으로 초기화하고, `occupants`는 빈 Set으로 시작한다(이동 시 채워짐). raw flags·items는 복사(deep-copy)해 폐기될 raw 번들과 배열을 공유하지 않는다. objmon 템플릿·리스폰·몬스터 로딩은 하지 않는다(후속 에픽). 순수 함수 — 전역·부수효과 없이 Map만 반환한다.
+`loadWorldGraph(worldRoot?)`가 `rooms.json` 배열을 읽어 `room.id`를 키로 하는 Map을 구성한다. 출구는 `ltime=0`·`interval=DEFAULT_EXIT_INTERVAL_SEC(0)`으로 초기화하고, `occupants`는 빈 Set으로 시작한다(이동 시 채워짐). raw flags·items는 복사(deep-copy)해 폐기될 raw 번들과 배열을 공유하지 않는다. objmon 템플릿·리스폰·몬스터 로딩은 하지 않는다(후속 에픽). 순수 함수 — 전역·부수효과 없이 Map만 반환한다.
 
 ## 동작
 
@@ -194,9 +195,10 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 | `openexit(exit, now)` | `XLOCKD` 아님 | `XCLOSD` 해제 + `ltime=now`(타이머 리셋) |
 | `closeexit(exit)` | `XCLOSS` 능력 | `XCLOSD` 설정 |
 | `lock(exit, key)` | `XLOCKS` + `XCLOSD` + `keyMatch` | `XLOCKD` 설정 |
-| `unlock(exit, key, now)` | `XLOCKD` + `keyMatch` | `XLOCKD` 해제 + `key.shotscur -= 1` + `ltime=now` |
+| `unlock(exit, key, now)` | `XLOCKD` + `keyMatch` | `XLOCKD` 해제 + `ltime=now` |
+| `picklock(exit)` | `XLOCKD` | `XLOCKD` 해제(ltime 유지) |
 
-거부 경로는 부수효과 없이 `false`만 반환한다. `keyMatch(obj, exit)`는 이름이 아니라 숫자 매칭이다 — `obj.type === KEY(11) && obj.ndice === exit.key`. 열쇠 0 소진 시 파괴 처리는 호출자 seam이다. WS 명령 연결·인벤토리 조회·picklock(도둑 전용)은 모두 호출자 seam으로 범위 밖이다.
+거부 경로는 부수효과 없이 `false`만 반환한다. `keyMatch(obj, exit)`는 이름이 아니라 숫자 매칭이다 — `obj.type === KEY(11) && obj.ndice === exit.key`. 전이 함수는 열쇠를 바꾸지 않는다 — 라이브 아이템은 불변 문서라 풀기의 열쇠 소모는 핸들러가 맡는다. `canPickLock(cls)`(THIEF 또는 INVINCIBLE 이상)와 `picklockChance`는 따기 핸들러가 쓰는 순수 판정이다. 판정 순서·문구·명령 연결은 [`door-commands.md`](door-commands.md)가 기준이다.
 
 ### 방 표시 가시성 필터 (`roomView.ts`)
 
@@ -247,12 +249,12 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 
 ### 출구 자동 재잠금 (`checkExits.ts`)
 
-`createCheckExitsSlot(graph)`는 `intervalSec=1`(매 틱 평가) 월드클럭 슬롯을 반환한다. `run(tickSec)`은 `now=tickSec`으로 그래프 모든 방·출구를 순회하며 만료(`ltime + interval < now`, strict less-than)를 판정한다. 두 능력 비트는 원본 `room.c:469`대로 `if / else if`로 배타 평가한다:
+`checkRoomExits(room, now)`는 방 하나의 출구를 순회하며 만료(`ltime + interval < now`, strict less-than)를 판정한다. 오라클 `check_exits`는 플레이어가 방에 들어올 때(`add_ply_rom`, room.c:20-50) 그 방에만 불리고 틱 스윕이 없다. 포트도 `worldRuntime.onRoomEntered` 훅이 활성화·perm 리스폰 뒤에 같은 `now`로 부른다. 이동·도망·세션 진입·사망 부활 등 모든 입장 경로가 이 훅을 거친다. 두 능력 비트는 원본 `room.c:469`대로 `if / else if`로 배타 평가한다:
 
 - 만료 `XLOCKS` → `XLOCKD`·`XCLOSD`를 **둘 다** 재설정(잠금은 닫힘을 포함). 이 분기가 잡히면 `XCLOSS`는 별도 평가하지 않는다.
 - 만료 `XCLOSS`(단, `XLOCKS` 아님) → `XCLOSD`만 재설정.
 
-즉 열고 들어간 문은 `interval`초 후 다시 닫히고 잠긴다. 월드 틱이 운영 부트에서 epoch 초로 시작하고 출구 `ltime`은 부팅 때 0이므로, 재잠금·재닫힘 능력이 있는 출구는 부팅 뒤 첫 틱에 바로 재설정된다(오라클과 같은 방향). `ltime`은 재설정하지 않는다(재설정은 open/unlock만 담당). 라이브 문 상태를 in-place 변경하는 carve-out이며 그 외 입력은 변형하지 않는다.
+원본 방 파일의 닫거나 잠글 수 있는 출구는 모두 `interval`이 0이므로(디스크 집계 111/111) 상수 `DEFAULT_EXIT_INTERVAL_SEC = 0`을 쓰고 변환기에는 싣지 않는다. 즉 연 문은 그 초가 지난 뒤 누군가 그 방에 들어오는 순간 다시 닫히고 잠긴다. 연 그 초에 들어오면(`ltime == now`) 아직 열린 채다. 출구 `ltime`은 부팅 때 0이므로 재잠금·재닫힘 능력이 있는 출구는 첫 입장에 바로 재설정된다(오라클과 같은 방향). `ltime`은 재설정하지 않는다(재설정은 open/unlock만 담당). 라이브 문 상태를 in-place 변경하는 carve-out이며 그 외 입력은 변형하지 않는다.
 
 ### 게임시각 소스 (`gameTime.ts`)
 
@@ -264,16 +266,16 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 
 ### 월드클럭 연결
 
-`gameTime`·`checkExits`는 WS 명령 연결 없이 `WorldClock`만으로 동작하는 자족 슬롯이다. `index.ts` boot가 `createGameTime()`·`createCheckExitsSlot(worldGraph)`를 `WorldClock.register`한 뒤 `start`한다. 슬롯 실패 격리 logger는 `app.log.error`에 위임한다. `index.ts`는 커버리지 제외 연결 코드이므로 두 슬롯 동시 등록·실행은 별도 통합 테스트(`worldClockSlots.integration.test.ts`)가 검증한다.
+`gameTime`은 WS 명령 연결 없이 `WorldClock`만으로 동작하는 자족 슬롯이다. `index.ts` boot가 `registerWorldSlots`로 `WorldClock.register`한 뒤 `start`한다. 슬롯 실패 격리 logger는 `app.log.error`에 위임한다. 출구 재설정은 슬롯이 아니라 입장 훅이다(위 §출구 자동 재잠금). 문 전이의 `ltime`과 입장 판정은 같은 시계(`worldClock.currentTick()`)를 쓴다.
 
 ## 제약사항
 
 - **강제 게이트 9종만 실 거부** — 출구 존재+`XNOSEE`·dangling·전투(3)·`XLOCKD`·`XCLOSD`·시간·경비(9)·레벨(15·16)·정원. 나머지(침묵 2·비행 6·성별 10·11·무소지 12·등반 13·패거리결혼 18~20)는 순서-유지 pass-through stub이며 #199 3단계 대기다.
 - **정원 게이트 근사** — 전 점유자 카운트로 판정한다(가시 플레이어 필터 `PINVIS`는 E5 입력). 투명 플레이어가 있으면 원본보다 빨리 만원 판정될 수 있다.
-- **문 명령·인벤토리·picklock 미연결** — 전이 함수·`keyMatch` predicate만 제공한다. 플레이어 WS 명령(openexit/lock 등)·열쇠 아이템 실 조회·picklock(도둑 클래스·쿨다운·dex)은 호출자 seam(명령/인벤토리 에픽·E5).
+- **문 명령은 별도 계층** — 열어·닫아·풀어·잠궈·따 명령은 [`door-commands.md`](door-commands.md)가 다룬다(#272). 이 계층은 전이 함수와 출구 해석만 제공한다.
 - **이동 통지는 `world:presence`로 연결됨, 전달 여부만 수신자별이다** — `broadcastLeave`/`broadcastJoin`은 프로덕션에서 presence 방송기에 연결돼 `world:presence`를 보낸다. `announce` 판정은 이동자 플래그만 보고 수신자를 보지 않는다. 이벤트를 그 수신자에게 보낼지는 은신·투명 판정(위 §방 표시 가시성 필터)으로 수신자마다 정한다. DM 투명(`PDMINV`) 수신자별 가시성은 #129 몫이다. 방 채팅 전파는 여전히 채널 포트가 담당한다.
 - **비밀·투명 출구 이름이 `moved-out` 방향으로 노출된다(as-shipped)** — `world:room`의 `exits`는 `XSECRT`·`XINVIS`·`XNOSEE` 출구를 숨기지만, `tryMove`는 `XSECRT`·`XINVIS` 출구도 통행시키고 그 출구로 나간 이동자의 `moved-out` 통지는 `direction`에 출구 이름(`ExitEdge.name`)을 그대로 싣는다. 원본 `command2.c` `move()`의 `"%M이 %s쪽으로 갔습니다."`도 같은 이름을 출력하므로 원본 동작을 유지했다. 숨은 출구 방향을 가리는 결정은 수신자별 가시성(#129)과 함께 다룬다.
-- **라이브 상태만 — write-back 없음** — 방 점유자·문 상태는 인메모리 라이브 상태다. 영속화(write-back)는 seam이며 재부팅 시 문 상태는 기본값(`ltime=0`·`interval=60`)으로 복귀한다.
+- **라이브 상태만 — write-back 없음** — 방 점유자·문 상태는 인메모리 라이브 상태다. 문 상태는 저장하지 않으며 재부팅 시 데이터 초기 상태(`ltime=0`·`interval=0`)로 복귀한다. 그래서 재설정 능력이 없는 닫힌 출구(방 15 '로손' 하나)는 한 번 열면 재부팅 전까지 열린 채다(오라클은 방 캐시 축출로 디스크에 남는다, divergence).
 - **좌표 없음** — 서버가 기준으로 삼는 것은 그래프+방향 힌트뿐이다. automap 좌표 합성·렌더는 클라 파생(E11에서도 미구현 — 현재 방만 렌더한다).
 - **방 표시 가시성 필터는 `PHIDDN`·`PINVIS`(+`PDINVI` 예외)까지 관찰자 의존** — `PDMINV`·광원/실명 게이트를 구현하지 않는다. 실명(`PBLIND`)은 라이브(#189, 개안술 #228)라 실명 플레이어에게 방 내용이 표시되는 차이가 지금 재현된다(#129 담당). 위 §방 표시 가시성 필터를 따른다.
 - **dangling 1b와 은신 단계 순서(known-divergence)** — 원본은 dangling 출구를 은신 분기 뒤(`command2.c:499-503`)에서 실패시킨다. 포트는 출발 측 게이트 1b에서 거부하므로 굴림이 없고 은신이 유지된다.

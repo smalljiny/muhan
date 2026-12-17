@@ -127,15 +127,15 @@ SIGTERM/SIGINT를 받으면 아래 순서로 진행한다. 캐시된 Promise를 
 
 ### 연결 (`index.ts` `boot`)
 
-`boot`는 `new WorldClock({ logger })`를 만든다. 이어서 다른 의존 없이 동작하는 실제 슬롯 `createGameTime().slot`과 `createCheckExitsSlot(worldGraph)`를 `register`하고, `start()`로 1Hz 틱을 시작한다. 슬롯 실패를 격리해 기록하는 logger는 `app.log.error`에 위임한다(`console` 금지). `gracefulShutdown` 클로저는 `worldClock`과 `app.wsShutdown`을 캡처한다.
+`boot`는 `new WorldClock({ logger })`를 만든다. 이어서 `registerWorldSlots`로 실제 슬롯(게임시각 `createGameTime().slot` 등)을 `register`하고, `start()`로 1Hz 틱을 시작한다. 슬롯 실패를 격리해 기록하는 logger는 `app.log.error`에 위임한다(`console` 금지). `gracefulShutdown` 클로저는 `worldClock`과 `app.wsShutdown`을 캡처한다.
 
-연결 코드는 기존 관례대로 커버리지에서 제외한다. 정리·정지 로직과 슬롯은 테스트할 수 있는 모듈(`worldClock.ts`·`shutdownConvergence.ts`·`gameTime.ts`·`checkExits.ts`)에 둔다. 두 슬롯을 함께 등록하고 실행하는 동작은 `worldClockSlots.integration.test.ts`가 검증한다. `SchedulerClock`, `WorldClock`, `ShutdownConverger` 모듈은 각각 단위 커버리지 100%다. 이동·방 서브시스템이 슬롯을 어떻게 쓰는지는 [`movement-rooms.md`](./movement-rooms.md)를 참조한다.
+연결 코드는 기존 관례대로 커버리지에서 제외한다. 정리·정지 로직과 슬롯은 테스트할 수 있는 모듈(`worldClock.ts`·`shutdownConvergence.ts`·`gameTime.ts`)에 두고, 등록 순서는 `registerWorldSlots.test.ts`가 검증한다. `SchedulerClock`, `WorldClock`, `ShutdownConverger` 모듈은 각각 단위 커버리지 100%다. 이동·방 서브시스템이 슬롯을 어떻게 쓰는지는 [`movement-rooms.md`](./movement-rooms.md)를 참조한다.
 
 ## 제약사항
 
 - **실 슬롯 소비는 소비 토픽 담당**
   - `WorldClock`은 등록 프레임워크와 API를 확정한다.
-  - E4-1b(#69)가 첫 실제 슬롯 소비자다. 게임시각(`gameTime`, `intervalSec=150`)과 출구 타이머(`checkExits`, `intervalSec=1`)를 boot에서 `register`한다([`movement-rooms.md`](./movement-rooms.md)).
+  - E4-1b(#69)가 첫 실제 슬롯 소비자다. 게임시각(`gameTime`, `intervalSec=150`)을 boot에서 `register`한다. 출구 자동 재잠금은 처음에 1초 슬롯이었으나 #272에서 방 입장 훅으로 옮겨 슬롯이 아니다([`movement-rooms.md`](./movement-rooms.md)).
   - 나머지 실제 슬롯은 후속 소비 토픽이 붙인다. 몬스터 큐·스폰(#68), 저빈도 `update_*` 게임시간 주야, moonstone 등이 여기에 해당한다.
 - **소켓 ping/pong 정책 불변** — `ws/heartbeat`는 타이머 주입 seam만 `clock`으로 통일한다. 생존 판정 로직(미스 카운터, `maxMissed`, `terminate`)은 E3에서 확정한 그대로다.
 - **#51(ctx.heartbeat 타이머 단일 소유권) 범위 밖** — 이 토픽은 타이머 *주입 seam*만 통일했다. 소유권 리팩터는 별도 작업에서 끝났다. 이제 `ctx.heartbeat`는 하트비트 매니저를 담고, `cleanupConnection`은 `stop()`을 부른다([`transport-protocol.md`](./transport-protocol.md) §전송 연결·§하트비트).
