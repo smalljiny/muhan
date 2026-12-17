@@ -3,8 +3,13 @@ import type { ItemInstance, ObjectProperties } from 'shared'
 /**
  * 디스크 산출물(rooms.json 방 `items[]`·몬스터 `inventory[]`)의 raw 아이템. 오라클 struct object
  * 속성(13 수치 필드 + keys·type·flags 포함)을 전부 싣고 컨테이너 내용물을 `contains`로 중첩한다(#222 G2).
+ * `use_output`은 합성 JSON 픽스처 호환을 위해 선택 필드이며 `toItemInstance`가 `''`로 정규화한다
+ * (`RawObjectTemplate.keys` 선례). 변환기 산출물은 항상 싣는다.
  */
-export type RawItem = ObjectProperties & { contains: RawItem[] }
+export type RawItem = Omit<ObjectProperties, 'use_output'> & {
+  use_output?: string
+  contains: RawItem[]
+}
 
 /**
  * raw 아이템을 인메모리 인스턴스로 재귀 변환한다. 결정적·순수(Math.random/Date.now 미사용)이며
@@ -41,6 +46,7 @@ export function toItemInstance(raw: RawItem, idPrefix: string, path: string): It
     special: raw.special,
     questnum: raw.questnum,
     flags: raw.flags,
+    use_output: raw.use_output ?? '',
     contains: raw.contains.map((child, i) => toItemInstance(child, idPrefix, `${path}.${i}`)),
   }
 }

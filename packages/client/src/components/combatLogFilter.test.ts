@@ -38,6 +38,8 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'world:presence': false,
   'world:hid': false,
   'world:hideObserved': false,
+  'world:doorResult': false,
+  'world:doorObserved': false,
   'world:stealthFailed': false,
   'chat:said': false,
   'progress:trained': false,
@@ -169,6 +171,14 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
     type: 'world:hideObserved',
     actor: { characterId: 'c2', name: '개발전사' },
     succeeded: false,
+  },
+  'world:doorResult': { type: 'world:doorResult', action: 'open', exit: '북', succeeded: true },
+  'world:doorObserved': {
+    type: 'world:doorObserved',
+    action: 'pick',
+    actor: { characterId: 'c2', name: '개발전사' },
+    exit: '북',
+    phase: 'attempt',
   },
   'world:stealthFailed': { type: 'world:stealthFailed' },
   'chat:said': {

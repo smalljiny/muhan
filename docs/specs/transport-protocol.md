@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 30`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 31`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(29 → 30, 프로토콜 v30)는 #226의 `inventory:snapshot` `reason` 확장(`death`)이다. 구버전 클라가 `reason`의 새 enum 값을 거부하기 때문에 올렸다.
+- 직전 bump(30 → 31, 프로토콜 v31)는 #272의 `world:door` 명령과 `world:doorResult`·`world:doorObserved` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 거부하기 때문에 올렸다.
+- 그 전 bump(29 → 30, 프로토콜 v30)는 #226의 `inventory:snapshot` `reason` 확장(`death`)이다. 구버전 클라가 `reason`의 새 enum 값을 거부하기 때문에 올렸다.
 - 그 전 bump(28 → 29, 프로토콜 v29)는 #205의 `InventoryItemView`에 선택 필드 `useVerb`(`drink`·`read`·`zap`) 추가다. 구버전 클라가 `strictObject`의 모르는 키를 거부하기 때문에 올렸다.
 - 그 전 bump(27 → 28)는 #205의 `item:drink`·`item:read`·`item:zap`·`item:use` 명령 신설, `item:consumed` 이벤트 신설, `magic:cast`의 선택 필드 `delivery`·`notice` 추가, `item:observed` action 확장(`drink`)과 `item:bounced` action 확장(`drink`·`read`·`zap`)이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하고, 구버전 클라가 모르는 키와 새 `action` 값을 거부하기 때문에 올렸다.
 - 그 전 bump(26 → 27, 프로토콜 v27)는 #201의 `item:wear`·`item:remove`·`item:wield`·`item:hold`·`equipment:list` 명령 신설, `inventory:updated`·`item:equipped`·`item:unequipped`·`item:burned`·`item:bounced` 이벤트 신설, `item:observed`의 `action` 확장(`wear`·`remove`·`wield`·`hold`·`bounce`)과 필수 필드 `wearflag` 추가, `inventory:snapshot`의 `reason` 확장(`equipment`)이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 `unknown_type`으로 거부하고, 구버전 클라가 `strictObject`의 모르는 키(`wearflag`)와 새 `action`·`reason` 값을 거부하기 때문에 올렸다.
@@ -134,6 +135,10 @@
 - `{ type: 'world:hide', id?: string }` — 숨어(#247). 인자가 없다(`progress:train` 선례). 물건 숨기기(`숨겨 <물건>`)는 옮기지 않았고 `숨겨`·`숨어`는 둘 다 자기 은신 명령이다. `id`는 상관 키(선택)다.
   - 대기 간격·성공률·실명 상한은 전부 서버가 판정한다. 대기 중이면 `error{rule_rejected, "N초동안 기다리세요."}`(1초면 `1초만 기다리세요.`)로 거부하고 `id`를 `correlationId`로 반향한다. 라이브 상태·방을 해석하지 못하면 `error{internal}`이며 대기를 소모하지 않는다.
   - 시도가 성공이든 실패든 대기를 소모하고 `world:hid` 1개로 답한다. 기준은 [`character-flags.md`](character-flags.md) §은신 라이브 작성자와 해제 지점이다.
+- `{ type: 'world:door', action: 'open'|'close'|'lock'|'unlock'|'pick', exit: string(max COMMAND_TARGET_MAX), exitOrdinal?, key?: string(max COMMAND_TARGET_MAX), keyOrdinal?, id?: string }` — 문 명령 열어·닫아·잠궈·풀어·따(#272). 다섯 명령이 출구 지목 형태를 공유해 variant 하나에 `action`으로 가른다. `exit`는 출구 이름 **접두**다(`world:move`의 정확 일치와 다르다).
+  - `exit`·`key`는 빈 문자열을 허용한다. 인자가 모자라면 서버가 명령별 원문("무엇을 열고 싶으세요?"·"뭘 가지고 열려구요?" 등)으로 거부한다. 서수는 1..99다.
+  - `refine` 두 개가 "`keyOrdinal`은 `key`가 있을 때만"과 "`key`·`keyOrdinal`은 `lock`·`unlock`에서만"을 강제한다.
+  - 거부는 `error{rule_rejected, 원문}`이고 `id`를 `correlationId`로 반향한다. 결과는 상관 키 없는 상태 이벤트(`world:doorResult`)다. 기준은 [`door-commands.md`](door-commands.md)다.
 - `{ type: 'combat:upDmg', id?: string }` — 잠력격발(#249, 원본 `up_dmg`). 인자가 없다(`progress:train` 선례). `id`는 상관 키(선택)다. 네임스페이스는 효과가 맨손 피해·다중공격과 체력·도력에 걸리므로 `combat`이다.
   - 자격(무적 이상)·사용 중·대기·성공률 판정은 전부 서버가 한다. 클래스 미달은 `error{rule_rejected, "무적만 사용할 수 있는 기술입니다."}`, 사용 중은 `"당신은 지금 잠력격발을 사용중입니다."`, 대기 중은 `"N분 NN초 기다리세요."`로 거부하고 `id`를 `correlationId`로 반향한다. 거부는 대기를 소모하지 않고 굴리지 않는다. 라이브 상태·방을 해석하지 못하거나 전투상태 재조립이 실패하면 `error{internal}`이다.
   - 굴림까지 간 시도는 성공이든 실패든 `combat:upDmgResult` 1개로 답한다(성공은 `character:stats`가 뒤따른다). 기준은 [`combat.md`](combat.md)·[`character-flags.md`](character-flags.md)다.
@@ -205,6 +210,13 @@
   - 이동 결과(`world:room`)나 거부 응답(`error`)보다 먼저 반환 배열에 실린다. 이동이 목적지 측 게이트에서 거부돼도 실패 알림 뒤에 거부 응답이 간다.
   - 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['world:stealthFailed'] = true`). 전투 로그 대상이 아니다. 클라 문장은 `당신은 은신술을 사용하는데 실패하였습니다.`다.
   - 기준은 [`movement-rooms.md`](movement-rooms.md) §은신 유지 단계다.
+- `{ type: 'world:doorResult', action, exit: string(min 1), succeeded: boolean, useOutput?: string(min 1) }` — 문 명령 본인 결과(#272). **행위자 본인에게만** 핸들러 반환으로 1건 보낸다. `exit`는 해석된 출구 이름이다.
+  - `succeeded: false`는 따기 굴림 실패뿐이다(`refine`). 그 밖의 거부는 이 이벤트가 아니라 `error`다.
+  - `useOutput`은 풀어 성공 때 열쇠의 `use_output` 문구이고 `unlock`에서만 허용한다(`refine`). 비어 있으면 싣지 않아 클라가 `## 찰칵 ##`을 보인다. 풀어 성공은 열쇠 소모를 알리는 `inventory:updated`가 뒤따른다.
+  - 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['world:doorResult'] = true`). 전투 로그 대상이 아니다.
+- `{ type: 'world:doorObserved', action, actor: { characterId: string(min 1), name: string(min 1) }, exit: string(min 1), phase?: 'attempt'|'success' }` — 문 명령 관찰자 통지(#272). 같은 방의 **본인을 뺀** 점유자 각자에게 1건씩 보낸다(`world:hideObserved` 선례). 행위자가 투명(PINVIS)이고 수신자가 그를 보지 못하면 그 수신자에게는 보내지 않는다.
+  - `phase`는 `pick`에서만 필수이고 그 밖의 action에서는 허용하지 않는다(`refine`). 따기는 굴림 전 시도(`attempt`, 항상)와 성공(`success`)을 따로 보낸다.
+  - `correlationId`를 싣지 않고 **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['world:doorObserved'] = false`). 전투 로그 대상이 아니다.
 - `{ type: 'chat:said', channel: 'say'|'yell'|'broadcast'|'emote', speakerCharacterId: string(min 1) | null, speakerName: string(min 1) | null, text: string(min 1, max 512), target?: string(min 1, max 64) }` — 채널 fan-out을 받는 쪽에 보내는 통지. `ChannelDeliveryContext`와 1:1로 매핑되며, 발화자는 `speakerCharacterId`로 평탄화하고 `speakerName`은 그대로 옮긴다. `speakerName`은 서버가 전달 전에 해석한 발화 시점의 표시 이름이고, 이름을 해석하지 못한 화자의 발화는 서버가 전달하지 않는다. 인바운드 `chat:message`와 이름을 다르게 해(said vs message) 방향을 구분한다. 길이 상한은 인바운드 chat 명령과 같은 값을 아웃바운드에도 적용한다.
   - **화자 null 쌍(#259, v25)**: 화자가 수신자에게 투명(PINVIS이고 수신자에게 PDINVI가 없음)이면 `speakerCharacterId`와 `speakerName`이 둘 다 `null`이다. 한쪽만 `null`인 페이로드는 스키마가 거부한다. 송신은 막지 않고 신원만 비우며 `text`·`channel`·`target`은 그대로다. 오라클이 투명한 화자를 "누군가"로 전하는 동작이다(command2.c:679 say, command6.c:53 yell, action.c:24·27 소셜).
   - 가림은 `say`·`yell`·`emote` 채널에만 적용하고 `broadcast`(잡담) 채널은 가리지 않는다. 원본 `broadsend`가 이름을 `%s`로 찍기 때문이다(command4.c:550). 화자 본인과 PDINVI 수신자에게는 이름을 그대로 보낸다. 수신자별 투명 판정이 실패하면 가림 쪽으로 처리한다(fail-closed). 클라이언트는 `null` 화자를 `[채널] 누군가: 본문` 한 줄로 그린다.
@@ -600,7 +612,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 - **`debug:echo`는 무권한 노출** — 진단과 파이프라인 검증 전용이다. 프로덕션 빌드에서 제거할지, 플래그로 게이트할지는 후속 하드닝에서 다시 검토한다.
 - **`WS_HEARTBEAT_PONG_TIMEOUT_MS`는 미소비 예약 seam** — 현재 단일 인터벌 모델에서 pong별 실질 마감은 `PING_INTERVAL`이다. 이 필드를 낮춰도 종료 타이밍은 바뀌지 않는다.
 - **TLS는 TLS-ready pass-through만** — `buildApp`이 `https` 서버 옵션을 Fastify로 그대로 넘겨 `wss`를 지원한다. dev는 평문 loopback `ws`를 쓴다. 프로덕션 TLS 종단 지점(Fastify https vs 리버스 프록시)과 하트비트 인터벌 확정값(프록시 idle timeout 75% 규칙)은 배포/인프라 토픽에서 다시 조정한다.
-- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `30`). 지금까지의 변경 이력은 다음과 같다.
+- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `31`). 지금까지의 변경 이력은 다음과 같다.
   - 1→2: 라이브 월드 foundation의 `world:move`·`world:room`·`chat:said` 신설
   - 2→3: `progress:train` 명령·`progress:trained` 이벤트 신설
   - 3→4: E11 `world:room` 페이로드 확장
@@ -630,6 +642,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 27→28: #205 `item:drink`·`item:read`·`item:zap`·`item:use` 명령, `item:consumed` 이벤트, `magic:cast` 선택 필드 `delivery`·`notice`, item:observed action `drink`, item:bounced action `drink`·`read`·`zap`
   - 28→29: #205 `InventoryItemView` 선택 필드 `useVerb`
   - 29→30: #226 `inventory:snapshot` reason `death`
+  - 30→31: #272 `world:door` 명령, `world:doorResult`·`world:doorObserved` 이벤트
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.

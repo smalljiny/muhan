@@ -11,7 +11,7 @@ import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
  *   이미 저장된 값이다. 저장 이후 바뀌었을 수 있으므로(인챈트·판매가 변동·충전 소모 등) 템플릿 값으로
  *   덮지 않는다.
  * - **템플릿 출처**: 그 밖의 속성(name·description·keys·weight·adjustment·shotsmax·ndice·sdice·pdice·
- *   armor·wearflag·magicpower·magicrealm·special·questnum·flags)은 템플릿에서 복사한다. `keys`는
+ *   armor·wearflag·magicpower·magicrealm·special·questnum·flags·use_output)은 템플릿에서 복사한다. `keys`는
  *   배열을 복사해 템플릿 인덱스와 참조를 분리한다.
  * - v1은 컨테이너 내용물을 싣지 않으므로 `contains`는 빈 배열이다. `schemaVersion`은 2.
  *
@@ -49,6 +49,7 @@ export function promoteV1(
     special: template.special,
     questnum: template.questnum,
     flags: template.flags,
+    use_output: template.use_output,
     contains: [],
     schemaVersion: 2,
   }

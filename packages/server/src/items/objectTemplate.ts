@@ -10,6 +10,7 @@ import { loadWorldFile, type ObjectProperties } from 'shared'
  * `shotscur`는 새 인스턴스의 초기값으로 싣는다(스펙 D7). 소유 문서 승격은 문서의 값을 쓴다.
  * `description`은 v1 승격의 출처라 싣는다. `flags`는 hex 문자열 비트필드로 그대로 보존한다(flags.ts predicate가 파싱).
  * 이름 매칭용 별칭 `keys`는 스탯이 아니지만 인덱스가 싣는다(근거: `ObjectStats` doc).
+ * 사용 문구 `use_output`도 스탯이 아니지만 인스턴스 생성(`carryRoll`)·v1 승격의 출처라 싣는다.
  */
 
 /** objectSchema type cap(0~14) — 이보다 큰 type은 게시판 엔트리(100~120)로 인덱스에서 제외한다. */
@@ -26,20 +27,24 @@ const MAX_OBJECT_TYPE = 14
  * `flags`는 hex 문자열 비트필드 그대로다(flags.ts predicate가 파싱).
  */
 export type ObjectStats = Readonly<
-  Omit<ObjectProperties, 'description' | 'shotscur' | 'keys'> & { keys: readonly string[] }
+  Omit<ObjectProperties, 'description' | 'shotscur' | 'keys' | 'use_output'> & {
+    keys: readonly string[]
+  }
 >
 
 /**
- * object 템플릿 = 아이템 스탯 + 템플릿 번호 + 서술 + 초기 `shotscur`.
+ * object 템플릿 = 아이템 스탯 + 템플릿 번호 + 서술 + 초기 `shotscur` + 사용 문구.
  *
  * `description`은 스탯이 아니지만 v1 문서 승격(`repo/objectPromotion.ts`)이 템플릿에서 가져오므로
  * 인덱스가 싣는다. `shotscur`는 새 인스턴스의 초기값으로 싣는다(스펙 D7). 소유 문서 승격은
- * 문서의 값을 쓴다. `ObjectStats`에는 넣지 않는다(착용 스탯 계산과 무관).
+ * 문서의 값을 쓴다. `use_output`은 `description`과 같은 이유로 싣는다. 셋 다 `ObjectStats`에는
+ * 넣지 않는다(착용 스탯 계산과 무관).
  */
 export type ObjectTemplate = ObjectStats & {
   readonly objnum: number
   readonly description: string
   readonly shotscur: number
+  readonly use_output: string
 }
 
 /** objnum → object 템플릿 인덱스. */
@@ -68,6 +73,8 @@ export interface RawObjectTemplate {
   readonly special: number
   readonly questnum: number
   readonly flags: string
+  /** 사용 문구. 합성 픽스처 대비 선택 필드다(`keys` 선례) — 인덱스가 `''`로 정규화한다. */
+  readonly use_output?: string
 }
 
 /**
@@ -119,6 +126,7 @@ export function buildObjectTemplateIndex(raw: readonly RawObjectTemplate[]): Obj
       special: o.special,
       questnum: o.questnum,
       flags: o.flags,
+      use_output: o.use_output ?? '',
     })
   }
   return map

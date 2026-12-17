@@ -51,6 +51,8 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'world:presence': false,
   'world:hid': false,
   'world:hideObserved': false,
+  'world:doorResult': false,
+  'world:doorObserved': false,
   'world:stealthFailed': false,
   'chat:said': false,
   'progress:trained': false,

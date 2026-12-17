@@ -40,6 +40,7 @@ const propertiesArb: Arbitrary<ObjectProperties> = fc.record({
   special: smallInt,
   questnum: smallInt,
   flags: flagsArb,
+  use_output: fc.string({ maxLength: 12 }),
 })
 
 /** 내장 내용물(재귀). depth 0이면 빈 contains. */

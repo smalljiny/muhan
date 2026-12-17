@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import type { ExitEdge } from 'shared'
+import { INVINCIBLE, THIEF } from '../combat/constants.js'
 import {
+  canPickLock,
+  DOOR_CLASS,
+  picklock,
+  picklockChance,
+  XUNPCK,
   hasFlag,
   setFlag,
   clearFlag,
@@ -175,7 +181,7 @@ describe('lock — XLOCKS + XCLOSD + 열쇠일치 전부 요구(ltime 불변)', 
   })
 })
 
-describe('unlock — XLOCKD + 열쇠 요구, 성공 시 해제 + shotscur 감소 + ltime 리셋', () => {
+describe('unlock — XLOCKD + 열쇠 요구, 성공 시 해제 + ltime 리셋(열쇠 불변)', () => {
   it('XLOCKD가 아니면 거부한다', () => {
     const exit = makeExit([], 7, 5)
     const key = makeKey(7, 3)
@@ -195,13 +201,84 @@ describe('unlock — XLOCKD + 열쇠 요구, 성공 시 해제 + shotscur 감소
     expect(exit.ltime).toBe(5)
   })
 
-  it('XLOCKD + 열쇠 일치 시 해제 + shotscur-- + ltime 리셋', () => {
+  it('XLOCKD + 열쇠 일치 시 해제 + ltime 리셋', () => {
     const exit = makeExit([XLOCKD], 7, 5)
     const key = makeKey(7, 3)
     const result = unlock(exit, key, 999)
     expect(result).toBe(true)
     expect(hasFlag(exit.flags, XLOCKD)).toBe(false)
-    expect(key.shotscur).toBe(2)
     expect(exit.ltime).toBe(999)
+  })
+
+  it('unlock은 열쇠를 변형하지 않는다', () => {
+    const exit = makeExit([XLOCKD], 7, 5)
+    const key = Object.freeze(makeKey(7, 3))
+    expect(unlock(exit, key, 999)).toBe(true)
+    expect(key).toEqual({ type: KEY, ndice: 7, shotscur: 3 })
+  })
+})
+
+describe('picklock — XLOCKD만 해제(command6.c:704)', () => {
+  it('picklock은 XLOCKD만 풀고 ltime을 바꾸지 않는다', () => {
+    const exit = makeExit([XLOCKD, XCLOSD, XLOCKS, XCLOSS], 7, 5)
+    const before = [...exit.flags]
+    expect(picklock(exit)).toBe(true)
+    expect(hasFlag(exit.flags, XLOCKD)).toBe(false)
+    expect(hasFlag(exit.flags, XCLOSD)).toBe(true)
+    const expected = [...before]
+    clearFlag(expected, XLOCKD)
+    expect(exit.flags).toEqual(expected)
+    expect(exit.ltime).toBe(5)
+  })
+
+  it('picklock은 잠기지 않은 출구에서 false이고 아무것도 바꾸지 않는다', () => {
+    const exit = makeExit([XCLOSD, XLOCKS], 7, 5)
+    const before = [...exit.flags]
+    expect(picklock(exit)).toBe(false)
+    expect(exit.flags).toEqual(before)
+    expect(exit.ltime).toBe(5)
+  })
+})
+
+describe('DOOR_CLASS — combat/constants.ts 사본 일치', () => {
+  it('각 값이 combat 상수와 같다', () => {
+    expect(DOOR_CLASS).toEqual({ THIEF, INVINCIBLE })
+  })
+})
+
+describe('canPickLock — THIEF 또는 INVINCIBLE 이상(command6.c:653)', () => {
+  it.each([
+    [THIEF, true],
+    [INVINCIBLE, true],
+    [INVINCIBLE + 1, true],
+    [INVINCIBLE - 2, false], // RANGER(7)
+    [1, false], // ASSASSIN
+    [0, false],
+  ])('class %i → %s', (cls, expected) => {
+    expect(canPickLock(cls)).toBe(expected)
+  })
+})
+
+describe('picklockChance — (THIEF ? 10 : 5) × trunc((level+3)/4) + dexBonus×2, XUNPCK면 0', () => {
+  const plain = makeExit([XLOCKD]).flags
+  const unpickable = makeExit([XLOCKD, XUNPCK]).flags
+
+  it.each([
+    { name: 'THIEF 레벨 1', cls: THIEF, level: 1, dexBonus: 0, flags: plain, expected: 10 },
+    { name: 'THIEF 레벨 5', cls: THIEF, level: 5, dexBonus: 0, flags: plain, expected: 20 },
+    { name: 'THIEF 레벨 17', cls: THIEF, level: 17, dexBonus: 0, flags: plain, expected: 50 },
+    {
+      name: '비THIEF(INVINCIBLE) 레벨 5',
+      cls: INVINCIBLE,
+      level: 5,
+      dexBonus: 0,
+      flags: plain,
+      expected: 10,
+    },
+    { name: 'dexBonus 음수', cls: THIEF, level: 5, dexBonus: -2, flags: plain, expected: 16 },
+    { name: 'dexBonus 양수', cls: THIEF, level: 5, dexBonus: 3, flags: plain, expected: 26 },
+    { name: 'XUNPCK면 0', cls: THIEF, level: 17, dexBonus: 3, flags: unpickable, expected: 0 },
+  ])('$name → $expected', ({ cls, level, dexBonus, flags, expected }) => {
+    expect(picklockChance({ class: cls, level, dexBonus }, flags)).toBe(expected)
   })
 })

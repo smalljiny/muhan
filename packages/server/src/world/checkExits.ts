@@ -1,64 +1,47 @@
 import type { RoomNode } from 'shared'
 import { hasFlag, setFlag, XLOCKD, XCLOSD, XLOCKS, XCLOSS } from './door.js'
-import type { WorldTickSlot } from './worldClock.js'
 
 /**
- * check_exits 스윕 — 출구 타이머 자동 재잠금/재닫힘을 WorldClock 슬롯으로 이식한 순수 팩토리.
+ * check_exits — 방에 들어올 때 그 방 출구의 자동 재잠금/재닫힘을 평가하는 순수 함수.
  *
- * 오라클 `docs/notes/game-analysis-20260625/a4-movement-rooms.md` §3(room.c:469) 이식:
- *   `check_exits()`는 `XLOCKS`/`XCLOSS`(능력) 출구가 `ltime + interval < now`이면 자동으로
- *   `XLOCKD`/`XCLOSD`(상태)를 재설정한다. 즉 열고 들어간 문은 interval초 후 다시 닫히고
- *   잠긴다 — 출구의 `ltime`이 이 타이밍을 인코딩한다(A1 lasttime 모델과 동형).
+ * 오라클 `legacy/muhan/src/room.c:469`(check_exits) 이식. 오라클은 이 함수를 `add_ply_rom`
+ * (room.c:20-50)에서 **들어온 방 하나에만** `add_permcrt_rom` → `add_permobj_rom` 다음에 부른다.
+ * 포트도 같은 시점·순서로 `worldRuntime.onRoomEntered` 훅이 perm 리스폰 뒤에 부른다(틱 스윕 없음).
  *
- * 두 조건은 원본대로 `if / else if`로 배타 평가한다(room.c:469):
- *   - 만료된 `XLOCKS` → `XLOCKD` **와** `XCLOSD`를 **둘 다** 설정한다(잠긴 문은 닫힌 문이기도
- *     하다 — 잠금은 닫힘을 포함). XLOCKS 분기가 잡히면 XCLOSS는 별도로 평가하지 않는다.
+ * `XLOCKS`/`XCLOSS`(능력) 출구가 `ltime + interval < now`(strict less-than)이면
+ * `XLOCKD`/`XCLOSD`(상태)를 재설정한다. 두 조건은 원본대로 `if / else if`로 배타 평가한다.
+ *   - 만료된 `XLOCKS` → `XLOCKD` **와** `XCLOSD`를 **둘 다** 설정한다(잠금은 닫힘을 포함).
  *   - 만료된 `XCLOSS`(단, XLOCKS 아님) → `XCLOSD`만 설정한다.
- *   원본은 XLOCKS-only 만료 시 XCLOSD도 세팅해 "잠겼지만 열린" 모순 상태를 만들지 않는다.
+ * 원본 방 파일의 출구 interval은 모두 0이라(`DEFAULT_EXIT_INTERVAL_SEC`) 문을 연 그 초가 지나면
+ * 다음 입장에서 바로 닫힌다. 연 그 초에 들어오면(`ltime == now`) 아직 열린 채다.
  *
- * Story 3 문 전이(lock/closeexit)와의 차이 — 타이머 강제 재설정:
- *   `lock`은 XLOCKS + XCLOSD(먼저 닫힘) + 열쇠 일치를 전제하고, `closeexit`은 XCLOSS를
- *   전제한다. 그러나 타이머 재설정은 그런 전제 없이 능력 비트 + 만료만으로 flags를 되돌린다
- *   (room.c:469 충실). 따라서 여기서 lock/closeexit 전이를 재사용하지 않고 setFlag를 직접 쓴다.
+ * 문 전이(lock/closeexit)와의 차이 — 타이머 강제 재설정:
+ *   `lock`은 XLOCKS + XCLOSD + 열쇠 일치를, `closeexit`은 XCLOSS를 전제한다. 재설정은 그런 전제
+ *   없이 능력 비트 + 만료만으로 flags를 되돌린다(room.c:469 충실). 그래서 setFlag를 직접 쓴다.
  *
- * 가변성(immutability) carve-out — 프로젝트 CRITICAL immutability 규칙의 의도된 예외:
- *   스윕은 라이브 문 상태(`exit.flags` 바이트)를 in-place로 변경한다. door.ts setFlag와 동일
- *   관례이며, worldGraph 타입 주석(ExitEdge.flags는 라이브 가변)과 일치한다. 그 외 어떤 입력도
- *   변형하지 않는다(ltime은 재설정하지 않는다 — 재설정은 open/unlock만 담당).
+ * 가변성(immutability) carve-out — 프로젝트 immutability 규칙의 의도된 예외:
+ *   라이브 문 상태(`exit.flags` 바이트)를 in-place로 바꾼다. door.ts setFlag와 같은 관례이며,
+ *   worldGraph 타입 주석(ExitEdge.flags는 라이브 가변)과 일치한다. ltime·interval과 다른 방은
+ *   건드리지 않는다(ltime 갱신은 open/unlock 전이만 담당).
  *
- * 시간 기준 — WorldClock 단조 tick(초):
- *   `now`를 `run(tickSec)`의 tickSec에서 취한다. 시간 기반이 WorldClock의 단조 tick(초)이며,
- *   실 연결에서 door 전이(openexit/unlock)의 `now`도 같은 tick 기반이 된다. WS 명령 연결로
- *   문 전이와 이 스윕을 하나의 tick 시계에 얹는 것은 #206 담당이다.
+ * 시간 기준 — 단일 시계:
+ *   `now`는 `index.ts`의 `now = () => worldClock.currentTick()`이다. 문 전이의 `ltime`(명령 핸들러
+ *   `now`)과 입장 판정(훅 `now`)이 같은 도메인이다.
+ *
+ * 오라클과의 차이(OQ1, divergence) — `XCLOSD ∧ ¬XCLOSS ∧ ¬XLOCKS` 출구:
+ *   방 15 '로손' 출구는 닫혀 있지만 닫을·잠글 능력 비트가 없어 재설정되지 않는다. 오라클은 방 캐시
+ *   축출 때 열린 상태가 디스크에 남고, 포트는 문 상태를 저장하지 않으므로 한 번 열면 재부팅 전까지
+ *   열린 채다. 그런 출구가 방 15 하나뿐임은 `checkExits.realData.test.ts`가 고정한다.
  */
-
-/**
- * 그래프를 클로저로 캡처하는 checkExits 슬롯 팩토리(생성자 주입, 전역 금지).
- *
- * `intervalSec = 1`로 매 틱 평가한다. `run(tickSec)`은 `now = tickSec`으로 그래프 모든 방의
- * 모든 출구를 순회하며, 각 출구에 대해 XLOCKS·XCLOSS를 원본대로 `if / else if`로 배타 평가해
- * 만료면(`ltime + interval < now`, strict less-than) 해당 상태 비트를 재설정한다.
- */
-export function createCheckExitsSlot(graph: Map<number, RoomNode>): WorldTickSlot {
-  return {
-    name: 'checkExits',
-    intervalSec: 1,
-    run(tickSec: number): void {
-      const now = tickSec
-      for (const room of graph.values()) {
-        for (const exit of room.exits) {
-          // 만료 판정 — strict less-than(room.c:469). now == ltime+interval이면 아직 만료 아님.
-          const expired = exit.ltime + exit.interval < now
-          if (expired && hasFlag(exit.flags, XLOCKS)) {
-            // XLOCKS(잠글 수 있음) 만료 → XLOCKD·XCLOSD 둘 다 재설정(잠금은 닫힘을 포함).
-            setFlag(exit.flags, XLOCKD)
-            setFlag(exit.flags, XCLOSD)
-          } else if (expired && hasFlag(exit.flags, XCLOSS)) {
-            // XCLOSS(닫을 수 있음, XLOCKS 아님) 만료 → XCLOSD(닫힘)만 재설정.
-            setFlag(exit.flags, XCLOSD)
-          }
-        }
-      }
-    },
+export function checkRoomExits(room: RoomNode, now: number): void {
+  for (const exit of room.exits) {
+    // 만료 판정 — strict less-than(room.c:469). now == ltime+interval이면 아직 만료 아님.
+    const expired = exit.ltime + exit.interval < now
+    if (expired && hasFlag(exit.flags, XLOCKS)) {
+      setFlag(exit.flags, XLOCKD)
+      setFlag(exit.flags, XCLOSD)
+    } else if (expired && hasFlag(exit.flags, XCLOSS)) {
+      setFlag(exit.flags, XCLOSD)
+    }
   }
 }

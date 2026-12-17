@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { RoomNode } from 'shared'
 import { F_ISSET, MAGGRE, MGUARD, MUNKIL } from './hexFlags.js'
+import { hasFlag, XCLOSS, XLOCKS } from './door.js'
 import {
   noopOnRoomEntered,
   noopOnRoomLeft,
@@ -76,6 +77,22 @@ function walkRoute(hour: number): number {
 describe('e2e 공격 경로 월드 데이터 가드', () => {
   it.each(HOURS)('%i시에 1번 방에서 출구 순서대로 걸어 64번 방에 도착한다', (hour) => {
     expect(walkRoute(hour)).toBe(TARGET_ROOM_ID)
+  })
+
+  it('경로 출구에 닫거나 잠글 수 있는 능력(XCLOSS·XLOCKS)이 없다(입장 즉시 재닫힘 가드)', () => {
+    // 입장 훅(check_exits)은 만료된 XCLOSS·XLOCKS 출구를 들어오자마자 닫는다(interval 0). 경로 출구에 그런
+    // 비트가 생기면 e2e가 닫힌 문에 막힌다 — 이 단언이 실패하면 경로를 바꾼다.
+    const graph = loadWorldGraph()
+    let currentRoomId = START_ROOM_ID
+    for (const exitName of ROUTE) {
+      const exit = graph.get(currentRoomId)?.exits.find((candidate) => candidate.name === exitName)
+      expect(exit, `방 ${currentRoomId}에 출구 '${exitName}'이 없다`).toBeDefined()
+      const flags = exit?.flags ?? []
+      expect(hasFlag(flags, XCLOSS), `방 ${currentRoomId} '${exitName}' XCLOSS`).toBe(false)
+      expect(hasFlag(flags, XLOCKS), `방 ${currentRoomId} '${exitName}' XLOCKS`).toBe(false)
+      currentRoomId = exit?.targetRoomId ?? currentRoomId
+    }
+    expect(currentRoomId).toBe(TARGET_ROOM_ID)
   })
 
   it('64번 방에 부팅 시점부터 생쥐가 있고 무적·경비·선공이 아니다', () => {

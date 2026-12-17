@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { toItemInstance, type RawItem } from './itemInstance.js'
 
-// 19개 속성이 모두 다른 값을 갖는 raw 아이템 — 필드를 서로 바꿔 옮겨도 잡히게 한다.
+// 20개 속성이 모두 다른 값을 갖는 raw 아이템 — 필드를 서로 바꿔 옮겨도 잡히게 한다.
 function rawItem(name: string, contains: RawItem[] = []): RawItem {
   return {
     name,
@@ -23,6 +23,7 @@ function rawItem(name: string, contains: RawItem[] = []): RawItem {
     special: 12,
     questnum: 13,
     flags: '0000000000200000',
+    use_output: `${name} 문구`,
     contains,
   }
 }
@@ -47,6 +48,7 @@ const PROPERTY_KEYS = [
   'special',
   'questnum',
   'flags',
+  'use_output',
 ] as const
 
 describe('toItemInstance — id 규칙', () => {
@@ -66,7 +68,7 @@ describe('toItemInstance — id 규칙', () => {
 })
 
 describe('toItemInstance — 속성', () => {
-  it('19개 속성을 raw와 같은 값으로 싣는다(중첩 포함)', () => {
+  it('20개 속성을 raw와 같은 값으로 싣는다(중첩 포함)', () => {
     const child = rawItem('쪽지')
     const raw = rawItem('상자', [child])
     const item = toItemInstance(raw, '1', '0')
@@ -74,6 +76,26 @@ describe('toItemInstance — 속성', () => {
       expect(item[key], key).toEqual(raw[key])
       expect(item.contains[0]?.[key], `contains.${key}`).toEqual(child[key])
     }
+  })
+})
+
+describe('toItemInstance — use_output', () => {
+  it('방 아이템과 중첩 내용물의 use_output 문구를 보존한다(공백 한 칸 포함)', () => {
+    const raw = {
+      ...rawItem('상자', [{ ...rawItem('열쇠'), use_output: ' ' }]),
+      use_output: '찰칵',
+    }
+    const item = toItemInstance(raw, '1', '0')
+    expect(item.use_output).toBe('찰칵')
+    expect(item.contains[0]?.use_output).toBe(' ')
+  })
+
+  it('use_output이 없는 raw(합성 픽스처)는 빈 문자열로 정규화한다(중첩 포함)', () => {
+    const { use_output: _child, ...child } = rawItem('쪽지')
+    const { use_output: _top, ...top } = rawItem('상자', [child])
+    const item = toItemInstance(top, '1', '0')
+    expect(item.use_output).toBe('')
+    expect(item.contains[0]?.use_output).toBe('')
   })
 })
 

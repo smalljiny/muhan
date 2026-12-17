@@ -80,6 +80,9 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   // 본인 숨어 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다. 실패도 명령이 은신 굴림까지 간 결과라
   // 해제한다(magic:cast 선례, #247).
   'world:hid': true,
+  // 본인 문 명령 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다. 따기 실패도 명령이 굴림까지 간 결과라
+  // 해제한다(world:hid 선례, #272).
+  'world:doorResult': true,
   // 본인 이동 중 은신 실패 통지 — 이동하는 본인에게만 돌아가는 본인 조작 결과다(#247).
   'world:stealthFailed': true,
   // 본인 설정 목록·해제 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다(combat:upDmgResult 선례, #198).
@@ -100,6 +103,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'item:observed': false,
   // 다른 플레이어의 숨어 통지라 본인 조작 결과가 아니다(item:observed 선례, #247).
   'world:hideObserved': false,
+  // 다른 플레이어의 문 명령 통지라 본인 조작 결과가 아니다(world:hideObserved 선례, #272).
+  'world:doorObserved': false,
   // 다른 플레이어의 잠력격발 통지라 본인 조작 결과가 아니다(world:hideObserved 선례, #249).
   'combat:upDmgObserved': false,
   // 잠력격발 효과 만료의 시스템 통지다. 만료 슬롯이 조작과 무관하게 보내므로 본인 조작 결과가 아니다(#249).

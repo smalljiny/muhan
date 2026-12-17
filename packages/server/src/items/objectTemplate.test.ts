@@ -62,6 +62,7 @@ describe('buildObjectTemplateIndex — objnum → ObjectTemplate 인덱스', () 
       special: 9,
       questnum: 11,
       flags: '0800000000000000',
+      use_output: '찰칵 열렸다.',
     })
     const t = buildObjectTemplateIndex([raw]).get(42)
     expect(t).toEqual({
@@ -85,7 +86,18 @@ describe('buildObjectTemplateIndex — objnum → ObjectTemplate 인덱스', () 
       special: 9,
       questnum: 11,
       flags: '0800000000000000',
+      use_output: '찰칵 열렸다.',
     })
+  })
+
+  it('use_output 문구를 raw 엔트리에서 그대로 싣는다(공백 한 칸 포함, trim 없음)', () => {
+    const t = buildObjectTemplateIndex([rawObject({ id: 5, use_output: ' ' })]).get(5)
+    expect(t?.use_output).toBe(' ')
+  })
+
+  it('use_output 미보유 raw 엔트리(합성 픽스처)에 빈 문자열을 넣는다', () => {
+    const t = buildObjectTemplateIndex([rawObject({ id: 6 })]).get(6)
+    expect(t?.use_output).toBe('')
   })
 
   it('flags를 hex 문자열 비트필드로 그대로 보존한다(파싱하지 않음)', () => {

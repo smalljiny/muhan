@@ -101,6 +101,14 @@ describe('toFloorItem — 필드', () => {
     expect(item.type).toBe(1)
   })
 
+  it('use_output을 최상위와 내용물에 보존한다(바닥 투입)', () => {
+    const child = { ...contained('열쇠'), use_output: '용의 울음소리' }
+    const doc = makeObjectInstance({ use_output: ' ', contains: [child] })
+    const item = toFloorItem(doc, 'x')
+    expect(item.use_output).toBe(' ')
+    expect(item.contains[0]?.use_output).toBe('용의 울음소리')
+  })
+
   it('플래그를 바꾸지 않는다(OTEMPP·OPERMT·OHIDDN 포함, 내용물 포함)', () => {
     const flags = flagsHex(OTEMPP, OPERMT, OHIDDN, OPERM2)
     const doc = makeObjectInstance({ flags, contains: [{ ...contained('자식'), flags }] })

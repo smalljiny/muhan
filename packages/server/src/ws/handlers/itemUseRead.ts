@@ -32,7 +32,7 @@ import { castWithCommandSpellFail, type ItemConsumption } from './itemUseExecute
  * - 8단계(분류)와 대상 해석·사전 게이트를 첫 부수효과(9단계) 앞에 둔다(D4·D13·D13 확장). 원본은 대상을 효과 함수
  *   안에서 찾으므로 대상 오타도 대기·spell_fail 뒤에 거부되고 15단계에서 두루마리를 잃을 수 있었다.
  * - 전회복지 비불제자는 원본 `return(PROMPT)`(성공 처리로 파괴)를 소비 없는 거부로 바꾼다(D13 확장).
- * - `use_output`은 포트 객체 스키마에 없어 출력하지 않는다.
+ * - `use_output`은 객체 스키마에는 있으나 이 명령의 `use_output` 출력은 #272 범위 밖(열쇠만)이라 출력하지 않는다.
  * - 명령 단계 spell_fail 실패 문구("당신의 주문이 실패했습니다.", magic8.c spell_fail)는 본인 `magic:cast{failed,
  *   delivery}`로, 파괴 문구(:457·480)는 `item:consumed{read}`로 보낸다. 원본 읽기에는 방 문구가 없다.
  * - spell_fail의 default 직업(굴림표 밖)은 굴림을 소비하지 않는다(`spellFail` 주석의 known-divergence).

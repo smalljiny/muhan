@@ -21,6 +21,7 @@ import type { CarryRoller, CreatureRng } from './creatureFactory.js'
 import type { WorldTickSlot } from './worldClock.js'
 import type { MoveActor } from './tryMove.js'
 import type { OnRoomChanged } from './roomChangedBinding.js'
+import { checkRoomExits } from './checkExits.js'
 
 /**
  * 월드 런타임 컴포지션 팩토리 — G1~G4 조각(활성 집합·크리처 tick·스폰 3트리거·entry/leave 훅)을
@@ -39,7 +40,8 @@ import type { OnRoomChanged } from './roomChangedBinding.js'
  *
  * 방 활성화: index.ts boot와 ws/liveWorldWiring.ts가 세션 진입/퇴장과 이동(tryMove)을 onRoomEntered/
  * onRoomLeft에 연결한다. 플레이어가 들어온 방이 활성화되고, 점유 방에서 creatureTick과 random 슬롯이
- * 실행된다. 방이 비면 비활성화되어 그 방의 몬스터는 동결된다.
+ * 실행된다. 방이 비면 비활성화되어 그 방의 몬스터는 동결된다. 입장 훅은 활성화 + perm 리스폰 + 출구
+ * 재설정(check_exits, 들어온 방 하나만)을 오라클 add_ply_rom 순서대로 한다.
  *
  * 확률 seam: deps로 `spawnRng`·`creatureRng`·`autonomicRng`·`invasionRng`와 소지품 굴림기 `carryRoller`를
  * 받는다. 미주입 시 각 슬롯 모듈의 결정적 기본값(defaultSpawnRng·identity·neverFireRng·defaultInvasionRng·
@@ -107,7 +109,7 @@ export interface WorldRuntimeDeps {
 export interface WorldRuntime {
   /** WorldClock에 register할 슬롯(creatureTick·randomSpawn·이벤트당 invasion). */
   readonly slots: WorldTickSlot[]
-  /** tryMove join 경로 연결용 entry-hook(활성화 + perm 리스폰). */
+  /** tryMove join 경로 연결용 entry-hook(활성화 + perm 리스폰 + 출구 재설정). */
   readonly onRoomEntered: (room: RoomNode, actor: MoveActor) => void
   /** tryMove leave 경로 연결용 leave-hook(빈 방 비활성화). */
   readonly onRoomLeft: (room: RoomNode, actor: MoveActor) => void
@@ -170,11 +172,13 @@ export function createWorldRuntime(
 
   // perm 리스폰 deps는 boot-once 안정값이라 훅 밖에서 1회만 구성한다(입장마다 재할당 회피).
   const permRespawnDeps = { templates, alloc, rng: deps.creatureRng, carryRoller: deps.carryRoller }
-  // entry-hook: 활성화 + perm due 리스폰. now는 deps.now()(creatureTick tickSec와 동일 도메인).
+  // entry-hook: 활성화 + perm due 리스폰 + 출구 재설정. now는 deps.now()(creatureTick tickSec와 동일
+  // 도메인). 오라클 add_ply_rom(room.c:20-50) 순서대로 perm 리스폰 뒤에 check_exits를 같은 now로 부른다.
   const onRoomEntered = (room: RoomNode, _actor: MoveActor): void => {
     const now = deps.now()
     activeSet.activate(room, now)
     respawnPermCreatures(room, now, permRespawnDeps)
+    checkRoomExits(room, now)
   }
   // leave-hook: 빈 방 비활성화(deactivate는 occupants 비어있을 때만 성립 — tryMove가 delete 後 호출).
   const onRoomLeft = (room: RoomNode, _actor: MoveActor): void => {

@@ -7,7 +7,7 @@ import { MONEY } from './taxonomy.js'
  * (command2.c:1466-1468, `ws/handlers/dropGold.ts`)가 같이 쓴다.
  *
  * 템플릿 인덱스를 주입하는 대신 상수로 미러하고, objects.json id 0과의 일치는 교차 테스트
- * (`combat/deathDistribution.test.ts`)가 지킨다. 나머지 템플릿 속성(설명·type·수치 필드·별칭·flags)을 그대로
+ * (`combat/deathDistribution.test.ts`)가 지킨다. 나머지 템플릿 속성(설명·type·수치 필드·별칭·flags·사용 문구)을 그대로
  * 두므로 `줍기 돈`처럼 별칭 지목이 동작한다(#196 D3, #222 G2).
  */
 
@@ -39,6 +39,7 @@ export const GOLD_DROP_PROPERTIES: Readonly<Omit<ObjectProperties, 'name' | 'val
     special: 0,
     questnum: 0,
     flags: GOLD_DROP_FLAGS,
+    use_output: '번쩍이는 동전이 있습니다',
   })
 
 /**

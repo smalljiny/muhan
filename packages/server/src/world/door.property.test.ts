@@ -146,7 +146,7 @@ describe('door 전이 — 성공 경로 사후 불변식', () => {
     )
   })
 
-  it('unlock 성공(true) ⇒ XLOCKD 해제 + key.shotscur 감소 + ltime 리셋', () => {
+  it('unlock 성공(true) ⇒ XLOCKD 해제 + ltime 리셋, 열쇠는 변형하지 않는다', () => {
     // 성공-적격 fixture: XLOCKD 세팅, 열쇠 일치. 성공 분기 항상 관측.
     fc.assert(
       fc.property(keyIdArb, intInRangeArb(1, 5), nowArb, (keyId, shotscur, now) => {
@@ -155,7 +155,7 @@ describe('door 전이 — 성공 경로 사후 불변식', () => {
         const result = unlock(exit, key, now)
         expect(result).toBe(true)
         expect(hasFlag(exit.flags, XLOCKD)).toBe(false)
-        expect(key.shotscur).toBe(shotscur - 1)
+        expect(key.shotscur).toBe(shotscur) // 소모는 아이템 저장 경로가 맡는다(P4)
         expect(exit.ltime).toBe(now)
       }),
     )

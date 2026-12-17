@@ -202,7 +202,7 @@ describe('loadWorldGraph — 실제 번들', () => {
       ].sort(),
     )
     const pouch = room50.items.find((i) => i.name === '숨겨진 돈주머니')
-    // 원본 type은 싣고 objnum 같은 템플릿 링크는 새지 않았다.
+    // 원본 type·use_output은 싣고 objnum 같은 템플릿 링크는 새지 않았다.
     expect(Object.keys(pouch ?? {}).sort()).toEqual(
       [
         'contains',
@@ -212,6 +212,7 @@ describe('loadWorldGraph — 실제 번들', () => {
         'keys',
         'name',
         'type',
+        'use_output',
         'value',
         ...OBJECT_NUMERIC_FIELDS,
       ].sort(),

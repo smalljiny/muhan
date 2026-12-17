@@ -73,6 +73,12 @@ export type ObjectProperties = {
   special: number
   questnum: number
   flags: string
+  /**
+   * 사용 문구(원본 `use_output[80]`, 오프셋 220). 열쇠는 풀기 성공 때 이 문구를 보이고, 비어 있으면
+   * "## 찰칵 ##"을 보인다. 공백 한 칸(`" "`)도 오라클 `use_output[0]` 판정처럼 비어 있지 않은 문구다
+   * (변환기가 trim하지 않는다).
+   */
+  use_output: string
 }
 
 /**

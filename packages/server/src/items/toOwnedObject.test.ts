@@ -105,6 +105,7 @@ describe('toOwnedObject — 문서 형태', () => {
       magicrealm: 2,
       special: 1,
       questnum: 0,
+      use_output: '찰칵 열렸다.',
     })
     const doc = convert(item)
     const { instanceId: _instanceId, contains: _contains, ...props } = item
@@ -134,6 +135,17 @@ describe('toOwnedObject — 문서 형태', () => {
     expect(convertedChild && Object.hasOwn(convertedChild, '_id')).toBe(false)
     expect(convertedChild?.contains[0]?.name).toBe('손자')
     expect(convertedChild?.contains[0]?.contains).toEqual([])
+  })
+
+  it('use_output을 최상위와 내용물(손자 포함)에 보존한다(줍기·꺼내기 경로)', () => {
+    const grandchild = makeItem('g', '손자', NO_FLAGS, [], { use_output: ' ' })
+    const child = makeItem('c', '열쇠', NO_FLAGS, [grandchild], { use_output: '용의 울음소리' })
+    const doc = convert(
+      makeItem('r', '상자', flagsHex(OCONTN), [child], { use_output: '상자 문구' }),
+    )
+    expect(doc.use_output).toBe('상자 문구')
+    expect(doc.contains[0]?.use_output).toBe('용의 울음소리')
+    expect(doc.contains[0]?.contains[0]?.use_output).toBe(' ')
   })
 
   it('결과가 objectSchema(v2)를 통과한다', () => {

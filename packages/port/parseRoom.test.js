@@ -220,6 +220,7 @@ function expectedFields(seed) {
 function objectBlock(name, seed, children = []) {
   const b = Buffer.alloc(352);
   b.write(name, OBJ.name, 'latin1');
+  b.write(`${name}-out`, OBJ.use_output, 'latin1');
   b.writeInt32LE(1000 + seed, OBJ.value);
   b.writeInt8(5, OBJ.type);
   b.fill(0x11, OBJ.flags, OBJ.flags + 8);
@@ -265,15 +266,36 @@ test('합성 방: 내장 몬스터 inventory 아이템이 13필드를 싣는다'
   for (const [k, v] of Object.entries(expectedFields(20))) assert.equal(inv[k], v, k);
 });
 
-test('parseObject 키 순서: 기존 키 순서 유지, 13필드는 flags 뒤·contains 앞', () => {
+test('parseObject 키 순서: 기존 키 순서 유지, 13필드는 flags 뒤, use_output은 questnum 뒤·contains 앞', () => {
   const order = Object.keys(parseRoom(syntheticRoom()).items[0]);
   assert.deepEqual(order, [
-    'name', 'description', 'keys', 'value', 'type', 'flags', ...NEW_OBJECT_FIELDS, 'contains',
+    'name', 'description', 'keys', 'value', 'type', 'flags', ...NEW_OBJECT_FIELDS, 'use_output', 'contains',
   ]);
 });
 
+// door-commands 스펙 §3.5: 방 아이템 경로(최상위·중첩 contains·몬스터 소지품)도 열쇠 문구를 싣는다.
+test('방 아이템·내용물·몬스터 소지품이 use_output을 싣는다', () => {
+  const r = parseRoom(syntheticRoom());
+  assert.equal(r._leftover, 0);
+  assert.equal(r.items[0].use_output, 'top-out');
+  assert.equal(r.items[0].contains[0].use_output, 'nested-out');
+  assert.equal(r.monsters[0].inventory[0].use_output, 'inv-out');
+});
+
+// 템플릿 경로(templates.test.js)와 대칭 — 방 아이템 경로의 cstr도 공백 한 칸을 자르지 않는다.
+test('방 아이템 use_output 공백 한 칸은 그대로 남는다', () => {
+  const item = objectBlock('sp', 0);
+  item.fill(0, OBJ.use_output, OBJ.use_output + 80);
+  item.write(' ', OBJ.use_output, 'latin1');
+  const buf = Buffer.concat([Buffer.alloc(480), int32(0), int32(0), int32(1), item,
+    int32(0), int32(0), int32(0)]);
+  const r = parseRoom(buf);
+  assert.equal(r._leftover, 0);
+  assert.equal(r.items[0].use_output, ' ');
+});
+
 test('OFF.object의 모든 오프셋은 templates.js OBJ에서 파생된다 (리터럴 복제 금지)', () => {
-  for (const k of ['name', 'description', 'key', 'value', 'type', 'flags', ...NEW_OBJECT_FIELDS]) {
+  for (const k of ['name', 'description', 'key', 'value', 'type', 'flags', ...NEW_OBJECT_FIELDS, 'use_output']) {
     assert.ok(Object.hasOwn(OFF.object, k), `OFF.object.${k} 없음`);
   }
   for (const k of Object.keys(OFF.object)) assert.equal(OFF.object[k], OBJ[k], k);

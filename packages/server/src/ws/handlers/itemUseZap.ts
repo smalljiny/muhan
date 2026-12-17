@@ -40,8 +40,9 @@ import { castWithCommandSpellFail, type ItemConsumption } from './itemUseExecute
  * - 목탁(전회복) 비불제자는 원본 `return(PROMPT)`(성공 처리로 충전 소모)를 소비 없는 거부로 바꾼다(D13 확장).
  * - 원본 `zap_obj`는 ODDICE 막대에만 아이템을 넘긴다(:796-799). ODDICE 막대가 데이터에 없어 포트는 언제나 막대
  *   주사위를 넘긴다(D11 — 백치술 손실량).
- * - `use_output`(:803-804)은 포트 객체 스키마에 없어 출력하지 않는다. 원본 zap 소비에는 그 밖의 문구가 없으므로
- *   `item:consumed`를 보내지 않고 `inventory:updated`만 보낸다.
+ * - `use_output`(:803-804)은 객체 스키마에는 있으나 이 명령의 `use_output` 출력은 #272 범위 밖(열쇠만)이라
+ *   출력하지 않는다. 원본 zap 소비에는 그 밖의 문구가 없으므로 `item:consumed`를 보내지 않고
+ *   `inventory:updated`만 보낸다.
  * - 명령 단계 spell_fail 실패 문구("당신의 주문이 실패했습니다.", magic8.c spell_fail)는 본인 `magic:cast{failed,
  *   delivery:'wand'}`로 보낸다. 방 문구는 없다.
  * - 성향 튕김 문구(:727, 수증기처럼 증발)는 와이어 `item:bounced{zap}`이 나른다 — 원본도 아이템을 방으로 옮긴다.

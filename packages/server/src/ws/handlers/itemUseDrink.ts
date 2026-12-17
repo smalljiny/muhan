@@ -35,7 +35,8 @@ import { applySpecialPotion } from './itemUseSpecialPotion.js'
  * (회복·해독·원기회복 물약은 면제).
  *
  * ## 원본과 다른 점
- * - `use_output`은 포트 객체 스키마(`objectPropertiesSchema`)에 없어 출력하지 않는다.
+ * - `use_output`은 객체 스키마(`objectPropertiesSchema`)에는 있으나 이 명령의 `use_output` 출력은 #272 범위
+ *   밖(열쇠만)이라 출력하지 않는다.
  * - 8단계(분류)와 대상 해석·사전 게이트를 첫 부수효과(9단계) 앞에 둔다(D4·D13·D13 확장).
  * - 본인 소비 문구는 `item:consumed{drink}`, 방 문구("%M이 %1i을 먹었습니다.")는 관찰자 `item:observed{drink}`다.
  * - 성향 튕김 기준은 원본대로 ±100이다(착용 게이트 `alignmentAllowed`의 ±50과 다르다). OCLSEL은 CARETAKER 기준이다.

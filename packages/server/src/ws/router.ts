@@ -26,6 +26,8 @@ import { createUseHandler, type UseEquipHandlers } from './handlers/itemUse.js'
 import { createInventoryHandler, type InventoryHandlerDeps } from './handlers/inventory.js'
 import { createFleeHandler, type FleeHandlerDeps } from './handlers/flee.js'
 import { createHideHandler, type HideHandlerDeps } from './handlers/hide.js'
+import { createDoorHandler } from './handlers/doorCommand.js'
+import type { DoorHandlerDeps } from './doorDeps.js'
 import {
   createClearOptionHandler,
   createSetOptionHandler,
@@ -102,6 +104,8 @@ export interface GameCommandDeps {
   readonly inventory?: InventoryHandlerDeps
   readonly flee?: FleeHandlerDeps
   readonly hide?: HideHandlerDeps
+  /** 문 명령 묶음(#272) — 열어·닫아·풀어·잠궈·따(world:door 하나에 action으로 가른다)가 쓴다. */
+  readonly door?: DoorHandlerDeps
   readonly upDmg?: UpDmgHandlerDeps
   /** 설정·해제 명령 두 개(character:setOption·character:clearOption)가 같은 deps를 쓴다(#198). */
   readonly options?: OptionsHandlerDeps
@@ -197,6 +201,9 @@ export function createCommandRegistry(
   }
   if (deps?.hide !== undefined) {
     registry.set('world:hide', createHideHandler(deps.hide))
+  }
+  if (deps?.door !== undefined) {
+    registry.set('world:door', createDoorHandler(deps.door))
   }
   if (deps?.upDmg !== undefined) {
     registry.set('combat:upDmg', createUpDmgHandler(deps.upDmg))
