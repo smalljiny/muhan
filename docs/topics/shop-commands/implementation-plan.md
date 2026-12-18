@@ -42,29 +42,30 @@
 - **Done**: 9bba90bbe266a872465a5dee903c18e1b9be5111
 - **Commit**: `feat(server): 상점 방 플래그와 ONOFIX 상수, 구매 전이·개수 계산을 더한다`
 
-### [ ] Story 2: shopService 수리 인챈트 하향과 ShopItem.objnum 제거
+### [x] Story 2: shopService 수리 인챈트 하향과 ShopItem.objnum 제거
 - **Type**: tdd
 - **Goal**: `repair`에 broke와 내구도 굴림 사이의 인챈트 하향 단계를 넣고, 가격 게이트 입력에서 objnum을 뺀다(스펙 §3.4, D4, D7).
 - **Tasks**:
-  - [ ] T2.1 — Remove objnum from ShopItem and cloneShopItem
+  - [x] T2.1 — Remove objnum from ShopItem and cloneShopItem
     - `packages/server/src/economy/shopService.ts`. `buy`·`purchase` 테스트의 objnum 기대값을 고친다(`shopService.test.ts`). 헤더 주석의 "#203 담당" 서술을 현재 상태로 고친다.
-  - [ ] T2.2 — Extend RepairItem with enchant fields and downgrade step
+  - [x] T2.2 — Extend RepairItem with enchant fields and downgrade step
     - `RepairItem`에 `type`·`wearflag`·`armor`·`pdice`·`adjustment`·`enchanted`(OENCHA 여부)를 더한다.
     - 굴림 순서: broke(1,100) → `enchanted || adjustment !== 0`일 때만 rng(1,50) → durability(5,9). 하향 조건은 `roll > piety`.
     - 하향: ARMOR+BODY(`items/taxonomy.ts`의 `BODY`=1, wearflag 비교)면 `armor = max(armor − adj×2, 0)`, 그 밖의 ARMOR는 `max(armor − adj, 0)`, `type ≤ MISSILE`이면 `shotsmax = max(shotsmax − adj×10, 0)`(P1 divergence 주석)·`pdice = max(pdice − adj, 0)`. 이어서 `adjustment = 0`, `enchanted = false`.
     - 내구도는 하향된 shotsmax로 `trunc(shotsmax × rng(5,9) / 10)`.
     - 반환에 `downgraded: boolean`을 더한다. 입력 객체는 바꾸지 않는다.
-  - [ ] T2.3 — Cover enchant downgrade with hand-computed tests in a new file
+  - [x] T2.3 — Cover enchant downgrade with hand-computed tests in a new file
     - `packages/server/src/economy/shopService.repairEnchant.test.ts`(기존 테스트 파일이 701줄이라 분리). `seqRng`로 굴림 순서를 고정한다.
     - 케이스: 몸통 방어구 하향, 그 밖의 방어구 하향, 무기 하향(shotsmax·pdice), shotsmax가 0 아래로 내려가는 무기(0으로 고정), roll ≤ piety면 하향 없음(굴림 3회 소비), 비인챈트(굴림 2회만 소비 — 세 번째 값이 남는지 확인), 음수 adjustment(값이 오른다), 파손이면 하향 굴림 없음(굴림 1회).
-  - [ ] T2.4 — Keep repair golden cross-check passing without regenerating fixture
+  - [x] T2.4 — Keep repair golden cross-check passing without regenerating fixture
     - `shopService.test.ts`의 `런타임 repair SUT 골든 교차검증`이 만드는 item에 `enchanted: false`·`adjustment: 0`과 나머지 새 필드를 채운다. `packages/shared/src/oracle/fixtures/repair.json`은 바꾸지 않는다(P3).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/economy/` 통과(기존 골든 교차검증 포함)
-  - [ ] `git diff --exit-code packages/shared/src/oracle/fixtures/repair.json` exit 0 (fixture 불변)
-  - [ ] `grep -n 'objnum' packages/server/src/economy/shopService.ts`가 exit 1이고 출력이 없다
-  - [ ] 하향 테스트가 굴림 순서 broke → 하향 → 내구도를 `seqRng` 소비 개수로 검증한다
-  - [ ] `pnpm --filter server type-check` 통과
+  - [x] `pnpm --filter server exec vitest run src/economy/` 통과(기존 골든 교차검증 포함)
+  - [x] `git diff --exit-code packages/shared/src/oracle/fixtures/repair.json` exit 0 (fixture 불변)
+  - [x] `grep -n 'objnum' packages/server/src/economy/shopService.ts`가 exit 1이고 출력이 없다
+  - [x] 하향 테스트가 굴림 순서 broke → 하향 → 내구도를 `seqRng` 소비 개수로 검증한다
+  - [x] `pnpm --filter server type-check` 통과
+- **Done**: 5ce062841004cd52c522698725949e8dde48ea07
 - **Commit**: `feat(server): 수리에 인챈트 하향 굴림을 넣고 상점 품목의 objnum을 뺀다`
 
 ### [ ] Story 3: 상점 와이어 계약(item:shop, shop 이벤트 3종, v32)
