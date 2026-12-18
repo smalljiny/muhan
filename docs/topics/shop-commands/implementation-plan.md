@@ -186,21 +186,22 @@
 - **Done**: 3d0a27f8cca365e7cf3c6ddcfa9a0cdd1596bfa8
 - **Commit**: `feat(server): 상점 명령을 명령 레지스트리와 라이브 월드에 연결한다`
 
-### [ ] Story 8: 입력란 상점 명령 해석(interpretShopCommand)
+### [x] Story 8: 입력란 상점 명령 해석(interpretShopCommand)
 - **Type**: tdd
 - **Goal**: 입력란 문장 `품목`·`<물건> [n] 사|팔아|가치|가격|수리`를 `item:shop` 명령 또는 원문 로컬 거부로 푼다(스펙 §3.6, P5).
 - **Tasks**:
-  - [ ] T8.1 — Add interpretShopCommand for list, buy, sell, value, repair
+  - [x] T8.1 — Add interpretShopCommand for list, buy, sell, value, repair
     - `packages/client/src/commandLine/interpretShopCommand.ts`. handler 이름(`list`·`buy`·`sell`·`value`·`repair`) → action. list는 인자를 버린다. 그 밖은 첫 인자만 `toArgNameForm`으로 풀고(32자 자르기·서수 1 생략) 둘째 이후 인자는 버린다. 인자가 없으면 target 없이 보낸다.
     - 서수 범위 밖: 사는 "그런 물건은 팔지 않습니다.", 그 밖은 "당신은 그런 물건을 갖고 있지 않습니다."로 로컬 거부. 머리 주석에 P5 차이를 적는다.
-  - [ ] T8.2 — Register shop handlers in interpretCommandLine HANDLERS
+  - [x] T8.2 — Register shop handlers in interpretCommandLine HANDLERS
     - `oracleVerbTable.ts`는 고치지 않는다(품목·사·팔아·가치·가격·수리 매핑이 이미 있다).
-  - [ ] T8.3 — Test verbs, ordinals, truncation, and local rejects
+  - [x] T8.3 — Test verbs, ordinals, truncation, and local rejects
     - `interpretShopCommand.test.ts`·`interpretCommandLine` 테스트: `품목`, `칼 사`, `칼 2 팔아`, `칼 가격`(value), 인자 없는 `수리`, 서수 0·100 로컬 거부 문구, 33자 이름 자르기.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/` 통과
-  - [ ] `git diff --exit-code packages/client/src/commandLine/oracleVerbTable.ts` exit 0 (동사 표 불변)
-  - [ ] `pnpm --filter client type-check` 통과
+  - [x] `pnpm --filter client exec vitest run src/commandLine/` 통과
+  - [x] `git diff --exit-code packages/client/src/commandLine/oracleVerbTable.ts` exit 0 (동사 표 불변)
+  - [x] `pnpm --filter client type-check` 통과
+- **Done**: c5b9d2a79973518c3fd170808535828b144f0f22
 - **Commit**: `feat(client): 입력란에서 상점 명령 5종을 해석해 보낸다`
 
 ### [ ] Story 9: 상점 결과·관찰 로그 문구(describeShopEvent)
