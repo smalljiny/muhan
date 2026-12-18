@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 import { buyPrice, mobBuyPrice, repairCost, approve, goldenFixtureSchema } from 'shared'
 import { seqRng } from '../combat/dice.testutil.js'
+import { ARMOR, BODY } from '../items/taxonomy.js'
 import {
   buy,
   purchase,
@@ -23,7 +24,6 @@ import {
  */
 describe('shopService.buy', () => {
   const makeItem = (overrides: Partial<ShopItem> = {}): ShopItem => ({
-    objnum: 42,
     type: 3,
     value: 100,
     shotscur: 0,
@@ -36,7 +36,7 @@ describe('shopService.buy', () => {
     const result = buy(char, item)
     expect(result.goldAfter).toBe(400)
     expect(buyPrice(item.value)).toBe(100)
-    expect(result.item).toEqual({ objnum: 42, type: 3, value: 100, shotscur: 0 })
+    expect(result.item).toEqual({ type: 3, value: 100, shotscur: 0 })
   })
 
   it('클론은 입력과 다른 별개 객체다(원본 참조 아님)', () => {
@@ -49,17 +49,16 @@ describe('shopService.buy', () => {
 
   it('재고 원본 무소진: 입력 shopItem은 변이되지 않는다(deep-equal 불변)', () => {
     const char: BuyerState = { gold: 999, invCount: 0 }
-    const item = makeItem({ objnum: 7, type: 2, value: 250, shotscur: 3 })
-    const snapshot = { objnum: 7, type: 2, value: 250, shotscur: 3 }
+    const item = makeItem({ type: 2, value: 250, shotscur: 3 })
+    const snapshot = { type: 2, value: 250, shotscur: 3 }
     buy(char, item)
     expect(item).toEqual(snapshot)
   })
 
   it('클론 필드 충실도: 모든 좁은 필드가 정확히 복사된다', () => {
     const char: BuyerState = { gold: 1000, invCount: 0 }
-    const item = makeItem({ objnum: 88, type: 9, value: 42, shotscur: 12 })
+    const item = makeItem({ type: 9, value: 42, shotscur: 12 })
     const { item: clone } = buy(char, item)
-    expect(clone.objnum).toBe(88)
     expect(clone.type).toBe(9)
     expect(clone.value).toBe(42)
     expect(clone.shotscur).toBe(12)
@@ -70,9 +69,11 @@ describe('shopService.buy', () => {
     // 호출자가 완전한 인스턴스를 넘겨도 _id·owner 같은 여분 필드는 클론에서 제거된다.
     const wide = { objnum: 5, type: 1, value: 50, shotscur: 0, _id: 'x', owner: 'c1' }
     const { item: clone } = buy(char, wide)
-    expect(clone).toEqual({ objnum: 5, type: 1, value: 50, shotscur: 0 })
+    expect(clone).toEqual({ type: 1, value: 50, shotscur: 0 })
     expect('_id' in clone).toBe(false)
     expect('owner' in clone).toBe(false)
+    // D4: 템플릿 번호는 가격 게이트 입력이 아니므로 클론에 싣지 않는다.
+    expect('objnum' in clone).toBe(false)
   })
 
   it('gold<value: insufficient-gold로 거부한다', () => {
@@ -126,7 +127,6 @@ describe('shopService.buy', () => {
  */
 describe('shopService.purchase', () => {
   const makeItem = (overrides: Partial<ShopItem> = {}): ShopItem => ({
-    objnum: 42,
     type: 3,
     value: 100,
     shotscur: 0,
@@ -139,7 +139,7 @@ describe('shopService.purchase', () => {
     const result = purchase(char, item)
     expect(mobBuyPrice(item.value)).toBe(100)
     expect(result.goldAfter).toBe(400)
-    expect(result.item).toEqual({ objnum: 42, type: 3, value: 100, shotscur: 0 })
+    expect(result.item).toEqual({ type: 3, value: 100, shotscur: 0 })
   })
 
   it('클론은 입력과 다른 별개 객체다(원본 참조 아님)', () => {
@@ -152,8 +152,8 @@ describe('shopService.purchase', () => {
 
   it('무한 재고: 입력 템플릿 아이템은 변이되지 않는다(deep-equal 불변)', () => {
     const char: BuyerState = { gold: 999, invCount: 0 }
-    const item = makeItem({ objnum: 7, type: 2, value: 250, shotscur: 3 })
-    const snapshot = { objnum: 7, type: 2, value: 250, shotscur: 3 }
+    const item = makeItem({ type: 2, value: 250, shotscur: 3 })
+    const snapshot = { type: 2, value: 250, shotscur: 3 }
     purchase(char, item)
     expect(item).toEqual(snapshot)
   })
@@ -162,9 +162,11 @@ describe('shopService.purchase', () => {
     const char: BuyerState = { gold: 500, invCount: 0 }
     const wide = { objnum: 5, type: 1, value: 50, shotscur: 0, _id: 'x', owner: 'c1' }
     const { item: clone } = purchase(char, wide)
-    expect(clone).toEqual({ objnum: 5, type: 1, value: 50, shotscur: 0 })
+    expect(clone).toEqual({ type: 1, value: 50, shotscur: 0 })
     expect('_id' in clone).toBe(false)
     expect('owner' in clone).toBe(false)
+    // D4: 템플릿 번호는 가격 게이트 입력이 아니므로 클론에 싣지 않는다.
+    expect('objnum' in clone).toBe(false)
   })
 
   it('가격 하한: value=5여도 price=mobBuyPrice=10이다(max(10,value))', () => {
@@ -187,7 +189,7 @@ describe('shopService.purchase', () => {
     const item = makeItem({ value: 5 })
     const result = purchase(char, item)
     expect(result.goldAfter).toBe(0)
-    expect(result.item).toEqual({ objnum: 42, type: 3, value: 5, shotscur: 0 })
+    expect(result.item).toEqual({ type: 3, value: 5, shotscur: 0 })
   })
 
   it('gold<price: insufficient-gold로 거부한다', () => {
@@ -347,7 +349,14 @@ describe('shopService.sell', () => {
 
   it('입력 아이템은 변이되지 않는다(deep-equal 불변)', () => {
     const item = makeItem({ value: 100, type: 0, shotsmax: 80, shotscur: 11 })
-    const snapshot = { value: 100, type: 0, shotscur: 11, shotsmax: 80, onewev: false, hasContents: false }
+    const snapshot = {
+      value: 100,
+      type: 0,
+      shotscur: 11,
+      shotsmax: 80,
+      onewev: false,
+      hasContents: false,
+    }
     sell({ gold: 0 }, item, { rng: seqRng([1]) })
     expect(item).toEqual(snapshot)
   })
@@ -386,12 +395,26 @@ function dispatchPawn(input: PawnCaseInput): { rejectReason: string | null; payo
 }
 
 /**
+ * 비인챈트 수리 입력의 인챈트 필드 기본값 — 하향 굴림이 끼어들지 않는다(enchanted false·adjustment 0).
+ * 기존 2-굴림 테스트와 골든 교차검증(repair.json은 전부 비인챈트, 계획 P3)이 공유한다.
+ */
+const NON_ENCHANTED = {
+  type: ARMOR,
+  wearflag: BODY,
+  armor: 0,
+  pdice: 0,
+  adjustment: 0,
+  enchanted: false,
+} as const
+
+/**
  * 아이템 수리 순수 함수 단위 테스트 — repair(A8 §8 RREPAI, command8.c)는 수리비 선차감 후
  * piety 보정 실패 굴림을 던진다. 실패 시 환불(net 0)+파괴, 성공 시 내구도 복원(shotsmax*mrand(5,9)/10,
  * 곱한 뒤 버림). RNG 순서: broke(1,100) 먼저, 성공 시에만 durability(5,9). 실패는 굴림 1회, 성공은 2회.
  */
 describe('shopService.repair', () => {
   const makeItem = (overrides: Partial<RepairItem> = {}): RepairItem => ({
+    ...NON_ENCHANTED,
     value: 100,
     shotscur: 0,
     shotsmax: 80,
@@ -412,7 +435,7 @@ describe('shopService.repair', () => {
     const result = repair(char, makeItem({ shotscur: 0 }), { rng: seqRng([16, 5]) })
     expect(result.broke).toBe(16)
     expect(result.broken).toBe(false)
-    expect(result.item).toEqual({ value: 100, shotscur: 40, shotsmax: 80 })
+    expect(result.item).toEqual({ ...NON_ENCHANTED, value: 100, shotscur: 40, shotsmax: 80 })
     expect(result.goldAfter).toBe(475)
   })
 
@@ -516,7 +539,7 @@ describe('shopService.repair', () => {
     const char = { gold: 500, piety: 10 }
     const charSnapshot = { gold: 500, piety: 10 }
     const item = makeItem({ value: 100, shotscur: 0, shotsmax: 80 })
-    const itemSnapshot = { value: 100, shotscur: 0, shotsmax: 80 }
+    const itemSnapshot = { ...NON_ENCHANTED, value: 100, shotscur: 0, shotsmax: 80 }
     repair(char, item, { rng: seqRng([15]) })
     expect(char).toEqual(charSnapshot)
     expect(item).toEqual(itemSnapshot)
@@ -526,7 +549,7 @@ describe('shopService.repair', () => {
     const char = { gold: 500, piety: 10 }
     const charSnapshot = { gold: 500, piety: 10 }
     const item = makeItem({ value: 100, shotscur: 1, shotsmax: 80 })
-    const itemSnapshot = { value: 100, shotscur: 1, shotsmax: 80 }
+    const itemSnapshot = { ...NON_ENCHANTED, value: 100, shotscur: 1, shotsmax: 80 }
     const result = repair(char, item, { rng: seqRng([50, 5]) })
     expect(char).toEqual(charSnapshot)
     expect(item).toEqual(itemSnapshot)
@@ -555,6 +578,7 @@ function dispatchRepair(input: RepairCaseInput): {
 } {
   const char = { gold: 1_000_000, piety: input.piety }
   const item: RepairItem = {
+    ...NON_ENCHANTED,
     value: input.value,
     shotscur: input.shotscur,
     shotsmax: input.shotsmax,
@@ -569,7 +593,8 @@ function dispatchRepair(input: RepairCaseInput): {
       newShotscur: result.item ? result.item.shotscur : null,
     }
   } catch (err) {
-    if (err instanceof ShopRejectError) return { broken: true, cost: repairCost(input.value), newShotscur: null }
+    if (err instanceof ShopRejectError)
+      return { broken: true, cost: repairCost(input.value), newShotscur: null }
     throw err
   }
 }
@@ -626,44 +651,64 @@ describe('shopService 입력 가드(음의 정수·소수·NaN 거부)', () => {
   }
 
   it('buy: 음의 value를 invalid-input으로 거부한다', () => {
-    expectInvalidInput(() => buy({ gold: 500, invCount: 0 }, { objnum: 1, type: 3, value: -100, shotscur: 0 }))
+    expectInvalidInput(() => buy({ gold: 500, invCount: 0 }, { type: 3, value: -100, shotscur: 0 }))
   })
 
   it('buy: 음의 gold를 invalid-input으로 거부한다', () => {
-    expectInvalidInput(() => buy({ gold: -1, invCount: 0 }, { objnum: 1, type: 3, value: 100, shotscur: 0 }))
+    expectInvalidInput(() => buy({ gold: -1, invCount: 0 }, { type: 3, value: 100, shotscur: 0 }))
   })
 
   it('buy: 소수 invCount를 invalid-input으로 거부한다(비정수 arm)', () => {
-    expectInvalidInput(() => buy({ gold: 500, invCount: 1.5 }, { objnum: 1, type: 3, value: 100, shotscur: 0 }))
+    expectInvalidInput(() =>
+      buy({ gold: 500, invCount: 1.5 }, { type: 3, value: 100, shotscur: 0 }),
+    )
   })
 
   it('purchase: 음의 value를 invalid-input으로 거부한다', () => {
-    expectInvalidInput(() => purchase({ gold: 500, invCount: 0 }, { objnum: 1, type: 3, value: -100, shotscur: 0 }))
+    expectInvalidInput(() =>
+      purchase({ gold: 500, invCount: 0 }, { type: 3, value: -100, shotscur: 0 }),
+    )
   })
 
   it('purchase: NaN gold를 invalid-input으로 거부한다(비정수 arm)', () => {
-    expectInvalidInput(() => purchase({ gold: Number.NaN, invCount: 0 }, { objnum: 1, type: 3, value: 100, shotscur: 0 }))
+    expectInvalidInput(() =>
+      purchase({ gold: Number.NaN, invCount: 0 }, { type: 3, value: 100, shotscur: 0 }),
+    )
   })
 
   it('sell: 음의 value를 invalid-input으로 거부한다(rng 미소비)', () => {
-    const item: PawnItem = { value: -100, type: 13, shotscur: 0, shotsmax: 0, onewev: false, hasContents: false }
+    const item: PawnItem = {
+      value: -100,
+      type: 13,
+      shotscur: 0,
+      shotsmax: 0,
+      onewev: false,
+      hasContents: false,
+    }
     expectInvalidInput(() => sell({ gold: 0 }, item, { rng: seqRng([]) }))
   })
 
   it('sell: 음의 shotscur를 invalid-input으로 거부한다', () => {
-    const item: PawnItem = { value: 100, type: 13, shotscur: -1, shotsmax: 0, onewev: false, hasContents: false }
+    const item: PawnItem = {
+      value: 100,
+      type: 13,
+      shotscur: -1,
+      shotsmax: 0,
+      onewev: false,
+      hasContents: false,
+    }
     expectInvalidInput(() => sell({ gold: 0 }, item, { rng: seqRng([]) }))
   })
 
   it('repair: 음의 value로 gold가 증가하지 않고 invalid-input으로 거부한다(gold 생성 벡터 차단)', () => {
     // repairCost(-40)=trunc(-40/4)=-10이면 gold<cost가 false라 진행하고, 성공 시 gold-cost=110으로
     // gold가 오히려 증가한다(gold 생성). 가드가 이를 진입점에서 차단해야 한다.
-    const item: RepairItem = { value: -40, shotscur: 1, shotsmax: 80 }
+    const item: RepairItem = { ...NON_ENCHANTED, value: -40, shotscur: 1, shotsmax: 80 }
     expectInvalidInput(() => repair({ gold: 100, piety: 10 }, item, { rng: seqRng([]) }))
   })
 
   it('repair: 음의 piety를 invalid-input으로 거부한다', () => {
-    const item: RepairItem = { value: 100, shotscur: 1, shotsmax: 80 }
+    const item: RepairItem = { ...NON_ENCHANTED, value: 100, shotscur: 1, shotsmax: 80 }
     expectInvalidInput(() => repair({ gold: 500, piety: -1 }, item, { rng: seqRng([]) }))
   })
 })

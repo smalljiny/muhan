@@ -19,26 +19,27 @@
 
 ## Story List
 
-### [ ] Story 1: 상점 방 플래그·ONOFIX 상수, 구매 플래그 전이, 사 전용 개수 계산
+### [x] Story 1: 상점 방 플래그·ONOFIX 상수, 구매 플래그 전이, 사 전용 개수 계산
 - **Type**: tdd
 - **Goal**: 상점 판정과 사 복제에 필요한 상수·전이·개수 계산을 순수 함수로 더하고, 실데이터의 상점 방 배치를 테스트로 고정한다.
 - **Tasks**:
-  - [ ] T1.1 — Add RSHOPP=0, RPAWNS=2, RREPAI=7 to world/roomFlags.ts
+  - [x] T1.1 — Add RSHOPP=0, RPAWNS=2, RREPAI=7 to world/roomFlags.ts
     - `packages/server/src/world/roomFlags.ts`. 기존 상수와 같은 형식(mtype.h 줄 근거 주석)으로 단다. 헤더 주석의 비트 충돌 설명에 RDUMPR(1)과 겹치지 않음을 적는다.
-  - [ ] T1.2 — Add ONOFIX=15 to items/flags.ts
+  - [x] T1.2 — Add ONOFIX=15 to items/flags.ts
     - `packages/server/src/items/flags.ts`. 기존 OENCHA(14)·ONEWEV(50)와 같은 형식이다.
-  - [ ] T1.3 — Add buyTransition to items/flagTransitions.ts
+  - [x] T1.3 — Add buyTransition to items/flagTransitions.ts
     - OPERM2·OPERMT·OTEMPP를 조건 없이 해제한다(command7.c:213-215). OHIDDN 등 다른 비트는 유지한다.
     - 테스트: `packages/server/src/items/flagTransitions.test.ts`(없으면 새로 만든다)에 세 비트가 모두 꺼지고 나머지 비트가 그대로임을 확인하는 케이스를 둔다.
-  - [ ] T1.4 — Add buyInvCount to items/carryState.ts
+  - [x] T1.4 — Add buyInvCount to items/carryState.ts
     - `buyInvCount(inventory)` = 착용 수 + `min(200, 미착용 수)`. 보따리 내용물(OCONTN의 shotscur)은 세지 않는다(오라클 `count_inv(ply, 0)`, 스펙 D6). 기존 `carryState`(count_inv(-1))는 바꾸지 않는다.
     - 테스트: 착용 2 + 미착용 3 → 5, 미착용 250 → 착용 수 + 200, 내용물 있는 보따리 1개 → 1(내용물 제외).
-  - [ ] T1.5 — Pin real shop room layout in a data test
+  - [x] T1.5 — Pin real shop room layout in a data test
     - `packages/server/src/world/shopRooms.data.test.ts`: `loadWorldGraph`로 저장소의 `data/world`를 읽어 RSHOPP 방 17곳(618,715,1010,1012,1023,1029,1031,1044,1046,1048,1071,1077,2651,3188,3297,3374,3476)이 모두 `roomId+1` 방을 가지는지, RPAWNS 방이 1004 하나, RREPAI 방이 1025 하나인지 `hasFlag`로 확인한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/items/flagTransitions.test.ts src/items/carryState.test.ts src/world/shopRooms.data.test.ts` 통과
-  - [ ] 기존 `carryState` 동작 보존: `carryState.test.ts`의 기존 케이스가 수정 없이 통과
-  - [ ] `pnpm --filter server type-check` 통과
+  - [x] `pnpm --filter server exec vitest run src/items/flagTransitions.test.ts src/items/carryState.test.ts src/world/shopRooms.data.test.ts` 통과
+  - [x] 기존 `carryState` 동작 보존: `carryState.test.ts`의 기존 케이스가 수정 없이 통과
+  - [x] `pnpm --filter server type-check` 통과
+- **Done**: 9bba90bbe266a872465a5dee903c18e1b9be5111
 - **Commit**: `feat(server): 상점 방 플래그와 ONOFIX 상수, 구매 전이·개수 계산을 더한다`
 
 ### [ ] Story 2: shopService 수리 인챈트 하향과 ShopItem.objnum 제거
