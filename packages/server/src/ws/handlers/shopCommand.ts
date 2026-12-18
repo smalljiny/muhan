@@ -271,7 +271,8 @@ function runValue(scene: ShopScene): HandlerResult {
 
 /**
  * 수리 — 전 단계(대상 → RREPAI → 해석) → 은신 해제(c8:232) → 후 단계(ONOFIX → 종류 → 멀쩡) →
- * shopService.repair → 관찰 handover → 파손이면 인벤 제거·관찰 broken, 아니면 물건 갱신 → 본인 결과.
+ * shopService.repair → finishRepair(파손이면 관찰 handover → 인벤 제거 → 관찰 broken, 아니면 갱신 문서 검증 →
+ * 관찰 handover → 물건 갱신) → 본인 결과.
  */
 function runRepair(scene: ShopScene): HandlerResult {
   const { deps } = scene
