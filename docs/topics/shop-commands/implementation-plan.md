@@ -68,27 +68,28 @@
 - **Done**: 5ce062841004cd52c522698725949e8dde48ea07
 - **Commit**: `feat(server): 수리에 인챈트 하향 굴림을 넣고 상점 품목의 objnum을 뺀다`
 
-### [ ] Story 3: 상점 와이어 계약(item:shop, shop 이벤트 3종, v32)
+### [x] Story 3: 상점 와이어 계약(item:shop, shop 이벤트 3종, v32)
 - **Type**: tdd
 - **Goal**: 명령 `item:shop`과 이벤트 `shop:list`·`shop:result`·`shop:observed`를 Zod 스키마로 열고 PROTOCOL_VERSION을 32로 올린다(스펙 §3.2, D2).
 - **Tasks**:
-  - [ ] T3.1 — Add item:shop variant to clientCommandSchema
+  - [x] T3.1 — Add item:shop variant to clientCommandSchema
     - `packages/shared/src/protocol/commands.ts`. `shopActionSchema = z.enum(['list','buy','sell','value','repair'])`를 export한다. 필드: `action`, `target: targetOrdinalPayloadSchema.shape.target.optional()`, `ordinal: targetOrdinalPayloadSchema.shape.ordinal`, `id`(기존 명령 id 스키마). 와이어는 list에도 target을 허용한다(서버가 무시한다).
-  - [ ] T3.2 — Add protocol/shopEvents.ts with three event schemas
+  - [x] T3.2 — Add protocol/shopEvents.ts with three event schemas
     - `shop:list{items: {name: string, price: int ≥ 0}[]}`.
     - `shop:result{action: buy|sell|value|repair, item: string(min 1), amount: int ≥ 0, lucky?, broken?, downgraded?, valueKind?: 'pawn'|'repair'}` — refine: `lucky`는 sell만, `broken`·`downgraded`는 repair만, `valueKind`는 value에서 필수이고 그 밖에서는 불허, `broken`과 `downgraded`는 동시에 true일 수 없다.
     - `shop:observed{action: buy|sell|value|repair, actor: occupantRefShape, item: string(min 1), phase?: 'handover'|'broken'}` — refine: repair에서 phase 필수, 그 밖에서는 불허.
     - 헤더 주석에 P2(`downgraded`) 근거를 적는다.
-  - [ ] T3.3 — Wire shop events into events union, index, and bump version to 32
+  - [x] T3.3 — Wire shop events into events union, index, and bump version to 32
     - `packages/shared/src/protocol/events.ts` union(문 이벤트 옆), `protocol/index.ts` export, `version.ts` 32, `version.test.ts` 기대값 32.
-  - [ ] T3.4 — Register shop events in client exhaustive Records
+  - [x] T3.4 — Register shop events in client exhaustive Records
     - `packages/client/src/transport/errorLifetime.ts` `CLEARS_TRANSIENT_ERROR`: `shop:list`·`shop:result` true, `shop:observed` false. `packages/client/src/components/combatLogFilter.ts`: 세 타입 모두 false. 이 둘이 없으면 클라이언트 컴파일이 깨지므로 이 Story에 포함한다.
-  - [ ] T3.5 — Test command and event schemas
+  - [x] T3.5 — Test command and event schemas
     - `packages/shared/src/protocol/shopEvents.test.ts`·명령 스키마 테스트(기존 `commands` 테스트 파일 관례): 정상 형태 통과, `target` 길이 상한 초과·서수 0/100 거부, refine 위반(sell 아닌 lucky, value에 valueKind 없음, repair observed에 phase 없음, buy observed에 phase 있음) 거부.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/` 통과(`PROTOCOL_VERSION`이 32)
-  - [ ] `pnpm --filter shared type-check`·`pnpm --filter client type-check`·`pnpm --filter server type-check` 통과
-  - [ ] refine 위반 케이스 각각이 `safeParse(...).success === false`로 테스트된다
+  - [x] `pnpm --filter shared exec vitest run src/protocol/` 통과(`PROTOCOL_VERSION`이 32)
+  - [x] `pnpm --filter shared type-check`·`pnpm --filter client type-check`·`pnpm --filter server type-check` 통과
+  - [x] refine 위반 케이스 각각이 `safeParse(...).success === false`로 테스트된다
+- **Done**: 0a2eed024e9007596c8bb85f0681132cf3333be0
 - **Commit**: `feat(shared): 상점 명령과 결과·관찰 이벤트를 더하고 프로토콜을 v32로 올린다`
 
 ### [ ] Story 4: 상점 판정 표와 원문 문구(shopGates.ts)
