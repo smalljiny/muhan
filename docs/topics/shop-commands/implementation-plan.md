@@ -113,30 +113,31 @@
 - **Done**: 4c2bf7c80cdfe702cf53e18cc73b8e1dda3ad169
 - **Commit**: `feat(server): 상점 명령 판정 순서와 원문 거부 문구를 더한다`
 
-### [ ] Story 5: 상점 deps·상태 변경·관찰 통지(shopDeps·shopTrade·shopObservers)
+### [x] Story 5: 상점 deps·상태 변경·관찰 통지(shopDeps·shopTrade·shopObservers)
 - **Type**: tdd
 - **Goal**: 사·팔아·수리의 상태 변경과 write-behind 마킹을 "더하는 쪽 먼저" 순서로 구현하고, 상점 deps 묶음과 관찰 통지 헬퍼를 둔다(스펙 §3.5, D5, D8).
 - **Tasks**:
-  - [ ] T5.1 — Add ShopHandlerDeps and assembleShopDeps in ws/shopDeps.ts
+  - [x] T5.1 — Add ShopHandlerDeps and assembleShopDeps in ws/shopDeps.ts
     - `assembleShopDeps(castDeps, itemDeps, resolveRoomById)` — 받은 인스턴스를 참조 그대로 싣는다(`assembleDoorDeps` 선례). 필드: `liveRegistry`·`resolveRoom`·`now`·`rng`·`releaseStealth`·`sendToRoom`·`resolveCharacterName`·`resolveActorFlags`·`logger`(cast), `markCharacterDirty`·`markObjectDirty`·`markObjectDeleted`·`newObjectId`(item), `resolveRoomById`.
     - 테스트 `shopDeps.test.ts`: 각 필드가 입력 인스턴스와 같은 참조인지 확인한다.
-  - [ ] T5.2 — Add notifyShopObservers in ws/handlers/shopObservers.ts
+  - [x] T5.2 — Add notifyShopObservers in ws/handlers/shopObservers.ts
     - `notifyDoorObservers`와 같은 모양: 본인 제외, `actorObservedFor`로 투명 행위자 생략, 이름 미해석이면 생략, `isolateCall`로 전송 격리. repair는 phase를 싣는다.
-  - [ ] T5.3 — Implement applyBuy, applySell, applyRepair, applyRepairBroken in shopTrade.ts
+  - [x] T5.3 — Implement applyBuy, applySell, applyRepair, applyRepairBroken in shopTrade.ts
     - `packages/server/src/ws/handlers/shopTrade.ts`.
     - applyBuy: `toOwnedObject({ ...stockItem, contains: [] }, characterId, deps.newObjectId(), buyTransition)` — 변환 실패면 로그 + `error{internal}`, 상태 불변. 성공이면 인벤 삽입(`insertById`)과 금화 차감을 한 번에 register → `markObjectDirty(doc)` → `markCharacterDirty`. 반환 `[inventory:added, character:stats]`. 창고 방 `items`는 바꾸지 않는다.
     - applySell: 금화 가산 + 인벤 제거를 한 번에 register → `markCharacterDirty` → `markObjectDeleted(id)`. 반환 `[inventory:removed, character:stats]`.
     - applyRepair: 물건 갱신(shotscur·shotsmax·armor·pdice·adjustment, 하향이면 `F_CLR(flags, OENCHA)`) + 금화 차감 register → `markObjectDirty` → `markCharacterDirty`. 반환 `[inventory:updated, character:stats]`.
     - applyRepairBroken: 인벤 제거 register(금화 불변) → `markObjectDeleted`. 반환 `[inventory:removed]`.
     - `character:stats`는 register 전에 새 문서로 만든다(`get.ts` pickUpMoney 선례). 기존 문서·배열은 바꾸지 않고 새 객체로 교체한다.
-  - [ ] T5.4 — Test mutation order, events, and immutability for each apply function
+  - [x] T5.4 — Test mutation order, events, and immutability for each apply function
     - `shopTrade.test.ts`: 호출 순서 기록용 가짜 deps로 register → 마킹 순서를 확인한다. 사 복제본에 내용물이 없고 `_id`가 새 값이며 OPERM2·OPERMT·OTEMPP가 꺼졌는지, 창고 물건과 원 인벤 배열이 그대로인지 확인한다. 관찰 통지 테스트는 투명 행위자 생략·한 관찰자 송신 실패 뒤 계속 송신을 다룬다(`shopObservers.test.ts`).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/shopDeps.test.ts src/ws/handlers/shopTrade.test.ts src/ws/handlers/shopObservers.test.ts` 통과
-  - [ ] 스펙 §3.5 표의 네 행 각각의 register·마킹 순서와 이벤트 목록이 테스트로 고정된다
-  - [ ] 창고 물건 불변 검증: 사 뒤 창고 방 `items` 길이와 원 물건의 `contains`가 그대로임을 테스트가 확인한다
-  - [ ] 라우터 import 없음: `grep -n 'router.js' packages/server/src/ws/shopDeps.ts packages/server/src/ws/handlers/shopTrade.ts packages/server/src/ws/handlers/shopObservers.ts`가 exit 1이고 출력이 없다
-  - [ ] `pnpm --filter server type-check` 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/shopDeps.test.ts src/ws/handlers/shopTrade.test.ts src/ws/handlers/shopObservers.test.ts` 통과
+  - [x] 스펙 §3.5 표의 네 행 각각의 register·마킹 순서와 이벤트 목록이 테스트로 고정된다
+  - [x] 창고 물건 불변 검증: 사 뒤 창고 방 `items` 길이와 원 물건의 `contains`가 그대로임을 테스트가 확인한다
+  - [x] 라우터 import 없음: `grep -n 'router.js' packages/server/src/ws/shopDeps.ts packages/server/src/ws/handlers/shopTrade.ts packages/server/src/ws/handlers/shopObservers.ts`가 exit 1이고 출력이 없다
+  - [x] `pnpm --filter server type-check` 통과
+- **Done**: 2a0352d7e27fb628c09f494cb06d98d954d86a5a
 - **Commit**: `feat(server): 상점 거래의 상태 변경·영속 마킹과 관찰 통지를 더한다`
 
 ### [ ] Story 6: item:shop 명령 흐름(shopCommand.ts)
