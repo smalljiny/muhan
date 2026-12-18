@@ -92,24 +92,25 @@
 - **Done**: 0a2eed024e9007596c8bb85f0681132cf3333be0
 - **Commit**: `feat(shared): 상점 명령과 결과·관찰 이벤트를 더하고 프로토콜을 v32로 올린다`
 
-### [ ] Story 4: 상점 판정 표와 원문 문구(shopGates.ts)
+### [x] Story 4: 상점 판정 표와 원문 문구(shopGates.ts)
 - **Type**: tdd
 - **Goal**: 명령별 판정 순서를 은신 해제 전·후 두 단계의 순수 게이트 배열로 옮기고 원문 거부 문구를 한곳에 둔다(스펙 §3.3, P4).
 - **Tasks**:
-  - [ ] T4.1 — Add SHOP_MESSAGES with original strings and line numbers
+  - [x] T4.1 — Add SHOP_MESSAGES with original strings and line numbers
     - `packages/server/src/ws/shopGates.ts`. 스펙 §3.3 표의 문구 전부와 `ShopRejectReason` → 문구 매핑(`insufficient-gold`는 사·수리 문구가 다르다, `count-limit`과 무게 초과는 같은 문구). 원문 대조는 `iconv -f euc-kr -t utf-8 -c legacy/muhan/src/command7.c`·`command8.c`로 하고 키마다 줄 번호 주석을 단다. 조사는 병기한다(문 명령 P5 선례).
-  - [ ] T4.2 — Implement pre-release and post-release gate tables per action
+  - [x] T4.2 — Implement pre-release and post-release gate tables per action
     - 입력: 액션, 방 flags, 대상 인자, 창고 방(`RoomNode | undefined`), 관찰자 flags, 소지품. 출력: 거부 문구 또는 해석 결과(창고 물건·소지품 물건).
     - list: RSHOPP → 창고 방(해제 없음). buy(전 단계만): RSHOPP → 대상 → 창고 → `resolveRoomItem` 해석. sell: 전 단계 RPAWNS → 대상 / 후 단계 `resolveUnwornObject` 해석. value: 전 단계 RPAWNS·RREPAI 중 하나 → 대상 / 후 단계 해석. repair: 전 단계 대상 → RREPAI → 해석 / 후 단계 ONOFIX → 무기·방어구 → "아직 멀쩡"(`shotscur > max(3, trunc(shotsmax/10))`).
     - 금화·무게·개수·팔아 거부 cascade는 `shopService`와 핸들러가 맡는다(이 모듈은 부수효과도 rng도 없다).
     - 빈 문자열 대상은 `undefined`와 같게 본다.
-  - [ ] T4.3 — Test every gate in order with inputs that pass all earlier gates
+  - [x] T4.3 — Test every gate in order with inputs that pass all earlier gates
     - `packages/server/src/ws/shopGates.test.ts`. 거부마다 앞선 게이트를 모두 통과하는 입력으로 만든다(다층 Guard 원칙). 수리는 대상 검사가 방 검사보다 먼저인지, 값 명령은 RPAWNS·RREPAI 둘 다 통과하는지 확인한다. OINVIS 창고 물건이 해석되지 않는지, 착용품이 팔아 대상이 되지 않는지 확인한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/shopGates.test.ts` 통과
-  - [ ] 스펙 §3.3 표의 거부 문구마다 그 문구를 기대하는 테스트가 하나 이상 있다
-  - [ ] 라우터 import 없음: `grep -n 'router.js' packages/server/src/ws/shopGates.ts`가 exit 1이고 출력이 없다
-  - [ ] `pnpm --filter server type-check` 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/shopGates.test.ts` 통과
+  - [x] 스펙 §3.3 표의 거부 문구마다 그 문구를 기대하는 테스트가 하나 이상 있다
+  - [x] 라우터 import 없음: `grep -n 'router.js' packages/server/src/ws/shopGates.ts`가 exit 1이고 출력이 없다
+  - [x] `pnpm --filter server type-check` 통과
+- **Done**: 4c2bf7c80cdfe702cf53e18cc73b8e1dda3ad169
 - **Commit**: `feat(server): 상점 명령 판정 순서와 원문 거부 문구를 더한다`
 
 ### [ ] Story 5: 상점 deps·상태 변경·관찰 통지(shopDeps·shopTrade·shopObservers)
