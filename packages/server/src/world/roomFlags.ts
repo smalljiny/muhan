@@ -6,15 +6,28 @@
  * magic/offensiveSpell.ts(방 상성)·combat/dot.ts·combat/healthPulse.ts(위험방 DoT·재생 주기)·
  * progression/regen.ts(회복실 가산)·ws/castGates.ts(시전 게이트 ④)가 이 모듈을 import해 중복을 없앤다.
  * 제물 방(RDUMPR 1)은 items/drop.ts가 쓴다.
+ * 상점 방 3종(RSHOPP·RPAWNS·RREPAI)은 상점 명령 판정이 쓴다. RDUMPR와 비트가 겹치지 않는다(mtype.h:304-308 순서 그대로).
  * moveGates.ts의 RNOKIL(11)·RSUVIV(36)·RONEPL(14)·RTWOPL(15)·RTHREE(16)와 비트 충돌 없음
  * (RNOMAG 17은 RTHREE 16 바로 위 — mtype.h 방 플래그 표 순서 그대로).
  */
+
+/**
+ * 상점 방 — RSHOPP bit 0(mtype.h:304 `Shoppe`). 품목·사의 진입 게이트. 진열 목록은 roomId+1 방(창고)에서 읽는다
+ * (command7.c list·buy).
+ */
+export const RSHOPP = 0
 
 /**
  * 제물 방 — RDUMPR bit 1(mtype.h:305 `Dump`). 버린 물건을 바닥에 두지 않고 없애며 제물 보상(gold+10·exp+2,
  * `모두` 버리기는 물건마다 gold+10)을 준다(command2.c:1336-1340 drop, drop_all_rom). items/drop.ts가 판정한다.
  */
 export const RDUMPR = 1
+
+/** 전당포 방 — RPAWNS bit 2(mtype.h:306 `Pawn Shoppe`). 팔아의 진입 게이트이고 가치는 RPAWNS·RREPAI 중 하나면 통과한다(command7.c sell·value). */
+export const RPAWNS = 2
+
+/** 수리점 방 — RREPAI bit 7(mtype.h:308 `Repair Shoppe`). 수리의 진입 게이트(command8.c repair). 가치도 이 방에서 허용한다(command7.c value). */
+export const RREPAI = 7
 
 /** 회복실 방 — RHEALR bit 13(mtype.h). 재생 +100 가산(player.c:592-593)과 `LT_HEALS` interval /3 가속. */
 export const RHEALR = 13

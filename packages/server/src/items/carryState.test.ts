@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { weightOf, type ContainedObject, type ObjectInstance } from 'shared'
-import { carryState, toWeightNode } from './carryState.js'
+import { buyInvCount, carryState, toWeightNode } from './carryState.js'
 import { makeObjectInstance } from './objectFixtures.testutil.js'
 import { flagsHex, makeItem, NO_FLAGS } from '../world/roomFixtures.testutil.js'
 import { OCONTN, OWTLES } from '../world/hexFlags.js'
@@ -190,5 +190,49 @@ describe('carryState', () => {
     const snapshot = structuredClone(live)
     carryState(live, NO_FLAGS)
     expect(live).toEqual(snapshot)
+  })
+})
+
+describe('buyInvCount — 사 전용 개수(착용 수 + min(200, 미착용 수), count_inv(ply, 0))', () => {
+  function worn(n: number): ObjectInstance[] {
+    return Array.from({ length: n }, (_, i) =>
+      makeObjectInstance({ _id: `w${i}`, slot: i, equipped: true }),
+    )
+  }
+  function loose(n: number): ObjectInstance[] {
+    return Array.from({ length: n }, (_, i) => makeObjectInstance({ _id: `l${i}` }))
+  }
+
+  it('빈 인벤이면 0', () => {
+    expect(buyInvCount([])).toBe(0)
+  })
+
+  it('착용 2 + 미착용 3 → 5', () => {
+    expect(buyInvCount([...worn(2), ...loose(3)])).toBe(5)
+  })
+
+  it('미착용 250이면 미착용은 200으로 잘리고 착용 수를 더한다', () => {
+    expect(buyInvCount([...worn(4), ...loose(250)])).toBe(204)
+  })
+
+  it('미착용 정확히 200이면 자르지 않는다(경계)', () => {
+    expect(buyInvCount(loose(200))).toBe(200)
+  })
+
+  it('내용물 있는 보따리 1개는 1로 센다(OCONTN shotscur 제외)', () => {
+    const bag = makeObjectInstance({
+      _id: 'bag',
+      shotscur: 7,
+      flags: flagsHex(OCONTN),
+      contains: [contained(), contained()],
+    })
+    expect(buyInvCount([bag])).toBe(1)
+  })
+
+  it('입력을 변형하지 않는다', () => {
+    const inventory = [...worn(1), ...loose(1)]
+    const snapshot = structuredClone(inventory)
+    buyInvCount(inventory)
+    expect(inventory).toEqual(snapshot)
   })
 })
