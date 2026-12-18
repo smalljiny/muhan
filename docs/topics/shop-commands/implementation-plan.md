@@ -166,23 +166,24 @@
 - **Done**: b77cbd7757c5021d6a81a1bdb2b95d1090198e28
 - **Commit**: `feat(server): 품목·사·팔아·가치·수리 명령 흐름을 처리한다`
 
-### [ ] Story 7: 상점 명령 레지스트리·라이브 월드 연결
+### [x] Story 7: 상점 명령 레지스트리·라이브 월드 연결
 - **Type**: tdd
 - **Goal**: `item:shop`을 라우터 레지스트리에 등록하고 라이브 wiring에서 방 번호 리졸버를 넘겨 실서버 조립 경로로 동작시킨다.
 - **Tasks**:
-  - [ ] T7.1 — Expose resolveRoomById from LiveWorldWiring
+  - [x] T7.1 — Expose resolveRoomById from LiveWorldWiring
     - `packages/server/src/ws/liveWorldWiring.ts`: 인터페이스 필드 1개 + 반환 객체 1줄만 더한다(현재 780줄, 800줄 이하 유지). 기존 지역 함수 인스턴스를 그대로 싣는다.
-  - [ ] T7.2 — Add shop to GameCommandDeps and register item:shop
+  - [x] T7.2 — Add shop to GameCommandDeps and register item:shop
     - `ws/router.ts`: `readonly shop?: ShopHandlerDeps`, `if (deps?.shop !== undefined) registry.set('item:shop', createShopHandler(deps.shop))`.
     - `ws/commandRegistryDeps.ts`: `CommandDepsWiring`에 `resolveRoomById`를 더하고 `shop: assembleShopDeps(wiring.castDeps, wiring.itemDeps, wiring.resolveRoomById)`. 가짜 wiring을 만드는 기존 테스트(`commandRegistryDeps.test.ts`, `handlers/get.all.test.ts` 등)에 필드를 채운다.
-  - [ ] T7.3 — Add router and live-world integration tests
+  - [x] T7.3 — Add router and live-world integration tests
     - `ws/router.shop.test.ts`: deps 있으면 `item:shop` 등록, 없으면 `unknown_type`.
     - `ws/shopLiveWorld.integration.test.ts`: 임시 `rooms.json` → `loadWorldGraph`(monsterInventoryDrop 통합 테스트 선례)로 상점 방+창고 방, 전당포 방, 수리점 방을 만들고 `createLiveWorldWiring` → `buildGameCommandDeps` → 레지스트리로 품목 → 사 → 가치 → 팔아 → 수리를 관통한다. `markObjectDirty`·`markCharacterDirty`·`markObjectDeleted`가 실제 마킹 seam에 기록되는지, 같은 방 다른 플레이어가 `shop:observed`를 받는지 확인한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/router.shop.test.ts src/ws/shopLiveWorld.integration.test.ts src/ws/commandRegistryDeps.test.ts` 통과
-  - [ ] `liveWorldWiring.ts` 800줄 이하 유지: `wc -l packages/server/src/ws/liveWorldWiring.ts` 값이 800 이하
-  - [ ] 새 순환 의존 없음: `pnpm deps:check` 오류 0건이고 `ws/router.ts`를 포함한 새 순환 경고가 늘지 않는다
-  - [ ] `pnpm --filter server test` 통과(커버리지 80% 이상 유지)
+  - [x] `pnpm --filter server exec vitest run src/ws/router.shop.test.ts src/ws/shopLiveWorld.integration.test.ts src/ws/commandRegistryDeps.test.ts` 통과
+  - [x] `liveWorldWiring.ts` 800줄 이하 유지: `wc -l packages/server/src/ws/liveWorldWiring.ts` 값이 800 이하
+  - [x] 새 순환 의존 없음: `pnpm deps:check` 오류 0건이고 `ws/router.ts`를 포함한 새 순환 경고가 늘지 않는다
+  - [x] `pnpm --filter server test` 통과(커버리지 80% 이상 유지)
+- **Done**: 3d0a27f8cca365e7cf3c6ddcfa9a0cdd1596bfa8
 - **Commit**: `feat(server): 상점 명령을 명령 레지스트리와 라이브 월드에 연결한다`
 
 ### [ ] Story 8: 입력란 상점 명령 해석(interpretShopCommand)

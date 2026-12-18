@@ -6,9 +6,11 @@ import { describe, expect, it } from 'vitest'
 import { ITEM_LOCAL_REJECT } from './interpretItemCommand.js'
 import { interpretCommandLine } from './interpretCommandLine.js'
 import { EQUIP_LOCAL_REJECT } from './interpretEquipCommand.js'
+import { SHOP_LOCAL_REJECT } from './interpretShopCommand.js'
 
 const REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(ITEM_LOCAL_REJECT))
 const EQUIP_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(EQUIP_LOCAL_REJECT))
+const SHOP_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(SHOP_LOCAL_REJECT))
 
 const WEAR_NOT_CARRIED_PREFIX = '당신은 '
 const WEAR_NOT_CARRIED_SUFFIX = '을(를) 가지고 있지 않습니다.'
@@ -73,6 +75,7 @@ function assertWellFormed(line: string): void {
     expect(
       REJECT_MESSAGES.has(result.message) ||
         EQUIP_REJECT_MESSAGES.has(result.message) ||
+        SHOP_REJECT_MESSAGES.has(result.message) ||
         isWearNotCarriedMessage(result.message),
     ).toBe(true)
   }
