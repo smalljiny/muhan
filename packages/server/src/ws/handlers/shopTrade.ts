@@ -130,18 +130,28 @@ export interface RepairOutcome {
   readonly item: RepairItem
 }
 
+/** 검증을 통과한 수리 결과 — 갱신 문서와 차감 뒤 금화. `applyRepair`만 이 값을 받는다. */
+export interface PreparedRepair {
+  readonly updated: ObjectInstance
+  readonly goldAfter: number
+}
+
+/** 수리 검증 결과 — 갱신 문서가 저장 스키마를 통과하지 못하면 `error{internal}`을 싣는다. */
+export type PrepareRepairResult =
+  | { readonly ok: true; readonly prepared: PreparedRepair }
+  | { readonly ok: false; readonly error: ServerEvent }
+
 /**
- * 수리 성공 — 물건 문서를 새 객체로 갱신하고(shotscur·shotsmax·armor·pdice·adjustment, 하향이면 OENCHA 해제)
- * 같은 인벤 위치에 교체하며 금화 차감과 함께 등록한다. `_id`가 같아 인벤 정렬 순서는 바뀌지 않는다.
- * 갱신 문서가 저장 스키마를 통과하지 못하면 로그를 남기고 상태를 바꾸지 않는다.
+ * 수리 성공 준비 — 물건 문서를 새 객체로 갱신하고(shotscur·shotsmax·armor·pdice·adjustment, 하향이면 OENCHA 해제)
+ * 저장 스키마로 검증한다. 상태는 바꾸지 않는다. 핸들러가 건넴 관찰 통지(c8:259)보다 먼저 불러, 저장할 수 없는
+ * 수리는 관찰자에게 아무것도 보내기 전에 막는다.
  */
-export function applyRepair(
-  deps: ShopTradeDeps,
+export function prepareRepair(
+  logger: ShopTradeDeps['logger'],
   live: LiveCharacter,
   outcome: RepairOutcome,
-  now: number,
   correlationId?: string,
-): ShopApplyResult {
+): PrepareRepairResult {
   const { object, goldAfter, downgraded, item } = outcome
   const updated: ObjectInstance = {
     ...object,
@@ -154,12 +164,26 @@ export function applyRepair(
   }
   // markObjectDirty도 objectSchema로 검증하지만 그때는 이미 등록된 뒤라, 등록 전에 막아 상태를 바꾸지 않는다.
   const context = { actorId: live.character._id, roomId: live.character.currentRoom }
-  if (!isStorableObject(deps.logger, updated, context, '수리 문서 검증 실패')) {
+  if (!isStorableObject(logger, updated, context, '수리 문서 검증 실패')) {
     return {
       ok: false,
       error: makeErrorEvent('internal', '수리한 물건을 저장할 수 없습니다', correlationId),
     }
   }
+  return { ok: true, prepared: { updated, goldAfter } }
+}
+
+/**
+ * 수리 성공 — 검증된 갱신 문서를 같은 인벤 위치에 교체하고 금화 차감과 함께 등록한다. `_id`가 같아 인벤 정렬
+ * 순서는 바뀌지 않는다.
+ */
+export function applyRepair(
+  deps: Pick<ShopTradeDeps, 'liveRegistry' | 'markObjectDirty' | 'markCharacterDirty'>,
+  live: LiveCharacter,
+  prepared: PreparedRepair,
+  now: number,
+): readonly ServerEvent[] {
+  const { updated, goldAfter } = prepared
   const character: Character = { ...live.character, gold: goldAfter }
   const statsEvent = characterStatsEvent(character, now)
 
@@ -171,10 +195,7 @@ export function applyRepair(
   deps.markObjectDirty(updated)
   deps.markCharacterDirty(character._id, character)
 
-  return {
-    ok: true,
-    events: [{ type: 'inventory:updated', items: [toInventoryItemView(updated)] }, statsEvent],
-  }
+  return [{ type: 'inventory:updated', items: [toInventoryItemView(updated)] }, statsEvent]
 }
 
 /** 수리 파손 — 금화는 그대로(선차감 환불, net 0) 두고 인벤에서 빼 등록한 뒤 툼스톤을 마킹한다. */

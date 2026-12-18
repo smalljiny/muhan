@@ -11,6 +11,7 @@ import { toInventoryItemView } from '../inventoryView.js'
 import {
   applyBuy,
   applyRepair,
+  prepareRepair,
   applyRepairBroken,
   applySell,
   type ShopTradeDeps,
@@ -221,7 +222,7 @@ describe('§3.5 팔아 — applySell', () => {
   })
 })
 
-describe('§3.5 수리 성공 — applyRepair', () => {
+describe('§3.5 수리 성공 — prepareRepair → applyRepair', () => {
   const repairedFields = {
     value: 100,
     shotscur: 7,
@@ -245,17 +246,23 @@ describe('§3.5 수리 성공 — applyRepair', () => {
     })
   }
 
+  /** 검증을 통과시킨 뒤 적용한다. 검증이 실패하면 테스트가 잘못 짜인 것이다. */
+  function repair(
+    deps: ReturnType<typeof fakeDeps>['deps'],
+    live: ReturnType<typeof makeLive>,
+    outcome: Parameters<typeof prepareRepair>[2],
+  ) {
+    const checked = prepareRepair(deps.logger, live, outcome)
+    if (!checked.ok) throw new Error('수리 검증 실패')
+    return applyRepair(deps, live, checked.prepared, NOW)
+  }
+
   it('물건 갱신+금화 차감을 register → markObjectDirty → markCharacterDirty 순서다', () => {
     const { deps, calls } = fakeDeps()
     const sword = enchantedSword()
     const live = makeLive([owned(LOW_ID), sword, owned(HIGH_ID)], 100)
 
-    applyRepair(
-      deps,
-      live,
-      { object: sword, goldAfter: 75, downgraded: true, item: repairedFields },
-      NOW,
-    )
+    repair(deps, live, { object: sword, goldAfter: 75, downgraded: true, item: repairedFields })
 
     expect(kinds(calls)).toEqual(['register', 'markObjectDirty', 'markCharacterDirty'])
     const entry = registered(calls)
@@ -274,12 +281,12 @@ describe('§3.5 수리 성공 — applyRepair', () => {
     const { deps, calls } = fakeDeps()
     const sword = enchantedSword()
 
-    applyRepair(
-      deps,
-      makeLive([sword], 100),
-      { object: sword, goldAfter: 75, downgraded: true, item: repairedFields },
-      NOW,
-    )
+    repair(deps, makeLive([sword], 100), {
+      object: sword,
+      goldAfter: 75,
+      downgraded: true,
+      item: repairedFields,
+    })
 
     const updated = registered(calls).inventory[0]
     expect(updated).toEqual({
@@ -297,17 +304,12 @@ describe('§3.5 수리 성공 — applyRepair', () => {
     const { deps, calls } = fakeDeps()
     const sword = enchantedSword()
 
-    applyRepair(
-      deps,
-      makeLive([sword], 100),
-      {
-        object: sword,
-        goldAfter: 75,
-        downgraded: false,
-        item: { ...repairedFields, adjustment: 2, enchanted: true },
-      },
-      NOW,
-    )
+    repair(deps, makeLive([sword], 100), {
+      object: sword,
+      goldAfter: 75,
+      downgraded: false,
+      item: { ...repairedFields, adjustment: 2, enchanted: true },
+    })
 
     expect(registered(calls).inventory[0]?.flags).toBe(sword.flags)
   })
@@ -319,16 +321,16 @@ describe('§3.5 수리 성공 — applyRepair', () => {
     const inventory = [sword]
     const live = makeLive(inventory, 100)
 
-    const result = applyRepair(
-      deps,
-      live,
-      { object: sword, goldAfter: 75, downgraded: true, item: repairedFields },
-      NOW,
-    )
+    const result = repair(deps, live, {
+      object: sword,
+      goldAfter: 75,
+      downgraded: true,
+      item: repairedFields,
+    })
 
     const updated = registered(calls).inventory[0]
     if (updated === undefined) throw new Error('갱신 문서 없음')
-    expect(result.ok && result.events).toEqual([
+    expect(result).toEqual([
       { type: 'inventory:updated', items: [toInventoryItemView(updated)] },
       characterStatsEvent({ ...live.character, gold: 75 }, NOW),
     ])
@@ -338,12 +340,12 @@ describe('§3.5 수리 성공 — applyRepair', () => {
     expect(live.character.gold).toBe(100)
   })
 
-  it('갱신 문서가 저장 스키마를 통과하지 못하면 로그 + error{internal}을 돌려주고 등록·마킹이 없다', () => {
+  it('prepareRepair — 갱신 문서가 저장 스키마를 통과하지 못하면 로그 + error{internal}이고 등록·마킹이 없다', () => {
     const { deps, calls, logger } = fakeDeps()
     const sword = enchantedSword()
 
-    const result = applyRepair(
-      deps,
+    const result = prepareRepair(
+      deps.logger,
       makeLive([sword], 100),
       {
         object: sword,
@@ -351,7 +353,6 @@ describe('§3.5 수리 성공 — applyRepair', () => {
         downgraded: false,
         item: { ...repairedFields, shotsmax: 1.5 },
       },
-      NOW,
       'c-1',
     )
 

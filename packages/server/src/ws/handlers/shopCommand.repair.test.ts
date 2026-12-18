@@ -185,6 +185,31 @@ describe('수리 repair — 파손', () => {
   })
 })
 
+describe('수리 repair — 저장 문서 검증 실패', () => {
+  it('건넴 통지 전에 막아 관찰자에게 아무것도 보내지 않고 금화·물건은 그대로다', () => {
+    // 규칙 함수는 weight를 보지 않으므로 굴림까지 가고, 갱신 문서만 저장 스키마(weight 정수)에서 걸린다.
+    const item = wornArmor({ weight: 1.5 })
+    const h = setupShop({
+      roomBits: [RREPAI],
+      hidden: true,
+      character: { gold: 150 },
+      inventory: [item],
+      rng: seqRng([50, 7]),
+    })
+
+    const events = h.run({ action: 'repair', target: '장검' })
+
+    expect(events).toEqual([
+      expect.objectContaining({ type: 'error', code: 'internal', correlationId: 's1' }),
+    ])
+    expect(h.logger.error).toHaveBeenCalledTimes(1)
+    expect(h.observedBy(OBSERVER)).toEqual([])
+    expect(h.live().character.gold).toBe(150)
+    expect(h.live().inventory).toEqual([item])
+    expect(h.marks.filter(([kind]) => kind !== 'character')).toEqual([])
+  })
+})
+
 describe('수리 repair — 해제 전 거부', () => {
   it.each([
     ['대상 없음(방 검사보다 먼저)', [RPAWNS], undefined, SHOP_MESSAGES.repairWhat],

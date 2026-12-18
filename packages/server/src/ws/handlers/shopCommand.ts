@@ -33,7 +33,7 @@ import {
 import { resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
 import { notifyShopObservers } from './shopObservers.js'
-import { applyBuy, applyRepair, applyRepairBroken, applySell } from './shopTrade.js'
+import { applyBuy, applyRepair, applyRepairBroken, applySell, prepareRepair } from './shopTrade.js'
 
 /**
  * item:shop 핸들러 — 방 상점 명령 5종 품목(list, command7.c:139)·사(buy, :169)·팔아(sell, :227)·
@@ -308,7 +308,10 @@ function toRepairItem(object: ObjectInstance): RepairItem {
   }
 }
 
-/** 수리 굴림 뒤 — 관찰 handover → 파손이면 인벤 제거·관찰 broken, 아니면 물건 갱신 → 본인 결과. */
+/**
+ * 수리 굴림 뒤 — 파손이면 관찰 handover → 인벤 제거 → 관찰 broken, 아니면 갱신 문서 검증 → 관찰 handover → 물건
+ * 갱신 → 본인 결과. 검증 실패는 통지 없이 error{internal}이다.
+ */
 function finishRepair(
   scene: ShopScene,
   current: LiveCharacter,
@@ -325,8 +328,8 @@ function finishRepair(
     })
   }
 
-  observe('handover')
   if (outcome.item === null) {
+    observe('handover')
     const events = applyRepairBroken(deps, current, object)
     observe('broken')
     return [
@@ -335,14 +338,16 @@ function finishRepair(
     ]
   }
   const { goldAfter, downgraded, item } = outcome
-  const applied = applyRepair(
-    deps,
+  // 저장할 수 없는 수리는 건넴 통지 전에 막는다 — 관찰자가 본인 internal 오류와 어긋난 통지를 받지 않게 한다.
+  const checked = prepareRepair(
+    deps.logger,
     current,
     { object, goldAfter, downgraded, item },
-    scene.now,
     scene.command.id,
   )
-  if (!applied.ok) return applied.error
+  if (!checked.ok) return checked.error
+  observe('handover')
+  const events = applyRepair(deps, current, checked.prepared, scene.now)
   const result: ServerEvent = {
     type: 'shop:result',
     action: 'repair',
@@ -350,7 +355,7 @@ function finishRepair(
     amount,
     ...(downgraded ? { downgraded: true } : {}),
   }
-  return [...applied.events, result]
+  return [...events, result]
 }
 
 // ── 팩토리 ───────────────────────────────────────────────────────────────────
