@@ -140,29 +140,30 @@
 - **Done**: 2a0352d7e27fb628c09f494cb06d98d954d86a5a
 - **Commit**: `feat(server): 상점 거래의 상태 변경·영속 마킹과 관찰 통지를 더한다`
 
-### [ ] Story 6: item:shop 명령 흐름(shopCommand.ts)
+### [x] Story 6: item:shop 명령 흐름(shopCommand.ts)
 - **Type**: tdd
 - **Goal**: `createShopHandler`가 5개 action을 판정 → 은신 해제 → 규칙 함수 → 상태 변경 → 관찰 통지 → 본인 결과 순서로 처리한다(스펙 §3.2·§3.3·§3.4).
 - **Tasks**:
-  - [ ] T6.1 — Implement list and value flows
+  - [x] T6.1 — Implement list and value flows
     - list: 판정 → `shop:list{items: 창고 바닥 물건을 방 순서대로 {name, price: buyPrice(value)}}`. 은신 해제·관찰 통지 없음.
     - value: 전 단계 → 해제 → 후 단계 → RPAWNS면 `sellPrice(value)`·`valueKind: 'pawn'`, 아니면 `repairCost(value)`·`valueKind: 'repair'` → 관찰 통지 → `shop:result`.
-  - [ ] T6.2 — Implement buy flow with gold, count, and weight checks
+  - [x] T6.2 — Implement buy flow with gold, count, and weight checks
     - 판정 → `shopService.buy({gold, invCount: buyInvCount(inventory)}, {type, value, shotscur})`(금화 → 개수) → 무게 `carryState(live, flags).weightCarried + weightOf(toWeightNode({...item, contains: []})) > maxWeight(context)` → 은신 해제(:211) → applyBuy → 관찰 → `[...apply, shop:result{buy, amount: 가격}]`.
-  - [ ] T6.3 — Implement sell flow with pawn cascade and lucky payout
+  - [x] T6.3 — Implement sell flow with pawn cascade and lucky payout
     - 전 단계 → 해제 → 해석 → `shopService.sell(..., {rng})`(PawnItem: `onewev`=ONEWEV, `hasContents`=`contains.length > 0`) → applySell → 관찰 → `shop:result{sell, amount: payout, lucky}`(lucky일 때만 싣는다).
-  - [ ] T6.4 — Implement repair flow with broken and downgraded outcomes
+  - [x] T6.4 — Implement repair flow with broken and downgraded outcomes
     - 전 단계 → 해제 → 후 단계 → `shopService.repair({gold, piety: stats[4]}, item, {rng})` → 관찰 handover → 파손이면 applyRepairBroken → 관찰 broken → `shop:result{repair, amount: cost, broken: true}`, 아니면 applyRepair → `shop:result{repair, amount: cost, downgraded?}`.
-  - [ ] T6.5 — Map ShopRejectError reasons to error events
+  - [x] T6.5 — Map ShopRejectError reasons to error events
     - 규칙 거부는 `error{rule_rejected, SHOP_MESSAGES 원문}`, `invalid-input`은 로그 + `error{internal}`. 라이브 엔트리·방이 없으면 `error{internal}`. 첫 거부에서 멈추고 부수효과가 없다(은신 해제 전 거부는 해제하지 않는다).
-  - [ ] T6.6 — Test each action flow across split test files
+  - [x] T6.6 — Test each action flow across split test files
     - `shopCommand.list.test.ts`·`shopCommand.buy.test.ts`·`shopCommand.sell.test.ts`·`shopCommand.repair.test.ts`(파일당 800줄 이하). 은신 해제 위치(해제 전 거부는 `releaseStealth` 미호출, 해제 후 거부는 호출), 금화 부족·개수 201·무게 초과 거부, lucky 두 배, 수리 파손 net 0, 하향 시 OENCHA 해제와 `downgraded: true`, value의 RPAWNS 우선을 다룬다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/shopCommand` 통과
-  - [ ] 각 action의 은신 해제 위치가 스펙 §3.3과 같음을 `releaseStealth` 호출 여부 테스트가 확인한다
-  - [ ] 수리 파손 후 금화가 수리 전과 같고 물건이 인벤에서 빠짐을 테스트가 확인한다
-  - [ ] 라우터 import 없음: `grep -n 'router.js' packages/server/src/ws/handlers/shopCommand.ts`가 exit 1이고 출력이 없다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/shopCommand` 통과
+  - [x] 각 action의 은신 해제 위치가 스펙 §3.3과 같음을 `releaseStealth` 호출 여부 테스트가 확인한다
+  - [x] 수리 파손 후 금화가 수리 전과 같고 물건이 인벤에서 빠짐을 테스트가 확인한다
+  - [x] 라우터 import 없음: `grep -n 'router.js' packages/server/src/ws/handlers/shopCommand.ts`가 exit 1이고 출력이 없다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+- **Done**: b77cbd7757c5021d6a81a1bdb2b95d1090198e28
 - **Commit**: `feat(server): 품목·사·팔아·가치·수리 명령 흐름을 처리한다`
 
 ### [ ] Story 7: 상점 명령 레지스트리·라이브 월드 연결
