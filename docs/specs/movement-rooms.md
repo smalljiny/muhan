@@ -96,9 +96,9 @@ export function getDirectionHints(room: RoomNode): DirectionHints
 
 오라클 command7.c `flee()`를 순수 계층과 실행 코어로 나눠 옮긴다. 실행 코어 `runFlee(deps, characterId, now)`(`ws/handlers/flee.ts`)는 도망 명령 핸들러와 자동 도주(`ws/autoFleeWiring.ts`, [`combat.md`](combat.md) §자동 도주)가 공유한다. 이전의 `flee` mode·`FleeRng`·`defaultFleeRng`·`chooseFleeExit`은 없다. 도망은 공용 게이트 검사(특히 전투 게이트)를 타지 않는다. 전투 게이트에 막히면 도망이 성립하지 않기 때문이다.
 
-**`selectFleeExit(input, rng)`** — 입력 `{ sourceRoom, actor: { characterId, class, flags, dexterity }, currentHour }`, 굴림 seam은 `(min,max)=>number`(`CombatRng`와 구조가 같다. world/는 combat/을 import하지 않는다). 순서:
+**`selectFleeExit(input, rng)`** — 입력 `{ sourceRoom, actor: { characterId, class, flags, gender, carriedWeight, dexterity }, currentHour }`, 굴림 seam은 `(min,max)=>number`(`CombatRng`와 구조가 같다. world/는 combat/을 import하지 않는다). 순서:
 
-1. 출구를 앞에서부터 후보 필터에 걸러 후보 목록을 만든다. 제외 조건은 `XCLOSD`, `XINVIS`(이동자에게 `PDINVI`가 없을 때), `XSECRT`, `XNOSEE`, 시간(`isTimeBlocked` — 이동 시간 게이트와 같은 경계), 경비(`XPGUAR` 출구 + 출발 방 `MPGUAR` 몬스터, 이동자 `PINVIS` 없음 + class < CARETAKER. 오라클 flee는 이동과 달리 MDINVI 분기·SUB_DM 임계가 없다)다.
+1. 출구를 앞에서부터 후보 필터에 걸러 후보 목록을 만든다. 제외 조건은 오라클 순서대로 `XCLOSD`, 등반(`XCLIMB`·`XDCLIM` 출구 + 이동자에게 `PLEVIT` 없음), 무소지(`XNAKED` 출구 + 소지 무게 > 0), 성별(`XFEMAL` 출구 + 남성, `XMALES` 출구 + 남성 아님), 비행(`XFLYSP` 출구 + 이동자에게 `PFLYSP` 없음), `XINVIS`(이동자에게 `PDINVI`가 없을 때), `XSECRT`, `XNOSEE`, 시간(`isTimeBlocked` — 이동 시간 게이트와 같은 경계), 경비(`XPGUAR` 출구 + 출발 방 `MPGUAR` 몬스터, 이동자 `PINVIS` 없음 + class < CARETAKER. 오라클 flee는 이동과 달리 MDINVI 분기·SUB_DM 임계가 없다)다. 무소지·성별·비행은 이동 게이트와 판정식이 같고(남성은 `gender === MOVE_GATE_MALE`만), 등반은 원본 이동 등반 단계(command2.c:443, `XCLIMB`·`XREPEL`에서 낙상 굴림·피해. 포트 게이트 13은 아직 stub)와 달리 낙상 없이 후보에서 빼기만 한다.
 2. 후보가 0개면 `failed`다(굴림·비전투 검사 없음).
 3. 첫 후보에서 한 번 `isFightingInRoom(sourceRoom, characterId)`를 본다. 거짓이면 `not-fighting`이다. 후보가 있는 한 비전투 판정은 출구와 무관하다.
 4. 후보마다 `rng(1,100) < 65 + bonusOf(dex)*5`를 굴려 처음 성공한 후보를 `chosen`으로 정한다. 앞쪽 출구일수록 잘 뽑히는 편향은 오라클 그대로이며 균등 무작위가 아니다. 전부 실패하면 `failed`다.
@@ -115,7 +115,7 @@ export function getDirectionHints(room: RoomNode): DirectionHints
 
 **실행 순서** (`runFlee`가 1~5단계를 맡는다. 결과는 판별 유니언 `not-fighting` | `events` | `internal`이며 `error` 이벤트와 상관 id는 만들지 않는다):
 
-1. 라이브 캐릭터와 출발 방(라이브 문서 `currentRoom`)을 해석하고 `composeCharacterFlags(character, now)`를 1회 합성한다. 못 찾으면 `internal`이다.
+1. 라이브 캐릭터와 출발 방(라이브 문서 `currentRoom`)을 해석하고 `composeCharacterFlags(character, now)`를 1회 합성한다. 못 찾으면 `internal`이다. `selectFleeExit`의 actor에는 `gender`(라이브 문서)와 `carriedWeight`(같은 flags로 계산한 `carryState(live, flags).weightCarried`, 착용품 포함)를 이동 핸들러와 같은 출처로 싣는다.
 2. `selectFleeExit`를 호출한다. `not-fighting`이면 `not-fighting`으로 끝난다. `failed`면 outcome `failed`(`expLost: 0`)로 끝난다.
 3. 출구가 정해지면 `releaseStealth`로 은신을 풀고 팔라딘 경험치 손실 `paladinFleePenalty(class, level, exp)`를 먼저 매긴 뒤(오라클 순서) 도착을 판정한다.
 4. 도착 판정이 실패하면 outcome `bounced{reason}`이다. 재배치·방송은 없고, 경험치를 잃었을 때만 영속화(`markCharacterDirty`)하고 `character:stats`를 보낸다.
@@ -288,7 +288,6 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 - **dangling 1b와 은신 단계 순서(known-divergence)** — 원본은 dangling 출구를 은신 분기 뒤(`command2.c:499-503`)에서 실패시킨다. 포트는 출발 측 게이트 1b에서 거부하므로 굴림이 없고 은신이 유지된다.
 - **flag 52 latent bug 미재현** — A4 §8이 경고한 `F_ISSET(ext, 52)` 경계 밖 접근(비트 52는 4바이트 출구 flags 범위 밖 → ltime 침범)은 어떤 게이트·flee 로직도 읽지 않는다. 그 뒤의 `mrand(1,5) < 2` 굴림도 없다.
 - **dangling 1b 순서(known-divergence)** — 포트 게이트 순서는 dangling(1b)이 맨 앞이라, dangling 출구에서 전투·경비 조건이 겹쳐도 dangling 문구가 먼저 나온다. 오라클은 전투·경비를 먼저 본다.
-- **도망 후보 필터 범위(known-divergence)** — 등반(`XCLIMB`·`XDCLIM`)·무소지(`XNAKED`)·성별(`XFEMAL`·`XMALES`)·비행(`XFLYSP`)은 후보 필터에 적용하지 않는다. 이동 게이트는 비행·성별·무소지를 강제하게 됐지만, 도망 후보 필터에는 적용하지 않아 이동과 도망이 갈리는 known-divergence다. 등반은 이동 게이트에서도 아직 stub이다. 후보 필터 구현은 #199 후속에서 다룬다.
 - **도망 후 함정 미이식** — 도착 후 `check_traps`(command7.c:131)를 이식하지 않는다. 이동 경로도 함정을 이식하지 않았다(A4 §5 범위 밖). 방 추적(`RPTRAK`)도 기록하지 않는다.
 - **도망 시 `PHIDDN` 해제** — 출구가 정해지면(레벨·정원 되돌아옴 판정 앞) `releaseStealth`로 도망자의 은신을 푼다(`command7.c:95`와 같다). 해제는 `revealed`를 같은 방 관찰자에게 보낸다([character-flags.md](character-flags.md) §은신 라이브 작성자와 해제 지점).
 - **되돌아옴(`bounced`) 방송 없음** — 오라클은 출발 방에 "도망을 갑니다"를, 되돌아오면 대상 방에 도착을 방송하지만 포트는 둘 다 하지 않는다. 실제 이동이 없어 재현하면 `world:presence`가 점유자 목록과 어긋난다.
