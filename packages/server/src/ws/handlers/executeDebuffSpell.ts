@@ -1,4 +1,5 @@
 import type { CreatureInstance, RoomNode, ServerEvent } from 'shared'
+import { addCharm } from '../../combat/charmList.js'
 import { toCombatant } from '../../combat/combatant.js'
 import type { DiceSpec } from '../../combat/dice.js'
 import { registerEnemy } from '../../combat/enmity.js'
@@ -24,8 +25,13 @@ import type { CastHandlerDeps } from './combatHandlerDeps.js'
  * (`castDebuff.ts` 래퍼)와 아이템 사용 명령(읽어·zap·사용)이 함께 쓴다.
  *
  * 단계(스펙 §3.3 3~7단계): (아이템 경로) 투명 해제 → 전투상태 등록 → `castDebuff`(CAST만 마나 차감, 경로별
- * dur·loss) → (applied) 몬스터 반영·적대 등록 → 관찰자 통지 → 시전자 되쓰기(`writeBackCaster`) → 응답
- * `[...해제 선두, magic:cast(debuffed|failed), character:stats]`.
+ * dur·loss) → (applied) 몬스터 반영·적대 등록 → (이혼대법 applied) 시전자 매혹 목록 추가 → 관찰자 통지 →
+ * 시전자 되쓰기(`writeBackCaster`) → 응답 `[...해제 선두, magic:cast(debuffed|failed), character:stats]`.
+ *
+ * ## 매혹 목록
+ * 이혼대법이 몬스터에게 적용되면 등록된 시전자 전투상태의 `charmList`에 몬스터 이름을 넣는다(magic8.c charm()의
+ * `add_charm_crt`). CAST·SCROLL·WAND 모두 같다. 되쓰기(`writeBackCaster`) 앞에서 대입하므로 재조립이 `toCarry`로
+ * 목록을 이어받는다. 반탄·spell_fail·다른 디버프는 목록을 건드리지 않는다.
  *
  * ## 입력 경계
  * 게이트(CAST ⑧ 또는 아이템 사전 게이트 `checkDebuffItemPreGates`)·대상 해석(`resolveDebuffTarget`)은 호출자가
@@ -139,10 +145,11 @@ export function executeDebuffSpell(
     itemDice,
   })
 
-  // 2. 몬스터 반영·적대 등록(applied만).
+  // 2. 몬스터 반영·적대 등록(applied만). 이혼대법이면 시전자 매혹 목록에도 넣는다(등록 객체 가변 carve-out).
   if (result.kind === 'applied') {
     applyDebuffToCreature(creature, result.outcome, now)
     if (rule.enmity) registerEnemy(creature, casterId)
+    if (rule.effect === 'charm') state.charmList = addCharm(state.charmList, creature.name)
   }
 
   // 3. 관찰자 통지 — 던지지 않는다.

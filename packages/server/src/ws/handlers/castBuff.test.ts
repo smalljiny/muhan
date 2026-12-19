@@ -183,7 +183,7 @@ describe('버프 시전 — 게이트 ⑧·대상 거부', () => {
 
   it('등록 전투상태가 있어도 대상 거부는 nextCastAt·MP를 바꾸지 않는다(D7)', () => {
     const { h } = castSetup([], {
-      carry: { hpCurrent: 20, mpCurrent: CASTER_MP, nextAttackAt: 0, nextCastAt: 0 },
+      carry: { hpCurrent: 20, mpCurrent: CASTER_MP, nextAttackAt: 0, nextCastAt: 0, charmList: [] },
     })
 
     run(h.handler, cast(SPELL_NO.SPROTE, { target: '없는사람' }))
@@ -344,6 +344,7 @@ describe('버프 시전 — 전투 중인 대상(D8)', () => {
         mpCurrent: 2,
         nextAttackAt: 0,
         nextCastAt: NOW + 7,
+        charmList: [],
       }),
     )
     const armorBefore = h.combatRegistry.get(TARGET_ID)?.armor

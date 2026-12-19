@@ -337,7 +337,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
   | 효과 | 쓰는 값 | 소비처 |
   |------|--------|--------|
   | `befuddle` | `flags \|= MBEFUD`, `befuddledUntil = now + dur` | 몬스터 근접 피해 `/3`, autonomic 만료 |
-  | `charm` | `flags \|= MCHARM`, `charmedUntil = now + dur` | 몬스터 시전 차단 근사(blanket), autonomic 만료 |
+  | `charm` | `flags \|= MCHARM`, `charmedUntil = now + dur`, 시전자 `charmList`에 몬스터 이름 추가(CAST·SCROLL·WAND) | 그 시전자를 표적으로 한 몬스터의 시전·근접 억제([combat](combat.md) §MMAGIC 분기), autonomic 만료 |
   | `fear`·`silence`·`blind` | `flags \|= MFEARS`·`MSILNC`·`MBLIND` | 없음(오라클도 읽는 곳이 없다) |
   | `drainExp` | `experience = (experience ?? 0) - expLoss` (핸들러가 `MIN(loss, exp)`로 잘라 0 미만이 되지 않는다) | 처치 경험치 분배 |
 
@@ -345,7 +345,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 - **관찰자 통지**: 적용 전부와 이혼대법 반탄에 `magic:debuffObserved`를 `broadcastToObservers`로 보낸다(처치가 없어 `killed: false`). spell_fail과 공포 면역은 오라클도 시전자에게만 출력하므로 보내지 않는다. 와이어 형태는 [transport-protocol.md](transport-protocol.md)를 따른다.
 - **핸들러 순서**(`createCastDebuff`): ① 전투상태 순수 조립 → `checkDebuffGates` → (혼동·실명·공포·봉합구) 투명 해제 → 주문명 조회 → ② `resolveDebuffTarget`(거부는 부작용 없이 `error{rule_rejected}`, id 반향) → ③ `combatRegistry.register` → `castDebuff` → ④ `applied`면 `applyDebuffToCreature` → `rule.enmity`면 `registerEnemy` → ⑤ 관찰자 통지 → ⑥ 라이브 엔트리 재조회 → `applyVitals`(MP) → (`applied`) 등록 상태에서 다시 읽어 `nextCastAt = now + spellCooldownSeconds(class)` → `liveRegistry.register` → `refreshCombatState` → `markCharacterDirty` 1회 → ⑦ `[magic:cast(debuffed 또는 failed), character:stats]` 반환. 영역 성장(`applyRealmGrowth`)과 `world:room`은 없다. 디버프는 `offensive_spell`의 `addrealm`을 거치지 않고 처치가 없다.
 - **시계**: `now`는 cast 핸들러가 명령당 1회 읽은 절대 틱(`deps.now()`)이다. autonomic이 `befuddledUntil`·`charmedUntil`을 비교하는 월드 틱과 같은 출처라 타이머가 같은 단위로 만료된다.
-- **범위 밖**: 플레이어 대상 디버프(타인·자기 시전 모두)는 PvP 거부로 막는다. 매혹 목록과 그 소비, 아이템(scroll·wand·potion) 경로도 다루지 않는다. 투명(PINVIS) 해제는 혼동·실명·공포·봉합구가 오라클대로 하고(위 §투명 해제), 이혼대법·백치술은 오라클도 풀지 않는다.
+- **범위 밖**: 플레이어 대상 디버프(타인·자기 시전 모두)는 PvP 거부로 막는다. 이 절의 핸들러 순서는 CAST 경로이고, 아이템(scroll·wand·potion) 경로는 같은 실행기(`executeDebuffSpell`)를 공유한다(아래 §아이템 경로 (delivery) 분기). 투명(PINVIS) 해제는 혼동·실명·공포·봉합구가 오라클대로 하고(위 §투명 해제), 이혼대법·백치술은 오라클도 풀지 않는다.
 
 #### 버프 주문 경로 (#229)
 
@@ -420,7 +420,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 
 ### combatTick 연결
 
-combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 프로덕션에서는 `ws/liveWorldWiring.ts`가 조립하는 몬스터 전투 tick의 `castSpell`이 `crtSpell`이며, boot가 그 tick을 `onCombatTick`에 연결한다([live-world-foundation.md](live-world-foundation.md) §몬스터 전투 tick 조립). 트리거(`MMAGIC && !MCHARM && rng(1,100) <= 20`)·라운드 순서는 [combat](combat.md)이 담당하며, 이 계층은 seam 반환값(`'cast'`=근접 대체 / `'none'`)만 결정한다. `'cast'`면 그 라운드 근접만 스킵하고 반격은 유지한다.
+combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 프로덕션에서는 `ws/liveWorldWiring.ts`가 조립하는 몬스터 전투 tick의 `castSpell`이 `crtSpell`이며, boot가 그 tick을 `onCombatTick`에 연결한다([live-world-foundation.md](live-world-foundation.md) §몬스터 전투 tick 조립). 트리거(`MMAGIC`이고 `rng(1,100) <= 20`이며 시전 굴림 뒤 `!p` — 매혹 억제)·라운드 순서는 [combat](combat.md)이 담당하며, 이 계층은 seam 반환값(`'cast'`=근접 대체 / `'none'`)만 결정한다. `'cast'`면 그 라운드 근접만 스킵하고 반격은 유지한다.
 
 - **rng 소비 순서**: offensive 실패 경로는 `[시전 확률] → [selectSpell] → [spellFail] → [근접 hit+dice]`다. 성공 경로는 `[시전 확률] → [selectSpell] → [spellFail](chance 행이 있는 클래스만 굴림 소비) → [피해 굴림]`이고 근접은 없다.
 - **시전 피해는 시전 전후 표적 HP 차이다.** 라운드 보고의 시전 피해는 `castSpell` 호출 전후의 표적 HP를 비교해 산출한다. `crtSpell`의 반환 계약(`'cast' | 'none'`)은 바뀌지 않는다.
@@ -468,7 +468,7 @@ combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 
 - **디버프 주문: 백치술 몬스터 탐색 버그 수정(#230 D5, loud divergence)**: 오라클 백치술은 몬스터 탐색에서 `find_crt(…, cmnd->str[2], cmnd->str[2])`로 서수 인자 자리에 문자열 포인터를 넘긴다(magic7.c:497-498). `find_crt`는 `match == val`일 때만 찾으므로 as-shipped 백치술은 몬스터를 찾지 못하고 항상 "그런 사람이 존재하지 않습니다 ."를 낸다. 포트는 형제 함수 다섯 곳(`cmnd->val[2]`)처럼 서수를 넘겨 몬스터를 찾는다. DM 전용 주문이라 일반 플레이어에게 영향이 없다.
 - **디버프 주문: 자기 시전 미연결(#230 D3)**: 오라클은 대상 없이 시전하면 6종 모두 자기에게 건다(`cmnd->num == 2`). 포트는 플레이어 대상 디버프를 다루지 않아 "아직 쓸 수 없는 주문입니다."로 거부한다. 이 거부는 대상 해석 단계라 은신은 풀리고 마나·대기시간은 불변이다. 이혼대법·백치술에서 자기를 포함한 사람 지목도 PvP 거부 문구로 거부한다.
 - **디버프 주문: PINVIS 해제(#230 → #229)**: 오라클 혼동·실명·공포·봉합구는 탐색 전에 시전자 투명을 풀고, 이 경로도 ⑧ 통과 직후 대상 해석 전에 푼다(위 §투명 해제). 이혼대법·백치술은 오라클도 풀지 않는다. 은신(PHIDDN)은 ⑥을 통과한 모든 시전에서 대기시간 통과 뒤 푼다.
-- **디버프 주문: 매혹 목록 미이식(#230 OQ3)**: 오라클 이혼대법은 시전자의 매혹 목록에 몬스터를 넣고(`add_charm_crt`), 그 몬스터는 시전자를 표적으로 할 때 시전·근접을 모두 하지 않는다. 포트는 기존 근사(MCHARM이면 누구에게도 시전하지 않음, 근접은 함)를 유지한다. 매혹 목록 자체가 없어 시전자 특정 억제는 없다.
+- **디버프 주문: 매혹 목록(#257, #230 OQ3 해소)**: 오라클 이혼대법은 시전자의 매혹 목록에 몬스터를 넣고(`add_charm_crt`), 그 몬스터는 시전자를 표적으로 할 때 시전·근접을 모두 하지 않는다. 포트는 `PlayerCombatState.charmList`로 이식한다. 목록은 세션 단위이고 저장하지 않으며(재조립 이월 `toCarry`로 유지, 사망 부활에도 이어짐), 몬스터 이름을 키로 쓴다. 이혼대법 적용 시(CAST·SCROLL·WAND) 추가하고, 몬스터가 처치되면 처치자 목록에서 그 이름 하나를 지운다. 정리는 사망 seam을 넓히지 않고 처치자를 쥔 세 처치 지점(반격·오프너·공격 주문)에서 `forgetCharmOnKill`로 한다([combat](combat.md) §MMAGIC 분기). MCHARM 만료 때는 지우지 않는다(오라클과 같다). 플레이어 대상 매혹(PCHARM)과 그 소비, DM 매혹 목록 조회(`*charm`)는 범위 밖이다.
 - **디버프 주문: 대명사(#230 D7)**: 공격 경로는 "그것"으로 고정하지만(위 D12), 디버프 MUNKIL 문구는 몬스터 `flags`의 MMALES 비트로 "그"/"그녀"를 고른다. 인스턴스 `flags`가 디스크 hex를 그대로 싣고, "그것를"로는 문장이 깨지기 때문이다.
 - **디버프 주문: 혼동 "혼비백산합니다." 문구 없음(#230)**: MBEFUD 몬스터 근접의 피해 `/3`은 이미 있지만 라운드 통지에 오라클의 문구가 없다. 이 토픽은 추가하지 않는다.
 - **디버프 주문: 묘사 문구(#230 D13)**: 거부 문구는 서버 표의 오라클 원문이고, 적용·반탄·면역 묘사는 클라이언트 `describeEvent`가 주문별 오라클 원문으로 그린다. 백치술 손실량은 오라클도 대상에게만 출력하므로 시전자 문구에 싣지 않는다.
@@ -492,3 +492,15 @@ combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 
 - 플레이어 시전 와이어: [transport-protocol.md](transport-protocol.md)(`progress:cast`·`magic:cast`·`magic:observed`·`magic:received`·`magic:debuffObserved`·`magic:buffReceived`·`magic:buffObserved`·`world:unveiled`)
 - 완료: #122(공격 주문 라이브 시전) · #228(회복·치유 8종 라이브 시전, 프로토콜 v15) · #232(완치 일일 제한, Character 스키마 v7) · #234(지원 시전 HP 0 대상 거부) · #230(디버프 6종 몬스터 대상 라이브 시전, 프로토콜 v22) · #229(플레이어 버프 시전 14종·투명 해제·투명 가시성 필터, 프로토콜 v24)
 - 후속: #106(라이브 command 라우팅, 몬스터 자기 치유 일일 제한) · #129(광원·실명·DM 투명 방 표시 게이트)
+
+## Decisions
+
+| Decision | Rationale |
+|---|---|
+| 매혹 목록 키: 몬스터 이름(문자열) | 원본 조회(`is_charm_crt`)가 `strcmp`로 이름을 비교한다. 같은 이름의 다른 개체도 MCHARM이면 억제된다. 원본 삭제(`del_charm_crt`)는 포인터 일치 노드를 지우는데, 이름 키에서는 같은 이름 항목 하나를 지우는 것으로 근사한다. 포인터를 담지 않으므로 댕글링 노드는 생기지 않는다 |
+| 매혹 목록 저장: 저장하지 않음(라이브 전투상태) | 원본 목록은 `Ply[fd].extr`(접속 단위 부가 구조)에 있고 플레이어 파일에 쓰지 않는다 |
+| 매혹 목록 위치: `PlayerCombatState.charmList` + 재조립 이월 | 소비 지점(몬스터 라운드)의 표적 타입이고, 세션 동안 유지되는 다른 라이브 전투값과 같은 이월 경로를 쓴다 |
+| 굴림 소비: 시전 확률·근접 명중 굴림은 억제 여부와 무관하게 한다 | 원본은 굴림 뒤 `!p`로 막는다. 굴림 순서가 같아야 같은 시드에서 이후 굴림 결과가 원본과 맞는다 |
+| 근사 제거: MCHARM blanket no-cast 삭제 | 원본은 매혹한 사람이 아닌 표적에게는 MCHARM이어도 시전한다 |
+| 정리 범위: 처치자 목록에서만 삭제하고 만료 때는 삭제하지 않음 | 원본은 `die()`에서 처치자 목록만 지우고, MCHARM 만료(`update.c:277`)는 플래그만 지운다. 억제는 MCHARM을 함께 요구하므로 남은 이름은 MCHARM이 없으면 효과가 없다 |
+| 플레이어 대상 매혹: 범위 밖 | PCHARM(플레이어 매혹)과 그 소비(`command5.c:122-127` 등)는 PvP(#248) 범위다 |

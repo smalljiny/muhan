@@ -10,7 +10,8 @@ import type { DiceSpec } from './dice.js'
  * 담아 `mdice(state.weapon, rng)`(DiceSpec 구조 호환)로 바로 소비한다.
  *
  * 가변 carve-out: coding-style immutability 원칙과 달리 이 객체는 **가변**이다. 전투 resolver가
- * hpCurrent/mpCurrent/nextAttackAt/nextCastAt을 in-place로 차감·갱신하고, 레지스트리는 그 참조를 보유한다.
+ * hpCurrent/mpCurrent/nextAttackAt/nextCastAt을 in-place로 차감·갱신하고(charmList는 새 배열로 재대입),
+ * 레지스트리는 그 참조를 보유한다.
  * 조립 헬퍼(toPlayerCombatState)는 새 객체를 반환하지만(조립 자체는 불변), 반환 객체는 freeze하지
  * 않는다.
  */
@@ -81,6 +82,16 @@ export type PlayerCombatState = {
    * 등록 상태에서 이어받는다. 최초 조립은 0(즉시 시전 가능)이다.
    */
   nextCastAt: number
+  /**
+   * 매혹 목록 — 이 플레이어가 이혼대법으로 매혹한 몬스터 이름들(원본 `extr->charm`, magic8.c charm()의
+   * `add_charm_crt`). 몬스터 라운드가 "그 몬스터를 매혹한 사람"인지 판정하는 데 쓴다.
+   *
+   * 가변 carve-out: `nextCastAt`과 같이 **필드 재대입은 가변**이고 배열 자체는 readonly다 — 갱신은
+   * `combat/charmList.ts`의 순수 연산이 돌려준 새 배열을 대입한다. 원본 목록은 접속 단위라 **영속하지
+   * 않는다** — 캐릭터 문서에 대응 필드가 없고, 재조립 시 `toCarry`가 등록 상태에서 이어받는다. 최초 조립은
+   * `[]`다.
+   */
+  charmList: readonly string[]
 }
 
 /**
@@ -104,7 +115,8 @@ export type WeaponDamage = DiceSpec & {
  * armor/thaco는 반드시 computeAc/computeThaco로 파생한다(재구현 금지 — stats-core 소비).
  * base 필드는 character에서, dexterity/effectiveStrength는 effectiveContext에서, 무기는 weaponDamage에서
  * 취한다(미착용이면 null 전달). alignment는 character.alignment를 그대로 싣고(v6 required — 필드가 없는 문서는
- * backfillCharacterV6 담당), flags는 주입값을 그대로, nextAttackAt·nextCastAt은 초기값 0. 새 객체를 반환한다.
+ * backfillCharacterV6 담당), flags는 주입값을 그대로, nextAttackAt·nextCastAt은 초기값 0, charmList는 빈 배열.
+ * 새 객체를 반환한다.
  *
  * @param flags P-flag hex 스냅샷. **호출부(연결 계층)가 `composeCharacterFlags(character, now)`를 계산해
  *   주입한다** — 이 헬퍼는 hex를 인자로만 받고 합성하지 않는다. 두 가지 이유다. ① `now` 의존성을 조립
@@ -142,5 +154,6 @@ export function toPlayerCombatState(
     weapon: weaponDamage,
     nextAttackAt: 0,
     nextCastAt: 0,
+    charmList: [],
   }
 }

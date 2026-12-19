@@ -13,6 +13,7 @@ import {
   type AttackOutcome,
 } from './resolveAttack.js'
 import { toCombatant } from './combatant.js'
+import { forgetCharmOnKill, isCharmed } from './charmList.js'
 import { resolveAggro, type AggroPlayer } from './aggro.js'
 import { registerEnemy } from './enmity.js'
 import { decideFlee, type FleePlayer } from './flee.js'
@@ -94,6 +95,18 @@ import {
  * seam을 1회 실행한다(반격 처치 시 다시 취소). MMAGIC 'cast'면 근접이 없어 그 라운드엔 사망하지 않는다.
  * 이 표적은 반격하지 않는다(aliveAtStart). 오라클 사망 판정(update.c `if(att_ptr->hpcur < 1) die()`)이
  * 명중 분기 안에 있는 것을 따른다.
+ *
+ * ## 매혹 억제 (update.c:343-383)
+ * 오라클 `p = is_charm_crt(crt_ptr->name, att_ptr) && MCHARM`을 표적 확정 뒤 라운드마다 1회 계산한다
+ * (`charmed` — 표적 `charmList`에 이 몬스터 이름이 있고 몬스터에 MCHARM이 있다). 매혹이면 표적에게
+ * 시전하지 않고 근접은 빗나감(피해 0)으로 처리한다. MCHARM이어도 매혹하지 않은 표적에게는 평소대로
+ * 시전·근접한다 — 억제는 매혹한 시전자 한 사람에게만 걸린다.
+ *   - 굴림 순서(D4): 억제 여부와 무관하게 굴림은 원본처럼 소비한다. MMAGIC이면 시전 확률 `rng(1,100)`을
+ *     먼저 굴리고 `roll <= 시전 확률 && !charmed`일 때만 시전한다(`mrand(1,100) <= n && !p`). 근접은 명중
+ *     굴림 `rollHit` 1개를 소비한 뒤 빗나감으로 처리한다(`mrand(1,20) >= n && !p`) — 피해·특수공격 굴림 없음.
+ *     같은 시드에서 이후 굴림이 원본과 맞는다.
+ *   - 일반 표적·사망 취소 상태 표적(D8) 모두 같은 규칙이다. 빗나감이라 라운드 끝 사망 대기·자동 도주
+ *     판정이 없다. 반격 순서와 라운드 끝 사망 판정 식은 바꾸지 않는다.
  */
 
 /** 주문 시전 결과 — 'cast'=주문이 그 라운드 근접을 대체(근접 스킵), 'none'=근접 진행(update.c:348 return 1/0). */
@@ -183,8 +196,10 @@ interface TargetAction {
 
 /**
  * 표적 근접 단계 — 시전했으면 그대로 넘기고(근접 없음, 사망 대기 없음), 아니면 근접을 굴린다.
- * 사망 취소 상태 표적(D8)은 resolveAttack 대신 rollHit 굴림 1개만 소비해 피해 0 결과를 만들고, 명중이
- * 곧 사망 대기다. 일반 표적은 resolveAttack(fire-free)의 died가 사망 대기다. 굴림 위치는 기존 근접과 같다.
+ * 매혹(charmed)이면 표적 종류와 무관하게 rollHit 굴림 1개만 소비하고 빗나감(피해 0)을 돌려준다(파일 머리
+ * "매혹 억제" 절). 사망 취소 상태 표적(D8)은 resolveAttack 대신 rollHit 굴림 1개만 소비해 피해 0 결과를
+ * 만들고, 명중이 곧 사망 대기다. 일반 표적은 resolveAttack(fire-free)의 died가 사망 대기다. 굴림 위치는
+ * 기존 근접과 같다.
  */
 function targetAction(
   castIncoming: IncomingAction | null,
@@ -192,8 +207,17 @@ function targetAction(
   target: PlayerCombatState,
   ctx: ResolveContext,
   deathCancelled: boolean,
+  charmed: boolean,
 ): TargetAction {
   if (castIncoming !== null) return { incoming: castIncoming, pendingTargetDeath: false }
+  if (charmed) {
+    // 명중 굴림은 소비만 한다(D4, update.c:383 `mrand(1,20) >= n && !p`).
+    rollHit(toCombatant(creature), toCombatant(target), ctx.rng)
+    return {
+      incoming: { kind: 'melee', outcome: noDamageOutcome(false) },
+      pendingTargetDeath: false,
+    }
+  }
   if (deathCancelled) {
     const hit = rollHit(toCombatant(creature), toCombatant(target), ctx.rng)
     return { incoming: { kind: 'melee', outcome: noDamageOutcome(hit) }, pendingTargetDeath: hit }
@@ -337,6 +361,8 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
     }
 
     const target = presentEnemies[0]!
+    // 매혹 억제 p(update.c:343-346) — 라운드마다 1회 계산한다(파일 머리 "매혹 억제" 절).
+    const charmed = F_ISSET(creature.flags, MCHARM) && isCharmed(target.charmList, creature.name)
 
     // stale-dead 플레이어 가드 — 틱 시작(근접 전) 생존을 스냅샷해 counter 자격을 스코핑한다. 오라클은
     // die()가 죽은 플레이어를 즉시 제거해 반격이 구조적으로 불가능하나, 이 포트는 사망 제거를 #99로
@@ -400,13 +426,13 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
     }
 
     // MMAGIC 주문 분기 — 시전 성공('cast')이면 그 라운드 근접만 스킵한다(update.c:348).
-    // MCHARM 단순화: 오라클 p는 is_charm_crt(name, target) && MCHARM(시전자 특정)이고 시전 확률 굴림
-    // 뒤에 !p로 억제하나(굴림 소비), 여기서는 MCHARM을 blanket no-cast로 근사한다(굴림 미소비). 플레이어
-    // 이혼대법 시전(#230)이 MCHARM·`charmedUntil`을 쓴다. 매혹 목록(시전자 특정·근접 억제)은 미이식(OQ3).
+    // 매혹 억제: 시전 확률 굴림을 먼저 소비하고 매혹이 아닐 때만 시전한다(update.c:352
+    // `mrand(1,100) <= n && !p`, D4). MCHARM이어도 매혹하지 않은 표적에게는 시전한다.
     // 시전 치사(D7)를 제외하면 반격은 주문과 무관하게 유지한다.
     let castIncoming: IncomingAction | null = null
-    if (F_ISSET(creature.flags, MMAGIC) && !F_ISSET(creature.flags, MCHARM)) {
-      if (deps.rng(1, 100) <= MONSTER_SPELL_CAST_CHANCE) {
+    if (F_ISSET(creature.flags, MMAGIC)) {
+      const castRoll = deps.rng(1, 100)
+      if (castRoll <= MONSTER_SPELL_CAST_CHANCE && !charmed) {
         const hpBeforeCast = target.hpCurrent
         if (castSpell(creature, target, ctx) === 'cast') {
           castIncoming = { kind: 'cast', damage: hpBeforeCast - target.hpCurrent }
@@ -426,7 +452,7 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
     // 시전 치사는 위 D7 분기에서 이미 끝났으므로 여기 오는 'cast'는 비치사 시전뿐이고, 그때 근접이
     // 없어 end-of-round 사망도 없다.
     const deathCancelled = aliveAtStart.get(target) !== true // 라운드 시작(시전 전) HP<1
-    const action = targetAction(castIncoming, creature, target, ctx, deathCancelled)
+    const action = targetAction(castIncoming, creature, target, ctx, deathCancelled, charmed)
 
     // counter 역순(update.c:501~530): OTHER enemies(presentEnemies[1..]) 먼저, TARGET(presentEnemies[0])
     // 마지막. attack_crt엔 attacker-HP 가드가 없으므로 근접에 죽어가는 target도 last에 반격을 날린다.
@@ -452,6 +478,7 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
       // 몬스터가 이 counter에 사망 → death 1회 발생(fire-free 이양) + target pending death 취소 후 중단.
       // 오라클 goto crt_died; if(rtn){ continue }로 target 사망 체크를 스킵 → "막타치면 target 생존".
       if (creature.hpcur < 1) {
+        forgetCharmOnKill(player, creature) // 처치자 매혹 목록 정리(creature.c die()의 del_charm_crt).
         fireDeath(toCombatant(creature), ctx)
         monsterDied = true
         break

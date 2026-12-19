@@ -146,8 +146,9 @@ import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
  *      I4 우선). 낙하할 것이 없으면 라이브 소지품 참조를 그대로 쓴다.
  *      부활 전투상태는 `{...dead}` 복사가 아니라 부활 라이브 엔트리로 `assemblePlayerCombatState`를 다시
  *      조립해 armor·thaco·무기를 낙하 뒤 장비로 파생한다. carry는 `{ ...toCarry(dead), hpCurrent, mpCurrent }`
- *      (hp·mp는 부활 문서 풀회복 값)다 — 조립기가 carry 4필드를 덮어쓰므로 dead의 hp·mp를 넘기면 I4가
- *      깨진다. `nextAttackAt`·`nextCastAt`은 dead에서 이어받는다(스펙 D10). 재조립이 던지면
+ *      (hp·mp는 부활 문서 풀회복 값)다 — 조립기가 carry 5필드를 덮어쓰므로 dead의 hp·mp를 넘기면 I4가
+ *      깨진다. `nextAttackAt`·`nextCastAt`·`charmList`는 dead에서 이어받는다(스펙 D10 — 원본 매혹 목록은
+ *      접속 단위라 사망으로 지워지지 않는다). 재조립이 던지면
  *      `assembleRevivedCombat` 로그 1건을 남기고 `{ ...dead, ...carry, flags }`로 폴백한다 — 장비 파생 값은
  *      사망 전 그대로 남지만 I4(부활 방·풀회복)는 지킨다.
  *

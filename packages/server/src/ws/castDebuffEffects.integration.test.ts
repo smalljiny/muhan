@@ -46,8 +46,9 @@ import { createPermissivePermissionAdapter } from './permissivePermissionAdapter
  *
  * - 혼동: 몬스터 근접 피해가 `attackStats.monsterDamage`에서 `trunc(n/3)`이 된다. 기대값은 혼동 **전** 몬스터로
  *   `expectedMonsterDamage`를 구한 뒤 `/3`한다(혼동 걸린 몬스터로 구하면 프로덕션이 이미 `/3`해 이중 적용).
- * - 이혼대법: `combatTick`의 MMAGIC 분기가 MCHARM이면 시전 확률 굴림 없이 생략된다(blanket no-cast 근사).
- *   이혼대법은 적대를 등록하지 않으므로 몬스터에 `enemies: [A]`를 시드한다.
+ * - 이혼대법: 적용되면 시전자 A의 매혹 목록에 몬스터 이름이 들어가고, 표적이 A인 몬스터 라운드는 시전 확률
+ *   굴림·근접 명중 굴림을 소비한 뒤 시전하지 않고 빗나간다(매혹 억제, update.c:343-383). 이혼대법은 적대를
+ *   등록하지 않으므로 몬스터에 `enemies: [A]`를 시드한다.
  * - 만료: 크리처 tick의 autonomic이 `befuddledUntil`·`charmedUntil`을 넘긴 시각에 flag를 지운 뒤 전투가 돈다.
  *   시전 핸들러의 `now`(하네스 단일 시계)와 autonomic의 `now`가 같은 출처라 만료 판정이 어긋나지 않는다.
  *
@@ -55,7 +56,8 @@ import { createPermissivePermissionAdapter } from './permissivePermissionAdapter
  * 굴림 예산:
  * - 혼동 시전: spell_fail 1 + dice(2,6) 2 = 3 → `[1, 3, 4]`, dur 7.
  * - 이혼대법 시전: dur rng(1,30) 1 → `[10]`, dur 400.
- * - 몬스터 라운드(MMAGIC 아님·MCHARM): 근접 명중 1 + A 반격 빗맞음 1 = 2.
+ * - 몬스터 라운드(MMAGIC 아님): 근접 명중 1 + A 반격 빗맞음 1 = 2.
+ * - 몬스터 라운드(MMAGIC·매혹 억제): 시전 확률 1 + 근접 명중 1(빗나감 처리) + A 반격 빗맞음 1 = 3.
  * - 몬스터 라운드(MMAGIC·시전): 시전 확률 1 + 주문 선택 1 + 삭풍 1d8 1 + A 반격 빗맞음 1 = 4(근접 스킵).
  */
 
@@ -74,6 +76,8 @@ const CHARM_DUR = 400
 const MELEE_ROUND = [MONSTER_HIT, MISS] as const
 /** 시전 확률 통과 + 주문 선택 + 삭풍 피해 + A 반격 빗맞음(시전 성공 라운드는 근접을 건너뛴다). */
 const CAST_ROUND = [CAST_PASS, SPELL_PICK, SHURTS_ROLL, MISS] as const
+/** 매혹 억제 — 시전 확률 통과(억제) + 근접 명중(빗나감 처리) + A 반격 빗맞음. */
+const CHARMED_ROUND = [CAST_PASS, MONSTER_HIT, MISS] as const
 
 const harness = useTrackedHarness()
 
@@ -215,7 +219,7 @@ describe('혼동 효과 소비 — 몬스터 근접 피해 /3', () => {
 
 // ── 이혼대법 ────────────────────────────────────────────────────────────────
 
-describe('이혼대법 효과 소비 — 몬스터 주문 시전 분기 생략', () => {
+describe('이혼대법 효과 소비 — 매혹한 시전자 대상 시전·근접 억제', () => {
   it('대조(이혼대법 없음): 같은 틱에 시전 확률 굴림이 소비되고 received.kind는 cast다', async () => {
     const h = await enterArena(sorcerer())
     expect(F_ISSET(victimOf(h).flags, MCHARM)).toBe(false)
@@ -225,25 +229,27 @@ describe('이혼대법 효과 소비 — 몬스터 주문 시전 분기 생략',
     expect(round.received?.kind).toBe('cast')
   })
 
-  it('이혼대법 applied: 같은 틱에 시전 굴림 없이 근접만 하고 잔여 굴림이 0이다', async () => {
+  it('이혼대법 applied: 시전자 표적에게 시전 확률·명중 굴림을 소비하고 시전 없이 빗나간다', async () => {
     const h = await enterArena(sorcerer())
-    const melee = expectedMonsterDamage(victimOf(h), h.state(A))
 
     castApplied(h, SPELL_NO.SCHARM, CHARM_ROLLS)
     expect(F_ISSET(victimOf(h).flags, MCHARM)).toBe(true)
     expect(victimOf(h).charmedUntil).toBe(START_TICK + CHARM_DUR)
+    expect(h.state(A).charmList).toEqual([VICTIM_NAME])
+    const hpBefore = h.state(A).hpCurrent
 
-    // 큐에는 근접·반격 굴림만 싣는다 — 시전 확률 굴림을 소비했다면 근접 명중 자리에 CAST_PASS 대신
-    // MONSTER_HIT이 들어가 시전이 일어나거나 큐가 모자라 실패한다.
-    const round = tickRound(h, START_TICK, MELEE_ROUND)
+    // 시전 확률 굴림이 통과(CAST_PASS)해도 시전하지 않고, 명중 굴림이 최댓값(MONSTER_HIT)이어도 빗나간다.
+    // 큐가 정확히 소비되므로 두 굴림 모두 억제 여부와 무관하게 소비됨을 고정한다(D4).
+    const round = tickRound(h, START_TICK, CHARMED_ROUND)
 
     expect(round.received).toEqual({
       kind: 'melee',
-      hit: true,
-      damage: melee,
+      hit: false,
+      damage: 0,
       critical: false,
       fumble: false,
     })
+    expect(h.state(A).hpCurrent).toBe(hpBefore)
     expect(F_ISSET(victimOf(h).flags, MCHARM)).toBe(true)
   })
 

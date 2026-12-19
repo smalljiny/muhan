@@ -356,7 +356,7 @@ describe('createCombatTick — MMAGIC 주문 분기', () => {
     expect(player.hpCurrent).toBe(45)
   })
 
-  it('MMAGIC + MCHARM이면 시전 억제 (근접 진행, 굴림 미소비)', () => {
+  it('MMAGIC + MCHARM이어도 매혹 목록에 없는 표적이면 시전 굴림을 소비한다 (> 20 미시전, 근접 진행)', () => {
     const player = makePlayer({ characterId: 'p1', hpCurrent: 50, nextAttackAt: 0 })
     const creature = makeCreature({ hpcur: 100, enemies: ['p1'], flags: flagsWith(MMAGIC, MCHARM) })
     const room = makeRoom(['p1'])
@@ -365,8 +365,8 @@ describe('createCombatTick — MMAGIC 주문 분기', () => {
       castCalls += 1
       return 'cast'
     }
-    // MCHARM → MMAGIC 굴림 없음: 근접 [15,5] + 반격 [20,5,50,50,2]
-    const { deps, registry } = makeDeps([15, 5, 20, 5, 50, 50, 2], { now: 1000, castSpell })
+    // 표적 charmList 빈 목록 → 억제 없음. MMAGIC 굴림 50(>20 미시전) → 근접 [15,5] + 반격 [20,5,50,50,2]
+    const { deps, registry } = makeDeps([50, 15, 5, 20, 5, 50, 50, 2], { now: 1000, castSpell })
     registry.register(player)
 
     createCombatTick(deps)(creature, room)

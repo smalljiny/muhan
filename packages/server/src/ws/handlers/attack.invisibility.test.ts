@@ -186,7 +186,7 @@ describe('createAttackHandler — 투명 해제 지점', () => {
 describe('createAttackHandler — 투명 해제 없는 거부 (D10)', () => {
   it('쿨다운 거부는 해제하지 않는다', () => {
     const h = invisibleSetup({
-      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5, nextCastAt: 0 },
+      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5, nextCastAt: 0, charmList: [] },
     })
 
     const events = run(h.handler, attackCommand('고블린'))

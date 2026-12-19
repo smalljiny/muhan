@@ -168,7 +168,7 @@ describe('executeSupportSpell — 아이템 경로', () => {
     '%s 회복 성공은 succeeded=true, 마나·nextCastAt을 건드리지 않는다',
     (delivery) => {
       const h = castSetup({
-        carry: { hpCurrent: 10, mpCurrent: 50, nextAttackAt: 0, nextCastAt: 7 },
+        carry: { hpCurrent: 10, mpCurrent: 50, nextAttackAt: 0, nextCastAt: 7, charmList: [] },
       })
       const result = executeSupportSpell(depsOf(h), itemInput(h, SPELL_NO.SVIGOR, delivery))
 
@@ -277,7 +277,9 @@ describe('executeSupportSpell — 아이템 경로', () => {
 
 describe('executeSupportSpell — CAST 경로', () => {
   it('dailyNext를 시전자 문서에 쓰고 nextCastAt은 건드리지 않는다', () => {
-    const h = castSetup({ carry: { hpCurrent: 10, mpCurrent: 50, nextAttackAt: 0, nextCastAt: 7 } })
+    const h = castSetup({
+      carry: { hpCurrent: 10, mpCurrent: 50, nextAttackAt: 0, nextCastAt: 7, charmList: [] },
+    })
     const dailyNext = { cur: 3, lastReset: 123 }
     const result = executeSupportSpell(depsOf(h), {
       ...commonOf(h, SPELL_NO.SFHEAL, SELF),

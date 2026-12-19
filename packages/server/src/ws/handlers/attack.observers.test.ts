@@ -169,7 +169,13 @@ describe('createAttackHandler — 관찰자 전송', () => {
       '쿨다운 미도래',
       {
         creatures: [makeToughCreature()],
-        carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5, nextCastAt: 0 },
+        carry: {
+          hpCurrent: 42,
+          mpCurrent: 15,
+          nextAttackAt: NOW + 5,
+          nextCastAt: 0,
+          charmList: [],
+        },
       },
       '고블린',
     ],

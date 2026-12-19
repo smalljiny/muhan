@@ -141,6 +141,7 @@ export function makeDeps(options: {
           ...options.combat,
           nextAttackAt: 0,
           nextCastAt: 0,
+          charmList: [],
         }),
       )
     }

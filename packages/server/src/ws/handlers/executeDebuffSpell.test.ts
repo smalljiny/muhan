@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { SPELL_NO, type Character, type CreatureInstance, type ServerEvent } from 'shared'
 import { composeCharacterFlags } from '../../character/flags.js'
-import { assemblePlayerCombatState } from '../../combat/assemblePlayerCombatState.js'
+import { assemblePlayerCombatState, toCarry } from '../../combat/assemblePlayerCombatState.js'
 import { MAGE } from '../../combat/constants.js'
 import { spyRng } from '../../combat/dice.testutil.js'
 import { ITEM_DELIVERIES, type ItemDelivery, type SpellDelivery } from '../../magic/castContext.js'
@@ -405,5 +405,82 @@ describe('executeDebuffSpell — CAST 경로', () => {
     executeDebuffSpell(h.deps, input)
 
     expect(h.releaseInvisibility).not.toHaveBeenCalled()
+  })
+})
+
+// ── 매혹 목록(이혼대법 applied → 시전자 charmList) ──────────────────────────────
+
+describe('executeDebuffSpell — 매혹 목록(magic8.c charm()의 add_charm_crt)', () => {
+  const charmListOf = (h: CastHarness) => h.combatRegistry.get(CASTER_ID)?.charmList
+
+  it('CAST 이혼대법 적용 뒤 시전자 등록 전투상태 charmList에 몬스터 이름이 1개 있다', () => {
+    // 이혼대법은 spell_fail이 없다 — dur 굴림 하나뿐.
+    const { h } = setupWith([1])
+
+    const { succeeded } = executeDebuffSpell(h.deps, castInput(h, SPELL_NO.SCHARM))
+
+    expect(succeeded).toBe(true)
+    expect(charmListOf(h)).toEqual([creatureOf(h).name])
+  })
+
+  /** 등록 상태를 carry로 이어 조립한 CAST 입력 — CAST 래퍼가 재시전 때 하는 조립과 같다. */
+  function castInputFromRegistered(h: CastHarness, spellNo: number): DebuffExecutionInput {
+    const registered = h.combatRegistry.get(CASTER_ID)
+    if (registered === undefined) throw new Error('등록 전투상태가 없다')
+    const base = unveilInputOf(h)
+    const state = assemblePlayerCombatState(base.live, base.flags, toCarry(registered))
+    const result = castUnveil(h.deps, { ...base, state, registered, cause: 'befuddle' })
+    return { ...common(h, spellNo), delivery: 'cast', unveil: { kind: 'released', result } }
+  }
+
+  it('같은 몬스터에게 다시 적용해도 목록에는 1개뿐이다', () => {
+    const { h } = setupWith([1, 1])
+
+    executeDebuffSpell(h.deps, castInput(h, SPELL_NO.SCHARM))
+    const second = castInputFromRegistered(h, SPELL_NO.SCHARM)
+    // 재시전 입력이 이미 목록을 이어받았음을 확인해 중복 무시를 실제로 검증한다.
+    expect(second.unveil.kind === 'released' && second.unveil.result.state.charmList).toEqual([
+      creatureOf(h).name,
+    ])
+    executeDebuffSpell(h.deps, second)
+
+    expect(charmListOf(h)).toEqual([creatureOf(h).name])
+  })
+
+  it.each([
+    { label: '반탄(resisted)', rolls: [1], level: 30, spellNo: SPELL_NO.SCHARM, applied: false },
+    {
+      label: 'spell_fail 실패',
+      rolls: [100],
+      level: undefined,
+      spellNo: SPELL_NO.SBEFUD,
+      applied: false,
+    },
+    {
+      label: '혼동(befuddle) 적용',
+      rolls: [1, 3, 4],
+      level: undefined,
+      spellNo: SPELL_NO.SBEFUD,
+      applied: true,
+    },
+  ])('$label은 목록을 바꾸지 않는다', ({ rolls, level, spellNo, applied }) => {
+    const { h } = setupWith(
+      rolls,
+      level === undefined ? undefined : { creatures: [victim({ level })] },
+    )
+
+    const { succeeded } = executeDebuffSpell(h.deps, castInput(h, spellNo))
+
+    expect(succeeded).toBe(applied)
+    expect(charmListOf(h)).toEqual([])
+  })
+
+  it.each(['scroll', 'wand'] as const)('%s 경로 이혼대법 적용도 목록에 넣는다', (delivery) => {
+    const { h } = setupWith([1])
+
+    const { succeeded } = executeDebuffSpell(h.deps, itemInput(h, delivery, SPELL_NO.SCHARM))
+
+    expect(succeeded).toBe(true)
+    expect(charmListOf(h)).toEqual([creatureOf(h).name])
   })
 })

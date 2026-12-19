@@ -114,12 +114,17 @@ function setup(inventory: readonly ObjectInstance[] = baseInventory()) {
     currentRoom: DEATH_ROOM_ID,
   })
   liveRegistry.register({ character: seed, inventory })
-  const dead = assemblePlayerCombatState({ character: seed, inventory }, composeCharacterFlags(seed, NOW), {
-    hpCurrent: 0,
-    mpCurrent: 3,
-    nextAttackAt: 777,
-    nextCastAt: 888,
-  })
+  const dead = assemblePlayerCombatState(
+    { character: seed, inventory },
+    composeCharacterFlags(seed, NOW),
+    {
+      hpCurrent: 0,
+      mpCurrent: 3,
+      nextAttackAt: 777,
+      nextCastAt: 888,
+      charmList: ['고블린'],
+    },
+  )
   combatRegistry.register(dead)
 
   return {
@@ -241,7 +246,7 @@ describe('firePlayerDeath — 장비 낙하(스펙 §3.2)', () => {
     expect(next.thaco).not.toBe(ctx.dead.thaco)
   })
 
-  it('부활 전투상태는 풀회복 hp·mp와 사망 전 nextAttackAt·nextCastAt을 갖는다', () => {
+  it('부활 전투상태는 풀회복 hp·mp와 사망 전 nextAttackAt·nextCastAt·charmList를 갖는다', () => {
     const ctx = setup()
     const deadSnapshot = { ...ctx.dead }
 
@@ -252,6 +257,8 @@ describe('firePlayerDeath — 장비 낙하(스펙 §3.2)', () => {
     expect(next.mpCurrent).toBe(resolveMpMax(ctx.seed))
     expect(next.nextAttackAt).toBe(777)
     expect(next.nextCastAt).toBe(888)
+    // 매혹 목록은 접속 단위라 사망으로 지워지지 않는다(원본 extr) — toCarry 이월로 이어받는다.
+    expect(next.charmList).toEqual(['고블린'])
     // 인자 dead는 바꾸지 않는다.
     expect(ctx.dead).toEqual(deadSnapshot)
   })

@@ -96,6 +96,7 @@ function makePlayer(over: Partial<PlayerCombatState> = {}): PlayerCombatState {
     weapon: null,
     nextAttackAt: 0,
     nextCastAt: 0,
+    charmList: [],
     ...over,
   }
 }

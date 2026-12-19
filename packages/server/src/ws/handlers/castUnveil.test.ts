@@ -31,6 +31,7 @@ function inputFor(live: LiveCharacter) {
     mpCurrent: registered.mpCurrent,
     nextAttackAt: registered.nextAttackAt,
     nextCastAt: registered.nextCastAt,
+    charmList: [],
   })
   return { casterId: CASTER, live, flags, state, registered, now: NOW }
 }

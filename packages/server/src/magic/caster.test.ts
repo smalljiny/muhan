@@ -62,6 +62,7 @@ function makePlayerState(overrides: Partial<PlayerCombatState> = {}): PlayerComb
     weapon: null,
     nextAttackAt: 0,
     nextCastAt: 0,
+    charmList: [],
     ...overrides,
   }
 }

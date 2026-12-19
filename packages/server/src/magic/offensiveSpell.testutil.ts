@@ -100,6 +100,7 @@ export function makePlayerTarget(over: Partial<PlayerCombatState> = {}): PlayerC
     weapon: null,
     nextAttackAt: 0,
     nextCastAt: 0,
+    charmList: [],
     ...over,
   }
 }

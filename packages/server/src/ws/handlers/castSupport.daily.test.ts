@@ -126,7 +126,13 @@ describe('지원 시전 — 완치 일일 제한(#232)', () => {
 
     it('전투 등록 중이면 등록 상태의 MP·nextCastAt이 그대로다', () => {
       const h = castSetup(caster({ dailyUses: counter(0, SAME_DAY) }), {
-        carry: { hpCurrent: 10, mpCurrent: 40, nextAttackAt: 0, nextCastAt: NOW - 1 },
+        carry: {
+          hpCurrent: 10,
+          mpCurrent: 40,
+          nextAttackAt: 0,
+          nextCastAt: NOW - 1,
+          charmList: [],
+        },
       })
       const registeredBefore = h.combatRegistry.get(CASTER_ID)
 

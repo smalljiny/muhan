@@ -90,6 +90,7 @@ export function registerCombat(h: CastHarness, characterId: string, hpCurrent: n
       mpCurrent: live.character.mpCurrent,
       nextAttackAt: 0,
       nextCastAt: 0,
+      charmList: [],
     }),
   )
 }

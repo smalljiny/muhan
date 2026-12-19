@@ -142,7 +142,7 @@ describe('createAttackHandler — hp·mp 되쓰기', () => {
       character: makeCharacter({ _id: 'char-1', hpCurrent: 42, mpCurrent: 15 }),
       creatures: [makeToughCreature()],
       // 몬스터 반격으로 이미 깎인 전투상태(캐릭터 문서와 다른 값).
-      carry: { hpCurrent: 20, mpCurrent: 5, nextAttackAt: NOW, nextCastAt: 0 },
+      carry: { hpCurrent: 20, mpCurrent: 5, nextAttackAt: NOW, nextCastAt: 0, charmList: [] },
     })
 
     const events = run(handler, attackCommand('고블린'))
@@ -191,7 +191,7 @@ describe('createAttackHandler — 킬 경로', () => {
     const { handler, liveRegistry } = setup({
       character: makeCharacter({ _id: 'char-1', experience: 30, hpCurrent: 42, mpCurrent: 15 }),
       creatures: [makeFragileCreature()],
-      carry: { hpCurrent: 20, mpCurrent: 5, nextAttackAt: NOW, nextCastAt: 0 },
+      carry: { hpCurrent: 20, mpCurrent: 5, nextAttackAt: NOW, nextCastAt: 0, charmList: [] },
     })
 
     run(handler, attackCommand('고블린'))

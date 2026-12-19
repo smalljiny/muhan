@@ -38,6 +38,7 @@ function makePlayer(overrides: Partial<PlayerCombatState> = {}): PlayerCombatSta
     weapon: { ndice: 1, sdice: 6, pdice: 0, adjustment: 0, proficiency: 0 },
     nextAttackAt: 0,
     nextCastAt: 0,
+    charmList: [],
     ...overrides,
   }
 }
@@ -296,6 +297,34 @@ describe('initiateAttack — 오프너 킬 death 실행 (T10.1 ripple)', () => {
     expect(playerDeaths).toHaveLength(1) // initiateAttack이 실행(PvP 경로도 fire-free ripple)
     expect(playerDeaths[0]?.[0]).toBe(defenderState)
     expect(creatureDeaths).toHaveLength(0)
+  })
+})
+
+/** 오프너 처치 시 처치자 매혹 목록 정리 — 원본 creature.c die()의 del_charm_crt. */
+describe('initiateAttack — 오프너 처치 시 처치자 매혹 목록 정리', () => {
+  it('오프너가 몬스터를 죽이면 공격자 목록에서 그 이름 하나를 지운다', () => {
+    const state = makePlayer({ charmList: ['고블린', '오크'] })
+    const defender = makeCreature({ hpcur: 3 })
+    // seq: hit=20, mdice=5(>=3 사망), crit=50, fumble=50, durability=2
+    const { ctx, creatureDeaths } = makeCtx([20, 5, 50, 50, 2])
+
+    const result = initiateAttack(toCombatant(state), toCombatant(defender), ctx)
+
+    expect(result.ok && result.outcome.died).toBe(true)
+    expect(creatureDeaths).toHaveLength(1)
+    expect(state.charmList).toEqual(['오크'])
+  })
+
+  it('명중했지만 죽이지 못하면 목록을 그대로 둔다', () => {
+    const state = makePlayer({ charmList: ['고블린'] })
+    const defender = makeCreature({ hpcur: 30 })
+    const { ctx, creatureDeaths } = makeCtx([20, 5, 50, 50, 2])
+
+    const result = initiateAttack(toCombatant(state), toCombatant(defender), ctx)
+
+    expect(result.ok && result.outcome.hit && !result.outcome.died).toBe(true)
+    expect(creatureDeaths).toHaveLength(0)
+    expect(state.charmList).toEqual(['고블린'])
   })
 })
 

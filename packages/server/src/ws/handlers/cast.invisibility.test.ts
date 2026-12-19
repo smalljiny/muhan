@@ -187,7 +187,15 @@ describe('공격 주문 — 투명 해제', () => {
   it('⑤ 대기시간 거부는 해제하지 않는다', () => {
     const h = invisibleSetup(
       { class: MAGE, level: 7 },
-      { carry: { hpCurrent: 30, mpCurrent: 50, nextAttackAt: 0, nextCastAt: NOW + 5 } },
+      {
+        carry: {
+          hpCurrent: 30,
+          mpCurrent: 50,
+          nextAttackAt: 0,
+          nextCastAt: NOW + 5,
+          charmList: [],
+        },
+      },
     )
 
     const events = run(h.handler, castAt(OFFENSIVE))
@@ -281,7 +289,11 @@ describe('디버프 — 대상 해석이 시전자 flags(input.flags)로 투명 
 
   it.each([
     ['보이는 사람', {}, PLAYER_TARGET_REJECT],
-    ['투명한 사람(시전자 PDINVI 없음)', { buffs: { [SINVIS_KEY]: { until: NOW + 30 } } }, charmNotFound],
+    [
+      '투명한 사람(시전자 PDINVI 없음)',
+      { buffs: { [SINVIS_KEY]: { until: NOW + 30 } } },
+      charmNotFound,
+    ],
   ] as const)('이혼대법으로 %s을 이름 지목하면 해당 거부 문구다', (_label, over, message) => {
     // 시전자는 투명하지 않고 은둔감지도 없다 — 관찰자 쪽 flags가 리졸버 투명 게이트를 가른다.
     const target = makeCharacter({ _id: OBSERVER_ID, name: '구경꾼', accountId: 'acc-2', ...over })
