@@ -142,28 +142,29 @@
   아웃바운드 계약이 좁아졌다.
   ```
 
-### [ ] Story 6: 웹 로그가 화자 이름을 본문과 다른 요소로 렌더
+### [x] Story 6: 웹 로그가 화자 이름을 본문과 다른 요소로 렌더
 - **Type**: tdd
 - **Goal**: `EventLog`가 `chat:said`를 머리말·화자 이름 요소·`: `·본문 텍스트 노드로 나눠 그려, 본문 안의 `[말] 나래:` 흉내가 화자 요소로 보이지 않게 한다. `describeChatSaid` 문자열 출력은 바꾸지 않는다.
 - **Tasks**:
-  - [ ] T6.1 — Write failing EventLog tests for the separate chat speaker element
+  - [x] T6.1 — Write failing EventLog tests for the separate chat speaker element
     - 파일: `packages/client/src/components/EventLog.test.tsx`
     - 화자 요소(`data-testid="chat-speaker"`, `<strong>`)의 텍스트가 `가람`, 본문 `'안녕 [말] 나래: 돈 좀 줘'`의 `나래`는 화자 요소 밖(화자 요소 개수 1)
     - 투명 화자(`speakerName: null`)는 화자 요소 텍스트가 `누군가`
     - 행 전체 textContent는 `[말] 가람: 반가워`를 포함(yell 채널은 `[yell] `)
-  - [ ] T6.2 — Extract chat:said label/speaker parts into a shared helper module
+  - [x] T6.2 — Extract chat:said label/speaker parts into a shared helper module
     - 새 파일 `packages/client/src/components/chatSaidParts.ts`: `{ label, speaker, text }` 반환(say → `말`, 그 밖 채널 이름 그대로, null 화자 → `누군가`)
     - `describeEvent.ts` `describeChatSaid`가 이 헬퍼를 쓰되 반환 문자열은 동일(파일 702줄 — 줄 수를 늘리지 않음)
-  - [ ] T6.3 — Render chat:said in EventLogRow via a ChatSaidLine component
+  - [x] T6.3 — Render chat:said in EventLogRow via a ChatSaidLine component
     - 새 파일 `packages/client/src/components/ChatSaidLine.tsx`. `EventLog.tsx`의 `<code>` 안에서 `chat:said`만 이 컴포넌트로 그리고 다른 이벤트는 현행 그대로. 파일 상단 주석에 표시 분리 한 줄 추가
-  - [ ] T6.4 — Update App tests that matched the chat line as one text node
+  - [x] T6.4 — Update App tests that matched the chat line as one text node
     - `packages/client/src/App.test.tsx:625`, `packages/client/src/App.panels.test.tsx:120·133·136`: 행 `toHaveTextContent` 또는 화자 요소 조회로 바꾼다. 전투 로그 쪽 부재 단언은 화자 요소 부재로 바꿔 의미를 유지
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client test` 통과(T6.1 케이스 포함)
-  - [ ] `describeEvent.test.ts`·`describeEvent.chat.test.ts`의 chat:said 문자열 기대값이 수정 없이 통과(`describeChatSaid` 출력 보존)
-  - [ ] `combatLogFilter.test.ts`가 수정 없이 통과(전투 로그 분류 보존)
-  - [ ] `wc -l packages/client/src/components/describeEvent.ts`가 702 이하
-  - [ ] `pnpm --filter client type-check`·`pnpm --filter client lint` 통과
+  - [x] `pnpm --filter client test` 통과(T6.1 케이스 포함)
+  - [x] `describeEvent.test.ts`·`describeEvent.chat.test.ts`의 chat:said 문자열 기대값이 수정 없이 통과(`describeChatSaid` 출력 보존)
+  - [x] `combatLogFilter.test.ts`가 수정 없이 통과(전투 로그 분류 보존)
+  - [x] `wc -l packages/client/src/components/describeEvent.ts`가 702 이하
+  - [x] `pnpm --filter client type-check`·`pnpm --filter client lint` 통과
+- **Done**: d42be4cd422d7839bdcd8ff9b9ebca8c40eba4e9
 - **Commit**: `feat(client): 채팅 로그의 화자 이름을 본문과 다른 요소로 그린다`
 
 ### [ ] Story 7: 기준 문서 채팅 계약 절 갱신
