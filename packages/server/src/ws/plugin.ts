@@ -158,9 +158,9 @@ export function createSafeSend(
  * 값을 캡처해 재확인 없이 쓴다.
  *
  * `liveWorld`(Story 4)는 라이브 월드 진입 seam이다 — 주입된 `LiveWorldBinding`(진입 코어+월드 그래프)이
- * 있을 때만 조립하고, 미주입이면 undefined로 둬 FSM이 hydrate/place/world:room을 통째로 건너뛰게 한다(T4.5,
- * 기존 동작 보존). 호출자(`registerWebsocket`)는 이 값을 `effectiveLiveWorld`로 넘기며, 프로덕션은
- * `liveWorldDeps` 묶음에서 파생한 바인딩을 쓴다.
+ * 있을 때만 조립하고, 미주입이면 undefined로 둬 FSM이 hydrate/place/world:room을 통째로 건너뛰게 한다(T4.5).
+ * 호출자(`registerWebsocket`)는 이 값을 `effectiveLiveWorld`로 넘긴다. 프로덕션 부팅(index.ts)은 항상
+ * `liveWorldDeps` 묶음을 주입하므로 파생 바인딩이 있고, 미주입 경로는 묶음 없이 `buildApp`을 쓰는 테스트에만 남는다.
  */
 function buildSession(
   ctx: ConnectionContext,
@@ -282,19 +282,21 @@ export function gameAuthPreValidation(
  * 플러그인에서 라우트를 마운트한다(등록 순서 의존을 top-level await 없이 만족). per-connection 정리는 소켓
  * `'close'` 이벤트가, 서버 종료 시 소켓 닫기는 플러그인 기본 preClose가 맡는다.
  *
- * `lifecyclePort`는 세션 종결 후처리(영속화 seam)를 담는 포트다. 미주입 시 app.log에 로깅만 하는 no-op
- * 어댑터를 기본으로 세운다 — 실 저장 어댑터는 E4/E5에서 이 자리에 주입한다(sessionAuth 관례 미러).
- * 종결 경로 연결(resolveDisconnect 호출)은 후속 Story가 붙이며, 여기서는 포트를 wsLifecyclePort로 노출해
- * 후속 Story·테스트 관찰의 단일 출처로 둔다(wsConnections 데코레이션 관례 미러).
+ * `lifecyclePort`는 세션 종결 후처리(영속화 seam)를 담는 포트다. 명시 인자가 없으면 `liveWorldDeps` 묶음이
+ * 파생한 라이브 세션 수명 어댑터(전투상태 되쓰기·markDirty·release)를 쓰고, 묶음도 없으면 app.log에 로깅만
+ * 하는 no-op 어댑터를 세운다(아래 우선순위). 프로덕션 부팅은 묶음을 주입하므로 라이브 어댑터가 쓰인다.
+ * 종결 경로는 아래에서 조립하는 `resolveDisconnect`가 이 포트를 호출하며, 포트를 wsLifecyclePort로도 노출해
+ * 테스트 관찰의 단일 출처로 둔다(wsConnections 데코레이션 관례 미러).
  *
- * `channelPort`는 자유채팅 발화를 채널 전파 계층으로 핸드오프하는 포트다. 미주입 시 전달 사실만 로깅하는
- * no-op 어댑터를 기본으로 세운다 — 실 브로드캐스트 어댑터는 E4/E7에서 이 자리에 주입한다(lifecyclePort
- * 관례 미러). 명령 레지스트리는 이 포트를 클로저 주입해 registerWebsocket 스코프에서 1회 조립한다
- * (무상태 Map이라 스코프 이동 비용 zero).
+ * `channelPort`는 자유채팅 발화를 채널 전파 계층으로 핸드오프하는 포트다. 명시 인자가 없으면 묶음에서
+ * 조립한 방 채널 어댑터(`assembleRoomChannelPort`)를 쓰고, 묶음도 없으면 전달 사실만 로깅하는 no-op 어댑터를
+ * 세운다. 방 밖 채널(전역 잡담·패거리 등)은 E7(#37) 담당이다. 명령 레지스트리는 이 포트를 클로저 주입해
+ * registerWebsocket 스코프에서 1회 조립한다(무상태 Map이라 스코프 이동 비용 zero).
  *
  * `permissionPort`는 검증된 명령을 어느 actor가 실행할 자격이 있는지 판정하는 포트다. 미주입 시 항상
- * allow하는 permissive 어댑터를 기본으로 세운다 — 실 RBAC 어댑터는 E5에서 이 자리에 주입한다(channelPort
- * 관례 미러). dispatch가 payload 검증 성공 후·핸들러 전에 이 포트로 권한을 검사한다.
+ * allow하는 permissive 어댑터를 기본으로 세우며, 프로덕션도 이 기본값을 쓴다(`buildApp`이 넘기지 않음).
+ * 실 RBAC 어댑터는 DM·빌더 명령 연결(A13 트랙, 담당 이슈 미등록) 때 이 자리에 주입한다 — E5는 인가 seam
+ * (`assertRole`)만 두었다. dispatch가 payload 검증 성공 후·핸들러 전에 이 포트로 권한을 검사한다.
  *
  * `liveWorldDeps`(Story 7)는 라이브 월드 의존 묶음이다 — 주입 시 `createLiveWorldWiring`이 진입 seam·이동
  * seam·세션 수명 어댑터·방 리졸버를 파생한다. 파생 결과로 (a) `channelPort`를 실 방 채널 어댑터로,

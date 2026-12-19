@@ -2,8 +2,9 @@ import { describe, it, expect } from 'vitest'
 import { buildGameCommandDeps, type CommandDepsWiring } from './commandRegistryDeps.js'
 
 /**
- * 명령 레지스트리 deps 조립 — 채팅 화자 이름 출처는 진입 seam과 같은 우선순위(explicit liveWorld >
- * 묶음 파생 binding)로 정한 라이브 월드에서 가져오고, 규칙 명령 deps는 묶음에서만 가져온다.
+ * 명령 레지스트리 deps 조립 — 채팅 화자 이름 출처는 호출자가 넘기는 라이브 월드 리졸버이고, 규칙 명령 deps는
+ * 묶음에서만 가져온다. 프로덕션 호출자(`registerWebsocket`)는 묶음 파생 binding(`wiring?.liveWorldBinding`)만
+ * 넘긴다 — 명시 liveWorld 인자는 #133에서 제거됐다. 아래 "명시 라이브 월드" 케이스는 이 함수의 인자 계약만 고정한다.
  */
 
 const resolveFromWiring = (_id: string): string | undefined => '묶음이름'

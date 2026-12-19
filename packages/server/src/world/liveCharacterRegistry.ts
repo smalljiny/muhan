@@ -18,8 +18,8 @@ import type { Character, ObjectInstance } from 'shared'
  * 않는다(D-A1). 같은 원칙을 소유 계정에도 적용한다 — 소유 계정은 `character.accountId`(필수 FK,
  * character.ts:64)로 역참조하고 별도 `accountId` 필드를 복제하지 않는다(같은 값의 출처가 둘이 되어
  * 분기하는 것을 구조적으로 막는다). `character`는 라이브 가변 문서로, `currentRoom`은 in-place
- * 갱신하고 나머지 필드(HP·MP·spells·realm·gold·statusEffects)는 각 핸들러가 새 문서로 `register`
- * 교체한다.
+ * 갱신하고 나머지 필드(HP·MP·spells·realm·gold·statusEffects)는 각 writer(명령 핸들러·tick 라운드·
+ * health-pulse·사망 seam 등)가 새 문서로 `register` 교체한다.
  *
  * `inventory`는 소유 아이템 인스턴스의 라이브 사본이다. **필수 필드로 둔다** — optional이면
  * 로드를 빠뜨린 엔트리가 조용히 "빈 인벤"으로 관측되어, 소지품이 있는 캐릭터가 아무것도 못 찾는

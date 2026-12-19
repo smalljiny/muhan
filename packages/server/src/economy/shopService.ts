@@ -17,8 +17,8 @@
  * shopItem을 파라미터로 받아 D5(rom_num+1 인접 규칙) 같은 방 번호 로직을 두지 않는다.
  *
  * 확장 설계: buy는 shopService.ts의 첫 함수다. purchase(G4)·sell(G5)·repair(G6)가 같은 파일에
- * 있으며 ShopRejectError·ShopRejectReason을 재사용한다. 라이브 명령(사·팔아·가치·수리·품목) 연결은
- * 상점 명령 핸들러가 이 순수 함수들을 호출하는 방식으로 한다.
+ * 있으며 ShopRejectError·ShopRejectReason을 재사용한다. 라이브 명령(사·팔아·가치·수리·품목)은 #203에서
+ * 상점 명령 핸들러가 이 순수 함수들을 호출하는 방식으로 연결됐다. purchase(몬스터 상점)는 #277이 연결한다.
  * buy는 RNG가 없어 ctx 파라미터를 두지 않는다 — G5/G6가 `ctx: { rng }`를 자체 시그니처에 도입한다.
  */
 
@@ -153,8 +153,9 @@ export function buy(char: BuyerState, shopItem: ShopItem): { goldAfter: number; 
 /**
  * 몬스터 상점에서 아이템을 얻는다(purchase, A8 §8 MPURIT). 몬스터는 템플릿을 무한 복제하므로 재고 원본을
  * 변이하지 않고 소유자 없는 클론 디스크립터를 반환한다(_id·owner 연결은 호출자의 몫). 어느 템플릿을
- * 클론할지 — 몬스터의 carry[]에서 itemRef→템플릿 해석 — 는 호출자(상점 명령 핸들러)의 책임이다. purchase는 이미
- * 해석된 템플릿 아이템을 파라미터로 받는다(몬스터 AI·carry[] 인덱싱 없음).
+ * 클론할지 — 몬스터의 carry[]에서 itemRef→템플릿 해석 — 는 호출자(몬스터 상점 명령 핸들러)의 책임이다. purchase는 이미
+ * 해석된 템플릿 아이템을 파라미터로 받는다(몬스터 AI·carry[] 인덱싱 없음). 그 명령은 아직 연결되지 않아 라이브
+ * 호출자가 없다(몬스터 상점 구입·선택 #277 담당).
  *
  * 게이트: gold < mobBuyPrice(value)(= max(10, value))면 insufficient-gold로 거부한다 — 저가
  * 아이템도 최소 10냥을 요구한다(A8 §8: MAX(10, value*1)). 개수는 얻기 *전* invCount가 150을

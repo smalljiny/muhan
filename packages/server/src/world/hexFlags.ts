@@ -14,7 +14,7 @@
 export const MPERMT = 0
 /** 숨음(hidden) 상태 — MHIDDN(mtype.h). 방 표시 루틴이 목록에서 제외(room.c 방 표시 + creature 나열). */
 export const MHIDDN = 1
-/** 투명(invisibility) 상태 — MINVIS(mtype.h). 방 표시 루틴이 목록에서 제외(관찰자 PDINVI 예외는 #129 담당). */
+/** 투명(invisibility) 상태 — MINVIS(mtype.h). 방 표시 루틴이 목록에서 제외하되 관찰자가 PDINVI면 보인다(room.c:672, roomView.ts — PR #258). */
 export const MINVIS = 2
 /** 무차별 공격형. */
 export const MAGGRE = 6
@@ -130,7 +130,7 @@ export const PRCOLD = 36
 /**
  * 대지 저항(방어자) — PSSHLD(mtype.h:383 `#define PSSHLD 38`). earth_shield(지방호) 시전 시 F_SET
  * (magic7.c:252·286). resistBuff family 4주문 중 SSSHLD 대응 저항 플래그(PRFIRE/PRMAGI/PRCOLD와 동렬,
- * #85 G5). #84 저항-read 미연결(플레이어 저항 감산 보류) — 상수·변환만 보존한다.
+ * #85 G5). 대지 realm 방 피해 면제 게이트로 읽힌다(update.c REARTH, combat/dot.ts `hasUnresistedRealm`).
  */
 export const PSSHLD = 38
 /** 패거리 가입자 — PFAMIL(mtype.h:400). 양측 PFAMIL이면 선악 게이트를 check_war로 게이팅(command5.c:183). */
@@ -162,7 +162,7 @@ export const PBRWAT = 37
 export const PUPDMG = 59
 /**
  * 마법 저항(플레이어) — PRMAGI(mtype.h:377). offensive_spell 데미지 감산 게이트(magic1.c:1113).
- * #84 미발동(플레이어 대상 저항은 piety store가 없어 #85 담당) — 상수만 보존한다.
+ * 플레이어 대상 감산은 미발동이다(플레이어 piety store가 없음, 담당 이슈 미등록) — 상수·변환만 보존한다.
  */
 export const PRMAGI = 32
 
@@ -171,7 +171,7 @@ export const PRMAGI = 32
 export const OPERMT = 0
 /** 숨겨진 아이템(회수 불가). */
 export const OHIDDN = 1
-/** 투명 아이템 — OINVIS(mtype.h). 방 바닥 목록에서 제외(object.c:174 list_obj, 관찰자 PDINVI 예외는 #129 담당). */
+/** 투명 아이템 — OINVIS(mtype.h). 방 바닥 목록에서 제외하되 관찰자가 PDINVI면 보인다(object.c:174 list_obj, roomView.ts — PR #258). */
 export const OINVIS = 2
 /** 컨테이너 — OCONTN(mtype.h:482). 미착용 컨테이너의 `shotscur`(내용물 수)를 소지 개수에 더한다(count_inv). */
 export const OCONTN = 6
