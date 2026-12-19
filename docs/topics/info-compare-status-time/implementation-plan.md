@@ -110,32 +110,33 @@ Story 5의 무변경 확인은 토픽 브랜치의 분기점 `BASE=$(git merge-b
   구버전 서버·클라이언트가 새 type을 거부한다.
   ```
 
-### [ ] Story 3: 비교·체력 막대 판정 순수 함수
+### [x] Story 3: 비교·체력 막대 판정 순수 함수
 - **Type**: tdd
 - **Goal**: 원본 `obj_compare`의 방어구·무기 판정과 `display_status`의 칸 수·색 단계를 서버 순수 함수로 두고, 정보 명령 거부 문구를 한 모듈에 모은다.
 - **Tasks**:
-  - [ ] T3.1 — Add info reject messages decoded from the legacy sources
+  - [x] T3.1 — Add info reject messages decoded from the legacy sources
     - 파일: `packages/server/src/info/messages.ts` — `INFO_MESSAGES = { compareNoArg, compareNotCarried, compareNotWeaponOrArmor, statusBlind, statusNoArg, statusNotFound }`
     - 값은 설계 메모 "원본 문구"의 iconv 디코딩 결과(끝 `\n` 제외). 줄 번호를 주석으로 단다(command12.c:31·38·78, command8.c:1353·1359·1368)
-  - [ ] T3.2 — Write failing table tests for judgeCompare
+  - [x] T3.2 — Write failing table tests for judgeCompare
     - 파일: `packages/server/src/info/compare.test.ts`(`it.each` 표)
     - 방어구: BODY armor 15 → `{kind:'armor',minLevel:30}`, BODY armor 14 → `minLevel:null`, 비BODY armor 6 → `30`, 비BODY armor 5 → `null`
     - 무기(FIGHTER, 3d8+0=24−7=17) → `minLevel:51,perClass:null`, FIGHTER 2d8+6(22−7=15) → `null,null`, THIEF·ASSASSIN 2d8+3(19−3=16) → `48`, PALADIN·RANGER 2d8+2(18−2=16) → `48`, 그 밖 직업 2d8+0=16 → `48`, 2d7+1=15 → `null`
     - INVINCIBLE(9)·CARETAKER 2d8+0=16 → `minLevel:null,perClass:{fighter:27,assassinThief:39,paladinRanger:42,others:48}`, 15 → `minLevel:null,perClass:null`
     - type `ARMOR+1` 이상 → `{kind:'unsupported'}`
-  - [ ] T3.3 — Implement judgeCompare in packages/server/src/info/compare.ts
+  - [x] T3.3 — Implement judgeCompare in packages/server/src/info/compare.ts
     - 입력: 아이템 `Pick<ObjectStats,'type'|'wearflag'|'armor'|'ndice'|'sdice'|'pdice'>`와 관찰자 class. `ARMOR`·`BODY`는 `items/taxonomy.ts`, 직업 상수는 `combat/constants.ts`
     - 직업 보정은 원본 순서대로 차감한다(command12.c:55-59). INVINCIBLE 이상 분기는 보정 뒤 값(보정 대상 직업이 아니라 원값과 같다)으로 계산
-  - [ ] T3.4 — Write failing table tests for computeHpBar
+  - [x] T3.4 — Write failing table tests for computeHpBar
     - 파일: `packages/server/src/info/enemyStatus.test.ts` — `(hpcur, hpmax) → {cells, tier}`
     - `(100,100)`→15 cyan, `(81,100)`→13 cyan, `(80,100)`→12 green, `(67,100)`→11 green, `(47,100)`→8 yellow, `(50,100)`→8 yellow, `(27,100)`→5 magenta, `(1,3)`→5 magenta, `(26,100)`→4 red, `(1,100)`→1 red, `(0,100)`→0 red, `(-3,100)`→0 red, `(5,0)`→0 red, `(150,100)`→15 cyan
-  - [ ] T3.5 — Implement computeHpBar in packages/server/src/info/enemyStatus.ts
+  - [x] T3.5 — Implement computeHpBar in packages/server/src/info/enemyStatus.ts
     - 스펙 §3.3 식(P3): `st = hpcur > 0 && hpmax > 0 ? hpcur / hpmax * 15 : 0`, `cells = clamp(ceil(st), 0, 15)`, tier는 `st` 기준 `>12` cyan, `>10` green, `>7` yellow, `>4` magenta, 그 밖 red(clamp 전 `st`로 판정하므로 `st > 15`도 cyan)
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test -- info/compare info/enemyStatus` 통과(T3.2·T3.4 표 전부)
-  - [ ] `INFO_MESSAGES` 여섯 값이 설계 메모의 iconv 디코딩 결과와 같다(Story 보고서에 디코딩 출력과 대조 결과 기록)
-  - [ ] `grep -rn 'Math.fround' packages/server/src/info`가 exit 1·출력 없음(P3)
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] `pnpm --filter server test -- info/compare info/enemyStatus` 통과(T3.2·T3.4 표 전부)
+  - [x] `INFO_MESSAGES` 여섯 값이 설계 메모의 iconv 디코딩 결과와 같다(Story 보고서에 디코딩 출력과 대조 결과 기록)
+  - [x] `grep -rn 'Math.fround' packages/server/src/info`가 exit 1·출력 없음(P3)
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+- **Done**: 86927fcc0f247c4b326d02e2eeea93b374ca7796
 - **Commit**: `feat(server): 비교 판정과 체력 막대 계산 순수 함수를 더한다`
 
 ### [ ] Story 4: info:query 핸들러와 의존 묶음
