@@ -33,6 +33,16 @@ import { F_ISSET, MDINVI, MPGUAR, PFLYSP, PINVIS, PSILNC } from './hexFlags.js'
 
 /** 무소지 출구 — exit.flags 비트 7(XNAKED, mtype.h:536). 소지 무게가 있는 이동자는 지나지 못한다. */
 export const XNAKED = 7
+/**
+ * 등반 출구 — exit.flags 비트 8(XCLIMB, mtype.h:537). 도망 후보 필터가 PLEVIT 없는 이동자에게서 거르고,
+ * 이동 등반 게이트(#199)가 재사용할 값이다.
+ */
+export const XCLIMB = 8
+/**
+ * 험한 등반 출구 — exit.flags 비트 10(XDCLIM, mtype.h:539). 도망 후보 필터가 PLEVIT 없는 이동자에게서 거르고,
+ * 이동 등반 게이트(#199)가 재사용할 값이다.
+ */
+export const XDCLIM = 10
 /** 비행 전용 출구 — exit.flags 비트 11(XFLYSP, mtype.h:540). PFLYSP 없는 이동자는 지나지 못한다. */
 export const XFLYSP = 11
 /** 여성 전용 출구 — exit.flags 비트 12(XFEMAL, mtype.h:541). 남성 이동자는 지나지 못한다. */
