@@ -239,28 +239,29 @@ Story 5의 무변경 확인은 토픽 브랜치의 분기점 `BASE=$(git merge-b
 - **Done**: 6192cdb9702313d77f0966a5d6d4d505dcc40b4b
 - **Commit**: `feat(client): 정보 명령 결과를 원본 문구와 체력 막대로 그린다`
 
-### [ ] Story 7: 비교·상태·시간 명령 줄 해석
+### [x] Story 7: 비교·상태·시간 명령 줄 해석
 - **Type**: tdd
 - **Goal**: 명령 입력란이 `<아이템> [n] 비교`·`<대상> [n] 상태`·`시간`을 `info:query`로 보내고, 인자 생략은 빈 target으로 서버에 맡긴다(스펙 §3.3).
 - **Tasks**:
-  - [ ] T7.1 — Write failing tests for interpretInfoCommand
+  - [x] T7.1 — Write failing tests for interpretInfoCommand
     - 파일: `packages/client/src/commandLine/interpretInfoCommand.test.ts`
     - `장검 비교` → `{type:'info:query',action:'compare',target:'장검'}`, `장검 2 비교` → `ordinal:2`, `비교` → `target:''`, 서수 0·100 → 로컬 거부 `당신은 그런 것을 갖고 있지 않습니다.`(P6)
     - `오크 상태` → status, `상태` → `target:''`, 서수 범위 밖 → `그런것은 여기에 없습니다.`
     - `시간`·`아무거나 시간` → `{type:'info:query',action:'time'}`(인자 무시, target·ordinal 없음)
     - 33자 이상 인자는 32자로 잘림(`truncateTarget`)
     - 모든 command 결과가 `clientCommandSchema.safeParse` 성공
-  - [ ] T7.2 — Implement interpretInfoCommand for obj_compare, enemy_status, prt_time
+  - [x] T7.2 — Implement interpretInfoCommand for obj_compare, enemy_status, prt_time
     - 파일: `packages/client/src/commandLine/interpretInfoCommand.ts` — `INFO_LOCAL_REJECT` 상수, `toArgNameForm` 재사용, 머리 주석에 P6 차이 기록(`interpretDoorCommand.ts` 선례)
-  - [ ] T7.3 — Register the three handlers in interpretCommandLine HANDLERS
+  - [x] T7.3 — Register the three handlers in interpretCommandLine HANDLERS
     - `['obj_compare', …]`, `['enemy_status', …]`, `['prt_time', …]` — 동사 표(`oracleVerbTable.ts`)의 `비교`·`상태`·`시간` handler 값과 일치
-  - [ ] T7.4 — Add App.info.test.tsx covering input to log flow
+  - [x] T7.4 — Add App.info.test.tsx covering input to log flow
     - `App.merchant.test.tsx` 선례: `장검 비교` 입력 → `info:query` 프레임 송신, `info:result` 수신 → 로그 행 문구, status 행 `hp-bar-<tier>` 클래스, `시간` 입력 → 두 줄 행, 빈 target 거부 `error{rule_rejected}` 표시
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client test -- interpretInfoCommand interpretCommandLine App.info` 통과(T7.1·T7.4 케이스 전부)
-  - [ ] 기존 `interpretCommandLine.test.ts` 케이스가 수정 없이 통과(다른 동사 해석 보존)
-  - [ ] `pnpm --filter client test` 전체 통과
-  - [ ] `pnpm --filter client type-check`·`pnpm --filter client lint` 통과
+  - [x] `pnpm --filter client test -- interpretInfoCommand interpretCommandLine App.info` 통과(T7.1·T7.4 케이스 전부)
+  - [x] 기존 `interpretCommandLine.test.ts` 케이스가 수정 없이 통과(다른 동사 해석 보존)
+  - [x] `pnpm --filter client test` 전체 통과
+  - [x] `pnpm --filter client type-check`·`pnpm --filter client lint` 통과
+- **Done**: 67c60a290896f14a4815b84bff1c05920c25b335
 - **Commit**: `feat(client): 비교·상태·시간 명령 줄 해석을 더한다`
 
 ### [ ] Story 8: 기준 문서 갱신
