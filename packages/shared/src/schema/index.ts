@@ -4,7 +4,7 @@
  * 도메인 타입은 전부 z.infer로만 파생한다(수기 type/interface 병행 선언 금지).
  */
 export { accountSchema, type Account } from './account.js'
-export { characterSchema, type Character } from './character.js'
+export { characterSchema, CHARACTER_NAME_MAX, type Character } from './character.js'
 export {
   objectSchema,
   objectSchemaV1,

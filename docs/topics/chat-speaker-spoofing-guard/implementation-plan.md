@@ -64,22 +64,23 @@
   구분자는 지운다. 정규화 뒤 빈 본문은 전달하지 않는다.
   ```
 
-### [ ] Story 3: chat:said.text 금지 문자 부재를 아웃바운드 계약으로 단언
+### [x] Story 3: chat:said.text 금지 문자 부재를 아웃바운드 계약으로 단언
 - **Type**: tdd
 - **Goal**: `chat:said.text`가 제어문자·양방향 서식 문자·줄·문단 구분자를 담으면 스키마가 거부한다(서버 정규화는 Story 2에서 이미 보장).
 - **Tasks**:
-  - [ ] T3.1 — Write failing chat:said tests rejecting forbidden chars in text
+  - [x] T3.1 — Write failing chat:said tests rejecting forbidden chars in text
     - 파일: `packages/shared/src/protocol/events.chat.test.ts`(기존 `events.test.ts` chat:said 케이스는 손대지 않는 관례)
     - 거부: `text`에 `\n`·`\r`·`\t`·`\u0000`·`\u007F`·`\u0085`·`\u200E`·`\u202E`·`\u2066`·`\u2028`·`\u2029` 각각(it.each 표)
     - 허용: `'안녕 [말] 나래: 돈 좀 줘'`(본문 흉내는 계약 위반 아님), null 화자 쌍 + 정상 본문
-  - [ ] T3.2 — Add a refine on chat:said text using containsForbiddenChatChars
+  - [x] T3.2 — Add a refine on chat:said text using containsForbiddenChatChars
     - 파일: `packages/shared/src/protocol/events.ts` — `text` 필드에 필드 단위 `.refine`, 기존 화자 null 쌍 refine은 그대로. 주석에 서버 정규화가 보장한다는 근거 한 줄
-  - [ ] T3.3 — Run client strict-parse tests to confirm normal chat frames still pass
+  - [x] T3.3 — Run client strict-parse tests to confirm normal chat frames still pass
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared test -- events` 통과(T3.1 거부 11종·허용 케이스 포함)
-  - [ ] 기존 `events.test.ts`·`events.chat.test.ts`의 chat:said 케이스가 수정 없이 통과(현행 계약 보존)
-  - [ ] `pnpm --filter client test` 통과(`wsClient.test.ts` chat:said 프레임 포함 — 정상 프레임이 strict 파싱에서 버려지지 않음)
-  - [ ] `pnpm --filter server test` 통과
+  - [x] `pnpm --filter shared test -- events` 통과(T3.1 거부 11종·허용 케이스 포함)
+  - [x] 기존 `events.test.ts`·`events.chat.test.ts`의 chat:said 케이스가 수정 없이 통과(현행 계약 보존)
+  - [x] `pnpm --filter client test` 통과(`wsClient.test.ts` chat:said 프레임 포함 — 정상 프레임이 strict 파싱에서 버려지지 않음)
+  - [x] `pnpm --filter server test` 통과
+- **Done**: 1174752312917b5d60ff73b5dc99c519283eb86f
 - **Commit**: `feat(shared): chat:said 본문의 제어·서식 문자를 계약으로 거부한다`
 
 ### [ ] Story 4: 캐릭터 이름 상한 CHARACTER_NAME_MAX 단일화

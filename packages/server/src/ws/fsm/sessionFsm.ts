@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { clientCommandSchema, type ServerEvent } from 'shared'
+import { CHARACTER_NAME_MAX, clientCommandSchema, type ServerEvent } from 'shared'
 import type {
   AccountIdentity,
   CreateCharacterInput,
@@ -313,9 +313,9 @@ export type CreateDecision =
  * 이름 검증 — 앞뒤 공백을 제거한 뒤 비어있지 않아야 하고(공백만 있는 이름 거부), 상한을 둔다.
  * 상한 40은 원작 creature name 필드(80바이트 EUC-KR, 한글 2바이트 ≈ 40자)를 기준으로 한 방어적
  * 캡이다 — 무한 길이 이름이 E5 영속 계층까지 미절단으로 도달하는 것을 막는다(프레임 64KB 캡의
- * 세분화). 확정 영속 스키마가 서면 그 값과 일치시킨다.
+ * 세분화). 상한은 영속 name과 같은 CHARACTER_NAME_MAX(shared schema/character.ts)를 쓴다.
  */
-const createNameSchema = z.string().trim().min(1).max(40)
+const createNameSchema = z.string().trim().min(1).max(CHARACTER_NAME_MAX)
 
 /** class 등 검증·변환 — reply.value(string)를 정수로 강제 변환한다(비정수·비수치 거부). */
 const createIntSchema = z.coerce.number().int()
