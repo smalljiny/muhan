@@ -96,32 +96,33 @@
   MCHARM이면 누구에게도 시전하지 않던 근사를 없앤다.
   ```
 
-### [ ] Story 3: 몬스터 처치 시 처치자 매혹 목록 정리
+### [x] Story 3: 몬스터 처치 시 처치자 매혹 목록 정리
 - **Type**: tdd
 - **Goal**: 몬스터가 플레이어에게 처치되면(반격·오프너·공격 주문) 처치자 등록 전투상태의 `charmList`에서 그 몬스터 이름 하나를 지우고, 다른 플레이어 목록과 MCHARM 만료 경로는 건드리지 않는다.
 - **Depends on**: Story 1 (`charmList`·`removeCharm`). Story 2와 독립이나 순서상 뒤에 둔다.
 - **Tasks**:
-  - [ ] T3.1 — Add forgetCharmOnKill helper to combat/charmList.ts
+  - [x] T3.1 — Add forgetCharmOnKill helper to combat/charmList.ts
     - `forgetCharmOnKill(killer: PlayerCombatState, dead: Pick<CreatureInstance, 'name'>): void` — `killer.charmList = removeCharm(killer.charmList, dead.name)`(등록 객체 가변 carve-out). `charmList.test.ts`에 단위 테스트(이름 하나 제거, 없는 이름은 내용 동일).
-  - [ ] T3.2 — Clear killer charm entry on counter kill in combatTick
+  - [x] T3.2 — Clear killer charm entry on counter kill in combatTick
     - `combatTick.ts` 반격 루프 `if (creature.hpcur < 1)` 분기에서 `fireDeath` 직전 `forgetCharmOnKill(player, creature)`.
     - 테스트: 반격으로 몬스터를 죽인 플레이어 A의 목록에서 이름 제거, 같은 라운드 다른 플레이어 B 목록은 그대로.
-  - [ ] T3.3 — Clear attacker charm entry on opener kill in initiateAttack
+  - [x] T3.3 — Clear attacker charm entry on opener kill in initiateAttack
     - `initiateAttack.ts` 몬스터 경로 `if (outcome.died)`에서 `fireDeath` 직전 `forgetCharmOnKill(attacker.state, defender.instance)`. PvP 경로는 바꾸지 않는다.
     - `initiateAttack.test.ts`: 처치 시 제거, 비처치 명중 시 유지.
-  - [ ] T3.4 — Clear caster charm entry on spell kill in executeOffensiveSpell
+  - [x] T3.4 — Clear caster charm entry on spell kill in executeOffensiveSpell
     - `castAtCreature`에서 `withOpenerAwards` 반환 뒤 `result.kind === 'hit' && result.outcome.died`이면 `forgetCharmOnKill(state, creature)`. `writeBackCaster` 앞이라 재조립이 정리된 목록을 이어받는다.
     - 테스트(`executeOffensiveSpell` 기존 테스트 파일 또는 새 파일): CAST 처치 뒤 `combatRegistry.get(casterId).charmList`에서 이름 제거, 비처치 시 유지.
-  - [ ] T3.5 — Verify MCHARM expiry leaves the charm list untouched
+  - [x] T3.5 — Verify MCHARM expiry leaves the charm list untouched
     - `world/autonomic.ts`는 수정하지 않는다(D6). 기존 autonomic 테스트가 그대로 통과하는지 확인.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/combat/charmList.test.ts src/combat/initiateAttack.test.ts src/combat/` 통과
-  - [ ] 반격·오프너·공격 주문 처치 각각에서 처치자 목록의 그 이름이 지워진다 — 테스트 3건으로 확인
-  - [ ] 처치자가 아닌 플레이어의 목록은 바뀌지 않는다 — 테스트로 확인
-  - [ ] 비처치 공격·주문은 목록을 바꾸지 않는다 — 테스트로 확인
-  - [ ] MCHARM 만료 경로 보존: `grep -n 'charmList' packages/server/src/world/autonomic.ts` 가 exit 1, 출력 없음
-  - [ ] `fireCreatureDeath` seam 시그니처 보존: `grep -n 'fireCreatureDeath: (dead: CreatureInstance, room: RoomNode, now: number) => void' packages/server/src/combat/resolveAttack.ts` 가 1줄 출력
-  - [ ] `pnpm --filter server type-check` 통과, `pnpm --filter server test` 전체 통과
+  - [x] `pnpm --filter server exec vitest run src/combat/charmList.test.ts src/combat/initiateAttack.test.ts src/combat/` 통과
+  - [x] 반격·오프너·공격 주문 처치 각각에서 처치자 목록의 그 이름이 지워진다 — 테스트 3건으로 확인
+  - [x] 처치자가 아닌 플레이어의 목록은 바뀌지 않는다 — 테스트로 확인
+  - [x] 비처치 공격·주문은 목록을 바꾸지 않는다 — 테스트로 확인
+  - [x] MCHARM 만료 경로 보존: `grep -n 'charmList' packages/server/src/world/autonomic.ts` 가 exit 1, 출력 없음
+  - [x] `fireCreatureDeath` seam 시그니처 보존: `grep -n 'fireCreatureDeath: (dead: CreatureInstance, room: RoomNode, now: number) => void' packages/server/src/combat/resolveAttack.ts` 가 1줄 출력
+  - [x] `pnpm --filter server type-check` 통과, `pnpm --filter server test` 전체 통과
+- **Done**: 813438b4d4c37e672f007f370cde8b584a842e32
 - **Commit**: `feat(server): 몬스터 처치 시 처치자 매혹 목록에서 그 이름을 지운다`
   ```
   원본 creature.c die()의 del_charm_crt. 처치자를 아는 반격·오프너·공격
