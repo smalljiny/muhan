@@ -4,6 +4,8 @@ import { createChatHandler } from './handlers/chat.js'
 import { createMoveHandler, type MoveHandlerDeps } from './handlers/move.js'
 import { createTrainHandler, type TrainHandlerDeps } from './handlers/train.js'
 import { createStudyHandler, type StudyHandlerDeps } from './handlers/study.js'
+import { createTeachHandler } from './handlers/teach.js'
+import type { TeachHandlerDeps } from './teachDeps.js'
 import { createAttackHandler } from './handlers/attack.js'
 import { createCastHandler } from './handlers/cast.js'
 import type { AttackHandlerDeps, CastHandlerDeps } from './handlers/combatHandlerDeps.js'
@@ -96,6 +98,8 @@ export interface GameCommandDeps {
   readonly move?: MoveHandlerDeps
   readonly train?: TrainHandlerDeps
   readonly study?: StudyHandlerDeps
+  /** 전수 명령 묶음 — 같은 방 사람에게 주문을 전수한다(progress:teach). 시전 deps의 부분집합이다. */
+  readonly teach?: TeachHandlerDeps
   readonly attack?: AttackHandlerDeps
   readonly cast?: CastHandlerDeps
   readonly get?: GetHandlerDeps
@@ -162,6 +166,9 @@ export function createCommandRegistry(
   }
   if (deps?.study !== undefined) {
     registry.set('progress:study', createStudyHandler(deps.study))
+  }
+  if (deps?.teach !== undefined) {
+    registry.set('progress:teach', createTeachHandler(deps.teach))
   }
   if (deps?.attack !== undefined) {
     registry.set('combat:attack', createAttackHandler(deps.attack))
