@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { CreatureInstance, ExitEdge, RoomNode } from 'shared'
 import { setFlag } from './door.js'
-import { MDINVI, MPGUAR, PINVIS } from './hexFlags.js'
+import { MDINVI, MPGUAR, PFLYSP, PINVIS, PSILNC } from './hexFlags.js'
 import { flagsHex, makeCreature, NO_FLAGS } from './roomFixtures.testutil.js'
 import {
   CARETAKER as COMBAT_CARETAKER,
@@ -20,6 +20,8 @@ import {
   combatGate,
   guardGate,
   levelGate,
+  silenceGate,
+  flightGate,
   isFightingInRoom,
   isTimeBlocked,
   isRoomFull,
@@ -30,6 +32,7 @@ import {
   XPGUAR,
   XNGHTO,
   XDAYON,
+  XFLYSP,
   RONEPL,
   RTWOPL,
   RTHREE,
@@ -415,6 +418,44 @@ describe('이동 게이트 class 상수', () => {
   })
 })
 
+describe('침묵 게이트 (2)', () => {
+  it('이동자에 PSILNC가 있으면 거부한다(command2.c:362)', () => {
+    expect(silenceGate(baseInput({ actor: withActor({ flags: flagsHex(PSILNC) }) }))).toEqual({
+      ok: false,
+      reason: '당신은 움직일수 없습니다',
+    })
+  })
+
+  it('PSILNC가 없으면 통과한다', () => {
+    expect(silenceGate(baseInput())).toEqual({ ok: true })
+  })
+})
+
+describe('비행 게이트 (6)', () => {
+  it('XFLYSP는 출구 비트 11이다(mtype.h:540)', () => {
+    expect(XFLYSP).toBe(11)
+  })
+
+  it('XFLYSP 출구에서 PFLYSP가 없으면 거부한다(command2.c:395)', () => {
+    expect(flightGate(baseInput({ exit: makeExit([XFLYSP]) }))).toEqual({
+      ok: false,
+      reason: '그 쪽으로는 날아서 가야 될것 같군요',
+    })
+  })
+
+  it('XFLYSP 출구라도 PFLYSP가 있으면 통과한다', () => {
+    expect(
+      flightGate(
+        baseInput({ exit: makeExit([XFLYSP]), actor: withActor({ flags: flagsHex(PFLYSP) }) }),
+      ),
+    ).toEqual({ ok: true })
+  })
+
+  it('XFLYSP 없는 출구는 PFLYSP가 없어도 통과한다', () => {
+    expect(flightGate(baseInput())).toEqual({ ok: true })
+  })
+})
+
 // ── §3.3 순서 검증 ────────────────────────────────────────────────────────────
 
 describe('게이트 검사 순서 (§3.3)', () => {
@@ -447,6 +488,21 @@ describe('게이트 검사 순서 (§3.3)', () => {
     const sourceRoom = sourceWith(makeMonster('오크', { enemies: ['me'] }))
     const result = evaluateMoveGates(baseInput({ sourceRoom, exit: makeExit([2]) }))
     expect(result).toEqual({ ok: false, reason: '싸우는 중에는 이동할 수 없습니다' })
+  })
+
+  it('침묵과 전투가 동시 성립하면 침묵(2)이 전투(3)보다 먼저 거부한다', () => {
+    const sourceRoom = sourceWith(makeMonster('오크', { enemies: ['me'] }))
+    const result = evaluateMoveGates(
+      baseInput({ sourceRoom, actor: withActor({ flags: flagsHex(PSILNC) }) }),
+    )
+    expect(result).toEqual({ ok: false, reason: '당신은 움직일수 없습니다' })
+  })
+
+  it('비행과 시간이 동시 성립하면 비행(6)이 시간(7)보다 먼저 거부한다', () => {
+    const result = evaluateMoveGates(
+      baseInput({ exit: makeExit([XFLYSP, XNGHTO]), currentHour: 12 }),
+    )
+    expect(result).toEqual({ ok: false, reason: '그 쪽으로는 날아서 가야 될것 같군요' })
   })
 
   it('경비와 레벨이 동시 성립하면 경비(9)가 레벨(15)보다 먼저 거부한다', () => {
@@ -526,9 +582,9 @@ describe('게이트 분할 (D9)', () => {
 
 describe('순서-유지 stub 게이트', () => {
   it('강제 게이트에 안 걸리는 입력은 stub 자리를 지나 통과한다', () => {
-    // 비행(XFLYSP=11) stub 대상 플래그를 세팅해도 거부하지 않는다. XPGUAR(18)는 출발 방에 MPGUAR
+    // 등반(XCLIMB=8) stub 대상 플래그를 세팅해도 거부하지 않는다. XPGUAR(18)는 출발 방에 MPGUAR
     // 몬스터가 없으면 경비 게이트도 통과한다.
-    const result = evaluateMoveGates(baseInput({ exit: makeExit([11, 18]) }))
+    const result = evaluateMoveGates(baseInput({ exit: makeExit([8, 18]) }))
     expect(result).toEqual({ ok: true })
   })
 })

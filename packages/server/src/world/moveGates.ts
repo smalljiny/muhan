@@ -1,6 +1,6 @@
 import type { ExitEdge, RoomNode } from 'shared'
 import { hasFlag, XLOCKD, XCLOSD } from './door.js'
-import { F_ISSET, MDINVI, MPGUAR, PINVIS } from './hexFlags.js'
+import { F_ISSET, MDINVI, MPGUAR, PFLYSP, PINVIS, PSILNC } from './hexFlags.js'
 
 /**
  * 이동 게이트 검사 — A4 §1의 순차 거부 검사를 순수 predicate 배열로 이식한다.
@@ -9,8 +9,8 @@ import { F_ISSET, MDINVI, MPGUAR, PINVIS } from './hexFlags.js'
  *   원본 `move()`(command2.c:284)는 정규화된 출구명 이후 ~20단 게이트를 순서대로 평가하고,
  *   하나라도 걸리면 즉시 거부·이동 취소한다. 본 이식은 그 순서(콘텐츠)를 보존하되 각 게이트를
  *   부수효과 없는 순수 predicate로 만든다. 강제 게이트는 실 거부하고, 입력 에픽 대기 게이트는
- *   순서상 자리만 지키는 pass-through stub이다. 전투(3)·경비(9)·레벨(15·16)은 이동자 level·class·
- *   flags와 출발 방을 입력으로 받아 강제한다.
+ *   순서상 자리만 지키는 pass-through stub이다. 침묵(2)·전투(3)·비행(6)·경비(9)·레벨(15·16)은 이동자
+ *   level·class·flags와 출발 방을 입력으로 받아 강제한다(침묵은 PSILNC, 비행은 XFLYSP 출구의 PFLYSP).
  *
  * 문구: 오라클 문구 끝의 마침표는 빼고 옮긴다(기존 게이트 문구 관례 — "문이 잠겨 있습니다" 등).
  *   `%M%j`의 조사 선택 유틸이 서버에 없어 경비 문구는 `이(가)`를 고정 병기한다(get.ts 관례).
@@ -30,6 +30,8 @@ import { F_ISSET, MDINVI, MPGUAR, PINVIS } from './hexFlags.js'
 // ── 신규 플래그 비트 상수 (mtype.h 오라클 검증 완료) ──────────────────────────
 // XLOCKD·XCLOSD·hasFlag는 door.ts에서 재사용한다(중복 정의 금지). 아래는 이 모듈 신규 상수다.
 
+/** 비행 전용 출구 — exit.flags 비트 11(XFLYSP, mtype.h:540). PFLYSP 없는 이동자는 지나지 못한다. */
+export const XFLYSP = 11
 /** 야간 전용 출구 — exit.flags 비트 16(32비트 배열). 낮에는 닫혀 있다. */
 export const XNGHTO = 16
 /** 주간 전용 출구 — exit.flags 비트 17(32비트 배열). 밤에는 닫혀 있다. */
@@ -68,8 +70,8 @@ export const RTHREE = 16
  * 게이트가 참조하는 이동자 shape. world/ 를 ws/ 에 결합하지 않도록 로컬 최소 타입으로 둔다.
  *   - characterId: 전투 게이트가 출발 방 몬스터 `enemies`와 대조한다.
  *   - level·class: 레벨 게이트(15·16)와 경비·레벨 class 면제가 읽는다.
- *   - flags: P-flag 16자 hex. 호출부가 `composeCharacterFlags(character, now)`로 합성한다. 경비 게이트가
- *     PINVIS를 읽는다.
+ *   - flags: P-flag 16자 hex. 호출부가 `composeCharacterFlags(character, now)`로 합성한다. 침묵 게이트가
+ *     PSILNC, 비행 게이트가 PFLYSP, 경비 게이트가 PINVIS를 읽는다.
  */
 export type MoveGateActor = {
   readonly characterId: string
@@ -120,6 +122,16 @@ export function isFightingInRoom(room: RoomNode, characterId: string): boolean {
   return room.creatures.some((creature) => creature.enemies.includes(characterId))
 }
 
+/**
+ * 2 침묵 — 이동자에 PSILNC가 있으면 거부한다(command2.c:362).
+ * 문구는 오라클 "당신은 움직일수 없습니다." 끝의 마침표를 뺀 것이다(모듈 문구 관례).
+ */
+export function silenceGate(input: MoveGateInput): MoveGateResult {
+  return F_ISSET(input.actor.flags, PSILNC)
+    ? { ok: false, reason: '당신은 움직일수 없습니다' }
+    : PASS
+}
+
 /** 3 전투 — 출발 방에서 싸우는 중이면 거부한다(command2.c:367). */
 export function combatGate(input: MoveGateInput): MoveGateResult {
   return isFightingInRoom(input.sourceRoom, input.actor.characterId)
@@ -135,6 +147,16 @@ export function lockedGate(input: MoveGateInput): MoveGateResult {
 /** 5 닫힘 — 출구에 XCLOSD가 세팅됐으면 거부한다(command2.c:391). */
 export function closedGate(input: MoveGateInput): MoveGateResult {
   return hasFlag(input.exit.flags, XCLOSD) ? { ok: false, reason: '문이 닫혀 있습니다' } : PASS
+}
+
+/**
+ * 6 비행 — XFLYSP 출구에서 이동자에 PFLYSP가 없으면 거부한다(command2.c:395).
+ * 문구는 오라클 "그 쪽으로는 날아서 가야 될것 같군요." 끝의 마침표를 뺀 것이다(모듈 문구 관례).
+ */
+export function flightGate(input: MoveGateInput): MoveGateResult {
+  return hasFlag(input.exit.flags, XFLYSP) && !F_ISSET(input.actor.flags, PFLYSP)
+    ? { ok: false, reason: '그 쪽으로는 날아서 가야 될것 같군요' }
+    : PASS
 }
 
 /**
@@ -267,11 +289,11 @@ function evaluateGates(gates: readonly MoveGate[], input: MoveGateInput): MoveGa
  */
 const MOVE_DEPARTURE_GATES: readonly MoveGate[] = [
   { name: 'dangling', evaluate: danglingGate }, // 1b 강제
-  { name: '침묵', evaluate: passStub }, // 2 PSILNC — E5
+  { name: '침묵', evaluate: silenceGate }, // 2 PSILNC 강제
   { name: '전투', evaluate: combatGate }, // 3 ply_is_attacking 강제
   { name: 'XLOCKD', evaluate: lockedGate }, // 4 강제
   { name: 'XCLOSD', evaluate: closedGate }, // 5 강제
-  { name: '비행', evaluate: passStub }, // 6 XFLYSP — E5/E6
+  { name: '비행', evaluate: flightGate }, // 6 XFLYSP 강제
   { name: '시간', evaluate: timeGate }, // 7·8 XNGHTO/XDAYON 강제(G2)
   { name: '경비', evaluate: guardGate }, // 9 XPGUAR+MPGUAR 강제
   { name: '성별', evaluate: passStub }, // 10·11 XFEMAL/XMALES — E5
