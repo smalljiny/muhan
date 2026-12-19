@@ -10,29 +10,30 @@ PR #287이 번들 `data/world/rooms.json`만 다시 커밋해, 방별 파일 `da
 
 ## Story List
 
-### [ ] Story 1: 방별 방 파일을 현재 변환기로 재생성
+### [x] Story 1: 방별 방 파일을 현재 변환기로 재생성
 - **Type**: config
 - **Goal**: 현재 변환기로 `data/world/`를 다시 만들어 방별 파일 482개의 `carry` 누락을 고치고, 다른 산출물은 바뀌지 않게 한다(spec Goal 1).
 - **Tasks**:
-  - [ ] T1.1 — Run convertWorld.js on legacy/muhan into data/world without --pretty
+  - [x] T1.1 — Run convertWorld.js on legacy/muhan into data/world without --pretty
     - 명령: `node packages/port/convertWorld.js legacy/muhan data/world` (저장소 루트에서, `--pretty` 없이)
     - 변환기·`legacy/muhan`은 수정하지 않는다
-  - [ ] T1.2 — Verify the diff is limited to the 482 per-room files
+  - [x] T1.2 — Verify the diff is limited to the 482 per-room files
     - 바뀐 경로가 `data/world/rooms/r#####.json` 밖에 있으면(`rooms.json`·`objects.json`·`creatures.json`·`meta.json`·`events.json` 포함) 커밋하지 않고 멈춰 원인을 확인한다(spec §3.1)
     - 새로 생기거나 지워진 방별 파일이 없어야 한다(`git status --porcelain data/world`에 `??`·`D` 없음)
-  - [ ] T1.3 — Verify each per-room file deep-equals its bundle room
-  - [ ] T1.4 — Run port and shared test suites to confirm nothing breaks
+  - [x] T1.3 — Verify each per-room file deep-equals its bundle room
+  - [x] T1.4 — Run port and shared test suites to confirm nothing breaks
 - **Completion Criteria**:
-  - [ ] `git diff --name-only -- packages/port legacy/muhan` 출력이 비어 있다 — 변환기와 원본 데이터를 고치지 않았다
-  - [ ] `git diff --name-only -- data/world | wc -l` 출력이 `482`다
-  - [ ] `git diff --name-only -- data/world | grep -v -E '^data/world/rooms/r[0-9]{5}\.json$'`가 출력 없이 exit 1로 끝난다(방별 파일 밖 변경 0)
-  - [ ] `git status --porcelain data/world | grep -v '^ M '`가 출력 없이 exit 1로 끝난다(추가·삭제·미추적 파일 0)
-  - [ ] 다음 명령이 exit 0으로 끝나고 `ok 2341`을 출력한다(모든 방별 파일이 번들의 같은 `id` 방과 깊은 비교로 같고, 개수가 같음):
+  - [x] `git diff --name-only -- packages/port legacy/muhan` 출력이 비어 있다 — 변환기와 원본 데이터를 고치지 않았다
+  - [x] `git diff --name-only -- data/world | wc -l` 출력이 `482`다
+  - [x] `git diff --name-only -- data/world | grep -v -E '^data/world/rooms/r[0-9]{5}\.json$'`가 출력 없이 exit 1로 끝난다(방별 파일 밖 변경 0)
+  - [x] `git status --porcelain data/world | grep -v '^ M '`가 출력 없이 exit 1로 끝난다(추가·삭제·미추적 파일 0)
+  - [x] 다음 명령이 exit 0으로 끝나고 `ok 2341`을 출력한다(모든 방별 파일이 번들의 같은 `id` 방과 깊은 비교로 같고, 개수가 같음):
     ```bash
     node -e "const fs=require('fs'),p=require('path'),u=require('util');const d='data/world';const b=new Map(JSON.parse(fs.readFileSync(p.join(d,'rooms.json'))).map(r=>[r.id,r]));const fs2=fs.readdirSync(p.join(d,'rooms')).filter(f=>/^r\d{5}\.json$/.test(f));let bad=0;for(const f of fs2){const r=JSON.parse(fs.readFileSync(p.join(d,'rooms',f)));if(!u.isDeepStrictEqual(r,b.get(r.id)))bad++;}if(bad||fs2.length!==b.size){console.error('bad',bad,fs2.length,b.size);process.exit(1)}console.log('ok',fs2.length)"
     ```
-  - [ ] `pnpm --filter @muhan/port test`가 통과한다
-  - [ ] `pnpm --filter shared test`가 통과한다(`worldLoader.test.ts`가 `rooms/r00000.json`을 읽는 경로 보존)
+  - [x] `pnpm --filter @muhan/port test`가 통과한다
+  - [x] `pnpm --filter shared test`가 통과한다(`worldLoader.test.ts`가 `rooms/r00000.json`을 읽는 경로 보존)
+- **Done**: 7d62dd0aab6d11e8e649220f620a7035b834f92e
 - **Commit**: `fix(world): 방별 방 파일을 재생성해 몬스터 carry 누락을 고친다`
   ```
   PR #287이 번들 rooms.json만 다시 커밋해 rooms/r#####.json 482개에
