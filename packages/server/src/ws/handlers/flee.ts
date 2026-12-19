@@ -16,6 +16,7 @@ import { checkFleeArrival, selectFleeExit } from '../../world/flee.js'
 import { projectRoomView } from '../../world/roomView.js'
 import type { ResolveActorFlags } from '../../world/occupantVisibility.js'
 import { composeCharacterFlags } from '../../character/flags.js'
+import { carryState } from '../../items/carryState.js'
 import type { CombatRegistry } from '../../combat/combatRegistry.js'
 import type { CombatRng } from '../../combat/dice.js'
 import { paladinFleePenalty } from '../../combat/flee.js'
@@ -179,6 +180,7 @@ export function runFlee(deps: FleeHandlerDeps, characterId: string, now: number)
   const flags = composeCharacterFlags(character, now)
 
   // (3) 출구 선택 — G3a 후보 필터 + 비전투 판정 + 출구별 순차 굴림.
+  //     성별은 라이브 문서 `gender`, 소지 무게는 위 flags로 계산한 carryState(착용품 포함)다(이동 핸들러와 같은 출처).
   const selection = selectFleeExit(
     {
       sourceRoom,
@@ -186,6 +188,8 @@ export function runFlee(deps: FleeHandlerDeps, characterId: string, now: number)
         characterId,
         class: character.class,
         flags,
+        gender: character.gender,
+        carriedWeight: carryState(live, flags).weightCarried,
         dexterity: character.stats[StatIndex.dexterity],
       },
       currentHour: deps.tryMoveDeps.currentHour(),
@@ -231,7 +235,7 @@ export function runFlee(deps: FleeHandlerDeps, characterId: string, now: number)
  *      손실은 되돌아와도 유지되고, 잃었을 때만 반영·마킹·stats를 낸다.
  *   9. 방 이동 — `relocateOccupant`(이동과 공유하는 재배치). 방 추적(RPTRAK)은 기록하지 않는다(D8).
  *      도착 후 함정 발동(`check_traps`, :131)은 이동 경로와 마찬가지로 이식하지 않았다.
- *   후보 필터 범위(등반·무소지·성별·비행 미적용)는 `world/flee.ts`의 D6 known-divergence를 따른다.
+ *   후보 필터는 원본 루프의 조건(닫힘·등반·무소지·성별·비행·투명·비밀·NOSEE·시간·경비)을 모두 적용한다.
  *
  * ## 실행 코어 공유
  * 오라클 단계 2~9(코드 표지 (2)~(6))는 `runFlee`가 소유한다. 이 핸들러는 `now`를 1회 읽어 `runFlee`를 부르고 결과를 기존 응답으로
