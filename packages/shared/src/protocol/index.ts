@@ -22,9 +22,11 @@ export {
   clientCommandSchema,
   doorActionSchema,
   shopActionSchema,
+  merchantActionSchema,
   type ClientCommand,
   type DoorAction,
   type ShopAction,
+  type MerchantAction,
 } from './commands.js'
 export { doorResultEventSchema, doorObservedEventSchema } from './doorEvents.js'
 export {
@@ -32,6 +34,11 @@ export {
   shopResultEventSchema,
   shopObservedEventSchema,
 } from './shopEvents.js'
+export {
+  merchantListEventSchema,
+  merchantResultEventSchema,
+  merchantObservedEventSchema,
+} from './merchantEvents.js'
 export { itemUseVerbSchema, type ItemUseVerb } from './inventoryItemView.js'
 export {
   serverEventSchema,

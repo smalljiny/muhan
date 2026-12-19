@@ -36,6 +36,12 @@ export const doorActionSchema = z.enum(['open', 'close', 'lock', 'unlock', 'pick
  */
 export const shopActionSchema = z.enum(['list', 'buy', 'sell', 'value', 'repair'])
 
+/**
+ * 몬스터 상점 명령 종류 — 선택(list)·구입(buy)(원본 command10.c:597-653·:492-588). 방 상점 item:shop과
+ * 별도 명령 item:merchant가 쓴다(monster-shop-purchase 스펙 D3).
+ */
+export const merchantActionSchema = z.enum(['list', 'buy'])
+
 /** 열쇠 인자를 받는 문 명령 — 풀어·잠궈만 열쇠를 지목한다(오라클 :472·:553의 `cmnd->str[2]`). */
 type DoorActionValue = z.infer<typeof doorActionSchema>
 
@@ -74,6 +80,14 @@ function hasExactlyOneRoomTarget(command: RoomTargetFields): boolean {
 
 function hasOrdinalOnlyWithTarget(command: RoomTargetFields): boolean {
   return command.ordinal === undefined || command.target !== undefined
+}
+
+/** 몬스터 서수는 몬스터 이름이 있을 때만 의미가 있다 — item:merchant 전용 술어. */
+function hasMerchantOrdinalOnlyWithMerchant(command: {
+  merchant?: string | undefined
+  merchantOrdinal?: number | undefined
+}): boolean {
+  return command.merchantOrdinal === undefined || command.merchant !== undefined
 }
 
 /** 지목 필드 중 값이 실린 것이 **최대 하나**인지 — 시전 대상·아이템 사용 지목 술어가 공유한다. */
@@ -364,6 +378,28 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
       path: ['ordinal'],
       message: 'ordinal은 target이 있을 때만 허용한다',
     }),
+  // 몬스터 상점 명령(v34, monster-shop-purchase D3) — 몬스터 지목·매진 칸·문구가 방 상점과 달라 item:shop을
+  // 넓히지 않고 별도 명령으로 둔다. merchant(몬스터)·target(물건)은 선택이다 — 비면 서버가 원문으로 거부한다.
+  // 형태·상한·서수(1..99)는 기존 지목 필드를 그대로 쓰고, 서수는 대응 이름이 있을 때만 받는다. list는
+  // target·ordinal을 받되 서버가 무시한다(item:shop의 list 선례). 결과는 상관 키 없는 상태 이벤트
+  // (merchant:list·merchant:result)이고 거부만 error가 이 id를 반향한다.
+  z
+    .strictObject({
+      type: z.literal('item:merchant'),
+      action: merchantActionSchema,
+      merchant: targetOrdinalPayloadSchema.shape.target.optional(),
+      merchantOrdinal: targetOrdinalPayloadSchema.shape.ordinal,
+      ...itemNameShape,
+      id: z.string().optional(),
+    })
+    .refine(hasOrdinalOnlyWithTarget, {
+      path: ['ordinal'],
+      message: 'ordinal은 target이 있을 때만 허용한다',
+    })
+    .refine(hasMerchantOrdinalOnlyWithMerchant, {
+      path: ['merchantOrdinal'],
+      message: 'merchantOrdinal은 merchant가 있을 때만 허용한다',
+    }),
   // 연마 명령 — 인자가 없다. 훈련방 여부·클래스 일치·exp·gold 게이트는 전부 서버(progression/train)가
   // 담당하므로 클라는 의도만 보낸다(대상·수량 같은 인자 인터페이스를 두지 않아 입력 위생 부담이 0이다).
   // id는 상관 키(선택) — 성공 통지 progress:trained는 상태 이벤트라 상관 키를 싣지 않고, 거부 시
@@ -620,3 +656,4 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
 export type ClientCommand = z.infer<typeof clientCommandSchema>
 export type DoorAction = z.infer<typeof doorActionSchema>
 export type ShopAction = z.infer<typeof shopActionSchema>
+export type MerchantAction = z.infer<typeof merchantActionSchema>
