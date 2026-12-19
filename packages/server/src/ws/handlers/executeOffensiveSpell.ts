@@ -1,6 +1,7 @@
 import type { Character, CreatureInstance, OspellEntry, RoomNode, ServerEvent } from 'shared'
 import { projectRoomView } from '../../world/roomView.js'
 import { toCombatant } from '../../combat/combatant.js'
+import { forgetCharmOnKill } from '../../combat/charmList.js'
 import type { PlayerCombatState } from '../../combat/playerState.js'
 import { toCaster } from '../../magic/caster.js'
 import { castContextOf, type ItemDelivery, type SpellDelivery } from '../../magic/castContext.js'
@@ -20,8 +21,8 @@ import type { CastHandlerDeps } from './combatHandlerDeps.js'
  * executeOffensiveSpell — 공격 주문의 "게이트 뒤 실행부"를 전달 경로(delivery)와 함께 실행한다(magic1.c:894-1200,
  * offensive_spell 실행부). CAST 경로(`castOffensive.ts`)와 아이템 사용 명령(마셔·읽어·zap·사용)이 함께 쓴다.
  *
- * 단계: (아이템 경로) 투명 해제 → 전투상태 등록 → 실행(몬스터·자기) → 기여자·관찰자 통지 → 되쓰기
- * (`writeBackCaster`, 영역 성장은 변환으로) → 응답.
+ * 단계: (아이템 경로) 투명 해제 → 전투상태 등록 → 실행(몬스터·자기) → (처치 시) 처치자 매혹 목록 정리 →
+ * 기여자·관찰자 통지 → 되쓰기(`writeBackCaster`, 영역 성장은 변환으로) → 응답.
  *
  * ## 입력 경계
  * 게이트(①~⑧)·대상 해석은 호출자가 끝낸다. 입력은 이미 해석된 대상과 delivery, 투명 해제 단계다. 두 값은
@@ -183,6 +184,9 @@ function castAtCreature(
     const caster = toCaster(state)
     return castOffensiveAt(caster, casterId, toCombatant(creature), spell.spellNo, spell.osp, ctx)
   })
+  // 처치자 매혹 목록 정리(creature.c die()의 del_charm_crt) — 등록 객체에 대입해 되쓰기 재조립이 이어받는다.
+  // 사망 seam은 실행 코어 안에서 이미 끝났지만 seam이 charmList를 읽지 않아 순서 차이는 관측되지 않는다.
+  if (result.kind === 'hit' && result.outcome.died) forgetCharmOnKill(state, creature)
   // 기여자 통지 — 처치 시 사망 seam이 등록한 최신 문서로 시전자 외 수령자에게 1회씩(시전자는 응답으로 받는다).
   notifyContributors(deps, awardedIds, casterId, now)
   return { kind: 'creature', creature, result }

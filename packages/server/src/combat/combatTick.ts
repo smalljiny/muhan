@@ -13,7 +13,7 @@ import {
   type AttackOutcome,
 } from './resolveAttack.js'
 import { toCombatant } from './combatant.js'
-import { isCharmed } from './charmList.js'
+import { forgetCharmOnKill, isCharmed } from './charmList.js'
 import { resolveAggro, type AggroPlayer } from './aggro.js'
 import { registerEnemy } from './enmity.js'
 import { decideFlee, type FleePlayer } from './flee.js'
@@ -478,6 +478,7 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
       // 몬스터가 이 counter에 사망 → death 1회 발생(fire-free 이양) + target pending death 취소 후 중단.
       // 오라클 goto crt_died; if(rtn){ continue }로 target 사망 체크를 스킵 → "막타치면 target 생존".
       if (creature.hpcur < 1) {
+        forgetCharmOnKill(player, creature) // 처치자 매혹 목록 정리(creature.c die()의 del_charm_crt).
         fireDeath(toCombatant(creature), ctx)
         monsterDied = true
         break

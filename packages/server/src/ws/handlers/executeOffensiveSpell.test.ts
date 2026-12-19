@@ -5,7 +5,7 @@ import { assemblePlayerCombatState } from '../../combat/assemblePlayerCombatStat
 import { FIGHTER } from '../../combat/constants.js'
 import { maxRollRng } from '../../combat/dice.testutil.js'
 import { ITEM_DELIVERIES, type ItemDelivery } from '../../magic/castContext.js'
-import { actor, callsOfType, makeToughCreature } from './attack.testutil.js'
+import { actor, callsOfType, makeFragileCreature, makeToughCreature } from './attack.testutil.js'
 import type { CastHarness } from './cast.testutil.js'
 import {
   OSP,
@@ -91,13 +91,19 @@ function itemInput(
   }
 }
 
-/** CAST 경로 입력 — 호출자(CAST 래퍼)가 이미 투명을 푼 결과를 넘긴다. */
+/**
+ * CAST 경로 입력 — 호출자(CAST 래퍼)가 이미 투명을 푼 결과를 넘긴다. `charmList`를 주면 시전자 조립
+ * 상태에 심는다(재조립 이월로 목록을 들고 온 시전자와 같다).
+ */
 function castInput(
   h: CastHarness,
   target: OffensiveTarget,
   spell: OffensiveSpellRef = DEFAULT_SPELL,
+  charmList?: readonly string[],
 ): OffensiveExecutionInput {
-  const result = castUnveil(h.deps, { ...unveilInputOf(h), cause: 'offensive' })
+  const base = unveilInputOf(h)
+  const state = charmList === undefined ? base.state : { ...base.state, charmList }
+  const result = castUnveil(h.deps, { ...base, state, cause: 'offensive' })
   return { ...common(h, target, spell), delivery: 'cast', unveil: { kind: 'released', result } }
 }
 
@@ -289,5 +295,38 @@ describe('executeOffensiveSpell — CAST 경로', () => {
     expect(events).toEqual([
       expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'x1' }),
     ])
+  })
+})
+
+describe('executeOffensiveSpell — 처치 시 시전자 매혹 목록 정리(creature.c die()의 del_charm_crt)', () => {
+  const charmListOf = (h: CastHarness) => h.combatRegistry.get(actor.characterId)?.charmList
+
+  it('CAST로 몬스터를 죽이면 등록 전투상태 목록에서 그 이름을 지운다', () => {
+    const h = castSetup({ creatures: [makeFragileCreature()] })
+    const name = h.room.creatures[0]?.name
+
+    const { succeeded, events } = executeOffensiveSpell(
+      h.deps,
+      castInput(h, creatureTarget(h), DEFAULT_SPELL, [name!, '오크']),
+    )
+
+    expect(succeeded).toBe(true)
+    expect(magicCastOf(events).outcome).toBe('hit')
+    expect(h.room.creatures).toHaveLength(0)
+    expect(charmListOf(h)).toEqual(['오크'])
+  })
+
+  it('CAST가 명중했지만 죽이지 못하면 목록을 그대로 둔다', () => {
+    const h = castSetup({ creatures: [makeToughCreature()] })
+    const name = h.room.creatures[0]?.name
+
+    const { succeeded } = executeOffensiveSpell(
+      h.deps,
+      castInput(h, creatureTarget(h), DEFAULT_SPELL, [name!]),
+    )
+
+    expect(succeeded).toBe(true)
+    expect(h.room.creatures[0]?.hpcur).toBeLessThan(500)
+    expect(charmListOf(h)).toEqual([name])
   })
 })

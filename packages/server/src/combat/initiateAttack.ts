@@ -1,7 +1,13 @@
 import type { Combatant, PlayerCombatant } from './combatant.js'
-import { resolveAttack, fireDeath, type ResolveContext, type AttackOutcome } from './resolveAttack.js'
+import {
+  resolveAttack,
+  fireDeath,
+  type ResolveContext,
+  type AttackOutcome,
+} from './resolveAttack.js'
 import { checkTargetImmunityPre, checkTargetImmunityPost, checkPvpGate } from './pvp.js'
 import { registerEnemy } from './enmity.js'
+import { forgetCharmOnKill } from './charmList.js'
 
 /**
  * initiateAttack — 플레이어 오프너의 오라클 충실 이식(command5.c attack_crt 진입부 :146-209).
@@ -83,6 +89,10 @@ export function initiateAttack(
   if (!post.ok) return { ok: false, reason: post.reason }
 
   const outcome = resolveAttack(attacker, defender, ctx)
-  if (outcome.died) fireDeath(defender, ctx) // T10.1 ripple — 오프너 킬 death 실행.
+  if (outcome.died) {
+    // 처치자 매혹 목록 정리(creature.c die()의 del_charm_crt) — 원본처럼 사망 처리 앞에서 지운다.
+    forgetCharmOnKill(attacker.state, defender.instance)
+    fireDeath(defender, ctx) // T10.1 ripple — 오프너 킬 death 실행.
+  }
   return { ok: true, outcome, cooldownIncrement: post.cooldownIncrement }
 }

@@ -59,12 +59,12 @@
   유지한다. 저장하지 않는다. 원본 magic8.c charm()의 add_charm_crt.
   ```
 
-### [ ] Story 2: 몬스터 라운드에서 매혹한 시전자 대상 시전·근접 억제
+### [x] Story 2: 몬스터 라운드에서 매혹한 시전자 대상 시전·근접 억제
 - **Type**: tdd
 - **Goal**: 표적이 그 몬스터 이름을 매혹 목록에 가진 플레이어이고 몬스터에 MCHARM이 있으면 시전 확률·근접 명중 굴림을 소비한 뒤 시전하지 않고 빗나감으로 처리하며, MCHARM blanket no-cast 근사를 없앤다.
 - **Depends on**: Story 1 (`charmList`·`isCharmed`)
 - **Tasks**:
-  - [ ] T2.1 — Write failing combatTick tests for charm suppression and roll order
+  - [x] T2.1 — Write failing combatTick tests for charm suppression and roll order
     - `packages/server/src/combat/combatTick.test.ts`(또는 새 `combatTick.charm.test.ts`, 기존 `makeCreature`·testutil 재사용):
       - (a) MMAGIC+MCHARM, 표적 `charmList`에 몬스터 이름: 시전 굴림 `rng(1,100)`이 시전 확률 이하여도 `castSpell` 미호출, 이어 근접 명중 굴림 `rng(1,20)` 1개 소비, `received` 결과 `hit:false, damage:0`, 표적 HP 불변, 특수공격·피해 굴림 없음(rng 호출 열 전체 일치), 반격은 기존대로.
       - (b) MMAGIC+MCHARM, 표적 목록이 비어 있음(또는 다른 이름): 시전 굴림 통과 시 `castSpell` 호출(blanket 근사 제거).
@@ -73,21 +73,22 @@
       - (e) 사망 취소 상태 표적(라운드 시작 HP<1) + 매혹: `rollHit` 굴림 1개 소비, 라운드 끝 사망 seam 미실행.
       - (f) `autoFlee` 주입 + 매혹 빗나감: `profile`·`execute` 미호출.
     - 기존 케이스 `MMAGIC + MCHARM이면 시전 억제 (근접 진행, 굴림 미소비)`(combatTick.test.ts:359)를 새 의미(목록 없는 표적 → 시전 굴림 소비)로 고친다.
-  - [ ] T2.2 — Compute charmed flag once per round in createCombatTick
+  - [x] T2.2 — Compute charmed flag once per round in createCombatTick
     - `packages/server/src/combat/combatTick.ts`: `target` 확정 뒤 `const charmed = isCharmed(target.charmList, creature.name) && F_ISSET(creature.flags, MCHARM)` 1회 계산.
-  - [ ] T2.3 — Roll cast chance first and skip the cast when charmed
+  - [x] T2.3 — Roll cast chance first and skip the cast when charmed
     - MMAGIC 분기에서 `!F_ISSET(creature.flags, MCHARM)` 조건 삭제. `deps.rng(1, 100)`을 먼저 굴리고 `roll <= MONSTER_SPELL_CAST_CHANCE && !charmed`일 때만 시전. "MCHARM 단순화" 주석을 이식 동작 서술로 교체.
-  - [ ] T2.4 — Turn melee into a miss after the hit roll when charmed
+  - [x] T2.4 — Turn melee into a miss after the hit roll when charmed
     - `targetAction`에 `charmed` 인자 추가: `castIncoming === null`이고 `charmed`면 `rollHit(toCombatant(creature), toCombatant(target), ctx.rng)`를 소비만 하고 `{ incoming: { kind: 'melee', outcome: noDamageOutcome(false) }, pendingTargetDeath: false }` 반환. 일반 표적·사망 취소 표적 두 분기에 같은 규칙. 반격 순서·사망 판정·자동 도주 조건 식은 바꾸지 않는다.
     - 파일 머리 JSDoc에 "매혹 억제" 절 추가(update.c:343-383 근거, 굴림 순서 D4).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/combat/` 통과(T2.1 (a)~(f) 포함)
-  - [ ] 매혹 표적: 시전 굴림·근접 명중 굴림이 소비되고 시전 미발생·빗나감·피해 0 — rng 호출 열로 확인
-  - [ ] 목록에 없는 표적에게 MCHARM 몬스터가 시전한다 — 테스트로 확인
-  - [ ] 매혹 빗나감에서 특수공격 굴림·자동 도주 판정이 없다 — 테스트로 확인
-  - [ ] 반격 순서·라운드 끝 사망 판정·보고 1회 규칙 보존 — 기존 `combatTick*.test.ts` 전부 통과
-  - [ ] `grep -n '!F_ISSET(creature.flags, MCHARM)' packages/server/src/combat/combatTick.ts` 가 exit 1, 출력 없음
-  - [ ] `pnpm --filter server type-check` 통과, `pnpm --filter server test` 전체 통과
+  - [x] `pnpm --filter server exec vitest run src/combat/` 통과(T2.1 (a)~(f) 포함)
+  - [x] 매혹 표적: 시전 굴림·근접 명중 굴림이 소비되고 시전 미발생·빗나감·피해 0 — rng 호출 열로 확인
+  - [x] 목록에 없는 표적에게 MCHARM 몬스터가 시전한다 — 테스트로 확인
+  - [x] 매혹 빗나감에서 특수공격 굴림·자동 도주 판정이 없다 — 테스트로 확인
+  - [x] 반격 순서·라운드 끝 사망 판정·보고 1회 규칙 보존 — 기존 `combatTick*.test.ts` 전부 통과
+  - [x] `grep -n '!F_ISSET(creature.flags, MCHARM)' packages/server/src/combat/combatTick.ts` 가 exit 1, 출력 없음
+  - [x] `pnpm --filter server type-check` 통과, `pnpm --filter server test` 전체 통과
+- **Done**: a00ed132c194bd52c9efa540f215b27216a68c66
 - **Commit**: `feat(server): 매혹한 시전자를 표적으로 한 몬스터의 시전·근접을 억제한다`
   ```
   원본 update.c의 p = is_charm_crt && MCHARM을 라운드마다 계산한다.

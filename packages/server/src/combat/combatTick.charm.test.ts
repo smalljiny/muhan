@@ -238,3 +238,43 @@ describe('createCombatTick — 매혹 억제와 사망 취소·자동 도주', (
     expect(execute).not.toHaveBeenCalled()
   })
 })
+
+describe('createCombatTick — 반격 처치 시 처치자 매혹 목록 정리(creature.c die()의 del_charm_crt)', () => {
+  it('반격으로 몬스터를 죽인 A의 목록에서 이름을 지우고, 같은 라운드 B의 목록은 그대로다', () => {
+    const a = makePlayer({
+      characterId: 'pA',
+      hpCurrent: 50,
+      nextAttackAt: 0,
+      charmList: [MONSTER, '오크'],
+    })
+    // B는 같은 라운드의 적이지만 반격 쿨다운이라 처치하지 않는다.
+    const b = makePlayer({
+      characterId: 'pB',
+      hpCurrent: 50,
+      nextAttackAt: NO_COUNTER,
+      charmList: [MONSTER],
+    })
+    const creature = makeCreature({
+      name: MONSTER,
+      hpcur: 3,
+      enemies: ['pA', 'pB'],
+      flags: flagsWith(MCHARM),
+    })
+    const room = makeRoom(['pA', 'pB'])
+    const { reports, onRoundResolved } = collectReports()
+    // A는 매혹 표적 → 명중 굴림 15 소비 후 빗나감. A 반격 [20,5,50,50,2] = 피해 5 → 몬스터 사망.
+    const { deps, registry, creatureDeaths } = makeDeps([15, 20, 5, 50, 50, 2], {
+      now: NOW,
+      onRoundResolved,
+    })
+    registry.register(a)
+    registry.register(b)
+
+    createCombatTick(deps)(creature, room)
+
+    expect(creatureDeaths).toHaveLength(1)
+    expect(reports[0]?.monsterDied).toBe(true)
+    expect(registry.get('pA')?.charmList).toEqual(['오크'])
+    expect(registry.get('pB')?.charmList).toEqual([MONSTER])
+  })
+})
