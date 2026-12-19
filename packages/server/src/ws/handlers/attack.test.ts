@@ -87,7 +87,7 @@ describe('createAttackHandler — 쿨다운 게이트', () => {
   it('now < nextAttackAt이면 rule_rejected로 거부하고 initiateAttack을 부르지 않는다', () => {
     const { handler } = setup({
       creatures: [makeToughCreature()],
-      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5, nextCastAt: 0 },
+      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5, nextCastAt: 0, charmList: [] },
     })
 
     const events = run(handler, attackCommand('고블린'))
@@ -100,7 +100,7 @@ describe('createAttackHandler — 쿨다운 게이트', () => {
   it('now === nextAttackAt이면 공격이 통과한다 (경계)', () => {
     const { handler } = setup({
       creatures: [makeToughCreature()],
-      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW, nextCastAt: 0 },
+      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW, nextCastAt: 0, charmList: [] },
     })
 
     const events = run(handler, attackCommand('고블린'))
@@ -251,7 +251,7 @@ describe('createAttackHandler — id 지목', () => {
   it('쿨다운 게이트가 id 해석보다 먼저다 (쿨다운 중 미해석 id → 쿨다운 문구)', () => {
     const { handler } = setup({
       creatures: [makeToughCreature()],
-      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5, nextCastAt: 0 },
+      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5, nextCastAt: 0, charmList: [] },
     })
 
     const events = run(handler, attackByIdCommand('1:c9'))
@@ -326,7 +326,7 @@ describe('createAttackHandler — 무적 게이트', () => {
   it('게이트에 막혀도 쿨다운을 소모한다 (오라클 command5.c:138 순서)', () => {
     const { handler, combatRegistry } = setup({
       creatures: [makeToughCreature({ flags: flagsHex(MUNKIL) })],
-      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW, nextCastAt: 0 },
+      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW, nextCastAt: 0, charmList: [] },
     })
 
     run(handler, attackCommand('고블린'))
@@ -338,7 +338,15 @@ describe('createAttackHandler — 무적 게이트', () => {
   it.each([
     [
       '쿨다운 미도래',
-      { carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5, nextCastAt: 0 } },
+      {
+        carry: {
+          hpCurrent: 42,
+          mpCurrent: 15,
+          nextAttackAt: NOW + 5,
+          nextCastAt: 0,
+          charmList: [],
+        },
+      },
       '고블린',
     ],
     ['대상 미해소', {}, '없는것'],
@@ -423,7 +431,15 @@ describe('createAttackHandler — 은신 해제', () => {
   it.each([
     [
       '쿨다운 거부',
-      { carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW + 5, nextCastAt: 0 } },
+      {
+        carry: {
+          hpCurrent: 42,
+          mpCurrent: 15,
+          nextAttackAt: NOW + 5,
+          nextCastAt: 0,
+          charmList: [],
+        },
+      },
       '고블린',
     ],
     ['대상 미해석', {}, '없는것'],
@@ -443,7 +459,7 @@ describe('createAttackHandler — 은신 해제', () => {
       character: hiddenAttacker(),
       others: [makeCharacter({ _id: 'char-2', name: '조력자' })],
       creatures: [makeToughCreature()],
-      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW, nextCastAt: 0 },
+      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: NOW, nextCastAt: 0, charmList: [] },
     })
     const real = h.releaseStealth.getMockImplementation()
     const cooldownAtRelease: Array<number | undefined> = []

@@ -102,6 +102,7 @@ function setup() {
     weapon: null,
     nextAttackAt: 777,
     nextCastAt: 0,
+    charmList: [],
   }
   combatRegistry.register(dead)
 

@@ -30,6 +30,7 @@ function makePlayer(overrides: Partial<PlayerCombatState> = {}): PlayerCombatSta
     weapon: { ndice: 2, sdice: 6, pdice: 3, adjustment: 2, proficiency: 60 },
     nextAttackAt: 0,
     nextCastAt: 0,
+    charmList: [],
     ...overrides,
   }
 }

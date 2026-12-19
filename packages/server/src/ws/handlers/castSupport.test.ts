@@ -58,7 +58,7 @@ describe('지원 시전 — 게이트 ⑧·대상 거부는 부작용이 없다'
   ): void {
     const h = castSetup({
       others: [ally()],
-      carry: { hpCurrent: 10, mpCurrent: 50, nextAttackAt: 0, nextCastAt: NOW - 1 },
+      carry: { hpCurrent: 10, mpCurrent: 50, nextAttackAt: 0, nextCastAt: NOW - 1, charmList: [] },
       ...options,
     })
     const register = vi.spyOn(h.combatRegistry, 'register')
@@ -85,7 +85,7 @@ describe('지원 시전 — 게이트 ⑧·대상 거부는 부작용이 없다'
 
   it('⑧ 마나 — 등록 상태 MP가 비용 미만이면 주문별 문구로 거부한다', () => {
     expectRejectedWithoutEffects(
-      { carry: { hpCurrent: 10, mpCurrent: 1, nextAttackAt: 0, nextCastAt: 0 } },
+      { carry: { hpCurrent: 10, mpCurrent: 1, nextAttackAt: 0, nextCastAt: 0, charmList: [] } },
       castCommand(nameOf(SPELL_NO.SVIGOR), { id: 'req-1' }),
       '당신의 도력이 부족합니다.',
     )
@@ -208,7 +208,7 @@ describe('지원 시전 — 자기 시전(restored)', () => {
 
   it('전투 중 자기 시전 — 등록 상태의 HP·MP를 기준으로 회복과 차감이 겹쳐 반영된다', () => {
     const h = castSetup({
-      carry: { hpCurrent: 7, mpCurrent: 30, nextAttackAt: 0, nextCastAt: 0 },
+      carry: { hpCurrent: 7, mpCurrent: 30, nextAttackAt: 0, nextCastAt: 0, charmList: [] },
     })
     const { stats } = castAndStats(run(h.handler, castCommand(nameOf(SPELL_NO.SVIGOR))))
     expect(stats).toMatchObject({ hpCurrent: 7 + 4, mpCurrent: 28 })
@@ -325,7 +325,7 @@ describe('지원 시전 — failed(D11)', () => {
     const h = castSetup({
       others: [ally()],
       rng: maxRollRng,
-      carry: { hpCurrent: 10, mpCurrent: 50, nextAttackAt: 0, nextCastAt: 0 },
+      carry: { hpCurrent: 10, mpCurrent: 50, nextAttackAt: 0, nextCastAt: 0, charmList: [] },
     })
     const poisonedAlly = grantPoison(ally(), INDEFINITE_UNTIL, 5)
     h.liveRegistry.register({ character: poisonedAlly, inventory: [] })

@@ -264,7 +264,7 @@ describe('item:drink — pdice 2·4 문서 확정 실패', () => {
 })
 
 describe('item:drink — 특수 물약 문서 확정(전투상태 hp·mp)', () => {
-  const carry = { hpCurrent: 42, mpCurrent: 7, nextAttackAt: 0, nextCastAt: 0 }
+  const carry = { hpCurrent: 42, mpCurrent: 7, nextAttackAt: 0, nextCastAt: 0, charmList: [] }
 
   it.each([
     ['pdice 2', 2, {}],

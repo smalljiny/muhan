@@ -192,7 +192,7 @@ describe('item:drink — 9단계 성향 튕김(부수효과)', () => {
     const h = setupItemUse({
       inventory: [potion],
       character: { alignment: 101 },
-      carry: { hpCurrent: 42, mpCurrent: 5, nextAttackAt: 0, nextCastAt: 0 },
+      carry: { hpCurrent: 42, mpCurrent: 5, nextAttackAt: 0, nextCastAt: 0, charmList: [] },
     })
     const register = vi.spyOn(h.combatRegistry, 'register')
 
@@ -252,7 +252,7 @@ describe('item:drink — 실행과 소비(13·16·17단계)', () => {
     const potion = makePotion({ shotscur: 1, equipped: true, slot: 0 })
     const h = setupItemUse({
       inventory: [potion],
-      carry: { hpCurrent: 42, mpCurrent: 5, nextAttackAt: 0, nextCastAt: 0 },
+      carry: { hpCurrent: 42, mpCurrent: 5, nextAttackAt: 0, nextCastAt: 0, charmList: [] },
     })
 
     const events = run(h, drinkCommand({ target: '회복약' }))

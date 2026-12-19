@@ -154,7 +154,7 @@ describe('디버프 시전 — 게이트 ⑧·대상 거부', () => {
 
   it('등록 전투상태가 있어도 거부는 nextCastAt·MP를 바꾸지 않는다', () => {
     const { h } = castSetup([], {
-      carry: { hpCurrent: 30, mpCurrent: CASTER_MP, nextAttackAt: 0, nextCastAt: 0 },
+      carry: { hpCurrent: 30, mpCurrent: CASTER_MP, nextAttackAt: 0, nextCastAt: 0, charmList: [] },
     })
     run(h.handler, cast(SPELL_NO.SBEFUD, { target: '없는것' }))
     expect(h.combatRegistry.get(CASTER_ID)?.nextCastAt).toBe(0)

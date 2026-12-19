@@ -114,12 +114,17 @@ function setup(inventory: readonly ObjectInstance[] = baseInventory()) {
     currentRoom: DEATH_ROOM_ID,
   })
   liveRegistry.register({ character: seed, inventory })
-  const dead = assemblePlayerCombatState({ character: seed, inventory }, composeCharacterFlags(seed, NOW), {
-    hpCurrent: 0,
-    mpCurrent: 3,
-    nextAttackAt: 777,
-    nextCastAt: 888,
-  })
+  const dead = assemblePlayerCombatState(
+    { character: seed, inventory },
+    composeCharacterFlags(seed, NOW),
+    {
+      hpCurrent: 0,
+      mpCurrent: 3,
+      nextAttackAt: 777,
+      nextCastAt: 888,
+      charmList: [],
+    },
+  )
   combatRegistry.register(dead)
 
   return {

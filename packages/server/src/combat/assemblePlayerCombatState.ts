@@ -34,24 +34,25 @@ import { toPlayerCombatState, type PlayerCombatState, type WeaponDamage } from '
  */
 
 /**
- * 재조립 시 넘겨줄 가변 상태 — 전투 중 in-place로 갱신되는 4필드다.
+ * 재조립 시 넘겨줄 가변 상태 — 전투 중 in-place로 갱신되는 5필드다.
  *
  * 재조립(장비 교체·버프 만료로 armor/thaco가 바뀔 때)은 캐릭터 문서에서 값을 다시 읽으므로,
- * 진행 중인 전투의 현재 HP/MP와 공격 쿨다운·재시전 대기시간이 조용히 되돌아간다. 그 4필드만 넘겨
- * 유지한다(D4). `nextCastAt`은 영속하지 않으므로 재조립을 건너 살아남는 유일한 경로가 이 carry다
- * (#122 D6 — 시전 직후 영역 성장 반영이 재조립을 일으켜도 대기시간이 풀리지 않는다).
+ * 진행 중인 전투의 현재 HP/MP와 공격 쿨다운·재시전 대기시간·매혹 목록이 조용히 되돌아간다. 그 5필드만
+ * 넘겨 유지한다(D4). `nextCastAt`·`charmList`는 영속하지 않으므로 재조립을 건너 살아남는 유일한 경로가 이
+ * carry다(#122 D6 — 시전 직후 영역 성장 반영이 재조립을 일으켜도 대기시간이 풀리지 않는다. 매혹 목록도
+ * 같은 이유로 이혼대법 직후 되쓰기 재조립을 건너 유지된다).
  */
 export type CombatStateCarry = Pick<
   PlayerCombatState,
-  'hpCurrent' | 'mpCurrent' | 'nextAttackAt' | 'nextCastAt'
+  'hpCurrent' | 'mpCurrent' | 'nextAttackAt' | 'nextCastAt' | 'charmList'
 >
 
 /**
  * 등록된 전투상태에서 넘겨줄 값을 뽑는다 — `CombatStateCarry` 필드 목록의 유일한 생산자다.
  *
- * 호출부가 `{ hpCurrent, mpCurrent, nextAttackAt, nextCastAt }`을 손으로 적으면 넘겨줄 대상이 늘 때 타입만 넓어지고
- * 값은 조용히 빠진다(`assemblePlayerCombatState` 본문이 목록을 안 적는 것과 같은 이유). 생산자를
- * 여기 하나로 모아 타입과 값이 함께 움직이게 한다.
+ * 호출부가 `{ hpCurrent, mpCurrent, nextAttackAt, nextCastAt, charmList }`를 손으로 적으면 넘겨줄 대상이
+ * 늘 때 타입만 넓어지고 값은 조용히 빠진다(`assemblePlayerCombatState` 본문이 목록을 안 적는 것과 같은
+ * 이유). 생산자를 여기 하나로 모아 타입과 값이 함께 움직이게 한다.
  *
  * 미등록(최초 조립) 분기는 호출부에 남긴다 — `undefined` 판정은 레지스트리 조회의 관심사다.
  */
@@ -61,6 +62,7 @@ export function toCarry(state: PlayerCombatState): CombatStateCarry {
     mpCurrent: state.mpCurrent,
     nextAttackAt: state.nextAttackAt,
     nextCastAt: state.nextCastAt,
+    charmList: state.charmList,
   }
 }
 
@@ -83,7 +85,8 @@ function resolveWieldedWeapon(paired: readonly EquippedPair[]): WeaponDamage | n
  *
  * @param live 라이브 캐릭터 엔트리(캐릭터 문서 + 소유 아이템 인스턴스).
  * @param flags P-flag hex 스냅샷. 연결 계층이 `composeCharacterFlags(character, now)`로 합성해 주입한다.
- * @param carry 넘겨줄 가변 4필드. 최초 조립에는 생략한다(캐릭터 문서 HP/MP + nextAttackAt·nextCastAt 0).
+ * @param carry 넘겨줄 가변 5필드. 최초 조립에는 생략한다(캐릭터 문서 HP/MP + nextAttackAt·nextCastAt 0 +
+ *   charmList 빈 배열).
  */
 export function assemblePlayerCombatState(
   live: LiveCharacter,

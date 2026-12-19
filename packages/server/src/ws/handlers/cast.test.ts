@@ -456,7 +456,7 @@ describe('createCastHandler — 은신 해제', () => {
   it('⑤ 대기 거부는 은신을 풀지 않는다', () => {
     const h = castSetup({
       character: hiddenCaster(),
-      carry: { hpCurrent: 42, mpCurrent: 50, nextAttackAt: 0, nextCastAt: NOW + 2 },
+      carry: { hpCurrent: 42, mpCurrent: 50, nextAttackAt: 0, nextCastAt: NOW + 2, charmList: [] },
     })
 
     const events = run(h.handler, castCommand(SPELL_NAME))

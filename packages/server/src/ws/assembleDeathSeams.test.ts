@@ -447,6 +447,7 @@ function makeDeadPlayer(overrides: Partial<PlayerCombatState> = {}): PlayerComba
     weapon: null,
     nextAttackAt: 777,
     nextCastAt: 0,
+    charmList: [],
     ...overrides,
   }
 }
@@ -543,6 +544,7 @@ describe('assembleDeathSeams — firePlayerDeath 상태 처리(§3.5)', () => {
         mpCurrent: resolveMpMax(seed),
         nextAttackAt: dead.nextAttackAt,
         nextCastAt: dead.nextCastAt,
+        charmList: dead.charmList,
       }),
     )
     expect(next?.hpCurrent).toBe(resolveHpMax(seed))

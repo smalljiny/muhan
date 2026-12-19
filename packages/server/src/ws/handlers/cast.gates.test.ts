@@ -118,7 +118,15 @@ describe('createCastHandler — 게이트·대상 거부는 부작용이 없다'
 
   it('⑤ 대기시간 — 등록 상태의 nextCastAt으로 거부하고 남은 초를 안내한다', () => {
     expectRejectedWithoutEffects(
-      { carry: { hpCurrent: 42, mpCurrent: 50, nextAttackAt: 0, nextCastAt: NOW + 2 } },
+      {
+        carry: {
+          hpCurrent: 42,
+          mpCurrent: 50,
+          nextAttackAt: 0,
+          nextCastAt: NOW + 2,
+          charmList: [],
+        },
+      },
       castCommand(SPELL_NAME, { target: '고블린', id: 'req-1' }),
       '2초동안 기다리세요.',
     )
@@ -127,7 +135,7 @@ describe('createCastHandler — 게이트·대상 거부는 부작용이 없다'
   it('⑧ 마나 — 게이트는 등록 상태의 MP(carry)를 본다', () => {
     // 문서 MP는 충분하지만 진행 중 전투상태 MP가 0이다.
     expectRejectedWithoutEffects(
-      { carry: { hpCurrent: 42, mpCurrent: 0, nextAttackAt: 0, nextCastAt: 0 } },
+      { carry: { hpCurrent: 42, mpCurrent: 0, nextAttackAt: 0, nextCastAt: 0, charmList: [] } },
       castCommand(SPELL_NAME, { target: '고블린', id: 'req-1' }),
       '당신의 도력이 부족합니다.',
     )
@@ -279,7 +287,15 @@ describe('createCastHandler — ①~⑥ 거부는 전투상태를 조립하지 �
     },
     {
       label: '⑤ 대기시간(등록 상태)',
-      options: { carry: { hpCurrent: 42, mpCurrent: 50, nextAttackAt: 0, nextCastAt: NOW + 2 } },
+      options: {
+        carry: {
+          hpCurrent: 42,
+          mpCurrent: 50,
+          nextAttackAt: 0,
+          nextCastAt: NOW + 2,
+          charmList: [],
+        },
+      },
       command: castCommand(SPELL_NAME),
       message: '2초동안 기다리세요.',
     },
@@ -303,7 +319,7 @@ describe('createCastHandler — ①~⑥ 거부는 전투상태를 조립하지 �
 
   it('⑧ 마나 거부는 조립된 시전자를 보므로 조립이 일어난다(관찰 대조군)', () => {
     const h = castSetup({
-      carry: { hpCurrent: 42, mpCurrent: 0, nextAttackAt: 0, nextCastAt: 0 },
+      carry: { hpCurrent: 42, mpCurrent: 0, nextAttackAt: 0, nextCastAt: 0, charmList: [] },
     })
     const probe = withInventoryProbe(h)
     const events = run(h.handler, castCommand(SPELL_NAME))

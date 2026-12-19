@@ -68,6 +68,7 @@ export function makeState(
     weapon: null,
     nextAttackAt: 0,
     nextCastAt: 0,
+    charmList: [],
   }
 }
 
