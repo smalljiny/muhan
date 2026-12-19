@@ -88,21 +88,22 @@ Story 5의 무변경 확인은 토픽 브랜치의 분기점 `BASE=$(git merge-b
   방어구·무기 모양을 가르고, 클라이언트 이벤트 분류표에 새 type을 넣는다.
   ```
 
-### [ ] Story 2: PROTOCOL_VERSION 34 → 35
+### [x] Story 2: PROTOCOL_VERSION 34 → 35
 - **Type**: tdd
 - **Goal**: 판별 유니온에 `info:query`·`info:result`가 더해져 구버전과 호환되지 않으므로 프로토콜 버전을 35로 올린다(이 Story만 담아 다른 토픽과 충돌 시 develop 병합 뒤 다음 번호로 다시 올리기 쉽게 한다).
 - **Tasks**:
-  - [ ] T2.1 — Update version expectations to 35 in shared protocol tests
+  - [x] T2.1 — Update version expectations to 35 in shared protocol tests
     - `packages/shared/src/protocol/version.test.ts`(6행), `packages/shared/src/protocol/index.test.ts`(31행) — 실행해 실패 확인
-  - [ ] T2.2 — Bump PROTOCOL_VERSION to 35 in version.ts
-  - [ ] T2.3 — Update the version lines in docs/specs/transport-protocol.md
+  - [x] T2.2 — Bump PROTOCOL_VERSION to 35 in version.ts
+  - [x] T2.3 — Update the version lines in docs/specs/transport-protocol.md
     - 31행 `PROTOCOL_VERSION = 35`, 33행 "직전 bump" 문장을 34 → 35(`info:query` 명령·`info:result` 이벤트 신설)로 교체, 676행 근처 이력 목록에 `34→35` 항목 추가
     - 병합 순서 메모: chat-speaker-spoofing-guard가 먼저 develop에 들어가 35를 쓰면, 이 브랜치에 develop을 병합한 뒤 이 Story의 세 파일만 36으로 다시 올린다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared test -- version index` 통과
-  - [ ] `grep -n 'PROTOCOL_VERSION = 35' packages/shared/src/protocol/version.ts`가 1건 출력(exit 0)
-  - [ ] `grep -n 'PROTOCOL_VERSION = 35' docs/specs/transport-protocol.md`가 1건 출력, `grep -n '34→35' docs/specs/transport-protocol.md`가 1건 이상 출력
-  - [ ] `pnpm test` 전체 통과(핸드셰이크 테스트가 상수를 참조해 함께 바뀜)
+  - [x] `pnpm --filter shared test -- version index` 통과
+  - [x] `grep -n 'PROTOCOL_VERSION = 35' packages/shared/src/protocol/version.ts`가 1건 출력(exit 0)
+  - [x] `grep -n 'PROTOCOL_VERSION = 35' docs/specs/transport-protocol.md`가 1건 출력, `grep -n '34→35' docs/specs/transport-protocol.md`가 1건 이상 출력
+  - [x] `pnpm test` 전체 통과(핸드셰이크 테스트가 상수를 참조해 함께 바뀜)
+- **Done**: 6ea0cbb2ad73c185007aacde81ec9fe348b63321
 - **Commit**: `feat(shared): 프로토콜 버전을 35로 올린다`
   ```
   info:query 명령과 info:result 이벤트가 판별 유니온에 더해져
