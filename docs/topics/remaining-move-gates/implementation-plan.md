@@ -38,40 +38,41 @@
   원본 move() 문구로 거부한다. 게이트 순서와 이름은 그대로다. (#199)
   ```
 
-### [ ] Story 2: 성별·무소지 게이트와 이동자 입력 확장
+### [x] Story 2: 성별·무소지 게이트와 이동자 입력 확장
 - **Type**: tdd
 - **Goal**: 이동자 입력에 성별과 소지 무게를 싣고, XFEMAL·XMALES·XNAKED 출구를 원문으로 강제한다.
 - **Tasks**:
-  - [ ] T2.1 — Write failing gate tests for genderGate and nakedGate in moveGates.test.ts
+  - [x] T2.1 — Write failing gate tests for genderGate and nakedGate in moveGates.test.ts
     - 중립 `actor`에 `gender: 1`(남성)·`carriedWeight: 0`을 더하고 기존 케이스가 그대로 통과하는지 확인한다.
     - `genderGate`: XFEMAL(12) 출구 + `gender: 1` → `'여성만 들어갈수 있습니다. 여탕인가~~'`(문구 그대로, 끝이 마침표가 아님). XFEMAL + `gender: 2`·`undefined` → 통과. XMALES(13) 출구 + `gender: 2` → `'남성만 들어갈수 있습니다'`, `gender: undefined` → 같은 거부, `gender: 1` → 통과.
     - `nakedGate`: XNAKED(7) 출구 + `carriedWeight: 1` → `'뭘 가지고는 들어갈수 없습니다'`, `carriedWeight: 0` → 통과, XNAKED 없는 출구 + `carriedWeight: 50` → 통과.
     - 순서 케이스: 출발 방에 MPGUAR 경비 몬스터가 있고 출구에 XPGUAR+XMALES가 있으면 여성 이동자에게 경비 문구가 먼저 나온다(경비 9 < 성별 10·11). XMALES+XNAKED를 함께 단 출구에 여성·소지 무게 > 0이면 성별 문구가 먼저 나온다(성별 < 무소지).
     - 상수 단언: `XNAKED === 7`·`XFEMAL === 12`·`XMALES === 13`, moveGates의 남성 로컬 상수 === `items/flags.ts`의 `MALE`(`MOVE_GATE_CLASS` 선례처럼 테스트만 `items/`를 import).
-  - [ ] T2.2 — Extend MoveGateActor with gender and carriedWeight and add the two predicates
+  - [x] T2.2 — Extend MoveGateActor with gender and carriedWeight and add the two predicates
     - `MoveGateActor`에 `readonly gender: number | undefined`·`readonly carriedWeight: number`를 더하고 JSDoc에 출처(라이브 문서 `gender`, `carryState(...).weightCarried` = 오라클 `weight_ply`)를 적는다.
     - `export const XNAKED = 7`·`XFEMAL = 12`·`XMALES = 13`과 남성 값 로컬 상수(`1`)를 moveGates.ts에 둔다(`items/` import 금지).
     - `genderGate`: XFEMAL && 남성이면 거부(c2:428), 이어서 XMALES && !남성이면 거부(c2:433). 남성 판정은 `gender === 1`, 미설정은 남성 아님.
     - `nakedGate`: `hasFlag(exit.flags, XNAKED) && actor.carriedWeight > 0`이면 거부(c2:438).
     - `MOVE_DEPARTURE_GATES`의 `'성별'`·`'무소지'` 행 `evaluate`만 바꾸고 주석을 `강제`로 고친다. `'등반'` 행은 passStub 그대로 둔다.
-  - [ ] T2.3 — Extend TryMoveActor and forward gender and carriedWeight in tryMove
+  - [x] T2.3 — Extend TryMoveActor and forward gender and carriedWeight in tryMove
     - `TryMoveActor`의 `Pick<MoveGateActor, ...>`에 `'gender' | 'carriedWeight'`를 더하고 JSDoc을 고친다.
     - `tryMove.ts`의 `gateInput.actor` 리터럴(현재 characterId·level·class·flags만 복사)에 두 필드를 추가한다.
-  - [ ] T2.4 — Supply gender and carriedWeight in the move handler actor
+  - [x] T2.4 — Supply gender and carriedWeight in the move handler actor
     - `ws/handlers/move.ts`에서 flags를 한 번 합성해 변수로 두고, `gender: live.character.gender`, `carriedWeight: carryState(live, flags).weightCarried`를 `moveActor`에 싣는다(`../../items/carryState.js` import). 핸들러 JSDoc의 "이동 게이트가 읽는 값" 설명에 성별·소지 무게를 더한다.
     - `tryMove`를 부르는 프로덕션 경로는 이 핸들러 하나다(`grep -rn 'tryMove(' packages/server/src --include='*.ts'` 기준. 도망은 `relocateOccupant`만 써 게이트를 타지 않는다).
-  - [ ] T2.5 — Update every TryMoveActor fixture to include gender and carriedWeight
+  - [x] T2.5 — Update every TryMoveActor fixture to include gender and carriedWeight
     - `world/tryMove.test.ts`의 `GATE_STATS`, `world/worldRuntime.test.ts`의 `mover`, `world/e2eAttackRoute.test.ts`의 `tryMove(` 인자 리터럴에 `gender: 1`·`carriedWeight: 0`을 더한다.
-  - [ ] T2.6 — Add tryMove and move handler tests for the new inputs
+  - [x] T2.6 — Add tryMove and move handler tests for the new inputs
     - `tryMove.test.ts`: XMALES 출구 + `gender: undefined` 이동자 → `ok: false`·`'남성만 들어갈수 있습니다'`, `gender: 1` → `ok: true`. XNAKED 출구 + `carriedWeight: 3` → 거부(gateInput 복사 누락을 잡는다).
     - `ws/handlers/move.test.ts`: 출발 방 출구에 XNAKED를 세팅하고 라이브 인벤토리에 무게 > 0 아이템이 있으면 `error{rule_rejected, '뭘 가지고는 들어갈수 없습니다'}`, 빈 인벤토리면 `world:room` 성공. 캐릭터 `gender: 1` + XFEMAL 출구 → `'여성만 들어갈수 있습니다. 여탕인가~~'` 거부, `gender` 미설정(기존 픽스처) + XFEMAL → 성공.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/world/moveGates.test.ts src/world/tryMove.test.ts src/ws/handlers/move.test.ts` 통과(성별·무소지 거부·통과·순서 케이스, 핸들러 배선 케이스 포함)
-  - [ ] moveGates 남성 로컬 상수와 `items/flags.ts` `MALE`이 같다는 단언 테스트가 통과한다
-  - [ ] `grep -n "items/" packages/server/src/world/moveGates.ts`가 exit 1, 출력 없음(게이트 모듈이 `items/`를 import하지 않는다)
-  - [ ] `grep -nE "evaluate: passStub" packages/server/src/world/moveGates.ts` 출력이 `'등반'`·`'패거리결혼'` 두 행뿐이다
-  - [ ] `MOVE_GATE_ORDER` 기존 순서 검증 테스트가 수정 없이 통과한다(게이트 이름·순서 보존)
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`·`pnpm --filter server test` 통과, `pnpm build` 성공
+  - [x] `pnpm --filter server exec vitest run src/world/moveGates.test.ts src/world/tryMove.test.ts src/ws/handlers/move.test.ts` 통과(성별·무소지 거부·통과·순서 케이스, 핸들러 배선 케이스 포함)
+  - [x] moveGates 남성 로컬 상수와 `items/flags.ts` `MALE`이 같다는 단언 테스트가 통과한다
+  - [x] `grep -n "items/" packages/server/src/world/moveGates.ts`가 exit 1, 출력 없음(게이트 모듈이 `items/`를 import하지 않는다)
+  - [x] `grep -nE "evaluate: passStub" packages/server/src/world/moveGates.ts` 출력이 `'등반'`·`'패거리결혼'` 두 행뿐이다
+  - [x] `MOVE_GATE_ORDER` 기존 순서 검증 테스트가 수정 없이 통과한다(게이트 이름·순서 보존)
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`·`pnpm --filter server test` 통과, `pnpm build` 성공
+- **Done**: 413bb941cb69edceccca5c953d1e0d13393cfff1
 - **Commit**: `feat(server): 이동 게이트에서 성별·무소지 출구를 원본대로 강제한다`
   ```
   이동자 입력에 성별과 소지 무게(weight_ply)를 더하고, 여탕·남탕 출구(XFEMAL·XMALES)와
