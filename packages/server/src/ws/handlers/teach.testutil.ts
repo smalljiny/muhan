@@ -82,6 +82,8 @@ export interface TeachHarnessOptions {
   readonly flagsById?: Readonly<Record<string, string>>
   /** 대상 리졸버 덮어쓰기 — 레지스트리에 없는 id를 돌려주는 경로 등. */
   readonly resolveRoomPlayer?: RoomPlayerResolver
+  /** 현재 방 리졸버 덮어쓰기 — 방을 찾지 못하는 조립 오류 경로. */
+  readonly resolveRoom?: TeachHandlerDeps['resolveRoom']
 }
 
 /** 하네스 — 핸들러 deps와 관측용 spy·실 레지스트리·방. */
@@ -140,7 +142,7 @@ export function makeTeachHarness(options: TeachHarnessOptions = {}): TeachHarnes
 
   const deps: TeachHandlerDeps = {
     liveRegistry: { get: (id) => registry.get(id), register },
-    resolveRoom: () => room,
+    resolveRoom: options.resolveRoom ?? (() => room),
     resolveRoomPlayer,
     resolveCharacterName,
     resolveActorFlags,

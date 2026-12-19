@@ -630,6 +630,10 @@ describe('serverEventSchema (server→client 봉투)', () => {
       }
     })
 
+    it('teacherName null(시전자가 대상에게 투명)은 통과한다', () => {
+      expect(serverEventSchema.safeParse({ ...validLearned, teacherName: null }).success).toBe(true)
+    })
+
     it('경계값은 통과한다 (spellNo 0·127, spells 원소 0·255)', () => {
       const boundaries = [
         { spellNo: 0 },

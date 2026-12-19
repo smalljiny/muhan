@@ -393,6 +393,63 @@ describe('createTeachHandler — 관찰자 투명 필터', () => {
   })
 })
 
+describe('createTeachHandler — 대상 통지의 시전자 이름(원본 %M, io.c print)', () => {
+  const INVISIBLE = F_SET('', PINVIS)
+
+  it('투명한 시전자를 감지하지 못하는 대상에게는 teacherName이 null이다', () => {
+    const h = makeTeachHarness({ flagsById: { [CASTER_ID]: INVISIBLE } })
+
+    run(h, teachCommand())
+
+    expect(sentOfType(h, 'progress:learned')[0]?.[1]).toMatchObject({ teacherName: null })
+  })
+
+  it('투명체 감지(PDINVI) 중인 대상에게는 시전자 이름을 싣는다', () => {
+    const h = makeTeachHarness({
+      flagsById: { [CASTER_ID]: INVISIBLE, [TARGET_ID]: F_SET('', PDINVI) },
+    })
+
+    run(h, teachCommand())
+
+    expect(sentOfType(h, 'progress:learned')[0]?.[1]).toMatchObject({
+      teacherName: CASTER_NAME,
+    })
+  })
+
+  it('자기 전수는 투명해도 자기 이름이다', () => {
+    const h = makeTeachHarness({ flagsById: { [CASTER_ID]: INVISIBLE } })
+
+    const events = run(h, teachCommand({ target: CASTER_NAME }))
+
+    expect(events[0]).toMatchObject({ type: 'progress:learned', teacherName: CASTER_NAME })
+  })
+})
+
+describe('createTeachHandler — 실패 격리', () => {
+  it('대상 통지 전송이 던져도 관찰자 통지와 progress:taught 응답은 그대로다', () => {
+    const h = makeTeachHarness()
+    h.sendToCharacter.mockImplementation((_id, event) => {
+      if (event.type === 'progress:learned') throw new Error('socket closed')
+    })
+
+    const events = run(h, teachCommand())
+
+    expect(events.map((event) => event.type)).toEqual(['progress:taught'])
+    expect(sentOfType(h, 'progress:teachObserved').length).toBeGreaterThan(0)
+    expect(h.logger.error).toHaveBeenCalledTimes(1)
+  })
+
+  it('현재 방을 찾지 못하면 error{internal} 1개이고 부수 효과가 없다', () => {
+    const h = makeTeachHarness({ resolveRoom: () => undefined })
+
+    const events = run(h, teachCommand())
+
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({ type: 'error', code: 'internal', correlationId: 'req-1' })
+    expectNoSideEffects(h)
+  })
+})
+
 describe('createTeachHandler — 플래그 합성', () => {
   it('now()를 1회 읽고, 같은 합성 flags를 리졸버 관찰자 flags로 쓴다', () => {
     const caster = teacher({ buffs: { [String(SPELL_NO.SDINVI)]: { until: NOW + 100 } } })

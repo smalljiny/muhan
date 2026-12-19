@@ -8,6 +8,7 @@
 // - progress:taught(시전자, :241) `<spell> 주술을 <target>에게 시범을 보이며 주문 전수를 시킵니다. 오옷~~~ …`
 // - progress:learned(대상, :238-239) `<teacher>이(가) <spell> 주술의 시범을 보이며 …` — 원문 `것이 그 \n그 사람에게`의
 //   `그` 중복을 그대로 둔다. spells는 읽지 않는다(스펙 §5, 클라에 주문 목록 상태가 없다).
+//   teacherName이 null(시전자가 투명)이면 주어를 `누군가가`로 쓴다(#229 D20 선례).
 // - progress:teachObserved(관찰자, :244-245) `<teacher>이(가) <target>에게 <spell> 주술의 시범을 보이며 …`
 import type { ServerEvent } from 'shared/protocol'
 
@@ -15,13 +16,17 @@ const TEACH_DEMO = '시범을 보이며 주문 전수를 시킵니다.'
 const AURA_HEAD = '오옷~~~ 이 주문을 외우자 주위에 이상한 기운이 모이는 것이'
 const AURA_TAIL = '그 사람에게 상당한 도움이 될 것 같습니다.'
 
+/** 대상 통지의 주어 — null이면 시전자가 투명하다는 뜻이라 `누군가가`(받침 없는 고정 낱말이라 조사 확정). */
+const teacherSubject = (name: string | null): string =>
+  name === null ? '누군가가' : `${name}이(가)`
+
 /** 이벤트 한 행의 표시 문자열. undefined면 전수 이벤트가 아니다(호출자가 다른 규칙으로 그린다). */
 export function describeTeachEvent(event: ServerEvent): string | undefined {
   switch (event.type) {
     case 'progress:taught':
       return `${event.spellName} 주술을 ${event.targetName}에게 ${TEACH_DEMO} ${AURA_HEAD} ${AURA_TAIL}`
     case 'progress:learned':
-      return `${event.teacherName}이(가) ${event.spellName} 주술의 ${TEACH_DEMO} ${AURA_HEAD} 그 ${AURA_TAIL}`
+      return `${teacherSubject(event.teacherName)} ${event.spellName} 주술의 ${TEACH_DEMO} ${AURA_HEAD} 그 ${AURA_TAIL}`
     case 'progress:teachObserved':
       return `${event.teacherName}이(가) ${event.targetName}에게 ${event.spellName} 주술의 ${TEACH_DEMO} ${AURA_HEAD} ${AURA_TAIL}`
     default:

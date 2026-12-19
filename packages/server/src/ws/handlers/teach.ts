@@ -7,6 +7,7 @@ import { checkTeachCaster, teach, type TeachFailure } from '../../magic/learning
 import { makeErrorEvent } from '../serverEvent.js'
 import { isolateCall, safeLogError } from '../isolate.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
+import { isInvisibleTo } from '../../world/occupantVisibility.js'
 import type { TeachHandlerDeps } from '../teachDeps.js'
 
 /**
@@ -26,7 +27,8 @@ import type { TeachHandlerDeps } from '../teachDeps.js'
  * ## 성공 처리 (스펙 §3.2)
  * ① 시전자 은신 해제(`F_CLR(PHIDDN)`, magic1.c:236 — 모든 게이트 뒤에만, D8) ② 대상 엔트리를 새 spells로 교체
  * (자기 전수면 ①의 해제 결과 엔트리에 실어 한 번만 — 옛 엔트리로 되쓰면 hidden이 되살아난다) ③ 대상만
- * write-behind 마킹(D6) ④ 대상 `progress:learned`(magic1.c:239) ⑤ 관찰자 `progress:teachObserved`(:244,
+ * write-behind 마킹(D6) ④ 대상 `progress:learned`(magic1.c:238 — 시전자가 대상에게 투명하면 원본 `%M`처럼
+ * 이름을 가린다: `teacherName: null`) ⑤ 관찰자 `progress:teachObserved`(:244,
  * 시전자·대상 제외, 투명 당사자를 못 보는 관찰자는 건너뜀) ⑥ 시전자 `progress:taught`(:241) 반환.
  *
  * ## 플래그는 명령당 1회 합성한다
@@ -57,7 +59,7 @@ const REJECT_MESSAGES: Record<TeachRejectReason, string> = {
   'ambiguous-spell': '주문이름이 이상합니다',
   // magic1.c:192
   knowledge: '당신은 아직 그런 주문을 터득하지 못했습니다',
-  // magic1.c:199-232
+  // magic1.c:213-232
   spllv: '그 주문을 다른 사람에게 전수시킬 수 없습니다',
 }
 
@@ -163,9 +165,17 @@ function notifyTeach(
   const teacherName = nameOf(deps, plan.casterId, plan.live)
   const targetName = nameOf(deps, plan.targetId, plan.target)
   const { spellNo, spellName } = plan
+  // 원본 print(crt_ptr->fd, "%M…")는 대상의 PDINVI로 투명한 시전자를 "누군가"로 가린다(io.c print·crt_str).
+  // 자기 전수는 isInvisibleTo가 본인을 늘 보이게 판정하므로 이름이 그대로 실린다.
+  const hiddenTeacher = isInvisibleTo(
+    deps.resolveActorFlags(plan.casterId),
+    deps.resolveActorFlags(plan.targetId),
+    plan.casterId,
+    plan.targetId,
+  )
   const learned: ServerEvent = {
     type: 'progress:learned',
-    teacherName,
+    teacherName: hiddenTeacher ? null : teacherName,
     spellNo,
     spellName,
     spells: [...spells],

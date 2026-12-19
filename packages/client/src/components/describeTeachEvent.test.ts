@@ -65,6 +65,21 @@ describe('describeTeachEvent', () => {
     )
   })
 
+  it('progress:learned.teacherName이 null(투명한 시전자)이면 주어가 `누군가가`다', () => {
+    const text = describeTeachEvent({
+      type: 'progress:learned',
+      teacherName: null,
+      spellNo: 3,
+      spellName: '회복',
+      spells: SPELLS,
+    })
+    expect(text).toBe(
+      '누군가가 회복 주술의 시범을 보이며 주문 전수를 시킵니다. ' +
+        '오옷~~~ 이 주문을 외우자 주위에 이상한 기운이 모이는 것이 그 ' +
+        '그 사람에게 상당한 도움이 될 것 같습니다.',
+    )
+  })
+
   it('전수 이벤트가 아니면 undefined를 돌려준다', () => {
     expect(describeTeachEvent({ type: 'debug:echo:result', text: '퐁' })).toBeUndefined()
   })

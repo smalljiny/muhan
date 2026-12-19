@@ -341,9 +341,11 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   // 대상 통지 — 원본 magic1.c:238 `print(crt_ptr->fd, …)`. spells는 전수 후 대상 주문 지식 비트마스크
   // 전체다(teach-command D7, progress:studied 선례). 형태는 characterSchema.spells와 같은 형태를 따로
   // 선언한 것이고, 일치는 교차 테스트(events.test.ts)가 강제한다. 현재 클라는 이 필드를 읽지 않는다.
+  // teacherName이 null이면 시전자가 대상에게 투명하다(PINVIS, 대상 PDINVI 없음)는 뜻이다 — 원본 `%M`이
+  // "누군가"로 가리는 규칙(io.c print)이고, 클라는 주어를 `누군가가`로 쓴다(magic:received actor null 선례, #229 D20).
   z.strictObject({
     type: z.literal('progress:learned'),
-    teacherName: z.string().min(1),
+    teacherName: z.string().min(1).nullable(),
     spellNo: z
       .int()
       .min(0)
