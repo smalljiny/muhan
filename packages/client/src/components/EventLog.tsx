@@ -8,11 +8,16 @@
 // - 표시 문자열 규칙(world:room 요약 등)은 describeEvent를 따른다.
 // - selfCharacterId(기본 null)는 각 행의 describeEvent로 넘겨 combat:aggro 표적이 자신인지 가리는 데 쓴다.
 // - describeEvent가 null을 돌려준 이벤트(진입 소지품 스냅샷 등 상태 동기화 전용)는 행을 그리지 않는다.
-// - character:options(설정 목록)·shop:list(상점 품목)·merchant:list(몬스터 상점 선택 목록) 행의 <code>에만
-//   white-space: pre-wrap을 건다 — 여러 줄과 정렬 공백을 접지 않기 위해서다(D13·shop-commands §3.6·
-//   monster-shop-purchase §3.6). 다른 행은 style을 두지 않아 기존 표시(공백 접힘)가 그대로다.
+// - character:options(설정 목록)·shop:list(상점 품목)·merchant:list(몬스터 상점 선택 목록)·info:result(비교·
+//   상태·시간 결과) 행의 <code>에만 white-space: pre-wrap을 건다 — 여러 줄과 정렬 공백을 접지 않기 위해서다(D13·
+//   shop-commands §3.6·monster-shop-purchase §3.6·info-compare-status-time §3.2). 다른 행은 style을 두지 않아
+//   기존 표시(공백 접힘)가 그대로다.
+// - info:result 중 action 'status'(체력 막대) 행만 <li>에 색 단계 클래스 `hp-bar-<tier>`와 같은 단계의 인라인
+//   글자색(HP_BAR_TIER_COLOR)을 건다. 클라이언트에 스타일시트가 없어 클래스는 계약 훅이고 색은 인라인이
+//   맡는다(계획 P5). 원본도 `[` 뒤 색을 줄 끝까지 유지해 막대만 따로 칠하지 않는다. 다른 행의 <li>에는
+//   클래스·style을 두지 않는다.
 import { memo, useMemo } from 'react'
-import type { ServerEvent } from 'shared/protocol'
+import type { HpBarTier, ServerEvent } from 'shared/protocol'
 
 import type { LoggedEvent } from '../transport/wsClient'
 import { describeEvent } from './describeEvent'
@@ -34,13 +39,39 @@ const MULTILINE_EVENT_TYPES: ReadonlySet<ServerEvent['type']> = new Set([
   'character:options',
   'shop:list',
   'merchant:list',
+  'info:result',
 ])
+// 체력 막대 색 단계별 글자색 — 원본 display_status의 ANSI 색(creature.c:906-916)에 대응한다(계획 P5).
+const HP_BAR_TIER_COLOR: Readonly<Record<HpBarTier, string>> = {
+  cyan: 'darkcyan',
+  green: 'green',
+  yellow: 'darkgoldenrod',
+  magenta: 'darkmagenta',
+  red: 'red',
+}
+// 단계별 인라인 style도 렌더마다 새로 만들지 않게 미리 만든다.
+const HP_BAR_TIER_STYLE: Readonly<Record<HpBarTier, { readonly color: string }>> = {
+  cyan: { color: HP_BAR_TIER_COLOR.cyan },
+  green: { color: HP_BAR_TIER_COLOR.green },
+  yellow: { color: HP_BAR_TIER_COLOR.yellow },
+  magenta: { color: HP_BAR_TIER_COLOR.magenta },
+  red: { color: HP_BAR_TIER_COLOR.red },
+}
+
+// 체력 막대(info:result status) 행의 색 단계. 그 밖의 행은 undefined다.
+function hpBarTierOf(event: ServerEvent): HpBarTier | undefined {
+  return event.type === 'info:result' && event.action === 'status' ? event.tier : undefined
+}
 
 const EventLogRow = memo(function EventLogRow({ event, selfCharacterId }: EventLogRowProps) {
   const text = useMemo(() => describeEvent(event, selfCharacterId), [event, selfCharacterId])
   if (text === null) return null
+  const tier = hpBarTierOf(event)
   return (
-    <li>
+    <li
+      className={tier === undefined ? undefined : `hp-bar-${tier}`}
+      style={tier === undefined ? undefined : HP_BAR_TIER_STYLE[tier]}
+    >
       <span>{event.type}</span>{' '}
       <code style={MULTILINE_EVENT_TYPES.has(event.type) ? PRESERVE_WHITESPACE : undefined}>
         {text}

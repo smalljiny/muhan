@@ -184,27 +184,28 @@ Story 5의 무변경 확인은 토픽 브랜치의 분기점 `BASE=$(git merge-b
 - **Done**: 2777e205e616c04c8c03d3ff73baf9adf895d588
 - **Commit**: `feat(server): 비교·상태·시간 정보 명령 핸들러를 더한다`
 
-### [ ] Story 5: info:query 라우터 등록과 라이브 월드 연결
+### [x] Story 5: info:query 라우터 등록과 라이브 월드 연결
 - **Type**: tdd
 - **Goal**: 라우터가 `info:query`를 등록하고 실 서버 조립이 `infoDeps`를 넘겨 라이브 소켓에서 세 명령이 동작하게 한다. `liveWorldWiring.ts`는 바꾸지 않는다.
 - **Tasks**:
-  - [ ] T5.1 — Write failing router tests for info:query registration
+  - [x] T5.1 — Write failing router tests for info:query registration
     - 파일: `packages/server/src/ws/router.info.test.ts`(`router.merchant.test.ts` 선례)
     - `info` 미주입 → `unknown_type`, 주입 → handled, time + `target` → `bad_payload`(correlationId 반향)
-  - [ ] T5.2 — Add info field to GameCommandDeps and register info:query
+  - [x] T5.2 — Add info field to GameCommandDeps and register info:query
     - 파일: `packages/server/src/ws/router.ts` — `readonly info?: InfoHandlerDeps`(JSDoc 한 줄), `registry.set('info:query', createInfoHandler(deps.info))`
-  - [ ] T5.3 — Assemble info deps in buildGameCommandDeps from castDeps and moveDeps
+  - [x] T5.3 — Assemble info deps in buildGameCommandDeps from castDeps and moveDeps
     - 파일: `packages/server/src/ws/commandRegistryDeps.ts` — `info: assembleInfoDeps(wiring.castDeps, wiring.moveDeps.tryMoveDeps.currentHour)` 한 줄 + import 한 줄, 머리 주석 목록에 정보 명령 추가
     - `commandRegistryDeps.test.ts`: `info.resolveRoomCreature`·`info.currentHour`가 묶음의 같은 참조
-  - [ ] T5.4 — Add infoLiveWorld integration test through the real wiring
+  - [x] T5.4 — Add infoLiveWorld integration test through the real wiring
     - 파일: `packages/server/src/ws/infoLiveWorld.integration.test.ts`(`merchantLiveWorld.integration.test.ts` 선례) — 진입한 소켓에서 `info:query` compare·status·time 프레임을 보내 `info:result`를 받고, 빈 target compare는 `error{rule_rejected}`
-  - [ ] T5.5 — Verify liveWorldWiring.ts and sessionFsm.ts stay unchanged and under 800 lines
+  - [x] T5.5 — Verify liveWorldWiring.ts and sessionFsm.ts stay unchanged and under 800 lines
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test -- router.info commandRegistryDeps infoLiveWorld` 통과
-  - [ ] `pnpm --filter server test` 전체 통과
-  - [ ] `git diff --quiet "$(git merge-base develop HEAD)" -- packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/fsm/sessionFsm.ts`가 exit 0(두 파일이 분기점 대비 무변경)
-  - [ ] `test "$(wc -l < packages/server/src/ws/liveWorldWiring.ts)" -le 800`과 `test "$(wc -l < packages/server/src/ws/fsm/sessionFsm.ts)" -le 800`이 exit 0
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] `pnpm --filter server test -- router.info commandRegistryDeps infoLiveWorld` 통과
+  - [x] `pnpm --filter server test` 전체 통과
+  - [x] `git diff --quiet "$(git merge-base develop HEAD)" -- packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/fsm/sessionFsm.ts`가 exit 0(두 파일이 분기점 대비 무변경)
+  - [x] `test "$(wc -l < packages/server/src/ws/liveWorldWiring.ts)" -le 800`과 `test "$(wc -l < packages/server/src/ws/fsm/sessionFsm.ts)" -le 800`이 exit 0
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+- **Done**: 0549a624bdde39d2f8898719187fc73cbe0fb3b0
 - **Commit**: `feat(server): 정보 명령을 명령 레지스트리와 라이브 월드에 연결한다`
 
 ### [ ] Story 6: 정보 명령 결과 로그 문구와 체력 막대 표시
