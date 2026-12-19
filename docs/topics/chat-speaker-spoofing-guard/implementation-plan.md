@@ -83,34 +83,35 @@
 - **Done**: 1174752312917b5d60ff73b5dc99c519283eb86f
 - **Commit**: `feat(shared): chat:said 본문의 제어·서식 문자를 계약으로 거부한다`
 
-### [ ] Story 4: 캐릭터 이름 상한 CHARACTER_NAME_MAX 단일화
+### [x] Story 4: 캐릭터 이름 상한 CHARACTER_NAME_MAX 단일화
 - **Type**: tdd
 - **Goal**: 생성 이름 검증·캐릭터 영속 `name`·`chat:said.speakerName`이 같은 상한 40을 쓰고, 기존 시드·테스트 이름이 상한 안임을 가드 테스트로 단언한다.
 - **Tasks**:
-  - [ ] T4.1 — Write failing cross test: wire and persisted name max agree in events.test.ts
+  - [x] T4.1 — Write failing cross test: wire and persisted name max agree in events.test.ts
     - 파일: `packages/shared/src/protocol/events.test.ts` — 와이어 상수(`./payloads.js`)와 영속 상수(`../schema/character.js`) 값 일치, 그리고 `'가'.repeat(n)`(n = 1, 40, 41)을 `chat:said.speakerName`과 `characterSchema.shape.name`에 통과시켜 accept/reject 일치(spells 드리프트 차단 관용구)
     - 40자 `speakerName` 허용, 41자 거부, `null` 쌍은 그대로 허용
-  - [ ] T4.2 — Write failing tests: characterSchema name rejects 41 chars, accepts 40
+  - [x] T4.2 — Write failing tests: characterSchema name rejects 41 chars, accepts 40
     - 파일: `packages/shared/src/schema/character.test.ts`(없으면 생성 — 먼저 Glob으로 확인)
-  - [ ] T4.3 — Add CHARACTER_NAME_MAX to payloads.ts and apply max to chat:said speakerName
+  - [x] T4.3 — Add CHARACTER_NAME_MAX to payloads.ts and apply max to chat:said speakerName
     - `packages/shared/src/protocol/payloads.ts`에 export, `protocol/index.ts` 배럴에는 넣지 않는다(설계 메모 TS2308 참조)
     - `events.ts` `speakerName: z.string().min(1).max(CHARACTER_NAME_MAX).nullable()`
-  - [ ] T4.4 — Add CHARACTER_NAME_MAX to character.ts, apply to name, export via schema barrel
+  - [x] T4.4 — Add CHARACTER_NAME_MAX to character.ts, apply to name, export via schema barrel
     - `packages/shared/src/schema/character.ts`, `packages/shared/src/schema/index.ts`
-  - [ ] T4.5 — Replace createNameSchema max(40) with CHARACTER_NAME_MAX without adding lines
+  - [x] T4.5 — Replace createNameSchema max(40) with CHARACTER_NAME_MAX without adding lines
     - `packages/server/src/ws/fsm/sessionFsm.ts`: 2행 import에 추가, 318행 상수 참조, 316행 주석을 같은 줄 수로 수정. 다른 줄은 건드리지 않는다
-  - [ ] T4.6 — Add guard tests: creation cap and seed character names within the max
+  - [x] T4.6 — Add guard tests: creation cap and seed character names within the max
     - `packages/server/src/ws/fsm/sessionFsm.test.ts`: `decideCreateInput` name 단계에서 40자 advance, 41자 reject, 앞뒤 공백 포함 40자는 trim 뒤 advance
     - `packages/server/src/auth/devSeedSessionAuth.test.ts`: `DEV_SEED_CHARACTER.name.length <= CHARACTER_NAME_MAX`, 그리고 `characterSchema.shape.name`이 통과
     - `seedSessionAuth.testutil.ts`(`무한전사`)·`world/characterFixtures.testutil.ts`(`테스토스`) 시드 이름도 같은 가드 테스트에서 단언
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared test` 통과(교차 테스트 포함 — 와이어·영속 상한 값과 accept/reject 일치)
-  - [ ] `pnpm --filter server test` 전체 통과(기존 캐릭터 픽스처가 영속 스키마 상한에 걸리지 않음 + T4.6 가드)
-  - [ ] `wc -l packages/server/src/ws/fsm/sessionFsm.ts`가 798 이하
-  - [ ] `grep -n 'max(40)' packages/server/src/ws/fsm/sessionFsm.ts`가 exit 1, 출력 없음
-  - [ ] `grep -n 'CHARACTER_NAME_MAX' packages/shared/src/protocol/index.ts`가 exit 1, 출력 없음(배럴 충돌 회피 보존)
-  - [ ] `pnpm type-check` 통과(TS2308 없음)
-  - [ ] `characterSummarySchema.name` 등 범위 밖 이름 필드는 변경 없음(`git diff --stat`에 `protocol/session.ts` 없음)
+  - [x] `pnpm --filter shared test` 통과(교차 테스트 포함 — 와이어·영속 상한 값과 accept/reject 일치)
+  - [x] `pnpm --filter server test` 전체 통과(기존 캐릭터 픽스처가 영속 스키마 상한에 걸리지 않음 + T4.6 가드)
+  - [x] `wc -l packages/server/src/ws/fsm/sessionFsm.ts`가 798 이하
+  - [x] `grep -n 'max(40)' packages/server/src/ws/fsm/sessionFsm.ts`가 exit 1, 출력 없음
+  - [x] `grep -n 'CHARACTER_NAME_MAX' packages/shared/src/protocol/index.ts`가 exit 1, 출력 없음(배럴 충돌 회피 보존)
+  - [x] `pnpm type-check` 통과(TS2308 없음)
+  - [x] `characterSummarySchema.name` 등 범위 밖 이름 필드는 변경 없음(`git diff --stat`에 `protocol/session.ts` 없음)
+- **Done**: 662682e2b639a824ca5cb07ac399473d4dc96a7a
 - **Commit**: `feat(shared): 캐릭터 이름 상한 CHARACTER_NAME_MAX를 와이어·영속에 건다`
   ```
   생성 이름 검증, 캐릭터 영속 name, chat:said.speakerName이 같은
