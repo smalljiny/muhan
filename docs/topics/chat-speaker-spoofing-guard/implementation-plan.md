@@ -17,24 +17,25 @@
 
 ## Story List
 
-### [ ] Story 1: 채팅 본문 정규화 순수 함수 추가
+### [x] Story 1: 채팅 본문 정규화 순수 함수 추가
 - **Type**: tdd
 - **Goal**: shared에 채팅 본문을 한 줄로 정규화하는 순수 함수와 금지 문자 판정 함수를 단일 출처로 둔다.
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for normalizeChatText and the forbidden-char predicate
+  - [x] T1.1 — Write failing tests for normalizeChatText and the forbidden-char predicate
     - 파일: `packages/shared/src/protocol/chatText.test.ts`
     - 예시 케이스: `'안녕\n[말] 나래: 돈 좀 줘'` → `'안녕 [말] 나래: 돈 좀 줘'`, `'a\r\nb'` → `'a b'`, `'a\t\t\nb'` → `'a b'`, `'a\u0085b'`(C1) → `'a b'`, `'a\u007Fb'` → `'a b'`, `'\u202Ea\u2066b\u2069'` → `'ab'`, `'a\u2028b'` → `'ab'`, `'a\n\u200E\nb'` → `'a b'`, `'  \n\t '` → `''`, 앞뒤 공백 제거, 일반 한글·공백·이모지 보존
     - 판정: 정규화 결과는 금지 문자를 담지 않는다, 원문에 `\n`·`U+202E`가 있으면 true
-  - [ ] T1.2 — Add fast-check properties: no forbidden chars, length ≤ input, idempotent
-  - [ ] T1.3 — Implement chatText.ts with normalizeChatText and containsForbiddenChatChars
+  - [x] T1.2 — Add fast-check properties: no forbidden chars, length ≤ input, idempotent
+  - [x] T1.3 — Implement chatText.ts with normalizeChatText and containsForbiddenChatChars
     - 설계 메모의 ①→②→③ 순서. `/\p{Cc}+/gu` 사용, 금지 판정 정규식은 `\p{Cc}`와 서식·구분자 문자 집합을 합친 하나
-  - [ ] T1.4 — Export both functions from the protocol barrel
+  - [x] T1.4 — Export both functions from the protocol barrel
     - `packages/shared/src/protocol/index.ts`
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared test -- chatText` 통과(예시 케이스 전부와 property 3종 포함)
-  - [ ] property: 임의 문자열 입력에 대해 `containsForbiddenChatChars(normalizeChatText(s)) === false`, `normalizeChatText(s).length <= s.length`, `normalizeChatText(normalizeChatText(s)) === normalizeChatText(s)`가 성립
-  - [ ] `grep -n 'normalizeChatText' packages/shared/src/protocol/index.ts`가 1건 이상 출력
-  - [ ] `pnpm --filter shared type-check`·`pnpm --filter shared lint` 통과(`no-control-regex` 경고 없음)
+  - [x] `pnpm --filter shared test -- chatText` 통과(예시 케이스 전부와 property 3종 포함)
+  - [x] property: 임의 문자열 입력에 대해 `containsForbiddenChatChars(normalizeChatText(s)) === false`, `normalizeChatText(s).length <= s.length`, `normalizeChatText(normalizeChatText(s)) === normalizeChatText(s)`가 성립
+  - [x] `grep -n 'normalizeChatText' packages/shared/src/protocol/index.ts`가 1건 이상 출력
+  - [x] `pnpm --filter shared type-check`·`pnpm --filter shared lint` 통과(`no-control-regex` 경고 없음)
+- **Done**: 6bfe8bdd6d757d5be59ab14352f0ca1b9aa27060
 - **Commit**: `feat(shared): 채팅 본문 한 줄 정규화 함수를 추가한다`
 
 ### [ ] Story 2: 서버 채팅 핸들러가 전달 전에 본문을 정규화
