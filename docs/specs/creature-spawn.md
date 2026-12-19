@@ -69,6 +69,8 @@ E4 월드 상태 엔진의 세 번째 토픽이다. E4-1a(`runtime-foundation.md
 
 별칭 `key[3][20]` 추출도 두 리더에 함께 들어간다. 하나는 `templates.js`(OBJ 160·CRT 255)이고, 다른 하나는 자체 오프셋 테이블을 쓰는 `parseRoom.js`다. 방 embedded 개체는 `templateId=null`이라 템플릿을 다시 조회할 수 없다. 그래서 `parseRoom.js` 쪽을 빼면 같은 몬스터라도 방에 따라 별칭이 있기도 하고 없기도 하다. 위생 규칙(공백만 있는 슬롯 드롭, 20B 절단, U+FFFD 보존)은 [`name-matching.md`](name-matching.md) §별칭 추출 위생을 따른다.
 
+converter는 한 번 실행으로 방별 파일 `rooms/r#####.json`과 번들 `rooms.json`을 같은 객체에서 쓴다. 서버 런타임은 번들만 읽지만 방별 파일도 정식 산출물이다(`meta.json`의 `files.perRoom`, `worldLoader.test.ts`가 `rooms/r00000.json`을 읽음). 재변환 결과는 `node packages/port/convertWorld.js legacy/muhan data/world`(`--pretty` 없이)로 산출물 전체를 함께 커밋한다. `packages/port/roomFilesSync.test.js`의 가드가 커밋된 `data/world`를 읽기만 하여 모든 방별 파일이 번들의 같은 `id` 방과 깊은 비교로 같고 개수도 같은지 단언한다. 어긋나면 `roomFilesSync.js`의 `formatRoomFileMismatches`가 분류별(내용 다름·방별 파일에만 있음·번들에만 있음) 방 id와 재생성 명령을 실패 메시지에 싣는다.
+
 ### `events.json` (invasion 데이터 정의)
 
 `data/world/events.json`은 직접 작성한(hand-authored) 정적 파일이며 converter 산출물이 아니다. 원본에 하드코딩된 좌표를 데이터로 정의한 이벤트로 분리한다:
@@ -166,3 +168,11 @@ perm은 스케줄러를 쓰지 않고 입장 시점에 lazy하게 재계산한�
 - **데드 스캐폴드 미구현**: 몬스터 도주(MFLEER)와 주기 발화(MSAYTLK)는 출시본(as-shipped)에서도 동작하지 않는 데드 코드다. 그래서 그대로 재현한다(구현하지 않음). 되살릴지는 별도 결정 게이트에서 정한다.
 - **영속화 없음**: 라이브 상태와 perm `ltime`은 인메모리에만 있고, write-back은 후속 작업이다. 재부팅하면 스폰 상태는 기본값으로 돌아간다. 내장 몬스터와 그 소지품도 처음 상태로 돌아온다(바닥 아이템과 같은 제약).
 - **소지품 범위 밖**: 방 상주 아이템 재생성(`perm_obj`, `room.c:391-457`), 대화 보상·교환·구매·DM 생성, 처치 때 "가지고 있던것" 문구, 훔치기, 몬스터 장비 착용, 이름순 소지품 정렬(#137 — 생성 순서를 쓴다)은 다루지 않는다.
+
+## Decisions
+
+| Decision | Rationale |
+|---|---|
+| 재생성 vs 방별 파일 폐지: 방별 파일을 재생성해 유지한다 | `worldLoader.test.ts`가 방별 파일을 읽고, `meta.json`·변환기 주석·이전 재생성 커밋이 방별 파일을 정식 산출물로 다룬다. 폐지는 변환기·메타·테스트·문서를 함께 바꾸는 별도 결정이다 |
+| 방별 파일 가드 비교 방식: JSON 파싱 뒤 깊은 비교 | 들여쓰기·키 순서 차이가 아니라 내용 차이를 잡는다. 변환기가 두 산출물을 같은 객체에서 쓰므로 내용이 같아야 한다 |
+| 방별 파일 가드 위치: `packages/port` 테스트 | 변환기 산출물 규약을 변환기 옆에 둔다. 서버·shared 테스트에 데이터 일관성 책임을 더하지 않는다 |
