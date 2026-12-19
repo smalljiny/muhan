@@ -153,34 +153,35 @@
   purchase 규칙의 순서를 원본에 맞춘다.
   ```
 
-### [ ] Story 4: 클라이언트 선택·구입 입력과 표시
+### [x] Story 4: 클라이언트 선택·구입 입력과 표시
 - **Type**: tdd
 - **Goal**: 입력란의 `선택`·`구입`을 `item:merchant`로 보내거나 원문으로 로컬 거부하고, 결과·관찰 이벤트를 원문 문구로 로그에 그린다.
 - **Tasks**:
-  - [ ] T4.1 — Write failing tests for interpretMerchantCommand
+  - [x] T4.1 — Write failing tests for interpretMerchantCommand
     - 새 파일 `packages/client/src/commandLine/interpretMerchantCommand.test.ts`.
     - 선택: 인자 없음 → `{action:'list'}`; `문주 2 선택` → `{action:'list', merchant:'문주', merchantOrdinal:2}`; 몬스터 서수 범위 밖 → 로컬 거부 "그런 사람은 없습니다."; 둘째 이후 인자는 버린다.
     - 구입: 인자 없음 → `{action:'buy'}`; 물건 인자 없음 → `{action:'buy', merchant}`(몬스터 서수가 범위 밖이면 서수를 빼고 보낸다, P7); 몬스터 또는 물건 서수 범위 밖(두 인자 모두 있음) → 로컬 거부 "그것은 여기 없습니다."(D6); 정상 → `{action:'buy', merchant, merchantOrdinal?, target, ordinal?}`. 이름은 기존 `toArgNameForm` 규칙(32자 자르기·서수 1 생략)을 따른다.
-  - [ ] T4.2 — Implement interpretMerchantCommand and register selection and purchase
+  - [x] T4.2 — Implement interpretMerchantCommand and register selection and purchase
     - 새 파일 `interpretMerchantCommand.ts`(`interpretDoorCommand.ts`의 두 인자 형태 선례). `interpretCommandLine.ts` `HANDLERS`에 `['selection', …]`·`['purchase', …]`를 더한다(`oracleVerbTable.ts:180-181`의 handler 값).
-  - [ ] T4.3 — Write failing tests for describeMerchantEvent
+  - [x] T4.3 — Write failing tests for describeMerchantEvent
     - 새 파일 `packages/client/src/components/describeMerchantEvent.test.ts`.
     - 선택: 머리 "{M}의 물건들:" 뒤 행 "{n}) {이름 EUC-KR 바이트 폭 22로 채움}    {가격}냥" 또는 "{n}) 매진."을 줄바꿈으로 잇는다. 넘치는 이름은 자르지 않는다.
     - 결과: "당신은 {m}에게 {amt}냥을 줍니다." + "{M}이(가) \"고맙습니다. 여기 {I}이(가) 있습니다.\"라고 말합니다."(oracleText 공통 규칙으로 잇는다).
     - 관찰: "{M}이(가) {m}에게 {I}을(를) 구입할 돈 {amt}냥을 줍니다."(M=행위자, m=몬스터).
-  - [ ] T4.4 — Implement describeMerchantEvent and delegate from describeEvent
+  - [x] T4.4 — Implement describeMerchantEvent and delegate from describeEvent
     - 새 파일 `describeMerchantEvent.ts`. `describeShopEvent.ts`의 private `legacyWidth`·`padLegacy`를 새 모듈 `components/legacyPad.ts`로 옮겨 두 모듈이 import한다(방 상점 품목 문구는 바이트 단위로 같아야 한다).
     - `describeEvent.ts`가 `describeShopEvent`처럼 위임한다.
-  - [ ] T4.5 — Preserve whitespace for merchant:list rows in EventLog
+  - [x] T4.5 — Preserve whitespace for merchant:list rows in EventLog
     - `components/EventLog.tsx` `MULTILINE_EVENT_TYPES`에 `merchant:list`를 더한다.
-  - [ ] T4.6 — Add App-level merchant flow test
+  - [x] T4.6 — Add App-level merchant flow test
     - 새 파일 `packages/client/src/App.merchant.test.tsx`(`App.shop.test.tsx` 선례): 입력 → 보낸 `item:merchant` 프레임 → 받은 이벤트의 로그 문구. `merchant:list`·`merchant:result`는 transient 오류를 해제하고 `merchant:observed`는 해제하지 않는다.
 - **Completion Criteria**:
-  - [ ] T4.1·T4.3·T4.6의 새 테스트가 구현 전에 실패했다가 구현 뒤 통과한다
-  - [ ] `describeShopEvent.test.ts`와 `App.shop.test.tsx`가 수정 없이 통과한다 — 방 상점 품목 정렬 보존
-  - [ ] `interpretCommandLine.test.ts`·`interpretCommandLine.property.test.ts`가 통과한다
-  - [ ] `EventLog` 또는 App 테스트가 `merchant:list` 행에 줄바꿈·정렬 공백 보존(`whitespace-pre-wrap`)이 걸려 있음을 단언한다(T4.5)
-  - [ ] `pnpm --filter client test`, `pnpm type-check`, `pnpm lint`가 통과한다
+  - [x] T4.1·T4.3·T4.6의 새 테스트가 구현 전에 실패했다가 구현 뒤 통과한다
+  - [x] `describeShopEvent.test.ts`와 `App.shop.test.tsx`가 수정 없이 통과한다 — 방 상점 품목 정렬 보존
+  - [x] `interpretCommandLine.test.ts`·`interpretCommandLine.property.test.ts`가 통과한다
+  - [x] `EventLog` 또는 App 테스트가 `merchant:list` 행에 줄바꿈·정렬 공백 보존(`whitespace-pre-wrap`)이 걸려 있음을 단언한다(T4.5)
+  - [x] `pnpm --filter client test`, `pnpm type-check`, `pnpm lint`가 통과한다
+- **Done**: f98220bd6ba5fc2ba7ea62c7aa56e9f4b1118ca1
 - **Commit**: `feat(client): 몬스터 상점 선택·구입 입력과 결과 문구를 추가한다`
 
 ### [ ] Story 5: 기준 문서 갱신
