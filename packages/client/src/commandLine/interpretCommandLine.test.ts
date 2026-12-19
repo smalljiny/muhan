@@ -70,6 +70,18 @@ describe('interpretCommandLine', () => {
     })
   })
 
+  it('가르쳐(teach)를 passthrough가 아닌 progress:teach 명령으로 해석한다', () => {
+    expect(resolveVerb('가르쳐')).toBe('teach')
+    expect(interpretCommandLine('철수 회복 가르쳐')).toStrictEqual({
+      kind: 'command',
+      command: { type: 'progress:teach', target: '철수', spell: '회복' },
+    })
+    expect(interpretCommandLine('가르쳐')).toStrictEqual({
+      kind: 'reject',
+      message: '누구에게 비법을 전수시키실겁니까?',
+    })
+  })
+
   it('resolves 가 to go rather than get', () => {
     expect(interpretCommandLine('사과 가')).toStrictEqual({ kind: 'passthrough' })
   })
