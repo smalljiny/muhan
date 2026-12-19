@@ -66,7 +66,7 @@ describe('describeShopEvent 본인 결과(shop:result)', () => {
     [
       'value(pawn)',
       { type: 'shop:result', action: 'value', item: '단검', amount: 40, valueKind: 'pawn' },
-      '상점주인이 "단검이라면 40냥  정도는 드릴 수  있어요."라고 말합니다.',
+      '상점주인이 "단검(이)라면 40냥  정도는 드릴 수  있어요."라고 말합니다.',
     ],
     // c7:326-328
     [
@@ -141,7 +141,7 @@ describe('describeShopEvent 관찰(shop:observed)', () => {
     [
       'repair(handover)',
       { type: 'shop:observed', action: 'repair', actor: ACTOR, item: '단검', phase: 'handover' },
-      '무한도사이(가) 수리를 위해 수리점 주인에게 단검를 건네주었습니다.',
+      '무한도사이(가) 수리를 위해 수리점 주인에게 단검을(를) 건네주었습니다.',
     ],
     // c8:266
     [
