@@ -38,25 +38,26 @@
 - **Done**: 6bfe8bdd6d757d5be59ab14352f0ca1b9aa27060
 - **Commit**: `feat(shared): 채팅 본문 한 줄 정규화 함수를 추가한다`
 
-### [ ] Story 2: 서버 채팅 핸들러가 전달 전에 본문을 정규화
+### [x] Story 2: 서버 채팅 핸들러가 전달 전에 본문을 정규화
 - **Type**: tdd
 - **Goal**: `chat:message.text`·`chat:emote.emote`를 전달 전에 정규화하고, 정규화 뒤 비면 전달하지 않는다.
 - **Tasks**:
-  - [ ] T2.1 — Write failing chat handler tests for normalization and empty-after-normalize
+  - [x] T2.1 — Write failing chat handler tests for normalization and empty-after-normalize
     - 파일: `packages/server/src/ws/handlers/chat.test.ts`
     - `chat:message` `'안녕\n[말] 나래: 돈 좀 줘'` → deliver된 `text`가 `'안녕 [말] 나래: 돈 좀 줘'`
     - `chat:emote` `emote`에 `U+202E`·`\n` 포함 → 정규화된 `text`로 deliver, `target`은 그대로
     - `chat:message` `'\n\t\u200E'` → deliver 0회, 반환 `undefined`
     - 정규화 뒤 빈 본문이어도 say 채널이면 `releaseStealth`는 1회 불린다(현행 순서 보존)
-  - [ ] T2.2 — Call normalizeChatText inside toDeliveryContext before building context
+  - [x] T2.2 — Call normalizeChatText inside toDeliveryContext before building context
     - 파일: `packages/server/src/ws/handlers/chat.ts`, import는 `'shared'`
     - 빈 문자열이면 `undefined` 반환(화자 이름 미해석 갈래와 같은 규칙). 파일 상단 JSDoc 매핑 설명에 정규화 한 줄 추가
-  - [ ] T2.3 — Verify existing chat handler and live-world chat tests still pass
+  - [x] T2.3 — Verify existing chat handler and live-world chat tests still pass
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test -- handlers/chat` 통과(T2.1 케이스 포함)
-  - [ ] 기존 은신 해제 순서 테스트(`해제가 이름 해석 앞이라 …`)와 `chat:emote` target 키 생략 테스트가 수정 없이 통과(현행 동작 보존)
-  - [ ] `pnpm --filter server test` 전체 통과(`liveWorld.e2e`·`invisibleNameMasking.integration`·`stealthLiveWorld.integration` 포함)
-  - [ ] `pnpm --filter server type-check` 통과
+  - [x] `pnpm --filter server test -- handlers/chat` 통과(T2.1 케이스 포함)
+  - [x] 기존 은신 해제 순서 테스트(`해제가 이름 해석 앞이라 …`)와 `chat:emote` target 키 생략 테스트가 수정 없이 통과(현행 동작 보존)
+  - [x] `pnpm --filter server test` 전체 통과(`liveWorld.e2e`·`invisibleNameMasking.integration`·`stealthLiveWorld.integration` 포함)
+  - [x] `pnpm --filter server type-check` 통과
+- **Done**: 62bbe49463268d703acc2d148ce7b59898ca5066
 - **Commit**: `feat(server): 채팅 본문을 전달 전에 한 줄로 정규화한다`
   ```
   줄바꿈·제어문자 구간은 공백 하나로, 양방향 서식 문자와 줄·문단
