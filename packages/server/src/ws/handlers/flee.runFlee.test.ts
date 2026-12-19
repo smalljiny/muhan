@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { Character, ObjectInstance, RoomNode } from 'shared'
+import { SPELL_NO, type Character, type ObjectInstance, type RoomNode } from 'shared'
 import { exitFlags, makeCreature, makeExitTo, makeRoom } from '../../world/roomFixtures.testutil.js'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
-import { XFEMAL, XNAKED } from '../../world/moveGates.js'
+import { XCLIMB, XFEMAL, XFLYSP, XMALES, XNAKED } from '../../world/moveGates.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { createLiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import { noopReleaseStealth, type TryMoveDeps } from '../../world/tryMove.js'
@@ -157,6 +157,9 @@ describe('runFlee', () => {
         },
       ],
       ['XFEMAL 출구에서 gender 1(남성) 캐릭터는', { exitBits: [XFEMAL], character: { gender: 1 } }],
+      ['XMALES 출구에서 gender 2(여성) 캐릭터는', { exitBits: [XMALES], character: { gender: 2 } }],
+      ['XFLYSP 출구에서 비행 버프가 없으면', { exitBits: [XFLYSP] }],
+      ['XCLIMB 출구에서 부양 버프가 없으면', { exitBits: [XCLIMB] }],
     ])('%s failed이고 굴리지 않는다', (_label, options) => {
       const { deps, rng } = setup(options)
       expect(runFlee(deps, ME, NOW)).toEqual(FLEE_FAILED)
@@ -166,6 +169,14 @@ describe('runFlee', () => {
     it.each([
       ['XNAKED 출구라도 인벤토리가 비었으면', { exitBits: [XNAKED] }],
       ['XFEMAL 출구에서 gender 미설정 캐릭터는', { exitBits: [XFEMAL] }],
+      [
+        'XFLYSP 출구라도 비행 버프(SFLYSP)가 합성 flags의 PFLYSP로 들어오면',
+        { exitBits: [XFLYSP], character: { buffs: { [String(SPELL_NO.SFLYSP)]: { until: 100 } } } },
+      ],
+      [
+        'XCLIMB 출구라도 부양 버프(SLEVIT)가 합성 flags의 PLEVIT로 들어오면',
+        { exitBits: [XCLIMB], character: { buffs: { [String(SPELL_NO.SLEVIT)]: { until: 100 } } } },
+      ],
     ])('%s 북으로 도망간다', (_label, options) => {
       const run = runFlee(setup(options).deps, ME, NOW)
       expect(run.kind === 'events' ? run.events[0] : run).toMatchObject({
