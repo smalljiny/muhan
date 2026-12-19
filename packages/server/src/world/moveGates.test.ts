@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { CreatureInstance, ExitEdge, RoomNode } from 'shared'
 import { setFlag } from './door.js'
-import { MDINVI, MPGUAR, PINVIS } from './hexFlags.js'
+import { MDINVI, MPGUAR, PFLYSP, PINVIS, PSILNC } from './hexFlags.js'
 import { flagsHex, makeCreature, NO_FLAGS } from './roomFixtures.testutil.js'
 import {
   CARETAKER as COMBAT_CARETAKER,
@@ -9,6 +9,7 @@ import {
   INVINCIBLE as COMBAT_INVINCIBLE,
   SUB_DM as COMBAT_SUB_DM,
 } from '../combat/constants.js'
+import { MALE as ITEMS_MALE } from '../items/flags.js'
 import {
   evaluateDepartureGates,
   evaluateDestinationGates,
@@ -20,6 +21,10 @@ import {
   combatGate,
   guardGate,
   levelGate,
+  silenceGate,
+  flightGate,
+  genderGate,
+  nakedGate,
   isFightingInRoom,
   isTimeBlocked,
   isRoomFull,
@@ -30,6 +35,11 @@ import {
   XPGUAR,
   XNGHTO,
   XDAYON,
+  XFLYSP,
+  XNAKED,
+  XFEMAL,
+  XMALES,
+  MOVE_GATE_MALE,
   RONEPL,
   RTWOPL,
   RTHREE,
@@ -76,8 +86,15 @@ function makeRoom(bits: number[], occupantCount: number): RoomNode {
   }
 }
 
-// 중립 이동자 — level 10·FIGHTER·플래그 없음. 레벨·class·flags를 바꾸는 케이스는 withActor로 덮어쓴다.
-const actor: MoveGateActor = { characterId: 'me', level: 10, class: FIGHTER, flags: NO_FLAGS }
+// 중립 이동자 — level 10·FIGHTER·플래그 없음·남성(1)·소지 무게 0. 필드를 바꾸는 케이스는 withActor로 덮어쓴다.
+const actor: MoveGateActor = {
+  characterId: 'me',
+  level: 10,
+  class: FIGHTER,
+  flags: NO_FLAGS,
+  gender: 1,
+  carriedWeight: 0,
+}
 
 // 모든 강제 게이트를 통과하는 중립 입력. 각 리젝트 케이스는 이 위에 한 게이트만 토글한다
 // (다층 guard 원칙 — 검증 대상 이전 게이트를 모두 통과시킨다).
@@ -415,6 +432,105 @@ describe('이동 게이트 class 상수', () => {
   })
 })
 
+describe('침묵 게이트 (2)', () => {
+  it('이동자에 PSILNC가 있으면 거부한다(command2.c:362)', () => {
+    expect(silenceGate(baseInput({ actor: withActor({ flags: flagsHex(PSILNC) }) }))).toEqual({
+      ok: false,
+      reason: '당신은 움직일수 없습니다',
+    })
+  })
+
+  it('PSILNC가 없으면 통과한다', () => {
+    expect(silenceGate(baseInput())).toEqual({ ok: true })
+  })
+})
+
+describe('비행 게이트 (6)', () => {
+  it('XFLYSP는 출구 비트 11이다(mtype.h:540)', () => {
+    expect(XFLYSP).toBe(11)
+  })
+
+  it('XFLYSP 출구에서 PFLYSP가 없으면 거부한다(command2.c:395)', () => {
+    expect(flightGate(baseInput({ exit: makeExit([XFLYSP]) }))).toEqual({
+      ok: false,
+      reason: '그 쪽으로는 날아서 가야 될것 같군요',
+    })
+  })
+
+  it('XFLYSP 출구라도 PFLYSP가 있으면 통과한다', () => {
+    expect(
+      flightGate(
+        baseInput({ exit: makeExit([XFLYSP]), actor: withActor({ flags: flagsHex(PFLYSP) }) }),
+      ),
+    ).toEqual({ ok: true })
+  })
+
+  it('XFLYSP 없는 출구는 PFLYSP가 없어도 통과한다', () => {
+    expect(flightGate(baseInput())).toEqual({ ok: true })
+  })
+})
+
+describe('성별 게이트 (10·11)', () => {
+  const femaleOnly = '여성만 들어갈수 있습니다. 여탕인가~~'
+  const maleOnly = '남성만 들어갈수 있습니다'
+  const at = (bit: number, gender: number | undefined) =>
+    genderGate(baseInput({ exit: makeExit([bit]), actor: withActor({ gender }) }))
+
+  it('XFEMAL은 출구 비트 12, XMALES는 13이다(mtype.h)', () => {
+    expect(XFEMAL).toBe(12)
+    expect(XMALES).toBe(13)
+  })
+
+  it('남성 로컬 상수가 items/flags.ts의 MALE과 같다', () => {
+    expect(MOVE_GATE_MALE).toBe(ITEMS_MALE)
+  })
+
+  it('XFEMAL 출구에서 남성이면 거부한다(command2.c:428, 문구 그대로)', () => {
+    expect(at(XFEMAL, 1)).toEqual({ ok: false, reason: femaleOnly })
+  })
+
+  it('XFEMAL 출구에서 여성·성별 미설정이면 통과한다', () => {
+    expect(at(XFEMAL, 2)).toEqual({ ok: true })
+    expect(at(XFEMAL, undefined)).toEqual({ ok: true })
+  })
+
+  it('XMALES 출구에서 여성·성별 미설정이면 거부한다(command2.c:433)', () => {
+    expect(at(XMALES, 2)).toEqual({ ok: false, reason: maleOnly })
+    expect(at(XMALES, undefined)).toEqual({ ok: false, reason: maleOnly })
+  })
+
+  it('XMALES 출구에서 남성이면 통과한다', () => {
+    expect(at(XMALES, 1)).toEqual({ ok: true })
+  })
+
+  it('성별 출구가 아니면 성별과 무관하게 통과한다', () => {
+    expect(genderGate(baseInput({ actor: withActor({ gender: 2 }) }))).toEqual({ ok: true })
+    expect(genderGate(baseInput({ actor: withActor({ gender: undefined }) }))).toEqual({ ok: true })
+  })
+})
+
+describe('무소지 게이트 (12)', () => {
+  it('XNAKED는 출구 비트 7이다(mtype.h)', () => {
+    expect(XNAKED).toBe(7)
+  })
+
+  it('XNAKED 출구에서 소지 무게가 0보다 크면 거부한다(command2.c:438)', () => {
+    expect(
+      nakedGate(baseInput({ exit: makeExit([XNAKED]), actor: withActor({ carriedWeight: 1 }) })),
+    ).toEqual({ ok: false, reason: '뭘 가지고는 들어갈수 없습니다' })
+  })
+
+  it('XNAKED 출구라도 소지 무게가 0이면 통과한다', () => {
+    expect(
+      nakedGate(baseInput({ exit: makeExit([XNAKED]), actor: withActor({ carriedWeight: 0 }) })),
+    ).toEqual({ ok: true })
+  })
+
+  it('XNAKED 없는 출구는 소지 무게가 있어도 통과한다', () => {
+    expect(nakedGate(baseInput({ actor: withActor({ carriedWeight: 50 }) }))).toEqual({ ok: true })
+  })
+})
+
 // ── §3.3 순서 검증 ────────────────────────────────────────────────────────────
 
 describe('게이트 검사 순서 (§3.3)', () => {
@@ -447,6 +563,39 @@ describe('게이트 검사 순서 (§3.3)', () => {
     const sourceRoom = sourceWith(makeMonster('오크', { enemies: ['me'] }))
     const result = evaluateMoveGates(baseInput({ sourceRoom, exit: makeExit([2]) }))
     expect(result).toEqual({ ok: false, reason: '싸우는 중에는 이동할 수 없습니다' })
+  })
+
+  it('침묵과 전투가 동시 성립하면 침묵(2)이 전투(3)보다 먼저 거부한다', () => {
+    const sourceRoom = sourceWith(makeMonster('오크', { enemies: ['me'] }))
+    const result = evaluateMoveGates(
+      baseInput({ sourceRoom, actor: withActor({ flags: flagsHex(PSILNC) }) }),
+    )
+    expect(result).toEqual({ ok: false, reason: '당신은 움직일수 없습니다' })
+  })
+
+  it('비행과 시간이 동시 성립하면 비행(6)이 시간(7)보다 먼저 거부한다', () => {
+    const result = evaluateMoveGates(
+      baseInput({ exit: makeExit([XFLYSP, XNGHTO]), currentHour: 12 }),
+    )
+    expect(result).toEqual({ ok: false, reason: '그 쪽으로는 날아서 가야 될것 같군요' })
+  })
+
+  it('경비와 성별이 동시 성립하면 경비(9)가 성별(10·11)보다 먼저 거부한다', () => {
+    const sourceRoom = sourceWith(makeMonster('문지기', { flags: flagsHex(MPGUAR) }))
+    const result = evaluateMoveGates(
+      baseInput({ sourceRoom, exit: makeExit([XPGUAR, XMALES]), actor: withActor({ gender: 2 }) }),
+    )
+    expect(result).toEqual({ ok: false, reason: '문지기이(가) 당신의 길을 막습니다' })
+  })
+
+  it('성별과 무소지가 동시 성립하면 성별(10·11)이 무소지(12)보다 먼저 거부한다', () => {
+    const result = evaluateMoveGates(
+      baseInput({
+        exit: makeExit([XMALES, XNAKED]),
+        actor: withActor({ gender: 2, carriedWeight: 5 }),
+      }),
+    )
+    expect(result).toEqual({ ok: false, reason: '남성만 들어갈수 있습니다' })
   })
 
   it('경비와 레벨이 동시 성립하면 경비(9)가 레벨(15)보다 먼저 거부한다', () => {
@@ -526,9 +675,9 @@ describe('게이트 분할 (D9)', () => {
 
 describe('순서-유지 stub 게이트', () => {
   it('강제 게이트에 안 걸리는 입력은 stub 자리를 지나 통과한다', () => {
-    // 비행(XFLYSP=11) stub 대상 플래그를 세팅해도 거부하지 않는다. XPGUAR(18)는 출발 방에 MPGUAR
+    // 등반(XCLIMB=8) stub 대상 플래그를 세팅해도 거부하지 않는다. XPGUAR(18)는 출발 방에 MPGUAR
     // 몬스터가 없으면 경비 게이트도 통과한다.
-    const result = evaluateMoveGates(baseInput({ exit: makeExit([11, 18]) }))
+    const result = evaluateMoveGates(baseInput({ exit: makeExit([8, 18]) }))
     expect(result).toEqual({ ok: true })
   })
 })

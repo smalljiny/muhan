@@ -25,8 +25,9 @@ import {
  *
  * known-divergence:
  *   - D2: 루프 앞의 대기 검사(`t < MAX(LT_ATTCK, LT_SPELL ltime)`)는 과거 시각 비교라 죽은 분기다. 이식하지 않는다.
- *   - D6: 등반(XCLIMB·XDCLIM)·무소지(XNAKED)·성별(XFEMAL·XMALES)·비행(XFLYSP) 필터는 적용하지 않는다. 이동
- *     게이트의 같은 조건이 stub이라 둘을 맞춘다(#199 3단계가 함께 연다).
+ *   - D6: 등반(XCLIMB·XDCLIM)·무소지(XNAKED)·성별(XFEMAL·XMALES)·비행(XFLYSP) 필터는 적용하지 않는다. 비행·성별·
+ *     무소지는 이동 게이트에서 강제되지만 도망 후보 필터에는 적용하지 않아 이동과 도망이 갈린다. 등반은 이동
+ *     게이트에서도 stub이다(#199 후속).
  *   - D8: 방 추적(`rom_ptr->track`, RPTRAK)을 기록하지 않는다. 포트에 track 필드·소비자가 없다.
  *   - D9: exit flag 52(4바이트 exit flags 범위 밖)를 읽지 않는다. 그 뒤의 `mrand(1,5) < 2` 굴림도 없다.
  *   - D16: dangling 출구(대상 방 없음)도 후보에서 빼지 않는다. 선택 뒤 도착 판정이 되돌린다.
