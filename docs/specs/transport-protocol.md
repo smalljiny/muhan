@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 34`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 35`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(33 → 34, 프로토콜 v34)는 #277의 `item:merchant` 명령과 `merchant:list`·`merchant:result`·`merchant:observed` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 거부하기 때문에 올렸다.
+- 직전 bump(34 → 35, 프로토콜 v35)는 #202의 `info:query` 명령과 `info:result` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 거부하기 때문에 올렸다.
+- 그 전 bump(33 → 34, 프로토콜 v34)는 #277의 `item:merchant` 명령과 `merchant:list`·`merchant:result`·`merchant:observed` 이벤트 신설이다.
 - 그 전 bump(32 → 33, 프로토콜 v33)는 #119의 `progress:teach` 명령과 `progress:taught`·`progress:learned`·`progress:teachObserved` 이벤트 신설이다.
 - 그 전 bump(31 → 32, 프로토콜 v32)는 #203의 `item:shop` 명령과 `shop:list`·`shop:result`·`shop:observed` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 거부하기 때문에 올렸다.
 - 그 전 bump(30 → 31, 프로토콜 v31)는 #272의 `world:door` 명령과 `world:doorResult`·`world:doorObserved` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 거부하기 때문에 올렸다.
@@ -153,6 +154,10 @@
 - `{ type: 'item:merchant', action: 'list'|'buy', merchant?: string(max COMMAND_TARGET_MAX), merchantOrdinal?: int(min 1, max 99), target?: string(max COMMAND_TARGET_MAX), ordinal?: int(min 1, max 99), id?: string }` — 몬스터 상점 명령 선택·구입(#277, 오라클 `command10.c`). 몬스터 지목·매진 칸·문구가 방 상점과 달라 `item:shop`을 넓히지 않고 별도 variant로 두며, action 목록은 `merchantActionSchema` 하나가 명령과 서버 판정 표에 공통이다. `merchant`는 몬스터 이름, `target`은 물건 이름이다.
   - `merchantOrdinal`은 `merchant`가 있을 때만, `ordinal`은 `target`이 있을 때만 허용한다(`refine` 둘). 인자가 비면 서버가 명령별 원문("누구의 물건을 봅니까?"·"무엇을 구입하시려구요?"·"사용법: <괴물이름> <물건> 구입")으로 거부한다. list는 `target`·`ordinal`을 무시한다.
   - 거부는 금화 부족을 포함해 모두 `error{rule_rejected, 원문}`이고 `id`를 `correlationId`로 반향한다. 결과는 상관 키 없는 상태 이벤트다. 기준은 [`shop-commands.md`](shop-commands.md)다.
+- `{ type: 'info:query', action: 'compare'|'status', target: string(max COMMAND_TARGET_MAX), ordinal?: int(min 1, max 99), id?: string }` / `{ type: 'info:query', action: 'time', id?: string }` — 정보 명령 비교·상태·시간(#202 첫 하위 토픽, 원본 `obj_compare`·`enemy_status`·`prt_time`). `action` 판별 유니온 하나에 세 variant를 둔다(상점 선례). 이후 정보 하위 토픽(봐·누구)은 action만 늘린다.
+  - compare·status의 `target`은 **빈 문자열을 허용**한다. 인자를 생략하면 클라이언트가 `target: ''`을 보내고 서버가 원문("무엇을 비교하시려고요?"·"누구의 상태를 보시겠습니까?")으로 거부한다(`world:door` 빈 출구 선례). 서수는 1..99다.
+  - time은 `strictObject`라 `target`·`ordinal`이 오면 라우터가 `bad_payload`로 거부한다.
+  - 거부는 `error{rule_rejected, 원문}`이고 `id`를 `correlationId`로 반향한다. 결과 `info:result`는 상관 키 없는 상태 이벤트다. 기준은 [`info-commands.md`](info-commands.md)다.
 - `{ type: 'combat:upDmg', id?: string }` — 잠력격발(#249, 원본 `up_dmg`). 인자가 없다(`progress:train` 선례). `id`는 상관 키(선택)다. 네임스페이스는 효과가 맨손 피해·다중공격과 체력·도력에 걸리므로 `combat`이다.
   - 자격(무적 이상)·사용 중·대기·성공률 판정은 전부 서버가 한다. 클래스 미달은 `error{rule_rejected, "무적만 사용할 수 있는 기술입니다."}`, 사용 중은 `"당신은 지금 잠력격발을 사용중입니다."`, 대기 중은 `"N분 NN초 기다리세요."`로 거부하고 `id`를 `correlationId`로 반향한다. 거부는 대기를 소모하지 않고 굴리지 않는다. 라이브 상태·방을 해석하지 못하거나 전투상태 재조립이 실패하면 `error{internal}`이다.
   - 굴림까지 간 시도는 성공이든 실패든 `combat:upDmgResult` 1개로 답한다(성공은 `character:stats`가 뒤따른다). 기준은 [`combat.md`](combat.md)·[`character-flags.md`](character-flags.md)다.
@@ -241,6 +246,13 @@
 - `{ type: 'merchant:result', merchant: string(min 1), item: string(min 1), amount: int(min 0) }` — 몬스터 상점 구입 본인 결과(#277). **행위자 본인에게만** 핸들러 반환으로 1건. `item`은 새로 만든 물건 이름, `amount`는 건넨 금화다. 금화·소지품 변화는 `character:stats`·`inventory:added`가 함께 간다.
 - `{ type: 'merchant:observed', actor: { characterId: string(min 1), name: string(min 1) }, merchant: string(min 1), item: string(min 1), amount: int(min 0) }` — 몬스터 상점 구입 관찰자 통지(#277). 같은 방의 **본인을 뺀** 점유자 각자에게 1건씩 보낸다. 행위자가 투명(PINVIS)이고 수신자가 그를 보지 못하면 그 수신자에게는 보내지 않는다. 선택은 관찰 통지가 없다.
   - `merchant:list`·`merchant:result`는 **transient 오류를 해제하고**(`CLEARS_TRANSIENT_ERROR` 값 `true`), `merchant:observed`는 해제하지 않는다(`false`). 세 이벤트 모두 `correlationId`를 싣지 않고 전투 로그 대상이 아니다.
+- `{ type: 'info:result', action: 'compare'|'status'|'time', … }` — 정보 명령 결과(#202 첫 하위 토픽, `infoEvents.ts`). **행위자 본인에게만** 핸들러 반환으로 1건. `action` 판별 유니온이고 모양은 넷이다.
+  - compare 방어구: `{ action: 'compare', item: string(min 1), kind: 'armor', minLevel: int | null }`
+  - compare 무기: `{ action: 'compare', item: string(min 1), kind: 'weapon', minLevel: int | null, perClass: { fighter, assassinThief, paladinRanger, others: int } | null }`
+  - status: `{ action: 'status', name: string(min 1), cells: int(0..15), tier: 'cyan'|'green'|'yellow'|'magenta'|'red' }`
+  - time: `{ action: 'time', gameHour: int(0..23), realTimeMs: int(min 0) }`
+  - compare는 strictObject 하나에 `refine` 둘을 건다(판별 유니온 멤버는 같은 `action` 값을 둘 수 없다): armor면 `perClass` 키가 없고, weapon이면 `perClass` 키가 반드시 있으며(객체 또는 `null`), `perClass`가 객체면 `minLevel`은 `null`이다.
+  - transient 오류를 **해제하고**(`CLEARS_TRANSIENT_ERROR` 값 `true`, `shop:list` 선례) `correlationId`를 싣지 않으며 전투 로그 대상이 아니다.
 - `{ type: 'chat:said', channel: 'say'|'yell'|'broadcast'|'emote', speakerCharacterId: string(min 1) | null, speakerName: string(min 1) | null, text: string(min 1, max 512), target?: string(min 1, max 64) }` — 채널 fan-out을 받는 쪽에 보내는 통지. `ChannelDeliveryContext`와 1:1로 매핑되며, 발화자는 `speakerCharacterId`로 평탄화하고 `speakerName`은 그대로 옮긴다. `speakerName`은 서버가 전달 전에 해석한 발화 시점의 표시 이름이고, 이름을 해석하지 못한 화자의 발화는 서버가 전달하지 않는다. 인바운드 `chat:message`와 이름을 다르게 해(said vs message) 방향을 구분한다. 길이 상한은 인바운드 chat 명령과 같은 값을 아웃바운드에도 적용한다.
   - **화자 null 쌍(#259, v25)**: 화자가 수신자에게 투명(PINVIS이고 수신자에게 PDINVI가 없음)이면 `speakerCharacterId`와 `speakerName`이 둘 다 `null`이다. 한쪽만 `null`인 페이로드는 스키마가 거부한다. 송신은 막지 않고 신원만 비우며 `text`·`channel`·`target`은 그대로다. 오라클이 투명한 화자를 "누군가"로 전하는 동작이다(command2.c:679 say, command6.c:53 yell, action.c:24·27 소셜).
   - 가림은 `say`·`yell`·`emote` 채널에만 적용하고 `broadcast`(잡담) 채널은 가리지 않는다. 원본 `broadsend`가 이름을 `%s`로 찍기 때문이다(command4.c:550). 화자 본인과 PDINVI 수신자에게는 이름을 그대로 보낸다. 수신자별 투명 판정이 실패하면 가림 쪽으로 처리한다(fail-closed). 클라이언트는 `null` 화자를 `[채널] 누군가: 본문` 한 줄로 그린다.
@@ -585,7 +597,7 @@ type DispatchResult = { outcome: 'handled'; events: readonly ServerEvent[] }
 
 - 호출부는 연결할 명령의 필드만 채운다. 필드가 없으면 그 명령은 등록되지 않고, dispatch가 `unknown_type`을 반환한다. 방 배치나 영속 seam이 아직 없는 컨텍스트에서는 이것이 기본 동작이다.
 - 모든 필드가 optional이라 번들 자체도 optional이다. deps 없이 부르는 호출부(라우터 순수 단위 테스트 등)는 1-인자 형태 그대로 쓴다.
-- 현재 받는 명령 필드는 `deps.move`(→ `world:move`), `deps.train`(→ `progress:train`), `deps.study`(→ `progress:study`), `deps.teach`(→ `progress:teach`, 시전 deps의 부분집합 `assembleTeachDeps`), `deps.attack`(→ `combat:attack`), `deps.flee`(→ `combat:flee`), `deps.cast`(→ `progress:cast`), `deps.get`(→ `item:get`), `deps.item`(→ `item:drop`·`item:dropGold`·`item:put`·`item:take`, #224; `item:wear`·`item:remove`·`item:wield`·`item:hold`·`equipment:list`, #201), `deps.inventory`(→ `inventory:list`), `deps.hide`(→ `world:hide`), `deps.upDmg`(→ `combat:upDmg`), `deps.options`(→ `character:setOption`·`character:clearOption`)다. `deps.chat`은 등록 여부가 아니라 화자 이름 출처다(`chat:message`·`chat:emote` 핸들러는 항상 등록된다). 후속 규칙 명령도 같은 형태로 필드를 더한다.
+- 현재 받는 명령 필드는 `deps.move`(→ `world:move`), `deps.train`(→ `progress:train`), `deps.study`(→ `progress:study`), `deps.teach`(→ `progress:teach`, 시전 deps의 부분집합 `assembleTeachDeps`), `deps.attack`(→ `combat:attack`), `deps.flee`(→ `combat:flee`), `deps.cast`(→ `progress:cast`), `deps.get`(→ `item:get`), `deps.item`(→ `item:drop`·`item:dropGold`·`item:put`·`item:take`, #224; `item:wear`·`item:remove`·`item:wield`·`item:hold`·`equipment:list`, #201), `deps.inventory`(→ `inventory:list`), `deps.hide`(→ `world:hide`), `deps.upDmg`(→ `combat:upDmg`), `deps.options`(→ `character:setOption`·`character:clearOption`), `deps.info`(→ `info:query`, 시전 deps의 부분집합과 이동 deps의 게임 시각 `assembleInfoDeps`)다. `deps.chat`은 등록 여부가 아니라 화자 이름 출처다(`chat:message`·`chat:emote` 핸들러는 항상 등록된다). 후속 규칙 명령도 같은 형태로 필드를 더한다.
 
 `echoHandler(command, _actor)`는 `debug:echo{text, id?}`를 `debug:echo:result{text, correlationId?}`로 되돌려 준다. `actor`를 받지만 쓰지 않는, 권한 검사 없는 진단 핸들러다. 라우터가 이미 검증한 `ClientCommand`만 받으므로 payload를 다시 검증하지 않는다. `id`가 있을 때만(`!== undefined`, 빈 문자열도 유효) `correlationId` 키를 싣는다.
 
@@ -674,6 +686,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 31→32: #203 `item:shop` 명령, `shop:list`·`shop:result`·`shop:observed` 이벤트
   - 32→33: #119 `progress:teach` 명령, `progress:taught`·`progress:learned`·`progress:teachObserved` 이벤트
   - 33→34: #277 `item:merchant` 명령, `merchant:list`·`merchant:result`·`merchant:observed` 이벤트
+  - 34→35: #202 `info:query` 명령, `info:result` 이벤트
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.

@@ -37,6 +37,7 @@
 // 문 명령 결과·관찰(world:doorResult·world:doorObserved)의 문구는 describeDoorEvent.ts가 맡는다(#272).
 // 상점 품목·결과·관찰(shop:list·shop:result·shop:observed)의 문구는 describeShopEvent.ts가 맡는다(shop-commands).
 // 몬스터 상점 선택·구입·관찰(merchant:list·merchant:result·merchant:observed)의 문구는 describeMerchantEvent.ts가 맡는다.
+// 정보 명령 결과(info:result — 비교·상태·시간)의 문구는 describeInfoEvent.ts가 맡는다(info-compare-status-time).
 // 전수 결과(progress:taught·progress:learned·progress:teachObserved)의 문구는 describeTeachEvent.ts가 맡는다(teach-command).
 // inventory:snapshot은 reason으로 가른다(#222 spec §3.5).
 // - list(소지품 조회 응답): `equipped: false`만 남긴 뒤 이웃한 같은 이름을 `<이름> N개`(N≥2)로 묶어 쉼표로
@@ -145,6 +146,7 @@ import {
 import { describeBuffCast, describeBuffObserved, describeBuffReceived } from './buffMessages'
 import { describeDoorEvent } from './describeDoorEvent'
 import { describeEquipEvent } from './describeEquipEvent'
+import { describeInfoEvent } from './describeInfoEvent'
 import { describeItemEvent } from './describeItemEvent'
 import { describeMerchantEvent } from './describeMerchantEvent'
 import { describeShopEvent } from './describeShopEvent'
@@ -227,6 +229,8 @@ export function describeEvent(
   if (shopText !== undefined) return shopText
   const merchantText = describeMerchantEvent(event)
   if (merchantText !== undefined) return merchantText
+  const infoText = describeInfoEvent(event)
+  if (infoText !== undefined) return infoText
   const teachText = describeTeachEvent(event)
   if (teachText !== undefined) return teachText
   if (event.type === 'inventory:snapshot') {

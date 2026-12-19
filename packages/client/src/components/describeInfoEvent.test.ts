@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest'
+import type { ServerEvent } from 'shared'
+
+import { describeEvent } from './describeEvent'
+import { describeInfoEvent } from './describeInfoEvent'
+
+// 정보 명령(비교·상태·시간) 결과 행의 로그 문구 표(info-compare-status-time 스펙 §3.2). 원문 줄 번호는
+// legacy/muhan/src/command12.c(c12)·command8.c(c8)다. `%I%j "0"`(은/는)은 `은(는)`으로 병기한다.
+
+describe('describeInfoEvent 비교(compare) 방어구', () => {
+  it('minLevel이 있으면 `{I}은(는) {n} 레벨부터 입을 수 있습니다.`(c12:47)', () => {
+    const event: ServerEvent = {
+      type: 'info:result',
+      action: 'compare',
+      item: '장갑',
+      kind: 'armor',
+      minLevel: 30,
+    }
+
+    expect(describeInfoEvent(event)).toBe('장갑은(는) 30 레벨부터 입을 수 있습니다.')
+  })
+
+  it('minLevel이 null이면 `{I}은(는) 누구나 입을 수 있습니다.`(c12:50)', () => {
+    const event: ServerEvent = {
+      type: 'info:result',
+      action: 'compare',
+      item: '장갑',
+      kind: 'armor',
+      minLevel: null,
+    }
+
+    expect(describeInfoEvent(event)).toBe('장갑은(는) 누구나 입을 수 있습니다.')
+  })
+})
+
+describe('describeInfoEvent 비교(compare) 무기', () => {
+  it('minLevel이 있으면 `{I}은(는) {n} 레벨부터 무장할 수 있습니다.`(c12:71)', () => {
+    const event: ServerEvent = {
+      type: 'info:result',
+      action: 'compare',
+      item: '장검',
+      kind: 'weapon',
+      minLevel: 51,
+      perClass: null,
+    }
+
+    expect(describeInfoEvent(event)).toBe('장검은(는) 51 레벨부터 무장할 수 있습니다.')
+  })
+
+  it('minLevel·perClass가 모두 null이면 `{I}은(는) 누구나 무장할 수 있습니다.`(c12:74)', () => {
+    const event: ServerEvent = {
+      type: 'info:result',
+      action: 'compare',
+      item: '장검',
+      kind: 'weapon',
+      minLevel: null,
+      perClass: null,
+    }
+
+    expect(describeInfoEvent(event)).toBe('장검은(는) 누구나 무장할 수 있습니다.')
+  })
+
+  it('perClass가 있으면 직업별 두 줄을 줄바꿈으로 잇는다(c12:63·65)', () => {
+    const event: ServerEvent = {
+      type: 'info:result',
+      action: 'compare',
+      item: '장검',
+      kind: 'weapon',
+      minLevel: null,
+      perClass: { fighter: 27, assassinThief: 39, paladinRanger: 42, others: 48 },
+    }
+
+    expect(describeInfoEvent(event)).toBe(
+      [
+        '장검은(는) 검사는 27레벨, 자객 도둑은 39레벨, 무사 포졸은 42레벨,',
+        '권법가 불제자 도술사는 48레벨부터 사용할 수 있습니다.',
+      ].join('\n'),
+    )
+  })
+})
+
+describe('describeInfoEvent 상태(status)', () => {
+  it.each([
+    [13, '='.repeat(13) + ' '.repeat(2)],
+    [0, ' '.repeat(15)],
+    [15, '='.repeat(15)],
+  ])('cells %i이면 `=` 칸 뒤를 공백으로 채워 15칸 막대를 그린다', (cells, bar) => {
+    const event: ServerEvent = {
+      type: 'info:result',
+      action: 'status',
+      name: '오크',
+      cells,
+      tier: 'cyan',
+    }
+
+    expect(describeInfoEvent(event)).toBe(`오크 : [${bar}]`)
+  })
+})
+
+describe('describeInfoEvent 시간(time)', () => {
+  const REAL_TIME_MS = new Date(2026, 11, 20, 9, 5, 3).getTime()
+
+  it.each([
+    [0, '오전 12시'],
+    [11, '오전 11시'],
+    [12, '오후 12시'],
+    [13, '오후 1시'],
+    [23, '오후 11시'],
+  ])('게임 시각 %i시는 `현재 시간: %s.`(c8:319)', (gameHour, label) => {
+    const event: ServerEvent = {
+      type: 'info:result',
+      action: 'time',
+      gameHour,
+      realTimeMs: REAL_TIME_MS,
+    }
+
+    expect(describeInfoEvent(event)?.split('\n')[0]).toBe(`현재 시간: ${label}.`)
+  })
+
+  it('둘째 줄은 사용자 시간대 24시간제 `실제 시간: YYYY-MM-DD HH:mm:ss.`다(c8:327, P4)', () => {
+    const event: ServerEvent = {
+      type: 'info:result',
+      action: 'time',
+      gameHour: 13,
+      realTimeMs: REAL_TIME_MS,
+    }
+
+    expect(describeInfoEvent(event)).toBe(
+      ['현재 시간: 오후 1시.', '실제 시간: 2026-12-20 09:05:03.'].join('\n'),
+    )
+  })
+
+  it('오후 시각도 24시간제로 두 자리씩 채운다', () => {
+    const event: ServerEvent = {
+      type: 'info:result',
+      action: 'time',
+      gameHour: 0,
+      realTimeMs: new Date(2027, 0, 2, 23, 59, 9).getTime(),
+    }
+
+    expect(describeInfoEvent(event)?.split('\n')[1]).toBe('실제 시간: 2027-01-02 23:59:09.')
+  })
+})
+
+describe('describeInfoEvent 위임', () => {
+  it('info:result가 아닌 이벤트는 undefined를 돌려준다', () => {
+    const event: ServerEvent = { type: 'debug:echo:result', text: '퐁' }
+
+    expect(describeInfoEvent(event)).toBeUndefined()
+  })
+
+  it('describeEvent는 info:result 행을 describeInfoEvent에 맡긴다', () => {
+    const event: ServerEvent = {
+      type: 'info:result',
+      action: 'status',
+      name: '오크',
+      cells: 15,
+      tier: 'cyan',
+    }
+
+    expect(describeEvent(event)).toBe(`오크 : [${'='.repeat(15)}]`)
+  })
+})
