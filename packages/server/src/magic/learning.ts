@@ -151,6 +151,31 @@ export interface TeachTarget {
 /** teach 실패 사유(exhaustive) — 통과면 null. */
 export type TeachFailure = 'blind' | 'silence' | 'class' | 'unknown-spell' | 'knowledge' | 'spllv'
 
+/** 전수 시전자 게이트 실패 사유 — `TeachFailure`의 앞 세 단계(대상·주문명 해석보다 먼저 평가). */
+export type TeachCasterFailure = 'blind' | 'silence' | 'class'
+
+/**
+ * 전수 시전자 게이트(magic1.c:135-155) — PBLIND → PSILNC → base-class(CARETAKER/MAGE/CLERIC). 통과면 null.
+ *
+ * 원본은 대상(`find_crt`)·주문명을 해석하기 전에 이 세 단계로 거부한다. 라이브 핸들러가 해석 앞에서 부를 수 있게
+ * `teach()`에서 분리했다(teach-command D3). `teach()`는 첫 단계로 이 함수를 불러 판정 순서를 그대로 유지한다.
+ */
+export function checkTeachCaster(
+  caster: Pick<TeachCaster, 'class' | 'flags'>,
+): TeachCasterFailure | null {
+  // ① PBLIND — 실명이면 전수 불가(magic1.c:140).
+  if (F_ISSET(caster.flags, PBLIND)) return 'blind'
+
+  // ② PSILNC — 침묵이면 전수 불가(magic1.c:145).
+  if (F_ISSET(caster.flags, PSILNC)) return 'silence'
+
+  // ③ base-class — CARETAKER/MAGE/CLERIC만 전수 능력을 가진다(magic1.c:152).
+  if (caster.class !== CARETAKER && caster.class !== MAGE && caster.class !== CLERIC) {
+    return 'class'
+  }
+  return null
+}
+
 /**
  * teach 결과. 성공(ok=true)이면 spells는 spellNo 비트를 set한 새 target store, 실패면 target.spells 불변.
  */
@@ -175,16 +200,9 @@ export function teach(caster: TeachCaster, target: TeachTarget, spellNo: number)
     spells: target.spells,
   })
 
-  // ① PBLIND — 실명이면 전수 불가(magic1.c:140).
-  if (F_ISSET(caster.flags, PBLIND)) return unchanged('blind')
-
-  // ② PSILNC — 침묵이면 전수 불가(magic1.c:145).
-  if (F_ISSET(caster.flags, PSILNC)) return unchanged('silence')
-
-  // ③ base-class — CARETAKER/MAGE/CLERIC만 전수 능력을 가진다(magic1.c:152).
-  if (caster.class !== CARETAKER && caster.class !== MAGE && caster.class !== CLERIC) {
-    return unchanged('class')
-  }
+  // ①~③ 시전자 게이트(PBLIND → PSILNC → base-class) — checkTeachCaster가 단일 출처다.
+  const casterFailure = checkTeachCaster(caster)
+  if (casterFailure !== null) return unchanged(casterFailure)
 
   // ④ 주문 존재 — 카탈로그에 없는 주문번호는 전수 불가(magic1.c match==0).
   const entry = spellByNo(spellNo)

@@ -17,6 +17,7 @@ import {
 } from './liveWorldWiring.js'
 import type { UpDmgExpiryWiringDeps } from './upDmgExpiryWiring.js'
 import { makeCharacter, makeRoom, NOW_TICK, makeBundle } from './liveWorldWiring.testutil.js'
+import { assembleTeachDeps } from './teachDeps.js'
 
 /**
  * liveWorldWiring — 라이브 월드 의존 묶음을 진입 코어·이동·수명 어댑터·방 리졸버로 파생하는 순수 팩토리
@@ -497,6 +498,25 @@ describe('createCommandRegistry with wiring.moveDeps (#4 world:move 등록)', ()
     const registry = createCommandRegistry(noop)
 
     expect(registry.has('progress:study')).toBe(false)
+  })
+
+  it('묶음 파생 teach deps 주입 시 progress:teach가 등록된다', () => {
+    const worldGraph = new Map<number, RoomNode>([[1, makeRoom(1)]])
+    const { bundle } = makeBundle(worldGraph)
+    const wiring = createLiveWorldWiring(bundle)
+    const noop = createNoopChannelAdapter({ info: vi.fn() })
+
+    const registry = createCommandRegistry(noop, { teach: assembleTeachDeps(wiring.castDeps) })
+
+    expect(registry.has('progress:teach')).toBe(true)
+  })
+
+  it('teach deps 미주입 시 progress:teach는 미등록이다(거울 케이스)', () => {
+    const noop = createNoopChannelAdapter({ info: vi.fn() })
+
+    const registry = createCommandRegistry(noop)
+
+    expect(registry.has('progress:teach')).toBe(false)
   })
 })
 
