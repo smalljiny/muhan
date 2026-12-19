@@ -14,8 +14,8 @@
 //   기존 표시(공백 접힘)가 그대로다.
 // - info:result 중 action 'status'(체력 막대) 행만 <li>에 색 단계 클래스 `hp-bar-<tier>`와 같은 단계의 인라인
 //   글자색(HP_BAR_TIER_COLOR)을 건다. 클라이언트에 스타일시트가 없어 클래스는 계약 훅이고 색은 인라인이
-//   맡는다(계획 P5). 원본도 `[` 뒤 색을 줄 끝까지 유지해 막대만 따로 칠하지 않는다. 다른 행의 <li>에는
-//   클래스·style을 두지 않는다.
+//   맡는다(계획 P5). 원본(creature.c:910-940)은 막대 안만 칠하지만 이 포트는 행 전체에 건다(스펙 §3.2).
+//   다른 행의 <li>에는 클래스·style을 두지 않는다.
 import { memo, useMemo } from 'react'
 import type { HpBarTier, ServerEvent } from 'shared/protocol'
 

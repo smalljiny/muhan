@@ -97,6 +97,11 @@ info:result { action: 'time',    gameHour: int(0..23), realTimeMs: int(≥0) }
 
 예: 81/100 → 13칸 cyan, 50/100 → 8칸 yellow, 1/3 → 5칸 magenta, 0/100·hpmax 0 → 0칸 red.
 
+원본과의 차이:
+
+- **막대 폭**: 원본은 공백을 `for(tes=0; tes<15-st; tes++)`(creature.c:932)로 세어 `st`가 정수가 아니면 `=` `ceil(st)`개와 공백 `ceil(15−st)`개, 모두 16칸이 된다(81/100이면 `=` 13개·공백 3개). 이 포트는 와이어에 칸 수만 싣고 클라이언트가 공백을 `15 − cells`개로 그려 폭을 언제나 15칸으로 맞춘다(스펙 §3.2).
+- **비정상 `hpmax`**: 원본은 `hpcur > 0`이고 `hpmax == 0`이면 0 나눗셈이 +inf가 되어 cyan 15칸, `hpmax < 0`이면 red 단계에 `st < 0 → 15`로 15칸을 그린다. 이 포트는 두 경우 모두 `st = 0`(0칸 red)으로 둔다(스펙 §3.3의 방어적 식).
+
 ## 표시
 
 ### 입력 (`interpretInfoCommand`)
@@ -126,7 +131,7 @@ info:result { action: 'time',    gameHour: int(0..23), realTimeMs: int(≥0) }
 ### 이벤트 로그 (`EventLog`)
 
 - `info:result`는 `MULTILINE_EVENT_TYPES`에 들어 있어 행의 `<code>`에 `white-space: pre-wrap`이 걸린다. 두 줄 안내와 체력 막대의 정렬 공백이 보존된다.
-- status 행의 `<li>`에만 클래스 `hp-bar-<tier>`와 인라인 글자색을 건다(계획 P5). 클라이언트에 스타일시트가 없어 클래스는 계약 훅이고 색은 `HP_BAR_TIER_COLOR`(cyan `darkcyan`, green `green`, yellow `darkgoldenrod`, magenta `darkmagenta`, red `red`)가 맡는다. 원본도 `[` 뒤 색을 줄 끝까지 유지해 막대만 따로 칠하지 않는다.
+- status 행의 `<li>`에만 클래스 `hp-bar-<tier>`와 인라인 글자색을 건다(계획 P5). 클라이언트에 스타일시트가 없어 클래스는 계약 훅이고 색은 `HP_BAR_TIER_COLOR`(cyan `darkcyan`, green `green`, yellow `darkgoldenrod`, magenta `darkmagenta`, red `red`)가 맡는다. 원본(`display_status`, creature.c:910-940)은 이름·`[`·`]`를 흰색으로 두고 막대 안의 `=`와 공백만 단계 색으로 칠한다. 이 포트는 스펙 §3.2대로 행 전체에 색을 걸어 type 라벨·이름·괄호까지 같은 색이 된다(원본과의 표시 차이).
 - `info:result`는 transient 오류를 해제하고 전투 로그 대상이 아니다.
 
 ## 결정

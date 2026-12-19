@@ -2,13 +2,12 @@ import { expect } from 'vitest'
 import {
   serverEventSchema,
   type Character,
-  type ClientCommand,
   type CreatureInstance,
   type ObjectInstance,
   type ServerEvent,
 } from 'shared'
 import type { InfoHandlerDeps } from '../infoDeps.js'
-import { createInfoHandler } from './infoCommand.js'
+import { createInfoHandler, type InfoCommand } from './infoCommand.js'
 import { actor, eventsOf, setupItemUse, type ItemUseHarness } from './itemUse.testutil.js'
 
 /**
@@ -28,7 +27,7 @@ export const NOW = 100
 export const DEFAULT_HOUR = 13
 export const DEFAULT_WALL_MS = 1766188800000
 
-export type InfoCommand = Extract<ClientCommand, { type: 'info:query' }>
+export type { InfoCommand }
 
 /** `type`·`id`를 뺀 명령 본문 — 하네스가 `type:'info:query'`, `id:'q1'`을 채운다. */
 export type InfoQuery = InfoCommand extends infer C
