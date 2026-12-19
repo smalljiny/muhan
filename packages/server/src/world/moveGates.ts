@@ -344,7 +344,7 @@ const MOVE_DEPARTURE_GATES: readonly MoveGate[] = [
   { name: '경비', evaluate: guardGate }, // 9 XPGUAR+MPGUAR 강제
   { name: '성별', evaluate: genderGate }, // 10·11 XFEMAL/XMALES 강제
   { name: '무소지', evaluate: nakedGate }, // 12 XNAKED 강제
-  { name: '등반', evaluate: passStub }, // 13 XCLIMB/XREPEL — E5/E6
+  { name: '등반', evaluate: passStub }, // 13 XCLIMB/XREPEL — #199 후속
 ]
 
 /**
@@ -354,7 +354,7 @@ const MOVE_DEPARTURE_GATES: readonly MoveGate[] = [
 const MOVE_DESTINATION_GATES: readonly MoveGate[] = [
   { name: '레벨', evaluate: levelGate }, // 15·16 lolevel/hilevel 강제
   { name: '정원', evaluate: capacityGate }, // 17 강제(근사)
-  { name: '패거리결혼', evaluate: passStub }, // 18·19·20 RFAMIL/RONFML/RONMAR — E5/E7
+  { name: '패거리결혼', evaluate: passStub }, // 18·19·20 RFAMIL/RONFML/RONMAR — #199 후속
 ]
 
 /** 출발 측 게이트 이름(1b~13 순서) — 분할 검증 테스트에 노출한다. */
