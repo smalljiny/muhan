@@ -1,8 +1,23 @@
 import { describe, it, expect } from 'vitest'
 import type { CreatureInstance, ExitEdge, RoomNode } from 'shared'
 import { XCLOSD, XINVIS, XLOCKD, XNOSEE, XSECRT } from './door.js'
-import { MDINVI, MPGUAR, PDINVI, PINVIS } from './hexFlags.js'
-import { MOVE_GATE_CLASS, RONEPL, RTHREE, RTWOPL, XDAYON, XNGHTO, XPGUAR } from './moveGates.js'
+import { MDINVI, MPGUAR, PDINVI, PFLYSP, PINVIS, PLEVIT } from './hexFlags.js'
+import {
+  MOVE_GATE_CLASS,
+  MOVE_GATE_MALE,
+  RONEPL,
+  RTHREE,
+  RTWOPL,
+  XCLIMB,
+  XDAYON,
+  XDCLIM,
+  XFEMAL,
+  XFLYSP,
+  XMALES,
+  XNAKED,
+  XNGHTO,
+  XPGUAR,
+} from './moveGates.js'
 import {
   exitFlags,
   flagsHex,
@@ -25,14 +40,6 @@ import {
  * 순차 굴림)와 도착 판정(dangling → 레벨 → 정원, class 면제 없음)을 고정한다.
  */
 
-// 오라클 exit 비트 중 이 모듈이 상수로 두지 않는(필터하지 않는) 비트 — mtype.h:536~542.
-const XNAKED = 7
-const XCLIMB = 8
-const XDCLIM = 10
-const XFLYSP = 11
-const XFEMAL = 12
-const XMALES = 13
-
 const FIGHTER = 4
 
 // ── 굴림 기록 rng ─────────────────────────────────────────────────────────────
@@ -54,7 +61,14 @@ function scriptedRng(values: readonly number[]): RecordingRng {
 // ── 픽스처 ────────────────────────────────────────────────────────────────────
 
 // dexterity 10 → bonusOf=0 → 임계 65(roll 64 성공·65 실패).
-const actor: FleeActor = { characterId: 'me', class: FIGHTER, flags: NO_FLAGS, dexterity: 10 }
+const actor: FleeActor = {
+  characterId: 'me',
+  class: FIGHTER,
+  flags: NO_FLAGS,
+  gender: undefined,
+  carriedWeight: 0,
+  dexterity: 10,
+}
 
 function withActor(over: Partial<FleeActor>): FleeActor {
   return { ...actor, ...over }
@@ -80,10 +94,14 @@ function input(sourceRoom: RoomNode, over: Partial<FleeExitInput> = {}): FleeExi
   return { sourceRoom, actor, currentHour: 12, ...over }
 }
 
+/** 선택 결과를 출구 이름으로 줄인다. 선택이 아니면 결과 kind다. */
+function nameOf(result: ReturnType<typeof selectFleeExit>): string {
+  return result.kind === 'chosen' ? result.exit.name : result.kind
+}
+
 /** 첫 굴림을 성공(1)시키고 선택된 출구 이름을 반환한다. 후보가 없으면 'failed'다. */
 function chosenName(sourceRoom: RoomNode, over: Partial<FleeExitInput> = {}): string {
-  const result = selectFleeExit(input(sourceRoom, over), scriptedRng([1, 1, 1, 1]).rng)
-  return result.kind === 'chosen' ? result.exit.name : result.kind
+  return nameOf(selectFleeExit(input(sourceRoom, over), scriptedRng([1, 1, 1, 1]).rng))
 }
 
 // ── 후보 필터 (G3a) ───────────────────────────────────────────────────────────
@@ -147,18 +165,6 @@ describe('selectFleeExit — 후보 필터 (G3a)', () => {
     expect(chosenName(room)).toBe('북')
   })
 
-  it.each([
-    ['XCLIMB', XCLIMB],
-    ['XDCLIM', XDCLIM],
-    ['XNAKED', XNAKED],
-    ['XFEMAL', XFEMAL],
-    ['XMALES', XMALES],
-    ['XFLYSP', XFLYSP],
-  ])('%s 출구는 필터하지 않고 후보로 남는다(D6 known-divergence)', (_label, bit) => {
-    const room = fightingRoom([exitWith('특수', bit), exitWith('남')])
-    expect(chosenName(room)).toBe('특수')
-  })
-
   it('XLOCKD만 켜지고 XCLOSD가 꺼진 출구는 오라클 필터 목록에 없으므로 후보다', () => {
     const room = fightingRoom([exitWith('잠긴문', XLOCKD), exitWith('남')])
     expect(chosenName(room)).toBe('잠긴문')
@@ -169,6 +175,63 @@ describe('selectFleeExit — 후보 필터 (G3a)', () => {
     const room = fightingRoom([dangling, exitWith('남')])
     const result = selectFleeExit(input(room), scriptedRng([1]).rng)
     expect(result).toEqual({ kind: 'chosen', exit: dangling })
+  })
+})
+
+// ── 후보 필터: 등반·무소지·성별·비행 (command7.c:41-47) ─────────────────────────
+// 다층 guard: 출구는 검증 대상 비트 하나만 켜고(XCLOSD 없음), 전투 중인 방·currentHour 12·경비 몬스터 없음으로
+// 앞선 필터를 모두 통과시킨다. 거르면 '남', 통과하면 '특수'가 선택된다.
+
+describe('selectFleeExit — 등반·무소지·성별·비행 필터', () => {
+  /** `[특수(bit), 남]` 전투 방에서 actor override로 고른 출구 이름. */
+  function pick(bit: number, over: Partial<FleeActor> = {}): string {
+    const room = fightingRoom([exitWith('특수', bit), exitWith('남')])
+    return chosenName(room, { actor: withActor(over) })
+  }
+
+  it.each([
+    ['XCLIMB', XCLIMB],
+    ['XDCLIM', XDCLIM],
+  ])('%s 출구는 PLEVIT 없으면 건너뛰고, PLEVIT 있으면 후보다', (_label, bit) => {
+    expect(pick(bit)).toBe('남')
+    expect(pick(bit, { flags: flagsHex(PLEVIT) })).toBe('특수')
+  })
+
+  it('XNAKED 출구는 소지 무게가 있으면 건너뛰고, 0이면 후보다', () => {
+    expect(pick(XNAKED, { carriedWeight: 1 })).toBe('남')
+    expect(pick(XNAKED, { carriedWeight: 0 })).toBe('특수')
+  })
+
+  it('XFEMAL 출구는 남성이면 건너뛰고, 여성·미설정이면 후보다', () => {
+    expect(pick(XFEMAL, { gender: MOVE_GATE_MALE })).toBe('남')
+    expect(pick(XFEMAL, { gender: 2 })).toBe('특수')
+    expect(pick(XFEMAL, { gender: undefined })).toBe('특수')
+  })
+
+  it('XMALES 출구는 남성이 아니면(여성·미설정) 건너뛰고, 남성이면 후보다', () => {
+    expect(pick(XMALES, { gender: 2 })).toBe('남')
+    expect(pick(XMALES, { gender: undefined })).toBe('남')
+    expect(pick(XMALES, { gender: MOVE_GATE_MALE })).toBe('특수')
+  })
+
+  it('XFLYSP 출구는 PFLYSP 없으면 건너뛰고, PFLYSP 있으면 후보다', () => {
+    expect(pick(XFLYSP)).toBe('남')
+    expect(pick(XFLYSP, { flags: flagsHex(PFLYSP) })).toBe('특수')
+  })
+
+  it('유일한 출구가 걸러지면 전투 중이어도 failed이고 굴림이 0회다', () => {
+    const room = fightingRoom([exitWith('하늘길', XFLYSP)])
+    const { rng, calls } = scriptedRng([])
+    expect(selectFleeExit(input(room), rng)).toEqual({ kind: 'failed' })
+    expect(calls).toHaveLength(0)
+  })
+
+  it('걸러진 출구는 굴리지 않는다 — [XFLYSP, 남]에서 굴림 1회로 남을 고른다', () => {
+    const room = fightingRoom([exitWith('하늘길', XFLYSP), exitWith('남')])
+    const { rng, calls } = scriptedRng([1, 100])
+    // 호출 수는 필터 유무와 무관하게 1회다 — 필터 회귀는 이름 단언('하늘길'이 아님)이 잡는다.
+    expect(nameOf(selectFleeExit(input(room), rng))).toBe('남')
+    expect(calls).toHaveLength(1)
   })
 })
 

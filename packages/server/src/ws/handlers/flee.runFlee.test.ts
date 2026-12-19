@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { Character, RoomNode } from 'shared'
-import { makeCreature, makeExitTo, makeRoom } from '../../world/roomFixtures.testutil.js'
+import type { Character, ObjectInstance, RoomNode } from 'shared'
+import { exitFlags, makeCreature, makeExitTo, makeRoom } from '../../world/roomFixtures.testutil.js'
+import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
+import { XFEMAL, XNAKED } from '../../world/moveGates.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { createLiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import { noopReleaseStealth, type TryMoveDeps } from '../../world/tryMove.js'
@@ -17,9 +19,26 @@ const ME = 'char-1'
 const SOURCE = 100
 const TARGET = 200
 const NOW = 50
+/** 후보 없음·전 굴림 실패의 runFlee 결과 — 손실 없는 combat:flee{failed} 하나. */
+const FLEE_FAILED = {
+  kind: 'events',
+  events: [{ type: 'combat:flee', outcome: { kind: 'failed' }, expLost: 0 }],
+}
 
-function setup(options: { fighting?: boolean; live?: boolean; rooms?: boolean } = {}) {
-  const { fighting = true, live = true, rooms = true } = options
+interface SetupOptions {
+  readonly fighting?: boolean
+  readonly live?: boolean
+  readonly rooms?: boolean
+  /** 출구 `북`의 flags 비트. 기본은 플래그 없음. */
+  readonly exitBits?: readonly number[]
+  /** 라이브 캐릭터 문서 override. */
+  readonly character?: Partial<Character>
+  /** 라이브 인벤토리. 기본은 빈 인벤토리. */
+  readonly inventory?: ObjectInstance[]
+}
+
+function setup(options: SetupOptions = {}) {
+  const { fighting = true, live = true, rooms = true, exitBits = [], inventory = [] } = options
   const graph = new Map<number, RoomNode>()
   if (rooms) {
     graph.set(
@@ -27,7 +46,7 @@ function setup(options: { fighting?: boolean; live?: boolean; rooms?: boolean } 
       makeRoom({
         roomId: SOURCE,
         name: '출발방',
-        exits: [makeExitTo('북', TARGET)],
+        exits: [makeExitTo('북', TARGET, exitFlags(...exitBits))],
         occupants: new Set([ME]),
         creatures: [makeCreature('100:c0', '고블린', { enemies: fighting ? [ME] : [] })],
       }),
@@ -40,8 +59,13 @@ function setup(options: { fighting?: boolean; live?: boolean; rooms?: boolean } 
   const registry = createLiveCharacterRegistry()
   if (live) {
     registry.register({
-      character: makeCharacter({ _id: ME, currentRoom: SOURCE, experience: 1000 }),
-      inventory: [],
+      character: makeCharacter({
+        _id: ME,
+        currentRoom: SOURCE,
+        experience: 1000,
+        ...options.character,
+      }),
+      inventory,
     })
   }
   const tryMoveDeps: TryMoveDeps = {
@@ -95,10 +119,7 @@ describe('runFlee', () => {
   it('전 굴림 실패면 events([combat:flee{failed}])다', () => {
     const { deps, rng } = setup()
     rng.mockImplementation(() => 100)
-    expect(runFlee(deps, ME, NOW)).toEqual({
-      kind: 'events',
-      events: [{ type: 'combat:flee', outcome: { kind: 'failed' }, expLost: 0 }],
-    })
+    expect(runFlee(deps, ME, NOW)).toEqual(FLEE_FAILED)
   })
 
   it('fled면 events가 combat:flee → world:room 순서다', () => {
@@ -120,5 +141,36 @@ describe('runFlee', () => {
     )
     expect(direct.rng.mock.calls.length).toBeGreaterThan(0)
     expect(direct.rng.mock.calls.length).toBe(viaCommand.rng.mock.calls.length)
+  })
+
+  describe('후보 필터 입력 — 성별·소지 무게(이동 핸들러와 같은 출처)', () => {
+    it.each([
+      [
+        'XNAKED 출구에서 인벤토리 무게가 있으면',
+        { exitBits: [XNAKED], inventory: [makeObjectInstance({ name: '돌', weight: 5 })] },
+      ],
+      [
+        'XNAKED 출구에서 착용품 무게도 소지 무게로 세어(D2)',
+        {
+          exitBits: [XNAKED],
+          inventory: [makeObjectInstance({ name: '돌', weight: 5, equipped: true })],
+        },
+      ],
+      ['XFEMAL 출구에서 gender 1(남성) 캐릭터는', { exitBits: [XFEMAL], character: { gender: 1 } }],
+    ])('%s failed이고 굴리지 않는다', (_label, options) => {
+      const { deps, rng } = setup(options)
+      expect(runFlee(deps, ME, NOW)).toEqual(FLEE_FAILED)
+      expect(rng).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['XNAKED 출구라도 인벤토리가 비었으면', { exitBits: [XNAKED] }],
+      ['XFEMAL 출구에서 gender 미설정 캐릭터는', { exitBits: [XFEMAL] }],
+    ])('%s 북으로 도망간다', (_label, options) => {
+      const run = runFlee(setup(options).deps, ME, NOW)
+      expect(run.kind === 'events' ? run.events[0] : run).toMatchObject({
+        outcome: { kind: 'fled', direction: '북' },
+      })
+    })
   })
 })
