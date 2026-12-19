@@ -18,6 +18,12 @@ describe('computeHpBar — display_status 칸 수·색 단계(creature.c:897-930
     { hpcur: -3, hpmax: 100, cells: 0, tier: 'red' },
     { hpcur: 5, hpmax: 0, cells: 0, tier: 'red' },
     { hpcur: 150, hpmax: 100, cells: 15, tier: 'cyan' },
+    // 정확한 경계 — st가 문턱과 같으면 아래 단계다(원본 `st > 12`·`> 10`·`> 7`·`> 4`).
+    { hpcur: 10, hpmax: 15, cells: 10, tier: 'yellow' },
+    { hpcur: 7, hpmax: 15, cells: 7, tier: 'magenta' },
+    { hpcur: 4, hpmax: 15, cells: 4, tier: 'red' },
+    // 음수 hpmax — 원본과 달리 방어적으로 0칸 red(info-commands.md 원본과의 차이).
+    { hpcur: 5, hpmax: -10, cells: 0, tier: 'red' },
   ])('($hpcur, $hpmax) → $cells칸 $tier', ({ hpcur, hpmax, cells, tier }) => {
     expect(computeHpBar(hpcur, hpmax)).toEqual({ cells, tier })
   })
