@@ -97,54 +97,55 @@
   방 파일 몬스터의 carry를 변환기가 싣도록 고치고 rooms.json을 다시 만든다.
   ```
 
-### [ ] Story 3: 서버 선택·구입 명령
+### [x] Story 3: 서버 선택·구입 명령
 - **Type**: tdd
 - **Goal**: `item:merchant` 핸들러가 원본 판정 순서대로 거부하거나 선택 목록을 보내고, 구입 시 템플릿으로 새 물건을 만들어 금화를 차감·영속하고 같은 방 관찰자에게 알린다. 라이브 월드 조립까지 연결한다.
 - **Tasks**:
-  - [ ] T3.1 — Reorder purchase() gates to count before gold
+  - [x] T3.1 — Reorder purchase() gates to count before gold
     - `packages/server/src/economy/shopService.ts` `purchase()`: 개수(`invCount > 150`) → 금화 순서로 바꾸고 JSDoc을 고친다(D4). `shopService.test.ts`에 "개수 초과이면서 금화 부족이면 `count-limit`" 케이스를 먼저 더한다(RED).
     - 같은 파일 머리 주석·`purchase` JSDoc의 "라이브 호출자가 없다(#277 담당)" 문장을 지금 상태로 고친다.
-  - [ ] T3.2 — Add merchantStock pure resolver with dedupe and sold-out slots
+  - [x] T3.2 — Add merchantStock pure resolver with dedupe and sold-out slots
     - 새 파일 `packages/server/src/economy/merchantStock.ts`(+ `merchantStock.test.ts`): `merchantStockSlots(carry)` = `carry`에서 0보다 큰 값을 처음 나온 순서대로 중복 없이 모은다(D2). `merchantStock(carry, templates)` = 각 슬롯을 템플릿 인덱스로 해석하고 실패 칸은 `null`이다(P8).
     - 테스트: 빈 배열·전부 0·중복·0 사이 값·해석 실패 칸.
-  - [ ] T3.3 — Export template instantiation and add purchaseTransition
+  - [x] T3.3 — Export template instantiation and add purchaseTransition
     - `instantiate`(`items/carryRoll.ts:56`)를 `items/objectTemplate.ts`의 `instantiateObjectTemplate(template, instanceId)`로 옮겨 export하고 `carryRoll.ts`가 import한다(P4). `carryRoll` 기존 테스트가 그대로 통과해야 한다.
     - `items/flagTransitions.ts`에 항등 `purchaseTransition`(c10:583 근거 주석)을 더하고 테스트한다.
     - `ws/handlers/shopTrade.ts` `applyBuy`에 선택 인자 `transition: FlagTransition = buyTransition`을 더한다(P5). 기존 사 테스트는 수정 없이 통과해야 한다.
-  - [ ] T3.4 — Add merchantGates ordered rule table with original messages
+  - [x] T3.4 — Add merchantGates ordered rule table with original messages
     - 새 파일 `packages/server/src/ws/merchantGates.ts`(+ 테스트, `shopGates.ts` 표 패턴). 문구는 스펙 §3.2 원문이고 몬스터 이름을 넣는 문구는 함수로 둔다.
     - 선택: 몬스터 인자 없음 "누구의 물건을 봅니까?" → 몬스터 미해석 "그런 사람은 없습니다." → MPURIT 아님 "{M}는 아무것도 없습니다." → 판매 항목 없음 "{M}은 팔 물건이 없습니다.".
     - 구입: 몬스터 인자 없음 "무엇을 구입하시려구요?" → 물건 인자 없음 "사용법: <괴물이름> <물건> 구입" → 몬스터 미해석 "그것은 여기 없습니다." → MPURIT 아님 "당신은 {m}에게서 물건을 구입할 수 없습니다." → 판매 항목 없음 "{M}이(가) 팔 물건을 갖고 있지 않습니다." → 물건 미해석 "{M}이(가) \"미안합니다. 그런 물건은 갖고 있지 않습니다.\"라고 말합니다.".
     - 개수·무게 "당신은 더이상 가질 수 없습니다."와 금화 부족 "{M}이(가) \"{amt}냥입니다. 깎아줄순 없습니다.\"라고 말합니다."는 핸들러가 이어서 판정한다(P6). 두 문구도 이 모듈의 메시지 표에 둔다.
     - 몬스터 해석은 `resolveRoomCreature`(관찰자 flags), 인자 없음은 `undefined`와 빈 문자열 모두다. `''`가 첫 후보에 매치하지 않게 해석 앞에서 거른다(`shopGates` 선례).
     - 은신 해제는 없다(스펙 §3.2).
-  - [ ] T3.5 — Add MerchantHandlerDeps and assembleMerchantDeps
+  - [x] T3.5 — Add MerchantHandlerDeps and assembleMerchantDeps
     - 새 파일 `packages/server/src/ws/merchantDeps.ts`(+ 테스트, `shopDeps.ts` 선례): 시전 deps의 `liveRegistry`·`resolveRoom`·`now`·`sendToRoom`·`resolveCharacterName`·`resolveActorFlags`·`logger`, `ShopItemDeps`, `objectTemplates: ObjectTemplateIndex`. 라우터를 import하지 않는다.
-  - [ ] T3.6 — Implement createMerchantHandler for list and buy
+  - [x] T3.6 — Implement createMerchantHandler for list and buy
     - 새 파일 `packages/server/src/ws/handlers/merchantCommand.ts`(+ `merchantCommand.list.test.ts`·`merchantCommand.buy.test.ts`, 필요하면 `.testutil.ts`).
     - 선택 성공: `merchant:list{merchant: 몬스터 이름, items: 슬롯 순서, 해석 칸은 {name, price: mobBuyPrice(value)}, 실패 칸은 null}`. 관찰 통지는 없다.
     - 구입 흐름: 판정 표 → 새 물건 인스턴스(`instantiateObjectTemplate`) → `canCarry(…, 'purchase')`(개수·무게) → `shopService.purchase()`(금화, `ShopRejectError`는 원문으로, 원문 없는 사유는 로그 + `error{internal}`) → `applyBuy(…, purchaseTransition)` → 관찰 통지 → `[inventory:added, character:stats, merchant:result{merchant, item, amount}]`.
     - 모든 거부는 `error{rule_rejected, 원문}`이고 `id`를 `correlationId`로 반향한다. 거부 시 금화·소지품·dirty 마킹이 바뀌지 않는다.
     - `list`는 `target`·`ordinal`을 무시한다.
-  - [ ] T3.7 — Add notifyMerchantObservers with invisibility and isolation
+  - [x] T3.7 — Add notifyMerchantObservers with invisibility and isolation
     - 새 파일 `packages/server/src/ws/handlers/merchantObservers.ts`(+ 테스트, `shopObservers.ts` 선례): 본인을 뺀 같은 방 점유자에게 `merchant:observed{actor, merchant, item, amount}`를 보낸다. 투명 행위자를 감지하지 못하는 관찰자는 제외(`actorObservedFor`)하고, 전송 실패는 격리해 로그만 남긴다.
-  - [ ] T3.8 — Wire item:merchant through router, registry deps, wiring, and boot
+  - [x] T3.8 — Wire item:merchant through router, registry deps, wiring, and boot
     - `ws/router.ts`: `GameCommandDeps.merchant?: MerchantHandlerDeps`, `registry.set('item:merchant', createMerchantHandler(deps.merchant))`.
     - `ws/liveWorldWiring.ts`: 묶음에 선택 필드 `objectTemplates?: ObjectTemplateIndex`(JSDoc: boot가 저장소·굴림기와 같은 인스턴스를 싣는다, 미지정이면 빈 인덱스), wiring 출력에 `objectTemplates`를 싣는다(P3).
     - `ws/commandRegistryDeps.ts`: `CommandDepsWiring`에 `objectTemplates`를 더하고 `merchant: assembleMerchantDeps(wiring.castDeps, wiring.itemDeps, wiring.objectTemplates)`.
     - `src/index.ts`: `liveWorldDeps`에 `objectTemplates`를 넘긴다.
-  - [ ] T3.9 — Add live-world integration test for selection and purchase
+  - [x] T3.9 — Add live-world integration test for selection and purchase
     - 새 파일 `packages/server/src/ws/merchantLiveWorld.integration.test.ts`(`shopLiveWorld.integration.test.ts` 선례): 임시 `rooms.json`에 `carry`가 있는 MPURIT 방 몬스터와 MPURIT가 아닌 몬스터를 두고, 묶음에 합성 `objectTemplates`를 넘긴다.
     - 손님 A가 선택 → 구입(성공) → 금화 부족 거부를 하고, 구경꾼 B가 `merchant:observed`를 받는다. 영속은 묶음의 `markDirty` 기록으로 새 물건 문서 → 캐릭터 문서 순서를 확인한다. 모든 서버 이벤트가 `serverEventSchema`를 통과한다.
 - **Completion Criteria**:
-  - [ ] T3.1·T3.2·T3.4·T3.6·T3.7·T3.9의 새 테스트가 구현 전에 실패했다가 구현 뒤 통과한다
-  - [ ] 판정 표 테스트가 스펙 §3.2의 선택 4단계·구입 8단계를 각각 앞 단계를 모두 통과하는 입력으로 검증한다(다층 guard 원칙)
-  - [ ] 구입 성공 테스트가 금화 `gold − max(10, value)`, 소지품 1개 증가, 새 문서 flags가 템플릿 flags와 같음(`buyTransition` 미적용), `markObjectDirty` → `markCharacterDirty` 순서를 단정한다
-  - [ ] 구입 거부 테스트(8종 모두)가 금화·소지품·dirty 마킹·관찰 통지가 바뀌지 않음을 단정한다
-  - [ ] 선택 테스트가 해석 실패 칸을 `null`로, 가격을 `mobBuyPrice(value)`로 싣고 관찰 통지를 보내지 않음을 단정한다
-  - [ ] 기존 방 상점 테스트(`shopCommand.*.test.ts`·`shopTrade.test.ts`·`shopLiveWorld.integration.test.ts`)와 `carryRoll` 테스트가 수정 없이 통과한다 — 사 동작과 소지품 굴림 보존
-  - [ ] `grep -n 'objectTemplates' packages/server/src/index.ts`가 `liveWorldDeps`에 넘기는 줄을 찾는다
-  - [ ] `pnpm type-check`, `pnpm lint`, `pnpm test`가 통과한다
+  - [x] T3.1·T3.2·T3.4·T3.6·T3.7·T3.9의 새 테스트가 구현 전에 실패했다가 구현 뒤 통과한다
+  - [x] 판정 표 테스트가 스펙 §3.2의 선택 4단계·구입 8단계를 각각 앞 단계를 모두 통과하는 입력으로 검증한다(다층 guard 원칙)
+  - [x] 구입 성공 테스트가 금화 `gold − max(10, value)`, 소지품 1개 증가, 새 문서 flags가 템플릿 flags와 같음(`buyTransition` 미적용), `markObjectDirty` → `markCharacterDirty` 순서를 단정한다
+  - [x] 구입 거부 테스트(8종 모두)가 금화·소지품·dirty 마킹·관찰 통지가 바뀌지 않음을 단정한다
+  - [x] 선택 테스트가 해석 실패 칸을 `null`로, 가격을 `mobBuyPrice(value)`로 싣고 관찰 통지를 보내지 않음을 단정한다
+  - [x] 기존 방 상점 테스트(`shopCommand.*.test.ts`·`shopTrade.test.ts`·`shopLiveWorld.integration.test.ts`)와 `carryRoll` 테스트가 수정 없이 통과한다 — 사 동작과 소지품 굴림 보존
+  - [x] `grep -n 'objectTemplates' packages/server/src/index.ts`가 `liveWorldDeps`에 넘기는 줄을 찾는다
+  - [x] `pnpm type-check`, `pnpm lint`, `pnpm test`가 통과한다
+- **Done**: c5659fe64f8938325ec67f4338e06c9e531ceba5
 - **Commit**: `feat(server): 몬스터 상점 선택·구입 명령을 연결한다`
   ```
   판매 목록을 템플릿으로 해석해 선택 목록을 보내고, 구입하면 새 물건을

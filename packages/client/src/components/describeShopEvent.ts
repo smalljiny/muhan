@@ -21,6 +21,7 @@
 // shop:observed: buy(c7:219) · sell(c7:281) · value(c7:330) · repair handover(c8:259) · repair broken(c8:266)
 import type { ServerEvent } from 'shared/protocol'
 
+import { padLegacy } from './legacyPad'
 import { oracle } from './oracleText'
 
 type ShopListEvent = Extract<ServerEvent, { type: 'shop:list' }>
@@ -29,17 +30,6 @@ type ShopObservedEvent = Extract<ServerEvent, { type: 'shop:observed' }>
 
 // 원문 `%-30s` 이름 칸 폭(EUC-KR 바이트).
 const LIST_NAME_WIDTH = 30
-
-/** 원문 EUC-KR 바이트 폭 — ASCII는 1칸, 그 밖(한글 등)은 2칸으로 센다. */
-function legacyWidth(text: string): number {
-  let width = 0
-  for (const char of text) width += char.charCodeAt(0) < 0x80 ? 1 : 2
-  return width
-}
-
-function padLegacy(text: string, width: number): string {
-  return text + ' '.repeat(Math.max(0, width - legacyWidth(text)))
-}
 
 function describeShopList(event: ShopListEvent): string {
   const rows = event.items.map(
