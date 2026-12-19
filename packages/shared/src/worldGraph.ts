@@ -178,6 +178,17 @@ export type CreatureInstance = {
    * 접두로 검사하므로 `keys` 미보유 후보도 `name` 단독으로 매칭된다.
    */
   keys?: string[]
+  /**
+   * 판매 목록(콘텐츠, 불변) — 원본 `short carry[10]`(port `templates.js` CRT 오프셋 438). 원소는 아이템
+   * 템플릿 번호(objnum)이고 0은 빈칸이다. 몬스터 상점(MPURIT) 선택·구입이 판매 항목으로 읽는다.
+   * 템플릿 스폰과 방에 박힌 몬스터 모두 인스턴스 생성 시점에 소스 값을 새 배열로 옮긴다(소스에 없으면 `[]`).
+   * 템플릿 스폰의 소지품 굴림(`inventory`)과는 별개로, 굴림 뒤에도 값은 그대로다.
+   *
+   * **선택 필드**로 둔다(required 금지) — `CreatureInstance` 인라인 리터럴을 다수 테스트 픽스처가
+   * 흩어서 구성하므로 required면 전 리터럴 컴파일이 깨진다(`keys`·`experience` 선례, monster-shop-purchase P1).
+   * 라이브 값은 팩토리가 항상 채우므로 소비자는 `creature.carry ?? []`로 읽는다.
+   */
+  carry?: readonly number[]
   flags: string
   enemies: string[]
   /**

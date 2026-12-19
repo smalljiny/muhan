@@ -18,7 +18,8 @@
  *
  * 확장 설계: buy는 shopService.ts의 첫 함수다. purchase(G4)·sell(G5)·repair(G6)가 같은 파일에
  * 있으며 ShopRejectError·ShopRejectReason을 재사용한다. 라이브 명령(사·팔아·가치·수리·품목)은 #203에서
- * 상점 명령 핸들러가 이 순수 함수들을 호출하는 방식으로 연결됐다. purchase(몬스터 상점)는 #277이 연결한다.
+ * 상점 명령 핸들러가 이 순수 함수들을 호출하는 방식으로 연결됐다. purchase(몬스터 상점 구입)는 #277에서 몬스터
+ * 상점 명령 핸들러(`merchantCommand.ts`)가 호출한다.
  * buy는 RNG가 없어 ctx 파라미터를 두지 않는다 — G5/G6가 `ctx: { rng }`를 자체 시그니처에 도입한다.
  */
 
@@ -154,13 +155,15 @@ export function buy(char: BuyerState, shopItem: ShopItem): { goldAfter: number; 
  * 몬스터 상점에서 아이템을 얻는다(purchase, A8 §8 MPURIT). 몬스터는 템플릿을 무한 복제하므로 재고 원본을
  * 변이하지 않고 소유자 없는 클론 디스크립터를 반환한다(_id·owner 연결은 호출자의 몫). 어느 템플릿을
  * 클론할지 — 몬스터의 carry[]에서 itemRef→템플릿 해석 — 는 호출자(몬스터 상점 명령 핸들러)의 책임이다. purchase는 이미
- * 해석된 템플릿 아이템을 파라미터로 받는다(몬스터 AI·carry[] 인덱싱 없음). 그 명령은 아직 연결되지 않아 라이브
- * 호출자가 없다(몬스터 상점 구입·선택 #277 담당).
+ * 해석된 템플릿 아이템을 파라미터로 받는다(몬스터 AI·carry[] 인덱싱 없음). 라이브 호출자는 몬스터 상점 구입
+ * 핸들러(`ws/handlers/merchantCommand.ts`)다 — 판매 항목 해석은 `merchantStock`이 맡는다.
  *
- * 게이트: gold < mobBuyPrice(value)(= max(10, value))면 insufficient-gold로 거부한다 — 저가
- * 아이템도 최소 10냥을 요구한다(A8 §8: MAX(10, value*1)). 개수는 얻기 *전* invCount가 150을
- * 넘으면(invCount > 150) count-limit으로 거부한다 — buy와 동일한 pre-purchase strict `>` 경계이며,
- * 정확히 150 보유자는 성공한다(부분 결과 없음). 성공 시 goldAfter = gold − price.
+ * 게이트 순서는 원본(command10.c:564-577)대로 개수 → 금화다(스펙 D4). 개수는 얻기 *전* invCount가
+ * 150을 넘으면(invCount > 150) count-limit으로 거부한다 — buy와 동일한 pre-purchase strict `>` 경계이며,
+ * 정확히 150 보유자는 성공한다(부분 결과 없음). 그다음 gold < mobBuyPrice(value)(= max(10, value))면
+ * insufficient-gold로 거부한다 — 저가 아이템도 최소 10냥을 요구한다(A8 §8: MAX(10, value*1)).
+ * 무게는 이 함수가 보지 않는다 — 핸들러가 개수와 함께 `canCarry(…, 'purchase')`로 먼저 판정한다.
+ * 성공 시 goldAfter = gold − price.
  *
  * 클론은 buy와 동일하게 좁은 필드를 명시적으로 선택해 구성한다(spread 아님) — 넓은 인스턴스를 넘겨도
  * _id·owner 같은 여분 필드가 새 나가지 않고 항상 소유자 없는 디스크립터가 보장된다.
@@ -169,17 +172,18 @@ export function purchase(char: BuyerState, item: ShopItem): { goldAfter: number;
   assertNonNegativeInt(char.gold, 'gold')
   assertNonNegativeInt(char.invCount, 'invCount')
   assertNonNegativeInt(item.value, 'value')
+  // 원본 순서(c10:564 개수·무게 → :577 금화, 스펙 D4) — buy(금화 → 개수)와 반대다.
+  if (char.invCount > PURCHASE_COUNT_LIMIT) {
+    throw new ShopRejectError(
+      'count-limit',
+      `인벤토리 개수 상한(${PURCHASE_COUNT_LIMIT})을 초과합니다: 현재 ${char.invCount}`,
+    )
+  }
   const price = mobBuyPrice(item.value)
   if (char.gold < price) {
     throw new ShopRejectError(
       'insufficient-gold',
       `gold가 부족합니다: 필요 ${price}, 보유 ${char.gold}`,
-    )
-  }
-  if (char.invCount > PURCHASE_COUNT_LIMIT) {
-    throw new ShopRejectError(
-      'count-limit',
-      `인벤토리 개수 상한(${PURCHASE_COUNT_LIMIT})을 초과합니다: 현재 ${char.invCount}`,
     )
   }
   return { goldAfter: char.gold - price, item: cloneShopItem(item) }

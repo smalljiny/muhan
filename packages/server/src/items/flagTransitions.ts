@@ -34,3 +34,9 @@ export const takeAllTransition: FlagTransition = (flags) => promotePerm(clearTem
  */
 export const buyTransition: FlagTransition = (flags) =>
   F_CLR(F_CLR(F_CLR(flags, OPERM2), OPERMT), OTEMPP)
+
+/**
+ * 몬스터 상점 구입 새 물건 — 항등 전이(command10.c:583). 원본은 `load_obj` 결과를 그대로 `add_obj_crt`하므로
+ * 방 상점 `buyTransition`의 OPERM2·OPERMT·OTEMPP 해제가 없다(스펙 D7).
+ */
+export const purchaseTransition: FlagTransition = (flags) => flags

@@ -4,7 +4,7 @@
  *   node convertWorld.js <muhanRoot> <outDir> [--pretty]
  * 산출: <outDir>/rooms/r#####.json, <outDir>/objects.json, <outDir>/creatures.json
  * creatures.json 템플릿 엔트리는 마지막 키로 소지 슬롯 carry(short 10칸, 빈칸 0 포함)를 싣는다.
- * 방 파일 몬스터에는 carry를 싣지 않는다(스펙 D6).
+ * 방 파일 몬스터도 carry를 싣는다(readCreature 필드 뒤·inventory 앞, 몬스터 상점 판매 목록).
  */
 const fs = require('fs');
 const path = require('path');

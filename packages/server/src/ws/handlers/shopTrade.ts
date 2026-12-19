@@ -24,7 +24,7 @@
 
 import type { Character, ItemInstance, ObjectInstance, ServerEvent } from 'shared'
 import type { RepairItem } from '../../economy/shopService.js'
-import { buyTransition } from '../../items/flagTransitions.js'
+import { buyTransition, type FlagTransition } from '../../items/flagTransitions.js'
 import { OENCHA } from '../../items/flags.js'
 import { replaceById } from '../../items/containerContents.js'
 import { insertById } from '../../items/inventoryOrder.js'
@@ -57,6 +57,9 @@ export type ShopApplyResult =
 /**
  * 사 — 창고 물건을 내용물 없이 복제해(`contains: []`, D5) 새 `_id`·`buyTransition`(OPERM2·OPERMT·OTEMPP 해제)으로
  * 소유 문서를 만들고, 인벤 정렬 위치 삽입과 금화 차감(`goldAfter`)을 한 번에 등록한다.
+ *
+ * 몬스터 상점 구입도 같은 등록·마킹 순서를 쓴다 — `stockItem`에 템플릿으로 만든 새 물건을, `transition`에
+ * 항등 `purchaseTransition`을 넘긴다(원본 구입은 플래그를 바꾸지 않는다, 몬스터 상점 스펙 D7).
  */
 export function applyBuy(
   deps: ShopTradeDeps,
@@ -64,6 +67,7 @@ export function applyBuy(
   purchase: { readonly stockItem: ItemInstance; readonly goldAfter: number },
   now: number,
   correlationId?: string,
+  transition: FlagTransition = buyTransition,
 ): ShopApplyResult {
   const characterId = live.character._id
   const { stockItem, goldAfter } = purchase
@@ -71,7 +75,7 @@ export function applyBuy(
     { ...stockItem, contains: [] },
     characterId,
     deps.newObjectId(),
-    buyTransition,
+    transition,
   )
   if (!converted.ok) {
     safeLogError(deps.logger)(

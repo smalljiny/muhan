@@ -35,6 +35,7 @@ const wiring = {
   readCooldowns: { tag: 'readCooldowns' },
   pickCooldowns: { tag: 'pickCooldowns' },
   resolveRoomById: () => undefined,
+  objectTemplates: new Map(),
 } as unknown as CommandDepsWiring
 
 describe('buildGameCommandDeps', () => {
@@ -91,6 +92,15 @@ describe('buildGameCommandDeps', () => {
     expect(deps?.shop?.markObjectDeleted).toBe(wiring.itemDeps.markObjectDeleted)
     expect(deps?.shop?.markCharacterDirty).toBe(wiring.itemDeps.markCharacterDirty)
     expect(deps?.shop?.newObjectId).toBe(wiring.itemDeps.newObjectId)
+  })
+
+  it('묶음이 있으면 몬스터 상점 명령 묶음을 싣는다 — 템플릿 인덱스와 마킹 seam은 묶음의 참조 그대로다', () => {
+    const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
+
+    expect(deps?.merchant?.objectTemplates).toBe(wiring.objectTemplates)
+    expect(deps?.merchant?.markObjectDirty).toBe(wiring.itemDeps.markObjectDirty)
+    expect(deps?.merchant?.markCharacterDirty).toBe(wiring.itemDeps.markCharacterDirty)
+    expect(deps?.merchant?.newObjectId).toBe(wiring.itemDeps.newObjectId)
   })
 
   it('묶음이 있으면 전수 명령 묶음을 싣는다 — 모든 seam이 시전 deps의 참조 그대로다', () => {

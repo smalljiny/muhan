@@ -1,6 +1,6 @@
 # 상점 명령 (품목·사·팔아·가치·수리)
 
-> 방 상점 명령 5종(`command7.c:139-338`, `command8.c:202-298`)을 라이브 세션에 연결한다. 창고 방 재고 해석, 명령별 판정 순서와 원문 거부 문구, 수리 굴림과 인챈트 하향, write-behind 영속 순서, 같은 방 관찰 통지, 웹 클라이언트 입력·표시를 다룬다(#203).
+> 방 상점 명령 5종(`command7.c:139-338`, `command8.c:202-298`)을 라이브 세션에 연결한다. 창고 방 재고 해석, 명령별 판정 순서와 원문 거부 문구, 수리 굴림과 인챈트 하향, write-behind 영속 순서, 같은 방 관찰 통지, 웹 클라이언트 입력·표시를 다룬다(#203). 같은 문서의 "몬스터 상점" 절은 MPURIT 몬스터의 `선택`·`구입`(`command10.c:492-650`)을 다룬다(#277).
 
 ## 개요
 
@@ -16,6 +16,8 @@
 
 실데이터에는 RSHOPP 방 17곳(모두 창고 방이 있다), RPAWNS 1곳(1004), RREPAI 1곳(1025)이 있다.
 
+몬스터 상점은 방이 아니라 MPURIT 몬스터가 파는 상점이다. 판매 목록은 창고 방 바닥이 아니라 몬스터의 `carry`(아이템 템플릿 번호)에서 오고, 구입한 물건은 템플릿으로 새로 만든다(몬스터 상점 절).
+
 ## 구조 / 스키마
 
 ### 모듈
@@ -25,7 +27,7 @@
 | `world/roomFlags.ts` | server | `RSHOPP=0`·`RPAWNS=2`·`RREPAI=7` 방 플래그 상수 |
 | `items/flags.ts` | server | `ONOFIX=15` 상수 |
 | `items/flagTransitions.ts` | server | `buyTransition` — 복제본의 OPERM2·OPERMT·OTEMPP 해제(c7:213-215) |
-| `items/carryState.ts` | server | 사 전용 개수 `buyInvCount`(오라클 `count_inv(0)`) |
+| `items/carryState.ts` | server | 사 전용 개수 `buyInvCount`(오라클 `count_inv(0)`), 몬스터 구입 전용 개수 `purchaseInvCount`(오라클 `count_inv(-1)`, 착용품 제외) |
 | `economy/shopService.ts` | server | buy·sell·repair 순수 규칙. repair에 인챈트 하향 단계를 둔다 |
 | `ws/shopGates.ts` | server | 명령별 판정 순서 `checkShopGates`(은신 해제 전·후 두 단계)와 원문 문구 `SHOP_MESSAGES` |
 | `ws/shopDeps.ts` | server | `ShopHandlerDeps`·`assembleShopDeps`(아이템 deps 참조 + `resolveRoomById`) |
@@ -146,6 +148,103 @@
 
 `shop:list`·`shop:result`는 본인 조작 결과라 transient 오류를 해제하고, `shop:observed`는 해제하지 않는다. 세 이벤트 모두 전투 로그 대상이 아니다.
 
+## 몬스터 상점 (선택·구입)
+
+MPURIT(36) 몬스터가 파는 물건을 `선택`으로 보고 `구입`으로 산다(원본 `command10.c` `selection` :592-650, `purchase` :492-583, #277). 실데이터 MPURIT 몬스터는 8종(문주·아가씨·장사꾼·한약방 주인·빠텐더·슈퍼마켓 아주머니 등)이고, 모두 `carry`가 앞에서부터 채워지고 중복이 없다. 순수 가격·개수 규칙은 [`economy.md`](economy.md)의 `purchase()`와 `mobBuyPrice`(`max(10, value)`)다.
+
+- **선택**(`<몬스터>[ n] 선택`)은 판매 목록(번호·이름·가격, 해석 실패 칸은 "매진")을 행위자에게 보낸다. 상태 변경과 관찰 통지가 없다.
+- **구입**(`<몬스터>[ n] <물건>[ n] 구입`)은 판매 목록에서 물건을 골라 템플릿으로 새 물건을 만들어 소지품에 넣고 금화를 차감한다. 같은 방 관찰자에게 알린다.
+- 은신 해제는 없다. 원본 두 함수 모두 PHIDDN을 건드리지 않는다.
+
+### 모듈 (몬스터 상점)
+
+| 파일 | 패키지 | 역할 |
+|---|---|---|
+| `economy/merchantStock.ts` | server | `merchantStockSlots`·`merchantStock` — `carry`를 판매 항목(슬롯 순서 템플릿 배열, 실패 칸 `null`)으로 해석하는 순수 함수 |
+| `ws/merchantGates.ts` | server | 명령별 판정 순서 `checkMerchantGates`와 원문 문구 `MERCHANT_MESSAGES`, 규칙 거부 변환 `merchantRejectMessage` |
+| `ws/merchantDeps.ts` | server | `MerchantHandlerDeps`·`assembleMerchantDeps`(시전 deps 부분집합 + 아이템 deps + `objectTemplates`) |
+| `ws/handlers/merchantCommand.ts` | server | `createMerchantHandler` — action 분기, 구입의 개수·무게·금화·상태 변경 흐름 |
+| `ws/handlers/merchantObservers.ts` | server | `notifyMerchantObservers` — 같은 방 관찰 통지 |
+| `items/objectTemplate.ts` | server | `instantiateObjectTemplate` — 템플릿 → `ItemInstance`(몬스터 소지품 굴림 `carryRoll`과 공유) |
+| `items/flagTransitions.ts` | server | `purchaseTransition` — flags를 그대로 돌려주는 항등 전이 |
+| `protocol/merchantEvents.ts`·`protocol/commands.ts` | shared | `merchant:list`·`merchant:result`·`merchant:observed` 스키마, `item:merchant` 명령과 `merchantActionSchema` |
+| `commandLine/interpretMerchantCommand.ts` | client | 입력란 문장 → `item:merchant` 또는 로컬 거부 |
+| `components/describeMerchantEvent.ts` | client | 선택 목록·구입 결과·관찰 이벤트의 로그 문구 |
+| `components/legacyPad.ts`·`components/EventLog.tsx` | client | 이름 칸 EUC-KR 폭 맞춤, `merchant:list` 행의 줄바꿈·정렬 공백 보존 |
+
+`liveWorldWiring.ts`는 묶음의 선택 필드 `objectTemplates`를 받아 wiring 출력에 싣고(미지정이면 빈 인덱스), `assembleMerchantDeps`가 이를 소비한다. 부팅(`index.ts`)이 한 번 로드한 같은 템플릿 인덱스를 넘긴다. `merchantDeps`·`merchantCommand`는 라우터를 import하지 않는다(문 명령·방 상점과 같은 순환 방지).
+
+### 판매 목록 (`carry`)
+
+- 몬스터(`CreatureInstance`)는 판매 목록 `carry`(objnum 배열, 0 = 빈칸, 콘텐츠·불변)를 들고 있다. 타입에서는 선택 필드(`carry?`)이고, 팩토리는 템플릿 스폰·방에 박힌 몬스터 두 출처 모두 항상 배열(없으면 `[]`)을 채운다. 소비자는 `creature.carry ?? []`로 읽는다. 출처는 [`creature-spawn.md`](creature-spawn.md)다.
+- 판매 항목 `merchantStockSlots(carry)`는 `carry`에서 0보다 큰 값을 처음 나온 순서대로 중복 없이 모은 목록이다. 원본 dedupe 루프는 `obj_num[i]`·`carry[i]`처럼 인덱스를 섞어 쓰는 버그가 있다. 이식하지 않고(D16) 위 규칙으로 둔다. 실데이터 8종은 결과가 같다.
+- `merchantStock(carry, templates)`는 각 슬롯을 아이템 템플릿 인덱스로 해석한다. 실패한 칸은 `null`(매진, 원본 `load_obj < 0`)이다. 선택 목록은 이 배열을 그대로 싣고, 구입 매칭은 `null`을 뺀 뒤 쓴다. 해석 실패 칸도 판매 항목 개수에는 센다(원본 `maxitem`과 같다). 실패 칸만 있는 몬스터는 "팔 물건 없음"이 아니라 전부 매진인 목록이 된다.
+
+### 와이어 계약 (프로토콜 v34)
+
+명령 하나(`item:merchant`)와 이벤트 셋을 둔다. 정의는 [`transport-protocol.md`](transport-protocol.md)가 기준이다. 방 상점 `item:shop`과 별도 variant인 이유는 몬스터 지목·매진 칸·문구가 달라 `item:shop`을 넓히면 action별 필드 제약이 복잡해지기 때문이다(D12).
+
+```ts
+// 명령
+{ type: 'item:merchant', action: 'list' | 'buy',
+  merchant?: string, merchantOrdinal?: number, target?: string, ordinal?: number, id?: string }
+// 선택 결과 — 행위자에게 1건
+{ type: 'merchant:list', merchant: string, items: ({ name: string, price: number } | null)[] }
+// 구입 결과 — 행위자에게 1건
+{ type: 'merchant:result', merchant: string, item: string, amount: number }
+// 관찰 — 본인을 뺀 같은 방 점유자에게 1건씩
+{ type: 'merchant:observed', actor: OccupantRef, merchant: string, item: string, amount: number }
+```
+
+- 문자열 필드는 `COMMAND_TARGET_MAX` 상한, 서수는 1..99이고 대응 이름이 있을 때만 허용한다(`merchantOrdinal`은 `merchant`가, `ordinal`은 `target`이 있을 때). 인자가 비면 서버가 원문으로 거부한다.
+- `items`의 `null`은 매진 칸이다. `price`는 `mobBuyPrice(value)`다.
+- `list`는 `target`·`ordinal`을 무시한다(`item:shop`의 list 선례).
+- 판정 거부는 금화 부족을 포함해 모두 `error{rule_rejected, 원문}`이고 `id`를 `correlationId`로 반향한다(D17).
+- 구입 성공은 `inventory:added`, `character:stats`, `merchant:result` 순으로 행위자에게 보낸다.
+
+### 판정 순서 (`checkMerchantGates` + 핸들러)
+
+| 명령 | 판정 순서 → 거부 문구 | 성공 |
+|---|---|---|
+| 선택 c10:592 | 몬스터 인자 없음 "누구의 물건을 봅니까?" → 몬스터 미해석 "그런 사람은 없습니다." → MPURIT 아님 "{M}는 아무것도 없습니다." → 판매 항목 없음 "{M}은 팔 물건이 없습니다." | `merchant:list` |
+| 구입 c10:492 | 몬스터 인자 없음 "무엇을 구입하시려구요?" → 물건 인자 없음 "사용법: <괴물이름> <물건> 구입" → 몬스터 미해석 "그것은 여기 없습니다." → MPURIT 아님 "당신은 {m}에게서 물건을 구입할 수 없습니다." → 판매 항목 없음 "{M}은(는) 팔 물건을 갖고 있지 않습니다." → 물건 미해석 "{M}이(가) \"미안합니다. 그런 물건은 갖고 있지 않습니다.\"라고 말합니다." → 개수 > 150 또는 무게 초과 "당신은 더이상 가질 수 없습니다." → 금화 부족 "{M}이(가) \"{amt}냥입니다. 깎아줄순 없습니다.\"라고 말합니다." | 금화 차감, 새 물건 소지, 관찰 통지 |
+
+- 앞 여섯 단계는 순수 판정 표(`merchantGates.ts`)가, 개수·무게와 금화는 핸들러가 이어서 판정한다. 두 문구(`cannotCarry`·`noGold`)도 표와 같은 메시지 객체에 둔다.
+- 순서는 원본 그대로다. 구입은 물건 인자 검사(c10:511)가 몬스터 해석(c10:516)보다 먼저다. 개수·무게가 금화보다 먼저다(c10:564 → :577). `shopService.purchase()`도 같은 순서(개수 → 금화)로 판정한다([`economy.md`](economy.md)).
+- 몬스터 해석은 기존 `resolveRoomCreature`(관찰자 플래그로 MINVIS 등 게이트)다. 원본 `find_crt(first_mon)`과 같다.
+- 물건 매칭은 판매 항목에서 `null`을 뺀 뒤, 관찰자에게 PDINVI가 없으면 OINVIS 템플릿을 **매칭 앞에서** 빼고 `matchTarget`(이름+별칭 접두, 서수)으로 고른다. 원본 c10:549의 OINVIS 조건이 `match++` 앞에 있다.
+- 개수·무게는 `canCarry({ ...carryState(live, flags), invCount: purchaseInvCount(inventory) }, toWeightNode(새 물건), 'purchase')` 한 번으로 판정한다. 개수는 원본 c10:564의 `count_inv(-1)`대로 미착용 수 + 미착용 보따리 내용물(`shotscur`)이고 착용품은 세지 않는다. 줍기(c2:714-716)가 착용 수를 따로 더하는 것과 다르다. 상한은 150이다. 무게는 `weight_ply + 무게(새 물건) > maxWeight`다. 같은 소지 상태의 개수를 금화 단계(`purchase()`의 `invCount`)에도 넘긴다.
+- 인자가 비었는지는 빈 문자열도 같게 본다(직접 호출 방어). 빈 접두는 `matchTarget`에서 첫 후보에 일치하므로 해석 게이트보다 먼저 거른다.
+- 구입 거부 문구 `buyNoStock`은 원본 조사 코드(`"0"`)대로 `은(는)`이다. 스펙 초안의 `이(가)`는 옮겨 적은 오류였고, 코드는 원문을 따른다.
+
+### 새 물건과 영속
+
+- 새 물건은 템플릿에서 소유 문서로 만든다(원본 `load_obj` → `add_obj_crt`). `instantiateObjectTemplate(template, id)` → `toOwnedObject(…, purchaseTransition)`다. 인챈트(`rand_enchant`)·값 변동은 하지 않고, 내용물도 넣지 않는다.
+- 방 상점의 `buyTransition`(OPERM2·OPERMT·OTEMPP 해제)은 적용하지 않는다. 원본 구입은 `load_obj` 결과를 그대로 `add_obj_crt`한다(D14). `purchaseTransition`은 flags를 그대로 돌려주는 항등 전이다.
+- 상태 변경은 방 상점 사와 같은 `applyBuy`를 쓴다. `applyBuy`는 선택 인자 `transition`(기본 `buyTransition`)을 받고, 구입은 `purchaseTransition`을 넘긴다. 사 동작은 기본값으로 바뀌지 않는다.
+- 등록·마킹 순서는 사와 같다: 인벤 삽입 + 금화 차감을 한 번에 register → `markObjectDirty(새 문서)` → `markCharacterDirty`. 두 문서의 DB 기록 순서는 보장하지 않는다(제약사항 참고).
+- 이벤트는 `inventory:added`, `character:stats`, `merchant:result`다.
+
+### 관찰 통지 (`notifyMerchantObservers`)
+
+`notifyShopObservers` 선례를 따른다. 같은 방의 본인을 뺀 점유자에게 `merchant:observed`를 1건씩 보낸다. 투명(PINVIS) 행위자를 보지 못하는 관찰자(PDINVI 없음)에게는 보내지 않고, 행위자 이름이 해석되지 않으면 보내지 않는다. 전송은 격리해 던져도 삼키고 로그만 남기며, 한 관찰자 실패가 나머지를 막지 않는다. 선택은 관찰 통지가 없다.
+
+### 클라이언트 입력 (`interpretMerchantCommand`)
+
+- 입력 형태는 `<몬스터>[ n] 선택`, `<몬스터>[ n] <물건>[ n] 구입`이다. 선택은 둘째 이후 인자를, 구입은 셋째 이후 인자를 버린다. 이름은 32자로 자르고 서수 1은 생략한다. 인자가 비면 해당 필드를 싣지 않아 서버가 원문으로 거부한다.
+- 와이어가 받지 못하는 서수(0·음수·100 이상)는 보내지 않고 원문으로 로컬 거부한다. 선택은 몬스터 서수에 "그런 사람은 없습니다."를 쓴다. 구입은 몬스터·물건 인자가 모두 있을 때 어느 서수든 "그것은 여기 없습니다."를 쓴다. 원본의 물건 지목 실패 문구는 몬스터 이름이 든 대사라 클라이언트가 만들 수 없다(D18).
+- **로컬 거부 범위(D18)**: 구입에 물건 인자가 없으면(`<몬스터>[ n] 구입`) 몬스터 서수가 범위 밖이어도 로컬 거부하지 않는다. 서수를 빼고 `{action:'buy', merchant}`만 보내고, 서버가 "사용법: <괴물이름> <물건> 구입"으로 답한다. 원본은 인자 개수 검사(c10:511)가 몬스터 해석(c10:516)보다 먼저라서다. 로컬 거부는 물건 인자까지 있어 몬스터·물건 해석 단계에 닿는 입력에만 적용한다.
+
+### 클라이언트 표시 (`describeMerchantEvent`)
+
+원문을 따르되 이름 뒤 조사는 병기한다(방 상점 선례).
+
+- 선택: 머리 "{M}의 물건들:" 뒤에 행 "{n}) {이름}    {가격}냥" 또는 "{n}) 매진."을 줄바꿈으로 잇는다. n은 매진 칸을 포함한 슬롯 순서(1부터)다. 이름 칸은 원문 `%-22s`대로 EUC-KR 바이트 폭(`padLegacy`) 22칸을 채우고 넘치면 자르지 않는다. 원문 끝의 빈 줄은 로그 행 구분이 대신한다. `EventLog`가 `merchant:list` 행에 `pre-wrap`을 걸어 줄바꿈과 정렬 공백을 보존한다.
+- 구입 결과: "당신은 {M}에게 {amt}냥을 줍니다." + "{M}이(가) \"고맙습니다. 여기 {I}이(가) 있습니다.\"라고 말합니다."
+- 관찰: "{행위자}이(가) {M}에게 {I}을(를) 구입할 돈 {amt}냥을 줍니다."
+
+`merchant:list`·`merchant:result`는 본인 조작 결과라 transient 오류를 해제하고, `merchant:observed`는 해제하지 않는다. 세 이벤트 모두 전투 로그 대상이 아니다.
+
 ## 제약사항
 
 - **금화·물건 기록 순서 미보장(알려진 위험)** — 사·팔아·수리는 캐릭터 문서(금화)와 물건 문서를 따로 dirty 마킹하고, write-behind가 두 문서를 기록하는 순서는 보장되지 않는다. 두 기록 사이에 서버가 죽으면 금화와 물건이 어긋날 수 있다. 예를 들어 사에서 물건만 저장되고 금화 차감이 빠지거나, 팔아에서 금화만 가산되고 물건이 남는다. 코드는 바꾸지 않았고, 순서 보장(또는 한 트랜잭션 기록)은 후속 이슈로 다룬다.
@@ -157,22 +256,29 @@
 - **클라이언트 로컬 거부는 서버 앞 단계를 건너뛴다** — 범위 밖 서수는 서버로 가지 않으므로 팔아·가치의 은신 해제 단계가 일어나지 않는다(문 명령 R7과 같은 종류).
 - **창고 사물함은 그대로 판다** — 창고 2652·3375의 사물함(OCONTN·ONOTAK·OSCENE)은 품목에 나오고 살 수 있다. 오라클 buy도 ONOTAK을 보지 않는다.
 - **창고 방은 열려 있다** — 619·2652·3189·3375·3477 창고 방은 걸어 들어가 물건을 주울 수 있다. 오라클과 같다.
-- **범위 밖** — 몬스터 상점 구입·선택(MPURIT), 은행 명령(#275), `양도`(give), 물물교환(trade), 재고 소진·재입고, gold 상한값, 상점 방 바닥 상태 영속화, 서수 이름순 정렬(#142 divergence 유지).
+- **몬스터 상점: 원본 dedupe 인덱스 버그 비이식(D16)** — 원본 판매 항목 dedupe는 인덱스를 섞어 쓴다. 이식하지 않고 "0 초과·첫 등장 순서·중복 제거"로 둔다. 실데이터 MPURIT 8종은 결과가 같고, 데이터가 바뀔 때만 차이가 난다.
+- **몬스터 상점: 금화 부족은 `error{rule_rejected}`(D17)** — 원본은 몬스터 대사이고 상태를 바꾸지 않는다. 포트는 다른 거부와 같이 `error{rule_rejected, 원문}`으로 보낸다(방 상점 "돈도 없으면서..." 선례).
+- **몬스터 상점: 조사는 병기한다** — `%j`로 쓴 자리를 `이(가)`·`은(는)`으로, 클라이언트 표시의 이름 뒤 조사를 `이(가)`·`을(를)`로 쓴다. 원문이 `%M는`·`%M은`·`%m에게서`처럼 고정 조사로 쓴 문구는 그대로 둔다. 구입 "팔 물건 없음"은 원문 조사 코드가 `"0"`이라 `은(는)`이다(스펙 초안의 `이(가)`는 옮겨 적은 오류).
+- **몬스터 상점: 클라이언트 로컬 거부** — 범위 밖 서수는 서버로 가지 않으므로 서버 판정 앞 단계가 일어나지 않는다. 물건 인자가 없는 구입은 로컬 거부하지 않는다(D18, 클라이언트 입력 참고).
+- **몬스터 상점: 재고는 소진되지 않는다** — 원본처럼 템플릿을 무한 복제한다. 교환(MTRADE) 명령과 재입고는 없다.
+- **몬스터 상점: 금화·물건 기록 순서 미보장** — 방 상점과 같은 위험이 있다(첫 항목). 순서 보장은 #278이 다룬다.
+- **범위 밖** — 은행 명령(#275), `양도`(give), 물물교환(trade), 몬스터 상점 교환(MTRADE), 재고 소진·재입고, gold 상한값, 상점 방 바닥 상태 영속화, 서수 이름순 정렬(#142 divergence 유지).
 
 ## 관련 문서
 
 - [`economy.md`](economy.md) — shopService·priceConfig·carry 순수 규칙
 - [`door-commands.md`](door-commands.md) — 명령 하나 + action 분기, 판정 표, 관찰 통지 선례
-- [`transport-protocol.md`](transport-protocol.md) — `item:shop`·`shop:list`·`shop:result`·`shop:observed`
+- [`transport-protocol.md`](transport-protocol.md) — `item:shop`·`shop:list`·`shop:result`·`shop:observed`, `item:merchant`·`merchant:list`·`merchant:result`·`merchant:observed`
+- [`creature-spawn.md`](creature-spawn.md) — 몬스터 판매 목록 `carry`의 출처(템플릿·방 몬스터)
 - [`items-equipment.md`](items-equipment.md) · [`name-matching.md`](name-matching.md) · [`save-policy.md`](save-policy.md)
-- 오라클: `legacy/muhan/src/command7.c:139-338`, `command8.c:202-298`, `files1.c:90`(count_inv), `global.c:311-319`
-- 후속: #275 은행 명령, 몬스터 상점 구입·선택, 금화·물건 기록 순서 보장
+- 오라클: `legacy/muhan/src/command7.c:139-338`, `command8.c:202-298`, `files1.c:90`(count_inv), `global.c:311-319`, `command10.c:484-650`(몬스터 상점 `purchase`·`selection`), `global.c:358-359`
+- 후속: #275 은행 명령, 금화·물건 기록 순서 보장(#278)
 
 ## Decisions
 
 | Decision | Rationale |
 |---|---|
-| D1 범위: 방 상점 5종만 다룬다. 몬스터 상점(구입·선택)은 후속 이슈로 넘긴다 | 몬스터 지목·carry[] 템플릿 해석이 따로 필요하고 재고 출처·문구가 다르다(사용자 결정) |
+| D1 범위: 방 상점 5종(#203)을 먼저 다뤘고, 몬스터 상점(구입·선택)은 별도 이슈(#277)로 이어서 같은 문서의 "몬스터 상점" 절에 연결했다 | 몬스터 지목·carry[] 템플릿 해석이 따로 필요하고 재고 출처·문구가 달라 따로 낸 이슈다(사용자 결정) |
 | D2 와이어 모양: 명령 `item:shop` 하나에 action 5종, 이벤트 3종 | 문 명령(`world:door`) 선례와 같다. 명령마다 variant를 두면 union과 클라이언트 표가 5배로 늘어난다 |
 | D3 재고 출처: 오라클처럼 창고 방 `rom_num+1`의 라이브 바닥 물건을 쓴다(`worldGraph.get(roomId+1)`) | 17곳 모두 창고 방이 있고 값이 방 파일에 인라인으로 들어 있다. 별도 상점 설정은 발명이다(economy D5 보류 해소) |
 | D4 `ShopItem.objnum` 제거: 가격 게이트 입력에서 objnum을 뺀다 | 바닥 `ItemInstance`에 objnum이 없고, 창고 값이 템플릿과 달라 역추적할 수 없다. buy 게이트는 value만 쓴다 |
@@ -182,3 +288,11 @@
 | D8 영속: 기존 write-behind 마킹만 쓰고 "더하는 쪽 먼저" 순서를 따른다. 은행 직접 쓰기는 쓰지 않는다 | #43과 부딪치지 않는다. 제물 처리 선례와 같은 모양이다. |
 | D9 거부 표현: 판정 거부는 `error{rule_rejected, 원문}`, 수리 파손은 `shop:result{broken}` | 문 명령 선례. 파손은 금화·소지품이 바뀌는 결과다 |
 | D10 판매 두 배: `rng(1,250) === 9`(기존 `sell`), 벽시계 의존은 버린다 | economy 스펙 A8 §10-e |
+| D11 몬스터 상점 판매 목록 보관: `CreatureInstance.carry`를 생성 시 옮긴다. 방에 박힌 몬스터는 변환기(`parseRoom.js`)가 `carry`를 읽어 `rooms.json`에 싣는다 | 방에 박힌 몬스터는 `templateId=null`이라 재조회할 수 없다. 싣지 않으면 방에 박힌 상인(아가씨·장사꾼 등)이 늘 "팔 물건이 없습니다"가 된다 |
+| D12 몬스터 상점 와이어: 별도 명령 `item:merchant`(action 2종)와 이벤트 3종, 프로토콜 33 → 34 | 몬스터 지목·매진 칸·문구가 달라 `item:shop`을 넓히면 action별 필드 제약이 복잡해진다 |
+| D13 몬스터 상점 판정 순서: 개수·무게 → 금화(원본)이고 `purchase()`도 맞춘다 | 거부 문구가 순서에 따라 달라진다 |
+| D14 몬스터 상점 새 물건 플래그: `purchaseTransition`(항등)을 적용한다. `buyTransition`은 쓰지 않는다 | 원본 구입은 `load_obj` 결과를 그대로 `add_obj_crt`한다(c10:583) |
+| D15 몬스터 상점 `applyBuy` 재사용: 선택 인자 `transition`을 더해 방 상점 사와 등록·마킹 순서를 공유한다 | 등록·마킹 순서와 반환 이벤트가 같고, 사 동작은 기본값으로 바뀌지 않는다 |
+| D16 몬스터 상점 판매 항목 dedupe: 원본의 인덱스 혼용 버그를 이식하지 않고 "0 초과·첫 등장 순서·중복 제거"로 둔다 | 실데이터 MPURIT 8종 모두 결과가 같고, 버그를 재현하면 데이터가 바뀔 때만 차이가 난다 |
+| D17 몬스터 상점 금화 부족 표현: 몬스터 대사 원문을 `error{rule_rejected}`로 보낸다 | 상태 불변 거부를 한 채널로 다루는 방 상점 선례 |
+| D18 몬스터 상점 클라이언트 로컬 거부: 와이어가 받지 못하는 서수(1..99 밖)는 보내지 않고 원문으로 로컬 거부한다(선택 "그런 사람은 없습니다.", 구입 "그것은 여기 없습니다."). 구입에 물건 인자가 없으면 몬스터 서수가 범위 밖이어도 거부하지 않고 서수를 빼고 보낸다 | 원본의 물건 지목 실패 문구는 몬스터 이름이 든 대사라 클라이언트가 만들 수 없다. 원본은 인자 개수 검사(c10:511)가 몬스터 해석(c10:516)보다 먼저다 |

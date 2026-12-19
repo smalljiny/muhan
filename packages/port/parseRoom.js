@@ -12,7 +12,7 @@
  * 모든 정수 little-endian. 텍스트 EUC-KR.
  */
 
-const { readCreature, readKeys, OBJ } = require('./templates.js');
+const { readCreature, readCarry, readKeys, OBJ } = require('./templates.js');
 
 function pick(src, keys) {
   return Object.fromEntries(keys.map((k) => [k, src[k]]));
@@ -93,10 +93,13 @@ function parseObject(c) {
 // D6: embedded 몬스터는 완전한 1184B creature 구조체다(빌더 커스터마이즈로 템플릿과 상이).
 // templates.js readCreature를 base-relative로 재사용해 전체 스탯을 emit한다(기준 오프셋 테이블).
 // readCreature는 최대 오프셋 rom_num@458만 읽어 1184B 블록 내부라 over-read 없음.
+// carry(short[10]@438)도 블록 내부다. 방에 박힌 몬스터의 판매 목록이라 inventory 앞에 싣는다
+// (monster-shop-purchase P2).
 function parseCreature(c) {
   const base = c.off;
   const b = c.buf;
   const crt = readCreature(b, base);
+  crt.carry = readCarry(b, base);
   c.off += SZ.creature;
   const cnt = c.i32();
   crt.inventory = [];

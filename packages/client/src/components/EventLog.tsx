@@ -8,9 +8,9 @@
 // - 표시 문자열 규칙(world:room 요약 등)은 describeEvent를 따른다.
 // - selfCharacterId(기본 null)는 각 행의 describeEvent로 넘겨 combat:aggro 표적이 자신인지 가리는 데 쓴다.
 // - describeEvent가 null을 돌려준 이벤트(진입 소지품 스냅샷 등 상태 동기화 전용)는 행을 그리지 않는다.
-// - character:options(설정 목록)·shop:list(상점 품목) 행의 <code>에만 white-space: pre-wrap을 건다 — 여러 줄과
-//   정렬 공백을 접지 않기 위해서다(D13·shop-commands §3.6). 다른 행은 style을 두지 않아 기존 표시(공백 접힘)가
-//   그대로다.
+// - character:options(설정 목록)·shop:list(상점 품목)·merchant:list(몬스터 상점 선택 목록) 행의 <code>에만
+//   white-space: pre-wrap을 건다 — 여러 줄과 정렬 공백을 접지 않기 위해서다(D13·shop-commands §3.6·
+//   monster-shop-purchase §3.6). 다른 행은 style을 두지 않아 기존 표시(공백 접힘)가 그대로다.
 import { memo, useMemo } from 'react'
 import type { ServerEvent } from 'shared/protocol'
 
@@ -33,6 +33,7 @@ const PRESERVE_WHITESPACE = { whiteSpace: 'pre-wrap' } as const
 const MULTILINE_EVENT_TYPES: ReadonlySet<ServerEvent['type']> = new Set([
   'character:options',
   'shop:list',
+  'merchant:list',
 ])
 
 const EventLogRow = memo(function EventLogRow({ event, selfCharacterId }: EventLogRowProps) {

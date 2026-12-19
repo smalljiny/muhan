@@ -2,9 +2,11 @@ import { describe, it, expect, vi } from 'vitest'
 import { createCarryRoller } from '../items/carryRoll.js'
 import { makeObjectTemplate, makeTemplateIndex } from '../items/objectFixtures.testutil.js'
 import {
+  fromEmbedded,
   fromTemplate,
   type CarryRoller,
   type CreatureRng,
+  type EmbeddedCreatureSource,
   type TemplateCreatureSource,
 } from './creatureFactory.js'
 import { F_SET, MNRGLD } from './hexFlags.js'
@@ -147,5 +149,54 @@ describe('fromTemplate — 굴림 순서(소지품 → 금화)', () => {
     expect(roller.mock.calls[0]?.[0].creatureFlags).toBe(src.flags)
     expect(goldRng).not.toHaveBeenCalled()
     expect(c?.gold).toBe(80)
+  })
+})
+
+/**
+ * 판매 목록 `carry` 옮기기(monster-shop-purchase T2.6) — 두 출처 모두 소스 `carry`를 새 배열로
+ * `CreatureInstance.carry`에 싣는다. 소스에 없으면 `[]`다. 소지품 굴림과는 별개다.
+ */
+describe('carry 판매 목록 옮기기', () => {
+  const SALE = [600, 599, 0, 0, 0, 0, 0, 0, 0, 0]
+
+  it('fromTemplate은 굴림기 옵션이 있으면 템플릿 carry를 새 배열로 옮긴다', () => {
+    const src = { ...thief, carry: SALE }
+    const roller = vi.fn<CarryRoller>(() => [])
+    const c = fromTemplate(7, 200, 0, (g) => g, index(src), { roller, valueMode: 'fixed' })
+    expect(c?.carry).toEqual(SALE)
+    expect(c?.carry).not.toBe(src.carry)
+  })
+
+  it('fromTemplate은 굴림기 옵션이 없어도 템플릿 carry를 옮긴다(침공 경로)', () => {
+    const src = { ...thief, carry: SALE }
+    const c = fromTemplate(7, 200, 0, (g) => g, index(src))
+    expect(c?.carry).toEqual(SALE)
+    expect(c?.inventory).toEqual([])
+  })
+
+  it('fromTemplate은 템플릿에 carry가 없으면 빈 배열이다', () => {
+    const c = fromTemplate(7, 200, 0, (g) => g, index(thief))
+    expect(c?.carry).toEqual([])
+  })
+
+  it('fromEmbedded는 소스 carry를 새 배열로 옮긴다', () => {
+    const src: EmbeddedCreatureSource = { ...thief, carry: SALE }
+    const c = fromEmbedded(src, 3, 0)
+    expect(c.carry).toEqual(SALE)
+    expect(c.carry).not.toBe(src.carry)
+  })
+
+  it('fromEmbedded는 소스에 carry가 없으면 빈 배열이다', () => {
+    const c = fromEmbedded(thief, 3, 0)
+    expect(c.carry).toEqual([])
+  })
+
+  it('같은 소스에서 만든 인스턴스끼리 carry 배열을 공유하지 않는다', () => {
+    const tsrc = { ...thief, carry: SALE }
+    const t0 = fromTemplate(7, 200, 0, (g) => g, index(tsrc))
+    const t1 = fromTemplate(7, 200, 1, (g) => g, index(tsrc))
+    expect(t0?.carry).not.toBe(t1?.carry)
+    const esrc: EmbeddedCreatureSource = { ...thief, carry: SALE }
+    expect(fromEmbedded(esrc, 3, 0).carry).not.toBe(fromEmbedded(esrc, 3, 1).carry)
   })
 })

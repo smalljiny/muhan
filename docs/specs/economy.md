@@ -70,10 +70,11 @@ MONEY 아이템(objnum 0 "동전", type 10)의 이동을 gold↔디스크립터 
 
 ### 몬스터 상점 구매 (purchase, MPURIT)
 
-`purchase(char, item)` — 몬스터는 템플릿을 무한 복제하므로 buy와 동일하게 소유자 없는 클론을 반환한다. 어느 템플릿을 클론할지(몬스터 `carry[]`에서 itemRef→템플릿 해석)는 상점 명령 연결(#203)의 책임이며, purchase는 이미 해석된 템플릿 아이템을 받는다.
+`purchase(char, item)` — 몬스터는 템플릿을 무한 복제하므로 buy와 동일하게 소유자 없는 클론을 반환한다. 어느 템플릿을 클론할지(몬스터 `carry[]`에서 itemRef→템플릿 해석)는 순수 함수 `merchantStock(carry, templates)`(`economy/merchantStock.ts`)와 몬스터 상점 명령 판정 표가 맡고, purchase는 이미 해석된 템플릿 아이템을 받는다([`shop-commands.md`](shop-commands.md)의 몬스터 상점 절).
 
-- 게이트: `gold < mobBuyPrice(value)`(= `max(10, value)`) → `insufficient-gold`.
 - 개수: 얻기 *전* `invCount > 150` → `count-limit`(buy와 동일 strict `>` 경계, 정확히 150 보유자는 성공).
+- 게이트: `gold < mobBuyPrice(value)`(= `max(10, value)`) → `insufficient-gold`.
+- 판정 순서는 개수 → 금화다(원본 c10:564-577). 라이브 핸들러는 개수·무게를 `canCarry(…, 'purchase')`로 먼저 판정하고, 이 함수 안에서도 같은 순서로 막는다. 두 거부가 겹치면 "더이상 가질 수 없습니다."가 먼저 나온다.
 - 성공: `goldAfter = gold − price`.
 
 ### 전당포 판매 (sell, RPAWNS)
@@ -122,9 +123,9 @@ MONEY 아이템(objnum 0 "동전", type 10)의 이동을 gold↔디스크립터 
 - **스키마 무변경(D1)** — `object.ts`·`character.ts`·`characterSchema`·`schemaVersion` 무변경. gold는 기존 `gold: int().min(0)` 필드를 소비만 한다.
 - **입력 self-defense** — 각 서비스는 진입점에서 gold·value·shotscur 등을 0 이상 정수로 강제한다(`assertNonNegativeInt`/`assertNonNegativeIntBalance`). 음수·소수·NaN은 가격/잔액 산술을 gold 생성·손실 벡터로 만들므로 `invalid-input`으로 거부한다. 유효 입력의 동작은 바꾸지 않는다.
 - **RNG seam(D4)** — 새 seam 파일을 만들지 않는다. sell·repair는 combat의 `CombatRng`(`packages/server/src/combat/dice.ts`)를 직접 주입받고, RNG 분기 결정은 server 서비스에 둔다. 오라클의 `time(0)` 벽시계 의존은 버리고 확률·공식은 콘텐츠로 보존한다.
-- **재고 소싱(D5)** — 방 상점은 오라클처럼 `rom_num+1` 창고 방의 라이브 바닥 물건을 쓴다(상점 명령 핸들러가 해석, [`shop-commands.md`](shop-commands.md)). buy는 해석된 `shopItem`을, purchase는 해석된 템플릿을 파라미터로 받는다. 몬스터 상점의 템플릿 해석은 아직 없다.
+- **재고 소싱(D5)** — 방 상점은 오라클처럼 `rom_num+1` 창고 방의 라이브 바닥 물건을 쓴다(상점 명령 핸들러가 해석, [`shop-commands.md`](shop-commands.md)). buy는 해석된 `shopItem`을, purchase는 해석된 템플릿을 파라미터로 받는다. 몬스터 상점은 몬스터의 판매 목록 `carry`를 `merchantStock`이 아이템 템플릿 인덱스로 해석한다(해석 실패 칸은 매진, [`shop-commands.md`](shop-commands.md)).
 - **gold 상한 값 보류(Open Q#3)** — service-layer·min0-only. 수치 상한은 발명하지 않으며 `bankTransactionService` Open Q3와 함께 확정한다.
-- **라이브 command 라우팅** — 방 상점 명령 5종(품목·사·팔아·가치·수리)은 #203이 연결했다([`shop-commands.md`](shop-commands.md)). 몬스터 상점 구입·선택(`purchase`)과 `양도` 명령은 아직 연결하지 않았고 담당 이슈가 없다. 이 시스템은 순수 서비스·seam만 제공한다.
+- **라이브 command 라우팅** — 방 상점 명령 5종(품목·사·팔아·가치·수리)은 #203이, 몬스터 상점 구입·선택(`purchase`)은 #277이 연결했다([`shop-commands.md`](shop-commands.md)). `양도` 명령은 아직 연결하지 않았고 담당 이슈가 없다. 이 시스템은 순수 서비스·seam만 제공한다.
 - **trade 물물교환 미이식(Open Q#4)** — A8 §8·§10-g의 미완성 로직은 보류한다.
 
 ## 관련 문서
@@ -132,5 +133,5 @@ MONEY 아이템(objnum 0 "동전", type 10)의 이동을 gold↔디스크립터 
 - **오라클**: `docs/notes/game-analysis-20260625/a8-items-economy.md`(§7 금화 경제·§8 상점/전당포/수리·§10 구현 버그) · `legacy/muhan/src/`(`command7.c` buy/sell·`command8.c` repair·`command10.c` purchase·`command2.c` money·`creature.c` drop)
 - **의존 스펙**: [items-equipment.md](items-equipment.md)(object·value·weight·owner 소비) · [stats-core.md](stats-core.md)(`maxWeight`·`bonusOf` 소비) · [combat.md](combat.md)(`CombatRng` seam 재사용) · [golden-fixture-harness.md](golden-fixture-harness.md)(fixture 규약)
 - **형제 시스템**: [bank-items.md](bank-items.md)(은행 물품 보관 G8) · [save-policy.md](save-policy.md)(은행 현금 트랜잭션 `bankTransactionService`)
-- **라이브 연결**: [shop-commands.md](shop-commands.md)(방 상점 명령 5종, #203)
-- **후속**: #43(write-behind 라이브 강제) · 몬스터 상점 구입·선택 · `양도` 명령(담당 이슈 미등록)
+- **라이브 연결**: [shop-commands.md](shop-commands.md)(방 상점 명령 5종 #203, 몬스터 상점 구입·선택 #277)
+- **후속**: #43(write-behind 라이브 강제) · `양도` 명령(담당 이슈 미등록)

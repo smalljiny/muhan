@@ -32,6 +32,8 @@ import { createDoorHandler } from './handlers/doorCommand.js'
 import type { DoorHandlerDeps } from './doorDeps.js'
 import { createShopHandler } from './handlers/shopCommand.js'
 import type { ShopHandlerDeps } from './shopDeps.js'
+import { createMerchantHandler } from './handlers/merchantCommand.js'
+import type { MerchantHandlerDeps } from './merchantDeps.js'
 import {
   createClearOptionHandler,
   createSetOptionHandler,
@@ -114,6 +116,8 @@ export interface GameCommandDeps {
   readonly door?: DoorHandlerDeps
   /** 상점 명령 묶음 — 품목·사·팔아·가치·수리(item:shop 하나에 action으로 가른다)가 쓴다. */
   readonly shop?: ShopHandlerDeps
+  /** 몬스터 상점 명령 묶음(#277) — 선택·구입(item:merchant 하나에 action으로 가른다)이 쓴다. */
+  readonly merchant?: MerchantHandlerDeps
   readonly upDmg?: UpDmgHandlerDeps
   /** 설정·해제 명령 두 개(character:setOption·character:clearOption)가 같은 deps를 쓴다(#198). */
   readonly options?: OptionsHandlerDeps
@@ -218,6 +222,9 @@ export function createCommandRegistry(
   }
   if (deps?.shop !== undefined) {
     registry.set('item:shop', createShopHandler(deps.shop))
+  }
+  if (deps?.merchant !== undefined) {
+    registry.set('item:merchant', createMerchantHandler(deps.merchant))
   }
   if (deps?.upDmg !== undefined) {
     registry.set('combat:upDmg', createUpDmgHandler(deps.upDmg))

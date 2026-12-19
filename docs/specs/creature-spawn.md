@@ -20,7 +20,7 @@ E4 월드 상태 엔진의 세 번째 토픽이다. E4-1a(`runtime-foundation.md
 
 | 모듈 | 책임 |
 |---|---|
-| `creatureFactory.ts` | 템플릿·embedded 데이터 → 라이브 인스턴스. `fromEmbedded`(방 내장 몬스터의 전체 필드), `fromTemplate`(몬스터 번호 조회). `creatureInstanceId(roomId, idx)` 결정적 ID 규약, `CreatureRng` gold 랜덤화 seam, 소지품 굴림 seam(`CarryValueMode`·`CarryRollInput`·`CarryRoller`·`CarrySpawn`, 기본 빈손 `defaultCarryRoller`). `fromEmbedded`는 방 파일에 저장된 소지품을 `world/itemInstance.ts`로 변환해 싣고, `fromTemplate`은 `CarrySpawn`(`{ roller, valueMode }`)을 받아 소지품을 굴린 **뒤** 금화를 굴린다. 금화 게이트: `MNRGLD`(고정 금화, 비트 25)가 아니고 금화가 0보다 클 때만 seam을 호출한다(오라클 update.c:186·room.c:378·creature.c:881) |
+| `creatureFactory.ts` | 템플릿·embedded 데이터 → 라이브 인스턴스. `fromEmbedded`(방 내장 몬스터 전체 필드와 판매 목록 `carry`), `fromTemplate`(몬스터 번호 조회). `creatureInstanceId(roomId, idx)` 결정적 ID 규약, `CreatureRng` gold 랜덤화 seam, 소지품 굴림 seam(`CarryValueMode`·`CarryRollInput`·`CarryRoller`·`CarrySpawn`, 기본 빈손 `defaultCarryRoller`). `fromEmbedded`는 방 파일에 저장된 소지품을 `world/itemInstance.ts`로 변환해 싣고, `fromTemplate`은 `CarrySpawn`(`{ roller, valueMode }`)을 받아 소지품을 굴린 **뒤** 금화를 굴린다. 금화 게이트: `MNRGLD`(고정 금화, 비트 25)가 아니고 금화가 0보다 클 때만 seam을 호출한다(오라클 update.c:186·room.c:378·creature.c:881) |
 | `activeSet.ts` | 점유 이벤트 기반 활성/비활성(`activate`/`deactivate`), 활성 방 조회(`activeRooms`) |
 | `nextAction.ts` | `cadenceSec(dexterity)`(민첩<20→3초, 그 외 2초), `scheduleNextAction`, `isDue` |
 | `creatureTick.ts` | `WorldTickSlot`(1s). 도래한 몬스터에 autonomic을 실행하고 `onCombatTick` seam을 호출. wander-out으로 몬스터를 방에서 뺀 직후 `onCreatureRemoved` 훅(기본 no-op)을 부른다. 방을 다 돈 뒤 wander-out·scavenge로 방 표시가 바뀌었으면 `onRoomChanged`를 방당 1회 부른다. 몬스터마다 `isActive`를 확인해 tick 도중 비활성화된 방을 동결 |
@@ -65,7 +65,7 @@ E4 월드 상태 엔진의 세 번째 토픽이다. E4-1a(`runtime-foundation.md
 
 `parseRoom.js`와 `convertWorld.js`가 방 레벨 스폰 필드를 emit한다. `perm_mon` 오프셋은 C 오라클(`mstruct.h:154`)로 **@216으로 확정**했다(`random@192`, `traffic@212`는 기존 값). converter는 로더가 실제로 소비하는 번들 `rooms.json`, `meta.json`을 emit한다. embedded 몬스터는 `templates.js readCreature`를 재사용해 전체 1184B 필드를 인라인으로 추출한다. 빌더가 커스터마이즈한 스탯이 템플릿과 달라서 템플릿 링크로는 재구성할 수 없기 때문이다. 재변환의 멱등성과 orphan 제외 규칙은 그대로 유지한다.
 
-템플릿 엔트리(`creatures.json`)는 소지 슬롯 `carry`(길이 10의 정수 배열, 빈칸 0 포함)를 싣는다. `templates.js` `readCarry(b, base)`가 `CRT.carry`(438)에서 `int16LE` 10개를 읽고, `convertWorld.js`가 템플릿 엔트리를 만들 때만 붙인다(`readCreature`는 `parseRoom.js`도 쓰므로 건드리지 않는다). 빈칸이 빈손 확률을 정하므로 0을 압축하지 않는다. 실데이터는 674종 중 389종이 빈칸 아닌 슬롯 2,623개를 가진다. 내장 몬스터의 `carry`는 교환·구매(`command10.c`) 범위라 `rooms.json`에 싣지 않는다.
+템플릿 엔트리(`creatures.json`)는 소지 슬롯 `carry`(길이 10의 정수 배열, 빈칸 0 포함)를 싣는다. `templates.js` `readCarry(b, base)`가 `CRT.carry`(438)에서 `int16LE` 10개를 읽고, `convertWorld.js`가 템플릿 엔트리에 붙인다(`readCreature`는 건드리지 않고 `readCarry`를 따로 불러, 아래 방 몬스터 경로와 함께 쓴다). 빈칸이 빈손 확률을 정하므로 0을 압축하지 않는다. 실데이터는 674종 중 389종이 빈칸 아닌 슬롯 2,623개를 가진다. 방에 박힌 몬스터도 `carry`를 싣는다. `parseRoom.js`가 `readCarry`로 읽어 방 몬스터 엔트리에 붙이고(`inventory` 앞), 몬스터 생성 팩토리(`creatureFactory.ts`)가 템플릿 스폰·방 몬스터 두 출처 모두 `CreatureInstance.carry`(판매 목록, 콘텐츠·불변, 인스턴스마다 새 배열)로 옮긴다. 소스에 `carry`가 없으면 빈 배열이다. 소지품 굴림은 템플릿 스폰만 쓰고, 이 `carry`는 몬스터 상점(`구입`·`선택`)이 읽는다([`shop-commands.md`](shop-commands.md)).
 
 별칭 `key[3][20]` 추출도 두 리더에 함께 들어간다. 하나는 `templates.js`(OBJ 160·CRT 255)이고, 다른 하나는 자체 오프셋 테이블을 쓰는 `parseRoom.js`다. 방 embedded 개체는 `templateId=null`이라 템플릿을 다시 조회할 수 없다. 그래서 `parseRoom.js` 쪽을 빼면 같은 몬스터라도 방에 따라 별칭이 있기도 하고 없기도 하다. 위생 규칙(공백만 있는 슬롯 드롭, 20B 절단, U+FFFD 보존)은 [`name-matching.md`](name-matching.md) §별칭 추출 위생을 따른다.
 
