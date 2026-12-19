@@ -208,34 +208,35 @@ Story 5의 무변경 확인은 토픽 브랜치의 분기점 `BASE=$(git merge-b
 - **Done**: 0549a624bdde39d2f8898719187fc73cbe0fb3b0
 - **Commit**: `feat(server): 정보 명령을 명령 레지스트리와 라이브 월드에 연결한다`
 
-### [ ] Story 6: 정보 명령 결과 로그 문구와 체력 막대 표시
+### [x] Story 6: 정보 명령 결과 로그 문구와 체력 막대 표시
 - **Type**: tdd
 - **Goal**: `info:result`를 원본 문구·체력 막대로 그리는 새 모듈 `describeInfoEvent.ts`를 두고, 이벤트 로그가 그 행의 줄바꿈·정렬 공백을 보존하며 status 행에 색 단계를 건다.
 - **Tasks**:
-  - [ ] T6.1 — Decode compare, status, and time texts from the legacy sources
+  - [x] T6.1 — Decode compare, status, and time texts from the legacy sources
     - 설계 메모 "원본 문구"의 iconv 명령 출력에서 command12.c:47·50·63·65·67·71·74, command8.c:319·327 문구를 확인해 Story 보고서에 기록
-  - [ ] T6.2 — Write failing tests for describeInfoEvent
+  - [x] T6.2 — Write failing tests for describeInfoEvent
     - 파일: `packages/client/src/components/describeInfoEvent.test.ts`
     - armor 30 → `장갑은(는) 30 레벨부터 입을 수 있습니다.`, armor null → `장갑은(는) 누구나 입을 수 있습니다.`
     - weapon 51 → `장검은(는) 51 레벨부터 무장할 수 있습니다.`, weapon null·perClass null → `장검은(는) 누구나 무장할 수 있습니다.`, perClass 객체 → 디코딩한 두 줄을 `\n`으로 이은 문자열(숫자 27·39·42·48)
     - status cells 13 → `오크 : [` + `=` 13개 + 공백 2개 + `]`, cells 0 → `=` 0개 + 공백 15개, cells 15 → `=` 15개 + 공백 0개
     - time: 시각 0 → `현재 시간: 오전 12시.`, 11 → `오전 11시.`, 12 → `오후 12시.`, 13 → `오후 1시.`, 23 → `오후 11시.`; 둘째 줄 `실제 시간: YYYY-MM-DD HH:mm:ss.`(P4) — 기대값은 `new Date(2026, 11, 20, 9, 5, 3).getTime()`처럼 로컬 구성 요소로 만든 ms로 단언해 실행 시간대와 무관하게 한다(`실제 시간: 2026-12-20 09:05:03.`)
     - `info:result`가 아닌 이벤트 → `undefined`
-  - [ ] T6.3 — Implement describeInfoEvent.ts for compare, status, and time rows
+  - [x] T6.3 — Implement describeInfoEvent.ts for compare, status, and time rows
     - 파일: `packages/client/src/components/describeInfoEvent.ts`(`describeMerchantEvent.ts` 선례 머리 주석: 원문 줄 번호, `은(는)` 병기, 실제 시간은 사용자 시간대 24시간제)
     - 오전·오후·12시 표기는 원본 식(`hour > 11` 오후, `hour % 12 === 0`이면 12)
-  - [ ] T6.4 — Delegate info:result rendering from describeEvent to describeInfoEvent
+  - [x] T6.4 — Delegate info:result rendering from describeEvent to describeInfoEvent
     - `describeEvent.ts`: import 1줄 + 위임 2줄 + 머리 주석 1줄
-  - [ ] T6.5 — Preserve whitespace and set hp-bar tier class on info:result status rows
+  - [x] T6.5 — Preserve whitespace and set hp-bar tier class on info:result status rows
     - `EventLog.tsx`: `MULTILINE_EVENT_TYPES`에 `'info:result'` 추가. `info:result`·`action:'status'` 행의 `<li>`에 클래스 `hp-bar-<tier>`와 `HP_BAR_TIER_COLOR[tier]` 인라인 글자색(P5). 다른 행의 `<li>`에는 클래스·style을 두지 않는다. 머리 주석 갱신
-  - [ ] T6.6 — Write EventLog tests for pre-wrap rows and hp-bar classes
+  - [x] T6.6 — Write EventLog tests for pre-wrap rows and hp-bar classes
     - `EventLog.test.tsx`: status 행 `<li>`가 `hp-bar-cyan` 클래스·`color: darkcyan`, tier별 클래스 5종(`it.each`), compare·time 행 `<code>`가 `white-space: pre-wrap`이고 `<li>`에 클래스 없음, 기존 `shop:list` 등 행 동작 보존
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client test -- describeInfoEvent EventLog describeEvent` 통과(T6.2·T6.6 케이스 전부)
-  - [ ] T6.1 디코딩 결과와 `describeInfoEvent.ts` 문구가 같다(Story 보고서에 대조 기록)
-  - [ ] 기존 `EventLog.test.tsx`·`describeEvent.test.ts` 케이스가 수정 없이 통과(다른 행 표시 보존)
-  - [ ] `test "$(wc -l < packages/client/src/components/describeEvent.ts)" -le 800`이 exit 0
-  - [ ] `pnpm --filter client type-check`·`pnpm --filter client lint` 통과
+  - [x] `pnpm --filter client test -- describeInfoEvent EventLog describeEvent` 통과(T6.2·T6.6 케이스 전부)
+  - [x] T6.1 디코딩 결과와 `describeInfoEvent.ts` 문구가 같다(Story 보고서에 대조 기록)
+  - [x] 기존 `EventLog.test.tsx`·`describeEvent.test.ts` 케이스가 수정 없이 통과(다른 행 표시 보존)
+  - [x] `test "$(wc -l < packages/client/src/components/describeEvent.ts)" -le 800`이 exit 0
+  - [x] `pnpm --filter client type-check`·`pnpm --filter client lint` 통과
+- **Done**: 6192cdb9702313d77f0966a5d6d4d505dcc40b4b
 - **Commit**: `feat(client): 정보 명령 결과를 원본 문구와 체력 막대로 그린다`
 
 ### [ ] Story 7: 비교·상태·시간 명령 줄 해석
