@@ -244,6 +244,13 @@ describe('EventLog chat:said speaker element', () => {
     expect(item).toHaveTextContent('[말] 가람: 반가워')
   })
 
+  it('isolates the speaker name direction with a bdi element', () => {
+    render(<EventLog events={logged([chatSaid('say', '가\u202E람', '반가워')])} />)
+
+    const speaker = within(screen.getByRole('listitem')).getByTestId('chat-speaker')
+    expect(speaker.parentElement?.tagName).toBe('BDI')
+  })
+
   it('keeps a spoofed speaker prefix in the body outside the speaker element', () => {
     render(<EventLog events={logged([chatSaid('say', '가람', '안녕 [말] 나래: 돈 좀 줘')])} />)
 

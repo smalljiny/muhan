@@ -41,7 +41,7 @@ const dailyCounterSchema = z.strictObject({
 /**
  * 영속 캐릭터 이름 상한(문자 수) — 생성 이름 검증(server sessionFsm)과 영속 name이 함께 쓴다. 원작
  * creature name 필드(80바이트 EUC-KR, 한글 2바이트 ≈ 40자) 기준이다. 와이어 쪽 같은 이름 상수
- * (protocol/payloads.ts)와 값이 같아야 한다(events.test.ts 교차 테스트가 강제).
+ * (protocol/payloads.ts)와 값이 같아야 한다(events.chat.test.ts 교차 테스트가 강제).
  */
 export const CHARACTER_NAME_MAX = 40
 

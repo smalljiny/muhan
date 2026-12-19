@@ -73,7 +73,7 @@ export const CHAT_TARGET_MAX = 64
 
 /**
  * 와이어 캐릭터 이름 상한(문자 수) — chat:said.speakerName에 건다. 영속 쪽 같은 이름 상수
- * (schema/character.ts)와 값이 같아야 한다(events.test.ts 교차 테스트가 강제). 두 배럴이
+ * (schema/character.ts)와 값이 같아야 한다(events.chat.test.ts 교차 테스트가 강제). 두 배럴이
  * shared/src/index.ts에서 함께 `export *`되므로 같은 이름 충돌(TS2308)을 피하려고 protocol 배럴에는
  * 넣지 않는다 — 필요한 곳은 상대 경로로 import한다.
  */
