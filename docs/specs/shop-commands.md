@@ -27,7 +27,7 @@
 | `world/roomFlags.ts` | server | `RSHOPP=0`·`RPAWNS=2`·`RREPAI=7` 방 플래그 상수 |
 | `items/flags.ts` | server | `ONOFIX=15` 상수 |
 | `items/flagTransitions.ts` | server | `buyTransition` — 복제본의 OPERM2·OPERMT·OTEMPP 해제(c7:213-215) |
-| `items/carryState.ts` | server | 사 전용 개수 `buyInvCount`(오라클 `count_inv(0)`) |
+| `items/carryState.ts` | server | 사 전용 개수 `buyInvCount`(오라클 `count_inv(0)`), 몬스터 구입 전용 개수 `purchaseInvCount`(오라클 `count_inv(-1)`, 착용품 제외) |
 | `economy/shopService.ts` | server | buy·sell·repair 순수 규칙. repair에 인챈트 하향 단계를 둔다 |
 | `ws/shopGates.ts` | server | 명령별 판정 순서 `checkShopGates`(은신 해제 전·후 두 단계)와 원문 문구 `SHOP_MESSAGES` |
 | `ws/shopDeps.ts` | server | `ShopHandlerDeps`·`assembleShopDeps`(아이템 deps 참조 + `resolveRoomById`) |
@@ -213,7 +213,7 @@ MPURIT(36) 몬스터가 파는 물건을 `선택`으로 보고 `구입`으로 �
 - 순서는 원본 그대로다. 구입은 물건 인자 검사(c10:511)가 몬스터 해석(c10:516)보다 먼저다. 개수·무게가 금화보다 먼저다(c10:564 → :577). `shopService.purchase()`도 같은 순서(개수 → 금화)로 판정한다([`economy.md`](economy.md)).
 - 몬스터 해석은 기존 `resolveRoomCreature`(관찰자 플래그로 MINVIS 등 게이트)다. 원본 `find_crt(first_mon)`과 같다.
 - 물건 매칭은 판매 항목에서 `null`을 뺀 뒤, 관찰자에게 PDINVI가 없으면 OINVIS 템플릿을 **매칭 앞에서** 빼고 `matchTarget`(이름+별칭 접두, 서수)으로 고른다. 원본 c10:549의 OINVIS 조건이 `match++` 앞에 있다.
-- 개수·무게는 `canCarry(carryState(live, flags), toWeightNode(새 물건), 'purchase')` 한 번으로 판정한다. 개수는 `count_inv(-1)`(장착·내용물 포함)이고 상한은 150이다. 무게는 `weight_ply + 무게(새 물건) > maxWeight`다. 같은 소지 상태의 개수를 금화 단계(`purchase()`의 `invCount`)에도 넘긴다.
+- 개수·무게는 `canCarry({ ...carryState(live, flags), invCount: purchaseInvCount(inventory) }, toWeightNode(새 물건), 'purchase')` 한 번으로 판정한다. 개수는 원본 c10:564의 `count_inv(-1)`대로 미착용 수 + 미착용 보따리 내용물(`shotscur`)이고 착용품은 세지 않는다. 줍기(c2:714-716)가 착용 수를 따로 더하는 것과 다르다. 상한은 150이다. 무게는 `weight_ply + 무게(새 물건) > maxWeight`다. 같은 소지 상태의 개수를 금화 단계(`purchase()`의 `invCount`)에도 넘긴다.
 - 인자가 비었는지는 빈 문자열도 같게 본다(직접 호출 방어). 빈 접두는 `matchTarget`에서 첫 후보에 일치하므로 해석 게이트보다 먼저 거른다.
 - 구입 거부 문구 `buyNoStock`은 원본 조사 코드(`"0"`)대로 `은(는)`이다. 스펙 초안의 `이(가)`는 옮겨 적은 오류였고, 코드는 원문을 따른다.
 

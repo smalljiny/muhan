@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { weightOf, type ContainedObject, type ObjectInstance } from 'shared'
-import { buyInvCount, carryState, toWeightNode } from './carryState.js'
+import { buyInvCount, carryState, purchaseInvCount, toWeightNode } from './carryState.js'
 import { makeObjectInstance } from './objectFixtures.testutil.js'
 import { flagsHex, makeItem, NO_FLAGS } from '../world/roomFixtures.testutil.js'
 import { OCONTN, OWTLES } from '../world/hexFlags.js'
@@ -233,6 +233,57 @@ describe('buyInvCount — 사 전용 개수(착용 수 + min(200, 미착용 수)
     const inventory = [...worn(1), ...loose(1)]
     const snapshot = structuredClone(inventory)
     buyInvCount(inventory)
+    expect(inventory).toEqual(snapshot)
+  })
+})
+
+describe('purchaseInvCount — 몬스터 구입 전용 개수(미착용 수 + 미착용 OCONTN shotscur, count_inv(ply, -1))', () => {
+  function worn(n: number): ObjectInstance[] {
+    return Array.from({ length: n }, (_, i) =>
+      makeObjectInstance({ _id: `w${i}`, slot: i, equipped: true }),
+    )
+  }
+  function loose(n: number): ObjectInstance[] {
+    return Array.from({ length: n }, (_, i) => makeObjectInstance({ _id: `l${i}` }))
+  }
+
+  it('빈 인벤이면 0', () => {
+    expect(purchaseInvCount([])).toBe(0)
+  })
+
+  it('착용품은 세지 않는다(c10:564는 착용 수를 더하지 않는다)', () => {
+    expect(purchaseInvCount([...worn(3), ...loose(2)])).toBe(2)
+  })
+
+  it('미착용 보따리는 1 + shotscur로 센다', () => {
+    const bag = makeObjectInstance({
+      _id: 'bag',
+      shotscur: 7,
+      flags: flagsHex(OCONTN),
+      contains: [contained(), contained()],
+    })
+    expect(purchaseInvCount([bag, ...loose(1)])).toBe(9)
+  })
+
+  it('착용한 보따리는 내용물까지 세지 않는다', () => {
+    const bag = makeObjectInstance({
+      _id: 'bag',
+      slot: 0,
+      equipped: true,
+      shotscur: 7,
+      flags: flagsHex(OCONTN),
+    })
+    expect(purchaseInvCount([bag])).toBe(0)
+  })
+
+  it('합계는 200으로 자른다(files1.c:108 MIN(200, total))', () => {
+    expect(purchaseInvCount(loose(250))).toBe(200)
+  })
+
+  it('입력을 변형하지 않는다', () => {
+    const inventory = [...worn(1), ...loose(1)]
+    const snapshot = structuredClone(inventory)
+    purchaseInvCount(inventory)
     expect(inventory).toEqual(snapshot)
   })
 })

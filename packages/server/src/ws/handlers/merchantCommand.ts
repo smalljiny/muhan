@@ -1,7 +1,7 @@
 import { canCarry, mobBuyPrice, type ClientCommand, type RoomNode } from 'shared'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { purchase, ShopRejectError } from '../../economy/shopService.js'
-import { carryState, toWeightNode } from '../../items/carryState.js'
+import { carryState, purchaseInvCount, toWeightNode } from '../../items/carryState.js'
 import { purchaseTransition } from '../../items/flagTransitions.js'
 import { instantiateObjectTemplate, type ObjectTemplate } from '../../items/objectTemplate.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
@@ -146,9 +146,9 @@ function runBuy(scene: MerchantScene): HandlerResult {
   // 인스턴스 id는 소유 문서 변환에서 새 `_id`로 바뀌므로 템플릿 번호만 담아 둔다(로그 식별용).
   const item = instantiateObjectTemplate(template, `merchant:${String(template.objnum)}`)
   // 개수·무게 — `weight_ply + weight_obj(새 물건) > max_weight || count_inv(-1) > 150`(c10:564-567).
-  // 개수는 `carryState`의 개수(장착·내용물 포함, 원본 `count_inv(-1)`)이고 상한은 `'purchase'` 모드의 150이다.
-  // 소지 상태는 한 번만 계산해 금화 단계(`purchase`의 invCount)에도 넘긴다.
-  const carrier = carryState(live, scene.flags)
+  // 개수는 `purchaseInvCount`(미착용 수 + 내용물, 원본 `count_inv(-1)` — 착용품 제외)이고 상한은
+  // `'purchase'` 모드의 150이다. 소지 상태는 한 번만 계산해 금화 단계(`purchase`의 invCount)에도 넘긴다.
+  const carrier = { ...carryState(live, scene.flags), invCount: purchaseInvCount(live.inventory) }
   if (!canCarry(carrier, toWeightNode(item), 'purchase')) {
     return ruleRejected(MERCHANT_MESSAGES.cannotCarry, command.id)
   }

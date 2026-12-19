@@ -148,6 +148,26 @@ describe('구입 buy — 성공', () => {
     expect(h.live().inventory).toHaveLength(151)
   })
 
+  it('착용품은 개수에 넣지 않는다 — 미착용 150 + 착용 2면 산다(c10:564 count_inv(-1))', () => {
+    const wornItems = [0, 1].map((slot) =>
+      makeObjectInstance({
+        _id: `66000000000000000000000${String(slot)}`,
+        name: `갑옷${String(slot)}`,
+        weight: 0,
+        slot,
+        equipped: true,
+      }),
+    )
+    const h = setupMerchant({
+      character: { gold: 500 },
+      inventory: [...looseItems(150), ...wornItems],
+    })
+
+    h.run({ action: 'buy', merchant: '문주', target: '단검' })
+
+    expect(h.live().inventory).toHaveLength(153)
+  })
+
   it('은신을 풀지 않는다(원본 c10 purchase에 PHIDDN 해제 없음)', () => {
     const h = setupMerchant({ character: { gold: 500, hidden: { until: 10_000 } } })
 
