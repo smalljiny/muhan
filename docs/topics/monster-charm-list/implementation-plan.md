@@ -23,35 +23,36 @@
 
 ## Story List
 
-### [ ] Story 1: 매혹 목록 상태와 이혼대법 적용 시 추가
+### [x] Story 1: 매혹 목록 상태와 이혼대법 적용 시 추가
 - **Type**: tdd
 - **Goal**: `PlayerCombatState.charmList`와 순수 목록 연산을 두고 재조립 이월로 유지하며, 이혼대법이 몬스터에게 적용되면 시전자 등록 전투상태 목록에 몬스터 이름을 넣는다.
 - **Tasks**:
-  - [ ] T1.1 — Add pure charm list operations in combat/charmList.ts
+  - [x] T1.1 — Add pure charm list operations in combat/charmList.ts
     - 새 파일 `packages/server/src/combat/charmList.ts`: `addCharm(list, name)`(없을 때만 끝에 추가, 항상 새 배열 반환), `isCharmed(list, name)`, `removeCharm(list, name)`(첫 일치 하나만 제거, 새 배열 반환). 입력 배열을 변형하지 않는다.
     - 테스트 `packages/server/src/combat/charmList.test.ts`: 추가·중복 무시·입력 불변·첫 일치 하나만 제거·없는 이름 제거 시 내용 동일.
-  - [ ] T1.2 — Add charmList to PlayerCombatState and initialize it to []
+  - [x] T1.2 — Add charmList to PlayerCombatState and initialize it to []
     - `packages/server/src/combat/playerState.ts`: `charmList: readonly string[]`(재대입 가능한 가변 필드, readonly 배열 — `nextCastAt`과 같은 가변 carve-out 주석, 저장하지 않음 명시). `toPlayerCombatState`는 `charmList: []`.
-  - [ ] T1.3 — Carry charmList through toCarry and CombatStateCarry
+  - [x] T1.3 — Carry charmList through toCarry and CombatStateCarry
     - `packages/server/src/combat/assemblePlayerCombatState.ts`: `CombatStateCarry`에 `'charmList'` 추가, `toCarry`가 `charmList`를 싣는다. "4필드" 주석을 5필드로 고친다.
     - 플레이어 사망 부활 재조립(`ws/assembleDeathSeams.ts` `{ ...toCarry(dead), hpCurrent, mpCurrent }`)은 코드 변경 없이 목록을 이어받는다(원본 `extr`는 접속 단위라 사망으로 지워지지 않는다).
-  - [ ] T1.4 — Add charmList: [] to every fixture flagged by server type-check
+  - [x] T1.4 — Add charmList: [] to every fixture flagged by server type-check
     - `pnpm --filter server type-check`가 보고하는 모든 `PlayerCombatState`·`CombatStateCarry` 리터럴(테스트·testutil 포함, `nextCastAt:` 보유 파일 약 45개)에 `charmList: []`를 넣는다. 값 의미를 바꾸지 않는다.
-  - [ ] T1.5 — Add caster charm entry in executeDebuffSpell on applied charm
+  - [x] T1.5 — Add caster charm entry in executeDebuffSpell on applied charm
     - `packages/server/src/ws/handlers/executeDebuffSpell.ts` 2단계(몬스터 반영): `result.kind === 'applied' && rule.effect === 'charm'`이면 등록된 `state`에 `state.charmList = addCharm(state.charmList, creature.name)`. `writeBackCaster` 앞이라 재조립이 목록을 이어받는다. 헤더 주석에 단계 추가.
     - POTION은 대상 없는 지목이라 실행기에 닿지 않는다(헤더 D12) — 별도 분기를 두지 않는다.
-  - [ ] T1.6 — Test charm entry for cast and item paths in executeDebuffSpell
+  - [x] T1.6 — Test charm entry for cast and item paths in executeDebuffSpell
     - `packages/server/src/ws/handlers/executeDebuffSpell.test.ts`: CAST 적용 → 실행 뒤 `combatRegistry.get(casterId).charmList`에 `creature.name` 1개; 같은 몬스터 재적용 → 여전히 1개; 반탄(`resisted`)·spell_fail → 빈 목록; 혼동(befuddle) 적용 → 빈 목록; SCROLL 또는 WAND 경로 적용 → 목록에 추가.
     - `packages/server/src/combat/assemblePlayerCombatState.test.ts`: 최초 조립 `charmList`가 `[]`, carry로 넘긴 목록이 재조립 뒤 그대로.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/combat/charmList.test.ts src/combat/assemblePlayerCombatState.test.ts src/ws/handlers/executeDebuffSpell.test.ts` 통과
-  - [ ] 이혼대법 CAST 적용 뒤 시전자 등록 전투상태 `charmList`에 몬스터 이름이 정확히 1개 있다(재적용해도 1개) — 테스트로 확인
-  - [ ] SCROLL 또는 WAND 경로 적용도 목록에 넣는다 — 테스트로 확인
-  - [ ] 반탄·spell_fail·혼동 적용은 목록을 바꾸지 않는다 — 테스트로 확인
-  - [ ] `toCarry`가 `charmList`를 싣고 재조립 뒤 유지된다 — 테스트로 확인
-  - [ ] `grep -rn 'charmList' packages/shared/src` 가 exit 1, 출력 없음(`Character` 스키마·저장소에 넣지 않음)
-  - [ ] `pnpm --filter server type-check` 통과
-  - [ ] `pnpm --filter server test` 전체 통과(기존 동작 보존)
+  - [x] `pnpm --filter server exec vitest run src/combat/charmList.test.ts src/combat/assemblePlayerCombatState.test.ts src/ws/handlers/executeDebuffSpell.test.ts` 통과
+  - [x] 이혼대법 CAST 적용 뒤 시전자 등록 전투상태 `charmList`에 몬스터 이름이 정확히 1개 있다(재적용해도 1개) — 테스트로 확인
+  - [x] SCROLL 또는 WAND 경로 적용도 목록에 넣는다 — 테스트로 확인
+  - [x] 반탄·spell_fail·혼동 적용은 목록을 바꾸지 않는다 — 테스트로 확인
+  - [x] `toCarry`가 `charmList`를 싣고 재조립 뒤 유지된다 — 테스트로 확인
+  - [x] `grep -rn 'charmList' packages/shared/src` 가 exit 1, 출력 없음(`Character` 스키마·저장소에 넣지 않음)
+  - [x] `pnpm --filter server type-check` 통과
+  - [x] `pnpm --filter server test` 전체 통과(기존 동작 보존)
+- **Done**: c66387396f92857fbeaaf2bf5f826d7a0b7a732e
 - **Commit**: `feat(server): 이혼대법 성공 시 시전자 매혹 목록에 몬스터 이름을 넣는다`
   ```
   PlayerCombatState에 세션 단위 매혹 목록(charmList)을 두고 재조립 이월로
