@@ -104,10 +104,13 @@ export interface CarrySpawn {
 export type TemplateCreatureSource = CreatureSource & { readonly carry?: readonly number[] }
 
 /**
- * embedded 몬스터 입력 — `CreatureSource`에 방 파일에 저장된 소지품(raw 아이템 트리)을 더한다.
- * 키가 없으면 빈손이다.
+ * embedded 몬스터 입력 — `CreatureSource`에 방 파일에 저장된 소지품(raw 아이템 트리)과 판매 목록
+ * `carry[10]`(objnum, 0 = 빈칸)을 더한다. `inventory` 키가 없으면 빈손, `carry` 키가 없으면 빈 판매 목록이다.
  */
-export type EmbeddedCreatureSource = CreatureSource & { readonly inventory?: readonly RawItem[] }
+export type EmbeddedCreatureSource = CreatureSource & {
+  readonly inventory?: readonly RawItem[]
+  readonly carry?: readonly number[]
+}
 
 /** 결정적 instanceId 생성 — 방 id + 방 내 인덱스. 방 id가 유일하고 idx가 방 내 유일해 전역 유일. */
 function creatureInstanceId(roomId: number, idx: number): string {
@@ -126,9 +129,10 @@ function rollGold(src: CreatureSource, rng: CreatureRng): number {
  * 공통 인스턴스 생성 — 소스 스탯을 라이브 인스턴스로 옮긴다. hpcur=hpmax·mpcur=mpmax(스폰 시 만신),
  * enemies는 빈 배열(E6 전투가 채우는 seam), 타이머 필드는 미설정(next-action 큐가 세팅).
  * instanceId·소지품·금화는 호출측이 정해 넘긴다(소지품 id가 instanceId를 앞부분으로 쓰므로).
+ * `src.carry`는 판매 목록 소스 값이다(템플릿·embedded 공통, 소지품 굴림과 별개).
  */
 function materialize(
-  src: CreatureSource,
+  src: CreatureSource & { readonly carry?: readonly number[] },
   instanceId: string,
   templateId: number | null,
   inventory: ItemInstance[],
@@ -169,6 +173,9 @@ function materialize(
     // 정규화한다(undefined 금지 — 대상 매처가 두 경우를 따로 처리하지 않도록). 배열은 인스턴스마다
     // 복사한다 — 같은 템플릿에서 스폰된 전 인스턴스가 한 배열을 공유하지 않게(realm 선례).
     keys: [...(src.keys ?? [])],
+    // 판매 목록(monster-shop-purchase) — 소스 carry를 인스턴스마다 새 배열로 옮긴다(keys 선례).
+    // 소스에 없으면 빈 배열로 정규화한다(P1: 타입은 선택 필드지만 라이브 값은 항상 배열).
+    carry: [...(src.carry ?? [])],
     flags: src.flags,
     enemies: [],
     // inventory는 라이브 가변 배열(scavenge 회수분·Story 5 드롭 출처). embedded는 방 파일 소지품을

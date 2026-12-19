@@ -23,34 +23,35 @@
 
 ## Story List
 
-### [ ] Story 1: 몬스터 상점 와이어 계약(v34)
+### [x] Story 1: 몬스터 상점 와이어 계약(v34)
 - **Type**: tdd
 - **Goal**: `item:merchant` 명령과 `merchant:list`·`merchant:result`·`merchant:observed` 이벤트 스키마를 더하고 프로토콜 버전을 34로 올린다.
 - **Tasks**:
-  - [ ] T1.1 — Write failing schema tests for item:merchant and the merchant events
+  - [x] T1.1 — Write failing schema tests for item:merchant and the merchant events
     - 새 테스트 파일 `packages/shared/src/protocol/merchantEvents.test.ts`와 기존 명령 스키마 테스트(`commands`의 `item:shop` 테스트 옆)에 케이스를 더한다.
     - 명령: `action`은 `list`·`buy`만, `merchant`·`target`은 `COMMAND_TARGET_MAX` 상한, `merchantOrdinal`은 `merchant`가 있을 때만, `ordinal`은 `target`이 있을 때만, 서수는 1..99, 모르는 키는 거부(strict).
     - `merchant:list`: `merchant`(min 1), `items`의 원소는 `{name(min 1), price(int ≥ 0)}` 또는 `null`.
     - `merchant:result`: `merchant`·`item`(min 1), `amount`(int ≥ 0).
     - `merchant:observed`: `actor`(occupantRef), `merchant`·`item`(min 1), `amount`(int ≥ 0).
-  - [ ] T1.2 — Add the item:merchant variant to clientCommandSchema
+  - [x] T1.2 — Add the item:merchant variant to clientCommandSchema
     - `packages/shared/src/protocol/commands.ts`: `merchantActionSchema = z.enum(['list','buy'])`를 export하고, `item:shop` 블록 뒤에 variant를 둔다. `target`·`ordinal`은 `itemNameShape`를 spread하고, `merchant`·`merchantOrdinal`은 같은 상한 규칙을 따른다. refine 둘: `hasOrdinalOnlyWithTarget`(기존), `merchantOrdinal`은 `merchant`가 있을 때만.
     - 주석에 스펙 D3(방 상점과 별도 명령)과 "list는 target·ordinal을 무시한다"를 적는다.
-  - [ ] T1.3 — Add merchantEvents.ts and register the events in the union and barrel
+  - [x] T1.3 — Add merchantEvents.ts and register the events in the union and barrel
     - 새 파일 `packages/shared/src/protocol/merchantEvents.ts`(`shopEvents.ts` 선례). `events.ts` 판별 유니온과 `protocol/index.ts` export에 세 스키마를 더한다.
-  - [ ] T1.4 — Bump PROTOCOL_VERSION to 34
+  - [x] T1.4 — Bump PROTOCOL_VERSION to 34
     - `packages/shared/src/protocol/version.ts`, `version.test.ts:6`, `index.test.ts:31`의 기대값을 34로 바꾼다.
-  - [ ] T1.5 — Classify the new events in client exhaustive tables
+  - [x] T1.5 — Classify the new events in client exhaustive tables
     - `packages/client/src/transport/errorLifetime.ts` `CLEARS_TRANSIENT_ERROR`: `merchant:list`·`merchant:result`는 `true`, `merchant:observed`는 `false`.
     - `packages/client/src/components/combatLogFilter.ts`와 `combatLogFilter.test.ts` 기대표: 세 이벤트 모두 `false`.
     - 이 표들은 `Record<ServerEvent['type'], boolean>`이라, 이 Story에서 채우지 않으면 클라이언트 타입 검사가 깨진다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared test`가 통과하고, T1.1의 새 케이스가 구현 전에 실패했다가 구현 뒤 통과한다
-  - [ ] `PROTOCOL_VERSION`이 34이다(`version.test.ts`·`index.test.ts` 통과)
-  - [ ] `{type:'item:merchant', action:'list', merchantOrdinal:2}`(merchant 없음)과 `{type:'item:merchant', action:'buy', merchant:'문주', ordinal:1}`(target 없음)이 `clientCommandSchema`에서 거부된다(테스트 케이스로 확인)
-  - [ ] `{type:'merchant:list', merchant:'문주', items:[{name:'단검', price:10}, null]}`가 `serverEventSchema`를 통과한다(테스트 케이스로 확인)
-  - [ ] `pnpm type-check`가 통과한다(클라이언트 분류표 포함)
-  - [ ] `pnpm test`가 통과한다
+  - [x] `pnpm --filter shared test`가 통과하고, T1.1의 새 케이스가 구현 전에 실패했다가 구현 뒤 통과한다
+  - [x] `PROTOCOL_VERSION`이 34이다(`version.test.ts`·`index.test.ts` 통과)
+  - [x] `{type:'item:merchant', action:'list', merchantOrdinal:2}`(merchant 없음)과 `{type:'item:merchant', action:'buy', merchant:'문주', ordinal:1}`(target 없음)이 `clientCommandSchema`에서 거부된다(테스트 케이스로 확인)
+  - [x] `{type:'merchant:list', merchant:'문주', items:[{name:'단검', price:10}, null]}`가 `serverEventSchema`를 통과한다(테스트 케이스로 확인)
+  - [x] `pnpm type-check`가 통과한다(클라이언트 분류표 포함)
+  - [x] `pnpm test`가 통과한다
+- **Done**: 91d9596d9c032db01d8570d9233127be7beab0b1
 - **Commit**: `feat(shared): 몬스터 상점 명령과 결과·관찰 이벤트 계약을 추가한다`
   ```
   item:merchant(list·buy) 명령과 merchant:list·merchant:result·merchant:observed

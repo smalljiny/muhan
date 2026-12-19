@@ -3,8 +3,8 @@
  * convertWorld 산출물의 몬스터 소지 슬롯 carry 테스트 (node:test).
  * 실제 legacy/muhan → 임시 디렉터리 1회 변환.
  *
- * carry는 creatures.json 템플릿 엔트리에만 싣는다. 방 파일 몬스터(rooms.json·rooms/*.json)는
- * 같은 readCreature를 쓰지만 carry를 싣지 않는다(스펙 D6).
+ * carry는 creatures.json 템플릿 엔트리와 방 파일 몬스터(rooms.json·rooms/*.json) 모두에 싣는다.
+ * 방에 박힌 몬스터의 carry는 몬스터 상점 판매 목록이다(monster-shop-purchase P2).
  * 실데이터 집계: 템플릿 674종 모두 길이 10, 빈칸(0) 아닌 원소가 있는 템플릿 389종, 그 원소 총 2623개.
  */
 const { test, before, after } = require('node:test');
@@ -53,21 +53,27 @@ test('각 템플릿 엔트리의 마지막 키는 carry다(다른 필드 순서 
   }
 });
 
-test('rooms.json 번들의 방 몬스터에는 carry 키가 없다', () => {
+function assertCarry(m, where) {
+  assert.ok(Array.isArray(m.carry), `${where}의 몬스터 ${m.name}에 carry 배열이 있어야 한다`);
+  assert.equal(m.carry.length, 10);
+  assert.ok(m.carry.every((v) => Number.isInteger(v)), `${where}의 몬스터 ${m.name} carry 원소는 정수다`);
+}
+
+test('rooms.json 번들의 모든 방 몬스터가 길이 10의 정수 배열 carry를 싣는다', () => {
   const bundle = JSON.parse(fs.readFileSync(path.join(dir, 'rooms.json')));
   const monsters = bundle.flatMap((r) => r.monsters);
   assert.ok(monsters.length > 0, '번들에 방 몬스터가 있어야 한다');
-  for (const m of monsters) assert.ok(!Object.hasOwn(m, 'carry'));
+  for (const m of monsters) assertCarry(m, 'rooms.json');
 });
 
-test('rooms/*.json 방 파일의 몬스터에는 carry 키가 없다', () => {
+test('rooms/*.json 방 파일의 모든 몬스터가 길이 10의 정수 배열 carry를 싣는다', () => {
   const roomsDir = path.join(dir, 'rooms');
   let count = 0;
   for (const f of fs.readdirSync(roomsDir)) {
     if (!/^r\d+\.json$/.test(f)) continue;
     const room = JSON.parse(fs.readFileSync(path.join(roomsDir, f)));
     for (const m of room.monsters) {
-      assert.ok(!Object.hasOwn(m, 'carry'), `${f}의 몬스터 ${m.name}에 carry가 없어야 한다`);
+      assertCarry(m, f);
       count++;
     }
   }

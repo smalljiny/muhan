@@ -88,8 +88,8 @@ function readCreature(b, base = 0) {
 
 /*
  * `short carry[10]`@438 소지 슬롯 읽기. 원소는 아이템 템플릿 번호, 0은 빈칸이다.
- * 몬스터 템플릿(creatures.json)에만 싣는다 — readCreature는 방 파일 몬스터(parseRoom.js)도
- * 함께 쓰므로 여기에 넣지 않는다(스펙 D6). 매 호출 새 배열을 돌려준다.
+ * 몬스터 템플릿(creatures.json)과 방 파일 몬스터(parseRoom.js) 모두 싣는다. readCreature 결과와
+ * 키 순서를 따로 정하려고 readCreature 밖에 둔다. 매 호출 새 배열을 돌려준다.
  */
 function readCarry(b, base = 0) {
   const carry = [];
