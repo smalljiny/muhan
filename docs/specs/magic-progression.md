@@ -18,7 +18,9 @@
 | `packages/server/src/repo/characterBackfill.ts` | (기존 확장) | `backfillCharacterV5`·`seedSpellStore`·`CURRENT_CHARACTER_SCHEMA_VERSION=5` |
 | `packages/server/src/magic/caster.ts` | (기존 확장) | `toCaster(player)`가 실제 store(`state.spells`/`state.realm`)를 반환 |
 | `packages/server/src/combat/playerState.ts` | (기존 확장) | `PlayerCombatState`에 `spells`·`realm` 필드를 전달(`toPlayerCombatState`가 `Character`에서 옮겨 담음) |
-| `packages/server/src/magic/learning.ts` | — | `study`·`teach` 순수 함수와 `canTeachSpllv` 전수 등급 판정 |
+| `packages/server/src/magic/learning.ts` | — | `study`·`teach` 순수 함수, 전수 시전자 게이트 `checkTeachCaster`, `canTeachSpllv` 전수 등급 판정 |
+| `packages/server/src/ws/handlers/teach.ts`·`ws/teachDeps.ts` | — | `progress:teach` 라이브 핸들러(#119)와 시전 deps 부분집합 조립 |
+| `packages/client/src/commandLine/interpretTeachCommand.ts`·`components/describeTeachEvent.ts` | — | `가르쳐` 명령 줄 해석과 전수 결과 세 이벤트 문구(#119) |
 | `packages/server/src/magic/realmGrowth.ts` | — | `realmGrowthAmount`. realm 숙련 성장량을 구하는 순수 산식 |
 | `packages/server/src/magic/offensiveSpell.ts` | (기존 확장) | `applySpellDamage`가 realm 성장량을 `SpellDamageOutcome.realmGrowth`로 보고 |
 | `packages/server/src/magic/spellDuration.ts` | — | `computeBuffDur`/`computeSpecialBuffDur`/`computeDebuffDur`/`grantBuff`/`isExpired`/`isBuffActive` |
@@ -63,7 +65,7 @@
 
 study의 **성향 게이트는 알려진 차이(known-divergence)로 동작하지 않는다.** `alignment`의 실제 값 범위가 `[0,2]`(생성 인터뷰의 1|2와 backfill 중립 sentinel 0)라 `<-100`·`>100` 두 분기가 모두 거짓이다. 그래서 지금은 어떤 캐릭터도 성향 때문에 연마를 거부당하지 않는다. 오라클 임계값은 **다시 조정하지 않는다**. 그대로 둬야 E6 성향 시스템([#123](https://github.com/smalljiny/muhan/issues/123))이 `-1000..+1000`을 도입할 때 코드를 고치지 않고 동작한다. 같은 이유로 동작하지 않는 게이트가 `combat/aggro.ts`·`combat/attackStats.ts`·`items/flags.ts`에도 있다([character-flags.md](character-flags.md)).
 
-study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 영속된 값에서 온다.** `composeCharacterFlags`가 세 변환 결과를 OR해, 소비하는 쪽이 `F_ISSET`으로 읽는 16자 hex를 만든다([character-flags.md](character-flags.md)). `study` 연결(#120)이 그 합성값을 게이트에 주입한다(`teach`는 #119 대기).
+study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 영속된 값에서 온다.** `composeCharacterFlags`가 세 변환 결과를 OR해, 소비하는 쪽이 `F_ISSET`으로 읽는 16자 hex를 만든다([character-flags.md](character-flags.md)). `study` 연결(#120)과 `teach` 연결(#119)이 그 합성값을 게이트에 주입한다.
 
 ### `progress:study` 라이브 연결 (#120)
 
@@ -76,7 +78,7 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 
 성향 게이트가 동작하지 않으므로(위 divergence) 지금 라이브 경로에서 성향 때문에 연마가 거부되는 일은 없다.
 
-`teach(caster, target, spellNo)`는 다음 순서로 평가한다.
+`teach(caster, target, spellNo)`는 다음 순서로 평가한다. 1~3은 `checkTeachCaster(caster)`로 분리돼 있고 `teach()`가 첫 단계로 부른다(라이브 핸들러가 대상·주문명 해석보다 먼저 부를 수 있게 하려는 것이다).
 
 1. PBLIND
 2. PSILNC
@@ -87,7 +89,38 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 
 `canTeachSpllv(casterClass, spllv)`는 등급별 최소 클래스를 판정한다: spllv 1(`CLERIC`↑)·2(`MAGE`↑)·3(`INVINCIBLE`↑)·4(`CARETAKER`↑)·5(`SUB_DM`↑). 그런데 base-class 게이트가 `INVINCIBLE`·`SUB_DM`을 막으므로 spllv 5 주문은 사실상 전수할 수 없다. 이 quirk는 원작 그대로 남겨 둔다. 통과하면 `setKnown(target.spells, spellNo)`을 적용한 새 store를 반환한다.
 
-두 함수 모두 순수 함수다. 비법서 소멸·낙하 부수효과는 연마(study) 연결(#120)에서 처리됐다. 전수 broadcast는 #119가 담당한다.
+두 함수 모두 순수 함수다. 비법서 소멸·낙하 부수효과는 연마(study) 연결(#120)에서, 전수 통지는 전수(teach) 연결(#119)에서 처리한다.
+
+### `progress:teach` 라이브 연결 (#119)
+
+`ws/handlers/teach.ts`가 순수 `teach()`를 명령 경로에 연결한다(오라클 `가르쳐`, `magic1.c:125-249`). deps는 시전 deps의 부분집합(`teachDeps.ts` `assembleTeachDeps`)이다.
+
+**판정 순서** — 원본은 대상을 찾기 전에 실명·침묵·클래스로 거부하므로 시전자 게이트를 해석보다 먼저 부른다. 각 거부는 원문 문구(끝 마침표 제외)의 `error{rule_rejected}` 1개이고 상태를 바꾸지 않는다.
+
+| # | 판정 | 거부 문구 | 담당 |
+|---|---|---|---|
+| 1 | 실명(PBLIND) | `아무것도 보이지 않습니다!` | `checkTeachCaster` |
+| 2 | 침묵(PSILNC) | `당신은 한마디도 할수 없습니다!` | `checkTeachCaster` |
+| 3 | 클래스 | `도술사와 불제자만이 전수시킬 수 있는 능력이 있습니다` | `checkTeachCaster` |
+| 4 | 대상(같은 방 플레이어, 서수) | `그런 사람은 존재하지 않습니다` | `resolveRoomPlayer`, 라이브 엔트리 없음 포함 |
+| 5 | 주문명 없음 | `그런 주문이 존재하지 않습니다` | `spellByName` notFound |
+| 6 | 주문명 모호 | `주문이름이 이상합니다` | `spellByName` ambiguous |
+| 7 | 시전자 지식 | `당신은 아직 그런 주문을 터득하지 못했습니다` | `teach()` |
+| 8 | 전수등급(spllv) | `그 주문을 다른 사람에게 전수시킬 수 없습니다` | `teach()` |
+
+플래그는 `composeCharacterFlags(live.character, now)`로 명령당 1회 합성해 게이트와 리졸버 관찰자 flags에 같이 쓴다. 라이브 미등록 시전자·현재 방 없음은 `error{internal}`로 격리한다.
+
+**성공 처리** — 판정부터 통지까지 `await`가 없어 판정과 커밋 사이에 대상 상태가 바뀌지 않는다.
+
+1. 시전자 은신(PHIDDN) 해제 — 모든 게이트 뒤에만 한다(`magic1.c:236`).
+2. 대상 라이브 엔트리를 새 `spells`로 교체한다. 자기 전수면 1의 해제 결과 엔트리에 실어 한 번만 교체한다(옛 엔트리로 되쓰면 은신이 되살아난다).
+3. 대상만 write-behind 마킹(`markCharacterDirty`)한다. 시전자 문서는 spells가 바뀌지 않는다.
+4. 통지 — 대상 `progress:learned`(`sendToCharacter`, 실패는 `isolateCall`로 격리), 관찰자 `progress:teachObserved`(`broadcastToObservers`, 시전자·대상 제외, 투명한 당사자를 못 보는 관찰자는 건너뜀), 시전자 `progress:taught`(핸들러 반환값). 수신자마다 소켓이 달라 각자 보는 순서는 원본과 같다.
+5. `progress:learned.teacherName`은 시전자가 대상에게 투명(`isInvisibleTo`)하면 `null`이다. 원본 `%M`이 대상의 PDINVI 여부로 "누군가"로 가리는 규칙이고, 클라는 주어를 `누군가가`로 쓴다(#229 D20 선례).
+
+**자기 전수** — 원본 `find_crt`는 시전자 자신을 건너뛰지 않으므로 자기 이름으로 자신에게 전수할 수 있다. 이때 `progress:learned`는 송신하지 않고 반환값 `[progress:learned, progress:taught]`로 돌려주며, 관찰자 제외는 시전자 하나다. `isInvisibleTo`가 본인을 늘 보이게 판정하므로 투명해도 자기 이름이 실린다.
+
+**클라이언트** — `interpretTeachCommand.ts`가 `<대상>[ 서수] <주문명> 가르쳐`를 `progress:teach`로 보낸다. 인자 둘 미만이면 `누구에게 비법을 전수시키실겁니까?`, 대상 서수가 와이어 범위 밖이면 `그런 사람은 존재하지 않습니다.`로 로컬 거부한다. 결과 세 이벤트의 원문 문구는 `describeTeachEvent.ts`가 만든다(줄바꿈은 공백 하나로 잇고, 대상 문구의 `그 그` 중복은 원문대로 둔다). 클라는 `progress:learned.spells`를 읽지 않는다(주문 목록 상태가 없다).
 
 ### G3 — realm 숙련 성장
 
@@ -198,7 +231,7 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 
 이 계층은 **순수 로직 + seam**만 이식한다. 다음은 명시적으로 후속 토픽이 담당한다.
 
-- **라이브 command 라우팅**: `study`는 **연결이 끝났다**(#120, `progress:study`). `cast`는 **공격 주문 연결이 끝났다**(#122, `progress:cast` — [magic.md](magic.md) §플레이어 시전). 회복·치유 8종(해독·개안술=영구 실명 해제 포함)의 플레이어 시전은 **#228 완료**다(위 §G7 플레이어 시전 소비처). 디버프 6종은 **#230 완료**, 버프 14종은 **#229 완료**다(위 §G7 플레이어 버프 시전 소비처). 이동·아이템 계열 즉발 주문의 플레이어 시전은 연결되지 않았다. `teach`는 #119가 담당한다. 아이템 사용(`read`/`drink`/`zap`/`use`)은 **#205 완료**다([items-equipment.md](items-equipment.md) §소비 아이템 사용 명령).
+- **라이브 command 라우팅**: `study`는 **연결이 끝났다**(#120, `progress:study`). `cast`는 **공격 주문 연결이 끝났다**(#122, `progress:cast` — [magic.md](magic.md) §플레이어 시전). 회복·치유 8종(해독·개안술=영구 실명 해제 포함)의 플레이어 시전은 **#228 완료**다(위 §G7 플레이어 시전 소비처). 디버프 6종은 **#230 완료**, 버프 14종은 **#229 완료**다(위 §G7 플레이어 버프 시전 소비처). 이동·아이템 계열 즉발 주문의 플레이어 시전은 연결되지 않았다. `teach`는 **연결이 끝났다**(#119, `progress:teach` — 위 §`progress:teach` 라이브 연결). 아이템 사용(`read`/`drink`/`zap`/`use`)은 **#205 완료**다([items-equipment.md](items-equipment.md) §소비 아이템 사용 명령).
 - **production boot 연결**(effect와 crtSpell을 라이브 tick에 조립) → 연결 완료(`world/creatureTick.ts`·`ws/liveWorldWiring.ts`의 castSpell).
 - **몬스터 마나 재생**(`mpcur += MAX(1, mpmax/6)`, A6 §9) → 연결 완료(`world/autonomic.ts:95-98`, `creatureTick`이 매 tick `runAutonomic`으로 hp와 함께 재생한다). 플레이어 마나 재생은 이미 이식됐다(#81 `progression.md`).
 - **아이템(scroll/potion/wand) delivery** → **#205 완료**([magic.md](magic.md) §아이템 경로 (delivery) 분기). 이 계층의 effect 순수 함수는 `delivery`를 받아 비CAST 분기(회복량·지속시간·손실량)를 낸다. 미이식 주문 8종은 연결되지 않았다.
@@ -211,5 +244,19 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 
 - **오라클**: `docs/notes/game-analysis-20260625/a6-magic.md`(§5 realm 성장·§6 버프 타이머·§7 디버프·§8 학습전수·§9 마나·§11 구현 버그) · `legacy/muhan/src/magic1.c`(study/teach·addrealm)·`magic2~8.c`(개별 effect)
 - **의존 스펙**: [magic.md](magic.md)(#84 Caster·dispatch·gate·offensiveSpell·crtSpell — 이 계층이 확장) · [progression.md](progression.md)(#81 exp 파이프·마나 재생·dirtyTracker) · [combat.md](combat.md)(#83 `statusEffects` `until` 관례·DoT) · [persistence.md](persistence.md)(characterSchema 영속·backfill)
-- **후속**: #119(`teach` 라우팅) · self-heal 마나 연결(D7, 담당 이슈 미등록) · 몬스터 시전자 realm write(담당 이슈 미등록). 라이브 라우팅 중 `study`(#120)·`cast`(#122·#228)는 연결이 끝났다.
+- **후속**: self-heal 마나 연결(D7, 담당 이슈 미등록) · 몬스터 시전자 realm write(담당 이슈 미등록) · 클라이언트 주문 목록 상태(`progress:studied.spells`·`progress:learned.spells` 소비). 라이브 라우팅 중 `study`(#120)·`teach`(#119)·`cast`(#122·#228)는 연결이 끝났다.
 - **이슈**: #85(본 토픽) · 상위 #84(magic-core) · 에픽 #36(E6 규칙 엔진)
+
+## Decisions
+
+| Decision | Rationale |
+|---|---|
+| 전수 명령 이름: `progress:teach` | 학습 계열(`progress:train`·`progress:study`)과 같은 네임스페이스다. 시전(`progress:cast`)과 달리 마나·대기시간이 없는 지식 이전이다 |
+| 전수 결과 이벤트: 수신자별 세 variant(`progress:taught`·`progress:learned`·`progress:teachObserved`) | 원본이 세 수신자에게 서로 다른 문장을 보낸다. 한 variant에 역할 필드를 두면 수신자마다 필요한 필드(대상의 `spells`)가 달라 strict 스키마가 느슨해진다 |
+| 전수 게이트 순서: 시전자 게이트(실명·침묵·클래스)를 `checkTeachCaster`로 분리해 대상·주문명 해석보다 먼저 평가 | 원본은 대상을 찾기 전에 실명·침묵·클래스를 거부한다. `teach()`만 부르면 해석 실패가 시전자 게이트보다 먼저 보여 거부 문구가 원본과 달라진다 |
+| 자기 전수: 허용(원본 그대로) | 원본 `find_crt`는 시전자 자신을 건너뛰지 않는다(`creature.c:29-60`). 이미 아는 주문이라 비트 변화는 없지만 문구는 출력된다 |
+| 전수 거부 응답: `error{rule_rejected, message}` 1개, 상태 불변 | `progress:study`·`progress:train` 선례다. 원본도 거부 시 상태를 바꾸지 않는다 |
+| 전수 영속: 대상 캐릭터만 write-behind 마킹(`markCharacterDirty`) | spells는 캐릭터 문서 필드다. gold·인벤을 바꾸지 않아 다문서 순서 문제와 무관하다 |
+| 대상 상태 통지: `progress:learned`에 전수 후 `spells` 전체를 싣는다 | `progress:studied`가 `spells`를 싣는 선례와 같다. 클라이언트 주문 목록 상태가 생기면 별도 조회 없이 이 필드로 갱신할 수 있다. 현재 클라이언트는 이 필드를 소비하지 않는다 |
+| 전수 은신 해제: 성공 시에만 시전자 은신 해제 | 원본 `F_CLR(PHIDDN)`은 모든 게이트 뒤(`magic1.c:236`)에만 있다 |
+| 전수 인자 부족: 클라이언트 로컬 거부 | 원본 `cmnd->num < 3` 검사는 서버 판정 전 입력 형태 검사다. 와이어 스키마가 `target`·`spell`을 필수로 두므로 서버는 형태 오류를 스키마 거부로 받는다 |
