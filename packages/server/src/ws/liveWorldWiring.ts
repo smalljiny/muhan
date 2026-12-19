@@ -7,6 +7,7 @@ import {
 import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { InstanceIdAllocator, SpawnTemplateIndex } from '../world/spawn.js'
 import type { CarryRoller, CreatureRng } from '../world/creatureFactory.js'
+import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
 import { composeCharacterFlags } from '../character/flags.js'
 import { shiftCharacterTimers } from '../character/timerShift.js'
 import { assemblePlayerCombatState, toCarry } from '../combat/assemblePlayerCombatState.js'
@@ -163,6 +164,13 @@ export interface LiveWorldWiringBundle {
    * boot는 worldRuntime에 넘긴 것과 **같은 인스턴스**를 싣는다. 미지정 시 소환 몬스터는 빈손이다.
    */
   readonly carryRoller?: CarryRoller
+  /**
+   * 아이템 템플릿 인덱스 — 몬스터 상점 명령(선택·구입)이 판매 항목(`carry`) 해석과 새 물건 생성에 쓴다(#277 P3).
+   *
+   * boot는 저장소(`ObjectRepository`)·소지품 굴림기(`carryRoller`)에 넘긴 것과 **같은 인스턴스**를 싣는다.
+   * 미지정 시 빈 인덱스다 — 모든 판매 칸이 해석 실패(매진)가 된다.
+   */
+  readonly objectTemplates?: ObjectTemplateIndex
   /** 변경 엔티티 side registry 기록 — 이동 write-behind·종료 정리가 소비한다(실 flush는 저장 스케줄러). */
   readonly markDirty: (collection: string, id: string, snapshot: unknown) => void
   /**
@@ -287,6 +295,8 @@ export interface LiveWorldWiring {
   readonly pickCooldowns: PickCooldowns
   /** 방 번호 → 라이브 방 리졸버(그래프 조회 단일 인스턴스) — 상점 명령이 창고 방(`roomId + 1`)을 찾는다. */
   readonly resolveRoomById: (roomId: number) => RoomNode | undefined
+  /** 아이템 템플릿 인덱스 — 묶음 값 그대로(미지정이면 빈 인덱스). 몬스터 상점 명령 묶음이 소비한다(#277 P3). */
+  readonly objectTemplates: ObjectTemplateIndex
   /**
    * combat:upDmg 연결용 잠력격발 의존(#249). 굴림 seam만 새로 1회 만들고, 만료 정리 루틴은 아래 `upDmgExpiry`와
    * **같은 참조**(D21), 나머지(레지스트리·마킹·by-character 방 리졸버·이름 리졸버·방 송신기·시계·logger)는 기존
@@ -349,6 +359,9 @@ export interface LiveWorldWiring {
    */
   readonly upDmgExpiry: UpDmgExpire
 }
+
+/** 묶음에 템플릿 인덱스가 없을 때의 빈 인덱스 — 모든 판매 칸이 매진이 된다(`objectTemplates` JSDoc). */
+const EMPTY_OBJECT_TEMPLATES: ObjectTemplateIndex = new Map()
 
 /**
  * 라이브 월드 의존 묶음을 파생 seam으로 조립한다(소켓 미접촉 — 전송은 `transport.sendToCharacter`로만).
@@ -756,6 +769,7 @@ export function createLiveWorldWiring(
     readCooldowns,
     pickCooldowns,
     resolveRoomById,
+    objectTemplates: bundle.objectTemplates ?? EMPTY_OBJECT_TEMPLATES,
     upDmgDeps,
     optionsDeps,
     getDeps: itemDeps,

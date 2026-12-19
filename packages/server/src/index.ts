@@ -152,6 +152,8 @@ async function boot(): Promise<void> {
     creatureRng: worldRngs.creatureRng,
     // MSUMMO 소환 소지품 굴림기 — worldRuntime에 넘긴 것과 **같은 인스턴스**다(bundle.carryRoller JSDoc).
     carryRoller,
+    // 몬스터 상점 템플릿 인덱스 — 저장소·소지품 굴림기와 **같은 인스턴스**다(bundle.objectTemplates JSDoc).
+    objectTemplates,
     markDirty: (collection, id, snapshot) => saveEngine.markDirty(collection, id, snapshot),
     // 꼬리 이동 마킹 seam — objects 툼스톤이 tracker 대기 중인 같은 키 upsert 뒤로 옮겨지게 한다.
     // markDirty로 위임하면 타입은 통과하지만 꼬리 이동이 사라지므로 반드시 이 메서드로 위임한다.

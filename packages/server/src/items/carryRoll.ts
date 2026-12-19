@@ -2,7 +2,7 @@ import type { ItemInstance } from 'shared'
 import { F_ISSET, MNRGLD } from '../world/hexFlags.js'
 import type { WorldMrand } from '../world/worldRng.js'
 import type { CarryRoller, CarryRollInput, CarryValueMode } from '../world/creatureFactory.js'
-import type { ObjectTemplate, ObjectTemplateIndex } from './objectTemplate.js'
+import { instantiateObjectTemplate, type ObjectTemplateIndex } from './objectTemplate.js'
 import { applyRandEnchant } from './enchant.js'
 import { needsRandEnchant } from './flags.js'
 
@@ -52,34 +52,6 @@ function rollSlot(creatureFlags: string, mrand: WorldMrand): number | undefined 
   return slot < CARRY_SLOTS ? slot : undefined
 }
 
-/** 템플릿 → 새 아이템 인스턴스. 템플릿 번호(`objnum`)는 싣지 않고, 배열은 새로 만든다. */
-function instantiate(template: ObjectTemplate, instanceId: string): ItemInstance {
-  return {
-    instanceId,
-    name: template.name,
-    description: template.description,
-    keys: [...template.keys],
-    type: template.type,
-    value: template.value,
-    weight: template.weight,
-    adjustment: template.adjustment,
-    shotsmax: template.shotsmax,
-    shotscur: template.shotscur,
-    ndice: template.ndice,
-    sdice: template.sdice,
-    pdice: template.pdice,
-    armor: template.armor,
-    wearflag: template.wearflag,
-    magicpower: template.magicpower,
-    magicrealm: template.magicrealm,
-    special: template.special,
-    questnum: template.questnum,
-    flags: template.flags,
-    use_output: template.use_output,
-    contains: [],
-  }
-}
-
 /** 4·5단계 — 새 아이템에 인챈트(ORENCH)와 값 변동(`'jitter'`)을 차례로 적용한다. */
 function finishItem(
   item: ItemInstance,
@@ -105,7 +77,7 @@ function rollOnce(
   if (objnum === 0) return undefined
   const template = templates.get(objnum)
   if (template === undefined) return undefined
-  const item = instantiate(template, `${input.creatureInstanceId}:i${n}`)
+  const item = instantiateObjectTemplate(template, `${input.creatureInstanceId}:i${n}`)
   return finishItem(item, input.valueMode, mrand)
 }
 

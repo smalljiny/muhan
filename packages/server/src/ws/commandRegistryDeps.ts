@@ -3,6 +3,7 @@ import type { LiveWorldWiring } from './liveWorldWiring.js'
 import { assembleItemUseDeps } from './itemUseDeps.js'
 import { assembleDoorDeps } from './doorDeps.js'
 import { assembleShopDeps } from './shopDeps.js'
+import { assembleMerchantDeps } from './merchantDeps.js'
 import { assembleTeachDeps } from './teachDeps.js'
 import { resolveNoSpeakerName, type GameCommandDeps } from './router.js'
 
@@ -26,6 +27,7 @@ export type CommandDepsWiring = Pick<
   | 'readCooldowns'
   | 'pickCooldowns'
   | 'resolveRoomById'
+  | 'objectTemplates'
 >
 
 /**
@@ -33,7 +35,8 @@ export type CommandDepsWiring = Pick<
  *
  * 채팅 화자 이름은 호출자가 넘기는 리졸버를 쓴다. 규칙 명령(move·train·study·teach·attack·cast·get·drop·dropGold·put·take·inventory·flee·hide·upDmg·options·
  * 아이템 사용 — 시전·아이템 명령·이동 deps 조합, 문 명령 — 시전·아이템 명령 deps 조합,
- * 상점 명령 — 시전·아이템 명령 deps와 방 번호 리졸버 조합, 전수 명령 — 시전 deps의 부분집합)
+ * 상점 명령 — 시전·아이템 명령 deps와 방 번호 리졸버 조합, 몬스터 상점 명령 — 시전·아이템 명령 deps와 아이템
+ * 템플릿 인덱스 조합, 전수 명령 — 시전 deps의 부분집합)
  * deps는 묶음에서만 온다 — 묶음이 없으면 미등록(unknown_type)이다. 둘 다 없으면 undefined(채팅은 이름 출처가 없어 미전달).
  * 채팅 은신 해제 헬퍼(#247)도 묶음에서만 온다.
  */
@@ -69,6 +72,7 @@ export function buildGameCommandDeps(
     ),
     door: assembleDoorDeps(wiring.castDeps, wiring.itemDeps, wiring.pickCooldowns),
     shop: assembleShopDeps(wiring.castDeps, wiring.itemDeps, wiring.resolveRoomById),
+    merchant: assembleMerchantDeps(wiring.castDeps, wiring.itemDeps, wiring.objectTemplates),
     inventory: wiring.inventoryDeps,
     flee: wiring.fleeDeps,
     hide: wiring.hideDeps,

@@ -227,6 +227,14 @@ describe('shopService.purchase', () => {
       expect((err as ShopRejectError).reason).toBe('count-limit')
     }
   })
+
+  it('판정 순서(D4): 개수 초과이면서 금화 부족이면 count-limit이다(원본 c10:564 개수 → :577 금화)', () => {
+    const char: BuyerState = { gold: 0, invCount: 151 }
+    const item = makeItem({ value: 100 })
+    expect(() => purchase(char, item)).toThrow(
+      expect.objectContaining({ reason: 'count-limit' }) as Error,
+    )
+  })
 })
 
 /**

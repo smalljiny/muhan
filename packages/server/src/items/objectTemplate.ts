@@ -1,4 +1,4 @@
-import { loadWorldFile, type ObjectProperties } from 'shared'
+import { loadWorldFile, type ItemInstance, type ObjectProperties } from 'shared'
 
 /**
  * object 템플릿 인덱스 — 아이템 번호(objnum)로 스탯 템플릿을 조회하는 seam.
@@ -136,4 +136,39 @@ export function buildObjectTemplateIndex(raw: readonly RawObjectTemplate[]): Obj
 export function loadObjectTemplates(worldRoot?: string): ObjectTemplateIndex {
   const raw = loadWorldFile<RawObjectTemplate[]>('objects.json', worldRoot)
   return buildObjectTemplateIndex(raw)
+}
+
+/**
+ * 템플릿 → 새 아이템 인스턴스(오라클 `load_obj`). 템플릿 번호(`objnum`)는 싣지 않고, `keys`·`contains`는
+ * 새 배열로 만든다. 인챈트·값 변동은 하지 않는다 — 몬스터 소지품 굴림(`carryRoll`)은 이 결과에 덧붙이고,
+ * 몬스터 상점 구입은 그대로 쓴다(스펙 D7).
+ */
+export function instantiateObjectTemplate(
+  template: ObjectTemplate,
+  instanceId: string,
+): ItemInstance {
+  return {
+    instanceId,
+    name: template.name,
+    description: template.description,
+    keys: [...template.keys],
+    type: template.type,
+    value: template.value,
+    weight: template.weight,
+    adjustment: template.adjustment,
+    shotsmax: template.shotsmax,
+    shotscur: template.shotscur,
+    ndice: template.ndice,
+    sdice: template.sdice,
+    pdice: template.pdice,
+    armor: template.armor,
+    wearflag: template.wearflag,
+    magicpower: template.magicpower,
+    magicrealm: template.magicrealm,
+    special: template.special,
+    questnum: template.questnum,
+    flags: template.flags,
+    use_output: template.use_output,
+    contains: [],
+  }
 }

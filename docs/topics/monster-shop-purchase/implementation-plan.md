@@ -58,38 +58,39 @@
   이벤트를 더하고 프로토콜 버전을 33에서 34로 올린다.
   ```
 
-### [ ] Story 2: 몬스터가 판매 목록 carry를 들고 생긴다
+### [x] Story 2: 몬스터가 판매 목록 carry를 들고 생긴다
 - **Type**: tdd
 - **Goal**: 템플릿 스폰과 방에 박힌 몬스터 두 출처 모두 `CreatureInstance.carry`를 생성 때 옮기고, 방에 박힌 몬스터의 `carry`를 변환기와 `rooms.json`에 싣는다(P1·P2).
 - **Tasks**:
-  - [ ] T2.1 — Flip port carry tests to expect carry on room-file monsters
+  - [x] T2.1 — Flip port carry tests to expect carry on room-file monsters
     - `packages/port/convertWorld.carry.test.js`: "rooms.json 번들의 방 몬스터에는 carry 키가 없다"(:56)와 "rooms/*.json … carry가 없어야 한다"(:63)를 "모든 방 몬스터가 길이 10의 정수 배열 `carry`를 싣는다"로 바꾼다. 머리 주석(:6-7)도 고친다.
     - 템플릿 엔트리 케이스(:32-53)는 그대로 둔다.
-  - [ ] T2.2 — Emit carry for room-file monsters in parseCreature
+  - [x] T2.2 — Emit carry for room-file monsters in parseCreature
     - `packages/port/parseRoom.js` `parseCreature`: `readCreature` 결과 뒤, `inventory` 앞에 `carry: readCarry(b, base)`를 둔다. `readCarry`를 import한다.
     - `templates.js` `readCarry` 주석(:89-93)과 `convertWorld.js` 머리 주석(:6-7)에서 "방 파일 몬스터에는 싣지 않는다"를 고친다.
-  - [ ] T2.3 — Regenerate data/world/rooms.json from legacy/muhan
+  - [x] T2.3 — Regenerate data/world/rooms.json from legacy/muhan
     - 스크래치 디렉터리로 변환한다: `node packages/port/convertWorld.js legacy/muhan <scratch>`. 거기서 나온 `rooms.json`만 `data/world/rooms.json`에 복사한다(`rooms/` 방별 파일은 저장소에 두지 않는다).
     - `meta.json`·`objects.json`·`creatures.json`은 바이트가 같아야 한다. 다르면 멈추고 보고한다.
-  - [ ] T2.4 — Verify real-data assumptions for embedded MPURIT monsters
+  - [x] T2.4 — Verify real-data assumptions for embedded MPURIT monsters
     - 다시 만든 `rooms.json`에서 MPURIT(36) 방 몬스터의 `carry`가 앞부터 채워지고 중복이 없는지(스펙 D2 전제) 확인하는 서버 테스트를 더한다(`packages/server/src/world/worldGraph.carry.test.ts` 신규, 실데이터 `loadWorldGraph()` 사용).
     - 확인 결과(몬스터 이름·방 번호·carry)를 Story 보고서에 적는다. 전제가 깨지는 몬스터가 있으면 진행을 멈추고 보고한다.
-  - [ ] T2.5 — Add MPURIT constant and CreatureInstance.carry field
+  - [x] T2.5 — Add MPURIT constant and CreatureInstance.carry field
     - `packages/server/src/world/hexFlags.ts`: `export const MPURIT = 36`(mtype.h 근거 주석, `MTRADE` 옆).
     - `packages/shared/src/worldGraph.ts` `CreatureInstance`: `carry?: readonly number[]`와 JSDoc(콘텐츠·불변, 판매 목록 objnum, 0 = 빈칸, 선택 필드 이유 P1).
-  - [ ] T2.6 — Write failing factory tests for carry on both creature sources
+  - [x] T2.6 — Write failing factory tests for carry on both creature sources
     - `packages/server/src/world/creatureFactory.carry.test.ts`에 케이스를 더한다: `fromTemplate`은 템플릿 `carry`를 새 배열로 옮긴다(굴림기 옵션 유무와 무관), `fromEmbedded`는 소스 `carry`를 새 배열로 옮긴다, 소스에 없으면 `[]`다, 인스턴스끼리 배열을 공유하지 않는다.
-  - [ ] T2.7 — Copy carry in materialize for template and embedded sources
+  - [x] T2.7 — Copy carry in materialize for template and embedded sources
     - `packages/server/src/world/creatureFactory.ts`: `EmbeddedCreatureSource`에 `carry?: readonly number[]`, `materialize`에 `carry` 인자를 더해 `[...(src.carry ?? [])]`로 싣는다. `worldGraph.ts`의 `RawMonster`는 `EmbeddedCreatureSource`를 그대로 쓰므로 타입만 따라온다.
     - 소지품 굴림(`carryRoller`)과 금화 굴림 순서·횟수는 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter @muhan/port test`가 통과한다(바뀐 carry 케이스 포함, 멱등 테스트 `convertWorld.test.js:76` 통과)
-  - [ ] 다시 변환한 스크래치 `rooms.json`과 `data/world/rooms.json`이 바이트 단위로 같다(`cmp <scratch>/rooms.json data/world/rooms.json`가 exit 0)
-  - [ ] `git diff --stat -- data/world`에 `rooms.json`만 나온다(`meta.json`·`objects.json`·`creatures.json` 불변)
-  - [ ] T2.4 테스트가 통과하고, Story 보고서에 방에 박힌 MPURIT 몬스터 목록과 carry가 있다
-  - [ ] T2.6 케이스가 구현 전에 실패했다가 구현 뒤 통과한다
-  - [ ] 기존 소지품 굴림 테스트(`creatureFactory.carry.test.ts`의 기존 케이스, `spawn.permCarry.test.ts`, `randomSpawn.carry.test.ts`, `creatureDeath.carry.test.ts`, `worldRuntime.carry.test.ts`)가 수정 없이 통과한다 — 굴림 순서·횟수 보존
-  - [ ] `pnpm type-check`와 `pnpm test`가 통과한다
+  - [x] `pnpm --filter @muhan/port test`가 통과한다(바뀐 carry 케이스 포함, 멱등 테스트 `convertWorld.test.js:76` 통과)
+  - [x] 다시 변환한 스크래치 `rooms.json`과 `data/world/rooms.json`이 바이트 단위로 같다(`cmp <scratch>/rooms.json data/world/rooms.json`가 exit 0)
+  - [x] `git diff --stat -- data/world`에 `rooms.json`만 나온다(`meta.json`·`objects.json`·`creatures.json` 불변)
+  - [x] T2.4 테스트가 통과하고, Story 보고서에 방에 박힌 MPURIT 몬스터 목록과 carry가 있다
+  - [x] T2.6 케이스가 구현 전에 실패했다가 구현 뒤 통과한다
+  - [x] 기존 소지품 굴림 테스트(`creatureFactory.carry.test.ts`의 기존 케이스, `spawn.permCarry.test.ts`, `randomSpawn.carry.test.ts`, `creatureDeath.carry.test.ts`, `worldRuntime.carry.test.ts`)가 수정 없이 통과한다 — 굴림 순서·횟수 보존
+  - [x] `pnpm type-check`와 `pnpm test`가 통과한다
+- **Done**: 96021f461fed8cef8c21ff893cb3b5c3eb31a672
 - **Commit**: `feat(server): 몬스터가 판매 목록 carry를 들고 생기게 한다`
   ```
   템플릿 스폰과 방에 박힌 몬스터 모두 생성 때 carry를 옮긴다.

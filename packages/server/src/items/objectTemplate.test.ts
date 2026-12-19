@@ -2,9 +2,11 @@ import { describe, it, expect } from 'vitest'
 import { loadWorldFile } from 'shared'
 import {
   buildObjectTemplateIndex,
+  instantiateObjectTemplate,
   loadObjectTemplates,
   type RawObjectTemplate,
 } from './objectTemplate.js'
+import { makeObjectTemplate } from './objectFixtures.testutil.js'
 
 /** 소규모 인메모리 raw 엔트리 팩토리 — 필드 복사·필터를 실파일 의존 없이 검증한다. */
 function rawObject(over: Partial<RawObjectTemplate> = {}): RawObjectTemplate {
@@ -200,5 +202,35 @@ describe('loadObjectTemplates — data/world/objects.json', () => {
     const rawMoney = loadWorldFile<RawObjectTemplate[]>('objects.json').find((o) => o.id === 0)
     expect(money?.shotscur).toBe(rawMoney?.shotscur)
     expect(typeof money?.description).toBe('string')
+  })
+})
+
+describe('instantiateObjectTemplate — 템플릿 → 새 아이템 인스턴스', () => {
+  it('템플릿 필드를 옮기고 objnum은 싣지 않으며 contains는 빈 배열이다', () => {
+    const template = makeObjectTemplate({
+      objnum: 7,
+      name: '단검',
+      keys: ['단', '검'],
+      value: 30,
+      shotscur: 4,
+      use_output: '번쩍',
+    })
+    const item = instantiateObjectTemplate(template, 'inst-1')
+    expect(item).toMatchObject({
+      instanceId: 'inst-1',
+      name: '단검',
+      keys: ['단', '검'],
+      value: 30,
+      shotscur: 4,
+      flags: template.flags,
+      use_output: '번쩍',
+      contains: [],
+    })
+    expect('objnum' in item).toBe(false)
+  })
+
+  it('keys는 새 배열이다(템플릿과 공유하지 않는다)', () => {
+    const template = makeObjectTemplate({ keys: ['a'] })
+    expect(instantiateObjectTemplate(template, 'x').keys).not.toBe(template.keys)
   })
 })

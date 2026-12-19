@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   buyTransition,
   pickupTransition,
+  purchaseTransition,
   takeAllTransition,
   takeSingleTransition,
 } from './flagTransitions.js'
@@ -113,5 +114,16 @@ describe('buyTransition — 상점 구매 복제본(command7.c:213-215)', () => 
 
   it('플래그가 없으면 그대로 돌려준다', () => {
     expect(buyTransition(flagsHex())).toBe(flagsHex())
+  })
+})
+
+describe('purchaseTransition — 몬스터 상점 구입(command10.c:583)', () => {
+  it('플래그를 그대로 돌려준다(원본 load_obj 결과를 그대로 add_obj_crt)', () => {
+    const flags = flagsHex(OPERM2, OPERMT, OTEMPP, OHIDDN, OINVIS, OCONTN)
+    expect(purchaseTransition(flags)).toBe(flags)
+  })
+
+  it('플래그가 없으면 그대로 돌려준다', () => {
+    expect(purchaseTransition(flagsHex())).toBe(flagsHex())
   })
 })
