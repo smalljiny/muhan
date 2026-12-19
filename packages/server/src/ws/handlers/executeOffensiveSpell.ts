@@ -184,8 +184,8 @@ function castAtCreature(
     const caster = toCaster(state)
     return castOffensiveAt(caster, casterId, toCombatant(creature), spell.spellNo, spell.osp, ctx)
   })
-  // 처치자 매혹 목록 정리(creature.c die()의 del_charm_crt) — 등록 객체에 대입해 되쓰기 재조립이 이어받는다.
-  // 사망 seam은 실행 코어 안에서 이미 끝났지만 seam이 charmList를 읽지 않아 순서 차이는 관측되지 않는다.
+  // 처치자 매혹 목록 정리(creature.c die()의 del_charm_crt). 사망 seam이 charmList를 읽지 않아 순서는
+  // 관측되지 않는다 — 실행 코어 뒤, 되쓰기 앞에서 등록 객체 필드에 재대입해 재조립이 이어받는다.
   if (result.kind === 'hit' && result.outcome.died) forgetCharmOnKill(state, creature)
   // 기여자 통지 — 처치 시 사망 seam이 등록한 최신 문서로 시전자 외 수령자에게 1회씩(시전자는 응답으로 받는다).
   notifyContributors(deps, awardedIds, casterId, now)

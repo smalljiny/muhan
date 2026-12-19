@@ -345,7 +345,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 - **관찰자 통지**: 적용 전부와 이혼대법 반탄에 `magic:debuffObserved`를 `broadcastToObservers`로 보낸다(처치가 없어 `killed: false`). spell_fail과 공포 면역은 오라클도 시전자에게만 출력하므로 보내지 않는다. 와이어 형태는 [transport-protocol.md](transport-protocol.md)를 따른다.
 - **핸들러 순서**(`createCastDebuff`): ① 전투상태 순수 조립 → `checkDebuffGates` → (혼동·실명·공포·봉합구) 투명 해제 → 주문명 조회 → ② `resolveDebuffTarget`(거부는 부작용 없이 `error{rule_rejected}`, id 반향) → ③ `combatRegistry.register` → `castDebuff` → ④ `applied`면 `applyDebuffToCreature` → `rule.enmity`면 `registerEnemy` → ⑤ 관찰자 통지 → ⑥ 라이브 엔트리 재조회 → `applyVitals`(MP) → (`applied`) 등록 상태에서 다시 읽어 `nextCastAt = now + spellCooldownSeconds(class)` → `liveRegistry.register` → `refreshCombatState` → `markCharacterDirty` 1회 → ⑦ `[magic:cast(debuffed 또는 failed), character:stats]` 반환. 영역 성장(`applyRealmGrowth`)과 `world:room`은 없다. 디버프는 `offensive_spell`의 `addrealm`을 거치지 않고 처치가 없다.
 - **시계**: `now`는 cast 핸들러가 명령당 1회 읽은 절대 틱(`deps.now()`)이다. autonomic이 `befuddledUntil`·`charmedUntil`을 비교하는 월드 틱과 같은 출처라 타이머가 같은 단위로 만료된다.
-- **범위 밖**: 플레이어 대상 디버프(타인·자기 시전 모두)는 PvP 거부로 막는다. 아이템(scroll·wand·potion) 경로도 다루지 않는다. 투명(PINVIS) 해제는 혼동·실명·공포·봉합구가 오라클대로 하고(위 §투명 해제), 이혼대법·백치술은 오라클도 풀지 않는다.
+- **범위 밖**: 플레이어 대상 디버프(타인·자기 시전 모두)는 PvP 거부로 막는다. 이 절의 핸들러 순서는 CAST 경로이고, 아이템(scroll·wand·potion) 경로는 같은 실행기(`executeDebuffSpell`)를 공유한다(아래 §아이템 경로 (delivery) 분기). 투명(PINVIS) 해제는 혼동·실명·공포·봉합구가 오라클대로 하고(위 §투명 해제), 이혼대법·백치술은 오라클도 풀지 않는다.
 
 #### 버프 주문 경로 (#229)
 
