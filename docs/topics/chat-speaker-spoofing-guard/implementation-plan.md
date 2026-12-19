@@ -119,22 +119,23 @@
   테스트로 일치를 강제한다.
   ```
 
-### [ ] Story 5: PROTOCOL_VERSION을 35로 올림
+### [x] Story 5: PROTOCOL_VERSION을 35로 올림
 - **Type**: tdd
 - **Goal**: `chat:said` 아웃바운드 계약 강화(본문 refine·화자 이름 상한)를 반영해 프로토콜 버전을 34에서 35로 올린다. 다른 토픽의 bump와 병합으로 풀기 쉽도록 bump만 담는다.
 - **Tasks**:
-  - [ ] T5.1 — Update version tests to expect 35 and confirm they fail
+  - [x] T5.1 — Update version tests to expect 35 and confirm they fail
     - `packages/shared/src/protocol/version.test.ts`, `packages/shared/src/protocol/index.test.ts`의 `toBe(34)`
-  - [ ] T5.2 — Bump PROTOCOL_VERSION to 35 in version.ts
-  - [ ] T5.3 — Update version lines in transport-protocol.md
+  - [x] T5.2 — Bump PROTOCOL_VERSION to 35 in version.ts
+  - [x] T5.3 — Update version lines in transport-protocol.md
     - 31행 `PROTOCOL_VERSION = 34` → 35, "직전 bump" 문단을 33→34에서 34→35(#237 `chat:said` 본문 금지 문자 refine·`speakerName` 상한 40)로 바꾸고 기존 33→34 문단은 "그 전 bump"로 내린다
     - 제약사항 절의 "현재 `34`" → `35`, 변경 이력 목록 끝에 `34→35: #237 chat:said 본문 금지 문자 refine, speakerName 상한` 추가
 - **Completion Criteria**:
-  - [ ] `grep -n 'PROTOCOL_VERSION = 35' packages/shared/src/protocol/version.ts`가 1건 출력
-  - [ ] `grep -rn 'toBe(34)' packages/shared/src/protocol --include='*.test.ts'`가 exit 1, 출력 없음
-  - [ ] `grep -n '34→35' docs/specs/transport-protocol.md`가 1건 이상 출력
-  - [ ] `pnpm test` 전체 통과(핸드셰이크 테스트가 상수를 참조하므로 수정 불필요)
-  - [ ] 커밋의 변경 파일이 `docs/topics/` 아래(앞 Story 진행 표시)를 빼면 `version.ts`·`version.test.ts`·`index.test.ts`·`transport-protocol.md` 네 개뿐(`git show --stat HEAD`)
+  - [x] `grep -n 'PROTOCOL_VERSION = 35' packages/shared/src/protocol/version.ts`가 1건 출력
+  - [x] `grep -rn 'toBe(34)' packages/shared/src/protocol --include='*.test.ts'`가 exit 1, 출력 없음
+  - [x] `grep -n '34→35' docs/specs/transport-protocol.md`가 1건 이상 출력
+  - [x] `pnpm test` 전체 통과(핸드셰이크 테스트가 상수를 참조하므로 수정 불필요)
+  - [x] 커밋의 변경 파일이 `docs/topics/` 아래(앞 Story 진행 표시)를 빼면 `version.ts`·`version.test.ts`·`index.test.ts`·`transport-protocol.md` 네 개뿐(`git show --stat HEAD`)
+- **Done**: 4b46c5f3ec27ebb228b55a84364571243d7843c7
 - **Commit**: `feat(shared): PROTOCOL_VERSION을 35로 올린다`
   ```
   chat:said 본문의 제어·서식 문자 거부와 화자 이름 상한으로

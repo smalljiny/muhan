@@ -11,10 +11,12 @@
 // - character:options(설정 목록)·shop:list(상점 품목)·merchant:list(몬스터 상점 선택 목록) 행의 <code>에만
 //   white-space: pre-wrap을 건다 — 여러 줄과 정렬 공백을 접지 않기 위해서다(D13·shop-commands §3.6·
 //   monster-shop-purchase §3.6). 다른 행은 style을 두지 않아 기존 표시(공백 접힘)가 그대로다.
+// - chat:said 행은 ChatSaidLine으로 화자 이름을 본문과 다른 요소로 그린다 — 본문의 머리말 흉내가 화자로 보이지 않게 한다.
 import { memo, useMemo } from 'react'
 import type { ServerEvent } from 'shared/protocol'
 
 import type { LoggedEvent } from '../transport/wsClient'
+import { ChatSaidLine } from './ChatSaidLine'
 import { describeEvent } from './describeEvent'
 
 export interface EventLogProps {
@@ -43,7 +45,7 @@ const EventLogRow = memo(function EventLogRow({ event, selfCharacterId }: EventL
     <li>
       <span>{event.type}</span>{' '}
       <code style={MULTILINE_EVENT_TYPES.has(event.type) ? PRESERVE_WHITESPACE : undefined}>
-        {text}
+        {event.type === 'chat:said' ? <ChatSaidLine event={event} /> : text}
       </code>
     </li>
   )
