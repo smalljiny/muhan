@@ -1,0 +1,74 @@
+import { describe, it, expect } from 'vitest'
+import { clientCommandSchema } from './commands.js'
+import { COMMAND_ORDINAL_MAX, COMMAND_TARGET_MAX } from './payloads.js'
+
+/**
+ * 정보 명령(`info:query`) 계약 테스트(info-compare-status-time 스펙 §3.3).
+ *
+ * 비교(compare)·상태(status)·시간(time)을 action 판별 유니온 하나로 싣는다. compare·status의 target은
+ * 필수지만 빈 문자열을 허용한다(인자 생략은 서버가 원문으로 거부한다, world:door의 exit 선례). time은
+ * strict라 target·ordinal이 오면 스키마가 거부한다. 세 variant 모두 상관 키 id를 선택으로 싣는다(P7).
+ */
+function accepts(command: Record<string, unknown>): boolean {
+  return clientCommandSchema.safeParse(command).success
+}
+
+describe('clientCommandSchema (info:query)', () => {
+  it.each([
+    { type: 'info:query', action: 'compare', target: '장검' },
+    { type: 'info:query', action: 'compare', target: '' },
+    { type: 'info:query', action: 'compare', target: '장검', ordinal: 2 },
+    { type: 'info:query', action: 'status', target: '오크', id: 'q1' },
+    { type: 'info:query', action: 'status', target: '' },
+    { type: 'info:query', action: 'time' },
+    { type: 'info:query', action: 'time', id: 'q2' },
+  ])('유효한 명령을 받는다: %o', (command) => {
+    expect(accepts(command)).toBe(true)
+  })
+
+  it.each([
+    ['target', '장검'],
+    ['ordinal', 1],
+  ] as const)('time에 %s가 있으면 거부한다(strict)', (field, value) => {
+    expect(accepts({ type: 'info:query', action: 'time', [field]: value })).toBe(false)
+  })
+
+  it.each(['compare', 'status'] as const)('%s에 target이 없으면 거부한다', (action) => {
+    expect(accepts({ type: 'info:query', action })).toBe(false)
+    expect(accepts({ type: 'info:query', action, ordinal: 1 })).toBe(false)
+  })
+
+  it.each(['compare', 'status'] as const)('%s의 ordinal은 1..99 정수만 받는다', (action) => {
+    const base = { type: 'info:query', action, target: '장검' }
+    expect(accepts({ ...base, ordinal: 1 })).toBe(true)
+    expect(accepts({ ...base, ordinal: COMMAND_ORDINAL_MAX })).toBe(true)
+    expect(accepts({ ...base, ordinal: 0 })).toBe(false)
+    expect(accepts({ ...base, ordinal: 100 })).toBe(false)
+    expect(accepts({ ...base, ordinal: 1.5 })).toBe(false)
+  })
+
+  it.each(['compare', 'status'] as const)('%s의 target 길이 상한을 지킨다', (action) => {
+    const base = { type: 'info:query', action }
+    expect(accepts({ ...base, target: 'a'.repeat(COMMAND_TARGET_MAX) })).toBe(true)
+    expect(accepts({ ...base, target: 'a'.repeat(COMMAND_TARGET_MAX + 1) })).toBe(false)
+  })
+
+  it('target 33자를 거부한다', () => {
+    expect(COMMAND_TARGET_MAX).toBe(32)
+    expect(accepts({ type: 'info:query', action: 'status', target: '가'.repeat(33) })).toBe(false)
+  })
+
+  it('알 수 없는 action과 action 누락을 거부한다', () => {
+    expect(accepts({ type: 'info:query', action: 'look', target: '오크' })).toBe(false)
+    expect(accepts({ type: 'info:query', target: '오크' })).toBe(false)
+  })
+
+  it('여분 필드를 거부한다', () => {
+    expect(accepts({ type: 'info:query', action: 'compare', target: '장검', extra: 1 })).toBe(false)
+  })
+
+  it('파싱 결과는 입력 필드를 그대로 싣는다', () => {
+    const command = { type: 'info:query', action: 'compare', target: '장검', ordinal: 2, id: 'q1' }
+    expect(clientCommandSchema.parse(command)).toEqual(command)
+  })
+})

@@ -54,6 +54,7 @@ import {
   merchantObservedEventSchema,
   merchantResultEventSchema,
 } from './merchantEvents.js'
+import { infoResultEventSchema } from './infoEvents.js'
 
 /**
  * 주문 지식 비트마스크의 바이트 폭 — `progress:studied`의 `spells` 길이와 `spellNo` 상한이 함께 파생한다.
@@ -520,6 +521,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   merchantListEventSchema,
   merchantResultEventSchema,
   merchantObservedEventSchema,
+  // 정보 명령 결과(info-compare-status-time §3.3) — action 판별 유니온, 수신 범위는 infoEvents.ts 머리말이 담당한다.
+  infoResultEventSchema,
   // 투명 해제 통지(#229) — 투명(PINVIS)한 플레이어가 공격 주문·디버프 4종·근접 공격으로 투명이 풀린 순간 그
   // 방 점유자 전원(본인 포함)에게 1건씩 발생한다. 본인 몫은 시전·공격 핸들러 응답 배열의 첫 이벤트로 가고, 방
   // 송신은 본인을 제외한 점유자에게 간다(중복 수신 없음). 해제 지점별 원문이 달라 cause로 가른다(offensive는 공격 주문,

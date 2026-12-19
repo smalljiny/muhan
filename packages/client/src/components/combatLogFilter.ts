@@ -59,6 +59,7 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'merchant:list': false,
   'merchant:result': false,
   'merchant:observed': false,
+  'info:result': false,
   'world:stealthFailed': false,
   'chat:said': false,
   'progress:trained': false,

@@ -278,3 +278,102 @@ describe('EventLog chat:said speaker element', () => {
     expect(within(item).getByTestId('chat-speaker')).toHaveTextContent(/^가람$/)
   })
 })
+
+// 정보 명령 결과 행은 줄바꿈·정렬 공백을 보존하고, 상태(status) 행만 <li>에 색 단계 클래스와 글자색을 건다
+// (info-compare-status-time 스펙 §3.2, 계획 P5).
+describe('EventLog info:result rows', () => {
+  const statusEvent: ServerEvent = {
+    type: 'info:result',
+    action: 'status',
+    name: '오크',
+    cells: 13,
+    tier: 'cyan',
+  }
+  const compareEvent: ServerEvent = {
+    type: 'info:result',
+    action: 'compare',
+    item: '장검',
+    kind: 'weapon',
+    minLevel: null,
+    perClass: { fighter: 27, assassinThief: 39, paladinRanger: 42, others: 48 },
+  }
+  const timeEvent: ServerEvent = {
+    type: 'info:result',
+    action: 'time',
+    gameHour: 13,
+    realTimeMs: new Date(2026, 11, 20, 9, 5, 3).getTime(),
+  }
+
+  function codeOf(item: HTMLElement): HTMLElement {
+    const code = item.querySelector('code')
+    expect(code).not.toBeNull()
+    return code as HTMLElement
+  }
+
+  // jsdom은 요소의 색 이름을 rgb()로 정규화하므로 같은 정규화를 거친 기대값과 비교한다.
+  function normalizedColor(color: string): string {
+    const probe = document.createElement('span')
+    probe.style.color = color
+    expect(probe.style.color).not.toBe('')
+    return probe.style.color
+  }
+
+  it('sets the hp-bar-cyan class and darkcyan color on the status row and keeps its bar spaces', () => {
+    render(<EventLog events={logged([statusEvent])} />)
+
+    const item = screen.getByRole('listitem')
+    expect(item).toHaveClass('hp-bar-cyan')
+    expect(item.style.color).toBe(normalizedColor('darkcyan'))
+    const code = codeOf(item)
+    expect(code).toHaveStyle({ whiteSpace: 'pre-wrap' })
+    expect(code.textContent).toBe(`오크 : [${'='.repeat(13)}  ]`)
+  })
+
+  it.each([
+    ['cyan', 'darkcyan'],
+    ['green', 'green'],
+    ['yellow', 'darkgoldenrod'],
+    ['magenta', 'darkmagenta'],
+    ['red', 'red'],
+  ] as const)('sets the hp-bar-%s class with color %s on the status row', (tier, color) => {
+    render(<EventLog events={logged([{ ...statusEvent, tier }])} />)
+
+    const item = screen.getByRole('listitem')
+    expect(item.className).toBe(`hp-bar-${tier}`)
+    expect(item.style.color).toBe(normalizedColor(color))
+  })
+
+  it('applies pre-wrap to compare and time rows without a class or style on their <li>', () => {
+    render(<EventLog events={logged([compareEvent, timeEvent])} />)
+
+    const items = screen.getAllByRole('listitem')
+    expect(codeOf(items[0] as HTMLElement).textContent).toBe(
+      '장검은(는) 검사는 27레벨, 자객 도둑은 39레벨, 무사 포졸은 42레벨,\n권법가 불제자 도술사는 48레벨부터 사용할 수 있습니다.',
+    )
+    expect(codeOf(items[1] as HTMLElement).textContent).toBe(
+      '현재 시간: 오후 1시.\n실제 시간: 2026-12-20 09:05:03.',
+    )
+    for (const item of items) {
+      expect(codeOf(item)).toHaveStyle({ whiteSpace: 'pre-wrap' })
+      expect(item.getAttribute('class')).toBeNull()
+      expect(item.getAttribute('style')).toBeNull()
+    }
+  })
+
+  it('keeps shop:list pre-wrap and leaves other rows without class, style, or white-space', () => {
+    const events: ServerEvent[] = [
+      statusEvent,
+      { type: 'shop:list', items: [{ name: '단검', price: 30 }] },
+      { type: 'debug:echo:result', text: '퐁' },
+    ]
+    render(<EventLog events={logged(events)} />)
+
+    const items = screen.getAllByRole('listitem')
+    expect(codeOf(items[1] as HTMLElement)).toHaveStyle({ whiteSpace: 'pre-wrap' })
+    expect(codeOf(items[2] as HTMLElement).style.whiteSpace).toBe('')
+    for (const item of items.slice(1)) {
+      expect(item.getAttribute('class')).toBeNull()
+      expect(item.getAttribute('style')).toBeNull()
+    }
+  })
+})

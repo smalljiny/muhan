@@ -13,11 +13,14 @@ const resolveFromExplicit = (_id: string): string | undefined => '명시이름'
 // 핸들러 deps는 조립 함수가 참조만 옮기므로 식별 가능한 표지 객체로 충분하다.
 const wiring = {
   liveWorldBinding: { resolveCharacterName: resolveFromWiring },
-  moveDeps: { tag: 'move', tryMoveDeps: { tag: 'tryMove', resolveRoom: () => undefined } },
+  moveDeps: {
+    tag: 'move',
+    tryMoveDeps: { tag: 'tryMove', resolveRoom: () => undefined, currentHour: () => 13 },
+  },
   trainDeps: { tag: 'train' },
   studyDeps: { tag: 'study' },
   attackDeps: { tag: 'attack' },
-  castDeps: { tag: 'cast' },
+  castDeps: { tag: 'cast', liveRegistry: { tag: 'live' }, resolveRoomCreature: () => undefined },
   getDeps: { tag: 'get' },
   itemDeps: {
     tag: 'item',
@@ -101,6 +104,14 @@ describe('buildGameCommandDeps', () => {
     expect(deps?.merchant?.markObjectDirty).toBe(wiring.itemDeps.markObjectDirty)
     expect(deps?.merchant?.markCharacterDirty).toBe(wiring.itemDeps.markCharacterDirty)
     expect(deps?.merchant?.newObjectId).toBe(wiring.itemDeps.newObjectId)
+  })
+
+  it('묶음이 있으면 정보 명령 묶음을 싣는다 — 방 몬스터 리졸버와 게임 시각은 묶음의 참조 그대로다', () => {
+    const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
+
+    expect(deps?.info?.resolveRoomCreature).toBe(wiring.castDeps.resolveRoomCreature)
+    expect(deps?.info?.currentHour).toBe(wiring.moveDeps.tryMoveDeps.currentHour)
+    expect(deps?.info?.liveRegistry).toBe(wiring.castDeps.liveRegistry)
   })
 
   it('묶음이 있으면 전수 명령 묶음을 싣는다 — 모든 seam이 시전 deps의 참조 그대로다', () => {

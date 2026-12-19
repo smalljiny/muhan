@@ -40,6 +40,12 @@ export {
   merchantResultEventSchema,
   merchantObservedEventSchema,
 } from './merchantEvents.js'
+export {
+  infoResultEventSchema,
+  hpBarTierSchema,
+  type InfoResultEvent,
+  type HpBarTier,
+} from './infoEvents.js'
 export { itemUseVerbSchema, type ItemUseVerb } from './inventoryItemView.js'
 export {
   serverEventSchema,

@@ -1,11 +1,19 @@
 import { bonusOf, type ExitEdge, type RoomNode } from 'shared'
 import { hasFlag, XCLOSD, XINVIS, XNOSEE, XSECRT } from './door.js'
-import { F_ISSET, MPGUAR, PDINVI, PINVIS } from './hexFlags.js'
+import { F_ISSET, MPGUAR, PDINVI, PFLYSP, PINVIS, PLEVIT } from './hexFlags.js'
 import {
   isFightingInRoom,
   isRoomFull,
   isTimeBlocked,
   MOVE_GATE_CLASS,
+  MOVE_GATE_MALE,
+  type MoveGateActor,
+  XCLIMB,
+  XDCLIM,
+  XFEMAL,
+  XFLYSP,
+  XMALES,
+  XNAKED,
   XPGUAR,
 } from './moveGates.js'
 
@@ -13,7 +21,9 @@ import {
  * 도망 순수 계층 — 오라클 command7.c `flee()`의 출구 선택 루프와 도착 판정을 부작용 없는 함수로 옮긴다.
  *
  * 출구 루프(`selectFleeExit`): 출구를 앞에서부터 보며
- *   1. 후보가 아닌 출구는 건너뛴다(G3a 필터: XCLOSD, XINVIS(PDINVI 없을 때), XSECRT, XNOSEE, 시간, 경비).
+ *   1. 후보가 아닌 출구는 건너뛴다(G3a 필터: XCLOSD, 등반(XCLIMB·XDCLIM, PLEVIT 없을 때), 무소지(XNAKED, 소지
+ *      무게 > 0), 성별(XFEMAL·남성, XMALES·남성 아님), 비행(XFLYSP, PFLYSP 없을 때), XINVIS(PDINVI 없을 때),
+ *      XSECRT, XNOSEE, 시간, 경비).
  *   2. 후보에 닿으면 `ply_is_attacking`을 검사하고, 거짓이면 "누구에게서 도망가시려구요?"로 끝난다.
  *      판정은 출구와 무관한 상수라 첫 후보에서 한 번만 본다(D4). 후보가 0개면 검사 없이 실패한다.
  *   3. `mrand(1,100) < 65 + bonus[dex]*5`면 그 출구로 정한다. 실패하면 다음 출구로 간다(D3). 앞쪽 출구일수록
@@ -25,9 +35,6 @@ import {
  *
  * known-divergence:
  *   - D2: 루프 앞의 대기 검사(`t < MAX(LT_ATTCK, LT_SPELL ltime)`)는 과거 시각 비교라 죽은 분기다. 이식하지 않는다.
- *   - D6: 등반(XCLIMB·XDCLIM)·무소지(XNAKED)·성별(XFEMAL·XMALES)·비행(XFLYSP) 필터는 적용하지 않는다. 비행·성별·
- *     무소지는 이동 게이트에서 강제되지만 도망 후보 필터에는 적용하지 않아 이동과 도망이 갈린다. 등반은 이동
- *     게이트에서도 stub이다(#199 후속).
  *   - D8: 방 추적(`rom_ptr->track`, RPTRAK)을 기록하지 않는다. 포트에 track 필드·소비자가 없다.
  *   - D9: exit flag 52(4바이트 exit flags 범위 밖)를 읽지 않는다. 그 뒤의 `mrand(1,5) < 2` 굴림도 없다.
  *   - D16: dangling 출구(대상 방 없음)도 후보에서 빼지 않는다. 선택 뒤 도착 판정이 되돌린다.
@@ -39,16 +46,18 @@ import {
 export type FleeRollRng = (min: number, max: number) => number
 
 /**
- * 도망자 최소 shape.
+ * 도망자 최소 shape. `characterId`·`class`·`flags`·`gender`·`carriedWeight`는 `MoveGateActor`와 같은 값·의미다
+ * (이동 핸들러와 같은 출처). 도망 쪽 용도:
  *   - characterId: 출발 방 몬스터 `enemies`와 대조해 전투 여부를 본다.
  *   - class: 경비 필터의 class < CARETAKER 조건.
- *   - flags: P-flag 16자 hex(`composeCharacterFlags` 합성값). PDINVI·PINVIS를 읽는다.
+ *   - flags: PLEVIT·PFLYSP·PDINVI·PINVIS를 읽는다.
+ *   - gender·carriedWeight: 성별·무소지 필터가 읽는다.
  *   - dexterity: 굴림 임계 `65 + bonusOf(dex)*5`.
  */
-export type FleeActor = {
-  readonly characterId: string
-  readonly class: number
-  readonly flags: string
+export type FleeActor = Pick<
+  MoveGateActor,
+  'characterId' | 'class' | 'flags' | 'gender' | 'carriedWeight'
+> & {
   readonly dexterity: number
 }
 
@@ -84,10 +93,26 @@ function isGuarded(exit: ExitEdge, room: RoomNode, actor: FleeActor): boolean {
   return room.creatures.some((creature) => F_ISSET(creature.flags, MPGUAR))
 }
 
-/** G3a 후보 필터 — 오라클 루프의 `continue` 조건 중 이식 대상(D6 제외)을 원본 순서로 본다. */
+/**
+ * 몸 조건 필터 — 등반(XCLIMB·XDCLIM && !PLEVIT) → 무소지(XNAKED && 소지 무게 > 0) → XFEMAL && 남성 →
+ * XMALES && 남성 아님 → 비행(XFLYSP && !PFLYSP). 오라클 command7.c flee 루프의 XCLOSD 다음 순서 그대로다.
+ * 판정식은 이동 게이트와 같지만 등반은 낙상 없는 단순 제외다.
+ */
+function isBodyBlocked(exit: ExitEdge, actor: FleeActor): boolean {
+  const climb = hasFlag(exit.flags, XCLIMB) || hasFlag(exit.flags, XDCLIM)
+  if (climb && !F_ISSET(actor.flags, PLEVIT)) return true
+  if (hasFlag(exit.flags, XNAKED) && actor.carriedWeight > 0) return true
+  const male = actor.gender === MOVE_GATE_MALE
+  if (hasFlag(exit.flags, XFEMAL) && male) return true
+  if (hasFlag(exit.flags, XMALES) && !male) return true
+  return hasFlag(exit.flags, XFLYSP) && !F_ISSET(actor.flags, PFLYSP)
+}
+
+/** G3a 후보 필터 — 오라클 루프의 `continue` 조건 1~8 전체를 원본 순서로 본다. */
 function isFleeCandidate(exit: ExitEdge, input: FleeExitInput): boolean {
   const { actor } = input
   if (hasFlag(exit.flags, XCLOSD)) return false
+  if (isBodyBlocked(exit, actor)) return false
   if (!F_ISSET(actor.flags, PDINVI) && hasFlag(exit.flags, XINVIS)) return false
   if (hasFlag(exit.flags, XSECRT)) return false
   if (hasFlag(exit.flags, XNOSEE)) return false
