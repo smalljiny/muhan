@@ -9,8 +9,9 @@ import { F_ISSET, MDINVI, MPGUAR, PFLYSP, PINVIS, PSILNC } from './hexFlags.js'
  *   원본 `move()`(command2.c:284)는 정규화된 출구명 이후 ~20단 게이트를 순서대로 평가하고,
  *   하나라도 걸리면 즉시 거부·이동 취소한다. 본 이식은 그 순서(콘텐츠)를 보존하되 각 게이트를
  *   부수효과 없는 순수 predicate로 만든다. 강제 게이트는 실 거부하고, 입력 에픽 대기 게이트는
- *   순서상 자리만 지키는 pass-through stub이다. 침묵(2)·전투(3)·비행(6)·경비(9)·레벨(15·16)은 이동자
- *   level·class·flags와 출발 방을 입력으로 받아 강제한다(침묵은 PSILNC, 비행은 XFLYSP 출구의 PFLYSP).
+ *   순서상 자리만 지키는 pass-through stub이다. 침묵(2)·전투(3)·비행(6)·경비(9)·성별(10·11)·무소지(12)·
+ *   레벨(15·16)은 이동자 level·class·flags·gender·carriedWeight와 출발 방을 입력으로 받아 강제한다(침묵은
+ *   PSILNC, 비행은 XFLYSP 출구의 PFLYSP, 성별은 XFEMAL·XMALES 출구의 gender, 무소지는 XNAKED 출구의 소지 무게).
  *
  * 문구: 오라클 문구 끝의 마침표는 빼고 옮긴다(기존 게이트 문구 관례 — "문이 잠겨 있습니다" 등).
  *   `%M%j`의 조사 선택 유틸이 서버에 없어 경비 문구는 `이(가)`를 고정 병기한다(get.ts 관례).
@@ -30,8 +31,14 @@ import { F_ISSET, MDINVI, MPGUAR, PFLYSP, PINVIS, PSILNC } from './hexFlags.js'
 // ── 신규 플래그 비트 상수 (mtype.h 오라클 검증 완료) ──────────────────────────
 // XLOCKD·XCLOSD·hasFlag는 door.ts에서 재사용한다(중복 정의 금지). 아래는 이 모듈 신규 상수다.
 
+/** 무소지 출구 — exit.flags 비트 7(XNAKED, mtype.h:536). 소지 무게가 있는 이동자는 지나지 못한다. */
+export const XNAKED = 7
 /** 비행 전용 출구 — exit.flags 비트 11(XFLYSP, mtype.h:540). PFLYSP 없는 이동자는 지나지 못한다. */
 export const XFLYSP = 11
+/** 여성 전용 출구 — exit.flags 비트 12(XFEMAL, mtype.h:541). 남성 이동자는 지나지 못한다. */
+export const XFEMAL = 12
+/** 남성 전용 출구 — exit.flags 비트 13(XMALES, mtype.h:542). 남성이 아닌 이동자는 지나지 못한다. */
+export const XMALES = 13
 /** 야간 전용 출구 — exit.flags 비트 16(32비트 배열). 낮에는 닫혀 있다. */
 export const XNGHTO = 16
 /** 주간 전용 출구 — exit.flags 비트 17(32비트 배열). 밤에는 닫혀 있다. */
@@ -49,6 +56,13 @@ export const MOVE_GATE_CLASS = {
   CARETAKER: 10,
   SUB_DM: 11,
 } as const
+
+/**
+ * 남성 성별 값 — 캐릭터 문서 `gender`의 1(남)/2(여) 규약. 원본 PMALES(mtype.h:357)에 대응한다.
+ * 게이트 모듈은 아이템 계층을 import하지 않으므로 로컬 상수로 두고, 테스트가 아이템 플래그 모듈의 `MALE`과
+ * 같음을 단언한다.
+ */
+export const MOVE_GATE_MALE = 1
 
 // 주의: 아래 방 플래그는 room.flags(8바이트=64비트) 배열을 읽는다. XNGHTO(16, 출구)와
 // RTHREE(16, 방)는 비트 번호가 같지만 서로 다른 flags 배열이라 충돌하지 않는다.
@@ -72,12 +86,17 @@ export const RTHREE = 16
  *   - level·class: 레벨 게이트(15·16)와 경비·레벨 class 면제가 읽는다.
  *   - flags: P-flag 16자 hex. 호출부가 `composeCharacterFlags(character, now)`로 합성한다. 침묵 게이트가
  *     PSILNC, 비행 게이트가 PFLYSP, 경비 게이트가 PINVIS를 읽는다.
+ *   - gender: 라이브 문서 `gender`(1=남·2=여). 성별 게이트가 읽으며 `=== MOVE_GATE_MALE`만 남성이다
+ *     (미설정 undefined는 남성 아님 — 원본 PMALES 미세팅과 같다).
+ *   - carriedWeight: `carryState(live, flags).weightCarried`(착용품 포함) = 오라클 `weight_ply`. 무소지 게이트가 읽는다.
  */
 export type MoveGateActor = {
   readonly characterId: string
   readonly level: number
   readonly class: number
   readonly flags: string
+  readonly gender: number | undefined
+  readonly carriedWeight: number
 }
 
 /**
@@ -207,6 +226,33 @@ export function guardGate(input: MoveGateInput): MoveGateResult {
 }
 
 /**
+ * 10·11 성별 — XFEMAL 출구에서 남성이면(command2.c:428), XMALES 출구에서 남성이 아니면(:433) 거부한다.
+ * 남성 판정은 `gender === MOVE_GATE_MALE`이며 미설정은 남성이 아니다. §3.3가 두 검사를 한 행으로 묶으므로
+ * XFEMAL을 먼저(원본 순서) 평가한다. XFEMAL 문구는 오라클이 마침표로 끝나지 않아 그대로 옮기고,
+ * XMALES 문구는 끝의 마침표를 뺀다(모듈 문구 관례).
+ */
+export function genderGate(input: MoveGateInput): MoveGateResult {
+  const male = input.actor.gender === MOVE_GATE_MALE
+  if (hasFlag(input.exit.flags, XFEMAL) && male) {
+    return { ok: false, reason: '여성만 들어갈수 있습니다. 여탕인가~~' }
+  }
+  if (hasFlag(input.exit.flags, XMALES) && !male) {
+    return { ok: false, reason: '남성만 들어갈수 있습니다' }
+  }
+  return PASS
+}
+
+/**
+ * 12 무소지 — XNAKED 출구에서 소지 무게(`weight_ply`)가 0보다 크면 거부한다(command2.c:438).
+ * 문구는 오라클 "뭘 가지고는 들어갈수 없습니다." 끝의 마침표를 뺀 것이다(모듈 문구 관례).
+ */
+export function nakedGate(input: MoveGateInput): MoveGateResult {
+  return hasFlag(input.exit.flags, XNAKED) && input.actor.carriedWeight > 0
+    ? { ok: false, reason: '뭘 가지고는 들어갈수 없습니다' }
+    : PASS
+}
+
+/**
  * 15·16 레벨 — 도착 방의 lolevel·hilevel로 이동자 level을 제한한다(command2.c:509·514).
  *
  * lolevel > level이고 class < INVINCIBLE이면 거부한다. 그렇지 않으면 hilevel이 0이 아니고
@@ -296,8 +342,8 @@ const MOVE_DEPARTURE_GATES: readonly MoveGate[] = [
   { name: '비행', evaluate: flightGate }, // 6 XFLYSP 강제
   { name: '시간', evaluate: timeGate }, // 7·8 XNGHTO/XDAYON 강제(G2)
   { name: '경비', evaluate: guardGate }, // 9 XPGUAR+MPGUAR 강제
-  { name: '성별', evaluate: passStub }, // 10·11 XFEMAL/XMALES — E5
-  { name: '무소지', evaluate: passStub }, // 12 XNAKED — E5/E6
+  { name: '성별', evaluate: genderGate }, // 10·11 XFEMAL/XMALES 강제
+  { name: '무소지', evaluate: nakedGate }, // 12 XNAKED 강제
   { name: '등반', evaluate: passStub }, // 13 XCLIMB/XREPEL — E5/E6
 ]
 

@@ -4,6 +4,7 @@ import type { ActorContext } from '../actorContext.js'
 import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import { tryMove, type TryMoveActor, type TryMoveDeps } from '../../world/tryMove.js'
 import { composeCharacterFlags } from '../../character/flags.js'
+import { carryState } from '../../items/carryState.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import { projectRoomView } from '../../world/roomView.js'
 import type { ResolveActorFlags } from '../../world/occupantVisibility.js'
@@ -19,7 +20,7 @@ import { makeErrorEvent } from '../serverEvent.js'
  * 통일하는 타입 좁힌 헬퍼다(부분 스냅샷은 타입 에러 — markCharacterDirty.ts 참조).
  * `resolveCharacterName`은 도착 방 점유자 characterId를 표시 이름으로 바꾸는 seam으로, 진입 경로
  * (`LiveWorldBinding.resolveCharacterName`)와 **같은 인스턴스**를 공유한다(liveWorldWiring 불변식 #3).
- * `now`는 현재 절대 틱 시계로, 이동 게이트(경비 PINVIS)가 읽는 P-flag를
+ * `now`는 현재 절대 틱 시계로, 이동 게이트(침묵 PSILNC·비행 PFLYSP·경비 PINVIS)가 읽는 P-flag를
  * `composeCharacterFlags(character, now)`로 합성하는 기준 시각이다(번들 시계와 같은 인스턴스).
  */
 export interface MoveHandlerDeps {
@@ -39,6 +40,10 @@ export interface MoveHandlerDeps {
  * 오직 registry 엔트리에서 읽고, actor(accountId/characterId만 보유, 방 필드 없음)에서 읽지 않는다(D2).
  * 방향 별칭·단축키 해석은 클라이언트 책임이라(D-B) 서버는 해석된 최종 `direction` 문자열만 받아
  * mode를 `directional`로 고정한다(flee/sneak/named를 노출하지 않는다).
+ *
+ * 이동 게이트가 읽는 값: 라이브 문서의 level·class·성별(`gender`, 미설정은 남성 아님)·`stats[dexterity]`,
+ * `deps.now()` 시각으로 1회 합성한 P-flag(침묵·비행·경비), 라이브 인벤토리 `carryState(live, flags).weightCarried`
+ * 소지 무게(무소지 게이트, 오라클 `weight_ply`)다.
  *
  * 점유자 재배치·leave/join 방송·leave/enter 훅은 `tryMove`가 담당한다(`relocateOccupant`, tryMove.ts:200-213) —
  * 핸들러는 occupants Set을 건드리지 않고, 성공 시 `live.character.currentRoom`만 in-place 갱신
@@ -79,15 +84,20 @@ export function createMoveHandler(deps: MoveHandlerDeps): CommandHandler {
     }
 
     // (3) currentRoom은 오직 registry 엔트리에서 얻는다(D2 — actor에는 방 필드가 없다).
-    //     이동 게이트(전투·경비·레벨)가 읽는 level·class·flags도 라이브 문서에서 싣는다.
-    //     flags는 deps.now() 시각으로 1회 합성한다(경비 게이트의 PINVIS).
+    //     이동 게이트(전투·경비·레벨·성별·무소지)가 읽는 level·class·flags·gender도 라이브 문서에서 싣는다.
+    //     flags는 deps.now() 시각으로 1회 합성한다(침묵 PSILNC·비행 PFLYSP·경비 PINVIS). 소지 무게는 라이브
+    //     인벤토리의 carryState(착용품 포함, 오라클 weight_ply)에서 얻는다(무소지 게이트). 성별 미설정은 그대로
+    //     undefined로 넘겨 남성이 아니게 한다(성별 게이트).
+    const flags = composeCharacterFlags(live.character, deps.now())
     const moveActor: TryMoveActor = {
       characterId: actor.characterId,
       currentRoomId: live.character.currentRoom,
       level: live.character.level,
       class: live.character.class,
-      flags: composeCharacterFlags(live.character, deps.now()),
+      flags,
       dexterity: live.character.stats[StatIndex.dexterity],
+      gender: live.character.gender,
+      carriedWeight: carryState(live, flags).weightCarried,
     }
 
     // (4) 통합 이동 — mode는 directional 고정(D-B). tryMove가 점유자 재배치·방송·훅을 담당한다.

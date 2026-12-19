@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { SPELL_NO, type Character, type RoomNode } from 'shared'
 import { XLOCKD, XSECRT } from '../../world/door.js'
 import { OHIDDN, MINVIS, MPGUAR } from '../../world/hexFlags.js'
-import { XPGUAR } from '../../world/moveGates.js'
+import { XFEMAL, XFLYSP, XNAKED, XPGUAR } from '../../world/moveGates.js'
 import { noopReleaseStealth, type TryMoveDeps } from '../../world/tryMove.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { createStealthRelease } from '../stealthRelease.js'
@@ -15,6 +15,7 @@ import {
   makeItem,
   makeCreature,
 } from '../../world/roomFixtures.testutil.js'
+import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 import type { ActorContext } from '../actorContext.js'
 import { createMoveHandler, type MoveHandlerDeps } from './move.js'
 import { dispatch, createCommandRegistry } from '../router.js'
@@ -381,6 +382,75 @@ describe('createMoveHandler', () => {
         type: 'error',
         code: 'rule_rejected',
         message: '문지기이(가) 당신의 길을 막습니다',
+      })
+    })
+  })
+
+  describe('이동 게이트 — 성별·무소지·비행 (이동자 입력 배선)', () => {
+    // 출발 방 100의 '동' 출구에 bits를 세팅하고, 주어진 라이브 엔트리로 이동시킨다.
+    const moveThrough = (bits: number[], live: LiveCharacter) => {
+      const dest = makeRoom(200, [makeExitTo('서', 100)])
+      const source = makeRoom(100, [makeExitTo('동', 200, exitFlags(...bits))], ['me'])
+      const { handler } = makeHandler([source, dest], { liveRegistry: { get: vi.fn(() => live) } })
+      return handler({ type: 'world:move', direction: '동' }, actor)
+    }
+
+    it('XNAKED 출구에서 인벤토리에 무게 있는 아이템이 있으면 rule_rejected다(carryState 소지 무게)', () => {
+      const live: LiveCharacter = {
+        character: makeCharacter(100),
+        inventory: [makeObjectInstance({ name: '돌', weight: 5 })],
+      }
+      expect(moveThrough([XNAKED], live)).toEqual({
+        type: 'error',
+        code: 'rule_rejected',
+        message: '뭘 가지고는 들어갈수 없습니다',
+      })
+      expect(live.character.currentRoom).toBe(100)
+    })
+
+    it('XNAKED 출구라도 인벤토리가 비었으면 이동한다', () => {
+      expect(moveThrough([XNAKED], makeLive(100))).toEqual(ROOM_200_ARRIVAL_EVENT)
+    })
+
+    it('XFEMAL 출구에서 gender 1(남성)이면 rule_rejected다(라이브 문서 gender)', () => {
+      const live: LiveCharacter = {
+        character: { ...makeCharacter(100), gender: 1 },
+        inventory: [],
+      }
+      expect(moveThrough([XFEMAL], live)).toEqual({
+        type: 'error',
+        code: 'rule_rejected',
+        message: '여성만 들어갈수 있습니다. 여탕인가~~',
+      })
+    })
+
+    it('XFEMAL 출구에서 gender 미설정이면 남성이 아니라 이동한다', () => {
+      expect(moveThrough([XFEMAL], makeLive(100))).toEqual(ROOM_200_ARRIVAL_EVENT)
+    })
+
+    it('XFLYSP 출구는 합성 flags의 PFLYSP를 읽는다 — 비상술 버프가 활성이면 지나고, 만료면 막힌다', () => {
+      const run = (nowTick: number) => {
+        const dest = makeRoom(200, [makeExitTo('서', 100)])
+        const source = makeRoom(100, [makeExitTo('동', 200, exitFlags(XFLYSP))], ['me'])
+        const live: LiveCharacter = {
+          character: {
+            ...makeCharacter(100),
+            buffs: { [String(SPELL_NO.SFLYSP)]: { until: 100 } },
+          },
+          inventory: [],
+        }
+        const { handler } = makeHandler([source, dest], {
+          liveRegistry: { get: vi.fn(() => live) },
+          now: () => nowTick,
+        })
+        return handler({ type: 'world:move', direction: '동' }, actor)
+      }
+
+      expect(run(100)).toEqual(ROOM_200_ARRIVAL_EVENT)
+      expect(run(101)).toMatchObject({
+        type: 'error',
+        code: 'rule_rejected',
+        message: '그 쪽으로는 날아서 가야 될것 같군요',
       })
     })
   })

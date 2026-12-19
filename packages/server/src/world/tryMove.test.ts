@@ -14,13 +14,20 @@ import {
 } from './tryMove.js'
 import { flagsHex, makeCreature } from './roomFixtures.testutil.js'
 import { MPGUAR, PBLIND, PHIDDN } from './hexFlags.js'
-import { XPGUAR } from './moveGates.js'
+import { XMALES, XNAKED, XPGUAR } from './moveGates.js'
 
 // ── 테스트 픽스처 팩토리 ──────────────────────────────────────────────────────
 
-// 게이트가 읽는 이동자 능력치의 중립 값 — level 10·FIGHTER(4)·플래그 없음·dex 10(bonus 0). 레벨·경비 게이트에
-// 걸리지 않고, 숨지 않았으니 은신 단계(14)도 굴리지 않는다.
-const GATE_STATS = { level: 10, class: 4, flags: flagsHex(), dexterity: 10 } as const
+// 게이트가 읽는 이동자 능력치의 중립 값 — level 10·FIGHTER(4)·플래그 없음·dex 10(bonus 0)·남성(1)·소지 무게 0.
+// 레벨·경비·성별·무소지 게이트에 걸리지 않고, 숨지 않았으니 은신 단계(14)도 굴리지 않는다.
+const GATE_STATS = {
+  level: 10,
+  class: 4,
+  flags: flagsHex(),
+  dexterity: 10,
+  gender: 1,
+  carriedWeight: 0,
+} as const
 
 // 출구 엣지(4바이트=32비트 flags). name·targetRoomId·세팅 비트만 지정.
 function makeExit(name: string, targetRoomId: number, bits: number[] = []): ExitEdge {
@@ -343,13 +350,60 @@ describe('tryMove 게이트 입력 (출발 방·level·class·flags)', () => {
     })
     expect(run(11).ok).toBe(true)
   })
+
+  it('이동자 gender를 성별 게이트에 넘긴다(XMALES 출구: 미설정 거부, 남성 통과)', () => {
+    const run = (gender: number | undefined) => {
+      const target = makeRoom(200, [])
+      const source = makeRoom(100, [makeExit('동', 200, [XMALES])], ['me'])
+      const { deps } = makeDeps([source, target])
+      return tryMove(
+        deps,
+        { characterId: 'me', currentRoomId: 100, ...GATE_STATS, gender },
+        '동',
+        'directional',
+      )
+    }
+    expect(run(undefined)).toEqual({
+      ok: false,
+      reason: '남성만 들어갈수 있습니다',
+      stealth: 'not-hidden',
+    })
+    expect(run(1).ok).toBe(true)
+  })
+
+  it('이동자 carriedWeight를 무소지 게이트에 넘긴다(XNAKED 출구: 소지 무게 있으면 거부)', () => {
+    const run = (carriedWeight: number) => {
+      const target = makeRoom(200, [])
+      const source = makeRoom(100, [makeExit('동', 200, [XNAKED])], ['me'])
+      const { deps } = makeDeps([source, target])
+      return tryMove(
+        deps,
+        { characterId: 'me', currentRoomId: 100, ...GATE_STATS, carriedWeight },
+        '동',
+        'directional',
+      )
+    }
+    expect(run(3)).toEqual({
+      ok: false,
+      reason: '뭘 가지고는 들어갈수 없습니다',
+      stealth: 'not-hidden',
+    })
+    expect(run(0).ok).toBe(true)
+  })
 })
 
 // ── tryMove — 은신 유지 단계 14 (command2.c:467-492, D9) ──────────────────────
 
 describe('tryMove 은신 유지 단계 (14)', () => {
   // THIEF(8) L5 dex 17(bonus 2) → chance min(85, 5 + 6*2 + 3*2) = 23.
-  const THIEF_HIDDEN = { level: 5, class: 8, flags: flagsHex(PHIDDN), dexterity: 17 } as const
+  const THIEF_HIDDEN = {
+    level: 5,
+    class: 8,
+    flags: flagsHex(PHIDDN),
+    dexterity: 17,
+    gender: 1,
+    carriedWeight: 0,
+  } as const
   const hiddenActor = (over: Partial<TryMoveActor> = {}): TryMoveActor => ({
     characterId: 'me',
     currentRoomId: 100,

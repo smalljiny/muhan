@@ -8,29 +8,30 @@
 
 ## Story List
 
-### [ ] Story 1: 침묵·비행 게이트 강제
+### [x] Story 1: 침묵·비행 게이트 강제
 - **Type**: tdd
 - **Goal**: 이동자 flags의 PSILNC와, XFLYSP 출구에서 PFLYSP가 없는 이동자를 원문으로 거부한다.
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for silenceGate and flightGate in moveGates.test.ts
+  - [x] T1.1 — Write failing tests for silenceGate and flightGate in moveGates.test.ts
     - `silenceGate`: `withActor({ flags: flagsHex(PSILNC) })` → `{ ok: false, reason: '당신은 움직일수 없습니다' }`, 플래그 없음 → `{ ok: true }`.
     - `flightGate`: `makeExit([XFLYSP])` + PFLYSP 없음 → `{ ok: false, reason: '그 쪽으로는 날아서 가야 될것 같군요' }`, `makeExit([XFLYSP])` + `flagsHex(PFLYSP)` → 통과, XFLYSP 없는 출구 + PFLYSP 없음 → 통과.
     - 배열 순서 검증: `evaluateMoveGates`에 PSILNC 이동자 + 전투 중 출발 방을 주면 침묵 문구가 먼저 나온다(침묵 2가 전투 3보다 앞). XFLYSP 출구 + XNGHTO 낮 시각이면 비행 문구가 먼저 나온다(비행 6이 시간 7보다 앞).
     - `XFLYSP === 11`을 단언한다(mtype.h:540).
-  - [ ] T1.2 — Add XFLYSP constant and silenceGate/flightGate predicates to moveGates.ts
+  - [x] T1.2 — Add XFLYSP constant and silenceGate/flightGate predicates to moveGates.ts
     - `export const XFLYSP = 11`을 기존 XNGHTO 등 상수 블록에 둔다. `PSILNC`·`PFLYSP`는 `./hexFlags.js`에서 import한다.
     - `silenceGate`: `F_ISSET(input.actor.flags, PSILNC)`이면 거부(c2:362). `flightGate`: `hasFlag(input.exit.flags, XFLYSP) && !F_ISSET(input.actor.flags, PFLYSP)`이면 거부(c2:395).
     - JSDoc에 오라클 행 번호와 "문구 끝 마침표 제거" 관례를 적는다.
-  - [ ] T1.3 — Replace the 침묵 and 비행 passStub entries in MOVE_DEPARTURE_GATES
+  - [x] T1.3 — Replace the 침묵 and 비행 passStub entries in MOVE_DEPARTURE_GATES
     - `name`은 `'침묵'`·`'비행'` 그대로 두고 `evaluate`만 바꾼다. 행 주석을 `// 2 PSILNC 강제`·`// 6 XFLYSP 강제`로 고친다.
-  - [ ] T1.4 — Rewrite the stub pass-through test to use a remaining stub bit
+  - [x] T1.4 — Rewrite the stub pass-through test to use a remaining stub bit
     - 기존 `순서-유지 stub 게이트` 케이스가 XFLYSP(11)로 stub 통과를 단언하므로, 남은 stub인 등반 출구 비트(XCLIMB=8)로 바꾼다(`makeExit([8, 18])` → `{ ok: true }`).
-  - [ ] T1.5 — Update the moveGates.ts header comment to list silence and flight as enforced
+  - [x] T1.5 — Update the moveGates.ts header comment to list silence and flight as enforced
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/world/moveGates.test.ts` 통과(침묵·비행 거부·통과 케이스, 순서 케이스 포함)
-  - [ ] `MOVE_GATE_ORDER` 기존 순서 검증 테스트가 수정 없이 통과한다(게이트 이름·순서 보존)
-  - [ ] `grep -nE "name: '(침묵|비행)', evaluate: passStub" packages/server/src/world/moveGates.ts`가 exit 1, 출력 없음
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`·`pnpm --filter server test` 통과
+  - [x] `pnpm --filter server exec vitest run src/world/moveGates.test.ts` 통과(침묵·비행 거부·통과 케이스, 순서 케이스 포함)
+  - [x] `MOVE_GATE_ORDER` 기존 순서 검증 테스트가 수정 없이 통과한다(게이트 이름·순서 보존)
+  - [x] `grep -nE "name: '(침묵|비행)', evaluate: passStub" packages/server/src/world/moveGates.ts`가 exit 1, 출력 없음
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`·`pnpm --filter server test` 통과
+- **Done**: 57419cef157026d48a65c9891d21713c7a17a095
 - **Commit**: `feat(server): 이동 게이트에서 침묵·비행 조건을 원본대로 강제한다`
   ```
   침묵(PSILNC) 이동자와, 비행 전용 출구(XFLYSP)에서 PFLYSP가 없는 이동자를
