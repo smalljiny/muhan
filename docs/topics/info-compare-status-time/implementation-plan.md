@@ -139,17 +139,17 @@ Story 5의 무변경 확인은 토픽 브랜치의 분기점 `BASE=$(git merge-b
 - **Done**: 86927fcc0f247c4b326d02e2eeea93b374ca7796
 - **Commit**: `feat(server): 비교 판정과 체력 막대 계산 순수 함수를 더한다`
 
-### [ ] Story 4: info:query 핸들러와 의존 묶음
+### [x] Story 4: info:query 핸들러와 의존 묶음
 - **Type**: tdd
 - **Goal**: `info:query`의 compare·status·time을 원본 게이트 순서로 처리하는 핸들러와 그 의존 묶음(`InfoHandlerDeps`)을 만든다(라우터 등록은 Story 5).
 - **Tasks**:
-  - [ ] T4.1 — Add InfoHandlerDeps and assembleInfoDeps in ws/infoDeps.ts
+  - [x] T4.1 — Add InfoHandlerDeps and assembleInfoDeps in ws/infoDeps.ts
     - 파일: `packages/server/src/ws/infoDeps.ts` — `Pick<CastHandlerDeps,'liveRegistry'|'resolveRoom'|'resolveRoomCreature'|'now'|'logger'> & { readonly currentHour: () => number; readonly wallClockMs: () => number }`
     - `systemWallClockMs = (): number => Date.now()`(P8), `assembleInfoDeps(castDeps, currentHour, wallClockMs = systemWallClockMs)`는 받은 참조를 그대로 싣는다. 라우터를 import하지 않는다(`merchantDeps.ts` 선례)
     - 테스트 `infoDeps.test.ts`: 조립 결과 필드가 입력과 같은 참조, 기본 벽시계가 호출 전후 `Date.now()` 사이 값
-  - [ ] T4.2 — Add infoCommand.testutil.ts harness on top of the item-use harness
+  - [x] T4.2 — Add infoCommand.testutil.ts harness on top of the item-use harness
     - 파일: `packages/server/src/ws/handlers/infoCommand.testutil.ts`(`merchantCommand.testutil.ts` 선례) — 방 몬스터·소지품·캐릭터 class·실명 flags·`currentHour`·`wallClockMs` 주입, 반환 이벤트마다 `serverEventSchema.safeParse` 성공 단언
-  - [ ] T4.3 — Write failing compare handler tests with full guard pass-through
+  - [x] T4.3 — Write failing compare handler tests with full guard pass-through
     - 파일: `infoCommand.compare.test.ts`
     - `target:''` → `compareNoArg`(id `q1` 반향)
     - 인자 있음 + 소지품 없음 → `compareNotCarried`
@@ -158,10 +158,10 @@ Story 5의 무변경 확인은 토픽 브랜치의 분기점 `BASE=$(git merge-b
     - 인자 있음 + 미착용 물약(type 6) → `compareNotWeaponOrArmor`
     - 미착용 BODY armor 15 → `{type:'info:result',action:'compare',item:<이름>,kind:'armor',minLevel:30}`, 서수 2로 두 번째 같은 이름 아이템 지목
     - INVINCIBLE 관찰자 + 2d8 무기 → `perClass` 객체·`minLevel:null`
-  - [ ] T4.4 — Implement createInfoHandler compare branch in handlers/infoCommand.ts
+  - [x] T4.4 — Implement createInfoHandler compare branch in handlers/infoCommand.ts
     - 순서: `deps.now()` 1회 → `resolveLiveScope`(없으면 `error{internal}`) → `target === ''` → `composeCharacterFlags(live.character, now)` → `resolveUnwornObject(live.inventory, target, flags, ordinal)` → `judgeCompare(pair.template, live.character.class)` → `item`은 `pair.template.name`
     - 거부는 `ruleRejected(message, command.id)`(`itemUseCommon.ts`)
-  - [ ] T4.5 — Write failing status handler tests with full guard pass-through
+  - [x] T4.5 — Write failing status handler tests with full guard pass-through
     - 파일: `infoCommand.status.test.ts`
     - 실명 + `target:''` → `statusBlind`(실명이 인자 검사보다 먼저)
     - 실명 아님 + `target:''` → `statusNoArg`
@@ -169,18 +169,19 @@ Story 5의 무변경 확인은 토픽 브랜치의 분기점 `BASE=$(git merge-b
     - 실명 아님 + MINVIS 몬스터 + 관찰자 PDINVI 없음 → `statusNotFound`
     - 방에 사람만 있고 이름이 맞음 → `statusNotFound`(D2, 방 몬스터만)
     - 몬스터 hp 81/100 → `{type:'info:result',action:'status',name:'오크',cells:13,tier:'cyan'}`, 서수 2로 두 번째 오크 지목
-  - [ ] T4.6 — Implement status branch with blind, no-arg, and resolveRoomCreature
+  - [x] T4.6 — Implement status branch with blind, no-arg, and resolveRoomCreature
     - 실명은 `F_ISSET(flags, PBLIND)`(`inventory.ts` 선례), 해석은 `deps.resolveRoomCreature(room, target, flags, ordinal)`, 칸·색은 `computeHpBar(creature.hpcur, creature.hpmax)`
-  - [ ] T4.7 — Write failing time tests and implement the time branch
+  - [x] T4.7 — Write failing time tests and implement the time branch
     - 파일: `infoCommand.time.test.ts` — `currentHour` 13, `wallClockMs` 1766188800000 → `{type:'info:result',action:'time',gameHour:13,realTimeMs:1766188800000}`, 라이브 해석 실패 → `error{internal}`
     - 구현: `deps.currentHour()`·`deps.wallClockMs()`를 그대로 싣는다(스펙 §3.3)
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test -- infoDeps infoCommand` 통과(T4.3·T4.5·T4.7 케이스 전부, 각 거부 테스트가 앞선 guard를 모두 통과하는 입력)
-  - [ ] 착용품만 이름이 맞는 compare가 `compareNotCarried`로 거부된다(P1 테스트 통과)
-  - [ ] 거부 이벤트는 모두 `{type:'error',code:'rule_rejected',message:<INFO_MESSAGES 값>,correlationId:'q1'}`
-  - [ ] `grep -n "from '../router.js'" packages/server/src/ws/infoDeps.ts packages/server/src/ws/handlers/infoCommand.ts`가 exit 1·출력 없음(순환 방지)
-  - [ ] `test "$(wc -l < packages/server/src/ws/handlers/infoCommand.ts)" -le 400`이 exit 0
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] `pnpm --filter server test -- infoDeps infoCommand` 통과(T4.3·T4.5·T4.7 케이스 전부, 각 거부 테스트가 앞선 guard를 모두 통과하는 입력)
+  - [x] 착용품만 이름이 맞는 compare가 `compareNotCarried`로 거부된다(P1 테스트 통과)
+  - [x] 거부 이벤트는 모두 `{type:'error',code:'rule_rejected',message:<INFO_MESSAGES 값>,correlationId:'q1'}`
+  - [x] `grep -n "from '../router.js'" packages/server/src/ws/infoDeps.ts packages/server/src/ws/handlers/infoCommand.ts`가 exit 1·출력 없음(순환 방지)
+  - [x] `test "$(wc -l < packages/server/src/ws/handlers/infoCommand.ts)" -le 400`이 exit 0
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+- **Done**: 2777e205e616c04c8c03d3ff73baf9adf895d588
 - **Commit**: `feat(server): 비교·상태·시간 정보 명령 핸들러를 더한다`
 
 ### [ ] Story 5: info:query 라우터 등록과 라이브 월드 연결
