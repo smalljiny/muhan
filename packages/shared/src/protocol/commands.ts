@@ -122,6 +122,13 @@ function hasExactlyOneContainer(command: ContainerFields): boolean {
   )
 }
 
+/**
+ * 주문명 필드 — 정확 일치 또는 유일 접두로 해석할 주문 이름(해석은 서버 담당). progress:cast와
+ * progress:teach가 같은 형태·상한을 공유하는 단일 출처다. 상한은 기존 지목 필드(COMMAND_TARGET_MAX)와
+ * 같고 새 상한 상수를 두지 않는다.
+ */
+const spellNameFieldSchema = z.string().min(1).max(COMMAND_TARGET_MAX)
+
 /** 컨테이너 지목 필드 — 형태·상한은 기존 지목 필드(targetOrdinalPayloadSchema·commandIdSchema)를 그대로 쓴다. */
 const containerShape = {
   containerObjectId: commandIdSchema.optional(),
@@ -378,6 +385,22 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     ...targetOrdinalPayloadSchema.shape,
     id: z.string().optional(),
   }),
+  // 전수(주문 가르치기) 명령 — 같은 방 사람(target·ordinal)에게 자기가 아는 주문(spell)을 전수한다
+  // (오라클 `가르쳐`, magic1.c:125-249). 시전(progress:cast)과 달리 마나·대기시간이 없는 지식 이전이라
+  // 학습 계열(progress:train·progress:study)과 같은 progress 네임스페이스에 둔다(teach-command D1).
+  // 대상·주문명은 둘 다 필수다 — 원본의 인자 부족 거부(cmnd->num < 3)는 클라가 로컬로 하고, 서버는 형태
+  // 오류를 스키마 거부로 받는다. 클래스·지식·전수등급 게이트는 서버가 담당하고 클라는 지목만 보낸다.
+  // id는 상관 키(선택) — 결과 progress:taught·progress:learned·progress:teachObserved는 상태 이벤트라
+  // 상관 키를 싣지 않고, 거부 시 error 이벤트가 이 id를 correlationId로 반향한다(progress:study 선례).
+  //
+  // target·ordinal은 targetOrdinalPayloadSchema를 spread해 형태·상한의 단일 출처를 지키고(대상 필수라
+  // progress:study와 같다), spell은 progress:cast와 같은 spellNameFieldSchema를 쓴다.
+  z.strictObject({
+    type: z.literal('progress:teach'),
+    ...targetOrdinalPayloadSchema.shape,
+    spell: spellNameFieldSchema,
+    id: z.string().optional(),
+  }),
   // 공격 명령 — 방 안의 대상을 지목해 전투를 개시한다. 대상 해석은 방 대상 리졸버가 담당하고,
   // 명중·피해·사망 판정은 전부 서버(combat)가 담당한다. 클라는 지목만 보낸다.
   // id는 상관 키(선택) — 성공 통지 combat:attacked는 상태 이벤트라 상관 키를 싣지 않고, 거부 시
@@ -544,7 +567,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z
     .strictObject({
       type: z.literal('progress:cast'),
-      spell: z.string().min(1).max(COMMAND_TARGET_MAX),
+      spell: spellNameFieldSchema,
       target: targetOrdinalPayloadSchema.shape.target.optional(),
       ordinal: targetOrdinalPayloadSchema.shape.ordinal,
       instanceId: commandIdSchema.optional(),

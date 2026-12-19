@@ -41,6 +41,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'progress:trained': true,
   // 학습 성공.
   'progress:studied': true,
+  // 전수 성공 — 요청 소켓(시전자)에만 돌아가는 본인 조작 결과다(progress:studied 선례).
+  'progress:taught': true,
   // 본인 공격 성공 — 요청 소켓에만 돌아가는 본인 공격 결과(헤더 참조).
   'combat:attacked': true,
   // 본인 금화 줍기 성공 — 요청 소켓에만 돌아가는 본인 조작 결과다(progress:trained 선례, #196 §3.4).
@@ -122,6 +124,10 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'magic:debuffObserved': false,
   // 타인 시전의 대상 통지라 본인 조작 결과가 아니다(magic:observed 선례, #228 §3.1).
   'magic:received': false,
+  // 타인 전수의 대상 통지라 본인 조작 결과가 아니다(magic:received 선례).
+  'progress:learned': false,
+  // 같은 방 다른 플레이어의 전수 관찰 통지라 본인 조작 결과가 아니다(magic:observed 선례).
+  'progress:teachObserved': false,
   // 타인 시전의 버프 대상 통지라 본인 조작 결과가 아니다(magic:debuffObserved 선례, #229).
   'magic:buffReceived': false,
   // 다른 플레이어의 버프 시전 통지라 본인 조작 결과가 아니다(magic:debuffObserved 선례, #229).
