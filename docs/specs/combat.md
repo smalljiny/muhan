@@ -65,7 +65,7 @@ server에 두고, 순수 공식 하위 모듈로 나눠 테스트하기 쉽게 �
 | `flee.ts` | `decideFlee`(PWIMPY/PFEARS 도주 결정, 순수 boolean)와 `paladinFleePenalty`(도망 시 팔라딘 경험치 손실량, 순수). `decideFlee`는 `combatTick`의 자동 도주 seam이 부른다. 도망 실행 코어(`runFlee`)·출구 선택은 `ws/handlers/flee.ts`·`world/flee.ts`가 맡는다. |
 | `combatTick.ts` | `createCombatTick(deps)`. `onCombatTick` 핸들러 팩토리다(몬스터 근접, MMAGIC seam, 적 플레이어 반격, #91 라운드 순서, 라운드 보고 seam `onRoundResolved`, 자동 도주 seam `autoFlee`). `CombatRoundReport`·`IncomingAction`·`AutoFleeSeam` 타입도 여기서 정의한다. |
 | `initiateAttack.ts` | 플레이어 오프너 `initiateAttack`. 개시 게이트(pre/post 무적 분해), `resolveAttack` 1회, death ripple, 적대 등록을 묶는다. **#121이 `ws/handlers/attack.ts`에서 라이브로 호출한다.** |
-| `assemblePlayerCombatState.ts` | `LiveCharacter` → `PlayerCombatState` 조립기(순수, #121). 장비 페어링, `projectEquipStats` 변환, WIELD 무기 해석을 묶어 전투 입력을 만든다. `flags`는 합성하지 않고 주입받는다. 다음 조립으로 넘길 4필드(hp·mp·`nextAttackAt`·`nextCastAt`)를 만드는 `toCarry`도 함께 export한다. |
+| `assemblePlayerCombatState.ts` | `LiveCharacter` → `PlayerCombatState` 조립기(순수, #121). 장비 페어링, `projectEquipStats` 변환, WIELD 무기 해석을 묶어 전투 입력을 만든다. `flags`는 합성하지 않고 주입받는다. 다음 조립으로 넘길 5필드(hp·mp·`nextAttackAt`·`nextCastAt`·`charmList`)를 만드는 `toCarry`도 함께 export한다. |
 | `applyVitals.ts` | 전투상태의 hp·mp를 캐릭터 문서에 병합한다(순수, #121). 하한 0 클램프를 담당한다. `combatant.ts`의 피해 차감에는 클램프가 없어 음수가 될 수 있다. 그런데 `characterSchema`와 와이어 `character:stats`가 둘 다 `min(0)`이라 음수 값은 조용한 flush 실패로 이어진다. 되쓰기 지점이 둘(공격 핸들러, 세션 종료)이라 별도 모듈로 뺐다. |
 | `creatureLedgers.ts` | `createCreatureLedgers()`. `Map<instanceId, DamageLedger>` 라우터다(#121). 아래 "ledger per-creature 스코핑" 문제를 해결한다. `for`(없으면 생성)·`discard`(원장 폐기)·`forget`(공격자 항목 하나 제거, 원장을 만들지 않고 비면 라우터에서 삭제)·`has`(조회 전용)와, 적 항목·원장 항목을 짝으로 지우는 `forgetEnemy`를 제공한다. |
 | `clearCharacterEnmity.ts` | `clearCharacterEnmity(rooms, ledgers, characterId)`. 주어진 방들의 모든 몬스터에서 한 캐릭터의 적 항목·원장 항목을 짝으로 지운다(세션 종결 정리, 오라클 `clear_enm_crt`). |
@@ -537,7 +537,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
   소지품·사망 원인(`killer` 있음 → `'creature'`, 없음 → `'player'`)·사망한 방의 RSUVIV로 낙하 계획을 계산해 부활
   소지품과 바닥 아이템을 만들고([items-equipment.md](items-equipment.md) §플레이어 사망 장비 처리), 부활 전투상태를
   `assemblePlayerCombatState`로 다시 조립해 armor·thaco·무기를 낙하 뒤 장비로 파생한다. 이때 carry는
-  `{ ...toCarry(dead), hpCurrent, mpCurrent }`로 hp·mp는 부활 문서의 풀회복 값이고 `nextAttackAt`·`nextCastAt`은 dead에서
+  `{ ...toCarry(dead), hpCurrent, mpCurrent }`로 hp·mp는 부활 문서의 풀회복 값이고 `nextAttackAt`·`nextCastAt`·`charmList`는 dead에서
   이어받는다. 낙하 준비(`prepareDeathDrops`)가 던지면 로그 1건을 남기고 장비 처리 없이 부활을 계속하고,
   재조립(`assembleRevivedCombat`)이 던지면 로그 1건을 남기고 `{ ...dead, ...carry, flags }` 스프레드로 폴백한다(I4 우선).
   확정 순서는 (1) **죽인 몬스터 하나**의 `enemies`와 원장에서 사망자 항목을 짝으로 제거(`forgetEnemy` — 오라클
@@ -623,7 +623,7 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 어댑터는 제거를 하지 않는다.
 
 조립 입력은 `assemblePlayerCombatState(live, flags, carry?)`가 만든다. 다시 조립하는 시점은
-**공격·시전할 때마다, 그리고 세션 진입(`place`)**이다. 진행 중인 전투의 hp, mp, `nextAttackAt`, `nextCastAt`(#122 재시전 대기시간)은 `toCarry`로
+**공격·시전할 때마다, 그리고 세션 진입(`place`)**이다. 진행 중인 전투의 hp, mp, `nextAttackAt`, `nextCastAt`(#122 재시전 대기시간), `charmList`(#257 매혹 목록)는 `toCarry`로
 이어받는다. 이렇게 하면 무효화 규칙 없이도 레벨업과 장비 변경이 다음 공격에 자동으로 반영되고, 진행 중인
 전투는 초기화되지 않는다. 착용 명령(#201)은 여기에 더해 즉시 재조립한다 — 착용·벗기·무장·쥐기 성공 시 `ws/handlers/equipCommon.ts`가
 `refreshCombatState`로 등록 전투상태를 즉시 한 번 재조립하고(착용 상태가 바뀐 문서를 소지품에 반영한 뒤, `모두` 착용·`모두` 벗기도 문서 수와
