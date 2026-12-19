@@ -4,7 +4,7 @@
 
 ## 개요
 
-이 시스템은 금화(gold)의 이동과 상거래 규칙을 **순수 함수**로 담당한다 — MongoDB·`Character`·`ObjectInstance`에 의존하지 않고 좁은 숫자·구조 입력만 다룬다. 영속화·바닥 배치·인벤토리 연결·재고 소싱·소유자 연결은 라이브 command 라우팅 계층의 책임이며, 상점 명령 연결(사·팔아·가치·품목·수리)은 #203이 담당한다.
+이 시스템은 금화(gold)의 이동과 상거래 규칙을 **순수 함수**로 담당한다 — MongoDB·`Character`·`ObjectInstance`에 의존하지 않고 좁은 숫자·구조 입력만 다룬다. 영속화·바닥 배치·인벤토리 연결·재고 소싱·소유자 연결은 라이브 command 라우팅 계층의 책임이다. 방 상점 명령(품목·사·팔아·가치·수리)의 라이브 연결은 [`shop-commands.md`](shop-commands.md)가 기준이다(#203).
 
 네 축으로 구성된다:
 
@@ -33,7 +33,7 @@
 
 ### 금화 경제 (moneyService)
 
-MONEY 아이템(objnum 0 "동전", type 10)의 이동을 gold↔디스크립터 순수 변환으로 이식한다. 반환 `MoneyDescriptor`는 `{ objnum: 0, type: 10, value }`인 **소유자 없는 bare 디스크립터**이며 영속 `ObjectInstance`가 아니다 — 소유자 연결은 라이브 경로의 몫이다. 줍기 경로는 금화(#196)·일반 아이템(#222) 줍기로 일부 해소됐고, 상점 거래 경로의 소유자 연결은 #203이 담당한다. 방 바닥 금화 줍기는 `item:get` 핸들러(`ws/handlers/get.ts`, #196)가 `pickupMoney(gold, { objnum: 0, type: 10, value })`로 가산한다. 금액 범위(음수·비정수·`Number.MAX_SAFE_INTEGER` 초과)는 판정 게이트 `resolveGet`이 호출 전에 걸러 `overflow`로 거부하므로 핸들러 경로에서 이 함수가 던지지 않는다.
+MONEY 아이템(objnum 0 "동전", type 10)의 이동을 gold↔디스크립터 순수 변환으로 이식한다. 반환 `MoneyDescriptor`는 `{ objnum: 0, type: 10, value }`인 **소유자 없는 bare 디스크립터**이며 영속 `ObjectInstance`가 아니다 — 소유자 연결은 라이브 경로의 몫이다. 줍기 경로는 금화(#196)·일반 아이템(#222) 줍기로 일부 해소됐고, 상점 거래 경로의 소유자 연결은 상점 명령 핸들러가 한다([`shop-commands.md`](shop-commands.md)). 방 바닥 금화 줍기는 `item:get` 핸들러(`ws/handlers/get.ts`, #196)가 `pickupMoney(gold, { objnum: 0, type: 10, value })`로 가산한다. 금액 범위(음수·비정수·`Number.MAX_SAFE_INTEGER` 초과)는 판정 게이트 `resolveGet`이 호출 전에 걸러 `overflow`로 거부하므로 핸들러 경로에서 이 함수가 던지지 않는다.
 
 | 함수 | 동작 | 거부 |
 |------|------|------|
@@ -66,7 +66,7 @@ MONEY 아이템(objnum 0 "동전", type 10)의 이동을 gold↔디스크립터 
 - 개수: 구매 *전* `invCount > 200` → `count-limit`(오라클 pre-purchase strict `>` 경계, 정확히 200 보유자는 성공).
 - 성공: `goldAfter = gold − value`.
 
-재고 소싱 위치는 보류한다 — `shopItem`을 파라미터로 받고 `rom_num+1` 인접방 규칙(D5)을 재현하지 않는다. 오라클이 클론 직후 하는 영구 플래그 해제(OPERM2/OPERMT/OTEMPP)는 `ShopItem`이 플래그를 담지 않으므로 완전 인스턴스 연결 시점에 상점 명령 연결(#203)이 수행한다.
+`ShopItem`은 가격·개수 게이트에 필요한 `type`·`value`·`shotscur`만 담는다. `objnum`은 두지 않는다 — 창고 바닥 물건에 objnum이 없고, 창고 값이 템플릿과 달라 역추적할 수 없기 때문이다. 재고는 상점 방 번호 +1 창고 방의 라이브 바닥 물건이며(D5 해소), 해석과 복제본 생성·영구 플래그 해제(`buyTransition`, OPERM2/OPERMT/OTEMPP)는 상점 명령 핸들러가 한다([`shop-commands.md`](shop-commands.md)). 핸들러는 `invCount`에 오라클 `count_inv(0)` 값(`buyInvCount`)을 넣는다.
 
 ### 몬스터 상점 구매 (purchase, MPURIT)
 
@@ -97,9 +97,12 @@ MONEY 아이템(objnum 0 "동전", type 10)의 이동을 gold↔디스크립터 
 1. `cost = repairCost(value)`(= `trunc(value/4)`). `gold < cost` → `insufficient-gold`.
 2. `gold −= cost`(선차감) 후 `broke = rng(1,100) + bonusOf(piety)`([`stats-core.md`](stats-core.md) `bonusOf` 소비).
 3. **실패** = `(broke ≤ 15 && shotscur < 1) || (broke ≤ 5 && shotscur > 0)` → `gold += cost`(환불) + 아이템 파괴.
-4. **성공** = `shotscur' = trunc(shotsmax * rng(5,9) / 10)`(곱한 뒤 버림). `goldAfter = gold − cost`.
+4. **인챈트 하향** — 성공 경로에서 `(enchanted || adjustment ≠ 0)`일 때만 `rng(1,50)`을 굴려 piety보다 크면 하향한다(`downgraded: true`). 몸통(BODY) 방어구는 `armor = max(armor − adj×2, 0)`, 그 밖의 방어구는 `armor = max(armor − adj, 0)`, 무기(`type ≤ MISSILE`)는 `shotsmax = max(shotsmax − adj×10, 0)`·`pdice = max(pdice − adj, 0)`이다. 이어서 `adjustment = 0`, `enchanted = false`다. OENCHA 비트 해제의 문서 반영은 핸들러가 한다.
+5. **내구도** = `shotscur' = trunc(shotsmax * rng(5,9) / 10)`(곱한 뒤 버림, 하향된 shotsmax 사용). `goldAfter = gold − cost`.
 
-RNG 순서: `broke(1,100)`를 먼저 굴리고, **성공일 때만** `durability(5,9)`를 굴린다 — 실패는 굴림 1회, 성공은 2회다.
+`RepairItem`은 `value`·`shotscur`·`shotsmax`와 하향에 필요한 `type`·`wearflag`·`armor`·`pdice`·`adjustment`·`enchanted`를 담는다. RNG 순서: `broke(1,100)` → (조건부) 하향 `(1,50)` → `durability(5,9)` — 파손은 굴림 1회, 비인챈트 성공은 2회, 인챈트 성공은 3회다. 골든 fixture `repair.json`은 비인챈트 케이스만 담아 그대로 통과하고, 인챈트 하향은 손 계산 단위 테스트로 덮는다.
+
+**무기 하향 shotsmax 하한 0(divergence)**: 오라클은 하한이 없어 shotsmax가 음수가 될 수 있다. 음수 shotsmax는 sell·repair 진입 가드(`assertNonNegativeInt`)에 걸려 그 물건을 영구히 팔거나 고칠 수 없게 만들므로 0을 하한으로 둔다. shotsmax ≥ adj×10이면 오라클과 결과가 같다.
 
 ### 소지 한도 (carry)
 
@@ -119,9 +122,9 @@ RNG 순서: `broke(1,100)`를 먼저 굴리고, **성공일 때만** `durability
 - **스키마 무변경(D1)** — `object.ts`·`character.ts`·`characterSchema`·`schemaVersion` 무변경. gold는 기존 `gold: int().min(0)` 필드를 소비만 한다.
 - **입력 self-defense** — 각 서비스는 진입점에서 gold·value·shotscur 등을 0 이상 정수로 강제한다(`assertNonNegativeInt`/`assertNonNegativeIntBalance`). 음수·소수·NaN은 가격/잔액 산술을 gold 생성·손실 벡터로 만들므로 `invalid-input`으로 거부한다. 유효 입력의 동작은 바꾸지 않는다.
 - **RNG seam(D4)** — 새 seam 파일을 만들지 않는다. sell·repair는 combat의 `CombatRng`(`packages/server/src/combat/dice.ts`)를 직접 주입받고, RNG 분기 결정은 server 서비스에 둔다. 오라클의 `time(0)` 벽시계 의존은 버리고 확률·공식은 콘텐츠로 보존한다.
-- **재고 소싱 위치 보류(D5, Open Q#2)** — buy는 `shopItem`을, purchase는 해석된 템플릿을 파라미터로 받는다. 월드 데이터 확장 vs 상점 config vs 인접방 규칙 이식은 결정하지 않으며, `rom_num+1` 인접 규칙은 재현하지 않는다.
+- **재고 소싱(D5)** — 방 상점은 오라클처럼 `rom_num+1` 창고 방의 라이브 바닥 물건을 쓴다(상점 명령 핸들러가 해석, [`shop-commands.md`](shop-commands.md)). buy는 해석된 `shopItem`을, purchase는 해석된 템플릿을 파라미터로 받는다. 몬스터 상점의 템플릿 해석은 아직 없다.
 - **gold 상한 값 보류(Open Q#3)** — service-layer·min0-only. 수치 상한은 발명하지 않으며 `bankTransactionService` Open Q3와 함께 확정한다.
-- **라이브 command 라우팅 보류** — `구매`/`판매`/`수리` 명령 파싱·라우팅, 영속화·바닥 배치·인벤토리 이동·소유자 연결은 상점 명령 연결(#203)이 담당한다. `양도` 명령은 #203 작업 목록에 없어 담당 이슈 미등록이다. 이 시스템은 순수 서비스·seam만 제공한다.
+- **라이브 command 라우팅** — 방 상점 명령 5종(품목·사·팔아·가치·수리)은 #203이 연결했다([`shop-commands.md`](shop-commands.md)). 몬스터 상점 구입·선택(`purchase`)과 `양도` 명령은 아직 연결하지 않았고 담당 이슈가 없다. 이 시스템은 순수 서비스·seam만 제공한다.
 - **trade 물물교환 미이식(Open Q#4)** — A8 §8·§10-g의 미완성 로직은 보류한다.
 
 ## 관련 문서
@@ -129,4 +132,5 @@ RNG 순서: `broke(1,100)`를 먼저 굴리고, **성공일 때만** `durability
 - **오라클**: `docs/notes/game-analysis-20260625/a8-items-economy.md`(§7 금화 경제·§8 상점/전당포/수리·§10 구현 버그) · `legacy/muhan/src/`(`command7.c` buy/sell·`command8.c` repair·`command10.c` purchase·`command2.c` money·`creature.c` drop)
 - **의존 스펙**: [items-equipment.md](items-equipment.md)(object·value·weight·owner 소비) · [stats-core.md](stats-core.md)(`maxWeight`·`bonusOf` 소비) · [combat.md](combat.md)(`CombatRng` seam 재사용) · [golden-fixture-harness.md](golden-fixture-harness.md)(fixture 규약)
 - **형제 시스템**: [bank-items.md](bank-items.md)(은행 물품 보관 G8) · [save-policy.md](save-policy.md)(은행 현금 트랜잭션 `bankTransactionService`)
-- **후속**: #203(상점 명령 연결) · #43(write-behind 라이브 강제) · `양도` 명령(담당 이슈 미등록)
+- **라이브 연결**: [shop-commands.md](shop-commands.md)(방 상점 명령 5종, #203)
+- **후속**: #43(write-behind 라이브 강제) · 몬스터 상점 구입·선택 · `양도` 명령(담당 이슈 미등록)
