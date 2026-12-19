@@ -24,7 +24,7 @@ import { DocumentNotFoundError } from '../repo/types.js'
  * 못한다 — 존재하지 않는 은행 계좌 입금은 BankCapExceededError로, 존재하지 않는 캐릭터 차감은
  * InsufficientFundsError로 표면화된다. 어느 경우든 돈은 이동하지 않고 트랜잭션이 abort되므로
  * 무결성 문제가 아닌 진단 정확도 한계다. 호출자가 없음/위반을 구분해야 하면 트랜잭션 내 존재
- * 사전조회를 추가한다(#203 담당).
+ * 사전조회를 추가한다(은행 명령 연결 #275 담당 — 상점·은행이던 #203에서 분리됐다).
  *
  * 불변식 6(은행 gold 상한 3억, 오라클 bank.c:314 유래): 입금은 value+amt ≤ 3억일 때만
  * 성공한다. MAX_BANK_GOLD 조건부 필터가 이를 원자적으로 강제한다.
@@ -45,7 +45,7 @@ import { DocumentNotFoundError } from '../repo/types.js'
  * 충돌 자체는 아직 미도달이다 — 반대편인 은행 직접 write는 여전히 dormant다(`clientCommandSchema`에
  * 은행 명령 variant가 없고, 이 서비스의 non-test caller가 0건이다). 한쪽 경로만 활성화된 상태다.
  *
- * **blocking 계약: #43(evict/quiesce 또는 gold write-behind 배제)을 해소하기 전에는 은행 명령을
+ * **blocking 계약: #43(evict/quiesce 또는 gold write-behind 배제)을 해소하기 전에는 은행 명령(#275)을
  * 연결하지 않는다.** 연결하는 순간 커밋된 입출금이 다음 이동·연마·종료 flush에 조용히 revert된다.
  *
  * 해소 방향(둘 중 하나를 택한다): (a) 트랜잭션 전후로 두 키를 SaveEngine에서 evict/quiesce하고

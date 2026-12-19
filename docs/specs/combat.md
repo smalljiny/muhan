@@ -146,7 +146,9 @@ stale 공격이나 재진입 공격이 사망 뒤에 death seam을 다시 실행
 - **명중 임계 PFEARS +2 / PBLIND +5의 입력이 연결됐다**: `toPlayerCombatState`가 `flags: ''`를
   하드코딩하던 동안에는 두 보정이 구조적으로 동작할 수 없었다. 이제 조립 호출부가
   `composeCharacterFlags(character, now)` 결과를 주입하면 `statusEffects.blind`·`.fear`에서 파생된
-  실제 비트를 읽는다([character-flags.md](character-flags.md)). 주입은 연결 토픽(#121)이 담당한다.
+  실제 비트를 읽는다([character-flags.md](character-flags.md)). 주입은 #121이 연결했다 — 진입 등록
+  (`ws/liveWorldWiring.ts`)·전투상태 재조립(`ws/refreshCombatState.ts`)·부활(`ws/assembleDeathSeams.ts`)이
+  `assemblePlayerCombatState`에 합성 flags를 넘긴다.
 - **PALADIN 성향 보정은 알려진 차이(known-divergence)로 동작하지 않는다**: `alignment`의 실제 값 범위가
   `[0,2]`(생성 인터뷰의 1|2와 backfill 중립 sentinel 0)라 `<0`·`>250` 두 분기가 모두 거짓이고 항상 `n`을
   반환한다. 오라클 임계값은 **다시 조정하지 않는다**. 그대로 둬야 E6 성향 시스템(`-1000..+1000`,
@@ -657,8 +659,8 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
   금화 — 오라클 `die` 순서). 던져도 로그 1건을 남기고 몬스터 제거·원장 폐기는 계속된다. 투입은 `onCreatureDeath`와
   같은 방 소속 검사(`room.creatures.includes(dead)`, 1회 평가) 아래라서, 같은 몬스터에 seam이 다시 불려도
   드롭은 한 번만 들어간다. 분배 계산이 던져 결과가 없으면 투입하지 않는다. 금화는 줍기 명령(`item:get`)으로
-  주울 수 있다([items-equipment.md](items-equipment.md) §금화 줍기). 일반 아이템 드롭은 방에 보이지만 아직 주울 수
-  없다(#222). 처치 드롭은 방 바닥 비영속이라 재부팅 때 사라진다.
+  주울 수 있다([items-equipment.md](items-equipment.md) §금화 줍기). 일반 아이템 드롭도 같은 명령으로 주울 수
+  있다(#222). 처치 드롭은 방 바닥 비영속이라 재부팅 때 사라진다.
 - ~~**ledger per-creature 스코핑(BLOCKING)**~~ — **#121이 해결했다.** `DamageLedger` 타입은 그대로 두고
   연결 코드가 `creatureLedgers.ts`(`Map<instanceId, DamageLedger>`)로 라우팅한다. `distributeCreatureDeath`는
   전달받은 ledger를 "이 죽은 몬스터에 한정된 데미지"로 믿는다. 이 전제는 그대로이며, 이제 호출자가 실제로
@@ -672,7 +674,7 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
 
 **Non-goal(다른 토픽 담당)**:
 - 장비 용해(MDISIT)와 명중 후 방어구 마모 → 별도 후속 이슈(미발행). 착용 슬롯·내구도 substrate가 없다.
-- exp드레인의 `lower_prof`(숙련 하향) → proficiency[5] 배열(E6).
+- exp드레인의 `lower_prof`(숙련 하향) → 포트에 무기 숙련 배열(`proficiency[5]`)도 대응 함수도 없다. 담당 이슈 미등록(E6 에픽은 성향 #123만 열려 있고 숙련은 그 범위가 아니다).
 - MDINVI 은신 플레이어 탐지 → 후속 토픽(은신 플래그는 #247이 연결했으나 탐지 소비처는 아직 없다).
 - tier5 class 검사 시점 재배치(D5) — 범위 밖(#221), [magic.md](magic.md) as-built 참조.
 - 플레이어 사망 페널티(exp 손실, 부활, 레벨 하락) → progression(#81) `applyPlayerDeath` 담당. 이 토픽은
@@ -787,5 +789,5 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
 
 - 오라클: `docs/notes/game-analysis-20260625/a5-combat.md` §5~7·§9
 - 의존 스펙: [stats-core.md](stats-core.md)(파생 thaco/AC·테이블·hp 상한) · [creature-spawn.md](creature-spawn.md)(활성 집합·`onCombatTick`/`onCreatureDeath` seam·`CreatureInstance`) · [persistence.md](persistence.md)(`characterSchema` 영속 필드·`statusEffects` v4) · [runtime-foundation.md](runtime-foundation.md)(1Hz `WorldClock`) · [progression.md](progression.md)(`applyPlayerDeath`·`regenVitals` — health-pulse 분기 A가 소비)
-- 이력: #189가 플레이어 재생·특수공격 상태 부여·DoT를 연결했다.
-- 후속: 플레이어 대상 공포(PFEARS) 부여 · 몬스터 길막·추적(#200) · #129(수신자별 가시성 필터)·tick 관찰자 문장·무기 파손 문장(방 전파에는 없다) · 별도 후속 이슈(미발행, 장비용해·마모 substrate) · [magic.md](magic.md)(마법 코어 — `castSpell`·`fireDeath` seam 소비)
+- 이력: #189가 플레이어 재생·특수공격 상태 부여·DoT를 연결했다. 몬스터 길막·추적(#200)은 길막(MBLOCK)이 원본에서 도달 불가로 확인돼 이식하지 않기로 닫혔다.
+- 후속: 플레이어 대상 공포(PFEARS) 부여 · #129(수신자별 가시성 필터)·tick 관찰자 문장·무기 파손 문장(방 전파에는 없다) · 별도 후속 이슈(미발행, 장비용해·마모 substrate) · [magic.md](magic.md)(마법 코어 — `castSpell`·`fireDeath` seam 소비)
