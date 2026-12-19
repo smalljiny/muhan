@@ -36,6 +36,7 @@
 // inventory:snapshot{equipment}는 describeEquipEvent.ts가 맡는다(v27).
 // 문 명령 결과·관찰(world:doorResult·world:doorObserved)의 문구는 describeDoorEvent.ts가 맡는다(#272).
 // 상점 품목·결과·관찰(shop:list·shop:result·shop:observed)의 문구는 describeShopEvent.ts가 맡는다(shop-commands).
+// 전수 결과(progress:taught·progress:learned·progress:teachObserved)의 문구는 describeTeachEvent.ts가 맡는다(teach-command).
 // inventory:snapshot은 reason으로 가른다(#222 spec §3.5).
 // - list(소지품 조회 응답): `equipped: false`만 남긴 뒤 이웃한 같은 이름을 `<이름> N개`(N≥2)로 묶어 쉼표로
 //   나열하고 마침표로 끝낸다 — `소지품: A, B 2개.`. 남은 항목이 없으면 `소지품: 없음.`.
@@ -145,6 +146,7 @@ import { describeDoorEvent } from './describeDoorEvent'
 import { describeEquipEvent } from './describeEquipEvent'
 import { describeItemEvent } from './describeItemEvent'
 import { describeShopEvent } from './describeShopEvent'
+import { describeTeachEvent } from './describeTeachEvent'
 import { formatNameList } from './groupAdjacentNames'
 import { describeItemDeliveryCast, describeItemUseEvent } from './itemUseMessages'
 
@@ -221,6 +223,8 @@ export function describeEvent(
   if (doorText !== undefined) return doorText
   const shopText = describeShopEvent(event)
   if (shopText !== undefined) return shopText
+  const teachText = describeTeachEvent(event)
+  if (teachText !== undefined) return teachText
   if (event.type === 'inventory:snapshot') {
     return describeInventorySnapshot(event)
   }
