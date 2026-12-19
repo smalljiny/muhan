@@ -304,3 +304,13 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 - 기존 seam: `packages/server/src/ws/channelPort.ts`(`ChannelPort`), `packages/shared/src/schema/roomState.ts`(영속 스키마)
 - 라이브 연결: [`live-world-foundation.md`](./live-world-foundation.md) — `tryMove`·`occupants`·방 채널 어댑터의 프로덕션 caller(방 배치·`world:move`·실 `ChannelPort`)
 - 이슈: #69 (E4-1b 이동·방), 부모 #34 (E4 월드 상태 엔진). 후속: #68 (E4-2 스폰·AI — 방 채널·점유자 소비), #71 (E8-2 property 테스트 — RNG 시드 규약)
+
+## Decisions
+
+| Decision | Rationale |
+|---|---|
+| 등반(13) 제외: stub으로 남기고 별도 이슈로 넘긴다 | 원본은 거부가 아니라 낙상 굴림·피해·사망(`die`)·방송을 일으키는 부수효과 단계다. 순수 predicate 배열에 넣을 수 없고, 은신 단계처럼 tryMove 쪽 설계가 필요하다 |
+| 남성 판정: `gender === 1`, 미설정은 남성 아님 | 착용 성별 게이트(`genderRejectCode`)와 같은 판정으로 통일한다. 원본 PMALES는 생성 시 고른 성별 비트다 |
+| 무게 입력: 호출부가 `carryState`의 무게를 `carriedWeight`로 넘긴다 | 게이트 모듈이 `items/`를 import하지 않고 순수성을 지킨다(`flags`를 호출부가 합성하는 선례) |
+| 데이터 없는 무소지: 출구 0개여도 강제한다 | 원본 판정이 단순하고, stub을 남기면 데이터가 생길 때 조용히 통과한다 |
+| 프로토콜: 이동 게이트 강제에 와이어 변경 없음 | 거부는 기존 `error{rule_rejected}` 채널과 이벤트를 그대로 쓴다 |
