@@ -50,37 +50,38 @@ Story 5의 무변경 확인은 토픽 브랜치의 분기점 `BASE=$(git merge-b
 
 ## Story List
 
-### [ ] Story 1: info:query 명령·info:result 이벤트 와이어 계약
+### [x] Story 1: info:query 명령·info:result 이벤트 와이어 계약
 - **Type**: tdd
 - **Goal**: shared에 `info:query`(compare·status·time)와 `info:result`(compare·status·time) 계약을 스펙 §3.3대로 더하고, 클라이언트의 이벤트 분류표가 새 type을 분류해 전체 type-check가 통과하게 한다.
 - **Tasks**:
-  - [ ] T1.1 — Write failing schema tests for info:query variants
+  - [x] T1.1 — Write failing schema tests for info:query variants
     - 파일: `packages/shared/src/protocol/commands.info.test.ts`(`commands.merchant.test.ts` 선례)
     - 통과: `{type:'info:query',action:'compare',target:'장검'}`, `target:''`(빈 인자 허용), `target:'장검',ordinal:2`, `action:'status',target:'오크',id:'q1'`, `{type:'info:query',action:'time'}`
     - 거부: time에 `target` 또는 `ordinal`이 있음(strict), compare·status에 `target` 없음, `ordinal: 0`·`100`, `target` 33자, 알 수 없는 `action:'look'`
-  - [ ] T1.2 — Add info:query action-discriminated union to clientCommandSchema
+  - [x] T1.2 — Add info:query action-discriminated union to clientCommandSchema
     - 파일: `packages/shared/src/protocol/commands.ts`
     - `z.discriminatedUnion('action', [...])`를 `clientCommandSchema` 멤버로 둔다. 세 멤버 모두 `type: z.literal('info:query')`, `id: z.string().optional()`(P7)
     - compare·status: `target: z.string().max(COMMAND_TARGET_MAX)`(빈 문자열 허용, `world:door`의 `exit` 선례), `ordinal: targetOrdinalPayloadSchema.shape.ordinal`
     - 주석: 빈 target은 서버가 원본 문구로 거부한다, 이후 하위 토픽이 action을 늘린다(D3)
-  - [ ] T1.3 — Write failing schema tests for info:result in infoEvents.test.ts
+  - [x] T1.3 — Write failing schema tests for info:result in infoEvents.test.ts
     - 파일: `packages/shared/src/protocol/infoEvents.test.ts`
     - 통과: armor `minLevel:30`·`null`, weapon `minLevel:51,perClass:null`, weapon `minLevel:null,perClass:{fighter:27,assassinThief:39,paladinRanger:42,others:48}`, status `cells:0,tier:'red'`·`cells:15,tier:'cyan'`, time `gameHour:0`·`23`, `realTimeMs:1766188800000`
     - 거부(P2): armor에 `perClass` 키 있음, weapon에 `perClass` 키 없음, weapon `perClass` 객체 + `minLevel:48`, status `cells:16`·`-1`, `tier:'blue'`, `name:''`, time `gameHour:24`, `realTimeMs:-1`, 알 수 없는 키
-  - [ ] T1.4 — Add infoResultEventSchema in new infoEvents.ts
+  - [x] T1.4 — Add infoResultEventSchema in new infoEvents.ts
     - 파일: `packages/shared/src/protocol/infoEvents.ts`(`merchantEvents.ts` 선례 머리 주석: 본인에게만 1건, correlationId 없음, 거부는 `error{rule_rejected}`)
     - `z.discriminatedUnion('action', [compare(refine, P2), status, time])`, `tier`는 `z.enum(['cyan','green','yellow','magenta','red'])`
-  - [ ] T1.5 — Register info:result in serverEventSchema and protocol barrel
+  - [x] T1.5 — Register info:result in serverEventSchema and protocol barrel
     - `events.ts` 유니온 멤버 1개 + import, `protocol/index.ts`에 `infoResultEventSchema` 재노출
-  - [ ] T1.6 — Classify info:result in client errorLifetime and combatLogFilter tables
+  - [x] T1.6 — Classify info:result in client errorLifetime and combatLogFilter tables
     - `packages/client/src/transport/errorLifetime.ts`: `'info:result': true`(본인 조회 결과, `shop:list` 선례) + `errorLifetime.test.ts`의 포함 목록에 추가
     - `packages/client/src/components/combatLogFilter.ts`: `'info:result': false` + 테스트 기대표 추가
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared test -- commands.info infoEvents` 통과(T1.1·T1.3의 통과·거부 케이스 전부)
-  - [ ] `pnpm --filter client test -- errorLifetime combatLogFilter` 통과(`키 집합이 serverEventSchema의 type 리터럴 집합과 같다` 포함 — 중첩 유니온 type 수집이 깨지지 않음)
-  - [ ] `pnpm type-check` 통과(shared·server·client)
-  - [ ] `pnpm --filter shared lint`·`pnpm --filter client lint` 통과
-  - [ ] `test "$(wc -l < packages/shared/src/protocol/commands.ts)" -le 800`과 `test "$(wc -l < packages/shared/src/protocol/events.ts)" -le 800`이 exit 0
+  - [x] `pnpm --filter shared test -- commands.info infoEvents` 통과(T1.1·T1.3의 통과·거부 케이스 전부)
+  - [x] `pnpm --filter client test -- errorLifetime combatLogFilter` 통과(`키 집합이 serverEventSchema의 type 리터럴 집합과 같다` 포함 — 중첩 유니온 type 수집이 깨지지 않음)
+  - [x] `pnpm type-check` 통과(shared·server·client)
+  - [x] `pnpm --filter shared lint`·`pnpm --filter client lint` 통과
+  - [x] `test "$(wc -l < packages/shared/src/protocol/commands.ts)" -le 800`과 `test "$(wc -l < packages/shared/src/protocol/events.ts)" -le 800`이 exit 0
+- **Done**: 27927df53eb9e8e1ceb740bda647d1859f4b86e9
 - **Commit**: `feat(shared): 정보 명령 info:query와 결과 이벤트 info:result 계약을 더한다`
   ```
   명령과 응답 모두 action 판별 유니온이다. compare 결과는 kind로
