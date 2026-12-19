@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { emptySpellStore, isKnown, setKnown } from 'shared'
 import {
   canTeachSpllv,
+  checkTeachCaster,
   study,
   teach,
   type SpellBook,
@@ -238,5 +239,36 @@ describe('teach — 주문 전수(T3.3)', () => {
     const caster = baseCaster({ class: SUB_DM, spells: setKnown(emptySpellStore(), SRECAL) })
     const result = teach(caster, { spells: emptySpellStore() }, SRECAL)
     expect(result.failure).toBe('class')
+  })
+})
+
+describe('checkTeachCaster — 전수 시전자 게이트(teach-command T2.1)', () => {
+  it('PBLIND 시전자는 blind', () => {
+    expect(checkTeachCaster({ class: MAGE, flags: F_SET('', PBLIND) })).toBe('blind')
+  })
+
+  it('PSILNC 시전자는 silence', () => {
+    expect(checkTeachCaster({ class: MAGE, flags: F_SET('', PSILNC) })).toBe('silence')
+  })
+
+  it('CARETAKER·MAGE·CLERIC 밖 클래스는 class', () => {
+    expect(checkTeachCaster({ class: FIGHTER, flags: '' })).toBe('class')
+    expect(checkTeachCaster({ class: INVINCIBLE, flags: '' })).toBe('class')
+    expect(checkTeachCaster({ class: SUB_DM, flags: '' })).toBe('class')
+  })
+
+  it('CARETAKER·MAGE·CLERIC이고 실명·침묵이 없으면 null', () => {
+    expect(checkTeachCaster({ class: CARETAKER, flags: '' })).toBeNull()
+    expect(checkTeachCaster({ class: MAGE, flags: '' })).toBeNull()
+    expect(checkTeachCaster({ class: CLERIC, flags: '' })).toBeNull()
+  })
+
+  it('실명과 침묵이 같이 켜지면 blind가 먼저다(magic1.c:140 → :145)', () => {
+    const flags = F_SET(F_SET('', PBLIND), PSILNC)
+    expect(checkTeachCaster({ class: MAGE, flags })).toBe('blind')
+  })
+
+  it('침묵과 클래스 밖이 같이 걸리면 silence가 먼저다', () => {
+    expect(checkTeachCaster({ class: FIGHTER, flags: F_SET('', PSILNC) })).toBe('silence')
   })
 })

@@ -321,6 +321,46 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     spells: z.array(z.int().min(0).max(255)).length(SPELL_MASK_BYTES),
     consumedObjectId: z.string().min(1),
   }),
+  // 전수 결과 통지 세 종 — 원본 teach(magic1.c:236-245)는 성공 시 세 수신자에게 서로 다른 문장을 보낸다.
+  // 수신자별로 variant를 나눈다(teach-command D2): 한 variant에 역할 필드를 두면 수신자마다 필요한 필드
+  // (대상의 spells)가 달라 strict 스키마가 느슨해진다. 셋 다 상태 이벤트라 correlationId를 싣지 않는다
+  // (progress:studied 선례 — 거부만 error가 상관 키를 반향한다). spellNo 상한은 progress:studied와 같이
+  // SPELL_MASK_BYTES에서 파생한다. 이 파일 안에 인라인으로 두는 이유는 SPELL_MASK_BYTES가 비공개 상수라
+  // 별도 모듈로 빼면 순환 import가 생기기 때문이다.
+  //
+  // 시전자 통지 — 원본 magic1.c:241 `print(fd, …)`. 누구에게 어떤 주문을 전수했는지 싣는다.
+  z.strictObject({
+    type: z.literal('progress:taught'),
+    targetName: z.string().min(1),
+    spellNo: z
+      .int()
+      .min(0)
+      .max(SPELL_MASK_BYTES * 8 - 1),
+    spellName: z.string().min(1),
+  }),
+  // 대상 통지 — 원본 magic1.c:238 `print(crt_ptr->fd, …)`. spells는 전수 후 대상 주문 지식 비트마스크
+  // 전체다(teach-command D7, progress:studied 선례). 형태는 characterSchema.spells와 같은 형태를 따로
+  // 선언한 것이고, 일치는 교차 테스트(events.test.ts)가 강제한다. 현재 클라는 이 필드를 읽지 않는다.
+  // teacherName이 null이면 시전자가 대상에게 투명하다(PINVIS, 대상 PDINVI 없음)는 뜻이다 — 원본 `%M`이
+  // "누군가"로 가리는 규칙(io.c print)이고, 클라는 주어를 `누군가가`로 쓴다(magic:received actor null 선례, #229 D20).
+  z.strictObject({
+    type: z.literal('progress:learned'),
+    teacherName: z.string().min(1).nullable(),
+    spellNo: z
+      .int()
+      .min(0)
+      .max(SPELL_MASK_BYTES * 8 - 1),
+    spellName: z.string().min(1),
+    spells: z.array(z.int().min(0).max(255)).length(SPELL_MASK_BYTES),
+  }),
+  // 관찰자 통지 — 원본 magic1.c:244 `broadcast_rom2`. 같은 방에서 시전자·대상을 뺀 사람이 받는다.
+  // 관찰 문장에 주문 번호가 필요 없어 spellNo를 싣지 않는다.
+  z.strictObject({
+    type: z.literal('progress:teachObserved'),
+    teacherName: z.string().min(1),
+    targetName: z.string().min(1),
+    spellName: z.string().min(1),
+  }),
   // 전투 라운드 결과 통지 — 한 번의 공격 라운드가 확정한 결과를 본인에게 1회 발생시킨다.
   // progress:trained 선례대로 correlationId를 싣지 않는다(상태 이벤트 — 거부만 error로 상관 키를 반향한다).
   //

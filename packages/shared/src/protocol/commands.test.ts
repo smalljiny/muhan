@@ -466,6 +466,65 @@ describe('clientCommandSchema (client→server 봉투)', () => {
     })
   })
 
+  describe('progress:teach', () => {
+    /** 전수 명령의 최소 유효 payload. 각 케이스가 필요한 필드만 덮어쓴다. */
+    const validTeach = { type: 'progress:teach', target: '홍길동', spell: '화염구' }
+
+    it('target·spell만 있으면 통과한다 (ordinal·id 생략)', () => {
+      const parsed = clientCommandSchema.safeParse(validTeach)
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'progress:teach') {
+        expect(parsed.data.target).toBe('홍길동')
+        expect(parsed.data.spell).toBe('화염구')
+        expect(parsed.data.ordinal).toBeUndefined()
+        expect(parsed.data.id).toBeUndefined()
+      }
+    })
+
+    it('ordinal·id 선택 필드가 있어도 통과한다', () => {
+      const parsed = clientCommandSchema.safeParse({ ...validTeach, ordinal: 2, id: 't1' })
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'progress:teach') {
+        expect(parsed.data.ordinal).toBe(2)
+        expect(parsed.data.id).toBe('t1')
+      }
+    })
+
+    it('경계값은 통과한다 (target·spell 길이 32, ordinal 1·99)', () => {
+      const boundaries = [
+        { target: 'ㄱ'.repeat(32) },
+        { spell: 'ㄱ'.repeat(32) },
+        { ordinal: 1 },
+        { ordinal: 99 },
+      ]
+      for (const patch of boundaries) {
+        expect(clientCommandSchema.safeParse({ ...validTeach, ...patch }).success).toBe(true)
+      }
+    })
+
+    // 거부 케이스는 형식이 같아 표로 묶는다. 상한 32는 COMMAND_TARGET_MAX, 서수 상한 99는
+    // COMMAND_ORDINAL_MAX다(payloads.ts 단일 출처).
+    it.each([
+      ['target 빈 문자열', { target: '' }],
+      ['spell 빈 문자열', { spell: '' }],
+      ['target 상한(32) 초과', { target: 'ㄱ'.repeat(33) }],
+      ['spell 상한(32) 초과', { spell: 'ㄱ'.repeat(33) }],
+      ['ordinal 0', { ordinal: 0 }],
+      ['ordinal 상한(99) 초과', { ordinal: 100 }],
+      ['ordinal 비정수', { ordinal: 1.5 }],
+      ['알 수 없는 키', { extra: true }],
+    ])('%s이면 거부한다', (_label, patch) => {
+      expect(clientCommandSchema.safeParse({ ...validTeach, ...patch }).success).toBe(false)
+    })
+
+    it('target·spell 중 하나라도 빠지면 거부한다 (인자 필수)', () => {
+      const { target: _target, ...withoutTarget } = validTeach
+      const { spell: _spell, ...withoutSpell } = validTeach
+      expect(clientCommandSchema.safeParse(withoutTarget).success).toBe(false)
+      expect(clientCommandSchema.safeParse(withoutSpell).success).toBe(false)
+    })
+  })
+
   describe('combat:attack', () => {
     it('target만 있으면 통과한다 (ordinal·id 생략)', () => {
       const parsed = clientCommandSchema.safeParse({ type: 'combat:attack', target: '고블린' })

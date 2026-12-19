@@ -785,3 +785,31 @@ describe('describeEvent up-damage events', () => {
     spy.mockRestore()
   })
 })
+
+describe('describeEvent teach events', () => {
+  it('renders the three teach result events as oracle sentences, not raw JSON', () => {
+    const events: ServerEvent[] = [
+      { type: 'progress:taught', targetName: '철수', spellNo: 3, spellName: '회복' },
+      {
+        type: 'progress:learned',
+        teacherName: '무한도사',
+        spellNo: 3,
+        spellName: '회복',
+        spells: Array.from({ length: 16 }, () => 0),
+      },
+      {
+        type: 'progress:teachObserved',
+        teacherName: '무한도사',
+        targetName: '철수',
+        spellName: '회복',
+      },
+    ]
+
+    for (const event of events) {
+      const text = describeEvent(event)
+      expect(text).not.toBe(JSON.stringify(event))
+      expect(text).toContain('회복 주술')
+      expect(text).not.toMatch(/[\r\n]/)
+    }
+  })
+})

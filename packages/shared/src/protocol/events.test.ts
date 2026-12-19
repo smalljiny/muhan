@@ -558,6 +558,177 @@ describe('serverEventSchema (server→client 봉투)', () => {
     })
   })
 
+  /**
+   * 전수 결과 이벤트 세 종 — 수신자(시전자·대상·관찰자)마다 하나씩이다. 셋 다 상태 이벤트라
+   * correlationId를 싣지 않는다(progress:studied 선례). 거부 케이스는 형식이 같아 표로 묶는다.
+   */
+  describe('progress:taught', () => {
+    const validTaught = {
+      type: 'progress:taught',
+      targetName: '홍길동',
+      spellNo: 7,
+      spellName: '화염구',
+    }
+
+    it('전 필드가 채워지면 통과한다', () => {
+      const parsed = serverEventSchema.safeParse(validTaught)
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'progress:taught') {
+        expect(parsed.data.targetName).toBe('홍길동')
+        expect(parsed.data.spellNo).toBe(7)
+        expect(parsed.data.spellName).toBe('화염구')
+      }
+    })
+
+    it('spellNo 경계값(0·127)은 통과한다', () => {
+      expect(serverEventSchema.safeParse({ ...validTaught, spellNo: 0 }).success).toBe(true)
+      expect(serverEventSchema.safeParse({ ...validTaught, spellNo: 127 }).success).toBe(true)
+    })
+
+    it.each([
+      ['targetName 빈 문자열', { targetName: '' }],
+      ['spellName 빈 문자열', { spellName: '' }],
+      ['spellNo -1', { spellNo: -1 }],
+      ['spellNo 128', { spellNo: 128 }],
+      ['spellNo 1.5(비정수)', { spellNo: 1.5 }],
+      ['correlationId 동승', { correlationId: 'c1' }],
+      ['알 수 없는 키', { extra: true }],
+    ])('%s이면 거부한다', (_label, patch) => {
+      expect(serverEventSchema.safeParse({ ...validTaught, ...patch }).success).toBe(false)
+    })
+
+    it.each(['targetName', 'spellNo', 'spellName'] as const)('%s가 빠지면 거부한다', (key) => {
+      const { [key]: _omitted, ...rest } = validTaught
+      expect(serverEventSchema.safeParse(rest).success).toBe(false)
+    })
+  })
+
+  describe('progress:learned', () => {
+    const validLearned = {
+      type: 'progress:learned',
+      teacherName: '임꺽정',
+      spellNo: 7,
+      spellName: '화염구',
+      // characterSchema.spells와 동일한 형태 — 전수 후 대상의 주문 지식 비트마스크 전체.
+      spells: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    }
+
+    /** 첫 원소만 갈아끼운 길이 16 비트마스크 — 원소 값 범위 케이스의 입력. */
+    const withFirstSpellByte = (value: number): number[] => [
+      value,
+      ...new Array<number>(15).fill(0),
+    ]
+
+    it('전 필드가 채워지면 통과한다', () => {
+      const parsed = serverEventSchema.safeParse(validLearned)
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'progress:learned') {
+        expect(parsed.data.teacherName).toBe('임꺽정')
+        expect(parsed.data.spellNo).toBe(7)
+        expect(parsed.data.spellName).toBe('화염구')
+        expect(parsed.data.spells).toHaveLength(16)
+      }
+    })
+
+    it('teacherName null(시전자가 대상에게 투명)은 통과한다', () => {
+      expect(serverEventSchema.safeParse({ ...validLearned, teacherName: null }).success).toBe(true)
+    })
+
+    it('경계값은 통과한다 (spellNo 0·127, spells 원소 0·255)', () => {
+      const boundaries = [
+        { spellNo: 0 },
+        { spellNo: 127 },
+        { spells: withFirstSpellByte(0) },
+        { spells: withFirstSpellByte(255) },
+      ]
+      for (const patch of boundaries) {
+        expect(serverEventSchema.safeParse({ ...validLearned, ...patch }).success).toBe(true)
+      }
+    })
+
+    it.each([
+      ['teacherName 빈 문자열', { teacherName: '' }],
+      ['spellName 빈 문자열', { spellName: '' }],
+      ['spellNo -1', { spellNo: -1 }],
+      ['spellNo 128', { spellNo: 128 }],
+      ['spells 길이 15', { spells: new Array<number>(15).fill(0) }],
+      ['spells 길이 17', { spells: new Array<number>(17).fill(0) }],
+      ['spells 원소 -1', { spells: withFirstSpellByte(-1) }],
+      ['spells 원소 256', { spells: withFirstSpellByte(256) }],
+      ['spells 원소 1.5(비정수)', { spells: withFirstSpellByte(1.5) }],
+      ['correlationId 동승', { correlationId: 'c1' }],
+      ['알 수 없는 키', { extra: true }],
+    ])('%s이면 거부한다', (_label, patch) => {
+      expect(serverEventSchema.safeParse({ ...validLearned, ...patch }).success).toBe(false)
+    })
+
+    it.each(['teacherName', 'spellNo', 'spellName', 'spells'] as const)(
+      '%s가 빠지면 거부한다',
+      (key) => {
+        const { [key]: _omitted, ...rest } = validLearned
+        expect(serverEventSchema.safeParse(rest).success).toBe(false)
+      },
+    )
+
+    /**
+     * 영속 스키마와의 형태 드리프트 차단 — progress:studied의 spells 테스트와 같은 관용구다.
+     * 와이어 spells는 characterSchema.spells를 파생하지 않고 따로 선언하므로 이 테스트만이 형태
+     * 일치를 강제한다. 같은 입력 집합을 양쪽에 통과시켜 accept/reject가 일치하는지 본다.
+     */
+    it('spells 형태가 characterSchema.spells와 일치한다 (드리프트 차단)', () => {
+      const spellsField = characterSchema.shape.spells
+      const cases: readonly number[][] = [
+        new Array<number>(15).fill(0),
+        new Array<number>(16).fill(0),
+        new Array<number>(17).fill(0),
+        withFirstSpellByte(255),
+        withFirstSpellByte(256),
+        withFirstSpellByte(-1),
+      ]
+
+      for (const spells of cases) {
+        const wireAccepts = serverEventSchema.safeParse({ ...validLearned, spells }).success
+        expect(wireAccepts).toBe(spellsField.safeParse(spells).success)
+      }
+    })
+  })
+
+  describe('progress:teachObserved', () => {
+    const validObserved = {
+      type: 'progress:teachObserved',
+      teacherName: '임꺽정',
+      targetName: '홍길동',
+      spellName: '화염구',
+    }
+
+    it('전 필드가 채워지면 통과한다', () => {
+      const parsed = serverEventSchema.safeParse(validObserved)
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'progress:teachObserved') {
+        expect(parsed.data.teacherName).toBe('임꺽정')
+        expect(parsed.data.targetName).toBe('홍길동')
+        expect(parsed.data.spellName).toBe('화염구')
+      }
+    })
+
+    it.each([
+      ['teacherName 빈 문자열', { teacherName: '' }],
+      ['targetName 빈 문자열', { targetName: '' }],
+      ['spellName 빈 문자열', { spellName: '' }],
+      // 관찰자에게는 주문 번호를 싣지 않는다 — strict가 막는다.
+      ['spellNo 동승', { spellNo: 7 }],
+      ['correlationId 동승', { correlationId: 'c1' }],
+      ['알 수 없는 키', { extra: true }],
+    ])('%s이면 거부한다', (_label, patch) => {
+      expect(serverEventSchema.safeParse({ ...validObserved, ...patch }).success).toBe(false)
+    })
+
+    it.each(['teacherName', 'targetName', 'spellName'] as const)('%s가 빠지면 거부한다', (key) => {
+      const { [key]: _omitted, ...rest } = validObserved
+      expect(serverEventSchema.safeParse(rest).success).toBe(false)
+    })
+  })
+
   describe('character:stats', () => {
     /** 스탯 스냅샷 통지의 최소 유효 payload. 각 케이스가 필요한 필드만 덮어쓴다. */
     const validStats = {

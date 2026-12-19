@@ -93,6 +93,27 @@ describe('buildGameCommandDeps', () => {
     expect(deps?.shop?.newObjectId).toBe(wiring.itemDeps.newObjectId)
   })
 
+  it('묶음이 있으면 전수 명령 묶음을 싣는다 — 모든 seam이 시전 deps의 참조 그대로다', () => {
+    const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
+    const cast = wiring.castDeps
+
+    expect(deps?.teach).toEqual({
+      liveRegistry: cast.liveRegistry,
+      resolveRoom: cast.resolveRoom,
+      resolveRoomPlayer: cast.resolveRoomPlayer,
+      resolveCharacterName: cast.resolveCharacterName,
+      resolveActorFlags: cast.resolveActorFlags,
+      now: cast.now,
+      releaseStealth: cast.releaseStealth,
+      markCharacterDirty: cast.markCharacterDirty,
+      sendToCharacter: cast.sendToCharacter,
+      sendToRoom: cast.sendToRoom,
+      logger: cast.logger,
+    })
+    expect(deps?.teach?.markCharacterDirty).toBe(cast.markCharacterDirty)
+    expect(deps?.teach?.releaseStealth).toBe(cast.releaseStealth)
+  })
+
   it('명시 라이브 월드만 있으면(묶음 없음) 채팅 이름 출처만 싣고 규칙 명령은 미등록이다', () => {
     const deps = buildGameCommandDeps(undefined, { resolveCharacterName: resolveFromExplicit })
 

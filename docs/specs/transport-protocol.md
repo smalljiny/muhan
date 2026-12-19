@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 32`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 33`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(31 → 32, 프로토콜 v32)는 #203의 `item:shop` 명령과 `shop:list`·`shop:result`·`shop:observed` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 거부하기 때문에 올렸다.
+- 직전 bump(32 → 33, 프로토콜 v33)는 #119의 `progress:teach` 명령과 `progress:taught`·`progress:learned`·`progress:teachObserved` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 거부하기 때문에 올렸다.
+- 그 전 bump(31 → 32, 프로토콜 v32)는 #203의 `item:shop` 명령과 `shop:list`·`shop:result`·`shop:observed` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 거부하기 때문에 올렸다.
 - 그 전 bump(30 → 31, 프로토콜 v31)는 #272의 `world:door` 명령과 `world:doorResult`·`world:doorObserved` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 거부하기 때문에 올렸다.
 - 그 전 bump(29 → 30, 프로토콜 v30)는 #226의 `inventory:snapshot` `reason` 확장(`death`)이다. 구버전 클라가 `reason`의 새 enum 값을 거부하기 때문에 올렸다.
 - 그 전 bump(28 → 29, 프로토콜 v29)는 #205의 `InventoryItemView`에 선택 필드 `useVerb`(`drink`·`read`·`zap`) 추가다. 구버전 클라가 `strictObject`의 모르는 키를 거부하기 때문에 올렸다.
@@ -101,6 +102,11 @@
   - `progress:train`과 달리 **대상 인자가 있다**. 오라클이 소지품에서 이름으로 책을 지목하기 때문이다. `target`은 아이템 이름이나 별칭(`keys`)과 대조할 문자열이고, 상한 32는 입력 위생용이다(어떤 아이템 이름도 이 안에 든다).
   - `ordinal`은 같은 이름의 아이템 중 몇 번째인지를 나타낸다(`비법서 2 연마`). 아이템 id는 와이어로 받지 않는다. 클라가 남의 아이템 id를 지목할 여지 자체를 없애기 위해서다. 대상 해석은 서버가 행위자 인벤 스코프 안에서만 한다.
   - 하한 `min 1`은 오라클 파서가 서수가 없을 때 `val[1]=1`을 넣는 것과 일치한다.
+  - 기준은 [`magic-progression.md`](magic-progression.md)다.
+- `{ type: 'progress:teach', target: string(min 1, max 32), ordinal?: int(min 1, max 99), spell: string(min 1, max 32), id?: string }` — 같은 방 사람에게 주문 전수(#119, 오라클 `가르쳐`).
+  - `target`·`ordinal`은 `targetOrdinalPayloadSchema`를 spread한다(대상 필수). `target`은 같은 방 플레이어 이름이고, 자기 이름도 받는다(자기 전수).
+  - `spell`은 `progress:cast`와 공유하는 모듈 상수 `spellNameFieldSchema`(`string(1..32)`)다. 정확 일치·유일 접두 해석은 서버(`spellByName`)가 한다.
+  - 원본의 인자 부족 거부(`cmnd->num < 3`)는 클라가 로컬로 하고, 서버는 형태 오류를 스키마 거부로 받는다. 결과 세 이벤트는 상태 이벤트라 상관 키를 싣지 않고, 거부 `error{rule_rejected}`가 `id`를 `correlationId`로 반향한다.
   - 기준은 [`magic-progression.md`](magic-progression.md)다.
 
 - `{ type: 'item:get', target?: string(min 1, max 32), ordinal?: int(min 1, max 99), instanceId?: string(min 1, max 64), all?: true, id?: string }` — 방 바닥 아이템 줍기(금화 #196, 일반 아이템 #222, `모두` #224).
@@ -243,6 +249,10 @@
   - `spellNo` 상한과 `spells` 길이는 모듈 상수 `SPELL_MASK_BYTES = 16`에서 파생한다. 이 상수는 `magic/spellStore.ts`·`schema/character.ts`와 같은 값이지만, import하지 않고 따로 선언한다. 와이어 계약이 도메인 상수를 따라 조용히 바뀌면 안 되기 때문이다(바뀌면 version bump 대상).
   - 형태가 어긋나면 `events.test.ts`의 `characterSchema.spells` 교차 드리프트 테스트가 잡는다.
   - 기준은 [`magic-progression.md`](magic-progression.md)다.
+- 전수 결과 세 종(#119) — 원본 `teach`가 세 수신자에게 서로 다른 문장을 보내므로 수신자별 variant로 나눈다. 셋 다 상태 이벤트라 `correlationId`를 싣지 않는다. `spellNo` 상한은 `progress:studied`처럼 `SPELL_MASK_BYTES`에서 파생한다.
+  - `{ type: 'progress:taught', targetName: string(min 1), spellNo: int(0..127), spellName: string(min 1) }` — 시전자 통지(`magic1.c:241`).
+  - `{ type: 'progress:learned', teacherName: string(min 1) | null, spellNo: int(0..127), spellName: string(min 1), spells: [int(0..255) × 16] }` — 대상 통지(`magic1.c:238`). `spells`는 전수 후 대상 주문 지식 비트마스크 전체다(`progress:studied`와 같은 형태, 교차 테스트가 강제). `teacherName`이 `null`이면 시전자가 대상에게 투명하다는 뜻이고 클라는 `누군가가`로 표시한다(`magic:received.actor` null 선례).
+  - `{ type: 'progress:teachObserved', teacherName: string(min 1), targetName: string(min 1), spellName: string(min 1) }` — 같은 방 관찰자 통지(`magic1.c:244`, 시전자·대상 제외). 투명한 당사자를 못 보는 관찰자에게는 보내지 않으므로 이름은 non-null이다.
 
 - `{ type: 'combat:flee', outcome: {kind:'fled', direction: string(min 1)} | {kind:'failed'} | {kind:'bounced', reason: string(min 1)}, expLost: int(min 0) }` — 도망 결과 통지(#198). 명령이 출구 판정까지 간 경우 도망한 **본인에게만** 1회 보낸다. `outcome`은 `kind`로 판별하는 유니온이다.
   - `fled`: 도망 성공. `direction`은 떠난 출구 이름(`ExitEdge.name`)이다. `failed`: 후보 출구가 없거나 모든 굴림이 실패해 그 자리에 남았다. `bounced`: 출구는 정했지만 대상 방(지도 없음·레벨 제한·정원)에 막혀 되돌아왔고 `reason`이 표시 문구다.
@@ -567,7 +577,7 @@ type DispatchResult = { outcome: 'handled'; events: readonly ServerEvent[] }
 
 - 호출부는 연결할 명령의 필드만 채운다. 필드가 없으면 그 명령은 등록되지 않고, dispatch가 `unknown_type`을 반환한다. 방 배치나 영속 seam이 아직 없는 컨텍스트에서는 이것이 기본 동작이다.
 - 모든 필드가 optional이라 번들 자체도 optional이다. deps 없이 부르는 호출부(라우터 순수 단위 테스트 등)는 1-인자 형태 그대로 쓴다.
-- 현재 받는 명령 필드는 `deps.move`(→ `world:move`), `deps.train`(→ `progress:train`), `deps.study`(→ `progress:study`), `deps.attack`(→ `combat:attack`), `deps.flee`(→ `combat:flee`), `deps.cast`(→ `progress:cast`), `deps.get`(→ `item:get`), `deps.item`(→ `item:drop`·`item:dropGold`·`item:put`·`item:take`, #224; `item:wear`·`item:remove`·`item:wield`·`item:hold`·`equipment:list`, #201), `deps.inventory`(→ `inventory:list`), `deps.hide`(→ `world:hide`), `deps.upDmg`(→ `combat:upDmg`), `deps.options`(→ `character:setOption`·`character:clearOption`)다. `deps.chat`은 등록 여부가 아니라 화자 이름 출처다(`chat:message`·`chat:emote` 핸들러는 항상 등록된다). 후속 규칙 명령(teach 등)도 같은 형태로 필드를 더한다.
+- 현재 받는 명령 필드는 `deps.move`(→ `world:move`), `deps.train`(→ `progress:train`), `deps.study`(→ `progress:study`), `deps.teach`(→ `progress:teach`, 시전 deps의 부분집합 `assembleTeachDeps`), `deps.attack`(→ `combat:attack`), `deps.flee`(→ `combat:flee`), `deps.cast`(→ `progress:cast`), `deps.get`(→ `item:get`), `deps.item`(→ `item:drop`·`item:dropGold`·`item:put`·`item:take`, #224; `item:wear`·`item:remove`·`item:wield`·`item:hold`·`equipment:list`, #201), `deps.inventory`(→ `inventory:list`), `deps.hide`(→ `world:hide`), `deps.upDmg`(→ `combat:upDmg`), `deps.options`(→ `character:setOption`·`character:clearOption`)다. `deps.chat`은 등록 여부가 아니라 화자 이름 출처다(`chat:message`·`chat:emote` 핸들러는 항상 등록된다). 후속 규칙 명령도 같은 형태로 필드를 더한다.
 
 `echoHandler(command, _actor)`는 `debug:echo{text, id?}`를 `debug:echo:result{text, correlationId?}`로 되돌려 준다. `actor`를 받지만 쓰지 않는, 권한 검사 없는 진단 핸들러다. 라우터가 이미 검증한 `ClientCommand`만 받으므로 payload를 다시 검증하지 않는다. `id`가 있을 때만(`!== undefined`, 빈 문자열도 유효) `correlationId` 키를 싣는다.
 
