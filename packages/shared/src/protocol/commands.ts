@@ -42,6 +42,14 @@ export const shopActionSchema = z.enum(['list', 'buy', 'sell', 'value', 'repair'
  */
 export const merchantActionSchema = z.enum(['list', 'buy'])
 
+/** 정보 명령 compare·status 공통 필드 — 빈 target 허용(서버가 원문으로 거부), 서수 1..99, 상관 키(P7). */
+const infoTargetShape = {
+  type: z.literal('info:query'),
+  target: z.string().max(COMMAND_TARGET_MAX),
+  ordinal: targetOrdinalPayloadSchema.shape.ordinal,
+  id: z.string().optional(),
+}
+
 /** 열쇠 인자를 받는 문 명령 — 풀어·잠궈만 열쇠를 지목한다(오라클 :472·:553의 `cmnd->str[2]`). */
 type DoorActionValue = z.infer<typeof doorActionSchema>
 
@@ -400,6 +408,21 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
       path: ['merchantOrdinal'],
       message: 'merchantOrdinal은 merchant가 있을 때만 허용한다',
     }),
+  // 정보 명령(info-compare-status-time 스펙 §3.3, D3) — 비교(compare)·상태(status)·시간(time)을 action 판별
+  // 유니온 하나로 싣는다(magic:cast 이벤트와 같은 중첩 유니온). 이후 정보 하위 토픽은 action만 늘린다.
+  // compare·status의 target은 **빈 문자열을 허용**한다 — 인자 생략은 서버가 원문("무엇을 비교하시려고요?" 등)으로
+  // 거부한다(world:door의 exit 선례). 상한·서수(1..99)는 기존 지목 필드를 그대로 쓴다. time은 strict라
+  // target·ordinal이 오면 스키마가 거부한다. 결과는 상관 키 없는 상태 이벤트(info:result)이고 거부만 error가
+  // 이 id를 반향한다(P7).
+  z.discriminatedUnion('action', [
+    z.strictObject({ action: z.literal('compare'), ...infoTargetShape }),
+    z.strictObject({ action: z.literal('status'), ...infoTargetShape }),
+    z.strictObject({
+      type: z.literal('info:query'),
+      action: z.literal('time'),
+      id: z.string().optional(),
+    }),
+  ]),
   // 연마 명령 — 인자가 없다. 훈련방 여부·클래스 일치·exp·gold 게이트는 전부 서버(progression/train)가
   // 담당하므로 클라는 의도만 보낸다(대상·수량 같은 인자 인터페이스를 두지 않아 입력 위생 부담이 0이다).
   // id는 상관 키(선택) — 성공 통지 progress:trained는 상태 이벤트라 상관 키를 싣지 않고, 거부 시

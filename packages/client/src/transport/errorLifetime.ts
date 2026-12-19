@@ -92,6 +92,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   // 본인 몬스터 상점 선택 목록·구입 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다(shop:list·shop:result 선례).
   'merchant:list': true,
   'merchant:result': true,
+  // 본인 정보 조회 결과(비교·상태·시간) — 요청 소켓에만 돌아가는 본인 조회 결과다(shop:list 선례).
+  'info:result': true,
   // 본인 이동 중 은신 실패 통지 — 이동하는 본인에게만 돌아가는 본인 조작 결과다(#247).
   'world:stealthFailed': true,
   // 본인 설정 목록·해제 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다(combat:upDmgResult 선례, #198).

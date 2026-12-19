@@ -46,6 +46,7 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'merchant:list': false,
   'merchant:result': false,
   'merchant:observed': false,
+  'info:result': false,
   'world:stealthFailed': false,
   'chat:said': false,
   'progress:trained': false,
@@ -211,6 +212,7 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
     item: '단검',
     amount: 10,
   },
+  'info:result': { type: 'info:result', action: 'status', name: '오크', cells: 13, tier: 'cyan' },
   'world:stealthFailed': { type: 'world:stealthFailed' },
   'chat:said': {
     type: 'chat:said',
