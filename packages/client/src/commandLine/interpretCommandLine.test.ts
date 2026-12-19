@@ -54,6 +54,22 @@ describe('interpretCommandLine', () => {
     })
   })
 
+  it('상점 동사(품목·사·가격)를 item:shop 명령으로 해석한다', () => {
+    expect(interpretCommandLine('품목')).toStrictEqual({
+      kind: 'command',
+      command: { type: 'item:shop', action: 'list' },
+    })
+    // 물건 이름이 동사와 같은 글자로 시작해도 마지막 단어가 동사다.
+    expect(interpretCommandLine('사과 사')).toStrictEqual({
+      kind: 'command',
+      command: { type: 'item:shop', action: 'buy', target: '사과' },
+    })
+    expect(interpretCommandLine('칼 가격')).toStrictEqual({
+      kind: 'command',
+      command: { type: 'item:shop', action: 'value', target: '칼' },
+    })
+  })
+
   it('resolves 가 to go rather than get', () => {
     expect(interpretCommandLine('사과 가')).toStrictEqual({ kind: 'passthrough' })
   })

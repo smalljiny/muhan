@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { pickupTransition, takeAllTransition, takeSingleTransition } from './flagTransitions.js'
+import {
+  buyTransition,
+  pickupTransition,
+  takeAllTransition,
+  takeSingleTransition,
+} from './flagTransitions.js'
 import { flagsHex } from '../world/roomFixtures.testutil.js'
 import { OCONTN, OHIDDN, OINVIS, OPERM2, OPERMT, OTEMPP } from '../world/hexFlags.js'
 
@@ -84,5 +89,29 @@ describe('flagTransitions — 정책 표', () => {
 
   it.each(ROWS)('모두 꺼내기: $label', ({ input, takeAll }) => {
     expect(takeAllTransition(flagsHex(...input))).toBe(flagsHex(...takeAll))
+  })
+})
+
+describe('buyTransition — 상점 구매 복제본(command7.c:213-215)', () => {
+  it('OPERM2·OPERMT·OTEMPP를 조건 없이 모두 해제한다', () => {
+    expect(buyTransition(flagsHex(OPERM2, OPERMT, OTEMPP))).toBe(flagsHex())
+  })
+
+  it.each([
+    { label: 'OPERM2만', input: [OPERM2] },
+    { label: 'OPERMT만', input: [OPERMT] },
+    { label: 'OTEMPP만', input: [OTEMPP] },
+  ])('$label 이어도 해제한다(승격 없음)', ({ input }) => {
+    expect(buyTransition(flagsHex(...input))).toBe(flagsHex())
+  })
+
+  it('OHIDDN·OINVIS·OCONTN 등 다른 비트는 그대로 둔다', () => {
+    expect(buyTransition(flagsHex(OHIDDN, OINVIS, OCONTN, OPERM2, OPERMT, OTEMPP))).toBe(
+      flagsHex(OHIDDN, OINVIS, OCONTN),
+    )
+  })
+
+  it('플래그가 없으면 그대로 돌려준다', () => {
+    expect(buyTransition(flagsHex())).toBe(flagsHex())
   })
 })

@@ -21,6 +21,8 @@ export const OGOODO = 12
 export const OEVILO = 13
 /** 마법 부여됨(enchanted) 표식 — OENCHA. */
 export const OENCHA = 14
+/** 수리 불가 — ONOFIX(mtype.h:491 `Cannot be repaired`). 수리 명령 거부(command8.c repair). */
+export const ONOFIX = 15
 /** 크기 게이트 고비트 — OSIZE1(command3.c:168, ×2 가중). */
 export const OSIZE1 = 19
 /** 크기 게이트 저비트 — OSIZE2(command3.c:168, ×1 가중). */

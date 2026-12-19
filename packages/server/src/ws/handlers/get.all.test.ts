@@ -92,6 +92,7 @@ describe('새 명령 등록', () => {
       upDmgDeps: { tag: 'upDmg' },
       optionsDeps: { tag: 'options' },
       releaseStealth: () => undefined,
+      resolveRoomById: () => undefined,
     } as unknown as CommandDepsWiring
     return createCommandRegistry(
       createNoopChannelAdapter({ info: vi.fn() }),

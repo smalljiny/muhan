@@ -285,6 +285,8 @@ export interface LiveWorldWiring {
   readonly readCooldowns: ReadCooldowns
   /** 자물쇠 따기 대기 저장소(LT_PICKL, #272 D5 라이브 전용) — 문 명령 묶음과 `release`가 같은 참조를 쓴다(#3). */
   readonly pickCooldowns: PickCooldowns
+  /** 방 번호 → 라이브 방 리졸버(그래프 조회 단일 인스턴스) — 상점 명령이 창고 방(`roomId + 1`)을 찾는다. */
+  readonly resolveRoomById: (roomId: number) => RoomNode | undefined
   /**
    * combat:upDmg 연결용 잠력격발 의존(#249). 굴림 seam만 새로 1회 만들고, 만료 정리 루틴은 아래 `upDmgExpiry`와
    * **같은 참조**(D21), 나머지(레지스트리·마킹·by-character 방 리졸버·이름 리졸버·방 송신기·시계·logger)는 기존
@@ -753,6 +755,7 @@ export function createLiveWorldWiring(
     hideDeps: hide.hideDeps,
     readCooldowns,
     pickCooldowns,
+    resolveRoomById,
     upDmgDeps,
     optionsDeps,
     getDeps: itemDeps,

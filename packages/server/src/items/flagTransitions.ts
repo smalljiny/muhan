@@ -19,10 +19,18 @@ function promotePerm(flags: string): string {
 }
 
 /** 바닥 줍기 — OTEMPP 해제 → OPERMT 승격 → OHIDDN 해제(오라클 `get` 성공 처리 순서). */
-export const pickupTransition: FlagTransition = (flags) => F_CLR(promotePerm(clearTemp(flags)), OHIDDN)
+export const pickupTransition: FlagTransition = (flags) =>
+  F_CLR(promotePerm(clearTemp(flags)), OHIDDN)
 
 /** 단일 꺼내기 — OPERMT 승격만, OTEMPP·OHIDDN 유지(command2.c:872-873). */
 export const takeSingleTransition: FlagTransition = (flags) => promotePerm(flags)
 
 /** `모두` 꺼내기 — OTEMPP 해제 → OPERMT 승격, OHIDDN 유지(command2.c:1088-1093). */
 export const takeAllTransition: FlagTransition = (flags) => promotePerm(clearTemp(flags))
+
+/**
+ * 상점 구매 복제본 — OPERM2·OPERMT·OTEMPP를 조건 없이 해제한다(command7.c:213-215 `buy`).
+ * 줍기와 달리 OPERMT 승격이 없고, OHIDDN 등 다른 비트는 그대로 둔다.
+ */
+export const buyTransition: FlagTransition = (flags) =>
+  F_CLR(F_CLR(F_CLR(flags, OPERM2), OPERMT), OTEMPP)

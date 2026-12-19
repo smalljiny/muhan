@@ -29,6 +29,13 @@ export const optionKeySchema = z.enum(['wimpy'])
  */
 export const doorActionSchema = z.enum(['open', 'close', 'lock', 'unlock', 'pick'])
 
+/**
+ * 상점 명령 종류 — 품목(list)·사(buy)·팔아(sell)·가치/가격(value)·수리(repair)(오라클 command7.c:139-330,
+ * command8.c:202). item:shop 명령과 shop:result·shop:observed 이벤트가 공유한다(shopEvents.ts가 가져다 써
+ * action 목록의 단일 출처를 지킨다, doorActionSchema 선례).
+ */
+export const shopActionSchema = z.enum(['list', 'buy', 'sell', 'value', 'repair'])
+
 /** 열쇠 인자를 받는 문 명령 — 풀어·잠궈만 열쇠를 지목한다(오라클 :472·:553의 `cmnd->str[2]`). */
 type DoorActionValue = z.infer<typeof doorActionSchema>
 
@@ -335,6 +342,21 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     })
     .refine(hasKeyOrdinalOnlyWithKey, { message: 'keyOrdinal은 key가 있을 때만 허용한다' })
     .refine(hasKeyOnlyForKeyedAction, { message: 'key·keyOrdinal은 lock·unlock에서만 허용한다' }),
+  // 상점 명령(v32, shop-commands D2) — 다섯 명령이 물건 지목 형태를 공유하므로 variant 하나에 action으로 가른다.
+  // target은 선택이다 — 대상이 비면 서버 판정 표가 "무엇을 사시려구요?" 같은 원문으로 거부한다. 형태·상한·서수
+  // (1..99)는 기존 지목 필드(itemNameShape)를 그대로 쓰고, ordinal은 target이 있을 때만 받는다. list는 target을 받되 서버가 무시한다.
+  // 결과는 상관 키 없는 상태 이벤트(shop:list·shop:result)이고 거부만 error가 이 id를 반향한다.
+  z
+    .strictObject({
+      type: z.literal('item:shop'),
+      action: shopActionSchema,
+      ...itemNameShape,
+      id: z.string().optional(),
+    })
+    .refine(hasOrdinalOnlyWithTarget, {
+      path: ['ordinal'],
+      message: 'ordinal은 target이 있을 때만 허용한다',
+    }),
   // 연마 명령 — 인자가 없다. 훈련방 여부·클래스 일치·exp·gold 게이트는 전부 서버(progression/train)가
   // 담당하므로 클라는 의도만 보낸다(대상·수량 같은 인자 인터페이스를 두지 않아 입력 위생 부담이 0이다).
   // id는 상관 키(선택) — 성공 통지 progress:trained는 상태 이벤트라 상관 키를 싣지 않고, 거부 시
@@ -574,3 +596,4 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
 
 export type ClientCommand = z.infer<typeof clientCommandSchema>
 export type DoorAction = z.infer<typeof doorActionSchema>
+export type ShopAction = z.infer<typeof shopActionSchema>

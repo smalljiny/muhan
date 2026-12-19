@@ -18,7 +18,13 @@ const wiring = {
   attackDeps: { tag: 'attack' },
   castDeps: { tag: 'cast' },
   getDeps: { tag: 'get' },
-  itemDeps: { tag: 'item', markObjectDirty: () => {}, markObjectDeleted: () => {} },
+  itemDeps: {
+    tag: 'item',
+    markObjectDirty: () => {},
+    markObjectDeleted: () => {},
+    markCharacterDirty: () => {},
+    newObjectId: () => 'new-id',
+  },
   inventoryDeps: { tag: 'inventory' },
   fleeDeps: { tag: 'flee' },
   hideDeps: { tag: 'hide' },
@@ -26,6 +32,8 @@ const wiring = {
   optionsDeps: { tag: 'options' },
   releaseStealth: () => undefined,
   readCooldowns: { tag: 'readCooldowns' },
+  pickCooldowns: { tag: 'pickCooldowns' },
+  resolveRoomById: () => undefined,
 } as unknown as CommandDepsWiring
 
 describe('buildGameCommandDeps', () => {
@@ -72,6 +80,16 @@ describe('buildGameCommandDeps', () => {
     const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
 
     expect(deps?.door?.markObjectDirty).toBe(wiring.itemDeps.markObjectDirty)
+  })
+
+  it('묶음이 있으면 상점 명령 묶음을 싣는다 — 방 번호 리졸버와 마킹 seam은 묶음의 참조 그대로다', () => {
+    const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
+
+    expect(deps?.shop?.resolveRoomById).toBe(wiring.resolveRoomById)
+    expect(deps?.shop?.markObjectDirty).toBe(wiring.itemDeps.markObjectDirty)
+    expect(deps?.shop?.markObjectDeleted).toBe(wiring.itemDeps.markObjectDeleted)
+    expect(deps?.shop?.markCharacterDirty).toBe(wiring.itemDeps.markCharacterDirty)
+    expect(deps?.shop?.newObjectId).toBe(wiring.itemDeps.newObjectId)
   })
 
   it('명시 라이브 월드만 있으면(묶음 없음) 채팅 이름 출처만 싣고 규칙 명령은 미등록이다', () => {
