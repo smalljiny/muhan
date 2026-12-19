@@ -386,7 +386,7 @@ describe('createMoveHandler', () => {
     })
   })
 
-  describe('이동 게이트 — 성별·무소지·비행 (이동자 입력 배선)', () => {
+  describe('이동 게이트 — 침묵·성별·무소지·비행 (이동자 입력 배선)', () => {
     // 출발 방 100의 '동' 출구에 bits를 세팅하고, 주어진 라이브 엔트리로 이동시킨다.
     const moveThrough = (bits: number[], live: LiveCharacter) => {
       const dest = makeRoom(200, [makeExitTo('서', 100)])
@@ -399,6 +399,19 @@ describe('createMoveHandler', () => {
       const live: LiveCharacter = {
         character: makeCharacter(100),
         inventory: [makeObjectInstance({ name: '돌', weight: 5 })],
+      }
+      expect(moveThrough([XNAKED], live)).toEqual({
+        type: 'error',
+        code: 'rule_rejected',
+        message: '뭘 가지고는 들어갈수 없습니다',
+      })
+      expect(live.character.currentRoom).toBe(100)
+    })
+
+    it('XNAKED 출구에서 착용 중인 아이템의 무게도 소지 무게로 세어 rule_rejected다', () => {
+      const live: LiveCharacter = {
+        character: makeCharacter(100),
+        inventory: [makeObjectInstance({ name: '갑옷', weight: 5, equipped: true })],
       }
       expect(moveThrough([XNAKED], live)).toEqual({
         type: 'error',
@@ -452,6 +465,31 @@ describe('createMoveHandler', () => {
         code: 'rule_rejected',
         message: '그 쪽으로는 날아서 가야 될것 같군요',
       })
+    })
+
+    it('침묵은 합성 flags의 PSILNC를 읽는다 — statusEffects.silence가 활성이면 막히고, 만료면 이동한다', () => {
+      const run = (nowTick: number) => {
+        const dest = makeRoom(200, [makeExitTo('서', 100)])
+        const source = makeRoom(100, [makeExitTo('동', 200)], ['me'])
+        const live: LiveCharacter = {
+          character: { ...makeCharacter(100), statusEffects: { silence: { until: 100 } } },
+          inventory: [],
+        }
+        const { handler } = makeHandler([source, dest], {
+          liveRegistry: { get: vi.fn(() => live) },
+          now: () => nowTick,
+        })
+        return { result: handler({ type: 'world:move', direction: '동' }, actor), live }
+      }
+
+      const active = run(100)
+      expect(active.result).toEqual({
+        type: 'error',
+        code: 'rule_rejected',
+        message: '당신은 움직일수 없습니다',
+      })
+      expect(active.live.character.currentRoom).toBe(100)
+      expect(run(101).result).toEqual(ROOM_200_ARRIVAL_EVENT)
     })
   })
 
