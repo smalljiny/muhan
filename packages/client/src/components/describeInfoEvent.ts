@@ -16,6 +16,8 @@
 // `실제 시간: {YYYY-MM-DD HH:mm:ss}.`(:327). 원문의 ctime·`(PST)` 대신 사용자 시간대 24시간제로 쓴다(스펙 §3.2, 계획 P4).
 import type { ServerEvent } from 'shared/protocol'
 
+import { describeWho, describeWhois } from './describeWhoEvent'
+
 type InfoResultEvent = Extract<ServerEvent, { type: 'info:result' }>
 type CompareResult = Extract<InfoResultEvent, { action: 'compare' }>
 type StatusResult = Extract<InfoResultEvent, { action: 'status' }>
@@ -75,6 +77,8 @@ export function describeInfoEvent(event: ServerEvent): string | undefined {
   if (event.action === 'compare') return describeCompare(event)
   if (event.action === 'status') return describeStatus(event)
   if (event.action === 'time') return describeTime(event)
-  // 누구·사용자검색 결과는 시간 문구로 그리지 않는다(문구는 describeWhoEvent가 맡는다).
+  // 누구·사용자검색 문구는 describeWhoEvent가 맡는다.
+  if (event.action === 'who') return describeWho(event)
+  if (event.action === 'whois') return describeWhois(event)
   return undefined
 }

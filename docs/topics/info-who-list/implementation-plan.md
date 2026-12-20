@@ -98,27 +98,27 @@
   거부 원문 셋을 INFO_MESSAGES에 더한다. (#202)
   ```
 
-### [ ] Story 3: who·whois 와이어 계약과 서버 핸들러를 잇고 프로토콜 버전을 올린다
+### [x] Story 3: who·whois 와이어 계약과 서버 핸들러를 잇고 프로토콜 버전을 올린다
 - **Type**: tdd
 - **Goal**: `info:query`·`info:result`에 who·whois variant를 더하고, 서버가 라이브 레지스트리 전체를 원본 규칙으로 걸러 `info:result` 또는 `error{rule_rejected}`로 답하게 하며 `PROTOCOL_VERSION`을 올린다.
 - **Tasks**:
-  - [ ] T3.1 — Write failing schema tests for who and whois commands and results
+  - [x] T3.1 — Write failing schema tests for who and whois commands and results
     - `packages/shared/src/protocol/commands.info.test.ts`·`infoEvents.test.ts`에 케이스를 더한다(기존 케이스는 바꾸지 않는다)
     - 명령: `{type:'info:query', action:'who', long:false}` 수락, `long` 누락·`target` 추가 거부(strict), `{action:'whois', target:''}` 수락, 40자 수락·41자 거부, `ordinal` 추가 거부, 두 variant 모두 `id` 선택
     - 결과: who `{layout:'wide'|'compact', players:[{name, marked, level, class, race, familyId}]}` 수락, `players: []` 수락, `level: 0`·`familyId: 0`·`layout:'other'` 거부, `familyId: null` 수락. whois `{name, gender:'male'|'female', level, class, race}` 수락, `gender:'other'`·추가 키 거부
     - `version.test.ts`·`index.test.ts`의 기대값을 37로 바꾼다
     - 이 단계에서 `pnpm --filter shared test`가 실패하는 것(RED)을 확인한다
-  - [ ] T3.2 — Add who and whois variants to the info:query union
+  - [x] T3.2 — Add who and whois variants to the info:query union
     - `packages/shared/src/protocol/commands.ts`의 info `z.discriminatedUnion('action', [...])` 끝에 두 멤버를 더한다
       - `z.strictObject({ type: z.literal('info:query'), action: z.literal('who'), long: z.boolean(), id: z.string().optional() })`
       - `z.strictObject({ type: z.literal('info:query'), action: z.literal('whois'), target: z.string().max(CHARACTER_NAME_MAX), id: z.string().optional() })` — `CHARACTER_NAME_MAX`는 `./payloads.js`에서 상대 import한다
     - 기존 compare·status·time 멤버와 `infoTargetShape`는 바꾸지 않는다. 유니온 위 주석에 who·whois 한 줄을 더한다
-  - [ ] T3.3 — Add who and whois result schemas to infoResultEventSchema
+  - [x] T3.3 — Add who and whois result schemas to infoResultEventSchema
     - `packages/shared/src/protocol/infoEvents.ts`에 `whoPlayerSchema`(strict: `name: z.string().min(1)`, `marked: z.boolean()`, `level: z.int().min(1)`, `class: z.int()`, `race: z.int()`, `familyId: z.int().min(1).nullable()`), `whoResultSchema`(`layout: z.enum(['wide','compact'])`, `players: z.array(whoPlayerSchema)`), `whoisResultSchema`(`name`, `gender: z.enum(['male','female'])`, `level`, `class`, `race`)를 더하고 판별 유니온 끝에 넣는다
     - 기존 compare·status·time 스키마와 `hpBarTierSchema`는 바꾸지 않는다
-  - [ ] T3.4 — Bump PROTOCOL_VERSION to the next value
+  - [x] T3.4 — Bump PROTOCOL_VERSION to the next value
     - `packages/shared/src/protocol/version.ts`를 develop의 현재 값보다 하나 올린다(지금 36 → 37). 병렬 토픽이 먼저 병합되면 develop을 병합한 뒤 그 다음 값으로 올리고 두 버전 테스트도 같이 고친다
-  - [ ] T3.5 — Write failing handler tests for who and whois
+  - [x] T3.5 — Write failing handler tests for who and whois
     - 새 파일 `packages/server/src/ws/handlers/infoCommand.who.test.ts`. `infoCommand.testutil.ts`의 `setupInfo`(`others`로 라이브 등록)와 기존 compare·status 테스트의 `../../character/flags.js` 부분 mock 관례를 따른다. testutil은 필요한 옵션만 추가한다
     - who:
       - 관찰자 PBLIND → `ruleError(INFO_MESSAGES.whoBlind)`(다른 검사보다 먼저)
@@ -134,29 +134,30 @@
       - 대소문자 다른 ASCII 이름으로 찾음, 결과 `name`은 저장 이름, `gender` 1 → `'male'`, 2·없음 → `'female'`
     - 모든 거부는 `correlationId: 'q1'`을 반향한다(`ruleError` 헬퍼)
     - 이 단계에서 `pnpm --filter server test`가 새 테스트에서 실패하는 것(RED)을 확인한다
-  - [ ] T3.6 — Implement runWho and runWhois in infoWhoCommand.ts
+  - [x] T3.6 — Implement runWho and runWhois in infoWhoCommand.ts
     - 새 파일 `packages/server/src/ws/handlers/infoWhoCommand.ts`. `runWho(deps, live, now, command)`·`runWhois(deps, live, now, command)`는 `HandlerResult`를 돌려준다. 명령 타입은 `Extract<ClientCommand, {type:'info:query'; action:'who'}>`처럼 shared에서 직접 뽑는다(`infoCommand.ts`를 import하지 않아 순환을 만들지 않는다)
     - who: 관찰자 P-flag 합성 → PBLIND면 `whoBlind` → `const entries = deps.liveRegistry.list()` → `whoLayout(entries.length, command.long)` → 각 엔트리 P-flag를 같은 `now`로 합성해 `isListedInWho`로 거르고 `{name, marked: isMarkedInWho(...), level, class, race, familyId: character.family?.id ?? null}`로 만든다
     - whois: `target === ''`면 `whoisMissingTarget` → `findWhoTarget(deps.liveRegistry.list(), target, (e) => e.character.name)` → 없거나 `!isFoundByWhois(관찰자 flags, 대상 flags)`면 `whoisNotFound` → `{name, gender: character.gender === 1 ? 'male' : 'female', level, class, race}`
     - 거부는 `itemUseCommon.js`의 `ruleRejected(message, command.id)`를 쓴다
-  - [ ] T3.7 — Delegate who and whois from the infoCommand action switch
+  - [x] T3.7 — Delegate who and whois from the infoCommand action switch
     - `packages/server/src/ws/handlers/infoCommand.ts`의 `switch (command.action)`에 `case 'who': return runWho(deps, scope.live, now, command)`·`case 'whois': return runWhois(...)`를 더한다. 게이트 단계 1(시각 1회·`resolveLiveScope`)과 기존 세 case는 바꾸지 않는다(P2). 머리 주석 단계 목록에 5·6을 더한다
-  - [ ] T3.8 — Keep describeInfoEvent type-safe with explicit action branches
+  - [x] T3.8 — Keep describeInfoEvent type-safe with explicit action branches
     - `packages/client/src/components/describeInfoEvent.ts`의 마지막 `return describeTime(event)`를 `if (event.action === 'time') return describeTime(event)` 뒤 `return undefined`로 바꿔 새 variant가 시간 문구로 그려지지 않게 한다. 기존 세 문구는 바꾸지 않는다
-  - [ ] T3.9 — Add a live-world integration test for who and whois
+  - [x] T3.9 — Add a live-world integration test for who and whois
     - 새 파일 `packages/server/src/ws/infoWhoLiveWorld.integration.test.ts`(`infoLiveWorld.integration.test.ts` 선례: 임시 `rooms.json` → `loadWorldGraph` → `createWorldRuntime` → `createLiveWorldWiring` → `buildGameCommandDeps` → `dispatch`)
     - 캐릭터 둘이 진입한 뒤 A의 `who`가 `players` 두 명(진입 순)·`layout:'wide'`를, A의 `whois` B 이름이 B 결과를, 빈 target이 `error{rule_rejected, whoisMissingTarget}`를 돌려준다. 모든 이벤트가 `serverEventSchema.safeParse`를 통과한다
-  - [ ] T3.10 — Verify wiring modules, oracle, port, and data stay unchanged
+  - [x] T3.10 — Verify wiring modules, oracle, port, and data stay unchanged
 - **Completion Criteria**:
-  - [ ] T3.1·T3.5의 새 테스트가 구현 전에 실패하는 것을 확인했다(RED)
-  - [ ] `pnpm --filter shared test`가 exit 0이고 who·whois 명령·결과 스키마 케이스와 `PROTOCOL_VERSION` 37 단언을 포함한다
-  - [ ] `pnpm --filter server test`가 exit 0이고 `infoCommand.who.test.ts`(T3.5의 who·whois 케이스 전부)와 `infoWhoLiveWorld.integration.test.ts`를 포함한다
-  - [ ] 기존 정보 명령 테스트(`infoCommand.compare.test.ts`·`infoCommand.status.test.ts`·`infoCommand.time.test.ts`·`infoLiveWorld.integration.test.ts`·`router.info.test.ts`·`commands.info.test.ts`·`infoEvents.test.ts`)의 기존 케이스가 기대값 변경 없이 통과한다
-  - [ ] `pnpm --filter client test`가 exit 0이다(`describeInfoEvent.test.ts`의 기존 compare·status·time 케이스 불변)
-  - [ ] `pnpm type-check`와 `pnpm lint`가 exit 0이다
-  - [ ] `grep -n "PROTOCOL_VERSION = " packages/shared/src/protocol/version.ts`가 develop 현재 값 + 1(지금 `37`)을 출력한다
-  - [ ] `git diff --name-only -- packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/infoDeps.ts packages/server/src/ws/commandRegistryDeps.ts packages/server/src/ws/router.ts`가 비어 있다(조립 모듈 불변)
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world`가 비어 있다
+  - [x] T3.1·T3.5의 새 테스트가 구현 전에 실패하는 것을 확인했다(RED)
+  - [x] `pnpm --filter shared test`가 exit 0이고 who·whois 명령·결과 스키마 케이스와 `PROTOCOL_VERSION` 37 단언을 포함한다
+  - [x] `pnpm --filter server test`가 exit 0이고 `infoCommand.who.test.ts`(T3.5의 who·whois 케이스 전부)와 `infoWhoLiveWorld.integration.test.ts`를 포함한다
+  - [x] 기존 정보 명령 테스트(`infoCommand.compare.test.ts`·`infoCommand.status.test.ts`·`infoCommand.time.test.ts`·`infoLiveWorld.integration.test.ts`·`router.info.test.ts`·`commands.info.test.ts`·`infoEvents.test.ts`)의 기존 케이스가 기대값 변경 없이 통과한다
+  - [x] `pnpm --filter client test`가 exit 0이다(`describeInfoEvent.test.ts`의 기존 compare·status·time 케이스 불변)
+  - [x] `pnpm type-check`와 `pnpm lint`가 exit 0이다
+  - [x] `grep -n "PROTOCOL_VERSION = " packages/shared/src/protocol/version.ts`가 develop 현재 값 + 1(지금 `37`)을 출력한다
+  - [x] `git diff --name-only -- packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/infoDeps.ts packages/server/src/ws/commandRegistryDeps.ts packages/server/src/ws/router.ts`가 비어 있다(조립 모듈 불변)
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world`가 비어 있다
+- **Done**: 1a2312725d2a2300518ca4fd81b626f832e0526f
 - **Commit**: `feat(server): 누구·사용자검색 정보 명령 계약과 서버 응답을 잇는다`
   ```
   info:query에 who(long)·whois(target, 상한 40) action을, info:result에
