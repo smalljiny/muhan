@@ -187,31 +187,32 @@ S1이 `PROTOCOL_VERSION`을 develop 값(41) + 1 = 42로 올린다. 이 토픽 �
   않는다. 다른 캐릭터와 은행 아닌 명령은 막지 않는다.
   ```
 
-### [ ] Story 6: 금화 명령 판정 표와 은행 deps 조립
+### [x] Story 6: 금화 명령 판정 표와 은행 deps 조립
 - **Type**: tdd
 - **Goal**: 잔액·입금·출금의 동기 판정 표와 원문 문구 `BANK_MESSAGES`, 은행 핸들러 deps 타입과 조립 함수 `assembleBankDeps`(조정기·레인 1회 생성)를 만든다(스펙 §3.6, D3·D5·D13).
 - **Tasks**:
-  - [ ] T6.1 — Write bankGates.test.ts rows for balance, deposit, and withdraw
+  - [x] T6.1 — Write bankGates.test.ts rows for balance, deposit, and withdraw
     - 위치: `packages/server/src/ws/bankGates.test.ts`. 상점 `shopGates.test.ts` 형태로, 앞 단계를 모두 통과하는 입력을 갖춘 뒤 한 단계씩 실패시킨다(다층 guard 원칙).
     - 잔액: RBANK 아님 → "은행에서만 가능합니다."
     - 입금: RBANK → 금액 없음 "얼마를 입금하시려고요?" → `amount` > 라이브 소지금 "당신은 그만큼의 돈을 가지고 있지 않습니다." `all`은 소지금 검사를 건너뛴다.
     - 출금: RBANK → 금액 없음 "얼마를 출금하시려고요?". 잔고 부족은 동기 표에 없다(DB 판정).
     - 문구는 원문과 바이트 단위로 같다(상한 초과 문구의 앞뒤 `\n` 포함, D15).
-  - [ ] T6.2 — Implement ws/bankGates.ts with BANK_MESSAGES for gold commands
+  - [x] T6.2 — Implement ws/bankGates.ts with BANK_MESSAGES for gold commands
     - `BANK_MESSAGES`에 금화 명령의 거부 문구 전부와 레인 포화 포트 문구 "은행 일을 보고 있습니다. 잠시 후 다시 하세요."(D5·OQ9 권장값)를 둔다. `checkBankGoldGates(input)`은 규칙 배열의 첫 실패를 돌려준다.
-  - [ ] T6.3 — Write bankDeps.test.ts asserting reference-shared instances
+  - [x] T6.3 — Write bankDeps.test.ts asserting reference-shared instances
     - 위치: `packages/server/src/ws/bankDeps.test.ts`
     - `assembleBankDeps(castDeps, itemDeps, inputs)` 결과의 `liveRegistry`·`resolveRoom`·`sendToCharacter`·`sendToRoom`·`resolveCharacterName`·`resolveActorFlags`·`logger`·`markCharacterDirty`가 입력과 같은 참조다(`assembleShopDeps` 선례).
     - 조정기·레인은 호출 1회에 1개씩 만들어진다. 조정기의 `fence`·`peekPendingCharacter`·`transactions`가 `inputs`에서 온다.
-  - [ ] T6.4 — Implement ws/bankDeps.ts with BankWiringInputs and assembleBankDeps
+  - [x] T6.4 — Implement ws/bankDeps.ts with BankWiringInputs and assembleBankDeps
     - `BankWiringInputs`(금화 부분): `transactions: Pick<BankTransactionService,'deposit'|'withdraw'|'readBankGold'>`, `bankAccounts: Pick<BankRepository,'findByOwner'|'ensureForOwner'>`, `openFence`, `peekPending(collection,id)`, 원시 `markDirty`, `newBankAccountId: () => string`.
     - `assembleBankDeps`가 `createRebaseCharacterSnapshotGold(inputs.markDirty, logger)`·`new BankGoldCoordinator(...)`·`createBankLane(...)`를 한 번씩 만든다. 레인의 `onTaskError`는 `logger.error`다.
     - 라우터 모듈을 import하지 않는다(순환 방지, `shopDeps.ts` 선례). 아이템 deps는 필드 구조 타입으로 받는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/bankGates.test.ts src/ws/bankDeps.test.ts` 통과
-  - [ ] `grep -n "from './router.js'" packages/server/src/ws/bankDeps.ts`가 exit 1, 출력 없음
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
-  - [ ] 공통 가드
+  - [x] `pnpm --filter server exec vitest run src/ws/bankGates.test.ts src/ws/bankDeps.test.ts` 통과
+  - [x] `grep -n "from './router.js'" packages/server/src/ws/bankDeps.ts`가 exit 1, 출력 없음
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] 공통 가드
+- **Done**: 468f11c1074afe068ca5f39d7ba593185fad4004
 - **Commit**: `feat(server): 은행 금화 명령 판정 표와 의존 조립을 더한다`
   ```
   잔액·입금·출금의 판정 순서와 원문 문구를 한 표에 둔다. 은행 핸들러

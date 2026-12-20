@@ -42,8 +42,8 @@ export interface BankItemDeps {
 /**
  * 은행 명령(잔액·입금·출금) 의존 묶음.
  *
- * - 라이브 registry·방 리졸버·송신기·이름·flags 리졸버·로거는 시전 deps 인스턴스다(#3). 비동기 결과는
- *   `sendToCharacter`로 보낸다(D3).
+ * - 라이브 registry·방 리졸버·송신기·이름·flags 리졸버·로거·틱 시계는 시전 deps 인스턴스다(#3). 비동기 결과는
+ *   `sendToCharacter`로 보낸다(D3). 틱 시계는 정착 때 `character:stats`의 유효 최대치 판정 시각이다.
  * - `markCharacterDirty`는 아이템 명령 묶음의 인스턴스다.
  * - `coordinator`·`lane`은 조립 때 한 번 만든 인스턴스다(D13).
  *
@@ -58,6 +58,7 @@ export type BankHandlerDeps = Pick<
   | 'resolveCharacterName'
   | 'resolveActorFlags'
   | 'logger'
+  | 'now'
 > &
   BankItemDeps & {
     readonly bankAccounts: BankWiringInputs['bankAccounts']
@@ -99,6 +100,7 @@ export function assembleBankDeps(
     resolveCharacterName: castDeps.resolveCharacterName,
     resolveActorFlags: castDeps.resolveActorFlags,
     logger,
+    now: castDeps.now,
     markCharacterDirty: itemDeps.markCharacterDirty,
     bankAccounts: inputs.bankAccounts,
     newBankAccountId: inputs.newBankAccountId,

@@ -96,6 +96,8 @@ describe('assembleBankDeps — 공유 인스턴스', () => {
     expect(deps.resolveCharacterName).toBe(castDeps.resolveCharacterName)
     expect(deps.resolveActorFlags).toBe(castDeps.resolveActorFlags)
     expect(deps.logger).toBe(castDeps.logger)
+    // 비동기 정착의 character:stats 시각 — 시전 deps의 틱 시계 그대로(상점 선례).
+    expect(deps.now).toBe(castDeps.now)
     expect(deps.markCharacterDirty).toBe(itemDeps.markCharacterDirty)
     expect(deps.bankAccounts).toBe(inputs.bankAccounts)
     expect(deps.newBankAccountId).toBe(inputs.newBankAccountId)
@@ -115,6 +117,7 @@ describe('assembleBankDeps — 공유 인스턴스', () => {
         'resolveCharacterName',
         'resolveActorFlags',
         'logger',
+        'now',
         'markCharacterDirty',
         'bankAccounts',
         'newBankAccountId',
