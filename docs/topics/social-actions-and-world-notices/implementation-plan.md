@@ -182,11 +182,11 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 4: chat:action 핸들러와 라우터 등록
+### [x] Story 4: chat:action 핸들러와 라우터 등록
 - **Type**: tdd
 - **Goal**: 새 `ws/handlers/socialAction.ts`가 은신 해제 → 침묵 거부 → 방·이름 해석 → 대상 해석(몬스터 → 플레이어, 서수, 지목 가시성) → 부사 → 방 점유자별 `chat:acted` 송신을 하고, 라우터가 시전 deps가 있을 때 `chat:action`을 등록한다(G2, D3·D4·D6·D8·D20).
 - **Tasks**:
-  - [ ] T4.1 — Write failing handler tests for order, targeting, and delivery
+  - [x] T4.1 — Write failing handler tests for order, targeting, and delivery
     - 새 `ws/handlers/socialAction.test.ts`(시전 deps 테스트 헬퍼 재사용 — `ws/handlers/teach.testutil.ts` 또는 `attack.testutil.ts`의 fake 패턴):
       - 은신 해제가 침묵 거부보다 먼저 — PSILNC여도 `releaseStealth` 1회 호출 후 `error{rule_rejected, "한마디도 할수 없습니다!", correlationId}`.
       - 몬스터 우선 — 같은 이름 몬스터와 플레이어가 함께 있으면 몬스터 대상. 서수 2는 두 번째 몬스터. 몬스터가 없으면 플레이어.
@@ -196,23 +196,24 @@ Story 순서의 근거:
       - 방 미해석·행위자 이름 미해석 → 송신 0, 반환 `undefined`.
       - 다른 방 점유자는 받지 않는다. 몬스터 대상은 수신자가 아니다. 같은 방 투명 점유자도 받는다(D20 — 시야·은신·듣기거부를 보지 않는다).
       - `chat:said`가 나가지 않는다(`ChannelPort.deliver` 0회).
-  - [ ] T4.2 — Implement the social action handler
+  - [x] T4.2 — Implement the social action handler
     - `createSocialActionHandler(deps: SocialActionDeps): CommandHandler`. `SocialActionDeps = Pick<CastHandlerDeps, 'resolveRoom' | 'resolveRoomCreature' | 'resolveRoomPlayer' | 'resolveActorFlags' | 'resolveCharacterName' | 'sendToRoom' | 'releaseStealth'>` — 시전 deps가 그대로 만족한다. 흐름은 스펙 §3.3 1~8. 대상 질의는 `normalizeChatText(command.target)` 뒤 비면 대상 없음. 플레이어 대상 flags는 `resolveActorFlags(targetId)`.
-  - [ ] T4.3 — Register chat:action in the router cast block
+  - [x] T4.3 — Register chat:action in the router cast block
     - `ws/router.ts`: import 한 줄, 기존 `if (deps?.cast !== undefined)` 블록 안에 `registry.set('chat:action', createSocialActionHandler(deps.cast))` 한 줄. `createCommandRegistry` 주석의 항상 등록 목록에서 `chat:emote`가 빠졌는지 확인한다.
     - 새 `ws/router.socialAction.test.ts`: `deps.cast` 없으면 `chat:action`이 `unknown_type`, 있으면 핸들러가 호출된다. `chat:emote` 프레임은 스키마 단계(`bad_payload`)에서 거부된다.
-  - [ ] T4.4 — Add a live-world integration test for chat:action perspectives
+  - [x] T4.4 — Add a live-world integration test for chat:action perspectives
     - 새 `ws/socialActionLiveWorld.integration.test.ts`(`multiAccountLiveWorld.testutil.ts` 하네스, 실소켓 3개 — 행위자·대상·관찰자 같은 방, 다른 방 1개는 선택): `철수 웃어`(대상 갈래) → 행위자 `perspective: 'actor'`, 대상 `target`, 관찰자 `observer`이고 세 이벤트의 `action`·`target.name`이 같다. 다른 방 접속자는 받지 않는다. 무대상 `웃어` → 행위자·관찰자 2시점. 몬스터 대상(방에 몬스터가 있는 월드 방을 쓴다) → 행위자·관찰자에 `target.kind: 'creature'`.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test`가 exit 0이고 T4.1·T4.3·T4.4의 새 케이스가 통과한다
-  - [ ] `grep -nE "'chat:action'" packages/server/src/ws/router.ts`가 1줄이다
-  - [ ] `git diff -U0 "$BASE" -- packages/server/src/ws/router.ts`의 hunk가 Story 2의 삭제와 이 Story의 import·등록 줄, 주석 줄뿐이다(Story 보고서에 hunk 목록)
-  - [ ] `git diff --exit-code --name-only "$BASE" -- packages/server/src/ws/chatChannelDeps.ts packages/server/src/ws/chatChannelDeps.test.ts packages/server/src/ws/commandRegistryDeps.ts`가 exit 0이고 출력이 없다(소셜 채팅 묶음 무변경)
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 줄 수 기준 `router.ts` ≤ B + 2, 새 파일은 각각 400줄 미만이다
-  - [ ] 기존 테스트 파일 무변경 — Story 보고서의 변경 테스트 파일 목록이 이 Story의 새 파일 세 개뿐이다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령(`plugin.ts` 포함)이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter server test`가 exit 0이고 T4.1·T4.3·T4.4의 새 케이스가 통과한다
+  - [x] `grep -nE "'chat:action'" packages/server/src/ws/router.ts`가 1줄이다
+  - [x] `git diff -U0 "$BASE" -- packages/server/src/ws/router.ts`의 hunk가 Story 2의 삭제와 이 Story의 import·등록 줄, 주석 줄뿐이다(Story 보고서에 hunk 목록)
+  - [x] `git diff --exit-code --name-only "$BASE" -- packages/server/src/ws/chatChannelDeps.ts packages/server/src/ws/chatChannelDeps.test.ts packages/server/src/ws/commandRegistryDeps.ts`가 exit 0이고 출력이 없다(소셜 채팅 묶음 무변경)
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 줄 수 기준 `router.ts` ≤ B + 2, 새 파일은 각각 400줄 미만이다
+  - [x] 기존 테스트 파일 무변경 — Story 보고서의 변경 테스트 파일 목록이 이 Story의 새 파일 세 개뿐이다
+  - [x] 공통 지침의 동결 파일 diff 0 명령(`plugin.ts` 포함)이 exit 0이고 출력이 없다
+- **Done**: cda7d0301aa6184fe9fc405624a61a25cde3bfc3
 - **Commit**: `feat(server): 감정표현 명령을 방 사람·몬스터 대상으로 판정한다`
   ```
   chat:action이 은신을 먼저 풀고 침묵을 거부한 뒤, 방 몬스터·방 사람
