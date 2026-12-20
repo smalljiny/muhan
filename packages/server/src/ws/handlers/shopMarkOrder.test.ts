@@ -95,8 +95,13 @@ function checkout(tracker: DirtyTracker): Written {
   const order = tracker.checkout().map((entry) => {
     const snapshot = entry.snapshot
     if (entry.collection !== 'objects') {
-      if (typeof snapshot === 'object' && snapshot !== null && 'gold' in snapshot) {
-        gold = snapshot.gold as number
+      if (
+        typeof snapshot === 'object' &&
+        snapshot !== null &&
+        'gold' in snapshot &&
+        typeof snapshot.gold === 'number'
+      ) {
+        gold = snapshot.gold
       }
       return `${entry.collection}:${entry.id}`
     }
