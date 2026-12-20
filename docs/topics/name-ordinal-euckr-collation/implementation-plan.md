@@ -94,29 +94,30 @@
   키라 문자별 비교와 같고 단사 전순서다. 서버·클라이언트가 함께 쓴다.
   ```
 
-### [ ] Story 3: 원본 이름 원 바이트 골든 fixture
+### [x] Story 3: 원본 이름 원 바이트 골든 fixture
 - **Type**: tdd
 - **Goal**: `legacy/muhan/objmon` 몬스터·아이템 레코드의 이름 원 바이트를 `Buffer.compare`로 정렬한 골든 fixture를 만들고, `approve`로 `compareEucKr` 정렬과 대조한다(스펙 §8 실데이터 골든 fixture).
 - **Tasks**:
-  - [ ] T3.1 — Write nameOrderFixture.test.ts for generator, fixture file, and approve
+  - [x] T3.1 — Write nameOrderFixture.test.ts for generator, fixture file, and approve
     - 위치: `packages/shared/src/oracle/generators/nameOrderFixture.test.ts`
     - 손계산 lock: 데이터에 실재하는 한자·전각·기호 이름 각 1개와 한글 이름 1개를 골라, 원 바이트 첫 바이트로 손계산한 상대 순서를 기대값으로 직접 적는다.
     - `buildFixture`가 `goldenFixtureSchema`를 통과하고 `fn === 'name_order'`, `oracle.method === 'manual'`, `oracle.source`가 `legacy/muhan/objmon` 레코드와 `strcmp` 출처를 적는다. 주입 clock으로 `generatedAt`이 결정적이다.
     - 체크인 `fixtures/name_order.json`이 스키마를 통과하고 `cases`가 `buildCases()`와 같다.
     - 체크인 fixture의 이름 집합에 CJK 한자(U+4E00~9FFF) 1개 이상, 전각(U+FF00~FFEF) 1개 이상, 기호(KS 0xA1·0xA2·0xA6·0xA8·0xA9 행 문자) 1개 이상이 있고, U+FFFD를 담은 이름은 없다.
     - `approve(fixture, (input) => [...input.names].sort(compareEucKr))`가 통과한다.
-  - [ ] T3.2 — Implement packages/shared/src/oracle/generators/nameOrderFixture.ts
+  - [x] T3.2 — Implement packages/shared/src/oracle/generators/nameOrderFixture.ts
     - `legacy/muhan/objmon`의 `o00`~`o26`(352B 레코드)·`m00`~`m28`(1184B 레코드) 중 존재하는 파일을 읽는다. 레코드 크기와 name 오프셋(0, 80B, NUL까지)은 templates.js:4·:13·:20의 값을 독립 상수로 옮겨 적는다(CommonJS 변환기를 import하지 않는다).
     - 빈 이름 레코드는 건너뛴다. `TextDecoder('euc-kr', { fatal: true })`로 디코드가 실패하는 이름(U+FFFD가 될 이름)은 뺀다. 같은 바이트 이름은 하나만 둔다.
     - 케이스: `input.names`는 파일·레코드 순 이름 목록, `expected`는 원 바이트를 `Buffer.compare`로 정렬한 이름 목록. 목록을 묶음(몬스터 전체, 아이템 전체, 한자·전각·기호 이름과 같은 첫 글자 한글 이름을 섞은 소집합)으로 나눠 불일치 diff가 읽히게 한다.
     - 생성기는 `compareEucKr`·`eucKrCollation`을 import하지 않는다(anti-tautology). 기존 생성기처럼 `writeFixtureFile`을 re-export하고 머리말에 tsx 재생성 명령을 적는다.
-  - [ ] T3.3 — Generate and check in packages/shared/src/oracle/fixtures/name_order.json
+  - [x] T3.3 — Generate and check in packages/shared/src/oracle/fixtures/name_order.json
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/oracle/generators/nameOrderFixture.test.ts` 통과(손계산 lock, 스키마, 체크인 일치, 한자·전각·기호 포함, U+FFFD 제외, approve)
-  - [ ] `grep -nE 'compareEucKr|eucKrCollation' packages/shared/src/oracle/generators/nameOrderFixture.ts`가 exit 1, 출력 없음
-  - [ ] 머리말의 재생성 명령(같은 clock 인자)을 다시 실행한 뒤 `git diff --exit-code -- packages/shared/src/oracle/fixtures/name_order.json`이 exit 0
-  - [ ] `pnpm --filter shared test`·`pnpm --filter shared type-check`·`pnpm --filter shared lint` 통과
-  - [ ] 공통 가드: `git diff --name-only -- legacy/muhan data/world` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+  - [x] `pnpm --filter shared exec vitest run src/oracle/generators/nameOrderFixture.test.ts` 통과(손계산 lock, 스키마, 체크인 일치, 한자·전각·기호 포함, U+FFFD 제외, approve)
+  - [x] `grep -nE 'compareEucKr|eucKrCollation' packages/shared/src/oracle/generators/nameOrderFixture.ts`가 exit 1, 출력 없음
+  - [x] 머리말의 재생성 명령(같은 clock 인자)을 다시 실행한 뒤 `git diff --exit-code -- packages/shared/src/oracle/fixtures/name_order.json`이 exit 0
+  - [x] `pnpm --filter shared test`·`pnpm --filter shared type-check`·`pnpm --filter shared lint` 통과
+  - [x] 공통 가드: `git diff --name-only -- legacy/muhan data/world` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+- **Done**: b638a828a4d25f5ffac325c3ed9571b8691bcf0f
 - **Commit**: `test(shared): 원본 이름 원 바이트 정렬 골든 fixture를 더한다`
   ```
   legacy objmon 레코드의 이름 바이트를 Buffer.compare로 정렬한 순서를
