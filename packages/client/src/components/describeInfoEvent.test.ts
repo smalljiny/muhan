@@ -169,7 +169,12 @@ describe('describeInfoEvent 위임', () => {
   })
 
   it('info:observed는 describeLookEvent 관찰 통지 문구를 돌려준다', () => {
-    const event: ServerEvent = { type: 'info:observed', actor: '용사', target: '노동자' }
+    const event: ServerEvent = {
+      type: 'info:observed',
+      actor: '용사',
+      mirror: false,
+      target: '노동자',
+    }
 
     expect(describeInfoEvent(event)).toBe('용사이(가) 노동자을(를) 봅니다.')
   })

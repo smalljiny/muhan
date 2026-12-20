@@ -509,7 +509,12 @@ describe('봐 — 관찰 통지 info:observed', () => {
     const calls = observedCalls(h)
     expect(calls.map(([id]) => id).sort()).toEqual(['char-2', 'char-3'])
     for (const [, event] of calls) {
-      expect(event).toEqual({ type: 'info:observed', actor: '무한도사', target: '오크' })
+      expect(event).toEqual({
+        type: 'info:observed',
+        actor: '무한도사',
+        mirror: false,
+        target: '오크',
+      })
       expect(serverEventSchema.safeParse(event).success).toBe(true)
     }
   })
@@ -522,20 +527,70 @@ describe('봐 — 관찰 통지 info:observed', () => {
     expect(observedCalls(h)[0]?.[1]).toEqual({
       type: 'info:observed',
       actor: '무한도사',
+      mirror: false,
       target: '홍길동',
     })
+  })
+
+  it('투명한 대상 사람은 은둔감지 없는 수신자에게 이름을 가린다(target null, 원본 "누군가")', () => {
+    const invisible = F_SET('', PINVIS)
+    const detects = F_SET('', PDINVI)
+    const FOURTH = makeCharacter({ _id: 'char-4', name: '장길산' })
+    const h = setupInfo({
+      character: DETECT_INVISIBLE,
+      others: [OTHER, THIRD, FOURTH],
+      resolveActorFlags: (id) => (id === 'char-2' ? invisible : id === 'char-4' ? detects : ''),
+    })
+
+    h.run({ action: 'look', target: '홍길동' })
+
+    const byRecipient = new Map(observedCalls(h).map(([id, event]) => [id, event]))
+    const named = { type: 'info:observed', actor: '무한도사', mirror: false, target: '홍길동' }
+    // 대상 본인은 자기 자신이 보이고(isInvisibleTo 본인 예외), 은둔감지가 있는 수신자도 이름을 본다.
+    expect(byRecipient.get('char-2')).toEqual(named)
+    expect(byRecipient.get('char-4')).toEqual(named)
+    expect(byRecipient.get('char-3')).toEqual({ ...named, target: null })
+    for (const event of byRecipient.values()) {
+      expect(serverEventSchema.safeParse(event).success).toBe(true)
+    }
+  })
+
+  it('몬스터 대상 이름은 가리지 않는다(원본 crt_str 몬스터 갈래)', () => {
+    const h = setupInfo({
+      others: [OTHER],
+      creatures: [makeCreature('crt-1', '오크')],
+      resolveActorFlags: (id) => (id === 'crt-1' ? F_SET('', PINVIS) : ''),
+    })
+
+    h.run({ action: 'look', target: '오크' })
+
+    expect(observedCalls(h)[0]?.[1]).toMatchObject({ mirror: false, target: '오크' })
+  })
+
+  it('투명한 행위자가 투명한 대상을 보면 행위자를 못 보는 수신자에게는 보내지 않는다', () => {
+    const invisible = F_SET('', PINVIS)
+    const h = setupInfo({
+      character: DETECT_INVISIBLE,
+      others: [OTHER, THIRD],
+      resolveActorFlags: (id) => (id === actor.characterId || id === 'char-2' ? invisible : ''),
+    })
+
+    h.run({ action: 'look', target: '홍길동' })
+
+    // 대상 본인(char-2)도 char-3도 투명한 행위자를 감지하지 못해 받지 않는다.
+    expect(observedCalls(h)).toEqual([])
   })
 
   it.each([
     ['나', [] as ReturnType<typeof makeCreature>[]],
     ['무한', [makeCreature('crt-1', '무한')]],
-  ])('거울(%s)이면 target null이다', (target, creatures) => {
+  ])('거울(%s)이면 mirror true·target null이다', (target, creatures) => {
     const h = setupInfo({ others: [OTHER], creatures })
 
     h.run({ action: 'look', target })
 
     expect(observedCalls(h)).toEqual([
-      ['char-2', { type: 'info:observed', actor: '무한도사', target: null }],
+      ['char-2', { type: 'info:observed', actor: '무한도사', mirror: true, target: null }],
     ])
   })
 

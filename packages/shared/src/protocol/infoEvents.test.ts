@@ -284,21 +284,33 @@ describe('infoResultEventSchema (look)', () => {
   })
 })
 
-/** 봐 관찰 통지(계획 P2) — target null은 거울(관찰자가 자기 자신을 본 경우)이다. */
+/**
+ * 봐 관찰 통지(계획 P2) — mirror가 참이면 거울(target은 null), 거울이 아닌데 target이 null이면 대상 플레이어가
+ * 수신자에게 투명해 "누군가"로 가린 것이다(원본 crt_str, misc.c:138-140).
+ */
 describe('infoObservedEventSchema', () => {
   it.each([
-    { type: 'info:observed', actor: '홍길동', target: '노동자' },
-    { type: 'info:observed', actor: '홍길동', target: null },
+    { type: 'info:observed', actor: '홍길동', mirror: false, target: '노동자' },
+    { type: 'info:observed', actor: '홍길동', mirror: true, target: null },
+    { type: 'info:observed', actor: '홍길동', mirror: false, target: null },
   ])('유효한 관찰 통지를 받는다: %o', (event) => {
     expect(infoObservedEventSchema.safeParse(event).success).toBe(true)
     expect(serverEventSchema.parse(event)).toEqual(event)
   })
 
   it.each([
-    ['빈 actor', { type: 'info:observed', actor: '', target: '노동자' }],
-    ['빈 target', { type: 'info:observed', actor: '홍길동', target: '' }],
-    ['target 누락', { type: 'info:observed', actor: '홍길동' }],
-    ['알 수 없는 키', { type: 'info:observed', actor: '홍길동', target: null, extra: 1 }],
+    ['빈 actor', { type: 'info:observed', actor: '', mirror: false, target: '노동자' }],
+    ['빈 target', { type: 'info:observed', actor: '홍길동', mirror: false, target: '' }],
+    ['target 누락', { type: 'info:observed', actor: '홍길동', mirror: false }],
+    ['mirror 누락', { type: 'info:observed', actor: '홍길동', target: null }],
+    [
+      '거울인데 target 있음',
+      { type: 'info:observed', actor: '홍길동', mirror: true, target: '노동자' },
+    ],
+    [
+      '알 수 없는 키',
+      { type: 'info:observed', actor: '홍길동', mirror: true, target: null, extra: 1 },
+    ],
   ] as const)('%s → 거부한다', (_label, event) => {
     expect(infoObservedEventSchema.safeParse(event).success).toBe(false)
     expect(serverEventSchema.safeParse(event).success).toBe(false)

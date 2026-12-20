@@ -152,11 +152,14 @@ function describeCreature(event: CreatureLook): string {
 
 // ── 관찰 통지(c2:171·176·239) ──
 
+// 가려진 대상의 표시 — 원본 crt_str(misc.c:138-140)이 투명 플레이어를 PDINVI 없는 수신자에게 찍는 문자열.
+const HIDDEN_TARGET = '누군가'
+
 function describeObserved(event: ObservedEvent): string {
   // c2:171 `%M%j 거울을 들고 자신을 바라 봅니다.`("1" → 이(가)).
-  if (event.target === null) return `${event.actor}이(가) 거울을 들고 자신을 바라 봅니다.`
-  // c2:176·239 `%M%j %M%j 봅니다.`("1" → 이(가), "3" → 을(를)).
-  return `${event.actor}이(가) ${event.target}을(를) 봅니다.`
+  if (event.mirror) return `${event.actor}이(가) 거울을 들고 자신을 바라 봅니다.`
+  // c2:176·239 `%M%j %M%j 봅니다.`("1" → 이(가), "3" → 을(를)). target null은 수신자에게 투명한 대상이다.
+  return `${event.actor}이(가) ${event.target ?? HIDDEN_TARGET}을(를) 봅니다.`
 }
 
 /**

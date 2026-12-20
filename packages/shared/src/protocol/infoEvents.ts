@@ -161,14 +161,23 @@ export const infoResultEventSchema = z.discriminatedUnion('action', [
 ])
 
 /**
- * 봐 관찰 통지 — 생물 결과 뒤 같은 방 다른 점유자에게 간다. target이 null이면 거울(행위자가 자기 자신이나
- * 제 이름으로 시작하는 몬스터를 봄)이다. 문장 전용이라 correlationId를 싣지 않는다.
+ * 봐 관찰 통지 — 생물 결과 뒤 같은 방 다른 점유자에게 간다. 문장 전용이라 correlationId를 싣지 않는다.
+ *
+ * - `mirror`가 참이면 거울(행위자가 자기 자신이나 제 이름으로 시작하는 몬스터를 봄)이고 `target`은 null이다.
+ * - 거울이 아닌데 `target`이 null이면 대상 플레이어가 그 수신자에게 투명(PINVIS, 수신자 PDINVI 없음)해 이름을
+ *   가린 것이다 — 클라이언트가 "누군가"로 그린다(원본 crt_str, misc.c:138-140. `chat:said` 화자 null 관례).
  */
-export const infoObservedEventSchema = z.strictObject({
-  type: z.literal('info:observed'),
-  actor: z.string().min(1),
-  target: z.string().min(1).nullable(),
-})
+export const infoObservedEventSchema = z
+  .strictObject({
+    type: z.literal('info:observed'),
+    actor: z.string().min(1),
+    mirror: z.boolean(),
+    target: z.string().min(1).nullable(),
+  })
+  .refine((event) => !event.mirror || event.target === null, {
+    path: ['target'],
+    message: '거울(mirror)이면 target은 null이다',
+  })
 
 export type HpBarTier = z.infer<typeof hpBarTierSchema>
 export type InfoResultEvent = z.infer<typeof infoResultEventSchema>

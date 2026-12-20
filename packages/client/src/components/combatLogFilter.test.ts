@@ -214,7 +214,12 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
     amount: 10,
   },
   'info:result': { type: 'info:result', action: 'status', name: '오크', cells: 13, tier: 'cyan' },
-  'info:observed': { type: 'info:observed', actor: '무한도사', target: '노동자' },
+  'info:observed': {
+    type: 'info:observed',
+    actor: '무한도사',
+    mirror: false,
+    target: '노동자',
+  },
   'world:stealthFailed': { type: 'world:stealthFailed' },
   'chat:said': {
     type: 'chat:said',

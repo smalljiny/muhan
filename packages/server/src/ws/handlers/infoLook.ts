@@ -20,14 +20,16 @@ import { LOOK_MESSAGES } from '../../info/lookMessages.js'
 import { resolveCarriedObject, wornInSlotOrder } from '../../items/carriedTargetResolver.js'
 import { hasFlag, XCLOSD } from '../../world/door.js'
 import { findExit } from '../../world/findExit.js'
-import { F_ISSET, MMALES, PBLIND, PKNOWA } from '../../world/hexFlags.js'
+import { F_ISSET, MMALES, PBLIND, PINVIS, PKNOWA } from '../../world/hexFlags.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
+import { isInvisibleTo } from '../../world/occupantVisibility.js'
 import { RONFML, RONMAR } from '../../world/roomFlags.js'
 import { resolveRoomItem } from '../../world/roomTargetResolvers.js'
 import { projectRoomView } from '../../world/roomView.js'
 import type { InfoHandlerDeps } from '../infoDeps.js'
 import { isolateCall, safeLogError } from '../isolate.js'
 import { actorObservedFor } from '../observerBroadcast.js'
+import type { RecipientEventBuilder } from '../roomBroadcast.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
 
@@ -44,6 +46,7 @@ import { ruleRejected } from './itemUseCommon.js'
  *   ⑦ 거부("그런 건 보이지 않습니다.").
  *
  * 생물 결과(⑤·⑥) 뒤에만 같은 방 다른 점유자에게 `info:observed`를 보낸다(원본 `broadcast_rom`, 스펙 Goal 6).
+ * 투명한 대상 사람의 이름은 감지 못 하는 수신자에게 가린다(`target: null`).
  * 방·아이템 결과와 거부에는 보내지 않는다. 거부는 `error{rule_rejected, LOOK_MESSAGES 원문}`이고 명령 `id`를
  * 반향한다.
  *
@@ -140,20 +143,28 @@ function lookItem(ctx: LookContext): LookResult | undefined {
 
 /** ⑤·⑥ 자신 → 방 몬스터 → 방 사람. 결과가 있으면 관찰 통지를 보낸다. 없으면 `undefined`. */
 function lookCreature(ctx: LookContext): LookResult | undefined {
-  const result = resolveCreatureResult(ctx)
-  if (result !== undefined) notifyLookObservers(ctx, result)
-  return result
+  const found = resolveCreatureResult(ctx)
+  if (found === undefined) return undefined
+  notifyLookObservers(ctx, found)
+  return found.result
 }
 
-function resolveCreatureResult(ctx: LookContext): CreatureResult | undefined {
+/** 생물 결과와, 대상이 사람이면 그 characterId(관찰 통지의 수신자별 이름 가림에 쓴다). */
+interface CreatureFound {
+  readonly result: CreatureResult
+  readonly targetPlayerId?: string
+}
+
+function resolveCreatureResult(ctx: LookContext): CreatureFound | undefined {
   const { command, deps } = ctx
-  if (command.target === SELF_TARGET) return selfResult(ctx)
+  if (command.target === SELF_TARGET) return { result: selfResult(ctx) }
   const creature = deps.resolveRoomCreature(ctx.room, command.target, ctx.flags, command.ordinal)
-  if (creature !== undefined) return monsterResult(ctx, creature)
+  if (creature !== undefined) return { result: monsterResult(ctx, creature) }
   const observer = { characterId: ctx.live.character._id, flags: ctx.flags }
   const playerId = deps.resolveRoomPlayer(ctx.room, command.target, observer, command.ordinal)
   const player = playerId === undefined ? undefined : deps.liveRegistry.get(playerId)
-  return player === undefined ? undefined : playerResult(ctx, player)
+  if (player === undefined) return undefined
+  return { result: playerResult(ctx, player), targetPlayerId: player.character._id }
 }
 
 /** 몬스터 갈래(command2.c:178-226). 몬스터는 포트에 착용 슬롯이 없어 장비가 비어 있다. */
@@ -238,31 +249,54 @@ function equipmentOf(inventory: readonly ObjectInstance[]): EquipmentLine[] {
 // ── 관찰 통지 ────────────────────────────────────────────────────────────────
 
 /**
- * 생물 관찰 통지 — 본인을 뺀 같은 방 점유자에게 `info:observed{actor, target}`(거울이면 `target: null`,
- * command2.c:171·176·239 `broadcast_rom`). `merchantObservers.ts` 선례.
+ * 생물 관찰 통지 — 본인을 뺀 같은 방 점유자에게 `info:observed{actor, mirror, target}`(command2.c:171·176·239
+ * `broadcast_rom`). 거울이면 `mirror: true`·`target: null`이다. `merchantObservers.ts` 선례.
  *
  * - 투명(PINVIS) 행위자는 감지(PDINVI) 못 하는 관찰자에게 보내지 않는다(`actorObservedFor`, #259).
+ * - 대상이 사람이고 그 수신자에게 투명(`isInvisibleTo`)하면 `target: null`로 이름을 가린다 — 원본 `%M`(crt_str,
+ *   misc.c:138-140)이 PDINVI 없는 수신자에게 "누군가"를 찍는 동작이다. 몬스터 대상은 가리지 않는다.
  * - 행위자 이름이 해석되지 않으면(`undefined`·빈 문자열) 생략한다.
  * - 전송을 격리한다 — 던져도 로그만 남기고 본인 결과를 막지 않는다.
  */
-function notifyLookObservers(ctx: LookContext, result: CreatureResult): void {
+function notifyLookObservers(ctx: LookContext, found: CreatureFound): void {
   const { deps, room } = ctx
   const actorId = ctx.live.character._id
   const fields = { actorId, roomId: room.roomId, step: 'infoObserved' }
   isolateCall(safeLogError(deps.logger), fields, '봐 관찰자 통지 전송 실패', () => {
     const actor = deps.resolveCharacterName(actorId)
     if (actor === undefined || actor === '') return
+    const { result, targetPlayerId } = found
     const event: ServerEvent = {
       type: 'info:observed',
       actor,
+      mirror: result.mirror,
       target: result.mirror ? null : result.name,
     }
-    deps.sendToRoom(
-      room,
-      actorObservedFor(deps.resolveActorFlags, event, actorId),
-      new Set([actorId]),
-    )
+    deps.sendToRoom(room, observedFor(deps, event, actorId, targetPlayerId), new Set([actorId]))
   })
+}
+
+/**
+ * 수신자별 관찰 통지 — 대상 사람이 투명하지 않으면 행위자 투명 필터(`actorObservedFor`)만 건다. 투명하면
+ * 수신자마다 행위자를 못 보면 생략, 대상을 못 보면 `target: null`로 가린 이벤트를 돌려준다. 대상 flags는 1회 읽는다.
+ */
+function observedFor(
+  deps: InfoHandlerDeps,
+  event: Extract<ServerEvent, { type: 'info:observed' }>,
+  actorId: string,
+  targetPlayerId: string | undefined,
+): ServerEvent | RecipientEventBuilder {
+  const targetFlags = targetPlayerId === undefined ? '' : deps.resolveActorFlags(targetPlayerId)
+  if (targetPlayerId === undefined || !F_ISSET(targetFlags, PINVIS)) {
+    return actorObservedFor(deps.resolveActorFlags, event, actorId)
+  }
+  const actorFlags = deps.resolveActorFlags(actorId)
+  const masked = { ...event, target: null }
+  return (observerId) => {
+    const observerFlags = deps.resolveActorFlags(observerId)
+    if (isInvisibleTo(actorFlags, observerFlags, actorId, observerId)) return undefined
+    return isInvisibleTo(targetFlags, observerFlags, targetPlayerId, observerId) ? masked : event
+  }
 }
 
 // ── 거부 ─────────────────────────────────────────────────────────────────────

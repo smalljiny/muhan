@@ -339,16 +339,22 @@ describe('describeLookEvent 생물(creature) — command2.c:162-266', () => {
 })
 
 describe('describeLookEvent 관찰 통지(info:observed)', () => {
-  it('target이 null이면 거울 문구(c2:171)', () => {
-    expect(describeLookEvent({ type: 'info:observed', actor: '용사', target: null })).toBe(
-      '용사이(가) 거울을 들고 자신을 바라 봅니다.',
-    )
+  it('mirror면 거울 문구(c2:171)', () => {
+    expect(
+      describeLookEvent({ type: 'info:observed', actor: '용사', mirror: true, target: null }),
+    ).toBe('용사이(가) 거울을 들고 자신을 바라 봅니다.')
   })
 
   it('target이 있으면 `{actor}이(가) {target}을(를) 봅니다.`(c2:176·239)', () => {
-    expect(describeLookEvent({ type: 'info:observed', actor: '용사', target: '노동자' })).toBe(
-      '용사이(가) 노동자을(를) 봅니다.',
-    )
+    expect(
+      describeLookEvent({ type: 'info:observed', actor: '용사', mirror: false, target: '노동자' }),
+    ).toBe('용사이(가) 노동자을(를) 봅니다.')
+  })
+
+  it('거울이 아닌데 target이 null이면 가려진 대상을 "누군가"로 쓴다(crt_str, misc.c:138-140)', () => {
+    expect(
+      describeLookEvent({ type: 'info:observed', actor: '용사', mirror: false, target: null }),
+    ).toBe('용사이(가) 누군가을(를) 봅니다.')
   })
 })
 
