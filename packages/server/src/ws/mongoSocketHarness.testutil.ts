@@ -122,6 +122,7 @@ export function buildMongoSocketApp(
       saveEngine.markDirtyRelocating(collection, id, snapshot),
     peekPending: (collection, id) => saveEngine.peekPending(collection, id),
     peekPendingObjects: () => saveEngine.peekPendingObjects(),
+    whenUnfenced: () => Promise.resolve(),
     currentHour: () => 12,
     now,
     onRoomEntered: worldRuntime.onRoomEntered,

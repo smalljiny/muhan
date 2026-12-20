@@ -123,6 +123,7 @@ function buildHarness(): PresenceHarness {
     markDirtyRelocating: vi.fn(),
     peekPending: () => undefined,
     peekPendingObjects: () => [],
+    whenUnfenced: () => Promise.resolve(),
     currentHour: () => 12, // 밤 게이트 회피
     now: () => 0,
     onRoomEntered: vi.fn(),

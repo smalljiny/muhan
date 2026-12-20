@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { DirtyTracker } from './dirtyTracker.js'
+import { DirtyTracker, dirtyKey } from './dirtyTracker.js'
 
 describe('DirtyTracker', () => {
   let tracker: DirtyTracker
@@ -418,6 +418,109 @@ describe('DirtyTracker', () => {
       expect(tracker.peekCollection('objects')).toEqual([])
       expect(tracker.size).toBe(1)
       expect(tracker.inProgressSize).toBe(0)
+    })
+  })
+
+  describe('checkout(isFenced) — fence 키 건너뛰기', () => {
+    it('fence 키는 registry에 남고 seq가 바뀌지 않으며, 다른 키만 inProgress로 이관된다', () => {
+      tracker.markDirty('characters', 'fenced', { v: 1 })
+      tracker.markDirty('characters', 'other', { v: 2 })
+      const before = tracker.peek('characters', 'fenced')
+      const fencedKey = dirtyKey('characters', 'fenced')
+
+      const checked = tracker.checkout((key) => key === fencedKey)
+
+      expect(checked.map((e) => e.id)).toEqual(['other'])
+      expect(tracker.size).toBe(1)
+      expect(tracker.inProgressSize).toBe(1)
+      const after = tracker.peek('characters', 'fenced')
+      expect(after).toBe(before)
+      expect(after?.seq).toBe(before?.seq)
+    })
+
+    it('isFenced는 dirtyKey 형식(collection:id)의 키를 받는다', () => {
+      tracker.markDirty('characters', 'c1', {})
+      tracker.markDirty('bankAccounts', 'b1', {})
+      const seen: string[] = []
+
+      tracker.checkout((key) => {
+        seen.push(key)
+        return false
+      })
+
+      expect(seen).toEqual(['characters:c1', 'bankAccounts:b1'])
+    })
+
+    it('건너뛴 키는 checkedOutSeq를 갱신하지 않고, 이관된 키는 그 엔트리의 seq로 기록한다', () => {
+      tracker.markDirty('characters', 'a', { v: 1 })
+      tracker.markDirty('characters', 'b', { v: 1 })
+      tracker.checkout()
+      const aFirst = tracker.checkedOutSeq('characters', 'a')
+      const bFirst = tracker.checkedOutSeq('characters', 'b')
+      expect(aFirst).toBeDefined()
+      expect(bFirst).toBeDefined()
+
+      tracker.markDirty('characters', 'a', { v: 2 })
+      tracker.markDirty('characters', 'b', { v: 2 })
+      const bEntry = tracker.peek('characters', 'b')
+      tracker.checkout((key) => key === dirtyKey('characters', 'a'))
+
+      expect(tracker.checkedOutSeq('characters', 'a')).toBe(aFirst)
+      expect(tracker.checkedOutSeq('characters', 'b')).toBe(bEntry?.seq)
+      expect(tracker.checkedOutSeq('characters', 'b')).toBeGreaterThan(bFirst ?? 0)
+    })
+
+    it('checkout된 적 없는 키의 checkedOutSeq는 undefined다', () => {
+      tracker.markDirty('characters', 'never', {})
+      expect(tracker.checkedOutSeq('characters', 'never')).toBeUndefined()
+    })
+
+    it('인자 없는 checkout은 registry 전체를 비운다(회귀)', () => {
+      tracker.markDirty('characters', 'a', {})
+      tracker.markDirty('characters', 'b', {})
+
+      const checked = tracker.checkout()
+
+      expect(checked).toHaveLength(2)
+      expect(tracker.size).toBe(0)
+      expect(tracker.inProgressSize).toBe(2)
+    })
+
+    it('fence 중 registry 엔트리의 seq는 checkedOutSeq보다 크다(floor 기준 성질)', () => {
+      tracker.markDirty('characters', 'a', { v: 1 })
+      tracker.checkout()
+      tracker.markDirty('characters', 'a', { v: 2 })
+      tracker.checkout(() => true)
+
+      const pendingSeq = tracker.peek('characters', 'a')?.seq ?? 0
+      expect(pendingSeq).toBeGreaterThan(tracker.checkedOutSeq('characters', 'a') ?? Infinity)
+    })
+  })
+
+  describe('evictInProgress', () => {
+    it('inProgress만 지우고 registry의 같은 키 엔트리는 보존한다', () => {
+      tracker.markDirty('characters', 'a', { v: 'flight' })
+      tracker.checkout()
+      tracker.markDirty('characters', 'a', { v: 'held' })
+
+      tracker.evictInProgress('characters', 'a')
+
+      expect(tracker.inProgressSize).toBe(0)
+      expect(tracker.size).toBe(1)
+      expect(tracker.peek('characters', 'a')?.snapshot).toEqual({ v: 'held' })
+    })
+
+    it('registry에 엔트리가 없으면 peek이 undefined가 된다(읽기 측 불변식)', () => {
+      tracker.markDirty('characters', 'a', { v: 'flight' })
+      tracker.checkout()
+
+      tracker.evictInProgress('characters', 'a')
+
+      expect(tracker.peek('characters', 'a')).toBeUndefined()
+    })
+
+    it('없는 키는 no-op이다', () => {
+      expect(() => tracker.evictInProgress('characters', 'none')).not.toThrow()
     })
   })
 })

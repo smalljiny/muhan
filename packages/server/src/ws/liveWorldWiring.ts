@@ -1,15 +1,10 @@
 import type { Character, ObjectInstance, RoomNode, ServerEvent } from 'shared'
-import {
-  createLiveCharacterEntry,
-  type EntryLogger,
-  type LiveCharacterEntry,
-} from '../world/liveCharacterEntry.js'
+import type { EntryLogger, LiveCharacterEntry } from '../world/liveCharacterEntry.js'
 import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { InstanceIdAllocator, SpawnTemplateIndex } from '../world/spawn.js'
 import type { CarryRoller, CreatureRng } from '../world/creatureFactory.js'
 import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
 import { composeCharacterFlags } from '../character/flags.js'
-import { shiftCharacterTimers } from '../character/timerShift.js'
 import { assemblePlayerCombatState, toCarry } from '../combat/assemblePlayerCombatState.js'
 import { createCombatRegistry, type CombatRegistry } from '../combat/combatRegistry.js'
 import { createCreatureLedgers } from '../combat/creatureLedgers.js'
@@ -18,11 +13,7 @@ import type { OnCombatTick, OnCreatureRemoved } from '../world/creatureTick.js'
 import type { HealthPulseHandler } from '../world/healthPulseBinding.js'
 import type { UpDmgExpiryHandler } from '../world/upDmgExpiryBinding.js'
 import type { OnRoomChanged } from '../world/roomChangedBinding.js'
-import {
-  CHARACTERS_COLLECTION,
-  createMarkCharacterDirty,
-  type MarkCharacterDirty,
-} from '../world/markCharacterDirty.js'
+import { createMarkCharacterDirty, type MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import {
   createRoomPlayerByIdResolver,
   createRoomPlayerResolver,
@@ -37,6 +28,7 @@ import type { MoveBaseDeps } from './handlers/move.js'
 import type { TrainHandlerDeps } from './handlers/train.js'
 import type { StudyHandlerDeps } from './handlers/study.js'
 import { createPresenceBroadcaster } from './presenceBroadcaster.js'
+import { assembleLiveEntry } from './liveEntryWiring.js'
 import type { ReleaseStealth } from './stealthRelease.js'
 import { createRoomBroadcast } from './roomBroadcast.js'
 import { createRoomChangedNotifier } from './roomChangedNotifier.js'
@@ -184,7 +176,7 @@ export interface LiveWorldWiringBundle {
    */
   readonly markDirtyRelocating: RawMarkDirty
   /**
-   * 미영속 스냅샷 조회 seam(`SaveEngine.peekPending`). 원시 `(collection, id)` 형태로 싣고, 팩토리가
+   * 미영속 스냅샷 조회 seam(`SaveEngine.peekPending`). 원시 `(collection, id)` 형태로 싣고, 진입 조립이
    * `'characters'`로 **1회 좁혀** 진입 코어에 준다(markDirty → markCharacterDirty 관례 미러).
    *
    * save 계층은 collection 무지라 반환이 `unknown`이다 — 좁힘 지점이 아니라 **소비 지점**(hydrate)이
@@ -201,6 +193,11 @@ export interface LiveWorldWiringBundle {
    * 스냅샷이며 소비 지점(hydrate)이 검증한다.
    */
   readonly peekPendingObjects: () => ReadonlyArray<unknown>
+  /**
+   * 금화 fence 해제 대기 seam(`SaveEngine.whenUnfenced`). 원시 형태로 싣고 진입 조립이 'characters'로 좁힌다.
+   * **필수 필드다** — 누락하면 은행 트랜잭션 중 재진입이 커밋 전 금화를 읽는다.
+   */
+  readonly whenUnfenced: (collection: string, id: string) => Promise<void>
   /** 현재 게임시각(0~23) — 이동 시간 게이트가 소비한다(gameTime.currentHour 주입). */
   readonly currentHour: () => number
   /**
@@ -388,11 +385,6 @@ export function createLiveWorldWiring(
   // 노출하고, itemCommandDeps.test.ts가 학습 경로와의 참조 동일성을 단언한다.
   const markObjectDeleted = createMarkObjectDeleted(bundle.markDirtyRelocating)
 
-  // characters pending 조회 seam — 원시 `peekPending`을 'characters'로 **1회** 좁힌다(#3, markCharacterDirty 미러).
-  // 좁힘이 여러 곳에 흩어지면 컬렉션 리터럴 오타가 조용한 "pending 없음"이 되어 #124가 되살아난다.
-  const peekPendingCharacter = (id: string): unknown =>
-    bundle.peekPending(CHARACTERS_COLLECTION, id)
-
   // 라이브 전투상태 레지스트리 — **1회** 생성해 진입(place)·공격 핸들러·세션 종료가 공유한다(#3).
   const combatRegistry = createCombatRegistry()
 
@@ -438,21 +430,11 @@ export function createLiveWorldWiring(
     }),
   )
 
-  // 진입 코어 — 단일 인스턴스로 생성해 liveWorldBinding·lifecyclePort가 공유한다(#3).
-  const entryCore = createLiveCharacterEntry({
-    characterRepo: bundle.characterRepo,
-    liveRegistry: bundle.liveRegistry,
+  // 진입 코어 — 단일 인스턴스로 생성해 liveWorldBinding·lifecyclePort가 공유한다(#3). 'characters' 좁힘은 조립 쪽 1곳.
+  const entryCore = assembleLiveEntry(bundle, {
     resolveRoom: resolveRoomById,
-    onRoomEntered: bundle.onRoomEntered,
-    onRoomLeft: bundle.onRoomLeft,
     broadcastJoin: presence.broadcastJoin,
     broadcastLeave: presence.broadcastLeave,
-    peekPendingCharacter,
-    peekPendingObjects: bundle.peekPendingObjects,
-    // 오프라인 타이머 보정(#250) — 단일 시계(bundle.now)와 이동 규칙을 연결 계층에서 주입한다(D11 순환 회피).
-    now: bundle.now,
-    shiftTimers: shiftCharacterTimers,
-    logger: bundle.logger,
   })
 
   // 몬스터별 데미지 원장 라우터 — **1회** 생성해 공격 누적(attackDeps.ledgers)과 사망 분배

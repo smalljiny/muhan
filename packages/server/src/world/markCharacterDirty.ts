@@ -1,4 +1,5 @@
 import type { Character } from 'shared'
+import { characterPatchSchema } from '../repo/characterSchemas.js'
 
 /**
  * characters 컬렉션 markDirty의 단일 계약 지점 — 라이브 캐릭터를 **전체 문서 스냅샷**으로 기록한다.
@@ -201,5 +202,43 @@ export function createMarkCharacterDirty(
     // 갓 만든 스냅샷 로컬에만 대입한다 — 라이브 객체는 변이하지 않는다.
     if (now !== undefined) snapshot.lastSeenTick = now()
     markDirty(CHARACTERS_COLLECTION, id, snapshot)
+  }
+}
+
+/** 보류 스냅샷 gold 재마킹 seam — 검증 통과 시 마킹하고 true, 실패면 마킹 없이 false. */
+export type RebaseCharacterSnapshotGold = (id: string, pending: unknown, gold: number) => boolean
+
+/** 검증 실패를 남기는 최소 logger seam(console 금지). */
+export interface RebaseLogger {
+  error(context: Record<string, unknown>, message: string): void
+}
+
+/**
+ * 라이브 엔트리가 없을 때 보류 스냅샷(`peekPending('characters', id)`)의 gold만 바꿔 재마킹하는 헬퍼를
+ * 만든다(bank-write-behind-coordination 스펙 §3.4 기준 문서 규칙 — 라이브 없음·보류 스냅샷 있음 행).
+ *
+ * 보류 스냅샷은 원시 `markDirty`로 들어왔을 수 있으므로 hydrate overlay와 같은 스키마 인스턴스
+ * (`characterPatchSchema`)로 검증한다. 검증 실패는 던지지 않고 error 1건을 남긴 뒤 마킹하지 않는다 —
+ * 손상 스냅샷을 gold만 고쳐 다시 영속하면 손상이 그대로 남는다.
+ *
+ * 성공이면 원본 스냅샷의 키 형태를 그대로 두고 gold만 바꾼 **새 객체**를 마킹한다. 원본은 tracker가
+ * 보관한 라이브 참조일 수 있어(`peekPending` 계약) 변이하지 않는다.
+ */
+export function createRebaseCharacterSnapshotGold(
+  markDirty: RawMarkDirty,
+  logger: RebaseLogger,
+): RebaseCharacterSnapshotGold {
+  return (id: string, pending: unknown, gold: number): boolean => {
+    const parsed = characterPatchSchema.safeParse(pending)
+    if (!parsed.success) {
+      logger.error(
+        { characterId: id, issues: parsed.error.issues },
+        'rebaseCharacterSnapshotGold: 보류 캐릭터 스냅샷 검증 실패 — 재마킹하지 않는다',
+      )
+      return false
+    }
+    // safeParse 성공이면 pending은 객체다. 파싱 결과가 아니라 원본을 펼쳐 키 형태를 보존한다.
+    markDirty(CHARACTERS_COLLECTION, id, { ...(pending as Record<string, unknown>), gold })
+    return true
   }
 }

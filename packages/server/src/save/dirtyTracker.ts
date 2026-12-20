@@ -15,6 +15,14 @@
  *   in-flight 과거 스냅샷보다 항상 우선한다. 반납은 checkout()이 내준 엔트리 자체를 토큰으로
  *   삼는다(조건은 release() 주석 참조).
  *
+ * fence 키 건너뛰기와 floor 기준(bank-write-behind-coordination 스펙 §3.2):
+ *   checkout(isFenced)은 fence 키를 registry에 그대로 남기고(seq 불변) 나머지만 이관한다. tracker는
+ *   키별로 마지막 checkout한 엔트리의 seq(checkedOutSeq)를 기록한다. checkout이 그 키를 registry에서
+ *   비우고 seq가 단조 증가하므로 언제나 다음 성질이 성립한다 —
+ *     registry 엔트리 seq > checkedOutSeq ≥ 큐 경로(수락 대기·pending·in-flight)의 같은 키 엔트리 seq.
+ *   그래서 fence open 시점의 checkedOutSeq를 큐 floor로 두면 큐 경로의 옛 엔트리만 걸리고, 보류된
+ *   registry 엔트리와 이후 새 마킹은 걸리지 않는다(AsyncWriteQueue.setFloor 참조).
+ *
  * 스냅샷 타입은 저장소별 문서 형태(characters·bankAccounts·roomStates)가 달라 특정 도메인
  * 타입에 묶지 않고 `unknown`으로 유연하게 받는다.
  *
@@ -34,6 +42,8 @@
  * DirtyTracker와 AsyncWriteQueue가 **같은 논리 키**로 같은 엔트리를 가리켜야 하는 것이 계약이다.
  * SaveEngine.saveNow가 tracker.evict와 queue.evict를 짝지어 부르는데, 두 키가 어긋나면 evict가
  * 절반만 듣고 write-loss 봉쇄가 예외도 로그도 없이 무너진다. 그래서 포맷을 여기 한 곳에 둔다.
+ * `DirtyTracker.checkout(isFenced)`의 술어가 받는 키도 이 형식이다 — fence 집합을 collection·id로
+ * 관리하는 쪽은 이 함수로 키를 조립해 비교해야 한다.
  */
 export function dirtyKey(collection: string, id: string): string {
   return `${collection}:${id}`
@@ -62,6 +72,12 @@ export class DirtyTracker {
   private readonly registry = new Map<string, DirtyEntry>()
   /** write 진행 중 스냅샷 — checkout()이 이관하고 ack/discard가 종결 시 지운다. */
   private readonly inProgress = new Map<string, DirtyEntry>()
+  /**
+   * 키별 마지막으로 checkout(이관)한 엔트리의 seq — fence floor 기준(클래스 도크스트링 참조).
+   * fence로 건너뛴 키는 갱신하지 않는다. 지우지 않으므로 프로세스 수명 동안 checkout된 서로 다른
+   * 키 수만큼 자란다(키당 number 1건).
+   */
+  private readonly checkedOutSeqs = new Map<string, number>()
   /** 마지막으로 발급한 마킹 순번(DirtyEntry.seq). 첫 markDirty가 1을 받는다. */
   private lastSeq = 0
 
@@ -92,7 +108,8 @@ export class DirtyTracker {
   }
 
   /**
-   * pending 항목 전체를 배열로 반환하고, 같은 엔트리를 inProgress로 이관하며 registry를 비운다.
+   * pending 항목 전체(isFenced로 건너뛴 키 제외)를 배열로 반환하고, 같은 엔트리를 inProgress로
+   * 이관하며 registry에서 뺀다.
    *
    * registry에 대해 파괴적·원자적이라 동시 flush가 겹쳐도 서로소 집합을 가져간다. 다만 반환한
    * 엔트리가 tracker에서 사라지지는 않고 inProgress에 남아, write가 끝날 때까지 peek()으로
@@ -104,17 +121,32 @@ export class DirtyTracker {
    * registry를 먼저 보므로 최신 스냅샷이 우선한다.
    *
    * 반환 배열은 Map 삽입 순서다 — 소비자가 이 순서대로 write를 시도한다.
+   *
+   * isFenced(선택): `dirtyKey(collection, id)` 형식의 키를 받아 참이면 그 키를 건너뛴다 — registry에
+   * 그대로 남기고(엔트리·seq 불변) inProgress로 옮기지 않으며 checkedOutSeq도 갱신하지 않는다.
+   * 생략하면 registry 전체를 비운다(기존 동작). 이관한 키는 checkedOutSeq를 그 엔트리 seq로 기록한다.
    */
-  checkout(): readonly DirtyEntry[] {
+  checkout(isFenced?: (key: string) => boolean): readonly DirtyEntry[] {
     const entries: DirtyEntry[] = []
     // registry.entries()로 돌아 이미 보관된 키를 그대로 쓴다 — 엔트리마다 키를 재계산하면
     // "맵의 키"와 "필드에서 재계산한 키"라는 두 진실 원천이 생긴다.
     for (const [key, entry] of this.registry) {
+      if (isFenced?.(key) === true) continue
+      // 순회 중인 Map에서 현재 키를 지우는 것은 명세상 안전하다(남은 키 방문에 영향 없음).
+      this.registry.delete(key)
       this.inProgress.set(key, entry)
+      this.checkedOutSeqs.set(key, entry.seq)
       entries.push(entry)
     }
-    this.registry.clear()
     return entries
+  }
+
+  /**
+   * 해당 키를 마지막으로 checkout(이관)한 엔트리의 seq. 한 번도 이관되지 않았으면 undefined.
+   * fence open이 이 값을 큐 floor로 쓴다(클래스 도크스트링의 floor 기준 성질 참조).
+   */
+  checkedOutSeq(collection: string, id: string): number | undefined {
+    return this.checkedOutSeqs.get(dirtyKey(collection, id))
   }
 
   /**
@@ -186,9 +218,19 @@ export class DirtyTracker {
    * 취소·완료 대기는 tracker가 못 하며 `AsyncWriteQueue.evict`가 담당한다(saveEngine.ts 참조).
    */
   evict(collection: string, id: string): void {
-    const key = dirtyKey(collection, id)
-    this.registry.delete(key)
-    this.inProgress.delete(key)
+    this.registry.delete(dirtyKey(collection, id))
+    this.evictInProgress(collection, id)
+  }
+
+  /**
+   * 단일 키의 inProgress 엔트리만 제거한다(없으면 no-op). registry는 건드리지 않는다.
+   *
+   * fence open이 큐 evict(pending 취소·in-flight 대기) 뒤에 호출한다 — 읽기 측 불변식(evict 이후
+   * peek이 영속 여부가 불확실한 in-flight 옛 스냅샷을 돌려주지 않는다)을 지키되, fence 동안 보류할
+   * registry 엔트리는 남겨 해제 뒤 평소대로 영속되게 한다(스펙 §3.2 "tracker inProgress" 행).
+   */
+  evictInProgress(collection: string, id: string): void {
+    this.inProgress.delete(dirtyKey(collection, id))
   }
 
   /**

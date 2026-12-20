@@ -80,6 +80,7 @@ function setup(loadRoom: number) {
     broadcastLeave: noopBroadcastLeave,
     peekPendingCharacter: () => undefined,
     peekPendingObjects: () => [],
+    whenUnfenced: () => Promise.resolve(),
     // 무보정 — 오프라인 타이머 보정은 이 테스트의 관심사가 아니다.
     now: () => 0,
     shiftTimers: (c) => c,

@@ -209,6 +209,7 @@ async function buildWorld(): Promise<ShopWorld> {
     markDirtyRelocating,
     peekPending: () => undefined,
     peekPendingObjects: () => [],
+    whenUnfenced: () => Promise.resolve(),
     currentHour: () => 12,
     now,
     onRoomEntered: worldRuntime.onRoomEntered,

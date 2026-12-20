@@ -18,6 +18,7 @@ walking-skeleton 완결 조건은 **입장 → 저장된 방 배치 → 이동 �
 |---|---|---|
 | `server/src/world/liveCharacterRegistry.ts` | world | `character._id → LiveCharacter` 인메모리 Map. 등록·조회·제거·목록. |
 | `server/src/world/liveCharacterEntry.ts` | world | 진입 코어 — `hydrate`(로드) / `place`(방 배치) / `release`(퇴장). |
+| `server/src/ws/liveEntryWiring.ts` | ws | 진입 코어 단일 인스턴스 조립(`assembleLiveEntry(bundle, parts)`). 원시 `(collection, id)` seam인 `peekPending`·`whenUnfenced`를 `characters`로 좁히는 단일 지점이다. |
 | `server/src/ws/handlers/move.ts` | ws | `world:move` → 레지스트리 조회 → `tryMove` → `currentRoom` 갱신 + `markDirty`. |
 | `server/src/ws/liveWorldBinding.ts` | ws | FSM이 소비하는 `SessionLiveWorld`(hydrate/place/roomSummary) 조립. |
 | `server/src/ws/fsm/liveWorldEntry.ts` | ws | `SessionLiveWorld` 계약(FSM 소유)과 진입 뷰(`world:room`·`inventory:snapshot{entry}`) 발생 `emitEntryView`. |
@@ -64,11 +65,20 @@ interface LiveCharacter {
 `hydrate(characterId)`는 **부수효과 없는 비동기 로드**다. 레지스트리 등록도 occupants 변경도 하지 않고 `LiveCharacter`만 조립해 돌려주며, 등록·배치는 동기 caller인 `place`의 몫이다.
 
 1. 이미 등록된 엔트리가 있으면 `findById` 없이 그대로 반환한다 — **재접속은 재로드하지 않는다.** 재로드하면 아직 영속되지 않은 라이브 `currentRoom`을 디스크 문서로 덮어쓴다.
-2. `peekPendingCharacter(characterId)`로 미영속 스냅샷을 **동기로 먼저** 조회한다(아래 pending overlay).
-3. 문서가 없으면 던진다.
-4. 스냅샷이 있으면 DB 문서 위에 overlay한다.
-5. `currentRoom`이 월드 그래프에서 미해석(orphan/삭제)이면 `DEFAULT_START_ROOM = 1`로 교정하고 경고를 남긴다. 캐릭터 생성 기본값(START_ROOM=1)을 미러하는 단일 안전 홈이며, 레벨·종족·소속별 완전한 스폰 정책은 이 계층 범위 밖이다.
-6. `hydrateInventory(characterId)`로 소지품을 로드해 `LiveCharacter.inventory`에 싣는다(#120). 조기 반환 경로(1번)는 이미 인벤을 가진 엔트리를 돌려주므로 재조회하지 않는다.
+2. `whenUnfenced(characterId)`로 그 캐릭터의 금화 fence 해제를 기다린 뒤, 대기 중 다른 경로로 등록된 엔트리가 있으면 그것을 반환한다(아래 금화 fence 대기).
+3. `peekPendingCharacter(characterId)`로 미영속 스냅샷을 **동기로 먼저** 조회한다(아래 pending overlay).
+4. 문서가 없으면 던진다.
+5. 스냅샷이 있으면 DB 문서 위에 overlay한다.
+6. `currentRoom`이 월드 그래프에서 미해석(orphan/삭제)이면 `DEFAULT_START_ROOM = 1`로 교정하고 경고를 남긴다. 캐릭터 생성 기본값(START_ROOM=1)을 미러하는 단일 안전 홈이며, 레벨·종족·소속별 완전한 스폰 정책은 이 계층 범위 밖이다.
+7. `hydrateInventory(characterId)`로 소지품을 로드해 `LiveCharacter.inventory`에 싣는다(#120). 조기 반환 경로(1·2번)는 이미 인벤을 가진 엔트리를 돌려주므로 재조회하지 않는다.
+
+#### 금화 fence 대기 (#43)
+
+은행 입출금은 `BankGoldCoordinator`가 캐릭터·은행 키에 fence를 연 채 트랜잭션을 돌린다([`save-policy.md`](save-policy.md) §제약사항). fence 중 커밋될 금화는 아직 pending에도 저장소에도 없으므로, 그 사이 재진입 hydrate가 읽으면 커밋 전 금화로 엔트리를 만들고 다음 flush가 커밋을 되돌린다.
+
+- **대기 위치가 계약이다** — `await whenUnfenced`는 선형화 구간(pending 동기 조회) **앞**에 둔다. 조정기는 해제 직전 같은 동기 블록에서 기준 문서를 재마킹하므로, 해제 뒤 동기로 읽는 pending에는 커밋 결과가 이미 들어 있다.
+- **대기 뒤 레지스트리를 다시 본다** — 대기 중 겹친 hydrate의 `place`가 엔트리를 등록했을 수 있다. 재로드하면 그 엔트리의 미영속 라이브 변경을 디스크 문서로 덮는다.
+- **`LiveCharacterEntryDeps.whenUnfenced`는 필수다** — 미주입이면 대기 없이 읽어 커밋된 금화가 조용히 되돌아가므로 연결 누락을 타입으로 막는다. 부트는 `SaveEngine.whenUnfenced`를 넘기고, `liveEntryWiring`이 `characters`로 좁힌다.
 
 #### pending 스냅샷 overlay (#124)
 
@@ -145,7 +155,7 @@ fan-out 대상 결정은 `createRoomChannelAdapter`(발화자 현재 방의 occu
 
 ### 조립 (부트 → 팩토리)
 
-부트(`index.ts`)는 원재료 묶음(월드 그래프·레지스트리·characterRepo·markDirty·peekPending·currentHour·방 진입/퇴장 훅·logger·`now`·꼬리 이동 마킹 `markDirtyRelocating`)만 조립해 넘기고, `createLiveWorldWiring`이 진입 바인딩·이동 의존(`moveDeps`)·연마 의존(`trainDeps`)·비법서 연마 의존(`studyDeps`)·수명 포트·방 리졸버(`resolveRoom`)·`markCharacterDirty`·`markObjectDeleted` seam을 파생한다. 부트는 커버리지 제외 연결 코드이므로 파생 로직을 테스트 가능한 순수 팩토리로 뽑고 부트에는 묶음 전달만 남긴다.
+부트(`index.ts`)는 원재료 묶음(월드 그래프·레지스트리·characterRepo·markDirty·peekPending·whenUnfenced·currentHour·방 진입/퇴장 훅·logger·`now`·꼬리 이동 마킹 `markDirtyRelocating`)만 조립해 넘기고, `createLiveWorldWiring`이 진입 바인딩·이동 의존(`moveDeps`)·연마 의존(`trainDeps`)·비법서 연마 의존(`studyDeps`)·수명 포트·방 리졸버(`resolveRoom`)·`markCharacterDirty`·`markObjectDeleted` seam을 파생한다. 부트는 커버리지 제외 연결 코드이므로 파생 로직을 테스트 가능한 순수 팩토리로 뽑고 부트에는 묶음 전달만 남긴다.
 
 진입·이동 seam은 `liveWorldDeps` 와이어링 하나에서만 파생한다(`buildApp`·`registerWebsocket`에 별도 진입 바인딩 인자가 없다).
 
@@ -154,6 +164,8 @@ fan-out 대상 결정은 `createRoomChannelAdapter`(발화자 현재 방의 occu
 `markCharacterDirty`는 원시 `bundle.markDirty`를 1회 감싼 **단일 인스턴스**로, `moveDeps`·`lifecyclePort`·`trainDeps`가 같은 참조를 공유한다(`characters` 스냅샷 계약의 단일화 — [`save-policy.md`](save-policy.md)). 읽기 짝인 `peekPendingCharacter`도 같은 규약이다 — 팩토리가 원시 `bundle.peekPending`을 `CHARACTERS_COLLECTION`으로 **1회 좁혀** 진입 코어에 준다. 좁힘이 여러 곳에 흩어지면 컬렉션 리터럴 오타가 조용한 "pending 없음"이 되어 #124가 되살아난다. save 계층은 collection 무지라 반환이 `unknown`이고, 좁힘 지점이 아니라 **소비 지점**(hydrate)이 자기 스키마로 런타임 검증한다.
 
 `LiveCharacterEntryDeps.peekPendingCharacter`는 **optional이 아니다**. 미주입이면 hydrate가 DB 문서만 읽어 진행도를 되돌리는데 그 실패는 예외도 로그도 남기지 않으므로, 연결 누락을 타입으로 차단한다. 같은 이유로 `EntryLogger`에 `error`가 추가됐다 — 검증 실패를 폴백으로 삼키되 흔적은 남긴다. `resolveRoom`은 `characterId → 레지스트리 엔트리 → currentRoom → 방` 경로의 by-character 리졸버이며, 소비자가 방 채널 조립에 더해 `trainDeps`까지 둘로 늘었다(방 그래프 직접 조회 `roomId → 방`은 별개 리졸버다).
+
+진입 코어 조립 자체는 `ws/liveEntryWiring.ts`의 `assembleLiveEntry(bundle, parts)`가 맡는다 — 팩토리는 결과 인스턴스를 받아 소비자에게 나눠 준다.
 
 **단일 공유 불변식**: 진입 코어와 레지스트리는 hydrate/place·이동·종료 release·발화자 방 해석이 **동일 인스턴스**를 배후에 둬야 상태가 분기하지 않는다. 팩토리가 진입 코어를 1회 생성해 네 소비자에 같은 참조를 전달한다.
 
