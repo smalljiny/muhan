@@ -35,12 +35,17 @@ import { F_ISSET, MDINVI, MPGUAR, PFAMIL, PFLYSP, PINVIS, PSILNC } from './hexFl
 export const XNAKED = 7
 /**
  * 등반 출구 — exit.flags 비트 8(XCLIMB, mtype.h:537). 도망 후보 필터가 PLEVIT 없는 이동자에게서 거르고,
- * 이동 등반 게이트(#199)가 재사용할 값이다.
+ * 이동 등반 단계(climb.ts)가 낙상 굴림 발동과 낙상 뒤 이동 중단 판정에 쓴다.
  */
 export const XCLIMB = 8
 /**
+ * 하강 등반 출구 — exit.flags 비트 9(XREPEL, mtype.h:538). 이동 등반 단계(climb.ts)가 낙상 굴림을 발동하지만,
+ * XCLIMB와 달리 낙상해도 이동을 멈추지 않는다. 도망 후보 필터는 이 비트를 보지 않는다(command7.c).
+ */
+export const XREPEL = 9
+/**
  * 험한 등반 출구 — exit.flags 비트 10(XDCLIM, mtype.h:539). 도망 후보 필터가 PLEVIT 없는 이동자에게서 거르고,
- * 이동 등반 게이트(#199)가 재사용할 값이다.
+ * 이동 등반 단계(climb.ts)가 낙상 확률에 50을 더한다(단독으로는 굴림을 발동하지 않는다).
  */
 export const XDCLIM = 10
 /** 비행 전용 출구 — exit.flags 비트 11(XFLYSP, mtype.h:540). PFLYSP 없는 이동자는 지나지 못한다. */

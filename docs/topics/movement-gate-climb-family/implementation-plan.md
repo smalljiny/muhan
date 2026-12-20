@@ -48,43 +48,44 @@
 - **Done**: ce10913c2012d391d0a17672c2086a100b186570
 - **Commit**: `refactor(server): 이동·도망 몸 조건 판정을 공용 술어로 모은다`
 
-### [ ] Story 2: 패거리·패거리 전용·결혼 이동 게이트를 강제한다
+### [x] Story 2: 패거리·패거리 전용·결혼 이동 게이트를 강제한다
 - **Type**: tdd
 - **Goal**: 목적지 측 `패거리결혼` stub을 원본 순서·class 면제·문구대로 거부하는 세 게이트로 바꾸고, 방 노드에 `special`을 싣는다(스펙 목표 2, §3.2, D4·D5).
 - **Tasks**:
-  - [ ] T2.1 — Add optional special field to RoomNode and load it in loadWorldGraph
+  - [x] T2.1 — Add optional special field to RoomNode and load it in loadWorldGraph
     - `packages/shared/src/worldGraph.ts` `RoomNode`에 `special?: number`(JSDoc: 원본 `room.special`, 패거리 전용·결혼 게이트가 읽음, 소비자는 `?? 0`)
     - `packages/server/src/world/worldGraph.ts` `RawRoom`에 `special?: number`, `toRoomNode`에서 `special: raw.special ?? 0`(lolevel 선례)
     - `worldGraph.test.ts`에 `special` 있음/없음 적재 케이스 추가
-  - [ ] T2.2 — Add family/marriage constants and familyId to MoveGateActor
+  - [x] T2.2 — Add family/marriage constants and familyId to MoveGateActor
     - room flag `RFAMIL = 37`·`RONFML = 38`·`RONMAR = 40`(mtype.h:338·339·341), `MOVE_GATE_CLASS.DM = 12`(mtype.h:105)
     - `MoveGateActor.familyId: number`(= `family?.id ?? 0`, 원본 `daily[DL_EXPND].max`). `PFAMIL`은 합성 flags에서 읽는다
     - `MOVE_GATE_CLASS.DM`이 `combat/constants.ts`의 DM 값과 같음을 단언하는 테스트(기존 class 상수 단언 관례)
-  - [ ] T2.3 — Implement familyGate, familyOnlyGate, marriageGate in moveGates.ts
+  - [x] T2.3 — Implement familyGate, familyOnlyGate, marriageGate in moveGates.ts
     - 18 패거리: `RFAMIL ∧ ¬PFAMIL` → "그곳에는 패거리 가입자만 갈 수 있습니다"(class 면제 없음)
     - 19 패거리 전용: `class < DM ∧ RONFML ∧ familyId ≠ (special ?? 0)` → "그곳은 당신이 갈수 없는 곳입니다"
     - 20 결혼: `class < DM ∧ RONMAR ∧ 0 ≠ (special ?? 0)` → "그곳은 사유지입니다"(결혼 번호 0·초대 목록 없음, D4)
     - targetRoom undefined는 통과(capacityGate 방어 관례)
     - `MOVE_DESTINATION_GATES`의 `패거리결혼` 항목을 `패거리`·`패거리전용`·`결혼` 세 항목으로 교체
-  - [ ] T2.4 — Pass familyId through TryMoveActor and the move handler
+  - [x] T2.4 — Pass familyId through TryMoveActor and the move handler
     - `TryMoveActor`의 `Pick<MoveGateActor, …>`에 `'familyId'` 추가, `tryMove`의 `gateInput.actor`에 실음
     - `ws/handlers/move.ts`가 `familyId: live.character.family?.id ?? 0`을 싣는다
     - `TryMoveActor`를 만드는 테스트 픽스처(`tryMove.test.ts`·`worldRuntime.test.ts`·`e2eAttackRoute.test.ts` 등)에 `familyId: 0` 추가
-  - [ ] T2.5 — Add gate unit tests in moveGates.family.test.ts
+  - [x] T2.5 — Add gate unit tests in moveGates.family.test.ts
     - 패거리: PFAMIL 없음 거부, 있음 통과, class DM 이상도 거부(면제 없음)
     - 패거리 전용: DM 미만·`familyId ≠ special` 거부, `familyId = special = 0` 통과, DM 이상 통과
     - 결혼: `special = 0` 통과, `special ≠ 0` DM 미만 거부, DM 이상 통과
     - 정원 거부가 패거리보다 먼저인 순서, 세 게이트 사이 순서(18 → 19 → 20)
     - `MOVE_GATE_ORDER`·`MOVE_DESTINATION_GATE_ORDER` 순서 테스트를 `['레벨','정원','패거리','패거리전용','결혼']`로 갱신
-  - [ ] T2.6 — Add handler test that familyId reaches the gate
+  - [x] T2.6 — Add handler test that familyId reaches the gate
     - 핸들러 경로로 `family: { id: 3 }` 캐릭터가 `RONFML`·`special = 3` 방은 통과하고 `special = 4` 방은 `error{rule_rejected, "그곳은 당신이 갈수 없는 곳입니다"}`
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/world/moveGates.family.test.ts src/world/moveGates.test.ts src/world/worldGraph.test.ts src/world/tryMove.test.ts src/ws/handlers/move.test.ts` 통과
-  - [ ] `grep -n "'패거리결혼'" packages/server/src/world/moveGates.ts`가 출력 없이 exit 1로 끝난다
-  - [ ] `pnpm type-check`·`pnpm lint` 통과(shared·server 모두)
-  - [ ] `pnpm --filter server test`·`pnpm --filter shared test` 통과
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world` 출력 없음
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 797 이하
+  - [x] `pnpm --filter server exec vitest run src/world/moveGates.family.test.ts src/world/moveGates.test.ts src/world/worldGraph.test.ts src/world/tryMove.test.ts src/ws/handlers/move.test.ts` 통과
+  - [x] `grep -n "'패거리결혼'" packages/server/src/world/moveGates.ts`가 출력 없이 exit 1로 끝난다
+  - [x] `pnpm type-check`·`pnpm lint` 통과(shared·server 모두)
+  - [x] `pnpm --filter server test`·`pnpm --filter shared test` 통과
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world` 출력 없음
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 797 이하
+- **Done**: 428d17418bdff71d821106c794796342a3f93edf
 - **Commit**: `feat(server): 패거리·패거리 전용·결혼 이동 게이트를 강제한다`
   ```
   도착 방 RFAMIL·RONFML·RONMAR 플래그를 원본 순서와 DM 면제대로 거부한다.
