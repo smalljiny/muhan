@@ -62,3 +62,9 @@ export const RNOPOT = 31
  * `F_ISSET(ply_ptr->parent_rom, RPMEXT)`). computeBuffDur input.rpmext의 방 판정 소스(#85 G5).
  */
 export const RPMEXT = 32
+
+/** 패거리 전용 방 — RONFML bit 38(mtype.h:339 `Only Family`). 봐 출구 엿보기 거부("그 방은 볼 수가 없습니다.", command2.c:80). */
+export const RONFML = 38
+
+/** 기혼자 전용 방 — RONMAR bit 40(mtype.h:341 `결혼한 사람만 갈수 있음`). 봐 출구 엿보기 거부(command2.c:80). */
+export const RONMAR = 40

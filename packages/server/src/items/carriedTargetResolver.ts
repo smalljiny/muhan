@@ -164,7 +164,9 @@ export function resolveWornObject(
  * 착용 슬롯에 자리가 있는 착용품을 슬롯 오름차순으로 — 오라클 `ready[]` 인덱스 순서. 새 배열을 만든다.
  * 벗기 `모두`(`planRemoveAll`, `remove_all`의 `ready[]` 루프)도 같은 순서를 쓴다.
  */
-export function wornInSlotOrder(inventory: readonly ObjectInstance[]): ObjectInstance[] {
+export function wornInSlotOrder(
+  inventory: readonly ObjectInstance[],
+): Array<ObjectInstance & { slot: number }> {
   return inventory.filter(isSlotted).sort((a, b) => a.slot - b.slot)
 }
 

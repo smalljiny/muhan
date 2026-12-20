@@ -859,6 +859,8 @@ describe('App', () => {
       const sentFrames = vi.mocked(second.send).mock.calls.map((call) => call[0])
       expect(sentFrames.some((f) => f.includes('"type":"world:move"'))).toBe(false)
       expect(sentFrames.some((f) => f.includes('"type":"debug:echo"'))).toBe(false)
+      // 봐는 info:query{look}으로 풀리므로 echo 미송신만으로는 차단을 검증하지 못한다.
+      expect(sentFrames.some((f) => f.includes('"type":"info:query"'))).toBe(false)
 
       // (b) system:hello 수신 — phase가 negotiating으로 바뀌어 방 패널·명령 폼이 언마운트된다.
       emit(second, { type: 'system:hello', protocolVersion: PROTOCOL_VERSION })

@@ -22,7 +22,7 @@ import type { ItemCommandDeps } from '../itemCommandDeps.js'
 import type { ItemUseDeps } from '../itemUseDeps.js'
 import { createReadCooldowns, type ReadCooldowns } from '../readCooldowns.js'
 import { actor } from './attack.testutil.js'
-import { castSetupFor, WALL_NOW, type CastHarness } from './cast.testutil.js'
+import { castSetupFor, WALL_NOW, type CastHarness, type CastSetupOptions } from './cast.testutil.js'
 import { createHoldHandler } from './hold.js'
 import { createUseHandler } from './itemUse.js'
 import { createDrinkHandler } from './itemUseDrink.js'
@@ -59,6 +59,10 @@ export interface ItemUseSetupOptions {
   /** 특수 물약(pdice 5) 목적지 후보 방 — `resolveRoomById`가 번호로 찾는다. */
   readonly rooms?: readonly RoomNode[]
   readonly invisibilityRelease?: boolean
+  /** 캐릭터 합성 flags 리졸버(방 사람 리졸버·관찰 통지 투명 판정) — 미지정이면 attack 하네스 기본(빈 flags). */
+  readonly resolveActorFlags?: (characterId: string) => string
+  /** 실 방 송신기를 감싸는 seam — 미지정이면 실 송신기 그대로(attack 하네스 `sendToRoom` 옵션). */
+  readonly sendToRoom?: CastSetupOptions['sendToRoom']
 }
 
 export interface ItemUseHarness extends CastHarness {
@@ -101,6 +105,8 @@ export function setupItemUse(options: ItemUseSetupOptions = {}): ItemUseHarness 
     carry: options.carry,
     rng: rngSpy,
     invisibilityRelease: options.invisibilityRelease,
+    resolveActorFlags: options.resolveActorFlags,
+    sendToRoom: options.sendToRoom,
     resolveCharacterName: (id) =>
       id === actor.characterId
         ? '무한도사'

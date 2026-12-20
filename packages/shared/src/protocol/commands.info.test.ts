@@ -59,8 +59,32 @@ describe('clientCommandSchema (info:query)', () => {
   })
 
   it('알 수 없는 action과 action 누락을 거부한다', () => {
-    expect(accepts({ type: 'info:query', action: 'look', target: '오크' })).toBe(false)
+    expect(accepts({ type: 'info:query', action: 'who' })).toBe(false)
     expect(accepts({ type: 'info:query', target: '오크' })).toBe(false)
+  })
+
+  // 봐(look, info-look-target 스펙 §3.3) — 빈 target은 인자 없는 봐(현재 방)다.
+  it.each([
+    { type: 'info:query', action: 'look', target: '오크' },
+    { type: 'info:query', action: 'look', target: '' },
+    { type: 'info:query', action: 'look', target: '오크', ordinal: 2 },
+    { type: 'info:query', action: 'look', target: '북', ordinal: COMMAND_ORDINAL_MAX, id: 'q3' },
+    { type: 'info:query', action: 'look', target: 'a'.repeat(COMMAND_TARGET_MAX) },
+  ])('look 명령을 받는다: %o', (command) => {
+    expect(accepts(command)).toBe(true)
+  })
+
+  it.each([
+    ['target 누락', { type: 'info:query', action: 'look' }],
+    [
+      'target 33자',
+      { type: 'info:query', action: 'look', target: 'a'.repeat(COMMAND_TARGET_MAX + 1) },
+    ],
+    ['ordinal 0', { type: 'info:query', action: 'look', target: '오크', ordinal: 0 }],
+    ['ordinal 100', { type: 'info:query', action: 'look', target: '오크', ordinal: 100 }],
+    ['알 수 없는 키', { type: 'info:query', action: 'look', target: '오크', extra: 1 }],
+  ] as const)('look %s → 거부한다', (_label, command) => {
+    expect(accepts(command)).toBe(false)
   })
 
   it('여분 필드를 거부한다', () => {
