@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { occupantRefShape } from './occupantRef.js'
 
 /**
- * 등반 낙상 본인·관찰자 이벤트(movement-gate-climb-family 스펙 §3.3 D9, v39). events.ts가 상한에 가까워
+ * 등반 낙상 본인·관찰자 이벤트(movement-gate-climb-family 스펙 §3.3 D9, v40). events.ts가 상한에 가까워
  * doorEvents.ts 선례대로 따로 둔다.
  *
  * - 본인 결과 → `world:fell` — 등반 출구(XCLIMB·XREPEL)에서 낙상 굴림에 진 **본인에게만** 1건. outcome은

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { serverEventSchema } from './events.js'
 
 /**
- * 등반 낙상 본인·관찰자 이벤트 와이어 계약 테스트(movement-gate-climb-family 스펙 §3.3 D9, v39).
+ * 등반 낙상 본인·관찰자 이벤트 와이어 계약 테스트(movement-gate-climb-family 스펙 §3.3 D9, v40).
  * - world:fell — 본인 결과. outcome은 hurt{damage ≥ 1 정수} | died 판별 유니온이다.
  * - world:fellObserved — 관찰자 통지. actor는 occupantRef, died는 필수 boolean이다.
  * 둘 다 상태 이벤트라 correlationId를 싣지 않는다.
