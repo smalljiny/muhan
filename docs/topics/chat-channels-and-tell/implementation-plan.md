@@ -503,11 +503,11 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 8: 클라이언트 — 채널 머리말과 채팅 결과 표시
+### [x] Story 8: 클라이언트 — 채널 머리말과 채팅 결과 표시
 - **Type**: tdd
 - **Goal**: `chat:said` 머리말을 말·외침·표현·감정·잡담·환호로 바꾸고, `describeChatEvent`가 새 이벤트 다섯 개를 원문 문장으로 그린다(D8).
 - **Tasks**:
-  - [ ] T8.1 — Write failing describeChatEvent and label tests
+  - [x] T8.1 — Write failing describeChatEvent and label tests
     - 새 `components/describeChatEvent.test.ts`:
       - `chat:tellSent` → `당신은 철수에게 "안녕"라고 이야기합니다.`
       - `chat:told` → `철수이(가) 당신에게 "안녕"라고 이야기합니다.`, `speakerName: null` → `누군가이(가) 당신에게 "안녕"라고 이야기합니다.`(D8 표기, `누군가`는 #259 관례)
@@ -515,16 +515,17 @@ Story 순서의 근거:
       - `chat:ignoreList{names: ['a', 'b']}` → `듣기 거부된 사용자: a, b.`, 빈 배열 → `듣기 거부된 사용자: 없음.`
       - `chat:ignoreChanged` added → `철수님을 이야기 듣기 거부 대상에 추가합니다.`, removed → `철수님을 이야기 듣기 거부 대상에서 삭제합니다.`
     - `chatSaidParts` 머리말: say → `말`, yell → `외침`, pose → `표현`, emote → `감정`, broadcast → `잡담`, cheer → `환호`.
-  - [ ] T8.2 — Implement new renderings and channel labels
+  - [x] T8.2 — Implement new renderings and channel labels
     - `chatSaidParts.ts`: `CHANNEL_LABEL: Readonly<Record<ChatSaidEvent['channel'], string>>`. 채널 enum이 늘면 누락이 컴파일 오류가 된다. 머리 주석을 갱신한다.
     - `describeChatEvent.ts`: 다섯 이벤트 분기를 더한다. 머리 주석에 원문 위치(c4:460-469, c6:56-63, c9:577-637)를 적는다.
-  - [ ] T8.3 — Update existing label expectations in client tests
+  - [x] T8.3 — Update existing label expectations in client tests
     - `describeEvent.chat.test.ts`·`describeEvent.test.ts`·`EventLog.test.tsx`·`App.test.tsx`·`App.panels.test.tsx`의 `[yell]`·`[broadcast]`·`[emote]` 기대값을 새 머리말로 바꾼다(`grep -rnE '\[(yell|broadcast|emote)\]' packages/client/src`로 찾는다). `ChatSaidLine.tsx` 주석의 예시 머리말도 고친다.
 - **Completion Criteria**:
-  - [ ] T8.1 테스트를 구현 전에 실행해 실패(RED)를 확인했다. 구현 뒤 `pnpm --filter client exec vitest run src/components/describeChatEvent.test.ts src/components/describeEvent.chat.test.ts src/components/describeEvent.test.ts src/components/EventLog.test.tsx src/App.test.tsx src/App.panels.test.tsx`가 exit 0이다
-  - [ ] 낡은 머리말 없음 — `grep -rnE '\[(yell|broadcast|emote)\]' packages/client/src --include='*.ts' --include='*.tsx'`가 exit 1이고 출력이 없다
-  - [ ] `pnpm --filter client type-check`·`lint`·`test`가 exit 0이다
-  - [ ] 공통 지침의 줄 수 기준(`describeEvent.ts`)과 동결 파일 diff 0 명령을 만족한다
+  - [x] T8.1 테스트를 구현 전에 실행해 실패(RED)를 확인했다. 구현 뒤 `pnpm --filter client exec vitest run src/components/describeChatEvent.test.ts src/components/describeEvent.chat.test.ts src/components/describeEvent.test.ts src/components/EventLog.test.tsx src/App.test.tsx src/App.panels.test.tsx`가 exit 0이다
+  - [x] 낡은 머리말 없음 — `grep -rnE '\[(yell|broadcast|emote)\]' packages/client/src --include='*.ts' --include='*.tsx'`가 exit 1이고 출력이 없다
+  - [x] `pnpm --filter client type-check`·`lint`·`test`가 exit 0이다
+  - [x] 공통 지침의 줄 수 기준(`describeEvent.ts`)과 동결 파일 diff 0 명령을 만족한다
+- **Done**: d4737f3f07aaae0be142e2e17fc195ba7cb4a3ad
 - **Commit**: `feat(client): 채팅 채널 머리말과 이야기·외침 문구를 표시한다`
   ```
   채팅 발화 행의 머리말을 말·외침·표현·감정·잡담·환호로 바꾸고, 이야기

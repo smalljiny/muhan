@@ -8,6 +8,7 @@ describe('interpretCommandLine', () => {
   it.each([
     ['!'],
     ['!사과 버려'],
+    ['!잡담'],
     ['사과 버려.'],
     ['사과 버려 '],
     ['사과 버려?'],
