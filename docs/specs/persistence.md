@@ -44,7 +44,7 @@
 | `buffs` | `strictObject(...).partial().optional()` | 버프/디버프 만료 영속(선택). 주문번호별 `{until}`, 절대-틱 만료(interval 없음) |
 | `dailyUses` | `strictObject({ fullHeal: strictObject({ cur: int().min(0), lastReset: int().min(0) }) })` | 일일 사용 카운터(required, #232). `fullHeal`은 완치 잔여 횟수 `cur`와 마지막 리셋 시각 `lastReset`(epoch 초, 오라클 `daily.ltime`과 같은 의미, 리셋 때만 갱신). 최대치는 저장하지 않고 리셋 시점 `level`로 계산한다 |
 | `gender` | `int().optional()` | 생성 인터뷰 성별 1=남/2=여 |
-| `alignment` | `int()` | 생성 인터뷰 성향 1=선/2=악. 세 인터뷰 스칼라 중 유일하게 **required**이며, 값 범위 제약은 없다([character-flags.md](character-flags.md)) |
+| `alignment` | `int().min(-1000).max(1000)` | 성향 스칼라(원본 `short alignment`). 생성 시 0, 몬스터 처치 적립이 바꾸고 ±1000으로 자른다. 생성 인터뷰 선/악 선택은 여기가 아니라 `chaos`에 저장한다. 인터뷰 스칼라와 달리 **required**다([character-flags.md](character-flags.md)) |
 | `weapon` | `int().optional()` | 생성 인터뷰 주력 무기 1~5(도/검/봉/창/궁) |
 | `lastSeenTick` | `int().min(0).optional()` | 마지막 접속 틱(월드 틱 = epoch 초, 선택). 오라클 `lasttime[LT_HOURS].ltime`에 대응하며 스냅샷마다 찍힌다. 로그인 hydrate가 `now - lastSeenTick`으로 오프라인 경과를 계산해 영속 타이머를 보정한다([live-world-foundation.md](live-world-foundation.md) §오프라인 타이머 보정). 없는 문서(배포 전 데이터)는 보정 대상이 아니다 |
 | `hidden` | `strictObject({ until: int().min(0) }).nullable().optional()` | 은신(PHIDDN) 만료 영속. 선택 필드, `null`=꺼짐, 절대-틱 만료([character-flags.md](character-flags.md)) |
@@ -66,7 +66,7 @@
 
 - **E6 일일 카운터 필드**([`magic.md`](magic.md) §지원 주문 경로): 완치(SFHEAL)의 오라클 일일 제한(#232)이 `dailyUses`를 required로 추가했다. 판정 경로마다 필드 부재 분기를 두지 않기 위해서다(`hpCurrent`·`spells` 선례). 키는 `fullHeal` 하나뿐이며 다른 daily 항목은 필요해질 때 추가한다.
 
-`schemaVersion`은 v7까지 올라갔다. load 직전에 **stepwise 합성 체인**(`backfillCharacterV7∘V6∘V5∘V4∘V3∘V2`)이 구버전 문서를 현재 버전으로 올린다.
+`schemaVersion`은 v8까지 올라갔다. load 직전에 **stepwise 합성 체인**(`backfillCharacterV8∘V7∘V6∘V5∘V4∘V3∘V2`)이 구버전 문서를 현재 버전으로 올린다.
 
 - V2: v1→v2(`seedVitals`: class·level→`computeHpMax`/`computeMpMax`, `level=1` 고정)
 - V3: v2→v3. `experience`를 level에 맞춰 시딩한다(`level<=1?0:neededExp(level-1)`).
@@ -74,12 +74,13 @@
 - V5: v4→v5. `spells`를 빈 비트마스크(16바이트 0)로, `realm`을 [0,0,0,0]으로 시딩한다. `buffs`는 선택 필드라 시딩하지 않는다.
 - V6: v5→v6. `alignment`를 중립 sentinel `0`으로 시딩한다. `statusEffects.silence`/`fear`는 하위 선택 키라 시딩하지 않는다(V4 선례).
 - V7: v6→v7. `dailyUses`를 `seedDailyUses(level)` = `{ fullHeal: { cur: fullHealDailyMax(level), lastReset: 0 } }`로 무조건 시딩한다(v6에는 필드가 있을 수 없었다). `lastReset = 0`이라 첫 판정에서 날짜가 달라 리셋되므로 기존 캐릭터는 손해 없이 꽉 찬 상태로 시작한다. 가드·스탬프는 리터럴 7, 나머지 필드는 passthrough, 정수가 아닌 `level`은 1로 보고 시딩한다.
+- V8: v7→v8. `alignment`를 **무조건** `0`으로 되돌린다. v7 이하의 값은 성향 스칼라가 아니라 생성 선택 코드(1|2)나 V6 sentinel이었고 처치 적립은 꺼져 있었기 때문이다. 조건부로 두면 1·2가 스칼라로 오인된다. `chaos`는 건드리지 않아 기존 "악" 선택 캐릭터가 본인 동의 없이 PvP 대상이 되지 않는다. 가드·스탬프는 리터럴 8이다.
 
-각 스텝의 가드와 스탬프는 자기 리터럴 버전에 고정된다. CURRENT를 참조하면 안 된다(silent 클로버 방지). write-back 없는 lazy 마이그레이션이며 멱등이다. 신규 문서는 생성 경로(`createCharacter`)에서 `CURRENT_CHARACTER_SCHEMA_VERSION`(현 7), 만피/만마, 빈 spells, [0,0,0,0] realm, `seedDailyUses(level)` 일일 카운터로 시딩한다. 개발 시드(`buildDevSeedCharacterDoc`)도 같은 `dailyUses` 시드를 갖는다(`insertIfAbsent`가 DB 접근 전 strict 검증하므로 빠지면 개발 부팅이 실패한다).
+각 스텝의 가드와 스탬프는 자기 리터럴 버전에 고정된다. CURRENT를 참조하면 안 된다(silent 클로버 방지). write-back 없는 lazy 마이그레이션이며 멱등이다. 신규 문서는 생성 경로(`createCharacter`)에서 `CURRENT_CHARACTER_SCHEMA_VERSION`(현 8), 만피/만마, 빈 spells, [0,0,0,0] realm, `seedDailyUses(level)` 일일 카운터로 시딩한다. 개발 시드(`buildDevSeedCharacterDoc`)도 같은 `dailyUses` 시드를 갖는다(`insertIfAbsent`가 DB 접근 전 strict 검증하므로 빠지면 개발 부팅이 실패한다).
 
 **일일 카운터 스냅샷 계약**: `markCharacterDirty`의 `snapshotCharacter`는 `dailyUses` 컨테이너와 `fullHeal` 엔트리를 각각 복사해(`copyDailyUses`) 마킹 뒤 라이브 문서를 바꿔도 마킹된 스냅샷 값이 그대로다. flush 전 재접속은 pending overlay가 문서 전체를 덮어 차감된 카운터가 이어진다.
 
-**V6 시딩은 조건부이며 가드는 `Number.isInteger`다.** v5에서는 alignment가 선택이었으므로 일부 v5 문서는 이미 1|2 실값을 갖는다. V5는 무조건 시딩하지만(v4에는 spells가 있을 수 없었다), V6는 값이 있는 문서를 `0`으로 덮어쓰면 안 된다.
+**V6 시딩은 조건부이며 가드는 `Number.isInteger`다.** v5에서는 alignment가 선택이었으므로 일부 v5 문서는 이미 1|2 선택 코드를 갖는다(이 값은 V8이 이어서 0으로 되돌린다). V5는 무조건 시딩하지만(v4에는 spells가 있을 수 없었다), V6는 값이 있는 문서를 `0`으로 덮어쓰면 안 된다.
 
 - 가드로 `=== undefined`를 쓰면 Mongo가 null로 저장한 값이 통과한다. 그러면 곧바로 `z.int()` parse가 깨진다(V2의 `raw.class`, V3의 `raw.level`이 이미 같은 관용을 쓴다).
 - `typeof === 'number'`를 쓰면 손상 문서의 `NaN`이 보존된다. parse가 hard throw하면서 **그 캐릭터는 영구히 로드할 수 없게** 된다(자가 치유 없음).
@@ -98,7 +99,7 @@
   - `containedObjectSchema` — 컨테이너 내용물. 속성 + `contains`(재귀)이고 소유 필드가 없다. **내용물은 별도 문서가 아니라 소유 문서에 내장한다**(오라클 저장 형태와 같고, 꺼내기 전에는 내용물을 개별로 조작하지 않는다).
 - **`objectSchemaV1`**(보존) — 옛 문서 형태 `{_id, objnum, type, owner, slot, equipped, value, shotscur, schemaVersion: int}`. 쓰기에는 쓰지 않고 읽기 경계의 승격 입력으로만 쓴다(아래 §ObjectRepository).
 - `objectTombstoneSchema` — `{_id, deleted: true}`. objects 저장 라우트가 삭제 의도를 표현하는 스냅샷이다([`save-policy.md`](save-policy.md)). 영속 문서가 아니다.
-- `compareIdBytes(a, b)` — `_id`를 UTF-8 바이트 사전순으로 비교한다. 인벤 순서 계약(저장소 조회·라이브 삽입·pending 겹치기)이 같은 비교를 쓴다. Mongo 기본(simple) 콜레이션 문자열 정렬이 UTF-8 바이트 비교라 저장소 조회와 일치하고, JS 기본 비교(UTF-16 코드 단위)는 보충 평면 문자에서 어긋나므로 쓰지 않는다.
+- `compareIdBytes(a, b)` — `_id`를 UTF-8 바이트 사전순으로 비교한다. 인벤 순서 계약 `compareInventoryOrder`(이름 → `adjustment` → `_id`)의 3차 키이고, 저장소 조회 정렬도 같은 비교다. Mongo 기본(simple) 콜레이션 문자열 정렬이 UTF-8 바이트 비교라 저장소 조회와 일치하고, JS 기본 비교(UTF-16 코드 단위)는 보충 평면 문자에서 어긋나므로 쓰지 않는다.
 
 방, 몬스터, 플레이어, 은행이 함께 쓰는 단일 스키마다. 템플릿 카탈로그(`objects.json`)는 새 인스턴스를 찍는 틀과 v1 승격의 출처일 뿐, 이제 v2 인스턴스의 이름·스탯을 조회하는 곳이 아니다.
 
@@ -145,7 +146,7 @@
 `types.ts`가 `IRepository<T>` 인터페이스(`findById`/`insert`/`updateById`/`deleteById`)와 `DocumentNotFoundError`를 정의한다. 생성자 주입이 관례다. 구현체는 `constructor(private readonly db: Db)`로 mongodb `Db` 핸들을 받는다(서비스 로케이터나 전역 싱글턴은 쓰지 않는다). **write 계약**: `updateById`와 `deleteById`는 매칭 문서가 0건이면 `DocumentNotFoundError`를 던진다(silent lost write 방지). 판정은 `matchedCount`(NOT `modifiedCount`)로 하므로, 멱등 갱신(matched=1, modified=0)은 성공으로 처리된다. `_id`는 patch 타입(`Partial<Omit<T, '_id'>>`)에서 빠지므로 immutable-`_id` 에러를 타입 단계에서 막는다.
 
 - **`ObjectRepository`**(`objectRepository.ts`) — `IRepository<ObjectInstance>` 구현. `_id`가 Mongo `_id`로 그대로 매핑된다(별도 매핑 계층 없음).
-  - `findByOwner(owner: ObjectOwner)`는 `{'owner.type', 'owner.id'}` dot-notation 필터로 소유 집합을 조회하고 **`_id` 오름차순으로 정렬한다**. 이 정렬은 인벤 서수(`비법서 2 연마`)의 계약이다. Mongo 자연 순서는 계약이 아니어서, 같은 인벤이라도 조회할 때마다 서수가 달라질 수 있다. 서수는 플레이어가 관측하는 동작이다. 오라클 대비 divergence 근거는 [`live-world-foundation.md`](live-world-foundation.md)에 있고, 추적 이슈는 [#142](https://github.com/smalljiny/muhan/issues/142)다.
+  - `findByOwner(owner: ObjectOwner)`는 `{'owner.type', 'owner.id'}` dot-notation 필터로 소유 집합을 조회하고 **`_id` 오름차순으로 정렬한다**. 이 정렬은 결정적 조회 순서이고 인벤 서수 계약이 아니다(Mongo 자연 순서는 조회마다 다를 수 있다). 인벤 서수(`비법서 2 연마`)는 진입 때 `overlayPendingObjects`가 `compareInventoryOrder`로 다시 정렬해 정한다([`name-matching.md`](name-matching.md) §서수 기준 순서).
   - `init()`은 `{'owner.type':1, 'owner.id':1, '_id':1}` 복합 인덱스를 만든다(멱등). `_id`를 뒤에 붙여 정렬을 인덱스가 직접 제공하게 한다. 없으면 IXSCAN 뒤에 blocking in-memory SORT 스테이지가 붙는다.
   - 구 2키 인덱스는 신 인덱스의 순수 prefix라 불필요하지만 **부팅 경로에서 드롭하지 않는다**. 피하려는 문제는 세 가지다: 롤링 배포 중 구·신 버전이 번갈아 인덱스를 만들고 지우는 thrash, 부팅 임계 경로의 컬렉션 락, 오퍼레이터가 만든 진단 인덱스의 무단 삭제. 정리는 1회성 마이그레이션이 담당한다.
   - **생성자는 `(db, templates, logger)`**다. `templates`(`ObjectTemplateIndex`)는 v1 문서 승격의 출처이고, `logger`(`warn(context, message)`)는 승격 불가 경고를 남긴다. 그래서 부팅이 템플릿 로드(`loadObjectTemplates`)를 저장소 생성 **앞**으로 옮겼다.
@@ -154,7 +155,7 @@
     - **저장값 우선**: `_id`·`objnum`·`type`·`value`·`shotscur`·`owner`·`slot`·`equipped`는 문서에 저장된 값을 쓴다. 저장 이후 바뀌었을 수 있기 때문이다(충전 소모·판매가 변동 등). 템플릿 type이 SCROLL(7)이어도 저장 type이 다르면 승격 뒤 저장 type을 따른다(학습의 type 7 판정이 거부된다 — 의도된 변화).
     - **템플릿 출처**: 나머지 속성(`name`·`description`·`keys`·`weight`·`adjustment`·`shotsmax`·`ndice`·`sdice`·`pdice`·`armor`·`wearflag`·`magicpower`·`magicrealm`·`special`·`questnum`·`flags`)은 `objnum`의 템플릿에서 복사한다(`keys`는 새 배열). `contains`는 `[]`, `schemaVersion`은 2다. 비ASCII `_id`도 그대로 보존한다.
     - **템플릿이 없으면 제외**: `findByOwner`는 그 문서를 결과에서 빼고(나머지 순서는 그대로) `logger.warn({objectId, objnum})` 1건을 남긴다. `findById`는 `null`을 돌려주고 같은 경고를 남긴다(은행 서비스는 "없음"으로 처리한다).
-  - **`findByOwner` 정렬 계약**: `_id` 오름차순(simple 콜레이션, UTF-8 바이트 사전순)이고 승격·제외 뒤에도 유지된다. 라이브 인벤(줍기 `insertById`)과 pending 겹치기가 같은 `compareIdBytes`를 쓴다.
+  - **`findByOwner` 정렬 계약**: `_id` 오름차순(simple 콜레이션, UTF-8 바이트 사전순)이고 승격·제외 뒤에도 유지된다. 결정적 조회 순서일 뿐 서수 계약은 아니다 — 라이브 인벤(줍기 `insertByInventoryOrder`)과 pending 겹치기는 `compareInventoryOrder`를 쓰고, `compareIdBytes`는 그 3차 키다.
   - **부분 갱신 계약(`updateById`)** — 대상 문서가 v1일 수도 v2일 수도 있어 **두 버전이 같은 의미·같은 제약으로 공유하는 필드만** 받는다: `owner`·`slot`·`equipped`·`type`·`value`·`shotscur`. 패치는 v1·v2 각각의 `pick(...).partial()` strict 스키마를 **둘 다** 통과해야 한다(값 범위의 교집합 — 예: `value`는 0 이상). 그래야 v1 문서는 갱신 뒤에도 v1으로, v2 문서는 v2로 읽힌다. `schemaVersion`·`contains`·이름·스탯 같은 v2 전용 필드나 v1 범위 밖 값(`value -1` 등)은 ZodError로 거부하고 아무것도 쓰지 않는다(두 strict 스키마 어디서도 읽히지 않는 문서가 생기는 것을 막는다). 은행 owner 재지정 같은 기존 사용은 그대로 동작하고, v2 전용 변경은 완전한 문서 `upsert`로만 한다.
   - **`upsert(doc)`**(신규) — 완전한 v2 문서를 `replaceOne({_id}, doc, {upsert: true})`로 쓴다. 쓰기 전에 v2 검증을 하므로 실패하면 아무것도 쓰지 않는다. v1 문서도 v2로 교체된다. objects 저장 라우트의 문서 스냅샷 경로다.
   - **`deleteIfExists(id)`**(신규) — 문서가 없어도 성공하는 멱등 삭제다. objects 저장 라우트의 툼스톤 경로이며, 줍고 flush 전에 소비한 아이템처럼 영속된 적 없는 문서의 삭제도 오류 없이 끝나야 하기 때문이다. **`deleteById`는 `IRepository` 계약대로 유지**한다(0건이면 `DocumentNotFoundError`). 인터페이스 계약을 바꾸지 않고 멱등 삭제가 필요한 저장 라우트만 새 메서드를 쓴다.

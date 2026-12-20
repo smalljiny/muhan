@@ -1,4 +1,5 @@
 import type { ContainedObject, ObjectInstance } from 'shared'
+import { withContained } from '../world/nameOrder.js'
 
 /**
  * 소유 컨테이너(소지·착용) 내용물 갱신 — 넣기·꺼내기 공용(스펙 §3.3 "라이브 상태 갱신").
@@ -8,14 +9,14 @@ import type { ContainedObject, ObjectInstance } from 'shared'
  * 가변 carve-out이라 핸들러가 제자리에서 바꾸며 이 모듈을 쓰지 않는다. 모든 함수는 순수하다.
  */
 
-/** 내용물 끝에 붙이고 `shotscur`를 1 늘린 새 문서(command2.c:1427-1428). */
+/** 내용물을 (이름, adjustment) 순서 자리에 넣고(`add_obj_obj`) `shotscur`를 1 늘린 새 문서(command2.c:1427-1428). */
 export function addToOwnedContainer(
   container: ObjectInstance,
   contained: ContainedObject,
 ): ObjectInstance {
   return {
     ...container,
-    contains: [...container.contains, contained],
+    contains: withContained(container.contains, contained).contains,
     shotscur: container.shotscur + 1,
   }
 }

@@ -30,7 +30,7 @@ import {
  * 3. 상태 변경 — `room.items`에서 성공분을 참조 동일성(Set)으로 걸러 **같은 배열을 제자리에서** 재구성한다
  *    (`retainInPlace`, 라이브 가변 carve-out, get.ts 헤더). 성공분마다 `splice(indexOf)`를 하면 O(n·m)이라 한 번
  *    훑기로 바꿨고, 방 바닥 배열 참조는 다른 모듈(월드 그래프·몬스터 틱)이 쥐고 있어 새 배열로 바꿔 끼우지 않는다.
- *    소지품은 `_id` 정렬 삽입을 차례로 접어 새 배열로 등록(불변), 마킹은 새 문서마다 `markObjectDirty`(삽입 순서) →
+ *    소지품은 인벤 순서(`compareInventoryOrder`) 삽입을 차례로 접어 새 배열로 등록(불변), 마킹은 새 문서마다 `markObjectDirty`(삽입 순서) →
  *    금화가 있으면 `markCharacterDirty` 1회. 금화 정산·소지품 삽입은 `모두` 꺼내기와 같은 공용 헬퍼를 쓴다.
  * 4. 통지 — 관찰자 `item:observed{action:'get', itemNames}` → `world:room` 1회(투명 행위자 생략은 공용 헬퍼).
  *

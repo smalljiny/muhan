@@ -39,7 +39,7 @@ const HEAVY_MESSAGE = '가지고 있는것이 너무 무거워 더이상 가질 
 /** 픽스처 `newObjectId` 순서값. */
 const ID1 = '650000000000000000000001'
 const ID2 = '650000000000000000000002'
-/** 새 문서들보다 `_id`가 앞서는 기존 소지품 — 삽입 위치(index)가 1부터 늘어나는 것을 본다. */
+/** 이름(`횃불`)이 새 문서들(`장검`·`방패`)보다 뒤인 기존 소지품 — 새 문서가 그 앞에 드는 그 시점 index를 본다. */
 const EXISTING = makeObjectInstance({ _id: '650000000000000000000000', name: '횃불' })
 
 const ALL: ClientCommand = { type: 'item:get', all: true, id: 'c1' }
@@ -85,8 +85,8 @@ describe('handleGetAll — 성공', () => {
 
     expect(h.events).toEqual([
       { type: 'item:gotAll', items: ['장검', '37냥', '방패'], gold: 137 },
-      { type: 'inventory:added', item: toInventoryItemView(ownedDoc(first, ID1)), index: 1 },
-      { type: 'inventory:added', item: toInventoryItemView(ownedDoc(second, ID2)), index: 2 },
+      { type: 'inventory:added', item: toInventoryItemView(ownedDoc(first, ID1)), index: 0 },
+      { type: 'inventory:added', item: toInventoryItemView(ownedDoc(second, ID2)), index: 0 },
       characterStatsEvent(h.registry.get(ACTOR_ID)!.character, NOW),
       roomViewFor(h.deps, h.room, ACTOR_ID),
     ])
@@ -133,7 +133,7 @@ describe('handleGetAll — 성공', () => {
     expect(h.room.items[1]).toBe(heavy)
   })
 
-  it('소지품은 새 배열로 _id 정렬 삽입하고 이전 배열은 바꾸지 않는다', () => {
+  it('소지품은 새 배열로 인벤 순서 삽입하고 이전 배열은 바꾸지 않는다', () => {
     const [first, second] = [sword(), shield()]
     const h = setupItemHandler({ inventory: [EXISTING] })
     h.room.items.push(first, second)
@@ -142,9 +142,9 @@ describe('handleGetAll — 성공', () => {
     createGetHandler(h.deps)(ALL, ACTOR)
 
     expect(h.registry.get(ACTOR_ID)?.inventory).toEqual([
-      EXISTING,
-      ownedDoc(first, ID1),
       ownedDoc(second, ID2),
+      ownedDoc(first, ID1),
+      EXISTING,
     ])
     expect(before).toEqual([EXISTING])
   })

@@ -272,3 +272,23 @@ describe('checkTeachCaster — 전수 시전자 게이트(teach-command T2.1)', 
     expect(checkTeachCaster({ class: FIGHTER, flags: F_SET('', PSILNC) })).toBe('silence')
   })
 })
+
+describe('성향 경계(원본 임계값)', () => {
+  // magic1.c:312 — OGOODO는 성향 < -100, OEVILO는 성향 > 100에서 연마 실패. 경계값 자체는 통과한다.
+  it.each([
+    { label: 'OGOODO', flag: OGOODO, alignment: -101, failure: 'alignment' },
+    { label: 'OGOODO', flag: OGOODO, alignment: -100, failure: null },
+    { label: 'OEVILO', flag: OEVILO, alignment: 101, failure: 'alignment' },
+    { label: 'OEVILO', flag: OEVILO, alignment: 100, failure: null },
+  ])('$label 비법서·성향 $alignment → 실패 $failure', ({ flag, alignment, failure }) => {
+    const result = study(baseChar({ alignment }), baseBook({ flags: F_SET('', flag) }))
+    expect(result.ok).toBe(failure === null)
+    expect(result.failure).toBe(failure)
+  })
+
+  it.each([-1000, 1000])('성향 플래그 없는 비법서는 성향 %i에서도 연마된다', (alignment) => {
+    const result = study(baseChar({ alignment }), baseBook())
+    expect(result.ok).toBe(true)
+    expect(isKnown(result.spells, SBLESS)).toBe(true)
+  })
+})

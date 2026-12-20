@@ -28,8 +28,8 @@ import { F_ISSET, F_SET, MTRADE, PBLIND, PDISEA, PPOISN } from '../world/hexFlag
  *
  * 이 조립기는 보상 산술을 담당하지 않는다 — 분배는 `distributeCreatureDeath`, 방 제거·리스폰
  * 타이머는 `onCreatureDeath`가 담당한다. 그래서 여기서 고정하는 것은 **연결 순서와 라이브 반영**이다:
- * 원장을 읽은 뒤에 버리는가, 기여자 경험치가 레지스트리에 실제로 남는가, 성향처럼 적용하지 않기로 한
- * 것이 새어 들어오지 않는가, 드롭이 방 바닥에 오라클 순서로 한 번만 들어가는가(#196).
+ * 원장을 읽은 뒤에 버리는가, 기여자 경험치·성향이 레지스트리에 실제로 남는가, 등록 전투상태 성향이
+ * 같은 객체에 맞춰지는가, 드롭이 방 바닥에 오라클 순서로 한 번만 들어가는가(#196).
  *
  * 원장·레지스트리·몬스터 사망 deps는 mock이 아니라 실제 구현을 쓴다(관측만 spy로 얹는다) — mock으로
  * 갈아끼우면 "원장을 먼저 버려도 통과하는" 테스트가 되어 순서 회귀를 못 잡는다.
@@ -331,24 +331,6 @@ describe('assembleDeathSeams — fireCreatureDeath 경험치 수령자 관찰자
   })
 })
 
-describe('assembleDeathSeams — 적용하지 않는 결정(D7)', () => {
-  it('alignmentDelta를 적용하지 않는다 — 기여자 alignment가 사망 전후 동일하다(D7)', () => {
-    const ctx = setup()
-    place(ctx.liveRegistry, makeCharacter({ _id: 'char-1', alignment: 1 }))
-    // alignment 10 → delta -2. 적용하면 1이 아닌 값이 된다.
-    const dead = makeDead({ enemies: ['char-1'], alignment: 10 })
-    const room = makeRoom({ roomId: 50, creatures: [dead] })
-    accumulateDamage(ctx.ledgers.for(dead.instanceId), 'char-1', 10)
-
-    ctx.seams.fireCreatureDeath(dead, room, 500)
-
-    // 양성 전제 — 보상이 실제로 나온 상태여야 "alignment만 안 변했다"가 의미를 갖는다.
-    // 이 줄이 없으면 상류가 깨져 awards가 비어도 아래 단언이 조용히 통과한다.
-    expect(ctx.liveRegistry.get('char-1')?.character.experience).toBeGreaterThan(0)
-    expect(ctx.liveRegistry.get('char-1')?.character.alignment).toBe(1)
-  })
-})
-
 describe('assembleDeathSeams — fireCreatureDeath 드롭 방 투입(D8 해제, #196)', () => {
   /** 기여자 1명이 보상을 받을 만큼 피해를 준 몬스터와 바닥 아이템 1개가 있는 방을 만든다. */
   function seedDropKill(ctx: ReturnType<typeof setup>, overrides: Partial<CreatureInstance> = {}) {
@@ -360,17 +342,18 @@ describe('assembleDeathSeams — fireCreatureDeath 드롭 방 투입(D8 해제, 
     return { dead, floor, room }
   }
 
-  it('바닥 아이템 뒤에 인벤 → 금화 순서로 넣는다(오라클 die 순서)', () => {
+  it('인벤 → 금화 순서로 하나씩 이름 순서 자리에 넣는다(오라클 die 순서, D9)', () => {
     const ctx = setup()
     const loot = makeItem('50:o9', '녹슨 검')
     const { dead, floor, room } = seedDropKill(ctx, { gold: 500, inventory: [loot] })
 
     ctx.seams.fireCreatureDeath(dead, room, 500)
 
+    // '500냥'(ASCII) < '녹슨 검' < '돌멩이'.
     expect(room.items).toHaveLength(3)
-    expect(room.items[0]).toBe(floor)
+    expect(room.items[0]).toMatchObject({ instanceId: '50:c0:gold', name: '500냥', value: 500 })
     expect(room.items[1]).toBe(loot)
-    expect(room.items[2]).toMatchObject({ instanceId: '50:c0:gold', name: '500냥', value: 500 })
+    expect(room.items[2]).toBe(floor)
     // 보상 경로가 투입과 함께 그대로 동작한다(양성 전제).
     expect(ctx.liveRegistry.get('char-1')?.character.experience).toBe(100)
     expect(ctx.logger.error).not.toHaveBeenCalled()
@@ -396,7 +379,7 @@ describe('assembleDeathSeams — fireCreatureDeath 드롭 방 투입(D8 해제, 
 
     ctx.seams.fireCreatureDeath(dead, room, 500)
 
-    expect(room.items.map((item) => item.instanceId)).toEqual([floor.instanceId, '50:c0:gold'])
+    expect(room.items.map((item) => item.instanceId)).toEqual(['50:c0:gold', floor.instanceId])
   })
 
   it('투입이 던져도 seam은 던지지 않고 몬스터 제거·원장 폐기를 끝내며 placeDrops 로그 1건을 남긴다', () => {
@@ -654,5 +637,115 @@ describe('assembleDeathSeams — firePlayerDeath 상태 처리(§3.5)', () => {
       | 'markObjectDirty'
       | 'markObjectDeleted'
     >()
+  })
+})
+
+describe('처치 성향 적립', () => {
+  /** 기여자 한 명이 전체 피해를 준 몬스터를 처치시킨다. */
+  function killSolo(ctx: ReturnType<typeof setup>, creatureAlignment: number) {
+    const dead = makeDead({ enemies: ['char-1'], alignment: creatureAlignment })
+    const room = makeRoom({ roomId: 50, creatures: [dead] })
+    accumulateDamage(ctx.ledgers.for(dead.instanceId), 'char-1', 10)
+    ctx.seams.fireCreatureDeath(dead, room, 500)
+  }
+
+  it.each([
+    [-500, 100],
+    [1000, -200],
+    [0, 0],
+  ])('몬스터 성향 %i 처치 → 기여자 라이브 성향 %i', (creatureAlignment, expected) => {
+    const ctx = setup()
+    place(ctx.liveRegistry, makeCharacter({ _id: 'char-1', alignment: 0 }))
+
+    killSolo(ctx, creatureAlignment)
+
+    expect(ctx.liveRegistry.get('char-1')?.character.alignment).toBe(expected)
+  })
+
+  it('적립은 ±1000으로 클램프한다 — 시작 950 + 델타 +200 → 1000', () => {
+    const ctx = setup()
+    place(ctx.liveRegistry, makeCharacter({ _id: 'char-1', alignment: 950 }))
+
+    killSolo(ctx, -1000)
+
+    expect(ctx.liveRegistry.get('char-1')?.character.alignment).toBe(1000)
+  })
+
+  it('기여자 2명 모두 같은 델타를 받는다(원본 루프 내부)', () => {
+    const ctx = setup()
+    place(ctx.liveRegistry, makeCharacter({ _id: 'char-1', alignment: 0 }))
+    place(ctx.liveRegistry, makeCharacter({ _id: 'char-2', name: '타이', alignment: 50 }))
+    const dead = makeDead({ enemies: ['char-1', 'char-2'], alignment: -500 })
+    const room = makeRoom({ roomId: 50, creatures: [dead] })
+    const ledger = ctx.ledgers.for(dead.instanceId)
+    accumulateDamage(ledger, 'char-1', 5)
+    accumulateDamage(ledger, 'char-2', 5)
+
+    ctx.seams.fireCreatureDeath(dead, room, 500)
+
+    expect(ctx.liveRegistry.get('char-1')?.character.alignment).toBe(100)
+    expect(ctx.liveRegistry.get('char-2')?.character.alignment).toBe(150)
+  })
+
+  it('markCharacterDirty에 넘긴 문서의 alignment가 적립 값이다', () => {
+    const ctx = setup()
+    place(ctx.liveRegistry, makeCharacter({ _id: 'char-1', alignment: 0 }))
+
+    killSolo(ctx, -500)
+
+    expect(ctx.markCharacterDirty).toHaveBeenCalledTimes(1)
+    expect(ctx.markCharacterDirty).toHaveBeenCalledWith(
+      'char-1',
+      expect.objectContaining({ alignment: 100 }),
+    )
+  })
+
+  it('등록 전투상태는 같은 객체를 유지한 채 alignment만 적립 값으로 바뀐다(D6)', () => {
+    const ctx = setup()
+    place(ctx.liveRegistry, makeCharacter({ _id: 'char-1', alignment: 0 }))
+    const combat = makeDeadPlayer({ characterId: 'char-1', hpCurrent: 20, alignment: 0 })
+    ctx.combatRegistry.register(combat)
+    ctx.combatRegister.mockClear()
+
+    killSolo(ctx, -500)
+
+    expect(ctx.combatRegistry.get('char-1')).toBe(combat)
+    expect(combat.alignment).toBe(100)
+    // 새 객체로 교체하지 않는다 — register를 다시 부르지 않는다.
+    expect(ctx.combatRegister).not.toHaveBeenCalled()
+  })
+
+  it('등록 전투상태가 없는 기여자는 처치 뒤에도 전투상태가 생기지 않는다', () => {
+    const ctx = setup()
+    place(ctx.liveRegistry, makeCharacter({ _id: 'char-1', alignment: 0 }))
+
+    killSolo(ctx, -500)
+
+    expect(ctx.liveRegistry.get('char-1')?.character.alignment).toBe(100)
+    expect(ctx.combatRegistry.get('char-1')).toBeUndefined()
+  })
+})
+
+describe('assembleDeathSeams — fireCreatureDeath 드롭 이름 순서 삽입(D9)', () => {
+  it('인벤 → 금화를 원래 순서대로 하나씩 (이름, adjustment) 순서 자리에 넣는다', () => {
+    const ctx = setup()
+    place(ctx.liveRegistry, makeCharacter({ _id: 'char-1', experience: 0 }))
+    const loot = makeItem('50:o9', '장검')
+    const dead = makeDead({ enemies: ['char-1'], gold: 500, inventory: [loot] })
+    const helm = makeItem('50:o1', '투구')
+    const mask = makeItem('50:o2', '가면')
+    const room = makeRoom({ roomId: 50, creatures: [dead], items: [helm, mask] })
+    accumulateDamage(ctx.ledgers.for(dead.instanceId), 'char-1', 10)
+
+    ctx.seams.fireCreatureDeath(dead, room, 500)
+
+    // 장검 → 투구 앞, 500냥(ASCII) → 맨 앞. 가면은 정렬되지 않은 채 끝에 남는다.
+    expect(room.items.map((item) => item.instanceId)).toEqual([
+      '50:c0:gold',
+      '50:o9',
+      '50:o1',
+      '50:o2',
+    ])
+    expect(ctx.logger.error).not.toHaveBeenCalled()
   })
 })

@@ -2,7 +2,9 @@
 // 문장은 원본처럼 조사를 계산하지 않는 고정 문장이다: 원본은 플레이어 이름 뒤에 항상 `님`을 붙이므로
 // 받침 유무와 상관없이 `<이름>님이 …`가 된다. exited는 원본이 알리지 않아 문장이 없다. 은신 전이
 // concealed·revealed(#247)도 문장 없이 점유자 목록만 고친다.
+// 등장한 점유자는 서버 world:room occupants와 같은 compareEucKr(name) 순서 자리에 넣는다(원본 이름 정렬 삽입).
 
+import { compareEucKr } from 'shared/naming'
 import type { ServerEvent } from 'shared/protocol'
 import { appendBounded } from './appendBounded.js'
 import type { RoomState } from './wsClient.js'
@@ -35,6 +37,16 @@ export function formatPresenceNotice(event: PresenceEvent): string | null {
   }
 }
 
+/** compareEucKr(o.name, name) > 0인 첫 점유자 앞에, 없으면 끝에 불변 삽입한다 — 동명이면 기존 뒤. */
+function insertByName(
+  occupants: RoomState['occupants'],
+  occupant: RoomState['occupants'][number],
+): RoomState['occupants'] {
+  const at = occupants.findIndex((o) => compareEucKr(o.name, occupant.name) > 0)
+  if (at === -1) return [...occupants, occupant]
+  return [...occupants.slice(0, at), occupant, ...occupants.slice(at)]
+}
+
 /** 변화에 따라 점유자 목록을 고친다 — announce와 상관없이 항상 반영한다. */
 function nextOccupants(
   occupants: RoomState['occupants'],
@@ -46,7 +58,7 @@ function nextOccupants(
     case 'moved-in':
     case 'entered':
     case 'revealed':
-      return present ? occupants : [...occupants, { characterId, name }]
+      return present ? occupants : insertByName(occupants, { characterId, name })
     case 'moved-out':
     case 'exited':
     case 'concealed':

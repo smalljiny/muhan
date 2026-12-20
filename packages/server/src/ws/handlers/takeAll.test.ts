@@ -148,11 +148,11 @@ describe('`모두` 꺼내기 — 소지 컨테이너', () => {
 
     expect(events).toEqual([
       { type: 'item:taken', items: ['장검', '방패'], containerName: '자루', gold: null },
-      { type: 'inventory:added', item: toInventoryItemView(takenDoc(sword(), NEW_ID_1)), index: 0 },
+      { type: 'inventory:added', item: toInventoryItemView(takenDoc(sword(), NEW_ID_1)), index: 1 },
       {
         type: 'inventory:added',
         item: toInventoryItemView(takenDoc(shield(), NEW_ID_2)),
-        index: 1,
+        index: 0,
       },
     ])
   })
@@ -161,9 +161,9 @@ describe('`모두` 꺼내기 — 소지 컨테이너', () => {
     const { registry, before } = run()
 
     expect(registry.get(ACTOR_ID)?.inventory).toEqual([
-      takenDoc(sword(), NEW_ID_1),
       takenDoc(shield(), NEW_ID_2),
       bag([], { shotscur: 0 }),
+      takenDoc(sword(), NEW_ID_1),
     ])
     expect(before?.inventory).toEqual([bag()])
   })
@@ -224,7 +224,9 @@ describe('`모두` 꺼내기 — 소지 컨테이너', () => {
       containerName: '자루',
       gold: null,
     })
-    expect(registry.get(ACTOR_ID)?.inventory.at(-1)).toEqual(bag([shield()], { shotscur: 1 }))
+    expect(registry.get(ACTOR_ID)?.inventory.find((o) => o._id === BAG_ID)).toEqual(
+      bag([shield()], { shotscur: 1 }),
+    )
   })
 })
 
@@ -234,11 +236,13 @@ describe('`모두` 꺼내기 — 금화', () => {
 
     expect(events).toEqual([
       { type: 'item:taken', items: ['장검'], containerName: '자루', gold: 150 },
-      expect.objectContaining({ type: 'inventory:added', index: 0 }),
+      expect.objectContaining({ type: 'inventory:added', index: 1 }),
       expect.objectContaining({ type: 'character:stats', gold: 150 }),
     ])
     expect(registry.get(ACTOR_ID)?.character.gold).toBe(150)
-    expect(registry.get(ACTOR_ID)?.inventory.at(-1)).toEqual(bag([], { shotscur: 0 }))
+    expect(registry.get(ACTOR_ID)?.inventory.find((o) => o._id === BAG_ID)).toEqual(
+      bag([], { shotscur: 0 }),
+    )
   })
 
   it('마킹 순서는 objectDirty(새 문서) → character → objectDirtyRelocating(컨테이너)다', () => {
@@ -276,8 +280,8 @@ describe('`모두` 꺼내기 — 착용·바닥 컨테이너', () => {
       ['objectDirtyRelocating', BAG_ID],
     ])
     expect(registry.get(ACTOR_ID)?.inventory).toEqual([
-      takenDoc(sword(), NEW_ID_1),
       bag([], { equipped: true, slot: 4, shotscur: 0 }),
+      takenDoc(sword(), NEW_ID_1),
     ])
   })
 
@@ -292,8 +296,8 @@ describe('`모두` 꺼내기 — 착용·바닥 컨테이너', () => {
     expect(container.contains).toEqual([b])
     expect(container.shotscur).toBe(1)
     expect(registry.get(ACTOR_ID)?.inventory).toEqual([
-      ownedOrThrow(toOwnedObject(a, ACTOR_ID, NEW_ID_1, takeAllTransition)),
       ownedOrThrow(toOwnedObject(c, ACTOR_ID, NEW_ID_2, takeAllTransition)),
+      ownedOrThrow(toOwnedObject(a, ACTOR_ID, NEW_ID_1, takeAllTransition)),
     ])
   })
 
@@ -353,7 +357,9 @@ describe('`모두` 꺼내기 — 일부·전부 실패', () => {
     ])
     expect(events[0]).toMatchObject({ items: ['장검', '방패'] })
     expect(events.at(-1)).toEqual(HEAVY_ERROR)
-    expect(registry.get(ACTOR_ID)?.inventory.at(-1)).toEqual(bag([anvil()], { shotscur: 1 }))
+    expect(registry.get(ACTOR_ID)?.inventory.find((o) => o._id === BAG_ID)).toEqual(
+      bag([anvil()], { shotscur: 1 }),
+    )
   })
 
   it.each<[string, readonly ObjectInstance[], ClientCommand, string]>([

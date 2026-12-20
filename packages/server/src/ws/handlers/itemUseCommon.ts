@@ -203,8 +203,8 @@ export function resolveUsedItem(
 }
 
 /**
- * 성향 튕김(9단계) — OGOODO 물건을 성향 -100 미만이, OEVILO 물건을 100 초과가 쓰면 튕긴다(magic1.c:616·420·724).
- * 착용 게이트(`alignmentAllowed`, ±50)와 기준이 달라 따로 둔다. 현 성향 값 범위에서는 발동하지 않는다(그 JSDoc 참조).
+ * 성향 튕김(9단계) — OGOODO 물건을 성향 -100 미만이, OEVILO 물건을 100 초과가 쓰면 튕긴다(magic1.c:616·421·725).
+ * 착용 게이트(`alignmentAllowed`, ±50)와 기준이 달라 따로 둔다.
  */
 export function isAlignmentBounced(flags: string, alignment: number): boolean {
   return (F_ISSET(flags, OGOODO) && alignment < -100) || (F_ISSET(flags, OEVILO) && alignment > 100)
@@ -229,7 +229,7 @@ export interface ItemOwnerGateInput {
 }
 
 /**
- * 9·10단계(마셔·읽어·zap 공용) — 성향 튕김(magic1.c:616·420·724, 부수효과 — 바닥 이동만 하고 대기 기록·은신
+ * 9·10단계(마셔·읽어·zap 공용) — 성향 튕김(magic1.c:616·421·725, 부수효과 — 바닥 이동만 하고 대기 기록·은신
  * 해제·소비는 없다) → OCLSEL(:626·432·736, 문구는 명령마다 다르다). 통과면 undefined.
  */
 export function checkItemOwnerGates(

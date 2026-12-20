@@ -109,6 +109,7 @@ export interface CreateCollected {
   // 포인트바이 raw 배분 [힘,민첩,맷집,지식,신앙심] — 종족 보정 전 값(어댑터가 finalize 시 보정 적용).
   stats?: [number, number, number, number, number]
   weapon?: number
+  // 선악 선택 코드(1=선/2=악) — PCHAOS 동의 선택이고 성향 스칼라가 아니다(command1.c:302-316).
   alignment?: number
   race?: number
 }
@@ -344,7 +345,7 @@ const createGenderSchema = createIntSchema.refine((n) => n === 1 || n === 2)
 /** 주력 무기 검증 — 1~5(도/검/봉/창/궁)만 허용. */
 const createWeaponSchema = createIntSchema.refine((n) => n >= 1 && n <= 5)
 
-/** 성향 검증 — 1=선/2=악만 허용(단일 스칼라, -1000..+1000 성향 시스템은 E6로 보류). */
+/** 선악 선택 코드(1=선/2=악) 검증 — PCHAOS 동의 선택이고 성향 스칼라가 아니다(command1.c:302-316). */
 const createAlignmentSchema = createIntSchema.refine((n) => n === 1 || n === 2)
 
 /** 종족 검증 — 1~8(오라클 RACE 상수 8종)만 허용. */

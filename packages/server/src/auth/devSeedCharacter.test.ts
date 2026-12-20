@@ -67,7 +67,8 @@ describe('buildDevSeedCharacterDoc', () => {
       experience: 0,
       status: 'active',
       stats: [16, 18, 12, 10, 14],
-      alignment: 1,
+      // 원본 생성 중립값(command1.c:217).
+      alignment: 0,
     })
   })
 

@@ -12,6 +12,7 @@ import {
 import { buildSpawnTemplateIndex, createInstanceIdAllocator, type SpawnTemplate } from './spawn.js'
 import { setFlag } from './door.js'
 import type { OnRoomChanged } from './roomChangedBinding.js'
+import { fromTemplate, defaultCreatureRng } from './creatureFactory.js'
 
 function template(over: Partial<SpawnTemplate & { id: number }> = {}): SpawnTemplate & { id: number } {
   return {
@@ -179,6 +180,24 @@ describe('그룹 크기', () => {
     })
     slot.run(20)
     expect(room.creatures).toHaveLength(1)
+  })
+})
+
+describe('이름 순서 삽입(add_crt_rom)', () => {
+  it('기존 몬스터 뒤 끝에 붙지 않고 이름 순서 자리에 들어간다', () => {
+    // '하마'(C7CF…)가 '배회몹'(B9E8…)보다 바이트로 크므로 새 몬스터는 그 앞에 들어간다.
+    const hippoIdx = buildSpawnTemplateIndex([template({ id: 7, name: '하마' })])
+    const hippo = fromTemplate(7, 50, 0, defaultCreatureRng, hippoIdx)
+    if (hippo === undefined) throw new Error('fixture')
+    const room = makeRoom({ creatures: [hippo] })
+    const slot = createRandomSpawn({
+      rooms: () => [room],
+      templates: idx(),
+      alloc: createInstanceIdAllocator([room]),
+      rng: firingRng(),
+    })
+    slot.run(20)
+    expect(room.creatures.map((c) => c.name)).toEqual(['배회몹', '하마'])
   })
 })
 

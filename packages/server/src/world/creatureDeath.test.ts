@@ -315,6 +315,18 @@ describe('onDeathSummon — MSUMMO 소환', () => {
   })
 })
 
+describe('onDeathSummon — 이름 순서 삽입(add_crt_rom)', () => {
+  it('기존 몬스터 뒤 끝에 붙지 않고 이름 순서 자리에 들어간다', () => {
+    // '생존몹'(BBFD…)이 '고정몹'(B0ED…)보다 바이트로 크므로 소환 몬스터는 그 앞에 들어간다.
+    const survivor = creature({ instanceId: '50:c0', name: '생존몹', hpcur: 20 })
+    const dead = creature({ instanceId: '50:c1', flags: F_SET(EMPTY_FLAGS, MSUMMO), special: 123 })
+    const room = makeRoom({ creatures: [survivor] })
+    const summoned = onDeathSummon(dead, room, 700, deps())
+    expect(summoned).toHaveLength(1)
+    expect(room.creatures.map((c) => c.name)).toEqual(['고정몹', '생존몹'])
+  })
+})
+
 describe('onCreatureDeath — 통합(perm 리셋 + 소환 + 제거)', () => {
   it('MPERMT+MSUMMO 사망 시 ltime 리셋·소환·제거를 함께 처리한다', () => {
     const slot = permSlot({ ltime: 0, interval: 100, misc: 123 })

@@ -1,10 +1,18 @@
-import type { ClientCommand, ItemInstance, ObjectInstance, RoomNode, ServerEvent } from 'shared'
+import type {
+  ClientCommand,
+  ContainedObject,
+  ItemInstance,
+  ObjectInstance,
+  RoomNode,
+  ServerEvent,
+} from 'shared'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { planPutAll, type PutAllOutcome } from '../../items/allContainer.js'
 import type { ContainerSelector } from '../../items/containerTarget.js'
 import { toContainedObject } from '../../items/containedConversion.js'
 import { replaceById } from '../../items/containerContents.js'
 import { floorInstanceIdOf, toFloorItem } from '../../items/toFloorItem.js'
+import { insertFloorItem, withContained } from '../../world/nameOrder.js'
 import type { ItemCommandDeps } from '../itemCommandDeps.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { sendItemObservers } from './itemObservers.js'
@@ -28,7 +36,7 @@ import { PUT_CONTAINER_REJECT_MESSAGES, PUT_STORE_FAILED_MESSAGE } from './itemR
  *   `markObjectDirty(컨테이너)` 1회 → `markObjectDeleted`×(넣음+소멸)(더하는 쪽 먼저, D8). 들어간 것이 없으면
  *   (OCNDES 전부 소멸) 컨테이너가 그대로라 `markObjectDirty`를 하지 않는다.
  * - 바닥 컨테이너(`putAllIntoFloor`): 소지품에서 빼고, `room.items`의 그 컨테이너 객체에 `drop:<_id>` 바닥 아이템을
- *   소지품 순서대로 붙이고 `shotscur`를 늘린다(아래 carve-out). 바닥은 비영속이라 `markObjectDeleted`×N뿐이다.
+ *   소지품 순서대로 하나씩 이름 순서 자리에 넣고 `shotscur`를 늘린다(아래 carve-out). 바닥은 비영속이라 `markObjectDeleted`×N뿐이다.
  * - OCNDES 컨테이너는 `planPutAll`이 들어갈 물건을 모두 `destroyed`로 돌려 컨테이너가 바뀌지 않는다(D10).
  *
  * 본인 반환은 `[inventory:removed{ids: 넣음+소멸}, item:put{items, containerName, destroyed}]`이고, OCONTN·용량 실패가
@@ -58,14 +66,18 @@ function fullMessage(containerName: string): string {
   return `${containerName}안에 더이상 물건을 넣을 수 없습니다.`
 }
 
-/** 넣은 물건을 모두 붙이고 `shotscur`를 그만큼 늘린 새 컨테이너 문서(순수). */
+/** 넣은 물건을 넣은 순서대로 하나씩 이름 순서 자리에 넣고 `shotscur`를 그만큼 늘린 새 컨테이너 문서(순수). */
 function withPutContents(
   container: ObjectInstance,
   put: readonly ObjectInstance[],
 ): ObjectInstance {
+  const contains = put.reduce<ContainedObject[]>(
+    (acc, object) => withContained(acc, toContainedObject(object)).contains,
+    container.contains,
+  )
   return {
     ...container,
-    contains: [...container.contains, ...put.map(toContainedObject)],
+    contains,
     shotscur: container.shotscur + put.length,
   }
 }
@@ -110,7 +122,7 @@ function putAllIntoFloor(
 
   deps.liveRegistry.register({ ...live, inventory: withoutObjects(live.inventory, removed) })
   // 라이브 가변 carve-out — 헤더 참조.
-  container.contains.push(...floors)
+  for (const floor of floors) insertFloorItem(container.contains, floor)
   container.shotscur += floors.length
   for (const object of removed) deps.markObjectDeleted(object._id)
 }

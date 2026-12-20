@@ -341,8 +341,7 @@ describe('createStudyHandler', () => {
         target: '비법서',
       },
       {
-        // 값 범위 divergence(#123) 때문에 라이브 데이터에서는 동작하지 않지만, 스키마상 alignment는
-        // 무제한 int라 게이트 자체는 여기서 정확히 재현된다.
+        // OEVILO 비법서는 성향 > 100이면 거부된다(magic1.c:312). 경계값은 learning.test.ts가 고정한다.
         name: 'alignment',
         character: makeChar({ alignment: 200 }),
         book: makeInstance({ flags: flagsHex(OEVILO) }),

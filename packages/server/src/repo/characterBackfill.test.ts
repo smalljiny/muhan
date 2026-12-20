@@ -13,6 +13,7 @@ import {
   backfillCharacterV5,
   backfillCharacterV6,
   backfillCharacterV7,
+  backfillCharacterV8,
   seedVitals,
   seedSpellStore,
   seedDailyUses,
@@ -191,8 +192,8 @@ function rawV3(overrides: Record<string, unknown> = {}): Record<string, unknown>
 // 최신 버전 상수는 어느 스텝에도 속하지 않는다 — 최상위 describe로 둬야 버전 bump 때
 // 무관한 스텝 블록을 건드리지 않고, `CURRENT_CHARACTER_SCHEMA_VERSION` grep으로 바로 찾힌다.
 describe('CURRENT_CHARACTER_SCHEMA_VERSION', () => {
-  it('현재 스키마 버전은 7이다', () => {
-    expect(CURRENT_CHARACTER_SCHEMA_VERSION).toBe(7)
+  it('현재 스키마 버전은 8이다', () => {
+    expect(CURRENT_CHARACTER_SCHEMA_VERSION).toBe(8)
   })
 })
 
@@ -481,6 +482,85 @@ describe('backfillCharacterV7', () => {
     const result = backfillCharacterV7(noVersion)
     expect(result.schemaVersion).toBe(7)
     expect(result.dailyUses).toEqual(seedDailyUses(1))
+  })
+})
+
+/** v7 raw 문서(dailyUses 있음, 성향은 생성 선택 코드 1|2 또는 sentinel 0). V8 스텝 입력 형태. */
+function rawV7(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return rawV6({
+    schemaVersion: 7,
+    dailyUses: { fullHeal: { cur: 3, lastReset: 1_765_000_000 } },
+    ...overrides,
+  })
+}
+
+describe('backfillCharacterV8', () => {
+  it.each([1, 2, 0])(
+    'v7 문서의 alignment %i를 0으로 되돌리고 schemaVersion=8로 스탬프한다',
+    (code) => {
+      const result = backfillCharacterV8(rawV7({ alignment: code }))
+      expect(result.alignment).toBe(0)
+      expect(result.schemaVersion).toBe(8)
+    },
+  )
+
+  it('chaos 부재는 부재 그대로 둔다 (D4)', () => {
+    const result = backfillCharacterV8(rawV7({ alignment: 2 }))
+    expect('chaos' in result).toBe(false)
+  })
+
+  it.each([true, false])('chaos %s는 그대로 둔다 (D4)', (chaos) => {
+    const result = backfillCharacterV8(rawV7({ alignment: 2, chaos }))
+    expect(result.chaos).toBe(chaos)
+  })
+
+  it('alignment·schemaVersion 외 필드는 바꾸지 않는다', () => {
+    const raw = rawV7({ alignment: 1, level: 40, experience: 999, realm: [1, 2, 3, 4] })
+    const result = backfillCharacterV8(raw)
+    expect(result).toEqual({ ...raw, alignment: 0, schemaVersion: 8 })
+  })
+
+  it('입력 객체를 변형하지 않는다 (동결 입력)', () => {
+    const raw = Object.freeze(rawV7({ alignment: 2 }))
+    const snapshot = structuredClone(raw)
+    const result = backfillCharacterV8(raw)
+    expect(result).not.toBe(raw)
+    expect(raw).toEqual(snapshot)
+  })
+
+  it('schemaVersion>=8 문서는 같은 참조로 반환한다 (passthrough, 실 성향 보존)', () => {
+    const v8 = rawV7({ schemaVersion: 8, alignment: -500 })
+    const result = backfillCharacterV8(v8)
+    expect(result).toBe(v8)
+    expect(result.alignment).toBe(-500)
+  })
+
+  it('schemaVersion이 없는 문서도 v0으로 취급해 올린다 (누락 버전 방어)', () => {
+    const noVersion = rawV7({ alignment: 2 })
+    delete noVersion.schemaVersion
+    const result = backfillCharacterV8(noVersion)
+    expect(result.alignment).toBe(0)
+    expect(result.schemaVersion).toBe(8)
+  })
+
+  it('v6·v7 스텝은 v8 문서를 같은 참조로 통과시킨다 (stepwise 규약)', () => {
+    const v8 = rawV7({ schemaVersion: 8, alignment: -500 })
+    expect(backfillCharacterV6(v8)).toBe(v8)
+    expect(backfillCharacterV7(v8)).toBe(v8)
+  })
+
+  it('v5 문서(alignment 없음)를 V2→…→V8로 올리면 alignment 0·schemaVersion 8이고 parse를 통과한다', () => {
+    const v5 = rawV5()
+    const result = backfillCharacterV8(
+      backfillCharacterV7(
+        backfillCharacterV6(
+          backfillCharacterV5(backfillCharacterV4(backfillCharacterV3(backfillCharacterV2(v5)))),
+        ),
+      ),
+    )
+    expect(result.alignment).toBe(0)
+    expect(result.schemaVersion).toBe(8)
+    expect(characterSchema.safeParse(result).success).toBe(true)
   })
 })
 

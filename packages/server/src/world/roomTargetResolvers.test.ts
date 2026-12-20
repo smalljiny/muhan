@@ -143,12 +143,12 @@ describe('resolveRoomCreature — 매칭 규칙은 순수 매처에 위임한다
     expect(room.creatures.map((c) => c.instanceId)).toEqual(before)
   })
 
-  // 알려진 divergence(모듈 헤더 참조) — 오라클 `add_crt_rom`(room.c:246-261)은 first_mon에 strcmp
-  // 이름 정렬로 삽입하지만 이 포트의 스폰·리스폰·소환은 전부 `room.creatures.push`다. 리졸버는 배열
-  // 순서를 그대로 서수로 쓰며 정렬하지 않는다 — 누가 `.sort()`를 넣으면 이 테스트가 깨지고, 그때
-  // EUC-KR collation 이식 여부를 의식적으로 결정하게 된다(#137). (플레이어 쪽은 아래 별도 케이스가 잡는다.)
-  it('서수는 room.creatures 배열 순서를 따른다 — 오라클의 이름 정렬 삽입과 의도적으로 다르다', () => {
-    // 사전순이라면 '고블린'이 '고블린 대장'보다 앞서지만, 배열은 대장이 먼저다.
+  // 삽입이 오라클 순서를 만든다(모듈 헤더 참조) — 오라클 `add_crt_rom`(room.c:246-261)처럼 스폰·리스폰·
+  // 침공·소환이 `insertCreature`로 이름 순서 자리에 넣는다. 리졸버는 그 배열 순서를 그대로 서수로 쓰며
+  // 다시 정렬하지 않는다 — 파일 순서로 시작한 방은 전체 정렬과 다를 수 있으므로 누가 `.sort()`를 넣으면
+  // 오라클과 어긋난다. 그래서 배열을 일부러 비정렬로 두고 배열 순서를 단언한다. (플레이어 쪽은 아래 별도 케이스가 잡는다.)
+  it('서수는 room.creatures 배열 순서를 따르고 리졸버는 다시 정렬하지 않는다', () => {
+    // 이름 순이라면 '고블린'이 '고블린 대장'보다 앞서지만, 배열(예: 파일 순서 초기 로드)은 대장이 먼저다.
     const room = roomWithCreatures(
       makeCreature('c-boss', '고블린 대장'),
       makeCreature('c-mob', '고블린'),
@@ -176,7 +176,7 @@ describe('createRoomPlayerResolver', () => {
     expect(resolve(room, '없는이름', OBSERVER)).toBeUndefined()
   })
 
-  it('ordinal을 크리처 리졸버와 동일 규칙으로 처리한다(도착 순서 = 서수 기준)', () => {
+  it('ordinal을 크리처 리졸버와 동일 규칙으로 처리한다', () => {
     const resolve = createRoomPlayerResolver(resolveName, NO_ACTOR_FLAGS)
     const room = makeRoom({ occupants: new Set(['char-1', 'char-2']) })
 
@@ -186,17 +186,15 @@ describe('createRoomPlayerResolver', () => {
     expect(resolve(room, '테', OBSERVER, 3)).toBeUndefined()
   })
 
-  // 알려진 divergence(모듈 헤더 참조) — 오라클 `add_ply_rom`(room.c:58-72)은 first_ply에 strcmp
-  // 이름 정렬로 삽입하므로 서수가 사전순이다. 이 포트는 도착 순서를 쓴다. EUC-KR strcmp 순서는
-  // JS 문자열 비교로 재현되지 않아 정렬을 넣지 않았고, 그 선택을 여기서 고정한다 — 누가 `.sort()`를
-  // 넣으면 이 테스트가 깨지고, 그때 collation 이식 여부를 의식적으로 결정하게 된다(#137).
-  it('서수는 도착 순서를 따른다 — 오라클의 이름 정렬 삽입과 의도적으로 다르다', () => {
+  // 오라클 `add_ply_rom`(room.c:58-72)은 first_ply에 strcmp 이름 정렬로 삽입하므로 서수가 EUC-KR
+  // 바이트 사전순이다. 리졸버는 Set 도착 순서와 무관하게 이름 순서로 읽는다.
+  it('서수는 도착 순서와 무관하게 이름(EUC-KR 바이트) 순서를 따른다', () => {
     const resolve = createRoomPlayerResolver(resolveName, NO_ACTOR_FLAGS)
-    // 사전순이라면 '테스토스'(char-1)보다 '테이'(char-2)가 앞설 수 있으나, 도착 순서는 char-2가 먼저다.
+    // '테이'(char-2)가 먼저 도착해도 둘째 글자 '스'(BDBA) < '이'(C0CC)라 '테스토스'(char-1)가 앞선다.
     const room = makeRoom({ occupants: new Set(['char-2', 'char-1']) })
 
-    expect(resolve(room, '테', OBSERVER, 1)).toBe('char-2')
-    expect(resolve(room, '테', OBSERVER, 2)).toBe('char-1')
+    expect(resolve(room, '테', OBSERVER, 1)).toBe('char-1')
+    expect(resolve(room, '테', OBSERVER, 2)).toBe('char-2')
   })
 
   it('이름이 해석되지 않는 점유자는 후보에서 빠지고 서수 슬롯도 소모하지 않는다', () => {
@@ -535,8 +533,9 @@ describe('플레이어 리졸버 — 투명(PINVIS) 게이트', () => {
     const resolve = createRoomPlayerResolver(resolveName, resolveFlags)
     const room = makeRoom({ occupants: new Set(['ghost', 'visible', 'hider']) })
 
-    expect(resolve(room, '테', plain)).toBe('visible')
-    expect(resolve(room, '테', plain, 2)).toBe('hider')
+    // 이름 순서는 '테스토스'(ghost, 투명) < '테오'(hider) < '테이'(visible)다.
+    expect(resolve(room, '테', plain)).toBe('hider')
+    expect(resolve(room, '테', plain, 2)).toBe('visible')
     expect(resolve(room, '테', plain, 3)).toBeUndefined()
   })
 

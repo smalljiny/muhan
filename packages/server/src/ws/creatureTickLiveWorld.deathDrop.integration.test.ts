@@ -131,7 +131,7 @@ describe('사망 장비 처리 — 몬스터 전투 tick 프로덕션 조립(#22
     const { h } = await killedByMonster({ arenaFlags: roomFlags(RSUVIV) })
 
     expect(h.arena.items).toEqual([])
-    // 소지품은 진입 순서(`_id` 정렬)를 그대로 둔다.
+    // 소지품은 진입 순서(`compareInventoryOrder` 정렬)를 그대로 둔다.
     expect(inventoryOf(h, P).map((o) => [o._id, o.equipped, o.slot])).toEqual([
       [armor._id, true, 0],
       [sword._id, true, WIELD_SLOT],

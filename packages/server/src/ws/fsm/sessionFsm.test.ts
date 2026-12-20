@@ -897,6 +897,28 @@ describe('decideCreateInput (1층 순수 create reducer — 8단계 인터뷰)',
     expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
   })
 
+  // 응답 계약 회귀(D5) — 선악 선택 응답 도메인은 1|2 그대로다. 1·2는 race로, 그 밖은 거부(단계 유지).
+  it.each(['1', '2'])(
+    'alignment 단계 %s는 race 단계로 advance한다 (응답 도메인 1|2 불변)',
+    (value) => {
+      const progress: CreateProgress = {
+        step: 'alignment',
+        collected: { name: '아무개', gender: 1, class: 2, stats: [10, 10, 10, 10, 10], weapon: 3 },
+      }
+      const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.alignment, value))
+      expect(decision).toMatchObject({ kind: 'advance', nextStep: 'race' })
+    },
+  )
+
+  it.each(['0', '3'])('alignment 단계 %s는 reject한다 (응답 도메인 1|2 불변)', (value) => {
+    const progress: CreateProgress = {
+      step: 'alignment',
+      collected: { name: '아무개', gender: 1, class: 2, stats: [10, 10, 10, 10, 10], weapon: 3 },
+    }
+    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.alignment, value))
+    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
+  })
+
   it('범위 밖 race(9)는 reject한다 (1~8만 허용)', () => {
     const progress: CreateProgress = {
       step: 'race',

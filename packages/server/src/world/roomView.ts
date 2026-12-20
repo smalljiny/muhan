@@ -1,6 +1,7 @@
 import type { RoomNode, ServerEventPayload } from 'shared'
 import { hasFlag, XSECRT, XINVIS, XNOSEE } from './door.js'
 import { F_ISSET, OHIDDN, OSCENE, OINVIS, MHIDDN, MINVIS, PINVIS } from './hexFlags.js'
+import { orderOccupants } from './nameOrder.js'
 import { detectsInvisible, isHiddenFrom, type ResolveActorFlags } from './occupantVisibility.js'
 
 /**
@@ -178,7 +179,7 @@ export function createRoomViewProjector(
   return (observerId) => {
     let observerFlags: string | undefined
     const observerFlagsOf = (): string => (observerFlags ??= flagsOf(observerId))
-    const occupants: RoomView['occupants'] = []
+    const visibleIds: string[] = []
     for (const characterId of room.occupants) {
       if (characterId !== observerId) {
         const flags = flagsOf(characterId)
@@ -186,9 +187,10 @@ export function createRoomViewProjector(
         const observed = F_ISSET(flags, PINVIS) ? observerFlagsOf() : ''
         if (isHiddenFrom(flags, observed, characterId, observerId)) continue
       }
-      const name = nameOf(characterId)
-      if (name) occupants.push({ characterId, name })
+      visibleIds.push(characterId)
     }
+    // 가시성 필터 뒤에 이름 순서로 읽는다 — 숨은 점유자의 이름은 해석하지 않는다.
+    const occupants: RoomView['occupants'] = orderOccupants(visibleIds, nameOf)
     invisibleContent ??= hasInvisibleContent(room)
     const seesInvisible = invisibleContent && detectsInvisible(observerFlagsOf())
     let base = bases.get(seesInvisible)

@@ -108,8 +108,11 @@ export function setDmInvisible(c: Character, on: boolean): Character {
 /**
  * 선악 PvP 동의(PCHAOS)를 켜거나 끈다.
  *
- * 자격 검사는 호출자 책임이다. PvP 동의 게이트(#248)의 입력이므로 오라클 경로(물약 magic1.c:548)에서만
- * 켠다 — 다른 경로에서 켜면 본인 동의 없이 PvP 대상이 된다.
+ * 자격 검사는 호출자 책임이다. PvP 동의 게이트(#248)의 입력이므로 오라클 경로에서만 켠다 — 다른 경로에서
+ * 켜면 본인 동의 없이 PvP 대상이 된다. 원본 경로:
+ *   - 물약(magic1.c:548)
+ *   - 생성 인터뷰(create_ply, command1.c:302-316) — 클라이언트가 원본 동의 안내를 보여 준다. 신규 문서
+ *     생성이라 기존 Character가 없어 어댑터는 이 함수 대신 문서 리터럴에 `chaos`를 싣는다.
  */
 export function setChaos(c: Character, on: boolean): Character {
   return { ...c, chaos: on }

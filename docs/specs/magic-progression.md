@@ -63,7 +63,9 @@
 
 통과하면 `setKnown(char.spells, book.magicpower-1)`을 적용한 새 store를 반환하고, 실패하면 원래 store를 그대로 반환한다.
 
-study의 **성향 게이트는 알려진 차이(known-divergence)로 동작하지 않는다.** `alignment`의 실제 값 범위가 `[0,2]`(생성 인터뷰의 1|2와 backfill 중립 sentinel 0)라 `<-100`·`>100` 두 분기가 모두 거짓이다. 그래서 지금은 어떤 캐릭터도 성향 때문에 연마를 거부당하지 않는다. 오라클 임계값은 **다시 조정하지 않는다**. 그대로 둬야 E6 성향 시스템([#123](https://github.com/smalljiny/muhan/issues/123))이 `-1000..+1000`을 도입할 때 코드를 고치지 않고 동작한다. 같은 이유로 동작하지 않는 게이트가 `combat/aggro.ts`·`combat/attackStats.ts`·`items/flags.ts`에도 있다([character-flags.md](character-flags.md)).
+study의 **성향 게이트는 실제 성향 값으로 동작한다.** `alignment`는 `-1000..+1000` 스칼라(생성 시 0, 몬스터 처치가 바꾼다)이고 오라클 임계값 `<-100`·`>100`을 그대로 쓴다. `OGOODO` 비법서는 성향이 -100 미만이면, `OEVILO` 비법서는 100 초과이면 연마가 거부된다. 경계값(-100·100)은 통과한다. 같은 스칼라를 읽는 게이트가 `combat/aggro.ts`·`combat/attackStats.ts`·`items/flags.ts`에도 있다([character-flags.md](character-flags.md)).
+
+**알려진 차이(후속)**: 성향 실패 때 원본은 비법서를 방 바닥으로 보내고 화염 문구를 내지만(magic1.c:314-316) 포트는 거부만 하고 비법서를 소지품에 남긴다. 연마용 튕김 통지가 `item:bounced.action`에 없어 와이어 변경이 필요하므로 후속 이슈로 둔다.
 
 study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 영속된 값에서 온다.** `composeCharacterFlags`가 세 변환 결과를 OR해, 소비하는 쪽이 `F_ISSET`으로 읽는 16자 hex를 만든다([character-flags.md](character-flags.md)). `study` 연결(#120)과 `teach` 연결(#119)이 그 합성값을 게이트에 주입한다.
 
@@ -76,7 +78,7 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 3. 해석된 쌍의 템플릿을 `study()`에 넘겨 게이트를 평가한다. 실패 갈래는 `Record<Failure, string>`으로 한국어 거부 메시지에 매핑해 `error{rule_rejected}`로 답한다.
 4. 성공하면 라이브 엔트리를 `{ ...live, character }`로 바꾼다. 그다음 `markCharacterDirty` → `markObjectDeleted` 순서로 두 write를 마킹하고(순서 계약은 [`save-policy.md`](save-policy.md)), `progress:studied`를 본인에게 1회 보낸다.
 
-성향 게이트가 동작하지 않으므로(위 divergence) 지금 라이브 경로에서 성향 때문에 연마가 거부되는 일은 없다.
+성향 게이트가 라이브 경로에서도 동작하므로, 처치로 성향이 쌓여 임계값을 넘은 캐릭터는 해당 비법서를 연마하지 못한다(비법서 처리 차이는 위 알려진 차이).
 
 `teach(caster, target, spellNo)`는 다음 순서로 평가한다. 1~3은 `checkTeachCaster(caster)`로 분리돼 있고 `teach()`가 첫 단계로 부른다(라이브 핸들러가 대상·주문명 해석보다 먼저 부를 수 있게 하려는 것이다).
 
