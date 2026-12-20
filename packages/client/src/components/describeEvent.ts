@@ -40,6 +40,7 @@
 // 몬스터 상점 선택·구입·관찰(merchant:list·merchant:result·merchant:observed)의 문구는 describeMerchantEvent.ts가 맡는다.
 // 정보 명령 결과(info:result — 비교·상태·시간)의 문구는 describeInfoEvent.ts가 맡는다(info-compare-status-time).
 // 전수 결과(progress:taught·progress:learned·progress:teachObserved)의 문구는 describeTeachEvent.ts가 맡는다(teach-command).
+// 은행 결과(bank:result)의 문구는 describeBankEvent.ts가 맡는다(bank-command-wiring).
 // inventory:snapshot은 reason으로 가른다(#222 spec §3.5).
 // - list(소지품 조회 응답): `equipped: false`만 남긴 뒤 이웃한 같은 이름을 `<이름> N개`(N≥2)로 묶어 쉼표로
 //   나열하고 마침표로 끝낸다 — `소지품: A, B 2개.`. 남은 항목이 없으면 `소지품: 없음.`.
@@ -158,6 +159,7 @@ import {
 } from './combatSegments'
 import { describeBuffCast, describeBuffObserved, describeBuffReceived } from './buffMessages'
 import { type ChatSaidEvent, chatSaidParts } from './chatSaidParts'
+import { describeBankEvent } from './describeBankEvent'
 import { describeDoorEvent } from './describeDoorEvent'
 import { describeEquipEvent } from './describeEquipEvent'
 import { describeInfoEvent } from './describeInfoEvent'
@@ -247,6 +249,8 @@ export function describeEvent(
   if (infoText !== undefined) return infoText
   const teachText = describeTeachEvent(event)
   if (teachText !== undefined) return teachText
+  const bankText = describeBankEvent(event)
+  if (bankText !== undefined) return bankText
   if (event.type === 'inventory:snapshot') {
     return describeInventorySnapshot(event)
   }

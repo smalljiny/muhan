@@ -1,4 +1,4 @@
-// 명령 입력란 인자 헬퍼 — 아이템·착용 동사 해석이 공유한다(#264 D6·D7 절단·서수 규칙).
+// 명령 입력란 인자 헬퍼 — 아이템·착용·은행 동사 해석이 공유한다(#264 D6·D7 절단·서수 규칙, 냥 금액 판정).
 
 import { COMMAND_ORDINAL_MAX, COMMAND_TARGET_MAX } from 'shared/protocol'
 
@@ -42,4 +42,19 @@ export function toNameForm(name: string, ordinal: number): NameForm | null {
  */
 export function toArgNameForm(arg: ParsedArg): NameForm | null {
   return toNameForm(truncateTarget(arg.word), arg.ordinal)
+}
+
+const MONEY_SUFFIX = '냥'
+/** atol이 읽는 앞부분 — 앞 공백류(C isspace)를 건너뛴 뒤 부호 하나와 ASCII 숫자. */
+const ATOL_PREFIX = /^[ \t\n\v\f\r]*([+-]?[0-9]+)/
+
+/** 냥 금액 형식 — 글자 수 2 이상이고 냥으로 끝난다(원본 len > 2 바이트). 금화 버리기·입금·출금이 쓴다. */
+export function isMoneyWord(word: string): boolean {
+  return Array.from(word).length >= 2 && word.endsWith(MONEY_SUFFIX)
+}
+
+/** C atol처럼 앞부분 정수를 읽는다. 숫자가 없으면 0이다. 안전 정수 상한 판정은 호출자가 한다. */
+export function parseAtolAmount(word: string): number {
+  const digits = ATOL_PREFIX.exec(word)?.[1]
+  return digits === undefined ? 0 : Number(digits)
 }

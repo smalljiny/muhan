@@ -399,3 +399,23 @@ describe('EventLog info:result rows', () => {
     }
   })
 })
+
+// 은행 입금·출금 결과는 두 print 사이의 줄바꿈을 화면에서도 보존한다(bank-command-wiring 스펙 §3.8).
+describe('EventLog bank:result rows', () => {
+  it('applies pre-wrap to a deposit row and keeps its newline', () => {
+    const event: ServerEvent = {
+      type: 'bank:result',
+      action: 'deposit',
+      amount: 100,
+      bankGold: 300,
+    }
+    render(<EventLog events={logged([event])} />)
+
+    const code = screen.getByRole('listitem').querySelector('code')
+    expect(code).not.toBeNull()
+    expect(code).toHaveStyle({ whiteSpace: 'pre-wrap' })
+    expect(code?.textContent).toBe(
+      '당신은 100냥을 입금했습니다.\n은행의 잔고가 300냥이 되었습니다.',
+    )
+  })
+})

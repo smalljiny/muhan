@@ -2,7 +2,15 @@
 // 동사 종류가 아니라 인자 수로 가른다 — 1인자는 바닥 줍기·버리기, 2인자 이상은 꺼내기·넣기이고 셋째 이후
 // 인자는 버린다(D10). 와이어가 받지 못하는 서수·금액은 보내지 않고 원본 실패 문구로 거부한다(D6).
 
-import { ALL_WORD, type NameForm, toArgNameForm, toNameForm, truncateTarget } from './argForms.js'
+import {
+  ALL_WORD,
+  isMoneyWord,
+  type NameForm,
+  parseAtolAmount,
+  toArgNameForm,
+  toNameForm,
+  truncateTarget,
+} from './argForms.js'
 import type { ParsedArg, ParsedCommandLine } from './tokenizeCommandLine.js'
 import { command, reject, type CommandLineInterpretation } from './types.js'
 
@@ -20,9 +28,6 @@ export const ITEM_LOCAL_REJECT = {
 } as const
 
 const ALL_PREFIX = '모든'
-const MONEY_SUFFIX = '냥'
-/** atol이 읽는 앞부분 — 앞 공백류(C isspace)를 건너뛴 뒤 부호 하나와 ASCII 숫자. */
-const ATOL_PREFIX = /^[ \t\n\v\f\r]*([+-]?[0-9]+)/
 
 type AllForm = { all: true; target?: string }
 type ItemForm = NameForm | AllForm
@@ -62,15 +67,9 @@ function toContainerForm(arg: ParsedArg): ContainerForm | null {
     : { containerTarget: nameForm.target, containerOrdinal: nameForm.ordinal }
 }
 
-/** 1인자 drop의 `냥` 판정 — 글자 수 2 이상이고 냥으로 끝난다(원본 len > 2 바이트). */
-function isMoneyWord(word: string): boolean {
-  return Array.from(word).length >= 2 && word.endsWith(MONEY_SUFFIX)
-}
-
 /** drop_money(1444-1483) — atol 금액이 1 미만이면 음수 문구, 안전 정수 초과면 "그만큼의 돈" 문구. */
 function interpretDropMoney(word: string): CommandLineInterpretation {
-  const digits = ATOL_PREFIX.exec(word)?.[1]
-  const amount = digits === undefined ? 0 : Number(digits)
+  const amount = parseAtolAmount(word)
   if (amount < 1) return reject(ITEM_LOCAL_REJECT.moneyNotPositive)
   if (amount > Number.MAX_SAFE_INTEGER) return reject(ITEM_LOCAL_REJECT.moneyTooMuch)
   return command({ type: 'item:dropGold', amount })

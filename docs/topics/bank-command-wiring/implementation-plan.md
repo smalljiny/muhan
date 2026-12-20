@@ -253,28 +253,29 @@ S1이 `PROTOCOL_VERSION`을 develop 값(41) + 1 = 42로 올린다. 이 토픽 �
   그때 상태로 다시 판정한다. 잔액 조회는 계좌를 만들지 않는다.
   ```
 
-### [ ] Story 8: 은행 금화 명령 조립 경로와 실제 DB 통합 테스트
+### [x] Story 8: 은행 금화 명령 조립 경로와 실제 DB 통합 테스트
 - **Type**: tdd
 - **Goal**: `BankWiringInputs`를 `index.ts` → `buildApp` → `registerWebsocket` → `buildGameCommandDeps`로 넘겨 `item:bank`를 등록하고, 실제 MongoDB replica set에서 금화 흐름을 검증한다(스펙 D13, §3.11 B1·B5·B6). `liveWorldWiring.ts`는 바꾸지 않는다.
 - **Tasks**:
-  - [ ] T8.1 — Write bankLiveWorld.integration.test.ts for B1, B5, and B6
+  - [x] T8.1 — Write bankLiveWorld.integration.test.ts for B1, B5, and B6
     - 위치: `packages/server/src/ws/bankLiveWorld.integration.test.ts`(라이브 월드 묶음 + 실제 `SaveEngine` + 실제 `BankTransactionService`, `mongoSocketHarness.testutil.ts`·`shopLiveWorld.integration.test.ts` 선례).
     - B1: 방 1027에서 입금 → `shutdown()` → DB 캐릭터 금화·은행 잔고가 `bank:result`와 같다. RBANK 아닌 방 → `error{rule_rejected}`, DB 불변.
     - B5: 타인 계좌 id를 조정기에 직접 넣은 입금 → abort, 두 계좌·두 캐릭터 금화 불변(D7·D8).
     - B6: 입금 직후 잔액(레인 대기) → 잔액이 입금 반영 값.
     - 출금 성공 → `shutdown()` 뒤 DB 합 보존.
-  - [ ] T8.2 — Write registration tests for item:bank in router and commandRegistryDeps
+  - [x] T8.2 — Write registration tests for item:bank in router and commandRegistryDeps
     - `bank` deps가 있으면 `item:bank`가 등록되고, 은행 입력이 없으면 미등록(`unknown_type`)이다.
-  - [ ] T8.3 — Thread BankWiringInputs through index, app, plugin, and command deps
+  - [x] T8.3 — Thread BankWiringInputs through index, app, plugin, and command deps
     - `buildApp(deps.bankWiringInputs?)` → `registerWebsocket(..., liveWorldDeps, bankWiringInputs?)` → `buildGameCommandDeps(wiring, liveWorld, bankInputs?)`가 `bank: assembleBankDeps(wiring.castDeps, wiring.itemDeps, bankInputs)`를 싣는다. `router.ts`의 `GameCommandDeps`에 `bank?: BankHandlerDeps`를 더하고 `registry.set('item:bank', createBankHandler(deps.bank))`.
     - `index.ts`: `new BankTransactionService(conn.client, conn.db)`, `bank`(BankRepository), `saveEngine.openFence`·`peekPending`·`markDirty` 화살표 위임, `newBankAccountId`(ObjectId 16진 문자열)로 `bankWiringInputs`를 만든다.
     - 통합 하니스(`mongoSocketHarness.testutil.ts`)에 같은 입력을 선택 인자로 더한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/bankLiveWorld.integration.test.ts` 통과(실제 MongoDB replica set — B1·B5·B6, 출금 합 보존)
-  - [ ] `pnpm --filter server exec vitest run src/ws/router src/ws/commandRegistryDeps src/ws/plugin` 통과
-  - [ ] `grep -n "'item:bank'" packages/server/src/ws/router.ts`가 한 줄 출력
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint`·`pnpm --filter server build` 통과
-  - [ ] 공통 가드(특히 `liveWorldWiring.ts` diff 없음, 779줄 이하)
+  - [x] `pnpm --filter server exec vitest run src/ws/bankLiveWorld.integration.test.ts` 통과(실제 MongoDB replica set — B1·B5·B6, 출금 합 보존)
+  - [x] `pnpm --filter server exec vitest run src/ws/router src/ws/commandRegistryDeps src/ws/plugin` 통과
+  - [x] `grep -n "'item:bank'" packages/server/src/ws/router.ts`가 한 줄 출력
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint`·`pnpm --filter server build` 통과
+  - [x] 공통 가드(특히 `liveWorldWiring.ts` diff 없음, 779줄 이하)
+- **Done**: 8024bfb61f7a37467a3089b6407bc96be65935a5
 - **Commit**: `feat(server): 은행 금화 명령을 게임 소켓에 연결한다`
   ```
   트랜잭션 서비스·계좌 저장소·fence·보류 조회를 라이브 월드 묶음과 따로
