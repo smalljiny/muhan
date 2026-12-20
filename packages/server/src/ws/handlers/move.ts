@@ -85,12 +85,12 @@ export type MoveBaseDeps = Omit<MoveHandlerDeps, 'fall' | 'tryMoveDeps'> & {
  * `deps.now()` 시각으로 1회 합성한 P-flag(침묵·비행·경비), 라이브 인벤토리 `carryState(live, flags).weightCarried`
  * 소지 무게(무소지 게이트, 오라클 `weight_ply`), 패거리 번호 `family?.id ?? 0`(패거리 전용 게이트)이다.
  *
- * 점유자 재배치·leave/join 방송·leave/enter 훅은 `tryMove`가 담당한다(`relocateOccupant`, tryMove.ts:200-213) —
+ * 점유자 재배치·leave/join 방송·leave/enter 훅은 `tryMove`가 담당한다(`relocateOccupant`) —
  * 핸들러는 occupants Set을 건드리지 않고, 성공 시 `live.character.currentRoom`만 in-place 갱신
  * (immutability 규칙의 승인된 라이브 carve-out)한 뒤 **그 갱신 이후에** 라이브 캐릭터를
  * markCharacterDirty에 흘린다(순서가 뒤집히면 출발 방이 스냅샷에 실린다).
- * tryMove는 거부 시 재배치·이동 방송 전에 bail한다 — 출발 측 거부(tryMove.ts:258)는 은신 단계 앞이라 아무것도
- * 바꾸지 않고, 목적지 측 거부(tryMove.ts:265)는 은신 단계 뒤라 은신을 잃었으면 해제 헬퍼가 이미 라이브 엔트리
+ * tryMove는 거부 시 재배치·이동 방송 전에 bail한다 — 출발 측 거부(tryMove 단계 (4))는 은신 단계 앞이라 아무것도
+ * 바꾸지 않고, 목적지 측 거부(tryMove 단계 (6))는 은신 단계 뒤라 은신을 잃었으면 해제 헬퍼가 이미 라이브 엔트리
  * 교체·마킹·`revealed` 방송을 마친 상태다. 어느 쪽이든 거부 경로에서 핸들러 자신은 live·markCharacterDirty를
  * 건드리지 않는다.
  *
