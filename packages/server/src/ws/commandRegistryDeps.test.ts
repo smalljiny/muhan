@@ -79,6 +79,19 @@ describe('buildGameCommandDeps', () => {
     expect(deps?.options).toBe(wiring.optionsDeps)
   })
 
+  it('자기 강화 기술 묶음은 잠력격발 deps에서 고르고 만료 루틴·굴림이 같은 참조다(D12)', () => {
+    const upDmgDeps = { tag: 'upDmg', upDmgExpiry: () => 'none', upDmgRng: () => 1 }
+    const deps = buildGameCommandDeps(
+      { ...wiring, upDmgDeps } as unknown as CommandDepsWiring,
+      wiring.liveWorldBinding,
+    )
+
+    expect(deps?.selfBuff).toBeDefined()
+    expect(deps?.selfBuff?.upDmgExpiry).toBe(upDmgDeps.upDmgExpiry)
+    expect(deps?.selfBuff?.upDmgExpiry).toBe(deps?.upDmg?.upDmgExpiry)
+    expect(deps?.selfBuff?.selfBuffRng).toBe(upDmgDeps.upDmgRng)
+  })
+
   it('아이템 사용 묶음은 시전·아이템 명령 deps를 합치고 방 이동 seam은 이동 deps의 참조를 그대로 싣는다', () => {
     const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
 

@@ -289,35 +289,36 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 7: skill 네임스페이스 와이어와 프로토콜 develop+1
+### [x] Story 7: skill 네임스페이스 와이어와 프로토콜 develop+1
 - **Type**: tdd
 - **Goal**: 명령 `skill:selfBuff{skill}`과 이벤트 `skill:selfBuffResult`·`skill:selfBuffObserved`·`skill:selfBuffExpired`를 새 파일 `skillCommands.ts`·`skillEvents.ts`에 두고 union에 등록하며, `PROTOCOL_VERSION`을 merge-base develop + 1로 올린다. 클라이언트 분류표 두 개에 세 행을 더한다(G6, §3.2, D14).
 - **Tasks**:
-  - [ ] T7.1 — Write failing shared contract tests for the skill wire
+  - [x] T7.1 — Write failing shared contract tests for the skill wire
     - 새 `protocol/skillCommands.test.ts`: 다섯 skill 값 통과, `upDmg`·빈 문자열·누락 거부, `id` 선택, 모르는 키 거부(strict). `selfBuffSkillSchema.options`가 shared `SELF_BUFF_SKILLS`와 같은 배열이다.
     - 새 `protocol/skillEvents.test.ts`: 세 이벤트 통과 사례, `skill` 범위 밖 거부, `succeeded` 누락 거부, `selfBuffObserved.actor` 이름에 ZWJ(`\u200d`)·빈 이름 거부(`occupantRefShape` 규칙), 세 이벤트 모두 `correlationId`와 모르는 키 거부.
     - `version.test.ts`·`index.test.ts`의 버전 단언을 `BASE_V + 1` 값으로 바꾸고, 새 스키마 이름 4개의 `toBeDefined`를 더한다.
-  - [ ] T7.2 — Create and register skillCommands.ts, skillEvents.ts; bump PROTOCOL_VERSION
+  - [x] T7.2 — Create and register skillCommands.ts, skillEvents.ts; bump PROTOCOL_VERSION
     - `skillCommands.ts`: `selfBuffSkillSchema = z.enum(['haste', 'pray', 'power', 'accurate', 'meditate'])`, `selfBuffCommandSchema = z.strictObject({ type: z.literal('skill:selfBuff'), skill: selfBuffSkillSchema, id: … })`(기존 명령의 `id` 정의를 따른다). 머리말은 `accountCommands.ts` 형식(스펙·결정 근거, 등록 방식, 토픽 2·3이 이 파일에 얹는다는 줄).
     - `skillEvents.ts`: 세 이벤트 `strictObject`. `actor`는 `z.strictObject(occupantRefShape)`(`./occupantRef.js`).
     - `commands.ts`: import 한 줄, union의 계정 명령 블록(`:675` 주석 블록) 바로 뒤에 이름 한 줄과 주석 한 줄. `events.ts`: import 한 줄, union의 `accountEvents` 블록(`:560-565`) 바로 뒤에 주석 한 줄과 이름 세 줄. `protocol/index.ts`: `accountCommands`·`accountEvents` export 블록 옆에 두 블록.
     - `version.ts`: `BASE_V + 1`. 주석에 이 토픽 사유와 D14 재번호 규칙을 적는다.
-  - [ ] T7.3 — Write failing client table tests for the three skill events
+  - [x] T7.3 — Write failing client table tests for the three skill events
     - `errorLifetime.test.ts`·`combatLogFilter.test.ts`의 기대표와 표본 이벤트에 세 행을 더한다.
-  - [ ] T7.4 — Classify the three skill events in errorLifetime and combatLogFilter
+  - [x] T7.4 — Classify the three skill events in errorLifetime and combatLogFilter
     - `errorLifetime.ts` `CLEARS_TRANSIENT_ERROR`: `skill:selfBuffResult: true`(본인 결과, `combat:upDmgResult` 줄 바로 뒤), `skill:selfBuffObserved: false`·`skill:selfBuffExpired: false`(`combat:upDmgObserved`·`combat:upDmgExpired` 줄 바로 뒤).
     - `combatLogFilter.ts`: 세 이벤트 모두 `true`(`combat:upDmg*` 세 줄 바로 뒤). 머리 주석의 열거 줄에 세 이름을 더한다.
-  - [ ] T7.5 — Assert skill:selfBuff is unregistered without deps
+  - [x] T7.5 — Assert skill:selfBuff is unregistered without deps
     - 새 `ws/router.skill.test.ts`: 무-deps 레지스트리에서 `skill:selfBuff`가 `unknown_type`이다(등록은 Story 8).
 - **Completion Criteria**:
-  - [ ] 프로토콜 번호 — 공통 지침의 `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이고, `grep -cE "toBe\($((BASE_V + 1))\)" packages/shared/src/protocol/version.test.ts packages/shared/src/protocol/index.test.ts`가 두 파일 각각 1 이상이다
-  - [ ] `grep -nE "z.literal\('skill:selfBuff'\)" packages/shared/src/protocol/skillCommands.ts`가 1줄이고, `grep -nE "z.literal\('skill:" packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts`는 exit 1이고 출력이 없다(본문은 새 파일에만)
-  - [ ] `wc -l` 기준 `commands.ts` ≤ B + 4, `events.ts` ≤ B + 6이다. 두 값을 Story 보고서에 적는다
-  - [ ] `git diff -U0 "$BASE" -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts`의 hunk가 import와 union 등록·주석 줄뿐이다(전체 포맷 변경 없음)
-  - [ ] `pnpm --filter shared build` 뒤 `pnpm --filter shared type-check`·`pnpm --filter server type-check`·`pnpm --filter client type-check`가 exit 0이다
-  - [ ] `pnpm --filter shared lint`·`pnpm --filter client lint`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] `pnpm --filter shared test`·`pnpm --filter server test`·`pnpm --filter client test`가 exit 0이다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] 프로토콜 번호 — 공통 지침의 `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이고, `grep -cE "toBe\($((BASE_V + 1))\)" packages/shared/src/protocol/version.test.ts packages/shared/src/protocol/index.test.ts`가 두 파일 각각 1 이상이다
+  - [x] `grep -nE "z.literal\('skill:selfBuff'\)" packages/shared/src/protocol/skillCommands.ts`가 1줄이고, `grep -nE "z.literal\('skill:" packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts`는 exit 1이고 출력이 없다(본문은 새 파일에만)
+  - [x] `wc -l` 기준 `commands.ts` ≤ B + 4, `events.ts` ≤ B + 6이다. 두 값을 Story 보고서에 적는다
+  - [x] `git diff -U0 "$BASE" -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts`의 hunk가 import와 union 등록·주석 줄뿐이다(전체 포맷 변경 없음)
+  - [x] `pnpm --filter shared build` 뒤 `pnpm --filter shared type-check`·`pnpm --filter server type-check`·`pnpm --filter client type-check`가 exit 0이다
+  - [x] `pnpm --filter shared lint`·`pnpm --filter client lint`·`pnpm --filter server lint`가 exit 0이다
+  - [x] `pnpm --filter shared test`·`pnpm --filter server test`·`pnpm --filter client test`가 exit 0이다
+  - [x] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+- **Done**: df4fc1ecead8f7e5f0a91ce7a4fb8f053a90c052
 - **Commit**: `feat(shared): skill 네임스페이스 와이어를 더하고 프로토콜 번호를 올린다`
   ```
   직업 기술용 skill: 네임스페이스에 자기 강화 기술 명령 하나와 본인 결과·
