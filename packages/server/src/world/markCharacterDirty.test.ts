@@ -1,7 +1,11 @@
 import { describe, it, expect, vi } from 'vitest'
 import { characterSchema, type Character } from 'shared'
 import { characterPatchSchema } from '../repo/characterSchemas.js'
-import { createMarkCharacterDirty, type RawMarkDirty } from './markCharacterDirty.js'
+import {
+  createMarkCharacterDirty,
+  createRebaseCharacterSnapshotGold,
+  type RawMarkDirty,
+} from './markCharacterDirty.js'
 
 /**
  * markCharacterDirty — characters 컬렉션 markDirty의 단일 계약 지점.
@@ -464,5 +468,70 @@ describe('createMarkCharacterDirty', () => {
         '새 필드가 가변 컨테이너면 snapshotCharacter의 복사 목록에 추가하라',
       ).toEqual(EXPECTED_KEYS)
     })
+  })
+})
+
+/**
+ * rebaseCharacterSnapshotGold — 라이브가 없을 때 보류 스냅샷의 gold만 바꿔 재마킹한다
+ * (bank-write-behind-coordination 스펙 §3.4 기준 문서 규칙). 원시 seam을 조정기에서 직접 부르지 않도록
+ * 검증과 형태 보존을 이 헬퍼가 맡는다.
+ */
+describe('createRebaseCharacterSnapshotGold', () => {
+  function rebaseHarness() {
+    const markDirty = vi.fn<RawMarkDirty>()
+    const logger = { error: vi.fn<(context: Record<string, unknown>, message: string) => void>() }
+    const rebase = createRebaseCharacterSnapshotGold(markDirty, logger)
+    return { markDirty, logger, rebase }
+  }
+
+  /** peekPending이 돌려주는 형태 — `_id`·`status`가 빠진 전체 스냅샷. */
+  function pendingSnapshot(gold: number): Record<string, unknown> {
+    const { _id: _ignoredId, status: _ignoredStatus, ...rest } = makeCharacter({ gold })
+    return rest
+  }
+
+  it('검증을 통과하면 gold만 바꾼 새 스냅샷을 characters 키로 마킹하고 true를 돌려준다', () => {
+    const h = rebaseHarness()
+    const pending = pendingSnapshot(700)
+
+    const result = h.rebase('char-1', pending, 1000)
+
+    expect(result).toBe(true)
+    expect(h.markDirty).toHaveBeenCalledTimes(1)
+    expect(h.markDirty).toHaveBeenCalledWith('characters', 'char-1', { ...pending, gold: 1000 })
+    expect(h.logger.error).not.toHaveBeenCalled()
+  })
+
+  it('입력 스냅샷을 변이하지 않고 새 객체로 마킹한다', () => {
+    const h = rebaseHarness()
+    const pending = pendingSnapshot(700)
+    const before = structuredClone(pending)
+
+    h.rebase('char-1', pending, 1000)
+
+    expect(pending).toEqual(before)
+    expect(h.markDirty.mock.calls[0]?.[2]).not.toBe(pending)
+  })
+
+  it('검증에 실패하면 error 로그 1건을 남기고 마킹 없이 false를 돌려준다', () => {
+    const h = rebaseHarness()
+
+    const result = h.rebase('char-1', { gold: 'many' }, 1000)
+
+    expect(result).toBe(false)
+    expect(h.markDirty).not.toHaveBeenCalled()
+    expect(h.logger.error).toHaveBeenCalledTimes(1)
+    expect(h.logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ characterId: 'char-1' }),
+      expect.any(String),
+    )
+  })
+
+  it.each([undefined, null, 42, 'snapshot'])('객체가 아닌 스냅샷(%s)은 검증 실패로 다룬다', (pending) => {
+    const h = rebaseHarness()
+
+    expect(h.rebase('char-1', pending, 1000)).toBe(false)
+    expect(h.markDirty).not.toHaveBeenCalled()
+    expect(h.logger.error).toHaveBeenCalledTimes(1)
   })
 })

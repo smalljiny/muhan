@@ -194,6 +194,75 @@ describe('applyPlayerDeath — 순수성(입력 무변이)', () => {
   })
 })
 
+describe("applyPlayerDeath — 사람에게 죽음(killedBy: 'player', creature.c:378·461-462)", () => {
+  it('경험치를 잃지 않고 하한 클램프도 하지 않는다', () => {
+    // 기본 경로라면 100000 → 95000으로 깎인다. PvP는 그대로다.
+    const char = makeChar({ level: 10, experience: 100_000 })
+    const result = applyPlayerDeath(char, NOW, { killedBy: 'player' })
+    expect(result.experience).toBe(100_000)
+    expect(result.level).toBe(10)
+  })
+
+  it('hp는 유효 최대치로 회복한다', () => {
+    const char = makeChar({ level: 15, hpCurrent: 0 })
+    const result = applyPlayerDeath(char, NOW, { killedBy: 'player' })
+    expect(result.hpCurrent).toBe(resolveHpMax(char))
+  })
+
+  it('mp 하한 경계 — 현재 mp가 trunc(최대/10)보다 작으면 trunc(최대/10)으로 올린다', () => {
+    const char = makeChar({ level: 15, mpCurrent: 0 })
+    const floor = Math.trunc(resolveMpMax(char) / 10)
+    expect(floor).toBeGreaterThan(0) // 픽스처가 경계를 실제로 시험하는지 확인
+    const result = applyPlayerDeath(char, NOW, { killedBy: 'player' })
+    expect(result.mpCurrent).toBe(floor)
+  })
+
+  it('mp 하한 경계 — 현재 mp가 trunc(최대/10)보다 크면 현재 mp를 유지한다', () => {
+    const base = makeChar({ level: 15 })
+    const floor = Math.trunc(resolveMpMax(base) / 10)
+    const char = makeChar({ level: 15, mpCurrent: floor + 1 })
+    expect(floor + 1).toBeLessThan(resolveMpMax(char)) // 풀회복과 구분된다
+    const result = applyPlayerDeath(char, NOW, { killedBy: 'player' })
+    expect(result.mpCurrent).toBe(floor + 1)
+  })
+
+  it('잠력격발 활성이면 mp 하한도 유효 최대치(+100) 기준이다', () => {
+    const char = makeChar({
+      level: 15,
+      mpCurrent: 0,
+      upDmg: { until: NOW + 50, readyAt: NOW + 1130 },
+    })
+    const result = applyPlayerDeath(char, NOW, { killedBy: 'player' })
+    expect(result.mpCurrent).toBe(Math.trunc((resolveMpMax(char) + 100) / 10))
+    expect(result.hpCurrent).toBe(resolveHpMax(char) + 100)
+  })
+
+  it('독·질병을 해제하고 실명은 유지하며 부활 방으로 옮긴다', () => {
+    const char = makeChar({
+      currentRoom: 777,
+      statusEffects: {
+        poison: { until: INDEFINITE_UNTIL, interval: 0 },
+        disease: { until: 900, interval: 3 },
+        blind: { until: 1200 },
+      },
+    })
+    const result = applyPlayerDeath(char, NOW, { reviveRoom: 42, killedBy: 'player' })
+    expect(result.currentRoom).toBe(42)
+    expect(result.statusEffects).toEqual({ blind: { until: 1200 } })
+  })
+
+  it('옵션 미지정 회귀 — 경험치 손실·하한 클램프·mp 풀회복이 그대로다', () => {
+    const lossChar = makeChar({ level: 10, experience: 100_000, mpCurrent: 0 })
+    const loss = applyPlayerDeath(lossChar, NOW)
+    expect(loss.experience).toBe(95_000)
+    expect(loss.mpCurrent).toBe(resolveMpMax(lossChar))
+
+    const floor = neededExp(8)
+    const floorChar = makeChar({ level: 10, experience: floor })
+    expect(applyPlayerDeath(floorChar, NOW, { reviveRoom: 42 }).experience).toBe(floor)
+  })
+})
+
 describe('assertReviveRoom — 부팅 시 부활 방 존재 확인(D9)', () => {
   it('기본 부활 방 번호는 1008이다', () => {
     expect(DEFAULT_REVIVE_ROOM).toBe(1008)

@@ -39,6 +39,12 @@ import { overlayPendingObjects } from './overlayPendingObjects.js'
  *  - **선형화 지점**: `peekPendingObjects()`는 `peekPendingCharacter`와 같은 동기 구간에서, 저장소
  *    조회 await **전에** 읽는다. 뒤에 읽으면 그 사이 ack된 write가 pending에서 빠지는데 이미 발행된
  *    조회 결과에도 없어 변경이 통째로 사라진다. 반대 순서의 최악은 이미 저장된 값을 같은 값으로 덮는 것뿐이다.
+ *    hydrate의 순서는 (1) 레지스트리 조기 반환 → (2) `await whenUnfenced(characterId)`(은행 금화 fence
+ *    해제 대기) → (3) 레지스트리 재확인(대기 중 등록됐으면 그 엔트리 반환, D-G 1) → (4) 동기 선형화 구간
+ *    (`peekPendingCharacter`·`peekPendingObjects`) → (5) `findById`다. fence 대기를 선형화 구간 **앞**에 두는
+ *    이유: fence가 열린 동안 은행 트랜잭션이 커밋할 금화는 아직 pending에도 저장소에도 없으므로, 그 사이에
+ *    읽으면 커밋 전 금화로 라이브 엔트리를 만들고 다음 flush가 커밋 결과를 되돌린다. 대기 뒤에는 새 await
+ *    없이 곧바로 peek하므로 선형화 구간의 동기성은 그대로다.
  *  - **겹치기 규칙**: 툼스톤 id는 제외, owner가 이 캐릭터인 문서는 추가·교체, owner가 다른 주체인
  *    문서는 제외(저장소에 남은 옛 소유 문서까지 빠진다). 검증 실패 스냅샷은 error 1건 뒤 그 건만 건너뛴다.
  *  - **순서**: 결과를 `compareInventoryOrder`(이름 → adjustment → `_id` 바이트) 오름차순으로 정렬한다 —
@@ -157,6 +163,15 @@ export interface LiveCharacterEntryDeps {
    */
   readonly peekPendingObjects: () => ReadonlyArray<unknown>
   /**
+   * 금화 fence 해제 대기 seam — `SaveEngine.whenUnfenced('characters', id)`를 연결 지점에서 1회 좁힌 것이다.
+   * fence가 없으면 즉시 resolve한다. hydrate가 레지스트리 조기 반환 뒤, 동기 선형화 구간 **전에** 기다린다.
+   *
+   * **필수 필드다**(`peekPendingCharacter` 선례). 미주입이면 은행 트랜잭션이 진행 중인 캐릭터의 재진입이
+   * 커밋 전 금화를 읽어, 다음 flush가 커밋된 입금·출금을 되돌린다 — 예외도 로그도 없는 실패라 연결
+   * 누락을 타입으로 차단한다.
+   */
+  readonly whenUnfenced: (characterId: string) => Promise<void>
+  /**
    * 현재 절대 틱 조회 seam — 연결 지점이 `bundle.now`(WorldClock)를 넘긴다. hydrate가 저장소에서 새로
    * 읽을 때만 1회 불러 오프라인 경과 `delta = now - lastSeenTick`을 계산하고 반환 캐릭터의 `lastSeenTick`으로
    * 쓴다(레지스트리 재접속은 부르지 않는다).
@@ -265,6 +280,15 @@ export function createLiveCharacterEntry(deps: LiveCharacterEntryDeps): LiveChar
       // D-G 1: 재접속은 재로드하지 않는다. 등록된 엔트리를 그대로 반환한다.
       const existing = deps.liveRegistry.get(characterId)
       if (existing !== undefined) return existing
+
+      // 금화 fence 해제 대기 — 선형화 구간 **앞**이다. fence 중 커밋될 금화는 아직 pending·저장소 어디에도
+      // 없으므로, 기다리지 않고 읽으면 커밋 전 금화로 엔트리를 만들어 다음 flush가 커밋을 되돌린다.
+      await deps.whenUnfenced(characterId)
+
+      // 대기 중 다른 경로(겹친 hydrate의 place 등)로 등록됐으면 그 엔트리를 쓴다(D-G 1) — 재로드하면
+      // 그 엔트리의 미영속 라이브 변경을 디스크 문서로 덮는다.
+      const registered = deps.liveRegistry.get(characterId)
+      if (registered !== undefined) return registered
 
       // 선형화 지점(§8.5): pending 조회를 **동기로 먼저** 끝낸다. findById를 await한 뒤에 읽으면
       // 그 사이 in-flight write가 ack되어 pending이 사라지고, 이미 낡은 문서를 손에 쥔 채 "미영속

@@ -410,6 +410,7 @@ export function buildHarness(options: { capacity?: number } = {}): Harness {
     },
     // objects 미영속 스냅샷 — 부팅과 같이 실 SaveEngine에 위임한다(재접속 인벤 overlay, D15).
     peekPendingObjects: () => saveEngine.peekPendingObjects(),
+    whenUnfenced: () => Promise.resolve(),
     currentHour: () => 12,
     now: () => 0,
     onRoomEntered: vi.fn(),

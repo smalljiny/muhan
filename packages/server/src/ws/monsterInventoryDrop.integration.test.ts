@@ -221,6 +221,7 @@ function buildWorld(input: WorldInput): TestWorld {
     markDirtyRelocating: vi.fn(),
     peekPending: () => undefined,
     peekPendingObjects: () => [],
+    whenUnfenced: () => Promise.resolve(),
     currentHour: () => 12,
     now,
     onRoomEntered: worldRuntime.onRoomEntered,

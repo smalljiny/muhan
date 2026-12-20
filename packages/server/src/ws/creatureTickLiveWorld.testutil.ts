@@ -290,6 +290,7 @@ export function buildHarness(options: HarnessOptions): LiveWorldHarness {
     markDirtyRelocating,
     peekPending: () => undefined,
     peekPendingObjects: () => [],
+    whenUnfenced: () => Promise.resolve(),
     currentHour: () => 12,
     now,
     onRoomEntered: worldRuntime.onRoomEntered,

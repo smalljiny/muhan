@@ -179,7 +179,7 @@ describe('createAttackHandler — 관찰자 전송', () => {
       },
       '고블린',
     ],
-    ['사람 지목', {}, '조력자'],
+    ['사람 선악 게이트(피해자에게도 무발신)', { othersInCombat: true }, '조력자'],
     ['대상 미해석', { creatures: [makeToughCreature()] }, '용'],
     [
       '무적 게이트(MUNKIL)',

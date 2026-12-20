@@ -1,10 +1,11 @@
 import { describe, it, expect, expectTypeOf } from 'vitest'
+import fc from 'fast-check'
 import type { CreatureInstance, RoomNode } from 'shared'
-import { checkTargetImmunityPre, checkTargetImmunityPost, checkPvpGate } from './pvp.js'
+import { checkTargetImmunityPre, checkTargetImmunityPost, checkPvpGate, checkWar } from './pvp.js'
 import type { TargetImmunityInput, PvpGateInput } from './pvp.js'
 import type { PlayerCombatState } from './playerState.js'
-import { F_SET, MUNKIL, MMGONL, MENONL, PCHAOS, PFAMIL } from '../world/hexFlags.js'
-import { setFlag } from '../world/door.js'
+import { F_ISSET, F_SET, MUNKIL, MMGONL, MENONL, PCHAOS, PFAMIL } from '../world/hexFlags.js'
+import { hasFlag, setFlag } from '../world/door.js'
 import { RNOKIL, RSUVIV } from '../world/moveGates.js'
 import { PVP_COOLDOWN_INCREMENT, CARETAKER } from './constants.js'
 
@@ -202,7 +203,7 @@ describe('checkPvpGate (player→player 3중 게이트)', () => {
     expect(r.ok).toBe(false)
   })
 
-  it('양측 패거리 + 평화(checkWarResult=false): 선악 게이트 스킵 → 선한 양측이어도 허용', () => {
+  it('양측 패거리 + 서로 전쟁 중인 쌍(checkWarResult=false): 선악 게이트 스킵 → 선한 양측이어도 허용', () => {
     const r = checkPvpGate({
       attacker: { flags: F_SET('', PFAMIL), level: 1 }, // 선(비 PCHAOS) + PFAMIL
       defender: { flags: F_SET('', PFAMIL) }, // 선 + PFAMIL
@@ -212,7 +213,7 @@ describe('checkPvpGate (player→player 3중 게이트)', () => {
     expect(r.ok).toBe(true)
   })
 
-  it('양측 패거리 + 전쟁(checkWarResult=true): 선악 게이트 재적용 → 선한 공격자 거부', () => {
+  it('양측 패거리 + 전쟁 쌍 아님(checkWarResult=true): 선악 게이트 적용 → 선한 공격자 거부', () => {
     const r = checkPvpGate({
       attacker: { flags: F_SET('', PFAMIL), level: 1 },
       defender: { flags: F_SET('', PFAMIL) },
@@ -243,5 +244,111 @@ describe('checkPvpGate (player→player 3중 게이트)', () => {
       checkWarResult: false,
     })
     expect(room.flags).toEqual(before)
+  })
+})
+
+/**
+ * check_war 순수 이식 — command12.c:430-449 대조. AT_WAR는 두 패거리 번호를 `f1 * 16 + f2`로 담는다
+ * (war_family1 = AT_WAR/16, war_family2 = AT_WAR%16). 1(true)은 "전쟁 쌍이 아님·전쟁 없음", 0(false)은
+ * "서로 전쟁 중인 두 패거리"다.
+ */
+describe('checkWar (command12.c:430-449)', () => {
+  const AT_WAR_2_3 = 2 * 16 + 3
+
+  it('어느 쪽 패거리 번호가 0이면 전쟁 중이어도 true다', () => {
+    expect(checkWar(0, 3, AT_WAR_2_3)).toBe(true)
+    expect(checkWar(2, 0, AT_WAR_2_3)).toBe(true)
+    expect(checkWar(0, 0, AT_WAR_2_3)).toBe(true)
+  })
+
+  it('atWar가 0(전쟁 없음)이면 true다', () => {
+    expect(checkWar(2, 3, 0)).toBe(true)
+    expect(checkWar(3, 2, 0)).toBe(true)
+  })
+
+  it('전쟁 중인 두 패거리 쌍은 양방향 모두 false다', () => {
+    expect(checkWar(2, 3, AT_WAR_2_3)).toBe(false)
+    expect(checkWar(3, 2, AT_WAR_2_3)).toBe(false)
+  })
+
+  it('전쟁 쌍이 아닌 패거리 조합은 true다', () => {
+    expect(checkWar(2, 4, AT_WAR_2_3)).toBe(true)
+    expect(checkWar(1, 3, AT_WAR_2_3)).toBe(true)
+    expect(checkWar(2, 2, AT_WAR_2_3)).toBe(true)
+  })
+
+  it('atWar를 생략하면(포트에 전쟁 선포 없음) 어떤 번호 쌍이든 true다', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 15 }), fc.integer({ min: 0, max: 15 }), (a, b) => {
+        expect(checkWar(a, b)).toBe(true)
+      }),
+    )
+  })
+})
+
+/**
+ * 원본 분기 참조 구현 — command5.c:175-204의 if/else if 구조를 그대로 옮긴다. checkPvpGate의
+ * `consentApplies` 축약이 원본 분기와 같은 결정을 내는지 property로 대조한다.
+ */
+function referencePvpGate(input: PvpGateInput): { ok: boolean; reason?: string } {
+  const { attacker: ply, defender: crt, room, checkWarResult } = input
+  if (hasFlag(room.flags, RNOKIL)) return { ok: false, reason: '이 곳에서는 싸울 수 없습니다.' }
+  const alignmentChecks = (): { ok: boolean; reason?: string } | null => {
+    if (!F_ISSET(ply.flags, PCHAOS) && ply.level < 128 && !hasFlag(room.flags, RSUVIV)) {
+      return { ok: false, reason: '당신은 선하다는걸 아세요.' }
+    }
+    if (!F_ISSET(crt.flags, PCHAOS) && ply.level < 128 && !hasFlag(room.flags, RSUVIV)) {
+      return { ok: false, reason: '그 사용자는 선해서 공격할 수 없습니다.' }
+    }
+    return null
+  }
+  if (!F_ISSET(ply.flags, PFAMIL) || !F_ISSET(crt.flags, PFAMIL)) {
+    const rejected = alignmentChecks()
+    if (rejected) return rejected
+  } else if (checkWarResult) {
+    const rejected = alignmentChecks()
+    if (rejected) return rejected
+  }
+  return { ok: true }
+}
+
+describe('checkPvpGate ≡ 원본 분기 참조 구현 (property)', () => {
+  const flagsOf = (chaos: boolean, family: boolean): string => {
+    let f = ''
+    if (chaos) f = F_SET(f, PCHAOS)
+    if (family) f = F_SET(f, PFAMIL)
+    return f
+  }
+
+  it('PCHAOS×2·PFAMIL×2·level 127/128 경계·RNOKIL·RSUVIV·checkWarResult 전 조합에서 결정이 같다', () => {
+    fc.assert(
+      fc.property(
+        fc.boolean(),
+        fc.boolean(),
+        fc.boolean(),
+        fc.boolean(),
+        fc.constantFrom(1, 126, 127, 128, 129, 200),
+        fc.boolean(),
+        fc.boolean(),
+        fc.boolean(),
+        (aChaos, dChaos, aFamily, dFamily, level, noKill, survive, checkWarResult) => {
+          const bits: number[] = []
+          if (noKill) bits.push(RNOKIL)
+          if (survive) bits.push(RSUVIV)
+          const input: PvpGateInput = {
+            attacker: { flags: flagsOf(aChaos, aFamily), level },
+            defender: { flags: flagsOf(dChaos, dFamily) },
+            room: roomWith(...bits),
+            checkWarResult,
+          }
+          const expected = referencePvpGate(input)
+          const actual = checkPvpGate(input)
+          expect(actual.ok).toBe(expected.ok)
+          if (actual.ok) expect(actual.cooldownIncrement).toBe(PVP_COOLDOWN_INCREMENT)
+          else expect(actual.reason).toBe(expected.reason)
+        },
+      ),
+      { numRuns: 500 },
+    )
   })
 })

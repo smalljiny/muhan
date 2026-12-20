@@ -106,6 +106,7 @@ async function buildWorld(): Promise<(command: ClientCommand) => readonly Server
     markDirtyRelocating: vi.fn<LiveWorldWiringBundle['markDirtyRelocating']>(),
     peekPending: () => undefined,
     peekPendingObjects: () => [],
+    whenUnfenced: () => Promise.resolve(),
     currentHour: () => 7,
     now,
     onRoomEntered: worldRuntime.onRoomEntered,

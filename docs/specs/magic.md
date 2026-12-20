@@ -223,7 +223,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 | `creature`(`instanceId`) | 몬스터 id 리졸버만 부른다. MUNKIL이면 같은 거부 문구, 미해석이면 "그런 것은 여기에 존재하지 않습니다."이며 플레이어 해석으로 넘어가지 않는다 |
 | `player`(`characterId`) | 사람 id 리졸버만 부른다. 해석 뒤 판정은 `name` 경로의 플레이어 갈래와 같다 |
 
-플레이어가 해석되면 자기 자신 지목은 없음("그런 것은 여기에 존재하지 않습니다.")으로 처리하고(D15), 다른 플레이어는 PvP 경로가 없어 근접 공격과 같은 문구로 거부한다(D2). 미해석 사람도 없음이다. id 리졸버는 이름 리졸버와 같은 가시성 게이트·후보 자격을 쓴다([name-matching.md](name-matching.md) §id 지목).
+플레이어가 해석되면 자기 자신 지목은 없음("그런 것은 여기에 존재하지 않습니다.")으로 처리하고(D15), 다른 플레이어는 공격 주문의 PvP 경로가 없어 `PLAYER_TARGET_REJECT` 문구로 거부한다(D2). 이 사람 거부는 공격 주문·디버프에만 남는다 — 근접 공격은 사람 대상 경로가 열려 이 문구를 쓰지 않는다([combat.md](combat.md) §근접 공격의 사람 대상). 미해석 사람도 없음이다. id 리졸버는 이름 리졸버와 같은 가시성 게이트·후보 자격을 쓴다([name-matching.md](name-matching.md) §id 지목).
 
 **재시전 대기시간**(`spellCooldownSeconds`): CLERIC·MAGE·CARETAKER 3초, DM·SUB_DM 0초, 그 외(INVINCIBLE 포함) 5초(magic1.c:103-112). **`hit`·`self`·`restored`·`debuffed`(적용)·`buffed`에만** 걸고 `failed`·`mage-only`·반탄·면역·거부에는 걸지 않는다(`restored`는 §지원 주문 경로, `debuffed`는 §디버프 주문 경로, `buffed`는 §버프 주문 경로). 시각은 등록 전투상태의 `nextCastAt`에 두며 **영속하지 않는다**(D6) — 재접속하면 초기화된다.
 
@@ -319,7 +319,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
   | `creature`(`instanceId`) | id 몬스터 리졸버만. 미해석이면 없음 문구, 있으면 MUNKIL 검사 | id 몬스터 리졸버만. 미해석이면 없음 문구 |
   | `player`(`characterId`) | 미해석·자기면 없음 문구, 다른 사람이면 PvP 거부 | 해석되면(자기 포함) PvP 거부, 미해석이면 없음 문구 |
 
-  - PvP 거부 문구는 `PLAYER_TARGET_REJECT`다. 공격 경로 `playerTarget`의 판정 구조(미해석·자기 → 없음, 다른 사람 → PvP 거부)만 재사용하고 없음 문구는 주문별 원문(`messages.notFound`)이다. 공격 경로 문구는 바꾸지 않는다.
+  - PvP 거부 문구는 `PLAYER_TARGET_REJECT`다. 이 상수는 공격 주문(`castGates.ts`)과 디버프(`debuffCastGates.ts`)에만 남는다 — 근접 공격은 사람 대상을 열어 더 쓰지 않는다. 공격 주문 경로 `playerTarget`의 판정 구조(미해석·자기 → 없음, 다른 사람 → PvP 거부)만 재사용하고 없음 문구는 주문별 원문(`messages.notFound`)이다. 공격 주문 경로 문구는 바꾸지 않는다.
   - MUNKIL 문구는 몬스터 MMALES 비트(`hexFlags.ts`, mtype.h:423)로 대명사 "그"·"그녀"를 고른다(`그를 해칠수 없습니다`·`그에게 주술을 걸 수 없습니다`).
   - 오라클 사람 탐색의 `strlen < 3` 거부는 두지 않는다(#122 선례). 몬스터 리졸버의 가시성 게이트(PDINVI·MINVIS)는 기존 그대로다.
 - **실행**(`castDebuff(caster, rule, target, rng)`, 순수 — 유일한 부작용은 시전자 `mpCurrent` write-through): 마나를 차감하고 `failRoll`별 순서로 spell_fail과 효과 핸들러(`debuffEffects.ts`, pure-report)를 부른다. 결과는 `failed`·`resisted`·`applied` 중 하나다.

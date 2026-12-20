@@ -1,5 +1,6 @@
 import type { CreatureInstance, ItemInstance, OwnedObject, RoomNode } from 'shared'
 import { composeCharacterFlags } from '../character/flags.js'
+import { applyVitals } from '../combat/applyVitals.js'
 import {
   assemblePlayerCombatState,
   toCarry,
@@ -190,6 +191,19 @@ import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
  * 오라클 `creature.c` die의 플레이어 장비 낙하는 위 (0'')·(1')·(5)로 옮겼다(#226). 그 결과를 본인 소지품
  * 스냅샷과 사망한 방 `world:room`으로 알리는 일은 이 seam이 아니라 통지 지점이 맡는다(seam 헤더 D10).
  * 사망 전체 방송은 전역 채널이 없어 알려진 차이로 남긴다(E7 #37).
+ *
+ * ## firePvpDeath — 사람에게 죽은 플레이어 (pvp-gate-opening 스펙 §3.4, D8·D9)
+ * `firePlayerDeath`의 `killer?: CreatureInstance`를 넓히지 않고 별도 seam `firePvpDeath(dead, room, now, killerId)`를
+ * 둔다. 넓히면 `killer === undefined ? 'player' : 'creature'` 판정이 플레이어 처치자를 몬스터 원인으로 읽는다.
+ * 준비·확정은 `firePlayerDeathImpl`을 그대로 공유하고 세 가지만 다르다:
+ *   1. 부활 문서 — 라이브 문서에 `applyVitals(live.character, dead)`로 전투상태 hp·mp를 먼저 얹고(mp 하한이
+ *      세션 권위 값을 보게) `applyPlayerDeath(…, { reviveRoom, killedBy: 'player' })`를 적용한다. 경험치
+ *      무손실, hp 풀, mp `max(현재, trunc(유효 최대/10))`(creature.c:378·461-462).
+ *   2. 장비 낙하 원인 `'player'` — `killer`를 넘기지 않으므로 기존 판정이 그대로 `'player'`를 고른다(무기만
+ *      temp_perm, 나머지 바닥, RSUVIV면 유지).
+ *   3. `forgetEnemy`를 부르지 않는다 — 처치자가 몬스터가 아니다. 같은 방 몬스터의 적 목록·원장은 남는다.
+ * `killerId`는 격리·선행 조건 로그 context에만 싣는다. 처치자 보상은 없고(원본 die() PLAYER 분기), 이 seam도
+ * 아무것도 보내지 않는다(seam 헤더 D10).
  */
 
 /** 조립 오류를 기록하는 최소 logger seam(console 금지 — save/logger·EntryLogger 관례 미러). */
@@ -246,6 +260,13 @@ export interface PlayerDeathDeps extends Pick<TryMoveDeps, 'onRoomEntered' | 'on
  */
 export type DeathSeams = Pick<ResolveContext, 'fireCreatureDeath'> & {
   readonly firePlayerDeath: FirePlayerDeath
+  /** 사람에게 죽은 플레이어의 사망 seam(파일 상단 "firePvpDeath" 절). `killerId`는 처치자 캐릭터 id다. */
+  readonly firePvpDeath: (
+    dead: PlayerCombatState,
+    room: RoomNode,
+    now: number,
+    killerId: string,
+  ) => void
 }
 
 /** 사망 seam 쌍을 조립한다. 반환 seam은 deps만 클로저로 쥐고 전역을 조회하지 않는다. */
@@ -306,6 +327,11 @@ export function assembleDeathSeams(deps: DeathSeamDeps): DeathSeams {
     firePlayerDeath(dead, room, now, killer) {
       firePlayerDeathImpl(deps, logError, dead, room, now, killer)
     },
+
+    firePvpDeath(dead, room, now, killerId) {
+      // killer 없이 부르므로 낙하 원인은 'player', forgetEnemy는 불리지 않는다(파일 상단 "firePvpDeath" 절).
+      firePlayerDeathImpl(deps, logError, dead, room, now, undefined, { killerId })
+    },
   }
 }
 
@@ -342,10 +368,17 @@ type StepSite =
       readonly characterId: string
       readonly roomId: number
       readonly objectId?: string
+      /** PvP 사망(`firePvpDeath`)이면 처치자 캐릭터 id. */
+      readonly killerId?: string
     }
 
 type CreatureStepSite = Extract<StepSite, { readonly seam: 'fireCreatureDeath' }>
 type PlayerStepSite = Extract<StepSite, { readonly seam: 'firePlayerDeath' }>
+
+/** PvP 사망 모드 — `firePvpDeath`만 넘긴다(파일 상단 "firePvpDeath" 절). */
+interface PvpDeathMode {
+  readonly killerId: string
+}
 
 /**
  * 사망 seam 확정 단계의 외부 호출 하나를 격리한다(#197 스펙 §3.2-3). 던지면 `{ err, step, ...식별자 }`
@@ -445,10 +478,16 @@ function firePlayerDeathImpl(
   room: RoomNode,
   now: number,
   killer: CreatureInstance | undefined,
+  pvp?: PvpDeathMode,
 ): void {
   const characterId = dead.characterId
-  const site: PlayerStepSite = { seam: 'firePlayerDeath', characterId, roomId: room.roomId }
-  const prepared = preparePlayerRevival(deps, logError, site, dead, room, now, killer)
+  const site: PlayerStepSite = {
+    seam: 'firePlayerDeath',
+    characterId,
+    roomId: room.roomId,
+    ...(pvp !== undefined && { killerId: pvp.killerId }),
+  }
+  const prepared = preparePlayerRevival(deps, logError, site, dead, room, now, killer, pvp)
   if (prepared === undefined) return
   const { reviveRoom, revived, revivedCombat, drop } = prepared
 
@@ -546,14 +585,17 @@ function preparePlayerRevival(
   room: RoomNode,
   now: number,
   killer: CreatureInstance | undefined,
+  pvp: PvpDeathMode | undefined,
 ): PreparedRevival | undefined {
   const reviveRoomId = deps.playerDeathDeps.reviveRoom ?? DEFAULT_REVIVE_ROOM
   const characterId = dead.characterId
+  // PvP 사망이면 선행 조건 로그에도 처치자 id를 싣는다.
+  const killerField = pvp !== undefined ? { killerId: pvp.killerId } : {}
 
   const reviveRoom = deps.playerDeathDeps.resolveRoom(reviveRoomId)
   if (reviveRoom === undefined) {
     logError(
-      { characterId, roomId: room.roomId, reviveRoomId, now },
+      { characterId, roomId: room.roomId, reviveRoomId, now, ...killerField },
       'firePlayerDeath: 부활 방을 찾을 수 없다(조립 오류)',
     )
     return undefined
@@ -561,13 +603,20 @@ function preparePlayerRevival(
   const live = deps.liveRegistry.get(characterId)
   if (live === undefined) {
     logError(
-      { characterId, roomId: room.roomId, now },
+      { characterId, roomId: room.roomId, now, ...killerField },
       'firePlayerDeath: 사망자의 라이브 엔트리가 없다(조립 오류)',
     )
     return undefined
   }
 
-  const character = applyPlayerDeath(live.character, now, { reviveRoom: reviveRoomId })
+  // PvP 사망은 전투상태 hp·mp를 먼저 얹어 mp 하한이 세션 권위 값을 보게 한다(파일 상단 "firePvpDeath" 절).
+  const character =
+    pvp === undefined
+      ? applyPlayerDeath(live.character, now, { reviveRoom: reviveRoomId })
+      : applyPlayerDeath(applyVitals(live.character, dead), now, {
+          reviveRoom: reviveRoomId,
+          killedBy: 'player',
+        })
   const drop = prepareDeathDrop(logError, site, live.inventory, room, killer)
   const revived: LiveCharacter = { ...live, character, inventory: drop.inventory }
   // 재조립 — 낙하 뒤 장비로 armor·thaco를 다시 파생한다. carry의 hp·mp는 부활 문서 풀회복 값(I4),

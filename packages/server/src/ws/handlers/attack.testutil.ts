@@ -4,6 +4,7 @@ import type {
   ClientCommand,
   CreatureInstance,
   ObjectInstance,
+  RoomNode,
   ServerEvent,
 } from 'shared'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
@@ -40,7 +41,8 @@ import {
   noReleaseInvisibility,
   type ReleaseInvisibility,
 } from '../invisibilityRelease.js'
-import type { BroadcastVisibility } from '../presenceBroadcaster.js'
+import { createPresenceBroadcaster, type BroadcastVisibility } from '../presenceBroadcaster.js'
+import { createPvpAttackDeps } from '../pvpWiring.js'
 import { createAttackHandler } from './attack.js'
 import type { AttackHandlerDeps } from './combatHandlerDeps.js'
 
@@ -115,6 +117,20 @@ export interface SetupOptions {
    * 미지정이면 미연결 조립 `noReleaseInvisibility`다 — 투명이 아닌 시전·공격 동작 불변을 지키는 기본값.
    */
   readonly invisibilityRelease?: boolean
+  /**
+   * 부활 방 — 사망 seam의 `playerDeathDeps.resolveRoom`과 `pvp.resolveRoomById`가 방 번호와 무관하게 이 방을
+   * 해석한다(PvP 사망 테스트용). 미지정이면 부활 방 없음(사망 seam은 조회 실패 로그만 남긴다).
+   */
+  readonly reviveRoom?: RoomNode
+  /**
+   * true면 `others` 각자의 전투상태도 등록한다(PvP 피해자용) — 프로덕션 진입 래퍼처럼 라이브 엔트리와 짝으로
+   * carry 없이 문서 값으로 조립한다. 미지정이면 공격자만(`carry`) 등록한다.
+   */
+  readonly othersInCombat?: boolean
+  /** `others`의 소지품(캐릭터 id → 소유 문서). 미지정 캐릭터는 빈 소지품이다. */
+  readonly otherInventories?: Readonly<Record<string, readonly ObjectInstance[]>>
+  /** 공격 방 flags(`RoomNode.flags`, 예: `roomFlags(RNOKIL)`). 미지정이면 makeRoom 기본값이다. */
+  readonly roomFlags?: readonly number[]
 }
 
 /** `setup`이 돌려주는 하네스 — 반환 타입을 명시해 vitest 내부 타입이 선언 추론에 새지 않게 한다. */
@@ -151,14 +167,21 @@ export function setup(options: SetupOptions = {}): AttackHarness {
 
   const liveRegistry = createLiveCharacterRegistry()
   liveRegistry.register({ character, inventory })
+  const otherInventory = (id: string): readonly ObjectInstance[] =>
+    options.otherInventories?.[id] ?? []
   for (const other of options.others ?? [])
-    liveRegistry.register({ character: other, inventory: [] })
+    liveRegistry.register({ character: other, inventory: [...otherInventory(other._id)] })
 
   const occupants = new Set<string>([
     character._id,
     ...(options.others ?? []).map((other) => other._id),
   ])
-  const room = makeRoom({ roomId: 1, occupants, creatures: [...(options.creatures ?? [])] })
+  const room = makeRoom({
+    roomId: 1,
+    occupants,
+    creatures: [...(options.creatures ?? [])],
+    ...(options.roomFlags === undefined ? {} : { flags: [...options.roomFlags] }),
+  })
 
   const combatRegistry = createCombatRegistry()
   const ledgers = createCreatureLedgers()
@@ -167,6 +190,8 @@ export function setup(options: SetupOptions = {}): AttackHarness {
   // 오프너 범위 수집기 — wiring처럼 사망 seam 관찰자가 여기에 record한다(OQ3).
   const openerAwards = options.openerAwards ?? createTickAwardCollector()
   const sendToCharacter = vi.fn<(characterId: string, event: ServerEvent) => void>()
+  // 부활 방 해석 — 사망 seam과 PvP 사망 통지가 같은 방을 보도록 한 함수를 공유한다.
+  const resolveReviveRoom = (): RoomNode | undefined => options.reviveRoom
   const seams = assembleDeathSeams({
     liveRegistry,
     ledgers,
@@ -177,9 +202,9 @@ export function setup(options: SetupOptions = {}): AttackHarness {
       alloc: createInstanceIdAllocator(),
     },
     logger,
-    // 플레이어 사망 경로는 이 핸들러 테스트의 관심사가 아니다 — 부활 방 없는 스텁(조회 실패 시 로그만).
+    // 플레이어 사망 경로 — 부활 방을 주지 않으면 부활 방 없는 스텁(조회 실패 시 로그만).
     playerDeathDeps: {
-      resolveRoom: () => undefined,
+      resolveRoom: resolveReviveRoom,
       combatRegistry,
       onRoomEntered: vi.fn(),
       onRoomLeft: vi.fn(),
@@ -225,6 +250,25 @@ export function setup(options: SetupOptions = {}): AttackHarness {
 
   // 리졸버 투명 게이트와 방 뷰 생산자가 같은 flags 리졸버를 본다(liveWorldWiring #3과 같은 구성).
   const resolveActorFlags = options.resolveActorFlags ?? ((): string => '')
+  // PvP 사망 통지 의존 — wiring처럼 하네스의 레지스트리·송신기와 실 presence 방송기(leave/join)로 조립한다.
+  const revivalPresence = createPresenceBroadcaster({
+    resolveCharacterName,
+    resolveActorFlags,
+    sendToRoom,
+    logger,
+  })
+  const pvp = createPvpAttackDeps(
+    { liveRegistry, sendToCharacter, sendToRoom },
+    {
+      resolveCharacterName,
+      resolveActorFlags,
+      tryMoveDeps: {
+        resolveRoom: resolveReviveRoom,
+        broadcastLeave: revivalPresence.broadcastLeave,
+        broadcastJoin: revivalPresence.broadcastJoin,
+      },
+    },
+  )
   const deps: AttackHandlerDeps = {
     liveRegistry,
     combatRegistry,
@@ -240,6 +284,7 @@ export function setup(options: SetupOptions = {}): AttackHarness {
     ledgers,
     fireCreatureDeath: seams.fireCreatureDeath,
     firePlayerDeath: seams.firePlayerDeath,
+    firePvpDeath: seams.firePvpDeath,
     markCharacterDirty,
     openerAwards,
     sendToCharacter,
@@ -249,6 +294,7 @@ export function setup(options: SetupOptions = {}): AttackHarness {
     // 버프 경로의 은둔법 concealed(#229) — 해제 헬퍼와 같은 presence spy(기본 no-op).
     presence: { broadcastVisibility },
     logger,
+    pvp,
   }
 
   if (options.carry !== undefined) {
@@ -259,6 +305,13 @@ export function setup(options: SetupOptions = {}): AttackHarness {
         options.carry,
       ),
     )
+  }
+
+  if (options.othersInCombat === true) {
+    for (const other of options.others ?? []) {
+      const entry = { character: other, inventory: [...otherInventory(other._id)] }
+      combatRegistry.register(assemblePlayerCombatState(entry, composeCharacterFlags(other, now)))
+    }
   }
 
   // 시드 조립에서 쓴 호출은 계수에서 제외한다(명령당 1회 단언의 기준선).

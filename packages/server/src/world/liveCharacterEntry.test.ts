@@ -74,6 +74,7 @@ type Harness = {
   error: ReturnType<typeof vi.fn>
   peekPendingCharacter: ReturnType<typeof vi.fn>
   peekPendingObjects: Mock<() => ReadonlyArray<unknown>>
+  whenUnfenced: Mock<(characterId: string) => Promise<void>>
   now: Mock<() => number>
   shiftTimers: Mock<(character: Character, delta: number) => Character>
   rooms: Map<number, RoomNode>
@@ -99,6 +100,8 @@ function makeHarness(character: Character | null, inventory: ObjectInstance[] = 
   const peekPendingCharacter = vi.fn((_id: string): unknown => undefined)
   // 기본값은 "미영속 objects 없음" — 저장소 인벤이 그대로 실린다.
   const peekPendingObjects = vi.fn((): ReadonlyArray<unknown> => [])
+  // 기본값은 "fence 없음" — 즉시 resolve해 기존 케이스의 의미를 바꾸지 않는다.
+  const whenUnfenced = vi.fn((_id: string): Promise<void> => Promise.resolve())
   // 기본값은 "틱 0 · 무보정(identity)" — lastSeenTick이 없는 기존 케이스의 의미를 바꾸지 않는다.
   const now = vi.fn((): number => 0)
   const shiftTimers = vi.fn((c: Character, _delta: number): Character => c)
@@ -113,6 +116,7 @@ function makeHarness(character: Character | null, inventory: ObjectInstance[] = 
     broadcastLeave,
     peekPendingCharacter,
     peekPendingObjects,
+    whenUnfenced,
     now,
     shiftTimers,
     logger: { warn, error },
@@ -129,6 +133,7 @@ function makeHarness(character: Character | null, inventory: ObjectInstance[] = 
     error,
     peekPendingCharacter,
     peekPendingObjects,
+    whenUnfenced,
     now,
     shiftTimers,
     rooms,
@@ -191,6 +196,92 @@ describe('createLiveCharacterEntry', () => {
       expect(h.warn).toHaveBeenCalledTimes(1)
       // 교정된 엔트리는 즉시 배치 가능해야 한다(fallback 방은 그래프에 해석됨 — invariant 5 end-to-end).
       expect(() => entry.place(result)).not.toThrow()
+    })
+  })
+
+  /**
+   * 금화 fence 대기 — 재진입 hydrate는 레지스트리 조기 반환 뒤, 동기 선형화 구간(pending peek) **전에**
+   * `whenUnfenced`를 기다린다. 은행 트랜잭션이 커밋한 금화를 fence 해제 뒤의 pending·저장소에서 읽기 위해서다.
+   */
+  describe('hydrate 금화 fence 대기', () => {
+    function deferred(): { promise: Promise<void>; resolve: () => void } {
+      let resolve!: () => void
+      const promise = new Promise<void>((r) => {
+        resolve = r
+      })
+      return { promise, resolve }
+    }
+
+    it('fence 대기 중에는 peek·findById를 부르지 않고 해제 뒤에만 부른다', async () => {
+      const character = makeCharacter('char-1')
+      h = makeHarness(character)
+      const gate = deferred()
+      h.whenUnfenced.mockImplementation(() => gate.promise)
+
+      const entry = createLiveCharacterEntry(h.deps)
+      let settled = false
+      const pendingHydrate = entry.hydrate('char-1').then((r) => {
+        settled = true
+        return r
+      })
+      // 마이크로태스크를 충분히 비워도 대기 중이어야 한다.
+      for (let i = 0; i < 10; i++) await Promise.resolve()
+
+      expect(h.whenUnfenced).toHaveBeenCalledTimes(1)
+      expect(h.whenUnfenced).toHaveBeenCalledWith('char-1')
+      expect(h.peekPendingCharacter).not.toHaveBeenCalled()
+      expect(h.peekPendingObjects).not.toHaveBeenCalled()
+      expect(h.findById).not.toHaveBeenCalled()
+      expect(settled).toBe(false)
+
+      gate.resolve()
+      const result = await pendingHydrate
+
+      expect(h.peekPendingCharacter).toHaveBeenCalledWith('char-1')
+      expect(h.peekPendingObjects).toHaveBeenCalledTimes(1)
+      expect(h.findById).toHaveBeenCalledWith('char-1')
+      expect(result.character._id).toBe('char-1')
+      // 순서: fence 대기 → peek → findById.
+      const waitOrder = h.whenUnfenced.mock.invocationCallOrder[0]!
+      const peekOrder = h.peekPendingCharacter.mock.invocationCallOrder[0]!
+      const findOrder = h.findById.mock.invocationCallOrder[0]!
+      expect(waitOrder).toBeLessThan(peekOrder)
+      expect(peekOrder).toBeLessThan(findOrder)
+    })
+
+    it('레지스트리 엔트리가 있으면 whenUnfenced를 부르지 않는다(grace 재접속은 대기 대상 아님)', async () => {
+      const character = makeCharacter('char-1')
+      h = makeHarness(character)
+      const live: LiveCharacter = { character, inventory: [] }
+      h.registry.register(live)
+
+      const entry = createLiveCharacterEntry(h.deps)
+      const result = await entry.hydrate('char-1')
+
+      expect(result).toBe(live)
+      expect(h.whenUnfenced).not.toHaveBeenCalled()
+      expect(h.findById).not.toHaveBeenCalled()
+    })
+
+    it('대기 중 다른 경로로 등록되면 그 엔트리를 반환하고 peek·findById를 부르지 않는다(D-G 1)', async () => {
+      const character = makeCharacter('char-1')
+      h = makeHarness(character)
+      const gate = deferred()
+      h.whenUnfenced.mockImplementation(() => gate.promise)
+
+      const entry = createLiveCharacterEntry(h.deps)
+      const pendingHydrate = entry.hydrate('char-1')
+      await Promise.resolve()
+
+      const registered: LiveCharacter = { character: { ...character, gold: 777 }, inventory: [] }
+      h.registry.register(registered)
+      gate.resolve()
+
+      const result = await pendingHydrate
+      expect(result).toBe(registered)
+      expect(h.peekPendingCharacter).not.toHaveBeenCalled()
+      expect(h.findById).not.toHaveBeenCalled()
+      expect(h.hydrateInventory).not.toHaveBeenCalled()
     })
   })
 

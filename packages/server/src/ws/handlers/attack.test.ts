@@ -121,8 +121,11 @@ describe('createAttackHandler — 쿨다운 게이트', () => {
 // ── 대상 해석 ────────────────────────────────────────────────────────────────
 
 describe('createAttackHandler — 대상 해석', () => {
-  it('몬스터가 없고 사람이 잡히면 사람 공격 거부 메시지를 낸다', () => {
-    const { handler } = setup({ others: [makeCharacter({ _id: 'char-2', name: '타이' })] })
+  it('몬스터가 없고 사람이 잡히면 PvP 게이트의 선악 거부 문구를 낸다', () => {
+    const { handler } = setup({
+      others: [makeCharacter({ _id: 'char-2', name: '타이' })],
+      othersInCombat: true,
+    })
 
     const events = run(handler, attackCommand('타이'))
 
@@ -130,27 +133,31 @@ describe('createAttackHandler — 대상 해석', () => {
     expect(events[0]).toMatchObject({
       type: 'error',
       code: 'rule_rejected',
-      message: '아직 사람은 공격할 수 없습니다',
+      message: '당신은 선하다는걸 아세요.',
     })
   })
 
-  it('사람 대상 거부는 checkPvpGate·initiateAttack을 부르지 않는다', () => {
-    const { handler } = setup({ others: [makeCharacter({ _id: 'char-2', name: '타이' })] })
+  it('사람 대상은 checkPvpGate·initiateAttack을 거친다', () => {
+    const { handler } = setup({
+      others: [makeCharacter({ _id: 'char-2', name: '타이' })],
+      othersInCombat: true,
+    })
 
     const events = run(handler, attackCommand('타이'))
 
     // 거부가 실제로 일어났음을 먼저 고정한다(핸들러가 아무 일도 안 해도 통과하는 것을 막는다).
     expect(events[0]).toMatchObject({ code: 'rule_rejected' })
-    expect(vi.mocked(checkPvpGate)).not.toHaveBeenCalled()
-    expect(vi.mocked(initiateAttack)).not.toHaveBeenCalled()
+    expect(vi.mocked(checkPvpGate)).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(initiateAttack)).toHaveBeenCalledTimes(1)
   })
 
-  it('자기 자신을 지목해도 사람 공격 거부로 떨어진다 (별도 자기 제외 게이트 없음)', () => {
+  it('자기 자신을 지목하면 미해석 거부 문구를 내고 게이트를 부르지 않는다 (D3)', () => {
     const { handler } = setup({})
 
     const events = run(handler, attackCommand('테스토스'))
 
-    expect(events[0]).toMatchObject({ message: '아직 사람은 공격할 수 없습니다' })
+    expect(events[0]).toMatchObject({ message: '그런 것이 여기에 없습니다' })
+    expect(vi.mocked(initiateAttack)).not.toHaveBeenCalled()
   })
 
   it('몬스터·사람 모두 못 찾으면 미해석 거부 메시지를 낸다', () => {
@@ -443,7 +450,7 @@ describe('createAttackHandler — 은신 해제', () => {
       '고블린',
     ],
     ['대상 미해석', {}, '없는것'],
-    ['사람 지목 거부', { others: [makeCharacter({ _id: 'char-2', name: '조력자' })] }, '조력자'],
+    ['자기 지목', {}, '테스토스'],
   ])('%s은 은신을 풀지 않는다', (_label, opts, target) => {
     const h = setup({ character: hiddenAttacker(), creatures: [makeToughCreature()], ...opts })
 
