@@ -74,7 +74,11 @@ export function buildGameCommandDeps(
     door: assembleDoorDeps(wiring.castDeps, wiring.itemDeps, wiring.pickCooldowns),
     shop: assembleShopDeps(wiring.castDeps, wiring.itemDeps, wiring.resolveRoomById),
     merchant: assembleMerchantDeps(wiring.castDeps, wiring.itemDeps, wiring.objectTemplates),
-    info: assembleInfoDeps(wiring.castDeps, wiring.moveDeps.tryMoveDeps.currentHour),
+    info: assembleInfoDeps(
+      wiring.castDeps,
+      wiring.moveDeps.tryMoveDeps.currentHour,
+      wiring.resolveRoomById,
+    ),
     inventory: wiring.inventoryDeps,
     flee: wiring.fleeDeps,
     hide: wiring.hideDeps,

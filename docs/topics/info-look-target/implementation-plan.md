@@ -78,38 +78,39 @@
 - **Done**: ef580bf93b6b616e01bd0ac6e8e7b808ebbb3098
 - **Commit**: `feat(server): 봐 명령의 아이템·생물 판정 순수 함수를 더한다`
 
-### [ ] Story 3: 봐 명령 와이어 계약과 프로토콜 버전을 올린다
+### [x] Story 3: 봐 명령 와이어 계약과 프로토콜 버전을 올린다
 - **Type**: tdd
 - **Goal**: `info:query{action:'look'}`, `info:result{action:'look', kind}` 세 모양, `info:observed`를 shared 계약에 추가하고 `world:room` 필드 묶음을 공용 `RoomView` shape로 뽑으며 `PROTOCOL_VERSION`을 올린다(스펙 Goal 1·3·8, §3.3, P1·P2·P7).
 - **Tasks**:
-  - [ ] T3.1 — Extract shared roomViewShape and reuse it in world:room
+  - [x] T3.1 — Extract shared roomViewShape and reuse it in world:room
     - 새 파일 `packages/shared/src/protocol/roomView.ts`: `roomViewShape`(`roomId`·`name`·`longDesc`·`exits`·`occupants`·`items`·`creatures`, 현재 `events.ts:213-226`의 제약 그대로)와 `roomViewSchema = z.strictObject(roomViewShape)`를 export한다.
     - `events.ts`의 `world:room` 멤버는 `z.strictObject({ type: literal('world:room'), ...roomViewShape, refresh })`로 바꾼다(와이어 불변). `events.ts`는 상한 근처라 줄 수를 늘리지 않는다.
-  - [ ] T3.2 — Add look variant to info:query command union
+  - [x] T3.2 — Add look variant to info:query command union
     - `commands.ts`의 info `discriminatedUnion('action')`에 `z.strictObject({ action: z.literal('look'), ...infoTargetShape })`를 더한다(빈 `target` 허용 = 인자 없는 봐, 상한 32·서수 1..99는 기존 shape).
-  - [ ] T3.3 — Add nested look result union and info:observed schema in infoEvents.ts
+  - [x] T3.3 — Add nested look result union and info:observed schema in infoEvents.ts
     - look room: `{type, action:'look', kind:'room', view: roomViewSchema}`.
     - look item: `{type, action:'look', kind:'item', name: string(min 1), description: string, goodGlow: bool, evilGlow: bool, contents: string[] | null, weaponClass: enum(sharp|thrust|blunt|pole|missile) | null, condition: enum(broken|worn) | null}`.
     - look creature: `{type, action:'look', kind:'creature', subject: enum(monster|self|player), name: string(min 1), mirror: bool, male: bool, description: string, glow: enum(red|blue) | null, wound: enum(light|several|many|serious|dying) | null, angry: bool, fighting: strictObject{you: literal(true)} | strictObject{name: string(min 1)} | null, consider: int(−4..4) | null, equipment: strictObject{slot: int(0..19), name: string}[]}` + refine(`consider === null` ⇔ `subject === 'player'`).
     - 세 멤버를 `z.discriminatedUnion('kind', …)`로 묶어 `infoResultEventSchema` 멤버 목록 끝에 더한다(P1). 기존 compare·status·time 멤버는 건드리지 않는다.
     - `infoObservedEventSchema`를 export하고 `events.ts` 유니온의 `infoResultEventSchema` 다음 줄에 등록, `protocol/index.ts`에서 export한다(P2).
-  - [ ] T3.4 — Bump PROTOCOL_VERSION to the next value after develop
+  - [x] T3.4 — Bump PROTOCOL_VERSION to the next value after develop
     - `version.ts`를 develop 현재 값 + 1(지금은 37)로, `version.test.ts` 기대값을 같은 값으로 고친다(P7).
-  - [ ] T3.5 — Update contract tests that asserted look was rejected
+  - [x] T3.5 — Update contract tests that asserted look was rejected
     - `commands.info.test.ts:62`(`action:'look'` 거부 단언)를 수용 케이스로 바꾸고, look 수용(빈 target·서수·id)·거부(target 33자·ordinal 0/100·알 수 없는 키) 케이스를 더한다.
     - `infoEvents.test.ts:104`(`action:'look'` 거부 단언)를 "kind 없는 look 거부"로 바꾸고, 세 kind 수용 케이스와 거부 케이스(다른 kind의 필드, `consider` 5, player인데 consider 정수, monster인데 consider null, `fighting:{you:false}`, equipment slot 20, item `weaponClass:'axe'`)를 더한다.
     - `info:observed` 수용(`target` 문자열·null)·거부(빈 actor) 케이스를 더한다.
-  - [ ] T3.6 — Keep client exhaustive maps and describeInfoEvent compiling
+  - [x] T3.6 — Keep client exhaustive maps and describeInfoEvent compiling
     - `combatLogFilter.ts`·`errorLifetime.ts`에 `'info:observed': false`를 더하고 각 테스트의 전체 키 목록·샘플 이벤트에 반영한다(P2).
     - `describeInfoEvent.ts`의 마지막 분기를 `if (event.action === 'time') return describeTime(event)`로 바꾸고 그 밖(look)은 `undefined`를 돌려준다(Story 5에서 채운다, P9).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/commands.info.test.ts src/protocol/infoEvents.test.ts src/protocol/version.test.ts` 통과
-  - [ ] `infoEvents.test.ts`에 look 세 kind(`room`·`item`·`creature`) 수용 케이스가 각각 1건 이상 있다
-  - [ ] `PROTOCOL_VERSION`이 develop의 현재 값보다 정확히 1 크다(`git show develop:packages/shared/src/protocol/version.ts`와 비교)
-  - [ ] 기존 `world:room` 계약·생산자 테스트(서버 `roomView.test.ts` 포함)가 수정 없이 통과한다 — `world:room` 와이어 불변 보존
-  - [ ] 기존 compare·status·time 계약 테스트가 수정 없이 통과한다 — 기존 info 멤버 보존
-  - [ ] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과(client 포함)
-  - [ ] `git diff --name-only -- legacy/muhan packages/port` 출력이 비어 있다
+  - [x] `pnpm --filter shared exec vitest run src/protocol/commands.info.test.ts src/protocol/infoEvents.test.ts src/protocol/version.test.ts` 통과
+  - [x] `infoEvents.test.ts`에 look 세 kind(`room`·`item`·`creature`) 수용 케이스가 각각 1건 이상 있다
+  - [x] `PROTOCOL_VERSION`이 develop의 현재 값보다 정확히 1 크다(`git show develop:packages/shared/src/protocol/version.ts`와 비교)
+  - [x] 기존 `world:room` 계약·생산자 테스트(서버 `roomView.test.ts` 포함)가 수정 없이 통과한다 — `world:room` 와이어 불변 보존
+  - [x] 기존 compare·status·time 계약 테스트가 수정 없이 통과한다 — 기존 info 멤버 보존
+  - [x] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과(client 포함)
+  - [x] `git diff --name-only -- legacy/muhan packages/port` 출력이 비어 있다
+- **Done**: 44257a9a9dccd7af51a7be4beded2edaeaead0a2
 - **Commit**: `feat(shared): 봐 명령 info:query·info:result·info:observed 계약을 더한다`
 
 ### [ ] Story 4: 봐 명령 서버 핸들러와 관찰 통지를 연결한다
