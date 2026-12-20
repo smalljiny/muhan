@@ -80,7 +80,7 @@ resolver 5종이 읽는 필드의 합집합. 각 필드는 이미 합성된 유�
 진입점은 둘이다.
 
 - **`effectiveStatsAt(character, now)`** — `isSelfBuffActive`로 활성 기술을 골라 base 5-튜플에 stat별로 더한 **새** 튜플을 돌려준다(활성 기술이 없어도 base와 같은 값의 새 배열, 입력 불변). 시각이 있는 규칙 지점과 표시(`character:stats`·`progress:trained`의 `stats`)가 쓴다.
-- **`selfBuffStatModifiers(flags)`·`effectiveStatFromFlags`**(server `combat/selfBuffModifiers.ts`) — 시각을 읽지 않는 전투 조립 경로(`buildStatContext`·`toPlayerCombatState`)가 `projectBuffFlags`가 세운 비트에서 가산을 고른다. 두 경로의 활성 판정은 같은 함수(`isSelfBuffActive`)다.
+- **`selfBuffStatModifiersFromFlags(flags)`·`effectiveStatFromFlags`**(server `combat/selfBuffModifiers.ts`) — 시각을 읽지 않는 전투 조립 경로(`buildStatContext`·`toPlayerCombatState`)가 `projectBuffFlags`가 세운 비트에서 가산을 고른다. 두 경로의 활성 판정은 같은 함수(`isSelfBuffActive`)다.
 
 `effectiveStat`은 clamp가 없어 활보법 중 민첩이 18을 넘을 수 있고, 조회 표(`bonusOf`)가 `[0,63]`으로 clamp한다. resolver 산술은 바뀌지 않고 입력 context의 `effective*` 값만 달라진다. 능력치 성장(레벨업·승급·약병 +1)은 base `stats`에 쓰고 유효값을 쓰지 않는다. 맷집은 다섯 기술이 바꾸지 않으므로 base를 그대로 읽는다.
 

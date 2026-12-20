@@ -82,7 +82,7 @@ selfBuffs: z
 | 파일 | 역할 |
 |---|---|
 | `packages/server/src/combat/selfBuff.ts` | 순수 판정 `judgeSelfBuff`(거부 문구 또는 성공률), 거부 문구 상수 `SELF_BUFF_CLASS_REJECT`·`SELF_BUFF_IN_USE_REJECT`·`SELF_BUFF_NO_WEAPON_REJECT` |
-| `packages/server/src/combat/selfBuffModifiers.ts` | 기술 ↔ 비트 매핑 `SELF_BUFF_FLAG`, flags → 가산(`selfBuffStatModifiers`·`effectiveStatFromFlags`·`selfBuffThacoDelta`) |
+| `packages/server/src/combat/selfBuffModifiers.ts` | 기술 ↔ 비트 매핑 `SELF_BUFF_FLAG`, flags → 가산(`selfBuffStatModifiersFromFlags`·`effectiveStatFromFlags`·`selfBuffThacoDelta`) |
 | `packages/server/src/ws/handlers/selfBuff.ts` | `createSelfBuffHandler` — `skill:selfBuff` 핸들러 |
 | `packages/server/src/ws/selfBuffDeps.ts` | `SelfBuffHandlerDeps`, `assembleSelfBuffDeps(upDmgDeps)` — 잠력격발 deps에서 레지스트리·마킹·시계·방·이름·송신·투명 필터·로거·굴림(`upDmgRng` = `mrand(1,100)`)·만료 루틴을 같은 참조로 고른다. `liveWorldWiring.ts`를 고치지 않기 위해서다 |
 | `packages/server/src/ws/upDmgExpiry.ts` | 만료 정리 루틴. 잠력격발과 다섯 기술을 함께 정리한다 |

@@ -246,7 +246,7 @@ toPlayerCombatState(character, effectiveContext, weaponDamage, flags: string): P
 |---|---|---|
 | `combat/resolveAttack.ts`의 `multiAttackCount` | `PUPDMG` | 비트가 서면 무적(class 9) 레벨 100 초과·초인(class 10) 이상이 다중공격을 한다. 비트가 없으면 굴림 없이 1타다. 와이어 `combat:attacked.attacks`는 배열이라 타수가 늘어도 프로토콜 형태는 같다 |
 | `combat/attackStats.ts`의 `playerBaseDamage` | `PUPDMG` | 맨손 `pdice`에 5를 더한다. 무기 분기는 바뀌지 않는다 |
-| `combat/selfBuffModifiers.ts`의 `selfBuffStatModifiers`·`selfBuffThacoDelta`(전투 조립 `buildStatContext`·`toPlayerCombatState`) | `PHASTE`·`PPRAYD`·`PPOWER`·`PSLAYE`·`PMEDIT` | 시각을 읽지 않는 전투 조립 경로가 flags 비트로 가산을 고른다. 활보법은 민첩 +15, 신원법은 신앙심 +5, 기공집결은 힘 +3, 참선은 지식 +3이고 살기충전은 THAC0 −3이다. 가산 값은 shared `SELF_BUFF_RULES`가 소유한다. 상세는 [class-skills.md](class-skills.md)를 따른다 |
+| `combat/selfBuffModifiers.ts`의 `selfBuffStatModifiersFromFlags`·`selfBuffThacoDelta`(전투 조립 `buildStatContext`·`toPlayerCombatState`) | `PHASTE`·`PPRAYD`·`PPOWER`·`PSLAYE`·`PMEDIT` | 시각을 읽지 않는 전투 조립 경로가 flags 비트로 가산을 고른다. 활보법은 민첩 +15, 신원법은 신앙심 +5, 기공집결은 힘 +3, 참선은 지식 +3이고 살기충전은 THAC0 −3이다. 가산 값은 shared `SELF_BUFF_RULES`가 소유한다. 상세는 [class-skills.md](class-skills.md)를 따른다 |
 | `ws/handlers/itemUseSpecialPotion.ts`의 약병(`pdice 4`) | 활성 기술(`activeSelfBuffs`) | 상한 `total_st`에 활보법 15·기공집결 3·참선 3·신원법 3을 더한다. 살기충전은 더하지 않는다. 비트가 아니라 `selfBuffs`를 직접 읽는다 |
 | `combat/pvp.ts`의 `checkPvpGate` | `PCHAOS`·`PFAMIL` | 두 비트가 근접 공격의 사람 대상 게이트 입력이다. 피해자 비트는 공격 직전 `refreshCombatState`로 다시 합성한 값을 읽는다. PCHAOS는 특수 물약(`chaos` 토글)이나 생성 인터뷰의 "악" 선택으로 켜진다 |
 
