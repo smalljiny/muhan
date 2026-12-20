@@ -208,36 +208,37 @@
   색은 빼고 그린다. (#202)
   ```
 
-### [ ] Story 5: 입력란에서 누구·사용자검색을 해석한다
+### [x] Story 5: 입력란에서 누구·사용자검색을 해석한다
 - **Type**: tdd
 - **Goal**: 웹 명령 줄 `[l] 누구`·`<이름> 사용자검색`을 `info:query` who·whois로 풀고, 40자를 넘는 이름은 로컬에서 원문으로 거부한다.
 - **Tasks**:
-  - [ ] T5.1 — Write failing tests for interpretWhoCommand
+  - [x] T5.1 — Write failing tests for interpretWhoCommand
     - 새 파일 `packages/client/src/commandLine/interpretWhoCommand.test.ts`(`tokenizeCommandLine`으로 만든 입력을 넘긴다)
     - who: `누구` → `long:false`, `l 누구`·`L 누구` → `long:true`, `l 3 누구`(서수가 붙은 인자 하나) → `long:true`, `l x 누구`·`ll 누구`·`x 누구` → `long:false`. 명령에 `target`·`ordinal`이 없다
     - whois: `사용자검색` → `target:''`, `철수 사용자검색` → `target:'철수'`, `Alice 사용자검색` → 토크나이저가 소문자로 바꾼 `'alice'`, `철수 2 사용자검색` → `target:'철수'`(서수를 싣지 않음), `철수 영희 사용자검색` → 첫 인자만
     - 40자 이름 → 명령, 41자 이름 → `reject('현재 이용중이 아닙니다.')`
     - `WHOIS_TARGET_MAX`와 와이어 계약 일치: `clientCommandSchema`가 40자 whois를 수락하고 41자를 거부한다(P5)
     - `interpretCommandLine.test.ts`에 `누구`·`l 누구`·`철수 사용자검색`이 각각 who·whois 명령으로 풀리는 진입점 케이스 3건을 더한다
-  - [ ] T5.2 — Implement interpretWhoCommand.ts
+  - [x] T5.2 — Implement interpretWhoCommand.ts
     - 새 파일 `packages/client/src/commandLine/interpretWhoCommand.ts`. `WHO_LOCAL_REJECT = { whoisNotFound: '현재 이용중이 아닙니다.' }`, `WHOIS_TARGET_MAX = 40`, `interpretWhoCommand(handler: 'who' | 'whois', parsed)`
     - who의 `long`은 `parsed.args.length === 1 && parsed.args[0].word === 'l'`(토크나이저가 ASCII를 이미 소문자로 바꾼다, 원본 command1.c:461)
     - whois는 첫 인자의 `word`를 서수 해석 없이 보낸다. `word.length > WHOIS_TARGET_MAX`면 로컬 거부
     - 머리 주석에 원본 위치(c5:390·512·517-518)와 로컬 거부가 서버의 실명 검사를 건너뛰는 차이를 단다
-  - [ ] T5.3 — Extend InfoHandler and delegate from interpretInfoCommand
+  - [x] T5.3 — Extend InfoHandler and delegate from interpretInfoCommand
     - `interpretInfoCommand.ts`의 `InfoHandler`에 `'who' | 'whois'`를 더하고 함수 첫머리에서 `interpretWhoCommand`로 위임한다. `TARGETED_SPECS`의 키 타입을 `Exclude<InfoHandler, 'prt_time' | 'who' | 'whois'>`로 좁힌다. compare·status·time 해석과 `INFO_LOCAL_REJECT`는 바꾸지 않는다
-  - [ ] T5.4 — Register who and whois in the command-line HANDLERS map
+  - [x] T5.4 — Register who and whois in the command-line HANDLERS map
     - `interpretCommandLine.ts`의 `HANDLERS`에 `['who', (parsed) => interpretInfoCommand('who', parsed)]`·`['whois', (parsed) => interpretInfoCommand('whois', parsed)]`를 더한다. `oracleVerbTable.ts`의 `누구`·`사용자검색` 항목(handler `who`·`whois`)은 이미 있어 바꾸지 않는다
-  - [ ] T5.5 — Add an App-level test from typed line to rendered result
+  - [x] T5.5 — Add an App-level test from typed line to rendered result
     - 새 파일 `packages/client/src/App.infoWho.test.tsx`(`App.info.test.tsx` 선례): `l 누구` 입력이 `{type:'info:query', action:'who', long:true}`를 보내고, 서버가 보낸 who `info:result`가 이벤트 로그에 머리줄·꼬리말이 든 pre-wrap 행으로 보이며, 41자 사용자검색은 명령을 보내지 않고 "현재 이용중이 아닙니다."를 보인다
-  - [ ] T5.6 — Verify the oracle, port, and generated data stay unchanged
+  - [x] T5.6 — Verify the oracle, port, and generated data stay unchanged
 - **Completion Criteria**:
-  - [ ] T5.1의 새 테스트가 구현 전에 실패하는 것을 확인했다(RED)
-  - [ ] `pnpm --filter client test`가 exit 0이고 `interpretWhoCommand.test.ts`의 who 여섯 입력·whois 다섯 입력·40/41자 경계·스키마 교차 단언, `interpretCommandLine.test.ts` 진입점 3건, `App.infoWho.test.tsx`를 포함한다
-  - [ ] 기존 `interpretInfoCommand.test.ts`·`interpretCommandLine.test.ts`·`App.info.test.tsx` 케이스가 기대값 변경 없이 통과한다
-  - [ ] `git diff --name-only -- packages/client/src/commandLine/oracleVerbTable.ts packages/client/src/commandLine/tokenizeCommandLine.ts`가 비어 있다
-  - [ ] `pnpm --filter client type-check`와 `pnpm --filter client lint`가 exit 0이다
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world`가 비어 있다
+  - [x] T5.1의 새 테스트가 구현 전에 실패하는 것을 확인했다(RED)
+  - [x] `pnpm --filter client test`가 exit 0이고 `interpretWhoCommand.test.ts`의 who 여섯 입력·whois 다섯 입력·40/41자 경계·스키마 교차 단언, `interpretCommandLine.test.ts` 진입점 3건, `App.infoWho.test.tsx`를 포함한다
+  - [x] 기존 `interpretInfoCommand.test.ts`·`interpretCommandLine.test.ts`·`App.info.test.tsx` 케이스가 기대값 변경 없이 통과한다
+  - [x] `git diff --name-only -- packages/client/src/commandLine/oracleVerbTable.ts packages/client/src/commandLine/tokenizeCommandLine.ts`가 비어 있다
+  - [x] `pnpm --filter client type-check`와 `pnpm --filter client lint`가 exit 0이다
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world`가 비어 있다
+- **Done**: 013f6bb1962b8ec337e5ef7f09342deeb7191571
 - **Commit**: `feat(client): 입력란에서 누구·사용자검색 명령을 해석한다`
   ```
   [l] 누구는 인자가 정확히 l 하나일 때 상세 목록(long)을 요청하고,
