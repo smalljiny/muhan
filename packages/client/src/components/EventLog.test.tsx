@@ -290,12 +290,29 @@ describe('EventLog chat:said speaker element', () => {
     expect(item).toHaveTextContent('[말] 누군가: 쉿')
   })
 
-  it('uses the channel name as the label for non-say channels', () => {
+  it('uses the Korean channel label for non-say channels', () => {
     render(<EventLog events={logged([chatSaid('yell', '가람', '어이')])} />)
 
     const item = screen.getByRole('listitem')
-    expect(item).toHaveTextContent('[yell] 가람: 어이')
+    expect(item).toHaveTextContent('[외침] 가람: 어이')
     expect(within(item).getByTestId('chat-speaker')).toHaveTextContent(/^가람$/)
+  })
+
+  it('renders tell and yell-echo results as plain sentence rows', () => {
+    render(
+      <EventLog
+        events={logged([
+          { type: 'chat:told', speakerName: '철수', text: '안녕' },
+          { type: 'chat:yellEchoed', text: '도와줘' },
+        ])}
+      />,
+    )
+
+    const items = screen.getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(items[0]).toHaveTextContent('철수이(가) 당신에게 "안녕"라고 이야기합니다.')
+    expect(items[1]).toHaveTextContent('누군가가 "도와줘!"라고 외쳤습니다.')
+    expect(screen.queryByTestId('chat-speaker')).toBeNull()
   })
 })
 

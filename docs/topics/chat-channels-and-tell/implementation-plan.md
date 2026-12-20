@@ -425,11 +425,11 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 7: 이야기·대답·듣기거부
+### [x] Story 7: 이야기·대답·듣기거부
 - **Type**: tdd
 - **Goal**: `chat:tell`·`chat:reply`가 §1.1.1 이야기 1~9·대답 1~7을 판정하고, 대상에게 `chat:told`, 발신자에게 `chat:tellSent`를 낸다. `chat:ignore`가 듣기거부 1~4를 한다. 대답 상대와 거부 목록은 접속 단위 상태에 둔다(G4, D9·D16·D17·D18).
 - **Tasks**:
-  - [ ] T7.1 — Write failing tests for tellTarget, ignoreList, and registry order
+  - [x] T7.1 — Write failing tests for tellTarget, ignoreList, and registry order
     - `chat/tellTarget.test.ts`(스펙 §3.10):
       - 완전 일치가 앞선 접두 일치보다 우선한다.
       - 접두 일치가 둘이면 뒤 항목이다.
@@ -442,10 +442,10 @@ Story 순서의 근거:
       - 입력 배열은 불변이다.
       - 목록 문자열 두 형태(`듣기 거부된 사용자: a, b.`·`… 없음.`)는 이벤트가 `names`만 싣기 때문에 서버에 두지 않고, Story 8 `describeChatEvent.test.ts`가 단언한다.
     - `world/liveCharacterRegistry.test.ts`(OQ1 고정): 같은 키를 다시 `register`해도 `list()` 순서가 유지된다. `remove` 뒤 `register`하면 끝으로 간다.
-  - [ ] T7.2 — Implement chat/tellTarget.ts and chat/ignoreList.ts
+  - [x] T7.2 — Implement chat/tellTarget.ts and chat/ignoreList.ts
     - `findTellTarget<T>(entries, query, senderClass, view: (e) => { name; dmInvisible })`. 이름 비교는 `info/whoList.ts`의 ASCII fold 규칙과 같다. 그 fold 함수를 export해 재사용하고, 새 비교 함수를 만들지 않는다. 머리 주석에 c4:409-420과 D16(이름 규칙을 통합하지 않는 이유)을 적는다.
     - `ignoreList.ts`: `toggleIgnored`·`isIgnored`, 순수 함수다.
-  - [ ] T7.3 — Write failing tests for tell, reply, ignore handlers and routing
+  - [x] T7.3 — Write failing tests for tell, reply, ignore handlers and routing
     - `ws/handlers/tell.test.ts`:
       - 판정 순서별 원문: 대상 없음/빈 target → 투명(class < DM, 발신자 PDINVI 없음) → `noTells`(class < DM) → 거부 목록 → 빈 본문 → 침묵. 문구는 `누구에게 말을 전하시려구요?` → 같은 문구 → `<대상>님은 이야기 듣기 거부 상태입니다.` → `<대상>님은 이야기 거부중입니다.`(D17) → `무슨 말을 전하시려구요?` → `당신은 말을 할 수 없습니다.`이다.
       - DM 발신자는 투명·`noTells`를 통과한다.
@@ -467,7 +467,7 @@ Story 순서의 근거:
       - 연결 없음은 `error{internal}`이다.
       - 새 연결(같은 캐릭터 재로그인) 뒤에는 목록이 비어 있다.
     - `ws/router.social.test.ts`: `chat:tell`·`chat:reply`·`chat:ignore` 등록/미등록을 확인한다.
-  - [ ] T7.4 — Implement tell, reply, and ignore handlers and register them
+  - [x] T7.4 — Implement tell, reply, and ignore handlers and register them
     - `chat/chatMessages.ts`에 `TELL_MESSAGES`·`IGNORE_MESSAGES`를 더한다.
     - `ws/handlers/tell.ts`(신규):
       - `createTellHandler`·`createReplyHandler`를 둔다. 후보는 `liveRegistry.list()`에서 `resolveConnection(id) !== undefined`인 엔트리다.
@@ -476,7 +476,7 @@ Story 순서의 근거:
       - 머리 주석에 도청(순서 10) 미이식(D10)과 에코 고정(D18)을 적는다.
     - `ws/handlers/ignore.ts`(신규): §3.5 듣기거부.
     - `ws/router.ts` 등록 블록(`social` 아래)에 세 명령을 더한다.
-  - [ ] T7.5 — Add a live-world tell and reply integration test
+  - [x] T7.5 — Add a live-world tell and reply integration test
     - 새 `ws/tellLiveWorld.integration.test.ts`(pluginLiveWorld 하네스):
       - A가 `chat:tell{target: B 이름의 소문자 접두, text}`를 보내면 B는 `chat:told{speakerName: A}`를 받고 A는 `chat:tellSent`를 받는다.
       - B의 `chat:reply`는 A에게 `chat:told`로 간다.
@@ -484,13 +484,14 @@ Story 순서의 근거:
       - B가 `character:setOption{option: 'tells'}` 뒤에는 `<B>님은 이야기 듣기 거부 상태입니다.`이다.
     - 두 번째 계정 제약이 있으면 Story 5와 같은 대체 단언을 쓰고 보고서에 적는다.
 - **Completion Criteria**:
-  - [ ] T7.1·T7.3 테스트를 구현 전에 실행해 실패(RED)를 확인했다. 구현 뒤 `pnpm --filter server exec vitest run src/chat/tellTarget.test.ts src/chat/ignoreList.test.ts src/world/liveCharacterRegistry.test.ts src/ws/handlers/tell.test.ts src/ws/handlers/ignore.test.ts src/ws/router.social.test.ts src/ws/tellLiveWorld.integration.test.ts`가 exit 0이다
-  - [ ] `grep -cE "registry.set\('chat:(global|tell|reply|ignore)'" packages/server/src/ws/router.ts`가 `4`를 출력한다
-  - [ ] 영문 거부 문구를 쓰지 않는다(D17) — `grep -rnE 'is ignoring you' packages/server/src --include='*.ts'`가 exit 1이고 출력이 없다
-  - [ ] 도청을 이식하지 않는다(D10) — `grep -nE 'eaves|PEAVES' packages/server/src/ws/handlers/tell.ts`가 exit 1이고 출력이 없다
-  - [ ] `liveCharacterRegistry.ts` 무변경 — `git diff --exit-code --name-only HEAD -- packages/server/src/world/liveCharacterRegistry.ts`가 exit 0이고 출력이 없다
-  - [ ] `pnpm --filter server type-check`·`lint`·`test`가 exit 0이다
-  - [ ] 공통 지침의 줄 수 기준(`router.ts` ≤ 460)과 동결 파일 diff 0 명령을 만족한다
+  - [x] T7.1·T7.3 테스트를 구현 전에 실행해 실패(RED)를 확인했다. 구현 뒤 `pnpm --filter server exec vitest run src/chat/tellTarget.test.ts src/chat/ignoreList.test.ts src/world/liveCharacterRegistry.test.ts src/ws/handlers/tell.test.ts src/ws/handlers/ignore.test.ts src/ws/router.social.test.ts src/ws/tellLiveWorld.integration.test.ts`가 exit 0이다
+  - [x] `grep -cE "registry.set\('chat:(global|tell|reply|ignore)'" packages/server/src/ws/router.ts`가 `4`를 출력한다
+  - [x] 영문 거부 문구를 쓰지 않는다(D17) — `grep -rnE 'is ignoring you' packages/server/src --include='*.ts'`가 exit 1이고 출력이 없다
+  - [x] 도청을 이식하지 않는다(D10) — `grep -nE 'eaves|PEAVES' packages/server/src/ws/handlers/tell.ts`가 exit 1이고 출력이 없다
+  - [x] `liveCharacterRegistry.ts` 무변경 — `git diff --exit-code --name-only HEAD -- packages/server/src/world/liveCharacterRegistry.ts`가 exit 0이고 출력이 없다
+  - [x] `pnpm --filter server type-check`·`lint`·`test`가 exit 0이다
+  - [x] 공통 지침의 줄 수 기준(`router.ts` ≤ 460)과 동결 파일 diff 0 명령을 만족한다
+- **Done**: bfc218c67a3964ec7c1509224a335b2fc62559f7
 - **Commit**: `feat(server): 이야기·대답·듣기거부를 연결한다`
   ```
   이야기는 접속 중인 사람을 이름 완전 일치 우선, 없으면 마지막 접두 일치로
