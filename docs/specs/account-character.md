@@ -37,7 +37,7 @@ E2-1 `characterSchema`에 계정 링크·soft-delete·생성 인터뷰 스칼라
 - `accountId: string().min(1)` — 소유 계정 필수 FK(`account._id`).
 - `status: enum(['active','deleted']).default('active')` + `deletedAt: coerce.date().optional()` — soft-delete graveyard 필드.
 - `gender`·`weapon: int().optional()` — 생성 인터뷰가 고른 원시 스칼라. `.default()`가 아닌 `.optional()`이라(deletedAt 선례) 기존 fixture를 깨지 않고 `createCharacter`가 항상 채운다. proficiency[5] 배열 모델링은 E6 담당.
-- `alignment: int()` — **required**. 같은 생성 인터뷰 스칼라지만 gender·weapon과 달리 필수다: 학습 게이트(study OGOODO/OEVILO)와 전투 상태(`PlayerCombatState.alignment`)가 매 판정마다 값을 요구해, 값이 없는 것을 허용하면 소비 지점마다 폴백이 흩어진다. v5 이하 문서는 load 직전 `backfillCharacterV6`가 중립 sentinel `0`으로 시딩한다. 생성 경로(`FirebaseSessionAuthAdapter`)는 인터뷰 선택값을 그대로 싣는다 — 여기에 `?? undefined` 같은 선택 필드 관용을 도입하면 insert 경로의 `characterSchema.parse`가 throw한다. 값 범위 제약(`.min().max()`)은 의도적으로 두지 않으며 도메인 강제는 상류 `sessionFsm`의 `refine(1|2)`이 담당한다. 성향 시스템(`-1000..+1000`) 모델링은 [#123](https://github.com/smalljiny/muhan/issues/123) 담당이다 — 상세는 [character-flags.md](character-flags.md).
+- `alignment: int().min(-1000).max(1000)` — **required**. 원본 성향 스칼라이며 gender·weapon과 달리 필수다: 학습 게이트(study OGOODO/OEVILO)와 전투 상태(`PlayerCombatState.alignment`)가 매 판정마다 값을 요구해, 값이 없는 것을 허용하면 소비 지점마다 폴백이 흩어진다. 인터뷰가 고르는 값이 아니다 — 생성 경로(`FirebaseSessionAuthAdapter`)는 성향을 항상 `0`으로 싣고(command1.c:217) 인터뷰의 선/악 선택(`dto.alignment`, 1=선·2=악)은 `chaos: dto.alignment === 2`로 옮긴다(PvP 동의, command1.c:302-316. 선도 `chaos: false`를 명시한다). 여기에 `?? undefined` 같은 선택 필드 관용을 도입하면 insert 경로의 `characterSchema.parse`가 throw한다. 선택 코드의 도메인 강제는 상류 `sessionFsm`의 `refine(1|2)`이 담당하고, 스키마는 `-1000..+1000` 범위를 강제한다. 구버전 문서는 load 직전 `backfillCharacterV6`(없음→0)·`backfillCharacterV8`(v7 이하→무조건 0)이 맞춘다. 상세는 [character-flags.md](character-flags.md).
 
 ### accountRepository (`packages/server/src/repo/accountRepository.ts`)
 
@@ -85,10 +85,10 @@ E3-2의 `ConnectionState` 핸들러 맵에 `delete` 상태를 더하고, create 
 
 ### 캐릭터 생성 인터뷰 (8단계)
 
-`characterSelect`에서 `CREATE_SENTINEL`로 답하면 `create`로 전이해 8단계 createField 대화를 돈다: 이름→성별(1남/2여)→직업→능력치→주력무기(1~5 도/검/봉/창/궁)→성향(1선/2악)→종족→확정. 각 단계는 `session:reply`의 `promptId`가 현재 step promptId와 일치해야 하고(stale reply 거부) 값을 서버에서 Zod 검증한다.
+`characterSelect`에서 `CREATE_SENTINEL`로 답하면 `create`로 전이해 8단계 createField 대화를 돈다: 이름→성별(1남/2여)→직업→능력치→주력무기(1~5 도/검/봉/창/궁)→선악 선택(PvP 동의, 1선/2악)→종족→확정. 각 단계는 `session:reply`의 `promptId`가 현재 step promptId와 일치해야 하고(stale reply 거부) 값을 서버에서 Zod 검증한다.
 
 - **54pt 포인트바이** — 단일 구조화 문자열(공백 구분 5정수, 순서 str·dex·con·int·piety = characterSchema.stats 튜플 순서)을 한 프롬프트로 받는다(5개 서브 프롬프트 아님). 검증: 5값·각 3~18·합 ≤54. 위반 시 현재 단계 유지(재응답). decimal-only 토큰만 허용(`1e1`·`0x10`·`+5` 스머글링 차단).
-- **종족 보정·확정** — confirm에서 point-buy 검증 **후** 종족 보정을 더한다(`applyRaceModifiers`). **no-clamp** — 보정 후 3~18 재검사 없이 저장한다(as-shipped 동작이며 원작 구현 결함일 수 있다. clamp는 #80의 read-time bonus가 맡는다). 세이브: 종족 보정 stats·gold=500·초기 방·accountId·gender·weapon·alignment. 파생 HP/MP·up_level은 #80로 defer.
+- **종족 보정·확정** — confirm에서 point-buy 검증 **후** 종족 보정을 더한다(`applyRaceModifiers`). **no-clamp** — 보정 후 3~18 재검사 없이 저장한다(as-shipped 동작이며 원작 구현 결함일 수 있다. clamp는 #80의 read-time bonus가 맡는다). 세이브: 종족 보정 stats·gold=500·초기 방·accountId·gender·weapon·chaos(악 선택이면 true)·alignment 0. 파생 HP/MP·up_level은 #80로 defer.
 
 ### 선택·진입·재개
 

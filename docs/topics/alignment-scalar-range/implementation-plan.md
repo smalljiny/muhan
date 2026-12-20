@@ -208,11 +208,11 @@
   몬스터가 다음 tick에 선공 후보로 고른다.
   ```
 
-### [ ] Story 6: 성향 소비처의 known divergence 주석 정리와 경계 테스트
+### [x] Story 6: 성향 소비처의 known divergence 주석 정리와 경계 테스트
 - **Type**: tdd
 - **Goal**: 성향 소비처 7곳의 코드를 바꾸지 않고, `[0,2]` 전제의 known divergence 주석을 지우고 원본 임계값 경계 테스트로 실제 값에서의 동작을 고정한다(목표 4, D9·D10).
 - **Tasks**:
-  - [ ] T6.1 — Add boundary tests for study, wear, use-bounce, PALADIN, aggro, and glow
+  - [x] T6.1 — Add boundary tests for study, wear, use-bounce, PALADIN, aggro, and glow
     - 기존 테스트 파일 끝에 독립 `describe('성향 경계(원본 임계값)')`로 더한다:
       - `magic/learning.test.ts`: OGOODO 비법서 `-101` 실패(`alignment`)·`-100` 통과, OEVILO `101` 실패·`100` 통과, 두 플래그 없는 비법서는 `±1000` 통과.
       - `items/flags.test.ts`(`alignmentAllowed`): OGOODO `-51` 거부·`-50` 허용, OEVILO `51` 거부·`50` 허용.
@@ -221,22 +221,23 @@
       - `combat/aggro.test.ts`: MGAGGR `99` 제외·`100` 후보, MEAGGR `-99` 제외·`-100` 후보.
       - `info/lookCreature.test.ts`: 자신 광채 `-1` red·`0` null·`1` blue, 사람 광채 `-101` null·`-100` blue·`100` blue·`101` null.
     - 코드가 바뀌지 않아 테스트는 처음부터 통과한다. 각 경계마다 해당 비교 연산자를 로컬에서 한 칸 옮기면(예 `< -100` → `<= -100`) 실패하는지 확인하고 되돌린다(커밋하지 않음, 결과를 Story 보고서에 적는다).
-  - [ ] T6.2 — Fix existing tests that relied on the 1-means-good encoding
+  - [x] T6.2 — Fix existing tests that relied on the 1-means-good encoding
     - 1|2를 "선/악"으로 읽던 단언(예: 자신 광채가 `alignment: 1`이라 blue라는 설명·이름)을 실제 스칼라 의미로 고친다. 값 자체가 범위 안이라 통과하는 픽스처(`alignment: 1`/`2`)는 그대로 둔다.
-  - [ ] T6.3 — Remove known divergence comments in consumer modules
+  - [x] T6.3 — Remove known divergence comments in consumer modules
     - `magic/learning.ts:102-110`: known divergence 단락을 지우고 원본 줄 번호를 `magic1.c:305` → `magic1.c:312`로 바로잡는다.
     - `items/flags.ts:96-104`, `ws/handlers/itemUseCommon.ts:205-207`("현 성향 값 범위에서는 발동하지 않는다" 문장), `combat/attackStats.ts:85-95`, `combat/aggro.ts:91-93`의 `[0,2]`·"#123에서 동작" 서술을 지운다. 임계값·코드는 바꾸지 않는다.
-  - [ ] T6.4 — Rewrite the study.ts note on alignment failure item handling
+  - [x] T6.4 — Rewrite the study.ts note on alignment failure item handling
     - `ws/handlers/study.ts:37·102-107`: "현 값 범위가 `[0,2]`라 … 관측되지 않는다" 문장과 `#123` 추적 주석을 지운다. 성향 실패 시 비법서를 인벤에 남기는 차이가 **이제 관측된다**고 적고, 원본의 바닥 이동·화염 문구(magic1.c:314-316)는 와이어 변경(`item:bounced.action`에 `study` 없음)이 필요한 후속으로 둔다(D9). room owner 서술은 사용 튕김이 `bounceUsedItem`으로 바닥 이동을 이미 한다는 현재 사실에 맞춘다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/magic/learning.test.ts src/items/flags.test.ts src/ws/handlers/itemUseCommon.test.ts src/combat/attackStats.test.ts src/combat/aggro.test.ts src/info/lookCreature.test.ts src/ws/handlers/study` 통과(경계 전부)
-  - [ ] 연산자 이동 로컬 실험에서 각 경계 테스트가 실패했다는 기록이 Story 보고서에 있다
-  - [ ] `grep -rnE '\[0,2\]|\[0, 2\]' packages/server/src packages/shared/src --include='*.ts'`가 exit 1, 출력 없음
-  - [ ] `grep -rn '#123' packages/server/src packages/shared/src --include='*.ts'`가 exit 1, 출력 없음
-  - [ ] `git diff -- packages/server/src/magic/learning.ts packages/server/src/items/flags.ts packages/server/src/ws/handlers/itemUseCommon.ts packages/server/src/combat/attackStats.ts packages/server/src/combat/aggro.ts packages/server/src/ws/handlers/study.ts`의 변경 줄이 모두 주석 줄이다 — 리뷰로 확인(소비처 코드 불변)
-  - [ ] `git diff --name-only -- packages/server/src/info/lookCreature.ts`가 빈 출력
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
-  - [ ] 공통 가드: `git diff --name-only -- packages/server/src/ws/liveWorldWiring.ts` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 779, `git diff --name-only -- packages/shared/src/protocol` 빈 출력, `git diff --name-only -- legacy/muhan data/world packages/port` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력
+  - [x] `pnpm --filter server exec vitest run src/magic/learning.test.ts src/items/flags.test.ts src/ws/handlers/itemUseCommon.test.ts src/combat/attackStats.test.ts src/combat/aggro.test.ts src/info/lookCreature.test.ts src/ws/handlers/study` 통과(경계 전부)
+  - [x] 연산자 이동 로컬 실험에서 각 경계 테스트가 실패했다는 기록이 Story 보고서에 있다
+  - [x] `grep -rnE '\[0,2\]|\[0, 2\]' packages/server/src packages/shared/src --include='*.ts'`가 exit 1, 출력 없음
+  - [x] `grep -rn '#123' packages/server/src packages/shared/src --include='*.ts'`가 exit 1, 출력 없음
+  - [x] `git diff -- packages/server/src/magic/learning.ts packages/server/src/items/flags.ts packages/server/src/ws/handlers/itemUseCommon.ts packages/server/src/combat/attackStats.ts packages/server/src/combat/aggro.ts packages/server/src/ws/handlers/study.ts`의 변경 줄이 모두 주석 줄이다 — 리뷰로 확인(소비처 코드 불변)
+  - [x] `git diff --name-only -- packages/server/src/info/lookCreature.ts`가 빈 출력
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] 공통 가드: `git diff --name-only -- packages/server/src/ws/liveWorldWiring.ts` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 779, `git diff --name-only -- packages/shared/src/protocol` 빈 출력, `git diff --name-only -- legacy/muhan data/world packages/port` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력
+- **Done**: 4610d1380cfc9073a9d240062fbf644c67659a6e
 - **Commit**: `test(server): 성향 소비처의 원본 임계값 경계를 실제 값으로 고정한다`
   ```
   연마 ±100, 착용 ±50, 사용 튕김 ±100, PALADIN 0/250, 성향형 선공 ±100,

@@ -35,7 +35,7 @@
 **순수 로직·확장 지점(seam) 수준의 경계**: 이 계층은 규칙(확률 게이트, 공식, 순서, 데이터 계약)까지만
 구현한다. 몬스터 전투 tick과 사망 seam(`fireCreatureDeath`·`firePlayerDeath`)은 production boot에서 조립돼
 있다(아래 "프로덕션 연결"). health-pulse와 특수공격 status 부여도 #189가 연결했다. 아직 조립되지 않은 것은
-성향 실누적, 전리품의 방 floor push다. 선공(aggro) dispatch는 #195가, 플레이어 도망 명령과 자동 도주(PWIMPY·PFEARS)는 #198이 연결했다. 각 함수는 무엇을 반환하는지로 자기 계약을 표현한다. 호출부가
+전리품의 방 floor push다(성향 누적은 사망 seam이 적용한다). 선공(aggro) dispatch는 #195가, 플레이어 도망 명령과 자동 도주(PWIMPY·PFEARS)는 #198이 연결했다. 각 함수는 무엇을 반환하는지로 자기 계약을 표현한다. 호출부가
 없는 것은 결함이 아니라 설계다(`creatureDeath.ts`·`progression/death.ts` 선례).
 
 위치는 `packages/server/src/combat/`이다. 라이브 인스턴스(`CreatureInstance`), RNG, stats-core를 소비하므로
@@ -152,12 +152,11 @@ stale 공격이나 재진입 공격이 사망 뒤에 death seam을 다시 실행
   실제 비트를 읽는다([character-flags.md](character-flags.md)). 주입은 #121이 연결했다 — 진입 등록
   (`ws/liveWorldWiring.ts`)·전투상태 재조립(`ws/refreshCombatState.ts`)·부활(`ws/assembleDeathSeams.ts`)이
   `assemblePlayerCombatState`에 합성 flags를 넘긴다.
-- **PALADIN 성향 보정은 알려진 차이(known-divergence)로 동작하지 않는다**: `alignment`의 실제 값 범위가
-  `[0,2]`(생성 인터뷰의 1|2와 backfill 중립 sentinel 0)라 `<0`·`>250` 두 분기가 모두 거짓이고 항상 `n`을
-  반환한다. 오라클 임계값은 **다시 조정하지 않는다**. 그대로 둬야 E6 성향 시스템(`-1000..+1000`,
-  [#123](https://github.com/smalljiny/muhan/issues/123))을 도입할 때 코드를 고치지 않고 동작한다. 같은
-  이유로 동작하지 않는 게이트가 `aggro.ts`(MGAGGR/MEAGGR), `magic/learning.ts`(study OGOODO/OEVILO),
-  `items/flags.ts`(`alignmentAllowed`)에도 있다.
+- **PALADIN 성향 보정은 실제 성향 값으로 동작한다**: `alignment`는 `-1000..+1000` 스칼라(생성 시 0, 몬스터
+  처치만 바꾼다)라 `<0`이면 `trunc(n/2)`, `>250`이면 `n+rng(1,3)`이 걸리고, 0~250은 `n` 그대로다. 오라클
+  임계값을 그대로 두므로 `aggro.ts`(MGAGGR/MEAGGR), `magic/learning.ts`(study OGOODO/OEVILO),
+  `items/flags.ts`(`alignmentAllowed`) 같은 다른 성향 소비처도 같은 값으로 판정한다
+  ([character-flags.md](character-flags.md)).
 - **byte-fidelity**: 모든 `/`는 C 정수 나눗셈이므로 `Math.trunc`로 처리한다.
 - **RNG 소비 순서 고정**: 크리 굴림은 OALCRT 자동 크리일 때도 항상 소비한다(`||` 좌변). 불발 굴림은
   크리가 아니고 무기를 착용했을 때만 소비한다. 다중공격 count 굴림은 타격 루프보다 먼저 한다.
@@ -298,7 +297,7 @@ health-pulse는 5초 주기 반복 writer라 write-behind의 field-ownership 위
   순서). 이 필터로 오라클의 적 리스트 멤버십 게이트를 분배 시점에 재현한다(§오라클과 다른 구현 참조).
 - **exp**: `expdiv = trunc(exp * dmg / max(hpmax,1))`. 그룹킬(기여자 2명 이상)이면
   `expdiv + trunc(exp/10)`이고, `min(., exp)`로 상한을 둔다.
-- **성향**: 기여자마다 `alignmentDelta = -trunc(alignment/5)`를 준다(delta만 반환한다. 라이브 사망 seam은 적용하지 않고, 누적과 ±1000 클램프는 #123을 기다린다).
+- **성향**: 기여자마다 `alignmentDelta = -trunc(alignment/5)`를 준다(`distributeCreatureDeath`는 delta만 반환한다. 누적과 ±1000 클램프는 라이브 사망 seam이 `applyAlignmentDelta`로 한다 — 제약사항 절 참조).
 - **전리품**: MTRADE 몬스터는 인벤토리를 떨어뜨리지 않는다(creature.c:311). 그 외에는 `dead.inventory`를 그대로
   drops에 넣는다. 인벤토리는 방 파일에 저장된 소지품(내장 몬스터)이나 `carry` 굴림 결과(템플릿 스폰)로 시작하고
   scavenge 회수분이 더해진다([creature-spawn.md](creature-spawn.md) §소지품 굴림). 소지품 id `<instanceId>:i<n>`가 그대로 바닥 id가 된다. **골드는 MTRADE와 관계없이 항상 떨어진다**(creature.c:325, 루프 밖이고 게이트 없음).
@@ -711,8 +710,13 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
   - 에너지드레인 exp 차감은 후속이다.
     선공 등록과 표적 선정 dispatch는 #195가, 플레이어 도망 명령과 자동 도주(PWIMPY/PFEARS)는 #198이 연결했다.
 - `distributeCreatureDeath`의 **exp 실제 누적은 연결돼 있다**(`ws/assembleDeathSeams.ts`가 라이브
-  레지스트리에 반영하며, 오프너 처치와 tick 처치가 같은 seam을 쓴다). `alignmentDelta`는 아직 적용하지 않는다. 현재 `alignment` 값 범위가 `[0,2]`(#123)라
-  델타를 더하면 학습 게이트가 쓰는 1|2 인코딩이 깨진다. ±1000 클램프도 #123을 기다린다.
+  레지스트리에 반영하며, 오프너 처치와 tick 처치가 같은 seam을 쓴다). `alignmentDelta`도 같은 적립 문서에 적용한다.
+  기여자마다 `alignment = applyAlignmentDelta(alignment, alignmentDelta)`(`character/alignment.ts`)로 더한 뒤
+  ±1000으로 자른다(creature.c:305-309). 경험치와 같은 `register`·`markCharacterDirty`로 확정되므로 `register`가
+  던진 기여자는 경험치·성향 모두 미적용이다(#197 원자성). `register`가 성공하면 격리 단계 `syncCombatAlignment`가
+  등록 전투상태의 `alignment`를 **같은 객체에 in-place로** 대입해(새 객체로 `register`하지 않는다. 호출자가 쥔
+  옛 참조의 `nextAttackAt`·`hpCurrent` 갱신이 유실되기 때문이다) 다음 자동 라운드의 PALADIN 보정과 성향형 선공이
+  새 값을 본다. 전투상태가 없는 기여자는 건드리지 않는다. PvP 처치(`firePvpDeath`)는 원본대로 성향을 바꾸지 않는다.
 - **`drops`는 사망 seam이 `room.items`에 넣는다(#196).** 적립 확정 뒤 `onCreatureDeath` 앞의 격리 단계
   `placeDrops`가 `drops`를 `room.items` 끝에 순서대로 넣는다(MTRADE가 아니면 인벤토리, 이어서 gold > 0이면
   금화 — 오라클 `die` 순서). 던져도 로그 1건을 남기고 몬스터 제거·원장 폐기는 계속된다. 투입은 `onCreatureDeath`와
@@ -733,7 +737,7 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
 
 **Non-goal(다른 토픽 담당)**:
 - 장비 용해(MDISIT)와 명중 후 방어구 마모 → 별도 후속 이슈(미발행). 착용 슬롯·내구도 substrate가 없다.
-- exp드레인의 `lower_prof`(숙련 하향) → 포트에 무기 숙련 배열(`proficiency[5]`)도 대응 함수도 없다. 담당 이슈 미등록(E6 에픽은 성향 #123만 열려 있고 숙련은 그 범위가 아니다).
+- exp드레인의 `lower_prof`(숙련 하향) → 포트에 무기 숙련 배열(`proficiency[5]`)도 대응 함수도 없다. 담당 이슈 미등록.
 - MDINVI 은신 플레이어 탐지 → 후속 토픽(은신 플래그는 #247이 연결했으나 탐지 소비처는 아직 없다).
 - tier5 class 검사 시점 재배치(D5) — 범위 밖(#221), [magic.md](magic.md) as-built 참조.
 - 플레이어 사망 페널티(exp 손실, 부활, 레벨 하락) → progression(#81) `applyPlayerDeath` 담당. 이 토픽은
@@ -772,9 +776,9 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
   패스에서는 빠뜨리는 two-pass desync 버그가 있다. `selectAggroTarget`은 eligible set을 1회만 계산하고
   weight-sum과 pick 모두 이 집합에서 파생한다.
 - **선공 연결의 알려진 차이(#195)**:
-  - **성향형 선공(D2)**: MGAGGR(선인만)·MEAGGR(악인만) 필터는 오라클 임계값(±100)을 그대로 둔다. 현재
-    `alignment`가 `[0,2]`라(위 PALADIN 성향 보정 문단과 같은 이유) MAGGRE 없이 이 플래그만 가진 12종은 선공
-    표적을 고르지 못한다. #123이 성향 값을 채우면 코드 변경 없이 동작한다.
+  - **성향형 선공(D2)**: MGAGGR(선인만)·MEAGGR(악인만) 필터는 오라클 임계값(±100)을 그대로 둔다. `alignment`가
+    `-1000..+1000` 스칼라이고 몬스터 처치로 쌓이므로(위 PALADIN 성향 보정 문단), MAGGRE 없이 이 플래그만 가진
+    12종은 MGAGGR이면 성향 ≥100, MEAGGR이면 성향 ≤-100인 플레이어를 표적으로 고른다. 성향 0인 신규 캐릭터는 표적이 되지 않는다.
   - **방에 없는 적(D4)**: 오라클은 첫 적만 보고 방에 없으면 지우거나(`del_enm_crt`) 목록 끝으로 돌린 뒤
     (`end_enm_crt`) 같은 tick에 선공 블록으로 내려간다(`update.c:334-343`). 포트는 present 적이 하나도 없을 때만
     선공하고 적 항목을 지우거나 돌리지 않는다. 첫 적만 방에 없고 다른 적이 방에 있으면 오라클은 그 tick에 선공을
