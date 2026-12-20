@@ -137,33 +137,34 @@
 - **Done**: 314b55902edf41e5c927a2a57af2b3b89db9ea96
 - **Commit**: `feat(server): 은행 입출금과 write-behind를 묶는 금화 조정기를 더한다`
 
-### [ ] Story 5: hydrate가 fence 해제를 기다리고 진입 코어 조립을 옮긴다
+### [x] Story 5: hydrate가 fence 해제를 기다리고 진입 코어 조립을 옮긴다
 - **Type**: tdd
 - **Goal**: 재진입 hydrate가 저장소 조회 선형화 지점 전에 `whenUnfenced('characters', id)`를 기다리고, 진입 코어 조립을 `ws/liveEntryWiring.ts`로 옮겨 `liveWorldWiring.ts` 줄 수를 줄인다(G4).
 - **Tasks**:
-  - [ ] T5.1 — Await whenUnfenced in hydrate before the pending peek
+  - [x] T5.1 — Await whenUnfenced in hydrate before the pending peek
     - `world/liveCharacterEntry.ts`: `LiveCharacterEntryDeps`에 필수 필드 `whenUnfenced: (characterId: string) => Promise<void>` 추가(`peekPendingCharacter` 선례대로 연결 누락을 타입으로 막는다).
     - `hydrate`: 레지스트리 조기 반환(grace 재접속은 대기 대상 아님) → `await deps.whenUnfenced(characterId)` → 레지스트리 재확인(그사이 등록됐으면 그 엔트리 반환, D-G 1 유지) → 기존 동기 선형화 구간(`peekPendingCharacter`·`peekPendingObjects`) → `findById`.
     - 파일 상단 도크스트링 "선형화 지점"에 fence 대기 순서를 적는다.
-  - [ ] T5.2 — Create ws/liveEntryWiring.ts with assembleLiveEntry
+  - [x] T5.2 — Create ws/liveEntryWiring.ts with assembleLiveEntry
     - `assembleLiveEntry(bundle, { resolveRoom, broadcastJoin, broadcastLeave })`가 `peekPendingCharacter` 좁히기(`liveWorldWiring.ts:391-394`)와 `createLiveCharacterEntry` 호출(`:441-456`)을 옮겨 담고, `whenUnfenced: (id) => bundle.whenUnfenced(CHARACTERS_COLLECTION, id)`로 좁힌다. presence 방송기는 `liveWorldWiring.ts`에서 계속 만들고 인자로 넘긴다(단일 인스턴스 규칙 #3 유지).
     - `liveWorldWiring.ts`에는 호출 한 줄과 `LiveWorldWiringBundle.whenUnfenced: (collection: string, id: string) => Promise<void>` 필수 필드만 남긴다. 사용처가 없어진 import를 지운다.
-  - [ ] T5.3 — Wire saveEngine.whenUnfenced in index.ts and test bundle literals
+  - [x] T5.3 — Wire saveEngine.whenUnfenced in index.ts and test bundle literals
     - `index.ts`: `whenUnfenced: (collection, id) => saveEngine.whenUnfenced(collection, id)`(`markDirty`·`peekPending` 위임 형태).
     - `LiveWorldWiringBundle`·`LiveCharacterEntryDeps` 리터럴을 가진 모든 테스트·testutil 파일(`grep -rln 'peekPendingObjects:' packages/server/src --include='*.ts'`로 찾은 파일 전부, 계획 시점 33개 중 index.ts·liveWorldWiring.ts·liveCharacterEntry.ts 제외)에 `whenUnfenced: () => Promise.resolve()`를 더한다. 바꾼 줄만 포맷한다(파일 전체 prettier 금지).
-  - [ ] T5.4 — Write tests for hydrate wait order and liveEntryWiring assembly
+  - [x] T5.4 — Write tests for hydrate wait order and liveEntryWiring assembly
     - `world/liveCharacterEntry.test.ts`: fence 대기 중에는 `peekPendingCharacter`·`findById`가 호출되지 않고 해제 뒤에만 호출됨; 레지스트리 엔트리가 있으면 `whenUnfenced`를 부르지 않음; 대기 중 다른 경로로 등록되면 그 엔트리를 반환하고 `findById` 미호출.
     - `ws/liveEntryWiring.test.ts`: `bundle.whenUnfenced`가 `('characters', id)`로 호출됨, `peekPending`이 `'characters'`로 좁혀짐, presence 방송기 참조가 그대로 전달됨.
 - **Completion Criteria**:
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` < 797
-  - [ ] `grep -n 'createLiveCharacterEntry' packages/server/src/ws/liveWorldWiring.ts`가 exit 1·출력 없음(조립이 `liveEntryWiring.ts`로 옮겨짐)
-  - [ ] `pnpm --filter server exec vitest run src/world/liveCharacterEntry.test.ts src/ws/liveEntryWiring.test.ts src/ws/` 통과
-  - [ ] 테스트가 "대기 중 peek·findById 미호출, 해제 뒤 호출", "레지스트리 엔트리 시 대기 없음", "대기 중 등록 시 기존 엔트리 반환"을 단언한다
-  - [ ] `grep -n 'whenUnfenced' packages/server/src/index.ts`가 1줄 이상 출력한다
-  - [ ] `pnpm --filter server test` 전체 통과, 커버리지 lines·branches·functions·statements ≥ 80%
-  - [ ] `pnpm --filter server type-check`와 `pnpm --filter server lint` 통과
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
-  - [ ] `grep -n 'PROTOCOL_VERSION = 40' packages/shared/src/protocol/version.ts` 1줄 출력, `git diff --name-only -- packages/shared/src/protocol` 비어 있음
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` < 797
+  - [x] `grep -n 'createLiveCharacterEntry' packages/server/src/ws/liveWorldWiring.ts`가 exit 1·출력 없음(조립이 `liveEntryWiring.ts`로 옮겨짐)
+  - [x] `pnpm --filter server exec vitest run src/world/liveCharacterEntry.test.ts src/ws/liveEntryWiring.test.ts src/ws/` 통과
+  - [x] 테스트가 "대기 중 peek·findById 미호출, 해제 뒤 호출", "레지스트리 엔트리 시 대기 없음", "대기 중 등록 시 기존 엔트리 반환"을 단언한다
+  - [x] `grep -n 'whenUnfenced' packages/server/src/index.ts`가 1줄 이상 출력한다
+  - [x] `pnpm --filter server test` 전체 통과, 커버리지 lines·branches·functions·statements ≥ 80%
+  - [x] `pnpm --filter server type-check`와 `pnpm --filter server lint` 통과
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
+  - [x] `grep -n 'PROTOCOL_VERSION = 40' packages/shared/src/protocol/version.ts` 1줄 출력, `git diff --name-only -- packages/shared/src/protocol` 비어 있음
+- **Done**: 6282fb6599bcb22a39a2f57588e7f98e76d33a69
 - **Commit**: `feat(server): 재진입 hydrate가 금화 fence 해제를 기다리게 한다`
   ```
   진입 코어 조립을 ws/liveEntryWiring.ts로 옮겨 liveWorldWiring.ts는 줄 수가 줄어든다.
