@@ -89,10 +89,22 @@ const seedArb: fc.Arbitrary<SeedSpec> = fc.record({
   value: intInRangeArb(1, 500),
 })
 
+/** 보관함 채움 정도 — none: 채움 없음, oneLeft: 한 칸 남김, full: 한도까지. */
+type VaultFill = 'none' | 'oneLeft' | 'full'
+
+/** 보관 seed 수를 뺀 채움 개수 — 시작 보관 집합 길이가 한도를 넘지 않는다. */
+function fillerCount(fill: VaultFill, seeds: readonly SeedSpec[]): number {
+  if (fill === 'none') return 0
+  const inVault = seeds.filter((spec) => spec.inVault).length
+  const target = fill === 'full' ? BANK_SLOT_LIMIT : BANK_SLOT_LIMIT - 1
+  return Math.max(0, target - inVault)
+}
+
 const scenarioArb = fc.record({
   seeds: fc.array(seedArb, { minLength: 1, maxLength: NAMES.length }),
-  // 한도 근처 보관함도 표본에 넣어 slot 거부·`모두` 보관 실패 경로가 나오게 한다.
-  fillers: fc.constantFrom(0, 0, BANK_SLOT_LIMIT - 3),
+  // 한도 근처 보관함도 표본에 넣어 slot 거부·`모두` 보관 실패 경로가 나오게 한다. 채움 개수는 보관 seed 수를
+  // 빼서 정한다 — 시작 상태가 이미 한도를 넘으면 불변식 2가 명령과 무관하게 깨진다.
+  fill: fc.constantFrom<VaultFill>('none', 'none', 'oneLeft', 'full'),
   cmds: fc.array(cmdArb, { minLength: 1, maxLength: 10 }),
   crash: fc.boolean(),
 })
@@ -357,12 +369,12 @@ describe('은행 물품 보존 property (real replset)', () => {
   it('무작위 명령열 뒤 물건이 정확히 한 곳에 있고, 보관 집합 ≤ 200, 재접속·shutdown 뒤 분포가 같다', async () => {
     const stats: Stats = { storeOk: 0, retrieveOk: 0, retrieveAllOk: 0, goldAdded: 0, vaultFull: 0 }
     await fc.assert(
-      fc.asyncProperty(scenarioArb, async ({ seeds, fillers, cmds, crash }) => {
+      fc.asyncProperty(scenarioArb, async ({ seeds, fill, cmds, crash }) => {
         await clearBankCoordinatorCollections(db)
         const run = makeRun()
         let shutDown = false
         try {
-          const seeded = await seedWorld(seeds, fillers)
+          const seeded = await seedWorld(seeds, fillerCount(fill, seeds))
           await enter(run)
           for (const cmd of cmds) await runCmd(run, cmd, seeds.length, stats)
           expect(run.errors).toEqual([])

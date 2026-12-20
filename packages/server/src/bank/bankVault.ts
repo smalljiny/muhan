@@ -1,6 +1,5 @@
 import {
   canCarry,
-  compareIdBytes,
   matchesTargetName,
   objectSchema,
   objectTombstoneSchema,
@@ -9,6 +8,7 @@ import {
   type ObjectInstance,
   type ObjectOwner,
 } from 'shared'
+import { compareInventoryOrder } from '../items/inventoryOrder.js'
 import { DM } from '../combat/constants.js'
 import { isAddableAmount } from '../economy/moneyService.js'
 import { toWeightNode } from '../items/carryState.js'
@@ -34,8 +34,8 @@ import {
  * 소유 이동은 이 모듈이 하지 않는다 — 적용 단계(`ws/handlers/bankVaultTrade.ts`)가 판정 결과를 보고
  * `markObjectDirty`(owner 교체)로 옮긴다(D10).
  *
- * 보관함 순서는 소지품과 같은 순서 비교로 정한다(D12). 지금은 `compareIdBytes(_id)`이고, 병행 토픽 #137이 병합되면
- * `compareInventoryOrder`로 바꾼다 — 비교 호출은 이 파일 한 곳에만 둔다.
+ * 보관함 순서는 소지품과 같은 순서 비교(`compareInventoryOrder`: 이름 → adjustment → `_id` 바이트)로 정한다(D12).
+ * 비교 호출은 이 파일 한 곳에만 둔다.
  */
 
 /** slot 한도(오라클 shotsmax = 200, bank.c `load_bank` 실패 시 기본값). 보관 집합 길이가 이 값 이상이면 거부한다. */
@@ -43,7 +43,7 @@ export const BANK_SLOT_LIMIT = 200
 
 /** 보관함 순서 비교(D12) — 이 파일의 유일한 정렬 비교 지점이다. */
 function compareVaultOrder(a: ObjectInstance, b: ObjectInstance): number {
-  return compareIdBytes(a._id, b._id)
+  return compareInventoryOrder(a, b)
 }
 
 /** 최소 logger seam — 손상 스냅샷을 삼킬 때 흔적을 남긴다(무로그 삼킴 금지). */

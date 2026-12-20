@@ -4,7 +4,7 @@ import { carryState } from '../../items/carryState.js'
 import { resolveUnwornObjectById } from '../../items/carriedTargetResolver.js'
 import { OEVENT, ONEWEV } from '../../items/flags.js'
 import { takeSingleTransition } from '../../items/flagTransitions.js'
-import { insertAllById, insertById } from '../../items/inventoryOrder.js'
+import { insertAllByInventoryOrder, insertByInventoryOrder } from '../../items/inventoryOrder.js'
 import { F_ISSET, OHIDDN, OINVIS, OSCENE, PDINVI } from '../../world/hexFlags.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { BankHandlerDeps } from '../bankDeps.js'
@@ -45,8 +45,8 @@ import { notifyBankObservers } from './bankObservers.js'
  * - 받아의 마킹은 "더하는 쪽 먼저"(`shop-commands.md` 영속 순서, 팔아와 같다)다 — 물건 owner 교체 → 금화가
  *   늘어난 캐릭터 → 금화 물건 툼스톤 순이다. 금화가 바뀌지 않는 받아는 캐릭터를 마킹하지 않는다.
  *
- * 인벤 삽입 호출(`insertById`·`insertAllById`)은 은행 쪽에서 이 파일 안에만 둔다 — 병행 토픽 #137의 이름 변경
- * 대응 지점이다. 라우터 모듈을 import하지 않는다(순환 방지).
+ * 인벤 삽입 호출(`insertByInventoryOrder`·`insertAllByInventoryOrder`)은 은행 쪽에서 이 파일 안에만 둔다 — 인벤 순서 계약(`items/inventoryOrder.ts`)의
+ * 은행 쪽 단일 접점이다. 라우터 모듈을 import하지 않는다(순환 방지).
  *
  * ## 원본과 다른 점
  * - 원본 `get_all_bank`는 받은 것이 금화뿐이면(`!strlen(str)`) `save_bank` 없이 끝난다(bank.c:578-580). 보관함
@@ -258,7 +258,7 @@ export function applyRetrieve(
     send(deps, scene, [makeErrorEvent('internal', RETRIEVE_INTERNAL_MESSAGE, scene.correlationId)])
     return
   }
-  const inserted = insertById<ObjectInstance>(live.inventory, doc)
+  const inserted = insertByInventoryOrder<ObjectInstance>(live.inventory, doc)
   deps.liveRegistry.register({ ...live, inventory: inserted.inventory })
   deps.markObjectDirty(doc)
   send(deps, scene, [
@@ -306,7 +306,7 @@ export function applyRetrieveAll(
   const goldAfter = plan.goldNow.at(-1)
   const character =
     goldAfter === undefined ? live.character : { ...live.character, gold: goldAfter }
-  const inserted = insertAllById<ObjectInstance>(live.inventory, docs)
+  const inserted = insertAllByInventoryOrder<ObjectInstance>(live.inventory, docs)
 
   deps.liveRegistry.register({ ...live, character, inventory: inserted.inventory })
   // 더하는 쪽(owner 교체 문서·금화가 는 캐릭터) 먼저, 빠지는 쪽(금화 물건 툼스톤, 꼬리 이동 seam) 나중 —
