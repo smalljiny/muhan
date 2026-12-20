@@ -381,17 +381,17 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 9: 만료 정리 확장과 실소켓 통합 테스트
+### [x] Story 9: 만료 정리 확장과 실소켓 통합 테스트
 - **Type**: tdd
 - **Goal**: 기존 만료 정리 루틴(`createUpDmgExpiry`)이 잠력격발과 다섯 기술의 정리 전 만료값을 한 최종 문서·재조립 1회로 정리하고, 원본 순서(활보법 → 기공집결 → 잠력격발 → 살기충전 → 참선 → 신원법)로 만료 이벤트를 보낸 뒤 `character:stats` 1개를 보낸다. 함수·결과 타입·슬롯 이름은 유지한다(G3, D9, §3.5).
 - **Tasks**:
-  - [ ] T9.1 — Write failing tests for the pure timed-effect expiry helpers
+  - [x] T9.1 — Write failing tests for the pure timed-effect expiry helpers
     - 새 `ws/timedSkillExpiry.test.ts`:
       - `TIMED_EFFECT_EXPIRY_ORDER`는 `['haste', 'power', 'upDmg', 'accurate', 'meditate', 'pray']`이고, `upDmg`를 뺀 순서가 shared `SELF_BUFF_EXPIRY_ORDER`와 같다.
       - `pendingTimedExpiries(character, now)`: 정리 전 만료값(`until != null && now > until`)인 효과만 순서대로. 활성·`until: null`·부재는 빠진다.
       - `clearTimedExpiries(character, keys)`: 대상 엔트리만 `{ until: null, readyAt: 유지 }`로 바꾼 새 문서, 나머지 엔트리·hp·mp 불변, 입력 불변.
       - `timedExpiryEvent(key)`: `upDmg` → `combat:upDmgExpired`, 기술 → `skill:selfBuffExpired{skill}`.
-  - [ ] T9.2 — Write failing routine tests for combined expiry
+  - [x] T9.2 — Write failing routine tests for combined expiry
     - 새 `ws/upDmgExpiry.selfBuff.test.ts`(기존 `upDmgExpiry.test.ts`는 고치지 않는다):
       - 같은 틱에 활보법·잠력격발·신원법이 만료 → 송신 순서 `skill:selfBuffExpired{haste}` → `combat:upDmgExpired` → `skill:selfBuffExpired{pray}` → `character:stats` 1개, 재조립 1회, register 1회, 마킹 1회, 결과 `'expired'`.
       - 일부만 만료 → 활성 엔트리 유지, `readyAt` 보존, 이미 꺼진 엔트리 그대로.
@@ -399,22 +399,23 @@ Story 순서의 근거:
       - 대상이 없으면 `'none'`이고 송신 0회.
       - 재조립이 던지면 `'failed'`, 라이브 문서·등록 전투상태·마킹 불변, 연속 실패 로그 억제(60회마다 1번)가 그대로다.
       - 마지막 `character:stats.stats`가 base 값이다(만료 뒤 유효값).
-  - [ ] T9.3 — Implement ws/timedSkillExpiry.ts and extend createUpDmgExpiry
+  - [x] T9.3 — Implement ws/timedSkillExpiry.ts and extend createUpDmgExpiry
     - `timedSkillExpiry.ts`에 T9.1의 순수 함수를 둔다. `upDmgExpiry.ts`의 `pendingExpiryReadyAt`·(a)·(e)를 이 함수들로 바꾼다. (b)~(d)·(f)와 실패 경계·로그 억제·`sweepDeparted`는 그대로 둔다. `UpDmgExpiryOutcome`·`UpDmgExpire`·`createUpDmgExpiry` 이름과 시그니처는 바꾸지 않는다.
     - 머리 주석에 "잠력격발과 자기 강화 기술 다섯을 함께 정리한다(class-self-buff-skills D9)"와 순서를 적는다.
-  - [ ] T9.4 — Add live-socket integration tests for self-buff success, expiry, and restore
+  - [x] T9.4 — Add live-socket integration tests for self-buff success, expiry, and restore
     - 새 `ws/selfBuffLiveWorld.integration.test.ts`(`upDmgExpiryLiveWorld.integration.test.ts`·`upDmgRestore.integration.test.ts` 형식):
       - 포졸 캐릭터가 `skill:selfBuff{haste}` 성공(rng 고정) → 본인 `skill:selfBuffResult{true}`·`character:stats`(민첩 +15), 같은 방 관찰자가 `skill:selfBuffObserved`를 받는다.
       - 시계를 `until + 1`로 → 1Hz 슬롯이 `skill:selfBuffExpired{haste}`와 `character:stats`(base 민첩)를 보낸다.
       - 활성 중 접속을 끊고 재접속 → `selfBuffs`가 복원되고 오프라인 보정이 적용된다(활성 판정이 보정된 `until`을 따른다).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test`가 exit 0이고 `timedSkillExpiry.test.ts`·`upDmgExpiry.selfBuff.test.ts`·`selfBuffLiveWorld.integration.test.ts`가 통과한다
-  - [ ] 잠력격발 단독 동작 무변경 — `git diff --exit-code --name-only "$BASE" -- packages/server/src/ws/upDmgExpiry.test.ts packages/server/src/ws/upDmgExpiryWiring.test.ts packages/server/src/ws/upDmgExpiryLiveWorld.integration.test.ts packages/server/src/ws/upDmgRestore.integration.test.ts packages/server/src/world/upDmgExpiryBinding.test.ts`가 exit 0이고 출력이 없으며, 이 파일들은 모두 통과한다
-  - [ ] `grep -nE "export (type UpDmgExpiryOutcome|type UpDmgExpire|function createUpDmgExpiry)" packages/server/src/ws/upDmgExpiry.ts`가 3줄이다(이름 유지)
-  - [ ] `wc -l packages/server/src/ws/upDmgExpiry.ts`가 200 이하이고, `ws/timedSkillExpiry.ts`는 400줄 미만이다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다(`index.ts`·`registerWorldSlots.ts`·`upDmgExpiryBinding.ts`·`upDmgWiring.ts`·`liveWorldWiring.ts` 포함)
+  - [x] `pnpm --filter server test`가 exit 0이고 `timedSkillExpiry.test.ts`·`upDmgExpiry.selfBuff.test.ts`·`selfBuffLiveWorld.integration.test.ts`가 통과한다
+  - [x] 잠력격발 단독 동작 무변경 — `git diff --exit-code --name-only "$BASE" -- packages/server/src/ws/upDmgExpiry.test.ts packages/server/src/ws/upDmgExpiryWiring.test.ts packages/server/src/ws/upDmgExpiryLiveWorld.integration.test.ts packages/server/src/ws/upDmgRestore.integration.test.ts packages/server/src/world/upDmgExpiryBinding.test.ts`가 exit 0이고 출력이 없으며, 이 파일들은 모두 통과한다
+  - [x] `grep -nE "export (type UpDmgExpiryOutcome|type UpDmgExpire|function createUpDmgExpiry)" packages/server/src/ws/upDmgExpiry.ts`가 3줄이다(이름 유지)
+  - [x] `wc -l packages/server/src/ws/upDmgExpiry.ts`가 200 이하이고, `ws/timedSkillExpiry.ts`는 400줄 미만이다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다(`index.ts`·`registerWorldSlots.ts`·`upDmgExpiryBinding.ts`·`upDmgWiring.ts`·`liveWorldWiring.ts` 포함)
+- **Done**: 460051bf94e73c272c90415bb198072d999614ee
 - **Commit**: `feat(server): 만료 루틴이 자기 강화 기술을 잠력격발과 함께 정리한다`
   ```
   1Hz 만료 슬롯과 명령의 만료 우선 정리가 쓰는 기존 루틴이 잠력격발과

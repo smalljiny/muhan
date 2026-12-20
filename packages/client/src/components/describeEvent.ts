@@ -38,6 +38,7 @@
 // 별도 문구 없이 기본(원시 JSON) 표시를 따른다. 착용 이벤트(item:equipped 등·inventory:updated)와
 // inventory:snapshot{equipment}는 describeEquipEvent.ts가 맡는다(v27).
 // 문 명령 결과·관찰(world:doorResult·world:doorObserved)의 문구는 describeDoorEvent.ts가 맡는다(#272).
+// 직업 기술 결과·관찰·만료(skill:*) 문구는 describeSkillEvent.ts가 맡는다(class-self-buff-skills).
 // 상점 품목·결과·관찰(shop:list·shop:result·shop:observed)의 문구는 describeShopEvent.ts가 맡는다(shop-commands).
 // 몬스터 상점 선택·구입·관찰(merchant:list·merchant:result·merchant:observed)의 문구는 describeMerchantEvent.ts가 맡는다.
 // 정보 명령 결과(info:result — 비교·상태·시간)의 문구는 describeInfoEvent.ts가 맡는다(info-compare-status-time).
@@ -162,6 +163,7 @@ import { describeMovementEvent } from './describeMovementEvent'
 import { describePvpEvent } from './describePvpEvent'
 import { describePvpMagicEvent } from './describePvpMagicEvent'
 import { describeShopEvent } from './describeShopEvent'
+import { describeSkillEvent } from './describeSkillEvent'
 import { describeTeachEvent } from './describeTeachEvent'
 import { formatNameList } from './groupAdjacentNames'
 import { describeItemDeliveryCast, describeItemUseEvent } from './itemUseMessages'
@@ -217,6 +219,8 @@ export function describeEvent(
   }
   const accountText = describeAccountEvent(event)
   if (accountText !== undefined) return accountText
+  const skillText = describeSkillEvent(event)
+  if (skillText !== undefined) return skillText
   if (event.type === 'progress:trained') {
     return describeProgressTrained(event)
   }
