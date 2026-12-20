@@ -330,11 +330,11 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 8: 순수 판정과 명령 핸들러·deps·등록
+### [x] Story 8: 순수 판정과 명령 핸들러·deps·등록
 - **Type**: tdd
 - **Goal**: `judgeSelfBuff`가 §1.1.1 판정 순서(클래스 → 사용 중 → (살기충전) 무기 → 대기)와 성공률을 담고, `createSelfBuffHandler`가 §3.3 흐름(만료 우선 → 판정 → 굴림 → 성공/실패 확정 → 관찰 통지)을 따르며, `assembleSelfBuffDeps(wiring.upDmgDeps)`로 조립해 `skill:selfBuff`를 등록한다(G1, D6·D7·D8·D12, OQ5).
 - **Tasks**:
-  - [ ] T8.1 — Write failing tests for judgeSelfBuff order, class table, and chance
+  - [x] T8.1 — Write failing tests for judgeSelfBuff order, class table, and chance
     - 새 `combat/selfBuff.test.ts`:
       - 순서: 클래스 거부가 사용 중보다, 사용 중이 무기보다, 무기가 대기보다 먼저다(두 조건을 함께 만족하는 입력으로 앞 문구가 나옴을 확인).
       - 클래스 표: 기술마다 허용 클래스 통과, 허용 밖(예: 활보법의 검사 4) 거부, 무적 9·초인 10·클래스 12 통과(`class >= INVINCIBLE`).
@@ -342,9 +342,9 @@ Story 순서의 근거:
       - 대기: `now < readyAt`이면 `upDmgWaitMessage(readyAt − now)`(예: 600초 → `10분 00초 기다리세요.`, 110초 → `1분 50초 기다리세요.`), `now == readyAt`이면 통과.
       - 성공률: `upDmgChance({ level, dexBonus: bonusOf(유효 능력치[chanceStat]) })`와 같다. 활보법 활성 중 기공집결·살기충전의 성공률이 오른다(D7). 신원법·참선은 유효 신앙심을 쓴다.
       - 문구: 기술별 클래스 거부·사용 중 문구가 스펙 §1.1.1 표와 글자 단위로 같다.
-  - [ ] T8.2 — Implement combat/selfBuff.ts
+  - [x] T8.2 — Implement combat/selfBuff.ts
     - `judgeSelfBuff({ skill, character, hasWeapon, now }): { kind: 'rejected'; message } | { kind: 'roll'; chance }`. 서버 원문 상수 `SELF_BUFF_CLASS_REJECT`·`SELF_BUFF_IN_USE_REJECT`(기술별 Record)와 `SELF_BUFF_NO_WEAPON_REJECT = '장비하고 있는 무기가 없습니다!'`를 이 파일에 둔다. 성공률은 `combat/upDmg.ts`의 `upDmgChance`를 그대로 쓴다(D7). 머리 주석에 원본 줄 번호(`command9.c:89-429`)를 기술별로 적는다.
-  - [ ] T8.3 — Write failing handler tests for success, failure, rejection, and observers
+  - [x] T8.3 — Write failing handler tests for success, failure, rejection, and observers
     - 새 `ws/handlers/selfBuff.test.ts`(테스트 하네스는 `upDmg.test.ts` 형식):
       - 성공: 반환이 `[skill:selfBuffResult{skill, succeeded: true}, character:stats]`, 라이브 문서 `selfBuffs[skill] = { until: now + selfBuffDuration, readyAt: now + cooldown }`, 다른 기술 엔트리는 보존, `refreshCombatState` 1회, 마킹 1회. 등록 전투상태 hp·mp가 문서와 다르면 확정 문서 hp·mp가 전투상태 값이다(`applyVitals` 기준 문서). `character:stats.stats`가 가산된 유효값이다.
       - 재조립이 던지면: 라우터 격리로 `error{internal}`, 라이브 문서·등록 전투상태·마킹 호출 모두 불변.
@@ -354,21 +354,22 @@ Story 순서의 근거:
       - 라이브 미등록·방 미해석: `error{internal}`.
       - 은신(`hidden`)이 성공·실패 뒤에도 그대로다. 전투상태가 등록된(전투 중) 캐릭터도 사용할 수 있다.
     - 새 `ws/handlers/selfBuff.invisibility.test.ts`(`upDmg.invisibility.test.ts` 형식): 관찰 이벤트가 본인을 뺀 방 점유자에게 가고, 투명 행위자는 PDINVI 없는 관찰자에게 가지 않는다. 이름 미해석이면 관찰 이벤트를 생략한다. 관찰 송신이 던져도 본인 응답은 나간다.
-  - [ ] T8.4 — Implement ws/handlers/selfBuff.ts
+  - [x] T8.4 — Implement ws/handlers/selfBuff.ts
     - `createSelfBuffHandler(deps: SelfBuffHandlerDeps)`. §3.3 1~11단계. 무기 판정은 `findWieldedPair(pairObjects(live.inventory)) !== undefined`. 성공 확정은 `commitRefreshedCharacter`, 실패 확정은 `register` → `markCharacterDirty`(`upDmg.ts` `commitFailure` 형식, 재조립 없음). 관찰 통지는 `isolateCall` + `actorObservedFor`. 내부 오류 문구는 이 파일 상수(`자기 강화 기술 만료 정리에 실패했습니다` 등)로 둔다.
-  - [ ] T8.5 — Assemble selfBuff deps and register skill:selfBuff
+  - [x] T8.5 — Assemble selfBuff deps and register skill:selfBuff
     - 새 `ws/selfBuffDeps.ts`: `SelfBuffHandlerDeps`(`liveRegistry`·`combatRegistry` 등 `RefreshCombatStateDeps`, `resolveRoom`, `now`, `markCharacterDirty`, `selfBuffRng`, `upDmgExpiry`, `resolveCharacterName`, `resolveActorFlags`, `sendToRoom`, `logger`)와 `assembleSelfBuffDeps(upDmgDeps: UpDmgHandlerDeps)`. 모든 필드는 `upDmgDeps`의 참조를 그대로 고른다(`selfBuffRng: upDmgDeps.upDmgRng`, D12).
     - `router.ts`: import 한 줄, `GameCommandDeps.selfBuff?` 필드(`upDmg?` 줄 바로 뒤, 한 줄 JSDoc), 등록 블록(`upDmg` 블록 바로 뒤).
     - `commandRegistryDeps.ts`: `selfBuff: assembleSelfBuffDeps(wiring.upDmgDeps),`(`upDmg:` 줄 바로 뒤)와 import 한 줄. 머리 주석의 명령 목록에 `selfBuff`를 더한다.
     - 테스트: `ws/router.skill.test.ts`에 deps가 있으면 `skill:selfBuff`가 등록되는 케이스, 새 `ws/selfBuffDeps.test.ts`(필드마다 `upDmgDeps`와 같은 참조), `commandRegistryDeps.test.ts`에 `deps.selfBuff` 조립과 `deps.selfBuff.upDmgExpiry === deps.upDmg.upDmgExpiry` 단언.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test`가 exit 0이고 `combat/selfBuff.test.ts`·`handlers/selfBuff.test.ts`·`handlers/selfBuff.invisibility.test.ts`·`selfBuffDeps.test.ts`·`router.skill.test.ts`·`commandRegistryDeps.test.ts`의 새 케이스가 통과한다
-  - [ ] 잠력격발 무변경 — `git diff --exit-code --name-only "$BASE" -- packages/server/src/ws/handlers/upDmg.test.ts packages/server/src/ws/handlers/upDmg.invisibility.test.ts packages/server/src/ws/upDmgWiring.ts packages/server/src/ws/upDmgWiring.test.ts`가 exit 0이고 출력이 없다
-  - [ ] `wc -l packages/server/src/ws/router.ts packages/server/src/ws/commandRegistryDeps.ts`가 각각 B + 8 이하이고, 새 파일(`combat/selfBuff.ts`·`handlers/selfBuff.ts`·`selfBuffDeps.ts`)은 각각 400줄 미만이다
-  - [ ] `git diff -U0 "$BASE" -- packages/server/src/ws/router.ts packages/server/src/ws/commandRegistryDeps.ts`의 hunk가 import, 필드, 등록 블록, 조립 줄, 주석뿐이다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다(`liveWorldWiring.ts`·`plugin.ts` 포함)
+  - [x] `pnpm --filter server test`가 exit 0이고 `combat/selfBuff.test.ts`·`handlers/selfBuff.test.ts`·`handlers/selfBuff.invisibility.test.ts`·`selfBuffDeps.test.ts`·`router.skill.test.ts`·`commandRegistryDeps.test.ts`의 새 케이스가 통과한다
+  - [x] 잠력격발 무변경 — `git diff --exit-code --name-only "$BASE" -- packages/server/src/ws/handlers/upDmg.test.ts packages/server/src/ws/handlers/upDmg.invisibility.test.ts packages/server/src/ws/upDmgWiring.ts packages/server/src/ws/upDmgWiring.test.ts`가 exit 0이고 출력이 없다
+  - [x] `wc -l packages/server/src/ws/router.ts packages/server/src/ws/commandRegistryDeps.ts`가 각각 B + 8 이하이고, 새 파일(`combat/selfBuff.ts`·`handlers/selfBuff.ts`·`selfBuffDeps.ts`)은 각각 400줄 미만이다
+  - [x] `git diff -U0 "$BASE" -- packages/server/src/ws/router.ts packages/server/src/ws/commandRegistryDeps.ts`의 hunk가 import, 필드, 등록 블록, 조립 줄, 주석뿐이다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다(`liveWorldWiring.ts`·`plugin.ts` 포함)
+- **Done**: a2d73b67fe38b4c6d0ccd37f548eb76f8691b332
 - **Commit**: `feat(server): 활보법·신원법·기공집결·살기충전·참선 명령을 연결한다`
   ```
   다섯 기술이 원본 순서대로 클래스·사용 중·무기(살기충전)·재사용 대기를
