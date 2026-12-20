@@ -147,34 +147,35 @@
 - **Done**: f22a997304e6468964e2896dbdc54206cea7ab95
 - **Commit**: `feat(server): 봐 명령 핸들러와 관찰 통지를 연결한다`
 
-### [ ] Story 5: 웹 명령 줄 봐 해석과 결과 문구를 더한다
+### [x] Story 5: 웹 명령 줄 봐 해석과 결과 문구를 더한다
 - **Type**: tdd
 - **Goal**: `봐`·`보다`·`조사`가 `info:query{action:'look'}`를 보내고, look 결과와 관찰 통지를 원본 문구로 그린다(스펙 Goal 7, §3.2·§3.3, P2·P3·P8).
 - **Tasks**:
-  - [ ] T5.1 — Interpret look verb in interpretInfoCommand and register handler
+  - [x] T5.1 — Interpret look verb in interpretInfoCommand and register handler
     - `interpretInfoCommand.ts`: `InfoHandler`에 `'look'`, `TARGETED_SPECS`에 `look: { action: 'look', notFound: INFO_LOCAL_REJECT.lookNotFound }`(`'그런 건 보이지 않습니다.'`, P6). 인자 없음 → `target: ''`, 첫 인자만 대상, 서수 범위 밖 → 로컬 거부.
     - `interpretCommandLine.ts` HANDLERS에 `['look', (parsed) => interpretInfoCommand('look', parsed)]` 한 줄을 더한다.
-  - [ ] T5.2 — Render look results and info:observed in new describeLookEvent.ts
+  - [x] T5.2 — Render look results and info:observed in new describeLookEvent.ts
     - room(P3 줄 순서·빈 값 규칙): 점유자는 `selfCharacterId`와 같은 `characterId`를 빼고 `, `로 잇는다. 몬스터는 개체마다 `name` 한 줄(D1·D2). 아이템은 `{a, b}이(가) 놓여져 있습니다.`.
     - item: 묘사(빈 문자열 → `특별한 점이 없습니다.`), 광채 줄(c2:126-131), `내용물: a, b.`(빈 배열이면 생략, c2:133-138), `{name}은(는) {무기 문구}`(c2:141-147), 내구도 줄(c2:154-157).
     - creature: 첫 줄 거울(c2:169) / `당신은 {name}을(를) 봅니다.`(c2:174·238), 묘사(monster 빈 문자열 → c2:187 원문, self·player → `{그|그녀}는 {description}서 있습니다.`), 광채(c2:193-199), 부상(c2:201-215·262-264), 적의(c2:216-218), 교전(`{you}` → c2:221, `{name}` → c2:224의 `%S%j "2"`를 `와(과)`로 병기), `consider`(creature.c:683-710, null이면 생략), 장비 `[{label}] {name}`(`WEAR_SLOT_ORDER` 순서, slot→label 매핑).
     - info:observed: `target === null` → c2:171 원문(`{actor}이(가) …`), 아니면 c2:176·239 원문(`{actor}이(가) {target}을(를) 봅니다.`).
     - 모든 원문은 P8의 iconv로 옮기고 상수마다 원문 줄 번호 주석을 단다. 조사는 스펙 §3.2 병기 규칙.
-  - [ ] T5.3 — Delegate look and observed rendering from describeInfoEvent
+  - [x] T5.3 — Delegate look and observed rendering from describeInfoEvent
     - `describeInfoEvent(event, selfCharacterId: string | null = null)`: `info:observed`와 `info:result` look을 `describeLookEvent`에 위임한다. `describeEvent.ts:232`는 `describeInfoEvent(event, selfCharacterId)`로 넘긴다. 기존 compare·status·time 분기는 그대로 둔다.
-  - [ ] T5.4 — Write interpreter, renderer and App flow tests
+  - [x] T5.4 — Write interpreter, renderer and App flow tests
     - `interpretInfoCommand.test.ts`: `봐` → `target:''`, `오크 봐`, `오크 2 봐`, `나 봐`, 서수 0·100 → 로컬 거부, `보다`·`조사`도 같은 action.
     - `describeLookEvent.test.ts`: P3 빈 값 표(빈 이름·빈 설명·출구 없음·본인만 있는 방·몬스터/아이템 없음), 본인 제외, item·creature 각 줄 유무 조합, consider −4..4 문구, 장비 순서가 `WEAR_SLOT_ORDER`를 따름, 관찰 통지 두 문구.
     - `App.info.test.tsx`: `봐` 입력 → `info:query{action:'look', target:''}` 프레임 → room 결과 로그 행.
     - `App.test.tsx:861` 부근 비활성 송신 차단 단언에 `"type":"info:query"` 미송신도 더한다(봐가 이제 echo가 아니라 info:query로 풀리므로 기존 단언만으로는 차단을 검증하지 못한다).
     - `EventLog.test.tsx`: look 결과 행이 기존 `MULTILINE_EVENT_TYPES`(`info:result`)로 줄바꿈이 보존됨을 1건 단언한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/interpretInfoCommand.test.ts src/components/describeLookEvent.test.ts src/components/describeInfoEvent.test.ts src/components/EventLog.test.tsx src/App.info.test.tsx src/App.test.tsx` 통과
-  - [ ] 기존 `describeInfoEvent` compare·status·time 테스트가 수정 없이 통과한다 — 기존 문구 보존
-  - [ ] P3 빈 값 표의 각 행이 테스트 케이스로 하나씩 존재한다(빈 이름 → `== 이름 없는 곳 ==`, 출구 없음 → `[ 출구 : 없음  ]` 등)
-  - [ ] `App.test.tsx`의 비활성 송신 단언이 `debug:echo`와 `info:query` 둘 다 검사한다
-  - [ ] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과
-  - [ ] `git diff --name-only -- legacy/muhan packages/port` 출력이 비어 있다
+  - [x] `pnpm --filter client exec vitest run src/commandLine/interpretInfoCommand.test.ts src/components/describeLookEvent.test.ts src/components/describeInfoEvent.test.ts src/components/EventLog.test.tsx src/App.info.test.tsx src/App.test.tsx` 통과
+  - [x] 기존 `describeInfoEvent` compare·status·time 테스트가 수정 없이 통과한다 — 기존 문구 보존
+  - [x] P3 빈 값 표의 각 행이 테스트 케이스로 하나씩 존재한다(빈 이름 → `== 이름 없는 곳 ==`, 출구 없음 → `[ 출구 : 없음  ]` 등)
+  - [x] `App.test.tsx`의 비활성 송신 단언이 `debug:echo`와 `info:query` 둘 다 검사한다
+  - [x] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과
+  - [x] `git diff --name-only -- legacy/muhan packages/port` 출력이 비어 있다
+- **Done**: 0ab4e93564fba70e7c4104a2b4cc6c9a8acfb458
 - **Commit**: `feat(client): 봐 명령 입력 해석과 결과 문구를 더한다`
 
 ### [ ] Story 6: 기준 문서에 봐 명령 계약과 몬스터 묘사를 반영한다
