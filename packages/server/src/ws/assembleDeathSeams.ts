@@ -102,7 +102,7 @@ import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
  * 인스턴스에 남지 않는 것은 방어적 불변식이다 — 남더라도 다음 tick의 `begin()`이 비우므로 라운드 통지에
  * 섞이지는 않는다. 두 인스턴스를 나누는 이유는 한 가변 집합에 두 범위를 결합하지 않기 위해서다(OQ3).
  *
- * ## 처치 성향을 적립한다 (#123 D6·D7)
+ * ## 처치 성향을 적립한다 (성향 스칼라 범위 토픽 D6·D7)
  * 기여자마다 `alignment = applyAlignmentDelta(alignment, award.alignmentDelta)`(더한 뒤 ±1000 클램프,
  * creature.c:305-309)를 경험치와 **같은 적립 문서**에 싣는다. 같은 `register`·같은 `markCharacterDirty`로
  * 확정되므로 #197 원자성 규칙을 그대로 받는다 — `register`가 던진 기여자는 경험치·성향 모두 미적용이고,

@@ -28,7 +28,7 @@ import { SEED_DEXTERITY } from '../world/characterFixtures.testutil.js'
 import { F_SET, MEAGGR } from '../world/hexFlags.js'
 
 /**
- * 처치 성향 적립이 등록 전투상태에 바로 반영되는지 — 프로덕션 조립 경로 통합 테스트(#123 D6).
+ * 처치 성향 적립이 등록 전투상태에 바로 반영되는지 — 프로덕션 조립 경로 통합 테스트(성향 스칼라 범위 토픽 D6).
  *
  * 몬스터 처치 seam(`ws/assembleDeathSeams.ts`)은 기여자 문서에 `-trunc(몬스터 성향/5)`를 적립한 뒤
  * 등록 전투상태의 `alignment`를 **같은 객체에 in-place로** 맞춘다(`syncCombatAlignment`). 원본은 매 판정에

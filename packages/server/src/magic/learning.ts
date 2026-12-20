@@ -99,15 +99,8 @@ export function study(char: StudyChar, book: SpellBook): StudyResult {
   // ③ 레벨 제한 — book.ndice > level이면 내용을 파악 못 해 실패(magic1.c:300).
   if (book.ndice > char.level) return unchanged('level')
 
-  // ④ 성향 — OGOODO인데 alignment<-100, 또는 OEVILO인데 alignment>100이면 실패(magic1.c:305).
+  // ④ 성향 — OGOODO인데 alignment<-100, 또는 OEVILO인데 alignment>100이면 실패(magic1.c:312).
   //    원작은 이때 비법서를 방에 떨어뜨리지만, 그 소멸/이동은 연결 계층 담당(store만 불변 반환).
-  //
-  //    known divergence — 현 alignment는 생성 인터뷰가 고른 1(선)|2(악) 스칼라이고 backfill 시드는
-  //    0(중립)이라, 값 범위가 [0,2]다. 따라서 아래 두 분기(<-100, >100)는 실 데이터에서 항상 거짓이며
-  //    OGOODO/OEVILO 게이트는 동작하지 않는다 — 현재 어떤 캐릭터도 성향으로 연마를 거부당하지 않는다.
-  //    임계값은 오라클(-100/+100)을 그대로 이식해 두고, E6에서 -1000..+1000 성향 시스템을 도입해
-  //    alignment가 실제로 그 범위를 오르내리면 코드 변경 없이 동작한다. 임계값을 현 1|2 값 범위에
-  //    맞춰 재조정하지 않는다(오라클 상수 보존이 E6 확장 시 재해석을 불필요하게 만든다).
   if (
     (F_ISSET(book.flags, OGOODO) && char.alignment < -100) ||
     (F_ISSET(book.flags, OEVILO) && char.alignment > 100)
@@ -116,7 +109,7 @@ export function study(char: StudyChar, book: SpellBook): StudyResult {
   }
 
   // ⑤ 클래스 — OCLSEL이 켜져 있고 OCLSEL+class 비트가 없으며 class<CARETAKER면 직업상 연마 불가
-  //    (magic1.c:312). CARETAKER↑는 클래스 게이트를 우회한다.
+  //    (magic1.c:321). CARETAKER↑는 클래스 게이트를 우회한다.
   if (
     F_ISSET(book.flags, OCLSEL) &&
     !F_ISSET(book.flags, OCLSEL + char.class) &&

@@ -218,3 +218,18 @@ describe('selectAggroTarget — 입력 불변', () => {
     expect(A).toEqual(snapshot)
   })
 })
+
+describe('성향 경계(원본 임계값)', () => {
+  // update.c·player.c low_piety_alg — MGAGGR은 성향 >= 100, MEAGGR은 성향 <= -100인 플레이어만 후보다.
+  it.each([
+    { label: 'MGAGGR', bit: MGAGGR, alignment: 99, candidate: false },
+    { label: 'MGAGGR', bit: MGAGGR, alignment: 100, candidate: true },
+    { label: 'MEAGGR', bit: MEAGGR, alignment: -99, candidate: false },
+    { label: 'MEAGGR', bit: MEAGGR, alignment: -100, candidate: true },
+  ])('$label·성향 $alignment → 후보 $candidate', ({ bit, alignment, candidate }) => {
+    const only = player({ id: 'only', level: 10, piety: 0, alignment })
+    // 후보가 없으면 pick을 굴리지 않는다(seqRng 초과 호출은 throw).
+    const t = selectAggroTarget(attacker({}, bit), [only], seqRng(candidate ? [1] : []))
+    expect(t?.id ?? null).toBe(candidate ? 'only' : null)
+  })
+})

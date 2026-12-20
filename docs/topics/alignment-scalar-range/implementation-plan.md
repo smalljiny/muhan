@@ -184,22 +184,23 @@
   조립 파일은 바꾸지 않고 기존 전투 레지스트리 의존을 get까지 넓힌다.
   ```
 
-### [ ] Story 5: 처치 적립이 자동 전투와 선공에 바로 반영되는 통합 테스트
+### [x] Story 5: 처치 적립이 자동 전투와 선공에 바로 반영되는 통합 테스트
 - **Type**: tdd
 - **Goal**: 처치 적립 뒤 재조립 없이 같은 전투 등록 상태로 PALADIN 보정과 성향형 선공이 새 성향을 따르는 것을 라이브 월드 통합 테스트로 고정한다(목표 3·4, D6 회귀).
 - **Tasks**:
-  - [ ] T5.1 — Write PALADIN integration test that next auto round uses accrued alignment
+  - [x] T5.1 — Write PALADIN integration test that next auto round uses accrued alignment
     - 새 파일 `packages/server/src/ws/alignmentAccrual.integration.test.ts`. 기존 전투 하네스(`ws/handlers/attack.testutil.ts` 또는 `combat/combatTick.testutil.ts`)로 PALADIN 캐릭터(성향 200, 픽스처)를 세운다. 성향 -500인 몬스터를 처치시키면 라이브 문서 성향이 300이 되고, 처치 전후 `combatRegistry.get(id)`가 같은 객체다. 이어서 공격 명령 재조립(`registerAttack`·`refreshCombatState`) 없이 다음 자동 라운드에서 다른 몬스터를 칠 때 피해가 `n + rng(1,3)` 갈래를 탄다(rng 주입으로 값 고정). 대조로 같은 시나리오에서 처치 전 성향(200)이었다면 `n`이었음을 같은 rng로 단언한다.
-  - [ ] T5.2 — Write aggro integration test that MEAGGR targets player after accrual
+  - [x] T5.2 — Write aggro integration test that MEAGGR targets player after accrual
     - 같은 파일에 MEAGGR 몬스터가 있는 방 시나리오를 둔다: 성향 0인 플레이어가 성향 +1000 몬스터 처치로 -200이 된 뒤 다음 tick에서 MEAGGR 몬스터의 선공 후보에 든다. 처치 전(성향 0)에는 후보가 아님을 먼저 단언한다(`combatTick.ts:290-297`이 등록 전투상태 `alignment`를 읽는 경로).
-  - [ ] T5.3 — Verify non-vacuity by disabling the combat state sync locally
+  - [x] T5.3 — Verify non-vacuity by disabling the combat state sync locally
     - 로컬에서 `syncCombatAlignment` 본문을 잠시 비우면 T5.1·T5.2가 실패하는지 확인하고 되돌린다(커밋하지 않음). 결과를 Story 보고서에 적는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/alignmentAccrual.integration.test.ts` 통과(PALADIN +rng 갈래, 같은 전투상태 객체, MEAGGR 후보 전환)
-  - [ ] 동기화 본문을 비운 로컬 실험에서 두 테스트가 실패했다는 기록이 Story 보고서에 있다
-  - [ ] `git diff --name-only -- packages/server/src`가 `packages/server/src/ws/alignmentAccrual.integration.test.ts`(와 필요 시 테스트 유틸 `*.testutil.ts`)만 출력한다(프로덕션 코드 무변경)
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
-  - [ ] 공통 가드: `git diff --name-only -- packages/server/src/ws/liveWorldWiring.ts` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 779, `git diff --name-only -- packages/shared/src/protocol` 빈 출력, `git diff --name-only -- legacy/muhan data/world packages/port` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력
+  - [x] `pnpm --filter server exec vitest run src/ws/alignmentAccrual.integration.test.ts` 통과(PALADIN +rng 갈래, 같은 전투상태 객체, MEAGGR 후보 전환)
+  - [x] 동기화 본문을 비운 로컬 실험에서 두 테스트가 실패했다는 기록이 Story 보고서에 있다
+  - [x] `git diff --name-only -- packages/server/src`가 `packages/server/src/ws/alignmentAccrual.integration.test.ts`(와 필요 시 테스트 유틸 `*.testutil.ts`)만 출력한다(프로덕션 코드 무변경)
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] 공통 가드: `git diff --name-only -- packages/server/src/ws/liveWorldWiring.ts` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 779, `git diff --name-only -- packages/shared/src/protocol` 빈 출력, `git diff --name-only -- legacy/muhan data/world packages/port` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력
+- **Done**: d4bfff8d58b70edf508d45d438c02c14e961afd8
 - **Commit**: `test(server): 처치 성향 적립이 자동 전투와 선공에 바로 반영됨을 고정한다`
   ```
   PALADIN이 악한 몬스터를 잡아 성향 250을 넘기면 재조립 없이 다음 자동

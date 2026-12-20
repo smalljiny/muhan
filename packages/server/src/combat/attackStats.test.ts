@@ -285,3 +285,24 @@ describe('applyPaladinAlignment', () => {
     expect(applyPaladinAlignment(10, 0, seqRng([]))).toBe(10)
   })
 })
+
+describe('성향 경계(원본 임계값)', () => {
+  // command5.c:266-278 — 성향 < 0이면 trunc(n/2), 성향 > 250이면 n + mrand(1,3), 그 사이(0..250)는 n.
+  it('성향 -1은 trunc(n/2)다', () => {
+    expect(applyPaladinAlignment(7, -1, seqRng([]))).toBe(3)
+  })
+
+  it.each([0, 250])('성향 %i은 n 그대로다(굴림 없음)', (alignment) => {
+    expect(applyPaladinAlignment(7, alignment, seqRng([]))).toBe(7)
+  })
+
+  it('성향 251은 n + rng(1,3)이다', () => {
+    const calls: Array<readonly [number, number]> = []
+    const rng = (min: number, max: number): number => {
+      calls.push([min, max])
+      return 2
+    }
+    expect(applyPaladinAlignment(7, 251, rng)).toBe(9)
+    expect(calls).toEqual([[1, 3]])
+  })
+})
