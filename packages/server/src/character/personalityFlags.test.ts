@@ -9,6 +9,7 @@ import {
   setWimpy,
   setFamily,
   setFamilyRecall,
+  setChannelRefusal,
 } from './personalityFlags.js'
 import { F_ISSET } from '../world/hexFlags.js'
 import { CURRENT_CHARACTER_SCHEMA_VERSION } from '../repo/characterBackfill.js'
@@ -191,6 +192,25 @@ describe('성격 플래그 갱신 seam', () => {
       const r = setFamilyRecall(makeCharacter({ familyRecall: true }), false)
       expect('familyRecall' in r).toBe(true)
       expect(r.familyRecall).toBe(false)
+    })
+  })
+
+  describe('setChannelRefusal (PIGNOR·PNOBRD·PNOBR2 수신 거부, D11)', () => {
+    it.each(['noTells', 'noBroadcast', 'noCheer'] as const)(
+      'setChannelRefusal(c, %s, true)는 true를 대입한 새 객체를 돌려주고 원본은 그대로다',
+      (field) => {
+        const input = makeCharacter()
+        const before = structuredClone(input)
+        const result = setChannelRefusal(input, field, true)
+        expect(result[field]).toBe(true)
+        expect(result).not.toBe(input)
+        expect(input).toEqual(before)
+      },
+    )
+    it('false는 키를 false로 남긴다(삭제하지 않는다)', () => {
+      const r = setChannelRefusal(makeCharacter({ noTells: true }), 'noTells', false)
+      expect('noTells' in r).toBe(true)
+      expect(r.noTells).toBe(false)
     })
   })
 

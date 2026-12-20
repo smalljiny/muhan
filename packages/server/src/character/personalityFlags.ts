@@ -156,3 +156,19 @@ export function setFamily(c: Character, id: number | null): Character {
 export function setFamilyRecall(c: Character, on: boolean): Character {
   return { ...c, familyRecall: on }
 }
+
+/**
+ * 수신 거부 필드(이야기 PIGNOR 35·잡담 PNOBRD 3·환호 PNOBR2 50)를 켜거나 끈다. 끄기는 키를 지우지 않고
+ * `false`를 대입한다(D3, chat-channels-and-tell D11 — 키 부재 = 꺼짐 = 듣는다).
+ *
+ * 호출처는 설정·해제 핸들러(`ws/handlers/options.ts`)다 — `설정`은 현재 값을 뒤집어(토글, D12) 넘기고
+ * `해제`는 `false`를 넘긴다. 읽는 곳은 전역 채널·이야기 핸들러의 수신 필터뿐이라 `composeCharacterFlags`
+ * hex 합성에 넣지 않는다(스펙 §3.8, `familyRecall` 선례).
+ */
+export function setChannelRefusal(
+  c: Character,
+  field: 'noTells' | 'noBroadcast' | 'noCheer',
+  on: boolean,
+): Character {
+  return { ...c, [field]: on }
+}

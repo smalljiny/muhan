@@ -589,6 +589,32 @@ describe('characterSchema familyRecall (PFRTUN 패거리 귀환)', () => {
   })
 })
 
+describe('characterSchema 수신 거부 noTells·noBroadcast·noCheer (PIGNOR·PNOBRD·PNOBR2)', () => {
+  const fields = ['noTells', 'noBroadcast', 'noCheer'] as const
+
+  it.each(fields)('%s 키가 없는 문서를 통과시키고 키를 만들지 않는다 (D11)', (field) => {
+    const result = characterSchema.safeParse(validCharacter())
+    expect(result.success).toBe(true)
+    if (result.success) expect(field in result.data).toBe(false)
+  })
+
+  it.each(fields.flatMap((field) => [true, false].map((on) => [field, on] as const)))(
+    '%s %s를 그대로 왕복한다',
+    (field, on) => {
+      const result = characterSchema.safeParse({ ...validCharacter(), [field]: on })
+      expect(result.success).toBe(true)
+      if (result.success) expect(result.data[field]).toBe(on)
+    },
+  )
+
+  it.each(fields.flatMap((field) => ['yes', 1].map((value) => [field, value] as const)))(
+    '%s에 boolean이 아닌 값 %s를 거부한다',
+    (field, value) => {
+      expect(characterSchema.safeParse({ ...validCharacter(), [field]: value }).success).toBe(false)
+    },
+  )
+})
+
 describe('characterSchema upDmg (PUPDMG 잠력격발)', () => {
   it('키가 없는 문서를 통과시키고 파싱 결과에 키를 만들지 않는다 (backfill·.default 없음)', () => {
     const result = characterSchema.safeParse(validCharacter())

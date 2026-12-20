@@ -97,7 +97,7 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 2: 채팅 와이어 확장과 프로토콜 develop+1
+### [x] Story 2: 채팅 와이어 확장과 프로토콜 develop+1
 - **Type**: tdd
 - **Goal**: 와이어와 함께 강제되는 서버·클라이언트 수정을 한 커밋에 둔다.
   - `chat:message.channel`을 `say|yell|pose`로 바꾼다(`broadcast` 삭제).
@@ -106,7 +106,7 @@ Story 순서의 근거:
   - `PROTOCOL_VERSION`을 develop + 1로 올린다.
   - 강제 수정: 서버 방 채널의 `broadcast` 갈래 삭제와 `pose` 매핑, 클라이언트 분류표 5행(D1·D4·D7·D13).
 - **Tasks**:
-  - [ ] T2.1 — Write failing shared contract tests for the chat wire
+  - [x] T2.1 — Write failing shared contract tests for the chat wire
     - 새 `chatCommands.test.ts`:
       - `chat:message`는 `say`·`yell`·`pose`를 통과시키고 `broadcast`를 거부한다.
       - `chat:global`은 `broadcast`·`cheer`를 통과시키고, `shout`, 빈 text, `CHAT_TEXT_MAX + 1`자 text를 거부한다.
@@ -123,37 +123,38 @@ Story 순서의 근거:
       - 다섯 이벤트 모두 `correlationId`와 모르는 키를 거부한다.
     - `commands.test.ts`의 `chat:message` broadcast 통과 케이스를 거부 케이스로 바꾼다(D1 근거 주석).
     - `version.test.ts`·`index.test.ts`의 버전 단언을 develop + 1로 바꾸고, 새 스키마 이름 9개의 `toBeDefined` 단언을 더한다.
-  - [ ] T2.2 — Extend chat schemas, register them, and bump PROTOCOL_VERSION
+  - [x] T2.2 — Extend chat schemas, register them, and bump PROTOCOL_VERSION
     - `chatCommands.ts`: `chatMessageCommandSchema.channel = z.enum(['say', 'yell', 'pose'])`. 새 스키마 네 개를 둔다. `chatGlobalCommandSchema{channel: z.enum(['broadcast', 'cheer']), text, id?}`, `chatTellCommandSchema{target: 1..CHARACTER_NAME_MAX, text, id?}`, `chatReplyCommandSchema{text, id?}`, `chatIgnoreCommandSchema{target?, id?}`. 모두 strict이고 text는 1..`CHAT_TEXT_MAX`다.
     - `chatEvents.ts`: `chat:said.channel = ['say', 'yell', 'pose', 'emote', 'broadcast', 'cheer']`. 이벤트 다섯 개를 더한다. 본문 refine(`containsForbiddenChatChars`)과 이름 refine(`containsForbiddenNameChars`)은 파일 내부 빌더 두 개로 모아 중복을 줄인다(`chat:said` 기존 메시지 문구는 유지).
     - `commands.ts`·`events.ts` union에 이름만 등록한다. `index.ts`에서 export한다.
     - `version.ts`를 develop + 1로 올린다. 주석에 이 토픽 사유와 D13 재번호 규칙을 적는다.
-  - [ ] T2.3 — Write failing server tests for the narrowed room channel set
+  - [x] T2.3 — Write failing server tests for the narrowed room channel set
     - `handlers/chat.test.ts`: `chat:message{pose}`가 deliver 컨텍스트 `channel: 'pose'`가 되고 `releaseStealth`가 1회 불린다(D7, say와 같다). broadcast 전용 케이스(은신 해제 안 함)는 지운다.
     - `channelPort.test.ts`: `CHANNEL_METADATA`의 키가 정확히 `say`·`yell`·`pose`·`emote`이다(`broadcast`의 `dailyLimit: 10` 선언 삭제, D4).
     - `roomChannelPortAssembly.test.ts`: `pose` 발화가 투명 화자를 가린다(say와 같다). broadcast 가림 예외 케이스는 지운다. 전역 채널의 가림 없음은 Story 6이 `globalChatBroadcast.test.ts`에서 고정한다.
     - `permissivePermissionAdapter.test.ts`·`invisibleNameMasking.integration.test.ts`: `chat:message{broadcast}`를 쓰는 케이스를 `say`·`yell`로 바꾸거나, broadcast 전용 단언이면 지운다. 지운 단언과 그 대체 위치(Story 6)를 Story 보고서에 적는다.
     - 기존 `router` 테스트 파일에 단언을 더한다. 무-deps 레지스트리에서 `chat:global`·`chat:tell`·`chat:reply`·`chat:ignore`는 `unknown_type`이다(등록은 Story 6·7).
-  - [ ] T2.4 — Narrow ChannelDeliveryContext and remove the broadcast branches
+  - [x] T2.4 — Narrow ChannelDeliveryContext and remove the broadcast branches
     - `channelPort.ts`: `channel: 'say' | 'yell' | 'pose' | 'emote'`. `CHANNEL_METADATA`에서 `broadcast`를 지우고 `pose: { audience: 'room', … }`를 더한다. 주석의 "broadcast.gate.minLevel=20" 문단은 "전역 채널은 ChannelPort를 거치지 않는다(D1·D2)"로 바꾼다.
     - `handlers/chat.ts`: `releasesStealth`를 "모든 `chat:message`와 `chat:emote`"로 단순화한다. 머리 주석의 broadcast 문단을 지운다. 매핑에서 `chat:message.channel`을 그대로 싣는다(`pose` 포함).
     - `roomChannelPortAssembly.ts`: `createSpeakerMask`의 `ctx.channel === 'broadcast'` 갈래와 머리 주석의 잡담 문단을 지운다.
-  - [ ] T2.5 — Classify the five new events in client tables
+  - [x] T2.5 — Classify the five new events in client tables
     - `transport/errorLifetime.ts`: `chat:tellSent`·`chat:ignoreList`·`chat:ignoreChanged`는 본인 조작 결과라 `true`, `chat:told`·`chat:yellEchoed`는 남이 일으킨 통지라 `false`다(`chat:said: false` 선례).
     - `components/combatLogFilter.ts`: 다섯 개 모두 `false`다. 두 테스트의 열거와 fixture를 갱신한다.
 - **Completion Criteria**:
-  - [ ] T2.1·T2.3 테스트를 구현 전에 실행해 실패(RED)를 확인했다. 구현 뒤 `pnpm --filter shared exec vitest run src/protocol`과 `pnpm --filter server exec vitest run src/ws/handlers/chat.test.ts src/ws/channelPort.test.ts src/ws/roomChannelPortAssembly.test.ts src/ws/permissivePermissionAdapter.test.ts src/ws/invisibleNameMasking.integration.test.ts`가 exit 0이다
-  - [ ] 버전이 기준 develop 값 + 1이다 — 다음 두 줄이 1줄을 출력한다
+  - [x] T2.1·T2.3 테스트를 구현 전에 실행해 실패(RED)를 확인했다. 구현 뒤 `pnpm --filter shared exec vitest run src/protocol`과 `pnpm --filter server exec vitest run src/ws/handlers/chat.test.ts src/ws/channelPort.test.ts src/ws/roomChannelPortAssembly.test.ts src/ws/permissivePermissionAdapter.test.ts src/ws/invisibleNameMasking.integration.test.ts`가 exit 0이다
+  - [x] 버전이 기준 develop 값 + 1이다 — 다음 두 줄이 1줄을 출력한다
     ```bash
     base=$(git show "$(git merge-base origin/develop HEAD)":packages/shared/src/protocol/version.ts | sed -nE 's/^export const PROTOCOL_VERSION = ([0-9]+)$/\1/p')
     grep -nE "^export const PROTOCOL_VERSION = $((base + 1))$" packages/shared/src/protocol/version.ts
     ```
-  - [ ] `grep -nE "channel: z.enum\(\['say', 'yell', 'pose'\]\)" packages/shared/src/protocol/chatCommands.ts`가 1줄이다
-  - [ ] 방 채널 서버 코드에 broadcast가 없다 — `grep -nE "'broadcast'" packages/server/src/ws/channelPort.ts packages/server/src/ws/handlers/chat.ts packages/server/src/ws/roomChannelPortAssembly.ts`가 exit 1이고 출력이 없다
-  - [ ] 새 명령은 아직 등록되지 않았다 — `grep -nE "'chat:(global|tell|reply|ignore)'" packages/server/src/ws/router.ts`가 exit 1이고 출력이 없다
-  - [ ] `pnpm --filter shared build` 뒤 shared·server·client 세 패키지의 type-check·lint·test가 모두 exit 0이다
-  - [ ] 공통 지침의 줄 수 기준과 동결 파일 diff 0 명령을 만족한다
-  - [ ] `git diff -U0` 기준으로 기존 파일의 hunk가 위 Task 범위뿐이다(전체 포맷 변경 없음)
+  - [x] `grep -nE "channel: z.enum\(\['say', 'yell', 'pose'\]\)" packages/shared/src/protocol/chatCommands.ts`가 1줄이다
+  - [x] 방 채널 서버 코드에 broadcast가 없다 — `grep -nE "'broadcast'" packages/server/src/ws/channelPort.ts packages/server/src/ws/handlers/chat.ts packages/server/src/ws/roomChannelPortAssembly.ts`가 exit 1이고 출력이 없다
+  - [x] 새 명령은 아직 등록되지 않았다 — `grep -nE "'chat:(global|tell|reply|ignore)'" packages/server/src/ws/router.ts`가 exit 1이고 출력이 없다
+  - [x] `pnpm --filter shared build` 뒤 shared·server·client 세 패키지의 type-check·lint·test가 모두 exit 0이다
+  - [x] 공통 지침의 줄 수 기준과 동결 파일 diff 0 명령을 만족한다
+  - [x] `git diff -U0` 기준으로 기존 파일의 hunk가 위 Task 범위뿐이다(전체 포맷 변경 없음)
+- **Done**: 717452c5224d0d6d02c8e6d8ebd64aa4df3f8c85
 - **Commit**: `feat(shared): 전역·개인 채팅 와이어를 추가하고 프로토콜을 올린다`
   ```
   방 채팅 채널에서 잡담(broadcast)을 빼고 표현(pose)을 더하며, 잡담·환호

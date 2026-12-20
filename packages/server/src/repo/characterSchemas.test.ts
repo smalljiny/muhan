@@ -33,6 +33,13 @@ describe('characterPatchSchema 성격 플래그', () => {
     expect(characterPatchSchema.safeParse({ familyRecall: false }).success).toBe(true)
   })
 
+  // 수신 거부 세 필드도 파생으로 같은 검증을 받는다(chat-channels-and-tell D11).
+  it.each([true, false])('noTells·noBroadcast·noCheer %s를 담은 패치를 통과시킨다', (on) => {
+    expect(
+      characterPatchSchema.safeParse({ noTells: on, noBroadcast: on, noCheer: on }).success,
+    ).toBe(true)
+  })
+
   it.each([
     ['dmInvisible 문자열', { dmInvisible: 'yes' }],
     ['dmInvisible 숫자', { dmInvisible: 1 }],
@@ -40,6 +47,9 @@ describe('characterPatchSchema 성격 플래그', () => {
     ['chaos 숫자', { chaos: 1 }],
     ['familyRecall 문자열', { familyRecall: 'yes' }],
     ['familyRecall 숫자', { familyRecall: 1 }],
+    ['noTells 문자열', { noTells: 'yes' }],
+    ['noBroadcast 문자열', { noBroadcast: 'yes' }],
+    ['noCheer 문자열', { noCheer: 'yes' }],
   ])('boolean 필드의 타입 위반을 거부한다: %s', (_label, patch) => {
     expect(characterPatchSchema.safeParse(patch).success).toBe(false)
   })

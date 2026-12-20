@@ -12,6 +12,9 @@ import { createClearOptionHandler, createSetOptionHandler } from './options.js'
 
 const ACTOR = 'char-1'
 
+/** 수신 거부 세 줄 — 거부 필드가 없거나 꺼져 있으면 모두 듣는 중(true)이다. */
+const LISTENING = { tells: true, broadcast: true, cheer: true } as const
+
 function makeCharacter(over: Partial<Character> = {}): Character {
   return {
     _id: ACTOR,
@@ -94,7 +97,9 @@ describe('createSetOptionHandler — 설정 도망수치 [N]', () => {
 
     const result = h.set(command)
 
-    expect(result).toEqual([{ type: 'character:options', wimpy: expected, familyRecall: false }])
+    expect(result).toEqual([
+      { type: 'character:options', wimpy: expected, familyRecall: false, ...LISTENING },
+    ])
     expect(registeredCharacter(h)?.wimpy).toEqual({ threshold: expected })
   })
 
@@ -127,7 +132,9 @@ describe('createSetOptionHandler — 설정 도망수치 [N]', () => {
 
     const result = h.set({ type: 'character:setOption', option: 'wimpy', value: 7 })
 
-    expect(result).toEqual([{ type: 'character:options', wimpy: 7, familyRecall: false }])
+    expect(result).toEqual([
+      { type: 'character:options', wimpy: 7, familyRecall: false, ...LISTENING },
+    ])
     expect(registeredCharacter(h)?.wimpy).toEqual({ threshold: 7 })
   })
 
@@ -170,7 +177,9 @@ describe('createSetOptionHandler — 무인자 목록 (D6)', () => {
 
     const result = h.set({ type: 'character:setOption', id: 'l' })
 
-    expect(result).toEqual([{ type: 'character:options', wimpy: 30, familyRecall: true }])
+    expect(result).toEqual([
+      { type: 'character:options', wimpy: 30, familyRecall: true, ...LISTENING },
+    ])
     expect(h.register).not.toHaveBeenCalled()
     expect(h.markCharacterDirty).not.toHaveBeenCalled()
   })
@@ -179,7 +188,7 @@ describe('createSetOptionHandler — 무인자 목록 (D6)', () => {
     const h = makeHarness()
 
     expect(h.set({ type: 'character:setOption' })).toEqual([
-      { type: 'character:options', wimpy: null, familyRecall: false },
+      { type: 'character:options', wimpy: null, familyRecall: false, ...LISTENING },
     ])
   })
 })
@@ -192,7 +201,7 @@ describe('createSetOptionHandler — 설정 패거리귀환 (D7)', () => {
 
     expect(result).toEqual([
       { type: 'character:optionSet', option: 'familyRecall', outcome: 'set' },
-      { type: 'character:options', wimpy: null, familyRecall: true },
+      { type: 'character:options', wimpy: null, familyRecall: true, ...LISTENING },
     ])
     expect(h.calls).toEqual(['register', 'markCharacterDirty'])
     expect(registeredCharacter(h)?.familyRecall).toBe(true)
@@ -206,7 +215,7 @@ describe('createSetOptionHandler — 설정 패거리귀환 (D7)', () => {
 
     expect(result).toEqual([
       { type: 'character:optionSet', option: 'familyRecall', outcome: 'notInFamily' },
-      { type: 'character:options', wimpy: null, familyRecall: false },
+      { type: 'character:options', wimpy: null, familyRecall: false, ...LISTENING },
     ])
     expect(h.register).not.toHaveBeenCalled()
     expect(h.markCharacterDirty).not.toHaveBeenCalled()
@@ -219,7 +228,7 @@ describe('createSetOptionHandler — 설정 패거리귀환 (D7)', () => {
 
     expect(result).toEqual([
       { type: 'character:optionSet', option: 'familyRecall', outcome: 'notInFamily' },
-      { type: 'character:options', wimpy: null, familyRecall: true },
+      { type: 'character:options', wimpy: null, familyRecall: true, ...LISTENING },
     ])
     expect(h.register).not.toHaveBeenCalled()
   })
@@ -233,10 +242,60 @@ describe('createSetOptionHandler — 설정 수동공격 (D9)', () => {
 
     expect(result).toEqual([
       { type: 'character:optionSet', option: 'manualAttack', outcome: 'set' },
-      { type: 'character:options', wimpy: null, familyRecall: false },
+      { type: 'character:options', wimpy: null, familyRecall: false, ...LISTENING },
     ])
     expect(h.register).not.toHaveBeenCalled()
     expect(h.markCharacterDirty).not.toHaveBeenCalled()
+  })
+})
+
+describe('createSetOptionHandler — 수신 거부 토글 (PIGNOR·PNOBRD·PNOBR2, D12)', () => {
+  const cases = [
+    ['tells', 'noTells'],
+    ['broadcast', 'noBroadcast'],
+    ['cheer', 'noCheer'],
+  ] as const
+
+  it.each(cases)(
+    '%s 설정을 두 번 하면 키 부재 → %s true → false로 토글하고 매번 확정 1회다',
+    (option, field) => {
+      const h = makeHarness()
+
+      const first = h.set({ type: 'character:setOption', option })
+
+      expect(first).toEqual([
+        {
+          type: 'character:options',
+          wimpy: null,
+          familyRecall: false,
+          ...LISTENING,
+          [option]: false,
+        },
+      ])
+      expect(h.calls).toEqual(['register', 'markCharacterDirty'])
+      expect(registeredCharacter(h)?.[field]).toBe(true)
+      expect(h.markCharacterDirty.mock.calls[0]?.[1]).toBe(registeredCharacter(h))
+
+      const second = h.set({ type: 'character:setOption', option })
+
+      expect(second).toEqual([
+        { type: 'character:options', wimpy: null, familyRecall: false, ...LISTENING },
+      ])
+      expect(h.calls).toEqual(['register', 'markCharacterDirty', 'register', 'markCharacterDirty'])
+      const secondDoc = h.register.mock.calls[1]?.[0].character
+      expect(secondDoc?.[field]).toBe(false)
+      expect(h.markCharacterDirty.mock.calls[1]?.[1]).toBe(secondDoc)
+    },
+  )
+
+  it('토글한 필드만 바뀌고 다른 필드·입력 라이브 엔트리는 그대로다', () => {
+    const h = makeHarness()
+    const before = structuredClone(h.original)
+
+    h.set({ type: 'character:setOption', option: 'broadcast' })
+
+    expect(registeredCharacter(h)).toEqual({ ...h.original.character, noBroadcast: true })
+    expect(h.original).toEqual(before)
   })
 })
 
@@ -245,6 +304,9 @@ describe('createSetOptionHandler — 반환 이벤트 계약', () => {
     { type: 'character:setOption' },
     { type: 'character:setOption', option: 'familyRecall' },
     { type: 'character:setOption', option: 'manualAttack' },
+    { type: 'character:setOption', option: 'tells' },
+    { type: 'character:setOption', option: 'broadcast' },
+    { type: 'character:setOption', option: 'cheer' },
   ])('%o 결과가 serverEventSchema를 통과한다', (command) => {
     const h = makeHarness({ character: makeCharacter({ family: { id: 2 } }) })
 
@@ -281,6 +343,37 @@ describe('createClearOptionHandler — 해제 패거리귀환·수동공격', ()
     expect(h.register).not.toHaveBeenCalled()
     expect(h.markCharacterDirty).not.toHaveBeenCalled()
   })
+})
+
+describe('createClearOptionHandler — 해제 이야기듣기거부·잡담듣기거부', () => {
+  const cases = [
+    ['tells', 'noTells'],
+    ['broadcast', 'noBroadcast'],
+  ] as const
+
+  it.each(
+    cases.flatMap(
+      ([option, field]) =>
+        [
+          [option, field, '키 부재', makeCharacter()],
+          [option, field, 'true', makeCharacter({ [field]: true })],
+        ] as const,
+    ),
+  )(
+    '%s 해제는 %s(%s)를 false로 확정 1회 하고 해제 결과를 돌려준다',
+    (option, field, _label, character) => {
+      const h = makeHarness({ character })
+
+      const result = h.clear({ type: 'character:clearOption', option })
+
+      expect(result).toEqual([{ type: 'character:optionCleared', option }])
+      expect(h.calls).toEqual(['register', 'markCharacterDirty'])
+      expect(registeredCharacter(h)?.[field]).toBe(false)
+      for (const event of [result].flat()) {
+        expect(() => serverEventSchema.parse(event)).not.toThrow()
+      }
+    },
+  )
 })
 
 describe('createClearOptionHandler — 해제 도망수치', () => {
