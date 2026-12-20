@@ -183,7 +183,8 @@ function buildObservedEvent(
  * 원본 순서대로 자기·짧은 질의 거부(7) → 피해자 라이브·전투상태 조회(7', 읽기만) → 플레이어 매혹 거부(7'',
  * command5.c:121-125) → 피해자 매혹 목록에서 공격자 제거(7a, :126-127) → 은신·투명 해제와 기본 쿨다운 소모(7b~9)
  * → `attackPlayer.ts`의 피해자 재조립·`checkPvpGate`(안전지대·선악·패거리)·타격·통지·되쓰기(9'~12)를 실행한다.
- * `checkPvpGate`가 읽는 `PCHAOS`·`PFAMIL`은 영속 필드(`chaos`·`family`)에서 `composeCharacterFlags`로 합성된다. 이 파일에는 대상 종류 분기만 두고 공통 단계(prepare·register·되쓰기)를
+ * `checkPvpGate`가 읽는 `PCHAOS`·`PFAMIL`은 영속 필드(`chaos`·`family`)에서 `composeCharacterFlags`로 합성된다.
+ * 이 파일에는 대상 종류 분기만 두고 공통 단계(prepare·register·되쓰기)를
  * 사람 대상 갈래와 공유한다.
  *
  * ## 영속화 빈도 판정 (save-policy 대조)

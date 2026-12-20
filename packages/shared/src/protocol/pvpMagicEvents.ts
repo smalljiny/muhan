@@ -24,7 +24,7 @@ export const magicPvpReceivedEventSchema = z.strictObject({
   type: z.literal('magic:pvpReceived'),
   actor: z.strictObject(occupantRefShape).nullable(),
   spellName: z.string().min(1),
-  damage: z.int(),
+  damage: z.int().min(0),
   died: z.boolean(),
 })
 

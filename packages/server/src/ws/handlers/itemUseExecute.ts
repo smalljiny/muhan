@@ -4,7 +4,7 @@ import { assemblePlayerCombatState, toCarry } from '../../combat/assemblePlayerC
 import type { DiceSpec } from '../../combat/dice.js'
 import type { ItemDelivery } from '../../magic/castContext.js'
 import type { PlayerCombatState } from '../../combat/playerState.js'
-import { isolateCall, safeLogError } from '../isolate.js'
+import { pushThenRun } from '../isolate.js'
 import type { ItemUseDeps } from '../itemUseDeps.js'
 import type { CastUnveilStep } from './castUnveil.js'
 import type { MagicCastEvent } from './castEvents.js'
@@ -227,27 +227,8 @@ export function castWithCommandSpellFail(
     ? [...result.events, ...consume(deps, casterId, object, correlationId)]
     : result.events
   if (result.afterResponse === undefined) return events
-  pushThenAfterResponse(deps, casterId, events, result.afterResponse)
+  pushThenRun(deps, casterId, events, result.afterResponse, '아이템 주문 PvP 처치 시전자 송신 실패')
   return undefined
-}
-
-/** 처치 응답 — 시전자에게 이벤트를 순서대로 push(각각 격리)한 뒤 지연 사망을 실행한다(D11, #248 D18). */
-function pushThenAfterResponse(
-  deps: ItemUseDeps,
-  casterId: string,
-  events: readonly ServerEvent[],
-  afterResponse: () => void,
-): void {
-  const logError = safeLogError(deps.logger)
-  for (const event of events) {
-    isolateCall(
-      logError,
-      { casterId, step: 'caster-send' },
-      '아이템 주문 PvP 처치 시전자 송신 실패',
-      () => deps.sendToCharacter(casterId, event),
-    )
-  }
-  afterResponse()
 }
 
 /** notice를 싣는 계열 결과 형태 — 지원 restored·버프 buffed·디버프 debuffed. */

@@ -11,7 +11,8 @@ import type { DiceSpec } from './dice.js'
  *
  * 가변 carve-out: coding-style immutability 원칙과 달리 이 객체는 **가변**이다. 전투 resolver가
  * hpCurrent/mpCurrent/nextAttackAt/nextCastAt/charmedUntil을 in-place로 차감·갱신하고
- * (charmList·charmedPlayers는 새 배열로 재대입), 몬스터 처치 성향 적립은 사망 seam이 alignment를 in-place로 대입한다. 레지스트리는 그 참조를 보유한다.
+ * (charmList·charmedPlayers는 새 배열로 재대입), 몬스터 처치 성향 적립은 사망 seam이
+ * alignment를 in-place로 대입한다. 레지스트리는 그 참조를 보유한다.
  * 조립 헬퍼(toPlayerCombatState)는 새 객체를 반환하지만(조립 자체는 불변), 반환 객체는 freeze하지
  * 않는다.
  */

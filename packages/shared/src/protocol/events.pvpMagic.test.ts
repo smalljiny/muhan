@@ -61,6 +61,7 @@ describe('magic:pvpReceived', () => {
     expect(parses(received({ damage: 0 }))).toBe(true)
     expect(parses(received({ damage: 1.5 }))).toBe(false)
     expect(parses(received({ damage: '12' }))).toBe(false)
+    expect(parses(received({ damage: -1 }))).toBe(false)
   })
 
   it('여분 키를 거부한다(strict)', () => {

@@ -12,7 +12,7 @@ import {
 } from '../castGates.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { withLead } from '../invisibilityRelease.js'
-import { isolateCall, safeLogError } from '../isolate.js'
+import { pushThenRun } from '../isolate.js'
 import { checkSpellPlayerTarget } from '../spellPvpGate.js'
 import { stampSpellCooldown } from '../stampSpellCooldown.js'
 import { castUnveil, type CastUnveilResult } from './castUnveil.js'
@@ -168,13 +168,7 @@ function respond(
 ): readonly ServerEvent[] | undefined {
   const { events, afterResponse } = result
   if (afterResponse === undefined) return events
-  const logError = safeLogError(deps.logger)
-  for (const event of events) {
-    isolateCall(logError, { casterId, step: 'caster-send' }, '주문 PvP 처치 시전자 송신 실패', () =>
-      deps.sendToCharacter(casterId, event),
-    )
-  }
-  afterResponse()
+  pushThenRun(deps, casterId, events, afterResponse, '주문 PvP 처치 시전자 송신 실패')
   return undefined
 }
 
