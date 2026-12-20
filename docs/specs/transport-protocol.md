@@ -28,9 +28,11 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 37`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 39`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(36 → 37, 프로토콜 v37)는 #202의 `info:query` `who`·`whois` action과 `info:result` `who`·`whois` 결과 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `action`을 거부하기 때문에 올렸다.
+- 직전 bump(38 → 39, 프로토콜 v39)는 #202 셋째 하위 토픽(누구·사용자검색)의 `info:query` `who`·`whois` action과 `info:result` `who`·`whois` 결과 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `action`을 거부하기 때문에 올렸다.
+- 그 전 bump(37 → 38, 프로토콜 v38)는 #202 둘째 하위 토픽(봐)의 `info:query` action `look`, `info:result` action `look`(kind room·item·creature), `info:observed` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 값을 거부하기 때문에 올렸다.
+- 그보다 전 bump(36 → 37, 프로토콜 v37)는 #296의 `chat:said` 계약 강화다. `text` 금지 집합을 `\p{Bidi_Control}`와 보이지 않는 문자(폭 0 서식 문자·한글 채움 문자)까지 넓히고, `speakerName`에 이름 금지 문자 refine(`containsForbiddenNameChars`), `target`에 본문 금지 문자 refine을 걸었다. 필드 형태는 그대로지만 아웃바운드 계약이 좁아져 구버전 서버가 보낼 수 있던 프레임을 신버전 클라가 거부하기 때문에 올렸다. 인바운드 명령 스키마는 바뀌지 않았다.
 - 그 전 bump(35 → 36, 프로토콜 v36)는 #237의 `chat:said` 계약 강화다. `text`에 제어문자·양방향 서식 문자·줄·문단 구분자 부재 refine을 걸고, `speakerName`에 상한 40(`CHARACTER_NAME_MAX`)을 걸었다. 아웃바운드 계약이 좁아져 구버전 서버가 보낼 수 있던 프레임을 신버전 클라가 거부하기 때문에 올렸다.
 - 그 전 bump(34 → 35, 프로토콜 v35)는 #202의 `info:query` 명령과 `info:result` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 거부하기 때문에 올렸다.
 - 그 전 bump(33 → 34, 프로토콜 v34)는 #277의 `item:merchant` 명령과 `merchant:list`·`merchant:result`·`merchant:observed` 이벤트 신설이다.
@@ -156,7 +158,9 @@
 - `{ type: 'item:merchant', action: 'list'|'buy', merchant?: string(max COMMAND_TARGET_MAX), merchantOrdinal?: int(min 1, max 99), target?: string(max COMMAND_TARGET_MAX), ordinal?: int(min 1, max 99), id?: string }` — 몬스터 상점 명령 선택·구입(#277, 오라클 `command10.c`). 몬스터 지목·매진 칸·문구가 방 상점과 달라 `item:shop`을 넓히지 않고 별도 variant로 두며, action 목록은 `merchantActionSchema` 하나가 명령과 서버 판정 표에 공통이다. `merchant`는 몬스터 이름, `target`은 물건 이름이다.
   - `merchantOrdinal`은 `merchant`가 있을 때만, `ordinal`은 `target`이 있을 때만 허용한다(`refine` 둘). 인자가 비면 서버가 명령별 원문("누구의 물건을 봅니까?"·"무엇을 구입하시려구요?"·"사용법: <괴물이름> <물건> 구입")으로 거부한다. list는 `target`·`ordinal`을 무시한다.
   - 거부는 금화 부족을 포함해 모두 `error{rule_rejected, 원문}`이고 `id`를 `correlationId`로 반향한다. 결과는 상관 키 없는 상태 이벤트다. 기준은 [`shop-commands.md`](shop-commands.md)다.
-- `{ type: 'info:query', action: 'compare'|'status', target: string(max COMMAND_TARGET_MAX), ordinal?: int(min 1, max 99), id?: string }` / `{ type: 'info:query', action: 'time', id?: string }` / `{ type: 'info:query', action: 'who', long: boolean, id?: string }` / `{ type: 'info:query', action: 'whois', target: string(max CHARACTER_NAME_MAX), id?: string }` — 정보 명령 비교·상태·시간(#202 첫 하위 토픽, 원본 `obj_compare`·`enemy_status`·`prt_time`)과 누구·사용자검색(#202 하위 토픽 info-who-list, v37, 원본 `who`·`whois`). `action` 판별 유니온 하나에 variant를 둔다(상점 선례). 이후 정보 하위 토픽(봐)은 action만 늘린다.
+- `{ type: 'info:query', action: 'compare'|'status', target: string(max COMMAND_TARGET_MAX), ordinal?: int(min 1, max 99), id?: string }` / `{ type: 'info:query', action: 'time', id?: string }` — 정보 명령 비교·상태·시간(#202 첫 하위 토픽, 원본 `obj_compare`·`enemy_status`·`prt_time`). `action` 판별 유니온 하나에 variant를 둔다(상점 선례). 이후 정보 하위 토픽(봐·누구)은 action만 늘린다.
+  - `{ type: 'info:query', action: 'look', target: string(max COMMAND_TARGET_MAX), ordinal?: int(min 1, max 99), id?: string }` — 봐(#202 둘째 하위 토픽, 원본 `look`, command2.c:34). compare·status와 같은 `infoTargetShape`를 쓴다. 빈 `target`은 **인자 없는 봐**(현재 방 표시)이며 거부가 아니다.
+  - `{ type: 'info:query', action: 'who', long: boolean, id?: string }` / `{ type: 'info:query', action: 'whois', target: string(max CHARACTER_NAME_MAX), id?: string }` — 누구·사용자검색(#202 셋째 하위 토픽, v39, 원본 `who`·`whois`). whois는 서수가 없고 빈 `target`은 서버가 "누구를 검색하시려구요?"로 거부한다.
   - compare·status의 `target`은 **빈 문자열을 허용**한다. 인자를 생략하면 클라이언트가 `target: ''`을 보내고 서버가 원문("무엇을 비교하시려고요?"·"누구의 상태를 보시겠습니까?")으로 거부한다(`world:door` 빈 출구 선례). 서수는 1..99다.
   - time은 `strictObject`라 `target`·`ordinal`이 오면 라우터가 `bad_payload`로 거부한다.
   - who·whois도 `strictObject`다. who의 `long`은 입력 인자가 정확히 `l` 하나일 때 true다. whois의 `target`은 빈 문자열을 허용하고(서버가 "누구를 검색하시려구요?"로 거부) 상한은 지목 상한(32)이 아니라 캐릭터 이름 상한 40이며 서수는 받지 않는다.
@@ -187,7 +191,7 @@
 - `{ type: 'session:prompt', promptId: string(min 1), kind: PromptKind, options?: PromptOption[] }` — 세션 prompt 제시(T2). `promptId`로 질문을 식별하고, `kind`로 단계(`selectCharacter`/`createField`)를, `options`로 선택지를 싣는다.
 - `{ type: 'session:characterList', characters: CharacterSummary[] }` — 캐릭터 선택 화면에 보낼 와이어 전용 요약 배열(T2).
 - `{ type: 'session:entered', characterId: string(min 1) }` — 지목한 캐릭터로 월드에 입장했음을 확정하는 통지(T2).
-- `{ type: 'world:room', roomId: int(min 0), exits: string[], name: string, longDesc: string, occupants: {characterId: string(min 1), name: string(min 1)}[], items: {instanceId: string(min 1), name: string}[], creatures: {instanceId: string(min 1), name: string, level: int(min 0)}[], refresh?: true }` — 방 상태 스냅샷. 입장이나 이동에 성공하면 본인에게 1회 보낸다. 방의 몬스터가 죽으면(tick 라운드, 플레이어 공격) 그 방의 점유자에게 갱신된 스냅샷을 보낸다(공격 명령에서는 공격자 외 점유자에게, 공격자는 핸들러 반환으로 받는다). 월드 틱(배회 몬스터 등장·wander-out·scavenge)이 방을 바꾸면 그 방 점유자 전원에게 `refresh: true`를 단 스냅샷을 보낸다([`creature-spawn.md`](creature-spawn.md)). `refresh`는 플레이어 조작의 결과가 아닌 같은 방 갱신이라는 표지이며, 다른 경로는 싣지 않는다.
+- `{ type: 'world:room', roomId: int(min 0), exits: string[], name: string, longDesc: string, occupants: {characterId: string(min 1), name: string(min 1)}[], items: {instanceId: string(min 1), name: string}[], creatures: {instanceId: string(min 1), name: string, level: int(min 0)}[], refresh?: true }` — 방 상태 스냅샷. 입장이나 이동에 성공하면 본인에게 1회 보낸다. 방의 몬스터가 죽으면(tick 라운드, 플레이어 공격) 그 방의 점유자에게 갱신된 스냅샷을 보낸다(공격 명령에서는 공격자 외 점유자에게, 공격자는 핸들러 반환으로 받는다). 월드 틱(배회 몬스터 등장·wander-out·scavenge)이 방을 바꾸면 그 방 점유자 전원에게 `refresh: true`를 단 스냅샷을 보낸다([`creature-spawn.md`](creature-spawn.md)). `refresh`는 플레이어 조작의 결과가 아닌 같은 방 갱신이라는 표지이며, 다른 경로는 싣지 않는다. `refresh`를 뺀 필드 묶음은 `protocol/roomView.ts`의 공용 `roomViewShape`로, 봐 방 결과(`info:result{action:'look', kind:'room'}.view`)와 같다(v38).
   - `exits`는 출구 **이름** 목록이다(인덱스가 아니며, `world:move.direction`과 같은 어휘). 문 상태(`XLOCKD`/`XCLOSD`)를 노출하지 않도록 `z.array(z.string())`을 유지한다. 잠긴 문은 이동을 시도했을 때 `error{rule_rejected}`로 답한다.
   - `name`·`longDesc`는 빈 문자열도 유효하다(각각 97방·433방). 그래서 `.min(1)`을 걸지 않고, 표시 fallback은 클라이언트가 맡는다.
   - `occupants`는 **본인을 포함**하며, 본인을 빼는 것은 클라이언트 책임이다. 수신자마다 다른 페이로드를 만들면 방 단위 fan-out 캐시를 쓸 수 없기 때문이다.
@@ -249,20 +253,31 @@
 - `{ type: 'merchant:result', merchant: string(min 1), item: string(min 1), amount: int(min 0) }` — 몬스터 상점 구입 본인 결과(#277). **행위자 본인에게만** 핸들러 반환으로 1건. `item`은 새로 만든 물건 이름, `amount`는 건넨 금화다. 금화·소지품 변화는 `character:stats`·`inventory:added`가 함께 간다.
 - `{ type: 'merchant:observed', actor: { characterId: string(min 1), name: string(min 1) }, merchant: string(min 1), item: string(min 1), amount: int(min 0) }` — 몬스터 상점 구입 관찰자 통지(#277). 같은 방의 **본인을 뺀** 점유자 각자에게 1건씩 보낸다. 행위자가 투명(PINVIS)이고 수신자가 그를 보지 못하면 그 수신자에게는 보내지 않는다. 선택은 관찰 통지가 없다.
   - `merchant:list`·`merchant:result`는 **transient 오류를 해제하고**(`CLEARS_TRANSIENT_ERROR` 값 `true`), `merchant:observed`는 해제하지 않는다(`false`). 세 이벤트 모두 `correlationId`를 싣지 않고 전투 로그 대상이 아니다.
-- `{ type: 'info:result', action: 'compare'|'status'|'time'|'who'|'whois', … }` — 정보 명령 결과(#202, `infoEvents.ts`). **행위자 본인에게만** 핸들러 반환으로 1건. `action` 판별 유니온이고 모양은 여섯이다.
+- `{ type: 'info:result', action: 'compare'|'status'|'time'|'look'|'who'|'whois', … }` — 정보 명령 결과(#202 하위 토픽, `infoEvents.ts`). **행위자 본인에게만** 핸들러 반환으로 1건. `action` 판별 유니온이고 compare·status·time·who·whois 모양은 여섯, look은 아래 중첩 유니온 셋이다.
   - compare 방어구: `{ action: 'compare', item: string(min 1), kind: 'armor', minLevel: int | null }`
   - compare 무기: `{ action: 'compare', item: string(min 1), kind: 'weapon', minLevel: int | null, perClass: { fighter, assassinThief, paladinRanger, others: int } | null }`
   - status: `{ action: 'status', name: string(min 1), cells: int(0..15), tier: 'cyan'|'green'|'yellow'|'magenta'|'red' }`
   - time: `{ action: 'time', gameHour: int(0..23), realTimeMs: int(min 0) }`
-  - who: `{ action: 'who', layout: 'wide'|'compact', players: [{ name: string(min 1), marked: boolean, level: int(min 1), class: int, race: int, familyId: int(min 1) | null }] }` (v37). 표시 문자열 없이 정수 코드만 싣고 클라이언트가 shared 카탈로그로 그린다.
-  - whois: `{ action: 'whois', name: string(min 1), gender: 'male'|'female', level: int(min 1), class: int, race: int }` (v37)
+  - who: `{ action: 'who', layout: 'wide'|'compact', players: [{ name: string(min 1), marked: boolean, level: int(min 1), class: int, race: int, familyId: int(min 1) | null }] }` (v39). 표시 문자열 없이 정수 코드만 싣고 클라이언트가 shared 카탈로그로 그린다.
+  - whois: `{ action: 'whois', name: string(min 1), gender: 'male'|'female', level: int(min 1), class: int, race: int }` (v39)
   - compare는 strictObject 하나에 `refine` 둘을 건다(판별 유니온 멤버는 같은 `action` 값을 둘 수 없다): armor면 `perClass` 키가 없고, weapon이면 `perClass` 키가 반드시 있으며(객체 또는 `null`), `perClass`가 객체면 `minLevel`은 `null`이다.
   - transient 오류를 **해제하고**(`CLEARS_TRANSIENT_ERROR` 값 `true`, `shop:list` 선례) `correlationId`를 싣지 않으며 전투 로그 대상이 아니다.
-- `{ type: 'chat:said', channel: 'say'|'yell'|'broadcast'|'emote', speakerCharacterId: string(min 1) | null, speakerName: string(min 1, max 40) | null, text: string(min 1, max 512, 금지 문자 없음), target?: string(min 1, max 64) }` — 채널 fan-out을 받는 쪽에 보내는 통지. `ChannelDeliveryContext`와 1:1로 매핑되며, 발화자는 `speakerCharacterId`로 평탄화하고 `speakerName`은 그대로 옮긴다. `speakerName`은 서버가 전달 전에 해석한 발화 시점의 표시 이름이고, 이름을 해석하지 못한 화자의 발화는 서버가 전달하지 않는다. 인바운드 `chat:message`와 이름을 다르게 해(said vs message) 방향을 구분한다. 길이 상한은 인바운드 chat 명령과 같은 값을 아웃바운드에도 적용한다.
+  - **봐(look, v38)**: `action: 'look'` 멤버는 `kind`로 다시 가르는 **중첩 판별 유니온**이다(Zod 4는 판별 유니온을 다른 판별 유니온의 멤버로 둘 수 있다). 세 멤버 모두 `strictObject`다.
+    - room: `{ action: 'look', kind: 'room', view: RoomView }` — `RoomView`는 `protocol/roomView.ts`의 `roomViewShape`(`roomId`·`name`·`longDesc`·`exits`·`occupants`·`items`·`creatures`)로, `world:room`도 같은 shape를 펼쳐 쓴다(와이어 불변). 인자 없는 봐와 출구 엿보기가 싣는다.
+    - item: `{ action: 'look', kind: 'item', name: string(min 1), description: string, goodGlow: bool, evilGlow: bool, contents: string[] | null, weaponClass: 'sharp'|'thrust'|'blunt'|'pole'|'missile'|null, condition: 'broken'|'worn'|null }`
+    - creature: `{ action: 'look', kind: 'creature', subject: 'monster'|'self'|'player', name: string(min 1), mirror: bool, male: bool, description: string, glow: 'red'|'blue'|null, wound: 'light'|'several'|'many'|'serious'|'dying'|null, angry: bool, fighting: { you: true } | { name: string(min 1) } | null, consider: int(−4..4) | null, equipment: { slot: int(0..19), name: string }[] }` — `refine` 하나: `consider === null` ⇔ `subject === 'player'`. subject별 나머지 조합(self의 `angry=false` 등)은 서버가 보장한다.
+    - 판정 순서와 문구는 [`info-commands.md`](info-commands.md) §봐가 기준이다.
+- `{ type: 'info:observed', actor: string(min 1), mirror: bool, target: string(min 1) | null }` — 봐 관찰 통지(#202 둘째 하위 토픽, v38, `infoEvents.ts`). 생물(몬스터·자신·사람) 결과 뒤 같은 방의 **본인을 뺀** 점유자에게 `sendToRoom`으로 보낸다. `mirror`가 참이면 거울(자신이나 제 이름으로 시작하는 몬스터를 봄)이고 `target`은 `null`이다(`refine`: `mirror` ⇒ `target === null`). 방·아이템 결과와 거부에는 보내지 않는다.
+  - **대상 이름 가림**: 대상이 사람이고 그 수신자에게 투명(PINVIS이고 수신자에게 PDINVI가 없음, `isInvisibleTo`)하면 그 수신자 몫은 `mirror: false`·`target: null`이다. 원본 `broadcast_rom`의 `%M`이 수신자마다 `crt_str`(misc.c:138-140)로 투명 플레이어를 "누군가"로 찍는 동작이고, 클라이언트도 "누군가"로 그린다(`chat:said` 화자 null 관례). 대상 본인은 자기 이름을 받는다. 몬스터 대상은 가리지 않는다. DM 투명(PDMINV)은 `isInvisibleTo`와 같이 다루지 않는다(#129).
+  - 행위자가 투명(PINVIS)이면 은둔감지(PDINVI)가 없는 점유자에게 보내지 않는다(`actorObservedFor`, #259). 행위자 이름이 해석되지 않으면 보내지 않는다. 전송 실패는 격리되어 본인 결과를 막지 않는다.
+  - transient 오류를 해제하지 않고(`false`, `item:observed` 선례) `correlationId`를 싣지 않으며 전투 로그 대상이 아니다.
+- `{ type: 'chat:said', channel: 'say'|'yell'|'broadcast'|'emote', speakerCharacterId: string(min 1) | null, speakerName: string(min 1, max 40, 이름 금지 문자 없음) | null, text: string(min 1, max 512, 금지 문자 없음), target?: string(min 1, max 64, 금지 문자 없음) }` — 채널 fan-out을 받는 쪽에 보내는 통지. `ChannelDeliveryContext`와 1:1로 매핑되며, 발화자는 `speakerCharacterId`로 평탄화하고 `speakerName`은 그대로 옮긴다. `speakerName`은 서버가 전달 전에 해석한 발화 시점의 표시 이름이고, 이름을 해석하지 못한 화자의 발화는 서버가 전달하지 않는다. 인바운드 `chat:message`와 이름을 다르게 해(said vs message) 방향을 구분한다. 길이 상한은 인바운드 chat 명령과 같은 값을 아웃바운드에도 적용한다.
   - **화자 null 쌍(#259, v25)**: 화자가 수신자에게 투명(PINVIS이고 수신자에게 PDINVI가 없음)이면 `speakerCharacterId`와 `speakerName`이 둘 다 `null`이다. 한쪽만 `null`인 페이로드는 스키마가 거부한다. 송신은 막지 않고 신원만 비우며 `text`·`channel`·`target`은 그대로다. 오라클이 투명한 화자를 "누군가"로 전하는 동작이다(command2.c:679 say, command6.c:53 yell, action.c:24·27 소셜).
   - 가림은 `say`·`yell`·`emote` 채널에만 적용하고 `broadcast`(잡담) 채널은 가리지 않는다. 원본 `broadsend`가 이름을 `%s`로 찍기 때문이다(command4.c:550). 화자 본인과 PDINVI 수신자에게는 이름을 그대로 보낸다. 수신자별 투명 판정이 실패하면 가림 쪽으로 처리한다(fail-closed). 클라이언트는 `null` 화자를 `[채널] 누군가: 본문` 한 줄로 그린다.
-  - **본문 정규화·금지 문자(#237, v36)**: 신뢰 경계는 서버 채팅 핸들러다. `handlers/chat.ts`가 전달 전에 본문(`chat:message.text`·`chat:emote.emote`)을 `normalizeChatText`(`shared` `protocol/chatText.ts`)로 한 줄로 만든다. 순서는 고정이다. ① 양방향 서식 문자(`U+200E`·`U+200F`·`U+202A–U+202E`·`U+2066–U+2069`)와 줄·문단 구분자(`U+2028`·`U+2029`)를 지운다 → ② `\p{Cc}`(C0·`U+007F`·C1) 연속 구간을 공백 하나로 바꾼다(`\r\n`도 공백 1개) → ③ 앞뒤 공백을 지운다 → 결과가 비면 전달하지 않는다(화자 이름 미해석과 같은 규칙, 은신 해제는 그 앞이라 그대로 일어난다). ①이 먼저라 `\n\u200E\n` 같은 입력도 공백 하나로 접힌다. 아웃바운드 `text`는 같은 문자 집합(`containsForbiddenChatChars`, 같은 파일)으로 refine해 금지 문자를 담은 프레임을 거부한다. 본문 안의 `[말] 나래:` 같은 머리말 흉내 자체는 계약 위반이 아니다 — 표시 분리가 막는다. `chat:emote.target` 정규화와 생성 이름의 제어문자 필터링은 범위 밖이다(후속 보강 후보).
+  - **본문 정규화·금지 문자(#237 v36, #296 v37)**: 신뢰 경계는 서버 채팅 핸들러다. `handlers/chat.ts`가 전달 전에 본문(`chat:message.text`·`chat:emote.emote`)을 `normalizeChatText`(`shared` `protocol/chatText.ts`)로 한 줄로 만든다. 순서는 고정이다. ① 제거 대상 문자를 지운다 → ② `\p{Cc}`(C0·`U+007F`·C1) 연속 구간을 공백 하나로 바꾼다(`\r\n`도 공백 1개) → ③ 앞뒤 공백을 지운다 → ④ 공백과 ZWNJ(`U+200C`)·ZWJ(`U+200D`)만 남았으면 빈 본문으로 본다 → 결과가 비면 전달하지 않는다(화자 이름 미해석과 같은 규칙, 은신 해제는 그 앞이라 그대로 일어난다). ①이 먼저라 `\n\u200E\n` 같은 입력도 공백 하나로 접힌다. 제거 대상(#296)은 `\p{Bidi_Control}`(LRM·RLM·ALM `U+061C`, `U+202A–U+202E`, `U+2066–U+2069`), 줄·문단 구분자(`U+2028`·`U+2029`), 보이지 않는 문자(폭 0 서식 문자 `U+00AD`·`U+180E`·`U+200B`·`U+2060–U+2064`·`U+FEFF`, 한글 채움 문자 `U+115F`·`U+1160`·`U+3164`·`U+FFA0`)다. `\p{Cf}` 전체를 막지는 않는다. ZWNJ·ZWJ는 결합 이모지·문자 결합에 쓰이므로 본문 안에서는 남기고, 빈 판정에서만 보이지 않는 문자로 센다. 아웃바운드 `text`는 본문 금지 집합(`\p{Cc}` + 제거 대상, `containsForbiddenChatChars`, 같은 파일)으로 refine해 금지 문자를 담은 프레임을 거부한다. 본문 안의 `[말] 나래:` 같은 머리말 흉내 자체는 계약 위반이 아니다 — 표시 분리가 막는다.
+  - **감정표현 대상 정규화(#296, v37)**: 핸들러는 `chat:emote.target`도 `normalizeChatText`로 정규화한다. 정규화 뒤 빈 대상이면 발화를 막지 않고 `target` 키만 빼고 전달한다(undefined 키 금지 관례). 아웃바운드 `chat:said.target`은 `containsForbiddenChatChars`로 refine한다. 방 채널 포트 조립(`roomChannelPortAssembly.ts`)은 정규화된 값을 그대로 옮긴다.
   - **화자 이름 상한(#237, v36)**: `speakerName`은 `CHARACTER_NAME_MAX`(40)를 상한으로 한다. 같은 이름의 상수가 둘이다 — 와이어 쪽은 `protocol/payloads.ts`(protocol 배럴에는 노출하지 않아 `shared/src/index.ts`의 `export *` 이름 충돌 TS2308을 피한다, `events.ts`가 상대 경로로 import), 영속 쪽은 `schema/character.ts`(schema 배럴로 노출, 캐릭터 영속 `name`의 `max`와 서버 `sessionFsm` 생성 이름 검증 `createNameSchema`가 쓴다). 두 값의 일치는 `events.chat.test.ts` 교차 테스트가 강제한다(값 일치와 1·40·41자 accept/reject 일치).
+  - **이름 금지 문자 규칙(#296, v37)**: `containsForbiddenNameChars`(`protocol/chatText.ts`, protocol 배럴로 노출)는 본문 금지 집합에 ZWNJ·ZWJ를 더한 집합으로 이름을 판정한다. 서버 생성 이름 검증(`sessionFsm` `createNameSchema`)과 `chat:said.speakerName` refine이 이 함수를 함께 쓴다. 생성 이름은 정규화하지 않고 거부하며(`session_state`, 현재 단계 유지), 검사는 앞뒤 공백 trim **전에** 한다 — `String.prototype.trim()`이 `U+FEFF`·`U+2028`·`\n` 같은 앞뒤 금지 문자를 지워 조용히 통과시키지 않게 하기 위해서다. 두 경로가 같은 이름에 같은 판정을 내는지는 서버 `createNameRule.cross.test.ts` 교차 테스트가 강제하고, 개발·테스트 시드 이름의 통과는 `devSeedSessionAuth.test.ts`가 고정한다. 영속 `name` 스키마에는 refine을 걸지 않는다([`persistence.md`](persistence.md)).
   - **웹 로그 표시 분리(#237)**: 웹 클라이언트 `EventLog`는 `chat:said` 행을 `ChatSaidLine`으로 그린다. 머리말 `[<label>] `, 화자 이름 `<strong data-testid="chat-speaker">`(방향 격리 `<bdi>`로 감싸 이름 속 양방향 문자가 뒤 본문 표시를 뒤집지 못한다), `: 본문` 텍스트 노드로 나눠, 본문 속 머리말 흉내가 화자 요소로 보이지 않는다. 조각 규칙은 `chatSaidParts`(say → `말`, `null` 화자 → `누군가`) 하나이고, `describeChatSaid` 문자열 출력(`[<label>] <speaker>: <text>`)은 바뀌지 않는다.
 - `{ type: 'progress:trained', level: int(min 1), levelsGained: int(min 0), experience: int(min 0), gold: int(min 0), hpCurrent: int(min 0), mpCurrent: int(min 0), stats: [int×5], prestige: 'invincible'|'caretaker'|'none' }` — 수련 성공 통지. `train()`이 확정한 성장 결과 스냅샷을 본인에게 1회 보낸다.
   - `world:room` 선례를 따라 **`correlationId`를 싣지 않는다**. 상태 이벤트이기 때문이다. 거부할 때만 `error`로 상관 키를 돌려준다.
@@ -498,7 +513,7 @@
   - null 가드는 반드시 필요하다. 없으면 `key in null`이 message 핸들러 안에서 throw한다. `key`는 호출부의 리터럴이라 동적 키를 주입할 수 있는 지점이 아니다.
 - **`heartbeat.ts`** — 연결별 하트비트 매니저. 아래 §동작을 참조한다.
 - **`router.ts`** — `Map<type, handler>` 레지스트리와 `dispatch` 순수 함수. 아래 §동작을 참조한다. E3-4가 actor·permission threading과 chat 엔트리를 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)).
-- **`handlers/echo.ts`** — 무인증 `echoHandler`. **`handlers/chat.ts`** — 자유채팅 `createChatHandler(channelPort, resolveSpeakerName)`(E3-4). 전달 전에 `resolveSpeakerName(actor.characterId)`로 화자 이름을 해석해 컨텍스트의 `speakerName`에 싣고, 미해석(`undefined`·빈 문자열)이면 발화를 전달하지 않는다. 이어서 본문을 `normalizeChatText`로 한 줄로 정규화하고(위 `chat:said` 본문 정규화 규칙), 결과가 비면 역시 전달하지 않는다(#237). 방 채널 포트 조립(`ws/roomChannelPortAssembly.ts`)이 `speakerName`을 `chat:said`로 복사한다. 명령 디스패치 seam(`actorContext.ts`·`channelPort.ts`·`permissionPort.ts`와 no-op/permissive 어댑터)은 [`freechat-permission-seam.md`](freechat-permission-seam.md)를 기준으로 한다.
+- **`handlers/echo.ts`** — 무인증 `echoHandler`. **`handlers/chat.ts`** — 자유채팅 `createChatHandler(channelPort, resolveSpeakerName)`(E3-4). 전달 전에 `resolveSpeakerName(actor.characterId)`로 화자 이름을 해석해 컨텍스트의 `speakerName`에 싣고, 미해석(`undefined`·빈 문자열)이면 발화를 전달하지 않는다. 이어서 본문을 `normalizeChatText`로 한 줄로 정규화하고(위 `chat:said` 본문 정규화 규칙), 결과가 비면 역시 전달하지 않는다(#237). `chat:emote.target`도 같은 함수로 정규화하고, 비면 `target` 키만 뺀다(#296). 방 채널 포트 조립(`ws/roomChannelPortAssembly.ts`)이 `speakerName`을 `chat:said`로 복사한다. 명령 디스패치 seam(`actorContext.ts`·`channelPort.ts`·`permissionPort.ts`와 no-op/permissive 어댑터)은 [`freechat-permission-seam.md`](freechat-permission-seam.md)를 기준으로 한다.
 
 `FastifyInstance`에 `wsConnections: Map<WebSocket, ConnectionContext>`를 module augmentation으로 선언하고 `app.decorate`로 노출한다. 진단, 하트비트 스윕, 테스트 관찰이 모두 이것을 단일 출처로 쓴다.
 
@@ -605,7 +620,7 @@ type DispatchResult = { outcome: 'handled'; events: readonly ServerEvent[] }
 
 - 호출부는 연결할 명령의 필드만 채운다. 필드가 없으면 그 명령은 등록되지 않고, dispatch가 `unknown_type`을 반환한다. 방 배치나 영속 seam이 아직 없는 컨텍스트에서는 이것이 기본 동작이다.
 - 모든 필드가 optional이라 번들 자체도 optional이다. deps 없이 부르는 호출부(라우터 순수 단위 테스트 등)는 1-인자 형태 그대로 쓴다.
-- 현재 받는 명령 필드는 `deps.move`(→ `world:move`), `deps.train`(→ `progress:train`), `deps.study`(→ `progress:study`), `deps.teach`(→ `progress:teach`, 시전 deps의 부분집합 `assembleTeachDeps`), `deps.attack`(→ `combat:attack`), `deps.flee`(→ `combat:flee`), `deps.cast`(→ `progress:cast`), `deps.get`(→ `item:get`), `deps.item`(→ `item:drop`·`item:dropGold`·`item:put`·`item:take`, #224; `item:wear`·`item:remove`·`item:wield`·`item:hold`·`equipment:list`, #201), `deps.inventory`(→ `inventory:list`), `deps.hide`(→ `world:hide`), `deps.upDmg`(→ `combat:upDmg`), `deps.options`(→ `character:setOption`·`character:clearOption`), `deps.info`(→ `info:query`, 시전 deps의 부분집합과 이동 deps의 게임 시각 `assembleInfoDeps`)다. `deps.chat`은 등록 여부가 아니라 화자 이름 출처다(`chat:message`·`chat:emote` 핸들러는 항상 등록된다). 후속 규칙 명령도 같은 형태로 필드를 더한다.
+- 현재 받는 명령 필드는 `deps.move`(→ `world:move`), `deps.train`(→ `progress:train`), `deps.study`(→ `progress:study`), `deps.teach`(→ `progress:teach`, 시전 deps의 부분집합 `assembleTeachDeps`), `deps.attack`(→ `combat:attack`), `deps.flee`(→ `combat:flee`), `deps.cast`(→ `progress:cast`), `deps.get`(→ `item:get`), `deps.item`(→ `item:drop`·`item:dropGold`·`item:put`·`item:take`, #224; `item:wear`·`item:remove`·`item:wield`·`item:hold`·`equipment:list`, #201), `deps.inventory`(→ `inventory:list`), `deps.hide`(→ `world:hide`), `deps.upDmg`(→ `combat:upDmg`), `deps.options`(→ `character:setOption`·`character:clearOption`), `deps.info`(→ `info:query`, 시전 deps의 부분집합과 이동 deps의 게임 시각, 봐 출구 엿보기용 `wiring.resolveRoomById`를 받는 `assembleInfoDeps`)다. `deps.chat`은 등록 여부가 아니라 화자 이름 출처다(`chat:message`·`chat:emote` 핸들러는 항상 등록된다). 후속 규칙 명령도 같은 형태로 필드를 더한다.
 
 `echoHandler(command, _actor)`는 `debug:echo{text, id?}`를 `debug:echo:result{text, correlationId?}`로 되돌려 준다. `actor`를 받지만 쓰지 않는, 권한 검사 없는 진단 핸들러다. 라우터가 이미 검증한 `ClientCommand`만 받으므로 payload를 다시 검증하지 않는다. `id`가 있을 때만(`!== undefined`, 빈 문자열도 유효) `correlationId` 키를 싣는다.
 
@@ -660,7 +675,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 - **`debug:echo`는 무권한 노출** — 진단과 파이프라인 검증 전용이다. 프로덕션 빌드에서 제거할지, 플래그로 게이트할지는 후속 하드닝에서 다시 검토한다.
 - **`WS_HEARTBEAT_PONG_TIMEOUT_MS`는 미소비 예약 seam** — 현재 단일 인터벌 모델에서 pong별 실질 마감은 `PING_INTERVAL`이다. 이 필드를 낮춰도 종료 타이밍은 바뀌지 않는다.
 - **TLS는 TLS-ready pass-through만** — `buildApp`이 `https` 서버 옵션을 Fastify로 그대로 넘겨 `wss`를 지원한다. dev는 평문 loopback `ws`를 쓴다. 프로덕션 TLS 종단 지점(Fastify https vs 리버스 프록시)과 하트비트 인터벌 확정값(프록시 idle timeout 75% 규칙)은 배포/인프라 토픽에서 다시 조정한다.
-- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `36`). 지금까지의 변경 이력은 다음과 같다.
+- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `37`). 지금까지의 변경 이력은 다음과 같다.
   - 1→2: 라이브 월드 foundation의 `world:move`·`world:room`·`chat:said` 신설
   - 2→3: `progress:train` 명령·`progress:trained` 이벤트 신설
   - 3→4: E11 `world:room` 페이로드 확장
@@ -696,7 +711,9 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 33→34: #277 `item:merchant` 명령, `merchant:list`·`merchant:result`·`merchant:observed` 이벤트
   - 34→35: #202 `info:query` 명령, `info:result` 이벤트
   - 35→36: #237 chat:said 본문 금지 문자 refine, speakerName 상한
-  - 36→37: #202 info:query who·whois, info:result who·whois
+  - 36→37: #296 chat:said 본문 금지 집합 확장(`\p{Bidi_Control}`·보이지 않는 문자), speakerName 이름 금지 문자 refine, target 금지 문자 refine
+  - 37→38: #202 `info:query` action `look`, `info:result` action `look`(kind room·item·creature), `info:observed` 이벤트
+  - 38→39: #202 `info:query` action `who`·`whois`, `info:result` action `who`·`whois`
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.
@@ -714,4 +731,14 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 | 이름 상한 값: 40자(생성 경로 현행값) (#237) | 원본 12바이트로 줄이면 기존 캐릭터를 깨뜨릴 수 있다. 와이어 상한은 이미 강제되는 값과 같아야 strict 파싱이 정상 프레임을 버리지 않는다 |
 | 상한 적용 범위: 캐릭터 이름(생성·영속·`chat:said.speakerName`)만 (#237) | 몬스터·아이템 이름 필드는 데이터 출처가 달라(80바이트 원본 필드) 이번 위협과 무관하다 |
 | 프로토콜: 35 → 36 (#237, #202가 먼저 35를 씀) | `chat:said`의 아웃바운드 계약이 좁아진다 |
-| 프로토콜: 36 → 37 (#202 누구·사용자검색) | `info:query`·`info:result` 판별 유니온에 action이 늘어난다 |
+| 양방향 서식 문자 지정: 낱개 나열 대신 `\p{Bidi_Control}`을 쓴다 (#296) | ALM(`U+061C`)처럼 빠지기 쉬운 문자까지 유니코드 속성 하나로 덮는다 |
+| 보이지 않는 문자 범위: `\p{Cf}` 전체가 아니라 목록으로 지정한다 (#296) | `\p{Cf}`에는 아랍 숫자 기호(`U+0600`) 같은 표시용 서식 문자와 ZWNJ·ZWJ가 들어 있어 통째로 막으면 정상 입력이 깨진다 |
+| ZWNJ·ZWJ: 본문에서는 남기고 빈 판정에서만 보이지 않는 문자로 센다. 이름에서는 금지한다 (#296) | 지우면 결합 이모지·문자 결합이 깨진다. 빈 줄 문제는 빈 판정이 막고, 사칭 위험은 이름 쪽 금지가 막는다 |
+| 한글 채움 문자: `U+3164`·`U+FFA0`·`U+115F`·`U+1160`을 본문·이름 모두에서 금지한다 (#296) | 단독으로 보이지 않는다. 포트는 완성형 한글을 쓰므로 옛 한글 조합에 쓰이는 `U+115F`·`U+1160`을 막아도 정상 입력이 깨지지 않는다 |
+| 이름 규칙 위치: `chatText.ts`에 `containsForbiddenNameChars` 하나를 두고 생성 검증·`speakerName` refine이 공유한다 (#296) | 금지 문자 단일 출처를 유지하고 교차 테스트로 두 경로의 일치를 강제한다 |
+| 영속 스키마: 이름 금지 문자 refine을 걸지 않는다 (#296) | `protocol/`·`schema/` 상호 import 금지 관례를 지킨다. 새 이름은 생성 경로가 막고, 기존 이름은 운영 배포 전 점검이 확인한다 |
+| 저장 데이터 점검: 시드 가드 테스트로 대신하고 운영 DB 조회는 하지 않는다 (#296) | 운영 배포(#208·#209) 전이라 지킬 실데이터가 없다. CI에 MongoDB 접근을 들이지 않는다 |
+| 이름은 거부, 본문·`target`은 정규화 (#296) | 사용자가 고른 이름을 몰래 바꾸지 않는다. 본문·대상은 붙여넣기 같은 정상 입력을 통째로 버리지 않으려고 정규화한다 |
+| 프로토콜: 36 → 37 (#296) | 필드 형태는 그대로지만 `chat:said`의 `text` 금지 집합이 넓어지고 `speakerName`·`target`에 refine이 생겨 아웃바운드 계약이 좁아진다 |
+| 프로토콜: 37 → 38 (#202 봐, #296이 먼저 37을 씀) | `info:query`·`info:result` action `look`과 `info:observed` variant가 늘어난다 |
+| 프로토콜: 38 → 39 (#202 누구·사용자검색, #296·봐가 먼저 37·38을 씀) | `info:query`·`info:result` 판별 유니온에 action `who`·`whois`가 늘어난다 |

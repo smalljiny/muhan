@@ -53,7 +53,7 @@ describe('사 buy — 성공', () => {
     expect(h.live().inventory.map((o) => o._id)).toEqual([NEW_OBJECT_ID])
     expect(h.marks).toEqual([
       ['objectDirty', NEW_OBJECT_ID],
-      ['character', actor.characterId],
+      ['characterRelocating', actor.characterId],
     ])
   })
 

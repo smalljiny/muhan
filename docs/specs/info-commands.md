@@ -1,10 +1,10 @@
-# 정보 명령 (비교·상태·시간·누구·사용자검색)
+# 정보 명령 (비교·상태·시간·봐·누구·사용자검색)
 
-> 원본 정보 명령 가운데 한두 줄 텍스트로 답하는 `비교`(obj_compare)·`상태`(enemy_status)·`시간`(prt_time)과 접속자 목록 `누구`(who)·접속자 한 명 상세 `사용자검색`(whois)을 라이브 세션에 연결한다. 명령 계약, 명령별 판정 순서와 원문 거부 문구, 판정 식, 웹 클라이언트 입력·표시를 다룬다(#202 하위 토픽). 봐(대상)는 다른 하위 토픽이 같은 문서에 명령별 절로 더한다.
+> 원본 정보 명령 가운데 한두 줄 텍스트로 답하는 `비교`(obj_compare)·`상태`(enemy_status)·`시간`(prt_time)을 라이브 세션에 연결한다. 명령 계약, 명령별 판정 순서와 원문 거부 문구, 판정 식, 웹 클라이언트 입력·표시를 다룬다(#202 첫 하위 토픽). 둘째 하위 토픽이 `봐`(look)를 §봐로, 셋째 하위 토픽이 접속자 목록 `누구`(who)와 접속자 한 명 상세 `사용자검색`(whois)을 명령별 절로 더했다.
 
 ## 개요
 
-다섯 명령 모두 부수효과가 없는 조회다. 성공하면 행위자 본인에게 `info:result` 1건을 보내고, 거부하면 `error{rule_rejected, 원문}`으로 답한다. 관찰 통지는 없다.
+여섯 명령 모두 부수효과가 없는 조회다. 성공하면 행위자 본인에게 `info:result` 1건을 보내고, 거부하면 `error{rule_rejected, 원문}`으로 답한다. 관찰 통지는 봐가 생물을 볼 때만 있다(`info:observed`, §봐).
 
 - 판정은 서버 순수 함수(`packages/server/src/info/`)가 맡고, 핸들러는 라이브 조회·리졸버 호출·이벤트 조립만 한다.
 - 문구는 클라이언트가 만든다. 서버는 판정 결과(최소 레벨·칸 수·색 단계·시각, 누구·사용자검색은 정수 코드)만 싣는다. 거부 문구만 서버가 원문으로 보낸다.
@@ -14,24 +14,30 @@
 
 | 파일 | 패키지 | 역할 |
 |---|---|---|
-| `protocol/commands.ts` | shared | `info:query` action 판별 유니온(compare·status·time·who·whois) |
-| `protocol/infoEvents.ts` | shared | `info:result` 스키마, `hpBarTierSchema` |
+| `protocol/commands.ts` | shared | `info:query` action 판별 유니온(compare·status·time·look·who·whois) |
+| `protocol/infoEvents.ts` | shared | `info:result` 스키마(look은 kind 중첩 유니온), `info:observed`, `hpBarTierSchema` |
+| `protocol/roomView.ts` | shared | 공용 `roomViewShape`·`roomViewSchema` — `world:room`과 봐 방 결과가 같이 쓴다 |
 | `info/messages.ts` | server | 거부 원문 `INFO_MESSAGES` 아홉 개 |
 | `naming/characterLabels.ts` | shared | 직업·종족·칭호 표 `CLASS_LABELS`·`RACE_LABELS`·`LEVEL_TITLES`, `classLabel`·`raceLabel`·`levelTitle`. protocol 배럴에서 재노출 |
 | `info/whoList.ts` | server | 누구·사용자검색 순수 판정 — `isListedInWho`·`isFoundByWhois`·`isMarkedInWho`·`whoLayout`·`findWhoTarget` |
 | `info/compare.ts` | server | `judgeCompare` — 방어구·무기 판정(obj_compare) |
 | `info/enemyStatus.ts` | server | `computeHpBar` — 체력 막대 칸 수·색 단계(display_status) |
+| `info/lookMessages.ts` | server | 봐 거부 원문 `LOOK_MESSAGES` 다섯 개(계획 P6) |
+| `info/lookItem.ts` | server | `judgeLookItem` — 묘사·광채·내용물·무기 종류·내구도 |
+| `info/lookCreature.ts` | server | 부상·`consider`·거울·광채 판정 순수 함수 |
 | `ws/infoDeps.ts` | server | `InfoHandlerDeps`·`assembleInfoDeps`·`systemWallClockMs` |
-| `ws/handlers/infoCommand.ts` | server | `createInfoHandler` — 게이트 순서와 이벤트 조립 |
-| `ws/handlers/infoWhoCommand.ts` | server | `runWho`·`runWhois` — 누구·사용자검색 응답 조립(`infoCommand.ts`가 위임) |
+| `ws/handlers/infoCommand.ts` | server | `createInfoHandler` — 게이트 순서와 이벤트 조립, look은 `runLook`, who·whois는 `runWho`·`runWhois`에 위임 |
+| `ws/handlers/infoLook.ts` | server | `runLook` — 봐 판정 순서·결과 조립·관찰 통지 |
+| `ws/handlers/infoWhoCommand.ts` | server | `runWho`·`runWhois` — 누구·사용자검색 응답 조립 |
 | `commandLine/interpretInfoCommand.ts` | client | 입력란 문장 → `info:query` 또는 로컬 거부 |
 | `commandLine/interpretWhoCommand.ts` | client | 누구·사용자검색 입력 해석, `WHOIS_TARGET_MAX`(40) 로컬 거부 |
-| `components/describeInfoEvent.ts` | client | 결과 이벤트의 로그 문구 |
+| `components/describeInfoEvent.ts` | client | 결과 이벤트의 로그 문구, look·`info:observed`·who·whois는 위임 |
+| `components/describeLookEvent.ts` | client | 봐 결과와 관찰 통지의 원문 문구 |
 | `components/describeWhoEvent.ts` | client | 누구·사용자검색 결과의 원본 열 배치 문구 |
 | `components/legacyPad.ts` | client | EUC-KR 바이트 폭 `legacyWidth`·`padLegacy`, `%-N.Ns` 자르기 `truncLegacy` |
 | `components/EventLog.tsx` | client | pre-wrap 보존, 체력 막대 행의 색 단계 클래스·인라인 색 |
 
-`infoDeps.ts`와 핸들러는 라우터를 import하지 않는다(순환 방지). 조립은 `commandRegistryDeps.ts`의 `buildGameCommandDeps`가 `assembleInfoDeps(wiring.castDeps, wiring.moveDeps.tryMoveDeps.currentHour)` 한 줄로 하고, `liveWorldWiring.ts`는 바꾸지 않는다(스펙 D4).
+`infoDeps.ts`와 핸들러는 라우터를 import하지 않는다(순환 방지). 조립은 `commandRegistryDeps.ts`의 `buildGameCommandDeps`가 `assembleInfoDeps(wiring.castDeps, wiring.moveDeps.tryMoveDeps.currentHour, wiring.resolveRoomById)` 한 줄로 하고, `liveWorldWiring.ts`는 바꾸지 않는다(스펙 D4).
 
 ## 명령
 
@@ -43,6 +49,7 @@
 info:query { action: 'compare', target: string(max 32), ordinal?: int(1..99), id?: string }
 info:query { action: 'status',  target: string(max 32), ordinal?: int(1..99), id?: string }
 info:query { action: 'time', id?: string }   // strict
+info:query { action: 'look',    target: string(max 32), ordinal?: int(1..99), id?: string }   // 빈 target = 인자 없는 봐
 info:query { action: 'who',   long: boolean, id?: string }   // strict
 info:query { action: 'whois', target: string(max 40), id?: string }   // strict, 빈 값 허용, 서수 없음
 
@@ -50,6 +57,10 @@ info:result { action: 'compare', item, kind: 'armor',  minLevel: int|null }
 info:result { action: 'compare', item, kind: 'weapon', minLevel: int|null, perClass: {fighter, assassinThief, paladinRanger, others}|null }
 info:result { action: 'status',  name, cells: int(0..15), tier: 'cyan'|'green'|'yellow'|'magenta'|'red' }
 info:result { action: 'time',    gameHour: int(0..23), realTimeMs: int(≥0) }
+info:result { action: 'look', kind: 'room',     view: RoomView }
+info:result { action: 'look', kind: 'item',     name, description, goodGlow, evilGlow, contents|null, weaponClass|null, condition|null }
+info:result { action: 'look', kind: 'creature', subject, name, mirror, male, description, glow|null, wound|null, angry, fighting|null, consider|null, equipment[] }
+info:observed { actor: string, mirror: bool, target: string|null }   // mirror면 target null, 아니면 null = 투명 대상(누군가)
 info:result { action: 'who',     layout: 'wide'|'compact', players: [{ name, marked: boolean, level: int≥1, class: int, race: int, familyId: int≥1|null }] }
 info:result { action: 'whois',   name, gender: 'male'|'female', level: int≥1, class: int, race: int }
 ```
@@ -89,6 +100,24 @@ info:result { action: 'whois',   name, gender: 'male'|'female', level: int≥1, 
 
 라이브·방 해석만 거친다. `gameHour`는 이동 deps의 게임 시각(`tryMoveDeps.currentHour`), `realTimeMs`는 벽시계 seam `wallClockMs`(프로덕션 `Date.now()`)다(계획 P8).
 
+### 봐 (`look`, command2.c:34)
+
+판정 순서(첫 일치에서 멈춘다). 라이브·방 해석 실패는 다른 명령과 같이 `error{internal}`이다.
+
+| 순서 | 조건 | 결과 | 원문 위치 |
+|---|---|---|---|
+| 1 | `target === ''` | 현재 방 `kind:'room'`(`projectRoomView`, 관찰자 기준). 실명 검사 없음 | room.c:503 |
+| 2 | 관찰자 합성 P-flag(`composeCharacterFlags` 1회)에 PBLIND | "당신은 눈이 멀어 있습니다!" | c2:57 |
+| 3 | 출구(`findExit`, 접두·서수, XNOSEE 제외, PDINVI 없으면 XINVIS 제외) | XCLOSD → "그 출구는 닫혀 있습니다." / `deps.resolveRoomById(targetRoomId)`가 없거나 현재 방 → "지도가 없습니다." / 대상 방 RONMAR·RONFML → "그 방은 볼 수가 없습니다." / 그 밖 → 대상 방 `kind:'room'` | c2:61-86 |
+| 4 | 소지품(`resolveCarriedObject`, 미착용 → 착용, OINVIS는 PDINVI 필요) → 방 바닥(`resolveRoomItem`) | `kind:'item'`(`judgeLookItem`) | c2:88-158 |
+| 5 | 인자가 정확히 `나`면 자신, 아니면 방 몬스터(`resolveRoomCreature`) | `kind:'creature'`, subject `self`·`monster` + 관찰 통지 | c2:162-226 |
+| 6 | 방 사람(`resolveRoomPlayer` → 라이브 조회) | `kind:'creature'`, subject `player` + 관찰 통지 | c2:228-266 |
+| 7 | 그 밖 | "그런 건 보이지 않습니다." | c2:270 |
+
+- 우선순위 결과: 출구 이름과 아이템 이름이 겹치면 출구, 소지품이 바닥보다, 미착용이 착용보다, `나`가 같은 이름 몬스터보다, 몬스터가 사람보다 먼저다.
+- 거부는 `error{rule_rejected, LOOK_MESSAGES 원문}`이고 `id`를 `correlationId`로 반향한다.
+- 관찰 통지 `info:observed{actor, mirror, target}`는 생물 결과(5·6) 뒤에만 같은 방 본인 제외 점유자에게 보낸다. 거울이면 `mirror: true`·`target: null`. 행위자가 투명(PINVIS)이면 은둔감지(PDINVI)가 없는 점유자에게 보내지 않는다(`actorObservedFor`, #259). 대상이 사람이고 수신자에게 투명(`isInvisibleTo`)하면 그 수신자 몫은 `target: null`로 이름을 가린다 — 원본 `%M`(crt_str, misc.c:138-140)의 "누군가"다. 몬스터 대상은 가리지 않는다(원본 crt_str 몬스터 갈래). 행위자 이름이 해석되지 않으면 생략하고, 전송은 `isolateCall`로 격리해 실패해도 본인 결과를 막지 않는다.
+- deps: `InfoHandlerDeps`는 시전 deps의 `resolveRoomPlayer`·`resolveCharacterName`·`resolveActorFlags`·`sendToRoom` 인스턴스와 `resolveRoomById`(`wiring.resolveRoomById`, `assembleShopDeps` 선례)를 더 싣는다. 시전 deps의 `resolveRoom`은 characterId로 현재 방을 찾는 함수라 출구 대상 방 해석에 쓰지 않는다. 시그니처는 `assembleInfoDeps(castDeps, currentHour, resolveRoomById, wallClockMs = systemWallClockMs)`다.
 ### 누구 (who, command5.c:367)
 
 | 순서 | 조건 | 결과 | 원문 위치 |
@@ -156,6 +185,25 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 - **막대 폭**: 원본은 공백을 `for(tes=0; tes<15-st; tes++)`(creature.c:932)로 세어 `st`가 정수가 아니면 `=` `ceil(st)`개와 공백 `ceil(15−st)`개, 모두 16칸이 된다(81/100이면 `=` 13개·공백 3개). 이 포트는 와이어에 칸 수만 싣고 클라이언트가 공백을 `15 − cells`개로 그려 폭을 언제나 15칸으로 맞춘다(스펙 §3.2).
 - **비정상 `hpmax`**: 원본은 `hpcur > 0`이고 `hpmax == 0`이면 0 나눗셈이 +inf가 되어 cyan 15칸, `hpmax < 0`이면 red 단계에 `st < 0 → 15`로 15칸을 그린다. 이 포트는 두 경우 모두 `st = 0`(0칸 red)으로 둔다(스펙 §3.3의 방어적 식).
 
+### 봐 아이템 판정 (`judgeLookItem`)
+
+- `description`은 원문 그대로 싣는다(빈 문자열 대체 문구는 클라이언트).
+- 광채: 관찰자 PKNOWA일 때만 OGOODO → `goodGlow`, OEVILO → `evilGlow`(둘 다 가능).
+- `contents`: OCONTN일 때만 배열. `list_obj`(object.c:174)대로 OHIDDN·OSCENE은 늘, OINVIS는 PDINVI 없는 관찰자에게 뺀 이름이며 같은 이름을 묶지 않는다.
+- `weaponClass`: `type ≤ MISSILE`일 때 SHARP `sharp`·THRUST `thrust`·BLUNT `blunt`·POLE `pole`·MISSILE `missile`.
+- `condition`: 무기·ARMOR·LIGHTSOURCE·WAND·KEY에서 `shotscur < 1` → `broken`, `shotscur ≤ trunc(shotsmax/10)` → `worn`.
+
+### 봐 생물 판정 (`lookCreature.ts`)
+
+- `computeMonsterWound(hp, hpmax)`(몬스터·자신): C 정수 나눗셈 경계 `t9 > hp > t8` light, `t8 > hp > t6` several, `t6 > hp > t4` many, `t4 > hp > t2` serious, `hp < t2` dying(`tN = trunc(hpmax×N/10)`), 경계값은 null(c2:201-215).
+- `computePlayerWound(hp, hpmax)`: `hp < trunc(hpmax×3/10)`이면 light(c2:262).
+- 자신·사람의 `hpmax`는 `resolveEffectiveHpMax(character, now)`(잠력격발 가산 반영)이고 `hp`는 `hpCurrent`다(계획 P4). 화면의 체력 표시(`character:stats`)와 같은 값이다.
+- `computeConsider(o, t) = clamp(trunc(o/4) − trunc(t/4), −4, 4)`(creature.c:676-678). 자신은 0, 사람은 null.
+- `isMirrorName(crt, ply) = ply.startsWith(crt)`(c2:168 `strncmp`). 자신은 늘 거울이다.
+- 광채: 몬스터·자신은 PKNOWA이고 성향 ≠ 0이면 음수 red·양수 blue. 사람은 PKNOWA이고 `−100 ≤ 성향 < 101`이면 blue — 원본 안쪽 `< −100` 갈래에 도달하지 않는 쿼크를 보존한다(스펙 D7).
+- 몬스터 `description`은 인스턴스 값(`CreatureInstance.description`), 사람·자신은 빈 문자열(스펙 D4). `male`은 몬스터 MMALES, 사람·자신은 `gender === 1`.
+- 몬스터 `angry`는 `enemies`에 관찰자가 있음, `fighting`은 `enemies[0]`이 관찰자면 `{you}`, 이름이 해석되면 `{name}`, 아니면 null. 장비는 사람·자신만 `wornInSlotOrder`(몬스터는 포트에 착용 슬롯이 없어 빈 배열).
+
 ## 표시
 
 ### 입력 (`interpretInfoCommand`)
@@ -165,6 +213,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 - `<아이템> [n] 비교`·`<대상> [n] 상태`: 첫 인자만 대상으로 본다(32자로 자름, 서수 1은 생략). 인자가 없으면 `target: ''`을 보내 서버가 원문으로 거부하게 한다.
 - 서수가 와이어 범위(1~99) 밖이면 보내지 않고 로컬에서 거부한다(계획 P6) — 비교 "당신은 그런 것을 갖고 있지 않습니다.", 상태 "그런것은 여기에 없습니다.". 상태는 원본이 실명 검사를 먼저 하지만 로컬 거부는 그 단계를 건너뛴다(문 명령 R7과 같은 종류의 차이).
 - `시간`: 인자를 모두 버리고 `{type:'info:query', action:'time'}`을 보낸다.
+- `봐`·`보다`·`조사`(handler `look`): 인자가 없으면 `target: ''`(현재 방), 첫 인자만 대상이다(`나 봐`는 자신). 서수 범위 밖은 "그런 건 보이지 않습니다."로 로컬 거부한다(`INFO_LOCAL_REJECT.lookNotFound`).
 - `[l] 누구`(`interpretWhoCommand`): 인자가 정확히 하나이고 그 단어가 `l`일 때만 `long: true`다(토크나이저가 ASCII를 소문자로 바꾸므로 `L 누구`도 같다, command1.c:461). `l 3 누구`처럼 서수가 붙어도 인자가 하나면 `long`이다. 그 밖(`l x 누구`·`ll 누구`·`x 누구`)은 `long: false`다.
 - `<이름> 사용자검색`: 첫 인자의 단어를 서수 해석 없이 `target`으로 보낸다(둘째 이후 인자·서수는 버린다). 인자가 없으면 `target: ''`. 40자(`WHOIS_TARGET_MAX`, 와이어 상한 `CHARACTER_NAME_MAX`와 테스트로 교차 단언)를 넘으면 보내지 않고 "현재 이용중이 아닙니다."로 로컬 거부한다. 원본은 이름 없음·실명·숨김을 같은 문구로 거부하므로 서버 판정을 건너뛰어도 보이는 결과는 같다.
 
@@ -185,6 +234,15 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 - 누구·사용자검색은 `describeWhoEvent`가 아래 절의 원본 열 배치로 그린다.
 - 시간: `hour > 11`이면 오후, `hour % 12 === 0`이면 12시(원본 식). 실제 시간은 사용자 시간대 24시간제이며 원본의 `ctime`·`(PST)` 표기는 쓰지 않는다(스펙 D1). 두 줄을 한 행에 `\n`으로 잇는다(계획 P4).
 
+### 봐 문구 (`describeLookEvent`)
+
+`describeInfoEvent(event, selfCharacterId)`는 look 결과와 `info:observed`를 `describeLookEvent`에 위임한다. 원문은 EUC-KR 원본에서 옮기고 상수마다 원문 줄 번호를 단다. 여러 줄은 한 행에 `\n`으로 잇는다.
+
+- **room**(계획 P3, `display_rom` room.c:551-710 순서): ① `== {name} ==`(빈 이름은 `== 이름 없는 곳 ==`, 방 패널과 같은 라벨) ② 빈 줄 ③ `longDesc`(빈 문자열이면 생략) ④ `[ 출구 : a, b ]`(없으면 `[ 출구 : 없음  ]`, `없음` 뒤 공백 둘) ⑤ 관찰자 본인을 뺀 점유자 `{a, b}님이 서 있습니다.`(0명이면 생략) ⑥ 몬스터 이름 한 줄씩(묶음 없음) ⑦ `{a, b}이(가) 놓여져 있습니다.`(0개면 생략).
+- **item**: 묘사(빈 문자열 → "특별한 점이 없습니다.") → 광채 줄 → `내용물: a, b.`(빈 배열이면 생략) → `{name}은(는) {무기 문구}` → 내구도 줄.
+- **creature**: 거울 "당신은 거울을 들고 자신을 봅니다." 또는 `당신은 {name}을(를) 봅니다.` → 묘사(몬스터 빈 문자열 → "특별한 것은 보이지 않습니다.", 자신·사람 → `{그|그녀}는 {description}서 있습니다.`) → 광채 → 부상 → 적의 → 교전(`{name}와(과)`) → `consider` 문구(null이면 생략) → 장비 `[{label}] {name}`(`WEAR_SLOT_ORDER` 순서).
+- **info:observed**: `mirror` → `{actor}이(가) 거울을 들고 자신을 바라 봅니다.`, 아니면 `{actor}이(가) {target}을(를) 봅니다.`(`target`이 null이면 `누군가`).
+- `info:observed`는 transient 오류를 해제하지 않고(`errorLifetime.ts` `false`) 전투 로그 대상이 아니다(`combatLogFilter.ts` `false`).
 ### 문구 — 누구·사용자검색 (`describeWhoEvent`)
 
 결과 한 건을 줄 배열을 `\n`으로 이은 한 행으로 그린다(W7). 열 폭은 EUC-KR 바이트(`legacyWidth`, 한글 2바이트)로 세고, 직업 `%-4.4s`는 `truncLegacy`로 4바이트까지 자른 뒤 `padLegacy`로 채운다 — "권법가"→"권법", "운영자"→"운영". 폭을 넘기는 글자는 반쪽으로 자르지 않고 통째로 버린다(W6). 원본 줄 끝 공백(`]  `·`%-32s` 채움)은 지우지 않는다. 직업·종족·칭호는 shared 카탈로그(`classLabel`·`raceLabel`·`levelTitle`)로 고르고, 범위 밖 코드는 직업·종족 `?`, 칭호 빈 문자열이다. 칭호 단계는 `min(7, trunc((trunc((level+3)/4)−1)/3))`(player.c:947)다.
@@ -231,9 +289,30 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 | W11 사용자검색 이름 상한(클라이언트) | `WHOIS_TARGET_MAX = 40`을 따로 두고 `clientCommandSchema`와 교차 단언 | 계획 P5. `CHARACTER_NAME_MAX`는 TS2308 충돌 때문에 protocol 배럴에 없다 |
 | W12 라이브 레지스트리 열람 | `InfoHandlerDeps.liveRegistry`가 `list`를 싣는다. 출처인 시전·공격 묶음(`AttackHandlerDeps`)과 공유 부품(`HideWiringParts`)의 `liveRegistry` Pick에 `list`를 더하는 타입만의 변경이고, 조립 모듈(`liveWorldWiring.ts`·`infoDeps.ts`·`commandRegistryDeps.ts`)은 그대로다 | 조립이 이미 같은 실제 레지스트리 인스턴스(`bundle.liveRegistry`)를 넘겨 런타임 동작은 바뀌지 않는다. 런타임 가드보다 타입으로 보장하는 편이 조립 오류를 컴파일 시점에 잡는다 |
 
+봐(둘째 하위 토픽) 결정:
+
+| ID | 결정 | 근거 |
+|---|---|---|
+| L-D1 `(xN)` 묶음 | 방 패널과 봐 방 결과 모두 몬스터를 개체마다 한 줄로 둔다 | 방 패널은 개체마다 `공격` 버튼과 `instanceId`를 단다. 같은 방이 두 모양으로 보이지 않게 한다 |
+| L-D2 방 목록 문구 | 방 목록은 이름, 원본 묘사는 `봐 <몬스터>` | 묘사 문장은 버튼 행 라벨로 길다([`world-view.md`](world-view.md)) |
+| L-D3 게시판·지도 두루마리 | 일반 아이템 묘사로 처리 | 게시판은 #37, 지도 파일은 이식되지 않았다 |
+| L-D4 사람 묘사·결혼 | 사람 `description`은 빈 문자열, PMARRI 문구 없음 | 포트 캐릭터에 묘사·결혼 상태가 없다 |
+| L-D5 몬스터 묘사 | `CreatureInstance.description` 선택 필드, 팩토리가 늘 채운다 | 인라인 리터럴 픽스처가 많다(`keys`·`carry` 선례) |
+| L-D6 프로토콜 | 봐 계약 추가로 `PROTOCOL_VERSION`을 38로 올린다(#296이 먼저 37을 써서 병합 때 한 번 더 올렸다). 병렬 토픽과 겹치면 나중에 병합하는 쪽이 한 번 더 올린다 | 명령·이벤트 variant가 늘어난다(상위 D4) |
+| L-D7 사람 정렬 쿼크 | 사람 광채·부상 조건을 원본 그대로 | 오라클 이식 원칙 |
+| L-P1 결과 스키마 | `action:'look'` 멤버를 `kind` 중첩 판별 유니온으로, creature에만 `refine` 하나 | 세 kind의 필드 집합이 겹치지 않는다 |
+| L-P3 방 빈 값 | 빈 이름 `이름 없는 곳`, 빈 설명·사람·아이템 줄 생략, 출구 없음 `없음  ` | 원본은 이름 줄만 늘 찍고 나머지는 조건부다 |
+| L-P4 부상 hpmax | `resolveEffectiveHpMax(character, now)` | 저장 hpmax가 없고, 스탯 통지·재생과 같은 유효 최대치를 써 화면과 어긋나지 않는다 |
+| L-observed 대상 가림 | 투명한 대상 사람은 감지 못 하는 수신자에게 `target: null`("누군가"), 몬스터는 가리지 않는다. 거울은 `mirror` 필드로 따로 싣는다 | 원본 `crt_str`(misc.c:138-140)이 수신자마다 투명 플레이어를 "누군가"로 찍는다. null을 "누군가"로 쓰는 `chat:said` 화자 관례와 맞춘다 |
+| L-exit 비밀 출구 엿보기 | 출구 엿보기는 XSECRT를 거르지 않는다(`findExit`은 XNOSEE와, 관찰자 PDINVI가 없을 때 XINVIS만 거른다) | 원본 `find_ext`(room.c:736-762)와 같다 |
+| L-P6 거부 원문 위치 | 서버 `info/lookMessages.ts`, 클라이언트 `INFO_LOCAL_REJECT.lookNotFound` | `info/messages.ts`는 병렬 토픽이 같이 늘리는 충돌 지점이다 |
+
+봐 비범위: 누구·사용자검색, 게시판 목록, 지도 두루마리 파일, 광원·어둠 방 게이트와 인자 없는 봐의 실명 문구(#129), 방 목록의 몬스터 교전 줄, `(xN)` 묶음과 방 목록 묘사 문장, 이름 서수 정렬(#137), 묘사 설정 명령.
+
 ## 관련 문서
 
-- [`transport-protocol.md`](transport-protocol.md) — `info:query`·`info:result` 계약, `PROTOCOL_VERSION` 37
+- [`transport-protocol.md`](transport-protocol.md) — `info:query`·`info:result`·`info:observed` 계약, `PROTOCOL_VERSION` 39
+- [`world-view.md`](world-view.md) — `RoomView`·몬스터 목록 표시 규칙
 - [`door-commands.md`](door-commands.md) — 빈 인자·로컬 거부 선례
 - [`shop-commands.md`](shop-commands.md) — action 판별 명령·pre-wrap 행 선례
 - [`items-equipment.md`](items-equipment.md) — 소지품 해석·`은(는)` 병기 선례

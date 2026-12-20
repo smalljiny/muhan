@@ -8,8 +8,8 @@ import type { ShopItemDeps } from './shopDeps.js'
  *
  * - 시계·방 송신기·이름·flags 리졸버·로거는 시전 deps 인스턴스다. 원본 두 함수는 은신을 풀지 않고(스펙 §3.2)
  *   rng도 쓰지 않아 `releaseStealth`·`rng`는 싣지 않는다.
- * - 영속은 기존 write-behind 마킹 seam(`markObjectDirty`·`markCharacterDirty`)만 쓴다(스펙 §3.3). 구입은 지우는
- *   쪽이 없지만 `applyBuy`가 받는 `ShopItemDeps` 형태를 그대로 싣는다.
+ * - 영속은 기존 write-behind 마킹 seam(`markObjectDirty`·`markCharacterDirty`·`markCharacterDirtyRelocating`)만
+ *   쓴다(스펙 §3.3). 구입은 지우는 쪽이 없지만 `applyBuy`가 받는 `ShopItemDeps` 형태를 그대로 싣는다.
  * - `newObjectId`는 새 물건 소유 문서의 `_id` 생성기다.
  * - `objectTemplates`는 판매 항목(`carry`) 해석과 새 물건 생성의 출처다 — 부팅 때 한 번 로드한 인스턴스(플랜 P3).
  *
@@ -46,6 +46,7 @@ export function assembleMerchantDeps(
     resolveActorFlags: castDeps.resolveActorFlags,
     logger: castDeps.logger,
     markCharacterDirty: itemDeps.markCharacterDirty,
+    markCharacterDirtyRelocating: itemDeps.markCharacterDirtyRelocating,
     markObjectDirty: itemDeps.markObjectDirty,
     markObjectDeleted: itemDeps.markObjectDeleted,
     newObjectId: itemDeps.newObjectId,

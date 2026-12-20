@@ -14,8 +14,10 @@
 // status(creature.c display_status): `{이름} : [` + `=`×cells + 공백×(15−cells) + `]`. 색 단계는 EventLog가 행에 건다.
 // time(c8): `현재 시간: {오전|오후} {h}시.`(:319, `hour > 11`이면 오후, `hour % 12 === 0`이면 12) + 줄바꿈 +
 // `실제 시간: {YYYY-MM-DD HH:mm:ss}.`(:327). 원문의 ctime·`(PST)` 대신 사용자 시간대 24시간제로 쓴다(스펙 §3.2, 계획 P4).
+// look(봐) 결과와 관찰 통지 info:observed는 describeLookEvent에 위임한다(info-look-target 계획 P2).
 import type { ServerEvent } from 'shared/protocol'
 
+import { describeLookEvent } from './describeLookEvent'
 import { describeWho, describeWhois } from './describeWhoEvent'
 
 type InfoResultEvent = Extract<ServerEvent, { type: 'info:result' }>
@@ -71,14 +73,21 @@ function describeTime(event: TimeResult): string {
   ].join('\n')
 }
 
-/** 정보 명령 결과 한 행의 표시 문자열. undefined면 info:result가 아니다(호출자가 다른 규칙으로 그린다). */
-export function describeInfoEvent(event: ServerEvent): string | undefined {
+/**
+ * 정보 명령 결과 한 행의 표시 문자열. undefined면 info:result·info:observed가 아니다(호출자가 다른 규칙으로
+ * 그린다). selfCharacterId는 봐 방 결과에서 관찰자 본인을 점유자 줄에서 빼는 데 쓴다.
+ */
+export function describeInfoEvent(
+  event: ServerEvent,
+  selfCharacterId: string | null = null,
+): string | undefined {
+  if (event.type === 'info:observed') return describeLookEvent(event, selfCharacterId)
   if (event.type !== 'info:result') return undefined
   if (event.action === 'compare') return describeCompare(event)
   if (event.action === 'status') return describeStatus(event)
   if (event.action === 'time') return describeTime(event)
+  if (event.action === 'look') return describeLookEvent(event, selfCharacterId)
   // 누구·사용자검색 문구는 describeWhoEvent가 맡는다.
   if (event.action === 'who') return describeWho(event)
-  if (event.action === 'whois') return describeWhois(event)
-  return undefined
+  return describeWhois(event)
 }

@@ -20,7 +20,7 @@ E4 월드 상태 엔진의 세 번째 토픽이다. E4-1a(`runtime-foundation.md
 
 | 모듈 | 책임 |
 |---|---|
-| `creatureFactory.ts` | 템플릿·embedded 데이터 → 라이브 인스턴스. `fromEmbedded`(방 내장 몬스터 전체 필드와 판매 목록 `carry`), `fromTemplate`(몬스터 번호 조회). `creatureInstanceId(roomId, idx)` 결정적 ID 규약, `CreatureRng` gold 랜덤화 seam, 소지품 굴림 seam(`CarryValueMode`·`CarryRollInput`·`CarryRoller`·`CarrySpawn`, 기본 빈손 `defaultCarryRoller`). `fromEmbedded`는 방 파일에 저장된 소지품을 `world/itemInstance.ts`로 변환해 싣고, `fromTemplate`은 `CarrySpawn`(`{ roller, valueMode }`)을 받아 소지품을 굴린 **뒤** 금화를 굴린다. 금화 게이트: `MNRGLD`(고정 금화, 비트 25)가 아니고 금화가 0보다 클 때만 seam을 호출한다(오라클 update.c:186·room.c:378·creature.c:881) |
+| `creatureFactory.ts` | 템플릿·embedded 데이터 → 라이브 인스턴스. `fromEmbedded`(방 내장 몬스터 전체 필드와 판매 목록 `carry`), `fromTemplate`(몬스터 번호 조회). 두 출처 모두 묘사 `description`을 옮기고 소스에 없으면 `''`로 채운다(`봐 <몬스터>`가 보인다, [`info-commands.md`](info-commands.md)). `creatureInstanceId(roomId, idx)` 결정적 ID 규약, `CreatureRng` gold 랜덤화 seam, 소지품 굴림 seam(`CarryValueMode`·`CarryRollInput`·`CarryRoller`·`CarrySpawn`, 기본 빈손 `defaultCarryRoller`). `fromEmbedded`는 방 파일에 저장된 소지품을 `world/itemInstance.ts`로 변환해 싣고, `fromTemplate`은 `CarrySpawn`(`{ roller, valueMode }`)을 받아 소지품을 굴린 **뒤** 금화를 굴린다. 금화 게이트: `MNRGLD`(고정 금화, 비트 25)가 아니고 금화가 0보다 클 때만 seam을 호출한다(오라클 update.c:186·room.c:378·creature.c:881) |
 | `activeSet.ts` | 점유 이벤트 기반 활성/비활성(`activate`/`deactivate`), 활성 방 조회(`activeRooms`) |
 | `nextAction.ts` | `cadenceSec(dexterity)`(민첩<20→3초, 그 외 2초), `scheduleNextAction`, `isDue` |
 | `creatureTick.ts` | `WorldTickSlot`(1s). 도래한 몬스터에 autonomic을 실행하고 `onCombatTick` seam을 호출. wander-out으로 몬스터를 방에서 뺀 직후 `onCreatureRemoved` 훅(기본 no-op)을 부른다. 방을 다 돈 뒤 wander-out·scavenge로 방 표시가 바뀌었으면 `onRoomChanged`를 방당 1회 부른다. 몬스터마다 `isActive`를 확인해 tick 도중 비활성화된 방을 동결 |
@@ -29,7 +29,7 @@ E4 월드 상태 엔진의 세 번째 토픽이다. E4-1a(`runtime-foundation.md
 | `roomChangedBinding.ts` | 방 표시 변화 지연 바인딩 슬롯(`createRoomChangedBinding`). creatureTick(wander-out·scavenge)과 randomSpawn(배회 진입)이 방이 바뀐 방마다 tick당 1회 `onRoomChanged(room)`을 부른다. 계약은 `creatureRemovedBinding.ts`와 같다 |
 | `autonomic.ts` | `runAutonomic` 순수 함수. 만료, 재생, scavenge, wander-out(A9 §3.1~3.5), `AutonomicRng` seam |
 | `itemInstance.ts` | `toItemInstance(raw, idPrefix, path)` — raw 아이템 → `ItemInstance` 재귀 변환. 방 바닥 아이템과 내장 몬스터 소지품이 공유한다(팩토리와 `worldGraph.ts`의 순환 import를 피하려고 분리) |
-| `spawn.ts` | perm 리스폰(`respawnPermCreatures`, 소지품은 `'fixed'`로 굴림), `InstanceIdAllocator`(방별 monotonic idx), 스폰 템플릿 인덱스 로드(`carry`를 복사해 싣는다) |
+| `spawn.ts` | perm 리스폰(`respawnPermCreatures`, 소지품은 `'fixed'`로 굴림), `InstanceIdAllocator`(방별 monotonic idx), 스폰 템플릿 인덱스 로드(`carry`·`description`을 복사해 싣는다) |
 | `randomSpawn.ts` | random 배회 슬롯(`intervalSec=20`), `SpawnRng` seam, `RPLWAN=23`. 소지품은 `'jitter'`로 굴린다. 1마리 이상 스폰한 방마다 `onRoomChanged`를 1회 부른다 |
 | `invasion.ts` | invasion 이벤트 슬롯(이벤트당 1 슬롯), `InvasionRng`·`SpawnBroadcast` seam |
 | `creatureDeath.ts` | `onCreatureDeath` seam. perm 리셋, `onDeathSummon`(MSUMMO, 소지품은 `'jitter'`로 굴림), 제거 |
@@ -69,7 +69,7 @@ E4 월드 상태 엔진의 세 번째 토픽이다. E4-1a(`runtime-foundation.md
 
 별칭 `key[3][20]` 추출도 두 리더에 함께 들어간다. 하나는 `templates.js`(OBJ 160·CRT 255)이고, 다른 하나는 자체 오프셋 테이블을 쓰는 `parseRoom.js`다. 방 embedded 개체는 `templateId=null`이라 템플릿을 다시 조회할 수 없다. 그래서 `parseRoom.js` 쪽을 빼면 같은 몬스터라도 방에 따라 별칭이 있기도 하고 없기도 하다. 위생 규칙(공백만 있는 슬롯 드롭, 20B 절단, U+FFFD 보존)은 [`name-matching.md`](name-matching.md) §별칭 추출 위생을 따른다.
 
-converter는 한 번 실행으로 방별 파일 `rooms/r#####.json`과 번들 `rooms.json`을 같은 객체에서 쓴다. 서버 런타임은 번들만 읽지만 방별 파일도 정식 산출물이다(`meta.json`의 `files.perRoom`, `worldLoader.test.ts`가 `rooms/r00000.json`을 읽음). 재변환 결과는 `node packages/port/convertWorld.js legacy/muhan data/world`(`--pretty` 없이)로 산출물 전체를 함께 커밋한다. `packages/port/roomFilesSync.test.js`의 가드가 커밋된 `data/world`를 읽기만 하여 모든 방별 파일이 번들의 같은 `id` 방과 깊은 비교로 같고 개수도 같은지 단언한다. 어긋나면 `roomFilesSync.js`의 `formatRoomFileMismatches`가 분류별(내용 다름·방별 파일에만 있음·번들에만 있음) 방 id와 재생성 명령을 실패 메시지에 싣는다.
+converter는 한 번 실행으로 방별 파일 `rooms/r#####.json`과 번들 `rooms.json`을 같은 객체에서 쓴다. 서버 런타임은 번들만 읽지만 방별 파일도 정식 산출물이다(`meta.json`의 `files.perRoom`, `worldLoader.test.ts`가 `rooms/r00000.json`을 읽음). 재변환 결과는 `node packages/port/convertWorld.js legacy/muhan data/world`(`--pretty` 없이)로 산출물 전체를 함께 커밋한다. `packages/port/roomFilesSync.test.js`의 가드가 커밋된 `data/world`를 읽기만 하여 모든 방별 파일이 번들의 같은 `id` 방과 깊은 비교로 같고 개수도 같은지 단언한다. 가드는 파일명이 `r` + `id` 5자리 0채움 + `.json`과 다른 방별 파일(`nameMismatches`), 둘 이상의 방별 파일에 나오는 `id`(`duplicateFileIds`), 번들 `rooms.json` 안에 둘 이상 나오는 `id`(`duplicateBundleIds`)도 따로 분류하고, 실데이터 테스트는 세 분류가 비어 있음을 단언한다. 번들 개수 `bundleCount`는 `id`로 합치기 전 배열 길이라 번들 중복이 개수 대조를 가리지 않는다. 번들에 같은 `id`가 둘 이상이면 내용 비교는 마지막 항목과 한다. 어긋나면 `roomFilesSync.js`의 `formatRoomFileMismatches`가 분류별(내용 다름·방별 파일에만 있음·번들에만 있음·파일명과 id 불일치·방별 파일 중복 id·번들 중복 id) 항목을 앞 20개와 총 개수로 싣고(이름 불일치는 `r00006.json(id 7)` 형태), 재생성 명령을 실패 메시지에 싣는다.
 
 ### `events.json` (invasion 데이터 정의)
 
@@ -176,3 +176,7 @@ perm은 스케줄러를 쓰지 않고 입장 시점에 lazy하게 재계산한�
 | 재생성 vs 방별 파일 폐지: 방별 파일을 재생성해 유지한다 | `worldLoader.test.ts`가 방별 파일을 읽고, `meta.json`·변환기 주석·이전 재생성 커밋이 방별 파일을 정식 산출물로 다룬다. 폐지는 변환기·메타·테스트·문서를 함께 바꾸는 별도 결정이다 |
 | 방별 파일 가드 비교 방식: JSON 파싱 뒤 깊은 비교 | 들여쓰기·키 순서 차이가 아니라 내용 차이를 잡는다. 변환기가 두 산출물을 같은 객체에서 쓰므로 내용이 같아야 한다 |
 | 방별 파일 가드 위치: `packages/port` 테스트 | 변환기 산출물 규약을 변환기 옆에 둔다. 서버·shared 테스트에 데이터 일관성 책임을 더하지 않는다 |
+| 파일명·id 일치와 중복 id 검사 위치: 기존 방별 파일 가드 모듈·테스트를 넓힌다 | 어긋남은 변환기가 아니라 커밋 단계에서 생긴다. 변환기는 파일명과 번들을 같은 `num`·객체에서 한 번에 쓰므로 변환기 검증은 이 위험을 잡지 못한다. 가드가 이미 커밋된 `data/world`를 읽고 있어 변경이 가장 작다 |
+| 결과 표현: 원인별 분류 필드(`nameMismatches`·`duplicateFileIds`·`duplicateBundleIds`)로 보고한다 | 기존 분류처럼 원인별로 나눠 보고하고 실패 메시지에 원인 방을 싣는다. 예외를 던지면 다른 분류를 함께 볼 수 없다 |
+| 번들 중복 시 개수: `bundleCount`는 합치기 전 배열 길이다 | 합친 개수는 중복을 가려 개수 대조가 거짓으로 통과할 수 있다 |
+| 중복 방의 내용 비교: 번들은 마지막 항목과 비교한다 | 중복이 있으면 `duplicate*` 분류가 이미 실패시킨다. 비교 규칙을 따로 정할 필요가 없다 |

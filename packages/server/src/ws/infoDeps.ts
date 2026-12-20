@@ -1,10 +1,16 @@
+import type { RoomNode } from 'shared'
 import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 
 /**
- * 정보 명령(비교·상태·시간) 의존 묶음 — 시전 deps의 부분집합에 게임 시각과 벽시계를 더한다(`merchantDeps.ts` 선례).
+ * 정보 명령(비교·상태·시간·봐) 의존 묶음 — 시전 deps의 부분집합에 게임 시각·방 번호 해석·벽시계를 더한다
+ * (`merchantDeps.ts` 선례).
  *
- * - 라이브 조회·방 해석·방 몬스터 리졸버·시계·로거는 시전 deps 인스턴스다. 세 명령 모두 조회만 해 송신기·마킹·rng를
- *   싣지 않는다.
+ * - 라이브 조회·방 해석·방 몬스터 리졸버·시계·로거는 시전 deps 인스턴스다. 네 명령 모두 상태를 바꾸지 않아
+ *   마킹·rng를 싣지 않는다.
+ * - 봐(look)는 방 사람 리졸버·이름 리졸버·flags 리졸버(방 뷰·투명 판정)와 방 송신기(`info:observed`)를 시전 deps
+ *   인스턴스 그대로 쓴다.
+ * - `resolveRoomById`는 출구 엿보기의 대상 방 해석이다(`wiring.resolveRoomById`, `assembleShopDeps` 선례). 시전
+ *   deps의 `resolveRoom`은 characterId로 현재 방을 찾는 함수라 쓰지 않는다.
  * - `currentHour`는 이동 deps의 게임 시각(`tryMoveDeps.currentHour`, 도망 핸들러와 같은 참조)이다.
  * - `wallClockMs`는 실제 시간 epoch ms seam이다(계획 P8). 시전 deps의 `now`는 월드 틱이고 `wallClockSec`는 초
  *   단위 내림이라 epoch ms를 줄 수 없다.
@@ -13,8 +19,17 @@ import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
  */
 export type InfoHandlerDeps = Pick<
   CastHandlerDeps,
-  'liveRegistry' | 'resolveRoom' | 'resolveRoomCreature' | 'now' | 'logger'
+  | 'liveRegistry'
+  | 'resolveRoom'
+  | 'resolveRoomCreature'
+  | 'resolveRoomPlayer'
+  | 'resolveCharacterName'
+  | 'resolveActorFlags'
+  | 'sendToRoom'
+  | 'now'
+  | 'logger'
 > & {
+  readonly resolveRoomById: (roomId: number) => RoomNode | undefined
   readonly currentHour: () => number
   readonly wallClockMs: () => number
 }
@@ -28,12 +43,18 @@ export const systemWallClockMs = (): number => Date.now()
 export function assembleInfoDeps(
   castDeps: CastHandlerDeps,
   currentHour: () => number,
+  resolveRoomById: (roomId: number) => RoomNode | undefined,
   wallClockMs: () => number = systemWallClockMs,
 ): InfoHandlerDeps {
   return {
     liveRegistry: castDeps.liveRegistry,
     resolveRoom: castDeps.resolveRoom,
     resolveRoomCreature: castDeps.resolveRoomCreature,
+    resolveRoomPlayer: castDeps.resolveRoomPlayer,
+    resolveCharacterName: castDeps.resolveCharacterName,
+    resolveActorFlags: castDeps.resolveActorFlags,
+    sendToRoom: castDeps.sendToRoom,
+    resolveRoomById,
     now: castDeps.now,
     logger: castDeps.logger,
     currentHour,

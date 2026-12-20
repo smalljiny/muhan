@@ -25,6 +25,16 @@ describe('interpretCommandLine — 정보 명령 동사', () => {
     ['시간', { type: 'info:query', action: 'time' }],
     ['아무거나 시간', { type: 'info:query', action: 'time' }],
     ['아무거나 0 시간', { type: 'info:query', action: 'time' }],
+    // 봐 — 인자가 없으면 빈 target으로 보내 서버가 현재 방을 보여 준다(info-look-target 스펙 §3.2).
+    ['봐', { type: 'info:query', action: 'look', target: '' }],
+    ['오크 봐', { type: 'info:query', action: 'look', target: '오크' }],
+    ['오크 2 봐', { type: 'info:query', action: 'look', target: '오크', ordinal: 2 }],
+    ['나 봐', { type: 'info:query', action: 'look', target: '나' }],
+    ['오크 장검 봐', { type: 'info:query', action: 'look', target: '오크' }],
+    // 보다·조사도 동사 표에서 같은 handler(look)로 풀린다.
+    ['오크 보다', { type: 'info:query', action: 'look', target: '오크' }],
+    ['조사', { type: 'info:query', action: 'look', target: '' }],
+    ['장검 3 조사', { type: 'info:query', action: 'look', target: '장검', ordinal: 3 }],
   ])('%j → 명령', (line, expected) => {
     expect(interpretCommandLine(line)).toStrictEqual({ kind: 'command', command: expected })
     expect(clientCommandSchema.safeParse(expected).success).toBe(true)
@@ -33,6 +43,7 @@ describe('interpretCommandLine — 정보 명령 동사', () => {
   it.each<[string, ClientCommand]>([
     [`${LONG_NAME} 비교`, { type: 'info:query', action: 'compare', target: TRUNCATED }],
     [`${LONG_NAME} 상태`, { type: 'info:query', action: 'status', target: TRUNCATED }],
+    [`${LONG_NAME} 봐`, { type: 'info:query', action: 'look', target: TRUNCATED }],
   ])('33자 이상 인자는 와이어 상한 32자로 자른다(%#)', (line, expected) => {
     expect(interpretCommandLine(line)).toStrictEqual({ kind: 'command', command: expected })
     expect(clientCommandSchema.safeParse(expected).success).toBe(true)
@@ -44,6 +55,9 @@ describe('interpretCommandLine — 정보 명령 동사', () => {
     ['장검 -1 비교', INFO_LOCAL_REJECT.compareNotCarried],
     ['오크 0 상태', INFO_LOCAL_REJECT.statusNotFound],
     ['오크 100 상태', INFO_LOCAL_REJECT.statusNotFound],
+    ['오크 0 봐', INFO_LOCAL_REJECT.lookNotFound],
+    ['오크 100 봐', INFO_LOCAL_REJECT.lookNotFound],
+    ['오크 0 조사', INFO_LOCAL_REJECT.lookNotFound],
   ])('서수가 와이어 범위 밖인 %j는 보내지 않고 원문으로 로컬 거부한다', (line, message) => {
     expect(interpretCommandLine(line)).toStrictEqual({ kind: 'reject', message })
   })
@@ -52,6 +66,7 @@ describe('interpretCommandLine — 정보 명령 동사', () => {
     expect(INFO_LOCAL_REJECT).toStrictEqual({
       compareNotCarried: '당신은 그런 것을 갖고 있지 않습니다.',
       statusNotFound: '그런것은 여기에 없습니다.',
+      lookNotFound: '그런 건 보이지 않습니다.',
     })
   })
 })

@@ -43,7 +43,7 @@ export const shopActionSchema = z.enum(['list', 'buy', 'sell', 'value', 'repair'
  */
 export const merchantActionSchema = z.enum(['list', 'buy'])
 
-/** 정보 명령 compare·status 공통 필드 — 빈 target 허용(서버가 원문으로 거부), 서수 1..99, 상관 키(P7). */
+/** 정보 명령 compare·status·look 공통 필드 — 빈 target 허용(서버가 원문으로 거부), 서수 1..99, 상관 키(P7). */
 const infoTargetShape = {
   type: z.literal('info:query'),
   target: z.string().max(COMMAND_TARGET_MAX),
@@ -420,6 +420,8 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   z.discriminatedUnion('action', [
     z.strictObject({ action: z.literal('compare'), ...infoTargetShape }),
     z.strictObject({ action: z.literal('status'), ...infoTargetShape }),
+    // 봐(info-look-target 스펙 §3.3) — 빈 target은 인자 없는 봐(현재 방)다.
+    z.strictObject({ action: z.literal('look'), ...infoTargetShape }),
     z.strictObject({
       type: z.literal('info:query'),
       action: z.literal('time'),

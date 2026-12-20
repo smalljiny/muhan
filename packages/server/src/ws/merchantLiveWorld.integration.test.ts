@@ -33,7 +33,7 @@ import { createPermissivePermissionAdapter } from './permissivePermissionAdapter
  *
  * 합성 방(SHOP)에 MPURIT 몬스터 '문주'(carry: 단검·해석 실패 999·회복약)와 MPURIT가 아닌 '문지기'를 둔다.
  * 손님 A가 선택 → 구입(성공) → 금화 부족 거부를 하고, 구경꾼 B가 같은 방에서 `merchant:observed`를 받는다.
- * 영속은 묶음의 원시 seam(`markDirty`) 기록으로 확인한다.
+ * 영속은 묶음의 원시 seam(`markDirty`·`markDirtyRelocating`) 기록으로 확인한다.
  */
 
 const SHOP = 700
@@ -137,6 +137,9 @@ function loadGraph(): Map<number, RoomNode> {
 interface MerchantWorld {
   readonly graph: Map<number, RoomNode>
   readonly markDirty: ReturnType<typeof vi.fn<LiveWorldWiringBundle['markDirty']>>
+  readonly markDirtyRelocating: ReturnType<
+    typeof vi.fn<LiveWorldWiringBundle['markDirtyRelocating']>
+  >
   run(characterId: string, command: ClientCommand): readonly ServerEvent[]
   inventory(characterId: string): readonly ObjectInstance[]
   gold(characterId: string): number
@@ -157,6 +160,7 @@ async function buildWorld(): Promise<MerchantWorld> {
     [B, makeCharacter({ _id: B, name: B_NAME, currentRoom: SHOP, gold: 0 })],
   ])
   const markDirty = vi.fn<LiveWorldWiringBundle['markDirty']>()
+  const markDirtyRelocating = vi.fn<LiveWorldWiringBundle['markDirtyRelocating']>()
   const sendToCharacter = vi.fn<(id: string, event: ServerEvent) => void>()
   const liveRegistry = createLiveCharacterRegistry()
   const bundle: LiveWorldWiringBundle = {
@@ -170,7 +174,7 @@ async function buildWorld(): Promise<MerchantWorld> {
     alloc: worldRuntime.alloc,
     objectTemplates: TEMPLATES,
     markDirty,
-    markDirtyRelocating: vi.fn<LiveWorldWiringBundle['markDirtyRelocating']>(),
+    markDirtyRelocating,
     peekPending: () => undefined,
     peekPendingObjects: () => [],
     currentHour: () => 12,
@@ -195,6 +199,7 @@ async function buildWorld(): Promise<MerchantWorld> {
   const world: MerchantWorld = {
     graph,
     markDirty,
+    markDirtyRelocating,
     run(characterId, command) {
       const result = dispatch(
         registry,
@@ -216,6 +221,7 @@ async function buildWorld(): Promise<MerchantWorld> {
         .map(([, event]) => event),
     clearCalls() {
       markDirty.mockClear()
+      markDirtyRelocating.mockClear()
       sendToCharacter.mockClear()
     },
   }
@@ -266,7 +272,7 @@ describe('몬스터 상점 명령 라이브 월드 — 선택 → 구입 → 금
     expect(world.markDirty).not.toHaveBeenCalled()
     expect(world.observedBy(B)).toEqual([])
 
-    // 구입 — 새 소유 문서 upsert 마킹 → 캐릭터 금화 마킹, 같은 방 B가 관찰한다.
+    // 구입 — 새 소유 문서 upsert 마킹 → 캐릭터 금화 차감 마킹(꼬리 이동 seam), 같은 방 B가 관찰한다.
     const bought = world.run(A, merchantCommand('buy', '문주', '회복약'))
     expect(bought.map((e) => e.type)).toEqual([
       'inventory:added',
@@ -287,17 +293,18 @@ describe('몬스터 상점 명령 라이브 월드 — 선택 → 구입 → 금
     expect(world.gold(A)).toBe(goldAfter)
     expect(world.markDirty.mock.calls.map(([collection, id]) => [collection, id])).toEqual([
       ['objects', potion._id],
-      ['characters', A],
     ])
     expect(world.markDirty).toHaveBeenCalledWith(
       'objects',
       potion._id,
       expect.objectContaining({ name: '회복약', owner: { type: 'character', id: A } }),
     )
-    expect(world.markDirty).toHaveBeenCalledWith(
-      'characters',
-      A,
-      expect.objectContaining({ gold: goldAfter }),
+    expect(world.markDirtyRelocating.mock.calls).toEqual([
+      ['characters', A, expect.objectContaining({ gold: goldAfter })],
+    ])
+    // 더하는 쪽(새 문서) 먼저 — 금화가 빠지는 캐릭터 마킹이 뒤다(D8).
+    expect(world.markDirty.mock.invocationCallOrder[0]).toBeLessThan(
+      world.markDirtyRelocating.mock.invocationCallOrder[0] ?? Number.NEGATIVE_INFINITY,
     )
     expect(world.observedBy(B)).toEqual([
       {
@@ -318,6 +325,7 @@ describe('몬스터 상점 명령 라이브 월드 — 선택 → 구입 → 금
     expect(world.gold(A)).toBe(goldAfter)
     expect(world.inventory(A)).toHaveLength(1)
     expect(world.markDirty).not.toHaveBeenCalled()
+    expect(world.markDirtyRelocating).not.toHaveBeenCalled()
     expect(world.observedBy(B)).toEqual([])
   })
 

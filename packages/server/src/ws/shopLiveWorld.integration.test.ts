@@ -305,7 +305,8 @@ describe('상점 명령 라이브 월드 — 품목 → 사 → 가치 → 팔�
     expect(world.markDirty).not.toHaveBeenCalled()
     expect(world.observedBy(B)).toEqual([])
 
-    // 사 — 새 소유 문서 upsert 마킹 → 캐릭터 금화 마킹, 같은 방 B가 관찰한다. 창고 원본은 그대로다.
+    // 사 — 새 소유 문서 upsert 마킹 → 캐릭터 금화 차감 마킹(꼬리 이동 seam), 같은 방 B가 관찰한다. 창고 원본은
+    // 그대로다.
     const bought = world.run(A, shop('buy', '단검'))
     expect(bought.map((e) => e.type)).toEqual(['inventory:added', 'character:stats', 'shop:result'])
     expect(bought.at(-1)).toEqual({
@@ -319,17 +320,18 @@ describe('상점 명령 라이브 월드 — 품목 → 사 → 가치 → 팔�
     expect(world.gold(A)).toBe(START_GOLD - buyPrice(DAGGER_VALUE))
     expect(world.markDirty.mock.calls.map(([collection, id]) => [collection, id])).toEqual([
       ['objects', dagger._id],
-      ['characters', A],
     ])
     expect(world.markDirty).toHaveBeenCalledWith(
       'objects',
       dagger._id,
       expect.objectContaining({ name: '단검', owner: { type: 'character', id: A } }),
     )
-    expect(world.markDirty).toHaveBeenCalledWith(
-      'characters',
-      A,
-      expect.objectContaining({ gold: START_GOLD - buyPrice(DAGGER_VALUE) }),
+    expect(world.markDirtyRelocating.mock.calls).toEqual([
+      ['characters', A, expect.objectContaining({ gold: START_GOLD - buyPrice(DAGGER_VALUE) })],
+    ])
+    // 더하는 쪽(새 문서) 먼저 — 금화가 빠지는 캐릭터 마킹이 뒤다(D8).
+    expect(world.markDirty.mock.invocationCallOrder[0]).toBeLessThan(
+      world.markDirtyRelocating.mock.invocationCallOrder[0] ?? Number.NEGATIVE_INFINITY,
     )
     expect(world.graph.get(STOCK)?.items.map((i) => i.name)).toEqual(['단검'])
     expect(world.observedBy(B)).toEqual([observed('buy', '단검')])
@@ -374,7 +376,7 @@ describe('상점 명령 라이브 월드 — 품목 → 사 → 가치 → 팔�
     })
     // 더하는 쪽(금화) 먼저 — 캐릭터 마킹이 툼스톤보다 앞선다(D8).
     expect(world.markDirty.mock.invocationCallOrder[0]).toBeLessThan(
-      world.markDirtyRelocating.mock.invocationCallOrder[0] ?? 0,
+      world.markDirtyRelocating.mock.invocationCallOrder[0] ?? Number.NEGATIVE_INFINITY,
     )
     expect(world.observedBy(B)).toEqual([observed('sell', '단검')])
 
@@ -400,12 +402,21 @@ describe('상점 명령 라이브 월드 — 품목 → 사 → 가치 → 팔�
     expect(world.gold(A)).toBe(goldAfterSell - repairCost(OLD_SWORD_VALUE))
     expect(world.markDirty.mock.calls.map(([collection, id]) => [collection, id])).toEqual([
       ['objects', OLD_SWORD_ID],
-      ['characters', A],
     ])
     expect(world.markDirty).toHaveBeenCalledWith(
       'objects',
       OLD_SWORD_ID,
       expect.objectContaining({ shotscur: repairedShots }),
+    )
+    expect(world.markDirtyRelocating.mock.calls).toEqual([
+      [
+        'characters',
+        A,
+        expect.objectContaining({ gold: goldAfterSell - repairCost(OLD_SWORD_VALUE) }),
+      ],
+    ])
+    expect(world.markDirty.mock.invocationCallOrder[0]).toBeLessThan(
+      world.markDirtyRelocating.mock.invocationCallOrder[0] ?? Number.NEGATIVE_INFINITY,
     )
     expect(world.observedBy(B)).toEqual([observed('repair', '낡은검', 'handover')])
     // 행위자 본인에게는 관찰 통지를 보내지 않는다.
