@@ -176,6 +176,15 @@ describe('loadWorldGraph — 실제 번들', () => {
     expect(new Set(hi.map((r) => r.hilevel))).toEqual(new Set([20, 100]))
   })
 
+  it('방 함정 번호(trap)를 싣는다 — 3601은 49, 1001은 0, 기준 데이터 비0 방 32곳(경계 D7)', () => {
+    const graph = loadWorldGraph()
+    expect(graph.get(3601)?.trap).toBe(49)
+    expect(graph.get(1001)?.trap).toBe(0)
+    const rooms = [...graph.values()]
+    expect(rooms.filter((r) => typeof r.trap !== 'number').map((r) => r.roomId)).toEqual([])
+    expect(rooms.filter((r) => (r.trap ?? 0) !== 0)).toHaveLength(32)
+  })
+
   it('RoomNode는 라이브 필드 + 스폰 필드만 갖고 raw monsters 필드는 새지 않는다(스코프 가드)', () => {
     const graph = loadWorldGraph()
     const room50 = graph.get(50)
@@ -200,6 +209,7 @@ describe('loadWorldGraph — 실제 번들', () => {
         'shortDesc',
         'special',
         'traffic',
+        'trap',
       ].sort(),
     )
     const pouch = room50.items.find((i) => i.name === '숨겨진 돈주머니')
@@ -318,6 +328,12 @@ describe('loadWorldGraph — fixture worldRoot 오버라이드', () => {
   it('raw에 special 키가 없는 방은 special을 0으로 싣는다', () => {
     withFixtureWorld(fixtureRooms, (root) => {
       expect(loadWorldGraph(root).get(1)?.special).toBe(0)
+    })
+  })
+
+  it('raw에 trap 키가 없는 방은 trap을 0으로 싣는다', () => {
+    withFixtureWorld(fixtureRooms, (root) => {
+      expect(loadWorldGraph(root).get(1)?.trap).toBe(0)
     })
   })
 

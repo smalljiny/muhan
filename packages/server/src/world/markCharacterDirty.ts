@@ -40,6 +40,8 @@ import { characterPatchSchema } from '../repo/characterSchemas.js'
  *    spread로 충분해 별도 복사가 없다.
  *  - 잠력격발 객체 필드 `upDmg`(`{until, readyAt}`): 값이 객체일 때만 `{ ...value }` 새 참조로 복사한다
  *    (원소가 number·null이라 1단 spread로 충분하다). `null`은 rest spread가 그대로 싣는다.
+ *  - 경계 객체 필드 `trapPrepare`(`{active, readyAt}`): `upDmg`와 같이 값이 객체일 때만 `{ ...value }` 새
+ *    참조로 복사한다(원소가 boolean·number라 1단 spread로 충분하다). `null`은 rest spread가 그대로 싣는다.
  *  - `deletedAt`(Date)은 **참조를 그대로 둔다** — soft-delete 시각이라 라이브 경로가 in-place로
  *    변이하지 않고(삭제 시 새 Date를 대입한다) 매 flush마다 Date를 재생성할 이유가 없다.
  *
@@ -86,6 +88,7 @@ import { characterPatchSchema } from '../repo/characterSchemas.js'
  * `null`/`false`를 지우지 않고 싣는 것은 `$set`만 쓰는 flush가 꺼짐을 저장하는 유일한 경로이기 때문이다(D3).
  * 잠력격발 `upDmg`도 같다 — 키 부재는 키 없음, `null`은 `null`, 객체는 새 참조이고, 끄기 값 `until: null`이
  * 담긴 객체도 그대로 실어야 flush가 정리 상태를 저장한다.
+ * 경계 `trapPrepare`도 같다 — 끄기 값 `active: false`가 담긴 객체를 그대로 실어야 flush가 꺼짐을 저장한다.
  */
 
 /** characters 컬렉션 이름 — 라이브 markDirty 호출처가 공유하는 단일 리터럴. */
@@ -183,6 +186,8 @@ function snapshotCharacter(character: Character): CharacterSnapshot {
   if (character.family != null) snapshot.family = { ...character.family }
   // 잠력격발 — undefined는 키를 만들지 않고 null은 rest spread가 이미 실었다.
   if (character.upDmg != null) snapshot.upDmg = { ...character.upDmg }
+  // 경계 — undefined는 키를 만들지 않고 null은 rest spread가 이미 실었다.
+  if (character.trapPrepare != null) snapshot.trapPrepare = { ...character.trapPrepare }
   return snapshot
 }
 

@@ -22,6 +22,7 @@ type RawRoom = {
   lolevel?: number
   hilevel?: number
   special?: number
+  trap?: number
   short_desc: string
   long_desc: string
 }
@@ -83,6 +84,8 @@ function toRoomNode(raw: RawRoom): RoomNode {
     hilevel: raw.hilevel ?? 0,
     // 방 special 번호(패거리 전용·결혼 게이트 19·20). 키가 없으면 0.
     special: raw.special ?? 0,
+    // 방 함정 번호(경계 도착 해제 판정). 키가 없으면 0(함정 없음).
+    trap: raw.trap ?? 0,
   }
 }
 

@@ -599,6 +599,35 @@ describe('characterSchema upDmg (PUPDMG 잠력격발)', () => {
   })
 })
 
+describe('characterSchema trapPrepare (PPREPA 경계)', () => {
+  it('키가 없는 문서를 통과시키고 파싱 결과에 키를 만들지 않는다 (backfill·.default 없음)', () => {
+    const result = characterSchema.safeParse(validCharacter())
+    expect(result.success).toBe(true)
+    if (result.success) expect('trapPrepare' in result.data).toBe(false)
+  })
+
+  it.each([
+    ['null', null],
+    ['꺼짐 {active: false, readyAt: 0}', { active: false, readyAt: 0 }],
+    ['켜짐 {active: true, readyAt: 1015}', { active: true, readyAt: 1015 }],
+  ])('값을 그대로 왕복한다: %s', (_label, trapPrepare) => {
+    const result = characterSchema.safeParse({ ...validCharacter(), trapPrepare })
+    expect(result.success).toBe(true)
+    if (result.success) expect(result.data.trapPrepare).toEqual(trapPrepare)
+  })
+
+  it.each([
+    ['readyAt -1', { active: true, readyAt: -1 }],
+    ['readyAt 1.5', { active: true, readyAt: 1.5 }],
+    ['readyAt 누락', { active: true }],
+    ['active 누락', { readyAt: 10 }],
+    ['active 숫자', { active: 1, readyAt: 10 }],
+    ['미정의 키', { active: true, readyAt: 10, extra: 1 }],
+  ])('범위·형태 밖 값을 거부한다: %s', (_label, trapPrepare) => {
+    expect(characterSchema.safeParse({ ...validCharacter(), trapPrepare }).success).toBe(false)
+  })
+})
+
 describe('characterSchema lastSeenTick', () => {
   it('필드가 없는 기존 문서를 통과시키고 키를 만들지 않는다 (.default 없음 — G5·D8)', () => {
     const result = characterSchema.safeParse(validCharacter())
