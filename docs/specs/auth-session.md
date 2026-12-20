@@ -51,13 +51,13 @@
 
 `SEED_VALID_COOKIE`·`SEED_ACCOUNT_ID`·`SEED_CHARACTER_ID` 상수와 `createSeededAuthAdapter()` 팩토리는 프로덕션 어댑터 모듈이 아니라 `.testutil.ts`에 격리한다 — `tsconfig.build.json`이 `*.testutil.ts`를 프로덕션 빌드(`dist/`)에서 제외하므로 알려진 유효 쿠키가 배포 산출물에 실리지 않는다(잠재 인증 우회 표면 제거). 실 소켓·FSM 테스트가 결정적 유효 쿠키를 이 팩토리로 확보한다.
 
-### 세션 FSM (`packages/server/src/ws/fsm/sessionFsm.ts`)
+### 세션 FSM (`packages/server/src/ws/fsm/sessionFsm.ts`·`sessionModel.ts`·`sessionDeciders.ts`)
 
-`ConnectionState` enum(`characterSelect`/`create`/`command`) + `Record<ConnectionState, StateHandler>` 핸들러 맵이 `io->fn`을 대체한다. 3층 구조:
+`ConnectionState` enum(`characterSelect`/`create`/`command`) + `Record<ConnectionState, StateHandler>` 핸들러 맵이 `io->fn`을 대체한다. 파일 경계는 상태 모델(`ConnectionState`·상수·progress·context 타입) `sessionModel.ts`, 1층 decider와 생성 스키마 `sessionDeciders.ts`, 2·3층 `sessionFsm.ts`다. 의존은 `sessionModel` ← `sessionDeciders` ← `sessionFsm` 한 방향이고, 외부 import 경로는 `sessionFsm.ts`의 재내보내기로 그대로 유지한다. 3층 구조:
 
-- **1층 순수 decider** — `decideCharacterSelectInput(frame)`·`decideCreateInput(progress, frame)`. 포트·emit·소켓 없이 (상태 기준) 프레임→결정만 계산한다. `clientCommandSchema.safeParse` + variant narrow로만 판별하고 필드를 hand-parse하지 않는다(우회 표면 재도입 금지). plain-data로 단위 테스트한다.
-- **2층 StateHandler** — `onEnter`(prompt 발생)·`handleInput`(포트 호출 후 다음 상태 반환)·선택 `onExit`. 이벤트는 주입 `emit` 콜백으로만 내보낸다(소켓 직접 접근 금지).
-- **3층 연결** — `enterState`(ctx.state 대입 + onEnter 실행, 유일한 상태 변이 지점)·`applyTransition`·`enterInitialState`·`handleSessionFrame`. 셸(plugin)이 `emit = (e) => safeSend(socket, e)`를 주입해 호출한다.
+- **1층 순수 decider** (`sessionDeciders.ts`) — `decideCharacterSelectInput(frame)`·`decideCreateInput(progress, frame)`. 포트·emit·소켓 없이 (상태 기준) 프레임→결정만 계산한다. `clientCommandSchema.safeParse` + variant narrow로만 판별하고 필드를 hand-parse하지 않는다(우회 표면 재도입 금지). plain-data로 단위 테스트한다.
+- **2층 StateHandler** (`sessionFsm.ts`) — `onEnter`(prompt 발생)·`handleInput`(포트 호출 후 다음 상태 반환)·선택 `onExit`. 이벤트는 주입 `emit` 콜백으로만 내보낸다(소켓 직접 접근 금지).
+- **3층 연결** (`sessionFsm.ts`) — `enterState`(ctx.state 대입 + onEnter 실행, 유일한 상태 변이 지점)·`applyTransition`·`enterInitialState`·`handleSessionFrame`. 셸(plugin)이 `emit = (e) => safeSend(socket, e)`를 주입해 호출한다.
 
 `SessionContext`는 `account`(게이트 확정 신원)·`sessionAuth`·`emit`·`rearmDeadline`·`clearDeadline`을 담는다(데드라인 콜백은 required — 주입 누락 시 컴파일에서 걸려 silent DoS 방지). create 대화 서브상태(`createProgress`)는 소켓 수명 동안 유지되는 `FsmContext`에 둔다.
 

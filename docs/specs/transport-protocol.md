@@ -633,10 +633,27 @@ export interface GameCommandDeps {
   readonly move?: MoveHandlerDeps
   readonly train?: TrainHandlerDeps
   readonly study?: StudyHandlerDeps
+  readonly teach?: TeachHandlerDeps
   readonly attack?: AttackHandlerDeps
+  readonly cast?: CastHandlerDeps
+  readonly get?: GetHandlerDeps
+  readonly item?: ItemCommandDeps
+  readonly itemUse?: ItemUseDeps // item:use는 item과 함께 있을 때 등록
+  readonly inventory?: InventoryHandlerDeps
+  readonly flee?: FleeHandlerDeps
+  readonly hide?: HideHandlerDeps
+  readonly door?: DoorHandlerDeps
+  readonly shop?: ShopHandlerDeps
+  readonly bank?: BankHandlerDeps // 은행 입력이 있을 때만 실림
+  readonly merchant?: MerchantHandlerDeps
+  readonly info?: InfoHandlerDeps
+  readonly upDmg?: UpDmgHandlerDeps
+  readonly options?: OptionsHandlerDeps
 }
 createCommandRegistry(channelPort: ChannelPort, deps?: GameCommandDeps): HandlerRegistry
 ```
+
+필드와 명령의 대응은 `router.ts` `createCommandRegistry`의 `if` 블록이 유일한 출처다.
 
 **핸들러 반환 계약 (#121에서 다중 이벤트로 확장)** — 한 명령이 여러 이벤트를 보내야 하는 경우가 생겨 계약을 넓혔다. `combat:attack`은 `combat:attacked`와 `character:stats`를 보내고, 사망 시에는 `world:room`까지 3종을 보낸다.
 
@@ -652,7 +669,7 @@ type DispatchResult = { outcome: 'handled'; events: readonly ServerEvent[] }
 
 - 호출부는 연결할 명령의 필드만 채운다. 필드가 없으면 그 명령은 등록되지 않고, dispatch가 `unknown_type`을 반환한다. 방 배치나 영속 seam이 아직 없는 컨텍스트에서는 이것이 기본 동작이다.
 - 모든 필드가 optional이라 번들 자체도 optional이다. deps 없이 부르는 호출부(라우터 순수 단위 테스트 등)는 1-인자 형태 그대로 쓴다.
-- 현재 받는 명령 필드는 `deps.move`(→ `world:move`), `deps.train`(→ `progress:train`), `deps.study`(→ `progress:study`), `deps.teach`(→ `progress:teach`, 시전 deps의 부분집합 `assembleTeachDeps`), `deps.attack`(→ `combat:attack`), `deps.flee`(→ `combat:flee`), `deps.cast`(→ `progress:cast`), `deps.get`(→ `item:get`), `deps.item`(→ `item:drop`·`item:dropGold`·`item:put`·`item:take`, #224; `item:wear`·`item:remove`·`item:wield`·`item:hold`·`equipment:list`, #201), `deps.inventory`(→ `inventory:list`), `deps.hide`(→ `world:hide`), `deps.upDmg`(→ `combat:upDmg`), `deps.options`(→ `character:setOption`·`character:clearOption`), `deps.info`(→ `info:query`, 시전 deps의 부분집합과 이동 deps의 게임 시각, 봐 출구 엿보기용 `wiring.resolveRoomById`를 받는 `assembleInfoDeps`)다. `deps.chat`은 등록 여부가 아니라 화자 이름 출처다(`chat:message`·`chat:emote` 핸들러는 항상 등록된다). 후속 규칙 명령도 같은 형태로 필드를 더한다.
+- 필드와 명령의 대응은 위 단일 출처를 따른다. `deps.chat`은 등록 여부가 아니라 화자 이름 출처다(`chat:message`·`chat:emote` 핸들러는 항상 등록된다). 후속 규칙 명령도 같은 형태로 필드를 더한다.
 
 `echoHandler(command, _actor)`는 `debug:echo{text, id?}`를 `debug:echo:result{text, correlationId?}`로 되돌려 준다. `actor`를 받지만 쓰지 않는, 권한 검사 없는 진단 핸들러다. 라우터가 이미 검증한 `ClientCommand`만 받으므로 payload를 다시 검증하지 않는다. `id`가 있을 때만(`!== undefined`, 빈 문자열도 유효) `correlationId` 키를 싣는다.
 

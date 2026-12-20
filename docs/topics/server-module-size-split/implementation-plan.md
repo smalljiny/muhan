@@ -161,38 +161,39 @@
   그대로이고, liveWorldWiring.ts는 600줄 아래로 줄어든다.
   ```
 
-### [ ] Story 4: 세션 FSM을 모델·decider·핸들러 파일로 분할
+### [x] Story 4: 세션 FSM을 모델·decider·핸들러 파일로 분할
 - **Type**: refactor
 - **Goal**: `sessionFsm.ts`의 상태 모델을 `ws/fsm/sessionModel.ts`로, 1층 decider와 생성 스키마를 `ws/fsm/sessionDeciders.ts`로 옮기고 `sessionFsm.ts`에는 2·3층과 재내보내기만 남겨 600줄 이하로 만들며, export 30개를 이름·종류 그대로 유지한다(G4, D5·D6·D7·D8).
 - **Tasks**:
-  - [ ] T4.1 — Record STORY_BASE and baselines for the sessionFsm export surface
+  - [x] T4.1 — Record STORY_BASE and baselines for the sessionFsm export surface
     - `STORY_BASE=$(git rev-parse HEAD)`. `sessionFsm.ts` export 표면(30줄: value 18, type 12), `pnpm build` 뒤 `dist/ws/fsm/sessionFsm.js` 런타임 키, `pnpm deps:check`·`pnpm knip` 출력을 저장한다.
-  - [ ] T4.2 — Create ws/fsm/sessionModel.ts with the state model and seam contracts
+  - [x] T4.2 — Create ws/fsm/sessionModel.ts with the state model and seam contracts
     - `sessionFsm.ts:32-204`를 글자 그대로 옮긴다: `ConnectionState`, 상수 8개, `CreateStep`·`CreateCollected`·`CreateProgress`, `SessionContext`, `FsmContext`, `DeleteProgress`, `StateHandler`.
     - import: `ServerEvent`(shared, 타입), `AccountIdentity`·`SessionAuthPort`(`../../auth/sessionAuthPort.js`, 타입), `SessionLiveWorld`(`./liveWorldEntry.js`, 타입). `./sessionFsm.js`·`./sessionDeciders.js`를 import하지 않는다(D6).
-  - [ ] T4.3 — Create ws/fsm/sessionDeciders.ts with layer-1 deciders and create schemas
+  - [x] T4.3 — Create ws/fsm/sessionDeciders.ts with layer-1 deciders and create schemas
     - `sessionFsm.ts:206-395`(선택·삭제 decider, 결정 타입 4개, 생성 스키마)와 `:401-467`(`decideCreateInput`)을 글자 그대로 옮긴다. 생성 스키마(`createNameSchema` 등)·상수(`STAT_MIN` 등)는 export하지 않는다.
     - import: `z`, `CHARACTER_NAME_MAX`·`clientCommandSchema`·`containsForbiddenNameChars`(shared), `CreateCharacterInput`(타입), `./sessionModel.js`의 `ConnectionState`·상수·타입. 포트 값·emit·소켓·`liveWorldEntry`·`liveCharacterRegistry`를 import하지 않는다.
     - 파일 머리에 1층 정의("포트·emit·소켓 없음, plain-data 입력→결정")를 한 문단으로 둔다.
-  - [ ] T4.4 — Keep layers 2 and 3 in sessionFsm.ts and re-export all 30 names
+  - [x] T4.4 — Keep layers 2 and 3 in sessionFsm.ts and re-export all 30 names
     - `sessionFsm.ts`에서 옮긴 블록을 지우고, 남는 코드(`createFieldPrompt`, `sessionStateError`·`enterCommand`·`advanceCreate`, 네 핸들러와 `stateHandlers`, 3층 함수 4개)가 쓰는 이름을 두 새 모듈에서 import한다.
     - 재내보내기 블록은 스펙 §3.5(c) 코드 그대로(기존 `export type { SessionLiveWorld }` 포함).
     - 헤더(:19-30)를 3층이 어느 파일에 있는지 적도록 고친다(1층 `sessionDeciders.ts`, 모델 `sessionModel.ts`, 2·3층 이 파일).
     - 가져다 쓰는 곳(`plugin.ts`·`connection.ts`·`sessionLifecycle.ts`·`liveWorldBinding.ts`, 테스트 6개, `wsTestClient.testutil.ts`)은 고치지 않는다(D7).
-  - [ ] T4.5 — Verify unchanged behavior, export surface, and topic-wide test diff
+  - [x] T4.5 — Verify unchanged behavior, export surface, and topic-wide test diff
     - 전체 테스트, export 표면·런타임 키 비교, `deps:check`·`knip` 비교, `wc -l`, 토픽 전체 테스트 파일 diff를 Completion Criteria대로 실행하고 결과를 Story 보고에 남긴다.
 - **Completion Criteria**:
-  - [ ] `git diff --stat "$STORY_BASE" -- '*.test.ts' '*.testutil.ts'`가 빈 출력
-  - [ ] FSM 테스트가 기댓값 수정 없이 통과: `pnpm --filter server exec vitest run src/ws/fsm/sessionFsm.test.ts src/ws/fsm/createNameRule.cross.test.ts src/ws/fsm/liveWorldEntry.test.ts src/ws/plugin.test.ts src/ws/connection.test.ts src/ws/sessionLifecycle.test.ts`
-  - [ ] `pnpm --filter server test` 통과(`plugin.e2e.test.ts` 포함)
-  - [ ] export 표면: `sessionFsm.ts`의 `export-surface.mjs` 출력이 기준선과 `diff` 결과 없음, 출력 줄 수가 30
-  - [ ] 런타임 키: `pnpm build` 뒤 `dist/ws/fsm/sessionFsm.js`의 `Object.keys` 목록이 기준선과 같다(18개)
-  - [ ] 단방향 의존: `grep -nE "from '\./session(Fsm|Deciders)\.js'" packages/server/src/ws/fsm/sessionModel.ts`가 exit 1, `grep -n "from './sessionFsm.js'" packages/server/src/ws/fsm/sessionDeciders.ts`가 exit 1, 둘 다 출력 없음
-  - [ ] 1층 경계: `grep -nE "liveWorldEntry|liveCharacterRegistry|OwnershipError|emit\(" packages/server/src/ws/fsm/sessionDeciders.ts`가 exit 1, 출력 없음
-  - [ ] `pnpm deps:check` 출력에 기준선에 없던 항목이 0건, `pnpm knip` 출력에 기준선에 없던 미사용 export가 0건
-  - [ ] 줄 수: `wc -l < packages/server/src/ws/fsm/sessionFsm.ts` 출력이 600 이하(예상 약 420), `sessionModel.ts`·`sessionDeciders.ts` 각각 400 이하(예상 약 190·280)
-  - [ ] 토픽 전체 테스트 diff: `git diff --name-only "$(git merge-base origin/develop HEAD)" -- '*.test.ts' '*.testutil.ts'` 출력이 `packages/server/src/ws/handlers/shopTrade.test.ts`·`packages/server/src/ws/handlers/merchantCommand.buy.test.ts` 두 줄뿐이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] `git diff --stat "$STORY_BASE" -- '*.test.ts' '*.testutil.ts'`가 빈 출력
+  - [x] FSM 테스트가 기댓값 수정 없이 통과: `pnpm --filter server exec vitest run src/ws/fsm/sessionFsm.test.ts src/ws/fsm/createNameRule.cross.test.ts src/ws/fsm/liveWorldEntry.test.ts src/ws/plugin.test.ts src/ws/connection.test.ts src/ws/sessionLifecycle.test.ts`
+  - [x] `pnpm --filter server test` 통과(`plugin.e2e.test.ts` 포함)
+  - [x] export 표면: `sessionFsm.ts`의 `export-surface.mjs` 출력이 기준선과 `diff` 결과 없음, 출력 줄 수가 30
+  - [x] 런타임 키: `pnpm build` 뒤 `dist/ws/fsm/sessionFsm.js`의 `Object.keys` 목록이 기준선과 같다(18개)
+  - [x] 단방향 의존: `grep -nE "from '\./session(Fsm|Deciders)\.js'" packages/server/src/ws/fsm/sessionModel.ts`가 exit 1, `grep -n "from './sessionFsm.js'" packages/server/src/ws/fsm/sessionDeciders.ts`가 exit 1, 둘 다 출력 없음
+  - [x] 1층 경계: `grep -nE "liveWorldEntry|liveCharacterRegistry|OwnershipError|emit\(" packages/server/src/ws/fsm/sessionDeciders.ts`가 exit 1, 출력 없음
+  - [x] `pnpm deps:check` 출력에 기준선에 없던 항목이 0건, `pnpm knip` 출력에 기준선에 없던 미사용 export가 0건
+  - [x] 줄 수: `wc -l < packages/server/src/ws/fsm/sessionFsm.ts` 출력이 600 이하(예상 약 420), `sessionModel.ts`·`sessionDeciders.ts` 각각 400 이하(예상 약 190·280)
+  - [x] 토픽 전체 테스트 diff: `git diff --name-only "$(git merge-base origin/develop HEAD)" -- '*.test.ts' '*.testutil.ts'` 출력이 `packages/server/src/ws/handlers/shopTrade.test.ts`·`packages/server/src/ws/handlers/merchantCommand.buy.test.ts` 두 줄뿐이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+- **Done**: 9bc680f2aa73254b897840ce576ceefcfaf69717
 - **Commit**: `refactor(server): 세션 FSM을 모델·decider·핸들러 파일로 나눈다`
   ```
   상태·상수·progress·context 타입을 sessionModel.ts로, 1층 순수

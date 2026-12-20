@@ -18,12 +18,13 @@ walking-skeleton 완결 조건은 **입장 → 저장된 방 배치 → 이동 �
 |---|---|---|
 | `server/src/world/liveCharacterRegistry.ts` | world | `character._id → LiveCharacter` 인메모리 Map. 등록·조회·제거·목록. |
 | `server/src/world/liveCharacterEntry.ts` | world | 진입 코어 — `hydrate`(로드) / `place`(방 배치) / `release`(퇴장). |
-| `server/src/ws/liveEntryWiring.ts` | ws | 진입 코어 단일 인스턴스 조립(`assembleLiveEntry(bundle, parts)`). 원시 `(collection, id)` seam인 `peekPending`·`whenUnfenced`를 `characters`로 좁히는 단일 지점이다. |
+| `server/src/ws/liveEntryWiring.ts` | ws | 진입 코어 단일 인스턴스 조립(`assembleLiveEntry(bundle, parts)`). 원시 `(collection, id)` seam인 `peekPending`·`whenUnfenced`를 `characters`로 좁히는 단일 지점이다. 진입 코어의 `place`/`release`에 전투상태 등록·정리를 덧씌우는 `wrapLiveEntryWithCombat(entryCore, parts)`도 여기 있다. |
 | `server/src/ws/handlers/move.ts` | ws | `world:move` → 레지스트리 조회 → `tryMove` → `currentRoom` 갱신 + `markDirty`. |
 | `server/src/ws/liveWorldBinding.ts` | ws | FSM이 소비하는 `SessionLiveWorld`(hydrate/place/roomSummary) 조립. |
 | `server/src/ws/fsm/liveWorldEntry.ts` | ws | `SessionLiveWorld` 계약(FSM 소유)과 진입 뷰(`world:room`·`inventory:snapshot{entry}`) 발생 `emitEntryView`. |
 | `server/src/ws/liveSessionLifecycleAdapter.ts` | ws | 세션 종결 시 `markDirty` → `release` 순으로 정리하는 실 `SessionLifecyclePort`. |
 | `server/src/ws/liveWorldWiring.ts` | ws | 부트 의존 묶음을 진입·이동·수명·방 채널 seam으로 파생하는 조립 팩토리. 조립 순서와 지연 바인딩을 관리하고 명령별 의존성 조립은 하위 모듈에 맡긴다. |
+| `server/src/ws/liveWorldWiringBundle.ts` | ws | 부트 원재료 계약(`LiveWorldWiringBundle`·`LiveWorldLogger`) 타입 전용 모듈. `ws/` 모듈을 import하지 않는다. `liveWorldWiring.ts`가 다시 내보내고, `tickHandlerWiring.ts`는 팩토리를 거치지 않고 이 모듈을 직접 참조해 순환을 피한다. |
 | `server/src/ws/combatCommandDeps.ts` | ws | 은신 조립(`assembleStealth`)과 공격·시전·도망 의존성 조립(`assembleCombatCommands`). 받은 인스턴스를 그대로 싣고 `liveWorldWiring.ts`를 참조하지 않는다. |
 | `server/src/world/roomTargetResolvers.ts` | world | 방 스코프 크리처·플레이어 이름 리졸버 + `find_crt` 가시성 게이트. 기준은 [`name-matching.md`](name-matching.md). |
 
@@ -44,7 +45,7 @@ interface LiveCharacter {
 
 레지스트리는 `combatRegistry`와 **분리한다**. 이 계층은 장비·유효 스탯을 다루지 않아 `PlayerCombatState`(유효 스탯 컨텍스트·장비 해석 요구)를 파생할 수 없기 때문이다. `liveCharacterRegistry.ts`는 `combat/`에서 아무것도 import하지 않는다 — 이 규약은 지금도 유효하다.
 
-**#121이 그 "후속 전투 연결 토픽"이다.** `combatRegistry`는 더 이상 dormant가 아니다. 분리를 유지한 채 `ws/liveWorldWiring.ts`가 진입 코어의 `place`/`release`를 감싸 두 레지스트리를 잇는다 — `place` 직후 `assemblePlayerCombatState`로 조립해 `combatRegistry.register`, `release`에서 `remove`. 래핑 방식이라 `liveCharacterEntry`와 `world/`의 import 방향은 그대로다. 예상대로 분리가 재설계를 강제하지 않았다.
+**#121이 그 "후속 전투 연결 토픽"이다.** `combatRegistry`는 더 이상 dormant가 아니다. 분리를 유지한 채 진입 코어의 `place`/`release`를 감싸 두 레지스트리를 잇는다. 감싸는 함수는 `ws/liveEntryWiring.ts`의 `wrapLiveEntryWithCombat`이고, 호출과 결과 인스턴스 공유는 `ws/liveWorldWiring.ts`가 맡는다 — `place` 직후 `assemblePlayerCombatState`로 조립해 `combatRegistry.register`, `release`에서 `remove`. 래핑 방식이라 `liveCharacterEntry`와 `world/`의 import 방향은 그대로다. 예상대로 분리가 재설계를 강제하지 않았다.
 
 ### 프로토콜 인터페이스
 
@@ -165,7 +166,7 @@ fan-out 대상 결정은 `createRoomChannelAdapter`(발화자 현재 방의 occu
 
 `LiveCharacterEntryDeps.peekPendingCharacter`는 **optional이 아니다**. 미주입이면 hydrate가 DB 문서만 읽어 진행도를 되돌리는데 그 실패는 예외도 로그도 남기지 않으므로, 연결 누락을 타입으로 차단한다. 같은 이유로 `EntryLogger`에 `error`가 추가됐다 — 검증 실패를 폴백으로 삼키되 흔적은 남긴다. `resolveRoom`은 `characterId → 레지스트리 엔트리 → currentRoom → 방` 경로의 by-character 리졸버이며, 소비자가 방 채널 조립에 더해 `trainDeps`까지 둘로 늘었다(방 그래프 직접 조회 `roomId → 방`은 별개 리졸버다).
 
-진입 코어 조립 자체는 `ws/liveEntryWiring.ts`의 `assembleLiveEntry(bundle, parts)`가 맡는다 — 팩토리는 결과 인스턴스를 받아 소비자에게 나눠 준다.
+진입 코어 조립 자체는 `ws/liveEntryWiring.ts`의 `assembleLiveEntry(bundle, parts)`가, 전투상태 래핑은 같은 모듈의 `wrapLiveEntryWithCombat(entryCore, parts)`가 맡는다 — 팩토리는 래핑된 인스턴스를 받아 소비자에게 나눠 준다.
 
 **단일 공유 불변식**: 진입 코어와 레지스트리는 hydrate/place·이동·종료 release·발화자 방 해석이 **동일 인스턴스**를 배후에 둬야 상태가 분기하지 않는다. 팩토리가 진입 코어를 1회 생성해 네 소비자에 같은 참조를 전달한다.
 
