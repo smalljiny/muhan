@@ -312,25 +312,26 @@ S1이 `PROTOCOL_VERSION`을 develop 값(41) + 1 = 42로 올린다. 이 토픽 �
 
 <!-- 경계: 위 S1~S9가 공통 기반 + 금화 명령(G1+G2), 아래 S10~S14가 물품 보관(G3)이다. -->
 
-### [ ] Story 10: 은행 물품 명령 와이어 계약
+### [x] Story 10: 은행 물품 명령 와이어 계약
 - **Type**: tdd
 - **Goal**: `item:bank`에 list·store·retrieve action을, 이벤트에 `bank:list`·`bank:observed`와 `bank:result` store·retrieve variant를 더한다(스펙 §3.2 물품 부분). 버전은 올리지 않는다(위 "프로토콜 버전 재조정 규칙").
 - **Tasks**:
-  - [ ] T10.1 — Extend commands.bank.test.ts with list, store, and retrieve shapes
+  - [x] T10.1 — Extend commands.bank.test.ts with list, store, and retrieve shapes
     - `list`: 여분 필드 거부. `store`: `target` 또는 `all:true` 필수, `ordinal`(1..99)은 `target`이 있고 `all`이 없을 때만, `all`의 `target`은 `모든X`의 X. `retrieve`: `target` 없음 허용(서버가 원문 거부), `ordinal`은 `target`이 있을 때만, `all` 형태는 store와 같다. `target` 상한 `COMMAND_TARGET_MAX`(상점 `itemNameShape` 재사용).
     - T1.1의 "list·store·retrieve 거부" 케이스를 허용 케이스로 바꾼다.
-  - [ ] T10.2 — Extend bankEvents.test.ts with bank:list, bank:observed, and item results
+  - [x] T10.2 — Extend bankEvents.test.ts with bank:list, bank:observed, and item results
     - `failed`는 store·retrieve에서만, `vanished`·`goldNow`는 retrieve에서만 허용(refine). `goldNow` 원소는 비음수 안전 정수. `bank:observed.actor`는 `OccupantRef`.
-  - [ ] T10.3 — Add item actions to bankCommands.ts and events to bankEvents.ts
+  - [x] T10.3 — Add item actions to bankCommands.ts and events to bankEvents.ts
     - `commands.ts`는 S1의 등록 줄로 충분하므로 바꾸지 않는다. 새 이벤트 type 두 개(`bank:list`·`bank:observed`)는 `events.ts` union에 등록 한 줄씩 더한다. `protocol/index.ts`에 재노출을 더한다.
-  - [ ] T10.4 — Answer item actions with unknown_type until the server wires them
+  - [x] T10.4 — Answer item actions with unknown_type until the server wires them
     - S12·S13 전까지 `createBankHandler`가 list·store·retrieve에 `error{unknown_type, correlationId}`를 돌려준다(router가 미등록 type에 쓰는 코드와 같다). `bankCommand.gold.test.ts`에 action별 단언 3건을 더한다. S12가 list·store, S13이 retrieve에서 이 응답을 걷어 낸다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/commands.bank.test.ts src/protocol/bankEvents.test.ts src/protocol/index.test.ts` 통과
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/bankCommand` 통과(item action 임시 응답)
-  - [ ] `git diff --name-only -- packages/shared/src/protocol/version.ts packages/shared/src/protocol/version.test.ts packages/shared/src/protocol/commands.ts`가 빈 출력(버전·명령 union 미변경)
-  - [ ] `pnpm --filter shared test`·`pnpm --filter shared type-check`·`pnpm --filter shared lint`, `pnpm --filter server test`·`pnpm --filter server type-check`, `pnpm --filter client type-check` 통과
-  - [ ] 공통 가드
+  - [x] `pnpm --filter shared exec vitest run src/protocol/commands.bank.test.ts src/protocol/bankEvents.test.ts src/protocol/index.test.ts` 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/bankCommand` 통과(item action 임시 응답)
+  - [x] `git diff --name-only -- packages/shared/src/protocol/version.ts packages/shared/src/protocol/version.test.ts packages/shared/src/protocol/commands.ts`가 빈 출력(버전·명령 union 미변경)
+  - [x] `pnpm --filter shared test`·`pnpm --filter shared type-check`·`pnpm --filter shared lint`, `pnpm --filter server test`·`pnpm --filter server type-check`, `pnpm --filter client type-check` 통과
+  - [x] 공통 가드
+- **Done**: 789c4ee07ec838440433423312f4f51eb47f59ab
 - **Commit**: `feat(shared): 은행 보관물 목록·보관·인출 명령과 이벤트를 더한다`
   ```
   item:bank에 목록·보관·인출 action을, 보관함 목록·결과·관찰 이벤트를
