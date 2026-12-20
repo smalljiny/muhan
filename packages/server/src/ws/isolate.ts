@@ -48,3 +48,26 @@ export function isolateCall(
     return false
   }
 }
+
+/**
+ * 처치 응답 — 시전자에게 이벤트를 순서대로 push(각각 격리)한 뒤 `afterResponse`(지연 사망)를 실행한다
+ * (D11, #248 D18 — 송신 실패와 무관하게 사망 처리를 실행한다).
+ */
+export function pushThenRun<E>(
+  deps: {
+    readonly logger: IsolateLogger
+    readonly sendToCharacter: (characterId: string, event: E) => void
+  },
+  casterId: string,
+  events: readonly E[],
+  afterResponse: () => void,
+  logMessage: string,
+): void {
+  const logError = safeLogError(deps.logger)
+  for (const event of events) {
+    isolateCall(logError, { casterId, step: 'caster-send' }, logMessage, () =>
+      deps.sendToCharacter(casterId, event),
+    )
+  }
+  afterResponse()
+}

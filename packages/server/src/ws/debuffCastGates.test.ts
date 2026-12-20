@@ -1,7 +1,6 @@
 import { describe, it, expect, expectTypeOf, vi } from 'vitest'
 import { SPELL_NO, type CreatureInstance, type RoomNode } from 'shared'
 import { CARETAKER, DM, MAGE, SUB_DM } from '../combat/constants.js'
-import { PLAYER_TARGET_REJECT } from '../combat/pvp.js'
 import type { Caster } from '../magic/caster.js'
 import { DEBUFF_CAST_RULES, type DebuffCastRule } from '../magic/debuffSpells.js'
 import { makeCaster, makeCreatureTarget, makeRoom } from '../magic/offensiveSpell.testutil.js'
@@ -288,6 +287,9 @@ function unkillable(male: boolean): CreatureInstance {
 function rejectedTarget(message: string) {
   return { kind: 'rejected', message }
 }
+function playerTarget(characterId: string) {
+  return { kind: 'player', characterId }
+}
 
 const CREATURE_FIRST = [
   ['혼동', BEFUDDLE, '그런 사람이 존재하지 않습니다.'],
@@ -382,30 +384,69 @@ describe('resolveDebuffTarget — creatureFirst name', () => {
     },
   )
 
-  it.each(CREATURE_FIRST)('%s: 몬스터 없음 + 다른 사람이면 PvP 거부', (_, rule) => {
+  it.each(CREATURE_FIRST)('%s: 몬스터 없음 + 다른 사람이면 player', (_, rule) => {
     const deps = fakeDeps({ player: OTHER_ID })
     expect(resolveDebuffTarget(deps, room, CASTER_ID, FLAGS, rule, BY_NAME)).toEqual(
-      rejectedTarget(PLAYER_TARGET_REJECT),
+      playerTarget(OTHER_ID),
     )
+  })
+
+  // D8 — magic3.c:751, magic8.c:256·377·515 `strlen(cmnd->str[2]) < 3`. EUC-KR 바이트 길이로 센다.
+  const QUERY_LENGTHS = [
+    ['ASCII 2자', 'ab', false],
+    ['한글 1자(2바이트)', '고', false],
+    ['ASCII 3자', 'abc', true],
+    ['한글 2자(4바이트)', '고블', true],
+  ] as const
+  for (const [label, query, resolves] of QUERY_LENGTHS) {
+    it.each(CREATURE_FIRST)(
+      `%s: 이름 질의 ${label} → ${resolves ? 'player' : '없음'}`,
+      (_, rule, notFound) => {
+        const deps = fakeDeps({ player: OTHER_ID })
+        const selector: CastTargetSelector = { kind: 'name', query, ordinal: 1 }
+        expect(resolveDebuffTarget(deps, room, CASTER_ID, FLAGS, rule, selector)).toEqual(
+          resolves ? playerTarget(OTHER_ID) : rejectedTarget(notFound),
+        )
+      },
+    )
+  }
+
+  it.each(CREATURE_FIRST)('%s: 몬스터가 잡히면 짧은 질의여도 creature', (_, rule) => {
+    const creature = plainCreature()
+    const selector: CastTargetSelector = { kind: 'name', query: 'a', ordinal: 1 }
+    expect(
+      resolveDebuffTarget(fakeDeps({ creature }), room, CASTER_ID, FLAGS, rule, selector),
+    ).toEqual({ kind: 'creature', creature })
   })
 })
 
 describe('resolveDebuffTarget — playerFirst name', () => {
-  it.each(PLAYER_FIRST)('%s: 다른 사람이 해석되면 PvP 거부, 몬스터 리졸버 0회', (_, rule) => {
+  it.each(PLAYER_FIRST)('%s: 다른 사람이 해석되면 player, 몬스터 리졸버 0회', (_, rule) => {
     const deps = fakeDeps({ creature: plainCreature(), player: OTHER_ID })
     expect(resolveDebuffTarget(deps, room, CASTER_ID, FLAGS, rule, BY_NAME)).toEqual(
-      rejectedTarget(PLAYER_TARGET_REJECT),
+      playerTarget(OTHER_ID),
     )
     expect(creatureCalls(deps)).toBe(0)
   })
 
-  it.each(PLAYER_FIRST)('%s: 자기 자신이 해석돼도 PvP 거부, 몬스터 리졸버 0회', (_, rule) => {
-    const deps = fakeDeps({ creature: plainCreature(), player: CASTER_ID })
-    expect(resolveDebuffTarget(deps, room, CASTER_ID, FLAGS, rule, BY_NAME)).toEqual(
-      rejectedTarget(PLAYER_TARGET_REJECT),
+  it.each(PLAYER_FIRST)('%s: 짧은 이름 질의(ASCII 1자)여도 길이 검사 없이 player', (_, rule) => {
+    const deps = fakeDeps({ player: OTHER_ID })
+    const selector: CastTargetSelector = { kind: 'name', query: 'a', ordinal: 1 }
+    expect(resolveDebuffTarget(deps, room, CASTER_ID, FLAGS, rule, selector)).toEqual(
+      playerTarget(OTHER_ID),
     )
-    expect(creatureCalls(deps)).toBe(0)
   })
+
+  it.each(PLAYER_FIRST)(
+    '%s: 자기 자신이 해석되면 미연결 문구(D9), 몬스터 리졸버 0회',
+    (_, rule) => {
+      const deps = fakeDeps({ creature: plainCreature(), player: CASTER_ID })
+      expect(resolveDebuffTarget(deps, room, CASTER_ID, FLAGS, rule, BY_NAME)).toEqual(
+        rejectedTarget(SPELL_NOT_WIRED_MESSAGE),
+      )
+      expect(creatureCalls(deps)).toBe(0)
+    },
+  )
 
   it.each(PLAYER_FIRST)('%s: 사람 없음 + 몬스터 해석이면 creature(D5 포함)', (_, rule) => {
     const creature = plainCreature()
@@ -491,21 +532,23 @@ describe('resolveDebuffTarget — player(id)', () => {
     )
   })
 
-  it.each(CREATURE_FIRST)('%s: 다른 사람이면 PvP 거부', (_, rule) => {
-    const deps = fakeDeps({ player: OTHER_ID })
-    expect(resolveDebuffTarget(deps, room, CASTER_ID, FLAGS, rule, byPlayer(OTHER_ID))).toEqual(
-      rejectedTarget(PLAYER_TARGET_REJECT),
+  it.each(CREATURE_FIRST)('%s: 다른 사람이면 길이와 무관하게 player', (_, rule) => {
+    const deps = fakeDeps({ player: 'x' })
+    expect(resolveDebuffTarget(deps, room, CASTER_ID, FLAGS, rule, byPlayer('x'))).toEqual(
+      playerTarget('x'),
     )
   })
 
-  it.each(PLAYER_FIRST)('%s: 해석되면(자기 포함) PvP 거부', (_, rule) => {
-    for (const id of [CASTER_ID, OTHER_ID]) {
-      const deps = fakeDeps({ player: id })
-      expect(resolveDebuffTarget(deps, room, CASTER_ID, FLAGS, rule, byPlayer(id))).toEqual(
-        rejectedTarget(PLAYER_TARGET_REJECT),
-      )
-      expect(creatureCalls(deps)).toBe(0)
-    }
+  it.each(PLAYER_FIRST)('%s: 다른 사람이면 player, 자기면 미연결 문구(D9)', (_, rule) => {
+    const other = fakeDeps({ player: OTHER_ID })
+    expect(resolveDebuffTarget(other, room, CASTER_ID, FLAGS, rule, byPlayer(OTHER_ID))).toEqual(
+      playerTarget(OTHER_ID),
+    )
+    const self = fakeDeps({ player: CASTER_ID })
+    expect(resolveDebuffTarget(self, room, CASTER_ID, FLAGS, rule, byPlayer(CASTER_ID))).toEqual(
+      rejectedTarget(SPELL_NOT_WIRED_MESSAGE),
+    )
+    expect(creatureCalls(other) + creatureCalls(self)).toBe(0)
   })
 
   it.each(PLAYER_FIRST)('%s: 미해석이면 없음 문구', (_, rule, notFound) => {

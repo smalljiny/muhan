@@ -87,7 +87,7 @@ export interface AttackHandlerDeps extends DeathSeams, RoomViewSources {
    * PvP 사망 통지 의존(pvp-gate-opening §3.7, D14) — 근접 공격이 사람을 죽였을 때 `notifyPlayerDeath`에만 쓴다.
    * 새 인스턴스가 아니라 이 묶음의 `liveRegistry`·`sendToCharacter`·`sendToRoom`과 기본 이동 묶음의 부활 방
    * 해석·리졸버·presence 방송 seam을 같은 참조로 싣는다(`createPvpAttackDeps`, #3). 사망 seam은 빠져 있고
-   * 핸들러가 `firePvpDeath`를 처치자 id 클로저로 감싸 넘긴다. 시전 핸들러는 spread로 받기만 하고 쓰지 않는다.
+   * 핸들러가 `firePvpDeath`를 처치자 id 클로저로 감싸 넘긴다. 시전·아이템 핸들러도 공격 주문 PvP 처치에서 쓴다.
    */
   readonly pvp: PvpAttackDeps
 }

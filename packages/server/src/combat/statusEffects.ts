@@ -60,8 +60,7 @@ export function grantBlind(character: Character, until: number): Character {
 /**
  * silence until을 세팅한 새 Character를 반환한다(blind 대칭 — 간격 없음, 발화 차단은 주기 피해가 아니다).
  *
- * 시전 경로 미연결 — 플레이어 대상 디버프 부여는 본 토픽 범위 밖(debuffEffects는
- * `target.kind !== 'creature'`에서 보류 유지)이다. 이 헬퍼는 순수 상태 전이만 제공한다.
+ * 사람 대상 디버프(`magic/debuffPlayerEffects.ts`)가 쓴다. 이 헬퍼는 순수 상태 전이만 제공한다.
  */
 export function grantSilence(character: Character, until: number): Character {
   return {
@@ -73,8 +72,7 @@ export function grantSilence(character: Character, until: number): Character {
 /**
  * fear until을 세팅한 새 Character를 반환한다(blind 대칭 — 간격 없음).
  *
- * 시전 경로 미연결 — 플레이어 대상 디버프 부여는 본 토픽 범위 밖(debuffEffects는
- * `target.kind !== 'creature'`에서 보류 유지)이다. 이 헬퍼는 순수 상태 전이만 제공한다.
+ * 사람 대상 디버프(`magic/debuffPlayerEffects.ts`)가 쓴다. 이 헬퍼는 순수 상태 전이만 제공한다.
  */
 export function grantFear(character: Character, until: number): Character {
   return {

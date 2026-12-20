@@ -14,7 +14,7 @@ import type {
 } from '../world/roomTargetResolvers.js'
 import { hasFlag } from '../world/door.js'
 import { RNOMAG } from '../world/roomFlags.js'
-import { PLAYER_TARGET_REJECT } from '../combat/pvp.js'
+import { eucKrByteLength } from '../world/eucKrByteLength.js'
 import type { Caster } from '../magic/caster.js'
 import type { SpellDelivery } from '../magic/castContext.js'
 import {
@@ -318,10 +318,11 @@ export function castTargetSelectorOf(
   return { kind: 'none' }
 }
 
-/** 대상 해석 결과 — 자기대상·몬스터 대상·거부(문구). */
+/** 대상 해석 결과 — 자기대상·몬스터 대상·다른 사람(PvP 게이트는 호출자 몫)·거부(문구). */
 export type CastTargetResult =
   | { readonly kind: 'self' }
   | { readonly kind: 'creature'; readonly creature: CreatureInstance }
+  | { readonly kind: 'player'; readonly characterId: string }
   | { readonly kind: 'rejected'; readonly message: string }
 
 /** 대상 해석에 쓰는 방 스코프 리졸버 seam(공격 핸들러와 같은 인스턴스를 받는다). id 리졸버는 id 지목 경로 전용이다. */
@@ -333,9 +334,7 @@ export interface CastTargetDeps {
 }
 
 /** 대상 해석 거부 문구 — 스펙 §3.3 대상 해석 표 원문 그대로. */
-const CAST_TARGET_MESSAGES: Record<'playerTarget' | 'notFound' | 'unkillable', string> = {
-  // D2 — 근접 공격 거부와 같은 단일 출처 문구.
-  playerTarget: PLAYER_TARGET_REJECT,
+const CAST_TARGET_MESSAGES: Record<'notFound' | 'unkillable', string> = {
   // magic1.c:1034-1036 — 자기 자신 지목·둘 다 없음(D15).
   notFound: '그런 것은 여기에 존재하지 않습니다.',
   // magic1.c:1042-1046 — 성별 플래그가 없어 대명사는 "그것"으로 고정한다(D12).
@@ -350,12 +349,20 @@ function creatureTarget(creature: CreatureInstance): CastTargetResult {
   return { kind: 'creature', creature }
 }
 
-/** 플레이어 후보 판정 — 미해석·자기 자신은 없음(D15), 다른 사람은 PvP 거부(D2). 이름·id 경로가 공유한다. */
-function playerTarget(playerId: string | undefined, actorId: string): CastTargetResult {
-  if (playerId === undefined || playerId === actorId) {
+/**
+ * 플레이어 후보 판정 — 미해석·자기 자신·이름 질의 EUC-KR 2바이트 미만은 없음(D15, magic1.c:1034-1035), 다른 사람은
+ * 사람 대상이다. 이름·id 경로가 공유하고, 길이 검사는 이름 질의(`query`)가 있을 때만 한다(id 지목은 검사 없음).
+ */
+function playerTarget(
+  playerId: string | undefined,
+  actorId: string,
+  query?: string,
+): CastTargetResult {
+  const tooShort = query !== undefined && eucKrByteLength(query) < 2
+  if (playerId === undefined || playerId === actorId || tooShort) {
     return { kind: 'rejected', message: CAST_TARGET_MESSAGES.notFound }
   }
-  return { kind: 'rejected', message: CAST_TARGET_MESSAGES.playerTarget }
+  return { kind: 'player', characterId: playerId }
 }
 
 /**
@@ -367,10 +374,12 @@ function playerTarget(playerId: string | undefined, actorId: string): CastTarget
  *   - `player` → id 플레이어 리졸버만 부른다. 해석 뒤 판정은 이름 경로와 같다.
  *   - 플레이어가 자기 자신이면(`crt_ptr == ply_ptr`) 없음으로 처리한다(D15). 포트 플레이어 리졸버는
  *     자기 제외를 하지 않으므로(`roomTargetResolvers.ts` 헤더 경계 2) 여기서 뺀다.
- *   - 다른 플레이어는 PvP 경로가 없어 거부한다(D2).
+ *   - 다른 플레이어는 `player`로 돌려준다. PvP 게이트(안전지대·저레벨·선악·매혹)는 호출자가 `checkSpellPlayerTarget`
+ *     (`ws/spellPvpGate.ts`)으로 본다(pvp-spell-debuff-opening D2).
  *
- * 오라클의 `strlen(query) < 2` 플레이어 거부(:1035)는 스펙 대상 표에 없어 두지 않는다 — 1글자 질의로
- * 다른 플레이어가 지목되면 없음 대신 D2 거부 문구가 나간다(근접 공격 핸들러와 같은 경계).
+ * 오라클의 `strlen(query) < 2` 플레이어 거부(:1035)를 이름 질의에 둔다(pvp-spell-debuff-opening D8) — EUC-KR 바이트
+ * 길이라 ASCII 한 글자는 없음, 한글 한 글자(2바이트)는 통과한다(근접 공격 command5.c:79와 같은 경계). 몬스터가 먼저
+ * 잡히면 길이를 보지 않고, id 지목도 보지 않는다.
  * MMGONL·MENONL은 검사하지 않는다 — 오라클 공격 주문은 마법만 통하는 몬스터에 통하는 것이 원 의도다(D14).
  * `flags`는 시전자 P-flag 합성 스냅샷으로, 몬스터 리졸버의 가시성 게이트(PDINVI)와 플레이어 리졸버의 투명
  * 게이트(관찰자 = 시전자, 스펙 §3.9 행 4)에 쓰인다 — 시전자에게 투명한 사람은 미해석이라 없음 문구다.
@@ -404,6 +413,7 @@ export function resolveCastTarget(
       return playerTarget(
         deps.resolveRoomPlayer(room, selector.query, viewer, selector.ordinal),
         actorId,
+        selector.query,
       )
     }
   }

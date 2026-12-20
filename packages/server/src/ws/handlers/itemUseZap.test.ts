@@ -47,7 +47,15 @@ const ZAP_WAIT = 3
 
 /** 이미 등록된 전투상태의 carry — 시전 대기 시각만 바꾼다. */
 function registeredCarry(nextCastAt = 0): CombatStateCarry {
-  return { hpCurrent: 42, mpCurrent: 5, nextAttackAt: 0, nextCastAt, charmList: [] }
+  return {
+    hpCurrent: 42,
+    mpCurrent: 5,
+    nextAttackAt: 0,
+    nextCastAt,
+    charmList: [],
+    charmedPlayers: [],
+    charmedUntil: 0,
+  }
 }
 
 /** 거부 단정 — 원본 문구 하나, 부수효과 없음, 전투 미등록(시전 대기 미기록). */
@@ -121,6 +129,27 @@ describe('item:zap — 게이트 순서(부수효과 없는 거부)', () => {
     )
     expect(liveOf(h).inventory).toEqual([wand])
     expect(liveOf(h).character.hidden).toEqual({ until: HIDDEN_UNTIL })
+  })
+
+  it('8단계 직후 대상 해석: 공격 막대로 사람을 지목하면 PvP 게이트가 부수효과 전에 거부한다(D7)', () => {
+    const wand = makeWand()
+    const h = setupItemUse({
+      inventory: [wand],
+      character: hidden,
+      others: [observer()],
+      othersInCombat: true,
+    })
+    const victimBefore = h.liveRegistry.get('char-2')
+
+    expectZapRejected(
+      h,
+      run(h, zapCommand({ objectId: 'wand-1', castTarget: '조력자' })),
+      // 시전자가 선하다(PCHAOS 없음) — 선악 판정(magic1.c:1058-1077).
+      '미안하지만 당신은 선합니다.',
+    )
+    expect(chargeOf(h)).toBe(2)
+    expect(liveOf(h).character.hidden).toEqual({ until: HIDDEN_UNTIL })
+    expect(h.liveRegistry.get('char-2')).toBe(victimBefore)
   })
 
   it('8단계 직후 대상 해석: 디버프 막대를 대상 없이 쓰면 거부한다(D12)', () => {

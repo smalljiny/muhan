@@ -5,7 +5,6 @@ import { resolveUnwornObject, resolveUnwornObjectById } from '../../items/carrie
 import { ARMOR, isWeapon, KEY, LIGHTSOURCE, POTION, SCROLL, WAND } from '../../items/taxonomy.js'
 import type { ActorContext } from '../actorContext.js'
 import type { ItemUseDeps } from '../itemUseDeps.js'
-import { makeErrorEvent } from '../serverEvent.js'
 import { runUnlock, type DoorUnlockRequest } from './doorCommand.js'
 import { resolveLiveScope, toDropSelector, type HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
@@ -27,6 +26,7 @@ import { createZapHandler } from './itemUseZap.js'
  * ## 위임
  * 위임받은 명령은 1단계부터 다시 탄다(원본도 `drink(ply_ptr, cmnd)` 등을 그대로 부른다). 그래서 위임 대상의 사전
  * 게이트 거부(예: 목탁 비불제자)는 아이템을 소비하지 않는다. 위임 대상 결과 이벤트를 그대로 돌려준다.
+ * 읽어·zap이 공격 주문으로 사람을 처치하면 결과를 이미 push하고 `undefined`를 돌려주는데, 그것도 그대로 돌려준다(D11).
  *
  * 원본은 위임 대상이 이름(`cmnd->str[1]`)을 다시 해석한다. 마셔·읽어·zap은 소지품 → 착용 슬롯 순으로 찾으므로
  * 이름을 그대로 넘기면 서수·가시성 차이로 이 핸들러가 찾은 것과 다른 인스턴스(같은 이름의 착용품 등)를 집을 수
@@ -107,7 +107,7 @@ function useItem(
   delegates: UseDelegates,
   command: UseCommand,
   actor: ActorContext,
-): HandlerResult {
+): HandlerResult | undefined {
   const correlationId = command.id
   const scope = resolveLiveScope(deps, actor.characterId, correlationId)
   if (!scope.ok) return scope.error
@@ -203,16 +203,14 @@ function unlockRequestOf(command: UseCommand, object: ObjectInstance): DoorUnloc
 }
 
 /**
- * 위임 실행 — 명령 type으로 위임 대상을 고른다. 위임 대상은 자기 type만 처리하므로 undefined는 도달하지 않는
- * 방어선이다.
+ * 위임 실행 — 명령 type으로 위임 대상을 고른다. 위임 표가 명령 type을 키로 고르므로 "처리하지 않음"은 구조적으로
+ * 도달하지 않는다. 위임 대상이 `undefined`를 돌려주면 처치 응답을 이미 push한 것이다(읽어·zap 공격 주문 사람 대상
+ * 처치, pvp-spell-debuff-opening D11) — 그대로 돌려준다(오류로 바꾸면 처치 결과 뒤에 가짜 internal이 간다).
  */
 function delegateTo(
   delegates: UseDelegates,
   command: DelegatedClientCommand,
   actor: ActorContext,
-): HandlerResult {
-  return (
-    delegates[command.type](command, actor) ??
-    makeErrorEvent('internal', '사용 명령 위임 대상이 명령을 처리하지 않았습니다', command.id)
-  )
+): HandlerResult | undefined {
+  return delegates[command.type](command, actor)
 }

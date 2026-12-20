@@ -269,7 +269,27 @@ describe('assemblePlayerCombatState', () => {
       expect(state.charmList).toEqual(['고블린', '오크'])
     })
 
-    it('carry를 주면 carry 5필드(hpCurrent·mpCurrent·nextAttackAt·nextCastAt·charmList)만 덮어쓴다', () => {
+    it('carry 미지정(최초 조립)이면 플레이어 매혹 charmedPlayers는 빈 배열, charmedUntil은 0이다', () => {
+      const state = assemblePlayerCombatState(makeLive([]), NO_FLAGS)
+      expect(state.charmedPlayers).toEqual([])
+      expect(state.charmedUntil).toBe(0)
+    })
+
+    it('carry가 있으면 등록 상태의 charmedPlayers·charmedUntil을 이어받는다 — toCarry가 함께 싣는다', () => {
+      const live = makeLive([])
+      const registered = {
+        ...assemblePlayerCombatState(live, NO_FLAGS),
+        charmedPlayers: ['char-x', 'char-y'],
+        charmedUntil: 4321,
+      }
+
+      const state = assemblePlayerCombatState(live, NO_FLAGS, toCarry(registered))
+
+      expect(state.charmedPlayers).toEqual(['char-x', 'char-y'])
+      expect(state.charmedUntil).toBe(4321)
+    })
+
+    it('carry를 주면 carry 7필드(hpCurrent·mpCurrent·nextAttackAt·nextCastAt·charmList·charmedPlayers·charmedUntil)만 덮어쓴다', () => {
       const live = makeLive([wieldedWeapon(), wornArmor()])
       const baseline = assemblePlayerCombatState(live, NO_FLAGS)
       const state = assemblePlayerCombatState(live, NO_FLAGS, {
@@ -278,6 +298,8 @@ describe('assemblePlayerCombatState', () => {
         nextAttackAt: 1234,
         nextCastAt: 5678,
         charmList: [],
+        charmedPlayers: [],
+        charmedUntil: 0,
       })
 
       expect(state.hpCurrent).toBe(7)
@@ -301,6 +323,8 @@ describe('assemblePlayerCombatState', () => {
         nextAttackAt: 1234,
         nextCastAt: 5678,
         charmList: ['고블린'],
+        charmedPlayers: ['char-x'],
+        charmedUntil: 99,
       }
       const live = makeLive([wieldedWeapon(), wornArmor()])
       // 조립 전 깊은 사본 — 조립기가 인벤 배열이나 그 원소를 건드리면 아래 대조가 깨진다.

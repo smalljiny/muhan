@@ -63,6 +63,8 @@ function makePlayerState(overrides: Partial<PlayerCombatState> = {}): PlayerComb
     nextAttackAt: 0,
     nextCastAt: 0,
     charmList: [],
+    charmedPlayers: [],
+    charmedUntil: 0,
     ...overrides,
   }
 }

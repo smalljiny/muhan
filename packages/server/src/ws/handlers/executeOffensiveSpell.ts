@@ -16,6 +16,7 @@ import { liveMissingError, writeBackCaster } from '../writeBackCaster.js'
 import { buildMagicCastEvent, buildMagicObservedEvent, type CastExecution } from './castEvents.js'
 import { resolveUnveilStep, type CastUnveilResult, type CastUnveilStep } from './castUnveil.js'
 import type { CastHandlerDeps } from './combatHandlerDeps.js'
+import { executeOffensiveAtPlayer } from './offensiveAtPlayer.js'
 
 /**
  * executeOffensiveSpell — 공격 주문의 "게이트 뒤 실행부"를 전달 경로(delivery)와 함께 실행한다(magic1.c:894-1200,
@@ -23,6 +24,8 @@ import type { CastHandlerDeps } from './combatHandlerDeps.js'
  *
  * 단계: (아이템 경로) 투명 해제 → 전투상태 등록 → 실행(몬스터·자기) → (처치 시) 처치자 매혹 목록 정리 →
  * 기여자·관찰자 통지 → 되쓰기(`writeBackCaster`, 영역 성장은 변환으로) → 응답.
+ * 다른 사람 대상은 등록 직후 `offensiveAtPlayer.ts`로 위임한다(pvp-spell-debuff-opening §3.2). 그 갈래의 처치는
+ * 결과의 `afterResponse`(PvP 사망 통지)를 최외곽 핸들러가 응답 push 뒤에 부른다(D11).
  *
  * ## 입력 경계
  * 게이트(①~⑧)·대상 해석은 호출자가 끝낸다. 입력은 이미 해석된 대상과 delivery, 투명 해제 단계다. 두 값은
@@ -46,7 +49,7 @@ import type { CastHandlerDeps } from './combatHandlerDeps.js'
  * CAST 경로는 선두가 없으면 단일 이벤트를 돌려줬지만 라우터가 배열로 정규화하므로 전송 결과는 같다.
  */
 
-/** 해석된 공격 대상 — 몬스터 또는 자기 자신(대상 거부는 호출자가 끝냈다). */
+/** 해석된 공격 대상 — 몬스터·자기 자신·다른 사람(대상 거부와 사람 PvP 게이트는 호출자가 끝냈다). */
 export type OffensiveTarget = Exclude<CastTargetResult, { kind: 'rejected' }>
 
 /** 실행할 공격 주문 — 주문번호·격자 행·표시 이름. */
@@ -86,6 +89,11 @@ export interface OffensiveExecutionResult {
    */
   readonly succeeded: boolean
   readonly events: readonly ServerEvent[]
+  /**
+   * 사람 대상 처치의 지연 사망 통지(D11). 있으면 최외곽 핸들러가 `events`(아이템 경로는 소비 이벤트까지)를 먼저
+   * push한 뒤 부르고 `undefined`를 반환한다. 사망 seam 예외는 근접 PvP(attackPlayer)와 같이 전파된다.
+   */
+  readonly afterResponse?: () => void
 }
 
 /** 실행기가 실제로 읽는 seam — 실행 코어·오프너 수집기·통지·관찰자 전송·되쓰기·투명 해제. */
@@ -107,6 +115,8 @@ export type ExecuteOffensiveSpellDeps = Pick<
   | 'currentHour'
   | 'logger'
   | 'releaseInvisibility'
+  | 'pvp'
+  | 'firePvpDeath'
 >
 
 export function executeOffensiveSpell(
@@ -119,6 +129,7 @@ export function executeOffensiveSpell(
   const { state } = unveil
   // 게이트·대상을 모두 통과했다 — 이제 등록한다(실행이 이 객체를 in-place로 갱신한다).
   deps.combatRegistry.register(state)
+  if (target.kind === 'player') return executeOffensiveAtPlayer(deps, input, target, unveil)
 
   // 실행 → 관찰자 전송. 관찰자 전송은 몬스터 제거 뒤·시전자 재조회 앞이며 던지지 않는다.
   const execution: CastExecution =

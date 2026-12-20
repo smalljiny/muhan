@@ -12,6 +12,7 @@ import {
   MBLIND,
   MCHARM,
   MBEFUD,
+  PRMAGI,
 } from '../world/hexFlags.js'
 import type { Caster } from './caster.js'
 import type { CastContext } from './castContext.js'
@@ -59,14 +60,25 @@ import { computeDebuffDur } from './spellDuration.js'
  *   - caster-class 게이트(silence/blind class<SUB_DM·drain_exp class<DM) → `DEBUFF_CAST_RULES`·
  *     `debuffCastGates.ts`가 담당.
  *   - drain_exp lower_prof(무기 숙련 감소) → 보류(경험치 감소만, Story 본문).
- *   - befuddle 2차 봉쇄(LT_SPELL=MIN(9,dur)·PLAYER LT_ATTCK) → 라이브 연결 디테일 보류.
- *   - player 대상(PvP P-flag 계열) → offensiveSpell player-resist 분기처럼 전 계열 보류(applied=false).
+ *   - befuddle 몬스터 2차 봉쇄(LT_SPELL=MIN(9,dur)) → 몬스터 crt_spell이 읽지 않아 쓰지 않는다.
+ *
+ * ## 사람 대상 (pvp-spell-debuff-opening 스펙 §3.3 표)
+ * 원본 여섯 함수의 `type == PLAYER` 분기를 이식한다. 결과는 몬스터와 같은 pure-report지만 `flag`를 싣지 않는다
+ * (사람 상태 반영은 `debuffPlayerEffects.ts`의 `applyDebuffToPlayer`가 주문 종류로 고른다).
+ *   - 저항: 피해자 PRMAGI(`target.flags`, 합성 P-flag)가 몬스터 MRMAGI 자리를 대신한다. 혼동은 PRMAGI면 dur = 3
+ *     (MRBEFD는 몬스터 전용, magic3.c:772-774), 공포·봉합구·이혼대법은 dur/2(magic8.c:395-397·:529·:745-746).
+ *   - 공포 MPERMT 면역은 몬스터 전용이다(magic8.c:390 `type != PLAYER`).
+ *   - 이혼대법 반탄은 `시전자 level < 피해자 level`만 본다(magic8.c:748). 원본은 사람에게도 `F_ISSET(crt, MNOCHA)`를
+ *     읽는데, 사람에게는 비트 62가 SUICD(자살신청, mtype.h:407)로 겹친다. 포트는 SUICD를 소프트 삭제로 대체해 그
+ *     비트가 없으므로 이 판정을 의도적으로 뺀다(스펙 §3.3 표).
+ *   - 백치술 손실량은 `min(loss, 피해자 experience)`(magic7.c:507)다. 사람 경험치는 전투상태에 없어 요청의
+ *     `targetExperience`로 받는다 — 없으면 호출부 배선 오류라 던진다.
  */
 
 /**
  * DebuffOutcome — pure-report. 선택 필드 존재로 자기표현한다:
- *   - applied=false: 반탄/면역/player-defer(효과 미부여).
- *   - flag: 부여할 효과 플래그 비트(fear/silence/charm/befuddle/blind). drain_exp는 없음.
+ *   - applied=false: 반탄/면역(효과 미부여).
+ *   - flag: 부여할 몬스터 효과 플래그 비트(fear/silence/charm/befuddle/blind). drain_exp·사람 대상은 없음.
  *   - dur: 타이머 상대 초(fear/silence/charm/befuddle). blind/drain_exp는 없음(타이머 미부여).
  *   - expLoss: drain_exp 경험치 감소량(그 외 없음).
  */
@@ -90,17 +102,23 @@ export interface DebuffEffectRequest {
   readonly caster: Caster
   readonly target: Combatant
   readonly ctx: DebuffEffectContext
+  /** 사람 대상 백치술의 피해자 경험치(magic7.c:507 MIN 상한). 전투상태에 경험치가 없어 호출부가 문서에서 싣는다. */
+  readonly targetExperience?: number
 }
 
 /** 디버프 effect 핸들러 형태 — spellNo를 캡처하고 요청만 받아 DebuffOutcome을 반환한다. */
 export type DebuffEffectHandler = (req: DebuffEffectRequest) => DebuffOutcome
 
-/** 미부여 결과 — 반탄/면역/player-defer 공용. */
+/** 미부여 결과 — 반탄/면역 공용. */
 const NOT_APPLIED: DebuffOutcome = { applied: false }
 
-/** 대상 creature가 MRMAGI(마법저항)를 보유하는지 — computeDebuffDur의 dur/2 게이트 입력(magic8.c). */
+/**
+ * 대상이 마법저항을 보유하는지 — 사람은 PRMAGI, 몬스터는 MRMAGI(computeDebuffDur의 dur/2 게이트 입력,
+ * magic8.c:395-397·:529·:745-746).
+ */
 function targetHasPrmagi(target: Combatant): boolean {
-  return target.kind === 'creature' && F_ISSET(target.instance.flags, MRMAGI)
+  if (target.kind === 'player') return F_ISSET(target.flags, PRMAGI)
+  return F_ISSET(target.instance.flags, MRMAGI)
 }
 
 /**
@@ -133,16 +151,17 @@ function stdDebuffDur(req: DebuffEffectRequest, spellNo: number): number {
  */
 function fearEffect(req: DebuffEffectRequest): DebuffOutcome {
   const { target } = req
-  if (target.kind !== 'creature') return NOT_APPLIED
   const dur = stdDebuffDur(req, SPELL_NO.SFEARS)
+  // 사람은 MPERMT 면역이 없다(magic8.c:390 `type != PLAYER`).
+  if (target.kind === 'player') return { applied: true, dur }
   if (F_ISSET(target.instance.flags, MPERMT)) return NOT_APPLIED
   return { applied: true, flag: MFEARS, dur }
 }
 
 /** silence — SSILNC dur(3600 고정·MRMAGI면 dur/2) + MSILNC 플래그. */
 function silenceEffect(req: DebuffEffectRequest): DebuffOutcome {
-  if (req.target.kind !== 'creature') return NOT_APPLIED
   const dur = stdDebuffDur(req, SPELL_NO.SSILNC)
+  if (req.target.kind === 'player') return { applied: true, dur }
   return { applied: true, flag: MSILNC, dur }
 }
 
@@ -155,8 +174,11 @@ function silenceEffect(req: DebuffEffectRequest): DebuffOutcome {
  */
 function charmEffect(req: DebuffEffectRequest): DebuffOutcome {
   const { caster, target } = req
-  if (target.kind !== 'creature') return NOT_APPLIED
   const dur = stdDebuffDur(req, SPELL_NO.SCHARM)
+  // 사람은 레벨만 본다(magic8.c:748, 스펙 §3.3 표).
+  if (target.kind === 'player') {
+    return caster.level < target.state.level ? NOT_APPLIED : { applied: true, dur }
+  }
   if (caster.level < target.instance.level || F_ISSET(target.instance.flags, MNOCHA)) {
     return NOT_APPLIED
   }
@@ -171,14 +193,15 @@ function charmEffect(req: DebuffEffectRequest): DebuffOutcome {
  */
 function befuddleEffect(req: DebuffEffectRequest): DebuffOutcome {
   const { caster, target, ctx } = req
-  if (target.kind !== 'creature') return NOT_APPLIED
-  let dur =
+  const rolled =
     ctx.delivery === 'cast' ? caster.intBonus + dice(2, 6, 0, ctx.rng) : dice(2, 5, 0, ctx.rng)
-  if (F_ISSET(target.instance.flags, MRMAGI) || F_ISSET(target.instance.flags, MRBEFD)) {
-    dur = 3
-  } else {
-    dur = Math.max(5, dur)
-  }
+  // 사람은 PRMAGI만, 몬스터는 MRMAGI·MRBEFD가 단축 조건이다(magic3.c:772-774).
+  const resists =
+    target.kind === 'player'
+      ? targetHasPrmagi(target)
+      : F_ISSET(target.instance.flags, MRMAGI) || F_ISSET(target.instance.flags, MRBEFD)
+  const dur = resists ? 3 : Math.max(5, rolled)
+  if (target.kind === 'player') return { applied: true, dur }
   return { applied: true, flag: MBEFUD, dur }
 }
 
@@ -187,7 +210,7 @@ function befuddleEffect(req: DebuffEffectRequest): DebuffOutcome {
  * 원본 충실: 개안술(rm_blind, Story 10)로 명시 해제하기 전까지 영구 실명. dur 필드 미부여.
  */
 function blindEffect(req: DebuffEffectRequest): DebuffOutcome {
-  if (req.target.kind !== 'creature') return NOT_APPLIED
+  if (req.target.kind === 'player') return { applied: true }
   return { applied: true, flag: MBLIND }
 }
 
@@ -225,10 +248,19 @@ function drainExpLoss(req: DebuffEffectRequest): number {
  * `applyDebuffToCreature`가 쓴다.
  */
 function drainExpEffect(req: DebuffEffectRequest): DebuffOutcome {
-  const { target } = req
-  if (target.kind !== 'creature') return NOT_APPLIED
-  const expLoss = Math.min(drainExpLoss(req), target.instance.experience ?? 0)
+  const experience = drainTargetExperience(req)
+  const expLoss = Math.min(drainExpLoss(req), experience)
   return { applied: true, expLoss }
+}
+
+/** 백치술 상한 경험치 — 사람은 요청의 `targetExperience`(없으면 배선 오류로 던진다), 몬스터는 인스턴스 값. */
+function drainTargetExperience(req: DebuffEffectRequest): number {
+  const { target } = req
+  if (target.kind === 'creature') return target.instance.experience ?? 0
+  if (req.targetExperience === undefined) {
+    throw new Error('사람 대상 백치술에는 targetExperience(피해자 경험치)가 필요하다')
+  }
+  return req.targetExperience
 }
 
 /**

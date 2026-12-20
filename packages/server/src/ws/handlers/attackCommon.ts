@@ -64,13 +64,13 @@ export interface RegisteredAttack {
 }
 
 /**
- * 재조회 → 전투상태 hp·mp 되쓰기 → 등록 → 영속 마킹 — 공격자·피해자 되쓰기가 공유하는 절차다.
+ * 재조회 → 전투상태 hp·mp 되쓰기 → 등록 → 영속 마킹 — 공격자·피해자 되쓰기(근접·공격 주문 PvP)가 공유하는 절차다.
  * 최신 문서에 hp·mp만 얹고 `{ ...relive }`로 나머지(인벤토리)를 그대로 옮긴다 — 새 엔트리를 통째로 지으면
  * 진입에서 1회 로드한 인벤이 조용히 사라지고 되돌릴 경로가 없다. 하한 0 클램프의 근거는
  * `combat/applyVitals.ts`가 단독 담당한다. 미등록이면 아무것도 쓰지 않고 undefined.
  */
 export function writeBackVitals(
-  deps: AttackHandlerDeps,
+  deps: Pick<AttackHandlerDeps, 'liveRegistry' | 'markCharacterDirty'>,
   characterId: string,
   state: PlayerCombatState,
 ): Character | undefined {

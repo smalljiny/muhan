@@ -4,6 +4,7 @@ import { assemblePlayerCombatState, toCarry } from '../../combat/assemblePlayerC
 import type { DiceSpec } from '../../combat/dice.js'
 import type { ItemDelivery } from '../../magic/castContext.js'
 import type { PlayerCombatState } from '../../combat/playerState.js'
+import { pushThenRun } from '../isolate.js'
 import type { ItemUseDeps } from '../itemUseDeps.js'
 import type { CastUnveilStep } from './castUnveil.js'
 import type { MagicCastEvent } from './castEvents.js'
@@ -49,6 +50,11 @@ export interface ItemSpellResult {
   /** 효과 성공(원본 반환 n). false면 명령 핸들러는 소비하지 않는다. */
   readonly succeeded: boolean
   readonly events: readonly ServerEvent[]
+  /**
+   * 지연 사망(공격 주문 사람 대상 처치, pvp-spell-debuff-opening D11) — 있으면 최외곽(`castWithCommandSpellFail`)이
+   * 결과·소비 이벤트를 먼저 push한 뒤 부른다.
+   */
+  readonly afterResponse?: () => void
 }
 
 /** 계열 실행기 공용 입력 — 실행 시점에 다시 합성한 flags로 조립한 전투상태와 은신 해제 입력. */
@@ -117,7 +123,12 @@ function executeOffensiveItem(
     delivery,
     unveil: ctx.unveil,
   })
-  return { succeeded: result.succeeded, events: stampCast(result.events, delivery) }
+  // stampCast는 이벤트만 바꾼다 — 지연 사망은 실행기 결과 값을 그대로 싣는다.
+  const events = stampCast(result.events, delivery)
+  const { afterResponse } = result
+  return afterResponse === undefined
+    ? { succeeded: result.succeeded, events }
+    : { succeeded: result.succeeded, events, afterResponse }
 }
 
 function executeSupportItem(
@@ -162,12 +173,12 @@ function executeDebuffItem(
   prepared: PreparedOf<'debuff'>,
   ctx: ItemSpellContext,
 ): ItemSpellResult {
-  const { rule, spellName, creature } = prepared
+  const { rule, spellName, target } = prepared
   const { delivery, itemDice } = ctx.exec
   const result = executeDebuffSpell(deps, {
     ...ctx.common,
     spell: { rule, spellName },
-    creature,
+    target,
     delivery,
     unveil: ctx.unveil,
     itemDice,
@@ -195,21 +206,29 @@ export type ItemConsumption = (
  *   실패했습니다.") 뒤 소비한다(읽어 :456-460, zap :761-764).
  * - 16·17. 원본은 반환 n이 0이면 소비하지 않는다. 효과가 적용됐는데 되쓰기(라이브 재조회) 실패로 succeeded=false인
  *   갈래도 소비하지 않는다 — 부분 반영 상태와 error{internal}만 남긴다(attack 선례).
+ * - 16·17 처치 갈래(공격 주문 사람 대상, pvp-spell-debuff-opening D11). 실행 결과에 `afterResponse`(PvP 사망 통지)가
+ *   있으면 `[...결과 이벤트, ...소비 이벤트]`(succeeded=false면 소비 없음)를 `sendToCharacter`로 순서대로 push하고
+ *   (각각 격리) `afterResponse`를 부른 뒤 `undefined`를 반환한다. 반환 이벤트는 핸들러 종료 뒤 송신되므로 그대로
+ *   돌려주면 사망 통지가 시전자 결과보다 앞선다. 송신 실패와 무관하게 사망 처리를 실행한다(#248 D18).
  */
 export function castWithCommandSpellFail(
   deps: ItemUseDeps,
   prepared: CastablePreparedItemSpell,
   input: CommandSpellFailCastInput,
   consume: ItemConsumption,
-): readonly ServerEvent[] {
+): readonly ServerEvent[] | undefined {
   const { casterId, object, correlationId } = input
   if (rollCommandSpellFail(prepared.caster, deps.rng)) {
     const failed = failedItemCast(prepared.spellName, input.delivery)
     return [failed, ...consume(deps, casterId, object, correlationId)]
   }
   const result = executeItemSpell(deps, prepared, { ...input, itemDice: object })
-  if (!result.succeeded) return result.events
-  return [...result.events, ...consume(deps, casterId, object, correlationId)]
+  const events = result.succeeded
+    ? [...result.events, ...consume(deps, casterId, object, correlationId)]
+    : result.events
+  if (result.afterResponse === undefined) return events
+  pushThenRun(deps, casterId, events, result.afterResponse, '아이템 주문 PvP 처치 시전자 송신 실패')
+  return undefined
 }
 
 /** notice를 싣는 계열 결과 형태 — 지원 restored·버프 buffed·디버프 debuffed. */

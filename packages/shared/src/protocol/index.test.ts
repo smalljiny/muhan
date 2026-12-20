@@ -17,6 +17,9 @@ import {
   pvpAttackedEventSchema,
   pvpReceivedEventSchema,
   pvpObservedEventSchema,
+  magicPvpReceivedEventSchema,
+  magicPvpObservedEventSchema,
+  magicDebuffReceivedEventSchema,
   wireAttackSchema,
 } from '../index.js'
 
@@ -35,8 +38,11 @@ describe('shared 루트 배럴 re-export', () => {
     expect(pvpAttackedEventSchema).toBeDefined()
     expect(pvpReceivedEventSchema).toBeDefined()
     expect(pvpObservedEventSchema).toBeDefined()
+    expect(magicPvpReceivedEventSchema).toBeDefined()
+    expect(magicPvpObservedEventSchema).toBeDefined()
+    expect(magicDebuffReceivedEventSchema).toBeDefined()
     expect(wireAttackSchema).toBeDefined()
-    expect(PROTOCOL_VERSION).toBe(43)
+    expect(PROTOCOL_VERSION).toBe(44)
     expect(COMMAND_ID_MAX).toBe(64)
     expect(CHAT_TEXT_MAX).toBe(512)
     expect(COMMAND_TARGET_MAX).toBe(32)

@@ -156,6 +156,12 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'magic:buffReceived': false,
   // 다른 플레이어의 버프 시전 통지라 본인 조작 결과가 아니다(magic:debuffObserved 선례, #229).
   'magic:buffObserved': false,
+  // 다른 플레이어가 나에게 건 공격 주문 피격 통지라 본인 조작 결과가 아니다(combat:pvpReceived 선례).
+  'magic:pvpReceived': false,
+  // 다른 플레이어끼리의 공격 주문 관찰 통지라 본인 조작 결과가 아니다(combat:pvpObserved 선례).
+  'magic:pvpObserved': false,
+  // 다른 플레이어가 나에게 건 디버프 통지라 본인 조작 결과가 아니다(magic:buffReceived 선례).
+  'magic:debuffReceived': false,
   // 투명 해제 통지 — 방 전원에게 가는 상태 통지라 본인 조작 결과가 아니다(magic:debuffObserved 선례, #229).
   // 본인 공격·시전의 응답 배열에 함께 실려도 해제는 같은 배열의 magic:cast·combat:attacked가 맡는다.
   'world:unveiled': false,

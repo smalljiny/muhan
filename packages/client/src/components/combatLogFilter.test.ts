@@ -8,8 +8,8 @@ import { isCombatLogEvent } from './combatLogFilter'
 type EventType = ServerEvent['type']
 
 // 기대표 — Record<ServerEvent['type'], boolean>이라 shared 프로토콜에 이벤트 타입이 추가되면 분류하지 않은
-// 키가 컴파일 오류로 드러난다. 전투 로그 대상은 전투·주문 18타입뿐이다(스펙 G5, combat:flee·잠력격발 3종,
-// #229 버프 통지 2종·투명 해제, pvp-gate-opening PvP 3종 포함).
+// 키가 컴파일 오류로 드러난다. 전투 로그 대상은 전투·주문 21타입뿐이다(스펙 G5, combat:flee·잠력격발 3종,
+// #229 버프 통지 2종·투명 해제, pvp-gate-opening PvP 3종, pvp-spell-debuff-opening 주문 PvP 3종 포함).
 const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'combat:attacked': true,
   'combat:round': true,
@@ -28,6 +28,9 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'magic:debuffObserved': true,
   'magic:buffReceived': true,
   'magic:buffObserved': true,
+  'magic:pvpReceived': true,
+  'magic:pvpObserved': true,
+  'magic:debuffReceived': true,
   'world:unveiled': true,
   'system:hello': false,
   'system:reload': false,
@@ -193,6 +196,28 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
     spellName: '발광',
     effect: 'light',
     target: { kind: 'self' },
+  },
+  'magic:pvpReceived': {
+    type: 'magic:pvpReceived',
+    actor: null,
+    spellName: '화염',
+    damage: 12,
+    died: false,
+  },
+  'magic:pvpObserved': {
+    type: 'magic:pvpObserved',
+    actor: { characterId: 'c2', name: '무한도사' },
+    target: { characterId: 'c3', name: '개발전사' },
+    spellName: '화염',
+    died: true,
+  },
+  'magic:debuffReceived': {
+    type: 'magic:debuffReceived',
+    actor: { characterId: 'c2', name: '무한도사' },
+    spellName: '백치술',
+    effect: 'drainExp',
+    resisted: false,
+    expLoss: 120,
   },
   'world:unveiled': {
     type: 'world:unveiled',

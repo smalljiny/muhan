@@ -3,7 +3,7 @@ import { DM, SUB_DM } from '../combat/constants.js'
 import { allItems, type ItemNoticeByDelivery } from './itemNotice.js'
 
 /**
- * debuffSpells — 플레이어가 몬스터에게 거는 디버프 6종의 시전 규칙 표(스펙 §3.2, 계획 PD2).
+ * debuffSpells — 플레이어가 몬스터·사람에게 거는 디버프 6종의 시전 규칙 표(스펙 §3.2, 계획 PD2).
  *
  * 오라클 주문 함수마다 게이트 순서·마나·클래스 하한·대련장 거부·탐색 순서·MUNKIL·spell_fail 위치·
  * 적대 등록이 다르다. 이 표가 게이트 판정·대상 해석·실행 계층의 단일 출처다(`SUPPORT_SPELLS` 선례).

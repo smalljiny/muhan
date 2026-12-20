@@ -105,7 +105,7 @@ const common = (h: CastHarness, spellNo: number) => ({
   now: h.now,
   correlationId: 'd1',
   spell: { rule: ruleOf(spellNo), spellName: nameOf(spellNo) },
-  creature: creatureOf(h),
+  target: { kind: 'creature', creature: creatureOf(h) } as const,
 })
 
 /** 아이템 주사위 기본값 — 백치술이 아닌 주문은 읽지 않는다. */

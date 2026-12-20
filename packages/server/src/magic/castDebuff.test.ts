@@ -24,7 +24,12 @@ import { applyDebuffToCreature, castDebuff, type DebuffCastResult } from './cast
 import { ITEM_DELIVERIES } from './castContext.js'
 import type { DebuffEffectContext, DebuffOutcome } from './debuffEffects.js'
 import { DEBUFF_CAST_RULES, type DebuffCastRule } from './debuffSpells.js'
-import { makeCaster, makeCreatureTarget, ZERO16 } from './offensiveSpell.testutil.js'
+import {
+  makeCaster,
+  makeCreatureTarget,
+  makePlayerTarget,
+  ZERO16,
+} from './offensiveSpell.testutil.js'
 
 /**
  * castDebuff·applyDebuffToCreature 단위 테스트(스펙 §3.5·§3.6, 계획 Story 2).
@@ -543,5 +548,31 @@ describe('아이템 경로 spell_fail(T6.4)', () => {
     )
     expect(result).toEqual({ kind: 'applied', outcome: { applied: true, expLoss: 12 } })
     expect(consumed()).toBe(2)
+  })
+})
+
+describe('사람 대상(pvp-spell-debuff-opening T5.4)', () => {
+  it('ctx.targetExperience가 백치술 손실량 상한으로 효과 핸들러까지 간다(magic7.c:507)', () => {
+    const caster = makeCaster({ class: DM, level: 20, mpCurrent: 30 })
+    const { rng, consumed } = countingRng([5, 5, 5, 5, 5])
+    const result = castDebuff(caster, ruleOf(SPELL_NO.SDREXP), toCombatant(makePlayerTarget()), {
+      rng,
+      delivery: 'cast',
+      targetExperience: 250,
+    })
+    expect(result).toEqual({ kind: 'applied', outcome: { applied: true, expLoss: 250 } })
+    expect(consumed()).toBe(5)
+  })
+
+  it('이혼대법 반탄은 resisted이고 마나는 차감된다(magic8.c:743·748)', () => {
+    const caster = makeCaster({ class: MAGE, level: 5, mpCurrent: 30 })
+    const result = castDebuff(
+      caster,
+      ruleOf(SPELL_NO.SCHARM),
+      toCombatant(makePlayerTarget({ level: 6 })),
+      castCtx(seqRng([10])),
+    )
+    expect(result).toEqual({ kind: 'resisted' })
+    expect(caster.mpCurrent).toBe(15)
   })
 })

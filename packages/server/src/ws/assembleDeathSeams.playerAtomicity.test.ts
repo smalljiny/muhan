@@ -103,6 +103,8 @@ function setup() {
     nextAttackAt: 777,
     nextCastAt: 0,
     charmList: [],
+    charmedPlayers: [],
+    charmedUntil: 0,
   }
   combatRegistry.register(dead)
 

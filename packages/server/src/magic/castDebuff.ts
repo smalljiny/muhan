@@ -14,7 +14,7 @@ import { SpellDispatch } from './dispatch.js'
 import { spellFail } from './spellFail.js'
 
 /**
- * castDebuff — 플레이어가 몬스터에게 거는 디버프 6종의 순수 실행 코어(스펙 §3.5, 계획 PD3).
+ * castDebuff — 플레이어가 몬스터·사람에게 거는 디버프 6종의 순수 실행 코어(스펙 §3.5, 계획 PD3).
  *
  * 유일한 부작용은 시전자 `mpCurrent` write-through다(castSupport 선례). 대상 몬스터는 바꾸지 않는다 —
  * 효과 핸들러(debuffEffects)가 pure-report라 결과만 돌려주고, 반영은 `applyDebuffToCreature`가 맡는다.
@@ -49,6 +49,12 @@ import { spellFail } from './spellFail.js'
  * 뒤에 굴린다. 대상이 정해진 뒤의 굴림 순서는 오라클과 같다(골든 fixture `debuff_cast.json`이 고정).
  */
 
+/**
+ * castDebuff 실행 옵션 — 효과 컨텍스트(굴림·경로·아이템 주사위)에 사람 대상 백치술의 피해자 경험치를 더한다
+ * (pvp-spell-debuff-opening T5.4). 몬스터 대상은 `targetExperience`를 쓰지 않는다.
+ */
+export type DebuffCastOptions = DebuffEffectContext & { readonly targetExperience?: number }
+
 /** castDebuff 결과 — spell_fail 실패, 면역·반탄, 또는 대상에 반영할 효과. */
 export type DebuffCastResult =
   | { readonly kind: 'failed' }
@@ -78,19 +84,21 @@ function toResult(outcome: DebuffOutcome): DebuffCastResult {
  *
  * @param caster 시전자 — mpCurrent는 라이브 소스에 write-through 된다(toCaster).
  * @param rule DEBUFF_CAST_RULES 행(마나·failRoll).
- * @param target 해석된 대상 몬스터(Combatant). 이 함수는 대상을 바꾸지 않는다.
- * @param ctx 굴림 seam(spell_fail·dur·loss가 오라클 순서대로 소비), 마나 차감·dur·loss 식을 가르는 전달 경로,
- *   막대 백치술의 아이템 주사위(`itemDice`).
+ * @param target 해석된 대상(Combatant — 몬스터 또는 사람). 이 함수는 대상을 바꾸지 않는다.
+ * @param options 굴림 seam(spell_fail·dur·loss가 오라클 순서대로 소비), 마나 차감·dur·loss 식을 가르는 전달 경로,
+ *   막대 백치술의 아이템 주사위(`itemDice`), 사람 대상 백치술의 피해자 경험치(`targetExperience`).
  */
 export function castDebuff(
   caster: Caster,
   rule: DebuffCastRule,
   target: Combatant,
-  ctx: DebuffEffectContext,
+  options: DebuffCastOptions,
 ): DebuffCastResult {
   const handler = handlerFor(rule)
+  const { targetExperience, ...ctx } = options
   const { rng } = ctx
-  const runEffect = (): DebuffOutcome => handler({ caster, target, ctx })
+  const extra = targetExperience === undefined ? {} : { targetExperience }
+  const runEffect = (): DebuffOutcome => handler({ caster, target, ctx, ...extra })
   const fails = (): boolean => spellFail(caster.class, caster.level, caster.intBonus, rng)
 
   spendCastMana(caster, rule.manaCost, ctx.delivery)

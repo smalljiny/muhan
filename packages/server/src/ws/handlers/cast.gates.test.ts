@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { SPELL_NO, emptySpellStore, type ClientCommand } from 'shared'
 import { flagsHex } from '../../world/roomFixtures.testutil.js'
 import { MUNKIL } from '../../world/hexFlags.js'
-import { PLAYER_TARGET_REJECT } from '../../combat/pvp.js'
+import { SPELL_PVP_RULES } from '../../combat/pvp.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { grantBlind } from '../../combat/statusEffects.js'
 import { NOW, actor, makeToughCreature, run, type SetupOptions } from './attack.testutil.js'
@@ -125,6 +125,8 @@ describe('createCastHandler — 게이트·대상 거부는 부작용이 없다'
           nextAttackAt: 0,
           nextCastAt: NOW + 2,
           charmList: [],
+          charmedPlayers: [],
+          charmedUntil: 0,
         },
       },
       castCommand(SPELL_NAME, { target: '고블린', id: 'req-1' }),
@@ -135,7 +137,17 @@ describe('createCastHandler — 게이트·대상 거부는 부작용이 없다'
   it('⑧ 마나 — 게이트는 등록 상태의 MP(carry)를 본다', () => {
     // 문서 MP는 충분하지만 진행 중 전투상태 MP가 0이다.
     expectRejectedWithoutEffects(
-      { carry: { hpCurrent: 42, mpCurrent: 0, nextAttackAt: 0, nextCastAt: 0, charmList: [] } },
+      {
+        carry: {
+          hpCurrent: 42,
+          mpCurrent: 0,
+          nextAttackAt: 0,
+          nextCastAt: 0,
+          charmList: [],
+          charmedPlayers: [],
+          charmedUntil: 0,
+        },
+      },
       castCommand(SPELL_NAME, { target: '고블린', id: 'req-1' }),
       '당신의 도력이 부족합니다.',
     )
@@ -157,11 +169,11 @@ describe('createCastHandler — 게이트·대상 거부는 부작용이 없다'
     )
   })
 
-  it('다른 플레이어 지목 — 사람 대상 거부(D2)', () => {
+  it('다른 플레이어 지목 — 주문 PvP 게이트의 선악 거부(magic1.c:1060-1062)', () => {
     expectRejectedWithoutEffects(
-      {},
+      { othersInCombat: true },
       castCommand(SPELL_NAME, { target: '조력자', id: 'req-1' }),
-      PLAYER_TARGET_REJECT,
+      SPELL_PVP_RULES.messages.attackerGood,
     )
   })
 
@@ -189,11 +201,11 @@ describe('createCastHandler — 게이트·대상 거부는 부작용이 없다'
     )
   })
 
-  it('characterId 다른 사람 — 사람 대상 거부(D2)', () => {
+  it('characterId 다른 사람 — 주문 PvP 게이트의 선악 거부(magic1.c:1060-1062)', () => {
     expectRejectedWithoutEffects(
-      {},
+      { othersInCombat: true },
       castCommand(SPELL_NAME, { characterId: 'char-2', id: 'req-1' }),
-      PLAYER_TARGET_REJECT,
+      SPELL_PVP_RULES.messages.attackerGood,
     )
   })
 
@@ -294,6 +306,8 @@ describe('createCastHandler — ①~⑥ 거부는 전투상태를 조립하지 �
           nextAttackAt: 0,
           nextCastAt: NOW + 2,
           charmList: [],
+          charmedPlayers: [],
+          charmedUntil: 0,
         },
       },
       command: castCommand(SPELL_NAME),
@@ -319,7 +333,15 @@ describe('createCastHandler — ①~⑥ 거부는 전투상태를 조립하지 �
 
   it('⑧ 마나 거부는 조립된 시전자를 보므로 조립이 일어난다(관찰 대조군)', () => {
     const h = castSetup({
-      carry: { hpCurrent: 42, mpCurrent: 0, nextAttackAt: 0, nextCastAt: 0, charmList: [] },
+      carry: {
+        hpCurrent: 42,
+        mpCurrent: 0,
+        nextAttackAt: 0,
+        nextCastAt: 0,
+        charmList: [],
+        charmedPlayers: [],
+        charmedUntil: 0,
+      },
     })
     const probe = withInventoryProbe(h)
     const events = run(h.handler, castCommand(SPELL_NAME))

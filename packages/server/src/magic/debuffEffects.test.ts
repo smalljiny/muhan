@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { SPELL_NO, type CreatureInstance } from 'shared'
 import { SpellDispatch } from './dispatch.js'
 import { toCombatant } from '../combat/combatant.js'
@@ -15,6 +15,7 @@ import {
   MBLIND,
   MCHARM,
   MBEFUD,
+  PRMAGI,
 } from '../world/hexFlags.js'
 import { MAGE, FIGHTER } from '../combat/constants.js'
 import type { Caster } from './caster.js'
@@ -97,6 +98,8 @@ function makePlayer(over: Partial<PlayerCombatState> = {}): PlayerCombatState {
     nextAttackAt: 0,
     nextCastAt: 0,
     charmList: [],
+    charmedPlayers: [],
+    charmedUntil: 0,
     ...over,
   }
 }
@@ -366,27 +369,136 @@ describe('drain_exp — SDREXP (즉발, 타이머·플래그 없음)', () => {
   })
 })
 
-// ── player 대상 보류(HANDOFF A — PvP P-flag 전 계열 defer) ────────────────────
-describe('player 대상은 보류(applied=false)', () => {
-  it.each([
-    ['fear', SPELL_NO.SFEARS],
-    ['silence', SPELL_NO.SSILNC],
-    ['charm', SPELL_NO.SCHARM],
-    ['befuddle', SPELL_NO.SBEFUD],
-    ['blind', SPELL_NO.SBLIND],
-    ['drain_exp', SPELL_NO.SDREXP],
-  ])(
-    '%s를 player 대상에 걸면 미부여(offensiveSpell player-resist defer 선례)',
-    (_name, spellNo) => {
-      const h = dispatch().resolve(spellNo)!
+// ── 사람 대상(pvp-spell-debuff-opening 스펙 §3.3 표) ──────────────────────────
+describe('사람 대상', () => {
+  const PRMAGI_FLAGS = F_SET(ZERO16, PRMAGI)
+
+  function castAt(
+    spellNo: number,
+    victim: Partial<PlayerCombatState>,
+    rolls: readonly number[],
+    over: { caster?: Partial<Caster>; targetExperience?: number } = {},
+  ) {
+    const h = dispatch().resolve(spellNo)!
+    return h({
+      caster: makeCaster(over.caster),
+      target: toCombatant(makePlayer({ flags: ZERO16, ...victim })),
+      ctx: makeCtx(rolls),
+      ...(over.targetExperience === undefined ? {} : { targetExperience: over.targetExperience }),
+    })
+  }
+
+  describe('혼동(magic3.c:772-778)', () => {
+    it('PRMAGI가 아니면 max(5, intBonus + dice(2,6)) — 6+6+2 = 14', () => {
+      expect(castAt(SPELL_NO.SBEFUD, {}, [6, 6], { caster: { intBonus: 2 } })).toEqual({
+        applied: true,
+        dur: 14,
+      })
+    })
+
+    it('낮은 굴림은 5로 바닥된다', () => {
+      expect(castAt(SPELL_NO.SBEFUD, {}, [1, 1])).toEqual({ applied: true, dur: 5 })
+    })
+
+    it('PRMAGI 피해자는 dur = 3(주사위는 굴린다)', () => {
+      expect(castAt(SPELL_NO.SBEFUD, { flags: PRMAGI_FLAGS }, [6, 6])).toEqual({
+        applied: true,
+        dur: 3,
+      })
+    })
+  })
+
+  describe('공포·봉합구·이혼대법 — PRMAGI면 dur/2(magic8.c:395-397·:529·:745-746)', () => {
+    it.each([
+      // 공포 CAST: 600 + 1*10 + 1*150 = 760 → 380
+      ['공포', SPELL_NO.SFEARS, [1], 1, 760, 380],
+      // 봉합구 CAST: 3600 고정 → 1800
+      ['봉합구', SPELL_NO.SSILNC, [], 0, 3600, 1800],
+      // 이혼대법 CAST: 300 + 1*10 + 1*30 = 340 → 170
+      ['이혼대법', SPELL_NO.SCHARM, [1], 1, 340, 170],
+    ] as const)(
+      '%s: PRMAGI 피해자는 dur이 절반이다',
+      (_label, spellNo, rolls, intBonus, plain, halved) => {
+        const caster = { intBonus }
+        expect(castAt(spellNo, {}, rolls, { caster })).toEqual({ applied: true, dur: plain })
+        expect(castAt(spellNo, { flags: PRMAGI_FLAGS }, rolls, { caster })).toEqual({
+          applied: true,
+          dur: halved,
+        })
+      },
+    )
+
+    it('아이템 경로도 PRMAGI면 dur/2다 — 막대 이혼대법 100+2*10 = 120 → 60, 두루마리 공포 660 → 330', () => {
+      const charm = dispatch().resolve(SPELL_NO.SCHARM)!
+      expect(
+        charm({
+          caster: makeCaster(),
+          target: toCombatant(makePlayer({ flags: PRMAGI_FLAGS, level: 1 })),
+          ctx: { rng: seqRng([2]), delivery: 'wand' },
+        }),
+      ).toEqual({ applied: true, dur: 60 })
+      const fear = dispatch().resolve(SPELL_NO.SFEARS)!
+      expect(
+        fear({
+          caster: makeCaster({ intBonus: 1 }),
+          target: toCombatant(makePlayer({ flags: PRMAGI_FLAGS })),
+          ctx: { rng: seqRng([1]), delivery: 'scroll' },
+        }),
+      ).toEqual({ applied: true, dur: 330 })
+    })
+
+    it('공포는 사람에게 MPERMT 면역이 없다(magic8.c:390 `type != PLAYER`)', () => {
+      expect(castAt(SPELL_NO.SFEARS, { flags: F_SET(ZERO16, MPERMT) }, [30])).toEqual({
+        applied: true,
+        dur: 900,
+      })
+    })
+  })
+
+  describe('이혼대법 반탄(magic8.c:748)', () => {
+    it('시전자와 피해자가 같은 레벨이면 성공한다', () => {
+      expect(castAt(SPELL_NO.SCHARM, { level: 20 }, [10], { caster: { level: 20 } })).toEqual({
+        applied: true,
+        dur: 400,
+      })
+    })
+
+    it('시전자 레벨이 낮으면 반탄이고 dur 굴림 1개는 소비한다', () => {
+      const rng = vi.fn(seqRng([10]))
+      const h = dispatch().resolve(SPELL_NO.SCHARM)!
       const out = h({
-        caster: makeCaster(),
-        target: toCombatant(makePlayer()),
-        ctx: makeCtx([]), // player defer는 굴림 前 반환 — rng 미소비
+        caster: makeCaster({ level: 20 }),
+        target: toCombatant(makePlayer({ flags: ZERO16, level: 21 })),
+        ctx: { rng, delivery: 'cast' },
       })
       expect(out).toEqual({ applied: false })
-    },
-  )
+      expect(rng).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('실명은 dur 없이 적용한다(magic8.c:269-272)', () => {
+    expect(castAt(SPELL_NO.SBLIND, { flags: PRMAGI_FLAGS }, [])).toEqual({ applied: true })
+  })
+
+  describe('백치술(magic7.c:505-518)', () => {
+    it('expLoss = min(loss, 피해자 경험치) — 780 vs 100000', () => {
+      expect(castAt(SPELL_NO.SDREXP, {}, [5, 5, 5, 5, 5], { targetExperience: 100000 })).toEqual({
+        applied: true,
+        expLoss: 780,
+      })
+    })
+
+    it('피해자 경험치가 작으면 경험치로 자른다', () => {
+      expect(castAt(SPELL_NO.SDREXP, {}, [5, 5, 5, 5, 5], { targetExperience: 100 })).toEqual({
+        applied: true,
+        expLoss: 100,
+      })
+    })
+
+    it('사람 대상인데 targetExperience가 없으면 던진다', () => {
+      expect(() => castAt(SPELL_NO.SDREXP, {}, [5, 5, 5, 5, 5])).toThrow()
+    })
+  })
 })
 
 // ── 순수성(immutability) ─────────────────────────────────────────────────────

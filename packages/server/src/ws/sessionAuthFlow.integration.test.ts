@@ -256,13 +256,13 @@ describe('account-character seam 통합 (select/enter/resume)', () => {
 
       const asAttacker = checkPvpGate({
         attacker: { flags, level: created.level },
-        defender: { flags: consentingFlags },
+        defender: { flags: consentingFlags, level: 1 },
         room,
         checkWarResult: true,
       })
       const asDefender = checkPvpGate({
         attacker: { flags: consentingFlags, level: 1 },
-        defender: { flags },
+        defender: { flags, level: 1 },
         room,
         checkWarResult: true,
       })
@@ -279,13 +279,13 @@ describe('account-character seam 통합 (select/enter/resume)', () => {
 
       const asAttacker = checkPvpGate({
         attacker: { flags, level: created.level },
-        defender: { flags: consentingFlags },
+        defender: { flags: consentingFlags, level: 1 },
         room,
         checkWarResult: true,
       })
       const asDefender = checkPvpGate({
         attacker: { flags: consentingFlags, level: 1 },
-        defender: { flags },
+        defender: { flags, level: 1 },
         room,
         checkWarResult: true,
       })

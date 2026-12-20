@@ -60,7 +60,7 @@ export function initiateAttack(
   if (defender.kind === 'player') {
     const gate = checkPvpGate({
       attacker: { flags: attacker.state.flags, level: attacker.state.level },
-      defender: { flags: defender.state.flags },
+      defender: { flags: defender.state.flags, level: defender.state.level },
       room: ctx.room,
       checkWarResult: ctx.checkWarResult ?? true,
     })

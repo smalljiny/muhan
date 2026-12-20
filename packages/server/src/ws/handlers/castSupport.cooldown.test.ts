@@ -36,7 +36,15 @@ describe('지원 시전 — 시전자 재조회 실패와 대기시간', () => {
     const h = castSetup({
       others: [ally()],
       resolveCharacterName,
-      carry: { hpCurrent: 10, mpCurrent: 50, nextAttackAt: 0, nextCastAt: NOW - 1, charmList: [] },
+      carry: {
+        hpCurrent: 10,
+        mpCurrent: 50,
+        nextAttackAt: 0,
+        nextCastAt: NOW - 1,
+        charmList: [],
+        charmedPlayers: [],
+        charmedUntil: 0,
+      },
     })
     // 시전자 조회: 1회 핸들러 진입, 2회 시전자 반영, 3회 최종 재조회.
     failNthLookup(h, CASTER_ID, 3)

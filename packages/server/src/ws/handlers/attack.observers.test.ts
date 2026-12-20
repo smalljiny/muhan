@@ -175,6 +175,8 @@ describe('createAttackHandler — 관찰자 전송', () => {
           nextAttackAt: NOW + 5,
           nextCastAt: 0,
           charmList: [],
+          charmedPlayers: [],
+          charmedUntil: 0,
         },
       },
       '고블린',

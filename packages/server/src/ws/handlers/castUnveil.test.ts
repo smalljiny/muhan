@@ -32,6 +32,8 @@ function inputFor(live: LiveCharacter) {
     nextAttackAt: registered.nextAttackAt,
     nextCastAt: registered.nextCastAt,
     charmList: [],
+    charmedPlayers: [],
+    charmedUntil: 0,
   })
   return { casterId: CASTER, live, flags, state, registered, now: NOW }
 }

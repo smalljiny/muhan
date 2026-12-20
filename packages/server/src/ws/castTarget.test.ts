@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { CreatureInstance, RoomNode } from 'shared'
-import { F_SET, MUNKIL } from '../world/hexFlags.js'
+import { F_SET, MUNKIL, PINVIS } from '../world/hexFlags.js'
 import {
   createRoomPlayerByIdResolver,
   createRoomPlayerResolver,
@@ -96,7 +96,7 @@ describe('resolveCastTarget', () => {
     expect(result).toEqual({ kind: 'creature', creature: named })
   })
 
-  it('몬스터가 없고 다른 플레이어가 적중하면 "아직 사람은 공격할 수 없습니다"로 거부한다(D2)', () => {
+  it('몬스터가 없고 다른 플레이어가 적중하면 사람 대상으로 돌려준다(magic1.c:1029-1039)', () => {
     const result = resolveCastTarget(
       realDeps(),
       roomWith([], [ACTOR_ID, OTHER_ID]),
@@ -104,7 +104,7 @@ describe('resolveCastTarget', () => {
       '',
       byName('길동'),
     )
-    expect(result).toEqual({ kind: 'rejected', message: '아직 사람은 공격할 수 없습니다' })
+    expect(result).toEqual({ kind: 'player', characterId: OTHER_ID })
   })
 
   it('자기 이름을 지목하면 "그런 것은 여기에 존재하지 않습니다."로 거부한다(D15)', () => {
@@ -229,7 +229,7 @@ describe('resolveCastTarget — id 지목(스펙 §3.2 공격 주문 표)', () =
   })
 
   describe('player(characterId)', () => {
-    it('다른 사람으로 해석되면 "아직 사람은 공격할 수 없습니다"로 거부한다', () => {
+    it('다른 사람으로 해석되면 사람 대상으로 돌려준다', () => {
       const result = resolveCastTarget(
         realDeps(),
         roomWith([], [ACTOR_ID, OTHER_ID]),
@@ -237,7 +237,7 @@ describe('resolveCastTarget — id 지목(스펙 §3.2 공격 주문 표)', () =
         '',
         { kind: 'player', characterId: OTHER_ID },
       )
-      expect(result).toEqual({ kind: 'rejected', message: '아직 사람은 공격할 수 없습니다' })
+      expect(result).toEqual({ kind: 'player', characterId: OTHER_ID })
     })
 
     it('본인으로 해석되면 notFound다', () => {
@@ -282,6 +282,55 @@ describe('resolveCastTarget — id 지목(스펙 §3.2 공격 주문 표)', () =
       expect(deps.resolveRoomCreatureById).not.toHaveBeenCalled()
       expect(deps.resolveRoomPlayer).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe('resolveCastTarget — 사람 대상 이름 질의 길이 경계(D8, magic1.c:1034-1035)', () => {
+  const NOT_FOUND = { kind: 'rejected', message: '그런 것은 여기에 존재하지 않습니다.' } as const
+  /** 이름 리졸버가 질의와 무관하게 다른 사람을 돌려주는 deps — 길이 판정만 겨눈다. */
+  const otherPlayerDeps = () => spyDeps({ resolveRoomPlayer: () => OTHER_ID })
+  const room = () => roomWith([], [ACTOR_ID, OTHER_ID])
+
+  it.each([
+    ['ASCII 1자(1바이트)', 'g', NOT_FOUND],
+    ['ASCII 2자(2바이트)', 'gi', { kind: 'player', characterId: OTHER_ID }],
+    ['한글 1자(2바이트)', '길', { kind: 'player', characterId: OTHER_ID }],
+  ] as const)('이름 질의 %s → %o', (_label, query, expected) => {
+    expect(resolveCastTarget(otherPlayerDeps(), room(), ACTOR_ID, '', byName(query))).toEqual(
+      expected,
+    )
+  })
+
+  it('id 지목은 길이 검사가 없다', () => {
+    const deps = spyDeps({ resolveRoomPlayerById: () => OTHER_ID })
+    expect(
+      resolveCastTarget(deps, room(), ACTOR_ID, '', { kind: 'player', characterId: OTHER_ID }),
+    ).toEqual({ kind: 'player', characterId: OTHER_ID })
+  })
+
+  it('몬스터는 1바이트 질의여도 먼저 잡힌다(길이 검사는 사람 후보에만)', () => {
+    const goblin = makeCreatureTarget({ instanceId: 'crt-g', name: 'g' })
+    const deps = spyDeps({ resolveRoomCreature: () => goblin, resolveRoomPlayer: () => OTHER_ID })
+    expect(
+      resolveCastTarget(deps, roomWith([goblin], [ACTOR_ID, OTHER_ID]), ACTOR_ID, '', byName('g')),
+    ).toEqual({
+      kind: 'creature',
+      creature: goblin,
+    })
+    expect(deps.resolveRoomPlayer).not.toHaveBeenCalled()
+  })
+
+  it('시전자에게 투명한 사람은 미해석이라 없음이다', () => {
+    const invisible = F_SET('', PINVIS)
+    const resolveCharacterName = (id: string): string | undefined => NAMES.get(id)
+    const flagsOf = (id: string): string => (id === OTHER_ID ? invisible : '')
+    const deps: CastTargetDeps = {
+      resolveRoomCreature,
+      resolveRoomCreatureById,
+      resolveRoomPlayer: createRoomPlayerResolver(resolveCharacterName, flagsOf),
+      resolveRoomPlayerById: createRoomPlayerByIdResolver(resolveCharacterName, flagsOf),
+    }
+    expect(resolveCastTarget(deps, room(), ACTOR_ID, '', byName('길동'))).toEqual(NOT_FOUND)
   })
 })
 

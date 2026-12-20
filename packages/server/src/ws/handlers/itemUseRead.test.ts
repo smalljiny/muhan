@@ -130,6 +130,27 @@ describe('item:read — 게이트 순서(부수효과 없는 거부)', () => {
     expect(liveOf(h).character.hidden).toEqual({ until: HIDDEN_UNTIL })
   })
 
+  it('8단계 직후 대상 해석: 공격 두루마리로 사람을 지목하면 PvP 게이트가 부수효과 전에 거부한다(D7)', () => {
+    const scroll = makeScroll()
+    const h = setupItemUse({
+      inventory: [scroll],
+      character: hidden,
+      others: [observer()],
+      othersInCombat: true,
+    })
+    const victimBefore = h.liveRegistry.get('char-2')
+
+    expectReadRejected(
+      h,
+      run(h, readCommand({ objectId: 'scr-1', castTarget: '조력자' })),
+      // 시전자가 선하다(PCHAOS 없음) — 선악 판정(magic1.c:1058-1077).
+      '미안하지만 당신은 선합니다.',
+    )
+    expect(liveOf(h).inventory).toEqual([scroll])
+    expect(liveOf(h).character.hidden).toEqual({ until: HIDDEN_UNTIL })
+    expect(h.liveRegistry.get('char-2')).toBe(victimBefore)
+  })
+
   it('8단계 직후 대상 해석: 디버프 두루마리를 대상 없이 읽으면 거부한다(D12)', () => {
     const scroll = makeScroll({ magicpower: SPELL_NO.SBEFUD + 1 })
     const h = setupItemUse({ inventory: [scroll] })
@@ -354,7 +375,15 @@ describe('item:read — 대기·명령 단계 spell_fail·실행·소비(13~17�
     const scroll = makeScroll({ magicpower: SPELL_NO.SPROTE + 1, equipped: true, slot: 0 })
     const h = setupItemUse({
       inventory: [scroll],
-      carry: { hpCurrent: 42, mpCurrent: 5, nextAttackAt: 0, nextCastAt: 0, charmList: [] },
+      carry: {
+        hpCurrent: 42,
+        mpCurrent: 5,
+        nextAttackAt: 0,
+        nextCastAt: 0,
+        charmList: [],
+        charmedPlayers: [],
+        charmedUntil: 0,
+      },
     })
 
     const events = run(h, readCommand({ target: '상처비서' }))

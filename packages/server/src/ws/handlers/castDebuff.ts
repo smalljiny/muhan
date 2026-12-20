@@ -1,10 +1,4 @@
-import {
-  spellByNo,
-  type ClientCommand,
-  type CreatureInstance,
-  type RoomNode,
-  type ServerEvent,
-} from 'shared'
+import { spellByNo, type ClientCommand, type RoomNode, type ServerEvent } from 'shared'
 import { assemblePlayerCombatState, toCarry } from '../../combat/assemblePlayerCombatState.js'
 import type { PlayerCombatState } from '../../combat/playerState.js'
 import { debuffUnveilCauseOf, type DebuffCastRule } from '../../magic/debuffSpells.js'
@@ -17,7 +11,11 @@ import { makeErrorEvent } from '../serverEvent.js'
 import { stampSpellCooldown } from '../stampSpellCooldown.js'
 import type { CastHandlerDeps } from './combatHandlerDeps.js'
 import { resolveUnveilStep, type CastUnveilResult } from './castUnveil.js'
-import { executeDebuffSpell, type ExecuteDebuffSpellDeps } from './executeDebuffSpell.js'
+import {
+  executeDebuffSpell,
+  type ExecuteDebuffSpellDeps,
+  type ResolvedDebuffTarget,
+} from './executeDebuffSpell.js'
 
 /** 디버프 시전 경로 의존 — 실행기 seam에 대상 해석용 방 리졸버를 더한다(원장·사망 seam·벽시계는 쓰지 않는다). */
 export type CastDebuffDeps = ExecuteDebuffSpellDeps &
@@ -50,7 +48,7 @@ export interface DebuffCastInput {
 }
 
 /**
- * 디버프 주문(혼동·실명·공포·봉합구·이혼대법·백치술) 몬스터 대상 시전 경로 팩토리 — 스펙 §3.3 1~7단계.
+ * 디버프 주문(혼동·실명·공포·봉합구·이혼대법·백치술) 시전 경로 팩토리(몬스터·사람 대상) — 스펙 §3.3 1~7단계.
  *
  * 1. 전투상태 순수 조립(등록 상태 carry) → `checkDebuffGates`(⑧, 주문별 순서) → 투명 해제(혼동·실명·공포·
  *    봉합구만, `rule.revealsInvisible` — #229 스펙 §3.8. 활성 해제면 응답 맨 앞에 `world:unveiled`) → 주문명 조회.
@@ -86,7 +84,7 @@ export function createCastDebuff(
     // 1·2. 조립 → 게이트 ⑧ → (혼동·실명·공포·봉합구) 투명 해제 → 주문명 → 대상 해석.
     const resolved = resolveDebuff(deps, input)
     if (!resolved.ok) return withLead(resolved.lead, resolved.error)
-    const { unveil, spellName, creature } = resolved
+    const { unveil, spellName, target } = resolved
 
     // 3~7. 게이트 뒤 실행부 — 등록·실행·몬스터 반영·적대·관찰자 통지·시전자 되쓰기·응답.
     const { succeeded, events } = executeDebuffSpell(deps, {
@@ -95,7 +93,7 @@ export function createCastDebuff(
       now,
       correlationId: command.id,
       spell: { rule, spellName },
-      creature,
+      target,
       delivery: 'cast',
       unveil: { kind: 'released', result: unveil },
     })
@@ -107,7 +105,7 @@ export function createCastDebuff(
   }
 }
 
-/** 1·2단계 결과 — 거부(응답 이벤트) 또는 실행에 필요한 조립 상태·시전자 어댑터·주문명·대상 몬스터. */
+/** 1·2단계 결과 — 거부(응답 이벤트) 또는 실행에 필요한 조립 상태·시전자 어댑터·주문명·대상(몬스터 또는 사람). */
 type ResolvedDebuff =
   | {
       readonly ok: false
@@ -120,7 +118,7 @@ type ResolvedDebuff =
       /** 투명 해제 단계 결과 — 실행에 쓸 조립 상태와 응답 선두(활성 투명을 풀었으면 `[world:unveiled]`). */
       readonly unveil: CastUnveilResult
       readonly spellName: string
-      readonly creature: CreatureInstance
+      readonly target: ResolvedDebuffTarget
     }
 
 /**
@@ -150,7 +148,7 @@ function resolveDebuff(deps: CastDebuffDeps, input: DebuffCastInput): ResolvedDe
   }
   const target = resolveDebuffTarget(deps, room, casterId, flags, rule, input.selector)
   if (target.kind === 'rejected') return rejected(lead, 'rule_rejected', target.message, command.id)
-  return { ok: true, unveil, spellName, creature: target.creature }
+  return { ok: true, unveil, spellName, target }
 }
 
 function rejected(

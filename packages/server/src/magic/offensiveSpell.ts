@@ -5,7 +5,7 @@ import { INVINCIBLE, MAGE } from '../combat/constants.js'
 import { combatantHp, applyCombatantDamage, type Combatant } from '../combat/combatant.js'
 import { fireDeath } from '../combat/resolveAttack.js'
 import { hasFlag } from '../world/door.js'
-import { F_ISSET, MRMAGI } from '../world/hexFlags.js'
+import { F_ISSET, MRMAGI, PRMAGI } from '../world/hexFlags.js'
 import type { Caster } from './caster.js'
 import type { CastContext } from './castContext.js'
 import type { SpellDispatch } from './dispatch.js'
@@ -182,10 +182,23 @@ export function rollSpellDamage(
 }
 
 /**
+ * 마법저항 감산 입력 `piety + intelligence` — 저항 비트가 없으면 undefined(magic1.c:1117-1119).
+ * 몬스터는 MRMAGI와 인스턴스 piety·intelligence, 사람은 PRMAGI와 전투상태 piety·effectiveIntelligence다.
+ */
+function magicResistance(target: OffensiveSpellRequest['target']): number | undefined {
+  if (target.kind === 'creature') {
+    const inst = target.instance
+    return F_ISSET(inst.flags, MRMAGI) ? inst.piety + inst.intelligence : undefined
+  }
+  const { state } = target
+  return F_ISSET(target.flags, PRMAGI) ? state.piety + state.effectiveIntelligence : undefined
+}
+
+/**
  * applySpellDamage — 데미지 순서를 정확히 이 순서로 적용한다(T5.5, magic1.c:1096-1170):
  *   1. dmg = max(1, dice(ndice, sdice, pdice+bns))         — max(1)은 저항 前
  *   1a. gated && tier5 && 비-MAGE(class < INVINCIBLE)면 {blocked:'mage-only'} — 주사위만 소비, 상태 불변
- *   2. 저항 감산(creature 대상 + MRMAGI만) — dmg 0까지, 재-clamp 금지(0 데미지 보존)
+ *   2. 저항 감산(몬스터 MRMAGI·사람 PRMAGI) — dmg 0까지, 재-clamp 금지(0 데미지 보존)
  *   3. hpBefore 읽기; hp<1이면 no-op(재진입 death 재실행 방지, resolveAttack DEAD_DEFENDER_NOOP 선례)
  *   4. m = min(hpBefore, dmg)                              — 오버킬 캡(저항 後·차감 前)
  *   5. ledger 누적 accumulateDamage(casterId, m) → 적대 등록 registerEnemy(casterId) → realm 성장량.
@@ -205,11 +218,12 @@ function applySpellDamage(
   if (typeof rolled !== 'number') return rolled
   let dmg = rolled
 
-  // 2. 마법저항 — creature 대상 + MRMAGI만. player 대상은 piety store가 없어 미발동(#85 담당, dead branch 회피).
-  if (target.kind === 'creature' && F_ISSET(target.instance.flags, MRMAGI)) {
-    const inst = target.instance
-    // dmg -= trunc(dmg*2*min(50, piety+int)/100). piety+int>=50이면 완전 무효(dmg 0). 재-clamp 금지.
-    dmg -= Math.trunc((dmg * 2 * Math.min(50, inst.piety + inst.intelligence)) / 100)
+  // 2. 마법저항 — 몬스터 MRMAGI·사람 PRMAGI(magic1.c:1117-1121). 사람은 전투상태 piety·유효 지능을 쓴다
+  //    (pvp-spell-debuff-opening D4 — 예전 "piety store 없음" 보류는 PlayerCombatState.piety가 생겨 근거가 사라졌다).
+  //    dmg -= trunc(dmg*2*min(50, piety+int)/100). piety+int>=50이면 완전 무효(dmg 0). 재-clamp 금지.
+  const resistance = magicResistance(target)
+  if (resistance !== undefined) {
+    dmg -= Math.trunc((dmg * 2 * Math.min(50, resistance)) / 100)
   }
 
   // 3. no-op 가드 — 이미 사망(hp<1)한 대상엔 차감·death·ledger·성장 없이 반환.
