@@ -834,3 +834,14 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 | 프로토콜: 37 → 38 (#202 봐, #296이 먼저 37을 씀) | `info:query`·`info:result` action `look`과 `info:observed` variant가 늘어난다 |
 | 프로토콜: 38 → 39 (#202 누구·사용자검색, #296·봐가 먼저 37·38을 씀) | `info:query`·`info:result` 판별 유니온에 action `who`·`whois`가 늘어난다 |
 | 프로토콜: 39 → 40 (#199 이동 등반 낙상, #296·봐·누구가 먼저 37~39를 씀) | `world:fell`·`world:fellObserved` variant가 늘어난다 |
+| 프로토콜: 45 → 46 (#206 계정·환경 명령) | `session:quit`·`character:save` 명령, `session:farewell`·`character:saved`·`character:optionSet` 이벤트, 설정 키 확장과 `character:options.familyRecall` 필수 필드를 모르는 클라이언트를 핸드셰이크에서 막는다. 병행 토픽과 겹치면 나중에 병합하는 쪽이 develop + 1로 다시 번호를 매긴다 |
+| 끝의 게이트: 방 안 몬스터와 전투 중이고 `now < nextAttackAt + 20`이면 남은 초(올림)로 대기 문구를 낸다 (#206) | 원본 c5:1085-1091 그대로다. `nextAttackAt`이 원본 `LT(LT_ATTCK)`에 해당한다 |
+| 끝의 종결: 핸들러는 `[session:farewell]`만 돌려주고 plugin이 송신 뒤 `resolveDisconnect(binding, 'quit')`로 grace 없이 끝낸다 (#206) | 종결의 단일 수렴점과 저장·점유 해제 어댑터를 그대로 쓰고 plugin 변경을 두 줄로 줄인다. 송신 뒤 종결이라 farewell이 close보다 먼저 간다 |
+| 저장: 전투상태 hp·mp를 얹은 라이브 문서를 register·마킹하고 `saveNow`(동기 쓰기)를 쓰지 않는다 (#206) | 동기 쓰기는 수락 대기 엔트리를 막지 못하는 틈이 있다. 원본도 실패 때 같은 문구를 내므로 관찰 결과가 같다 |
+| 설정 무인자·미지정 키는 서버가 목록만 돌려주고, 해제 무인자·미지정 키는 클라이언트가 원문으로 로컬 거부한다 (#206) | 원본 분기 그대로다. 해제의 두 문구는 상태를 보지 않는 고정 문구다 |
+| 패거리귀환: optional `familyRecall`, 패거리원일 때만 켜고 해체 때 끄지 않는다. 귀환 목적지는 `3300 + (family?.id ?? 0)`, "이미 광장" 판정이 먼저다 (#206) | 원본 PFRTUN(58)·c1:782-815 순서다. 원본은 해체 때 PFAMIL만 끈다 |
+| 수동공격: 설정·해제 모두 원문만 내고 상태를 남기지 않는다 (#206) | 원본에서 PNOAAT를 읽는 곳이 주석 처리돼 효과가 없다 |
+| 나머지 설정 키와 설정 도움말 줄은 이식하지 않는다 (#206) | 소비자가 없거나 웹 UI가 대체했다. 효과 없는 원문은 사용자를 속인다 |
+| 암호·목매달기: 와이어 없이 클라이언트가 계정·캐릭터 선택 화면 안내 문구로 로컬 거부한다 (#206) | 게임 비밀번호가 없고, 게임 안 삭제 대화는 FSM 전이를 새로 만들어야 한다 |
+| 계정 와이어·표시는 `accountCommands.ts`·`accountEvents.ts`·`describeAccountEvent.ts`에 두고 원래 파일에는 union 등록만 남긴다 (#206) | `events.ts`·`commands.ts`·`describeEvent.ts`가 800줄 상한에 가깝다 |
+| 줄임말·줄은 하위 토픽으로 나누고 그 전까지 passthrough다 (#206) | 영속 필드·확장 엔진·연쇄 실행을 함께 정해야 하고 다른 동사와 공유하는 코드가 거의 없다 |
