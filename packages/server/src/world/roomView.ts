@@ -3,6 +3,7 @@ import { hasFlag, XSECRT, XINVIS, XNOSEE } from './door.js'
 import { F_ISSET, OHIDDN, OSCENE, OINVIS, MHIDDN, MINVIS, PINVIS } from './hexFlags.js'
 import { orderOccupants } from './nameOrder.js'
 import { detectsInvisible, isHiddenFrom, type ResolveActorFlags } from './occupantVisibility.js'
+import type { SightTraits } from './roomSight.js'
 
 /**
  * 방 표시 변환 — `RoomNode`(라이브 그래프 노드)를 클라이언트 표시용 뷰로 거르는 순수 함수.
@@ -111,6 +112,19 @@ export interface OccupantVisibility {
   readonly observerId: string
   /** characterId → 지금 시각의 합성 P-flag hex. 만료된 은신·투명은 비트를 내지 않아야 한다. */
   readonly resolveActorFlags: ResolveActorFlags
+}
+
+/**
+ * 방 뷰 입력 묶음 — 이름·flags·시야 특성 리졸버와 게임 시각(스펙 §3.3, D7).
+ * wiring이 `ws/roomViewSources.ts`의 `createRoomViewSources`로 1회 만들어 모든 생산자가 같은 참조를 쓴다.
+ */
+export interface RoomViewSources {
+  readonly resolveCharacterName: (characterId: string) => string | undefined
+  readonly resolveActorFlags: ResolveActorFlags
+  /** 미등록이면 `{ race: 0, charClass: 0, hasLight: false }`. */
+  readonly resolveSightTraits: (characterId: string) => SightTraits
+  /** 게임 시각(0~23). */
+  readonly currentHour: () => number
 }
 
 /** 관찰자 기준 방 뷰 투영기 — 같은 방·같은 전송 안에서 관찰자마다 부른다. */

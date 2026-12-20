@@ -80,30 +80,31 @@
   display_rom 문구만 그린다. 방 알림은 계속 보인다.
   ```
 
-### [ ] Story 3: 시야 판정 모듈 `world/roomSight.ts`
+### [x] Story 3: 시야 판정 모듈 `world/roomSight.ts`
 - **Type**: tdd
 - **Goal**: 방 비트·게임 시각·관찰자 P-flag·종족/직업·빛 여부로 `'clear' | 'dark' | 'blind'`를 원본 순서대로 정하는 순수 모듈을 만든다(G1).
 - **Tasks**:
-  - [ ] T3.1 — Write failing boundary tests for isRoomDark, hasLight, judgeSight
+  - [x] T3.1 — Write failing boundary tests for isRoomDark, hasLight, judgeSight
     - 신규 `packages/server/src/world/roomSight.test.ts`. 스펙 §3.8 server 단위 목록 전부:
       - `isRoomDark`: RDARKR은 0·12·23시 모두 어둠. RDARKN은 21·23·0·5시 어둠, 6·12·20시 밝음. 비트가 없으면 늘 밝음.
       - `hasLight`: OLIGHT 갑옷(type 5) 착용 → 빛. LIGHTSOURCE(12) `shotscur` 0 → 빛 없음, 1 → 빛. OLIGHT인데 `equipped: false` → 빛 없음(후보 수집은 호출자 몫이니 `hasLight`에는 착용 후보만 넘긴다는 계약을 테스트 이름에 적는다). PLIGHT만 있음 → 빛.
       - `judgeSight`: 실명+밝은 방 `blind`, 실명+본인 빛 `blind`, 어둠+본인 빛 `clear`, 어둠+다른 점유자 빛 `clear`, 어둠+ELF·DWARF `clear`, 어둠+class 10(CARETAKER)·12(DM) `clear`, 어둠+HUMAN·class 9·빛 없음 `dark`, 밝은 방·실명에서는 `anyOccupantLit`을 부르지 않음(`vi.fn` 호출 0회), 어둠+본인 빛이면 `anyOccupantLit`을 부르지 않음.
     - CARETAKER 값 고정 테스트: `roomSight.ts`의 내보낸 상수가 `combat/constants.ts`의 `CARETAKER`와 같음(테스트 파일은 계층 규칙 대상이 아니다).
-  - [ ] T3.2 — Add RDARKR and RDARKN constants to roomFlags
+  - [x] T3.2 — Add RDARKR and RDARKN constants to roomFlags
     - `packages/server/src/world/roomFlags.ts`: `RDARKR = 8`, `RDARKN = 9`(mtype.h:309-310). 헤더 주석의 비트 충돌 목록에 두 비트를 더한다.
-  - [ ] T3.3 — Add OLIGHT object flag to hexFlags
+  - [x] T3.3 — Add OLIGHT object flag to hexFlags
     - `packages/server/src/world/hexFlags.ts`: `OLIGHT = 11`(mtype.h:487), 기존 오브젝트 비트 블록(:173-214)에 넣는다.
-  - [ ] T3.4 — Implement isRoomDark, hasLight, judgeSight and SightTraits
+  - [x] T3.4 — Implement isRoomDark, hasLight, judgeSight and SightTraits
     - 신규 `packages/server/src/world/roomSight.ts`. 시그니처는 스펙 §3.2 그대로(`Sight`, `SightTraits`, `LightCandidate = Pick<ObjectInstance, 'flags' | 'type' | 'shotscur'>`).
     - `judgeSight` 순서: PBLIND → `!roomDark` → `observer.hasLight` → `anyOccupantLit()` → `race ∈ {DWARF, ELF}` 또는 `charClass >= SIGHT_CARETAKER_CLASS` → `'dark'`(D8).
     - `world/`는 `combat/`을 import하지 않으므로 `export const SIGHT_CARETAKER_CLASS = 10`을 두고 `mtype.h:103`과 `combat/constants.ts CARETAKER`를 주석으로 가리킨다. 값 일치는 T3.1 테스트가 고정한다.
     - docstring에 원본 대응(`room.c:520-547`, `player.c:1404-1430`)과, 판정 순서가 원본과 달라도 결과가 같은 이유(실명이면 빛과 무관)를 적는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/world/roomSight.test.ts` 통과, 위 경계 케이스(시각 5·6·20·21, `shotscur` 0/1, 실명+밝은 방, `anyOccupantLit` 미호출) 포함
-  - [ ] `grep -nE "from '\.\./combat/" packages/server/src/world/roomSight.ts`가 exit 1, 출력 없음
-  - [ ] `grep -nE 'export const (RDARKR = 8|RDARKN = 9)' packages/server/src/world/roomFlags.ts` 2줄, `grep -n 'export const OLIGHT = 11' packages/server/src/world/hexFlags.ts` 1줄
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] `pnpm --filter server exec vitest run src/world/roomSight.test.ts` 통과, 위 경계 케이스(시각 5·6·20·21, `shotscur` 0/1, 실명+밝은 방, `anyOccupantLit` 미호출) 포함
+  - [x] `grep -nE "from '\.\./combat/" packages/server/src/world/roomSight.ts`가 exit 1, 출력 없음
+  - [x] `grep -nE 'export const (RDARKR = 8|RDARKN = 9)' packages/server/src/world/roomFlags.ts` 2줄, `grep -n 'export const OLIGHT = 11' packages/server/src/world/hexFlags.ts` 1줄
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+- **Done**: b30794f2b58870eab5a75585d62654f4feff5d04
 - **Commit**: `feat(server): 방 어둠·광원·실명 시야 판정 모듈을 더한다`
   ```
   원본 display_rom(room.c:520-547)과 has_light(player.c:1404-1430)를

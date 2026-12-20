@@ -32,6 +32,7 @@ import { assembleLiveEntry } from './liveEntryWiring.js'
 import type { ReleaseStealth } from './stealthRelease.js'
 import { createRoomBroadcast } from './roomBroadcast.js'
 import { createRoomChangedNotifier } from './roomChangedNotifier.js'
+import { createRoomViewSources } from './roomViewSources.js'
 import {
   createCreatureRemovedHandler,
   createReleaseEnmityCleanup,
@@ -388,20 +389,13 @@ export function createLiveWorldWiring(
   // 라이브 전투상태 레지스트리 — **1회** 생성해 진입(place)·공격 핸들러·세션 종료가 공유한다(#3).
   const combatRegistry = createCombatRegistry()
 
-  // 점유자 이름 리졸버 — **1회 생성**해 진입 seam(liveWorldBinding)·이동 seam(moveDeps)·presence 방송기가
-  // 같은 참조를 공유한다(#3). 두 번 만들면 발생 경로마다 서로 다른 클로저를 쓰게 되어 나중에 해석 규칙이
-  // 갈릴 수 있다. 방송기가 진입 코어보다 먼저 만들어져야 하므로 그 앞에 선언한다.
-  const resolveCharacterName = (characterId: string): string | undefined =>
-    bundle.liveRegistry.get(characterId)?.character.name
-
-  // 캐릭터 플래그 — 라이브 레지스트리 문서로 P-flag를 합성한다(전투상태 조립과 같은 tick seam). 미등록이면
-  // 빈 hex(억제 없음)다. 방송기는 이 값으로 PHIDDN·PDMINV 억제(announce)를 판정한다. **1회** 생성해 모든
-  // world:room 생산자 deps에도 같은 참조를 싣는다(#3) — 방 뷰는 점유자 PHIDDN·PINVIS와 관찰자 PDINVI를
-  // 읽는다(#247·#229). 만료된 `hidden`·`buffs`는 비트를 내지 않으므로 다음 스냅샷부터 자동으로 다시 보인다.
-  const resolveActorFlags = (characterId: string): string => {
-    const live = bundle.liveRegistry.get(characterId)
-    return live === undefined ? '' : composeCharacterFlags(live.character, bundle.now())
-  }
+  // 방 뷰 입력 묶음 — **1회** 생성해 모든 소비자가 같은 리졸버 참조를 나눈다(#3, ws/roomViewSources.ts).
+  const roomViewSources = createRoomViewSources({
+    liveRegistry: bundle.liveRegistry,
+    now: bundle.now,
+    currentHour: bundle.currentHour,
+  })
+  const { resolveCharacterName, resolveActorFlags } = roomViewSources
 
   // 전송 함수 — **1회** 계산해 presence 방송기와 라운드 통지기가 같은 참조를 쓴다(#3). 전송 인자가 없으면
   // 둘 다 아무것도 보내지 않는다.
