@@ -2,7 +2,20 @@ import { describe, it, expect, expectTypeOf, vi } from 'vitest'
 import type { ServerEvent } from 'shared'
 import type { ResolveActorFlags } from './occupantVisibility.js'
 import { XSECRT, XINVIS, XNOSEE, XLOCKD } from './door.js'
-import { OHIDDN, OSCENE, OINVIS, MHIDDN, MINVIS, MPERMT } from './hexFlags.js'
+import {
+  OHIDDN,
+  OSCENE,
+  OINVIS,
+  MHIDDN,
+  MINVIS,
+  MPERMT,
+  PBLIND,
+  PHIDDN,
+  PINVIS,
+} from './hexFlags.js'
+import { ELF } from '../items/flags.js'
+import { RDARKN, RDARKR } from './roomFlags.js'
+import type { SightTraits } from './roomSight.js'
 import { createRoomViewProjector, projectRoomView, type RoomView } from './roomView.js'
 import {
   HIDDEN_FLAGS,
@@ -14,6 +27,7 @@ import {
   makeCreature,
   makeRoom,
   makeRoomViewSources,
+  roomFlags,
 } from './roomFixtures.testutil.js'
 
 /**
@@ -385,10 +399,11 @@ describe('createRoomViewProjector — 전송 1회 캐시', () => {
     expect(() => project('x')).toThrow('boom')
     fail = false
     expect(project('y').occupants).toEqual([{ characterId: 'a', name: '이름:a' }])
-    expect(resolveActorFlags).toHaveBeenCalledTimes(2)
+    // x(던짐, 기억 안 함)·y(관찰자 시야 판정)·a(점유자 판정) — 던진 x는 캐시에 남지 않는다.
+    expect(resolveActorFlags).toHaveBeenCalledTimes(3)
   })
 
-  it('관찰자 본인의 은신 판정은 건너뛴다(본인 판정 실패가 본인 뷰를 막지 않는다)', () => {
+  it('관찰자 본인 flags 합성이 던지면 그 관찰자 호출이 던진다(시야 판정이 관찰자 flags를 늘 읽는다)', () => {
     const room = makeRoom({ occupants: new Set(['a']) })
     const project = createRoomViewProjector(
       room,
@@ -397,7 +412,7 @@ describe('createRoomViewProjector — 전송 1회 캐시', () => {
       }),
     )
 
-    expect(project('a').occupants).toEqual([{ characterId: 'a', name: '이름:a' }])
+    expect(() => project('a')).toThrow('boom')
   })
 })
 
@@ -445,5 +460,184 @@ describe('RoomView 타입', () => {
     expectTypeOf<RoomView>().toEqualTypeOf<
       Omit<Extract<ServerEvent, { type: 'world:room' }>, 'type' | 'refresh'>
     >()
+  })
+})
+
+/**
+ * 시야 게이트(스펙 §3.3 "투영기 안의 순서", D8·D9·D11) — 관찰자마다 `judgeSight`를 돌려 `clear`가 아니면
+ * 점유자를 해석하지 않고 내용이 빈 가려진 뷰를 낸다. 방 어둠·`anyOccupantLit`은 투영기당 1회다.
+ */
+describe('createRoomViewProjector — 시야 게이트', () => {
+  const NO_LIGHT: SightTraits = { race: 0, charClass: 0, hasLight: false }
+  const LIT: SightTraits = { race: 0, charClass: 0, hasLight: true }
+  const ELF_TRAITS: SightTraits = { race: ELF, charClass: 0, hasLight: false }
+  const BLIND_FLAGS = flagsHex(PBLIND)
+
+  /** 내용이 다 찬 어두운 방(RDARKR) — 가려진 뷰가 모든 내용을 비우는지 보인다. */
+  function darkRoom(occupants: string[], flags = roomFlags(RDARKR)) {
+    return makeRoom({
+      roomId: 42,
+      flags,
+      exits: [makeExit('동')],
+      items: [makeItem('42:0', '동전')],
+      creatures: [makeCreature('42:m0', '들쥐')],
+      occupants: new Set(occupants),
+    })
+  }
+
+  const obscuredOf = (obscured: 'dark' | 'blind'): RoomView => ({
+    roomId: 42,
+    name: '',
+    longDesc: '',
+    exits: [],
+    occupants: [],
+    items: [],
+    creatures: [],
+    obscured,
+  })
+
+  it('빛 없는 어두운 방의 관찰자는 내용이 모두 빈 dark 가려진 뷰를 받는다(roomId는 남긴다)', () => {
+    const project = createRoomViewProjector(darkRoom(['me', 'a']), makeRoomViewSources())
+
+    expect(project('me')).toEqual(obscuredOf('dark'))
+  })
+
+  it('실명 관찰자는 밝은 방에서도 blind 가려진 뷰를 받는다', () => {
+    const room = darkRoom(['me', 'a'], roomFlags())
+    const sources = makeRoomViewSources({
+      resolveActorFlags: (id) => (id === 'me' ? BLIND_FLAGS : ''),
+    })
+
+    expect(projectRoomView(room, sources, 'me')).toEqual(obscuredOf('blind'))
+    expect(projectRoomView(room, sources, 'a').name).toBe('작은 방')
+  })
+
+  it('실명 관찰자는 빛이 있는 어두운 방에서도 blind다', () => {
+    const sources = makeRoomViewSources({
+      resolveActorFlags: (id) => (id === 'me' ? BLIND_FLAGS : ''),
+      resolveSightTraits: () => LIT,
+    })
+
+    expect(projectRoomView(darkRoom(['me', 'a']), sources, 'me').obscured).toBe('blind')
+  })
+
+  it.each([
+    ['dark', '', NO_LIGHT],
+    ['blind', BLIND_FLAGS, LIT],
+  ] as const)(
+    '가려진(%s) 관찰자에 대해 이름과 점유자 flags를 읽지 않는다(관찰자 본인 flags만 읽는다)',
+    (obscured, observerFlags, traits) => {
+      const resolveCharacterName = vi.fn(resolveAll)
+      const resolveActorFlags = vi.fn((id: string) => (id === 'me' ? observerFlags : ''))
+      const project = createRoomViewProjector(
+        darkRoom(['a', 'me', 'b']),
+        makeRoomViewSources({
+          resolveCharacterName,
+          resolveActorFlags,
+          resolveSightTraits: () => (obscured === 'blind' ? traits : NO_LIGHT),
+        }),
+      )
+
+      expect(project('me').obscured).toBe(obscured)
+      expect(resolveCharacterName).not.toHaveBeenCalled()
+      expect(resolveActorFlags.mock.calls.map(([id]) => id)).toEqual(['me'])
+    },
+  )
+
+  it('같은 투영기에서 엘프 관찰자는 clear, 인간 관찰자는 dark다', () => {
+    const project = createRoomViewProjector(
+      darkRoom(['elf', 'human']),
+      makeRoomViewSources({
+        resolveCharacterName: resolveAll,
+        resolveSightTraits: (id) => (id === 'elf' ? ELF_TRAITS : NO_LIGHT),
+      }),
+    )
+
+    const elfView = project('elf')
+    expect(elfView.obscured).toBeUndefined()
+    expect(elfView).toMatchObject({ name: '작은 방', exits: ['동'] })
+    expect(elfView.occupants.map((o) => o.characterId).sort()).toEqual(['elf', 'human'])
+    expect(project('human')).toEqual(obscuredOf('dark'))
+  })
+
+  it('어두운 방에서 다른 점유자의 빛으로 본다 — 그 점유자가 은신·투명이어도(D9)', () => {
+    const project = createRoomViewProjector(
+      darkRoom(['me', 'torch']),
+      makeRoomViewSources({
+        resolveCharacterName: resolveAll,
+        resolveActorFlags: (id) => (id === 'torch' ? flagsHex(PHIDDN, PINVIS) : ''),
+        resolveSightTraits: (id) => (id === 'torch' ? LIT : NO_LIGHT),
+      }),
+    )
+
+    const view = project('me')
+    expect(view.obscured).toBeUndefined()
+    expect(view.name).toBe('작은 방')
+    // 빛은 세지만 목록에는 여전히 은신·투명 필터가 적용된다.
+    expect(view.occupants).toEqual([{ characterId: 'me', name: '이름:me' }])
+  })
+
+  it('RDARKN 방은 밤(22시)에만 가리고 낮(12시)에는 그대로 보인다', () => {
+    const room = darkRoom(['me'], roomFlags(RDARKN))
+
+    expect(projectRoomView(room, makeRoomViewSources({ currentHour: () => 22 }), 'me')).toEqual(
+      obscuredOf('dark'),
+    )
+    expect(
+      projectRoomView(room, makeRoomViewSources({ currentHour: () => 12 }), 'me').obscured,
+    ).toBeUndefined()
+  })
+
+  it('게임 시각·점유자 시야 특성·anyOccupantLit은 관찰자 수와 무관하게 투영기당 1회 계산한다', () => {
+    // x는 관찰자가 아닌 점유자다 — 그 hasLight를 읽는 곳은 anyOccupantLit뿐이라 읽은 횟수가 계산 횟수다.
+    let xLightReads = 0
+    const xTraits: SightTraits = {
+      race: 0,
+      charClass: 0,
+      get hasLight() {
+        xLightReads += 1
+        return false
+      },
+    }
+    const currentHour = vi.fn(() => 12)
+    const resolveSightTraits = vi.fn((id: string) => (id === 'x' ? xTraits : NO_LIGHT))
+    const project = createRoomViewProjector(
+      darkRoom(['a', 'b', 'c', 'x']),
+      makeRoomViewSources({ currentHour, resolveSightTraits }),
+    )
+    expect(currentHour).not.toHaveBeenCalled()
+
+    for (const observerId of ['a', 'b', 'c']) expect(project(observerId).obscured).toBe('dark')
+
+    expect(currentHour).toHaveBeenCalledTimes(1)
+    expect(resolveSightTraits.mock.calls.map(([id]) => id).sort()).toEqual(['a', 'b', 'c', 'x'])
+    expect(xLightReads).toBe(1)
+  })
+
+  it('밝은 방에서는 시야 특성을 읽지 않는다(어두운 방에서만 빛을 본다)', () => {
+    const resolveSightTraits = vi.fn(() => NO_LIGHT)
+    const project = createRoomViewProjector(
+      darkRoom(['a', 'b'], roomFlags()),
+      makeRoomViewSources({ resolveSightTraits }),
+    )
+
+    project('a')
+    project('b')
+
+    expect(resolveSightTraits).not.toHaveBeenCalled()
+  })
+
+  it('가려진 뷰는 같은 종류끼리 투영기 안에서 같은 참조다', () => {
+    const project = createRoomViewProjector(
+      darkRoom(['a', 'b', 'p', 'q']),
+      makeRoomViewSources({
+        resolveActorFlags: (id) => (id === 'p' || id === 'q' ? BLIND_FLAGS : ''),
+      }),
+    )
+
+    expect(project('a')).toBe(project('b'))
+    expect(project('p')).toBe(project('q'))
+    expect(project('a')).not.toBe(project('p'))
+    expect(project('p')).toEqual(obscuredOf('blind'))
   })
 })

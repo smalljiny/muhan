@@ -37,7 +37,7 @@ import { ruleRejected } from './itemUseCommon.js'
  * 봐(look) — 원본 `look`(command2.c:34-273)의 판정 순서를 그대로 잇는다(스펙 §1.1·§3.1·§3.3).
  *
  * ## 판정 순서(첫 일치에서 멈춘다)
- *   ① 인자 없음 → 현재 방 뷰(`projectRoomView`, 실명 검사 없음).
+ *   ① 인자 없음 → 현재 방 뷰(`projectRoomView`, 실명·어둠은 투영기의 시야 게이트가 가린다).
  *   ② P-flag 1회 합성(`composeCharacterFlags`) → 실명(PBLIND)이면 거부.
  *   ③ 출구(`findExit`) → 닫힘·대상 방 없음/현재 방·RONMAR/RONFML 거부, 아니면 대상 방 뷰.
  *   ④ 소지품(`resolveCarriedObject`, 미착용 → 착용) → 방 바닥(`resolveRoomItem`) → 아이템 판정(`judgeLookItem`).

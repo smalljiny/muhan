@@ -143,35 +143,36 @@
   조립 파일 줄 수는 늘지 않는다.
   ```
 
-### [ ] Story 5: 투영기 입력을 `RoomViewSources` 묶음으로 전환
+### [x] Story 5: 투영기 입력을 `RoomViewSources` 묶음으로 전환
 - **Type**: refactor
 - **Goal**: `createRoomViewProjector(room, sources)`·`projectRoomView(room, sources, observerId)`로 시그니처를 바꾸고, 12개 생산자의 deps 타입이 `RoomViewSources`를 확장하게 한다. 방 뷰 결과는 바뀌지 않는다.
 - **Tasks**:
-  - [ ] T5.1 — Change projector signatures to take RoomViewSources
+  - [x] T5.1 — Change projector signatures to take RoomViewSources
     - `packages/server/src/world/roomView.ts`: 두 함수 시그니처를 스펙 §3.3대로 바꾼다. `OccupantVisibility` 인터페이스는 쓰는 곳이 없어지면 지운다. 이 Story에서는 `resolveSightTraits`·`currentHour`를 읽지 않는다.
-  - [ ] T5.2 — Extend producer deps types with RoomViewSources
+  - [x] T5.2 — Extend producer deps types with RoomViewSources
     - 생산자 deps 타입이 `RoomViewSources`를 확장하고, 두 필드 선언(`resolveCharacterName`·`resolveActorFlags`)은 확장으로 대체한다:
       - `ws/liveWorldBinding.ts`(`LiveWorldBinding`, `buildRoomSummary(resolveRoom, sources)`)
       - `ws/handlers/move.ts`, `ws/handlers/flee.ts`, `ws/handlers/combatHandlerDeps.ts`(공격·시전), `ws/handlers/get.ts`(itemObservers deps)
       - `ws/infoDeps.ts`(`InfoHandlerDeps`의 `Pick`에 `'resolveSightTraits'`를 더한다. `currentHour`는 기존 필드가 같은 `bundle.currentHour` 참조인지 확인한다)
       - `ws/observerBroadcast.ts`, `ws/combatRoundNotifier.ts`, `ws/roomChangedNotifier.ts`, `ws/deathDropNotice.ts`, `ws/revivalNotice.ts`
-  - [ ] T5.3 — Switch all 12 producer call sites to (room, deps)
+  - [x] T5.3 — Switch all 12 producer call sites to (room, deps)
     - `liveWorldBinding.ts:48`, `move.ts:257`, `flee.ts:159`, `infoLook.ts:94`, `attack.ts:421`, `executeOffensiveSpell.ts:242`, `itemObservers.ts:73,90`, `observerBroadcast.ts:183`, `combatRoundNotifier.ts:153`, `roomChangedNotifier.ts:47`, `deathDropNotice.ts:56`, `revivalNotice.ts:55`.
-  - [ ] T5.4 — Relay the new fields through intermediate wiring modules
+  - [x] T5.4 — Relay the new fields through intermediate wiring modules
     - 타입 오류를 따라 중계 모듈을 고친다. 알려진 곳: `ws/moveWiring.ts`, `ws/fleeWiring.ts`, `ws/combatCommandDeps.ts`, `ws/itemCommandDeps.ts`, `ws/tickHandlerWiring.ts`, `ws/playerDeathNotice.ts`, `ws/pvpWiring.ts`(`PvpRevival`), `ws/upDmgWiring.ts`(생산자로 이어지는 경우만).
     - `ws/liveWorldWiring.ts`: deps 객체(`sharedParts`, `createRoomChangedNotifier` 인자, `liveWorldBinding`, `moveDeps`, `itemDeps` 인자, `notifierDeps`, `revival`)의 `resolveCharacterName,`·`resolveActorFlags,` 두 줄을 `...roomViewSources,` 한 줄로 바꾼다. 줄 수가 줄어야 한다.
     - 방 뷰를 만들지 않는 소비자(presence, 지목 리졸버, `bankDeps`·`doorDeps`·`merchantDeps`·`shopDeps`·`teachDeps`, `plugin.ts:363`)는 고치지 않는다.
-  - [ ] T5.5 — Update test fixtures and call sites to the new signature
+  - [x] T5.5 — Update test fixtures and call sites to the new signature
     - `world/roomFixtures.testutil.ts`에 `makeRoomViewSources(overrides?)`를 더한다(기본: 이름 그대로, flags `''`, 시야 `{ race: 0, charClass: 0, hasLight: false }`, `currentHour: () => 12`).
     - 이 헬퍼로 고치는 테스트: `world/roomView.test.ts`, `world/roomView.visibility.test.ts`, `ws/handlers/flee.test.ts`, `ws/handlers/get.test.ts`, `ws/handlers/infoLook.test.ts`, `ws/roomChangedNotifier.test.ts`, `ws/liveWorldBinding.test.ts`. testutil(`attack.testutil.ts`, `infoCommand.testutil.ts`, `itemUse.testutil.ts`, `combatWiring.testutil.ts` 등)은 선택 필드로 받아 기본값을 채운다.
     - 기존 기댓값은 고치지 않는다. 바뀌는 것은 호출 형태뿐이다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server type-check` 통과(시그니처 변경을 빠뜨린 생산자가 없음)
-  - [ ] `pnpm --filter server test` 통과, 기존 방 뷰 기댓값 수정 없음(`git diff -U0 -- 'packages/server/src/**/*.test.ts'`에서 `expect(` 줄의 기댓값 변경이 없음을 확인)
-  - [ ] `grep -rn 'OccupantVisibility' packages/server/src --include='*.ts'`가 exit 1, 출력 없음(인터페이스를 지운 경우). 남겼다면 남긴 이유를 roomView.ts docstring에 적는다
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 Story 4 뒤 값 이하
-  - [ ] `git diff --name-only -- packages/server/src/world/occupantVisibility.ts packages/server/src/world/presence.ts` 빈 출력
-  - [ ] `pnpm --filter server lint` 통과
+  - [x] `pnpm --filter server type-check` 통과(시그니처 변경을 빠뜨린 생산자가 없음)
+  - [x] `pnpm --filter server test` 통과, 기존 방 뷰 기댓값 수정 없음(`git diff -U0 -- 'packages/server/src/**/*.test.ts'`에서 `expect(` 줄의 기댓값 변경이 없음을 확인)
+  - [x] `grep -rn 'OccupantVisibility' packages/server/src --include='*.ts'`가 exit 1, 출력 없음(인터페이스를 지운 경우). 남겼다면 남긴 이유를 roomView.ts docstring에 적는다
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 Story 4 뒤 값 이하
+  - [x] `git diff --name-only -- packages/server/src/world/occupantVisibility.ts packages/server/src/world/presence.ts` 빈 출력
+  - [x] `pnpm --filter server lint` 통과
+- **Done**: a6ff505fa7783f6934d98f9f417fbaa6e6c7d748
 - **Commit**: `refactor(server): 방 뷰 투영기 입력을 RoomViewSources 묶음으로 바꾼다`
   ```
   투영기의 위치 인자(이름·flags 리졸버)를 입력 묶음 하나로 바꾸고

@@ -1,11 +1,15 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { ServerEvent } from 'shared'
+import { PBLIND } from '../world/hexFlags.js'
+import { RDARKR } from '../world/roomFlags.js'
 import {
+  flagsHex,
   HIDDEN_FLAGS,
   makeCreature,
   makeRoom,
   makeRoomViewSources,
   NO_FLAGS,
+  roomFlags,
 } from '../world/roomFixtures.testutil.js'
 import { projectRoomView } from '../world/roomView.js'
 import { createRoomChangedNotifier } from './roomChangedNotifier.js'
@@ -93,23 +97,66 @@ describe('createRoomChangedNotifier', () => {
       sendToRoom,
       ...makeRoomViewSources(),
       resolveActorFlags: (id) => {
-        if (id === 'p2') throw new Error('은신 판정 실패')
+        if (id === 'p2') throw new Error('flags 합성 실패')
         return ''
       },
       logger: { error },
     })
-    const room = makeRoom({ roomId: 100, occupants: new Set(['p1', 'p2']) })
+    // 빛 없는 어두운 방 — p1은 가려진 뷰라 점유자 flags를 읽지 않고, p2만 본인 시야 판정에서 던진다.
+    const room = makeRoom({
+      roomId: 100,
+      flags: roomFlags(RDARKR),
+      occupants: new Set(['p1', 'p2']),
+    })
 
     expect(() => notify(room)).not.toThrow()
 
-    // p2 판정은 p1 뷰(관찰자 p1)에서만 불린다 — p2 본인 뷰는 본인 판정을 건너뛰므로 p2는 받는다.
-    expect(sent.map((s) => s.to)).toEqual(['p2'])
+    expect(sent.map((s) => s.to)).toEqual(['p1'])
     expect(error).toHaveBeenCalledTimes(1)
     expect(error.mock.calls[0]?.[0]).toMatchObject({
-      characterId: 'p1',
+      characterId: 'p2',
       roomId: 100,
       eventType: 'per-recipient',
     })
+  })
+
+  it('실명 관찰자에게만 가려진 뷰를 보내고 다른 관찰자는 기존 뷰를 받는다', () => {
+    const sendToRoom = vi.fn<SendToRoom>()
+    const resolveActorFlags = (id: string): string => (id === 'p2' ? flagsHex(PBLIND) : '')
+    const sources = makeRoomViewSources({
+      resolveCharacterName: (id) => `이름:${id}`,
+      resolveActorFlags,
+    })
+    const notify = createRoomChangedNotifier({ sendToRoom, ...sources, logger: { error: vi.fn() } })
+    const room = makeRoom({
+      roomId: 100,
+      occupants: new Set(['p1', 'p2']),
+      creatures: [makeCreature('100:c0', '들쥐', { flags: NO_FLAGS })],
+    })
+
+    notify(room)
+
+    const event = sendToRoom.mock.calls[0]?.[1]
+    expect(eventFor(event, 'p2')).toEqual({
+      type: 'world:room',
+      roomId: 100,
+      name: '',
+      longDesc: '',
+      exits: [],
+      occupants: [],
+      items: [],
+      creatures: [],
+      obscured: 'blind',
+      refresh: true,
+    })
+    const p1View = eventFor(event, 'p1')
+    expect(p1View).toEqual({
+      type: 'world:room',
+      ...projectRoomView(room, sources, 'p1'),
+      refresh: true,
+    })
+    expect(p1View).toMatchObject({ name: '작은 방', creatures: [{ name: '들쥐' }] })
+    expect(p1View).not.toHaveProperty('obscured')
   })
 
   it('전송 1회 안에서 점유자 은신 판정·이름 해석을 점유자당 1회만 한다(관찰자 수에 비례하지 않음)', () => {
