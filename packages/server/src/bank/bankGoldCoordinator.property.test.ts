@@ -34,6 +34,7 @@ import {
   makeBankGoldCoordinator,
   rawMarkDirty,
   readBankCoordinatorDb,
+  resolvePropertySeed,
   seedBankCoordinatorDocs,
   startBankCoordinatorEngine,
   type BankCoordinatorRepos,
@@ -58,6 +59,11 @@ import {
  *
  * 재현성 한계: tick은 flush 발사 뒤 실제 write 완료를 기다리지 않으므로(macrotask 1회만 양보) 같은
  * seed·path로도 write와 다음 명령의 interleaving이 달라질 수 있다. 불변식은 interleaving과 무관해야 한다.
+ *
+ * 비-vacuity: 관측 카운터 10개는 카운터마다 경로를 확실히 밟는 지정 시나리오(`EXAMPLES`)를 fast-check
+ * `examples`로 먼저 실행해 모든 seed에서 ≥ 1을 보장한다(무작위 표본 확률에 기대지 않는다). seed는
+ * `resolvePropertySeed()`로 정해 `fc.assert`에 넘기고 비-vacuity 실패 메시지에 `<카운터> seed=<n>`으로
+ * 남긴다. 재현: `FC_SEED=<n> pnpm --filter server exec vitest run <file>`.
  */
 
 /** 은행과 무관한 라이브 금화 변화(±) + 마킹 — 0 아래로는 내려가지 않게 실행 시점에 자른다. */
@@ -176,6 +182,64 @@ const scenarioArb = fc.record({
   bankGold: fc.oneof(intInRangeArb(0, 5000), intInRangeArb(MAX_BANK_GOLD - 500, MAX_BANK_GOLD)),
   cmds: fc.array(cmdArb, { minLength: 1, maxLength: 12 }),
 })
+
+type Scenario = typeof scenarioArb extends fc.Arbitrary<infer T> ? T : never
+
+/**
+ * 비-vacuity 카운터마다 경로를 확실히 밟는 지정 시나리오 — `fc.assert`의 `examples`로 무작위 표본보다
+ * 먼저 실행한다(이슈 #323: 무작위 30회만으로는 카운터가 확률적으로 0이 됐다). 값은 생성기 범위 안이다.
+ */
+const EXAMPLES: ReadonlyArray<[Scenario]> = [
+  // 불확실 — uncertainCommit(입금 100 커밋 뒤 불확실 오류), uncertainAbort(출금 100 커밋 없이 불확실 오류).
+  [
+    {
+      charGold: 1000,
+      bankGold: 0,
+      cmds: [
+        { kind: 'uncertain', op: 'deposit', amount: 100, mode: 'commit' },
+        { kind: 'uncertain', op: 'withdraw', amount: 100, mode: 'abort' },
+      ],
+    },
+  ],
+  // 성공·잔액 실패 — depositOk(입금 100), withdrawOk(출금 50), asyncInsufficient(출금 51 > 은행 50),
+  // syncLiveInsufficient(입금 951 > 라이브 950).
+  [
+    {
+      charGold: 1000,
+      bankGold: 0,
+      cmds: [
+        { kind: 'bank', op: 'deposit', amount: 100 },
+        { kind: 'bank', op: 'withdraw', amount: 50 },
+        { kind: 'overflow', target: 'bankBalance', extra: 0 },
+        { kind: 'overflow', target: 'liveBalance', extra: 0 },
+      ],
+    },
+  ],
+  // 상한 — capExceeded(상한까지 10 남은 은행에 입금 11).
+  [
+    {
+      charGold: 1000,
+      bankGold: MAX_BANK_GOLD - 10,
+      cmds: [{ kind: 'overflow', target: 'bankCap', extra: 0 }],
+    },
+  ],
+  // 겹침 — overlapWithInner(끼운 명령 2개), inProgress(은행 0이라 출금 10이 동기 가드를 지나 진행 중
+  // 작업으로 거부), releaseDuringFence(innerBank는 라이브를 빼지 않으므로 release 시점에 라이브가 있다).
+  [
+    {
+      charGold: 1000,
+      bankGold: 0,
+      cmds: [
+        {
+          kind: 'overlap',
+          op: 'deposit',
+          amount: 100,
+          inner: [{ kind: 'innerBank', op: 'withdraw', amount: 10 }, { kind: 'release' }],
+        },
+      ],
+    },
+  ],
+]
 
 /** 드라이버가 커밋 결과를 모를 때 던지는 형태의 오류(`UnknownTransactionCommitResult` 라벨). */
 function uncertainCommitError(): MongoError {
@@ -591,6 +655,7 @@ describe('BankGoldCoordinator 금화 보존 property (real replset)', () => {
 
   it('무작위 명령열 뒤 DB 캐릭터 = 최종 라이브, (캐릭터+은행) 합 보존, 은행 gold ∈ [0, MAX_BANK_GOLD]', async () => {
     const stats = newStats()
+    const seed = resolvePropertySeed()
     await fc.assert(
       fc.asyncProperty(scenarioArb, async ({ charGold, bankGold, cmds }) => {
         await clearBankCoordinatorCollections(db)
@@ -625,19 +690,14 @@ describe('BankGoldCoordinator 금화 보존 property (real replset)', () => {
           if (!shutDown) await run.engine.shutdown().catch(() => undefined)
         }
       }),
-      { numRuns: 30 },
+      // examples는 numRuns 안에서 먼저 소비 — 무작위 30회 유지(docs/specs/property-testing.md "CI 비-vacuity 카운터").
+      { numRuns: 30 + EXAMPLES.length, seed, examples: [...EXAMPLES] },
     )
 
-    // 비-vacuity — 성공 거래, 종류별 실패, 겹침 경로가 이번 실행의 표본에 실제로 나왔다.
-    expect(stats.depositOk).toBeGreaterThanOrEqual(1)
-    expect(stats.withdrawOk).toBeGreaterThanOrEqual(1)
-    expect(stats.capExceeded).toBeGreaterThanOrEqual(1)
-    expect(stats.asyncInsufficient).toBeGreaterThanOrEqual(1)
-    expect(stats.syncLiveInsufficient).toBeGreaterThanOrEqual(1)
-    expect(stats.inProgress).toBeGreaterThanOrEqual(1)
-    expect(stats.overlapWithInner).toBeGreaterThanOrEqual(1)
-    expect(stats.releaseDuringFence).toBeGreaterThanOrEqual(1)
-    expect(stats.uncertainCommit).toBeGreaterThanOrEqual(1)
-    expect(stats.uncertainAbort).toBeGreaterThanOrEqual(1)
+    // 비-vacuity — 성공 거래, 종류별 실패, 겹침·불확실 경로가 이번 실행에서 실제로 나왔다. 메시지에
+    // 카운터 이름과 seed를 남겨 `FC_SEED`로 재현할 수 있게 한다.
+    for (const [name, count] of Object.entries(stats)) {
+      expect(count, `${name} seed=${String(seed)}`).toBeGreaterThanOrEqual(1)
+    }
   }, 120_000)
 })

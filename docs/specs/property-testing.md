@@ -34,6 +34,11 @@ packages/server/src/world/
 ├── randomSpawn.property.test.ts 스폰 seam 범위 시연.
 ├── door.property.test.ts        문 FSM totality + 사후 불변식 시연.
 └── checkExits.property.test.ts  checkExits 불변식 시연.
+
+packages/server/src/bank/
+├── bankGoldCoordinator.property.test.ts  금화 보존 property(real replset). 비-vacuity 카운터 단언.
+├── bankVault.property.test.ts            물품 보존 property(real replset). 비-vacuity 카운터 단언.
+└── bankGoldCoordinator.testutil.ts       두 property가 쓰는 하네스 헬퍼와 seed 해석 resolvePropertySeed. test-only.
 ```
 
 ### 공개 API 경계
@@ -81,6 +86,16 @@ shared·server 양쪽 테스트가 arbitrary를 **단일 shared 위치**에서 �
 
 각 시연은 tautology가 아닌 실제 SUT를 실행한다. 성공 경로 사후조건은 성공-적격 fixture에서 `result === true`를 무조건 단정해 성공 분기를 구조적으로 관측한다(vacuous 방지). 비-vacuity는 각 시연에서 불변식 경계를 일부러 뒤집어 fast-check가 shrink된 반례 + `seed`/`path`를 보고함을 확인하는 개발 시점 수동 단계로 증명한다(CI 재실행 게이트 아님). 재현은 `fc.assert(prop, { seed, path })`로 고정한다.
 
+### CI 비-vacuity 카운터
+
+property 실행 중 경로별 관측 카운터를 세어 CI에서 `≥ 1`을 단언할 때는 다음 규약을 따른다. 은행 property 두 개(`bankGoldCoordinator.property.test.ts`·`bankVault.property.test.ts`)가 이 규약을 쓴다.
+
+- **경로는 지정 시나리오로 보장한다.** 카운터마다 그 경로를 확실히 밟는 시나리오를 fast-check `examples`로 넣는다. 무작위 표본에서 경로가 나올 확률에 기대지 않는다. 이슈 #323에서 30회 1배치 기준 카운터가 0이 될 확률이 coordinator 2.25%, vault 0.5%로 측정되어 CI가 간헐 실패했다.
+- **무작위 횟수를 유지한다.** fast-check는 `examples`를 `numRuns` 안에서 먼저 소비하므로 `numRuns: <무작위 횟수> + examples.length`로 넘긴다. 같은 seed에서 무작위 부분은 examples 유무와 무관하게 같다.
+- **seed를 남긴다.** seed는 `resolvePropertySeed()`(`packages/server/src/bank/bankGoldCoordinator.testutil.ts`)로 정해 `fc.assert`에 넘기고, 비-vacuity 메시지에 `<카운터> seed=<n>`을 넣는다. `FC_SEED`가 안전 정수 범위의 정수 문자열이면 그 값을, 아니면 부호 있는 32비트 범위의 무작위 seed를 쓴다. 다른 패키지에 소비자가 생기면 `shared/property/arbitraries.testutil.ts`로 옮긴다.
+- **재현**: `FC_SEED=<n> pnpm --filter server exec vitest run <file>`. 로컬 재현 전에 `pnpm --filter shared build`를 먼저 한다(dist가 소스보다 낡으면 `ZodError`로 실패한다). tick interleaving이 비결정적이라 불변식 실패 재현은 fast-check 출력의 `seed`와 `path`를 쓴다. `FC_SEED`는 로컬 재현용이며 CI에서 고정하지 않는다.
+- **examples 변경 시 수동 확인.** 카운터는 examples와 무작위 표본을 합쳐 세므로, 제품 코드나 생성기가 바뀌어 example이 경로를 놓치면 결정적으로 실패하지 않고 무작위 표본 확률의 간헐 실패로 되돌아간다. examples나 그 경로의 코드를 바꿀 때는 무작위 0회(`numRuns: examples.length`)로 examples만 실행해 카운터가 모두 1 이상인지 개발 시점에 확인한다. 이 확인은 CI 테스트로 두지 않는다.
+
 ## 제약사항
 
 - **fast-check는 테스트 범위에만.** devDependency(pnpm catalog `^3.23.0`)로 도입하며 `*.test.ts`·`*.testutil.ts`에서만 import한다. shared 런타임 public API·dist 산출물에 노출하지 않는다.
@@ -88,3 +103,13 @@ shared·server 양쪽 테스트가 arbitrary를 **단일 shared 위치**에서 �
 - **RNG seam 신설·이동 없음.** e4-2 server 소유 `SpawnRng`·`CreatureRng`를 재사용한다. 이 어댑터는 테스트 전용이다. 프로덕션 연결은 boot가 `createWorldRngs(defaultCombatRng)`로 한다([`creature-spawn.md`](creature-spawn.md)). RPLWAN 그룹 굴림은 활성(점유) 방에서만 돌고, `occupants.size`가 0이어도 `mrand(1, 0)`이 오라클과 같이 1을 돌려준다(오라클 `a > b`이면 `a`, `defaultCombatRng`는 `width <= 1`이면 `min`).
 - **커스텀 shrinking 엔진 없음.** fast-check 내장 shrinking을 사용한다.
 - **실 게임 공식 불변식은 범위 밖.** 전투 데미지·명중률·exp 곡선 등은 E6에서 이 프레임워크 위에 얹는다.
+
+## Decisions
+
+| Decision | Rationale |
+|---|---|
+| CI 비-vacuity 보장 방식: 카운터마다 경로를 확실히 밟는 지정 시나리오를 fast-check `examples`로 넣고, 무작위 횟수와 카운터 단언은 유지한다. `numRuns: <무작위 횟수> + examples.length`로 넘긴다 | 카운터 단언은 생성기 회귀(경로 누락)를 잡는 안전망이다. `numRuns`를 늘리면 실패 확률이 줄 뿐 0이 아니고 real replset 테스트 시간이 비례해 는다. seed 고정은 결정적이지만 탐색이 사라진다. `examples`는 결정적 보장과 무작위 탐색을 함께 준다 |
+| seed 고정·출력: 테스트가 seed를 직접 정해 `fc.assert`에 넘긴다. `FC_SEED`가 정수 문자열이면 그 값, 아니면 무작위. 비-vacuity 메시지에 seed를 넣는다 | `fc.assert`는 통과하면 seed를 출력하지 않아 카운터 실패를 재현할 수 없다. 같은 seed면 카운터가 결정적이다 |
+| seed 헬퍼 위치: 두 은행 property가 함께 import하는 `bank/bankGoldCoordinator.testutil.ts`에 둔다. 다른 패키지 property가 쓰게 되면 `shared/property/arbitraries.testutil.ts`로 옮긴다 | 지금 소비자가 은행 테스트 둘뿐이다. 범용 위치로 미리 옮기면 shared 경계(test-only subpath)를 건드리는 변경이 커진다 |
+| examples 경로 확인: examples나 그 경로 코드를 바꿀 때 examples만 실행하는 개발 시점 확인으로 하고, 별도 CI 테스트는 두지 않는다 | 카운터는 examples와 무작위 표본을 합쳐 세므로 example이 경로를 놓치면 결정적 실패가 아니라 원래 확률의 간헐 실패로 되돌아간다. 이를 CI에서 잡으려면 examples 구간 단언이 따로 필요하며, 지금은 개발 시점 확인으로 충분하다 |
+| 제품 코드: 이슈 #323 대응에서 은행 제품 코드는 바꾸지 않는다 | 두 실패 모두 `fc.assert` 통과 뒤 카운터 단언에서 났고, 측정 18,000 시나리오(coordinator 12,000 + vault 6,000)에서 불변식 실패가 0이다 |
