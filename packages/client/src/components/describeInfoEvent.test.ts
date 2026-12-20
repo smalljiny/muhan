@@ -3,6 +3,7 @@ import type { ServerEvent } from 'shared'
 
 import { describeEvent } from './describeEvent'
 import { describeInfoEvent } from './describeInfoEvent'
+import { describeWho, describeWhois } from './describeWhoEvent'
 
 // 정보 명령(비교·상태·시간) 결과 행의 로그 문구 표(info-compare-status-time 스펙 §3.2). 원문 줄 번호는
 // legacy/muhan/src/command12.c(c12)·command8.c(c8)다. `%I%j "0"`(은/는)은 `은(는)`으로 병기한다.
@@ -213,5 +214,30 @@ describe('describeInfoEvent 위임', () => {
     }
 
     expect(describeEvent(event)).toBe(`오크 : [${'='.repeat(15)}]`)
+  })
+
+  it('누구(who) 결과는 describeWho 문구를 돌려준다', () => {
+    const event = {
+      type: 'info:result',
+      action: 'who',
+      layout: 'wide',
+      players: [{ name: '홍길동', marked: false, level: 5, class: 2, race: 5, familyId: null }],
+    } as const satisfies ServerEvent
+
+    expect(describeInfoEvent(event)).toBe(describeWho(event))
+  })
+
+  it('사용자검색(whois) 결과는 describeWhois 문구를 돌려준다', () => {
+    const event = {
+      type: 'info:result',
+      action: 'whois',
+      name: 'Merlin',
+      gender: 'male',
+      level: 7,
+      class: 2,
+      race: 5,
+    } as const satisfies ServerEvent
+
+    expect(describeInfoEvent(event)).toBe(describeWhois(event))
   })
 })

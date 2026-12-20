@@ -18,6 +18,7 @@
 import type { ServerEvent } from 'shared/protocol'
 
 import { describeLookEvent } from './describeLookEvent'
+import { describeWho, describeWhois } from './describeWhoEvent'
 
 type InfoResultEvent = Extract<ServerEvent, { type: 'info:result' }>
 type CompareResult = Extract<InfoResultEvent, { action: 'compare' }>
@@ -85,5 +86,8 @@ export function describeInfoEvent(
   if (event.action === 'compare') return describeCompare(event)
   if (event.action === 'status') return describeStatus(event)
   if (event.action === 'time') return describeTime(event)
-  return describeLookEvent(event, selfCharacterId)
+  if (event.action === 'look') return describeLookEvent(event, selfCharacterId)
+  // 누구·사용자검색 문구는 describeWhoEvent가 맡는다.
+  if (event.action === 'who') return describeWho(event)
+  return describeWhois(event)
 }

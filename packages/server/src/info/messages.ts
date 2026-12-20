@@ -14,4 +14,9 @@ export const INFO_MESSAGES = {
   statusBlind: '아무것도 보이지 않습니다!', // command8.c:1353
   statusNoArg: '누구의 상태를 보시겠습니까?', // command8.c:1359
   statusNotFound: '그런것은 여기에 없습니다.', // command8.c:1368
+  // ── 누구 who(command5.c:367) ──
+  whoBlind: '당신은 눈이 멀어 있습니다!', // command5.c:380
+  // ── 사용자검색 whois(command5.c:503) ──
+  whoisMissingTarget: '누구를 검색하시려구요?', // command5.c:513
+  whoisNotFound: '현재 이용중이 아닙니다.', // command5.c:522
 } as const

@@ -11,18 +11,22 @@ import type { InfoHandlerDeps } from '../infoDeps.js'
 import { resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
 import { runLook } from './infoLook.js'
 import { ruleRejected } from './itemUseCommon.js'
+import { runWho, runWhois } from './infoWhoCommand.js'
 
 /**
  * info:query 핸들러 — 정보 명령 비교(compare, command12.c:20)·상태(status, command8.c:1339)·시간(time,
- * command8.c:309)을 원본 게이트 순서로 잇는다(스펙 §3.1·§3.3).
+ * command8.c:309)·봐(look, command2.c:34)·누구(who, command5.c:367)·사용자검색(whois, command5.c:503)을 원본 게이트 순서로 잇는다
+ * (스펙 §3.1·§3.3, info-who-list 스펙 §3.3).
  *
- * ## 단계(첫 거부에서 멈추고, 세 명령 모두 부수효과가 없다)
+ * ## 단계(첫 거부에서 멈추고, 여섯 명령 모두 부수효과가 없다)
  *   1. 시각 1회(`deps.now`) → 라이브·방 해석(없으면 `error{internal}`).
  *   2. 비교: 인자 없음 → P-flag 합성 → 미착용 소지품 해석(`resolveUnwornObject`, 계획 P1) → 종류 판정.
  *   3. 상태: P-flag 합성 → 실명(PBLIND, 인자 검사보다 먼저) → 인자 없음 → 방 몬스터 해석(`resolveRoomCreature`,
  *      투명 필터 포함 — 방 사람은 찾지 않는다, 스펙 D2) → 체력 막대(`computeHpBar`).
  *   4. 시간: 게임 시각(`deps.currentHour`)과 벽시계(`deps.wallClockMs`, 계획 P8)를 싣는다.
  *   5. 봐: 원본 `look`(command2.c:34) 판정 순서를 `runLook`(`infoLook.ts`)에 위임한다.
+ *   6. 누구: `infoWhoCommand.runWho`에 위임 — 실명 → 라이브 레지스트리 전체를 진입 순으로 가시성 거르기.
+ *   7. 사용자검색: `infoWhoCommand.runWhois`에 위임 — 빈 인자 → 이름 찾기 → 가시성 → 한 명 상세.
  *
  * 거부는 `error{rule_rejected, INFO_MESSAGES 원문}`이고 명령 `id`를 반향한다(계획 P7). 성공은 본인에게
  * `info:result` 1건이며 상관 키를 싣지 않는다.
@@ -124,6 +128,10 @@ export function createInfoHandler(
         return runTime(deps)
       case 'look':
         return runLook(scene, command)
+      case 'who':
+        return runWho(deps, scope.live, now, command)
+      case 'whois':
+        return runWhois(deps, scope.live, now, command)
     }
   }
 }
