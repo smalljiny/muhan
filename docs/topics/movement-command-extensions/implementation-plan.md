@@ -182,27 +182,28 @@
   유지한다. 이벤트 순서와 저장 마킹 횟수는 바꾸지 않는다.
   ```
 
-### [ ] Story 6: 눌러 명령
+### [x] Story 6: 눌러 명령
 - **Type**: tdd
 - **Goal**: `world:push`가 원본 판정 1~4를 원문으로 거부하고, SP_COMBO 물건 지목은 `error{internal}`과 로그로 격리하며, 실데이터에 SP_COMBO 인스턴스가 없음을 고정한다(G3, D1·D14).
 - **Tasks**:
-  - [ ] T6.1 — Add PushHandlerDeps and assemblePushDeps
+  - [x] T6.1 — Add PushHandlerDeps and assemblePushDeps
     - `ws/movementCommandDeps.ts`: `liveRegistry`(get), 방 리졸버, `now`, `logger`. `itemDeps`·`moveDeps` 참조만 쓴다.
-  - [ ] T6.2 — Create `ws/handlers/push.ts` implementing createPushHandler
+  - [x] T6.2 — Create `ws/handlers/push.ts` implementing createPushHandler
     - `PUSH_MESSAGES`(`noTarget: '무얼 누릅니까?'`, `notFound: '그같은 물건이 없습니다.'`, `notCombo: '무얼 하려고 하는데요?.'`, 끝 `\n` 없음). `SP_COMBO = 2` 상수.
     - 순서: `target` 없음 → noTarget → 라이브 엔트리·방(없으면 `error{internal}`) → flags 합성 → `resolveCarriedObject(inventory, target, flags, ordinal)` → 없으면 `resolveRoomItem(room, target, flags, ordinal)` → 없음 notFound → `special !== SP_COMBO` notCombo → SP_COMBO는 `logger.error({ characterId, name, objnum }, …)` + `error{internal}`.
     - 은신·투명 해제와 관찰자 통지는 없다.
-  - [ ] T6.3 — Register push in router and commandRegistryDeps
+  - [x] T6.3 — Register push in router and commandRegistryDeps
     - `GameCommandDeps.push?`, `registry.set('world:push', …)`, `buildGameCommandDeps`에 `push: assemblePushDeps(…)` 한 줄.
-  - [ ] T6.4 — Pin zero SP_COMBO instances in real world data
+  - [x] T6.4 — Pin zero SP_COMBO instances in real world data
     - 실데이터 테스트(초인의 돌 pdice 6 고정 선례): `objects.json`의 `special === 2` 템플릿이 30종, `rooms.json` 바닥 아이템(중첩 포함)과 `creatures.json` `carry`에서 그 30종의 인스턴스 0개. 실패 메시지에 "0이 아니면 D1을 다시 연다"를 적는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/push.test.ts` 통과. 포함 케이스: `target` 없음 → "무얼 누릅니까?"; 미해석 → "그같은 물건이 없습니다."; 비 SP_COMBO(SP_MAPSC 물건 포함) → "무얼 하려고 하는데요?."; SP_COMBO → `error{internal}`과 logger.error 1회(`characterId`·`objnum` 포함); 소지품이 바닥보다 먼저 지목됨; 착용품은 미착용에서 못 찾을 때 지목됨; OINVIS 바닥 물건은 PDINVI 없으면 미해석; 거부 이벤트가 명령 `id`를 반향.
-  - [ ] `pnpm --filter server exec vitest run src/world/spCombo.realData.test.ts` 통과(템플릿 30종, 인스턴스 0개).
-  - [ ] `pnpm --filter server test`·`pnpm -r type-check`·`pnpm -r lint` 통과.
-  - [ ] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/fsm/sessionFsm.ts` 출력이 비어 있다.
-  - [ ] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- data/world packages/port` 출력이 비어 있다.
-  - [ ] 공백만 바뀐 줄 없음: 커밋 전 `git diff --stat | tail -1`과 `git diff -w --stat | tail -1`의 출력이 같다.
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/push.test.ts` 통과. 포함 케이스: `target` 없음 → "무얼 누릅니까?"; 미해석 → "그같은 물건이 없습니다."; 비 SP_COMBO(SP_MAPSC 물건 포함) → "무얼 하려고 하는데요?."; SP_COMBO → `error{internal}`과 logger.error 1회(`characterId`·`objnum` 포함); 소지품이 바닥보다 먼저 지목됨; 착용품은 미착용에서 못 찾을 때 지목됨; OINVIS 바닥 물건은 PDINVI 없으면 미해석; 거부 이벤트가 명령 `id`를 반향.
+  - [x] `pnpm --filter server exec vitest run src/world/spCombo.realData.test.ts` 통과(템플릿 30종, 인스턴스 0개).
+  - [x] `pnpm --filter server test`·`pnpm -r type-check`·`pnpm -r lint` 통과.
+  - [x] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/fsm/sessionFsm.ts` 출력이 비어 있다.
+  - [x] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- data/world packages/port` 출력이 비어 있다.
+  - [x] 공백만 바뀐 줄 없음: 커밋 전 `git diff --stat | tail -1`과 `git diff -w --stat | tail -1`의 출력이 같다.
+- **Done**: 810f635450f3a01d73d22be360cc6ffef4b2a434
 - **Commit**: `feat(server): 눌러 명령의 물건 지목과 거부 문구를 연결한다`
   ```
   인자 없음·물건 없음·조합 자물쇠가 아닌 물건을 원문으로 거부한다. 조합 자물쇠
