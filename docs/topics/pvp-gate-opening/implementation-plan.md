@@ -142,35 +142,36 @@
   기존 플레이어 사망 seam의 시그니처와 원인 판정은 그대로 둔다.
   ```
 
-### [ ] Story 4: PvP 와이어 이벤트 3종을 더하고 프로토콜 버전을 올린다
+### [x] Story 4: PvP 와이어 이벤트 3종을 더하고 프로토콜 버전을 올린다
 - **Type**: tdd
 - **Goal**: `combat:pvpAttacked`·`combat:pvpReceived`·`combat:pvpObserved` 스키마를 shared에 더하고 `PROTOCOL_VERSION`을 develop 값 + 1로 올리며, 클라이언트 분류표 두 개에 새 타입을 넣어 전 패키지 타입 검사를 유지한다(스펙 §3.6, §3.8 마지막 항목, D12·D15).
 - **Tasks**:
-  - [ ] T4.1 — Add events.pvp.test.ts with strict schema cases for the three events
+  - [x] T4.1 — Add events.pvp.test.ts with strict schema cases for the three events
     - 세 이벤트 정상 파싱, 추가 필드 거부(strict), `attacker: null`은 `combat:pvpReceived`만 허용, `fumble`은 `combat:pvpAttacked`에만 있음, `attacks` 원소가 `combat:attacked`와 같은 6필드.
-  - [ ] T4.2 — Move wireAttackSchema to protocol/wireAttack.ts and re-export it from events.ts
+  - [x] T4.2 — Move wireAttackSchema to protocol/wireAttack.ts and re-export it from events.ts
     - 순환 import를 피한다(P1). `combat:attacked`·`combat:observed`는 같은 상수를 계속 참조한다.
-  - [ ] T4.3 — Create protocol/pvpEvents.ts with the three strict schemas
+  - [x] T4.3 — Create protocol/pvpEvents.ts with the three strict schemas
     - 공유 판정 필드 `{hit, damage: z.int(), critical, died, attacks}`. 대상·공격자는 `z.strictObject(occupantRefShape)`, 피해자 이벤트의 공격자만 `.nullable()`. 머리말에 수신 범위(공격자 본인·피해자·공격자와 피해자를 뺀 관찰자), correlationId 없음, 투명 관찰자 필터를 적는다(`fallEvents.ts` 선례).
-  - [ ] T4.4 — Add the three schemas to the server event union and protocol index exports
+  - [x] T4.4 — Add the three schemas to the server event union and protocol index exports
     - `events.ts` 유니온에 세 줄, `protocol/index.ts` export, `index.test.ts` 목록 갱신.
-  - [ ] T4.5 — Bump PROTOCOL_VERSION to develop value plus one and update version test
+  - [x] T4.5 — Bump PROTOCOL_VERSION to develop value plus one and update version test
     - 구현 전 `git show develop:packages/shared/src/protocol/version.ts`로 현재 값을 확인한다. 계획 작성 시점 값 40 → 41.
-  - [ ] T4.6 — Classify the new types in client errorLifetime and combatLogFilter tables
+  - [x] T4.6 — Classify the new types in client errorLifetime and combatLogFilter tables
     - `errorLifetime.ts`: `combat:pvpAttacked` true(본인 조작 결과, `combat:attacked` 선례), `combat:pvpReceived`·`combat:pvpObserved` false.
     - `combatLogFilter.ts`: 세 타입 모두 true, 머리말의 타입 수·목록 갱신.
     - 각 테스트 표(`errorLifetime.test.ts`·`combatLogFilter.test.ts`) 갱신.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/events.pvp.test.ts src/protocol/events.combat.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과
-  - [ ] `pnpm --filter client exec vitest run src/transport/errorLifetime.test.ts src/components/combatLogFilter.test.ts` 통과
-  - [ ] `grep -n 'PROTOCOL_VERSION = ' packages/shared/src/protocol/version.ts` 출력 값이 Story 시작 시점 develop 값 + 1이다(계획 작성 시점 기준 41)
-  - [ ] `grep -n "from './events.js'" packages/shared/src/protocol/pvpEvents.ts packages/shared/src/protocol/wireAttack.ts`가 exit 1로 아무것도 출력하지 않는다(순환 import 없음)
-  - [ ] `attacker: null` 허용이 `combat:pvpReceived`에만 있는지 단언하는 테스트가 있다
-  - [ ] `combat:attacked`·`combat:observed` 기존 스키마 테스트가 수정 없이 통과한다(`git diff --name-only HEAD -- packages/shared/src/protocol/events.combat.test.ts` 출력이 비어 있다)
-  - [ ] `pnpm type-check` 통과(server·client 포함)
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 `797` 이하다
-  - [ ] import 전용 6개 파일의 `git diff --name-only HEAD -- …`(Overview 공통 조건) 출력이 비어 있다
+  - [x] `pnpm --filter shared exec vitest run src/protocol/events.pvp.test.ts src/protocol/events.combat.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과
+  - [x] `pnpm --filter client exec vitest run src/transport/errorLifetime.test.ts src/components/combatLogFilter.test.ts` 통과
+  - [x] `grep -n 'PROTOCOL_VERSION = ' packages/shared/src/protocol/version.ts` 출력 값이 Story 시작 시점 develop 값 + 1이다(계획 작성 시점 기준 41)
+  - [x] `grep -n "from './events.js'" packages/shared/src/protocol/pvpEvents.ts packages/shared/src/protocol/wireAttack.ts`가 exit 1로 아무것도 출력하지 않는다(순환 import 없음)
+  - [x] `attacker: null` 허용이 `combat:pvpReceived`에만 있는지 단언하는 테스트가 있다
+  - [x] `combat:attacked`·`combat:observed` 기존 스키마 테스트가 수정 없이 통과한다(`git diff --name-only HEAD -- packages/shared/src/protocol/events.combat.test.ts` 출력이 비어 있다)
+  - [x] `pnpm type-check` 통과(server·client 포함)
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 `797` 이하다
+  - [x] import 전용 6개 파일의 `git diff --name-only HEAD -- …`(Overview 공통 조건) 출력이 비어 있다
+- **Done**: b9dc85345861f0d1c56fcf9da70b1b629fdfdb12
 - **Commit**: `feat(shared): PvP 공격·피격·관찰 이벤트를 더하고 프로토콜 버전을 올린다`
   ```
   combat:pvpAttacked·combat:pvpReceived·combat:pvpObserved를 더한다.
