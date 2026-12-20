@@ -57,6 +57,7 @@ import {
   shopObservedEventSchema,
   shopResultEventSchema,
 } from './shopEvents.js'
+import { bankResultEventSchema } from './bankEvents.js'
 import {
   merchantListEventSchema,
   merchantObservedEventSchema,
@@ -525,6 +526,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   shopListEventSchema,
   shopResultEventSchema,
   shopObservedEventSchema,
+  // 은행 본인 결과(v42, bank-command-wiring D2) — action 판별 유니온, 수신 범위는 bankEvents.ts 머리말이 담당한다.
+  bankResultEventSchema,
   // 몬스터 상점 선택 목록·본인 구입 결과·관찰자 통지(v34, monster-shop-purchase D3) — 수신 범위는
   // merchantEvents.ts 머리말이 담당한다.
   merchantListEventSchema,

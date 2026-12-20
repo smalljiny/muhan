@@ -45,6 +45,8 @@ export {
   shopResultEventSchema,
   shopObservedEventSchema,
 } from './shopEvents.js'
+export { bankCommandSchema, type BankCommand } from './bankCommands.js'
+export { bankResultEventSchema, type BankResultEvent } from './bankEvents.js'
 export {
   merchantListEventSchema,
   merchantResultEventSchema,

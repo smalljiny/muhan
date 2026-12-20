@@ -60,6 +60,7 @@ const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'world:fell',
   'shop:list',
   'shop:result',
+  'bank:result',
   'merchant:list',
   'merchant:result',
   'info:result',

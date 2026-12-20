@@ -65,6 +65,7 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'shop:list': false,
   'shop:result': false,
   'shop:observed': false,
+  'bank:result': false,
   'merchant:list': false,
   'merchant:result': false,
   'merchant:observed': false,

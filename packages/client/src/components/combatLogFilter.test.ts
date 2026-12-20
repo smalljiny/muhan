@@ -48,6 +48,7 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'shop:list': false,
   'shop:result': false,
   'shop:observed': false,
+  'bank:result': false,
   'merchant:list': false,
   'merchant:result': false,
   'merchant:observed': false,
@@ -233,6 +234,7 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
   },
   'shop:list': { type: 'shop:list', items: [{ name: '단검', price: 10 }] },
   'shop:result': { type: 'shop:result', action: 'buy', item: '단검', amount: 10 },
+  'bank:result': { type: 'bank:result', action: 'balance', bankGold: 100 },
   'shop:observed': {
     type: 'shop:observed',
     action: 'repair',
