@@ -166,13 +166,13 @@
   따라 거르고, 거부는 원문으로 돌려준다. 프로토콜 버전을 37로 올린다. (#202)
   ```
 
-### [ ] Story 4: 누구·사용자검색 결과를 원본 열 배치로 그린다
+### [x] Story 4: 누구·사용자검색 결과를 원본 열 배치로 그린다
 - **Type**: tdd
 - **Goal**: 클라이언트가 who·whois `info:result`를 원본 `printf` 형식(EUC-KR 바이트 폭, `%-4.4s` 자르기)의 머리줄·구분선·행·꼬리말 한 행으로 그린다.
 - **Tasks**:
-  - [ ] T4.1 — Write failing tests for truncLegacy
+  - [x] T4.1 — Write failing tests for truncLegacy
     - 새 파일 `packages/client/src/components/legacyPad.test.ts`에 `truncLegacy('권법가', 4) === '권법'`, `truncLegacy('운영자', 4) === '운영'`, `truncLegacy('abc', 4) === 'abc'`, `truncLegacy('a권법', 4) === 'a권'`(반쪽 글자는 버린다, P6), `padLegacy(truncLegacy('a권법', 4), 4) === 'a권 '`, `truncLegacy('', 4) === ''`
-  - [ ] T4.2 — Write failing tests for describeWhoEvent
+  - [x] T4.2 — Write failing tests for describeWhoEvent
     - 새 파일 `packages/client/src/components/describeWhoEvent.test.ts`. 기대 문자열은 `padLegacy`·`truncLegacy`·`CLASS_LABELS`·`RACE_LABELS`·`levelTitle`로 조립하지 않고 리터럴로 적어 형식을 고정한다(표 값은 Story 1 원문)
     - 상세(wide): 머리줄 `%-13s     레벨  %-4s %-8s %-6s %-32s`(사용자·직업·종족·패거리·칭호), 구분선 `-`×70, 행 `{이름 %-13s}{(*)|공백3} [{레벨}] {직업 %-4.4s} {종족 %-8s} {패거리} {칭호}`
       - 레벨 5 → `[ 05 ]`, 레벨 100 → `[100 ]`
@@ -183,22 +183,23 @@
     - 꼬리말: 행 뒤 빈 줄 하나, 보이는 수 2 → `총 2명의 사용자가 무한대전을 이용하고 있습니다.`, 1 → `당신 혼자서 외로이 무한대전을 이용하고 있습니다.`, 0 → `총 0명의 …`(빈 목록은 머리줄·구분선·빈 줄·꼬리말)
     - 사용자검색: 머리줄 `%-18s  %-4s [레벨] %-4s %-20s  %-10s`(사용자·성별·직업·칭호·종족), 구분선 `-`×76, 행 `{이름 %-18s}  {' 남'|' 여' %-4s} [ {레벨 %02d} ] {직업 %-4.4s} {칭호 %-20s}  {종족 %-10s}`. 나이 열이 없다(D4)
     - 범위 밖 코드: 직업·종족 `?`, 칭호 빈 문자열로 그린다
-  - [ ] T4.3 — Add truncLegacy to legacyPad.ts
+  - [x] T4.3 — Add truncLegacy to legacyPad.ts
     - `packages/client/src/components/legacyPad.ts`에 `truncLegacy(text, width)`를 더한다(`legacyWidth`와 같은 폭 규칙, 넘치는 글자는 통째로 버림). 기존 `legacyWidth`·`padLegacy`는 바꾸지 않는다
-  - [ ] T4.4 — Implement describeWhoEvent.ts for who and whois results
+  - [x] T4.4 — Implement describeWhoEvent.ts for who and whois results
     - 새 파일 `packages/client/src/components/describeWhoEvent.ts`. `describeWho(event)`·`describeWhois(event)`를 export한다. 라벨은 `shared/protocol`에서 import한다(P1). 줄 배열을 `\n`으로 잇는다(P7)
     - 머리 주석에 원문 위치(c5:390-414·422-487·527-536)와 ANSI 색·전쟁 줄·나이 열을 재현하지 않는다는 점을 단다
-  - [ ] T4.5 — Delegate who and whois from describeInfoEvent
+  - [x] T4.5 — Delegate who and whois from describeInfoEvent
     - `describeInfoEvent.ts`의 Story 3 `return undefined` 앞에 `if (event.action === 'who') return describeWho(event)`·`if (event.action === 'whois') return describeWhois(event)`를 더한다. 기존 compare·status·time 문구는 바꾸지 않는다
     - `describeInfoEvent.test.ts`에 who·whois 이벤트가 `describeWhoEvent` 결과와 같은 문자열을 돌려주는 위임 케이스 2건을 더한다
-  - [ ] T4.6 — Verify the oracle, port, and generated data stay unchanged
+  - [x] T4.6 — Verify the oracle, port, and generated data stay unchanged
 - **Completion Criteria**:
-  - [ ] T4.1·T4.2의 새 테스트가 구현 전에 실패하는 것을 확인했다(RED)
-  - [ ] `pnpm --filter client test`가 exit 0이고 `truncLegacy` 단언 6건, `describeWhoEvent.test.ts`의 상세·압축(홀수 칸 포함)·꼬리말 세 경우·사용자검색·범위 밖 코드 케이스, `describeInfoEvent.test.ts` 위임 2건을 포함한다
-  - [ ] 기존 `padLegacy`를 쓰는 상점·몬스터 상점 문구 테스트(`describeShopEvent.test.ts`·`describeMerchantEvent.test.ts`)와 `describeInfoEvent.test.ts`의 compare·status·time 케이스가 기대값 변경 없이 통과한다
-  - [ ] `pnpm --filter client type-check`와 `pnpm --filter client lint`가 exit 0이다
-  - [ ] `grep -n "from 'shared'" packages/client/src/components/describeWhoEvent.ts`가 exit 1로 아무것도 출력하지 않는다(루트 `shared` 값 import 없음)
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world`가 비어 있다
+  - [x] T4.1·T4.2의 새 테스트가 구현 전에 실패하는 것을 확인했다(RED)
+  - [x] `pnpm --filter client test`가 exit 0이고 `truncLegacy` 단언 6건, `describeWhoEvent.test.ts`의 상세·압축(홀수 칸 포함)·꼬리말 세 경우·사용자검색·범위 밖 코드 케이스, `describeInfoEvent.test.ts` 위임 2건을 포함한다
+  - [x] 기존 `padLegacy`를 쓰는 상점·몬스터 상점 문구 테스트(`describeShopEvent.test.ts`·`describeMerchantEvent.test.ts`)와 `describeInfoEvent.test.ts`의 compare·status·time 케이스가 기대값 변경 없이 통과한다
+  - [x] `pnpm --filter client type-check`와 `pnpm --filter client lint`가 exit 0이다
+  - [x] `grep -n "from 'shared'" packages/client/src/components/describeWhoEvent.ts`가 exit 1로 아무것도 출력하지 않는다(루트 `shared` 값 import 없음)
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world`가 비어 있다
+- **Done**: f8273809e83febce9c6530163dcec1cd3509c650
 - **Commit**: `feat(client): 누구·사용자검색 결과를 원본 열 배치로 그린다`
   ```
   누구 상세·2열 압축 목록과 사용자검색 한 줄을 원본 printf 형식대로 그린다.
