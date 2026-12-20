@@ -187,11 +187,11 @@ pending은 save 계층이 검증 없이 보관한 원시 스냅샷(`unknown`)이
   - 스냅샷이 툼스톤 `{_id, deleted: true}`(`objectTombstoneSchema`)면 `ObjectRepository.deleteIfExists(id)` — **문서가 없어도 성공하는 멱등 삭제**다. 줍고 flush 전에 소비한 아이템처럼 한 번도 영속되지 않은 문서의 삭제도 오류 없이 끝나야 하므로, `IRepository`의 `deleteById`(0건이면 `DocumentNotFoundError`) 대신 이 메서드를 쓴다(`deleteById`는 인터페이스 계약대로 남아 있고 저장 라우트만 쓰지 않는다).
   - 아니면 `ObjectRepository.upsert(doc)`(replaceOne `{_id}`, upsert). 문서 검증은 저장소 upsert의 v2 경계가 담당한다([`persistence.md`](persistence.md)).
   - 이전의 `objectDeletions`(삭제 전용, `deleteById`, 없는 문서는 permanent 실패로 폐기) 라우트는 **없어졌다**. 갱신과 삭제가 서로 다른 키면 코얼레싱이 최초 삽입 위치를 유지하므로 같은 id의 upsert → delete → upsert에서 삭제가 마지막에 쓰이는 식으로 마지막 상태가 보장되지 않았다. 한 키로 합치면 같은 id의 갱신·삭제가 tracker에서 코얼레싱돼 **마지막 마킹이 이긴다**.
-  - 마킹 seam은 셋이다. `markObjectDirty(doc)`는 `objectSchema.parse` 출력(중첩 `contains`까지 새로 만든 값)을 스냅샷으로 넘긴다 — 라이브 인벤 객체를 그대로 넘기면 write 시점 상태가 영속되고 같은 키 재마킹이 같은 객체를 별칭하기 때문이다. `markObjectDeleted(id)`는 툼스톤을 `markDirtyRelocating`으로 마킹한다. `markObjectDirtyRelocating(doc)`(아이템 명령 묶음 전용)은 `markObjectDirty`와 같은 검증·새 스냅샷을 `markDirtyRelocating`으로 마킹한다(내용물이 빠지는 컨테이너, 아래 #224 D8). 셋 다 `_id` 형태 가드(비어 있지 않은 문자열)를 먼저 걸지만, 원시 `SaveEngine.markDirty('objects', …)` 직접 호출은 여전히 열려 있다.
+  - 마킹 seam은 셋이다. `markObjectDirty(doc)`는 `objectSchema.parse` 출력(중첩 `contains`까지 새로 만든 값)을 스냅샷으로 넘긴다 — 라이브 인벤 객체를 그대로 넘기면 write 시점 상태가 영속되고 같은 키 재마킹이 같은 객체를 별칭하기 때문이다. `markObjectDeleted(id)`는 툼스톤을 `markDirtyRelocating`으로 마킹한다. `markObjectDirtyRelocating(doc)`(아이템 명령 묶음 전용)은 `markObjectDirty`와 같은 검증·새 스냅샷을 `markDirtyRelocating`으로 마킹한다(내용물이 빠지는 컨테이너, 아래 #224 D8). 캐릭터 쪽에는 `markCharacterDirtyRelocating`이 있다. 아이템 명령 묶음(`assembleItemCommandDeps`)이 `createMarkCharacterDirty(markDirtyRelocating, now)`로 조립하고, 상점·몬스터 상점 deps가 참조 그대로 받는다(금화가 빠지는 캐릭터, #278). 셋 다 `_id` 형태 가드(비어 있지 않은 문자열)를 먼저 걸지만, 원시 `SaveEngine.markDirty('objects', …)` 직접 호출은 여전히 열려 있다.
 
 **아이템 명령의 objects 마킹(#224 D8)**: 버리기·넣기·꺼내기(`모두` 포함)도 같은 통합 라우트를 쓴다. 한 명령 안 호출 순서는 **더하는 쪽 먼저, 지우는 쪽 나중**이다. 중단되면 아이템이 사라지기보다 남는 쪽(복제 위험)을 택한 순서다. seam은 쪽에 따라 고른다.
-- **더하는 쪽**(아이템이 새로 생기는 곳) — 꺼내 새로 생긴 문서와 아이템이 들어간 소지·착용 컨테이너는 `markObjectDirty`(upsert, 일반 `markDirty`), 금화·경험치 보상은 `markCharacterDirty`.
-- **빠지는 쪽**(아이템이 없어지는 곳) — 소지품에서 빠지는 문서는 `markObjectDeleted`(툼스톤), 내용물이 빠지는 소지·착용 컨테이너는 `markObjectDirtyRelocating`(upsert). 둘 다 꼬리 이동 seam(`markDirtyRelocating`)이다.
+- **더하는 쪽**(아이템이 새로 생기는 곳) — 꺼내 새로 생긴 문서와 아이템이 들어간 소지·착용 컨테이너는 `markObjectDirty`(upsert, 일반 `markDirty`), 금화·경험치 보상은 `markCharacterDirty`. 상점 팔아·제물의 금화 가산도 더하는 쪽이라 일반 `markCharacterDirty`다.
+- **빠지는 쪽**(아이템이 없어지는 곳) — 소지품에서 빠지는 문서는 `markObjectDeleted`(툼스톤), 내용물이 빠지는 소지·착용 컨테이너는 `markObjectDirtyRelocating`(upsert), 상점 사·수리 성공의 금화 차감 캐릭터는 `markCharacterDirtyRelocating`. 셋 다 꼬리 이동 seam(`markDirtyRelocating`)이다.
 
 빠지는 쪽까지 일반 seam이면 순서가 깨진다. 일반 `markDirty`의 코얼레싱은 같은 flush에 이미 대기 중인 키의 **최초 삽입 자리**를 유지하므로, 내용물이 든 바닥 컨테이너를 주워(컨테이너 upsert 대기) 같은 flush 안에 꺼내면 "빈 컨테이너 → 새 문서(금화면 캐릭터)" 순으로 쓰이고 그 사이 중단 시 꺼낸 아이템이 어느 문서에도 없다. 꼬리 이동은 빠지는 쪽을 호출 시점, 곧 같은 명령의 더하는 쪽 뒤로 옮긴다(`ws/itemCommandDeps.ts`, 회귀 테스트 `ws/itemCommandMarkOrder.test.ts`).
 
@@ -201,6 +201,8 @@ pending은 save 계층이 검증 없이 보관한 원시 스냅샷(`unknown`)이
   - 줍기 → 넣기(아이템 X) → 꺼내기(X가 새 `_id` X′로 돌아옴): 시도 순서는 `X 툼스톤 → X′ → 컨테이너`다. 넣기가 남긴 "X가 든 컨테이너" 상태는 꺼내기의 빈 컨테이너로 코얼레싱돼 사라지므로 `X 툼스톤`과 `X′` 사이에 중단되면 X는 어느 문서에도 없다. 꼬리 이동 전(`컨테이너(빈) → X 툼스톤 → X′`)과 위험 창이 같다 — 꼬리 이동이 이 경우를 고치지는 않는다.
   - 넣기(X) → 같은 컨테이너에서 다른 아이템 Y 꺼내기: 컨테이너 키가 넣기의 더하는 쪽이면서 꺼내기의 빠지는 쪽이라 꼬리로 옮겨져 `X 툼스톤 → Y′ → 컨테이너`가 된다. `X 툼스톤` 뒤 중단 시 X가 없다(꼬리 이동 전에는 `컨테이너 → X 툼스톤 → Y′`로 Y가 없다 — 잃는 아이템만 바뀐다).
   - 꺼내기(Y, 컨테이너 A) → 꺼낸 Y′를 컨테이너 B에 넣기: Y′ upsert가 툼스톤으로 코얼레싱돼 `A → B → Y′ 툼스톤`이 되고 `A` 뒤 중단 시 Y가 없다.
+  - 상점 팔아(X) → 사(Y): 캐릭터 키가 팔아의 더하는 쪽이면서 사의 빠지는 쪽이라 꼬리로 옮겨져 `X 툼스톤 → Y → 캐릭터`가 된다. `X 툼스톤` 뒤 중단 시 X와 팔아의 금화 가산이 없다(고치기 전에는 `캐릭터 → X 툼스톤 → Y`로 Y가 없다 — 잃는 것만 바뀐다). 회귀 테스트 `ws/handlers/shopMarkOrder.test.ts`가 이 경계를 고정한다.
+  - 큐 단계 적체: 캐릭터 키가 앞 flush에서 이미 checkout돼 큐에 남아 있으면 꼬리 이동이 그 자리를 옮기지 못해, 금화가 빠진 캐릭터 write가 같은 명령의 물건 write보다 먼저 시도될 수 있다. 아래 후속 과제(쓰기 간 의존 순서)에 묶는다.
 
   위험 창은 "한 저장 주기(기본 120초) 안에 같은 아이템·컨테이너를 두 번 이상 옮기고, 그 flush 도중 해당 write 사이에 중단"이다. 완전히 막으려면 저장 엔진에 쓰기 간 의존 순서(또는 중간 상태를 버리지 않는 마킹)가 필요해 큐·스케줄러 설계가 바뀐다(후속 과제).
 - **두 write 사이 중단의 복제 창(수용 위험)**: 명령 하나 안의 순서가 지켜져도 두 write 사이에 프로세스가 죽으면 같은 아이템이 양쪽에 남을 수 있다(꺼낸 새 문서와 옛 내용물 그대로인 컨테이너, 보상을 받은 캐릭터와 지워지지 않은 아이템). 사라지는 쪽보다 덜 해로워 받아들인 D8의 대가이고 원자성·보상 트랜잭션은 없다.
@@ -219,6 +221,9 @@ pending은 save 계층이 검증 없이 보관한 원시 스냅샷(`unknown`)이
 | 소각(착용·무장) | `markObjectDeleted(아이템)` 1회 |
 | 튕김(무장·쥐기) | `markObjectDeleted(아이템)` 1회(아이템은 비영속 바닥으로 간다). 튕김(착용)은 상태가 그대로라 마킹이 없다 |
 | 착용 장비 조회 | 마킹 없음 |
+| 상점 사·몬스터 상점 구입(#278) | `markObjectDirty(새 문서)` → `markCharacterDirtyRelocating`(금화 차감, 꼬리 이동) |
+| 상점 팔아 | `markCharacterDirty`(금화 가산) → `markObjectDeleted(물건)` |
+| 상점 수리 성공·파손(#278) | 성공은 `markObjectDirty(물건)` → `markCharacterDirtyRelocating`(금화 차감, 꼬리 이동). 파손은 `markObjectDeleted(물건)`만(금화 불변) |
 | 플레이어 사망 장비 처리(#226) | `markCharacterDirty`(부활 문서) → 소지품으로 내린 문서마다 `markObjectDirty` → (바닥 투입이 성공했을 때만) 바닥으로 간 문서마다 `markObjectDeleted`. 지우는 쪽이 나중이고, 문서 단위로 격리한다. 투입이 던졌는데 툼스톤을 쓰면 아이템이 바닥에도 저장소에도 없어지므로 건너뛴다(다음 로그인에 소지품으로 돌아온다). 바닥 아이템은 비영속이다 |
 
 **착용 계열 마킹(#201, 입어·벗어·무장·쥐어)** — 아이템이 소지품 안에서 같은 문서의 `equipped`·`slot`만 바꾸므로 더하는 쪽·지우는 쪽 쌍이 없어 위 D8의 순서 제약이 걸리지 않는다. 바뀐 문서마다 `markObjectDirty`(일반 seam, upsert)만 부르고 한 명령이 문서를 옮기지 않는다. 캐릭터 문서는 바뀌지 않아 장비 처리는 `markCharacterDirty`를 부르지 않는다(은신 해제 헬퍼가 같은 명령에서 남기는 캐릭터 마킹은 장비 처리와 별개다). 소각·무장·쥐기 튕김은 소지품에서 문서가 빠지므로 `markObjectDeleted`(툼스톤, 꼬리 이동)다. 저장 전에 문서마다 `objectSchema`·유효 슬롯을 검사해 하나라도 실패하면 마킹 없이 `error{internal}`로 끝난다. 착용 상태(`equipped`·`slot`)는 objects 문서에 영속되고 저장 뒤 새 앱으로 재접속하면 그대로 유지된다. 마킹·순서 기준은 [`items-equipment.md`](items-equipment.md) §착용·벗기·무장·쥐기·장비 명령이다.

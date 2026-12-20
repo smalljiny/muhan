@@ -113,16 +113,16 @@
 
 ### 영속과 이벤트 순서
 
-금화·소지품 변경은 기존 write-behind 마킹(`markCharacterDirty`·`markObjectDirty`·`markObjectDeleted`)으로 영속한다. 은행 직접 쓰기 경로는 쓰지 않는다. 라이브 상태는 한 번의 register로 함께 바꾸고, 마킹은 "더하는 쪽 먼저" 순서로 부른다.
+금화·소지품 변경은 기존 write-behind 마킹(`markCharacterDirty`·`markCharacterDirtyRelocating`·`markObjectDirty`·`markObjectDeleted`)으로 영속한다. 은행 직접 쓰기 경로는 쓰지 않는다. 라이브 상태는 한 번의 register로 함께 바꾸고, 마킹은 "더하는 쪽 먼저" 순서로 부른다. 빠지는 쪽은 꼬리 이동 seam(`markDirtyRelocating`)으로 마킹한다. 팔아·수리 파손의 툼스톤(`markObjectDeleted`)과 사·수리 성공의 금화 차감 캐릭터(`markCharacterDirtyRelocating`)가 여기에 든다. `markCharacterDirtyRelocating`은 아이템 명령 묶음(`assembleItemCommandDeps`)이 조립하고 상점·몬스터 상점 deps가 참조 그대로 받는다([`save-policy.md`](save-policy.md) #224 D8).
 
 | 명령 | 등록·마킹 순서 | 이벤트 |
 |---|---|---|
-| 사 | 인벤 삽입 + 금화 차감을 한 번에 register → `markObjectDirty(새 문서)` → `markCharacterDirty` | `inventory:added`, `character:stats`, `shop:result` |
+| 사 | 인벤 삽입 + 금화 차감을 한 번에 register → `markObjectDirty(새 문서)` → `markCharacterDirtyRelocating`(꼬리 이동) | `inventory:added`, `character:stats`, `shop:result` |
 | 팔아 | 금화 가산 + 인벤 제거를 한 번에 register → `markCharacterDirty` → `markObjectDeleted` | `inventory:removed`, `character:stats`, `shop:result` |
-| 수리 성공 | 물건 갱신 + 금화 차감을 register → `markObjectDirty` → `markCharacterDirty` | `inventory:updated`, `character:stats`, `shop:result` |
+| 수리 성공 | 물건 갱신 + 금화 차감을 register → `markObjectDirty` → `markCharacterDirtyRelocating`(꼬리 이동) | `inventory:updated`, `character:stats`, `shop:result` |
 | 수리 파손 | 인벤 제거를 register(금화 불변) → `markObjectDeleted` | `inventory:removed`, `shop:result{broken}` |
 
-마킹 순서는 dirty 집합에 올리는 순서일 뿐이고, 캐릭터 문서와 물건 문서가 DB에 기록되는 순서는 보장하지 않는다(제약사항 참고).
+사·수리 성공은 이동·health-pulse·전투 통지·같은 명령의 은신 해제가 같은 flush에서 캐릭터 키를 먼저 남겨 두어도, 그 키를 꼬리로 옮겨 물건 write가 금화가 빠진 캐릭터 write보다 먼저 시도된다. 팔아의 금화 가산은 더하는 쪽이라 일반 `markCharacterDirty`다. 보장은 tracker 대기 단계에서 명령 하나 안의 순서에 한한다(제약사항 참고, 회귀 테스트 `ws/handlers/shopMarkOrder.test.ts`).
 
 ### 관찰 통지 (`notifyShopObservers`)
 
@@ -222,7 +222,7 @@ MPURIT(36) 몬스터가 파는 물건을 `선택`으로 보고 `구입`으로 �
 - 새 물건은 템플릿에서 소유 문서로 만든다(원본 `load_obj` → `add_obj_crt`). `instantiateObjectTemplate(template, id)` → `toOwnedObject(…, purchaseTransition)`다. 인챈트(`rand_enchant`)·값 변동은 하지 않고, 내용물도 넣지 않는다.
 - 방 상점의 `buyTransition`(OPERM2·OPERMT·OTEMPP 해제)은 적용하지 않는다. 원본 구입은 `load_obj` 결과를 그대로 `add_obj_crt`한다(D14). `purchaseTransition`은 flags를 그대로 돌려주는 항등 전이다.
 - 상태 변경은 방 상점 사와 같은 `applyBuy`를 쓴다. `applyBuy`는 선택 인자 `transition`(기본 `buyTransition`)을 받고, 구입은 `purchaseTransition`을 넘긴다. 사 동작은 기본값으로 바뀌지 않는다.
-- 등록·마킹 순서는 사와 같다: 인벤 삽입 + 금화 차감을 한 번에 register → `markObjectDirty(새 문서)` → `markCharacterDirty`. 두 문서의 DB 기록 순서는 보장하지 않는다(제약사항 참고).
+- 등록·마킹 순서는 사와 같다: 인벤 삽입 + 금화 차감을 한 번에 register → `markObjectDirty(새 문서)` → `markCharacterDirtyRelocating`(꼬리 이동). 캐릭터 키가 먼저 대기 중이어도 명령 하나 안에서는 새 문서 write가 금화 차감 write보다 먼저 시도된다. 보장 범위와 남은 위험은 방 상점과 같다(제약사항 참고).
 - 이벤트는 `inventory:added`, `character:stats`, `merchant:result`다.
 
 ### 관찰 통지 (`notifyMerchantObservers`)
@@ -247,7 +247,11 @@ MPURIT(36) 몬스터가 파는 물건을 `선택`으로 보고 `구입`으로 �
 
 ## 제약사항
 
-- **금화·물건 기록 순서 미보장(알려진 위험)** — 사·팔아·수리는 캐릭터 문서(금화)와 물건 문서를 따로 dirty 마킹하고, write-behind가 두 문서를 기록하는 순서는 보장되지 않는다. 두 기록 사이에 서버가 죽으면 금화와 물건이 어긋날 수 있다. 예를 들어 사에서 물건만 저장되고 금화 차감이 빠지거나, 팔아에서 금화만 가산되고 물건이 남는다. 코드는 바꾸지 않았고, 순서 보장(또는 한 트랜잭션 기록)은 후속 이슈로 다룬다.
+- **금화·물건 기록 순서의 보장 범위(#278)** — 사·팔아·수리는 캐릭터 문서(금화)와 물건 문서를 따로 dirty 마킹한다. 빠지는 쪽을 꼬리 이동으로 마킹하므로 tracker 대기 단계에서는 명령 하나 안의 시도 순서가 "더하는 쪽 → 빠지는 쪽"이다(사·수리는 물건 → 캐릭터, 팔아는 캐릭터 → 툼스톤). 그 밖은 막지 못한다(남은 위험).
+  - **같은 flush의 팔아(X) → 사(Y)**: 시도 순서가 `X 툼스톤 → Y → 캐릭터`다. 팔아의 캐릭터 자리가 사의 꼬리 이동으로 뒤로 가서, `X 툼스톤` 뒤에 중단되면 X는 없어지고 금화 가산도 빠진다. 고치기 전 순서(`캐릭터 → X 툼스톤 → Y`)에서는 Y가 없었다. 잃는 것만 바뀐다.
+  - **큐 단계 적체**: 이미 checkout돼 큐에 들어간 캐릭터 엔트리의 자리는 옮기지 못한다.
+  - **재시도 소진**: 한쪽 write가 재시도를 다 쓰고 폐기되면 두 문서가 어긋난다.
+  - **두 write 사이 중단의 복제**: 순서가 지켜져도 물건만 저장되고 금화 차감이 빠질 수 있다(물건을 공짜로 얻는 쪽). 금화만 빠지는 쪽보다 덜 해로워 받아들인다. 원자성·한 트랜잭션 기록은 없다.
 - **사 무게는 복제본 기준** — 무게 판정은 내용물을 뺀 복제본 무게로 한다. 오라클은 창고 원본(`weight_obj`, 내용물 포함) 무게로 판정한다. 창고에 내용물이 든 보따리가 있으면 오라클은 거부하고 이 구현은 받아들일 수 있다. 실제로 받는 물건(내용물 없음)의 무게와 맞추었다.
 - **사 무게는 은신 해제 전 엔트리로 잰다** — 판정은 해제 전 엔트리와 명령 시작 때 합성한 플래그를 쓴다. 은신 해제는 무게에 영향이 없어 결과는 같다.
 - **lucky 판매 관찰은 일반 문구** — `shop:observed`는 lucky를 싣지 않으므로, lucky 판매 관찰(c7:275, 두 칸 공백) 대신 일반 판매 관찰(c7:281) 문구 하나로 그린다.
@@ -261,7 +265,7 @@ MPURIT(36) 몬스터가 파는 물건을 `선택`으로 보고 `구입`으로 �
 - **몬스터 상점: 조사는 병기한다** — `%j`로 쓴 자리를 `이(가)`·`은(는)`으로, 클라이언트 표시의 이름 뒤 조사를 `이(가)`·`을(를)`로 쓴다. 원문이 `%M는`·`%M은`·`%m에게서`처럼 고정 조사로 쓴 문구는 그대로 둔다. 구입 "팔 물건 없음"은 원문 조사 코드가 `"0"`이라 `은(는)`이다(스펙 초안의 `이(가)`는 옮겨 적은 오류).
 - **몬스터 상점: 클라이언트 로컬 거부** — 범위 밖 서수는 서버로 가지 않으므로 서버 판정 앞 단계가 일어나지 않는다. 물건 인자가 없는 구입은 로컬 거부하지 않는다(D18, 클라이언트 입력 참고).
 - **몬스터 상점: 재고는 소진되지 않는다** — 원본처럼 템플릿을 무한 복제한다. 교환(MTRADE) 명령과 재입고는 없다.
-- **몬스터 상점: 금화·물건 기록 순서 미보장** — 방 상점과 같은 위험이 있다(첫 항목). 순서 보장은 #278이 다룬다.
+- **몬스터 상점: 금화·물건 기록 순서의 보장 범위** — 구입은 `applyBuy`를 공유하므로 방 상점 사와 같은 보장 범위와 남은 위험을 가진다(첫 항목).
 - **범위 밖** — 은행 명령(#275), `양도`(give), 물물교환(trade), 몬스터 상점 교환(MTRADE), 재고 소진·재입고, gold 상한값, 상점 방 바닥 상태 영속화, 서수 이름순 정렬(#142 divergence 유지).
 
 ## 관련 문서
@@ -272,7 +276,7 @@ MPURIT(36) 몬스터가 파는 물건을 `선택`으로 보고 `구입`으로 �
 - [`creature-spawn.md`](creature-spawn.md) — 몬스터 판매 목록 `carry`의 출처(템플릿·방 몬스터)
 - [`items-equipment.md`](items-equipment.md) · [`name-matching.md`](name-matching.md) · [`save-policy.md`](save-policy.md)
 - 오라클: `legacy/muhan/src/command7.c:139-338`, `command8.c:202-298`, `files1.c:90`(count_inv), `global.c:311-319`, `command10.c:484-650`(몬스터 상점 `purchase`·`selection`), `global.c:358-359`
-- 후속: #275 은행 명령, 금화·물건 기록 순서 보장(#278)
+- 후속: #275 은행 명령
 
 ## Decisions
 

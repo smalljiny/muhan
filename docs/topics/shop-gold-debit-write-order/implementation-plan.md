@@ -46,22 +46,22 @@
   상점 deps에 참조 그대로 넘긴다. liveWorldWiring.ts는 줄이 늘지 않는다.
   ```
 
-### [ ] Story 2: 사·수리 성공의 금화 차감을 꼬리 이동으로 마킹하고 순서 회귀 테스트 고정
+### [x] Story 2: 사·수리 성공의 금화 차감을 꼬리 이동으로 마킹하고 순서 회귀 테스트 고정
 - **Type**: tdd
 - **Goal**: `applyBuy`·`applyRepair`가 `register` → `markObjectDirty` → `markCharacterDirtyRelocating` 순서로 마킹해, 캐릭터 키가 먼저 대기 중이어도 실제 `DirtyTracker` checkout 순서가 `[objects, characters]`가 되게 한다.
 - **Tasks**:
-  - [ ] T2.1 — Add failing shopTrade unit tests for relocating gold debit mark
+  - [x] T2.1 — Add failing shopTrade unit tests for relocating gold debit mark
     - `packages/server/src/ws/handlers/shopTrade.test.ts`: `Call` 종류와 `fakeDeps`에 `markCharacterDirtyRelocating`을 더한다. `applyBuy`·`applyRepair`의 기대 순서를 `['register', 'markObjectDirty', 'markCharacterDirtyRelocating']`로 바꾸고 `markCharacterDirty`가 불리지 않음을 단언한다.
     - `applySell`(`['register', 'markCharacterDirty', 'markObjectDeleted']`)과 `applyRepairBroken`(`markCharacterDirty`·`markCharacterDirtyRelocating` 둘 다 호출 없음)이 그대로인지 단언한다.
-  - [ ] T2.2 — Add failing shop and merchant command mark assertions
+  - [x] T2.2 — Add failing shop and merchant command mark assertions
     - `packages/server/src/ws/handlers/shopCommand.buy.test.ts`의 성공 케이스 기대 marks를 `[['objectDirty', NEW_OBJECT_ID], ['characterRelocating', actor.characterId]]`로 바꾼다.
     - `shopCommand.repair.test.ts`의 수리 성공 기대 marks와 `merchantCommand.buy.test.ts`의 "markObjectDirty(새 문서) → …" 케이스도 같은 방식으로 바꾼다. 테스트 이름도 새 seam 이름으로 고친다.
     - 은신 해제가 남기는 `['character', id]`를 걸러 내는 기존 필터(`kind !== 'character'`)를 쓰는 거부 케이스는 바꾸지 않는다. 거부 케이스에서는 `characterRelocating`이 없어야 한다.
-  - [ ] T2.3 — Switch applyBuy and applyRepair to markCharacterDirtyRelocating
+  - [x] T2.3 — Switch applyBuy and applyRepair to markCharacterDirtyRelocating
     - `packages/server/src/ws/handlers/shopTrade.ts`: `ShopTradeDeps`의 Pick에 `'markCharacterDirtyRelocating'`을 더한다. `applyBuy`의 `deps.markCharacterDirty(characterId, character)`와 `applyRepair`의 `deps.markCharacterDirty(character._id, character)`를 `deps.markCharacterDirtyRelocating(...)`으로 바꾼다. `applyRepair`의 deps Pick도 `'markCharacterDirty'`를 `'markCharacterDirtyRelocating'`으로 바꾼다.
     - `applySell`·`applyRepairBroken`은 바꾸지 않는다.
     - 파일 헤더의 등록·마킹 표(사·수리 성공 행)와 "더하는 쪽 먼저" 문단을 고친다. 꼬리 이동이 툼스톤과 사·수리의 금화 차감에 적용된다는 것, 보장은 tracker 대기 단계와 명령 하나 단위라는 것을 적는다.
-  - [ ] T2.4 — Add DirtyTracker-backed shop mark order regression test
+  - [x] T2.4 — Add DirtyTracker-backed shop mark order regression test
     - 새 파일 `packages/server/src/ws/handlers/shopMarkOrder.test.ts`(선례 `ws/itemCommandMarkOrder.test.ts`). 실제 `DirtyTracker`를 쓰고 seam은 wiring과 같은 구성으로 만든다. `markCharacterDirty` = `createMarkCharacterDirty(tracker.markDirty 래퍼)`, `markCharacterDirtyRelocating` = `createMarkCharacterDirty(tracker.markDirtyRelocating 래퍼)`, `markObjectDirty` = `createMarkObjectDirty(markDirty)`, `markObjectDeleted` = `createMarkObjectDeleted(markDirtyRelocating)`. 이 seam들로 `setupShop`·`setupMerchant` harness의 deps를 덮어쓰고 handler를 만든다. 은신 해제 헬퍼가 같은 tracker에 마킹하도록 `h.markCharacterDirty.mockImplementation`도 tracker 기반 seam으로 바꾼다. 파일 상단에 harness가 요구하는 `../../character/flags.js` 부분 mock을 선언한다.
     - 케이스 (a) 사: 캐릭터 키를 tracker에 먼저 마킹한 뒤 사 → `checkout()` 순서가 `[upsert:<새 문서>, characters:<id>]`다.
     - 케이스 (b) 숨은 캐릭터 사(`hidden: true`, 미리 마킹 없음): 같은 명령의 은신 해제가 캐릭터를 먼저 마킹해도 순서가 `[upsert:<새 문서>, characters:<id>]`다.
@@ -70,14 +70,15 @@
     - 케이스 (e) 보장 경계, 같은 flush의 팔아(X) → 사(Y): 순서가 `[delete:X, upsert:Y, characters:<id>]`다(스펙 잔여 위험). 이 경우를 고치지 않는다는 점을 주석으로 남긴다.
     - (a)~(d)에서는 checkout된 characters snapshot의 `gold`가 차감 뒤 값인지도 단언한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/shopTrade.test.ts src/ws/handlers/shopMarkOrder.test.ts src/ws/handlers/shopCommand.buy.test.ts src/ws/handlers/shopCommand.repair.test.ts src/ws/handlers/shopCommand.sell.test.ts src/ws/handlers/merchantCommand.buy.test.ts`가 통과한다. T2.1·T2.2·T2.4의 사·구입·수리 기대는 T2.3 전에 실패했다(RED 확인).
-  - [ ] `shopMarkOrder.test.ts`가 (a) 사, (b) 숨은 캐릭터 사, (c) 몬스터 구입, (d) 수리 성공에서 checkout 순서 `[objects, characters]`를 단언하고, (e) 팔아 → 사에서 `[delete:X, upsert:Y, characters]`를 단언한다.
-  - [ ] `applySell`이 `markCharacterDirty` → `markObjectDeleted` 순서를 유지하고 `applyRepairBroken`이 캐릭터를 마킹하지 않음을 `shopTrade.test.ts`가 단언한다(팔아·수리 파손 보존).
-  - [ ] `grep -n 'markCharacterDirty(' packages/server/src/ws/handlers/shopTrade.ts`가 `applySell` 안의 호출 1줄에만 매치한다. `grep -c 'markCharacterDirtyRelocating(' packages/server/src/ws/handlers/shopTrade.ts`가 `2`를 출력한다.
-  - [ ] `pnpm --filter server test`, `pnpm --filter server type-check`, `pnpm --filter server lint`가 통과한다.
-  - [ ] `git diff --name-only $(git merge-base develop HEAD) -- packages/server/src/save`가 빈 출력이다(`SaveEngine`·`DirtyTracker`·`AsyncWriteQueue` 무변경).
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts`가 797 이하다.
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world packages/shared`가 빈 출력이다. `git diff --name-only $(git merge-base develop HEAD) -- legacy/muhan packages/port data/world packages/shared`도 빈 출력이다(`PROTOCOL_VERSION` 36 그대로).
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/shopTrade.test.ts src/ws/handlers/shopMarkOrder.test.ts src/ws/handlers/shopCommand.buy.test.ts src/ws/handlers/shopCommand.repair.test.ts src/ws/handlers/shopCommand.sell.test.ts src/ws/handlers/merchantCommand.buy.test.ts`가 통과한다. T2.1·T2.2·T2.4의 사·구입·수리 기대는 T2.3 전에 실패했다(RED 확인).
+  - [x] `shopMarkOrder.test.ts`가 (a) 사, (b) 숨은 캐릭터 사, (c) 몬스터 구입, (d) 수리 성공에서 checkout 순서 `[objects, characters]`를 단언하고, (e) 팔아 → 사에서 `[delete:X, upsert:Y, characters]`를 단언한다.
+  - [x] `applySell`이 `markCharacterDirty` → `markObjectDeleted` 순서를 유지하고 `applyRepairBroken`이 캐릭터를 마킹하지 않음을 `shopTrade.test.ts`가 단언한다(팔아·수리 파손 보존).
+  - [x] `grep -n 'markCharacterDirty(' packages/server/src/ws/handlers/shopTrade.ts`가 `applySell` 안의 호출 1줄에만 매치한다. `grep -c 'markCharacterDirtyRelocating(' packages/server/src/ws/handlers/shopTrade.ts`가 `2`를 출력한다.
+  - [x] `pnpm --filter server test`, `pnpm --filter server type-check`, `pnpm --filter server lint`가 통과한다.
+  - [x] `git diff --name-only $(git merge-base develop HEAD) -- packages/server/src/save`가 빈 출력이다(`SaveEngine`·`DirtyTracker`·`AsyncWriteQueue` 무변경).
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts`가 797 이하다.
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world packages/shared`가 빈 출력이다. `git diff --name-only $(git merge-base develop HEAD) -- legacy/muhan packages/port data/world packages/shared`도 빈 출력이다(`PROTOCOL_VERSION` 36 그대로).
+- **Done**: cf794e1ec0301e62ecffe3cfb4d14dc67d76d709
 - **Commit**: `fix(server): 상점 사·수리에서 금화 차감 write를 물건 write 뒤로 보낸다`
   ```
   applyBuy·applyRepair가 금화가 빠지는 캐릭터 문서를 꼬리 이동 seam으로
