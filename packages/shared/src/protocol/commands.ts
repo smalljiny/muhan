@@ -8,8 +8,13 @@ import {
   CHARACTER_NAME_MAX,
   COMMAND_TARGET_MAX,
 } from './payloads.js'
+import { clearOptionCommandSchema, setOptionCommandSchema } from './accountCommands.js'
+import { quitCommandSchema, saveCommandSchema } from './accountCommands.js'
 import { bankCommandSchema } from './bankCommands.js'
 import { prepareCommandSchema, pushCommandSchema, recallCommandSchema } from './movementCommands.js'
+
+// 설정 키 스키마는 accountCommands.ts로 옮겼다 — 기존 import 경로를 지키려고 재노출한다.
+export { optionKeySchema } from './accountCommands.js'
 
 /**
  * 감정표현 별칭(emote)의 상한 — 인바운드 chat:emote 전용이라 아웃바운드와 공유하지 않고 여기 둔다.
@@ -18,12 +23,6 @@ import { prepareCommandSchema, pushCommandSchema, recallCommandSchema } from './
  * 상한을 둔다(DoS 방어 floor).
  */
 const CHAT_EMOTE_MAX = 64
-
-/**
- * 설정·해제 명령과 설정 이벤트가 공유하는 설정 키 — 지금은 도망수치(`wimpy`) 하나다. 다른 키는 #206이
- * 이 enum에 더한다(D8). events.ts가 이 스키마를 가져다 써 키 목록의 단일 출처를 지킨다.
- */
-export const optionKeySchema = z.enum(['wimpy'])
 
 /**
  * 문 명령 종류 — 열어(open)·닫아(close)·잠궈(lock)·풀어(unlock)·따(pick)(오라클 command6.c:365-713).
@@ -73,10 +72,6 @@ function hasKeyOnlyForKeyedAction(command: DoorKeyFields): boolean {
   const hasKeyField = command.key !== undefined || command.keyOrdinal !== undefined
   return !hasKeyField || KEYED_DOOR_ACTIONS.has(command.action)
 }
-
-/** setOption value 범위 — 원본 인자가 C `long`(i386 32비트)이라 그 범위만 와이어에서 받는다(D9). */
-const INT32_MIN = -2147483648
-const INT32_MAX = 2147483647
 
 /**
  * 방 대상 지목 규칙 — 이름(`target`, 선택 `ordinal`)과 개체 id(`instanceId`) 중 **정확히 하나**를 싣는다.
@@ -677,22 +672,11 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   withTargetedItemUseRules(
     targetedItemUseBase('item:use').extend({ all: z.literal(true).optional() }),
   ).refine(hasNothingElseWithAll, { message: USE_ALL_MESSAGE }),
-  // 설정·해제 명령 — 원본 `설정 <키>`·`해제 <키>` 두 동사(global.c:294-295)를 키 하나를 받는 모양으로
-  // 옮긴다. setOption의 value 생략은 원본 인자 없음(val[1] = 1)이고, 범위는 원본 C long 32비트다(D9) —
-  // 16비트 잘림과 최소값 보정은 서버 해석(resolveWimpyThreshold)이 맡는다. clearOption은 인자를 받지
-  // 않는다. 결과는 상관 키 없는 상태 이벤트(character:options·character:optionCleared)이고, 거부
-  // (internal)만 error가 이 id를 correlationId로 반향한다.
-  z.strictObject({
-    type: z.literal('character:setOption'),
-    option: optionKeySchema,
-    value: z.int().min(INT32_MIN).max(INT32_MAX).optional(),
-    id: z.string().optional(),
-  }),
-  z.strictObject({
-    type: z.literal('character:clearOption'),
-    option: optionKeySchema,
-    id: z.string().optional(),
-  }),
+  // 설정·해제·끝·저장 명령(v46) — 규칙은 accountCommands.ts 머리말이 담당한다.
+  setOptionCommandSchema,
+  clearOptionCommandSchema,
+  quitCommandSchema,
+  saveCommandSchema,
   // 은행 명령(v42, bank-command-wiring D2) — action 판별 유니온, 규칙은 bankCommands.ts 머리말이 담당한다.
   bankCommandSchema,
   // 귀환·경계·눌러(v45, movement-command-extensions D10) — 규칙은 movementCommands.ts 머리말이 담당한다.

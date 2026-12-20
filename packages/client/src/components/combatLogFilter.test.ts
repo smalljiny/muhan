@@ -90,6 +90,9 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'character:stats': false,
   'character:options': false,
   'character:optionCleared': false,
+  'character:optionSet': false,
+  'session:farewell': false,
+  'character:saved': false,
 }
 
 // 타입별 와이어 이벤트 표본 — 매핑 타입이라 모든 타입을 빠짐없이, 해당 타입의 정확한 형태로 채워야 한다.
@@ -389,8 +392,11 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
   'item:bounced': { type: 'item:bounced', action: 'hold', itemName: '횃불' },
   'item:consumed': { type: 'item:consumed', action: 'drink', itemName: '회복약' },
   'character:stats': statsEvent(makeStats()),
-  'character:options': { type: 'character:options', wimpy: 30 },
+  'character:options': { type: 'character:options', wimpy: 30, familyRecall: false },
   'character:optionCleared': { type: 'character:optionCleared', option: 'wimpy' },
+  'character:optionSet': { type: 'character:optionSet', option: 'familyRecall', outcome: 'set' },
+  'session:farewell': { type: 'session:farewell' },
+  'character:saved': { type: 'character:saved' },
 }
 
 const ALL_TYPES = Object.keys(EXPECTED) as EventType[]

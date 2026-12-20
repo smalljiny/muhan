@@ -2,6 +2,7 @@
 // `!`로 시작하는 줄(직전 명령 반복, 범위 밖)·말하기·핸들러가 없는 동사는 passthrough로 돌려
 // 기존 echo 경로에 맡긴다(D5). #206의 다른 동사는 핸들러 표에 항목을 더해 얹는다.
 
+import { interpretAccountCommand } from './interpretAccountCommand.js'
 import { interpretBankCommand } from './interpretBankCommand.js'
 import { interpretDoorCommand } from './interpretDoorCommand.js'
 import { interpretEquipCommand } from './interpretEquipCommand.js'
@@ -58,6 +59,12 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['return_square', (parsed) => interpretMovementCommand('return_square', parsed)],
   ['prepare', (parsed) => interpretMovementCommand('prepare', parsed)],
   ['special', (parsed) => interpretMovementCommand('special', parsed)],
+  ['quit', (parsed) => interpretAccountCommand('quit', parsed)],
+  ['savegame', (parsed) => interpretAccountCommand('savegame', parsed)],
+  ['set', (parsed) => interpretAccountCommand('set', parsed)],
+  ['clear', (parsed) => interpretAccountCommand('clear', parsed)],
+  ['passwd', (parsed) => interpretAccountCommand('passwd', parsed)],
+  ['ply_suicide', (parsed) => interpretAccountCommand('ply_suicide', parsed)],
 ])
 
 const PASSTHROUGH: CommandLineInterpretation = { kind: 'passthrough' }

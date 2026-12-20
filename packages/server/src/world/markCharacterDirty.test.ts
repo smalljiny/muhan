@@ -352,6 +352,24 @@ describe('createMarkCharacterDirty', () => {
       expect(snap.chaos).toBe(false)
     })
 
+    it.each([false, true])('familyRecall %s를 스냅샷에 그대로 싣는다', (familyRecall) => {
+      const h = harness()
+
+      h.markCharacterDirty('char-1', makeCharacter({ familyRecall }))
+      const snap = h.snapshot()
+
+      expect(snap.familyRecall).toBe(familyRecall)
+    })
+
+    it('familyRecall 키가 없으면 스냅샷에 키를 만들지 않는다', () => {
+      const h = harness()
+
+      h.markCharacterDirty('char-1', makeCharacter())
+      const snap = h.snapshot()
+
+      expect('familyRecall' in snap).toBe(false)
+    })
+
     it('deletedAt은 같은 Date 참조를 유지한다(soft-delete 필드 — 라이브 in-place 변이 없음)', () => {
       const h = harness()
       const deletedAt = new Date('2026-07-29T00:00:00.000Z')
@@ -478,6 +496,7 @@ describe('createMarkCharacterDirty', () => {
         'dmInvisible',
         'experience',
         'family',
+        'familyRecall',
         'gender',
         'gold',
         'hidden',

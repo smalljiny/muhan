@@ -98,6 +98,8 @@ E3-2의 `ConnectionState` 핸들러 맵에 `delete` 상태를 더하고, create 
 
 `characterSelect` 선택 prompt에 `DELETE_SENTINEL` 옵션이 실린다. 답하면 `delete`로 전이: (1) 삭제 대상 select prompt → 대상 선택 시 조기 `assertOwnership`(clean early rejection), (2) 「찐짜로」 확인 prompt. 확인 reply.value가 **정확히 「찐짜로」**(trim·정규화 없는 raw 일치 — 「찐짜로 」는 취소)일 때만 `deleteCharacter`를 호출한다. 불일치(「뻥으로」 포함 그 외 전부)는 reject-retry가 아니라 **취소**로 `characterSelect` 복귀(원작 의미). 성공 시 `delete→characterSelect` 전이가 `listCharacters`를 재실행해 삭제 캐릭터를 자연 배제한다.
 
+**게임 안 `목매달기` 입력은 삭제 흐름이 아니다.** 월드 진입 뒤 명령 입력란의 `목매달기`는 와이어 명령이 없고 클라이언트가 송신 없이 `삭제되지 않았습니다. 캐릭터 삭제는 캐릭터 선택 화면에서 하십시요.`로 로컬 거부한다. 선택 화면의 삭제 흐름이 "찐짜로" 확인까지 이식했고, 게임 안 삭제 대화는 command 상태에서 FSM 삭제 상태로 가는 전이를 새로 만들어야 해 `sessionFsm.ts`를 바꾸기 때문이다(account-environment-commands D11). 원본의 첫 질문(비밀번호·확인)은 내지 않고 원본 미삭제 종결 문장(c5:727-729 "삭제되지 않았습니다.")으로 시작하는 안내만 한다.
+
 `deleteCharacter(accountId, characterId)` 포트 메서드는 **내부에서 `assertOwnership`을 재확인**한 뒤 `softDelete`한다(TOCTOU 방어 — 대상 선택과 확인 사이 sibling 세션이 소유를 바꾸는 레이스 차단). FSM 조기 assert와 어댑터 내부 assert는 이중 방어(중복 아님). 원작 비밀번호 확인(구현 방식)·`system("mv")` 셸 이동은 재현하지 않는다(셸 인젝션 표면 제거).
 
 ### async 마이그레이션·프레임 직렬화
@@ -115,7 +117,7 @@ emit 순서(예: characterSelect 진입 시 `session:characterList`가 select pr
 ## 제약사항
 
 - **세션 revocation·`banned` 강제는 하드닝 defer([#89](https://github.com/smalljiny/muhan/issues/89))** — `firebaseVerifier`는 `checkRevoked` 없이 서명·만료만 검증하므로 revoke된 세션이 자연 만료(최대 ~2주)까지 인증을 통과한다. `account.status='banned'`도 연결 게이트가 강제하지 않는다(setStatus 저장 경로는 존재). 둘 다 현재 트리거 불가한 잠복 갭이며, `checkRevoked=true`가 요구하는 서비스 계정 credential 프로비저닝과 함께 반영한다. banned 강제는 `validateSessionCookie` 본체에 두어야 하며 dedup 캐시 경로에 얹으면 재검증에서 건너뛴다.
-- **게임 비밀번호 없음** — 인증은 Firebase 세션쿠키가 담당(ADR D6). account/character 스키마·repository·로그·프로토콜 어디에도 게임 비밀번호를 저장·노출하지 않는다.
+- **게임 비밀번호 없음** — 인증은 Firebase 세션쿠키가 담당(ADR D6). account/character 스키마·repository·로그·프로토콜 어디에도 게임 비밀번호를 저장·노출하지 않는다. 게임 안 `암호` 입력도 와이어 명령이 없고, 클라이언트가 송신 없이 `암호가 변경되지 않았습니다. 암호는 로그인 계정에서 바꾸십시요.`로 로컬 거부한다(원본 c11:124-135 "암호가 변경되지 않았습니다."로 시작하는 안내, account-environment-commands D11·OQ3). 클라이언트 상수는 `ACCOUNT_LOCAL_REJECT.passwdGuide`·`suicideGuide`다.
 - **파생 스탯·HP/MP 계산은 #80 stats-core** — 생성은 base 스탯(종족 보정 포함)만 채우고, up_level·HP/MP 파생과 read-time clamp는 병렬 토픽이 담당한다. 요약 `level`은 dev 기본값 1.
 - **DM/빌더 권한 명령은 A13** — E5는 `role` 필드 + `assertRole` seam만 제공하고 실제 권한 게이트 명령(*delete 등)·모더레이션 도구는 별도 에픽이다.
 - **class/race 범위 코드 테이블 검증은 E6** — 생성 인터뷰는 gender·weapon·alignment·point-buy를 서버 검증하나 class는 `port/templates.js` 코드 테이블 대조 전까지 자유값이다.

@@ -10,6 +10,7 @@ import { assembleInfoDeps } from './infoDeps.js'
 import { resolveNoSpeakerName, type GameCommandDeps } from './router.js'
 import { createMoveDeps } from './moveWiring.js'
 import { assemblePrepareDeps, assemblePushDeps, assembleRecallDeps } from './movementCommandDeps.js'
+import { assembleQuitDeps, assembleSaveDeps } from './accountCommandDeps.js'
 
 /** 명령 deps 조립이 읽는 라이브 월드 묶음 필드. */
 export type CommandDepsWiring = Pick<
@@ -95,5 +96,7 @@ export function buildGameCommandDeps(
     recall: assembleRecallDeps(wiring.moveDeps, wiring.attackDeps),
     prepare: assemblePrepareDeps(wiring.moveDeps, wiring.attackDeps),
     push: assemblePushDeps(wiring.moveDeps, wiring.itemDeps),
+    quit: assembleQuitDeps(wiring.moveDeps, wiring.attackDeps),
+    save: assembleSaveDeps(wiring.moveDeps, wiring.attackDeps),
   }
 }

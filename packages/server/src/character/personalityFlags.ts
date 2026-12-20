@@ -17,6 +17,9 @@ import { F_SET, PHIDDN, PDMINV, PWIMPY, PCHAOS, PFAMIL } from '../world/hexFlags
  * | `chaos` | PCHAOS(28) | `chaos === true` |
  * | `family` | PFAMIL(55) | `family != null` |
  *
+ * 패거리 귀환(`familyRecall`, PFRTUN 58)은 갱신 seam(`setFamilyRecall`)만 여기 두고 hex 비트로는 내보내지
+ * 않는다 — 읽는 곳이 귀환 목적지(`world/recall.ts`) 하나뿐이라 합성 대상이 아니다(스펙 §3.7).
+ *
  * 은신만 절대 틱 타이머다(오라클 300초 자동 해제, D4). 만료된 `hidden`은 지우지 않고 비트만 내지
  * 않는다(buffs 선례). 필드가 없거나 null/false면 꺼짐이다.
  *
@@ -141,4 +144,15 @@ export function setFamily(c: Character, id: number | null): Character {
   if (id === null) return { ...c, family: null }
   assertIntAtLeast('id', id, 1)
   return { ...c, family: { id } }
+}
+
+/**
+ * 패거리 귀환(PFRTUN)을 켜거나 끈다. 끄기는 키를 지우지 않고 `false`를 대입한다(D3·D7).
+ *
+ * 호출처는 설정·해제 핸들러(`ws/handlers/options.ts`)다. 켜기 자격(`family != null`, 원본 c5:943-949)은
+ * 호출자 책임이다 — 이 함수는 패거리 여부를 보지 않는다. 패거리 탈퇴·해체 때 이 값을 끄지 않는다(원본
+ * player.c:72-76은 PFAMIL만 끄고 PFRTUN을 남긴다). 귀환 목적지(`world/recall.ts` `recallDestination`)만 읽는다.
+ */
+export function setFamilyRecall(c: Character, on: boolean): Character {
+  return { ...c, familyRecall: on }
 }

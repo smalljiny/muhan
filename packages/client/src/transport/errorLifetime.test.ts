@@ -70,6 +70,9 @@ const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'world:stealthFailed',
   'character:options',
   'character:optionCleared',
+  'character:optionSet',
+  'session:farewell',
+  'character:saved',
 ]
 
 const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [

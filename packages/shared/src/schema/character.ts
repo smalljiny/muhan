@@ -177,6 +177,8 @@ export const characterSchema = z.strictObject({
     .strictObject({ id: z.int().min(1) })
     .nullable()
     .optional(),
+  // PFRTUN(58) 패거리 귀환 — 키 부재 = 꺼짐, 끄기는 false 대입(D7). 귀환 목적지만 읽는다.
+  familyRecall: z.boolean().optional(),
   // 마지막 접속 틱(선택) — 오라클 lasttime[LT_HOURS].ltime. 스냅샷마다 찍고 hydrate 보정에 쓴다.
   lastSeenTick: z.int().min(0).optional(),
 })

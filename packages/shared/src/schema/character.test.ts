@@ -568,6 +568,27 @@ describe('characterSchema 성격 플래그', () => {
   })
 })
 
+describe('characterSchema familyRecall (PFRTUN 패거리 귀환)', () => {
+  it('키가 없는 문서를 통과시키고 파싱 결과에 키를 만들지 않는다 (backfill·.default 없음)', () => {
+    const result = characterSchema.safeParse(validCharacter())
+    expect(result.success).toBe(true)
+    if (result.success) expect('familyRecall' in result.data).toBe(false)
+  })
+
+  it.each([true, false])('familyRecall %s를 그대로 왕복한다', (familyRecall) => {
+    const result = characterSchema.safeParse({ ...validCharacter(), familyRecall })
+    expect(result.success).toBe(true)
+    if (result.success) expect(result.data.familyRecall).toBe(familyRecall)
+  })
+
+  it.each([
+    ["문자열 'yes'", 'yes'],
+    ['숫자 1', 1],
+  ])('boolean이 아닌 값을 거부한다: %s', (_label, familyRecall) => {
+    expect(characterSchema.safeParse({ ...validCharacter(), familyRecall }).success).toBe(false)
+  })
+})
+
 describe('characterSchema upDmg (PUPDMG 잠력격발)', () => {
   it('키가 없는 문서를 통과시키고 파싱 결과에 키를 만들지 않는다 (backfill·.default 없음)', () => {
     const result = characterSchema.safeParse(validCharacter())

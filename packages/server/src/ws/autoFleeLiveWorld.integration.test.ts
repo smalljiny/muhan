@@ -377,7 +377,7 @@ describe('자동 도주 — 설정 직후 새 임계값 (G2)', () => {
     const stateBefore = h.state(A)
 
     expect(runOption(h, { type: 'character:setOption', option: 'wimpy', value: hpAfter })).toEqual([
-      { type: 'character:options', wimpy: hpAfter },
+      { type: 'character:options', wimpy: hpAfter, familyRecall: false },
     ])
     expect(h.state(A)).toBe(stateBefore) // 전투상태를 다시 조립하지 않는다(D6).
 

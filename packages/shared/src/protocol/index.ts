@@ -50,6 +50,19 @@ export {
   shopResultEventSchema,
   shopObservedEventSchema,
 } from './shopEvents.js'
+export {
+  setOptionCommandSchema,
+  clearOptionCommandSchema,
+  quitCommandSchema,
+  saveCommandSchema,
+} from './accountCommands.js'
+export {
+  characterOptionsEventSchema,
+  characterOptionClearedEventSchema,
+  characterOptionSetEventSchema,
+  sessionFarewellEventSchema,
+  characterSavedEventSchema,
+} from './accountEvents.js'
 export { bankCommandSchema, type BankCommand } from './bankCommands.js'
 export {
   recallCommandSchema,

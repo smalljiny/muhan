@@ -4,6 +4,7 @@ import fc from 'fast-check'
 import { clientCommandSchema } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
 import { ITEM_LOCAL_REJECT } from './interpretItemCommand.js'
+import { ACCOUNT_LOCAL_REJECT } from './interpretAccountCommand.js'
 import { interpretCommandLine } from './interpretCommandLine.js'
 import { EQUIP_LOCAL_REJECT } from './interpretEquipCommand.js'
 import { MERCHANT_LOCAL_REJECT } from './interpretMerchantCommand.js'
@@ -13,6 +14,7 @@ const REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(ITEM_LOCAL_RE
 const EQUIP_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(EQUIP_LOCAL_REJECT))
 const SHOP_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(SHOP_LOCAL_REJECT))
 const MERCHANT_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(MERCHANT_LOCAL_REJECT))
+const ACCOUNT_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(ACCOUNT_LOCAL_REJECT))
 
 const WEAR_NOT_CARRIED_PREFIX = '당신은 '
 const WEAR_NOT_CARRIED_SUFFIX = '을(를) 가지고 있지 않습니다.'
@@ -79,6 +81,7 @@ function assertWellFormed(line: string): void {
         EQUIP_REJECT_MESSAGES.has(result.message) ||
         SHOP_REJECT_MESSAGES.has(result.message) ||
         MERCHANT_REJECT_MESSAGES.has(result.message) ||
+        ACCOUNT_REJECT_MESSAGES.has(result.message) ||
         isWearNotCarriedMessage(result.message),
     ).toBe(true)
   }

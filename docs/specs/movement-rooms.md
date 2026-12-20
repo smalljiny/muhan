@@ -30,7 +30,7 @@ E4-1a 런타임 뼈대(1Hz `WorldClock`·타이머 주입 확장 지점(seam)·g
 | `findExit` | `packages/server/src/world/findExit.ts` | 문 명령의 출구 이름 접두·서수 해석(오라클 `find_ext`) |
 | `checkRoomExits` | `packages/server/src/world/checkExits.ts` | 방 입장 시 그 방 출구의 자동 재잠금/재닫힘(순수 함수) |
 | `createRoomChannelAdapter` | `packages/server/src/ws/roomChannelAdapter.ts` | `ChannelPort` 실 구현 — 방 멤버 동기 fan-out |
-| `judgeRecall`·`RECALL_ROOM_ID` | `packages/server/src/world/recall.ts` | 귀환 순수 판정(전투 → 광장 → 도력 박탈 여부)과 목적지 1001 |
+| `judgeRecall`·`RECALL_ROOM_ID` | `packages/server/src/world/recall.ts` | 귀환 순수 판정(전투 → 광장 → 도력 박탈 여부)과 목적지 `recallDestination`(패거리귀환이면 3300 + 패거리 번호, 아니면 1001) |
 | `judgePrepare`·`prepareInterval`·`clearsPrepareOnArrival` | `packages/server/src/world/trapPrepare.ts` | 경계 판정(이미 경계 → 대기)·대기 간격·도착 해제 함정 번호 규칙(순수) |
 | `clearPrepareOnArrival`·`setTrapPrepare` | `packages/server/src/character/trapPrepare.ts` | 캐릭터 문서 `trapPrepare`의 불변 갱신 |
 | `createRecallHandler`·`createPrepareHandler`·`createPushHandler` | `packages/server/src/ws/handlers/recall.ts`·`prepare.ts`·`push.ts` | `world:recall`·`world:prepare`·`world:push` 핸들러(조립은 `ws/movementCommandDeps.ts`) |
@@ -252,17 +252,17 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 
 1. `now`를 1회 읽고 라이브 엔트리·출발 방을 해석한다. 없으면 `error{internal}`.
 2. `judgeRecall({ fighting: isFightingInRoom(source, id), roomId, level, classId })` — 원본 순서대로 전투 중이면 `당신은 싸우고 있는 중입니다!!`, 이미 1001이면 `당신은 이미 광장에 와 있습니다!`를 `error{rule_rejected}`로 거부한다. 원본 3단계 그룹 게이트(`command1.c:787-796`)는 두지 않는다 — 포트에 그룹 상태가 없다. 그룹을 이식하는 토픽이 이 자리에 넣는다.
-3. 목적지 `resolveRoom(1001)`. 없으면 어떤 상태도 바꾸기 전에 `error{internal}`이다(원본은 로드 실패를 검사하지 않는다).
+3. 목적지 `resolveRoom(recallDestination(character))`. 해석하지 못하면(예: 패거리 16 → 3316은 데이터에 없다) 어떤 상태도 바꾸기 전에 `error{internal}`이다(원본은 로드 실패를 검사하지 않는다).
 4. `level > 20 && class < INVINCIBLE`이면 도력을 빼앗는다. 라이브 엔트리를 다시 읽어 전투상태 hp·mp를 얹고 `mpCurrent: 0`으로 바꾼 문서를 `commitRefreshedCharacter`로 확정한다. 세션 중 mp의 기준 상태는 전투상태라 문서만 바꾸면 다음 flush가 옛 mp로 덮는다.
 5. 출발 방 관찰자에게 `world:recallObserved{vanished}`("님이 갑자기 사라집니다!").
-6. `relocateOccupant(tryMoveDeps, source, plaza, actor, { exitless: true })` — 출구 없는 재배치(초인의 돌 선례). 출발 방 `exited`, 도착 방 `entered`(announce는 PDMINV·PHIDDN 억제), 활성화·상주 리스폰·문 재닫힘 훅이 돈다. `entered`의 "님이 도착하였습니다."가 원본 8단계(`add_ply_rom`)다.
+6. `relocateOccupant(tryMoveDeps, source, destination, actor, { exitless: true })` — 출구 없는 재배치(초인의 돌 선례). 출발 방 `exited`, 도착 방 `entered`(announce는 PDMINV·PHIDDN 억제), 활성화·상주 리스폰·문 재닫힘 훅이 돈다. `entered`의 "님이 도착하였습니다."가 원본 8단계(`add_ply_rom`)다.
 7. 도착 방 관찰자에게 `world:recallObserved{appeared}`("님이 갑자기 자욱한 연기와 함께 나타났습니다!").
-8. 라이브 엔트리를 **다시 읽어** `currentRoom = 1001` 새 문서를 register·마킹한다(재배치 훅이 엔트리를 교체했을 수 있다 — 도망 선례). 재조회가 실패하면 `error{internal}`이고 점유 이동·방송은 되돌리지 않는다(조립 오류 한정).
-9. 반환은 `world:recalled{mpDrained}` → (박탈이면) `character:stats` → `world:room`(1001, 시야 게이트 포함)이다.
+8. 라이브 엔트리를 **다시 읽어** `currentRoom = 목적지 방 번호` 새 문서를 register·마킹한다(재배치 훅이 엔트리를 교체했을 수 있다 — 도망 선례). 재조회가 실패하면 `error{internal}`이고 점유 이동·방송은 되돌리지 않는다(조립 오류 한정).
+9. 반환은 `world:recalled{mpDrained}` → (박탈이면) `character:stats` → `world:room`(목적지 방, 시야 게이트 포함)이다.
 
 관찰 통지(5·7)는 행위자 flags에 PDMINV가 있으면 보내지 않는다(원본 `command1.c:808,816`). 투명(PINVIS) 행위자는 PDINVI가 없는 관찰자에게 보내지 않고(원본 "누군가" 마스킹 대신 노출만 막는다), 은신(PHIDDN) 행위자는 원본대로 보낸다 — 숨은 사람도 이름이 알려진다. 행위자 flags는 1단계 시각으로 1회 합성한 값을 두 통지가 함께 쓴다. 귀환은 은신·투명을 풀지 않고 `trapPrepare`도 건드리지 않는다(원본 귀환은 `check_traps`를 부르지 않는다).
 
-목적지는 항상 1001이다. 원본 PFRTUN(패거리 귀환, `3300 + 패거리 번호`) 분기는 이식하지 않았다 — 포트에 PFRTUN 표현과 writer가 없다. `설정·해제 패거리귀환`을 연결하는 토픽이 writer와 함께 넣는다. 경험치 감소는 원본에서 주석 처리돼 있어 없다.
+목적지는 `recallDestination`이 정한다(원본 `command1.c:811-814`). 문서 `familyRecall`(PFRTUN)이 켜져 있으면 `3300 + (family?.id ?? 0)`, 아니면 광장 1001이다(`FAMILY_RECALL_BASE_ROOM = 3300`). `familyRecall`은 `설정·해제 패거리귀환`이 켜고 끈다([character-flags.md](character-flags.md)). 단계 2의 "이미 광장" 판정은 목적지 계산보다 먼저이고 현재 방이 1001인지만 본다 — 1001에서 패거리귀환이 켜져 있어도 거부한다. 이미 자기 패거리 방(예: 3301의 패거리 1)에 있어도 특례가 없어 `relocateOccupant`가 같은 방에 다시 들어가고, 사라짐·나타남 통지와 presence `exited`·`entered`, `onRoomLeft`→`onRoomEntered`가 각 1회 난다(원본 `del_ply_rom`→`add_ply_rom`과 같다). 경험치 감소는 원본에서 주석 처리돼 있어 없다.
 
 ### 경계와 도착 해제 (`world/trapPrepare.ts`·`ws/handlers/prepare.ts`)
 
@@ -431,7 +431,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 | hp 출처·동기화: `PlayerCombatState.hpCurrent`를 읽고 부상도 in-place로 깎은 뒤 `applyVitals`로 라이브 문서에 되쓴다. 전투상태가 없으면 등반 판정이 걸리는 이동만 `error{internal}`이고 그 밖의 이동은 영향 없다 | health-pulse가 전투상태를 입력으로 삼고 결과를 전투상태에 먼저 쓴 뒤 문서로 되쓴다. 라이브 문서만 깎으면 다음 pulse·전투가 전투상태 값으로 덮어 피해가 사라진다. 전투상태는 place/release가 라이브 엔트리와 짝으로 관리하므로 없는 것은 불변식 위반이고, 새로 만들지 않는 선례(`refreshCombatState`)를 따른다 |
 | 의존 조립 위치: `ws/moveWiring.ts` `createMoveDeps`가 `attackDeps`에서 `fall` 의존을 합성하고 `liveWorldWiring`은 타입만 쓴다 | `liveWorldWiring`의 이동 의존이 사망 seam보다 먼저 만들어진다. 도망 의존 합성(`fleeWiring`)과 같은 방식이다 |
 | 눌러의 조합 자물쇠: 이식하지 않는다. 인자·지목·비 SP_COMBO 거부까지만 옮기고, SP_COMBO를 지목하면 `error{internal}` + 로그로 격리한다. 실데이터 테스트가 인스턴스 0개를 고정한다 | SP_COMBO 인스턴스가 원본 as-shipped(`perm_obj` 포함)와 포트 어디에도 없다. `combo_box`는 세션 버퍼·HP 피해와 사망·출구 잠금 해제를 함께 건드려 도달 불가 코드치고 크다. 조용한 무시 대신 internal로 두어 데이터가 바뀌면 바로 드러난다 |
-| 귀환 목적지: 항상 1001이다. PFRTUN 분기(`3300 + 패거리 번호`)는 `설정·해제 패거리귀환`을 연결하는 토픽이 writer와 함께 넣는다 | 포트에 PFRTUN 표현과 writer가 없어 분기가 도달하지 않는다. writer 없이 필드만 만들면 테스트가 픽스처로만 가능하다 |
+| 귀환 목적지: `recallDestination` — `familyRecall`이면 `3300 + (family?.id ?? 0)`, 아니면 1001이다. "이미 광장" 판정이 먼저이고 같은 방 귀환에 특례를 두지 않는다 (#206) | 원본 PFRTUN 분기(`command1.c:811-814`)를 `설정·해제 패거리귀환` writer와 함께 넣었다. 원본도 같은 방에 다시 들어가 문구가 모두 나간다 |
 | 귀환 그룹 게이트: 판정 단계를 두지 않고 `world/recall.ts` 주석에 원본 단계와 이유를 적는다. 그룹(`따라`·`그룹`)을 이식하는 토픽이 이 자리에 넣는다 | 포트에 그룹 상태가 없다. 항상 거짓인 술어를 두면 그룹 토픽이 이 자리를 놓쳐도 테스트가 통과한다 |
 | 귀환 이동과 관찰 문구: 재배치는 `relocateOccupant` 출구 없는 문맥이다. 원본 문구는 관찰 이벤트 `world:recallObserved{vanished\|appeared}`로 보내고 presence에 새 변화 종류를 만들지 않는다 | presence 스키마는 점유자 목록 갱신의 단일 경로이고 변화 종류를 늘리면 클라이언트 목록 로직·은신 수신 규칙을 함께 고쳐야 한다. 원본도 목록 변화와 귀환 문구를 따로 낸다 |
 | 관찰 통지 가시성: 귀환 두 문구는 PDMINV면 보내지 않는다. 경계 문구는 PDMINV를 보지 않는다. 투명 행위자는 PDINVI가 없는 관찰자에게 보내지 않는다. 은신 행위자는 원본처럼 보낸다 | 원본 판정 그대로다(`command1.c:808,816`, `command9.c:465`). 투명 생략은 원본 "누군가" 마스킹 대신 노출만 막는 선례, 은신 노출은 원본 우선 선례다 |
@@ -444,5 +444,5 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 | 귀환·경계·눌러 조립 위치: deps는 `ws/movementCommandDeps.ts`의 `assemble*`가 기존 인스턴스를 참조 그대로 실어 만들고 `commandRegistryDeps.ts`가 부른다. 라이브 월드 조립·세션 FSM 모듈은 바꾸지 않는다 | 문·상점·은행 선례이고, 새 원재료(굴림·저장소)가 없어 조립이 참조 복사로 끝난다 |
 | 귀환·경계·눌러 클라이언트 입력: 명령 입력란 해석만 더하고 버튼·폼은 더하지 않는다 | 세 명령 모두 인자가 없거나 지목 하나라 입력란으로 충분하다 |
 | 눌러 지목 규칙: `resolveCarriedObject`(미착용 → 착용) 뒤 `resolveRoomItem`을 쓴다. 서수가 와이어 범위 밖이면 클라이언트가 "그같은 물건이 없습니다."로 로컬 거부한다 | 원본 `special_obj` 지목(`special1.c:37-58`)이 연구의 2단 탐색 + 방 바닥과 같다 |
-| 귀환 목적지 미해석: 1001이 그래프에 없으면 어떤 상태도 바꾸기 전에 `error{internal}`을 돌려준다 | 원본은 로드 실패를 검사하지 않아 정의되지 않은 동작이다. 조립 오류로 보고 격리한다 |
+| 귀환 목적지 미해석: 목적지 방(1001 또는 패거리 방)이 그래프에 없으면 어떤 상태도 바꾸기 전에 `error{internal}`을 돌려준다 | 원본은 로드 실패를 검사하지 않아 정의되지 않은 동작이다. 조립 오류로 보고 격리한다 |
 | 경계와 실명: 실명이면 대기를 쓰고 두 문구를 내되 `active`를 켜지 않는다 | 원본 순서(`command9.c:461-469`)가 그렇다. 실명은 `composeCharacterFlags`의 PBLIND로 판정한다 |

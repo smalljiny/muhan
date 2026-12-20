@@ -8,6 +8,7 @@ import {
   setChaos,
   setWimpy,
   setFamily,
+  setFamilyRecall,
 } from './personalityFlags.js'
 import { F_ISSET } from '../world/hexFlags.js'
 import { CURRENT_CHARACTER_SCHEMA_VERSION } from '../repo/characterBackfill.js'
@@ -174,6 +175,22 @@ describe('성격 플래그 갱신 seam', () => {
       const r = setChaos(makeCharacter({ chaos: true }), false)
       expect('chaos' in r).toBe(true)
       expect(r.chaos).toBe(false)
+    })
+  })
+
+  describe('setFamilyRecall (PFRTUN 패거리 귀환, D7)', () => {
+    it('setFamilyRecall(c, true)는 true를 대입한 새 객체를 돌려주고 원본은 그대로다', () => {
+      const input = makeCharacter({ family: { id: 3 } })
+      const before = structuredClone(input)
+      const result = setFamilyRecall(input, true)
+      expect(result.familyRecall).toBe(true)
+      expect(result).not.toBe(input)
+      expect(input).toEqual(before)
+    })
+    it('setFamilyRecall(c, false)는 familyRecall 키를 false로 남긴다(삭제하지 않는다)', () => {
+      const r = setFamilyRecall(makeCharacter({ familyRecall: true }), false)
+      expect('familyRecall' in r).toBe(true)
+      expect(r.familyRecall).toBe(false)
     })
   })
 

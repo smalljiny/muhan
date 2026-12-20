@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 45`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 46`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(44 → 45, 프로토콜 v45)는 이동 확장 명령(귀환·경계·눌러)의 `world:recall`·`world:prepare`·`world:push` 명령과 `world:recalled`·`world:recallObserved`·`world:prepared`·`world:prepareObserved` 이벤트 신설이다(`protocol/movementCommands.ts`·`protocol/movementEvents.ts`). 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 거부하기 때문에 올렸다. 병렬 토픽 #310이 먼저 44를 써서 develop 현재값 + 1로 매겼다.
+- 직전 bump(45 → 46, 프로토콜 v46)는 #206 계정·환경 명령(`protocol/accountCommands.ts`·`protocol/accountEvents.ts`)이다. `session:quit`·`character:save` 명령과 `session:farewell`·`character:saved`·`character:optionSet` 이벤트를 신설하고, 설정 키를 `wimpy`·`familyRecall`·`manualAttack`으로 넓히며 `character:setOption`의 `option`을 생략 가능하게 하고 `character:options`에 필수 `familyRecall`을 더했다. 판별 union에 variant를 더하고 `strictObject`에 필드가 늘어 구버전 서버·클라가 거부하기 때문에 올렸다. 번호는 병합 직전 develop + 1이 규칙이고, 병행 토픽과 겹치면 나중에 병합하는 쪽이 고친다.
+- 그 전 bump(44 → 45, 프로토콜 v45)는 이동 확장 명령(귀환·경계·눌러)의 `world:recall`·`world:prepare`·`world:push` 명령과 `world:recalled`·`world:recallObserved`·`world:prepared`·`world:prepareObserved` 이벤트 신설이다(`protocol/movementCommands.ts`·`protocol/movementEvents.ts`). 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 거부하기 때문에 올렸다. 병렬 토픽 #310이 먼저 44를 써서 develop 현재값 + 1로 매겼다.
 - 그 전 bump(43 → 44, 프로토콜 v44)는 #310 공격 주문·디버프 PvP의 `magic:pvpReceived`·`magic:pvpObserved`·`magic:debuffReceived` 이벤트 신설이다(`protocol/pvpMagicEvents.ts`). 판별 union에 variant를 더하면 구버전 클라가 신규 `type`을 거부하기 때문에 올렸다. 병렬 토픽 #129가 먼저 43을 써서 develop 현재값 + 1로 다시 매겼다.
 - 그 전 bump(42 → 43, 프로토콜 v43)는 #129 방 표시 광원·실명 게이트의 `roomViewShape` 선택 필드 `obscured`(`'dark' | 'blind'`) 신설이다. `world:room`과 봐 방 결과가 같은 shape를 쓰고 variant가 `z.strictObject`라 구버전 클라가 모르는 키로 거부하며, v42 클라가 가려진 뷰를 빈 방으로 그리지 않도록 올렸다.
 - 그 전 bump(41 → 42, 프로토콜 v42)는 #275 은행 명령 연결의 `item:bank` 명령과 `bank:list`·`bank:result`·`bank:observed` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 거부하기 때문에 올렸다.
@@ -184,13 +185,19 @@
 - `{ type: 'combat:upDmg', id?: string }` — 잠력격발(#249, 원본 `up_dmg`). 인자가 없다(`progress:train` 선례). `id`는 상관 키(선택)다. 네임스페이스는 효과가 맨손 피해·다중공격과 체력·도력에 걸리므로 `combat`이다.
   - 자격(무적 이상)·사용 중·대기·성공률 판정은 전부 서버가 한다. 클래스 미달은 `error{rule_rejected, "무적만 사용할 수 있는 기술입니다."}`, 사용 중은 `"당신은 지금 잠력격발을 사용중입니다."`, 대기 중은 `"N분 NN초 기다리세요."`로 거부하고 `id`를 `correlationId`로 반향한다. 거부는 대기를 소모하지 않고 굴리지 않는다. 라이브 상태·방을 해석하지 못하거나 전투상태 재조립이 실패하면 `error{internal}`이다.
   - 굴림까지 간 시도는 성공이든 실패든 `combat:upDmgResult` 1개로 답한다(성공은 `character:stats`가 뒤따른다). 기준은 [`combat.md`](combat.md)·[`character-flags.md`](character-flags.md)다.
-- `{ type: 'character:setOption', option: 'wimpy', value?: int(−2147483648..2147483647), id?: string }` — 설정(#198, 원본 `설정 <키>`). 지금 키는 도망수치(`wimpy`) 하나다. `option`은 `optionKeySchema`(`z.enum(['wimpy'])`)이고 다른 키는 #206이 이 enum에 더한다.
+- `{ type: 'character:setOption', option?: 'wimpy'|'familyRecall'|'manualAttack', value?: int(−2147483648..2147483647), id?: string }` — 설정(#198, 원본 `설정 <키>`; #206이 키를 넓히고 `option`을 생략 가능하게 했다). `option`은 `optionKeySchema`(`z.enum(['wimpy', 'familyRecall', 'manualAttack'])`)다. `value`는 `wimpy`에만 허용한다(`refine`, 위반은 `value` 경로의 `bad_payload`).
+  - **`option` 생략 = 설정 목록 요청**이다(원본 `설정` 무인자·미지정 키). 서버는 상태를 바꾸지 않고(확정·마킹 없음) `character:options` 1개만 돌려준다.
   - `value` 생략은 원본 인자 없음(`val[1] = 1`)이다. 범위는 원본 인자인 C `long`(32비트)이고 그 밖·비정수는 `bad_payload`다. 해석(1·생략 → 10, 하위 16비트 부호 잘림, 최소 2)은 서버 `resolveWimpyThreshold`(`character/wimpyThreshold.ts`)가 한다.
-  - 성공하면 PWIMPY를 켜고 해석한 임계값을 `wimpy{threshold}`에 저장한 뒤 `character:options` 1개로 답한다. 라이브 상태를 해석하지 못하면 `error{internal}`이고 `id`를 `correlationId`로 반향한다. 저장한 값은 전투상태 재조립 없이 다음 자동 도주 판정부터 쓰인다.
-  - 클라는 `OptionsForm`(라벨 `도망수치`, 정수 입력, 버튼 `설정`·`해제`)으로 보낸다. 입력을 비우면 `value`를 싣지 않고, 정수가 아니거나 범위 밖이면 보내지 않고 폼 안에 `정수를 입력하세요.`를 보이며 입력란에 `aria-invalid`를 붙인다(입력이 유효해지거나 유효한 설정을 보내면 지운다).
-- `{ type: 'character:clearOption', option: 'wimpy', id?: string }` — 해제(#198, 원본 `해제 <키>`). 인자를 받지 않는다(`value`가 있으면 `bad_payload`).
-  - PWIMPY를 끄고(`wimpy = null`) `character:optionCleared` 1개로 답한다. 원본 `clear()`처럼 이전 상태를 보지 않아 이미 꺼져 있어도 같은 결과다. 라이브 상태를 해석하지 못하면 `error{internal}`이다.
+  - `wimpy`: PWIMPY를 켜고 해석한 임계값을 `wimpy{threshold}`에 저장한 뒤 `character:options` 1개로 답한다. `familyRecall`: 패거리원(`family != null`)이면 `familyRecall = true`로 확정하고 `[character:optionSet{familyRecall, set}, character:options]`(순서 고정)로, 아니면 확정 없이 `[optionSet{familyRecall, notInFamily}, options]`로 답한다. `manualAttack`: 상태가 없어 확정 없이 `[optionSet{manualAttack, set}, options]`로 답한다.
+  - 라이브 상태를 해석하지 못하면 `error{internal}`이고 `id`를 `correlationId`로 반향한다. 저장한 값은 전투상태 재조립 없이 다음 판정부터 쓰인다.
+  - 클라는 두 경로로 보낸다. `OptionsForm`(라벨 `도망수치`, 정수 입력, 버튼 `설정`·`해제`)은 입력을 비우면 `value`를 싣지 않고, 정수가 아니거나 범위 밖이면 보내지 않고 폼 안에 `정수를 입력하세요.`를 보이며 입력란에 `aria-invalid`를 붙인다(입력이 유효해지거나 유효한 설정을 보내면 지운다). 명령 입력란(`commandLine/interpretAccountCommand.ts`)은 `설정`·`색 설정`(미지정 키)을 키 없는 목록 요청으로, `도망수치 30 설정`·`패거리귀환 설정`·`수동공격 설정`을 키별 명령으로 보낸다. 도망수치 값은 첫 인자의 서수이고 `1`(숫자 없음 포함)이면 `value`를 생략하며 int32 밖은 폼과 같은 `정수를 입력하세요.`로 로컬 거부한다.
+- `{ type: 'character:clearOption', option: 'wimpy'|'familyRecall'|'manualAttack', id?: string }` — 해제(#198, 원본 `해제 <키>`). 인자를 받지 않는다(`value`가 있으면 `bad_payload`). `option`은 필수다.
+  - `wimpy`는 PWIMPY를 끄고(`wimpy = null`), `familyRecall`은 `familyRecall = false`를 대입해(키를 지우지 않는다) 확정한다. `manualAttack`은 상태가 없어 확정하지 않는다. 모두 `character:optionCleared` 1개로 답한다. 원본 `clear()`처럼 이전 상태를 보지 않아 이미 꺼져 있어도 같은 결과다. 라이브 상태를 해석하지 못하면 `error{internal}`이다.
+  - 무인자 `해제`와 세 키 밖의 키(`색 해제`)는 상태를 보지 않는 고정 문구라 클라가 **송신 없이 로컬 거부**한다. 무인자는 `[해제 도움말]이라고 치시면 모든 설정사항들을 볼 수 있습니다.`, 미지정 키는 `잘못 지정되었습니다.`다.
   - 기준은 [`character-flags.md`](character-flags.md)·[`combat.md`](combat.md) §자동 도주다.
+- `{ type: 'session:quit', id?: string }` — 끝(#206, 원본 `끝`). 인자가 없다(`strictObject`). 방 안 몬스터와 싸우는 중이고 `now < nextAttackAt + 20`이면 `error{rule_rejected, '<N>초동안 기다리세요.'}`(남은 초 올림, 1초는 `1초만 기다리세요.`)로 거부하고 `id`를 `correlationId`로 반향한다. 라이브 엔트리·방을 해석하지 못하면 `error{internal}`이다. 통과하면 `[session:farewell]`만 돌려주고(핸들러는 상태를 바꾸지 않는다), plugin이 송신 뒤 `resolveDisconnect(binding, 'quit')`로 세션을 종결한다([`session-lifecycle.md`](session-lifecycle.md) §끝 명령 종결).
+- `{ type: 'character:save', id?: string }` — 저장(#206, 원본 `저장`). 인자가 없다(`strictObject`). 전투상태 hp·mp를 얹은 라이브 문서(하한 0 클램프)를 register·`markCharacterDirty` 1회로 확정하고 `[character:saved]`로 답한다(동기 `saveNow`는 쓰지 않아 다른 상태와 같은 write-behind 주기로 영속된다). 라이브 엔트리를 해석하지 못하면 `error{internal}`이고 마킹하지 않는다.
+- 클라 로컬 거부: `암호`·`목매달기`는 와이어 명령이 없고 송신하지 않는다. 각각 `암호가 변경되지 않았습니다. 암호는 로그인 계정에서 바꾸십시요.`, `삭제되지 않았습니다. 캐릭터 삭제는 캐릭터 선택 화면에서 하십시요.`로 로컬 거부한다([`account-character.md`](account-character.md)). `줄임말`·`줄`은 해석하지 않고 passthrough다.
 - `{ type: 'progress:cast', spell: string(min 1, max 32), target?: string(min 1, max 32), ordinal?: int(min 1, max 99), instanceId?: string(min 1, max 64), characterId?: string(min 1, max 64), id?: string }` — 공격 주문 시전(#122)과 지원 주문(회복·치유 8종) 시전(#228). 명령 형태는 같고 서버가 주문 종류로 경로를 가른다. 지원 주문의 `target`은 같은 방 플레이어 이름이다.
   - `spell`은 주문명(완전 일치 또는 유일 접두)이며 해석은 서버가 한다. `targetOrdinalPayloadSchema`를 통째로 spread하지 않고(그 블록의 `target`은 필수라 대상 생략과 충돌한다) 필드 단위로 가져와 형태·상한의 단일 출처를 지키되 `target`만 optional로 둔다.
   - **대상 필드 `target`·`instanceId`·`characterId`는 최대 하나**다(`refine`). `instanceId`는 방 안 몬스터, `characterId`는 방 안 사람을 완전 일치로 지목한다. 셋 다 없으면 대상 생략이고, 의미는 주문별 대상 생략 규칙이다(공격 주문·single은 자기대상 등 — [`magic.md`](magic.md) §플레이어 시전).
@@ -350,11 +357,14 @@
   - **`correlationId`를 싣지 않는다.** **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['combat:upDmgObserved'] = false`). 전투 로그 대상이다.
 - `{ type: 'combat:upDmgExpired' }` — 잠력격발 만료 통지(#249). 만료 정리 루틴이 효과를 정리했을 때 **본인에게만** 1회 보낸다. 필드가 없다(원본 문구에 인자가 없다). 기본 최대치로 돌아간 값은 이어서 오는 `character:stats`가 알린다.
   - 클라는 `당신의 기가 빠져나갑니다.`를 그린다. 시스템 통지라 **transient 오류를 해제하지 않고**(`CLEARS_TRANSIENT_ERROR['combat:upDmgExpired'] = false`) `correlationId`도 싣지 않는다. 전송은 보장하지 않는다(소켓 부재·재시작 경계에서 누락·재통지 가능).
-- `{ type: 'character:options', wimpy: int(min 2) | null }` — 설정 목록(#198). `character:setOption` 성공 시 **본인에게만** 1회 보낸다(핸들러 반환). 원본 `flag_list()`의 변환이고 지금은 도망수치만 싣는다. `wimpy`는 해석된 임계값, 꺼짐은 `null`이다.
-  - 클라는 두 줄 `현재 설정 상태:` / `  도망수치  : <값>`을 그린다. 값은 원문 `%-6d`대로 6칸 왼쪽 정렬(`padEnd(6)`), `null`은 `미설정`이다. 미이식 키 줄과 꼬리 `[설정 도움말]…` 줄은 내지 않는다. 이벤트 로그는 이 행의 `<code>`에만 `white-space: pre-wrap`을 걸어 개행과 정렬 공백을 보존한다.
+- `{ type: 'character:options', wimpy: int(min 2) | null, familyRecall: boolean }` — 설정 목록(#198, v46에서 `familyRecall` 필수). `character:setOption` 결과로 **본인에게만** 1회 보낸다(핸들러 반환). 원본 `flag_list()`의 변환이고 도망수치·패거리귀환 두 줄만 싣는다. `wimpy`는 해석된 임계값, 꺼짐은 `null`이다. `familyRecall`은 키 부재를 `false`로 싣는다(패거리 해체 뒤 남은 `true`는 그대로 싣는다).
+  - 클라는 세 줄 `현재 설정 상태:` / `  도망수치  : <값>` / `  패거리귀환: <설정 여부>`를 그린다. 도망수치 값은 원문 `%-6d`대로 6칸 왼쪽 정렬(`padEnd(6)`), `null`은 `미설정`이다. 패거리귀환은 원문대로 `" 설정 "`(앞뒤 공백 포함) 또는 `미설정`이다. 미이식 키 줄과 꼬리 `[설정 도움말]…` 줄은 내지 않는다. 이벤트 로그는 이 행의 `<code>`에만 `white-space: pre-wrap`을 걸어 개행과 정렬 공백을 보존한다.
   - 상태 이벤트라 **`correlationId`를 싣지 않는다**. 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['character:options'] = true`). 비전투 결과라 전투 로그 대상이 아니다(`combatLogFilter` false).
-- `{ type: 'character:optionCleared', option: 'wimpy' }` — 해제 결과(#198). `character:clearOption`이 **본인에게만** 1회 보낸다. 클라는 원본 문구 `도망수치 설정이 해제되었습니다.`를 그린다.
+- `{ type: 'character:optionCleared', option: 'wimpy'|'familyRecall'|'manualAttack' }` — 해제 결과(#198). `character:clearOption`이 **본인에게만** 1회 보낸다. 클라는 원본 문구를 그린다 — `도망수치 설정이 해제되었습니다.`·`광장으로 귀환합니다.`·`이제부터 자동으로 공격합니다.`.
   - **`correlationId`를 싣지 않는다.** transient 오류를 해제하고(`CLEARS_TRANSIENT_ERROR['character:optionCleared'] = true`) 전투 로그 대상이 아니다(`combatLogFilter` false).
+- `{ type: 'character:optionSet', option: 'familyRecall'|'manualAttack', outcome: 'set'|'notInFamily' }` — 설정 결과 원문 줄(#206). 패거리귀환·수동공격 설정이 `character:options`보다 **먼저** 보낸다. `notInFamily`는 패거리원이 아닐 때의 패거리귀환 거부뿐이다(`manualAttack`+`notInFamily`는 `refine`이 거부). 클라 문구는 `패거리 존으로 귀환을 합니다.`(familyRecall/set), `당신은 패거리에 가입되어 있지 않습니다.`(familyRecall/notInFamily), `수동으로 공격합니다.`(manualAttack/set)다. `correlationId`를 싣지 않고, transient 오류를 해제하며(`CLEARS_TRANSIENT_ERROR['character:optionSet'] = true`) 전투 로그 대상이 아니다(`combatLogFilter` false).
+- `{ type: 'session:farewell' }` — 끝 통과 작별(#206). 필드가 없고 종결 직전 마지막 프레임이다. 클라는 `안녕히 가십시요!`를 그린다. `correlationId`를 싣지 않고 transient 오류를 해제하며(`CLEARS_TRANSIENT_ERROR['session:farewell'] = true`) 전투 로그 대상이 아니다(`combatLogFilter` false).
+- `{ type: 'character:saved' }` — 저장 완료(#206). 필드가 없다. 클라는 `저장하였습니다.`를 그린다. `correlationId`를 싣지 않고 transient 오류를 해제하며(`CLEARS_TRANSIENT_ERROR['character:saved'] = true`) 전투 로그 대상이 아니다(`combatLogFilter` false).
 - `{ type: 'combat:attacked', targetName: string(min 1), targetInstanceId: string(min 1), hit: boolean, damage: int, critical: boolean, fumble: boolean, died: boolean, attacks: {hit, damage, critical, fumble, durabilityHit, weaponDropped}[] }` — 공격 결과 통지(#121). 공격한 본인에게 1회 보낸다.
   - `world:room` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트).
   - `targetInstanceId`를 이름과 함께 싣는 이유는, 같은 이름의 몬스터가 방에 여럿일 때 클라가 어느 개체를 맞혔는지 짝지어야 하기 때문이다.
@@ -672,6 +682,8 @@ export interface GameCommandDeps {
   readonly recall?: RecallHandlerDeps
   readonly prepare?: PrepareHandlerDeps
   readonly push?: PushHandlerDeps
+  readonly quit?: QuitHandlerDeps // session:quit
+  readonly save?: SaveHandlerDeps // character:save
 }
 createCommandRegistry(channelPort: ChannelPort, deps?: GameCommandDeps): HandlerRegistry
 ```
@@ -792,6 +804,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 42→43: #129 `roomViewShape` 선택 필드 `obscured`(`world:room`·봐 방 결과)
   - 43→44: #310 공격 주문·디버프 PvP `magic:pvpReceived`·`magic:pvpObserved`·`magic:debuffReceived` 이벤트 신설
   - 44→45: 이동 확장 `world:recall`·`world:prepare`·`world:push` 명령, `world:recalled`·`world:recallObserved`·`world:prepared`·`world:prepareObserved` 이벤트 신설
+  - 45→46: #206 `session:quit`·`character:save` 명령, `session:farewell`·`character:saved`·`character:optionSet` 이벤트, 설정 키 확장·`setOption.option` 생략 가능, `character:options` 필수 `familyRecall`
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.
@@ -821,3 +834,14 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 | 프로토콜: 37 → 38 (#202 봐, #296이 먼저 37을 씀) | `info:query`·`info:result` action `look`과 `info:observed` variant가 늘어난다 |
 | 프로토콜: 38 → 39 (#202 누구·사용자검색, #296·봐가 먼저 37·38을 씀) | `info:query`·`info:result` 판별 유니온에 action `who`·`whois`가 늘어난다 |
 | 프로토콜: 39 → 40 (#199 이동 등반 낙상, #296·봐·누구가 먼저 37~39를 씀) | `world:fell`·`world:fellObserved` variant가 늘어난다 |
+| 프로토콜: 45 → 46 (#206 계정·환경 명령) | `session:quit`·`character:save` 명령, `session:farewell`·`character:saved`·`character:optionSet` 이벤트, 설정 키 확장과 `character:options.familyRecall` 필수 필드를 모르는 클라이언트를 핸드셰이크에서 막는다. 병행 토픽과 겹치면 나중에 병합하는 쪽이 develop + 1로 다시 번호를 매긴다 |
+| 끝의 게이트: 방 안 몬스터와 전투 중이고 `now < nextAttackAt + 20`이면 남은 초(올림)로 대기 문구를 낸다 (#206) | 원본 c5:1085-1091 그대로다. `nextAttackAt`이 원본 `LT(LT_ATTCK)`에 해당한다 |
+| 끝의 종결: 핸들러는 `[session:farewell]`만 돌려주고 plugin이 송신 뒤 `resolveDisconnect(binding, 'quit')`로 grace 없이 끝낸다 (#206) | 종결의 단일 수렴점과 저장·점유 해제 어댑터를 그대로 쓰고 plugin 변경을 두 줄로 줄인다. 송신 뒤 종결이라 farewell이 close보다 먼저 간다 |
+| 저장: 전투상태 hp·mp를 얹은 라이브 문서를 register·마킹하고 `saveNow`(동기 쓰기)를 쓰지 않는다 (#206) | 동기 쓰기는 수락 대기 엔트리를 막지 못하는 틈이 있다. 원본도 실패 때 같은 문구를 내므로 관찰 결과가 같다 |
+| 설정 무인자·미지정 키는 서버가 목록만 돌려주고, 해제 무인자·미지정 키는 클라이언트가 원문으로 로컬 거부한다 (#206) | 원본 분기 그대로다. 해제의 두 문구는 상태를 보지 않는 고정 문구다 |
+| 패거리귀환: optional `familyRecall`, 패거리원일 때만 켜고 해체 때 끄지 않는다. 귀환 목적지는 `3300 + (family?.id ?? 0)`, "이미 광장" 판정이 먼저다 (#206) | 원본 PFRTUN(58)·c1:782-815 순서다. 원본은 해체 때 PFAMIL만 끈다 |
+| 수동공격: 설정·해제 모두 원문만 내고 상태를 남기지 않는다 (#206) | 원본에서 PNOAAT를 읽는 곳이 주석 처리돼 효과가 없다 |
+| 나머지 설정 키와 설정 도움말 줄은 이식하지 않는다 (#206) | 소비자가 없거나 웹 UI가 대체했다. 효과 없는 원문은 사용자를 속인다 |
+| 암호·목매달기: 와이어 없이 클라이언트가 계정·캐릭터 선택 화면 안내 문구로 로컬 거부한다 (#206) | 게임 비밀번호가 없고, 게임 안 삭제 대화는 FSM 전이를 새로 만들어야 한다 |
+| 계정 와이어·표시는 `accountCommands.ts`·`accountEvents.ts`·`describeAccountEvent.ts`에 두고 원래 파일에는 union 등록만 남긴다 (#206) | `events.ts`·`commands.ts`·`describeEvent.ts`가 800줄 상한에 가깝다 |
+| 줄임말·줄은 하위 토픽으로 나누고 그 전까지 passthrough다 (#206) | 영속 필드·확장 엔진·연쇄 실행을 함께 정해야 하고 다른 동사와 공유하는 코드가 거의 없다 |

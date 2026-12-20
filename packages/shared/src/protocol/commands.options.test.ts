@@ -11,8 +11,8 @@ const INT32_MIN = -2147483648
 const INT32_MAX = 2147483647
 
 describe('optionKeySchema', () => {
-  it('wimpy를 통과시킨다', () => {
-    expect(optionKeySchema.safeParse('wimpy').success).toBe(true)
+  it.each(['wimpy', 'familyRecall', 'manualAttack'])('%s를 통과시킨다', (key) => {
+    expect(optionKeySchema.safeParse(key).success).toBe(true)
   })
 
   it('이식하지 않은 키를 거부한다', () => {
@@ -50,8 +50,28 @@ describe('clientCommandSchema (설정·해제 명령)', () => {
       ).toBe(false)
     })
 
-    it('option이 없으면 거부한다', () => {
-      expect(clientCommandSchema.safeParse({ type: 'character:setOption' }).success).toBe(false)
+    it.each(['familyRecall', 'manualAttack'])('value 없는 option %s를 통과시킨다', (option) => {
+      const command = { type: 'character:setOption', option }
+      expect(clientCommandSchema.parse(command)).toEqual(command)
+    })
+
+    // D6 — 원본 `설정` 무인자·미지정 키는 설정 목록만 출력한다. 키 생략을 목록 요청으로 받는다.
+    it('option이 없으면 목록 요청으로 통과한다 (D6)', () => {
+      expect(clientCommandSchema.parse({ type: 'character:setOption' })).toEqual({
+        type: 'character:setOption',
+      })
+      expect(clientCommandSchema.parse({ type: 'character:setOption', id: 'x' })).toEqual({
+        type: 'character:setOption',
+        id: 'x',
+      })
+    })
+
+    it.each([
+      { type: 'character:setOption', value: 3 },
+      { type: 'character:setOption', option: 'familyRecall', value: 1 },
+      { type: 'character:setOption', option: 'manualAttack', value: 1 },
+    ])('value는 도망수치에만 허용한다 (refine) — %o 거부', (command) => {
+      expect(clientCommandSchema.safeParse(command).success).toBe(false)
     })
 
     it('알 수 없는 필드를 거부한다 (strict)', () => {
@@ -66,8 +86,8 @@ describe('clientCommandSchema (설정·해제 명령)', () => {
   })
 
   describe('character:clearOption', () => {
-    it('option만 있으면 통과한다', () => {
-      const command = { type: 'character:clearOption', option: 'wimpy' }
+    it.each(['wimpy', 'familyRecall', 'manualAttack'])('option %s만 있으면 통과한다', (option) => {
+      const command = { type: 'character:clearOption', option }
       expect(clientCommandSchema.parse(command)).toEqual(command)
     })
 

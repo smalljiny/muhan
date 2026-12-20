@@ -624,7 +624,7 @@ describe('dispatch', () => {
     it.each([
       [
         { type: 'character:setOption', option: 'wimpy', value: 30 },
-        { type: 'character:options', wimpy: 30 },
+        { type: 'character:options', wimpy: 30, familyRecall: false },
       ],
       [
         { type: 'character:clearOption', option: 'wimpy' },

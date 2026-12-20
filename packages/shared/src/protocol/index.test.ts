@@ -21,6 +21,15 @@ import {
   magicPvpObservedEventSchema,
   magicDebuffReceivedEventSchema,
   wireAttackSchema,
+  setOptionCommandSchema,
+  clearOptionCommandSchema,
+  characterOptionsEventSchema,
+  characterOptionClearedEventSchema,
+  quitCommandSchema,
+  saveCommandSchema,
+  sessionFarewellEventSchema,
+  characterSavedEventSchema,
+  characterOptionSetEventSchema,
 } from '../index.js'
 
 describe('shared 루트 배럴 re-export', () => {
@@ -28,6 +37,15 @@ describe('shared 루트 배럴 re-export', () => {
     expect(clientCommandSchema).toBeDefined()
     expect(serverEventSchema).toBeDefined()
     expect(errorCodeSchema).toBeDefined()
+    expect(setOptionCommandSchema).toBeDefined()
+    expect(clearOptionCommandSchema).toBeDefined()
+    expect(characterOptionsEventSchema).toBeDefined()
+    expect(characterOptionClearedEventSchema).toBeDefined()
+    expect(quitCommandSchema).toBeDefined()
+    expect(saveCommandSchema).toBeDefined()
+    expect(sessionFarewellEventSchema).toBeDefined()
+    expect(characterSavedEventSchema).toBeDefined()
+    expect(characterOptionSetEventSchema).toBeDefined()
     expect(freeTextPayloadSchema).toBeDefined()
     expect(noArgsPayloadSchema).toBeDefined()
     expect(targetOrdinalPayloadSchema).toBeDefined()
@@ -42,7 +60,7 @@ describe('shared 루트 배럴 re-export', () => {
     expect(magicPvpObservedEventSchema).toBeDefined()
     expect(magicDebuffReceivedEventSchema).toBeDefined()
     expect(wireAttackSchema).toBeDefined()
-    expect(PROTOCOL_VERSION).toBe(45)
+    expect(PROTOCOL_VERSION).toBe(46)
     expect(COMMAND_ID_MAX).toBe(64)
     expect(CHAT_TEXT_MAX).toBe(512)
     expect(COMMAND_TARGET_MAX).toBe(32)
