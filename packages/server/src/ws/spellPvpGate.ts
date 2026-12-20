@@ -36,7 +36,10 @@ export interface SpellPvpGateDeps {
 
 /** 게이트 입력 — 시전자 합성 flags·레벨·가문, 시전자 전투상태(매혹 만료 시각), 방, 피해자 id, 시각. */
 export interface SpellPvpGateInput {
-  /** 시전자 P-flag 합성 스냅샷(투명 해제 뒤 값). PCHAOS·PFAMIL을 읽는다. */
+  /**
+   * 시전자 P-flag 합성 스냅샷. PCHAOS·PFAMIL만 읽으므로 투명 해제 전후 어느 값이든 된다(CAST는 해제 뒤 값,
+   * 아이템 경로는 해제 전 판정 장면 값).
+   */
   readonly casterFlags: string
   readonly casterLevel: number
   /** 시전자 가문 id(`character.family?.id ?? 0`) — `checkWar` 입력. */

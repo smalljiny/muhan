@@ -88,7 +88,12 @@ export function createZapHandler(
   }
 }
 
-function zapWand(deps: ItemUseDeps, command: ZapCommand, casterId: string): HandlerResult {
+/** 처치(공격 주문 사람 대상)면 결과·소비를 이미 push했으므로 undefined다(`castWithCommandSpellFail`, D11). */
+function zapWand(
+  deps: ItemUseDeps,
+  command: ZapCommand,
+  casterId: string,
+): HandlerResult | undefined {
   const correlationId = command.id
   const rejected = (message: string): ServerEvent => ruleRejected(message, correlationId)
 

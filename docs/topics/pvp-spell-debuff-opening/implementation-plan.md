@@ -111,48 +111,49 @@
   문장으로 그리고, 전투 로그 필터·오류 수명 표에 등록한다.
   ```
 
-### [ ] Story 3: 공격 주문 CAST의 사람 대상 — 게이트·피해·처치
+### [x] Story 3: 공격 주문 CAST의 사람 대상 — 게이트·피해·처치
 - **Type**: tdd
 - **Goal**: CAST 공격 주문이 다른 사람을 해석하면 `checkSpellPlayerTarget`(안전지대 → 저레벨 → 선악·패거리 → 매혹 거부)를 거쳐, 통과 시 피해자 전투상태를 재조립해 피해를 주고 생존 되쓰기 또는 PvP 사망을 처리한다(G1·G2, D2·D3·D4·D6·D8·D11·D15).
 - **Tasks**:
-  - [ ] T3.1 — Write failing resolver tests for player offensive targets
+  - [x] T3.1 — Write failing resolver tests for player offensive targets
     - `packages/server/src/ws/castGates.test.ts`·`castTarget.test.ts`: 다른 사람 → `{kind:'player', characterId}`, 자기·미해석·투명 사람 → '그런 것은 여기에 존재하지 않습니다.', 이름 질의 ASCII 1자(1바이트) → 없음, 한글 1자(2바이트) → `player`, id 지목은 길이 검사 없음, 몬스터 먼저 순서 유지.
     - `PLAYER_TARGET_REJECT`를 기대하던 공격 주문 기존 케이스(`cast.gates.test.ts`·`cast.invisibility.test.ts`·`castBuffInvisibility.integration.test.ts`의 공격 주문 몫)를 새 판정으로 바꾼다.
-  - [ ] T3.2 — Return player targets from resolveCastTarget with the 2-byte bound
+  - [x] T3.2 — Return player targets from resolveCastTarget with the 2-byte bound
     - `ws/castGates.ts`: `CastTargetResult`에 `{kind:'player', characterId}`. `playerTarget`이 이름 질의일 때 `eucKrByteLength(query) < 2`면 없음(magic1.c:1034-1035). `CAST_TARGET_MESSAGES.playerTarget` 키와 `PLAYER_TARGET_REJECT` import를 지운다. 헤더의 "strlen 검사를 두지 않는다" 문단을 D8로 고친다.
-  - [ ] T3.3 — Write failing tests for checkSpellPlayerTarget
+  - [x] T3.3 — Write failing tests for checkSpellPlayerTarget
     - 신규 `packages/server/src/ws/spellPvpGate.test.ts`: 피해자 라이브·전투상태 없음 → internal 판정, RNOKIL·저레벨·시전자 선·대상 선 4종 원문, 매혹 거부 "You just can't bring yourself to do that."(시전자 `charmedUntil >= now` ∧ 피해자 `charmedPlayers`에 시전자 id), 거부 순서(RNOKIL이 매혹보다 먼저), 통과 시 레지스트리·피해자 문서 불변(호출 전후 참조 동일), PCHAOS를 피해자 문서 `chaos`에서 `composeCharacterFlags(victim, now)`로 합성.
-  - [ ] T3.4 — Implement checkSpellPlayerTarget in ws/spellPvpGate.ts
+  - [x] T3.4 — Implement checkSpellPlayerTarget in ws/spellPvpGate.ts
     - 신규 `packages/server/src/ws/spellPvpGate.ts`: 입력 `{ casterFlags, casterLevel, casterFamilyId, casterState, room, victimId, now }`, 결과 `{ok:true, victim, victimState} | {ok:false, code:'rule_rejected'|'internal', message}`. `checkPvpGate(…, SPELL_PVP_RULES)`(`checkWar(casterFamilyId, victim.character.family?.id ?? 0)`) → `isPlayerCharmRefused`. 읽기만 한다(D6). 매혹 거부 갈래는 목록을 지우지 않는다(원본 :1080-1084에 `del` 없음).
-  - [ ] T3.5 — Add the player PRMAGI branch to offensiveSpell damage
+  - [x] T3.5 — Add the player PRMAGI branch to offensiveSpell damage
     - `magic/offensiveSpell.test.ts` 먼저: 사람 대상 PRMAGI면 `dmg -= trunc(dmg*2*min(50, piety + effectiveIntelligence)/100)` — piety+int 0(감산 없음)·25(절반)·50 이상(0 피해, 재-clamp 없음), PRMAGI 없음 감산 없음, 원장 미누적·적대 미등록·성장 0.
     - `magic/offensiveSpell.ts:208-213`에 사람 갈래(`target.kind === 'player' && F_ISSET(target.flags, PRMAGI)`). 주석의 "piety store 없음" 문구를 D4 근거로 고친다.
-  - [ ] T3.6 — Add a player branch to CastExecution and magic:cast builder
+  - [x] T3.6 — Add a player branch to CastExecution and magic:cast builder
     - `ws/handlers/castEvents.ts`: `CastExecution`에 `{kind:'player', victim: {characterId, name}, result}`. `buildMagicCastEvent`는 `hit`의 `targetName`에 피해자 이름, `killed`는 `died`. `buildMagicObservedEvent`는 player 갈래에서 `undefined`(관찰자는 `magic:pvpObserved`를 받는다, D14). `castEvents.test.ts`에 케이스.
-  - [ ] T3.7 — Write failing handler tests in cast.pvp.test.ts
+  - [x] T3.7 — Write failing handler tests in cast.pvp.test.ts
     - 신규 `packages/server/src/ws/handlers/cast.pvp.test.ts`(`attack.testutil.ts`·`castFixtures.testutil.ts` 재사용, 두 사람을 같은 방에 등록):
       - 게이트 거부 4종 + 매혹 거부: 응답 `[(world:unveiled), error{rule_rejected, 원문, id}]`, 시전자 MP·`nextCastAt`·피해자 hp 불변, 피해자·관찰자 송신 0건.
       - 생존: 응답 `[magic:cast{hit, targetName, damage, killed:false}, character:stats]`, 피해자 `magic:pvpReceived → character:stats` 순서, 관찰자 `magic:pvpObserved`(피해자 제외, 피해자를 못 보는 관찰자 제외), 피해자 라이브 문서 hp 반영·`markCharacterDirty`, 시전자 `nextCastAt = now + spellCooldownSeconds(class)`(+3 없음).
       - 처치: 핸들러 반환 `undefined`, 시전자 push 순서 `magic:cast{killed:true} → character:stats → (presence) → world:room`, `firePvpDeath` 정확히 1회(처치자 id), 피해자 경험치 무손실, `magic:pvpReceived{died:true}`가 부활 알림보다 앞.
       - 시전자 라이브 재조회 실패(모의)에도 피해자 사망 처리 실행(#248 D18).
       - spell_fail: `magic:cast{failed}`, 피해자 불변, 쿨다운 없음.
-  - [ ] T3.8 — Implement offensiveAtPlayer and delegate from executeOffensiveSpell
+  - [x] T3.8 — Implement offensiveAtPlayer and delegate from executeOffensiveSpell
     - 신규 `packages/server/src/ws/handlers/offensiveAtPlayer.ts`(`attackPlayer.ts` 구조 재사용): `refreshCombatState(피해자)`(없으면 `[...lead, error{internal}]`) → `castOffensiveAt(caster, casterId, toCombatant(victimState), …, ctx)` — ctx의 `ledger`는 `createDamageLedger()`, `firePlayerDeath`는 `{dead, room, now}` 기록 클로저 → 피해자 `magic:pvpReceived`(actor는 `actorRefFor`)·관찰자 `magic:pvpObserved`(`broadcastToObservers`, `alsoExclude:[victimId]`, `subjectIds:[victimId]`, `killed:false`) → 생존이면 피해자 `writeBackVitals` + `character:stats`(격리) → 시전자 `writeBackCaster`. 처치면 결과에 `afterResponse: () => notifyPlayerDeath({ ...deps.pvp, firePlayerDeath: (d, r, n) => deps.firePvpDeath(d, r, n, casterId) }, …, 'pvp')`.
     - `executeOffensiveSpell.ts`: `OffensiveTarget`에 player 갈래가 들어오고, `register` 직후 `if (target.kind === 'player') return executeOffensiveAtPlayer(deps, input, unveil)` 한 줄. `ExecuteOffensiveSpellDeps`의 `Pick`에 `'pvp' | 'firePvpDeath'`와 피해자 재조립·되쓰기에 필요한 키(type-check가 가리키는 것)를 더하고, `OffensiveExecutionResult`에 `afterResponse?: () => void`. `projectRoomView`·`broadcastToObservers` 기존 호출 줄은 그대로 둔다.
-  - [ ] T3.9 — Gate player targets and push the kill response in castOffensive
+  - [x] T3.9 — Gate player targets and push the kill response in castOffensive
     - `ws/handlers/castOffensive.ts`: 대상 해석 뒤 `target.kind === 'player'`면 `checkSpellPlayerTarget` → 거부면 `withLead(unveil.lead, makeErrorEvent(code, message, command.id))`. 실행 뒤 `afterResponse`가 있으면 `stampSpellCooldown` → 이벤트를 `deps.sendToCharacter(casterId, e)`로 push → `afterResponse()` → `undefined` 반환. 팩토리 반환 타입에 `| undefined`.
-  - [ ] T3.10 — Keep item-path player offensive targets rejected until Story 4
+  - [x] T3.10 — Keep item-path player offensive targets rejected until Story 4
     - `ws/handlers/itemUseCommon.ts` `resolveOffensiveTarget`: `target.kind === 'player'`면 임시로 `reject(PLAYER_TARGET_REJECT)`(Story 4가 지운다). 이 Story가 끝난 커밋에서 아이템 경로가 게이트 없이 사람을 치지 않게 한다.
-  - [ ] T3.11 — Update the pvp JSDoc sentence in combatHandlerDeps
+  - [x] T3.11 — Update the pvp JSDoc sentence in combatHandlerDeps
     - `ws/handlers/combatHandlerDeps.ts:94` 한 문장: 시전·아이템 핸들러도 공격 주문 PvP 처치에서 `notifyPlayerDeath`에 쓴다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/castGates.test.ts src/ws/castTarget.test.ts src/ws/spellPvpGate.test.ts src/magic/offensiveSpell.test.ts src/ws/handlers/castEvents.test.ts src/ws/handlers/cast.pvp.test.ts` 통과, 위 거부 5종·생존·처치·D18·spell_fail 케이스 포함
-  - [ ] 몬스터·자기 대상 회귀 없음: `pnpm --filter server exec vitest run src/ws/handlers/cast.test.ts src/ws/castLiveWorld.integration.test.ts src/magic/castOffensive.test.ts` 기존 기댓값 수정 없이 통과
-  - [ ] `grep -n 'PLAYER_TARGET_REJECT' packages/server/src/ws/castGates.ts`가 exit 1, 출력 없음
-  - [ ] T3.10 임시 거부 유지: `pnpm --filter server exec vitest run src/ws/handlers/itemUseRead.test.ts src/ws/handlers/itemUseZap.test.ts` 통과(사람 대상 공격 주문이 아직 `PLAYER_TARGET_REJECT`로 거부되는 케이스 포함), `grep -n 'PLAYER_TARGET_REJECT' packages/server/src/ws/handlers/itemUseCommon.ts`가 1줄 이상
-  - [ ] `git diff -U0 "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/handlers/executeOffensiveSpell.ts`에 `projectRoomView` 호출 줄의 삭제·변경이 없다
-  - [ ] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/combatCommandDeps.ts packages/server/src/ws/pvpWiring.ts packages/server/src/ws/playerDeathNotice.ts packages/server/src/ws/observerBroadcast.ts` 빈 출력
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/castGates.test.ts src/ws/castTarget.test.ts src/ws/spellPvpGate.test.ts src/magic/offensiveSpell.test.ts src/ws/handlers/castEvents.test.ts src/ws/handlers/cast.pvp.test.ts` 통과, 위 거부 5종·생존·처치·D18·spell_fail 케이스 포함
+  - [x] 몬스터·자기 대상 회귀 없음: `pnpm --filter server exec vitest run src/ws/handlers/cast.test.ts src/ws/castLiveWorld.integration.test.ts src/magic/castOffensive.test.ts` 기존 기댓값 수정 없이 통과
+  - [x] `grep -n 'PLAYER_TARGET_REJECT' packages/server/src/ws/castGates.ts`가 exit 1, 출력 없음
+  - [x] T3.10 임시 거부 유지: `pnpm --filter server exec vitest run src/ws/handlers/itemUseRead.test.ts src/ws/handlers/itemUseZap.test.ts` 통과(사람 대상 공격 주문이 아직 `PLAYER_TARGET_REJECT`로 거부되는 케이스 포함), `grep -n 'PLAYER_TARGET_REJECT' packages/server/src/ws/handlers/itemUseCommon.ts`가 1줄 이상
+  - [x] `git diff -U0 "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/handlers/executeOffensiveSpell.ts`에 `projectRoomView` 호출 줄의 삭제·변경이 없다
+  - [x] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/combatCommandDeps.ts packages/server/src/ws/pvpWiring.ts packages/server/src/ws/playerDeathNotice.ts packages/server/src/ws/observerBroadcast.ts` 빈 출력
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+- **Done**: d534e8b7f206b039c0d98e01c819157dddeb6524
 - **Commit**: `feat(server): 공격 주문 CAST가 사람에게 PvP 판정과 피해를 준다`
   ```
   공격 주문이 다른 사람을 해석하면 안전지대·저레벨 보호·선악·패거리·

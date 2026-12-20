@@ -63,6 +63,12 @@ export interface ItemUseSetupOptions {
   readonly resolveActorFlags?: (characterId: string) => string
   /** 실 방 송신기를 감싸는 seam — 미지정이면 실 송신기 그대로(attack 하네스 `sendToRoom` 옵션). */
   readonly sendToRoom?: CastSetupOptions['sendToRoom']
+  /** true면 `others` 전투상태도 등록한다(PvP 피해자용, attack 하네스 `othersInCombat`). */
+  readonly othersInCombat?: boolean
+  /** 부활 방(PvP 사망용, attack 하네스 `reviveRoom`). */
+  readonly reviveRoom?: RoomNode
+  /** 방 flags(attack 하네스 `roomFlags`). */
+  readonly roomFlags?: readonly number[]
 }
 
 export interface ItemUseHarness extends CastHarness {
@@ -107,6 +113,9 @@ export function setupItemUse(options: ItemUseSetupOptions = {}): ItemUseHarness 
     invisibilityRelease: options.invisibilityRelease,
     resolveActorFlags: options.resolveActorFlags,
     sendToRoom: options.sendToRoom,
+    othersInCombat: options.othersInCombat,
+    reviveRoom: options.reviveRoom,
+    roomFlags: options.roomFlags,
     resolveCharacterName: (id) =>
       id === actor.characterId
         ? '무한도사'

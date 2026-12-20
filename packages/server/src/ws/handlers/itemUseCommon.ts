@@ -10,7 +10,6 @@ import {
 } from 'shared'
 import { assemblePlayerCombatState, toCarry } from '../../combat/assemblePlayerCombatState.js'
 import { CARETAKER } from '../../combat/constants.js'
-import { PLAYER_TARGET_REJECT } from '../../combat/pvp.js'
 import type { CombatRng } from '../../combat/dice.js'
 import type { PlayerCombatState } from '../../combat/playerState.js'
 import type { DropSelector } from '../../items/drop.js'
@@ -44,6 +43,7 @@ import { resolveDebuffTarget } from '../debuffCastGates.js'
 import type { ItemUseDeps } from '../itemUseDeps.js'
 import { createPlayerTargetDeps } from '../playerTargetGates.js'
 import { refreshCombatState } from '../refreshCombatState.js'
+import { checkSpellPlayerTarget } from '../spellPvpGate.js'
 import { toInventoryItemView } from '../inventoryView.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { liveMissingError } from '../writeBackCaster.js'
@@ -304,11 +304,13 @@ export function prepareItemSpell(
   const spellName = spellByNo(classified.spellNo)?.koreanName
   if (spellName === undefined) return reject(SPELL_CATALOG_MISSING_MESSAGE, 'internal')
 
-  const resolved = resolveTarget(deps, scene, classified, spellName)
+  // 조립은 대상 해석 앞이다 — 사람 대상 PvP 게이트의 매혹 거부가 시전자 `charmedUntil`(carry)을 읽는다.
+  const carry = scene.registered === undefined ? undefined : toCarry(scene.registered)
+  const state = assemblePlayerCombatState(scene.live, scene.flags, carry)
+  const resolved = resolveTarget(deps, scene, state, classified, spellName)
   if (!resolved.ok) return resolved
 
-  const carry = scene.registered === undefined ? undefined : toCarry(scene.registered)
-  const caster = toCaster(assemblePlayerCombatState(scene.live, scene.flags, carry))
+  const caster = toCaster(state)
   const gate = checkItemPreGates(classified, scene.delivery, caster, scene.room)
   if (!gate.ok) return reject(gate.message)
   const spellFailCaster = { class: caster.class, level: caster.level, intBonus: caster.intBonus }
@@ -408,12 +410,13 @@ type ClassifiedFamily = Exclude<ReturnType<typeof classifyItemSpell>, { kind: 'n
 function resolveTarget(
   deps: ItemUseDeps,
   scene: ItemSpellScene,
+  state: PlayerCombatState,
   family: ClassifiedFamily,
   spellName: string,
 ): FamilyResolution {
   switch (family.kind) {
     case 'offensive':
-      return resolveOffensiveTarget(deps, scene, family, spellName)
+      return resolveOffensiveTarget(deps, scene, state, family, spellName)
     case 'support':
       return resolveSupportFamilyTarget(deps, scene, family, spellName)
     case 'buff':
@@ -425,16 +428,34 @@ function resolveTarget(
 
 type FamilyOf<K extends ClassifiedFamily['kind']> = Extract<ClassifiedFamily, { readonly kind: K }>
 
+/**
+ * 공격 계열 대상 해석 — 다른 사람이면 대상 해석 직후·아이템 사전 게이트 앞에서 CAST와 같은 PvP 게이트
+ * (`checkSpellPlayerTarget`, magic1.c:1048-1084)를 본다(pvp-spell-debuff-opening D7). 게이트는 읽기만 하므로 거부면
+ * 대기 기록·은신 해제·성향 튕김·소비 없이 끝난다(원본 반환 0). 시전자 flags는 판정 장면 값(투명 해제 전)이다 —
+ * PCHAOS·PFAMIL은 투명과 무관하다.
+ */
 function resolveOffensiveTarget(
   deps: ItemUseDeps,
   scene: ItemSpellScene,
+  state: PlayerCombatState,
   family: FamilyOf<'offensive'>,
   spellName: string,
 ): FamilyResolution {
   const target = resolveCastTarget(deps, scene.room, scene.casterId, scene.flags, scene.selector)
   if (target.kind === 'rejected') return reject(target.message)
-  // 임시 — 아이템 경로의 사람 대상 PvP 게이트는 Story 4가 연다. 그때까지 게이트 없이 사람을 치지 않게 거부한다.
-  if (target.kind === 'player') return reject(PLAYER_TARGET_REJECT)
+  if (target.kind === 'player') {
+    const character = scene.live.character
+    const verdict = checkSpellPlayerTarget(deps, {
+      casterFlags: scene.flags,
+      casterLevel: character.level,
+      casterFamilyId: character.family?.id ?? 0,
+      casterState: state,
+      room: scene.room,
+      victimId: target.characterId,
+      now: scene.now,
+    })
+    if (!verdict.ok) return reject(verdict.message, verdict.code)
+  }
   const { spellNo } = family
   return { ok: true, prepared: { kind: 'offensive', spellNo, osp: family.row, spellName, target } }
 }
