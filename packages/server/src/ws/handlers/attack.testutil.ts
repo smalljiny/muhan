@@ -240,6 +240,7 @@ export function setup(options: SetupOptions = {}): AttackHarness {
     ledgers,
     fireCreatureDeath: seams.fireCreatureDeath,
     firePlayerDeath: seams.firePlayerDeath,
+    firePvpDeath: seams.firePvpDeath,
     markCharacterDirty,
     openerAwards,
     sendToCharacter,

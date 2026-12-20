@@ -77,27 +77,28 @@
   기본값 false는 "서로 전쟁 중"이라 패거리원끼리 선악 동의 없이 공격된다.
   ```
 
-### [ ] Story 2: 사람 대상 타격에서 DM 피해자의 base 피해를 1로 만든다
+### [x] Story 2: 사람 대상 타격에서 DM 피해자의 base 피해를 1로 만든다
 - **Type**: tdd
 - **Goal**: `computeStrike` 플레이어 경로에서 대상이 플레이어이고 class ≥ DM(12)이면 base 피해를 0으로 만든 뒤 하한 1을 적용한다(command5.c:264-266, 스펙 §3.3, D5).
 - **Tasks**:
-  - [ ] T2.1 — Add resolveAttack tests for DM player target damage
+  - [x] T2.1 — Add resolveAttack tests for DM player target damage
     - 플레이어 대상 class 12: base 피해 1, 치명타면 배수 적용 결과(1 × 배수), PALADIN 보정은 그 뒤 적용.
     - 플레이어 대상 class 11: 기존 피해와 같다.
     - 몬스터 대상 class 12: 기존 피해와 같다(몬스터는 범위 밖, 스펙 §5).
     - 플레이어 대상 타격 뒤 원장이 비어 있다(PvP 원장 미누적).
-  - [ ] T2.2 — Zero base damage for DM player defenders before max(1, n)
+  - [x] T2.2 — Zero base damage for DM player defenders before max(1, n)
     - `resolveAttack.ts`의 `computeStrike` 플레이어 경로: `playerBaseDamage` 직후·`Math.max(1, n)` 앞에 `defender.kind === 'player' && defender.state.class >= DM`이면 `n = 0`. `DM`은 `combat/constants.ts`에서 import한다.
     - 파일 머리말의 "의도적 미이식 … `if(crt->class>=DM)n=0`" 문구를 "사람 대상만 이식, 몬스터 대상은 미이식(PvE 1종 영향)"으로 고친다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/combat/resolveAttack.test.ts` 통과
-  - [ ] class 12 플레이어 대상·class 11 플레이어 대상·class 12 몬스터 대상 세 케이스의 피해 단언이 있다
-  - [ ] 플레이어 대상 타격 뒤 원장 크기가 0인지 단언하는 테스트가 있다
-  - [ ] 기존 몬스터 대상 테스트가 기대값 수정 없이 통과한다(`git diff HEAD -- packages/server/src/combat/resolveAttack.test.ts`가 추가 줄만 보인다)
-  - [ ] `pnpm --filter server type-check` 통과
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 `797` 이하다
-  - [ ] import 전용 6개 파일의 `git diff --name-only HEAD -- …`(Overview 공통 조건) 출력이 비어 있다
+  - [x] `pnpm --filter server exec vitest run src/combat/resolveAttack.test.ts` 통과
+  - [x] class 12 플레이어 대상·class 11 플레이어 대상·class 12 몬스터 대상 세 케이스의 피해 단언이 있다
+  - [x] 플레이어 대상 타격 뒤 원장 크기가 0인지 단언하는 테스트가 있다
+  - [x] 기존 몬스터 대상 테스트가 기대값 수정 없이 통과한다(`git diff HEAD -- packages/server/src/combat/resolveAttack.test.ts`가 추가 줄만 보인다)
+  - [x] `pnpm --filter server type-check` 통과
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 `797` 이하다
+  - [x] import 전용 6개 파일의 `git diff --name-only HEAD -- …`(Overview 공통 조건) 출력이 비어 있다
+- **Done**: 1173f0057a17d71b537712a584d84adb12a98f56
 - **Commit**: `feat(server): DM 피해자를 친 사람 대상 타격의 기본 피해를 1로 만든다`
 
 ### [ ] Story 3: PvP 사망 규칙과 전용 사망 seam을 더한다
