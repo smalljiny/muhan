@@ -32,13 +32,20 @@ export type CastExecution =
       readonly result: CastOffensiveResult
     }
   | { readonly kind: 'self'; readonly result: CastOffensiveSelfResult }
+  | {
+      /** 다른 사람 대상(pvp-spell-debuff-opening §3.2) — 피해자 id·이름과 실행 코어 결과. */
+      readonly kind: 'player'
+      readonly victim: ActorRef
+      readonly result: CastOffensiveResult
+    }
 
 /** 와이어 `magic:cast` — 스키마에서 파생한다. */
 export type MagicCastEvent = Extract<ServerEvent, { type: 'magic:cast' }>
 
 /**
  * 본인 결과 `magic:cast`를 짓는다(스펙 §3.1 outcome 4종).
- *   - 몬스터 명중 → hit{targetName, damage, killed}. damage는 저항 뒤 적용 피해(`outcome.dmg`)다.
+ *   - 몬스터·사람 명중 → hit{targetName, damage, killed}. damage는 저항 뒤 적용 피해(`outcome.dmg`)다. 사람이면
+ *     targetName은 피해자 이름이다(magic1.c:1134 "당신은 %s 주문을 %s에게 걸었습니다.").
  *   - 자기대상 → self{damage, clampedToOne}. damage는 HP 1 클램프 前 굴린 피해다.
  *   - spell_fail → failed, tier5 도술사 차단 → mage-only.
  */
@@ -54,14 +61,14 @@ export function buildMagicCastEvent(spellName: string, execution: CastExecution)
       clampedToOne: result.clampedToOne,
     }
   }
-  const { result, creature } = execution
+  const { result } = execution
   if (result.kind === 'failed') return { type: 'magic:cast', outcome: 'failed', spellName }
   if (result.kind === 'mage-only') return { type: 'magic:cast', outcome: 'mage-only', spellName }
   return {
     type: 'magic:cast',
     outcome: 'hit',
     spellName,
-    targetName: creature.name,
+    targetName: execution.kind === 'player' ? execution.victim.name : execution.creature.name,
     damage: result.outcome.dmg,
     killed: result.outcome.died,
   }
@@ -70,6 +77,7 @@ export function buildMagicCastEvent(spellName: string, execution: CastExecution)
 /**
  * 관찰자 결과 `magic:observed`를 짓는다(스펙 §3.1). `hit`·`self`에만 짓고 `failed`·`mage-only`는
  * `undefined`다(오라클도 시전자에게만 출력). 자기대상 분기는 `killed` 키를 싣지 않는다(strict 스키마 refine).
+ * 사람 대상은 언제나 `undefined`다 — 관찰자는 `magic:pvpObserved`를 받는다(pvp-spell-debuff-opening D14).
  * 시전자 이름 해석·미해석 생략은 공용 관찰자 전송이 담당하고, 이 함수는 해석된 이름을 받는다.
  */
 export function buildMagicObservedEvent(
@@ -81,6 +89,7 @@ export function buildMagicObservedEvent(
     if (execution.result.kind !== 'self') return undefined
     return { type: 'magic:observed', actor, spellName, target: { kind: 'self' } }
   }
+  if (execution.kind === 'player') return undefined
   const { result, creature } = execution
   if (result.kind !== 'hit') return undefined
   return {

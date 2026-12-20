@@ -26,7 +26,7 @@ import {
   type LiveWorldHarness,
 } from './creatureTickLiveWorld.testutil.js'
 import { MAGE } from '../combat/constants.js'
-import { PLAYER_TARGET_REJECT } from '../combat/pvp.js'
+import { SPELL_PVP_RULES } from '../combat/pvp.js'
 import { F_ISSET, PINVIS } from '../world/hexFlags.js'
 import { buildSpawnTemplateIndex, type SpawnTemplate } from '../world/spawn.js'
 import type { SpawnRng } from '../world/randomSpawn.js'
@@ -329,7 +329,7 @@ describe('버프 투명 라이브 — 투명 대상 이름 지목', () => {
     expect(h.allSent()).toEqual([])
   })
 
-  it('대조: D(PDINVI)가 같은 투명 B를 지목하면 사람으로 잡혀 PvP 거부 문구로 갈린다', async () => {
+  it('대조: D(PDINVI)가 같은 투명 B를 지목하면 사람으로 잡혀 주문 PvP 선악 거부로 갈린다', async () => {
     const { h, run } = await buildWorld({
       b: player(B, B_NAME, ARENA, { buffs: invisible }),
       d: shurtsCaster(D, D_NAME, { buffs: detecting }),
@@ -340,7 +340,12 @@ describe('버프 투명 라이브 — 투명 대상 이름 지목', () => {
     )
 
     expect(events).toEqual([
-      { type: 'error', code: 'rule_rejected', message: PLAYER_TARGET_REJECT, correlationId: 'q1' },
+      {
+        type: 'error',
+        code: 'rule_rejected',
+        message: SPELL_PVP_RULES.messages.attackerGood,
+        correlationId: 'q1',
+      },
     ])
     expect(h.state(D).mpCurrent).toBe(CASTER_MP)
     expect(h.state(D).nextCastAt).toBe(0)

@@ -10,7 +10,10 @@ import {
   buildBuffReceivedEvent,
   buildDebuffCastEvent,
   buildDebuffObservedEvent,
+  buildMagicCastEvent,
+  buildMagicObservedEvent,
   buildMagicReceivedEvent,
+  type CastExecution,
 } from './castEvents.js'
 
 /**
@@ -179,5 +182,37 @@ describe('buildBuffObservedEvent', () => {
       target: wire,
     })
     expect(serverEventSchema.safeParse(event).success).toBe(true)
+  })
+})
+
+describe('공격 주문 사람 대상 — buildMagicCastEvent·buildMagicObservedEvent(D14)', () => {
+  const victim = { characterId: 'char-2', name: '피해자' }
+  const playerHit = (died: boolean): CastExecution => ({
+    kind: 'player',
+    victim,
+    result: { kind: 'hit', outcome: { dmg: 9, died, realmGrowth: 0 } },
+  })
+
+  it.each([false, true])('명중은 hit{targetName: 피해자 이름, damage, killed: %s}다', (died) => {
+    const event = buildMagicCastEvent('삭풍', playerHit(died))
+    expect(event).toEqual({
+      type: 'magic:cast',
+      outcome: 'hit',
+      spellName: '삭풍',
+      targetName: '피해자',
+      damage: 9,
+      killed: died,
+    })
+    expect(serverEventSchema.safeParse(event).success).toBe(true)
+  })
+
+  it.each([['failed'], ['mage-only']] as const)('%s는 기존 outcome 그대로다', (kind) => {
+    const event = buildMagicCastEvent('삭풍', { kind: 'player', victim, result: { kind } })
+    expect(event).toEqual({ type: 'magic:cast', outcome: kind, spellName: '삭풍' })
+  })
+
+  it('관찰자 magic:observed는 짓지 않는다(관찰자는 magic:pvpObserved를 받는다)', () => {
+    expect(buildMagicObservedEvent(ACTOR, '삭풍', playerHit(false))).toBeUndefined()
+    expect(buildMagicObservedEvent(ACTOR, '삭풍', playerHit(true))).toBeUndefined()
   })
 })

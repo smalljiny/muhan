@@ -10,6 +10,7 @@ import { NO_FLAGS } from '../../world/roomFixtures.testutil.js'
 import { RSUVIV } from '../../world/moveGates.js'
 import { RNOMAG } from '../../world/roomFlags.js'
 import { SPELL_NOT_WIRED_MESSAGE } from '../castGates.js'
+import { PLAYER_TARGET_REJECT } from '../../combat/pvp.js'
 import { expectWireValid, knownSpells, nameOf } from '../castFixtures.testutil.js'
 import { NOW } from './attack.testutil.js'
 import { makeGrowthCreature, observer } from './castHandler.testutil.js'
@@ -128,6 +129,21 @@ describe('item:read — 게이트 순서(부수효과 없는 거부)', () => {
     )
     expect(liveOf(h).inventory).toEqual([scroll])
     expect(liveOf(h).character.hidden).toEqual({ until: HIDDEN_UNTIL })
+  })
+
+  it('8단계 직후 대상 해석: 공격 두루마리로 사람을 지목하면 아직 PLAYER_TARGET_REJECT로 거부한다(Story 4 전 임시)', () => {
+    const scroll = makeScroll()
+    const h = setupItemUse({ inventory: [scroll], character: hidden, others: [observer()] })
+    const victimBefore = h.liveRegistry.get('char-2')
+
+    expectReadRejected(
+      h,
+      run(h, readCommand({ objectId: 'scr-1', castTarget: '조력자' })),
+      PLAYER_TARGET_REJECT,
+    )
+    expect(liveOf(h).inventory).toEqual([scroll])
+    expect(liveOf(h).character.hidden).toEqual({ until: HIDDEN_UNTIL })
+    expect(h.liveRegistry.get('char-2')).toBe(victimBefore)
   })
 
   it('8단계 직후 대상 해석: 디버프 두루마리를 대상 없이 읽으면 거부한다(D12)', () => {

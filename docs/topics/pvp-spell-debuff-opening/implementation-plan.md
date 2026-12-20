@@ -80,29 +80,30 @@
   한다. 원본 die()도 사람 매혹을 지우지 않는다.
   ```
 
-### [ ] Story 2: 와이어 이벤트 3종·프로토콜 v44·클라이언트 문구
+### [x] Story 2: 와이어 이벤트 3종·프로토콜 v44·클라이언트 문구
 - **Type**: tdd
 - **Goal**: `magic:pvpReceived`·`magic:pvpObserved`·`magic:debuffReceived`를 서버 이벤트 유니온에 더하고 `PROTOCOL_VERSION`을 44로 올리며, 클라이언트가 세 이벤트를 원본 문장으로 그리게 한다(G5, D14·D17·D18).
 - **Tasks**:
-  - [ ] T2.1 — Write failing schema tests for the three PvP magic events
+  - [x] T2.1 — Write failing schema tests for the three PvP magic events
     - 신규 `packages/shared/src/protocol/events.pvpMagic.test.ts`: 세 스키마 strict(여분 키 거부), `magic:pvpReceived`·`magic:debuffReceived`의 `actor: null` 수락, `magic:pvpObserved` actor·target null 거부, `damage` 정수, `debuffReceived`의 `resisted:true`는 `effect:'charm'`만, `expLoss`는 `effect:'drainExp' ∧ resisted:false`일 때 필수·그 밖에는 금지, `serverEventSchema`로 세 타입 파싱.
     - `packages/shared/src/protocol/version.test.ts` 기댓값 44, `packages/shared/src/protocol/index.test.ts`에 세 스키마 export.
-  - [ ] T2.2 — Add pvpMagicEvents module and wire it into events and index
+  - [x] T2.2 — Add pvpMagicEvents module and wire it into events and index
     - 신규 `packages/shared/src/protocol/pvpMagicEvents.ts`: 스펙 §3.5 정의 그대로(`occupantRefShape`, `debuffEffectKindSchema` 재사용). 머리말에 수신 범위(피해자 1명·관찰자는 시전자·피해자 제외)와 correlationId 없음을 적는다.
     - `events.ts`: import 한 블록 + 유니온 세 줄(공통 지침). `index.ts`: 세 스키마 재노출.
-  - [ ] T2.3 — Bump PROTOCOL_VERSION to develop current value plus one
+  - [x] T2.3 — Bump PROTOCOL_VERSION to develop current value plus one
     - `packages/shared/src/protocol/version.ts`. 공통 지침의 버전 규칙.
-  - [ ] T2.4 — Write failing client tests for PvP magic event sentences
+  - [x] T2.4 — Write failing client tests for PvP magic event sentences
     - 신규 `packages/client/src/components/describePvpMagicEvent.test.ts`: 스펙 §3.7 표가 기대값 — `pvpReceived`(null이면 "누군가"), `pvpObserved` 생존·died(두 문장 잇기), `debuffReceived` effect 6종 대상 문구(magic3.c:799, magic8.c:280·:412·:545·:764), 반탄 "…이혼대법을 걸으려 합니다.", 백치술은 "당신은 <N>만큼의 경험들이 생각나지 않습니다."를 잇는다.
     - `combatLogFilter.test.ts`(세 타입 true), `errorLifetime.test.ts`(세 타입 false).
-  - [ ] T2.5 — Implement describePvpMagicEvent and route the three events
+  - [x] T2.5 — Implement describePvpMagicEvent and route the three events
     - 신규 `packages/client/src/components/describePvpMagicEvent.ts`(`describeEvent.ts`가 709줄이라 분리). `describeEvent.ts`의 `describeMagicEvent`에 위임 한 줄. `combatLogFilter.ts`·`errorLifetime.ts`의 `Record`에 세 키. 효과별 대상 문구 원문은 legacy 소스에서 옮기고 출처 줄을 주석으로 단다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/events.pvpMagic.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과
-  - [ ] `pnpm --filter client exec vitest run src/components/describePvpMagicEvent.test.ts src/components/combatLogFilter.test.ts src/transport/errorLifetime.test.ts` 통과
-  - [ ] `grep -n 'PROTOCOL_VERSION = 44' packages/shared/src/protocol/version.ts` 1줄(버전 규칙으로 다시 매겼으면 그 값)
-  - [ ] `git diff -U0 "$(git merge-base origin/develop HEAD)" -- packages/shared/src/protocol/events.ts`의 추가 줄이 import 블록과 유니온 세 줄(필요하면 주석 한 줄)뿐이다
-  - [ ] `pnpm --filter shared test`·`pnpm --filter client test`·`pnpm --filter shared type-check`·`pnpm --filter client type-check`·`pnpm --filter server type-check`·`pnpm --filter shared lint`·`pnpm --filter client lint` 통과
+  - [x] `pnpm --filter shared exec vitest run src/protocol/events.pvpMagic.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과
+  - [x] `pnpm --filter client exec vitest run src/components/describePvpMagicEvent.test.ts src/components/combatLogFilter.test.ts src/transport/errorLifetime.test.ts` 통과
+  - [x] `grep -n 'PROTOCOL_VERSION = 44' packages/shared/src/protocol/version.ts` 1줄(버전 규칙으로 다시 매겼으면 그 값)
+  - [x] `git diff -U0 "$(git merge-base origin/develop HEAD)" -- packages/shared/src/protocol/events.ts`의 추가 줄이 import 블록과 유니온 세 줄(필요하면 주석 한 줄)뿐이다
+  - [x] `pnpm --filter shared test`·`pnpm --filter client test`·`pnpm --filter shared type-check`·`pnpm --filter client type-check`·`pnpm --filter server type-check`·`pnpm --filter shared lint`·`pnpm --filter client lint` 통과
+- **Done**: 87d8c2aa8db63b885e7819ca5d867843a181b595
 - **Commit**: `feat(shared): 주문·디버프 PvP 이벤트 3종과 클라이언트 문구를 더한다`
   ```
   공격 주문 피해자·관찰자 통지와 디버프 피해자 통지를 서버 이벤트에

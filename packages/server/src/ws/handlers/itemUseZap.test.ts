@@ -10,6 +10,7 @@ import { F_SET } from '../../world/hexFlags.js'
 import { NO_FLAGS } from '../../world/roomFixtures.testutil.js'
 import { RNOMAG } from '../../world/roomFlags.js'
 import { SPELL_NOT_WIRED_MESSAGE } from '../castGates.js'
+import { PLAYER_TARGET_REJECT } from '../../combat/pvp.js'
 import { castCommand, expectWireValid, knownSpells, nameOf } from '../castFixtures.testutil.js'
 import { makeToughCreature, NOW } from './attack.testutil.js'
 import { makeGrowthCreature, observer } from './castHandler.testutil.js'
@@ -129,6 +130,21 @@ describe('item:zap — 게이트 순서(부수효과 없는 거부)', () => {
     )
     expect(liveOf(h).inventory).toEqual([wand])
     expect(liveOf(h).character.hidden).toEqual({ until: HIDDEN_UNTIL })
+  })
+
+  it('8단계 직후 대상 해석: 공격 막대로 사람을 지목하면 아직 PLAYER_TARGET_REJECT로 거부한다(Story 4 전 임시)', () => {
+    const wand = makeWand()
+    const h = setupItemUse({ inventory: [wand], character: hidden, others: [observer()] })
+    const victimBefore = h.liveRegistry.get('char-2')
+
+    expectZapRejected(
+      h,
+      run(h, zapCommand({ objectId: 'wand-1', castTarget: '조력자' })),
+      PLAYER_TARGET_REJECT,
+    )
+    expect(chargeOf(h)).toBe(2)
+    expect(liveOf(h).character.hidden).toEqual({ until: HIDDEN_UNTIL })
+    expect(h.liveRegistry.get('char-2')).toBe(victimBefore)
   })
 
   it('8단계 직후 대상 해석: 디버프 막대를 대상 없이 쓰면 거부한다(D12)', () => {

@@ -10,6 +10,7 @@ import {
 } from 'shared'
 import { assemblePlayerCombatState, toCarry } from '../../combat/assemblePlayerCombatState.js'
 import { CARETAKER } from '../../combat/constants.js'
+import { PLAYER_TARGET_REJECT } from '../../combat/pvp.js'
 import type { CombatRng } from '../../combat/dice.js'
 import type { PlayerCombatState } from '../../combat/playerState.js'
 import type { DropSelector } from '../../items/drop.js'
@@ -432,6 +433,8 @@ function resolveOffensiveTarget(
 ): FamilyResolution {
   const target = resolveCastTarget(deps, scene.room, scene.casterId, scene.flags, scene.selector)
   if (target.kind === 'rejected') return reject(target.message)
+  // 임시 — 아이템 경로의 사람 대상 PvP 게이트는 Story 4가 연다. 그때까지 게이트 없이 사람을 치지 않게 거부한다.
+  if (target.kind === 'player') return reject(PLAYER_TARGET_REJECT)
   const { spellNo } = family
   return { ok: true, prepared: { kind: 'offensive', spellNo, osp: family.row, spellName, target } }
 }

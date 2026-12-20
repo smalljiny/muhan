@@ -4,7 +4,7 @@ import { REALM, OSPELL_GRID, SPELL_NO, approve, goldenFixtureSchema } from 'shar
 import { SpellDispatch } from './dispatch.js'
 import { ITEM_DELIVERIES } from './castContext.js'
 import { toCombatant } from '../combat/combatant.js'
-import { F_SET, MRMAGI } from '../world/hexFlags.js'
+import { F_SET, MRMAGI, PRMAGI } from '../world/hexFlags.js'
 import { MAGE } from '../combat/constants.js'
 import {
   computeBns,
@@ -264,6 +264,70 @@ describe('offensiveSpell — T5.5 데미지 순서 + T5.4 저항', () => {
     expect(target.hpcur).toBe(0) // 불변
     expect(ledger.size).toBe(0)
     expect(creatureDeaths).toHaveLength(0)
+  })
+})
+
+// ── 사람 대상 마법저항(PRMAGI, magic1.c:1117-1121, pvp-spell-debuff-opening D4) ─────────
+describe('offensiveSpell — 사람 대상 PRMAGI 감산(D4)', () => {
+  /** dmg 14(7+3+4) 고정 굴림으로 사람 대상에게 시전한다. */
+  function castAtPlayer(over: Parameters<typeof makePlayerTarget>[0]) {
+    const target = makePlayerTarget({ hpCurrent: 30, ...over })
+    const harness = makeCtx([3, 4], { gated: false })
+    const out = expectDamage(
+      offensiveSpell(
+        { caster: makeCaster(), casterId: 'char-9', target: toCombatant(target), ctx: harness.ctx },
+        makeOsp({ ndice: 2, sdice: 5, pdice: 7 }),
+      ),
+    )
+    return { out, target, ...harness }
+  }
+
+  it.each([
+    ['piety+int 0 — 감산 없음', 0, 0, 14],
+    ['piety+int 25 — 절반', 15, 10, 7],
+    ['piety+int 50 — 0 피해(재-clamp 없음)', 30, 20, 0],
+    ['piety+int 60 — min(50) 상한, 0 피해', 40, 20, 0],
+  ] as const)('%s', (_label, piety, effectiveIntelligence, expected) => {
+    const { out, target } = castAtPlayer({
+      flags: F_SET(ZERO16, PRMAGI),
+      piety,
+      effectiveIntelligence,
+    })
+    expect(out.dmg).toBe(expected)
+    expect(target.hpCurrent).toBe(30 - expected)
+  })
+
+  it('PRMAGI가 없으면 piety·int가 커도 감산하지 않는다', () => {
+    const { out } = castAtPlayer({ piety: 30, effectiveIntelligence: 20 })
+    expect(out.dmg).toBe(14)
+  })
+
+  it('사람 대상은 원장 미누적·성장 0이다(감산 갈래에서도)', () => {
+    const { out, ledger } = castAtPlayer({
+      flags: F_SET(ZERO16, PRMAGI),
+      piety: 15,
+      effectiveIntelligence: 10,
+    })
+    expect(ledger.size).toBe(0)
+    expect(out.realmGrowth).toBe(0)
+  })
+
+  it('몬스터 대상의 PRMAGI 비트는 MRMAGI가 아니므로 감산하지 않는다(몬스터는 MRMAGI만 본다)', () => {
+    const target = makeCreatureTarget({
+      hpcur: 30,
+      flags: F_SET(ZERO16, PRMAGI),
+      piety: 15,
+      intelligence: 10,
+    })
+    const { ctx } = makeCtx([3, 4], { gated: false })
+    const out = expectDamage(
+      offensiveSpell(
+        { caster: makeCaster(), casterId: 'char-9', target: toCombatant(target), ctx },
+        makeOsp({ ndice: 2, sdice: 5, pdice: 7 }),
+      ),
+    )
+    expect(PRMAGI).not.toBe(MRMAGI)
+    expect(out.dmg).toBe(14)
   })
 })
 

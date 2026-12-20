@@ -12,10 +12,16 @@ import {
 } from '../castGates.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { withLead } from '../invisibilityRelease.js'
+import { isolateCall, safeLogError } from '../isolate.js'
+import { checkSpellPlayerTarget } from '../spellPvpGate.js'
 import { stampSpellCooldown } from '../stampSpellCooldown.js'
-import { castUnveil } from './castUnveil.js'
+import { castUnveil, type CastUnveilResult } from './castUnveil.js'
 import type { CastHandlerDeps } from './combatHandlerDeps.js'
-import { executeOffensiveSpell, type OffensiveTarget } from './executeOffensiveSpell.js'
+import {
+  executeOffensiveSpell,
+  type OffensiveExecutionResult,
+  type OffensiveTarget,
+} from './executeOffensiveSpell.js'
 
 /** 공격 주문 경로 입력 — cast 핸들러가 게이트 ①~⑥·은신 해제를 마친 뒤의 스냅샷. */
 export interface OffensiveCastInput {
@@ -36,7 +42,15 @@ type OffensiveSpell = Extract<CastGateResult, { kind: 'offensive' }>
  * `executeOffensiveSpell`(delivery `'cast'`)에 넘긴다. 실행기가 `succeeded`(hit·self)를 돌려주면 이 래퍼가
  * 대기시간을 건다. 게이트 ①~⑥·은신 해제는 cast 핸들러가 끝냈고, 시각·플래그도 거기서 읽은 값을 입력으로 받는다.
  *
- * 단계: 조립 → 게이트 ⑦·⑧ → 투명 해제 → 대상 해석 → 실행기(등록 → 실행 → 통지 → 반영 → 응답) → 대기시간.
+ * 단계: 조립 → 게이트 ⑦·⑧ → 투명 해제 → 대상 해석 → (사람 대상) PvP 게이트 → 실행기(등록 → 실행 → 통지 →
+ * 반영 → 응답) → 대기시간.
+ *
+ * ## 사람 대상 (pvp-spell-debuff-opening §3.2, D2·D3·D11)
+ * 대상이 다른 사람이면 투명 해제·대상 해석 뒤, 마나 차감·spell_fail 앞에서 `checkSpellPlayerTarget`(안전지대 →
+ * 저레벨 보호 → 선악·패거리 → 매혹 거부, magic1.c:1048-1084)을 본다. 거부면 `[(world:unveiled), error]`이고
+ * 마나·대기시간·피해자가 그대로다(원본 `return(0)`·`return;`, D3). 처치면 실행기가 `afterResponse`를 돌려준다 —
+ * 대기시간을 건 뒤 응답 이벤트를 `sendToCharacter`로 먼저 push하고(각각 격리) `afterResponse`(PvP 사망 통지)를
+ * 부른 다음 `undefined`를 반환한다(반환 이벤트는 핸들러 종료 뒤 송신되기 때문이다).
  *
  * ## 투명 해제 (#229, 스펙 §3.8)
  * 오라클 `offensive_spell`은 마나·습득 게이트 뒤·대상 탐색 전에 PINVIS를 푼다(magic1.c:846-851). 포트도 ⑦·⑧
@@ -66,7 +80,10 @@ type OffensiveSpell = Extract<CastGateResult, { kind: 'offensive' }>
  */
 export function createCastOffensive(
   deps: CastHandlerDeps,
-): (input: OffensiveCastInput, spellGate: OffensiveSpell) => ServerEvent | readonly ServerEvent[] {
+): (
+  input: OffensiveCastInput,
+  spellGate: OffensiveSpell,
+) => ServerEvent | readonly ServerEvent[] | undefined {
   return (input, spellGate) => {
     const { live, flags, registered, command, casterId, now, room } = input
     // 전투상태 순수 조립 — 진행 중 전투의 hp·mp·대기시간은 등록 상태에서 이어받는다. 등록은 게이트 뒤다.
@@ -93,9 +110,12 @@ export function createCastOffensive(
     })
     const resolved = resolveOffensiveCast(deps, input, gate.spellNo, unveil.flags)
     if (!resolved.ok) return withLead(unveil.lead, resolved.error)
+    // 사람 대상 PvP 게이트(D2) — 부작용 없음. 거부면 마나·대기시간을 건드리지 않는다.
+    const refused = refusePlayerTarget(deps, input, unveil, resolved.target)
+    if (refused !== undefined) return withLead(unveil.lead, refused)
 
     // 게이트 뒤 실행부(등록 → 실행 → 통지 → 반영 → 응답)는 공용 실행기가 맡는다.
-    const { succeeded, events } = executeOffensiveSpell(deps, {
+    const result = executeOffensiveSpell(deps, {
       casterId,
       room,
       now,
@@ -106,9 +126,56 @@ export function createCastOffensive(
       unveil: { kind: 'released', result: unveil },
     })
     // 대기시간(D6, 비영속) — 실행기가 반영을 마친 뒤의 등록 상태에 쓴다(규칙은 stampSpellCooldown JSDoc).
-    if (succeeded) stampSpellCooldown(deps, casterId, unveil.state, now)
-    return events
+    if (result.succeeded) stampSpellCooldown(deps, casterId, unveil.state, now)
+    return respond(deps, casterId, result)
   }
+}
+
+/**
+ * 사람 대상 PvP 게이트 — 대상이 사람이 아니면 undefined. 거부면 응답할 error 이벤트(rule_rejected·internal, id 반향).
+ * 시전자 flags·전투상태는 투명 해제 뒤 값이다(매혹 만료 시각은 등록 상태 carry에서 이어받는다).
+ */
+function refusePlayerTarget(
+  deps: CastHandlerDeps,
+  input: OffensiveCastInput,
+  unveil: CastUnveilResult,
+  target: OffensiveTarget,
+): ServerEvent | undefined {
+  if (target.kind !== 'player') return undefined
+  const character = unveil.live.character
+  const verdict = checkSpellPlayerTarget(deps, {
+    casterFlags: unveil.flags,
+    casterLevel: character.level,
+    casterFamilyId: character.family?.id ?? 0,
+    casterState: unveil.state,
+    room: input.room,
+    victimId: target.characterId,
+    now: input.now,
+  })
+  if (verdict.ok) return undefined
+  return makeErrorEvent(verdict.code, verdict.message, input.command.id)
+}
+
+/**
+ * 실행 결과 응답 — 지연 사망(`afterResponse`)이 없으면 이벤트를 반환한다. 있으면 이벤트를 시전자에게 순서대로
+ * push(각각 격리)한 뒤 `afterResponse`를 부르고 undefined를 반환한다(D11, #248 D18 — 송신 실패와 무관하게 사망
+ * 처리를 실행한다).
+ */
+function respond(
+  deps: CastHandlerDeps,
+  casterId: string,
+  result: OffensiveExecutionResult,
+): readonly ServerEvent[] | undefined {
+  const { events, afterResponse } = result
+  if (afterResponse === undefined) return events
+  const logError = safeLogError(deps.logger)
+  for (const event of events) {
+    isolateCall(logError, { casterId, step: 'caster-send' }, '주문 PvP 처치 시전자 송신 실패', () =>
+      deps.sendToCharacter(casterId, event),
+    )
+  }
+  afterResponse()
+  return undefined
 }
 
 type OffensiveCastResolution =
@@ -117,7 +184,7 @@ type OffensiveCastResolution =
 
 /**
  * 투명 해제 뒤 이름·대상 해석(부작용 없음) — 카탈로그 누락은 `error{internal}`, 대상 거부는 `error{rule_rejected}`.
- * 대상 이름은 몬스터 먼저, 다음 플레이어. id는 해당 종류만(자기 자신 제외·사람 거부·MUNKIL). `flags`는 해제 뒤 값이다.
+ * 대상 이름은 몬스터 먼저, 다음 플레이어. id는 해당 종류만(자기 자신 제외·MUNKIL). `flags`는 해제 뒤 값이다.
  */
 function resolveOffensiveCast(
   deps: CastHandlerDeps,
