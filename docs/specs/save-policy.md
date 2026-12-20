@@ -293,3 +293,25 @@ pending은 save 계층이 검증 없이 보관한 원시 스냅샷(`unknown`)이
 - **Durable WAL 없음**: write-behind 경로는 받아들인 손실 구간이 있다(돈은 트랜잭션이라 손실 없음). 동기 write-ahead log는 만들지 않는다.
 - **repository 필터 인자 미검증은 E2-1부터 남은 문제다**: `BankTransactionService`·`saveNow`는 돈과 세이브 진입점에서 id 가드를 직접 추가했다. 하지만 E2-1 repository 계층 자체의 `{_id:id}` 필터는 여전히 런타임에 검증하지 않는다(persistence.md §제약사항). route 경계를 연결할 때(E5) 통합 검증이 필요하다.
 - **테스트 하네스는 단일노드 replica set이다**: `withTransaction`은 replica set에서만 동작하므로 `mongoTestDb.testutil.ts`가 `MongoMemoryReplSet.create({ replSet: { count: 1 } })`를 쓴다(프로덕션 Atlas는 이미 replica set). 각 컴포넌트는 주입 seam(FakeClock, 즉시 sleep, mock 어댑터)으로 unit 테스트를 하고, 트랜잭션·큐 통합은 in-memory replset으로 실행한다.
+
+## Decisions
+
+| Decision | Rationale |
+|---|---|
+| 조정 방식(#43): 키 fence + 라이브 기준 트랜잭션 + 해제 직전 재마킹 | 스냅샷이 커밋된 금화를 되돌리는 문제를 구조적으로 닫으면서 은행·캐릭터 2-문서 원자성을 유지한다. 원작은 거래마다 은행 파일과 플레이어 세이브를 함께 저장했다 |
+| 금화 write-behind 배제: 채택하지 않는다 | 금화 writer가 연마·상점·줍기·금화 버리기 등 여러 동기 핸들러라, 모두 직접 트랜잭션 write로 바꾸면 동기 `CommandHandler` 계약과 "금화만 direct write 기각" 결정을 뒤집고 스냅샷 계약도 바뀐다 |
+| 라이브 은행 계좌 + write-behind: 채택하지 않는다 | 동기 계약은 지키지만 2-문서 원자성이 사라지고 두 write 사이 중단 시 금화 복제 창이 생긴다. 은행은 같은 금화를 두 문서로 옮기는 것이라 상점의 물건·금화 교환과 손실 모델이 다르다 |
+| field-ownership 부분 스냅샷 병합: 채택하지 않는다 | 저장 엔진의 LWW 교체 계약과 전체 스냅샷 헬퍼를 다시 설계해야 한다. 은행 하나를 위해 모든 writer 계약을 바꾸는 것은 과하다 |
+| 캐릭터 쪽 판정: 라이브 메모리가 판정하고 트랜잭션은 `$set {gold}`로 공급 값만 쓴다. 은행 쪽은 DB CAS를 유지한다 | 캐릭터의 기준 상태는 메모리고 DB는 최대 한 주기 늦다. 은행 계좌는 이 경로가 유일한 writer라 DB가 기준이다 |
+| 입금 예약: `openFence` 동기 등록 직후 라이브 금화를 먼저 줄이고 abort면 환불한다. 출금은 커밋 뒤에만 더한다 | 트랜잭션 await 중 같은 캐릭터의 다른 핸들러가 같은 금화를 쓰지 못하게 한다. 커밋 전 출금 크레딧을 쓰게 두면 abort 시 음수 금화가 된다 |
+| open 시 registry 처리: 지우지 않고 seq도 그대로 보류하며 해제 뒤 평소대로 flush한다 | floor는 이미 checkout된 엔트리만 걸므로 보류 엔트리는 버려지지 않는다. 세션 종료처럼 조정기가 라이브 객체로 재마킹할 수 없는 경로에서도 스냅샷이 남고, 재마킹은 같은 키 코얼레싱으로 보류 스냅샷을 대체한다 |
+| 큐 floor: open 시점 그 키의 `checkedOutSeq`. seq ≤ floor 엔트리는 수락 시 `superseded`. 큐 활동이 0이면 만들지 않고 0이 될 때 지운다 | 보류 엔트리 seq는 항상 floor보다 크므로 큐 경로의 옛 엔트리만 걸린다. 기존 seq 대체 장치와 같은 판정 자리·정리 시점을 써 변경 면이 작다 |
+| 재마킹·해제 원자성: 재마킹과 `release()`를 같은 동기 블록에서 하고 `FenceHandle.release()`는 동기다 | 해제와 재마킹 사이에 flush tick이 끼면 보류된 커밋 전 스냅샷이 먼저 나갈 수 있다. 마이크로태스크 순서에 기대지 않는다 |
+| 트랜잭션 중 캐릭터 write: `gold` 필드만 `$set`한다 | 트랜잭션이 스냅샷 형태에 묶이지 않고 나머지 필드는 해제 직전 재마킹이 영속한다. 값은 조정기가 비음수 정수로 보장한다 |
+| 동시 은행 작업: 같은 캐릭터에 fence가 열려 있으면 `BankOperationInProgressError`로 거부하고 다른 캐릭터는 독립이다 | fence 중첩과 대기열을 만들지 않고 진행 중 여부의 출처를 fence 집합 하나로 둔다. 1인 1계좌라 키가 겹치지 않는다 |
+| fence 대상 키: `characters:<id>`와 `bankAccounts:<bid>` 둘 다 | `bankAccounts`에는 write-behind writer가 없지만 dispatch 경로는 열려 있어 비용이 작은 방어다 |
+| fence 시간 상한: 따로 두지 않는다 | 길이는 `withTransaction` 재시도 상한이 정한다. 그동안 보류되는 것은 그 캐릭터 한 명의 write뿐이고 shutdown은 해제를 기다린다 |
+| 최소 호출자: #43은 은행 명령·핸들러를 만들지 않는다 | seam은 실제 MongoDB 통합 테스트로 단독 증명된다. 동기 핸들러에서 async 결과를 내보내는 방식은 명령 UX를 정하는 #275의 결정이다 |
+| 프로토콜: 변경하지 않는다 | 서버 내부 영속 경로만 바뀐다 |
+| `openFence` 형태: `async`가 아닌 함수, 키는 `FenceKey {collection, id}` 배열, 전부 검증 후 전부 등록, 실패는 동기 throw | 뒤쪽 키 실패 때 앞쪽 키가 남으면 그 키의 write가 영구 보류된다. 동기 throw라야 호출자가 같은 동기 블록에서 등록 성공을 확인하고 입금 예약으로 갈 수 있다 |
+| 입금 단계 순서: 라이브 판정 → `openFence` 동기 구간 → 예약을 한 동기 블록에서 하고, 이후는 `try/finally`로 abort 처리와 `release()`를 보장한다 | fence 등록이 실패하면 예약 전이라 되돌릴 것이 없다. 예약을 먼저 하면 실패 경로마다 환불을 빠뜨리지 않아야 한다 |
