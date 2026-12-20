@@ -1,28 +1,31 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest'
 import type { Db } from 'mongodb'
-import type { BankAccount, Character } from 'shared'
+import type { Character } from 'shared'
 import { createMongoTestDb, type MongoTestDb } from '../repo/mongoTestDb.testutil.js'
-import { CharacterRepository } from '../repo/characterRepository.js'
-import { BankRepository } from '../repo/bankRepository.js'
-import { WorldRepository } from '../repo/worldRepository.js'
-import { ObjectRepository } from '../repo/objectRepository.js'
-import { makeTemplateIndex } from '../items/objectFixtures.testutil.js'
-import { NOOP_LOGGER } from '../save/logger.js'
-import { SaveEngine } from '../save/saveEngine.js'
+import type { CharacterRepository } from '../repo/characterRepository.js'
+import type { SaveEngine } from '../save/saveEngine.js'
 import { FakeClock } from '../util/clock.testutil.js'
-import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import {
   createLiveCharacterRegistry,
   type LiveCharacterRegistry,
 } from '../world/liveCharacterRegistry.js'
 import { createLiveCharacterEntry } from '../world/liveCharacterEntry.js'
+import { createMarkCharacterDirty, type MarkCharacterDirty } from '../world/markCharacterDirty.js'
+import { type BankTransactionService, InsufficientFundsError } from './bankTransactionService.js'
+import type { BankGoldCoordinator } from './bankGoldCoordinator.js'
 import {
-  createMarkCharacterDirty,
-  createRebaseCharacterSnapshotGold,
-  type MarkCharacterDirty,
-} from '../world/markCharacterDirty.js'
-import { BankTransactionService, InsufficientFundsError } from './bankTransactionService.js'
-import { BankGoldCoordinator } from './bankGoldCoordinator.js'
+  BANK_ID,
+  CHAR_ID,
+  barrier,
+  clearBankCoordinatorCollections,
+  initBankCoordinatorRepos,
+  makeBankGoldCoordinator,
+  rawMarkDirty,
+  readBankCoordinatorDb,
+  seedBankCoordinatorDocs,
+  startBankCoordinatorEngine,
+  type BankCoordinatorRepos,
+} from './bankGoldCoordinator.testutil.js'
 
 /**
  * BankGoldCoordinator 통합 — 실제 MongoDB 단일노드 replica set·실제 저장소·SaveEngine·
@@ -32,12 +35,6 @@ import { BankGoldCoordinator } from './bankGoldCoordinator.js'
  * 저장 엔진은 FakeClock(tick으로 flush 발사)과 즉시 sleep으로 결정적으로 돌린다. in-flight 지연이
  * 필요한 케이스는 캐릭터 저장소 `updateById`를 gate로 붙잡는 래퍼를 엔진에 넘긴다.
  */
-
-/** 즉시 resolve하는 backoff sleep(비결정적 타이밍 제거). */
-const immediate = (): Promise<void> => Promise.resolve()
-
-/** 백그라운드 워커가 진행하도록 남은 microtask/macrotask를 비운다. */
-const barrier = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
 
 /** 외부에서 resolve하는 Promise. */
 interface Deferred {
@@ -72,9 +69,6 @@ function track<T>(promise: Promise<T>): { readonly settled: () => boolean } {
   return { settled: () => settled }
 }
 
-const CHAR_ID = 'char-1'
-const BANK_ID = 'bank-1'
-
 type Supplier = () => number
 type TxFn = (
   characterId: string,
@@ -83,23 +77,11 @@ type TxFn = (
   supply: Supplier,
 ) => Promise<void>
 
-function makeBank(overrides: Partial<BankAccount> = {}): BankAccount {
-  return {
-    _id: BANK_ID,
-    owner: CHAR_ID,
-    gold: 1000,
-    schemaVersion: 1,
-    ...overrides,
-  }
-}
-
 describe('BankGoldCoordinator (integration, real replset)', () => {
   let harness: MongoTestDb
   let db: Db
+  let repos: BankCoordinatorRepos
   let charRepo: CharacterRepository
-  let bankRepo: BankRepository
-  let worldRepo: WorldRepository
-  let objectRepo: ObjectRepository
   let service: BankTransactionService
 
   let clock: FakeClock
@@ -116,15 +98,8 @@ describe('BankGoldCoordinator (integration, real replset)', () => {
   beforeAll(async () => {
     harness = await createMongoTestDb('muhan_bank_coord_test')
     db = harness.db
-    const objects = new ObjectRepository(db, makeTemplateIndex([]), { warn: vi.fn() })
-    objectRepo = objects
-    charRepo = new CharacterRepository(db, objects)
-    bankRepo = new BankRepository(db, objects)
-    worldRepo = new WorldRepository(db)
-    await objects.init()
-    await charRepo.init()
-    await bankRepo.init()
-    service = new BankTransactionService(harness.client, db)
+    repos = await initBankCoordinatorRepos(harness)
+    ;({ charRepo, service } = repos)
   }, 60_000)
 
   afterAll(async () => {
@@ -132,9 +107,7 @@ describe('BankGoldCoordinator (integration, real replset)', () => {
   })
 
   beforeEach(async () => {
-    await db.collection('characters').deleteMany({})
-    await db.collection('bankAccounts').deleteMany({})
-    await db.collection('objects').deleteMany({})
+    await clearBankCoordinatorCollections(db)
     clock = new FakeClock()
     nextCharWriteGate = undefined
     charWrites = 0
@@ -150,16 +123,10 @@ describe('BankGoldCoordinator (integration, real replset)', () => {
       }
       await charRepo.updateById(id, patch)
     }
-    engine = new SaveEngine(gatedCharRepo, bankRepo, worldRepo, objectRepo, NOOP_LOGGER, {
-      clock,
-      queueOptions: { sleep: immediate },
-    })
-    engine.start()
+    engine = startBankCoordinatorEngine(repos, clock, gatedCharRepo)
     engineDisposed = false
     registry = createLiveCharacterRegistry()
-    markCharacterDirty = createMarkCharacterDirty((collection, id, snapshot) => {
-      engine.markDirty(collection, id, snapshot)
-    })
+    markCharacterDirty = createMarkCharacterDirty(rawMarkDirty(engine))
   })
 
   afterEach(async () => {
@@ -171,17 +138,7 @@ describe('BankGoldCoordinator (integration, real replset)', () => {
   function makeCoordinator(
     transactions: Pick<BankTransactionService, 'deposit' | 'withdraw'> = service,
   ): BankGoldCoordinator {
-    const raw = (collection: string, id: string, snapshot: unknown): void => {
-      engine.markDirty(collection, id, snapshot)
-    }
-    return new BankGoldCoordinator({
-      liveRegistry: registry,
-      fence: { openFence: (keys) => engine.openFence(keys) },
-      peekPendingCharacter: (id) => engine.peekPending('characters', id),
-      markCharacterDirty: createMarkCharacterDirty(raw),
-      rebaseCharacterSnapshotGold: createRebaseCharacterSnapshotGold(raw, NOOP_LOGGER),
-      transactions,
-    })
+    return makeBankGoldCoordinator({ engine, registry, transactions })
   }
 
   /** 트랜잭션 진입을 gate로 붙잡는 데코레이터 — 진입 신호를 낸 뒤 해제까지 실제 서비스를 부르지 않는다. */
@@ -236,26 +193,16 @@ describe('BankGoldCoordinator (integration, real replset)', () => {
     liveGold?: number
     bankGold?: number
   }): Promise<Character> {
-    const stored = makeCharacter({ _id: CHAR_ID, gold: opts.dbCharGold })
-    await db.collection<Character>('characters').insertOne(stored)
-    await db
-      .collection<BankAccount>('bankAccounts')
-      .insertOne(makeBank({ gold: opts.bankGold ?? 1000 }))
+    const stored = await seedBankCoordinatorDocs(db, {
+      charGold: opts.dbCharGold,
+      bankGold: opts.bankGold ?? 1000,
+    })
     const live: Character = { ...stored, gold: opts.liveGold ?? opts.dbCharGold }
     registry.register({ character: live, inventory: [] })
     return live
   }
 
   /** 실제 DB의 (캐릭터, 은행) 문서를 원시 조회한다. */
-  async function readDb(): Promise<{ char: Character; bank: BankAccount }> {
-    const [char, bank] = await Promise.all([
-      db.collection<Character>('characters').findOne({ _id: CHAR_ID }),
-      db.collection<BankAccount>('bankAccounts').findOne({ _id: BANK_ID }),
-    ])
-    if (char === null || bank === null) throw new Error('시드 문서가 없습니다')
-    return { char, bank }
-  }
-
   function liveCharacter(): Character {
     const live = registry.get(CHAR_ID)
     if (live === undefined) throw new Error('라이브 엔트리가 없습니다')
@@ -281,7 +228,7 @@ describe('BankGoldCoordinator (integration, real replset)', () => {
     expect(charWrites).toBe(0)
     await shutdown()
 
-    const after = await readDb()
+    const after = await readBankCoordinatorDb(db)
     expect(after.char.gold).toBe(700)
     expect(after.bank.gold).toBe(1300)
     expect(liveCharacter().gold).toBe(700)
@@ -315,14 +262,14 @@ describe('BankGoldCoordinator (integration, real replset)', () => {
       // in-flight write가 끝나기 전에는 트랜잭션이 시작되지 않는다(open이 in-flight 종결을 기다림).
       expect(counting.calls()).toBe(0)
       expect(observed.settled()).toBe(false)
-      expect((await readDb()).bank.gold).toBe(1000)
+      expect((await readBankCoordinatorDb(db)).bank.gold).toBe(1000)
 
       gate.release.resolve()
       await result
       expect(charWrites).toBe(writesBeforeFence)
       await shutdown()
 
-      const after = await readDb()
+      const after = await readBankCoordinatorDb(db)
       expect(after.char.gold).toBe(charGold)
       expect(after.bank.gold).toBe(bankGold)
       expect(liveCharacter().gold).toBe(charGold)
@@ -359,7 +306,7 @@ describe('BankGoldCoordinator (integration, real replset)', () => {
     await shutdown()
 
     expect(pulses).toBe(1)
-    const after = await readDb()
+    const after = await readBankCoordinatorDb(db)
     expect(after.char.gold).toBe(700)
     expect(after.char.hpCurrent).toBe(pulsedHp)
     expect(after.bank.gold).toBe(1300)
@@ -373,7 +320,7 @@ describe('BankGoldCoordinator (integration, real replset)', () => {
     expect(() => coordinator.deposit(CHAR_ID, BANK_ID, 1000)).toThrow(InsufficientFundsError)
     await shutdown()
 
-    const after = await readDb()
+    const after = await readBankCoordinatorDb(db)
     expect(after.char.gold).toBe(1000)
     expect(after.bank.gold).toBe(1000)
     expect(liveCharacter().gold).toBe(0)
@@ -386,7 +333,7 @@ describe('BankGoldCoordinator (integration, real replset)', () => {
     await coordinator.deposit(CHAR_ID, BANK_ID, 1000)
     await shutdown()
 
-    const after = await readDb()
+    const after = await readBankCoordinatorDb(db)
     expect(after.char.gold).toBe(0)
     expect(after.bank.gold).toBe(2000)
     expect(liveCharacter().gold).toBe(0)
@@ -397,14 +344,14 @@ describe('BankGoldCoordinator (integration, real replset)', () => {
     // 옛 스냅샷(gold 1000)을 registry에 대기시킨다 — 커밋 뒤 재마킹이 이 옛 엔트리를 대체하고,
     // 크래시라 어느 쪽도 flush되지 않는다.
     markCharacterDirty(CHAR_ID, liveCharacter())
-    const before = await readDb()
+    const before = await readBankCoordinatorDb(db)
     const coordinator = makeCoordinator()
 
     await coordinator.deposit(CHAR_ID, BANK_ID, 300)
     // 크래시 모사 — shutdown 없이 엔진을 버린다(옛 엔트리를 대체한 재마킹이 flush되지 않은 채 남는다).
     engineDisposed = true
 
-    const after = await readDb()
+    const after = await readBankCoordinatorDb(db)
     expect(after.char.gold + after.bank.gold).toBe(before.char.gold + before.bank.gold)
     expect(after.char.gold).toBe(700)
     expect(after.bank.gold).toBe(1300)
@@ -413,13 +360,13 @@ describe('BankGoldCoordinator (integration, real replset)', () => {
   it('I6 출금: 커밋 직후·재마킹 flush 전에 엔진을 버려도 DB (캐릭터+은행) 합이 보존된다', async () => {
     await seed({ dbCharGold: 1000 })
     markCharacterDirty(CHAR_ID, liveCharacter())
-    const before = await readDb()
+    const before = await readBankCoordinatorDb(db)
     const coordinator = makeCoordinator()
 
     await coordinator.withdraw(CHAR_ID, BANK_ID, 400)
     engineDisposed = true
 
-    const after = await readDb()
+    const after = await readBankCoordinatorDb(db)
     expect(after.char.gold + after.bank.gold).toBe(before.char.gold + before.bank.gold)
     expect(after.char.gold).toBe(1400)
     expect(after.bank.gold).toBe(600)
@@ -481,7 +428,7 @@ describe('BankGoldCoordinator (integration, real replset)', () => {
 
       expect(live.character.gold).toBe(700)
       expect(logger.error).not.toHaveBeenCalled()
-      const after = await readDb()
+      const after = await readBankCoordinatorDb(db)
       expect(after.char.gold).toBe(700)
       expect(after.bank.gold).toBe(1300)
     })
@@ -508,7 +455,7 @@ describe('BankGoldCoordinator (integration, real replset)', () => {
 
       expect(live.character.gold).toBe(1200)
       expect(logger.error).not.toHaveBeenCalled()
-      const after = await readDb()
+      const after = await readBankCoordinatorDb(db)
       expect(after.char.gold).toBe(1200)
       expect(after.bank.gold).toBe(800)
     })

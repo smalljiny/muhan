@@ -170,34 +170,35 @@
   진입 코어 조립을 ws/liveEntryWiring.ts로 옮겨 liveWorldWiring.ts는 줄 수가 줄어든다.
   ```
 
-### [ ] Story 6: 실제 MongoDB replica set 통합 테스트 I1~I7을 더한다
+### [x] Story 6: 실제 MongoDB replica set 통합 테스트 I1~I7을 더한다
 - **Type**: tdd
 - **Goal**: `bank/bankGoldCoordinator.integration.test.ts`가 실제 저장소·SaveEngine·`BankTransactionService`·진입 코어로 스펙 §3.7 I1~I7을 증명한다.
 - **Tasks**:
-  - [ ] T6.1 — Build integration harness on createMongoTestDb with real SaveEngine
+  - [x] T6.1 — Build integration harness on createMongoTestDb with real SaveEngine
     - `createMongoTestDb('muhan_bank_coord_test')`(`beforeAll` timeout 60_000ms, `afterAll` `cleanup`), `beforeEach`에서 `characters`·`bankAccounts`·`objects` `deleteMany`.
     - 실제 `CharacterRepository`·`BankRepository`·`WorldRepository`·`ObjectRepository`로 `SaveEngine`(FakeClock, 즉시 sleep) 구성. in-flight 지연이 필요한 케이스는 `characterRepo.updateById`를 gate(Deferred)로 감싼 래퍼 저장소를 넘긴다.
     - 조정기는 실제 `BankTransactionService(harness.client, harness.db)`와 `createMarkCharacterDirty(engine.markDirty 위임)`로 조립한다. 시드 문서는 기존 `bankTransactionService.integration.test.ts`의 `makeCharacter`·`makeBank` 형태를 따른다.
-  - [ ] T6.2 — Write I1–I3 stale-flush and interleaved-mark cases
+  - [x] T6.2 — Write I1–I3 stale-flush and interleaved-mark cases
     - I1: registry에 옛 스냅샷(gold 1000) 대기 중 300 입금 → `shutdown()` → DB 캐릭터 700, 은행 +300.
     - I2: 옛 스냅샷이 in-flight(gate 대기)일 때 입금·출금 각각 → gate 해제 → `shutdown()` → 최종 DB가 커밋 결과.
     - I3: 트랜잭션 서비스 데코레이터가 공급 함수 호출 직전에 health-pulse 형태 마킹(hp 변경 + `markCharacterDirty`)을 끼움 → 최종 DB가 커밋 금화 + 라이브 hp.
-  - [ ] T6.3 — Write I4–I6 live-gold judgment and crash-sum cases
+  - [x] T6.3 — Write I4–I6 live-gold judgment and crash-sum cases
     - I4: 라이브 0·DB 1000에서 1000 입금 → `InsufficientFundsError` 동기 throw, 은행·DB 캐릭터 불변.
     - I5: 라이브 1000·DB 0에서 1000 입금 → 성공, DB 캐릭터 0·은행 +1000.
     - I6: 커밋 직후·재마킹 flush 전에 엔진을 shutdown 없이 버리고 DB를 읽음 → (캐릭터+은행) 합이 초기 합과 같다(입금·출금 각각).
-  - [ ] T6.4 — Write I7 release-and-reentry hydrate case
+  - [x] T6.4 — Write I7 release-and-reentry hydrate case
     - 트랜잭션 서비스를 gate로 멈춘 채 fence 중 세션 release(라이브 제거 + 종료 마킹) → `createLiveCharacterEntry`(실제 엔진 `peekPending`·`whenUnfenced` 연결) `hydrate` 시작 → gate 해제 전에는 미해결임을 확인 → 해제 뒤 resolve하고 커밋 금화를 본다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/bank/bankGoldCoordinator.integration.test.ts` 통과
-  - [ ] 파일에 `I1`~`I7` 7개 케이스가 각각 이름으로 존재한다(`grep -c "it('I[1-7]" packages/server/src/bank/bankGoldCoordinator.integration.test.ts` ≥ 7)
-  - [ ] I1·I2·I3의 단언이 shutdown 뒤 실제 DB 조회 값(캐릭터·은행)을 비교한다
-  - [ ] I6가 (캐릭터+은행) 합 보존을 입금·출금 둘 다 단언한다
-  - [ ] I7이 해제 전 hydrate 미해결과 해제 뒤 커밋 금화를 단언한다
-  - [ ] `pnpm --filter server type-check`와 `pnpm --filter server lint` 통과
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
-  - [ ] `grep -n 'PROTOCOL_VERSION = 40' packages/shared/src/protocol/version.ts` 1줄 출력, `git diff --name-only -- packages/shared/src/protocol` 비어 있음
+  - [x] `pnpm --filter server exec vitest run src/bank/bankGoldCoordinator.integration.test.ts` 통과
+  - [x] 파일에 `I1`~`I7` 7개 케이스가 각각 이름으로 존재한다(`grep -c "it('I[1-7]" packages/server/src/bank/bankGoldCoordinator.integration.test.ts` ≥ 7)
+  - [x] I1·I2·I3의 단언이 shutdown 뒤 실제 DB 조회 값(캐릭터·은행)을 비교한다
+  - [x] I6가 (캐릭터+은행) 합 보존을 입금·출금 둘 다 단언한다
+  - [x] I7이 해제 전 hydrate 미해결과 해제 뒤 커밋 금화를 단언한다
+  - [x] `pnpm --filter server type-check`와 `pnpm --filter server lint` 통과
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+  - [x] `grep -n 'PROTOCOL_VERSION = 40' packages/shared/src/protocol/version.ts` 1줄 출력, `git diff --name-only -- packages/shared/src/protocol` 비어 있음
+- **Done**: 595b4989ef82b8be17edd676fbb4ea574a182aff
 - **Commit**: `test(server): 은행 조정기의 stale flush 봉쇄를 실제 MongoDB로 고정한다`
 
 ### [ ] Story 7: 은행 조정기 금화 보존 property 테스트를 더한다
