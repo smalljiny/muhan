@@ -17,7 +17,7 @@ import type { SessionRegistry } from './sessionRegistry.js'
 export interface ChatSessionState {
   /** 듣기거부 목록(표시 이름). */
   readonly ignored: readonly string[]
-  /** 마지막으로 이야기를 보낸 상대 캐릭터 id — 대답 대상. */
+  /** 마지막으로 이 연결에 이야기한 사람의 이름(원본 `talksend`) — 대답 대상. */
   readonly replyTo: string | null
   /** 마지막 잡담·환호 시각(틱). 기록이 없으면 null(비용 2). */
   readonly lastGlobalAt: number | null

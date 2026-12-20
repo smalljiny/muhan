@@ -337,30 +337,30 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 6: 잡담·환호 전역 채널 — 비용 곡선·레벨·침묵·수신 필터
+### [x] Story 6: 잡담·환호 전역 채널 — 비용 곡선·레벨·침묵·수신 필터
 - **Type**: tdd
 - **Goal**: `chat:global{channel}`이 §1.1.1 잡담·환호 1·3~9를 판정한다.
   - 접속 단위 `lastGlobalAt`으로 비용 곡선을 고르고, 전투상태 hp에서 차감해 `commitRefreshedCharacter`로 확정한다.
   - 라이브 접속자 중 수신 거부가 아닌 전원(발화자 포함)에게 가림 없는 `chat:said`를 보낸다(G3, D2·D3·D5·D8·D9).
 - **Tasks**:
-  - [ ] T6.1 — Write failing tests for globalChatCost
+  - [x] T6.1 — Write failing tests for globalChatCost
     - `chat/globalChatCost.test.ts`(스펙 §3.10):
       - class 0 기준으로 t = 0 → 60, 29 → 2, 30 → 2, 31 → 2, −1 → 2다.
       - class 9·level 60·t 0 → 120, class 10·level 30·t 10 → 51이다.
       - class 8은 가중이 없고, class 11은 함수가 값만 돌려준다(면제는 호출자 몫).
       - `DC_TABLE`은 길이 31이고 원문 값과 같다.
-  - [ ] T6.2 — Implement chat/globalChatCost.ts
+  - [x] T6.2 — Implement chat/globalChatCost.ts
     - `DC_TABLE`(c4:501-504)과 `globalChatCost({ secondsSinceLast, level, classId }): number`를 둔다. `t < 0 || t > 30`이면 2, 아니면 `DC_TABLE[t]`다. `INVINCIBLE <= classId < SUB_DM`이면 `cost + Math.floor(cost * level / 60)`이다. 상수는 `combat/constants.ts`에서 import한다.
-  - [ ] T6.3 — Write failing tests for the chat session store and connection resolver
+  - [x] T6.3 — Write failing tests for the chat session store and connection resolver
     - `ws/chatSessionState.test.ts`:
       - 새 연결의 상태는 `{ ignored: [], replyTo: null, lastGlobalAt: null }`이다.
       - `update(ctx, patch)`는 새 객체를 저장하고 이전 객체는 불변이다.
       - 서로 다른 `ConnectionContext`는 상태를 공유하지 않는다.
       - 같은 캐릭터라도 새 연결 객체이면 빈 상태다(D9).
     - `createResolveLiveConnection(registry)`: live 바인딩이면 `connection`을, link-dead나 미등록이면 `undefined`를 돌려준다.
-  - [ ] T6.4 — Implement ws/chatSessionState.ts
+  - [x] T6.4 — Implement ws/chatSessionState.ts
     - `ChatSessionState`(readonly 세 필드)와 `createChatSessionStore(): { get(ctx); update(ctx, patch) }`를 둔다. 내부는 `WeakMap<ConnectionContext, ChatSessionState>`이다. `ResolveConnection = (characterId: string) => ConnectionContext | undefined`, `noConnection`, `createResolveLiveConnection(registry: Pick<SessionRegistry, 'get'>)`도 둔다. 머리 주석에 D9 근거(원본 접속 구조체, GC로 수명이 맞음, link-dead 재연결은 새 연결)를 적는다.
-  - [ ] T6.5 — Write failing tests for global chat handler, fan-out, deps, routing
+  - [x] T6.5 — Write failing tests for global chat handler, fan-out, deps, routing
     - `ws/globalChatBroadcast.test.ts`:
       - `broadcast`는 `noBroadcast: true` 캐릭터를 빼고, `cheer`는 `noCheer: true`를 뺀다.
       - 발화자도 필터를 통과하면 받는다. `noBroadcast`인 발화자 본인은 받지 않는다.
@@ -380,7 +380,7 @@ Story 순서의 근거:
       - link-dead 수신자는 건너뛴다(`sendToCharacter`가 바인딩 없음으로 스킵).
     - `ws/chatChannelDeps.test.ts`: `assembleSocialChatDeps`의 castDeps 유래 필드가 입력과 `toBe`이고, `resolveConnection`도 `toBe`다.
     - 새 `ws/router.social.test.ts`: `social`이 있으면 `chat:global`이 등록되고, 없으면 `unknown_type`이다.
-  - [ ] T6.6 — Implement global chat handler, fan-out, social deps, and registration
+  - [x] T6.6 — Implement global chat handler, fan-out, social deps, and registration
     - `chat/chatMessages.ts`에 `GLOBAL_CHAT_MESSAGES`를 더한다. 빈 본문, 채널별 침묵·레벨·목숨 원문이다. 일일한도 문구는 두지 않는다(D4).
     - `ws/chatChannelDeps.ts`(신규):
       - `SocialChatDeps = Pick<CastHandlerDeps, 'liveRegistry' | 'combatRegistry' | 'resolveActorFlags' | 'resolveCharacterName' | 'now' | 'markCharacterDirty' | 'sendToCharacter' | 'logger'> & { resolveConnection; chatSessions }`.
@@ -397,20 +397,21 @@ Story 순서의 근거:
       - `buildGameCommandDeps(wiring, liveWorld, bankInputs?, resolveConnection: ResolveConnection = noConnection)`.
       - wiring 갈래에 `social: assembleSocialChatDeps(wiring.castDeps, resolveConnection)`을 더한다.
     - `ws/plugin.ts`: `buildGameCommandDeps(wiring, effectiveLiveWorld, bankWiringInputs, createResolveLiveConnection(registry))`. import 1줄을 더한다. 그 밖의 줄은 바꾸지 않는다.
-  - [ ] T6.7 — Add a live-world global chat integration test
+  - [x] T6.7 — Add a live-world global chat integration test
     - 새 `ws/globalChatLiveWorld.integration.test.ts`(pluginLiveWorld 하네스):
       - 레벨 20 캐릭터 A의 `chat:global{broadcast}`가 다른 방 캐릭터 B에게 `chat:said{channel: 'broadcast', speakerName: A}`로 도착하고, A는 `character:stats.hpCurrent`가 비용 2만큼 준 값을 받는다.
       - 레벨 19는 `error{rule_rejected, '당신의 레벨로는 잡담을 할 수 없습니다.'}`이다.
       - B가 `character:setOption{option: 'broadcast'}` 뒤에는 A의 잡담을 받지 않고, 환호는 받는다.
     - 두 번째 계정 제약이 있으면 Story 5와 같은 대체 단언을 쓰고 보고서에 적는다.
 - **Completion Criteria**:
-  - [ ] T6.1·T6.3·T6.5 테스트를 구현 전에 실행해 실패(RED)를 확인했다. 구현 뒤 `pnpm --filter server exec vitest run src/chat/globalChatCost.test.ts src/ws/chatSessionState.test.ts src/ws/globalChatBroadcast.test.ts src/ws/handlers/globalChat.test.ts src/ws/chatChannelDeps.test.ts src/ws/router.social.test.ts src/ws/globalChatLiveWorld.integration.test.ts`가 exit 0이다
-  - [ ] `grep -nE "registry.set\('chat:global'" packages/server/src/ws/router.ts`가 1줄이다
-  - [ ] 일일한도를 판정하지 않는다 — `grep -rnE 'dailyLimit: [1-9]|한계를 넘겼습니다' packages/server/src --include='*.ts'`가 exit 1이고 출력이 없다
-  - [ ] 은신을 풀지 않는다 — `grep -nE 'releaseStealth' packages/server/src/ws/handlers/globalChat.ts packages/server/src/ws/chatChannelDeps.ts`가 exit 1이고 출력이 없다
-  - [ ] `git diff -U0 "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/plugin.ts`에서 이 Story가 더한 줄은 import 1줄과 바뀐 `buildGameCommandDeps(` 호출 줄뿐이다. `wc -l < packages/server/src/ws/plugin.ts`는 750 이하다
-  - [ ] `pnpm --filter server type-check`·`lint`·`test`가 exit 0이다
-  - [ ] 공통 지침의 줄 수 기준과 동결 파일 diff 0 명령(`liveWorldWiring.ts`·`sessionFsm.ts` 포함)을 만족한다
+  - [x] T6.1·T6.3·T6.5 테스트를 구현 전에 실행해 실패(RED)를 확인했다. 구현 뒤 `pnpm --filter server exec vitest run src/chat/globalChatCost.test.ts src/ws/chatSessionState.test.ts src/ws/globalChatBroadcast.test.ts src/ws/handlers/globalChat.test.ts src/ws/chatChannelDeps.test.ts src/ws/router.social.test.ts src/ws/globalChatLiveWorld.integration.test.ts`가 exit 0이다
+  - [x] `grep -nE "registry.set\('chat:global'" packages/server/src/ws/router.ts`가 1줄이다
+  - [x] 일일한도를 판정하지 않는다 — `grep -rnE 'dailyLimit: [1-9]|한계를 넘겼습니다' packages/server/src --include='*.ts'`가 exit 1이고 출력이 없다
+  - [x] 은신을 풀지 않는다 — `grep -nE 'releaseStealth' packages/server/src/ws/handlers/globalChat.ts packages/server/src/ws/chatChannelDeps.ts`가 exit 1이고 출력이 없다
+  - [x] `git diff -U0 "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/plugin.ts`에서 이 Story가 더한 줄은 import 1줄과 바뀐 `buildGameCommandDeps(` 호출 줄뿐이다. `wc -l < packages/server/src/ws/plugin.ts`는 750 이하다
+  - [x] `pnpm --filter server type-check`·`lint`·`test`가 exit 0이다
+  - [x] 공통 지침의 줄 수 기준과 동결 파일 diff 0 명령(`liveWorldWiring.ts`·`sessionFsm.ts` 포함)을 만족한다
+- **Done**: 62509709bb22575bde7dcb008d5e34996fd97b2a
 - **Commit**: `feat(server): 잡담·환호를 HP 비용과 레벨 자격으로 전 서버에 보낸다`
   ```
   잡담·환호는 레벨 20 이상만 쓸 수 있고, 침묵이면 거부하며, 직전 전역 발화

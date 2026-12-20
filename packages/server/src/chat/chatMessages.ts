@@ -46,3 +46,26 @@ export const GLOBAL_CHAT_MESSAGES = {
     lowHp: '당신의 목숨이 위태로워 환호를 할 수 없습니다.',
   },
 } as const
+
+/**
+ * 이야기·대답의 거부 원문 — `sendman`(command4.c:393-480)·`resend`(command12.c:500-558).
+ * 거부 목록 문구는 이야기·대답 모두 대답의 한글 원문(c12:528)을 쓴다(D17).
+ */
+export const TELL_MESSAGES = {
+  /** 대상 없음·투명 대상 — c4:405·422·426, c12:513·517. */
+  noTarget: '누구에게 말을 전하시려구요?',
+  /** 대상 이야기듣기 거부(PIGNOR, class < DM) — c4:430, c12:521. */
+  refusing: (name: string) => `${name}님은 이야기 듣기 거부 상태입니다.`,
+  /** 대상의 듣기거부 목록에 발신자 — c12:528(D17). */
+  ignoring: (name: string) => `${name}님은 이야기 거부중입니다.`,
+  /** 빈 본문 — c4:450, c12:537. */
+  empty: '무슨 말을 전하시려구요?',
+  /** 침묵(PSILNC) — c4:457, c12:542. */
+  silenced: '당신은 말을 할 수 없습니다.',
+} as const
+
+/** 듣기거부의 거부 원문 — `ignore`(command9.c:566-640). */
+export const IGNORE_MESSAGES = {
+  /** 미접속·DM 투명 대상 — c9:637. */
+  notConnected: '그 사용자는 접속중이 아닙니다.',
+} as const
