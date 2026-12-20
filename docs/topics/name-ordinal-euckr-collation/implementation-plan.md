@@ -23,31 +23,32 @@
 
 ## Story List
 
-### [ ] Story 1: KS X 1001 정적 표와 표 생성기
+### [x] Story 1: KS X 1001 정적 표와 표 생성기
 - **Type**: tdd
 - **Goal**: 변환기와 같은 Node 디코더로 만든 KS X 1001 93행×94칸 정적 표를 shared에 커밋하고, 그 표가 디코더 결과와 칸마다 같음을 테스트로 고정한다(스펙 §3.1, D1·D2).
 - **Tasks**:
-  - [ ] T1.1 — Write ksx1001Table.test.ts asserting rows match the Node euc-kr decoder
+  - [x] T1.1 — Write ksx1001Table.test.ts asserting rows match the Node euc-kr decoder
     - 위치: `packages/shared/src/naming/ksx1001Table.test.ts`
     - lead 0xA1~0xFD(93행) × trail 0xA1~0xFE(94칸)마다 `new TextDecoder('euc-kr', { fatal: true })`로 2바이트를 디코드한다. 성공이면 표 칸이 그 문자와 같고, 실패(throw)면 표 칸이 빈 칸 표시다.
     - 빈 칸이 아닌 칸 수가 8,412이고, 코드포인트가 중복되지 않는다.
     - KS 한글 2,350자(lead 0xB0~0xC8, trail 0xA1~0xFE)의 코드포인트가 바이트 순으로 단조 증가한다(스펙 §1.1의 사실 고정).
     - 호환 자모(A4A1~A4D3 → U+3131~)도 바이트 순으로 단조 증가한다.
     - 행 수 93, 행마다 길이 94(코드포인트 단위)를 단언한다.
-  - [ ] T1.2 — Add packages/port/ksx1001Table.js generator (CommonJS, no deps)
+  - [x] T1.2 — Add packages/port/ksx1001Table.js generator (CommonJS, no deps)
     - parseRoom.js:37·templates.js:29와 같은 `new TextDecoder('euc-kr', { fatal: true })`로 표를 만든다.
     - 사용법: `node packages/port/ksx1001Table.js <출력 경로>`. 인자가 없으면 사용법을 stderr에 쓰고 exit 1.
     - 빈 칸 표시는 U+0000으로 하고, TS 소스에는 `\u0000` 이스케이프로 쓴다(KS X 1001은 U+0000에 매핑되지 않는다). 출력 TS는 `export const KSX1001_ROWS: readonly string[]` 한 개와 생성 출처·재생성 명령을 적은 머리말만 담는다.
     - 출력은 결정적이어야 한다(타임스탬프를 넣지 않는다). 빌드·테스트 스크립트에 연결하지 않는다.
-  - [ ] T1.3 — Generate packages/shared/src/naming/ksx1001Table.ts with the generator
+  - [x] T1.3 — Generate packages/shared/src/naming/ksx1001Table.ts with the generator
     - `node packages/port/ksx1001Table.js packages/shared/src/naming/ksx1001Table.ts`로 생성한다. 생성 파일에 prettier를 돌리지 않는다(재생성 결정성 유지). lint가 생성 파일에서 실패할 때만 eslint·prettier 무시 대상에 이 파일 하나를 추가한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/naming/ksx1001Table.test.ts` 통과(93×94 대조, 8,412칸, 중복 없음, 한글·호환 자모 단조 증가)
-  - [ ] 생성 파일을 `git add`한 뒤 `node packages/port/ksx1001Table.js packages/shared/src/naming/ksx1001Table.ts`를 다시 실행하면 `git diff --exit-code -- packages/shared/src/naming/ksx1001Table.ts`가 exit 0(결정적 재생성)
-  - [ ] `node packages/port/ksx1001Table.js`(인자 없음)가 exit 1
-  - [ ] `pnpm --filter @muhan/port lint`·`pnpm --filter @muhan/port test` 통과(기존 변환기 테스트 회귀 없음)
-  - [ ] `pnpm --filter shared type-check`·`pnpm --filter shared lint` 통과
-  - [ ] 공통 가드: `git diff --name-only -- legacy/muhan data/world` 빈 출력, `git status --porcelain -- legacy/muhan data/world` 빈 출력, `git status --porcelain -- packages/port`가 `?? packages/port/ksx1001Table.js` 한 줄, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+  - [x] `pnpm --filter shared exec vitest run src/naming/ksx1001Table.test.ts` 통과(93×94 대조, 8,412칸, 중복 없음, 한글·호환 자모 단조 증가)
+  - [x] 생성 파일을 `git add`한 뒤 `node packages/port/ksx1001Table.js packages/shared/src/naming/ksx1001Table.ts`를 다시 실행하면 `git diff --exit-code -- packages/shared/src/naming/ksx1001Table.ts`가 exit 0(결정적 재생성)
+  - [x] `node packages/port/ksx1001Table.js`(인자 없음)가 exit 1
+  - [x] `pnpm --filter @muhan/port lint`·`pnpm --filter @muhan/port test` 통과(기존 변환기 테스트 회귀 없음)
+  - [x] `pnpm --filter shared type-check`·`pnpm --filter shared lint` 통과
+  - [x] 공통 가드: `git diff --name-only -- legacy/muhan data/world` 빈 출력, `git status --porcelain -- legacy/muhan data/world` 빈 출력, `git status --porcelain -- packages/port`가 `?? packages/port/ksx1001Table.js` 한 줄, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+- **Done**: 24dbf30a42dc016e11e7ce7908d70dc7011a4161
 - **Commit**: `feat(shared): KS X 1001 정적 표와 표 생성기를 더한다`
   ```
   변환기와 같은 Node euc-kr 디코더로 lead A1~FD, trail A1~FE 칸을 펼친
