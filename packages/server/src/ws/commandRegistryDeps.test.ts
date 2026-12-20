@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { buildGameCommandDeps, type CommandDepsWiring } from './commandRegistryDeps.js'
 import type { GameCommandDeps } from './router.js'
 import type { BankWiringInputs } from './bankDeps.js'
+import { noConnection, type ResolveConnection } from './chatSessionState.js'
 
 /**
  * 명령 레지스트리 deps 조립 — 채팅 화자 이름 출처는 호출자가 넘기는 라이브 월드 리졸버이고, 규칙 명령 deps는
@@ -222,6 +223,17 @@ describe('buildGameCommandDeps', () => {
     const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
 
     expect(deps?.bank).toBeUndefined()
+  })
+
+  it('묶음이 있으면 소셜 채팅 묶음을 싣는다 — 연결 리졸버는 넘긴 참조, 미지정이면 noConnection이다', () => {
+    const resolveConnection: ResolveConnection = () => undefined
+    const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding, undefined, resolveConnection)
+
+    expect(deps?.social?.resolveConnection).toBe(resolveConnection)
+    expect(deps?.social?.resolveActorFlags).toBe(wiring.castDeps.resolveActorFlags)
+    expect(buildGameCommandDeps(wiring, wiring.liveWorldBinding)?.social?.resolveConnection).toBe(
+      noConnection,
+    )
   })
 
   it('명시 라이브 월드만 있으면(묶음 없음) 채팅 이름 출처만 싣고 규칙 명령은 미등록이다', () => {

@@ -21,3 +21,28 @@ export const ROOM_CHAT_MESSAGES = {
   /** 감정표현 침묵(PSILNC) — `action` action.c:60-63(은신 해제 :58 뒤). */
   emoteSilenced: '한마디도 할수 없습니다!',
 } as const
+
+/**
+ * 잡담·환호의 거부 원문 — `broadsend`·`broadsend2`(command4.c:507-546·570-609).
+ * 일일한도 문구(c4:518·581)는 판정하지 않으므로 두지 않는다(D4).
+ */
+export const GLOBAL_CHAT_MESSAGES = {
+  /** 빈 본문 — c4:511·574(잡담·환호 공통). */
+  empty: '무슨 말을 하시려구요?',
+  broadcast: {
+    /** 침묵(PSILNC, class < SUB_DM) — c4:526. */
+    silenced: '당신의 목소리가 너무 작아 잡담을 할 수 없습니다.',
+    /** 레벨 < 20(class < CARETAKER) — c4:531. */
+    lowLevel: '당신의 레벨로는 잡담을 할 수 없습니다.',
+    /** hp ≤ 비용(class < SUB_DM) — c4:544. */
+    lowHp: '당신의 목숨이 위태로워 잡담을 할 수 없습니다.',
+  },
+  cheer: {
+    /** 침묵(PSILNC, class < SUB_DM) — c4:589. */
+    silenced: '당신의 목소리가 너무 작아 환호를 할 수 없습니다.',
+    /** 레벨 < 20(class < CARETAKER) — c4:594. */
+    lowLevel: '당신의 레벨로는 환호를 할 수 없습니다.',
+    /** hp ≤ 비용(class < SUB_DM) — c4:607. */
+    lowHp: '당신의 목숨이 위태로워 환호를 할 수 없습니다.',
+  },
+} as const

@@ -297,11 +297,11 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 5: 외침 인접 방 1홉 전파
+### [x] Story 5: 외침 인접 방 1홉 전파
 - **Type**: tdd
 - **Goal**: `yell` 발화를 방에 fan-out한 뒤, 발화자 방의 출구가 가리키는 방 중에서 중복과 현재 방을 뺀 인접 방의 점유자에게 `chat:yellEchoed{text}`를 보낸다. 닫힌 문도 포함한다. 못 찾은 방은 건너뛴다(G2, D6).
 - **Tasks**:
-  - [ ] T5.1 — Write failing tests for the adjacent-room yell echo
+  - [x] T5.1 — Write failing tests for the adjacent-room yell echo
     - `ws/roomChannelPortAssembly.test.ts`:
       - 출구 3개(2개는 같은 방 B, 1개는 현재 방 A)가 있으면 B의 점유자 각자에게 `{type: 'chat:yellEchoed', text}`가 정확히 1회 간다.
       - A의 점유자는 `chat:said`만 받고 `chat:yellEchoed`는 받지 않는다.
@@ -310,22 +310,23 @@ Story 순서의 근거:
       - `say`·`pose`·`emote`는 인접 전파가 없다.
       - 발화자 방이 미해석이면 아무것도 보내지 않는다.
       - 투명 화자의 외침도 인접 방에는 익명 이벤트 그대로다(화자 필드 없음).
-  - [ ] T5.2 — Implement the yell echo with resolveRoomById in assembleRoomChannelPort
+  - [x] T5.2 — Implement the yell echo with resolveRoomById in assembleRoomChannelPort
     - `RoomChannelPortDeps.resolveRoomById: (roomId: number) => RoomNode | undefined`를 필수로 더한다. 먼저 `grep -rnE 'assembleRoomChannelPort|RoomChannelPortDeps' packages/server/src --include='*.ts'`로 호출처를 모두 찾고 테스트 fixture를 갱신한다. `liveWorldWiring.ts`는 재노출만 하므로 바꾸지 않는다.
     - `deliver`: 기존 방 fan-out 뒤 `ctx.channel === 'yell'`이면 `adjacentRoomIds(room)`을 계산한다. 이 값은 `room.exits`의 `targetRoomId`에서 `room.roomId`를 빼고 `Set`으로 중복을 지운 결과다. 각 방의 `occupants`(발화자 제외)에게 `sendToCharacter`로 보낸다. 머리 주석에 원본 c6:56-63과 D6(중복·되돌이 출구 제외, 문 상태 무시)을 적는다.
     - `plugin.ts`의 `assembleRoomChannelPort<WebSocket>({ … })` 인자에 `resolveRoomById: wiring.resolveRoomById,` 한 줄을 더한다.
-  - [ ] T5.3 — Add a live-world yell integration test on the real room graph
+  - [x] T5.3 — Add a live-world yell integration test on the real room graph
     - 새 `ws/yellLiveWorld.integration.test.ts` — `pluginLiveWorld.test.ts` 하네스(`buildApp({ liveWorldDeps })`·`injectAuthedWS`·`enterCommandState`)를 쓴다.
       - "데이터 전제"에 `loadWorldGraph()`에서 고른 방 A와 그 출구 대상 방 B를 고정한다.
       - A의 화자가 `chat:message{yell, text: '도와줘'}`를 보내면 B의 소켓은 `chat:yellEchoed{text: '도와줘'}`를 받고, A의 다른 소켓은 `chat:said{channel: 'yell'}`을 받는다.
       - 침묵 상태(`statusEffects.silence`가 활성인 fixture)의 외침은 `error{rule_rejected, '당신의 목소리가 너무 약해서 외칠수 없습니다.'}`이고 B는 아무것도 받지 않는다.
     - 하네스가 두 번째 계정을 열 수 없으면 방 송신 seam 스파이로 단언하고, 그 사유를 Story 보고서에 적는다.
 - **Completion Criteria**:
-  - [ ] T5.1 테스트를 구현 전에 실행해 실패(RED)를 확인했다. 구현 뒤 `pnpm --filter server exec vitest run src/ws/roomChannelPortAssembly.test.ts src/ws/yellLiveWorld.integration.test.ts`가 exit 0이다
-  - [ ] `git diff -U0 "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/plugin.ts`의 추가 줄이 이 Story에서 `resolveRoomById: wiring.resolveRoomById,` 1줄 늘었다. 삭제 줄은 없다
-  - [ ] `grep -nE "chat:yellEchoed" packages/server/src/ws/roomChannelPortAssembly.ts`가 1줄 이상이다
-  - [ ] `pnpm --filter server type-check`·`lint`·`test`가 exit 0이다
-  - [ ] 공통 지침의 줄 수 기준(`plugin.ts` ≤ 750)과 동결 파일 diff 0 명령(`roomChannelAdapter.ts`·`liveWorldWiring.ts` 포함)을 만족한다
+  - [x] T5.1 테스트를 구현 전에 실행해 실패(RED)를 확인했다. 구현 뒤 `pnpm --filter server exec vitest run src/ws/roomChannelPortAssembly.test.ts src/ws/yellLiveWorld.integration.test.ts`가 exit 0이다
+  - [x] `git diff -U0 "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/plugin.ts`의 추가 줄이 이 Story에서 `resolveRoomById: wiring.resolveRoomById,` 1줄 늘었다. 삭제 줄은 없다
+  - [x] `grep -nE "chat:yellEchoed" packages/server/src/ws/roomChannelPortAssembly.ts`가 1줄 이상이다
+  - [x] `pnpm --filter server type-check`·`lint`·`test`가 exit 0이다
+  - [x] 공통 지침의 줄 수 기준(`plugin.ts` ≤ 750)과 동결 파일 diff 0 명령(`roomChannelAdapter.ts`·`liveWorldWiring.ts` 포함)을 만족한다
+- **Done**: 5d4e67d9e0c7727292a80076f16c41ee42dfc832
 - **Commit**: `feat(server): 외침을 인접 방에 익명으로 전한다`
   ```
   외침은 방 안 사람에게 발화로 가고, 현재 방의 출구가 가리키는 인접 방

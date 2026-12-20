@@ -6,6 +6,8 @@ import { createTrainHandler, type TrainHandlerDeps } from './handlers/train.js'
 import { createStudyHandler, type StudyHandlerDeps } from './handlers/study.js'
 import { createTeachHandler } from './handlers/teach.js'
 import type { TeachHandlerDeps } from './teachDeps.js'
+import { createGlobalChatHandler } from './handlers/globalChat.js'
+import type { SocialChatDeps } from './chatChannelDeps.js'
 import { createAttackHandler } from './handlers/attack.js'
 import { createCastHandler } from './handlers/cast.js'
 import type { AttackHandlerDeps, CastHandlerDeps } from './handlers/combatHandlerDeps.js'
@@ -115,6 +117,8 @@ export interface GameCommandDeps {
    * 실 서버는 world:room·combat:observed와 같은 라이브 월드 이름 리졸버 인스턴스를 넣는다(불변식 #3).
    */
   readonly chat?: ChatCommandDeps
+  /** 소셜 채팅 묶음 — 잡담·환호(chat:global)가 쓴다. 시전 deps의 부분집합과 접속 단위 채팅 상태(D9)다. */
+  readonly social?: SocialChatDeps
   readonly move?: MoveHandlerDeps
   readonly train?: TrainHandlerDeps
   readonly study?: StudyHandlerDeps
@@ -195,6 +199,9 @@ export function createCommandRegistry(
     ['chat:message', chatHandler],
     ['chat:emote', chatHandler],
   ])
+  if (deps?.social !== undefined) {
+    registry.set('chat:global', createGlobalChatHandler(deps.social))
+  }
   if (deps?.move !== undefined) {
     registry.set('world:move', createMoveHandler(deps.move))
   }

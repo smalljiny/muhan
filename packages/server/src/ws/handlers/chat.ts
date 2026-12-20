@@ -5,7 +5,7 @@ import type { ChannelDeliveryContext, ChannelPort } from '../channelPort.js'
 import type { ResolveCharacterName } from '../../world/roomTargetResolvers.js'
 import { noReleaseStealth, type ReleaseStealth } from '../stealthRelease.js'
 import type { ResolveActorFlags } from '../../world/occupantVisibility.js'
-import { F_ISSET, PSILNC } from '../../world/hexFlags.js'
+import { isSilenced } from '../../chat/silence.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { ROOM_CHAT_MESSAGES } from '../../chat/chatMessages.js'
 
@@ -58,13 +58,13 @@ export function createChatHandler(
       const messages = CHANNEL_REJECTIONS[command.channel]
       if (normalizeChatText(command.text) === '')
         return makeErrorEvent('rule_rejected', messages.empty, command.id)
-      if (isSilenced(resolveActorFlags, actor))
+      if (isSilenced(resolveActorFlags, actor.characterId))
         return makeErrorEvent('rule_rejected', messages.silenced, command.id)
       releaseStealth(actor.characterId)
     } else if (command.type === 'chat:emote') {
       // 감정표현은 원본처럼 은신을 먼저 풀고(action.c:58) 침묵을 본다(:60-63).
       releaseStealth(actor.characterId)
-      if (isSilenced(resolveActorFlags, actor)) {
+      if (isSilenced(resolveActorFlags, actor.characterId)) {
         return makeErrorEvent('rule_rejected', ROOM_CHAT_MESSAGES.emoteSilenced, command.id)
       }
     } else {
@@ -85,11 +85,6 @@ const CHANNEL_REJECTIONS = {
   yell: { empty: ROOM_CHAT_MESSAGES.yellEmpty, silenced: ROOM_CHAT_MESSAGES.yellSilenced },
   pose: { empty: ROOM_CHAT_MESSAGES.poseEmpty, silenced: ROOM_CHAT_MESSAGES.poseSilenced },
 } as const
-
-/** 화자의 합성 플래그에 PSILNC가 있는가 — 클래스 예외 없음(스펙 §3.3 2). */
-function isSilenced(resolveActorFlags: ResolveActorFlags, actor: ActorContext): boolean {
-  return F_ISSET(resolveActorFlags(actor.characterId), PSILNC)
-}
 
 /**
  * 판정을 통과한 채팅 명령을 전달 컨텍스트로 바꾼다. 화자 이름이 미해석(`undefined`·`''`)이거나
