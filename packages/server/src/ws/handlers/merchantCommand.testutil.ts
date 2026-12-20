@@ -84,6 +84,7 @@ export function setupMerchant(options: MerchantSetupOptions = {}): MerchantHarne
   const flags = options.flags ?? {}
   const merchantDeps: MerchantHandlerDeps = {
     ...h.itemDeps,
+    markCharacterDirtyRelocating: h.markCharacterDirtyRelocating,
     resolveActorFlags: (id) => flags[id] ?? '',
     newObjectId: () => NEW_OBJECT_ID,
     objectTemplates: makeTemplateIndex(options.templates ?? [DAGGER, POTION]),

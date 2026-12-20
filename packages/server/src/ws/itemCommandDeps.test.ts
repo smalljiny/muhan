@@ -64,6 +64,23 @@ describe('createLiveWorldWiring — itemDeps 묶음', () => {
     expect(markDirty).not.toHaveBeenCalled()
   })
 
+  it('markCharacterDirtyRelocating은 wiring.markCharacterDirty와 다른 꼬리 이동 seam으로 characters 키를 마킹한다', () => {
+    const { wiring, markDirty, markDirtyRelocating } = makeHarness()
+    const character = makeCharacter('char-1', 7)
+
+    expect(wiring.itemDeps.markCharacterDirtyRelocating).not.toBe(wiring.markCharacterDirty)
+
+    wiring.itemDeps.markCharacterDirtyRelocating('char-1', character)
+
+    expect(markDirtyRelocating).toHaveBeenCalledTimes(1)
+    expect(markDirtyRelocating).toHaveBeenCalledWith(
+      'characters',
+      'char-1',
+      expect.objectContaining({ _id: 'char-1' }),
+    )
+    expect(markDirty).not.toHaveBeenCalled()
+  })
+
   it('newObjectId는 24자 16진 문자열을 호출마다 새로 만든다', () => {
     const { wiring } = makeHarness()
 
@@ -124,6 +141,7 @@ describe('assembleItemCommandDeps', () => {
       'liveRegistry',
       'logger',
       'markCharacterDirty',
+      'markCharacterDirtyRelocating',
       'markObjectDeleted',
       'markObjectDirty',
       'markObjectDirtyRelocating',
@@ -158,5 +176,30 @@ describe('assembleItemCommandDeps', () => {
     expect(bundle.markDirtyRelocating).toHaveBeenCalledWith('objects', 'obj-bag', doc)
     expect(bundle.markDirtyRelocating.mock.calls[0]?.[2]).not.toBe(doc)
     expect(bundle.markDirty).not.toHaveBeenCalled()
+  })
+
+  it('markCharacterDirtyRelocating은 꼬리 이동 seam으로 status 없는 전체 문서 스냅샷을 마킹한다', () => {
+    const { bundle, parts } = inputs()
+    const now = vi.fn(() => 42)
+    const character = makeCharacter('char-1', 7, { status: 'active', lastSeenTick: 3 })
+
+    assembleItemCommandDeps({ ...bundle, now }, parts).markCharacterDirtyRelocating(
+      'char-1',
+      character,
+    )
+
+    expect(bundle.markDirtyRelocating).toHaveBeenCalledTimes(1)
+    expect(bundle.markDirtyRelocating).toHaveBeenCalledWith(
+      'characters',
+      'char-1',
+      expect.objectContaining({ _id: 'char-1' }),
+    )
+    const snapshot: unknown = bundle.markDirtyRelocating.mock.calls[0]?.[2]
+    expect(snapshot).not.toBe(character)
+    expect(snapshot).not.toHaveProperty('status')
+    expect(snapshot).toHaveProperty('lastSeenTick', 42)
+    expect(character.lastSeenTick).toBe(3)
+    expect(bundle.markDirty).not.toHaveBeenCalled()
+    expect(parts.markCharacterDirty).not.toHaveBeenCalled()
   })
 })
