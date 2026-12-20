@@ -9,7 +9,14 @@ import {
 } from './moveGates.js'
 import { resolveMoveStealth, type MoveStealthOutcome } from './stealth.js'
 import type { StealthRng } from './worldRng.js'
-import type { ClimbRng, FallActor, FallOutcome } from './climb.js'
+import {
+  isClimbRollRequired,
+  resolveClimb,
+  type ClimbOutcome,
+  type ClimbRng,
+  type FallActor,
+  type FallOutcome,
+} from './climb.js'
 // type-only import라 presence.ts와의 순환은 컴파일 시 지워진다.
 import type { PresenceJoinContext, PresenceLeaveContext } from './presence.js'
 
@@ -25,7 +32,7 @@ import type { PresenceJoinContext, PresenceLeaveContext } from './presence.js'
  *
  * 게이트 순서(콘텐츠)는 `moveGates.ts`가 보존한다. 여기서는 그 앞단인
  *   - gate 1(출구 존재) + XNOSEE 이름/방향 탐색 제외(6번째 강제 게이트)
- *   - 출발 측·목적지 측 게이트 사이의 은신 유지 단계(14, #247 D9 — 거부가 아닌 부수효과)
+ *   - 출발 측·목적지 측 게이트 사이의 등반 낙상 단계(13, D1)·은신 유지 단계(14, #247 D9) — 둘 다 거부가 아닌 부수효과
  *   - 통과 후 부수효과(방송·재배치)
  * 만 담당한다. dangling(대상 방 없음)은 게이트 검사 내부(danglingGate)가 처리하므로 미해석 target을
  * 그대로 게이트 검사에 넘긴다.
@@ -58,10 +65,15 @@ export type MoveActor = {
  * `MoveActor` 자체는 넓히지 않는다(presence 방송·사망 재배치·부활 통지는 게이트를 타지 않는다).
  * 상위 타입이라 방송·훅 seam에 그대로 넘어간다. flags는 호출부가 `composeCharacterFlags`로 합성한다.
  * dexterity는 캐릭터 기본 스탯 원값(`stats[dexterity]`)이다 — 은신 유지 굴림이 `bonusOf`로 바꾼다(D6).
+ * hpCurrent·fallResistance는 등반 낙상 단계(13)가 읽는다 — hpCurrent는 이동 시각 전투상태 hp(세션 중 hp 권위, D11),
+ * fallResistance는 `fallResistance(dex, inventory)`(climb.ts) 결과를 돌려주는 지연 계산이다. 등반 단계가 발동하는
+ * 출구에서만 불린다.
  */
 export type TryMoveActor = MoveActor &
   Pick<MoveGateActor, 'level' | 'class' | 'flags' | 'gender' | 'carriedWeight' | 'familyId'> & {
     readonly dexterity: number
+    readonly hpCurrent: number
+    readonly fallResistance: () => number
   }
 
 /**
@@ -142,14 +154,38 @@ export const noopReleaseStealth = (_actor: MoveActor): void => {}
 /** 결정적 기본 낙상 반영 — no-op. 실 조립은 `ws/climbFall.ts` 헬퍼를 주입한다. */
 export const noopApplyFall = (_actor: FallActor, _outcome: FallOutcome): void => {}
 
+/** 등반 낙상으로 이동이 멈춘 결과 — XCLIMB 출구 부상 또는 사망. */
+export type FellOutcome = Extract<ClimbOutcome, { kind: 'died' } | { kind: 'hurt'; halts: true }>
+
 /**
- * tryMove 결과. 통과면 arrivedRoom(도착 방), 거부면 reason(사유). 두 갈래 모두 은신 유지 단계 결과
- * `stealth`를 싣는다 — 은신 단계 앞(출구 해석·출발 측 게이트)에서 거부되면 굴리지 않았으므로 `not-hidden`
- * (은신 상태 변화 없음)이다. 목적지 측 거부는 이미 실행한 단계 결과(해제 포함)를 그대로 싣는다(D9).
+ * tryMove 결과(판별 유니온, 스펙 §3.1·D3).
+ *   - 통과 `ok:true` — 도착 방. `fall`은 `none` 또는 XREPEL 부상(`hurt{halts:false}`)이다.
+ *   - 게이트 거부 `kind:'rejected'` — 사유. `NO_EXIT`·출발 측 거부는 등반 단계 앞이라 `fall: none`, 목적지 측 거부는
+ *     이미 실행한 등반 결과(XREPEL 부상이면 `hurt`, 피해는 남는다)를 싣는다.
+ *   - 낙상 중단 `kind:'fell'` — XCLIMB 부상 또는 사망. 거부 문구가 없다(원본은 낙상 문구 뒤 아무 문구 없이 끝난다).
+ * `stealth`는 은신 유지 단계 결과다 — 은신 단계 앞에서 끝나면 굴리지 않았으므로 `not-hidden`(은신 상태 변화 없음)이고,
+ * 목적지 측 거부는 이미 실행한 단계 결과(해제 포함)를 그대로 싣는다(D9).
  */
 export type TryMoveResult =
-  | { readonly ok: true; readonly arrivedRoom: RoomNode; readonly stealth: MoveStealthOutcome }
-  | { readonly ok: false; readonly reason: string; readonly stealth: MoveStealthOutcome }
+  | {
+      readonly ok: true
+      readonly arrivedRoom: RoomNode
+      readonly stealth: MoveStealthOutcome
+      readonly fall: ClimbOutcome
+    }
+  | {
+      readonly ok: false
+      readonly kind: 'rejected'
+      readonly reason: string
+      readonly stealth: MoveStealthOutcome
+      readonly fall: ClimbOutcome
+    }
+  | {
+      readonly ok: false
+      readonly kind: 'fell'
+      readonly fall: FellOutcome
+      readonly stealth: 'not-hidden'
+    }
 
 // ── mode별 출구 해석 ──────────────────────────────────────────────────────────
 
@@ -169,7 +205,8 @@ function isNotNoSee(exit: ExitEdge): boolean {
 }
 
 /**
- * mode에 따라 source 방에서 사용할 출구를 해석한다. 못 찾으면 undefined.
+ * mode에 따라 source 방에서 사용할 출구를 해석한다. 못 찾으면 undefined. 이동 핸들러가 전투상태 없는 이동자의
+ * 등반 출구 여부를 미리 판정할 때도 같은 탐색을 쓴다(계획 P3) — 두 경로가 다른 출구를 보지 않게 하나로 둔다.
  * selector와 이름이 일치하고 XNOSEE 아닌 출구를 선형 탐색한다.
  *
  * directional/named/sneak 3개 mode는 이 seam에서 **의도적으로 동일한** 이름 탐색이다 —
@@ -177,14 +214,50 @@ function isNotNoSee(exit: ExitEdge): boolean {
  * 은신 단계(14, `tryMove`)가 mode와 무관하게 맡는다. sneak 명령은 원본에서 도달 불가라 옮기지 않았고
  * (#247 D1) `'sneak'` 값은 타입에만 남는다.
  */
-function resolveExit(sourceRoom: RoomNode, selector: string): ExitEdge | undefined {
+export function findMoveExit(sourceRoom: RoomNode, selector: string): ExitEdge | undefined {
   return sourceRoom.exits.find((exit) => isNotNoSee(exit) && exit.name === selector)
 }
 
 // ── 통합 이동 경로 ────────────────────────────────────────────────────────────
 
-/** 출구를 못 찾았을 때의 거부 사유(막힌 방향). 은신 단계 앞이라 은신 변화가 없다. */
-const NO_EXIT: TryMoveResult = { ok: false, reason: '길이 막혀 있습니다', stealth: 'not-hidden' }
+/** 등반 단계 앞에서 끝난 결과의 낙상 값 — 굴리지 않았다. */
+const NO_FALL: ClimbOutcome = { kind: 'none' }
+
+/** 출구를 못 찾았을 때의 거부 사유(막힌 방향). 등반·은신 단계 앞이라 낙상·은신 변화가 없다. */
+const NO_EXIT: TryMoveResult = {
+  ok: false,
+  kind: 'rejected',
+  reason: '길이 막혀 있습니다',
+  stealth: 'not-hidden',
+  fall: NO_FALL,
+}
+
+/**
+ * 등반 낙상 단계(13, command2.c:443-465) — 굴림 여부·결과는 `resolveClimb`가 정하고, 낙상이면 출발 방 점유 중
+ * (leave 방송 前)에 피해 반영 seam을 1회 부른다. actor는 출발 방 점유자 `FallActor`로 좁혀 넘긴다 — flags는 호출부가
+ * 이동 시각으로 합성한 스냅샷이며 관찰자 투명 필터가 읽는다(계획 P4).
+ */
+function runClimbStep(deps: TryMoveDeps, actor: TryMoveActor, exit: ExitEdge): ClimbOutcome {
+  if (!isClimbRollRequired(exit, actor.flags)) return NO_FALL
+  const outcome = resolveClimb(
+    {
+      exit,
+      flags: actor.flags,
+      hpCurrent: actor.hpCurrent,
+      fallResistance: actor.fallResistance(),
+    },
+    deps.climbRng,
+  )
+  if (outcome.kind !== 'none') {
+    const fallActor: FallActor = {
+      characterId: actor.characterId,
+      currentRoomId: actor.currentRoomId,
+      flags: actor.flags,
+    }
+    deps.applyFall(fallActor, outcome)
+  }
+  return outcome
+}
 
 /**
  * 은신 유지 단계(14, command2.c:467-492) — 굴림 자격·은신 여부를 `resolveMoveStealth`로 판정하고,
@@ -257,10 +330,11 @@ export function relocateOccupant(
  * 통합 이동. 이름/방향 mode가 이 단일 경로를 공유하고 출구 선택 방식만 분기한다.
  *
  * 순서: (1) source 방 해석 → (2) mode별 출구 해석(gate 1 + XNOSEE 제외) → (3) target 해석 →
- * (4) 출발 측 게이트(1b~13) → (5) 은신 유지 단계(14) → (6) 목적지 측 게이트(15~20) → 통과 시
- * (7) relocateOccupant.
- * 어느 게이트든 거부되면 이동을 취소하고(재배치·이동 방송 없음) 거부 결과를 반환한다. 은신 단계의 해제는
- * 목적지 측 거부 뒤에도 남는다(D9 — 원본과 같다) — 그 해제가 보낸 `revealed` 방송도 함께 남는다.
+ * (4) 출발 측 게이트(1b~12) → (4b) 등반 낙상 단계(13) → (5) 은신 유지 단계(14) → (6) 목적지 측 게이트(15~20) →
+ * 통과 시 (7) relocateOccupant.
+ * 어느 게이트든 거부되면 이동을 취소하고(재배치·이동 방송 없음) 거부 결과를 반환한다. XCLIMB 낙상·사망은 은신 단계
+ * 앞에서 `fell`로 멈춘다. 등반 단계의 낙상 피해와 은신 단계의 해제는 목적지 측 거부 뒤에도 남는다(D9 — 원본과
+ * 같다) — 그 해제가 보낸 `revealed` 방송도 함께 남는다.
  */
 export function tryMove(
   deps: TryMoveDeps,
@@ -273,14 +347,14 @@ export function tryMove(
   if (sourceRoom === undefined) return NO_EXIT
 
   // (2) mode별 출구 해석 — gate 1(존재) + XNOSEE 탐색 제외. 못 찾으면 거부.
-  const exit = resolveExit(sourceRoom, selector)
+  const exit = findMoveExit(sourceRoom, selector)
   if (exit === undefined) return NO_EXIT
 
   // (3) 도착 방 = resolveRoom(exit.targetRoomId). 미해석(dangling)이면 게이트 검사가 거부하므로
   //     undefined를 그대로 게이트 검사에 넘긴다.
   const targetRoom = deps.resolveRoom(exit.targetRoomId)
 
-  // (4) 출발 측 게이트(1b~13) — dangling·전투·XLOCKD·XCLOSD·시간·경비 등 순서 보존. 거부면 굴리지 않는다.
+  // (4) 출발 측 게이트(1b~12) — dangling·전투·XLOCKD·XCLOSD·시간·경비 등 순서 보존. 거부면 굴리지 않는다.
   //     전투·경비는 출발 방 몬스터를, 경비는 이동자 class·flags를, 성별·무소지는 gender·carriedWeight를 읽는다.
   //     같은 입력을 (6) 목적지 측 게이트도 쓴다(패거리 전용 게이트는 familyId를 읽는다).
   const gateInput: MoveGateInput = {
@@ -299,14 +373,31 @@ export function tryMove(
     currentHour: deps.currentHour(),
   }
   const departure = evaluateDepartureGates(gateInput)
-  if (!departure.ok) return { ok: false, reason: departure.reason, stealth: 'not-hidden' }
+  if (!departure.ok) {
+    return {
+      ok: false,
+      kind: 'rejected',
+      reason: departure.reason,
+      stealth: 'not-hidden',
+      fall: NO_FALL,
+    }
+  }
+
+  // (4b) 등반 낙상 단계(13) — 굴림·피해 반영은 부수효과라 게이트 배열 밖에서 실행한다(D1). 사망 또는 XCLIMB 부상이면
+  //      은신을 굴리지 않고 멈춘다. XREPEL 부상은 피해만 남기고 이어 간다.
+  const fall = runClimbStep(deps, actor, exit)
+  if (fall.kind === 'died' || (fall.kind === 'hurt' && fall.halts)) {
+    return { ok: false, kind: 'fell', fall, stealth: 'not-hidden' }
+  }
 
   // (5) 은신 유지 단계(14) — 굴림·해제는 부수효과라 게이트 배열 밖에서 실행한다(D9).
   const stealth = runStealthStep(deps, actor)
 
-  // (6) 목적지 측 게이트(15~20) — 레벨·정원·패거리·패거리 전용·결혼. 거부돼도 (5)의 해제는 남는다.
+  // (6) 목적지 측 게이트(15~20) — 레벨·정원·패거리·패거리 전용·결혼. 거부돼도 (4b)의 피해·(5)의 해제는 남는다.
   const destination = evaluateDestinationGates(gateInput)
-  if (!destination.ok) return { ok: false, reason: destination.reason, stealth }
+  if (!destination.ok) {
+    return { ok: false, kind: 'rejected', reason: destination.reason, stealth, fall }
+  }
 
   // 출발 측 통과 시 targetRoom은 반드시 정의됨(dangling 게이트가 undefined를 선행 거부).
   // 타입 좁힘을 위한 방어 — 도달 불가 경로.
@@ -315,5 +406,5 @@ export function tryMove(
   // (7) 통과 — 공용 재배치(leave 방송 → 이동 → 훅 → join 방송).
   relocateOccupant(deps, sourceRoom, targetRoom, actor, { mode, exit })
 
-  return { ok: true, arrivedRoom: targetRoom, stealth }
+  return { ok: true, arrivedRoom: targetRoom, stealth, fall }
 }

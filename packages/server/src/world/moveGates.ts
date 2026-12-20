@@ -8,8 +8,7 @@ import { F_ISSET, MDINVI, MPGUAR, PFAMIL, PFLYSP, PINVIS, PSILNC } from './hexFl
  * 오라클 `docs/notes/game-analysis-20260625/a4-movement-rooms.md` §1 + spec §3.3:
  *   원본 `move()`(command2.c:284)는 정규화된 출구명 이후 ~20단 게이트를 순서대로 평가하고,
  *   하나라도 걸리면 즉시 거부·이동 취소한다. 본 이식은 그 순서(콘텐츠)를 보존하되 각 게이트를
- *   부수효과 없는 순수 predicate로 만든다. 강제 게이트는 실 거부하고, 입력 에픽 대기 게이트는
- *   순서상 자리만 지키는 pass-through stub이다. 침묵(2)·전투(3)·비행(6)·경비(9)·성별(10·11)·무소지(12)·
+ *   부수효과 없는 순수 predicate로 만든다. 배열의 게이트는 모두 실 거부한다. 침묵(2)·전투(3)·비행(6)·경비(9)·성별(10·11)·무소지(12)·
  *   레벨(15·16)은 이동자 level·class·flags·gender·carriedWeight와 출발 방을 입력으로 받아 강제한다(침묵은
  *   PSILNC, 비행은 XFLYSP 출구의 PFLYSP, 성별은 XFEMAL·XMALES 출구의 gender, 무소지는 XNAKED 출구의 소지 무게).
  *
@@ -22,10 +21,11 @@ import { F_ISSET, MDINVI, MPGUAR, PFAMIL, PFLYSP, PINVIS, PSILNC } from './hexFl
  * 순수성: 모든 게이트는 입력을 읽기만 하고 변형하지 않는다(출구 flags·방 occupants·actor 불변).
  *   문 상태 변경은 door.ts 전이 함수의 carve-out이지 게이트의 책임이 아니다.
  *
- * 분할(#247 D9): 게이트 14 '은신'은 거부가 아니라 부수효과(은신 유지 굴림·해제)라 게이트 배열 밖에 둔다.
- *   게이트를 출발 측(1b~13, `evaluateDepartureGates`)과 목적지 측(15~20, `evaluateDestinationGates`)으로
- *   나누고, tryMove가 그 사이에서 은신 단계를 실행한다. 출발 측에 거부되면 굴리지 않고, 목적지 측에
- *   거부되면 이미 굴린 결과(해제 포함)가 남는다 — 원본 `command2.c:467-492` 뒤 `:509-550` 거부와 같다.
+ * 분할(#247 D9): 게이트 13 '등반'(낙상 굴림·피해)과 14 '은신'(은신 유지 굴림·해제)은 거부가 아니라 부수효과라
+ *   게이트 배열 밖에 둔다. 게이트를 출발 측(1b~12, `evaluateDepartureGates`)과 목적지 측(15~20,
+ *   `evaluateDestinationGates`)으로 나누고, tryMove가 그 사이에서 등반·은신 단계를 실행한다. 출발 측에
+ *   거부되면 굴리지 않고, 목적지 측에 거부되면 이미 굴린 결과(낙상 피해·은신 해제)가 남는다 — 원본
+ *   `command2.c:443-492` 뒤 `:509-550` 거부와 같다.
  */
 
 // ── 신규 플래그 비트 상수 (mtype.h 오라클 검증 완료) ──────────────────────────
@@ -141,7 +141,7 @@ export interface MoveGateInput {
 /** 게이트 평가 결과. 통과면 ok:true, 거부면 ok:false + 거부 사유 메시지. */
 export type MoveGateResult = { readonly ok: true } | { readonly ok: false; readonly reason: string }
 
-/** 통과 결과 상수 — 재사용해 stub·통과 경로가 동일 객체를 반환한다. */
+/** 통과 결과 상수 — 재사용해 모든 통과 경로가 동일 객체를 반환한다. */
 const PASS: MoveGateResult = { ok: true }
 
 // ── 강제 게이트 predicate ─────────────────────────────────────────────────────
@@ -404,14 +404,6 @@ export function marriageGate(input: MoveGateInput): MoveGateResult {
     : PASS
 }
 
-// ── 순서-유지 stub ────────────────────────────────────────────────────────────
-
-/**
- * pass-through stub — 항상 통과한다. §3.3 순서상 자리를 지키되 강제하지 않는 게이트에 쓴다.
- * 입력을 읽지 않으므로 파라미터를 두지 않는다(tsc noUnusedParameters 게이트 회피).
- */
-const passStub = (): MoveGateResult => PASS
-
 // ── 게이트 검사 배열 (spec §3.3 순서) ──────────────────────────────────────────────
 
 /** 이름 붙은 게이트. name은 §3.3 행 식별자로 순서 검증에 노출된다. */
@@ -430,8 +422,8 @@ function evaluateGates(gates: readonly MoveGate[], input: MoveGateInput): MoveGa
 }
 
 /**
- * 출발 측 게이트(1b~13) — spec §3.3 표 순서를 배열 순서로 인코딩한다. 각 stub 항목의 주석은 실 강제를 붙일
- * 대기 에픽이고, 강제 항목은 "강제"로 표기한다. 시간(7·8)·성별(10·11)은 §3.3가 묶은 행 단위로 한 항목씩 둔다.
+ * 출발 측 게이트(1b~12) — spec §3.3 표 순서를 배열 순서로 인코딩한다. 강제 항목은 "강제"로 표기한다.
+ * 등반(13)은 거부가 아니라 낙상 부수효과라 배열 밖 tryMove 단계다(D1). 시간(7·8)·성별(10·11)은 §3.3가 묶은 행 단위로 한 항목씩 둔다.
  */
 const MOVE_DEPARTURE_GATES: readonly MoveGate[] = [
   { name: 'dangling', evaluate: danglingGate }, // 1b 강제
@@ -444,7 +436,6 @@ const MOVE_DEPARTURE_GATES: readonly MoveGate[] = [
   { name: '경비', evaluate: guardGate }, // 9 XPGUAR+MPGUAR 강제
   { name: '성별', evaluate: genderGate }, // 10·11 XFEMAL/XMALES 강제
   { name: '무소지', evaluate: nakedGate }, // 12 XNAKED 강제
-  { name: '등반', evaluate: passStub }, // 13 XCLIMB/XREPEL — #199 후속
 ]
 
 /**
@@ -459,7 +450,7 @@ const MOVE_DESTINATION_GATES: readonly MoveGate[] = [
   { name: '결혼', evaluate: marriageGate }, // 20 RONMAR 강제(결혼 번호 0·초대 없음)
 ]
 
-/** 출발 측 게이트 이름(1b~13 순서) — 분할 검증 테스트에 노출한다. */
+/** 출발 측 게이트 이름(1b~12 순서) — 분할 검증 테스트에 노출한다. */
 export const MOVE_DEPARTURE_GATE_ORDER: readonly string[] = MOVE_DEPARTURE_GATES.map((g) => g.name)
 
 /** 목적지 측 게이트 이름(15~20 순서) — 분할 검증 테스트에 노출한다. */
@@ -468,17 +459,18 @@ export const MOVE_DESTINATION_GATE_ORDER: readonly string[] = MOVE_DESTINATION_G
 )
 
 /**
- * 이동 단계 전체 이름을 §3.3 순서대로 나열한다 — 출발 측, 은신 유지 단계(14, tryMove 담당), 목적지 측.
- * 순서 검증 테스트에 노출한다.
+ * 이동 단계 전체 이름을 §3.3 순서대로 나열한다 — 출발 측, 등반 낙상 단계(13)·은신 유지 단계(14, 둘 다
+ * 거부가 아닌 부수효과라 tryMove 담당, D1), 목적지 측. 순서 검증 테스트에 노출한다.
  */
 export const MOVE_GATE_ORDER: readonly string[] = [
   ...MOVE_DEPARTURE_GATE_ORDER,
+  '등반',
   '은신',
   ...MOVE_DESTINATION_GATE_ORDER,
 ]
 
 /**
- * 출발 측 게이트(1b~13)를 순차 평가한다. 첫 거부에서 즉시 정지해 그 결과를 반환하고, 모두 통과하면
+ * 출발 측 게이트(1b~12)를 순차 평가한다. 첫 거부에서 즉시 정지해 그 결과를 반환하고, 모두 통과하면
  * { ok: true }다. 순수 함수 — 입력을 변형하지 않는다.
  */
 export function evaluateDepartureGates(input: MoveGateInput): MoveGateResult {

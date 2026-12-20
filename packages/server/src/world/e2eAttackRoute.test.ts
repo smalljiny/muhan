@@ -66,13 +66,17 @@ function walkRoute(hour: number): number {
         gender: 1,
         carriedWeight: 0,
         familyId: 0,
+        hpCurrent: 50,
+        fallResistance: () => 0,
       },
       exitName,
       'directional',
     )
     if (!result.ok) {
+      // 경로에 등반 출구가 생겨 낙상으로 멈추면 거부 사유 대신 낙상 결과를 적는다.
+      const why = result.kind === 'rejected' ? result.reason : `낙상 ${result.fall.kind}`
       throw new Error(
-        `${hour}시: ${step + 1}단계 출구 '${exitName}'(방 ${currentRoomId})에서 막힘 — ${result.reason}`,
+        `${hour}시: ${step + 1}단계 출구 '${exitName}'(방 ${currentRoomId})에서 막힘 — ${why}`,
       )
     }
     currentRoomId = result.arrivedRoom.roomId

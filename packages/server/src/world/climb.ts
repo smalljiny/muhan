@@ -23,7 +23,8 @@ export type ClimbRng = WorldMrand
 /** 등반 단계 결과. `hurt.halts`가 참이면 이동이 그 자리에서 멈춘다(XCLIMB). */
 export type ClimbOutcome =
   | { readonly kind: 'none' }
-  | { readonly kind: 'hurt'; readonly damage: number; readonly halts: boolean }
+  | { readonly kind: 'hurt'; readonly damage: number; readonly halts: true }
+  | { readonly kind: 'hurt'; readonly damage: number; readonly halts: false }
   | { readonly kind: 'died' }
 
 /** 낙상이 일어난 경우의 결과 — 피해 반영 단계가 받는다. */
@@ -84,5 +85,7 @@ export function resolveClimb(input: ClimbInput, rng: ClimbRng): ClimbOutcome {
 
   const damage = rng(5, 15 + Math.trunc(fall / 10))
   if (hpCurrent <= damage) return { kind: 'died' }
-  return { kind: 'hurt', damage, halts: hasFlag(exit.flags, XCLIMB) }
+  return hasFlag(exit.flags, XCLIMB)
+    ? { kind: 'hurt', damage, halts: true }
+    : { kind: 'hurt', damage, halts: false }
 }

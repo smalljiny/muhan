@@ -3,14 +3,21 @@ import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
 import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import {
+  findMoveExit,
   tryMove,
   type TryMoveActor,
+  type TryMoveResult,
   type TryMoveBaseDeps,
   type TryMoveDeps,
 } from '../../world/tryMove.js'
 import type { CombatRegistry } from '../../combat/combatRegistry.js'
+import type { PlayerCombatState } from '../../combat/playerState.js'
+import { fallResistance, isClimbRollRequired, type ClimbOutcome } from '../../world/climb.js'
 import type { EntryLogger } from '../../world/liveCharacterEntry.js'
-import type { PlayerDeathNoticeDeps } from '../playerDeathNotice.js'
+import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
+import { notifyPlayerDeath, type PlayerDeathNoticeDeps } from '../playerDeathNotice.js'
+import { characterStatsEvent } from '../characterStatsEvent.js'
+import { safeLogError, type SafeLogError } from '../isolate.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { carryState } from '../../items/carryState.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
@@ -39,7 +46,7 @@ export interface MoveHandlerDeps {
   /** 도착 방 뷰의 점유자 은신·투명 판정용 캐릭터 flags 리졸버(PHIDDN·PINVIS·관찰자 PDINVI) — 이동자 기준으로 숨은 다른 점유자를 뺀다(#247). */
   readonly resolveActorFlags: ResolveActorFlags
   readonly now: () => number
-  /** 등반 낙상 응답·사망 통지 의존(Story 8이 소비). 조립은 `ws/moveWiring.ts` `createMoveDeps`가 맡는다. */
+  /** 등반 낙상 응답·사망 통지 의존. 조립은 `ws/moveWiring.ts` `createMoveDeps`가 맡는다. */
   readonly fall: MoveFallDeps
 }
 
@@ -93,15 +100,25 @@ export type MoveBaseDeps = Omit<MoveHandlerDeps, 'fall' | 'tryMoveDeps'> & {
  * (`lost-roll`)면 본인에게 `world:stealthFailed`를 이동 결과·거부보다 **먼저** 보낸다(원본도 실패 문구 뒤
  * 이동한다). 자격 없는 해제(`lost-ineligible`)는 원본에 문구가 없어 알리지 않는다.
  *
+ * 등반 낙상 단계(13, 스펙 §3.1·D10·D11): 낙상 판정 hp는 세션 중 hp 권위인 전투상태 `hpCurrent`다. 전투상태가 없으면
+ * (불변식 위반) 등반 판정이 걸리는 출구로 가는 이동만 `error{internal}`로 격리하고, 그 밖의 이동은 라이브 문서 hp로
+ * 진행한다 — 그 hp는 등반 단계가 발동하지 않아 읽히지 않는다(계획 P3). 상태를 새로 만들지 않는다. 낙상 피해 반영
+ * (전투상태 감소·라이브 되쓰기·마킹·관찰자 통지)은 tryMove가 부르는 `applyFall`이 맡고, 핸들러는 응답만 만든다.
+ *
  * 반환:
  *   - 성공 → `world:room{roomId, name, longDesc, exits, occupants, items, creatures}`(상태 이벤트,
  *     correlationId 없음). 페이로드는 `projectRoomView`가 도착 방에서 변환하며, 진입 경로
  *     (`enterCommand` → `buildRoomSummary`)와 같은 변환을 공유해 두 경로가 분기하지 않는다.
  *   - 거부 → `error{rule_rejected, message}`(게임 규칙 거부, id 있으면 correlationId 반향 — D-D).
+ *   - 낙상 부상 → 위 응답 앞에 `[world:fell{hurt}, character:stats]`를 붙인다(되쓰기 뒤 재조회한 문서). XCLIMB 부상은
+ *     그 둘로 끝난다(error 없음, D3). 순서: `world:fell` → `character:stats` → (`world:stealthFailed`) → `world:room`·`error`.
+ *   - 낙상 사망 → `world:fell{died}`를 먼저 push하고 사망 통지 헬퍼(사망 seam → 부활 알림 → death 스냅샷 → 사망한 방
+ *     `world:room` → stats)를 실행한 뒤 아무것도 반환하지 않는다(D10 — 반환 이벤트는 push보다 늦게 나간다).
  *   - 라이브 미등록 actor(registry에 엔트리 없음) → `error{internal}`(연결 격리). 방이 그래프에서
  *     미해석인 경우는 이 경로가 아니라 tryMove가 `NO_EXIT`→`rule_rejected`로 처리한다.
  */
 export function createMoveHandler(deps: MoveHandlerDeps): CommandHandler {
+  const logError = safeLogError(deps.fall.logger)
   return (
     command: ClientCommand,
     actor: ActorContext,
@@ -118,51 +135,188 @@ export function createMoveHandler(deps: MoveHandlerDeps): CommandHandler {
 
     // (3) currentRoom은 오직 registry 엔트리에서 얻는다(D2 — actor에는 방 필드가 없다).
     //     이동 게이트(전투·경비·레벨·성별·무소지)가 읽는 level·class·flags·gender도 라이브 문서에서 싣는다.
-    //     flags는 deps.now() 시각으로 1회 합성한다(침묵 PSILNC·비행 PFLYSP·경비 PINVIS). 소지 무게는 라이브
+    //     flags는 이동 시각으로 1회 합성한다(침묵 PSILNC·비행 PFLYSP·경비 PINVIS·부양 PLEVIT). 소지 무게는 라이브
     //     인벤토리의 carryState(착용품 포함, 오라클 weight_ply)에서 얻는다(무소지 게이트). 성별 미설정은 그대로
     //     undefined로 넘겨 남성이 아니게 한다(성별 게이트).
-    const flags = composeCharacterFlags(live.character, deps.now())
-    const moveActor: TryMoveActor = {
-      characterId: actor.characterId,
-      currentRoomId: live.character.currentRoom,
-      level: live.character.level,
-      class: live.character.class,
-      flags,
-      dexterity: live.character.stats[StatIndex.dexterity],
-      gender: live.character.gender,
-      carriedWeight: carryState(live, flags).weightCarried,
-      familyId: live.character.family?.id ?? 0,
-    }
+    const now = deps.now()
+    const flags = composeCharacterFlags(live.character, now)
 
-    // (4) 통합 이동 — mode는 directional 고정(D-B). tryMove가 점유자 재배치·방송·훅을 담당한다.
+    // (3b) 낙상 판정 hp — 전투상태 우선, 없으면 등반 출구만 격리한다(P3).
+    const state = deps.fall.combatRegistry.get(actor.characterId)
+    const isolated = isolateMissingCombatState(deps, logError, {
+      command,
+      characterId: actor.characterId,
+      live,
+      flags,
+      state,
+    })
+    if (isolated !== undefined) return isolated
+    const moveActor = buildMoveActor(actor.characterId, live, flags, state)
+
+    // (4) 통합 이동 — mode는 directional 고정(D-B). tryMove가 점유자 재배치·방송·훅·낙상 반영을 담당한다.
     const result = tryMove(deps.tryMoveDeps, moveActor, command.direction, 'directional')
 
-    // 굴림 실패 알림 — 이동 결과·거부보다 먼저 간다(스펙 §3.2).
-    const stealthFailed: readonly ServerEvent[] =
-      result.stealth === 'lost-roll' ? [{ type: 'world:stealthFailed' }] : []
-
-    // (5) 거부 — 게임 규칙 거부(D-D). tryMove가 재배치 전 bail하므로 currentRoom은 불변이다. 목적지 측 거부
-    //     전에 은신 단계가 해제했다면 그 해제(헬퍼의 등록·마킹)는 남는다(D9).
-    if (!result.ok) {
-      const rejected = makeErrorEvent('rule_rejected', result.reason, command.id)
-      return stealthFailed.length === 0 ? rejected : [...stealthFailed, rejected]
+    // (4b) 낙상 사망 — 본인 world:fell을 먼저 push하고 사망 통지를 실행한다. 반환 이벤트는 없다(D10).
+    //      사망은 등반 단계가 발동해야 일어나고 발동은 전투상태가 있을 때만 하므로(위 가드) state는 항상 있다.
+    if (result.fall.kind === 'died') {
+      if (state !== undefined) {
+        notifyFallDeath(deps, logError, { characterId: actor.characterId, live, state, now })
+      }
+      return undefined
     }
-
-    // (6) 성공 — 해제가 엔트리를 교체했을 수 있으니 다시 읽고, 방 위치를 도착 방으로 갱신(D-A1 라이브
-    //     carve-out)한 뒤 그 시점 문서를 write-behind. 갱신이 마킹보다 반드시 먼저다 — 순서가 뒤집히면
-    //     출발 방이 스냅샷에 실린다.
-    const current = deps.liveRegistry.get(actor.characterId) ?? live
-    current.character.currentRoom = result.arrivedRoom.roomId
-    deps.markCharacterDirty(actor.characterId, current.character)
-    // 필드를 손으로 열거하지 않고 진입 경로와 같은 변환(projectRoomView)을 스프레드한다 — 두 생산자가
-    // 같은 방에 대해 같은 페이로드를 내야 한다(가시성 필터 포함).
-    const room: ServerEvent = {
-      type: 'world:room',
-      ...projectRoomView(result.arrivedRoom, deps.resolveCharacterName, {
-        observerId: actor.characterId,
-        resolveActorFlags: deps.resolveActorFlags,
-      }),
-    }
-    return stealthFailed.length === 0 ? room : [...stealthFailed, room]
+    return moveResponse(deps, { command, characterId: actor.characterId, live, result, now })
   }
+}
+
+/**
+ * 전투상태가 없을 때의 격리 — 등반 판정이 걸리는 출구면 `error{internal}`을 돌려준다(상태를 새로 만들지 않는다).
+ * 그 밖의 이동은 undefined를 돌려 진행한다.
+ */
+function isolateMissingCombatState(
+  deps: MoveHandlerDeps,
+  logError: SafeLogError,
+  target: {
+    readonly command: Extract<ClientCommand, { type: 'world:move' }>
+    readonly characterId: string
+    readonly live: LiveCharacter
+    readonly flags: string
+    readonly state: PlayerCombatState | undefined
+  },
+): ServerEvent | undefined {
+  const { command, characterId, live, flags, state } = target
+  if (state !== undefined || !requiresClimbRoll(deps.tryMoveDeps, live, flags, command.direction)) {
+    return undefined
+  }
+  logError({ characterId }, 'move: 전투상태 없음 — 등반 출구 이동을 격리한다')
+  return makeErrorEvent('internal', '캐릭터 전투 상태를 찾을 수 없습니다', command.id)
+}
+
+/** 이동자 조립 — hp는 전투상태 우선, 낙상 저항은 등반 단계가 발동할 때만 계산하는 지연 값이다. */
+function buildMoveActor(
+  characterId: string,
+  live: LiveCharacter,
+  flags: string,
+  state: PlayerCombatState | undefined,
+): TryMoveActor {
+  const dexterity = live.character.stats[StatIndex.dexterity]
+  return {
+    characterId,
+    currentRoomId: live.character.currentRoom,
+    level: live.character.level,
+    class: live.character.class,
+    flags,
+    dexterity,
+    gender: live.character.gender,
+    carriedWeight: carryState(live, flags).weightCarried,
+    familyId: live.character.family?.id ?? 0,
+    hpCurrent: state?.hpCurrent ?? live.character.hpCurrent,
+    fallResistance: () => fallResistance(dexterity, live.inventory),
+  }
+}
+
+/**
+ * 사망이 아닌 이동 결과의 응답 조립 — 낙상 부상 이벤트·은신 실패·거부·성공(도착 방 갱신·마킹·`world:room`)을
+ * 정해진 순서로 만든다.
+ */
+function moveResponse(
+  deps: MoveHandlerDeps,
+  ctx: {
+    readonly command: Extract<ClientCommand, { type: 'world:move' }>
+    readonly characterId: string
+    readonly live: LiveCharacter
+    readonly result: TryMoveResult
+    readonly now: number
+  },
+): ServerEvent | readonly ServerEvent[] {
+  const { command, characterId, live, result, now } = ctx
+  // 낙상 부상 응답 — applyFall이 되쓴 문서를 다시 읽어 stats를 만든다. XCLIMB 부상은 여기서 끝난다(D3).
+  const fell = fallEvents(deps, characterId, result.fall, now)
+  if (!result.ok && result.kind === 'fell') return respond(fell)
+
+  // 굴림 실패 알림 — 이동 결과·거부보다 먼저 간다(스펙 §3.2).
+  const stealthFailed: readonly ServerEvent[] =
+    result.stealth === 'lost-roll' ? [{ type: 'world:stealthFailed' }] : []
+
+  // (5) 거부 — 게임 규칙 거부(D-D). tryMove가 재배치 전 bail하므로 currentRoom은 불변이다. 목적지 측 거부
+  //     전에 등반 단계가 피해를 반영했거나 은신 단계가 해제했다면 그 결과(헬퍼의 등록·마킹)는 남는다(D9).
+  if (!result.ok) {
+    const rejected = makeErrorEvent('rule_rejected', result.reason, command.id)
+    return respond([...fell, ...stealthFailed, rejected])
+  }
+
+  // (6) 성공 — 낙상 반영·해제가 엔트리를 교체했을 수 있으니 다시 읽고, 방 위치를 도착 방으로 갱신(D-A1 라이브
+  //     carve-out)한 뒤 그 시점 문서를 write-behind. 갱신이 마킹보다 반드시 먼저다 — 순서가 뒤집히면
+  //     출발 방이 스냅샷에 실린다.
+  const current = deps.liveRegistry.get(characterId) ?? live
+  current.character.currentRoom = result.arrivedRoom.roomId
+  deps.markCharacterDirty(characterId, current.character)
+  // 필드를 손으로 열거하지 않고 진입 경로와 같은 변환(projectRoomView)을 스프레드한다 — 두 생산자가
+  // 같은 방에 대해 같은 페이로드를 내야 한다(가시성 필터 포함).
+  const room: ServerEvent = {
+    type: 'world:room',
+    ...projectRoomView(result.arrivedRoom, deps.resolveCharacterName, {
+      observerId: characterId,
+      resolveActorFlags: deps.resolveActorFlags,
+    }),
+  }
+  return respond([...fell, ...stealthFailed, room])
+}
+
+/** 이벤트가 하나면 단건으로, 여럿이면 배열로 돌려준다(기존 단건 응답 형태 유지). */
+function respond(events: readonly ServerEvent[]): ServerEvent | readonly ServerEvent[] {
+  return events.length === 1 && events[0] !== undefined ? events[0] : events
+}
+
+/**
+ * 전투상태가 없을 때의 가드 — 출발 방에서 tryMove와 같은 탐색(`findMoveExit`)으로 출구를 해석해 등반 판정이
+ * 걸리는지 본다(계획 P3). 방·출구를 못 찾으면 false다 — tryMove가 `NO_EXIT`로 거부한다.
+ */
+function requiresClimbRoll(
+  tryMoveDeps: TryMoveDeps,
+  live: LiveCharacter,
+  flags: string,
+  direction: string,
+): boolean {
+  const sourceRoom = tryMoveDeps.resolveRoom(live.character.currentRoom)
+  const exit = sourceRoom === undefined ? undefined : findMoveExit(sourceRoom, direction)
+  return exit !== undefined && isClimbRollRequired(exit, flags)
+}
+
+/** 낙상 부상 응답 `[world:fell{hurt}, character:stats]` — stats는 applyFall 되쓰기 뒤 재조회한 문서로 만든다. */
+function fallEvents(
+  deps: MoveHandlerDeps,
+  characterId: string,
+  fall: ClimbOutcome,
+  now: number,
+): readonly ServerEvent[] {
+  if (fall.kind !== 'hurt') return []
+  const written = deps.liveRegistry.get(characterId)
+  const fell: ServerEvent = { type: 'world:fell', outcome: { kind: 'hurt', damage: fall.damage } }
+  if (written === undefined) return [fell]
+  return [fell, characterStatsEvent(written.character, now)]
+}
+
+/**
+ * 낙상 사망 통지(D10) — ① 본인 `world:fell{died}` push → ②~⑥ 사망 통지 헬퍼(health-pulse와 공유). 출발 방은 라이브
+ * 문서의 이동 전 방이다(tryMove가 멈춰 재배치하지 않았다). 사망은 등반 단계가 발동해야 일어나고, 발동은 전투상태가
+ * 있을 때만 하므로 호출부가 state를 좁혀 넘긴다. 방이 없으면 조립 오류로 보고 로그만 남긴다.
+ */
+function notifyFallDeath(
+  deps: MoveHandlerDeps,
+  logError: SafeLogError,
+  target: {
+    readonly characterId: string
+    readonly live: LiveCharacter
+    readonly state: PlayerCombatState
+    readonly now: number
+  },
+): void {
+  const { characterId, live, state, now } = target
+  deps.fall.sendToCharacter(characterId, { type: 'world:fell', outcome: { kind: 'died' } })
+  const room = deps.tryMoveDeps.resolveRoom(live.character.currentRoom)
+  if (room === undefined) {
+    logError({ characterId }, 'move-fall: 출발 방 없음 — 사망 처리를 건너뛴다')
+    return
+  }
+  notifyPlayerDeath(deps.fall, { characterId, state, room, now }, logError, 'move-fall')
 }

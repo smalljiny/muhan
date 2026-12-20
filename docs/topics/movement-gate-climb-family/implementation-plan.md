@@ -207,42 +207,43 @@
 - **Done**: db575c67aa886feb68b7460fe3f1eba933446ddd
 - **Commit**: `feat(server): 낙상 피해 반영과 관찰자 통지 헬퍼를 추가한다`
 
-### [ ] Story 7: 이동 의존에 낙상 조립 경로를 더한다
+### [x] Story 7: 이동 의존에 낙상 조립 경로를 더한다
 - **Type**: tdd
 - **Goal**: 결정 P1·P2대로 `TryMoveDeps`에 `climbRng`·`applyFall`을, `MoveHandlerDeps`에 `fall`을 더하고 `createMoveDeps`가 공격 의존의 같은 인스턴스로 채운다. liveWorldWiring은 타입 주석만 바뀌고 이동 동작은 바뀌지 않는다(D12).
 - **Tasks**:
-  - [ ] T7.1 — Add climbRng, applyFall, and TryMoveBaseDeps to tryMove.ts
+  - [x] T7.1 — Add climbRng, applyFall, and TryMoveBaseDeps to tryMove.ts
     - `TryMoveDeps.climbRng: ClimbRng`, `TryMoveDeps.applyFall: (actor: FallActor, outcome: FallOutcome) => void`
     - `export const noopApplyFall`(noopReleaseStealth 선례), `export type TryMoveBaseDeps = Omit<TryMoveDeps, 'climbRng' | 'applyFall'>`
     - 이 Story에서는 `tryMove` 본문이 두 필드를 부르지 않는다
-  - [ ] T7.2 — Add MoveFallDeps, fall field, and MoveBaseDeps to move.ts
+  - [x] T7.2 — Add MoveFallDeps, fall field, and MoveBaseDeps to move.ts
     - `MoveFallDeps`: `liveRegistry`(`get`·`register`), `combatRegistry`(`get`), `firePlayerDeath`, `sendToCharacter`, `sendToRoom`, `revival`(`resolveCharacterName`·`resolveActorFlags`·`presence`·`resolveRoomById`), `logger`
     - `export type MoveBaseDeps = Omit<MoveHandlerDeps, 'fall' | 'tryMoveDeps'> & { readonly tryMoveDeps: TryMoveBaseDeps }`
-  - [ ] T7.3 — Create ws/moveWiring.ts with createMoveDeps(base, attackDeps)
+  - [x] T7.3 — Create ws/moveWiring.ts with createMoveDeps(base, attackDeps)
     - `revival.presence = { broadcastLeave: base.tryMoveDeps.broadcastLeave, broadcastJoin: base.tryMoveDeps.broadcastJoin }`(P1)
     - `revival.resolveRoomById = base.tryMoveDeps.resolveRoom`, 이름·flags 리졸버는 base 참조
     - `fall`의 레지스트리·사망 seam·송신기·logger는 `attackDeps`의 같은 인스턴스
     - `tryMoveDeps = { ...base.tryMoveDeps, climbRng: attackDeps.rng, applyFall: createApplyFall({...}) }`(P2), `createApplyFall`의 마킹은 `base.markCharacterDirty`
-  - [ ] T7.4 — Switch wiring type annotations to the base types without adding lines
+  - [x] T7.4 — Switch wiring type annotations to the base types without adding lines
     - `liveWorldWiring.ts`: import 두 줄과 `readonly moveDeps`(:269)·`const tryMoveDeps`(:580)·`const moveDeps`(:592) 주석만 `TryMoveBaseDeps`/`MoveBaseDeps`로
     - `combatCommandDeps.ts:24`·`fleeWiring.ts:14` 매개변수 → `MoveBaseDeps`, `handlers/flee.ts:47` `FleeHandlerDeps.tryMoveDeps` → `TryMoveBaseDeps`, `itemUseDeps.ts:40` 매개변수 → `TryMoveBaseDeps`
     - `commandRegistryDeps.ts:60` → `move: createMoveDeps(wiring.moveDeps, wiring.attackDeps)`. itemUse·info는 `wiring.moveDeps`를 그대로 쓴다
-  - [ ] T7.5 — Update tests that build move handlers from wiring.moveDeps
+  - [x] T7.5 — Update tests that build move handlers from wiring.moveDeps
     - `createMoveHandler(wiring.moveDeps)`·`{ move: wiring.moveDeps }` 사용처(`liveWorldWiring.test.ts`·`liveWorldWiring.visibility.test.ts`·`reconnectRevert.testutil.ts`·`fleeLiveWorld.integration.test.ts`)를 `createMoveDeps(wiring.moveDeps, wiring.attackDeps)`로
     - `commandRegistryDeps.test.ts`의 `toBe(wiring.moveDeps)` 단언(:54·:148)을 필드 참조 단언으로, `get.all.test.ts`의 가짜 wiring 보정
     - `TryMoveDeps`를 직접 만드는 테스트(`tryMove.test.ts`·`move.test.ts`·`router.test.ts`·`worldRuntime.test.ts`·`e2eAttackRoute.test.ts`)에 `climbRng`·`applyFall: noopApplyFall` 추가, `MoveHandlerDeps` 픽스처에 `fall` 추가
-  - [ ] T7.6 — Add moveWiring.test.ts asserting shared instances
+  - [x] T7.6 — Add moveWiring.test.ts asserting shared instances
     - `fall.firePlayerDeath`·`fall.combatRegistry`·`fall.sendToCharacter`·`fall.sendToRoom`이 `attackDeps`와 같은 참조
     - `fall.revival.presence.broadcastLeave/broadcastJoin`이 `base.tryMoveDeps`의 것과 같은 참조
     - `tryMoveDeps.climbRng === attackDeps.rng`, base의 나머지 tryMoveDeps 필드가 같은 참조
     - `createFleeDeps(base, attackDeps).tryMoveDeps === base.tryMoveDeps`(도망은 base 그대로)
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/moveWiring.test.ts src/ws/commandRegistryDeps.test.ts src/ws/fleeWiring.test.ts` 통과
-  - [ ] 이동 동작 보존: `pnpm --filter server exec vitest run src/world/tryMove.test.ts src/ws/handlers/move.test.ts src/ws/liveWorldWiring.test.ts src/ws/liveWorldWiring.visibility.test.ts`가 픽스처 보정 외 단언 변경 없이 통과
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 797 이하
-  - [ ] `grep -n 'climbRng\|applyFall' packages/server/src/ws/liveWorldWiring.ts`가 출력 없이 exit 1로 끝난다(조립은 moveWiring만)
-  - [ ] `pnpm type-check`·`pnpm lint`·`pnpm --filter server test` 통과
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world` 출력 없음
+  - [x] `pnpm --filter server exec vitest run src/ws/moveWiring.test.ts src/ws/commandRegistryDeps.test.ts src/ws/fleeWiring.test.ts` 통과
+  - [x] 이동 동작 보존: `pnpm --filter server exec vitest run src/world/tryMove.test.ts src/ws/handlers/move.test.ts src/ws/liveWorldWiring.test.ts src/ws/liveWorldWiring.visibility.test.ts`가 픽스처 보정 외 단언 변경 없이 통과
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 797 이하
+  - [x] `grep -n 'climbRng\|applyFall' packages/server/src/ws/liveWorldWiring.ts`가 출력 없이 exit 1로 끝난다(조립은 moveWiring만)
+  - [x] `pnpm type-check`·`pnpm lint`·`pnpm --filter server test` 통과
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world` 출력 없음
+- **Done**: aa9c113438e65f6c2390d1ade4c3bab577be69c2
 - **Commit**: `refactor(server): 이동 의존에 낙상 조립 경로를 더한다`
   ```
   이동 의존을 기본 묶음과 낙상 의존으로 나누고, 공격 의존의 사망 seam·굴림·

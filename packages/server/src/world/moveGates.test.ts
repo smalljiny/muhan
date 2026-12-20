@@ -615,7 +615,7 @@ describe('게이트 검사 순서 (§3.3)', () => {
 // ── 출발 측·목적지 측 분할 (D9 — 은신 단계 14가 둘 사이에 온다) ───────────────
 
 describe('게이트 분할 (D9)', () => {
-  it('출발 측은 dangling~등반, 목적지 측은 레벨~결혼이다', () => {
+  it('출발 측은 dangling~무소지, 목적지 측은 레벨~결혼이다', () => {
     expect(MOVE_DEPARTURE_GATE_ORDER).toEqual([
       'dangling',
       '침묵',
@@ -627,14 +627,14 @@ describe('게이트 분할 (D9)', () => {
       '경비',
       '성별',
       '무소지',
-      '등반',
     ])
     expect(MOVE_DESTINATION_GATE_ORDER).toEqual(['레벨', '정원', '패거리', '패거리전용', '결혼'])
   })
 
-  it('전체 순서는 출발 측 뒤 은신, 그 뒤 목적지 측이다', () => {
+  it('전체 순서는 출발 측 뒤 등반·은신 단계, 그 뒤 목적지 측이다', () => {
     expect(MOVE_GATE_ORDER).toEqual([
       ...MOVE_DEPARTURE_GATE_ORDER,
+      '등반',
       '은신',
       ...MOVE_DESTINATION_GATE_ORDER,
     ])
@@ -676,11 +676,11 @@ describe('게이트 분할 (D9)', () => {
   })
 })
 
-// ── stub 게이트: 항상 통과 ────────────────────────────────────────────────────
+// ── 등반 출구: 게이트가 거부하지 않는다 ───────────────────────────────────────
 
-describe('순서-유지 stub 게이트', () => {
-  it('강제 게이트에 안 걸리는 입력은 stub 자리를 지나 통과한다', () => {
-    // 등반(XCLIMB=8) stub 대상 플래그를 세팅해도 거부하지 않는다. XPGUAR(18)는 출발 방에 MPGUAR
+describe('등반 출구와 게이트', () => {
+  it('등반 플래그 출구는 게이트가 거부하지 않는다(등반은 tryMove의 부수효과 단계, D1)', () => {
+    // 등반(XCLIMB=8) 플래그를 세팅해도 거부하지 않는다. XPGUAR(18)는 출발 방에 MPGUAR
     // 몬스터가 없으면 경비 게이트도 통과한다.
     const result = evaluateMoveGates(baseInput({ exit: makeExit([8, 18]) }))
     expect(result).toEqual({ ok: true })
