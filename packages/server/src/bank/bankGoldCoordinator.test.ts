@@ -663,10 +663,13 @@ describe('BankGoldCoordinator', () => {
       expect(order).toEqual(['mark', 'release', 'microtask'])
     })
 
-    it('입금 — 재조회가 before면 abort로 반영(환불)하고 원래 오류로 reject한다', async () => {
+    it('입금 — 재조회가 끝까지 before면 abort로 반영(환불)하고 원래 오류로 reject한다', async () => {
       tx.control.uncertain = 'abort'
 
       const error = await coordinator.deposit(CHAR_ID, BANK_ID, 300).catch((e: unknown) => e)
+
+      expect(tx.readBankGold).toHaveBeenCalledTimes(4)
+      expect(wait.mock.calls.map(([ms]) => ms)).toEqual([50, 100, 200])
 
       expect(error).toBeInstanceOf(MongoError)
       expect((error as MongoError).hasErrorLabel('UnknownTransactionCommitResult')).toBe(true)
@@ -683,6 +686,35 @@ describe('BankGoldCoordinator', () => {
 
       expect(liveGold()).toBe(1000)
       expect(order).toEqual(['mark', 'release', 'microtask'])
+    })
+
+    it('재조회가 처음에 before를 읽어도 다음 재조회가 before + amt면 커밋으로 반영한다', async () => {
+      tx.control.uncertain = 'commit'
+      tx.readBankGold
+        .mockImplementationOnce(() => Promise.resolve(5000))
+        .mockImplementationOnce(() => Promise.resolve(5000))
+
+      await expect(coordinator.deposit(CHAR_ID, BANK_ID, 300)).resolves.toEqual({ bankGold: 5300 })
+
+      expect(tx.readBankGold).toHaveBeenCalledTimes(3)
+      expect(wait.mock.calls.map(([ms]) => ms)).toEqual([50, 100])
+      expect(liveGold()).toBe(700)
+      expect(coordinatorLogger.error).not.toHaveBeenCalled()
+    })
+
+    it('재조회가 before를 읽은 뒤 나머지 읽기가 실패하면 마지막 관측값 before로 abort 반영한다', async () => {
+      tx.control.uncertain = 'abort'
+      tx.readBankGold
+        .mockImplementationOnce(() => Promise.resolve(5000))
+        .mockImplementationOnce(() => Promise.resolve(5000))
+        .mockRejectedValueOnce(new Error('read 2'))
+        .mockRejectedValueOnce(new Error('read 3'))
+
+      await expect(coordinator.deposit(CHAR_ID, BANK_ID, 300)).rejects.toBeInstanceOf(MongoError)
+
+      expect(tx.readBankGold).toHaveBeenCalledTimes(4)
+      expect(liveGold()).toBe(1000)
+      expect(coordinatorLogger.error).not.toHaveBeenCalled()
     })
 
     it('재조회가 처음 두 번 실패하면 50·100·200ms 대기로 세 번째까지 읽어 판정한다', async () => {

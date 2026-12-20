@@ -230,8 +230,8 @@ export class BankGoldCoordinator {
   }
 
   /**
-   * 커밋 결과 불확실 판정(D9) — 잔고를 다시 읽어 `before ± amt`면 커밋(관측 잔고 반환), `before`면 원래
-   * 오류를 다시 던져 abort로 반영하게 한다. 둘 다 아니거나 읽기가 모두 실패하면 error 로그를 남기고
+   * 커밋 결과 불확실 판정(D9) — 잔고를 다시 읽어 `before ± amt`면 커밋(관측 잔고 반환), 재조회가 끝까지
+   * `before`면 원래 오류를 다시 던져 abort로 반영하게 한다. 둘 다 아니거나 읽기가 모두 실패하면 error 로그를 남기고
    * `BankCommitUnknownError`를 던진다(호출 쪽이 abort로 반영).
    */
   private async resolveUnknownCommit(
@@ -239,8 +239,8 @@ export class BankGoldCoordinator {
     before: number,
     error: unknown,
   ): Promise<BankGoldResult> {
-    const observed = await this.recheckBankGold(op.bankAccountId)
     const afterCommit = op.direction === 'deposit' ? before + op.amount : before - op.amount
+    const observed = await this.recheckBankGold(op.bankAccountId, before)
     if (observed === afterCommit) return { bankGold: observed }
     if (observed === before) throw error
     this.deps.logger.error(
@@ -257,18 +257,25 @@ export class BankGoldCoordinator {
     throw new BankCommitUnknownError(op.characterId, op.bankAccountId, error)
   }
 
-  /** 대기 후 잔고 재조회를 최대 `RECHECK_DELAYS_MS` 길이만큼 시도한다. 모두 실패하면 null. */
-  private async recheckBankGold(bankAccountId: string): Promise<number | null> {
+  /**
+   * 대기 후 잔고 재조회를 최대 `RECHECK_DELAYS_MS` 길이만큼 시도한다. `before`와 다른 값을 읽으면 바로
+   * 돌려준다. `before`를 읽으면 커밋이 아직 majority에 보이지 않을 수 있으므로 남은 재조회를 계속하고,
+   * 끝까지 `before`면 `before`를 돌려준다. 읽기가 모두 실패하면 null.
+   */
+  private async recheckBankGold(bankAccountId: string, before: number): Promise<number | null> {
     const wait = this.deps.wait ?? defaultWait
+    let observed: number | null = null
     for (const ms of RECHECK_DELAYS_MS) {
       await wait(ms)
       try {
-        return await this.deps.transactions.readBankGold(bankAccountId)
+        observed = await this.deps.transactions.readBankGold(bankAccountId)
       } catch {
         // 다음 대기 뒤 다시 읽는다 — 마지막까지 실패하면 판정 불가로 넘긴다.
+        continue
       }
+      if (observed !== before) return observed
     }
-    return null
+    return observed
   }
 
   /** 동기 공통 가드 — 금액·id 형태와 라이브 엔트리 존재. */
