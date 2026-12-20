@@ -240,32 +240,33 @@
   가시성 필터 뒤에 정렬해 이름을 해석하지 않는다.
   ```
 
-### [ ] Story 8: 소지품 순서를 (이름, adjustment, _id)로
+### [x] Story 8: 소지품 순서를 (이름, adjustment, _id)로
 - **Type**: tdd
 - **Goal**: 진입 정렬과 라이브 삽입이 같은 전순서 `compareInventoryOrder`를 써서 소지품 서수가 오라클 순서가 되고 재접속 전후에 같다(목표 3, D4).
 - **Tasks**:
-  - [ ] T8.1 — Write inventory order tests for insertion, index, and reconnect parity
+  - [x] T8.1 — Write inventory order tests for insertion, index, and reconnect parity
     - `items/inventoryOrder.test.ts`: 삽입 결과가 `compareInventoryOrder` 전체 정렬과 같음(property), `index`가 새 배열 위치, 동명 `adjustment` 오름차순, (이름, adjustment) 동률이면 `_id` 바이트 순, 입력 배열 불변.
     - `world/overlayPendingObjects.test.ts`(:9·:75): 겹친 결과가 새 순서다.
     - `world/liveCharacterEntry.test.ts` :466: 진입 결과 기대값을 이름 순서로 바꾸고, "같은 문서 집합을 라이브 삽입으로 만든 순서 = 진입 정렬 순서"(재접속 전후 서수 동일)를 더한다. :751-753 주석은 `docs/specs/name-matching.md`를 가리키게 고친다.
     - 핸들러: 줍기·꺼내기·사기의 `inventory:added.index`가 서버 배열 위치와 같다(기존 `get`·`take`·`shopTrade` 테스트에 케이스 추가).
-  - [ ] T8.2 — Rename insertById/insertAllById to insertByInventoryOrder variants
+  - [x] T8.2 — Rename insertById/insertAllById to insertByInventoryOrder variants
     - `items/inventoryOrder.ts`: `compareInventoryOrder(a, b)` = `compareObjectOrder`, 0이면 `compareIdBytes(a._id, b._id)`. 반환 형태 `{ inventory, index }`·`{ inventory, inserted }`는 그대로. 제네릭 제약을 `{ _id, name, adjustment }`로 넓힌다.
     - 호출 4곳 이름만 바꾼다: `ws/handlers/get.ts:16·153`, `take.ts:14·188`, `shopTrade.ts:34·98`, `itemHandlerCommon.ts:12·178`. get.ts:120 주석의 함수 이름도 고친다.
-  - [ ] T8.3 — Sort overlayPendingObjects result with compareInventoryOrder
+  - [x] T8.3 — Sort overlayPendingObjects result with compareInventoryOrder
     - `world/overlayPendingObjects.ts:53`. 머리말(:11) 설명도 고친다. 저장소 `findByOwner`의 `sort({_id:1})`은 그대로 둔다.
-  - [ ] T8.4 — Update ordering notes in liveCharacterEntry and carriedTargetResolver
+  - [x] T8.4 — Update ordering notes in liveCharacterEntry and carriedTargetResolver
     - `world/liveCharacterEntry.ts` 머리말 "순서"(:44)·"알려진 divergence — 인벤 서수"(:57-70)를 새 순서 계약·3차 키·재접속 차이(D4: 비 ObjectId `_id`, 수리처럼 제자리 변경된 동명 아이템)로 바꾼다. hydrate 본문은 건드리지 않는다.
     - `items/carriedTargetResolver.ts` "1단 서수 기준 순서"(:64-71) 차이 기록을 지운다.
-  - [ ] T8.5 — Fix handler tests whose fixture _id order differs from name order
+  - [x] T8.5 — Fix handler tests whose fixture _id order differs from name order
 - **Completion Criteria**:
-  - [ ] `grep -rnE 'insertById|insertAllById' packages/server/src --include='*.ts'`가 exit 1, 출력 없음
-  - [ ] `pnpm --filter server exec vitest run src/items/inventoryOrder src/world/overlayPendingObjects src/world/liveCharacterEntry src/ws/handlers/get src/ws/handlers/take src/ws/handlers/shopTrade` 통과(전체 정렬 동등 property, index 위치, 재접속 전후 동일, 동명 adjustment·_id 동률)
-  - [ ] `git diff -U0 -- packages/server/src/world/liveCharacterEntry.ts`의 변경이 머리말 주석 범위(:40-75 부근)에만 있다(병행 토픽의 hydrate 본문 보존)
-  - [ ] `git diff -U0 -- packages/server/src/ws/handlers/shopTrade.ts`의 변경이 import 1줄과 호출 1줄뿐이다
-  - [ ] `git diff --name-only -- packages/server/src/repo`가 빈 출력(`findByOwner` 정렬·저장 문서·인덱스 불변)
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
-  - [ ] 공통 가드: `git diff --name-only -- legacy/muhan data/world` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+  - [x] `grep -rnE 'insertById|insertAllById' packages/server/src --include='*.ts'`가 exit 1, 출력 없음
+  - [x] `pnpm --filter server exec vitest run src/items/inventoryOrder src/world/overlayPendingObjects src/world/liveCharacterEntry src/ws/handlers/get src/ws/handlers/take src/ws/handlers/shopTrade` 통과(전체 정렬 동등 property, index 위치, 재접속 전후 동일, 동명 adjustment·_id 동률)
+  - [x] `git diff -U0 -- packages/server/src/world/liveCharacterEntry.ts`의 변경이 머리말 주석 범위(:40-75 부근)에만 있다(병행 토픽의 hydrate 본문 보존)
+  - [x] `git diff -U0 -- packages/server/src/ws/handlers/shopTrade.ts`의 변경이 import 1줄과 호출 1줄뿐이다
+  - [x] `git diff --name-only -- packages/server/src/repo`가 빈 출력(`findByOwner` 정렬·저장 문서·인덱스 불변)
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] 공통 가드: `git diff --name-only -- legacy/muhan data/world` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+- **Done**: c8c151eda4f8457eefb91a8d3df2368246eab3ff
 - **Commit**: `feat(server): 소지품을 이름·adjustment·_id 순서로 정렬하고 넣는다`
   ```
   진입 때 pending 겹치기 정렬과 줍기·꺼내기·사기 삽입이 같은 전순서를
