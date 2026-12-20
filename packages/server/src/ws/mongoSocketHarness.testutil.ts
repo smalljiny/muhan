@@ -83,6 +83,8 @@ export interface MongoSocketApp {
   readonly worldGraph: Map<number, RoomNode>
   readonly liveRegistry: LiveCharacterRegistry
   readonly saveEngine: SaveEngine
+  /** SaveEngine 주기 flush 시계 — `tick()`이 flush 한 번을 발사한다(기본은 돌지 않는다). */
+  readonly clock: FakeClock
   readonly bundle: LiveWorldWiringBundle
   /** 은행 입력 — `bank` 선택 인자를 줬을 때만 있다. */
   readonly bankWiringInputs?: BankWiringInputs
@@ -110,13 +112,14 @@ export function buildMongoSocketApp(
   bank?: MongoSocketBankOptions,
 ): MongoSocketApp {
   const worldGraph = new Map<number, RoomNode>(rooms.map((room) => [room.roomId, room]))
+  const clock = new FakeClock()
   const saveEngine = new SaveEngine(
     repos.characters,
     repos.bank,
     repos.world,
     repos.objects,
     NOOP_LOGGER,
-    { clock: new FakeClock(), queueOptions: { sleep: () => Promise.resolve() } },
+    { clock, queueOptions: { sleep: () => Promise.resolve() } },
   )
   saveEngine.start()
 
@@ -157,6 +160,8 @@ export function buildMongoSocketApp(
           peekPending: (collection, id) => saveEngine.peekPending(collection, id),
           markDirty: (collection, id, snapshot) => saveEngine.markDirty(collection, id, snapshot),
           newBankAccountId: () => new ObjectId().toHexString(),
+          findObjectsByOwner: (owner) => repos.objects.findByOwner(owner),
+          peekPendingObjects: () => saveEngine.peekPendingObjects(),
         }
 
   const app = buildApp({
@@ -169,6 +174,7 @@ export function buildMongoSocketApp(
     worldGraph,
     liveRegistry,
     saveEngine,
+    clock,
     bundle,
     ...(bankWiringInputs === undefined ? {} : { bankWiringInputs }),
   }

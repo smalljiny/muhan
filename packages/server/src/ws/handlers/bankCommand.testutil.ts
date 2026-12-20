@@ -4,6 +4,8 @@ import {
   type BankAccount,
   type BankCommand,
   type Character,
+  type ObjectInstance,
+  type ObjectOwner,
   type ServerEvent,
 } from 'shared'
 import type { BankGoldResult } from '../../bank/bankGoldCoordinator.js'
@@ -11,6 +13,8 @@ import { CharacterNotLiveError } from '../../bank/bankGoldCoordinator.js'
 import { createBankLane, type BankLane } from '../../bank/bankLane.js'
 import { InsufficientFundsError } from '../../bank/bankTransactionService.js'
 import { DirtyTracker } from '../../save/dirtyTracker.js'
+import { createMarkObjectDeleted, OBJECTS_COLLECTION } from '../../save/markObjectDeleted.js'
+import { createMarkObjectDirty } from '../../save/markObjectDirty.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import {
   createLiveCharacterRegistry,
@@ -46,6 +50,10 @@ export interface BankSetupOptions {
   readonly character?: Partial<Character>
   /** 기존 계좌 잔고. `null`이면 계좌가 없다. 기본 0냥 계좌. */
   readonly bankGold?: number | null
+  /** 행위자 라이브 소지품. 기본 빈 배열. */
+  readonly inventory?: readonly ObjectInstance[]
+  /** 저장소의 보관 물건 — owner를 기존 계좌(`ACCOUNT_ID`)로 바꿔 싣는다. */
+  readonly vault?: readonly ObjectInstance[]
 }
 
 type CoordinatorDeposit = BankHandlerDeps['coordinator']['deposit']
@@ -63,6 +71,8 @@ export interface BankHarness {
   }
   readonly findByOwner: Mock<BankHandlerDeps['bankAccounts']['findByOwner']>
   readonly ensureForOwner: Mock<BankHandlerDeps['bankAccounts']['ensureForOwner']>
+  readonly findObjectsByOwner: Mock<BankHandlerDeps['findObjectsByOwner']>
+  readonly markObjectDirty: Mock<BankHandlerDeps['markObjectDirty']>
   readonly sendToCharacter: Mock<BankHandlerDeps['sendToCharacter']>
   readonly sendToRoom: Mock<SendToRoom>
   readonly releaseStealth: Mock
@@ -72,6 +82,10 @@ export interface BankHarness {
   /** 행위자에게 보낸 이벤트(스키마 검증 포함). */
   readonly sent: () => ServerEvent[]
   readonly live: () => Character
+  /** 라이브 소지품 `_id` 목록. */
+  readonly inventoryIds: () => string[]
+  /** objects 라우트 대기 스냅샷(tracker 기준). */
+  readonly pendingObject: (id: string) => unknown
   /** 계좌 잔고(없으면 undefined). */
   readonly bankGold: () => number | undefined
   /** 이후 조정기 정착을 붙잡는다 — 돌려받은 함수를 부르면 놓아준다. */
@@ -87,7 +101,7 @@ export function setupBank(options: BankSetupOptions = {}): BankHarness {
   const registry = createLiveCharacterRegistry()
   registry.register({
     character: makeCharacter({ _id: CHAR_ID, gold: 1000, ...options.character }),
-    inventory: [],
+    inventory: [...(options.inventory ?? [])],
   })
   const room = makeRoom({ flags: options.bankRoom === false ? roomFlags() : roomFlags(RBANK) })
   const tracker = new DirtyTracker()
@@ -171,6 +185,23 @@ export function setupBank(options: BankSetupOptions = {}): BankHarness {
     },
   )
 
+  // 저장소 보관 물건 — 계좌 owner 역참조 조회만 흉내 낸다(보류 겹치기는 실제 loadBankVault가 한다).
+  const stored = (options.vault ?? []).map((object): ObjectInstance => ({
+    ...object,
+    owner: { type: 'bank', id: ACCOUNT_ID },
+  }))
+  const findObjectsByOwner = vi.fn<BankHandlerDeps['findObjectsByOwner']>((owner: ObjectOwner) =>
+    Promise.resolve(stored.filter((o) => o.owner.type === owner.type && o.owner.id === owner.id)),
+  )
+  const markObjectDirty = vi.fn<BankHandlerDeps['markObjectDirty']>(
+    createMarkObjectDirty((c, id, s) => tracker.markDirty(c, id, s)),
+  )
+  const markObjectDeleted = createMarkObjectDeleted((c, id, s) =>
+    tracker.markDirtyRelocating(c, id, s),
+  )
+  const peekPendingObjects = (): ReadonlyArray<unknown> =>
+    tracker.peekCollection(OBJECTS_COLLECTION).map((entry) => entry.snapshot)
+
   const logger = { error: vi.fn() }
   const lane = createBankLane({
     onTaskError: (err, characterId) => {
@@ -192,6 +223,10 @@ export function setupBank(options: BankSetupOptions = {}): BankHarness {
     logger,
     now: () => NOW,
     markCharacterDirty,
+    markObjectDirty,
+    markObjectDeleted,
+    findObjectsByOwner,
+    peekPendingObjects,
     bankAccounts: { findByOwner, ensureForOwner },
     newBankAccountId: () => NEW_ACCOUNT_ID,
     coordinator: { deposit, withdraw },
@@ -209,6 +244,8 @@ export function setupBank(options: BankSetupOptions = {}): BankHarness {
     coordinator: { deposit, withdraw },
     findByOwner,
     ensureForOwner,
+    findObjectsByOwner,
+    markObjectDirty,
     sendToCharacter,
     sendToRoom,
     releaseStealth,
@@ -227,6 +264,8 @@ export function setupBank(options: BankSetupOptions = {}): BankHarness {
       if (live === undefined) throw new Error('라이브 엔트리가 없다')
       return live.character
     },
+    inventoryIds: () => registry.get(CHAR_ID)?.inventory.map((o) => o._id) ?? [],
+    pendingObject: (id) => tracker.peek(OBJECTS_COLLECTION, id)?.snapshot,
     bankGold: () => accounts.get(CHAR_ID)?.gold,
     pause,
   }
@@ -255,4 +294,22 @@ function goldMove(
   if (amount === 'all') return { type: 'item:bank', action, all: true, id }
   if (amount === undefined) return { type: 'item:bank', action, id }
   return { type: 'item:bank', action, amount, id }
+}
+
+export const list = (id = 'b1'): BankCommand => ({ type: 'item:bank', action: 'list', id })
+
+/** 보관 — 이름(+서수)이나 `모두`(`all`, 선택 `모든X` 이름). */
+export function store(
+  target: string | { readonly all: true; readonly target?: string },
+  ordinal?: number,
+  id = 'b1',
+): BankCommand {
+  if (typeof target === 'string') {
+    return ordinal === undefined
+      ? { type: 'item:bank', action: 'store', target, id }
+      : { type: 'item:bank', action: 'store', target, ordinal, id }
+  }
+  return target.target === undefined
+    ? { type: 'item:bank', action: 'store', all: true, id }
+    : { type: 'item:bank', action: 'store', all: true, target: target.target, id }
 }

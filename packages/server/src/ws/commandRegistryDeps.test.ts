@@ -176,6 +176,8 @@ describe('buildGameCommandDeps', () => {
       peekPending: () => undefined,
       markDirty: () => {},
       newBankAccountId: () => 'bank-id',
+      findObjectsByOwner: () => Promise.resolve([]),
+      peekPendingObjects: () => [],
     }
 
     const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding, bankInputs)

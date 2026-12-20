@@ -2,7 +2,10 @@ import { BankGoldCoordinator } from '../bank/bankGoldCoordinator.js'
 import { createBankLane, type BankLane } from '../bank/bankLane.js'
 import type { BankTransactionService } from '../bank/bankTransactionService.js'
 import type { BankRepository } from '../repo/bankRepository.js'
+import type { ObjectRepository } from '../repo/objectRepository.js'
 import type { FenceHandle, FenceKey } from '../save/keyFence.js'
+import type { MarkObjectDeleted } from '../save/markObjectDeleted.js'
+import type { MarkObjectDirty } from '../save/markObjectDirty.js'
 import {
   CHARACTERS_COLLECTION,
   createRebaseCharacterSnapshotGold,
@@ -12,7 +15,7 @@ import {
 import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 
 /**
- * 은행 명령 조립 입력(금화 부분) — 라이브 월드 묶음이 아니라 별도 인자로 `index.ts` → `buildApp` →
+ * 은행 명령 조립 입력 — 라이브 월드 묶음이 아니라 별도 인자로 `index.ts` → `buildApp` →
  * `registerWebsocket` → `buildGameCommandDeps`를 탄다(스펙 D13, `liveWorldWiring.ts`를 늘리지 않는다).
  */
 export interface BankWiringInputs {
@@ -28,6 +31,10 @@ export interface BankWiringInputs {
   readonly markDirty: RawMarkDirty
   /** 새 은행 계좌 문서 `_id` 생성기(`ensureForOwner`의 insert 값). */
   readonly newBankAccountId: () => string
+  /** `ObjectRepository.findByOwner` — 보관 집합의 저장소 쪽 조회(`loadBankVault`, D11). */
+  readonly findObjectsByOwner: ObjectRepository['findByOwner']
+  /** `SaveEngine.peekPendingObjects` — 보관 집합에 겹칠 objects 보류 스냅샷(검증 전 원시 값). */
+  readonly peekPendingObjects: () => ReadonlyArray<unknown>
 }
 
 /**
@@ -37,14 +44,19 @@ export interface BankWiringInputs {
  */
 export interface BankItemDeps {
   readonly markCharacterDirty: MarkCharacterDirty
+  /** 물품 소유 이동(owner 교체)의 write-behind 마킹(D10). */
+  readonly markObjectDirty: MarkObjectDirty
+  /** 받아에서 사라지는 물건·금화 물건의 툼스톤 마킹(S13). */
+  readonly markObjectDeleted: MarkObjectDeleted
 }
 
 /**
- * 은행 명령(잔액·입금·출금) 의존 묶음.
+ * 은행 명령 의존 묶음.
  *
  * - 라이브 registry·방 리졸버·송신기·이름·flags 리졸버·로거·틱 시계는 시전 deps 인스턴스다(#3). 비동기 결과는
  *   `sendToCharacter`로 보낸다(D3). 틱 시계는 정착 때 `character:stats`의 유효 최대치 판정 시각이다.
- * - `markCharacterDirty`는 아이템 명령 묶음의 인스턴스다.
+ * - `markCharacterDirty`·`markObjectDirty`·`markObjectDeleted`는 아이템 명령 묶음의 인스턴스다.
+ * - `findObjectsByOwner`·`peekPendingObjects`는 조립 입력 그대로다 — 보관 집합 읽기(`loadBankVault`)가 쓴다.
  * - `coordinator`·`lane`은 조립 때 한 번 만든 인스턴스다(D13).
  *
  * 라우터 모듈을 import하지 않는다(순환 방지, `shopDeps.ts` 선례).
@@ -63,6 +75,8 @@ export type BankHandlerDeps = Pick<
   BankItemDeps & {
     readonly bankAccounts: BankWiringInputs['bankAccounts']
     readonly newBankAccountId: () => string
+    readonly findObjectsByOwner: BankWiringInputs['findObjectsByOwner']
+    readonly peekPendingObjects: BankWiringInputs['peekPendingObjects']
     readonly coordinator: Pick<BankGoldCoordinator, 'deposit' | 'withdraw'>
     readonly lane: BankLane
   }
@@ -102,8 +116,12 @@ export function assembleBankDeps(
     logger,
     now: castDeps.now,
     markCharacterDirty: itemDeps.markCharacterDirty,
+    markObjectDirty: itemDeps.markObjectDirty,
+    markObjectDeleted: itemDeps.markObjectDeleted,
     bankAccounts: inputs.bankAccounts,
     newBankAccountId: inputs.newBankAccountId,
+    findObjectsByOwner: inputs.findObjectsByOwner,
+    peekPendingObjects: inputs.peekPendingObjects,
     coordinator,
     lane,
   }

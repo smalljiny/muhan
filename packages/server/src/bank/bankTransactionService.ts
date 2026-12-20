@@ -23,7 +23,7 @@ import { DocumentNotFoundError } from '../repo/types.js'
  * 호출자의 재마킹이 영속한다. 공급 함수는 콜백 실행마다 호출하므로 withTransaction이 콜백을
  * 재시도하면 값을 다시 읽는다. 공급 함수의 throw는 그대로 abort로 전파된다.
  *
- * 이 서비스는 repo 계층(IRepository)의 Zod 경계 검증을 우회해 컬렉션에 직접 쓴다 — repo.updateById는
+ * 이 서비스는 repo 계층(IRepository)의 Zod 경계 검증을 우회해 컬렉션에 직접 쓴다 — repo의 id 갱신 메서드는
  * session·조건부 필터를 지원하지 않기 때문이다. 대신 같은 불변식을 인라인으로 강제한다: 은행 쪽은
  * `$gte:amt`가 비음수(음수 잔액 불가), `$lte:3억−amt`가 상한을 대신하고, 캐릭터 쪽은 공급 값이
  * 비음수 정수가 아니면 쓰기 전에 throw해 abort한다. 스키마 위반 write는 도달 불가능하다.

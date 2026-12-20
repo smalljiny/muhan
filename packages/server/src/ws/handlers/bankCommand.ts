@@ -6,6 +6,7 @@ import { BANK_MESSAGES } from '../bankGates.js'
 import { safeLogError } from '../isolate.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { BANK_INTERNAL_MESSAGE, prepareBankGold, type BankPrepared } from './bankGold.js'
+import { prepareBankVault } from './bankVaultFlow.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
 
@@ -20,40 +21,39 @@ import { ruleRejected } from './itemUseCommon.js'
  *   아무것도 하지 않는다.
  * - 대기열이 차면 포트 문구를 동기로 돌려준다(`BankLaneFullError`, D5).
  *
- * 지금은 금화 action(잔액·입금·출금)만 처리한다. 물품 action(list·store·retrieve)은 S12·S13이 연결하기 전까지
- * 레인과 무관하게 `error{unknown_type, correlationId}`를 동기로 돌려준다(라우터가 미등록 type에 쓰는 코드와 같다).
- * 은신을 풀지 않는다(D17).
+ * 금화 action(잔액·입금·출금)은 `bankGold.ts`, 보관물 action(list·store)은 `bankVaultFlow.ts`가 동기 단계와
+ * 비동기 작업을 만든다. 받아(retrieve)는 S13이 연결하기 전까지 레인과 무관하게 `error{unknown_type, correlationId}`를
+ * 동기로 돌려준다(라우터가 미등록 type에 쓰는 코드와 같다). 은신을 풀지 않는다(D17).
  *
  * 라우터 모듈을 import하지 않는다(순환 방지, 상점 선례) — 시그니처는 라우터 `CommandHandler`와 구조적으로 맞는다.
  */
 
 type BankCommand = Extract<ClientCommand, { type: 'item:bank' }>
-type BankGoldCommand = Extract<BankCommand, { action: 'balance' | 'deposit' | 'withdraw' }>
-type BankItemCommand = Exclude<BankCommand, BankGoldCommand>
+type UnwiredCommand = Extract<BankCommand, { action: 'retrieve' }>
+type WiredCommand = Exclude<BankCommand, UnwiredCommand>
 
-/** 아직 서버에 연결하지 않은 물품 action인지(S12가 list·store, S13이 retrieve를 걷어 낸다). */
-function isUnwiredItemCommand(command: BankCommand): command is BankItemCommand {
-  return command.action === 'list' || command.action === 'store' || command.action === 'retrieve'
+/** 아직 서버에 연결하지 않은 물품 action인지(S13이 retrieve를 걷어 낸다). */
+function isUnwiredItemCommand(command: BankCommand): command is UnwiredCommand {
+  return command.action === 'retrieve'
 }
 
 /** action별 동기 단계. */
-function prepare(
-  deps: BankHandlerDeps,
-  command: BankGoldCommand,
-  characterId: string,
-): BankPrepared {
+function prepare(deps: BankHandlerDeps, command: WiredCommand, characterId: string): BankPrepared {
   switch (command.action) {
     case 'balance':
     case 'deposit':
     case 'withdraw':
       return prepareBankGold(deps, command, characterId)
+    case 'list':
+    case 'store':
+      return prepareBankVault(deps, command, characterId)
   }
 }
 
 /** 레인에 넣는다. 대기열이 차면 포트 문구를 돌려준다. 그 밖의 오류는 조립 오류라 그대로 던진다. */
 function submit(
   deps: BankHandlerDeps,
-  command: BankGoldCommand,
+  command: WiredCommand,
   characterId: string,
   task: BankLaneTask,
 ): HandlerResult | undefined {
@@ -73,7 +73,7 @@ function submit(
  */
 function runQueued(
   deps: BankHandlerDeps,
-  command: BankGoldCommand,
+  command: WiredCommand,
   characterId: string,
 ): Promise<void> | undefined {
   if (deps.liveRegistry.get(characterId) === undefined) return undefined

@@ -191,7 +191,8 @@ async function boot(): Promise<void> {
   // 은행 명령 입력 — 라이브 월드 묶음과 따로 buildApp에 넘긴다(bank-command-wiring D13, liveWorldWiring.ts를
   // 늘리지 않는다). 트랜잭션 서비스는 startSession용 MongoClient와 Db로 만든다. fence·보류 조회·원시 마킹은
   // SaveEngine 메서드라 this 바인딩을 유지하도록 화살표로 위임한다(assembleBankDeps는 this를 묶지 않는다).
-  // 새 계좌 `_id`는 objects와 같은 ObjectId 16진 문자열이다.
+  // 새 계좌 `_id`는 objects와 같은 ObjectId 16진 문자열이다. 보관 집합은 objects 저장소 owner 조회와
+  // SaveEngine objects 보류 스냅샷을 겹쳐 읽는다(D11).
   const bankWiringInputs: BankWiringInputs = {
     transactions: new BankTransactionService(conn.client, conn.db),
     bankAccounts: bank,
@@ -199,6 +200,8 @@ async function boot(): Promise<void> {
     peekPending: (collection, id) => saveEngine.peekPending(collection, id),
     markDirty: (collection, id, snapshot) => saveEngine.markDirty(collection, id, snapshot),
     newBankAccountId: () => new ObjectId().toHexString(),
+    findObjectsByOwner: (owner) => objects.findByOwner(owner),
+    peekPendingObjects: () => saveEngine.peekPendingObjects(),
   }
 
   // ping을 /health의 진실 원천으로 주입한다. 세션 인증 분기와 dev 시드 보장은 assembleSessionAuth가 맡는다.

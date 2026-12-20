@@ -57,6 +57,8 @@ function makeInputs(): BankWiringInputs {
     peekPending: vi.fn((): unknown => ({ marker: 'pending' })),
     markDirty: vi.fn(),
     newBankAccountId: () => 'bank-new',
+    findObjectsByOwner: vi.fn(() => Promise.resolve([])),
+    peekPendingObjects: vi.fn((): ReadonlyArray<unknown> => []),
   }
 }
 
@@ -99,8 +101,14 @@ describe('assembleBankDeps — 공유 인스턴스', () => {
     // 비동기 정착의 character:stats 시각 — 시전 deps의 틱 시계 그대로(상점 선례).
     expect(deps.now).toBe(castDeps.now)
     expect(deps.markCharacterDirty).toBe(itemDeps.markCharacterDirty)
+    // 물품 소유 이동·툼스톤 — 아이템 명령 묶음의 인스턴스 그대로(상점 선례).
+    expect(deps.markObjectDirty).toBe(itemDeps.markObjectDirty)
+    expect(deps.markObjectDeleted).toBe(itemDeps.markObjectDeleted)
     expect(deps.bankAccounts).toBe(inputs.bankAccounts)
     expect(deps.newBankAccountId).toBe(inputs.newBankAccountId)
+    // 보관 집합 읽기 — 조립 입력 그대로.
+    expect(deps.findObjectsByOwner).toBe(inputs.findObjectsByOwner)
+    expect(deps.peekPendingObjects).toBe(inputs.peekPendingObjects)
   })
 
   it('정해진 필드만 싣는다', () => {
@@ -119,8 +127,12 @@ describe('assembleBankDeps — 공유 인스턴스', () => {
         'logger',
         'now',
         'markCharacterDirty',
+        'markObjectDirty',
+        'markObjectDeleted',
         'bankAccounts',
         'newBankAccountId',
+        'findObjectsByOwner',
+        'peekPendingObjects',
         'coordinator',
         'lane',
       ].sort(),

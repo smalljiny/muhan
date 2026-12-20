@@ -339,29 +339,30 @@ S1이 `PROTOCOL_VERSION`을 develop 값(41) + 1 = 42로 올린다. 이 토픽 �
   사라진 물건, 받은 금화 뒤 소지금을 싣는다.
   ```
 
-### [ ] Story 11: 은행 보관 집합 겹치기와 순수 판정, 직접 write 서비스 삭제
+### [x] Story 11: 은행 보관 집합 겹치기와 순수 판정, 직접 write 서비스 삭제
 - **Type**: tdd
 - **Goal**: 보관 집합을 저장소 + objects pending 겹치기로 읽는 `bank/bankVault.ts`(`BANK_SLOT_LIMIT`·`overlayPendingBankHoldings`·`loadBankVault`·`planStoreAll`·`planRetrieveAll`)를 만들고, `BankItemService`와 그 테스트를 지운다(스펙 §3.5, D10·D11·D12, T5·T7).
 - **Tasks**:
-  - [ ] T11.1 — Write bankVault.test.ts for overlay rules and ordering
+  - [x] T11.1 — Write bankVault.test.ts for overlay rules and ordering
     - 위치: `packages/server/src/bank/bankVault.test.ts`
     - owner=이 계좌인 pending은 추가·교체, owner가 다른 주체(캐릭터·다른 계좌)인 pending은 저장소에 있어도 제외, 툼스톤 id 제외, 스키마에 안 맞는 스냅샷은 `logger.error` 1건 후 그 건만 건너뜀, 입력 배열 불변.
     - 결과가 보관함 순서(지금은 `compareIdBytes(_id)`, D12)로 정렬된다.
     - `loadBankVault`: `ensureForOwner` → 같은 동기 구간에서 `peekPendingObjects()`를 읽은 뒤 `findByOwner({type:'bank', id})`를 시작한다(호출 순서 기록으로 확인).
-  - [ ] T11.2 — Write planStoreAll and planRetrieveAll decision-order tests
+  - [x] T11.2 — Write planStoreAll and planRetrieveAll decision-order tests
     - `planStoreAll`: 대상은 미착용 소지품 순서, PDINVI 아니면 OINVIS 제외, `모든X`는 `matchesTargetName` 접두 규칙. 항목별 questnum·class<DM 건너뜀 → OEVENT 건너뜀 → OCONTN 실패 → 누적 slot 200 가득 실패 → 보관. 결과 `{ stored, failed }`.
     - `planRetrieveAll`: 대상 OSCENE·ONOTAK·OHIDDN 제외, PDINVI 아니면 OINVIS 제외. 항목별 무게 초과 또는 개수 > 150 → heavy, OTEMPP 해제(`takeAllTransition`), OEVENT·비ONEWEV → 건너뜀, MONEY → 소지금 가산 + 툼스톤(가산이 안전 정수 밖이면 건너뜀), 그 밖 → 인벤 삽입. 앞 성공이 바꾼 무게·개수로 매번 다시 본다. 결과 `{ taken, money, heavy, goldNow }`.
-  - [ ] T11.3 — Implement bank/bankVault.ts
+  - [x] T11.3 — Implement bank/bankVault.ts
     - OCONTN은 물건 인스턴스 `flags`로 판정한다(`items/carryState.ts:55`·`items/allContainer.ts:144` 방식, 템플릿 인덱스 추가 없음).
     - `world/overlayPendingObjects.ts`를 import·일반화하지 않는다(병행 #137).
-  - [ ] T11.4 — Delete BankItemService and its unit and integration tests
+  - [x] T11.4 — Delete BankItemService and its unit and integration tests
     - `bank/bankItemService.ts`·`.test.ts`·`.integration.test.ts` 삭제. `BANK_SLOT_LIMIT = 200`은 `bankVault.ts`로 옮긴다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/bank/bankVault.test.ts` 통과(겹치기 규칙, 정렬, 호출 순서, 두 계획 함수의 판정 순서·누적)
-  - [ ] `grep -rnE 'BankItemService|bankItemService' packages/server/src --include='*.ts'`가 exit 1, 출력 없음
-  - [ ] `grep -rln 'compareIdBytes' packages/server/src/bank packages/server/src/ws --include='bank*.ts'`가 `packages/server/src/bank/bankVault.ts` 한 줄만 출력(보관함 정렬 비교 한 곳, D12)
-  - [ ] `pnpm --filter server test`(커버리지 80% 유지)·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
-  - [ ] 공통 가드
+  - [x] `pnpm --filter server exec vitest run src/bank/bankVault.test.ts` 통과(겹치기 규칙, 정렬, 호출 순서, 두 계획 함수의 판정 순서·누적)
+  - [x] `grep -rnE 'BankItemService|bankItemService' packages/server/src --include='*.ts'`가 exit 1, 출력 없음
+  - [x] `grep -rln 'compareIdBytes' packages/server/src/bank packages/server/src/ws --include='bank*.ts'`가 `packages/server/src/bank/bankVault.ts` 한 줄만 출력(보관함 정렬 비교 한 곳, D12)
+  - [x] `pnpm --filter server test`(커버리지 80% 유지)·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] 공통 가드
+- **Done**: 0c150b3bfb38da2d5dbf2f2bf8f7c7da47e0aeb0
 - **Commit**: `feat(server): 은행 보관 집합을 저장소와 보류 스냅샷으로 겹쳐 읽는다`
   ```
   은행 소유 물건은 저장소 조회 위에 objects 보류 스냅샷을 겹쳐 읽고,
@@ -392,7 +393,7 @@ S1이 `PROTOCOL_VERSION`을 develop 값(41) + 1 = 42로 올린다. 이 토픽 �
 - **Completion Criteria**:
   - [ ] `pnpm --filter server exec vitest run src/ws/bankGates.test.ts src/ws/handlers/bankVaultTrade.test.ts src/ws/handlers/bankObservers.test.ts src/ws/handlers/bankCommand src/ws/bankDeps.test.ts` 통과
   - [ ] `pnpm --filter server exec vitest run src/ws/bankLiveWorld.integration.test.ts` 통과(실제 MongoDB replica set — 보관 B2·B3·B4와 S8의 B1·B5·B6)
-  - [ ] `grep -rn 'updateById' packages/server/src/bank packages/server/src/ws/handlers --include='bank*.ts'`가 exit 1, 출력 없음(물건 직접 write 없음)
+  - [ ] `grep -rn 'updateById' packages/server/src/bank packages/server/src/ws/handlers --include='bank*.ts' --exclude='*.test.ts'`가 exit 1, 출력 없음(물건 직접 write 없음; 테스트 파일은 조정기 테스트의 캐릭터 저장소 목 때문에 제외 — S12 진행 중 조정)
   - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
   - [ ] 공통 가드
 - **Commit**: `feat(server): 은행 보관물 목록과 보관을 연결한다`
