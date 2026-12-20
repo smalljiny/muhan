@@ -129,16 +129,16 @@
   덧붙인다.
   ```
 
-### [ ] Story 4: 몬스터 처치 성향 적립과 등록 전투상태 반영
+### [x] Story 4: 몬스터 처치 성향 적립과 등록 전투상태 반영
 - **Type**: tdd
 - **Goal**: 라이브 사망 seam이 기여자마다 `alignment = clamp(alignment + alignmentDelta, ±1000)`을 경험치와 같은 적립 문서에 싣고, 등록 전투상태의 `alignment`를 같은 객체에 in-place로 맞춘다(목표 3, D6·D7·D8).
 - **Tasks**:
-  - [ ] T4.1 — Write applyAlignmentDelta table and property tests
+  - [x] T4.1 — Write applyAlignmentDelta table and property tests
     - 새 파일 `packages/server/src/character/alignment.test.ts`: `(0, +200) → 200`, `(950, +100) → 1000`, `(1000, +1) → 1000`, `(-950, -100) → -1000`, `(-1000, -1) → -1000`, `(1000, -200) → 800`, `(0, 0) → 0`이고 `Object.is(applyAlignmentDelta(0, 0), -0)`가 거짓.
     - fast-check: 범위 안 시작값과 ±200 안 델타 열을 fold한 결과가 매 단계 `[-1000, 1000]`이고, 테스트 안에 독립으로 적은 "더한 뒤 상한·하한" 참조 구현과 같다.
-  - [ ] T4.2 — Implement applyAlignmentDelta in packages/server/src/character/alignment.ts
+  - [x] T4.2 — Implement applyAlignmentDelta in packages/server/src/character/alignment.ts
     - `applyAlignmentDelta(current, delta)` = `Math.min(ALIGNMENT_MAX, Math.max(ALIGNMENT_MIN, current + delta))`. 상수는 `shared`에서 import한다. `-0`이 나오지 않게 한다(`deathDistribution.ts:128` 관례, 필요하면 `0 + …`). 머리말에 원본 순서(creature.c:305-309, 더한 뒤 상·하한)를 적는다.
-  - [ ] T4.3 — Write death seam tests for alignment accrual and combat state sync
+  - [x] T4.3 — Write death seam tests for alignment accrual and combat state sync
     - `ws/assembleDeathSeams.test.ts` 끝에 독립 `describe('처치 성향 적립')`를 더한다(기존 블록은 고치지 않는다):
       - 몬스터 성향 `-500` 처치 → 기여자 라이브 성향 `+100`, `+1000` → `-200`, `0` → 불변. 시작 `950` + 델타 `+200` → `1000`(클램프). 기여자 2명 모두 같은 델타를 받는다.
       - `markCharacterDirty`에 넘긴 문서의 `alignment`가 적립 값이다.
@@ -147,34 +147,35 @@
       - `register`가 던진 기여자는 경험치·성향 모두 미적용이고 전투상태 `alignment`도 그대로다.
       - `markCharacterDirty`만 던진 기여자는 라이브 성향과 전투상태 성향이 올라 있다.
       - `syncCombatAlignment` 단계가 던지면(스텁 `get`이 던지게 함) `{ step: 'syncCombatAlignment', characterId, creatureInstanceId, roomId }` 로그 1건이 남고, 다음 기여자 적립과 drops 투입·몬스터 제거·원장 폐기가 계속된다.
-  - [ ] T4.4 — Add get to the register-only combatRegistry stub in atomicity test
+  - [x] T4.4 — Add get to the register-only combatRegistry stub in atomicity test
     - `ws/assembleDeathSeams.atomicity.test.ts:66`의 `combatRegistry: { register: vi.fn() }`를 `{ get: vi.fn(() => undefined), register: vi.fn() }`로 바꾼다(T4.3의 던지는 `get` 케이스는 이 setup에 옵션을 더해 주입한다).
     - `pnpm --filter server type-check`로 `PlayerDeathDeps`를 직접 만드는 다른 스텁이 남았는지 확인하고, 남았으면 같은 방식으로 `get`을 더한다.
-  - [ ] T4.5 — Widen PlayerDeathDeps.combatRegistry to Pick of get and register
+  - [x] T4.5 — Widen PlayerDeathDeps.combatRegistry to Pick of get and register
     - `ws/assembleDeathSeams.ts:240`: `Pick<CombatRegistry, 'get' | 'register'>`. JSDoc에 "몬스터 사망 적립도 같은 인스턴스로 등록 전투상태를 찾는다(D8)"를 더한다. `assembleDeathSeams.test.ts:647-657`의 키 집합 타입 테스트는 키가 바뀌지 않으므로 그대로 통과해야 한다.
-  - [ ] T4.6 — Add alignment to the credit document in prepareCredits
+  - [x] T4.6 — Add alignment to the credit document in prepareCredits
     - `prepareCredits`(:416-434): `character: { ...live.character, experience: …, alignment: applyAlignmentDelta(live.character.alignment, award.alignmentDelta) }`. `// alignmentDelta는 싣지 않는다(D7 …)` 줄을 지운다.
-  - [ ] T4.7 — Add isolated syncCombatAlignment step after register in commitCredits
+  - [x] T4.7 — Add isolated syncCombatAlignment step after register in commitCredits
     - `commitCredits`(:444-462): `register`가 성공한 기여자마다 `register` 바로 뒤, `markCharacterDirty` 앞에서 `isolateStep(logError, playerSite, 'syncCombatAlignment', …)`를 부른다. 본문은 `deps.playerDeathDeps.combatRegistry.get(characterId)`가 있으면 그 객체의 `alignment`에 `merged.character.alignment`를 대입하고, 없으면 아무것도 하지 않는다(등록·제거는 진입 래퍼 몫). 새 객체로 교체하거나 `register`를 부르지 않는다(D6).
     - `DeathSteps['fireCreatureDeath']` 유니온에 `'syncCombatAlignment'`를 더하고, 헤더 I5 절의 `step` 목록(:67-68)과 확정 절(:58-61)에 이 단계를 한 줄로 적는다.
-  - [ ] T4.8 — Rewrite the D7 header section and step (2) of the processing order
+  - [x] T4.8 — Rewrite the D7 header section and step (2) of the processing order
     - 헤더 "## alignmentDelta를 적용하지 않는다 (D7)"(:103-107)를 "## 처치 성향을 적립한다 (#123 D6·D7)"로 바꾼다: 경험치와 같은 문서·같은 `register`·같은 `markCharacterDirty`로 확정되어 #197 원자성 규칙을 그대로 받는다는 것, `register` 성공 뒤 등록 전투상태 `alignment`를 in-place로 맞추는 이유(호출자가 쥔 참조의 `nextAttackAt`·`hpCurrent` 갱신 유실 방지, `attack.ts:389`), PvP 처치는 성향을 바꾸지 않는다는 것.
     - 처리 순서 (2)(:47)를 "기여자 경험치·성향을 라이브 레지스트리에 적립하고 …"로 고친다. (3)·"drops를 방에 넣는다" 절·확정 (1')는 건드리지 않는다.
-  - [ ] T4.9 — Make PlayerCombatState.alignment mutable and list it in the carve-out
+  - [x] T4.9 — Make PlayerCombatState.alignment mutable and list it in the carve-out
     - `combat/playerState.ts:68-69`: `readonly`를 떼고 JSDoc을 "성향 — PALADIN 보정·성향형 선공이 읽는다. 처치 적립이 사망 seam에서 in-place 대입(가변)"으로 고친다. 헤더 가변 carve-out 목록(:12-14)에 `alignment`를 더한다.
     - `toPlayerCombatState` JSDoc(:117-118)과 :151-152 주석의 "v6 required … backfillCharacterV6" 서술을 "required, 범위 -1000..1000(스키마)"로 정리한다.
-  - [ ] T4.10 — Point deathDistribution accrual comments to this topic
+  - [x] T4.10 — Point deathDistribution accrual comments to this topic
     - `combat/deathDistribution.ts`의 "누적·클램프는 #99" 류 주석(:12·:37·:65·:76·:128)을 "누적·±1000 클램프는 사망 seam(`ws/assembleDeathSeams.ts` `prepareCredits`)이 적용한다"로 고친다. :36-37의 기여자 축(damage>0 vs present) divergence 서술은 그대로 둔다(§5). 계산 코드는 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/character/alignment.test.ts src/ws/assembleDeathSeams src/combat/deathDistribution` 통과(표·property·`-0` 없음, 적립·클램프·2명 동일 델타, register 실패 시 둘 다 미적용, markDirty 실패 시 적립 유지, 전투상태 참조 동일성, 미등록 시 등록 안 생김, syncCombatAlignment 격리 로그 1건과 후속 단계 계속)
-  - [ ] `git diff -U0 -- packages/server/src/ws/assembleDeathSeams.ts | grep -n 'room\.items\.push'`가 exit 1, 출력 없음(#137이 바꾸는 floor push 줄 보존)
-  - [ ] `grep -c 'room\.items\.push' packages/server/src/ws/assembleDeathSeams.ts`가 `2`를 출력한다
-  - [ ] `grep -n "Pick<CombatRegistry, 'get' | 'register'>" packages/server/src/ws/assembleDeathSeams.ts`가 한 줄을 출력한다
-  - [ ] `grep -n 'alignmentDelta는 싣지 않는다' packages/server/src/ws/assembleDeathSeams.ts`가 exit 1, 출력 없음
-  - [ ] `grep -n 'readonly alignment' packages/server/src/combat/playerState.ts`가 exit 1, 출력 없음
-  - [ ] `grep -n '#99' packages/server/src/combat/deathDistribution.ts`의 출력에 alignment 누적·클램프 줄이 없다(기여자 축·ledger 스코핑 줄만 남는다) — 리뷰로 확인
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과(넓힌 `combatRegistry` 타입의 남은 스텁이 없음을 type-check로 확인)
-  - [ ] 공통 가드: `git diff --name-only -- packages/server/src/ws/liveWorldWiring.ts` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 779, `git diff --name-only -- packages/shared/src/protocol` 빈 출력, `git diff --name-only -- legacy/muhan data/world packages/port` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력
+  - [x] `pnpm --filter server exec vitest run src/character/alignment.test.ts src/ws/assembleDeathSeams src/combat/deathDistribution` 통과(표·property·`-0` 없음, 적립·클램프·2명 동일 델타, register 실패 시 둘 다 미적용, markDirty 실패 시 적립 유지, 전투상태 참조 동일성, 미등록 시 등록 안 생김, syncCombatAlignment 격리 로그 1건과 후속 단계 계속)
+  - [x] `git diff -U0 -- packages/server/src/ws/assembleDeathSeams.ts | grep -n 'room\.items\.push'`가 exit 1, 출력 없음(#137이 바꾸는 floor push 줄 보존)
+  - [x] `grep -c 'room\.items\.push' packages/server/src/ws/assembleDeathSeams.ts`가 `2`를 출력한다
+  - [x] `grep -n "Pick<CombatRegistry, 'get' | 'register'>" packages/server/src/ws/assembleDeathSeams.ts`가 한 줄을 출력한다
+  - [x] `grep -n 'alignmentDelta는 싣지 않는다' packages/server/src/ws/assembleDeathSeams.ts`가 exit 1, 출력 없음
+  - [x] `grep -n 'readonly alignment' packages/server/src/combat/playerState.ts`가 exit 1, 출력 없음
+  - [x] `grep -n '#99' packages/server/src/combat/deathDistribution.ts`의 출력에 alignment 누적·클램프 줄이 없다(기여자 축·ledger 스코핑 줄만 남는다) — 리뷰로 확인
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과(넓힌 `combatRegistry` 타입의 남은 스텁이 없음을 type-check로 확인)
+  - [x] 공통 가드: `git diff --name-only -- packages/server/src/ws/liveWorldWiring.ts` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 779, `git diff --name-only -- packages/shared/src/protocol` 빈 출력, `git diff --name-only -- legacy/muhan data/world packages/port` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력
+- **Done**: 8b19fe1908a0249082d33d57459ef024dcf9e614
 - **Commit**: `feat(server): 몬스터 처치 성향 적립을 켜고 전투상태에 반영한다`
   ```
   기여자마다 -trunc(몬스터 성향/5)를 경험치와 같은 적립 문서에 더하고
