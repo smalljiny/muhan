@@ -29,7 +29,8 @@ export type InsertByInventoryOrderResult<T> = { readonly inventory: T[]; readonl
 /**
  * `doc`을 `compareInventoryOrder` 순 위치에 넣은 새 배열과 그 위치를 돌려준다. 입력 배열은 변형하지 않는다.
  *
- * 입력이 이미 정렬돼 있다고 가정한다. 세 키가 모두 같은 문서가 있으면 그 뒤에 넣는다(안정 삽입).
+ * 정렬을 가정하지 않는다 — 오라클 `add_obj_crt` 루프처럼 `doc`보다 큰 첫 문서 앞(없으면 끝)에 넣는다. 수리·강화가
+ * 제자리에서 바꾼 문서가 있어도 같은 규칙이고, 정렬돼 있으면 정렬 위치다. 세 키가 모두 같은 문서 뒤에 넣는다(안정 삽입).
  * `index`는 위치 판정 1회의 결과라 `inventory[index]`가 곧 `doc`이다 — 호출부가 다시 찾지 않는다.
  */
 export function insertByInventoryOrder<T extends InventoryOrderKey>(

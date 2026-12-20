@@ -587,7 +587,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 - **규칙 (b) 나머지 착용품**: (a)에서 처리한 것을 뺀 대상을 슬롯 0..19 오름차순(같은 슬롯이 둘 이상이면 소지품 순서)으로 돌며, `'creature'`면 **소지품으로 내리고**(같은 자리에서 `equipped:false`·`slot:null`) `'player'`면 **바닥**으로 보낸다(temp_perm 없음). 같은 슬롯 번호 문서가 둘 이상인 손상 데이터도 같은 순서로 모두 처리한다.
 - **temp_perm**: (a) 무기만 대상이다. 바닥 아이템의 최상위와 `contains` 전체에 OPERM2·OTEMPP를 켠다(오라클 `temp_perm`, `creature.c:533-546`).
 - **RSUVIV 방**: 사망한 방이 RSUVIV면 빈 계획이다. 장비는 그대로이고 낙하 문구와 방 뷰 통지는 그래도 나간다.
-- **바닥 투입**: 바닥 아이템의 instanceId는 `drop:<_id>`이고 사망한 방 `room.items` 끝에 `plan.toFloor` 순서대로 붙는다. 부활 전투상태는 `assemblePlayerCombatState`로 다시 조립해 armor·thaco·무기를 낙하 뒤 장비로 파생한다.
+- **바닥 투입**: 바닥 아이템의 instanceId는 `drop:<_id>`이고 사망한 방 `room.items`에 `plan.toFloor` 순서대로 하나씩 이름 순서 자리에 들어간다(`insertFloorItem`). 부활 전투상태는 `assemblePlayerCombatState`로 다시 조립해 armor·thaco·무기를 낙하 뒤 장비로 파생한다.
 - **영속**: 소지품에 남는 문서는 `markObjectDirty`, 바닥으로 간 문서는 `markObjectDeleted`다. 순서와 조건은 [save-policy.md](save-policy.md). 바닥은 비영속이라 서버를 재시작하면 떨어뜨린 장비는 사라진다.
 - **통지**: 본인 `inventory:snapshot{reason:'death'}`와 사망한 방 점유자(사망자 제외)의 `world:room`이다([transport-protocol.md](transport-protocol.md), [combat.md](combat.md)).
 - **실패 시 폴백**: 준비 단계(`prepareDeathDrops`)가 던지면 로그 1건을 남기고 장비 처리 없이 부활한다(부활·풀회복이 장비 처리보다 우선). 전투상태 재조립(`assembleRevivedCombat`)이 던지면 로그 1건을 남기고 `{ ...dead, ...carry, flags }` 스프레드로 폴백한다 — armor·thaco·무기 파생은 사망 전 값이 남지만 부활 방·풀회복은 지킨다.

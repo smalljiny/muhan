@@ -17,7 +17,7 @@ import { F_ISSET, F_SET, OCURSE, OPERM2, OTEMPP } from '../world/hexFlags.js'
 type DeathCause = 'creature' | 'player'
 
 interface DeathEquipmentDropPlan {
-  /** 사망한 방 바닥 끝에 붙일 문서 — (a) 무기 다음 (b) 슬롯 오름차순(스펙 D6). */
+  /** 사망한 방 바닥에 이 순서대로 하나씩 이름 순서 자리에 넣을 문서 — (a) 무기 다음 (b) 슬롯 오름차순(스펙 D6). */
   readonly toFloor: readonly OwnedObject[]
   /** 소지품으로 내릴 문서(`cause === 'creature'`의 (b)). */
   readonly unequip: readonly OwnedObject[]

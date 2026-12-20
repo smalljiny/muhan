@@ -660,7 +660,7 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
   레지스트리에 반영하며, 오프너 처치와 tick 처치가 같은 seam을 쓴다). `alignmentDelta`는 아직 적용하지 않는다. 현재 `alignment` 값 범위가 `[0,2]`(#123)라
   델타를 더하면 학습 게이트가 쓰는 1|2 인코딩이 깨진다. ±1000 클램프도 #123을 기다린다.
 - **`drops`는 사망 seam이 `room.items`에 넣는다(#196).** 적립 확정 뒤 `onCreatureDeath` 앞의 격리 단계
-  `placeDrops`가 `drops`를 `room.items` 끝에 순서대로 넣는다(MTRADE가 아니면 인벤토리, 이어서 gold > 0이면
+  `placeDrops`가 `drops`를 순서대로 하나씩 `room.items`의 이름 순서 자리에 넣는다(MTRADE가 아니면 인벤토리, 이어서 gold > 0이면
   금화 — 오라클 `die` 순서). 던져도 로그 1건을 남기고 몬스터 제거·원장 폐기는 계속된다. 투입은 `onCreatureDeath`와
   같은 방 소속 검사(`room.creatures.includes(dead)`, 1회 평가) 아래라서, 같은 몬스터에 seam이 다시 불려도
   드롭은 한 번만 들어간다. 분배 계산이 던져 결과가 없으면 투입하지 않는다. 금화는 줍기 명령(`item:get`)으로

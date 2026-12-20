@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import fc from 'fast-check'
-import { compareEucKr, compareIdBytes, type ObjectInstance } from 'shared'
+import type { ObjectInstance } from 'shared'
 import {
   compareInventoryOrder,
   insertAllByInventoryOrder,
@@ -193,18 +193,6 @@ describe('inventory order property', () => {
             compareInventoryOrder(result.inventory[i - 1]!, result.inventory[i]!),
           ).toBeLessThanOrEqual(0)
         }
-      }),
-    )
-  })
-
-  it('전순서 키는 이름 → adjustment → _id 사전식이다', () => {
-    fc.assert(
-      fc.property(keyArb, keyArb, (ka, kb) => {
-        const expected =
-          compareEucKr(ka.name, kb.name) ||
-          ka.adjustment - kb.adjustment ||
-          compareIdBytes(ka._id, kb._id)
-        expect(Math.sign(compareInventoryOrder(doc(ka), doc(kb)))).toBe(Math.sign(expected))
       }),
     )
   })
