@@ -44,6 +44,7 @@ import {
 } from './equipEvents.js'
 import { itemConsumedEventSchema } from './itemUseEvents.js'
 import { doorObservedEventSchema, doorResultEventSchema } from './doorEvents.js'
+import { fellEventSchema, fellObservedEventSchema } from './fallEvents.js'
 import {
   shopListEventSchema,
   shopObservedEventSchema,
@@ -512,6 +513,9 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   // 문 명령 결과(본인)·관찰자 통지(v31, #272) — 수신 범위·투명 행위자 생략 규칙은 doorEvents.ts 머리말이 담당한다.
   doorResultEventSchema,
   doorObservedEventSchema,
+  // 등반 낙상 본인·관찰자 통지(v37) — 수신 범위·투명 행위자 생략 규칙은 fallEvents.ts 머리말이 담당한다.
+  fellEventSchema,
+  fellObservedEventSchema,
   // 상점 품목·본인 결과·관찰자 통지(v32, shop-commands D2) — 수신 범위·refine 규칙은 shopEvents.ts 머리말이 담당한다.
   shopListEventSchema,
   shopResultEventSchema,

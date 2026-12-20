@@ -93,23 +93,23 @@
   방 노드에 special을 싣는다.
   ```
 
-### [ ] Story 3: 등반 낙상 판정 순수 모듈을 추가한다
+### [x] Story 3: 등반 낙상 판정 순수 모듈을 추가한다
 - **Type**: tdd
 - **Goal**: 등반 발동 조건·낙상 저항·굴림·피해·사망 판정을 부수효과 없는 `world/climb.ts`로 옮긴다(스펙 §3.1 첫 항목, D8).
 - **Tasks**:
-  - [ ] T3.1 — Add XREPEL and OCLIMB constants
+  - [x] T3.1 — Add XREPEL and OCLIMB constants
     - `moveGates.ts`의 `XCLIMB`·`XDCLIM` 옆에 `export const XREPEL = 9`(mtype.h:538)
     - `world/hexFlags.ts` object flag 절의 `ONOTAK = 17` 앞에 `export const OCLIMB = 16`(mtype.h:492)
     - `XCLIMB`·`XDCLIM` JSDoc의 "#199 후속" 표현을 이동 등반 단계 사용으로 고친다
-  - [ ] T3.2 — Implement isClimbRollRequired and fallResistance in world/climb.ts
+  - [x] T3.2 — Implement isClimbRollRequired and fallResistance in world/climb.ts
     - `isClimbRollRequired(exit, flags)` = `(XCLIMB ∨ XREPEL) ∧ ¬PLEVIT`(command2.c:443-444). XDCLIM 단독은 false(D8)
     - `fallResistance(dexterity, inventory)` = `bonusOf(dex) * 5 + Σ(item.equipped ∧ F_ISSET(item.flags, OCLIMB)) item.pdice * 3`(player.c:1270-1281)
     - inventory 인자는 `readonly { equipped; flags; pdice }[]` 최소 구조
-  - [ ] T3.3 — Implement resolveClimb returning ClimbOutcome
+  - [x] T3.3 — Implement resolveClimb returning ClimbOutcome
     - `export type ClimbRng = (min: number, max: number) => number`(CombatRng와 구조 동일, flee.ts `FleeRollRng` 선례)
     - `ClimbOutcome = {kind:'none'} | {kind:'hurt', damage, halts} | {kind:'died'}`, `FallOutcome = Exclude<ClimbOutcome, {kind:'none'}>`
     - 발동 안 하면 rng 0회·`none`. 발동하면 `fall = (XDCLIM ? 50 : 0) + 50 − fallResistance`, `rng(1,100) < fall`(strict) 1회. 낙상이면 `damage = rng(5, 15 + Math.trunc(fall / 10))` 1회. `hpCurrent ≤ damage`면 `died`, 아니면 `hurt{damage, halts: hasFlag(exit.flags, XCLIMB)}`. `fall ≤ 1`이어도 굴린다
-  - [ ] T3.4 — Add climb.test.ts with fast-check damage range property
+  - [x] T3.4 — Add climb.test.ts with fast-check damage range property
     - 출구 조합별 발동(XCLIMB·XREPEL 발동, XDCLIM 단독 미발동, XDCLIM 가산 +50), PLEVIT 면제
     - `fallResistance`: dex 보너스, OCLIMB 착용품만 합산, 미착용 OCLIMB·착용 비-OCLIMB 제외
     - 굴림 경계 `rng = fall − 1` 낙상 / `rng = fall` 무사, rng 호출 횟수(0·1·2회)와 인자
@@ -117,12 +117,13 @@
     - `halts`: XCLIMB true, XREPEL만 false, XCLIMB+XREPEL true
     - `OCLIMB === 16`·`XREPEL === 9` 단언
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/world/climb.test.ts` 통과
-  - [ ] `grep -n "from '../ws\|from '../combat" packages/server/src/world/climb.ts`가 출력 없이 exit 1로 끝난다(world 계층 규약)
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint` 통과
-  - [ ] `pnpm --filter server test` 통과
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world` 출력 없음
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 797 이하
+  - [x] `pnpm --filter server exec vitest run src/world/climb.test.ts` 통과
+  - [x] `grep -n "from '../ws\|from '../combat" packages/server/src/world/climb.ts`가 출력 없이 exit 1로 끝난다(world 계층 규약)
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] `pnpm --filter server test` 통과
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world` 출력 없음
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 797 이하
+- **Done**: f065466c69177ad91a68d9d4ff9b0c2d88fa627d
 - **Commit**: `feat(server): 등반 낙상 판정 순수 모듈을 추가한다`
 
 ### [ ] Story 4: 낙상 본인·관찰자 이벤트와 클라이언트 문구를 추가한다

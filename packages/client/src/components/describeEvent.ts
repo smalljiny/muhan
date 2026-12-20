@@ -118,6 +118,11 @@
 // 원문 `%M%j`의 조사는 combat:aggro 선례대로 `이(가)`로 병기한다(받침 판정 유틸이 없다).
 // world:stealthFailed(이동 중 은신 유지 실패)는 오라클(command2.c move()) 문구
 // `당신은 은신술을 사용하는데 실패하였습니다.`를 쓴다.
+// world:fell(본인 등반 낙상)은 오라클(command2.c move()) 문구를 쓴다.
+// - hurt `당신은 구덩이에 떨어져서 <damage> 만큼의 상처를 입었습니다` / died `당신은 죽음이 다가오는것같은 느낌이 듭니다.`
+// world:fellObserved(출발 방 다른 플레이어의 낙상 관찰)는 actor.name만으로 문장을 만든다. 조사는
+// world:hideObserved 선례대로 `이(가)`로 병기한다.
+// - 생존 `<actor>이(가) 구덩이에 떨어졌습니다.` / 사망 `<actor>이(가) 구덩이에 떨어져서 죽었습니다.`
 // combat:upDmgResult(본인 잠력격발 결과)는 오라클(command9.c up_dmg()) 문구를 쓴다. 성공 원문은 두 문장을
 // 줄바꿈으로 잇지만 로그 한 행이라 공백 하나로 잇는다(world:hid 선례).
 // - 성공 `당신은 자신의 혈도를 짚으며 몸의 잠력을 격발시킵니다. 온몸으로 기가 퍼져나가는것을 느낍니다.`
@@ -336,6 +341,15 @@ function describeWorldAction(
   }
   if (event.type === 'world:stealthFailed') {
     return '당신은 은신술을 사용하는데 실패하였습니다.'
+  }
+  if (event.type === 'world:fell') {
+    return event.outcome.kind === 'died'
+      ? '당신은 죽음이 다가오는것같은 느낌이 듭니다.'
+      : `당신은 구덩이에 떨어져서 ${event.outcome.damage} 만큼의 상처를 입었습니다`
+  }
+  if (event.type === 'world:fellObserved') {
+    const verb = event.died ? '구덩이에 떨어져서 죽었습니다.' : '구덩이에 떨어졌습니다.'
+    return `${event.actor.name}이(가) ${verb}`
   }
   return undefined
 }

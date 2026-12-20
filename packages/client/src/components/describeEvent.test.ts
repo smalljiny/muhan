@@ -739,6 +739,24 @@ describe('describeEvent stealth events', () => {
   })
 })
 
+describe('describeEvent fall events', () => {
+  const actor = { characterId: 'c2', name: '가람' }
+
+  it.each([
+    [{ kind: 'hurt', damage: 7 }, '당신은 구덩이에 떨어져서 7 만큼의 상처를 입었습니다'],
+    [{ kind: 'died' }, '당신은 죽음이 다가오는것같은 느낌이 듭니다.'],
+  ] as const)('renders world:fell %o with the oracle sentence', (outcome, line) => {
+    expect(describeEvent({ type: 'world:fell', outcome })).toBe(line)
+  })
+
+  it.each([
+    [false, '가람이(가) 구덩이에 떨어졌습니다.'],
+    [true, '가람이(가) 구덩이에 떨어져서 죽었습니다.'],
+  ] as const)('renders world:fellObserved{died:%s} from actor.name alone', (died, line) => {
+    expect(describeEvent({ type: 'world:fellObserved', actor, died })).toBe(line)
+  })
+})
+
 describe('describeEvent up-damage events', () => {
   const actor = { characterId: 'c2', name: '가람' }
 
