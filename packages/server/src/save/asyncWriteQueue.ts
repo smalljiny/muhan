@@ -24,6 +24,11 @@
  *    포함)에 그보다 낮은 seq는 pending에 넣지 않고 `superseded`로 종결 통지한다. 기록은 그 키에
  *    pending·in-flight·수락 대기 작업이 모두 0이 될 때 지운다 — 낡은 엔트리는 수락 대기로 활동에
  *    잡혀 있으므로, 활동이 0이면 비교할 상대가 남아 있지 않다(키별 활동 카운터로 판정).
+ *    floor — 같은 판정 자리에서 키별 **seq floor** 이하 엔트리도 `superseded`로 끝낸다(`setFloor`).
+ *    fence open이 그 시점 tracker의 `checkedOutSeq`를 floor로 세워, 이미 checkout돼 큐 경로(수락
+ *    대기·pending·in-flight)에 있는 옛 엔트리만 닫는다 — registry 보류 엔트리와 이후 마킹은 seq가
+ *    floor보다 커서 걸리지 않는다. 활동이 0인 키에는 floor를 만들지 않고(막을 옛 엔트리가 없다),
+ *    활동이 0이 될 때 seq 기록과 함께 지운다(이후 수락될 엔트리는 모두 seq > floor라 판정 불변).
  *
  * 3. capacity-full backpressure (pending-only) — capacity는 pending Map 크기만 제한한다.
  *    coalescing 후에도 pending이 capacity 이상이면 enqueue가 공간이 생길 때까지 await(block)해
@@ -153,7 +158,9 @@ export class AsyncWriteQueue {
   private awaitingAcceptance = 0
   /** 키별 수락한 최대 seq — 낡은 엔트리 판별 기준. 그 키의 활동이 0이 되면 지운다. */
   private readonly acceptedSeq = new Map<string, number>()
-  /** 키별 미종결 작업 수(수락 대기 + pending + in-flight) — acceptedSeq 정리 시점 판정용. */
+  /** 키별 seq floor — 이 값 이하 seq는 superseded로 끝난다. 그 키의 활동이 0이 되면 지운다. */
+  private readonly floors = new Map<string, number>()
+  /** 키별 미종결 작업 수(수락 대기 + pending + in-flight) — acceptedSeq·floors 정리 시점 판정용. */
   private readonly keyActivity = new Map<string, number>()
   /** 현재 어댑터가 write 중인 in-flight job 수(drain 완료 판정용). */
   private inFlight = 0
@@ -235,6 +242,24 @@ export class AsyncWriteQueue {
   }
 
   /**
+   * 키의 seq floor를 세운다 — 이후 그 키에서 seq ≤ floor인 엔트리는 수락 시점(대기에서 깨어난 뒤
+   * 포함)에 superseded로 끝난다(설계 결정 2-1). 그 키의 활동이 0이거나 seq가 undefined면 아무것도
+   * 기록하지 않는다. 이미 floor가 있으면 큰 값을 유지한다. floor는 활동이 0이 될 때 지워진다.
+   */
+  setFloor(collection: string, id: string, seq: number | undefined): void {
+    if (seq === undefined) return
+    const key = dirtyKey(collection, id)
+    if (!this.hasActivityKey(key)) return
+    const prev = this.floors.get(key)
+    this.floors.set(key, prev === undefined ? seq : Math.max(prev, seq))
+  }
+
+  /** 키에 미종결 작업(수락 대기 + pending + in-flight)이 있는지 — 관측용. */
+  hasActivity(collection: string, id: string): boolean {
+    return this.hasActivityKey(dirtyKey(collection, id))
+  }
+
+  /**
    * 현재 pending·in-flight write가 모두 완료될 때까지 await한다. 반환 후 큐가 빈다.
    * SaveEngine.shutdown이 소비한다. 새 enqueue 발사가 멈춘 상태(셧다운)를 전제한다.
    *
@@ -275,7 +300,8 @@ export class AsyncWriteQueue {
    * pending에는 아직 없다. 이 evict는 그 엔트리를 취소하지 못하며, 반환 후 블록이 풀리면 stale
    * 엔트리가 뒤늦게 enqueue돼 saveNow의 최신 write를 덮을 수 있다. saveNow에 프로덕션 호출자가
    * 붙을 때(현재 0건) 구조적으로 닫아야 한다 — 스케줄러가 checkout 완료·enqueue 미수락 집합을
-   * 노출하거나, flush를 evict-aware로 만드는 형태다.
+   * 노출하거나, flush를 evict-aware로 만드는 형태다. fence 키는 이 상태를 floor로 닫는다(`setFloor`
+   * — seq ≤ floor인 수락 대기 엔트리는 깨어나도 superseded로 끝난다). saveNow 일반 경로는 여전히 열려 있다.
    *
    * saveNow는 이 호출 전에 tracker.evict로 stale mark를 제거하므로, await 도중 도착한 더 새로운
    * markDirty는 evict 이후라 tracker에 남아 다음 flush로 영속화된다. 다만 saveNow **이전에 이미
@@ -308,10 +334,20 @@ export class AsyncWriteQueue {
     this.schedulePump()
   }
 
-  /** 같은 키로 job보다 높은 seq가 이미 수락됐는지 — 참이면 job은 낡은 스냅샷이다. */
+  /**
+   * job이 낡은 스냅샷인지 — 같은 키로 더 높은 seq가 이미 수락됐거나, seq가 그 키의 floor 이하면 참.
+   */
   private isSuperseded(key: string, job: DirtyEntry): boolean {
     const accepted = this.acceptedSeq.get(key)
-    return accepted !== undefined && job.seq < accepted
+    const floor = this.floors.get(key)
+    return (
+      (accepted !== undefined && job.seq < accepted) || (floor !== undefined && job.seq <= floor)
+    )
+  }
+
+  /** 키 형식 인자로 활동 여부를 본다(setFloor·hasActivity 공통). */
+  private hasActivityKey(key: string): boolean {
+    return (this.keyActivity.get(key) ?? 0) > 0
   }
 
   /** 키의 미종결 작업 하나를 연다(enqueue 진입 시). */
@@ -321,7 +357,7 @@ export class AsyncWriteQueue {
 
   /**
    * 키의 미종결 작업 하나를 닫는다(superseded·coalescing 밀림·evict·write 종결). 0이 되면 그 키의
-   * seq 기록을 지운다 — 비교할 낡은 엔트리가 더 이상 큐 안에 없으므로 기록을 남길 이유가 없다.
+   * seq 기록과 floor를 지운다 — 비교할 낡은 엔트리가 더 이상 큐 안에 없으므로 기록을 남길 이유가 없다.
    */
   private endActivity(key: string): void {
     const remaining = (this.keyActivity.get(key) ?? 0) - 1
@@ -331,6 +367,7 @@ export class AsyncWriteQueue {
     }
     this.keyActivity.delete(key)
     this.acceptedSeq.delete(key)
+    this.floors.delete(key)
   }
 
   /**
