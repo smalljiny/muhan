@@ -1,6 +1,6 @@
 import type { ExitEdge, RoomNode } from 'shared'
 import { hasFlag, XLOCKD, XCLOSD } from './door.js'
-import { F_ISSET, MDINVI, MPGUAR, PFLYSP, PINVIS, PSILNC } from './hexFlags.js'
+import { F_ISSET, MDINVI, MPGUAR, PFAMIL, PFLYSP, PINVIS, PSILNC } from './hexFlags.js'
 
 /**
  * 이동 게이트 검사 — A4 §1의 순차 거부 검사를 순수 predicate 배열로 이식한다.
@@ -60,11 +60,12 @@ export const XPGUAR = 18
 // world/ 는 combat/ 을 import하지 않는다(계층 규약). roomTargetResolvers.ts의 로컬 CARETAKER와 같은
 // 이유로 여기 로컬 상수를 두고, 테스트가 combat/constants.ts 값과 같음을 단언한다.
 
-/** 이동 게이트가 읽는 class 임계값. INVINCIBLE=9·CARETAKER=10·SUB_DM=11(mtype.h). */
+/** 이동 게이트가 읽는 class 임계값. INVINCIBLE=9·CARETAKER=10·SUB_DM=11·DM=12(mtype.h). */
 export const MOVE_GATE_CLASS = {
   INVINCIBLE: 9,
   CARETAKER: 10,
   SUB_DM: 11,
+  DM: 12,
 } as const
 
 /**
@@ -87,6 +88,12 @@ export const RONEPL = 14
 export const RTWOPL = 15
 /** 3인 전용 방 — room.flags 비트 16. 점유자 3명 이상이면 만원. */
 export const RTHREE = 16
+/** 패거리 방 — room.flags 비트 37(RFAMIL, mtype.h:338). PFAMIL 없는 이동자는 들어가지 못한다. */
+export const RFAMIL = 37
+/** 패거리 전용 방 — room.flags 비트 38(RONFML, mtype.h:339). 패거리 번호가 방 special과 같아야 한다. */
+export const RONFML = 38
+/** 결혼(사유지) 방 — room.flags 비트 40(RONMAR, mtype.h:341). 결혼 번호가 방 special과 같아야 한다. */
+export const RONMAR = 40
 
 // ── 입력·결과 타입 ────────────────────────────────────────────────────────────
 
@@ -99,6 +106,8 @@ export const RTHREE = 16
  *   - gender: 라이브 문서 `gender`(1=남·2=여). 성별 게이트가 읽으며 `=== MOVE_GATE_MALE`만 남성이다
  *     (미설정 undefined는 남성 아님 — 원본 PMALES 미세팅과 같다).
  *   - carriedWeight: `carryState(live, flags).weightCarried`(착용품 포함) = 오라클 `weight_ply`. 무소지 게이트가 읽는다.
+ *   - familyId: 패거리 번호(`family?.id ?? 0`) = 오라클 `daily[DL_EXPND].max`. 패거리 전용 게이트가 방 special과
+ *     대조한다. 패거리 가입 여부(PFAMIL)는 합성 flags에서 읽는다(패거리 게이트).
  */
 export type MoveGateActor = {
   readonly characterId: string
@@ -107,6 +116,7 @@ export type MoveGateActor = {
   readonly flags: string
   readonly gender: number | undefined
   readonly carriedWeight: number
+  readonly familyId: number
 }
 
 /**
@@ -342,6 +352,53 @@ export function capacityGate(input: MoveGateInput): MoveGateResult {
   return isRoomFull(room) ? { ok: false, reason: '그 방에 있는 사용자가 너무 많습니다' } : PASS
 }
 
+/**
+ * 18 패거리 — RFAMIL 방에 PFAMIL 없는 이동자를 거부한다(command2.c:526). class 면제가 없다.
+ * 문구는 오라클 "그곳에는 패거리 가입자만 갈 수 있습니다. " 끝의 마침표·공백을 뺀 것이다(모듈 문구 관례).
+ * targetRoom undefined는 dangling 게이트가 선행 거부한다. 직접 호출 방어로 통과한다(capacityGate 관례).
+ */
+export function familyGate(input: MoveGateInput): MoveGateResult {
+  const room = input.targetRoom
+  if (room === undefined) return PASS
+  return hasFlag(room.flags, RFAMIL) && !F_ISSET(input.actor.flags, PFAMIL)
+    ? { ok: false, reason: '그곳에는 패거리 가입자만 갈 수 있습니다' }
+    : PASS
+}
+
+/**
+ * 19 패거리 전용 — class < DM이고 RONFML 방의 special이 이동자 패거리 번호와 다르면 거부한다(command2.c:530).
+ * special은 선택 필드라 `?? 0`으로 읽는다. targetRoom undefined는 통과한다(capacityGate 관례).
+ */
+export function familyOnlyGate(input: MoveGateInput): MoveGateResult {
+  const room = input.targetRoom
+  if (room === undefined) return PASS
+  const { actor } = input
+  return actor.class < MOVE_GATE_CLASS.DM &&
+    hasFlag(room.flags, RONFML) &&
+    actor.familyId !== (room.special ?? 0)
+    ? { ok: false, reason: '그곳은 당신이 갈수 없는 곳입니다' }
+    : PASS
+}
+
+/** 포트 이동자의 결혼 번호. 결혼 시스템이 없어 원본 미혼 기본값 0으로 본다(D4). */
+const UNMARRIED_MARRIAGE_ID = 0
+
+/**
+ * 20 결혼 — class < DM이고 RONMAR 방의 special이 이동자 결혼 번호와 다르면 거부한다(command2.c:534-549).
+ * 포트에는 결혼 번호(`daily[DL_MARRI].max`)와 초대 파일(`invite_<special>`)이 없어, 결혼 번호는 미혼 기본값 0,
+ * 초대 목록은 파일 없음으로 판정한다(D4). 그래서 special ≠ 0인 RONMAR 방은 DM 미만에게 모두 막힌다.
+ * targetRoom undefined는 통과한다(capacityGate 관례).
+ */
+export function marriageGate(input: MoveGateInput): MoveGateResult {
+  const room = input.targetRoom
+  if (room === undefined) return PASS
+  return input.actor.class < MOVE_GATE_CLASS.DM &&
+    hasFlag(room.flags, RONMAR) &&
+    (room.special ?? 0) !== UNMARRIED_MARRIAGE_ID
+    ? { ok: false, reason: '그곳은 사유지입니다' }
+    : PASS
+}
+
 // ── 순서-유지 stub ────────────────────────────────────────────────────────────
 
 /**
@@ -386,13 +443,15 @@ const MOVE_DEPARTURE_GATES: readonly MoveGate[] = [
 ]
 
 /**
- * 목적지 측 게이트(15~20) — 도착 방 레벨·정원·패거리결혼. 레벨(15·16)·패거리결혼(18·19·20)은 §3.3가 묶은
- * 행 단위로 한 항목씩 둔다.
+ * 목적지 측 게이트(15~20) — 도착 방 레벨·정원·패거리·패거리 전용·결혼. 레벨(15·16)은 §3.3가 묶은 행 단위로
+ * 한 항목이고, 패거리(18)·패거리 전용(19)·결혼(20)은 원본 순서대로 한 항목씩 둔다.
  */
 const MOVE_DESTINATION_GATES: readonly MoveGate[] = [
   { name: '레벨', evaluate: levelGate }, // 15·16 lolevel/hilevel 강제
   { name: '정원', evaluate: capacityGate }, // 17 강제(근사)
-  { name: '패거리결혼', evaluate: passStub }, // 18·19·20 RFAMIL/RONFML/RONMAR — #199 후속
+  { name: '패거리', evaluate: familyGate }, // 18 RFAMIL 강제(class 면제 없음)
+  { name: '패거리전용', evaluate: familyOnlyGate }, // 19 RONFML 강제
+  { name: '결혼', evaluate: marriageGate }, // 20 RONMAR 강제(결혼 번호 0·초대 없음)
 ]
 
 /** 출발 측 게이트 이름(1b~13 순서) — 분할 검증 테스트에 노출한다. */

@@ -5,6 +5,7 @@ import { MDINVI, MPGUAR, PFLYSP, PINVIS, PSILNC } from './hexFlags.js'
 import { flagsHex, makeCreature, NO_FLAGS } from './roomFixtures.testutil.js'
 import {
   CARETAKER as COMBAT_CARETAKER,
+  DM as COMBAT_DM,
   FIGHTER,
   INVINCIBLE as COMBAT_INVINCIBLE,
   SUB_DM as COMBAT_SUB_DM,
@@ -86,7 +87,7 @@ function makeRoom(bits: number[], occupantCount: number): RoomNode {
   }
 }
 
-// 중립 이동자 — level 10·FIGHTER·플래그 없음·남성(1)·소지 무게 0. 필드를 바꾸는 케이스는 withActor로 덮어쓴다.
+// 중립 이동자 — level 10·FIGHTER·플래그 없음·남성(1)·소지 무게 0·패거리 없음(0). 필드를 바꾸는 케이스는 withActor로 덮어쓴다.
 const actor: MoveGateActor = {
   characterId: 'me',
   level: 10,
@@ -94,6 +95,7 @@ const actor: MoveGateActor = {
   flags: NO_FLAGS,
   gender: 1,
   carriedWeight: 0,
+  familyId: 0,
 }
 
 // 모든 강제 게이트를 통과하는 중립 입력. 각 리젝트 케이스는 이 위에 한 게이트만 토글한다
@@ -428,6 +430,7 @@ describe('이동 게이트 class 상수', () => {
       INVINCIBLE: COMBAT_INVINCIBLE,
       CARETAKER: COMBAT_CARETAKER,
       SUB_DM: COMBAT_SUB_DM,
+      DM: COMBAT_DM,
     })
   })
 })
@@ -550,7 +553,9 @@ describe('게이트 검사 순서 (§3.3)', () => {
       '은신',
       '레벨',
       '정원',
-      '패거리결혼',
+      '패거리',
+      '패거리전용',
+      '결혼',
     ])
   })
 
@@ -610,7 +615,7 @@ describe('게이트 검사 순서 (§3.3)', () => {
 // ── 출발 측·목적지 측 분할 (D9 — 은신 단계 14가 둘 사이에 온다) ───────────────
 
 describe('게이트 분할 (D9)', () => {
-  it('출발 측은 dangling~등반, 목적지 측은 레벨~패거리결혼이다', () => {
+  it('출발 측은 dangling~등반, 목적지 측은 레벨~결혼이다', () => {
     expect(MOVE_DEPARTURE_GATE_ORDER).toEqual([
       'dangling',
       '침묵',
@@ -624,7 +629,7 @@ describe('게이트 분할 (D9)', () => {
       '무소지',
       '등반',
     ])
-    expect(MOVE_DESTINATION_GATE_ORDER).toEqual(['레벨', '정원', '패거리결혼'])
+    expect(MOVE_DESTINATION_GATE_ORDER).toEqual(['레벨', '정원', '패거리', '패거리전용', '결혼'])
   })
 
   it('전체 순서는 출발 측 뒤 은신, 그 뒤 목적지 측이다', () => {

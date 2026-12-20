@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { SPELL_NO, type Character, type RoomNode } from 'shared'
 import { XLOCKD, XSECRT } from '../../world/door.js'
 import { OHIDDN, MINVIS, MPGUAR } from '../../world/hexFlags.js'
-import { XFEMAL, XFLYSP, XNAKED, XPGUAR } from '../../world/moveGates.js'
+import { RONFML, XFEMAL, XFLYSP, XNAKED, XPGUAR } from '../../world/moveGates.js'
 import { noopReleaseStealth, type TryMoveDeps } from '../../world/tryMove.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { createStealthRelease } from '../stealthRelease.js'
@@ -14,6 +14,7 @@ import {
   makeExitTo,
   makeItem,
   makeCreature,
+  roomFlags,
 } from '../../world/roomFixtures.testutil.js'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 import type { ActorContext } from '../actorContext.js'
@@ -490,6 +491,42 @@ describe('createMoveHandler', () => {
       })
       expect(active.live.character.currentRoom).toBe(100)
       expect(run(101).result).toEqual(ROOM_200_ARRIVAL_EVENT)
+    })
+  })
+
+  describe('이동 게이트 — 패거리 전용 (familyId 배선)', () => {
+    // 패거리 3 소속 캐릭터가 RONFML 방(special 지정)으로 이동한다. familyId는 라이브 문서 family.id에서 온다.
+    const moveIntoFamilyRoom = (special: number, family: { id: number } | null = { id: 3 }) => {
+      const dest = makeRoom(200, [makeExitTo('서', 100)], [], { flags: roomFlags(RONFML), special })
+      const source = makeRoom(100, [makeExitTo('동', 200)], ['me'])
+      const live: LiveCharacter = {
+        character: family === null ? makeCharacter(100) : { ...makeCharacter(100), family },
+        inventory: [],
+      }
+      const { handler } = makeHandler([source, dest], { liveRegistry: { get: vi.fn(() => live) } })
+      return { event: handler({ type: 'world:move', direction: '동' }, actor), live }
+    }
+
+    it('family.id와 special이 같은 RONFML 방은 통과한다', () => {
+      const { event, live } = moveIntoFamilyRoom(3)
+      expect(event).toMatchObject({ type: 'world:room', roomId: 200 })
+      expect(live.character.currentRoom).toBe(200)
+    })
+
+    it('family.id와 special이 다르면 rule_rejected다', () => {
+      const { event, live } = moveIntoFamilyRoom(4)
+      expect(event).toEqual({
+        type: 'error',
+        code: 'rule_rejected',
+        message: '그곳은 당신이 갈수 없는 곳입니다',
+      })
+      expect(live.character.currentRoom).toBe(100)
+    })
+
+    it('family가 없으면 familyId 0으로 읽어 special 0 방은 통과한다', () => {
+      const { event, live } = moveIntoFamilyRoom(0, null)
+      expect(event).toEqual(ROOM_200_ARRIVAL_EVENT)
+      expect(live.character.currentRoom).toBe(200)
     })
   })
 

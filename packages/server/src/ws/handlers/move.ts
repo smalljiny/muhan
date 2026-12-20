@@ -43,7 +43,7 @@ export interface MoveHandlerDeps {
  *
  * 이동 게이트가 읽는 값: 라이브 문서의 level·class·성별(`gender`, 미설정은 남성 아님)·`stats[dexterity]`,
  * `deps.now()` 시각으로 1회 합성한 P-flag(침묵·비행·경비), 라이브 인벤토리 `carryState(live, flags).weightCarried`
- * 소지 무게(무소지 게이트, 오라클 `weight_ply`)다.
+ * 소지 무게(무소지 게이트, 오라클 `weight_ply`), 패거리 번호 `family?.id ?? 0`(패거리 전용 게이트)이다.
  *
  * 점유자 재배치·leave/join 방송·leave/enter 훅은 `tryMove`가 담당한다(`relocateOccupant`, tryMove.ts:200-213) —
  * 핸들러는 occupants Set을 건드리지 않고, 성공 시 `live.character.currentRoom`만 in-place 갱신
@@ -98,6 +98,7 @@ export function createMoveHandler(deps: MoveHandlerDeps): CommandHandler {
       dexterity: live.character.stats[StatIndex.dexterity],
       gender: live.character.gender,
       carriedWeight: carryState(live, flags).weightCarried,
+      familyId: live.character.family?.id ?? 0,
     }
 
     // (4) 통합 이동 — mode는 directional 고정(D-B). tryMove가 점유자 재배치·방송·훅을 담당한다.

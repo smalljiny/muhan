@@ -62,6 +62,7 @@ function walkRoute(hour: number): number {
         dexterity: 10,
         gender: 1,
         carriedWeight: 0,
+        familyId: 0,
       },
       exitName,
       'directional',

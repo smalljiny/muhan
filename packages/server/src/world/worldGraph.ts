@@ -21,6 +21,7 @@ type RawRoom = {
   traffic?: number
   lolevel?: number
   hilevel?: number
+  special?: number
   short_desc: string
   long_desc: string
 }
@@ -80,6 +81,8 @@ function toRoomNode(raw: RawRoom): RoomNode {
     // 방 레벨 제한(이동 게이트 15·16·도망 도착 판정). 키가 없으면 0(제한 없음).
     lolevel: raw.lolevel ?? 0,
     hilevel: raw.hilevel ?? 0,
+    // 방 special 번호(패거리 전용·결혼 게이트 19·20). 키가 없으면 0.
+    special: raw.special ?? 0,
   }
 }
 

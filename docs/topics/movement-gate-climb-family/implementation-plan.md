@@ -21,30 +21,31 @@
 
 ## Story List
 
-### [ ] Story 1: 이동·도망 몸 조건 판정을 공용 술어로 모은다
+### [x] Story 1: 이동·도망 몸 조건 판정을 공용 술어로 모은다
 - **Type**: refactor
 - **Goal**: 무소지·성별·비행 판정을 boolean 술어로 뽑아 이동 게이트와 도망 `isBodyBlocked`가 함께 쓰게 하고, 도망 등반 판정에 `isFleeClimbBlocked` 이름을 붙인다. 동작은 바뀌지 않는다(스펙 목표 3, D6·D7).
 - **Tasks**:
-  - [ ] T1.1 — Extract body-condition predicates in moveGates.ts
+  - [x] T1.1 — Extract body-condition predicates in moveGates.ts
     - `isNakedBlocked(exit, carriedWeight)`: `XNAKED ∧ carriedWeight > 0`
     - `isFemaleOnlyBlocked(exit, gender)`: `XFEMAL ∧ gender === MOVE_GATE_MALE`
     - `isMaleOnlyBlocked(exit, gender)`: `XMALES ∧ gender !== MOVE_GATE_MALE`
     - `isFlightBlocked(exit, flags)`: `XFLYSP ∧ ¬PFLYSP`
     - `isTimeBlocked` 옆에 두고 JSDoc에 "이동 게이트와 도망 후보 필터가 공유" 를 적는다
-  - [ ] T1.2 — Rewrite nakedGate, genderGate, flightGate on the predicates
+  - [x] T1.2 — Rewrite nakedGate, genderGate, flightGate on the predicates
     - 문구와 평가 순서(XFEMAL 먼저)는 그대로 둔다
-  - [ ] T1.3 — Rewrite flee isBodyBlocked on the predicates and add isFleeClimbBlocked
+  - [x] T1.3 — Rewrite flee isBodyBlocked on the predicates and add isFleeClimbBlocked
     - `world/flee.ts`에 `export function isFleeClimbBlocked(exit, flags)` = `(XCLIMB ∨ XDCLIM) ∧ ¬PLEVIT`(command7.c:42-43)
     - 순서는 원본대로 유지: 등반 → 무소지 → XFEMAL → XMALES → 비행
-  - [ ] T1.4 — Add unit tests for each predicate in moveGates.body.test.ts
+  - [x] T1.4 — Add unit tests for each predicate in moveGates.body.test.ts
     - 술어마다 참·거짓 경계(무게 0/1, gender 1/2/undefined, PFLYSP 유무, PLEVIT 유무, XDCLIM 단독)
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/world/moveGates.body.test.ts` 통과
-  - [ ] 기존 동작 보존: `pnpm --filter server exec vitest run src/world/moveGates.test.ts src/world/flee.test.ts src/ws/handlers/flee.test.ts`가 테스트 파일 수정 없이 통과한다(`git diff --name-only -- packages/server/src/world/moveGates.test.ts packages/server/src/world/flee.test.ts packages/server/src/ws/handlers/flee.test.ts` 출력 없음)
-  - [ ] `grep -n 'hasFlag(exit.flags, XNAKED)\|hasFlag(exit.flags, XFLYSP)' packages/server/src/world/flee.ts`가 출력 없이 exit 1로 끝난다(도망이 공용 술어만 쓴다)
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint` 통과
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world` 출력 없음
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 797 이하
+  - [x] `pnpm --filter server exec vitest run src/world/moveGates.body.test.ts` 통과
+  - [x] 기존 동작 보존: `pnpm --filter server exec vitest run src/world/moveGates.test.ts src/world/flee.test.ts src/ws/handlers/flee.test.ts`가 테스트 파일 수정 없이 통과한다(`git diff --name-only -- packages/server/src/world/moveGates.test.ts packages/server/src/world/flee.test.ts packages/server/src/ws/handlers/flee.test.ts` 출력 없음)
+  - [x] `grep -n 'hasFlag(exit.flags, XNAKED)\|hasFlag(exit.flags, XFLYSP)' packages/server/src/world/flee.ts`가 출력 없이 exit 1로 끝난다(도망이 공용 술어만 쓴다)
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world` 출력 없음
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 797 이하
+- **Done**: ce10913c2012d391d0a17672c2086a100b186570
 - **Commit**: `refactor(server): 이동·도망 몸 조건 판정을 공용 술어로 모은다`
 
 ### [ ] Story 2: 패거리·패거리 전용·결혼 이동 게이트를 강제한다

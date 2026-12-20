@@ -363,6 +363,7 @@ describe('createWorldRuntime — onRoomLeft를 tryMove leave 경로로 실행', 
       dexterity: 10,
       gender: 1,
       carriedWeight: 0,
+      familyId: 0,
     }
     const result = tryMove(deps, mover, '동', 'directional')
     expect(result.ok).toBe(true)

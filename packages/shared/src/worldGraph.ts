@@ -264,6 +264,11 @@ export type RoomNode = {
   lolevel?: number
   /** 방 레벨 상한 — 원본 `room.hilevel`(오프셋 97, int8). 0은 제한 없음. 그 외는 `lolevel`과 같다. */
   hilevel?: number
+  /**
+   * 방 special 번호 — 원본 `room.special`. 패거리 전용(RONFML)·결혼(RONMAR) 이동 게이트가 패거리 번호·결혼 번호와
+   * 대조한다. 로더는 항상 채우지만 리터럴 픽스처 호환을 위해 선택 필드이며, 소비자는 `?? 0`으로 읽는다. 불변 콘텐츠다.
+   */
+  special?: number
 }
 
 /**

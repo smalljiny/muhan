@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { ExitEdge, RoomNode } from 'shared'
 import { setFlag, XLOCKD, XNOSEE } from './door.js'
-import { RONEPL } from './moveGates.js'
+import { RONEPL, RONFML } from './moveGates.js'
 import type { PresenceJoinContext, PresenceLeaveContext } from './presence.js'
 import {
   tryMove,
@@ -27,6 +27,7 @@ const GATE_STATS = {
   dexterity: 10,
   gender: 1,
   carriedWeight: 0,
+  familyId: 0,
 } as const
 
 // 출구 엣지(4바이트=32비트 flags). name·targetRoomId·세팅 비트만 지정.
@@ -390,6 +391,26 @@ describe('tryMove 게이트 입력 (출발 방·level·class·flags)', () => {
     })
     expect(run(0).ok).toBe(true)
   })
+
+  it('이동자 familyId를 패거리 전용 게이트에 넘긴다(RONFML 방: special과 다르면 거부)', () => {
+    const run = (familyId: number) => {
+      const target = { ...makeRoom(200, [], [], [RONFML]), special: 3 }
+      const source = makeRoom(100, [makeExit('동', 200)], ['me'])
+      const { deps } = makeDeps([source, target])
+      return tryMove(
+        deps,
+        { characterId: 'me', currentRoomId: 100, ...GATE_STATS, familyId },
+        '동',
+        'directional',
+      )
+    }
+    expect(run(4)).toEqual({
+      ok: false,
+      reason: '그곳은 당신이 갈수 없는 곳입니다',
+      stealth: 'not-hidden',
+    })
+    expect(run(3).ok).toBe(true)
+  })
 })
 
 // ── tryMove — 은신 유지 단계 14 (command2.c:467-492, D9) ──────────────────────
@@ -403,6 +424,7 @@ describe('tryMove 은신 유지 단계 (14)', () => {
     dexterity: 17,
     gender: 1,
     carriedWeight: 0,
+    familyId: 0,
   } as const
   const hiddenActor = (over: Partial<TryMoveActor> = {}): TryMoveActor => ({
     characterId: 'me',
