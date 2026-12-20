@@ -161,25 +161,26 @@
   원본 문구로 그린다. 서버 이벤트 유니온이 늘어 PROTOCOL_VERSION을 올린다.
   ```
 
-### [ ] Story 5: 플레이어 사망 통지 순서를 공용 헬퍼로 뽑는다
+### [x] Story 5: 플레이어 사망 통지 순서를 공용 헬퍼로 뽑는다
 - **Type**: refactor
 - **Goal**: health-pulse의 `handleDeath`(healthPulseWiring.ts:160-194)를 `ws/playerDeathNotice.ts`로 옮겨 낙상 사망이 같은 사망 seam·통지 순서를 쓸 수 있게 한다. health-pulse 동작은 바뀌지 않는다(D2).
 - **Tasks**:
-  - [ ] T5.1 — Create ws/playerDeathNotice.ts with notifyPlayerDeath helper
+  - [x] T5.1 — Create ws/playerDeathNotice.ts with notifyPlayerDeath helper
     - 의존: `liveRegistry`(`get`), `firePlayerDeath`, `resolveRoomById`, `sendToCharacter`, `sendToRoom`, `revival`(`resolveCharacterName`·`resolveActorFlags`·`presence`)
     - 인자: `{ characterId, state, room, now }`, `logError`, 로그 접두어 `label`
     - 순서: `firePlayerDeath(state, room, now)`(killer 없음) → 라이브 재조회(없으면 `${label}: 사망 처리 뒤 라이브 엔트리 없음` 로그 후 종료) → 부활 알림 → `inventory:snapshot{death}` → 사망한 방 `world:room` → 부활 문서 `character:stats`. 네 전송은 각각 격리하고 실패 로그는 `${label} 통지 실패(${step})`
-  - [ ] T5.2 — Replace handleDeath in healthPulseWiring.ts with the helper
+  - [x] T5.2 — Replace handleDeath in healthPulseWiring.ts with the helper
     - `label = 'health-pulse'`로 불러 기존 로그 문구를 그대로 유지한다
-  - [ ] T5.3 — Add playerDeathNotice.test.ts for order, isolation, and missing entry
+  - [x] T5.3 — Add playerDeathNotice.test.ts for order, isolation, and missing entry
     - 송신 순서, 한 단계 throw 뒤 나머지 송신, 라이브 엔트리 없음 시 송신 0건과 로그
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/playerDeathNotice.test.ts` 통과
-  - [ ] health-pulse 동작 보존: `pnpm --filter server exec vitest run src/ws/healthPulseWiring.test.ts src/ws/healthPulseLiveWorld.integration.test.ts src/ws/healthPulseLiveWorld.deathDrop.integration.test.ts`가 테스트 파일 수정 없이 통과한다(`git diff --name-only -- 'packages/server/src/ws/healthPulse*.test.ts'` 출력 없음)
-  - [ ] `grep -n 'function handleDeath' packages/server/src/ws/healthPulseWiring.ts`가 출력 없이 exit 1로 끝난다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`·`pnpm --filter server test` 통과
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world` 출력 없음
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 797 이하
+  - [x] `pnpm --filter server exec vitest run src/ws/playerDeathNotice.test.ts` 통과
+  - [x] health-pulse 동작 보존: `pnpm --filter server exec vitest run src/ws/healthPulseWiring.test.ts src/ws/healthPulseLiveWorld.integration.test.ts src/ws/healthPulseLiveWorld.deathDrop.integration.test.ts`가 테스트 파일 수정 없이 통과한다(`git diff --name-only -- 'packages/server/src/ws/healthPulse*.test.ts'` 출력 없음)
+  - [x] `grep -n 'function handleDeath' packages/server/src/ws/healthPulseWiring.ts`가 출력 없이 exit 1로 끝난다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`·`pnpm --filter server test` 통과
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world` 출력 없음
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 797 이하
+- **Done**: 1125ff7aa5324f609f5fc44ad52119ad6ec89b82
 - **Commit**: `refactor(server): 플레이어 사망 통지 순서를 공용 헬퍼로 뽑는다`
 
 ### [ ] Story 6: 낙상 피해 반영과 관찰자 통지 헬퍼를 추가한다

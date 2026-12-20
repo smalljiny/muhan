@@ -7,8 +7,8 @@ import type { EntryLogger } from '../../world/liveCharacterEntry.js'
 import type { ResolveCharacterName } from '../../world/roomTargetResolvers.js'
 import type { StealthRng } from '../../world/worldRng.js'
 import { HIDE_DURATION_SEC, hideSucceeds, hideWaitInterval } from '../../world/stealth.js'
-import { F_ISSET, PBLIND, PINVIS } from '../../world/hexFlags.js'
-import { isInvisibleTo, type ResolveActorFlags } from '../../world/occupantVisibility.js'
+import { F_ISSET, PBLIND } from '../../world/hexFlags.js'
+import type { ResolveActorFlags } from '../../world/occupantVisibility.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { isHiddenActive, setHidden } from '../../character/personalityFlags.js'
 import type { HideCooldowns } from '../hideCooldowns.js'
@@ -16,6 +16,7 @@ import type { PresenceBroadcaster } from '../presenceBroadcaster.js'
 import type { SendToRoom } from '../roomBroadcast.js'
 import { pleaseWaitMessage } from '../castGates.js'
 import { isolateCall, safeLogError } from '../isolate.js'
+import { actorObservedForFlags } from '../observerBroadcast.js'
 import { makeErrorEvent } from '../serverEvent.js'
 
 /**
@@ -71,18 +72,10 @@ function notifyObservers(
       actor: { characterId: actorId, name },
       succeeded,
     }
-    const exclude = new Set([actorId])
-    if (!F_ISSET(actorFlags, PINVIS)) {
-      deps.sendToRoom(room, event, exclude)
-      return
-    }
     deps.sendToRoom(
       room,
-      (observerId) =>
-        isInvisibleTo(actorFlags, deps.resolveActorFlags(observerId), actorId, observerId)
-          ? undefined
-          : event,
-      exclude,
+      actorObservedForFlags(deps.resolveActorFlags, event, actorId, actorFlags),
+      new Set([actorId]),
     )
   })
 }
