@@ -1107,7 +1107,7 @@
       <div class="debt-card">
         <div class="debt-top"><span class="sev">해소 12-21</span><span class="debt-title">world:room 수신자 인지 가시성 — 광원·실명 (닫힘)</span>
           <a class="debt-num" href="https://github.com/smalljiny/muhan/issues/129">#129</a></div>
-        <div class="debt-body">오라클 <code>room.c</code>의 두 게이트 중 점유자 은신·투명 필터는 들어갔습니다(<code>world/occupantVisibility.ts</code>를 방 표시·지목·<code>world:presence</code>·관찰자 통지가 공유). 남은 것은 <strong>광원·실명 게이트</strong>입니다. 오라클은 어두운 방이나 실명 관찰자에게 방 이름·설명·출구를 모두 숨기는데, 포트는 그대로 보여 줍니다. 누락이 테스트 실패가 아니라 정보 과다 노출로 나타나므로 회귀 테스트로 잡히지 않습니다. PDMINV는 영속 필드(#204)는 있지만 켜는 DM 명령이 없어 도달할 수 없습니다.</div>
+        <div class="debt-body">오라클 <code>room.c</code>의 두 게이트 중 점유자 은신·투명 필터는 들어갔습니다(<code>world/occupantVisibility.ts</code>를 방 표시·지목·<code>world:presence</code>·관찰자 통지가 공유). 남아 있던 <strong>광원·실명 게이트</strong>는 PR #316으로 들어갔습니다. 어두운 방이나 실명 관찰자에게는 이름·설명·출구·점유자를 비운 가려진 뷰(<code>obscured</code>)를 보내고, 실제 월드 통합 테스트로 회귀를 막습니다. PDMINV는 영속 필드(#204)는 있지만 켜는 DM 명령이 없어 도달할 수 없습니다.</div>
         <div class="debt-gate">▸ 점유자 투명 필터는 PR #258·#262, 광원·실명 게이트는 PR #316으로 해소 — 실명·어두운 방의 관찰자에게 가려진 뷰(<code>obscured</code>)를 보냄, <code>PROTOCOL_VERSION</code> 43 · PDMINV는 DM 투명 명령(<a href="https://github.com/smalljiny/muhan/issues/206">#206</a>)과 함께 · 후속 <a href="https://github.com/smalljiny/muhan/issues/317">#317</a>(운영)</div>
       </div>
       <div class="debt-card">
@@ -1160,7 +1160,7 @@
   <footer>
     <span>출처: GitHub 이슈 #1~#319 · PR ~#318 (2026-12-21)</span>
     <span>설계 기준: docs/specs/architecture.md (ADR #14)</span>
-    <span>구현 명세: docs/specs/ 33개 문서 · 용어 기준: docs/glossary.md</span>
+    <span>구현 명세: docs/specs/ 34개 문서 · 용어 기준: docs/glossary.md</span>
     <span>SoT는 GitHub 이슈·PR·docs/specs/ — 이 페이지는 그 내용을 정리한 요약이고, M0~M7·CP1~CP3은 이슈 의존 관계에서 도출한 그룹핑입니다</span>
   </footer>
 </div>
