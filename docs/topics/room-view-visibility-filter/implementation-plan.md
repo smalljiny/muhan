@@ -50,29 +50,30 @@
   빈 방으로 그리지 않도록 프로토콜 버전을 올린다.
   ```
 
-### [ ] Story 2: 클라이언트 가려진 방 표시
+### [x] Story 2: 클라이언트 가려진 방 표시
 - **Type**: tdd
 - **Goal**: `obscured`가 있으면 방 패널·봐 로그·`world:room` 로그 줄이 원문 문구만 그리고, 방 알림(`notices`)은 계속 보이게 한다.
 - **Tasks**:
-  - [ ] T2.1 — Write failing client tests for blind and dark room display
+  - [x] T2.1 — Write failing client tests for blind and dark room display
     - `packages/client/src/components/RoomPanel.test.tsx`: `obscured:'blind'`면 "당신은 눈이 멀어 아무것도 볼 수 없습니다."와 "너무 어두워서 볼 수가 없습니다." 두 줄, `'dark'`면 둘째 줄만. 두 경우 모두 방 이름·설명·출구 버튼·사람·사물·몬스터 목록이 없고 `notices`는 보인다.
     - `packages/client/src/components/describeLookEvent.test.ts`: `describeRoom`이 blind면 두 줄을 `\n`으로 이은 문자열, dark면 한 줄(공백·마침표까지 정확히).
     - `packages/client/src/components/describeEvent.test.ts`: `world:room` + `obscured`가 `이름 (#id)` 대신 같은 문구를 낸다. `obscured`가 없으면 지금처럼 `이름 (#id)`.
     - `packages/client/src/components/EventLog.test.tsx`: `world:room`의 두 줄이 줄바꿈을 보존해 그려진다.
     - `packages/client/src/transport/wsClient.test.ts`: 가려진 방 상태에서 `world:presence`(moved-in)가 `occupants`를 고치고, 다음 `world:room`이 목록을 통째로 바꾼다.
-  - [ ] T2.2 — Add shared obscured-room text module for the client
+  - [x] T2.2 — Add shared obscured-room text module for the client
     - 신규 `packages/client/src/components/obscuredRoomText.ts`: 원문 상수 두 개와 `obscuredRoomLines(obscured: 'dark' | 'blind'): readonly string[]`(blind → 두 줄, dark → 한 줄, `room.c:542,544`, D10). 세 표시 지점이 이 함수 하나를 쓴다.
-  - [ ] T2.3 — Render obscured lines in RoomPanel while keeping notices
+  - [x] T2.3 — Render obscured lines in RoomPanel while keeping notices
     - `packages/client/src/components/RoomPanel.tsx`: `room.obscured`가 있으면 문구 줄과 알림만 그리고 나머지 섹션을 건너뛴다.
-  - [ ] T2.4 — Render obscured lines in look log and world:room log line
+  - [x] T2.4 — Render obscured lines in look log and world:room log line
     - `describeLookEvent.ts` `describeRoom`(:26-46), `describeEvent.ts`(:219-221).
-  - [ ] T2.5 — Add world:room to MULTILINE_EVENT_TYPES in EventLog
+  - [x] T2.5 — Add world:room to MULTILINE_EVENT_TYPES in EventLog
     - `packages/client/src/components/EventLog.tsx:40`.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/components/RoomPanel.test.tsx src/components/describeLookEvent.test.ts src/components/describeEvent.test.ts src/components/EventLog.test.tsx src/transport/wsClient.test.ts` 통과, 위 새 케이스 포함
-  - [ ] `grep -c "너무 어두워서 볼 수가 없습니다." packages/client/src/components/obscuredRoomText.ts`가 1 이상, 같은 문구가 `RoomPanel.tsx`·`describeLookEvent.ts`·`describeEvent.ts`에는 리터럴로 없음(`grep -n '너무 어두워서' packages/client/src/components/RoomPanel.tsx packages/client/src/components/describeLookEvent.ts packages/client/src/components/describeEvent.ts`가 exit 1, 출력 없음)
-  - [ ] 기존 방 표시 테스트 회귀 없음: `pnpm --filter client test` 통과
-  - [ ] `pnpm --filter client type-check`·`pnpm --filter client lint` 통과
+  - [x] `pnpm --filter client exec vitest run src/components/RoomPanel.test.tsx src/components/describeLookEvent.test.ts src/components/describeEvent.test.ts src/components/EventLog.test.tsx src/transport/wsClient.test.ts` 통과, 위 새 케이스 포함
+  - [x] `grep -c "너무 어두워서 볼 수가 없습니다." packages/client/src/components/obscuredRoomText.ts`가 1 이상, 같은 문구가 `RoomPanel.tsx`·`describeLookEvent.ts`·`describeEvent.ts`에는 리터럴로 없음(`grep -n '너무 어두워서' packages/client/src/components/RoomPanel.tsx packages/client/src/components/describeLookEvent.ts packages/client/src/components/describeEvent.ts`가 exit 1, 출력 없음)
+  - [x] 기존 방 표시 테스트 회귀 없음: `pnpm --filter client test` 통과
+  - [x] `pnpm --filter client type-check`·`pnpm --filter client lint` 통과
+- **Done**: 3dd0019247e69a9400e3e3cda3c2f2a00a2d7701
 - **Commit**: `feat(client): 어둠·실명으로 가려진 방을 원문 문구로 표시한다`
   ```
   obscured가 있으면 방 패널·봐 로그·world:room 로그 줄이 원본
