@@ -220,31 +220,32 @@
   않는다(원본 display_rom과 같은 끌어오기 방식).
   ```
 
-### [ ] Story 7: 실제 월드 데이터 통합 테스트
+### [x] Story 7: 실제 월드 데이터 통합 테스트
 - **Type**: tdd
 - **Goal**: 실제 `data/world` 그래프와 전체 조립(라우터 디스패치)에서 어둠·광원·종족 예외·실명·방 변화 통지가 스펙대로 동작함을 고정한다(G4).
 - **Tasks**:
-  - [ ] T7.1 — Build a real-world harness with an injectable game hour
+  - [x] T7.1 — Build a real-world harness with an injectable game hour
     - 신규 `packages/server/src/ws/roomSightLiveWorld.integration.test.ts`. `infoLiveWorld.integration.test.ts`의 조립 순서(`createWorldRuntime` → `createLiveWorldWiring` → `buildGameCommandDeps` → `createCommandRegistry`·`dispatch`)를 따르되 그래프는 `loadWorldGraph()`(인자 없음, 실제 `data/world`)로 읽는다.
     - 묶음의 `currentHour`는 테스트가 바꿀 수 있는 클로저로 둔다(기본 0). 기존 하니스들은 12시로 고정돼 있어 쓰지 않는다.
     - 먼저 데이터 전제를 단언한다: 방 226은 RDARKN이고 RDARKR가 아니며, 방 149는 RDARKR다(`hasFlag`).
-  - [ ] T7.2 — Cover dark room entry, torch light, and elf exception
+  - [x] T7.2 — Cover dark room entry, torch light, and elf exception
     - 0시에 226과 출구로 이어진 방(테스트 안에서 그래프로 찾는다)에 인간 캐릭터를 두고 그 출구로 이동 → `world:room.obscured === 'dark'`.
     - 인벤의 LIGHTSOURCE(`shotscur > 0`) 물건을 쥐어 명령으로 쥐고 인자 없는 봐 → `info:result.view.obscured`가 없음.
     - 엘프 캐릭터(`race: ELF`)는 같은 이동에서 `obscured`가 없음.
     - 12시로 바꾸면 인간도 `obscured`가 없음(RDARKN 밤 한정).
-  - [ ] T7.3 — Cover another occupant's light in an RDARKR room
+  - [x] T7.3 — Cover another occupant's light in an RDARKR room
     - 방 149에 횃불을 착용한 다른 캐릭터를 먼저 배치하고, 빛 없는 인간이 149로 들어옴 → `obscured`가 없음.
-  - [ ] T7.4 — Cover blind look and cure
+  - [x] T7.4 — Cover blind look and cure
     - 시드 캐릭터 `statusEffects.blind`(먼 미래 `until`)로 밝은 방에서 인자 없는 봐 → `info:result.view.obscured === 'blind'`. 라이브 문서에 `clearBlind`를 적용한 뒤(레지스트리 문서 교체 API가 없으면 개안술 시전 명령을 쓴다) 봐 → `obscured`가 없음.
-  - [ ] T7.5 — Cover room-changed notification with a blind observer
+  - [x] T7.5 — Cover room-changed notification with a blind observer
     - 실명 관찰자와 일반 관찰자가 함께 있는 방에서 몬스터가 죽어 방 변화 통지가 나감 → 실명 관찰자 몫만 `obscured === 'blind'`, 일반 관찰자 몫은 몬스터가 빠진 기존 뷰.
     - 모든 전송 이벤트를 `serverEventSchema.parse`로 검증한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/roomSightLiveWorld.integration.test.ts` 통과, T7.1~T7.5 케이스 포함
-  - [ ] RED 확인 기록: 게이트를 임시로 끈 상태(`judgeSight`가 늘 `'clear'`)에서 이 파일의 가림 단언이 실패하는 것을 한 번 확인하고 되돌린다(Story 보고에 실패 테스트 이름을 남긴다)
-  - [ ] `git diff --name-only -- data/world legacy/muhan packages/port` 빈 출력
-  - [ ] `pnpm --filter server test`·`pnpm --filter server lint` 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/roomSightLiveWorld.integration.test.ts` 통과, T7.1~T7.5 케이스 포함
+  - [x] RED 확인 기록: 게이트를 임시로 끈 상태(`judgeSight`가 늘 `'clear'`)에서 이 파일의 가림 단언이 실패하는 것을 한 번 확인하고 되돌린다(Story 보고에 실패 테스트 이름을 남긴다)
+  - [x] `git diff --name-only -- data/world legacy/muhan packages/port` 빈 출력
+  - [x] `pnpm --filter server test`·`pnpm --filter server lint` 통과
+- **Done**: b6bb1f2149ee6b49e3e33df6057308d756af2ac7
 - **Commit**: `test(server): 실제 월드 데이터로 방 시야 게이트 통합 테스트를 더한다`
   ```
   밤의 RDARKN 방 진입, 횃불·다른 사람의 빛, 엘프 예외, 실명과 해제,
