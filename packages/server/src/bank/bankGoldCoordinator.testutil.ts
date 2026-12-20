@@ -144,6 +144,7 @@ export function makeBankGoldCoordinator(opts: {
     markCharacterDirty: createMarkCharacterDirty(raw),
     rebaseCharacterSnapshotGold: createRebaseCharacterSnapshotGold(raw, NOOP_LOGGER),
     transactions,
+    logger: NOOP_LOGGER,
   })
 }
 

@@ -108,6 +108,9 @@ describe('BankGoldCoordinator', () => {
   /** 재마킹·release·마이크로태스크 관측 순서. */
   let order: string[]
   let coordinator: BankGoldCoordinator
+  let coordinatorLogger: {
+    error: Mock<(context: Record<string, unknown>, message: string) => void>
+  }
 
   function liveGold(id = CHAR_ID): number | undefined {
     return registry.get(id)?.character.gold
@@ -180,6 +183,7 @@ describe('BankGoldCoordinator', () => {
       })),
     )
     tx = makeFakeTransactions()
+    coordinatorLogger = { error: vi.fn() }
     coordinator = new BankGoldCoordinator({
       liveRegistry: registry,
       fence: { openFence: openFenceSpy },
@@ -193,6 +197,7 @@ describe('BankGoldCoordinator', () => {
         return coordinatorRebase(id, pending, gold)
       },
       transactions: { deposit: tx.deposit, withdraw: tx.withdraw },
+      logger: coordinatorLogger,
     })
     registerLive(makeCharacter({ _id: CHAR_ID, gold: 1000 }))
   })
@@ -469,21 +474,52 @@ describe('BankGoldCoordinator', () => {
     )
   })
 
-  describe('gold를 읽을 수 없는 보류 스냅샷', () => {
-    it('입금 abort 환불을 rebase 헬퍼에 넘겨 검증 실패로 남기고 마킹하지 않는다', async () => {
+  describe('금화를 반영할 수 없는 보류 스냅샷', () => {
+    it.each([
+      { name: 'gold 키 없음', snapshot: { hpCurrent: 7 } },
+      { name: 'gold 타입 손상', snapshot: { hpCurrent: 7, gold: 'broken' } },
+    ])(
+      '$name — 입금 abort 환불은 스냅샷을 그대로 두고 error 1건을 남긴다',
+      async ({ snapshot }) => {
+        const g = gate()
+        tx.control.gate = g.promise
+        const result = coordinator.deposit(CHAR_ID, BANK_ID, 300)
+        await barrier()
+        registry.remove(CHAR_ID)
+        engine.markDirty('characters', CHAR_ID, snapshot)
+        rawMarkDirty.mockClear()
+
+        g.open()
+        await expect(result).rejects.toThrow('보류 스냅샷의 gold를 읽을 수 없습니다')
+
+        expect(order).toEqual(['release'])
+        expect(rawMarkDirty).not.toHaveBeenCalled()
+        expect(engine.peekPending('characters', CHAR_ID)).toEqual(snapshot)
+        expect(coordinatorLogger.error).toHaveBeenCalledTimes(1)
+        expect(coordinatorLogger.error).toHaveBeenCalledWith(
+          { characterId: CHAR_ID, reason: 'deposit-refund', delta: 300 },
+          expect.any(String),
+        )
+      },
+    )
+
+    it('출금 커밋 크레딧도 gold 키 없는 스냅샷이면 반영하지 않고 error를 남긴다', async () => {
       const g = gate()
       tx.control.gate = g.promise
-      const result = coordinator.deposit(CHAR_ID, BANK_ID, 300)
+      tx.control.afterSupply = () => {
+        registry.remove(CHAR_ID)
+        engine.markDirty('characters', CHAR_ID, { hpCurrent: 7 })
+      }
+      const result = coordinator.withdraw(CHAR_ID, BANK_ID, 300)
       await barrier()
-      registry.remove(CHAR_ID)
-      engine.markDirty('characters', CHAR_ID, { _id: CHAR_ID, gold: 'broken' })
-      rawMarkDirty.mockClear()
-
       g.open()
-      await expect(result).rejects.toThrow('보류 스냅샷의 gold를 읽을 수 없습니다')
+      await result
 
-      expect(order).toEqual(['rebase', 'release', 'microtask'])
-      expect(rawMarkDirty).not.toHaveBeenCalled()
+      expect(engine.peekPending('characters', CHAR_ID)).toEqual({ hpCurrent: 7 })
+      expect(coordinatorLogger.error).toHaveBeenCalledWith(
+        { characterId: CHAR_ID, reason: 'withdraw-credit', delta: 300 },
+        expect.any(String),
+      )
     })
   })
 

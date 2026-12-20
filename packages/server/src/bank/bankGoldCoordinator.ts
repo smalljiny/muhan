@@ -4,6 +4,7 @@ import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacte
 import type {
   MarkCharacterDirty,
   RebaseCharacterSnapshotGold,
+  RebaseLogger,
 } from '../world/markCharacterDirty.js'
 import {
   assertDocumentId,
@@ -69,6 +70,8 @@ export interface BankGoldCoordinatorDeps {
   readonly markCharacterDirty: MarkCharacterDirty
   readonly rebaseCharacterSnapshotGold: RebaseCharacterSnapshotGold
   readonly transactions: Pick<BankTransactionService, 'deposit' | 'withdraw'>
+  /** 보류 스냅샷에 환불·크레딧을 반영하지 못했을 때 error를 남긴다(console 금지). */
+  readonly logger: RebaseLogger
 }
 
 /** 한 시점의 기준 문서(§3.4 표의 세 행). */
@@ -132,7 +135,7 @@ export class BankGoldCoordinator {
           this.requireBaseGold(characterId),
         ),
       () => this.remarkLiveBase(characterId),
-      () => this.applyToBase(characterId, amount),
+      () => this.applyToBase(characterId, amount, 'deposit-refund'),
     )
   }
 
@@ -150,7 +153,7 @@ export class BankGoldCoordinator {
           amount,
           () => this.requireBaseGold(characterId) + amount,
         ),
-      () => this.applyToBase(characterId, amount),
+      () => this.applyToBase(characterId, amount, 'withdraw-credit'),
       () => this.remarkLiveBase(characterId),
     )
   }
@@ -223,20 +226,28 @@ export class BankGoldCoordinator {
 
   /**
    * 반영 시점의 기준 문서 gold에 delta를 더해 재마킹한다(입금 환불·출금 크레딧). 보류 스냅샷이면
-   * gold만 바꿔 rebase한다. 기준 문서가 없으면 아무것도 하지 않는다.
+   * gold만 바꿔 rebase한다. 기준 문서가 없으면 아무것도 하지 않는다(DB가 이미 트랜잭션 값이다).
+   * 보류 스냅샷의 gold를 읽지 못했거나 rebase가 검증에 실패하면 스냅샷은 그대로 두고 error를 남긴다
+   * — 반영하지 못한 금화(방향·amt)가 조용히 사라지지 않게 한다.
    */
-  private applyToBase(characterId: string, delta: number): void {
+  private applyToBase(
+    characterId: string,
+    delta: number,
+    reason: 'deposit-refund' | 'withdraw-credit',
+  ): void {
     const base = this.resolveBase(characterId)
     if (base.kind === 'live') {
       this.deps.markCharacterDirty(characterId, this.registerLiveGold(base.live, delta))
       return
     }
-    if (base.kind === 'pending') {
-      // gold를 읽지 못한 스냅샷도 헬퍼에 넘긴다 — 스키마 검증이 실패해 error 로그를 남긴다(조용한 유실 금지).
-      this.deps.rebaseCharacterSnapshotGold(
-        characterId,
-        base.pending,
-        (base.gold ?? Number.NaN) + delta,
+    if (base.kind !== 'pending') return
+    const rebased =
+      base.gold !== undefined &&
+      this.deps.rebaseCharacterSnapshotGold(characterId, base.pending, base.gold + delta)
+    if (!rebased) {
+      this.deps.logger.error(
+        { characterId, reason, delta },
+        'BankGoldCoordinator: 보류 스냅샷에 금화를 반영하지 못했다 — 스냅샷은 그대로 둔다',
       )
     }
   }
