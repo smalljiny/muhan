@@ -95,9 +95,8 @@ info:result { action: 'whois',   name, gender: 'male'|'female', level: int≥1, 
 |---|---|---|---|
 | 1 | 라이브·방 해석 실패 | `error{internal}` | — |
 | 2 | 관찰자 실명(PBLIND) | "당신은 눈이 멀어 있습니다!" | c5:380 |
-| 3 | 라이브 레지스트리 열람 불가(W12) | `error{internal}` | — |
-| 4 | 배치 판정: 거르기 **전** 라이브 엔트리 수가 30 초과이고 `long`이 아니면 `compact`, 아니면 `wide` | — | c5:385-390 |
-| 5 | 엔트리마다 같은 `now`로 P-flag를 합성해 가시성(아래 표)으로 거른다 | `info:result{action:'who'}` | c5:427-442 |
+| 3 | 배치 판정: 거르기 **전** 라이브 엔트리 수가 30 초과이고 `long`이 아니면 `compact`, 아니면 `wide` | — | c5:385-390 |
+| 4 | 엔트리마다 같은 `now`로 P-flag를 합성해 가시성(아래 표)으로 거른다 | `info:result{action:'who'}` | c5:427-442 |
 
 - 접속자 집합은 라이브 레지스트리 전체(link-dead 포함, W2)이고 순서는 레지스트리 삽입 순(진입 순, W3)이다.
 - `marked`(`(*)`)는 대상이 PDMINV 또는 PINVIS면 켠다(c5:441-442). 보이는 행에만 붙는다.
@@ -109,12 +108,11 @@ info:result { action: 'whois',   name, gender: 'male'|'female', level: int≥1, 
 |---|---|---|---|
 | 1 | 라이브·방 해석 실패 | `error{internal}` | — |
 | 2 | `target === ''`(관찰자가 실명이어도 이 문구) | "누구를 검색하시려구요?" | c5:512-513 |
-| 3 | 라이브 레지스트리 열람 불가(W12) | `error{internal}` | — |
-| 4 | 이름으로 찾지 못함 | "현재 이용중이 아닙니다." | c5:517-522 |
-| 5 | 대상 PDMINV, 관찰자 PBLIND, 또는 대상 PINVIS이고 관찰자에 PDINVI 없음 | "현재 이용중이 아닙니다." | c5:520-522 |
-| 6 | 그 밖 | `info:result{action:'whois'}` | c5:527-536 |
+| 3 | 이름으로 찾지 못함 | "현재 이용중이 아닙니다." | c5:517-522 |
+| 4 | 대상 PDMINV, 관찰자 PBLIND, 또는 대상 PINVIS이고 관찰자에 PDINVI 없음 | "현재 이용중이 아닙니다." | c5:520-522 |
+| 5 | 그 밖 | `info:result{action:'whois'}` | c5:527-536 |
 
-- 4·5단계는 원본이 한 조건식으로 같은 문구를 내므로 순서가 결과에 영향이 없다(W8).
+- 3·4단계는 원본이 한 조건식으로 같은 문구를 내므로 순서가 결과에 영향이 없다(W8).
 - `gender`는 `character.gender === MALE`(1)이면 `male`, 그 밖(2·없음)은 `female`이다(원본 PMALES가 없으면 여, c5:531).
 
 ## 판정
@@ -231,7 +229,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 | W9 이름 비교 | ASCII A-Z만 접은 완전 일치, 첫 일치 | 계획 P4. 토크나이저 `lowercizeAscii`와 같은 범위다 |
 | W10 표시 표 노출 경로 | `naming/characterLabels.ts`를 protocol 배럴에서 재노출 | 계획 P1. 브라우저 클라이언트는 `node:fs`를 끌어오지 않는 `shared/protocol`로만 값을 import한다 |
 | W11 사용자검색 이름 상한(클라이언트) | `WHOIS_TARGET_MAX = 40`을 따로 두고 `clientCommandSchema`와 교차 단언 | 계획 P5. `CHARACTER_NAME_MAX`는 TS2308 충돌 때문에 protocol 배럴에 없다 |
-| W12 라이브 레지스트리 열람 | `infoWhoCommand.ts`의 `listLive`가 `liveRegistry`에 `list`가 있는지 런타임에 확인하고, 없으면 `error{internal}` | `InfoHandlerDeps.liveRegistry`가 시전 묶음의 `Pick<…, 'get' \| 'register'>`라 타입에 `list`가 없다. 병렬 토픽 충돌을 피하려 `infoDeps.ts`·`commandRegistryDeps.ts`를 바꾸지 않았다. 프로덕션은 실제 레지스트리를 넘기고 통합 테스트가 이 경로를 확인한다. 정리 후보: 타입에 `list`를 넣고 가드를 지운다 |
+| W12 라이브 레지스트리 열람 | `InfoHandlerDeps.liveRegistry`가 `list`를 싣는다. 출처인 시전·공격 묶음(`AttackHandlerDeps`)과 공유 부품(`HideWiringParts`)의 `liveRegistry` Pick에 `list`를 더하는 타입만의 변경이고, 조립 모듈(`liveWorldWiring.ts`·`infoDeps.ts`·`commandRegistryDeps.ts`)은 그대로다 | 조립이 이미 같은 실제 레지스트리 인스턴스(`bundle.liveRegistry`)를 넘겨 런타임 동작은 바뀌지 않는다. 런타임 가드보다 타입으로 보장하는 편이 조립 오류를 컴파일 시점에 잡는다 |
 
 ## 관련 문서
 

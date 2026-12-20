@@ -10,9 +10,8 @@ import {
   whoLayout,
 } from '../../info/whoList.js'
 import { F_ISSET, PBLIND } from '../../world/hexFlags.js'
-import type { LiveCharacter, LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
+import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { InfoHandlerDeps } from '../infoDeps.js'
-import { makeErrorEvent } from '../serverEvent.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
 
@@ -33,25 +32,6 @@ type WhoCommand = Extract<ClientCommand, { type: 'info:query'; action: 'who' }>
 type WhoisCommand = Extract<ClientCommand, { type: 'info:query'; action: 'whois' }>
 type WhoPlayer = Extract<ServerEvent, { type: 'info:result'; action: 'who' }>['players'][number]
 
-/**
- * 라이브 접속자 전체를 진입 순으로 읽는다. 없으면 undefined(조립 오류).
- *
- * `InfoHandlerDeps.liveRegistry`는 시전 묶음의 `Pick<LiveCharacterRegistry, 'get' | 'register'>`라 타입에
- * `list`가 없다. 프로덕션(`liveWorldWiring`의 `bundle.liveRegistry`)과 테스트 하네스 모두 실제 레지스트리
- * 인스턴스를 넘기므로 런타임에 `list`가 있다. 조립 모듈(`infoDeps.ts`·`commandRegistryDeps.ts`)을 바꾸지
- * 않으려고 여기서 확인 후 좁힌다. 병렬 토픽(info-look-target) 병합 뒤 `InfoHandlerDeps.liveRegistry`에
- * `list`를 넣으면 이 가드와 `registryUnavailable`을 지운다.
- */
-function listLive(registry: object): readonly LiveCharacter[] | undefined {
-  if (!('list' in registry) || typeof registry.list !== 'function') return undefined
-  return (registry as Pick<LiveCharacterRegistry, 'list'>).list()
-}
-
-/** 레지스트리를 열람하지 못할 때의 조립 오류(`resolveLiveScope`와 같은 error{internal}). */
-function registryUnavailable(correlationId: string | undefined): HandlerResult {
-  return makeErrorEvent('internal', '라이브 접속자 목록을 읽을 수 없습니다', correlationId)
-}
-
 /** 누구 — 실명 → 배치 판정 → 가시성 거르기(원본 who, command5.c:367). */
 export function runWho(
   deps: InfoHandlerDeps,
@@ -62,8 +42,7 @@ export function runWho(
   const observerFlags = composeCharacterFlags(live.character, now)
   if (F_ISSET(observerFlags, PBLIND)) return ruleRejected(INFO_MESSAGES.whoBlind, command.id)
   const observer = { id: live.character._id, class: live.character.class, flags: observerFlags }
-  const entries = listLive(deps.liveRegistry)
-  if (entries === undefined) return registryUnavailable(command.id)
+  const entries = deps.liveRegistry.list()
   // 배치는 거르기 전 전체 수로 정한다(c5:385-390).
   const layout = whoLayout(entries.length, command.long)
   const players: WhoPlayer[] = []
@@ -91,9 +70,7 @@ export function runWhois(
   command: WhoisCommand,
 ): HandlerResult {
   if (command.target === '') return ruleRejected(INFO_MESSAGES.whoisMissingTarget, command.id)
-  const entries = listLive(deps.liveRegistry)
-  if (entries === undefined) return registryUnavailable(command.id)
-  const target = findWhoTarget(entries, command.target, (e) => e.character.name)
+  const target = findWhoTarget(deps.liveRegistry.list(), command.target, (e) => e.character.name)
   if (target === undefined) return ruleRejected(INFO_MESSAGES.whoisNotFound, command.id)
   const observerFlags = composeCharacterFlags(live.character, now)
   const targetFlags = composeCharacterFlags(target.character, now)

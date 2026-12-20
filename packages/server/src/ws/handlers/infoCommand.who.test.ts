@@ -3,8 +3,7 @@ import { SPELL_NO, type Character } from 'shared'
 import { DM, SUB_DM } from '../../combat/constants.js'
 import { INFO_MESSAGES } from '../../info/messages.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
-import { createInfoHandler } from './infoCommand.js'
-import { actor, NOW, ruleError, setupInfo } from './infoCommand.testutil.js'
+import { NOW, ruleError, setupInfo } from './infoCommand.testutil.js'
 
 /**
  * info:query 누구(who, command5.c:367)·사용자검색(whois, command5.c:503) — info-who-list 스펙 §3.2·§3.3.
@@ -258,22 +257,5 @@ describe('사용자검색 whois — 결과', () => {
 
     const [event] = h.run({ action: 'whois', target: '무한도사' })
     expect(event).toMatchObject({ action: 'whois', name: '무한도사' })
-  })
-})
-
-describe('누구·사용자검색 — 레지스트리 열람 불가(조립 오류)', () => {
-  it.each([
-    { action: 'who', long: false },
-    { action: 'whois', target: 'Alice' },
-  ] as const)('liveRegistry에 list가 없으면 error{internal}이다: %o', (query) => {
-    const h = setupInfo({ others: [person('char-2', 'Alice')] })
-    const registry = h.infoDeps.liveRegistry
-    const handler = createInfoHandler({
-      ...h.infoDeps,
-      liveRegistry: { get: (id) => registry.get(id), register: (e) => registry.register(e) },
-    })
-
-    const result = handler({ type: 'info:query', id: 'q1', ...query }, actor)
-    expect(result).toMatchObject({ type: 'error', code: 'internal', correlationId: 'q1' })
   })
 })
