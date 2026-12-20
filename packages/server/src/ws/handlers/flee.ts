@@ -1,5 +1,6 @@
 import {
   StatIndex,
+  effectiveStatsAt,
   type Character,
   type ClientCommand,
   type ExitEdge,
@@ -189,7 +190,7 @@ export function runFlee(deps: FleeHandlerDeps, characterId: string, now: number)
         flags,
         gender: character.gender,
         carriedWeight: carryState(live, flags).weightCarried,
-        dexterity: character.stats[StatIndex.dexterity],
+        dexterity: effectiveStatsAt(character, now)[StatIndex.dexterity],
       },
       currentHour: deps.tryMoveDeps.currentHour(),
     },

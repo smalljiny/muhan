@@ -64,7 +64,7 @@ export type MoveActor = {
  * familyId는 `family?.id ?? 0`(패거리 전용 게이트)이다.
  * `MoveActor` 자체는 넓히지 않는다(presence 방송·사망 재배치·부활 통지는 게이트를 타지 않는다).
  * 상위 타입이라 방송·훅 seam에 그대로 넘어간다. flags는 호출부가 `composeCharacterFlags`로 합성한다.
- * dexterity는 캐릭터 기본 스탯 원값(`stats[dexterity]`)이다 — 은신 유지 굴림이 `bonusOf`로 바꾼다(D6).
+ * dexterity는 캐릭터 유효 민첩(`effectiveStatsAt`)이다 — 은신 유지 굴림이 `bonusOf`로 바꾼다(D6).
  * hpCurrent·fallResistance는 등반 낙상 단계(13)가 읽는다 — hpCurrent는 이동 시각 전투상태 hp(세션 중 hp 권위, D11),
  * fallResistance는 `fallResistance(dex, inventory)`(climb.ts) 결과를 돌려주는 지연 계산이다. 등반 단계가 발동하는
  * 출구에서만 불린다.
@@ -262,7 +262,7 @@ function runClimbStep(deps: TryMoveDeps, actor: TryMoveActor, exit: ExitEdge): C
 /**
  * 은신 유지 단계(14, command2.c:467-492) — 굴림 자격·은신 여부를 `resolveMoveStealth`로 판정하고,
  * 은신을 잃으면(`lost-roll`·`lost-ineligible`) 출발 방 점유 중에 해제 seam을 1회 부른다. 이동은 계속한다.
- * PHIDDN·PBLIND는 호출부가 합성한 flags에서, dex 보너스는 기본 스탯 원값의 `bonusOf`로 읽는다(D6).
+ * PHIDDN·PBLIND는 호출부가 합성한 flags에서, dex 보너스는 유효 민첩의 `bonusOf`로 읽는다(D6).
  */
 function runStealthStep(deps: TryMoveDeps, actor: TryMoveActor): MoveStealthOutcome {
   const outcome = resolveMoveStealth(

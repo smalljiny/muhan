@@ -1,4 +1,4 @@
-import { StatIndex, type ClientCommand, type ServerEvent } from 'shared'
+import { StatIndex, effectiveStatsAt, type ClientCommand, type ServerEvent } from 'shared'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
 import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
@@ -78,7 +78,7 @@ export type MoveBaseDeps = Omit<MoveHandlerDeps, 'fall' | 'tryMoveDeps'> & {
  * 방향 별칭·단축키 해석은 클라이언트 책임이라(D-B) 서버는 해석된 최종 `direction` 문자열만 받아
  * mode를 `directional`로 고정한다(flee/sneak/named를 노출하지 않는다).
  *
- * 이동 게이트가 읽는 값: 라이브 문서의 level·class·성별(`gender`, 미설정은 남성 아님)·`stats[dexterity]`,
+ * 이동 게이트가 읽는 값: 라이브 문서의 level·class·성별(`gender`, 미설정은 남성 아님)·유효 민첩(`effectiveStatsAt`),
  * `deps.now()` 시각으로 1회 합성한 P-flag(침묵·비행·경비), 라이브 인벤토리 `carryState(live, flags).weightCarried`
  * 소지 무게(무소지 게이트, 오라클 `weight_ply`), 패거리 번호 `family?.id ?? 0`(패거리 전용 게이트)이다.
  *
@@ -148,7 +148,7 @@ export function createMoveHandler(deps: MoveHandlerDeps): CommandHandler {
       state,
     })
     if (isolated !== undefined) return isolated
-    const moveActor = buildMoveActor(actor.characterId, live, flags, state)
+    const moveActor = buildMoveActor(actor.characterId, live, flags, state, now)
 
     // (4) 통합 이동 — mode는 directional 고정(D-B). tryMove가 점유자 재배치·방송·훅·낙상 반영을 담당한다.
     const result = tryMove(deps.tryMoveDeps, moveActor, command.direction, 'directional')
@@ -188,14 +188,18 @@ function isolateMissingCombatState(
   return makeErrorEvent('internal', '캐릭터 전투 상태를 찾을 수 없습니다', command.id)
 }
 
-/** 이동자 조립 — hp는 전투상태 우선, 낙상 저항은 등반 단계가 발동할 때만 계산하는 지연 값이다. */
+/**
+ * 이동자 조립 — hp는 전투상태 우선, 낙상 저항은 등반 단계가 발동할 때만 계산하는 지연 값이다. 민첩은 `now`
+ * 시각의 유효 민첩(`effectiveStatsAt`, 활성 자기 강화 기술 가산 포함)이다.
+ */
 function buildMoveActor(
   characterId: string,
   live: LiveCharacter,
   flags: string,
   state: PlayerCombatState | undefined,
+  now: number,
 ): TryMoveActor {
-  const dexterity = live.character.stats[StatIndex.dexterity]
+  const dexterity = effectiveStatsAt(live.character, now)[StatIndex.dexterity]
   return {
     characterId,
     currentRoomId: live.character.currentRoom,

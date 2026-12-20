@@ -1,4 +1,11 @@
-import { StatIndex, bonusOf, type ClientCommand, type RoomNode, type ServerEvent } from 'shared'
+import {
+  StatIndex,
+  bonusOf,
+  effectiveStatsAt,
+  type ClientCommand,
+  type RoomNode,
+  type ServerEvent,
+} from 'shared'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
 import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
@@ -88,8 +95,8 @@ function notifyObservers(
  *      (`misc.c:734-742`, `pleaseWaitMessage`)로 거부한다. 통과하면 **굴림 전에** 대기를 소모한다 —
  *      실패한 시도도 대기를 쓴다(THIEF·ASSASSIN·RANGER 5초, 그 밖 15초).
  *   2. 클래스·전투·침묵 검사 없음 — 누구나 시도한다.
- *   3. 성공률(`command5.c:765-780`) — `world/stealth.ts` `hideSucceeds`. dex는 캐릭터 기본 스탯
- *      `stats[dexterity]`를 `bonusOf`로 바꾼다(D6, 도망 관례). 실명(PBLIND)은 클래스 식 뒤 상한 20(D7).
+ *   3. 성공률(`command5.c:765-780`) — `world/stealth.ts` `hideSucceeds`. dex는 `now` 시각의 유효 민첩
+ *      (`effectiveStatsAt`)을 `bonusOf`로 바꾼다(D6, 도망 관례). 실명(PBLIND)은 클래스 식 뒤 상한 20(D7).
  *   4. 굴림(`command5.c:782-796`) — 성공이면 은신을 `now + 300`까지 켠다(D5 — 원본 만료 기준 "마지막 hide
  *      시도 + 300"과 동치). 실패면 끈다(이미 숨어 있었어도). 직전 은신이 없거나 만료면 쓰지 않는다.
  *   5. 통지 — 본인 `world:hid{succeeded}`(반환), 방 관찰자 `world:hideObserved{succeeded}`.
@@ -137,7 +144,7 @@ export function createHideHandler(deps: HideHandlerDeps): CommandHandler {
       {
         class: character.class,
         level: character.level,
-        dexBonus: bonusOf(character.stats[StatIndex.dexterity]),
+        dexBonus: bonusOf(effectiveStatsAt(character, now)[StatIndex.dexterity]),
         blind: F_ISSET(flags, PBLIND),
       },
       deps.stealthRng(),

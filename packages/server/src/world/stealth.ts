@@ -15,7 +15,7 @@ import type { StealthRng } from './worldRng.js'
  *     대상이 아닌 숨은 이동자(INVINCIBLE 9·RANGER 포함)는 굴림 없이 은신을 잃는다.
  *   - `player.c:447-450` update_ply 만료 — 마지막 hide 후 300초.
  *
- * D6: dex 보너스 출처(`stats[dexterity]` + `bonusOf`)는 호출부가 정한다. 여기서는 `dexBonus`를 받기만 한다.
+ * D6: dex 보너스 출처(유효 민첩 `effectiveStatsAt` + `bonusOf`)는 호출부가 정한다. 여기서는 `dexBonus`를 받기만 한다.
  * D7: 실명(PBLIND) 상한 20은 클래스 식 **뒤에** 적용한다. 그래서 RANGER의 100 초과 값도 20으로 잘린다.
  *
  * move() 실패 분기 안의 MBLOCK 루프는 원본에서 도달 불가라 옮기지 않는다(스펙 §1.1, D1).

@@ -145,38 +145,39 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 3: 비트 투영과 전투 조립 능력치(flags 경로)
+### [x] Story 3: 비트 투영과 전투 조립 능력치(flags 경로)
 - **Type**: tdd
 - **Goal**: `projectBuffFlags`가 PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)를 세우고, `buildStatContext`·`toPlayerCombatState`가 비트에서 가산을 골라 AC·THAC0·소지 한도·힘·지식·신앙심·민첩에 반영한다. 살기충전 −3은 `computeThaco` 클램프 뒤에 더한다(D3·D5·D13, §3.4 flags 행).
 - **Tasks**:
-  - [ ] T3.1 — Add the five self-buff bit constants to world/hexFlags.ts
+  - [x] T3.1 — Add the five self-buff bit constants to world/hexFlags.ts
     - `PHASTE = 19`·`PPRAYD = 22`·`PPOWER = 52`·`PSLAYE = 53`·`PMEDIT = 54`(`mtype.h:364·367·397-399`). P-flag 상수 구역(`PUPDMG = 59` 근처)에 둔다. `hexFlags.test.ts`가 P-flag 값을 열거하면 다섯 값을 더한다.
-  - [ ] T3.2 — Write failing tests for the self-buff bits and the ownership partition
+  - [x] T3.2 — Write failing tests for the self-buff bits and the ownership partition
     - 새 `magic/buffEffects.selfBuff.test.ts`: 기술마다 활성이면 대응 비트만 서고, `until: null`·정리 전 만료값이면 서지 않는다. 다섯 개 동시 활성에서 다섯 비트가 모두 선다.
     - `character/flags.test.ts`(테스트 파일만 수정, `flags.ts`는 동결): buff 변환 소유 비트 목록에 19·22·52·53·54를 더하고, "전체 활성" 픽스처에 `selfBuffs` 다섯 개 활성을 더해 파티션(서로소) 단언이 새 비트를 포함하게 한다. "selfBuffs만 뺀 전체 활성"에서 다섯 비트가 서지 않는 케이스를 더한다(PUPDMG 선례).
-  - [ ] T3.3 — Write failing projection tests for stat context, combat state, and carry
+  - [x] T3.3 — Write failing projection tests for stat context, combat state, and carry
     - 새 `combat/selfBuffProjection.test.ts`. 같은 캐릭터·장비로 flags만 바꿔 비교한다.
       - PHASTE: `buildStatContext(...).effectiveDexterity` = base + 15, `armor`가 `computeAc(유효 민첩 컨텍스트)`와 같고 base 컨텍스트 값과 다르다(민첩 보너스가 달라지는 base를 고른다), `state.dexterity` = base + 15.
       - PPOWER: `effectiveStrength` = base + 3, `thaco`가 `computeThaco(유효 힘 컨텍스트)`와 같다, `carryState(live, flags)`의 최대 소지 무게가 유효 힘의 `maxWeight`와 같다.
       - PMEDIT: `state.effectiveIntelligence` = base + 3. PPRAYD: `state.piety` = base + 5.
       - PSLAYE: `state.thaco` = `computeThaco(ctx) − 3`. `computeThaco`가 하한 클램프에 걸리는 캐릭터에서도 결과가 클램프 값 − 3이다(D5, 원본 c9:357).
       - flags `''`(활성 없음): 모든 필드가 지금 구현과 같다 — base 값으로 만든 기대 객체와 `toEqual`.
-  - [ ] T3.4 — Implement combat/selfBuffModifiers.ts
+  - [x] T3.4 — Implement combat/selfBuffModifiers.ts
     - `SELF_BUFF_FLAG: Readonly<Record<SelfBuffSkill, number>>`(기술 → 비트), `selfBuffSkillsFromFlags(flags)`, `selfBuffStatModifiers(flags): readonly StatModifier[]`(shared `selfBuffStatModifiers`에 위임 — 가산 값은 shared 규칙 표 단일 출처), `selfBuffThacoDelta(flags)`, `effectiveStatFromFlags(base, stat, flags)`. import는 `shared`와 `world/hexFlags.js`만 쓴다(`magic/`을 import하지 않아 순환이 없다).
-  - [ ] T3.5 — Project the bits in buffEffects and compose modifiers in the assembly path
+  - [x] T3.5 — Project the bits in buffEffects and compose modifiers in the assembly path
     - `magic/buffEffects.ts` `projectBuffFlags`: PUPDMG 줄 바로 뒤에 `SELF_BUFF_FLAG`를 순회해 `isSelfBuffActive`면 비트를 세운다. JSDoc에 한 줄을 더한다.
     - `combat/buildStatContext.ts:41-42`: `effectiveStat`로 힘·민첩을 합성한다. 머리 주석 D1("수정 항 0개")을 "자기 강화 기술 비트에서 가산을 고른다(class-self-buff-skills D3)"로 고친다.
     - `combat/playerState.ts:160-163`: `effectiveIntelligence`·`piety`를 같은 방식으로, `thaco: computeThaco(effectiveContext) + selfBuffThacoDelta(flags)`. `:33`·`:65`·`:159`의 "base == effective" 주석을 고친다.
     - `combat/assemblePlayerCombatState.ts` 머리 D1 주석을 같은 내용으로 고친다(코드 변경 없음).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test`가 exit 0이고 `buffEffects.selfBuff.test.ts`·`selfBuffProjection.test.ts`·`flags.test.ts`의 새 케이스가 통과한다
-  - [ ] 회귀(버프 없음 = 기존 값) — `git diff --exit-code --name-only "$BASE" -- packages/server/src/combat/buildStatContext.test.ts packages/server/src/combat/playerState.test.ts packages/server/src/combat/assemblePlayerCombatState.test.ts packages/server/src/combat/assemblePlayerCombatState.upDmg.test.ts packages/server/src/items/carryState.test.ts packages/server/src/magic/buffEffects.test.ts`가 exit 0이고 출력이 없으며, 이 파일들은 모두 통과한다
-  - [ ] `git diff --exit-code --name-only "$BASE" -- packages/server/src/character/flags.ts`가 exit 0이고 출력이 없다(비트는 `buffEffects.ts`가 세운다)
-  - [ ] `grep -nE "from '\.\./magic/" packages/server/src/combat/selfBuffModifiers.ts`가 exit 1이고 출력이 없다
-  - [ ] `wc -l packages/server/src/magic/buffEffects.ts packages/server/src/combat/playerState.ts`의 두 값이 각각 800 미만이다
-  - [ ] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter server test`가 exit 0이고 `buffEffects.selfBuff.test.ts`·`selfBuffProjection.test.ts`·`flags.test.ts`의 새 케이스가 통과한다
+  - [x] 회귀(버프 없음 = 기존 값) — `git diff --exit-code --name-only "$BASE" -- packages/server/src/combat/buildStatContext.test.ts packages/server/src/combat/playerState.test.ts packages/server/src/combat/assemblePlayerCombatState.test.ts packages/server/src/combat/assemblePlayerCombatState.upDmg.test.ts packages/server/src/items/carryState.test.ts packages/server/src/magic/buffEffects.test.ts`가 exit 0이고 출력이 없으며, 이 파일들은 모두 통과한다
+  - [x] `git diff --exit-code --name-only "$BASE" -- packages/server/src/character/flags.ts`가 exit 0이고 출력이 없다(비트는 `buffEffects.ts`가 세운다)
+  - [x] `grep -nE "from '\.\./magic/" packages/server/src/combat/selfBuffModifiers.ts`가 exit 1이고 출력이 없다
+  - [x] `wc -l packages/server/src/magic/buffEffects.ts packages/server/src/combat/playerState.ts`의 두 값이 각각 800 미만이다
+  - [x] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+- **Done**: 7eaeb4e0696e60946852dfd6a2bf6383c4ab3fe1
 - **Commit**: `feat(server): 자기 강화 기술을 비트와 전투 조립 능력치로 투영한다`
   ```
   활성 기술마다 PHASTE·PPRAYD·PPOWER·PSLAYE·PMEDIT 비트를 세우고, 시각을

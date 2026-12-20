@@ -1,4 +1,4 @@
-import { StatIndex, bonusOf } from 'shared'
+import { StatIndex, bonusOf, effectiveStatsAt } from 'shared'
 import { picklock, picklockChance } from '../../world/door.js'
 import type { ActorContext } from '../actorContext.js'
 import { pleaseWaitMessage } from '../castGates.js'
@@ -50,7 +50,7 @@ export function runPick(
     {
       class: character.class,
       level: character.level,
-      dexBonus: bonusOf(character.stats[StatIndex.dexterity]),
+      dexBonus: bonusOf(effectiveStatsAt(character, now)[StatIndex.dexterity]),
     },
     exit.flags,
   )
