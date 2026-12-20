@@ -107,38 +107,39 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 2: chat:emote를 chat:action·chat:acted 와이어로 교체
+### [x] Story 2: chat:emote를 chat:action·chat:acted 와이어로 교체
 - **Type**: tdd
 - **Goal**: `chat:emote`를 지우고 `chat:action{action, target?, ordinal?, text?, id?}`과 `chat:acted`를 신설하며, `chat:said.channel`·서버 `ChannelDeliveryContext.channel`·`CHANNEL_METADATA`에서 `emote`를 뺀다. `PROTOCOL_VERSION`을 `BASE_V + 1`로 올린다(G1, D2·D3·D17).
 - **Tasks**:
-  - [ ] T2.1 — Write failing schema tests for chat:action and chat:acted
+  - [x] T2.1 — Write failing schema tests for chat:action and chat:acted
     - `protocol/commands.test.ts`(허용 목록): `chat:emote` 케이스를 `chat:action` 케이스로 바꾼다 — 40개 동사 통과, `action: "춤춰"` 거부, `ordinal`만 있고 `target` 없음 거부, `ordinal: 0`·`1.5` 거부, `target` `CHAT_TARGET_MAX + 1` 거부, `text` `CHAT_TEXT_MAX + 1` 거부, 모르는 키 거부, `{ type: 'chat:emote', emote: '웃음' }`이 `clientCommandSchema`에서 거부.
     - `protocol/chatEvents.test.ts`(허용 목록): `chat:said{channel:'emote'}` 거부로 바꾸고, `chat:acted` 케이스를 더한다 — 세 시점 통과, `actorCharacterId`·`actorName` 한쪽만 null 거부, `perspective: 'actor'`에 `actorName: null` 거부, `target: { kind: 'creature', name: null }` 거부, `target: { kind: 'player', name: null }` 통과, `modifier`에 제어문자 거부, 이름 금지 문자 거부.
     - `protocol/events.test.ts`·`index.test.ts`·`version.test.ts`(허용 목록): `emote` 채널 단언 교체, `chatEmoteCommandSchema` export 단언을 `chatActionCommandSchema`·`chatActedEventSchema`로 교체, 버전 단언을 `BASE_V + 1`로.
-  - [ ] T2.2 — Replace the chat:emote schema with chat:action and add chat:acted
+  - [x] T2.2 — Replace the chat:emote schema with chat:action and add chat:acted
     - `chatCommands.ts`: `CHAT_EMOTE_MAX`·`chatEmoteCommandSchema`를 지우고 `chatActionCommandSchema = z.strictObject({ type: z.literal('chat:action'), action: socialActionSchema, target: z.string().min(1).max(CHAT_TARGET_MAX).optional(), ordinal: z.int().min(1).optional(), text: chatText.optional(), id: z.string().optional() }).refine(ordinal이 있으면 target도 있음)`. 머리 주석의 `chat:emote` 줄을 `chat:action`(target은 대상 질의일 뿐 표시에 쓰지 않는다 — D3)으로 바꾼다.
     - `chatEvents.ts`: `chatSaidEventSchema.channel`에서 `'emote'` 삭제. `chatActedEventSchema` 추가 — `action`, `perspective: z.enum(['actor','target','observer'])`, `actorCharacterId: z.string().min(1).nullable()`, `actorName: characterNameSchema(...).nullable()`, `target?: z.strictObject({ kind: z.enum(['player','creature']), name })`(player면 `characterNameSchema` nullable, creature면 `chatTextSchema` 계열 + `CHAT_TARGET_MAX` 상한 non-null — `superRefine`), `modifier?: chatTextSchema(...)`. refine: null 쌍 일치, `actor` 시점 이름 non-null.
     - `commands.ts`: import·union의 `chatEmoteCommandSchema` 줄을 `chatActionCommandSchema`로 교체(줄 수 불변). `events.ts`: 채팅 블록 끝에 `chatEvents.chatActedEventSchema,` 한 줄. `index.ts`: export 이름 교체·추가. `payloads.ts`: `CHAT_TEXT_MAX` 주석의 `chat:emote`를 `chat:action`으로.
     - `version.ts`: `PROTOCOL_VERSION`을 `BASE_V + 1`로, 머리 주석에 한 줄(`chat:emote` 삭제·`chat:said.channel` 축소 — 하위 비호환, `chat:action`·`chat:acted` 신설).
-  - [ ] T2.3 — Remove the emote branch from the server chat handler, channel port, and router
+  - [x] T2.3 — Remove the emote branch from the server chat handler, channel port, and router
     - `ws/handlers/chat.ts`: `chat:emote` 갈래와 `toDeliveryContext`의 감정표현 분기·주석을 지운다. `chat:message`만 남는다. `ROOM_CHAT_MESSAGES.emoteSilenced`는 지우지 않는다(Story 4가 쓴다).
     - `ws/channelPort.ts`: `channel` 유니언과 `CHANNEL_METADATA`에서 `emote`를 지운다. `ws/router.ts`: `['chat:emote', chatHandler]` 줄과 주석의 `chat:emote` 언급을 지운다.
-  - [ ] T2.4 — Update client channel labels and event classification tables
+  - [x] T2.4 — Update client channel labels and event classification tables
     - `components/chatSaidParts.ts`: `CHANNEL_LABEL`의 `emote` 행과 머리 주석의 "감정"을 지운다. `describeChatEvent.ts` 머리 주석의 채널 목록에서 "감정"을 지운다.
     - `transport/errorLifetime.ts`: `'chat:yellEchoed': false,` 바로 뒤에 `'chat:acted': false,`. `components/combatLogFilter.ts`: `'chat:ignoreChanged': false,` 바로 뒤에 `'chat:acted': false,`.
-  - [ ] T2.5 — Update existing tests that used chat:emote or the emote channel
+  - [x] T2.5 — Update existing tests that used chat:emote or the emote channel
     - 허용 목록(사유: `chat:emote` 삭제·`emote` 채널 삭제): server `ws/handlers/chat.test.ts`, `ws/router.test.ts`, `ws/permissivePermissionAdapter.test.ts`, `ws/invisibleNameMasking.integration.test.ts`, `ws/channelPort.test.ts`, `ws/noopChannelAdapter.test.ts`, `ws/roomChannelAdapter.test.ts`, `ws/roomChannelPortAssembly.test.ts`, `ws/liveWorldWiring.test.ts`; client `components/describeChatEvent.test.ts`, `components/describeEvent.chat.test.ts`, `components/describeEvent.test.ts`.
     - 바꾸는 방법: `chat:emote` 전송 케이스는 `chat:emote`가 `bad_payload`로 거부됨을 보는 케이스로, `channel: 'emote'` 픽스처는 `pose`로 바꾼다(가림·fan-out 단언은 그대로). 감정표현 침묵 순서 케이스(`chat.test.ts`)는 지우고 Story 4 새 테스트가 같은 규칙을 고정한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared test`·`pnpm --filter server test`·`pnpm --filter client test`가 exit 0이다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `grep -rnE "chat:emote|chatEmoteCommandSchema|CHAT_EMOTE_MAX" packages/shared/src packages/server/src packages/client/src --include='*.ts' --include='*.tsx'`의 출력이 `.test.ts` 파일의 "거부" 단언 줄뿐이고, 비테스트 파일은 `grep -rnE "chat:emote|chatEmoteCommandSchema|CHAT_EMOTE_MAX" packages/shared/src packages/server/src packages/client/src --include='*.ts' --include='*.tsx' --exclude='*.test.ts'`가 exit 1이고 출력이 없다
-  - [ ] `grep -nE "'emote'" packages/server/src/ws/channelPort.ts packages/shared/src/protocol/chatEvents.ts packages/client/src/components/chatSaidParts.ts`가 exit 1이고 출력이 없다
-  - [ ] `git diff -U0 "$BASE" -- packages/shared/src/protocol/commands.ts | grep -cE '^[-+][^-+]'`이 `4`를 출력한다(import 한 줄·union 한 줄 교체)
-  - [ ] 허용 목록 밖 기존 테스트 파일 무변경 — Story 보고서의 `git diff --name-only "$BASE" -- '*.test.ts'` 목록이 T2.1·T2.5 허용 목록의 부분집합이다
-  - [ ] `pnpm --filter shared build` 뒤 세 패키지 `type-check`·`lint`가 exit 0이다
-  - [ ] 공통 지침의 줄 수 기준(`commands.ts` ≤ B, `events.ts` ≤ B + 2, `router.ts` ≤ B + 2, `errorLifetime.ts` ≤ B + 6, `combatLogFilter.ts` ≤ B + 4)을 지킨다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령(`plugin.ts` 포함)이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter shared test`·`pnpm --filter server test`·`pnpm --filter client test`가 exit 0이다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `grep -rnE "chat:emote|chatEmoteCommandSchema|CHAT_EMOTE_MAX" packages/shared/src packages/server/src packages/client/src --include='*.ts' --include='*.tsx'`의 출력이 `.test.ts` 파일의 "거부" 단언 줄뿐이고, 비테스트 파일은 `grep -rnE "chat:emote|chatEmoteCommandSchema|CHAT_EMOTE_MAX" packages/shared/src packages/server/src packages/client/src --include='*.ts' --include='*.tsx' --exclude='*.test.ts'`가 exit 1이고 출력이 없다
+  - [x] `grep -nE "'emote'" packages/server/src/ws/channelPort.ts packages/shared/src/protocol/chatEvents.ts packages/client/src/components/chatSaidParts.ts`가 exit 1이고 출력이 없다
+  - [x] `git diff -U0 "$BASE" -- packages/shared/src/protocol/commands.ts | grep -cE '^[-+][^-+]'`이 `4`를 출력한다(import 한 줄·union 한 줄 교체)
+  - [x] 허용 목록 밖 기존 테스트 파일 무변경 — Story 보고서의 `git diff --name-only "$BASE" -- '*.test.ts'` 목록이 T2.1·T2.5 허용 목록의 부분집합이다
+  - [x] `pnpm --filter shared build` 뒤 세 패키지 `type-check`·`lint`가 exit 0이다
+  - [x] 공통 지침의 줄 수 기준(`commands.ts` ≤ B, `events.ts` ≤ B + 2, `router.ts` ≤ B + 2, `errorLifetime.ts` ≤ B + 6, `combatLogFilter.ts` ≤ B + 4)을 지킨다
+  - [x] 공통 지침의 동결 파일 diff 0 명령(`plugin.ts` 포함)이 exit 0이고 출력이 없다
+- **Done**: 10d826123fd74e1116f92f2cc250bdc793cc9b3f
 - **Commit**: `feat(shared): chat:emote를 허용 목록이 있는 chat:action으로 바꾼다`
   ```
   자유 별칭과 확인되지 않은 대상 이름을 싣던 chat:emote를 지우고, 40개
