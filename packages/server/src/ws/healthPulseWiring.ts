@@ -11,10 +11,9 @@ import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacte
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { DeathSeams } from './assembleDeathSeams.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
-import { sendDeathInventory, sendDeathRoomView } from './deathDropNotice.js'
 import { safeLogError, type SafeLogError } from './isolate.js'
 import { refreshCombatState } from './refreshCombatState.js'
-import { sendRevivalNotice, type RevivalNoticeDeps } from './revivalNotice.js'
+import { notifyPlayerDeath, type PlayerDeathNoticeDeps } from './playerDeathNotice.js'
 import type { SendToRoom } from './roomBroadcast.js'
 
 /**
@@ -91,10 +90,7 @@ export interface HealthPulseWiringDeps {
    * 부활 이동 알림 전용 의존. 방 해석·전송은 최상위 `resolveRoomById`·`sendToCharacter`를, `logError`는 이
    * 처리기의 안전 로거를 합성해 쓴다.
    */
-  readonly revival: Pick<
-    RevivalNoticeDeps,
-    'resolveCharacterName' | 'resolveActorFlags' | 'presence'
-  >
+  readonly revival: PlayerDeathNoticeDeps['revival']
   readonly logger: EntryLogger
 }
 
@@ -145,52 +141,6 @@ function settleStatusChange(
   ctx.deps.liveRegistry.register(updated)
   refreshCombatState(ctx.deps, updated, ctx.now)
   return ctx.deps.combatRegistry.get(live.character._id)
-}
-
-/** 사망 경로 단계 격리 — 부활 알림·사망 장비 알림 실패가 뒤 전송을 막지 않는다. */
-function isolate(ctx: PulseContext, id: string, step: string, work: () => void): void {
-  try {
-    work()
-  } catch (err) {
-    ctx.logError({ err, characterId: id, step }, `health-pulse 통지 실패(${step})`)
-  }
-}
-
-/**
- * (5) 사망 seam → 부활 이동 알림 → death 스냅샷 → 사망한 방 world:room → 부활 문서 stats.
- * 마킹은 seam이 한다(헤더 "영속 마킹은 경로당 1회").
- */
-function handleDeath(
-  ctx: PulseContext,
-  id: string,
-  state: PlayerCombatState,
-  room: RoomNode,
-): void {
-  const { deps } = ctx
-  deps.firePlayerDeath(state, room, ctx.now)
-  const revived = deps.liveRegistry.get(id)
-  if (revived === undefined) {
-    ctx.logError({ characterId: id }, 'health-pulse: 사망 처리 뒤 라이브 엔트리 없음')
-    return
-  }
-  const revivalDeps = {
-    ...deps.revival,
-    resolveRoomById: deps.resolveRoomById,
-    sendToCharacter: deps.sendToCharacter,
-    logError: ctx.logError,
-  }
-  const noticeDeps = {
-    sendToCharacter: deps.sendToCharacter,
-    sendToRoom: deps.sendToRoom,
-    resolveCharacterName: deps.revival.resolveCharacterName,
-    resolveActorFlags: deps.revival.resolveActorFlags,
-  }
-  isolate(ctx, id, 'revival', () => sendRevivalNotice(revivalDeps, id, revived.character, room))
-  isolate(ctx, id, 'death-inventory', () => sendDeathInventory(noticeDeps, id, revived))
-  isolate(ctx, id, 'death-room-view', () => sendDeathRoomView(noticeDeps, room, id))
-  isolate(ctx, id, 'stats', () =>
-    deps.sendToCharacter(id, characterStatsEvent(revived.character, ctx.now)),
-  )
 }
 
 /**
@@ -268,8 +218,12 @@ function pulsePlayer(ctx: PulseContext, id: string): void {
   if (result.attackCooldownSec !== null) state.nextAttackAt = now + result.attackCooldownSec
   ctx.schedules.set(id, { lastAt: now, interval: result.intervalSec })
 
-  if (result.died) handleDeath(ctx, id, state, room)
-  else writeBackSurvivor(ctx, id, state, input, live.character)
+  if (result.died) {
+    // (5) 사망 처리 — 순서·격리는 notifyPlayerDeath 참조.
+    notifyPlayerDeath(deps, { characterId: id, state, room, now }, ctx.logError, 'health-pulse')
+  } else {
+    writeBackSurvivor(ctx, id, state, input, live.character)
+  }
 }
 
 /** health-pulse 처리기를 만든다. 반환 함수는 `HealthPulseBinding.bind`에 꽂으며 던지지 않는다. */

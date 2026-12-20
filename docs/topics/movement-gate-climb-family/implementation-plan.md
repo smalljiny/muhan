@@ -126,34 +126,35 @@
 - **Done**: f065466c69177ad91a68d9d4ff9b0c2d88fa627d
 - **Commit**: `feat(server): 등반 낙상 판정 순수 모듈을 추가한다`
 
-### [ ] Story 4: 낙상 본인·관찰자 이벤트와 클라이언트 문구를 추가한다
+### [x] Story 4: 낙상 본인·관찰자 이벤트와 클라이언트 문구를 추가한다
 - **Type**: tdd
 - **Goal**: `world:fell`·`world:fellObserved` 와이어 이벤트와 `PROTOCOL_VERSION` 증가, 클라이언트 원본 문구 렌더링을 더한다(스펙 목표 4, §3.3, D9).
 - **Tasks**:
-  - [ ] T4.1 — Add fallEvents.ts with world:fell and world:fellObserved schemas
+  - [x] T4.1 — Add fallEvents.ts with world:fell and world:fellObserved schemas
     - `world:fell{ outcome: {kind:'hurt', damage: int ≥ 1} | {kind:'died'} }` — 본인에게만
     - `world:fellObserved{ actor: occupantRef, died: boolean }` — 출발 방의 본인 뺀 점유자에게, 투명 필터 적용(머리말에 수신 범위 기록)
     - 상태 이벤트라 correlationId 없음. `strictObject` 사용
-  - [ ] T4.2 — Register both schemas in the events.ts union and protocol index
+  - [x] T4.2 — Register both schemas in the events.ts union and protocol index
     - `events.ts` 유니온에 두 줄과 주석 한 줄, 필요하면 `index.ts` 재수출
-  - [ ] T4.3 — Bump PROTOCOL_VERSION by one from the develop value
+  - [x] T4.3 — Bump PROTOCOL_VERSION by one from the develop value
     - `version.ts`·`version.test.ts`·`index.test.ts`의 값을 develop 현재 값 + 1로(계획 시점 36 → 37)
-  - [ ] T4.4 — Add schema tests in events.fall.test.ts
+  - [x] T4.4 — Add schema tests in events.fall.test.ts
     - 정상 형태 통과, damage 0·소수·음수 거부, 미정의 키 거부, correlationId 거부, died 누락 거부
-  - [ ] T4.5 — Render fall events in describeEvent.ts
+  - [x] T4.5 — Render fall events in describeEvent.ts
     - 본인 hurt "당신은 구덩이에 떨어져서 {damage} 만큼의 상처를 입었습니다", died "당신은 죽음이 다가오는것같은 느낌이 듭니다."
     - 관찰자 "{name}이(가) 구덩이에 떨어졌습니다." / "{name}이(가) 구덩이에 떨어져서 죽었습니다."
-  - [ ] T4.6 — Classify both events in combatLogFilter and errorLifetime tables
+  - [x] T4.6 — Classify both events in combatLogFilter and errorLifetime tables
     - `COMBAT_LOG_TYPES`: 둘 다 false(이벤트 로그)
     - `CLEARS_TRANSIENT_ERROR`: `world:fell` true(본인 이동 결과, `world:stealthFailed` 선례), `world:fellObserved` false(타인 통지, `world:hideObserved` 선례)
     - 각 표 테스트(`combatLogFilter.test.ts`·`errorLifetime.test.ts`)와 `describeEvent.test.ts`에 케이스 추가
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/events.fall.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과
-  - [ ] `pnpm --filter client exec vitest run src/components/describeEvent.test.ts src/components/combatLogFilter.test.ts src/transport/errorLifetime.test.ts` 통과
-  - [ ] `packages/shared/src/protocol/version.ts`의 `PROTOCOL_VERSION`이 이 Story 커밋 시점 develop 값 + 1이다(`git show develop:packages/shared/src/protocol/version.ts`와 비교)
-  - [ ] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world` 출력 없음
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 797 이하
+  - [x] `pnpm --filter shared exec vitest run src/protocol/events.fall.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과
+  - [x] `pnpm --filter client exec vitest run src/components/describeEvent.test.ts src/components/combatLogFilter.test.ts src/transport/errorLifetime.test.ts` 통과
+  - [x] `packages/shared/src/protocol/version.ts`의 `PROTOCOL_VERSION`이 이 Story 커밋 시점 develop 값 + 1이다(`git show develop:packages/shared/src/protocol/version.ts`와 비교)
+  - [x] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world` 출력 없음
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 797 이하
+- **Done**: 2e85bebf623c1ac46fd2a48765c2b7070600b38c
 - **Commit**: `feat(shared): 낙상 본인·관찰자 이벤트와 클라이언트 문구를 추가한다`
   ```
   world:fell(본인)과 world:fellObserved(출발 방 관찰자)를 더하고 클라이언트가
