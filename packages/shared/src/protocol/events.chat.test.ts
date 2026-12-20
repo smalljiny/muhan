@@ -226,6 +226,16 @@ describe('chat:said.target 금지 문자 거부', () => {
     expect(result.success).toBe(true)
   })
 
+  it('ZWJ(U+200D)가 든 target은 본문과 같이 통과한다', () => {
+    const result = serverEventSchema.safeParse({
+      ...BASE,
+      ...SPEAKER,
+      channel: 'emote',
+      target: '👨\u200D👩',
+    })
+    expect(result.success).toBe(true)
+  })
+
   it('target을 생략해도 통과한다', () => {
     const result = serverEventSchema.safeParse({ ...BASE, ...SPEAKER, channel: 'emote' })
     expect(result.success).toBe(true)
