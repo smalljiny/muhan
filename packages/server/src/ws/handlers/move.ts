@@ -2,7 +2,15 @@ import { StatIndex, type ClientCommand, type ServerEvent } from 'shared'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
 import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
-import { tryMove, type TryMoveActor, type TryMoveDeps } from '../../world/tryMove.js'
+import {
+  tryMove,
+  type TryMoveActor,
+  type TryMoveBaseDeps,
+  type TryMoveDeps,
+} from '../../world/tryMove.js'
+import type { CombatRegistry } from '../../combat/combatRegistry.js'
+import type { EntryLogger } from '../../world/liveCharacterEntry.js'
+import type { PlayerDeathNoticeDeps } from '../playerDeathNotice.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { carryState } from '../../items/carryState.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
@@ -31,6 +39,31 @@ export interface MoveHandlerDeps {
   /** 도착 방 뷰의 점유자 은신·투명 판정용 캐릭터 flags 리졸버(PHIDDN·PINVIS·관찰자 PDINVI) — 이동자 기준으로 숨은 다른 점유자를 뺀다(#247). */
   readonly resolveActorFlags: ResolveActorFlags
   readonly now: () => number
+  /** 등반 낙상 응답·사망 통지 의존(Story 8이 소비). 조립은 `ws/moveWiring.ts` `createMoveDeps`가 맡는다. */
+  readonly fall: MoveFallDeps
+}
+
+/**
+ * 이동 핸들러의 낙상 의존 — 사망 통지 헬퍼(`notifyPlayerDeath`)에 그대로 넘길 수 있는 모양에 전투상태 조회와
+ * logger를 더한다. 레지스트리·사망 seam·송신기·logger는 공격 의존과, 방 해석·부활 리졸버·presence 방송기는
+ * 기본 이동 묶음과 **같은 인스턴스**다(계획 P1, 불변식 #3).
+ *
+ * - `liveRegistry`: 사망 통지가 부활 문서를 재조회한다(`get`). `register`는 낙상 피해 반영과 같은 참조라 싣는다.
+ * - `combatRegistry`: 이동 시각 hp 기준인 전투상태 조회.
+ * - `logger`: 낙상·사망 통지 단계 실패 로그.
+ */
+export interface MoveFallDeps extends PlayerDeathNoticeDeps {
+  readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
+  readonly combatRegistry: Pick<CombatRegistry, 'get'>
+  readonly logger: Pick<EntryLogger, 'error'>
+}
+
+/**
+ * 낙상 의존을 뺀 기본 이동 묶음 — 라이브 조립(`liveWorldWiring`)이 만들고 도망·아이템 사용·정보 조립이 그대로
+ * 받는다. 이동 명령만 `createMoveDeps`로 `fall`과 `tryMoveDeps`의 낙상 필드를 채운다(계획 P2).
+ */
+export type MoveBaseDeps = Omit<MoveHandlerDeps, 'fall' | 'tryMoveDeps'> & {
+  readonly tryMoveDeps: TryMoveBaseDeps
 }
 
 /**

@@ -11,7 +11,7 @@ import type { ActorContext } from '../actorContext.js'
 import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { ResolveCharacterName } from '../../world/roomTargetResolvers.js'
-import { relocateOccupant, type TryMoveDeps } from '../../world/tryMove.js'
+import { relocateOccupant, type TryMoveBaseDeps } from '../../world/tryMove.js'
 import { checkFleeArrival, selectFleeExit } from '../../world/flee.js'
 import { projectRoomView } from '../../world/roomView.js'
 import type { ResolveActorFlags } from '../../world/occupantVisibility.js'
@@ -44,7 +44,7 @@ import type { ReleaseStealth } from '../stealthRelease.js'
 export interface FleeHandlerDeps {
   readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
   readonly combatRegistry: Pick<CombatRegistry, 'get'>
-  readonly tryMoveDeps: TryMoveDeps
+  readonly tryMoveDeps: TryMoveBaseDeps
   readonly rng: CombatRng
   readonly now: () => number
   readonly markCharacterDirty: MarkCharacterDirty

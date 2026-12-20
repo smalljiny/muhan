@@ -9,6 +9,7 @@ import {
 } from './moveGates.js'
 import { resolveMoveStealth, type MoveStealthOutcome } from './stealth.js'
 import type { StealthRng } from './worldRng.js'
+import type { ClimbRng, FallActor, FallOutcome } from './climb.js'
 // type-only import라 presence.ts와의 순환은 컴파일 시 지워진다.
 import type { PresenceJoinContext, PresenceLeaveContext } from './presence.js'
 
@@ -114,7 +115,20 @@ export interface TryMoveDeps {
    * 합성하는 flags가 해제를 읽는다).
    */
   readonly releaseStealth: (actor: MoveActor) => void
+  /** 등반 낙상 굴림 `mrand(min,max)`(command2.c:443-465). 실 조립은 공격 의존과 같은 굴림 스트림이다(`ws/moveWiring.ts`). */
+  readonly climbRng: ClimbRng
+  /**
+   * 낙상 피해 반영 seam — 등반 단계가 낙상 결과를 출발 방 점유 중에 1회 넘긴다. 실 연결은 `ws/climbFall.ts`
+   * `createApplyFall`이며 `ws/moveWiring.ts`가 조립한다.
+   */
+  readonly applyFall: (actor: FallActor, outcome: FallOutcome) => void
 }
+
+/**
+ * 낙상 의존을 뺀 이동 seam — 라이브 조립이 만드는 기본 묶음이다. 도망·아이템 사용처럼 등반 단계를 타지 않는 경로는
+ * 이 타입을 그대로 받고, 이동 명령만 `createMoveDeps`가 `climbRng`·`applyFall`을 채운다(계획 P2).
+ */
+export type TryMoveBaseDeps = Omit<TryMoveDeps, 'climbRng' | 'applyFall'>
 
 /** 결정적 기본 entry-hook — no-op. E4-2가 활성화·perm 리스폰 연결로 대체 주입한다. */
 export const noopOnRoomEntered = (_room: RoomNode, _actor: MoveActor): void => {}
@@ -124,6 +138,9 @@ export const noopOnRoomLeft = (_room: RoomNode, _actor: MoveActor): void => {}
 
 /** 결정적 기본 은신 해제 — no-op. 실 조립은 `ws/stealthRelease.ts` 헬퍼를 주입한다. */
 export const noopReleaseStealth = (_actor: MoveActor): void => {}
+
+/** 결정적 기본 낙상 반영 — no-op. 실 조립은 `ws/climbFall.ts` 헬퍼를 주입한다. */
+export const noopApplyFall = (_actor: FallActor, _outcome: FallOutcome): void => {}
 
 /**
  * tryMove 결과. 통과면 arrivedRoom(도착 방), 거부면 reason(사유). 두 갈래 모두 은신 유지 단계 결과

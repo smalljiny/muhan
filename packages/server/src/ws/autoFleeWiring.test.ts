@@ -10,7 +10,7 @@ import {
 import { makeCreature, makeExitTo, makeRoom } from '../world/roomFixtures.testutil.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
-import { noopReleaseStealth, type TryMoveDeps } from '../world/tryMove.js'
+import { noopReleaseStealth, type TryMoveBaseDeps } from '../world/tryMove.js'
 import { createCombatRegistry } from '../combat/combatRegistry.js'
 import { makePlayer } from '../combat/combatTick.testutil.js'
 import type { FleeHandlerDeps } from './handlers/flee.js'
@@ -31,7 +31,7 @@ interface SetupOptions {
   readonly fighting?: boolean
   readonly live?: boolean
   readonly character?: Partial<Character>
-  readonly resolveRoom?: TryMoveDeps['resolveRoom']
+  readonly resolveRoom?: TryMoveBaseDeps['resolveRoom']
   readonly resolveActorFlags?: AutoFleeDeps['resolveActorFlags']
   readonly sendToCharacter?: AutoFleeDeps['sendToCharacter']
 }
@@ -58,7 +58,7 @@ function setup(options: SetupOptions = {}) {
       inventory: [],
     })
   }
-  const tryMoveDeps: TryMoveDeps = {
+  const tryMoveDeps: TryMoveBaseDeps = {
     resolveRoom: options.resolveRoom ?? ((roomId: number) => graph.get(roomId)),
     currentHour: () => 12,
     broadcastLeave: vi.fn(),

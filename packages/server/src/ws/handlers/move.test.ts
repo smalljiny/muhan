@@ -3,7 +3,7 @@ import { SPELL_NO, type Character, type RoomNode } from 'shared'
 import { XLOCKD, XSECRT } from '../../world/door.js'
 import { OHIDDN, MINVIS, MPGUAR } from '../../world/hexFlags.js'
 import { RONFML, XFEMAL, XFLYSP, XNAKED, XPGUAR } from '../../world/moveGates.js'
-import { noopReleaseStealth, type TryMoveDeps } from '../../world/tryMove.js'
+import { noopApplyFall, noopReleaseStealth, type TryMoveDeps } from '../../world/tryMove.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { createStealthRelease } from '../stealthRelease.js'
 import { createMarkCharacterDirty } from '../../world/markCharacterDirty.js'
@@ -18,7 +18,7 @@ import {
 } from '../../world/roomFixtures.testutil.js'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 import type { ActorContext } from '../actorContext.js'
-import { createMoveHandler, type MoveHandlerDeps } from './move.js'
+import { createMoveHandler, type MoveFallDeps, type MoveHandlerDeps } from './move.js'
 import { dispatch, createCommandRegistry } from '../router.js'
 import type { ChannelPort } from '../channelPort.js'
 import type { PermissionPort } from '../permissionPort.js'
@@ -92,8 +92,28 @@ function makeTryMoveDeps(rooms: RoomNode[]) {
     onRoomLeft: vi.fn(),
     stealthRng: vi.fn(() => 1),
     releaseStealth: noopReleaseStealth,
+    climbRng: () => 100,
+    applyFall: noopApplyFall,
   }
   return { deps, graph }
+}
+
+// 낙상 의존 — 이 파일의 케이스는 등반 출구를 쓰지 않아 어떤 seam도 불리지 않는다.
+function makeFallDeps(): MoveFallDeps {
+  return {
+    liveRegistry: { get: vi.fn(), register: vi.fn() },
+    combatRegistry: { get: vi.fn() },
+    firePlayerDeath: vi.fn(),
+    resolveRoomById: vi.fn(),
+    sendToCharacter: vi.fn(),
+    sendToRoom: vi.fn(),
+    revival: {
+      resolveCharacterName: noNames,
+      resolveActorFlags: () => '',
+      presence: { broadcastLeave: vi.fn(), broadcastJoin: vi.fn() },
+    },
+    logger: { error: vi.fn() },
+  }
 }
 
 // 이름을 해석하지 못하는 기본 리졸버 — 점유자를 다루지 않는 케이스의 잡음을 없앤다.
@@ -124,6 +144,7 @@ function makeHandler(rooms: RoomNode[], overrides: Partial<MoveHandlerDeps> = {}
     resolveCharacterName: noNames,
     resolveActorFlags: () => '',
     now: () => 0,
+    fall: makeFallDeps(),
     ...overrides,
   })
   return { handler, deps }
@@ -577,6 +598,7 @@ describe('createMoveHandler', () => {
         resolveCharacterName: noNames,
         resolveActorFlags: () => '',
         now: () => 0,
+        fall: makeFallDeps(),
       })
       return { handler, entries, markDirty, source, dest }
     }
@@ -755,6 +777,7 @@ describe('createCommandRegistry — world:move 조건부 등록', () => {
         resolveCharacterName: noNames,
         resolveActorFlags: () => '',
         now: () => 0,
+        fall: makeFallDeps(),
       },
     })
 

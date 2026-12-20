@@ -6,6 +6,7 @@ import { setFlag, XLOCKD, XNOSEE } from './door.js'
 import { RONEPL, RONFML } from './moveGates.js'
 import type { PresenceJoinContext, PresenceLeaveContext } from './presence.js'
 import {
+  noopApplyFall,
   tryMove,
   relocateOccupant,
   type MoveActor,
@@ -84,6 +85,8 @@ function makeDeps(rooms: RoomNode[], currentHour = 12, roll = 1) {
     onRoomEntered: vi.fn(),
     onRoomLeft: vi.fn(),
     stealthRng: vi.fn(() => roll),
+    climbRng: () => 100,
+    applyFall: noopApplyFall,
     releaseStealth: vi.fn((a: MoveActor) => {
       // 해제 시점: actor는 아직 출발 방 점유자여야 한다(leave 방송 前).
       const room = graph.get(a.currentRoomId)

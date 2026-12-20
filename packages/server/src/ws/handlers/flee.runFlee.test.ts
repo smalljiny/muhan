@@ -5,7 +5,7 @@ import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 import { XCLIMB, XFEMAL, XFLYSP, XMALES, XNAKED } from '../../world/moveGates.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { createLiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
-import { noopReleaseStealth, type TryMoveDeps } from '../../world/tryMove.js'
+import { noopReleaseStealth, type TryMoveBaseDeps } from '../../world/tryMove.js'
 import { createCombatRegistry } from '../../combat/combatRegistry.js'
 import { normalizeHandlerEvents } from '../router.js'
 import { createFleeHandler, runFlee, type FleeHandlerDeps } from './flee.js'
@@ -68,7 +68,7 @@ function setup(options: SetupOptions = {}) {
       inventory,
     })
   }
-  const tryMoveDeps: TryMoveDeps = {
+  const tryMoveDeps: TryMoveBaseDeps = {
     resolveRoom: (roomId: number) => graph.get(roomId),
     currentHour: () => 12,
     broadcastLeave: vi.fn(),

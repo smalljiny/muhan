@@ -183,27 +183,28 @@
 - **Done**: 1125ff7aa5324f609f5fc44ad52119ad6ec89b82
 - **Commit**: `refactor(server): 플레이어 사망 통지 순서를 공용 헬퍼로 뽑는다`
 
-### [ ] Story 6: 낙상 피해 반영과 관찰자 통지 헬퍼를 추가한다
+### [x] Story 6: 낙상 피해 반영과 관찰자 통지 헬퍼를 추가한다
 - **Type**: tdd
 - **Goal**: `applyFall` 구현 `ws/climbFall.ts`를 만들어 낙상 피해를 전투상태·라이브 문서·영속 마킹에 동기화하고 관찰자에게 `world:fellObserved`를 보낸다(스펙 §3.1 `applyFall`, D11).
 - **Tasks**:
-  - [ ] T6.1 — Implement createApplyFall in ws/climbFall.ts
+  - [x] T6.1 — Implement createApplyFall in ws/climbFall.ts
     - 의존: `liveRegistry`(`get`·`register`), `combatRegistry`(`get`), `markCharacterDirty`, `resolveRoomById`, `resolveCharacterName`, `resolveActorFlags`, `sendToRoom`, `logger`
     - 반환 `(actor: FallActor, outcome: FallOutcome) => void`, `FallActor = { characterId; currentRoomId; flags }`(타입은 Story 3의 `world/climb.ts`에 두고 `ws/climbFall.ts`·`world/tryMove.ts`가 import한다. `world/`가 `ws/`에 의존하지 않는 계층 규약)
     - 부상: `state.hpCurrent -= damage` in-place(playerState carve-out) → 라이브 재조회 → `applyVitals(live.character, state)`로 등록·마킹 → 관찰자 `world:fellObserved{died:false}`
     - 사망: `state.hpCurrent = 0` → 관찰자 `world:fellObserved{died:true}`. 되쓰기·마킹 없음(사망 seam이 부활 문서를 마킹)
     - 전투상태·라이브 엔트리가 없으면 로그만 남기고 반환(throw 없음)
-  - [ ] T6.2 — Send fellObserved with the hideObserved recipient filter
+  - [x] T6.2 — Send fellObserved with the hideObserved recipient filter
     - 출발 방(`resolveRoomById(actor.currentRoomId)`) 점유자 중 본인 제외. actor flags에 PINVIS가 있으면 수신자별 `isInvisibleTo`로 거른다. 이름 미해석이면 생략. 송신 실패는 격리
-  - [ ] T6.3 — Add climbFall.test.ts covering hurt, died, and filters
+  - [x] T6.3 — Add climbFall.test.ts covering hurt, died, and filters
     - 부상 뒤 전투상태 hpCurrent 감소, 라이브 문서 hpCurrent 일치, 마킹 1회, 관찰자 이벤트 형태
     - 사망 뒤 hpCurrent 0, 등록·마킹 0회, `died:true` 통지
     - 투명 행위자: PDINVI 관찰자만 수신. 본인 제외. 전투상태 없음 시 송신 0건·로그
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/climbFall.test.ts` 통과
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`·`pnpm --filter server test` 통과
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world` 출력 없음
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 797 이하
+  - [x] `pnpm --filter server exec vitest run src/ws/climbFall.test.ts` 통과
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`·`pnpm --filter server test` 통과
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world` 출력 없음
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 797 이하
+- **Done**: db575c67aa886feb68b7460fe3f1eba933446ddd
 - **Commit**: `feat(server): 낙상 피해 반영과 관찰자 통지 헬퍼를 추가한다`
 
 ### [ ] Story 7: 이동 의존에 낙상 조립 경로를 더한다

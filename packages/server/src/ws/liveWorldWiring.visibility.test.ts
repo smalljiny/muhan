@@ -4,6 +4,7 @@ import { makeCreature, flagsHex, NO_FLAGS } from '../world/roomFixtures.testutil
 import { F_ISSET, MINVIS, PDINVI, PHIDDN } from '../world/hexFlags.js'
 import { resolveRoomCreature } from '../world/roomTargetResolvers.js'
 import { createMoveHandler } from './handlers/move.js'
+import { createMoveDeps } from './moveWiring.js'
 import { createHideHandler } from './handlers/hide.js'
 import { buildSessionLiveWorld } from './liveWorldBinding.js'
 import { createLiveWorldWiring } from './liveWorldWiring.js'
@@ -55,7 +56,7 @@ describe('createLiveWorldWiring — presence 방송기 연결', () => {
     const sendToCharacter: SendSpy = vi.fn()
 
     const wiring = createLiveWorldWiring(h.bundle, { sendToCharacter })
-    createMoveHandler(wiring.moveDeps)(
+    createMoveHandler(createMoveDeps(wiring.moveDeps, wiring.attackDeps))(
       { type: 'world:move', direction: '동' },
       { accountId: 'acct-1', characterId: 'char-1' },
     )
@@ -249,7 +250,7 @@ describe('createLiveWorldWiring — presence 방송기 연결', () => {
     const wiring = createLiveWorldWiring(h.bundle)
 
     expect(() =>
-      createMoveHandler(wiring.moveDeps)(
+      createMoveHandler(createMoveDeps(wiring.moveDeps, wiring.attackDeps))(
         { type: 'world:move', direction: '동' },
         { accountId: 'acct-1', characterId: 'char-1' },
       ),
@@ -439,7 +440,7 @@ describe('createLiveWorldWiring — 점유자 은신 판정(resolveActorFlags)',
     })
 
     const wiring = createLiveWorldWiring(h.bundle)
-    const moveEvent = createMoveHandler(wiring.moveDeps)(
+    const moveEvent = createMoveHandler(createMoveDeps(wiring.moveDeps, wiring.attackDeps))(
       { type: 'world:move', direction: '동' },
       { accountId: 'acct-1', characterId: 'mover' },
     )

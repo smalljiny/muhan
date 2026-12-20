@@ -14,6 +14,7 @@ import {
   tryMove,
   noopOnRoomEntered,
   noopOnRoomLeft,
+  noopApplyFall,
   noopReleaseStealth,
   type TryMoveDeps,
   type MoveActor,
@@ -352,6 +353,8 @@ describe('createWorldRuntime — onRoomLeft를 tryMove leave 경로로 실행', 
       onRoomLeft: runtime.onRoomLeft,
       stealthRng: () => 1,
       releaseStealth: noopReleaseStealth,
+      climbRng: () => 100,
+      applyFall: noopApplyFall,
     }
     // 게이트가 읽는 level·class·flags·gender·carriedWeight는 중립 값(level 10·FIGHTER·플래그 없음·dex 10·남성·소지 무게 0)이다.
     const mover = {

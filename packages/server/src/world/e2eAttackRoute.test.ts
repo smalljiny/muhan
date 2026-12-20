@@ -3,6 +3,7 @@ import type { RoomNode } from 'shared'
 import { F_ISSET, MAGGRE, MGUARD, MUNKIL } from './hexFlags.js'
 import { hasFlag, XCLOSS, XLOCKS } from './door.js'
 import {
+  noopApplyFall,
   noopOnRoomEntered,
   noopOnRoomLeft,
   noopReleaseStealth,
@@ -40,6 +41,8 @@ function makeDeps(graph: Map<number, RoomNode>, hour: number): TryMoveDeps {
     onRoomLeft: noopOnRoomLeft,
     stealthRng: () => 1,
     releaseStealth: noopReleaseStealth,
+    climbRng: () => 100,
+    applyFall: noopApplyFall,
   }
 }
 

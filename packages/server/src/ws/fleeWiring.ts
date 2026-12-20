@@ -1,6 +1,6 @@
 import type { AttackHandlerDeps } from './handlers/combatHandlerDeps.js'
 import type { FleeHandlerDeps } from './handlers/flee.js'
-import type { MoveHandlerDeps } from './handlers/move.js'
+import type { MoveBaseDeps } from './handlers/move.js'
 
 /**
  * combat:flee 의존을 조립한다(P11·불변식 #3).
@@ -11,7 +11,7 @@ import type { MoveHandlerDeps } from './handlers/move.js'
  * `liveRegistry`를 `attackDeps`에서 가져오는 것은 `moveDeps`의 것이 `get`만 노출하기 때문이다(실체는 같다).
  */
 export function createFleeDeps(
-  moveDeps: MoveHandlerDeps,
+  moveDeps: MoveBaseDeps,
   attackDeps: AttackHandlerDeps,
 ): FleeHandlerDeps {
   return {

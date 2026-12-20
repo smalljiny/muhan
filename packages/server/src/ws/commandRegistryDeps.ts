@@ -7,6 +7,7 @@ import { assembleMerchantDeps } from './merchantDeps.js'
 import { assembleTeachDeps } from './teachDeps.js'
 import { assembleInfoDeps } from './infoDeps.js'
 import { resolveNoSpeakerName, type GameCommandDeps } from './router.js'
+import { createMoveDeps } from './moveWiring.js'
 
 /** 명령 deps 조립이 읽는 라이브 월드 묶음 필드. */
 export type CommandDepsWiring = Pick<
@@ -57,7 +58,7 @@ export function buildGameCommandDeps(
       resolveSpeakerName: liveWorld?.resolveCharacterName ?? resolveNoSpeakerName,
       releaseStealth: wiring.releaseStealth,
     },
-    move: wiring.moveDeps,
+    move: createMoveDeps(wiring.moveDeps, wiring.attackDeps),
     train: wiring.trainDeps,
     study: wiring.studyDeps,
     teach: assembleTeachDeps(wiring.castDeps),

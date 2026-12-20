@@ -31,9 +31,9 @@ import {
   type RoomPlayerByIdResolver,
   type RoomPlayerResolver,
 } from '../world/roomTargetResolvers.js'
-import { type MoveActor, type TryMoveDeps } from '../world/tryMove.js'
+import { type MoveActor, type TryMoveBaseDeps } from '../world/tryMove.js'
 import { createMarkObjectDeleted, type RawMarkDirty } from '../save/markObjectDeleted.js'
-import type { MoveHandlerDeps } from './handlers/move.js'
+import type { MoveBaseDeps } from './handlers/move.js'
 import type { TrainHandlerDeps } from './handlers/train.js'
 import type { StudyHandlerDeps } from './handlers/study.js'
 import { createPresenceBroadcaster } from './presenceBroadcaster.js'
@@ -266,7 +266,7 @@ export interface LiveWorldWiring {
   /** 세션 진입 seam(hydrate/place/roomSummary 파생용 진입 코어 + roomId 리졸버). */
   readonly liveWorldBinding: LiveWorldBinding
   /** world:move 연결용 이동 의존(라이브 레지스트리·tryMove seam·markCharacterDirty). */
-  readonly moveDeps: MoveHandlerDeps
+  readonly moveDeps: MoveBaseDeps
   /** progress:train 연결용 연마 의존 — 기존 seam(레지스트리·by-character 방 리졸버·markCharacterDirty) 조합이라 묶음은 변하지 않는다. */
   readonly trainDeps: TrainHandlerDeps
   /** progress:study 연결용 학습 의존 — 신규 원재료는 `now`뿐, 나머지는 기존 seam(레지스트리·markDirty 파생). */
@@ -577,7 +577,7 @@ export function createLiveWorldWiring(
 
   // 이동 방송 seam — 진입 코어와 같은 presence 방송기 인스턴스를 넣는다(moved-out·moved-in).
   // 방 채팅 전파(#6)는 채널 포트가 담당한다. 이동 은신 유지 단계는 위 굴림·해제 헬퍼를 그대로 싣는다.
-  const tryMoveDeps: TryMoveDeps = {
+  const tryMoveDeps: TryMoveBaseDeps = {
     resolveRoom: resolveRoomById,
     currentHour: bundle.currentHour,
     broadcastLeave: presence.broadcastLeave,
@@ -589,7 +589,7 @@ export function createLiveWorldWiring(
       releaseStealth(actor.characterId)
     },
   }
-  const moveDeps: MoveHandlerDeps = {
+  const moveDeps: MoveBaseDeps = {
     liveRegistry: bundle.liveRegistry,
     tryMoveDeps,
     markCharacterDirty,
