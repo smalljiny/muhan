@@ -112,6 +112,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'combat:aggro': false,
   // 다른 플레이어의 줍기·버리기·넣기·꺼내기·착용 계열(#201) 통지라 본인 조작 결과가 아니다(world:presence 선례). 함께 오는 world:room은 해제한다.
   'item:observed': false,
+  // 다른 플레이어의 봐(생물) 통지라 본인 조작 결과가 아니다(item:observed 선례, info-look-target 계획 P2).
+  'info:observed': false,
   // 다른 플레이어의 숨어 통지라 본인 조작 결과가 아니다(item:observed 선례, #247).
   'world:hideObserved': false,
   // 다른 플레이어의 문 명령 통지라 본인 조작 결과가 아니다(world:hideObserved 선례, #272).

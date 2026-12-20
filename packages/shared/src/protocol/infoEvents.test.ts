@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { infoResultEventSchema } from './infoEvents.js'
+import { infoObservedEventSchema, infoResultEventSchema } from './infoEvents.js'
 import { serverEventSchema } from './events.js'
-import { infoResultEventSchema as reexported } from './index.js'
+import {
+  infoObservedEventSchema as reexportedObserved,
+  infoResultEventSchema as reexported,
+} from './index.js'
 
 /**
  * 정보 명령 결과 이벤트(`info:result`) 계약 테스트(info-compare-status-time 스펙 §3.3, 계획 P2).
@@ -101,7 +104,8 @@ const INVALID: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
   ['time gameHour 24', { type: 'info:result', action: 'time', gameHour: 24, realTimeMs: 0 }],
   ['time realTimeMs -1', { type: 'info:result', action: 'time', gameHour: 1, realTimeMs: -1 }],
   ['알 수 없는 키', { type: 'info:result', action: 'time', gameHour: 1, realTimeMs: 0, extra: 1 }],
-  ['알 수 없는 action', { type: 'info:result', action: 'look', name: '오크' }],
+  ['kind 없는 look', { type: 'info:result', action: 'look', name: '오크' }],
+  ['알 수 없는 action', { type: 'info:result', action: 'who', name: '오크' }],
 ]
 
 describe('infoResultEventSchema', () => {
@@ -125,5 +129,182 @@ describe('serverEventSchema (info:result)', () => {
 
   it('protocol barrel이 같은 스키마를 재노출한다', () => {
     expect(reexported).toBe(infoResultEventSchema)
+  })
+})
+
+/**
+ * 봐(look) 결과 계약(info-look-target 스펙 §3.3, 계획 P1). action 'look' 안에서 kind(room·item·creature)로
+ * 다시 가르는 중첩 판별 유니온이다. creature는 refine 1개 — consider가 null인 것은 subject가 player일 때뿐이다.
+ */
+const ROOM_VIEW = {
+  roomId: 1001,
+  name: '광장',
+  longDesc: '넓은 광장이다.',
+  exits: ['북', '남'],
+  occupants: [{ characterId: 'c1', name: '홍길동' }],
+  items: [{ instanceId: 'i1', name: '장검' }],
+  creatures: [{ instanceId: 'm1', name: '노동자', level: 3 }],
+}
+
+const LOOK_ITEM = {
+  type: 'info:result',
+  action: 'look',
+  kind: 'item',
+  name: '장검',
+  description: '날이 선 장검이다.',
+  goodGlow: false,
+  evilGlow: false,
+  contents: null,
+  weaponClass: 'sharp',
+  condition: null,
+}
+
+const LOOK_MONSTER = {
+  type: 'info:result',
+  action: 'look',
+  kind: 'creature',
+  subject: 'monster',
+  name: '노동자',
+  mirror: false,
+  male: true,
+  description: '억세보이는 노동자가 서있습니다.',
+  glow: null,
+  wound: 'light',
+  angry: true,
+  fighting: { you: true },
+  consider: -4,
+  equipment: [],
+}
+
+const LOOK_VALID: ReadonlyArray<Record<string, unknown>> = [
+  { type: 'info:result', action: 'look', kind: 'room', view: ROOM_VIEW },
+  {
+    type: 'info:result',
+    action: 'look',
+    kind: 'room',
+    view: {
+      ...ROOM_VIEW,
+      name: '',
+      longDesc: '',
+      exits: [],
+      occupants: [],
+      items: [],
+      creatures: [],
+    },
+  },
+  LOOK_ITEM,
+  {
+    ...LOOK_ITEM,
+    name: '보따리',
+    description: '',
+    goodGlow: true,
+    evilGlow: true,
+    contents: ['물약', '빵'],
+    weaponClass: null,
+    condition: 'worn',
+  },
+  { ...LOOK_ITEM, contents: [], weaponClass: 'missile', condition: 'broken' },
+  LOOK_MONSTER,
+  { ...LOOK_MONSTER, fighting: { name: '홍길동' }, glow: 'red', wound: null, consider: 4 },
+  { ...LOOK_MONSTER, angry: false, fighting: null, wound: 'dying', consider: 0 },
+  {
+    ...LOOK_MONSTER,
+    subject: 'self',
+    name: '홍길동',
+    mirror: true,
+    description: '',
+    glow: 'blue',
+    wound: null,
+    angry: false,
+    fighting: null,
+    consider: 0,
+    equipment: [
+      { slot: 0, name: '가죽모자' },
+      { slot: 19, name: '반지' },
+    ],
+  },
+  {
+    ...LOOK_MONSTER,
+    subject: 'player',
+    name: '임꺽정',
+    male: false,
+    description: '',
+    glow: 'blue',
+    wound: 'light',
+    angry: false,
+    fighting: null,
+    consider: null,
+    equipment: [{ slot: 5, name: '장검' }],
+  },
+]
+
+const LOOK_INVALID: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+  ['알 수 없는 kind', { type: 'info:result', action: 'look', kind: 'exit', view: ROOM_VIEW }],
+  ['room view 누락', { type: 'info:result', action: 'look', kind: 'room' }],
+  [
+    'room view에 refresh',
+    { type: 'info:result', action: 'look', kind: 'room', view: { ...ROOM_VIEW, refresh: true } },
+  ],
+  [
+    'room에 item 필드',
+    { type: 'info:result', action: 'look', kind: 'room', view: ROOM_VIEW, name: '광장' },
+  ],
+  ['item에 creature 필드', { ...LOOK_ITEM, subject: 'monster' }],
+  ['item에 room 필드', { ...LOOK_ITEM, view: ROOM_VIEW }],
+  ['item name 빈 문자열', { ...LOOK_ITEM, name: '' }],
+  ['item weaponClass axe', { ...LOOK_ITEM, weaponClass: 'axe' }],
+  ['item condition new', { ...LOOK_ITEM, condition: 'new' }],
+  ['item goodGlow 누락', { ...LOOK_ITEM, goodGlow: undefined }],
+  ['creature에 item 필드', { ...LOOK_MONSTER, weaponClass: null }],
+  ['creature consider 5', { ...LOOK_MONSTER, consider: 5 }],
+  ['creature consider -5', { ...LOOK_MONSTER, consider: -5 }],
+  ['creature consider 1.5', { ...LOOK_MONSTER, consider: 1.5 }],
+  ['player인데 consider 정수', { ...LOOK_MONSTER, subject: 'player', consider: 0 }],
+  ['monster인데 consider null', { ...LOOK_MONSTER, consider: null }],
+  ['self인데 consider null', { ...LOOK_MONSTER, subject: 'self', consider: null }],
+  ['fighting you false', { ...LOOK_MONSTER, fighting: { you: false } }],
+  ['fighting name 빈 문자열', { ...LOOK_MONSTER, fighting: { name: '' } }],
+  ['equipment slot 20', { ...LOOK_MONSTER, equipment: [{ slot: 20, name: '반지' }] }],
+  ['equipment slot -1', { ...LOOK_MONSTER, equipment: [{ slot: -1, name: '반지' }] }],
+  ['wound fatal', { ...LOOK_MONSTER, wound: 'fatal' }],
+  ['glow green', { ...LOOK_MONSTER, glow: 'green' }],
+  ['subject npc', { ...LOOK_MONSTER, subject: 'npc' }],
+  ['creature name 빈 문자열', { ...LOOK_MONSTER, name: '' }],
+]
+
+describe('infoResultEventSchema (look)', () => {
+  it.each(LOOK_VALID)('유효한 봐 결과를 받는다: %o', (event) => {
+    expect(infoResultEventSchema.safeParse(event).success).toBe(true)
+    expect(serverEventSchema.parse(event)).toEqual(event)
+  })
+
+  it.each(LOOK_INVALID)('%s → 거부한다', (_label, event) => {
+    expect(infoResultEventSchema.safeParse(event).success).toBe(false)
+    expect(serverEventSchema.safeParse(event).success).toBe(false)
+  })
+})
+
+/** 봐 관찰 통지(계획 P2) — target null은 거울(관찰자가 자기 자신을 본 경우)이다. */
+describe('infoObservedEventSchema', () => {
+  it.each([
+    { type: 'info:observed', actor: '홍길동', target: '노동자' },
+    { type: 'info:observed', actor: '홍길동', target: null },
+  ])('유효한 관찰 통지를 받는다: %o', (event) => {
+    expect(infoObservedEventSchema.safeParse(event).success).toBe(true)
+    expect(serverEventSchema.parse(event)).toEqual(event)
+  })
+
+  it.each([
+    ['빈 actor', { type: 'info:observed', actor: '', target: '노동자' }],
+    ['빈 target', { type: 'info:observed', actor: '홍길동', target: '' }],
+    ['target 누락', { type: 'info:observed', actor: '홍길동' }],
+    ['알 수 없는 키', { type: 'info:observed', actor: '홍길동', target: null, extra: 1 }],
+  ] as const)('%s → 거부한다', (_label, event) => {
+    expect(infoObservedEventSchema.safeParse(event).success).toBe(false)
+    expect(serverEventSchema.safeParse(event).success).toBe(false)
+  })
+
+  it('protocol barrel이 같은 스키마를 재노출한다', () => {
+    expect(reexportedObserved).toBe(infoObservedEventSchema)
   })
 })

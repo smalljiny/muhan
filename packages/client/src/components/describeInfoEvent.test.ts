@@ -149,6 +149,24 @@ describe('describeInfoEvent 위임', () => {
     expect(describeInfoEvent(event)).toBeUndefined()
   })
 
+  // 봐 결과 문구는 Story 5(describeLookEvent)에서 채운다 — 그 전까지는 time 문구로 새지 않는다(계획 P9).
+  it('look 결과는 아직 undefined를 돌려준다', () => {
+    const event: ServerEvent = {
+      type: 'info:result',
+      action: 'look',
+      kind: 'item',
+      name: '장검',
+      description: '',
+      goodGlow: false,
+      evilGlow: false,
+      contents: null,
+      weaponClass: 'sharp',
+      condition: null,
+    }
+
+    expect(describeInfoEvent(event)).toBeUndefined()
+  })
+
   it('describeEvent는 info:result 행을 describeInfoEvent에 맡긴다', () => {
     const event: ServerEvent = {
       type: 'info:result',

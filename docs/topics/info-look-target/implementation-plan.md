@@ -47,34 +47,35 @@
 - **Done**: afe4795886df97f3a307d8b521d923a46f5705e5
 - **Commit**: `feat(server): 몬스터 인스턴스에 원본 묘사를 싣는다`
 
-### [ ] Story 2: 봐 아이템·생물 판정 순수 함수와 방 플래그를 더한다
+### [x] Story 2: 봐 아이템·생물 판정 순수 함수와 방 플래그를 더한다
 - **Type**: tdd
 - **Goal**: 아이템 묘사·광채·내용물·무기 종류·내구도와 생물 부상·광채·`consider`·거울 판정을 부수효과 없는 순수 함수로 옮기고, 출구 엿보기에 쓰는 방 플래그와 거부 원문을 둔다(스펙 Goal 4, §3.1·§3.3).
 - **Tasks**:
-  - [ ] T2.1 — Add RONFML and RONMAR room flag constants
+  - [x] T2.1 — Add RONFML and RONMAR room flag constants
     - `packages/server/src/world/roomFlags.ts`에 `RONFML = 38`·`RONMAR = 40`(mtype.h:339·341 주석)을 더한다.
-  - [ ] T2.2 — Add LOOK_MESSAGES rejection originals in info/lookMessages.ts
+  - [x] T2.2 — Add LOOK_MESSAGES rejection originals in info/lookMessages.ts
     - 새 파일 `packages/server/src/info/lookMessages.ts`: `blind`("당신은 눈이 멀어 있습니다!", c2:57), `exitClosed`("그 출구는 닫혀 있습니다.", c2:67), `noMap`("지도가 없습니다.", c2:72·77), `roomUnseeable`("그 방은 볼 수가 없습니다.", c2:81), `notFound`("그런 건 보이지 않습니다.", c2:270). 원문은 P8의 iconv로 대조한다.
-  - [ ] T2.3 — Implement judgeLookItem pure function in info/lookItem.ts
+  - [x] T2.3 — Implement judgeLookItem pure function in info/lookItem.ts
     - 입력: `ObjectProperties & { contains: readonly { name, flags }[] }`(소지품 `ObjectInstance`·바닥 `ItemInstance` 공통 형태)와 관찰자 P-flag hex.
     - 출력: `{ description, goodGlow, evilGlow, contents, weaponClass, condition }`. 규칙은 스펙 §3.3 아이템 항목 그대로 — `description`은 원문 문자열(빈 문자열 대체 문구는 클라이언트), 광채는 PKNOWA일 때만 OGOODO·OEVILO, `contents`는 OCONTN일 때만 배열(OINVIS는 PDINVI 없으면 제외, OHIDDN·OSCENE 제외, 묶음 없음 D1), `weaponClass`는 `type ≤ MISSILE`일 때 SHARP→`sharp`·THRUST→`thrust`·BLUNT→`blunt`·POLE→`pole`·MISSILE→`missile`, `condition`은 무기·ARMOR·LIGHTSOURCE·WAND·KEY에서 `shotscur < 1` → `broken`, `shotscur ≤ Math.trunc(shotsmax/10)` → `worn`.
     - 타입 상수는 `items/taxonomy.ts`, 플래그는 `world/hexFlags.ts`를 쓴다.
-  - [ ] T2.4 — Implement creature look judgments in info/lookCreature.ts
+  - [x] T2.4 — Implement creature look judgments in info/lookCreature.ts
     - `computeMonsterWound(hp, hpmax)`: C 정수 나눗셈(`Math.trunc`) 경계로 `light`·`several`·`many`·`serious`·`dying`, 경계값은 `null`(c2:201-215).
     - `computePlayerWound(hp, hpmax)`: `hp < trunc(hpmax*3/10)`이면 `light`, 아니면 `null`(c2:262).
     - `computeConsider(observerLevel, targetLevel)`: `clamp(trunc(o/4) − trunc(t/4), −4, 4)`(creature.c:676-678).
     - `isMirrorName(creatureName, observerName)`: `observerName.startsWith(creatureName)`(c2:168 `strncmp(crt, ply, strlen(crt))`).
     - `monsterGlow(alignment, knowsAura)`·`playerGlow(alignment, knowsAura)`: 스펙 §3.3(몬스터·self는 `≠0`일 때 음수 red·양수 blue, player는 `−100 ≤ a < 101`이면 blue, D7 쿼크 보존).
-  - [ ] T2.5 — Write boundary-table and property tests for the pure functions
+  - [x] T2.5 — Write boundary-table and property tests for the pure functions
     - `lookItem.test.ts`: 빈 묘사, PKNOWA 유무 × OGOODO·OEVILO 4조합, OCONTN 내용물 가시성(PDINVI 유무), 빈 컨테이너 → `[]`, 비컨테이너 → `null`, 무기 5종·비무기 → `null`, 내구도 경계(`shotscur` 0·1·`trunc(max/10)`·그 +1, 비대상 type → `null`).
     - `lookCreature.test.ts`: `hpmax=100`과 `hpmax=7`(나눗셈 절사 확인)에서 각 경계값 표, player 부상 경계, `consider` 표(−4..4 포화 포함), fast-check로 `computeConsider` 결과가 늘 −4..4 정수임, 거울 판정(접두·완전 일치·불일치·빈 몬스터 이름), 광채 표(player 1·2 성향 → blue, `−101` → null).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/info/lookItem.test.ts src/info/lookCreature.test.ts` 통과
-  - [ ] `hpmax=7` 부상 경계 케이스가 C 정수 나눗셈 결과(예: `trunc(7*9/10)=6`, `trunc(7*8/10)=5`)로 단언된다
-  - [ ] `grep -n 'RONFML = 38' packages/server/src/world/roomFlags.ts`와 `grep -n 'RONMAR = 40' packages/server/src/world/roomFlags.ts`가 각각 1줄을 출력한다
-  - [ ] `git diff --name-only -- packages/server/src/info/messages.ts` 출력이 비어 있다 — 기존 정보 거부 원문 파일 보존(P6)
-  - [ ] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과
-  - [ ] `git diff --name-only -- legacy/muhan packages/port` 출력이 비어 있다
+  - [x] `pnpm --filter server exec vitest run src/info/lookItem.test.ts src/info/lookCreature.test.ts` 통과
+  - [x] `hpmax=7` 부상 경계 케이스가 C 정수 나눗셈 결과(예: `trunc(7*9/10)=6`, `trunc(7*8/10)=5`)로 단언된다
+  - [x] `grep -n 'RONFML = 38' packages/server/src/world/roomFlags.ts`와 `grep -n 'RONMAR = 40' packages/server/src/world/roomFlags.ts`가 각각 1줄을 출력한다
+  - [x] `git diff --name-only -- packages/server/src/info/messages.ts` 출력이 비어 있다 — 기존 정보 거부 원문 파일 보존(P6)
+  - [x] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과
+  - [x] `git diff --name-only -- legacy/muhan packages/port` 출력이 비어 있다
+- **Done**: ef580bf93b6b616e01bd0ac6e8e7b808ebbb3098
 - **Commit**: `feat(server): 봐 명령의 아이템·생물 판정 순수 함수를 더한다`
 
 ### [ ] Story 3: 봐 명령 와이어 계약과 프로토콜 버전을 올린다

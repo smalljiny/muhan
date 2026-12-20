@@ -74,5 +74,7 @@ export function describeInfoEvent(event: ServerEvent): string | undefined {
   if (event.type !== 'info:result') return undefined
   if (event.action === 'compare') return describeCompare(event)
   if (event.action === 'status') return describeStatus(event)
-  return describeTime(event)
+  if (event.action === 'time') return describeTime(event)
+  // 봐(look) 결과 문구는 아직 없다 — Story 5가 describeLookEvent 위임으로 채운다(info-look-target 계획 P9).
+  return undefined
 }
