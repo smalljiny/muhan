@@ -4,9 +4,9 @@ import { RNOKIL, RSUVIV } from '../world/moveGates.js'
 import { PVP_COOLDOWN_INCREMENT, CARETAKER } from './constants.js'
 
 /**
- * 플레이어 지목 거부 문구 — PvP 플래그(PCHAOS·PFAMIL)를 켜는 명령이 없는 동안(#248) 근접 공격(attack.ts)과 공격 주문
- * (castGates.ts)이 사람을 지목하면 `checkPvpGate`에 닿기 전에 이 문구로 끊는다(포트 신규, #122 D2).
- * 두 경로가 같은 문구를 내야 하므로 단일 출처로 둔다.
+ * 플레이어 지목 거부 문구 — 공격 주문(castGates.ts)과 디버프(debuffCastGates.ts)가 사람을 지목하면 PvP 경로를
+ * 열기 전까지 이 문구로 끊는다(포트 신규, #122 D2). 근접 공격은 `checkPvpGate`로 연결됐다(pvp-gate-opening).
+ * 여러 시전 경로가 같은 문구를 내야 하므로 단일 출처로 둔다.
  */
 export const PLAYER_TARGET_REJECT = '아직 사람은 공격할 수 없습니다'
 

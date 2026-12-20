@@ -220,29 +220,30 @@
 - **Done**: a0995ede7b9b63408788d87676b9f443d303e122
 - **Commit**: `feat(server): 공격 질의의 EUC-KR 바이트 길이 헬퍼를 더한다`
 
-### [ ] Story 7: PvP 공격 사망 통지 의존을 조립한다
+### [x] Story 7: PvP 공격 사망 통지 의존을 조립한다
 - **Type**: tdd
 - **Goal**: `notifyPlayerDeath`에 필요한 의존을 기존 인스턴스로 묶는 `createPvpAttackDeps`를 만들고 `AttackHandlerDeps.pvp`로 싣는다. `liveWorldWiring.ts`는 바꾸지 않는다(스펙 §3.7, D14).
 - **Tasks**:
-  - [ ] T7.1 — Add pvpWiring.test.ts asserting every field reuses the given instances
+  - [x] T7.1 — Add pvpWiring.test.ts asserting every field reuses the given instances
     - `liveRegistry`·`sendToCharacter`·`sendToRoom`은 공격 의존과 같은 참조, `resolveRoomById`는 `moveBase.tryMoveDeps.resolveRoom`, `revival.resolveCharacterName`·`resolveActorFlags`는 `moveBase`의 참조, `revival.presence.broadcastLeave`·`broadcastJoin`은 `moveBase.tryMoveDeps`의 참조(`toBe` 단언). `createMoveDeps`의 revival 조립과 같은 출처다.
-  - [ ] T7.2 — Create ws/pvpWiring.ts with PvpAttackDeps and createPvpAttackDeps
+  - [x] T7.2 — Create ws/pvpWiring.ts with PvpAttackDeps and createPvpAttackDeps
     - `PvpAttackDeps`는 `PlayerDeathNoticeDeps`에서 `firePlayerDeath`를 뺀 형태로 파생한다(`Omit`). 사망 seam은 핸들러가 `deps.firePvpDeath`를 클로저로 감싸 넘긴다.
-  - [ ] T7.3 — Add required pvp field to AttackHandlerDeps
+  - [x] T7.3 — Add required pvp field to AttackHandlerDeps
     - `combatHandlerDeps.ts` JSDoc에 필드 계약(같은 인스턴스 재사용, 근접 공격 사람 대상 사망 통지 전용)을 적는다.
-  - [ ] T7.4 — Assemble pvp deps inside assembleCombatCommands
+  - [x] T7.4 — Assemble pvp deps inside assembleCombatCommands
     - `combatCommandDeps.ts`의 `assembleCombatCommands` 안에서만 조립한다. 예: 기존 필드 객체를 만든 뒤 `{ ...base, pvp: createPvpAttackDeps(base, moveDeps) }`. `createCastDeps`·`createFleeDeps`는 spread라 바뀌지 않는다.
-  - [ ] T7.5 — Provide pvp deps in the attack test harness
+  - [x] T7.5 — Provide pvp deps in the attack test harness
     - `attack.testutil.ts`에 하네스의 레지스트리·송신기로 만든 `pvp`를 넣는다. `SetupOptions`에 부활 방 옵션(`reviveRoom?: RoomNode`)을 더해 사망 seam의 `playerDeathDeps.resolveRoom`과 `pvp.resolveRoomById`가 같은 방을 해석하게 한다(Story 8 사망 테스트용). 미지정이면 지금처럼 부활 방 없음.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/pvpWiring.test.ts` 통과
-  - [ ] 기존 공격·시전·도망 핸들러 테스트 통과: `pnpm --filter server exec vitest run src/ws/handlers/` 통과
-  - [ ] `git diff --name-only HEAD -- packages/server/src/ws/liveWorldWiring.ts` 출력이 비어 있다
-  - [ ] `combatCommandDeps.ts`의 변경이 import와 `assembleCombatCommands` 안 조립에 한정된다(`git diff HEAD -- packages/server/src/ws/combatCommandDeps.ts`로 확인)
-  - [ ] `pnpm type-check` 통과, `pnpm deps:check` 통과
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 `797` 이하다
-  - [ ] import 전용 6개 파일의 `git diff --name-only HEAD -- …`(Overview 공통 조건) 출력이 비어 있다
+  - [x] `pnpm --filter server exec vitest run src/ws/pvpWiring.test.ts` 통과
+  - [x] 기존 공격·시전·도망 핸들러 테스트 통과: `pnpm --filter server exec vitest run src/ws/handlers/` 통과
+  - [x] `git diff --name-only HEAD -- packages/server/src/ws/liveWorldWiring.ts` 출력이 비어 있다
+  - [x] `combatCommandDeps.ts`의 변경이 import와 `assembleCombatCommands` 안 조립에 한정된다(`git diff HEAD -- packages/server/src/ws/combatCommandDeps.ts`로 확인)
+  - [x] `pnpm type-check` 통과, `pnpm deps:check` 통과
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 `797` 이하다
+  - [x] import 전용 6개 파일의 `git diff --name-only HEAD -- …`(Overview 공통 조건) 출력이 비어 있다
+- **Done**: 99c77af9580b2875b1cbb01155480abdfb59dc30
 - **Commit**: `feat(server): 근접 공격의 사람 대상 사망 통지 의존을 조립한다`
 
 ### [ ] Story 8: 근접 공격의 사람 대상 경로를 연다

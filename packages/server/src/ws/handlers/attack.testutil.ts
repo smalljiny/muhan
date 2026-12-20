@@ -122,6 +122,15 @@ export interface SetupOptions {
    * 해석한다(PvP 사망 테스트용). 미지정이면 부활 방 없음(사망 seam은 조회 실패 로그만 남긴다).
    */
   readonly reviveRoom?: RoomNode
+  /**
+   * true면 `others` 각자의 전투상태도 등록한다(PvP 피해자용) — 프로덕션 진입 래퍼처럼 라이브 엔트리와 짝으로
+   * carry 없이 문서 값으로 조립한다. 미지정이면 공격자만(`carry`) 등록한다.
+   */
+  readonly othersInCombat?: boolean
+  /** `others`의 소지품(캐릭터 id → 소유 문서). 미지정 캐릭터는 빈 소지품이다. */
+  readonly otherInventories?: Readonly<Record<string, readonly ObjectInstance[]>>
+  /** 공격 방 flags(`RoomNode.flags`, 예: `roomFlags(RNOKIL)`). 미지정이면 makeRoom 기본값이다. */
+  readonly roomFlags?: readonly number[]
 }
 
 /** `setup`이 돌려주는 하네스 — 반환 타입을 명시해 vitest 내부 타입이 선언 추론에 새지 않게 한다. */
@@ -158,14 +167,21 @@ export function setup(options: SetupOptions = {}): AttackHarness {
 
   const liveRegistry = createLiveCharacterRegistry()
   liveRegistry.register({ character, inventory })
+  const otherInventory = (id: string): readonly ObjectInstance[] =>
+    options.otherInventories?.[id] ?? []
   for (const other of options.others ?? [])
-    liveRegistry.register({ character: other, inventory: [] })
+    liveRegistry.register({ character: other, inventory: [...otherInventory(other._id)] })
 
   const occupants = new Set<string>([
     character._id,
     ...(options.others ?? []).map((other) => other._id),
   ])
-  const room = makeRoom({ roomId: 1, occupants, creatures: [...(options.creatures ?? [])] })
+  const room = makeRoom({
+    roomId: 1,
+    occupants,
+    creatures: [...(options.creatures ?? [])],
+    ...(options.roomFlags === undefined ? {} : { flags: [...options.roomFlags] }),
+  })
 
   const combatRegistry = createCombatRegistry()
   const ledgers = createCreatureLedgers()
@@ -289,6 +305,13 @@ export function setup(options: SetupOptions = {}): AttackHarness {
         options.carry,
       ),
     )
+  }
+
+  if (options.othersInCombat === true) {
+    for (const other of options.others ?? []) {
+      const entry = { character: other, inventory: [...otherInventory(other._id)] }
+      combatRegistry.register(assemblePlayerCombatState(entry, composeCharacterFlags(other, now)))
+    }
   }
 
   // 시드 조립에서 쓴 호출은 계수에서 제외한다(명령당 1회 단언의 기준선).
