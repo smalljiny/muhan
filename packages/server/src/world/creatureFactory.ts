@@ -55,6 +55,9 @@ export type CreatureSource = Pick<
   // 없으면 빈 배열). CreatureInstance에서 optional이라 Pick 결과도 optional이며, materialize가
   // 없으면 빈 배열로 정규화한다.
   | 'keys'
+  // 묘사(info-look-target D5) — creatures.json / rooms.json monsters[]에 존재한다. CreatureInstance에서
+  // optional이라 Pick 결과도 optional이며, materialize가 없으면 빈 문자열로 정규화한다.
+  | 'description'
 >
 
 /**
@@ -176,6 +179,9 @@ function materialize(
     // 판매 목록(monster-shop-purchase) — 소스 carry를 인스턴스마다 새 배열로 옮긴다(keys 선례).
     // 소스에 없으면 빈 배열로 정규화한다(P1: 타입은 선택 필드지만 라이브 값은 항상 배열).
     carry: [...(src.carry ?? [])],
+    // 묘사(info-look-target D5) — 소스에서 옮긴다(콘텐츠 불변). 소스에 없으면 빈 문자열로 정규화한다
+    // (팩토리가 항상 채운다 — `봐` 핸들러가 undefined를 따로 처리하지 않도록).
+    description: src.description ?? '',
     flags: src.flags,
     enemies: [],
     // inventory는 라이브 가변 배열(scavenge 회수분·Story 5 드롭 출처). embedded는 방 파일 소지품을

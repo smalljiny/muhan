@@ -98,6 +98,16 @@ describe('fromEmbedded', () => {
     expect(a.keys).not.toBe(fromEmbedded(src, 135, 1).keys)
   })
 
+  it('묘사 description을 소스에서 가져와 인스턴스를 생성한다(info-look-target D5 embedded 경로)', () => {
+    const described: CreatureSource = { ...thief, description: '날렵한 좀도둑이 서성입니다.' }
+    expect(fromEmbedded(described, 135, 0).description).toBe('날렵한 좀도둑이 서성입니다.')
+  })
+
+  it('소스에 description이 없으면 빈 문자열이다(undefined 아님 — 팩토리가 항상 채운다, D5)', () => {
+    // thief 픽스처는 description을 갖지 않는다. 기준 JSON은 늘 키를 실으므로 이 합성 소스가 방어선이다.
+    expect(fromEmbedded(thief, 135, 0).description).toBe('')
+  })
+
   it('realm은 소스에 없어 [0,0,0,0] 상수 기본값으로 설정한다(전 몬스터 realm=0, #85 담당)', () => {
     const c = fromEmbedded(thief, 135, 0)
     expect(c.realm).toEqual([0, 0, 0, 0])
@@ -156,6 +166,19 @@ describe('fromTemplate', () => {
   it('별칭 keys를 템플릿 소스에서 가져와 인스턴스를 생성한다(Story 4 템플릿 경로)', () => {
     const named = new Map<number, CreatureSource>([[7, { ...thief, keys: ['좀도둑'] }]])
     expect(fromTemplate(7, 200, 0, defaultCreatureRng, named)?.keys).toEqual(['좀도둑'])
+  })
+
+  it('묘사 description을 템플릿 소스에서 가져와 인스턴스를 생성한다(info-look-target D5 템플릿 경로)', () => {
+    const described = new Map<number, CreatureSource>([
+      [8, { ...thief, description: '날렵한 좀도둑이 서성입니다.' }],
+    ])
+    expect(fromTemplate(8, 200, 0, defaultCreatureRng, described)?.description).toBe(
+      '날렵한 좀도둑이 서성입니다.',
+    )
+  })
+
+  it('템플릿 소스에 description이 없으면 빈 문자열이다(D5)', () => {
+    expect(fromTemplate(123, 200, 0, defaultCreatureRng, byId)?.description).toBe('')
   })
 
   it('알 수 없는 templateId면 undefined를 반환한다', () => {
