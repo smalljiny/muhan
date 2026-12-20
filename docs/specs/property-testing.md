@@ -36,8 +36,8 @@ packages/server/src/world/
 └── checkExits.property.test.ts  checkExits 불변식 시연.
 
 packages/server/src/bank/
-├── bankGoldCoordinator.property.test.ts  금화 보존 property(real replset). 비-vacuity 카운터 10개.
-├── bankVault.property.test.ts            물품 보존 property(real replset). 비-vacuity 카운터 5개.
+├── bankGoldCoordinator.property.test.ts  금화 보존 property(real replset). 비-vacuity 카운터 단언.
+├── bankVault.property.test.ts            물품 보존 property(real replset). 비-vacuity 카운터 단언.
 └── bankGoldCoordinator.testutil.ts       두 property가 쓰는 하네스 헬퍼와 seed 해석 resolvePropertySeed. test-only.
 ```
 
@@ -94,7 +94,7 @@ property 실행 중 경로별 관측 카운터를 세어 CI에서 `≥ 1`을 단
 - **무작위 횟수를 유지한다.** fast-check는 `examples`를 `numRuns` 안에서 먼저 소비하므로 `numRuns: <무작위 횟수> + examples.length`로 넘긴다. 같은 seed에서 무작위 부분은 examples 유무와 무관하게 같다.
 - **seed를 남긴다.** seed는 `resolvePropertySeed()`(`packages/server/src/bank/bankGoldCoordinator.testutil.ts`)로 정해 `fc.assert`에 넘기고, 비-vacuity 메시지에 `<카운터> seed=<n>`을 넣는다. `FC_SEED`가 안전 정수 범위의 정수 문자열이면 그 값을, 아니면 부호 있는 32비트 범위의 무작위 seed를 쓴다. 다른 패키지에 소비자가 생기면 `shared/property/arbitraries.testutil.ts`로 옮긴다.
 - **재현**: `FC_SEED=<n> pnpm --filter server exec vitest run <file>`. 로컬 재현 전에 `pnpm --filter shared build`를 먼저 한다(dist가 소스보다 낡으면 `ZodError`로 실패한다). tick interleaving이 비결정적이라 불변식 실패 재현은 fast-check 출력의 `seed`와 `path`를 쓴다. `FC_SEED`는 로컬 재현용이며 CI에서 고정하지 않는다.
-- examples가 경로를 놓치면 모든 seed에서 결정적으로 실패하므로 이를 확인하는 별도 CI 테스트는 두지 않는다.
+- **examples 변경 시 수동 확인.** 카운터는 examples와 무작위 표본을 합쳐 세므로, 제품 코드나 생성기가 바뀌어 example이 경로를 놓치면 결정적으로 실패하지 않고 무작위 표본 확률의 간헐 실패로 되돌아간다. examples나 그 경로의 코드를 바꿀 때는 무작위 0회(`numRuns: examples.length`)로 examples만 실행해 카운터가 모두 1 이상인지 개발 시점에 확인한다. 이 확인은 CI 테스트로 두지 않는다.
 
 ## 제약사항
 

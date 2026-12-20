@@ -467,7 +467,7 @@ describe('은행 물품 보존 property (real replset)', () => {
           if (!shutDown) await run.engine.shutdown().catch(() => undefined)
         }
       }),
-      // examples는 numRuns 안에서 먼저 소비 — 무작위 30회 유지(D1).
+      // examples는 numRuns 안에서 먼저 소비 — 무작위 30회 유지(docs/specs/property-testing.md "CI 비-vacuity 카운터").
       { numRuns: 30 + EXAMPLES.length, seed, examples: [...EXAMPLES] },
     )
 
