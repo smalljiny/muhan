@@ -110,22 +110,23 @@
 - **Done**: 0111f0a7c0f5eaddaa5e28df53a97d08c30a50e0
 - **Commit**: `feat(server): 감정표현 대상을 정규화하고 대상 금지 문자를 계약으로 막는다`
 
-### [ ] Story 4: PROTOCOL_VERSION을 올린다
+### [x] Story 4: PROTOCOL_VERSION을 올린다
 - **Type**: tdd
 - **Goal**: `chat:said`의 `text` 금지 집합 확장과 `speakerName`·`target` refine으로 좁아진 아웃바운드 계약을 프로토콜 버전에 반영한다.
 - **Tasks**:
-  - [ ] T4.1 — Update version assertions to the next value in version.test.ts and index.test.ts
+  - [x] T4.1 — Update version assertions to the next value in version.test.ts and index.test.ts
     - 값은 이 Story 시작 시점 develop의 `PROTOCOL_VERSION`보다 하나 큰 값이다(계획 작성 시점 develop 값은 36). 병렬 토픽이 먼저 병합되어 develop 값이 올라갔으면 develop을 토픽 브랜치에 병합한 뒤 그 값보다 하나 큰 값으로 한다.
     - `packages/shared/src/protocol/version.test.ts`·`packages/shared/src/protocol/index.test.ts`의 단언을 먼저 바꿔 실패를 확인한다.
-  - [ ] T4.2 — Bump PROTOCOL_VERSION in version.ts
+  - [x] T4.2 — Bump PROTOCOL_VERSION in version.ts
     - `packages/shared/src/protocol/version.ts`의 값과 주석(bump 사유가 있으면)을 고친다.
-  - [ ] T4.3 — Find and update every other hardcoded protocol version value in packages
+  - [x] T4.3 — Find and update every other hardcoded protocol version value in packages
     - `grep -rn 'PROTOCOL_VERSION' packages --include='*.ts' --include='*.tsx'`로 값을 직접 쓰는 테스트·픽스처가 더 있는지 확인하고 모두 고친다.
 - **Completion Criteria**:
-  - [ ] `PROTOCOL_VERSION`은 develop의 현재 값보다 하나 올린다(병렬 토픽이 먼저 병합되면 develop을 병합한 뒤 그 다음 값). `git fetch` 뒤 `git show origin/develop:packages/shared/src/protocol/version.ts`의 값 + 1이 작업 트리 `packages/shared/src/protocol/version.ts`의 값과 같다.
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/version.test.ts src/protocol/index.test.ts`가 새 값으로 통과한다.
-  - [ ] `pnpm test`가 통과한다(핸드셰이크 버전 대조를 쓰는 server·client 테스트 포함).
-  - [ ] `git diff --name-only -- legacy/muhan data/world packages/port`의 출력이 비어 있다.
+  - [x] `PROTOCOL_VERSION`은 develop의 현재 값보다 하나 올린다(병렬 토픽이 먼저 병합되면 develop을 병합한 뒤 그 다음 값). `git fetch` 뒤 `git show origin/develop:packages/shared/src/protocol/version.ts`의 값 + 1이 작업 트리 `packages/shared/src/protocol/version.ts`의 값과 같다.
+  - [x] `pnpm --filter shared exec vitest run src/protocol/version.test.ts src/protocol/index.test.ts`가 새 값으로 통과한다.
+  - [x] `pnpm test`가 통과한다(핸드셰이크 버전 대조를 쓰는 server·client 테스트 포함).
+  - [x] `git diff --name-only -- legacy/muhan data/world packages/port`의 출력이 비어 있다.
+- **Done**: fcb59f9109baaeb2fca662bbfcb6baed84ab7b57
 - **Commit**: `feat(shared): 채팅 아웃바운드 계약 강화로 프로토콜 버전을 올린다`
 
 ### [ ] Story 5: 기준 문서에 바뀐 금지 문자·이름 규칙과 재점검 메모를 적는다
