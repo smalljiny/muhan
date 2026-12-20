@@ -180,11 +180,11 @@
   바뀌지 않는다.
   ```
 
-### [ ] Story 6: 투영기 시야 게이트와 가려진 뷰
+### [x] Story 6: 투영기 시야 게이트와 가려진 뷰
 - **Type**: tdd
 - **Goal**: 투영기가 관찰자마다 `judgeSight`를 돌려 `clear`가 아니면 점유자를 해석하지 않고 내용이 빈 가려진 뷰를 내게 한다(G2).
 - **Tasks**:
-  - [ ] T6.1 — Write failing projector tests for blind and dark observers
+  - [x] T6.1 — Write failing projector tests for blind and dark observers
     - `packages/server/src/world/roomView.test.ts`에 `describe('createRoomViewProjector — 시야 게이트')`(파일이 800줄을 넘으면 신규 `roomView.sight.test.ts`로 분리):
       - 가려진 뷰 모양: `{ roomId, name: '', longDesc: '', exits: [], occupants: [], items: [], creatures: [], obscured }`.
       - 실명 관찰자는 밝은 방에서도 `blind`.
@@ -193,24 +193,25 @@
       - 어두운 방에서 다른 점유자의 빛(그 점유자가 PHIDDN·PINVIS여도)으로 `clear`(D9).
       - `currentHour`·방 어둠·`anyOccupantLit`·점유자 `resolveSightTraits`가 투영기당 1회 계산됨(관찰자 3명, 호출 횟수 단언).
       - 가려진 뷰 객체는 같은 종류끼리 투영기 안에서 같은 참조.
-  - [ ] T6.2 — Write fast-check property tests for the sight gate
+  - [x] T6.2 — Write fast-check property tests for the sight gate
     - 신규 `packages/server/src/world/roomView.property.test.ts`(`docs/specs/property-testing.md` 규약, 기존 `checkExits.property.test.ts` 형식): 무작위 방(RDARKR/RDARKN 비트)·점유자·flags·시각·시야 특성에서 (a) `obscured`가 있으면 내용 필드가 모두 비었다, (b) `judgeSight`가 `clear`인 관찰자의 뷰는 시야 입력을 모두 밝게 둔 투영(`currentHour: () => 12`, 비트 제거)과 같다, (c) PBLIND 관찰자는 항상 `obscured === 'blind'`.
-  - [ ] T6.3 — Add representative blind-observer cases to producer tests
+  - [x] T6.3 — Add representative blind-observer cases to producer tests
     - `ws/handlers/move.test.ts`(이동 도착 `world:room`), `ws/handlers/infoLook.test.ts`(인자 없는 봐 `info:result.view`), `ws/roomChangedNotifier.test.ts`(실명 관찰자만 가려진 뷰, 다른 관찰자는 기존 뷰) 각 1건.
-  - [ ] T6.4 — Implement the sight gate and obscured view in the projector
+  - [x] T6.4 — Implement the sight gate and obscured view in the projector
     - `packages/server/src/world/roomView.ts`: 스펙 §3.3 "투영기 안의 순서"대로. 가려진 뷰는 `obscuredView(roomId, obscured)` 함수 하나가 만든다. `currentHour()`는 투영기 생성 뒤 첫 관찰자 호출에서 1회 읽는다. `anyOccupantLit`은 투영기당 지연 1회, 점유자 시야 특성은 `memoize`.
     - `clear` 경로는 지금 코드(`roomView.ts:180-201`)를 그대로 둔다.
-  - [ ] T6.5 — Update roomView docstrings for the new gate and failure scope
+  - [x] T6.5 — Update roomView docstrings for the new gate and failure scope
     - 모듈 docstring의 "⚠ 일부만 구현한 두 게이트" 절을 정리한다. 2번(광원·실명)은 구현됨으로, 1번은 PDMINV만 남음(D1)으로 적는다. 투영기 docstring에 "관찰자 flags를 관찰자마다 1회 읽는다, 던질 수 있는 범위가 모든 관찰자의 flags 합성으로 넓어진다"를 적는다.
     - `ws/roomBroadcast.ts:15-16` 주석이 비용 서술과 어긋나면 한 줄 고친다. `ws/handlers/infoLook.ts:40`의 "실명 검사 없음"을 "투영기의 시야 게이트가 가린다"로 고친다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/world/roomView.test.ts src/world/roomView.visibility.test.ts src/world/roomView.property.test.ts src/ws/handlers/move.test.ts src/ws/handlers/infoLook.test.ts src/ws/roomChangedNotifier.test.ts` 통과(분리했다면 `src/world/roomView.sight.test.ts` 포함), 위 새 케이스 포함
-  - [ ] 기존 은신·투명 테스트 회귀 없음: `roomView.visibility.test.ts`의 기존 케이스 수정 없이 통과
-  - [ ] `grep -n '광원·실명 게이트 없음' packages/server/src/world/roomView.ts`가 exit 1, 출력 없음
-  - [ ] `grep -n '실명 검사 없음' packages/server/src/ws/handlers/infoLook.ts`가 exit 1, 출력 없음
-  - [ ] `git diff --name-only -- packages/server/src/world/occupantVisibility.ts packages/server/src/world/presence.ts packages/server/src/world/roomTargetResolvers.ts` 빈 출력
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 779 이하
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] `pnpm --filter server exec vitest run src/world/roomView.test.ts src/world/roomView.visibility.test.ts src/world/roomView.property.test.ts src/ws/handlers/move.test.ts src/ws/handlers/infoLook.test.ts src/ws/roomChangedNotifier.test.ts` 통과(분리했다면 `src/world/roomView.sight.test.ts` 포함), 위 새 케이스 포함
+  - [x] 기존 은신·투명 테스트 회귀 없음: `roomView.visibility.test.ts`의 기존 케이스 수정 없이 통과
+  - [x] `grep -n '광원·실명 게이트 없음' packages/server/src/world/roomView.ts`가 exit 1, 출력 없음
+  - [x] `grep -n '실명 검사 없음' packages/server/src/ws/handlers/infoLook.ts`가 exit 1, 출력 없음
+  - [x] `git diff --name-only -- packages/server/src/world/occupantVisibility.ts packages/server/src/world/presence.ts packages/server/src/world/roomTargetResolvers.ts` 빈 출력
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 779 이하
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+- **Done**: 72b9e88897aa2efba316b8397e8f4a0d5f23e1c7
 - **Commit**: `feat(server): 어두운 방과 실명 관찰자에게 방 내용을 가린다`
   ```
   투영기가 관찰자마다 시야를 판정해, 실명이거나 빛 없는 어두운 방이면
