@@ -274,19 +274,20 @@
   저장소 조회 정렬과 저장 문서는 그대로다.
   ```
 
-### [ ] Story 9: 클라이언트 점유자 델타 제자리 삽입
+### [x] Story 9: 클라이언트 점유자 델타 제자리 삽입
 - **Type**: tdd
 - **Goal**: `world:presence` 등장 델타가 점유자 목록 끝이 아니라 `compareEucKr(name)` 순 자리에 들어가 서버 `world:room` 순서와 같아진다(목표 4, D8). 와이어 스키마는 바꾸지 않는다.
 - **Tasks**:
-  - [ ] T9.1 — Write presence tests for name-ordered insertion
+  - [x] T9.1 — Write presence tests for name-ordered insertion
     - `packages/client/src/transport/presence.test.ts`: `moved-in`·`entered`·`revealed`가 이름 순서 자리에 들어간다. 이름 순으로 정렬된 목록에 델타를 연속 적용한 결과가 같은 점유자 집합을 이름 순으로 정렬한 목록(서버 `world:room` 순서)과 같다(property). 이미 있는 점유자는 그대로, 퇴장 계열 동작은 기존 단언 유지. 전각·한자 이름이 섞인 사례를 하나 둔다.
-  - [ ] T9.2 — Insert occupants in compareEucKr order in nextOccupants
+  - [x] T9.2 — Insert occupants in compareEucKr order in nextOccupants
     - `presence.ts` `nextOccupants`의 `[...occupants, { characterId, name }]`를 "`compareEucKr(o.name, name) > 0`인 첫 자리 앞, 없으면 끝" 불변 삽입으로 바꾼다. `compareEucKr`는 `shared`에서 import한다. 머리말 주석에 순서 근거를 한 줄 더한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/transport/presence.test.ts` 통과
-  - [ ] `git diff --name-only -- packages/shared/src/protocol packages/shared/src/schema`가 빈 출력(와이어 스키마·`PROTOCOL_VERSION` 불변)
-  - [ ] `pnpm --filter client test`·`pnpm --filter client type-check`·`pnpm --filter client lint`·`pnpm --filter client build` 통과(표 데이터가 번들에 들어가도 빌드 성공)
-  - [ ] 공통 가드: `git diff --name-only -- legacy/muhan data/world` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+  - [x] `pnpm --filter client exec vitest run src/transport/presence.test.ts` 통과
+  - [x] `git diff --name-only -- packages/shared/src/protocol packages/shared/src/schema`가 빈 출력(와이어 스키마·`PROTOCOL_VERSION` 불변)
+  - [x] `pnpm --filter client test`·`pnpm --filter client type-check`·`pnpm --filter client lint`·`pnpm --filter client build` 통과(표 데이터가 번들에 들어가도 빌드 성공)
+  - [x] 공통 가드: `git diff --name-only -- legacy/muhan data/world` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+- **Done**: 8d15d919bdadede79fe11debfc10a70bc2ca9045
 - **Commit**: `feat(client): 등장한 점유자를 이름 순서 자리에 넣는다`
   ```
   방 입장·도착·은신 해제 통지로 더하는 점유자를 목록 끝이 아니라 서버와
@@ -309,7 +310,7 @@
   - [ ] `grep -rn '#137' docs/specs`가 exit 1, 출력 없음
   - [ ] `grep -rnE 'insertById|insertAllById' docs/specs`가 exit 1, 출력 없음
   - [ ] `grep -n '도착 순서' docs/specs/name-matching.md docs/specs/transport-shell.md`가 exit 1, 출력 없음
-  - [ ] `git diff --name-only -- docs/specs/transport-protocol.md`가 빈 출력(버전 정책 참조만, D7)
+  - [ ] `git diff -U0 -- docs/specs/transport-protocol.md`의 변경이 `inventory:added` 항목의 함수 이름(`insertById` → `insertByInventoryOrder`) 한 줄뿐이다(버전 정책·스키마 서술 불변, D7; 구현 중 정정 — 원래 기준은 `insertById` 제거 기준과 충돌)
   - [ ] `git diff --name-only`가 `docs/specs/` 아래 파일만 출력한다
   - [ ] 공통 가드: `git diff --name-only -- legacy/muhan data/world` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
 - **Commit**: `docs(specs): 이름 서수와 목록 순서를 원본 정렬 규칙으로 고친다`

@@ -122,7 +122,12 @@ id 지목은 대상 해석 단계만 이름 지목과 갈린다. `resolveRoomCre
 
 ### 알려진 divergence (의도)
 
-- **서수 기준 순서** — 오라클 `first_ply`·`first_mon`은 도착 순서 리스트가 아니라 **`strcmp` 이름 정렬 삽입 리스트**다(`room.c:17-19`). 이 포트는 도착 순서를 쓴다: `strcmp`는 EUC-KR 바이트 비교인데 KS X 1001 완성형 배열과 Unicode Hangul Syllables 배열이 달라 JS 문자열 비교로 재현되지 않으며, collation 테이블 없이는 이식이 불가능하다. 영향 범위는 **질의 접두가 같고 이름이 다른 후보가 공존할 때의 서수뿐**이다(한 방의 `고블린`·`고블린 대장`에 질의 `고`). 이식 여부는 **#137**이 담당한다.
+- **서수 기준 순서는 오라클 이름 정렬을 따른다** — 오라클 `first_ply`·`first_mon`·`first_obj`와 소지품·컨테이너 내용물은 입장 순 리스트가 아니라 **`strcmp` 이름 정렬 삽입 리스트**다(`room.c:17-19`, `add_ply_rom`·`add_crt_rom`·`add_obj_rom`·`add_obj_crt`·`add_obj_obj`). 포트는 목록마다 다음처럼 같은 순서를 만든다.
+  - **방 몬스터·방 바닥 아이템·컨테이너 내용물**: 삽입이 순서를 만든다. `world/nameOrder.ts`의 `insertCreature`·`insertFloorItem`·`withContained`가 오라클 루프처럼 "기존 원소가 새것보다 큰 첫 자리 앞, 없으면 끝"에 넣는다(목록이 정렬돼 있다고 가정하지 않는다). 몬스터는 이름만, 아이템은 이름이 같으면 `adjustment`로 비교한다. 동률은 기존 원소 뒤에 붙는다. 여러 개를 한꺼번에 놓을 때(`모두` 버리기·처치 드롭·사망 드롭·`모두` 넣기)는 원래 순서대로 하나씩 넣는다.
+  - **방 플레이어**: `room.occupants`(Set)는 도착 순으로 두고, 리졸버와 방 표시가 읽을 때 `orderOccupants`로 이름 순 정렬한다. 플레이어 이름이 유일해 오라클 정렬 삽입 리스트와 결과가 같다. 방 표시는 가시성 필터 뒤에 정렬해 숨은 점유자의 이름을 해석하지 않는다. 클라이언트도 `world:presence` 등장 델타를 같은 비교로 제자리에 넣는다.
+  - **소지품**: `compareInventoryOrder`(이름 → `adjustment` → `_id` 바이트) 전순서를 진입 정렬(`overlayPendingObjects`)과 라이브 삽입(`insertByInventoryOrder`)이 함께 쓴다. 3차 키 `_id`는 재접속 전후 서수를 같게 하려는 결정적 동률 처리다.
+  - **비교 키(`compareEucKr`, `shared/naming`)**: 문자마다 EUC-KR 바이트 키를 만들어 이어 붙인 바이트 사전순이다. ASCII는 1바이트, KS X 1001 표(Node `TextDecoder('euc-kr')`로 생성한 94행 정적 표, C9·FE 행은 PUA)에 있는 문자는 2바이트 코드, 표에 없는 한글 음절은 CP949 확장 코드 2바이트, 그 밖의 문자는 `0xFF`로 시작하는 4바이트다. 접두 없는 키라 문자별 비교와 같고 단사 전순서다. 원본 이름 원 바이트를 `Buffer.compare`로 정렬한 골든 fixture(`oracle/fixtures/name_order.json`)로 고정한다.
+  - **남는 차이**: 변환 때 디코드에 실패해 U+FFFD가 된 이름은 원래 바이트를 잃어 `0xFF` 키로 뒤에 놓인다. 소지품은 비 ObjectId `_id`이거나 수리처럼 제자리에서 바뀐 동명 아이템이 재접속 전후 다른 자리에 올 수 있다(라이브 삽입은 동률 시 기존 뒤, 진입 정렬은 `_id` 순).
 - **플레이어 별칭 미검사** — 오라클 `EQUAL`은 `first_ply`에도 `key[]`를 적용하나 플레이어 세이브의 key는 실무상 비어 있어 `characterSchema`에 별칭 필드를 두지 않는다.
 - **별칭 보관값 trim** — 리더가 빈 슬롯 판정뿐 아니라 보관값도 trim한다. 오라클은 앞뒤 공백을 보존하므로 `strncmp(" 거미", "거미", 4)`가 의도적으로 실패하는 반면 포트는 `거미`로 지목된다. 실측 영향은 앞공백 27·뒤공백 28슬롯이고 **전량 표지판 객체**(key 필드에 안내문을 넣은 사례), 몬스터는 0건이다. 값이 이미 `data/world/objects.json`에 동결돼 있다.
 - **20B NUL 미종단 키 절단** — 오라클 `strncmp`는 연속 메모리라 20B 경계를 넘어 다음 슬롯까지 이어 읽는다. 포트는 필드 길이에서 자른다(`name`·`description`의 기존 `cstr` 관례와 일관). 발현 조건은 병리적이며 테스트가 60B over-read가 없음을 lock한다.
@@ -146,4 +151,4 @@ id 지목은 대상 해석 단계만 이름 지목과 갈린다. `resolveRoomCre
 ## 관련 문서
 
 - 선행: [`live-world-foundation.md`](live-world-foundation.md), [`creature-spawn.md`](creature-spawn.md), [`magic.md`](magic.md), [`world-view.md`](world-view.md)
-- 후속: teach(#119) · study(#120) · attack(#121) · cast(#122) · 표시 가시성(#129) · 서수 순서 divergence(#137)
+- 후속: teach(#119) · study(#120) · attack(#121) · cast(#122) · 표시 가시성(#129)

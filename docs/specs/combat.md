@@ -545,7 +545,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
   재조립(`assembleRevivedCombat`)이 던지면 로그 1건을 남기고 `{ ...dead, ...carry, flags }` 스프레드로 폴백한다(I4 우선).
   확정 순서는 (1) **죽인 몬스터 하나**의 `enemies`와 원장에서 사망자 항목을 짝으로 제거(`forgetEnemy` — 오라클
   `die()`의 `del_enm_crt`. 죽인 주체가 없는 DoT 사망은 어느 몬스터에서도 지우지 않는다), (1') 바닥 아이템을 사망한
-  방 `room.items` 끝에 붙임(격리 단계 `placeDeathDrops`, 오라클 순서대로 점유 이동보다 앞), (2) 출발 방과 부활 방이
+  방 `room.items`의 이름 순서 자리에 하나씩 넣음(격리 단계 `placeDeathDrops`, 오라클 순서대로 점유 이동보다 앞), (2) 출발 방과 부활 방이
   다르면 점유 이동과 `onRoomLeft`·`onRoomEntered` 훅, (3) 전투 레지스트리 등록, (4) 라이브 레지스트리 재등록과
   `markCharacterDirty` 1회, (5) 내린 문서마다 `markObjectDirty` → (1'이 성공했을 때만) 바닥 문서마다
   `markObjectDeleted`(문서 단위 격리, [save-policy.md](save-policy.md))다. 레지스트리 등록은 훅 뒤라 훅은 사망 전
