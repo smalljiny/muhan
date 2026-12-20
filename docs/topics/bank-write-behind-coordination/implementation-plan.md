@@ -80,29 +80,30 @@
 - **Done**: 3dcc60344f97ee089816d0dd161afd2a3548b82f
 - **Commit**: `feat(server): 저장 엔진에 키 fence와 해제 대기를 더한다`
 
-### [ ] Story 3: 은행 트랜잭션의 캐릭터 쪽을 공급 값 `$set`으로 바꾼다
+### [x] Story 3: 은행 트랜잭션의 캐릭터 쪽을 공급 값 `$set`으로 바꾼다
 - **Type**: tdd
 - **Goal**: `BankTransactionService.deposit/withdraw`가 은행 쪽 CAS는 유지하고 캐릭터 쪽은 호출자 공급 함수의 값으로 `$set {gold}`한다(D5·D10).
 - **Tasks**:
-  - [ ] T3.1 — Add resolveCharacterGold supplier parameter to deposit and withdraw
+  - [x] T3.1 — Add resolveCharacterGold supplier parameter to deposit and withdraw
     - 시그니처: `deposit(characterId, bankAccountId, amount, resolveCharacterGold: () => number)`, `withdraw(…같은 형태)`. 공급 값은 "트랜잭션 뒤 캐릭터 gold 최종값"이다.
     - 순서: 은행 쪽 먼저(입금 `$lte MAX_BANK_GOLD−amt` + `$inc +amt` → 매칭 0이면 `BankCapExceededError`; 출금 `$gte amt` + `$inc −amt` → 매칭 0이면 `InsufficientFundsError`), 그다음 캐릭터 `updateOne({_id}, {$set:{gold: resolveCharacterGold()}}, {session})` — `matchedCount === 0`이면 `DocumentNotFoundError`.
     - 공급 함수는 콜백 실행마다 호출한다(`withTransaction` 재시도 시 다시 읽음). 공급 값이 비음수 정수가 아니면 throw해 abort한다. 공급 함수의 throw는 그대로 abort로 전파한다.
     - 기존 가드(`assertPositiveIntAmount`, `assertDocumentId`)를 export해 Story 4가 재사용한다.
-  - [ ] T3.2 — Update docstring to describe live-based character side
+  - [x] T3.2 — Update docstring to describe live-based character side
     - 캐릭터 쪽 `$gte` CAS 문단·"에러 구분의 한계"의 캐릭터 부분을 새 의미로 고친다. "쓰기 경로 조정 계약(#43 — blocking)" 문단은 Story 8에서 해소 상태로 바꾸므로 여기서는 손대지 않는다.
-  - [ ] T3.3 — Adapt existing unit and integration tests to the new signature
+  - [x] T3.3 — Adapt existing unit and integration tests to the new signature
     - `bank/bankTransactionService.test.ts`·`.integration.test.ts`: 새 인자 반영. 추가 케이스 — 캐릭터 gold가 공급 값으로 `$set`됨(DB 값과 무관), 재시도 시 공급 함수가 다시 호출됨(단위: mock 세션의 콜백 2회 실행), 공급 값 음수·비정수 → abort·두 문서 불변, 캐릭터 문서 없음 → `DocumentNotFoundError`·은행 불변.
     - 캐릭터 쪽 `$gte` 거부 케이스는 삭제한다(Story 6의 I4로 옮김).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/bank/bankTransactionService.test.ts src/bank/bankTransactionService.integration.test.ts` 통과
-  - [ ] `grep -n 'gold: { \$gte: amount }' packages/server/src/bank/bankTransactionService.ts`의 매칭이 출금 은행 쪽 1건뿐이다(캐릭터 쪽 CAS 제거 확인)
-  - [ ] 통합 테스트가 "캐릭터 gold = 공급 값", "공급 값 위반 시 abort·두 문서 불변", "캐릭터 문서 없음 → DocumentNotFoundError·은행 불변"을 단언한다
-  - [ ] `grep -rn 'BankTransactionService' packages/server/src --include='*.ts'` 결과에 비테스트 호출처(생성·호출)가 추가되지 않았다(`bankTransactionService.ts` 자체와 테스트 파일만)
-  - [ ] `pnpm --filter server type-check`와 `pnpm --filter server lint` 통과
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
-  - [ ] `grep -n 'PROTOCOL_VERSION = 40' packages/shared/src/protocol/version.ts` 1줄 출력, `git diff --name-only -- packages/shared/src/protocol` 비어 있음
+  - [x] `pnpm --filter server exec vitest run src/bank/bankTransactionService.test.ts src/bank/bankTransactionService.integration.test.ts` 통과
+  - [x] `grep -n 'gold: { \$gte: amount }' packages/server/src/bank/bankTransactionService.ts`의 매칭이 출금 은행 쪽 1건뿐이다(캐릭터 쪽 CAS 제거 확인)
+  - [x] 통합 테스트가 "캐릭터 gold = 공급 값", "공급 값 위반 시 abort·두 문서 불변", "캐릭터 문서 없음 → DocumentNotFoundError·은행 불변"을 단언한다
+  - [x] `grep -rn 'BankTransactionService' packages/server/src --include='*.ts'` 결과에 비테스트 호출처(생성·호출)가 추가되지 않았다(`bankTransactionService.ts` 자체와 테스트 파일만)
+  - [x] `pnpm --filter server type-check`와 `pnpm --filter server lint` 통과
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+  - [x] `grep -n 'PROTOCOL_VERSION = 40' packages/shared/src/protocol/version.ts` 1줄 출력, `git diff --name-only -- packages/shared/src/protocol` 비어 있음
+- **Done**: 80200c7080230eb37ae7ab7a31a74c7af07a135b
 - **Commit**: `feat(server): 은행 트랜잭션의 캐릭터 금화를 공급 값으로 쓴다`
 
 ### [ ] Story 4: 은행 금화 조정기 BankGoldCoordinator를 만든다
