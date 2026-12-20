@@ -117,24 +117,25 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 2: selfBuffs 저장 스냅샷과 오프라인 보정
+### [x] Story 2: selfBuffs 저장 스냅샷과 오프라인 보정
 - **Type**: tdd
 - **Goal**: `markCharacterDirty` 스냅샷이 `selfBuffs`를 엔트리마다 새 객체로 복사하고, `shiftCharacterTimers`가 엔트리별 `until`(null 아님)·`readyAt`을 오프라인 delta만큼 민다(G5, D11, §3.6).
 - **Tasks**:
-  - [ ] T2.1 — Write failing timerShift tests for selfBuffs entries
+  - [x] T2.1 — Write failing timerShift tests for selfBuffs entries
     - `character/timerShift.test.ts`에 더한다: 엔트리별 `until`·`readyAt`이 delta만큼 밀린다, `until: null`은 null로 남고 `readyAt`만 밀린다, `selfBuffs` 키 부재는 결과에도 없다, 없는 엔트리는 만들지 않는다, 입력 불변. `MIN(t, ltime)` 클램프가 없음을 미래 `readyAt` 케이스로 고정한다(D11).
-  - [ ] T2.2 — Write failing markCharacterDirty tests for the two-level selfBuffs copy
+  - [x] T2.2 — Write failing markCharacterDirty tests for the two-level selfBuffs copy
     - `world/markCharacterDirty.test.ts`에 더한다: 스냅샷 `selfBuffs`가 원본과 다른 참조이고 각 엔트리도 다른 참조이며 값은 같다, 원본 엔트리를 나중에 바꿔도 스냅샷이 바뀌지 않는다, 키 부재는 키 없음이다.
-  - [ ] T2.3 — Implement selfBuffs shift in timerShift.ts and copy in markCharacterDirty.ts
+  - [x] T2.3 — Implement selfBuffs shift in timerShift.ts and copy in markCharacterDirty.ts
     - `timerShift.ts`: `upDmg` 블록 바로 뒤에 같은 형식의 `selfBuffs` 블록. 엔트리 순회는 `Object.entries`로 하고 값이 `undefined`인 엔트리는 결과에 넣지 않는다. 머리 주석의 대상 목록에 `selfBuffs`를 더한다.
     - `markCharacterDirty.ts`: `:188`(`upDmg` 복사) 바로 뒤에 `selfBuffs` 2단 복사 한 블록. 머리 주석에 `selfBuffs`가 `upDmg`보다 한 단 깊게 복사된다는 줄을 더한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test`가 exit 0이고 T2.1·T2.2의 새 케이스가 통과한다
-  - [ ] 기존 케이스 삭제 없음 — `git diff -U0 "$BASE" -- packages/server/src/character/timerShift.test.ts packages/server/src/world/markCharacterDirty.test.ts | grep -cE '^-[^-]'`이 `0`을 출력한다
-  - [ ] `git diff --exit-code --name-only "$BASE" -- packages/server/src/save`가 exit 0이고 출력이 없다(저장 계층 무변경)
-  - [ ] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter server test`가 exit 0이고 T2.1·T2.2의 새 케이스가 통과한다
+  - [x] 기존 케이스 삭제 없음 — `git diff -U0 "$BASE" -- packages/server/src/character/timerShift.test.ts packages/server/src/world/markCharacterDirty.test.ts | grep -cE '^-[^-]'`이 `0`을 출력한다
+  - [x] `git diff --exit-code --name-only "$BASE" -- packages/server/src/save`가 exit 0이고 출력이 없다(저장 계층 무변경)
+  - [x] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+- **Done**: fdbea583448ae8cb2ae3ce5e375276f7508a93d1
 - **Commit**: `feat(server): selfBuffs를 저장 스냅샷과 오프라인 보정에 싣는다`
   ```
   자기 강화 기술 엔트리를 저장 스냅샷에서 엔트리마다 새 객체로 복사하고,

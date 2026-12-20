@@ -3,6 +3,7 @@ import { projectEquipStats } from '../items/equipStats.js'
 import { pairObjects } from '../items/objectPairing.js'
 import type { LiveCharacter } from '../world/liveCharacterRegistry.js'
 import { F_ISSET, PPROTE } from '../world/hexFlags.js'
+import { effectiveStatFromFlags } from './selfBuffModifiers.js'
 
 /**
  * 라이브 캐릭터 → `EffectiveStatContext` 조립 — 전투 조립(`assemblePlayerCombatState`)과 소지
@@ -11,9 +12,11 @@ import { F_ISSET, PPROTE } from '../world/hexFlags.js'
  * 스펙 §3.2는 `buildStatContext(live)`로 적었지만 PPROTE 판정에 P-flag hex가 필요해 `flags` 인자를
  * 더한다. 합성 주체는 연결 계층의 `composeCharacterFlags(character, now)`다(이 함수는 시각을 읽지 않는다).
  *
- * ## 능력치 합성 헬퍼를 경유하지 않는다 (D1)
+ * ## 자기 강화 기술 비트에서 가산을 고른다 (class-self-buff-skills D3)
  *
- * 현재 능력치 수정 항이 0개라 base가 곧 effective다. 근거는 `assemblePlayerCombatState.ts` 헤더 D1.
+ * 힘·민첩은 base에 flags의 자기 강화 기술 비트(PPOWER·PHASTE) 가산을 더한 값이다
+ * (`effectiveStatFromFlags`). 비트가 없으면 base가 곧 effective다. 근거는
+ * `assemblePlayerCombatState.ts` 헤더 D1.
  *
  * ## 무기 숙련도 0 고정 (D2)
  *
@@ -28,7 +31,7 @@ export const UNPERSISTED_PROFICIENCY = 0
 
 /**
  * @param live 라이브 캐릭터 엔트리(캐릭터 문서 + 소유 아이템 인스턴스).
- * @param flags P-flag hex 스냅샷(PPROTE 판정용).
+ * @param flags P-flag hex 스냅샷(PPROTE 판정·자기 강화 기술 가산용).
  */
 export function buildStatContext(live: LiveCharacter, flags: string): EffectiveStatContext {
   const { character } = live
@@ -38,8 +41,8 @@ export function buildStatContext(live: LiveCharacter, flags: string): EffectiveS
     // 조용히 덮어쓰지 못한다(명시가 항상 이긴다).
     ...equipContribution,
     // 오라클 능력치 튜플 순서: strength0·dexterity1·constitution2·intelligence3·piety4.
-    effectiveStrength: character.stats[0],
-    effectiveDexterity: character.stats[1],
+    effectiveStrength: effectiveStatFromFlags(character.stats[0], 'strength', flags),
+    effectiveDexterity: effectiveStatFromFlags(character.stats[1], 'dexterity', flags),
     protection: F_ISSET(flags, PPROTE),
     characterClass: character.class,
     level: character.level,

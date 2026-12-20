@@ -162,6 +162,17 @@ export const PKNOWA = 33
 export const PBRWAT = 37
 /** 잠력격발 — PUPDMG(mtype.h:404). 초인 다중공격 count 게이트(command5.c:208). */
 export const PUPDMG = 59
+// 자기 강화 기술 다섯 비트(class-self-buff-skills D13) — 효과는 `selfBuffs`에서 projectBuffFlags가 파생한다.
+/** 활보법 — PHASTE(mtype.h:364 `#define PHASTE 19`). 민첩 +15(command9.c:123). */
+export const PHASTE = 19
+/** 신원법 — PPRAYD(mtype.h:367 `#define PPRAYD 22`). 신앙심 +5(command9.c:182). */
+export const PPRAYD = 22
+/** 기공집결 — PPOWER(mtype.h:397 `#define PPOWER 52`). 힘 +3(command9.c:295). */
+export const PPOWER = 52
+/** 살기충전 — PSLAYE(mtype.h:398 `#define PSLAYE 53`). THAC0 −3(command9.c:357). */
+export const PSLAYE = 53
+/** 참선 — PMEDIT(mtype.h:399 `#define PMEDIT 54`). 지식 +3(command9.c:414). */
+export const PMEDIT = 54
 /**
  * 마법 저항(플레이어) — PRMAGI(mtype.h:377). offensive_spell 데미지 감산 게이트(magic1.c:1113).
  * 플레이어 대상 감산은 미발동이다(플레이어 piety store가 없음, 담당 이슈 미등록) — 상수·변환만 보존한다.

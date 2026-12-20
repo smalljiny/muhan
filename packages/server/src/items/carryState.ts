@@ -45,7 +45,7 @@ export function toWeightNode(node: WeighableObject): WeightNode {
  *   오라클의 `MIN(200, …)` 상한(`COUNT_INV_CAP`)은 150 판정에 영향이 없어 적용하지 않는다.
  * - `context` = `buildStatContext(live, flags)` — 전투와 같은 힘·클래스·레벨.
  *
- * @param flags P-flag hex 스냅샷(`buildStatContext`의 PPROTE 판정용).
+ * @param flags P-flag hex 스냅샷(`buildStatContext`의 PPROTE 판정·자기 강화 기술 가산용).
  */
 export function carryState(live: LiveCharacter, flags: string): CarrierState {
   const { weightCarried, invCount } = live.inventory.reduce(
