@@ -37,7 +37,7 @@ export function selfBuffSkillsFromFlags(flags: string): SelfBuffSkill[] {
 }
 
 /** flags의 활성 기술 능력치 가산 모디파이어(shared `selfBuffStatModifiers`에 위임). */
-export function selfBuffStatModifiers(flags: string): readonly StatModifier[] {
+export function selfBuffStatModifiersFromFlags(flags: string): readonly StatModifier[] {
   return statModifiersOf(selfBuffSkillsFromFlags(flags))
 }
 
@@ -56,6 +56,6 @@ export function selfBuffThacoDelta(flags: string): number {
 export function effectiveStatFromFlags(base: number, stat: StatKey, flags: string): number {
   return effectiveStat(
     base,
-    selfBuffStatModifiers(flags).filter((modifier) => modifier.stat === stat),
+    selfBuffStatModifiersFromFlags(flags).filter((modifier) => modifier.stat === stat),
   )
 }
