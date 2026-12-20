@@ -29,6 +29,9 @@ import { createCreatureRemovedBinding } from './world/creatureRemovedBinding.js'
 import { createRoomChangedBinding } from './world/roomChangedBinding.js'
 import { createLiveCharacterRegistry } from './world/liveCharacterRegistry.js'
 import type { LiveWorldWiringBundle } from './ws/liveWorldWiring.js'
+import { ObjectId } from 'mongodb'
+import { BankTransactionService } from './bank/bankTransactionService.js'
+import type { BankWiringInputs } from './ws/bankDeps.js'
 
 // 부팅 엔트리 — env 검증(fail-fast) → DB 연결(fail-fast) → 세션 인증 조립(dev는 시드 보장) → 앱 구성 →
 // SaveEngine 연결 → listen.
@@ -185,6 +188,19 @@ async function boot(): Promise<void> {
     },
   }
 
+  // 은행 명령 입력 — 라이브 월드 묶음과 따로 buildApp에 넘긴다(bank-command-wiring D13, liveWorldWiring.ts를
+  // 늘리지 않는다). 트랜잭션 서비스는 startSession용 MongoClient와 Db로 만든다. fence·보류 조회·원시 마킹은
+  // SaveEngine 메서드라 this 바인딩을 유지하도록 화살표로 위임한다(assembleBankDeps는 this를 묶지 않는다).
+  // 새 계좌 `_id`는 objects와 같은 ObjectId 16진 문자열이다.
+  const bankWiringInputs: BankWiringInputs = {
+    transactions: new BankTransactionService(conn.client, conn.db),
+    bankAccounts: bank,
+    openFence: (keys) => saveEngine.openFence(keys),
+    peekPending: (collection, id) => saveEngine.peekPending(collection, id),
+    markDirty: (collection, id, snapshot) => saveEngine.markDirty(collection, id, snapshot),
+    newBankAccountId: () => new ObjectId().toHexString(),
+  }
+
   // ping을 /health의 진실 원천으로 주입한다. 세션 인증 분기와 dev 시드 보장은 assembleSessionAuth가 맡는다.
   // 시드는 buildApp·listen 전에 끝나므로 /health가 ok이면 시드도 끝났다. 실패는 boot().catch로 fail-fast한다.
   const { devSeedResult, ...sessionAuthDeps } = await assembleSessionAuth(config, {
@@ -196,6 +212,7 @@ async function boot(): Promise<void> {
     pingDb: () => pingDb(conn.db),
     ...sessionAuthDeps,
     liveWorldDeps,
+    bankWiringInputs,
   })
   if (devSeedResult !== undefined) {
     app.log.info(`dev seed character ${DEV_SEED_CHARACTER.characterId}: ${devSeedResult}`)

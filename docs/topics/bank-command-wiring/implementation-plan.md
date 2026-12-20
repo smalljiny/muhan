@@ -220,11 +220,11 @@ S1이 `PROTOCOL_VERSION`을 develop 값(41) + 1 = 42로 올린다. 이 토픽 �
   레인은 조립 때 한 번만 만든다.
   ```
 
-### [ ] Story 7: 잔액·입금·출금 핸들러와 비동기 브리지
+### [x] Story 7: 잔액·입금·출금 핸들러와 비동기 브리지
 - **Type**: tdd
 - **Goal**: `createBankHandler`가 금화 세 action의 동기 거부를 반환값으로, 비동기 결과·거부를 `sendToCharacter`로 내보낸다(스펙 §3.3·§3.4, G1·G2, D3·D6·D14).
 - **Tasks**:
-  - [ ] T7.1 — Write bankCommand.gold.test.ts with fake coordinator and accounts
+  - [x] T7.1 — Write bankCommand.gold.test.ts with fake coordinator and accounts
     - 위치: `packages/server/src/ws/handlers/bankCommand.gold.test.ts`(+ 공용 `bankCommand.testutil.ts`). fake 조정기·fake 계좌 저장소·실제 `DirtyTracker` 기반 마킹 기록.
     - 동기 거부는 반환값 `error{rule_rejected, 원문, correlationId}`이고 `sendToCharacter` 0건, 레인 투입 0건.
     - 통과하면 반환 `undefined`이고, 정착 뒤 `sendToCharacter`로 `character:stats` → `bank:result` 순서로 온다.
@@ -236,15 +236,16 @@ S1이 `PROTOCOL_VERSION`을 develop 값(41) + 1 = 42로 올린다. 이 토픽 �
     - 레인 포화 → 동기 반환 포트 문구.
     - 세션 종료 뒤 정착(`liveRegistry.get` 없음) → 전송 0건, 마킹 0건.
     - 은신(PHIDDN)을 풀지 않는다: `releaseStealth` 호출 0회(D17). 금화 명령은 `sendToRoom` 0회.
-  - [ ] T7.2 — Implement ws/handlers/bankCommand.ts with action dispatch and lane
+  - [x] T7.2 — Implement ws/handlers/bankCommand.ts with action dispatch and lane
     - `createBankHandler(deps)`: `command.type !== 'item:bank'`이면 `undefined`. action 분기 → `deps.lane.isIdle(actorId)`이면 동기 단계를 즉시 돌리고, 아니면 동기 단계째로 레인에 넣는다. 이 Story는 `balance`·`deposit`·`withdraw`만 처리한다.
-  - [ ] T7.3 — Implement ws/handlers/bankGold.ts async flows and error mapping
+  - [x] T7.3 — Implement ws/handlers/bankGold.ts async flows and error mapping
     - 오류 클래스 → 이벤트 대응은 표 하나(`instanceof` 순서 고정)로 둔다. 함수는 50줄 이하로 나눈다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/bankCommand` 통과(동기 반환·비동기 전송, 이벤트 순서, 오류 클래스별 문구, 0냥 경로 트랜잭션 0회, 잔액 계좌 미생성, 대기 명령 재판정, 세션 종료 무변화, 은신 미해제)
-  - [ ] `grep -n 'releaseStealth' packages/server/src/ws/handlers/bankCommand.ts packages/server/src/ws/handlers/bankGold.ts`가 exit 1, 출력 없음
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
-  - [ ] 공통 가드
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/bankCommand` 통과(동기 반환·비동기 전송, 이벤트 순서, 오류 클래스별 문구, 0냥 경로 트랜잭션 0회, 잔액 계좌 미생성, 대기 명령 재판정, 세션 종료 무변화, 은신 미해제)
+  - [x] `grep -n 'releaseStealth' packages/server/src/ws/handlers/bankCommand.ts packages/server/src/ws/handlers/bankGold.ts`가 exit 1, 출력 없음
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] 공통 가드
+- **Done**: b78f9faa6fa3698d0846f71cdf40b6837f8699b4
 - **Commit**: `feat(server): 잔액·입금·출금 핸들러를 더한다`
   ```
   동기 판정 거부는 응답으로 바로 돌려주고, 계좌 조회와 트랜잭션 결과는

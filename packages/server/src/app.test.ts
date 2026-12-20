@@ -35,9 +35,15 @@ describe('buildApp /health', () => {
 })
 
 describe('buildApp deps 타입 — 진입 바인딩 인자 제거(#133)', () => {
-  it('deps 키에 liveWorld가 없고 liveWorldDeps만 라이브 월드 입구다', () => {
+  it('deps 키에 liveWorld가 없고 liveWorldDeps만 라이브 월드 입구다(은행 입력은 따로 받는다)', () => {
     expectTypeOf<keyof NonNullable<Parameters<typeof buildApp>[0]>>().toEqualTypeOf<
-      'pingDb' | 'https' | 'sessionAuth' | 'lifecyclePort' | 'devLoginSeedCookie' | 'liveWorldDeps'
+      | 'pingDb'
+      | 'https'
+      | 'sessionAuth'
+      | 'lifecyclePort'
+      | 'devLoginSeedCookie'
+      | 'liveWorldDeps'
+      | 'bankWiringInputs'
     >()
   })
 

@@ -3,6 +3,7 @@ import type { LiveWorldWiring } from './liveWorldWiring.js'
 import { assembleItemUseDeps } from './itemUseDeps.js'
 import { assembleDoorDeps } from './doorDeps.js'
 import { assembleShopDeps } from './shopDeps.js'
+import { assembleBankDeps, type BankWiringInputs } from './bankDeps.js'
 import { assembleMerchantDeps } from './merchantDeps.js'
 import { assembleTeachDeps } from './teachDeps.js'
 import { assembleInfoDeps } from './infoDeps.js'
@@ -41,10 +42,12 @@ export type CommandDepsWiring = Pick<
  * 템플릿 인덱스 조합, 전수 명령 — 시전 deps의 부분집합, 정보 명령 — 시전 deps의 부분집합과 이동 deps의 게임 시각 조합)
  * deps는 묶음에서만 온다 — 묶음이 없으면 미등록(unknown_type)이다. 둘 다 없으면 undefined(채팅은 이름 출처가 없어 미전달).
  * 채팅 은신 해제 헬퍼(#247)도 묶음에서만 온다.
+ * 은행 명령은 묶음과 별도 인자 `bankInputs`가 둘 다 있을 때만 싣는다(스펙 D13) — 없으면 `item:bank` 미등록이다.
  */
 export function buildGameCommandDeps(
   wiring: CommandDepsWiring | undefined,
   liveWorld: Pick<LiveWorldBinding, 'resolveCharacterName'> | undefined,
+  bankInputs?: BankWiringInputs,
 ): GameCommandDeps | undefined {
   if (wiring === undefined) {
     return liveWorld === undefined
@@ -74,6 +77,9 @@ export function buildGameCommandDeps(
     ),
     door: assembleDoorDeps(wiring.castDeps, wiring.itemDeps, wiring.pickCooldowns),
     shop: assembleShopDeps(wiring.castDeps, wiring.itemDeps, wiring.resolveRoomById),
+    ...(bankInputs === undefined
+      ? {}
+      : { bank: assembleBankDeps(wiring.castDeps, wiring.itemDeps, bankInputs) }),
     merchant: assembleMerchantDeps(wiring.castDeps, wiring.itemDeps, wiring.objectTemplates),
     info: assembleInfoDeps(
       wiring.castDeps,
