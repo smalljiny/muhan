@@ -9,6 +9,7 @@
 // 조사 병기(스펙 §3.2): `%I%j "0"` → `은(는)`, `%M%j "3"` → `을(를)`, `%S%j "2"` → `와(과)`, `%S%j "1"` → `이(가)`.
 import type { ServerEvent } from 'shared/protocol'
 
+import { obscuredRoomLines } from './obscuredRoomText'
 import { WEAR_SLOT_ORDER } from './wearSlots'
 
 type LookEvent = Extract<ServerEvent, { type: 'info:result'; action: 'look' }>
@@ -26,6 +27,8 @@ const NO_EXITS_LINE = '[ 출구 : 없음  ]'
 
 function describeRoom(event: RoomLook, selfCharacterId: string | null): string {
   const { view } = event
+  // room.c:540-546 — 가려진 방은 원문 문구 줄만 그린다(D10).
+  if (view.obscured !== undefined) return obscuredRoomLines(view.obscured).join('\n')
   // room.c:553 `== %s ==\n\n` — 이름 줄 뒤 빈 줄.
   const out = [`== ${view.name === '' ? UNNAMED_ROOM : view.name} ==`, '']
   // room.c:560-561 — 설명은 있을 때만.

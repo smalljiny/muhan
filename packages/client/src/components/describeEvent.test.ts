@@ -17,6 +17,18 @@ describe('describeEvent', () => {
     expect(describeEvent(roomEvent(makeRoom({ name: '', roomId: 5 })))).toBe(' (#5)')
   })
 
+  it('renders the blind lines instead of "<name> (#id)" for an obscured blind world:room', () => {
+    const event = roomEvent(makeRoom({ name: '', obscured: 'blind' }))
+    expect(describeEvent(event)).toBe(
+      '당신은 눈이 멀어 아무것도 볼 수 없습니다.\n너무 어두워서 볼 수가 없습니다.',
+    )
+  })
+
+  it('renders the dark line for an obscured dark world:room', () => {
+    const event = roomEvent(makeRoom({ name: '', obscured: 'dark' }))
+    expect(describeEvent(event)).toBe('너무 어두워서 볼 수가 없습니다.')
+  })
+
   it('renders other event types as their raw JSON', () => {
     const event: ServerEvent = { type: 'debug:echo:result', text: '퐁' }
 

@@ -22,26 +22,27 @@
 
 ## Story List
 
-### [ ] Story 1: 와이어 `obscured` 필드와 프로토콜 v43
+### [x] Story 1: 와이어 `obscured` 필드와 프로토콜 v43
 - **Type**: tdd
 - **Goal**: `roomViewShape`에 선택 필드 `obscured: 'dark' | 'blind'`를 더하고 `PROTOCOL_VERSION`을 43으로 올려 `world:room`과 봐 결과가 함께 가림 표지를 싣게 한다.
 - **Tasks**:
-  - [ ] T1.1 — Write failing schema tests for obscured on world:room and look results
+  - [x] T1.1 — Write failing schema tests for obscured on world:room and look results
     - `packages/shared/src/protocol/events.world.test.ts`: `world:room`이 `obscured` 생략·`'dark'`·`'blind'`를 받고 `'light'`·`''`·`1`은 거부하는 케이스.
     - `packages/shared/src/protocol/infoEvents.test.ts`: `info:result{action:'look', kind:'room'}`의 `view`도 같은 규칙인 케이스.
     - `packages/shared/src/protocol/version.test.ts`: 기댓값 43.
-  - [ ] T1.2 — Add optional obscured enum to roomViewShape
+  - [x] T1.2 — Add optional obscured enum to roomViewShape
     - `packages/shared/src/protocol/roomView.ts`: `obscured: z.enum(['dark', 'blind']).optional()`. 스키마 refine은 쓰지 않는다(D5). docstring에 "있으면 서버가 내용 필드를 비운다(불변식은 서버 생성 함수가 보장)"를 적는다.
     - `packages/shared/src/protocol/events.ts`의 `world:room` 주석(:199 부근)에 `obscured` 의미 한 줄을 더한다.
-  - [ ] T1.3 — Bump PROTOCOL_VERSION from 42 to 43
+  - [x] T1.3 — Bump PROTOCOL_VERSION from 42 to 43
     - `packages/shared/src/protocol/version.ts`. 공통 지침의 버전 규칙을 따른다.
-  - [ ] T1.4 — Verify server and client still type-check with the derived RoomView type
+  - [x] T1.4 — Verify server and client still type-check with the derived RoomView type
     - 서버 `RoomView`(`world/roomView.ts:72`)와 클라이언트 `RoomState`(`wsClient.ts:88`)는 와이어에서 파생되므로 코드 변경 없이 통과해야 한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/events.world.test.ts src/protocol/infoEvents.test.ts src/protocol/version.test.ts` 통과, 새 `obscured` 수락·거부 케이스 포함
-  - [ ] `grep -n 'PROTOCOL_VERSION = 43' packages/shared/src/protocol/version.ts` 1줄 출력
-  - [ ] `pnpm --filter shared test`·`pnpm --filter server type-check`·`pnpm --filter client type-check` 통과
-  - [ ] `pnpm --filter shared lint` 통과
+  - [x] `pnpm --filter shared exec vitest run src/protocol/events.world.test.ts src/protocol/infoEvents.test.ts src/protocol/version.test.ts` 통과, 새 `obscured` 수락·거부 케이스 포함
+  - [x] `grep -n 'PROTOCOL_VERSION = 43' packages/shared/src/protocol/version.ts` 1줄 출력
+  - [x] `pnpm --filter shared test`·`pnpm --filter server type-check`·`pnpm --filter client type-check` 통과
+  - [x] `pnpm --filter shared lint` 통과
+- **Done**: dbfcf6ca23a553fbe64adcf66b95e65a7a7b2f18
 - **Commit**: `feat(shared): 방 뷰에 가림 표지 obscured를 더하고 프로토콜을 43으로 올린다`
   ```
   world:room과 봐 결과가 같이 쓰는 roomViewShape에 선택 필드
