@@ -192,3 +192,42 @@ describe('chat:said.speakerName 금지 문자 거부', () => {
     expect(JSON.stringify(result.error?.issues)).not.toContain('함께 null')
   })
 })
+
+/**
+ * chat:said.target 금지 문자 거부 — 서버 채팅 핸들러가 전달 전에 target을 normalizeChatText로 정규화하므로
+ * 본문과 같은 containsForbiddenChatChars 규칙을 계약으로 건다.
+ */
+describe('chat:said.target 금지 문자 거부', () => {
+  const SPEAKER = { speakerCharacterId: 'char-1', speakerName: '가람' } as const
+
+  it.each([
+    ['\\n', '\n'],
+    ['U+202E', '\u202E'],
+    ['U+200B', '\u200B'],
+    ['U+3164', '\u3164'],
+  ])('target에 %s가 있으면 target 경로 이슈로 거부한다', (_label, ch) => {
+    const result = serverEventSchema.safeParse({
+      ...BASE,
+      ...SPEAKER,
+      channel: 'emote',
+      target: `나${ch}래`,
+    })
+    expect(result.success).toBe(false)
+    expect(result.error?.issues.some((i) => i.path.join('.') === 'target')).toBe(true)
+  })
+
+  it('정상 target은 통과한다', () => {
+    const result = serverEventSchema.safeParse({
+      ...BASE,
+      ...SPEAKER,
+      channel: 'emote',
+      target: 'char-2',
+    })
+    expect(result.success).toBe(true)
+  })
+
+  it('target을 생략해도 통과한다', () => {
+    const result = serverEventSchema.safeParse({ ...BASE, ...SPEAKER, channel: 'emote' })
+    expect(result.success).toBe(true)
+  })
+})

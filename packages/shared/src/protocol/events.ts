@@ -300,7 +300,16 @@ export const serverEventSchema = z.discriminatedUnion('type', [
           message:
             'chat:said.text는 제어문자·양방향 서식 문자·줄·문단 구분자·보이지 않는 문자를 담을 수 없다',
         }),
-      target: z.string().min(1).max(CHAT_TARGET_MAX).optional(),
+      // target도 서버 채팅 핸들러가 전달 전에 normalizeChatText로 정규화하므로 본문과 같은 금지 문자 규칙을 건다.
+      target: z
+        .string()
+        .min(1)
+        .max(CHAT_TARGET_MAX)
+        .refine((t) => !containsForbiddenChatChars(t), {
+          message:
+            'chat:said.target은 제어문자·양방향 서식 문자·줄·문단 구분자·보이지 않는 문자를 담을 수 없다',
+        })
+        .optional(),
     })
     .refine((e) => (e.speakerCharacterId === null) === (e.speakerName === null), {
       path: ['speakerName'],

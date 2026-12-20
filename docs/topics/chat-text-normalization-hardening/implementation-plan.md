@@ -47,38 +47,39 @@
   이름 금지 문자 함수 containsForbiddenNameChars를 추가한다.
   ```
 
-### [ ] Story 2: 생성 이름과 chat:said.speakerName이 같은 이름 금지 문자 규칙을 쓴다
+### [x] Story 2: 생성 이름과 chat:said.speakerName이 같은 이름 금지 문자 규칙을 쓴다
 - **Type**: tdd
 - **Goal**: `createNameSchema`와 `chat:said.speakerName`이 `containsForbiddenNameChars`로 refine하고, 교차 테스트와 시드 이름 가드 테스트로 두 경로의 일치와 시드 이름 통과를 강제한다.
 - **Tasks**:
-  - [ ] T2.1 — Add failing createNameSchema rejection tests in sessionFsm.test.ts
+  - [x] T2.1 — Add failing createNameSchema rejection tests in sessionFsm.test.ts
     - `decideCreateInput`의 name 단계에 금지 문자 이름을 주면 `{ kind: 'reject', code: 'session_state' }`이다.
     - trim이 지우는 금지 문자: `'\uFEFF가람'`, `'가람\uFEFF'`, `'가람\n'`, `'\u2028가람'`도 거부된다(trim 전에 거부).
     - 채움 문자만 있는 이름(`'\u3164'`, `'\u3164\u3164'`)은 거부된다.
     - 기존 케이스(40자 advance·41자 reject·앞뒤 공백 40자 advance·공백만 reject)는 그대로 통과해야 한다.
-  - [ ] T2.2 — Refine createNameSchema with containsForbiddenNameChars before trim
+  - [x] T2.2 — Refine createNameSchema with containsForbiddenNameChars before trim
     - `packages/server/src/ws/fsm/sessionFsm.ts`에서 `shared`의 `containsForbiddenNameChars`를 import하고, refine을 `.trim()` 앞에 둔다. 통과한 입력에만 앞뒤 일반 공백 trim → `min(1)` → `max(CHARACTER_NAME_MAX)`가 적용된다(Zod 체크가 체인 순서대로 실행되는지는 T2.1의 `U+FEFF`·`\n` 케이스로 확인한다).
     - 실패 응답은 지금 값 검증 실패와 같다(`session_state`, 현재 단계 유지). `createDtoSchema.name`도 같은 스키마를 쓰므로 함께 바뀐다.
     - 스키마 위 주석에 금지 문자 거부와 trim 전 순서의 이유를 적는다.
-  - [ ] T2.3 — Add speakerName refine with containsForbiddenNameChars in events.ts
+  - [x] T2.3 — Add speakerName refine with containsForbiddenNameChars in events.ts
     - `chat:said.speakerName`을 `z.string().min(1).max(CHARACTER_NAME_MAX).refine(...).nullable()` 형태로 바꾼다(null 쌍 refine 유지).
     - `events.chat.test.ts`에 금지 문자(`\n`·`U+202E`·`U+200B`·`U+200D`·`U+3164`)가 든 `speakerName`이 `speakerName` 경로 이슈로 거부되는 케이스를 더한다.
-  - [ ] T2.4 — Add cross test that creation and speakerName give the same verdict
+  - [x] T2.4 — Add cross test that creation and speakerName give the same verdict
     - 새 파일 `packages/server/src/ws/fsm/createNameRule.cross.test.ts`.
     - 입력 표: 정상 한글 이름, 각 금지 문자(본문 집합 전부 + `\p{Cc}` 대표 + `U+200C`·`U+200D`)를 앞·가운데·뒤에 둔 이름, 채움 문자만 있는 이름, 40자·41자 이름. 모든 입력은 앞뒤 일반 공백이 없는 값이다(trim 차이 배제).
     - 각 입력에 대해 `decideCreateInput` name 단계의 advance 여부와 `serverEventSchema.safeParse`(`chat:said`, `speakerName` = 입력)의 success가 같음을 단언한다.
-  - [ ] T2.5 — Assert seed names pass the name forbidden-char rule in devSeedSessionAuth.test.ts
+  - [x] T2.5 — Assert seed names pass the name forbidden-char rule in devSeedSessionAuth.test.ts
     - 기존 `시드 캐릭터 이름 상한 가드` describe의 두 케이스에 `containsForbiddenNameChars(name)`이 false임을 더한다(`DEV_SEED_CHARACTER.name`, `무한전사`, `테스토스`).
     - describe 주석에 운영 배포 전이라 시드 가드가 저장 데이터 점검을 대신한다는 근거(#208·#209 미완)를 한 줄 적는다.
 - **Completion Criteria**:
-  - [ ] T2.1의 거부 케이스(trim이 지우는 `U+FEFF`·`\n`·`U+2028` 포함)가 `pnpm --filter server exec vitest run src/ws/fsm/sessionFsm.test.ts`에서 통과한다.
-  - [ ] 기존 동작 보존: 40자 이름은 advance, 41자는 reject, 앞뒤 일반 공백이 있는 40자 이름은 trim 뒤 advance, 공백만 있는 이름은 reject하는 기존 케이스가 같은 실행에서 통과한다.
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/events.chat.test.ts`가 통과한다(`speakerName` 금지 문자 거부, null 쌍 허용·한쪽 null 거부 회귀 포함).
-  - [ ] `pnpm --filter server exec vitest run src/ws/fsm/createNameRule.cross.test.ts`가 통과하고, 표의 모든 입력에서 두 판정이 같음을 단언한다.
-  - [ ] `pnpm --filter server exec vitest run src/auth/devSeedSessionAuth.test.ts`가 통과하고, 시드 이름 세 개의 상한 40·영속 스키마·이름 금지 문자 규칙 통과를 단언한다.
-  - [ ] 영속 스키마는 바뀌지 않는다: `git diff --name-only -- packages/shared/src/schema/character.ts`의 출력이 비어 있다.
-  - [ ] `pnpm type-check`와 `pnpm lint`가 통과한다.
-  - [ ] `git diff --name-only -- legacy/muhan data/world packages/port`의 출력이 비어 있다.
+  - [x] T2.1의 거부 케이스(trim이 지우는 `U+FEFF`·`\n`·`U+2028` 포함)가 `pnpm --filter server exec vitest run src/ws/fsm/sessionFsm.test.ts`에서 통과한다.
+  - [x] 기존 동작 보존: 40자 이름은 advance, 41자는 reject, 앞뒤 일반 공백이 있는 40자 이름은 trim 뒤 advance, 공백만 있는 이름은 reject하는 기존 케이스가 같은 실행에서 통과한다.
+  - [x] `pnpm --filter shared exec vitest run src/protocol/events.chat.test.ts`가 통과한다(`speakerName` 금지 문자 거부, null 쌍 허용·한쪽 null 거부 회귀 포함).
+  - [x] `pnpm --filter server exec vitest run src/ws/fsm/createNameRule.cross.test.ts`가 통과하고, 표의 모든 입력에서 두 판정이 같음을 단언한다.
+  - [x] `pnpm --filter server exec vitest run src/auth/devSeedSessionAuth.test.ts`가 통과하고, 시드 이름 세 개의 상한 40·영속 스키마·이름 금지 문자 규칙 통과를 단언한다.
+  - [x] 영속 스키마는 바뀌지 않는다: `git diff --name-only -- packages/shared/src/schema/character.ts`의 출력이 비어 있다.
+  - [x] `pnpm type-check`와 `pnpm lint`가 통과한다.
+  - [x] `git diff --name-only -- legacy/muhan data/world packages/port`의 출력이 비어 있다.
+- **Done**: ab4b2c97a20f478f9006b8349008a0b763d4f47d
 - **Commit**: `feat(server): 생성 이름과 화자 이름에 금지 문자 규칙을 함께 건다`
   ```
   createNameSchema가 trim 전에 금지 문자 이름을 거부하고, chat:said.speakerName도
