@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { clientCommandSchema } from './commands.js'
-import { COMMAND_ORDINAL_MAX, COMMAND_TARGET_MAX } from './payloads.js'
+import { CHARACTER_NAME_MAX, COMMAND_ORDINAL_MAX, COMMAND_TARGET_MAX } from './payloads.js'
 
 /**
  * 정보 명령(`info:query`) 계약 테스트(info-compare-status-time 스펙 §3.3).
@@ -70,5 +70,55 @@ describe('clientCommandSchema (info:query)', () => {
   it('파싱 결과는 입력 필드를 그대로 싣는다', () => {
     const command = { type: 'info:query', action: 'compare', target: '장검', ordinal: 2, id: 'q1' }
     expect(clientCommandSchema.parse(command)).toEqual(command)
+  })
+})
+
+/**
+ * 누구(who)·사용자검색(whois) 명령 계약(info-who-list 스펙 §3.3). who는 long(인자가 정확히 `l` 하나인지)만,
+ * whois는 target(빈 문자열 허용, 상한 CHARACTER_NAME_MAX)만 싣는다. 둘 다 strict이고 id는 선택이다.
+ */
+describe('clientCommandSchema (info:query who·whois)', () => {
+  it.each([
+    { type: 'info:query', action: 'who', long: false },
+    { type: 'info:query', action: 'who', long: true, id: 'q1' },
+    { type: 'info:query', action: 'whois', target: '' },
+    { type: 'info:query', action: 'whois', target: 'Alice', id: 'q2' },
+  ])('유효한 명령을 받는다: %o', (command) => {
+    expect(accepts(command)).toBe(true)
+  })
+
+  it('who에 long이 없으면 거부한다', () => {
+    expect(accepts({ type: 'info:query', action: 'who' })).toBe(false)
+  })
+
+  it.each([
+    ['target', '오크'],
+    ['ordinal', 1],
+  ] as const)('who에 %s가 있으면 거부한다(strict)', (field, value) => {
+    expect(accepts({ type: 'info:query', action: 'who', long: false, [field]: value })).toBe(false)
+  })
+
+  it('whois에 target이 없으면 거부한다', () => {
+    expect(accepts({ type: 'info:query', action: 'whois' })).toBe(false)
+  })
+
+  it('whois의 target은 40자까지 받고 41자를 거부한다', () => {
+    expect(CHARACTER_NAME_MAX).toBe(40)
+    const base = { type: 'info:query', action: 'whois' }
+    expect(accepts({ ...base, target: 'a'.repeat(40) })).toBe(true)
+    expect(accepts({ ...base, target: 'a'.repeat(41) })).toBe(false)
+  })
+
+  it('whois에 ordinal이 있으면 거부한다(strict)', () => {
+    expect(accepts({ type: 'info:query', action: 'whois', target: 'Alice', ordinal: 1 })).toBe(
+      false,
+    )
+  })
+
+  it('파싱 결과는 입력 필드를 그대로 싣는다', () => {
+    const who = { type: 'info:query', action: 'who', long: true, id: 'q1' }
+    const whois = { type: 'info:query', action: 'whois', target: 'Alice', id: 'q2' }
+    expect(clientCommandSchema.parse(who)).toEqual(who)
+    expect(clientCommandSchema.parse(whois)).toEqual(whois)
   })
 })

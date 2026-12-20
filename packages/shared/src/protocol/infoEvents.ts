@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /**
- * 정보 명령 결과 이벤트(info-compare-status-time 스펙 §3.3). events.ts가 상한에 가까워 merchantEvents.ts
+ * 정보 명령 결과 이벤트(info-compare-status-time 스펙 §3.3, 누구·사용자검색은 info-who-list 스펙 §3.3). events.ts가 상한에 가까워 merchantEvents.ts
  * 선례대로 따로 둔다.
  *
  * - 비교(compare)·상태(status)·시간(time) 결과 → `info:result` — **행위자 본인에게만** 1건. action 판별
@@ -78,10 +78,42 @@ const timeResultSchema = z.strictObject({
   realTimeMs: z.int().min(0),
 })
 
+// 누구 결과의 접속자 한 명(info-who-list 스펙 §3.3) — 직업·종족·칭호 문구는 클라이언트가 정수 코드로 그린다.
+// marked는 대상이 PDMINV 또는 PINVIS라 (*)를 붙이는지다. familyId 0("패거리 없음")은 null이다.
+const whoPlayerSchema = z.strictObject({
+  name: z.string().min(1),
+  marked: z.boolean(),
+  level: z.int().min(1),
+  class: z.int(),
+  race: z.int(),
+  familyId: z.int().min(1).nullable(),
+})
+
+// 누구 결과 — layout은 상세 목록(wide) 또는 2열 압축(compact), players는 라이브 진입 순이다.
+const whoResultSchema = z.strictObject({
+  type: z.literal('info:result'),
+  action: z.literal('who'),
+  layout: z.enum(['wide', 'compact']),
+  players: z.array(whoPlayerSchema),
+})
+
+// 사용자검색 결과 — 한 명의 저장 이름·성별·레벨·직업·종족.
+const whoisResultSchema = z.strictObject({
+  type: z.literal('info:result'),
+  action: z.literal('whois'),
+  name: z.string().min(1),
+  gender: z.enum(['male', 'female']),
+  level: z.int().min(1),
+  class: z.int(),
+  race: z.int(),
+})
+
 export const infoResultEventSchema = z.discriminatedUnion('action', [
   compareResultSchema,
   statusResultSchema,
   timeResultSchema,
+  whoResultSchema,
+  whoisResultSchema,
 ])
 
 export type HpBarTier = z.infer<typeof hpBarTierSchema>

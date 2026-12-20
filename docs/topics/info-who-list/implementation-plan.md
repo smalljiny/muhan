@@ -59,11 +59,11 @@
   재노출한다. (#202)
   ```
 
-### [ ] Story 2: 누구·사용자검색 순수 판정과 거부 원문을 더한다
+### [x] Story 2: 누구·사용자검색 순수 판정과 거부 원문을 더한다
 - **Type**: tdd
 - **Goal**: 원본 가시성 규칙(스펙 §3.2)·배치 판정·이름 찾기를 서버 순수 함수로 두고 거부 원문 셋을 `INFO_MESSAGES`에 더한다.
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for visibility, layout, and name lookup
+  - [x] T2.1 — Write failing tests for visibility, layout, and name lookup
     - 새 파일 `packages/server/src/info/whoList.test.ts`. P-flag는 `world/hexFlags.js`의 `F_SET`으로 만든 hex 문자열을 직접 넘긴다
     - `isListedInWho`(관찰자 `{id, class, flags}`, 대상 `{id, flags}`):
       - 대상 PDMINV + 관찰자 class 10 → false, 관찰자 class `SUB_DM`(11)·`DM`(12) → true
@@ -75,20 +75,21 @@
     - `whoLayout(total, long)`: `(30, false)` → `'wide'`, `(31, false)` → `'compact'`, `(31, true)` → `'wide'`, `(0, false)` → `'wide'`
     - `findWhoTarget(entries, name, nameOf)`: `'Alice'`로 `'alice'`·`'ALICE'` 찾음, 접두(`'Ali'`) 못 찾음, 같은 이름 둘이면 배열 앞쪽, 한글 이름 완전 일치, 빈 배열 → undefined
     - 이 단계에서 `pnpm --filter server test`가 새 테스트에서 실패하는 것(RED)을 확인한다
-  - [ ] T2.2 — Implement whoList.ts pure functions
+  - [x] T2.2 — Implement whoList.ts pure functions
     - 새 파일 `packages/server/src/info/whoList.ts`. `combat/constants.ts`의 `SUB_DM`, `world/hexFlags.js`의 `F_ISSET`·`PDMINV`·`PINVIS`·`PDINVI`·`PBLIND`를 쓴다
     - `findWhoTarget`은 ASCII A-Z만 소문자로 접어 비교한다(P4). 입력 배열을 바꾸지 않는다
     - 머리 주석에 원본 위치(c5:385-388·390·430-437·441-442·512-522, player.c:1291)를 단다
-  - [ ] T2.3 — Add whoBlind, whoisMissingTarget, whoisNotFound to INFO_MESSAGES
+  - [x] T2.3 — Add whoBlind, whoisMissingTarget, whoisNotFound to INFO_MESSAGES
     - `packages/server/src/info/messages.ts` 끝에 `// ── 누구 who(command5.c:367) ──` `whoBlind: '당신은 눈이 멀어 있습니다!'`(c5:380), `// ── 사용자검색 whois(command5.c:503) ──` `whoisMissingTarget: '누구를 검색하시려구요?'`(c5:513), `whoisNotFound: '현재 이용중이 아닙니다.'`(c5:522)을 더한다. 기존 여섯 키와 원문 대조 주석은 그대로 둔다
     - 세 문구는 `iconv -f euc-kr -t utf-8 -c legacy/muhan/src/command5.c | sed -n '378,523p'`로 대조한다
-  - [ ] T2.4 — Verify the oracle, port, and generated data stay unchanged
+  - [x] T2.4 — Verify the oracle, port, and generated data stay unchanged
 - **Completion Criteria**:
-  - [ ] T2.1의 새 테스트가 구현 전에 실패하는 것을 확인했다(RED)
-  - [ ] `pnpm --filter server test`가 exit 0으로 통과하고 `whoList.test.ts`가 T2.1의 다섯 함수 단언(본인 PDMINV 숨김, SUB_DM 예외, 본인 PINVIS 예외, 은신 무시, 30/31 경계, 대소문자 무시·첫 일치)을 모두 포함한다
-  - [ ] `INFO_MESSAGES`의 기존 여섯 키 값이 바뀌지 않았다: `git diff -U0 -- packages/server/src/info/messages.ts`에 `-`로 시작하는 문구 줄이 없다
-  - [ ] `pnpm --filter server type-check`와 `pnpm --filter server lint`가 exit 0이다
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world`가 비어 있다
+  - [x] T2.1의 새 테스트가 구현 전에 실패하는 것을 확인했다(RED)
+  - [x] `pnpm --filter server test`가 exit 0으로 통과하고 `whoList.test.ts`가 T2.1의 다섯 함수 단언(본인 PDMINV 숨김, SUB_DM 예외, 본인 PINVIS 예외, 은신 무시, 30/31 경계, 대소문자 무시·첫 일치)을 모두 포함한다
+  - [x] `INFO_MESSAGES`의 기존 여섯 키 값이 바뀌지 않았다: `git diff -U0 -- packages/server/src/info/messages.ts`에 `-`로 시작하는 문구 줄이 없다
+  - [x] `pnpm --filter server type-check`와 `pnpm --filter server lint`가 exit 0이다
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world`가 비어 있다
+- **Done**: d517dc9c51c9a65c461edc79d8f25814ebd5d671
 - **Commit**: `feat(server): 누구·사용자검색 가시성·배치·이름 찾기 판정을 더한다`
   ```
   원본 who·whois의 비대칭 가시성(누구의 운영자 예외·본인 예외, 사용자검색의

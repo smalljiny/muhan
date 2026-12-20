@@ -74,5 +74,7 @@ export function describeInfoEvent(event: ServerEvent): string | undefined {
   if (event.type !== 'info:result') return undefined
   if (event.action === 'compare') return describeCompare(event)
   if (event.action === 'status') return describeStatus(event)
-  return describeTime(event)
+  if (event.action === 'time') return describeTime(event)
+  // 누구·사용자검색 결과는 시간 문구로 그리지 않는다(문구는 describeWhoEvent가 맡는다).
+  return undefined
 }

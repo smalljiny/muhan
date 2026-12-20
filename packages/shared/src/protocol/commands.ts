@@ -5,6 +5,7 @@ import {
   targetOrdinalPayloadSchema,
   CHAT_TEXT_MAX,
   CHAT_TARGET_MAX,
+  CHARACTER_NAME_MAX,
   COMMAND_TARGET_MAX,
 } from './payloads.js'
 
@@ -414,12 +415,26 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   // 거부한다(world:door의 exit 선례). 상한·서수(1..99)는 기존 지목 필드를 그대로 쓴다. time은 strict라
   // target·ordinal이 오면 스키마가 거부한다. 결과는 상관 키 없는 상태 이벤트(info:result)이고 거부만 error가
   // 이 id를 반향한다(P7).
+  // 누구(who)·사용자검색(whois, info-who-list 스펙 §3.3) — who는 long(인자가 정확히 `l` 하나인지)만, whois는
+  // target(빈 문자열 허용 — 서버가 "누구를 검색하시려구요?"로 거부, 상한은 캐릭터 이름 상한)만 싣는다.
   z.discriminatedUnion('action', [
     z.strictObject({ action: z.literal('compare'), ...infoTargetShape }),
     z.strictObject({ action: z.literal('status'), ...infoTargetShape }),
     z.strictObject({
       type: z.literal('info:query'),
       action: z.literal('time'),
+      id: z.string().optional(),
+    }),
+    z.strictObject({
+      type: z.literal('info:query'),
+      action: z.literal('who'),
+      long: z.boolean(),
+      id: z.string().optional(),
+    }),
+    z.strictObject({
+      type: z.literal('info:query'),
+      action: z.literal('whois'),
+      target: z.string().max(CHARACTER_NAME_MAX),
       id: z.string().optional(),
     }),
   ]),
