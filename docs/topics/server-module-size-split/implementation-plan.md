@@ -86,35 +86,36 @@
   그대로 둔다. 클라이언트 응답과 상태·마킹 순서는 바뀌지 않는다.
   ```
 
-### [ ] Story 2: 라이브 월드 묶음 계약을 별도 모듈로 분리
+### [x] Story 2: 라이브 월드 묶음 계약을 별도 모듈로 분리
 - **Type**: refactor
 - **Goal**: `LiveWorldLogger`·`LiveWorldWiringBundle`을 타입 전용 모듈 `ws/liveWorldWiringBundle.ts`로 옮기고 `liveWorldWiring.ts`가 다시 내보내며, `tickHandlerWiring.ts`의 타입 import를 새 모듈로 바꿔 순환 경고 1건을 없앤다(G2a, D2·D7·D8).
 - **Tasks**:
-  - [ ] T2.1 — Record STORY_BASE and baselines for exports, deps:check, and knip
+  - [x] T2.1 — Record STORY_BASE and baselines for exports, deps:check, and knip
     - `STORY_BASE=$(git rev-parse HEAD)`. `liveWorldWiring.ts` export 표면(`$SCRATCH/liveWorldWiring.before.txt`), `pnpm build` 뒤 `dist/ws/liveWorldWiring.js` 런타임 키, `pnpm deps:check`·`pnpm knip` 출력을 저장한다.
-  - [ ] T2.2 — Create ws/liveWorldWiringBundle.ts with the moved bundle contract
+  - [x] T2.2 — Create ws/liveWorldWiringBundle.ts with the moved bundle contract
     - `liveWorldWiring.ts:108-248`의 `LiveWorldLogger`·`LiveWorldWiringBundle`과 필드별 JSDoc(상점 전용 `objectTemplates?` 포함)을 글자 그대로 옮긴다.
     - import는 `shared`·`world/`·`items/`·`save/` 타입만 `import type`으로 둔다(스펙 §3.3(a) 목록). `ws/` 모듈(`./…`)을 import하지 않는다.
     - 파일 머리에 한 문단: 부트 원재료 계약이고, `liveWorldWiring.ts`가 다시 내보내며, 하위 조립 모듈(`tickHandlerWiring.ts`)이 팩토리를 거치지 않고 이 타입을 쓰게 해 순환을 끊는다는 이유.
-  - [ ] T2.3 — Re-export the bundle types from liveWorldWiring.ts and drop unused imports
+  - [x] T2.3 — Re-export the bundle types from liveWorldWiring.ts and drop unused imports
     - `liveWorldWiring.ts`에서 옮긴 블록을 지우고 `import type { LiveWorldWiringBundle } from './liveWorldWiringBundle.js'`(팩토리 인자용)와 `export type { LiveWorldLogger, LiveWorldWiringBundle } from './liveWorldWiringBundle.js'`를 둔다. 재내보내기 위치는 파일 끝 방 채널 재내보내기 옆이고, 같은 형식의 이유 주석 한 줄을 단다.
     - 묶음에서만 쓰던 import(약 14줄)를 지운다. type-check·lint가 미사용으로 가리키는 것만 지운다.
     - `app.ts`·`index.ts`·`plugin.ts`·테스트·`*.testutil.ts`의 import는 바꾸지 않는다(D7).
-  - [ ] T2.4 — Point the tickHandlerWiring type import at the new module
+  - [x] T2.4 — Point the tickHandlerWiring type import at the new module
     - `packages/server/src/ws/tickHandlerWiring.ts:17` 한 줄만 `import type { LiveWorldWiringBundle } from './liveWorldWiringBundle.js'`로.
-  - [ ] T2.5 — Verify unchanged behavior, export surface, and cycle removal
+  - [x] T2.5 — Verify unchanged behavior, export surface, and cycle removal
     - 전체 테스트, export 표면·런타임 키 비교, `deps:check`·`knip` 비교, `wc -l`을 Completion Criteria대로 실행하고 결과를 Story 보고에 남긴다.
 - **Completion Criteria**:
-  - [ ] `git diff --stat "$STORY_BASE" -- '*.test.ts' '*.testutil.ts'`가 빈 출력
-  - [ ] `pnpm --filter server test` 통과(`liveWorldWiring*.test.ts` 13개, `combatWiring*.test.ts`, `*LiveWorld*.test.ts` 포함, 기존 기댓값 수정 없이)
-  - [ ] export 표면: `liveWorldWiring.ts`의 `export-surface.mjs` 출력이 `$SCRATCH/liveWorldWiring.before.txt`와 `diff` 결과 없음(`LiveWorldLogger type`·`LiveWorldWiringBundle type`·`LiveWorldTransport type`·`LiveWorldWiring type`·`createLiveWorldWiring value`·방 채널 재내보내기 3개)
-  - [ ] 런타임 키: `pnpm build` 뒤 `dist/ws/liveWorldWiring.js`의 `Object.keys` 목록이 기준선과 같다
-  - [ ] 순환: `pnpm deps:check` 경고 수가 기준선보다 정확히 1 적고, 기준선 출력에만 있는 항목이 `liveWorldWiring.ts → tickHandlerWiring.ts → liveWorldWiring.ts` 순환 하나이며, 새 출력에만 있는 항목이 0건
-  - [ ] 새 모듈이 `ws/`를 import하지 않는다: `grep -nE "from '\./" packages/server/src/ws/liveWorldWiringBundle.ts`가 exit 1, 출력 없음
-  - [ ] `tickHandlerWiring.ts` 변경은 한 줄: `git diff --numstat "$STORY_BASE" -- packages/server/src/ws/tickHandlerWiring.ts`가 추가 1·삭제 1
-  - [ ] `pnpm knip` 출력에 기준선에 없던 미사용 export가 0건
-  - [ ] 줄 수: `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 630 이하(예상 약 615, 600 이하는 Story 3에서 달성), `wc -l < packages/server/src/ws/liveWorldWiringBundle.ts` 출력이 400 이하(예상 약 165)
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] `git diff --stat "$STORY_BASE" -- '*.test.ts' '*.testutil.ts'`가 빈 출력
+  - [x] `pnpm --filter server test` 통과(`liveWorldWiring*.test.ts` 13개, `combatWiring*.test.ts`, `*LiveWorld*.test.ts` 포함, 기존 기댓값 수정 없이)
+  - [x] export 표면: `liveWorldWiring.ts`의 `export-surface.mjs` 출력이 `$SCRATCH/liveWorldWiring.before.txt`와 `diff` 결과 없음(`LiveWorldLogger type`·`LiveWorldWiringBundle type`·`LiveWorldTransport type`·`LiveWorldWiring type`·`createLiveWorldWiring value`·방 채널 재내보내기 3개)
+  - [x] 런타임 키: `pnpm build` 뒤 `dist/ws/liveWorldWiring.js`의 `Object.keys` 목록이 기준선과 같다
+  - [x] 순환: `pnpm deps:check` 경고 수가 기준선보다 정확히 1 적고, 기준선 출력에만 있는 항목이 `liveWorldWiring.ts → tickHandlerWiring.ts → liveWorldWiring.ts` 순환 하나이며, 새 출력에만 있는 항목이 0건
+  - [x] 새 모듈이 `ws/`를 import하지 않는다: `grep -nE "from '\./" packages/server/src/ws/liveWorldWiringBundle.ts`가 exit 1, 출력 없음
+  - [x] `tickHandlerWiring.ts` 변경은 한 줄: `git diff --numstat "$STORY_BASE" -- packages/server/src/ws/tickHandlerWiring.ts`가 추가 1·삭제 1
+  - [x] `pnpm knip` 출력에 기준선에 없던 미사용 export가 0건
+  - [x] 줄 수: `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 630 이하(예상 약 615, 600 이하는 Story 3에서 달성), `wc -l < packages/server/src/ws/liveWorldWiringBundle.ts` 출력이 400 이하(예상 약 165)
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+- **Done**: c6a16bccca3ca0778690e9b952f5bd09f521e80a
 - **Commit**: `refactor(server): 라이브 월드 묶음 계약을 별도 모듈로 옮긴다`
   ```
   LiveWorldWiringBundle·LiveWorldLogger를 타입 전용 모듈

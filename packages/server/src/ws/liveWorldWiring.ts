@@ -1,9 +1,5 @@
 import type { RoomNode, ServerEvent } from 'shared'
-import type { LiveCharacterEntry } from '../world/liveCharacterEntry.js'
-import type { LiveCharacter } from '../world/liveCharacterRegistry.js'
 import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
-import { composeCharacterFlags } from '../character/flags.js'
-import { assemblePlayerCombatState, toCarry } from '../combat/assemblePlayerCombatState.js'
 import { createCombatRegistry, type CombatRegistry } from '../combat/combatRegistry.js'
 import { createCreatureLedgers } from '../combat/creatureLedgers.js'
 import { defaultCombatRng } from '../combat/dice.js'
@@ -22,7 +18,7 @@ import type { MoveBaseDeps } from './handlers/move.js'
 import type { TrainHandlerDeps } from './handlers/train.js'
 import type { StudyHandlerDeps } from './handlers/study.js'
 import { createPresenceBroadcaster } from './presenceBroadcaster.js'
-import { assembleLiveEntry } from './liveEntryWiring.js'
+import { assembleLiveEntry, wrapLiveEntryWithCombat } from './liveEntryWiring.js'
 import type { ReleaseStealth } from './stealthRelease.js'
 import { createRoomBroadcast } from './roomBroadcast.js'
 import { createRoomChangedNotifier } from './roomChangedNotifier.js'
@@ -31,7 +27,6 @@ import {
   createCreatureRemovedHandler,
   createReleaseEnmityCleanup,
 } from './enmityLifecycleWiring.js'
-import { reportInventoryIntegrity } from './inventoryIntegrityLog.js'
 import { createLiveSessionLifecycleAdapter } from './liveSessionLifecycleAdapter.js'
 import { assembleDeathSeams } from './assembleDeathSeams.js'
 import { createTickAwardCollector } from './tickAwardCollector.js'
@@ -67,6 +62,9 @@ import type { LiveWorldWiringBundle } from './liveWorldWiringBundle.js'
  * presence 방송기(`createPresenceBroadcaster`)는 1회 생성해 진입 코어(진입 `entered`·종료 `exited`)와
  * 이동 seam(`moved-out`·`moved-in`)에 같은 참조를 넣는다 — 경로마다 방송기를 따로 만들면 이름·플래그
  * 해석이나 전송 대상이 경로별로 갈릴 수 있다.
+ *
+ * 진입 코어에 전투상태 등록·정리를 덧씌우는 래퍼는 `liveEntryWiring.ts`의 `wrapLiveEntryWithCombat`로 옮겨 갔다 —
+ * 이 팩토리는 그 래퍼를 1회 호출해 `entry`를 만든다.
  *
  * 단일 공유 불변식(#3): entry(진입 코어)·liveRegistry는 hydrate/place(liveWorldBinding)·이동(moveDeps)·
  * 종료 정리(lifecyclePort.release)·발화자 방 해석(resolveRoom)이 **동일 인스턴스**를 배후에 둬야 상태가
@@ -292,7 +290,7 @@ export function createLiveWorldWiring(
   // 비사망 소멸 핸들러 — 위 원장 라우터 인스턴스로 만들어 꽂는다(#3).
   bundle.bindCreatureRemoved?.(createCreatureRemovedHandler(ledgers, bundle.logger))
 
-  // 세션 종결 적대 정리 — 같은 원장 라우터로 1회 만들어 아래 진입 래퍼의 `release`가 부른다(G2c).
+  // 세션 종결 적대 정리 — 같은 원장 라우터로 1회 만들어 진입 래퍼(`wrapLiveEntryWithCombat`)의 `release`가 부른다(G2c).
   const clearEnmity = createReleaseEnmityCleanup(bundle.worldGraph, ledgers, bundle.logger)
 
   // 발화자 방 리졸버(by-character): registry로 라이브 엔트리를 찾고 currentRoom(단일 출처)으로 방을 얻는다.
@@ -320,69 +318,13 @@ export function createLiveWorldWiring(
   const readCooldowns = createReadCooldowns()
   const pickCooldowns = createPickCooldowns()
 
-  /**
-   * 진입 코어에 전투상태 등록을 덧씌운 entry — 배치 직후 전투상태를 조립해 레지스트리에 넣는다.
-   *
-   * **왜 `liveCharacterEntry`를 직접 고치지 않는가**: `world/`는 `combat/`을 import하지 않는다
-   * (스펙 §3.2 — `liveCharacterRegistry`·`assemblePlayerCombatState`의 JSDoc이 같은 규약을 명시한다).
-   * 진입 코어에 조립기를 넣으면 그 규약이 깨지고 world 계층이 전투 계층을 역참조하게 된다. 그래서
-   * 연결 계층인 이 팩토리가 감싼다 — 방향은 ws→world·ws→combat로 유지되고, 두 도메인은 서로를 모른다.
-   *
-   * flags는 `composeCharacterFlags(character, now)`로 여기서 합성한다(조립기는 hex를 인자로만 받는
-   * 순수 함수다 — `playerState.ts`의 주입 규약).
-   *
-   * ★ **등록된 상태가 있으면 hp·mp·nextAttackAt·nextCastAt을 carry로 이어받는다**(공격 핸들러의 D4와 같은 규칙).
-   * `entryCore.place`는 **멱등**이라 이미 점유자면 조기 반환하는데(`liveCharacterEntry.ts:218`),
-   * 래퍼가 그 멱등성을 따라가지 않고 무조건 새 상태를 덮으면 **재접속이 진행 중 전투를 초기화한다** —
-   * `nextAttackAt`이 0으로 돌아가 공격 쿨다운이 지워지고(재접속으로 연타 가능), 몬스터 반격이
-   * 연결되는 시점(#99)에는 hp가 문서 값으로 복귀해 "재접속하면 회복"이 된다. grace 창 재접속은
-   * 실재 경로다(#124 회귀 스위트가 그 창을 위해 존재한다).
-   *
-   * 최초 입장(등록 상태 없음)은 carry 없이 조립한다 — 캐릭터 문서의 hp·mp가 초기값이 되고
-   * `nextAttackAt`은 0이라 첫 공격에 쿨다운 게이트가 없다.
-   */
-  const entry: LiveCharacterEntry = {
-    ...entryCore,
-    place: (live: LiveCharacter) => {
-      // 조립 출처는 **라이브 레지스트리의 기준 엔트리**(`entryCore.place`의 반환값)다. place는 멱등이라
-      // 이미 점유자면 `register(live)`를 하지 않는데, 그때 인자로 받은 `live`는 hydrate했다가 버려진 문서다.
-      // 그 버려진 문서로 조립하면 재접속~첫 공격 구간이 스테일 파생값(armor·thaco·level)으로 계산된다 —
-      // carry가 지켜 주는 hp·mp·쿨다운 밖의 필드다. 지금은 다음 공격의 재조립이 덮어 주지만 몬스터 반격
-      // tick(#99)이 붙으면 그 구간이 관측된다.
-      const authoritative = entryCore.place(live)
-      const registered = combatRegistry.get(authoritative.character._id)
-      // G3: 최초 입장일 때만 착용 slot 무효를 경고로 남긴다(던지지 않는다). 판정은 아래 carry와 같은
-      // 기준(등록된 전투상태 없음)이다 — 재접속(멱등 조기 반환)은 전투상태가 남아 있어 반복하지 않고,
-      // 축출·종결 뒤 새 로그인은 `release`가 전투상태를 지웠으므로 다시 남긴다. 진단 대상은 실제로
-      // 등록된 기준 엔트리의 인벤토리다.
-      if (registered === undefined) {
-        reportInventoryIntegrity(
-          bundle.logger,
-          authoritative.character._id,
-          authoritative.inventory,
-        )
-      }
-      const carry = registered === undefined ? undefined : toCarry(registered)
-      const flags = composeCharacterFlags(authoritative.character, bundle.now())
-      combatRegistry.register(assemblePlayerCombatState(authoritative, flags, carry))
-      return authoritative
-    },
-    // 등록·제거를 같은 래퍼가 대칭으로 담당한다 — 제거를 lifecyclePort에만 두면 `entry.release`를
-    // 포트 밖에서 부르는 호출자가 생겼을 때 전투상태가 남는다. `remove`는 미등록에 no-op이라
-    // 어댑터의 제거와 중복돼도 무해하다.
-    //
-    // 세션 완전 종결(#197 G2c·D6)의 적대 정리도 여기서 한다 — 순서는 정리(격리) → 점유 해제 → 전투상태 제거.
-    // `release`는 grace 만료·정상 종료·새 로그인 축출(`evictedByNewLogin`)·유휴 타임아웃·shutdown 모두에서
-    // 실행되고, grace 안 재접속은 `rebind`라 여기 닿지 않는다 — link-dead 캐릭터의 적대는 유지된다.
-    release: (characterId: string) => {
-      clearEnmity(characterId)
-      entryCore.release(characterId)
-      combatRegistry.remove(characterId)
-      hide.hideCooldowns.clear(characterId)
-      readCooldowns.clear(characterId)
-      pickCooldowns.clear(characterId)
-    },
-  }
+  const entry = wrapLiveEntryWithCombat(entryCore, {
+    combatRegistry,
+    now: bundle.now,
+    logger: bundle.logger,
+    clearEnmity,
+    releaseStores: [hide.hideCooldowns, readCooldowns, pickCooldowns],
+  })
 
   // 방 스코프 플레이어 리졸버 — 위 이름·flags 리졸버를 감싸 **1회 생성**한다(#3의 확장). 지목 경로가 표시
   // 경로(world:room 생산자)와 같은 클로저를 배후에 둬야 "보이는 이름"과 "지목되는 이름"이 갈리지 않는다(투명 게이트 #229).
