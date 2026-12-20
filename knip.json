@@ -15,7 +15,7 @@
       "project": ["src/**/*.{ts,tsx}", "e2e/**/*.ts"]
     },
     "packages/shared": {
-      "entry": ["src/index.ts", "src/protocol/index.ts"],
+      "entry": ["src/index.ts", "src/protocol/index.ts", "src/naming/index.ts"],
       "project": ["src/**/*.ts"]
     },
     "packages/port": {
@@ -23,6 +23,7 @@
         "convertWorld.js",
         "parseRoom.js",
         "templates.js",
+        "ksx1001Table.js",
         "convertWorld.test.js",
         "parseRoom.test.js",
         "templates.test.js"
