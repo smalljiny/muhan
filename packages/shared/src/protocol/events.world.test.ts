@@ -79,6 +79,30 @@ describe('serverEventSchema (server→client 봉투)', () => {
       expect(serverEventSchema.safeParse({ ...baseRoom, refresh }).success).toBe(false)
     })
 
+    // obscured는 어둠·실명으로 가려진 방의 표지다 — 생략하면 일반 방, 'dark'·'blind'만 받는다.
+    it('obscured를 생략하면 통과하고 값이 없다', () => {
+      const parsed = serverEventSchema.safeParse(baseRoom)
+      expect(parsed.success).toBe(true)
+      if (parsed.success && parsed.data.type === 'world:room') {
+        expect(parsed.data.obscured).toBeUndefined()
+      }
+    })
+
+    it.each(['dark', 'blind'] as const)(
+      'obscured: %j를 실으면 통과하고 값을 보존한다',
+      (obscured) => {
+        const parsed = serverEventSchema.safeParse({ ...baseRoom, obscured })
+        expect(parsed.success).toBe(true)
+        if (parsed.success && parsed.data.type === 'world:room') {
+          expect(parsed.data.obscured).toBe(obscured)
+        }
+      },
+    )
+
+    it.each(['light', '', 1])('obscured가 허용값이 아닌 값(%j)이면 거부한다', (obscured) => {
+      expect(serverEventSchema.safeParse({ ...baseRoom, obscured }).success).toBe(false)
+    })
+
     // 7필드 전량이 required다 — 하나라도 빠지면 거부한다.
     it.each(['roomId', 'name', 'longDesc', 'exits', 'occupants', 'items', 'creatures'] as const)(
       '%s가 없으면 거부한다 (required)',
