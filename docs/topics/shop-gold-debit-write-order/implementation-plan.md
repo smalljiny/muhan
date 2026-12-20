@@ -8,36 +8,37 @@
 
 ## Story List
 
-### [ ] Story 1: 캐릭터 꼬리 이동 마킹 seam을 아이템 명령·상점 deps에 조립
+### [x] Story 1: 캐릭터 꼬리 이동 마킹 seam을 아이템 명령·상점 deps에 조립
 - **Type**: tdd
 - **Goal**: `markCharacterDirtyRelocating`(타입 `MarkCharacterDirty`)을 `assembleItemCommandDeps`에서 만들어 `ItemCommandDeps`·`ShopItemDeps`를 거쳐 상점·몬스터 상점 deps로 참조 그대로 넘긴다. 이 Story에서는 아직 아무 핸들러도 이 seam을 부르지 않는다.
 - **Tasks**:
-  - [ ] T1.1 — Add failing tests for markCharacterDirtyRelocating assembly and pass-through
+  - [x] T1.1 — Add failing tests for markCharacterDirtyRelocating assembly and pass-through
     - `packages/server/src/ws/itemCommandDeps.test.ts`: `assembleItemCommandDeps(bundle, parts).markCharacterDirtyRelocating(id, character)`가 `bundle.markDirtyRelocating`을 `('characters', id, snapshot)`로 1회 부르는지 확인한다. `bundle.markDirty`는 부르지 않는다. snapshot에 `status`가 없고 `lastSeenTick === bundle.now()`이며, snapshot이 라이브 `character`와 다른 참조인지도 본다. `Object.keys(...).sort()` 기대 목록에 `'markCharacterDirtyRelocating'`을 더한다.
     - 같은 파일의 wiring 기반 케이스(`wiring.itemDeps`): `markCharacterDirtyRelocating`이 `wiring.markCharacterDirty`와 **다른** 참조이고, 호출하면 꼬리 이동 seam으로 characters 키를 마킹하는지 확인한다(`markObjectDirtyRelocating` 케이스와 같은 방식).
     - `packages/server/src/ws/shopDeps.test.ts`·`merchantDeps.test.ts`: `deps.markCharacterDirtyRelocating`이 `wiring.itemDeps.markCharacterDirtyRelocating`과 같은 참조(`toBe`)인지 확인하고 키 목록 기대값에 이 필드를 더한다.
     - `packages/server/src/ws/commandRegistryDeps.test.ts`: `deps.shop.markCharacterDirtyRelocating`·`deps.merchant.markCharacterDirtyRelocating`이 `wiring.itemDeps.markCharacterDirtyRelocating`과 같은 참조인지 확인한다.
-  - [ ] T1.2 — Assemble markCharacterDirtyRelocating in assembleItemCommandDeps
+  - [x] T1.2 — Assemble markCharacterDirtyRelocating in assembleItemCommandDeps
     - `packages/server/src/ws/itemCommandDeps.ts`: `ItemCommandDeps`에 `readonly markCharacterDirtyRelocating: MarkCharacterDirty`를 더하고, `assembleItemCommandDeps`가 `createMarkCharacterDirty(bundle.markDirtyRelocating, bundle.now)`로 인스턴스 1개를 만든다. 스냅샷 복사 로직을 새로 두지 않는다.
     - 헤더 주석의 seam 선택 원칙에 "금화가 빠지는 캐릭터(상점 사·수리)는 `markCharacterDirtyRelocating`"을 한 줄 더한다.
     - `packages/server/src/ws/liveWorldWiring.ts`는 고치지 않는다. 이 파일은 이미 `bundle`을 `assembleItemCommandDeps`에 넘기고 있다.
-  - [ ] T1.3 — Pass markCharacterDirtyRelocating through ShopItemDeps to shop and merchant deps
+  - [x] T1.3 — Pass markCharacterDirtyRelocating through ShopItemDeps to shop and merchant deps
     - `packages/server/src/ws/shopDeps.ts`: `ShopItemDeps`에 `readonly markCharacterDirtyRelocating: MarkCharacterDirty`를 더하고, `assembleShopDeps`가 `itemDeps.markCharacterDirtyRelocating`을 참조 그대로 싣는다. 헤더 주석의 영속 seam 목록도 고친다.
     - `packages/server/src/ws/merchantDeps.ts`: `assembleMerchantDeps`가 같은 필드를 참조 그대로 싣는다.
-  - [ ] T1.4 — Update test fixtures that build ItemCommandDeps or ShopItemDeps
+  - [x] T1.4 — Update test fixtures that build ItemCommandDeps or ShopItemDeps
     - `packages/server/src/ws/handlers/itemUse.testutil.ts`: `ItemUseMark` 종류에 `'characterRelocating'`을 더한다. 호출하면 `marks`에 `['characterRelocating', id]`를 넣는 `markCharacterDirtyRelocating` mock을 만들어 harness에 노출하고, `itemCommandDepsOf`에 싣는다.
     - `packages/server/src/ws/handlers/shopCommand.testutil.ts`·`merchantCommand.testutil.ts`: `shopDeps`·`merchantDeps` 리터럴에 `markCharacterDirtyRelocating: h.markCharacterDirtyRelocating`을 더한다.
     - `packages/server/src/ws/handlers/itemHandler.testutil.ts`, `packages/server/src/ws/itemCommandMarkOrder.test.ts`를 비롯해 `ItemCommandDeps`·`ShopItemDeps`를 리터럴로 만드는 나머지 픽스처는 type-check가 알려 주는 대로 같은 필드를 더한다. 기존 기대 순서는 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/itemCommandDeps.test.ts src/ws/shopDeps.test.ts src/ws/merchantDeps.test.ts src/ws/commandRegistryDeps.test.ts`가 통과한다. T1.1에서 더한 케이스는 T1.2·T1.3 전에 실패했다(RED 확인).
-  - [ ] `markCharacterDirtyRelocating`이 `bundle.markDirtyRelocating`으로 `characters` 키를 마킹하고, snapshot에 `status`가 없으며 `lastSeenTick`이 `bundle.now()`임을 테스트가 단언한다.
-  - [ ] `wiring.itemDeps.markCharacterDirtyRelocating`·`deps.shop.markCharacterDirtyRelocating`·`deps.merchant.markCharacterDirtyRelocating`이 같은 참조임을 테스트가 단언한다(같은 인스턴스 공유 #3).
-  - [ ] 기존 상점·몬스터 상점·아이템 명령 테스트가 기대값을 바꾸지 않고 통과한다. `pnpm --filter server test`가 통과한다.
-  - [ ] `pnpm --filter server type-check`와 `pnpm --filter server lint`가 통과한다.
-  - [ ] `grep -rn 'markCharacterDirtyRelocating' packages/server/src --include='*.ts' --exclude='*.test.ts' --exclude='*.testutil.ts'`가 `itemCommandDeps.ts`·`shopDeps.ts`·`merchantDeps.ts`에서만 매치하고 `handlers/shopTrade.ts`에서는 매치하지 않는다(소비는 Story 2에서 한다).
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts`가 797 이하다(줄 수가 늘지 않는다).
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world packages/shared`가 빈 출력이다. `git diff --name-only $(git merge-base develop HEAD) -- legacy/muhan packages/port data/world packages/shared`도 빈 출력이다.
-  - [ ] `PROTOCOL_VERSION`이 바뀌지 않는다. `git diff $(git merge-base develop HEAD) -- packages/shared`가 빈 출력이다.
+  - [x] `pnpm --filter server exec vitest run src/ws/itemCommandDeps.test.ts src/ws/shopDeps.test.ts src/ws/merchantDeps.test.ts src/ws/commandRegistryDeps.test.ts`가 통과한다. T1.1에서 더한 케이스는 T1.2·T1.3 전에 실패했다(RED 확인).
+  - [x] `markCharacterDirtyRelocating`이 `bundle.markDirtyRelocating`으로 `characters` 키를 마킹하고, snapshot에 `status`가 없으며 `lastSeenTick`이 `bundle.now()`임을 테스트가 단언한다.
+  - [x] `wiring.itemDeps.markCharacterDirtyRelocating`·`deps.shop.markCharacterDirtyRelocating`·`deps.merchant.markCharacterDirtyRelocating`이 같은 참조임을 테스트가 단언한다(같은 인스턴스 공유 #3).
+  - [x] 기존 상점·몬스터 상점·아이템 명령 테스트가 기대값을 바꾸지 않고 통과한다. `pnpm --filter server test`가 통과한다.
+  - [x] `pnpm --filter server type-check`와 `pnpm --filter server lint`가 통과한다.
+  - [x] `grep -rn 'markCharacterDirtyRelocating' packages/server/src --include='*.ts' --exclude='*.test.ts' --exclude='*.testutil.ts'`가 `itemCommandDeps.ts`·`shopDeps.ts`·`merchantDeps.ts`에서만 매치하고 `handlers/shopTrade.ts`에서는 매치하지 않는다(소비는 Story 2에서 한다).
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts`가 797 이하다(줄 수가 늘지 않는다).
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world packages/shared`가 빈 출력이다. `git diff --name-only $(git merge-base develop HEAD) -- legacy/muhan packages/port data/world packages/shared`도 빈 출력이다.
+  - [x] `PROTOCOL_VERSION`이 바뀌지 않는다. `git diff $(git merge-base develop HEAD) -- packages/shared`가 빈 출력이다.
+- **Done**: 5a7a2555aa0d5909e0023da4780a6a9fc4cf3839
 - **Commit**: `feat(server): 캐릭터 꼬리 이동 마킹 seam을 아이템·상점 deps에 더한다`
   ```
   createMarkCharacterDirty에 꼬리 이동 원시 seam과 같은 now를 넣어 만든

@@ -76,7 +76,7 @@ describe('수리 repair — 성공', () => {
     expect(events[2]).toEqual({ type: 'shop:result', action: 'repair', item: '장검', amount: 100 })
     expect(h.marks).toEqual([
       ['objectDirty', SWORD_ID],
-      ['character', actor.characterId],
+      ['characterRelocating', actor.characterId],
     ])
   })
 
