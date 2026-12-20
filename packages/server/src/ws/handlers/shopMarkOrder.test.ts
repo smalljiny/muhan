@@ -182,6 +182,25 @@ describe('상점 마킹 순서 — 캐릭터 키가 먼저 대기 중이어도 �
       gold: 50,
     })
   })
+
+  it('(d′) 숨은 캐릭터 수리 성공: 같은 명령의 은신 해제가 캐릭터를 먼저 마킹해도 수리한 물건 → 캐릭터다', () => {
+    const { h, tracker, run } = trackedShop({
+      roomBits: [RREPAI],
+      hidden: true,
+      character: { gold: 150 },
+      inventory: [ownedItem({ type: ARMOR, wearflag: BODY, armor: 10, shotsmax: 50, shotscur: 2 })],
+      rng: seqRng([50, 7]),
+    })
+
+    run({ action: 'repair', target: '장검' })
+
+    expect(h.releaseStealth).toHaveBeenCalledWith(actor.characterId)
+    expect(h.markCharacterDirty).toHaveBeenCalled()
+    expect(checkout(tracker)).toEqual({
+      order: [`upsert:${SWORD_ID}`, CHARACTER_KEY],
+      gold: 50,
+    })
+  })
 })
 
 describe('상점 마킹 순서 — 같은 flush의 팔아(X) → 사(Y)(보장 경계)', () => {

@@ -65,7 +65,7 @@ describe('createLiveWorldWiring — itemDeps 묶음', () => {
   })
 
   it('markCharacterDirtyRelocating은 wiring.markCharacterDirty와 다른 꼬리 이동 seam으로 characters 키를 마킹한다', () => {
-    const { wiring, markDirty, markDirtyRelocating } = makeHarness()
+    const { wiring, bundle, markDirty, markDirtyRelocating } = makeHarness()
     const character = makeCharacter('char-1', 7)
 
     expect(wiring.itemDeps.markCharacterDirtyRelocating).not.toBe(wiring.markCharacterDirty)
@@ -78,6 +78,8 @@ describe('createLiveWorldWiring — itemDeps 묶음', () => {
       'char-1',
       expect.objectContaining({ _id: 'char-1' }),
     )
+    // 운영 wiring도 묶음의 now를 그대로 넘겨 lastSeenTick을 덮는다.
+    expect(markDirtyRelocating.mock.calls[0]?.[2]).toHaveProperty('lastSeenTick', bundle.now())
     expect(markDirty).not.toHaveBeenCalled()
   })
 
