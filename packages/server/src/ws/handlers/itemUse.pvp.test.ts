@@ -435,3 +435,63 @@ describe('읽어·zap 사람 대상 명령 단계 spell_fail', () => {
     expect(receivedBy(h.sendToCharacter, VICTIM)).toEqual([])
   })
 })
+
+describe('읽어·zap 사람 대상 디버프(스펙 §3.3) — 적용·소비·통지', () => {
+  it('zap 혼동 막대: 피해자 대기 덮어쓰기, 충전 1 소비, 피해자·관찰자 통지', () => {
+    // 최소 굴림 — 명령 단계 spell_fail 통과 → 혼동 spell_fail 통과 → dice(2,5) 1·1 = 2 → max(5, 2) = 5.
+    const h = pvpItemSetup({
+      options: { inventory: [makeWand({ magicpower: SPELL_NO.SBEFUD + 1 })] },
+    })
+
+    const events = eventsOf(h.zap(zapAtVictim(), actor))
+
+    expect(events.map((e) => e.type)).toEqual([
+      'magic:cast',
+      'character:stats',
+      'inventory:updated',
+    ])
+    expect(events[0]).toMatchObject({
+      outcome: 'debuffed',
+      effect: 'befuddle',
+      targetName: VICTIM_NAME,
+      resisted: false,
+      delivery: 'wand',
+    })
+    expect(chargeOf(h)).toBe(1)
+    expect(h.combatRegistry.get(VICTIM)?.nextAttackAt).toBe(NOW + 5)
+    expect(h.combatRegistry.get(VICTIM)?.nextCastAt).toBe(NOW + 5)
+    expect(receivedBy(h.sendToCharacter, VICTIM)).toEqual([
+      expect.objectContaining({ type: 'magic:debuffReceived', effect: 'befuddle' }),
+    ])
+    expect(receivedBy(h.sendToCharacter, OBSERVER)).toEqual([
+      expect.objectContaining({ type: 'magic:debuffObserved', targetName: VICTIM_NAME }),
+    ])
+    expectWire(events)
+  })
+
+  it('읽어 공포 두루마리: 피해자 문서에 공포, 두루마리 소비, 피해자 stats·관찰자 통지', () => {
+    const h = pvpItemSetup({
+      options: { inventory: [makeScroll({ magicpower: SPELL_NO.SFEARS + 1 })] },
+    })
+
+    const events = eventsOf(h.read(readAtVictim(), actor))
+
+    expect(events.map((e) => e.type)).toEqual([
+      'magic:cast',
+      'character:stats',
+      'item:consumed',
+      'inventory:removed',
+    ])
+    expect(events[0]).toMatchObject({ outcome: 'debuffed', effect: 'fear', delivery: 'scroll' })
+    expect(hasScroll(h)).toBe(false)
+    expect(h.liveRegistry.get(VICTIM)?.character.statusEffects?.fear?.until).toBeGreaterThan(NOW)
+    expect(receivedBy(h.sendToCharacter, VICTIM).map((e) => e.type)).toEqual([
+      'magic:debuffReceived',
+      'character:stats',
+    ])
+    expect(receivedBy(h.sendToCharacter, OBSERVER).map((e) => e.type)).toEqual([
+      'magic:debuffObserved',
+    ])
+    expectWire(events)
+  })
+})

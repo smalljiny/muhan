@@ -1,10 +1,10 @@
 import type { CreatureInstance, RoomNode } from 'shared'
-import { PLAYER_TARGET_REJECT } from '../combat/pvp.js'
 import type { ItemDelivery } from '../magic/castContext.js'
 import type { Caster } from '../magic/caster.js'
 import type { DebuffCastRule } from '../magic/debuffSpells.js'
 import { passesKnowledgeGate, passesManaGate } from '../magic/gate.js'
 import { hasFlag } from '../world/door.js'
+import { eucKrByteLength } from '../world/eucKrByteLength.js'
 import { F_ISSET, MMALES, MUNKIL } from '../world/hexFlags.js'
 import { RSUVIV } from '../world/moveGates.js'
 import {
@@ -25,9 +25,10 @@ import { ITEM_PRE_GATE_PASS, rejectItemPreGate, type ItemPreGateResult } from '.
  * 대상 해석(`resolveDebuffTarget`)은 행의 `lookup`(몬스터 먼저·사람 먼저)을 따른다.
  *
  *   - D2: 공격 경로의 `playerTarget`(castGates.ts)은 없음 문구를 "그런 것은 여기에 존재하지 않습니다."로 고정한다.
- *     공격 경로 문구를 바꾸지 않으려고 판정 구조(미해석·자기 → 없음, 다른 사람 → PvP 거부)만 재사용해 디버프용
+ *     공격 경로 문구를 바꾸지 않으려고 판정 구조(미해석·자기 → 없음, 다른 사람 → `player`)만 재사용해 디버프용
  *     갈래를 이 모듈에 따로 둔다. 없음 문구는 주문별 원문(`rule.messages.notFound`)이다.
- *   - D3: 대상 없음(`none`)은 오라클의 자기 시전 분기(`cmnd->num == 2`)다. 포트는 플레이어 디버프를 다루지 않으므로
+ *     사람 대상에는 동의 게이트(안전지대·선악·패거리)가 없다(pvp-spell-debuff-opening D5 — 원본 여섯 함수에 없다).
+ *   - D3: 대상 없음(`none`)은 오라클의 자기 시전 분기(`cmnd->num == 2`)다. 포트는 자기 대상 디버프를 다루지 않으므로
  *     게이트 ⑥ 미연결 문구로 거부한다.
  *   - D5 (loud divergence): 원본 백치술은 몬스터 탐색에서 `find_crt(…, cmnd->str[2], cmnd->str[2])`로 서수 인자
  *     자리에 문자열 포인터를 넘긴다(magic7.c:497-498). `find_crt`(creature.c:29-60)는 `match == val`일 때만
@@ -35,10 +36,13 @@ import { ITEM_PRE_GATE_PASS, rejectItemPreGate, type ItemPreGateResult } from '.
  *     서수를 넘기는 **고친 동작**으로 몬스터를 찾는다.
  *   - D7: MUNKIL 문구의 대명사는 몬스터 MMALES 비트(mtype.h:423)로 "그"/"그녀"를 고른다
  *     (magic3.c:759-764, magic8.c:263-267·:384-388·:522-526).
- *   - 오라클 사람 탐색의 `strlen(str) < 3` 거부는 두지 않는다(#122 선례 — 근접 공격과 같은 경계).
+ *   - 몬스터 먼저 4종의 이름 질의 사람 탐색은 `strlen(cmnd->str[2]) < 3`이면 없음이다(pvp-spell-debuff-opening D8,
+ *     magic3.c:751, magic8.c:256·377·515). EUC-KR 바이트 길이라 ASCII 2자·한글 1자는 없음이다. 사람 먼저 2종과
+ *     id 지목은 검사하지 않는다.
  *   - 몬스터 리졸버의 가시성 게이트(PDINVI·MINVIS)는 기존 리졸버 그대로다. `flags`는 시전자 P-flag 합성 스냅샷이다.
- *   - `playerFirst`(이혼대법·백치술)는 원본이 자기 검사 없이 자기 자신을 플레이어 대상으로 처리하므로
- *     (magic8.c:727-740·magic7.c:491-504), 자기 자신도 PvP 거부로 보낸다(플레이어 대상 거부 결정).
+ *   - `playerFirst`(이혼대법·백치술)는 원본이 자기 검사 없이 자기 자신을 플레이어 대상으로 처리한다
+ *     (magic8.c:727-740·magic7.c:491-504). 자기 대상 디버프가 범위 밖이므로 미연결 문구로 거부한다
+ *     (pvp-spell-debuff-opening D9).
  */
 
 /** 디버프 게이트 ⑧ 결과 — 통과 또는 주문별 거부 문구. */
@@ -133,9 +137,10 @@ export function checkDebuffItemPreGates(
 
 // ── 대상 해석 ──────────────────────────────────────────────────────────────────
 
-/** 디버프 대상 해석 결과 — 몬스터 1마리 또는 거부 문구. */
+/** 디버프 대상 해석 결과 — 몬스터 1마리, 다른 사람 1명 또는 거부 문구. */
 export type DebuffTargetResult =
   | { readonly kind: 'creature'; readonly creature: CreatureInstance }
+  | { readonly kind: 'player'; readonly characterId: string }
   | { readonly kind: 'rejected'; readonly message: string }
 
 function rejectTarget(message: string): DebuffTargetResult {
@@ -162,14 +167,25 @@ function creatureTarget(rule: DebuffCastRule, creature: CreatureInstance): Debuf
   return { kind: 'creature', creature }
 }
 
-/** 몬스터 먼저(혼동·실명·공포·봉합구)의 사람 후보 판정 — 미해석·자기는 없음, 다른 사람은 PvP 거부. */
+/**
+ * 몬스터 먼저(혼동·실명·공포·봉합구)의 사람 후보 판정 — 미해석·자기·이름 질의 3바이트 미만은 없음, 다른 사람은
+ * `player`다(magic3.c:750-751, magic8.c:256·377·515). 길이 검사는 이름 질의(`query`)가 있을 때만 한다.
+ */
 function creatureFirstPlayer(
   rule: DebuffCastRule,
   playerId: string | undefined,
   casterId: string,
+  query?: string,
 ): DebuffTargetResult {
-  if (playerId === undefined || playerId === casterId) return notFound(rule)
-  return rejectTarget(PLAYER_TARGET_REJECT)
+  const tooShort = query !== undefined && eucKrByteLength(query) < 3
+  if (playerId === undefined || playerId === casterId || tooShort) return notFound(rule)
+  return { kind: 'player', characterId: playerId }
+}
+
+/** 사람 먼저(이혼대법·백치술)의 해석된 사람 판정 — 자기면 미연결 문구(D9), 다른 사람은 `player`(길이 검사 없음). */
+function playerFirstPlayer(playerId: string, casterId: string): DebuffTargetResult {
+  if (playerId === casterId) return rejectTarget(SPELL_NOT_WIRED_MESSAGE)
+  return { kind: 'player', characterId: playerId }
 }
 
 /** 몬스터 먼저 — 몬스터 리졸버 → (없으면) 사람 리졸버. */
@@ -204,12 +220,13 @@ function resolveCreatureFirst(
           selector.ordinal,
         ),
         casterId,
+        selector.query,
       )
     }
   }
 }
 
-/** 사람 먼저 — 사람 리졸버(해석되면 자기 포함 PvP 거부) → (없으면) 몬스터 리졸버. */
+/** 사람 먼저 — 사람 리졸버(해석되면 다른 사람은 `player`, 자기는 미연결 문구) → (없으면) 몬스터 리졸버. */
 function resolvePlayerFirst(
   deps: CastTargetDeps,
   room: RoomNode,
@@ -223,18 +240,17 @@ function resolvePlayerFirst(
       const creature = deps.resolveRoomCreatureById(room, selector.instanceId, flags)
       return creature === undefined ? notFound(rule) : creatureTarget(rule, creature)
     }
-    case 'player':
-      return deps.resolveRoomPlayerById(room, selector.characterId, {
+    case 'player': {
+      const playerId = deps.resolveRoomPlayerById(room, selector.characterId, {
         characterId: casterId,
         flags,
-      }) === undefined
-        ? notFound(rule)
-        : rejectTarget(PLAYER_TARGET_REJECT)
+      })
+      return playerId === undefined ? notFound(rule) : playerFirstPlayer(playerId, casterId)
+    }
     case 'name': {
       const viewer = { characterId: casterId, flags }
-      if (deps.resolveRoomPlayer(room, selector.query, viewer, selector.ordinal) !== undefined) {
-        return rejectTarget(PLAYER_TARGET_REJECT)
-      }
+      const playerId = deps.resolveRoomPlayer(room, selector.query, viewer, selector.ordinal)
+      if (playerId !== undefined) return playerFirstPlayer(playerId, casterId)
       // D5 — 원본 백치술은 여기서 서수 자리에 문자열을 넘겨 몬스터를 못 찾는다. 포트는 서수를 그대로 넘긴다.
       const creature = deps.resolveRoomCreature(room, selector.query, flags, selector.ordinal)
       return creature === undefined ? notFound(rule) : creatureTarget(rule, creature)
@@ -247,9 +263,10 @@ function resolvePlayerFirst(
  *
  *   - `none` → 미연결 문구로 거부(D3). 리졸버를 부르지 않는다.
  *   - `creature`(id) → id 몬스터 리졸버만. 미해석이면 주문별 없음 문구.
- *   - `creatureFirst`: `name`은 몬스터 → 사람, `player`는 미해석·자기면 없음·다른 사람이면 PvP 거부. MUNKIL 검사.
- *   - `playerFirst`: `name`은 사람(자기 포함 PvP 거부) → 몬스터, `player`는 해석되면 PvP 거부·미해석이면 없음.
- *     MUNKIL을 보지 않는다.
+ *   - `creatureFirst`: `name`은 몬스터 → 사람(3바이트 미만 질의는 없음), `player`는 미해석·자기면 없음·다른
+ *     사람이면 `player`. MUNKIL 검사.
+ *   - `playerFirst`: `name`은 사람 → 몬스터, `player`는 미해석이면 없음. 해석된 사람이 자기면 미연결 문구(D9),
+ *     다른 사람이면 `player`. MUNKIL을 보지 않는다.
  */
 export function resolveDebuffTarget(
   deps: CastTargetDeps,

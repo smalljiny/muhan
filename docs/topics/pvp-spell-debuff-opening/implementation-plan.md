@@ -162,32 +162,33 @@
   처치면 시전자 응답을 먼저 보낸 뒤 PvP 사망을 처리한다.
   ```
 
-### [ ] Story 4: 두루마리·막대·사용 공격 주문의 사람 대상과 처치 응답 순서
+### [x] Story 4: 두루마리·막대·사용 공격 주문의 사람 대상과 처치 응답 순서
 - **Type**: tdd
 - **Goal**: 아이템 경로 공격 주문이 부수효과 전에 같은 PvP 게이트를 거치고, 처치 시 시전자 결과와 소비 이벤트를 먼저 보낸 뒤 사망 통지를 실행하게 한다(G1·G2 아이템 몫, D7·D11).
 - **Tasks**:
-  - [ ] T4.1 — Write failing item-path PvP offensive tests
+  - [x] T4.1 — Write failing item-path PvP offensive tests
     - 신규 `packages/server/src/ws/handlers/itemUse.pvp.test.ts`(`itemUse.testutil.ts` 재사용):
       - 읽어·zap 게이트 거부(RNOKIL·선한 대상·매혹): 응답 `error{rule_rejected, 원문}`, 아이템 수량·충전·읽기 대기(`readCooldowns`)·zap 대기(`nextCastAt`)·은신 상태 불변, 성향 튕김 없음.
       - 성공 생존: 소비 이벤트가 붙고 피해자 `magic:pvpReceived`·관찰자 `magic:pvpObserved`.
       - 처치: 핸들러 반환 `undefined`, 시전자 push 순서 `magic:cast{hit, killed:true, delivery}` → `character:stats` → 소비 이벤트(읽어 `item:consumed`·`inventory:removed`, zap 충전 델타) → 사망 통지 이벤트, `firePvpDeath` 1회.
       - 사용 명령 위임(`item:use`로 두루마리·막대) 처치: 반환 `undefined`, `error{internal}` 송신 0건.
       - 명령 단계 spell_fail: 피해자 불변, 아이템 소비(기존 규칙).
-  - [ ] T4.2 — Gate player targets in resolveOffensiveTarget before side effects
+  - [x] T4.2 — Gate player targets in resolveOffensiveTarget before side effects
     - `ws/handlers/itemUseCommon.ts`: Story 3의 임시 거부를 지우고 `checkSpellPlayerTarget`을 부른다(시전자 flags·level·가문은 `scene`과 조립한 시전자 상태에서). 거부면 기존 `reject(message, code)`. 위치는 대상 해석 직후·`checkItemPreGates` 앞(D7).
-  - [ ] T4.3 — Carry afterResponse through executeItemSpell
+  - [x] T4.3 — Carry afterResponse through executeItemSpell
     - `ws/handlers/itemUseExecute.ts`: `ItemSpellResult`에 `afterResponse?: () => void`, `executeOffensiveItem`이 실행기 결과의 값을 싣는다(`stampCast`는 이벤트만 바꾼다).
-  - [ ] T4.4 — Push events and consumption before death in castWithCommandSpellFail
+  - [x] T4.4 — Push events and consumption before death in castWithCommandSpellFail
     - 같은 파일 `castWithCommandSpellFail`: `afterResponse`가 있으면 `[...result.events, ...consume(...)]`를 `deps.sendToCharacter(casterId, e)`로 순서대로 push → `afterResponse()` → `undefined`. 반환 타입 `readonly ServerEvent[] | undefined`. JSDoc 16·17단계 설명에 처치 갈래를 더한다.
-  - [ ] T4.5 — Widen read, zap, and use handler return types to allow undefined
+  - [x] T4.5 — Widen read, zap, and use handler return types to allow undefined
     - `itemUseRead.ts` `readScroll`, `itemUseZap.ts` `zapWand` → `HandlerResult | undefined`.
     - `itemUse.ts` `useItem`·`delegateTo` → `HandlerResult | undefined`, `delegateTo`의 `?? makeErrorEvent('internal', …)` 폴백을 지운다. JSDoc에 "위임 대상이 `undefined`를 돌려주면 처치 응답을 이미 push한 것이다"를 적는다(확인한 사실 3).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/itemUse.pvp.test.ts src/ws/handlers/itemUseRead.test.ts src/ws/handlers/itemUseZap.test.ts src/ws/handlers/itemUse.test.ts src/ws/handlers/itemUseCommon.test.ts src/ws/handlers/itemUseDrink.test.ts` 통과, 위 게이트 거부 불변·처치 push 순서·사용 위임 internal 0건 케이스 포함
-  - [ ] `grep -n '사용 명령 위임 대상이 명령을 처리하지 않았습니다' packages/server/src/ws/handlers/itemUse.ts`가 exit 1, 출력 없음
-  - [ ] `grep -n 'PLAYER_TARGET_REJECT' packages/server/src/ws/handlers/itemUseCommon.ts`가 exit 1, 출력 없음
-  - [ ] 아이템 몬스터 대상 회귀 없음: `pnpm --filter server exec vitest run src/ws/itemUseLiveWorld.integration.test.ts` 기존 기댓값 수정 없이 통과
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/itemUse.pvp.test.ts src/ws/handlers/itemUseRead.test.ts src/ws/handlers/itemUseZap.test.ts src/ws/handlers/itemUse.test.ts src/ws/handlers/itemUseCommon.test.ts src/ws/handlers/itemUseDrink.test.ts` 통과, 위 게이트 거부 불변·처치 push 순서·사용 위임 internal 0건 케이스 포함
+  - [x] `grep -n '사용 명령 위임 대상이 명령을 처리하지 않았습니다' packages/server/src/ws/handlers/itemUse.ts`가 exit 1, 출력 없음
+  - [x] `grep -n 'PLAYER_TARGET_REJECT' packages/server/src/ws/handlers/itemUseCommon.ts`가 exit 1, 출력 없음
+  - [x] 아이템 몬스터 대상 회귀 없음: `pnpm --filter server exec vitest run src/ws/itemUseLiveWorld.integration.test.ts` 기존 기댓값 수정 없이 통과
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+- **Done**: 3681f5b8993de4af7e21df499bef10d4b354ab6d
 - **Commit**: `feat(server): 두루마리·막대 공격 주문을 사람에게 쓰고 처치 응답 순서를 맞춘다`
   ```
   아이템 경로 공격 주문도 대상 해석 직후 같은 PvP 판정을 거쳐, 거부면

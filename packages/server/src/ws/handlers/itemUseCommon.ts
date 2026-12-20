@@ -2,7 +2,6 @@ import {
   spellByNo,
   type Character,
   type ClientCommand,
-  type CreatureInstance,
   type ObjectInstance,
   type OspellEntry,
   type RoomNode,
@@ -48,6 +47,7 @@ import { toInventoryItemView } from '../inventoryView.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { liveMissingError } from '../writeBackCaster.js'
 import type { ResolvedBuffTarget, ResolvedSupportTarget } from './castEvents.js'
+import type { ResolvedDebuffTarget } from './executeDebuffSpell.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { burnCarried, moveCarriedToFloor } from './carriedToFloor.js'
 import type { OffensiveTarget } from './executeOffensiveSpell.js'
@@ -107,7 +107,7 @@ type PreparedFamilySpell =
       readonly kind: 'debuff'
       readonly rule: DebuffCastRule
       readonly spellName: string
-      readonly creature: CreatureInstance
+      readonly target: ResolvedDebuffTarget
     }
 
 /** 실행할 주문이 있는 계획 — 계열 해석 결과에 명령 단계 spell_fail 입력(`caster`)을 더한다. */
@@ -515,7 +515,7 @@ function resolveDebuffFamilyTarget(
   if (target.kind === 'rejected') return reject(target.message)
   return {
     ok: true,
-    prepared: { kind: 'debuff', rule: family.row, spellName, creature: target.creature },
+    prepared: { kind: 'debuff', rule: family.row, spellName, target },
   }
 }
 

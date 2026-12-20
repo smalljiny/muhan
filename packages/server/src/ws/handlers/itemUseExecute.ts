@@ -173,12 +173,12 @@ function executeDebuffItem(
   prepared: PreparedOf<'debuff'>,
   ctx: ItemSpellContext,
 ): ItemSpellResult {
-  const { rule, spellName, creature } = prepared
+  const { rule, spellName, target } = prepared
   const { delivery, itemDice } = ctx.exec
   const result = executeDebuffSpell(deps, {
     ...ctx.common,
     spell: { rule, spellName },
-    creature,
+    target,
     delivery,
     unveil: ctx.unveil,
     itemDice,

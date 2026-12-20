@@ -26,7 +26,6 @@ import {
   type LiveWorldHarness,
 } from './creatureTickLiveWorld.testutil.js'
 import { DM, INVINCIBLE, MAGE, SUB_DM } from '../combat/constants.js'
-import { PLAYER_TARGET_REJECT } from '../combat/pvp.js'
 import { toCaster } from '../magic/caster.js'
 import { spellCooldownSeconds } from '../magic/castCooldown.js'
 import { spellFailChance } from '../magic/spellFail.js'
@@ -403,7 +402,7 @@ describe('디버프 시전 라이브 — 대상 거부는 아무것도 바꾸지
       target,
       '당신은 그녀를 해칠수 없습니다.',
     ],
-    ['다른 사람 B 이름', victim(), { target: B_NAME }, PLAYER_TARGET_REJECT],
+    ['다른 사람 B 한글 1자(D8)', victim(), { target: '구' }, '그런 사람이 존재하지 않습니다.'],
     ['자기 이름', victim(), { target: A_NAME }, '그런 사람이 존재하지 않습니다.'],
     ['대상 생략', victim(), {}, '아직 쓸 수 없는 주문입니다.'],
   ] as const)('%s → error{rule_rejected} 1개', async (_label, creature, extra, message) => {
@@ -443,7 +442,7 @@ function expectRejectedUntouched(
 }
 
 describe('디버프 시전 라이브 — 라이브 리졸버 관통', () => {
-  it('이혼대법(playerFirst): 같은 이름의 사람 B와 몬스터가 있으면 사람이 먼저 잡혀 PvP 거부', async () => {
+  it('이혼대법(playerFirst): 같은 이름의 사람 B와 몬스터가 있으면 사람 B에게 걸리고 몬스터는 그대로다', async () => {
     const twin = victim({ name: B_NAME })
     const h = await enterArena(caster(MAGE), twin)
     const before = structuredClone(victimOf(h))
@@ -451,11 +450,18 @@ describe('디버프 시전 라이브 — 라이브 리졸버 관통', () => {
     const events = castWithRolls(
       h,
       castCommand(nameOf(SPELL_NO.SCHARM), { target: B_NAME, id: 'q1' }),
-      [],
+      [10],
     )
 
-    expectRejectedUntouched(h, events, PLAYER_TARGET_REJECT)
+    expect(only(events, 'magic:cast')).toMatchObject({
+      outcome: 'debuffed',
+      effect: 'charm',
+      targetName: B_NAME,
+    })
+    expect(h.state(A).charmedPlayers).toEqual([B])
+    expect(h.state(B).charmedUntil).toBeGreaterThan(0)
     expect(victimOf(h)).toEqual(before)
+    expectAllSentWireValid(h)
   })
 
   it('이혼대법: RSUVIV(대련장) 방이면 arena 문구로 거부', async () => {

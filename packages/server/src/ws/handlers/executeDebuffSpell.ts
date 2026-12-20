@@ -14,11 +14,13 @@ import {
   type DebuffNotice,
 } from '../../magic/debuffSpells.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
+import type { DebuffTargetResult } from '../debuffCastGates.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
 import { liveMissingError, writeBackCaster } from '../writeBackCaster.js'
 import { buildDebuffCastEvent, buildDebuffObservedEvent } from './castEvents.js'
-import { resolveUnveilStep, type CastUnveilStep } from './castUnveil.js'
+import { resolveUnveilStep, type CastUnveilResult, type CastUnveilStep } from './castUnveil.js'
 import type { CastHandlerDeps } from './combatHandlerDeps.js'
+import { executeDebuffAtPlayer } from './debuffAtPlayer.js'
 
 /**
  * executeDebuffSpell — 디버프 6종의 "게이트 뒤 실행부"를 전달 경로(delivery)와 함께 실행한다. CAST 경로
@@ -32,6 +34,10 @@ import type { CastHandlerDeps } from './combatHandlerDeps.js'
  * 이혼대법이 몬스터에게 적용되면 등록된 시전자 전투상태의 `charmList`에 몬스터 이름을 넣는다(magic8.c charm()의
  * `add_charm_crt`). CAST·SCROLL·WAND 모두 같다. 되쓰기(`writeBackCaster`) 앞에서 대입하므로 재조립이 `toCarry`로
  * 목록을 이어받는다. 반탄·spell_fail·다른 디버프는 목록을 건드리지 않는다.
+ *
+ * ## 사람 대상
+ * 대상이 사람(`target.kind === 'player'`)이면 시전자 전투상태 등록 직후 `debuffAtPlayer.ts`에 위임한다
+ * (pvp-spell-debuff-opening 스펙 §3.3). 투명 해제·통지 키는 이 함수가 정한 값을 그대로 넘긴다.
  *
  * ## 입력 경계
  * 게이트(CAST ⑧ 또는 아이템 사전 게이트 `checkDebuffItemPreGates`)·대상 해석(`resolveDebuffTarget`)은 호출자가
@@ -47,9 +53,9 @@ import type { CastHandlerDeps } from './combatHandlerDeps.js'
  * 소비하지 않는다(magic8.c:337·392·748-756). 시전자 재조회 실패도 false다.
  *
  * ## 경로별 통지(T6.6)
- * 몬스터 대상 통지는 두루마리·막대가 CAST와 같다(`how == CAST || SCROLL || WAND`, magic3.c:793, magic8.c:274·
- * 406·539·758). 백치술은 CAST·WAND뿐이다(magic7.c:508). 행의 `itemNotice`가 표이고, `silent`이면 관찰자 통지를
- * 보내지 않는다. 포트는 자기 대상 디버프가 없으므로(D3) 언제나 타인(`other`) 칸을 읽는다.
+ * 타인(몬스터·사람) 대상 통지는 두루마리·막대가 CAST와 같다(`how == CAST || SCROLL || WAND`, magic3.c:793,
+ * magic8.c:274·406·539·758). 백치술은 CAST·WAND뿐이다(magic7.c:508). 행의 `itemNotice`가 표이고, `silent`이면 관찰자
+ * (사람 대상이면 피해자 통지도) 보내지 않는다. 포트는 자기 대상 디버프가 없으므로(D3) 언제나 타인(`other`) 칸을 읽는다.
  *
  * ## 대기시간은 실행기 밖이다
  * 실행기는 어떤 경로에서도 `nextCastAt`을 건드리지 않는다. 규칙은 `ws/stampSpellCooldown.ts`에 한 번 적었다.
@@ -79,6 +85,9 @@ interface ItemPathFields {
   readonly itemDice: DiceSpec
 }
 
+/** 해석이 끝난 디버프 대상 — 거부 갈래를 뺀 `resolveDebuffTarget` 결과(몬스터 또는 다른 사람). */
+export type ResolvedDebuffTarget = Exclude<DebuffTargetResult, { readonly kind: 'rejected' }>
+
 /** 실행기 입력 — delivery와 투명 해제 단계를 판별 유니온으로 묶는다. */
 export type DebuffExecutionInput = {
   readonly casterId: string
@@ -87,8 +96,8 @@ export type DebuffExecutionInput = {
   /** 재조회 실패 `error{internal}`에 반향할 명령 id. */
   readonly correlationId: string | undefined
   readonly spell: DebuffSpellRef
-  /** 해석된 대상 몬스터(라이브 인스턴스 — applied면 in-place로 반영한다). */
-  readonly creature: CreatureInstance
+  /** 해석된 대상 — 몬스터(라이브 인스턴스, applied면 in-place로 반영한다) 또는 다른 사람. */
+  readonly target: ResolvedDebuffTarget
 } & (CastPathFields | ItemPathFields)
 
 export interface DebuffExecutionResult {
@@ -108,17 +117,18 @@ export type ExecuteDebuffSpellDeps = Pick<
   | 'resolveActorFlags'
   | 'rng'
   | 'markCharacterDirty'
+  | 'sendToCharacter'
   | 'sendToRoom'
   | 'releaseInvisibility'
   | 'logger'
 >
 
-/** 행의 통지 규칙(`itemNotice`, 몬스터 대상 칸)으로 통지 키를 고른다(T6.6). CAST는 언제나 `cast`다. */
+/** 행의 통지 규칙(`itemNotice`, 타인 대상 칸)으로 통지 키를 고른다(T6.6). CAST는 언제나 `cast`다. */
 function noticeOf(rule: DebuffCastRule, delivery: SpellDelivery): DebuffNotice {
   return delivery === 'cast' ? 'cast' : rule.itemNotice[delivery]
 }
 
-/** 주문 × 경로 통지 정책(T6.6, 몬스터 대상) — `DEBUFF_CAST_RULES` 행의 `itemNotice`를 읽는다. */
+/** 주문 × 경로 통지 정책(T6.6, 타인 대상) — `DEBUFF_CAST_RULES` 행의 `itemNotice`를 읽는다. */
 export function debuffNoticeOf(spellNo: number, delivery: SpellDelivery): DebuffNotice {
   const rule = DEBUFF_CAST_RULES.get(spellNo)
   if (rule === undefined) throw new Error(`디버프 주문 아님: ${spellNo}`)
@@ -129,7 +139,7 @@ export function executeDebuffSpell(
   deps: ExecuteDebuffSpellDeps,
   input: DebuffExecutionInput,
 ): DebuffExecutionResult {
-  const { casterId, now, creature, delivery } = input
+  const { casterId, now, target, delivery } = input
   const { rule, spellName } = input.spell
   const notice = noticeOf(rule, delivery)
   // 원본 PINVIS 해제는 how와 무관하다(magic3.c:691, magic8.c:209·321·459). 이혼대법·백치술은 풀지 않는다(D9).
@@ -138,11 +148,12 @@ export function executeDebuffSpell(
 
   // 1. 등록 → 실행(마나 write-through, CAST만 차감).
   deps.combatRegistry.register(state)
-  const itemDice = input.delivery === 'cast' ? undefined : input.itemDice
+  if (target.kind === 'player') return delegateToPlayer(deps, input, target, unveil, notice)
+  const { creature } = target
   const result = castDebuff(toCaster(state), rule, toCombatant(creature), {
     rng: deps.rng,
     delivery,
-    itemDice,
+    itemDice: input.delivery === 'cast' ? undefined : input.itemDice,
   })
 
   // 2. 몬스터 반영·적대 등록(applied만). 이혼대법이면 시전자 매혹 목록에도 넣는다(등록 객체 가변 carve-out).
@@ -175,6 +186,19 @@ export function executeDebuffSpell(
     ],
     notice,
   }
+}
+
+/** 사람 대상 위임 — 시전자 등록 뒤 `debuffAtPlayer.ts`에 넘기고 통지 키를 결과에 붙인다. */
+function delegateToPlayer(
+  deps: ExecuteDebuffSpellDeps,
+  input: DebuffExecutionInput,
+  target: Extract<ResolvedDebuffTarget, { readonly kind: 'player' }>,
+  unveil: CastUnveilResult,
+  notice: DebuffNotice,
+): DebuffExecutionResult {
+  const itemDice = input.delivery === 'cast' ? undefined : input.itemDice
+  const playerInput = { ...input, ...input.spell, itemDice, notice }
+  return { ...executeDebuffAtPlayer(deps, playerInput, target, unveil), notice }
 }
 
 /** 관찰자 통지 대상 결과 — 적용 전부와 이혼대법 반탄(D11). spell_fail·공포 면역은 시전자만 본다. */

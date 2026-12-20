@@ -16,7 +16,6 @@ import { NOW, receivedBy, run } from './attack.testutil.js'
 import { castCommand, knownSpells, nameOf } from '../castFixtures.testutil.js'
 import { castSetupFor, type CastHarness, type CastSetupOptions } from './cast.testutil.js'
 import { DEBUFF_CAST_RULES } from '../../magic/debuffSpells.js'
-import { PLAYER_TARGET_REJECT } from '../../combat/pvp.js'
 
 /**
  * progress:cast 핸들러의 투명 해제(#229, 스펙 §3.8, D9·D10·D11).
@@ -289,21 +288,27 @@ describe('지원 — 투명 유지 (D9)', () => {
 describe('디버프 — 대상 해석이 시전자 flags(input.flags)로 투명 사람을 거른다 (스펙 §3.9 행 4)', () => {
   const charmNotFound = DEBUFF_CAST_RULES.get(SPELL_NO.SCHARM)?.messages.notFound
 
-  it.each([
-    ['보이는 사람', {}, PLAYER_TARGET_REJECT],
-    [
-      '투명한 사람(시전자 PDINVI 없음)',
-      { buffs: { [SINVIS_KEY]: { until: NOW + 30 } } },
-      charmNotFound,
-    ],
-  ] as const)('이혼대법으로 %s을 이름 지목하면 해당 거부 문구다', (_label, over, message) => {
+  it('이혼대법으로 투명한 사람(시전자 PDINVI 없음)을 이름 지목하면 없음 문구다', () => {
     // 시전자는 투명하지 않고 은둔감지도 없다 — 관찰자 쪽 flags가 리졸버 투명 게이트를 가른다.
+    const over = { buffs: { [SINVIS_KEY]: { until: NOW + 30 } } }
     const target = makeCharacter({ _id: OBSERVER_ID, name: '구경꾼', accountId: 'acc-2', ...over })
     const h = invisibleSetup({ buffs: {} }, { others: [target] })
 
     const events = run(h.handler, castCommand(nameOf(SPELL_NO.SCHARM), { target: '구경꾼' }))
 
-    expect(events).toEqual([expect.objectContaining({ code: 'rule_rejected', message })])
+    expect(events).toEqual([
+      expect.objectContaining({ code: 'rule_rejected', message: charmNotFound }),
+    ])
+  })
+
+  it('이혼대법으로 보이는 사람을 이름 지목하면 사람 대상으로 시전된다(거부 없음)', () => {
+    const target = makeCharacter({ _id: OBSERVER_ID, name: '구경꾼', accountId: 'acc-2' })
+    const h = invisibleSetup({ buffs: {} }, { others: [target], othersInCombat: true })
+
+    const events = run(h.handler, castCommand(nameOf(SPELL_NO.SCHARM), { target: '구경꾼' }))
+
+    expect(events.map((e) => e.type)).not.toContain('error')
+    expect(events.map((e) => e.type)).toContain('magic:cast')
   })
 })
 

@@ -109,7 +109,9 @@ describe('prepareItemSpell·executeItemSpell — 대상이 있는 경로(두루�
 
     const result = prepareItemSpell(h.itemDeps, scene, SPELL_NO.SBEFUD + 1)
     if (!result.ok || result.prepared.kind !== 'debuff') throw new Error('디버프 계획이 아니다')
-    expect(result.prepared.creature.name).toBe('고블린')
+    const { target } = result.prepared
+    if (target.kind !== 'creature') throw new Error('몬스터 대상이 아니다')
+    expect(target.creature.name).toBe('고블린')
     expectNoSideEffects(h)
 
     const { succeeded, events } = executeItemSpell(h.itemDeps, result.prepared, {

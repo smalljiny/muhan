@@ -12,7 +12,6 @@ import { F_ISSET, F_SET, MBEFUD, MCHARM, MFEARS, MNOCHA, MPERMT } from '../../wo
 import { DM, MAGE } from '../../combat/constants.js'
 import { spyRng } from '../../combat/dice.testutil.js'
 import { spellCooldownSeconds } from '../../magic/castCooldown.js'
-import { PLAYER_TARGET_REJECT } from '../../combat/pvp.js'
 import type { SendToRoom } from '../roomBroadcast.js'
 import { NOW, actor, callsOfType, run, staticNames } from './attack.testutil.js'
 import { castCommand, expectWireValid, knownSpells, nameOf } from '../castFixtures.testutil.js'
@@ -131,7 +130,12 @@ describe('디버프 시전 — 게이트 ⑧·대상 거부', () => {
       '그런 사람이 존재하지 않습니다.',
     ],
     ['대상 생략(D3)', {}, castCommand(nameOf(SPELL_NO.SBEFUD)), '아직 쓸 수 없는 주문입니다.'],
-    ['다른 사람 지목', {}, cast(SPELL_NO.SBEFUD, { target: '구경꾼' }), PLAYER_TARGET_REJECT],
+    [
+      '다른 사람 한글 1자 지목(D8 — 3바이트 미만)',
+      {},
+      cast(SPELL_NO.SBEFUD, { target: '구' }),
+      '그런 사람이 존재하지 않습니다.',
+    ],
   ] as const)('%s → rule_rejected 1개, 상태 불변·굴림 0', (_label, overrides, command, message) => {
     const { rng, calls } = spyRng([])
     const h = castSetupFor(() => caster(overrides), {
