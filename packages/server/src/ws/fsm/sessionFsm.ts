@@ -328,7 +328,9 @@ export type CreateDecision =
  */
 const createNameSchema = z
   .string()
-  .refine((name) => !containsForbiddenNameChars(name))
+  .refine((name) => !containsForbiddenNameChars(name), {
+    message: '캐릭터 이름은 이름 금지 문자(제어·서식·보이지 않는 문자·ZWNJ·ZWJ)를 담을 수 없다',
+  })
   .trim()
   .min(1)
   .max(CHARACTER_NAME_MAX)

@@ -184,4 +184,13 @@ describe('normalizeChatText property', () => {
       }),
     )
   })
+
+  it('비어 있지 않은 정규화 결과는 공백·ZWNJ·ZWJ만으로 이뤄지지 않는다', () => {
+    fc.assert(
+      fc.property(chatString, (s) => {
+        const out = normalizeChatText(s)
+        return out === '' || !/^[\s\u200C\u200D]*$/u.test(out)
+      }),
+    )
+  })
 })

@@ -9,6 +9,7 @@ import { CREATE_PROMPT_IDS, decideCreateInput, type CreateProgress } from './ses
  */
 
 // 본문 금지 집합 전부 + `\p{Cc}` 대표 + 이름에서만 금지되는 ZWNJ·ZWJ.
+// 패키지 경계 때문에 shared `chatText.test.ts`의 표를 가져오지 못한다 — 금지 집합이 바뀌면 그 표와 같이 갱신한다.
 const FORBIDDEN_CHARS: readonly (readonly [string, string])[] = [
   // `\p{Cc}` 대표(C0·DEL·C1)
   ['U+0000', '\u0000'],
