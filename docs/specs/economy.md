@@ -134,4 +134,5 @@ MONEY 아이템(objnum 0 "동전", type 10)의 이동을 gold↔디스크립터 
 - **의존 스펙**: [items-equipment.md](items-equipment.md)(object·value·weight·owner 소비) · [stats-core.md](stats-core.md)(`maxWeight`·`bonusOf` 소비) · [combat.md](combat.md)(`CombatRng` seam 재사용) · [golden-fixture-harness.md](golden-fixture-harness.md)(fixture 규약)
 - **형제 시스템**: [bank-items.md](bank-items.md)(은행 물품 보관 G8) · [save-policy.md](save-policy.md)(은행 현금 트랜잭션 `bankTransactionService`)
 - **라이브 연결**: [shop-commands.md](shop-commands.md)(방 상점 명령 5종 #203, 몬스터 상점 구입·선택 #277)
-- **후속**: #275(은행 명령 연결 — #43의 `BankGoldCoordinator` 경유) · `양도` 명령(담당 이슈 미등록)
+- **은행 명령**: [bank-items.md](bank-items.md)(잔액·입금·출금·보관물·받아, #43의 `BankGoldCoordinator` 경유)
+- **후속**: `양도` 명령(담당 이슈 미등록)

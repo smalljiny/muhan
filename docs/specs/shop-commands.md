@@ -266,7 +266,7 @@ MPURIT(36) 몬스터가 파는 물건을 `선택`으로 보고 `구입`으로 �
 - **몬스터 상점: 클라이언트 로컬 거부** — 범위 밖 서수는 서버로 가지 않으므로 서버 판정 앞 단계가 일어나지 않는다. 물건 인자가 없는 구입은 로컬 거부하지 않는다(D18, 클라이언트 입력 참고).
 - **몬스터 상점: 재고는 소진되지 않는다** — 원본처럼 템플릿을 무한 복제한다. 교환(MTRADE) 명령과 재입고는 없다.
 - **몬스터 상점: 금화·물건 기록 순서의 보장 범위** — 구입은 `applyBuy`를 공유하므로 방 상점 사와 같은 보장 범위와 남은 위험을 가진다(첫 항목).
-- **범위 밖** — 은행 명령(#275), `양도`(give), 물물교환(trade), 몬스터 상점 교환(MTRADE), 재고 소진·재입고, gold 상한값, 상점 방 바닥 상태 영속화.
+- **범위 밖** — 은행 명령([`bank-items.md`](bank-items.md)), `양도`(give), 물물교환(trade), 몬스터 상점 교환(MTRADE), 재고 소진·재입고, gold 상한값, 상점 방 바닥 상태 영속화.
 
 ## 관련 문서
 
@@ -276,7 +276,7 @@ MPURIT(36) 몬스터가 파는 물건을 `선택`으로 보고 `구입`으로 �
 - [`creature-spawn.md`](creature-spawn.md) — 몬스터 판매 목록 `carry`의 출처(템플릿·방 몬스터)
 - [`items-equipment.md`](items-equipment.md) · [`name-matching.md`](name-matching.md) · [`save-policy.md`](save-policy.md)
 - 오라클: `legacy/muhan/src/command7.c:139-338`, `command8.c:202-298`, `files1.c:90`(count_inv), `global.c:311-319`, `command10.c:484-650`(몬스터 상점 `purchase`·`selection`), `global.c:358-359`
-- 후속: #275 은행 명령
+- [`bank-items.md`](bank-items.md) — 은행 명령(같은 방 관찰 통지·판정 표 구조를 따른다)
 
 ## Decisions
 
@@ -305,5 +305,5 @@ MPURIT(36) 몬스터가 파는 물건을 `선택`으로 보고 `구입`으로 �
 | D21 seam 형태: `createMarkCharacterDirty`에 원시 꼬리 이동 seam을 넣어 만든 별도 인스턴스를 아이템 명령 묶음에서 조립해 상점·몬스터 상점 deps에 참조 그대로 넘긴다 | 스냅샷 복사·`status` 제외·`lastSeenTick` 규칙을 한 곳에 둔다. `markObjectDirtyRelocating` 조립과 같은 모양이고 `liveWorldWiring.ts`가 늘지 않는다 |
 | D22 큐 단계 순서: 다루지 않고 잔여 위험으로 적는다(save-policy 후속 과제 "쓰기 간 의존 순서"에 묶음) | 큐 코얼레싱 위치를 바꾸려면 `DirtyEntry`·큐 계약이 바뀐다. 발생 조건이 한 주기 넘는 큐 적체라 재시도 소진 위험이 더 크다 |
 | D23 중단 시 방향: 물건·수리 결과가 먼저 저장되고 금화 차감이 뒤따른다. 사이 중단의 복제는 받아들인다 | 플레이어가 잃는 쪽보다 덜 해롭고 D8·학습의 선택과 같다. 중단 시점을 플레이어가 고를 수 없어 악용 경로가 아니다 |
-| D24 은행 경계: `BankTransactionService`·은행 명령은 이 순서 규칙의 대상이 아니다 | 은행은 write-behind 밖 직접 트랜잭션 경로라 실패 모델이 다르다. 조정 방식은 #43이 #275에서 정한다 |
+| D24 은행 경계: `BankTransactionService`·은행 명령은 이 순서 규칙의 대상이 아니다 | 은행 금화는 write-behind 밖 직접 트랜잭션 경로라 실패 모델이 다르다. 조정은 `BankGoldCoordinator`가 맡는다([`save-policy.md`](save-policy.md), [`bank-items.md`](bank-items.md)) |
 | D25 프로토콜: 금화 차감 순서 변경은 와이어를 바꾸지 않는다 | 서버 내부 마킹 순서만 바뀌고 이벤트·명령 형태는 같다 |
