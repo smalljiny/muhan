@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { characterSchema, type Character } from 'shared'
 import { characterPatchSchema } from '../repo/characterSchemas.js'
+import { CURRENT_CHARACTER_SCHEMA_VERSION } from '../repo/characterBackfill.js'
 import {
   createMarkCharacterDirty,
   createRebaseCharacterSnapshotGold,
@@ -29,7 +30,7 @@ function makeCharacter(overrides: Partial<Character> = {}): Character {
     experience: 1234,
     spells: new Array<number>(16).fill(0),
     realm: [0, 0, 0, 0],
-    schemaVersion: 7,
+    schemaVersion: CURRENT_CHARACTER_SCHEMA_VERSION,
     accountId: 'acct-1',
     status: 'active',
     alignment: 1,

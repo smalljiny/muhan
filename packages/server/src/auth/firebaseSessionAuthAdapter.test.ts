@@ -234,11 +234,11 @@ describe('FirebaseSessionAuthAdapter (integration)', () => {
       expect(persisted?.level).toBe(1)
       expect(persisted?.hpCurrent).toBe(seedVitals(2, 1).hpCurrent)
       expect(persisted?.mpCurrent).toBe(seedVitals(2, 1).mpCurrent)
-      // 1레벨 신규는 experience 0으로 시딩하고 최신 스키마 버전(7)으로 스탬프한다.
+      // 1레벨 신규는 experience 0으로 시딩하고 최신 스키마 버전(8)으로 스탬프한다.
       // 생성 경로가 CURRENT_CHARACTER_SCHEMA_VERSION을 공유하므로 load 경로 backfill 목표 버전과
       // 항상 일치한다(버전 드리프트 차단).
       expect(persisted?.experience).toBe(0)
-      expect(persisted?.schemaVersion).toBe(7)
+      expect(persisted?.schemaVersion).toBe(8)
       // 신규 문서는 backfillCharacterV5와 동일 시드값(빈 spells·[0,0,0,0] realm)을 갖는다(버전 드리프트 차단).
       expect(persisted?.spells).toEqual(new Array<number>(16).fill(0))
       expect(persisted?.realm).toEqual([0, 0, 0, 0])
