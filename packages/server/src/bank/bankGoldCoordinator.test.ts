@@ -702,13 +702,35 @@ describe('BankGoldCoordinator', () => {
       expect(coordinatorLogger.error).not.toHaveBeenCalled()
     })
 
-    it('재조회가 before를 읽은 뒤 나머지 읽기가 실패하면 마지막 관측값 before로 abort 반영한다', async () => {
+    it('재조회가 before를 읽은 뒤 마지막 읽기가 실패하면 판정 불가 — abort 반영 + error 로그 + BankCommitUnknownError', async () => {
       tx.control.uncertain = 'abort'
       tx.readBankGold
         .mockImplementationOnce(() => Promise.resolve(5000))
         .mockImplementationOnce(() => Promise.resolve(5000))
         .mockRejectedValueOnce(new Error('read 2'))
         .mockRejectedValueOnce(new Error('read 3'))
+
+      await expect(coordinator.deposit(CHAR_ID, BANK_ID, 300)).rejects.toBeInstanceOf(
+        BankCommitUnknownError,
+      )
+
+      expect(tx.readBankGold).toHaveBeenCalledTimes(4)
+      expect(liveGold()).toBe(1000)
+      expect(order).toEqual(['mark', 'release', 'microtask'])
+      expect(coordinatorLogger.error).toHaveBeenCalledTimes(1)
+      expect(coordinatorLogger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ before: 5000, observed: null }),
+        expect.any(String),
+      )
+    })
+
+    it('재조회 중간 읽기가 실패해도 마지막 재조회가 before면 abort로 반영한다', async () => {
+      tx.control.uncertain = 'abort'
+      tx.readBankGold
+        .mockImplementationOnce(() => Promise.resolve(5000))
+        .mockRejectedValueOnce(new Error('read 1'))
+        .mockImplementationOnce(() => Promise.resolve(5000))
+        .mockImplementationOnce(() => Promise.resolve(5000))
 
       await expect(coordinator.deposit(CHAR_ID, BANK_ID, 300)).rejects.toBeInstanceOf(MongoError)
 

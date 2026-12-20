@@ -260,7 +260,8 @@ export class BankGoldCoordinator {
   /**
    * 대기 후 잔고 재조회를 최대 `RECHECK_DELAYS_MS` 길이만큼 시도한다. `before`와 다른 값을 읽으면 바로
    * 돌려준다. `before`를 읽으면 커밋이 아직 majority에 보이지 않을 수 있으므로 남은 재조회를 계속하고,
-   * 끝까지 `before`면 `before`를 돌려준다. 읽기가 모두 실패하면 null.
+   * 마지막 재조회가 `before`를 읽었을 때만 `before`를 돌려준다. 마지막 재조회가 실패하면(앞에서 `before`를
+   * 읽었더라도 그 관측은 최신이 아니므로) null이다.
    */
   private async recheckBankGold(bankAccountId: string, before: number): Promise<number | null> {
     const wait = this.deps.wait ?? defaultWait
@@ -270,7 +271,8 @@ export class BankGoldCoordinator {
       try {
         observed = await this.deps.transactions.readBankGold(bankAccountId)
       } catch {
-        // 다음 대기 뒤 다시 읽는다 — 마지막까지 실패하면 판정 불가로 넘긴다.
+        // 앞 관측은 버리고 다음 대기 뒤 다시 읽는다 — 마지막 시도가 실패하면 판정 불가로 넘긴다.
+        observed = null
         continue
       }
       if (observed !== before) return observed
