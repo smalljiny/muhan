@@ -4,9 +4,9 @@ import { RNOKIL, RSUVIV } from '../world/moveGates.js'
 import { PVP_COOLDOWN_INCREMENT, CARETAKER } from './constants.js'
 
 /**
- * 플레이어 지목 거부 문구 — PvP 플래그(PCHAOS·PFAMIL)를 켜는 명령이 없는 동안(#248) 근접 공격(attack.ts)과 공격 주문
- * (castGates.ts)이 사람을 지목하면 `checkPvpGate`에 닿기 전에 이 문구로 끊는다(포트 신규, #122 D2).
- * 두 경로가 같은 문구를 내야 하므로 단일 출처로 둔다.
+ * 플레이어 지목 거부 문구 — 공격 주문(castGates.ts)과 디버프(debuffCastGates.ts)가 사람을 지목하면 PvP 경로를
+ * 열기 전까지 이 문구로 끊는다(포트 신규, #122 D2). 근접 공격은 `checkPvpGate`로 연결됐다(pvp-gate-opening).
+ * 여러 시전 경로가 같은 문구를 내야 하므로 단일 출처로 둔다.
  */
 export const PLAYER_TARGET_REJECT = '아직 사람은 공격할 수 없습니다'
 
@@ -54,8 +54,9 @@ export interface PvpGateInput {
   /** 현재 방 — number[] flags. RNOKIL(안전지대)·RSUVIV(대련장)를 읽는다. */
   readonly room: { readonly flags: number[] }
   /**
-   * 가족-전쟁 판정 결과(주입 seam). 원작 `check_war(...)` 대체값이다 — 양측 PFAMIL일 때만 의미가
-   * 있으며, true면 선악 게이트를 재적용(전쟁 중 패거리원 교전 허용), false면 스킵(평시 패거리 보호).
+   * 패거리 전쟁 판정 결과(주입 seam). 원작 `check_war(...)`(command12.c:430-449, `checkWar`)의 반환값이다 —
+   * 양측 PFAMIL일 때만 의미가 있으며, true(1: 전쟁 쌍이 아님·전쟁 없음)면 선악 검사를 적용하고,
+   * false(0: 서로 전쟁 중인 두 패거리)면 선악 검사를 생략한다. 포트에는 전쟁 선포가 없어 원본 값은 항상 true다.
    * 이름을 `atWar`가 아닌 `checkWarResult`로 두어, 미래에 연결하는 사람이 의미를 조용히 뒤집지 못하게 한다.
    */
   readonly checkWarResult: boolean
@@ -96,12 +97,34 @@ export function checkTargetImmunityPost(input: TargetImmunityInput): CombatGateR
 }
 
 /**
+ * 패거리 전쟁 판정 — command12.c:430-449 `check_war` 순수 이식. 반환값은 원본의 1/0을 true/false로 옮긴다.
+ *   - 어느 쪽 패거리 번호가 0(무소속)이면 true.
+ *   - atWar(원본 전역 `AT_WAR`)가 0(전쟁 없음)이면 true.
+ *   - atWar = 패거리1 * 16 + 패거리2로 인코딩된 두 패거리가 (a, b) 또는 (b, a)면 false(서로 전쟁 중).
+ *   - 그 밖은 true.
+ * 포트에는 전쟁 선포(special1.c)가 없어 호출자는 atWar 없이 부르고 결과는 항상 true다. 전쟁을 이식하면
+ * atWar만 주입하면 된다.
+ */
+export function checkWar(firstNum: number, secondNum: number, atWar = 0): boolean {
+  const warFamily1 = Math.trunc(atWar / 16)
+  const warFamily2 = atWar % 16
+
+  if (firstNum === 0 || secondNum === 0) return true
+  if (atWar === 0) return true
+
+  if (firstNum === warFamily1 && secondNum === warFamily2) return false
+  if (secondNum === warFamily1 && firstNum === warFamily2) return false
+  return true
+}
+
+/**
  * PvP 3중 게이트 — 플레이어→플레이어(command5.c:176-201).
  *   1) RNOKIL 방 → 무조건 거부(안전지대).
  *   2) 양측 PFAMIL이면 consentApplies = checkWarResult, 아니면 consentApplies = true.
  *   3) consentApplies면 선악 게이트: 공격자/대상 중 하나라도 선(비 PCHAOS)하고 attacker.level<128이고
  *      비 RSUVIV면 거부(양쪽 검사 모두 attacker.level 사용 — 오라클 그대로).
- *   4) 양측 패거리 + 평화(checkWarResult=false)면 선악 게이트를 스킵하고 허용(오라클 재현, 정정 금지).
+ *   4) 양측 패거리 + checkWarResult가 1(전쟁 쌍이 아님·전쟁 없음)이면 선악 검사 적용, 0(서로 전쟁 중인
+ *      두 패거리)이면 선악 검사 생략하고 허용(오라클 재현, 정정 금지).
  * 통과 시 쿨다운 증분 +3(PVP_COOLDOWN_INCREMENT).
  */
 export function checkPvpGate(input: PvpGateInput): CombatGateResult {

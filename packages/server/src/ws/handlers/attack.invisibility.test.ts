@@ -22,7 +22,7 @@ import {
  * 오라클 `attack_crt`(command5.c:130-136)는 대상 확정 뒤 `F_CLR(PHIDDN)` 바로 다음에 PINVIS를 풀고 "당신의
  * 모습이 서서히 드러났습니다."를 본인에게, "%M의 모습이 서서히 드러났습니다."를 방에 낸다. 포트는 (7b) 은신
  * 해제 바로 뒤에 `releaseInvisibility(id, 'attack')`을 부르고, 활성 투명이었으면 응답 첫 자리에 `world:unveiled`를
- * 싣는다. 쿨다운·대상 미해석·사람 지목 거부는 해제 전에 끊긴다.
+ * 싣는다. 쿨다운·대상 미해석·자기 지목 거부는 해제 전에 끊긴다.
  *
  * attack.test.ts(881줄)에 더하지 않고 파일을 나눴다. 부분 mock은 attack.test.ts와 같다.
  */
@@ -206,10 +206,10 @@ describe('createAttackHandler — 투명 해제 없는 거부 (D10)', () => {
     expect(hasSinvis(h)).toBe(true)
   })
 
-  it('사람 지목 거부는 해제하지 않는다', () => {
+  it('자기 지목 거부는 해제하지 않는다', () => {
     const h = invisibleSetup()
 
-    const events = run(h.handler, attackCommand('구경꾼'))
+    const events = run(h.handler, attackCommand('공격자'))
 
     expect(events).toEqual([expect.objectContaining({ type: 'error', code: 'rule_rejected' })])
     expect(h.releaseInvisibility).not.toHaveBeenCalled()

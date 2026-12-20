@@ -13,6 +13,7 @@ import {
   CRIT_MULTIPLIER_MAX,
   PALADIN,
   INVINCIBLE,
+  DM,
 } from './constants.js'
 import { F_ISSET, PUPDMG, OALCRT, OCURSE, MBEFUD } from '../world/hexFlags.js'
 
@@ -35,7 +36,8 @@ import { F_ISSET, PUPDMG, OALCRT, OCURSE, MBEFUD } from '../world/hexFlags.js'
  *   - 크리 굴림 `mrand(1,100)`은 오라클 `||` 좌변이라 항상 소비된다(OALCRT 자동크리에도). 불발 굴림은
  *     크리 미발동 & 무기 착용 시에만 소비한다.
  *   - 의도적 미이식: 크리 시 무기 파괴 굴림 `mrand(1,100)<3`(command5.c:290)·불발 시 compute_thaco
- *     재계산·`if(crt->class>=DM)n=0`(command5.c:263, 무적 게이트는 Story 6)·숙련 XP 적립은 범위 밖.
+ *     재계산·숙련 XP 적립은 범위 밖. `if(crt->class>=DM)n=0`(command5.c:264)은 사람 대상만 이식, 몬스터
+ *     대상은 미이식(PvE 1종 영향).
  *     무기 아이템 이동(낙하·마모 shotscur)은 플래그로만 드러낸다.
  */
 
@@ -199,6 +201,8 @@ function computeStrike(attacker: Combatant, defender: Combatant, rng: CombatRng)
   // 플레이어 경로 — 특수공격 미호출(몬스터 한정, criterion 2). specialAttack=null.
   const { state } = attacker
   let n = playerBaseDamage(attacker, rng)
+  // command5.c:264 `if(crt->class>=DM)n=0` — 사람 대상만 이식(굴림은 소비, 뒤의 max(1,n)로 1이 된다).
+  if (defender.kind === 'player' && defender.state.class >= DM) n = 0
   n = Math.max(1, n) // command5.c:266 클램프(플레이어 정상타 min-1).
   if (state.class === PALADIN) n = applyPaladinAlignment(n, state.alignment, rng)
   return { ...resolveCritFumble(state, n, rng), specialAttack: null }

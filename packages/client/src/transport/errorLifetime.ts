@@ -45,6 +45,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'progress:taught': true,
   // 본인 공격 성공 — 요청 소켓에만 돌아가는 본인 공격 결과(헤더 참조).
   'combat:attacked': true,
+  // 본인 사람 대상 공격 성공 — 요청 소켓에만 돌아가는 본인 공격 결과다(combat:attacked 선례, pvp-gate-opening).
+  'combat:pvpAttacked': true,
   // 본인 금화 줍기 성공 — 요청 소켓에만 돌아가는 본인 조작 결과다(progress:trained 선례, #196 §3.4).
   'item:gotGold': true,
   // 본인 일반 아이템 줍기 성공 — 요청 소켓에만 돌아가는 본인 조작 결과다(item:gotGold 선례, #222 §3.5).
@@ -110,6 +112,10 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'combat:round': false,
   // 다른 플레이어의 공격 통지라 본인 조작 결과가 아니다(D9). 처치 뒤 함께 오는 world:room은 해제한다.
   'combat:observed': false,
+  // 다른 플레이어가 나를 친 피격 통지라 본인 조작 결과가 아니다(combat:round 선례, pvp-gate-opening).
+  'combat:pvpReceived': false,
+  // 다른 플레이어끼리의 공격 관찰 통지라 본인 조작 결과가 아니다(combat:observed 선례, pvp-gate-opening).
+  'combat:pvpObserved': false,
   // 몬스터 tick이 일으키는 선공 시작 통지다. 본인 조작 결과가 아니다.
   'combat:aggro': false,
   // 다른 플레이어의 줍기·버리기·넣기·꺼내기·착용 계열(#201) 통지라 본인 조작 결과가 아니다(world:presence 선례). 함께 오는 world:room은 해제한다.

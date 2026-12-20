@@ -7,6 +7,7 @@ import { createHideWiring, type HideWiring, type HideWiringParts } from './hideW
 import { createCastDeps } from './castWiring.js'
 import { createFleeDeps } from './fleeWiring.js'
 import type { DeathSeams } from './assembleDeathSeams.js'
+import { createPvpAttackDeps } from './pvpWiring.js'
 
 /** 은신과 전투가 공유하는 부품 — wiring이 1회씩 만든 인스턴스를 두 조립에 같은 참조로 넘긴다(#3). */
 type SharedParts = Omit<HideWiringParts, 'mrand'>
@@ -49,7 +50,7 @@ export function assembleCombatCommands(shared: SharedParts, parts: CombatParts):
     openerAwards,
     sendToCharacter,
   } = parts
-  const attackDeps: AttackHandlerDeps = {
+  const base: Omit<AttackHandlerDeps, 'pvp'> = {
     ...deathSeams,
     // 공유 부품은 필드를 명시해 싣는다 — 은신 부품이 늘어도 전투 의존성에 딸려 오지 않는다.
     liveRegistry: shared.liveRegistry,
@@ -73,6 +74,8 @@ export function assembleCombatCommands(shared: SharedParts, parts: CombatParts):
     releaseStealth: hide.releaseStealth,
     releaseInvisibility: hide.releaseInvisibility,
   }
+  // PvP 사망 통지 의존 — 위 공격 의존과 기본 이동 묶음의 참조만 싣는다(pvp-gate-opening §3.7, D14).
+  const attackDeps: AttackHandlerDeps = { ...base, pvp: createPvpAttackDeps(base, moveDeps) }
   const castDeps = createCastDeps(attackDeps)
   const fleeDeps = createFleeDeps(moveDeps, attackDeps)
   return { attackDeps, castDeps, fleeDeps }

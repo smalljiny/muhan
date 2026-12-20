@@ -831,3 +831,92 @@ describe('describeEvent teach events', () => {
     }
   })
 })
+
+// PvP 세 시점 요약 — 기대값은 스펙 §3.8 표의 예시 문자열 그대로다(D17).
+describe('describeEvent PvP events', () => {
+  type PvpAttackedEvent = Extract<ServerEvent, { type: 'combat:pvpAttacked' }>
+  type PvpReceivedEvent = Extract<ServerEvent, { type: 'combat:pvpReceived' }>
+  type PvpObservedEvent = Extract<ServerEvent, { type: 'combat:pvpObserved' }>
+  type WireAttack = PvpAttackedEvent['attacks'][number]
+
+  const HIT: WireAttack = {
+    hit: true,
+    damage: 34,
+    critical: true,
+    fumble: false,
+    durabilityHit: false,
+    weaponDropped: false,
+  }
+  const FUMBLE_DROP: WireAttack = {
+    ...HIT,
+    hit: false,
+    damage: 0,
+    critical: false,
+    fumble: true,
+    weaponDropped: true,
+  }
+  const KILL: WireAttack = { ...HIT, damage: 12, critical: false }
+  const CRITICAL = { hit: true, damage: 34, critical: true, died: false, attacks: [HIT] }
+  const MISS = { hit: false, damage: 0, critical: false, died: false, attacks: [FUMBLE_DROP] }
+  const LETHAL = { hit: true, damage: 12, critical: false, died: true, attacks: [KILL] }
+  const HONG = { characterId: 'c-hong', name: '홍길동' }
+  const LIM = { characterId: 'c-lim', name: '임꺽정' }
+
+  function attacked(judgement: typeof CRITICAL, fumble = false): PvpAttackedEvent {
+    return { type: 'combat:pvpAttacked', target: HONG, ...judgement, fumble }
+  }
+  function received(
+    judgement: typeof CRITICAL,
+    attacker: PvpReceivedEvent['attacker'] = LIM,
+  ): PvpReceivedEvent {
+    return { type: 'combat:pvpReceived', attacker, ...judgement }
+  }
+  function observed(judgement: typeof CRITICAL): PvpObservedEvent {
+    return { type: 'combat:pvpObserved', attacker: LIM, target: HONG, ...judgement }
+  }
+
+  it('renders the attacker view with result, weapon drop, fumble and kill segments', () => {
+    expect(describeEvent(attacked(CRITICAL))).toBe('[전투] 당신 → 홍길동 · 피해 34 치명')
+    expect(describeEvent(attacked(MISS, true))).toBe(
+      '[전투] 당신 → 홍길동 · 빗나감 · 무기 떨굼 · 실수',
+    )
+    expect(describeEvent(attacked(LETHAL))).toBe('[전투] 당신 → 홍길동 · 피해 12 · 처치')
+  })
+
+  it('renders the victim view with hit-received wording and death', () => {
+    expect(describeEvent(received(CRITICAL))).toBe('[전투] 임꺽정 → 당신 · 피격 34 치명')
+    const plainMiss = { ...MISS, attacks: [{ ...FUMBLE_DROP, weaponDropped: false }] }
+    expect(describeEvent(received(plainMiss))).toBe('[전투] 임꺽정 → 당신 · 피격 빗나감')
+    expect(describeEvent(received(LETHAL, null))).toBe('[전투] 누군가 → 당신 · 피격 12 · 사망')
+  })
+
+  it('omits "실수" for the victim even with a fumbled attack and shows weaponDropped', () => {
+    expect(describeEvent(received(MISS))).toBe('[전투] 임꺽정 → 당신 · 피격 빗나감 · 무기 떨굼')
+  })
+
+  it('renders the observer view with result and kill segments', () => {
+    expect(describeEvent(observed(CRITICAL))).toBe('[전투] 임꺽정 → 홍길동 · 피해 34 치명')
+    expect(describeEvent(observed(LETHAL))).toBe('[전투] 임꺽정 → 홍길동 · 피해 12 · 처치')
+  })
+
+  it('renders a non-critical hit for the victim as "피격 <damage>"', () => {
+    expect(describeEvent(received({ ...LETHAL, died: false }))).toBe(
+      '[전투] 임꺽정 → 당신 · 피격 12',
+    )
+  })
+
+  it('does not serialize PvP events', () => {
+    const events = [attacked(CRITICAL), received(CRITICAL), observed(CRITICAL)]
+    const spy = vi.spyOn(JSON, 'stringify')
+
+    for (const event of events) describeEvent(event)
+
+    const other: ServerEvent = { type: 'debug:echo:result', text: '퐁' }
+    describeEvent(other)
+
+    expect(spy.mock.calls.filter(([arg]) => events.some((event) => event === arg))).toHaveLength(0)
+    // 양성 대조: spy가 실제로 호출을 잡고 있음을 같은 테스트에서 확인한다.
+    expect(spy.mock.calls.filter(([arg]) => arg === other)).toHaveLength(1)
+    spy.mockRestore()
+  })
+})

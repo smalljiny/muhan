@@ -1,18 +1,15 @@
-import type { Character, ClientCommand, CreatureInstance, RoomNode, ServerEvent } from 'shared'
+import type { ClientCommand, CreatureInstance, RoomNode, ServerEvent } from 'shared'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { projectRoomView } from '../../world/roomView.js'
 import { F_ISSET, PBLIND } from '../../world/hexFlags.js'
 import { composeCharacterFlags } from '../../character/flags.js'
-import type { AttackDescriptor } from '../../combat/resolveAttack.js'
 import { ATTACK_COOLDOWN_BLIND, ATTACK_COOLDOWN_INTERVAL } from '../../combat/constants.js'
 import { assemblePlayerCombatState, toCarry } from '../../combat/assemblePlayerCombatState.js'
-import { applyVitals } from '../../combat/applyVitals.js'
 import type { PlayerCombatState } from '../../combat/playerState.js'
 import { toCombatant } from '../../combat/combatant.js'
 import { initiateAttack } from '../../combat/initiateAttack.js'
-import { PLAYER_TARGET_REJECT } from '../../combat/pvp.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { notifyContributors } from '../notifyContributors.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
@@ -20,7 +17,19 @@ import { broadcastToObservers } from '../observerBroadcast.js'
 import { withOpenerAwards } from '../withOpenerAwards.js'
 import { toRoomTargetSelector } from '../targetSelector.js'
 import { unveiledLead, withLead } from '../invisibilityRelease.js'
+import { eucKrByteLength } from '../../world/eucKrByteLength.js'
 import type { AttackHandlerDeps } from './combatHandlerDeps.js'
+import { executePlayerAttack } from './attackPlayer.js'
+import {
+  attackerMissing,
+  toWireAttack,
+  writeBackAttacker,
+  TARGET_STATE_MISSING_MESSAGE,
+  type AttackCommand,
+  type AttackOutcome,
+  type PlayerTarget,
+  type RegisteredAttack,
+} from './attackCommon.js'
 
 /**
  * 거부 사유의 사람용 한국어 message — 이 핸들러가 직접 짓는 거부 2종이다(무적·PvP 게이트 문구는
@@ -28,7 +37,7 @@ import type { AttackHandlerDeps } from './combatHandlerDeps.js'
  *
  * `Record`가 누락을 컴파일에서 막는다(train·study 핸들러 선례).
  */
-const REJECT_MESSAGES: Record<'cooldown' | 'player-target' | 'not-found', string> = {
+const REJECT_MESSAGES: Record<'cooldown' | 'not-found', string> = {
   // 쿨다운 미도래(D13 — 대기열 없이 즉시 거부).
   //
   // ⚠ **의도된 divergence** — 오라클은 이 게이트에서 메시지 없이 조용히 드롭한다
@@ -36,26 +45,27 @@ const REJECT_MESSAGES: Record<'cooldown' | 'player-target' | 'not-found', string
   // 구조화 프로토콜에서는 클라이언트가 보낸 명령에 아무 응답도 오지 않는 것과 구분되지 않는다
   // (프레임 유실인지 규칙 거부인지 알 수 없다). 그래서 문구를 새로 짓고 error 이벤트로 답한다.
   cooldown: '아직 공격할 준비가 되지 않았습니다',
-  // PvP 범위 밖(D5) — 사람이 지목되면 `checkPvpGate`에 닿기 전에 여기서 끊는다.
-  'player-target': PLAYER_TARGET_REJECT,
   // 몬스터·플레이어 2단 탐색이 모두 빈손일 때(오라클 command5.c:71,76 순서). id 지목이 미해석일 때도 같다.
+  // 사람이 해석돼도 자기 자신이거나 질의가 2바이트 미만이면 같은 문구다(command5.c:79, pvp-gate-opening D3).
   'not-found': '그런 것이 여기에 없습니다',
 }
 
-type AttackCommand = Extract<ClientCommand, { type: 'combat:attack' }>
-
-/** 대상 해석 결과 — 몬스터를 찾았거나, 거부 사유. */
+/** 대상 해석 결과 — 몬스터를 찾았거나, 사람을 찾았거나, 거부 사유(pvp-gate-opening §3.1). */
 type TargetResolution =
-  | { readonly ok: true; readonly creature: CreatureInstance }
-  | { readonly ok: false; readonly reason: 'player-target' | 'not-found' | 'bad-payload' }
+  | { readonly ok: true; readonly kind: 'creature'; readonly creature: CreatureInstance }
+  | { readonly ok: true; readonly kind: 'player'; readonly victimId: string }
+  | { readonly ok: false; readonly reason: 'not-found' | 'bad-payload' }
 
 /**
  * 공격 대상 해석(핸들러 7단계).
  *
  * - `instance` → `resolveRoomCreatureById`만 부른다. 미해석이면 `not-found` — id는 몬스터 지목이므로
- *   플레이어 해석으로 넘어가지 않는다(점유자 id를 보내도 `player-target`이 되지 않는다).
+ *   플레이어 해석으로 넘어가지 않는다(점유자 id를 보내도 사람 공격이 되지 않는다).
  * - `name` → 2단 — 몬스터 **먼저**, 못 찾으면 플레이어(오라클 command5.c:71,76 순서). `ordinal` 미지정은
  *   리졸버 기본값 1로 떨어진다(와이어 스키마가 하한 1을 강제).
+ * - 사람이 해석돼도 자기 자신이거나 질의의 EUC-KR 바이트 길이가 2 미만이면 `not-found`다(command5.c:79
+ *   `crt_ptr == ply_ptr || strlen(cmnd->str[1]) < 2`, D3). 한글 한 글자(2바이트)는 통과한다. 이 판정은
+ *   은신 해제·쿨다운 소모 앞이다(원본 `attack`이 `attack_crt` 진입 전에 끊는다).
  * - selector 미해석(지목 필드 없음·둘 다 있음) → `bad-payload`. 스키마 refine이 막아 라이브 도달 불가다.
  */
 function resolveAttackTarget(
@@ -69,40 +79,23 @@ function resolveAttackTarget(
   if (selector === undefined) return { ok: false, reason: 'bad-payload' }
   if (selector.kind === 'instance') {
     const creature = deps.resolveRoomCreatureById(room, selector.instanceId, flags)
-    return creature === undefined ? { ok: false, reason: 'not-found' } : { ok: true, creature }
+    return creature === undefined
+      ? { ok: false, reason: 'not-found' }
+      : { ok: true, kind: 'creature', creature }
   }
   const creature = deps.resolveRoomCreature(room, selector.query, flags, selector.ordinal)
-  if (creature !== undefined) return { ok: true, creature }
+  if (creature !== undefined) return { ok: true, kind: 'creature', creature }
   // 공격자에게 투명한 사람은 후보가 아니다(스펙 §3.9 행 4) — 몬스터·사람 모두 없으면 not-found.
   const viewer = { characterId: attackerId, flags }
   const playerId = deps.resolveRoomPlayer(room, selector.query, viewer, selector.ordinal)
-  return { ok: false, reason: playerId === undefined ? 'not-found' : 'player-target' }
-}
-
-/** 와이어 `combat:attacked.attacks` 원소 — 스키마에서 파생한다(형태를 손으로 다시 적지 않는다). */
-type WireAttack = Extract<ServerEvent, { type: 'combat:attacked' }>['attacks'][number]
-
-/**
- * `AttackDescriptor`(7필드) → 와이어 원소(6필드). `specialAttack`은 와이어 계약에 없다(D11 — #99 담당).
- *
- * 반환 타입을 명시하는 것이 load-bearing이다. 추론에 맡기면 이 함수가 무엇을 내보내는지 **여기서는**
- * 아무도 검사하지 않고, `serverEventSchema`가 strict라 필드가 하나 새는 순간 런타임에 프레임 전체가
- * 거부된다(예외 없이 이벤트가 사라지는 형태). 명시하면 그 드리프트가 이 줄에서 컴파일 에러가 된다.
- *
- * 다만 이 방어는 **required 필드**만 잡는다 — `AttackDescriptor`에 optional 필드가 붙으면 rest
- * 구조분해가 그것을 실어 보내도 타입은 통과한다. 그 갈래의 실질 방어는 `attack.test.ts`의
- * `Object.keys(attack).sort()` 완전 일치 단언이다.
- */
-function toWireAttack(descriptor: AttackDescriptor): WireAttack {
-  const { specialAttack: _specialAttack, ...wire } = descriptor
-  return wire
+  if (playerId === undefined || playerId === attackerId || eucKrByteLength(selector.query) < 2) {
+    return { ok: false, reason: 'not-found' }
+  }
+  return { ok: true, kind: 'player', victimId: playerId }
 }
 
 /** 와이어 `combat:observed` — 스키마에서 파생한다. */
 type ObservedEvent = Extract<ServerEvent, { type: 'combat:observed' }>
-
-/** 게이트를 통과한 공격의 판정 결과(`initiateAttack` 성공 갈래). */
-type AttackOutcome = Extract<ReturnType<typeof initiateAttack>, { ok: true }>['outcome']
 
 /** 지목된 몬스터 중 와이어에 싣는 식별 필드. */
 type AttackTarget = { readonly instanceId: string; readonly name: string }
@@ -157,18 +150,17 @@ function buildObservedEvent(
  * ## 은신 해제 (#247, 스펙 §3.3)
  * 오라클 `attack_crt`는 쿨다운(command5.c:119)·대상 해석 뒤 `F_CLR(PHIDDN)`(:130)을 하고, 그다음 타이머를
  * 세팅(:138)한 뒤 무적 게이트(:147)를 본다. 포트도 (7) 대상 해석 통과 뒤·(8) 전투상태 조립 앞에서 푼다 —
- * 무적 게이트에 막혀도 풀리고, 쿨다운·대상 미해석·사람 지목 거부는 풀지 않는다.
- * known divergence(사람 지목): 원본은 사람 대상도 `attack_crt`에 들어가 PvP 거부(:181~) **전에** :130에서
- * 은신을 푼다. 포트는 아래 D5 일괄 거부가 (7) 대상 해석 단계에서 먼저 끊으므로 은신이 유지된다. #248에서
- * PvP 게이트를 연결할 때 해제 위치를 그 게이트 앞으로 옮긴다. 해제는 관찰자 통지
- * (`combat:observed`)보다 앞이라 숨은 채로 공격자 이름이 방에 나가지 않는다. 이후 단계(조립·되쓰기)는 해제
- * 헬퍼가 돌려준 엔트리를 쓴다 — 옛 `live`로 되쓰면 hidden이 되살아난다.
+ * 무적 게이트에 막혀도 풀리고, 쿨다운·대상 미해석·자기·짧은 질의 거부는 풀지 않는다.
+ * 사람 대상도 원본처럼 PvP 게이트(:175~) **앞**에서 푼다(pvp-gate-opening D4) — 안전지대·선악 거부에도 은신이
+ * 풀린다. 피해자 조회 실패(internal)는 해제 앞에서 끊긴다. 해제는 관찰자 통지
+ * (`combat:observed`·`combat:pvpObserved`)보다 앞이라 숨은 채로 공격자 이름이 방에 나가지 않는다.
+ * 이후 단계(조립·되쓰기)는 해제 헬퍼가 돌려준 엔트리를 쓴다 — 옛 `live`로 되쓰면 hidden이 되살아난다.
  *
  * ## 투명 해제 (#229, 스펙 §3.8)
  * 오라클 `attack_crt`는 :130 `F_CLR(PHIDDN)` 바로 다음 :131에서 PINVIS를 풀고 본인·방에 해제 문구를 낸다. 포트도
- * (7b) 은신 해제 바로 뒤에 `releaseInvisibility(id, 'attack')`을 부른다 — 쿨다운·대상 미해석·사람 지목 거부는
- * 풀지 않고, 무적 게이트 거부는 푼다. 활성 투명이었으면 응답(성공·무적 거부) 첫 자리에 `world:unveiled`를 싣고,
- * 방 점유자 몫과 `revealed`는 헬퍼가 보낸다. 해제는 조립 앞이라 전투상태 flags에 PINVIS가 남지 않고, 관찰자
+ * (7b) 은신 해제 바로 뒤에 `releaseInvisibility(id, 'attack')`을 부른다 — 쿨다운·대상 미해석·자기·짧은 질의
+ * 거부는 풀지 않고, 무적 게이트·PvP 게이트 거부는 푼다. 활성 투명이었으면 응답(성공·게이트 거부) 첫 자리에
+ * `world:unveiled`를 싣고, 방 점유자 몫과 `revealed`는 헬퍼가 보낸다. 해제는 조립 앞이라 전투상태 flags에 PINVIS가 남지 않고, 관찰자
  * 통지(`combat:observed`)는 해제 뒤라 투명을 못 보던 관찰자도 받는다.
  *
  * ## ★ 공격 뒤 라이브 엔트리를 **다시 읽는다** (이 순서가 load-bearing이다)
@@ -178,11 +170,12 @@ function buildObservedEvent(
  * 예외도 로그도 없이 "몬스터를 잡았는데 경험치가 안 오른다"로만 드러난다. 되쓰기 직전에 레지스트리를
  * 다시 읽어 그 최신 문서에 hp·mp만 얹고, `character:stats`도 **그 문서에서** 변환한다.
  *
- * ## 사람 대상은 PvP 게이트에 닿기 전에 거부한다 (D5)
- * `checkPvpGate`가 읽는 `PCHAOS`·`PFAMIL`은 영속 필드(`chaos`·`family`)에서 `composeCharacterFlags`로
- * 합성되지만, 그 필드를 켜는 명령이 아직 없어 연결하면 동의 관문이 사실상 항상 거부된다. 그래서 켜는
- * 명령이 생길 때까지 D5 일괄 거부를 유지한다(#248). 사람이 지목되면 `initiateAttack`을 아예 부르지 않는다. 자기 자신 지목·짧은 질의
- * 게이트는 따로 두지 않는다 — 자기 지목은 이 플레이어 거부 분기로 떨어진다.
+ * ## 사람 대상 (pvp-gate-opening §3.1, #248)
+ * 원본 순서대로 자기·짧은 질의 거부(7) → 피해자 라이브·전투상태 조회(7', 읽기만) → 은신·투명 해제와 기본
+ * 쿨다운 소모(7b~9) → `attackPlayer.ts`의 피해자 재조립·`checkPvpGate`(안전지대·선악·패거리)·타격·통지·되쓰기
+ * (9'~12)를 실행한다. `checkPvpGate`가 읽는 `PCHAOS`·`PFAMIL`은 영속 필드(`chaos`·`family`)에서
+ * `composeCharacterFlags`로 합성된다. 이 파일에는 대상 종류 분기만 두고 공통 단계(prepare·register·되쓰기)를
+ * 사람 대상 갈래와 공유한다.
  *
  * ## 영속화 빈도 판정 (save-policy 대조)
  * `markCharacterDirty`는 `Map<"collection:id">`에 **last-write-wins**로 스냅샷을 기록하고, 주기 flush
@@ -208,9 +201,12 @@ function buildObservedEvent(
  *     무관하게 방은 처치 사실을 안다. 게이트 거부는 관찰자에게 `combat:observed`·`world:room`을 보내지 않는다 —
  *     단, 대상 해석 뒤의 무적 게이트 거부는 은신 해제가 이미 일어났으므로 숨어 있던 공격자의 `revealed`
  *     (`world:presence`)는 나간다.
- *   - 쿨다운·대상 미해석·사람 지목·무적 게이트 실패 → `error{rule_rejected, message}`(id 있으면 반향).
+ *   - 사람 대상은 `attackPlayer.ts` 헤더의 반환 규칙을 따른다(생존 `[(world:unveiled), combat:pvpAttacked,
+ *     character:stats]`, 사망 갈래는 전부 push하고 반환 없음).
+ *   - 쿨다운·대상 미해석(자기·짧은 질의 포함)·무적 게이트·PvP 게이트 실패 → `error{rule_rejected, message}`
+ *     (id 있으면 반향).
  *   - 지목 필드가 없거나 둘 다 있음(스키마 refine이 막아 라이브 도달 불가) → `error{bad_payload}`.
- *   - 라이브 미등록 actor·방 미해석·되쓰기 직전 재조회 실패 → `error{internal}`(연결 격리).
+ *   - 라이브 미등록 actor·방 미해석·피해자 상태 미등록·되쓰기 직전 재조회 실패 → `error{internal}`(연결 격리).
  */
 export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
   return (
@@ -222,12 +218,20 @@ export function createAttackHandler(deps: AttackHandlerDeps): CommandHandler {
     //     돌려준다 — `normalizeHandlerEvents`가 빈 배열로 정규화한다.
     if (command.type !== 'combat:attack') return undefined
 
-    const target = prepareAttack(deps, command, actor)
-    if ('type' in target) return target
-    const attack = registerAttack(deps, target)
-    return executeAttack(deps, attack)
+    const prepared = prepareAttack(deps, command, actor)
+    if ('type' in prepared) return prepared
+    const attack = registerAttack(deps, prepared)
+    const { target } = prepared
+    // 대상 종류 분기만 여기 둔다 — 사람 대상의 (9')~(12)는 `attackPlayer.ts`가 실행한다(스펙 §3.1).
+    return target.kind === 'creature'
+      ? executeAttack(deps, attack, target.creature)
+      : executePlayerAttack(deps, attack, target)
   }
 }
+
+/** 확정된 공격 대상 — 몬스터 또는 사람. */
+type PreparedTarget =
+  { readonly kind: 'creature'; readonly creature: CreatureInstance } | PlayerTarget
 
 /** 대상까지 확정된 공격 — 아직 은신·투명 해제와 전투상태 등록 전이다. */
 interface PreparedAttack {
@@ -235,22 +239,13 @@ interface PreparedAttack {
   readonly command: AttackCommand
   readonly now: number
   readonly room: RoomNode
-  readonly creature: CreatureInstance
+  readonly target: PreparedTarget
   readonly registered: PlayerCombatState | undefined
   readonly live: LiveCharacter
   readonly flags: string
 }
 
-/** 전투상태를 등록하고 기본 쿨다운을 소모한 공격 — `lead`는 투명 해제 응답 선두다. */
-interface RegisteredAttack extends Pick<
-  PreparedAttack,
-  'actor' | 'command' | 'now' | 'room' | 'creature'
-> {
-  readonly state: PlayerCombatState
-  readonly lead: readonly ServerEvent[]
-}
-
-/** (2)~(7) 사전 검사와 대상 해석(부작용 없음). 거부·조립 오류면 응답할 error 이벤트를 돌려준다. */
+/** (2)~(7') 사전 검사와 대상 해석(부작용 없음). 거부·조립 오류면 응답할 error 이벤트를 돌려준다. */
 function prepareAttack(
   deps: AttackHandlerDeps,
   command: AttackCommand,
@@ -288,9 +283,20 @@ function prepareAttack(
       ? makeErrorEvent('bad_payload', BAD_PAYLOAD_MESSAGE, command.id)
       : makeErrorEvent('rule_rejected', REJECT_MESSAGES[resolved.reason], command.id)
   }
-  const { creature } = resolved
+  if (resolved.kind === 'creature') {
+    const target = { kind: 'creature', creature: resolved.creature } as const
+    return { actor, command, now, room, target, registered, live, flags }
+  }
 
-  return { actor, command, now, room, creature, registered, live, flags }
+  // (7') 피해자 조회 — 읽기만 한다. 라이브·전투상태는 진입 래퍼가 짝으로 등록하므로 하나라도 없으면 불변식
+  //      위반이다. 은신·쿨다운을 건드리기 전에 끊는다(부작용 없음, D6).
+  const { victimId } = resolved
+  const victim = deps.liveRegistry.get(victimId)
+  if (victim === undefined || deps.combatRegistry.get(victimId) === undefined) {
+    return makeErrorEvent('internal', TARGET_STATE_MISSING_MESSAGE, command.id)
+  }
+  const target: PlayerTarget = { kind: 'player', victimId, victim }
+  return { actor, command, now, room, target, registered, live, flags }
 }
 
 /** (7b)~(9) 은신·투명 해제 → 전투상태 등록 → 기본 쿨다운 소모. */
@@ -330,10 +336,10 @@ function registerAttack(deps: AttackHandlerDeps, target: PreparedAttack): Regist
     actor,
     command: target.command,
     room: target.room,
-    creature: target.creature,
     now,
     state,
     lead,
+    attacker: { name: current.character.name, familyId: current.character.family?.id ?? 0 },
   }
 }
 
@@ -341,8 +347,9 @@ function registerAttack(deps: AttackHandlerDeps, target: PreparedAttack): Regist
 function executeAttack(
   deps: AttackHandlerDeps,
   attack: RegisteredAttack,
+  creature: CreatureInstance,
 ): ServerEvent | readonly ServerEvent[] {
-  const { state, actor, command, room, now, creature, lead } = attack
+  const { state, actor, command, room, now, lead } = attack
   // (10) 공격 판정 일체를 오프너에 위임한다. 원장은 이 몬스터 전용이어야 한다 — 단일 원장을 쓰면
   //     다른 몬스터에 준 데미지가 합산돼 사망 보상이 부풀려진다(creatureLedgers.ts 헤더).
   //     `withOpenerAwards`가 오프너 범위 수집기를 이 호출에만 켜고, 사망 seam 관찰자가 기록한 수령자를
@@ -377,37 +384,24 @@ function executeAttack(
   })
 
   // (11) 게이트가 계산한 증분을 더한다 — 오라클도 PvP 분기에서 `interval += 3`으로 뒤에 더한다
-  //      (`command5.c:201`). 증분이 0이 아닌 경로는 `checkPvpGate`(+3) 하나뿐인데 D5가 사람 대상을
-  //      그 앞에서 거부하므로 이 토픽에서는 항상 0이다. 그래도 항을 남긴다 — PvP가 연결되는 시점에
-  //      이 자리가 이미 맞아 있어야 한다.
+  //      (`command5.c:201`). 몬스터 대상의 무적 게이트 증분은 0이라 이 갈래에서는 값이 바뀌지 않는다.
+  //      +3이 실제로 더해지는 사람 대상 갈래는 `attackPlayer.ts`가 같은 규칙으로 더한다.
   state.nextAttackAt += result.cooldownIncrement
 
-  return finishAttack(deps, attack, result.outcome)
+  return finishAttack(deps, attack, creature, result.outcome)
 }
 
 /** (12) 공격자 재조회 → 되쓰기·마킹 → 응답. */
 function finishAttack(
   deps: AttackHandlerDeps,
   attack: RegisteredAttack,
+  creature: CreatureInstance,
   outcome: AttackOutcome,
 ): ServerEvent | readonly ServerEvent[] {
-  const { state, actor, command, room, now, creature, lead } = attack
-  // (12) ★ 되쓰기 직전 재조회 — 공격 도중 사망 seam이 엔트리를 교체했을 수 있다(위 헤더 참조).
-  //      미등록은 이 토픽에 없는 상태이므로 조립 오류로 격리한다.
-  const relive = deps.liveRegistry.get(actor.characterId)
-  if (relive === undefined) {
-    // 투명 해제는 이미 일어났다 — 해제 문구 선두를 유지한다(castDebuff와 같은 순서).
-    return withLead(
-      lead,
-      makeErrorEvent('internal', '캐릭터 라이브 상태를 찾을 수 없습니다', command.id),
-    )
-  }
-  // 최신 문서에 hp·mp만 얹는다. `{ ...relive }`로 나머지(인벤토리)를 그대로 옮긴다 — 새 엔트리를
-  // 통째로 지으면 진입에서 1회 로드한 인벤이 조용히 사라지고 되돌릴 경로가 없다.
-  // 하한 0 클램프의 근거는 `combat/applyVitals.ts`가 단독 담당한다(되쓰기 지점이 둘이다).
-  const character: Character = applyVitals(relive.character, state)
-  deps.liveRegistry.register({ ...relive, character })
-  deps.markCharacterDirty(actor.characterId, character)
+  const { actor, room, now, lead } = attack
+  // 미등록은 이 토픽에 없는 상태이므로 조립 오류로 격리한다.
+  const character = writeBackAttacker(deps, attack)
+  if (character === undefined) return attackerMissing(attack)
 
   const events: ServerEvent[] = [
     // 투명 해제 문구는 공격 결과보다 먼저다(오라클 출력 순서).

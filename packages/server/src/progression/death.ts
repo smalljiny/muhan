@@ -10,6 +10,12 @@ import { clearDisease, clearPoison } from '../combat/statusEffects.js'
  * 오라클 creature.c:371-466 PLAYER 사망 분기(PvE·자살) 담당 부분:
  *   1. exp 손실 — level<20: 5%(exp/20), level≥20: exp/15(10만 캡). 이후 max(0, exp).
  *   2. 부활·회복 — 몬스터 피살은 hp/mp 풀회복, 독/질병 해제(실명은 유지, creature.c:468-469), reviveRoom 이동.
+ *
+ * ## PvP 갈래 — `killedBy: 'player'` (creature.c:378·461-462)
+ * 사람에게 죽으면 오라클은 exp 손실 블록(`if(att_ptr->type != PLAYER || att_ptr == crt_ptr)`, :378)을
+ * 건너뛰고, 회복은 `hpcur = hpmax; mpcur = MAX(mpcur, mpmax/10)`이다(:461-462). 이 갈래는 exp 손실·하한
+ * 클램프를 건너뛰고 mp를 `max(현재 mp, trunc(유효 최대 mp / 10))`로 둔다. hp 풀회복·독/질병 해제·부활 방
+ * 이동은 PvE와 같다. 현재 mp는 입력 문서의 값이므로 호출자(PvP 사망 seam)가 전투상태 mp를 먼저 얹어 넘긴다.
  * class·level·race·stats·gold 등 정체성 필드는 불변이다.
  *
  * ## ★ 플랜 D7 의도된 차이 — down_level 미호출, 레벨 유지
@@ -36,6 +42,8 @@ const HIGH_LEVEL_EXP_LOSS_CAP = 100_000
 export interface PlayerDeathOptions {
   /** 부활 방 번호(자연키). 미지정 시 DEFAULT_REVIVE_ROOM(1008). 방 0은 유효하므로 ??로 존중한다. */
   readonly reviveRoom?: number
+  /** 처치자 종류. `'player'`면 PvP 갈래(경험치 무손실·mp 하한 회복)를 쓴다. 미지정이면 PvE·자살 경로다. */
+  readonly killedBy?: 'player'
 }
 
 /**
@@ -77,10 +85,13 @@ export function applyPlayerDeath(
   opts?: PlayerDeathOptions,
 ): Character {
   const reviveRoom = opts?.reviveRoom ?? DEFAULT_REVIVE_ROOM
+  const killedByPlayer = opts?.killedBy === 'player'
 
-  // 1. exp 손실 → 하한 클램프(레벨 강등 대신 exp를 하한으로 고정, D7).
-  const lossExp = applyExpLoss(char.experience, char.level)
-  const experience = Math.max(lossExp, expFloor(char.level))
+  // 1. exp 손실 → 하한 클램프(레벨 강등 대신 exp를 하한으로 고정, D7). 사람에게 죽으면 건너뛴다(creature.c:378).
+  const experience = killedByPlayer
+    ? char.experience
+    : Math.max(applyExpLoss(char.experience, char.level), expFloor(char.level))
+  const mpMax = resolveEffectiveMpMax(char, now)
 
   // 2. 부활·회복 — 몬스터 피살은 hp/mp 풀회복(#83 플랜 D4 예외). class/level 불변이라 최대치는 기존 값 기준
   //    (활성 잠력격발이면 유효 최대치 +100, D15).
@@ -91,7 +102,8 @@ export function applyPlayerDeath(
     experience,
     currentRoom: reviveRoom,
     hpCurrent: resolveEffectiveHpMax(char, now),
-    mpCurrent: resolveEffectiveMpMax(char, now),
+    // 사람에게 죽으면 mp는 하한 회복이다(creature.c:462 `MAX(mpcur, mpmax/10)`).
+    mpCurrent: killedByPlayer ? Math.max(char.mpCurrent, Math.trunc(mpMax / 10)) : mpMax,
   }
   return clearDisease(clearPoison(revived))
 }

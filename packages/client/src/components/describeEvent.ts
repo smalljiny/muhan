@@ -20,6 +20,7 @@
 // combat:attacked(본인 공격 명령의 결과)는 `[전투] 당신 → <대상>` 뒤에 ` · `로 세그먼트를 이어 한 줄로 쓴다.
 // 세그먼트 순서는 결과 → 무기 떨굼 → 실수 → 처치다. 결과·무기 떨굼·처치 규칙은 combat:observed와 같다.
 // - top-level fumble(본인 공격 실수)이면 `실수`. combat:observed에는 이 필드가 없어 관찰 요약에는 없다.
+// PvP 공격·피격·관찰(combat:pvp*)의 요약 규칙은 describePvpEvent.ts 머리말이 맡는다(공유 어휘는 combatSegments.ts).
 //
 // combat:aggro(몬스터의 선공 통지)는 `[전투]` 접두어 없이 한 문장으로 쓴다. 표적이 자신인지는 호출자가 넘긴
 // selfCharacterId(기본 null)와 target.characterId를 비교해 가린다.
@@ -148,6 +149,13 @@ import {
   type SupportTarget,
   type UnveilCause,
 } from 'shared/protocol'
+import {
+  describeAttackOutcome,
+  describeHitReceived,
+  describeWeaponDropped,
+  joinNonNull,
+  joinSegments,
+} from './combatSegments'
 import { describeBuffCast, describeBuffObserved, describeBuffReceived } from './buffMessages'
 import { type ChatSaidEvent, chatSaidParts } from './chatSaidParts'
 import { describeDoorEvent } from './describeDoorEvent'
@@ -155,6 +163,7 @@ import { describeEquipEvent } from './describeEquipEvent'
 import { describeInfoEvent } from './describeInfoEvent'
 import { describeItemEvent } from './describeItemEvent'
 import { describeMerchantEvent } from './describeMerchantEvent'
+import { describePvpEvent } from './describePvpEvent'
 import { describeShopEvent } from './describeShopEvent'
 import { describeTeachEvent } from './describeTeachEvent'
 import { formatNameList } from './groupAdjacentNames'
@@ -288,7 +297,7 @@ function describeCombatEvent(
   if (event.type === 'combat:flee') {
     return describeCombatFlee(event)
   }
-  return undefined
+  return describePvpEvent(event)
 }
 
 function describeMagicEvent(event: ServerEvent): string | null | undefined {
@@ -368,8 +377,7 @@ function describeCombatRound(event: CombatRoundEvent): string {
 function describeReceived(received: CombatRoundEvent['received']): string | null {
   if (received === null) return null
   if (received.kind === 'cast') return `주문 ${received.damage}`
-  if (!received.hit) return '피격 빗나감'
-  return received.critical ? `피격 ${received.damage} 치명` : `피격 ${received.damage}`
+  return describeHitReceived(received)
 }
 
 function describeCounter(counter: CombatRoundEvent['counter']): string | null {
@@ -398,19 +406,6 @@ function describeCombatObserved(event: CombatObservedEvent): string {
     event.died ? '처치' : null,
   ]
   return joinSegments(segments)
-}
-
-// 공격 집계(combat:attacked·combat:observed 공통 필드)의 결과 문구 — 명중이면 피해, 전부 빗맞으면 빗나감.
-function describeAttackOutcome(
-  outcome: Pick<CombatAttackedEvent, 'hit' | 'damage' | 'critical'>,
-): string {
-  if (!outcome.hit) return '빗나감'
-  return outcome.critical ? `피해 ${outcome.damage} 치명` : `피해 ${outcome.damage}`
-}
-
-// 타격 중 하나라도 무기를 떨궜으면 `무기 떨굼`. durabilityHit은 파손 신호가 아니라 쓰지 않는다.
-function describeWeaponDropped(attacks: CombatAttackedEvent['attacks']): string | null {
-  return attacks.some((attack) => attack.weaponDropped) ? '무기 떨굼' : null
 }
 
 function describeCombatAggro(event: CombatAggroEvent, selfCharacterId: string | null): string {
@@ -704,17 +699,7 @@ function describeInventorySnapshot(event: InventorySnapshotEvent): string | null
   return `소지품: ${formatNameList(carriedNames)}.`
 }
 
-// null 조각(해당 사항 없음)을 빼고 separator로 잇는다.
-function joinNonNull(parts: readonly (string | null)[], separator: string): string {
-  return parts.filter((part): part is string => part !== null).join(separator)
-}
-
 // 여러 문장을 공백 하나로 이어 한 줄로 만든다.
 function joinSentences(sentences: readonly (string | null)[]): string {
   return joinNonNull(sentences, ' ')
-}
-
-// 세그먼트를 ` · `로 잇는다.
-function joinSegments(segments: readonly (string | null)[]): string {
-  return joinNonNull(segments, ' · ')
 }

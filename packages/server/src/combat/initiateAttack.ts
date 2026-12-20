@@ -26,7 +26,11 @@ import { forgetCharmOnKill } from './charmList.js'
 
 /** 오프너 컨텍스트 — resolveAttack 컨텍스트에 PvP check_war 판정 seam을 얹는다. */
 export interface InitiateContext extends ResolveContext {
-  /** PvP 게이트 check_war 판정 결과(주입 seam). defender가 플레이어일 때만 소비. 기본 false. */
+  /**
+   * PvP 게이트 check_war 판정 결과(주입 seam, `checkWar`). defender가 플레이어일 때만 소비. 기본 true —
+   * 원본 1(전쟁 쌍이 아님·전쟁 없음)이라 양측 패거리원에게도 선악 검사가 적용된다. false(서로 전쟁 중)를
+   * 기본값으로 두면 미지정 호출에서 패거리원끼리 선악 동의 없이 공격된다(spec D2).
+   */
   readonly checkWarResult?: boolean
 }
 
@@ -58,7 +62,7 @@ export function initiateAttack(
       attacker: { flags: attacker.state.flags, level: attacker.state.level },
       defender: { flags: defender.state.flags },
       room: ctx.room,
-      checkWarResult: ctx.checkWarResult ?? false,
+      checkWarResult: ctx.checkWarResult ?? true,
     })
     if (!gate.ok) return { ok: false, reason: gate.reason }
 

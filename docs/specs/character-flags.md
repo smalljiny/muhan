@@ -103,7 +103,7 @@ raw `flags` hex 필드를 두지 않는 규약대로, 성격 플래그도 플래
 | 소비처 | 읽는 비트 | 동작 |
 |---|---|---|
 | `combat/aggro.ts` `selectAggroTarget` | PHIDDN(1)·PDMINV(10) | 은신·DM투명 대상을 선공 후보에서 제외한다(같은 함수가 읽는 PINVIS는 `projectBuffFlags` 소유) |
-| `combat/pvp.ts` `checkPvpGate` | PCHAOS(28)·PFAMIL(55) | 입력 비트가 이제 생산된다. 다만 `attack.ts`가 플레이어 대상을 일괄 거부하므로 게이트는 열리지 않는다([#248](https://github.com/smalljiny/muhan/issues/248)) |
+| `combat/pvp.ts` `checkPvpGate` | PCHAOS(28)·PFAMIL(55) | 근접 공격의 사람 대상 경로가 부른다. 공격자 PCHAOS·대상 PCHAOS는 선악 동의이고(`level < 128 ∧ ¬RSUVIV`일 때 한쪽이라도 PCHAOS가 아니면 거부), 양쪽 PFAMIL은 `checkWar` 결과가 선악 검사 적용 여부를 정한다. `check_war`는 전쟁 미이식이라 항상 true(`checkWar(a, b, atWar = 0)`)이고 `InitiateContext.checkWarResult` 기본값도 true다. 패거리 번호는 `family?.id ?? 0`이다([combat.md](combat.md) §개시 게이트) |
 | `world/presence.ts` | PHIDDN·PDMINV | `announce` 억제 판정과 숨은 주체 등장·종료 이벤트 미전송 판정 |
 | `world/roomView.ts` | PHIDDN | 방 점유자 목록에서 숨은 사람을 뺀다(본인 목록은 유지) |
 | `world/moveGates.ts` `familyGate` | PFAMIL(55) | 패거리 방(`RFAMIL`) 이동 게이트(18)의 입력. PFAMIL이 없으면 막는다(class 면제 없음). 가입 여부만 보며 `world/tryMove.ts`가 합성 flags를 그대로 넘긴다 |
@@ -175,7 +175,7 @@ boolean 2개(`dmInvisible`·`chaos`)는 원시값이라 spread로 충분하다.
 - **숨어 대기(LT_HIDES)는 비영속이다** — 원본은 `lasttime`을 영속하지만 대기 간격이 5·15초라 재접속을 넘겨 의미가 없다. 대기 저장소는 세션 연결 계층이 소유한다. grace 안 재접속(rebind)은 대기가 유지되고, 세션이 완전히 종결된 뒤 재로그인에서만 사라진다. 은신 만료는 영속 `hidden.until`이 맡아 대기와 분리된다.
 - **숨어 재시도는 방에 이름을 알린다** — 이미 숨은 상태에서 숨어를 다시 시도하면 `world:hideObserved`로 같은 방에 알린다. 원본도 PHIDDN 여부와 무관하게 방에 알리는 의도적 노출이다.
 - **숨어 실패는 만료된 은신에 쓰지 않는다** — 실패했을 때 `hidden`이 이미 만료돼 있으면 쓸 것이 없어 `revealed`도 보내지 않는다.
-- **해제 지점이 없는 명령** — 원본에서 은신을 푸는 명령 가운데 포트에 아직 없는 명령(버리기·착용·열기·사기·주기 등)은 각 명령을 옮길 때 함께 연다. 원본 attack의 실명·이미 공격 중 거부가 포트에 없어 그 경우에도 은신이 풀리고, 사람 지목 공격은 PvP 일괄 거부가 앞서 은신이 유지된다([combat.md](combat.md)).
+- **해제 지점이 없는 명령** — 원본에서 은신을 푸는 명령 가운데 포트에 아직 없는 명령(버리기·착용·열기·사기·주기 등)은 각 명령을 옮길 때 함께 연다. 원본 attack의 실명·이미 공격 중 거부가 포트에 없어 그 경우에도 은신이 풀린다. 사람 지목 공격은 자기·짧은 질의 거부 뒤 PvP 게이트 앞에서 은신이 풀려 안전지대·선악 거부에도 풀린다([combat.md](combat.md)).
 
 ### `orFlags` — 폭 보존 불변식
 
@@ -237,7 +237,7 @@ toPlayerCombatState(character, effectiveContext, weaponDamage, flags: string): P
 |---|---|---|
 | `combat/resolveAttack.ts`의 `multiAttackCount` | `PUPDMG` | 비트가 서면 무적(class 9) 레벨 100 초과·초인(class 10) 이상이 다중공격을 한다. 비트가 없으면 굴림 없이 1타다. 와이어 `combat:attacked.attacks`는 배열이라 타수가 늘어도 프로토콜 형태는 같다 |
 | `combat/attackStats.ts`의 `playerBaseDamage` | `PUPDMG` | 맨손 `pdice`에 5를 더한다. 무기 분기는 바뀌지 않는다 |
-| `combat/pvp.ts`의 `checkPvpGate` | `PCHAOS`·`PFAMIL` | 두 비트는 이제 생산되지만, `attack.ts`가 게이트에 닿기 전에 사람 대상을 무조건 거부하는 fail-closed 설계를 유지한다. 게이트 개방은 [#248](https://github.com/smalljiny/muhan/issues/248)이 담당한다 |
+| `combat/pvp.ts`의 `checkPvpGate` | `PCHAOS`·`PFAMIL` | 두 비트가 근접 공격의 사람 대상 게이트 입력이다. 피해자 비트는 공격 직전 `refreshCombatState`로 다시 합성한 값을 읽는다. PCHAOS는 특수 물약(`chaos` 토글)으로만 켜지므로 물약을 마신 두 사람끼리만 싸운다 |
 
 `world:presence`의 `announce` 판정(`world/presence.ts`의 `isPresenceAnnounced`)은 `PHIDDN`·`PDMINV`를 읽는다. 이동자 플래그는 `ws/liveWorldWiring.ts`의 `resolveActorFlags`가 라이브 레지스트리 문서에 `composeCharacterFlags`를 적용해 넘기며(미등록이면 빈 hex), 이 경계 밖에서 플래그를 따로 합성하지 않는다. 두 비트가 켜진 이동자는 `moved-out`이 `PDMINV`일 때 `announce`가 억제된다(퇴장은 은신을 억제하지 않는 원본 비대칭). `moved-in`·`entered`는 `PDMINV`면 `announce`가 억제되고, 숨은 주체(`PHIDDN`)면 이벤트 자체를 보내지 않는다. `announce`만 false로 보내면 이벤트의 `subject`로 클라이언트가 그 사람을 점유자 목록에 넣어 이름이 새기 때문이다. `exited`는 원본이 알리지 않아 `announce: false`이고, 숨은 주체의 `exited`도 보내지 않는다(관찰자 목록에 이미 없다). 은신 전이 `concealed`·`revealed`는 `announce: false`다. `moved-out`은 숨은 주체여도 원본대로 보낸다. PDMINV 점유자 필터와 PINVIS 예외는 [#129](https://github.com/smalljiny/muhan/issues/129) 담당이다.
 
@@ -251,7 +251,7 @@ toPlayerCombatState(character, effectiveContext, weaponDamage, flags: string): P
 
 - **명령 연결 미포함** — teach(#119) 명령의 파싱·대상 해석·broadcast·응답 메시지는 연결 토픽이 담당한다. 이 계층은 그들이 소비할 입력원과 합성 경로만 세운다. study(#120)·attack(#121)·cast(#122 공격 주문, #228 회복·치유)는 연결이 끝났고, 실제로 이 계층의 `composeCharacterFlags`를 소비한다 — attack 핸들러가 `now` 1회로 합성한 스냅샷을 대상 리졸버·전투상태 조립기·실명 판정 셋에 같은 값으로 넘긴다(두 번 합성하면 두 `now()` 사이 만료로 판정이 갈린다).
 - **플레이어 대상 디버프 부여 경로 미연결** — `magic/debuffEffects.ts`는 `target.kind !== 'creature'`에서 전면 보류 중이다. 플레이어에게 침묵·공포를 **거는** writer는 이 계층 밖이며, 여기서는 값이 안착할 영속 필드와 읽기 경로만 제공한다.
-- **은신·도망수치 외 성격 플래그를 켜는 명령 미포함** — PvP 동의 개방([#248](https://github.com/smalljiny/muhan/issues/248))과 패거리 명령이 필드를 갱신 seam으로 바꾼다. 도망수치(PWIMPY)는 설정·해제 명령(`character:setOption`·`character:clearOption`, [#198](https://github.com/smalljiny/muhan/issues/198))이 켜고 끈다. 이 계층은 필드·변환·seam만 제공한다.
+- **은신·도망수치 외 성격 플래그를 켜는 명령 미포함** — 패거리 명령이 필드를 갱신 seam으로 바꾼다. PCHAOS는 특수 물약 하나만 켜고, 생성 인터뷰의 선/악 선택은 `chaos`를 켜지 않는다. 도망수치(PWIMPY)는 설정·해제 명령(`character:setOption`·`character:clearOption`, [#198](https://github.com/smalljiny/muhan/issues/198))이 켜고 끈다. 이 계층은 필드·변환·seam만 제공한다.
 - **PUPDMG는 `upDmg` 필드에서만 파생한다** — 저장·읽기 규칙은 [persistence.md](persistence.md)의 `upDmg` 항목을 따른다.
 - **E6 성향 시스템 미포함** — alignment 값 체계 확장, 성향 증감 규칙(살해·PvP), 4개 게이트의 실제 동작은 [#123](https://github.com/smalljiny/muhan/issues/123) 담당이다.
 - **`ActorContext.flags`는 채우지 않는다** — 플래그 소비처는 모두 연결 계층에서 `composeCharacterFlags(character, now)`로 직접 합성하므로 이 필드를 읽는 코드가 없다. 명령마다 `now` 1회로 합성하는 규약(위 "`flags` 스냅샷 재조립 시점")과 어긋나는 세션 수명 캐시가 되지 않도록 비워 둔다.

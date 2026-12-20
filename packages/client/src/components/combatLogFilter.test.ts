@@ -8,8 +8,8 @@ import { isCombatLogEvent } from './combatLogFilter'
 type EventType = ServerEvent['type']
 
 // 기대표 — Record<ServerEvent['type'], boolean>이라 shared 프로토콜에 이벤트 타입이 추가되면 분류하지 않은
-// 키가 컴파일 오류로 드러난다. 전투 로그 대상은 전투·주문 15타입뿐이다(스펙 G5, combat:flee·잠력격발 3종,
-// #229 버프 통지 2종·투명 해제 포함).
+// 키가 컴파일 오류로 드러난다. 전투 로그 대상은 전투·주문 18타입뿐이다(스펙 G5, combat:flee·잠력격발 3종,
+// #229 버프 통지 2종·투명 해제, pvp-gate-opening PvP 3종 포함).
 const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'combat:attacked': true,
   'combat:round': true,
@@ -19,6 +19,9 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'combat:upDmgResult': true,
   'combat:upDmgObserved': true,
   'combat:upDmgExpired': true,
+  'combat:pvpAttacked': true,
+  'combat:pvpReceived': true,
+  'combat:pvpObserved': true,
   'magic:cast': true,
   'magic:received': true,
   'magic:observed': true,
@@ -125,6 +128,35 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
     succeeded: false,
   },
   'combat:upDmgExpired': { type: 'combat:upDmgExpired' },
+  'combat:pvpAttacked': {
+    type: 'combat:pvpAttacked',
+    target: { characterId: 'c2', name: '개발전사' },
+    hit: true,
+    damage: 5,
+    critical: false,
+    died: false,
+    attacks: [],
+    fumble: false,
+  },
+  'combat:pvpReceived': {
+    type: 'combat:pvpReceived',
+    attacker: null,
+    hit: true,
+    damage: 5,
+    critical: false,
+    died: false,
+    attacks: [],
+  },
+  'combat:pvpObserved': {
+    type: 'combat:pvpObserved',
+    attacker: { characterId: 'c2', name: '개발전사' },
+    target: { characterId: 'c3', name: '무한도사' },
+    hit: false,
+    damage: 0,
+    critical: false,
+    died: false,
+    attacks: [],
+  },
   'magic:cast': { type: 'magic:cast', outcome: 'failed', spellName: '화염' },
   'magic:received': {
     type: 'magic:received',
