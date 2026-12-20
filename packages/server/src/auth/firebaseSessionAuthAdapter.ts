@@ -105,12 +105,13 @@ export class FirebaseSessionAuthAdapter implements SessionAuthPort {
       schemaVersion: CHARACTER_SCHEMA_VERSION,
       accountId,
       status: 'active',
-      // gender·weapon은 생성 인터뷰가 고른 선택 스칼라. alignment는 v6에서 required로 올라갔다
-      // (alignment가 없는 문서의 sentinel 0 시딩은 backfillCharacterV6 담당) — 여기서 `?? undefined` 같은
-      // 선택 필드 관용을 도입하면 insert 경로의 characterSchema.parse가 throw한다.
+      // gender·weapon은 생성 인터뷰가 고른 선택 스칼라. 선악 생성 선택은 PCHAOS 동의(command1.c:302-316,
+      // 악 F_SET·선 F_CLR)이고 성향 스칼라는 원본처럼 0에서 출발한다(command1.c:217). 선(1)도 chaos 키를
+      // false로 명시한다. 신규 문서 생성이라 기존 Character가 없어 setChaos 대신 문서 리터럴에 싣는다.
       gender: dto.gender,
       weapon: dto.weapon,
-      alignment: dto.alignment,
+      alignment: 0,
+      chaos: dto.alignment === 2,
     }
     await this.characters.insert(doc)
     return this.toSummary(doc)

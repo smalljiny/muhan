@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest'
 // 배럴을 통해 임포트 — 다섯 스키마 파일 + 배럴 전체를 커버리지에 태운다.
-import { characterSchema, CHARACTER_NAME_MAX, type Character } from './index.js'
+import {
+  characterSchema,
+  CHARACTER_NAME_MAX,
+  ALIGNMENT_MIN,
+  ALIGNMENT_MAX,
+  type Character,
+} from './index.js'
 
 // 유효한 캐릭터 문서 하나를 만든 뒤 케이스별로 변형한다.
 function validCharacter(): Character {
@@ -147,24 +153,31 @@ describe('characterSchema', () => {
     expect(characterSchema.safeParse(doc).success).toBe(false)
   })
 
-  it('alignment=0(중립 sentinel)을 통과시킨다 (backfillCharacterV6 시드값)', () => {
+  it('alignment=0(원본 생성 중립값)을 통과시킨다', () => {
     const result = characterSchema.safeParse({ ...validCharacter(), alignment: 0 })
     expect(result.success).toBe(true)
     if (result.success) expect(result.data.alignment).toBe(0)
   })
 
-  it('alignment에 값 범위 제약을 두지 않는다 (오라클 스케일 전환을 살아남는 영속 경계)', () => {
-    // 현 실 데이터 값 범위는 [0,2]지만 그건 한시적 인코딩이다. 오라클 alignment는 부호 있는 int16이고
-    // 소비 규칙이 이미 그 스케일 임계값(< -100 · > 250 등)을 보존한다 — 스키마에 [0,2] 캡을 걸면
-    // 부호가 충돌하고 레거시 세이브 이식·E6(#123) 부분 롤아웃에서 문서가 로드 불가가 된다.
-    // 도메인 강제는 상류(생성 FSM의 refine 1|2) 책임이며 스키마는 정수형만 본다.
-    for (const oracleScale of [-1000, -100, 250, 1000]) {
-      expect(
-        characterSchema.safeParse({ ...validCharacter(), alignment: oracleScale }).success,
-      ).toBe(true)
+  it('ALIGNMENT_MIN·ALIGNMENT_MAX는 원본 클램프 경계 -1000·1000이다 (creature.c:305-309)', () => {
+    expect(ALIGNMENT_MIN).toBe(-1000)
+    expect(ALIGNMENT_MAX).toBe(1000)
+  })
+
+  it('alignment 경계값 -1000·1000을 통과시킨다', () => {
+    for (const boundary of [ALIGNMENT_MIN, ALIGNMENT_MAX]) {
+      expect(characterSchema.safeParse({ ...validCharacter(), alignment: boundary }).success).toBe(
+        true,
+      )
     }
-    // 정수형은 여전히 강제한다.
-    expect(characterSchema.safeParse({ ...validCharacter(), alignment: 1.5 }).success).toBe(false)
+  })
+
+  it('alignment 범위 밖(-1001·1001)과 비정수(1.5)를 거부한다', () => {
+    for (const invalid of [-1001, 1001, 1.5]) {
+      expect(characterSchema.safeParse({ ...validCharacter(), alignment: invalid }).success).toBe(
+        false,
+      )
+    }
   })
 
   it('gender·weapon·alignment 정수를 담은 문서를 통과시킨다 (생성 선택 저장)', () => {

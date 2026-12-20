@@ -150,3 +150,24 @@ describe('playerGlow — 사람 광채(command2.c:254-261, D7 쿼크 보존)', (
     expect(playerGlow(alignment, knows)).toBe(glow)
   })
 })
+
+describe('성향 경계(원본 임계값)', () => {
+  // command2.c:193-200 — 자신(몬스터 갈래) 광채: 음수 red, 0 없음, 양수 blue.
+  it.each([
+    { alignment: -1, glow: 'red' },
+    { alignment: 0, glow: null },
+    { alignment: 1, glow: 'blue' },
+  ])('자신 광채·성향 $alignment → $glow', ({ alignment, glow }) => {
+    expect(monsterGlow(alignment, true)).toBe(glow)
+  })
+
+  // command2.c:254-261 — 사람 광채: -100 <= 성향 < 101이면 blue, 그 밖은 없음.
+  it.each([
+    { alignment: -101, glow: null },
+    { alignment: -100, glow: 'blue' },
+    { alignment: 100, glow: 'blue' },
+    { alignment: 101, glow: null },
+  ])('사람 광채·성향 $alignment → $glow', ({ alignment, glow }) => {
+    expect(playerGlow(alignment, true)).toBe(glow)
+  })
+})

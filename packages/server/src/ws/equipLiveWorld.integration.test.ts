@@ -55,8 +55,8 @@ import { createSessionRegistry } from './sessionRegistry.js'
  * `rng(1,5)`라 무기 주사위 값 8이 범위 밖이 되어 큐가 throw한다.
  *
  * 관측: 본인 이벤트는 `dispatch` 반환(`run`이 와이어 스키마로 검증), 관찰자 통지·방 뷰는 wiring transport
- * spy(`h.send`, 각 `it` 끝에서 전송 이벤트 전체를 와이어 검증). 성향 튕김은 실데이터로 일어나지 않아(성향 `[0,2]`, D6)
- * 다루지 않는다.
+ * spy(`h.send`, 각 `it` 끝에서 전송 이벤트 전체를 와이어 검증). 성향 튕김은 이 시나리오가 다루지 않는다(착용 성향
+ * 경계는 `items/flags.test.ts`가 고정한다).
  */
 
 const A = 'char-a'

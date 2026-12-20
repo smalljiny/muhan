@@ -87,7 +87,7 @@ EquippedPair   = { instance: ObjectInstance, template: ObjectStats }   — templ
 flags(hex string) 위에서 `world/hexFlags.js`의 `F_ISSET`으로 비트를 판정하는 순수 predicate substrate다. 게이트 순서·ARMOR type 검사·INVINCIBLE 전역 우회 조립은 소비자(`wear.ts`) 담당이며, 이 모듈은 predicate만 제공한다.
 
 - `genderAllowed(flags, gender)` — ONOFEM(여성 거부)·ONOMAL(남성 거부). 오라클 명명 역전 반영(gender 1=남/2=여).
-- `alignmentAllowed(flags, alignment)` — OGOODO+성향<−50 거부, OEVILO+성향>50 거부. **알려진 차이(known-divergence)로 동작하지 않음** — `alignment` 실 값 범위가 `[0,2]`(생성 인터뷰 1|2 + backfill 중립 sentinel 0)라 두 조건이 항상 거짓이고 성향 착용 제한이 걸리지 않는다. 오라클 임계값을 현 값 범위에 맞춰 "고치면" 오라클 상수가 소실되므로 보존한다 — E6 성향 시스템([#123](https://github.com/smalljiny/muhan/issues/123))이 `-1000..+1000`을 도입하면 코드 변경 없이 동작한다([character-flags.md](character-flags.md)).
+- `alignmentAllowed(flags, alignment)` — OGOODO+성향<−50 거부, OEVILO+성향>50 거부. `alignment`가 `-1000..+1000` 스칼라(생성 시 0, 몬스터 처치가 바꾼다)이므로 오라클 임계값 그대로 동작한다. 경계값(-50·50)은 통과하고 그 바깥에서 착용이 막힌다([character-flags.md](character-flags.md)).
 - `sizeAllowed(flags, race)` — `i = OSIZE1?2:0 + OSIZE2?1:0`; 1=소형(GNOME/HOBBIT/DWARF)·2=중형(HUMAN/ELF/HALFELF/ORC)·3=대형(HALFGIANT)·0=무제한. INVINCIBLE 우회는 담지 않는다(호출자가 외부 래핑).
 - `classAllowed(flags, class)` — ONOMAG+(MAGE|CLERIC) 거부 + OCLSEL 게이트 융합. 게이트 순서상 ONOMAG·OCLSEL이 분리 검사되어야 하므로 착용 게이트는 이 융합 predicate를 쓰지 않고 아래 `oclselBlocks`를 쓴다.
 - `oclselBlocks(flags, class)` — OCLSEL 세트 + (OCLSEL+class) 비트 없음 + class<INVINCIBLE이면 거부(true). 세 게이트가 공유해 INVINCIBLE 우회를 단일 출처로 둔다.
@@ -432,7 +432,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 | 튕김(무장·쥐기) | `alignment` | `inventory:removed` → `item:bounced` → `world:room` | `item:observed{bounce}` → `world:room` | `markObjectDeleted`, 재조립 없음 |
 | 장비 조회 | 착용품 있음, 실명 아님 | `inventory:snapshot{reason:'equipment'}` | 없음 | 없음 |
 
-- **착용 튕김은 소지품에 남는다(D6)** — 오라클 `wear`는 `del_obj_crt` 뒤 `add_obj_crt`(147-148)라 문구("바닥에 떨어집니다")와 달리 아이템이 소지품에 그대로 있다. 포트는 상태를 바꾸지 않고 문구만 낸다. 무장·쥐기 튕김은 `add_obj_rom`(761·922)이라 방 바닥으로 간다. `toFloorItem`으로 바닥 아이템(`drop:<_id>`)을 먼저 만든 뒤 소지품에서 빼고 `room.items`의 이름 순서 자리에 넣으며(#224 버리기와 같은 가변 carve-out), 방 바닥이 비영속이라(#196 D9) 재시작하면 사라진다. 지금은 성향 값 범위가 `[0,2]`라 튕김이 일어나지 않지만(이 문서 §플래그 게이트 predicate의 성향 divergence) 상태 규칙은 원본대로 구현했고 단위·핸들러 테스트가 성향 값을 직접 주입해 검증한다.
+- **착용 튕김은 소지품에 남는다(D6)** — 오라클 `wear`는 `del_obj_crt` 뒤 `add_obj_crt`(147-148)라 문구("바닥에 떨어집니다")와 달리 아이템이 소지품에 그대로 있다. 포트는 상태를 바꾸지 않고 문구만 낸다. 무장·쥐기 튕김은 `add_obj_rom`(761·922)이라 방 바닥으로 간다. `toFloorItem`으로 바닥 아이템(`drop:<_id>`)을 먼저 만든 뒤 소지품에서 빼고 `room.items`의 이름 순서 자리에 넣으며(#224 버리기와 같은 가변 carve-out), 방 바닥이 비영속이라(#196 D9) 재시작하면 사라진다. 성향 값이 `-1000..+1000` 스칼라라 처치로 성향이 임계값을 넘으면 튕김이 일어나며(이 문서 §플래그 게이트 predicate), 상태 규칙은 원본대로 구현했고 단위·핸들러 테스트가 성향 값을 직접 주입해 검증한다.
 - **단일 착용 소각 임계** — 입어의 shots 소각은 `shotsmax > 1001 || shotscur > 1001`이고 `questnum == 0`일 때다. AC 소각은 소각 판정을 `check_ac < 30 → 0` 리셋보다 먼저 하므로 ONEWEV도 면제하지 못하고 `questnum`만 면제한다(레벨 거부는 ONEWEV도 면제한다).
 
 **`모두` 착용 규칙 (`planWearAll`, `wear_all` 287-477, D19)** — `wearGate`를 재사용하지 않고 `wear_all`의 순서·임계를 규칙 함수 하나씩의 배열(슬롯 앞 규칙 → 슬롯 해석 → 슬롯 뒤 규칙)로 옮긴다. 단일 게이트를 재사용하면 `모두` 착용이 아이템을 태우거나 경계값에서 결과가 달라진다. 미착용 소지품을 소지품 순서로 돌며 아래 중 하나라도 맞으면 **안내 없이 건너뛴다**. 통과하면 빈 첫 슬롯에 입히고 점유 슬롯을 누적하므로 뒤 후보의 판정은 앞서 입은 것을 본다.
@@ -496,7 +496,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 | 17 | 성공이면 충전 감소, 1 미만이면 파괴 | 성공이면 파괴 | 성공이면 충전 1 소모(0이어도 파괴하지 않음) |
 
 - **8단계 직후**: 대상 해석은 계열별 기존 리졸버를 쓰고(CAST와 같은 selector 규칙), 대상 없는 디버프와 PvP 대상은 거부한다. 이어서 `checkItemPreGates(family, delivery, caster, room)`가 경로와 무관하게 무작위 없이 거부되는 주문 안쪽 게이트를 원본 문구로 판정한다. 대상은 실명·봉합구의 `class < SUB_DM`, 이혼대법의 대련장, 백치술 두루마리, 전회복 물약 "주문이 실패했습니다.", 전회복 두루마리·막대의 습득·직업·마나(비불제자의 원본 소비 버그는 소비 없는 거부로 바꾼다)다. 원본은 이 거부를 주문 함수 안(대기 기록·`spell_fail` 뒤)에서 하므로 소비가 일어날 수 있다.
-- **9~10단계**: 성향 튕김은 OGOODO 물건을 성향 < −100이, OEVILO 물건을 성향 > 100이 쓸 때이고(`isAlignmentBounced`, 착용 게이트의 ±50과 다르다) 현재 성향 값 범위에서는 발동하지 않는다. 튕기면 아이템이 방 바닥으로 가고 본인 `[inventory:removed, item:bounced{drink|read|zap}, world:room]`을 받는다(관찰자는 방 뷰만). OCLSEL은 `class < CARETAKER`일 때 막는다(착용 게이트의 INVINCIBLE 기준과 다르다). 문구는 마셔 "당신직업상 그 물건을 금하고 있기 때문에 먹을 수 없습니다.", 읽어 "이것은 당신의 직업에서 금하는 금서이기 때문에 내용을 읽을 수 없습니다.", zap "당신직업세계에서 금하는 물건이기에 사용할 수 없습니다."다.
+- **9~10단계**: 성향 튕김은 OGOODO 물건을 성향 < −100이, OEVILO 물건을 성향 > 100이 쓸 때이고(`isAlignmentBounced`, 착용 게이트의 ±50과 다르다) 처치로 성향이 임계값을 넘으면 발동한다. 튕기면 아이템이 방 바닥으로 가고 본인 `[inventory:removed, item:bounced{drink|read|zap}, world:room]`을 받는다(관찰자는 방 뷰만). OCLSEL은 `class < CARETAKER`일 때 막는다(착용 게이트의 INVINCIBLE 기준과 다르다). 문구는 마셔 "당신직업상 그 물건을 금하고 있기 때문에 먹을 수 없습니다.", 읽어 "이것은 당신의 직업에서 금하는 금서이기 때문에 내용을 읽을 수 없습니다.", zap "당신직업세계에서 금하는 물건이기에 사용할 수 없습니다."다.
 - **명령 단계 `spell_fail`**: 읽어·zap만 굴린다(직업·레벨·지능 보너스). 마셔는 주문 안쪽 굴림만 있다.
 - **소비 실패 갈래**: 효과가 `succeeded: false`(예: 은둔법 전투 중 거부, 되쓰기 재조회 실패)면 소비하지 않는다.
 

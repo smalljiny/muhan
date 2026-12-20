@@ -2,18 +2,19 @@ import { computeHpMax, computeMpMax, neededExp, type EffectiveStatContext } from
 import { fullHealDailyMax } from '../magic/dailyLimit.js'
 
 /**
- * 현재 Character 스키마 버전. 완치 일일 카운터(dailyUses)를 required로 도입한 v7이 최신이다.
+ * 현재 Character 스키마 버전. 성향(alignment)을 원본 스칼라(-1000..1000)로 되돌린 v8이 최신이다.
  * v1 문서(vitals·level 없음)는 backfillCharacterV2가, v2 문서(experience 없음)는
  * backfillCharacterV3가, v3 문서는 backfillCharacterV4가, v4 문서(spells·realm 없음)는
  * backfillCharacterV5가, v5 문서(alignment 없음)는 backfillCharacterV6가, v6 문서(dailyUses 없음)는
- * backfillCharacterV7이 load 직전 순차 올린다(합성 체인 V7∘V6∘V5∘V4∘V3∘V2). 생성 경로
- * (createCharacter)와 이 상수를 공유해 버전 드리프트를 차단한다.
+ * backfillCharacterV7이, v7 문서(alignment가 생성 선택 코드·sentinel)는 backfillCharacterV8이 load 직전
+ * 순차 올린다(합성 체인 V8∘V7∘V6∘V5∘V4∘V3∘V2). 생성 경로(createCharacter)와 이 상수를 공유해 버전
+ * 드리프트를 차단한다.
  *
- * stepwise 마이그레이션 규약: 각 스텝 함수(V2·V3·V4·V5·V6·V7)의 진입 가드와 출구 스탬프는 자기 리터럴
+ * stepwise 마이그레이션 규약: 각 스텝 함수(V2·V3·V4·V5·V6·V7·V8)의 진입 가드와 출구 스탬프는 자기 리터럴
  * 버전에 매인다(CURRENT 참조 금지). CURRENT가 다음 버전으로 오르면 이전 스텝이 자기 대상
  * 문서를 지나쳐 vitals/level/spells/alignment/dailyUses를 silent 클로버하는 회귀를 막는 불변식이다.
  */
-export const CURRENT_CHARACTER_SCHEMA_VERSION = 7
+export const CURRENT_CHARACTER_SCHEMA_VERSION = 8
 
 /**
  * computeHpMax/computeMpMax는 characterClass·level만 읽지만 EffectiveStatContext는
@@ -168,8 +169,9 @@ export function backfillCharacterV5(raw: Record<string, unknown>): Record<string
  * statusEffects 하위의 선택 키라 여기서도 시딩하지 않는다(V4 선례).
  *
  * 시딩은 조건부다 — v5에서 alignment가 선택이었으므로 v5 문서 중 일부는 이미 1(선)·2(악) 실값을
- * 갖는다. V5의 무조건 시딩(v4엔 spells가 존재할 수 없었다)과 달리 값 보유 문서를 0으로 클로버하면
- * 안 된다. 가드는 `typeof raw.alignment === 'number'`다 — `=== undefined` 비교는 Mongo가 null로
+ * 갖는다(이 값은 성향 스칼라가 아니라 생성 선택 코드라 뒤 스텝 backfillCharacterV8이 0으로
+ * 되돌린다). V5의 무조건 시딩(v4엔 spells가 존재할 수 없었다)과 달리 값 보유 문서를 0으로
+ * 클로버하면 안 된다. 가드는 `typeof raw.alignment === 'number'`다 — `=== undefined` 비교는 Mongo가 null로
  * 저장한 값을 통과시켜 z.int() parse를 깨뜨린다(V2의 raw.class, V3의 raw.level과 동일 관용).
  *
  * 진입 가드·출구 스탬프는 리터럴 6에 매인다(CURRENT 참조 금지) — CURRENT가 7로 오른 뒤에도
@@ -217,5 +219,34 @@ export function backfillCharacterV7(raw: Record<string, unknown>): Record<string
     ...raw,
     dailyUses: seedDailyUses(level),
     schemaVersion: 7,
+  }
+}
+
+/**
+ * v7 raw 문서를 v8로 올리는 순수 스텝 헬퍼 — 합성 체인의 일곱 번째 단계다.
+ *
+ * v8은 alignment를 원본 성향 스칼라(`short alignment`, -1000..1000)로 되돌렸다. v7 이하 문서의
+ * alignment는 생성 인터뷰의 선악 선택 코드(1|2)나 backfill sentinel 0뿐이고, 이 값들은 몬스터 처치
+ * 적립으로 쌓인 성향이 아니다(원본은 생성 시 0에서 출발한다, command1.c:217). 그래서 값을 보지 않고
+ * **무조건 0**으로 되돌린다(스펙 §3.1, D3) — 1|2를 스칼라로 해석해 남기면 "거의 중립"인 의미 없는
+ * 값이 되고, 선택 코드를 다른 스케일로 옮기는 매핑은 원본에 근거가 없다.
+ *
+ * chaos는 건드리지 않는다(D4) — 생성 선택을 PvP 동의로 옮기는 것은 신규 생성 경로의 몫이고, 기존
+ * 문서의 동의 여부를 옛 선택 코드로 추정해 켜면 사용자가 동의하지 않은 PvP를 열 수 있다. 부재·true·
+ * false 모두 입력 그대로 둔다.
+ *
+ * 진입 가드·출구 스탬프는 리터럴 8에 매인다(CURRENT 참조 금지) — CURRENT가 9로 오른 뒤에도 이 스텝은
+ * v8 문서를 통과시켜(적립된 실 성향을 0으로 클로버하지 않고) 다음 스텝에 넘겨야 하기 때문이다.
+ * schemaVersion>=8 문서는 그대로 반환한다(passthrough). 원본을 변형하지 않고 스프레드로 새 객체를
+ * 반환한다.
+ */
+export function backfillCharacterV8(raw: Record<string, unknown>): Record<string, unknown> {
+  const version = typeof raw.schemaVersion === 'number' ? raw.schemaVersion : 0
+  if (version >= 8) return raw
+
+  return {
+    ...raw,
+    alignment: 0,
+    schemaVersion: 8,
   }
 }

@@ -1,4 +1,5 @@
 import type { CreatureInstance, ItemInstance, OwnedObject, RoomNode } from 'shared'
+import { applyAlignmentDelta } from '../character/alignment.js'
 import { composeCharacterFlags } from '../character/flags.js'
 import { applyVitals } from '../combat/applyVitals.js'
 import {
@@ -45,7 +46,7 @@ import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
  * ## 처리 순서가 load-bearing이다
  * `fireCreatureDeath`는 다음 순서를 지킨다:
  *   1. `ledgers.for(dead.instanceId)`로 이 몬스터 원장을 읽어 `distributeCreatureDeath`에 넘긴다.
- *   2. 기여자 경험치를 라이브 레지스트리에 적립하고, 관찰자가 있으면 수령자 목록을 알린다(D11).
+ *   2. 기여자 경험치·성향을 라이브 레지스트리에 적립하고, 관찰자가 있으면 수령자 목록을 알린다(D11).
  *   3. 분배 결과의 드롭(인벤 + 금화)을 `room.items` 끝에 넣는다(#196 — 아래 "drops를 방에 넣는다").
  *   4. `onCreatureDeath`로 방에서 제거하고 리스폰 타이머를 리셋한다.
  *   5. `ledgers.discard(dead.instanceId)`로 원장을 버린다.
@@ -60,13 +61,14 @@ import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
  *     (2') `onCreatureDeathAwards`를 격리해 부른다. 수령자 목록의 기준은 "적립 문서가 라이브 레지스트리에
  *     등록됐는가"다(#197 D3) — `register`가 던진 기여자는 빠지고(영속 마킹도 하지 않는다), `markCharacterDirty`만
  *     던진 기여자는 라이브 경험치가 실제로 올랐으므로 들어간다.
+ *     `register`가 성공한 기여자는 그 사이에 등록 전투상태 성향 동기화(`syncCombatAlignment`)를 격리해 부른다.
  *   - **정리**(`finally`): 방 소속(`room.creatures.includes(dead)`)을 1회 평가한 뒤, (3) 드롭 투입과
  *     (4) `onCreatureDeath`를 각각 격리해 부르고 (5) 원장을 폐기한다. `onCreatureDeath`는 내부에서 방
  *     제거를 `finally`로 보장하므로 타이머·소환이 던져도 몬스터는 방에서 빠진다. 투입이 던져도 (4)·(5)는
  *     실행된다(#196 D4).
  *   - 격리해서 삼킨 예외는 `{ err, step, characterId?, creatureInstanceId, roomId }` 로그 1건을 남긴다(I5).
- *     `step`은 `register`·`markCharacterDirty`·`onCreatureDeathAwards`·`placeDrops`·`onCreatureDeath` 중
- *     하나이고, `characterId`는 기여자 단위 단계에만 싣는다. 로거 자체의 실패도 `safeLogError`가 삼킨다.
+ *     `step`은 `register`·`syncCombatAlignment`·`markCharacterDirty`·`onCreatureDeathAwards`·`placeDrops`·
+ *     `onCreatureDeath` 중 하나이고, `characterId`는 기여자 단위 단계에만 싣는다. 로거 자체의 실패도 `safeLogError`가 삼킨다.
  *
  * **준비 단계 예외는 삼키지 않는다.** `distributeCreatureDeath` 등이 던지면 `finally`가 방 제거·원장 폐기를
  * 끝낸 뒤 예외가 그대로 올라간다(I2 우선). 그 사망의 보상은 사라지고, tick 경로에서는 tick 래퍼가 몬스터
@@ -101,11 +103,18 @@ import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
  * 인스턴스에 남지 않는 것은 방어적 불변식이다 — 남더라도 다음 tick의 `begin()`이 비우므로 라운드 통지에
  * 섞이지는 않는다. 두 인스턴스를 나누는 이유는 한 가변 집합에 두 범위를 결합하지 않기 위해서다(OQ3).
  *
- * ## alignmentDelta를 적용하지 않는다 (D7)
- * `DeathAward.alignmentDelta`는 계산해 받지만 캐릭터에 더하지 않는다. 오라클의 alignment 값 범위는
- * `-1000..+1000`인데 현 구현의 `Character.alignment`는 `[0,2]`이고(#123), 학습 게이트 등이 그 1|2
- * 인코딩을 읽는다. 값 범위가 다른 델타를 더하면 인코딩이 깨져 무관한 규칙이 조용히 오작동한다. 값 범위
- * 정정(#123)이 먼저이고, 그 뒤에 이 적립을 켠다.
+ * ## 처치 성향을 적립한다 (성향 스칼라 범위 토픽 D6·D7)
+ * 기여자마다 `alignment = applyAlignmentDelta(alignment, award.alignmentDelta)`(더한 뒤 ±1000 클램프,
+ * creature.c:305-309)를 경험치와 **같은 적립 문서**에 싣는다. 같은 `register`·같은 `markCharacterDirty`로
+ * 확정되므로 #197 원자성 규칙을 그대로 받는다 — `register`가 던진 기여자는 경험치·성향 모두 미적용이고,
+ * `markCharacterDirty`만 던진 기여자는 둘 다 라이브에 올라 있다(원본도 같은 루프에서 함께 바꾼다).
+ *
+ * `register`가 성공한 기여자는 이어서 등록 전투상태의 `alignment`를 **같은 객체에 in-place로** 맞춘다
+ * (격리 단계 `syncCombatAlignment`). 원본은 매 판정에 `ply->alignment`를 읽으므로 다음 자동 라운드의
+ * PALADIN 보정·성향형 선공이 새 값을 봐야 한다. 새 객체로 교체(`register`)하지 않는 이유는 호출자가
+ * 쥔 옛 참조로 하는 `nextAttackAt`·`hpCurrent` in-place 갱신이 유실되기 때문이다(`ws/handlers/attack.ts`).
+ * 전투상태가 등록되지 않은 기여자는 건드리지 않는다 — 등록·제거는 진입 래퍼 몫이다.
+ * PvP 처치(`firePvpDeath`)는 원본대로 성향을 바꾸지 않는다.
  *
  * ## drops를 방에 넣는다 (D8 해제, #196)
  * **투입 규칙** — `DeathDistribution.drops`(MTRADE가 아니면 인벤토리, 이어서 gold > 0이면 금화)를 적립
@@ -237,8 +246,11 @@ export interface DeathSeamDeps {
 export interface PlayerDeathDeps extends Pick<TryMoveDeps, 'onRoomEntered' | 'onRoomLeft'> {
   /** 방 번호 → 라이브 방 노드. 부활 방 조회에 쓴다. */
   readonly resolveRoom: (roomId: number) => RoomNode | undefined
-  /** 새 전투상태를 등록할 레지스트리 — 공격 핸들러와 같은 인스턴스여야 한다. */
-  readonly combatRegistry: Pick<CombatRegistry, 'register'>
+  /**
+   * 새 전투상태를 등록할 레지스트리 — 공격 핸들러와 같은 인스턴스여야 한다. 몬스터 사망 적립도 같은
+   * 인스턴스로 등록 전투상태를 찾는다(D8).
+   */
+  readonly combatRegistry: Pick<CombatRegistry, 'get' | 'register'>
   /** 부활 방 번호. 미지정 시 `DEFAULT_REVIVE_ROOM`(1008). */
   readonly reviveRoom?: number
   /** 소지품으로 내린 문서의 objects upsert 마킹 — 아이템 명령과 같은 인스턴스여야 한다(#3). */
@@ -338,7 +350,12 @@ export function assembleDeathSeams(deps: DeathSeamDeps): DeathSeams {
 /** seam별로 격리하는 단계 이름(I5 로그의 `step`) — 파일 상단 각 절의 격리 대상 목록과 같다. */
 interface DeathSteps {
   readonly fireCreatureDeath:
-    'register' | 'markCharacterDirty' | 'onCreatureDeathAwards' | 'placeDrops' | 'onCreatureDeath'
+    | 'register'
+    | 'syncCombatAlignment'
+    | 'markCharacterDirty'
+    | 'onCreatureDeathAwards'
+    | 'placeDrops'
+    | 'onCreatureDeath'
   readonly firePlayerDeath:
     | 'prepareDeathDrops'
     | 'assembleRevivedCombat'
@@ -428,8 +445,12 @@ function prepareCredits(
       playerId: award.playerId,
       merged: {
         ...live,
-        character: { ...live.character, experience: live.character.experience + award.exp },
-        // alignmentDelta는 싣지 않는다(D7 — 파일 상단 참조).
+        character: {
+          ...live.character,
+          experience: live.character.experience + award.exp,
+          // 처치 성향 적립 — 더한 뒤 ±1000 클램프(파일 상단 "처치 성향을 적립한다" 참조).
+          alignment: applyAlignmentDelta(live.character.alignment, award.alignmentDelta),
+        },
       },
     })
   }
@@ -437,7 +458,8 @@ function prepareCredits(
 }
 
 /**
- * 확정 — 기여자 한 명 단위로 `register` → `markCharacterDirty`를 격리해 실행한다(#197 D4·I3).
+ * 확정 — 기여자 한 명 단위로 `register` → `syncCombatAlignment` → `markCharacterDirty`를 격리해 실행한다
+ * (#197 D4·I3).
  *
  * 수령자 목록의 기준은 "라이브 레지스트리에 적립 문서가 등록됐는가"다(#197 D3). `register`가 던진 기여자는
  * 라이브 경험치가 오르지 않았으므로 목록에서 빼고, 등록되지 않은 문서를 영속 마킹하지도 않는다(라이브와
@@ -457,6 +479,11 @@ function commitCredits(
       continue
     }
     awardedPlayerIds.push(characterId)
+    // 등록 전투상태가 있으면 같은 객체에 성향만 대입한다(D6 — 새 객체 교체·register 금지).
+    isolateStep(logError, playerSite, 'syncCombatAlignment', () => {
+      const combat = deps.playerDeathDeps.combatRegistry.get(characterId)
+      if (combat !== undefined) combat.alignment = merged.character.alignment
+    })
     isolateStep(logError, playerSite, 'markCharacterDirty', () =>
       deps.markCharacterDirty(merged.character._id, merged.character),
     )

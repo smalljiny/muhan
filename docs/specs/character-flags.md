@@ -31,7 +31,7 @@
 | `packages/server/src/combat/statusEffects.ts` | `projectStatusFlags` + silence·fear의 grant/clear/is\*Active 헬퍼. |
 | `packages/server/src/magic/buffEffects.ts` | `projectResistFlags`·`projectBuffFlags`(기존). |
 | `packages/shared/src/schema/character.ts` | `statusEffects.silence`·`.fear`(`{until}`), `alignment` required, 성격 플래그 5필드(`hidden`·`dmInvisible`·`chaos`·`wimpy`·`family`). |
-| `packages/server/src/repo/characterBackfill.ts` | `backfillCharacterV6` — `alignment` 중립 sentinel 시딩, `CURRENT_CHARACTER_SCHEMA_VERSION = 7`. |
+| `packages/server/src/repo/characterBackfill.ts` | `backfillCharacterV6` — `alignment` 중립 sentinel 시딩, `backfillCharacterV8` — v7 이하 `alignment`를 0으로 되돌림, `CURRENT_CHARACTER_SCHEMA_VERSION = 8`. |
 
 ### 모듈 배치 — 순환 의존 회피
 
@@ -145,7 +145,7 @@ raw `flags` hex 필드를 두지 않는 규약대로, 성격 플래그도 플래
 |---|---|---|---|
 | `setHidden(c, until \| null)` | `hidden: { until }` 또는 `null` | `until` 0 이상 정수 | 만료 시각(성공 시각 + 300초를 틱으로) 계산은 숨어 명령 몫 |
 | `setDmInvisible(c, on)` | `dmInvisible: on` | — | DM 명령(오라클 dm1.c:652·dm2.c:681)에서만 호출하고 호출처가 DM 등급을 먼저 검사한다. seam은 등급을 보지 않는다 |
-| `setChaos(c, on)` | `chaos: on` | — | 오라클 경로(물약 magic1.c:548)에서만 켠다. 다른 경로에서 켜면 본인 동의 없이 PvP 대상이 된다 |
+| `setChaos(c, on)` | `chaos: on` | — | 오라클 경로(물약 magic1.c:548)에서만 켠다. 다른 경로에서 켜면 본인 동의 없이 PvP 대상이 된다. 생성 인터뷰 경로(command1.c:302-316)는 신규 문서 리터럴에 `chaos: 선택 === 2`를 직접 싣는다(기존 `Character`가 없어 seam을 거치지 않는다) |
 | `setWimpy(c, threshold \| null)` | `wimpy: { threshold }` 또는 `null` | `threshold` 2 이상 정수 | 호출처는 설정·해제 핸들러(`ws/handlers/options.ts`, #198)다. 오라클 해석(1·생략 → 10, 16비트 잘림, 최소 2)은 `character/wimpyThreshold.ts` `resolveWimpyThreshold`가 하고, 해제는 `null`을 넘긴다 |
 | `setFamily(c, id \| null)` | `family: { id }` 또는 `null` | `id` 1 이상 정수 | 오라클 경로(패거리 가입 command11.c:636)에서만 켠다. 다른 경로에서 켜면 본인 동의 없이 PvP 대상이 된다 |
 
@@ -212,22 +212,22 @@ toPlayerCombatState(character, effectiveContext, weaponDamage, flags: string): P
 
 ### `alignment` — required로 올림
 
-`alignment: z.int()`(required). 학습 게이트와 전투 상태가 매 판정마다 값을 요구해, 값이 없는 것을 허용하면 소비 지점마다 폴백이 흩어진다. `toPlayerCombatState`의 기존 `alignment ?? 0` 폴백을 제거하고 폴백 출처를 backfill 한 곳으로 고정했다.
+`alignment: z.int().min(ALIGNMENT_MIN).max(ALIGNMENT_MAX)`(required, `shared`의 `ALIGNMENT_MIN = -1000`·`ALIGNMENT_MAX = 1000`). 학습 게이트와 전투 상태가 매 판정마다 값을 요구해, 값이 없는 것을 허용하면 소비 지점마다 폴백이 흩어진다. `toPlayerCombatState`의 기존 `alignment ?? 0` 폴백을 제거하고 폴백 출처를 backfill 한 곳으로 고정했다.
 
-**값 범위 제약(`.min().max()`)을 두지 않는다.** 현재 실 값 범위 `[0,2]`(생성 인터뷰 1|2 + backfill sentinel 0)는 **한시적 인코딩**이다 — 오라클의 alignment는 부호 있는 int16이고(`port/templates.js`의 `readInt16LE`) 소비 규칙들이 이미 그 스케일의 임계값을 보존하고 있다. `.min(0).max(2)`를 걸면 (a) 부호가 목표 인코딩과 충돌하고 (b) 레거시 세이브 이식·E6 부분 롤아웃 시 문서가 로드 불가가 된다. 영속 경계는 인코딩 전환을 살아남아야 하므로 도메인은 상류(`sessionFsm`의 `refine(1|2)`)가 강제하고 스키마는 정수형만 본다.
+**값은 원본 성향 스칼라다.** 오라클의 alignment는 부호 있는 int16이고(`port/templates.js`의 `readInt16LE`), 생성 시 0이며(command1.c:217), 몬스터 처치만 바꾸고 ±1000으로 자른다(creature.c:305-309). 범위 밖 값은 적립 버그이므로 저장 전에 스키마가 드러낸다. 생성 인터뷰의 선/악 선택(1|2)은 성향이 아니라 PvP 동의(PCHAOS)이며 `chaos`로 저장한다. v7 이하 문서의 `alignment`는 선택 코드 또는 sentinel이었으므로 `backfillCharacterV8`이 무조건 0으로 되돌린다.
 
-### alignment 게이트 4곳의 알려진 차이(known-divergence)
+### alignment 소비처 4곳
 
-값 범위 `[0,2]`에서 동작하지 않는 alignment 게이트는 4곳이다. **전부 주석만 추가했고 임계값은 손대지 않았다.**
+다음 게이트는 오라클 임계값을 그대로 두고, `-1000..+1000` 실제 값으로 동작한다.
 
-| 위치 | 게이트 | 오라클 임계값 | `[0,2]`에서의 결과 |
+| 위치 | 게이트 | 오라클 임계값 | 동작 |
 |---|---|---|---|
-| `magic/learning.ts` | study OGOODO/OEVILO | `< -100` / `> 100` | 두 분기 모두 거짓 — 성향으로 연마를 거부당하는 캐릭터 없음 |
-| `combat/aggro.ts` | MGAGGR/MEAGGR 선공 | `< 100` / `> -100` | 두 조건 모두 참 → early-return — 해당 몬스터가 아무도 선공하지 않음 |
-| `combat/attackStats.ts` | PALADIN 성향 보정 | `< 0` / `> 250` | 두 분기 모두 거짓 — 항상 `n` 반환 |
-| `items/flags.ts` | `alignmentAllowed` 착용 | `< -50` / `> 50` | 두 조건 모두 거짓 — 성향 착용 제한 동작하지 않음 |
+| `magic/learning.ts` | study OGOODO/OEVILO | `< -100` / `> 100` | 해당 성향이면 연마를 거부한다 |
+| `combat/aggro.ts` | MGAGGR/MEAGGR 선공 | `< 100` / `> -100`은 제외 | MGAGGR은 성향 ≥100, MEAGGR은 ≤-100만 선공 표적이다 |
+| `combat/attackStats.ts` | PALADIN 성향 보정 | `< 0` / `> 250` | `<0`이면 `trunc(n/2)`, `>250`이면 `n+rng(1,3)` |
+| `items/flags.ts` | `alignmentAllowed` 착용 | `< -50` / `> 50` | OGOODO/OEVILO 장비 착용을 막는다 |
 
-**임계값을 현 값 범위에 맞춰 재조정하지 않는다.** 오라클 상수를 보존하면 E6가 `-1000..+1000`을 도입할 때 **코드 변경 없이** 네 게이트가 동시에 동작한다. "고치면" 오라클 상수가 소실되고 E6에서 값 재해석이 필요해진다. 이를 "성향 게이트 수정"으로 보고하지 않는다.
+임계값은 오라클 상수 그대로다. 성향 값을 바꾸는 규칙은 몬스터 처치 적립 하나뿐이며 상세는 [combat.md](combat.md)를 따른다.
 
 ### PUPDMG와 소비 지점
 
@@ -237,7 +237,7 @@ toPlayerCombatState(character, effectiveContext, weaponDamage, flags: string): P
 |---|---|---|
 | `combat/resolveAttack.ts`의 `multiAttackCount` | `PUPDMG` | 비트가 서면 무적(class 9) 레벨 100 초과·초인(class 10) 이상이 다중공격을 한다. 비트가 없으면 굴림 없이 1타다. 와이어 `combat:attacked.attacks`는 배열이라 타수가 늘어도 프로토콜 형태는 같다 |
 | `combat/attackStats.ts`의 `playerBaseDamage` | `PUPDMG` | 맨손 `pdice`에 5를 더한다. 무기 분기는 바뀌지 않는다 |
-| `combat/pvp.ts`의 `checkPvpGate` | `PCHAOS`·`PFAMIL` | 두 비트가 근접 공격의 사람 대상 게이트 입력이다. 피해자 비트는 공격 직전 `refreshCombatState`로 다시 합성한 값을 읽는다. PCHAOS는 특수 물약(`chaos` 토글)으로만 켜지므로 물약을 마신 두 사람끼리만 싸운다 |
+| `combat/pvp.ts`의 `checkPvpGate` | `PCHAOS`·`PFAMIL` | 두 비트가 근접 공격의 사람 대상 게이트 입력이다. 피해자 비트는 공격 직전 `refreshCombatState`로 다시 합성한 값을 읽는다. PCHAOS는 특수 물약(`chaos` 토글)이나 생성 인터뷰의 "악" 선택으로 켜진다 |
 
 `world:presence`의 `announce` 판정(`world/presence.ts`의 `isPresenceAnnounced`)은 `PHIDDN`·`PDMINV`를 읽는다. 이동자 플래그는 `ws/liveWorldWiring.ts`의 `resolveActorFlags`가 라이브 레지스트리 문서에 `composeCharacterFlags`를 적용해 넘기며(미등록이면 빈 hex), 이 경계 밖에서 플래그를 따로 합성하지 않는다. 두 비트가 켜진 이동자는 `moved-out`이 `PDMINV`일 때 `announce`가 억제된다(퇴장은 은신을 억제하지 않는 원본 비대칭). `moved-in`·`entered`는 `PDMINV`면 `announce`가 억제되고, 숨은 주체(`PHIDDN`)면 이벤트 자체를 보내지 않는다. `announce`만 false로 보내면 이벤트의 `subject`로 클라이언트가 그 사람을 점유자 목록에 넣어 이름이 새기 때문이다. `exited`는 원본이 알리지 않아 `announce: false`이고, 숨은 주체의 `exited`도 보내지 않는다(관찰자 목록에 이미 없다). 은신 전이 `concealed`·`revealed`는 `announce: false`다. `moved-out`은 숨은 주체여도 원본대로 보낸다. PDMINV 점유자 필터와 PINVIS 예외는 [#129](https://github.com/smalljiny/muhan/issues/129) 담당이다.
 
@@ -251,9 +251,8 @@ toPlayerCombatState(character, effectiveContext, weaponDamage, flags: string): P
 
 - **명령 연결 미포함** — teach(#119) 명령의 파싱·대상 해석·broadcast·응답 메시지는 연결 토픽이 담당한다. 이 계층은 그들이 소비할 입력원과 합성 경로만 세운다. study(#120)·attack(#121)·cast(#122 공격 주문, #228 회복·치유)는 연결이 끝났고, 실제로 이 계층의 `composeCharacterFlags`를 소비한다 — attack 핸들러가 `now` 1회로 합성한 스냅샷을 대상 리졸버·전투상태 조립기·실명 판정 셋에 같은 값으로 넘긴다(두 번 합성하면 두 `now()` 사이 만료로 판정이 갈린다).
 - **플레이어 대상 디버프 부여 경로 미연결** — `magic/debuffEffects.ts`는 `target.kind !== 'creature'`에서 전면 보류 중이다. 플레이어에게 침묵·공포를 **거는** writer는 이 계층 밖이며, 여기서는 값이 안착할 영속 필드와 읽기 경로만 제공한다.
-- **은신·도망수치 외 성격 플래그를 켜는 명령 미포함** — 패거리 명령이 필드를 갱신 seam으로 바꾼다. PCHAOS는 특수 물약 하나만 켜고, 생성 인터뷰의 선/악 선택은 `chaos`를 켜지 않는다. 도망수치(PWIMPY)는 설정·해제 명령(`character:setOption`·`character:clearOption`, [#198](https://github.com/smalljiny/muhan/issues/198))이 켜고 끈다. 이 계층은 필드·변환·seam만 제공한다.
+- **은신·도망수치 외 성격 플래그를 켜는 명령 미포함** — 패거리 명령이 필드를 갱신 seam으로 바꾼다. PCHAOS는 특수 물약과 신규 캐릭터 생성 인터뷰의 "악" 선택이 켠다(선은 `chaos: false`). 이 매핑은 신규 문서에만 적용하고, 스키마 v8 backfill은 기존 캐릭터의 `chaos`를 켜지 않는다(옛 생성 화면에 PvP 동의 안내가 없었으므로 본인 동의 없이 PvP 대상이 되지 않게 한다). 도망수치(PWIMPY)는 설정·해제 명령(`character:setOption`·`character:clearOption`, [#198](https://github.com/smalljiny/muhan/issues/198))이 켜고 끈다. 이 계층은 필드·변환·seam만 제공한다.
 - **PUPDMG는 `upDmg` 필드에서만 파생한다** — 저장·읽기 규칙은 [persistence.md](persistence.md)의 `upDmg` 항목을 따른다.
-- **E6 성향 시스템 미포함** — alignment 값 체계 확장, 성향 증감 규칙(살해·PvP), 4개 게이트의 실제 동작은 [#123](https://github.com/smalljiny/muhan/issues/123) 담당이다.
 - **`ActorContext.flags`는 채우지 않는다** — 플래그 소비처는 모두 연결 계층에서 `composeCharacterFlags(character, now)`로 직접 합성하므로 이 필드를 읽는 코드가 없다. 명령마다 `now` 1회로 합성하는 규약(위 "`flags` 스냅샷 재조립 시점")과 어긋나는 세션 수명 캐시가 되지 않도록 비워 둔다.
 - **몬스터 M-flag 경로 무변경** — `CreatureInstance.flags`는 이미 라이브 hex를 보유한다.
 - **`statusEffects.blind`의 영구 실명 표현 미결** — 오라클의 `blindEffect`는 dur를 부여하지 않으나(개안술 전까지 영구) 스키마는 `until`이 필수다. sentinel 관례는 플레이어 실명 부여 writer가 생기는 연결 토픽으로 넘긴다. 침묵·공포는 실 dur이 있어 이 문제가 없다.

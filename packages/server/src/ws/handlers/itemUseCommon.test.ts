@@ -179,7 +179,7 @@ describe('resolveUsedItem — 소지품 → 착용 슬롯', () => {
   })
 })
 
-describe('isAlignmentBounced — 원본 ±100 기준(magic1.c:616·420·724)', () => {
+describe('isAlignmentBounced — 원본 ±100 기준(magic1.c:616·421·725)', () => {
   it.each([
     [OGOODO, -101, true],
     [OGOODO, -100, false],
@@ -251,5 +251,17 @@ describe('prepareItemSpell — 명령 단계 spell_fail 입력', () => {
     if (!result.ok || result.prepared.kind === 'none') throw new Error('실행 계획이 아니다')
     expect(result.prepared.caster).toMatchObject({ class: 4, level: 7 })
     expect(typeof result.prepared.caster.intBonus).toBe('number')
+  })
+})
+
+describe('성향 경계(원본 임계값)', () => {
+  // magic1.c:616·421·725 — 사용 튕김은 OGOODO 성향 < -100, OEVILO 성향 > 100. 경계값 자체는 튕기지 않는다.
+  it.each([
+    { label: 'OGOODO', flag: OGOODO, alignment: -101, bounced: true },
+    { label: 'OGOODO', flag: OGOODO, alignment: -100, bounced: false },
+    { label: 'OEVILO', flag: OEVILO, alignment: 101, bounced: true },
+    { label: 'OEVILO', flag: OEVILO, alignment: 100, bounced: false },
+  ])('$label·성향 $alignment → 튕김 $bounced', ({ flag, alignment, bounced }) => {
+    expect(isAlignmentBounced(F_SET(NO_FLAGS, flag), alignment)).toBe(bounced)
   })
 })

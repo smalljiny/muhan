@@ -235,3 +235,15 @@ describe('입력 불변 — predicate는 flags를 변형하지 않는다', () =>
     expect(flags).toBe(snapshot)
   })
 })
+
+describe('성향 경계(원본 임계값)', () => {
+  // command3.c:143·152 — 착용은 OGOODO 성향 < -50, OEVILO 성향 > 50에서 거부. 경계값 자체는 허용한다.
+  it.each([
+    { label: 'OGOODO', flag: OGOODO, alignment: -51, allowed: false },
+    { label: 'OGOODO', flag: OGOODO, alignment: -50, allowed: true },
+    { label: 'OEVILO', flag: OEVILO, alignment: 51, allowed: false },
+    { label: 'OEVILO', flag: OEVILO, alignment: 50, allowed: true },
+  ])('$label·성향 $alignment → 허용 $allowed', ({ flag, alignment, allowed }) => {
+    expect(alignmentAllowed(F_SET(EMPTY, flag), alignment)).toBe(allowed)
+  })
+})

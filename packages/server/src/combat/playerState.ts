@@ -11,7 +11,7 @@ import type { DiceSpec } from './dice.js'
  *
  * 가변 carve-out: coding-style immutability 원칙과 달리 이 객체는 **가변**이다. 전투 resolver가
  * hpCurrent/mpCurrent/nextAttackAt/nextCastAt을 in-place로 차감·갱신하고(charmList는 새 배열로 재대입),
- * 레지스트리는 그 참조를 보유한다.
+ * 몬스터 처치 성향 적립은 사망 seam이 alignment를 in-place로 대입한다. 레지스트리는 그 참조를 보유한다.
  * 조립 헬퍼(toPlayerCombatState)는 새 객체를 반환하지만(조립 자체는 불변), 반환 객체는 freeze하지
  * 않는다.
  */
@@ -65,8 +65,8 @@ export type PlayerCombatState = {
    * piety를 바꾸는 능력치 수정자가 0개라(effectiveIntelligence 선례) base가 곧 effective다.
    */
   readonly piety: number
-  /** 성향(PALADIN 성향 보정에 Story 5가 소비). */
-  readonly alignment: number
+  /** 성향 — PALADIN 보정·성향형 선공이 읽는다. 처치 적립이 사망 seam에서 in-place 대입(가변). */
+  alignment: number
   /** 무기 데미지 서술자 — 미착용이면 null(맨손 분기). mdice(weapon)은 착용 시에만 소비. */
   readonly weapon: WeaponDamage | null
   /**
@@ -114,8 +114,8 @@ export type WeaponDamage = DiceSpec & {
  *
  * armor/thaco는 반드시 computeAc/computeThaco로 파생한다(재구현 금지 — stats-core 소비).
  * base 필드는 character에서, dexterity/effectiveStrength는 effectiveContext에서, 무기는 weaponDamage에서
- * 취한다(미착용이면 null 전달). alignment는 character.alignment를 그대로 싣고(v6 required — 필드가 없는 문서는
- * backfillCharacterV6 담당), flags는 주입값을 그대로, nextAttackAt·nextCastAt은 초기값 0, charmList는 빈 배열.
+ * 취한다(미착용이면 null 전달). alignment는 character.alignment를 그대로 싣고(required, 범위 -1000..1000
+ * (스키마)), flags는 주입값을 그대로, nextAttackAt·nextCastAt은 초기값 0, charmList는 빈 배열.
  * 새 객체를 반환한다.
  *
  * @param flags P-flag hex 스냅샷. **호출부(연결 계층)가 `composeCharacterFlags(character, now)`를 계산해
@@ -148,8 +148,7 @@ export function toPlayerCombatState(
     spells: character.spells,
     realm: character.realm,
     flags,
-    // alignment는 v6에서 required로 바뀌었다 — 필드가 없는 문서는 load 직전 backfillCharacterV6가 0으로
-    // 시딩하므로 여기서 ?? 폴백을 두지 않는다(죽은 분기 제거, 폴백 출처를 backfill 한 곳으로 고정).
+    // alignment는 required, 범위 -1000..1000(스키마)이라 여기서 ?? 폴백·클램프를 두지 않는다.
     alignment: character.alignment,
     weapon: weaponDamage,
     nextAttackAt: 0,
