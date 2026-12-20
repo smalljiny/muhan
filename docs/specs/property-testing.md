@@ -34,6 +34,11 @@ packages/server/src/world/
 ├── randomSpawn.property.test.ts 스폰 seam 범위 시연.
 ├── door.property.test.ts        문 FSM totality + 사후 불변식 시연.
 └── checkExits.property.test.ts  checkExits 불변식 시연.
+
+packages/server/src/bank/
+├── bankGoldCoordinator.property.test.ts  금화 보존 property(real replset). 비-vacuity 카운터 10개.
+├── bankVault.property.test.ts            물품 보존 property(real replset). 비-vacuity 카운터 5개.
+└── bankGoldCoordinator.testutil.ts       두 property가 쓰는 하네스 헬퍼와 seed 해석 resolvePropertySeed. test-only.
 ```
 
 ### 공개 API 경계
@@ -80,6 +85,16 @@ shared·server 양쪽 테스트가 arbitrary를 **단일 shared 위치**에서 �
 시연 대상은 스폰(그룹 크기·`pickIndex`) + 문 FSM totality + `checkExits` 불변식 + `compute_ac` 범위·단조성이다. `tryMove`는 방 그래프·게이트·flee seam 등 무거운 DI 조립이 필요해 제외한다.
 
 각 시연은 tautology가 아닌 실제 SUT를 실행한다. 성공 경로 사후조건은 성공-적격 fixture에서 `result === true`를 무조건 단정해 성공 분기를 구조적으로 관측한다(vacuous 방지). 비-vacuity는 각 시연에서 불변식 경계를 일부러 뒤집어 fast-check가 shrink된 반례 + `seed`/`path`를 보고함을 확인하는 개발 시점 수동 단계로 증명한다(CI 재실행 게이트 아님). 재현은 `fc.assert(prop, { seed, path })`로 고정한다.
+
+### CI 비-vacuity 카운터
+
+property 실행 중 경로별 관측 카운터를 세어 CI에서 `≥ 1`을 단언할 때는 다음 규약을 따른다. 은행 property 두 개(`bankGoldCoordinator.property.test.ts`·`bankVault.property.test.ts`)가 이 규약을 쓴다.
+
+- **경로는 지정 시나리오로 보장한다.** 카운터마다 그 경로를 확실히 밟는 시나리오를 fast-check `examples`로 넣는다. 무작위 표본에서 경로가 나올 확률에 기대지 않는다. 이슈 #323에서 30회 1배치 기준 카운터가 0이 될 확률이 coordinator 2.25%, vault 0.5%로 측정되어 CI가 간헐 실패했다.
+- **무작위 횟수를 유지한다.** fast-check는 `examples`를 `numRuns` 안에서 먼저 소비하므로 `numRuns: <무작위 횟수> + examples.length`로 넘긴다. 같은 seed에서 무작위 부분은 examples 유무와 무관하게 같다.
+- **seed를 남긴다.** seed는 `resolvePropertySeed()`(`packages/server/src/bank/bankGoldCoordinator.testutil.ts`)로 정해 `fc.assert`에 넘기고, 비-vacuity 메시지에 `<카운터> seed=<n>`을 넣는다. `FC_SEED`가 안전 정수 범위의 정수 문자열이면 그 값을, 아니면 부호 있는 32비트 범위의 무작위 seed를 쓴다. 다른 패키지에 소비자가 생기면 `shared/property/arbitraries.testutil.ts`로 옮긴다.
+- **재현**: `FC_SEED=<n> pnpm --filter server exec vitest run <file>`. 로컬 재현 전에 `pnpm --filter shared build`를 먼저 한다(dist가 소스보다 낡으면 `ZodError`로 실패한다). tick interleaving이 비결정적이라 불변식 실패 재현은 fast-check 출력의 `seed`와 `path`를 쓴다. `FC_SEED`는 로컬 재현용이며 CI에서 고정하지 않는다.
+- examples가 경로를 놓치면 모든 seed에서 결정적으로 실패하므로 이를 확인하는 별도 CI 테스트는 두지 않는다.
 
 ## 제약사항
 

@@ -112,16 +112,16 @@ D8(병합 전 CI 재발 시 이슈 #323에 카운터 이름·run id 기록)은 �
   Refs #323
   ```
 
-### [ ] Story 3: 은행 물품 property의 비-vacuity를 examples로 보장
+### [x] Story 3: 은행 물품 property의 비-vacuity를 examples로 보장
 - **Type**: tdd
 - **Goal**: `bankVault.property.test.ts`의 비-vacuity 카운터 5개가 모든 seed에서 ≥ 1이고, 실패 메시지에 seed가 나오며, `FC_SEED`로 재현된다(Goals 1~3).
 - **Tasks**:
-  - [ ] T3.1 — Pass resolved seed to fc.assert and include it in non-vacuity messages
+  - [x] T3.1 — Pass resolved seed to fc.assert and include it in non-vacuity messages
     - `resolvePropertySeed`를 기존 `./bankGoldCoordinator.testutil.js` import에 더한다. `fc.assert(…, { numRuns: 30, seed })`.
     - 비-vacuity 단언 5줄을 Story 2와 같은 `Object.entries(stats)` 루프와 `<name> seed=<n>` 메시지로 바꾼다.
-  - [ ] T3.2 — Confirm FC_SEED=1091 fails with vaultFull and seed in the message (RED)
+  - [x] T3.2 — Confirm FC_SEED=1091 fails with vaultFull and seed in the message (RED)
     - `FC_SEED=1091 pnpm --filter server exec vitest run src/bank/bankVault.property.test.ts` → 실패, 메시지에 `vaultFull seed=1091`.
-  - [ ] T3.3 — Add EXAMPLES scenarios covering every counter and pass them to fc.assert
+  - [x] T3.3 — Add EXAMPLES scenarios covering every counter and pass them to fc.assert
     - `const EXAMPLES: ReadonlyArray<[Scenario]>`. 2개(주제별 묶음):
 
       | 이름 | seeds | fill | cmds | crash | 올리는 카운터 |
@@ -131,27 +131,28 @@ D8(병합 전 CI 재발 시 이슈 #323에 카운터 이름·run id 기록)은 �
 
     - `crash: false`로 두어 불변식 1~4 전체를 지나게 한다. 첫 시나리오 두 번째 `store 0`은 `storeTarget`이 남은 미착용 소지품(방패)을 고르므로 `storeAllNothing`이 아니라 단일 보관 한도 문구를 받는다(`ws/bankGates.ts:183`).
     - `fc.assert(…, { numRuns: 30 + EXAMPLES.length, seed, examples: [...EXAMPLES] })`와 D1 주석.
-  - [ ] T3.4 — Update the file header non-vacuity paragraph to describe examples and FC_SEED
+  - [x] T3.4 — Update the file header non-vacuity paragraph to describe examples and FC_SEED
     - 머리말 "비-vacuity:" 문단을 examples 보장·seed 메시지·`FC_SEED` 재현으로 고친다.
-  - [ ] T3.5 — Verify seed 1091 now passes and examples alone raise every counter
+  - [x] T3.5 — Verify seed 1091 now passes and examples alone raise every counter
     - `FC_SEED=1091`·`1000` 각각 통과. 하네스(공통 지침, 파일을 다시 옮겨 갱신)에서 `RANDOM_RUNS=0 BATCHES=1` → 5개 카운터 ≥ 1.
-  - [ ] T3.6 — Run the one-off 200-batch check for seeds 1000–1199
+  - [x] T3.6 — Run the one-off 200-batch check for seeds 1000–1199
     - 하네스에서 50배치씩 4개 병렬: `SEED_BASE=1000`·`1050`·`1100`·`1150`, `BATCHES=50`, `OUT`을 각각 다르게(수정 전 약 1,000초).
 - **Completion Criteria**:
-  - [ ] T3.2 RED: examples 추가 전 `FC_SEED=1091 pnpm --filter server exec vitest run src/bank/bankVault.property.test.ts`가 exit ≠ 0이고 출력에 `vaultFull seed=1091`이 있다(seed 출력 확인 겸)
-  - [ ] 수정 뒤 같은 명령(`FC_SEED=1091`)이 exit 0
-  - [ ] `FC_SEED` 없이 같은 명령이 exit 0
-  - [ ] 일회성 하네스 examples-only 실행 결과에 대해 공통 지침 판정 명령이 `1 0 1`, exit 0
-  - [ ] 일회성 하네스 200배치(4개 JSON) 결과에 대해 공통 지침 판정 명령이 `200 0 200`, exit 0(seed 1000~1199)
-  - [ ] 배치 테스트와 커밋한 테스트의 차이가 루프·입출력 래퍼뿐임을 `diff`로 확인했다
-  - [ ] 무작위 30회 유지 — `grep -n 'numRuns: 30 + EXAMPLES.length' packages/server/src/bank/bankVault.property.test.ts`가 1줄, `grep -n 'numRuns: 30 }' packages/server/src/bank/bankVault.property.test.ts`는 exit 1·출력 없음
-  - [ ] 불변식 단언(`:380-419` 블록)은 그대로다 — `git diff -U0` hunk에 그 줄의 삭제가 없다
-  - [ ] `EXAMPLES` 길이 2 — `FC_SEED` 없는 단독 실행의 vitest 소요 시간을 수정 전·후로 Story 보고서에 적었다
-  - [ ] `git diff -U0 packages/server/src/bank/bankVault.property.test.ts`의 hunk가 import·`EXAMPLES` 정의·머리말 주석·`it` 본문의 seed/`fc.assert` 옵션/비-vacuity 단언 영역뿐이다(전체 포맷 변경 없음)
-  - [ ] `pnpm --filter server type-check`와 `pnpm --filter server lint`가 exit 0
-  - [ ] `pnpm --filter server test`가 exit 0(커버리지 게이트 포함, 다른 테스트 무변경 확인)
-  - [ ] 공통 지침의 제품 코드 diff 0 명령이 exit 0, 출력 없음
-  - [ ] 일회성 하네스·결과 JSON이 저장소에 없다 — `git status --porcelain`에 측정 산출물이 나오지 않는다
+  - [x] T3.2 RED: examples 추가 전 `FC_SEED=1091 pnpm --filter server exec vitest run src/bank/bankVault.property.test.ts`가 exit ≠ 0이고 출력에 `vaultFull seed=1091`이 있다(seed 출력 확인 겸)
+  - [x] 수정 뒤 같은 명령(`FC_SEED=1091`)이 exit 0
+  - [x] `FC_SEED` 없이 같은 명령이 exit 0
+  - [x] 일회성 하네스 examples-only 실행 결과에 대해 공통 지침 판정 명령이 `1 0 1`, exit 0
+  - [x] 일회성 하네스 200배치(4개 JSON) 결과에 대해 공통 지침 판정 명령이 `200 0 200`, exit 0(seed 1000~1199)
+  - [x] 배치 테스트와 커밋한 테스트의 차이가 루프·입출력 래퍼뿐임을 `diff`로 확인했다
+  - [x] 무작위 30회 유지 — `grep -n 'numRuns: 30 + EXAMPLES.length' packages/server/src/bank/bankVault.property.test.ts`가 1줄, `grep -n 'numRuns: 30 }' packages/server/src/bank/bankVault.property.test.ts`는 exit 1·출력 없음
+  - [x] 불변식 단언(`:380-419` 블록)은 그대로다 — `git diff -U0` hunk에 그 줄의 삭제가 없다
+  - [x] `EXAMPLES` 길이 2 — `FC_SEED` 없는 단독 실행의 vitest 소요 시간을 수정 전·후로 Story 보고서에 적었다
+  - [x] `git diff -U0 packages/server/src/bank/bankVault.property.test.ts`의 hunk가 import·`EXAMPLES` 정의·머리말 주석·`it` 본문의 seed/`fc.assert` 옵션/비-vacuity 단언 영역뿐이다(전체 포맷 변경 없음)
+  - [x] `pnpm --filter server type-check`와 `pnpm --filter server lint`가 exit 0
+  - [x] `pnpm --filter server test`가 exit 0(커버리지 게이트 포함, 다른 테스트 무변경 확인)
+  - [x] 공통 지침의 제품 코드 diff 0 명령이 exit 0, 출력 없음
+  - [x] 일회성 하네스·결과 JSON이 저장소에 없다 — `git status --porcelain`에 측정 산출물이 나오지 않는다
+- **Done**: 0d2951768a9bb3b0c293c4f1e8e5f3c83d829276
 - **Commit**: `test(server): 은행 물품 property의 비-vacuity를 지정 시나리오로 보장한다`
   ```
   보관 한도 거부와 받아·금화 가산 경로를 확실히 밟는 지정 시나리오 2개를
