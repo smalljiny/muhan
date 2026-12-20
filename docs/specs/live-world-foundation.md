@@ -126,7 +126,7 @@ FSM(`sessionFsm.ts`)은 레지스트리·월드 그래프를 직접 만지지 �
 1. `liveRegistry.get(actor.characterId)` — 미등록이면 `error{internal}`(연결 격리). `currentRoom`은 **오직 레지스트리에서** 읽고 actor에서 읽지 않는다(actor에는 방 필드가 없다).
 2. `MoveActor{characterId, currentRoomId}` 조립 → `tryMove(deps, actor, direction, 'directional')`.
 3. 거부 → `error{rule_rejected, reason}`(`id`가 있으면 correlationId 반향). `tryMove`가 어떤 mutation·방송보다 먼저 bail하므로 거부 경로에서 라이브 상태와 markDirty는 불변이다.
-4. 성공 → `live.character.currentRoom`을 도착 방으로 in-place 갱신하고 `markCharacterDirty(id, live.character)`로 **전체 문서 스냅샷**을 write-behind한 뒤 `world:room` 반환. 페이로드는 필드를 손으로 열거하지 않고 `projectRoomView(arrivedRoom, resolveCharacterName)` 스프레드로 조립한다(아래 §방 뷰 변환). `exits`는 출구 **이름** 목록이다(인덱스가 아니다). 부분 스냅샷 `{currentRoom}`을 넘기지 않는 이유는 [`save-policy.md`](save-policy.md)의 `characters` 전체 문서 계약을 참조한다.
+4. 성공 → `live.character.currentRoom`을 도착 방으로 in-place 갱신하고 `markCharacterDirty(id, live.character)`로 **전체 문서 스냅샷**을 write-behind한 뒤 `world:room` 반환. 페이로드는 필드를 손으로 열거하지 않고 `projectRoomView(arrivedRoom, deps, observerId)` 스프레드로 조립한다(아래 §방 뷰 변환). `exits`는 출구 **이름** 목록이다(인덱스가 아니다). 부분 스냅샷 `{currentRoom}`을 넘기지 않는 이유는 [`save-policy.md`](save-policy.md)의 `characters` 전체 문서 계약을 참조한다.
 
 점유자 재배치·leave/join 방송·leave/enter 훅은 전부 `tryMove`가 담당한다 — 핸들러는 occupants Set을 건드리지 않는다.
 
@@ -178,7 +178,7 @@ fan-out 대상 결정은 `createRoomChannelAdapter`(발화자 현재 방의 occu
 
 ### 방 뷰 변환 (`world/roomView.ts`)
 
-`projectRoomView(room, resolveCharacterName)`가 `RoomNode`를 `world:room` 표시 페이로드로 거르는 **순수 함수**다. 기준은 [`movement-rooms.md`](movement-rooms.md) §방 표시 가시성 필터.
+`projectRoomView(room, sources, observerId)`가 `RoomNode`를 `world:room` 표시 페이로드로 거르는 **순수 함수**다. 기준은 [`movement-rooms.md`](movement-rooms.md) §방 표시 가시성 필터.
 
 진입(`sessionFsm.enterCommand`)과 이동(`handlers/move.ts`) 두 이벤트 발생 경로가 이 단일 변환을 공유해 같은 방에 대해 **동일한 페이로드**를 낸다. 두 생산자가 필드를 각자 열거하면 진입·이동 페이로드가 조용히 분기하므로, 양쪽 모두 `{ type: 'world:room', ...projectRoomView(...) }` 스프레드만 쓴다.
 

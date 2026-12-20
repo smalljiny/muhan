@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 42`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 43`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(41 → 42, 프로토콜 v42)는 #275 은행 명령 연결의 `item:bank` 명령과 `bank:list`·`bank:result`·`bank:observed` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 거부하기 때문에 올렸다.
+- 직전 bump(42 → 43, 프로토콜 v43)는 #129 방 표시 광원·실명 게이트의 `roomViewShape` 선택 필드 `obscured`(`'dark' | 'blind'`) 신설이다. `world:room`과 봐 방 결과가 같은 shape를 쓰고 variant가 `z.strictObject`라 구버전 클라가 모르는 키로 거부하며, v42 클라가 가려진 뷰를 빈 방으로 그리지 않도록 올렸다.
+- 그 전 bump(41 → 42, 프로토콜 v42)는 #275 은행 명령 연결의 `item:bank` 명령과 `bank:list`·`bank:result`·`bank:observed` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 거부하기 때문에 올렸다.
 - 그 전 bump(40 → 41, 프로토콜 v41)는 #248 PvP의 `combat:pvpAttacked`·`combat:pvpReceived`·`combat:pvpObserved` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 클라가 신규 `type`을 거부하기 때문에 올렸다.
 - 그보다 전 bump(39 → 40, 프로토콜 v40)는 #199 이동 등반 낙상의 `world:fell`·`world:fellObserved` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 클라가 신규 `type`을 거부하기 때문에 올렸다.
 - 그 전 bump(38 → 39, 프로토콜 v39)는 #202 셋째 하위 토픽(누구·사용자검색)의 `info:query` `who`·`whois` action과 `info:result` `who`·`whois` 결과 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `action`을 거부하기 때문에 올렸다.
@@ -195,7 +196,8 @@
 - `{ type: 'session:prompt', promptId: string(min 1), kind: PromptKind, options?: PromptOption[] }` — 세션 prompt 제시(T2). `promptId`로 질문을 식별하고, `kind`로 단계(`selectCharacter`/`createField`)를, `options`로 선택지를 싣는다.
 - `{ type: 'session:characterList', characters: CharacterSummary[] }` — 캐릭터 선택 화면에 보낼 와이어 전용 요약 배열(T2).
 - `{ type: 'session:entered', characterId: string(min 1) }` — 지목한 캐릭터로 월드에 입장했음을 확정하는 통지(T2).
-- `{ type: 'world:room', roomId: int(min 0), exits: string[], name: string, longDesc: string, occupants: {characterId: string(min 1), name: string(min 1)}[], items: {instanceId: string(min 1), name: string}[], creatures: {instanceId: string(min 1), name: string, level: int(min 0)}[], refresh?: true }` — 방 상태 스냅샷. 입장이나 이동에 성공하면 본인에게 1회 보낸다. 방의 몬스터가 죽으면(tick 라운드, 플레이어 공격) 그 방의 점유자에게 갱신된 스냅샷을 보낸다(공격 명령에서는 공격자 외 점유자에게, 공격자는 핸들러 반환으로 받는다). 월드 틱(배회 몬스터 등장·wander-out·scavenge)이 방을 바꾸면 그 방 점유자 전원에게 `refresh: true`를 단 스냅샷을 보낸다([`creature-spawn.md`](creature-spawn.md)). `refresh`는 플레이어 조작의 결과가 아닌 같은 방 갱신이라는 표지이며, 다른 경로는 싣지 않는다. `refresh`를 뺀 필드 묶음은 `protocol/roomView.ts`의 공용 `roomViewShape`로, 봐 방 결과(`info:result{action:'look', kind:'room'}.view`)와 같다(v38).
+- `{ type: 'world:room', roomId: int(min 0), exits: string[], name: string, longDesc: string, occupants: {characterId: string(min 1), name: string(min 1)}[], items: {instanceId: string(min 1), name: string}[], creatures: {instanceId: string(min 1), name: string, level: int(min 0)}[], refresh?: true, obscured?: 'dark' | 'blind' }` — 방 상태 스냅샷. 입장이나 이동에 성공하면 본인에게 1회 보낸다. 방의 몬스터가 죽으면(tick 라운드, 플레이어 공격) 그 방의 점유자에게 갱신된 스냅샷을 보낸다(공격 명령에서는 공격자 외 점유자에게, 공격자는 핸들러 반환으로 받는다). 월드 틱(배회 몬스터 등장·wander-out·scavenge)이 방을 바꾸면 그 방 점유자 전원에게 `refresh: true`를 단 스냅샷을 보낸다([`creature-spawn.md`](creature-spawn.md)). `refresh`는 플레이어 조작의 결과가 아닌 같은 방 갱신이라는 표지이며, 다른 경로는 싣지 않는다. `refresh`를 뺀 필드 묶음은 `protocol/roomView.ts`의 공용 `roomViewShape`로, 봐 방 결과(`info:result{action:'look', kind:'room'}.view`)와 같다(v38).
+  - `obscured`(v43, #129)는 관찰자가 어둠(`'dark'`)이나 실명(`'blind'`)으로 방을 볼 수 없다는 표지다. **있으면 `name`·`longDesc`는 빈 문자열, `exits`·`occupants`·`items`·`creatures`는 빈 배열이다**(`roomId`만 남는다). 이 불변식은 서버의 가려진 뷰 생성 함수 하나가 보장하고 스키마 refine은 두지 않는다. 클라이언트는 원문 문구(blind면 "당신은 눈이 멀어 아무것도 볼 수 없습니다."와 "너무 어두워서 볼 수가 없습니다." 두 줄, dark면 둘째 줄)만 그린다. 판정은 [`world-view.md`](world-view.md) §광원·실명 게이트를 따른다.
   - `exits`는 출구 **이름** 목록이다(인덱스가 아니며, `world:move.direction`과 같은 어휘). 문 상태(`XLOCKD`/`XCLOSD`)를 노출하지 않도록 `z.array(z.string())`을 유지한다. 잠긴 문은 이동을 시도했을 때 `error{rule_rejected}`로 답한다.
   - `name`·`longDesc`는 빈 문자열도 유효하다(각각 97방·433방). 그래서 `.min(1)`을 걸지 않고, 표시 fallback은 클라이언트가 맡는다.
   - `occupants`는 **본인을 포함**하며, 본인을 빼는 것은 클라이언트 책임이다. 수신자마다 다른 페이로드를 만들면 방 단위 fan-out 캐시를 쓸 수 없기 때문이다.
@@ -277,7 +279,7 @@
   - compare는 strictObject 하나에 `refine` 둘을 건다(판별 유니온 멤버는 같은 `action` 값을 둘 수 없다): armor면 `perClass` 키가 없고, weapon이면 `perClass` 키가 반드시 있으며(객체 또는 `null`), `perClass`가 객체면 `minLevel`은 `null`이다.
   - transient 오류를 **해제하고**(`CLEARS_TRANSIENT_ERROR` 값 `true`, `shop:list` 선례) `correlationId`를 싣지 않으며 전투 로그 대상이 아니다.
   - **봐(look, v38)**: `action: 'look'` 멤버는 `kind`로 다시 가르는 **중첩 판별 유니온**이다(Zod 4는 판별 유니온을 다른 판별 유니온의 멤버로 둘 수 있다). 세 멤버 모두 `strictObject`다.
-    - room: `{ action: 'look', kind: 'room', view: RoomView }` — `RoomView`는 `protocol/roomView.ts`의 `roomViewShape`(`roomId`·`name`·`longDesc`·`exits`·`occupants`·`items`·`creatures`)로, `world:room`도 같은 shape를 펼쳐 쓴다(와이어 불변). 인자 없는 봐와 출구 엿보기가 싣는다.
+    - room: `{ action: 'look', kind: 'room', view: RoomView }` — `RoomView`는 `protocol/roomView.ts`의 `roomViewShape`(`roomId`·`name`·`longDesc`·`exits`·`occupants`·`items`·`creatures`, 선택 `obscured`)로, `world:room`도 같은 shape를 펼쳐 쓴다(와이어 불변). 인자 없는 봐와 출구 엿보기가 싣는다.
     - item: `{ action: 'look', kind: 'item', name: string(min 1), description: string, goodGlow: bool, evilGlow: bool, contents: string[] | null, weaponClass: 'sharp'|'thrust'|'blunt'|'pole'|'missile'|null, condition: 'broken'|'worn'|null }`
     - creature: `{ action: 'look', kind: 'creature', subject: 'monster'|'self'|'player', name: string(min 1), mirror: bool, male: bool, description: string, glow: 'red'|'blue'|null, wound: 'light'|'several'|'many'|'serious'|'dying'|null, angry: bool, fighting: { you: true } | { name: string(min 1) } | null, consider: int(−4..4) | null, equipment: { slot: int(0..19), name: string }[] }` — `refine` 하나: `consider === null` ⇔ `subject === 'player'`. subject별 나머지 조합(self의 `angry=false` 등)은 서버가 보장한다.
     - 판정 순서와 문구는 [`info-commands.md`](info-commands.md) §봐가 기준이다.
@@ -738,6 +740,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 39→40: #199 `world:fell`·`world:fellObserved` 이벤트 신설
   - 40→41: #248 PvP `combat:pvpAttacked`·`combat:pvpReceived`·`combat:pvpObserved` 이벤트 신설
   - 41→42: #275 `item:bank` 명령, `bank:list`·`bank:result`·`bank:observed` 이벤트
+  - 42→43: #129 `roomViewShape` 선택 필드 `obscured`(`world:room`·봐 방 결과)
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.

@@ -1,12 +1,11 @@
 import type { Character, ClientCommand, ItemInstance, RoomNode } from 'shared'
+import type { RoomViewSources } from '../../world/roomView.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
 import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { EntryLogger } from '../../world/liveCharacterEntry.js'
-import type { ResolveCharacterName } from '../../world/roomTargetResolvers.js'
-import type { ResolveActorFlags } from '../../world/occupantVisibility.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { pickupMoney } from '../../economy/moneyService.js'
 import { resolveGet } from '../../items/get.js'
@@ -39,16 +38,13 @@ import { resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
  * **같은 인스턴스**다(#3). `sendToRoom`은 수신자별 실패를 삼키지만, 핸들러는 그래도 하위 단계별로 격리한다.
  * `logger`는 그 격리 로그용이다.
  */
-export interface GetHandlerDeps {
+export interface GetHandlerDeps extends RoomViewSources {
   readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
   readonly resolveRoom: (characterId: string) => RoomNode | undefined
   readonly now: () => number
   readonly markCharacterDirty: MarkCharacterDirty
   readonly markObjectDirty: MarkObjectDirty
   readonly newObjectId: () => string
-  readonly resolveCharacterName: ResolveCharacterName
-  /** 방 뷰 점유자 은신·투명 판정용 캐릭터 flags 리졸버(PHIDDN·PINVIS·관찰자 PDINVI) — 본인·관찰자 방 뷰를 받는 사람 기준으로 투영한다(#247). */
-  readonly resolveActorFlags: ResolveActorFlags
   readonly sendToRoom: SendToRoom
   /** 은신 해제 헬퍼(#247) — 지목 검증 뒤 판정 전에 줍는 사람의 은신을 푼다. 다른 해제 지점과 같은 참조다(#3). */
   readonly releaseStealth: ReleaseStealth

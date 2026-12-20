@@ -1,15 +1,14 @@
 import type { RoomNode, ServerEvent } from 'shared'
+import type { RoomViewSources } from '../../world/roomView.js'
 import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { EntryLogger } from '../../world/liveCharacterEntry.js'
 import type {
-  ResolveCharacterName,
   RoomCreatureByIdResolver,
   RoomCreatureResolver,
   RoomPlayerByIdResolver,
   RoomPlayerResolver,
 } from '../../world/roomTargetResolvers.js'
-import type { ResolveActorFlags } from '../../world/occupantVisibility.js'
 import type { CombatRegistry } from '../../combat/combatRegistry.js'
 import type { CreatureLedgers } from '../../combat/creatureLedgers.js'
 import type { CombatRng } from '../../combat/dice.js'
@@ -53,7 +52,7 @@ import type { PvpAttackDeps } from '../pvpWiring.js'
  * 삼키고 **던지지 않는다**. `logger`는 관찰자 전송 하위 단계(2a·2b)를 격리할 때 남기는 error 로거로, wiring의
  * 묶음 logger를 그대로 받는다. 핸들러는 이를 `safeLogError`로 감싸 로깅 실패도 삼킨다.
  */
-export interface AttackHandlerDeps extends DeathSeams {
+export interface AttackHandlerDeps extends DeathSeams, RoomViewSources {
   readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register' | 'list'>
   readonly combatRegistry: Pick<CombatRegistry, 'get' | 'register'>
   readonly resolveRoom: (characterId: string) => RoomNode | undefined
@@ -61,9 +60,6 @@ export interface AttackHandlerDeps extends DeathSeams {
   readonly resolveRoomCreatureById: RoomCreatureByIdResolver
   readonly resolveRoomPlayer: RoomPlayerResolver
   readonly resolveRoomPlayerById: RoomPlayerByIdResolver
-  readonly resolveCharacterName: ResolveCharacterName
-  /** 방 뷰 점유자 은신·투명 판정용 캐릭터 flags 리졸버(PHIDDN·PINVIS·관찰자 PDINVI) — 본인 사망 방 뷰·관찰자 2b가 관찰자 기준으로 투영한다(#247). */
-  readonly resolveActorFlags: ResolveActorFlags
   readonly now: () => number
   readonly rng: CombatRng
   readonly ledgers: CreatureLedgers

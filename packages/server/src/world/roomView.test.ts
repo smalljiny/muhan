@@ -1,13 +1,22 @@
 import { describe, it, expect, expectTypeOf, vi } from 'vitest'
 import type { ServerEvent } from 'shared'
+import type { ResolveActorFlags } from './occupantVisibility.js'
 import { XSECRT, XINVIS, XNOSEE, XLOCKD } from './door.js'
-import { OHIDDN, OSCENE, OINVIS, MHIDDN, MINVIS, MPERMT } from './hexFlags.js'
 import {
-  createRoomViewProjector,
-  projectRoomView,
-  type OccupantVisibility,
-  type RoomView,
-} from './roomView.js'
+  OHIDDN,
+  OSCENE,
+  OINVIS,
+  MHIDDN,
+  MINVIS,
+  MPERMT,
+  PBLIND,
+  PHIDDN,
+  PINVIS,
+} from './hexFlags.js'
+import { ELF } from '../items/flags.js'
+import { RDARKN, RDARKR } from './roomFlags.js'
+import type { SightTraits } from './roomSight.js'
+import { createRoomViewProjector, projectRoomView, type RoomView } from './roomView.js'
 import {
   HIDDEN_FLAGS,
   NO_FLAGS,
@@ -17,6 +26,8 @@ import {
   makeItem,
   makeCreature,
   makeRoom,
+  makeRoomViewSources,
+  roomFlags,
 } from './roomFixtures.testutil.js'
 
 /**
@@ -27,16 +38,25 @@ import {
  * 헬퍼로 만든다(roomFixtures.testutil.ts) — 바이트 오프셋 실수를 원천 차단한다.
  */
 
+/** 이름 리졸버·flags 리졸버로 방 뷰 입력 묶음을 만든다(시야 입력은 기본값). */
+const sourcesOf = (
+  resolveCharacterName: (characterId: string) => string | undefined,
+  resolveActorFlags: ResolveActorFlags,
+) => makeRoomViewSources({ resolveCharacterName, resolveActorFlags })
+
 /** 모든 characterId를 `이름:<id>`로 해석하는 기본 리졸버. */
 const resolveAll = (characterId: string): string => `이름:${characterId}`
 
-/** 숨은 점유자가 없는 기본 가시성 — 기존 필터 케이스의 관찰자. */
-const NONE_HIDDEN: OccupantVisibility = { observerId: 'observer', resolveActorFlags: () => '' }
+/** 기본 관찰자 — 숨은 점유자가 없는 기존 필터 케이스의 관찰자. */
+const OBSERVER = 'observer'
 
-/** `hiddenIds`에 든 점유자를 숨은(PHIDDN) 것으로 보는 관찰자 가시성. */
-function visibilityFor(observerId: string, ...hiddenIds: string[]): OccupantVisibility {
+/** 점유자 flags 없음. */
+const NO_HIDDEN: ResolveActorFlags = () => ''
+
+/** `hiddenIds`에 든 점유자를 숨은(PHIDDN) 것으로 보는 flags 리졸버. */
+function hiddenFlags(...hiddenIds: string[]): ResolveActorFlags {
   const hidden = new Set(hiddenIds)
-  return { observerId, resolveActorFlags: (id) => (hidden.has(id) ? HIDDEN_FLAGS : '') }
+  return (id) => (hidden.has(id) ? HIDDEN_FLAGS : '')
 }
 
 describe('projectRoomView — 비필터 방 전량 변환', () => {
@@ -49,7 +69,7 @@ describe('projectRoomView — 비필터 방 전량 변환', () => {
       creatures: [makeCreature('42:m0', '좀도둑'), makeCreature('42:m1', '들쥐')],
     })
 
-    const view = projectRoomView(room, resolveAll, NONE_HIDDEN)
+    const view = projectRoomView(room, sourcesOf(resolveAll, NO_HIDDEN), OBSERVER)
 
     expect(view).toEqual({
       roomId: 42,
@@ -74,7 +94,7 @@ describe('projectRoomView — 비필터 방 전량 변환', () => {
   it('shortDesc를 싣지 않는다(2341방 중 2327방이 빈 문자열 — 스펙 §3.1)', () => {
     const room = makeRoom({ shortDesc: '싣지 않을 값' })
 
-    const view = projectRoomView(room, resolveAll, NONE_HIDDEN)
+    const view = projectRoomView(room, sourcesOf(resolveAll, NO_HIDDEN), OBSERVER)
 
     expect(view).not.toHaveProperty('shortDesc')
   })
@@ -82,7 +102,7 @@ describe('projectRoomView — 비필터 방 전량 변환', () => {
   it('필터에 걸리지 않는 출구 플래그(XLOCKD)는 제외하지 않는다', () => {
     const room = makeRoom({ exits: [makeExit('문', exitFlags(XLOCKD))] })
 
-    expect(projectRoomView(room, resolveAll, NONE_HIDDEN).exits).toEqual(['문'])
+    expect(projectRoomView(room, sourcesOf(resolveAll, NO_HIDDEN), OBSERVER).exits).toEqual(['문'])
   })
 
   it('필터에 걸리지 않는 몬스터 플래그(MPERMT)는 제외하지 않는다', () => {
@@ -90,7 +110,7 @@ describe('projectRoomView — 비필터 방 전량 변환', () => {
       creatures: [makeCreature('1:m0', '고정몹', { flags: flagsHex(MPERMT) })],
     })
 
-    expect(projectRoomView(room, resolveAll, NONE_HIDDEN).creatures).toEqual([
+    expect(projectRoomView(room, sourcesOf(resolveAll, NO_HIDDEN), OBSERVER).creatures).toEqual([
       { instanceId: '1:m0', name: '고정몹', level: 3 },
     ])
   })
@@ -106,7 +126,7 @@ describe('projectRoomView — 출구 가시성 필터', () => {
       exits: [makeExit('동'), makeExit('비밀문', exitFlags(bit))],
     })
 
-    expect(projectRoomView(room, resolveAll, NONE_HIDDEN).exits).toEqual(['동'])
+    expect(projectRoomView(room, sourcesOf(resolveAll, NO_HIDDEN), OBSERVER).exits).toEqual(['동'])
   })
 
   it('여러 가시성 비트가 겹친 출구를 제외한다', () => {
@@ -114,7 +134,7 @@ describe('projectRoomView — 출구 가시성 필터', () => {
       exits: [makeExit('비밀문', exitFlags(XSECRT, XINVIS, XNOSEE)), makeExit('서')],
     })
 
-    expect(projectRoomView(room, resolveAll, NONE_HIDDEN).exits).toEqual(['서'])
+    expect(projectRoomView(room, sourcesOf(resolveAll, NO_HIDDEN), OBSERVER).exits).toEqual(['서'])
   })
 })
 
@@ -128,7 +148,7 @@ describe('projectRoomView — 아이템 가시성 필터', () => {
       items: [makeItem('1:0', '동전'), makeItem('1:1', '숨긴 열쇠', flagsHex(bit))],
     })
 
-    expect(projectRoomView(room, resolveAll, NONE_HIDDEN).items).toEqual([
+    expect(projectRoomView(room, sourcesOf(resolveAll, NO_HIDDEN), OBSERVER).items).toEqual([
       { instanceId: '1:0', name: '동전' },
     ])
   })
@@ -138,7 +158,7 @@ describe('projectRoomView — 아이템 가시성 필터', () => {
       items: [makeItem('1:0', '상자', NO_FLAGS, [makeItem('1:0.0', '보석')])],
     })
 
-    expect(projectRoomView(room, resolveAll, NONE_HIDDEN).items).toEqual([
+    expect(projectRoomView(room, sourcesOf(resolveAll, NO_HIDDEN), OBSERVER).items).toEqual([
       { instanceId: '1:0', name: '상자' },
     ])
   })
@@ -156,7 +176,7 @@ describe('projectRoomView — 몬스터 가시성·생존 필터', () => {
       ],
     })
 
-    expect(projectRoomView(room, resolveAll, NONE_HIDDEN).creatures).toEqual([
+    expect(projectRoomView(room, sourcesOf(resolveAll, NO_HIDDEN), OBSERVER).creatures).toEqual([
       { instanceId: '1:m0', name: '들쥐', level: 3 },
     ])
   })
@@ -169,7 +189,7 @@ describe('projectRoomView — 몬스터 가시성·생존 필터', () => {
       creatures: [makeCreature('1:m0', '들쥐'), makeCreature('1:m1', '시체', { hpcur })],
     })
 
-    expect(projectRoomView(room, resolveAll, NONE_HIDDEN).creatures).toEqual([
+    expect(projectRoomView(room, sourcesOf(resolveAll, NO_HIDDEN), OBSERVER).creatures).toEqual([
       { instanceId: '1:m0', name: '들쥐', level: 3 },
     ])
   })
@@ -177,7 +197,7 @@ describe('projectRoomView — 몬스터 가시성·생존 필터', () => {
   it('hpcur = 1 몬스터는 그대로 싣는다(경계값)', () => {
     const room = makeRoom({ creatures: [makeCreature('1:m0', '빈사 들쥐', { hpcur: 1 })] })
 
-    expect(projectRoomView(room, resolveAll, NONE_HIDDEN).creatures).toEqual([
+    expect(projectRoomView(room, sourcesOf(resolveAll, NO_HIDDEN), OBSERVER).creatures).toEqual([
       { instanceId: '1:m0', name: '빈사 들쥐', level: 3 },
     ])
   })
@@ -188,7 +208,7 @@ describe('projectRoomView — 점유자 이름 해석', () => {
     const room = makeRoom({ occupants: new Set(['c1', 'ghost', 'c2']) })
     const resolve = (id: string): string | undefined => (id === 'ghost' ? undefined : `이름:${id}`)
 
-    expect(projectRoomView(room, resolve, NONE_HIDDEN).occupants).toEqual([
+    expect(projectRoomView(room, sourcesOf(resolve, NO_HIDDEN), OBSERVER).occupants).toEqual([
       { characterId: 'c1', name: '이름:c1' },
       { characterId: 'c2', name: '이름:c2' },
     ])
@@ -198,7 +218,7 @@ describe('projectRoomView — 점유자 이름 해석', () => {
     const room = makeRoom({ occupants: new Set(['c1', 'nameless']) })
     const resolve = (id: string): string | undefined => (id === 'nameless' ? '' : `이름:${id}`)
 
-    expect(projectRoomView(room, resolve, NONE_HIDDEN).occupants).toEqual([
+    expect(projectRoomView(room, sourcesOf(resolve, NO_HIDDEN), OBSERVER).occupants).toEqual([
       { characterId: 'c1', name: '이름:c1' },
     ])
   })
@@ -206,7 +226,7 @@ describe('projectRoomView — 점유자 이름 해석', () => {
   it('본인 characterId도 제외하지 않는다 — 제외는 클라이언트 책임(스펙 §4)', () => {
     const room = makeRoom({ occupants: new Set(['self', 'other']) })
 
-    expect(projectRoomView(room, resolveAll, NONE_HIDDEN).occupants).toEqual([
+    expect(projectRoomView(room, sourcesOf(resolveAll, NO_HIDDEN), OBSERVER).occupants).toEqual([
       { characterId: 'other', name: '이름:other' },
       { characterId: 'self', name: '이름:self' },
     ])
@@ -217,7 +237,11 @@ describe('projectRoomView — 점유자 이름 해석', () => {
     const room = makeRoom({ occupants: new Set(['early', 'self', 'late']) })
 
     expect(
-      projectRoomView(room, (id) => names[id], { ...NONE_HIDDEN, observerId: 'self' }).occupants,
+      projectRoomView(
+        room,
+        sourcesOf((id) => names[id], NO_HIDDEN),
+        'self',
+      ).occupants,
     ).toEqual([
       { characterId: 'self', name: '타이' },
       { characterId: 'late', name: '테스토스' },
@@ -226,7 +250,9 @@ describe('projectRoomView — 점유자 이름 해석', () => {
   })
 
   it('점유자가 없으면 빈 배열을 싣는다', () => {
-    expect(projectRoomView(makeRoom(), resolveAll, NONE_HIDDEN).occupants).toEqual([])
+    expect(
+      projectRoomView(makeRoom(), sourcesOf(resolveAll, NO_HIDDEN), OBSERVER).occupants,
+    ).toEqual([])
   })
 })
 
@@ -234,7 +260,7 @@ describe('projectRoomView — 점유자 은신 필터(PHIDDN, D8)', () => {
   it('숨은 점유자를 다른 관찰자의 뷰에서 뺀다', () => {
     const room = makeRoom({ occupants: new Set(['a', 'b']) })
 
-    expect(projectRoomView(room, resolveAll, visibilityFor('b', 'a')).occupants).toEqual([
+    expect(projectRoomView(room, sourcesOf(resolveAll, hiddenFlags('a')), 'b').occupants).toEqual([
       { characterId: 'b', name: '이름:b' },
     ])
   })
@@ -242,7 +268,7 @@ describe('projectRoomView — 점유자 은신 필터(PHIDDN, D8)', () => {
   it('관찰자 본인이 숨어 있으면 본인 뷰에는 본인을 남긴다', () => {
     const room = makeRoom({ occupants: new Set(['a', 'b']) })
 
-    expect(projectRoomView(room, resolveAll, visibilityFor('a', 'a')).occupants).toEqual([
+    expect(projectRoomView(room, sourcesOf(resolveAll, hiddenFlags('a')), 'a').occupants).toEqual([
       { characterId: 'a', name: '이름:a' },
       { characterId: 'b', name: '이름:b' },
     ])
@@ -251,7 +277,7 @@ describe('projectRoomView — 점유자 은신 필터(PHIDDN, D8)', () => {
   it('숨지 않은 점유자는 순서 그대로 싣는다', () => {
     const room = makeRoom({ occupants: new Set(['a', 'h', 'b', 'c']) })
 
-    expect(projectRoomView(room, resolveAll, visibilityFor('c', 'h')).occupants).toEqual([
+    expect(projectRoomView(room, sourcesOf(resolveAll, hiddenFlags('h')), 'c').occupants).toEqual([
       { characterId: 'a', name: '이름:a' },
       { characterId: 'b', name: '이름:b' },
       { characterId: 'c', name: '이름:c' },
@@ -262,7 +288,7 @@ describe('projectRoomView — 점유자 은신 필터(PHIDDN, D8)', () => {
     const room = makeRoom({ occupants: new Set(['a', 'b']) })
 
     expect(
-      projectRoomView(room, resolveAll, visibilityFor('outsider', 'a', 'b')).occupants,
+      projectRoomView(room, sourcesOf(resolveAll, hiddenFlags('a', 'b')), 'outsider').occupants,
     ).toEqual([])
   })
 
@@ -274,8 +300,8 @@ describe('projectRoomView — 점유자 은신 필터(PHIDDN, D8)', () => {
       creatures: [makeCreature('1:m0', '들쥐'), makeCreature('1:m1', '시체', { hpcur: 0 })],
     })
 
-    const hiddenView = projectRoomView(room, resolveAll, visibilityFor('b', 'a'))
-    const plainView = projectRoomView(room, resolveAll, NONE_HIDDEN)
+    const hiddenView = projectRoomView(room, sourcesOf(resolveAll, hiddenFlags('a')), 'b')
+    const plainView = projectRoomView(room, sourcesOf(resolveAll, NO_HIDDEN), OBSERVER)
 
     expect({ ...hiddenView, occupants: [] }).toEqual({ ...plainView, occupants: [] })
   })
@@ -286,11 +312,11 @@ describe('projectRoomView — 점유자 은신 필터(PHIDDN, D8)', () => {
 
     projectRoomView(
       room,
-      (id) => {
+      sourcesOf((id) => {
         resolved.push(id)
         return `이름:${id}`
-      },
-      visibilityFor('b', 'a'),
+      }, hiddenFlags('a')),
+      'b',
     )
 
     expect(resolved).toEqual(['b'])
@@ -312,13 +338,14 @@ describe('createRoomViewProjector — 전송 1회 캐시', () => {
       creatures: [makeCreature('1:m0', '들쥐')],
     })
     const hidden = new Set(['h1', 'h2'])
-    const project = createRoomViewProjector(room, resolveAll, (id) =>
-      hidden.has(id) ? HIDDEN_FLAGS : '',
+    const project = createRoomViewProjector(
+      room,
+      sourcesOf(resolveAll, (id) => (hidden.has(id) ? HIDDEN_FLAGS : '')),
     )
 
     for (const observerId of [...ids, 'outsider']) {
       expect(project(observerId)).toEqual(
-        projectRoomView(room, resolveAll, visibilityFor(observerId, 'h1', 'h2')),
+        projectRoomView(room, sourcesOf(resolveAll, hiddenFlags('h1', 'h2')), observerId),
       )
     }
   })
@@ -326,7 +353,7 @@ describe('createRoomViewProjector — 전송 1회 캐시', () => {
   it('점유자 은신 판정은 관찰자 수와 무관하게 점유자당 1회다', () => {
     const room = makeRoom({ occupants: new Set(ids) })
     const resolveActorFlags = vi.fn((id: string) => (id.startsWith('h') ? HIDDEN_FLAGS : ''))
-    const project = createRoomViewProjector(room, resolveAll, resolveActorFlags)
+    const project = createRoomViewProjector(room, sourcesOf(resolveAll, resolveActorFlags))
 
     for (const observerId of ids) project(observerId)
 
@@ -336,8 +363,9 @@ describe('createRoomViewProjector — 전송 1회 캐시', () => {
   it('점유자 이름은 1회씩, 숨은 점유자 이름은 본인 뷰를 만들 때만 해석한다', () => {
     const room = makeRoom({ occupants: new Set(ids) })
     const resolve = vi.fn((id: string) => `이름:${id}`)
-    const project = createRoomViewProjector(room, resolve, (id) =>
-      id.startsWith('h') ? HIDDEN_FLAGS : '',
+    const project = createRoomViewProjector(
+      room,
+      sourcesOf(resolve, (id) => (id.startsWith('h') ? HIDDEN_FLAGS : '')),
     )
 
     for (const observerId of ['a', 'b', 'c']) project(observerId)
@@ -353,7 +381,7 @@ describe('createRoomViewProjector — 전송 1회 캐시', () => {
     const resolveActorFlags = vi.fn(() => '')
     const resolve = vi.fn(resolveAll)
 
-    createRoomViewProjector(room, resolve, resolveActorFlags)
+    createRoomViewProjector(room, sourcesOf(resolve, resolveActorFlags))
 
     expect(resolveActorFlags).not.toHaveBeenCalled()
     expect(resolve).not.toHaveBeenCalled()
@@ -366,21 +394,25 @@ describe('createRoomViewProjector — 전송 1회 캐시', () => {
       if (fail) throw new Error('boom')
       return ''
     })
-    const project = createRoomViewProjector(room, resolveAll, resolveActorFlags)
+    const project = createRoomViewProjector(room, sourcesOf(resolveAll, resolveActorFlags))
 
     expect(() => project('x')).toThrow('boom')
     fail = false
     expect(project('y').occupants).toEqual([{ characterId: 'a', name: '이름:a' }])
-    expect(resolveActorFlags).toHaveBeenCalledTimes(2)
+    // x(던짐, 기억 안 함)·y(관찰자 시야 판정)·a(점유자 판정) — 던진 x는 캐시에 남지 않는다.
+    expect(resolveActorFlags).toHaveBeenCalledTimes(3)
   })
 
-  it('관찰자 본인의 은신 판정은 건너뛴다(본인 판정 실패가 본인 뷰를 막지 않는다)', () => {
+  it('관찰자 본인 flags 합성이 던지면 그 관찰자 호출이 던진다(시야 판정이 관찰자 flags를 늘 읽는다)', () => {
     const room = makeRoom({ occupants: new Set(['a']) })
-    const project = createRoomViewProjector(room, resolveAll, () => {
-      throw new Error('boom')
-    })
+    const project = createRoomViewProjector(
+      room,
+      sourcesOf(resolveAll, () => {
+        throw new Error('boom')
+      }),
+    )
 
-    expect(project('a').occupants).toEqual([{ characterId: 'a', name: '이름:a' }])
+    expect(() => project('a')).toThrow('boom')
   })
 })
 
@@ -388,7 +420,7 @@ describe('projectRoomView — 원본 값 보존', () => {
   it('빈 name·빈 longDesc를 그대로 통과시킨다(표시 fallback은 클라 책임)', () => {
     const room = makeRoom({ name: '', longDesc: '' })
 
-    const view = projectRoomView(room, resolveAll, NONE_HIDDEN)
+    const view = projectRoomView(room, sourcesOf(resolveAll, NO_HIDDEN), OBSERVER)
 
     expect(view.name).toBe('')
     expect(view.longDesc).toBe('')
@@ -403,7 +435,11 @@ describe('projectRoomView — 원본 값 보존', () => {
     })
     const before = structuredClone(room)
 
-    projectRoomView(room, (id) => (id === 'ghost' ? undefined : `이름:${id}`), NONE_HIDDEN)
+    projectRoomView(
+      room,
+      sourcesOf((id) => (id === 'ghost' ? undefined : `이름:${id}`), NO_HIDDEN),
+      OBSERVER,
+    )
 
     expect(room).toEqual(before)
   })
@@ -411,7 +447,7 @@ describe('projectRoomView — 원본 값 보존', () => {
   it('산출 배열이 입력 배열과 동일 참조가 아니다', () => {
     const room = makeRoom({ exits: [makeExit('동')] })
 
-    const view = projectRoomView(room, resolveAll, NONE_HIDDEN)
+    const view = projectRoomView(room, sourcesOf(resolveAll, NO_HIDDEN), OBSERVER)
 
     expect(view.exits).not.toBe(room.exits)
     expect(view.items).not.toBe(room.items)
@@ -424,5 +460,184 @@ describe('RoomView 타입', () => {
     expectTypeOf<RoomView>().toEqualTypeOf<
       Omit<Extract<ServerEvent, { type: 'world:room' }>, 'type' | 'refresh'>
     >()
+  })
+})
+
+/**
+ * 시야 게이트(스펙 §3.3 "투영기 안의 순서", D8·D9·D11) — 관찰자마다 `judgeSight`를 돌려 `clear`가 아니면
+ * 점유자를 해석하지 않고 내용이 빈 가려진 뷰를 낸다. 방 어둠·`anyOccupantLit`은 투영기당 1회다.
+ */
+describe('createRoomViewProjector — 시야 게이트', () => {
+  const NO_LIGHT: SightTraits = { race: 0, charClass: 0, hasLight: false }
+  const LIT: SightTraits = { race: 0, charClass: 0, hasLight: true }
+  const ELF_TRAITS: SightTraits = { race: ELF, charClass: 0, hasLight: false }
+  const BLIND_FLAGS = flagsHex(PBLIND)
+
+  /** 내용이 다 찬 어두운 방(RDARKR) — 가려진 뷰가 모든 내용을 비우는지 보인다. */
+  function darkRoom(occupants: string[], flags = roomFlags(RDARKR)) {
+    return makeRoom({
+      roomId: 42,
+      flags,
+      exits: [makeExit('동')],
+      items: [makeItem('42:0', '동전')],
+      creatures: [makeCreature('42:m0', '들쥐')],
+      occupants: new Set(occupants),
+    })
+  }
+
+  const obscuredOf = (obscured: 'dark' | 'blind'): RoomView => ({
+    roomId: 42,
+    name: '',
+    longDesc: '',
+    exits: [],
+    occupants: [],
+    items: [],
+    creatures: [],
+    obscured,
+  })
+
+  it('빛 없는 어두운 방의 관찰자는 내용이 모두 빈 dark 가려진 뷰를 받는다(roomId는 남긴다)', () => {
+    const project = createRoomViewProjector(darkRoom(['me', 'a']), makeRoomViewSources())
+
+    expect(project('me')).toEqual(obscuredOf('dark'))
+  })
+
+  it('실명 관찰자는 밝은 방에서도 blind 가려진 뷰를 받는다', () => {
+    const room = darkRoom(['me', 'a'], roomFlags())
+    const sources = makeRoomViewSources({
+      resolveActorFlags: (id) => (id === 'me' ? BLIND_FLAGS : ''),
+    })
+
+    expect(projectRoomView(room, sources, 'me')).toEqual(obscuredOf('blind'))
+    expect(projectRoomView(room, sources, 'a').name).toBe('작은 방')
+  })
+
+  it('실명 관찰자는 빛이 있는 어두운 방에서도 blind다', () => {
+    const sources = makeRoomViewSources({
+      resolveActorFlags: (id) => (id === 'me' ? BLIND_FLAGS : ''),
+      resolveSightTraits: () => LIT,
+    })
+
+    expect(projectRoomView(darkRoom(['me', 'a']), sources, 'me').obscured).toBe('blind')
+  })
+
+  it.each([
+    ['dark', '', NO_LIGHT],
+    ['blind', BLIND_FLAGS, LIT],
+  ] as const)(
+    '가려진(%s) 관찰자에 대해 이름과 점유자 flags를 읽지 않는다(관찰자 본인 flags만 읽는다)',
+    (obscured, observerFlags, traits) => {
+      const resolveCharacterName = vi.fn(resolveAll)
+      const resolveActorFlags = vi.fn((id: string) => (id === 'me' ? observerFlags : ''))
+      const project = createRoomViewProjector(
+        darkRoom(['a', 'me', 'b']),
+        makeRoomViewSources({
+          resolveCharacterName,
+          resolveActorFlags,
+          resolveSightTraits: () => (obscured === 'blind' ? traits : NO_LIGHT),
+        }),
+      )
+
+      expect(project('me').obscured).toBe(obscured)
+      expect(resolveCharacterName).not.toHaveBeenCalled()
+      expect(resolveActorFlags.mock.calls.map(([id]) => id)).toEqual(['me'])
+    },
+  )
+
+  it('같은 투영기에서 엘프 관찰자는 clear, 인간 관찰자는 dark다', () => {
+    const project = createRoomViewProjector(
+      darkRoom(['elf', 'human']),
+      makeRoomViewSources({
+        resolveCharacterName: resolveAll,
+        resolveSightTraits: (id) => (id === 'elf' ? ELF_TRAITS : NO_LIGHT),
+      }),
+    )
+
+    const elfView = project('elf')
+    expect(elfView.obscured).toBeUndefined()
+    expect(elfView).toMatchObject({ name: '작은 방', exits: ['동'] })
+    expect(elfView.occupants.map((o) => o.characterId).sort()).toEqual(['elf', 'human'])
+    expect(project('human')).toEqual(obscuredOf('dark'))
+  })
+
+  it('어두운 방에서 다른 점유자의 빛으로 본다 — 그 점유자가 은신·투명이어도(D9)', () => {
+    const project = createRoomViewProjector(
+      darkRoom(['me', 'torch']),
+      makeRoomViewSources({
+        resolveCharacterName: resolveAll,
+        resolveActorFlags: (id) => (id === 'torch' ? flagsHex(PHIDDN, PINVIS) : ''),
+        resolveSightTraits: (id) => (id === 'torch' ? LIT : NO_LIGHT),
+      }),
+    )
+
+    const view = project('me')
+    expect(view.obscured).toBeUndefined()
+    expect(view.name).toBe('작은 방')
+    // 빛은 세지만 목록에는 여전히 은신·투명 필터가 적용된다.
+    expect(view.occupants).toEqual([{ characterId: 'me', name: '이름:me' }])
+  })
+
+  it('RDARKN 방은 밤(22시)에만 가리고 낮(12시)에는 그대로 보인다', () => {
+    const room = darkRoom(['me'], roomFlags(RDARKN))
+
+    expect(projectRoomView(room, makeRoomViewSources({ currentHour: () => 22 }), 'me')).toEqual(
+      obscuredOf('dark'),
+    )
+    expect(
+      projectRoomView(room, makeRoomViewSources({ currentHour: () => 12 }), 'me').obscured,
+    ).toBeUndefined()
+  })
+
+  it('게임 시각·점유자 시야 특성·anyOccupantLit은 관찰자 수와 무관하게 투영기당 1회 계산한다', () => {
+    // x는 관찰자가 아닌 점유자다 — 그 hasLight를 읽는 곳은 anyOccupantLit뿐이라 읽은 횟수가 계산 횟수다.
+    let xLightReads = 0
+    const xTraits: SightTraits = {
+      race: 0,
+      charClass: 0,
+      get hasLight() {
+        xLightReads += 1
+        return false
+      },
+    }
+    const currentHour = vi.fn(() => 12)
+    const resolveSightTraits = vi.fn((id: string) => (id === 'x' ? xTraits : NO_LIGHT))
+    const project = createRoomViewProjector(
+      darkRoom(['a', 'b', 'c', 'x']),
+      makeRoomViewSources({ currentHour, resolveSightTraits }),
+    )
+    expect(currentHour).not.toHaveBeenCalled()
+
+    for (const observerId of ['a', 'b', 'c']) expect(project(observerId).obscured).toBe('dark')
+
+    expect(currentHour).toHaveBeenCalledTimes(1)
+    expect(resolveSightTraits.mock.calls.map(([id]) => id).sort()).toEqual(['a', 'b', 'c', 'x'])
+    expect(xLightReads).toBe(1)
+  })
+
+  it('밝은 방에서는 시야 특성을 읽지 않는다(어두운 방에서만 빛을 본다)', () => {
+    const resolveSightTraits = vi.fn(() => NO_LIGHT)
+    const project = createRoomViewProjector(
+      darkRoom(['a', 'b'], roomFlags()),
+      makeRoomViewSources({ resolveSightTraits }),
+    )
+
+    project('a')
+    project('b')
+
+    expect(resolveSightTraits).not.toHaveBeenCalled()
+  })
+
+  it('가려진 뷰는 같은 종류끼리 투영기 안에서 같은 참조다', () => {
+    const project = createRoomViewProjector(
+      darkRoom(['a', 'b', 'p', 'q']),
+      makeRoomViewSources({
+        resolveActorFlags: (id) => (id === 'p' || id === 'q' ? BLIND_FLAGS : ''),
+      }),
+    )
+
+    expect(project('a')).toBe(project('b'))
+    expect(project('p')).toBe(project('q'))
+    expect(project('a')).not.toBe(project('p'))
+    expect(project('p')).toEqual(obscuredOf('blind'))
   })
 })

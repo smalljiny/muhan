@@ -9,6 +9,8 @@
  * 상점 방 3종(RSHOPP·RPAWNS·RREPAI)은 상점 명령 판정이 쓴다. RDUMPR와 비트가 겹치지 않는다(mtype.h:304-308 순서 그대로).
  * moveGates.ts의 RNOKIL(11)·RSUVIV(36)·RONEPL(14)·RTWOPL(15)·RTHREE(16)와 비트 충돌 없음
  * (RNOMAG 17은 RTHREE 16 바로 위 — mtype.h 방 플래그 표 순서 그대로).
+ * 어둠 방 2종(RDARKR 8·RDARKN 9)은 RREPAI 7과 RPOSTO 10 사이라 위 비트들과 겹치지 않는다(mtype.h:309-310).
+ * world/roomSight.ts의 방 어둠 판정이 쓴다.
  */
 
 /**
@@ -28,6 +30,12 @@ export const RPAWNS = 2
 
 /** 수리점 방 — RREPAI bit 7(mtype.h:308 `Repair Shoppe`). 수리의 진입 게이트(command8.c repair). 가치도 이 방에서 허용한다(command7.c value). */
 export const RREPAI = 7
+
+/** 늘 어두운 방 — RDARKR bit 8(mtype.h:309 `Room is dark always`). 빛 없으면 방 표시를 가린다(room.c:521). */
+export const RDARKR = 8
+
+/** 밤에 어두운 방 — RDARKN bit 9(mtype.h:310 `Room is dark at night`). 21시~5시(`t<6 || t>20`)에 어둡다(room.c:522). */
+export const RDARKN = 9
 
 /** 회복실 방 — RHEALR bit 13(mtype.h). 재생 +100 가산(player.c:592-593)과 `LT_HEALS` interval /3 가속. */
 export const RHEALR = 13

@@ -16,6 +16,8 @@ export type TeachHandlerDeps = Pick<
   | 'resolveRoomPlayer'
   | 'resolveCharacterName'
   | 'resolveActorFlags'
+  | 'resolveSightTraits'
+  | 'currentHour'
   | 'now'
   | 'releaseStealth'
   | 'markCharacterDirty'
@@ -32,6 +34,8 @@ export function assembleTeachDeps(castDeps: CastHandlerDeps): TeachHandlerDeps {
     resolveRoomPlayer: castDeps.resolveRoomPlayer,
     resolveCharacterName: castDeps.resolveCharacterName,
     resolveActorFlags: castDeps.resolveActorFlags,
+    resolveSightTraits: castDeps.resolveSightTraits,
+    currentHour: castDeps.currentHour,
     now: castDeps.now,
     releaseStealth: castDeps.releaseStealth,
     markCharacterDirty: castDeps.markCharacterDirty,

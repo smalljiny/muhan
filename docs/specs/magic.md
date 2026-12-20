@@ -394,10 +394,10 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
   - 송신은 격리되어 어느 송신이 던져도 반영·대기시간·응답은 이어진다.
 - **클라이언트 문구**: 거부 문구는 서버 표의 원문이고, 성공 묘사·RPMEXT 줄·줄 순서는 클라이언트 `buffMessages.ts` 표가 `effect`별 원문으로 그린다. 오타와 부양술 타인 시전의 "걸 수 없습니다"(오라클은 실제로 걸리는데 반대 문구를 낸다)도 원문 그대로다.
 - **효과 소비처**: 버프는 `buffs`와 P-flag만 쓴다. 이미 있는 소비처(수호진 AC·저항·수생·지방호의 위험 방 DoT·브레스 반감·투명 선공 면제·경비 통과·은둔감지의 몬스터·아이템 지목)는 그대로 읽는다. 새 소비처는 만들지 않는다([magic-progression.md](magic-progression.md) §G7).
-- **범위 밖(미이식·후속)**: 비행 출구(XFLYSP)·부양 낙하·등반(#199), 발광의 광원·어두운 방(#129 나머지), 주문감지·선악감지의 표시, 보마진의 플레이어 대상 주문 반감(PvP #248), 만료 통지와 DM 만료 예외. 아이템(scroll·wand·potion) 경로는 #205가 연결했다. 투명의 관찰자 이름 가리기("누군가")는 대상 통지(`actor: null`)와 채팅 화자(`chat:said` null 쌍)에만 있고 관찰자 이벤트·presence에는 노출 차단만 한다. 아이템 줍기 관찰 통지 `item:observed`와 잠력격발 관찰 통지 `combat:upDmgObserved`도 같은 필터를 지나 행위자가 투명이면 PDINVI 없는 관찰자에게 보내지 않는다(#259). 방 채팅 `chat:said`의 say·yell·emote 채널은 화자가 수신자에게 투명이면 `speakerCharacterId`·`speakerName`을 둘 다 `null`로 보내고 클라이언트가 `[채널] 누군가: 본문`으로 그린다(#259, 프로토콜 v25). 판정 실패 시에는 가림 쪽으로 처리한다.
+- **범위 밖(미이식·후속)**: 비행 출구(XFLYSP)·부양 낙하·등반(#199), 주문감지·선악감지의 표시, 보마진의 플레이어 대상 주문 반감(PvP #248), 만료 통지와 DM 만료 예외. 아이템(scroll·wand·potion) 경로는 #205가 연결했다. 투명의 관찰자 이름 가리기("누군가")는 대상 통지(`actor: null`)와 채팅 화자(`chat:said` null 쌍)에만 있고 관찰자 이벤트·presence에는 노출 차단만 한다. 아이템 줍기 관찰 통지 `item:observed`와 잠력격발 관찰 통지 `combat:upDmgObserved`도 같은 필터를 지나 행위자가 투명이면 PDINVI 없는 관찰자에게 보내지 않는다(#259). 방 채팅 `chat:said`의 say·yell·emote 채널은 화자가 수신자에게 투명이면 `speakerCharacterId`·`speakerName`을 둘 다 `null`로 보내고 클라이언트가 `[채널] 누군가: 본문`으로 그린다(#259, 프로토콜 v25). 판정 실패 시에는 가림 쪽으로 처리한다.
   - **바꾸지 않는 경로(#259)**: 잡담 `broadcast` 채널은 원본 command4.c:550이 이름을 `%s`로 찍어 가리지 않는다. 몬스터 선공 `combat:aggro`는 원본 update.c:611-613이 표적을 `%S`로 찍어 이름을 가리지 않으며(io.c:669-671) MDINVI 게이트가 이미 있다(aggro.ts:78). `combat:round`는 플레이어 이름을 싣지 않는다.
   - **원본과 다른 점(#259)**: 줍기·잠력격발은 원본이 "누군가가 …"로 알리지만 포트는 송신을 생략한다(#229 D13과 같음). 채팅은 원본 문장형 대신 `[채널] 누군가: 본문` 한 줄이다.
-  - DM 투명(PDMINV), 광원·실명 게이트, 감지 관찰자에게 붙이는 "(*)" 표식은 이 경로 범위 밖으로 남는다.
+  - DM 투명(PDMINV)과 감지 관찰자에게 붙이는 "(*)" 표식은 이 경로 범위 밖으로 남는다. 광원·실명 게이트는 방 표시 투영기에 구현됐고(#129, [world-view.md](world-view.md) §광원·실명 게이트) 이 경로의 관찰 이벤트는 거르지 않는다.
 
 **후속 이슈**: 공격·지원·디버프·버프 어느 표에도 없는 주문(이동·아이템 계열 즉발)은 이 경로에서 ⑥으로 거부한다. 회복·치유 8종(해독·개안술=영구 실명 해제 포함)은 **#228 완료**(위 §지원 주문 경로), 완치 일일 제한과 HP 0 대상 거부는 **#232·#234 완료**, 디버프 6종은 **#230 완료**(위 §디버프 주문 경로), 버프 14종과 투명 해제·가시성 필터는 **#229 완료**(위 §버프 주문 경로).
 
@@ -491,7 +491,7 @@ combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 
 - 확장 계층: [magic-progression.md](magic-progression.md)(E6b-2 #85 — spell store·학습·성장·타이머·비-offensive effect·몬스터 self-heal)
 - 플레이어 시전 와이어: [transport-protocol.md](transport-protocol.md)(`progress:cast`·`magic:cast`·`magic:observed`·`magic:received`·`magic:debuffObserved`·`magic:buffReceived`·`magic:buffObserved`·`world:unveiled`)
 - 완료: #122(공격 주문 라이브 시전) · #228(회복·치유 8종 라이브 시전, 프로토콜 v15) · #232(완치 일일 제한, Character 스키마 v7) · #234(지원 시전 HP 0 대상 거부) · #230(디버프 6종 몬스터 대상 라이브 시전, 프로토콜 v22) · #229(플레이어 버프 시전 14종·투명 해제·투명 가시성 필터, 프로토콜 v24)
-- 후속: #106(라이브 command 라우팅, 몬스터 자기 치유 일일 제한) · #129(광원·실명·DM 투명 방 표시 게이트)
+- 후속: #106(라이브 command 라우팅, 몬스터 자기 치유 일일 제한) · DM 투명 방 표시 게이트(#206 트랙, 광원·실명 몫은 #129 완료)
 
 ## Decisions
 

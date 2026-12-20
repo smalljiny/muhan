@@ -13,6 +13,7 @@
 // 본인 제외는 클라 책임이다 — 서버는 방 단위 fan-out 캐시를 유지하려고 수신자와 무관한 같은 페이로드를
 // 보내며 occupants에 본인을 포함시킨다(스펙 §4).
 import type { RoomState } from '../transport/wsClient'
+import { obscuredRoomLines } from './obscuredRoomText'
 
 /** 빈 방 이름·설명 대체 문구. 서버가 채우면 월드 데이터를 오염시키므로 표시 계층이 담당한다(OQ2·OQ2'). */
 const UNNAMED_ROOM = '이름 없는 곳'
@@ -49,6 +50,30 @@ export function RoomPanel({
   // 필터 결과의 길이로 분기한다 — 원본 occupants 길이로 판정하면 본인만 있던 방에서 빈 목록이 남는다.
   const others = room.occupants.filter((occupant) => occupant.characterId !== selfCharacterId)
 
+  const noticeList = room.notices.length > 0 && (
+    <ul aria-label="알림">
+      {/* 같은 문장이 반복될 수 있어 문장 단독은 key로 쓸 수 없다 — 인덱스와 조합해 중복을 피한다. */}
+      {room.notices.map((notice, index) => (
+        <li key={`${index}:${notice}`}>
+          <span>{notice}</span>
+        </li>
+      ))}
+    </ul>
+  )
+
+  // 가려진 방(obscured, 스펙 §3.5·D10) — 원문 문구 줄과 알림만 그리고 나머지 섹션은 건너뛴다.
+  // 가려진 동안 presence가 고친 occupants도 그리지 않는다(다음 world:room이 목록을 바꾼다).
+  if (room.obscured !== undefined) {
+    return (
+      <section aria-label="방" data-room-id={room.roomId}>
+        {obscuredRoomLines(room.obscured).map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+        {noticeList}
+      </section>
+    )
+  }
+
   return (
     <section aria-label="방" data-room-id={room.roomId}>
       <h2>{room.name === '' ? UNNAMED_ROOM : room.name}</h2>
@@ -78,16 +103,7 @@ export function RoomPanel({
         </ul>
       )}
 
-      {room.notices.length > 0 && (
-        <ul aria-label="알림">
-          {/* 같은 문장이 반복될 수 있어 문장 단독은 key로 쓸 수 없다 — 인덱스와 조합해 중복을 피한다. */}
-          {room.notices.map((notice, index) => (
-            <li key={`${index}:${notice}`}>
-              <span>{notice}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {noticeList}
 
       {room.items.length > 0 && (
         <ul aria-label="사물">

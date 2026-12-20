@@ -214,6 +214,9 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   // `refresh`는 플레이어 조작 없이 같은 방 표시만 다시 보낸 스냅샷의 표지다 — 틱 처리(배회 몬스터 등장·
   // 퇴장, scavenge)가 바꾼 방을 점유자에게 다시 보낼 때만 `true`를 싣고, 이동·진입·처치 경로 스냅샷은
   // 싣지 않는다. 클라이언트는 이 표지가 있으면 방 목록은 교체하되 직전 조작의 일시 오류는 지우지 않는다.
+  //
+  // `obscured`('dark'|'blind')는 어둠·실명으로 방을 볼 수 없다는 표지다 — 있으면 서버가 내용 필드를
+  // 비우고 클라이언트는 원문 문구만 그린다.
   z.strictObject({
     type: z.literal('world:room'),
     ...roomViewShape,

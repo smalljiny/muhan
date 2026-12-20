@@ -10,7 +10,12 @@ import {
   type LiveCharacterRegistry,
 } from '../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
-import { HIDDEN_FLAGS, makeCreature, makeRoom } from '../world/roomFixtures.testutil.js'
+import {
+  HIDDEN_FLAGS,
+  makeCreature,
+  makeRoom,
+  makeRoomViewSources,
+} from '../world/roomFixtures.testutil.js'
 import { createPresenceBroadcaster } from './presenceBroadcaster.js'
 import { createRoomBroadcast } from './roomBroadcast.js'
 import type { CombatRoundNotifierDeps } from './combatRoundNotifier.js'
@@ -121,6 +126,7 @@ export function setup(rooms: readonly RoomNode[]): NotifierHarness {
     markCharacterDirty: vi.fn<MarkCharacterDirty>(),
     sendToCharacter,
     resolveRoomById: (roomId: number) => roomsById.get(roomId),
+    ...makeRoomViewSources(),
     resolveCharacterName,
     resolveActorFlags: (id: string) => (hidden.has(id) ? HIDDEN_FLAGS : ''),
     sendToRoom,

@@ -53,6 +53,8 @@ export type DebuffAtPlayerDeps = Pick<
   | 'combatRegistry'
   | 'resolveCharacterName'
   | 'resolveActorFlags'
+  | 'resolveSightTraits'
+  | 'currentHour'
   | 'rng'
   | 'markCharacterDirty'
   | 'sendToCharacter'

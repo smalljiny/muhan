@@ -4,6 +4,7 @@ import { makeBundle, makeCharacter, makeRoom } from './combatWiring.testutil.js'
 import { createLiveWorldWiring } from './liveWorldWiring.js'
 import { assembleItemCommandDeps } from './itemCommandDeps.js'
 import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
+import { makeRoomViewSources } from '../world/roomFixtures.testutil.js'
 
 /**
  * 아이템 명령 공용 의존 묶음(D13) — 줍기·버리기·넣기·꺼내기 핸들러가 같은 deps를 공유한다.
@@ -108,8 +109,10 @@ describe('assembleItemCommandDeps', () => {
       resolveRoom: vi.fn(),
       markCharacterDirty: vi.fn(),
       markObjectDeleted: vi.fn(),
-      resolveCharacterName: vi.fn(),
-      resolveActorFlags: vi.fn(() => ''),
+      ...makeRoomViewSources({
+        resolveCharacterName: vi.fn(),
+        resolveActorFlags: vi.fn(() => ''),
+      }),
       sendToRoom: vi.fn(),
       releaseStealth: vi.fn(),
       combatRegistry: { get: vi.fn(), register: vi.fn() },
@@ -130,6 +133,8 @@ describe('assembleItemCommandDeps', () => {
     expect(deps.markObjectDeleted).toBe(parts.markObjectDeleted)
     expect(deps.resolveCharacterName).toBe(parts.resolveCharacterName)
     expect(deps.resolveActorFlags).toBe(parts.resolveActorFlags)
+    expect(deps.resolveSightTraits).toBe(parts.resolveSightTraits)
+    expect(deps.currentHour).toBe(parts.currentHour)
     expect(deps.sendToRoom).toBe(parts.sendToRoom)
     expect(deps.releaseStealth).toBe(parts.releaseStealth)
     expect(deps.combatRegistry).toBe(parts.combatRegistry)
@@ -140,6 +145,7 @@ describe('assembleItemCommandDeps', () => {
 
     expect(Object.keys(assembleItemCommandDeps(bundle, parts)).sort()).toEqual([
       'combatRegistry',
+      'currentHour',
       'liveRegistry',
       'logger',
       'markCharacterDirty',
@@ -153,6 +159,7 @@ describe('assembleItemCommandDeps', () => {
       'resolveActorFlags',
       'resolveCharacterName',
       'resolveRoom',
+      'resolveSightTraits',
       'sendToRoom',
     ])
   })

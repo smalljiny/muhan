@@ -60,6 +60,8 @@ export type ItemCommandDepsParts = Pick<
   | 'markObjectDeleted'
   | 'resolveCharacterName'
   | 'resolveActorFlags'
+  | 'resolveSightTraits'
+  | 'currentHour'
   | 'sendToRoom'
   | 'releaseStealth'
   | 'combatRegistry'

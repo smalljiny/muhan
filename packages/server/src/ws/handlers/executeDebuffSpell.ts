@@ -115,6 +115,8 @@ export type ExecuteDebuffSpellDeps = Pick<
   | 'combatRegistry'
   | 'resolveCharacterName'
   | 'resolveActorFlags'
+  | 'resolveSightTraits'
+  | 'currentHour'
   | 'rng'
   | 'markCharacterDirty'
   | 'sendToCharacter'

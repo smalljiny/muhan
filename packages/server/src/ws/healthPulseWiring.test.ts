@@ -11,7 +11,12 @@ import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { F_ISSET, PPOISN } from '../world/hexFlags.js'
 import { createLiveCharacterRegistry, type LiveCharacter } from '../world/liveCharacterRegistry.js'
-import { makeRoom, NO_FLAGS, roomFlags } from '../world/roomFixtures.testutil.js'
+import {
+  makeRoom,
+  NO_FLAGS,
+  roomFlags,
+  makeRoomViewSources,
+} from '../world/roomFixtures.testutil.js'
 import { RPHARM, RPPOIS } from '../world/roomFlags.js'
 import { buildSpawnTemplateIndex, createInstanceIdAllocator } from '../world/spawn.js'
 import { assembleDeathSeams } from './assembleDeathSeams.js'
@@ -112,6 +117,7 @@ function setup(options: SetupOptions = {}) {
     }),
     firePlayerDeath,
     revival: {
+      ...makeRoomViewSources(),
       resolveCharacterName: () => '테스토스',
       resolveActorFlags: () => '',
       presence: options.presence ?? { broadcastLeave: vi.fn(), broadcastJoin: vi.fn() },

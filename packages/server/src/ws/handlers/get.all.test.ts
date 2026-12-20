@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import type { ClientCommand, ItemInstance, RoomNode } from 'shared'
 import { createLiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
-import { makeItem, makeRoom } from '../../world/roomFixtures.testutil.js'
+import { makeItem, makeRoom, makeRoomViewSources } from '../../world/roomFixtures.testutil.js'
 import type { SendToRoom } from '../roomBroadcast.js'
 import { buildGameCommandDeps, type CommandDepsWiring } from '../commandRegistryDeps.js'
 import { createNoopChannelAdapter } from '../noopChannelAdapter.js'
@@ -45,6 +45,7 @@ function setup() {
     markCharacterDirty: vi.fn(),
     markObjectDirty: vi.fn(),
     newObjectId: () => '650000000000000000000001',
+    ...makeRoomViewSources(),
     resolveCharacterName: () => '무한도사',
     resolveActorFlags: () => '',
     sendToRoom,

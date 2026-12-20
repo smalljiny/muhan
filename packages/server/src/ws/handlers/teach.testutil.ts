@@ -8,7 +8,7 @@ import {
   type ServerEvent,
 } from 'shared'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
-import { makeRoom } from '../../world/roomFixtures.testutil.js'
+import { makeRoom, makeRoomViewSources } from '../../world/roomFixtures.testutil.js'
 import {
   createLiveCharacterRegistry,
   type LiveCharacterRegistry,
@@ -144,6 +144,7 @@ export function makeTeachHarness(options: TeachHarnessOptions = {}): TeachHarnes
     liveRegistry: { get: (id) => registry.get(id), list: () => registry.list(), register },
     resolveRoom: options.resolveRoom ?? (() => room),
     resolveRoomPlayer,
+    ...makeRoomViewSources(),
     resolveCharacterName,
     resolveActorFlags,
     now,

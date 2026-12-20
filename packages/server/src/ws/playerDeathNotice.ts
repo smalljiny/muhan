@@ -26,7 +26,7 @@ export interface PlayerDeathNoticeDeps {
   readonly sendToRoom: SendToRoom
   readonly revival: Pick<
     RevivalNoticeDeps,
-    'resolveCharacterName' | 'resolveActorFlags' | 'presence'
+    'resolveCharacterName' | 'resolveActorFlags' | 'resolveSightTraits' | 'currentHour' | 'presence'
   >
 }
 
@@ -66,6 +66,8 @@ export function notifyPlayerDeath(
     sendToRoom: deps.sendToRoom,
     resolveCharacterName: deps.revival.resolveCharacterName,
     resolveActorFlags: deps.revival.resolveActorFlags,
+    resolveSightTraits: deps.revival.resolveSightTraits,
+    currentHour: deps.revival.currentHour,
   }
   const isolate = (step: string, work: () => void): void => {
     try {

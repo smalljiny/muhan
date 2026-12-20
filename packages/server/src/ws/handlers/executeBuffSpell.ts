@@ -129,6 +129,8 @@ export type ExecuteBuffSpellDeps = Pick<
   | 'sendToRoom'
   | 'resolveCharacterName'
   | 'resolveActorFlags'
+  | 'resolveSightTraits'
+  | 'currentHour'
   | 'presence'
   | 'logger'
 >

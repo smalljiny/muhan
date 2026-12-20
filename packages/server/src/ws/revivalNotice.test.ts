@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { RoomNode, ServerEvent } from 'shared'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
-import { HIDDEN_FLAGS, makeRoom } from '../world/roomFixtures.testutil.js'
+import { HIDDEN_FLAGS, makeRoom, makeRoomViewSources } from '../world/roomFixtures.testutil.js'
 import { createPresenceBroadcaster } from './presenceBroadcaster.js'
 import { createRoomBroadcast } from './roomBroadcast.js'
 import { sendRevivalNotice, type RevivalNoticeDeps } from './revivalNotice.js'
@@ -28,6 +28,7 @@ function setup(rooms: readonly RoomNode[], hiddenIds: readonly string[] = []) {
   const roomsById = new Map(rooms.map((room) => [room.roomId, room]))
   const deps: RevivalNoticeDeps = {
     resolveRoomById: (roomId) => roomsById.get(roomId),
+    ...makeRoomViewSources(),
     resolveCharacterName,
     resolveActorFlags: (id) => (hiddenIds.includes(id) ? HIDDEN_FLAGS : ''),
     presence: createPresenceBroadcaster({

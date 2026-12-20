@@ -63,6 +63,7 @@ describe('assembleInfoDeps', () => {
         'resolveRoomPlayer',
         'resolveCharacterName',
         'resolveActorFlags',
+        'resolveSightTraits',
         'sendToRoom',
         'resolveRoomById',
         'currentHour',

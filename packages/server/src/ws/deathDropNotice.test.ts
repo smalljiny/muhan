@@ -2,7 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ServerEvent } from 'shared'
 import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
-import { HIDDEN_FLAGS, makeItem, makeRoom } from '../world/roomFixtures.testutil.js'
+import {
+  HIDDEN_FLAGS,
+  makeItem,
+  makeRoom,
+  makeRoomViewSources,
+} from '../world/roomFixtures.testutil.js'
 import { createRoomBroadcast } from './roomBroadcast.js'
 import {
   sendDeathInventory,
@@ -24,6 +29,7 @@ function setup(hiddenIds: readonly string[] = []) {
   const deps: DeathDropNoticeDeps = {
     sendToCharacter,
     sendToRoom: createRoomBroadcast({ sendToCharacter, logger }),
+    ...makeRoomViewSources(),
     resolveCharacterName: (id) => NAMES[id],
     resolveActorFlags: (id) => (hiddenIds.includes(id) ? HIDDEN_FLAGS : ''),
   }

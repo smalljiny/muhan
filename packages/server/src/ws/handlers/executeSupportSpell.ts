@@ -152,6 +152,8 @@ export type ExecuteSupportSpellDeps = Pick<
   | 'sendToRoom'
   | 'resolveCharacterName'
   | 'resolveActorFlags'
+  | 'resolveSightTraits'
+  | 'currentHour'
   | 'logger'
   | 'wallClockSec'
 >

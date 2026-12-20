@@ -33,6 +33,55 @@ describe('RoomPanel', () => {
     expect(creatures.getByText('Lv.2')).toBeInTheDocument()
   })
 
+  // 가려진 방(obscured, 스펙 §3.5·D10) — 문구 줄과 알림만 그린다. 서버가 내용을 비워 보내지만
+  // 패널이 obscured만으로 섹션을 건너뛰는지 확인하려고 내용 필드를 채운 픽스처를 쓴다.
+  const BLIND_LINE = '당신은 눈이 멀어 아무것도 볼 수 없습니다.'
+  const DARK_LINE = '너무 어두워서 볼 수가 없습니다.'
+
+  function renderObscured(obscured: 'dark' | 'blind') {
+    render(
+      <RoomPanel
+        room={makeRoom({ obscured, notices: ['개발전사님이 도착하였습니다.'] })}
+        selfCharacterId={null}
+        onMove={vi.fn()}
+        onAttack={vi.fn()}
+        onGetItem={vi.fn()}
+      />,
+    )
+  }
+
+  function expectRoomContentHidden() {
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument()
+    expect(screen.queryByText('무한의 광장')).not.toBeInTheDocument()
+    expect(screen.queryByText('넓은 광장이 펼쳐져 있다.')).not.toBeInTheDocument()
+    expect(screen.queryByText('이름 없는 곳')).not.toBeInTheDocument()
+    expect(screen.queryByText('나갈 곳이 없다.')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('출구')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('사람')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('사물')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('몬스터')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(
+      within(screen.getByLabelText('알림')).getByText('개발전사님이 도착하였습니다.'),
+    ).toBeInTheDocument()
+  }
+
+  it('renders only the blind and dark lines plus notices for an obscured blind room', () => {
+    renderObscured('blind')
+
+    const lines = screen.getAllByText(/볼 수/)
+    expect(lines.map((line) => line.textContent)).toEqual([BLIND_LINE, DARK_LINE])
+    expectRoomContentHidden()
+  })
+
+  it('renders only the dark line plus notices for an obscured dark room', () => {
+    renderObscured('dark')
+
+    const lines = screen.getAllByText(/볼 수/)
+    expect(lines.map((line) => line.textContent)).toEqual([DARK_LINE])
+    expectRoomContentHidden()
+  })
+
   it('falls back to 이름 없는 곳 when the room name is empty (OQ2)', () => {
     render(
       <RoomPanel

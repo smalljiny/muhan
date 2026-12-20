@@ -1,7 +1,11 @@
 import type { RoomNode, ServerEvent, ServerEventPayload } from 'shared'
-import { createRoomViewProjector, projectRoomView } from '../../world/roomView.js'
+import {
+  createRoomViewProjector,
+  projectRoomView,
+  type RoomViewSources,
+} from '../../world/roomView.js'
 import { isolateCall, safeLogError } from '../isolate.js'
-import { actorObservedFor, type ObserverBroadcastDeps } from '../observerBroadcast.js'
+import { actorObservedFor, type ObserverRoomViewDeps } from '../observerBroadcast.js'
 
 /**
  * 아이템 명령(줍기·버리기·넣기·꺼내기) 공용 관찰자 통지 헬퍼(D13).
@@ -14,8 +18,8 @@ import { actorObservedFor, type ObserverBroadcastDeps } from '../observerBroadca
 /** `item:observed`에서 판별자와 행위자 참조를 뺀 내용 — 행위자 참조는 헬퍼가 이름을 해석해 붙인다. */
 export type ItemObservedPayload = Omit<ServerEventPayload<'item:observed'>, 'actor'>
 
-/** 관찰자 전송 의존 — 방 송신기·이름 리졸버·flags 리졸버·격리 로거. 핸들러 deps의 부분집합이다. */
-export type ItemObserverDeps = ObserverBroadcastDeps
+/** 관찰자 전송 의존 — 방 송신기·격리 로거와 방 뷰 입력 묶음(RoomViewSources). 핸들러 deps의 부분집합이다. */
+export type ItemObserverDeps = ObserverRoomViewDeps
 
 /** 관찰자 전송 선택 — `roomView`가 거짓이면 방 바닥이 바뀌지 않은 명령(제물·넣기·꺼내기)이라 방 뷰를 보내지 않는다. */
 export interface ItemObserverOptions {
@@ -70,7 +74,7 @@ export function sendObserverRoomView(
   const fields = { actorId, roomId: room.roomId, action, step: 'room' }
   isolateCall(logError, fields, '아이템 관찰자 방 뷰 전송 실패', () => {
     // 투영기는 전송 1회에 하나다.
-    const project = createRoomViewProjector(room, deps.resolveCharacterName, deps.resolveActorFlags)
+    const project = createRoomViewProjector(room, deps)
     deps.sendToRoom(
       room,
       (observerId) => ({ type: 'world:room', ...project(observerId) }),
@@ -81,15 +85,12 @@ export function sendObserverRoomView(
 
 /** 관찰자 `observerId` 기준 방 뷰 — 숨은(PHIDDN)·관찰자가 감지하지 못하는 투명(PINVIS) 다른 점유자를 뺀다(본인은 남긴다, D8). */
 export function roomViewFor(
-  deps: Pick<ItemObserverDeps, 'resolveCharacterName' | 'resolveActorFlags'>,
+  deps: RoomViewSources,
   room: RoomNode,
   observerId: string,
 ): ServerEvent {
   return {
     type: 'world:room',
-    ...projectRoomView(room, deps.resolveCharacterName, {
-      observerId,
-      resolveActorFlags: deps.resolveActorFlags,
-    }),
+    ...projectRoomView(room, deps, observerId),
   }
 }

@@ -192,6 +192,8 @@ const LOOK_VALID: ReadonlyArray<Record<string, unknown>> = [
       creatures: [],
     },
   },
+  { type: 'info:result', action: 'look', kind: 'room', view: { ...ROOM_VIEW, obscured: 'dark' } },
+  { type: 'info:result', action: 'look', kind: 'room', view: { ...ROOM_VIEW, obscured: 'blind' } },
   LOOK_ITEM,
   {
     ...LOOK_ITEM,
@@ -244,6 +246,23 @@ const LOOK_INVALID: ReadonlyArray<readonly [string, Record<string, unknown>]> = 
   [
     'room view에 refresh',
     { type: 'info:result', action: 'look', kind: 'room', view: { ...ROOM_VIEW, refresh: true } },
+  ],
+  [
+    'room view obscured light',
+    {
+      type: 'info:result',
+      action: 'look',
+      kind: 'room',
+      view: { ...ROOM_VIEW, obscured: 'light' },
+    },
+  ],
+  [
+    'room view obscured 빈 문자열',
+    { type: 'info:result', action: 'look', kind: 'room', view: { ...ROOM_VIEW, obscured: '' } },
+  ],
+  [
+    'room view obscured 숫자',
+    { type: 'info:result', action: 'look', kind: 'room', view: { ...ROOM_VIEW, obscured: 1 } },
   ],
   [
     'room에 item 필드',

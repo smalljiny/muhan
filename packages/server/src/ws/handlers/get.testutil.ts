@@ -12,7 +12,7 @@ import {
   createLiveCharacterRegistry,
   type LiveCharacter,
 } from '../../world/liveCharacterRegistry.js'
-import { HIDDEN_FLAGS, makeItem } from '../../world/roomFixtures.testutil.js'
+import { HIDDEN_FLAGS, makeItem, makeRoomViewSources } from '../../world/roomFixtures.testutil.js'
 import type { ActorContext } from '../actorContext.js'
 import type { SendToRoom } from '../roomBroadcast.js'
 import { normalizeHandlerEvents } from '../router.js'
@@ -69,9 +69,6 @@ export function eventFor(
 ): ServerEvent | undefined {
   return typeof event === 'function' ? event(recipientId) : event
 }
-
-/** 행위자 본인 기준·숨은 점유자 없음 — 본인 반환 world:room 기대값의 가시성. */
-export const ACTOR_VIEW = { observerId: ACTOR_ID, resolveActorFlags: () => '' } as const
 
 type Registry = ReturnType<typeof createLiveCharacterRegistry>
 interface GetHarness {
@@ -133,6 +130,7 @@ export function makeDeps(options: {
     markCharacterDirty,
     markObjectDirty,
     newObjectId,
+    ...makeRoomViewSources(),
     resolveCharacterName,
     resolveActorFlags: (id: string) => (hidden.has(id) ? HIDDEN_FLAGS : ''),
     sendToRoom,

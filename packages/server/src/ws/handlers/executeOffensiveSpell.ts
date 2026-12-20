@@ -111,6 +111,8 @@ export type ExecuteOffensiveSpellDeps = Pick<
   | 'sendToRoom'
   | 'resolveCharacterName'
   | 'resolveActorFlags'
+  | 'resolveSightTraits'
+  | 'currentHour'
   | 'logger'
   | 'releaseInvisibility'
   | 'pvp'
@@ -250,10 +252,7 @@ function offensiveEvents(
     // 사망 seam이 이미 방 creatures[]에서 제거했다. 다른 점유자는 관찰자 2b 단계에서 받는다.
     events.push({
       type: 'world:room',
-      ...projectRoomView(room, deps.resolveCharacterName, {
-        observerId: casterId,
-        resolveActorFlags: deps.resolveActorFlags,
-      }),
+      ...projectRoomView(room, deps, casterId),
     })
   }
   return events
