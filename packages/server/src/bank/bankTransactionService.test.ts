@@ -234,3 +234,98 @@ describe('BankTransactionService 캐릭터 쪽 공급 값 $set (unit)', () => {
     },
   )
 })
+
+/**
+ * owner CAS·잔고 반환 단위 테스트(스펙 §3.4, D8) — 은행 쪽 필터에 owner가 들어가고, 반환은
+ * `returnDocument:'after'` 문서의 gold(콜백 재시도 시 마지막 실행 값)다.
+ */
+describe('BankTransactionService owner CAS·bankGold 반환 (unit)', () => {
+  function makeHarness(bankDocs: unknown[]): {
+    service: BankTransactionService
+    bankFindOneAndUpdate: ReturnType<typeof vi.fn>
+  } {
+    const queue = [...bankDocs]
+    const runs = bankDocs.length
+    const bankFindOneAndUpdate = vi.fn(() => Promise.resolve(queue.shift() ?? null))
+    const session = {
+      withTransaction: async (fn: () => Promise<void>): Promise<void> => {
+        for (let i = 0; i < runs; i++) await fn()
+      },
+      endSession: () => Promise.resolve(),
+    }
+    const client = { startSession: () => session } as unknown as MongoClient
+    const db = {
+      collection: (name: string) =>
+        name === 'bankAccounts'
+          ? { findOneAndUpdate: bankFindOneAndUpdate }
+          : { updateOne: () => Promise.resolve({ matchedCount: 1 }) },
+    } as unknown as Db
+    return { service: new BankTransactionService(client, db), bankFindOneAndUpdate }
+  }
+
+  it('deposit: 은행 쪽 필터에 owner: characterId가 들어간다', async () => {
+    const h = makeHarness([{ _id: 'b1', gold: 1100 }])
+    await h.service.deposit('c1', 'b1', 100, () => 0)
+    const [filter, , options] = h.bankFindOneAndUpdate.mock.calls[0] as [unknown, unknown, unknown]
+    expect(filter).toEqual({ _id: 'b1', owner: 'c1', gold: { $lte: expect.any(Number) as number } })
+    expect(options).toMatchObject({ returnDocument: 'after' })
+  })
+
+  it('withdraw: 은행 쪽 필터에 owner: characterId가 들어간다', async () => {
+    const h = makeHarness([{ _id: 'b1', gold: 900 }])
+    await h.service.withdraw('c1', 'b1', 100, () => 100)
+    const [filter, , options] = h.bankFindOneAndUpdate.mock.calls[0] as [unknown, unknown, unknown]
+    expect(filter).toEqual({ _id: 'b1', owner: 'c1', gold: { $gte: 100 } })
+    expect(options).toMatchObject({ returnDocument: 'after' })
+  })
+
+  it.each(['deposit', 'withdraw'] as const)(
+    '%s: 갱신 뒤 문서의 gold를 { bankGold }로 돌려준다',
+    async (method) => {
+      const h = makeHarness([{ _id: 'b1', gold: 4321 }])
+      await expect(h.service[method]('c1', 'b1', 100, () => 0)).resolves.toEqual({ bankGold: 4321 })
+    },
+  )
+
+  it.each(['deposit', 'withdraw'] as const)(
+    '%s: 콜백이 재시도되면 마지막 실행의 gold를 돌려준다',
+    async (method) => {
+      const h = makeHarness([
+        { _id: 'b1', gold: 111 },
+        { _id: 'b1', gold: 222 },
+      ])
+      await expect(h.service[method]('c1', 'b1', 100, () => 0)).resolves.toEqual({ bankGold: 222 })
+    },
+  )
+})
+
+describe('BankTransactionService.readBankGold (unit)', () => {
+  function makeService(doc: unknown): {
+    service: BankTransactionService
+    findOne: ReturnType<typeof vi.fn>
+  } {
+    const findOne = vi.fn(() => Promise.resolve(doc))
+    const client = {} as unknown as MongoClient
+    const db = { collection: () => ({ findOne }) } as unknown as Db
+    return { service: new BankTransactionService(client, db), findOne }
+  }
+
+  it('majority read concern으로 계좌를 읽어 gold를 돌려준다', async () => {
+    const { service, findOne } = makeService({ _id: 'b1', owner: 'c1', gold: 777 })
+    await expect(service.readBankGold('b1')).resolves.toBe(777)
+    expect(findOne).toHaveBeenCalledWith({ _id: 'b1' }, { readConcern: { level: 'majority' } })
+  })
+
+  it('계좌가 없으면 DocumentNotFoundError', async () => {
+    const { service } = makeService(null)
+    await expect(service.readBankGold('b1')).rejects.toThrow(DocumentNotFoundError)
+  })
+
+  it('bankAccountId가 문자열이 아니면 조회 전에 throw한다(연산자 주입 차단)', async () => {
+    const { service, findOne } = makeService(null)
+    await expect(service.readBankGold({ $ne: '' } as unknown as string)).rejects.toThrow(
+      'bankAccountId',
+    )
+    expect(findOne).not.toHaveBeenCalled()
+  })
+})

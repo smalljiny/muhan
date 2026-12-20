@@ -75,7 +75,7 @@ type TxFn = (
   bankAccountId: string,
   amount: number,
   supply: Supplier,
-) => Promise<void>
+) => Promise<{ readonly bankGold: number }>
 
 describe('BankGoldCoordinator (integration, real replset)', () => {
   let harness: MongoTestDb
@@ -154,7 +154,7 @@ describe('BankGoldCoordinator (integration, real replset)', () => {
       async (characterId, bankAccountId, amount, supply) => {
         entered.resolve()
         await release.promise
-        await fn(characterId, bankAccountId, amount, supply)
+        return fn(characterId, bankAccountId, amount, supply)
       }
     return {
       transactions: {

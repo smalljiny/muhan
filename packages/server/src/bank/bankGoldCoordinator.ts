@@ -69,7 +69,15 @@ export interface BankGoldCoordinatorDeps {
   readonly peekPendingCharacter: (id: string) => unknown
   readonly markCharacterDirty: MarkCharacterDirty
   readonly rebaseCharacterSnapshotGold: RebaseCharacterSnapshotGold
-  readonly transactions: Pick<BankTransactionService, 'deposit' | 'withdraw'>
+  /**
+   * 트랜잭션 서비스의 입출금. 반환값(`{ bankGold }`)은 아직 쓰지 않으므로 `Promise<unknown>`으로
+   * 받는다 — 반환값 전달은 S4가 붙인다.
+   */
+  readonly transactions: {
+    readonly [K in 'deposit' | 'withdraw']: (
+      ...args: Parameters<BankTransactionService[K]>
+    ) => Promise<unknown>
+  }
   /** 보류 스냅샷에 환불·크레딧을 반영하지 못했을 때 error를 남긴다(console 금지). */
   readonly logger: RebaseLogger
 }
@@ -94,7 +102,7 @@ function readSnapshotGold(pending: unknown): number | undefined {
  */
 async function runFenced(
   opened: Promise<FenceHandle>,
-  transact: () => Promise<void>,
+  transact: () => Promise<unknown>,
   onCommit: () => void,
   onAbort: () => void,
 ): Promise<void> {

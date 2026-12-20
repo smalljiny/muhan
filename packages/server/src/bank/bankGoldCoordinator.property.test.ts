@@ -269,7 +269,7 @@ describe('BankGoldCoordinator 금화 보존 property (real replset)', () => {
           hold.entered()
           await hold.released
         }
-        await fn(...args)
+        return fn(...args)
       }
     return {
       clock,

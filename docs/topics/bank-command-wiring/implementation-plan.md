@@ -66,26 +66,27 @@ S1이 `PROTOCOL_VERSION`을 develop 값(41) + 1 = 42로 올린다. 이 토픽 �
   싣지 않는다. 프로토콜 버전을 42로 올린다.
   ```
 
-### [ ] Story 2: RBANK 상수와 계좌 owner 조회·지연 생성
+### [x] Story 2: RBANK 상수와 계좌 owner 조회·지연 생성
 - **Type**: tdd
 - **Goal**: 서버가 캐릭터 id로 계좌를 찾고(`findByOwner`) 없으면 멱등하게 만드는(`ensureForOwner`) 저장소 메서드와 RBANK 방 플래그 상수를 더한다(스펙 §3.4 계좌 해석, D6·D7).
 - **Tasks**:
-  - [ ] T2.1 — Write real-MongoDB tests for findByOwner and ensureForOwner
+  - [x] T2.1 — Write real-MongoDB tests for findByOwner and ensureForOwner
     - 위치: 기존 `packages/server/src/repo/bankRepository.test.ts`(`mongoTestDb.testutil.ts` 단일노드 replica set)에 `describe`를 더한다.
     - `findByOwner`: 없으면 `null`, 있으면 스키마 통과 문서.
     - `ensureForOwner(owner, newId)`: 처음엔 `{created:true}`이고 `gold: 0`·`_id === newId`·현재 `schemaVersion`. 두 번째 호출은 다른 `newId`를 줘도 `{created:false}`이고 첫 문서를 돌려준다(멱등).
     - 동시 두 호출(`Promise.all`, 서로 다른 `newId`): 문서가 정확히 1건이고 두 결과의 `account._id`가 같으며 `created`가 정확히 하나만 `true`다(중복 키 오류 1회 재조회 흡수).
     - 스키마 검증 실패 경로(빈 `newId` 등)는 쓰기 전에 throw하고 문서 수가 0이다.
-  - [ ] T2.2 — Implement findByOwner and ensureForOwner in BankRepository
+  - [x] T2.2 — Implement findByOwner and ensureForOwner in BankRepository
     - `ensureForOwner`: 넣을 문서를 `bankAccountSchema.parse`로 먼저 검증 → `findOneAndUpdate({owner}, {$setOnInsert: {_id, gold:0, schemaVersion}}, {upsert:true, returnDocument:'after', includeResultMetadata:true})` → `lastErrorObject.upserted` 유무로 `created`를 정한다. 중복 키(code 11000)면 `findByOwner` 1회 재조회. 반환 `{ account, created }`.
-  - [ ] T2.3 — Add RBANK = 39 to world/roomFlags.ts with a data-backed test
+  - [x] T2.3 — Add RBANK = 39 to world/roomFlags.ts with a data-backed test
     - `mtype.h:340` 출처를 주석으로 단다.
     - 새 파일 `packages/server/src/world/roomFlags.test.ts`: `loadWorldGraph()`로 읽은 방 중 RBANK 비트가 선 방 번호가 정확히 `[11, 1027]`이다(스펙 §1.1).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/repo/bankRepository.test.ts src/world/roomFlags.test.ts` 통과(실제 MongoDB replica set — 멱등, 동시 호출 1건, `findByOwner`; RBANK 방 두 곳)
-  - [ ] `grep -n 'export const RBANK = 39' packages/server/src/world/roomFlags.ts`가 한 줄 출력
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
-  - [ ] 공통 가드
+  - [x] `pnpm --filter server exec vitest run src/repo/bankRepository.test.ts src/world/roomFlags.test.ts` 통과(실제 MongoDB replica set — 멱등, 동시 호출 1건, `findByOwner`; RBANK 방 두 곳)
+  - [x] `grep -n 'export const RBANK = 39' packages/server/src/world/roomFlags.ts`가 한 줄 출력
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] 공통 가드
+- **Done**: 4718f2417329ad318398b95a3b42b5233b2ff010
 - **Commit**: `feat(server): 은행 계좌를 캐릭터 id로 찾고 없으면 만든다`
   ```
   owner unique 인덱스 upsert로 계좌를 지연 생성한다. 동시 생성의 중복 키

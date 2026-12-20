@@ -294,4 +294,72 @@ describe('BankTransactionService (integration, real replset)', () => {
     expect(after.char).toBe(500)
     expect(after.bank).toBe(1000)
   })
+
+  // === owner CAS(스펙 §3.4, D8): 남의 계좌 id로는 금화가 움직이지 않는다 ===
+  /** 두 캐릭터·두 계좌를 시드한다 — char-1↔bank-1, char-2↔bank-2. */
+  async function seedTwoOwners(): Promise<void> {
+    await db
+      .collection<Character>('characters')
+      .insertMany([
+        makeCharacter({ _id: 'char-1', gold: 500 }),
+        makeCharacter({ _id: 'char-2', name: '보라', gold: 700 }),
+      ])
+    await db
+      .collection<BankAccount>('bankAccounts')
+      .insertMany([
+        makeBank({ _id: 'bank-1', owner: 'char-1', gold: 1000 }),
+        makeBank({ _id: 'bank-2', owner: 'char-2', gold: 2000 }),
+      ])
+  }
+
+  async function expectAllUnchanged(): Promise<void> {
+    expect(await goldOf('char-1', 'bank-1')).toEqual({ char: 500, bank: 1000 })
+    expect(await goldOf('char-2', 'bank-2')).toEqual({ char: 700, bank: 2000 })
+  }
+
+  it('deposit: 다른 캐릭터 소유 계좌 id로 입금하면 BankCapExceededError로 abort하고 금화가 그대로다', async () => {
+    await seedTwoOwners()
+
+    await expect(service.deposit('char-1', 'bank-2', 100, () => 400)).rejects.toThrow(
+      BankCapExceededError,
+    )
+
+    await expectAllUnchanged()
+  })
+
+  it('withdraw: 다른 캐릭터 소유 계좌 id로 출금하면 InsufficientFundsError로 abort하고 금화가 그대로다', async () => {
+    await seedTwoOwners()
+
+    await expect(service.withdraw('char-1', 'bank-2', 100, () => 600)).rejects.toThrow(
+      InsufficientFundsError,
+    )
+
+    await expectAllUnchanged()
+  })
+
+  // === 잔고 반환: 커밋 뒤 { bankGold }가 DB 값과 같다 ===
+  it.each([
+    ['deposit', 1300],
+    ['withdraw', 700],
+  ] as const)('%s: 돌려준 bankGold가 커밋된 DB 값과 같다', async (method, expected) => {
+    await db.collection<Character>('characters').insertOne(makeCharacter({ gold: 500 }))
+    await db.collection<BankAccount>('bankAccounts').insertOne(makeBank({ gold: 1000 }))
+
+    const result = await service[method]('char-1', 'bank-1', 300, () => 500)
+
+    expect(result).toEqual({ bankGold: expected })
+    const after = await goldOf('char-1', 'bank-1')
+    expect(after.bank).toBe(result.bankGold)
+  })
+
+  // === readBankGold(D9 판정용 majority 조회) ===
+  it('readBankGold: 있는 계좌는 gold를 돌려준다', async () => {
+    await db.collection<BankAccount>('bankAccounts').insertOne(makeBank({ gold: 4242 }))
+
+    await expect(service.readBankGold('bank-1')).resolves.toBe(4242)
+  })
+
+  it('readBankGold: 없는 계좌는 DocumentNotFoundError', async () => {
+    await expect(service.readBankGold('bank-1')).rejects.toThrow(DocumentNotFoundError)
+  })
 })
