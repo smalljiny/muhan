@@ -49,34 +49,35 @@
 
 ## Story List
 
-### [ ] Story 1: 몬스터 상점 구입 변환 실패 로그 문맥
+### [x] Story 1: 몬스터 상점 구입 변환 실패 로그 문맥
 - **Type**: tdd
 - **Goal**: `applyBuy`가 옵션 객체 `{ transition?, source? }`를 받아 소유 문서 변환 실패 로그의 메시지와 구조화 필드 `source`로 방 상점과 몬스터 상점 경로를 구분하게 한다(G1, D1·D1a).
 - **Tasks**:
-  - [ ] T1.1 — Record STORY_BASE and the shopTrade export surface baseline
+  - [x] T1.1 — Record STORY_BASE and the shopTrade export surface baseline
     - `STORY_BASE=$(git rev-parse HEAD)`. `node "$SCRATCH/export-surface.mjs" packages/server/tsconfig.json packages/server/src/ws/handlers/shopTrade.ts > "$SCRATCH/shopTrade.before.txt"`(스크립트는 공통 지침대로 이 Task에서 만든다. 이후 Story가 재사용한다).
-  - [ ] T1.2 — Write failing applyBuy log-context tests in shopTrade.test.ts
+  - [x] T1.2 — Write failing applyBuy log-context tests in shopTrade.test.ts
     - `packages/server/src/ws/handlers/shopTrade.test.ts`에 새 `it`만 더한다(기존 `it`, 특히 :184-207 실패 테스트는 그대로 둔다). 변환 실패 입력은 기존과 같은 `stockItem({ type: 99 })`.
       - (a) 옵션 없음 → `logger.error`가 메시지 `사 소유 문서 변환 실패`와 필드 `{ err, actorId, itemInstanceId, source: 'shop' }`로 1회 호출된다.
       - (b) `{ source: 'merchant' }` → 메시지 `몬스터 상점 구입 소유 문서 변환 실패`, 필드 `source: 'merchant'`. (a)와 메시지가 다름을 단언한다.
       - (c) `{ transition: purchaseTransition }`만 주고 정상 템플릿으로 사면 소유 문서 플래그가 항등으로 남는다(옵션 객체로 바뀐 전이 경로 회귀). 옵션 없음은 기존처럼 `buyTransition`이 OPERM2·OPERMT·OTEMPP를 해제한다.
       - 실패 케이스 (a)(b)는 응답 `error{internal, '산 물건을 소지품으로 옮길 수 없습니다', correlationId}`·레지스트리 무변경·마킹 0회도 단언한다.
-  - [ ] T1.3 — Write a failing merchant buy test for source 'merchant'
+  - [x] T1.3 — Write a failing merchant buy test for source 'merchant'
     - `packages/server/src/ws/handlers/merchantCommand.buy.test.ts`에 새 `it` 하나: 소유 문서 변환이 실패하는 템플릿(type 99)으로 구입하면 `logger.error` 필드가 `source: 'merchant'`이고 메시지가 `몬스터 상점 구입 소유 문서 변환 실패`이며, 응답이 `error{internal}`이고 금화·인벤·마킹이 바뀌지 않는다. 기존 `it`는 바꾸지 않는다.
-  - [ ] T1.4 — Replace the positional transition with ApplyBuyOptions in applyBuy
+  - [x] T1.4 — Replace the positional transition with ApplyBuyOptions in applyBuy
     - `packages/server/src/ws/handlers/shopTrade.ts`: `export type BuySource = 'shop' | 'merchant'`, `export interface ApplyBuyOptions { readonly transition?: FlagTransition; readonly source?: BuySource }`(JSDoc은 스펙 §3.2 그대로), 6번째 인자를 `options: ApplyBuyOptions = {}`로 바꾸고 `const { transition = buyTransition, source = 'shop' } = options`.
     - 메시지 표 하나: `const BUY_CONVERT_FAILURE_MESSAGES: Readonly<Record<BuySource, string>> = { shop: '사 소유 문서 변환 실패', merchant: '몬스터 상점 구입 소유 문서 변환 실패' }`. 로그 필드에 `source`를 더한다.
     - `applyBuy` JSDoc의 "`transition`에 항등 `purchaseTransition`을 넘긴다" 문장을 옵션 객체 설명으로 고친다.
-  - [ ] T1.5 — Pass the options object from merchantCommand runBuy
+  - [x] T1.5 — Pass the options object from merchantCommand runBuy
     - `packages/server/src/ws/handlers/merchantCommand.ts:160-167`: 6번째 인자를 `{ transition: purchaseTransition, source: 'merchant' }`로. `shopCommand.ts:184` 5인자 호출은 그대로 둔다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/shopTrade.test.ts src/ws/handlers/merchantCommand.buy.test.ts` 통과, T1.2 (a)(b)(c)·T1.3 케이스 포함
-  - [ ] 기존 `it` 무변경: `git diff --numstat "$STORY_BASE" -- packages/server/src/ws/handlers/shopTrade.test.ts packages/server/src/ws/handlers/merchantCommand.buy.test.ts`의 두 번째 열(삭제 줄 수)이 두 파일 모두 0
-  - [ ] 방 상점·몬스터 상점 회귀 없음: `pnpm --filter server exec vitest run src/ws/handlers/shopCommand.buy.test.ts src/ws/shopLiveWorld.integration.test.ts src/ws/merchantLiveWorld.integration.test.ts` 기존 기댓값 수정 없이 통과
-  - [ ] `grep -n "'사 소유 문서 변환 실패'" packages/server/src/ws/handlers/shopTrade.ts`가 1줄(방 상점 문구 유지, D1a)
-  - [ ] `grep -n 'purchaseTransition,$' packages/server/src/ws/handlers/merchantCommand.ts`가 exit 1, 출력 없음(위치 인자 호출 제거)
-  - [ ] export 표면: 변경 뒤 `export-surface.mjs` 출력과 `$SCRATCH/shopTrade.before.txt`의 `diff`가 추가 두 줄 `ApplyBuyOptions type`·`BuySource type`뿐이다
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/shopTrade.test.ts src/ws/handlers/merchantCommand.buy.test.ts` 통과, T1.2 (a)(b)(c)·T1.3 케이스 포함
+  - [x] 기존 `it` 무변경: `git diff --numstat "$STORY_BASE" -- packages/server/src/ws/handlers/shopTrade.test.ts packages/server/src/ws/handlers/merchantCommand.buy.test.ts`의 두 번째 열(삭제 줄 수)이 두 파일 모두 0
+  - [x] 방 상점·몬스터 상점 회귀 없음: `pnpm --filter server exec vitest run src/ws/handlers/shopCommand.buy.test.ts src/ws/shopLiveWorld.integration.test.ts src/ws/merchantLiveWorld.integration.test.ts` 기존 기댓값 수정 없이 통과
+  - [x] `grep -n "'사 소유 문서 변환 실패'" packages/server/src/ws/handlers/shopTrade.ts`가 1줄(방 상점 문구 유지, D1a)
+  - [x] `grep -n 'purchaseTransition,$' packages/server/src/ws/handlers/merchantCommand.ts`가 exit 1, 출력 없음(위치 인자 호출 제거)
+  - [x] export 표면: 변경 뒤 `export-surface.mjs` 출력과 `$SCRATCH/shopTrade.before.txt`의 `diff`가 추가 두 줄 `ApplyBuyOptions type`·`BuySource type`뿐이다
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+- **Done**: 593630beb8e9f57cc3b1bf8cb4109ab1e91e79c2
 - **Commit**: `fix(server): 몬스터 상점 구입 변환 실패 로그를 방 상점과 구분한다`
   ```
   applyBuy의 위치 인자 transition을 옵션 객체 { transition, source }로

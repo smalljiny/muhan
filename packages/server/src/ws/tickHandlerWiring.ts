@@ -14,7 +14,7 @@ import { createCombatRoundNotifier, type CombatRoundNotifierDeps } from './comba
 import { createAggroNotifier } from './aggroNotifier.js'
 import { createHealthPulseHandler, type HealthPulseWiringDeps } from './healthPulseWiring.js'
 import { safeLogError } from './isolate.js'
-import type { LiveWorldWiringBundle } from './liveWorldWiring.js'
+import type { LiveWorldWiringBundle } from './liveWorldWiringBundle.js'
 import type { SendToRoom } from './roomBroadcast.js'
 
 /**
