@@ -535,11 +535,11 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 9: 클라이언트 — 채팅 동사 입력 해석
+### [x] Story 9: 클라이언트 — 채팅 동사 입력 해석
 - **Type**: tdd
 - **Goal**: 자유 텍스트 채팅 동사(잡담·잡·환호·외쳐·표현·얘기·이야기·대답·/)는 토크나이저 결과 대신 동사 앞 원문을 `interpretChatCommand`에 넘겨 구조화 명령으로 보낸다. 빈 본문과 상한 초과는 로컬 거부한다. `HANDLERS`에는 `듣기거부`(`ignore`)만 더한다(G6, D20, 리뷰 노트 a).
 - **Tasks**:
-  - [ ] T9.1 — Write failing interpretation tests in SOV order
+  - [x] T9.1 — Write failing interpretation tests in SOV order
     - 새 `commandLine/interpretChatCommand.test.ts`(모두 `interpretCommandLine` 경유):
 
       | 입력 | 결과 |
@@ -560,7 +560,7 @@ Story 순서의 근거:
       | `안녕 잡담 `(끝 공백), `안녕.` | 말하기 줄 passthrough(기존 판정이 앞선다) |
 
     - `interpretCommandLine.test.ts`: `!잡담`은 passthrough로 고정한다.
-  - [ ] T9.2 — Implement interpretChatCommand and the raw-line branch
+  - [x] T9.2 — Implement interpretChatCommand and the raw-line branch
     - 새 `commandLine/interpretChatCommand.ts`:
       - `ChatHandler = 'broadsend' | 'broadsend2' | 'yell' | 'emote' | 'sendman' | 'resend'`, `CHAT_LOCAL_REJECT` 상수(빈 본문 4종, 대상 없음, 너무 깁니다), `interpretChatCommand(handler, head: string)`를 둔다.
       - 상한은 shared 스키마로 판정한다(`chatGlobalCommandSchema.shape.text` 등 `safeParse`). 서버와 같은 기준(UTF-16 길이)을 쓰기 위해서다.
@@ -570,16 +570,17 @@ Story 순서의 근거:
       - 그 다음 `resolveVerb(parsed.verb)`가 위 6개 handler이면, 원문 줄을 trim하고 마지막 공백 앞 부분(앞뒤 공백 제거)을 `head`로 `interpretChatCommand`에 넘긴다. 토크나이저 결과는 쓰지 않는다.
       - `HANDLERS`에는 `['ignore', interpretIgnoreCommand]` 한 항목만 더한다.
     - 먼저 `grep -nE "'(broadsend|broadsend2|yell|emote|sendman|resend|ignore)'" packages/client/src/commandLine/oracleVerbTable.ts`로 handler 이름이 표와 같은지 확인한다.
-  - [ ] T9.3 — Update the interpretCommandLine property test if it lists handled verbs
+  - [x] T9.3 — Update the interpretCommandLine property test if it lists handled verbs
     - `interpretCommandLine.property.test.ts`가 처리 동사나 passthrough 동사 집합을 열거하면, 채팅 handler 6개와 `ignore`를 처리 집합에 더한다. 열거가 없으면 그대로 두고 판단을 Story 보고서에 적는다.
-  - [ ] T9.4 — Verify App sends interpreted chat frames and shows local rejects
+  - [x] T9.4 — Verify App sends interpreted chat frames and shows local rejects
     - `App.test.tsx`(또는 새 `App.chat.test.tsx`): 입력란에 `안녕 잡담`을 제출하면 `{type: 'chat:global', channel: 'broadcast', text: '안녕'}` 프레임이 나간다. `잡담`을 제출하면 프레임 없이 오류 배너에 `무슨 말을 하시려구요?`가 뜬다. `철수 안녕 얘기`는 `chat:tell` 프레임이다. 새 파일을 쓰면 완료 기준의 `vitest run` 대상에 함께 넣는다.
 - **Completion Criteria**:
-  - [ ] T9.1 테스트를 구현 전에 실행해 실패(RED)를 확인했다. 구현 뒤 `pnpm --filter client exec vitest run src/commandLine src/App.test.tsx`가 exit 0이다
-  - [ ] `HANDLERS`에는 `ignore`만 더했다 — `grep -nE "\['ignore'" packages/client/src/commandLine/interpretCommandLine.ts`가 1줄이고, `grep -nE "\['(broadsend|broadsend2|yell|emote|sendman|resend)'" packages/client/src/commandLine/interpretCommandLine.ts`가 exit 1이고 출력이 없다
-  - [ ] 말하기(`say`)는 계속 passthrough다 — `grep -nE "'say'" packages/client/src/commandLine/interpretChatCommand.ts`가 exit 1이고 출력이 없다(#194 범위)
-  - [ ] `pnpm --filter client type-check`·`lint`·`test`가 exit 0이다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령을 만족한다
+  - [x] T9.1 테스트를 구현 전에 실행해 실패(RED)를 확인했다. 구현 뒤 `pnpm --filter client exec vitest run src/commandLine src/App.test.tsx`가 exit 0이다
+  - [x] `HANDLERS`에는 `ignore`만 더했다 — `grep -nE "\['ignore'" packages/client/src/commandLine/interpretCommandLine.ts`가 1줄이고, `grep -nE "\['(broadsend|broadsend2|yell|emote|sendman|resend)'" packages/client/src/commandLine/interpretCommandLine.ts`가 exit 1이고 출력이 없다
+  - [x] 말하기(`say`)는 계속 passthrough다 — `grep -nE "'say'" packages/client/src/commandLine/interpretChatCommand.ts`가 exit 1이고 출력이 없다(#194 범위)
+  - [x] `pnpm --filter client type-check`·`lint`·`test`가 exit 0이다
+  - [x] 공통 지침의 동결 파일 diff 0 명령을 만족한다
+- **Done**: d950c64671297083da5b3fc5b91392fcba3250d1
 - **Commit**: `feat(client): 채팅 동사 입력을 원문 그대로 해석한다`
   ```
   명령 입력란의 잡담·환호·외쳐·표현·얘기·이야기·대답은 동사 앞 원문을

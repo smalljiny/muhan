@@ -13,7 +13,7 @@
 | 모호할 때 | **거부** | 거부 없음 — **서수로 N번째 선택** |
 | 미발견 | `notFound` (호출자가 메시지 담당) | `undefined` |
 
-두 규칙을 한 함수로 합치면 어느 한쪽이 오라클과 어긋나므로 **통합하지 않는다**.
+두 규칙을 한 함수로 합치면 어느 한쪽이 오라클과 어긋나므로 **통합하지 않는다**. 접속자 이름을 찾는 이야기 대상 규칙(`findTellTarget`)은 위 두 규칙과도 다른 세 번째 규칙이다(§이야기 대상 매칭).
 
 별칭 `key[3][20]`이 함께 필요한 이유: 매칭이 접두 전용이라 `strncmp(name, "거미", 4)`는 `작은 거미`에 절대 일치하지 않는다. 별칭 없이 매처만 이식하면 규칙은 맞지만 플레이어가 몬스터를 지목하지 못한다.
 
@@ -25,6 +25,7 @@
 |---|---|---|
 | `shared/src/naming/matchSpellName.ts` | shared | 주문명 규칙 — 완전일치 우선 + 유일 접두 + 모호 거부 |
 | `shared/src/naming/matchTarget.ts` | shared | 대상 규칙 — 4필드 순수 접두 + 서수 선택 |
+| `server/src/chat/tellTarget.ts` | chat | 이야기 대상 규칙(`findTellTarget`) — 완전 일치 우선 + 등록 순서의 마지막 접두 일치, DM 투명 제외 |
 | `shared/src/magic/catalog.ts` | shared | `spellByName(query)` — `SPELL_CATALOG`를 바인딩한 얇은 래퍼 |
 | `server/src/world/roomTargetResolvers.ts` | world | 방 스코프 크리처·플레이어·아이템 리졸버(이름 경로·id 경로) + `RoomTargetSelector` + `find_crt`·`find_obj` 가시성 게이트 |
 | `server/src/ws/targetSelector.ts` | ws | 와이어 명령의 지목 필드(`target`·`ordinal`·`instanceId`)를 `RoomTargetSelector`로 접는다(`toRoomTargetSelector`) |
@@ -93,6 +94,16 @@ else if(!strncmp(str, spllist[c].splstr, strlen(str))) { match++; splno = c; }
 - **투명** — 관찰자가 `PDINVI`(투명 감지)를 들면 무조건 통과, 아니면 몬스터의 `MINVIS`가 없어야 한다.
 
 게이트가 `match++` 앞이라는 점이 곧 구현 계약이다 — 매칭 *후에* 거르면 투명 후보가 앞에 있을 때 `고블린 2`가 엉뚱한 대상을 고른다.
+
+### 이야기 대상 매칭 (`sendman`, 세 번째 규칙)
+
+이야기(`chat:tell`, #37)의 대상 찾기는 위 두 규칙과 다른 **세 번째 규칙**이다. 원본 `sendman`(command4.c:409-420)이 접속자 표를 fd 순서로 돌며 이름 접두가 일치하면 후보를 갈아 끼우고(**마지막 접두 일치**가 남는다), 이름이 완전히 같으면 즉시 멈춘다. `findTellTarget`(`server/src/chat/tellTarget.ts`)이 이를 옮긴다.
+
+- 순서: 완전 일치 우선(즉시 확정) → 없으면 등록 순서의 마지막 접두 일치. 포트는 fd 순서를 라이브 레지스트리 등록 순서(`liveRegistry.list()`)로 옮긴다. 같은 키 재등록은 순서를 유지하고, 새 로그인으로 지워졌다 다시 들어가면 끝으로 간다.
+- 비교는 ASCII 대소문자를 무시한다(`foldAscii`, 누구·사용자검색 `findWhoTarget`과 같은 접기). 한글 이름에는 영향이 없다.
+- 발신자 class < DM이면 DM 투명(PDMINV) 대상을 후보에서 뺀다. 연결이 없는 항목(link-dead)은 호출자가 후보를 거를 때 뺀다.
+- 빈 질의·일치 없음은 `undefined`다. 모호 거부가 없고 서수도 없다 — 주문명 규칙(모호 거부)·대상 규칙(서수 N번째 선택)과 어느 쪽도 같지 않아 **통합하지 않는다**(비통합 원칙).
+- 대답(`chat:reply`)·듣기거부(`chat:ignore`)는 이 규칙이 아니라 `findWhoTarget`(완전 일치만)을 쓴다. 원본 `resend`·`ignore`가 `find_who`로 찾기 때문이다.
 
 ### 방 아이템 지목 (`find_obj`)
 
