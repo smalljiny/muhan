@@ -48,35 +48,36 @@
 - **Done**: 750770f1d93fb72390549d34ab3cb01ac440d17a
 - **Commit**: `feat(server): 저장 계층에 fence 키 checkout 건너뛰기와 seq floor를 더한다`
 
-### [ ] Story 2: SaveEngine에 키 fence API(openFence·whenUnfenced)를 더한다
+### [x] Story 2: SaveEngine에 키 fence API(openFence·whenUnfenced)를 더한다
 - **Type**: tdd
 - **Goal**: `SaveEngine.openFence(keys)`·`whenUnfenced(collection, id)`·`FenceHandle.release()`를 스펙 §3.2 표대로 구현하고, `saveNow`·`shutdown`이 열린 fence를 기다리게 한다.
 - **Tasks**:
-  - [ ] T2.1 — Create save/keyFence.ts with fence set, waiters, and error classes
+  - [x] T2.1 — Create save/keyFence.ts with fence set, waiters, and error classes
     - `export type FenceKey = { readonly collection: string; readonly id: string }`, `export interface FenceHandle { release(): void }`.
     - 오류 클래스: `FenceAlreadyOpenError`(이미 열린 키), `SaveEngineShuttingDownError`(shutdown 시작 뒤). 빈 id·중복 키는 기존 형식의 `Error`.
     - `KeyFence` 클래스: `isFenced(key)`, `register(keys)`(전부 등록), `release(keys)`(동기·멱등, 대기자 깨움), `whenUnfenced(key): Promise<void>`(미펜스면 즉시 resolve), `whenAllReleased(): Promise<void>`.
-  - [ ] T2.2 — Implement SaveEngine.openFence as a non-async function with sync validation
+  - [x] T2.2 — Implement SaveEngine.openFence as a non-async function with sync validation
     - 동기 구간(호출 즉시): (1) 모든 키 검증 — shutdown 시작 뒤 `SaveEngineShuttingDownError`, `assertSaveId`, 같은 호출 안 중복 키, 이미 열린 키 `FenceAlreadyOpenError`. 검증 단계 throw는 어떤 키도 등록하지 않는다. (2) 전 키 등록 → 키별 `queue.setFloor(c, id, tracker.checkedOutSeq(c, id))` → 키별 `queue.evict(c, id)` 호출(pending 삭제는 동기로 일어난다).
     - 비동기 구간: 키별 evict Promise(in-flight 완료 대기)를 모두 await → 키별 `tracker.evictInProgress` → `FenceHandle` resolve. 반환 Promise는 reject하지 않는다.
     - `SaveScheduler`에 넘기는 checkout 소스를 `{ checkout: () => tracker.checkout((key) => fence.isFenced(key)) }` 어댑터로 바꾼다(스케줄러 코드는 바꾸지 않는다).
     - `release()`는 동기·멱등: fence 집합에서 키를 빼고 `whenUnfenced` 대기자를 깨운다. 보류된 registry 엔트리는 다음 flush에 평소대로 나간다.
-  - [ ] T2.3 — Make saveNow and shutdown wait for open fences
+  - [x] T2.3 — Make saveNow and shutdown wait for open fences
     - `saveNow(collection, id, …)`: `assertSaveId` 뒤 `await this.whenUnfenced(collection, id)`, 그다음 기존 evict-before-write.
     - `shutdown()`: `shuttingDown = true` → `scheduler.stop()` → `await fence.whenAllReleased()` → `scheduler.flush()` → `queue.drain()`.
     - 파일 상단 도크스트링: seam 목록에 `openFence`·`whenUnfenced` 추가, "shutdown 순서"에 fence 대기 단계 추가, "saveNow evict 근거"의 세 번째 상태 단락에 "fence 키는 floor로 닫힘, saveNow 일반 경로는 범위 밖"을 적는다.
-  - [ ] T2.4 — Write save/saveEngine.fence.test.ts covering spec §3.7 unit cases
+  - [x] T2.4 — Write save/saveEngine.fence.test.ts covering spec §3.7 unit cases
     - 기존 `saveEngine.test.ts` 하네스(`FakeClock`, mock 어댑터 spy, 즉시 sleep)를 따른다.
     - 스펙 §3.7 "단위 — saveEngine.fence.test.ts" 7개 항목 전부: fence 중 마킹 → flush write 0건(다른 키 정상) → release 뒤 최신 1건; open 시 pending 취소; in-flight는 지연 어댑터로 write 완료 뒤에만 open resolve; 네 번째 상태(capacity 1 수락 대기) → `superseded`·write 0건; 보류 스냅샷 영속(B1 회귀, floor 있음·없음 둘 다, 옛 엔트리 동반 시 옛 것만 superseded); floor 수명; 동기 실패 형태(shutdown 뒤·이미 열린 키·빈 id·중복 키가 동기 throw, `[A, B]`에서 B만 열려 있으면 A 미등록 — A `whenUnfenced` 즉시 resolve·A 마킹 flush); 이중 open throw, `release()` 멱등, `whenUnfenced` 즉시/해제 후 resolve, `saveNow`가 해제 대기, `shutdown`이 해제 대기 뒤 flush.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/save/` 통과
-  - [ ] `saveEngine.fence.test.ts`가 스펙 §3.7 단위 항목 7개(마킹 보류, pending 취소·in-flight 대기, 네 번째 상태, 보류 스냅샷 영속 B1, floor 수명, 동기 실패 형태·부분 등록 없음, 멱등·대기·saveNow·shutdown)를 각각 별도 `it`으로 단언한다
-  - [ ] 동기 실패 케이스가 `expect(() => engine.openFence(...)).toThrow(...)` 형태(거부된 Promise가 아님)로 단언된다
-  - [ ] `wc -l < packages/server/src/save/saveEngine.ts` ≤ 400 (넘으면 상태를 `save/keyFence.ts`로 더 옮긴다)
-  - [ ] `pnpm --filter server type-check`와 `pnpm --filter server lint` 통과
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
-  - [ ] `grep -n 'PROTOCOL_VERSION = 40' packages/shared/src/protocol/version.ts` 1줄 출력, `git diff --name-only -- packages/shared/src/protocol` 비어 있음
+  - [x] `pnpm --filter server exec vitest run src/save/` 통과
+  - [x] `saveEngine.fence.test.ts`가 스펙 §3.7 단위 항목 7개(마킹 보류, pending 취소·in-flight 대기, 네 번째 상태, 보류 스냅샷 영속 B1, floor 수명, 동기 실패 형태·부분 등록 없음, 멱등·대기·saveNow·shutdown)를 각각 별도 `it`으로 단언한다
+  - [x] 동기 실패 케이스가 `expect(() => engine.openFence(...)).toThrow(...)` 형태(거부된 Promise가 아님)로 단언된다
+  - [x] `wc -l < packages/server/src/save/saveEngine.ts` ≤ 400 (넘으면 상태를 `save/keyFence.ts`로 더 옮긴다)
+  - [x] `pnpm --filter server type-check`와 `pnpm --filter server lint` 통과
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+  - [x] `grep -n 'PROTOCOL_VERSION = 40' packages/shared/src/protocol/version.ts` 1줄 출력, `git diff --name-only -- packages/shared/src/protocol` 비어 있음
+- **Done**: 3dcc60344f97ee089816d0dd161afd2a3548b82f
 - **Commit**: `feat(server): 저장 엔진에 키 fence와 해제 대기를 더한다`
 
 ### [ ] Story 3: 은행 트랜잭션의 캐릭터 쪽을 공급 값 `$set`으로 바꾼다
