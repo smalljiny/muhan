@@ -86,27 +86,28 @@
   같은 함수로 refine한다. 두 경로의 판정 일치와 시드 이름 통과를 테스트로 고정한다.
   ```
 
-### [ ] Story 3: chat:emote.target을 정규화하고 chat:said.target에 금지 문자 refine을 건다
+### [x] Story 3: chat:emote.target을 정규화하고 chat:said.target에 금지 문자 refine을 건다
 - **Type**: tdd
 - **Goal**: 서버 채팅 핸들러가 감정표현 `target`을 `normalizeChatText`로 정규화해 비면 키 없이 전달하고, 아웃바운드 `chat:said.target`이 금지 문자를 거부한다.
 - **Tasks**:
-  - [ ] T3.1 — Add failing target normalization tests in handlers/chat.test.ts
+  - [x] T3.1 — Add failing target normalization tests in handlers/chat.test.ts
     - `target: '나래\u202E\n'` → deliver 인자의 `target`이 `'나래'`.
     - `target: '\u200B'`, `target: '  \n '`, `target: '\u3164'`, `target: '\u200D'` → deliver는 되고 인자에 `target` 키가 없다(`hasOwnProperty` false).
     - 기존 케이스의 정상 `target: 'char-2'`는 그대로 실림을 유지한다.
-  - [ ] T3.2 — Normalize target in toDeliveryContext and drop the key when empty
+  - [x] T3.2 — Normalize target in toDeliveryContext and drop the key when empty
     - `packages/server/src/ws/handlers/chat.ts`: `const target = command.target === undefined ? '' : normalizeChatText(command.target)`를 구하고 `target !== ''`일 때만 키를 싣는다(undefined 키 금지 관례 유지).
     - 파일 머리 주석의 매핑 설명을 정규화된 `target`으로 고친다. `packages/server/src/ws/roomChannelPortAssembly.ts`는 바꾸지 않는다.
-  - [ ] T3.3 — Add containsForbiddenChatChars refine to chat:said.target in events.ts
+  - [x] T3.3 — Add containsForbiddenChatChars refine to chat:said.target in events.ts
     - `target: z.string().min(1).max(CHAT_TARGET_MAX).refine(...).optional()`.
     - `events.chat.test.ts`에 금지 문자(`\n`·`U+202E`·`U+200B`·`U+3164`)가 든 `target`이 `target` 경로 이슈로 거부되고, 정상 `target`(`'char-2'`)과 `target` 생략은 통과하는 케이스를 더한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/chat.test.ts`가 통과한다(정규화된 `target` 전달, 정규화 뒤 빈 `target`이면 키 없이 전달).
-  - [ ] 기존 동작 보존: `target`이 없는 `chat:emote`는 `target` 키 없이 전달되고, 정상 `target`은 그대로 실리는 기존 케이스가 같은 실행에서 통과한다.
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/events.chat.test.ts`가 통과한다(`target` 금지 문자 거부, 정상·생략 통과).
-  - [ ] `git diff --name-only -- packages/server/src/ws/roomChannelPortAssembly.ts`의 출력이 비어 있다.
-  - [ ] `pnpm type-check`와 `pnpm lint`가 통과한다.
-  - [ ] `git diff --name-only -- legacy/muhan data/world packages/port`의 출력이 비어 있다.
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/chat.test.ts`가 통과한다(정규화된 `target` 전달, 정규화 뒤 빈 `target`이면 키 없이 전달).
+  - [x] 기존 동작 보존: `target`이 없는 `chat:emote`는 `target` 키 없이 전달되고, 정상 `target`은 그대로 실리는 기존 케이스가 같은 실행에서 통과한다.
+  - [x] `pnpm --filter shared exec vitest run src/protocol/events.chat.test.ts`가 통과한다(`target` 금지 문자 거부, 정상·생략 통과).
+  - [x] `git diff --name-only -- packages/server/src/ws/roomChannelPortAssembly.ts`의 출력이 비어 있다.
+  - [x] `pnpm type-check`와 `pnpm lint`가 통과한다.
+  - [x] `git diff --name-only -- legacy/muhan data/world packages/port`의 출력이 비어 있다.
+- **Done**: 0111f0a7c0f5eaddaa5e28df53a97d08c30a50e0
 - **Commit**: `feat(server): 감정표현 대상을 정규화하고 대상 금지 문자를 계약으로 막는다`
 
 ### [ ] Story 4: PROTOCOL_VERSION을 올린다
