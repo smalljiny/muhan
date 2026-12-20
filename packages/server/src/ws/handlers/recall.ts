@@ -12,8 +12,8 @@ import { characterStatsEvent } from '../characterStatsEvent.js'
 import { commitRefreshedCharacter } from '../commitRefreshedCharacter.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { notifyRecallObserved } from './movementObservers.js'
+import { liveMissingError } from '../writeBackCaster.js'
 
-const LIVE_MISSING = '캐릭터 라이브 상태를 찾을 수 없습니다'
 const ROOM_MISSING = '현재 방을 찾을 수 없습니다'
 const PLAZA_MISSING = '귀환 목적지 방을 찾을 수 없습니다'
 
@@ -70,7 +70,7 @@ export function createRecallHandler(deps: RecallHandlerDeps): CommandHandler {
     // (1) 시각 1회 → 라이브 엔트리 → 출발 방.
     const now = deps.now()
     const live = deps.liveRegistry.get(characterId)
-    if (live === undefined) return makeErrorEvent('internal', LIVE_MISSING, command.id)
+    if (live === undefined) return liveMissingError(command.id)
     const { character } = live
     const source = deps.tryMoveDeps.resolveRoom(character.currentRoom)
     if (source === undefined) return makeErrorEvent('internal', ROOM_MISSING, command.id)
@@ -92,7 +92,7 @@ export function createRecallHandler(deps: RecallHandlerDeps): CommandHandler {
 
     // (4) 도력 박탈 확정.
     if (judgement.drainMp && !drainMp(deps, characterId, now)) {
-      return makeErrorEvent('internal', LIVE_MISSING, command.id)
+      return liveMissingError(command.id)
     }
 
     // (5)~(7) 사라짐 → 재배치 → 나타남.
@@ -108,7 +108,7 @@ export function createRecallHandler(deps: RecallHandlerDeps): CommandHandler {
 
     // (8) 재조회 → 위치 반영 → 마킹. 실패는 위 "재조회 실패" 한계다.
     const relive = deps.liveRegistry.get(characterId)
-    if (relive === undefined) return makeErrorEvent('internal', LIVE_MISSING, command.id)
+    if (relive === undefined) return liveMissingError(command.id)
     const arrived: Character = { ...relive.character, currentRoom: RECALL_ROOM_ID }
     deps.liveRegistry.register({ ...relive, character: arrived })
     deps.markCharacterDirty(characterId, arrived)

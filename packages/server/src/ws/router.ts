@@ -45,7 +45,8 @@ import {
 } from './handlers/options.js'
 import { createUpDmgHandler, type UpDmgHandlerDeps } from './handlers/upDmg.js'
 import { createRecallHandler } from './handlers/recall.js'
-import type { RecallHandlerDeps } from './movementCommandDeps.js'
+import { createPrepareHandler } from './handlers/prepare.js'
+import type { PrepareHandlerDeps, RecallHandlerDeps } from './movementCommandDeps.js'
 import { readStringField } from './frame.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from './serverEvent.js'
 import type { ActorContext } from './actorContext.js'
@@ -133,6 +134,8 @@ export interface GameCommandDeps {
   readonly options?: OptionsHandlerDeps
   /** 귀환 명령 묶음 — 광장(1001) 재배치와 도력 박탈(world:recall)이 쓴다. 이동·공격 deps의 부분집합이다. */
   readonly recall?: RecallHandlerDeps
+  /** 경계 명령 묶음 — 함정 경계 상태와 다음 시도 시각 영속(world:prepare)이 쓴다. 이동·공격 deps의 부분집합이다. */
+  readonly prepare?: PrepareHandlerDeps
 }
 
 /**
@@ -253,6 +256,9 @@ export function createCommandRegistry(
   }
   if (deps?.recall !== undefined) {
     registry.set('world:recall', createRecallHandler(deps.recall))
+  }
+  if (deps?.prepare !== undefined) {
+    registry.set('world:prepare', createPrepareHandler(deps.prepare))
   }
   return registry
 }

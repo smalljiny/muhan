@@ -90,36 +90,37 @@
   표시하고 오류 해제·전투 로그 분류표에 항목을 더한다.
   ```
 
-### [ ] Story 3: 귀환 명령
+### [x] Story 3: 귀환 명령
 - **Type**: tdd
 - **Goal**: `world:recall`이 원본 판정 1·2·4·5~10을 따라 전투·광장 거부, 레벨 21 이상 비무적의 도력 박탈, 출구 없는 1001 재배치와 관찰자 통지를 수행한다(G1, D2~D6·D15).
 - **Tasks**:
-  - [ ] T3.1 — Create `world/recall.ts` with RECALL_ROOM_ID and pure judgeRecall
+  - [x] T3.1 — Create `world/recall.ts` with RECALL_ROOM_ID and pure judgeRecall
     - `RECALL_ROOM_ID = 1001`, `RECALL_MESSAGES`(`fighting: '당신은 싸우고 있는 중입니다!!'`, `atPlaza: '당신은 이미 광장에 와 있습니다!'`).
     - `judgeRecall({ fighting, roomId, level, classId })` → 거부(전투 → 광장 순서) 또는 `{ ok: true, drainMp: level > 20 && classId < INVINCIBLE }`.
     - 주석에 원본 3단계(그룹 게이트, `command1.c:787-796`)를 두지 않는 이유(D3)와 PFRTUN 분기 미이식(D2)을 적는다.
-  - [ ] T3.2 — Create `ws/handlers/movementObservers.ts` with recall observer notice
+  - [x] T3.2 — Create `ws/handlers/movementObservers.ts` with recall observer notice
     - `notifyRecallObserved(deps, room, actorId, actorFlags, phase)` — 행위자 flags에 PDMINV면 보내지 않고, 아니면 `actorObservedForFlags`(`ws/observerBroadcast.ts`)로 투명 행위자를 비감지 관찰자에게서 생략해 `sendToRoom`(행위자 제외)으로 보낸다. 은신(PHIDDN)은 억제하지 않는다(D5).
-  - [ ] T3.3 — Create `ws/movementCommandDeps.ts` with RecallHandlerDeps and assembleRecallDeps
+  - [x] T3.3 — Create `ws/movementCommandDeps.ts` with RecallHandlerDeps and assembleRecallDeps
     - `RecallHandlerDeps extends RoomViewSources`: `liveRegistry`(get·register), `combatRegistry`(get·register), `tryMoveDeps`, `markCharacterDirty`, `sendToRoom`, `now`, `logger`.
     - `assembleRecallDeps(moveDeps, attackDeps)` — `CommandDepsWiring`의 기존 인스턴스를 참조 그대로 싣는다(새 원재료 없음, D12): `attackDeps.liveRegistry`·`combatRegistry`·`sendToRoom`·`logger`, `moveDeps.tryMoveDeps`·`markCharacterDirty`·`now`·RoomViewSources 필드.
-  - [ ] T3.4 — Create `ws/handlers/recall.ts` implementing createRecallHandler
+  - [x] T3.4 — Create `ws/handlers/recall.ts` implementing createRecallHandler
     - 스펙 §3.3 1~9단계 순서: `now` 1회 → 라이브 엔트리·출발 방(없으면 `error{internal}`) → `judgeRecall`(`isFightingInRoom`) 거부는 `error{rule_rejected, 원문, id}` → `resolveRoom(1001)` 없으면 상태 변화 전 `error{internal}`(D15) → 박탈이면 재조회 엔트리에 `applyVitals`로 전투상태 hp·mp를 얹고 `mpCurrent: 0`인 문서를 `commitRefreshedCharacter`로 확정(D6) → 출발 방 `recallObserved{vanished}` → `relocateOccupant(tryMoveDeps, source, plaza, actor, { exitless: true })` → 도착 방 `recallObserved{appeared}`.
     - **재조회 방어(§3.9 구현 메모)**: 재배치 뒤 `liveRegistry.get`을 다시 호출하고, 결과가 `undefined`이면 `flee.ts` `persistChange`처럼 `error{internal}`로 막는다(점유 이동·방송은 되돌리지 않는다 — 도망과 같은 알려진 한계를 주석으로 남긴다). 정상이면 `{ ...relive.character, currentRoom: 1001 }` 새 문서를 register하고 `markCharacterDirty`를 1회 호출한다.
     - 반환 `[world:recalled{mpDrained}, (박탈이면) character:stats, world:room(projectRoomView(plaza, deps, id))]`. 은신·투명·`trapPrepare`는 건드리지 않는다.
-  - [ ] T3.5 — Register recall in router and commandRegistryDeps
+  - [x] T3.5 — Register recall in router and commandRegistryDeps
     - `ws/router.ts` `GameCommandDeps`에 `recall?: RecallHandlerDeps`, `deps?.recall !== undefined`이면 `registry.set('world:recall', createRecallHandler(deps.recall))`.
     - `ws/commandRegistryDeps.ts` `buildGameCommandDeps` 반환에 `recall: assembleRecallDeps(wiring.moveDeps, wiring.attackDeps)` 한 줄.
-  - [ ] T3.6 — Add recall live-world integration tests on real data
+  - [x] T3.6 — Add recall live-world integration tests on real data
     - 실제 `data/world`로 라이브 월드 묶음을 만든다(`ws/doorLiveWorld.integration.test.ts` 선례).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/world/recall.test.ts` 통과: 전투이면서 1001이면 전투 문구, 1001이면 광장 문구, 레벨 20 박탈 없음·21 박탈, class 8 박탈·9 이상 박탈 없음.
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/recall.test.ts` 통과. 포함 케이스: 응답 순서 `world:recalled` → `character:stats`(박탈 시) → `world:room`(roomId 1001); 관찰자 이벤트 순서 출발 방 vanished → presence exited → 도착 방 presence entered → appeared; PDMINV 행위자는 두 관찰 이벤트 없음·presence는 있음; 투명 행위자는 비감지 관찰자에게 관찰 이벤트 없음·PDINVI 관찰자에게 있음; 은신 행위자는 관찰 이벤트 있음; 거부 경로(전투·광장)에서 점유·라이브 문서·마킹 호출 불변; 1001 미해석이면 `error{internal}`이고 점유·문서·마킹 불변; 재배치 뒤 재조회가 `undefined`면 `error{internal}`; 박탈 시 전투상태 `mpCurrent === 0`과 문서 `mpCurrent === 0` 일치; `hidden`·`trapPrepare` 값 불변.
-  - [ ] `pnpm --filter server exec vitest run src/ws/recallLiveWorld.integration.test.ts` 통과: A가 다른 방에서 귀환하면 출발 방 B가 vanished·presence exited를, 1001의 C가 presence entered·appeared를 받고, A의 다음 `world:room.roomId === 1001`, 저장 대기열 문서 `currentRoom === 1001`; 레벨 21 캐릭터 귀환 → `character:stats.mpCurrent === 0`이고 재접속 hydrate 뒤에도 0; 몬스터와 전투 중 귀환 → `rule_rejected` "당신은 싸우고 있는 중입니다!!", 방 불변.
-  - [ ] `pnpm --filter server test`·`pnpm -r type-check`·`pnpm -r lint` 통과.
-  - [ ] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/fsm/sessionFsm.ts` 출력이 비어 있다.
-  - [ ] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- legacy/muhan data/world packages/port packages/server/src/world/tryMove.ts packages/server/src/world/presence.ts packages/server/src/world/moveGates.ts packages/server/src/ws/presenceBroadcaster.ts packages/server/src/magic/instantEffects.ts` 출력이 비어 있다.
-  - [ ] 공백만 바뀐 줄 없음: 커밋 전 `git diff --stat | tail -1`과 `git diff -w --stat | tail -1`의 출력이 같다.
+  - [x] `pnpm --filter server exec vitest run src/world/recall.test.ts` 통과: 전투이면서 1001이면 전투 문구, 1001이면 광장 문구, 레벨 20 박탈 없음·21 박탈, class 8 박탈·9 이상 박탈 없음.
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/recall.test.ts` 통과. 포함 케이스: 응답 순서 `world:recalled` → `character:stats`(박탈 시) → `world:room`(roomId 1001); 관찰자 이벤트 순서 출발 방 vanished → presence exited → 도착 방 presence entered → appeared; PDMINV 행위자는 두 관찰 이벤트 없음·presence는 있음; 투명 행위자는 비감지 관찰자에게 관찰 이벤트 없음·PDINVI 관찰자에게 있음; 은신 행위자는 관찰 이벤트 있음; 거부 경로(전투·광장)에서 점유·라이브 문서·마킹 호출 불변; 1001 미해석이면 `error{internal}`이고 점유·문서·마킹 불변; 재배치 뒤 재조회가 `undefined`면 `error{internal}`; 박탈 시 전투상태 `mpCurrent === 0`과 문서 `mpCurrent === 0` 일치; `hidden`·`trapPrepare` 값 불변.
+  - [x] `pnpm --filter server exec vitest run src/ws/recallLiveWorld.integration.test.ts` 통과: A가 다른 방에서 귀환하면 출발 방 B가 vanished·presence exited를, 1001의 C가 presence entered·appeared를 받고, A의 다음 `world:room.roomId === 1001`, 저장 대기열 문서 `currentRoom === 1001`; 레벨 21 캐릭터 귀환 → `character:stats.mpCurrent === 0`이고 재접속 hydrate 뒤에도 0; 몬스터와 전투 중 귀환 → `rule_rejected` "당신은 싸우고 있는 중입니다!!", 방 불변.
+  - [x] `pnpm --filter server test`·`pnpm -r type-check`·`pnpm -r lint` 통과.
+  - [x] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/fsm/sessionFsm.ts` 출력이 비어 있다.
+  - [x] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- legacy/muhan data/world packages/port packages/server/src/world/tryMove.ts packages/server/src/world/presence.ts packages/server/src/world/moveGates.ts packages/server/src/ws/presenceBroadcaster.ts packages/server/src/magic/instantEffects.ts` 출력이 비어 있다.
+  - [x] 공백만 바뀐 줄 없음: 커밋 전 `git diff --stat | tail -1`과 `git diff -w --stat | tail -1`의 출력이 같다.
+- **Done**: b085a4dc3e115f1a530b51888ec8cdb89205def5
 - **Commit**: `feat(server): 귀환 명령으로 광장 재배치와 도력 박탈을 연결한다`
   ```
   전투 중·이미 광장이면 원문으로 거부하고, 레벨 21 이상 비무적은 도력을 0으로

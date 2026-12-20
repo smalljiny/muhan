@@ -25,15 +25,54 @@ export function notifyRecallObserved(
   phase: RecallObservedPhase,
 ): void {
   if (F_ISSET(actorFlags, PDMINV)) return
-  const fields = { actorId, roomId: room.roomId, step: 'recallObserved', phase }
-  isolateCall(safeLogError(deps.logger), fields, '귀환 관찰자 통지 전송 실패', () => {
+  sendActorObserved(deps, room, actorId, actorFlags, {
+    fields: { actorId, roomId: room.roomId, step: 'recallObserved', phase },
+    failMessage: '귀환 관찰자 통지 전송 실패',
+    build: (actor) => ({ type: 'world:recallObserved', actor, phase }),
+  })
+}
+
+/**
+ * 경계 관찰자 통지 — 본인을 뺀 방 점유자에게 `world:prepareObserved{actor}`(오라클 `command9.c:465`
+ * `broadcast_rom` — "%M이 함정을 조심하며 갑니다.", 스펙 §3.4).
+ *
+ * - PDMINV는 억제하지 않는다(원본 :465는 PDMINV를 보지 않는다, D5).
+ * - 투명(PINVIS) 행위자는 감지(PDINVI) 못 하는 관찰자에게 보내지 않는다(`actorObservedForFlags`, D5).
+ * - 행위자 이름이 해석되지 않으면(`undefined`·빈 문자열) 생략하고, 전송을 격리한다(귀환 통지와 같다).
+ */
+export function notifyPrepareObserved(
+  deps: ObserverBroadcastDeps,
+  room: RoomNode,
+  actorId: string,
+  actorFlags: string,
+): void {
+  sendActorObserved(deps, room, actorId, actorFlags, {
+    fields: { actorId, roomId: room.roomId, step: 'prepareObserved' },
+    failMessage: '경계 관찰자 통지 전송 실패',
+    build: (actor) => ({ type: 'world:prepareObserved', actor }),
+  })
+}
+
+/**
+ * 관찰자 통지 공통 뼈대 — 행위자 이름을 해석해(`undefined`·빈 문자열이면 생략) 이벤트를 만들고, 투명 행위자는
+ * 감지 못 하는 관찰자에게서 빼고(`actorObservedForFlags`), 본인을 뺀 방 점유자에게 보낸다. 전송은 격리한다.
+ */
+function sendActorObserved(
+  deps: ObserverBroadcastDeps,
+  room: RoomNode,
+  actorId: string,
+  actorFlags: string,
+  notice: {
+    fields: Record<string, unknown>
+    failMessage: string
+    build: (actor: { characterId: string; name: string }) => ServerEvent
+  },
+): void {
+  const { fields, failMessage, build } = notice
+  isolateCall(safeLogError(deps.logger), fields, failMessage, () => {
     const name = deps.resolveCharacterName(actorId)
     if (name === undefined || name === '') return
-    const event: ServerEvent = {
-      type: 'world:recallObserved',
-      actor: { characterId: actorId, name },
-      phase,
-    }
+    const event = build({ characterId: actorId, name })
     deps.sendToRoom(
       room,
       actorObservedForFlags(deps.resolveActorFlags, event, actorId, actorFlags),

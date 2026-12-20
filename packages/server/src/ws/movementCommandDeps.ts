@@ -7,6 +7,7 @@ import type { TryMoveBaseDeps } from '../world/tryMove.js'
 import type { AttackHandlerDeps } from './handlers/combatHandlerDeps.js'
 import type { MoveBaseDeps } from './handlers/move.js'
 import type { SendToRoom } from './roomBroadcast.js'
+import type { ObserverBroadcastDeps } from './observerBroadcast.js'
 
 /**
  * 귀환(`world:recall`) 핸들러 의존 묶음(스펙 §3.3, D12). 모든 필드가 라이브 월드 묶음의 **기존 인스턴스**다(#3).
@@ -52,5 +53,41 @@ export function assembleRecallDeps(
     resolveActorFlags: moveDeps.resolveActorFlags,
     resolveSightTraits: moveDeps.resolveSightTraits,
     currentHour: moveDeps.currentHour,
+  }
+}
+
+/**
+ * 경계(`world:prepare`) 핸들러 의존 묶음(스펙 §3.4, D12). 모든 필드가 라이브 월드 묶음의 **기존 인스턴스**다.
+ *
+ * - `liveRegistry`: 라이브 문서 단일 출처. `trapPrepare`를 바꾼 새 문서를 등록한다(`get`·`register`).
+ * - `tryMoveDeps.resolveRoom`: 현재 방 해석(관찰자 통지 대상). 재배치·게이트는 쓰지 않는다.
+ * - `markCharacterDirty`: write-behind 영속화 — 성공 1회.
+ * - `now`: 명령당 1회 읽는 단조 틱(판정·flags 합성·`readyAt` 기준).
+ * - `ObserverBroadcastDeps`(`sendToRoom`·`resolveCharacterName`·`resolveActorFlags`·`logger`): 관찰자
+ *   `world:prepareObserved` 송신과 투명 행위자 판정, 격리 로그.
+ */
+export interface PrepareHandlerDeps extends ObserverBroadcastDeps {
+  readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
+  readonly tryMoveDeps: Pick<TryMoveBaseDeps, 'resolveRoom'>
+  readonly markCharacterDirty: MarkCharacterDirty
+  readonly now: () => number
+}
+
+/**
+ * 경계 묶음을 조립한다 — 귀환과 같이 이동·공격 deps의 인스턴스를 참조 그대로 고른다(새 원재료 없음, D12).
+ */
+export function assemblePrepareDeps(
+  moveDeps: MoveBaseDeps,
+  attackDeps: AttackHandlerDeps,
+): PrepareHandlerDeps {
+  return {
+    liveRegistry: attackDeps.liveRegistry,
+    sendToRoom: attackDeps.sendToRoom,
+    logger: attackDeps.logger,
+    tryMoveDeps: moveDeps.tryMoveDeps,
+    markCharacterDirty: moveDeps.markCharacterDirty,
+    now: moveDeps.now,
+    resolveCharacterName: moveDeps.resolveCharacterName,
+    resolveActorFlags: moveDeps.resolveActorFlags,
   }
 }
