@@ -45,31 +45,32 @@
 
 ## Story List
 
-### [ ] Story 1: PvP 게이트의 check_war 입력을 원본 의미로 고정한다
+### [x] Story 1: PvP 게이트의 check_war 입력을 원본 의미로 고정한다
 - **Type**: tdd
 - **Goal**: `check_war`를 순수 함수로 이식하고, `InitiateContext.checkWarResult` 기본값을 "전쟁 쌍이 아님(true)"으로 바꿔 패거리원끼리 동의 없이 공격이 허용되는 일을 막는다(스펙 §3.2, D2).
 - **Tasks**:
-  - [ ] T1.1 — Add checkWar table and gate property tests to pvp.test.ts
+  - [x] T1.1 — Add checkWar table and gate property tests to pvp.test.ts
     - `checkWar(a, b, atWar = 0)` 표(command12.c:430-449 대조, P7 인코딩): 어느 번호가 0이면 true, `atWar === 0`이면 true, `atWar = 2 * 16 + 3`일 때 (2,3)·(3,2)는 false, (2,4)·(1,3)은 true. 인자 2개 호출은 항상 true.
     - fast-check property: `checkPvpGate` 결과가 원본 분기(command5.c:175-204)를 그대로 옮긴 테스트 안 참조 구현과 같다(PCHAOS×2·PFAMIL×2·level 127/128 경계·RNOKIL·RSUVIV·checkWarResult).
-  - [ ] T1.2 — Implement checkWar in combat/pvp.ts
-  - [ ] T1.3 — Change InitiateContext.checkWarResult default from false to true
+  - [x] T1.2 — Implement checkWar in combat/pvp.ts
+  - [x] T1.3 — Change InitiateContext.checkWarResult default from false to true
     - `initiateAttack.ts:29-31` JSDoc과 `:61`의 `?? false` → `?? true`.
-  - [ ] T1.4 — Rewrite checkWarResult JSDoc and gate step 4 comment in pvp.ts
+  - [x] T1.4 — Rewrite checkWarResult JSDoc and gate step 4 comment in pvp.ts
     - `pvp.ts:56-61`·`:104`를 "1(전쟁 쌍이 아님·전쟁 없음)이면 선악 검사 적용, 0(서로 전쟁 중인 두 패거리)이면 선악 검사 생략"으로 고친다. `checkPvpGate` 로직은 바꾸지 않는다.
-  - [ ] T1.5 — Add initiateAttack tests for default, cooldown and no enmity on PvP
+  - [x] T1.5 — Add initiateAttack tests for default, cooldown and no enmity on PvP
     - 양쪽 PFAMIL + `checkWarResult` 미지정 → 선악 검사가 적용돼 비 PCHAOS 거부.
     - 사람 대상 통과 시 `cooldownIncrement === 3`, 게이트 거부 시 `resolveAttack` 미호출(대상 HP 불변·rng 미소비), 사망 시 `firePlayerDeath` 1회, 적대 미등록.
     - 기존 테스트 중 기본값 false에 기대던 케이스가 있으면 기대값을 새 의미로 바꾼다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/combat/pvp.test.ts src/combat/initiateAttack.test.ts` 통과
-  - [ ] `checkWar` 표 테스트가 번호 0·`atWar` 0·전쟁 쌍 양방향·비전쟁 쌍 네 경우를 모두 단언한다
-  - [ ] "양쪽 패거리원 + checkWarResult 미지정 → 선악 검사 적용" 테스트가 있다
-  - [ ] `checkPvpGate` 로직이 바뀌지 않는다 — `git diff HEAD -- packages/server/src/combat/pvp.ts`에서 `export function checkPvpGate` 블록의 변경이 주석 줄뿐이다
-  - [ ] `pnpm --filter server type-check` 통과
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 `797` 이하다
-  - [ ] import 전용 6개 파일의 `git diff --name-only HEAD -- …`(Overview 공통 조건) 출력이 비어 있다
+  - [x] `pnpm --filter server exec vitest run src/combat/pvp.test.ts src/combat/initiateAttack.test.ts` 통과
+  - [x] `checkWar` 표 테스트가 번호 0·`atWar` 0·전쟁 쌍 양방향·비전쟁 쌍 네 경우를 모두 단언한다
+  - [x] "양쪽 패거리원 + checkWarResult 미지정 → 선악 검사 적용" 테스트가 있다
+  - [x] `checkPvpGate` 로직이 바뀌지 않는다 — `git diff HEAD -- packages/server/src/combat/pvp.ts`에서 `export function checkPvpGate` 블록의 변경이 주석 줄뿐이다
+  - [x] `pnpm --filter server type-check` 통과
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 `797` 이하다
+  - [x] import 전용 6개 파일의 `git diff --name-only HEAD -- …`(Overview 공통 조건) 출력이 비어 있다
+- **Done**: e83eaffe688f2e2b82f0cfb0cd2eb2fd16374bdf
 - **Commit**: `feat(server): PvP 게이트의 check_war 입력을 원본 의미로 고정한다`
   ```
   check_war를 순수 함수로 옮기고 InitiateContext 기본값을 true로 바꾼다.
