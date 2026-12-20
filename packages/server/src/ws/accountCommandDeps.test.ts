@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import type { RoomNode } from 'shared'
 import { makeBundle, makeCharacter, makeRoom } from './combatWiring.testutil.js'
 import { createLiveWorldWiring } from './liveWorldWiring.js'
-import { assembleQuitDeps } from './accountCommandDeps.js'
+import { assembleQuitDeps, assembleSaveDeps } from './accountCommandDeps.js'
 
 /**
  * 끝 의존 묶음 — 이동 deps·공격 deps의 인스턴스를 참조 그대로 싣는다(새 원재료 없음, D14).
@@ -33,6 +33,28 @@ describe('assembleQuitDeps', () => {
     const deps = assembleQuitDeps(wiring.moveDeps, wiring.attackDeps)
     expect(Object.keys(deps).sort()).toEqual(
       ['combatRegistry', 'liveRegistry', 'now', 'tryMoveDeps'].sort(),
+    )
+  })
+})
+
+describe('assembleSaveDeps', () => {
+  it('공격 deps의 레지스트리와 이동 deps의 마킹 seam을 참조 그대로 싣는다', () => {
+    const { wiring } = makeWiring()
+    const { moveDeps, attackDeps } = wiring
+
+    const deps = assembleSaveDeps(moveDeps, attackDeps)
+
+    expect(deps.liveRegistry).toBe(attackDeps.liveRegistry)
+    expect(deps.combatRegistry).toBe(attackDeps.combatRegistry)
+    expect(deps.markCharacterDirty).toBe(moveDeps.markCharacterDirty)
+    expect(deps.markCharacterDirty).toBe(attackDeps.markCharacterDirty)
+  })
+
+  it('지정한 필드만 싣는다(동기 저장 등 다른 seam이 새지 않는다)', () => {
+    const { wiring } = makeWiring()
+    const deps = assembleSaveDeps(wiring.moveDeps, wiring.attackDeps)
+    expect(Object.keys(deps).sort()).toEqual(
+      ['combatRegistry', 'liveRegistry', 'markCharacterDirty'].sort(),
     )
   })
 })

@@ -151,26 +151,26 @@ Story 순서의 근거: 클라이언트 분류표(`errorLifetime.ts`·`combatLog
   Refs #206
   ```
 
-### [ ] Story 4: 끝 — 전투 직후 게이트와 서버 주도 세션 종결
+### [x] Story 4: 끝 — 전투 직후 게이트와 서버 주도 세션 종결
 - **Type**: tdd
 - **Goal**: `session:quit`이 방 안 몬스터와 전투 중이고 `now < nextAttackAt + 20`이면 대기 문구로 거부하고, 통과하면 `session:farewell`을 보낸 뒤 plugin이 `resolveDisconnect(binding, 'quit')`로 grace 없이 종결한다(D1·D2·D3, OQ1).
 - **Tasks**:
-  - [ ] T4.1 — Write failing tests for judgeQuit
+  - [x] T4.1 — Write failing tests for judgeQuit
     - `world/quitGate.test.ts`: 전투 아님 → 통과(`nextAttackAt`이 미래여도); 전투 중 `now === nextAttackAt + 20` → 통과; `now === nextAttackAt + 19` → `{ ok: false, waitSeconds: 1 }`; `now === nextAttackAt + 10.5` → `waitSeconds: 10`(올림); `nextAttackAt === 0`·전투 중·`now >= 20` → 통과.
-  - [ ] T4.2 — Implement world/quitGate.ts
+  - [x] T4.2 — Implement world/quitGate.ts
     - `QUIT_COMBAT_GRACE_SECONDS = 20`, `judgeQuit({ fighting, now, nextAttackAt }): { ok: true } | { ok: false; waitSeconds: number }`. 문구는 만들지 않는다(world가 ws의 `pleaseWaitMessage`를 import하지 않게 한다 — 핸들러가 조립). 머리말에 원본 c5:1085-1091과 OQ1 대조 결과(아래 "스펙 Open Questions 처리" 표)를 적는다.
-  - [ ] T4.3 — Write failing tests for quit handler, endSessionOnFarewell, deps, routing
+  - [x] T4.3 — Write failing tests for quit handler, endSessionOnFarewell, deps, routing
     - `ws/handlers/quit.test.ts`: 거부 → `error{rule_rejected, '10초동안 기다리세요.', correlationId: id}`, 라이브·전투상태 불변, 마킹 0회; 1초 남음 → `'1초만 기다리세요.'`; 통과 → 정확히 `[{ type: 'session:farewell' }]`, register·마킹 0회; 전투상태 없음 → `nextAttackAt` 0으로 보고 통과; 라이브 미등록·방 미해석 → `error{internal}`.
     - `ws/sessionQuit.test.ts`: 이벤트에 `session:farewell`이 있으면 `terminate(binding, 'quit')` 1회·`true` 반환, 없으면 0회·`false`.
     - `ws/accountCommandDeps.test.ts`: `assembleQuitDeps`의 각 필드가 입력 deps와 같은 인스턴스(`toBe`, `movementCommandDeps.test.ts` 선례). `ws/router.account.test.ts`: deps가 있으면 `session:quit` 등록, 없으면 `unknown_type`(`router.recall.test.ts` 선례).
-  - [ ] T4.4 — Implement quit handler, deps assembly, quit reason, and the plugin hook
+  - [x] T4.4 — Implement quit handler, deps assembly, quit reason, and the plugin hook
     - `ws/accountCommandDeps.ts`(신규): `QuitHandlerDeps { liveRegistry: Pick<…, 'get'>; combatRegistry: Pick<…, 'get'>; tryMoveDeps: Pick<TryMoveBaseDeps, 'resolveRoom'>; now }`, `assembleQuitDeps(moveDeps, attackDeps)`(참조 그대로, D14). 라우터 모듈은 `import type`만.
     - `ws/handlers/quit.ts`(신규): 스펙 §3.3 1~3단계. 거부 문구는 `pleaseWaitMessage(judgement.waitSeconds)`(`ws/castGates.ts:172`).
     - `ws/sessionQuit.ts`(신규): `endSessionOnFarewell(events: readonly ServerEvent[], binding: SessionBinding, terminate: TerminateCallback): boolean`. 주석에 "바인딩 신원 가드를 통과한 binding으로만 부른다"(스펙 §3.9 위험)를 적는다.
     - `ws/sessionRegistry.ts:27`: `DisconnectReason`에 `'quit'`과 한 줄 주석.
     - `ws/router.ts`: `GameCommandDeps.quit?: QuitHandlerDeps`와 등록 블록. `ws/commandRegistryDeps.ts`: `quit: assembleQuitDeps(wiring.moveDeps, wiring.attackDeps)`.
     - `ws/plugin.ts:628` 다음 줄에 `endSessionOnFarewell(result.events, binding, resolveDisconnect)`, import 한 줄. 그 밖의 줄은 바꾸지 않는다.
-  - [ ] T4.5 — Add socket-path quit integration tests
+  - [x] T4.5 — Add socket-path quit integration tests
     - 새 `ws/quitLiveWorld.integration.test.ts` — `pluginLiveWorld.test.ts` 하네스(`buildApp({ liveWorldDeps })`·`injectAuthedWS`·`enterCommandState`)로 실제 plugin 경로를 지난다:
       - 통과: A가 `session:quit` → `session:farewell` 수신 뒤 소켓 close; `app.wsSessionRegistry.get(A)` undefined(close 이벤트 뒤에도 link-dead 바인딩 없음 — grace 미진입); 방 점유에서 A 제거; `markDirty`가 전투상태 hp(사전에 등록한 전투상태 hp가 문서 hp와 다름)를 실은 문서로 호출됨.
       - 관찰자: 같은 방 B 소켓이 `world:presence{exited}`(subject A)를 받는다. 하네스가 두 번째 계정을 열 수 없으면 묶음의 방 송신 seam 스파이로 `exited` 1회를 단언하고 그 사유를 Story 보고서에 적는다.
@@ -178,18 +178,19 @@ Story 순서의 근거: 클라이언트 분류표(`errorLifetime.ts`·`combatLog
       - 거부: 방 몬스터의 적 목록에 A가 있고 `nextAttackAt = now`인 상태에서 `session:quit` → `error{rule_rejected}`, 소켓 유지, 레지스트리 유지.
       - 밀려난 소켓: evict 뒤 옛 ctx로 `session:quit` 프레임을 넣어도(`pluginLiveWorld.test.ts:279-326` 방식) 새 바인딩이 남는다.
       - 순서: 수신 프레임 목록에서 `session:farewell`이 close보다 먼저다. injectWS에서 같은 tick close가 프레임을 앞지르면(`plugin.ts:589-595` 주석의 reload 사례) 이 순서 단언만 실 TCP 하네스(`plugin.e2e.test.ts` 방식)로 옮기고, 프로덕션 순서(송신 → 동기 종결)는 바꾸지 않는다.
-  - [ ] T4.6 — Confirm no consumer branches on DisconnectReason
+  - [x] T4.6 — Confirm no consumer branches on DisconnectReason
     - `grep -rn "DisconnectReason\|reason ===\|case 'shutdown'" packages/server/src --include='*.ts'` 결과를 읽어 사유를 망라 분기하는 코드가 없음을 확인하고 Story 보고서에 적는다(스펙 §3.9 위험). `liveSessionLifecycleAdapter.ts`는 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] T4.1·T4.3 테스트를 구현 전에 실행해 실패(RED)를 확인했다 — 구현 뒤 `pnpm --filter server exec vitest run src/world/quitGate.test.ts src/ws/handlers/quit.test.ts src/ws/sessionQuit.test.ts src/ws/accountCommandDeps.test.ts src/ws/router.account.test.ts src/ws/quitLiveWorld.integration.test.ts`가 exit 0
-  - [ ] `wc -l < packages/server/src/ws/plugin.ts`가 750 이하이고, `git diff -U0 packages/server/src/ws/plugin.ts`의 추가 줄이 import 1줄과 `endSessionOnFarewell(` 호출 1줄뿐이다(삭제 줄 없음)
-  - [ ] `grep -n "'quit'" packages/server/src/ws/sessionRegistry.ts`가 `DisconnectReason` 줄을 출력한다
-  - [ ] grace 미진입 — 통합 테스트의 통과 시나리오가 close 이벤트 뒤 `wsSessionRegistry.get(A) === undefined`를 단언한다
-  - [ ] 저장 경로 보존 — 통합 테스트가 종결 뒤 `markDirty` 문서 hp가 전투상태 hp임을 단언한다(핸들러는 마킹하지 않는다 — `quit.test.ts`가 마킹 0회를 단언)
-  - [ ] farewell 선도착 — injectWS 또는 실 TCP 하네스 중 한 곳에서 `session:farewell`이 close보다 먼저임을 단언하고, 어느 하네스인지 Story 보고서에 적는다
-  - [ ] T4.6 확인 결과를 Story 보고서에 적었다
-  - [ ] `pnpm --filter server type-check`·`lint`·`test`가 exit 0
-  - [ ] 공통 지침의 동결 파일 diff 0 명령(`resolveDisconnect.ts`·`liveSessionLifecycleAdapter.ts`·`liveWorldWiring.ts`·`sessionFsm.ts` 포함)과 줄 수 기준을 만족한다
+  - [x] T4.1·T4.3 테스트를 구현 전에 실행해 실패(RED)를 확인했다 — 구현 뒤 `pnpm --filter server exec vitest run src/world/quitGate.test.ts src/ws/handlers/quit.test.ts src/ws/sessionQuit.test.ts src/ws/accountCommandDeps.test.ts src/ws/router.account.test.ts src/ws/quitLiveWorld.integration.test.ts`가 exit 0
+  - [x] `wc -l < packages/server/src/ws/plugin.ts`가 750 이하이고, `git diff -U0 packages/server/src/ws/plugin.ts`의 추가 줄이 import 1줄과 `endSessionOnFarewell(` 호출 1줄뿐이다(삭제 줄 없음)
+  - [x] `grep -n "'quit'" packages/server/src/ws/sessionRegistry.ts`가 `DisconnectReason` 줄을 출력한다
+  - [x] grace 미진입 — 통합 테스트의 통과 시나리오가 close 이벤트 뒤 `wsSessionRegistry.get(A) === undefined`를 단언한다
+  - [x] 저장 경로 보존 — 통합 테스트가 종결 뒤 `markDirty` 문서 hp가 전투상태 hp임을 단언한다(핸들러는 마킹하지 않는다 — `quit.test.ts`가 마킹 0회를 단언)
+  - [x] farewell 선도착 — injectWS 또는 실 TCP 하네스 중 한 곳에서 `session:farewell`이 close보다 먼저임을 단언하고, 어느 하네스인지 Story 보고서에 적는다
+  - [x] T4.6 확인 결과를 Story 보고서에 적었다
+  - [x] `pnpm --filter server type-check`·`lint`·`test`가 exit 0
+  - [x] 공통 지침의 동결 파일 diff 0 명령(`resolveDisconnect.ts`·`liveSessionLifecycleAdapter.ts`·`liveWorldWiring.ts`·`sessionFsm.ts` 포함)과 줄 수 기준을 만족한다
+- **Done**: 8dd19e77fc765cde0f53f6c605fb03580bdb75cc
 - **Commit**: `feat(server): 끝 명령이 전투 직후 대기 뒤 세션을 바로 종결한다`
   ```
   방 안 몬스터와 싸우는 중이고 마지막 공격 대기 끝에서 20초가 지나지 않았으면

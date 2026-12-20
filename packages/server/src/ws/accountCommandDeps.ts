@@ -1,5 +1,6 @@
 import type { CombatRegistry } from '../combat/combatRegistry.js'
 import type { LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
+import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { TryMoveBaseDeps } from '../world/tryMove.js'
 import type { AttackHandlerDeps } from './handlers/combatHandlerDeps.js'
 import type { MoveBaseDeps } from './handlers/move.js'
@@ -35,5 +36,35 @@ export function assembleQuitDeps(
     combatRegistry: attackDeps.combatRegistry,
     tryMoveDeps: moveDeps.tryMoveDeps,
     now: moveDeps.now,
+  }
+}
+
+/**
+ * 저장(`character:save`) 핸들러 의존 묶음(account-environment-commands 스펙 §3.4, D4·D14). 모든 필드가 라이브 월드
+ * 묶음의 **기존 인스턴스**다.
+ *
+ * - `liveRegistry`: 라이브 엔트리 조회와 전투상태 hp·mp를 얹은 문서의 재등록(`get`·`register`).
+ * - `combatRegistry`: 세션 중 hp·mp의 진실인 전투상태 조회(`get`만).
+ * - `markCharacterDirty`: write-behind 저장 마킹 seam.
+ *
+ * 동기 저장 seam은 싣지 않는다(D4) — 저장은 다른 상태와 같은 write-behind 주기로 영속된다.
+ */
+export interface SaveHandlerDeps {
+  readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
+  readonly combatRegistry: Pick<CombatRegistry, 'get'>
+  readonly markCharacterDirty: MarkCharacterDirty
+}
+
+/**
+ * 저장 묶음을 조립한다 — 레지스트리는 공격 deps, 마킹 seam은 이동 deps에서 참조 그대로 고른다(새 원재료 없음, D14).
+ */
+export function assembleSaveDeps(
+  moveDeps: MoveBaseDeps,
+  attackDeps: AttackHandlerDeps,
+): SaveHandlerDeps {
+  return {
+    liveRegistry: attackDeps.liveRegistry,
+    combatRegistry: attackDeps.combatRegistry,
+    markCharacterDirty: moveDeps.markCharacterDirty,
   }
 }
