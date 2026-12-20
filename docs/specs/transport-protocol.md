@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 36`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 37`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(35 → 36, 프로토콜 v36)는 #237의 `chat:said` 계약 강화다. `text`에 제어문자·양방향 서식 문자·줄·문단 구분자 부재 refine을 걸고, `speakerName`에 상한 40(`CHARACTER_NAME_MAX`)을 걸었다. 아웃바운드 계약이 좁아져 구버전 서버가 보낼 수 있던 프레임을 신버전 클라가 거부하기 때문에 올렸다.
+- 직전 bump(36 → 37, 프로토콜 v37)는 #296의 `chat:said` 계약 강화다. `text` 금지 집합을 `\p{Bidi_Control}`와 보이지 않는 문자(폭 0 서식 문자·한글 채움 문자)까지 넓히고, `speakerName`에 이름 금지 문자 refine(`containsForbiddenNameChars`), `target`에 본문 금지 문자 refine을 걸었다. 필드 형태는 그대로지만 아웃바운드 계약이 좁아져 구버전 서버가 보낼 수 있던 프레임을 신버전 클라가 거부하기 때문에 올렸다. 인바운드 명령 스키마는 바뀌지 않았다.
+- 그 전 bump(35 → 36, 프로토콜 v36)는 #237의 `chat:said` 계약 강화다. `text`에 제어문자·양방향 서식 문자·줄·문단 구분자 부재 refine을 걸고, `speakerName`에 상한 40(`CHARACTER_NAME_MAX`)을 걸었다. 아웃바운드 계약이 좁아져 구버전 서버가 보낼 수 있던 프레임을 신버전 클라가 거부하기 때문에 올렸다.
 - 그 전 bump(34 → 35, 프로토콜 v35)는 #202의 `info:query` 명령과 `info:result` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 거부하기 때문에 올렸다.
 - 그 전 bump(33 → 34, 프로토콜 v34)는 #277의 `item:merchant` 명령과 `merchant:list`·`merchant:result`·`merchant:observed` 이벤트 신설이다.
 - 그 전 bump(32 → 33, 프로토콜 v33)는 #119의 `progress:teach` 명령과 `progress:taught`·`progress:learned`·`progress:teachObserved` 이벤트 신설이다.
@@ -254,11 +255,13 @@
   - time: `{ action: 'time', gameHour: int(0..23), realTimeMs: int(min 0) }`
   - compare는 strictObject 하나에 `refine` 둘을 건다(판별 유니온 멤버는 같은 `action` 값을 둘 수 없다): armor면 `perClass` 키가 없고, weapon이면 `perClass` 키가 반드시 있으며(객체 또는 `null`), `perClass`가 객체면 `minLevel`은 `null`이다.
   - transient 오류를 **해제하고**(`CLEARS_TRANSIENT_ERROR` 값 `true`, `shop:list` 선례) `correlationId`를 싣지 않으며 전투 로그 대상이 아니다.
-- `{ type: 'chat:said', channel: 'say'|'yell'|'broadcast'|'emote', speakerCharacterId: string(min 1) | null, speakerName: string(min 1, max 40) | null, text: string(min 1, max 512, 금지 문자 없음), target?: string(min 1, max 64) }` — 채널 fan-out을 받는 쪽에 보내는 통지. `ChannelDeliveryContext`와 1:1로 매핑되며, 발화자는 `speakerCharacterId`로 평탄화하고 `speakerName`은 그대로 옮긴다. `speakerName`은 서버가 전달 전에 해석한 발화 시점의 표시 이름이고, 이름을 해석하지 못한 화자의 발화는 서버가 전달하지 않는다. 인바운드 `chat:message`와 이름을 다르게 해(said vs message) 방향을 구분한다. 길이 상한은 인바운드 chat 명령과 같은 값을 아웃바운드에도 적용한다.
+- `{ type: 'chat:said', channel: 'say'|'yell'|'broadcast'|'emote', speakerCharacterId: string(min 1) | null, speakerName: string(min 1, max 40, 이름 금지 문자 없음) | null, text: string(min 1, max 512, 금지 문자 없음), target?: string(min 1, max 64, 금지 문자 없음) }` — 채널 fan-out을 받는 쪽에 보내는 통지. `ChannelDeliveryContext`와 1:1로 매핑되며, 발화자는 `speakerCharacterId`로 평탄화하고 `speakerName`은 그대로 옮긴다. `speakerName`은 서버가 전달 전에 해석한 발화 시점의 표시 이름이고, 이름을 해석하지 못한 화자의 발화는 서버가 전달하지 않는다. 인바운드 `chat:message`와 이름을 다르게 해(said vs message) 방향을 구분한다. 길이 상한은 인바운드 chat 명령과 같은 값을 아웃바운드에도 적용한다.
   - **화자 null 쌍(#259, v25)**: 화자가 수신자에게 투명(PINVIS이고 수신자에게 PDINVI가 없음)이면 `speakerCharacterId`와 `speakerName`이 둘 다 `null`이다. 한쪽만 `null`인 페이로드는 스키마가 거부한다. 송신은 막지 않고 신원만 비우며 `text`·`channel`·`target`은 그대로다. 오라클이 투명한 화자를 "누군가"로 전하는 동작이다(command2.c:679 say, command6.c:53 yell, action.c:24·27 소셜).
   - 가림은 `say`·`yell`·`emote` 채널에만 적용하고 `broadcast`(잡담) 채널은 가리지 않는다. 원본 `broadsend`가 이름을 `%s`로 찍기 때문이다(command4.c:550). 화자 본인과 PDINVI 수신자에게는 이름을 그대로 보낸다. 수신자별 투명 판정이 실패하면 가림 쪽으로 처리한다(fail-closed). 클라이언트는 `null` 화자를 `[채널] 누군가: 본문` 한 줄로 그린다.
-  - **본문 정규화·금지 문자(#237, v36)**: 신뢰 경계는 서버 채팅 핸들러다. `handlers/chat.ts`가 전달 전에 본문(`chat:message.text`·`chat:emote.emote`)을 `normalizeChatText`(`shared` `protocol/chatText.ts`)로 한 줄로 만든다. 순서는 고정이다. ① 양방향 서식 문자(`U+200E`·`U+200F`·`U+202A–U+202E`·`U+2066–U+2069`)와 줄·문단 구분자(`U+2028`·`U+2029`)를 지운다 → ② `\p{Cc}`(C0·`U+007F`·C1) 연속 구간을 공백 하나로 바꾼다(`\r\n`도 공백 1개) → ③ 앞뒤 공백을 지운다 → 결과가 비면 전달하지 않는다(화자 이름 미해석과 같은 규칙, 은신 해제는 그 앞이라 그대로 일어난다). ①이 먼저라 `\n\u200E\n` 같은 입력도 공백 하나로 접힌다. 아웃바운드 `text`는 같은 문자 집합(`containsForbiddenChatChars`, 같은 파일)으로 refine해 금지 문자를 담은 프레임을 거부한다. 본문 안의 `[말] 나래:` 같은 머리말 흉내 자체는 계약 위반이 아니다 — 표시 분리가 막는다. `chat:emote.target` 정규화와 생성 이름의 제어문자 필터링은 범위 밖이다(후속 보강 후보).
+  - **본문 정규화·금지 문자(#237 v36, #296 v37)**: 신뢰 경계는 서버 채팅 핸들러다. `handlers/chat.ts`가 전달 전에 본문(`chat:message.text`·`chat:emote.emote`)을 `normalizeChatText`(`shared` `protocol/chatText.ts`)로 한 줄로 만든다. 순서는 고정이다. ① 제거 대상 문자를 지운다 → ② `\p{Cc}`(C0·`U+007F`·C1) 연속 구간을 공백 하나로 바꾼다(`\r\n`도 공백 1개) → ③ 앞뒤 공백을 지운다 → ④ 공백과 ZWNJ(`U+200C`)·ZWJ(`U+200D`)만 남았으면 빈 본문으로 본다 → 결과가 비면 전달하지 않는다(화자 이름 미해석과 같은 규칙, 은신 해제는 그 앞이라 그대로 일어난다). ①이 먼저라 `\n\u200E\n` 같은 입력도 공백 하나로 접힌다. 제거 대상(#296)은 `\p{Bidi_Control}`(LRM·RLM·ALM `U+061C`, `U+202A–U+202E`, `U+2066–U+2069`), 줄·문단 구분자(`U+2028`·`U+2029`), 보이지 않는 문자(폭 0 서식 문자 `U+00AD`·`U+180E`·`U+200B`·`U+2060–U+2064`·`U+FEFF`, 한글 채움 문자 `U+115F`·`U+1160`·`U+3164`·`U+FFA0`)다. `\p{Cf}` 전체를 막지는 않는다. ZWNJ·ZWJ는 결합 이모지·문자 결합에 쓰이므로 본문 안에서는 남기고, 빈 판정에서만 보이지 않는 문자로 센다. 아웃바운드 `text`는 본문 금지 집합(`\p{Cc}` + 제거 대상, `containsForbiddenChatChars`, 같은 파일)으로 refine해 금지 문자를 담은 프레임을 거부한다. 본문 안의 `[말] 나래:` 같은 머리말 흉내 자체는 계약 위반이 아니다 — 표시 분리가 막는다.
+  - **감정표현 대상 정규화(#296, v37)**: 핸들러는 `chat:emote.target`도 `normalizeChatText`로 정규화한다. 정규화 뒤 빈 대상이면 발화를 막지 않고 `target` 키만 빼고 전달한다(undefined 키 금지 관례). 아웃바운드 `chat:said.target`은 `containsForbiddenChatChars`로 refine한다. 방 채널 포트 조립(`roomChannelPortAssembly.ts`)은 정규화된 값을 그대로 옮긴다.
   - **화자 이름 상한(#237, v36)**: `speakerName`은 `CHARACTER_NAME_MAX`(40)를 상한으로 한다. 같은 이름의 상수가 둘이다 — 와이어 쪽은 `protocol/payloads.ts`(protocol 배럴에는 노출하지 않아 `shared/src/index.ts`의 `export *` 이름 충돌 TS2308을 피한다, `events.ts`가 상대 경로로 import), 영속 쪽은 `schema/character.ts`(schema 배럴로 노출, 캐릭터 영속 `name`의 `max`와 서버 `sessionFsm` 생성 이름 검증 `createNameSchema`가 쓴다). 두 값의 일치는 `events.chat.test.ts` 교차 테스트가 강제한다(값 일치와 1·40·41자 accept/reject 일치).
+  - **이름 금지 문자 규칙(#296, v37)**: `containsForbiddenNameChars`(`protocol/chatText.ts`, protocol 배럴로 노출)는 본문 금지 집합에 ZWNJ·ZWJ를 더한 집합으로 이름을 판정한다. 서버 생성 이름 검증(`sessionFsm` `createNameSchema`)과 `chat:said.speakerName` refine이 이 함수를 함께 쓴다. 생성 이름은 정규화하지 않고 거부하며(`session_state`, 현재 단계 유지), 검사는 앞뒤 공백 trim **전에** 한다 — `String.prototype.trim()`이 `U+FEFF`·`U+2028`·`\n` 같은 앞뒤 금지 문자를 지워 조용히 통과시키지 않게 하기 위해서다. 두 경로가 같은 이름에 같은 판정을 내는지는 서버 `createNameRule.cross.test.ts` 교차 테스트가 강제하고, 개발·테스트 시드 이름의 통과는 `devSeedSessionAuth.test.ts`가 고정한다. 영속 `name` 스키마에는 refine을 걸지 않는다([`persistence.md`](persistence.md)).
   - **웹 로그 표시 분리(#237)**: 웹 클라이언트 `EventLog`는 `chat:said` 행을 `ChatSaidLine`으로 그린다. 머리말 `[<label>] `, 화자 이름 `<strong data-testid="chat-speaker">`(방향 격리 `<bdi>`로 감싸 이름 속 양방향 문자가 뒤 본문 표시를 뒤집지 못한다), `: 본문` 텍스트 노드로 나눠, 본문 속 머리말 흉내가 화자 요소로 보이지 않는다. 조각 규칙은 `chatSaidParts`(say → `말`, `null` 화자 → `누군가`) 하나이고, `describeChatSaid` 문자열 출력(`[<label>] <speaker>: <text>`)은 바뀌지 않는다.
 - `{ type: 'progress:trained', level: int(min 1), levelsGained: int(min 0), experience: int(min 0), gold: int(min 0), hpCurrent: int(min 0), mpCurrent: int(min 0), stats: [int×5], prestige: 'invincible'|'caretaker'|'none' }` — 수련 성공 통지. `train()`이 확정한 성장 결과 스냅샷을 본인에게 1회 보낸다.
   - `world:room` 선례를 따라 **`correlationId`를 싣지 않는다**. 상태 이벤트이기 때문이다. 거부할 때만 `error`로 상관 키를 돌려준다.
@@ -494,7 +497,7 @@
   - null 가드는 반드시 필요하다. 없으면 `key in null`이 message 핸들러 안에서 throw한다. `key`는 호출부의 리터럴이라 동적 키를 주입할 수 있는 지점이 아니다.
 - **`heartbeat.ts`** — 연결별 하트비트 매니저. 아래 §동작을 참조한다.
 - **`router.ts`** — `Map<type, handler>` 레지스트리와 `dispatch` 순수 함수. 아래 §동작을 참조한다. E3-4가 actor·permission threading과 chat 엔트리를 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)).
-- **`handlers/echo.ts`** — 무인증 `echoHandler`. **`handlers/chat.ts`** — 자유채팅 `createChatHandler(channelPort, resolveSpeakerName)`(E3-4). 전달 전에 `resolveSpeakerName(actor.characterId)`로 화자 이름을 해석해 컨텍스트의 `speakerName`에 싣고, 미해석(`undefined`·빈 문자열)이면 발화를 전달하지 않는다. 이어서 본문을 `normalizeChatText`로 한 줄로 정규화하고(위 `chat:said` 본문 정규화 규칙), 결과가 비면 역시 전달하지 않는다(#237). 방 채널 포트 조립(`ws/roomChannelPortAssembly.ts`)이 `speakerName`을 `chat:said`로 복사한다. 명령 디스패치 seam(`actorContext.ts`·`channelPort.ts`·`permissionPort.ts`와 no-op/permissive 어댑터)은 [`freechat-permission-seam.md`](freechat-permission-seam.md)를 기준으로 한다.
+- **`handlers/echo.ts`** — 무인증 `echoHandler`. **`handlers/chat.ts`** — 자유채팅 `createChatHandler(channelPort, resolveSpeakerName)`(E3-4). 전달 전에 `resolveSpeakerName(actor.characterId)`로 화자 이름을 해석해 컨텍스트의 `speakerName`에 싣고, 미해석(`undefined`·빈 문자열)이면 발화를 전달하지 않는다. 이어서 본문을 `normalizeChatText`로 한 줄로 정규화하고(위 `chat:said` 본문 정규화 규칙), 결과가 비면 역시 전달하지 않는다(#237). `chat:emote.target`도 같은 함수로 정규화하고, 비면 `target` 키만 뺀다(#296). 방 채널 포트 조립(`ws/roomChannelPortAssembly.ts`)이 `speakerName`을 `chat:said`로 복사한다. 명령 디스패치 seam(`actorContext.ts`·`channelPort.ts`·`permissionPort.ts`와 no-op/permissive 어댑터)은 [`freechat-permission-seam.md`](freechat-permission-seam.md)를 기준으로 한다.
 
 `FastifyInstance`에 `wsConnections: Map<WebSocket, ConnectionContext>`를 module augmentation으로 선언하고 `app.decorate`로 노출한다. 진단, 하트비트 스윕, 테스트 관찰이 모두 이것을 단일 출처로 쓴다.
 
@@ -656,7 +659,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 - **`debug:echo`는 무권한 노출** — 진단과 파이프라인 검증 전용이다. 프로덕션 빌드에서 제거할지, 플래그로 게이트할지는 후속 하드닝에서 다시 검토한다.
 - **`WS_HEARTBEAT_PONG_TIMEOUT_MS`는 미소비 예약 seam** — 현재 단일 인터벌 모델에서 pong별 실질 마감은 `PING_INTERVAL`이다. 이 필드를 낮춰도 종료 타이밍은 바뀌지 않는다.
 - **TLS는 TLS-ready pass-through만** — `buildApp`이 `https` 서버 옵션을 Fastify로 그대로 넘겨 `wss`를 지원한다. dev는 평문 loopback `ws`를 쓴다. 프로덕션 TLS 종단 지점(Fastify https vs 리버스 프록시)과 하트비트 인터벌 확정값(프록시 idle timeout 75% 규칙)은 배포/인프라 토픽에서 다시 조정한다.
-- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `36`). 지금까지의 변경 이력은 다음과 같다.
+- **`protocolVersion` bump 정책 미확정** — 형식은 단조 증가 정수로 확정했다(현재 `37`). 지금까지의 변경 이력은 다음과 같다.
   - 1→2: 라이브 월드 foundation의 `world:move`·`world:room`·`chat:said` 신설
   - 2→3: `progress:train` 명령·`progress:trained` 이벤트 신설
   - 3→4: E11 `world:room` 페이로드 확장
@@ -692,6 +695,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 33→34: #277 `item:merchant` 명령, `merchant:list`·`merchant:result`·`merchant:observed` 이벤트
   - 34→35: #202 `info:query` 명령, `info:result` 이벤트
   - 35→36: #237 chat:said 본문 금지 문자 refine, speakerName 상한
+  - 36→37: #296 chat:said 본문 금지 집합 확장(`\p{Bidi_Control}`·보이지 않는 문자), speakerName 이름 금지 문자 refine, target 금지 문자 refine
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.
@@ -709,3 +713,12 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 | 이름 상한 값: 40자(생성 경로 현행값) (#237) | 원본 12바이트로 줄이면 기존 캐릭터를 깨뜨릴 수 있다. 와이어 상한은 이미 강제되는 값과 같아야 strict 파싱이 정상 프레임을 버리지 않는다 |
 | 상한 적용 범위: 캐릭터 이름(생성·영속·`chat:said.speakerName`)만 (#237) | 몬스터·아이템 이름 필드는 데이터 출처가 달라(80바이트 원본 필드) 이번 위협과 무관하다 |
 | 프로토콜: 35 → 36 (#237, #202가 먼저 35를 씀) | `chat:said`의 아웃바운드 계약이 좁아진다 |
+| 양방향 서식 문자 지정: 낱개 나열 대신 `\p{Bidi_Control}`을 쓴다 (#296) | ALM(`U+061C`)처럼 빠지기 쉬운 문자까지 유니코드 속성 하나로 덮는다 |
+| 보이지 않는 문자 범위: `\p{Cf}` 전체가 아니라 목록으로 지정한다 (#296) | `\p{Cf}`에는 아랍 숫자 기호(`U+0600`) 같은 표시용 서식 문자와 ZWNJ·ZWJ가 들어 있어 통째로 막으면 정상 입력이 깨진다 |
+| ZWNJ·ZWJ: 본문에서는 남기고 빈 판정에서만 보이지 않는 문자로 센다. 이름에서는 금지한다 (#296) | 지우면 결합 이모지·문자 결합이 깨진다. 빈 줄 문제는 빈 판정이 막고, 사칭 위험은 이름 쪽 금지가 막는다 |
+| 한글 채움 문자: `U+3164`·`U+FFA0`·`U+115F`·`U+1160`을 본문·이름 모두에서 금지한다 (#296) | 단독으로 보이지 않는다. 포트는 완성형 한글을 쓰므로 옛 한글 조합에 쓰이는 `U+115F`·`U+1160`을 막아도 정상 입력이 깨지지 않는다 |
+| 이름 규칙 위치: `chatText.ts`에 `containsForbiddenNameChars` 하나를 두고 생성 검증·`speakerName` refine이 공유한다 (#296) | 금지 문자 단일 출처를 유지하고 교차 테스트로 두 경로의 일치를 강제한다 |
+| 영속 스키마: 이름 금지 문자 refine을 걸지 않는다 (#296) | `protocol/`·`schema/` 상호 import 금지 관례를 지킨다. 새 이름은 생성 경로가 막고, 기존 이름은 운영 배포 전 점검이 확인한다 |
+| 저장 데이터 점검: 시드 가드 테스트로 대신하고 운영 DB 조회는 하지 않는다 (#296) | 운영 배포(#208·#209) 전이라 지킬 실데이터가 없다. CI에 MongoDB 접근을 들이지 않는다 |
+| 이름은 거부, 본문·`target`은 정규화 (#296) | 사용자가 고른 이름을 몰래 바꾸지 않는다. 본문·대상은 붙여넣기 같은 정상 입력을 통째로 버리지 않으려고 정규화한다 |
+| 프로토콜: 36 → 37 (#296) | 필드 형태는 그대로지만 `chat:said`의 `text` 금지 집합이 넓어지고 `speakerName`·`target`에 refine이 생겨 아웃바운드 계약이 좁아진다 |

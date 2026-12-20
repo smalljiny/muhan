@@ -18,7 +18,11 @@ export {
   type TargetSecondaryPayload,
   type FreeTextPayload,
 } from './payloads.js'
-export { normalizeChatText, containsForbiddenChatChars } from './chatText.js'
+export {
+  normalizeChatText,
+  containsForbiddenChatChars,
+  containsForbiddenNameChars,
+} from './chatText.js'
 export {
   clientCommandSchema,
   doorActionSchema,

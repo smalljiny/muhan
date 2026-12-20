@@ -87,6 +87,11 @@ describe('chat:said.text 금지 문자 거부', () => {
     ['U+2066', '\u2066'],
     ['U+2028', '\u2028'],
     ['U+2029', '\u2029'],
+    ['U+061C', '\u061C'],
+    ['U+200B', '\u200B'],
+    ['U+FEFF', '\uFEFF'],
+    ['U+3164', '\u3164'],
+    ['U+FFA0', '\uFFA0'],
   ])('text에 %s가 있으면 거부한다', (_label, ch) => {
     const result = serverEventSchema.safeParse({
       ...BASE,
@@ -96,6 +101,15 @@ describe('chat:said.text 금지 문자 거부', () => {
     expect(result.success).toBe(false)
     // 화자 쌍 규칙이 아니라 text 필드 refine에서 거부됐는지 고정한다.
     expect(result.error?.issues.some((i) => i.path.join('.') === 'text')).toBe(true)
+  })
+
+  it('ZWJ(U+200D)가 든 본문은 통과한다', () => {
+    const result = serverEventSchema.safeParse({
+      ...BASE,
+      ...SPEAKER,
+      text: '가족 👨\u200D👩',
+    })
+    expect(result.success).toBe(true)
   })
 
   it('본문 흉내 문구라도 금지 문자가 없으면 통과한다', () => {
@@ -152,5 +166,78 @@ describe('CHARACTER_NAME_MAX 와이어·영속 일치', () => {
 
   it('speakerCharacterId·speakerName이 함께 null인 쌍은 그대로 허용한다', () => {
     expect(serverEventSchema.safeParse(saidWithSpeakerName(null)).success).toBe(true)
+  })
+})
+
+/**
+ * chat:said.speakerName 이름 금지 문자 거부 — 생성 이름(createNameSchema)과 같은
+ * containsForbiddenNameChars 규칙을 쓴다. 본문과 달리 ZWJ(U+200D)·한글 채움 문자도 거부한다.
+ */
+describe('chat:said.speakerName 금지 문자 거부', () => {
+  it.each([
+    ['\\n', '\n'],
+    ['U+202E', '\u202E'],
+    ['U+200B', '\u200B'],
+    ['U+200D', '\u200D'],
+    ['U+3164', '\u3164'],
+  ])('speakerName에 %s가 있으면 speakerName 경로 이슈로 거부한다', (_label, ch) => {
+    const result = serverEventSchema.safeParse({
+      ...BASE,
+      speakerCharacterId: 'char-1',
+      speakerName: `가${ch}람`,
+    })
+    expect(result.success).toBe(false)
+    expect(result.error?.issues.some((i) => i.path.join('.') === 'speakerName')).toBe(true)
+    // 화자 쌍 규칙이 아니라 이름 금지 문자 refine에서 거부됐는지 고정한다.
+    expect(JSON.stringify(result.error?.issues)).not.toContain('함께 null')
+  })
+})
+
+/**
+ * chat:said.target 금지 문자 거부 — 서버 채팅 핸들러가 전달 전에 target을 normalizeChatText로 정규화하므로
+ * 본문과 같은 containsForbiddenChatChars 규칙을 계약으로 건다.
+ */
+describe('chat:said.target 금지 문자 거부', () => {
+  const SPEAKER = { speakerCharacterId: 'char-1', speakerName: '가람' } as const
+
+  it.each([
+    ['\\n', '\n'],
+    ['U+202E', '\u202E'],
+    ['U+200B', '\u200B'],
+    ['U+3164', '\u3164'],
+  ])('target에 %s가 있으면 target 경로 이슈로 거부한다', (_label, ch) => {
+    const result = serverEventSchema.safeParse({
+      ...BASE,
+      ...SPEAKER,
+      channel: 'emote',
+      target: `나${ch}래`,
+    })
+    expect(result.success).toBe(false)
+    expect(result.error?.issues.some((i) => i.path.join('.') === 'target')).toBe(true)
+  })
+
+  it('정상 target은 통과한다', () => {
+    const result = serverEventSchema.safeParse({
+      ...BASE,
+      ...SPEAKER,
+      channel: 'emote',
+      target: 'char-2',
+    })
+    expect(result.success).toBe(true)
+  })
+
+  it('ZWJ(U+200D)가 든 target은 본문과 같이 통과한다', () => {
+    const result = serverEventSchema.safeParse({
+      ...BASE,
+      ...SPEAKER,
+      channel: 'emote',
+      target: '👨\u200D👩',
+    })
+    expect(result.success).toBe(true)
+  })
+
+  it('target을 생략해도 통과한다', () => {
+    const result = serverEventSchema.safeParse({ ...BASE, ...SPEAKER, channel: 'emote' })
+    expect(result.success).toBe(true)
   })
 })
