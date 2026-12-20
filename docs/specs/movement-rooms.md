@@ -254,7 +254,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 
 ### 방 표시 가시성 필터 (`roomView.ts`)
 
-`projectRoomView(room, resolveCharacterName, visibility)`는 `RoomNode`를 클라이언트 표시용 뷰로 거르는 순수 함수다. 오라클 `legacy/muhan/src/room.c` 방 표시 루틴 + `object.c:174 list_obj` 이식으로, 원작에서 안 보이던 것이 보이지 않게 한다.
+`projectRoomView(room, sources, observerId)`(`sources`는 `RoomViewSources` 입력 묶음)는 `RoomNode`를 클라이언트 표시용 뷰로 거르는 순수 함수다. 오라클 `legacy/muhan/src/room.c` 방 표시 루틴 + `object.c:174 list_obj` 이식으로, 원작에서 안 보이던 것이 보이지 않게 한다.
 
 | 대상 | 제외 조건 | flags 표현 |
 |---|---|---|
