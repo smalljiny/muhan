@@ -40,8 +40,10 @@ import {
  * `withTransaction`이 `UnknownTransactionCommitResult` 라벨 오류를 던지면 실제로는 커밋됐을 수 있으므로
  * 바로 abort로 반영하지 않고, **fence가 열린 채로** 잔고를 최대 3회(대기 50·100·200ms) 다시 읽는다.
  * 은행 계좌는 이 트랜잭션이 유일한 writer이고 fence가 같은 계좌의 다른 작업을 막으므로 관측값은
- * `before`(abort) 또는 `before ± amt`(커밋)다. 커밋이면 커밋 반영 후 관측 잔고를 돌려주고, abort면
- * abort 반영 후 원래 오류로 reject한다. 둘 다 아니거나 읽기가 모두 실패하면 abort로 반영하고
+ * `before`(abort) 또는 `before ± amt`(커밋)다. `before ± amt`를 읽으면 커밋 반영 후 관측 잔고를 돌려준다.
+ * `before`를 읽으면 majority 반영이 늦을 수 있어 남은 재조회를 계속하고, 마지막 재조회가 `before`면 abort
+ * 반영 후 원래 오류로 reject한다. 둘 다 아닌 값이거나 마지막 재조회가 실패하면(앞에서 `before`를 읽었더라도)
+ * abort로 반영하고
  * `logger.error`(캐릭터·계좌·방향·amt·before·관측값)를 남긴 뒤 `BankCommitUnknownError`로 reject한다
  * — 이때는 캐릭터·은행 금화 합이 amt만큼 어긋났을 수 있어 운영 대사가 필요하다.
  *
@@ -230,8 +232,9 @@ export class BankGoldCoordinator {
   }
 
   /**
-   * 커밋 결과 불확실 판정(D9) — 잔고를 다시 읽어 `before ± amt`면 커밋(관측 잔고 반환), 재조회가 끝까지
-   * `before`면 원래 오류를 다시 던져 abort로 반영하게 한다. 둘 다 아니거나 읽기가 모두 실패하면 error 로그를 남기고
+   * 커밋 결과 불확실 판정(D9) — 잔고를 다시 읽어 `before ± amt`면 커밋(관측 잔고 반환), 마지막 재조회가
+   * `before`면 원래 오류를 다시 던져 abort로 반영하게 한다. 둘 다 아닌 값이거나 마지막 재조회가 실패하면(앞에서
+   * `before`를 읽었더라도) error 로그를 남기고
    * `BankCommitUnknownError`를 던진다(호출 쪽이 abort로 반영).
    */
   private async resolveUnknownCommit(
