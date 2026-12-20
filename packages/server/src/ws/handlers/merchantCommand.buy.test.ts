@@ -334,3 +334,28 @@ describe('구입 buy — 템플릿', () => {
     expect(events[2]).toMatchObject({ type: 'merchant:result', amount: 200 })
   })
 })
+
+describe('구입 buy — 소유 문서 변환 실패 로그(G1)', () => {
+  it('변환이 실패하면 source: merchant·몬스터 상점 문구로 로그하고 error{internal}이며 상태를 바꾸지 않는다', () => {
+    const GOLD = 500
+    const cursed = makeObjectTemplate({ objnum: 10, name: '저주물', value: 50, type: 99 })
+    const h = setupMerchant({ character: { gold: GOLD }, templates: [cursed] })
+
+    const events = h.run({ action: 'buy', merchant: '문주', target: '저주물' })
+
+    expect(events).toEqual([
+      {
+        type: 'error',
+        code: 'internal',
+        message: '산 물건을 소지품으로 옮길 수 없습니다',
+        correlationId: 'm1',
+      },
+    ])
+    expect(h.logger.error).toHaveBeenCalledTimes(1)
+    expect(h.logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ source: 'merchant', actorId: actor.characterId }),
+      '몬스터 상점 구입 소유 문서 변환 실패',
+    )
+    expectUnchanged(h, GOLD, 0)
+  })
+})

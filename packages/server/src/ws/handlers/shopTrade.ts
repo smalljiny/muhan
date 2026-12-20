@@ -59,12 +59,30 @@ export type ShopApplyResult =
   | { readonly ok: true; readonly events: readonly ServerEvent[] }
   | { readonly ok: false; readonly error: ServerEvent }
 
+/** 구입 호출 경로 — 로그 문맥 구분용. */
+export type BuySource = 'shop' | 'merchant'
+
+/** `applyBuy` 선택 인자 — 플래그 전이와 로그 문맥(호출 경로)을 함께 받는다. */
+export interface ApplyBuyOptions {
+  /** 소유 문서 플래그 전이. 기본 `buyTransition`(방 상점). 몬스터 상점은 항등 `purchaseTransition`. */
+  readonly transition?: FlagTransition
+  /** 호출 경로. 기본 `'shop'`. */
+  readonly source?: BuySource
+}
+
+/** 소유 문서 변환 실패 로그 문구 — 방 상점 문구는 기존 검색어를 그대로 둔다(D1a). */
+const BUY_CONVERT_FAILURE_MESSAGES: Readonly<Record<BuySource, string>> = {
+  shop: '사 소유 문서 변환 실패',
+  merchant: '몬스터 상점 구입 소유 문서 변환 실패',
+}
+
 /**
- * 사 — 창고 물건을 내용물 없이 복제해(`contains: []`, D5) 새 `_id`·`buyTransition`(OPERM2·OPERMT·OTEMPP 해제)으로
+ * 사 — 창고 물건을 내용물 없이 복제해(`contains: []`, D5) 새 `_id`·기본 `buyTransition`(OPERM2·OPERMT·OTEMPP 해제)으로
  * 소유 문서를 만들고, 인벤 정렬 위치 삽입과 금화 차감(`goldAfter`)을 한 번에 등록한다.
  *
- * 몬스터 상점 구입도 같은 등록·마킹 순서를 쓴다 — `stockItem`에 템플릿으로 만든 새 물건을, `transition`에
- * 항등 `purchaseTransition`을 넘긴다(원본 구입은 플래그를 바꾸지 않는다, 몬스터 상점 스펙 D7).
+ * 몬스터 상점 구입도 같은 등록·마킹 순서를 쓴다 — `stockItem`에 템플릿으로 만든 새 물건을, 옵션 객체에
+ * `{ transition: purchaseTransition, source: 'merchant' }`를 넘긴다(원본 구입은 플래그를 바꾸지 않는다, 몬스터
+ * 상점 스펙 D7). `source`는 소유 문서 변환 실패 로그의 문구와 구조화 필드로만 쓴다.
  */
 export function applyBuy(
   deps: ShopTradeDeps,
@@ -72,8 +90,9 @@ export function applyBuy(
   purchase: { readonly stockItem: ItemInstance; readonly goldAfter: number },
   now: number,
   correlationId?: string,
-  transition: FlagTransition = buyTransition,
+  options: ApplyBuyOptions = {},
 ): ShopApplyResult {
+  const { transition = buyTransition, source = 'shop' } = options
   const characterId = live.character._id
   const { stockItem, goldAfter } = purchase
   const converted = toOwnedObject(
@@ -84,8 +103,8 @@ export function applyBuy(
   )
   if (!converted.ok) {
     safeLogError(deps.logger)(
-      { err: converted.error, actorId: characterId, itemInstanceId: stockItem.instanceId },
-      '사 소유 문서 변환 실패',
+      { err: converted.error, actorId: characterId, itemInstanceId: stockItem.instanceId, source },
+      BUY_CONVERT_FAILURE_MESSAGES[source],
     )
     return {
       ok: false,

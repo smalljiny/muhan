@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import type { Character, ItemInstance, ObjectInstance } from 'shared'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 import { OENCHA, ONOFIX } from '../../items/flags.js'
+import { purchaseTransition } from '../../items/flagTransitions.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { F_ISSET, OHIDDN, OPERM2, OPERMT, OTEMPP } from '../../world/hexFlags.js'
 import { flagsHex, makeItem, makeRoom, NO_FLAGS } from '../../world/roomFixtures.testutil.js'
@@ -204,6 +205,91 @@ describe('§3.5 사 — applyBuy', () => {
     })
     expect(calls).toEqual([])
     expect(logger.error).toHaveBeenCalledTimes(1)
+  })
+
+  it('옵션 없이 변환이 실패하면 방 상점 문구와 source: shop으로 로그를 남긴다(D1a)', () => {
+    const { deps, calls, logger } = fakeDeps()
+    const item = stockItem({ type: 99 })
+
+    const result = applyBuy(deps, makeLive([]), { stockItem: item, goldAfter: 900 }, NOW, 'c1')
+
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        type: 'error',
+        code: 'internal',
+        message: '산 물건을 소지품으로 옮길 수 없습니다',
+        correlationId: 'c1',
+      },
+    })
+    expect(calls).toEqual([])
+    expect(logger.error).toHaveBeenCalledTimes(1)
+    expect(logger.error).toHaveBeenCalledWith(
+      {
+        err: expect.anything() as unknown,
+        actorId: CHAR_ID,
+        itemInstanceId: item.instanceId,
+        source: 'shop',
+      },
+      '사 소유 문서 변환 실패',
+    )
+  })
+
+  it('source: merchant이면 몬스터 상점 문구와 source: merchant으로 로그를 남긴다(D1)', () => {
+    const shop = fakeDeps()
+    const merchant = fakeDeps()
+    const item = stockItem({ type: 99 })
+    const purchase = { stockItem: item, goldAfter: 900 }
+
+    applyBuy(shop.deps, makeLive([]), purchase, NOW, 'c1')
+    const result = applyBuy(merchant.deps, makeLive([]), purchase, NOW, 'c1', {
+      source: 'merchant',
+    })
+
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        type: 'error',
+        code: 'internal',
+        message: '산 물건을 소지품으로 옮길 수 없습니다',
+        correlationId: 'c1',
+      },
+    })
+    expect(merchant.calls).toEqual([])
+    expect(merchant.logger.error).toHaveBeenCalledTimes(1)
+    expect(merchant.logger.error).toHaveBeenCalledWith(
+      {
+        err: expect.anything() as unknown,
+        actorId: CHAR_ID,
+        itemInstanceId: item.instanceId,
+        source: 'merchant',
+      },
+      '몬스터 상점 구입 소유 문서 변환 실패',
+    )
+    const shopMessage = shop.logger.error.mock.calls[0]?.[1] as unknown
+    const merchantMessage = merchant.logger.error.mock.calls[0]?.[1] as unknown
+    expect(merchantMessage).not.toBe(shopMessage)
+  })
+
+  it('옵션 transition에 항등 purchaseTransition을 주면 플래그가 그대로고, 옵션 없음은 buyTransition이다', () => {
+    const identity = fakeDeps()
+    const fallback = fakeDeps()
+    const item = stockItem()
+
+    applyBuy(identity.deps, makeLive([]), { stockItem: item, goldAfter: 900 }, NOW, undefined, {
+      transition: purchaseTransition,
+    })
+    applyBuy(fallback.deps, makeLive([]), { stockItem: item, goldAfter: 900 }, NOW)
+
+    const kept = registered(identity.calls).inventory[0]?.flags ?? ''
+    for (const flag of [OPERM2, OPERMT, OTEMPP, OHIDDN]) {
+      expect(F_ISSET(kept, flag)).toBe(true)
+    }
+    const cleared = registered(fallback.calls).inventory[0]?.flags ?? ''
+    for (const flag of [OPERM2, OPERMT, OTEMPP]) {
+      expect(F_ISSET(cleared, flag)).toBe(false)
+    }
+    expect(F_ISSET(cleared, OHIDDN)).toBe(true)
   })
 })
 

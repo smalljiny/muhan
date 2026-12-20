@@ -221,9 +221,15 @@ MPURIT(36) 몬스터가 파는 물건을 `선택`으로 보고 `구입`으로 �
 
 - 새 물건은 템플릿에서 소유 문서로 만든다(원본 `load_obj` → `add_obj_crt`). `instantiateObjectTemplate(template, id)` → `toOwnedObject(…, purchaseTransition)`다. 인챈트(`rand_enchant`)·값 변동은 하지 않고, 내용물도 넣지 않는다.
 - 방 상점의 `buyTransition`(OPERM2·OPERMT·OTEMPP 해제)은 적용하지 않는다. 원본 구입은 `load_obj` 결과를 그대로 `add_obj_crt`한다(D14). `purchaseTransition`은 flags를 그대로 돌려주는 항등 전이다.
-- 상태 변경은 방 상점 사와 같은 `applyBuy`를 쓴다. `applyBuy`는 선택 인자 `transition`(기본 `buyTransition`)을 받고, 구입은 `purchaseTransition`을 넘긴다. 사 동작은 기본값으로 바뀌지 않는다.
+- 상태 변경은 방 상점 사와 같은 `applyBuy`를 쓴다. `applyBuy`는 6번째 인자로 옵션 객체 `ApplyBuyOptions { transition?, source? }`(기본 `buyTransition`·`'shop'`)를 받고, 구입은 `{ transition: purchaseTransition, source: 'merchant' }`를 넘긴다. 사 동작은 기본값으로 바뀌지 않는다.
+- 소유 문서 변환이 실패하면 `applyBuy`는 `error{internal, '산 물건을 소지품으로 옮길 수 없습니다'}`를 돌려주고 레지스트리·마킹을 건드리지 않는다. 로그는 `source`로 호출 경로를 가른다(아래 표). 응답·상태·마킹 순서는 경로와 무관하다.
 - 등록·마킹 순서는 사와 같다: 인벤 삽입 + 금화 차감을 한 번에 register → `markObjectDirty(새 문서)` → `markCharacterDirtyRelocating`(꼬리 이동). 캐릭터 키가 먼저 대기 중이어도 명령 하나 안에서는 새 문서 write가 금화 차감 write보다 먼저 시도된다. 보장 범위와 남은 위험은 방 상점과 같다(제약사항 참고).
 - 이벤트는 `inventory:added`, `character:stats`, `merchant:result`다.
+
+| source | 변환 실패 로그 메시지 | 구조화 필드 |
+|---|---|---|
+| `'shop'` | `사 소유 문서 변환 실패` | `{ err, actorId, itemInstanceId, source: 'shop' }` |
+| `'merchant'` | `몬스터 상점 구입 소유 문서 변환 실패` | `{ err, actorId, itemInstanceId, source: 'merchant' }` |
 
 ### 관찰 통지 (`notifyMerchantObservers`)
 
@@ -296,7 +302,7 @@ MPURIT(36) 몬스터가 파는 물건을 `선택`으로 보고 `구입`으로 �
 | D12 몬스터 상점 와이어: 별도 명령 `item:merchant`(action 2종)와 이벤트 3종, 프로토콜 33 → 34 | 몬스터 지목·매진 칸·문구가 달라 `item:shop`을 넓히면 action별 필드 제약이 복잡해진다 |
 | D13 몬스터 상점 판정 순서: 개수·무게 → 금화(원본)이고 `purchase()`도 맞춘다 | 거부 문구가 순서에 따라 달라진다 |
 | D14 몬스터 상점 새 물건 플래그: `purchaseTransition`(항등)을 적용한다. `buyTransition`은 쓰지 않는다 | 원본 구입은 `load_obj` 결과를 그대로 `add_obj_crt`한다(c10:583) |
-| D15 몬스터 상점 `applyBuy` 재사용: 선택 인자 `transition`을 더해 방 상점 사와 등록·마킹 순서를 공유한다 | 등록·마킹 순서와 반환 이벤트가 같고, 사 동작은 기본값으로 바뀌지 않는다 |
+| D15 몬스터 상점 `applyBuy` 재사용: 선택 인자 `transition`을 더해 방 상점 사와 등록·마킹 순서를 공유한다(#290에서 옵션 객체 `ApplyBuyOptions`로 바뀌었다) | 등록·마킹 순서와 반환 이벤트가 같고, 사 동작은 기본값으로 바뀌지 않는다 |
 | D16 몬스터 상점 판매 항목 dedupe: 원본의 인덱스 혼용 버그를 이식하지 않고 "0 초과·첫 등장 순서·중복 제거"로 둔다 | 실데이터 MPURIT 8종 모두 결과가 같고, 버그를 재현하면 데이터가 바뀔 때만 차이가 난다 |
 | D17 몬스터 상점 금화 부족 표현: 몬스터 대사 원문을 `error{rule_rejected}`로 보낸다 | 상태 불변 거부를 한 채널로 다루는 방 상점 선례 |
 | D18 몬스터 상점 클라이언트 로컬 거부: 와이어가 받지 못하는 서수(1..99 밖)는 보내지 않고 원문으로 로컬 거부한다(선택 "그런 사람은 없습니다.", 구입 "그것은 여기 없습니다."). 구입에 물건 인자가 없으면 몬스터 서수가 범위 밖이어도 거부하지 않고 서수를 빼고 보낸다 | 원본의 물건 지목 실패 문구는 몬스터 이름이 든 대사라 클라이언트가 만들 수 없다. 원본은 인자 개수 검사(c10:511)가 몬스터 해석(c10:516)보다 먼저다 |
@@ -307,3 +313,4 @@ MPURIT(36) 몬스터가 파는 물건을 `선택`으로 보고 `구입`으로 �
 | D23 중단 시 방향: 물건·수리 결과가 먼저 저장되고 금화 차감이 뒤따른다. 사이 중단의 복제는 받아들인다 | 플레이어가 잃는 쪽보다 덜 해롭고 D8·학습의 선택과 같다. 중단 시점을 플레이어가 고를 수 없어 악용 경로가 아니다 |
 | D24 은행 경계: `BankTransactionService`·은행 명령은 이 순서 규칙의 대상이 아니다 | 은행 금화는 write-behind 밖 직접 트랜잭션 경로라 실패 모델이 다르다. 조정은 `BankGoldCoordinator`가 맡는다([`save-policy.md`](save-policy.md), [`bank-items.md`](bank-items.md)) |
 | D25 프로토콜: 금화 차감 순서 변경은 와이어를 바꾸지 않는다 | 서버 내부 마킹 순서만 바뀌고 이벤트·명령 형태는 같다 |
+| D26 구입 변환 실패 로그 문맥(#290): `ApplyBuyOptions`의 `source`로 방 상점과 몬스터 상점 경로를 가르고, 방 상점 문구 `사 소유 문서 변환 실패`는 그대로 둔다 | `purchaseTransition` 참조로 경로를 추론하면 전이와 로그가 암묵적으로 묶인다. 기존 문구는 운영 검색어라 유지하고 몬스터 상점만 새 문구를 쓴다 |
