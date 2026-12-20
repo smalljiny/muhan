@@ -360,6 +360,28 @@ describe('EventLog info:result rows', () => {
     }
   })
 
+  it('applies pre-wrap to a look room row and keeps its blank line and exit spacing', () => {
+    const lookEvent: ServerEvent = {
+      type: 'info:result',
+      action: 'look',
+      kind: 'room',
+      view: {
+        roomId: 1,
+        name: '',
+        longDesc: '',
+        exits: [],
+        occupants: [],
+        items: [],
+        creatures: [{ instanceId: 'm1', name: '노동자', level: 3 }],
+      },
+    }
+    render(<EventLog events={logged([lookEvent])} />)
+
+    const code = codeOf(screen.getByRole('listitem'))
+    expect(code).toHaveStyle({ whiteSpace: 'pre-wrap' })
+    expect(code.textContent).toBe('== 이름 없는 곳 ==\n\n[ 출구 : 없음  ]\n노동자')
+  })
+
   it('keeps shop:list pre-wrap and leaves other rows without class, style, or white-space', () => {
     const events: ServerEvent[] = [
       statusEvent,

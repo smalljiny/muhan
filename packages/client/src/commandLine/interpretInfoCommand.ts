@@ -7,6 +7,8 @@
 // 와이어가 받지 못하는 서수(0·음수·100 이상)는 보내지 않고 명령별 원문으로 로컬 거부한다(계획 P6).
 // - 비교: "당신은 그런 것을 갖고 있지 않습니다."(command12.c:38)
 // - 상태: "그런것은 여기에 없습니다."(command8.c:1368)
+// - 봐: "그런 건 보이지 않습니다."(command2.c:270) — 봐(look, command2.c:34-273)도 첫 인자만 대상이고, 인자가
+//   없으면 빈 target으로 보내 서버가 현재 방을 보여 준다(info-look-target 스펙 §3.2·계획 P6).
 // 원본과의 차이(P6, 문 명령 R7과 같은 종류): 서버의 상태 판정은 대상을 찾기 전에 실명 검사(PBLIND)를 먼저 본다.
 // 로컬 거부는 그 앞 단계를 건너뛰고 지목 실패 문구를 낸다.
 
@@ -18,12 +20,13 @@ import { command, reject, type CommandLineInterpretation } from './types.js'
 export const INFO_LOCAL_REJECT = {
   compareNotCarried: '당신은 그런 것을 갖고 있지 않습니다.',
   statusNotFound: '그런것은 여기에 없습니다.',
+  lookNotFound: '그런 건 보이지 않습니다.',
 } as const
 
 /** 정보 동사의 오라클 함수 이름 — 동사 표(oracleVerbTable)의 handler 값. */
-export type InfoHandler = 'obj_compare' | 'enemy_status' | 'prt_time'
+export type InfoHandler = 'obj_compare' | 'enemy_status' | 'prt_time' | 'look'
 
-type TargetedAction = 'compare' | 'status'
+type TargetedAction = 'compare' | 'status' | 'look'
 
 /** 대상을 지목하는 동사의 와이어 action·서수 범위 밖 거부 문구. */
 type TargetedSpec = { readonly action: TargetedAction; readonly notFound: string }
@@ -31,6 +34,7 @@ type TargetedSpec = { readonly action: TargetedAction; readonly notFound: string
 const TARGETED_SPECS: Readonly<Record<Exclude<InfoHandler, 'prt_time'>, TargetedSpec>> = {
   obj_compare: { action: 'compare', notFound: INFO_LOCAL_REJECT.compareNotCarried },
   enemy_status: { action: 'status', notFound: INFO_LOCAL_REJECT.statusNotFound },
+  look: { action: 'look', notFound: INFO_LOCAL_REJECT.lookNotFound },
 }
 
 /** 정보 동사의 인자를 info:query 명령 또는 원문 거부 문구로 푼다. 동사 값(verbValue)은 쓰지 않는다. */

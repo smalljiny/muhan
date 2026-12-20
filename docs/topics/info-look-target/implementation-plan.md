@@ -113,37 +113,38 @@
 - **Done**: 44257a9a9dccd7af51a7be4beded2edaeaead0a2
 - **Commit**: `feat(shared): 봐 명령 info:query·info:result·info:observed 계약을 더한다`
 
-### [ ] Story 4: 봐 명령 서버 핸들러와 관찰 통지를 연결한다
+### [x] Story 4: 봐 명령 서버 핸들러와 관찰 통지를 연결한다
 - **Type**: tdd
 - **Goal**: `info:query{action:'look'}`가 원본 판정 순서대로 방·아이템·생물 결과 또는 원문 거부를 돌려주고, 생물을 보면 같은 방 다른 점유자에게 `info:observed`를 보낸다(스펙 Goal 2·3·6, §1.1·§3.1·§3.3).
 - **Tasks**:
-  - [ ] T4.1 — Extend InfoHandlerDeps and assembleInfoDeps with look dependencies
+  - [x] T4.1 — Extend InfoHandlerDeps and assembleInfoDeps with look dependencies
     - `ws/infoDeps.ts`: `Pick` 목록에 `resolveRoomPlayer`·`resolveCharacterName`·`resolveActorFlags`·`sendToRoom`을 더하고 `resolveRoomById: (roomId: number) => RoomNode | undefined`를 더한다. `assembleInfoDeps(castDeps, currentHour, resolveRoomById, wallClockMs = systemWallClockMs)`(P5), 받은 인스턴스를 참조 그대로 싣는다.
     - `ws/commandRegistryDeps.ts:77`: `assembleInfoDeps(wiring.castDeps, wiring.moveDeps.tryMoveDeps.currentHour, wiring.resolveRoomById)`. `liveWorldWiring.ts`는 바꾸지 않는다.
-  - [ ] T4.2 — Implement runLook in new ws/handlers/infoLook.ts following oracle order
+  - [x] T4.2 — Implement runLook in new ws/handlers/infoLook.ts following oracle order
     - 순서(첫 일치에서 멈춘다): ① `target === ''` → 현재 방 `projectRoomView(room, deps.resolveCharacterName, {observerId, resolveActorFlags})`를 `kind:'room'`으로(실명 검사 없음) ② `composeCharacterFlags(character, now)` 1회 → PBLIND면 `LOOK_MESSAGES.blind` ③ `findExit(room, target, ordinal ?? 1, flags)` → `hasFlag(exit.flags, XCLOSD)`면 `exitClosed`, `deps.resolveRoomById(exit.targetRoomId)`가 `undefined`이거나 `roomId`가 현재 방과 같으면 `noMap`, 대상 방 `hasFlag(flags, RONMAR) || hasFlag(flags, RONFML)`면 `roomUnseeable`, 아니면 대상 방 뷰 ④ `resolveCarriedObject(live.inventory, target, flags, ordinal)` → 없으면 `resolveRoomItem(room, target, flags, ordinal)`(순수 함수 직접 호출) → `judgeLookItem` ⑤ `target === '나'`면 self, 아니면 `deps.resolveRoomCreature(room, target, flags, ordinal)` → monster ⑥ `deps.resolveRoomPlayer(room, target, {characterId, flags}, ordinal)` → `liveRegistry.get` → player ⑦ `notFound`.
     - monster 결과: `name`, `mirror = isMirrorName(creature.name, 관찰자 이름)`, `male = F_ISSET(creature.flags, MMALES)`, `description = creature.description ?? ''`, `glow = monsterGlow(alignment ?? 0, PKNOWA)`, `wound = computeMonsterWound(hpcur, hpmax)`, `angry = enemies.includes(observerId)`, `fighting`: `enemies[0] === observerId` → `{you:true}`, `deps.resolveCharacterName(enemies[0])`가 비어 있지 않으면 `{name}`, 아니면 `null`, `consider = computeConsider(관찰자 level, creature.level)`, `equipment = []`.
     - self 결과: `subject:'self'`, `mirror:true`, `male = gender === 1`, `description:''`(D4), 광채는 monster 규칙에 본인 `alignment`, `wound = computeMonsterWound(hpCurrent, resolveEffectiveHpMax(character, now))`(P4), `angry:false`·`fighting:null`·`consider:0`, `equipment = wornInSlotOrder(live.inventory).map(({slot, name}) => ({slot, name}))`.
     - player 결과: `subject:'player'`, `mirror:false`, `male = gender === 1`, `description:''`, `glow = playerGlow(alignment, PKNOWA)`, `wound = computePlayerWound(hpCurrent, resolveEffectiveHpMax(대상 character, now))`, `angry:false`·`fighting:null`·`consider:null`, 장비는 대상의 `wornInSlotOrder`.
     - 거부는 `ruleRejected(LOOK_MESSAGES.*, command.id)`(기존 `itemUseCommon.ts`).
     - 파일은 400줄 이하로 유지하고 각 함수는 50줄 이하로 나눈다.
-  - [ ] T4.3 — Send info:observed to other occupants after creature results
+  - [x] T4.3 — Send info:observed to other occupants after creature results
     - `infoLook.ts`(또는 같은 폴더 새 모듈) 안의 전송 함수: 행위자 이름 `deps.resolveCharacterName(actorId)`가 비면 생략, 이벤트 `{type:'info:observed', actor, target: mirror ? null : 대상 이름}`, `deps.sendToRoom(room, actorObservedFor(deps.resolveActorFlags, event, actorId), new Set([actorId]))`(#259 투명 행위자 필터), `isolateCall`로 격리해 전송 실패가 본인 결과를 막지 않게 한다.
     - 방·아이템 결과와 거부에는 보내지 않는다.
-  - [ ] T4.4 — Delegate look action from createInfoHandler
+  - [x] T4.4 — Delegate look action from createInfoHandler
     - `ws/handlers/infoCommand.ts` switch에 `case 'look': return runLook(scene, command)` 한 분기만 더한다(머리 주석 단계 목록에 한 줄 추가).
-  - [ ] T4.5 — Extend info harness and write handler tests for every branch
+  - [x] T4.5 — Extend info harness and write handler tests for every branch
     - `infoCommand.testutil.ts`: 새 deps 필드를 실 하네스 인스턴스로 채우고, 현재 방 출구·`resolveRoomById`용 추가 방 주입 옵션을 더한다. 기존 옵션은 그대로 둔다.
     - `infoLook.test.ts`(새 파일): 판정 순서 표의 각 갈래, 순서 우선순위(실명이 출구보다 먼저, 인자 없음은 실명이어도 방 결과, 출구 이름과 아이템 이름이 겹치면 출구, 소지품이 바닥보다 먼저, 미착용이 착용보다 먼저, `나`가 같은 이름 몬스터보다 먼저, 몬스터가 사람보다 먼저), 출구 4갈래(닫힘·대상 방 없음·현재 방과 같음·RONMAR/RONFML), 서수 지목, OINVIS 소지품과 PDINVI, self 부상이 잠력격발 유효 hpmax로 판정됨, 몬스터 `fighting` 3갈래, 관찰 통지(수신자·거울 `target:null`·투명 행위자와 은둔감지 없는 관찰자 생략·방/아이템/거부에는 없음).
     - `infoDeps.test.ts`·`commandRegistryDeps.test.ts`: `deps.info.resolveRoomById`가 `wiring.resolveRoomById`와 같은 참조이고 새 필드가 시전 deps 참조와 같음을 단언한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/infoLook.test.ts src/ws/infoDeps.test.ts src/ws/commandRegistryDeps.test.ts` 통과
-  - [ ] 하네스가 반환 이벤트마다 `serverEventSchema.safeParse` 성공을 단언한다(look 세 kind 포함)
-  - [ ] 기존 `infoCommand` compare·status·time 테스트가 수정 없이 통과한다 — 기존 정보 명령 동작 보존
-  - [ ] `git diff --name-only -- packages/server/src/ws/liveWorldWiring.ts` 출력이 비어 있다 — 조립은 `assembleInfoDeps`·`commandRegistryDeps.ts`에서만
-  - [ ] `wc -l packages/server/src/ws/handlers/infoLook.ts` 결과가 400 이하다
-  - [ ] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과
-  - [ ] `git diff --name-only -- legacy/muhan packages/port` 출력이 비어 있다
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/infoLook.test.ts src/ws/infoDeps.test.ts src/ws/commandRegistryDeps.test.ts` 통과
+  - [x] 하네스가 반환 이벤트마다 `serverEventSchema.safeParse` 성공을 단언한다(look 세 kind 포함)
+  - [x] 기존 `infoCommand` compare·status·time 테스트가 수정 없이 통과한다 — 기존 정보 명령 동작 보존
+  - [x] `git diff --name-only -- packages/server/src/ws/liveWorldWiring.ts` 출력이 비어 있다 — 조립은 `assembleInfoDeps`·`commandRegistryDeps.ts`에서만
+  - [x] `wc -l packages/server/src/ws/handlers/infoLook.ts` 결과가 400 이하다
+  - [x] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과
+  - [x] `git diff --name-only -- legacy/muhan packages/port` 출력이 비어 있다
+- **Done**: f22a997304e6468964e2896dbdc54206cea7ab95
 - **Commit**: `feat(server): 봐 명령 핸들러와 관찰 통지를 연결한다`
 
 ### [ ] Story 5: 웹 명령 줄 봐 해석과 결과 문구를 더한다
