@@ -179,25 +179,26 @@
   클라이언트 오류 수명·전투 로그 분류표에 새 타입을 넣는다.
   ```
 
-### [ ] Story 5: 클라이언트가 PvP 이벤트를 전투 요약 한 줄로 그린다
+### [x] Story 5: 클라이언트가 PvP 이벤트를 전투 요약 한 줄로 그린다
 - **Type**: tdd
 - **Goal**: 세 PvP 이벤트를 기존 `[전투]` 한 줄 요약 형식과 기존 세그먼트 어휘로 그린다(스펙 §3.8 표, D17).
 - **Tasks**:
-  - [ ] T5.1 — Add describeEvent tests using the spec 3.8 examples as expected values
+  - [x] T5.1 — Add describeEvent tests using the spec 3.8 examples as expected values
     - 표의 예시 8개를 그대로 기대값으로 쓴다: 공격자(`피해 34 치명`·`빗나감 · 무기 떨굼 · 실수`·`피해 12 · 처치`), 피해자(`피격 34 치명`·`피격 빗나감`·공격자 null → `누군가 → 당신 · 피격 12 · 사망`), 관찰자(`피해 34 치명`·`피해 12 · 처치`).
     - 피해자 시점에 `실수` 세그먼트가 없다(fumble 타격이 있어도). 피해자 `무기 떨굼`은 `attacks[].weaponDropped`로 나온다.
-  - [ ] T5.2 — Create describePvpEvent.ts and delegate from describeCombatEvent
+  - [x] T5.2 — Create describePvpEvent.ts and delegate from describeCombatEvent
     - 세그먼트 함수(`describeAttackOutcome`·`describeWeaponDropped`·피격 문구)는 기존 것을 재사용한다 — 필요한 함수만 export하거나 새 파일로 옮긴다(동작 불변).
     - `describeEvent.ts` 머리말에 PvP 요약 규칙 위치를 한 줄로 적는다. 세 이벤트 모두 방 상태를 고치지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/components/describeEvent.test.ts` 통과
-  - [ ] 스펙 §3.8 표의 예시 문자열 8개가 테스트 기대값에 그대로 있다
-  - [ ] 기존 `combat:attacked`·`combat:observed`·`combat:round` 요약 테스트가 기대값 수정 없이 통과한다
-  - [ ] `wc -l < packages/client/src/components/describeEvent.ts` 출력이 `800` 미만이다
-  - [ ] `pnpm --filter client type-check` 통과, `pnpm --filter client lint` 통과
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 `797` 이하다
-  - [ ] import 전용 6개 파일의 `git diff --name-only HEAD -- …`(Overview 공통 조건) 출력이 비어 있다
+  - [x] `pnpm --filter client exec vitest run src/components/describeEvent.test.ts` 통과
+  - [x] 스펙 §3.8 표의 예시 문자열 8개가 테스트 기대값에 그대로 있다
+  - [x] 기존 `combat:attacked`·`combat:observed`·`combat:round` 요약 테스트가 기대값 수정 없이 통과한다
+  - [x] `wc -l < packages/client/src/components/describeEvent.ts` 출력이 `800` 미만이다
+  - [x] `pnpm --filter client type-check` 통과, `pnpm --filter client lint` 통과
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 `797` 이하다
+  - [x] import 전용 6개 파일의 `git diff --name-only HEAD -- …`(Overview 공통 조건) 출력이 비어 있다
+- **Done**: 442d9124f353d03e8feda30c53df699a47d51c63
 - **Commit**: `feat(client): PvP 공격·피격·관찰을 전투 요약 한 줄로 표시한다`
 
 ### [ ] Story 6: 공격 질의의 EUC-KR 바이트 길이 헬퍼를 더한다
