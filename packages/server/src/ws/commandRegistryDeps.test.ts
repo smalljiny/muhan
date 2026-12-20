@@ -107,6 +107,12 @@ describe('buildGameCommandDeps', () => {
     expect(deps?.recall?.tryMoveDeps).toBe(wiring.moveDeps.tryMoveDeps)
   })
 
+  it('묶음이 있으면 끝 묶음을 싣는다(참조 동일성은 accountCommandDeps.test.ts)', () => {
+    const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
+
+    expect(deps?.quit?.tryMoveDeps).toBe(wiring.moveDeps.tryMoveDeps)
+  })
+
   it('묶음이 있으면 경계 묶음을 싣는다(참조 동일성은 movementCommandDeps.test.ts)', () => {
     const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
 

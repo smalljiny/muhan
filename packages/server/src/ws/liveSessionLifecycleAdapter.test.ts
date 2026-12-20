@@ -14,7 +14,7 @@ import type { DisconnectReason } from './sessionRegistry.js'
  * 실 레지스트리 + 실 createLiveCharacterEntry(Story 3 release 코어) + 실 RoomNode(Set occupants)를 써
  * release가 occupants/registry를 진짜로 변이하도록 구성한다. 어댑터에는 실 markCharacterDirty 헬퍼를
  * 끼우고 그 하위의 원시 markDirty seam만 spy로 관찰한다 — 어댑터가 흘린 스냅샷의 실제 형태를 본다.
- * 네 가지 DisconnectReason은 동일하게 처리되어야 한다(reason 미분기, T6.4).
+ * 모든 DisconnectReason(끝의 quit 포함)은 동일하게 처리되어야 한다(reason 미분기, T6.4).
  */
 function makeCharacter(id: string, currentRoom: number): Character {
   return {
@@ -100,11 +100,12 @@ const REASONS: readonly DisconnectReason[] = [
   'graceExpired',
   'idleTimeout',
   'shutdown',
+  'quit',
 ]
 
 describe('createLiveSessionLifecycleAdapter', () => {
   it.each(REASONS)(
-    'reason=%s: 방 점유 해제 + 엔트리 제거 + markDirty 정확히 1회 (네 사유 동일)',
+    'reason=%s: 방 점유 해제 + 엔트리 제거 + markDirty 정확히 1회 (모든 사유 동일)',
     async (reason) => {
       const fx = setup(5)
       await placeChar(fx)

@@ -34,6 +34,7 @@ import {
 } from './liveWorldWiring.js'
 import { createSessionRegistry, type SessionRegistry } from './sessionRegistry.js'
 import { createResolveDisconnect } from './resolveDisconnect.js'
+import { endSessionOnFarewell } from './sessionQuit.js'
 import { createSessionLifecycle, type SessionLifecycle } from './sessionLifecycle.js'
 import { createConnectionQuota, type ConnectionQuota } from './connectionQuota.js'
 import { createShutdownConverger, type ShutdownConverger } from './shutdownConvergence.js'
@@ -626,6 +627,7 @@ export function registerWebsocket(
                   // unknown_type·bad_payload·forbidden·internal)가 flood로 타이머를 무한 연장하지 못하게 한다.
                   if (result.outcome === 'handled') ctx.idle?.arm()
                   for (const event of result.events) safeSend(socket, event)
+                  endSessionOnFarewell(result.events, binding, resolveDisconnect)
                 } else {
                   // handleSessionFrame은 이제 async라 await한다 — 큐가 프레임 완결 뒤에만 다음 프레임을 태워
                   // 공유 상태(state·createProgress) 동시 변이가 없다.

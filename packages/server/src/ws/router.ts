@@ -52,6 +52,8 @@ import type {
   PushHandlerDeps,
   RecallHandlerDeps,
 } from './movementCommandDeps.js'
+import { createQuitHandler } from './handlers/quit.js'
+import type { QuitHandlerDeps } from './accountCommandDeps.js'
 import { readStringField } from './frame.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from './serverEvent.js'
 import type { ActorContext } from './actorContext.js'
@@ -143,6 +145,8 @@ export interface GameCommandDeps {
   readonly prepare?: PrepareHandlerDeps
   /** 눌러 명령 묶음 — 물건 지목과 거부 문구, SP_COMBO 격리(world:push)가 쓴다. 이동·아이템 명령 deps의 부분집합이다. */
   readonly push?: PushHandlerDeps
+  /** 끝 명령 묶음 — 전투 직후 게이트와 작별(session:quit)이 쓴다. 이동·공격 deps의 부분집합이다. */
+  readonly quit?: QuitHandlerDeps
 }
 
 /**
@@ -269,6 +273,9 @@ export function createCommandRegistry(
   }
   if (deps?.push !== undefined) {
     registry.set('world:push', createPushHandler(deps.push))
+  }
+  if (deps?.quit !== undefined) {
+    registry.set('session:quit', createQuitHandler(deps.quit))
   }
   return registry
 }

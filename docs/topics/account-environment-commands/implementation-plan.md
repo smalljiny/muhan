@@ -102,41 +102,42 @@ Story 순서의 근거: 클라이언트 분류표(`errorLifetime.ts`·`combatLog
   Refs #206
   ```
 
-### [ ] Story 3: 프로토콜 46 계정 와이어와 설정·해제 서버 분기
+### [x] Story 3: 프로토콜 46 계정 와이어와 설정·해제 서버 분기
 - **Type**: tdd
 - **Goal**: 명령 `session:quit`·`character:save`, 이벤트 `session:farewell`·`character:saved`·`character:optionSet`을 더하고, 옵션 키를 `wimpy`·`familyRecall`·`manualAttack`으로 늘리고 `setOption.option`을 생략 가능하게 하며 `character:options`에 `familyRecall`을 더해 `PROTOCOL_VERSION`을 46으로 올린다. 서버 설정·해제 핸들러가 무인자 목록·패거리귀환·수동공격 분기를 원본대로 처리한다(D6·D7·D9·D10·D12).
 - **Tasks**:
-  - [ ] T3.1 — Write failing shared contract tests for the v46 account schemas
+  - [x] T3.1 — Write failing shared contract tests for the v46 account schemas
     - `commands.options.test.ts`: `optionKeySchema` 3키 통과·`'color'` 거부; setOption `{type}`·`{type, id}` 통과(기존 "option이 없으면 거부한다" 케이스를 D6 근거와 함께 "목록 요청으로 통과한다"로 바꾼다), `{type, value: 3}`·`{option: 'familyRecall', value: 1}`·`{option: 'manualAttack', value: 1}` 거부(refine), wimpy+value 기존 범위 케이스 유지; clearOption 3키 통과·option 생략 거부.
     - 새 `commands.account.test.ts`: `session:quit`·`character:save`가 `{type}`·`{type, id}` 통과, 다른 필드(`{type, reason: 'x'}`) 거부(strict).
     - `events.options.test.ts`: `character:options`에 `familyRecall` boolean 필수(누락·문자열 거부), `character:optionCleared` 3키. 새 `events.account.test.ts`: `session:farewell`·`character:saved` strict·`correlationId` 거부; `character:optionSet` — `{familyRecall, set}`·`{familyRecall, notInFamily}`·`{manualAttack, set}` 통과, `{manualAttack, notInFamily}`·`{wimpy, set}` 거부.
     - `version.test.ts`·`index.test.ts`의 버전 단언을 46으로, 새 스키마 이름 `toBeDefined`.
-  - [ ] T3.2 — Extend account schemas, register them, and bump PROTOCOL_VERSION to 46
+  - [x] T3.2 — Extend account schemas, register them, and bump PROTOCOL_VERSION to 46
     - `accountCommands.ts`: `optionKeySchema = z.enum(['wimpy', 'familyRecall', 'manualAttack'])`; setOption `option: optionKeySchema.optional()` + `.refine((c) => c.value === undefined || c.option === 'wimpy', { path: ['value'], message })`(판별 union 안 refine 선례 `item:drink`); `quitCommandSchema`(`session:quit`)·`saveCommandSchema`(`character:save`) strict, `id` 선택.
     - `accountEvents.ts`: `sessionFarewellEventSchema`, `characterSavedEventSchema`, `characterOptionSetEventSchema`(`option: z.enum(['familyRecall', 'manualAttack'])`, `outcome: z.enum(['set', 'notInFamily'])`, refine `outcome !== 'notInFamily' || option === 'familyRecall'`), `character:options`에 `familyRecall: z.boolean()`.
     - `commands.ts`·`events.ts` union에 이름만 등록, `index.ts` export, `version.ts` 46(주석에 이 토픽 사유). 머리말 주석에 D12 재번호 규칙(병합 직전 develop + 1, 나중에 병합하는 쪽이 고친다)을 적는다.
-  - [ ] T3.3 — Write failing handler tests for list, familyRecall, and manualAttack branches
+  - [x] T3.3 — Write failing handler tests for list, familyRecall, and manualAttack branches
     - `ws/handlers/options.test.ts` 추가: option 생략 → `register`·마킹 0회, `[character:options{wimpy, familyRecall}]`; 패거리귀환 설정 + `family: {id: 2}` → register·마킹 각 1회, 문서 `familyRecall: true`, `[optionSet{familyRecall, set}, options{familyRecall: true}]`(순서 고정); `family: null` → 확정 0회, `[optionSet{familyRecall, notInFamily}, options]`; `family: null`·`familyRecall: true`(해체 잔존, D7) → notInFamily이고 목록 `familyRecall: true`; 수동공격 설정 → 확정 0회, `[optionSet{manualAttack, set}, options]`; 수동공격 해제 → 확정 0회, `[optionCleared{manualAttack}]`; 패거리귀환 해제 → 키 부재·`false`·`true` 세 경우 모두 확정 1회, 문서 `familyRecall: false`, `[optionCleared{familyRecall}]`; 기존 도망수치 케이스의 `character:options`에 `familyRecall` 반영.
-  - [ ] T3.4 — Implement option branches in ws/handlers/options.ts
+  - [x] T3.4 — Implement option branches in ws/handlers/options.ts
     - `optionsEvent(c)` 헬퍼: `{ type: 'character:options', wimpy: c.wimpy?.threshold ?? null, familyRecall: c.familyRecall === true }`. setOption switch에 `undefined`(목록)·`familyRecall`(`family != null`이면 `setFamilyRecall(c, true)` + `commit`)·`manualAttack`(확정 없음) case, clearOption switch에 `familyRecall`(`setFamilyRecall(c, false)` + `commit`)·`manualAttack`(확정 없음) case. `assertNeverOption` 망라 검사 유지.
     - `OptionsHandlerDeps`는 그대로다(패거리 번호는 라이브 문서에서 읽는다). 머리 주석 "출력 범위(D8)" 문단을 이 토픽의 D6·D7·D9·D10으로 고친다.
-  - [ ] T3.5 — Update live-world option tests and add the set-then-recall scenario
+  - [x] T3.5 — Update live-world option tests and add the set-then-recall scenario
     - `ws/liveWorldWiring.options.test.ts`의 `character:options` 기대값에 `familyRecall`을 더한다(파일명이 같을 뿐 `liveWorldWiring.ts`는 바꾸지 않는다).
     - `ws/recallLiveWorld.integration.test.ts`: fixture `family: { id: 1 }` 캐릭터가 `{type: 'character:setOption', option: 'familyRecall'}` 뒤 `world:recall` → `world:room.roomId === 3301`(스펙 §3.10 실데이터 시나리오).
-  - [ ] T3.6 — Classify new events in client tables, widen OptionKey, and add cleared texts
+  - [x] T3.6 — Classify new events in client tables, widen OptionKey, and add cleared texts
     - `transport/errorLifetime.ts` `CLEARS_TRANSIENT_ERROR`: `session:farewell`·`character:saved`·`character:optionSet` → `true`(본인 조작 결과). `components/combatLogFilter.ts`: 셋 다 `false`. 두 테스트의 열거·fixture를 갱신한다.
     - `transport/wsClient.ts:40`: `export type OptionKey = NonNullable<Extract<ClientCommand, { type: 'character:setOption' }>['option']>`(option이 optional이 되어 `undefined`가 섞이지 않게 한다). 메서드는 더하지 않는다.
     - `components/describeAccountEvent.ts` `OPTION_CLEARED_TEXT`에 `familyRecall: '광장으로 귀환합니다.'`, `manualAttack: '이제부터 자동으로 공격합니다.'`(원본 c5:1057-1060·1049-1052). `describeEvent.options.test.ts`에 두 문구 단언.
     - 기존 클라이언트 fixture `{ type: 'character:options', wimpy: … }`에 `familyRecall: false`를 더한다(`App.options.test.tsx:69`, `EventLog.test.tsx:203`, `combatLogFilter.test.ts:392`, `describeEvent.options.test.ts` 3곳 — 새 스키마는 `familyRecall` 누락 프레임을 거부한다).
 - **Completion Criteria**:
-  - [ ] T3.1·T3.3 테스트를 구현 전에 실행해 실패(RED)를 확인했다 — 구현 뒤 `pnpm --filter shared exec vitest run src/protocol`과 `pnpm --filter server exec vitest run src/ws/handlers/options.test.ts src/ws/liveWorldWiring.options.test.ts src/ws/recallLiveWorld.integration.test.ts`가 exit 0
-  - [ ] `grep -n 'PROTOCOL_VERSION = 46' packages/shared/src/protocol/version.ts`가 1줄
-  - [ ] 낡은 fixture 없음 — `grep -rnE "type: 'character:options', wimpy: [^,}]+ \}" packages --include='*.ts' --include='*.tsx'`가 exit 1·출력 없음
-  - [ ] `grep -n 'NonNullable' packages/client/src/transport/wsClient.ts`가 `OptionKey` 줄을 출력한다
-  - [ ] `session:quit`·`character:save`는 아직 라우터에 등록되지 않았다 — `grep -n "'session:quit'\|'character:save'" packages/server/src/ws/router.ts`가 exit 1·출력 없음(핸들러는 Story 4·5)
-  - [ ] `pnpm --filter shared build` 뒤 shared·server·client 세 패키지의 type-check·lint·test가 모두 exit 0
-  - [ ] 공통 지침의 줄 수 기준(특히 `events.ts`·`commands.ts`가 Story 1 직후 값 + 3 이하)과 동결 파일 diff 0 명령을 만족한다
-  - [ ] `git diff -U0`으로 기존 파일의 hunk가 위 Task 범위뿐이다(전체 포맷 변경 없음)
+  - [x] T3.1·T3.3 테스트를 구현 전에 실행해 실패(RED)를 확인했다 — 구현 뒤 `pnpm --filter shared exec vitest run src/protocol`과 `pnpm --filter server exec vitest run src/ws/handlers/options.test.ts src/ws/liveWorldWiring.options.test.ts src/ws/recallLiveWorld.integration.test.ts`가 exit 0
+  - [x] `grep -n 'PROTOCOL_VERSION = 46' packages/shared/src/protocol/version.ts`가 1줄
+  - [x] 낡은 fixture 없음 — `grep -rnE "type: 'character:options', wimpy: [^,}]+ \}" packages --include='*.ts' --include='*.tsx'`가 exit 1·출력 없음
+  - [x] `grep -n 'NonNullable' packages/client/src/transport/wsClient.ts`가 `OptionKey` 줄을 출력한다
+  - [x] `session:quit`·`character:save`는 아직 라우터에 등록되지 않았다 — `grep -n "'session:quit'\|'character:save'" packages/server/src/ws/router.ts`가 exit 1·출력 없음(핸들러는 Story 4·5)
+  - [x] `pnpm --filter shared build` 뒤 shared·server·client 세 패키지의 type-check·lint·test가 모두 exit 0
+  - [x] 공통 지침의 줄 수 기준(특히 `events.ts`·`commands.ts`가 Story 1 직후 값 + 3 이하)과 동결 파일 diff 0 명령을 만족한다
+  - [x] `git diff -U0`으로 기존 파일의 hunk가 위 Task 범위뿐이다(전체 포맷 변경 없음)
+- **Done**: db858f74bbba3b395b5e0b371d01e46259404a06
 - **Commit**: `feat(shared): 계정 명령 와이어를 프로토콜 46으로 올리고 설정·해제를 넓힌다`
   ```
   끝·저장 명령과 작별·저장 완료·설정 결과 이벤트를 신설하고, 설정 키에
