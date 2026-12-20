@@ -1,7 +1,7 @@
 import { composeCharacterFlags } from '../character/flags.js'
+import { shiftCharacterTimers } from '../character/timerShift.js'
 import { assemblePlayerCombatState, toCarry } from '../combat/assemblePlayerCombatState.js'
 import type { CombatRegistry } from '../combat/combatRegistry.js'
-import { shiftCharacterTimers } from '../character/timerShift.js'
 import {
   createLiveCharacterEntry,
   type EntryLogger,

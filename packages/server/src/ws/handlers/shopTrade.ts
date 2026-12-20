@@ -62,6 +62,7 @@ export type ShopApplyResult =
 /** 구입 호출 경로 — 로그 문맥 구분용. */
 export type BuySource = 'shop' | 'merchant'
 
+/** `applyBuy` 선택 인자 — 플래그 전이와 로그 문맥(호출 경로)을 함께 받는다. */
 export interface ApplyBuyOptions {
   /** 소유 문서 플래그 전이. 기본 `buyTransition`(방 상점). 몬스터 상점은 항등 `purchaseTransition`. */
   readonly transition?: FlagTransition
