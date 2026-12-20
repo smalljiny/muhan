@@ -22,34 +22,35 @@
 
 ## Story List
 
-### [ ] Story 1: 직업·종족·칭호 표시 표를 shared 카탈로그로 옮긴다
+### [x] Story 1: 직업·종족·칭호 표시 표를 shared 카탈로그로 옮긴다
 - **Type**: tdd
 - **Goal**: 원본 `class_str`·`race_str`·`lev_title`과 `title_ply`의 칭호 단계 식을 shared 순수 모듈로 옮기고 클라이언트가 `shared/protocol`에서 import할 수 있게 한다.
 - **Tasks**:
-  - [ ] T1.1 — Decode class_str, race_str, lev_title from legacy global.c
+  - [x] T1.1 — Decode class_str, race_str, lev_title from legacy global.c
     - `iconv -f euc-kr -t utf-8 -c legacy/muhan/src/global.c | sed -n '60,200p'`로 `class_str`(:63, 13개)·`race_str`(:67, 10개)·`lev_title`(:172, 직업×8단계) 원문을 읽는다. 원본 파일은 읽기만 한다
-  - [ ] T1.2 — Write failing tests for label tables and levelTitle
+  - [x] T1.2 — Write failing tests for label tables and levelTitle
     - 새 파일 `packages/shared/src/naming/characterLabels.test.ts`
     - 표 길이: `CLASS_LABELS.length === 13`, `RACE_LABELS.length === 10`, `LEVEL_TITLES`의 각 행 길이 8, 행 수는 원본 표와 같다
     - 원문 대조 표본: 직업·종족·칭호 각각 처음·끝 항목과 index 9 종족("개구리족")을 문자열 그대로 단언한다
     - 칭호 단계: `levelTitle(c, 1)`·`(c, 12)` → 0단계, `(c, 13)` → 1단계, `(c, 84)` → 6단계, `(c, 85)`·`(c, 200)` → 7단계(식 `min(7, trunc((trunc((level+3)/4)-1)/3))`)
     - 범위 밖: `classLabel(-1)`·`classLabel(13)`·`classLabel(1.5)` → `'?'`, `raceLabel(10)` → `'?'`, `levelTitle(99, 5)` → `''`
     - 이 단계에서 `pnpm --filter shared test`가 새 테스트에서 실패하는 것(RED)을 확인한다
-  - [ ] T1.3 — Implement characterLabels.ts with readonly tables and lookup functions
+  - [x] T1.3 — Implement characterLabels.ts with readonly tables and lookup functions
     - `CLASS_LABELS`·`RACE_LABELS`(`readonly string[]`)·`LEVEL_TITLES`(`readonly (readonly string[])[]`)를 원문 그대로, `as const` 또는 `Object.freeze`로 둔다
     - `classLabel(code)`·`raceLabel(code)`는 `Number.isInteger`와 범위 검사 뒤 표 값을, 아니면 `'?'`를 돌려준다
     - `levelTitle(classCode, level)`은 직업 행이 없으면 `''`, 있으면 위 식의 단계 칭호를 돌려준다
     - 머리 주석에 원본 위치(global.c:63·67·172, player.c:947)를 단다
-  - [ ] T1.4 — Re-export the label module from the protocol barrel
+  - [x] T1.4 — Re-export the label module from the protocol barrel
     - `packages/shared/src/protocol/index.ts` 끝에 `export { CLASS_LABELS, RACE_LABELS, LEVEL_TITLES, classLabel, raceLabel, levelTitle } from '../naming/characterLabels.js'`를 더한다(P1). 루트 `shared/src/index.ts`는 바꾸지 않는다
-  - [ ] T1.5 — Verify the oracle, port, and generated data stay unchanged
+  - [x] T1.5 — Verify the oracle, port, and generated data stay unchanged
 - **Completion Criteria**:
-  - [ ] T1.2의 새 테스트가 구현 전에 실패하는 것을 확인했다(RED)
-  - [ ] `pnpm --filter shared test`가 exit 0으로 통과하고 `characterLabels.test.ts`의 길이·표본·칭호 단계·범위 밖 단언을 모두 포함한다
-  - [ ] `pnpm --filter shared type-check`와 `pnpm --filter shared lint`가 exit 0이다
-  - [ ] `grep -n "characterLabels" packages/shared/src/protocol/index.ts`가 한 줄을 출력한다
-  - [ ] `git diff --name-only -- packages/shared/src/index.ts`가 비어 있다(루트 배럴 불변)
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world`가 비어 있다
+  - [x] T1.2의 새 테스트가 구현 전에 실패하는 것을 확인했다(RED)
+  - [x] `pnpm --filter shared test`가 exit 0으로 통과하고 `characterLabels.test.ts`의 길이·표본·칭호 단계·범위 밖 단언을 모두 포함한다
+  - [x] `pnpm --filter shared type-check`와 `pnpm --filter shared lint`가 exit 0이다
+  - [x] `grep -n "characterLabels" packages/shared/src/protocol/index.ts`가 한 줄을 출력한다
+  - [x] `git diff --name-only -- packages/shared/src/index.ts`가 비어 있다(루트 배럴 불변)
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world`가 비어 있다
+- **Done**: 3e703b469e2b53ae875fa9b26b8c3d170a3bba17
 - **Commit**: `feat(shared): 직업·종족·칭호 표시 표를 원본 그대로 옮긴다`
   ```
   원본 class_str·race_str·lev_title 표와 title_ply의 칭호 단계 식을
