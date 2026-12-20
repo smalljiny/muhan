@@ -201,26 +201,27 @@
 - **Done**: 595b4989ef82b8be17edd676fbb4ea574a182aff
 - **Commit**: `test(server): 은행 조정기의 stale flush 봉쇄를 실제 MongoDB로 고정한다`
 
-### [ ] Story 7: 은행 조정기 금화 보존 property 테스트를 더한다
+### [x] Story 7: 은행 조정기 금화 보존 property 테스트를 더한다
 - **Type**: tdd
 - **Goal**: fast-check 무작위 명령열 뒤 DB 캐릭터 gold = 최종 라이브 gold, DB 합 보존, 은행 gold 범위 불변식을 고정한다.
 - **Tasks**:
-  - [ ] T7.1 — Define command arbitraries for live gold, flush, deposit, withdraw, release
+  - [x] T7.1 — Define command arbitraries for live gold, flush, deposit, withdraw, release
     - `bank/bankGoldCoordinator.property.test.ts`: 명령 종류 — 라이브 금화 변화(±) + 마킹, flush tick(`clock` 진행), 입금, 출금, 실패 유발 금액(잔액 초과·상한 초과), release·재진입(진입 코어 hydrate+place). 수치 범위는 `shared/property/arbitraries.testutil`의 `intInRangeArb`를 재사용한다.
     - 비동기 명령은 겹침 없이 순차 실행하되, 입금·출금 Promise를 기다리는 동안 다른 명령을 끼우는 "겹침" 변형을 1종 포함한다(동시 작업은 동기 거부로 판정).
-  - [ ] T7.2 — Run property on real replset and assert the three invariants
+  - [x] T7.2 — Run property on real replset and assert the three invariants
     - `createMongoTestDb`를 파일당 1회 세우고 run마다 컬렉션 초기화. `fc.assert(fc.asyncProperty(...), { numRuns: 30 })`, 테스트 timeout을 명시(예: 120_000ms).
     - 실행 뒤 `shutdown()` → 불변식: DB 캐릭터 gold = 최종 라이브(또는 release 뒤면 마지막 보류) gold; DB(캐릭터+은행) = 초기 합 + 은행 무관 금화 변화 합; 은행 gold ∈ [0, `MAX_BANK_GOLD`].
     - 비-vacuity: 입금·출금 성공이 run 전체에서 1회 이상 일어났음을 단언한다. 불변식 경계를 일부러 뒤집어 반례·`seed`가 보고되는지 개발 시점에 수동 확인한다(`docs/specs/property-testing.md` 규약).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/bank/bankGoldCoordinator.property.test.ts` 통과
-  - [ ] 테스트가 세 불변식(DB 캐릭터 = 최종 라이브, 합 보존, 은행 범위)과 성공 거래 1회 이상(비-vacuity)을 단언한다
-  - [ ] `grep -n 'numRuns' packages/server/src/bank/bankGoldCoordinator.property.test.ts`가 1줄 이상 출력한다
-  - [ ] `pnpm --filter server test` 전체 통과, 커버리지 ≥ 80%
-  - [ ] `pnpm --filter server type-check`와 `pnpm --filter server lint` 통과
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
-  - [ ] `grep -n 'PROTOCOL_VERSION = 40' packages/shared/src/protocol/version.ts` 1줄 출력, `git diff --name-only -- packages/shared/src/protocol` 비어 있음
+  - [x] `pnpm --filter server exec vitest run src/bank/bankGoldCoordinator.property.test.ts` 통과
+  - [x] 테스트가 세 불변식(DB 캐릭터 = 최종 라이브, 합 보존, 은행 범위)과 성공 거래 1회 이상(비-vacuity)을 단언한다
+  - [x] `grep -n 'numRuns' packages/server/src/bank/bankGoldCoordinator.property.test.ts`가 1줄 이상 출력한다
+  - [x] `pnpm --filter server test` 전체 통과, 커버리지 ≥ 80%
+  - [x] `pnpm --filter server type-check`와 `pnpm --filter server lint` 통과
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+  - [x] `grep -n 'PROTOCOL_VERSION = 40' packages/shared/src/protocol/version.ts` 1줄 출력, `git diff --name-only -- packages/shared/src/protocol` 비어 있음
+- **Done**: 842cc29dde1344954ca022d8fc352ef5271e0e64
 - **Commit**: `test(server): 은행 조정기 금화 보존을 property 테스트로 고정한다`
 
 ### [ ] Story 8: #43 blocking 계약을 해소 상태로 고친다
