@@ -101,39 +101,40 @@
 - **Done**: 1173f0057a17d71b537712a584d84adb12a98f56
 - **Commit**: `feat(server): DM 피해자를 친 사람 대상 타격의 기본 피해를 1로 만든다`
 
-### [ ] Story 3: PvP 사망 규칙과 전용 사망 seam을 더한다
+### [x] Story 3: PvP 사망 규칙과 전용 사망 seam을 더한다
 - **Type**: tdd
 - **Goal**: 사람에게 죽은 플레이어에게 원본 `die()` PvP 규칙(경험치 무손실, hp 풀, mp 하한 회복, 장비 전부 바닥, RSUVIV면 장비 유지)을 적용하는 `firePvpDeath(dead, room, now, killerId)`를 `DeathSeams`에 더한다(스펙 §3.4, D8·D9).
 - **Tasks**:
-  - [ ] T3.1 — Add death.test.ts cases for killedBy player
+  - [x] T3.1 — Add death.test.ts cases for killedBy player
     - 경험치 불변, hp = 유효 최대치, mp = `max(현재 mp, trunc(유효 최대 mp / 10))` — 현재가 더 큰 경우·작은 경우 두 경계, 독·질병 해제, 부활 방 이동, 실명 유지.
     - 옵션 미지정(기본 경로) 회귀: 경험치 손실·하한 클램프·mp 풀회복이 그대로다.
-  - [ ] T3.2 — Add killedBy option to applyPlayerDeath
+  - [x] T3.2 — Add killedBy option to applyPlayerDeath
     - `PlayerDeathOptions`에 `killedBy?: 'player'`. `'player'`면 경험치 손실·하한 클램프를 건너뛰고 mp 하한식을 쓴다. 머리말에 PvP 갈래(creature.c:378·461-462)를 적는다.
-  - [ ] T3.3 — Add assembleDeathSeams.pvp.test.ts for firePvpDeath
+  - [x] T3.3 — Add assembleDeathSeams.pvp.test.ts for firePvpDeath
     - 전투상태 mp를 쓴다: 라이브 문서 mp와 다른 `dead.mpCurrent`를 주고 부활 mp가 `max(dead.mpCurrent, trunc(최대/10))`인지.
     - 장비 전부 바닥(무기만 temp_perm, 나머지 바닥), RSUVIV 방이면 장비 유지.
     - `forgetEnemy` 미호출: 같은 방 몬스터의 `enemies`·원장 항목이 그대로 남는다.
     - 부활 방 이동·라이브/전투 레지스트리 등록·`markCharacterDirty` 1회, 경험치 불변.
     - 격리 로그 context에 `killerId`가 실린다. seam은 아무것도 송신하지 않는다(deps에 송신 함수 없음 유지).
-  - [ ] T3.4 — Implement firePvpDeath sharing firePlayerDeathImpl prepare and commit
+  - [x] T3.4 — Implement firePvpDeath sharing firePlayerDeathImpl prepare and commit
     - `DeathSeams`에 `firePvpDeath(dead, room, now, killerId: string)`. 기존 `firePlayerDeath`의 시그니처와 `killer === undefined ? 'player' : 'creature'` 판정은 바꾸지 않는다.
     - PvP 모드 차이 세 가지만 둔다: (1) `applyVitals(live.character, dead)`를 먼저 얹은 문서에 `applyPlayerDeath(…, {reviveRoom, killedBy: 'player'})`, (2) 낙하 원인 `'player'`, (3) `forgetEnemy` 미호출.
     - 바닥 투입 줄(`room.items.push(...floorItems)`)은 수정하지 않는다(P6).
-  - [ ] T3.5 — Wire firePvpDeath into the attack test harness deps
+  - [x] T3.5 — Wire firePvpDeath into the attack test harness deps
     - `AttackHandlerDeps extends DeathSeams`라 필수 필드가 된다. `ws/handlers/attack.testutil.ts`의 deps에 `firePvpDeath: seams.firePvpDeath`를 더한다. 프로덕션 `combatCommandDeps.ts`는 `...deathSeams` spread라 바뀌지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/progression/death.test.ts src/ws/assembleDeathSeams.pvp.test.ts src/ws/assembleDeathSeams.test.ts src/ws/assembleDeathSeams.deathDrop.test.ts src/ws/assembleDeathSeams.killerScope.test.ts src/ws/assembleDeathSeams.playerAtomicity.test.ts src/ws/assembleDeathSeams.atomicity.test.ts` 통과
-  - [ ] mp 하한 두 경계(현재 > 최대/10, 현재 < 최대/10) 단언이 있다
-  - [ ] `git diff HEAD -- packages/server/src/ws/assembleDeathSeams.ts`에서 기존 `room.items.push(...floorItems)` 줄이 바뀌지 않았다(P6, 병렬 토픽 충돌 회피)
-  - [ ] `forgetEnemy` 미호출(같은 방 몬스터 적 목록·원장 유지) 단언이 있다
-  - [ ] RSUVIV 방 장비 유지 단언이 있다
-  - [ ] 기존 사망 seam 테스트가 수정 없이 통과한다: `git diff --name-only HEAD -- packages/server/src/ws/assembleDeathSeams.test.ts packages/server/src/ws/assembleDeathSeams.deathDrop.test.ts packages/server/src/ws/assembleDeathSeams.killerScope.test.ts packages/server/src/ws/assembleDeathSeams.playerAtomicity.test.ts packages/server/src/ws/assembleDeathSeams.atomicity.test.ts` 출력이 비어 있다
-  - [ ] `grep -n 'killer?: CreatureInstance' packages/server/src/combat/playerDeathSeam.ts`가 1줄을 출력한다(기존 seam 시그니처 유지)
-  - [ ] `pnpm type-check` 통과
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 `797` 이하다
-  - [ ] import 전용 6개 파일의 `git diff --name-only HEAD -- …`(Overview 공통 조건) 출력이 비어 있다
+  - [x] `pnpm --filter server exec vitest run src/progression/death.test.ts src/ws/assembleDeathSeams.pvp.test.ts src/ws/assembleDeathSeams.test.ts src/ws/assembleDeathSeams.deathDrop.test.ts src/ws/assembleDeathSeams.killerScope.test.ts src/ws/assembleDeathSeams.playerAtomicity.test.ts src/ws/assembleDeathSeams.atomicity.test.ts` 통과
+  - [x] mp 하한 두 경계(현재 > 최대/10, 현재 < 최대/10) 단언이 있다
+  - [x] `git diff HEAD -- packages/server/src/ws/assembleDeathSeams.ts`에서 기존 `room.items.push(...floorItems)` 줄이 바뀌지 않았다(P6, 병렬 토픽 충돌 회피)
+  - [x] `forgetEnemy` 미호출(같은 방 몬스터 적 목록·원장 유지) 단언이 있다
+  - [x] RSUVIV 방 장비 유지 단언이 있다
+  - [x] 기존 사망 seam 테스트가 수정 없이 통과한다: `git diff --name-only HEAD -- packages/server/src/ws/assembleDeathSeams.test.ts packages/server/src/ws/assembleDeathSeams.deathDrop.test.ts packages/server/src/ws/assembleDeathSeams.killerScope.test.ts packages/server/src/ws/assembleDeathSeams.playerAtomicity.test.ts packages/server/src/ws/assembleDeathSeams.atomicity.test.ts` 출력이 비어 있다
+  - [x] `grep -n 'killer?: CreatureInstance' packages/server/src/combat/playerDeathSeam.ts`가 1줄을 출력한다(기존 seam 시그니처 유지)
+  - [x] `pnpm type-check` 통과
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 `797` 이하다
+  - [x] import 전용 6개 파일의 `git diff --name-only HEAD -- …`(Overview 공통 조건) 출력이 비어 있다
+- **Done**: 09e166c44ccb045a68aed9d561b4f9f9b8e6d64d
 - **Commit**: `feat(server): 사람에게 죽은 플레이어의 사망 규칙과 전용 사망 seam을 더한다`
   ```
   경험치를 잃지 않고 hp는 최대치, mp는 max(현재, 최대/10)로 회복한다.

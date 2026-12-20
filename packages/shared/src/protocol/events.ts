@@ -46,6 +46,13 @@ import { itemConsumedEventSchema } from './itemUseEvents.js'
 import { doorObservedEventSchema, doorResultEventSchema } from './doorEvents.js'
 import { fellEventSchema, fellObservedEventSchema } from './fallEvents.js'
 import {
+  pvpAttackedEventSchema,
+  pvpObservedEventSchema,
+  pvpReceivedEventSchema,
+} from './pvpEvents.js'
+// 타격 원소 스키마는 순환 import를 피하려 wireAttack.ts에 두고 여기서 다시 export한다(pvp-gate-opening P1).
+import { wireAttackSchema } from './wireAttack.js'
+import {
   shopListEventSchema,
   shopObservedEventSchema,
   shopResultEventSchema,
@@ -114,20 +121,6 @@ const strikeResultShape = {
  * (SPELL_MASK_BYTES와 같은 이유), 형태 일치는 교차 테스트(events.test.ts)가 강제한다.
  */
 const wireStatsSchema = z.tuple([z.int(), z.int(), z.int(), z.int(), z.int()])
-
-/**
- * 단일 타격 서술자의 와이어 형태 — combat:attacked와 combat:observed의 `attacks` 원소가 이 상수 하나를
- * 직접 참조한다(두 variant 사이의 드리프트 방지). 필드 의미와 서버 AttackDescriptor와의 대응(D11 —
- * specialAttack 제외 6필드)은 combat:attacked variant 주석을 따른다.
- */
-const wireAttackSchema = z.strictObject({
-  hit: z.boolean(),
-  damage: z.int(),
-  critical: z.boolean(),
-  fumble: z.boolean(),
-  durabilityHit: z.boolean(),
-  weaponDropped: z.boolean(),
-})
 
 /**
  * 투명 해제 원인(#229) — world:unveiled의 cause. 오라클 해제 지점(공격 주문 offensive_spell, 디버프 4종, 근접 공격)
@@ -524,6 +517,10 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   // 등반 낙상 본인·관찰자 통지(v40) — 수신 범위·투명 행위자 생략 규칙은 fallEvents.ts 머리말이 담당한다.
   fellEventSchema,
   fellObservedEventSchema,
+  // PvP 공격자 본인·피해자·관찰자 통지(v41) — 수신 범위·투명 공격자 처리는 pvpEvents.ts 머리말이 담당한다.
+  pvpAttackedEventSchema,
+  pvpReceivedEventSchema,
+  pvpObservedEventSchema,
   // 상점 품목·본인 결과·관찰자 통지(v32, shop-commands D2) — 수신 범위·refine 규칙은 shopEvents.ts 머리말이 담당한다.
   shopListEventSchema,
   shopResultEventSchema,
@@ -698,6 +695,7 @@ export {
   debuffEffectKindSchema,
   inventoryItemViewSchema,
   isWellFormedMagicObserved,
+  wireAttackSchema,
 }
 export type { BuffEffectKind, DebuffEffectKind, MagicObservedEvent, SupportEffect, SupportTarget }
 

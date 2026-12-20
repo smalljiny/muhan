@@ -36,6 +36,11 @@ export {
 export { doorResultEventSchema, doorObservedEventSchema } from './doorEvents.js'
 export { fellEventSchema, fellObservedEventSchema } from './fallEvents.js'
 export {
+  pvpAttackedEventSchema,
+  pvpReceivedEventSchema,
+  pvpObservedEventSchema,
+} from './pvpEvents.js'
+export {
   shopListEventSchema,
   shopResultEventSchema,
   shopObservedEventSchema,
@@ -63,6 +68,7 @@ export {
   debuffEffectKindSchema,
   buffEffectKindSchema,
   unveilCauseSchema,
+  wireAttackSchema,
   type ServerEvent,
   type ServerEventPayload,
   type MagicObservedEvent,
