@@ -48,6 +48,10 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'world:doorObserved': false,
   'world:fell': false,
   'world:fellObserved': false,
+  'world:recalled': false,
+  'world:recallObserved': false,
+  'world:prepared': false,
+  'world:prepareObserved': false,
   'shop:list': false,
   'shop:result': false,
   'shop:observed': false,
@@ -297,6 +301,17 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
     target: '노동자',
   },
   'world:stealthFailed': { type: 'world:stealthFailed' },
+  'world:recalled': { type: 'world:recalled', mpDrained: true },
+  'world:recallObserved': {
+    type: 'world:recallObserved',
+    actor: { characterId: 'c2', name: '개발전사' },
+    phase: 'vanished',
+  },
+  'world:prepared': { type: 'world:prepared' },
+  'world:prepareObserved': {
+    type: 'world:prepareObserved',
+    actor: { characterId: 'c2', name: '개발전사' },
+  },
   'chat:said': {
     type: 'chat:said',
     channel: 'say',

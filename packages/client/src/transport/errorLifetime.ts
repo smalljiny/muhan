@@ -103,6 +103,9 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'world:stealthFailed': true,
   // 본인 등반 낙상 결과 — 이동하는 본인에게만 돌아가는 본인 조작 결과다(world:stealthFailed 선례).
   'world:fell': true,
+  // 본인 귀환·경계 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다(world:hid 선례, movement-command-extensions).
+  'world:recalled': true,
+  'world:prepared': true,
   // 본인 설정 목록·해제 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다(combat:upDmgResult 선례, #198).
   'character:options': true,
   'character:optionCleared': true,
@@ -131,6 +134,9 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'world:doorObserved': false,
   // 다른 플레이어의 등반 낙상 통지라 본인 조작 결과가 아니다(world:hideObserved 선례).
   'world:fellObserved': false,
+  // 다른 플레이어의 귀환·경계 통지라 본인 조작 결과가 아니다(world:hideObserved 선례).
+  'world:recallObserved': false,
+  'world:prepareObserved': false,
   // 다른 플레이어의 상점 거래 통지라 본인 조작 결과가 아니다(world:doorObserved 선례).
   'shop:observed': false,
   // 다른 플레이어의 몬스터 상점 구입 통지라 본인 조작 결과가 아니다(shop:observed 선례).

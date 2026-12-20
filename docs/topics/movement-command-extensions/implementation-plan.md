@@ -16,38 +16,39 @@
 
 ## Story List
 
-### [ ] Story 1: 방 함정 번호 적재와 경계 상태 도메인
+### [x] Story 1: 방 함정 번호 적재와 경계 상태 도메인
 - **Type**: tdd
 - **Goal**: 방 노드에 `trap`을 싣고, 캐릭터 문서에 영속 필드 `trapPrepare`를 더하며, 경계 판정·해제 규칙을 순수 함수로 만든다(G2 기반, D7·D8·D9·D16).
 - **Tasks**:
-  - [ ] T1.1 — Add optional `trap` to shared `RoomNode` and load it from rooms.json
+  - [x] T1.1 — Add optional `trap` to shared `RoomNode` and load it from rooms.json
     - `packages/shared/src/worldGraph.ts` `RoomNode`에 `trap?: number`(JSDoc: 원본 `room.trap`, 로더가 항상 채움, 리터럴 픽스처 호환을 위한 선택 필드 — `lolevel` 선례).
     - `packages/server/src/world/worldGraph.ts` `RawRoom`에 `trap?: number`, `toRoomNode`에서 `trap: raw.trap ?? 0`.
     - `world/worldGraph.test.ts`에 실데이터 단언: 3601 → 49, 1001 → 0, `trap` 값이 0이 아닌 방이 32곳.
-  - [ ] T1.2 — Add `trapPrepare` optional nullable field to the character schema
+  - [x] T1.2 — Add `trapPrepare` optional nullable field to the character schema
     - `packages/shared/src/schema/character.ts`: `trapPrepare: z.strictObject({ active: z.boolean(), readyAt: z.int().min(0) }).nullable().optional()`(`upDmg` 근처, 주석에 "끄기는 `active: false` 대입, 키 부재·null = 꺼짐·대기 없음, hidden D2·D3 선례"). `schemaVersion`은 올리지 않는다.
     - shared 스키마 테스트에 수락(키 부재·null·정상 객체)과 거부(음수 `readyAt`·여분 키) 케이스를 더한다.
-  - [ ] T1.3 — Create pure prepare rules in `world/trapPrepare.ts`
+  - [x] T1.3 — Create pure prepare rules in `world/trapPrepare.ts`
     - `PREPARE_MESSAGES`(`already: '당신은 이미 함정들을 주의하고 있습니다.'`).
     - `judgePrepare(trapPrepare, now)` → `{ kind: 'ok' } | { kind: 'already' } | { kind: 'wait', seconds: readyAt - now }`. 순서는 이미 경계 → 대기. world 계층은 ws를 import하지 않으므로 대기 문구(`pleaseWaitMessage`)는 Story 4 핸들러가 만든다.
     - `prepareInterval(classId)` — DM 0, 그 밖 15(기존 직업 상수 사용).
     - `nextTrapPrepare({ now, classId, blind })` → `{ active: !blind, readyAt: now + prepareInterval(classId) }`.
     - `clearsPrepareOnArrival(trap)` — `trap === 0 || (trap >= 1 && trap <= 7)`.
-  - [ ] T1.4 — Create immutable helpers in `character/trapPrepare.ts`
+  - [x] T1.4 — Create immutable helpers in `character/trapPrepare.ts`
     - `isPrepareActive(character)`, `setTrapPrepare(character, value)`, `clearPrepareOnArrival(character, room)` — `trapPrepare?.active`이고 `clearsPrepareOnArrival(room.trap ?? 0)`이면 `{ ...character, trapPrepare: { ...trapPrepare, active: false } }`, 아니면 **같은 참조**를 돌려준다(호출자가 참조 비교로 등록 여부를 정한다).
-  - [ ] T1.5 — Shift `trapPrepare.readyAt` in timerShift and copy it in markCharacterDirty
+  - [x] T1.5 — Shift `trapPrepare.readyAt` in timerShift and copy it in markCharacterDirty
     - `character/timerShift.ts`: `upDmg` 블록 선례대로 `trapPrepare != null`일 때만 `readyAt`을 `shiftUntil`로 민다. 키 부재면 만들지 않고 null은 그대로 둔다.
     - `world/markCharacterDirty.ts`: `trapPrepare` 객체를 1단 복사(`upDmg` 선례)해 스냅샷이 라이브 객체와 별칭을 갖지 않게 한다.
-  - [ ] T1.6 — Add a property test for prepare state invariants
+  - [x] T1.6 — Add a property test for prepare state invariants
     - fast-check(`docs/specs/property-testing.md` 규약): 무작위 `trapPrepare`(부재·null·객체)·`now`·class·실명 여부·`trap`(0~60)에서 (a) `nextTrapPrepare` 결과는 `readyAt >= now`이고 실명이면 `active === false`, (b) `clearPrepareOnArrival`은 `readyAt`을 바꾸지 않고 `active`를 거짓→참으로 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/world/trapPrepare.test.ts src/character/trapPrepare.test.ts src/character/timerShift.test.ts src/world/markCharacterDirty.test.ts src/world/worldGraph.test.ts` 통과. 다음 케이스를 포함한다: 이미 경계면 대기 중이어도 `already`가 먼저, `now == readyAt`이면 `ok`, `now < readyAt`이면 `wait`(남은 1초 케이스 포함), DM 간격 0·그 밖 15, `clearsPrepareOnArrival` 0·1·5·7 참, 8·49 거짓, 키 부재·`null` 보존, `readyAt` 이동, 스냅샷과 라이브 `trapPrepare` 객체가 서로 다른 참조, 3601 trap 49·1001 trap 0·비0 방 32곳.
-  - [ ] property 테스트 `pnpm --filter server exec vitest run src/character/trapPrepare.property.test.ts`가 위 (a)(b)를 단언하고 통과한다.
-  - [ ] `pnpm --filter shared test`·`pnpm --filter server test`·`pnpm -r type-check`·`pnpm -r lint` 통과(기존 테스트 회귀 없음).
-  - [ ] `grep -nE 'PPREPA' packages/server/src/character/flags.ts packages/server/src/character/personalityFlags.ts`가 출력 없이 exit 1(D9 — 합성에 넣지 않음).
-  - [ ] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/fsm/sessionFsm.ts` 출력이 비어 있다.
-  - [ ] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- legacy/muhan data/world packages/port packages/server/src/world/tryMove.ts packages/server/src/world/presence.ts packages/server/src/world/moveGates.ts packages/server/src/ws/presenceBroadcaster.ts packages/server/src/ws/hideCooldowns.ts packages/server/src/magic/instantEffects.ts` 출력이 비어 있다.
-  - [ ] 공백만 바뀐 줄 없음: 커밋 전 `git diff --stat | tail -1`과 `git diff -w --stat | tail -1`의 출력이 같다.
+  - [x] `pnpm --filter server exec vitest run src/world/trapPrepare.test.ts src/character/trapPrepare.test.ts src/character/timerShift.test.ts src/world/markCharacterDirty.test.ts src/world/worldGraph.test.ts` 통과. 다음 케이스를 포함한다: 이미 경계면 대기 중이어도 `already`가 먼저, `now == readyAt`이면 `ok`, `now < readyAt`이면 `wait`(남은 1초 케이스 포함), DM 간격 0·그 밖 15, `clearsPrepareOnArrival` 0·1·5·7 참, 8·49 거짓, 키 부재·`null` 보존, `readyAt` 이동, 스냅샷과 라이브 `trapPrepare` 객체가 서로 다른 참조, 3601 trap 49·1001 trap 0·비0 방 32곳.
+  - [x] property 테스트 `pnpm --filter server exec vitest run src/character/trapPrepare.property.test.ts`가 위 (a)(b)를 단언하고 통과한다.
+  - [x] `pnpm --filter shared test`·`pnpm --filter server test`·`pnpm -r type-check`·`pnpm -r lint` 통과(기존 테스트 회귀 없음).
+  - [x] `grep -nE 'PPREPA' packages/server/src/character/flags.ts packages/server/src/character/personalityFlags.ts`가 출력 없이 exit 1(D9 — 합성에 넣지 않음).
+  - [x] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/fsm/sessionFsm.ts` 출력이 비어 있다.
+  - [x] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- legacy/muhan data/world packages/port packages/server/src/world/tryMove.ts packages/server/src/world/presence.ts packages/server/src/world/moveGates.ts packages/server/src/ws/presenceBroadcaster.ts packages/server/src/ws/hideCooldowns.ts packages/server/src/magic/instantEffects.ts` 출력이 비어 있다.
+  - [x] 공백만 바뀐 줄 없음: 커밋 전 `git diff --stat | tail -1`과 `git diff -w --stat | tail -1`의 출력이 같다.
+- **Done**: 54c8a414aa6866de134f2ef21870fd393fa37529
 - **Commit**: `feat(server): 방 함정 번호와 경계 상태 영속 필드를 더한다`
   ```
   shared RoomNode에 trap, 캐릭터 문서에 trapPrepare(active·readyAt)를 더하고

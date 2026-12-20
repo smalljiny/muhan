@@ -9,6 +9,7 @@ import {
   COMMAND_TARGET_MAX,
 } from './payloads.js'
 import { bankCommandSchema } from './bankCommands.js'
+import { prepareCommandSchema, pushCommandSchema, recallCommandSchema } from './movementCommands.js'
 
 /**
  * 감정표현 별칭(emote)의 상한 — 인바운드 chat:emote 전용이라 아웃바운드와 공유하지 않고 여기 둔다.
@@ -694,6 +695,10 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   }),
   // 은행 명령(v42, bank-command-wiring D2) — action 판별 유니온, 규칙은 bankCommands.ts 머리말이 담당한다.
   bankCommandSchema,
+  // 귀환·경계·눌러(v45, movement-command-extensions D10) — 규칙은 movementCommands.ts 머리말이 담당한다.
+  recallCommandSchema,
+  prepareCommandSchema,
+  pushCommandSchema,
 ])
 
 export type ClientCommand = z.infer<typeof clientCommandSchema>

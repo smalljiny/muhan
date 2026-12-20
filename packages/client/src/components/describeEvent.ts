@@ -167,6 +167,7 @@ import { describeEquipEvent } from './describeEquipEvent'
 import { describeInfoEvent } from './describeInfoEvent'
 import { describeItemEvent } from './describeItemEvent'
 import { describeMerchantEvent } from './describeMerchantEvent'
+import { describeMovementEvent } from './describeMovementEvent'
 import { describePvpEvent } from './describePvpEvent'
 import { describePvpMagicEvent } from './describePvpMagicEvent'
 import { describeShopEvent } from './describeShopEvent'
@@ -257,6 +258,8 @@ export function describeEvent(
   if (teachText !== undefined) return teachText
   const bankText = describeBankEvent(event)
   if (bankText !== undefined) return bankText
+  const movementText = describeMovementEvent(event)
+  if (movementText !== undefined) return movementText
   if (event.type === 'inventory:snapshot') {
     return describeInventorySnapshot(event)
   }
