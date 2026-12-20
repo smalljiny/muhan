@@ -123,6 +123,22 @@ describe('SessionPrompt createField step guidance', () => {
     expect(screen.getByText(/yes/)).toBeInTheDocument()
   })
 
+  it('shows the original PvP consent guidance with the integer answer format for create:alignment', () => {
+    // 스펙 §3.2 인용문(command1.c:302-306 원문, 응답 형식만 정수 계약) — 원문 철자 "고르십시요" 유지
+    const consent =
+      '선한 구성원은 다른사람을 공격하지 못하고 공격 받을수도 없으며 그 구성원에게서 물건을 훔칠수도 없습니다. 그러나 악한 구성원은 공격할수도 있고 물건을 훔칠수도 있으며 다른 악한 구성원들에게 공격을 받을 수도 있습니다. 성향을 고르십시요(1=선함, 2=악함).'
+    render(
+      <SessionPrompt
+        prompt={{ promptId: 'create:alignment', kind: 'createField' }}
+        onSelectOption={vi.fn()}
+        onSubmitText={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('textbox')).toBeInTheDocument()
+    const guidance = screen.getByText(consent)
+    expect(guidance.textContent).toContain('(1=선함, 2=악함)')
+  })
+
   it('falls back to a general guidance for an unknown promptId', () => {
     render(
       <SessionPrompt

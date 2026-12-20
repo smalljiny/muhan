@@ -77,29 +77,30 @@
   중립값 0으로 바꾼다.
   ```
 
-### [ ] Story 2: 생성 선악 선택을 PvP 동의(`chaos`)로 저장
+### [x] Story 2: 생성 선악 선택을 PvP 동의(`chaos`)로 저장
 - **Type**: tdd
 - **Goal**: 생성 인터뷰의 선/악 선택(1|2, 응답 계약 불변)을 `chaos`로 옮기고 신규 캐릭터의 `alignment`를 0으로 저장한다(목표 2, D5).
 - **Tasks**:
-  - [ ] T2.1 — Write adapter tests mapping choice 2 to chaos true and 1 to chaos false
+  - [x] T2.1 — Write adapter tests mapping choice 2 to chaos true and 1 to chaos false
     - `auth/firebaseSessionAuthAdapter.test.ts`: 선택 2 → 저장 문서 `alignment 0`·`chaos true`, 선택 1 → `alignment 0`·`chaos false`(키 존재, `false` 명시). 각 저장 문서에 `composeCharacterFlags`를 적용하면 PCHAOS 비트가 선택 2에서만 선다.
     - 기존 테스트 :258-266 "alignment(v6 필수)를 영속한다"의 `persisted?.alignment === 2` 단언을 새 계약으로 바꾼다.
-  - [ ] T2.2 — Add FSM regression test that the alignment reply domain stays 1|2
+  - [x] T2.2 — Add FSM regression test that the alignment reply domain stays 1|2
     - `ws/fsm/sessionFsm.test.ts`: `create:alignment` 단계에서 `1`·`2`는 `race` 단계로 진행하고 `0`·`3`은 거부(단계 유지). 이미 같은 단언이 있으면 확인만 한다.
-  - [ ] T2.3 — Store alignment 0 and chaos from the choice in createCharacter
+  - [x] T2.3 — Store alignment 0 and chaos from the choice in createCharacter
     - `auth/firebaseSessionAuthAdapter.ts:108-113`: `alignment: 0`, `chaos: dto.alignment === 2`. 주석을 "생성 선택은 PCHAOS 동의(command1.c:302-316, 악 F_SET·선 F_CLR)이고 성향 스칼라는 원본처럼 0에서 출발한다(command1.c:217)"로 고친다.
-  - [ ] T2.4 — Update JSDoc of the choice code in sessionFsm and sessionAuthPort
+  - [x] T2.4 — Update JSDoc of the choice code in sessionFsm and sessionAuthPort
     - `ws/fsm/sessionFsm.ts:347`의 `createAlignmentSchema` 주석, `CreateCollected.alignment`(:112 부근), `auth/sessionAuthPort.ts:33`의 `alignment(1=선/2=악)` 설명을 "선악 선택 코드(1=선/2=악) — PCHAOS 동의 선택이고 성향 스칼라가 아니다(command1.c:302-316)"로 고친다. 이름·값·promptId는 바꾸지 않는다(D5).
-  - [ ] T2.5 — Add creation interview to setChaos allowed oracle paths
+  - [x] T2.5 — Add creation interview to setChaos allowed oracle paths
     - `character/personalityFlags.ts:111-112` `setChaos` 주의 문구에 "생성 인터뷰(create_ply, command1.c:302-316) — 클라이언트가 원본 동의 안내를 보여 준다"를 원본 경로로 더한다. 어댑터는 `setChaos`를 쓰지 않고 문서 리터럴에 `chaos`를 싣는다(신규 문서 생성이라 기존 `Character`가 없다).
-  - [ ] T2.6 — Extend session auth integration test so choice 2 passes the PvP consent bit
+  - [x] T2.6 — Extend session auth integration test so choice 2 passes the PvP consent bit
     - `ws/sessionAuthFlow.integration.test.ts` 또는 `auth/sessionAuthAssembly.integration.test.ts` 중 Firebase 어댑터와 실제 저장소로 생성하는 쪽에 케이스를 더한다: 인터뷰 선택 2로 만든 캐릭터를 다시 조회하면 `chaos === true`이고 `composeCharacterFlags` 결과에 PCHAOS(28) 비트가 서서 `checkPvpGate`의 동의 검사(`combat/pvp.ts:146-150`)를 그 캐릭터 쪽에서 막지 않는다. 선택 1은 `chaos === false`이고 동의 검사에서 막힌다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/auth/firebaseSessionAuthAdapter.test.ts src/ws/fsm/sessionFsm.test.ts src/ws/sessionAuthFlow.integration.test.ts src/auth/sessionAuthAssembly.integration.test.ts` 통과(선택 2 → chaos true·성향 0, 선택 1 → chaos false·성향 0, PCHAOS 비트, 응답 계약 1|2 불변)
-  - [ ] `grep -n "'create:alignment'" packages/server/src/ws/fsm/sessionFsm.ts`가 기존 promptId 줄을 출력한다(D5 — 이름 불변)
-  - [ ] `grep -n 'alignment: dto.alignment' packages/server/src/auth/firebaseSessionAuthAdapter.ts`가 exit 1, 출력 없음
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
-  - [ ] 공통 가드: `git diff --name-only -- packages/server/src/ws/liveWorldWiring.ts` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 779, `git diff --name-only -- packages/shared/src/protocol` 빈 출력, `git diff --name-only -- legacy/muhan data/world packages/port` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력
+  - [x] `pnpm --filter server exec vitest run src/auth/firebaseSessionAuthAdapter.test.ts src/ws/fsm/sessionFsm.test.ts src/ws/sessionAuthFlow.integration.test.ts src/auth/sessionAuthAssembly.integration.test.ts` 통과(선택 2 → chaos true·성향 0, 선택 1 → chaos false·성향 0, PCHAOS 비트, 응답 계약 1|2 불변)
+  - [x] `grep -n "'create:alignment'" packages/server/src/ws/fsm/sessionFsm.ts`가 기존 promptId 줄을 출력한다(D5 — 이름 불변)
+  - [x] `grep -n 'alignment: dto.alignment' packages/server/src/auth/firebaseSessionAuthAdapter.ts`가 exit 1, 출력 없음
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] 공통 가드: `git diff --name-only -- packages/server/src/ws/liveWorldWiring.ts` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 779, `git diff --name-only -- packages/shared/src/protocol` 빈 출력, `git diff --name-only -- legacy/muhan data/world packages/port` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력
+- **Done**: c26e0fb3cb9c4820112b258d245ad255790df8ad
 - **Commit**: `feat(server): 생성 인터뷰의 선악 선택을 PvP 동의(chaos)로 저장한다`
   ```
   원본 create_ply의 선악 질문은 PCHAOS 동의 선택이다. 악을 고르면
