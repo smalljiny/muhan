@@ -20,7 +20,7 @@ E4 월드 상태 엔진의 세 번째 토픽이다. E4-1a(`runtime-foundation.md
 
 | 모듈 | 책임 |
 |---|---|
-| `creatureFactory.ts` | 템플릿·embedded 데이터 → 라이브 인스턴스. `fromEmbedded`(방 내장 몬스터 전체 필드와 판매 목록 `carry`), `fromTemplate`(몬스터 번호 조회). `creatureInstanceId(roomId, idx)` 결정적 ID 규약, `CreatureRng` gold 랜덤화 seam, 소지품 굴림 seam(`CarryValueMode`·`CarryRollInput`·`CarryRoller`·`CarrySpawn`, 기본 빈손 `defaultCarryRoller`). `fromEmbedded`는 방 파일에 저장된 소지품을 `world/itemInstance.ts`로 변환해 싣고, `fromTemplate`은 `CarrySpawn`(`{ roller, valueMode }`)을 받아 소지품을 굴린 **뒤** 금화를 굴린다. 금화 게이트: `MNRGLD`(고정 금화, 비트 25)가 아니고 금화가 0보다 클 때만 seam을 호출한다(오라클 update.c:186·room.c:378·creature.c:881) |
+| `creatureFactory.ts` | 템플릿·embedded 데이터 → 라이브 인스턴스. `fromEmbedded`(방 내장 몬스터 전체 필드와 판매 목록 `carry`), `fromTemplate`(몬스터 번호 조회). 두 출처 모두 묘사 `description`을 옮기고 소스에 없으면 `''`로 채운다(`봐 <몬스터>`가 보인다, [`info-commands.md`](info-commands.md)). `creatureInstanceId(roomId, idx)` 결정적 ID 규약, `CreatureRng` gold 랜덤화 seam, 소지품 굴림 seam(`CarryValueMode`·`CarryRollInput`·`CarryRoller`·`CarrySpawn`, 기본 빈손 `defaultCarryRoller`). `fromEmbedded`는 방 파일에 저장된 소지품을 `world/itemInstance.ts`로 변환해 싣고, `fromTemplate`은 `CarrySpawn`(`{ roller, valueMode }`)을 받아 소지품을 굴린 **뒤** 금화를 굴린다. 금화 게이트: `MNRGLD`(고정 금화, 비트 25)가 아니고 금화가 0보다 클 때만 seam을 호출한다(오라클 update.c:186·room.c:378·creature.c:881) |
 | `activeSet.ts` | 점유 이벤트 기반 활성/비활성(`activate`/`deactivate`), 활성 방 조회(`activeRooms`) |
 | `nextAction.ts` | `cadenceSec(dexterity)`(민첩<20→3초, 그 외 2초), `scheduleNextAction`, `isDue` |
 | `creatureTick.ts` | `WorldTickSlot`(1s). 도래한 몬스터에 autonomic을 실행하고 `onCombatTick` seam을 호출. wander-out으로 몬스터를 방에서 뺀 직후 `onCreatureRemoved` 훅(기본 no-op)을 부른다. 방을 다 돈 뒤 wander-out·scavenge로 방 표시가 바뀌었으면 `onRoomChanged`를 방당 1회 부른다. 몬스터마다 `isActive`를 확인해 tick 도중 비활성화된 방을 동결 |
@@ -29,7 +29,7 @@ E4 월드 상태 엔진의 세 번째 토픽이다. E4-1a(`runtime-foundation.md
 | `roomChangedBinding.ts` | 방 표시 변화 지연 바인딩 슬롯(`createRoomChangedBinding`). creatureTick(wander-out·scavenge)과 randomSpawn(배회 진입)이 방이 바뀐 방마다 tick당 1회 `onRoomChanged(room)`을 부른다. 계약은 `creatureRemovedBinding.ts`와 같다 |
 | `autonomic.ts` | `runAutonomic` 순수 함수. 만료, 재생, scavenge, wander-out(A9 §3.1~3.5), `AutonomicRng` seam |
 | `itemInstance.ts` | `toItemInstance(raw, idPrefix, path)` — raw 아이템 → `ItemInstance` 재귀 변환. 방 바닥 아이템과 내장 몬스터 소지품이 공유한다(팩토리와 `worldGraph.ts`의 순환 import를 피하려고 분리) |
-| `spawn.ts` | perm 리스폰(`respawnPermCreatures`, 소지품은 `'fixed'`로 굴림), `InstanceIdAllocator`(방별 monotonic idx), 스폰 템플릿 인덱스 로드(`carry`를 복사해 싣는다) |
+| `spawn.ts` | perm 리스폰(`respawnPermCreatures`, 소지품은 `'fixed'`로 굴림), `InstanceIdAllocator`(방별 monotonic idx), 스폰 템플릿 인덱스 로드(`carry`·`description`을 복사해 싣는다) |
 | `randomSpawn.ts` | random 배회 슬롯(`intervalSec=20`), `SpawnRng` seam, `RPLWAN=23`. 소지품은 `'jitter'`로 굴린다. 1마리 이상 스폰한 방마다 `onRoomChanged`를 1회 부른다 |
 | `invasion.ts` | invasion 이벤트 슬롯(이벤트당 1 슬롯), `InvasionRng`·`SpawnBroadcast` seam |
 | `creatureDeath.ts` | `onCreatureDeath` seam. perm 리셋, `onDeathSummon`(MSUMMO, 소지품은 `'jitter'`로 굴림), 제거 |
