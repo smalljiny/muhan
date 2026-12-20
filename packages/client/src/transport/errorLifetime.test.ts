@@ -77,6 +77,7 @@ const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'combat:upDmgObserved',
   'combat:upDmgExpired',
   'item:observed',
+  'info:observed',
   'world:hideObserved',
   'world:doorObserved',
   'world:fellObserved',
@@ -149,17 +150,21 @@ describe('clearsTransientErrorOn', () => {
   })
 })
 
+type EventSchemaNode =
+  | { readonly shape: { readonly type: { readonly value: string } } }
+  | { readonly options: readonly EventSchemaNode[] }
+
+// 판별 유니언 트리의 잎(strictObject)마다 type 리터럴을 모은다.
+function collectTypeLiterals(node: EventSchemaNode): string[] {
+  return 'shape' in node ? [node.shape.type.value] : node.options.flatMap(collectTypeLiterals)
+}
+
 describe('CLEARS_TRANSIENT_ERROR', () => {
   it('키 집합이 serverEventSchema의 type 리터럴 집합과 같다', () => {
     // magic:cast처럼 판별 유니언이 중첩된 멤버는 모든 하위 멤버의 type을 펼쳐 모은다 — 하위 멤버마다 type이
-    // 다르게 잘못 선언돼도 누락 없이 드러나도록 첫 멤버만 읽지 않는다. 중복은 Set으로 합친다.
-    const schemaTypes = new Set(
-      serverEventSchema.options.flatMap((option) =>
-        'shape' in option
-          ? [option.shape.type.value]
-          : option.options.map((member) => member.shape.type.value),
-      ),
-    )
+    // 다르게 잘못 선언돼도 누락 없이 드러나도록 첫 멤버만 읽지 않는다. info:result{action:'look'}처럼 두 단계
+    // 이상 중첩된 유니언도 재귀로 펼친다. 중복은 Set으로 합친다.
+    const schemaTypes = new Set(serverEventSchema.options.flatMap(collectTypeLiterals))
     expect(Object.keys(CLEARS_TRANSIENT_ERROR).sort()).toEqual([...schemaTypes].sort())
   })
 

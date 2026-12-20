@@ -93,14 +93,14 @@ describe('구입 buy — 성공', () => {
     })
   })
 
-  it('markObjectDirty(새 문서) → markCharacterDirty 순서로 마킹한다', () => {
+  it('markObjectDirty(새 문서) → markCharacterDirtyRelocating 순서로 마킹한다', () => {
     const h = setupMerchant({ character: { gold: 500 } })
 
     h.run({ action: 'buy', merchant: '문주', target: '단검' })
 
     expect(h.marks).toEqual([
       ['objectDirty', NEW_OBJECT_ID],
-      ['character', actor.characterId],
+      ['characterRelocating', actor.characterId],
     ])
   })
 

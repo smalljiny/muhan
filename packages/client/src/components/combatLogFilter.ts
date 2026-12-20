@@ -62,6 +62,8 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'merchant:result': false,
   'merchant:observed': false,
   'info:result': false,
+  // 다른 플레이어의 봐 통지 — 전투가 아닌 관찰 문장이라 이벤트 로그에 남는다.
+  'info:observed': false,
   'world:stealthFailed': false,
   'chat:said': false,
   'progress:trained': false,

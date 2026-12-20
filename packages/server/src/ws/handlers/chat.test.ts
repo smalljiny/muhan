@@ -167,6 +167,54 @@ describe('createChatHandler', () => {
       })
     })
 
+    it('chat:emote target의 U+202E·줄바꿈을 정규화해 deliver한다', () => {
+      const { port, deliver } = spyPort()
+      const handler = createChatHandler(port, resolveName)
+
+      handler({ type: 'chat:emote', emote: '인사', target: '나래\u202E\n' }, actor)
+
+      expect(deliver).toHaveBeenCalledTimes(1)
+      expect(deliver).toHaveBeenCalledWith({
+        speaker: actor,
+        speakerName: '가람',
+        channel: 'emote',
+        text: '인사',
+        target: '나래',
+      })
+    })
+
+    it('chat:emote target 가운데 제어문자 구간은 공백 하나로 접어 deliver한다', () => {
+      const { port, deliver } = spyPort()
+      const handler = createChatHandler(port, resolveName)
+
+      handler({ type: 'chat:emote', emote: '인사', target: '나\n\r래' }, actor)
+
+      expect(deliver).toHaveBeenCalledWith({
+        speaker: actor,
+        speakerName: '가람',
+        channel: 'emote',
+        text: '인사',
+        target: '나 래',
+      })
+    })
+
+    it.each([
+      ['U+200B', '\u200B'],
+      ['공백·줄바꿈만', '  \n '],
+      ['U+3164', '\u3164'],
+      ['U+200D', '\u200D'],
+    ])('정규화 뒤 빈 target(%s)이면 target 키 없이 deliver한다', (_label, target) => {
+      const { port, deliver } = spyPort()
+      const handler = createChatHandler(port, resolveName)
+
+      handler({ type: 'chat:emote', emote: '인사', target }, actor)
+
+      expect(deliver).toHaveBeenCalledTimes(1)
+      const arg = deliver.mock.calls[0]?.[0]
+      expect(arg).toEqual({ speaker: actor, speakerName: '가람', channel: 'emote', text: '인사' })
+      expect(Object.prototype.hasOwnProperty.call(arg, 'target')).toBe(false)
+    })
+
     it('정규화 뒤 빈 본문이면 deliver하지 않고 undefined를 반환한다', () => {
       const { port, deliver } = spyPort()
       const handler = createChatHandler(port, resolveName)

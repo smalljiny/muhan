@@ -74,6 +74,7 @@ export function setupShop(options: ShopSetupOptions = {}): ShopHarness {
   const flags = options.flags ?? {}
   const shopDeps: ShopHandlerDeps = {
     ...h.itemDeps,
+    markCharacterDirtyRelocating: h.markCharacterDirtyRelocating,
     resolveActorFlags: (id) => flags[id] ?? '',
     newObjectId: () => NEW_OBJECT_ID,
     resolveRoomById: (roomId) => (roomId === stockRoom?.roomId ? stockRoom : undefined),

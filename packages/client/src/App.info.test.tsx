@@ -6,7 +6,7 @@ import { App } from './App'
 import { driveToEntered, emit, makeFakeSocket, sentFramesOfType } from './test/appHarness.testutil'
 import type { SocketLike } from './transport/wsClient'
 
-// 명령 입력란 정보 명령(비교·상태·시간) → info:query 프레임 → info:result 로그 행 흐름
+// 명령 입력란 정보 명령(비교·상태·시간·봐) → info:query 프레임 → info:result 로그 행 흐름
 // (info-compare-status-time 스펙 §3.3·T7.4). App.merchant.test.tsx 선례를 따른다. 문구 표 전체는
 // describeInfoEvent.test.ts가, 색 단계 표 전체는 EventLog.test.tsx가 단정한다.
 
@@ -103,5 +103,55 @@ describe('App 정보 명령', () => {
 
     expect(sentFramesOfType(send, 'info:query')).toEqual([])
     expect(screen.getByRole('alert')).toHaveTextContent('그런것은 여기에 없습니다.')
+  })
+
+  it('봐 입력은 빈 target의 info:query{look}을 보내고, 방 결과를 여러 줄 한 행으로 보인다', async () => {
+    const { user, send, socket } = renderEntered()
+
+    await user.type(commandInput(), '봐{Enter}')
+    expect(sentFramesOfType(send, 'info:query')).toEqual([
+      { type: 'info:query', action: 'look', target: '' },
+    ])
+
+    emit(socket, {
+      type: 'info:result',
+      action: 'look',
+      kind: 'room',
+      view: {
+        roomId: 7,
+        name: '광장',
+        longDesc: '넓은 광장입니다.',
+        exits: ['북'],
+        occupants: [
+          { characterId: 'c1', name: '용사' },
+          { characterId: 'c2', name: '무한도사' },
+        ],
+        items: [{ instanceId: 'i1', name: '단검' }],
+        creatures: [{ instanceId: 'm1', name: '노동자', level: 3 }],
+      },
+    })
+
+    // 관찰자 본인(c1, 용사)은 점유자 줄에서 빠진다.
+    const code = logRowCode(
+      [
+        '== 광장 ==',
+        '',
+        '넓은 광장입니다.',
+        '[ 출구 : 북 ]',
+        '무한도사님이 서 있습니다.',
+        '노동자',
+        '단검이(가) 놓여져 있습니다.',
+      ].join('\n'),
+    )
+    expect(code).toHaveStyle({ whiteSpace: 'pre-wrap' })
+  })
+
+  it('서수가 범위 밖인 봐는 보내지 않고 원문으로 로컬 거부한다', async () => {
+    const { user, send } = renderEntered()
+
+    await user.type(commandInput(), '오크 0 봐{Enter}')
+
+    expect(sentFramesOfType(send, 'info:query')).toEqual([])
+    expect(screen.getByRole('alert')).toHaveTextContent('그런 건 보이지 않습니다.')
   })
 })

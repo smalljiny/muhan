@@ -18,7 +18,11 @@ export {
   type TargetSecondaryPayload,
   type FreeTextPayload,
 } from './payloads.js'
-export { normalizeChatText, containsForbiddenChatChars } from './chatText.js'
+export {
+  normalizeChatText,
+  containsForbiddenChatChars,
+  containsForbiddenNameChars,
+} from './chatText.js'
 export {
   clientCommandSchema,
   doorActionSchema,
@@ -43,10 +47,13 @@ export {
 } from './merchantEvents.js'
 export {
   infoResultEventSchema,
+  infoObservedEventSchema,
   hpBarTierSchema,
   type InfoResultEvent,
+  type InfoObservedEvent,
   type HpBarTier,
 } from './infoEvents.js'
+export { roomViewShape, roomViewSchema, type RoomView } from './roomView.js'
 export { itemUseVerbSchema, type ItemUseVerb } from './inventoryItemView.js'
 export {
   serverEventSchema,

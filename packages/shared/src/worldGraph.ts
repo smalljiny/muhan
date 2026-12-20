@@ -189,6 +189,17 @@ export type CreatureInstance = {
    * 라이브 값은 팩토리가 항상 채우므로 소비자는 `creature.carry ?? []`로 읽는다.
    */
   carry?: readonly number[]
+  /**
+   * 묘사(콘텐츠, 불변) — 원본 `char description[80]`. `봐 <몬스터>`(command2.c:34-273 `look`)가
+   * 몬스터를 볼 때 그대로 보여 준다. 템플릿 스폰(creatures.json)과 방에 박힌 몬스터(rooms.json
+   * `monsters[]`) 모두 인스턴스 생성 시점에 소스 값을 옮긴다 — embedded 몬스터는 `templateId=null`이라
+   * 재조회가 불가능하기 때문이다(소스에 없으면 `''`).
+   *
+   * **선택 필드**로 둔다(required 금지) — `CreatureInstance` 인라인 리터럴을 다수 테스트 픽스처가
+   * 흩어서 구성하므로 required면 전 리터럴 컴파일이 깨진다(`keys`·`carry` 선례, info-look-target D5).
+   * 라이브 값은 팩토리가 항상 채우므로 소비자는 `creature.description ?? ''`로 읽는다.
+   */
+  description?: string
   flags: string
   enemies: string[]
   /**

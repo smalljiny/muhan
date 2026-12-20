@@ -3,18 +3,23 @@ import {
   serverEventSchema,
   type Character,
   type CreatureInstance,
+  type ExitEdge,
+  type ItemInstance,
   type ObjectInstance,
+  type RoomNode,
   type ServerEvent,
 } from 'shared'
 import type { InfoHandlerDeps } from '../infoDeps.js'
+import type { CastSetupOptions } from './cast.testutil.js'
 import { createInfoHandler, type InfoCommand } from './infoCommand.js'
 import { actor, eventsOf, setupItemUse, type ItemUseHarness } from './itemUse.testutil.js'
 
 /**
- * 정보 명령(비교·상태·시간) 핸들러 테스트 공용 하네스(test-only, `merchantCommand.testutil.ts` 선례).
+ * 정보 명령(비교·상태·시간·봐) 핸들러 테스트 공용 하네스(test-only, `merchantCommand.testutil.ts` 선례).
  *
- * 아이템 사용 하네스(실 라이브 레지스트리·실 방 몬스터 리졸버)에 방 몬스터·소지품·같은 방 사람·캐릭터 필드(직업·
- * 실명·은둔감지)·게임 시각·벽시계를 주입한다. 반환 이벤트마다 `serverEventSchema.safeParse` 성공을 단언한다.
+ * 아이템 사용 하네스(실 라이브 레지스트리·실 방 몬스터·사람 리졸버·실 방 송신기)에 방 몬스터·소지품·같은 방 사람·
+ * 캐릭터 필드(직업·실명·은둔감지)·게임 시각·벽시계를 주입한다. 봐용으로 현재 방 출구·바닥 아이템·방 flags와
+ * `resolveRoomById`가 찾을 추가 방, 캐릭터 flags 리졸버를 더 받는다. 반환 이벤트마다 `serverEventSchema.safeParse` 성공을 단언한다.
  * 테스트 파일은 `../../character/flags.js` 부분 mock을 선언해야 한다(시전 하네스가 `composeCharacterFlags` 계수를
  * 비운다).
  */
@@ -46,6 +51,16 @@ export interface InfoSetupOptions {
   readonly wallClockMs?: number
   /** true면 방 해석이 실패한다(라이브 해석 실패 경로). */
   readonly roomless?: boolean
+  /** 현재 방(roomId 1) 출구. */
+  readonly exits?: readonly ExitEdge[]
+  /** 현재 방 바닥 아이템. */
+  readonly items?: readonly ItemInstance[]
+  /** `resolveRoomById`가 번호로 찾을 추가 방(현재 방은 늘 찾는다). */
+  readonly rooms?: readonly RoomNode[]
+  /** 캐릭터 합성 flags 리졸버(방 사람 리졸버·방 뷰·관찰 통지 투명 판정이 같은 인스턴스를 본다). */
+  readonly resolveActorFlags?: (characterId: string) => string
+  /** 실 방 송신기를 감싸는 seam(관찰 통지 격리 검증). */
+  readonly sendToRoom?: CastSetupOptions['sendToRoom']
 }
 
 export interface InfoHarness extends ItemUseHarness {
@@ -59,13 +74,24 @@ export function setupInfo(options: InfoSetupOptions = {}): InfoHarness {
     inventory: options.inventory ?? [],
     others: options.others,
     creatures: options.creatures ?? [],
+    resolveActorFlags: options.resolveActorFlags,
+    sendToRoom: options.sendToRoom,
   })
+  h.room.exits.push(...(options.exits ?? []))
+  h.room.items.push(...(options.items ?? []))
+  const rooms = new Map<number, RoomNode>([[h.room.roomId, h.room]])
+  for (const room of options.rooms ?? []) rooms.set(room.roomId, room)
   const currentHour = options.currentHour ?? DEFAULT_HOUR
   const wallClockMs = options.wallClockMs ?? DEFAULT_WALL_MS
   const infoDeps: InfoHandlerDeps = {
     liveRegistry: h.deps.liveRegistry,
     resolveRoom: options.roomless === true ? () => undefined : h.deps.resolveRoom,
     resolveRoomCreature: h.deps.resolveRoomCreature,
+    resolveRoomPlayer: h.deps.resolveRoomPlayer,
+    resolveCharacterName: h.deps.resolveCharacterName,
+    resolveActorFlags: h.deps.resolveActorFlags,
+    sendToRoom: h.deps.sendToRoom,
+    resolveRoomById: (roomId) => rooms.get(roomId),
     now: h.deps.now,
     logger: h.deps.logger,
     currentHour: () => currentHour,

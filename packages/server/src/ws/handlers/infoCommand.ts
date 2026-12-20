@@ -9,6 +9,7 @@ import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { ActorContext } from '../actorContext.js'
 import type { InfoHandlerDeps } from '../infoDeps.js'
 import { resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
+import { runLook } from './infoLook.js'
 import { ruleRejected } from './itemUseCommon.js'
 
 /**
@@ -21,6 +22,7 @@ import { ruleRejected } from './itemUseCommon.js'
  *   3. 상태: P-flag 합성 → 실명(PBLIND, 인자 검사보다 먼저) → 인자 없음 → 방 몬스터 해석(`resolveRoomCreature`,
  *      투명 필터 포함 — 방 사람은 찾지 않는다, 스펙 D2) → 체력 막대(`computeHpBar`).
  *   4. 시간: 게임 시각(`deps.currentHour`)과 벽시계(`deps.wallClockMs`, 계획 P8)를 싣는다.
+ *   5. 봐: 원본 `look`(command2.c:34) 판정 순서를 `runLook`(`infoLook.ts`)에 위임한다.
  *
  * 거부는 `error{rule_rejected, INFO_MESSAGES 원문}`이고 명령 `id`를 반향한다(계획 P7). 성공은 본인에게
  * `info:result` 1건이며 상관 키를 싣지 않는다.
@@ -120,6 +122,8 @@ export function createInfoHandler(
         return runStatus(scene, command)
       case 'time':
         return runTime(deps)
+      case 'look':
+        return runLook(scene, command)
     }
   }
 }

@@ -5,7 +5,7 @@ import {
   CHAT_TARGET_MAX,
   CHARACTER_NAME_MAX,
 } from './payloads.js'
-import { containsForbiddenChatChars } from './chatText.js'
+import { containsForbiddenChatChars, containsForbiddenNameChars } from './chatText.js'
 import { characterSummarySchema, promptKindSchema, promptOptionSchema } from './session.js'
 import { optionKeySchema } from './commands.js'
 import { occupantRefShape } from './occupantRef.js'
@@ -55,7 +55,8 @@ import {
   merchantObservedEventSchema,
   merchantResultEventSchema,
 } from './merchantEvents.js'
-import { infoResultEventSchema } from './infoEvents.js'
+import { infoObservedEventSchema, infoResultEventSchema } from './infoEvents.js'
+import { roomViewShape } from './roomView.js'
 
 /**
  * 주문 지식 비트마스크의 바이트 폭 — `progress:studied`의 `spells` 길이와 `spellNo` 상한이 함께 파생한다.
@@ -212,19 +213,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   // 싣지 않는다. 클라이언트는 이 표지가 있으면 방 목록은 교체하되 직전 조작의 일시 오류는 지우지 않는다.
   z.strictObject({
     type: z.literal('world:room'),
-    roomId: z.int().min(0),
-    name: z.string(),
-    longDesc: z.string(),
-    exits: z.array(z.string()),
-    occupants: z.array(z.strictObject(occupantRefShape)),
-    items: z.array(z.strictObject({ instanceId: z.string().min(1), name: z.string() })),
-    creatures: z.array(
-      z.strictObject({
-        instanceId: z.string().min(1),
-        name: z.string(),
-        level: z.int().min(0),
-      }),
-    ),
+    ...roomViewShape,
     refresh: z.literal(true).optional(),
   }),
   // 방 입·퇴장 통지 — 같은 방의 다른 사람이 들어오거나 나갈 때 그 방에 있는 수신자에게 발생하는 델타.
@@ -282,16 +271,35 @@ export const serverEventSchema = z.discriminatedUnion('type', [
       type: z.literal('chat:said'),
       channel: z.enum(['say', 'yell', 'broadcast', 'emote']),
       speakerCharacterId: z.string().min(1).nullable(),
-      speakerName: z.string().min(1).max(CHARACTER_NAME_MAX).nullable(),
-      // 서버 채팅 핸들러가 전달 전에 본문을 정규화하므로 금지 문자(제어·서식·구분자)는 계약 위반이다.
+      // 생성 이름(createNameSchema)과 같은 이름 금지 문자 규칙 — 두 경로가 같은 이름에 같은 판정을 낸다.
+      speakerName: z
+        .string()
+        .min(1)
+        .max(CHARACTER_NAME_MAX)
+        .refine((n) => !containsForbiddenNameChars(n), {
+          message:
+            'chat:said.speakerName은 제어문자·양방향 서식 문자·줄·문단 구분자·보이지 않는 문자·ZWNJ·ZWJ를 담을 수 없다',
+        })
+        .nullable(),
+      // 서버 채팅 핸들러가 전달 전에 본문을 정규화하므로 금지 문자(제어·서식·구분자·보이지 않는 문자)는 계약 위반이다.
       text: z
         .string()
         .min(1)
         .max(CHAT_TEXT_MAX)
         .refine((t) => !containsForbiddenChatChars(t), {
-          message: 'chat:said.text는 제어문자·양방향 서식 문자·줄·문단 구분자를 담을 수 없다',
+          message:
+            'chat:said.text는 제어문자·양방향 서식 문자·줄·문단 구분자·보이지 않는 문자를 담을 수 없다',
         }),
-      target: z.string().min(1).max(CHAT_TARGET_MAX).optional(),
+      // target도 서버 채팅 핸들러가 전달 전에 normalizeChatText로 정규화하므로 본문과 같은 금지 문자 규칙을 건다.
+      target: z
+        .string()
+        .min(1)
+        .max(CHAT_TARGET_MAX)
+        .refine((t) => !containsForbiddenChatChars(t), {
+          message:
+            'chat:said.target은 제어문자·양방향 서식 문자·줄·문단 구분자·보이지 않는 문자를 담을 수 없다',
+        })
+        .optional(),
     })
     .refine((e) => (e.speakerCharacterId === null) === (e.speakerName === null), {
       path: ['speakerName'],
@@ -527,6 +535,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   merchantObservedEventSchema,
   // 정보 명령 결과(info-compare-status-time §3.3) — action 판별 유니온, 수신 범위는 infoEvents.ts 머리말이 담당한다.
   infoResultEventSchema,
+  infoObservedEventSchema,
   // 투명 해제 통지(#229) — 투명(PINVIS)한 플레이어가 공격 주문·디버프 4종·근접 공격으로 투명이 풀린 순간 그
   // 방 점유자 전원(본인 포함)에게 1건씩 발생한다. 본인 몫은 시전·공격 핸들러 응답 배열의 첫 이벤트로 가고, 방
   // 송신은 본인을 제외한 점유자에게 간다(중복 수신 없음). 해제 지점별 원문이 달라 cause로 가른다(offensive는 공격 주문,

@@ -45,6 +45,7 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['obj_compare', (parsed) => interpretInfoCommand('obj_compare', parsed)],
   ['enemy_status', (parsed) => interpretInfoCommand('enemy_status', parsed)],
   ['prt_time', (parsed) => interpretInfoCommand('prt_time', parsed)],
+  ['look', (parsed) => interpretInfoCommand('look', parsed)],
 ])
 
 const PASSTHROUGH: CommandLineInterpretation = { kind: 'passthrough' }

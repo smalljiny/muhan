@@ -69,6 +69,9 @@ export function buildSpawnTemplateIndex(raw: readonly RawCreatureTemplate[]): Sp
       // 누락해도 컴파일이 통과하므로, 템플릿 스폰 경로 회귀 테스트가 유일한 방어선이다.
       // 배열은 복사한다 — 이 인덱스는 폐기될 raw 번들과 분리한다는 위 계약을 따른다.
       keys: [...(c.keys ?? [])],
+      // 묘사(info-look-target D5) — creatures.json 소스에서 옮긴다. 선택 필드라 여기서 누락해도
+      // 컴파일이 통과하고 템플릿 스폰 몬스터가 조용히 빈 묘사가 되므로 spawn.description.test.ts가 방어선이다.
+      description: c.description,
       flags: c.flags,
       numwander: c.numwander,
       // 소지 슬롯 carry — 템플릿 스폰 소지품 굴림 입력. 선택 필드라 여기서 누락해도 컴파일이 통과하고

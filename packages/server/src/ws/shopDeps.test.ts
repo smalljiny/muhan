@@ -35,6 +35,7 @@ describe('assembleShopDeps', () => {
     expect(deps.markCharacterDirty).toBe(wiring.itemDeps.markCharacterDirty)
     expect(deps.markObjectDirty).toBe(wiring.itemDeps.markObjectDirty)
     expect(deps.markObjectDeleted).toBe(wiring.itemDeps.markObjectDeleted)
+    expect(deps.markCharacterDirtyRelocating).toBe(wiring.itemDeps.markCharacterDirtyRelocating)
     expect(deps.newObjectId).toBe(wiring.itemDeps.newObjectId)
     expect(deps.resolveRoomById).toBe(resolveRoomById)
   })
@@ -56,6 +57,7 @@ describe('assembleShopDeps', () => {
         'resolveActorFlags',
         'logger',
         'markCharacterDirty',
+        'markCharacterDirtyRelocating',
         'markObjectDirty',
         'markObjectDeleted',
         'newObjectId',

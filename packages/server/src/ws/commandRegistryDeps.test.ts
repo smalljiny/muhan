@@ -28,6 +28,7 @@ const wiring = {
     markObjectDirty: () => {},
     markObjectDeleted: () => {},
     markCharacterDirty: () => {},
+    markCharacterDirtyRelocating: () => {},
     newObjectId: () => 'new-id',
   },
   inventoryDeps: { tag: 'inventory' },
@@ -106,6 +107,9 @@ describe('buildGameCommandDeps', () => {
     expect(deps?.shop?.markObjectDirty).toBe(wiring.itemDeps.markObjectDirty)
     expect(deps?.shop?.markObjectDeleted).toBe(wiring.itemDeps.markObjectDeleted)
     expect(deps?.shop?.markCharacterDirty).toBe(wiring.itemDeps.markCharacterDirty)
+    expect(deps?.shop?.markCharacterDirtyRelocating).toBe(
+      wiring.itemDeps.markCharacterDirtyRelocating,
+    )
     expect(deps?.shop?.newObjectId).toBe(wiring.itemDeps.newObjectId)
   })
 
@@ -115,15 +119,24 @@ describe('buildGameCommandDeps', () => {
     expect(deps?.merchant?.objectTemplates).toBe(wiring.objectTemplates)
     expect(deps?.merchant?.markObjectDirty).toBe(wiring.itemDeps.markObjectDirty)
     expect(deps?.merchant?.markCharacterDirty).toBe(wiring.itemDeps.markCharacterDirty)
+    expect(deps?.merchant?.markCharacterDirtyRelocating).toBe(
+      wiring.itemDeps.markCharacterDirtyRelocating,
+    )
     expect(deps?.merchant?.newObjectId).toBe(wiring.itemDeps.newObjectId)
   })
 
-  it('묶음이 있으면 정보 명령 묶음을 싣는다 — 방 몬스터 리졸버와 게임 시각은 묶음의 참조 그대로다', () => {
+  it('묶음이 있으면 정보 명령 묶음을 싣는다 — 리졸버·송신기·게임 시각·방 번호 해석은 묶음의 참조 그대로다', () => {
     const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
+    const cast = wiring.castDeps
 
-    expect(deps?.info?.resolveRoomCreature).toBe(wiring.castDeps.resolveRoomCreature)
+    expect(deps?.info?.resolveRoomCreature).toBe(cast.resolveRoomCreature)
     expect(deps?.info?.currentHour).toBe(wiring.moveDeps.tryMoveDeps.currentHour)
-    expect(deps?.info?.liveRegistry).toBe(wiring.castDeps.liveRegistry)
+    expect(deps?.info?.liveRegistry).toBe(cast.liveRegistry)
+    expect(deps?.info?.resolveRoomById).toBe(wiring.resolveRoomById)
+    expect(deps?.info?.resolveRoomPlayer).toBe(cast.resolveRoomPlayer)
+    expect(deps?.info?.resolveCharacterName).toBe(cast.resolveCharacterName)
+    expect(deps?.info?.resolveActorFlags).toBe(cast.resolveActorFlags)
+    expect(deps?.info?.sendToRoom).toBe(cast.sendToRoom)
   })
 
   it('묶음이 있으면 전수 명령 묶음을 싣는다 — 모든 seam이 시전 deps의 참조 그대로다', () => {

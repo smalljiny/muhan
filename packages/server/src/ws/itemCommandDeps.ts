@@ -1,6 +1,7 @@
 import { ObjectId } from 'mongodb'
 import type { MarkObjectDeleted, RawMarkDirty } from '../save/markObjectDeleted.js'
 import { createMarkObjectDirty, type MarkObjectDirty } from '../save/markObjectDirty.js'
+import { createMarkCharacterDirty, type MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { GetHandlerDeps } from './handlers/get.js'
 import type { RefreshCombatStateDeps } from './refreshCombatState.js'
 
@@ -22,6 +23,7 @@ import type { RefreshCombatStateDeps } from './refreshCombatState.js'
  * seam(`markObjectDeleted`·`markObjectDirtyRelocating`)으로 마킹한다. 일반 markDirty는 이미 대기 중인 키의
  * 자리를 유지하므로, 앞 명령이 남긴 같은 키가 빠지는 쪽 write를 더하는 쪽보다 앞당기는 것을 꼬리 이동이 막는다
  * (`DirtyTracker.markDirtyRelocating`). 보장 범위는 `docs/specs/save-policy.md` D8 절을 따른다.
+ * 금화가 빠지는 캐릭터(상점 사·수리)는 `markCharacterDirtyRelocating`으로 마킹해 물건 write 뒤로 보낸다.
  */
 export type ItemCommandDeps = GetHandlerDeps &
   RefreshCombatStateDeps & {
@@ -29,6 +31,11 @@ export type ItemCommandDeps = GetHandlerDeps &
     readonly markObjectDeleted: MarkObjectDeleted
     /** 내용물이 빠지는 컨테이너 문서 마킹(꺼내기) — 꼬리 이동 seam으로 조립한 objects 문서 마킹이다. */
     readonly markObjectDirtyRelocating: MarkObjectDirty
+    /**
+     * 금화가 빠지는 캐릭터 문서 마킹(상점 사·수리) — 꼬리 이동 seam과 묶음의 `now`로 조립한 characters 마킹이다.
+     * 일반 `markCharacterDirty`와 다른 인스턴스다.
+     */
+    readonly markCharacterDirtyRelocating: MarkCharacterDirty
   }
 
 /** 조립 재료 중 묶음 원재료 — 라이브 레지스트리·시계·logger와 원시 markDirty seam(`LiveWorldWiringBundle`의 부분집합). */
@@ -37,7 +44,10 @@ export interface ItemCommandDepsBundle {
   readonly now: () => number
   /** 원시 markDirty seam — 소유 문서 upsert 마킹을 조립한다(upsert는 꼬리 이동이 필요 없다, `markObjectDirty` 헤더). */
   readonly markDirty: RawMarkDirty
-  /** 꼬리 이동 markDirty seam — 내용물이 빠지는 컨테이너 문서 마킹(`markObjectDirtyRelocating`)을 조립한다. */
+  /**
+   * 꼬리 이동 markDirty seam — 내용물이 빠지는 컨테이너 문서 마킹(`markObjectDirtyRelocating`)과 금화가 빠지는
+   * 캐릭터 마킹(`markCharacterDirtyRelocating`)을 조립한다.
+   */
   readonly markDirtyRelocating: RawMarkDirty
   readonly logger: ItemCommandDeps['logger']
 }
@@ -62,7 +72,7 @@ function newObjectId(): string {
 
 /**
  * 아이템 명령 공용 deps를 조립한다(`assembleUpDmg(bundle, parts)` 관례). 받은 인스턴스는 그대로 싣고
- * (재생성 없음), 소유 문서 마킹 seam 둘(일반·꼬리 이동)과 `_id` 생성기만 여기서 만든다.
+ * (재생성 없음), 소유 문서 마킹 seam 둘(일반·꼬리 이동)·꼬리 이동 캐릭터 마킹 seam과 `_id` 생성기만 여기서 만든다.
  */
 export function assembleItemCommandDeps(
   bundle: ItemCommandDepsBundle,
@@ -75,6 +85,7 @@ export function assembleItemCommandDeps(
     logger: bundle.logger,
     markObjectDirty: createMarkObjectDirty(bundle.markDirty),
     markObjectDirtyRelocating: createMarkObjectDirty(bundle.markDirtyRelocating),
+    markCharacterDirtyRelocating: createMarkCharacterDirty(bundle.markDirtyRelocating, bundle.now),
     newObjectId,
   }
 }

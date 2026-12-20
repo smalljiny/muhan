@@ -234,7 +234,7 @@ export function describeEvent(
   if (shopText !== undefined) return shopText
   const merchantText = describeMerchantEvent(event)
   if (merchantText !== undefined) return merchantText
-  const infoText = describeInfoEvent(event)
+  const infoText = describeInfoEvent(event, selfCharacterId)
   if (infoText !== undefined) return infoText
   const teachText = describeTeachEvent(event)
   if (teachText !== undefined) return teachText

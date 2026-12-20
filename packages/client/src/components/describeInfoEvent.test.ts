@@ -149,6 +149,60 @@ describe('describeInfoEvent 위임', () => {
     expect(describeInfoEvent(event)).toBeUndefined()
   })
 
+  // 봐 결과·관찰 통지 문구는 describeLookEvent에 위임한다(info-look-target 계획 P2). 문구 표 전체는
+  // describeLookEvent.test.ts가 단정한다.
+  it('look 결과는 describeLookEvent 문구를 돌려준다', () => {
+    const event: ServerEvent = {
+      type: 'info:result',
+      action: 'look',
+      kind: 'item',
+      name: '장검',
+      description: '',
+      goodGlow: false,
+      evilGlow: false,
+      contents: null,
+      weaponClass: 'sharp',
+      condition: null,
+    }
+
+    expect(describeInfoEvent(event)).toBe("특별한 점이 없습니다.\n장검은(는) 매우 날카로운 '도'입니다.")
+  })
+
+  it('info:observed는 describeLookEvent 관찰 통지 문구를 돌려준다', () => {
+    const event: ServerEvent = {
+      type: 'info:observed',
+      actor: '용사',
+      mirror: false,
+      target: '노동자',
+    }
+
+    expect(describeInfoEvent(event)).toBe('용사이(가) 노동자을(를) 봅니다.')
+  })
+
+  it('look 방 결과는 selfCharacterId로 관찰자 본인을 점유자 줄에서 뺀다', () => {
+    const event: ServerEvent = {
+      type: 'info:result',
+      action: 'look',
+      kind: 'room',
+      view: {
+        roomId: 1,
+        name: '광장',
+        longDesc: '',
+        exits: [],
+        occupants: [
+          { characterId: 'c1', name: '용사' },
+          { characterId: 'c2', name: '무한도사' },
+        ],
+        items: [],
+        creatures: [],
+      },
+    }
+
+    const expected = ['== 광장 ==', '', '[ 출구 : 없음  ]', '무한도사님이 서 있습니다.'].join('\n')
+    expect(describeInfoEvent(event, 'c1')).toBe(expected)
+    expect(describeEvent(event, 'c1')).toBe(expected)
+  })
+
   it('describeEvent는 info:result 행을 describeInfoEvent에 맡긴다', () => {
     const event: ServerEvent = {
       type: 'info:result',
