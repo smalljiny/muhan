@@ -160,11 +160,11 @@ S1이 `PROTOCOL_VERSION`을 develop 값(41) + 1 = 42로 올린다. 이 토픽 �
   반영하고 운영 대사용 error 로그를 남긴다. 입출금은 은행 잔고를 돌려준다.
   ```
 
-### [ ] Story 5: 캐릭터별 은행 직렬 레인
+### [x] Story 5: 캐릭터별 은행 직렬 레인
 - **Type**: tdd
 - **Goal**: 같은 캐릭터의 은행 작업을 도착 순서대로 하나씩 실행하고 대기 상한(진행 1 + 대기 4)을 두는 `BankLane`을 만든다(스펙 §3.3, G1, D4·D5).
 - **Tasks**:
-  - [ ] T5.1 — Write bankLane.test.ts for ordering, isolation, and capacity
+  - [x] T5.1 — Write bankLane.test.ts for ordering, isolation, and capacity
     - 위치: `packages/server/src/bank/bankLane.test.ts`
     - 같은 캐릭터의 둘째 작업은 첫째가 정착(resolve·reject·동기 throw 모두)한 뒤 시작한다.
     - 다른 캐릭터의 작업은 병행 시작한다.
@@ -172,13 +172,14 @@ S1이 `PROTOCOL_VERSION`을 develop 값(41) + 1 = 42로 올린다. 이 토픽 �
     - 대기 4개가 찬 상태의 다섯째 대기 투입은 `BankLaneFullError`를 동기로 던지고 대기열은 그대로다.
     - 작업이 throw·reject해도 다음 작업이 돈다. 이때 `onTaskError(err, characterId)` 콜백이 1회 불린다.
     - 모든 작업이 끝나면 캐릭터 항목이 Map에서 지워진다(메모리 누수 없음).
-  - [ ] T5.2 — Implement bank/bankLane.ts with BANK_LANE_MAX_QUEUED = 4
+  - [x] T5.2 — Implement bank/bankLane.ts with BANK_LANE_MAX_QUEUED = 4
     - `createBankLane({ onTaskError })` → `{ submit(characterId, task: () => Promise<void> | void): void, isIdle(characterId): boolean }`. `characterId` 키 동적 조회라 실제 `Map`을 쓴다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/bank/bankLane.test.ts` 통과
-  - [ ] `grep -n 'BANK_LANE_MAX_QUEUED = 4' packages/server/src/bank/bankLane.ts`가 한 줄 출력
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
-  - [ ] 공통 가드
+  - [x] `pnpm --filter server exec vitest run src/bank/bankLane.test.ts` 통과
+  - [x] `grep -n 'BANK_LANE_MAX_QUEUED = 4' packages/server/src/bank/bankLane.ts`가 한 줄 출력
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] 공통 가드
+- **Done**: 45e649270b9f6a659b840622ca1ebf74e345eaec
 - **Commit**: `feat(server): 캐릭터별 은행 작업을 차례로 실행하는 레인을 더한다`
   ```
   같은 캐릭터의 은행 작업은 도착 순서대로 하나씩 실행하고 진행 1개와
