@@ -9,6 +9,8 @@ import {
 import { clearOptionCommandSchema, setOptionCommandSchema } from './accountCommands.js'
 import { quitCommandSchema, saveCommandSchema } from './accountCommands.js'
 import { chatEmoteCommandSchema, chatMessageCommandSchema } from './chatCommands.js'
+import { chatGlobalCommandSchema, chatIgnoreCommandSchema } from './chatCommands.js'
+import { chatReplyCommandSchema, chatTellCommandSchema } from './chatCommands.js'
 import { bankCommandSchema } from './bankCommands.js'
 import { prepareCommandSchema, pushCommandSchema, recallCommandSchema } from './movementCommands.js'
 
@@ -307,9 +309,13 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     characterId: z.string().min(1),
     id: z.string().optional(),
   }),
-  // 채팅·감정표현 명령 — 규칙은 chatCommands.ts 머리말이 담당한다.
+  // 채팅·감정표현·전역·개인 채팅 명령 — 규칙은 chatCommands.ts 머리말이 담당한다.
   chatMessageCommandSchema,
   chatEmoteCommandSchema,
+  chatGlobalCommandSchema,
+  chatTellCommandSchema,
+  chatReplyCommandSchema,
+  chatIgnoreCommandSchema,
   // 이동 명령 — direction은 방 그래프 출구 이름과 정확 일치할 문자열이다(방 데이터의 출구 이름을 그대로 지목).
   // 상한 32는 입력 위생(방 그래프 어떤 출구 이름도 이 안에 든다 — 초과 입력은 형식 위반으로 조기 차단).
   // mode(단축키·방향 별칭) 해석은 클라 책임이다 — 서버는 해석된 최종 direction 문자열만 받는다(D-B). id는 상관 키.

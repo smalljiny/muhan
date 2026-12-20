@@ -20,10 +20,9 @@ import { noReleaseStealth, type ReleaseStealth } from '../stealthRelease.js'
  * 빈 문자열이면 발화를 전달하지 않는다 — `combat:observed`의 "이름 미해석이면 생략" 선례와 같은 규칙이다.
  * 이름 출처는 world:room·combat:observed와 같은 라이브 월드 이름 리졸버 인스턴스다(liveWorldWiring 불변식 #3).
  *
- * 은신 해제(#247, 스펙 §3.3): say·yell(`command2.c:672`·`command6.c:50`)과 소셜(`action.c:58`)은 전달 **전에**
- * `releaseStealth(actor.characterId)`로 PHIDDN을 푼다. 포트 chat에는 침묵 검사가 없어 진입 직후(이름 해석 앞)에
- * 부르므로 이름이 미해석이어도 해제는 일어난다. `broadcast` 채널은 원본 잡담(`broadsend`, command4.c:493)이고
- * 원본이 풀지 않아 부르지 않는다(원본 환호 `broadsend2`도 PHIDDN을 풀지 않는다).
+ * 은신 해제(#247, 스펙 §3.3): 모든 chat:message(say·yell·pose, `command2.c:672`·`command6.c:50`)와 소셜
+ * (`action.c:58`)은 전달 **전에** `releaseStealth(actor.characterId)`로 PHIDDN을 푼다(표현은 말과 같다, D7).
+ * 포트 chat에는 침묵 검사가 없어 진입 직후(이름 해석 앞)에 부르므로 이름이 미해석이어도 해제는 일어난다.
  * 해제가 관찰자 방송보다 먼저라 관찰자는 `revealed`(world:presence)를 `chat:said`보다 먼저 받는다.
  *
  * 본문 정규화(화자 위조 방어): 전달 전에 본문(chat:message.text·chat:emote.emote)을 `normalizeChatText`로 한 줄로
@@ -31,7 +30,7 @@ import { noReleaseStealth, type ReleaseStealth } from '../stealthRelease.js'
  * 감정표현 대상(chat:emote.target)도 같은 함수로 정규화한다. 정규화 뒤 빈 대상은 발화를 막지 않고 target 키만 뺀다.
  *
  * 매핑(text는 정규화된 본문, target은 정규화된 대상):
- * - chat:message → { speaker, speakerName, channel: command.channel, text: command.text }
+ * - chat:message → { speaker, speakerName, channel: command.channel(say·yell·pose), text: command.text }
  * - chat:emote → { speaker, speakerName, channel: 'emote', text: command.emote, target: normalize(command.target)? }
  *   별칭(emote)이 주 콘텐츠라 text에 command.emote를 싣는다. 선택적 부가 command.text는 E3에서 드롭한다
  *   (별칭 해석은 E7로 보류). target은 정규화 뒤 비어 있지 않을 때만 키를 실어 undefined 키를 금지한다(errorEvent 관례 미러).
@@ -49,12 +48,9 @@ export function createChatHandler(
   }
 }
 
-/** 은신을 푸는 채팅 명령인가 — 소셜과 say·yell. 잡담(broadcast, 원본 broadsend)은 원본이 풀지 않는다. */
+/** 은신을 푸는 채팅 명령인가 — 모든 chat:message와 chat:emote. */
 function releasesStealth(command: ClientCommand): boolean {
-  return (
-    command.type === 'chat:emote' ||
-    (command.type === 'chat:message' && command.channel !== 'broadcast')
-  )
+  return command.type === 'chat:emote' || command.type === 'chat:message'
 }
 
 /**

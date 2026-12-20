@@ -20,7 +20,7 @@ import type { ActorContext } from './actorContext.js'
 export interface ChannelDeliveryContext {
   readonly speaker: ActorContext
   readonly speakerName: string
-  readonly channel: 'say' | 'yell' | 'broadcast' | 'emote'
+  readonly channel: 'say' | 'yell' | 'pose' | 'emote'
   readonly text: string
   readonly target?: string
 }
@@ -39,13 +39,13 @@ export interface ChannelPort {
  * E4/E7), gate(레벨/클래스 실행 자격)는 PermissionPort 개념 영역(강제 E5). Open Q2.
  *
  * audience는 전파 범위(room=방 내부, zone=인접 방 1홉, global=전서버), cost는 발화 자원 비용(HP·일일
- * 한도), gate는 실행 자격(minLevel=레벨 문턱)이다. broadcast.gate.minLevel=20은 spec §3.4의 "레벨20"
- * 방송 자격 선언이다 — E3는 이 값을 읽지도 강제하지도 않고 후속 에픽 어댑터를 위한 선언으로만 고정한다.
+ * 한도), gate는 실행 자격(minLevel=레벨 문턱)이다. 전역 채널(잡담·환호)은 ChannelPort를 거치지 않는다(D1·D2)
+ * — 레벨·비용·침묵 판정이 있는 전역 채널은 별도 명령(chat:global)과 핸들러가 맡아 여기 선언하지 않는다.
  * `as const`로 리터럴을 고정해 오타·구조 드리프트를 컴파일 타임에 차단한다.
  */
 export const CHANNEL_METADATA = {
   say: { audience: 'room', cost: { hp: 0, dailyLimit: null }, gate: { minLevel: 0 } },
   yell: { audience: 'zone', cost: { hp: 0, dailyLimit: null }, gate: { minLevel: 0 } },
-  broadcast: { audience: 'global', cost: { hp: 0, dailyLimit: 10 }, gate: { minLevel: 20 } },
+  pose: { audience: 'room', cost: { hp: 0, dailyLimit: null }, gate: { minLevel: 0 } },
   emote: { audience: 'room', cost: { hp: 0, dailyLimit: null }, gate: { minLevel: 0 } },
 } as const

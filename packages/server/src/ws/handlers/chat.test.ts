@@ -69,20 +69,18 @@ describe('createChatHandler', () => {
     expect(Object.prototype.hasOwnProperty.call(arg, 'target')).toBe(false)
   })
 
-  it('gate 위반 actor(level 미채움)로도 게이트 없이 deliver한다 (미강제 검증)', () => {
+  it('chat:message(pose)는 channel: pose 컨텍스트로 deliver한다', () => {
     const { port, deliver } = spyPort()
     const handler = createChatHandler(port, resolveName)
-    // broadcast는 gate.minLevel=20을 선언하지만 E3는 강제하지 않는다. level 미채움 actor로도 통과한다.
-    const underLeveled: ActorContext = { accountId: 'acc-1', characterId: 'char-1', level: 1 }
 
-    handler({ type: 'chat:message', channel: 'broadcast', text: '방송' }, underLeveled)
+    handler({ type: 'chat:message', channel: 'pose', text: '웃는다' }, actor)
 
     expect(deliver).toHaveBeenCalledTimes(1)
     expect(deliver).toHaveBeenCalledWith({
-      speaker: underLeveled,
+      speaker: actor,
       speakerName: '가람',
-      channel: 'broadcast',
-      text: '방송',
+      channel: 'pose',
+      text: '웃는다',
     })
   })
 
@@ -248,7 +246,8 @@ describe('createChatHandler', () => {
       return vi.fn<ReleaseStealth>(() => undefined)
     }
 
-    it.each(['say', 'yell'] as const)(
+    // 표현(pose)도 말과 같이 은신을 푼다(D7).
+    it.each(['say', 'yell', 'pose'] as const)(
       'chat:message(%s)는 전달 전에 releaseStealth(발화자)를 1회 부른다',
       (channel) => {
         const { port, deliver } = spyPort()
@@ -278,17 +277,6 @@ describe('createChatHandler', () => {
       expect(release.mock.invocationCallOrder[0]).toBeLessThan(
         deliver.mock.invocationCallOrder[0] ?? 0,
       )
-    })
-
-    it('잡담(broadcast, 원본 broadsend) 채널은 은신을 풀지 않는다(원본 불변)', () => {
-      const { port, deliver } = spyPort()
-      const release = spyRelease()
-      const handler = createChatHandler(port, resolveName, release)
-
-      handler({ type: 'chat:message', channel: 'broadcast', text: '방송' }, actor)
-
-      expect(release).not.toHaveBeenCalled()
-      expect(deliver).toHaveBeenCalledTimes(1)
     })
 
     it('해제가 이름 해석 앞이라 화자 이름이 미해석이어도 해제는 실행된다', () => {

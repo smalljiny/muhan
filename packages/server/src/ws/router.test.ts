@@ -499,6 +499,25 @@ describe('dispatch', () => {
     })
   })
 
+  describe('전역·개인 채팅 명령 미등록 (chat-channels-and-tell)', () => {
+    // 와이어만 먼저 들어오고 핸들러는 전역 채널·이야기 Story가 등록한다 — 그 전까지는 allowlist에서 막힌다.
+    it.each([
+      { type: 'chat:global', channel: 'broadcast', text: '안녕', id: 'c1' },
+      { type: 'chat:tell', target: '철수', text: '안녕', id: 'c1' },
+      { type: 'chat:reply', text: '고마워', id: 'c1' },
+      { type: 'chat:ignore', id: 'c1' },
+    ])('$type는 미등록이라 rejected{unknown_type}이다', (command) => {
+      const result = dispatch(
+        createCommandRegistry(testChannelPort),
+        command,
+        testActor,
+        testPermission,
+      )
+      expect(result.outcome).toBe('rejected')
+      expect(result.events).toEqual([expect.objectContaining({ code: 'unknown_type' })])
+    })
+  })
+
   describe('아이템 사용 명령 조건부 등록 (#205)', () => {
     it.each([
       { type: 'item:drink', objectId: 'obj-1', id: 'c1' },

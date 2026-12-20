@@ -57,35 +57,36 @@ Story 순서의 근거:
 
 ## Story List
 
-### [ ] Story 1: 채팅 와이어·표시를 채팅 모듈로 분리
+### [x] Story 1: 채팅 와이어·표시를 채팅 모듈로 분리
 - **Type**: refactor
 - **Goal**: `chat:message`·`chat:emote` 스키마와 `CHAT_EMOTE_MAX`를 `chatCommands.ts`로, `chat:said`를 `chatEvents.ts`로, 클라이언트 `chat:said` 표시를 `describeChatEvent.ts`로 옮겨 상한 근접 파일 세 개를 줄인다. 와이어와 동작은 바뀌지 않는다(D15, 프로토콜 값 유지).
 - **Tasks**:
-  - [ ] T1.1 — Create protocol/chatCommands.ts with chat:message and chat:emote schemas
+  - [x] T1.1 — Create protocol/chatCommands.ts with chat:message and chat:emote schemas
     - 옮길 것: `commands.ts:19-25`(`CHAT_EMOTE_MAX`와 주석), `:319-337`(두 variant와 주석). export 이름은 `chatMessageCommandSchema`·`chatEmoteCommandSchema`·`CHAT_EMOTE_MAX`다. `channel`은 이 Story에서 `['say', 'yell', 'broadcast']` 그대로 둔다.
     - 새 파일은 `zod`와 `./payloads.js`만 import한다. 머리말 주석은 `accountCommands.ts` 형식(스펙·결정 근거, 등록 방식)을 따른다.
     - `commands.ts` union에는 두 이름만 나열한다. 옮긴 뒤 `commands.ts`에서 쓰이지 않는 import(`CHAT_TEXT_MAX`·`CHAT_TARGET_MAX` 등)를 `grep -nE 'CHAT_(TEXT|TARGET)_MAX' packages/shared/src/protocol/commands.ts`로 확인하고, 남는 사용처가 없으면 지운다.
-  - [ ] T1.2 — Create protocol/chatEvents.ts with the chat:said schema
+  - [x] T1.2 — Create protocol/chatEvents.ts with the chat:said schema
     - `events.ts:274-319`의 variant와 주석을 `chatSaidEventSchema`로 옮긴다. `containsForbiddenChatChars`·`containsForbiddenNameChars`와 상한 상수는 새 파일이 import한다. `events.ts`에 남는 사용처를 `grep -nE`로 확인하고, 없으면 import를 지운다.
     - `events.ts` union에는 이름만 나열한다(`accountEvents` 선례).
-  - [ ] T1.3 — Export the moved schemas from protocol/index.ts
+  - [x] T1.3 — Export the moved schemas from protocol/index.ts
     - `accountCommands`·`accountEvents` export 블록 옆에 두 블록을 더한다. `index.test.ts`에 새 이름 3개(`chatMessageCommandSchema`·`chatEmoteCommandSchema`·`chatSaidEventSchema`)의 `toBeDefined` 단언을 더한다.
-  - [ ] T1.4 — Move chat:said rendering to components/describeChatEvent.ts and delegate
+  - [x] T1.4 — Move chat:said rendering to components/describeChatEvent.ts and delegate
     - 옮길 것: `describeEvent.ts:102-106`(머리 주석)과 `describeChatSaid`(:679-682)를 옮기고, `chatSaidParts` import를 새 파일로 옮긴다. 새 함수 `describeChatEvent(event: ServerEvent): string | undefined`를 둔다(`describeAccountEvent` 선례).
     - `describeEvent`의 `chat:said` if(:338-340)를 `const chatText = describeChatEvent(event); if (chatText !== undefined) return chatText` 한 묶음으로 바꾼다. 머리말에 "채팅 발화·채널 결과 문구는 describeChatEvent.ts가 맡는다" 한 줄을 남긴다. `chatSaidParts.ts`·`ChatSaidLine.tsx`는 바꾸지 않는다.
-  - [ ] T1.5 — Run existing chat tests unchanged and verify line counts
+  - [x] T1.5 — Run existing chat tests unchanged and verify line counts
     - `events.chat.test.ts`·`commands.test.ts`·`describeEvent.chat.test.ts`·`describeEvent.test.ts`·`EventLog.test.tsx`·`server/src/ws/handlers/chat.test.ts`를 고치지 않고 통과시킨다. 이것이 동작 보존의 증명이다.
 - **Completion Criteria**:
-  - [ ] `grep -nE "z.literal\('chat:message'\)" packages/shared/src/protocol/commands.ts`가 exit 1이고 출력이 없다. 같은 패턴이 `packages/shared/src/protocol/chatCommands.ts`에서는 1줄 나온다
-  - [ ] `grep -nE "z.literal\('chat:said'\)" packages/shared/src/protocol/events.ts`가 exit 1이고 출력이 없다. 같은 패턴이 `packages/shared/src/protocol/chatEvents.ts`에서는 1줄 나온다
-  - [ ] 와이어 무변경 — `git diff --exit-code "$(git merge-base origin/develop HEAD)" -- packages/shared/src/protocol/version.ts`가 exit 0이다
-  - [ ] 기존 채팅 테스트 무변경 — `git diff --exit-code --name-only HEAD -- packages/shared/src/protocol/events.chat.test.ts packages/shared/src/protocol/commands.test.ts packages/client/src/components/describeEvent.chat.test.ts packages/client/src/components/describeEvent.test.ts packages/client/src/components/EventLog.test.tsx packages/server/src/ws/handlers/chat.test.ts`가 exit 0이고 출력이 없다. 이 파일들은 모두 통과한다
-  - [ ] `wc -l` 기준으로 `events.ts`·`commands.ts`·`describeEvent.ts`가 각각 B보다 작다(엄격히 감소). 세 값을 Story 보고서에 적는다
-  - [ ] `pnpm --filter shared build` 뒤 `pnpm --filter shared type-check`·`pnpm --filter server type-check`·`pnpm --filter client type-check`가 exit 0이다
-  - [ ] `pnpm --filter shared lint`·`pnpm --filter client lint`가 exit 0이다
-  - [ ] `pnpm --filter shared test`·`pnpm --filter server test`·`pnpm --filter client test`가 exit 0이다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
-  - [ ] `git diff -U0` 기준으로 `commands.ts`·`events.ts`·`describeEvent.ts`의 hunk는 옮긴 블록 삭제, import, union 이름, 위임 줄뿐이다(전체 포맷 변경 없음)
+  - [x] `grep -nE "z.literal\('chat:message'\)" packages/shared/src/protocol/commands.ts`가 exit 1이고 출력이 없다. 같은 패턴이 `packages/shared/src/protocol/chatCommands.ts`에서는 1줄 나온다
+  - [x] `grep -nE "z.literal\('chat:said'\)" packages/shared/src/protocol/events.ts`가 exit 1이고 출력이 없다. 같은 패턴이 `packages/shared/src/protocol/chatEvents.ts`에서는 1줄 나온다
+  - [x] 와이어 무변경 — `git diff --exit-code "$(git merge-base origin/develop HEAD)" -- packages/shared/src/protocol/version.ts`가 exit 0이다
+  - [x] 기존 채팅 테스트 무변경 — `git diff --exit-code --name-only HEAD -- packages/shared/src/protocol/events.chat.test.ts packages/shared/src/protocol/commands.test.ts packages/client/src/components/describeEvent.chat.test.ts packages/client/src/components/describeEvent.test.ts packages/client/src/components/EventLog.test.tsx packages/server/src/ws/handlers/chat.test.ts`가 exit 0이고 출력이 없다. 이 파일들은 모두 통과한다
+  - [x] `wc -l` 기준으로 `events.ts`·`commands.ts`·`describeEvent.ts`가 각각 B보다 작다(엄격히 감소). 세 값을 Story 보고서에 적는다
+  - [x] `pnpm --filter shared build` 뒤 `pnpm --filter shared type-check`·`pnpm --filter server type-check`·`pnpm --filter client type-check`가 exit 0이다
+  - [x] `pnpm --filter shared lint`·`pnpm --filter client lint`가 exit 0이다
+  - [x] `pnpm --filter shared test`·`pnpm --filter server test`·`pnpm --filter client test`가 exit 0이다
+  - [x] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `git diff -U0` 기준으로 `commands.ts`·`events.ts`·`describeEvent.ts`의 hunk는 옮긴 블록 삭제, import, union 이름, 위임 줄뿐이다(전체 포맷 변경 없음)
+- **Done**: 2d70e506905070efab25b86f1995c8c4787d7dee
 - **Commit**: `refactor(shared): 채팅 와이어와 표시를 채팅 모듈로 옮긴다`
   ```
   commands.ts·events.ts·describeEvent.ts가 800줄 상한에 가까워 방 채팅 명령,

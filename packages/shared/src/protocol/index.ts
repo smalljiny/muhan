@@ -63,8 +63,22 @@ export {
   sessionFarewellEventSchema,
   characterSavedEventSchema,
 } from './accountEvents.js'
-export { chatMessageCommandSchema, chatEmoteCommandSchema } from './chatCommands.js'
-export { chatSaidEventSchema } from './chatEvents.js'
+export {
+  chatMessageCommandSchema,
+  chatEmoteCommandSchema,
+  chatGlobalCommandSchema,
+  chatTellCommandSchema,
+  chatReplyCommandSchema,
+  chatIgnoreCommandSchema,
+} from './chatCommands.js'
+export {
+  chatSaidEventSchema,
+  chatYellEchoedEventSchema,
+  chatTellSentEventSchema,
+  chatToldEventSchema,
+  chatIgnoreListEventSchema,
+  chatIgnoreChangedEventSchema,
+} from './chatEvents.js'
 export { bankCommandSchema, type BankCommand } from './bankCommands.js'
 export {
   recallCommandSchema,

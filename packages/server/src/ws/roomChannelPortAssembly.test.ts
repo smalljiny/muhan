@@ -10,7 +10,7 @@ import { assembleRoomChannelPort } from './roomChannelPortAssembly.js'
 
 /*
  * 방 채팅 화자 가림(#259 G2) — 화자가 수신자에게 투명(isInvisibleTo)이면 say·yell·emote의 chat:said를
- * 화자 신원 null 쌍으로 보낸다. 잡담(broadcast)·화자 본인·감지(PDINVI) 수신자는 이름 그대로다.
+ * 화자 신원 null 쌍으로 보낸다. 표현(pose)도 말과 같이 가린다. 화자 본인·감지(PDINVI) 수신자는 이름 그대로다.
  * 소켓은 characterId 문자열 fake, flags 리졸버는 spy로 주입한다.
  */
 
@@ -99,7 +99,7 @@ function masked(channel: ChannelDeliveryContext['channel']): ServerEvent {
 }
 
 describe('assembleRoomChannelPort 투명 화자 가림 (#259 G2)', () => {
-  it.each(['say', 'yell', 'emote'] as const)(
+  it.each(['say', 'yell', 'pose', 'emote'] as const)(
     '%s: 투명 화자는 비감지 수신자에게 null 쌍, 감지 수신자·화자 본인에게 이름으로 보낸다',
     (channel) => {
       const h = makeHarness(INVISIBLE)
@@ -111,16 +111,6 @@ describe('assembleRoomChannelPort 투명 화자 가림 (#259 G2)', () => {
       expect(h.received(SPEAKER)).toEqual([named(channel)])
     },
   )
-
-  it('broadcast(잡담)는 투명 화자여도 세 멤버 모두 이름으로 받는다 (D8)', () => {
-    const h = makeHarness(INVISIBLE)
-
-    h.deliver(utterance('broadcast'))
-
-    for (const id of [SPEAKER, BLIND, SEER]) {
-      expect(h.received(id)).toEqual([named('broadcast')])
-    }
-  })
 
   it('emote의 target·text·channel은 가림과 무관하게 그대로 싣는다', () => {
     const h = makeHarness(INVISIBLE)
@@ -167,14 +157,6 @@ describe('assembleRoomChannelPort 투명 화자 가림 (#259 G2)', () => {
 
     const readIds = h.resolveActorFlags.mock.calls.map(([id]) => id)
     expect(readIds).toEqual([SPEAKER])
-  })
-
-  it('broadcast 채널이면 flags를 전혀 읽지 않는다', () => {
-    const h = makeHarness(INVISIBLE)
-
-    h.deliver(utterance('broadcast'))
-
-    expect(h.resolveActorFlags).not.toHaveBeenCalled()
   })
 })
 
@@ -226,7 +208,7 @@ describe('assembleRoomChannelPort 가림 판정 실패 (fail-closed)', () => {
   it('판정이 정상이면 로거를 부르지 않는다', () => {
     const h = makeHarness(INVISIBLE)
 
-    for (const channel of ['say', 'yell', 'emote', 'broadcast'] as const) {
+    for (const channel of ['say', 'yell', 'pose', 'emote'] as const) {
       h.deliver(utterance(channel))
     }
 

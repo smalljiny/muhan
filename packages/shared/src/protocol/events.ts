@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { freeTextPayloadSchema } from './payloads.js'
-import { chatSaidEventSchema } from './chatEvents.js'
+import * as chatEvents from './chatEvents.js'
 import { characterSummarySchema, promptKindSchema, promptOptionSchema } from './session.js'
 import { occupantRefShape } from './occupantRef.js'
 import {
@@ -266,8 +266,13 @@ export const serverEventSchema = z.discriminatedUnion('type', [
       z.strictObject({ change: z.literal('revealed'), announce: z.literal(false) }),
     ]),
   }),
-  // 채팅 발화 통지 — 규칙은 chatEvents.ts 머리말이 담당한다.
-  chatSaidEventSchema,
+  // 채팅 발화·외침 전파·이야기·듣기거부 통지 — 규칙은 chatEvents.ts 머리말이 담당한다.
+  chatEvents.chatSaidEventSchema,
+  chatEvents.chatYellEchoedEventSchema,
+  chatEvents.chatTellSentEventSchema,
+  chatEvents.chatToldEventSchema,
+  chatEvents.chatIgnoreListEventSchema,
+  chatEvents.chatIgnoreChangedEventSchema,
   // 연마 성공 통지 — train()이 확정한 성장 결과 스냅샷을 본인에게 1회 발생시킨다(D-C 최소 상태 통지).
   // world:room 선례를 따라 correlationId를 싣지 않는다(상태 이벤트 — 거부만 error로 상관 키를 반향한다).
   // stats는 characterSchema.stats와 동일한 5-튜플이다 — 와이어 계약이라 길이 드리프트를 타입으로 막는다.

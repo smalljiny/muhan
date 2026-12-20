@@ -160,7 +160,7 @@ describe('clientCommandSchema (client→server 봉투)', () => {
     it('channel + text + id가 있으면 통과한다', () => {
       const parsed = clientCommandSchema.safeParse({
         type: 'chat:message',
-        channel: 'broadcast',
+        channel: 'say',
         text: '방송',
         id: 'c3',
       })
@@ -170,7 +170,7 @@ describe('clientCommandSchema (client→server 봉투)', () => {
       }
     })
 
-    it('yell·broadcast channel도 통과한다', () => {
+    it('yell channel도 통과한다', () => {
       expect(
         clientCommandSchema.safeParse({ type: 'chat:message', channel: 'yell', text: '외침' })
           .success,
