@@ -12,6 +12,7 @@ import { createIgnoreHandler } from './handlers/ignore.js'
 import type { SocialChatDeps } from './chatChannelDeps.js'
 import { createAttackHandler } from './handlers/attack.js'
 import { createCastHandler } from './handlers/cast.js'
+import { createSocialActionHandler } from './handlers/socialAction.js'
 import type { AttackHandlerDeps, CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 import { createGetHandler, type GetHandlerDeps } from './handlers/get.js'
 import { createDropHandler } from './handlers/drop.js'
@@ -230,6 +231,7 @@ export function createCommandRegistry(
   }
   if (deps?.cast !== undefined) {
     registry.set('progress:cast', createCastHandler(deps.cast))
+    registry.set('chat:action', createSocialActionHandler(deps.cast))
   }
   if (deps?.get !== undefined) {
     registry.set('item:get', createGetHandler(deps.get))

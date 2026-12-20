@@ -151,27 +151,28 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 3: 서버 감정표현 순수 판정(부사·시점·이름 가림)
+### [x] Story 3: 서버 감정표현 순수 판정(부사·시점·이름 가림)
 - **Type**: tdd
 - **Goal**: 새 `server/src/chat/socialAction.ts`에 부사 결정(§1.1.1 5·6), 수신자 시점 판정, 수신자별 이름 가림을 적용한 `chat:acted` 빌더를 순수 함수로 둔다(G2, D5·D6·D7·D19 아님·D20).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for modifier resolution
+  - [x] T3.1 — Write failing tests for modifier resolution
     - 새 `chat/socialAction.test.ts`, `resolveModifier({ text, targetResolved, group })`:
       - 대상 찾음 `철수 크게` → `크게`, 대상 못 찾음 `철수 크게` → `철수 크게`, 대상 찾음 `철수` → `undefined`, `생각` + 대상 찾음 `철수 조용히` → `철수 조용히`, `감정표현` + 어떤 text → `undefined`, `text` 없음 → `undefined`, 공백만 → `undefined`, 서수 숫자 보존 `고블린 2` + 대상 찾음 → `2`, 줄바꿈·제어문자는 `normalizeChatText`로 정규화된 결과.
-  - [ ] T3.2 — Write failing tests for perspective and name masking
+  - [x] T3.2 — Write failing tests for perspective and name masking
     - `perspectiveOf(recipientId, actorId, target)`: 행위자 → `actor`, 플레이어 대상 → `target`, 그 밖 → `observer`, 몬스터 대상일 때 행위자 외 전원 `observer`.
     - `buildActedEvent(input, recipientId)`: 대상 갈래면 `target` 필드를 싣고 무대상 갈래면 싣지 않는다(`부끄러` + 대상 찾음 → `target` 없음). 투명(PINVIS) 행위자는 PDINVI 없는 관찰자에게 `actorCharacterId`·`actorName` null 쌍, PDINVI 관찰자·행위자 본인에게 이름. 투명 플레이어 대상은 PDINVI 없는 관찰자에게 `name: null`, 행위자·대상 본인에게 이름. 몬스터 대상 이름은 가리지 않는다. 가림 판정(`resolveActorFlags`)이 던지면 그 수신자에게만 null(fail-closed). `modifier`가 없으면 키가 없다.
     - 빌더 결과가 `chatActedEventSchema.parse`를 통과한다(세 시점 모두).
-  - [ ] T3.3 — Implement chat/socialAction.ts pure functions
+  - [x] T3.3 — Implement chat/socialAction.ts pure functions
     - `resolveModifier`, `perspectiveOf`, `buildActedEvent`. 입력 타입 `ActedInput = { action, group, actor: { characterId, name, flags }, target?: { kind: 'player', characterId, name, flags } | { kind: 'creature', name }, modifier?, targeted: boolean }`. 가림은 `isInvisibleTo`(`world/occupantVisibility.ts`)를 쓰고 행위자 flags는 입력으로 1회 받는다(`createSpeakerMask` 선례). 수신자 flags 조회 실패 처리는 기존 `maskOrFailClosed` 선례를 따른다(위치는 `grep -rnE "maskOrFailClosed" packages/server/src`로 찾는다).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test`가 exit 0이고 `chat/socialAction.test.ts`의 새 케이스가 통과한다
-  - [ ] `grep -nE "^import .*from '\.\./ws/" packages/server/src/chat/socialAction.ts`가 exit 1이고 출력이 없다(도메인 순수 모듈이 ws를 import하지 않는다)
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 기존 테스트 파일 무변경 — Story 보고서의 `git diff --name-only HEAD -- '*.test.ts'`가 새 파일 `chat/socialAction.test.ts`만 보인다(`git status --porcelain`의 `??` 항목)
-  - [ ] 새 파일은 각각 400줄 미만이다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령(`plugin.ts` 포함)이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter server test`가 exit 0이고 `chat/socialAction.test.ts`의 새 케이스가 통과한다
+  - [x] `grep -nE "^import .*from '\.\./ws/" packages/server/src/chat/socialAction.ts`가 exit 1이고 출력이 없다(도메인 순수 모듈이 ws를 import하지 않는다)
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 기존 테스트 파일 무변경 — Story 보고서의 `git diff --name-only HEAD -- '*.test.ts'`가 새 파일 `chat/socialAction.test.ts`만 보인다(`git status --porcelain`의 `??` 항목)
+  - [x] 새 파일은 각각 400줄 미만이다
+  - [x] 공통 지침의 동결 파일 diff 0 명령(`plugin.ts` 포함)이 exit 0이고 출력이 없다
+- **Done**: a73608eed90f85b4f4dfce8011c30fcfdccf88fa
 - **Commit**: `feat(server): 감정표현 부사·시점·이름 가림 판정을 더한다`
   ```
   원본 감정표현의 부사 시작점 규칙(대상 해석 결과와 생각·감정표현
