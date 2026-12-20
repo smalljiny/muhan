@@ -224,31 +224,32 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 5: 클라이언트 감정표현 문구(35갈래 원문 전사)
+### [x] Story 5: 클라이언트 감정표현 문구(35갈래 원문 전사)
 - **Type**: tdd
 - **Goal**: 새 `components/socialActionPhrases.ts`에 `action.c:106-274`의 35갈래 3시점(무대상 2시점) 문구·기본 부사·`%j` 조사 코드를 원문 그대로 전사하고, 새 `components/describeSocialEvent.ts`가 `chat:acted`를 그 문구로 그린다(G3, D7).
 - **Tasks**:
-  - [ ] T5.1 — Transcribe action.c phrases into a reference excerpt for the Story report
+  - [x] T5.1 — Transcribe action.c phrases into a reference excerpt for the Story report
     - `iconv -f euc-kr -t utf-8 -c legacy/muhan/src/action.c | sed -n '106,274p'` 출력을 Story 보고서에 붙인다. 테스트 기대값(T5.2)은 이 출력에서 직접 옮기고, 문구 표(T5.3)를 import해 만들지 않는다.
-  - [ ] T5.2 — Write a 40-row table test for chat:acted rendering against action.c lines
+  - [x] T5.2 — Write a 40-row table test for chat:acted rendering against action.c lines
     - 새 `components/describeSocialEvent.test.ts`. 40개 동사마다 한 행(`verb`, `line`(예: `':109-113'`), 대상 갈래 행위자·대상·관찰자 문구, 무대상 갈래 행위자·관찰자 문구)을 두는 표 주도 테스트(`it.each`). 고정 입력: 행위자 `철수`, 플레이어 대상 `영희`, 기본 부사(`modifier` 없음). 대상 갈래가 없는 `감정표현`·`생각`·`부끄러`는 무대상 두 문구만. 별칭(`응`·`감사`·`담배`·`잘가`·`껴안아`)은 정규 갈래와 같은 문구가 나오는지 같은 표에서 본다.
     - 원문 결함 유지(D7) 단언: `아니`·`하이파이브` 대상 갈래 관찰자 문구에 사용자 부사가 없다, `떨어`·`하품` 관찰자 문구가 `영희님를`, `설레` 대상 문구가 "당황해합니다", `흡연` 무대상 관찰자 꼬리 `푸우~~`.
     - 규칙 단언: 사용자 부사 `modifier: '크게'` → `{s}` 자리 `크게 `, 행위자 null → `누군가가`, 플레이어 대상 null → `누군가를`(`%j` "3")·`누군가와`(`%j` "2"), 플레이어 대상 이름 → `영희님을`·`영희님과`, 몬스터 대상 `고블린` → `고블린을(를)`·`고블린과(와)`, 고정 조사 `{대}에게` → `영희님에게`, 앞뒤 줄바꿈 제거(`노래`·`웃어`).
-  - [ ] T5.3 — Implement socialActionPhrases.ts as transcription data
+  - [x] T5.3 — Implement socialActionPhrases.ts as transcription data
     - `SOCIAL_ACTION_PHRASES: Readonly<Record<SocialActionGroup, Phrase>>`(키 누락은 컴파일 오류). `Phrase = { targeted?: { actor, target, observer, defaultModifier, josa?: 'object' | 'with' }, untargeted: { actor, observer, defaultModifier } }`. 토큰: `{행이}`(행위자 `%M이`), `{대}`(대상 `%M`), `{j}`(`%j`), `{s}`(부사). 각 갈래 위에 원본 줄 번호 주석(`// action.c:109-113`).
-  - [ ] T5.4 — Implement describeSocialEvent.ts and delegate from describeChatEvent
+  - [x] T5.4 — Implement describeSocialEvent.ts and delegate from describeChatEvent
     - `describeSocialEvent(event: ServerEvent): string | undefined` — `chat:acted`만 다루고 나머지는 `undefined`. 갈래는 `SOCIAL_ACTION_GROUP[event.action]`, 대상 갈래 여부는 `event.target !== undefined`.
     - `describeChatEvent.ts`: import 한 줄, `default:` 앞에 `case 'chat:acted': return describeSocialEvent(event)` 두 줄, 머리 주석에 한 줄. `describeEvent.ts`는 바꾸지 않는다(기존 위임이 받는다).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client test`가 exit 0이고 `describeSocialEvent.test.ts`의 40행 표와 규칙 단언이 통과한다
-  - [ ] 40행 전수 — `grep -cE "line: '\:[0-9]+-[0-9]+'" packages/client/src/components/describeSocialEvent.test.ts`가 `40` 이상이다
-  - [ ] 독립 기대값 — `grep -nE "socialActionPhrases" packages/client/src/components/describeSocialEvent.test.ts`가 exit 1이고 출력이 없다
-  - [ ] `wc -l packages/client/src/components/socialActionPhrases.ts packages/client/src/components/describeSocialEvent.ts`가 각각 400 미만이다
-  - [ ] `git diff --exit-code --name-only "$BASE" -- packages/client/src/components/describeEvent.ts`가 exit 0이고 출력이 없다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
-  - [ ] 기존 테스트 파일 무변경 — Story 보고서의 변경 테스트 파일 목록이 새 파일 `describeSocialEvent.test.ts`뿐이다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령(`plugin.ts` 포함)이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter client test`가 exit 0이고 `describeSocialEvent.test.ts`의 40행 표와 규칙 단언이 통과한다
+  - [x] 40행 전수 — `grep -cE "line: '\:[0-9]+-[0-9]+'" packages/client/src/components/describeSocialEvent.test.ts`가 `40` 이상이다
+  - [x] 독립 기대값 — `grep -nE "socialActionPhrases" packages/client/src/components/describeSocialEvent.test.ts`가 exit 1이고 출력이 없다
+  - [x] `wc -l packages/client/src/components/socialActionPhrases.ts packages/client/src/components/describeSocialEvent.ts`가 각각 400 미만이다
+  - [x] `git diff --exit-code --name-only "$BASE" -- packages/client/src/components/describeEvent.ts`가 exit 0이고 출력이 없다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
+  - [x] 기존 테스트 파일 무변경 — Story 보고서의 변경 테스트 파일 목록이 새 파일 `describeSocialEvent.test.ts`뿐이다
+  - [x] 공통 지침의 동결 파일 diff 0 명령(`plugin.ts` 포함)이 exit 0이고 출력이 없다
+- **Done**: fdb6fc52e10f961d0c0bf6c281f7266971f8bb49
 - **Commit**: `feat(client): 감정표현 결과를 원본 3시점 문구로 그린다`
   ```
   원본 감정표현 35갈래의 행위자·대상·관찰자 문구와 기본 부사, 조사

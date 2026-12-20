@@ -20,7 +20,8 @@ import { interpretMovementCommand } from './interpretMovementCommand.js'
 import { interpretShopCommand } from './interpretShopCommand.js'
 import { interpretSkillCommand } from './interpretSkillCommand.js'
 import { interpretTeachCommand } from './interpretTeachCommand.js'
-import { resolveVerb } from './resolveVerb.js'
+import { interpretSocialVerb } from './interpretSocialAction.js'
+import { resolveVerbEntry } from './resolveVerb.js'
 import { SPEECH_VERB, tokenizeCommandLine, type ParsedCommandLine } from './tokenizeCommandLine.js'
 import type { CommandLineInterpretation } from './types.js'
 
@@ -99,7 +100,9 @@ export function interpretCommandLine(line: string): CommandLineInterpretation {
   if (line.startsWith(REPEAT_PREFIX)) return PASSTHROUGH
   const parsed = tokenizeCommandLine(line)
   if (parsed.verb === SPEECH_VERB) return PASSTHROUGH
-  const handlerName = resolveVerb(parsed.verb)
+  const entry = resolveVerbEntry(parsed.verb)
+  const handlerName = entry?.handler ?? null
+  if (entry?.handler === 'action') return interpretSocialVerb(entry.verb, parsed, chatHeadOf(line))
   if (isChatHandler(handlerName)) return interpretChatCommand(handlerName, chatHeadOf(line))
   const handler = handlerName === null ? undefined : HANDLERS.get(handlerName)
   return handler ? handler(parsed) : PASSTHROUGH
