@@ -273,25 +273,50 @@ describe('BankGoldCoordinator', () => {
       expect(order).toEqual(['mark', 'release', 'microtask'])
     })
 
-    it('트랜잭션이 abort하면 재마킹 없이 해제하고 오류를 돌려준다', async () => {
+    it('트랜잭션이 abort하면 금화를 바꾸지 않고 라이브를 재마킹한 뒤 해제하고 오류를 돌려준다', async () => {
       const failure = new InsufficientFundsError('bankAccounts', BANK_ID, 300)
       tx.control.fail = failure
 
       await expect(coordinator.withdraw(CHAR_ID, BANK_ID, 300)).rejects.toBe(failure)
 
       expect(liveGold()).toBe(1000)
-      expect(rawMarkDirty).not.toHaveBeenCalled()
-      expect(order).toEqual(['release'])
+      expect(pendingGold()).toBe(1000)
+      expect(order).toEqual(['mark', 'release', 'microtask'])
     })
 
-    it('abort 뒤에도 fence 전부터 registry에 있던 보류 스냅샷이 다음 flush에 영속된다', async () => {
+    it('abort 뒤 fence 전부터 registry에 있던 키는 라이브 내용으로 다음 flush에 영속된다', async () => {
       const live = registry.get(CHAR_ID)?.character as Character
-      markCharacterDirty(CHAR_ID, { ...live, hpCurrent: 7 })
+      markCharacterDirty(CHAR_ID, live)
+      registerLive({ ...live, hpCurrent: 7 })
       tx.control.fail = new InsufficientFundsError('bankAccounts', BANK_ID, 300)
 
       await expect(coordinator.withdraw(CHAR_ID, BANK_ID, 300)).rejects.toThrow(
         InsufficientFundsError,
       )
+      await flush()
+
+      expect(charWrites()).toEqual([expect.objectContaining({ hpCurrent: 7, gold: 1000 })])
+    })
+
+    it('open이 취소한 큐 pending 스냅샷(registry 비어 있음)도 abort 재마킹으로 저장 경로에 돌아온다', async () => {
+      // 다른 캐릭터 write를 게이트로 붙잡아 CHAR_ID 엔트리가 큐 pending에 머물게 한다.
+      const otherGate = gate()
+      charUpdate.mockImplementation((id) =>
+        id === OTHER_CHAR_ID ? otherGate.promise : Promise.resolve(),
+      )
+      const live = registry.get(CHAR_ID)?.character as Character
+      markCharacterDirty(OTHER_CHAR_ID, makeCharacter({ _id: OTHER_CHAR_ID }))
+      markCharacterDirty(CHAR_ID, { ...live, hpCurrent: 7 })
+      registerLive({ ...live, hpCurrent: 7 })
+      await flush()
+      expect(engine.peekPending('characters', CHAR_ID)).toBeDefined()
+      expect(charWrites()).toEqual([])
+      tx.control.fail = new InsufficientFundsError('bankAccounts', BANK_ID, 300)
+
+      await expect(coordinator.withdraw(CHAR_ID, BANK_ID, 300)).rejects.toThrow(
+        InsufficientFundsError,
+      )
+      otherGate.open()
       await flush()
 
       expect(charWrites()).toEqual([expect.objectContaining({ hpCurrent: 7, gold: 1000 })])
@@ -442,6 +467,24 @@ describe('BankGoldCoordinator', () => {
         expect(charWrites().at(-1)).toEqual(expect.objectContaining({ gold: final }))
       },
     )
+  })
+
+  describe('gold를 읽을 수 없는 보류 스냅샷', () => {
+    it('입금 abort 환불을 rebase 헬퍼에 넘겨 검증 실패로 남기고 마킹하지 않는다', async () => {
+      const g = gate()
+      tx.control.gate = g.promise
+      const result = coordinator.deposit(CHAR_ID, BANK_ID, 300)
+      await barrier()
+      registry.remove(CHAR_ID)
+      engine.markDirty('characters', CHAR_ID, { _id: CHAR_ID, gold: 'broken' })
+      rawMarkDirty.mockClear()
+
+      g.open()
+      await expect(result).rejects.toThrow('보류 스냅샷의 gold를 읽을 수 없습니다')
+
+      expect(order).toEqual(['rebase', 'release', 'microtask'])
+      expect(rawMarkDirty).not.toHaveBeenCalled()
+    })
   })
 
   describe('기준 문서 없음', () => {

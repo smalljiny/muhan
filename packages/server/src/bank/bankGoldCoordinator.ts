@@ -21,7 +21,9 @@ import {
  *   트랜잭션(공급 = 콜백 시점 기준 문서 gold) → 커밋이면 기준 문서 재마킹 / abort면 `+amt` 환불 →
  *   같은 동기 블록에서 `release()`(D9).
  * - 출금: 동기(가드 → `openFence`, 라이브 금화 불변) → open 대기 → 트랜잭션(공급 = 기준 문서 gold +
- *   amt) → 커밋이면 `+amt` 반영 / abort면 재마킹 없음 → 같은 동기 블록에서 `release()`.
+ *   amt) → 커밋이면 `+amt` 반영 / abort면 라이브 재마킹 → 같은 동기 블록에서 `release()`.
+ *   abort 재마킹은 금화를 바꾸지 않는다 — `openFence`가 통지 없이 취소한 큐 pending 스냅샷을 라이브로
+ *   다시 저장 경로에 올린다(registry가 비어 있으면 그 내용이 어디에도 남지 않는다).
  *
  * ## 동기 throw와 Promise
  * 메서드는 `async`가 아니다. 첫 await 전 실패(금액·id 가드, 라이브 없음, 라이브 금화 부족,
@@ -149,7 +151,7 @@ export class BankGoldCoordinator {
           () => this.requireBaseGold(characterId) + amount,
         ),
       () => this.applyToBase(characterId, amount),
-      () => undefined,
+      () => this.remarkLiveBase(characterId),
     )
   }
 
@@ -211,8 +213,8 @@ export class BankGoldCoordinator {
   }
 
   /**
-   * 입금 커밋 반영 — 라이브 기준 문서를 그대로 재마킹한다. 보류 스냅샷은 이미 그 내용이 registry에
-   * 있으므로 다시 마킹하지 않고, 기준 문서가 없으면 DB가 이미 트랜잭션 값이다(§3.3·§3.4).
+   * 입금 커밋·출금 abort 반영 — 라이브 기준 문서를 그대로 재마킹한다. 보류 스냅샷은 이미 그 내용이
+   * registry에 있으므로 다시 마킹하지 않고, 기준 문서가 없으면 DB가 이미 트랜잭션 값이다(§3.3·§3.4).
    */
   private remarkLiveBase(characterId: string): void {
     const live = this.deps.liveRegistry.get(characterId)
@@ -229,8 +231,13 @@ export class BankGoldCoordinator {
       this.deps.markCharacterDirty(characterId, this.registerLiveGold(base.live, delta))
       return
     }
-    if (base.kind === 'pending' && base.gold !== undefined) {
-      this.deps.rebaseCharacterSnapshotGold(characterId, base.pending, base.gold + delta)
+    if (base.kind === 'pending') {
+      // gold를 읽지 못한 스냅샷도 헬퍼에 넘긴다 — 스키마 검증이 실패해 error 로그를 남긴다(조용한 유실 금지).
+      this.deps.rebaseCharacterSnapshotGold(
+        characterId,
+        base.pending,
+        (base.gold ?? Number.NaN) + delta,
+      )
     }
   }
 }
