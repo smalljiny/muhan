@@ -132,13 +132,13 @@ describe('createLiveWorldWiring — world:room 점유자 투명 필터(#229)', (
     liveWorld.roomSummary(ROOM_ID, observerId)?.occupants.map((o) => o.characterId)
 
   it('은둔법(SINVIS) 활성 점유자는 은둔감지술 없는 관찰자의 world:room에서 빠진다', () => {
-    expect(idsFor(setup(), 'plain')).toEqual(['plain', 'seer'])
+    expect(idsFor(setup(), 'plain')).toEqual(['seer', 'plain'])
   })
 
   it('은둔감지술(SDINVI) 활성 관찰자와 투명한 본인에게는 남는다', () => {
     const liveWorld = setup()
-    expect(idsFor(liveWorld, 'seer')).toEqual(['ghost', 'plain', 'seer'])
-    expect(idsFor(liveWorld, 'ghost')).toEqual(['ghost', 'plain', 'seer'])
+    expect(idsFor(liveWorld, 'seer')).toEqual(['seer', 'ghost', 'plain'])
+    expect(idsFor(liveWorld, 'ghost')).toEqual(['seer', 'ghost', 'plain'])
   })
 })
 

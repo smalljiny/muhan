@@ -1,5 +1,6 @@
 import { matchTarget, type CreatureInstance, type ItemInstance, type RoomNode } from 'shared'
 import { F_ISSET, MINVIS, OINVIS, PDMINV, PDINVI } from './hexFlags.js'
+import { orderOccupants } from './nameOrder.js'
 import { detectsInvisible, isInvisibleTo, type ResolveActorFlags } from './occupantVisibility.js'
 
 /**
@@ -57,20 +58,17 @@ import { detectsInvisible, isInvisibleTo, type ResolveActorFlags } from './occup
  * 없다 — `roomView.isCreatureHidden`은 `MHIDDN`을 거르지만 `find_crt`에는 없어서, **숨은 몬스터는 방
  * 목록에 안 보여도 이름으로는 지목된다**. 오라클 그대로이므로 여기서 맞추지 않는다.
  *
- * ## ⚠ 알려진 divergence — 서수 기준 순서
- * 오라클 `first_ply`·`first_mon`은 도착 순서 리스트가 아니라 **`strcmp` 이름 정렬 삽입 리스트**다
+ * ## 서수 기준 순서 — 오라클 이름 정렬 삽입 리스트
+ * 오라클 `first_ply`·`first_mon`은 진입한 차례대로 붙이는 리스트가 아니라 **`strcmp` 이름 정렬 삽입 리스트**다
  * (`room.c:17-19` 주석 "alphabetically", `add_ply_rom` room.c:58-72, `add_crt_rom` room.c:246-261).
- * 즉 오라클 서수는 이름 사전순이고, 동률 이름은 나중 진입이 뒤에 온다(`> 0`에서만 break).
+ * `strcmp`는 EUC-KR 바이트 비교라 이름 비교는 `compareEucKr`로 재현한다.
  *
  * 몬스터(`first_mon`)는 **삽입이 오라클 순서를 만든다** — 초기 방 로드는 `read_rom` 파일 순서이고, 런타임
  * 스폰·리스폰·침공·소환은 `insertCreature`(`nameOrder.ts`, 원본 `add_crt_rom`과 같은 EUC-KR 바이트 비교
  * 삽입)로 들어간다. 그래서 리졸버는 정렬하지 않고 `room.creatures` 배열 순서를 그대로 서수로 쓴다.
  *
- * 플레이어는 아직 도착 순서를 쓴다 — `room.occupants`(Set) 삽입 순서다. `strcmp`는 EUC-KR 바이트 비교인데
- * KS X 1001 완성형 배열과 Unicode Hangul Syllables 배열이 달라 JS 문자열 비교로는 재현되지 않는다.
- *
- * 플레이어 쪽 영향 범위는 **질의 접두가 같고 이름이 다른 후보가 공존할 때의 서수뿐**이다(예: `테스토스`·`테이`가
- * 한 방에 있고 질의가 `테`). 이름이 전부 같은 흔한 경우에는 차이가 없다. **#137**이 이식 여부를 담당한다.
+ * 플레이어(`first_ply`)는 `room.occupants`(Set)를 `orderOccupants`(`nameOrder.ts`)로 **이름 순서로 읽는다**
+ * (이름이 unique라 `first_ply` 정렬 삽입과 같다). Set 자체는 정렬하지 않는다.
  *
  * ## id 리졸버 — id 지목은 대상 해석 단계만 바꾼다(D3)
  * `resolveRoomCreatureById`·`resolveRoomItemById`·`createRoomPlayerByIdResolver`는 이름·서수 매칭 대신
@@ -304,8 +302,8 @@ export const resolveRoomItemById: RoomItemByIdResolver = (room, instanceId, obse
  * 세이브의 key는 실무상 비어 있어 `characterSchema`에 별칭 필드를 두지 않는다(**의도된 divergence**).
  * `matchTarget`은 `keys` 미보유 후보를 `name` 단독으로 검사한다.
  *
- * 서수 기준은 `room.occupants`(Set)의 **도착 순서**다. 오라클 `first_ply`는 이름 정렬 삽입 리스트라
- * 서수가 사전순이다 — 모듈 헤더의 "알려진 divergence" 절 참조.
+ * 서수 기준은 `room.occupants`(Set)를 `orderOccupants`로 **이름 순서로 읽은** 순서다(이름이 unique라
+ * `first_ply` 정렬 삽입과 같다) — 모듈 헤더의 "서수 기준 순서" 절 참조.
  *
  * @param resolveCharacterName 연결 계층이 1회 생성해 공유하는 이름 리졸버(liveWorldWiring 불변식 #3)
  * @param resolveActorFlags 점유자 합성 P-flag 리졸버(방 표시 생산자와 같은 wiring 인스턴스)
@@ -315,16 +313,9 @@ export function createRoomPlayerResolver(
   resolveActorFlags: ResolveActorFlags,
 ): RoomPlayerResolver {
   return (room, query, observer, ordinal = 1) => {
-    const candidates: { characterId: string; name: string }[] = []
-    for (const characterId of room.occupants) {
-      const name = resolveTargetableOccupantName(
-        resolveCharacterName,
-        resolveActorFlags,
-        characterId,
-        observer,
-      )
-      if (name !== undefined) candidates.push({ characterId, name })
-    }
+    const candidates = orderOccupants(room.occupants, (characterId) =>
+      resolveTargetableOccupantName(resolveCharacterName, resolveActorFlags, characterId, observer),
+    )
     return matchTarget(candidates, query, ordinal)?.characterId
   }
 }

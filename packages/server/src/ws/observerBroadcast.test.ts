@@ -150,8 +150,8 @@ describe('broadcastToObservers', () => {
     if (otherView?.type !== 'world:room' || hiderView?.type !== 'world:room') {
       throw new Error('world:room이 아니다')
     }
-    expect(otherView.occupants.map((o) => o.characterId)).toEqual(['actor', 'other'])
-    expect(hiderView.occupants.map((o) => o.characterId)).toEqual(['actor', 'other', 'hider'])
+    expect(otherView.occupants.map((o) => o.characterId)).toEqual(['other', 'actor'])
+    expect(hiderView.occupants.map((o) => o.characterId)).toEqual(['hider', 'other', 'actor'])
   })
 
   it('2a가 던져도 2b를 보내고 로그 필드에 step·roomId를 붙여 1회 기록한다', () => {

@@ -185,26 +185,27 @@
   이름 앞에 넣는다. 공격·주문·봐의 서수가 원본처럼 이름 순서를 따른다.
   ```
 
-### [ ] Story 6: 방 바닥 아이템과 컨테이너 내용물 삽입 순서
+### [x] Story 6: 방 바닥 아이템과 컨테이너 내용물 삽입 순서
 - **Type**: tdd
 - **Goal**: 바닥 추가 5곳·바닥 컨테이너 2곳을 `insertFloorItem`으로, 소유 컨테이너 2곳을 `withContained`로 바꿔 바닥·내용물 순서가 (이름, adjustment) 오라클 삽입이 된다(목표 2·3, D9).
 - **Tasks**:
-  - [ ] T6.1 — Write handler regression tests for floor and container order
+  - [x] T6.1 — Write handler regression tests for floor and container order
     - 버리기 뒤 `room.items`·`world:room.items` 순서, `모두` 버리기 여러 개가 원래 넣던 순서대로 하나씩 삽입된 결과, `냥` 버리기, 몬스터 처치 드롭 위치, 플레이어 사망 드롭 위치, 넣기(소유·바닥 컨테이너, `모두` 넣기 포함) 뒤 봐 내용물 순서와 꺼내기 서수.
     - 기존 테스트 파일(`carriedToFloor`·`dropAll`·`dropGold`·`put`·`putAll`·`assembleDeathSeams` 테스트, `items/containerContents.test.ts`)에 케이스를 더한다. `assembleDeathSeams` 케이스는 기존 테스트 파일 끝에 독립 `describe`로 추가해 병행 토픽과 겹치는 범위를 줄인다.
-  - [ ] T6.2 — Replace floor appends with insertFloorItem at seven sites
+  - [x] T6.2 — Replace floor appends with insertFloorItem at seven sites
     - `ws/handlers/carriedToFloor.ts:86`, `dropAll.ts:79`(`push(...floors)` → 순서대로 루프), `dropGold.ts:63`, `ws/assembleDeathSeams.ts:285`·`:463`(isolateStep 콜백 안에서 루프, 그 외 줄은 건드리지 않음), 바닥 컨테이너 `put.ts:156`·`putAll.ts:113`.
-  - [ ] T6.3 — Use withContained in addToOwnedContainer and putAll withPutContents
+  - [x] T6.3 — Use withContained in addToOwnedContainer and putAll withPutContents
     - `items/containerContents.ts:18` `addToOwnedContainer`의 `[...container.contains, contained]`를 `withContained`로 바꾼다(put.ts:189 호출부는 그대로).
     - `ws/handlers/putAll.ts:68` `withPutContents`는 `put` 목록을 순서대로 `withContained`로 접는다.
     - 줍기·꺼내기의 제거(`splice`·`filter`)는 바꾸지 않는다.
-  - [ ] T6.4 — Fix existing tests that expected end-append on floor and containers
+  - [x] T6.4 — Fix existing tests that expected end-append on floor and containers
 - **Completion Criteria**:
-  - [ ] `grep -rnE 'room\.items\.push|contains\.push' packages/server/src --include='*.ts' --exclude='*.test.ts' --exclude='*.testutil.ts'`가 exit 1, 출력 없음
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/carriedToFloor src/ws/handlers/dropAll src/ws/handlers/dropGold src/ws/handlers/put src/ws/assembleDeathSeams src/items/containerContents` 통과
-  - [ ] `git diff -U0 -- packages/server/src/ws/assembleDeathSeams.ts`의 변경 hunk가 :285·:463 주변과 import 1줄에만 있다(병행 토픽 보존)
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
-  - [ ] 공통 가드: `git diff --name-only -- legacy/muhan data/world` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+  - [x] `grep -rnE 'room\.items\.push|contains\.push' packages/server/src --include='*.ts' --exclude='*.test.ts' --exclude='*.testutil.ts'`가 exit 1, 출력 없음
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/carriedToFloor src/ws/handlers/dropAll src/ws/handlers/dropGold src/ws/handlers/put src/ws/assembleDeathSeams src/items/containerContents` 통과
+  - [x] `git diff -U0 -- packages/server/src/ws/assembleDeathSeams.ts`의 변경 hunk가 :285·:463 주변과 import 1줄에만 있다(병행 토픽 보존)
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] 공통 가드: `git diff --name-only -- legacy/muhan data/world` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+- **Done**: 460d4c13a3dba89129a00ce0c6b737f4890704c9
 - **Commit**: `feat(server): 바닥 아이템과 컨테이너 내용물을 이름 순서로 넣는다`
   ```
   버리기·모두 버리기·냥 버리기·처치 드롭·사망 드롭과 넣기·모두 넣기가
