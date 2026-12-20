@@ -62,13 +62,15 @@ import { detectsInvisible, isInvisibleTo, type ResolveActorFlags } from './occup
  * (`room.c:17-19` 주석 "alphabetically", `add_ply_rom` room.c:58-72, `add_crt_rom` room.c:246-261).
  * 즉 오라클 서수는 이름 사전순이고, 동률 이름은 나중 진입이 뒤에 온다(`> 0`에서만 break).
  *
- * 이 포트는 도착 순서를 쓴다 — 플레이어는 `room.occupants`(Set) 삽입 순서, 몬스터는 `room.creatures`
- * push 순서다(초기 방 로드는 `read_rom` 파일 순서와 일치하지만 런타임 스폰·리스폰·소환은 전부 push다).
- * 정렬을 넣지 않는 이유: `strcmp`는 EUC-KR 바이트 비교인데 KS X 1001 완성형 배열과 Unicode Hangul
- * Syllables 배열이 달라 JS 문자열 비교로 재현되지 않는다 — collation 테이블 없이는 이식이 불가능하다.
+ * 몬스터(`first_mon`)는 **삽입이 오라클 순서를 만든다** — 초기 방 로드는 `read_rom` 파일 순서이고, 런타임
+ * 스폰·리스폰·침공·소환은 `insertCreature`(`nameOrder.ts`, 원본 `add_crt_rom`과 같은 EUC-KR 바이트 비교
+ * 삽입)로 들어간다. 그래서 리졸버는 정렬하지 않고 `room.creatures` 배열 순서를 그대로 서수로 쓴다.
  *
- * 영향 범위는 **질의 접두가 같고 이름이 다른 후보가 공존할 때의 서수뿐**이다(예: `고블린`·`고블린 대장`이
- * 한 방에 있고 질의가 `고`). 이름이 전부 같은 흔한 경우에는 차이가 없다. **#137**이 이식 여부를 담당한다.
+ * 플레이어는 아직 도착 순서를 쓴다 — `room.occupants`(Set) 삽입 순서다. `strcmp`는 EUC-KR 바이트 비교인데
+ * KS X 1001 완성형 배열과 Unicode Hangul Syllables 배열이 달라 JS 문자열 비교로는 재현되지 않는다.
+ *
+ * 플레이어 쪽 영향 범위는 **질의 접두가 같고 이름이 다른 후보가 공존할 때의 서수뿐**이다(예: `테스토스`·`테이`가
+ * 한 방에 있고 질의가 `테`). 이름이 전부 같은 흔한 경우에는 차이가 없다. **#137**이 이식 여부를 담당한다.
  *
  * ## id 리졸버 — id 지목은 대상 해석 단계만 바꾼다(D3)
  * `resolveRoomCreatureById`·`resolveRoomItemById`·`createRoomPlayerByIdResolver`는 이름·서수 매칭 대신

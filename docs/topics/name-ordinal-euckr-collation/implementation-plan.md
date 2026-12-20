@@ -125,18 +125,18 @@
   디코드가 실패하는 이름은 뺀다.
   ```
 
-### [ ] Story 4: 서버 삽입 도우미 `world/nameOrder.ts`
+### [x] Story 4: 서버 삽입 도우미 `world/nameOrder.ts`
 - **Type**: tdd
 - **Goal**: 오라클 `add_crt_rom`·`add_obj_rom`·`add_obj_obj` 삽입 루프와 점유자 이름 순서 읽기를 재현하는 순수(+라이브 가변 carve-out) 도우미를 만든다(스펙 §3.2). 이 Story에서는 호출부를 바꾸지 않는다.
 - **Tasks**:
-  - [ ] T4.1 — Write nameOrder.test.ts with an independent Buffer-based oracle loop
+  - [x] T4.1 — Write nameOrder.test.ts with an independent Buffer-based oracle loop
     - 위치: `packages/server/src/world/nameOrder.test.ts`
     - 테스트 안에 오라클 루프를 독립 구현한다: 이름을 KS 표 칸 + ASCII 바이트 열로 생성(`Buffer`)하고 `TextDecoder('euc-kr')`로 디코드해 이름을 얻으며, 참조는 "`Buffer.compare(기존, 새것) > 0`(동률이면 adjustment 비교)인 첫 원소 앞, 없으면 끝"으로 넣는다. 참조는 `compareEucKr`를 import하지 않는다.
     - property: 임의 초기 목록(미정렬 포함) + 임의 삽입열에서 `insertCreature`·`insertFloorItem`·`withContained` 결과가 참조와 같다.
     - 고정 케이스: 동률은 기존 원소 뒤에 붙음, `adjustment` 2차 키(같은 이름이면 작은 adjustment가 앞), 미정렬 초기 목록 `[나, 가]`에 `다`를 넣으면 `[나, 가, 다]`(전체 정렬 `[가, 나, 다]`와 다름)이고 `가`를 넣으면 첫 원소 `나`가 더 크므로 `[가, 나, 가]`가 되는 사례.
     - `withContained`는 입력 배열을 바꾸지 않고 `{ contains, index }`를 돌려준다.
     - `orderOccupants`: 도착 순서와 무관한 이름 순서, `nameOf`가 `undefined`·빈 문자열을 돌려준 id 제외, 입력 `Set`을 바꾸지 않음.
-  - [ ] T4.2 — Implement packages/server/src/world/nameOrder.ts
+  - [x] T4.2 — Implement packages/server/src/world/nameOrder.ts
     - `compareObjectOrder(a, b)` = `compareEucKr(a.name, b.name)`, 0이면 `a.adjustment - b.adjustment`. 인자 타입은 `{ readonly name: string; readonly adjustment: number }`.
     - `insertionIndex(list, item, cmp)` = `cmp(list[i], item) > 0`인 첫 `i`, 없으면 `list.length`. 목록이 정렬돼 있다고 가정하지 않는다.
     - `insertCreature(room, creature)` — 이름만 비교해 `room.creatures`를 `splice`로 제자리 삽입(기존 `push`와 같은 carve-out, 머리말에 근거 기록).
@@ -145,11 +145,12 @@
     - `orderOccupants(ids: Iterable<string>, nameOf)` — 이름이 해석되는 점유자를 `{ characterId, name }[]`로 만들어 `compareEucKr(name)` 순으로 정렬한 새 배열. 이름이 unique라 안정 정렬 가정이 필요 없음을 주석에 적는다.
     - `nameOrder.ts`는 `items/`를 import하지 않는다(S8에서 items가 이 모듈을 import하므로 순환 방지).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/world/nameOrder.test.ts` 통과(참조 대조 property, 동률·adjustment·미정렬 고정 케이스, `withContained` 불변, `orderOccupants`)
-  - [ ] 테스트의 참조 구현이 `Buffer.compare`로 기대값을 계산하고 `compareEucKr`를 쓰지 않는다 — 리뷰로 확인
-  - [ ] `grep -n "from '../items" packages/server/src/world/nameOrder.ts`가 exit 1, 출력 없음
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint` 통과
-  - [ ] 공통 가드: `git diff --name-only -- legacy/muhan data/world` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+  - [x] `pnpm --filter server exec vitest run src/world/nameOrder.test.ts` 통과(참조 대조 property, 동률·adjustment·미정렬 고정 케이스, `withContained` 불변, `orderOccupants`)
+  - [x] 테스트의 참조 구현이 `Buffer.compare`로 기대값을 계산하고 `compareEucKr`를 쓰지 않는다 — 리뷰로 확인
+  - [x] `grep -n "from '../items" packages/server/src/world/nameOrder.ts`가 exit 1, 출력 없음
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] 공통 가드: `git diff --name-only -- legacy/muhan data/world` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+- **Done**: f4322295bb0ff88cc5a2e954658b76a9418e2583
 - **Commit**: `feat(server): 오라클 이름 정렬 삽입을 재현하는 도우미를 더한다`
   ```
   첫 번째로 더 큰 원소 앞에 넣는 add_crt_rom/add_obj_rom 루프를 그대로

@@ -143,12 +143,12 @@ describe('resolveRoomCreature — 매칭 규칙은 순수 매처에 위임한다
     expect(room.creatures.map((c) => c.instanceId)).toEqual(before)
   })
 
-  // 알려진 divergence(모듈 헤더 참조) — 오라클 `add_crt_rom`(room.c:246-261)은 first_mon에 strcmp
-  // 이름 정렬로 삽입하지만 이 포트의 스폰·리스폰·소환은 전부 `room.creatures.push`다. 리졸버는 배열
-  // 순서를 그대로 서수로 쓰며 정렬하지 않는다 — 누가 `.sort()`를 넣으면 이 테스트가 깨지고, 그때
-  // EUC-KR collation 이식 여부를 의식적으로 결정하게 된다(#137). (플레이어 쪽은 아래 별도 케이스가 잡는다.)
-  it('서수는 room.creatures 배열 순서를 따른다 — 오라클의 이름 정렬 삽입과 의도적으로 다르다', () => {
-    // 사전순이라면 '고블린'이 '고블린 대장'보다 앞서지만, 배열은 대장이 먼저다.
+  // 삽입이 오라클 순서를 만든다(모듈 헤더 참조) — 오라클 `add_crt_rom`(room.c:246-261)처럼 스폰·리스폰·
+  // 침공·소환이 `insertCreature`로 이름 순서 자리에 넣는다. 리졸버는 그 배열 순서를 그대로 서수로 쓰며
+  // 다시 정렬하지 않는다 — 파일 순서로 시작한 방은 전체 정렬과 다를 수 있으므로 누가 `.sort()`를 넣으면
+  // 오라클과 어긋난다. 그래서 배열을 일부러 비정렬로 두고 배열 순서를 단언한다. (플레이어 쪽은 아래 별도 케이스가 잡는다.)
+  it('서수는 room.creatures 배열 순서를 따르고 리졸버는 다시 정렬하지 않는다', () => {
+    // 이름 순이라면 '고블린'이 '고블린 대장'보다 앞서지만, 배열(예: 파일 순서 초기 로드)은 대장이 먼저다.
     const room = roomWithCreatures(
       makeCreature('c-boss', '고블린 대장'),
       makeCreature('c-mob', '고블린'),

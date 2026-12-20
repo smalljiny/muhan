@@ -10,6 +10,7 @@ import {
 import { scheduleNextAction } from './nextAction.js'
 import { F_ISSET, MPERMT, MSUMMO } from './hexFlags.js'
 import type { SpawnTemplateIndex, InstanceIdAllocator } from './spawn.js'
+import { insertCreature } from './nameOrder.js'
 
 /**
  * 사망 라이프사이클 seam(플랜 G5·Story 5). E6 전투가 HP<1을 판정한 뒤 호출하는 진입점을 **정의만**
@@ -29,7 +30,7 @@ import type { SpawnTemplateIndex, InstanceIdAllocator } from './spawn.js'
  *   (3) object.special   = 명령 디스패치(읽어/눌러/사용) → 명령 에픽 담당, 여기 미구현.
  * (2)·(3)은 별개 에픽이 각자의 dispatch point에서 담당한다. 이 모듈은 (1)만 안다.
  *
- * in-place 변형(permMon[i].ltime·room.creatures splice/push)은 tick 계층 carve-out 관례를 따른다
+ * in-place 변형(permMon[i].ltime·room.creatures splice)은 tick 계층 carve-out 관례를 따른다
  * (creatureTick.applyResult·respawnPermCreatures 선례). `now`는 명시 인자로 받는다(Date.now 금지,
  * respawnPermCreatures(room, now, deps) signature 미러).
  */
@@ -78,7 +79,7 @@ export function onDeathSummon(
   scheduleNextAction(summoned, now) // nextActionAt = now + cadence(dex)
   summoned.lastScavengeAt = now
   summoned.lastWanderAt = now
-  room.creatures.push(summoned)
+  insertCreature(room, summoned)
   return [summoned]
 }
 
@@ -139,7 +140,7 @@ export function onCreatureDeath(
     // 2. MSUMMO 소환(부하 1마리).
     onDeathSummon(dead, room, now, deps)
   } finally {
-    // 3. 제거 — 죽은 몬스터를 방 creatures[]에서 splice(참조 기반, 소환 push와 무관).
+    // 3. 제거 — 죽은 몬스터를 방 creatures[]에서 splice(참조 기반, 소환 삽입과 무관).
     //    1·2가 던져도 실행한다. 예외는 삼키지 않고 그대로 올려 보낸다(격리는 사망 seam 책임).
     const idx = room.creatures.indexOf(dead)
     if (idx >= 0) room.creatures.splice(idx, 1)
