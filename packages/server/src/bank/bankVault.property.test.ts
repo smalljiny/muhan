@@ -28,6 +28,7 @@ import {
   clearBankCoordinatorCollections,
   initBankCoordinatorRepos,
   rawMarkDirty,
+  resolvePropertySeed,
   startBankCoordinatorEngine,
   type BankCoordinatorRepos,
 } from './bankGoldCoordinator.testutil.js'
@@ -49,7 +50,11 @@ import { BANK_SLOT_LIMIT, loadBankVault } from './bankVault.js'
  *    DB 캐릭터 gold = 라이브 gold.
  * 크래시 모사(엔진을 내리지 않고 DB를 바로 읽음)면 금화 이외 물건이 DB에 정확히 한 건씩 있는지만 본다.
  *
- * 비-vacuity: 이번 실행 전체에서 보관 성공·받아 성공(단일·`모두`)·금화 가산·slot 한도 거부가 각각 1회 이상 나왔다.
+ * 비-vacuity: 이번 실행 전체에서 보관 성공·받아 성공(단일·`모두`)·금화 가산·slot 한도 거부가 각각 1회 이상
+ * 나왔다. 카운터마다 경로를 확실히 밟는 지정 시나리오(`EXAMPLES`)를 fast-check `examples`로 먼저 실행해 모든
+ * seed에서 ≥ 1을 보장한다(무작위 표본 확률에 기대지 않는다). seed는 `resolvePropertySeed()`로 정해
+ * `fc.assert`에 넘기고 비-vacuity 실패 메시지에 `<카운터> seed=<n>`으로 남긴다. 재현:
+ * `FC_SEED=<n> pnpm --filter server exec vitest run <file>`.
  *
  * 재현성 한계: tick은 flush 발사 뒤 실제 write 완료를 기다리지 않는다(macrotask 1회만 양보). 불변식은
  * write와 다음 명령의 interleaving과 무관해야 한다.
@@ -108,6 +113,45 @@ const scenarioArb = fc.record({
   cmds: fc.array(cmdArb, { minLength: 1, maxLength: 10 }),
   crash: fc.boolean(),
 })
+
+type Scenario = typeof scenarioArb extends fc.Arbitrary<infer T> ? T : never
+
+/**
+ * 비-vacuity 카운터마다 경로를 확실히 밟는 지정 시나리오 — `fc.assert`의 `examples`로 무작위 표본보다
+ * 먼저 실행한다(이슈 #323: 무작위 30회만으로는 카운터가 확률적으로 0이 됐다). 값은 생성기 범위 안이고,
+ * `crash: false`로 두어 불변식 1~4 전체를 지난다.
+ */
+const EXAMPLES: ReadonlyArray<[Scenario]> = [
+  // 보관 한도 — storeOk(채움 199인 보관함에 장검 보관 → 200), vaultFull(두 번째 `store 0`은 남은 미착용
+  // 소지품 방패를 지목해 단일 보관 한도 문구 `보관함 안에 더이상…`을 받는다).
+  [
+    {
+      seeds: [
+        { inVault: false, money: false, value: 1 },
+        { inVault: false, money: false, value: 1 },
+      ],
+      fill: 'oneLeft',
+      cmds: [
+        { kind: 'store', pick: 0 },
+        { kind: 'store', pick: 0 },
+      ],
+      crash: false,
+    },
+  ],
+  // 받아 — retrieveOk(`retrieve 0` → 보관된 장검), retrieveAllOk(`모두` 받아), goldAdded(보관된 MONEY
+  // 100냥이 `모두` 받아에서 금화로 바뀐다).
+  [
+    {
+      seeds: [
+        { inVault: true, money: false, value: 1 },
+        { inVault: true, money: true, value: 100 },
+      ],
+      fill: 'none',
+      cmds: [{ kind: 'retrieve', pick: 0 }, { kind: 'retrieveAll' }],
+      crash: false,
+    },
+  ],
+]
 
 /** 한 번의 `fc.assert` 전체에서 센 관측 카운터 — 비-vacuity 단언용. */
 interface Stats {
@@ -368,6 +412,7 @@ describe('은행 물품 보존 property (real replset)', () => {
 
   it('무작위 명령열 뒤 물건이 정확히 한 곳에 있고, 보관 집합 ≤ 200, 재접속·shutdown 뒤 분포가 같다', async () => {
     const stats: Stats = { storeOk: 0, retrieveOk: 0, retrieveAllOk: 0, goldAdded: 0, vaultFull: 0 }
+    const seed = resolvePropertySeed()
     await fc.assert(
       fc.asyncProperty(scenarioArb, async ({ seeds, fill, cmds, crash }) => {
         await clearBankCoordinatorCollections(db)
@@ -422,14 +467,14 @@ describe('은행 물품 보존 property (real replset)', () => {
           if (!shutDown) await run.engine.shutdown().catch(() => undefined)
         }
       }),
-      { numRuns: 30 },
+      // examples는 numRuns 안에서 먼저 소비 — 무작위 30회 유지(D1).
+      { numRuns: 30 + EXAMPLES.length, seed, examples: [...EXAMPLES] },
     )
 
-    // 비-vacuity — 보관·받아(단일·모두) 성공, 금화 가산, slot 한도 거부가 이번 실행의 표본에 실제로 나왔다.
-    expect(stats.storeOk).toBeGreaterThanOrEqual(1)
-    expect(stats.retrieveOk).toBeGreaterThanOrEqual(1)
-    expect(stats.retrieveAllOk).toBeGreaterThanOrEqual(1)
-    expect(stats.goldAdded).toBeGreaterThanOrEqual(1)
-    expect(stats.vaultFull).toBeGreaterThanOrEqual(1)
+    // 비-vacuity — 보관·받아(단일·모두) 성공, 금화 가산, slot 한도 거부가 이번 실행에서 실제로 나왔다.
+    // 메시지에 카운터 이름과 seed를 남겨 `FC_SEED`로 재현할 수 있게 한다.
+    for (const [name, count] of Object.entries(stats)) {
+      expect(count, `${name} seed=${String(seed)}`).toBeGreaterThanOrEqual(1)
+    }
   }, 180_000)
 })
