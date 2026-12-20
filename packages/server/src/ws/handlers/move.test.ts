@@ -3,7 +3,7 @@ import { SPELL_NO, type Character, type RoomNode } from 'shared'
 import { XLOCKD, XSECRT } from '../../world/door.js'
 import { OHIDDN, MINVIS, MPGUAR } from '../../world/hexFlags.js'
 import { RONFML, XFEMAL, XFLYSP, XNAKED, XPGUAR } from '../../world/moveGates.js'
-import { noopApplyFall, noopReleaseStealth, type TryMoveDeps } from '../../world/tryMove.js'
+import type { TryMoveDeps } from '../../world/tryMove.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { createStealthRelease } from '../stealthRelease.js'
 import { createMarkCharacterDirty } from '../../world/markCharacterDirty.js'
@@ -18,140 +18,21 @@ import {
   makeRoomViewSources,
 } from '../../world/roomFixtures.testutil.js'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
-import type { ActorContext } from '../actorContext.js'
-import { createMoveHandler, type MoveFallDeps, type MoveHandlerDeps } from './move.js'
+import { createMoveHandler } from './move.js'
+import {
+  actor,
+  makeCharacter,
+  makeFallDeps,
+  makeHandler,
+  makeLive,
+  makeRoom,
+  makeTryMoveDeps,
+  noNames,
+  ROOM_200_ARRIVAL_EVENT,
+} from './move.testutil.js'
 import { dispatch, createCommandRegistry } from '../router.js'
 import type { ChannelPort } from '../channelPort.js'
 import type { PermissionPort } from '../permissionPort.js'
-
-// ── 픽스처 팩토리 (world/roomFixtures.testutil.ts 공유 헬퍼 재사용) ────────────
-
-// 방(8바이트=64비트 flags). roomId·exits·점유자를 지정하고, 나머지는 overrides로 덮어쓴다.
-function makeRoom(
-  roomId: number,
-  exits: RoomNode['exits'],
-  occupantIds: string[] = [],
-  overrides: Partial<RoomNode> = {},
-): RoomNode {
-  return {
-    roomId,
-    name: `방${roomId}`,
-    shortDesc: '',
-    longDesc: '',
-    exits,
-    items: [],
-    flags: [0, 0, 0, 0, 0, 0, 0, 0],
-    occupants: new Set(occupantIds),
-    creatures: [],
-    permMon: [],
-    random: [],
-    traffic: 0,
-    ...overrides,
-  }
-}
-
-// 라이브 캐릭터 — 핸들러는 character.currentRoom만 읽고 in-place 갱신하지만, markCharacterDirty가
-// 전체 Character 문서를 스냅샷하므로 픽스처도 전체 문서로 채운다(부분 cast는 스냅샷 경로에서 깨진다).
-function makeCharacter(currentRoom: number): Character {
-  return {
-    _id: 'me',
-    name: '무한전사',
-    class: 4,
-    race: 1,
-    stats: [16, 18, 12, 10, 14],
-    gold: 100,
-    currentRoom,
-    hpCurrent: 42,
-    mpCurrent: 15,
-    level: 7,
-    experience: 0,
-    spells: new Array<number>(16).fill(0),
-    realm: [0, 0, 0, 0],
-    schemaVersion: 5,
-    accountId: 'acc-1',
-    status: 'active',
-    alignment: 1,
-    dailyUses: { fullHeal: { cur: 10, lastReset: 0 } },
-  }
-}
-
-function makeLive(currentRoom: number): LiveCharacter {
-  return { character: makeCharacter(currentRoom), inventory: [] }
-}
-
-// tryMoveDeps 조립기 — 방 Map + vi.fn seam. resolveRoom을 spy로 둬 "tryMove 미호출"을 간접 검증한다
-// (real tryMove의 첫 동작이 resolveRoom(currentRoomId)이므로 resolveRoom 미호출 = tryMove 미실행).
-function makeTryMoveDeps(rooms: RoomNode[]) {
-  const graph = new Map<number, RoomNode>()
-  for (const room of rooms) graph.set(room.roomId, room)
-  const deps: TryMoveDeps = {
-    resolveRoom: vi.fn((roomId: number) => graph.get(roomId)),
-    currentHour: () => 12,
-    broadcastLeave: vi.fn(),
-    broadcastJoin: vi.fn(),
-    onRoomEntered: vi.fn(),
-    onRoomLeft: vi.fn(),
-    stealthRng: vi.fn(() => 1),
-    releaseStealth: noopReleaseStealth,
-    climbRng: () => 100,
-    applyFall: noopApplyFall,
-  }
-  return { deps, graph }
-}
-
-// 낙상 의존 — 이 파일의 케이스는 등반 출구를 쓰지 않아 어떤 seam도 불리지 않는다.
-function makeFallDeps(): MoveFallDeps {
-  return {
-    liveRegistry: { get: vi.fn(), register: vi.fn() },
-    combatRegistry: { get: vi.fn() },
-    firePlayerDeath: vi.fn(),
-    resolveRoomById: vi.fn(),
-    sendToCharacter: vi.fn(),
-    sendToRoom: vi.fn(),
-    revival: {
-      ...makeRoomViewSources(),
-      resolveCharacterName: noNames,
-      resolveActorFlags: () => '',
-      presence: { broadcastLeave: vi.fn(), broadcastJoin: vi.fn() },
-    },
-    logger: { error: vi.fn() },
-  }
-}
-
-// 이름을 해석하지 못하는 기본 리졸버 — 점유자를 다루지 않는 케이스의 잡음을 없앤다.
-const noNames = (): undefined => undefined
-
-// 방 200 도착 시 world:room 완성 기대값 — 출발 100→도착 200(출구 '서'), 점유자·아이템·몬스터 없음.
-const ROOM_200_ARRIVAL_EVENT = {
-  type: 'world:room',
-  roomId: 200,
-  name: '방200',
-  longDesc: '',
-  exits: ['서'],
-  occupants: [],
-  items: [],
-  creatures: [],
-} as const
-
-// actor에는 방 필드가 없다(D2) — accountId/characterId만. 핸들러는 currentRoom을 오직 registry에서 읽는다.
-const actor: ActorContext = { accountId: 'acc-1', characterId: 'me' }
-
-// handler 조립기 — 4필드 리터럴 반복을 없앤다. overrides가 준 부분만 기본 deps를 덮어쓴다.
-function makeHandler(rooms: RoomNode[], overrides: Partial<MoveHandlerDeps> = {}) {
-  const { deps } = makeTryMoveDeps(rooms)
-  const handler = createMoveHandler({
-    liveRegistry: { get: vi.fn(() => makeLive(100)), register: vi.fn() },
-    tryMoveDeps: deps,
-    markCharacterDirty: vi.fn(),
-    ...makeRoomViewSources(),
-    resolveCharacterName: noNames,
-    resolveActorFlags: () => '',
-    now: () => 0,
-    fall: makeFallDeps(),
-    ...overrides,
-  })
-  return { handler, deps }
-}
 
 describe('createMoveHandler', () => {
   describe('성공 이동 (A≠B, non-vacuous)', () => {
@@ -754,108 +635,6 @@ describe('createMoveHandler', () => {
       const { handler } = makeHandler([])
       expect(handler({ type: 'debug:echo', text: '핑' }, actor)).toBeUndefined()
     })
-  })
-})
-
-// ── 도착 방 함정 번호에 따른 경계 해제 (D8) ─────────────────────────────────────
-
-describe('createMoveHandler — 도착 방 경계 해제(D8)', () => {
-  const PREPARING = { active: true, readyAt: 15 } as const
-
-  // Map 레지스트리 — register가 엔트리를 교체하는 경로를 그대로 탄다. get·register는 spy다.
-  function setupPrepare(options: {
-    readonly dest?: Partial<RoomNode>
-    readonly trapPrepare?: Character['trapPrepare']
-  }) {
-    const dest = makeRoom(200, [makeExitTo('서', 100)], [], options.dest)
-    const source = makeRoom(100, [makeExitTo('동', 200)], ['me'])
-    const base = makeLive(100)
-    const start: LiveCharacter =
-      options.trapPrepare === undefined
-        ? base
-        : { ...base, character: { ...base.character, trapPrepare: options.trapPrepare } }
-    const entries = new Map<string, LiveCharacter>([['me', start]])
-    const liveRegistry = {
-      get: vi.fn((id: string) => entries.get(id)),
-      register: vi.fn((entry: LiveCharacter) => {
-        entries.set(entry.character._id, entry)
-      }),
-    }
-    const markDirty = vi.fn()
-    const markCharacterDirty = vi.fn(createMarkCharacterDirty(markDirty))
-    const { handler } = makeHandler([source, dest], { liveRegistry, markCharacterDirty })
-    const doc = (): Character => {
-      const entry = entries.get('me')
-      if (entry === undefined) throw new Error('라이브 엔트리 없음')
-      return entry.character
-    }
-    const snapshot = () => markDirty.mock.calls.at(-1)?.[2] as Character | undefined
-    return { handler, liveRegistry, markCharacterDirty, doc, snapshot }
-  }
-
-  it('경계 중 trap 0 방에 도착하면 active만 꺼지고 readyAt은 그대로다(라이브·스냅샷 모두)', () => {
-    const h = setupPrepare({ dest: { trap: 0 }, trapPrepare: PREPARING })
-
-    expect(h.handler({ type: 'world:move', direction: '동' }, actor)).toEqual(
-      ROOM_200_ARRIVAL_EVENT,
-    )
-
-    expect(h.doc()).toMatchObject({ currentRoom: 200, trapPrepare: { active: false, readyAt: 15 } })
-    expect(h.liveRegistry.register).toHaveBeenCalledTimes(1)
-    expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)
-    expect(h.markCharacterDirty.mock.calls[0]?.[1]).toBe(h.doc())
-    expect(h.snapshot()).toMatchObject({
-      currentRoom: 200,
-      trapPrepare: { active: false, readyAt: 15 },
-    })
-  })
-
-  it('trap 1~7 방(예: 7)과 trap 필드 없는 리터럴 방도 해제한다', () => {
-    const seven = setupPrepare({ dest: { trap: 7 }, trapPrepare: PREPARING })
-    seven.handler({ type: 'world:move', direction: '동' }, actor)
-    expect(seven.doc().trapPrepare).toEqual({ active: false, readyAt: 15 })
-
-    const literal = setupPrepare({ trapPrepare: PREPARING })
-    literal.handler({ type: 'world:move', direction: '동' }, actor)
-    expect(literal.doc().trapPrepare).toEqual({ active: false, readyAt: 15 })
-  })
-
-  it('trap 49(정의 없는 값) 방에 도착하면 경계를 유지하고 register 없이 1회 마킹한다', () => {
-    const h = setupPrepare({ dest: { trap: 49 }, trapPrepare: PREPARING })
-
-    h.handler({ type: 'world:move', direction: '동' }, actor)
-
-    expect(h.doc()).toMatchObject({ currentRoom: 200, trapPrepare: PREPARING })
-    expect(h.liveRegistry.register).not.toHaveBeenCalled()
-    expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)
-    expect(h.snapshot()?.trapPrepare).toEqual(PREPARING)
-  })
-
-  it('경계 없는 캐릭터는 trap 0 방에 도착해도 register를 부르지 않고 1회 마킹한다', () => {
-    const off = setupPrepare({ dest: { trap: 0 } })
-    off.handler({ type: 'world:move', direction: '동' }, actor)
-    expect(off.liveRegistry.register).not.toHaveBeenCalled()
-    expect(off.markCharacterDirty).toHaveBeenCalledTimes(1)
-    expect(off.doc().trapPrepare).toBeUndefined()
-
-    const inactive = setupPrepare({
-      dest: { trap: 0 },
-      trapPrepare: { active: false, readyAt: 15 },
-    })
-    inactive.handler({ type: 'world:move', direction: '동' }, actor)
-    expect(inactive.liveRegistry.register).not.toHaveBeenCalled()
-    expect(inactive.markCharacterDirty).toHaveBeenCalledTimes(1)
-  })
-
-  it('거부(목적지 레벨)면 경계를 유지하고 register·마킹이 없다', () => {
-    const h = setupPrepare({ dest: { trap: 0, lolevel: 50 }, trapPrepare: PREPARING })
-
-    const event = h.handler({ type: 'world:move', direction: '동', id: 'p1' }, actor)
-
-    expect(event).toMatchObject({ type: 'error', code: 'rule_rejected', correlationId: 'p1' })
-    expect(h.doc()).toMatchObject({ currentRoom: 100, trapPrepare: PREPARING })
-    expect(h.liveRegistry.register).not.toHaveBeenCalled()
-    expect(h.markCharacterDirty).not.toHaveBeenCalled()
   })
 })
 

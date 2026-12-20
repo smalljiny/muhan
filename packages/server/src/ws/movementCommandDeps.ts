@@ -22,7 +22,7 @@ import type { ObserverBroadcastDeps } from './observerBroadcast.js'
  * - `logger`: 관찰자 통지 격리 로그.
  * - `RoomViewSources`: 도착 방 `world:room` 투영 입력과 관찰자 투명 판정 리졸버.
  *
- * 라우터 모듈을 import하지 않는다(순환 방지, 문 명령 묶음 선례).
+ * 라우터 모듈을 런타임 import하지 않는다(핸들러를 거친 순환은 `import type`뿐이라 실행 시 순환이 없다, 문 명령 묶음 선례).
  */
 export interface RecallHandlerDeps extends RoomViewSources {
   readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
