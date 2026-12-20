@@ -650,7 +650,7 @@
       </div>
       <div class="s-card here">
         <div class="s-k">지금 해야 할 것 — CP3</div>
-        <div class="s-t">명령 어휘 · 경제 · 소셜 준비</div>
+        <div class="s-t">명령 어휘 · 소셜 준비</div>
         <ul class="s-list">
           <li><a href="https://github.com/smalljiny/muhan/issues/129">#129</a> 가시성 필터 — #137 이름 정렬이 들어와 막힘이 없습니다. 광원·실명 게이트와 DM 투명(PDMINV)을 연결합니다</li>
           <li><a href="https://github.com/smalljiny/muhan/issues/310">#310</a> PvP 주문·디버프 — 공격 주문·디버프 6종의 사람 대상을 열고 PCHARM 거부를 잇습니다(#248 후속)</li>
@@ -1082,7 +1082,7 @@
           <span class="gate ok">✓ #43 은행 트랜잭션 ↔ write-behind 조정 (PR #308)</span>
           <span class="gate held">⏸ FE-6 디자인 시스템 — 기능 freeze 후</span>
         </div>
-        <p class="cp-foot">프론트엔드 정책은 <b>"기능-우선 → 디자인-후"</b>입니다. 디자인 시스템(FE-6)과 A13 DM/빌더 명령 연결은 CP3 이후의 별도 트랙입니다. 운영 트랙(#89·#208·#209)은 <a href="https://github.com/smalljiny/muhan/milestone/6">운영 (v1.0.0 전)</a>이 추적하며 CP3 통과 조건이 아닙니다.</p>
+        <p class="cp-foot">프론트엔드 정책은 <b>"기능-우선 → 디자인-후"</b>입니다. 디자인 시스템(FE-6)과 A13 DM/빌더 명령 연결은 CP3 이후의 별도 트랙입니다. 운영 트랙(#89·#208·#209·#304·#314)은 <a href="https://github.com/smalljiny/muhan/milestone/6">운영 (v1.0.0 전)</a>이 추적하며 CP3 통과 조건이 아닙니다.</p>
       </div>
 
     </div>
@@ -1112,7 +1112,7 @@
       <div class="debt-card">
         <div class="debt-top"><span class="sev">해소 12-20</span><span class="debt-title">은행 트랜잭션 ↔ SaveEngine write-behind (닫힘)</span>
           <a class="debt-num" href="https://github.com/smalljiny/muhan/issues/43">#43</a></div>
-        <div class="debt-body"><code>BankTransactionService</code>는 gold를 Mongo 트랜잭션으로 직접 쓰고 <code>SaveEngine</code>은 같은 컬렉션을 write-behind로 씁니다. 둘 사이에 key별로 조정할 공유 지점이 없어서, 커밋 이후 도착한 stale flush가 <code>$set</code>으로 트랜잭션 결과를 덮어씁니다. <strong>지금은 이 경로에 도달할 수 없습니다</strong>(gold를 dirty로 표시하는 은행 caller 0건). 하지만 <code>train</code> 연결로 한쪽 경로는 이미 활성화됐습니다.</div>
+        <div class="debt-body"><code>BankTransactionService</code>는 gold를 Mongo 트랜잭션으로 직접 쓰고 <code>SaveEngine</code>은 같은 컬렉션을 write-behind로 씁니다. 둘 사이에 key별로 조정할 공유 지점이 없어서, 커밋 이후 도착한 stale flush가 <code>$set</code>으로 트랜잭션 결과를 덮어씁니다. <code>train</code> 연결과 은행 명령(#275) 연결로 두 경로가 모두 활성화되어, 아래 조정기가 이 경합을 막습니다.</div>
         <div class="debt-gate">▸ PR #308로 해소 — 키 fence와 금화 조정기로 트랜잭션 커밋 뒤 stale flush가 금화를 덮지 않음 · 은행 명령 <a href="https://github.com/smalljiny/muhan/issues/275">#275</a>가 이 조정기 위에 연결됨(PR #313)</div>
       </div>
       <div class="debt-card">
@@ -1136,7 +1136,7 @@
       <h2>다음 한 수</h2>
       <span class="sec-tag">recommended order</span>
     </div>
-    <p class="sec-note">순서는 얼마나 많은 의존성을 풀어 주는지와 되돌리는 비용을 기준으로 정했습니다(근거: <code>docs/research/issue-review-20261201.md</code> §6, 12-05 이슈 점검). 12-20 기준 문·상점·전수·매혹·이동 게이트·정보 명령·PvP 근접 공격·은행 명령까지 명령 어휘가 연결됐습니다. 남은 CP3는 명령 어휘·경제·소셜·규칙 충실도이고, 크리티컬 패스는 아직 하위 토픽이 없는 소셜 #37입니다.</p>
+    <p class="sec-note">순서는 얼마나 많은 의존성을 풀어 주는지와 되돌리는 비용을 기준으로 정했습니다(근거: <code>docs/research/issue-review-20261201.md</code> §6, 12-05 이슈 점검). 12-20 기준 문·상점·전수·매혹·이동 게이트·정보 명령·PvP 근접 공격·은행 명령까지 명령 어휘가 연결됐습니다. 남은 CP3는 명령 어휘·소셜·규칙 충실도이고, 크리티컬 패스는 아직 하위 토픽이 없는 소셜 #37입니다.</p>
     <div class="next">
       <div class="next-card">
         <div class="next-n">01</div>
