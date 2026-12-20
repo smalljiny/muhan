@@ -6,6 +6,8 @@ import { assembleShopDeps } from './shopDeps.js'
 import { assembleBankDeps, type BankWiringInputs } from './bankDeps.js'
 import { assembleMerchantDeps } from './merchantDeps.js'
 import { assembleTeachDeps } from './teachDeps.js'
+import { assembleSocialChatDeps } from './chatChannelDeps.js'
+import { noConnection, type ResolveConnection } from './chatSessionState.js'
 import { assembleInfoDeps } from './infoDeps.js'
 import { resolveNoSpeakerName, type GameCommandDeps } from './router.js'
 import { createMoveDeps } from './moveWiring.js'
@@ -43,13 +45,16 @@ export type CommandDepsWiring = Pick<
  * 상점 명령 — 시전·아이템 명령 deps와 방 번호 리졸버 조합, 몬스터 상점 명령 — 시전·아이템 명령 deps와 아이템
  * 템플릿 인덱스 조합, 전수 명령 — 시전 deps의 부분집합, 정보 명령 — 시전 deps의 부분집합과 이동 deps의 게임 시각 조합)
  * deps는 묶음에서만 온다 — 묶음이 없으면 미등록(unknown_type)이다. 둘 다 없으면 undefined(채팅은 이름 출처가 없어 미전달).
- * 채팅 은신 해제 헬퍼(#247)도 묶음에서만 온다.
+ * 채팅 은신 해제 헬퍼(#247)와 침묵 판정 플래그 출처(시전 deps 참조)도 묶음에서만 온다.
  * 은행 명령은 묶음과 별도 인자 `bankInputs`가 둘 다 있을 때만 싣는다(스펙 D13) — 없으면 `item:bank` 미등록이다.
+ * 소셜 채팅(잡담·환호)은 묶음의 시전 deps와 세션 연결 리졸버 `resolveConnection`(D9)으로 조립한다. 리졸버가
+ * 없으면 `noConnection`이라 접속 단위 상태(비용 기준 시각)를 기록하지 않는다.
  */
 export function buildGameCommandDeps(
   wiring: CommandDepsWiring | undefined,
   liveWorld: Pick<LiveWorldBinding, 'resolveCharacterName'> | undefined,
   bankInputs?: BankWiringInputs,
+  resolveConnection: ResolveConnection = noConnection,
 ): GameCommandDeps | undefined {
   if (wiring === undefined) {
     return liveWorld === undefined
@@ -62,7 +67,10 @@ export function buildGameCommandDeps(
     chat: {
       resolveSpeakerName: liveWorld?.resolveCharacterName ?? resolveNoSpeakerName,
       releaseStealth: wiring.releaseStealth,
+      // 방 채팅 침묵(PSILNC) 판정은 시전 deps와 같은 합성 플래그 참조다(#3).
+      resolveActorFlags: wiring.castDeps.resolveActorFlags,
     },
+    social: assembleSocialChatDeps(wiring.castDeps, resolveConnection),
     move: createMoveDeps(wiring.moveDeps, wiring.attackDeps),
     train: wiring.trainDeps,
     study: wiring.studyDeps,

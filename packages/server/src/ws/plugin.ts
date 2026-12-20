@@ -8,6 +8,7 @@ import { createHeartbeat } from './heartbeat.js'
 import { createDeadline, type Deadline } from './deadline.js'
 import { createCommandRegistry, dispatch } from './router.js'
 import { buildGameCommandDeps } from './commandRegistryDeps.js'
+import { createResolveLiveConnection } from './chatSessionState.js'
 import type { BankWiringInputs } from './bankDeps.js'
 import { buildActorContext } from './actorContext.js'
 import {
@@ -358,6 +359,7 @@ export function registerWebsocket(
       ? createNoopChannelAdapter(app.log)
       : assembleRoomChannelPort<WebSocket>({
           resolveRoom: wiring.resolveRoom,
+          resolveRoomById: wiring.resolveRoomById,
           registry,
           resolveSocket,
           safeSend,
@@ -379,7 +381,7 @@ export function registerWebsocket(
   // 라이브 월드가 없으면 발화를 전달하지 않는다.
   const commandRegistry = createCommandRegistry(
     effectiveChannelPort,
-    buildGameCommandDeps(wiring, effectiveLiveWorld, bankWiringInputs),
+    buildGameCommandDeps(wiring, effectiveLiveWorld, bankWiringInputs, createResolveLiveConnection(registry)),
   )
   app.decorate('wsConnections', connections)
   app.decorate('wsLifecyclePort', effectiveLifecyclePort)

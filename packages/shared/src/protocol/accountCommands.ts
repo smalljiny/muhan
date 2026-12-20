@@ -20,11 +20,25 @@ import { z } from 'zod'
  */
 
 /**
- * 설정·해제 명령과 설정 이벤트가 공유하는 설정 키 — 도망수치(`wimpy`)·패거리귀환(`familyRecall`, PFRTUN)·
- * 수동공격(`manualAttack`, 상태 없음 D9). 나머지 원본 키는 소비자가 생기는 토픽이 더한다(D10).
- * accountEvents.ts가 이 스키마를 가져다 써 키 목록의 단일 출처를 지킨다.
+ * 설정·해제 명령의 설정 키 — 도망수치(`wimpy`)·패거리귀환(`familyRecall`, PFRTUN)·수동공격(`manualAttack`,
+ * 상태 없음 D9)과 아래 수신 거부 키. 나머지 원본 키는 소비자가 생기는 토픽이 더한다(D10). 해제 키는 여기서
+ * 파생한 clearableOptionKeySchema이고 accountEvents.ts도 그것을 가져다 써 키 목록의 단일 출처를 지킨다.
+ *
+ * 수신 거부 키(chat-channels-and-tell D12) — 이야기듣기(`tells`, PIGNOR 35)·잡담듣기(`broadcast`, PNOBRD 3)·
+ * 환호듣기(`cheer`, PNOBR2 50). 원본 set()은 이 세 키를 토글한다(command5.c:901-903·926-935) — 설정할
+ * 때마다 거부가 켜지고 꺼지기를 반복한다.
  */
-export const optionKeySchema = z.enum(['wimpy', 'familyRecall', 'manualAttack'])
+export const optionKeySchema = z.enum([
+  'wimpy',
+  'familyRecall',
+  'manualAttack',
+  'tells',
+  'broadcast',
+  'cheer',
+])
+
+/** 해제 키 — 원본 clear()에 환호듣기거부 갈래가 없어(command5.c:1062 else) cheer를 뺀다. */
+export const clearableOptionKeySchema = optionKeySchema.exclude(['cheer'])
 
 /** setOption value 범위 — 원본 인자가 C `long`(i386 32비트)이라 그 범위만 와이어에서 받는다(#198 D9). */
 const INT32_MIN = -2147483648
@@ -45,7 +59,7 @@ export const setOptionCommandSchema = z
 
 export const clearOptionCommandSchema = z.strictObject({
   type: z.literal('character:clearOption'),
-  option: optionKeySchema,
+  option: clearableOptionKeySchema,
   id: z.string().optional(),
 })
 

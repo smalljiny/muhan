@@ -3,7 +3,7 @@ import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
 import type { LiveCharacter, LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
-import { setFamilyRecall, setWimpy } from '../../character/personalityFlags.js'
+import { setChannelRefusal, setFamilyRecall, setWimpy } from '../../character/personalityFlags.js'
 import { resolveWimpyThreshold } from '../../character/wimpyThreshold.js'
 import { makeErrorEvent } from '../serverEvent.js'
 
@@ -20,20 +20,25 @@ import { makeErrorEvent } from '../serverEvent.js'
  *   - `설정 패거리귀환`: 패거리원(PFAMIL ≡ `family != null`)이면 PFRTUN을 켜고, 아니면 거부 문구를 낸다. 두 경우
  *     모두 이어서 설정 목록을 낸다. `해제 패거리귀환`은 이전 상태와 무관하게 끄고 확정한다(D7).
  *   - `설정`·`해제 수동공격`: 원본에서 PNOAAT를 읽는 곳이 없어 문구만 내고 상태를 남기지 않는다(D9).
+ *   - `설정 이야기듣기|잡담듣기|환호듣기`(command5.c:901-903·926-935): PIGNOR·PNOBRD·PNOBR2를 토글하고
+ *     설정 목록을 낸다(chat-channels-and-tell D12). `해제 이야기듣기거부|잡담듣기거부`
+ *     (command5.c:1045-1048·993-996)는 이전 상태와 무관하게 끄고 확정한다. 환호 해제 키는 원본에 없다
+ *     (command5.c:1062 else).
  *
  * ## 확정 (#198 D6)
- * 상태를 바꾸는 갈래(도망수치·패거리귀환)는 새 문서를 라이브 `register` → `markCharacterDirty` 1회 순서로
+ * 상태를 바꾸는 갈래(도망수치·패거리귀환·수신 거부 토글·해제)는 새 문서를 라이브 `register` → `markCharacterDirty` 1회 순서로
  * 확정한다. 전투상태는 다시 조립하지 않는다 — deps에 전투 레지스트리가 없다. PWIMPY는 `resolveActorFlags` 라이브 합성으로 읽히므로
  * 저장한 값이 다음 판정부터 효력을 낸다(선공 `currentFlags` 선례).
  * vitals(hp·mp)는 라운드 통지기 되쓰기에 맡긴다(D6) — 이 핸들러는 라이브 문서의 vitals를 전투상태로 갱신하지 않는다.
  *
  * ## 출력 범위 (D6·D7·D9·D10)
- * 설정 목록은 도망수치·패거리귀환 두 줄만 싣는다(D10). 나머지 원본 키는 소비자가 생기는 토픽이 키와 목록 줄을
- * 함께 더한다. 해제 무인자·미지정 키는 클라이언트가 로컬 거부해 서버에 오지 않는다(D6). 패거리 탈퇴·해체 때
+ * 설정 목록은 도망수치·패거리귀환 두 줄과 수신 거부 세 줄(이야기듣기·잡담듣기·환호듣기 — `tells`·`broadcast`·
+ * `cheer`, 듣는 중이면 true)을 싣는다(D10, chat-channels-and-tell G5). 나머지 원본 키는 소비자가 생기는 토픽이
+ * 키와 목록 줄을 함께 더한다. 해제 무인자·미지정 키는 클라이언트가 로컬 거부해 서버에 오지 않는다(D6). 패거리 탈퇴·해체 때
  * PFRTUN을 끄지 않으므로(D7) 목록은 남은 값을 그대로 싣는다.
  *
  * 반환(상태 이벤트라 correlationId 없음, 목록 값은 확정 뒤 문서에서 읽는다):
- *   - 설정 도망수치·무인자 → `[character:options]`
+ *   - 설정 도망수치·무인자·수신 거부 토글 → `[character:options]`
  *   - 설정 패거리귀환·수동공격 → `[character:optionSet{option, outcome}, character:options]`(순서 고정)
  *   - 해제 → `[character:optionCleared{option}]`
  *   - 라이브 미등록 → `error{internal}`(id 있으면 correlationId 반향), 확정하지 않는다.
@@ -55,14 +60,24 @@ function assertNeverOption(option: never): never {
   throw new Error(`처리하지 않은 옵션 키: ${String(option)}`)
 }
 
-/** 설정 목록 이벤트 — 원본 flag_list()의 도망수치·패거리귀환 줄 투영. 키 부재는 꺼짐이다. */
+/** 설정 목록 이벤트 — 원본 flag_list()의 도망수치·패거리귀환·수신 거부 줄 투영. 키 부재는 꺼짐이다. */
 function optionsEvent(c: Character): ServerEvent {
   return {
     type: 'character:options',
     wimpy: c.wimpy?.threshold ?? null,
     familyRecall: c.familyRecall === true,
+    tells: c.noTells !== true,
+    broadcast: c.noBroadcast !== true,
+    cheer: c.noCheer !== true,
   }
 }
+
+/** 수신 거부 키 → 캐릭터 문서 필드. 설정(토글)·해제가 같은 표를 쓴다. */
+const REFUSAL_FIELD = {
+  tells: 'noTells',
+  broadcast: 'noBroadcast',
+  cheer: 'noCheer',
+} as const
 
 type OptionSetEvent = Extract<ServerEvent, { type: 'character:optionSet' }>
 
@@ -112,6 +127,15 @@ export function createSetOptionHandler(deps: OptionsHandlerDeps): CommandHandler
       }
       case 'manualAttack':
         return optionSetReply(option, 'set', live.character)
+      case 'tells':
+      case 'broadcast':
+      case 'cheer': {
+        // 원본 set()은 세 키를 토글한다(D12) — 켜져 있으면 끄고, 꺼져 있거나 부재면 켠다.
+        const field = REFUSAL_FIELD[option]
+        const updated = setChannelRefusal(live.character, field, live.character[field] !== true)
+        commit(deps, live, updated)
+        return [optionsEvent(updated)]
+      }
       default:
         return assertNeverOption(option)
     }
@@ -139,6 +163,10 @@ export function createClearOptionHandler(deps: OptionsHandlerDeps): CommandHandl
         break
       case 'manualAttack':
         // 상태가 없다(D9) — 확정 없이 문구만 낸다.
+        break
+      case 'tells':
+      case 'broadcast':
+        commit(deps, live, setChannelRefusal(live.character, REFUSAL_FIELD[option], false))
         break
       default:
         return assertNeverOption(option)

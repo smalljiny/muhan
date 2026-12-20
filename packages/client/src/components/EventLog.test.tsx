@@ -200,7 +200,14 @@ describe('EventLog memoized rows', () => {
 // 설정 목록 행만 공백·개행을 접지 않는다(D13). 다른 행의 표시는 바뀌지 않는다.
 describe('EventLog option rows', () => {
   const events: ServerEvent[] = [
-    { type: 'character:options', wimpy: 30, familyRecall: true },
+    {
+      type: 'character:options',
+      wimpy: 30,
+      familyRecall: true,
+      tells: true,
+      broadcast: true,
+      cheer: true,
+    },
     { type: 'character:optionCleared', option: 'wimpy' },
     { type: 'debug:echo:result', text: '퐁' },
   ]
@@ -216,7 +223,9 @@ describe('EventLog option rows', () => {
 
     const code = codeOf(screen.getAllByRole('listitem')[0] as HTMLElement)
     expect(code).toHaveStyle({ whiteSpace: 'pre-wrap' })
-    expect(code.textContent).toBe('현재 설정 상태:\n  도망수치  : 30    \n  패거리귀환:  설정 ')
+    expect(code.textContent).toBe(
+      '현재 설정 상태:\n  이야기듣기:  설정 \n  잡담듣기  :  설정 \n  환호듣기  :  설정 \n  도망수치  : 30    \n  패거리귀환:  설정 ',
+    )
   })
 
   it('leaves white-space unset on the other rows in the same log', () => {
@@ -281,12 +290,29 @@ describe('EventLog chat:said speaker element', () => {
     expect(item).toHaveTextContent('[말] 누군가: 쉿')
   })
 
-  it('uses the channel name as the label for non-say channels', () => {
+  it('uses the Korean channel label for non-say channels', () => {
     render(<EventLog events={logged([chatSaid('yell', '가람', '어이')])} />)
 
     const item = screen.getByRole('listitem')
-    expect(item).toHaveTextContent('[yell] 가람: 어이')
+    expect(item).toHaveTextContent('[외침] 가람: 어이')
     expect(within(item).getByTestId('chat-speaker')).toHaveTextContent(/^가람$/)
+  })
+
+  it('renders tell and yell-echo results as plain sentence rows', () => {
+    render(
+      <EventLog
+        events={logged([
+          { type: 'chat:told', speakerName: '철수', text: '안녕' },
+          { type: 'chat:yellEchoed', text: '도와줘' },
+        ])}
+      />,
+    )
+
+    const items = screen.getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(items[0]).toHaveTextContent('철수이(가) 당신에게 "안녕"라고 이야기합니다.')
+    expect(items[1]).toHaveTextContent('누군가가 "도와줘!"라고 외쳤습니다.')
+    expect(screen.queryByTestId('chat-speaker')).toBeNull()
   })
 })
 

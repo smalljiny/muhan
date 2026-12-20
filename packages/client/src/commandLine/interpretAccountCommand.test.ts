@@ -24,7 +24,8 @@ describe('interpretAccountCommand', () => {
     // 설정 무인자·미지정 키 — option 없이 보내 서버가 설정 목록을 돌려준다(D6).
     ['설정', { type: 'character:setOption' }],
     ['색 설정', { type: 'character:setOption' }],
-    ['이야기듣기 설정', { type: 'character:setOption' }],
+    // 이야기듣기거부는 해제 키다 — 설정에서는 미지정 키라 목록 요청이다.
+    ['이야기듣기거부 설정', { type: 'character:setOption' }],
     // 도망수치 — 서수 1(숫자 없음 포함)은 value 생략, 그 밖은 int32 범위 값을 싣는다(OQ4).
     ['도망수치 설정', { type: 'character:setOption', option: 'wimpy' }],
     ['도망수치 1 설정', { type: 'character:setOption', option: 'wimpy' }],
@@ -44,10 +45,16 @@ describe('interpretAccountCommand', () => {
     ['패거리귀환 설정', { type: 'character:setOption', option: 'familyRecall' }],
     ['패거리귀환 3 설정', { type: 'character:setOption', option: 'familyRecall' }],
     ['수동공격 설정', { type: 'character:setOption', option: 'manualAttack' }],
-    // 해제 — 세 키만 와이어로 보낸다.
+    // 수신 거부 — 원본 setkeys(c5:901-903)의 이야기듣기·잡담듣기·환호듣기는 토글 키다(D12).
+    ['이야기듣기 설정', { type: 'character:setOption', option: 'tells' }],
+    ['잡담듣기 설정', { type: 'character:setOption', option: 'broadcast' }],
+    ['환호듣기 설정', { type: 'character:setOption', option: 'cheer' }],
+    // 해제 — 원본 clear()의 키만 와이어로 보낸다. 수신 거부 해제 키는 `…거부`다(c5:993·1045).
     ['도망수치 해제', { type: 'character:clearOption', option: 'wimpy' }],
     ['패거리귀환 해제', { type: 'character:clearOption', option: 'familyRecall' }],
     ['수동공격 해제', { type: 'character:clearOption', option: 'manualAttack' }],
+    ['잡담듣기거부 해제', { type: 'character:clearOption', option: 'broadcast' }],
+    ['이야기듣기거부 해제', { type: 'character:clearOption', option: 'tells' }],
   ])('%j → 명령', (line, expected) => {
     expect(interpretCommandLine(line)).toStrictEqual({ kind: 'command', command: expected })
     expect(clientCommandSchema.safeParse(expected).success).toBe(true)
@@ -62,7 +69,9 @@ describe('interpretAccountCommand', () => {
     // 해제 무인자·미지정 키는 상태를 보지 않는 원본 고정 문구다(D6).
     ['해제', CLEAR_HELP],
     ['색 해제', CLEAR_UNKNOWN],
-    ['잡담듣기거부 해제', CLEAR_UNKNOWN],
+    // 환호 해제 갈래는 원본에 없고(c5:1062 else), 설정 키 이름으로는 해제하지 않는다.
+    ['환호듣기거부 해제', CLEAR_UNKNOWN],
+    ['잡담듣기 해제', CLEAR_UNKNOWN],
     // 암호·목매달기는 송신하지 않고 계정·캐릭터 선택 화면으로 안내한다(D11·OQ3).
     ['암호', PASSWD_GUIDE],
     ['새암호 암호', PASSWD_GUIDE],

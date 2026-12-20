@@ -370,6 +370,17 @@ describe('createMarkCharacterDirty', () => {
       expect('familyRecall' in snap).toBe(false)
     })
 
+    it.each([false, true])('noTells·noBroadcast·noCheer %s를 스냅샷에 그대로 싣는다', (on) => {
+      const h = harness()
+
+      h.markCharacterDirty('char-1', makeCharacter({ noTells: on, noBroadcast: on, noCheer: on }))
+      const snap = h.snapshot()
+
+      expect(snap.noTells).toBe(on)
+      expect(snap.noBroadcast).toBe(on)
+      expect(snap.noCheer).toBe(on)
+    })
+
     it('deletedAt은 같은 Date 참조를 유지한다(soft-delete 필드 — 라이브 in-place 변이 없음)', () => {
       const h = harness()
       const deletedAt = new Date('2026-07-29T00:00:00.000Z')
@@ -505,6 +516,9 @@ describe('createMarkCharacterDirty', () => {
         'level',
         'mpCurrent',
         'name',
+        'noBroadcast',
+        'noCheer',
+        'noTells',
         'race',
         'realm',
         'schemaVersion',

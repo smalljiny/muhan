@@ -710,14 +710,15 @@ describe('describeEvent chat:said', () => {
     expect(describeEvent(chatSaid())).toBe('[말] 가람: 안녕')
   })
 
-  it.each(['yell', 'broadcast', 'emote'] as const)(
-    'prefixes the %s channel with its raw channel name',
-    (channel) => {
-      expect(describeEvent(chatSaid({ channel, text: '모두 들어라' }))).toBe(
-        `[${channel}] 가람: 모두 들어라`,
-      )
-    },
-  )
+  it.each([
+    ['yell', '외침'],
+    ['broadcast', '잡담'],
+    ['emote', '감정'],
+  ] as const)('prefixes the %s channel with its Korean label %s', (channel, label) => {
+    expect(describeEvent(chatSaid({ channel, text: '모두 들어라' }))).toBe(
+      `[${label}] 가람: 모두 들어라`,
+    )
+  })
 
   it('renders the summary for the speaker too (self speech is not distinguished)', () => {
     expect(describeEvent(chatSaid({ speakerCharacterId: 'c1' }), 'c1')).toBe('[말] 가람: 안녕')

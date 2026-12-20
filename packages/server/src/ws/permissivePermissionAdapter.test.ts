@@ -16,7 +16,7 @@ describe('createPermissivePermissionAdapter', () => {
 
   it('chat:message 명령에 대해서도 true(allow)를 반환한다', () => {
     const permission = createPermissivePermissionAdapter()
-    const command: ClientCommand = { type: 'chat:message', channel: 'broadcast', text: '전서버 방송' }
+    const command: ClientCommand = { type: 'chat:message', channel: 'yell', text: '도와줘' }
     expect(permission.check(command, actor)).toBe(true)
   })
 

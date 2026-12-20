@@ -11,16 +11,22 @@ import type { SessionRegistry } from './sessionRegistry.js'
  * 방 채널 포트 조립 — 방 채팅 발화를 멤버 소켓으로 내보내는 transport 결합 지점.
  * liveWorldWiring.ts에서 분리했다(파일 크기 상한). liveWorldWiring이 같은 이름으로 다시 내보낸다.
  *
- * 화자 가림(#259 G2·D2): say·yell·emote는 화자가 수신자에게 투명(`isInvisibleTo`)이면 송신은 하되
+ * 화자 가림(#259 G2·D2): say·yell·pose·emote는 화자가 수신자에게 투명(`isInvisibleTo`)이면 송신은 하되
  * `speakerCharacterId`·`speakerName`을 함께 null로 싣는다. 원본은 말을 "누군가"로 전한다(say command2.c:679,
- * yell command6.c:53, 소셜 action.c:24·27). 잡담(`broadcast`)은 가리지 않는다(D8) — 원본 command4.c:550
- * `broadsend`는 이름을 `%s`로 넘겨 `crt_str`를 거치지 않는다. 은신(PHIDDN)은 보지 않는다(D6).
+ * yell command6.c:53, 소셜 action.c:24·27). 은신(PHIDDN)은 보지 않는다(D6).
+ *
+ * 외침 인접 방 1홉 전파(D6): 원본 c6:56-63은 방 fan-out 뒤 출구 목록을 돌며 각 출구 대상 방에
+ * "누군가가 …라고 외쳤습니다."를 보낸다. 이 포트는 출구 대상 방 번호에서 현재 방을 빼고 중복을 지운 인접
+ * 방의 점유자(발화자 제외)에게 화자 필드 없는 `chat:yellEchoed{text}`를 1회씩 보낸다. 문 상태(닫힘·잠금)는
+ * 보지 않고, 못 찾은 방은 건너뛴다(원본 is_rom_loaded 가드).
  */
 
 /** assembleRoomChannelPort 의존 seam — 발화자 방 리졸버 + 세션 색인 + 소켓 리졸버 + 안전 전송 + error 로거. */
 export interface RoomChannelPortDeps<Socket> {
   /** 발화자(characterId) 현재 방 리졸버(wiring.resolveRoom). fan-out 대상 방을 얻는다. */
   readonly resolveRoom: (characterId: string) => RoomNode | undefined
+  /** 방 번호 → 방 노드 리졸버(wiring.resolveRoomById). 외침의 인접 방을 얻는다. 못 찾으면 undefined. */
+  readonly resolveRoomById: (roomId: number) => RoomNode | undefined
   /** characterId → 세션 바인딩 색인(소켓 역참조용 connection 보유). */
   readonly registry: Pick<SessionRegistry, 'get'>
   /** 바인딩 connection → 소켓 역참조자. 소켓이 이미 정리됐으면 undefined. */
@@ -56,14 +62,13 @@ export function createSendToCharacter<Socket>(
 /**
  * 발화 1건의 수신자별 화자 가림 판정기를 만든다 — 수신자에게 화자를 비워야 하면 true.
  *
- * `broadcast` 채널은 판정하지 않는다(D8). 화자 flags는 첫 판정 때 1회 읽어 memo한다(발화 1건당 1회, 송신 시점
- * 라이브 값). 화자 본인은 판정 없이 보이고, 화자가 투명(PINVIS)이 아니면 수신자 flags를 읽지 않는다.
+ * 화자 flags는 첫 판정 때 1회 읽어 memo한다(발화 1건당 1회, 송신 시점 라이브 값). 화자 본인은 판정 없이
+ * 보이고, 화자가 투명(PINVIS)이 아니면 수신자 flags를 읽지 않는다.
  */
 function createSpeakerMask(
   resolveActorFlags: ResolveActorFlags,
   ctx: ChannelDeliveryContext,
 ): (memberId: string) => boolean {
-  if (ctx.channel === 'broadcast') return () => false
   const speakerId = ctx.speaker.characterId
   let speakerFlags: string | undefined
   return (memberId) => {
@@ -109,6 +114,36 @@ function toChatSaid(ctx: ChannelDeliveryContext, masked: boolean): ServerEvent {
   }
 }
 
+/** 출구 대상 방 번호에서 현재 방을 빼고 중복을 지운 인접 방 번호 목록(출구 순서 유지, D6). */
+function adjacentRoomIds(room: RoomNode): number[] {
+  const ids = new Set<number>()
+  for (const exit of room.exits) {
+    if (exit.targetRoomId !== room.roomId) ids.add(exit.targetRoomId)
+  }
+  return [...ids]
+}
+
+/**
+ * 외침을 인접 방 점유자(발화자 제외)에게 화자 없는 `chat:yellEchoed`로 1회씩 보낸다(c6:56-63, D6).
+ * 발화자 방이 미해석이면 방 fan-out과 같이 아무것도 보내지 않는다. 못 찾은 인접 방은 건너뛴다.
+ */
+function echoYellToAdjacentRooms(
+  ctx: ChannelDeliveryContext,
+  deps: Pick<RoomChannelPortDeps<unknown>, 'resolveRoom' | 'resolveRoomById'>,
+  sendToCharacter: (characterId: string, event: ServerEvent) => void,
+): void {
+  const room = deps.resolveRoom(ctx.speaker.characterId)
+  if (room === undefined) return
+  const event: ServerEvent = { type: 'chat:yellEchoed', text: ctx.text }
+  for (const roomId of adjacentRoomIds(room)) {
+    const adjacent = deps.resolveRoomById(roomId)
+    if (adjacent === undefined) continue
+    for (const occupantId of adjacent.occupants) {
+      if (occupantId !== ctx.speaker.characterId) sendToCharacter(occupantId, event)
+    }
+  }
+}
+
 /**
  * 방 채널 포트를 조립한다.
  *
@@ -116,9 +151,10 @@ function toChatSaid(ctx: ChannelDeliveryContext, masked: boolean): ServerEvent {
  * 이 함수는 멤버 한 명에게 `chat:said`(ChannelDeliveryContext 평탄화)를 보내는 sendTo만 조립한다. 실제
  * 소켓 역참조·전송은 `createSendToCharacter`가 맡는다(미등록 멤버·정리된 소켓은 조용히 스킵).
  *
- * 화자 가림: say·yell·emote에서 화자가 멤버에게 `isInvisibleTo`면 그 멤버에게만 화자 null 쌍을 보낸다. 화자 본인·
- * 감지(PDINVI) 멤버·`broadcast` 채널은 이름 그대로다(오라클 근거는 파일 머리 주석). 화자 flags는 발화 1건당 1회 합성한다.
+ * 화자 가림: say·yell·pose·emote에서 화자가 멤버에게 `isInvisibleTo`면 그 멤버에게만 화자 null 쌍을 보낸다. 화자 본인·
+ * 감지(PDINVI) 멤버는 이름 그대로다(오라클 근거는 파일 머리 주석). 화자 flags는 발화 1건당 1회 합성한다.
  * 판정이 던지면 error 로그를 남기고 그 멤버에게는 화자를 가려 보낸 뒤 다음 멤버로 잇는다(fail-closed).
+ * 외침(`yell`)은 방 fan-out 뒤 인접 방에 익명 `chat:yellEchoed`를 더 보낸다(`echoYellToAdjacentRooms`).
  */
 export function assembleRoomChannelPort<Socket>(deps: RoomChannelPortDeps<Socket>): ChannelPort {
   const sendToCharacter = createSendToCharacter(deps)
@@ -132,6 +168,7 @@ export function assembleRoomChannelPort<Socket>(deps: RoomChannelPortDeps<Socket
         sendToCharacter(characterId, toChatSaid(delivered, masked))
       }
       createRoomChannelAdapter({ resolveRoom: deps.resolveRoom, sendTo }).deliver(ctx)
+      if (ctx.channel === 'yell') echoYellToAdjacentRooms(ctx, deps, sendToCharacter)
     },
   }
 }
