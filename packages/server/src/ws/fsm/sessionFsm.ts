@@ -1,5 +1,10 @@
 import { z } from 'zod'
-import { CHARACTER_NAME_MAX, clientCommandSchema, type ServerEvent } from 'shared'
+import {
+  CHARACTER_NAME_MAX,
+  clientCommandSchema,
+  containsForbiddenNameChars,
+  type ServerEvent,
+} from 'shared'
 import type {
   AccountIdentity,
   CreateCharacterInput,
@@ -314,8 +319,19 @@ export type CreateDecision =
  * 상한 40은 원작 creature name 필드(80바이트 EUC-KR, 한글 2바이트 ≈ 40자)를 기준으로 한 방어적
  * 캡이다 — 무한 길이 이름이 E5 영속 계층까지 미절단으로 도달하는 것을 막는다(프레임 64KB 캡의
  * 세분화). 상한은 영속 name과 같은 CHARACTER_NAME_MAX(shared schema/character.ts)를 쓴다.
+ *
+ * 이름 금지 문자(제어·양방향 서식·줄·문단 구분자·보이지 않는 문자·ZWNJ·ZWJ)가 든 이름은 거부한다 —
+ * 이름은 chat:said.speakerName으로 다른 플레이어 화면에 실리므로 화자 위조·보이지 않는 이름을 막는다.
+ * 정규화로 고치지 않고 거부하는 이유는 사용자가 고른 이름을 몰래 바꾸지 않기 위해서다. 검사는
+ * trim 앞에 둔다(Zod 체크는 체인 순서대로 실행된다) — trim이 `\uFEFF`·`\n`·`\u2028` 같은 앞뒤 금지
+ * 문자를 지운 뒤 통과시키면 같은 입력이 화자 이름 계약과 다른 판정을 내기 때문이다.
  */
-const createNameSchema = z.string().trim().min(1).max(CHARACTER_NAME_MAX)
+const createNameSchema = z
+  .string()
+  .refine((name) => !containsForbiddenNameChars(name))
+  .trim()
+  .min(1)
+  .max(CHARACTER_NAME_MAX)
 
 /** class 등 검증·변환 — reply.value(string)를 정수로 강제 변환한다(비정수·비수치 거부). */
 const createIntSchema = z.coerce.number().int()

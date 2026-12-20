@@ -8,37 +8,38 @@
 
 ## Story List
 
-### [ ] Story 1: 채팅 금지 문자 집합을 넓히고 이름 금지 문자 함수를 둔다
+### [x] Story 1: 채팅 금지 문자 집합을 넓히고 이름 금지 문자 함수를 둔다
 - **Type**: tdd
 - **Goal**: `chatText.ts` 한 파일에서 본문 금지 집합을 스펙 목표 1의 합집합으로 바꾸고, ZWNJ·ZWJ·공백만 남은 본문을 빈 본문으로 보며, 이름 금지 문자 함수를 protocol 배럴로 노출한다.
 - **Tasks**:
-  - [ ] T1.1 — Add failing table tests for new forbidden chars in chatText.test.ts
+  - [x] T1.1 — Add failing table tests for new forbidden chars in chatText.test.ts
     - `normalizeChatText` 제거 표: `U+061C`, `U+00AD`, `U+180E`, `U+200B`, `U+2060`, `U+2061`, `U+2062`, `U+2063`, `U+2064`, `U+FEFF`, `U+115F`, `U+1160`, `U+3164`, `U+FFA0` 각각을 `a<ch>b` 사이에 두면 `ab`가 된다.
     - 위 문자만으로 된 본문(예: `'\u3164'`, `'\u200B\uFEFF'`, `'\uFFA0 \u3164'`)은 `''`가 된다.
     - ZWNJ·ZWJ: `'\u200D'`, `'\u200C'`, `'\u200D \u200D'`, `' \u200C\t\u200D '`는 `''`가 되고, `'👨\u200D👩'`·`'a\u200Cb'`는 그대로 남는다.
     - 보존: 한글 음절·일반 공백·이모지 단독(`'😀'`)은 그대로다.
     - `containsForbiddenChatChars` true 표에 새 문자 전부, false 표에 `U+200C`·`U+200D`(본문 집합 밖), `U+0600`(D2: `\p{Cf}` 전체를 막지 않음)을 둔다.
-  - [ ] T1.2 — Add failing tests for containsForbiddenNameChars
+  - [x] T1.2 — Add failing tests for containsForbiddenNameChars
     - true: 본문 금지 문자 전부, `\p{Cc}`(`\n`·`U+0000`·`U+0085`), `U+200C`, `U+200D`를 앞·가운데·뒤에 둔 이름.
     - false: `'가람'`, `'무한전사'`, 안쪽 일반 공백이 있는 `'가 람'`, 빈 문자열.
-  - [ ] T1.3 — Extend the forbidden class and add the empty-body rule in chatText.ts
+  - [x] T1.3 — Extend the forbidden class and add the empty-body rule in chatText.ts
     - 클래스 문자열은 이스케이프와 `\p{Bidi_Control}`·`\p{Cc}`로만 쓴다(ESLint `no-control-regex` 회피). 양방향 서식 문자 낱개 나열은 `\p{Bidi_Control}`로 바꾼다(D1).
     - 처리 순서 ① 제거 → ② `\p{Cc}` 연속 구간 공백 하나 → ③ trim은 그대로 두고, ③ 결과가 `^[\s\u200C\u200D]*$`에 맞으면 `''`를 돌려준다.
     - 함수 이름 `normalizeChatText`·`containsForbiddenChatChars`는 바꾸지 않는다. 파일 머리 주석의 집합 설명을 새 집합으로 고친다.
-  - [ ] T1.4 — Add containsForbiddenNameChars and export it from the protocol barrel
+  - [x] T1.4 — Add containsForbiddenNameChars and export it from the protocol barrel
     - 집합 = 본문 금지 집합 + `\p{Cc}` + `U+200C`·`U+200D`.
     - `packages/shared/src/protocol/index.ts`의 `chatText.js` re-export 줄에 추가한다.
-  - [ ] T1.5 — Extend fast-check generators with the new chars and keep the three properties
+  - [x] T1.5 — Extend fast-check generators with the new chars and keep the three properties
     - `forbiddenChar`에 새 문자와 `U+200C`·`U+200D`를 더한다. property 세 개(정규화 결과에 금지 문자 없음·길이 비증가·멱등)는 그대로 통과해야 한다.
-  - [ ] T1.6 — Add chat:said.text rejection cases for new chars in events.chat.test.ts
+  - [x] T1.6 — Add chat:said.text rejection cases for new chars in events.chat.test.ts
     - `chat:said.text` refine은 `containsForbiddenChatChars`를 그대로 쓰므로 집합 확장이 계약에 바로 반영된다. `U+061C`·`U+200B`·`U+FEFF`·`U+3164`·`U+FFA0`이 든 `text`가 `text` 경로 이슈로 거부되고, `U+200D`가 든 본문은 통과함을 단언한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/chatText.test.ts src/protocol/events.chat.test.ts`가 통과한다(T1.1·T1.2·T1.5·T1.6 케이스 포함).
-  - [ ] fast-check property 세 개(금지 문자 없음·길이 비증가·멱등)가 새 생성기로 통과한다.
-  - [ ] 한글 음절·일반 공백·이모지 단독·ZWJ 결합 이모지 보존 케이스가 통과한다.
-  - [ ] `grep -n 'containsForbiddenNameChars' packages/shared/src/protocol/index.ts`가 한 줄 이상 출력하고 exit 0이다.
-  - [ ] `pnpm --filter shared lint`와 `pnpm --filter shared type-check`가 통과한다(`no-control-regex` 위반 없음).
-  - [ ] `git diff --name-only -- legacy/muhan data/world packages/port`의 출력이 비어 있다.
+  - [x] `pnpm --filter shared exec vitest run src/protocol/chatText.test.ts src/protocol/events.chat.test.ts`가 통과한다(T1.1·T1.2·T1.5·T1.6 케이스 포함).
+  - [x] fast-check property 세 개(금지 문자 없음·길이 비증가·멱등)가 새 생성기로 통과한다.
+  - [x] 한글 음절·일반 공백·이모지 단독·ZWJ 결합 이모지 보존 케이스가 통과한다.
+  - [x] `grep -n 'containsForbiddenNameChars' packages/shared/src/protocol/index.ts`가 한 줄 이상 출력하고 exit 0이다.
+  - [x] `pnpm --filter shared lint`와 `pnpm --filter shared type-check`가 통과한다(`no-control-regex` 위반 없음).
+  - [x] `git diff --name-only -- legacy/muhan data/world packages/port`의 출력이 비어 있다.
+- **Done**: a9e1a59a6cd09b1f6d31fb27b5c594ea5abc5e9f
 - **Commit**: `feat(shared): 채팅 금지 문자 집합을 보이지 않는 문자까지 넓힌다`
   ```
   양방향 서식 문자를 \p{Bidi_Control}로 바꾸고 폭 0 서식 문자·한글 채움 문자를 더한다.

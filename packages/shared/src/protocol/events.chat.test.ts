@@ -168,3 +168,27 @@ describe('CHARACTER_NAME_MAX 와이어·영속 일치', () => {
     expect(serverEventSchema.safeParse(saidWithSpeakerName(null)).success).toBe(true)
   })
 })
+
+/**
+ * chat:said.speakerName 이름 금지 문자 거부 — 생성 이름(createNameSchema)과 같은
+ * containsForbiddenNameChars 규칙을 쓴다. 본문과 달리 ZWJ(U+200D)·한글 채움 문자도 거부한다.
+ */
+describe('chat:said.speakerName 금지 문자 거부', () => {
+  it.each([
+    ['\\n', '\n'],
+    ['U+202E', '\u202E'],
+    ['U+200B', '\u200B'],
+    ['U+200D', '\u200D'],
+    ['U+3164', '\u3164'],
+  ])('speakerName에 %s가 있으면 speakerName 경로 이슈로 거부한다', (_label, ch) => {
+    const result = serverEventSchema.safeParse({
+      ...BASE,
+      speakerCharacterId: 'char-1',
+      speakerName: `가${ch}람`,
+    })
+    expect(result.success).toBe(false)
+    expect(result.error?.issues.some((i) => i.path.join('.') === 'speakerName')).toBe(true)
+    // 화자 쌍 규칙이 아니라 이름 금지 문자 refine에서 거부됐는지 고정한다.
+    expect(JSON.stringify(result.error?.issues)).not.toContain('함께 null')
+  })
+})

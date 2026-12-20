@@ -834,6 +834,39 @@ describe('decideCreateInput (1층 순수 create reducer — 8단계 인터뷰)',
     expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
   })
 
+  it.each([
+    ['가운데 줄바꿈', '가\n람'],
+    ['RLO(U+202E)', '가\u202E람'],
+    ['ZWSP(U+200B)', '가\u200B람'],
+    ['ZWNJ(U+200C)', '가\u200C람'],
+    ['ZWJ(U+200D)', '가\u200D람'],
+    ['NUL(U+0000)', '가\u0000람'],
+  ])('금지 문자(%s)가 든 이름은 reject한다', (_label, name) => {
+    const progress: CreateProgress = { step: 'name', collected: {} }
+    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.name, name))
+    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
+  })
+
+  it.each([
+    ['앞 BOM(U+FEFF)', '\uFEFF가람'],
+    ['뒤 BOM(U+FEFF)', '가람\uFEFF'],
+    ['뒤 줄바꿈', '가람\n'],
+    ['앞 줄 구분자(U+2028)', '\u2028가람'],
+  ])('trim이 지우는 금지 문자(%s)도 trim 전에 reject한다', (_label, name) => {
+    const progress: CreateProgress = { step: 'name', collected: {} }
+    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.name, name))
+    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
+  })
+
+  it.each([
+    ['채움 문자 1개', '\u3164'],
+    ['채움 문자 2개', '\u3164\u3164'],
+  ])('한글 채움 문자만 있는 이름(%s)은 reject한다', (_label, name) => {
+    const progress: CreateProgress = { step: 'name', collected: {} }
+    const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.name, name))
+    expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
+  })
+
   it('범위 밖 gender(3)는 reject한다 (1|2만 허용)', () => {
     const progress: CreateProgress = { step: 'gender', collected: { name: '아무개' } }
     const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.gender, '3'))
