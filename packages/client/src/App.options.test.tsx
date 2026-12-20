@@ -72,8 +72,19 @@ describe('App 도망수치 설정 폼', () => {
     const code = Array.from(log.querySelectorAll('code')).find((el) =>
       el.textContent?.startsWith('현재 설정 상태:'),
     )
-    expect(code?.textContent).toBe('현재 설정 상태:\n  도망수치  : 30    ')
+    expect(code?.textContent).toBe('현재 설정 상태:\n  도망수치  : 30    \n  패거리귀환: 미설정')
     expect(code).toHaveStyle({ whiteSpace: 'pre-wrap' })
+  })
+
+  it('keeps 안녕히 가십시요! in the log after session:farewell and the socket close', () => {
+    const { socket } = renderInRoom()
+
+    emit(socket, { type: 'session:farewell' })
+    act(() => socket.onclose?.(new CloseEvent('close')))
+
+    const log = screen.getByRole('list', { name: '이벤트 로그' })
+    expect(log).toHaveTextContent('안녕히 가십시요!')
+    expect(screen.getByLabelText('연결 상태')).toHaveTextContent('disconnected')
   })
 
   it('disables both buttons after the socket closes', () => {

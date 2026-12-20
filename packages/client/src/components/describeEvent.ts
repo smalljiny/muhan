@@ -137,7 +137,7 @@
 // combat:upDmgExpired(잠력격발 만료)는 오라클 만료 문구 `당신의 기가 빠져나갑니다.`를 쓴다.
 // character:stats(스탯 스냅샷)는 로그 줄을 쓰지 않는다 — null을 돌려준다. 값은 스탯 패널이 보여 준다
 // (inventory:snapshot{entry} 선례).
-// 계정 명령 결과·설정 목록 문구(character:options·character:optionCleared)는 describeAccountEvent.ts가 맡는다.
+// 계정 명령 결과·설정 목록 문구(설정 목록·설정/해제 결과·작별·저장 완료)는 describeAccountEvent.ts가 맡는다.
 import {
   type DebuffEffectKind,
   isWellFormedMagicObserved,

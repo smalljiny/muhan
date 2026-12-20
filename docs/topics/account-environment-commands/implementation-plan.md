@@ -201,25 +201,26 @@ Story 순서의 근거: 클라이언트 분류표(`errorLifetime.ts`·`combatLog
   Refs #206
   ```
 
-### [ ] Story 5: 저장 — 라이브 문서 재마킹
+### [x] Story 5: 저장 — 라이브 문서 재마킹
 - **Type**: tdd
 - **Goal**: `character:save`가 전투상태 hp·mp를 얹은 라이브 문서를 register·마킹 1회하고 `[character:saved]`를 돌려준다. `saveNow`는 쓰지 않는다(D4·D5).
 - **Tasks**:
-  - [ ] T5.1 — Write failing tests for the save handler, deps assembly, and routing
+  - [x] T5.1 — Write failing tests for the save handler, deps assembly, and routing
     - `ws/handlers/save.test.ts`: 전투상태 hp·mp가 문서와 다르면 등록 엔트리와 `markCharacterDirty` 문서 모두 전투상태 값(`applyVitals` 하한 0 클램프 포함 — 음수 hp 전투상태 케이스), 마킹 1회, 응답 `[{ type: 'character:saved' }]`; 전투상태 없음 → 문서 값 그대로 마킹 1회; 라이브 미등록 → `error{internal}`, 마킹 0회.
     - `ws/accountCommandDeps.test.ts`: `assembleSaveDeps` 필드 동일 인스턴스. `ws/router.account.test.ts`: `character:save` 등록/미등록.
-  - [ ] T5.2 — Implement the save handler and register it
+  - [x] T5.2 — Implement the save handler and register it
     - `ws/accountCommandDeps.ts`: `SaveHandlerDeps { liveRegistry: Pick<…, 'get' | 'register'>; combatRegistry: Pick<…, 'get'>; markCharacterDirty }`, `assembleSaveDeps(moveDeps, attackDeps)`.
     - `ws/handlers/save.ts`(신규): 스펙 §3.4 1~3단계. 원문 "저장하였습니다."는 이벤트에 싣지 않으므로 서버에 두지 않고 클라이언트 표시(Story 6)에 둔다. 머리 주석에 D4(`saveNow` 미사용 이유)·D5(`update_ply` 미호출)와 원본 c8:715-752를 적는다.
     - `ws/router.ts` `GameCommandDeps.save?`·등록 블록, `ws/commandRegistryDeps.ts` 한 줄.
-  - [ ] T5.3 — Add a live-world save integration test
+  - [x] T5.3 — Add a live-world save integration test
     - `movementLiveWorld.testutil.ts`의 `buildLiveWorld`(저장 대기열 흉내 포함)로: 전투상태 hp를 바꾼 뒤 `character:save` → 저장 대기열 흉내의 A 문서 hp가 전투상태 hp이고 라이브 엔트리도 같다. 새 파일 `ws/saveLiveWorld.integration.test.ts`.
 - **Completion Criteria**:
-  - [ ] T5.1 테스트를 구현 전에 실행해 실패(RED)를 확인했다 — 구현 뒤 `pnpm --filter server exec vitest run src/ws/handlers/save.test.ts src/ws/accountCommandDeps.test.ts src/ws/router.account.test.ts src/ws/saveLiveWorld.integration.test.ts`가 exit 0
-  - [ ] 동기 쓰기 미사용 — `grep -n 'saveNow' packages/server/src/ws/handlers/save.ts packages/server/src/ws/accountCommandDeps.ts`가 exit 1·출력 없음
-  - [ ] `grep -n "registry.set('character:save'" packages/server/src/ws/router.ts`가 1줄
-  - [ ] `pnpm --filter server type-check`·`lint`·`test`가 exit 0
-  - [ ] 공통 지침의 동결 파일 diff 0 명령(`save/*` 포함)과 줄 수 기준을 만족한다
+  - [x] T5.1 테스트를 구현 전에 실행해 실패(RED)를 확인했다 — 구현 뒤 `pnpm --filter server exec vitest run src/ws/handlers/save.test.ts src/ws/accountCommandDeps.test.ts src/ws/router.account.test.ts src/ws/saveLiveWorld.integration.test.ts`가 exit 0
+  - [x] 동기 쓰기 미사용 — `grep -n 'saveNow' packages/server/src/ws/handlers/save.ts packages/server/src/ws/accountCommandDeps.ts`가 exit 1·출력 없음
+  - [x] `grep -n "registry.set('character:save'" packages/server/src/ws/router.ts`가 1줄
+  - [x] `pnpm --filter server type-check`·`lint`·`test`가 exit 0
+  - [x] 공통 지침의 동결 파일 diff 0 명령(`save/*` 포함)과 줄 수 기준을 만족한다
+- **Done**: 7b7b1a4de01a02c3a3556d6ee993d875cc2cdb53
 - **Commit**: `feat(server): 저장 명령이 라이브 상태를 저장 대기열에 싣는다`
   ```
   전투상태 hp·mp를 얹은 라이브 문서를 다시 등록하고 저장 마킹한 뒤 저장 완료
