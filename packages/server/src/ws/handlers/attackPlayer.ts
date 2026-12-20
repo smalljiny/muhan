@@ -78,32 +78,18 @@ export function executePlayerAttack(
   attack: RegisteredAttack,
   target: PlayerTarget,
 ): ServerEvent | readonly ServerEvent[] | undefined {
-  const { state, actor, command, room, now, lead } = attack
+  const { state, actor, command, now, lead } = attack
   const attackerId = actor.characterId
   const { victimId, victim } = target
 
   // (9') 피해자 전투상태 재조립 — 등록 상태는 (7')에서 확인했으므로 undefined는 불변식 위반이다.
   const victimState = refreshCombatState(deps, victim, now)
   if (victimState === undefined) {
-    return withLead(
-      lead,
-      makeErrorEvent('internal', TARGET_STATE_MISSING_MESSAGE, command.id),
-    )
+    return withLead(lead, makeErrorEvent('internal', TARGET_STATE_MISSING_MESSAGE, command.id))
   }
 
   // (10) 게이트 → 타격. 사망 seam은 기록만 한다(D11).
-  let recorded: RecordedDeath | undefined
-  const result = initiateAttack(toCombatant(state), toCombatant(victimState), {
-    rng: deps.rng,
-    room,
-    now,
-    fireCreatureDeath: deps.fireCreatureDeath,
-    firePlayerDeath: (dead, deathRoom, deathNow) => {
-      recorded = { dead, room: deathRoom, now: deathNow }
-    },
-    ledger: createDamageLedger(),
-    checkWarResult: checkWar(attack.attacker.familyId, victim.character.family?.id ?? 0),
-  })
+  const { result, death: recorded } = strikeVictim(deps, attack, victim, victimState)
   if (!result.ok) {
     // 게이트 거부 — 문구는 게이트가 담당한다. 은신·투명 해제와 기본 쿨다운은 이미 일어났고 +3은 없다(D4).
     return withLead(lead, makeErrorEvent('rule_rejected', result.reason, command.id))
@@ -113,29 +99,8 @@ export function executePlayerAttack(
   const logError = safeLogError(deps.logger)
   const attackerRef: ActorRef = { characterId: attackerId, name: attack.attacker.name }
   const victimRef: ActorRef = { characterId: victimId, name: victim.character.name }
-  const logFields = { attackerId, victimId }
 
-  // (10') 피해자 통지 — 투명한 공격자는 null(실제로는 (7c)에서 이미 풀린다).
-  isolateCall(logError, { ...logFields, step: 'pvp-received' }, 'PvP 피해자 통지 실패', () =>
-    deps.sendToCharacter(victimId, {
-      type: 'combat:pvpReceived',
-      attacker: actorRefFor(deps.resolveActorFlags, attackerRef, victimId),
-      ...judgement,
-    }),
-  )
-  // 관찰자 통지 — 사망한 방 world:room은 사망 통지 헬퍼가 보내므로 killed는 항상 false다.
-  broadcastToObservers(deps, room, attackerId, {
-    observed: (name) => ({
-      type: 'combat:pvpObserved',
-      attacker: { characterId: attackerId, name },
-      target: victimRef,
-      ...judgement,
-    }),
-    killed: false,
-    alsoExclude: [victimId],
-    subjectIds: [victimId],
-    logFields,
-  })
+  notifyVictimAndObservers(deps, attack, attackerRef, victimRef, judgement, logError)
 
   const attacked: PvpAttackedEvent = {
     type: 'combat:pvpAttacked',
@@ -145,17 +110,14 @@ export function executePlayerAttack(
   }
 
   if (recorded === undefined) {
-    isolateCall(
-      logError,
-      { ...logFields, step: 'victim-writeback' },
-      'PvP 피해자 되쓰기 실패',
-      () => writeBackVictim(deps, victimId, victimState, now, logError),
+    return finishSurvivedPvp(
+      deps,
+      attack,
+      victimId,
+      victimState,
+      attacked,
+      result.cooldownIncrement,
     )
-    // (11) +3 → (12) 공격자 되쓰기 후 반환.
-    state.nextAttackAt += result.cooldownIncrement
-    const character = writeBackAttacker(deps, attack)
-    if (character === undefined) return attackerMissing(attack)
-    return [...lead, attacked, characterStatsEvent(character, now)]
   }
 
   // 사망 갈래 — (11) +3 → (12) 공격자 선송신 → 피해자 사망 통지.
@@ -169,6 +131,89 @@ export function executePlayerAttack(
     'pvp',
   )
   return undefined
+}
+
+/** (10) 게이트 → 타격 — 사망 seam 자리에는 `{dead, room, now}`를 기록만 하는 클로저를 넘긴다(D11, P5). */
+function strikeVictim(
+  deps: AttackHandlerDeps,
+  attack: RegisteredAttack,
+  victim: PlayerTarget['victim'],
+  victimState: PlayerCombatState,
+): {
+  readonly result: ReturnType<typeof initiateAttack>
+  readonly death: RecordedDeath | undefined
+} {
+  let death: RecordedDeath | undefined
+  const result = initiateAttack(toCombatant(attack.state), toCombatant(victimState), {
+    rng: deps.rng,
+    room: attack.room,
+    now: attack.now,
+    fireCreatureDeath: deps.fireCreatureDeath,
+    firePlayerDeath: (dead, deathRoom, deathNow) => {
+      death = { dead, room: deathRoom, now: deathNow }
+    },
+    ledger: createDamageLedger(),
+    checkWarResult: checkWar(attack.attacker.familyId, victim.character.family?.id ?? 0),
+  })
+  return { result, death }
+}
+
+/** (10') 피해자 `combat:pvpReceived` → 관찰자 `combat:pvpObserved`(공격자·피해자 제외, 피해자를 못 보는 관찰자 제외). */
+function notifyVictimAndObservers(
+  deps: AttackHandlerDeps,
+  attack: RegisteredAttack,
+  attackerRef: ActorRef,
+  victimRef: ActorRef,
+  judgement: PvpJudgement,
+  logError: SafeLogError,
+): void {
+  const attackerId = attackerRef.characterId
+  const victimId = victimRef.characterId
+  const logFields = { attackerId, victimId }
+  // 피해자 통지 — 투명한 공격자는 null(실제로는 (7c)에서 이미 풀린다).
+  isolateCall(logError, { ...logFields, step: 'pvp-received' }, 'PvP 피해자 통지 실패', () =>
+    deps.sendToCharacter(victimId, {
+      type: 'combat:pvpReceived',
+      attacker: actorRefFor(deps.resolveActorFlags, attackerRef, victimId),
+      ...judgement,
+    }),
+  )
+  // 관찰자 통지 — 사망한 방 world:room은 사망 통지 헬퍼가 보내므로 killed는 항상 false다.
+  broadcastToObservers(deps, attack.room, attackerId, {
+    observed: (name) => ({
+      type: 'combat:pvpObserved',
+      attacker: { characterId: attackerId, name },
+      target: victimRef,
+      ...judgement,
+    }),
+    killed: false,
+    alsoExclude: [victimId],
+    subjectIds: [victimId],
+    logFields,
+  })
+}
+
+/** 생존 갈래 — 피해자 되쓰기(D7, 격리) → (11) +3 → (12) 공격자 되쓰기 후 반환. */
+function finishSurvivedPvp(
+  deps: AttackHandlerDeps,
+  attack: RegisteredAttack,
+  victimId: string,
+  victimState: PlayerCombatState,
+  attacked: PvpAttackedEvent,
+  cooldownIncrement: number,
+): readonly ServerEvent[] | ServerEvent {
+  const { now, lead } = attack
+  const logError = safeLogError(deps.logger)
+  isolateCall(
+    logError,
+    { attackerId: attack.actor.characterId, victimId, step: 'victim-writeback' },
+    'PvP 피해자 되쓰기 실패',
+    () => writeBackVictim(deps, victimId, victimState, now, logError),
+  )
+  attack.state.nextAttackAt += cooldownIncrement
+  const character = writeBackAttacker(deps, attack)
+  if (character === undefined) return attackerMissing(attack)
+  return [...lead, attacked, characterStatsEvent(character, now)]
 }
 
 /**

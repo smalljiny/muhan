@@ -153,15 +153,14 @@ function buildObservedEvent(
  * 무적 게이트에 막혀도 풀리고, 쿨다운·대상 미해석·자기·짧은 질의 거부는 풀지 않는다.
  * 사람 대상도 원본처럼 PvP 게이트(:175~) **앞**에서 푼다(pvp-gate-opening D4) — 안전지대·선악 거부에도 은신이
  * 풀린다. 피해자 조회 실패(internal)는 해제 앞에서 끊긴다. 해제는 관찰자 통지
- * (`combat:observed`·`combat:pvpObserved`)보다 앞이라 숨은 채로 공격자 이름이 방에 나가지 않는다. 이후 단계(조립·되쓰기)는 해제
- * 헬퍼가 돌려준 엔트리를 쓴다 — 옛 `live`로 되쓰면 hidden이 되살아난다.
+ * (`combat:observed`·`combat:pvpObserved`)보다 앞이라 숨은 채로 공격자 이름이 방에 나가지 않는다.
+ * 이후 단계(조립·되쓰기)는 해제 헬퍼가 돌려준 엔트리를 쓴다 — 옛 `live`로 되쓰면 hidden이 되살아난다.
  *
  * ## 투명 해제 (#229, 스펙 §3.8)
  * 오라클 `attack_crt`는 :130 `F_CLR(PHIDDN)` 바로 다음 :131에서 PINVIS를 풀고 본인·방에 해제 문구를 낸다. 포트도
  * (7b) 은신 해제 바로 뒤에 `releaseInvisibility(id, 'attack')`을 부른다 — 쿨다운·대상 미해석·자기·짧은 질의
  * 거부는 풀지 않고, 무적 게이트·PvP 게이트 거부는 푼다. 활성 투명이었으면 응답(성공·게이트 거부) 첫 자리에
- * `world:unveiled`를 싣고,
- * 방 점유자 몫과 `revealed`는 헬퍼가 보낸다. 해제는 조립 앞이라 전투상태 flags에 PINVIS가 남지 않고, 관찰자
+ * `world:unveiled`를 싣고, 방 점유자 몫과 `revealed`는 헬퍼가 보낸다. 해제는 조립 앞이라 전투상태 flags에 PINVIS가 남지 않고, 관찰자
  * 통지(`combat:observed`)는 해제 뒤라 투명을 못 보던 관찰자도 받는다.
  *
  * ## ★ 공격 뒤 라이브 엔트리를 **다시 읽는다** (이 순서가 load-bearing이다)
