@@ -92,6 +92,7 @@ export function makeBundle(
     markDirtyRelocating,
     peekPending,
     peekPendingObjects,
+    whenUnfenced: () => Promise.resolve(),
     currentHour: () => 12,
     now,
     onRoomEntered,

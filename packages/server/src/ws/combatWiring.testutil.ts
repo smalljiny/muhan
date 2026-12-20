@@ -60,6 +60,7 @@ export function makeBundle(
     markDirtyRelocating: vi.fn(),
     peekPending: vi.fn((): unknown => undefined),
     peekPendingObjects: () => [],
+    whenUnfenced: () => Promise.resolve(),
     currentHour: () => 12,
     now: () => NOW_TICK,
     onRoomEntered: vi.fn(),

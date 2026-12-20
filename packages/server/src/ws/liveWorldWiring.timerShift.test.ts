@@ -81,6 +81,7 @@ function makeFixture(seed: Character, mode: FlushMode = 'flushed'): Fixture {
     markDirtyRelocating: vi.fn(),
     peekPending,
     peekPendingObjects: () => [],
+    whenUnfenced: () => Promise.resolve(),
     currentHour: () => 12,
     now: () => tick,
     onRoomEntered: vi.fn(),

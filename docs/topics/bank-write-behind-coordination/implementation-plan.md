@@ -106,34 +106,35 @@
 - **Done**: 80200c7080230eb37ae7ab7a31a74c7af07a135b
 - **Commit**: `feat(server): 은행 트랜잭션의 캐릭터 금화를 공급 값으로 쓴다`
 
-### [ ] Story 4: 은행 금화 조정기 BankGoldCoordinator를 만든다
+### [x] Story 4: 은행 금화 조정기 BankGoldCoordinator를 만든다
 - **Type**: tdd
 - **Goal**: `bank/bankGoldCoordinator.ts`의 `deposit/withdraw`가 라이브 판정 → fence 동기 등록 → 예약 → 트랜잭션 → 반영·재마킹 → 해제를 스펙 §3.3·§3.4대로 한 흐름으로 묶는다.
 - **Tasks**:
-  - [ ] T4.1 — Add rebaseCharacterSnapshotGold helper to markCharacterDirty
+  - [x] T4.1 — Add rebaseCharacterSnapshotGold helper to markCharacterDirty
     - `world/markCharacterDirty.ts`: `createRebaseCharacterSnapshotGold(markDirty: RawMarkDirty, logger)` → `(id: string, pending: unknown, gold: number) => boolean`. `characterPatchSchema.safeParse(pending)`로 검증, 실패면 error 로그 1건 후 `false`(마킹 없음). 성공이면 gold만 바꾼 새 객체로 `markDirty('characters', id, …)` 후 `true`. 입력 스냅샷은 변이하지 않는다.
     - `markCharacterDirty.test.ts`(없으면 신설)에 검증 실패·성공·입력 불변 케이스.
-  - [ ] T4.2 — Implement BankGoldCoordinator deposit and withdraw flows
+  - [x] T4.2 — Implement BankGoldCoordinator deposit and withdraw flows
     - 의존 주입 인터페이스 `BankGoldCoordinatorDeps`: `liveRegistry`, `fence: { openFence(keys): Promise<FenceHandle> }`, `peekPendingCharacter(id)`, `markCharacterDirty`, `rebaseCharacterSnapshotGold`, `transactions: Pick<BankTransactionService, 'deposit' | 'withdraw'>`.
     - 메서드는 `async`가 아닌 함수다: 첫 await 전 실패(금액·id 가드, 라이브 엔트리 없음, 라이브 gold 부족 `InsufficientFundsError`, `FenceAlreadyOpenError` → `BankOperationInProgressError`, `SaveEngineShuttingDownError` 그대로)는 **동기 throw**, 이후는 Promise로 알린다(D11·D16·D17).
     - 입금: 동기 (a) 라이브 판정 (b) `openFence([{characters,id},{bankAccounts,bid}])` (c) `{...live.character, gold: gold−amt}` register. 이후 `try/finally`: open 대기 → 트랜잭션(공급 함수 = 콜백 시점 기준 문서 gold; 기준 문서 없음이면 throw로 abort) → 커밋이면 기준 문서 재마킹(라이브: `markCharacterDirty`; 보류 스냅샷: 그대로 둠; 없음: 없음) / abort면 `+amt` 환불(라이브: register+mark; 보류: rebase gold+amt; 없음: 없음) → 같은 동기 블록에서 `release()`.
     - 출금: 동기 가드 + `openFence`(라이브 금화 불변). 이후 `try/finally`: open 대기 → 트랜잭션(공급 = 기준 문서 gold + amt) → 커밋이면 `+amt`(라이브: register+mark; 보류: rebase; 없음: 없음) / abort면 재마킹 없이 → 같은 동기 블록에서 `release()`.
     - 기준 문서 선택은 판정·공급·반영 시점마다 `resolveBase(id)`로 다시 한다(객체 참조 보관 금지, 스펙 §3.4 표).
     - `BankOperationInProgressError` 클래스를 이 파일에서 export. 파일 400줄 이하.
-  - [ ] T4.3 — Write bank/bankGoldCoordinator.test.ts unit tests
+  - [x] T4.3 — Write bank/bankGoldCoordinator.test.ts unit tests
     - fake 트랜잭션 서비스(공급 함수 호출 횟수·값 기록, 성공/실패 제어, 콜백 재시도 모사) + 실제 `SaveEngine`(mock 어댑터·FakeClock) + 실제 `createLiveCharacterRegistry`.
     - 스펙 §3.7 "단위 — bankGoldCoordinator.test.ts" 전부: 입금 예약·환불; 출금 커밋 뒤 크레딧; 라이브 부족 거부(트랜잭션 미호출); 동시 작업 동기 거부(`BankOperationInProgressError`); 재시도 시 공급 값 재계산; `openFence` 실패 시 예약 없음(shutdown 뒤·진행 중 → 라이브 불변·마킹 0건, 출금도 동일); 출금 abort 뒤 보류 스냅샷 영속; fence 중 release 4경우(입금 커밋 보류 유지·입금 abort +amt·출금 커밋 +amt·출금 abort 그대로)의 최종 스냅샷.
     - 재마킹과 `release()`가 같은 동기 블록임을 단언: 재마킹 직후 마이크로태스크 없이 `whenUnfenced`가 이미 해제됨(또는 fake fence의 호출 순서 기록).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/bank/bankGoldCoordinator.test.ts src/world/markCharacterDirty.test.ts` 통과
-  - [ ] 단위 테스트가 스펙 §3.7 조정기 항목(예약·환불, 출금 크레딧, 부족 거부, 동시 거부, 공급 재계산, openFence 실패 시 무변경, 출금 abort 보류 영속, fence 중 release 4경우)을 각각 단언한다
-  - [ ] 동기 거부 케이스가 `expect(() => coordinator.deposit(...)).toThrow(BankOperationInProgressError)` 형태로 단언된다
-  - [ ] `wc -l < packages/server/src/bank/bankGoldCoordinator.ts` ≤ 400
-  - [ ] `grep -rn 'new BankGoldCoordinator\|createBankGoldCoordinator' packages/server/src --include='*.ts'`의 매칭이 테스트 파일에만 있다(프로덕션 인스턴스 없음, D14)
-  - [ ] `pnpm --filter server type-check`와 `pnpm --filter server lint` 통과
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
-  - [ ] `grep -n 'PROTOCOL_VERSION = 40' packages/shared/src/protocol/version.ts` 1줄 출력, `git diff --name-only -- packages/shared/src/protocol` 비어 있음
+  - [x] `pnpm --filter server exec vitest run src/bank/bankGoldCoordinator.test.ts src/world/markCharacterDirty.test.ts` 통과
+  - [x] 단위 테스트가 스펙 §3.7 조정기 항목(예약·환불, 출금 크레딧, 부족 거부, 동시 거부, 공급 재계산, openFence 실패 시 무변경, 출금 abort 보류 영속, fence 중 release 4경우)을 각각 단언한다
+  - [x] 동기 거부 케이스가 `expect(() => coordinator.deposit(...)).toThrow(BankOperationInProgressError)` 형태로 단언된다
+  - [x] `wc -l < packages/server/src/bank/bankGoldCoordinator.ts` ≤ 400
+  - [x] `grep -rn 'new BankGoldCoordinator\|createBankGoldCoordinator' packages/server/src --include='*.ts'`의 매칭이 테스트 파일에만 있다(프로덕션 인스턴스 없음, D14)
+  - [x] `pnpm --filter server type-check`와 `pnpm --filter server lint` 통과
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+  - [x] `grep -n 'PROTOCOL_VERSION = 40' packages/shared/src/protocol/version.ts` 1줄 출력, `git diff --name-only -- packages/shared/src/protocol` 비어 있음
+- **Done**: 314b55902edf41e5c927a2a57af2b3b89db9ea96
 - **Commit**: `feat(server): 은행 입출금과 write-behind를 묶는 금화 조정기를 더한다`
 
 ### [ ] Story 5: hydrate가 fence 해제를 기다리고 진입 코어 조립을 옮긴다
