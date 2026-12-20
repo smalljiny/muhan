@@ -83,6 +83,7 @@ const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'chat:said',
   'chat:told',
   'chat:yellEchoed',
+  'chat:acted',
   'character:stats',
   'combat:round',
   'combat:observed',

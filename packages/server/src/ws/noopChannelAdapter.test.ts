@@ -28,13 +28,13 @@ describe('createNoopChannelAdapter', () => {
     adapter.deliver({
       speaker,
       speakerName: '가람',
-      channel: 'emote',
+      channel: 'pose',
       text: '인사',
       target: 'char-2',
     })
 
     expect(info).toHaveBeenCalledWith(
-      { characterId: 'char-1', channel: 'emote', target: 'char-2' },
+      { characterId: 'char-1', channel: 'pose', target: 'char-2' },
       expect.any(String),
     )
   })

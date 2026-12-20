@@ -713,7 +713,7 @@ describe('describeEvent chat:said', () => {
   it.each([
     ['yell', '외침'],
     ['broadcast', '잡담'],
-    ['emote', '감정'],
+    ['pose', '표현'],
   ] as const)('prefixes the %s channel with its Korean label %s', (channel, label) => {
     expect(describeEvent(chatSaid({ channel, text: '모두 들어라' }))).toBe(
       `[${label}] 가람: 모두 들어라`,

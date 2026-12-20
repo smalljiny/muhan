@@ -72,31 +72,32 @@ Story 순서의 근거:
 
 ## Story List
 
-### [ ] Story 1: shared 감정표현 동사 표
+### [x] Story 1: shared 감정표현 동사 표
 - **Type**: tdd
 - **Goal**: 원본 순서의 40개 정규 동사, 별칭 → 갈래 매핑, 대상 갈래 32개·부사 없는 갈래·대상을 쓰지 않는 갈래를 shared `protocol/socialActions.ts`에 데이터로 둔다(D1). 와이어와 동작은 바뀌지 않는다.
 - **Tasks**:
-  - [ ] T1.1 — Record baseline line counts and protocol version in the Story report
+  - [x] T1.1 — Record baseline line counts and protocol version in the Story report
     - 공통 지침의 `wc -l` 결과(B)와 `BASE_V`를 Story 1 보고서에 적는다.
-  - [ ] T1.2 — Write failing tests for the social action verb table
+  - [x] T1.2 — Write failing tests for the social action verb table
     - 새 `protocol/socialActions.test.ts`:
       - `SOCIAL_ACTION_VERBS`가 다음 40개를 이 순서로 담는다(원본 `global.c:251`의 `보아`, `:390-428`의 39개 — 클라이언트 `oracleVerbTable.ts:78,212-250`과 같은 순서): `보아, 감정표현, 노려봐, 끄덕, 응, 아니, 감, 감사, 미소, 청혼, 떨어, 해, 하품, 웃어, 미안, 악수, 하이파이브, 박수, 흡연, 담배, 절, 찔러, 춤, 노래, 울어, 달래, 당황, 생각, 부끄러, 놀려, 설레, 잘가, 바이, 안녕, 뽀뽀, 윙크, 구걸, 구박, 안아, 껴안아`. 기대값은 테스트에 리터럴로 적는다(표를 import해 비교하지 않는다).
       - 모든 동사가 `SOCIAL_ACTION_GROUP`에 있고 값 집합이 35개다. 별칭 다섯 쌍: `응→끄덕`, `감사→감`, `담배→흡연`, `잘가→바이`, `껴안아→안아`. 나머지 35개 동사는 자기 자신이 갈래다.
       - `TARGETED_GROUPS`는 32개이고 `감정표현`·`생각`·`부끄러`를 담지 않는다. `NO_MODIFIER_GROUPS`는 `['감정표현']`, `NEVER_TARGET_GROUPS`는 `['생각']`이다.
       - `socialActionSchema`가 40개를 모두 통과하고 `"춤춰"`·`""`·`"emote"`를 거부한다.
-  - [ ] T1.3 — Implement protocol/socialActions.ts with verbs, groups, and schema
+  - [x] T1.3 — Implement protocol/socialActions.ts with verbs, groups, and schema
     - `SOCIAL_ACTION_VERBS = [...] as const`, `type SocialActionVerb`, `socialActionSchema = z.enum(SOCIAL_ACTION_VERBS)`, `type SocialActionGroup`, `SOCIAL_ACTION_GROUP: Readonly<Record<SocialActionVerb, SocialActionGroup>>`, `TARGETED_GROUPS: ReadonlySet<SocialActionGroup>`, `NO_MODIFIER_GROUPS`, `NEVER_TARGET_GROUPS`. 문구는 두지 않는다(D1). 머리 주석에 원본 위치(`global.c:251,390-428`, `action.c:43-276`)와 "문구는 client `socialActionPhrases.ts`"를 적는다.
-  - [ ] T1.4 — Export the socialActions module from the protocol barrel
+  - [x] T1.4 — Export the socialActions module from the protocol barrel
     - `protocol/index.ts`의 `chatEvents.js` export 블록 바로 뒤에 export 블록. `index.test.ts`는 바꾸지 않는다(새 export 단언은 `socialActions.test.ts`가 `../index.js`에서 import해 확인한다).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared test`가 exit 0이고 `protocol/socialActions.test.ts`의 새 케이스가 통과한다
-  - [ ] `grep -nE "socialActions" packages/shared/src/protocol/index.ts`가 1줄 이상이다
-  - [ ] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
-  - [ ] `pnpm --filter shared build` 뒤 `pnpm --filter shared type-check`·`pnpm --filter server type-check`·`pnpm --filter client type-check`가 exit 0이다
-  - [ ] `pnpm --filter shared lint`가 exit 0이다
-  - [ ] 기존 테스트 파일 무변경 — `git diff --exit-code --name-only "$BASE" -- packages/shared/src/protocol/index.test.ts packages/shared/src/protocol/commands.test.ts packages/shared/src/protocol/chatEvents.test.ts`가 exit 0이고 출력이 없다
-  - [ ] 새 파일은 각각 400줄 미만이다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령(`plugin.ts` 포함)이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter shared test`가 exit 0이고 `protocol/socialActions.test.ts`의 새 케이스가 통과한다
+  - [x] `grep -nE "socialActions" packages/shared/src/protocol/index.ts`가 1줄 이상이다
+  - [x] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
+  - [x] `pnpm --filter shared build` 뒤 `pnpm --filter shared type-check`·`pnpm --filter server type-check`·`pnpm --filter client type-check`가 exit 0이다
+  - [x] `pnpm --filter shared lint`가 exit 0이다
+  - [x] 기존 테스트 파일 무변경 — `git diff --exit-code --name-only "$BASE" -- packages/shared/src/protocol/index.test.ts packages/shared/src/protocol/commands.test.ts packages/shared/src/protocol/chatEvents.test.ts`가 exit 0이고 출력이 없다
+  - [x] 새 파일은 각각 400줄 미만이다
+  - [x] 공통 지침의 동결 파일 diff 0 명령(`plugin.ts` 포함)이 exit 0이고 출력이 없다
+- **Done**: 28f6245a76bd2f18e56890a175d31691971f4c52
 - **Commit**: `feat(shared): 감정표현 40개 동사와 갈래 표를 더한다`
   ```
   원본 감정표현 명령의 40개 항목을 원본 순서의 정규 동사 목록으로 두고,

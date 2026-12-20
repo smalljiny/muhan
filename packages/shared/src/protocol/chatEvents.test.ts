@@ -209,7 +209,7 @@ describe('chat:said.target 금지 문자 거부', () => {
     const result = serverEventSchema.safeParse({
       ...BASE,
       ...SPEAKER,
-      channel: 'emote',
+      channel: 'pose',
       target: `나${ch}래`,
     })
     expect(result.success).toBe(false)
@@ -220,7 +220,7 @@ describe('chat:said.target 금지 문자 거부', () => {
     const result = serverEventSchema.safeParse({
       ...BASE,
       ...SPEAKER,
-      channel: 'emote',
+      channel: 'pose',
       target: 'char-2',
     })
     expect(result.success).toBe(true)
@@ -230,14 +230,14 @@ describe('chat:said.target 금지 문자 거부', () => {
     const result = serverEventSchema.safeParse({
       ...BASE,
       ...SPEAKER,
-      channel: 'emote',
+      channel: 'pose',
       target: '👨\u200D👩',
     })
     expect(result.success).toBe(true)
   })
 
   it('target을 생략해도 통과한다', () => {
-    const result = serverEventSchema.safeParse({ ...BASE, ...SPEAKER, channel: 'emote' })
+    const result = serverEventSchema.safeParse({ ...BASE, ...SPEAKER, channel: 'pose' })
     expect(result.success).toBe(true)
   })
 })
@@ -250,6 +250,12 @@ describe('chat:said 채널 확장', () => {
 
   it.each(['pose', 'cheer'])('%s 채널이 통과한다', (channel) => {
     expect(serverEventSchema.safeParse({ ...BASE, ...SPEAKER, channel }).success).toBe(true)
+  })
+
+  it('삭제된 emote 채널을 거부한다', () => {
+    expect(serverEventSchema.safeParse({ ...BASE, ...SPEAKER, channel: 'emote' }).success).toBe(
+      false,
+    )
   })
 })
 
@@ -322,5 +328,100 @@ describe('새 채팅 이벤트 금지 문자 거부', () => {
     const result = serverEventSchema.safeParse(ev)
     expect(result.success).toBe(false)
     expect(result.error?.issues.some((i) => i.path.join('.') === path)).toBe(true)
+  })
+})
+
+/**
+ * chat:acted 감정표현 결과(social-actions-and-world-notices §3.2) — 시점별 수신자에게 행위자·대상 표시
+ * 이름과 사용자 부사를 싣는다. 행위자 쌍은 함께 null(투명)이고, 행위자 본인 시점은 이름이 있어야 한다.
+ */
+describe('chat:acted', () => {
+  const ACTED = {
+    type: 'chat:acted',
+    action: '찔러',
+    perspective: 'observer',
+    actorCharacterId: 'char-1',
+    actorName: '가람',
+  } as const
+
+  it.each(['actor', 'target', 'observer'])('%s 시점이 통과한다', (perspective) => {
+    expect(serverEventSchema.safeParse({ ...ACTED, perspective }).success).toBe(true)
+  })
+
+  it('대상·부사를 함께 실어도 통과한다', () => {
+    const parsed = serverEventSchema.safeParse({
+      ...ACTED,
+      target: { kind: 'creature', name: '고블린' },
+      modifier: '살짝',
+    })
+    expect(parsed.success).toBe(true)
+  })
+
+  it('행위자 쌍이 함께 null이면 통과한다(투명 행위자)', () => {
+    expect(
+      serverEventSchema.safeParse({ ...ACTED, actorCharacterId: null, actorName: null }).success,
+    ).toBe(true)
+  })
+
+  it.each([
+    ['actorCharacterId', { actorCharacterId: null }],
+    ['actorName', { actorName: null }],
+  ])('%s만 null이면 거부한다', (_label, patch) => {
+    expect(serverEventSchema.safeParse({ ...ACTED, ...patch }).success).toBe(false)
+  })
+
+  it('actor 시점에 actorName이 null이면 거부한다', () => {
+    expect(
+      serverEventSchema.safeParse({
+        ...ACTED,
+        perspective: 'actor',
+        actorCharacterId: null,
+        actorName: null,
+      }).success,
+    ).toBe(false)
+  })
+
+  it('몬스터 대상 이름이 null이면 거부한다', () => {
+    expect(
+      serverEventSchema.safeParse({ ...ACTED, target: { kind: 'creature', name: null } }).success,
+    ).toBe(false)
+  })
+
+  it('플레이어 대상 이름이 null이면 통과한다(투명 대상)', () => {
+    expect(
+      serverEventSchema.safeParse({ ...ACTED, target: { kind: 'player', name: null } }).success,
+    ).toBe(true)
+  })
+
+  it('허용 목록 밖 action을 거부한다', () => {
+    expect(serverEventSchema.safeParse({ ...ACTED, action: '춤춰' }).success).toBe(false)
+  })
+
+  it('알 수 없는 perspective를 거부한다', () => {
+    expect(serverEventSchema.safeParse({ ...ACTED, perspective: 'room' }).success).toBe(false)
+  })
+
+  it('modifier에 제어문자가 있으면 modifier 경로로 거부한다', () => {
+    const result = serverEventSchema.safeParse({ ...ACTED, modifier: '살\u0007짝' })
+    expect(result.success).toBe(false)
+    expect(result.error?.issues.some((i) => i.path.join('.') === 'modifier')).toBe(true)
+  })
+
+  it.each([
+    ['actorName', { actorName: '가\u200d람' }],
+    ['target.name', { target: { kind: 'player', name: '철\u200d수' } }],
+  ])('%s에 이름 금지 문자가 있으면 거부한다', (_label, patch) => {
+    expect(serverEventSchema.safeParse({ ...ACTED, ...patch }).success).toBe(false)
+  })
+
+  it('몬스터 이름에 제어문자가 있으면 거부한다', () => {
+    expect(
+      serverEventSchema.safeParse({ ...ACTED, target: { kind: 'creature', name: '고\u0007블린' } })
+        .success,
+    ).toBe(false)
+  })
+
+  it('알 수 없는 키를 거부한다 (strict)', () => {
+    expect(serverEventSchema.safeParse({ ...ACTED, extra: true }).success).toBe(false)
   })
 })

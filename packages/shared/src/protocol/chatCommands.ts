@@ -1,24 +1,18 @@
 import { z } from 'zod'
 import { CHARACTER_NAME_MAX, CHAT_TARGET_MAX, CHAT_TEXT_MAX } from './payloads.js'
+import { socialActionSchema } from './socialActions.js'
 
 /**
  * 채팅 명령 와이어(chat-channels-and-tell 스펙 D15). commands.ts가 800줄 상한에 가까워 accountCommands.ts
  * 선례대로 따로 두고 clientCommandSchema에는 variant 이름만 나열해 등록한다.
  *
  * - `chat:message` — 방 채팅(말·외침·표현). 채널로 발화 대상 범위를 지목한다.
- * - `chat:emote` — 감정표현 별칭과 선택적 대상·부가 텍스트.
+ * - `chat:action` — 감정표현 정규 동사(허용 목록)와 선택적 대상 질의·서수·부사 원문. target은 서버가 방에서
+ *   해석할 질의일 뿐 표시에 쓰지 않는다(social-actions-and-world-notices D3).
  * - `chat:global` — 전역 채널(잡담·환호). 게이트·비용·응답이 있어 방 채팅과 명령을 나눈다(D1).
  * - `chat:tell`·`chat:reply` — 개인 채널(이야기·대답).
  * - `chat:ignore` — 접속 단위 개인 거부 목록(듣기거부). target을 생략하면 목록 조회다.
  */
-
-/**
- * 감정표현 별칭(emote)의 상한 — 인바운드 chat:emote 전용이라 아웃바운드와 공유하지 않고 여기 둔다.
- * text·target 상한은 아웃바운드 chat:said와 공유하므로 payloads.ts(CHAT_TEXT_MAX·CHAT_TARGET_MAX)에
- * 단일 출처를 둔다. 프레임 상한(MAX_FRAME_BYTES)은 프레임 전체만 막으므로 전파 대상 필드는 필드 단위
- * 상한을 둔다(DoS 방어 floor).
- */
-export const CHAT_EMOTE_MAX = 64
 
 // 전파 대상 본문·대상 이름 — 필드 단위 상한을 한 곳에 둔다(zod 스키마는 불변이라 공유해도 된다).
 const chatText = z.string().min(1).max(CHAT_TEXT_MAX)
@@ -35,16 +29,21 @@ export const chatMessageCommandSchema = z.strictObject({
   id: z.string().optional(),
 })
 
-// 감정표현 — emote 별칭(값 검증은 E7 — Open Q4). target은 대상 캐릭터(선택). text는 선택적 부가 텍스트.
-// freeTextPayloadSchema.shape를 spread하지 않는다 — 그 shape의 text는 필수라 "선택적 부가 text"
-// 의도와 충돌한다. 따라서 text를 optional로 직접 선언한다. 세 자유 텍스트 필드에 상한을 둔다(전파 대상).
-export const chatEmoteCommandSchema = z.strictObject({
-  type: z.literal('chat:emote'),
-  emote: z.string().min(1).max(CHAT_EMOTE_MAX),
-  target: z.string().min(1).max(CHAT_TARGET_MAX).optional(),
-  text: chatText.optional(),
-  id: z.string().optional(),
-})
+// 감정표현 — action은 40개 정규 동사 enum(D1). target은 대상 질의, ordinal은 같은 이름 중 몇 번째(1부터),
+// text는 동사 앞 원문 전체(부사 원문). 서수만 있고 대상이 없는 프레임은 뜻이 없어 거부한다.
+export const chatActionCommandSchema = z
+  .strictObject({
+    type: z.literal('chat:action'),
+    action: socialActionSchema,
+    target: z.string().min(1).max(CHAT_TARGET_MAX).optional(),
+    ordinal: z.int().min(1).optional(),
+    text: chatText.optional(),
+    id: z.string().optional(),
+  })
+  .refine((c) => c.ordinal === undefined || c.target !== undefined, {
+    path: ['ordinal'],
+    message: 'chat:action.ordinal은 target과 함께만 실을 수 있다',
+  })
 
 // 전역 채널 — 잡담(broadcast)·환호(cheer). 레벨·침묵·HP 비용 판정은 서버가 한다(D1·D2).
 export const chatGlobalCommandSchema = z.strictObject({

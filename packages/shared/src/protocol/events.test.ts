@@ -290,7 +290,7 @@ describe('serverEventSchema (server→client 봉투)', () => {
     it('target 없이도 통과한다', () => {
       const parsed = serverEventSchema.safeParse({
         type: 'chat:said',
-        channel: 'emote',
+        channel: 'pose',
         speakerCharacterId: 'char-1',
         speakerName: '가람',
         text: '웃는다',

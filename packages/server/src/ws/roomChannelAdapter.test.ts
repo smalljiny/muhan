@@ -90,7 +90,7 @@ describe('createRoomChannelAdapter', () => {
     const ctx: ChannelDeliveryContext = {
       speaker,
       speakerName: '가람',
-      channel: 'emote',
+      channel: 'pose',
       text: '인사',
       target: 'char-2',
     }

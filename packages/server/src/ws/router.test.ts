@@ -360,7 +360,7 @@ describe('dispatch', () => {
 
   describe('chat variant 통합 (레지스트리 엔트리 ↔ 스키마 variant 일치)', () => {
     // 등록 type에 스키마 variant가 없으면 safeParse가 매칭 실패해 영구 bad_payload로 떨어진다.
-    // 이 스펙은 chat:message·chat:emote가 스키마·레지스트리 양쪽에 함께 반영됐음을 dispatch 경로로 고정한다.
+    // 이 스펙은 chat:message가 스키마·레지스트리 양쪽에 함께 반영됐음을 dispatch 경로로 고정한다.
     // 화자 이름 리졸버를 주입해야 발화가 전달된다(미주입 조립은 이름 출처가 없어 전달하지 않는다).
     const chatDeps = { chat: { resolveSpeakerName: () => '가람' } }
 
@@ -385,7 +385,7 @@ describe('dispatch', () => {
       })
     })
 
-    it('chat:emote가 handled로 디스패치되고 channel=emote로 핸드오프된다', () => {
+    it('삭제된 chat:emote는 레지스트리에 없어 unknown_type으로 거부되고 전달하지 않는다', () => {
       const deliver = vi.fn()
       const registry = createCommandRegistry({ deliver }, chatDeps)
       const result = dispatch(
@@ -394,14 +394,9 @@ describe('dispatch', () => {
         testActor,
         testPermission,
       )
-      expect(result.outcome).toBe('handled')
-      expect(result.events).toEqual([])
-      expect(deliver).toHaveBeenCalledWith({
-        speaker: testActor,
-        speakerName: '가람',
-        channel: 'emote',
-        text: '웃음',
-      })
+      expect(result.outcome).toBe('rejected')
+      expect(result.events[0]).toMatchObject({ type: 'error', code: 'unknown_type' })
+      expect(deliver).not.toHaveBeenCalled()
     })
 
     it('chat deps가 없으면 chat:message는 handled지만 이름 출처가 없어 전달하지 않는다', () => {

@@ -60,7 +60,6 @@ describe('chatSaidParts — 채널 머리말', () => {
     ['say', '말'],
     ['yell', '외침'],
     ['pose', '표현'],
-    ['emote', '감정'],
     ['broadcast', '잡담'],
     ['cheer', '환호'],
   ]

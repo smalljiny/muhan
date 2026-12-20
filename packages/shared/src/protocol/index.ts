@@ -65,7 +65,7 @@ export {
 } from './accountEvents.js'
 export {
   chatMessageCommandSchema,
-  chatEmoteCommandSchema,
+  chatActionCommandSchema,
   chatGlobalCommandSchema,
   chatTellCommandSchema,
   chatReplyCommandSchema,
@@ -78,6 +78,7 @@ export {
   chatToldEventSchema,
   chatIgnoreListEventSchema,
   chatIgnoreChangedEventSchema,
+  chatActedEventSchema,
 } from './chatEvents.js'
 export {
   SOCIAL_ACTION_VERBS,

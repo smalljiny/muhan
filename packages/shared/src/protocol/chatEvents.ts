@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { CHARACTER_NAME_MAX, CHAT_TARGET_MAX, CHAT_TEXT_MAX } from './payloads.js'
 import { containsForbiddenChatChars, containsForbiddenNameChars } from './chatText.js'
+import { socialActionSchema } from './socialActions.js'
 
 /**
  * 채팅 이벤트 와이어(chat-channels-and-tell 스펙 D15). events.ts가 800줄 상한에 가까워 accountEvents.ts
@@ -10,6 +11,7 @@ import { containsForbiddenChatChars, containsForbiddenNameChars } from './chatTe
  * - `chat:yellEchoed` — 외침의 인접 방 1홉 익명 전파(D6).
  * - `chat:tellSent`·`chat:told` — 이야기·대답의 발신자 확인과 대상 수신(D8 가림).
  * - `chat:ignoreList`·`chat:ignoreChanged` — 듣기거부 목록 조회와 토글 결과.
+ * - `chat:acted` — 감정표현 결과의 시점별 통지(social-actions-and-world-notices §3.2).
  *
  * 모두 상태 통지라 correlationId를 싣지 않는다(거부만 error로 상관 키를 반향한다).
  */
@@ -46,7 +48,7 @@ function characterNameSchema(field: string) {
 export const chatSaidEventSchema = z
   .strictObject({
     type: z.literal('chat:said'),
-    channel: z.enum(['say', 'yell', 'pose', 'emote', 'broadcast', 'cheer']),
+    channel: z.enum(['say', 'yell', 'pose', 'broadcast', 'cheer']),
     speakerCharacterId: z.string().min(1).nullable(),
     speakerName: characterNameSchema('chat:said.speakerName').nullable(),
     text: chatTextSchema('chat:said.text'),
@@ -98,3 +100,43 @@ export const chatIgnoreChangedEventSchema = z.strictObject({
   name: characterNameSchema('chat:ignoreChanged.name'),
   change: z.enum(['added', 'removed']),
 })
+
+// 감정표현 결과 — 행위자 방 점유자에게 시점별로 보낸다. 대상 이름은 서버가 방에서 해석한 표시 이름만 싣는다
+// (D3). 행위자·플레이어 대상이 수신자에게 투명이면 이름을 null로 싣고, 몬스터 대상 이름은 null이 아니다.
+// modifier는 사용자 부사 원문이며, 없으면 클라이언트가 갈래의 기본 부사를 쓴다.
+export const chatActedEventSchema = z
+  .strictObject({
+    type: z.literal('chat:acted'),
+    action: socialActionSchema,
+    perspective: z.enum(['actor', 'target', 'observer']),
+    actorCharacterId: z.string().min(1).nullable(),
+    actorName: characterNameSchema('chat:acted.actorName').nullable(),
+    target: z
+      .discriminatedUnion('kind', [
+        z.strictObject({
+          kind: z.literal('player'),
+          name: characterNameSchema('chat:acted.target.name').nullable(),
+        }),
+        z.strictObject({
+          kind: z.literal('creature'),
+          name: z
+            .string()
+            .min(1)
+            .max(CHAT_TARGET_MAX)
+            .refine((n) => !containsForbiddenChatChars(n), {
+              message:
+                'chat:acted.target.name은 제어문자·양방향 서식 문자·줄·문단 구분자·보이지 않는 문자를 담을 수 없다',
+            }),
+        }),
+      ])
+      .optional(),
+    modifier: chatTextSchema('chat:acted.modifier').optional(),
+  })
+  .refine((e) => (e.actorCharacterId === null) === (e.actorName === null), {
+    path: ['actorName'],
+    message: 'actorCharacterId·actorName은 함께 null이거나 함께 문자열이어야 한다',
+  })
+  .refine((e) => e.perspective !== 'actor' || e.actorName !== null, {
+    path: ['actorName'],
+    message: 'actor 시점의 chat:acted는 행위자 이름을 실어야 한다',
+  })
