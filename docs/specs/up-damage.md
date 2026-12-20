@@ -17,6 +17,7 @@
 | 유효 최대치 래퍼(`resolveEffectiveHpMax`·`resolveEffectiveMpMax`)와 소비처 | [stats-core](stats-core.md) |
 | 오프라인 타이머 보정·저장 정책 | [persistence](persistence.md), [save-policy](save-policy.md), [live-world-foundation](live-world-foundation.md) |
 | 골든 fixture 관례 | [golden-fixture-harness](golden-fixture-harness.md) |
+| 같은 뼈대를 쓰는 직업 자기 강화 기술 다섯 개(영속 엔트리 `selfBuffs`·만료 루틴 공유) | [class-skills](class-skills.md) |
 | 용어(잠력격발·무적·초인) | [glossary](../glossary.md) |
 
 효과 요약은 다음과 같다.
@@ -88,7 +89,7 @@ upDmg: z
 |---|---|
 | `packages/server/src/combat/upDmg.ts` | 순수 판정. `canUseUpDmg`(class ≥ 9), `upDmgChance`, `upDmgSucceeds`, `upDmgWaitMessage`, 거부 문구 상수, `createUpDmgRng(mrand)`(굴림 seam, 생성 시 굴리지 않음) |
 | `packages/server/src/ws/handlers/upDmg.ts` | `createUpDmgHandler` — `combat:upDmg` 핸들러 |
-| `packages/server/src/ws/upDmgExpiry.ts` | `createUpDmgExpiry` — 플레이어 한 명의 정리 전 만료값을 정리하는 **만료 정리 루틴**. 결과 `'none'`·`'expired'`·`'failed'` |
+| `packages/server/src/ws/upDmgExpiry.ts` | `createUpDmgExpiry` — 플레이어 한 명의 정리 전 만료값을 정리하는 **만료 정리 루틴**. 결과 `'none'`·`'expired'`·`'failed'`. 잠력격발과 직업 자기 강화 기술 다섯 개(`selfBuffs`)를 함께 정리한다(아래 "만료 루틴"). 대상 수집·정리·이벤트 매핑의 순수 함수는 `ws/timedSkillExpiry.ts` |
 | `packages/server/src/ws/upDmgExpiryWiring.ts` | `createUpDmgExpiryHandler` — 1Hz 슬롯 처리기. 틱당 `now`를 1회 읽고 라이브 플레이어를 순회해 루틴을 부른다 |
 | `packages/server/src/world/upDmgExpiryBinding.ts` | `createUpDmgExpiryBinding` — 전용 지연 바인딩 슬롯(`name: 'upDmgExpiry'`, 1Hz). 바인딩 전 no-op, `bind`는 1회만 허용(2회째는 throw), `slot` 참조는 바인딩 전후로 같다 |
 | `packages/server/src/ws/upDmgWiring.ts` | `assembleUpDmg` — 루틴을 1회 만들어 슬롯 처리기와 명령 deps에 같은 참조로 싣는다 |
@@ -127,7 +128,7 @@ upDmg: z
 4. **사용 중**(`:216-219`): `isUpDmgActive`이면 `"당신은 지금 잠력격발을 사용중입니다."`.
 5. **대기**(검사 `:224`, 문구 `:225-226`): `upDmg != null && now < readyAt`이면 남은 초 `r = readyAt - now`로 `"${trunc(r/60)}분 ${pad2(r%60)}초 기다리세요."`. 공용 대기 문구 헬퍼와 초 형식이 달라 쓰지 않는다.
 6. 3~5단계 거부는 만료 우선 정리 이후의 문서를 바꾸지 않고 굴리지 않으며 대기를 소모하지 않는다. 응답은 `error` 1개다. 마나 소모, 실명·전투·침묵 검사, 은신 해제는 없다.
-7. **굴림**(성공률 `:230`, 굴림 `:232`): `chance = min(85, trunc((level+3)/4)*20 + bonusOf(stats[dexterity]))`, `rng(1,100) <= chance`면 성공. dex는 기본 스탯이고 실명 상한은 없다.
+7. **굴림**(성공률 `:230`, 굴림 `:232`): `chance = min(85, trunc((level+3)/4)*20 + bonusOf(effectiveStatsAt(character, now)[dexterity]))`, `rng(1,100) <= chance`면 성공. dex는 **유효 민첩**이다 — 원본이 그 시점의 능력치 필드를 읽으므로 활보법 중에는 민첩 +15가 성공률에 들어간다([class-skills](class-skills.md) D7). 실명 상한은 없다.
 
 **성공** (`:233-243`)
 
@@ -161,7 +162,7 @@ upDmg: z
 
 오라클 근거는 `player.c:380-390`(`update_ply`)이다. 만료되면 PUPDMG·pdice·hpmax·mpmax를 되돌리고 hpcur·mpcur는 건드리지 않는다. 포트는 투영 모델이라 `until`을 null로 쓰는 것이 곧 해제이고, 그 값이 "처리함" 표시를 겸한다. 루틴은 상태를 갖지 않는다(로그 억제용 연속 실패 수만 예외).
 
-대상은 `upDmg?.until != null && now > until`인 라이브 캐릭터다. 최종 문서 하나를 만들어 모든 단계에 쓴다.
+대상은 `upDmg` 또는 `selfBuffs`의 어느 엔트리든 `until != null && now > until`인 라이브 캐릭터다. 이 루틴이 잠력격발과 직업 자기 강화 기술 다섯 개([class-skills](class-skills.md))를 함께 정리한다(원본 `update_ply`가 한 함수에서 차례로 처리하는 것과 같다). 같은 틱에 만료된 효과들은 최종 문서 하나·재조립 1회로 정리한다. 최종 문서 하나를 만들어 모든 단계에 쓴다. 아래 표의 `upDmg`·(e) 만료 이벤트는 만료된 효과마다 적용되며, 활성 엔트리와 이미 꺼진 엔트리는 그대로 둔다.
 
 | 단계 | 내용 |
 |---|---|
@@ -169,8 +170,8 @@ upDmg: z
 | (b) 재조립 | 등록된 전투상태가 있으면 최종 문서를 담은 라이브 값으로 `refreshCombatState`를 불러 PUPDMG가 꺼진 flags로 다시 조립·등록한다 |
 | (c) register | 최종 문서로 라이브 `register`. **만료 확정** 시점이며, 이후 라이브 `until`이 null이라 다음 호출은 이 캐릭터를 처리하지 않는다 |
 | (d) 마킹 | 같은 최종 문서로 `markCharacterDirty` |
-| (e) 만료 이벤트 | 본인에게 `combat:upDmgExpired` |
-| (f) 스탯 | 본인에게 `characterStatsEvent(최종 문서, now)`(줄어든 최대치) |
+| (e) 만료 이벤트 | 본인에게 만료된 효과마다 원본 순서(활보법 → 기공집결 → 잠력격발 → 살기충전 → 참선 → 신원법)로 `combat:upDmgExpired` 또는 `skill:selfBuffExpired{skill}`. 효과별로 `isolateCall`로 격리해 한 효과의 송신 실패가 다른 효과의 통지를 막지 않는다 |
+| (f) 스탯 | 본인에게 `characterStatsEvent(최종 문서, now)`(줄어든 최대치·유효 능력치) 1개 |
 
 실패 경계는 다음과 같다.
 
@@ -178,7 +179,7 @@ upDmg: z
 - **오류 로그 억제**: 캐릭터별 연속 실패 수를 세어 첫 실패와 이후 60회마다 1번만 error 로그를 남긴다(`step: 'rebuild'`, `consecutiveFailures`). 재시도는 억제하지 않는다. `'failed'`가 아닌 결과(확정·대상 아님·라이브 미등록)에서 카운트를 지우고, 매 호출 첫머리에 라이브에서 빠진 캐릭터의 카운트를 쓸어 낸다.
 - **(c)** 는 Map 교체라 실패를 가정하지 않는다.
 - **(d)** 는 던지지 않는다는 기존 계약에 기댄다. 던지면 로그를 남기고 (e)·(f)를 이어 간다(만료는 (c)에서 확정됐으므로 재시도하지 않는다).
-- **(e)·(f)** 는 각각 `isolateCall`로 격리해 한쪽이 던져도 다른 쪽 송신이 호출된다. 재전송하지 않는다.
+- **(e)·(f)** 는 각각 `isolateCall`로 격리해 한쪽이 던져도 다른 쪽 송신이 호출된다. (e)는 효과별로도 격리한다. 재전송하지 않는다.
 - 슬롯 처리기가 플레이어 단위로 예외를 다시 격리하고(한 플레이어의 실패가 다른 플레이어 처리를 막지 않음), 슬롯 전체 예외는 `WorldClock.onTick`이 슬롯 단위로 격리한다. 틱 시각 읽기·라이브 순회가 실패하면 그 틱을 건너뛴다.
 
 ### 1Hz 슬롯 등록 순서
@@ -191,7 +192,7 @@ upDmg: z
 
 ### 명령과 슬롯의 루틴 공유
 
-`assembleUpDmg`가 만료 정리 루틴을 **1회** 만들어 슬롯 처리기(`bindUpDmgExpiry`)와 명령 deps(`upDmgExpiry`)에 같은 참조로 싣는다. 같은 참조여야 같은 만료를 두 경로가 따로 처리하지 않는다. 라이브 `until`이 null로 확정되면 이후 슬롯은 같은 만료를 다시 처리하지 않으므로, 만료 1건당 통지 시도는 만료 이벤트·`character:stats` 각 1회다. 재시전에서는 명령이 판정 전에 먼저 이전 효과를 정리·통지한다. 이 루틴을 부르는 곳은 슬롯과 명령 핸들러뿐이다. 진입 경로와 세션 종료 경로는 정리하지 않는다.
+`assembleUpDmg`가 만료 정리 루틴을 **1회** 만들어 슬롯 처리기(`bindUpDmgExpiry`)와 명령 deps(`upDmgExpiry`)에 같은 참조로 싣는다. 같은 참조여야 같은 만료를 두 경로가 따로 처리하지 않는다. 라이브 `until`이 null로 확정되면 이후 슬롯은 같은 만료를 다시 처리하지 않으므로, 만료 1건당 통지 시도는 만료 이벤트·`character:stats` 각 1회다. 재시전에서는 명령이 판정 전에 먼저 이전 효과를 정리·통지한다. 이 루틴을 부르는 곳은 슬롯과 명령 핸들러(잠력격발·직업 자기 강화 기술)뿐이다. 그래서 잠력격발 명령의 만료 우선 정리도 다섯 기술의 정리 전 만료값을 함께 정리한다. 진입 경로와 세션 종료 경로는 정리하지 않는다.
 
 ### 해제: 연마와 downLevel
 
@@ -228,7 +229,7 @@ upDmg: z
 
 ### 원본과 다른 점
 
-- 만료 해상도: 원본 `update_ply`는 20초 주기라 효과가 120~140초(`update.c:49·102`) 유지된다. 포트는 1Hz와 `now <= until` 투영이라 정확히 121초째에 꺼진다.
+- 만료 해상도: 원본 `update_ply`는 20초 주기라 효과가 120~140초(`update.c:49·102`) 유지된다. 직업 자기 강화 기술 다섯 개도 같은 루틴이라 같은 차이가 있다([class-skills](class-skills.md)). 포트는 1Hz와 `now <= until` 투영이라 정확히 121초째에 꺼진다.
 - 만료 통지는 퇴장 경로가 아니라 접속 뒤 첫 슬롯이 보낸다(원본 `uninit_ply`는 `update_ply`를 불러 `player.c:325` 퇴장 직전에 처리한다).
 - 원본은 만료(`player.c:380-390`)를 재생(`:603`) 앞에서 처리하고, 포트도 만료 → 몬스터 라운드 → 재생·DoT 순이다. 원본의 몬스터 라운드와 `update_ply`의 상대 순서는 맞추지 않는다.
 - 사망 시 원본 `down_level`은 PUPDMG를 풀지만 포트는 레벨을 유지하므로 풀지 않는다.

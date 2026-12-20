@@ -15,6 +15,8 @@ import { INDEFINITE_UNTIL } from '../combat/statusEffects.js'
  *  - `hidden.until`(값이 객체일 때만 — `null`은 꺼짐이라 그대로 싣는다).
  *  - `upDmg.until`(null이 아닐 때만 — `null`은 꺼짐)과 `upDmg.readyAt`(값이 객체일 때만 — `upDmg: null`은
  *    그대로 싣는다). 잠력격발의 잔여 효과·재사용 대기를 보존한다.
+ *  - `selfBuffs`의 엔트리마다 `until`(null이 아닐 때만 — `null`은 꺼짐)과 `readyAt`. 자기 강화 기술의
+ *    잔여 효과·재사용 대기를 `upDmg`와 같은 규칙으로 보존한다.
  *  - `trapPrepare.readyAt`(값이 객체일 때만 — `trapPrepare: null`은 그대로 싣는다). 경계 대기를 보존한다.
  *
  * ## 비대상
@@ -32,7 +34,7 @@ import { INDEFINITE_UNTIL } from '../combat/statusEffects.js'
  *
  * ## 불변성·optional 키 형태 보존
  * 입력을 바꾸지 않고 새 객체를 돌려준다. 이동한 컨테이너와 엔트리는 새 참조다. 원본에 없는 키는 결과에도
- * 만들지 않는다 — `buffs`·`statusEffects`·`hidden`·`upDmg`·`trapPrepare` 키가 없으면 결과에도 없고, 값이 `undefined`인 엔트리
+ * 만들지 않는다 — `buffs`·`statusEffects`·`hidden`·`upDmg`·`selfBuffs`·`trapPrepare` 키가 없으면 결과에도 없고, 값이 `undefined`인 엔트리
  * 키도 만들지 않는다(`world/markCharacterDirty.ts`의 optional 키 규약과 같다).
  *
  * ## 의존 방향 — 연결 계층만 소비한다
@@ -44,6 +46,8 @@ import { INDEFINITE_UNTIL } from '../combat/statusEffects.js'
 type Buffs = NonNullable<Character['buffs']>
 type StatusEffects = NonNullable<Character['statusEffects']>
 type StatusEffectName = keyof StatusEffects
+type SelfBuffs = NonNullable<Character['selfBuffs']>
+type SelfBuffEntry = NonNullable<SelfBuffs[keyof SelfBuffs]>
 
 /** 센티널이 아닌 `until`이 밀려 닿을 수 있는 상한 — 센티널 바로 아래 값이다. */
 const MAX_FINITE_UNTIL = INDEFINITE_UNTIL - 1
@@ -59,6 +63,26 @@ function shiftBuffs(buffs: Buffs, delta: number): Buffs {
   for (const [spellNo, entry] of Object.entries(buffs)) {
     if (entry !== undefined)
       entries.push([spellNo, { ...entry, until: shiftUntil(entry.until, delta) }])
+  }
+  return Object.fromEntries(entries)
+}
+
+/**
+ * selfBuffs 컨테이너의 엔트리마다 `until`(null 제외)·`readyAt`을 민 새 컨테이너를 만든다.
+ * 값이 undefined인 엔트리 키는 만들지 않는다.
+ */
+function shiftSelfBuffs(selfBuffs: SelfBuffs, delta: number): SelfBuffs {
+  const entries: [string, SelfBuffEntry][] = []
+  for (const [skill, entry] of Object.entries(selfBuffs)) {
+    if (entry !== undefined) {
+      entries.push([
+        skill,
+        {
+          until: entry.until === null ? null : shiftUntil(entry.until, delta),
+          readyAt: shiftUntil(entry.readyAt, delta),
+        },
+      ])
+    }
   }
   return Object.fromEntries(entries)
 }
@@ -114,7 +138,7 @@ function shiftStatusEffects(effects: StatusEffects, delta: number): StatusEffect
 }
 
 /**
- * `character`의 영속 만료 타이머(buffs·statusEffects 5종·hidden·upDmg·trapPrepare)를 `delta`만큼 민 새 `Character`를 돌려준다.
+ * `character`의 영속 만료 타이머(buffs·statusEffects 5종·hidden·upDmg·selfBuffs·trapPrepare)를 `delta`만큼 민 새 `Character`를 돌려준다.
  * 대상·비대상·센티널 규칙은 파일 상단 참조. 입력은 바꾸지 않는다.
  * `delta`가 양의 정수가 아니면(0·음수·소수·NaN) 타이머를 밀지 않고 입력과 같은 내용을 돌려준다 —
  * 호출자 분기가 빠져도 `until`이 음수·소수가 되어 스키마를 어기는 일이 없게 하는 방어다.
@@ -138,6 +162,10 @@ export function shiftCharacterTimers(character: Character, delta: number): Chara
         until: character.upDmg.until === null ? null : shiftUntil(character.upDmg.until, delta),
         readyAt: shiftUntil(character.upDmg.readyAt, delta),
       },
+    }),
+    // selfBuffs — 키가 없으면 만들지 않는다. 엔트리마다 upDmg와 같은 규칙(until null은 그대로)으로 민다.
+    ...(character.selfBuffs !== undefined && {
+      selfBuffs: shiftSelfBuffs(character.selfBuffs, delta),
     }),
     // trapPrepare — 키가 없으면 만들지 않고, null은 위 spread가 이미 실었다. active는 그대로 두고 readyAt만 민다.
     ...(character.trapPrepare != null && {

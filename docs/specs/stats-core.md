@@ -65,6 +65,25 @@ resolver 5종이 읽는 필드의 합집합. 각 필드는 이미 합성된 유�
 
 `effectiveStat(base, modifiers[])`는 `base + Σ modifiers.delta`의 순수 가산이며 clamp를 넣지 않는다 — `[3, 18]` 같은 상한은 상위 계층 책임이고, 이 계층은 버프가 유효값을 18 초과로 밀 수 있어야 한다. `StatModifier`는 `{ source, stat, delta }`이며, `stat`은 소비자가 stat별 modifier를 선별할 때 쓰는 메타데이터다 — `effectiveStat` 자체는 stat-agnostic이라 이 필드를 읽지 않는다(소비자가 prefilter하는 계약).
 
+### 유효 능력치 (직업 자기 강화 기술)
+
+`effectiveStat`의 첫 소비자는 직업 자기 강화 기술 다섯 개([class-skills](class-skills.md))다. 영속 `stats`는 base만 담고, 활성 기술의 가산을 읽는 시점에 파생해 **유효 능력치**로 쓴다(저장하지 않는다). 가산 표는 `shared/src/progression/selfBuffs.ts`의 `SELF_BUFF_RULES` 하나이고 모디파이어의 `source`는 `selfBuff:<skill>`이다.
+
+| 가산 | 기술 |
+|---|---|
+| 민첩 +15 | 활보법 |
+| 신앙심 +5 | 신원법 |
+| 힘 +3 | 기공집결 |
+| 지식 +3 | 참선 |
+| (THAC0 −3, 능력치 아님) | 살기충전 — `computeThaco` 클램프 뒤에 더한다 |
+
+진입점은 둘이다.
+
+- **`effectiveStatsAt(character, now)`** — `isSelfBuffActive`로 활성 기술을 골라 base 5-튜플에 stat별로 더한 **새** 튜플을 돌려준다(활성 기술이 없어도 base와 같은 값의 새 배열, 입력 불변). 시각이 있는 규칙 지점과 표시(`character:stats`·`progress:trained`의 `stats`)가 쓴다.
+- **`selfBuffStatModifiersFromFlags(flags)`·`effectiveStatFromFlags`**(server `combat/selfBuffModifiers.ts`) — 시각을 읽지 않는 전투 조립 경로(`buildStatContext`·`toPlayerCombatState`)가 `projectBuffFlags`가 세운 비트에서 가산을 고른다. 두 경로의 활성 판정은 같은 함수(`isSelfBuffActive`)다.
+
+`effectiveStat`은 clamp가 없어 활보법 중 민첩이 18을 넘을 수 있고, 조회 표(`bonusOf`)가 `[0,63]`으로 clamp한다. resolver 산술은 바뀌지 않고 입력 context의 `effective*` 값만 달라진다. 능력치 성장(레벨업·승급·약병 +1)은 base `stats`에 쓰고 유효값을 쓰지 않는다. 맷집은 다섯 기술이 바꾸지 않으므로 base를 그대로 읽는다.
+
 ### 파생 resolver 5종
 
 산술 기준의 위치가 두 모델로 나뉜다:

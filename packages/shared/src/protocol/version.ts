@@ -11,5 +11,8 @@
  * 채팅 명령(chat:global·chat:tell·chat:reply·chat:ignore)과 외침 전파·이야기·듣기거부 이벤트, chat:said 채널
  * pose·cheer. 와이어를 바꾸는 병행 토픽과 겹치면 나중에 병합하는 쪽이 develop을 병합한 뒤 병합 직전 develop
  * 값 + 1로 다시 번호를 매긴다(D13).
+ * 48 — class-self-buff-skills: skill: 네임스페이스의 자기 강화 기술 명령(skill:selfBuff)과 본인 결과·관찰자·
+ * 만료 이벤트(skill:selfBuffResult·skill:selfBuffObserved·skill:selfBuffExpired). 병합 직전 develop 값(47) + 1이며,
+ * develop이 다시 앞서면 develop을 병합한 뒤 develop + 1로 다시 매긴다(D14).
  */
-export const PROTOCOL_VERSION = 47
+export const PROTOCOL_VERSION = 48

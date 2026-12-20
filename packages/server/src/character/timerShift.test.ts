@@ -248,6 +248,79 @@ describe('shiftCharacterTimers', () => {
     })
   })
 
+  describe('selfBuffs', () => {
+    it('엔트리마다 until·readyAt을 delta만큼 민다', () => {
+      const character = makeCharacter({
+        selfBuffs: {
+          haste: { until: 1_120, readyAt: 1_600 },
+          meditate: { until: 1_210, readyAt: 1_700 },
+        },
+      })
+
+      const result = shiftCharacterTimers(character, 1_000)
+
+      expect(result.selfBuffs).toEqual({
+        haste: { until: 2_120, readyAt: 2_600 },
+        meditate: { until: 2_210, readyAt: 2_700 },
+      })
+    })
+
+    it('until이 null(꺼짐)이면 null을 유지하고 readyAt만 민다', () => {
+      const character = makeCharacter({ selfBuffs: { pray: { until: null, readyAt: 2_200 } } })
+
+      const result = shiftCharacterTimers(character, 1_000)
+
+      expect(result.selfBuffs).toEqual({ pray: { until: null, readyAt: 3_200 } })
+    })
+
+    it('키가 없으면 결과에도 키를 만들지 않는다', () => {
+      const character = makeCharacter()
+      expect('selfBuffs' in character).toBe(false)
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect('selfBuffs' in result).toBe(false)
+    })
+
+    it('없는 엔트리는 만들지 않는다(빈 객체·undefined 엔트리 포함)', () => {
+      const empty = shiftCharacterTimers(makeCharacter({ selfBuffs: {} }), DELTA)
+      expect(empty.selfBuffs).toEqual({})
+
+      const sparse = shiftCharacterTimers(
+        makeCharacter({ selfBuffs: { power: { until: 10, readyAt: 20 }, haste: undefined } }),
+        DELTA,
+      )
+      expect(Object.keys(sparse.selfBuffs ?? {})).toEqual(['power'])
+    })
+
+    it('입력을 바꾸지 않고 컨테이너·엔트리 모두 새 참조를 돌려준다', () => {
+      const character = makeCharacter({
+        selfBuffs: { accurate: { until: 1_120, readyAt: 1_700 } },
+      })
+      const before = structuredClone(character)
+
+      const result = shiftCharacterTimers(character, 1_000)
+
+      expect(character).toEqual(before)
+      expect(result.selfBuffs).not.toBe(character.selfBuffs)
+      expect(result.selfBuffs?.accurate).not.toBe(character.selfBuffs?.accurate)
+    })
+
+    it('미래 readyAt도 하한 클램프(MIN(t, ltime)) 없이 그대로 delta만큼 민다(D11)', () => {
+      // readyAt이 마지막 접속보다 훨씬 미래여도 깎지 않는다 — 원본 MIN 클램프를 옮기지 않는다.
+      const farFuture = LAST_SEEN + 100_000
+      const character = makeCharacter({
+        selfBuffs: { haste: { until: null, readyAt: farFuture } },
+        lastSeenTick: LAST_SEEN,
+      })
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect(result.selfBuffs).toEqual({ haste: { until: null, readyAt: farFuture + DELTA } })
+      expect(() => characterSchema.parse(result)).not.toThrow()
+    })
+  })
+
   describe('trapPrepare', () => {
     it.each([true, false])('active %s — active는 두고 readyAt만 민다', (active) => {
       const character = makeCharacter({ trapPrepare: { active, readyAt: 1_015 } })

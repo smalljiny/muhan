@@ -1,0 +1,331 @@
+{
+  "fn": "self_buff_duration",
+  "oracle": {
+    "method": "manual",
+    "source": "command9.c:125-126·184·297-298·359-360·416-417",
+    "generatedAt": "2026-12-21T00:00:00.000Z",
+    "seed": null
+  },
+  "cases": [
+    {
+      "input": {
+        "skill": "haste",
+        "level": 1
+      },
+      "expected": 120,
+      "note": "haste L1 circle 1"
+    },
+    {
+      "input": {
+        "skill": "haste",
+        "level": 16
+      },
+      "expected": 120,
+      "note": "haste L16 circle 4"
+    },
+    {
+      "input": {
+        "skill": "haste",
+        "level": 17
+      },
+      "expected": 180,
+      "note": "haste L17 circle 5"
+    },
+    {
+      "input": {
+        "skill": "haste",
+        "level": 20
+      },
+      "expected": 180,
+      "note": "haste L20 circle 5"
+    },
+    {
+      "input": {
+        "skill": "haste",
+        "level": 21
+      },
+      "expected": 180,
+      "note": "haste L21 circle 6"
+    },
+    {
+      "input": {
+        "skill": "haste",
+        "level": 36
+      },
+      "expected": 180,
+      "note": "haste L36 circle 9"
+    },
+    {
+      "input": {
+        "skill": "haste",
+        "level": 37
+      },
+      "expected": 240,
+      "note": "haste L37 circle 10"
+    },
+    {
+      "input": {
+        "skill": "haste",
+        "level": 40
+      },
+      "expected": 240,
+      "note": "haste L40 circle 10"
+    },
+    {
+      "input": {
+        "skill": "pray",
+        "level": 1
+      },
+      "expected": 300,
+      "note": "pray L1 circle 1"
+    },
+    {
+      "input": {
+        "skill": "pray",
+        "level": 16
+      },
+      "expected": 300,
+      "note": "pray L16 circle 4"
+    },
+    {
+      "input": {
+        "skill": "pray",
+        "level": 17
+      },
+      "expected": 300,
+      "note": "pray L17 circle 5"
+    },
+    {
+      "input": {
+        "skill": "pray",
+        "level": 20
+      },
+      "expected": 300,
+      "note": "pray L20 circle 5"
+    },
+    {
+      "input": {
+        "skill": "pray",
+        "level": 21
+      },
+      "expected": 300,
+      "note": "pray L21 circle 6"
+    },
+    {
+      "input": {
+        "skill": "pray",
+        "level": 36
+      },
+      "expected": 300,
+      "note": "pray L36 circle 9"
+    },
+    {
+      "input": {
+        "skill": "pray",
+        "level": 37
+      },
+      "expected": 300,
+      "note": "pray L37 circle 10"
+    },
+    {
+      "input": {
+        "skill": "pray",
+        "level": 40
+      },
+      "expected": 300,
+      "note": "pray L40 circle 10"
+    },
+    {
+      "input": {
+        "skill": "power",
+        "level": 1
+      },
+      "expected": 120,
+      "note": "power L1 circle 1"
+    },
+    {
+      "input": {
+        "skill": "power",
+        "level": 16
+      },
+      "expected": 120,
+      "note": "power L16 circle 4"
+    },
+    {
+      "input": {
+        "skill": "power",
+        "level": 17
+      },
+      "expected": 180,
+      "note": "power L17 circle 5"
+    },
+    {
+      "input": {
+        "skill": "power",
+        "level": 20
+      },
+      "expected": 180,
+      "note": "power L20 circle 5"
+    },
+    {
+      "input": {
+        "skill": "power",
+        "level": 21
+      },
+      "expected": 180,
+      "note": "power L21 circle 6"
+    },
+    {
+      "input": {
+        "skill": "power",
+        "level": 36
+      },
+      "expected": 180,
+      "note": "power L36 circle 9"
+    },
+    {
+      "input": {
+        "skill": "power",
+        "level": 37
+      },
+      "expected": 240,
+      "note": "power L37 circle 10"
+    },
+    {
+      "input": {
+        "skill": "power",
+        "level": 40
+      },
+      "expected": 240,
+      "note": "power L40 circle 10"
+    },
+    {
+      "input": {
+        "skill": "accurate",
+        "level": 1
+      },
+      "expected": 150,
+      "note": "accurate L1 circle 1"
+    },
+    {
+      "input": {
+        "skill": "accurate",
+        "level": 16
+      },
+      "expected": 150,
+      "note": "accurate L16 circle 4"
+    },
+    {
+      "input": {
+        "skill": "accurate",
+        "level": 17
+      },
+      "expected": 210,
+      "note": "accurate L17 circle 5"
+    },
+    {
+      "input": {
+        "skill": "accurate",
+        "level": 20
+      },
+      "expected": 210,
+      "note": "accurate L20 circle 5"
+    },
+    {
+      "input": {
+        "skill": "accurate",
+        "level": 21
+      },
+      "expected": 210,
+      "note": "accurate L21 circle 6"
+    },
+    {
+      "input": {
+        "skill": "accurate",
+        "level": 36
+      },
+      "expected": 210,
+      "note": "accurate L36 circle 9"
+    },
+    {
+      "input": {
+        "skill": "accurate",
+        "level": 37
+      },
+      "expected": 270,
+      "note": "accurate L37 circle 10"
+    },
+    {
+      "input": {
+        "skill": "accurate",
+        "level": 40
+      },
+      "expected": 270,
+      "note": "accurate L40 circle 10"
+    },
+    {
+      "input": {
+        "skill": "meditate",
+        "level": 1
+      },
+      "expected": 150,
+      "note": "meditate L1 circle 1"
+    },
+    {
+      "input": {
+        "skill": "meditate",
+        "level": 16
+      },
+      "expected": 150,
+      "note": "meditate L16 circle 4"
+    },
+    {
+      "input": {
+        "skill": "meditate",
+        "level": 17
+      },
+      "expected": 210,
+      "note": "meditate L17 circle 5"
+    },
+    {
+      "input": {
+        "skill": "meditate",
+        "level": 20
+      },
+      "expected": 210,
+      "note": "meditate L20 circle 5"
+    },
+    {
+      "input": {
+        "skill": "meditate",
+        "level": 21
+      },
+      "expected": 210,
+      "note": "meditate L21 circle 6"
+    },
+    {
+      "input": {
+        "skill": "meditate",
+        "level": 36
+      },
+      "expected": 210,
+      "note": "meditate L36 circle 9"
+    },
+    {
+      "input": {
+        "skill": "meditate",
+        "level": 37
+      },
+      "expected": 270,
+      "note": "meditate L37 circle 10"
+    },
+    {
+      "input": {
+        "skill": "meditate",
+        "level": 40
+      },
+      "expected": 270,
+      "note": "meditate L40 circle 10"
+    }
+  ]
+}

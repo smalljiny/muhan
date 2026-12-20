@@ -13,6 +13,7 @@ import { resolveNoSpeakerName, type GameCommandDeps } from './router.js'
 import { createMoveDeps } from './moveWiring.js'
 import { assemblePrepareDeps, assemblePushDeps, assembleRecallDeps } from './movementCommandDeps.js'
 import { assembleQuitDeps, assembleSaveDeps } from './accountCommandDeps.js'
+import { assembleSelfBuffDeps } from './selfBuffDeps.js'
 
 /** 명령 deps 조립이 읽는 라이브 월드 묶음 필드. */
 export type CommandDepsWiring = Pick<
@@ -40,7 +41,7 @@ export type CommandDepsWiring = Pick<
 /**
  * 명령 레지스트리 deps를 조립한다.
  *
- * 채팅 화자 이름은 호출자가 넘기는 리졸버를 쓴다. 규칙 명령(move·train·study·teach·attack·cast·get·drop·dropGold·put·take·inventory·flee·hide·upDmg·options·
+ * 채팅 화자 이름은 호출자가 넘기는 리졸버를 쓴다. 규칙 명령(move·train·study·teach·attack·cast·get·drop·dropGold·put·take·inventory·flee·hide·upDmg·selfBuff·options·
  * 아이템 사용 — 시전·아이템 명령·이동 deps 조합, 문 명령 — 시전·아이템 명령 deps 조합,
  * 상점 명령 — 시전·아이템 명령 deps와 방 번호 리졸버 조합, 몬스터 상점 명령 — 시전·아이템 명령 deps와 아이템
  * 템플릿 인덱스 조합, 전수 명령 — 시전 deps의 부분집합, 정보 명령 — 시전 deps의 부분집합과 이동 deps의 게임 시각 조합)
@@ -100,6 +101,7 @@ export function buildGameCommandDeps(
     flee: wiring.fleeDeps,
     hide: wiring.hideDeps,
     upDmg: wiring.upDmgDeps,
+    selfBuff: assembleSelfBuffDeps(wiring.upDmgDeps),
     options: wiring.optionsDeps,
     recall: assembleRecallDeps(wiring.moveDeps, wiring.attackDeps),
     prepare: assemblePrepareDeps(wiring.moveDeps, wiring.attackDeps),

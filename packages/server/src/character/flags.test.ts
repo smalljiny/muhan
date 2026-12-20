@@ -31,8 +31,13 @@ const UNTIL = NOW + 100
 const STATUS_BITS = [16, 41, 42, 43, 44]
 /** resist 변환 소유 비트 — PRFIRE(30)·PRMAGI(32)·PRCOLD(36)·PSSHLD(38). */
 const RESIST_BITS = [30, 32, 36, 38]
-/** buff 변환 소유 비트 — PBLESS(0)·PINVIS(2)·PPROTE(8)·PLIGHT(17)·PDMAGI(20)·PDINVI(21)·PLEVIT(25)·PFLYSP(31)·PKNOWA(33)·PBRWAT(37)·PUPDMG(59). */
-const BUFF_BITS = [0, 2, 8, 17, 20, 21, 25, 31, 33, 37, 59]
+/**
+ * buff 변환 소유 비트 — PBLESS(0)·PINVIS(2)·PPROTE(8)·PLIGHT(17)·PHASTE(19)·PDMAGI(20)·PDINVI(21)·
+ * PPRAYD(22)·PLEVIT(25)·PFLYSP(31)·PKNOWA(33)·PBRWAT(37)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)·PUPDMG(59).
+ */
+const BUFF_BITS = [0, 2, 8, 17, 19, 20, 21, 22, 25, 31, 33, 37, 52, 53, 54, 59]
+/** 자기 강화 기술 비트 — PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(class-self-buff-skills D13). */
+const SELF_BUFF_BITS = [19, 22, 52, 53, 54]
 /** personality 변환 소유 비트 — PHIDDN(1)·PDMINV(10)·PWIMPY(14)·PCHAOS(28)·PFAMIL(55). */
 const PERSONALITY_BITS = [1, 10, 14, 28, 55]
 /** 비-타이머 성격 비트(은신 PHIDDN 제외) — PDMINV(10)·PWIMPY(14)·PCHAOS(28)·PFAMIL(55). */
@@ -107,9 +112,18 @@ function withUpDmg(base: Character): Character {
   return { ...base, upDmg: { until: UNTIL, readyAt: UNTIL + 1000 } }
 }
 
-/** buff 변환 입력 전부 — 타이머 10주문 + 잠력격발. */
+/** 자기 강화 기술 다섯 개를 UNTIL까지 활성화한 Character — buff 변환의 다섯 비트 입력(D13). */
+function withSelfBuffs(base: Character): Character {
+  const entry = { until: UNTIL, readyAt: UNTIL + 1000 }
+  return {
+    ...base,
+    selfBuffs: { haste: entry, pray: entry, power: entry, accurate: entry, meditate: entry },
+  }
+}
+
+/** buff 변환 입력 전부 — 타이머 10주문 + 잠력격발 + 자기 강화 기술 다섯 개. */
 function withAllBuffInputs(base: Character): Character {
-  return withUpDmg(withBuffs(base, BUFF_SPELL_NOS))
+  return withSelfBuffs(withUpDmg(withBuffs(base, BUFF_SPELL_NOS)))
 }
 
 /** 성격 플래그 5종을 전부 켠 Character(은신은 UNTIL까지 활성). */
@@ -127,7 +141,11 @@ function withAllPersonality(base: Character): Character {
 /** 네 출처를 전부 활성화한 Character — 활성화 집합의 단일 출처(케이스별 재조립 금지). */
 function makeAllActive(): Character {
   return withAllPersonality(
-    withUpDmg(withBuffs(withAllStatus(makeCharacter()), [...RESIST_SPELL_NOS, ...BUFF_SPELL_NOS])),
+    withSelfBuffs(
+      withUpDmg(
+        withBuffs(withAllStatus(makeCharacter()), [...RESIST_SPELL_NOS, ...BUFF_SPELL_NOS]),
+      ),
+    ),
   )
 }
 
@@ -217,10 +235,12 @@ describe('composeCharacterFlags — 비트 소유권 파티션', () => {
    * 카탈로그 전 주문의 버프 + 상태이상 5종을 동시에 켜 미열거 주문 등재까지 사정권에 넣는다.
    */
   it('카탈로그 전 주문 활성 시에도 세 변환의 생산 비트는 쌍마다 서로소다', () => {
-    const saturated = withUpDmg(
-      withBuffs(
-        withAllStatus(makeCharacter()),
-        SPELL_CATALOG.map((entry) => entry.spellNo),
+    const saturated = withSelfBuffs(
+      withUpDmg(
+        withBuffs(
+          withAllStatus(makeCharacter()),
+          SPELL_CATALOG.map((entry) => entry.spellNo),
+        ),
       ),
     )
     const status = new Set(setBits(projectStatusFlags(saturated, NOW)))
@@ -254,6 +274,20 @@ describe('composeCharacterFlags — PUPDMG(59)는 upDmg에서만 파생', () => 
   it('upDmg만 뺀 전체 활성: PUPDMG(59) 미세팅', () => {
     const hex = composeCharacterFlags({ ...makeAllActive(), upDmg: null }, NOW)
     expect(F_ISSET(hex, PUPDMG)).toBe(false)
+  })
+})
+
+// 자기 강화 기술 다섯 비트의 생산자는 projectBuffFlags(selfBuffs 입력) 단독이다(D13, PUPDMG 선례).
+describe('composeCharacterFlags — 자기 강화 비트는 selfBuffs에서만 파생', () => {
+  it('전체 활성: 다섯 비트 모두 포함', () => {
+    const hex = composeCharacterFlags(makeAllActive(), NOW)
+    expect(SELF_BUFF_BITS.filter((bit) => F_ISSET(hex, bit))).toEqual(SELF_BUFF_BITS)
+  })
+
+  it('selfBuffs만 뺀 전체 활성: 다섯 비트 미세팅', () => {
+    const { selfBuffs: _omitted, ...rest } = makeAllActive()
+    const hex = composeCharacterFlags(rest, NOW)
+    expect(SELF_BUFF_BITS.filter((bit) => F_ISSET(hex, bit))).toEqual([])
   })
 })
 

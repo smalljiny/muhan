@@ -18,6 +18,7 @@ import { interpretItemUseCommand } from './interpretItemUseCommand.js'
 import { interpretMerchantCommand } from './interpretMerchantCommand.js'
 import { interpretMovementCommand } from './interpretMovementCommand.js'
 import { interpretShopCommand } from './interpretShopCommand.js'
+import { interpretSkillCommand } from './interpretSkillCommand.js'
 import { interpretTeachCommand } from './interpretTeachCommand.js'
 import { resolveVerb } from './resolveVerb.js'
 import { SPEECH_VERB, tokenizeCommandLine, type ParsedCommandLine } from './tokenizeCommandLine.js'
@@ -65,6 +66,11 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['return_square', (parsed) => interpretMovementCommand('return_square', parsed)],
   ['prepare', (parsed) => interpretMovementCommand('prepare', parsed)],
   ['special', (parsed) => interpretMovementCommand('special', parsed)],
+  ['haste', (parsed) => interpretSkillCommand('haste', parsed)],
+  ['pray', (parsed) => interpretSkillCommand('pray', parsed)],
+  ['power', (parsed) => interpretSkillCommand('power', parsed)],
+  ['accurate', (parsed) => interpretSkillCommand('accurate', parsed)],
+  ['meditate', (parsed) => interpretSkillCommand('meditate', parsed)],
   ['quit', (parsed) => interpretAccountCommand('quit', parsed)],
   ['savegame', (parsed) => interpretAccountCommand('savegame', parsed)],
   ['set', (parsed) => interpretAccountCommand('set', parsed)],

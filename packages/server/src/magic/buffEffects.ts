@@ -1,4 +1,4 @@
-import { SPELL_NO, isUpDmgActive, type Character } from 'shared'
+import { SELF_BUFF_SKILLS, SPELL_NO, isSelfBuffActive, isUpDmgActive, type Character } from 'shared'
 import { hasFlag } from '../world/door.js'
 import {
   F_SET,
@@ -19,6 +19,7 @@ import {
   PUPDMG,
 } from '../world/hexFlags.js'
 import { RPMEXT } from '../world/roomFlags.js'
+import { SELF_BUFF_FLAG } from '../combat/selfBuffModifiers.js'
 import { isBuffActive, computeBuffDur, computeSpecialBuffDur, grantBuff, type BuffDurInput } from './spellDuration.js'
 import type { Caster } from './caster.js'
 import type { CastContext } from './castContext.js'
@@ -209,6 +210,7 @@ export const TIMED_BUFF_SPELLS: readonly number[] = [...TIMED_BUFF_META.keys()]
  * 각 주문이 활성이면 대응 P-flag(PBLESS/PPROTE/PINVIS/…)를 세팅한다. 만료 버프는 제외한다. 반환 hex는
  * F_ISSET로 읽을 수 있다(감지·비행·발광 등 라이브 상태 read 소비 관용 무파괴).
  * 활성 잠력격발(`upDmg`, `now <= until`)이면 PUPDMG(59)도 세팅한다(command9.c:235, #249).
+ * 활성 자기 강화 기술(`selfBuffs`)마다 PHASTE·PPRAYD·PPOWER·PSLAYE·PMEDIT를 세팅한다(class-self-buff-skills D13).
  */
 export function projectBuffFlags(character: Character, now: number): string {
   let hex = ZERO_FLAGS
@@ -216,6 +218,9 @@ export function projectBuffFlags(character: Character, now: number): string {
     if (isBuffActive(character, spellNo, now)) hex = F_SET(hex, meta.flag)
   }
   if (isUpDmgActive(character, now)) hex = F_SET(hex, PUPDMG)
+  for (const skill of SELF_BUFF_SKILLS) {
+    if (isSelfBuffActive(character, skill, now)) hex = F_SET(hex, SELF_BUFF_FLAG[skill])
+  }
   return hex
 }
 

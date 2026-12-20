@@ -63,7 +63,7 @@ export function isClimbRollRequired(exit: ExitEdge, flags: string): boolean {
 
 /**
  * 낙상 저항 — `bonus[dex]*5 + Σ(착용 OCLIMB 아이템 pdice*3)`(player.c `fall_ply`). 원본은 `ready[]`(착용 슬롯)만
- * 보므로 미착용 아이템은 세지 않는다. dexterity는 기본 스탯 원값이다.
+ * 보므로 미착용 아이템은 세지 않는다. dexterity는 유효 민첩(`effectiveStatsAt`)이다.
  */
 export function fallResistance(dexterity: number, inventory: readonly ClimbGearItem[]): number {
   const gear = inventory

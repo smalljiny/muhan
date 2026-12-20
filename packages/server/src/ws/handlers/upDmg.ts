@@ -4,6 +4,7 @@ import {
   UP_DMG_FAIL_COOLDOWN_SEC,
   UP_DMG_SUCCESS_COOLDOWN_SEC,
   bonusOf,
+  effectiveStatsAt,
   isUpDmgActive,
   resolveEffectiveHpMax,
   resolveEffectiveMpMax,
@@ -154,8 +155,8 @@ function commitFailure(deps: UpDmgHandlerDeps, live: LiveCharacter, now: number)
  *   3. 사용 중(`:216-219`) — `isUpDmgActive`면 거부.
  *   4. 대기(검사 `:224`, 문구 `:225-226`) — `now < readyAt`이면 `%d분 %02d초 기다리세요.`(D9).
  *   5. 2~4 거부는 정리 이후 문서를 바꾸지 않고 굴리지 않는다(D8 — 대기 미소모). 응답은 `error` 1개.
- *   6. 굴림(성공률 `:230`, 굴림 `:232`) — `min(85, trunc((level+3)/4)*20 + bonus[dex])`, dex는 기본 스탯
- *      `bonusOf(stats[dexterity])`(D10).
+ *   6. 굴림(성공률 `:230`, 굴림 `:232`) — `min(85, trunc((level+3)/4)*20 + bonus[dex])`, dex는 유효 민첩
+ *      `bonusOf(effectiveStatsAt(...)[dexterity])`(D10, class-self-buff-skills D7).
  *   7. 성공(`:233-243`) — `upDmg = {now+120, now+1200}`, hp·mp를 유효 최대치까지. 재조립 → register → 마킹 →
  *      송신(D5). 반환 `[combat:upDmgResult{true}, character:stats]`.
  *   8. 실패(`:244-249`, `t - 960` = 240초 대기) — `upDmg = {null, now+240}` → register → 마킹. 반환 `[combat:upDmgResult{false}]`.
@@ -190,10 +191,8 @@ export function createUpDmgHandler(deps: UpDmgHandlerDeps): CommandHandler {
     if (reason !== undefined) return makeErrorEvent('rule_rejected', reason, command.id)
 
     // (6) 굴림.
-    const succeeded = upDmgSucceeds(
-      { level: character.level, dexBonus: bonusOf(character.stats[StatIndex.dexterity]) },
-      deps.upDmgRng(),
-    )
+    const dexBonus = bonusOf(effectiveStatsAt(character, now)[StatIndex.dexterity])
+    const succeeded = upDmgSucceeds({ level: character.level, dexBonus }, deps.upDmgRng())
 
     // (7)·(8) 확정 → (9) 관찰자 통지.
     if (succeeded) {

@@ -46,6 +46,7 @@ import {
   recallObservedEventSchema,
 } from './movementEvents.js'
 import * as accountEvents from './accountEvents.js'
+import * as skillEvents from './skillEvents.js'
 import {
   pvpAttackedEventSchema,
   pvpObservedEventSchema,
@@ -519,6 +520,10 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   accountEvents.characterOptionSetEventSchema,
   accountEvents.sessionFarewellEventSchema,
   accountEvents.characterSavedEventSchema,
+  // 자기 강화 기술 본인 결과·관찰자·만료 통지(v48, class-self-buff-skills D14) — 규칙은 skillEvents.ts 머리말이 담당한다.
+  skillEvents.selfBuffResultEventSchema,
+  skillEvents.selfBuffObservedEventSchema,
+  skillEvents.selfBuffExpiredEventSchema,
   // 몬스터 상점 선택 목록·본인 구입 결과·관찰자 통지(v34, monster-shop-purchase D3) — 수신 범위는
   // merchantEvents.ts 머리말이 담당한다.
   merchantListEventSchema,

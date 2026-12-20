@@ -1,5 +1,6 @@
 import { computeAc, computeThaco, type EffectiveStatContext, type Character } from 'shared'
 import type { DiceSpec } from './dice.js'
+import { effectiveStatFromFlags, selfBuffThacoDelta } from './selfBuffModifiers.js'
 
 /**
  * 라이브 플레이어 전투상태 — 세션 액터의 매-라운드 전투 입력·가변 상태를 담는다(플랜 D2/T4.1).
@@ -30,13 +31,13 @@ export type PlayerCombatState = {
   /**
    * 유효 지능 — magic 에픽(#84) Caster.intBonus의 소싱 입력(bonusOf로 사전 계산). effectiveStrength가
    * effectiveContext에서 오는 것과 달리 EffectiveStatContext에 intelligence 슬롯이 없어(shared zod
-   * 스키마·context 타입 불변 제약) character.stats[3]에서 직접 소싱한다 — #84엔 int-수정 장비가 없어
-   * base==effective이며, 실 effective 합성(int-수정 장비)이 붙는 시점에 정밀화한다.
+   * 스키마·context 타입 불변 제약) character.stats[3]에 flags의 참선(PMEDIT) 가산을 더해 소싱한다
+   * (class-self-buff-skills D3). int-수정 장비는 아직 없다.
    */
   readonly effectiveIntelligence: number
   /** 파생 방어도(computeAc 결과). */
   readonly armor: number
-  /** 파생 THAC0(computeThaco 결과). */
+  /** 파생 THAC0(computeThaco 결과 + 살기충전 PSLAYE −3, 클램프 뒤 가산 — D5). */
   readonly thaco: number
   /** 유효 민첩(effectiveContext.effectiveDexterity). */
   readonly dexterity: number
@@ -62,8 +63,8 @@ export type PlayerCombatState = {
   readonly flags: string
   /**
    * 신앙심(piety) — 선공(#195) 표적 가중치의 입력. 오라클 능력치 튜플 순서
-   * strength0·dexterity1·constitution2·intelligence3·piety4의 character.stats[4]에서 소싱한다.
-   * piety를 바꾸는 능력치 수정자가 0개라(effectiveIntelligence 선례) base가 곧 effective다.
+   * strength0·dexterity1·constitution2·intelligence3·piety4의 character.stats[4]에 flags의
+   * 신원법(PPRAYD) 가산을 더해 소싱한다(effectiveIntelligence 선례, class-self-buff-skills D3).
    */
   readonly piety: number
   /** 성향 — PALADIN 보정·성향형 선공이 읽는다. 처치 적립이 사망 seam에서 in-place 대입(가변). */
@@ -131,7 +132,8 @@ export type WeaponDamage = DiceSpec & {
  *
  * armor/thaco는 반드시 computeAc/computeThaco로 파생한다(재구현 금지 — stats-core 소비).
  * base 필드는 character에서, dexterity/effectiveStrength는 effectiveContext에서, 무기는 weaponDamage에서
- * 취한다(미착용이면 null 전달). alignment는 character.alignment를 그대로 싣고(required, 범위 -1000..1000
+ * 취한다(미착용이면 null 전달). 지식·신앙심과 THAC0 가산은 flags의 자기 강화 기술 비트에서 고른다.
+ * alignment는 character.alignment를 그대로 싣고(required, 범위 -1000..1000
  * (스키마)), flags는 주입값을 그대로, nextAttackAt·nextCastAt은 초기값 0, charmList는 빈 배열.
  * 플레이어 매혹 charmedPlayers는 빈 배열, charmedUntil은 0.
  * 새 객체를 반환한다.
@@ -156,11 +158,12 @@ export function toPlayerCombatState(
     class: character.class,
     effectiveStrength: effectiveContext.effectiveStrength,
     // 오라클 능력치 튜플 순서: strength0·dexterity1·constitution2·intelligence3·piety4.
-    // #84엔 int-수정 장비가 없어 base==effective — #85가 실 effective 합성으로 대체한다.
-    effectiveIntelligence: character.stats[3],
-    piety: character.stats[4],
+    // 지식·신앙심은 컨텍스트 슬롯이 없어 flags의 자기 강화 기술 비트에서 가산을 직접 고른다(D3).
+    effectiveIntelligence: effectiveStatFromFlags(character.stats[3], 'intelligence', flags),
+    piety: effectiveStatFromFlags(character.stats[4], 'piety', flags),
     armor: computeAc(effectiveContext),
-    thaco: computeThaco(effectiveContext),
+    // 살기충전 −3은 클램프 뒤에 더한다 — 원본은 compute_thaco가 끝난 thaco에서 뺀다(command9.c:357, D5).
+    thaco: computeThaco(effectiveContext) + selfBuffThacoDelta(flags),
     dexterity: effectiveContext.effectiveDexterity,
     // v5 spell store 실이식 — Caster.knows/realm이 스텁([0,0,0,0]·knows=false) 대신 실값을 반영한다.
     spells: character.spells,

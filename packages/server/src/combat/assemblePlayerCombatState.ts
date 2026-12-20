@@ -16,14 +16,14 @@ import { toPlayerCombatState, type PlayerCombatState, type WeaponDamage } from '
  * 파생하고(이 모듈은 그 resolver를 직접 부르지 않는다), 장비 기여(equipArmor·weaponAdjustment)는
  * `projectEquipStats`가 만든다. 이 모듈은 그 seam들의 입력을 조립할 뿐이다.
  *
- * ## 설계 결정 D1 — 능력치 합성 헬퍼를 경유하지 않고 base 능력치를 직접 싣는다
+ * ## 설계 결정 D1 — 자기 강화 기술 비트에서 가산을 고른다(class-self-buff-skills D3)
  *
- * `EffectiveStatContext`의 `effective*` 필드는 "base + 수정자 합성이 끝난 값"이다. shared stats의
- * 합성 헬퍼를 쓰려면 수정자 목록이 있어야 하는데, 현 시점 이 프로젝트에 능력치를 수정하는 항이
- * **0개**다 — 장비 변환(`projectEquipStats`)은 armor·명중 보정·숙련만 내놓고 힘/민첩을 건드리지
- * 않으며, 버프 P-flag도 능력치 수정자를 만들지 않는다. 즉 합성 헬퍼를 경유해도 항상 base를 그대로
- * 돌려받는 항등 호출이라, 빈 수정자 배열을 지어내 넘기는 대신 base 능력치를 직접 싣는다. 능력치
- * 수정 효과(마법·저주 장비)가 실제로 생기는 시점에 이 자리에 합성을 넣는다.
+ * `EffectiveStatContext`의 `effective*` 필드는 "base + 수정자 합성이 끝난 값"이다. 능력치를 수정하는
+ * 항은 자기 강화 기술 다섯 개뿐이다 — 장비 변환(`projectEquipStats`)은 armor·명중 보정·숙련만 내놓고
+ * 힘/민첩을 건드리지 않는다. 기술 효과는 `composeCharacterFlags`가 세운 비트(PHASTE·PPRAYD·PPOWER·
+ * PSLAYE·PMEDIT)로 들어오고, `buildStatContext`·`toPlayerCombatState`가 `combat/selfBuffModifiers`로
+ * 가산을 골라 합성한다(이 모듈은 시각을 읽지 않으므로 활성 판정 대신 비트를 읽는다). 비트가 없으면
+ * base가 곧 effective다. 다른 능력치 수정 효과(마법·저주 장비)가 생기면 같은 합성 자리에 더한다.
  *
  * ## 알려진 divergence D2 — `weapon.proficiency`가 0 고정
  *

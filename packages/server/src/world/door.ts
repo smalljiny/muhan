@@ -194,7 +194,7 @@ export function canPickLock(cls: number): boolean {
   return cls === DOOR_CLASS.THIEF || cls >= DOOR_CLASS.INVINCIBLE
 }
 
-/** 따기 확률 입력. `dexBonus`는 호출자가 `bonusOf(stats[dexterity])`로 변환한 값이다. */
+/** 따기 확률 입력. `dexBonus`는 호출자가 유효 민첩(`effectiveStatsAt`)을 `bonusOf`로 변환한 값이다. */
 export interface PicklockInput {
   readonly class: number
   readonly level: number

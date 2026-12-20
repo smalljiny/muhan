@@ -78,6 +78,21 @@ export {
   releaseUpDmgIfActive,
 } from './progression/upDmg.js'
 
+// 직업 자기 강화 기술(selfBuffs) 규칙 표·활성 판정·지속 식·유효 능력치 — server(명령·투영·만료 정리)와
+// 소비 지점이 함께 읽는다. 활성 판정은 isSelfBuffActive 하나뿐이다.
+export {
+  SELF_BUFF_SKILLS,
+  SELF_BUFF_RULES,
+  SELF_BUFF_EXPIRY_ORDER,
+  isSelfBuffActive,
+  activeSelfBuffs,
+  selfBuffDuration,
+  selfBuffStatModifiers,
+  effectiveStatsAt,
+  selfBuffEffectOff,
+} from './progression/selfBuffs.js'
+export type { SelfBuffSkill, SelfBuffRule } from './progression/selfBuffs.js'
+
 // 레벨업·강등 순수 변이(level_cycle 능력치 성장 + 최대치 재동기화 + 현재치 클램프). level_cycle
 // 원시 테이블은 배럴로 노출하지 않는다 — 소비자(Story 6 train·강등 경로)는 함수만 쓰고, 성장
 // 게이트·슬롯 인덱스·enum→stats 매핑 함정은 이 두 함수가 캡슐화한다(needed_exp 선례).

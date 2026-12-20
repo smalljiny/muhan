@@ -2,6 +2,7 @@ import {
   StatIndex,
   bonusOf,
   clampVital,
+  effectiveStatsAt,
   resolveEffectiveHpMax,
   resolveEffectiveMpMax,
   type Character,
@@ -174,7 +175,8 @@ export function resolvePlayerDot(
     if (hasFlag(roomFlags, RPMPDR)) {
       mp -= Math.min(mp, 3)
     } else if (!ill) {
-      const int = base.stats[StatIndex.intelligence]
+      // 지식은 유효값(`effectiveStatsAt`, 참선 가산)을 읽는다.
+      const int = effectiveStatsAt(base, now)[StatIndex.intelligence]
       const mpGain = Math.max(1, 2 + (int > 17 ? 1 : 0) + (base.class === MAGE ? 2 : 0))
       mp = clampVital(mp + mpGain, resolveEffectiveMpMax(base, now))
     }

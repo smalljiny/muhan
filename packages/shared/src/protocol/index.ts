@@ -79,6 +79,12 @@ export {
   chatIgnoreListEventSchema,
   chatIgnoreChangedEventSchema,
 } from './chatEvents.js'
+export { selfBuffSkillSchema, selfBuffCommandSchema } from './skillCommands.js'
+export {
+  selfBuffResultEventSchema,
+  selfBuffObservedEventSchema,
+  selfBuffExpiredEventSchema,
+} from './skillEvents.js'
 export { bankCommandSchema, type BankCommand } from './bankCommands.js'
 export {
   recallCommandSchema,

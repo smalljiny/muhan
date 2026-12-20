@@ -37,6 +37,8 @@
 | 무적 클래스 (class 9) | 무적 | `INVINCIBLE` | — |
 | 초인 클래스 (class 10) | 초인 | `CARETAKER` | — |
 | 무적 이상이 쓰는 시간제 강화 기술(원본 명령어 `잠력격발`) | 잠력격발 | `upDmg`, `up_dmg`, 비트 `PUPDMG` | 초인. 초인은 클래스 이름이고 잠력격발은 기술 이름이다. 잠력격발을 "초인"으로 부르지 않는다 |
+| 클래스별로 쓰는 시간제 자기 강화 기술 다섯 개(원본 명령어 `활보법`·`신원법`·`기공집결`·`살기충전`·`참선`) | 활보법·신원법·기공집결·살기충전·참선(묶어 부를 때 직업 자기 강화 기술) | 영속 필드 `selfBuffs`, 기술 키 `haste`·`pray`·`power`·`accurate`·`meditate`, 비트 `PHASTE`·`PPRAYD`·`PPOWER`·`PSLAYE`·`PMEDIT`, 와이어 `skill:selfBuff` | 버프(주문 효과 `buffs`와 섞어 쓰지 않는다. 이 다섯은 `buffs`가 아니라 `selfBuffs`에 담는다) |
+| 영속 능력치(base)에 활성 자기 강화 기술의 가산을 더해 읽는 시점에 파생한 능력치 | 유효 능력치 | `effectiveStatsAt`, `effectiveStat`, `effectiveStrength` | 현재 능력치, 최종 능력치. 영속 `stats`는 base이고 유효 능력치를 저장하지 않는다 |
 | 이 체력 이하로 몬스터에게 맞으면 자동으로 도망하게 하는 임계값(원본 설정 키 `도망수치`, PWIMPY 임계값) | 도망수치 | `wimpy.threshold`, 비트 `PWIMPY`, 오라클 `WIMPYVALUE` (wimpy threshold) | — |
 | 몬스터 근접에 맞은 뒤 도망수치·공포(PFEARS) 판정으로 명령 없이 일어나는 도망 | 자동 도주 | `autoFlee`, `AutoFleeSeam`, `createAutoFlee` (auto-flee) | — |
 | 이동할 때 순서대로 거치는 거부 검사 목록 | 게이트 검사 | `evaluateMoveGates`, `MOVE_GATE_ORDER` | 건틀릿 |

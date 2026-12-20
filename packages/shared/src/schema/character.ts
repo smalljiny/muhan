@@ -39,6 +39,15 @@ const dailyCounterSchema = z.strictObject({
 })
 
 /**
+ * 직업 자기 강화 기술 엔트리 하나 — 잠력격발 `upDmg`와 같은 모양(효과 만료·재사용 대기 한 쌍).
+ * strictObject라 미정의 키를 거부한다.
+ */
+const selfBuffEntrySchema = z.strictObject({
+  until: z.int().min(0).nullable(), // 효과 만료 틱. null = 꺼짐(만료 정리·해제 후)
+  readyAt: z.int().min(0), // 다음 시도 가능 틱
+})
+
+/**
  * 영속 캐릭터 이름 상한(문자 수) — 생성 이름 검증(server sessionFsm)과 영속 name이 함께 쓴다. 원작
  * creature name 필드(80바이트 EUC-KR, 한글 2바이트 ≈ 40자) 기준이다. 와이어 쪽 같은 이름 상수
  * (protocol/payloads.ts)와 값이 같아야 한다(events.chat.test.ts 교차 테스트가 강제).
@@ -153,6 +162,18 @@ export const characterSchema = z.strictObject({
       readyAt: z.int().min(0), // 다음 시도 가능 틱
     })
     .nullable()
+    .optional(),
+  // 직업 자기 강화 기술(PHASTE·PPRAYD·PPOWER·PSLAYE·PMEDIT) — 기술마다 upDmg와 같은 엔트리 한 개.
+  // 끄기는 키 삭제가 아니라 `until: null` 대입이다. 키·엔트리 부재 = 사용 이력 없음.
+  selfBuffs: z
+    .strictObject({
+      haste: selfBuffEntrySchema,
+      pray: selfBuffEntrySchema,
+      power: selfBuffEntrySchema,
+      accurate: selfBuffEntrySchema,
+      meditate: selfBuffEntrySchema,
+    })
+    .partial()
     .optional(),
   // PPREPA 경계 — 함정 주의 상태(active)와 다음 경계 가능 시각(readyAt, 오라클 LT_PREPA)을 한 엔트리에 담는다.
   // 끄기는 키 삭제가 아니라 `active: false` 대입이다. 키 부재·null = 꺼짐·대기 없음(hidden D2·D3 선례).

@@ -176,7 +176,7 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 | 10 | 통과 | `object{item}` | 성공 |
 
 - 6a·6b행(MONEY 분기)은 무게 게이트 앞에서 갈린다 — #196의 "MONEY 무게·개수 미적용"을 유지하기 위해서다(#222 D7). 7~10행은 비-MONEY 분기이고 금액(value)을 보지 않는다.
-- 8행 무게·개수는 오라클 `command2.c:772-776`을 따른다. `canCarry`는 개수 150과 무게 `maxWeight`(`20 + 힘×10`, 바바리안은 `((level+3)/4)×10` 추가) 상한을 둘 다 strict `>`로 판정하고, 줍는 아이템의 OWTLES 내용물은 `weightOf`가 뺀다. 소지 상태 `carryState(live, flags)`는 줍기 **전** 값이라 오라클 그대로 151번째까지 들어간다.
+- 8행 무게·개수는 오라클 `command2.c:772-776`을 따른다. `canCarry`는 개수 150과 무게 `maxWeight`(`20 + 유효 힘×10`, 바바리안은 `((level+3)/4)×10` 추가) 상한을 둘 다 strict `>`로 판정하고, 줍는 아이템의 OWTLES 내용물은 `weightOf`가 뺀다. 소지 상태 `carryState(live, flags)`는 줍기 **전** 값이라 오라클 그대로 151번째까지 들어간다. 유효 힘은 활성 기공집결의 +3을 포함한다(`buildStatContext`가 flags의 PPOWER 비트로 합성, [class-skills.md](class-skills.md)).
   - `weightCarried` = 미착용 비-OWTLES 아이템의 `weightOf` 합 + 착용 아이템 전부의 `weightOf` 합(`weight_ply`: 착용품은 OWTLES여도 센다).
   - `invCount` = 착용 수 + 미착용 수 + 미착용 OCONTN 아이템의 `shotscur` 합(`count_inv(-1)`; 오라클의 `MIN(200, …)` 상한은 150 판정에 영향이 없어 생략).
   - `context` = `buildStatContext(live, flags)` — 전투와 같은 힘·클래스·레벨.
@@ -506,7 +506,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 |---|---|
 | 1·3 | 효과 없음(나이 필드가 없다) |
 | 2 | `chaos` 토글 |
-| 4 | 능력치 합이 상한 + 3 이하면 다섯 능력치 +1. 상한의 PHASTE·PPOWER·PMEDIT·PPRAYD 가산은 포트에 플래그가 없어 0이다 |
+| 4 | 유효 능력치 합(`effectiveStatsAt`)이 상한 + 3 이하면 base 다섯 능력치 +1. 상한 `total_st`는 `54 + trunc(level/4) + (class > 도둑 ? 25 : 0)`에 활성 기술의 가산 활보법 15·기공집결 3·참선 3·신원법 3을 더한다. 살기충전은 능력치가 아니라 가산이 없다. 신원법은 효과 가산(+5)과 상한 가산(+3)이 달라 합이 2 차이 난다. 이전의 OQ2("가산을 0으로 둔다")는 닫혔다([class-skills.md](class-skills.md)) |
 | 5 | 아이템 `value` 방으로 이동(`relocateOccupant`, 출구 없는 문맥: 출발 무음·도착 announce). 레벨 제한(hilevel·lolevel)만 보고 입장 게이트는 적용하지 않는다. 목적지가 현재 방이면 효과 없음이다 |
 
 소비는 pdice 5만 충전 규칙(`shotscur` 감소, 1 미만이면 파괴)이고 나머지는 즉시 파괴한다. pdice 2·4·5가 캐릭터 문서를 확정할 때 라이브 엔트리가 없으면(세션 종료 경합) `error{internal}`만 돌려주고 소비·관찰 통지를 하지 않는다. pdice 6(PPOISN)은 데이터에 없어 이식하지 않는다.
