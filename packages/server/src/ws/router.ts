@@ -1,6 +1,6 @@
 import { clientCommandSchema, type ClientCommand, type ServerEvent } from 'shared'
 import { echoHandler } from './handlers/echo.js'
-import { createChatHandler } from './handlers/chat.js'
+import { createChatHandler, noActorFlags } from './handlers/chat.js'
 import { createMoveHandler, type MoveHandlerDeps } from './handlers/move.js'
 import { createTrainHandler, type TrainHandlerDeps } from './handlers/train.js'
 import { createStudyHandler, type StudyHandlerDeps } from './handlers/study.js'
@@ -61,6 +61,7 @@ import type { ActorContext } from './actorContext.js'
 import type { ChannelPort } from './channelPort.js'
 import type { PermissionPort } from './permissionPort.js'
 import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
+import type { ResolveActorFlags } from '../world/occupantVisibility.js'
 import { noReleaseStealth, type ReleaseStealth } from './stealthRelease.js'
 
 /**
@@ -88,6 +89,8 @@ export interface ChatCommandDeps {
   readonly resolveSpeakerName: ResolveCharacterName
   /** 은신 해제 헬퍼(#247) — say·yell·소셜 전달 전에 화자 은신을 푼다. 미주입이면 `noReleaseStealth`. */
   readonly releaseStealth?: ReleaseStealth
+  /** 합성 플래그 출처 — 방 채팅 침묵(PSILNC) 판정. 시전 deps와 같은 참조다. 미주입이면 `noActorFlags`. */
+  readonly resolveActorFlags?: ResolveActorFlags
 }
 
 /**
@@ -185,6 +188,7 @@ export function createCommandRegistry(
     channelPort,
     deps?.chat?.resolveSpeakerName ?? resolveNoSpeakerName,
     deps?.chat?.releaseStealth ?? noReleaseStealth,
+    deps?.chat?.resolveActorFlags ?? noActorFlags,
   )
   const registry = new Map<string, CommandHandler>([
     ['debug:echo', echoHandler],

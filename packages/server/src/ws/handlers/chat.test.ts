@@ -1,8 +1,9 @@
 import { describe, it, expect, vi } from 'vitest'
-import { createChatHandler } from './chat.js'
+import { createChatHandler, noActorFlags } from './chat.js'
 import type { ChannelDeliveryContext, ChannelPort } from '../channelPort.js'
 import type { ActorContext } from '../actorContext.js'
 import type { ReleaseStealth } from '../stealthRelease.js'
+import { F_SET, PSILNC } from '../../world/hexFlags.js'
 
 const actor: ActorContext = { accountId: 'acc-1', characterId: 'char-1' }
 
@@ -213,33 +214,30 @@ describe('createChatHandler', () => {
       expect(Object.prototype.hasOwnProperty.call(arg, 'target')).toBe(false)
     })
 
-    it('정규화 뒤 빈 본문이면 deliver하지 않고 undefined를 반환한다', () => {
-      const { port, deliver } = spyPort()
-      const handler = createChatHandler(port, resolveName)
-
-      const result = handler({ type: 'chat:message', channel: 'say', text: '\n\t\u200E' }, actor)
-
-      expect(result).toBeUndefined()
-      expect(deliver).not.toHaveBeenCalled()
-    })
-
-    it('정규화 뒤 빈 본문이어도 say 채널이면 releaseStealth를 1회 부른다(현행 순서 보존)', () => {
+    it('정규화 뒤 빈 본문이면 deliver하지 않고 은신도 풀지 않은 채 빈 본문 원문으로 거부한다', () => {
       const { port, deliver } = spyPort()
       const release = vi.fn<ReleaseStealth>(() => undefined)
       const handler = createChatHandler(port, resolveName, release)
 
-      handler({ type: 'chat:message', channel: 'say', text: '\n\t\u200E' }, actor)
+      const result = handler(
+        { type: 'chat:message', channel: 'say', text: '\n\t\u200E', id: 'c1' },
+        actor,
+      )
 
-      expect(release).toHaveBeenCalledTimes(1)
-      expect(release).toHaveBeenCalledWith('char-1')
+      expect(result).toEqual({
+        type: 'error',
+        code: 'rule_rejected',
+        message: '뭘 말하고 싶으세요?',
+        correlationId: 'c1',
+      })
+      expect(release).not.toHaveBeenCalled()
       expect(deliver).not.toHaveBeenCalled()
     })
   })
 
   /**
    * 은신 해제 지점(#247, 스펙 §3.3) — say·yell(command2.c:672·command6.c:50)과 소셜(action.c:58)은 전달 전에
-   * PHIDDN을 푼다. 잡담(broadcast, 원본 broadsend)은 원본이 풀지 않는다. 포트 chat에는 침묵 검사가 없어 진입 직후
-   * 해제한다.
+   * PHIDDN을 푼다. say·yell·pose는 빈 본문·침묵 판정 뒤, 감정표현은 침묵 판정 앞에서 푼다(스펙 §3.3 1).
    */
   describe('은신 해제', () => {
     function spyRelease() {
@@ -303,5 +301,186 @@ describe('createChatHandler', () => {
 
       expect(release).not.toHaveBeenCalled()
     })
+  })
+
+  /**
+   * 빈 본문·침묵 거부(스펙 §1.1.1·§3.3 1, D19). say·yell·pose는 정규화 → 빈 본문 → PSILNC → 은신 해제 순서이고,
+   * 감정표현은 은신 해제 → PSILNC 순서다. 침묵은 합성 플래그(`resolveActorFlags`)의 PSILNC만 보고 클래스 예외가 없다.
+   */
+  describe('빈 본문·침묵 거부', () => {
+    const SILENCED = F_SET('0000000000000000', PSILNC)
+    const silenced = () => SILENCED
+
+    function spies() {
+      const { port, deliver } = spyPort()
+      const release = vi.fn<ReleaseStealth>(() => undefined)
+      return { port, deliver, release }
+    }
+
+    const EMPTY = [
+      ['say', '뭘 말하고 싶으세요?'],
+      ['yell', '무슨말을 외치려구요?'],
+      ['pose', '무슨말을 표현하시려구요?'],
+    ] as const
+
+    const SILENCE = [
+      ['say', '말을 해 보았지만 이 방 밖의 사람들은 들리지 않는듯 하군요.'],
+      ['yell', '당신의 목소리가 너무 약해서 외칠수 없습니다.'],
+      ['pose', '당신은 지금당장 그것을 할 수 없습니다.'],
+    ] as const
+
+    it.each(EMPTY)(
+      '%s 본문이 정규화 뒤 비면 원문 %s로 거부하고 해제·전달이 없다',
+      (channel, message) => {
+        const { port, deliver, release } = spies()
+        const handler = createChatHandler(port, resolveName, release)
+
+        const result = handler(
+          { type: 'chat:message', channel, text: ' \u200B\n', id: 'm1' },
+          actor,
+        )
+
+        expect(result).toEqual({
+          type: 'error',
+          code: 'rule_rejected',
+          message,
+          correlationId: 'm1',
+        })
+        expect(release).not.toHaveBeenCalled()
+        expect(deliver).not.toHaveBeenCalled()
+      },
+    )
+
+    it.each(SILENCE)(
+      '%s 화자가 PSILNC면 원문 %s로 거부하고 해제·전달이 없다',
+      (channel, message) => {
+        const { port, deliver, release } = spies()
+        const flags = vi.fn(silenced)
+        const handler = createChatHandler(port, resolveName, release, flags)
+
+        const result = handler({ type: 'chat:message', channel, text: '안녕', id: 'm2' }, actor)
+
+        expect(result).toEqual({
+          type: 'error',
+          code: 'rule_rejected',
+          message,
+          correlationId: 'm2',
+        })
+        expect(flags).toHaveBeenCalledWith('char-1')
+        expect(release).not.toHaveBeenCalled()
+        expect(deliver).not.toHaveBeenCalled()
+      },
+    )
+
+    it.each(EMPTY)('%s 빈 본문이면서 침묵이면 빈 본문 원문 %s가 먼저다', (channel, message) => {
+      const { port, deliver, release } = spies()
+      const handler = createChatHandler(port, resolveName, release, silenced)
+
+      const result = handler({ type: 'chat:message', channel, text: '', id: 'm3' }, actor)
+
+      expect(result).toEqual({ type: 'error', code: 'rule_rejected', message, correlationId: 'm3' })
+      expect(release).not.toHaveBeenCalled()
+      expect(deliver).not.toHaveBeenCalled()
+    })
+
+    it('id가 없는 명령의 거부에는 correlationId 키가 없다', () => {
+      const { port } = spies()
+      const handler = createChatHandler(port, resolveName, undefined, silenced)
+
+      const result = handler({ type: 'chat:message', channel: 'say', text: '안녕' }, actor)
+
+      expect(result).toEqual({
+        type: 'error',
+        code: 'rule_rejected',
+        message: '말을 해 보았지만 이 방 밖의 사람들은 들리지 않는듯 하군요.',
+      })
+    })
+
+    it('chat:emote가 침묵이면 은신을 1회 푼 뒤 "한마디도 할수 없습니다!"로 거부하고 전달하지 않는다', () => {
+      const { port, deliver, release } = spies()
+      const flags = vi.fn(silenced)
+      const handler = createChatHandler(port, resolveName, release, flags)
+
+      const result = handler({ type: 'chat:emote', emote: '인사', id: 'e1' }, actor)
+
+      expect(result).toEqual({
+        type: 'error',
+        code: 'rule_rejected',
+        message: '한마디도 할수 없습니다!',
+        correlationId: 'e1',
+      })
+      expect(release).toHaveBeenCalledTimes(1)
+      expect(release).toHaveBeenCalledWith('char-1')
+      expect(release.mock.invocationCallOrder[0]).toBeLessThan(
+        flags.mock.invocationCallOrder[0] ?? 0,
+      )
+      expect(deliver).not.toHaveBeenCalled()
+    })
+
+    it('chat:emote 빈 별칭은 침묵이 아니면 조용히 버린다(응답 없음, 은신 해제는 일어남)', () => {
+      const { port, deliver, release } = spies()
+      const handler = createChatHandler(port, resolveName, release, () => '0000000000000000')
+
+      const result = handler({ type: 'chat:emote', emote: '\u200B', id: 'e2' }, actor)
+
+      expect(result).toBeUndefined()
+      expect(release).toHaveBeenCalledTimes(1)
+      expect(deliver).not.toHaveBeenCalled()
+    })
+
+    // 핸들러는 클래스를 읽지 않는다 — class 12(DM) 캐릭터도 합성 플래그에 PSILNC가 있으면 거부된다.
+    it('클래스 예외가 없다 — class 12 캐릭터도 PSILNC면 거부한다', () => {
+      const { port, deliver } = spies()
+      const dmFlags = (characterId: string) => (characterId === 'char-1' ? SILENCED : '')
+      const handler = createChatHandler(port, resolveName, undefined, dmFlags)
+
+      const result = handler(
+        { type: 'chat:message', channel: 'yell', text: '도와줘', id: 'm4' },
+        actor,
+      )
+
+      expect(result).toMatchObject({
+        code: 'rule_rejected',
+        message: '당신의 목소리가 너무 약해서 외칠수 없습니다.',
+      })
+      expect(deliver).not.toHaveBeenCalled()
+    })
+
+    it('resolveActorFlags 미주입(3-인자 팩토리)이면 침묵 판정 없이 전달한다', () => {
+      const { port, deliver, release } = spies()
+      const handler = createChatHandler(port, resolveName, release)
+
+      const result = handler(
+        { type: 'chat:message', channel: 'say', text: '안녕', id: 'm5' },
+        actor,
+      )
+
+      expect(result).toBeUndefined()
+      expect(release).toHaveBeenCalledTimes(1)
+      expect(deliver).toHaveBeenCalledTimes(1)
+    })
+
+    it('noActorFlags는 플래그 없음(빈 문자열)이다', () => {
+      expect(noActorFlags('char-1')).toBe('')
+    })
+
+    it.each(['say', 'yell', 'pose'] as const)(
+      '%s 침묵이 아니면 은신 해제 뒤 이름 해석·전달이고, 이름 미해석이면 응답 없이 전달하지 않는다',
+      (channel) => {
+        const { port, deliver, release } = spies()
+        const handler = createChatHandler(
+          port,
+          () => undefined,
+          release,
+          () => '0000000000000000',
+        )
+
+        const result = handler({ type: 'chat:message', channel, text: '안녕', id: 'm6' }, actor)
+
+        expect(result).toBeUndefined()
+        expect(release).toHaveBeenCalledTimes(1)
+        expect(deliver).not.toHaveBeenCalled()
+      },
+    )
   })
 })

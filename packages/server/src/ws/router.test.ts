@@ -12,6 +12,7 @@ import type { ItemUseDeps } from './itemUseDeps.js'
 import type { ItemCommandDeps } from './itemCommandDeps.js'
 import { createHideCooldowns } from './hideCooldowns.js'
 import { makeRoom } from '../world/roomFixtures.testutil.js'
+import { F_SET, PSILNC } from '../world/hexFlags.js'
 
 // dispatch/echoHandler 시그니처에 추가된 actor 인자용 fixture. 이 스펙에서 actor는 inert(무영향)이며,
 // 레이어 순서·correlationId 반향·Map 안전성·echo 왕복 단언은 actor 값과 무관하게 성립한다.
@@ -432,6 +433,46 @@ describe('dispatch', () => {
       expect(releaseStealth).toHaveBeenCalledTimes(1)
       expect(releaseStealth).toHaveBeenCalledWith('char-1')
       expect(deliver).toHaveBeenCalledTimes(1)
+    })
+    it('chat deps 없이 만든 레지스트리는 PSILNC 판정 없이 chat:message{say}를 handled로 끝낸다(이벤트 0개)', () => {
+      const deliver = vi.fn()
+      const registry = createCommandRegistry({ deliver })
+      const result = dispatch(
+        registry,
+        { type: 'chat:message', channel: 'say', text: '안녕', id: 'c1' },
+        testActor,
+        testPermission,
+      )
+      expect(result).toEqual({ outcome: 'handled', events: [] })
+      expect(deliver).not.toHaveBeenCalled()
+    })
+
+    it('chat deps의 resolveActorFlags를 채팅 핸들러에 연결해 PSILNC면 침묵 원문으로 거부한다', () => {
+      const deliver = vi.fn()
+      const resolveActorFlags = vi.fn(() => F_SET('0000000000000000', PSILNC))
+      const registry = createCommandRegistry(
+        { deliver },
+        { chat: { resolveSpeakerName: () => '가람', resolveActorFlags } },
+      )
+      const result = dispatch(
+        registry,
+        { type: 'chat:message', channel: 'say', text: '안녕', id: 'c1' },
+        testActor,
+        testPermission,
+      )
+      expect(resolveActorFlags).toHaveBeenCalledWith('char-1')
+      expect(result).toEqual({
+        outcome: 'handled',
+        events: [
+          {
+            type: 'error',
+            code: 'rule_rejected',
+            message: '말을 해 보았지만 이 방 밖의 사람들은 들리지 않는듯 하군요.',
+            correlationId: 'c1',
+          },
+        ],
+      })
+      expect(deliver).not.toHaveBeenCalled()
     })
   })
 

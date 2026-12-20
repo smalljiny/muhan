@@ -22,7 +22,12 @@ const wiring = {
   trainDeps: { tag: 'train' },
   studyDeps: { tag: 'study' },
   attackDeps: { tag: 'attack' },
-  castDeps: { tag: 'cast', liveRegistry: { tag: 'live' }, resolveRoomCreature: () => undefined },
+  castDeps: {
+    tag: 'cast',
+    liveRegistry: { tag: 'live' },
+    resolveRoomCreature: () => undefined,
+    resolveActorFlags: () => '',
+  },
   getDeps: { tag: 'get' },
   itemDeps: {
     tag: 'item',
@@ -65,6 +70,7 @@ describe('buildGameCommandDeps', () => {
 
     expect(deps?.chat?.resolveSpeakerName).toBe(resolveFromWiring)
     expect(deps?.chat?.releaseStealth).toBe(wiring.releaseStealth)
+    expect(deps?.chat?.resolveActorFlags).toBe(wiring.castDeps.resolveActorFlags)
     expectMoveFromWiring(deps?.move)
     expect(deps?.train).toBe(wiring.trainDeps)
     expect(deps?.study).toBe(wiring.studyDeps)
@@ -222,6 +228,13 @@ describe('buildGameCommandDeps', () => {
     const deps = buildGameCommandDeps(undefined, { resolveCharacterName: resolveFromExplicit })
 
     expect(deps).toEqual({ chat: { resolveSpeakerName: resolveFromExplicit } })
+  })
+
+  it('묶음이 없으면 채팅에 resolveActorFlags 키가 없다(라우터가 noActorFlags로 폴백)', () => {
+    const deps = buildGameCommandDeps(undefined, { resolveCharacterName: resolveFromExplicit })
+
+    expect(deps?.chat).toBeDefined()
+    expect(deps?.chat).not.toHaveProperty('resolveActorFlags')
   })
 
   it('명시 라이브 월드가 묶음 파생 binding과 다르면 채팅 이름 출처는 명시 쪽이다', () => {

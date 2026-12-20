@@ -168,20 +168,20 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 3: 수신 거부 설정 키 — 이야기듣기·잡담듣기·환호듣기
+### [x] Story 3: 수신 거부 설정 키 — 이야기듣기·잡담듣기·환호듣기
 - **Type**: tdd
 - **Goal**: 캐릭터 문서에 optional `noTells`·`noBroadcast`·`noCheer`를 둔다. 동작은 다음과 같다(G5, D11·D12, 리뷰 노트 b).
   - `설정 이야기듣기|잡담듣기|환호듣기`는 필드를 토글하고, 설정 목록에 세 줄을 더한다.
   - `해제 이야기듣기거부|잡담듣기거부`는 필드를 끈다.
   - 클라이언트 키 해석은 `interpretAccountCommand.ts`에 더한다.
 - **Tasks**:
-  - [ ] T3.1 — Confirm original flag_list and set/clear texts with iconv
+  - [x] T3.1 — Confirm original flag_list and set/clear texts with iconv
     - `iconv -f euc-kr -t utf-8 -c legacy/muhan/src/command5.c | sed -n '843,1066p'`로 원문을 확인한다. 확인할 것은 다음과 같다.
       - `flag_list`에서 세 줄의 위치(도망수치·패거리귀환 줄과의 상대 순서)와 서식(머리 공백, 콜론 위치, `" 설정 "`/`"미설정"`).
       - 설정 키 비교 방식(완전 일치인지 접두인지).
       - `해제 잡담듣기거부`(c5:993-996)·`해제 이야기듣기거부`(c5:1045-1048) 문구, 환호 해제 미지정(c5:1062).
     - 확인한 원문 줄을 Story 보고서에 적는다.
-  - [ ] T3.2 — Write failing shared tests for refusal keys and fields
+  - [x] T3.2 — Write failing shared tests for refusal keys and fields
     - `commands.options.test.ts`:
       - `optionKeySchema`가 6키를 받는다.
       - setOption `tells`·`broadcast`·`cheer`는 통과하고 `{option: 'tells', value: 1}`은 거부한다(기존 refine).
@@ -191,7 +191,7 @@ Story 순서의 근거:
       - `character:optionCleared`는 `tells`·`broadcast`를 통과시키고 `cheer`를 거부한다.
       - `character:optionSet{option: 'tells', outcome: 'set'}`은 거부한다(option 고정).
     - `schema/character.test.ts`: 세 필드는 true·false·키 부재를 통과시키고 `'yes'`·`1`을 거부한다.
-  - [ ] T3.3 — Add refusal keys, list fields, and character fields to shared schemas
+  - [x] T3.3 — Add refusal keys, list fields, and character fields to shared schemas
     - `accountCommands.ts`:
       - `optionKeySchema = z.enum(['wimpy', 'familyRecall', 'manualAttack', 'tells', 'broadcast', 'cheer'])`. 주석에 PIGNOR(35)·PNOBRD(3)·PNOBR2(50) 대응과 토글 의미(D12)를 적는다.
       - `export const clearableOptionKeySchema = optionKeySchema.exclude(['cheer'])`(환호 해제 키 없음, c5:1062)를 두고 `clearOptionCommandSchema.option`이 이를 쓴다.
@@ -200,7 +200,7 @@ Story 순서의 근거:
       - `character:optionCleared.option`은 `clearableOptionKeySchema`다.
       - `character:optionSet.option`은 `z.enum(['familyRecall', 'manualAttack'])`로 고정한다. 기존 `exclude(['wimpy'])`는 새 키까지 받아들이기 때문이다.
     - `schema/character.ts`: `familyRecall` 아래에 세 필드를 optional boolean으로 둔다. 주석은 "PIGNOR/PNOBRD/PNOBR2 — 키 부재 = 꺼짐(듣는다), D11"이다. `schemaVersion`은 그대로이고 backfill도 하지 않는다.
-  - [ ] T3.4 — Write failing server tests for toggle and clear branches
+  - [x] T3.4 — Write failing server tests for toggle and clear branches
     - `ws/handlers/options.test.ts`에 더한다.
       - `tells` 설정을 두 번 하면 키 부재 → `noTells: true` → `false`로 토글한다. 매번 register·마킹이 각 1회이고, 응답은 `[character:options{…, tells: false, …}]`(첫 번째), `tells: true`(두 번째)다.
       - `broadcast`·`cheer`도 같은 토글이다.
@@ -210,7 +210,7 @@ Story 순서의 근거:
     - `repo/characterSchemas.test.ts`: patch에 세 필드를 boolean으로 통과시키고 문자열은 거부한다(`dmInvisible` it.each 행 추가).
     - `world/markCharacterDirty.test.ts`: 스냅샷이 세 필드를 싣는다(코드 변경 없이 rest spread로 통과해야 한다).
     - `ws/liveWorldWiring.options.test.ts`의 `character:options` 기대값에 세 필드를 더한다. 파일명만 같고 `liveWorldWiring.ts`는 동결이다.
-  - [ ] T3.5 — Implement refusal setters and option branches in options.ts
+  - [x] T3.5 — Implement refusal setters and option branches in options.ts
     - `character/personalityFlags.ts`: `setChannelRefusal(c, field: 'noTells' | 'noBroadcast' | 'noCheer', on: boolean): Character`. JSDoc에 호출처가 설정·해제 핸들러이고 읽는 곳이 전역 채널·이야기 핸들러이며 `composeCharacterFlags`에 넣지 않는다는 점(§3.8)을 적는다.
     - `repo/characterSchemas.ts`: patch 스키마에 세 필드를 더한다.
     - `ws/handlers/options.ts`:
@@ -218,14 +218,14 @@ Story 순서의 근거:
       - setOption switch에 세 case(토글 + `commit` + `[optionsEvent(updated)]`)를 더한다.
       - clearOption switch에 `tells`·`broadcast` case를 더한다.
       - `assertNeverOption`은 유지한다. 머리 주석의 출력 범위 문단에 세 키를 더한다.
-  - [ ] T3.6 — Render the three list lines and two cleared texts on the client
+  - [x] T3.6 — Render the three list lines and two cleared texts on the client
     - `components/describeAccountEvent.ts`:
       - `describeCharacterOptions`에 세 줄을 T3.1에서 확인한 원본 순서·서식으로 더한다. 꺼져 있으면(듣는 중, true) `" 설정 "`, 켜져 있으면 `"미설정"`이다.
       - `OPTION_CLEARED_TEXT`에 `tells: '이제부터 개인적인 이야기를 듣습니다.'`, `broadcast: '이제부터 잡담을 듣습니다.'`를 더한다.
       - 머리 주석에 원문 위치를 적는다.
     - `describeAccountEvent.test.ts`: 세 줄(정렬 공백 포함)과 해제 문구 두 개를 단언한다.
     - 기존 `character:options` fixture에 `tells: true, broadcast: true, cheer: true`를 더한다(`grep -rnE "type: 'character:options'" packages/client/src --include='*.ts' --include='*.tsx'`로 찾는다). 새 스키마는 세 필드가 없는 프레임을 거부한다.
-  - [ ] T3.7 — Map the refusal keys in interpretAccountCommand
+  - [x] T3.7 — Map the refusal keys in interpretAccountCommand
     - `interpretAccountCommand.ts`의 단일 `OPTION_KEYS`를 둘로 나눈다.
       - `SET_OPTION_KEYS`: 도망수치·패거리귀환·수동공격, `이야기듣기 → tells`, `잡담듣기 → broadcast`, `환호듣기 → cheer`.
       - `CLEAR_OPTION_KEYS`: 도망수치·패거리귀환·수동공격, `이야기듣기거부 → tells`, `잡담듣기거부 → broadcast`. 타입은 `character:clearOption`의 option이다.
@@ -236,15 +236,16 @@ Story 순서의 근거:
       - `이야기듣기거부 설정` → `{setOption}`(option 없음, 미지정 키 = 목록).
       - `색 설정`·`색 해제` 케이스는 유지한다.
 - **Completion Criteria**:
-  - [ ] T3.2·T3.4 테스트를 구현 전에 실행해 실패(RED)를 확인했다. 구현 뒤 `pnpm --filter shared exec vitest run src/protocol src/schema/character.test.ts`, `pnpm --filter server exec vitest run src/ws/handlers/options.test.ts src/character/personalityFlags.test.ts src/repo/characterSchemas.test.ts src/world/markCharacterDirty.test.ts src/ws/liveWorldWiring.options.test.ts`, `pnpm --filter client exec vitest run src/components/describeAccountEvent.test.ts src/commandLine`가 exit 0이다
-  - [ ] T3.1 원문 확인 결과(세 줄 서식·위치, 키 비교 방식, 해제 문구)를 Story 보고서에 적었다
-  - [ ] `grep -nE "exclude\(\['cheer'\]\)" packages/shared/src/protocol/accountCommands.ts`가 1줄이다. `grep -nE "z.enum\(\['familyRecall', 'manualAttack'\]\)" packages/shared/src/protocol/accountEvents.ts`도 1줄이다
-  - [ ] `markCharacterDirty.ts` 무변경 — `git diff --exit-code --name-only HEAD -- packages/server/src/world/markCharacterDirty.ts`가 exit 0이고 출력이 없다. `flags.ts`는 동결 명령이 확인한다
-  - [ ] 낡은 fixture 없음 — `grep -rnE "type: 'character:options', wimpy: [^,}]+, familyRecall: (true|false) \}" packages --include='*.ts' --include='*.tsx'`가 exit 1이고 출력이 없다
-  - [ ] 버전은 Story 2 값 그대로다 — `git diff --exit-code HEAD -- packages/shared/src/protocol/version.ts`가 exit 0이다
-  - [ ] `pnpm --filter shared build` 뒤 shared·server·client 세 패키지의 type-check·lint·test가 모두 exit 0이다
-  - [ ] 공통 지침의 줄 수 기준과 동결 파일 diff 0 명령을 만족한다
-  - [ ] `git diff -U0` 기준으로 기존 파일의 hunk가 위 Task 범위뿐이다(전체 포맷 변경 없음)
+  - [x] T3.2·T3.4 테스트를 구현 전에 실행해 실패(RED)를 확인했다. 구현 뒤 `pnpm --filter shared exec vitest run src/protocol src/schema/character.test.ts`, `pnpm --filter server exec vitest run src/ws/handlers/options.test.ts src/character/personalityFlags.test.ts src/repo/characterSchemas.test.ts src/world/markCharacterDirty.test.ts src/ws/liveWorldWiring.options.test.ts`, `pnpm --filter client exec vitest run src/components/describeAccountEvent.test.ts src/commandLine`가 exit 0이다
+  - [x] T3.1 원문 확인 결과(세 줄 서식·위치, 키 비교 방식, 해제 문구)를 Story 보고서에 적었다
+  - [x] `grep -nE "exclude\(\['cheer'\]\)" packages/shared/src/protocol/accountCommands.ts`가 1줄이다. `grep -nE "z.enum\(\['familyRecall', 'manualAttack'\]\)" packages/shared/src/protocol/accountEvents.ts`도 1줄이다
+  - [x] `markCharacterDirty.ts` 무변경 — `git diff --exit-code --name-only HEAD -- packages/server/src/world/markCharacterDirty.ts`가 exit 0이고 출력이 없다. `flags.ts`는 동결 명령이 확인한다
+  - [x] 낡은 fixture 없음 — `grep -rnE "type: 'character:options', wimpy: [^,}]+, familyRecall: (true|false) \}" packages --include='*.ts' --include='*.tsx'`가 exit 1이고 출력이 없다
+  - [x] 버전은 Story 2 값 그대로다 — `git diff --exit-code HEAD -- packages/shared/src/protocol/version.ts`가 exit 0이다
+  - [x] `pnpm --filter shared build` 뒤 shared·server·client 세 패키지의 type-check·lint·test가 모두 exit 0이다
+  - [x] 공통 지침의 줄 수 기준과 동결 파일 diff 0 명령을 만족한다
+  - [x] `git diff -U0` 기준으로 기존 파일의 hunk가 위 Task 범위뿐이다(전체 포맷 변경 없음)
+- **Done**: bdd06a3c7b419a5c4faa3d2ed0b8fac66fe2b559
 - **Commit**: `feat(server): 이야기·잡담·환호 듣기 설정과 해제를 연결한다`
   ```
   캐릭터 문서에 이야기·잡담·환호 수신 거부 필드(원본 PIGNOR·PNOBRD·PNOBR2)를
