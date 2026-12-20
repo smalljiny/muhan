@@ -66,5 +66,8 @@ export const RPMEXT = 32
 /** 패거리 전용 방 — RONFML bit 38(mtype.h:339 `Only Family`). 봐 출구 엿보기 거부("그 방은 볼 수가 없습니다.", command2.c:80). */
 export const RONFML = 38
 
+/** 은행 방 — RBANK bit 39(mtype.h:340 `Bank`). 은행 명령(잔액·입금·출금·보관물·받아)의 진입 게이트(bank.c). 기준 월드에서 방 11·1027 두 곳이다. */
+export const RBANK = 39
+
 /** 기혼자 전용 방 — RONMAR bit 40(mtype.h:341 `결혼한 사람만 갈수 있음`). 봐 출구 엿보기 거부(command2.c:80). */
 export const RONMAR = 40

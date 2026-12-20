@@ -32,32 +32,33 @@ S1이 `PROTOCOL_VERSION`을 develop 값(41) + 1 = 42로 올린다. 이 토픽 �
 
 ## Story List
 
-### [ ] Story 1: 은행 금화 명령 와이어 계약과 프로토콜 42
+### [x] Story 1: 은행 금화 명령 와이어 계약과 프로토콜 42
 - **Type**: tdd
 - **Goal**: `item:bank`의 금화 action(balance·deposit·withdraw)과 `bank:result` 금화 variant를 shared 스키마에 더하고 `PROTOCOL_VERSION`을 42로 올린다(스펙 §3.2, G4 금화 부분, D2·D18).
 - **Tasks**:
-  - [ ] T1.1 — Write commands.bank.test.ts for gold actions of item:bank
+  - [x] T1.1 — Write commands.bank.test.ts for gold actions of item:bank
     - 위치: `packages/shared/src/protocol/commands.bank.test.ts`
     - `balance`: 여분 필드(`amount`·`all`·`target`) 거부, `id` 선택.
     - `deposit`·`withdraw`: `amount`(정수 1..`Number.MAX_SAFE_INTEGER`)만, `all: true`만, 둘 다 없음은 통과(서버가 "얼마를 …" 문구로 거부). `amount`+`all` 동시는 거부, `amount` 0·음수·소수·`MAX_SAFE_INTEGER + 1` 거부, `all: false` 거부.
     - 아직 없는 action(`list`·`store`·`retrieve`)은 거부한다(S10에서 허용으로 바뀐다).
-  - [ ] T1.2 — Write bankEvents.test.ts for gold bank:result variants
+  - [x] T1.2 — Write bankEvents.test.ts for gold bank:result variants
     - 위치: `packages/shared/src/protocol/bankEvents.test.ts`
     - `{type:'bank:result', action:'balance', bankGold}`, `{action:'deposit'|'withdraw', amount, bankGold}`. `amount` 0 허용(D14), 음수 거부, `bankGold` 0..`MAX_BANK_GOLD` 정수, 여분 필드 거부.
-  - [ ] T1.3 — Add protocol/bankCommands.ts and register it in clientCommandSchema
+  - [x] T1.3 — Add protocol/bankCommands.ts and register it in clientCommandSchema
     - `item:bank` 멤버를 `z.discriminatedUnion('action', [...])`로 두고(`info:query` 선례), deposit·withdraw는 `strictObject` + refine("`amount`와 `all`은 함께 올 수 없다")로 둔다. Zod 4 refine 객체는 discriminatedUnion 멤버로 둘 수 있다(commands.ts:642 주석).
     - `commands.ts`에는 union 등록 한 줄과 import만 더한다(699줄 상한 근접, 스펙 §3.2).
-  - [ ] T1.4 — Add protocol/bankEvents.ts and register bank:result in serverEventSchema
+  - [x] T1.4 — Add protocol/bankEvents.ts and register bank:result in serverEventSchema
     - `events.ts`에는 union 등록과 import만 더한다(`shopEvents.ts` 선례).
-  - [ ] T1.5 — Bump PROTOCOL_VERSION to 42 and update version and index tests
+  - [x] T1.5 — Bump PROTOCOL_VERSION to 42 and update version and index tests
     - `protocol/version.ts` 42, `version.test.ts`·`index.test.ts`의 41 단언을 42로 바꾼다. `protocol/index.ts`에 새 스키마 재노출을 더한다.
     - 버전 41을 단언하는 다른 테스트가 있으면 같이 고친다. 찾기: `grep -rnE 'PROTOCOL_VERSION|protocolVersion' packages --include='*.test.ts' --include='*.test.tsx'`로 나온 파일 중 숫자 41을 단언하는 줄.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/commands.bank.test.ts src/protocol/bankEvents.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과
-  - [ ] `grep -n 'PROTOCOL_VERSION = 42' packages/shared/src/protocol/version.ts`가 한 줄 출력
-  - [ ] `git diff --stat -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts`에서 두 파일 변경이 각각 import와 union 등록 범위(파일당 10줄 이하)다
-  - [ ] `pnpm --filter shared test`·`pnpm --filter shared type-check`·`pnpm --filter shared lint`, `pnpm --filter server type-check`·`pnpm --filter client type-check` 통과
-  - [ ] 공통 가드
+  - [x] `pnpm --filter shared exec vitest run src/protocol/commands.bank.test.ts src/protocol/bankEvents.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과
+  - [x] `grep -n 'PROTOCOL_VERSION = 42' packages/shared/src/protocol/version.ts`가 한 줄 출력
+  - [x] `git diff --stat -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts`에서 두 파일 변경이 각각 import와 union 등록 범위(파일당 10줄 이하)다
+  - [x] `pnpm --filter shared test`·`pnpm --filter shared type-check`·`pnpm --filter shared lint`, `pnpm --filter server type-check`·`pnpm --filter client type-check` 통과
+  - [x] 공통 가드
+- **Done**: c24f964aab858e12a075783f44c23ead7a749b4e
 - **Commit**: `feat(shared): 은행 금화 명령과 결과 이벤트를 와이어에 더한다`
   ```
   item:bank 명령에 잔액·입금·출금 action을, bank:result 이벤트에 잔고와
