@@ -430,3 +430,19 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 | 사망 송신 순서: `applyFall`은 hp·관찰자 통지만 하고, 핸들러가 `world:fell{died}`를 `sendToCharacter`로 먼저 push한 뒤 사망 통지를 실행하고 반환하지 않는다 | 반환 이벤트는 핸들러 종료 뒤 송신되어 push된 사망 통지보다 늦는다. 반환값으로 보내려면 사망 통지를 핸들러 밖으로 미루는 새 지연 경로가 필요하다. 이 방식은 핸들러 한 곳만 바꾸고, 사망 seam이 tryMove가 중단된 뒤에 불려 부활 이동(점유 재배치)이 tryMove의 출발 방 처리와 겹치지 않는다 |
 | hp 출처·동기화: `PlayerCombatState.hpCurrent`를 읽고 부상도 in-place로 깎은 뒤 `applyVitals`로 라이브 문서에 되쓴다. 전투상태가 없으면 등반 판정이 걸리는 이동만 `error{internal}`이고 그 밖의 이동은 영향 없다 | health-pulse가 전투상태를 입력으로 삼고 결과를 전투상태에 먼저 쓴 뒤 문서로 되쓴다. 라이브 문서만 깎으면 다음 pulse·전투가 전투상태 값으로 덮어 피해가 사라진다. 전투상태는 place/release가 라이브 엔트리와 짝으로 관리하므로 없는 것은 불변식 위반이고, 새로 만들지 않는 선례(`refreshCombatState`)를 따른다 |
 | 의존 조립 위치: `ws/moveWiring.ts` `createMoveDeps`가 `attackDeps`에서 `fall` 의존을 합성하고 `liveWorldWiring`은 타입만 쓴다 | `liveWorldWiring`의 이동 의존이 사망 seam보다 먼저 만들어진다. 도망 의존 합성(`fleeWiring`)과 같은 방식이다 |
+| 눌러의 조합 자물쇠: 이식하지 않는다. 인자·지목·비 SP_COMBO 거부까지만 옮기고, SP_COMBO를 지목하면 `error{internal}` + 로그로 격리한다. 실데이터 테스트가 인스턴스 0개를 고정한다 | SP_COMBO 인스턴스가 원본 as-shipped(`perm_obj` 포함)와 포트 어디에도 없다. `combo_box`는 세션 버퍼·HP 피해와 사망·출구 잠금 해제를 함께 건드려 도달 불가 코드치고 크다. 조용한 무시 대신 internal로 두어 데이터가 바뀌면 바로 드러난다 |
+| 귀환 목적지: 항상 1001이다. PFRTUN 분기(`3300 + 패거리 번호`)는 `설정·해제 패거리귀환`을 연결하는 토픽이 writer와 함께 넣는다 | 포트에 PFRTUN 표현과 writer가 없어 분기가 도달하지 않는다. writer 없이 필드만 만들면 테스트가 픽스처로만 가능하다 |
+| 귀환 그룹 게이트: 판정 단계를 두지 않고 `world/recall.ts` 주석에 원본 단계와 이유를 적는다. 그룹(`따라`·`그룹`)을 이식하는 토픽이 이 자리에 넣는다 | 포트에 그룹 상태가 없다. 항상 거짓인 술어를 두면 그룹 토픽이 이 자리를 놓쳐도 테스트가 통과한다 |
+| 귀환 이동과 관찰 문구: 재배치는 `relocateOccupant` 출구 없는 문맥이다. 원본 문구는 관찰 이벤트 `world:recallObserved{vanished\|appeared}`로 보내고 presence에 새 변화 종류를 만들지 않는다 | presence 스키마는 점유자 목록 갱신의 단일 경로이고 변화 종류를 늘리면 클라이언트 목록 로직·은신 수신 규칙을 함께 고쳐야 한다. 원본도 목록 변화와 귀환 문구를 따로 낸다 |
+| 관찰 통지 가시성: 귀환 두 문구는 PDMINV면 보내지 않는다. 경계 문구는 PDMINV를 보지 않는다. 투명 행위자는 PDINVI가 없는 관찰자에게 보내지 않는다. 은신 행위자는 원본처럼 보낸다 | 원본 판정 그대로다(`command1.c:808,816`, `command9.c:465`). 투명 생략은 원본 "누군가" 마스킹 대신 노출만 막는 선례, 은신 노출은 원본 우선 선례다 |
+| 도력 박탈 반영: 재배치 전에 전투상태 hp·mp를 얹은 문서의 `mpCurrent`를 0으로 바꿔 `commitRefreshedCharacter`로 확정하고 `character:stats`를 보낸다 | 세션 중 mp의 기준 상태는 전투상태라 문서만 바꾸면 다음 flush가 옛 mp로 덮는다. 원본 순서(박탈 문구 → 귀환 문구 → 이동)를 지킨다 |
+| 경계 상태 영속: 캐릭터 문서 optional 필드 `trapPrepare: { active, readyAt } \| null`에 플래그와 대기를 함께 담고 `timerShift`가 `readyAt`을 민다 | 원본은 PPREPA와 `lasttime`을 저장하고 로그인 때 민다(`player.c:121-125`). 효과·대기를 한 엔트리에 담는 것은 `upDmg` 선례다. 비영속 저장소는 세션 종결 정리를 라이브 월드 조립에 더해야 한다 |
+| 경계 해제 지점: 원본 `check_traps`의 PPREPA 해제 규칙만 이동 성공·도망 통과 도착에 이식한다(도착 방 `trap`이 0 또는 1~7이면 끔). 귀환·초인의 돌·부활은 끄지 않는다 | 해제하지 않으면 한 번 경계한 뒤 영구히 "이미 주의하고 있습니다"가 된다. 원본 호출 지점과 정의 없는 값(49)의 비해제까지 맞춘다. `trap`은 rooms.json에 값이 있어 변환기 변경이 없다 |
+| PPREPA 합성: `composeCharacterFlags`에 PPREPA를 넣지 않는다 | 읽는 소비자가 없다(함정 발동·DM 상태 표시 미이식). 필요해지면 `trapPrepare.active`에서 합성을 더한다 |
+| 귀환·경계·눌러 와이어 형태: 명령 3개와 이벤트 4개를 `movementCommands.ts`·`movementEvents.ts`에 두고 union에 등록한다. 거부는 모두 `error{rule_rejected, 원문}`이고 눌러는 성공 이벤트가 없다 | `commands.ts`·`events.ts`가 상한(800)에 가깝다. 숨어와 같은 명령·본인·관찰자 구조다. 눌러의 도달 가능한 결과는 거부뿐이다 |
+| `PROTOCOL_VERSION`: 45로 올린다 | 귀환·경계·눌러 명령과 관찰 이벤트를 모르는 클라이언트를 핸드셰이크에서 막는다 |
+| 귀환·경계·눌러 조립 위치: deps는 `ws/movementCommandDeps.ts`의 `assemble*`가 기존 인스턴스를 참조 그대로 실어 만들고 `commandRegistryDeps.ts`가 부른다. 라이브 월드 조립·세션 FSM 모듈은 바꾸지 않는다 | 문·상점·은행 선례이고, 새 원재료(굴림·저장소)가 없어 조립이 참조 복사로 끝난다 |
+| 귀환·경계·눌러 클라이언트 입력: 명령 입력란 해석만 더하고 버튼·폼은 더하지 않는다 | 세 명령 모두 인자가 없거나 지목 하나라 입력란으로 충분하다 |
+| 눌러 지목 규칙: `resolveCarriedObject`(미착용 → 착용) 뒤 `resolveRoomItem`을 쓴다. 서수가 와이어 범위 밖이면 클라이언트가 "그같은 물건이 없습니다."로 로컬 거부한다 | 원본 `special_obj` 지목(`special1.c:37-58`)이 연구의 2단 탐색 + 방 바닥과 같다 |
+| 귀환 목적지 미해석: 1001이 그래프에 없으면 어떤 상태도 바꾸기 전에 `error{internal}`을 돌려준다 | 원본은 로드 실패를 검사하지 않아 정의되지 않은 동작이다. 조립 오류로 보고 격리한다 |
+| 경계와 실명: 실명이면 대기를 쓰고 두 문구를 내되 `active`를 켜지 않는다 | 원본 순서(`command9.c:461-469`)가 그렇다. 실명은 `composeCharacterFlags`의 PBLIND로 판정한다 |
