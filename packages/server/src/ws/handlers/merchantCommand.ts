@@ -163,7 +163,7 @@ function runBuy(scene: MerchantScene): HandlerResult {
     { stockItem: item, goldAfter },
     scene.now,
     command.id,
-    purchaseTransition,
+    { transition: purchaseTransition, source: 'merchant' },
   )
   if (!applied.ok) return applied.error
   notifyMerchantObservers(deps, scene.room, scene.characterId, {

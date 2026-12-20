@@ -64,9 +64,9 @@ E2-1 저장소에 계정 조회·soft-delete를 더한다:
 - `assertRole.ts` — `assertRole(account, requiredRole)` 순수 함수. `ROLE_RANK` 맵(player=0<builder<dm<admin)으로 `rank(account.role) >= rank(requiredRole)`면 void, 미달이면 `RoleError`. 위계 비교(정확 일치 아님 — dm은 builder 게이트 통과). 비-enum role 누출 시 `undefined >= n`이 false라 fail-closed.
 - `raceModifiers.ts` — 종족 스탯 보정 순수 함수(a7 §7 테이블). **server E5 코드에 둔다**(shared/stats 아님 — #80 병렬 토픽 파일 충돌 회피). stats 순서 [str,dex,con,int,piety], 보정 후 새 튜플 반환(불변성).
 
-### 세션 FSM 확장 (`packages/server/src/ws/fsm/sessionFsm.ts`)
+### 세션 FSM 확장 (`packages/server/src/ws/fsm/sessionFsm.ts`·`sessionDeciders.ts`)
 
-E3-2의 `ConnectionState` 핸들러 맵에 `delete` 상태를 더하고, create 인터뷰를 8단계로 확장한다. **신규 FSM 파일·wire 메시지 타입 없음** — 기존 `session:prompt{kind:createField|selectCharacter}` + `session:reply{value}` 계약을 재사용하고 promptId만 파생한다([`session-entry.md`](session-entry.md)의 `protocol/session.ts` 불변).
+E3-2의 `ConnectionState` 핸들러 맵에 `delete` 상태를 더하고, create 인터뷰를 8단계로 확장한다. create 인터뷰·삭제 decider와 생성 스키마는 `sessionDeciders.ts`, 상태 핸들러는 `sessionFsm.ts`, promptId·sentinel 상수는 `sessionModel.ts`에 있다. **신규 FSM 파일·wire 메시지 타입 없음** — 기존 `session:prompt{kind:createField|selectCharacter}` + `session:reply{value}` 계약을 재사용하고 promptId만 파생한다([`session-entry.md`](session-entry.md)의 `protocol/session.ts` 불변).
 
 - `CREATE_PROMPT_IDS` 8단계: `name → gender → class → stats → weapon → alignment → race → confirm`. step만 저장하고 promptId는 step에서 파생(derivable-state 중복 저장 금지).
 - `DELETE_SENTINEL='delete'`(선택 화면 삭제 진입 신호), `DELETE_CONFIRM_VALUE='찐짜로'`(삭제 확정값 — 원작 command5.c suicide "찐짜로? (찐짜로/뻥으로)" strcmp 충실 이식), `DELETE_CONFIRM_PROMPT_ID`(확인 입력 prompt).

@@ -14,6 +14,8 @@
 
 ### 서버 확장 지점(seam) (`packages/server/src/ws/fsm/sessionFsm.ts`)
 
+seam 계약과 상수(`SessionContext`·`SELECT_CHARACTER_PROMPT_ID`·`CREATE_SENTINEL` 등)는 `ws/fsm/sessionModel.ts`에 정의되고(`SessionContext`가 쓰는 `SessionLiveWorld`는 `ws/fsm/liveWorldEntry.ts` 소유), `sessionFsm.ts`가 다시 내보내 기존 import 경로를 유지한다. prompt를 내보내는 상태 핸들러는 `sessionFsm.ts`에 있다.
+
 `characterSelect` 상태의 `onEnter`가 select prompt를 emit할 때 생성 진입 옵션을 함께 싣는다:
 
 ```
