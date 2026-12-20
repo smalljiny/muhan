@@ -3,9 +3,9 @@
  *
  * | 명령 | 등록·마킹 순서 | 반환 이벤트 |
  * |---|---|---|
- * | 사 | 인벤 삽입+금화 차감 register → `markObjectDirty(새 문서)` → `markCharacterDirty` | `inventory:added`, `character:stats` |
+ * | 사 | 인벤 삽입+금화 차감 register → `markObjectDirty(새 문서)` → `markCharacterDirtyRelocating`(꼬리 이동) | `inventory:added`, `character:stats` |
  * | 팔아 | 금화 가산+인벤 제거 register → `markCharacterDirty` → `markObjectDeleted` | `inventory:removed`, `character:stats` |
- * | 수리 성공 | 물건 갱신+금화 차감 register → `markObjectDirty` → `markCharacterDirty` | `inventory:updated`, `character:stats` |
+ * | 수리 성공 | 물건 갱신+금화 차감 register → `markObjectDirty` → `markCharacterDirtyRelocating`(꼬리 이동) | `inventory:updated`, `character:stats` |
  * | 수리 파손 | 인벤 제거 register(금화 불변) → `markObjectDeleted` | `inventory:removed` |
  *
  * 본인 결과 `shop:result`와 관찰 통지는 호출부(상점 명령 핸들러)가 덧붙인다. `character:stats`는 register
@@ -13,9 +13,13 @@
  * 기존 캐릭터 문서·인벤 배열·물건 문서는 바꾸지 않고 새 객체로 교체한다. 창고 방 `items`와 창고 물건은 건드리지
  * 않는다(상점은 복제·무소진).
  *
- * "더하는 쪽 먼저"는 이번 호출의 마킹 순서다. 사·수리에서 빠지는 쪽(캐릭터 금화)은 일반 `markCharacterDirty`라,
- * 같은 flush 안에서 캐릭터 키가 이미 대기 중이면 그 원래 자리를 유지한다 — 꼬리 이동(save-policy D8)은
- * 툼스톤(`markObjectDeleted`)만 보장한다.
+ * "더하는 쪽 먼저"는 이번 호출의 마킹 순서다. 빠지는 쪽은 꼬리 이동 seam(save-policy D8)으로 마킹한다 — 팔아·수리
+ * 파손의 툼스톤(`markObjectDeleted`)과 사·수리의 금화 차감 캐릭터(`markCharacterDirtyRelocating`)다. 이동·
+ * health-pulse·은신 해제가 같은 flush에서 캐릭터 키를 먼저 남겨도 그 키를 꼬리로 옮겨, 물건 write가 금화가 빠진
+ * 캐릭터 write보다 먼저 시도된다. 팔아의 금화 가산은 더하는 쪽이라 일반 `markCharacterDirty`다.
+ *
+ * 보장 범위는 tracker 대기 단계에서 명령 하나 안의 순서다. 같은 flush의 팔아(X) → 사(Y)는 앞 명령의 X 툼스톤이
+ * Y보다 앞에 남고, 큐 단계 적체·재시도 소진·두 write 사이 중단은 이 순서로 막지 못한다(스펙 잔여 위험).
  *
  * 전제: `object`는 같은 `live` 스냅샷의 인벤에서 해석한 참조다(인벤 제거 `withoutObject`가 참조 비교다).
  *
@@ -43,6 +47,7 @@ export type ShopTradeDeps = Pick<
   ShopHandlerDeps,
   | 'liveRegistry'
   | 'markCharacterDirty'
+  | 'markCharacterDirtyRelocating'
   | 'markObjectDirty'
   | 'markObjectDeleted'
   | 'newObjectId'
@@ -92,10 +97,10 @@ export function applyBuy(
   const statsEvent = characterStatsEvent(character, now)
   const { inventory, index } = insertById(live.inventory, doc)
 
-  // 더하는 쪽(새 소유 문서) 먼저, 캐릭터(금화) 다음.
+  // 더하는 쪽(새 소유 문서) 먼저, 빠지는 쪽(금화 차감 캐릭터)은 꼬리 이동으로 나중.
   deps.liveRegistry.register({ ...live, character, inventory })
   deps.markObjectDirty(doc)
-  deps.markCharacterDirty(characterId, character)
+  deps.markCharacterDirtyRelocating(characterId, character)
 
   return {
     ok: true,
@@ -182,7 +187,7 @@ export function prepareRepair(
  * 순서는 바뀌지 않는다.
  */
 export function applyRepair(
-  deps: Pick<ShopTradeDeps, 'liveRegistry' | 'markObjectDirty' | 'markCharacterDirty'>,
+  deps: Pick<ShopTradeDeps, 'liveRegistry' | 'markObjectDirty' | 'markCharacterDirtyRelocating'>,
   live: LiveCharacter,
   prepared: PreparedRepair,
   now: number,
@@ -196,8 +201,9 @@ export function applyRepair(
     character,
     inventory: replaceById(live.inventory, updated),
   })
+  // 더하는 쪽(수리한 물건) 먼저, 빠지는 쪽(금화 차감 캐릭터)은 꼬리 이동으로 나중.
   deps.markObjectDirty(updated)
-  deps.markCharacterDirty(character._id, character)
+  deps.markCharacterDirtyRelocating(character._id, character)
 
   return [{ type: 'inventory:updated', items: [toInventoryItemView(updated)] }, statsEvent]
 }
