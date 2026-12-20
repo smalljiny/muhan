@@ -8,6 +8,7 @@ import { createHeartbeat } from './heartbeat.js'
 import { createDeadline, type Deadline } from './deadline.js'
 import { createCommandRegistry, dispatch } from './router.js'
 import { buildGameCommandDeps } from './commandRegistryDeps.js'
+import type { BankWiringInputs } from './bankDeps.js'
 import { buildActorContext } from './actorContext.js'
 import {
   ConnectionState,
@@ -307,6 +308,9 @@ export function gameAuthPreValidation(
  * (`createLiveWorldWiring`의 전송 인자)과 방 채널 포트(`assembleRoomChannelPort` 내부)가 같은 registry·
  * resolveSocket·safeSend로 이 함수를 각각 호출한다. registry·connections·safeSend는 registerWebsocket에서만
  * 캡처한다(순수 팩토리는 transport 미접촉).
+ *
+ * `bankWiringInputs`는 은행 명령 입력(트랜잭션 서비스·계좌 저장소·fence·보류 조회·원시 마킹)이다. 라이브 월드
+ * 묶음과 따로 받아 `buildGameCommandDeps`에 그대로 넘긴다(스펙 D13). 묶음과 함께 주어질 때만 `item:bank`가 등록된다.
  */
 export function registerWebsocket(
   app: FastifyInstance,
@@ -315,6 +319,7 @@ export function registerWebsocket(
   channelPort?: ChannelPort,
   permissionPort: PermissionPort = createPermissivePermissionAdapter(),
   liveWorldDeps?: LiveWorldWiringBundle,
+  bankWiringInputs?: BankWiringInputs,
 ): void {
   const connections = new Map<WebSocket, ConnectionContext>()
 
@@ -373,7 +378,7 @@ export function registerWebsocket(
   // 라이브 월드가 없으면 발화를 전달하지 않는다.
   const commandRegistry = createCommandRegistry(
     effectiveChannelPort,
-    buildGameCommandDeps(wiring, effectiveLiveWorld),
+    buildGameCommandDeps(wiring, effectiveLiveWorld, bankWiringInputs),
   )
   app.decorate('wsConnections', connections)
   app.decorate('wsLifecyclePort', effectiveLifecyclePort)

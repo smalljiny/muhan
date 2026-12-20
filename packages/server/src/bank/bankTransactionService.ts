@@ -23,18 +23,24 @@ import { DocumentNotFoundError } from '../repo/types.js'
  * 호출자의 재마킹이 영속한다. 공급 함수는 콜백 실행마다 호출하므로 withTransaction이 콜백을
  * 재시도하면 값을 다시 읽는다. 공급 함수의 throw는 그대로 abort로 전파된다.
  *
- * 이 서비스는 repo 계층(IRepository)의 Zod 경계 검증을 우회해 컬렉션에 직접 쓴다 — repo.updateById는
+ * 이 서비스는 repo 계층(IRepository)의 Zod 경계 검증을 우회해 컬렉션에 직접 쓴다 — repo의 id 갱신 메서드는
  * session·조건부 필터를 지원하지 않기 때문이다. 대신 같은 불변식을 인라인으로 강제한다: 은행 쪽은
  * `$gte:amt`가 비음수(음수 잔액 불가), `$lte:3억−amt`가 상한을 대신하고, 캐릭터 쪽은 공급 값이
  * 비음수 정수가 아니면 쓰기 전에 throw해 abort한다. 스키마 위반 write는 도달 불가능하다.
  *
- * 에러 구분의 한계(가드-CAS 본질): 은행 쪽 가드된 필터의 매칭0은 "문서 없음"과 "값 위반"을
- * 구분하지 못한다 — 존재하지 않는 은행 계좌 입금은 BankCapExceededError로, 출금은
- * InsufficientFundsError로 표면화된다. 어느 경우든 돈은 이동하지 않고 트랜잭션이 abort되므로
- * 무결성 문제가 아닌 진단 정확도 한계다. 캐릭터 쪽은 가드 필터가 없으므로 매칭0이 곧 문서 없음이며
- * 입금·출금 모두 DocumentNotFoundError로 구분된다(캐릭터 잔액 부족은 호출자가 라이브에서 판정한다).
- * 호출자가 은행 쪽 없음/위반을 구분해야 하면 트랜잭션 내 존재 사전조회를 추가한다(은행 명령 연결
- * #275 담당 — 상점·은행이던 #203에서 분리됐다).
+ * 은행 쪽 필터는 owner(캐릭터 id)도 조건으로 건다(스펙 D8) — 다른 캐릭터 소유 계좌 id가
+ * 넘어와도 매칭0이 되어 금화가 움직이지 않는다.
+ *
+ * 에러 구분의 한계(가드-CAS 본질): 은행 쪽 가드된 필터의 매칭0은 원인을 구분하지 못한다. 호출 경로가
+ * 계좌를 먼저 보장하므로(D6) 매칭0은 값 위반(상한 초과·잔고 부족) 또는 owner 불일치다 — 입금은
+ * BankCapExceededError로, 출금은 InsufficientFundsError로 표면화된다. 어느 경우든 돈은 이동하지 않고
+ * 트랜잭션이 abort되므로 무결성 문제가 아닌 진단 정확도 한계다. 캐릭터 쪽은 가드 필터가 없으므로
+ * 매칭0이 곧 문서 없음이며 입금·출금 모두 DocumentNotFoundError로 구분된다(캐릭터 잔액 부족은
+ * 호출자가 라이브에서 판정한다).
+ *
+ * 반환값: 입출금은 커밋 뒤 은행 잔고 `{ bankGold }`를 돌려준다. 값은 콜백 마지막 실행의
+ * `returnDocument:'after'` 문서 gold다(withTransaction이 콜백을 재시도하면 마지막 값). 커밋 결과
+ * 판정용으로 majority read concern 잔고 조회 `readBankGold`를 둔다(D9).
  *
  * 불변식 6(은행 gold 상한 3억, 오라클 bank.c:314 유래): 입금은 value+amt ≤ 3억일 때만
  * 성공한다. MAX_BANK_GOLD 조건부 필터가 이를 원자적으로 강제한다.
@@ -113,6 +119,17 @@ function assertSuppliedGold(gold: number, characterId: string): void {
   }
 }
 
+/**
+ * withTransaction이 정상 반환했으면 콜백이 적어도 한 번 끝까지 돌아 은행 잔고가 채워졌다.
+ * 비어 있으면 드라이버 계약 위반이므로 숨기지 않고 throw한다.
+ */
+function committedBankGold(bankGold: number | undefined, bankAccountId: string): number {
+  if (bankGold === undefined) {
+    throw new Error(`트랜잭션이 은행 잔고 없이 끝났습니다: ${BANK_ACCOUNTS_COLLECTION}/${bankAccountId}`)
+  }
+  return bankGold
+}
+
 export class BankTransactionService {
   // 생성자 주입: MongoClient(startSession용)와 Db. 전역 싱글턴을 조회하지 않는다.
   constructor(
@@ -162,28 +179,32 @@ export class BankTransactionService {
     bankAccountId: string,
     amount: number,
     resolveCharacterGold: () => number,
-  ): Promise<void> {
+  ): Promise<{ readonly bankGold: number }> {
     assertPositiveIntAmount(amount)
     assertDocumentId(characterId, 'characterId')
     assertDocumentId(bankAccountId, 'bankAccountId')
 
+    // 콜백 마지막 실행의 은행 잔고 — 재시도 시 덮어쓴다.
+    let bankGold: number | undefined
     const session = this.client.startSession()
     try {
       await session.withTransaction(async () => {
         const credited = await this.bankAccounts.findOneAndUpdate(
-          { _id: bankAccountId, gold: { $lte: MAX_BANK_GOLD - amount } },
+          { _id: bankAccountId, owner: characterId, gold: { $lte: MAX_BANK_GOLD - amount } },
           { $inc: { gold: amount } },
           { session, returnDocument: 'after' },
         )
         if (credited === null) {
           throw new BankCapExceededError(bankAccountId, amount)
         }
+        bankGold = credited.gold
 
         await this.setCharacterGold(characterId, resolveCharacterGold, session)
       })
     } finally {
       await session.endSession()
     }
+    return { bankGold: committedBankGold(bankGold, bankAccountId) }
   }
 
   /**
@@ -199,22 +220,25 @@ export class BankTransactionService {
     bankAccountId: string,
     amount: number,
     resolveCharacterGold: () => number,
-  ): Promise<void> {
+  ): Promise<{ readonly bankGold: number }> {
     assertPositiveIntAmount(amount)
     assertDocumentId(characterId, 'characterId')
     assertDocumentId(bankAccountId, 'bankAccountId')
 
+    // 콜백 마지막 실행의 은행 잔고 — 재시도 시 덮어쓴다.
+    let bankGold: number | undefined
     const session = this.client.startSession()
     try {
       await session.withTransaction(async () => {
         const debited = await this.bankAccounts.findOneAndUpdate(
-          { _id: bankAccountId, gold: { $gte: amount } },
+          { _id: bankAccountId, owner: characterId, gold: { $gte: amount } },
           { $inc: { gold: -amount } },
           { session, returnDocument: 'after' },
         )
         if (debited === null) {
           throw new InsufficientFundsError(BANK_ACCOUNTS_COLLECTION, bankAccountId, amount)
         }
+        bankGold = debited.gold
 
         // character.gold 상한 미부과(Open Q 3) — 공급 값의 비음수 정수와 문서 존재만 확인한다.
         await this.setCharacterGold(characterId, resolveCharacterGold, session)
@@ -222,5 +246,22 @@ export class BankTransactionService {
     } finally {
       await session.endSession()
     }
+    return { bankGold: committedBankGold(bankGold, bankAccountId) }
+  }
+
+  /**
+   * 은행 잔고를 majority read concern으로 읽는다(커밋 결과 불확실 판정용, D9). 계좌가 없으면
+   * DocumentNotFoundError. id 형태는 필터 주입을 막으려 먼저 검증한다.
+   */
+  async readBankGold(bankAccountId: string): Promise<number> {
+    assertDocumentId(bankAccountId, 'bankAccountId')
+    const account = await this.bankAccounts.findOne(
+      { _id: bankAccountId },
+      { readConcern: { level: 'majority' } },
+    )
+    if (account === null) {
+      throw new DocumentNotFoundError(BANK_ACCOUNTS_COLLECTION, bankAccountId)
+    }
+    return account.gold
   }
 }

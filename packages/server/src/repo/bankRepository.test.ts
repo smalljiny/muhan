@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest'
 import type { Db, Filter } from 'mongodb'
 import type { BankAccount, ObjectInstance } from 'shared'
-import { BankRepository } from './bankRepository.js'
+import { BANK_ACCOUNT_SCHEMA_VERSION, BankRepository } from './bankRepository.js'
 import { ObjectRepository } from './objectRepository.js'
 import { DocumentNotFoundError } from './types.js'
 import { createMongoTestDb, type MongoTestDb } from './mongoTestDb.testutil.js'
@@ -148,5 +148,114 @@ describe('BankRepository (integration)', () => {
 
   it('존재하지 않는 계좌 deleteById는 DocumentNotFoundError를 던진다', async () => {
     await expect(repo.deleteById('missing')).rejects.toThrow(DocumentNotFoundError)
+  })
+
+  // === 계좌 해석(스펙 §3.4, D6) — owner 조회와 멱등 지연 생성 ===
+
+  describe('findByOwner', () => {
+    it('계좌가 없으면 null을 반환한다', async () => {
+      expect(await repo.findByOwner('char-none')).toBeNull()
+    })
+
+    it('계좌가 있으면 스키마를 통과한 문서를 반환한다', async () => {
+      const doc = makeBank({ _id: 'bank-o', owner: 'char-o', gold: 77 })
+      await repo.insert(doc)
+
+      expect(await repo.findByOwner('char-o')).toEqual(doc)
+    })
+
+    it('다른 캐릭터의 계좌는 돌려주지 않는다', async () => {
+      await repo.insert(makeBank({ _id: 'bank-p', owner: 'char-p' }))
+
+      expect(await repo.findByOwner('char-q')).toBeNull()
+    })
+  })
+
+  describe('ensureForOwner', () => {
+    it('처음 호출은 gold 0·_id=newId·현재 schemaVersion인 계좌를 만들고 created=true다', async () => {
+      const result = await repo.ensureForOwner('char-new', 'bank-new')
+
+      expect(result.created).toBe(true)
+      expect(result.account).toEqual({
+        _id: 'bank-new',
+        owner: 'char-new',
+        gold: 0,
+        schemaVersion: BANK_ACCOUNT_SCHEMA_VERSION,
+      })
+      expect(await repo.findByOwner('char-new')).toEqual(result.account)
+    })
+
+    it('두 번째 호출은 다른 newId를 줘도 created=false이고 첫 문서를 돌려준다(멱등)', async () => {
+      const first = await repo.ensureForOwner('char-idem', 'bank-first')
+      const second = await repo.ensureForOwner('char-idem', 'bank-second')
+
+      expect(second.created).toBe(false)
+      expect(second.account).toEqual(first.account)
+      expect(await db.collection('bankAccounts').countDocuments({ owner: 'char-idem' })).toBe(1)
+    })
+
+    it('이미 있는 계좌의 gold를 건드리지 않는다', async () => {
+      await repo.insert(makeBank({ _id: 'bank-rich', owner: 'char-rich', gold: 5000 }))
+
+      const result = await repo.ensureForOwner('char-rich', 'bank-other')
+
+      expect(result).toEqual({
+        account: { _id: 'bank-rich', owner: 'char-rich', gold: 5000, schemaVersion: 1 },
+        created: false,
+      })
+    })
+
+    it('동시 두 호출은 문서 1건만 만들고 같은 계좌를 돌려주며 created는 하나만 true다', async () => {
+      const [a, b] = await Promise.all([
+        repo.ensureForOwner('char-race', 'bank-race-a'),
+        repo.ensureForOwner('char-race', 'bank-race-b'),
+      ])
+
+      expect(await db.collection('bankAccounts').countDocuments({ owner: 'char-race' })).toBe(1)
+      expect(a.account._id).toBe(b.account._id)
+      expect([a.created, b.created].filter(Boolean)).toHaveLength(1)
+    })
+
+    it('중복 키 오류(11000)는 한 번 재조회로 흡수한다', async () => {
+      // upsert 경합을 결정적으로 재현한다 — 첫 findOneAndUpdate가 중복 키로 실패하는 사이 다른 쪽이 문서를 넣었다.
+      await repo.insert(makeBank({ _id: 'bank-winner', owner: 'char-dupkey', gold: 0 }))
+      const collection = db.collection('bankAccounts')
+      const dupErr = Object.assign(new Error('E11000 duplicate key error'), { code: 11000 })
+      const spy = vi
+        .spyOn(Object.getPrototypeOf(collection), 'findOneAndUpdate')
+        .mockRejectedValueOnce(dupErr)
+      try {
+        const result = await repo.ensureForOwner('char-dupkey', 'bank-loser')
+        expect(result).toEqual({
+          account: { _id: 'bank-winner', owner: 'char-dupkey', gold: 0, schemaVersion: 1 },
+          created: false,
+        })
+      } finally {
+        spy.mockRestore()
+      }
+    })
+
+    it('중복 키가 아닌 오류는 그대로 던진다', async () => {
+      const collection = db.collection('bankAccounts')
+      const boom = Object.assign(new Error('boom'), { code: 2 })
+      const spy = vi
+        .spyOn(Object.getPrototypeOf(collection), 'findOneAndUpdate')
+        .mockRejectedValueOnce(boom)
+      try {
+        await expect(repo.ensureForOwner('char-boom', 'bank-boom')).rejects.toThrow('boom')
+      } finally {
+        spy.mockRestore()
+      }
+    })
+
+    it('빈 newId는 쓰기 전에 throw하고 문서를 만들지 않는다', async () => {
+      await expect(repo.ensureForOwner('char-bad', '')).rejects.toThrow()
+      expect(await db.collection('bankAccounts').countDocuments({})).toBe(0)
+    })
+
+    it('빈 owner는 쓰기 전에 throw하고 문서를 만들지 않는다', async () => {
+      await expect(repo.ensureForOwner('', 'bank-bad')).rejects.toThrow()
+      expect(await db.collection('bankAccounts').countDocuments({})).toBe(0)
+    })
   })
 })

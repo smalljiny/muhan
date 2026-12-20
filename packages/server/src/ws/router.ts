@@ -32,6 +32,8 @@ import { createDoorHandler } from './handlers/doorCommand.js'
 import type { DoorHandlerDeps } from './doorDeps.js'
 import { createShopHandler } from './handlers/shopCommand.js'
 import type { ShopHandlerDeps } from './shopDeps.js'
+import { createBankHandler } from './handlers/bankCommand.js'
+import type { BankHandlerDeps } from './bankDeps.js'
 import { createMerchantHandler } from './handlers/merchantCommand.js'
 import type { MerchantHandlerDeps } from './merchantDeps.js'
 import { createInfoHandler } from './handlers/infoCommand.js'
@@ -118,6 +120,8 @@ export interface GameCommandDeps {
   readonly door?: DoorHandlerDeps
   /** 상점 명령 묶음 — 품목·사·팔아·가치·수리(item:shop 하나에 action으로 가른다)가 쓴다. */
   readonly shop?: ShopHandlerDeps
+  /** 은행 명령 묶음 — 잔액·입금·출금·보관물·받아(item:bank 하나에 action으로 가른다)가 쓴다. 은행 입력이 있을 때만 실린다. */
+  readonly bank?: BankHandlerDeps
   /** 몬스터 상점 명령 묶음(#277) — 선택·구입(item:merchant 하나에 action으로 가른다)이 쓴다. */
   readonly merchant?: MerchantHandlerDeps
   /** 정보 명령 묶음 — 비교·상태·시간(info:query 하나에 action으로 가른다)이 쓴다. 조회만 한다. */
@@ -226,6 +230,9 @@ export function createCommandRegistry(
   }
   if (deps?.shop !== undefined) {
     registry.set('item:shop', createShopHandler(deps.shop))
+  }
+  if (deps?.bank !== undefined) {
+    registry.set('item:bank', createBankHandler(deps.bank))
   }
   if (deps?.merchant !== undefined) {
     registry.set('item:merchant', createMerchantHandler(deps.merchant))

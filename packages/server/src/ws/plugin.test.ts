@@ -7,6 +7,7 @@ import { MAX_FRAME_BYTES, registerWebsocket } from './plugin.js'
 import type { SessionAuthPort } from '../auth/sessionAuthPort.js'
 import type { LiveWorldBinding } from './liveWorldBinding.js'
 import type { LiveWorldWiringBundle } from './liveWorldWiring.js'
+import type { BankWiringInputs } from './bankDeps.js'
 import { resetConfigForTests } from '../config/env.js'
 import type { SessionLifecyclePort } from './sessionLifecyclePort.js'
 import {
@@ -673,12 +674,16 @@ describe('WS transport', () => {
 })
 
 describe('registerWebsocket 시그니처 — 진입 바인딩 인자 제거(#133)', () => {
-  it('6번째 자리는 liveWorldDeps 묶음이고 위치 인자는 2~6개다', () => {
+  it('6번째 자리는 liveWorldDeps 묶음, 7번째 자리는 은행 입력이고 위치 인자는 2~7개다', () => {
     expectTypeOf<Parameters<typeof registerWebsocket>[5]>().toEqualTypeOf<
       LiveWorldWiringBundle | undefined
     >()
+    // 은행 입력은 라이브 월드 묶음과 따로 받는다(bank-command-wiring D13).
+    expectTypeOf<Parameters<typeof registerWebsocket>[6]>().toEqualTypeOf<
+      BankWiringInputs | undefined
+    >()
     expectTypeOf<Parameters<typeof registerWebsocket>['length']>().toEqualTypeOf<
-      2 | 3 | 4 | 5 | 6
+      2 | 3 | 4 | 5 | 6 | 7
     >()
   })
 

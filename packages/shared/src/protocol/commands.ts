@@ -8,6 +8,7 @@ import {
   CHARACTER_NAME_MAX,
   COMMAND_TARGET_MAX,
 } from './payloads.js'
+import { bankCommandSchema } from './bankCommands.js'
 
 /**
  * 감정표현 별칭(emote)의 상한 — 인바운드 chat:emote 전용이라 아웃바운드와 공유하지 않고 여기 둔다.
@@ -691,6 +692,8 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     option: optionKeySchema,
     id: z.string().optional(),
   }),
+  // 은행 명령(v42, bank-command-wiring D2) — action 판별 유니온, 규칙은 bankCommands.ts 머리말이 담당한다.
+  bankCommandSchema,
 ])
 
 export type ClientCommand = z.infer<typeof clientCommandSchema>

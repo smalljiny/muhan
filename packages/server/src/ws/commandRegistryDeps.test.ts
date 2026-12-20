@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { buildGameCommandDeps, type CommandDepsWiring } from './commandRegistryDeps.js'
 import type { GameCommandDeps } from './router.js'
+import type { BankWiringInputs } from './bankDeps.js'
 
 /**
  * 명령 레지스트리 deps 조립 — 채팅 화자 이름 출처는 호출자가 넘기는 라이브 월드 리졸버이고, 규칙 명령 deps는
@@ -158,6 +159,39 @@ describe('buildGameCommandDeps', () => {
     })
     expect(deps?.teach?.markCharacterDirty).toBe(cast.markCharacterDirty)
     expect(deps?.teach?.releaseStealth).toBe(cast.releaseStealth)
+  })
+
+  it('은행 입력이 있으면 은행 명령 묶음을 싣는다 — 시전·아이템 deps와 은행 입력의 참조 그대로다', () => {
+    const bankInputs: BankWiringInputs = {
+      transactions: {
+        deposit: () => Promise.reject(new Error('unused')),
+        withdraw: () => Promise.reject(new Error('unused')),
+        readBankGold: () => Promise.reject(new Error('unused')),
+      },
+      bankAccounts: {
+        findByOwner: () => Promise.resolve(null),
+        ensureForOwner: () => Promise.reject(new Error('unused')),
+      },
+      openFence: () => Promise.reject(new Error('unused')),
+      peekPending: () => undefined,
+      markDirty: () => {},
+      newBankAccountId: () => 'bank-id',
+      findObjectsByOwner: () => Promise.resolve([]),
+      peekPendingObjects: () => [],
+    }
+
+    const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding, bankInputs)
+
+    expect(deps?.bank?.liveRegistry).toBe(wiring.castDeps.liveRegistry)
+    expect(deps?.bank?.markCharacterDirty).toBe(wiring.itemDeps.markCharacterDirty)
+    expect(deps?.bank?.bankAccounts).toBe(bankInputs.bankAccounts)
+    expect(deps?.bank?.newBankAccountId).toBe(bankInputs.newBankAccountId)
+  })
+
+  it('은행 입력이 없으면 은행 명령 묶음을 싣지 않는다(item:bank 미등록)', () => {
+    const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
+
+    expect(deps?.bank).toBeUndefined()
   })
 
   it('명시 라이브 월드만 있으면(묶음 없음) 채팅 이름 출처만 싣고 규칙 명령은 미등록이다', () => {
