@@ -85,7 +85,7 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 
 `ready` 상태에서 `CommandInput`에 아이템 동사가 아닌 텍스트(예: `hello-e2e`)를 넣으면 `App`이 원문을 `sendEcho(text)`로 넘겨 `debug:echo` ClientCommand가 송신되고, 서버가 되돌린 `debug:echo:result`가 `EventLog`에 나타나 왕복을 증명한다.
 
-`shared`/`shared/protocol`은 Vite·Vitest 설정 모두 패키지 `exports`(→ git-ignored `dist`)가 아니라 소스(`../shared/src/index.ts`, `../shared/src/protocol/index.ts`)로 alias 해석한다. clean checkout에서 `shared`를 먼저 빌드하지 않아도 client의 dev·build·test·e2e가 모듈 해석에 실패하지 않는다(패키지 `exports`는 그대로 두어 dist 기준 소비자와의 호환은 유지한다).
+`shared`/`shared/protocol`/`shared/naming`은 Vite·Vitest 설정 모두 패키지 `exports`(→ git-ignored `dist`)가 아니라 소스(`../shared/src/index.ts`, `../shared/src/protocol/index.ts`, `../shared/src/naming/index.ts`)로 alias 해석한다. 루트 `shared`는 Node 전용 `loadWorldFile`(`node:fs`)까지 내보내 브라우저 번들에 값으로 import하면 빌드가 실패하므로, 클라이언트 운영 코드는 값 import를 하위 경로(`shared/protocol`, 이름 비교 `compareEucKr`는 `shared/naming`)로만 한다. clean checkout에서 `shared`를 먼저 빌드하지 않아도 client의 dev·build·test·e2e가 모듈 해석에 실패하지 않는다(패키지 `exports`는 그대로 두어 dist 기준 소비자와의 호환은 유지한다).
 
 ### G4 — 로컬 Docker 검증
 
