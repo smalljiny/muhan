@@ -92,6 +92,12 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'info:observed': false,
   'world:stealthFailed': false,
   'chat:said': false,
+  // 외침 전파·이야기·듣기거부 — 전투가 아닌 채팅 통지라 이벤트 로그에 남는다.
+  'chat:yellEchoed': false,
+  'chat:tellSent': false,
+  'chat:told': false,
+  'chat:ignoreList': false,
+  'chat:ignoreChanged': false,
   'progress:trained': false,
   'progress:studied': false,
   // 전수 결과 세 종 — 전투가 아닌 학습 통지라 이벤트 로그에 남는다.

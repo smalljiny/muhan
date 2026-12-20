@@ -3,27 +3,20 @@ import {
   commandIdSchema,
   freeTextPayloadSchema,
   targetOrdinalPayloadSchema,
-  CHAT_TEXT_MAX,
-  CHAT_TARGET_MAX,
   CHARACTER_NAME_MAX,
   COMMAND_TARGET_MAX,
 } from './payloads.js'
 import { clearOptionCommandSchema, setOptionCommandSchema } from './accountCommands.js'
 import { quitCommandSchema, saveCommandSchema } from './accountCommands.js'
+import { chatEmoteCommandSchema, chatMessageCommandSchema } from './chatCommands.js'
+import { chatGlobalCommandSchema, chatIgnoreCommandSchema } from './chatCommands.js'
+import { chatReplyCommandSchema, chatTellCommandSchema } from './chatCommands.js'
 import { selfBuffCommandSchema } from './skillCommands.js'
 import { bankCommandSchema } from './bankCommands.js'
 import { prepareCommandSchema, pushCommandSchema, recallCommandSchema } from './movementCommands.js'
 
 // 설정 키 스키마는 accountCommands.ts로 옮겼다 — 기존 import 경로를 지키려고 재노출한다.
 export { optionKeySchema } from './accountCommands.js'
-
-/**
- * 감정표현 별칭(emote)의 상한 — 인바운드 chat:emote 전용이라 아웃바운드와 공유하지 않고 여기 둔다.
- * text·target 상한은 아웃바운드 chat:said와 공유하므로 payloads.ts(CHAT_TEXT_MAX·CHAT_TARGET_MAX)에
- * 단일 출처를 둔다. 프레임 상한(MAX_FRAME_BYTES)은 프레임 전체만 막으므로 전파 대상 필드는 필드 단위
- * 상한을 둔다(DoS 방어 floor).
- */
-const CHAT_EMOTE_MAX = 64
 
 /**
  * 문 명령 종류 — 열어(open)·닫아(close)·잠궈(lock)·풀어(unlock)·따(pick)(오라클 command6.c:365-713).
@@ -317,25 +310,13 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     characterId: z.string().min(1),
     id: z.string().optional(),
   }),
-  // 자유채팅 — 채널로 발화 대상 범위를 지목한다. text는 발화 내용. id는 상관 키.
-  // text는 freeTextPayloadSchema를 spread하지 않고 직접 선언한다 — 채널 전파 대상이라 CHAT_TEXT_MAX
-  // 상한을 둬야 하는데, spread한 building block의 text는 상한이 없다(debug:echo는 fan-out이 아니라 상한 없이 유지).
-  z.strictObject({
-    type: z.literal('chat:message'),
-    channel: z.enum(['say', 'yell', 'broadcast']),
-    text: z.string().min(1).max(CHAT_TEXT_MAX),
-    id: z.string().optional(),
-  }),
-  // 감정표현 — emote 별칭(값 검증은 E7 — Open Q4). target은 대상 캐릭터(선택). text는 선택적 부가 텍스트.
-  // freeTextPayloadSchema.shape를 spread하지 않는다 — 그 shape의 text는 필수라 "선택적 부가 text"
-  // 의도와 충돌한다. 따라서 text를 optional로 직접 선언한다. 세 자유 텍스트 필드에 상한을 둔다(전파 대상).
-  z.strictObject({
-    type: z.literal('chat:emote'),
-    emote: z.string().min(1).max(CHAT_EMOTE_MAX),
-    target: z.string().min(1).max(CHAT_TARGET_MAX).optional(),
-    text: z.string().min(1).max(CHAT_TEXT_MAX).optional(),
-    id: z.string().optional(),
-  }),
+  // 채팅·감정표현·전역·개인 채팅 명령 — 규칙은 chatCommands.ts 머리말이 담당한다.
+  chatMessageCommandSchema,
+  chatEmoteCommandSchema,
+  chatGlobalCommandSchema,
+  chatTellCommandSchema,
+  chatReplyCommandSchema,
+  chatIgnoreCommandSchema,
   // 이동 명령 — direction은 방 그래프 출구 이름과 정확 일치할 문자열이다(방 데이터의 출구 이름을 그대로 지목).
   // 상한 32는 입력 위생(방 그래프 어떤 출구 이름도 이 안에 든다 — 초과 입력은 형식 위반으로 조기 차단).
   // mode(단축키·방향 별칭) 해석은 클라 책임이다 — 서버는 해석된 최종 direction 문자열만 받는다(D-B). id는 상관 키.
@@ -678,7 +659,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   clearOptionCommandSchema,
   quitCommandSchema,
   saveCommandSchema,
-  // 자기 강화 기술 명령(v47, class-self-buff-skills D14) — 규칙은 skillCommands.ts 머리말이 담당한다.
+  // 자기 강화 기술 명령(v48, class-self-buff-skills D14) — 규칙은 skillCommands.ts 머리말이 담당한다.
   selfBuffCommandSchema,
   // 은행 명령(v42, bank-command-wiring D2) — action 판별 유니온, 규칙은 bankCommands.ts 머리말이 담당한다.
   bankCommandSchema,

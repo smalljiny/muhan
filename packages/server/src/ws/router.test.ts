@@ -12,6 +12,7 @@ import type { ItemUseDeps } from './itemUseDeps.js'
 import type { ItemCommandDeps } from './itemCommandDeps.js'
 import { createHideCooldowns } from './hideCooldowns.js'
 import { makeRoom } from '../world/roomFixtures.testutil.js'
+import { F_SET, PSILNC } from '../world/hexFlags.js'
 
 // dispatch/echoHandler 시그니처에 추가된 actor 인자용 fixture. 이 스펙에서 actor는 inert(무영향)이며,
 // 레이어 순서·correlationId 반향·Map 안전성·echo 왕복 단언은 actor 값과 무관하게 성립한다.
@@ -433,6 +434,46 @@ describe('dispatch', () => {
       expect(releaseStealth).toHaveBeenCalledWith('char-1')
       expect(deliver).toHaveBeenCalledTimes(1)
     })
+    it('chat deps 없이 만든 레지스트리는 PSILNC 판정 없이 chat:message{say}를 handled로 끝낸다(이벤트 0개)', () => {
+      const deliver = vi.fn()
+      const registry = createCommandRegistry({ deliver })
+      const result = dispatch(
+        registry,
+        { type: 'chat:message', channel: 'say', text: '안녕', id: 'c1' },
+        testActor,
+        testPermission,
+      )
+      expect(result).toEqual({ outcome: 'handled', events: [] })
+      expect(deliver).not.toHaveBeenCalled()
+    })
+
+    it('chat deps의 resolveActorFlags를 채팅 핸들러에 연결해 PSILNC면 침묵 원문으로 거부한다', () => {
+      const deliver = vi.fn()
+      const resolveActorFlags = vi.fn(() => F_SET('0000000000000000', PSILNC))
+      const registry = createCommandRegistry(
+        { deliver },
+        { chat: { resolveSpeakerName: () => '가람', resolveActorFlags } },
+      )
+      const result = dispatch(
+        registry,
+        { type: 'chat:message', channel: 'say', text: '안녕', id: 'c1' },
+        testActor,
+        testPermission,
+      )
+      expect(resolveActorFlags).toHaveBeenCalledWith('char-1')
+      expect(result).toEqual({
+        outcome: 'handled',
+        events: [
+          {
+            type: 'error',
+            code: 'rule_rejected',
+            message: '말을 해 보았지만 이 방 밖의 사람들은 들리지 않는듯 하군요.',
+            correlationId: 'c1',
+          },
+        ],
+      })
+      expect(deliver).not.toHaveBeenCalled()
+    })
   })
 
   describe('world:hide 조건부 등록 (#247)', () => {
@@ -487,6 +528,25 @@ describe('dispatch', () => {
       { type: 'item:read', target: '두루마리', castTarget: '고블린', id: 'c1' },
       { type: 'item:zap', objectId: 'obj-1', instanceId: '1:c0', id: 'c1' },
       { type: 'item:use', all: true, id: 'c1' },
+    ])('$type는 미등록이라 rejected{unknown_type}이다', (command) => {
+      const result = dispatch(
+        createCommandRegistry(testChannelPort),
+        command,
+        testActor,
+        testPermission,
+      )
+      expect(result.outcome).toBe('rejected')
+      expect(result.events).toEqual([expect.objectContaining({ code: 'unknown_type' })])
+    })
+  })
+
+  describe('전역·개인 채팅 명령 미등록 (chat-channels-and-tell)', () => {
+    // 와이어만 먼저 들어오고 핸들러는 전역 채널·이야기 Story가 등록한다 — 그 전까지는 allowlist에서 막힌다.
+    it.each([
+      { type: 'chat:global', channel: 'broadcast', text: '안녕', id: 'c1' },
+      { type: 'chat:tell', target: '철수', text: '안녕', id: 'c1' },
+      { type: 'chat:reply', text: '고마워', id: 'c1' },
+      { type: 'chat:ignore', id: 'c1' },
     ])('$type는 미등록이라 rejected{unknown_type}이다', (command) => {
       const result = dispatch(
         createCommandRegistry(testChannelPort),
@@ -624,7 +684,14 @@ describe('dispatch', () => {
     it.each([
       [
         { type: 'character:setOption', option: 'wimpy', value: 30 },
-        { type: 'character:options', wimpy: 30, familyRecall: false },
+        {
+          type: 'character:options',
+          wimpy: 30,
+          familyRecall: false,
+          tells: true,
+          broadcast: true,
+          cheer: true,
+        },
       ],
       [
         { type: 'character:clearOption', option: 'wimpy' },

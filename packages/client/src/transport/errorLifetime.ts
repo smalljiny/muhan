@@ -115,9 +115,15 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'character:optionSet': true,
   'session:farewell': true,
   'character:saved': true,
+  // 이야기 발신 확인·듣기거부 목록·토글 결과 — 요청한 본인에게만 돌아가는 조작 결과다(chat-channels-and-tell).
+  'chat:tellSent': true,
+  'chat:ignoreList': true,
+  'chat:ignoreChanged': true,
   // 다른 플레이어가 일으키는 통지라 자신의 조작 결과가 아니다.
   'world:presence': false,
   'chat:said': false,
+  'chat:told': false,
+  'chat:yellEchoed': false,
   // 재생 틱 등 조작과 무관한 경로에서도 오는 상태 동기화다. 공격 성공은 함께 오는 combat:attacked가 해제를 맡는다.
   'character:stats': false,
   // 몬스터 tick이 일으키는 라운드 결과 통지다. 자신의 조작에 대한 응답이 아니다.

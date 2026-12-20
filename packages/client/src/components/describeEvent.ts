@@ -99,12 +99,6 @@
 // befuddle magic3.c:695-697 / blind magic8.c:211-212 / fear magic8.c:323-324 / silence magic8.c:461-462 /
 // attack command5.c:133-134. 방 문구의 `%M이`는 `이(가)`로 병기하고 오타("모습니"·"나타나개")는 원문 그대로다.
 //
-// chat:said(방 채팅 등 채널 발화)는 `[<채널 표시>] <speakerName>: <text>` 한 줄로 쓴다. 채널 표시는 say면 `말`,
-// 그 밖의 채널(yell·broadcast·emote)은 채널 이름 그대로다(`[yell] 가람: …`). 본인 발화도 같은 형태로 쓴다 —
-// 화자 이름은 서버가 발화 시점에 실어 보내므로 selfCharacterId로 가르지 않는다. 화자가 수신자에게 투명이라
-// speakerName이 null이면 화자 자리에 `누군가`를 쓴다(#259 D3, `[말] 누군가: …`). 문자열은 React 텍스트 노드로만
-// 렌더되므로 여기서 이스케이프하지 않는다.
-//
 // progress:trained(본인 수련 결과)는 `[수련] 레벨 <level>` 뒤에 오른 레벨 수와 승급을 붙여 한 줄로 쓴다.
 // 머리말은 오라클 동사 `수련`(train)이다 — `연마`는 학습(study) 별칭이라 쓰지 않는다(ActionBar D6과 같다).
 // - levelsGained가 0보다 크면 ` (+<levelsGained>)`를 붙인다(무적·초인 승급은 레벨이 오르지 않아 0일 수 있다).
@@ -137,6 +131,7 @@
 // combat:upDmgExpired(잠력격발 만료)는 오라클 만료 문구 `당신의 기가 빠져나갑니다.`를 쓴다.
 // character:stats(스탯 스냅샷)는 로그 줄을 쓰지 않는다 — null을 돌려준다. 값은 스탯 패널이 보여 준다
 // (inventory:snapshot{entry} 선례).
+// 채팅 발화·채널 결과 문구는 describeChatEvent.ts가 맡는다.
 // 계정 명령 결과·설정 목록 문구(설정 목록·설정/해제 결과·작별·저장 완료)는 describeAccountEvent.ts가 맡는다.
 import {
   type DebuffEffectKind,
@@ -155,7 +150,7 @@ import {
   joinSegments,
 } from './combatSegments'
 import { describeBuffCast, describeBuffObserved, describeBuffReceived } from './buffMessages'
-import { type ChatSaidEvent, chatSaidParts } from './chatSaidParts'
+import { describeChatEvent } from './describeChatEvent'
 import { describeAccountEvent } from './describeAccountEvent'
 import { describeBankEvent } from './describeBankEvent'
 import { describeDoorEvent } from './describeDoorEvent'
@@ -335,9 +330,8 @@ function describeWorldAction(
     const text = UNVEIL_TEXT[event.cause]
     return isSelf ? text.self : text.room(event.actor.name)
   }
-  if (event.type === 'chat:said') {
-    return describeChatSaid(event)
-  }
+  const chatText = describeChatEvent(event)
+  if (chatText !== undefined) return chatText
   if (event.type === 'world:hid') {
     return joinSentences([
       HIDE_ATTEMPT_TEXT,
@@ -674,11 +668,6 @@ const PRESTIGE_TEXT: Record<ProgressTrainedEvent['prestige'], string | null> = {
   invincible: '무적',
   caretaker: '초인',
   none: null,
-}
-
-function describeChatSaid(event: ChatSaidEvent): string {
-  const { label, speaker, text } = chatSaidParts(event)
-  return `[${label}] ${speaker}: ${text}`
 }
 
 // 사망 스냅샷 문구 — 오라클 사망 처리가 장비 낙하 단계에서 본인에게 출력하는 원문.

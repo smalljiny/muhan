@@ -115,6 +115,7 @@ async function buildWorld(a: Character): Promise<World> {
   }
   const channelPort = assembleRoomChannelPort<string>({
     resolveRoom: h.wiring.resolveRoom,
+    resolveRoomById: h.wiring.resolveRoomById,
     registry: sessionRegistry,
     resolveSocket: (connection) => socketByCtx.get(connection),
     safeSend: (socket, event) => h.send(socket, event),
@@ -270,20 +271,6 @@ describe('투명 이름 가림 라이브 — 방 채팅(G2·D2·D8)', () => {
     expect(speakersFor(h, A)).toEqual(named)
     // 채팅은 투명을 풀지 않는다(은신 해제와 별개).
     expect(F_ISSET(h.state(A).flags, PINVIS)).toBe(true)
-    expectAllSentWireValid(h)
-  })
-
-  it('잡담(broadcast)은 가리지 않는다 — B도 A 이름을 받는다', async () => {
-    const world = await buildWorld(actorA(MAGE))
-    const { h } = world
-    castInvisibility(world, [CAST_OK])
-
-    withRolls([], () =>
-      world.run(A, { type: 'chat:message', channel: 'broadcast', text: '모두 안녕' }),
-    )
-
-    expect(speakersFor(h, B)).toEqual([[A, A_NAME]])
-    expect(speakersFor(h, D)).toEqual([[A, A_NAME]])
     expectAllSentWireValid(h)
   })
 })

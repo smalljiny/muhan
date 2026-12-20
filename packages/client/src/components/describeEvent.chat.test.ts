@@ -20,11 +20,11 @@ describe('describeEvent — chat:said null 화자', () => {
     expect(describeEvent(hiddenSpeaker('say'), 'self')).toBe('[말] 누군가: 안녕')
   })
 
-  it('yell 채널 null 화자는 "[yell] 누군가: 본문"으로 쓴다', () => {
-    expect(describeEvent(hiddenSpeaker('yell'), 'self')).toBe('[yell] 누군가: 안녕')
+  it('yell 채널 null 화자는 "[외침] 누군가: 본문"으로 쓴다', () => {
+    expect(describeEvent(hiddenSpeaker('yell'), 'self')).toBe('[외침] 누군가: 안녕')
   })
 
-  it('emote 채널 null 화자는 "[emote] 누군가: 본문"으로 쓴다', () => {
-    expect(describeEvent(hiddenSpeaker('emote'), 'self')).toBe('[emote] 누군가: 안녕')
+  it('emote 채널 null 화자는 "[감정] 누군가: 본문"으로 쓴다', () => {
+    expect(describeEvent(hiddenSpeaker('emote'), 'self')).toBe('[감정] 누군가: 안녕')
   })
 })

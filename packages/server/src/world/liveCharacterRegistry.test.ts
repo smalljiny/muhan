@@ -111,3 +111,31 @@ describe('createLiveCharacterRegistry', () => {
     expect('currentRoom' in got).toBe(false)
   })
 })
+
+/**
+ * list() 순서 규칙(chat-channels-and-tell OQ1) — 이야기 대상의 "마지막 접두 일치"는 이 순서를 따른다(D16).
+ * 문서 교체 register는 기존 키라 자리를 지키고, remove 뒤 다시 register하면 끝으로 간다.
+ */
+describe('createLiveCharacterRegistry — list() 순서(OQ1)', () => {
+  const ids = (registry: ReturnType<typeof createLiveCharacterRegistry>) =>
+    registry.list().map((live) => live.character._id)
+
+  it('같은 키를 다시 register해도 list() 순서가 유지된다', () => {
+    const registry = createLiveCharacterRegistry()
+    registry.register(makeLive('a'))
+    registry.register(makeLive('b'))
+    registry.register(makeLive('c'))
+    registry.register(makeLive('a'))
+    expect(ids(registry)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('remove 뒤 register하면 끝으로 간다', () => {
+    const registry = createLiveCharacterRegistry()
+    registry.register(makeLive('a'))
+    registry.register(makeLive('b'))
+    registry.register(makeLive('c'))
+    registry.remove('a')
+    registry.register(makeLive('a'))
+    expect(ids(registry)).toEqual(['b', 'c', 'a'])
+  })
+})

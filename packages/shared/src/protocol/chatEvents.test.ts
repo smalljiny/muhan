@@ -241,3 +241,86 @@ describe('chat:said.target 금지 문자 거부', () => {
     expect(result.success).toBe(true)
   })
 })
+
+/**
+ * chat:said 채널 확장(chat-channels-and-tell D1·D7) — 표현(pose)과 환호(cheer)를 싣는다.
+ */
+describe('chat:said 채널 확장', () => {
+  const SPEAKER = { speakerCharacterId: 'char-1', speakerName: '가람' } as const
+
+  it.each(['pose', 'cheer'])('%s 채널이 통과한다', (channel) => {
+    expect(serverEventSchema.safeParse({ ...BASE, ...SPEAKER, channel }).success).toBe(true)
+  })
+})
+
+/**
+ * 외침 인접 전파·이야기·듣기거부 이벤트(chat-channels-and-tell §2.3). 본문은 chat:said.text와 같은
+ * 금지 문자 규칙, 이름은 chat:said.speakerName과 같은 이름 금지 문자 규칙을 건다. 모두 strict이고
+ * 응답 상관 키(correlationId)를 싣지 않는다.
+ */
+const VALID_NEW_EVENTS = [
+  ['chat:yellEchoed', { type: 'chat:yellEchoed', text: '도와줘' }],
+  ['chat:tellSent', { type: 'chat:tellSent', targetName: '철수', text: '안녕' }],
+  ['chat:told', { type: 'chat:told', speakerName: '철수', text: '안녕' }],
+  ['chat:ignoreList', { type: 'chat:ignoreList', names: ['철수', '영희'] }],
+  ['chat:ignoreChanged', { type: 'chat:ignoreChanged', name: '철수', change: 'added' }],
+] as const
+
+describe('새 채팅 이벤트 기본 계약', () => {
+  it.each(VALID_NEW_EVENTS)('%s 정상 프레임이 통과한다', (_label, ev) => {
+    expect(serverEventSchema.safeParse(ev).success).toBe(true)
+  })
+
+  it.each(VALID_NEW_EVENTS)('%s는 correlationId를 거부한다', (_label, ev) => {
+    expect(serverEventSchema.safeParse({ ...ev, correlationId: 'c1' }).success).toBe(false)
+  })
+
+  it.each(VALID_NEW_EVENTS)('%s는 모르는 키를 거부한다', (_label, ev) => {
+    expect(serverEventSchema.safeParse({ ...ev, extra: 1 }).success).toBe(false)
+  })
+
+  it('chat:told의 speakerName: null(투명 발신자)이 통과한다', () => {
+    expect(
+      serverEventSchema.safeParse({ type: 'chat:told', speakerName: null, text: '안녕' }).success,
+    ).toBe(true)
+  })
+
+  it('chat:ignoreList{names: []}가 통과한다', () => {
+    expect(serverEventSchema.safeParse({ type: 'chat:ignoreList', names: [] }).success).toBe(true)
+  })
+
+  it.each(['added', 'removed'])('chat:ignoreChanged.change %s가 통과한다', (change) => {
+    expect(
+      serverEventSchema.safeParse({ type: 'chat:ignoreChanged', name: '철수', change }).success,
+    ).toBe(true)
+  })
+
+  it('chat:ignoreChanged.change에 added·removed 밖의 값을 거부한다', () => {
+    expect(
+      serverEventSchema.safeParse({ type: 'chat:ignoreChanged', name: '철수', change: 'toggled' })
+        .success,
+    ).toBe(false)
+  })
+})
+
+describe('새 채팅 이벤트 금지 문자 거부', () => {
+  it.each([
+    ['chat:yellEchoed', { type: 'chat:yellEchoed', text: '도와\u0007줘' }],
+    ['chat:tellSent', { type: 'chat:tellSent', targetName: '철수', text: '안\u0007녕' }],
+    ['chat:told', { type: 'chat:told', speakerName: '철수', text: '안\u0007녕' }],
+  ])('%s.text에 제어문자가 있으면 text 경로로 거부한다', (_label, ev) => {
+    const result = serverEventSchema.safeParse(ev)
+    expect(result.success).toBe(false)
+    expect(result.error?.issues.some((i) => i.path.join('.') === 'text')).toBe(true)
+  })
+
+  it.each([
+    ['targetName', { type: 'chat:tellSent', targetName: '철\u200d수', text: '안녕' }],
+    ['name', { type: 'chat:ignoreChanged', name: '철\u200d수', change: 'added' }],
+    ['names.1', { type: 'chat:ignoreList', names: ['영희', '철\u200d수'] }],
+  ])('%s에 ZWJ가 있으면 그 경로로 거부한다', (path, ev) => {
+    const result = serverEventSchema.safeParse(ev)
+    expect(result.success).toBe(false)
+    expect(result.error?.issues.some((i) => i.path.join('.') === path)).toBe(true)
+  })
+})

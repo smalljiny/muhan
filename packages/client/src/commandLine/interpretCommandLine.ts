@@ -1,9 +1,15 @@
 // 명령 입력 줄 해석 진입점(스펙 §3.2) — 토크나이즈 → 동사 해석 → 핸들러 표로 위임한다.
 // `!`로 시작하는 줄(직전 명령 반복, 범위 밖)·말하기·핸들러가 없는 동사는 passthrough로 돌려
 // 기존 echo 경로에 맡긴다(D5). #206의 다른 동사는 핸들러 표에 항목을 더해 얹는다.
+// 자유 텍스트 채팅 동사는 토크나이저 결과 대신 동사 앞 원문을 채팅 해석에 넘긴다(chat-channels-and-tell §3.11).
 
 import { interpretAccountCommand } from './interpretAccountCommand.js'
 import { interpretBankCommand } from './interpretBankCommand.js'
+import {
+  interpretChatCommand,
+  interpretIgnoreCommand,
+  isChatHandler,
+} from './interpretChatCommand.js'
 import { interpretDoorCommand } from './interpretDoorCommand.js'
 import { interpretEquipCommand } from './interpretEquipCommand.js'
 import { interpretInfoCommand } from './interpretInfoCommand.js'
@@ -65,10 +71,21 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['clear', (parsed) => interpretAccountCommand('clear', parsed)],
   ['passwd', (parsed) => interpretAccountCommand('passwd', parsed)],
   ['ply_suicide', (parsed) => interpretAccountCommand('ply_suicide', parsed)],
+  ['ignore', interpretIgnoreCommand],
 ])
 
 const PASSTHROUGH: CommandLineInterpretation = { kind: 'passthrough' }
 const REPEAT_PREFIX = '!'
+
+/**
+ * 원문 줄을 trim하고 마지막 공백 앞 부분(앞뒤 공백 제거)을 돌려준다. 공백이 없으면 빈 문자열이다.
+ * 동사 분리 기준(마지막 `' '`)은 tokenizeCommandLine의 splitVerb와 같아야 한다 — 한쪽을 바꾸면 함께 바꾼다.
+ */
+function chatHeadOf(line: string): string {
+  const trimmed = line.trim()
+  const lastSpace = trimmed.lastIndexOf(' ')
+  return lastSpace < 0 ? '' : trimmed.slice(0, lastSpace).trim()
+}
 
 /** 줄 한 개를 아이템 명령·로컬 거부·passthrough 중 하나로 푼다. 던지지 않는다. */
 export function interpretCommandLine(line: string): CommandLineInterpretation {
@@ -77,6 +94,7 @@ export function interpretCommandLine(line: string): CommandLineInterpretation {
   const parsed = tokenizeCommandLine(line)
   if (parsed.verb === SPEECH_VERB) return PASSTHROUGH
   const handlerName = resolveVerb(parsed.verb)
+  if (isChatHandler(handlerName)) return interpretChatCommand(handlerName, chatHeadOf(line))
   const handler = handlerName === null ? undefined : HANDLERS.get(handlerName)
   return handler ? handler(parsed) : PASSTHROUGH
 }

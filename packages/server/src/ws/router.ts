@@ -1,11 +1,15 @@
 import { clientCommandSchema, type ClientCommand, type ServerEvent } from 'shared'
 import { echoHandler } from './handlers/echo.js'
-import { createChatHandler } from './handlers/chat.js'
+import { createChatHandler, noActorFlags } from './handlers/chat.js'
 import { createMoveHandler, type MoveHandlerDeps } from './handlers/move.js'
 import { createTrainHandler, type TrainHandlerDeps } from './handlers/train.js'
 import { createStudyHandler, type StudyHandlerDeps } from './handlers/study.js'
 import { createTeachHandler } from './handlers/teach.js'
 import type { TeachHandlerDeps } from './teachDeps.js'
+import { createGlobalChatHandler } from './handlers/globalChat.js'
+import { createReplyHandler, createTellHandler } from './handlers/tell.js'
+import { createIgnoreHandler } from './handlers/ignore.js'
+import type { SocialChatDeps } from './chatChannelDeps.js'
 import { createAttackHandler } from './handlers/attack.js'
 import { createCastHandler } from './handlers/cast.js'
 import type { AttackHandlerDeps, CastHandlerDeps } from './handlers/combatHandlerDeps.js'
@@ -63,6 +67,7 @@ import type { ActorContext } from './actorContext.js'
 import type { ChannelPort } from './channelPort.js'
 import type { PermissionPort } from './permissionPort.js'
 import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
+import type { ResolveActorFlags } from '../world/occupantVisibility.js'
 import { noReleaseStealth, type ReleaseStealth } from './stealthRelease.js'
 
 /**
@@ -90,6 +95,8 @@ export interface ChatCommandDeps {
   readonly resolveSpeakerName: ResolveCharacterName
   /** 은신 해제 헬퍼(#247) — say·yell·소셜 전달 전에 화자 은신을 푼다. 미주입이면 `noReleaseStealth`. */
   readonly releaseStealth?: ReleaseStealth
+  /** 합성 플래그 출처 — 방 채팅 침묵(PSILNC) 판정. 시전 deps와 같은 참조다. 미주입이면 `noActorFlags`. */
+  readonly resolveActorFlags?: ResolveActorFlags
 }
 
 /**
@@ -114,6 +121,11 @@ export interface GameCommandDeps {
    * 실 서버는 world:room·combat:observed와 같은 라이브 월드 이름 리졸버 인스턴스를 넣는다(불변식 #3).
    */
   readonly chat?: ChatCommandDeps
+  /**
+   * 소셜 채팅 묶음 — 잡담·환호(chat:global)·이야기·대답·듣기거부(chat:tell·reply·ignore)가 쓴다.
+   * 시전 deps의 부분집합과 접속 단위 채팅 상태(D9)다.
+   */
+  readonly social?: SocialChatDeps
   readonly move?: MoveHandlerDeps
   readonly train?: TrainHandlerDeps
   readonly study?: StudyHandlerDeps
@@ -189,12 +201,19 @@ export function createCommandRegistry(
     channelPort,
     deps?.chat?.resolveSpeakerName ?? resolveNoSpeakerName,
     deps?.chat?.releaseStealth ?? noReleaseStealth,
+    deps?.chat?.resolveActorFlags ?? noActorFlags,
   )
   const registry = new Map<string, CommandHandler>([
     ['debug:echo', echoHandler],
     ['chat:message', chatHandler],
     ['chat:emote', chatHandler],
   ])
+  if (deps?.social !== undefined) {
+    registry.set('chat:global', createGlobalChatHandler(deps.social))
+    registry.set('chat:tell', createTellHandler(deps.social))
+    registry.set('chat:reply', createReplyHandler(deps.social))
+    registry.set('chat:ignore', createIgnoreHandler(deps.social))
+  }
   if (deps?.move !== undefined) {
     registry.set('world:move', createMoveHandler(deps.move))
   }

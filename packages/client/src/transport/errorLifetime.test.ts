@@ -74,11 +74,16 @@ const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'character:optionSet',
   'session:farewell',
   'character:saved',
+  'chat:tellSent',
+  'chat:ignoreList',
+  'chat:ignoreChanged',
 ]
 
 const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'world:presence',
   'chat:said',
+  'chat:told',
+  'chat:yellEchoed',
   'character:stats',
   'combat:round',
   'combat:observed',

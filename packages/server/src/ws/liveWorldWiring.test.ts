@@ -573,6 +573,7 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
     const safeSend = vi.fn<(socket: FakeSocket, event: ServerEvent) => void>()
     const channelPort = assembleRoomChannelPort<FakeSocket>({
       resolveRoom: wiring.resolveRoom,
+      resolveRoomById: wiring.resolveRoomById,
       registry: sessionRegistry,
       resolveSocket: (connection) => socketByCtx.get(connection),
       safeSend,
@@ -669,6 +670,7 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
     const safeSend = vi.fn<(socket: FakeSocket, event: ServerEvent) => void>()
     const channelPort = assembleRoomChannelPort<FakeSocket>({
       resolveRoom: wiring.resolveRoom,
+      resolveRoomById: wiring.resolveRoomById,
       registry: sessionRegistry,
       resolveSocket: (connection) => socketByCtx.get(connection),
       safeSend,
@@ -703,6 +705,7 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
     const safeSend = vi.fn<(socket: FakeSocket, event: ServerEvent) => void>()
     const channelPort = assembleRoomChannelPort<FakeSocket>({
       resolveRoom: wiring.resolveRoom,
+      resolveRoomById: wiring.resolveRoomById,
       registry: sessionRegistry,
       resolveSocket: (connection) => socketByCtx.get(connection),
       safeSend,

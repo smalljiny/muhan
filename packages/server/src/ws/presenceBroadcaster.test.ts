@@ -142,7 +142,7 @@ describe('createPresenceBroadcaster', () => {
         subject: { kind: 'player', characterId: ACTOR_ID, name: '가나' },
         change: { change, announce: true },
       })
-      expect(event && 'change' in event && 'direction' in event.change).toBe(false)
+      expect(event?.type === 'world:presence' && 'direction' in event.change).toBe(false)
       expect(() => serverEventSchema.parse(event)).not.toThrow()
     })
 

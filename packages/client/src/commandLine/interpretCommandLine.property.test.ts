@@ -5,6 +5,7 @@ import { clientCommandSchema } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
 import { ITEM_LOCAL_REJECT } from './interpretItemCommand.js'
 import { ACCOUNT_LOCAL_REJECT } from './interpretAccountCommand.js'
+import { CHAT_LOCAL_REJECT } from './interpretChatCommand.js'
 import { interpretCommandLine } from './interpretCommandLine.js'
 import { EQUIP_LOCAL_REJECT } from './interpretEquipCommand.js'
 import { MERCHANT_LOCAL_REJECT } from './interpretMerchantCommand.js'
@@ -15,6 +16,7 @@ const EQUIP_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(EQUIP_L
 const SHOP_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(SHOP_LOCAL_REJECT))
 const MERCHANT_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(MERCHANT_LOCAL_REJECT))
 const ACCOUNT_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(ACCOUNT_LOCAL_REJECT))
+const CHAT_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(CHAT_LOCAL_REJECT))
 
 const WEAR_NOT_CARRIED_PREFIX = '당신은 '
 const WEAR_NOT_CARRIED_SUFFIX = '을(를) 가지고 있지 않습니다.'
@@ -71,6 +73,23 @@ const itemSentence = fc
   )
   .map(([parts, sep, verb, tail]) => `${parts.join(sep)} ${verb}${tail}`)
 
+// 채팅 동사(원문 갈래·듣기거부)와 임의 원문·긴 본문·공백을 섞은 문장.
+const CHAT_VERBS = ['잡담', '잡', '환호', '외쳐', '표현', '얘기', '이야기', '대답', '/', '듣기거부']
+const chatSentence = fc
+  .tuple(
+    fc.array(
+      fc.oneof(
+        fc.constantFrom(...WORD_PARTS),
+        fc.fullUnicodeString({ maxLength: 40 }),
+        fc.constant('가'.repeat(600)),
+      ),
+      { maxLength: 4 },
+    ),
+    fc.constantFrom(' ', '  ', '\t', ' # '),
+    fc.constantFrom(...CHAT_VERBS),
+  )
+  .map(([parts, sep, verb]) => `${parts.join(sep)} ${verb}`)
+
 function assertWellFormed(line: string): void {
   const result = interpretCommandLine(line)
   if (result.kind === 'command') {
@@ -82,6 +101,7 @@ function assertWellFormed(line: string): void {
         SHOP_REJECT_MESSAGES.has(result.message) ||
         MERCHANT_REJECT_MESSAGES.has(result.message) ||
         ACCOUNT_REJECT_MESSAGES.has(result.message) ||
+        CHAT_REJECT_MESSAGES.has(result.message) ||
         isWearNotCarriedMessage(result.message),
     ).toBe(true)
   }
@@ -95,6 +115,10 @@ describe('interpretCommandLine properties', () => {
 
   it('never throws and yields schema-valid commands for item-like sentences', () => {
     fc.assert(fc.property(itemSentence, assertWellFormed), { numRuns: 2000 })
+  })
+
+  it('never throws and yields schema-valid commands for chat-like sentences', () => {
+    fc.assert(fc.property(chatSentence, assertWellFormed), { numRuns: 1000 })
   })
 
   it.each<[string, string]>([

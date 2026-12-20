@@ -1,0 +1,100 @@
+import { z } from 'zod'
+import { CHARACTER_NAME_MAX, CHAT_TARGET_MAX, CHAT_TEXT_MAX } from './payloads.js'
+import { containsForbiddenChatChars, containsForbiddenNameChars } from './chatText.js'
+
+/**
+ * 채팅 이벤트 와이어(chat-channels-and-tell 스펙 D15). events.ts가 800줄 상한에 가까워 accountEvents.ts
+ * 선례대로 따로 두고 serverEventSchema에는 이름만 나열해 등록한다.
+ *
+ * - `chat:said` — 방·전역 채널 발화 통지.
+ * - `chat:yellEchoed` — 외침의 인접 방 1홉 익명 전파(D6).
+ * - `chat:tellSent`·`chat:told` — 이야기·대답의 발신자 확인과 대상 수신(D8 가림).
+ * - `chat:ignoreList`·`chat:ignoreChanged` — 듣기거부 목록 조회와 토글 결과.
+ *
+ * 모두 상태 통지라 correlationId를 싣지 않는다(거부만 error로 상관 키를 반향한다).
+ */
+
+// 서버가 전달 전에 정규화한 채팅 본문 — 금지 문자(제어·서식·구분자·보이지 않는 문자)는 계약 위반이다.
+function chatTextSchema(field: string) {
+  return z
+    .string()
+    .min(1)
+    .max(CHAT_TEXT_MAX)
+    .refine((t) => !containsForbiddenChatChars(t), {
+      message: `${field}는 제어문자·양방향 서식 문자·줄·문단 구분자·보이지 않는 문자를 담을 수 없다`,
+    })
+}
+
+// 캐릭터 표시 이름 — 생성 이름(createNameSchema)과 같은 이름 금지 문자 규칙이라 두 경로가 같은 판정을 낸다.
+function characterNameSchema(field: string) {
+  return z
+    .string()
+    .min(1)
+    .max(CHARACTER_NAME_MAX)
+    .refine((n) => !containsForbiddenNameChars(n), {
+      message: `${field}은 제어문자·양방향 서식 문자·줄·문단 구분자·보이지 않는 문자·ZWNJ·ZWJ를 담을 수 없다`,
+    })
+}
+
+// 채팅 발화 통지 — 방 채널은 ChannelDeliveryContext와 1:1 매핑(speaker→speakerCharacterId로 평탄화, speakerName은
+// 그대로). 인바운드 chat:message와 이름을 달리해(said vs message) 방향을 판별한다(D-E). channel은 채널 전달
+// 컨텍스트와 동일 열거, text·target 상한은 인바운드 chat 명령과 같은 값을 아웃바운드에도 적용한다.
+// speakerName은 서버가 전달 전에 해석한 발화 시점의 표시 이름이다 — 미해석 화자의 발화는 서버가 전달하지
+// 않으므로 빈 값은 프로토콜 위반으로 거부한다. 화자가 수신자에게 투명이면(PINVIS, 수신자 PDINVI 없음)
+// speakerCharacterId·speakerName을 둘 다 null로 싣는다(#259 D2·D7). 한쪽만 null인 프레임은 신원이 남거나
+// 표시가 깨지므로 refine으로 거부한다.
+export const chatSaidEventSchema = z
+  .strictObject({
+    type: z.literal('chat:said'),
+    channel: z.enum(['say', 'yell', 'pose', 'emote', 'broadcast', 'cheer']),
+    speakerCharacterId: z.string().min(1).nullable(),
+    speakerName: characterNameSchema('chat:said.speakerName').nullable(),
+    text: chatTextSchema('chat:said.text'),
+    // target도 서버 채팅 핸들러가 전달 전에 normalizeChatText로 정규화하므로 본문과 같은 금지 문자 규칙을 건다.
+    target: z
+      .string()
+      .min(1)
+      .max(CHAT_TARGET_MAX)
+      .refine((t) => !containsForbiddenChatChars(t), {
+        message:
+          'chat:said.target은 제어문자·양방향 서식 문자·줄·문단 구분자·보이지 않는 문자를 담을 수 없다',
+      })
+      .optional(),
+  })
+  .refine((e) => (e.speakerCharacterId === null) === (e.speakerName === null), {
+    path: ['speakerName'],
+    message: 'speakerCharacterId·speakerName은 함께 null이거나 함께 문자열이어야 한다',
+  })
+
+// 외침 인접 전파 — 발화자 방의 출구가 가리키는 인접 방 점유자에게 화자 없이 본문만 싣는다(D6).
+export const chatYellEchoedEventSchema = z.strictObject({
+  type: z.literal('chat:yellEchoed'),
+  text: chatTextSchema('chat:yellEchoed.text'),
+})
+
+// 이야기 발신 확인 — 발신자에게 대상의 표시 이름과 보낸 본문을 돌려준다.
+export const chatTellSentEventSchema = z.strictObject({
+  type: z.literal('chat:tellSent'),
+  targetName: characterNameSchema('chat:tellSent.targetName'),
+  text: chatTextSchema('chat:tellSent.text'),
+})
+
+// 이야기 수신 — 발신자가 대상에게 투명이면 speakerName을 null로 싣고 클라이언트가 "누군가"로 그린다(D8).
+export const chatToldEventSchema = z.strictObject({
+  type: z.literal('chat:told'),
+  speakerName: characterNameSchema('chat:told.speakerName').nullable(),
+  text: chatTextSchema('chat:told.text'),
+})
+
+// 듣기거부 목록 — 최근 추가가 앞이다. 빈 목록도 유효하다.
+export const chatIgnoreListEventSchema = z.strictObject({
+  type: z.literal('chat:ignoreList'),
+  names: z.array(characterNameSchema('chat:ignoreList.names')),
+})
+
+// 듣기거부 토글 결과 — 목록에 넣었으면 added, 뺐으면 removed.
+export const chatIgnoreChangedEventSchema = z.strictObject({
+  type: z.literal('chat:ignoreChanged'),
+  name: characterNameSchema('chat:ignoreChanged.name'),
+  change: z.enum(['added', 'removed']),
+})

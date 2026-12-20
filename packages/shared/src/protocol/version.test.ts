@@ -3,7 +3,7 @@ import { PROTOCOL_VERSION } from './version.js'
 
 describe('PROTOCOL_VERSION', () => {
   it('현재 와이어 프로토콜 버전은 47이다', () => {
-    expect(PROTOCOL_VERSION).toBe(47)
+    expect(PROTOCOL_VERSION).toBe(48)
   })
 
   it('단조 증가 정수 상수다', () => {
