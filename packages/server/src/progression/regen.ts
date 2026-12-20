@@ -4,6 +4,7 @@ import {
   clampVital,
   bonusOf,
   StatIndex,
+  effectiveStatsAt,
   type Character,
 } from 'shared'
 import { hasFlag } from '../world/door.js'
@@ -55,12 +56,14 @@ const REGEN_FLOOR = 4
  *
  * player.c:589-599 이식. 정상 재생 → RHEALR 방이면 +100 → 최종 클램프 순서로 적용한다(클램프는
  * RHEALR 가산 뒤 1회만). hpGain/mpGain은 각각 MAX(4,…) 바닥을 가진다. `now`는 잠력격발 활성 판정
- * 틱이다(유효 최대치 클램프).
+ * 틱이다(유효 최대치 클램프). 지식은 같은 `now`의 유효 능력치(`effectiveStatsAt`, 참선 가산)를
+ * 읽는다.
  */
 export function regenVitals(char: Character, room: { flags: number[] }, now: number): Character {
   // con=stats[2], int=stats[3] — 기준 StatIndex enum(shared/stats/tables.ts)으로 인덱싱.
+  // 맷집은 base, 지식은 유효값(`effectiveStatsAt`)을 읽는다.
   const con = char.stats[StatIndex.constitution]
-  const int = char.stats[StatIndex.intelligence]
+  const int = effectiveStatsAt(char, now)[StatIndex.intelligence]
 
   // player.c:589 hpcur += MAX(4, 5 + bonus[con] + (class==BARBARIAN ? 2:0))
   const hpGain = Math.max(REGEN_FLOOR, 5 + bonusOf(con) + (char.class === BARBARIAN ? 2 : 0))

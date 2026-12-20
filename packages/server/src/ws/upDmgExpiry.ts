@@ -1,4 +1,4 @@
-import { upDmgEffectOff, type Character, type ServerEvent } from 'shared'
+import type { Character, ServerEvent } from 'shared'
 import { applyVitals } from '../combat/applyVitals.js'
 import type { EntryLogger } from '../world/liveCharacterEntry.js'
 import type { LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
@@ -6,11 +6,17 @@ import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
 import { isolateCall, safeLogError } from './isolate.js'
 import { refreshCombatState, type RefreshCombatStateDeps } from './refreshCombatState.js'
+import { clearTimedExpiries, pendingTimedExpiries, timedExpiryEvent } from './timedSkillExpiry.js'
 
 /**
  * 잠력격발 만료 정리 루틴(스펙 §3.5 "처리 단계", D6·D7·D20·D21) — 플레이어 한 명의 **정리 전 만료값**
  * (`upDmg.until != null && now > until`)을 정리하고 본인에게 알린다. 1Hz 만료 슬롯과 잠력격발 명령
  * 핸들러(판정 전 "만료 우선")가 공유하는 **유일한 정리 경로**다.
+ *
+ * 잠력격발과 자기 강화 기술 다섯을 함께 정리한다(class-self-buff-skills D9) — 같은 틱에 만료된 효과들을 최종
+ * 문서 하나·재조립 1회로 정리하고, 원본 `update_ply`(player.c:360-418) 순서(활보법 → 기공집결 → 잠력격발 →
+ * 살기충전 → 참선 → 신원법)로 효과마다 만료 이벤트를 보낸 뒤 `character:stats` 1개를 보낸다. 대상 수집·정리·
+ * 이벤트 매핑은 `timedSkillExpiry.ts`의 순수 함수가 맡는다.
  *
  * 오라클 `update_ply`(player.c:380-390)의 만료 분기 — `t > LT(LT_UPDMG)`이면 "당신의 기가 빠져나갑니다."를
  * 출력하고 PUPDMG·pdice·hpmax·mpmax를 되돌린다. hpcur·mpcur는 건드리지 않는다(D6). 포트는 PUPDMG·주사위·
@@ -18,12 +24,13 @@ import { refreshCombatState, type RefreshCombatStateDeps } from './refreshCombat
  *
  * ## 단계 — 최종 문서 하나를 모든 단계에 쓴다(D20)
  *   (a) 최종 문서 생성. 기준 문서는 전투상태가 등록돼 있으면 `applyVitals(live.character, 등록 상태)`(세션 중
- *       hp·mp의 진실은 전투상태), 없으면 `live.character`. 여기에 `upDmg = { until: null, readyAt: 유지 }`를
- *       얹는다. hp·mp는 기준 문서 값 그대로이고 유효 최대치로 클램프하지 않는다(D6).
- *   (b) 전투상태가 있으면 최종 문서를 담은 라이브 값으로 `refreshCombatState` — PUPDMG가 꺼진 flags로 재조립·등록.
+ *       hp·mp의 진실은 전투상태), 없으면 `live.character`. 여기에 만료된 효과(`upDmg`·`selfBuffs[skill]`)마다
+ *       `{ until: null, readyAt: 유지 }`를 얹는다. hp·mp는 기준 문서 값 그대로이고 유효 최대치로 클램프하지
+ *       않는다(D6).
+ *   (b) 전투상태가 있으면 최종 문서를 담은 라이브 값으로 `refreshCombatState` — 만료 비트가 꺼진 flags로 재조립·등록.
  *   (c) 최종 문서로 라이브 `register` — **만료 확정** 시점. 이후 라이브 `until`이 null이라 다시 처리하지 않는다.
  *   (d) 같은 문서로 `markCharacterDirty`.
- *   (e) 본인에게 `combat:upDmgExpired`.
+ *   (e) 본인에게 효과마다 `combat:upDmgExpired` 또는 `skill:selfBuffExpired{skill}`(원본 순서).
  *   (f) 본인에게 `characterStatsEvent(최종 문서, now)` — 줄어든 최대치.
  *
  * ## 실패 경계
@@ -49,16 +56,6 @@ export interface UpDmgExpiryDeps extends RefreshCombatStateDeps {
   readonly markCharacterDirty: MarkCharacterDirty
   readonly sendToCharacter: (characterId: string, event: ServerEvent) => void
   readonly logger: EntryLogger
-}
-
-/**
- * 정리 전 만료값이면 그 `readyAt`을, 아니면 undefined를 돌려준다. `isUpDmgActive`의 부정이 아니라 "만료됐고
- * 아직 정리되지 않음"이다(키 부재·null·`until: null`은 대상 아님).
- */
-function pendingExpiryReadyAt(character: Character, now: number): number | undefined {
-  const upDmg = character.upDmg
-  if (upDmg == null || upDmg.until === null || now <= upDmg.until) return undefined
-  return upDmg.readyAt
 }
 
 /** 재조립 연속 실패 로그 간격 — 첫 실패와 이후 이 횟수마다 1번만 error 로그를 남긴다(1Hz 기준 약 1분). */
@@ -96,13 +93,13 @@ export function createUpDmgExpiry(deps: UpDmgExpiryDeps): UpDmgExpire {
   const expireOne: UpDmgExpire = (characterId, now) => {
     const live = deps.liveRegistry.get(characterId)
     if (live === undefined) return 'none'
-    const readyAt = pendingExpiryReadyAt(live.character, now)
-    if (readyAt === undefined) return 'none'
+    const keys = pendingTimedExpiries(live.character, now)
+    if (keys.length === 0) return 'none'
 
-    // (a) 최종 문서.
+    // (a) 최종 문서 — 대상 효과만 `{ until: null, readyAt: 유지 }`.
     const registered = deps.combatRegistry.get(characterId)
     const base = registered === undefined ? live.character : applyVitals(live.character, registered)
-    const final: Character = { ...base, upDmg: upDmgEffectOff({ readyAt }) }
+    const final: Character = clearTimedExpiries(base, keys)
     const finalLive = { ...live, character: final }
 
     // (b) 재조립 — 실패하면 아무것도 확정하지 않는다(로그는 연속 실패 억제 규칙을 따른다).
@@ -121,15 +118,17 @@ export function createUpDmgExpiry(deps: UpDmgExpiryDeps): UpDmgExpire {
     isolateCall(logError, { characterId, step: 'mark' }, 'upDmg 만료: 마킹 실패', () => {
       deps.markCharacterDirty(characterId, final)
     })
-    // (e)·(f) 각각 격리.
-    isolateCall(
-      logError,
-      { characterId, step: 'expired' },
-      'upDmg 만료: 만료 이벤트 송신 실패',
-      () => {
-        deps.sendToCharacter(characterId, { type: 'combat:upDmgExpired' })
-      },
-    )
+    // (e) 효과마다 원본 순서로, (f)와 함께 각각 격리.
+    for (const key of keys) {
+      isolateCall(
+        logError,
+        { characterId, step: 'expired', effect: key },
+        'upDmg 만료: 만료 이벤트 송신 실패',
+        () => {
+          deps.sendToCharacter(characterId, timedExpiryEvent(key))
+        },
+      )
+    }
     isolateCall(logError, { characterId, step: 'stats' }, 'upDmg 만료: 스탯 송신 실패', () => {
       deps.sendToCharacter(characterId, characterStatsEvent(final, now))
     })

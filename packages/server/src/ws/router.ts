@@ -48,6 +48,8 @@ import {
   type OptionsHandlerDeps,
 } from './handlers/options.js'
 import { createUpDmgHandler, type UpDmgHandlerDeps } from './handlers/upDmg.js'
+import { createSelfBuffHandler } from './handlers/selfBuff.js'
+import type { SelfBuffHandlerDeps } from './selfBuffDeps.js'
 import { createRecallHandler } from './handlers/recall.js'
 import { createPrepareHandler } from './handlers/prepare.js'
 import { createPushHandler } from './handlers/push.js'
@@ -150,6 +152,8 @@ export interface GameCommandDeps {
   /** 정보 명령 묶음 — 비교·상태·시간(info:query 하나에 action으로 가른다)이 쓴다. 조회만 한다. */
   readonly info?: InfoHandlerDeps
   readonly upDmg?: UpDmgHandlerDeps
+  /** 자기 강화 기술 묶음 — 활보법·신원법·기공집결·살기충전·참선(skill:selfBuff)이 쓴다. 잠력격발 deps에서 고른다. */
+  readonly selfBuff?: SelfBuffHandlerDeps
   /** 설정·해제 명령 두 개(character:setOption·character:clearOption)가 같은 deps를 쓴다(#198). */
   readonly options?: OptionsHandlerDeps
   /** 귀환 명령 묶음 — 광장(1001) 재배치와 도력 박탈(world:recall)이 쓴다. 이동·공격 deps의 부분집합이다. */
@@ -281,6 +285,9 @@ export function createCommandRegistry(
   }
   if (deps?.upDmg !== undefined) {
     registry.set('combat:upDmg', createUpDmgHandler(deps.upDmg))
+  }
+  if (deps?.selfBuff !== undefined) {
+    registry.set('skill:selfBuff', createSelfBuffHandler(deps.selfBuff))
   }
   if (deps?.options !== undefined) {
     registry.set('character:setOption', createSetOptionHandler(deps.options))

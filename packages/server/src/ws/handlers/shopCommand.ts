@@ -1,7 +1,9 @@
 import {
   buyPrice,
   canCarry,
+  effectiveStatsAt,
   repairCost,
+  StatIndex,
   sellPrice,
   type ClientCommand,
   type ItemInstance,
@@ -283,12 +285,12 @@ function runRepair(scene: ShopScene): HandlerResult {
   // 찾는다. 없으면(도달하지 않는 경로) 은신은 이미 풀린 상태(c8:232)로 internal 응답한다.
   const object = current.inventory.find((instance) => instance._id === resolved.value.object._id)
   if (object === undefined) return missingResolution(scene)
+  // 신앙심은 유효값(`effectiveStatsAt`, 신원법 가산)을 읽는다.
+  const piety = effectiveStatsAt(current.character, scene.now)[StatIndex.piety]
   const repaired = runRule(scene, 'repair', () =>
-    shopService.repair(
-      { gold: current.character.gold, piety: current.character.stats[4] },
-      toRepairItem(object),
-      { rng: deps.rng },
-    ),
+    shopService.repair({ gold: current.character.gold, piety }, toRepairItem(object), {
+      rng: deps.rng,
+    }),
   )
   if (!repaired.ok) return repaired.result
   return finishRepair(scene, current, object, repaired.value)

@@ -1,4 +1,5 @@
 import {
+  effectiveStatsAt,
   resolveEffectiveHpMax,
   resolveEffectiveMpMax,
   type Character,
@@ -25,8 +26,9 @@ export type CharacterStatsEvent = Extract<ServerEvent, { type: 'character:stats'
  * 빠뜨리면 다른 통지(예: `item:gotGold.gold`)는 새 값을 싣는데 패널만 다음 스탯 통지까지 옛 값에 머문다.
  *
  * ## 문서 값과 파생 값
- * `hpCurrent`·`mpCurrent`·`experience`·`level`·`stats`·`gold`는 캐릭터 문서에서 그대로
- * 옮긴다. 반면 `hpMax`·`mpMax`는 문서에 없다 — `progression/maxResolvers`의 compute-on-read
+ * `hpCurrent`·`mpCurrent`·`experience`·`level`·`gold`는 캐릭터 문서에서 그대로
+ * 옮긴다. `stats`는 통지 시점 `now`의 유효 능력치(`effectiveStatsAt` — base + 활성 자기 강화 기술의 가산)다
+ * (class-self-buff-skills D4). 원본 점수 화면이 가산된 능력치 필드를 보이는 것과 같다. 반면 `hpMax`·`mpMax`는 문서에 없다 — `progression/maxResolvers`의 compute-on-read
  * 계약대로 `class`·`level`에서 매번 파생한다(저장하지 않는다). 닫힌 식과 CARETAKER 오버라이드는
  * 그 모듈이 단독으로 담당하므로 여기서 산술을 재구현하지 않는다. 활성 잠력격발(`isUpDmgActive`)이면
  * 유효 최대치 래퍼(`resolveEffectiveHpMax`·`resolveEffectiveMpMax`)가 기본 최대치에 +100을 더한다 —
@@ -46,8 +48,8 @@ export function characterStatsEvent(character: Character, now: number): Characte
     mpMax: resolveEffectiveMpMax(character, now),
     experience: character.experience,
     level: character.level,
-    // 라이브 문서의 배열을 이벤트가 공유하지 않도록 복사한다(이후 문서 변경이 이벤트에 새지 않게).
-    stats: [...character.stats],
+    // 유효값의 새 튜플이라 라이브 문서의 배열을 공유하지 않는다(이후 문서 변경이 이벤트에 새지 않게).
+    stats: effectiveStatsAt(character, now),
     gold: character.gold,
   }
 }
