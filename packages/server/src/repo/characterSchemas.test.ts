@@ -29,11 +29,17 @@ describe('characterPatchSchema 성격 플래그', () => {
     expect(characterPatchSchema.safeParse(patch).success).toBe(false)
   })
 
+  it('familyRecall false만 담은 패치를 통과시킨다 (D7 — 끄기는 false 대입)', () => {
+    expect(characterPatchSchema.safeParse({ familyRecall: false }).success).toBe(true)
+  })
+
   it.each([
     ['dmInvisible 문자열', { dmInvisible: 'yes' }],
     ['dmInvisible 숫자', { dmInvisible: 1 }],
     ['chaos 문자열', { chaos: 'yes' }],
     ['chaos 숫자', { chaos: 1 }],
+    ['familyRecall 문자열', { familyRecall: 'yes' }],
+    ['familyRecall 숫자', { familyRecall: 1 }],
   ])('boolean 필드의 타입 위반을 거부한다: %s', (_label, patch) => {
     expect(characterPatchSchema.safeParse(patch).success).toBe(false)
   })

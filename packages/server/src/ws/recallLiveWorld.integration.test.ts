@@ -13,7 +13,7 @@ import type { Character, ClientCommand, ServerEvent } from 'shared'
 import { loadWorldGraph } from '../world/worldGraph.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { makeCreature } from '../world/roomFixtures.testutil.js'
-import { RECALL_MESSAGES, RECALL_ROOM_ID } from '../world/recall.js'
+import { FAMILY_RECALL_BASE_ROOM, RECALL_MESSAGES, RECALL_ROOM_ID } from '../world/recall.js'
 import { combatRngScript } from './scriptedCombatRng.testutil.js'
 import { buildLiveWorld, drainSentEvents, roomOf } from './movementLiveWorld.testutil.js'
 
@@ -78,6 +78,33 @@ describe('귀환 실제 월드 — 데이터 전제', () => {
     const graph = loadWorldGraph()
     expect(roomOf(graph, RECALL_ROOM_ID).name).toBe('광장')
     expect(roomOf(graph, EAST_ROOM).roomId).not.toBe(RECALL_ROOM_ID)
+  })
+
+  it('패거리 방 3300~3315가 모두 있고 3316은 없다(OQ5)', () => {
+    const graph = loadWorldGraph()
+    for (let roomId = FAMILY_RECALL_BASE_ROOM; roomId <= FAMILY_RECALL_BASE_ROOM + 15; roomId++) {
+      expect(graph.has(roomId), String(roomId)).toBe(true)
+    }
+    expect(graph.has(FAMILY_RECALL_BASE_ROOM + 16)).toBe(false)
+  })
+})
+
+describe('귀환 실제 월드 — 패거리귀환', () => {
+  const FAMILY_1_ROOM = FAMILY_RECALL_BASE_ROOM + 1
+
+  it('패거리 1 + 패거리귀환 캐릭터가 1002에서 귀환하면 3301로 옮긴다', async () => {
+    const w = buildWorld([
+      seed(A, '패거리원', EAST_ROOM, { family: { id: 1 }, familyRecall: true }),
+    ])
+    await w.enter(A)
+
+    const events = w.run(A, RECALL)
+
+    expect(events.map((e) => e.type)).toEqual(['world:recalled', 'world:room'])
+    const room = events[1]
+    expect(room?.type === 'world:room' && room.roomId).toBe(FAMILY_1_ROOM)
+    expect(w.liveRegistry.get(A)?.character.currentRoom).toBe(FAMILY_1_ROOM)
+    expect(roomOf(w.graph, FAMILY_1_ROOM).occupants.has(A)).toBe(true)
   })
 })
 

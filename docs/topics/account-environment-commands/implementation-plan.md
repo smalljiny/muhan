@@ -23,35 +23,36 @@ Story 순서의 근거: 클라이언트 분류표(`errorLifetime.ts`·`combatLog
 
 ## Story List
 
-### [ ] Story 1: 옵션 와이어·표시를 계정 모듈로 분리
+### [x] Story 1: 옵션 와이어·표시를 계정 모듈로 분리
 - **Type**: refactor
 - **Goal**: `optionKeySchema`·옵션 명령 두 개·옵션 이벤트 두 개·클라이언트 옵션 표시를 `accountCommands.ts`·`accountEvents.ts`·`describeAccountEvent.ts`로 옮겨 상한 근접 파일 세 개를 줄인다. 와이어·동작은 바뀌지 않는다(D13, 프로토콜 45 유지).
 - **Tasks**:
-  - [ ] T1.1 — Create protocol/accountCommands.ts with option key and option command schemas
+  - [x] T1.1 — Create protocol/accountCommands.ts with option key and option command schemas
     - `commands.ts:22-26`(`optionKeySchema`와 주석), `:77-79`(`INT32_MIN`·`INT32_MAX` — `grep -n 'INT32_M' packages/shared/src/protocol/commands.ts`로 setOption 외 사용처가 없음을 확인한 뒤 옮긴다. 있으면 상수는 남기고 새 파일에서 따로 둔다), `:680-695`(setOption·clearOption variant와 주석)를 옮긴다.
     - 새 파일은 `zod`만 import한다(`commands.ts`를 import하지 않아 순환이 없다). export 이름: `optionKeySchema`, `setOptionCommandSchema`, `clearOptionCommandSchema`. 머리말 주석은 `movementCommands.ts` 형식(스펙·결정 근거, 등록 방식)을 따른다.
     - `commands.ts`는 세 이름을 import하고 `export { optionKeySchema } from './accountCommands.js'`로 재노출하며, union에는 `setOptionCommandSchema`·`clearOptionCommandSchema` 이름만 나열한다(`bankCommandSchema` 선례). `doorActionSchema` 주석의 "optionKeySchema 선례" 문구는 그대로 둔다.
-  - [ ] T1.2 — Create protocol/accountEvents.ts with option list and cleared event schemas
+  - [x] T1.2 — Create protocol/accountEvents.ts with option list and cleared event schemas
     - `events.ts:706-718`의 두 variant와 주석을 `characterOptionsEventSchema`·`characterOptionClearedEventSchema`로 옮긴다. `accountEvents.ts`는 `./accountCommands.js`에서 `optionKeySchema`를 import한다.
     - `events.ts:10`의 `import { optionKeySchema } from './commands.js'`를 지우고, union에는 두 이름만 나열한다(`movementEvents` 선례).
-  - [ ] T1.3 — Export the moved schemas from protocol/index.ts
+  - [x] T1.3 — Export the moved schemas from protocol/index.ts
     - `movementCommands`·`movementEvents` export 블록 옆에 두 블록을 더한다. `index.test.ts`에 새 이름 4개 `toBeDefined` 단언을 더한다.
-  - [ ] T1.4 — Move option rendering to components/describeAccountEvent.ts and delegate
+  - [x] T1.4 — Move option rendering to components/describeAccountEvent.ts and delegate
     - `describeEvent.ts:140-145`(머리말 주석), `:189-190`(타입), `:213-215`(`OPTION_CLEARED_TEXT`), `describeCharacterOptions` 함수를 옮긴다. 새 함수 `describeAccountEvent(event: ServerEvent): string | undefined`(`describeBankEvent` 선례).
     - `describeEvent`의 `character:options`·`character:optionCleared` 두 if를 `const accountText = describeAccountEvent(event); if (accountText !== undefined) return accountText` 한 묶음으로 바꾸고, 머리말에 "계정 명령 결과·설정 목록 문구는 describeAccountEvent.ts가 맡는다" 한 줄을 남긴다.
-  - [ ] T1.5 — Run existing option tests unchanged and verify line counts
+  - [x] T1.5 — Run existing option tests unchanged and verify line counts
     - `commands.options.test.ts`·`events.options.test.ts`·`describeEvent.options.test.ts`·`App.options.test.tsx`·`EventLog.test.tsx`를 고치지 않고 통과시킨다(동작 보존 증명).
 - **Completion Criteria**:
-  - [ ] `grep -n "z.literal('character:setOption')" packages/shared/src/protocol/commands.ts`가 exit 1·출력 없음이고, 같은 패턴이 `packages/shared/src/protocol/accountCommands.ts`에서 1줄 나온다
-  - [ ] `grep -n "z.literal('character:options')" packages/shared/src/protocol/events.ts`가 exit 1·출력 없음이고, 같은 패턴이 `packages/shared/src/protocol/accountEvents.ts`에서 1줄 나온다
-  - [ ] `grep -n 'PROTOCOL_VERSION = 45' packages/shared/src/protocol/version.ts`가 1줄을 출력한다(와이어 무변경)
-  - [ ] 기존 옵션 테스트 무변경 — `git diff --exit-code --name-only HEAD -- packages/shared/src/protocol/commands.options.test.ts packages/shared/src/protocol/events.options.test.ts packages/client/src/components/describeEvent.options.test.ts packages/client/src/App.options.test.tsx packages/client/src/components/EventLog.test.tsx`가 exit 0·출력 없음이고 이 파일들이 모두 통과한다
-  - [ ] `wc -l`로 `events.ts` < 743, `commands.ts` < 707, `describeEvent.ts` < 718(엄격히 감소), 세 값을 Story 보고서에 적는다
-  - [ ] `pnpm --filter shared build` 뒤 `pnpm --filter shared type-check`·`pnpm --filter server type-check`·`pnpm --filter client type-check`가 exit 0
-  - [ ] `pnpm --filter shared lint`·`pnpm --filter client lint`가 exit 0
-  - [ ] `pnpm --filter shared test`·`pnpm --filter server test`·`pnpm --filter client test`가 exit 0
-  - [ ] 공통 지침의 동결 파일 diff 0 명령이 exit 0·출력 없음
-  - [ ] `git diff -U0`으로 `commands.ts`·`events.ts`·`describeEvent.ts`의 hunk가 이동한 블록 삭제·import·union 이름·위임 줄뿐이다(전체 포맷 변경 없음)
+  - [x] `grep -n "z.literal('character:setOption')" packages/shared/src/protocol/commands.ts`가 exit 1·출력 없음이고, 같은 패턴이 `packages/shared/src/protocol/accountCommands.ts`에서 1줄 나온다
+  - [x] `grep -n "z.literal('character:options')" packages/shared/src/protocol/events.ts`가 exit 1·출력 없음이고, 같은 패턴이 `packages/shared/src/protocol/accountEvents.ts`에서 1줄 나온다
+  - [x] `grep -n 'PROTOCOL_VERSION = 45' packages/shared/src/protocol/version.ts`가 1줄을 출력한다(와이어 무변경)
+  - [x] 기존 옵션 테스트 무변경 — `git diff --exit-code --name-only HEAD -- packages/shared/src/protocol/commands.options.test.ts packages/shared/src/protocol/events.options.test.ts packages/client/src/components/describeEvent.options.test.ts packages/client/src/App.options.test.tsx packages/client/src/components/EventLog.test.tsx`가 exit 0·출력 없음이고 이 파일들이 모두 통과한다
+  - [x] `wc -l`로 `events.ts` < 743, `commands.ts` < 707, `describeEvent.ts` < 718(엄격히 감소), 세 값을 Story 보고서에 적는다
+  - [x] `pnpm --filter shared build` 뒤 `pnpm --filter shared type-check`·`pnpm --filter server type-check`·`pnpm --filter client type-check`가 exit 0
+  - [x] `pnpm --filter shared lint`·`pnpm --filter client lint`가 exit 0
+  - [x] `pnpm --filter shared test`·`pnpm --filter server test`·`pnpm --filter client test`가 exit 0
+  - [x] 공통 지침의 동결 파일 diff 0 명령이 exit 0·출력 없음
+  - [x] `git diff -U0`으로 `commands.ts`·`events.ts`·`describeEvent.ts`의 hunk가 이동한 블록 삭제·import·union 이름·위임 줄뿐이다(전체 포맷 변경 없음)
+- **Done**: 0faae61f16485c358da5c2051d23f3a92daf6ef3
 - **Commit**: `refactor(shared): 설정·해제 와이어와 표시를 계정 모듈로 옮긴다`
   ```
   commands.ts·events.ts·describeEvent.ts가 800줄 상한에 가까워 옵션 키,

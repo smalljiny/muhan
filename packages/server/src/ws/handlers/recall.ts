@@ -2,7 +2,7 @@ import type { Character, ClientCommand, ServerEvent } from 'shared'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
 import type { RecallHandlerDeps } from '../movementCommandDeps.js'
-import { judgeRecall, RECALL_ROOM_ID } from '../../world/recall.js'
+import { judgeRecall, recallDestination } from '../../world/recall.js'
 import { isFightingInRoom } from '../../world/moveGates.js'
 import { relocateOccupant } from '../../world/tryMove.js'
 import { projectRoomView } from '../../world/roomView.js'
@@ -15,7 +15,7 @@ import { notifyRecallObserved } from './movementObservers.js'
 import { liveMissingError } from '../writeBackCaster.js'
 
 const ROOM_MISSING = '현재 방을 찾을 수 없습니다'
-const PLAZA_MISSING = '귀환 목적지 방을 찾을 수 없습니다'
+const DESTINATION_MISSING = '귀환 목적지 방을 찾을 수 없습니다'
 
 /**
  * 도력 박탈(D6) — 라이브 엔트리를 다시 읽어 등록 전투상태 hp·mp를 얹고 `mpCurrent: 0`으로 바꾼 문서를
@@ -37,14 +37,15 @@ function drainMp(deps: RecallHandlerDeps, characterId: string, now: number): boo
  * ## 단계 (스펙 §3.3 1~9)
  *   1. `now`를 1회 읽고 라이브 엔트리·출발 방을 해석한다. 없으면 `error{internal}`.
  *   2. `judgeRecall`(전투 → 광장) — 거부는 `error{rule_rejected, 원문}`이 id를 반향한다. 그룹 단계는 없다(D3).
- *   3. 목적지 `resolveRoom(1001)` — 없으면 어떤 상태도 바꾸기 전에 `error{internal}`(D15).
+ *   3. 목적지 `resolveRoom(recallDestination(character))`(패거리 귀환이면 3300 + 패거리 번호, 아니면 1001 — D8) —
+ *      없으면 어떤 상태도 바꾸기 전에 `error{internal}`(D15). 이미 목적지 방이면 특례 없이 같은 방에 다시 들어간다(OQ2).
  *   4. 박탈(`level > 20 && class < INVINCIBLE`)이면 `drainMp`로 확정한다(D6, 원본 순서 — 박탈 문구가 이동보다 먼저).
  *   5. 출발 방 관찰자 `world:recallObserved{vanished}`(PDMINV 억제·투명 생략, D5).
  *   6. `relocateOccupant(..., { exitless: true })` — 출발 방 `exited`, 도착 방 `entered`, 활성화·리스폰·문 재닫힘 훅.
  *   7. 도착 방 관찰자 `world:recallObserved{appeared}`(5와 같은 억제).
- *   8. 라이브 엔트리를 **다시 읽어** `currentRoom = 1001` 새 문서를 register·마킹한다 — 재배치 훅이 엔트리를
+ *   8. 라이브 엔트리를 **다시 읽어** `currentRoom = 목적지` 새 문서를 register·마킹한다 — 재배치 훅이 엔트리를
  *      교체했을 수 있다(도망 `persistChange` 선례).
- *   9. 반환 `[world:recalled{mpDrained}, (박탈이면) character:stats, world:room(1001)]`.
+ *   9. 반환 `[world:recalled{mpDrained}, (박탈이면) character:stats, world:room(목적지)]`.
  *
  * 관찰 통지의 행위자 flags는 1단계 시각으로 1회 합성한다 — 귀환은 은신·투명을 풀지 않는다(D5). `trapPrepare`도
  * 건드리지 않는다(원본 귀환은 `check_traps`를 부르지 않는다, D8).
@@ -85,8 +86,10 @@ export function createRecallHandler(deps: RecallHandlerDeps): CommandHandler {
     if (!judgement.ok) return makeErrorEvent('rule_rejected', judgement.message, command.id)
 
     // (3) 목적지 — 상태 변화 전에 해석한다(D15).
-    const plaza = deps.tryMoveDeps.resolveRoom(RECALL_ROOM_ID)
-    if (plaza === undefined) return makeErrorEvent('internal', PLAZA_MISSING, command.id)
+    const destination = deps.tryMoveDeps.resolveRoom(recallDestination(character))
+    if (destination === undefined) {
+      return makeErrorEvent('internal', DESTINATION_MISSING, command.id)
+    }
 
     const actorFlags = composeCharacterFlags(character, now)
 
@@ -100,23 +103,23 @@ export function createRecallHandler(deps: RecallHandlerDeps): CommandHandler {
     relocateOccupant(
       deps.tryMoveDeps,
       source,
-      plaza,
+      destination,
       { characterId, currentRoomId: source.roomId },
       { exitless: true },
     )
-    notifyRecallObserved(deps, plaza, characterId, actorFlags, 'appeared')
+    notifyRecallObserved(deps, destination, characterId, actorFlags, 'appeared')
 
     // (8) 재조회 → 위치 반영 → 마킹. 실패는 위 "재조회 실패" 한계다.
     const relive = deps.liveRegistry.get(characterId)
     if (relive === undefined) return liveMissingError(command.id)
-    const arrived: Character = { ...relive.character, currentRoom: RECALL_ROOM_ID }
+    const arrived: Character = { ...relive.character, currentRoom: destination.roomId }
     deps.liveRegistry.register({ ...relive, character: arrived })
     deps.markCharacterDirty(characterId, arrived)
 
     // (9) 응답.
     const events: ServerEvent[] = [{ type: 'world:recalled', mpDrained: judgement.drainMp }]
     if (judgement.drainMp) events.push(characterStatsEvent(arrived, now))
-    events.push({ type: 'world:room', ...projectRoomView(plaza, deps, characterId) })
+    events.push({ type: 'world:room', ...projectRoomView(destination, deps, characterId) })
     return events
   }
 }

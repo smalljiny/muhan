@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { INVINCIBLE } from '../combat/constants.js'
-import { judgeRecall, RECALL_MESSAGES, RECALL_ROOM_ID } from './recall.js'
+import { judgeRecall, recallDestination, RECALL_MESSAGES, RECALL_ROOM_ID } from './recall.js'
 
 /**
  * 귀환 순수 판정 — 오라클 `command1.c` 귀환 단계 1(전투)·2(광장)·4(도력 박탈 조건) 순서를 고정한다.
@@ -65,4 +65,37 @@ describe('judgeRecall — 도력 박탈 조건(level > 20 && class < INVINCIBLE)
       expect(judgeRecall({ ...BASE, level: 21, classId })).toEqual({ ok: true, drainMp: false })
     },
   )
+})
+
+describe('recallDestination — 패거리귀환 분기(D8, 원본 command1.c:811-814)', () => {
+  it('패거리귀환이 켜지고 패거리 3이면 3303이다', () => {
+    expect(recallDestination({ familyRecall: true, family: { id: 3 } })).toBe(3303)
+  })
+
+  it('패거리귀환이 켜졌지만 패거리가 없으면(null) 3300이다(원본 3300 + 0)', () => {
+    expect(recallDestination({ familyRecall: true, family: null })).toBe(3300)
+  })
+
+  it('패거리귀환이 켜졌지만 family 키가 없으면 3300이다', () => {
+    expect(recallDestination({ familyRecall: true })).toBe(3300)
+  })
+
+  it('패거리귀환이 꺼져 있으면(false) 패거리가 있어도 광장 1001이다', () => {
+    expect(recallDestination({ familyRecall: false, family: { id: 3 } })).toBe(RECALL_ROOM_ID)
+  })
+
+  it('familyRecall 키가 없으면 광장 1001이다', () => {
+    expect(recallDestination({ family: { id: 3 } })).toBe(RECALL_ROOM_ID)
+    expect(recallDestination({})).toBe(RECALL_ROOM_ID)
+  })
+
+  it('"이미 광장" 판정은 목적지와 무관하다 — 1001에서는 패거리귀환이 켜져 있어도 atPlaza다', () => {
+    const character = { familyRecall: true, family: { id: 3 } } as const
+    expect(recallDestination(character)).toBe(3303)
+    expect(judgeRecall({ ...BASE, roomId: RECALL_ROOM_ID })).toEqual({
+      ok: false,
+      reason: 'atPlaza',
+      message: RECALL_MESSAGES.atPlaza,
+    })
+  })
 })

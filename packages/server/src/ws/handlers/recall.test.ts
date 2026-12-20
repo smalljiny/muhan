@@ -61,6 +61,8 @@ interface Fixture {
   readonly sourceId?: number
   /** 전투상태를 등록하고 hp·mp를 문서 값과 다르게 덮어쓴다. */
   readonly combat?: { readonly hpCurrent: number; readonly mpCurrent: number }
+  /** 그래프에 더할 빈 방 번호(패거리 방 등). */
+  readonly extraRooms?: readonly number[]
 }
 
 function setup(fixture: Fixture = {}) {
@@ -72,7 +74,12 @@ function setup(fixture: Fixture = {}) {
     ...fixture.source,
   })
   const plaza = makeRoom({ roomId: RECALL_ROOM_ID, name: '광장', occupants: new Set([C]) })
-  const rooms = fixture.noPlaza === true || sourceId === RECALL_ROOM_ID ? [source] : [source, plaza]
+  const baseRooms =
+    fixture.noPlaza === true || sourceId === RECALL_ROOM_ID ? [source] : [source, plaza]
+  const extras = (fixture.extraRooms ?? []).map((roomId) =>
+    makeRoom({ roomId, name: `방${roomId}`, occupants: new Set<string>() }),
+  )
+  const rooms = [...baseRooms, ...extras]
   const graph = new Map<number, RoomNode>(rooms.map((room) => [room.roomId, room]))
 
   const character = makeCharacter({
@@ -421,5 +428,71 @@ describe('createRecallHandler — 관찰자 통지', () => {
     h.run()
     expect(h.timeline(B)).toContain('recallObserved:vanished')
     expect(h.timeline(C)).toContain('recallObserved:appeared')
+  })
+})
+
+describe('createRecallHandler — 패거리귀환 목적지(D8)', () => {
+  const FAMILY_ROOM = 3303
+
+  it('패거리 3 + 패거리귀환이면 3303으로 옮기고 문서를 3303으로 마킹한다', () => {
+    const h = setup({
+      character: { family: { id: 3 }, familyRecall: true },
+      extraRooms: [FAMILY_ROOM],
+    })
+    const events = h.run(recall('fam'))
+
+    expect(events.map((e) => e.type)).toEqual(['world:recalled', 'world:room'])
+    const familyRoom = h.graph.get(FAMILY_ROOM)!
+    expect(events[1]).toEqual({ type: 'world:room', ...projectRoomView(familyRoom, h.deps, ME) })
+    expect(familyRoom.occupants.has(ME)).toBe(true)
+    expect(h.source.occupants.has(ME)).toBe(false)
+    expect(h.plaza.occupants.has(ME)).toBe(false)
+    expect(h.registry.get(ME)?.character.currentRoom).toBe(FAMILY_ROOM)
+    expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)
+    expect(h.markCharacterDirty.mock.calls[0]?.[1].currentRoom).toBe(FAMILY_ROOM)
+  })
+
+  it('목적지(패거리 16 → 3316)를 해석하지 못하면 상태 변화 전에 error{internal}이다(OQ5)', () => {
+    const h = setup({
+      character: { level: 21, family: { id: 16 }, familyRecall: true },
+      combat: { hpCurrent: 9, mpCurrent: 9 },
+    })
+    const before = h.registry.get(ME)!.character
+    const stateBefore = h.combatRegistry.get(ME)
+    expect(h.run(recall('f16'))).toEqual([
+      expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'f16' }),
+    ])
+    expectUntouched(h, before)
+    expect(h.registry.get(ME)?.character.mpCurrent).toBe(30)
+    expect(h.combatRegistry.get(ME)).toBe(stateBefore)
+    expect(h.combatRegistry.get(ME)?.mpCurrent).toBe(9)
+  })
+
+  it('이미 자기 패거리 방이면 같은 방에 다시 들어간다 — 점유 유지, 통지 4종, 훅 각 1회(OQ2)', () => {
+    const OWN_ROOM = 3301
+    const h = setup({ sourceId: OWN_ROOM, character: { family: { id: 1 }, familyRecall: true } })
+    const order: string[] = []
+    vi.mocked(h.tryMoveDeps.onRoomLeft).mockImplementation(() => {
+      order.push('left')
+    })
+    vi.mocked(h.tryMoveDeps.onRoomEntered).mockImplementation(() => {
+      order.push('entered')
+    })
+
+    const events = h.run(recall('same'))
+
+    expect(events.map((e) => e.type)).toEqual(['world:recalled', 'world:room'])
+    expect(events[1]).toMatchObject({ type: 'world:room', roomId: OWN_ROOM })
+    expect(h.source.occupants.has(ME)).toBe(true)
+    expect(h.registry.get(ME)?.character.currentRoom).toBe(OWN_ROOM)
+    expect(h.timeline(B)).toEqual([
+      'recallObserved:vanished',
+      'presence:exited',
+      'presence:entered',
+      'recallObserved:appeared',
+    ])
+    expect(h.tryMoveDeps.onRoomLeft).toHaveBeenCalledTimes(1)
+    expect(h.tryMoveDeps.onRoomEntered).toHaveBeenCalledTimes(1)
+    expect(order).toEqual(['left', 'entered'])
   })
 })
