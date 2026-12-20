@@ -30,7 +30,8 @@ export interface AccountIdentity {
  *
  * `stats`는 포인트바이 raw 배분 [힘,민첩,맷집,지식,신앙심]이며 종족 보정 *전* 값이다 — 어댑터가
  * `applyRaceModifiers(stats, race)`로 저장 스탯을 만든다(종족 수학은 server E5 코드 담당). gender(1=남/2=여)·
- * weapon(1~5)·alignment(1=선/2=악)은 생성 선택을 담는 최소 스칼라다. level 등 파생 값은 어댑터가 채운다.
+ * weapon(1~5)은 생성 선택을 담는 최소 스칼라다. alignment는 선악 선택 코드(1=선/2=악) — PCHAOS 동의
+ * 선택이고 성향 스칼라가 아니다(command1.c:302-316). level 등 파생 값은 어댑터가 채운다.
  */
 export type CreateCharacterInput = {
   name: string

@@ -28,46 +28,47 @@
 
 ## Story List
 
-### [ ] Story 1: 성향 범위 상수·스키마 제약·v8 backfill·dev 시드
+### [x] Story 1: 성향 범위 상수·스키마 제약·v8 backfill·dev 시드
 - **Type**: tdd
 - **Goal**: `alignment`를 `ALIGNMENT_MIN..ALIGNMENT_MAX`(-1000..1000)로 제약하고, 스키마 v8에서 v7 이하 문서의 `alignment`를 무조건 0으로 되돌리며, dev 시드 성향을 0으로 바꾼다(목표 1, D1·D2·D3·D4).
 - **Tasks**:
-  - [ ] T1.1 — Write schema range tests for alignment in character.test.ts
+  - [x] T1.1 — Write schema range tests for alignment in character.test.ts
     - `packages/shared/src/schema/character.test.ts`: `alignment` `-1000`·`1000`·`0` 통과, `-1001`·`1001`·`1.5` 거부. `ALIGNMENT_MIN === -1000`, `ALIGNMENT_MAX === 1000`.
-  - [ ] T1.2 — Add ALIGNMENT_MIN/MAX and range-constrain characterSchema.alignment
+  - [x] T1.2 — Add ALIGNMENT_MIN/MAX and range-constrain characterSchema.alignment
     - `packages/shared/src/schema/character.ts`에 `export const ALIGNMENT_MIN = -1000`, `export const ALIGNMENT_MAX = 1000`을 두고 `alignment: z.int().min(ALIGNMENT_MIN).max(ALIGNMENT_MAX)`로 바꾼다.
     - `packages/shared/src/schema/index.ts`의 named export 줄(:7)에 두 상수를 더한다(`shared` 루트에서 import 가능해야 한다).
     - 필드 주석(:106-118)에서 "1=선/2=악", "한시적 인코딩", "값 범위 제약을 의도적으로 두지 않는다" 단락을 지우고 "원본 `short alignment`(mstruct.h:176), 생성 시 0(command1.c:217), 몬스터 처치 적립이 ±1000으로 클램프(creature.c:305-309). v7 이하 문서는 backfillCharacterV8이 0으로 되돌린다"로 고친다.
-  - [ ] T1.3 — Write backfillCharacterV8 tests in characterBackfill.test.ts
+  - [x] T1.3 — Write backfillCharacterV8 tests in characterBackfill.test.ts
     - 새 `describe('backfillCharacterV8')`를 기존 V7 블록 뒤에 둔다: v7 문서 `alignment` 1·2·0 → 0, `schemaVersion` 8. `chaos` 부재는 부재 그대로, `true`는 `true`, `false`는 `false`(D4). 다른 필드 불변. 입력 객체 비변형(동결 입력 또는 깊은 복사 비교). v8 문서(`alignment: -500`)는 같은 참조 그대로 반환. `schemaVersion` 없는 문서도 0·8.
     - 합성 체인: v5 문서(alignment 없음)를 V2→…→V8 순서로 통과시키면 `alignment` 0·`schemaVersion` 8이고 `characterSchema.safeParse`가 성공한다.
     - stepwise 규약: V6·V7이 v8 문서(`alignment: -500`, `schemaVersion: 8`)를 같은 참조로 통과시킨다.
     - `CURRENT_CHARACTER_SCHEMA_VERSION` 블록(:193-195)의 기대값을 8로 바꾼다.
-  - [ ] T1.4 — Implement backfillCharacterV8 and bump CURRENT_CHARACTER_SCHEMA_VERSION to 8
+  - [x] T1.4 — Implement backfillCharacterV8 and bump CURRENT_CHARACTER_SCHEMA_VERSION to 8
     - `packages/server/src/repo/characterBackfill.ts`: 진입 가드·출구 스탬프는 리터럴 8(stepwise 규약). `version >= 8`이면 `raw` 그대로, 아니면 `{ ...raw, alignment: 0, schemaVersion: 8 }`. JSDoc에 "무조건 0인 이유"(스펙 §3.1, D3)와 `chaos`를 건드리지 않는 이유(D4)를 적는다.
     - 모듈 헤더의 버전 설명(:4-14)에 v8을 더한다(합성 체인 V8∘V7∘…∘V2). V6 JSDoc의 "v5 문서 중 일부는 이미 1(선)·2(악) 실값" 문장은 사실 기록이라 두되, 그 값이 V8에서 0이 된다는 한 줄을 더한다.
-  - [ ] T1.5 — Extend characterRepository parse chain to backfillCharacterV8
+  - [x] T1.5 — Extend characterRepository parse chain to backfillCharacterV8
     - `packages/server/src/repo/characterRepository.ts:66-72`: `backfillCharacterV8(backfillCharacterV7(...))`. JSDoc의 체인 표기(:56)도 V8로 고친다.
-  - [ ] T1.6 — Write repository integration tests for v7 raw document migration
+  - [x] T1.6 — Write repository integration tests for v7 raw document migration
     - `packages/server/src/repo/characterRepository.test.ts`(기존 `createMongoTestDb` 하네스): v7 raw 문서(`alignment: 2`, `chaos` 없음) 삽입 → `findById`가 `alignment 0`·`schemaVersion 8`·`chaos` 부재. 같은 문서를 flush 경로가 쓰는 저장소 쓰기 메서드로 다시 쓰면 raw 저장 문서의 `schemaVersion`이 8, `alignment`가 0이다.
     - 기존 "v6 문서의 alignment를 보존한다" 류의 체인 단언이 있으면 새 계약(0)으로 고친다.
-  - [ ] T1.7 — Bump repository-loaded test fixtures from schemaVersion 7 to the current version
+  - [x] T1.7 — Bump repository-loaded test fixtures from schemaVersion 7 to the current version
     - `world/characterFixtures.testutil.ts:45`, `repo/characterRepository.test.ts:33`, `world/markCharacterDirty.test.ts:32`의 `schemaVersion: 7`을 `CURRENT_CHARACTER_SCHEMA_VERSION`으로 바꾼다(저장소 왕복이 backfill passthrough로 남게 하는 것이 이 픽스처들의 의도다 — 7로 두면 V8이 `alignment: 1`을 0으로 바꿔 왕복 단언이 깨진다). `characterBackfill.test.ts`의 리터럴 7은 stepwise 테스트 입력이라 그대로 둔다.
-  - [ ] T1.8 — Set DEV_SEED_ALIGNMENT to 0 and update its tests and comments
+  - [x] T1.8 — Set DEV_SEED_ALIGNMENT to 0 and update its tests and comments
     - `auth/devSeedCharacter.ts:31-32`를 `DEV_SEED_ALIGNMENT = 0`(원본 생성 중립값)으로 바꾸고 주석을 "원본 생성 시 0(command1.c:217)"으로 고친다. 모듈 머리말(:11-15)의 "#123이 … 바꾸면" 예시는 과거형 사례로 고치거나, 갱신 조건 일반 서술만 남긴다.
     - `auth/devSeedCharacter.test.ts`: 시드 성향 0.
-  - [ ] T1.9 — Fix other tests that relied on the old schema version or alignment chain
+  - [x] T1.9 — Fix other tests that relied on the old schema version or alignment chain
     - 깨지는 테스트는 버전 7 왕복·체인 후 1|2 보존에 기대는 단언만이어야 한다. 그 밖의 실패는 회귀로 보고 원인을 고친다(스펙 §8 검증 게이트).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/schema/character.test.ts` 통과(범위 경계·상수)
-  - [ ] `pnpm --filter server exec vitest run src/repo/characterBackfill.test.ts src/repo/characterRepository.test.ts src/auth/devSeedCharacter src/world/markCharacterDirty.test.ts` 통과(V8 무조건 0, chaos 불변, 입력 비변형, v8 passthrough, stepwise, 체인, 실제 MongoDB v7 → v8, dev 시드 0)
-  - [ ] `grep -n 'CURRENT_CHARACTER_SCHEMA_VERSION = 8' packages/server/src/repo/characterBackfill.ts`가 한 줄을 출력한다
-  - [ ] `grep -n 'backfillCharacterV8' packages/server/src/repo/characterRepository.ts`가 import와 호출을 출력한다
-  - [ ] `grep -rn 'schemaVersion: 7' packages/server/src --include='*.ts' --exclude='characterBackfill.test.ts'`가 `characterBackfill.ts` 외의 줄을 출력하지 않는다(픽스처 버전 갱신 확인)
-  - [ ] `grep -n '한시적 인코딩' packages/shared/src/schema/character.ts`가 exit 1, 출력 없음
-  - [ ] `pnpm --filter shared test`·`pnpm --filter shared type-check`·`pnpm --filter shared lint` 통과
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
-  - [ ] 공통 가드: `git diff --name-only -- packages/server/src/ws/liveWorldWiring.ts` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 779, `git diff --name-only -- packages/shared/src/protocol` 빈 출력, `git diff --name-only -- legacy/muhan data/world packages/port` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력
+  - [x] `pnpm --filter shared exec vitest run src/schema/character.test.ts` 통과(범위 경계·상수)
+  - [x] `pnpm --filter server exec vitest run src/repo/characterBackfill.test.ts src/repo/characterRepository.test.ts src/auth/devSeedCharacter src/world/markCharacterDirty.test.ts` 통과(V8 무조건 0, chaos 불변, 입력 비변형, v8 passthrough, stepwise, 체인, 실제 MongoDB v7 → v8, dev 시드 0)
+  - [x] `grep -n 'CURRENT_CHARACTER_SCHEMA_VERSION = 8' packages/server/src/repo/characterBackfill.ts`가 한 줄을 출력한다
+  - [x] `grep -n 'backfillCharacterV8' packages/server/src/repo/characterRepository.ts`가 import와 호출을 출력한다
+  - [x] `grep -rn 'schemaVersion: 7' packages/server/src --include='*.ts' --exclude='characterBackfill.test.ts'`가 `characterBackfill.ts` 외의 줄을 출력하지 않는다(픽스처 버전 갱신 확인)
+  - [x] `grep -n '한시적 인코딩' packages/shared/src/schema/character.ts`가 exit 1, 출력 없음
+  - [x] `pnpm --filter shared test`·`pnpm --filter shared type-check`·`pnpm --filter shared lint` 통과
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] 공통 가드: `git diff --name-only -- packages/server/src/ws/liveWorldWiring.ts` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 779, `git diff --name-only -- packages/shared/src/protocol` 빈 출력, `git diff --name-only -- legacy/muhan data/world packages/port` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력
+- **Done**: 67f5270adb51bf503e3fdb8ca3fec7b5bd94c186
 - **Commit**: `feat(server): 성향을 -1000..1000으로 제약하고 v8 backfill로 0으로 되돌린다`
   ```
   shared에 성향 범위 상수를 두고 캐릭터 스키마에 범위를 건다. v7 이하
