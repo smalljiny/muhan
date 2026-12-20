@@ -56,36 +56,37 @@
   수동 실행만 한다. 표 검증 테스트가 Node 디코드 변화를 잡는다.
   ```
 
-### [ ] Story 2: EUC-KR strcmp 비교 함수 `compareEucKr`
+### [x] Story 2: EUC-KR strcmp 비교 함수 `compareEucKr`
 - **Type**: tdd
 - **Goal**: 모든 이름 쌍에 대해 EUC-KR 바이트 `strcmp`(unsigned char)와 같은 부호를 내는 전순서 비교 `compareEucKr`·`eucKrKey`를 shared에서 공개한다(목표 1, D1·D3·D10).
 - **Tasks**:
-  - [ ] T2.1 — Write fixed-vector tests for eucKrKey and compareEucKr
+  - [x] T2.1 — Write fixed-vector tests for eucKrKey and compareEucKr
     - 위치: `packages/shared/src/naming/eucKrCollation.test.ts`
     - `eucKrKey('갂')`=`[0x81,0x41]`, `똠`=8C63, `햏`=C164, `쀍`=97CD. 표에 없는 한글 음절 8,822자를 코드포인트 순으로 돌면 마지막 키가 C652이고 키가 모두 다르다.
     - `똠` < `가`(8C63 < B0A1), 한자 `永`(E7B5) > 한글 `힝`, 전각 `Ｎ`(A3CE) < `가`(JS 기본 비교와 반대임을 함께 단언), U+FFFD·이모지가 같은 위치의 ASCII·KS·확장 한글 모두보다 뒤, ASCII 대소문자 바이트 순(`A` < `a`), 접두 관계(`고블린` < `고블린 대장`), `compareEucKr(x, x) === 0`.
     - 펼친 KS X 1001 Map이 8,412항목이다(모듈의 내부 접근자로 확인하고 `index.ts`에서는 내보내지 않는다).
-  - [ ] T2.2 — Write fast-check property tests against Buffer.compare
+  - [x] T2.2 — Write fast-check property tests against Buffer.compare
     - 위치: `packages/shared/src/naming/eucKrCollation.property.test.ts`
     - 바이트 공간 생성: 원소는 ASCII(0x20~0x7E) 1바이트와 표에서 디코드되는 KS 2바이트 칸을 섞고, 공통 접두 풀에서 앞부분을 뽑아 접두가 같은 쌍이 자주 나오게 한다. 바이트를 `TextDecoder('euc-kr', { fatal: true })`로 디코드해 이름을 얻는다.
     - `Math.sign(compareEucKr(na, nb)) === Math.sign(Buffer.compare(ba, bb))`, `Buffer.from(eucKrKey(decode(b)))`가 `b`와 같다.
     - 전순서: 임의 Unicode 문자열(확장 한글·이모지·U+FFFD·라틴 확장 포함, `fc.fullUnicodeString` 계열)에서 반대칭, 반사, 단사(`a !== b`면 0 아님), 정렬 결과의 이웃 쌍이 모두 음수(추이성 모순 없음).
     - 참조(Buffer 비교·ICU 디코더)는 비교 함수의 인코드 경로를 import하지 않는다.
-  - [ ] T2.3 — Implement packages/shared/src/naming/eucKrCollation.ts
+  - [x] T2.3 — Implement packages/shared/src/naming/eucKrCollation.ts
     - `KSX1001_ROWS`를 모듈 로드 때 1회 `Map<codepoint, code>`로 펼친다. 빈 칸(U+0000)은 건너뛴다.
     - 문자별 키: U+0000~007F → 1바이트, 표에 있는 문자 → 2바이트, 표에 없는 한글 음절(U+AC00~D7A3) → CP949 확장 코드 2바이트, 그 밖 → `0xFF, cp>>16, (cp>>8)&0xFF, cp&0xFF` 4바이트. 문자열은 코드포인트 단위로 순회한다(서로게이트 쌍 처리).
     - CP949 확장 칸 순서: lead 0x81~0xC6, lead 0x81~0xA0은 trail 0x41~5A·0x61~7A·0x81~FE(178칸), lead 0xA1~0xC6은 0x41~5A·0x61~7A·0x81~A0(84칸). 표 없이 "KS 한글 집합에 없는 음절의 순번"으로 계산한다(순번 표는 모듈 로드 때 1회 계산해도 된다).
     - `eucKrKey(name): Uint8Array`, `compareEucKr(a, b): number`(부호만 의미). 키 캐시를 두지 않는다. 비교는 문자 단위로 앞에서부터 해도 되며, 결과는 키 바이트 사전순과 같아야 한다.
-  - [ ] T2.4 — Export compareEucKr and eucKrKey from packages/shared/src/index.ts
-  - [ ] T2.5 — Measure table expansion and 100k comparisons of 40-char names
+  - [x] T2.4 — Export compareEucKr and eucKrKey from packages/shared/src/index.ts
+  - [x] T2.5 — Measure table expansion and 100k comparisons of 40-char names
     - 스크래치 스크립트로만 측정하고 커밋하지 않는다. 결과(표 펼치기 ms, 비교 10만 회 ms)를 Story 보고서에 적어 PR 본문에 옮긴다. 차단 기준은 두지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/naming/eucKrCollation` 통과(고정 벡터 + property 두 파일)
-  - [ ] `grep -nE 'compareEucKr|eucKrKey' packages/shared/src/index.ts`가 두 이름의 export를 출력한다
-  - [ ] property 테스트 파일에 `Buffer.compare`와 `TextDecoder('euc-kr'`가 있고, 기대 부호 계산에 `eucKrKey`·`compareEucKr`를 쓰지 않는다(키 왕복 단언 제외) — 리뷰로 확인
-  - [ ] `pnpm --filter shared test`(커버리지 포함)·`pnpm --filter shared type-check`·`pnpm --filter shared lint` 통과
-  - [ ] 측정 결과(표 펼치기·비교 10만 회 시간)가 Story 보고서에 있다
-  - [ ] 공통 가드: `git diff --name-only -- legacy/muhan data/world` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+  - [x] `pnpm --filter shared exec vitest run src/naming/eucKrCollation` 통과(고정 벡터 + property 두 파일)
+  - [x] `grep -nE 'compareEucKr|eucKrKey' packages/shared/src/index.ts`가 두 이름의 export를 출력한다
+  - [x] property 테스트 파일에 `Buffer.compare`와 `TextDecoder('euc-kr'`가 있고, 기대 부호 계산에 `eucKrKey`·`compareEucKr`를 쓰지 않는다(키 왕복 단언 제외) — 리뷰로 확인
+  - [x] `pnpm --filter shared test`(커버리지 포함)·`pnpm --filter shared type-check`·`pnpm --filter shared lint` 통과
+  - [x] 측정 결과(표 펼치기·비교 10만 회 시간)가 Story 보고서에 있다
+  - [x] 공통 가드: `git diff --name-only -- legacy/muhan data/world` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+- **Done**: 85bfbfcabcbeeba1a96d9944a109d96222093f89
 - **Commit**: `feat(shared): EUC-KR 바이트 strcmp와 같은 이름 비교 함수를 더한다`
   ```
   KS X 1001 표, 표에 없는 한글 음절의 CP949 확장 코드, 그 밖 문자의
