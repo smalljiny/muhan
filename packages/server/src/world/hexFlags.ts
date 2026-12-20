@@ -186,6 +186,11 @@ export const OWTLES = 7
 export const OTEMPP = 8
 /** 영구2(회수 불가). 영구 인벤 아이템 — OPERM2(mtype.h:485). */
 export const OPERM2 = 9
+/**
+ * 광원 — OLIGHT(mtype.h:487 `Object serves as a light`). 착용하면 빛이다. 단 LIGHTSOURCE(type 12)는
+ * `shotscur > 0`일 때만 빛이다(player.c:1404-1430 has_light, world/roomSight.ts).
+ */
+export const OLIGHT = 11
 /** 등반 장비 — OCLIMB(mtype.h:492). 착용하면 pdice × 3만큼 낙상 저항이 오른다(player.c `fall_ply`). */
 export const OCLIMB = 16
 /** 집을 수 없음(회수 불가). */

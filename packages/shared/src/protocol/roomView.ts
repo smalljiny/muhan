@@ -20,6 +20,12 @@ export const roomViewShape = {
       level: z.int().min(0),
     }),
   ),
+  /**
+   * 가림 표지 — 어둠('dark')이나 관찰자 실명('blind')으로 방을 볼 수 없을 때만 싣는다. 있으면 서버가
+   * 내용 필드(name·longDesc·exits·occupants·items·creatures)를 비운다(불변식은 서버 생성 함수가 보장하며
+   * 스키마 refine은 두지 않는다). 생략하면 일반 방 표시다.
+   */
+  obscured: z.enum(['dark', 'blind']).optional(),
 }
 
 export const roomViewSchema = z.strictObject(roomViewShape)

@@ -1,7 +1,7 @@
 import type { MagicObservedEvent, RoomNode, ServerEvent } from 'shared'
 import type { EntryLogger } from '../world/liveCharacterEntry.js'
 import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
-import { createRoomViewProjector } from '../world/roomView.js'
+import { createRoomViewProjector, type RoomViewSources } from '../world/roomView.js'
 import { F_ISSET, PINVIS } from '../world/hexFlags.js'
 import { isInvisibleTo, type ResolveActorFlags } from '../world/occupantVisibility.js'
 import { isolateCall, safeLogError } from './isolate.js'
@@ -18,6 +18,9 @@ export interface ObserverBroadcastDeps {
   readonly resolveActorFlags: ResolveActorFlags
   readonly logger: Pick<EntryLogger, 'error'>
 }
+
+/** 2b 방 뷰까지 보내는 전송의 의존성 — 방 뷰 입력 묶음을 더한다(관찰자 전송·아이템 관찰자). */
+export type ObserverRoomViewDeps = ObserverBroadcastDeps & RoomViewSources
 
 /** 관찰자 전송 입력 — 행위자별 이벤트 빌더·처치 여부·로그 필드. */
 export interface ObserverBroadcast {
@@ -129,7 +132,7 @@ export function actorRefFor(
  * 2a는 수신자별 빌더로 보내 행위자·`subjectIds` 대상을 못 보는(투명, PDINVI 없음) 관찰자를 건너뛴다(스펙 §3.9).
  */
 export function broadcastToObservers(
-  deps: ObserverBroadcastDeps,
+  deps: ObserverRoomViewDeps,
   room: RoomNode,
   actorId: string,
   broadcast: ObserverBroadcast,
@@ -176,10 +179,10 @@ function sendObserved(
 }
 
 function sendDeathRoom(
-  deps: ObserverBroadcastDeps,
+  deps: ObserverRoomViewDeps,
   room: RoomNode,
   exclude: ReadonlySet<string>,
 ): void {
-  const project = createRoomViewProjector(room, deps.resolveCharacterName, deps.resolveActorFlags)
+  const project = createRoomViewProjector(room, deps)
   deps.sendToRoom(room, (observerId) => ({ type: 'world:room', ...project(observerId) }), exclude)
 }

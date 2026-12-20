@@ -17,6 +17,8 @@ type PvpRevival = PvpAttackDeps['revival']
 interface PvpMoveSource {
   readonly resolveCharacterName: PvpRevival['resolveCharacterName']
   readonly resolveActorFlags: PvpRevival['resolveActorFlags']
+  readonly resolveSightTraits: PvpRevival['resolveSightTraits']
+  readonly currentHour: PvpRevival['currentHour']
   readonly tryMoveDeps: {
     readonly resolveRoom: PvpAttackDeps['resolveRoomById']
     readonly broadcastLeave: PvpRevival['presence']['broadcastLeave']
@@ -39,6 +41,8 @@ export function createPvpAttackDeps(attack: PvpAttackSource, move: PvpMoveSource
     revival: {
       resolveCharacterName: move.resolveCharacterName,
       resolveActorFlags: move.resolveActorFlags,
+      resolveSightTraits: move.resolveSightTraits,
+      currentHour: move.currentHour,
       presence: {
         broadcastLeave: move.tryMoveDeps.broadcastLeave,
         broadcastJoin: move.tryMoveDeps.broadcastJoin,

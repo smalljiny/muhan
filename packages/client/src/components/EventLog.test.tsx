@@ -117,6 +117,17 @@ describe('EventLog memoized rows', () => {
     }
   })
 
+  it('preserves the line break of an obscured world:room row', () => {
+    const room = roomEvent(makeRoom({ name: '', obscured: 'blind' }))
+    render(<EventLog events={logged([room])} />)
+
+    const code = screen.getByRole('listitem').querySelector('code')
+    expect(code?.textContent).toBe(
+      '당신은 눈이 멀어 아무것도 볼 수 없습니다.\n너무 어두워서 볼 수가 없습니다.',
+    )
+    expect(code).toHaveStyle({ whiteSpace: 'pre-wrap' })
+  })
+
   it('summarizes an appended world:room without serializing it', () => {
     const events = logged([echo('하나')])
     const { rerender } = render(<EventLog events={events} />)

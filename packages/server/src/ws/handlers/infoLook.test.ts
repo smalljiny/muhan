@@ -8,7 +8,16 @@ import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 import { ARMOR, SHARP } from '../../items/taxonomy.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { XCLOSD } from '../../world/door.js'
-import { F_SET, MMALES, OCONTN, OGOODO, OINVIS, PDINVI, PINVIS } from '../../world/hexFlags.js'
+import {
+  F_SET,
+  MMALES,
+  OCONTN,
+  OGOODO,
+  OINVIS,
+  PBLIND,
+  PDINVI,
+  PINVIS,
+} from '../../world/hexFlags.js'
 import { RONFML, RONMAR } from '../../world/roomFlags.js'
 import {
   exitFlags,
@@ -45,10 +54,7 @@ const THIRD = makeCharacter({ _id: 'char-3', name: '임꺽정', gender: 1 })
 function viewOf(h: InfoHarness, roomId: number) {
   const room = h.infoDeps.resolveRoomById(roomId)
   if (room === undefined) throw new Error(`방 ${roomId} 없음`)
-  return projectRoomView(room, h.infoDeps.resolveCharacterName, {
-    observerId: actor.characterId,
-    resolveActorFlags: h.infoDeps.resolveActorFlags,
-  })
+  return projectRoomView(room, h.infoDeps, actor.characterId)
 }
 
 function observedCalls(h: InfoHarness) {
@@ -77,6 +83,32 @@ describe('봐 — ① 인자 없음', () => {
     expect(h.run({ action: 'look', target: '' })).toEqual([
       { type: 'info:result', action: 'look', kind: 'room', view: viewOf(h, 1) },
     ])
+  })
+
+  it('실명 관찰자의 방 뷰는 내용이 빈 blind 가려진 뷰다(투영기의 시야 게이트)', () => {
+    const h = setupInfo({
+      others: [OTHER],
+      creatures: [makeCreature('crt-1', '오크')],
+      resolveActorFlags: (id) => (id === actor.characterId ? flagsHex(PBLIND) : ''),
+    })
+
+    const [event] = h.run({ action: 'look', target: '' })
+
+    expect(event).toEqual({
+      type: 'info:result',
+      action: 'look',
+      kind: 'room',
+      view: {
+        roomId: 1,
+        name: '',
+        longDesc: '',
+        exits: [],
+        occupants: [],
+        items: [],
+        creatures: [],
+        obscured: 'blind',
+      },
+    })
   })
 })
 

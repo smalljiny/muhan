@@ -418,10 +418,7 @@ function finishAttack(
     // 위 관찰자 전송 2b 단계에서 `sendToRoom`으로 받는다 — 공격자는 여기서만 받으므로 중복 전송이 없다.
     events.push({
       type: 'world:room',
-      ...projectRoomView(room, deps.resolveCharacterName, {
-        observerId: actor.characterId,
-        resolveActorFlags: deps.resolveActorFlags,
-      }),
+      ...projectRoomView(room, deps, actor.characterId),
     })
   }
   return events

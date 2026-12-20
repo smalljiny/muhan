@@ -10,11 +10,9 @@ import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
 import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
-import type { ResolveCharacterName } from '../../world/roomTargetResolvers.js'
 import { relocateOccupant, type TryMoveBaseDeps } from '../../world/tryMove.js'
 import { checkFleeArrival, selectFleeExit } from '../../world/flee.js'
-import { projectRoomView } from '../../world/roomView.js'
-import type { ResolveActorFlags } from '../../world/occupantVisibility.js'
+import { projectRoomView, type RoomViewSources } from '../../world/roomView.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { carryState } from '../../items/carryState.js'
 import type { CombatRegistry } from '../../combat/combatRegistry.js'
@@ -37,19 +35,17 @@ import type { ReleaseStealth } from '../stealthRelease.js'
  * - `now`: flags 합성 기준 단조 틱.
  * - `markCharacterDirty`: write-behind 영속화. 핸들러는 성공·손실 경로에서 정확히 1회 부른다(숨어 있었으면
  *   해제 헬퍼가 그와 별도로 해제 문서를 1회 마킹한다).
- * - `resolveCharacterName`: 도착 방 `world:room` 점유자 이름 리졸버(진입 경로와 같은 인스턴스).
- * - `resolveActorFlags`: 도착 방 `world:room` 점유자 은신·투명 판정용 캐릭터 flags 리졸버(PHIDDN·PINVIS·관찰자 PDINVI)(진입 경로와 같은 인스턴스, #247).
+ * - `RoomViewSources`(확장): 도착 방 `world:room` 투영 입력 — 이름·flags·시야 특성 리졸버와 게임 시각(진입
+ *   경로와 같은 인스턴스, #247·#3).
  * - `releaseStealth`: 은신 해제 헬퍼(#247) — 출구가 정해진 뒤 도망자의 은신을 푼다(공격과 같은 참조, #3).
  */
-export interface FleeHandlerDeps {
+export interface FleeHandlerDeps extends RoomViewSources {
   readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
   readonly combatRegistry: Pick<CombatRegistry, 'get'>
   readonly tryMoveDeps: TryMoveBaseDeps
   readonly rng: CombatRng
   readonly now: () => number
   readonly markCharacterDirty: MarkCharacterDirty
-  readonly resolveCharacterName: ResolveCharacterName
-  readonly resolveActorFlags: ResolveActorFlags
   readonly releaseStealth: ReleaseStealth
 }
 
@@ -156,10 +152,7 @@ function respondFled(deps: FleeHandlerDeps, flight: Flight, route: FleeRoute): F
   if (flight.expLost > 0) events.push(characterStatsEvent(updated, flight.now))
   events.push({
     type: 'world:room',
-    ...projectRoomView(targetRoom, deps.resolveCharacterName, {
-      observerId: flight.characterId,
-      resolveActorFlags: deps.resolveActorFlags,
-    }),
+    ...projectRoomView(targetRoom, deps, flight.characterId),
   })
   return { kind: 'events', events }
 }

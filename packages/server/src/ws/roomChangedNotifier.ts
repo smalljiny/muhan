@@ -1,8 +1,6 @@
 import type { RoomNode } from 'shared'
 import type { OnRoomChanged } from '../world/roomChangedBinding.js'
-import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
-import { createRoomViewProjector } from '../world/roomView.js'
-import type { ResolveActorFlags } from '../world/occupantVisibility.js'
+import { createRoomViewProjector, type RoomViewSources } from '../world/roomView.js'
 import { safeLogError, type IsolateLogger } from './isolate.js'
 import type { SendToRoom } from './roomBroadcast.js'
 
@@ -27,13 +25,9 @@ import type { SendToRoom } from './roomBroadcast.js'
  * 로그 1건으로 삼키고, 로깅 자체의 실패도 최후 방어선에서 삼킨다.
  */
 
-export interface RoomChangedNotifierDeps {
+export interface RoomChangedNotifierDeps extends RoomViewSources {
   /** 방 송신기 — presence 방송기·라운드 통지기와 **같은 인스턴스**. */
   readonly sendToRoom: SendToRoom
-  /** 방 뷰 점유자 이름 — 진입·이동 경로와 **같은 인스턴스**. */
-  readonly resolveCharacterName: ResolveCharacterName
-  /** 방 뷰 점유자 은신·투명 판정용 캐릭터 flags 리졸버(PHIDDN·PINVIS·관찰자 PDINVI) — 다른 world:room 생산자와 **같은 인스턴스**. */
-  readonly resolveActorFlags: ResolveActorFlags
   readonly logger: IsolateLogger
 }
 
@@ -44,11 +38,7 @@ export function createRoomChangedNotifier(deps: RoomChangedNotifierDeps): OnRoom
   return (room: RoomNode) => {
     try {
       // 투영기는 전송 1회에 하나 — 점유자 은신 판정·이름을 관찰자끼리 재사용한다.
-      const project = createRoomViewProjector(
-        room,
-        deps.resolveCharacterName,
-        deps.resolveActorFlags,
-      )
+      const project = createRoomViewProjector(room, deps)
       deps.sendToRoom(room, (observerId) => ({
         type: 'world:room',
         ...project(observerId),

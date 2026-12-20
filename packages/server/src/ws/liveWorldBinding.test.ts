@@ -12,6 +12,7 @@ import {
   makeItem,
   makeCreature,
   makeRoom as makeRoomBase,
+  makeRoomViewSources,
 } from '../world/roomFixtures.testutil.js'
 import { buildRoomSummary, buildSessionLiveWorld } from './liveWorldBinding.js'
 
@@ -52,6 +53,12 @@ const noNames = (): undefined => undefined
 /** 숨은 점유자가 없는 기본 은신 판정. */
 const noneHidden = (): string => ''
 
+/** 이름·flags 리졸버만 바꾼 방 뷰 입력 묶음. */
+const sourcesOf = (
+  resolveCharacterName: (characterId: string) => string | undefined,
+  resolveActorFlags: (characterId: string) => string,
+) => makeRoomViewSources({ resolveCharacterName, resolveActorFlags })
+
 /** 진입 관찰자 기본값 — 점유자를 다루지 않는 케이스에서는 의미가 없다. */
 const OBSERVER = 'observer'
 
@@ -68,7 +75,7 @@ describe('buildRoomSummary', () => {
         }),
       ],
     ])
-    const summary = buildRoomSummary((id) => rooms.get(id), noNames, noneHidden)
+    const summary = buildRoomSummary((id) => rooms.get(id), sourcesOf(noNames, noneHidden))
 
     expect(summary(50, OBSERVER)).toEqual({
       roomId: 50,
@@ -83,7 +90,7 @@ describe('buildRoomSummary', () => {
 
   it('출구가 없는 방은 빈 exits 배열을 준다', () => {
     const rooms = new Map<number, RoomNode>([[7, makeRoom(7, [])]])
-    const summary = buildRoomSummary((id) => rooms.get(id), noNames, noneHidden)
+    const summary = buildRoomSummary((id) => rooms.get(id), sourcesOf(noNames, noneHidden))
 
     expect(summary(7, OBSERVER)).toEqual({
       roomId: 7,
@@ -97,7 +104,7 @@ describe('buildRoomSummary', () => {
   })
 
   it('미해석 방(resolveRoom undefined)은 undefined를 반환한다', () => {
-    const summary = buildRoomSummary(() => undefined, noNames, noneHidden)
+    const summary = buildRoomSummary(() => undefined, sourcesOf(noNames, noneHidden))
 
     expect(summary(9999, OBSERVER)).toBeUndefined()
   })
@@ -118,7 +125,7 @@ describe('buildRoomSummary', () => {
         }),
       ],
     ])
-    const summary = buildRoomSummary((id) => rooms.get(id), noNames, noneHidden)
+    const summary = buildRoomSummary((id) => rooms.get(id), sourcesOf(noNames, noneHidden))
     const view = summary(3, OBSERVER)
 
     expect(view?.exits).toEqual(['북'])
@@ -133,8 +140,7 @@ describe('buildRoomSummary', () => {
     const names = new Map<string, string>([['char-1', '타이']])
     const summary = buildRoomSummary(
       (id) => rooms.get(id),
-      (id) => names.get(id),
-      noneHidden,
+      sourcesOf((id) => names.get(id), noneHidden),
     )
 
     expect(summary(4, OBSERVER)?.occupants).toEqual([{ characterId: 'char-1', name: '타이' }])
@@ -146,8 +152,10 @@ describe('buildRoomSummary', () => {
     ])
     const summary = buildRoomSummary(
       (id) => rooms.get(id),
-      (id) => `이름:${id}`,
-      (id) => (id === 'char-2' ? HIDDEN_FLAGS : ''),
+      sourcesOf(
+        (id) => `이름:${id}`,
+        (id) => (id === 'char-2' ? HIDDEN_FLAGS : ''),
+      ),
     )
 
     expect(summary(4, 'char-1')?.occupants).toEqual([
@@ -174,8 +182,7 @@ describe('buildSessionLiveWorld', () => {
     const liveWorld = buildSessionLiveWorld({
       entry,
       resolveRoom: (id) => rooms.get(id),
-      resolveCharacterName: (id) => (id === 'char-1' ? '타이' : undefined),
-      resolveActorFlags: noneHidden,
+      ...sourcesOf((id) => (id === 'char-1' ? '타이' : undefined), noneHidden),
       now: () => 4321,
     })
 

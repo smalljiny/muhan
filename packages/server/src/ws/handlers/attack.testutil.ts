@@ -8,7 +8,7 @@ import type {
   ServerEvent,
 } from 'shared'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
-import { makeCreature, makeRoom } from '../../world/roomFixtures.testutil.js'
+import { makeCreature, makeRoom, makeRoomViewSources } from '../../world/roomFixtures.testutil.js'
 import {
   createLiveCharacterRegistry,
   type LiveCharacterRegistry,
@@ -260,6 +260,7 @@ export function setup(options: SetupOptions = {}): AttackHarness {
   const pvp = createPvpAttackDeps(
     { liveRegistry, sendToCharacter, sendToRoom },
     {
+      ...makeRoomViewSources(),
       resolveCharacterName,
       resolveActorFlags,
       tryMoveDeps: {
@@ -277,6 +278,7 @@ export function setup(options: SetupOptions = {}): AttackHarness {
     resolveRoomCreatureById,
     resolveRoomPlayer: createRoomPlayerResolver(resolveCharacterName, resolveActorFlags),
     resolveRoomPlayerById: createRoomPlayerByIdResolver(resolveCharacterName, resolveActorFlags),
+    ...makeRoomViewSources(),
     resolveCharacterName,
     resolveActorFlags,
     now: nowFn,

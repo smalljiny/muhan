@@ -150,6 +150,22 @@ describe('describeLookEvent 방(room) — display_rom 줄 순서(P3)', () => {
   })
 })
 
+describe('describeLookEvent 방(room) — 가려진 방(room.c:542,544, D10)', () => {
+  const hidden = { name: '', longDesc: '', exits: [], occupants: [], items: [], creatures: [] }
+
+  it('blind면 실명 줄과 어둠 줄 두 줄을 \\n으로 잇는다', () => {
+    expect(describeLookEvent(roomLook({ ...hidden, obscured: 'blind' }), SELF_ID)).toBe(
+      '당신은 눈이 멀어 아무것도 볼 수 없습니다.\n너무 어두워서 볼 수가 없습니다.',
+    )
+  })
+
+  it('dark면 어둠 줄 한 줄이다', () => {
+    expect(describeLookEvent(roomLook({ ...hidden, obscured: 'dark' }), SELF_ID)).toBe(
+      '너무 어두워서 볼 수가 없습니다.',
+    )
+  })
+})
+
 describe('describeLookEvent 아이템(item) — command2.c:121-157', () => {
   it('묘사만 있으면 한 줄이다(c2:122)', () => {
     expect(lines(itemLook())).toEqual(['잘 벼려진 장검입니다.'])

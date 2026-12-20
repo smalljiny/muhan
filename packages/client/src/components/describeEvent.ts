@@ -170,6 +170,7 @@ import { describeShopEvent } from './describeShopEvent'
 import { describeTeachEvent } from './describeTeachEvent'
 import { formatNameList } from './groupAdjacentNames'
 import { describeItemDeliveryCast, describeItemUseEvent } from './itemUseMessages'
+import { obscuredRoomLines } from './obscuredRoomText'
 
 type CombatRoundEvent = Extract<ServerEvent, { type: 'combat:round' }>
 type CombatAttackedEvent = Extract<ServerEvent, { type: 'combat:attacked' }>
@@ -217,6 +218,8 @@ export function describeEvent(
   selfCharacterId: string | null = null,
 ): string | null {
   if (event.type === 'world:room') {
+    // 가려진 방은 `이름 (#id)` 대신 원문 문구 줄(D10). 두 줄이면 MULTILINE_EVENT_TYPES가 줄바꿈을 보존한다.
+    if (event.obscured !== undefined) return obscuredRoomLines(event.obscured).join('\n')
     return `${event.name} (#${event.roomId})`
   }
   if (event.type === 'character:stats') {

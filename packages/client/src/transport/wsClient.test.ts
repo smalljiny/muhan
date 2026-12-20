@@ -351,6 +351,32 @@ describe('WsClient world:presence', () => {
     expect(room?.occupants).toEqual(roomA.occupants)
   })
 
+  // 가려진 방(obscured)에서도 presence는 occupants를 고치고, 다음 world:room이 목록을 통째로 바꾼다(스펙 §3.5).
+  it('updates occupants on presence while the room is obscured, then the next world:room replaces them', () => {
+    const { client, last } = makeHarness()
+    client.connect()
+    last().fireOpen()
+    const obscured = makeRoom({
+      name: '',
+      longDesc: '',
+      exits: [],
+      occupants: [],
+      items: [],
+      creatures: [],
+      obscured: 'dark',
+    })
+    last().emit(roomEvent(obscured))
+    last().emit(presenceEvent({ change: 'moved-in', announce: true }))
+    expect(client.getSnapshot().room?.occupants).toEqual([C2])
+    expect(client.getSnapshot().room?.notices).toEqual([ARRIVED])
+
+    last().emit(roomEvent(roomA))
+    const room = client.getSnapshot().room
+    expect(room?.occupants).toEqual(roomA.occupants)
+    expect(room?.obscured).toBeUndefined()
+    expect(room?.notices).toEqual([ARRIVED])
+  })
+
   it.each([
     [
       'moved-out without direction',

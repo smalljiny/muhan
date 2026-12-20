@@ -25,6 +25,8 @@ export function createMoveDeps(base: MoveBaseDeps, attackDeps: AttackHandlerDeps
     revival: {
       resolveCharacterName: base.resolveCharacterName,
       resolveActorFlags: base.resolveActorFlags,
+      resolveSightTraits: base.resolveSightTraits,
+      currentHour: base.currentHour,
       presence: {
         broadcastLeave: base.tryMoveDeps.broadcastLeave,
         broadcastJoin: base.tryMoveDeps.broadcastJoin,

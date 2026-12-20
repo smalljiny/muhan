@@ -3,6 +3,7 @@ import { hasFlag, XSECRT, XINVIS, XNOSEE } from './door.js'
 import { F_ISSET, OHIDDN, OSCENE, OINVIS, MHIDDN, MINVIS, PINVIS } from './hexFlags.js'
 import { orderOccupants } from './nameOrder.js'
 import { detectsInvisible, isHiddenFrom, type ResolveActorFlags } from './occupantVisibility.js'
+import { isRoomDark, judgeSight, type SightTraits } from './roomSight.js'
 
 /**
  * 방 표시 변환 — `RoomNode`(라이브 그래프 노드)를 클라이언트 표시용 뷰로 거르는 순수 함수.
@@ -16,29 +17,31 @@ import { detectsInvisible, isHiddenFrom, type ResolveActorFlags } from './occupa
  * 출구 해석(XNOSEE만 제외)은 계속 통행시킨다 — 비밀 출구는 목록에서 사라지되 방향을 직접
  * 입력하면 지나갈 수 있는 오라클 동작이다. 일관성 목적으로 `tryMove`를 고치지 않는다.
  *
- * **관찰자 의존은 점유자 은신(PHIDDN)·투명(PINVIS)과 관찰자 투명체 감지(PDINVI)다**: 세 번째 인자
- * `visibility`의 flags 리졸버로 점유자와 관찰자의 P-flag를 읽어, 관찰자 본인이 아닌 점유자 중
+ * **관찰자 의존은 시야(실명·어둠·빛), 점유자 은신(PHIDDN)·투명(PINVIS)과 관찰자 투명체 감지(PDINVI)다**:
+ * 먼저 아래 2번 게이트로 관찰자 시야를 판정해 가려지면 내용이 빈 뷰를 낸다. 보이면 두 번째 인자
+ * `sources`의 flags 리졸버로 점유자와 관찰자의 P-flag를 읽어, 관찰자 본인이 아닌 점유자 중
  * `isHiddenFrom`(`world/occupantVisibility.ts`)인 점유자를 빼고(아래 1번 게이트, #247·#229), 관찰자 PDINVI로
  * 아이템·몬스터·출구의 투명 개체 포함 여부를 정한다. 본인 제외는 하지 않는다 — 관찰자 본인은 숨거나 투명해도
  * 싣고 본인 필터는 클라이언트가 수행한다(스펙 §4, 숨어 스펙 D8).
  *
- * ## ⚠ 일부만 구현한 두 게이트 — 연결 토픽이 먼저 여기를 열어야 한다
- * 오라클 `room.c` 방 표시는 이 함수가 다 구현하지 않은 게이트를 둘 더 갖는다. 1번은 DM 투명(PDMINV)만
- * 남았고 그 writer가 아직 없으며, 2번(실명)은 지금 오라클과 다르게 동작한다. 게이트를 열 때 이 함수를 함께
- * 고치지 않으면 회귀 테스트가 잡지 못한다(누락된 필터는 실패가 아니라 과다 노출로 나타난다).
+ * ## 오라클 방 표시의 두 게이트 — 1번은 PDMINV만 남았다
+ * 오라클 `room.c` 방 표시는 내용 필터 말고 게이트를 둘 더 갖는다. 2번(광원·실명)은 구현됐고, 1번은 DM 투명
+ * (PDMINV)만 남았으며 그 writer가 아직 없다(스펙 D1). PDMINV를 열 때 이 함수를 함께 고치지 않으면 회귀 테스트가
+ * 잡지 못한다(누락된 필터는 실패가 아니라 과다 노출로 나타난다).
  *
  * 1. **점유자 은신·투명 필터 — PDMINV만 남음** — `room.c:637` 표시 루틴은 `PHIDDN`(은신)·
  *    `PINVIS`(투명, PDINVI 보유자는 예외 통과)·`PDMINV`(DM 투명) 플레이어를 제외한다. 이 함수는
- *    `visibility.resolveActorFlags`(wiring이 라이브 문서로 합성한다)의 PHIDDN·PINVIS와 관찰자 PDINVI로
+ *    `sources.resolveActorFlags`(wiring이 라이브 문서로 합성한다)의 PHIDDN·PINVIS와 관찰자 PDINVI로
  *    `isHiddenFrom`을 판정한다. PINVIS는 은둔법(#229)이 `buffs`(SINVIS)로 켜고, PDINVI는 은둔감지술이
- *    `buffs`(SDINVI)로 켠다. `PDMINV`와 광원은 #129에 남는다 — `PDMINV`는 영속 필드(`dmInvisible`)에서
- *    합성되지만 그 필드를 켜는 DM 투명 명령이 아직 없다. 연결되면 `isHiddenFrom`을 함께 넓혀야 한다.
- * 2. **광원·실명 게이트 없음** — `room.c:540`은 어두운 방에서 광원이 없거나 관찰자가 `PBLIND`면
- *    이름·설명·출구·내용물 **전부**를 숨기고 "너무 어두워서 볼 수가 없습니다."만 출력한다. 이 포트는
- *    `RDARK`·`has_light`를 어디에도 모델링하지 않았다(`packages/`·`data/world/` 전수 grep 0건).
- *    `PBLIND`는 `statusEffects`에서 파생되고 라이브(#189, 개안술 #228)이므로, 실명 플레이어에게도 방
- *    내용이 그대로 표시되는 차이가 지금 재현된다. 게이트 구현(이 함수의 반환 계약 재검토 포함)은
- *    #129 담당이다.
+ *    `buffs`(SDINVI)로 켠다. `PDMINV`는 영속 필드(`dmInvisible`)에서 합성되지만 그 필드를 켜는 DM 투명 명령이
+ *    아직 없다(D1 — 그 명령을 여는 토픽이 writer와 모든 PDMINV 판정을 함께 넣는다). 연결되면 `isHiddenFrom`을
+ *    함께 넓혀야 한다.
+ * 2. **광원·실명 게이트 — 구현됨** — `room.c:520-547`처럼 관찰자마다 `judgeSight`(`world/roomSight.ts`)로
+ *    시야를 판정해, 실명(PBLIND)이거나 빛 없는 어두운 방(RDARKR, 밤의 RDARKN)이면 이름·설명·출구·점유자·물건·
+ *    몬스터를 비운 가려진 뷰(`obscured: 'blind' | 'dark'`)를 돌려준다. 빛은 관찰자 본인 → 방의 다른 점유자
+ *    (은신·투명 여부와 무관, D9) → 종족(ELF·DWARF)·직업(CARETAKER 이상) 순으로 본다(D8). 문구는 클라이언트가
+ *    갖는다(D10). 시야가 바뀌어도 방 뷰를 따로 다시 보내지 않는다 — 원본 `display_rom`과 같은 끌어오기
+ *    방식이다(D4). 연료 감소는 없다(D3).
  *
  * **같은 전제에 기대는 두 번째 지점**: `ws/presenceBroadcaster.ts`의 `world:presence`는 `announce`가
  * false여도 `subject`(characterId·name)를 싣고, 클라이언트는 announce와 무관하게 그 사람을 점유자
@@ -103,14 +106,16 @@ function hasInvisibleContent(room: RoomNode): boolean {
 }
 
 /**
- * 점유자 가시성 — 누가 보는가(`observerId`)와 캐릭터별 합성 P-flag(`resolveActorFlags`).
- * 선택 인자로 두지 않는다: 새 호출처가 필터를 빠뜨리면 타입 단계에서 드러나야 한다(누락은 과다 노출).
+ * 방 뷰 입력 묶음 — 이름·flags·시야 특성 리졸버와 게임 시각(스펙 §3.3, D7).
+ * wiring이 `ws/roomViewSources.ts`의 `createRoomViewSources`로 1회 만들어 모든 생산자가 같은 참조를 쓴다.
  */
-export interface OccupantVisibility {
-  /** 이 뷰를 받는 캐릭터. 숨거나 투명해도 본인 뷰에는 본인이 남는다(D8). */
-  readonly observerId: string
-  /** characterId → 지금 시각의 합성 P-flag hex. 만료된 은신·투명은 비트를 내지 않아야 한다. */
+export interface RoomViewSources {
+  readonly resolveCharacterName: (characterId: string) => string | undefined
   readonly resolveActorFlags: ResolveActorFlags
+  /** 미등록이면 `{ race: 0, charClass: 0, hasLight: false }`. */
+  readonly resolveSightTraits: (characterId: string) => SightTraits
+  /** 게임 시각(0~23). */
+  readonly currentHour: () => number
 }
 
 /** 관찰자 기준 방 뷰 투영기 — 같은 방·같은 전송 안에서 관찰자마다 부른다. */
@@ -140,6 +145,30 @@ function projectRoomBase(room: RoomNode, seesInvisible: boolean): Omit<RoomView,
   }
 }
 
+/** 가려진 뷰의 종류 — 시야 판정이 `clear`가 아닌 두 결과. */
+type ObscuredKind = NonNullable<RoomView['obscured']>
+
+/** 밝은 방에서 `judgeSight`에 넘기는 자리값 — 밝은 방 판정은 시야 특성을 보지 않는다. */
+const NO_SIGHT_TRAITS: SightTraits = { race: 0, charClass: 0, hasLight: false }
+
+/**
+ * 가려진 뷰 — 이름·설명·출구·점유자·물건·몬스터를 비우고 `obscured`를 단다(스펙 §3.3, D5). `roomId`는 남긴다 —
+ * 클라이언트의 presence 방 일치 판정과 같은 방 알림 유지가 쓰고, 이동한 본인은 이미 아는 값이다(D11).
+ * 내용이 빈다는 와이어 불변식은 이 함수 하나가 만든다(property 테스트가 고정).
+ */
+function obscuredView(roomId: number, obscured: ObscuredKind): RoomView {
+  return {
+    roomId,
+    name: '',
+    longDesc: '',
+    exits: [],
+    occupants: [],
+    items: [],
+    creatures: [],
+    obscured,
+  }
+}
+
 /** 성공한 결과만 기억하는 키별 캐시 — 던지면 기억하지 않아 다음 호출이 다시 계산한다. */
 function memoize<V>(compute: (key: string) => V): (key: string) => V {
   // 값이 undefined일 수 있어(미해석 이름) 상자로 감싸 "없음"과 구분한다.
@@ -155,36 +184,68 @@ function memoize<V>(compute: (key: string) => V): (key: string) => V {
 
 /**
  * 방 단위 수신자별 전송용 투영기를 만든다. 반환 함수는 관찰자마다 `projectRoomView`와 같은 뷰를 같은 판정
- * 순서로 돌려주되, 관찰자 무관 결과 — 캐릭터별 합성 flags, 점유자별 이름, 투명체 감지 유무별 출구·아이템·몬스터
- * 투영(최대 두 벌) — 를 이 투영기 안에서 캐시해 관찰자끼리 재사용한다. flags는 점유자와 관찰자를 가리지 않고
- * 캐릭터당 1회만 합성하고, 관찰자별로 남는 것은 점유자 순회뿐이다.
+ * 순서로 돌려주되, 관찰자 무관 결과 — 캐릭터별 합성 flags·시야 특성, 점유자별 이름, 방 어둠, 점유자 빛 유무,
+ * 투명체 감지 유무별 출구·아이템·몬스터 투영(최대 두 벌), 종류별 가려진 뷰(최대 두 벌) — 를 이 투영기 안에서
+ * 캐시해 관찰자끼리 재사용한다. flags는 점유자와 관찰자를 가리지 않고 캐릭터당 1회만 합성한다.
  *
- * 관찰자 flags는 필요할 때만 읽는다 — 다른 점유자가 투명(PINVIS)이거나 방에 감지 유무로 갈리는 개체가 있을
- * 때다. 그래서 투명이 없는 방에서는 판정 실패 범위가 은신만 보던 때와 같다. 생성 시점에는 아무것도 계산하지
- * 않는다. 판정·해석이 던지면 그 관찰자 호출만 던지고 결과를 기억하지 않는다 — 관찰자 본인의 점유자 판정은
- * 건너뛴다(방 송신기의 수신자별 격리 계약). 반환 뷰의 출구·아이템·몬스터 배열은 같은 감지 유무의 관찰자끼리
+ * 관찰자마다 순서(스펙 §3.3):
+ * 1. 관찰자 flags를 관찰자마다 1회 읽고, 방 어둠(첫 관찰자 호출에서 `currentHour`를 1회 읽어 계산)과 함께
+ *    `judgeSight`로 시야를 정한다. 시야 특성은 어두운 방에서만 읽고, 다른 점유자의 빛(`anyOccupantLit`)은
+ *    필요할 때 투영기당 1회 계산한다.
+ * 2. `dark`·`blind`면 가려진 뷰를 돌려준다 — 점유자 flags·이름을 읽지 않는다. 같은 종류의 관찰자끼리 같은
+ *    참조다.
+ * 3. `clear`면 점유자 은신·투명 필터, 투명 개체, 이름 순서로 기존 뷰를 만든다.
+ *
+ * 생성 시점에는 아무것도 계산하지 않는다. 판정·해석이 던지면 그 관찰자 호출만 던지고 결과를 기억하지 않는다
+ * (방 송신기의 수신자별 격리 계약). 시야 판정이 관찰자 flags를 늘 읽으므로 던질 수 있는 범위가 모든 관찰자의
+ * flags 합성으로 넓어진다 — 관찰자 본인 flags 합성이 던지면 본인 뷰도 던진다. 관찰자 본인의 은신 판정은
+ * 건너뛴다(숨거나 투명한 본인도 본인 뷰에 남는다). 반환 뷰의 배열과 가려진 뷰 객체는 같은 쪽 관찰자끼리
  * 공유하므로 소비자는 변형하지 않는다.
  *
- * 투영기는 한 전송 안에서만 쓴다 — 전송을 넘겨 보관하면 그 사이의 방·은신·투명·이름 변화가 반영되지 않는다.
+ * 투영기는 한 전송 안에서만 쓴다 — 전송을 넘겨 보관하면 그 사이의 방·은신·투명·이름·빛·시각 변화가 반영되지
+ * 않는다.
  */
 export function createRoomViewProjector(
   room: RoomNode,
-  resolveCharacterName: (characterId: string) => string | undefined,
-  resolveActorFlags: ResolveActorFlags,
+  sources: RoomViewSources,
 ): RoomViewProjector {
+  const { resolveCharacterName, resolveActorFlags, resolveSightTraits, currentHour } = sources
   const bases = new Map<boolean, Omit<RoomView, 'occupants'>>()
+  const obscuredViews = new Map<ObscuredKind, RoomView>()
   let invisibleContent: boolean | undefined
+  let roomDark: boolean | undefined
+  let occupantLit: boolean | undefined
   const flagsOf = memoize(resolveActorFlags)
   const nameOf = memoize(resolveCharacterName)
+  const traitsOf = memoize(resolveSightTraits)
+  // 관찰자와 무관해 투영기당 1회 — 어두운 방에서 누군가 필요로 할 때만 계산한다(D9: 은신·투명 점유자의 빛도 센다).
+  const anyOccupantLit = (): boolean =>
+    (occupantLit ??= [...room.occupants].some((characterId) => traitsOf(characterId).hasLight))
   return (observerId) => {
-    let observerFlags: string | undefined
-    const observerFlagsOf = (): string => (observerFlags ??= flagsOf(observerId))
+    const observerFlags = flagsOf(observerId)
+    // 게임 시각은 첫 관찰자 호출에서 1회 읽는다(생성 시점에는 아무것도 계산하지 않는다).
+    roomDark ??= isRoomDark(room.flags, currentHour())
+    const sight = judgeSight({
+      observerFlags,
+      // 밝은 방이면 judgeSight가 시야 특성을 보기 전에 끝나므로 읽지 않는다.
+      observer: roomDark ? traitsOf(observerId) : NO_SIGHT_TRAITS,
+      roomDark,
+      anyOccupantLit,
+    })
+    if (sight !== 'clear') {
+      let view = obscuredViews.get(sight)
+      if (view === undefined) {
+        view = obscuredView(room.roomId, sight)
+        obscuredViews.set(sight, view)
+      }
+      return view
+    }
     const visibleIds: string[] = []
     for (const characterId of room.occupants) {
       if (characterId !== observerId) {
         const flags = flagsOf(characterId)
-        // isHiddenFrom은 점유자가 PINVIS일 때만 관찰자 flags를 본다 — 그때만 관찰자 flags를 합성한다.
-        const observed = F_ISSET(flags, PINVIS) ? observerFlagsOf() : ''
+        // isHiddenFrom은 점유자가 PINVIS일 때만 관찰자 flags를 본다.
+        const observed = F_ISSET(flags, PINVIS) ? observerFlags : ''
         if (isHiddenFrom(flags, observed, characterId, observerId)) continue
       }
       visibleIds.push(characterId)
@@ -192,7 +253,7 @@ export function createRoomViewProjector(
     // 가시성 필터 뒤에 이름 순서로 읽는다 — 숨은 점유자의 이름은 해석하지 않는다.
     const occupants: RoomView['occupants'] = orderOccupants(visibleIds, nameOf)
     invisibleContent ??= hasInvisibleContent(room)
-    const seesInvisible = invisibleContent && detectsInvisible(observerFlagsOf())
+    const seesInvisible = invisibleContent && detectsInvisible(observerFlags)
     let base = bases.get(seesInvisible)
     if (base === undefined) {
       base = projectRoomBase(room, seesInvisible)
@@ -207,19 +268,16 @@ export function createRoomViewProjector(
  * 객체만 만든다(프로젝트 immutability 규칙).
  *
  * @param room 변환할 라이브 방 노드
- * @param resolveCharacterName characterId → 표시 이름 리졸버. `undefined`(미접속·미해석)나 빈
- *   문자열을 돌려준 점유자는 목록에서 빠진다 — 와이어 계약이 `name`에 최소 1자를 요구한다.
- * @param visibility 관찰자와 캐릭터 flags 리졸버. 관찰자 본인이 아닌 점유자 중 `isHiddenFrom`(은신, 또는
- *   관찰자가 감지하지 못하는 투명)인 점유자는 이름을 해석하지 않고 뺀다.
+ * @param sources 방 뷰 입력 묶음. `resolveCharacterName`이 `undefined`(미접속·미해석)나 빈 문자열을
+ *   돌려준 점유자는 목록에서 빠진다(와이어 계약이 `name`에 최소 1자를 요구한다). 관찰자 본인이 아닌
+ *   점유자 중 `resolveActorFlags` 기준 `isHiddenFrom`(은신, 또는 관찰자가 감지하지 못하는 투명)인
+ *   점유자는 이름을 해석하지 않고 뺀다. 관찰자가 실명이거나 빛 없는 어두운 방이면 내용이 빈 가려진 뷰다.
+ * @param observerId 이 뷰를 받는 캐릭터. 숨거나 투명해도 본인 뷰에는 본인이 남는다(D8).
  */
 export function projectRoomView(
   room: RoomNode,
-  resolveCharacterName: (characterId: string) => string | undefined,
-  visibility: OccupantVisibility,
+  sources: RoomViewSources,
+  observerId: string,
 ): RoomView {
-  return createRoomViewProjector(
-    room,
-    resolveCharacterName,
-    visibility.resolveActorFlags,
-  )(visibility.observerId)
+  return createRoomViewProjector(room, sources)(observerId)
 }

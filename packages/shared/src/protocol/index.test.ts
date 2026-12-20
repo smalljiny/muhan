@@ -36,7 +36,7 @@ describe('shared 루트 배럴 re-export', () => {
     expect(pvpReceivedEventSchema).toBeDefined()
     expect(pvpObservedEventSchema).toBeDefined()
     expect(wireAttackSchema).toBeDefined()
-    expect(PROTOCOL_VERSION).toBe(42)
+    expect(PROTOCOL_VERSION).toBe(43)
     expect(COMMAND_ID_MAX).toBe(64)
     expect(CHAT_TEXT_MAX).toBe(512)
     expect(COMMAND_TARGET_MAX).toBe(32)

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ServerEvent } from 'shared'
 import type { PlayerCombatState } from '../combat/playerState.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
-import { makeRoom } from '../world/roomFixtures.testutil.js'
+import { makeRoom, makeRoomViewSources } from '../world/roomFixtures.testutil.js'
 import type { LiveCharacter } from '../world/liveCharacterRegistry.js'
 import { notifyPlayerDeath, type PlayerDeathNoticeDeps } from './playerDeathNotice.js'
 import { createRoomBroadcast } from './roomBroadcast.js'
@@ -42,6 +42,7 @@ function setup(options: { live?: boolean } = {}) {
     sendToCharacter,
     sendToRoom: createRoomBroadcast({ sendToCharacter, logger }),
     revival: {
+      ...makeRoomViewSources(),
       resolveCharacterName: (id) => id,
       resolveActorFlags: () => '',
       presence: { broadcastLeave: vi.fn(), broadcastJoin: vi.fn() },

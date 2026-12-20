@@ -1,6 +1,7 @@
 import type { CreatureInstance, ExitEdge, ItemInstance, RoomNode } from 'shared'
 import { setFlag } from './door.js'
 import { F_SET, PHIDDN } from './hexFlags.js'
+import type { RoomViewSources } from './roomView.js'
 
 /**
  * 방·출구·아이템·몬스터 픽스처 팩토리 — test-only.
@@ -146,6 +147,20 @@ export function makeRoom(overrides: Partial<RoomNode> = {}): RoomNode {
     permMon: [],
     random: [],
     traffic: 0,
+    ...overrides,
+  }
+}
+
+/**
+ * 방 뷰 입력 묶음 기본값 팩토리 — 이름 그대로, flags 없음, 시야 특성 기본, 낮(12시).
+ * 필요한 리졸버만 `overrides`로 바꾼다.
+ */
+export function makeRoomViewSources(overrides: Partial<RoomViewSources> = {}): RoomViewSources {
+  return {
+    resolveCharacterName: (characterId) => characterId,
+    resolveActorFlags: () => '',
+    resolveSightTraits: () => ({ race: 0, charClass: 0, hasLight: false }),
+    currentHour: () => 12,
     ...overrides,
   }
 }

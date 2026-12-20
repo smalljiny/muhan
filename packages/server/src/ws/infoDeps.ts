@@ -11,7 +11,10 @@ import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
  *   인스턴스 그대로 쓴다.
  * - `resolveRoomById`는 출구 엿보기의 대상 방 해석이다(`wiring.resolveRoomById`, `assembleShopDeps` 선례). 시전
  *   deps의 `resolveRoom`은 characterId로 현재 방을 찾는 함수라 쓰지 않는다.
- * - `currentHour`는 이동 deps의 게임 시각(`tryMoveDeps.currentHour`, 도망 핸들러와 같은 참조)이다.
+ * - `currentHour`는 이동 deps의 게임 시각(`tryMoveDeps.currentHour`, 도망 핸들러와 같은 참조)이다. 시간 명령과
+ *   봐 ①·③ 방 뷰(`RoomViewSources.currentHour`, 시야 게이트의 RDARKN 판정)가 같이 읽는다. wiring에서
+ *   `tryMoveDeps.currentHour`·방 뷰 입력 묶음(`createRoomViewSources`)·시전 deps의 `currentHour`는 모두
+ *   `bundle.currentHour` 한 참조라, 봐 방 뷰도 다른 방 뷰 생산자와 같은 시각을 본다.
  * - `wallClockMs`는 실제 시간 epoch ms seam이다(계획 P8). 시전 deps의 `now`는 월드 틱이고 `wallClockSec`는 초
  *   단위 내림이라 epoch ms를 줄 수 없다.
  *
@@ -25,6 +28,7 @@ export type InfoHandlerDeps = Pick<
   | 'resolveRoomPlayer'
   | 'resolveCharacterName'
   | 'resolveActorFlags'
+  | 'resolveSightTraits'
   | 'sendToRoom'
   | 'now'
   | 'logger'
@@ -53,6 +57,7 @@ export function assembleInfoDeps(
     resolveRoomPlayer: castDeps.resolveRoomPlayer,
     resolveCharacterName: castDeps.resolveCharacterName,
     resolveActorFlags: castDeps.resolveActorFlags,
+    resolveSightTraits: castDeps.resolveSightTraits,
     sendToRoom: castDeps.sendToRoom,
     resolveRoomById,
     now: castDeps.now,

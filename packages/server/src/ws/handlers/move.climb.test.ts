@@ -19,6 +19,7 @@ import {
   makeExitTo,
   makeRoom,
   NO_FLAGS,
+  makeRoomViewSources,
 } from '../../world/roomFixtures.testutil.js'
 import { createScriptedMrand } from '../../world/scriptedMrand.testutil.js'
 import {
@@ -124,6 +125,7 @@ function setup(options: SetupOptions) {
     sendToCharacter,
     sendToRoom,
     revival: {
+      ...makeRoomViewSources(),
       resolveCharacterName,
       resolveActorFlags,
       presence: { broadcastLeave: vi.fn(), broadcastJoin: vi.fn() },
@@ -152,6 +154,7 @@ function setup(options: SetupOptions) {
     liveRegistry,
     tryMoveDeps,
     markCharacterDirty,
+    ...makeRoomViewSources(),
     resolveCharacterName,
     resolveActorFlags,
     now: () => NOW,
