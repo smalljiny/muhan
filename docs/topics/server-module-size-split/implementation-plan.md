@@ -124,34 +124,35 @@
   순환 경고 1건이 없어진다. 기존 import 경로와 동작은 그대로다.
   ```
 
-### [ ] Story 3: 진입 전투상태 래퍼를 진입 조립 모듈로 이동
+### [x] Story 3: 진입 전투상태 래퍼를 진입 조립 모듈로 이동
 - **Type**: refactor
 - **Goal**: `liveWorldWiring.ts`의 진입 전투상태 래퍼를 `ws/liveEntryWiring.ts`의 `wrapLiveEntryWithCombat`로 옮겨 `liveWorldWiring.ts`를 600줄 이하로 만들고, `release` 정리 순서와 `entry` 단일 인스턴스 공유(#3)를 그대로 유지한다(G2b, D2·D3).
 - **Tasks**:
-  - [ ] T3.1 — Record STORY_BASE and baselines for both wiring modules
+  - [x] T3.1 — Record STORY_BASE and baselines for both wiring modules
     - `STORY_BASE=$(git rev-parse HEAD)`. `liveWorldWiring.ts`·`liveEntryWiring.ts` export 표면, `pnpm build` 뒤 두 모듈의 런타임 키, `pnpm deps:check`·`pnpm knip` 출력을 저장한다.
-  - [ ] T3.2 — Add wrapLiveEntryWithCombat to liveEntryWiring.ts with the moved body
+  - [x] T3.2 — Add wrapLiveEntryWithCombat to liveEntryWiring.ts with the moved body
     - 시그니처는 스펙 §3.3(b) 그대로(`entryCore`, `parts: { combatRegistry, now, logger, clearEnmity, releaseStores }`).
     - `liveWorldWiring.ts:470-532`의 JSDoc(world → combat 역참조 회피 이유, carry 이어받기, G3 무결성 경고 기준)과 `place`·`release` 본문을 글자 그대로 옮긴다. `bundle.logger`·`bundle.now`·`combatRegistry`·`clearEnmity` 참조만 `parts.*`로 바꾼다.
     - `release` 순서: `parts.clearEnmity(id)` → `entryCore.release(id)` → `parts.combatRegistry.remove(id)` → `for (const store of parts.releaseStores) store.clear(id)`. 배열 순서를 호출부가 정한다는 JSDoc을 둔다.
     - import를 더한다: `composeCharacterFlags`(`../character/flags.js`), `assemblePlayerCombatState`·`toCarry`(`../combat/assemblePlayerCombatState.js`), `CombatRegistry` 타입(`../combat/combatRegistry.js`), `reportInventoryIntegrity`(`./inventoryIntegrityLog.js`), `LiveCharacter` 타입, `EntryLogger` 타입. `liveWorldWiring.ts`·`liveWorldWiringBundle.ts`는 import하지 않는다(묶음 부분집합 타입 자체 정의 관례).
-  - [ ] T3.3 — Replace the inline wrapper in createLiveWorldWiring with a call
+  - [x] T3.3 — Replace the inline wrapper in createLiveWorldWiring with a call
     - 팩토리의 `const entry: LiveCharacterEntry = { … }`를 `const entry = wrapLiveEntryWithCombat(entryCore, { combatRegistry, now: bundle.now, logger: bundle.logger, clearEnmity, releaseStores: [hide.hideCooldowns, readCooldowns, pickCooldowns] })`로 바꾼다. 생성 위치(대기 저장소 생성 뒤, `liveWorldBinding`·`lifecyclePort` 앞)는 그대로 둔다.
     - 래퍼에서만 쓰던 import 다섯 개(`composeCharacterFlags`·`assemblePlayerCombatState`·`toCarry`·`reportInventoryIntegrity`·`LiveCharacter`)를 지운다(확인한 사실 3).
     - 위치를 가리키는 주석만 고친다: 모듈 헤더 한 줄(래퍼가 `liveEntryWiring.ts`로 옮겨 갔다), :442 `clearEnmity` 주석과 :453 대기 저장소 주석의 "아래 진입 래퍼".
-  - [ ] T3.4 — Verify unchanged behavior, export surfaces, and line counts
+  - [x] T3.4 — Verify unchanged behavior, export surfaces, and line counts
     - 전체 테스트, 두 모듈 export 표면·런타임 키 비교, `deps:check`·`knip` 비교, `wc -l`을 Completion Criteria대로 실행하고 결과를 Story 보고에 남긴다.
 - **Completion Criteria**:
-  - [ ] `git diff --stat "$STORY_BASE" -- '*.test.ts' '*.testutil.ts'`가 빈 출력
-  - [ ] 래퍼 동작을 덮는 기존 테스트가 기댓값 수정 없이 통과: `pnpm --filter server exec vitest run src/ws/liveEntryWiring.test.ts src/ws/liveWorldWiring.test.ts src/ws/liveWorldWiring.inventoryIntegrity.test.ts src/ws/liveWorldWiring.timerShift.test.ts src/ws/liveWorldWiring.readCooldowns.test.ts src/ws/liveWorldWiring.pickCooldowns.test.ts src/ws/liveWorldWiring.summonCarry.test.ts`
-  - [ ] `pnpm --filter server test` 통과
-  - [ ] `release` 순서 보존: `liveEntryWiring.ts`의 `release` 본문이 `clearEnmity` → `entryCore.release` → `combatRegistry.remove` → `releaseStores` 순회 순서이고, `grep -n 'releaseStores: \[hide.hideCooldowns, readCooldowns, pickCooldowns\]' packages/server/src/ws/liveWorldWiring.ts`가 1줄
-  - [ ] export 표면: `liveWorldWiring.ts` 출력이 기준선과 `diff` 결과 없음. `liveEntryWiring.ts` 출력과 기준선의 `diff`가 추가 한 줄 `wrapLiveEntryWithCombat value`뿐
-  - [ ] 런타임 키: `dist/ws/liveWorldWiring.js` 목록은 기준선과 같고, `dist/ws/liveEntryWiring.js` 목록은 `wrapLiveEntryWithCombat` 하나만 늘었다
-  - [ ] 역참조 없음: `grep -nE "from '\./liveWorldWiring(Bundle)?\.js'" packages/server/src/ws/liveEntryWiring.ts`가 exit 1, 출력 없음
-  - [ ] `pnpm deps:check` 출력에 기준선에 없던 항목이 0건, `pnpm knip` 출력에 기준선에 없던 미사용 export가 0건
-  - [ ] 줄 수: `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 600 이하(예상 약 560), `wc -l < packages/server/src/ws/liveEntryWiring.ts` 출력이 400 이하(예상 약 140)
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] `git diff --stat "$STORY_BASE" -- '*.test.ts' '*.testutil.ts'`가 빈 출력
+  - [x] 래퍼 동작을 덮는 기존 테스트가 기댓값 수정 없이 통과: `pnpm --filter server exec vitest run src/ws/liveEntryWiring.test.ts src/ws/liveWorldWiring.test.ts src/ws/liveWorldWiring.inventoryIntegrity.test.ts src/ws/liveWorldWiring.timerShift.test.ts src/ws/liveWorldWiring.readCooldowns.test.ts src/ws/liveWorldWiring.pickCooldowns.test.ts src/ws/liveWorldWiring.summonCarry.test.ts`
+  - [x] `pnpm --filter server test` 통과
+  - [x] `release` 순서 보존: `liveEntryWiring.ts`의 `release` 본문이 `clearEnmity` → `entryCore.release` → `combatRegistry.remove` → `releaseStores` 순회 순서이고, `grep -n 'releaseStores: \[hide.hideCooldowns, readCooldowns, pickCooldowns\]' packages/server/src/ws/liveWorldWiring.ts`가 1줄
+  - [x] export 표면: `liveWorldWiring.ts` 출력이 기준선과 `diff` 결과 없음. `liveEntryWiring.ts` 출력과 기준선의 `diff`가 추가 한 줄 `wrapLiveEntryWithCombat value`뿐
+  - [x] 런타임 키: `dist/ws/liveWorldWiring.js` 목록은 기준선과 같고, `dist/ws/liveEntryWiring.js` 목록은 `wrapLiveEntryWithCombat` 하나만 늘었다
+  - [x] 역참조 없음: `grep -nE "from '\./liveWorldWiring(Bundle)?\.js'" packages/server/src/ws/liveEntryWiring.ts`가 exit 1, 출력 없음
+  - [x] `pnpm deps:check` 출력에 기준선에 없던 항목이 0건, `pnpm knip` 출력에 기준선에 없던 미사용 export가 0건
+  - [x] 줄 수: `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 600 이하(예상 약 560), `wc -l < packages/server/src/ws/liveEntryWiring.ts` 출력이 400 이하(예상 약 140)
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+- **Done**: 0b27186f99a80a9f16ee77eb127d34af3ff1be7f
 - **Commit**: `refactor(server): 진입 전투상태 래퍼를 진입 조립 모듈로 옮긴다`
   ```
   진입 코어에 전투상태 등록·정리를 덧씌우는 래퍼를 liveEntryWiring.ts의
