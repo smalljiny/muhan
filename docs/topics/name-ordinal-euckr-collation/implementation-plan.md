@@ -158,26 +158,27 @@
   순으로 읽는다. 호출부는 아직 바꾸지 않는다.
   ```
 
-### [ ] Story 5: 방 몬스터 삽입 순서
+### [x] Story 5: 방 몬스터 삽입 순서
 - **Type**: tdd
 - **Goal**: 몬스터 추가 4곳을 `insertCreature`로 바꿔 `room.creatures`가 오라클 순서가 되고, 공격 서수가 그 순서를 따른다(목표 2, D6).
 - **Tasks**:
-  - [ ] T5.1 — Write regression tests for spawn order and attack ordinal
+  - [x] T5.1 — Write regression tests for spawn order and attack ordinal
     - `world/spawn.test.ts`·`randomSpawn.test.ts`·`invasion.test.ts`·`creatureDeath.test.ts`(소환)에 "기존 몬스터 뒤 끝에 붙지 않고 이름 순서 자리에 들어간다" 케이스를 하나씩 더한다.
     - 새 파일 `ws/handlers/attack.nameOrder.test.ts`: `고블린 대장`이 먼저, `고블린`이 나중에 스폰된 방에서 `고 2` 공격이 `고블린 대장`을 고른다(스폰 순서와 무관하게 `고블린`이 1번). 병행 토픽 충돌을 피하려고 `attack.test.ts`는 고치지 않는다.
-  - [ ] T5.2 — Replace room.creatures.push with insertCreature at four sites
+  - [x] T5.2 — Replace room.creatures.push with insertCreature at four sites
     - `world/spawn.ts:187`, `world/randomSpawn.ts:123`, `world/invasion.ts:91`, `world/creatureDeath.ts:81`. 동명 MPERMT 계산(spawn.ts:177-179)은 그대로다.
-  - [ ] T5.3 — Update roomTargetResolvers comments and monster resolver test notes
+  - [x] T5.3 — Update roomTargetResolvers comments and monster resolver test notes
     - `world/roomTargetResolvers.ts` 머리말 "알려진 divergence — 서수 기준 순서"(:59-71) 중 몬스터(`first_mon`) 부분(바닥 아이템은 S6에서 고친다)을 "삽입이 오라클 순서를 만든다"로 고친다(플레이어 부분은 S7).
     - `world/roomTargetResolvers.test.ts` :146-160 몬스터 테스트는 "리졸버가 배열 순서를 쓴다"를 계속 단언하고 주석만 고친다.
-  - [ ] T5.4 — Fix existing tests that relied on arrival order of creatures
+  - [x] T5.4 — Fix existing tests that relied on arrival order of creatures
     - 깨지는 테스트는 새 순서로 기대값만 고치고, 검증하던 게이트·문구가 그대로인지 확인한다. seeded rng 테스트는 rng 소비 순서가 바뀌지 않았는지 본다(§5 Non-goals: tick 순회 순서 자체는 바꾸지 않는다).
 - **Completion Criteria**:
-  - [ ] `grep -rn 'room.creatures.push' packages/server/src --include='*.ts' --exclude='*.test.ts' --exclude='*.testutil.ts'`가 exit 1, 출력 없음
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/attack.nameOrder.test.ts src/world/spawn src/world/randomSpawn src/world/invasion src/world/creatureDeath src/world/roomTargetResolvers` 통과
-  - [ ] `git diff --name-only -- packages/server/src/ws/handlers/attack.test.ts`가 빈 출력(병행 토픽 보존)
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
-  - [ ] 공통 가드: `git diff --name-only -- legacy/muhan data/world` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+  - [x] `grep -rn 'room.creatures.push' packages/server/src --include='*.ts' --exclude='*.test.ts' --exclude='*.testutil.ts'`가 exit 1, 출력 없음
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/attack.nameOrder.test.ts src/world/spawn src/world/randomSpawn src/world/invasion src/world/creatureDeath src/world/roomTargetResolvers` 통과
+  - [x] `git diff --name-only -- packages/server/src/ws/handlers/attack.test.ts`가 빈 출력(병행 토픽 보존)
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] 공통 가드: `git diff --name-only -- legacy/muhan data/world` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+- **Done**: d2130f0bdec0232301f31634eac69b60f22cc6e0
 - **Commit**: `feat(server): 방 몬스터를 오라클 이름 순서 자리에 넣는다`
   ```
   고정 스폰·랜덤 스폰·침공·소환이 끝에 붙이던 몬스터를 첫 번째로 더 큰

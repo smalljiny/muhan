@@ -99,8 +99,9 @@ describe('handlePutAll — 소지 컨테이너', () => {
     const { registry, before } = run([container, sword, bound, shield])
 
     const after = registry.get(ACTOR_ID)?.inventory
+    // 넣은 순서대로 하나씩 이름 순서 자리에 넣는다 — '방패' < '장검'(D9).
     expect(after).toEqual([
-      bag({ contains: [toContainedObject(sword), toContainedObject(shield)], shotscur: 2 }),
+      bag({ contains: [toContainedObject(shield), toContainedObject(sword)], shotscur: 2 }),
       bound,
     ])
     expect(after).not.toBe(before?.inventory)
@@ -207,14 +208,14 @@ describe('handlePutAll — 바닥 컨테이너', () => {
     return { ...h, container, events }
   }
 
-  it('room.items의 같은 컨테이너에 drop:<_id> 바닥 아이템을 순서대로 붙이고 shotscur를 늘린다', () => {
+  it('room.items의 같은 컨테이너에 drop:<_id> 바닥 아이템을 하나씩 이름 순서 자리에 넣고 shotscur를 늘린다', () => {
     const { container, room, registry } = runFloor([sword, shield])
 
     expect(room.items).toHaveLength(1)
     expect(room.items[0]).toBe(container)
     expect(container.contains).toEqual([
-      toFloorItem(sword, `drop:${SWORD_ID}`),
       toFloorItem(shield, `drop:${SHIELD_ID}`),
+      toFloorItem(sword, `drop:${SWORD_ID}`),
     ])
     expect(container.shotscur).toBe(2)
     expect(registry.get(ACTOR_ID)?.inventory).toEqual([])
@@ -327,5 +328,43 @@ describe('`모두` 넣기 — 새 컨테이너 문서 검증은 상태 변경 �
     expect(marks).toEqual([])
     expect(sendToRoom).not.toHaveBeenCalled()
     expect(deps.logger.error).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('handlePutAll — 이름 순서 삽입(D9)', () => {
+  const helm = toContainedObject(makeObjectInstance({ name: '투구' }))
+  const mask = toContainedObject(makeObjectInstance({ name: '가면' }))
+
+  it('소지 컨테이너: 넣은 물건을 소지품 순서대로 하나씩 순서 자리에 넣는다', () => {
+    const { registry } = run([bag({ contains: [helm, mask], shotscur: 2 }), sword, shield])
+
+    const container = registry.get(ACTOR_ID)?.inventory[0]
+    // 장검 → 투구 앞, 방패 → 장검 앞. 가면은 정렬되지 않은 채 끝에 남는다.
+    expect(container?.contains).toEqual([
+      toContainedObject(shield),
+      toContainedObject(sword),
+      helm,
+      mask,
+    ])
+    expect(container?.shotscur).toBe(4)
+  })
+
+  it('바닥 컨테이너: 같은 컨테이너 객체의 contains에 하나씩 순서 자리로 넣는다', () => {
+    const h = setupItemHandler({ inventory: [sword, shield] })
+    const container = floorBag({
+      contains: [makeItem('i-helm', '투구'), makeItem('i-mask', '가면')],
+      shotscur: 2,
+    })
+    h.room.items.push(container)
+
+    createPutHandler(h.deps)(ALL, ACTOR)
+
+    expect(container.contains.map((item) => item.instanceId)).toEqual([
+      `drop:${SHIELD_ID}`,
+      `drop:${SWORD_ID}`,
+      'i-helm',
+      'i-mask',
+    ])
+    expect(container.shotscur).toBe(4)
   })
 })

@@ -329,10 +329,11 @@ describe('assembleDeathSeams — fireCreatureDeath 재진입·준비 단계 예�
 
     expect(() => ctx.seams.fireCreatureDeath(dead, room, 500)).toThrow(boom)
 
+    // 이름 순서 삽입(D9) — '500냥'(ASCII) < '녹슨 검' < '돌멩이'.
     expect(room.items).toHaveLength(3)
-    expect(room.items[0]).toBe(floor)
+    expect(room.items[0]).toMatchObject({ instanceId: `${CREATURE_ID}:gold`, name: '500냥' })
     expect(room.items[1]).toBe(loot)
-    expect(room.items[2]).toMatchObject({ instanceId: `${CREATURE_ID}:gold`, name: '500냥' })
+    expect(room.items[2]).toBe(floor)
     expect(ctx.markCharacterDirty).not.toHaveBeenCalled()
     expectRemovedAndDiscarded(ctx, dead, room)
     expect(ctx.logger.error).not.toHaveBeenCalled()

@@ -156,13 +156,14 @@ afterEach(() => {
 })
 
 describe('firePlayerDeath — 장비 낙하(스펙 §3.2)', () => {
-  it('몬스터 처치: 무기는 사망한 방 바닥 끝에 OPERM2·OTEMPP로 놓이고 나머지 착용품은 내려 소지품에 남는다', () => {
+  it('몬스터 처치: 무기는 사망한 방 바닥 이름 순서 자리에 OPERM2·OTEMPP로 놓이고 나머지 착용품은 내려 소지품에 남는다', () => {
     const ctx = setup()
 
     ctx.seams.firePlayerDeath(ctx.dead, ctx.room, NOW, killerOf())
 
-    expect(ctx.room.items.map((item) => item.instanceId)).toEqual(['floor-0', 'drop:weapon'])
-    const weapon = ctx.room.items[1]!
+    // 이름 순서 삽입(D9) — 'weapon'(ASCII) < '먼지'.
+    expect(ctx.room.items.map((item) => item.instanceId)).toEqual(['drop:weapon', 'floor-0'])
+    const weapon = ctx.room.items[0]!
     expect(F_ISSET(weapon.flags, OPERM2)).toBe(true)
     expect(F_ISSET(weapon.flags, OTEMPP)).toBe(true)
     const inventory = ctx.liveRegistry.get(CHARACTER_ID)?.inventory
@@ -179,13 +180,14 @@ describe('firePlayerDeath — 장비 낙하(스펙 §3.2)', () => {
 
     ctx.seams.firePlayerDeath(ctx.dead, ctx.room, NOW)
 
+    // 낙하 순서(weapon → body → head)대로 하나씩 이름 순서 자리에 넣는다(D9).
     expect(ctx.room.items.map((item) => item.instanceId)).toEqual([
-      'floor-0',
-      'drop:weapon',
       'drop:body',
       'drop:head',
+      'drop:weapon',
+      'floor-0',
     ])
-    const [, weapon, body, head] = ctx.room.items
+    const [body, head, weapon] = ctx.room.items
     expect(F_ISSET(weapon!.flags, OTEMPP)).toBe(true)
     expect(F_ISSET(body!.flags, OTEMPP)).toBe(false)
     expect(F_ISSET(head!.flags, OPERM2)).toBe(false)
@@ -221,7 +223,7 @@ describe('firePlayerDeath — 장비 낙하(스펙 §3.2)', () => {
 
     ctx.seams.firePlayerDeath(ctx.dead, ctx.room, NOW)
 
-    expect(ctx.room.items.map((item) => item.instanceId)).toEqual(['floor-0', 'drop:boots'])
+    expect(ctx.room.items.map((item) => item.instanceId)).toEqual(['drop:boots', 'floor-0'])
     const inventory = ctx.liveRegistry.get(CHARACTER_ID)?.inventory ?? []
     expect(idsOf(inventory)).toEqual(['quest-weapon', 'onewev-body', 'cursed-head'])
     expect(inventory.every((doc) => doc.equipped)).toBe(true)
@@ -360,7 +362,7 @@ describe('firePlayerDeath — 장비 낙하(스펙 §3.2)', () => {
     expect(revived.character.currentRoom).toBe(REVIVE_ROOM_ID)
     expect(ctx.reviveRoom.occupants.has(CHARACTER_ID)).toBe(true)
     expect(ctx.room.occupants.has(CHARACTER_ID)).toBe(false)
-    expect(ctx.room.items.map((item) => item.instanceId)).toEqual(['floor-0', 'drop:weapon'])
+    expect(ctx.room.items.map((item) => item.instanceId)).toEqual(['drop:weapon', 'floor-0'])
     expect(ctx.markObjectDeleted.mock.calls).toEqual([['weapon']])
   })
 
@@ -418,5 +420,28 @@ describe('firePlayerDeath — 장비 낙하(스펙 §3.2)', () => {
 
     expect(ctx.room.items).toEqual(afterFirst)
     expect(ctx.markObjectDeleted).toHaveBeenCalledTimes(3)
+  })
+})
+
+describe('firePlayerDeath — 장비 낙하 이름 순서 삽입(D9)', () => {
+  it('낙하 바닥 아이템을 낙하 순서대로 하나씩 (이름, adjustment) 순서 자리에 넣는다', () => {
+    const ctx = setup([
+      worn('w', WIELD_SLOT, { name: '장검' }),
+      worn('b', 0, { name: '갑옷' }),
+      worn('h', 1, { name: '투구' }),
+    ])
+    ctx.room.items.push(makeItem('floor-1', '방패'))
+
+    ctx.seams.firePlayerDeath(ctx.dead, ctx.room, NOW)
+
+    // 바닥 [먼지, 방패]에 장검 → 끝, 갑옷 → 맨 앞, 투구 → 끝.
+    expect(ctx.room.items.map((item) => item.name)).toEqual([
+      '갑옷',
+      '먼지',
+      '방패',
+      '장검',
+      '투구',
+    ])
+    expect(ctx.logger.error).not.toHaveBeenCalled()
   })
 })
