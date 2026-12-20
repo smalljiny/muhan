@@ -108,19 +108,20 @@
   출발한다. 응답 값 1|2와 promptId는 그대로다.
   ```
 
-### [ ] Story 3: 클라이언트 성향 선택 단계의 원본 동의 안내
+### [x] Story 3: 클라이언트 성향 선택 단계의 원본 동의 안내
 - **Type**: tdd
 - **Goal**: `create:alignment` 프롬프트가 원본 동의 안내(command1.c:302-306)와 정수 응답 형식을 보여 준다(목표 2, D11).
 - **Tasks**:
-  - [ ] T3.1 — Write SessionPrompt test for the create:alignment consent guidance
+  - [x] T3.1 — Write SessionPrompt test for the create:alignment consent guidance
     - `packages/client/src/components/SessionPrompt.test.tsx`: `promptId: 'create:alignment'`, `kind` 텍스트 입력일 때 스펙 §3.2 인용문 전체가 보이고 `(1=선함, 2=악함)`이 포함된다. 다른 promptId의 안내와 FALLBACK 동작은 기존 단언을 유지한다.
-  - [ ] T3.2 — Add create:alignment entry to STEP_GUIDANCE
+  - [x] T3.2 — Add create:alignment entry to STEP_GUIDANCE
     - `packages/client/src/components/SessionPrompt.tsx:9-14` `STEP_GUIDANCE`에 스펙 §3.2 인용문을 그대로 넣는다("선한 구성원은 … 성향을 고르십시요(1=선함, 2=악함)."). 원문 철자("고르십시요")를 고치지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/components/SessionPrompt.test.tsx` 통과
-  - [ ] `grep -n "'create:alignment'" packages/client/src/components/SessionPrompt.tsx`가 한 줄을 출력한다
-  - [ ] `pnpm --filter client test`·`pnpm --filter client type-check`·`pnpm --filter client lint`·`pnpm --filter client build` 통과
-  - [ ] 공통 가드: `git diff --name-only -- packages/server/src/ws/liveWorldWiring.ts` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 779, `git diff --name-only -- packages/shared/src/protocol` 빈 출력, `git diff --name-only -- legacy/muhan data/world packages/port` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력
+  - [x] `pnpm --filter client exec vitest run src/components/SessionPrompt.test.tsx` 통과
+  - [x] `grep -n "'create:alignment'" packages/client/src/components/SessionPrompt.tsx`가 한 줄을 출력한다
+  - [x] `pnpm --filter client test`·`pnpm --filter client type-check`·`pnpm --filter client lint`·`pnpm --filter client build` 통과
+  - [x] 공통 가드: `git diff --name-only -- packages/server/src/ws/liveWorldWiring.ts` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 779, `git diff --name-only -- packages/shared/src/protocol` 빈 출력, `git diff --name-only -- legacy/muhan data/world packages/port` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력
+- **Done**: 5f5dc85dc462dc549ce699b2e5a1f66bd4b5dede
 - **Commit**: `feat(client): 성향 선택 단계에 원본 PvP 동의 안내를 보여 준다`
   ```
   악을 고르면 다른 악한 구성원과 서로 공격할 수 있게 되므로, 원본 생성

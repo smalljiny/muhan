@@ -13,6 +13,9 @@ import {
 import { createCreatureLedgers } from '../combat/creatureLedgers.js'
 import { accumulateDamage } from '../combat/enmity.js'
 import { F_SET, MSUMMO } from '../world/hexFlags.js'
+import { createCombatRegistry, type CombatRegistry } from '../combat/combatRegistry.js'
+import type { PlayerCombatState } from '../combat/playerState.js'
+import { makePlayer } from '../combat/combatTick.testutil.js'
 
 /**
  * fireCreatureDeath 원자성 — 단계별 실패 주입 테스트(스펙 §3.1 I1·I2·I3·I5, §3.7).
@@ -36,6 +39,8 @@ const ROOM_ID = 50
 interface HarnessOptions {
   readonly onCreatureDeathAwards?: (ids: readonly string[]) => void
   readonly alloc?: InstanceIdAllocator
+  /** 전투 레지스트리 주입 — 기본은 아무도 등록되지 않은 스텁이다(처치 성향 동기화 케이스가 바꾼다). */
+  readonly combatRegistry?: Pick<CombatRegistry, 'get' | 'register'>
 }
 
 function setup(options: HarnessOptions = {}) {
@@ -63,7 +68,7 @@ function setup(options: HarnessOptions = {}) {
     onCreatureDeathAwards: options.onCreatureDeathAwards,
     playerDeathDeps: {
       resolveRoom: () => undefined,
-      combatRegistry: { register: vi.fn() },
+      combatRegistry: options.combatRegistry ?? { get: vi.fn(() => undefined), register: vi.fn() },
       onRoomEntered: vi.fn(),
       onRoomLeft: vi.fn(),
       markObjectDirty: vi.fn(),
@@ -336,5 +341,95 @@ describe('assembleDeathSeams — fireCreatureDeath 재진입·준비 단계 예�
     expect(ctx.markCharacterDirty).not.toHaveBeenCalled()
     expectRemovedAndDiscarded(ctx, dead, room)
     expect(ctx.logger.error).not.toHaveBeenCalled()
+  })
+})
+
+describe('assembleDeathSeams — 처치 성향 적립의 원자성(#197 규칙, D6·D7)', () => {
+  /** 등록 전투상태 픽스처 — 성향 0에서 시작한다. alignment 외 필드는 이 테스트가 보지 않는다. */
+  const makeCombat = (characterId: string): PlayerCombatState => makePlayer({ characterId, alignment: 0 })
+
+  /** p1·p2 모두 성향 0, 전투상태가 등록된 실제 레지스트리. */
+  function setupWithCombat() {
+    const combatRegistry = createCombatRegistry()
+    const p1Combat = makeCombat('p1')
+    const p2Combat = makeCombat('p2')
+    combatRegistry.register(p1Combat)
+    combatRegistry.register(p2Combat)
+    const ctx = setup({ combatRegistry })
+    for (const id of ['p1', 'p2']) {
+      const live = ctx.liveRegistry.get(id)
+      if (live === undefined) throw new Error('픽스처 누락')
+      ctx.realRegister({ ...live, character: { ...live.character, alignment: 0 } })
+    }
+    return { ctx, combatRegistry, p1Combat, p2Combat }
+  }
+
+  function alignmentOf(ctx: ReturnType<typeof setup>, id: string): number | undefined {
+    return ctx.liveRegistry.get(id)?.character.alignment
+  }
+
+  it('liveRegistry.register가 p1에서 던지면 p1은 경험치·성향·전투상태 성향 모두 미적용이다', () => {
+    const { ctx, p1Combat, p2Combat } = setupWithCombat()
+    const boom = new Error('register 실패')
+    vi.spyOn(ctx.liveRegistry, 'register').mockImplementation((live: LiveCharacter) => {
+      if (live.character._id === 'p1') throw boom
+      ctx.realRegister(live)
+    })
+    // 몬스터 성향 -500 → 델타 +100.
+    const { dead, room } = seedKill(ctx, { alignment: -500 })
+
+    expect(() => ctx.seams.fireCreatureDeath(dead, room, 500)).not.toThrow()
+
+    expect(experienceOf(ctx, 'p1')).toBe(0)
+    expect(alignmentOf(ctx, 'p1')).toBe(0)
+    expect(p1Combat.alignment).toBe(0)
+    expect(experienceOf(ctx, 'p2')).toBe(SHARE)
+    expect(alignmentOf(ctx, 'p2')).toBe(100)
+    expect(p2Combat.alignment).toBe(100)
+    expectRemovedAndDiscarded(ctx, dead, room)
+    expectSingleLog(ctx, { step: 'register', characterId: 'p1' }, boom)
+  })
+
+  it('markCharacterDirty만 p1에서 던지면 p1의 라이브 성향과 전투상태 성향은 올라 있다', () => {
+    const { ctx, p1Combat } = setupWithCombat()
+    const boom = new Error('mark 실패')
+    ctx.markCharacterDirty.mockImplementation((id: string) => {
+      if (id === 'p1') throw boom
+    })
+    const { dead, room } = seedKill(ctx, { alignment: -500 })
+
+    expect(() => ctx.seams.fireCreatureDeath(dead, room, 500)).not.toThrow()
+
+    expect(alignmentOf(ctx, 'p1')).toBe(100)
+    expect(p1Combat.alignment).toBe(100)
+    expectSingleLog(ctx, { step: 'markCharacterDirty', characterId: 'p1' }, boom)
+  })
+
+  it('syncCombatAlignment가 p1에서 던지면 로그 1건을 남기고 p2 적립·드롭 투입·몬스터 제거·원장 폐기가 계속된다', () => {
+    const boom = new Error('get 실패')
+    const p2Combat = makeCombat('p2')
+    const combatRegistry: Pick<CombatRegistry, 'get' | 'register'> = {
+      get: vi.fn((id: string) => {
+        if (id === 'p1') throw boom
+        return id === 'p2' ? p2Combat : undefined
+      }),
+      register: vi.fn(),
+    }
+    const ctx = setup({ combatRegistry })
+    const { dead, room } = seedKill(ctx, { alignment: -500, gold: 500 })
+    const before = alignmentOf(ctx, 'p2') ?? 0
+
+    expect(() => ctx.seams.fireCreatureDeath(dead, room, 500)).not.toThrow()
+
+    expectSingleLog(ctx, { step: 'syncCombatAlignment', characterId: 'p1' }, boom)
+    // 라이브 적립은 register에서 이미 확정됐고, 마킹도 계속된다.
+    expect(experienceOf(ctx, 'p1')).toBe(SHARE)
+    expect(ctx.markCharacterDirty).toHaveBeenCalledTimes(2)
+    expect(experienceOf(ctx, 'p2')).toBe(SHARE)
+    expect(p2Combat.alignment).toBe(alignmentOf(ctx, 'p2'))
+    expect(alignmentOf(ctx, 'p2')).toBe(before + 100)
+    expect(combatRegistry.register).not.toHaveBeenCalled()
+    expect(goldDropsIn(room)).toHaveLength(1)
+    expectRemovedAndDiscarded(ctx, dead, room)
   })
 })

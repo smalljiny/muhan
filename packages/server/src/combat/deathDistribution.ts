@@ -8,8 +8,9 @@ import { makeMoneyItem } from '../items/moneyItem.js'
  *
  * 순수·반환 기반·무변형. 데미지비례 exp 분배·멤버십 게이트·그룹킬 보너스·전리품/골드 드롭을 계산해
  * `{ awards, drops }`로 **반환만** 한다 — dead·room·ledger·inventory를 변형하지 않는다. exp 적립·라이브
- * 조립과 drops의 room.items 투입은 사망 seam(`ws/assembleDeathSeams.ts`)이 맡고, alignment 실 누적·
- * 클램프는 #99 담당이다(applyPlayerDeath·resolvePlayerDot의 반환/불변 선례).
+ * 조립과 drops의 room.items 투입은 사망 seam(`ws/assembleDeathSeams.ts`)이 맡고, alignment 누적·±1000
+ * 클램프는 사망 seam(`ws/assembleDeathSeams.ts` `prepareCredits`)이 적용한다(applyPlayerDeath·
+ * resolvePlayerDot의 반환/불변 선례).
  *
  * ── 오라클 분배 루프(B 블록, creature.c:287~311) ─────────────────────────────
  * 기여자(적 리스트 멤버 && 데미지>0)마다:
@@ -34,8 +35,8 @@ import { makeMoneyItem } from '../items/moneyItem.js'
  *     이 포트는 기여자를 `damage > 0`으로 좁혀(#3) 그런 적을 셋 다에서 제외한다 — awards·groupkill·
  *     alignment가 present 축이 아닌 damage 축으로 게이팅된다. 여기서 "exp 0 기여자"는 damage>0이나
  *     버림 후 0인 경우만 가리키며, 진짜 0-데미지 present 적은 제외된다. 라이브 조립(#99)이 기여자 축을
- *     present 기준으로 재검토할지 결정한다(이 resolver는 반환만). alignment 클램프 ±1000도 #99 담당
- *     (delta만 반환, 무클램프).
+ *     present 기준으로 재검토할지 결정한다(이 resolver는 반환만). 누적·±1000 클램프는 사망 seam
+ *     (`ws/assembleDeathSeams.ts` `prepareCredits`)이 적용한다(여기서는 delta만 반환, 무클램프).
  *  5. levels 루프 미이식: 오라클 A 블록(creature.c:278~285, `levels`·첫 `expdiv=exp/levels`)은
  *     B 블록이 덮어쓰는 사장 코드 → 이식하지 않는다.
  *  6. MTRADE 게이트는 인벤토리만, 골드는 무게이트: MTRADE면 인벤토리 드롭 없음(creature.c:311). 골드
@@ -62,7 +63,8 @@ import { makeMoneyItem } from '../items/moneyItem.js'
  *
  * ## 보류(Non-goal)
  *  - MPERMT 리스폰·MSUMMO 소환은 world/creatureDeath.ts onCreatureDeath 담당(중복 구현 금지).
- *  - alignment 실 누적·±1000 클램프는 #99. exp 적립·drops의 room.items 투입은 사망 seam이 맡는다.
+ *  - alignment 누적·±1000 클램프는 사망 seam(`ws/assembleDeathSeams.ts` `prepareCredits`)이 적용한다.
+ *    exp 적립·drops의 room.items 투입도 사망 seam이 맡는다.
  *  - ledger 타입의 defender 스코핑은 #99 — 위 "ledger 스코핑 전제" 참조. 이 resolver는 주어진
  *    ledger를 이 몬스터 데미지로 신뢰만 하며, 스코핑 라우팅은 `combat/creatureLedgers.ts`가 담당한다.
  */
@@ -73,7 +75,10 @@ export interface DeathAward {
   readonly playerId: string
   /** 획득 경험치(MIN(expgroup, 몬스터 exp) 캡 적용). */
   readonly exp: number
-  /** 성향 변동 delta(-trunc(dead.alignment/5)). 누적·클램프는 #99. */
+  /**
+   * 성향 변동 delta(-trunc(dead.alignment/5)). 누적·±1000 클램프는 사망 seam
+   * (`ws/assembleDeathSeams.ts` `prepareCredits`)이 적용한다.
+   */
   readonly alignmentDelta: number
 }
 
@@ -125,7 +130,8 @@ export function distributeCreatureDeath(
   const exp = dead.experience ?? 0 // Story 6 선택 필드 폴백.
   const alignment = dead.alignment ?? 0
   const hpmax = Math.max(dead.hpmax, 1) // 오라클 MAX(hpmax, 1) 0분모 가드.
-  // ★ 기여자마다(오라클 루프 내부). 무클램프(#99). `0 - x`로 음수 0(-0) 산출을 피한다(toEqual가 -0≠0 구분).
+  // ★ 기여자마다(오라클 루프 내부). 무클램프 — 누적·±1000 클램프는 사망 seam(`prepareCredits`)이 적용한다.
+  // `0 - x`로 음수 0(-0) 산출을 피한다(toEqual가 -0≠0 구분).
   const alignmentDelta = 0 - Math.trunc(alignment / 5)
 
   // 기여자 집합: enemies 멤버 AND ledger 데미지>0. enemies 배열 순서 유지(오라클 first_enm 충실).
