@@ -87,6 +87,11 @@ describe('chat:said.text 금지 문자 거부', () => {
     ['U+2066', '\u2066'],
     ['U+2028', '\u2028'],
     ['U+2029', '\u2029'],
+    ['U+061C', '\u061C'],
+    ['U+200B', '\u200B'],
+    ['U+FEFF', '\uFEFF'],
+    ['U+3164', '\u3164'],
+    ['U+FFA0', '\uFFA0'],
   ])('text에 %s가 있으면 거부한다', (_label, ch) => {
     const result = serverEventSchema.safeParse({
       ...BASE,
@@ -96,6 +101,15 @@ describe('chat:said.text 금지 문자 거부', () => {
     expect(result.success).toBe(false)
     // 화자 쌍 규칙이 아니라 text 필드 refine에서 거부됐는지 고정한다.
     expect(result.error?.issues.some((i) => i.path.join('.') === 'text')).toBe(true)
+  })
+
+  it('ZWJ(U+200D)가 든 본문은 통과한다', () => {
+    const result = serverEventSchema.safeParse({
+      ...BASE,
+      ...SPEAKER,
+      text: '가족 👨\u200D👩',
+    })
+    expect(result.success).toBe(true)
   })
 
   it('본문 흉내 문구라도 금지 문자가 없으면 통과한다', () => {
