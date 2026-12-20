@@ -53,7 +53,7 @@ server에 두고, 순수 공식 하위 모듈로 나눠 테스트하기 쉽게 �
 | `combatRegistry.ts` | `CombatRegistry`. characterId를 키로 라이브 전투상태를 담는 인메모리 저장소(register/get/remove/has). |
 | `combatant.ts` | `Combatant` discriminated-union 어댑터. 플레이어(`PlayerCombatState`)와 몬스터(`CreatureInstance`)를 같은 전투 operand로 다룬다. `toCombatant` 오버로드. |
 | `attackStats.ts` | 명중 임계값, 피해 분기, PALADIN 성향 보정(순수). 플레이어는 stats-core 파생값을 소비하고, 몬스터는 템플릿을 읽는다. |
-| `pvp.ts` | 개시 자격 게이트(순수). `checkTargetImmunityPre`(MUNKIL), `checkTargetImmunityPost`(MMGONL/MENONL), `checkPvpGate`(PvP 3중). |
+| `pvp.ts` | 개시 자격 게이트(순수). `checkTargetImmunityPre`(MUNKIL), `checkTargetImmunityPost`(MMGONL/MENONL), `checkPvpGate`(PvP 3중), `checkWar(a, b, atWar = 0)`(원본 `check_war`, command12.c:430-449). |
 | `enmity.ts` | 적대 등록(`registerEnemy`)과 병렬 데미지 원장(`createDamageLedger`/`accumulateDamage`). |
 | `resolveAttack.ts` | 단일 파이프 `resolveAttack(attacker, defender, ctx)`. 명중→피해→특수공격 훅→크리/불발→적용 순서, 다중공격 루프, 내구도를 처리한다. **fire-free**다(died만 반환하고 death seam 실행은 호출자가 담당). |
 | `specialAttack.ts` | 몬스터 특수공격 6종(브레스, 에너지드레인, 독, 질병, 실명, 장비용해)의 확률 게이트와 효과를 순수 함수로 이식한 `resolveSpecialAttack`. |
@@ -75,7 +75,9 @@ server에 두고, 순수 공식 하위 모듈로 나눠 테스트하기 쉽게 �
 | `ws/healthPulseWiring.ts` | 플레이어별 `LT_HEALS` 스케줄 처리기. 아래 "health-pulse 라이브 연결"에서 설명한다. 1Hz 지연 바인딩 슬롯은 `world/healthPulseBinding.ts`다. |
 | `ws/revivalNotice.ts` | `sendRevivalNotice`. 라운드 통지기와 health-pulse가 공유하는 부활 이동 알림 전송이다(stats 전송은 호출자 책임). |
 | `ws/deathDropNotice.ts` | `sendDeathInventory`·`sendDeathRoomView`. 사망 장비 처리(#226) 결과를 알리는 두 전송이다. 본인에게 최신 라이브 소지품 전체로 `inventory:snapshot{reason:'death'}`를, 사망한 방(출발 방) 점유자 중 사망자를 뺀 전원에게 관찰자별 `world:room`을 보낸다. 라운드 통지기와 health-pulse가 공유하며 호출자가 단계별로 격리한다. |
-| `ws/playerDeathNotice.ts` | `notifyPlayerDeath`. 사망 seam(killer 없음) → 부활 이동 알림 → death 스냅샷 → 사망한 방 `world:room` → 부활 문서 `character:stats`를 단계별로 격리해 보내는 플레이어 사망 통지 헬퍼다. health-pulse와 이동 등반 낙상 사망이 공유한다. |
+| `ws/playerDeathNotice.ts` | `notifyPlayerDeath`. 사망 seam(killer 없음) → 부활 이동 알림 → death 스냅샷 → 사망한 방 `world:room` → 부활 문서 `character:stats`를 단계별로 격리해 보내는 플레이어 사망 통지 헬퍼다. health-pulse·이동 등반 낙상 사망·PvP 사망이 공유한다(PvP는 사망 seam 자리에 `firePvpDeath`를 클로저로 꽂는다). |
+| `ws/handlers/attack.ts` · `attackPlayer.ts` · `attackCommon.ts` | 근접 공격 핸들러. `attack.ts`는 대상 종류(몬스터·사람) 분기와 몬스터 경로를, `attackPlayer.ts`의 `executePlayerAttack`은 사람 대상의 피해자 재조립부터 통지·되쓰기·사망 통지까지를, `attackCommon.ts`는 두 경로가 공유하는 단계(준비·등록·되쓰기·`toWireAttack`)를 맡는다. |
+| `ws/pvpWiring.ts` | `createPvpAttackDeps(attackBase, moveBase)`. `notifyPlayerDeath`에 필요한 의존(라이브 레지스트리·방 해석·`sendToCharacter`·`sendToRoom`·부활 알림 조립)을 기존 인스턴스로 묶어 `AttackHandlerDeps.pvp`로 싣는다. `ws/combatCommandDeps.ts`의 `assembleCombatCommands`가 부른다. |
 | `ws/enmityLifecycleWiring.ts` | 원장·적 목록 수명의 조립 조각. `createCreatureRemovedHandler`(wander-out된 몬스터의 원장 폐기)와 `createReleaseEnmityCleanup`(세션 종결 시 전 방 적대 정리)이다. 둘 다 예외를 스스로 삼키고 로그 1건을 남긴다. |
 | `ws/isolate.ts` | `safeLogError`와 `isolateCall` — 외부 호출 하나를 격리해 실패를 로그 1건으로 삼키는 공용 헬퍼. 사망 seam의 단계 격리와 위 조립 조각이 쓴다. |
 | `ws/roomBroadcast.ts` | `createRoomBroadcast(deps)`가 만드는 `sendToRoom(room, event, exclude?)`. 호출 시점의 점유자 스냅샷을 순회해 `exclude`를 건너뛰고 수신자마다 격리해 보내며 절대 던지지 않는다. presence 방송기·라운드 통지기·공격 핸들러가 같은 인스턴스를 쓴다. |
@@ -165,6 +167,7 @@ stale 공격이나 재진입 공격이 사망 뒤에 death seam을 다시 실행
   `fireCreatureDeath`·`firePlayerDeath`·`ledger`) seam 자체는 바꾸지 않는다. magic `offensiveSpell`의
   즉시 실행 경로가 같은 seam을 공유하므로 없애면 magic이 깨진다. 실행 책임은 `combatTick`(근접, 반격)과
   `initiateAttack`(오프너 킬)으로 넘어갔다.
+- **DM 피해자 base 0→1(사람 대상만)**: 플레이어 attacker가 플레이어 defender를 칠 때 `playerBaseDamage` 직후·`max(1, n)` 앞에서 defender class ≥ DM(12)이면 `n = 0`으로 만든다(command5.c:264-266). base 피해는 1이 되고 PALADIN 보정·치명타 배수는 그 뒤 그대로 적용된다. 몬스터 defender에는 적용하지 않는다(실데이터 class ≥ 12 몬스터 1종의 PvE 결과가 바뀌는 범위 밖 변경).
 - **ledger 누적**: defender가 몬스터일 때만 `accumulateDamage`를 호출한다. 크레딧은
   `Math.max(0, Math.min(hpBefore, n))`로 오버킬을 자르고 음수를 막는다.
 
@@ -467,8 +470,8 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 - **방 전파(#186)**: 라운드 통지기의 방 뷰 단계(4단계)는 몬스터가 죽은 라운드에 `sendToRoom(report.room, view)`로
   그 방 점유자 전원에게 `world:room`을 보낸다. 라운드 수신자(`combat:round`·`character:stats`)는 그대로 표적·반격자
   기준이다. 공격 핸들러는 기여자 `character:stats` 통지 뒤, 공격자 되쓰기 재조회 앞에서 공격자를 `exclude`한
-  `sendToRoom`으로 두 단계를 보낸다. 2a는 `combat:observed`다. 게이트(쿨다운·사람 지목·미해석·MUNKIL)를
-  통과한 공격마다 보내며 빗맞음도 포함한다(D4). 공격자 이름을 해석하지 못하면(`undefined`·빈 문자열) 생략한다.
+  `sendToRoom`으로 두 단계를 보낸다. 2a는 `combat:observed`다. 게이트(쿨다운·미해석·MUNKIL)를
+  통과한 몬스터 대상 공격마다 보내며 빗맞음도 포함한다(D4). 사람 대상 공격의 관찰자 통지는 `combat:pvpObserved`다(아래 §근접 공격의 사람 대상). 공격자 이름을 해석하지 못하면(`undefined`·빈 문자열) 생략한다.
   2b는 몬스터가 죽었을 때만이며 `world:room`(죽은 몬스터가 빠진 방 뷰)이다. 2a·2b는 각각 `isolateCall`로 격리해
   하나가 던져도 다른 하나와 공격자 응답은 영향받지 않는다(핸들러 deps의 `logger`로 로그 1건). 공격자 본인은
   핸들러 반환(`combat:attacked`·`character:stats`·사망 시 `world:room`)이 맡는다. 이 전파에 tick 관찰자 문장과
@@ -484,25 +487,25 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 - **공격 명령 대상 해석**: 핸들러는 `toRoomTargetSelector`(`ws/targetSelector.ts`)로 와이어 지목 필드를
   `RoomTargetSelector`(이름 `name` 또는 id `instance`)로 접는다. 쿨다운 게이트가 먼저이고, 대상 해석은 그
   다음이며 이 단계만 지목 방식에 따라 갈린다. 앞의 게이트와 뒤의 판정(무적·PvP·오프너)은 두 경로가 같다.
-  - `name`: 몬스터를 **먼저** 찾고(접두·서수), 못 찾으면 플레이어를 찾는다. 사람이면 "사람 지목" 거부,
-    둘 다 없으면 미해석 거부다.
+  - `name`: 몬스터를 **먼저** 찾고(접두·서수), 못 찾으면 플레이어를 찾는다. 사람이 해석되면 사람 대상 경로로
+    간다(자기 지목·EUC-KR 바이트 길이 2 미만 질의는 미해석 거부, 아래). 둘 다 없으면 미해석 거부다.
   - `instance`(`instanceId`): `resolveRoomCreatureById`(완전 일치)만 부른다. 몬스터 지목이므로 플레이어
     해석으로 넘어가지 않는다 — 미해석이면(방에 없음·가시성 게이트에 걸림·점유자 id) "그런 것이 여기에
-    없습니다"로 거부하고 사람 지목 거부가 되지 않는다. 가시성 게이트는 이름 경로와 같은 함수다
+    없습니다"로 거부한다. 가시성 게이트는 이름 경로와 같은 함수다
     ([`name-matching.md`](name-matching.md) §id 지목).
   - 스키마가 막는 조합이 핸들러에 오면(`toRoomTargetSelector`가 `undefined`) 라우터와 같은 문구
     (`BAD_PAYLOAD_MESSAGE`)의 `bad_payload`로 끊는다. `target` 없이 `ordinal`만 실린 입력은 스키마가 거부한다.
 - **공격 시 은신 해제(#247)**: 공격자의 PHIDDN은 쿨다운 게이트와 대상 해석을 통과한 뒤, 공격 타이머 세팅 앞에서
-  `releaseStealth`로 푼다(`command5.c:130`). 다음 두 차이가 있다. (a) 사람 지목 공격은 원본이 해제 뒤 PvP를 거부하지만 포트는
-  일괄 거부가 앞서 은신이 유지된다(PvP를 연결하는 #248에서 해제 위치를 옮긴다). (b) 원본 attack의 실명·이미 공격 중
-  거부가 포트에 없어 해당 경우에도 은신이 풀린다(이전부터의 차이). 도망 명령은 출구가 정해진 뒤 은신을 푼다.
+  `releaseStealth`로 푼다(`command5.c:130`). 사람 지목 공격도 자기·짧은 질의 거부와 피해자 조회 뒤, PvP 게이트 앞에서 같은
+  헬퍼로 푼다 — 안전지대·선악 거부에도 은신이 풀리고 기본 쿨다운이 소모된다(원본 :130-145가 :175보다 앞). 원본과 다른 점은
+  하나다. 원본 attack의 실명·이미 공격 중 거부가 포트에 없어 해당 경우에도 은신이 풀린다(이전부터의 차이).
+  도망 명령은 출구가 정해진 뒤 은신을 푼다.
 - **공격 시 투명 해제(#229)**: 은신 해제 바로 뒤(오라클 command5.c:131, `attack.ts` (7c))에서 `releaseInvisibility(id, 'attack')`로
-  공격자의 투명(PINVIS, 은둔법)을 푼다. 쿨다운·대상 미해석·사람 지목 거부는 푸는 단계에 닿지 않아 투명이 유지되고,
-  그 뒤의 무적 몬스터 게이트 거부는 푼다. 활성 투명이었으면 응답(성공·무적 거부) 첫 자리에
+  공격자의 투명(PINVIS, 은둔법)을 푼다. 쿨다운·대상 미해석(자기·짧은 질의 지목 포함)은 푸는 단계에 닿지 않아 투명이 유지되고,
+  그 뒤의 무적 몬스터 게이트 거부와 PvP 게이트 거부는 푼다. 활성 투명이었으면 응답(성공·무적 거부) 첫 자리에
   `world:unveiled{cause:'attack'}`가 붙고, 방 점유자 몫과 투명을 못 보던 관찰자의 `world:presence revealed`는 헬퍼가 보낸다.
   해제가 전투상태 조립보다 앞이라 조립된 flags에 PINVIS가 남지 않고, `combat:observed`는 해제 뒤에 나가므로 투명을 못
-  보던 관찰자도 받는다. 사람 지목은 일괄 거부가 먼저라 해제에 닿지 않는다(#248에서 PvP 게이트를 연결할 때 위치를 정한다).
-  본인·방 문구는 근접 공격 원문이다("당신의 모습이 서서히 드러났습니다." / "%M의 모습이 서서히 드러났습니다.").
+  보던 관찰자도 받는다. 본인·방 문구는 근접 공격 원문이다("당신의 모습이 서서히 드러났습니다." / "%M의 모습이 서서히 드러났습니다.").
 
 - **지연 바인딩 슬롯**: 조립한 핸들러는 `world/combatTickBinding.ts`의 슬롯에 `bindCombatTick`으로 1회
   꽂혀 world runtime의 `onCombatTick`에 연결된다. boot가 슬롯을 1회 만들어 `onCombatTick`은 worldRuntime에,
@@ -554,7 +557,8 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 - **죽인 주체(`killer`) 전달**: 사망 seam의 4인자 시그니처 `FirePlayerDeath`(`combat/playerDeathSeam.ts`)가 단일
   출처다. `combatTick`의 라운드 로컬 클로저가 이번 라운드의 몬스터를 `killer`로 덧붙이므로 근접 치사와 시전
   치사가 모두 죽인 몬스터를 넘긴다. `ResolveContext`의 3인자 seam은 그대로이고, health-pulse(DoT)와 공격
-  핸들러는 `killer` 없이 부른다(공격 핸들러 경로에서는 플레이어가 죽지 않는다).
+  핸들러의 몬스터 경로는 `killer` 없이 부른다(그 경로에서는 플레이어가 죽지 않는다). 사람에게 죽는 PvP는 이 seam을 넓히지 않고
+  별도 seam `firePvpDeath`가 맡는다(아래 §PvP 사망).
 - **사망 seam 원자성**: 두 seam 모두 어느 단계가 예외를 만나도 상태가 반쯤 적용된 채 남지 않는다. 롤백이 아니라
   "준비·확정 분리 + 외부 호출 단계 격리"로 보장한다 — 실패할 수 있는 조회·계산은 상태 변경 전에 끝내고, 확정
   단계의 외부 호출(훅·영속 마킹·관찰자)은 하나씩 격리해 하나가 던져도 뒤의 대입과 호출이 실행된다. 삼킨 예외는
@@ -581,6 +585,49 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
   실행된다. 짝 제거는 `forgetEnemy`(`combat/creatureLedgers.ts`) 한 곳이 맡는다 — 원장이 없으면 만들지 않고,
   항목을 지워 원장이 비면 라우터에서도 지운다.
 
+### 근접 공격의 사람 대상
+
+`combat:attack`이 사람을 지목하면 원본 `attack`·`attack_crt`(command5.c)의 사람 대상 분기를 같은 순서로 따른다. 몬스터를
+먼저 찾고 없을 때만 사람을 찾으며, 해석 결과는 `kind: 'creature' | 'player'` 판별 유니온이다. 사람 대상의 (9')~(12) 실행은
+`ws/handlers/attackPlayer.ts`의 `executePlayerAttack`이 맡는다.
+
+| 순서 | 동작 | 실패 응답 |
+|---|---|---|
+| 1 | 자기 지목이거나 질의의 EUC-KR 바이트 길이가 2 미만이면 미해석 처리([name-matching.md](name-matching.md)). 은신·쿨다운 불변 | `error{rule_rejected, '그런 것이 여기에 없습니다'}` |
+| 2 | 피해자 조회 — 라이브 레지스트리·전투 레지스트리를 읽기만 한다 | 둘 중 하나라도 없으면 `error{internal}`(부작용 없음) |
+| 3 | 은신·투명 해제, 공격자 전투상태 재조립·등록, 기본 쿨다운 소모 — 몬스터 경로와 같은 헬퍼 | — |
+| 4 | 피해자 재조립 `refreshCombatState` — flags(PCHAOS·PFAMIL·PINVIS)·armor를 현재 문서로 다시 파생하고 hp·mp·쿨다운은 이어받는다 | 결과 없으면 `error{internal}`(쿨다운은 이미 소모) |
+| 5 | `checkPvpGate`(RNOKIL·선악·패거리, `checkWarResult`는 항상 true) | `error{rule_rejected, 게이트 문구}`. 해제·기본 쿨다운은 이미 일어났고 +3은 없다. 피해자·관찰자에게는 아무것도 보내지 않는다 |
+| 6 | 타격 — 기존 `resolveAttack`(다중공격·명중·피해·치명타·떨굼)을 그대로 쓴다. 원장은 일회용 `createDamageLedger()`라 몬스터 원장 라우터에 피해자 항목이 생기지 않고, 숙련·원장 적립·적대 등록은 없다 | — |
+| 7 | 통지 — 피해자 `combat:pvpReceived` → 관찰자 `combat:pvpObserved` | 각각 격리 |
+| 8 | 생존이면 피해자 hp·mp를 최신 라이브 문서에 되써 등록·`markCharacterDirty`·`character:stats`. 사망이면 PvP 사망 | — |
+| 9 | 쿨다운 +3, 공격자 재조회·되쓰기 | 기존 그대로 |
+
+- **사망 seam 지연 실행**: `initiateAttack`의 사람 대상 분기는 `resolveAttack` 직후 `fireDeath`를 부르고 반환한다. 핸들러는 그 자리에 `{dead, room, now}`를 기록만 하는 클로저를 넘기고, 7의 통지 뒤에 실제 `firePvpDeath`를 부른다. 피해자·관찰자가 `died`를 퇴장·부활 알림보다 먼저 받게 하려는 것이며, `combat/`의 `fireDeath` 계약(주문과 공유)은 바꾸지 않는다.
+- **관찰자 범위**: 공격자·피해자를 뺀 방 점유자다(`broadcastToObservers`의 `alsoExclude`·`subjectIds`). 공격자나 피해자를 보지 못하는(투명, PDINVI 없음) 관찰자는 건너뛴다. 빗맞음도 보낸다. `killed`는 항상 false이고 사망한 방 `world:room`은 사망 통지 헬퍼가 보낸다. 피해자 이벤트의 `attacker`는 피해자에게 투명한 공격자면 null이다(실제로는 공격 시작에 투명이 이미 풀린다).
+- **수신자별 순서**(와이어 형태는 [transport-protocol.md](transport-protocol.md)):
+
+  | 수신자 | 생존 | 사망 |
+  |---|---|---|
+  | 공격자 | (`world:unveiled`) → `combat:pvpAttacked` → `character:stats` (핸들러 반환) | (`world:unveiled`) → `combat:pvpAttacked{died}` → `character:stats` → 피해자 퇴장 presence → `world:room` (전부 push, 반환 없음) |
+  | 피해자 | `combat:pvpReceived` → `character:stats` | `combat:pvpReceived{died}` → 부활 알림 → `inventory:snapshot{death}` → `character:stats` |
+  | 관찰자 | `combat:pvpObserved` | `combat:pvpObserved{died}` → 피해자 퇴장 presence → `world:room` |
+
+  사망 갈래가 push하고 반환하지 않는 것은 핸들러 반환이 핸들러 종료 뒤에 송신되어(router.ts) 공격자가 피해자 퇴장·방 뷰를 처치 결과보다 먼저 받기 때문이다.
+- **사망 갈래 격리(D18)**: 공격자 재조회 실패(`error{internal}`을 push)나 송신·되쓰기 예외와 무관하게 피해자 `notifyPlayerDeath`를 항상 실행한다. 피해자 hp는 이미 1 미만이라 seam을 건너뛰면 사망 처리 없이 방에 남는다. 공격자 쪽 단계는 각각 격리해 던져도 로그 1건만 남긴다.
+- **처치자 보상 없음**: 원본 `die()` PLAYER 분기는 처치자에게 경험치·성향을 주지 않는다. 처치자의 `LT_PLYKL`은 읽는 곳이 없어 옮기지 않는다.
+- **범위 밖**: 공격 주문·디버프·백스탭 계열의 사람 대상은 거부 유지(`PLAYER_TARGET_REJECT`, [magic.md](magic.md)). 플레이어 매혹(PCHARM) 거부, DM 투명(PDMINV) 해제, 패거리 전쟁 선포, 사망 전체 방송은 이식하지 않았다. 피해자 자동 반격·지속 PvP 라운드도 없다(원본도 플레이어는 명령마다 1회 공격한다).
+
+### PvP 사망
+
+사람에게 죽은 플레이어는 별도 seam `DeathSeams.firePvpDeath(dead, room, now, killerId)`가 처리한다(`ws/assembleDeathSeams.ts`). 기존 `firePlayerDeath`의 `killer?: CreatureInstance`를 넓히지 않는다 — 그러면 `killer === undefined ? 'player' : 'creature'` 판정이 플레이어 처치자를 조용히 몬스터 원인으로 읽는다. `firePlayerDeath`의 준비·확정 단계를 PvP 모드 인자로 공유하고 세 가지만 다르다.
+
+1. **부활 문서**: 라이브 문서에 `applyVitals`로 전투상태 hp·mp를 먼저 얹고(mp 하한이 세션 권위 값을 보게) `applyPlayerDeath(…, { reviveRoom, killedBy: 'player' })`를 적용한다. `killedBy: 'player'`면 경험치 손실·하한 클램프를 건너뛰고(경험치 무손실), hp는 유효 최대치로 풀회복하며, `mpCurrent = max(현재 mp, trunc(유효 최대 mp / 10))`이다(creature.c:461-462). 독·질병 해제와 부활 방은 같다.
+2. **장비 낙하 원인은 `'player'`**: 무기는 바닥 temp_perm, 나머지 착용품은 모두 바닥이다. RSUVIV 방이면 장비를 유지한다. `check_war`는 항상 참이다([items-equipment.md](items-equipment.md) §플레이어 사망 장비 처리).
+3. **`forgetEnemy`를 부르지 않는다**: 처치자가 몬스터가 아니다. 원본 RSUVIV 갈래의 `del_enm_crt(피해자, 처치자 플레이어)`는 플레이어에게 적 목록이 없어 무동작이다. `killerId`는 로그 context에만 싣는다.
+
+seam은 아무것도 보내지 않는다. 통지는 `notifyPlayerDeath`가 사망 seam → 부활 이동 알림 → `inventory:snapshot{death}` → 사망한 방 `world:room`(사망자 제외, 공격자 포함) → 피해자 `character:stats` 순서로 격리해 보낸다.
+
 ### 개시 게이트(`initiateAttack` / pvp)
 
 `initiateAttack(attacker, defender, ctx)`(플레이어 전용 오프너)는 개시 게이트 → `resolveAttack` 1회 →
@@ -595,10 +642,17 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
   오라클 `add_enm_crt`(:153) 호출이 MUNKIL 거부 뒤, MMGONL/MENONL 거부 앞에 있다. 이 분해는 "MMGONL/MENONL
   몬스터에 실패한 물리 공격도 aggro는 등록된다"는 끼어든 순서를 재현한다. 게이트 하나로 묶어서는 표현할
   수 없던 동작이다. 두 단계를 모두 통과하면 쿨다운 증분은 0이다.
-- **PvP 3중**(`checkPvpGate`, 변경 없음): RNOKIL 안전지대면 무조건 거부한다. 양쪽이 PFAMIL이면 주입된
-  `checkWarResult`가 게이트 적용 여부를 정한다. 적용되면 `attacker.level < 128`이고 RSUVIV가 아닐 때, 어느
-  한쪽이라도 선(PCHAOS 아님)이면 거부한다. 통과하면 쿨다운 증분은 +3이다. 적대 등록은 없다(오라클도
-  `add_enm_crt`를 MONSTER 분기에만 둔다).
+- **PvP 3중**(`checkPvpGate`): RNOKIL 안전지대면 무조건 거부한다("이 곳에서는 싸울 수 없습니다."). 양쪽이 모두
+  PFAMIL이 아니거나, 모두 PFAMIL이고 주입된 `checkWarResult`가 true이면 선악 검사를 적용한다(`consentApplies`).
+  적용되면 `attacker.level < 128`이고 RSUVIV가 아닐 때(두 검사 모두 **공격자** level), 공격자가 PCHAOS가 아니면
+  "당신은 선하다는걸 아세요.", 대상이 PCHAOS가 아니면 "그 사용자는 선해서 공격할 수 없습니다."로 거부한다. 통과하면
+  쿨다운 증분은 +3이다. 적대 등록은 없다(오라클도 `add_enm_crt`를 MONSTER 분기에만 둔다).
+- **`checkWarResult`의 의미**: 원본 `check_war(공격자 패거리, 대상 패거리)` 값이다 — 1(전쟁 쌍이 아님·전쟁 없음)이면 선악
+  검사 적용, 0(서로 전쟁 중인 두 패거리)이면 생략. `checkWar(a, b, atWar = 0)`는 command12.c:430-449를 옮긴 순수
+  함수로, 어느 번호가 0이거나 `atWar === 0`이면 true, `atWar`(원본 `AT_WAR` 인코딩 `family1 * 16 + family2`)가 두 패거리
+  쌍이면 false다. 포트에는 패거리 전쟁 선포가 없어 핸들러는 `atWar` 없이 불러 결과는 항상 true다. 패거리 번호는
+  `family?.id ?? 0`이다. `InitiateContext.checkWarResult` 기본값도 true라 미지정 호출이 패거리원끼리 동의 없이 싸우는
+  일을 만들지 않는다.
 - **death ripple**(#91): `resolveAttack`이 fire-free이므로, `outcome.died===true`면 `initiateAttack`이
   직접 `fireDeath`를 호출한다. 그러지 않으면 오프너로 죽인 경우 loot, exp, death가 조용히 누락된다.
 
@@ -745,6 +799,9 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
   지운다(`creature.c:400-413`). 같은 방의 다른 몬스터는 사망자를 계속 적으로 기억한다 — 부활한 플레이어가 그
   방에 돌아오면 다시 공격하고, 그 몬스터를 잡으면 사망 전 누적 피해가 보상에 포함된다. 죽인 몬스터를 다시 잡으면
   보상은 부활 이후 피해만으로 계산된다.
+- **PvP 출력은 `[전투]` 한 줄 요약(의도된 차이)**: 원본은 사람 대상 공격마다 문장을 낸다(대상 "%M%j 당신을 공격합니다!"·"당신은 %M에게서 %d 만큼의 피해를 입었습니다.", 방 "%M%j %M%j 공격합니다!", 공격자 "당신은 %M%j 죽였습니다." 등, 다중공격은 타격마다). 포트는 `combat:pvpAttacked`·`combat:pvpReceived`·`combat:pvpObserved`를 기존 근접 전투 이벤트(`combat:attacked`·`combat:observed`·`combat:round`)와 같은 `[전투] <행위자> → <대상>` 한 줄 요약으로 그린다. 전투 로그 패널의 표기를 하나로 맞추고 타격별 문장과 집계 한 줄의 대응 문제를 피하려는 것이다.
+- **피해자 3인칭 문장 생략(의도된 차이)**: 원본은 피해자가 `broadcast_rom`의 3인칭 문장(치명타·무기 떨굼·피해)과 2인칭 문장을 모두 받는다. 포트의 피해자 이벤트는 `attacks[]`에 치명타·떨굼·피해량을 모두 싣고 요약 한 줄(`피격 N`·`피격 빗나감`·`무기 떨굼`·`사망`)로 대신한다. 관찰자(`broadcast_rom2`)는 공격자·피해자를 제외한다.
+- **은신·투명 해제 위치**: 사람 지목 공격은 PvP 게이트 앞에서 은신·투명이 풀리고 기본 쿨다운이 소모된다(원본 :130-145 → :175-201 순서). 자기·짧은 질의 거부는 그 앞이라 해제·쿨다운이 없다.
 - **세션 종결 시 적대 정리 시점(오라클보다 이르다)**: 오라클 `clear_enm_crt`는 활성 몬스터만 돌고, 비활성 방의
   몬스터는 다음 활성화 때 지연 삭제(`update.c:337-341`)로 정리된다. 그래서 오라클에서는 지연 삭제 전에 다시
   접속하면 비활성 방 몬스터의 적 항목이 유지된다. 이 포트는 종결 시점에 모든 방에서 지우므로 그 경우에만 결과가
@@ -796,3 +853,32 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
 - 의존 스펙: [stats-core.md](stats-core.md)(파생 thaco/AC·테이블·hp 상한) · [creature-spawn.md](creature-spawn.md)(활성 집합·`onCombatTick`/`onCreatureDeath` seam·`CreatureInstance`) · [persistence.md](persistence.md)(`characterSchema` 영속 필드·`statusEffects` v4) · [runtime-foundation.md](runtime-foundation.md)(1Hz `WorldClock`) · [progression.md](progression.md)(`applyPlayerDeath`·`regenVitals` — health-pulse 분기 A가 소비)
 - 이력: #189가 플레이어 재생·특수공격 상태 부여·DoT를 연결했다. 몬스터 길막·추적(#200)은 길막(MBLOCK)이 원본에서 도달 불가로 확인돼 이식하지 않기로 닫혔다.
 - 후속: 플레이어 대상 공포(PFEARS) 부여 · #129(수신자별 가시성 필터)·tick 관찰자 문장·무기 파손 문장(방 전파에는 없다) · 별도 후속 이슈(미발행, 장비용해·마모 substrate) · [magic.md](magic.md)(마법 코어 — `castSpell`·`fireDeath` seam 소비)
+
+## Decisions
+
+PvP 게이트 개방(#248, `pvp-gate-opening`)의 결정이다.
+
+| Decision | Rationale |
+|----------|-----------|
+| D1 범위: 근접 공격(combat:attack)의 사람 대상만 연다. 공격 주문·디버프·백스탭·후려치기 계열은 거부 유지 | 이슈 작업 3항목이 근접 경로다. 공격 주문 PvP 게이트는 원본이 다르다(magic1.c:1048-1079 — level 조건 없음, 저레벨→고레벨 차단 `(lv+3)/4<4 ∧ >5`, 문구 "이 방에선 전투가 금지되있습니다."·"미안하지만 당신은 선합니다.") — 묶으면 PR이 두 배가 된다 |
+| D2 check_war 값: checkWar(a, b, atWar = 0) 순수 이식, 호출은 결과 true. InitiateContext 기본값도 true | 포트에 전쟁 선포가 없어 원본 값이 항상 1이다. 기본값 `false`는 "서로 전쟁 중"이라 패거리원끼리 동의 없이 공격된다. 함수로 두면 전쟁 이식 때 `atWar`만 주입하면 된다 |
+| D3 자기·짧은 질의: 사람 해석 뒤 victimId === attackerId 또는 질의 EUC-KR 바이트 < 2면 not-found, 은신·쿨다운 불변 | 원본 `attack`(command5.c:79)이 `attack_crt` 진입 전에 끊는다. name-matching.md가 이 조건을 attack 소비처 몫으로 남겨 두었다 |
+| D4 해제·쿨다운 위치: 은신·투명 해제와 기본 쿨다운 소모는 PvP 게이트 앞, +3은 통과 뒤 | 원본 :130-145 → :175-201 순서. 기존 known divergence(사람 지목 시 은신 유지)를 없앤다 |
+| D5 DM 대상 피해: 사람 대상만 class >= DM → n = 0 뒤 max(1, n) | 원본 :264-266. 몬스터에 적용하면 실데이터 1종의 PvE 결과가 바뀌어 범위 밖이다 |
+| D6 피해자 전투상태: 등록 상태가 없으면 internal, 있으면 공격 직전 refreshCombatState로 재조립 | 상태 등록·제거는 진입 래퍼 몫이다. 재조립하지 않으면 물약으로 바꾼 PCHAOS·벗은 장비 armor가 스냅샷에 남아 게이트·명중이 옛 값을 본다 |
+| D7 피해자 즉시 되쓰기: 생존 피해자의 hp를 즉시 라이브 문서에 되쓰고 마킹·stats 통지 | 공격자 되쓰기와 같은 규칙. 다음 pulse까지 미루면 피해자 화면이 맞은 사실을 모르고, 그사이 종료되면 피해가 영속되지 않는다 |
+| D8 PvP 사망 seam: 별도 firePvpDeath(dead, room, now, killerId), 기존 firePlayerDeath 시그니처 불변 | `killer`를 유니온으로 넓히면 `killer === undefined ? 'player' : 'creature'` 판정이 플레이어 처치자를 몬스터 원인으로 읽고 타입 검사도 통과한다. 분리하면 `notifyPlayerDeath`에 클로저로 꽂을 수 있어 그 파일을 고치지 않는다 |
+| D9 PvP 사망 규칙: 경험치 무손실, hp 풀, mp = max(mp, trunc(유효 최대 mp/10)), 장비 전부 바닥(RSUVIV면 유지), 처치자 보상·LT_PLYKL 없음 | creature.c:378·405-413·461-462·485-487. `LT_PLYKL`은 읽는 곳이 없다 |
+| D10 사망 통지 순서: 사망 갈래는 공격자 이벤트를 먼저 push하고 notifyPlayerDeath를 부른 뒤 반환 없음 | 반환 이벤트는 핸들러 종료 뒤 송신되어(router.ts) 공격자가 피해자 퇴장을 처치 문구보다 먼저 보게 된다 |
+| D11 사망 seam 실행 시점: initiateAttack에는 기록 클로저를 넘기고, 피해자·관찰자 통지 뒤 실제 seam을 부른다 | 피해자·관찰자가 타격 결과(`died`)를 퇴장·부활 알림보다 먼저 받아야 한다. 사람 대상 분기는 `fireDeath` 직후 반환해 지연이 관측되지 않고, `combat/`의 `fireDeath` 계약(주문 공유)을 바꾸지 않는다 |
+| D12 와이어 형태: 새 variant 3개(pvpAttacked·pvpReceived·pvpObserved), 기존 combat:attacked·combat:observed 불변 | 기존 이벤트의 대상 필드는 몬스터 `instanceId`가 계약이다. 유니온으로 넓히면 소비처 전부가 바뀐다. 본인·피해자·관찰자를 타입으로 나누는 것은 `combat:observed` 선례다 |
+| D13 관찰자 수신 범위: 공격자·피해자 제외, subjectIds로 피해자를 못 보는 관찰자 제외 | 원본 `broadcast_rom2`(공격자·대상 제외)와 포트 투명 필터 관례. 원본 `broadcast_rom` 문장을 피해자도 받던 부분은 피해자 전용 이벤트의 `attacks[]`가 같은 정보를 싣는다 |
+| D14 조립 위치: ws/pvpWiring.ts + assembleCombatCommands 한 줄, liveWorldWiring.ts 불변 | wiring이 800줄 상한에 닿았다. `assembleCombatCommands`가 이미 `moveDeps`·`deathSeams`를 받는다 |
+| D15 PROTOCOL_VERSION: develop의 현재 값보다 하나 올린다(41) | 서버 이벤트 유니온에 세 갈래가 생긴다. 진행 중인 다른 토픽과 충돌하면 나중에 병합하는 쪽이 한 번 더 올린다 |
+| D17 클라이언트 출력 형식: 세 이벤트 모두 [전투] 한 줄 요약. 원본 문장은 쓰지 않는다 | 전투 로그 패널의 근접 전투 이벤트(`combat:attacked`·`combat:observed`·`combat:round`)가 모두 요약 형식이다. 원본 문장을 섞으면 같은 패널에서 표기가 갈리고, 타격별 문장과 집계 한 줄이 대응하지 않는다 |
+| D18 사망 갈래 실패 순서: 공격자 재조회(internal)·송신 실패와 무관하게 피해자 notifyPlayerDeath를 항상 실행 | 피해자 HP는 이미 1 미만이다. seam을 건너뛰면 사망 처리 없이 방에 남는다. 관찰자 전송의 "공격자 쪽 실패가 방 갱신을 막지 않는다"와 같은 원칙이다 |
+| P1 wireAttackSchema 위치: protocol/wireAttack.ts로 옮기고 events.ts가 import 뒤 다시 export | `pvpEvents.ts`와 `events.ts`가 서로 import하면 순환이 되어 모듈 최상위 `z.array(wireAttackSchema)`가 초기화 전 바인딩을 읽을 수 있다 |
+| P2 eucKrByteLength 위치: world/eucKrByteLength.ts 별도 파일 | 병렬 토픽이 `roomTargetResolvers.ts`를 고치므로 같은 디렉토리의 별도 파일로 두어 충돌을 피한다 |
+| P5 PvP 타격의 원장: createDamageLedger()로 만든 일회용 원장을 넘긴다 | `resolveAttack`은 플레이어 대상 원장을 누적하지 않는다. `deps.ledgers.for(victimId)`를 쓰면 몬스터 원장 라우터에 피해자 id로 빈 항목이 남는다 |
+| P6 firePvpDeath 구현: firePlayerDeathImpl의 준비·확정 함수에 PvP 모드 인자를 더한다. 바닥 투입 줄은 건드리지 않는다 | 병렬 토픽이 같은 바닥 투입 줄을 바꾸므로 그 줄을 고치지 않아야 병합 충돌이 작다 |
+| P7 checkWar의 atWar 인코딩: 원본 AT_WAR 정수(family1 * 16 + family2, 0이면 전쟁 없음) | command12.c:436-437이 `AT_WAR/16`·`AT_WAR%16`으로 두 패거리를 꺼낸다. 같은 인코딩이면 전쟁 이식 때 값만 주입하면 된다 |

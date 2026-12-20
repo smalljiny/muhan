@@ -28,7 +28,7 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 40`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 41`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
 - 직전 bump(39 → 40, 프로토콜 v40)는 #199 이동 등반 낙상의 `world:fell`·`world:fellObserved` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 클라가 신규 `type`을 거부하기 때문에 올렸다.
 - 그 전 bump(38 → 39, 프로토콜 v39)는 #202 셋째 하위 토픽(누구·사용자검색)의 `info:query` `who`·`whois` action과 `info:result` `who`·`whois` 결과 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `action`을 거부하기 때문에 올렸다.
@@ -140,7 +140,7 @@
 - `{ type: 'combat:attack', target?: string(min 1, max 32), ordinal?: int(min 1, max 99), instanceId?: string(min 1, max 64), id?: string }` — 근접 공격(#121).
   - `target`·`ordinal`은 `targetOrdinalPayloadSchema.shape`에서 필드 단위로 가져와(상한 정의를 두 곳에 흩지 않는다. `target`만 optional) `progress:study`와 같은 지목 문법을 쓴다. `target`은 방 안 몬스터 이름이나 별칭과 대조할 문자열이고, `ordinal`은 같은 이름의 몬스터 중 몇 번째인지다.
   - **`target`·`instanceId` 중 정확히 하나**가 있어야 하고(`refine`), `ordinal`은 `target`이 있을 때만 허용한다(`refine`, 위반은 `ordinal` 경로의 `bad_payload`). `instanceId`는 방 안 몬스터를 완전 일치로 지목한다. 클라가 다른 방 개체를 지목할 여지를 없애기 위해 대상 해석은 서버가 행위자의 현재 방 스코프 안에서만 한다.
-  - 사람을 지목하면 PvP는 범위 밖이므로 `rule_rejected`로 거부한다.
+  - 사람을 지목하면(`target` 이름 경로) 몬스터 다음으로 사람을 찾아 PvP 게이트(안전지대·선악 동의·패거리)를 거친다. 거부는 `rule_rejected`이고 통과 결과는 `combat:pvpAttacked`·`combat:pvpReceived`·`combat:pvpObserved`다. `instanceId` 지목은 몬스터만 해석한다.
   - 기준은 [`combat.md`](combat.md)다.
 - `{ type: 'combat:flee', id?: string }` — 도망(#198). 인자가 없다(`progress:train` 선례). `id`는 상관 키(선택)이며 거부 시 `error`가 이를 `correlationId`로 반향한다.
   - 출구 선택·도착 판정은 전부 서버가 담당하고 클라는 명령만 보낸다.
@@ -333,7 +333,7 @@
   - 기준은 [`combat.md`](combat.md)다.
 - `{ type: 'combat:observed', attacker: { characterId: string(min 1), name: string(min 1) }, targetName: string(min 1), targetInstanceId: string(min 1), hit: boolean, damage: int, critical: boolean, died: boolean, attacks: {hit, damage, critical, fumble, durabilityHit, weaponDropped}[] }` — 공격 관찰자 통지(#186). 플레이어 공격 명령이 게이트를 통과할 때마다 **공격자를 뺀** 같은 방 점유자 각자에게 1건씩 보낸다. 몬스터가 죽었으면 이어서 `world:room`을 같은 수신자에게 보낸다.
   - `attacker`는 공격자를 식별한다. 서버가 공격자 이름을 해석하지 못하면 이 이벤트를 생략한다.
-  - `targetName`·`targetInstanceId`·`hit`·`damage`·`critical`·`died`·`attacks`는 `combat:attacked`의 같은 필드와 같은 값이다. `attacks` 원소 스키마는 두 variant가 같은 상수 하나(`wireAttackSchema`)를 참조한다.
+  - `targetName`·`targetInstanceId`·`hit`·`damage`·`critical`·`died`·`attacks`는 `combat:attacked`의 같은 필드와 같은 값이다. `attacks` 원소 스키마는 두 variant가 같은 상수 하나(`wireAttackSchema`)를 참조한다. `wireAttackSchema`는 `protocol/wireAttack.ts`에 정의하고 `events.ts`가 import해 다시 export한다(PvP 이벤트 모듈과의 순환 import를 막는다).
 - `{ type: 'combat:aggro', creature: { instanceId: string(min 1), name: string(min 1) }, target: { characterId: string(min 1), name: string(min 1) } }` — 선공 시작 통지(#195). 공격형 몬스터가 몬스터 tick에서 선공 표적에게 적대를 걸 때마다 방 점유자 전원(표적 포함)에게 **같은 페이로드**로 1건씩 보낸다. correlationId는 싣지 않는다(tick 통지).
   - 클라이언트는 `target.characterId`를 자기 id와 비교해 "X이(가) 당신을 공격합니다." 또는 "X이(가) Y을(를) 공격합니다."를 고른다.
   - 선공 tick에는 타격이 없으므로 결과 필드가 없다. 실제 타격은 몬스터의 다음 행동 시각에 `combat:round`가 알린다.
@@ -344,6 +344,13 @@
   - `combat:attacked` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트). 공격자 본인에게는 보내지 않는다.
   - `combat:attacked`와 별개 타입이라 클라가 본인 공격과 관찰을 타입으로 구분한다.
   - 기준은 [`combat.md`](combat.md)다.
+- PvP 이벤트 3종(`protocol/pvpEvents.ts`) — 근접 공격의 사람 대상이 게이트를 통과할 때 수신자별로 나뉜다. 세 variant는 판정 필드 `hit: boolean, damage: int, critical: boolean, died: boolean, attacks: {hit, damage, critical, fumble, durabilityHit, weaponDropped}[]`(원소는 `wireAttackSchema`)를 공유하고 모두 strict다. 상태 이벤트라 **`correlationId`를 싣지 않는다**(거부는 기존 `error{rule_rejected}`가 상관 키를 반향한다). 빗맞음도 보낸다. 기존 `combat:attacked`·`combat:observed`는 몬스터 `instanceId`가 계약이라 바꾸지 않는다.
+  - `{ type: 'combat:pvpAttacked', target: occupantRef, …판정, fumble: boolean }` — 공격자 본인에게 1건(핸들러 반환, 사망 갈래는 push). `fumble`은 본인 정보라 이 이벤트에만 있다. 본인 조작 결과라 transient 오류를 해제한다(`CLEARS_TRANSIENT_ERROR['combat:pvpAttacked'] = true`).
+  - `{ type: 'combat:pvpReceived', attacker: occupantRef | null, …판정 }` — 피해자에게 1건. 공격자가 피해자에게 투명(PINVIS이고 피해자에게 PDINVI 없음)이면 `attacker`는 `null`이다. null을 허용하는 것은 이 이벤트뿐이다. transient 오류를 해제하지 않는다(`false`).
+  - `{ type: 'combat:pvpObserved', attacker: occupantRef, target: occupantRef, …판정 }` — 공격자·피해자를 **뺀** 같은 방 점유자 각자에게 1건씩. 공격자나 피해자 중 한쪽이라도 그 관찰자에게 투명이면(PDINVI 없음) 보내지 않는다(null로 가리지 않고 송신을 생략한다). transient 오류를 해제하지 않는다(`false`).
+  - 세 이벤트 모두 전투 로그 대상이다(`combatLogFilter` true). 방 상태를 고치지 않는다 — 피해자 퇴장은 뒤이은 presence·`world:room`이 반영한다.
+  - 사망 갈래의 소켓별 순서는 공격자 `pvpAttacked{died}` → `character:stats` → 피해자 퇴장 presence → `world:room`, 피해자 `pvpReceived{died}` → 부활 알림 → `inventory:snapshot{death}` → `character:stats`, 관찰자 `pvpObserved{died}` → 피해자 퇴장 presence → `world:room`이다.
+  - 기준은 [`combat.md`](combat.md) §근접 공격의 사람 대상이다.
 - `{ type: 'magic:cast', outcome, spellName: string(min 1), ... }` — 주문 시전 본인 결과(#122). `progress:cast`가 시전 판정까지 간 경우 **본인에게만** 1회 보낸다(핸들러 반환). `outcome`으로 판별하는 유니온이며 각 variant는 strict라 해당하지 않는 필드를 거부한다.
   - `hit`(몬스터 대상): `targetName: string(min 1)`, `damage: int`, `killed: boolean`
   - `self`(자기대상): `damage: int`, `clampedToOne: boolean` — 자기대상은 사망하지 않아 HP가 1에서 멈췄는지만 싣는다.
