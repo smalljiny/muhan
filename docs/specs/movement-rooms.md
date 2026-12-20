@@ -6,7 +6,7 @@
 
 E4-1a 런타임 뼈대(1Hz `WorldClock`·타이머 주입 확장 지점(seam)·graceful shutdown) 위에 무한 월드의 이동·방 서브시스템을 얹는다. 콘텐츠 출처는 `docs/notes/game-analysis-20260625/a4-movement-rooms.md`(A4)이며, 무한 월드가 **좌표 없는 방향성 그래프**, 이동이 **순차 게이트 검사 → 점유자 리스트 재배치**, 문이 별도 엔티티가 아니라 **출구 플래그 상태머신**, 방이 곧 **메시지 채널**이라는 오라클 분석을 충실히 이식한다. 구현 방식(원본 4중 이동 코드 복제·`load_rom` LRU 캐시·연결 리스트·`F_ISSET` 비트 배열)은 신규 스택으로 재설계한다.
 
-진영·인벤토리 게이트, 클라측 automap 렌더는 범위 밖이며 seam으로 남긴다. A4 §1 20단 게이트 순서는 콘텐츠로 보존하되 **입력이 존재하는 강제 게이트 13종만 실 거부**하고(침묵·전투·비행·경비·성별·무소지·레벨 포함) 나머지(등반·패거리결혼)는 순서-유지 pass-through stub이다.
+진영·인벤토리 게이트, 클라측 automap 렌더는 범위 밖이며 seam으로 남긴다. A4 §1 20단 게이트 순서는 콘텐츠로 보존한다. 거부 게이트는 모두 실 거부하고(침묵·전투·비행·경비·성별·무소지·레벨·정원·패거리·패거리 전용·결혼 포함), 등반(13)은 거부가 아니라 낙상 굴림·피해·사망을 일으키는 부수효과라 은신 유지(14)와 같이 게이트 배열 밖 `tryMove` 단계가 맡는다.
 
 ## 구조 / 스키마
 
@@ -18,9 +18,13 @@ E4-1a 런타임 뼈대(1Hz `WorldClock`·타이머 주입 확장 지점(seam)·g
 | `loadWorldGraph` | `packages/server/src/world/worldGraph.ts` | `data/world/rooms.json` → `Map<roomId, RoomNode>` 로드 |
 | `createGameTime` | `packages/server/src/world/gameTime.ts` | 게임시각 진행 월드클럭 슬롯 + `currentHour()` seam |
 | `tryMove`·`relocateOccupant` | `packages/server/src/world/tryMove.ts` | 통합 이동 경로 + 이동·도망이 공유하는 점유자 재배치 |
-| `selectFleeExit`·`checkFleeArrival` | `packages/server/src/world/flee.ts` | 도망 출구 선택(후보 필터·비전투 판정·순차 굴림)과 도착 판정(순수) |
+| `isClimbRollRequired`·`fallResistance`·`resolveClimb` | `packages/server/src/world/climb.ts` | 이동 등반 낙상 발동 술어·낙상 저항·굴림/피해/사망 판정(순수) |
+| `selectFleeExit`·`checkFleeArrival`·`isFleeClimbBlocked` | `packages/server/src/world/flee.ts` | 도망 출구 선택(후보 필터·비전투 판정·순차 굴림)과 도착 판정(순수). 도망 등반 후보 술어 |
+| `createApplyFall` | `packages/server/src/ws/climbFall.ts` | 낙상 피해 반영(전투상태 hp 감소·라이브 되쓰기·마킹)과 관찰자 `world:fellObserved` 통지 |
+| `notifyPlayerDeath` | `packages/server/src/ws/playerDeathNotice.ts` | 플레이어 사망 통지 공용 헬퍼(health-pulse와 낙상 사망이 공유, [`combat.md`](combat.md)) |
+| `createMoveDeps` | `packages/server/src/ws/moveWiring.ts` | `world:move` 의존 조립 — 기본 이동 묶음에 낙상 의존(`fall`·`climbRng`·`applyFall`)을 더한다 |
 | `runFlee`·`createFleeHandler` | `packages/server/src/ws/handlers/flee.ts` | 도망 실행 코어(명령과 자동 도주가 공유)와 `combat:flee` 핸들러(조립은 `ws/fleeWiring.ts`) |
-| `evaluateDepartureGates`·`evaluateDestinationGates` + 게이트 predicate | `packages/server/src/world/moveGates.ts` | A4 §1 게이트 검사(출발 측 1b~13, 목적지 측 15~20. 강제 13종 + 등반·패거리결혼 순서-유지 stub) |
+| `evaluateDepartureGates`·`evaluateDestinationGates` + 게이트 predicate | `packages/server/src/world/moveGates.ts` | A4 §1 게이트 검사(출발 측 1b~12, 목적지 측 15~20. 등반 13·은신 14는 배열 밖 `tryMove` 단계). 몸 조건 공용 술어 `isNakedBlocked`·`isFemaleOnlyBlocked`·`isMaleOnlyBlocked`·`isFlightBlocked`를 이동 게이트와 도망 후보 필터가 공유한다 |
 | `resolveMoveStealth`·`hideChance` 등 | `packages/server/src/world/stealth.ts` | 숨어 성공률·대기 간격과 이동 은신 유지 굴림(순수) |
 | door 전이 함수·`keyMatch`·플래그 헬퍼 | `packages/server/src/world/door.ts` | open/close/lock/unlock/picklock 상태머신 + 열쇠 매칭 + 따기 클래스·확률 |
 | `findExit` | `packages/server/src/world/findExit.ts` | 문 명령의 출구 이름 접두·서수 해석(오라클 `find_ext`) |
@@ -50,6 +54,7 @@ export type RoomNode = {
   occupants: Set<string>  // 방에 있는 characterId 집합. 라이브 가변
   lolevel?: number        // 방 레벨 하한(원본 room.lolevel). 0은 제한 없음. 불변
   hilevel?: number        // 방 레벨 상한(원본 room.hilevel). 0은 제한 없음. 불변
+  special?: number        // 방 special 번호(원본 room.special). 패거리 전용·결혼 게이트가 대조. 불변
 }
 
 export type DirectionHints = { cardinal: ExitEdge[]; other: ExitEdge[] }
@@ -58,7 +63,7 @@ export function getDirectionHints(room: RoomNode): DirectionHints
 
 **가변성 경계** (프로젝트 CRITICAL immutability 규칙의 의도된 carve-out): 라이브 가변은 `RoomNode.occupants`(점유자 Set)와 `ExitEdge.flags`·`ExitEdge.ltime`(문 상태머신)뿐이다. 정적 로드 필드 전부와 `RoomNode.flags`(64비트 방 flags)는 불변이다. 방 flags(불변)와 출구 flags(가변 문 상태)를 혼동하지 않는다.
 
-`lolevel`·`hilevel`은 타입상 선택 필드지만 `loadWorldGraph`가 항상 채운다(`rooms.json`의 값, 없으면 0). 소비자(`levelGate`·`checkFleeArrival`)는 `?? 0`으로 읽어 필드가 없는 손수 만든 노드도 "제한 없음"으로 다룬다. 기준 데이터에서 `lolevel > 0`인 방은 37곳, `hilevel > 0`인 방은 2곳이다.
+`lolevel`·`hilevel`·`special`은 타입상 선택 필드지만 `loadWorldGraph`가 항상 채운다(`rooms.json`의 값, 없으면 0). 소비자(`levelGate`·`checkFleeArrival`·`familyOnlyGate`·`marriageGate`)는 `?? 0`으로 읽어 필드가 없는 손수 만든 노드도 "제한 없음"으로 다룬다. 기준 데이터에서 `lolevel > 0`인 방은 37곳, `hilevel > 0`인 방은 2곳이다.
 
 `getDirectionHints`는 노드 필드로 인스턴스를 생성하지 않는 on-demand 파생 조회다. 출구를 기본 6방향(`동/서/남/북/위/밑`)과 그 외(명명·대각·밖)로 분류한다. 무한 월드에는 좌표(x/y/z)가 없어 좌표를 합성하지 않는다.
 
@@ -72,19 +77,28 @@ export function getDirectionHints(room: RoomNode): DirectionHints
 
 원본 A4 §8의 4중 복제 이동 코드(`move`/`go`/`flee`/`sneak`)를 단일 `tryMove(deps, actor, selector, mode)`로 통합한다. `tryMove`가 받는 mode는 `TryMoveMode = Exclude<MoveMode, 'flee'>`, 곧 `directional | named | sneak`다(`sneak` 값은 타입에만 남고 이 값으로 부르는 명령은 없다 — §은신 유지 단계). 셋은 **출구 선택 방식만** 갈리고 게이트 검사 본체·통과 후 부수효과를 공유한다. `flee`는 `MoveMode`에는 남아 있지만 `tryMove`가 받지 않는다. 도망은 자체 출구 선택·도착 판정(아래 §도망 경로)을 쓰고 공용 게이트 검사를 타지 않으며, 재배치만 `relocateOccupant`로 공유한다. `flee` mode 값은 presence 문맥과 `relocateOccupant` ctx에만 쓰인다.
 
-이동자는 `TryMoveActor = MoveActor & { level, class, flags, gender, carriedWeight, dexterity }`다. 침묵·전투·비행·경비·성별·무소지·레벨 게이트와 은신 유지 굴림(`dexterity` → 보너스)이 읽는 값이며, `flags`는 호출부(move 핸들러)가 `composeCharacterFlags(character, now)`로 1회 합성하고, `gender`는 라이브 문서 값, `carriedWeight`는 그 flags로 계산한 `carryState(live, flags).weightCarried`다. 그래서 `MoveHandlerDeps`가 `now: () => number`(번들 시계와 같은 인스턴스)를 주입받는다. 방송·훅 seam이 받는 `MoveActor`는 넓히지 않는다(presence 방송·사망 재배치·부활 통지는 게이트를 타지 않는다).
+이동자는 `TryMoveActor = MoveActor & { level, class, flags, gender, carriedWeight, familyId, dexterity, hpCurrent, fallResistance }`다. 침묵·전투·비행·경비·성별·무소지·레벨·패거리 전용 게이트와 은신 유지 굴림(`dexterity` → 보너스), 등반 낙상 단계(`hpCurrent`·`fallResistance`)가 읽는 값이며, `familyId`는 `family?.id ?? 0`(원본 `daily[DL_EXPND].max`), `hpCurrent`는 이동 시각 전투상태 hp, `fallResistance`는 `() => number` 지연 함수다. `flags`는 호출부(move 핸들러)가 `composeCharacterFlags(character, now)`로 1회 합성하고, `gender`는 라이브 문서 값, `carriedWeight`는 그 flags로 계산한 `carryState(live, flags).weightCarried`다. 그래서 `MoveHandlerDeps`가 `now: () => number`(번들 시계와 같은 인스턴스)를 주입받는다. 방송·훅 seam이 받는 `MoveActor`는 넓히지 않는다(presence 방송·사망 재배치·부활 통지는 게이트를 타지 않는다).
 
-의존성은 인자 주입 seam(`TryMoveDeps`: `resolveRoom`·`currentHour`·`broadcastLeave`·`broadcastJoin`·`onRoomEntered`·`onRoomLeft`·`stealthRng`·`releaseStealth`)으로 받는다(전역 금지). 순서:
+의존성은 인자 주입 seam(`TryMoveDeps`: `resolveRoom`·`currentHour`·`broadcastLeave`·`broadcastJoin`·`onRoomEntered`·`onRoomLeft`·`stealthRng`·`releaseStealth`·`climbRng`·`applyFall`)으로 받는다(전역 금지). `TryMoveBaseDeps`는 `climbRng`·`applyFall`을 뺀 기본 묶음으로, 도망·아이템 사용·정보 조립처럼 등반 단계를 타지 않는 경로가 그대로 받고 이동 명령만 `createMoveDeps`가 두 필드를 채운다. 순서:
 
 1. 출발 방 = `resolveRoom(actor.currentRoomId)`. 없으면 거부.
 2. 출구 해석 — `selector`와 이름이 일치하고 `XNOSEE` 아닌 출구를 선형 탐색. 못 찾으면 거부.
 3. 도착 방 = `resolveRoom(exit.targetRoomId)`. 미해석(dangling)이면 undefined를 그대로 게이트 검사에 넘긴다.
-4. 출발 측 게이트 검사 `evaluateDepartureGates({ exit, sourceRoom, targetRoom, actor: { characterId, level, class, flags, gender, carriedWeight }, currentHour })` 실행. 거부면 이동 취소(재배치·방송 없음)이고 굴리지 않는다.
+4. 출발 측 게이트 검사 `evaluateDepartureGates({ exit, sourceRoom, targetRoom, actor: { characterId, level, class, flags, gender, carriedWeight, familyId }, currentHour })` 실행. 거부면 이동 취소(재배치·방송 없음)이고 굴리지 않는다.
+4b. 등반 낙상 단계(13) — 아래 §등반 낙상 단계. 사망 또는 `XCLIMB` 부상이면 은신을 굴리지 않고 `fell`로 멈춘다.
 5. 은신 유지 단계(14) — 아래 §은신 유지 단계.
-6. 목적지 측 게이트 검사 `evaluateDestinationGates(같은 입력)` 실행. 거부면 이동 취소이며 5단계의 해제는 남는다.
+6. 목적지 측 게이트 검사 `evaluateDestinationGates(같은 입력)` 실행. 거부면 이동 취소이며 4b의 피해와 5단계의 해제는 남는다.
 7. 통과 시 `relocateOccupant(deps, sourceRoom, targetRoom, actor, { mode, exit })`.
 
-결과는 `TryMoveResult`이며 통과·거부 양쪽에 은신 단계 결과 `stealth`(`not-hidden | kept | lost-roll | lost-ineligible`)를 싣는다. 출발 측 거부는 굴리지 않았으므로 `not-hidden`이다.
+결과는 판별 유니온 `TryMoveResult`다.
+
+| 갈래 | 조건 | 싣는 값 |
+|---|---|---|
+| `ok: true` | 통과 | `arrivedRoom`, `stealth`, `fall`(`none` 또는 `XREPEL` 부상 `hurt{halts:false}`) |
+| `ok: false, kind: 'rejected'` | 출구 없음·게이트 거부 | `reason`, `stealth`, `fall`. 출구 없음·출발 측 거부는 굴리지 않았으므로 `stealth: 'not-hidden'`·`fall: none`이고, 목적지 측 거부는 이미 실행한 결과(`XREPEL` 부상 피해·은신 해제)를 싣는다 |
+| `ok: false, kind: 'fell'` | `XCLIMB` 부상(`hurt{halts:true}`) 또는 사망 | `fall`, `stealth: 'not-hidden'`. 거부 문구가 없다(원본은 낙상 문구 뒤 아무 문구 없이 끝난다) |
+
+`stealth`는 은신 단계 결과(`not-hidden | kept | lost-roll | lost-ineligible`)다.
 
 **`relocateOccupant`** — 이동과 도망이 공유하는 재배치다. 게이트 검사는 호출부 책임이고 이 함수는 검사 없이 재배치만 한다. 순서: `broadcastLeave`(actor가 아직 출발 방 점유자, ctx `{ change: 'moved-out', mode, exit }`) → 출발 방 `occupants.delete` → `onRoomLeft`(delete 後여야 빈 방 deactivate가 성립) → 도착 방 `occupants.add` → `broadcastJoin`(actor가 이미 도착 방 점유자, ctx `{ change: 'moved-in', mode, exit }`) → `onRoomEntered`.
 
@@ -98,7 +112,7 @@ export function getDirectionHints(room: RoomNode): DirectionHints
 
 **`selectFleeExit(input, rng)`** — 입력 `{ sourceRoom, actor: { characterId, class, flags, gender, carriedWeight, dexterity }, currentHour }`, 굴림 seam은 `(min,max)=>number`(`CombatRng`와 구조가 같다. world/는 combat/을 import하지 않는다). 순서:
 
-1. 출구를 앞에서부터 후보 필터에 걸러 후보 목록을 만든다. 제외 조건은 오라클 순서대로 `XCLOSD`, 등반(`XCLIMB`·`XDCLIM` 출구 + 이동자에게 `PLEVIT` 없음), 무소지(`XNAKED` 출구 + 소지 무게 > 0), 성별(`XFEMAL` 출구 + 남성, `XMALES` 출구 + 남성 아님), 비행(`XFLYSP` 출구 + 이동자에게 `PFLYSP` 없음), `XINVIS`(이동자에게 `PDINVI`가 없을 때), `XSECRT`, `XNOSEE`, 시간(`isTimeBlocked` — 이동 시간 게이트와 같은 경계), 경비(`XPGUAR` 출구 + 출발 방 `MPGUAR` 몬스터, 이동자 `PINVIS` 없음 + class < CARETAKER. 오라클 flee는 이동과 달리 MDINVI 분기·SUB_DM 임계가 없다)다. 무소지·성별·비행은 이동 게이트와 판정식이 같고(남성은 `gender === MOVE_GATE_MALE`만), 등반은 원본 이동 등반 단계(command2.c:443, `XCLIMB`·`XREPEL`에서 낙상 굴림·피해. 포트 게이트 13은 아직 stub)와 달리 낙상 없이 후보에서 빼기만 한다.
+1. 출구를 앞에서부터 후보 필터에 걸러 후보 목록을 만든다. 제외 조건은 오라클 순서대로 `XCLOSD`, 등반(`isFleeClimbBlocked` — `XCLIMB`·`XDCLIM` 출구 + 이동자에게 `PLEVIT` 없음), 무소지(`isNakedBlocked`), 성별(`isFemaleOnlyBlocked`·`isMaleOnlyBlocked`), 비행(`isFlightBlocked`), `XINVIS`(이동자에게 `PDINVI`가 없을 때), `XSECRT`, `XNOSEE`, 시간(`isTimeBlocked` — 이동 시간 게이트와 같은 경계), 경비(`XPGUAR` 출구 + 출발 방 `MPGUAR` 몬스터, 이동자 `PINVIS` 없음 + class < CARETAKER. 오라클 flee는 이동과 달리 MDINVI 분기·SUB_DM 임계가 없다)다. 무소지·성별·비행은 이동 게이트와 같은 공용 술어(`moveGates.ts`)를 쓰고(남성은 `gender === MOVE_GATE_MALE`만), 등반은 이동 등반 단계(`XCLIMB`·`XREPEL`에서 낙상 굴림·피해, §등반 낙상 단계)와 판정식이 달라 별도 술어를 쓰며 낙상 없이 후보에서 빼기만 한다. 이동의 `XREPEL`·낙상을 도망에 넣지 않는다.
 2. 후보가 0개면 `failed`다(굴림·비전투 검사 없음).
 3. 첫 후보에서 한 번 `isFightingInRoom(sourceRoom, characterId)`를 본다. 거짓이면 `not-fighting`이다. 후보가 있는 한 비전투 판정은 출구와 무관하다.
 4. 후보마다 `rng(1,100) < 65 + bonusOf(dex)*5`를 굴려 처음 성공한 후보를 `chosen`으로 정한다. 앞쪽 출구일수록 잘 뽑히는 편향은 오라클 그대로이며 균등 무작위가 아니다. 전부 실패하면 `failed`다.
@@ -133,7 +147,7 @@ export function getDirectionHints(room: RoomNode): DirectionHints
 
 ### 게이트 검사 (`moveGates.ts`)
 
-A4 §1 순서(1b~20)를 두 배열 순서로 인코딩한다. 출발 측(1b~13)은 `evaluateDepartureGates`, 목적지 측(15~20)은 `evaluateDestinationGates`가 순차 평가하며 각각 첫 거부에서 즉시 정지한다. 게이트 14(은신)는 거부가 아니라 부수효과라 두 배열 밖에서 `tryMove`가 실행한다. `MOVE_GATE_ORDER`는 이 셋을 이은 전체 순서를 노출한다. 순수 함수 — 입력을 변형하지 않는다.
+A4 §1 순서(1b~20)를 두 배열 순서로 인코딩한다. 출발 측(1b~12)은 `evaluateDepartureGates`, 목적지 측(15~20)은 `evaluateDestinationGates`가 순차 평가하며 각각 첫 거부에서 즉시 정지한다. 게이트 13(등반)과 14(은신)는 거부가 아니라 부수효과라 두 배열 밖에서 `tryMove`가 실행한다. `MOVE_GATE_ORDER`는 출발 측·`등반`·`은신`·목적지 측을 이은 전체 순서를 노출한다. 순수 함수 — 입력을 변형하지 않는다.
 
 | 순서 | 게이트 | 처리 | 대기 에픽 |
 |---|---|---|---|
@@ -147,19 +161,47 @@ A4 §1 순서(1b~20)를 두 배열 순서로 인코딩한다. 출발 측(1b~13)�
 | 9 | 경비 `XPGUAR`+`MPGUAR` | **강제** | — |
 | 10·11 | 성별 `XFEMAL`/`XMALES` | **강제** | — |
 | 12 | 무소지 `XNAKED` | **강제** | — |
-| 13 | 등반 `XCLIMB`/`XREPEL` | stub(pass) | #199 후속 |
+| 13 | 등반 `XCLIMB`/`XREPEL` | 게이트 배열 밖 — `tryMove`의 등반 낙상 단계(아래) | — |
 | 14 | 은신 유지 | 게이트 배열 밖 — `tryMove`의 은신 유지 단계(아래) | — |
 | 15·16 | 레벨 `lolevel`/`hilevel` | **강제** | — |
 | 17 | 정원 `RONEPL`/`RTWOPL`/`RTHREE` | **강제(근사)** | 가시성 필터 E5 |
-| 18·19·20 | 패거리·결혼 | stub(pass) | #199 후속 |
+| 18 | 패거리 `RFAMIL`(37) | **강제**(class 면제 없음) | — |
+| 19 | 패거리 전용 `RONFML`(38) | **강제**(class < DM만) | — |
+| 20 | 결혼 `RONMAR`(40) | **강제**(class < DM만, 결혼 번호 0·초대 없음) | — |
 
 침묵·비행·성별·무소지 게이트의 입력 출처: 침묵·비행은 합성 flags의 `PSILNC`·`PFLYSP`를 읽는다. 성별은 라이브 문서 `gender`이며 `=== 1`만 남성이고 미설정은 남성이 아니다(원본 PMALES 미세팅과 같다). 소지 무게는 `carryState`의 `weightCarried`(착용품 포함, 오라클 `weight_ply`)다. 게이트 모듈은 `items/`를 import하지 않으므로 남성 값은 로컬 상수 `MOVE_GATE_MALE`로 두고 테스트가 `items/flags.ts`의 `MALE`과 같음을 단언한다.
 
 gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한다(게이트 검사 밖). `MOVE_GATE_ORDER`는 단계 이름을 순서대로 노출해 순서 검증 테스트에 쓴다.
 
+#### 등반 낙상 단계 (게이트 13, `command2.c:443-465`)
+
+원본 `move()`의 등반 단계다. 거부가 아니라 피해·사망을 일으키는 부수효과라 게이트 배열 밖에서 출발 측 게이트 통과 직후, 은신 유지 단계 앞에 `tryMove`가 실행한다. 판정·굴림은 순수 계층 `world/climb.ts`가 맡고, 피해 반영은 `applyFall` seam이 맡는다.
+
+- **발동**: `isClimbRollRequired(exit, flags)` — `(XCLIMB ∨ XREPEL) ∧ ¬PLEVIT`일 때만 굴린다. `XDCLIM`은 낙상 확률에 50을 더할 뿐이라 단독 출구는 굴리지 않는다(이동 자유).
+- **낙상 확률**: `fall = (XDCLIM ? 50 : 0) + 50 − fallResistance`, 굴림 `mrand(1,100) < fall`(strict)이면 낙상이다. `fall ≤ 1`이어도 원본처럼 굴림은 소비한다. 발동하지 않으면 굴리지 않는다.
+- **낙상 저항**: `fallResistance(dexterity, inventory)` = `bonusOf(dex)*5 + Σ(착용 중이며 OCLIMB인 아이템) pdice*3`. 착용하지 않은 아이템은 세지 않는다. `TryMoveActor.fallResistance`는 지연 함수라 발동하는 출구에서만 계산한다.
+- **피해·결과**: 피해 `mrand(5, 15 + trunc(fall/10))`. `hpCurrent ≤ 피해`면 `died`, 아니면 `hurt{damage, halts}`다. `halts`는 출구가 `XCLIMB`일 때만 참이다.
+- **이동 중단**: `died`와 `XCLIMB` 부상은 `kind:'fell'`로 멈추고 은신을 굴리지 않는다. `XREPEL` 부상은 피해만 남기고 이동을 이어 가며, 목적지 측 게이트가 거부해도 피해는 남는다.
+- **`applyFall`**: 낙상이면(`outcome.kind ≠ 'none'`) 출발 방 점유 중(leave 방송 前) 1회 부른다. 실 구현 `createApplyFall`(`ws/climbFall.ts`)은 다음과 같다.
+  - 부상: 전투상태 `hpCurrent -= damage`(in-place) → 라이브 엔트리 재조회 → `applyVitals`로 되써 `register`·`markCharacterDirty` 1회 → 관찰자 `died:false`.
+  - 사망: 전투상태 `hpCurrent = 0` → 관찰자 `died:true`. 되쓰기·마킹은 하지 않는다 — 뒤이어 부르는 사망 seam이 부활 문서를 등록·마킹한다.
+  - 전투상태(부상이면 라이브 엔트리도)가 없으면 아무것도 바꾸지 않고 로그만 남긴다. 던지지 않는다.
+- **관찰자 통지 `world:fellObserved`**: 출발 방의 본인을 뺀 점유자에게 보낸다. 수신자 필터는 `world:hideObserved`와 같은 투명 필터(`actorObservedForFlags` — 행위자 투명(PINVIS)이고 수신자에게 PDINVI가 없으면 건너뜀)다. 투명 판정은 이동 시각에 합성한 flags 스냅샷을 읽고, 이름을 해석하지 못하면 생략하며, 실패는 격리해 로그만 남긴다.
+
+**이동 핸들러 응답** (`ws/handlers/move.ts`): hp 출처는 전투상태 `hpCurrent`이고 없으면 라이브 문서 hp다. 전투상태가 없을 때는 등반 판정이 걸리는 출구(`isClimbRollRequired`, `findMoveExit`로 tryMove와 같은 탐색)로 가는 이동만 `error{internal}`로 격리하고 그 밖의 이동은 그대로 진행한다. 상태를 새로 만들지 않는다.
+
+| 결과 | 응답 |
+|---|---|
+| 부상 뒤 통과 | `[world:fell{hurt}, character:stats, (world:stealthFailed), world:room]` |
+| `XCLIMB` 부상 | `[world:fell{hurt}, character:stats]`(error 없음) |
+| 부상 뒤 목적지 측 거부 | `[world:fell{hurt}, character:stats, (world:stealthFailed), error]` |
+| 사망 | `world:fell{died}`를 `sendToCharacter`로 먼저 push → `notifyPlayerDeath`(사망 seam → 부활 알림 → death 스냅샷 → 사망한 방 `world:room` → stats, health-pulse와 공유) → 반환 없음 |
+
+`character:stats`는 `applyFall`이 되쓴 뒤 재조회한 문서로 만든다. 사망의 출발 방은 이동 전 방이다(tryMove가 멈춰 재배치하지 않았다). 반환 이벤트는 핸들러가 끝난 뒤에야 송신되어 핸들러 안에서 push한 사망 통지보다 늦으므로, 사망은 `world:fell{died}`를 반환하지 않고 먼저 push한다. 의존은 `ws/moveWiring.ts` `createMoveDeps(base, attackDeps)`가 조립한다 — 레지스트리·사망 seam·송신기·logger·굴림은 `attackDeps`의 같은 인스턴스이고, `liveWorldWiring`은 `MoveBaseDeps` 타입만 쓴다. 프로토콜 계약은 [`transport-protocol.md`](transport-protocol.md) `world:fell`·`world:fellObserved`다.
+
 #### 은신 유지 단계 (게이트 14, `command2.c:467-492`)
 
-원본은 경비·성별·맨몸·등반 검사 뒤, 목적지 방 레벨·정원·패거리·결혼 검사 앞에서 은신을 굴린다. 포트는 그 자리, 곧 출발 측 게이트 통과 직후 목적지 측 게이트 앞에 `resolveMoveStealth`를 둔다(D9). 결과는 다음과 같다.
+원본은 경비·성별·맨몸·등반 검사 뒤, 목적지 방 레벨·정원·패거리·결혼 검사 앞에서 은신을 굴린다. 포트는 그 자리, 곧 등반 낙상 단계 직후 목적지 측 게이트 앞에 `resolveMoveStealth`를 둔다(D9). 결과는 다음과 같다.
 
 | 결과 | 조건 | 효과 |
 |---|---|---|
@@ -170,12 +212,12 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 
 - 확률은 `chance = MIN(85, 5 + 6*floor((level+3)/4) + 3*bonus[dex])`다. 실명(PBLIND)이면 그 뒤에 `MIN(chance, 20)`을 적용한다. 자격이 있을 때만 굴림을 정확히 1회 부른다(`StealthRng`, 월드 난수 seam).
 - 해제(`lost-roll`·`lost-ineligible`)는 출발 방 점유 중에 `releaseStealth`를 1회 부르고, leave 방송 앞에서 일어난다. 라이브 `hidden`이 먼저 바뀌어야 presence 방송이 다시 합성하는 flags가 해제를 읽는다. 같은 방 관찰자에게는 `revealed`가 간다.
-- 출발 측 게이트가 거부하면 굴리지 않아 은신이 그대로다. 목적지 측 게이트(레벨·정원)가 거부해도 이미 굴린 결과(해제 포함)는 남는다.
+- 출발 측 게이트가 거부하거나 등반 낙상이 이동을 멈추면(`fell`) 굴리지 않아 은신이 그대로다. 목적지 측 게이트(레벨·정원·패거리·패거리 전용·결혼)가 거부해도 이미 굴린 결과(해제 포함)는 남는다.
 - `world:stealthFailed`는 `lost-roll`일 때만 이동 결과(`world:room`)나 거부 응답보다 먼저 나간다. `lost-ineligible`은 원본에 문구가 없어 보내지 않는다.
 - 출발 방송(`moved-out`)은 PHIDDN과 무관하게 나가고 도착 방송(`moved-in`)은 숨은 채 도착한 주체에게는 보내지 않는다.
 - sneak(은신술) 명령과 그 안의 MBLOCK 루프는 원본에서 도달할 수 없어 옮기지 않는다([character-flags.md](character-flags.md) §은신 라이브 작성자와 해제 지점). `MoveMode`의 `sneak` 값은 타입에만 남고 이 값으로 `tryMove`를 부르는 명령은 없다.
 
-`MoveGateInput`은 `{ exit, sourceRoom, targetRoom, actor: { characterId, level, class, flags, gender, carriedWeight }, currentHour }`다. 이동자·출발 방을 읽는 강제 게이트의 판정은 다음과 같다. 거부 문구는 기존 게이트처럼 마침표를 붙이지 않는다.
+`MoveGateInput`은 `{ exit, sourceRoom, targetRoom, actor: { characterId, level, class, flags, gender, carriedWeight, familyId }, currentHour }`다. 이동자·출발 방을 읽는 강제 게이트의 판정은 다음과 같다. 거부 문구는 기존 게이트처럼 마침표를 붙이지 않는다.
 
 | 게이트 | 거부 조건 | 문구 |
 |---|---|---|
@@ -188,6 +230,9 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 | 무소지(12) | 출구에 `XNAKED`가 있고 소지 무게 > 0이다(command2.c:438) | `뭘 가지고는 들어갈수 없습니다` |
 | 레벨(15) | `lolevel > level`이고 class < `INVINCIBLE` | `레벨 N 이상이어야 그 곳으로 갈 수 있습니다` |
 | 레벨(16) | `hilevel !== 0`이고 `level > hilevel`이며 class < `CARETAKER` | `그곳으로 갈려면 레벨 N이하여야만 합니다` |
+| 패거리(18) | 도착 방에 `RFAMIL`(37)이 있고 이동자 flags에 `PFAMIL`이 없다. class 면제 없음(command2.c:526) | `그곳에는 패거리 가입자만 갈 수 있습니다`(원문 끝의 마침표·공백을 뺀다) |
+| 패거리 전용(19) | class < `DM`이고 도착 방에 `RONFML`(38)이 있으며 `actor.familyId`가 방 `special ?? 0`과 다르다(command2.c:530). 패거리 번호는 `family?.id ?? 0`이라 패거리 없음은 0이다 | `그곳은 당신이 갈수 없는 곳입니다` |
+| 결혼(20) | class < `DM`이고 도착 방에 `RONMAR`(40)이 있으며 방 `special ?? 0`이 결혼 번호와 다르다(command2.c:534-549). 결혼 번호는 미혼 기본값 0(`UNMARRIED_MARRIAGE_ID`)이고 초대 파일이 없는 갈래로 본다. 그래서 `special ≠ 0`인 `RONMAR` 방은 DM 미만에게 모두 막히고 `special = 0`이면 통과한다 | `그곳은 사유지입니다` |
 
 `PINVIS`는 읽기만 한다(라이브 writer는 은둔법 시전 #229이고 이동·도망 게이트는 합성된 P-flag를 읽는다). 레벨 게이트의 class 면제는 이동에만 있다. 도망 도착 판정에는 면제가 없다. 오라클 `move()`와 `flee()`의 차이를 그대로 옮겼다. 이동 대기(`LT_MOVED`·`LT_ATTCK`·`LT_SPELL`, command2.c:306~325)는 오라클에서 주석으로 꺼져 있어 이식하지 않는다.
 
@@ -277,7 +322,11 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 
 ## 제약사항
 
-- **강제 게이트 13종만 실 거부** — 출구 존재+`XNOSEE`·dangling·침묵(2)·전투(3)·`XLOCKD`·`XCLOSD`·비행(6)·시간·경비(9)·성별(10·11)·무소지(12)·레벨(15·16)·정원. 나머지(등반 13·패거리결혼 18~20)는 순서-유지 pass-through stub이며 #199 후속 대기다.
+- **거부 게이트는 모두 강제** — 출구 존재+`XNOSEE`·dangling·침묵(2)·전투(3)·`XLOCKD`·`XCLOSD`·비행(6)·시간·경비(9)·성별(10·11)·무소지(12)·레벨(15·16)·정원(17)·패거리(18)·패거리 전용(19)·결혼(20). 등반(13)은 거부가 아니라 `tryMove`의 낙상 단계다.
+- **결혼·초대 시스템 없음** — 결혼 번호는 미혼 기본값 0, 초대 목록은 파일 없음으로 판정한다(E7 #37이 결혼·초대·패거리 가입 명령과 영속화를 맡는다). 패거리 해체 검사·가입 대기 번호(PRDFML)도 없어 가입 대기 중 번호는 0이다.
+- **낙상 관찰자 통지는 투명 필터만 쓴다(의도된 차이)** — 원본 `broadcast_rom`에는 투명 필터가 없지만 포트는 `world:hideObserved`와 같은 수신 범위를 위해 투명 행위자를 PDINVI 없는 관찰자에게서 거른다. 은신(PHIDDN) 행위자의 낙상은 관찰자에게 그대로 통지된다.
+- **dangling 출구에서는 낙상을 굴리지 않는다(known-divergence)** — 포트는 도착 방 없는 출구를 출발 측 게이트 1b에서 먼저 거부하므로, 원본과 달리 그런 등반 출구에서는 낙상 굴림이 일어나지 않는다.
+- **원본 `go`·`sneak` 안의 등반 사본은 없다** — 포트에 그 명령이 없다.
 - **정원 게이트 근사** — 전 점유자 카운트로 판정한다(가시 플레이어 필터 `PINVIS`는 E5 입력). 투명 플레이어가 있으면 원본보다 빨리 만원 판정될 수 있다.
 - **문 명령은 별도 계층** — 열어·닫아·풀어·잠궈·따 명령은 [`door-commands.md`](door-commands.md)가 다룬다(#272). 이 계층은 전이 함수와 출구 해석만 제공한다.
 - **이동 통지는 `world:presence`로 연결됨, 전달 여부만 수신자별이다** — `broadcastLeave`/`broadcastJoin`은 프로덕션에서 presence 방송기에 연결돼 `world:presence`를 보낸다. `announce` 판정은 이동자 플래그만 보고 수신자를 보지 않는다. 이벤트를 그 수신자에게 보낼지는 은신·투명 판정(위 §방 표시 가시성 필터)으로 수신자마다 정한다. DM 투명(`PDMINV`) 수신자별 가시성은 #129 몫이다. 방 채팅 전파는 여전히 채널 포트가 담당한다.
@@ -308,12 +357,22 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 
 | Decision | Rationale |
 |---|---|
-| 등반(13) 제외: stub으로 남기고 별도 이슈로 넘긴다 | 원본은 거부가 아니라 낙상 굴림·피해·사망(`die`)·방송을 일으키는 부수효과 단계다. 순수 predicate 배열에 넣을 수 없고, 은신 단계처럼 tryMove 쪽 설계가 필요하다 |
 | 남성 판정: `gender === 1`, 미설정은 남성 아님 | 착용 성별 게이트(`genderRejectCode`)와 같은 판정으로 통일한다. 원본 PMALES는 생성 시 고른 성별 비트다 |
 | 무게 입력: 호출부가 `carryState`의 무게를 `carriedWeight`로 넘긴다 | 게이트 모듈이 `items/`를 import하지 않고 순수성을 지킨다(`flags`를 호출부가 합성하는 선례) |
 | 데이터 없는 무소지: 출구 0개여도 강제한다 | 원본 판정이 단순하고, stub을 남기면 데이터가 생길 때 조용히 통과한다 |
-| 프로토콜: 이동 게이트 강제에 와이어 변경 없음 | 거부는 기존 `error{rule_rejected}` 채널과 이벤트를 그대로 쓴다 |
-| 도망 등반 포함: 도망 후보 필터에는 등반(`XCLIMB`·`XDCLIM` + `PLEVIT` 없음)을 넣는다 | 원본 도망의 등반 조건은 낙상 없는 단순 `continue`라 순수 필터로 옮길 수 있다. 이동 등반 게이트 13(낙상·피해·사망 부수효과)과 다르며, 이동 쪽 등반은 #199에 남는다 |
+| 프로토콜: 거부 게이트 강제에 와이어 변경 없음 | 거부는 기존 `error{rule_rejected}` 채널과 이벤트를 그대로 쓴다. 등반 낙상 이벤트만 따로 늘어난다(아래 `PROTOCOL_VERSION`) |
+| 도망 등반 포함: 도망 후보 필터에는 등반(`XCLIMB`·`XDCLIM` + `PLEVIT` 없음)을 넣고 이동의 `XREPEL`·낙상은 도망에 넣지 않는다 | 원본 도망의 등반 조건은 낙상 없는 단순 `continue`라 순수 필터로 옮길 수 있다. 이동 등반 단계(낙상·피해·사망 부수효과)와 플래그 조합이 달라 넣으면 원본과 달라진다 |
 | 도망 무게 정의: 이동 게이트와 같은 `carryState().weightCarried`(착용품 포함)를 쓴다 | 원본 `weight_ply`는 이동과 도망이 같은 함수다. 두 경로의 판정이 갈리지 않게 같은 값을 쓴다 |
 | 도망 데이터 없는 무소지: 출구 0개여도 도망 후보 필터에 넣는다 | 이동 무소지 게이트와 같은 이유로, 데이터가 생겼을 때 조용히 통과하지 않는다 |
 | 도망 프로토콜: 후보 필터 추가에 와이어 변경 없음 | 도망 결과 이벤트(`combat:flee`)와 문구가 그대로다 |
+| 등반 위치: 게이트 배열 밖, 출발 측과 은신 사이의 부수효과 단계 | 원본은 거부가 아니라 피해·사망을 일으키고 은신 굴림보다 앞이다. 은신 단계와 같은 구조로 게이트 배열의 순수성을 지킨다 |
+| 낙상 사망: health-pulse와 같은 사망 seam·통지 순서를 공용 헬퍼(`notifyPlayerDeath`)로 재사용하고 killer는 없다 | 원본 `die(ply, ply)`는 자기 사망이다. 비전투 사망 경로가 이미 하나 있어 새 경로를 만들면 사망 처리 원자성 보장이 갈린다 |
+| 중단 응답: `XCLIMB` 낙상 중단은 `error`를 보내지 않고 `TryMoveResult`에 `kind:'fell'` 갈래를 둔다 | 원본은 낙상 문구 뒤 아무 문구 없이 끝난다. 판별 유니온 없이는 모든 실패가 `error{rule_rejected}`가 되어 거부 문구를 지어내게 된다 |
+| 결혼·초대: 결혼 번호 0, 초대 목록 없음으로 판정한다 | 포트에 결혼·초대 시스템(E7 #37)이 없다. 원본 미혼 플레이어의 값과 파일 없음 갈래가 곧 이 값이라 판정식은 그대로 두고 입력만 기본값이다. 결과적으로 `special = 0`인 결혼 방은 통과, 그 밖은 DM 미만 거부다 |
+| 패거리 번호: `family?.id ?? 0` | `character-flags.md`가 `family: {id}`를 PFAMIL과 `DL_EXPND` 번호로 정했다. 가입 대기(PRDFML) 중 번호는 포트에 없어 0이다 |
+| 술어 통합 범위: 무소지·성별·비행만 공용 술어이고 등반은 이름이 다른 두 술어(`isClimbRollRequired`·`isFleeClimbBlocked`)다 | 앞의 셋은 판정식이 같고, 등반은 원본에서 이동(`XCLIMB ∨ XREPEL`, 낙상)과 도망(`XCLIMB ∨ XDCLIM`, 단순 제외)의 플래그 조합이 다르다 |
+| `XDCLIM` 단독 출구: 이동에서는 등반 단계를 타지 않는다 | 원본 이동 조건은 `XCLIMB ∨ XREPEL`이고 `XDCLIM`은 난도 가산만 한다(방 791 `밑`은 이동 자유, 도망 후보에서는 제외) |
+| `PROTOCOL_VERSION`: 40으로 올린다 | 서버 이벤트 유니온에 `world:fell`·`world:fellObserved` 두 갈래가 생긴다 |
+| 사망 송신 순서: `applyFall`은 hp·관찰자 통지만 하고, 핸들러가 `world:fell{died}`를 `sendToCharacter`로 먼저 push한 뒤 사망 통지를 실행하고 반환하지 않는다 | 반환 이벤트는 핸들러 종료 뒤 송신되어 push된 사망 통지보다 늦는다. 반환값으로 보내려면 사망 통지를 핸들러 밖으로 미루는 새 지연 경로가 필요하다. 이 방식은 핸들러 한 곳만 바꾸고, 사망 seam이 tryMove가 중단된 뒤에 불려 부활 이동(점유 재배치)이 tryMove의 출발 방 처리와 겹치지 않는다 |
+| hp 출처·동기화: `PlayerCombatState.hpCurrent`를 읽고 부상도 in-place로 깎은 뒤 `applyVitals`로 라이브 문서에 되쓴다. 전투상태가 없으면 등반 판정이 걸리는 이동만 `error{internal}`이고 그 밖의 이동은 영향 없다 | health-pulse가 전투상태를 입력으로 삼고 결과를 전투상태에 먼저 쓴 뒤 문서로 되쓴다. 라이브 문서만 깎으면 다음 pulse·전투가 전투상태 값으로 덮어 피해가 사라진다. 전투상태는 place/release가 라이브 엔트리와 짝으로 관리하므로 없는 것은 불변식 위반이고, 새로 만들지 않는 선례(`refreshCombatState`)를 따른다 |
+| 의존 조립 위치: `ws/moveWiring.ts` `createMoveDeps`가 `attackDeps`에서 `fall` 의존을 합성하고 `liveWorldWiring`은 타입만 쓴다 | `liveWorldWiring`의 이동 의존이 사망 seam보다 먼저 만들어진다. 도망 의존 합성(`fleeWiring`)과 같은 방식이다 |

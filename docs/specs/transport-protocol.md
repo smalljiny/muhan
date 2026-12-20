@@ -28,11 +28,12 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 39`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 40`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(38 → 39, 프로토콜 v39)는 #202 셋째 하위 토픽(누구·사용자검색)의 `info:query` `who`·`whois` action과 `info:result` `who`·`whois` 결과 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `action`을 거부하기 때문에 올렸다.
-- 그 전 bump(37 → 38, 프로토콜 v38)는 #202 둘째 하위 토픽(봐)의 `info:query` action `look`, `info:result` action `look`(kind room·item·creature), `info:observed` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 값을 거부하기 때문에 올렸다.
-- 그보다 전 bump(36 → 37, 프로토콜 v37)는 #296의 `chat:said` 계약 강화다. `text` 금지 집합을 `\p{Bidi_Control}`와 보이지 않는 문자(폭 0 서식 문자·한글 채움 문자)까지 넓히고, `speakerName`에 이름 금지 문자 refine(`containsForbiddenNameChars`), `target`에 본문 금지 문자 refine을 걸었다. 필드 형태는 그대로지만 아웃바운드 계약이 좁아져 구버전 서버가 보낼 수 있던 프레임을 신버전 클라가 거부하기 때문에 올렸다. 인바운드 명령 스키마는 바뀌지 않았다.
+- 직전 bump(39 → 40, 프로토콜 v40)는 #199 이동 등반 낙상의 `world:fell`·`world:fellObserved` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 클라가 신규 `type`을 거부하기 때문에 올렸다.
+- 그 전 bump(38 → 39, 프로토콜 v39)는 #202 셋째 하위 토픽(누구·사용자검색)의 `info:query` `who`·`whois` action과 `info:result` `who`·`whois` 결과 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `action`을 거부하기 때문에 올렸다.
+- 그보다 전 bump(37 → 38, 프로토콜 v38)는 #202 둘째 하위 토픽(봐)의 `info:query` action `look`, `info:result` action `look`(kind room·item·creature), `info:observed` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 값을 거부하기 때문에 올렸다.
+- 그 전 bump(36 → 37, 프로토콜 v37)는 #296의 `chat:said` 계약 강화다. `text` 금지 집합을 `\p{Bidi_Control}`와 보이지 않는 문자(폭 0 서식 문자·한글 채움 문자)까지 넓히고, `speakerName`에 이름 금지 문자 refine(`containsForbiddenNameChars`), `target`에 본문 금지 문자 refine을 걸었다. 필드 형태는 그대로지만 아웃바운드 계약이 좁아져 구버전 서버가 보낼 수 있던 프레임을 신버전 클라가 거부하기 때문에 올렸다. 인바운드 명령 스키마는 바뀌지 않았다.
 - 그 전 bump(35 → 36, 프로토콜 v36)는 #237의 `chat:said` 계약 강화다. `text`에 제어문자·양방향 서식 문자·줄·문단 구분자 부재 refine을 걸고, `speakerName`에 상한 40(`CHARACTER_NAME_MAX`)을 걸었다. 아웃바운드 계약이 좁아져 구버전 서버가 보낼 수 있던 프레임을 신버전 클라가 거부하기 때문에 올렸다.
 - 그 전 bump(34 → 35, 프로토콜 v35)는 #202의 `info:query` 명령과 `info:result` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 거부하기 때문에 올렸다.
 - 그 전 bump(33 → 34, 프로토콜 v34)는 #277의 `item:merchant` 명령과 `merchant:list`·`merchant:result`·`merchant:observed` 이벤트 신설이다.
@@ -236,6 +237,12 @@
   - 이동 결과(`world:room`)나 거부 응답(`error`)보다 먼저 반환 배열에 실린다. 이동이 목적지 측 게이트에서 거부돼도 실패 알림 뒤에 거부 응답이 간다.
   - 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['world:stealthFailed'] = true`). 전투 로그 대상이 아니다. 클라 문장은 `당신은 은신술을 사용하는데 실패하였습니다.`다.
   - 기준은 [`movement-rooms.md`](movement-rooms.md) §은신 유지 단계다.
+- `{ type: 'world:fell', outcome: { kind: 'hurt', damage: int(min 1) } | { kind: 'died' } }` — 이동 등반 낙상 본인 결과(#199, v40, `fallEvents.ts`). 등반 출구(`XCLIMB`·`XREPEL`)에서 낙상 굴림에 진 **본인에게만** 1건 보낸다. `hurt`는 피해량, `died`는 낙상 피해로 체력이 바닥난 경우다.
+  - 부상은 반환 배열 앞쪽에 `world:fell` → `character:stats` 순으로 실리고, `XCLIMB` 부상은 이 둘로 끝난다(`error`·`world:room` 없음). `XREPEL` 부상은 이어서 `world:room` 또는 거부 `error`가 뒤따른다. 사망은 핸들러가 `world:fell{died}`를 먼저 push한 뒤 공용 사망 통지가 이어지고 반환 이벤트는 없다([`combat.md`](combat.md) §플레이어 사망 통지).
+  - 상태 이벤트라 **`correlationId`를 싣지 않는다.** 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['world:fell'] = true`). 전투 로그 대상이 아니다(`combatLogFilter`는 false). 클라 문구는 `hurt`가 `당신은 구덩이에 떨어져서 <damage> 만큼의 상처를 입었습니다`, `died`가 `당신은 죽음이 다가오는것같은 느낌이 듭니다.`다.
+- `{ type: 'world:fellObserved', actor: { characterId: string(min 1), name: string(min 1) }, died: boolean }` — 이동 등반 낙상 관찰자 통지(#199, v40). 출발 방의 **본인을 뺀** 점유자 각자에게 1건씩 보낸다(`world:hideObserved` 선례). 행위자가 투명(PINVIS)이고 수신자가 그를 보지 못하면(`isInvisibleTo`) 그 수신자에게는 보내지 않으므로 `actor`는 항상 occupantRef다(null 마스킹 없음). 은신(PHIDDN) 행위자의 낙상은 그대로 통지한다. 이름을 해석하지 못하면 생략한다.
+  - **`correlationId`를 싣지 않는다.** 다른 사람이 일으킨 통지이고 **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['world:fellObserved'] = false`). 전투 로그 대상이 아니다(`combatLogFilter`는 false). 클라 문구는 `<actor>이(가) 구덩이에 떨어졌습니다.`(`died`가 거짓), `<actor>이(가) 구덩이에 떨어져서 죽었습니다.`(`died`가 참)다.
+  - 기준은 [`movement-rooms.md`](movement-rooms.md) §등반 낙상 단계다.
 - `{ type: 'world:doorResult', action, exit: string(min 1), succeeded: boolean, useOutput?: string(min 1) }` — 문 명령 본인 결과(#272). **행위자 본인에게만** 핸들러 반환으로 1건 보낸다. `exit`는 해석된 출구 이름이다.
   - `succeeded: false`는 따기 굴림 실패뿐이다(`refine`). 그 밖의 거부는 이 이벤트가 아니라 `error`다.
   - `useOutput`은 풀어 성공 때 열쇠의 `use_output` 문구이고 `unlock`에서만 허용한다(`refine`). 비어 있으면 싣지 않아 클라가 `## 찰칵 ##`을 보인다. 풀어 성공은 열쇠 소모를 알리는 `inventory:updated`가 뒤따른다.
@@ -714,6 +721,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 36→37: #296 chat:said 본문 금지 집합 확장(`\p{Bidi_Control}`·보이지 않는 문자), speakerName 이름 금지 문자 refine, target 금지 문자 refine
   - 37→38: #202 `info:query` action `look`, `info:result` action `look`(kind room·item·creature), `info:observed` 이벤트
   - 38→39: #202 `info:query` action `who`·`whois`, `info:result` action `who`·`whois`
+  - 39→40: #199 `world:fell`·`world:fellObserved` 이벤트 신설
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.
@@ -742,3 +750,4 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
 | 프로토콜: 36 → 37 (#296) | 필드 형태는 그대로지만 `chat:said`의 `text` 금지 집합이 넓어지고 `speakerName`·`target`에 refine이 생겨 아웃바운드 계약이 좁아진다 |
 | 프로토콜: 37 → 38 (#202 봐, #296이 먼저 37을 씀) | `info:query`·`info:result` action `look`과 `info:observed` variant가 늘어난다 |
 | 프로토콜: 38 → 39 (#202 누구·사용자검색, #296·봐가 먼저 37·38을 씀) | `info:query`·`info:result` 판별 유니온에 action `who`·`whois`가 늘어난다 |
+| 프로토콜: 39 → 40 (#199 이동 등반 낙상, #296·봐·누구가 먼저 37~39를 씀) | `world:fell`·`world:fellObserved` variant가 늘어난다 |
