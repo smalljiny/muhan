@@ -21,6 +21,10 @@ import {
   magicPvpObservedEventSchema,
   magicDebuffReceivedEventSchema,
   wireAttackSchema,
+  setOptionCommandSchema,
+  clearOptionCommandSchema,
+  characterOptionsEventSchema,
+  characterOptionClearedEventSchema,
 } from '../index.js'
 
 describe('shared 루트 배럴 re-export', () => {
@@ -28,6 +32,10 @@ describe('shared 루트 배럴 re-export', () => {
     expect(clientCommandSchema).toBeDefined()
     expect(serverEventSchema).toBeDefined()
     expect(errorCodeSchema).toBeDefined()
+    expect(setOptionCommandSchema).toBeDefined()
+    expect(clearOptionCommandSchema).toBeDefined()
+    expect(characterOptionsEventSchema).toBeDefined()
+    expect(characterOptionClearedEventSchema).toBeDefined()
     expect(freeTextPayloadSchema).toBeDefined()
     expect(noArgsPayloadSchema).toBeDefined()
     expect(targetOrdinalPayloadSchema).toBeDefined()
