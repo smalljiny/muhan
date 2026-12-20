@@ -283,25 +283,26 @@ S1이 `PROTOCOL_VERSION`을 develop 값(41) + 1 = 42로 올린다. 이 토픽 �
   set에서 입출금 영속, 남의 계좌 거부, 연속 명령 순서를 확인한다.
   ```
 
-### [ ] Story 9: 클라이언트 금화 동사 해석과 표시
+### [x] Story 9: 클라이언트 금화 동사 해석과 표시
 - **Type**: tdd
 - **Goal**: 웹 클라이언트가 `잔액`·`입금`·`출금`을 `item:bank`로 해석하고 결과를 원문으로 그린다. 냥 판정·`atol` 해석은 `argForms.ts`로 옮겨 금화 버리기와 공유한다(스펙 §3.8 금화 부분). `보관물`·`받아`는 passthrough로 남는다.
 - **Tasks**:
-  - [ ] T9.1 — Write interpretBankCommand.test.ts for bank, deposit, and withdraw
+  - [x] T9.1 — Write interpretBankCommand.test.ts for bank, deposit, and withdraw
     - 위치: `packages/client/src/commandLine/interpretBankCommand.test.ts`
     - `잔액 아무거나` → `{action:'balance'}`(인자 무시). 인자 0개·2개 입금 → 금액 없이 전송. `모두` → `all:true`. `100냥` → `amount:100`. `냥`(코드 포인트 1개)·`abc` → "사용법 : 몇냥 입금"/"사용법 : 몇냥 출금" 로컬 거부. `abc냥`·`-5냥` → "돈의 단위는 음수가 될수 없습니다.". 안전 정수 초과 → 입금 "당신은 그만큼의 돈을 가지고 있지 않습니다."/출금 "당신은 그만큼의 돈을 저금해두지 않았습니다.".
     - `interpretCommandLine('보관물')`·`interpretCommandLine('칼 받아')`는 여전히 passthrough다.
-  - [ ] T9.2 — Move isMoneyWord and atol parsing into argForms.ts
+  - [x] T9.2 — Move isMoneyWord and atol parsing into argForms.ts
     - `interpretItemCommand.ts`의 냥 판정·`atol` 앞부분 해석을 `argForms.ts`의 export 함수로 옮기고 금화 버리기는 그것을 부른다. 기존 `interpretItemCommand.test.ts`는 수정 없이 통과한다.
-  - [ ] T9.3 — Implement interpretBankCommand and register three verbs
+  - [x] T9.3 — Implement interpretBankCommand and register three verbs
     - `interpretCommandLine.ts` `HANDLERS`에 `bank`·`deposit`·`withdraw` 세 줄을 더한다(`oracleVerbTable.ts`는 이미 동사를 갖고 있어 바꾸지 않는다).
-  - [ ] T9.4 — Write describeBankEvent tests and implement gold result texts
+  - [x] T9.4 — Write describeBankEvent tests and implement gold result texts
     - 위치: `packages/client/src/components/describeBankEvent.ts`·`.test.ts`. 잔액 "당신의 잔고는 N냥입니다.", 입금 "당신은 N냥을 입금했습니다.\n은행의 잔고가 M냥이 되었습니다.", 출금도 같은 형태(줄바꿈 포함 원문). `describeEvent.ts`에 위임 두 줄을 더한다. `bank:result` 분기는 반환 타입을 `string | undefined`로 두고 `default: return undefined` 폴백을 넣어, S10이 `store`·`retrieve` variant를 더해도(S14 전) client type-check가 깨지지 않게 한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/interpretBankCommand.test.ts src/commandLine/interpretItemCommand.test.ts src/commandLine/interpretCommandLine src/components/describeBankEvent.test.ts` 통과
-  - [ ] `git diff --name-only -- packages/client/src/commandLine/interpretItemCommand.test.ts packages/client/src/commandLine/oracleVerbTable.ts`가 빈 출력(공유 헬퍼 이동 회귀 없음)
-  - [ ] `pnpm --filter client test`·`pnpm --filter client type-check`·`pnpm --filter client lint`·`pnpm --filter client build` 통과
-  - [ ] 공통 가드
+  - [x] `pnpm --filter client exec vitest run src/commandLine/interpretBankCommand.test.ts src/commandLine/interpretItemCommand.test.ts src/commandLine/interpretCommandLine src/components/describeBankEvent.test.ts` 통과
+  - [x] `git diff --name-only -- packages/client/src/commandLine/interpretItemCommand.test.ts packages/client/src/commandLine/oracleVerbTable.ts`가 빈 출력(공유 헬퍼 이동 회귀 없음)
+  - [x] `pnpm --filter client test`·`pnpm --filter client type-check`·`pnpm --filter client lint`·`pnpm --filter client build` 통과
+  - [x] 공통 가드
+- **Done**: 8c5e82c53a267609e407c5617c5455a4424ec455
 - **Commit**: `feat(client): 잔액·입금·출금 입력을 해석하고 결과를 원문으로 보인다`
   ```
   세 동사를 은행 명령으로 바꾸고 냥 금액 형식 오류는 로컬에서 원문으로

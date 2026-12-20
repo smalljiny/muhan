@@ -20,15 +20,28 @@ import { ruleRejected } from './itemUseCommon.js'
  *   아무것도 하지 않는다.
  * - 대기열이 차면 포트 문구를 동기로 돌려준다(`BankLaneFullError`, D5).
  *
- * 지금은 금화 action(잔액·입금·출금)만 처리한다. 은신을 풀지 않는다(D17).
+ * 지금은 금화 action(잔액·입금·출금)만 처리한다. 물품 action(list·store·retrieve)은 S12·S13이 연결하기 전까지
+ * 레인과 무관하게 `error{unknown_type, correlationId}`를 동기로 돌려준다(라우터가 미등록 type에 쓰는 코드와 같다).
+ * 은신을 풀지 않는다(D17).
  *
  * 라우터 모듈을 import하지 않는다(순환 방지, 상점 선례) — 시그니처는 라우터 `CommandHandler`와 구조적으로 맞는다.
  */
 
 type BankCommand = Extract<ClientCommand, { type: 'item:bank' }>
+type BankGoldCommand = Extract<BankCommand, { action: 'balance' | 'deposit' | 'withdraw' }>
+type BankItemCommand = Exclude<BankCommand, BankGoldCommand>
+
+/** 아직 서버에 연결하지 않은 물품 action인지(S12가 list·store, S13이 retrieve를 걷어 낸다). */
+function isUnwiredItemCommand(command: BankCommand): command is BankItemCommand {
+  return command.action === 'list' || command.action === 'store' || command.action === 'retrieve'
+}
 
 /** action별 동기 단계. */
-function prepare(deps: BankHandlerDeps, command: BankCommand, characterId: string): BankPrepared {
+function prepare(
+  deps: BankHandlerDeps,
+  command: BankGoldCommand,
+  characterId: string,
+): BankPrepared {
   switch (command.action) {
     case 'balance':
     case 'deposit':
@@ -40,7 +53,7 @@ function prepare(deps: BankHandlerDeps, command: BankCommand, characterId: strin
 /** 레인에 넣는다. 대기열이 차면 포트 문구를 돌려준다. 그 밖의 오류는 조립 오류라 그대로 던진다. */
 function submit(
   deps: BankHandlerDeps,
-  command: BankCommand,
+  command: BankGoldCommand,
   characterId: string,
   task: BankLaneTask,
 ): HandlerResult | undefined {
@@ -60,7 +73,7 @@ function submit(
  */
 function runQueued(
   deps: BankHandlerDeps,
-  command: BankCommand,
+  command: BankGoldCommand,
   characterId: string,
 ): Promise<void> | undefined {
   if (deps.liveRegistry.get(characterId) === undefined) return undefined
@@ -87,6 +100,13 @@ export function createBankHandler(
   return (command, actor) => {
     // defensive narrow — 라우터는 item:bank에만 이 핸들러를 연결한다.
     if (command.type !== 'item:bank') return undefined
+    if (isUnwiredItemCommand(command)) {
+      return makeErrorEvent(
+        'unknown_type',
+        `아직 연결되지 않은 은행 명령이다: ${command.action}`,
+        command.id,
+      )
+    }
     const { characterId } = actor
     if (!deps.lane.isIdle(characterId)) {
       return submit(deps, command, characterId, () => runQueued(deps, command, characterId))

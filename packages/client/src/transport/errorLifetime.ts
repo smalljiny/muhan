@@ -91,7 +91,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   // 해제한다(world:doorResult 선례).
   'shop:list': true,
   'shop:result': true,
-  // 본인 은행 결과(잔액·입금·출금) — 요청 소켓에만 돌아가는 본인 조작 결과다(shop:result 선례).
+  // 본인 은행 보관물·결과 — 요청 소켓에만 돌아가는 본인 조작 결과다(shop:list·shop:result 선례).
+  'bank:list': true,
   'bank:result': true,
   // 본인 몬스터 상점 선택 목록·구입 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다(shop:list·shop:result 선례).
   'merchant:list': true,
@@ -134,6 +135,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'shop:observed': false,
   // 다른 플레이어의 몬스터 상점 구입 통지라 본인 조작 결과가 아니다(shop:observed 선례).
   'merchant:observed': false,
+  // 다른 플레이어의 은행 보관·인출 통지라 본인 조작 결과가 아니다(shop:observed 선례).
+  'bank:observed': false,
   // 다른 플레이어의 잠력격발 통지라 본인 조작 결과가 아니다(world:hideObserved 선례, #249).
   'combat:upDmgObserved': false,
   // 잠력격발 효과 만료의 시스템 통지다. 만료 슬롯이 조작과 무관하게 보내므로 본인 조작 결과가 아니다(#249).
