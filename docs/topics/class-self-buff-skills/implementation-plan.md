@@ -251,33 +251,34 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 6: 스탯 통지와 특수 물약 약병
+### [x] Story 6: 스탯 통지와 특수 물약 약병
 - **Type**: tdd
 - **Goal**: `character:stats.stats`·`progress:trained.stats`에 유효 능력치를 싣고(D4, OQ2), 특수 물약 약병의 `pstat`을 유효 합으로, `total_st`에 활성 활보법 15·기공집결 3·참선 3·신원법 3을 더한다(D10, G4 — 스펙 OQ2 닫기). 능력치 성장(+1)은 base에 쓴다.
 - **Tasks**:
-  - [ ] T6.1 — Write failing tests for effective stats on the wire
+  - [x] T6.1 — Write failing tests for effective stats on the wire
     - 새 `ws/characterStatsEvent.selfBuff.test.ts`: 활보법·기공집결 활성 → `stats`가 `[s0+3, s1+15, …]`, 이벤트 배열이 문서 배열과 다른 참조, 통지 시점 `now`가 `until + 1`이면 base 값.
     - 새 `ws/handlers/train.selfBuff.test.ts`: 참선 활성 중 연마 성공 → `progress:trained.stats`와 뒤이은 `character:stats.stats`가 둘 다 유효값이고 서로 같다. 확정 문서(`liveRegistry`)의 `stats`는 base(+성장분)다.
-  - [ ] T6.2 — Write failing tests for the special potion cap with active self-buffs
+  - [x] T6.2 — Write failing tests for the special potion cap with active self-buffs
     - 새 `ws/handlers/itemUseSpecialPotion.selfBuff.test.ts`. 기준 `T = 54 + trunc(level/4) + (class > THIEF ? 25 : 0)`, base 합 `S`.
       - 활보법 활성, `S = T + 3`: 원본(`pstat = S+15`, 상한 `T+15+3`)과 같이 통과하고 base 다섯 능력치가 1씩 오른다.
       - 신원법 활성, `S = T + 2`: 원본(`pstat = S+5 = T+7 > T+3+3`)과 같이 효과 없음. 같은 `S`에서 활성 기술이 없으면 통과한다(+5 대 +3 차이).
       - 살기충전 활성: 가산이 없어 활성 없음과 같은 판정.
       - 결과 문서의 `stats`는 base + 1이고 유효값으로 쓰지 않는다.
-  - [ ] T6.3 — Put effective stats in characterStatsEvent and progress:trained
+  - [x] T6.3 — Put effective stats in characterStatsEvent and progress:trained
     - `characterStatsEvent.ts:50`: `stats: effectiveStatsAt(character, now)`(새 튜플이라 복사가 따로 필요 없다). 머리 주석 "문서 값과 파생 값"에 `stats`가 유효값이라는 줄을 더한다.
     - `train.ts:148`: `stats: effectiveStatsAt(result.character, now)`. `:137`의 "참조 그대로" 주석을 "유효값 5-튜플(`Character['stats']` 타입 그대로)"로 고친다.
-  - [ ] T6.4 — Apply effective stats and self-buff cap bonuses in raisedStats
+  - [x] T6.4 — Apply effective stats and self-buff cap bonuses in raisedStats
     - `raisedStats(character)`에 `now` 인자를 더하고 호출부(`case 4`)가 `input.now`를 넘긴다. `pstat = sum(effectiveStatsAt(character, now))`, `totalSt += Σ SPECIAL_POTION_CAP_BONUS[skill]`(활성 기술만). `SPECIAL_POTION_CAP_BONUS = { haste: 15, power: 3, meditate: 3, pray: 3 }`를 이 파일에 둔다(원본 `magic1.c:554-575`, 가산 표와 값이 다르다 — 신원법 3).
     - 머리 주석 "OQ2" 절(`:30-32`)과 `raisedStats` JSDoc(`:139`)의 "가산 0" 서술을 닫힘으로 고친다(class-self-buff-skills D10).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test`가 exit 0이고 T6.1·T6.2의 새 파일 세 개가 통과한다
-  - [ ] 회귀 — `git diff --exit-code --name-only "$BASE" -- packages/server/src/ws/characterStatsEvent.test.ts packages/server/src/ws/handlers/train.test.ts packages/server/src/ws/handlers/train.upDmg.test.ts packages/server/src/ws/handlers/itemUseSpecialPotion.realData.test.ts`가 exit 0이고 출력이 없으며, 이 파일들은 모두 통과한다
-  - [ ] `grep -nE "플래그 가산 0|모두 0으로" packages/server/src/ws/handlers/itemUseSpecialPotion.ts`가 exit 1이고 출력이 없다
-  - [ ] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] `pnpm --filter client test`가 exit 0이다(와이어 형태 무변경)
-  - [ ] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter server test`가 exit 0이고 T6.1·T6.2의 새 파일 세 개가 통과한다
+  - [x] 회귀 — `git diff --exit-code --name-only "$BASE" -- packages/server/src/ws/characterStatsEvent.test.ts packages/server/src/ws/handlers/train.test.ts packages/server/src/ws/handlers/train.upDmg.test.ts packages/server/src/ws/handlers/itemUseSpecialPotion.realData.test.ts`가 exit 0이고 출력이 없으며, 이 파일들은 모두 통과한다
+  - [x] `grep -nE "플래그 가산 0|모두 0으로" packages/server/src/ws/handlers/itemUseSpecialPotion.ts`가 exit 1이고 출력이 없다
+  - [x] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] `pnpm --filter client test`가 exit 0이다(와이어 형태 무변경)
+  - [x] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+- **Done**: 75a314e821b3c56f21550f50446d3b27059f378e
 - **Commit**: `feat(server): 스탯 통지와 약병 판정에 유효 능력치를 반영한다`
   ```
   원본은 기술이 능력치 필드 자체를 바꿔 점수 화면이 가산된 값을 보인다.

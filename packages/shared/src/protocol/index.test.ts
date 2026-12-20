@@ -30,6 +30,10 @@ import {
   sessionFarewellEventSchema,
   characterSavedEventSchema,
   characterOptionSetEventSchema,
+  selfBuffCommandSchema,
+  selfBuffResultEventSchema,
+  selfBuffObservedEventSchema,
+  selfBuffExpiredEventSchema,
 } from '../index.js'
 
 describe('shared 루트 배럴 re-export', () => {
@@ -46,6 +50,10 @@ describe('shared 루트 배럴 re-export', () => {
     expect(sessionFarewellEventSchema).toBeDefined()
     expect(characterSavedEventSchema).toBeDefined()
     expect(characterOptionSetEventSchema).toBeDefined()
+    expect(selfBuffCommandSchema).toBeDefined()
+    expect(selfBuffResultEventSchema).toBeDefined()
+    expect(selfBuffObservedEventSchema).toBeDefined()
+    expect(selfBuffExpiredEventSchema).toBeDefined()
     expect(freeTextPayloadSchema).toBeDefined()
     expect(noArgsPayloadSchema).toBeDefined()
     expect(targetOrdinalPayloadSchema).toBeDefined()
@@ -60,7 +68,7 @@ describe('shared 루트 배럴 re-export', () => {
     expect(magicPvpObservedEventSchema).toBeDefined()
     expect(magicDebuffReceivedEventSchema).toBeDefined()
     expect(wireAttackSchema).toBeDefined()
-    expect(PROTOCOL_VERSION).toBe(46)
+    expect(PROTOCOL_VERSION).toBe(47)
     expect(COMMAND_ID_MAX).toBe(64)
     expect(CHAT_TEXT_MAX).toBe(512)
     expect(COMMAND_TARGET_MAX).toBe(32)
