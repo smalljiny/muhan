@@ -3,12 +3,10 @@
 // 인자는 버린다(D10). 와이어가 받지 못하는 서수·금액은 보내지 않고 원본 실패 문구로 거부한다(D6).
 
 import {
-  ALL_WORD,
   isMoneyWord,
-  type NameForm,
   parseAtolAmount,
   toArgNameForm,
-  toNameForm,
+  toItemForm,
   truncateTarget,
 } from './argForms.js'
 import type { ParsedArg, ParsedCommandLine } from './tokenizeCommandLine.js'
@@ -27,10 +25,6 @@ export const ITEM_LOCAL_REJECT = {
   putContainerMissing: '그런 물건은 없습니다.',
 } as const
 
-const ALL_PREFIX = '모든'
-
-type AllForm = { all: true; target?: string }
-type ItemForm = NameForm | AllForm
 type ContainerForm = { containerTarget: string; containerOrdinal?: number }
 
 /** 두 인자 명령의 어순과 실패 문구 — 꺼내기는 컨테이너가 앞, 넣기는 물건이 앞이다. */
@@ -40,22 +34,6 @@ type ContainerCommandSpec = {
   container: ParsedArg
   containerMissing: string
   itemMissing: string
-}
-
-/** `모두`·`모든[X]` 판정. `모든`·`모든모두`는 필터 없는 전체다(오라클 926·1057, EQUAL 빈 접두). */
-function toAllForm(word: string): AllForm | null {
-  if (word === ALL_WORD) return { all: true }
-  if (!word.startsWith(ALL_PREFIX)) return null
-  const filter = word.slice(ALL_PREFIX.length)
-  return filter === '' || filter === ALL_WORD ? { all: true } : { all: true, target: filter }
-}
-
-/** 물건 지목 — `모두`·`모든X`면 서수를 버리고 all, 아니면 이름 + 서수. 서수가 범위 밖이면 null. */
-function toItemForm(arg: ParsedArg): ItemForm | null {
-  const word = truncateTarget(arg.word)
-  const allForm = toAllForm(word)
-  if (allForm) return allForm
-  return toNameForm(word, arg.ordinal)
 }
 
 /** 컨테이너 지목 — 서수는 버리지 않고 범위 밖이면 null(컨테이너 문구로 거부된다). */

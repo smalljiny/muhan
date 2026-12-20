@@ -419,3 +419,16 @@ describe('EventLog bank:result rows', () => {
     )
   })
 })
+
+// 은행 보관함 목록은 머리 줄과 목록 줄 사이의 줄바꿈을 화면에서도 보존한다(bank.c:88·91).
+describe('EventLog bank:list rows', () => {
+  it('applies pre-wrap to a vault list row and keeps its newline', () => {
+    const event: ServerEvent = { type: 'bank:list', hasAccount: true, items: ['칼', '방패'] }
+    render(<EventLog events={logged([event])} />)
+
+    const code = screen.getByRole('listitem').querySelector('code')
+    expect(code).not.toBeNull()
+    expect(code).toHaveStyle({ whiteSpace: 'pre-wrap' })
+    expect(code?.textContent).toBe('당신의 이름이 새겨진 보관함입니다.\n보관품의 목록 : 칼, 방패.')
+  })
+})

@@ -1,9 +1,12 @@
-// 은행 금화 명령(잔액·입금·출금)의 입력란 해석(bank-command-wiring 스펙 §3.8 금화 부분). 원문은
-// legacy/muhan/src/bank.c다. 인자 수가 1이 아니면 금액 없이 보내 서버가 "얼마를 …" 원문을 돌려주고,
-// 냥 형식·금액 오류는 원문으로 로컬 거부한다. 로컬 거부는 서버 RBANK 게이트를 건너뛴다(상점 P5와 같은 차이).
-// 물품 동사(보관물·받아)는 물품 묶음(S14)이 더한다.
+// 은행 명령(잔액·입금·출금·보관물·받아)의 입력란 해석(bank-command-wiring 스펙 §3.8). 원문은
+// legacy/muhan/src/bank.c다. 로컬 거부는 서버 RBANK 게이트를 건너뛴다(상점 P5와 같은 차이).
+// - 금화: 인자 수가 1이 아니면 금액 없이 보내 서버가 "얼마를 …" 원문을 돌려주고, 냥 형식·금액 오류는 원문으로
+//   로컬 거부한다.
+// - 물품: 보관물(bank_inv)은 인자가 없으면 목록, 있으면 보관(input_bank)이다. 받아(output_bank)는 인자가 없으면
+//   target 없이 보내 서버가 "은행으로부터 무엇을 받으시려고요?"를 돌려준다. 첫 인자만 보고(`모두`·`모든X`는
+//   전체, 아니면 이름 + 서수) 둘째 이후 인자는 버린다. 와이어 밖 서수는 지목 실패 원문으로 로컬 거부한다.
 
-import { ALL_WORD, isMoneyWord, parseAtolAmount, truncateTarget } from './argForms.js'
+import { ALL_WORD, isMoneyWord, parseAtolAmount, toItemForm, truncateTarget } from './argForms.js'
 import type { ParsedCommandLine } from './tokenizeCommandLine.js'
 import { command, reject, type CommandLineInterpretation } from './types.js'
 
@@ -16,7 +19,13 @@ export const BANK_LOCAL_REJECT = {
   withdrawTooMuch: '당신은 그만큼의 돈을 저금해두지 않았습니다.',
 } as const
 
-type BankHandler = 'bank' | 'deposit' | 'withdraw'
+/** 물품 동사의 지목 실패 원문(bank.c:163 input_bank·:236 output_bank). */
+export const BANK_VAULT_LOCAL_REJECT = {
+  storeNotCarried: '당신은 그런것을 갖고 있지 않습니다.',
+  retrieveNotFound: '그 안에 그런것은 없어요.',
+} as const
+
+type BankHandler = 'bank' | 'deposit' | 'withdraw' | 'bank_inv' | 'output_bank'
 type GoldMoveAction = 'deposit' | 'withdraw'
 
 /** action별 사용법·상한 초과 문구. */
@@ -43,11 +52,37 @@ function interpretGoldMove(
   return command({ type: 'item:bank', action, amount })
 }
 
-/** 은행 금화 동사의 인자를 와이어 명령 또는 원문 거부로 푼다. 잔액은 인자를 버린다. */
+/** 보관물 — 인자가 없으면 목록, 있으면 첫 인자로 보관한다. */
+function interpretStore(parsed: ParsedCommandLine): CommandLineInterpretation {
+  const [first] = parsed.args
+  if (!first) return command({ type: 'item:bank', action: 'list' })
+  const form = toItemForm(first)
+  if (!form) return reject(BANK_VAULT_LOCAL_REJECT.storeNotCarried)
+  return command({ type: 'item:bank', action: 'store', ...form })
+}
+
+/** 받아 — 인자가 없으면 target 없이 보내 서버 원문을 받는다. */
+function interpretRetrieve(parsed: ParsedCommandLine): CommandLineInterpretation {
+  const [first] = parsed.args
+  if (!first) return command({ type: 'item:bank', action: 'retrieve' })
+  const form = toItemForm(first)
+  if (!form) return reject(BANK_VAULT_LOCAL_REJECT.retrieveNotFound)
+  return command({ type: 'item:bank', action: 'retrieve', ...form })
+}
+
+/** 은행 동사의 인자를 와이어 명령 또는 원문 거부로 푼다. 잔액은 인자를 버린다. */
 export function interpretBankCommand(
   handler: BankHandler,
   parsed: ParsedCommandLine,
 ): CommandLineInterpretation {
-  if (handler === 'bank') return command({ type: 'item:bank', action: 'balance' })
-  return interpretGoldMove(handler, parsed)
+  switch (handler) {
+    case 'bank':
+      return command({ type: 'item:bank', action: 'balance' })
+    case 'bank_inv':
+      return interpretStore(parsed)
+    case 'output_bank':
+      return interpretRetrieve(parsed)
+    default:
+      return interpretGoldMove(handler, parsed)
+  }
 }

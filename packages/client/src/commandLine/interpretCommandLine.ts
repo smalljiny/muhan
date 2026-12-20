@@ -52,6 +52,8 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['bank', (parsed) => interpretBankCommand('bank', parsed)],
   ['deposit', (parsed) => interpretBankCommand('deposit', parsed)],
   ['withdraw', (parsed) => interpretBankCommand('withdraw', parsed)],
+  ['bank_inv', (parsed) => interpretBankCommand('bank_inv', parsed)],
+  ['output_bank', (parsed) => interpretBankCommand('output_bank', parsed)],
 ])
 
 const PASSTHROUGH: CommandLineInterpretation = { kind: 'passthrough' }

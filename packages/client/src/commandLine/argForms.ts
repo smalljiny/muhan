@@ -1,4 +1,5 @@
-// 명령 입력란 인자 헬퍼 — 아이템·착용·은행 동사 해석이 공유한다(#264 D6·D7 절단·서수 규칙, 냥 금액 판정).
+// 명령 입력란 인자 헬퍼 — 아이템·착용·은행 동사 해석이 공유한다(#264 D6·D7 절단·서수 규칙, `모두`·`모든X`
+// 전체 지목, 냥 금액 판정).
 
 import { COMMAND_ORDINAL_MAX, COMMAND_TARGET_MAX } from 'shared/protocol'
 
@@ -42,6 +43,33 @@ export function toNameForm(name: string, ordinal: number): NameForm | null {
  */
 export function toArgNameForm(arg: ParsedArg): NameForm | null {
   return toNameForm(truncateTarget(arg.word), arg.ordinal)
+}
+
+/** 전체 지목 접두 — `모든X`의 X가 이름 필터다. */
+const ALL_PREFIX = '모든'
+
+/** 전체 지목 형태 — target은 `모든X`의 X다. */
+export type AllForm = { all: true; target?: string }
+/** 물건 지목 형태 — 이름 지목 또는 전체 지목. */
+export type ItemForm = NameForm | AllForm
+
+/** `모두`·`모든[X]` 판정. `모든`·`모든모두`는 필터 없는 전체다(오라클 926·1057, EQUAL 빈 접두). */
+export function toAllForm(word: string): AllForm | null {
+  if (word === ALL_WORD) return { all: true }
+  if (!word.startsWith(ALL_PREFIX)) return null
+  const filter = word.slice(ALL_PREFIX.length)
+  return filter === '' || filter === ALL_WORD ? { all: true } : { all: true, target: filter }
+}
+
+/**
+ * 물건 지목 — `모두`·`모든X`면 서수를 버리고 all, 아니면 이름 + 서수. 서수가 범위 밖이면 null.
+ * 줍기·버리기·넣기와 은행 보관·받아가 함께 쓴다.
+ */
+export function toItemForm(arg: ParsedArg): ItemForm | null {
+  const word = truncateTarget(arg.word)
+  const allForm = toAllForm(word)
+  if (allForm) return allForm
+  return toNameForm(word, arg.ordinal)
 }
 
 const MONEY_SUFFIX = '냥'

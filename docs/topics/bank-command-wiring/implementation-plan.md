@@ -404,32 +404,33 @@ S1이 `PROTOCOL_VERSION`을 develop 값(41) + 1 = 42로 올린다. 이 토픽 �
   스냅샷은 키별 최신 교체로 밀려나 소유가 되돌아가지 않는다.
   ```
 
-### [ ] Story 13: 받아(단일·모두) 연결과 물품 보존 property
+### [x] Story 13: 받아(단일·모두) 연결과 물품 보존 property
 - **Type**: tdd
 - **Goal**: `받아 X`, `받아 모두`·`모든X`가 보관 집합에서 물건을 꺼내 라이브 인벤에 넣고 owner를 캐릭터로 바꾼다. OPERMT 승격·OEVENT 소멸·MONEY 가산을 처리하고, 물품 보존 property로 복제·소실이 없음을 확인한다(스펙 §3.5 받아 부분, D16, §3.11 property).
 - **Tasks**:
-  - [ ] T13.1 — Add retrieve rows to bankGates.test.ts
+  - [x] T13.1 — Add retrieve rows to bankGates.test.ts
     - RBANK → 인자 없음 "은행으로부터 무엇을 받으시려고요?"(동기) → (적용) 보관함 지목 실패 "그 안에 그런것은 없어요." → `carryState(live).invCount > 150` "당신은 더이상 가질 수 없습니다.". 단일 받아는 무게 초과여도 개수 ≤ 150이면 통과한다(D16).
     - 모두: 대상 없음 "보관품이 아무것도 없습니다.", 전부 heavy "가지고 있는 물건이 너무 무거워 들 수가 없습니다.\n".
-  - [ ] T13.2 — Add retrieve cases to bankVaultTrade and bankCommand tests
+  - [x] T13.2 — Add retrieve cases to bankVaultTrade and bankCommand tests
     - 단일: 지목은 꺼내기(`items/take.ts`)와 같은 이름·서수·가시성 규칙. OPERMT → `takeSingleTransition` 승격. OEVENT·비ONEWEV → 인벤에 넣지 않고 `markObjectDeleted` + `bank:result{retrieve, items:[이름], vanished:[이름]}`. 그 밖 → 인벤 삽입(`insertById` 계열) + register + `markObjectDirty({...doc, owner:{type:'character', id}})` → `inventory:added` → `bank:result` → 관찰.
     - 모두: 한 번의 register, 물건 `markObjectDirty`/MONEY 툼스톤 `markObjectDeleted` 뒤에 금화가 바뀌었으면 `markCharacterDirty`(더하는 쪽 먼저, `shop-commands.md` 영속 순서). `character:stats`와 `goldNow`(MONEY 항목마다). heavy가 섞이면 `failed:true`.
-  - [ ] T13.3 — Implement retrieve in bankVaultTrade and handler
+  - [x] T13.3 — Implement retrieve in bankVaultTrade and handler
     - 인벤 삽입 호출은 `bankVaultTrade.ts` 안에만 둔다(병행 #137 이름 변경 대응 지점). S10의 임시 응답을 모두 걷어 낸다.
-  - [ ] T13.4 — Add retrieve-side B2 and B3 to bankLiveWorld.integration.test.ts
+  - [x] T13.4 — Add retrieve-side B2 and B3 to bankLiveWorld.integration.test.ts
     - B2(인출): 인출 → flush 전 재접속 → 인벤에 있고 목록에 없다.
     - B3(인출): 인출 직후 크래시 모사 → DB 물건은 은행 소유 한 건이다.
-  - [ ] T13.5 — Write bankVault.property.test.ts for item conservation
+  - [x] T13.5 — Write bankVault.property.test.ts for item conservation
     - 위치: `packages/server/src/bank/bankVault.property.test.ts`(fast-check, `docs/specs/property-testing.md` 규약, 실제 replica set + 실제 `SaveEngine`).
     - 무작위 명령열(보관·`모두` 보관·인출·`모두` 인출·flush tick·재접속·크래시 모사) 뒤 불변식: 모든 물건 id가 (라이브 인벤 ∪ 보관 집합 겹치기 결과) 중 정확히 한 곳에 있다(MONEY 물건은 사라진 만큼 소지금이 늘었다). 보관 집합 길이 ≤ 200. `shutdown()` 뒤 DB owner 분포가 같은 결과. 크래시 모사 뒤에는 "정확히 한 곳"만 본다.
     - 생성된 명령열에 보관·인출 성공이 각각 1회 이상 있었음을 세는 비-vacuity 단언을 둔다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/bankGates.test.ts src/ws/handlers/bankVaultTrade.test.ts src/ws/handlers/bankCommand` 통과(단일·모두 받아, OPERMT·OTEMPP 전이, OEVENT 소멸, MONEY 가산과 마킹 순서)
-  - [ ] `pnpm --filter server exec vitest run src/ws/bankLiveWorld.integration.test.ts src/bank/bankVault.property.test.ts` 통과(실제 MongoDB replica set — B1~B6, 보존 property와 비-vacuity)
-  - [ ] `grep -rlE 'insertById|insertAllById' packages/server/src/bank packages/server/src/ws --include='bank*.ts'`가 `packages/server/src/ws/handlers/bankVaultTrade.ts` 한 줄만 출력(은행 쪽 삽입 호출 한 파일)
-  - [ ] `grep -n 'unknown_type' packages/server/src/ws/handlers/bankCommand.ts`가 exit 1(S10 임시 응답 제거)
-  - [ ] `pnpm --filter server test`(커버리지 80% 유지)·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
-  - [ ] 공통 가드
+  - [x] `pnpm --filter server exec vitest run src/ws/bankGates.test.ts src/ws/handlers/bankVaultTrade.test.ts src/ws/handlers/bankCommand` 통과(단일·모두 받아, OPERMT·OTEMPP 전이, OEVENT 소멸, MONEY 가산과 마킹 순서)
+  - [x] `pnpm --filter server exec vitest run src/ws/bankLiveWorld.integration.test.ts src/bank/bankVault.property.test.ts` 통과(실제 MongoDB replica set — B1~B6, 보존 property와 비-vacuity)
+  - [x] `grep -rlE 'insertById|insertAllById' packages/server/src/bank packages/server/src/ws --include='bank*.ts'`가 `packages/server/src/ws/handlers/bankVaultTrade.ts` 한 줄만 출력(은행 쪽 삽입 호출 한 파일)
+  - [x] `grep -n 'unknown_type' packages/server/src/ws/handlers/bankCommand.ts`가 exit 1(S10 임시 응답 제거)
+  - [x] `pnpm --filter server test`(커버리지 80% 유지)·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] 공통 가드
+- **Done**: 02764085476499c5d47e535d19db90aff4ee4012
 - **Commit**: `feat(server): 은행 받아를 연결하고 물품 보존을 property로 확인한다`
   ```
   인출은 보관 집합에서 물건을 골라 라이브 소지품에 넣고 owner를 캐릭터로

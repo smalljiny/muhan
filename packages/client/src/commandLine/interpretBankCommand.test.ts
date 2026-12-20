@@ -4,7 +4,11 @@
 import { clientCommandSchema, type ClientCommand } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
 
-import { BANK_LOCAL_REJECT, interpretBankCommand } from './interpretBankCommand.js'
+import {
+  BANK_LOCAL_REJECT,
+  BANK_VAULT_LOCAL_REJECT,
+  interpretBankCommand,
+} from './interpretBankCommand.js'
 import { interpretCommandLine } from './interpretCommandLine.js'
 import { tokenizeCommandLine } from './tokenizeCommandLine.js'
 
@@ -79,11 +83,70 @@ describe('interpretCommandLine — 은행 금화 동사', () => {
       command: { type: 'item:bank', action: 'withdraw', amount: 1 },
     })
   })
+})
 
-  it.each(['보관물', '칼 보관물', '받아', '칼 받아'])(
-    '물품 동사 %j는 아직 passthrough다',
-    (line) => {
-      expect(interpretCommandLine(line)).toStrictEqual({ kind: 'passthrough' })
-    },
-  )
+describe('interpretCommandLine — 은행 물품 동사(보관물·받아)', () => {
+  it.each<[string, ClientCommand]>([
+    // 보관물 — 인자가 없으면 목록(bank.c bank_inv cmnd->num < 2)이다.
+    ['보관물', { type: 'item:bank', action: 'list' }],
+    // `모두`·`모든X`는 drop_all_bank — 서수를 버린다. `모든`·`모든모두`는 필터 없는 전체다.
+    ['모두 보관물', { type: 'item:bank', action: 'store', all: true }],
+    ['모든 보관물', { type: 'item:bank', action: 'store', all: true }],
+    ['모든모두 보관물', { type: 'item:bank', action: 'store', all: true }],
+    ['모든칼 보관물', { type: 'item:bank', action: 'store', all: true, target: '칼' }],
+    ['모든칼 3 보관물', { type: 'item:bank', action: 'store', all: true, target: '칼' }],
+    // 이름 지목 — 서수 1은 생략하고 둘째 이후 인자는 버린다.
+    ['칼 보관물', { type: 'item:bank', action: 'store', target: '칼' }],
+    ['칼 1 보관물', { type: 'item:bank', action: 'store', target: '칼' }],
+    ['칼 2 보관물', { type: 'item:bank', action: 'store', target: '칼', ordinal: 2 }],
+    ['칼 2 방패 보관물', { type: 'item:bank', action: 'store', target: '칼', ordinal: 2 }],
+    // 받아 — 인자가 없으면 target 없이 보내 서버가 "은행으로부터 무엇을 받으시려고요?"를 돌려준다.
+    ['받아', { type: 'item:bank', action: 'retrieve' }],
+    ['모두 받아', { type: 'item:bank', action: 'retrieve', all: true }],
+    ['모든 받아', { type: 'item:bank', action: 'retrieve', all: true }],
+    ['모든칼 받아', { type: 'item:bank', action: 'retrieve', all: true, target: '칼' }],
+    ['칼 받아', { type: 'item:bank', action: 'retrieve', target: '칼' }],
+    ['칼 2 받아', { type: 'item:bank', action: 'retrieve', target: '칼', ordinal: 2 }],
+    ['칼 99 받아', { type: 'item:bank', action: 'retrieve', target: '칼', ordinal: 99 }],
+  ])('%j → 명령', (line, expected) => {
+    expect(interpretCommandLine(line)).toStrictEqual({ kind: 'command', command: expected })
+    expect(clientCommandSchema.safeParse(expected).success).toBe(true)
+  })
+
+  it('이름은 와이어 상한(32자)으로 자른다', () => {
+    const long = '가'.repeat(40)
+    expect(interpretCommandLine(`${long} 보관물`)).toStrictEqual({
+      kind: 'command',
+      command: { type: 'item:bank', action: 'store', target: '가'.repeat(32) },
+    })
+  })
+
+  it.each([
+    // 와이어 서수 범위(1~99) 밖은 보내지 않고 지목 실패 원문으로 끝낸다(bank.c:163·236).
+    ['칼 0 보관물', '당신은 그런것을 갖고 있지 않습니다.'],
+    ['칼 100 보관물', '당신은 그런것을 갖고 있지 않습니다.'],
+    ['칼 -1 보관물', '당신은 그런것을 갖고 있지 않습니다.'],
+    ['칼 0 받아', '그 안에 그런것은 없어요.'],
+    ['칼 100 받아', '그 안에 그런것은 없어요.'],
+  ])('%j는 원문으로 로컬 거부한다', (line, message) => {
+    expect(interpretCommandLine(line)).toStrictEqual({ kind: 'reject', message })
+  })
+
+  it('물품 로컬 거부 문구는 bank.c 원문이다', () => {
+    expect(BANK_VAULT_LOCAL_REJECT).toStrictEqual({
+      storeNotCarried: '당신은 그런것을 갖고 있지 않습니다.',
+      retrieveNotFound: '그 안에 그런것은 없어요.',
+    })
+  })
+
+  it('interpretBankCommand는 bank_inv·output_bank를 보관물·받아로 푼다', () => {
+    expect(interpretBankCommand('bank_inv', tokenizeCommandLine('보관물'))).toStrictEqual({
+      kind: 'command',
+      command: { type: 'item:bank', action: 'list' },
+    })
+    expect(interpretBankCommand('output_bank', tokenizeCommandLine('칼 받아'))).toStrictEqual({
+      kind: 'command',
+      command: { type: 'item:bank', action: 'retrieve', target: '칼' },
+    })
+  })
 })
