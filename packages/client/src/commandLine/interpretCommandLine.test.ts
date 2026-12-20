@@ -93,4 +93,14 @@ describe('interpretCommandLine', () => {
   ])('누구·사용자검색 %j를 info:query 명령으로 해석한다', (line, expected) => {
     expect(interpretCommandLine(line)).toStrictEqual({ kind: 'command', command: expected })
   })
+
+  it.each([
+    ['귀환', { type: 'world:recall' }],
+    ['귀', { type: 'world:recall' }],
+    ['경계', { type: 'world:prepare' }],
+    ['눌러', { type: 'world:push' }],
+    ['밀어', { type: 'world:push' }],
+  ])('이동 확장 동사 %j를 passthrough가 아닌 명령으로 해석한다', (line, expected) => {
+    expect(interpretCommandLine(line)).toStrictEqual({ kind: 'command', command: expected })
+  })
 })

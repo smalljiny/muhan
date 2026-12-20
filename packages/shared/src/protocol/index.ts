@@ -52,6 +52,20 @@ export {
 } from './shopEvents.js'
 export { bankCommandSchema, type BankCommand } from './bankCommands.js'
 export {
+  recallCommandSchema,
+  prepareCommandSchema,
+  pushCommandSchema,
+  type RecallCommand,
+  type PrepareCommand,
+  type PushCommand,
+} from './movementCommands.js'
+export {
+  recalledEventSchema,
+  recallObservedEventSchema,
+  preparedEventSchema,
+  prepareObservedEventSchema,
+} from './movementEvents.js'
+export {
   bankListEventSchema,
   bankObservedEventSchema,
   bankResultEventSchema,

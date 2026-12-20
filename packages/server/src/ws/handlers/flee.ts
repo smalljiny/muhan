@@ -14,6 +14,7 @@ import { relocateOccupant, type TryMoveBaseDeps } from '../../world/tryMove.js'
 import { checkFleeArrival, selectFleeExit } from '../../world/flee.js'
 import { projectRoomView, type RoomViewSources } from '../../world/roomView.js'
 import { composeCharacterFlags } from '../../character/flags.js'
+import { clearPrepareOnArrival } from '../../character/trapPrepare.js'
 import { carryState } from '../../items/carryState.js'
 import type { CombatRegistry } from '../../combat/combatRegistry.js'
 import type { CombatRng } from '../../combat/dice.js'
@@ -60,16 +61,18 @@ function fleeEvent(outcome: FleeOutcome, expLost: number): FleeEvent {
   return { type: 'combat:flee', outcome, expLost }
 }
 
-/** 문서에 반영할 변경 — 잃은 경험치와(도망 성공이면) 도착 방 번호. */
+/** 문서에 반영할 변경 — 잃은 경험치와(도망 성공이면) 도착 방 번호·도착 방(경계 해제 판정, D8). */
 interface FleeChange {
   readonly expLost: number
   readonly currentRoom?: number
+  readonly arrivedRoom?: RoomNode
 }
 
 /**
  * 라이브 엔트리를 **다시 읽어** 변경을 반영한 새 문서를 등록·마킹한다(P12·P13). 재배치 훅(onRoomEntered 등)이
  * 엔트리를 교체했을 수 있으므로 시작 시점 참조를 쓰지 않는다(attack 핸들러 되쓰기 선례). 전투상태가 등록돼
  * 있으면 hp·mp를 얹는다 — 도망은 항상 전투 중이라, 얹지 않으면 flush 스냅샷·stats가 전투 전 HP로 되돌아간다.
+ * 도착 방(`arrivedRoom`)이 있으면 같은 문서에서 그 방 함정 번호로 경계를 끈다(D8) — register·마킹 횟수는 그대로다.
  * 재조회 실패면 undefined(조립 오류, 호출자가 internal로 격리)다.
  */
 function persistChange(
@@ -81,12 +84,14 @@ function persistChange(
   if (relive === undefined) return undefined
   const state = deps.combatRegistry.get(characterId)
   const base = state === undefined ? relive.character : applyVitals(relive.character, state)
-  const character: Character = {
+  const moved: Character = {
     ...base,
     // 시작 시점 경험치로 계산한 손실을 재조회 문서에 반영한다. 사이에 훅이 경험치를 바꿨어도 음수가 되지 않게 막는다.
     experience: Math.max(0, base.experience - change.expLost),
     currentRoom: change.currentRoom ?? base.currentRoom,
   }
+  const character =
+    change.arrivedRoom === undefined ? moved : clearPrepareOnArrival(moved, change.arrivedRoom)
   deps.liveRegistry.register({ ...relive, character })
   deps.markCharacterDirty(characterId, character)
   return character
@@ -143,6 +148,7 @@ function respondFled(deps: FleeHandlerDeps, flight: Flight, route: FleeRoute): F
   const updated = persistChange(deps, flight.characterId, {
     expLost: flight.expLost,
     currentRoom: targetRoom.roomId,
+    arrivedRoom: targetRoom,
   })
   // 재조회 실패는 재배치 훅이 라이브 엔트리를 지운 조립 오류에서만 생긴다. 점유 이동·방송은 이미 끝났고
   // 되돌리지 않는다 — 이때 문서 위치는 출발 방으로 남는다(조립 오류 한정의 알려진 한계).
@@ -227,7 +233,8 @@ export function runFlee(deps: FleeHandlerDeps, characterId: string, now: number)
  *   8. 대상 방 레벨(command7.c:117)·정원(:125) — `checkFleeArrival`. dangling도 되돌아옴이다(D16).
  *      손실은 되돌아와도 유지되고, 잃었을 때만 반영·마킹·stats를 낸다.
  *   9. 방 이동 — `relocateOccupant`(이동과 공유하는 재배치). 방 추적(RPTRAK)은 기록하지 않는다(D8).
- *      도착 후 함정 발동(`check_traps`, :131)은 이동 경로와 마찬가지로 이식하지 않았다.
+ *      도착 후 함정 발동(`check_traps`, :131)은 이동 경로와 마찬가지로 이식하지 않았고, 그 가운데 경계(PPREPA)
+ *      해제만 반영 문서에 옮긴다(D8 — 도착 방 trap 0·1~7이면 끈다, 되돌아옴은 유지).
  *   후보 필터는 원본 루프의 조건(닫힘·등반·무소지·성별·비행·투명·비밀·NOSEE·시간·경비)을 모두 적용한다.
  *
  * ## 실행 코어 공유

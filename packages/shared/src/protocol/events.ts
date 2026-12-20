@@ -46,6 +46,12 @@ import { itemConsumedEventSchema } from './itemUseEvents.js'
 import { doorObservedEventSchema, doorResultEventSchema } from './doorEvents.js'
 import { fellEventSchema, fellObservedEventSchema } from './fallEvents.js'
 import {
+  preparedEventSchema,
+  prepareObservedEventSchema,
+  recalledEventSchema,
+  recallObservedEventSchema,
+} from './movementEvents.js'
+import {
   pvpAttackedEventSchema,
   pvpObservedEventSchema,
   pvpReceivedEventSchema,
@@ -546,6 +552,11 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   bankListEventSchema,
   bankResultEventSchema,
   bankObservedEventSchema,
+  // 귀환·경계 본인·관찰자 통지(v45, movement-command-extensions D10) — 수신 범위는 movementEvents.ts 머리말이 담당한다.
+  recalledEventSchema,
+  recallObservedEventSchema,
+  preparedEventSchema,
+  prepareObservedEventSchema,
   // 몬스터 상점 선택 목록·본인 구입 결과·관찰자 통지(v34, monster-shop-purchase D3) — 수신 범위는
   // merchantEvents.ts 머리말이 담당한다.
   merchantListEventSchema,

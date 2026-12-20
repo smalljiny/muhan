@@ -154,6 +154,15 @@ export const characterSchema = z.strictObject({
     })
     .nullable()
     .optional(),
+  // PPREPA 경계 — 함정 주의 상태(active)와 다음 경계 가능 시각(readyAt, 오라클 LT_PREPA)을 한 엔트리에 담는다.
+  // 끄기는 키 삭제가 아니라 `active: false` 대입이다. 키 부재·null = 꺼짐·대기 없음(hidden D2·D3 선례).
+  trapPrepare: z
+    .strictObject({
+      active: z.boolean(), // 함정 주의 중
+      readyAt: z.int().min(0), // 다음 경계 가능 틱
+    })
+    .nullable()
+    .optional(),
   // PDMINV(10) DM 투명.
   dmInvisible: z.boolean().optional(),
   // PCHAOS(28) 혼돈.

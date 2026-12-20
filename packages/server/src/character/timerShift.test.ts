@@ -248,6 +248,54 @@ describe('shiftCharacterTimers', () => {
     })
   })
 
+  describe('trapPrepare', () => {
+    it.each([true, false])('active %s — active는 두고 readyAt만 민다', (active) => {
+      const character = makeCharacter({ trapPrepare: { active, readyAt: 1_015 } })
+
+      const result = shiftCharacterTimers(character, 1_000)
+
+      expect(result.trapPrepare).toEqual({ active, readyAt: 2_015 })
+    })
+
+    it('null이면 null을 유지한다', () => {
+      const character = makeCharacter({ trapPrepare: null })
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect(result.trapPrepare).toBeNull()
+    })
+
+    it('키가 없으면 결과에도 키를 만들지 않는다', () => {
+      const character = makeCharacter()
+      expect('trapPrepare' in character).toBe(false)
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect('trapPrepare' in result).toBe(false)
+    })
+
+    it('입력을 바꾸지 않고 새 참조를 돌려준다', () => {
+      const character = makeCharacter({ trapPrepare: { active: true, readyAt: 1_015 } })
+      const before = structuredClone(character)
+
+      const result = shiftCharacterTimers(character, 1_000)
+
+      expect(character).toEqual(before)
+      expect(result.trapPrepare).not.toBe(character.trapPrepare)
+    })
+
+    it('센티널을 넘는 결과를 INDEFINITE_UNTIL - 1로 자른다(스키마 z.int() 보존)', () => {
+      const character = makeCharacter({
+        trapPrepare: { active: false, readyAt: INDEFINITE_UNTIL - 10 },
+      })
+
+      const result = shiftCharacterTimers(character, DELTA)
+
+      expect(result.trapPrepare).toEqual({ active: false, readyAt: INDEFINITE_UNTIL - 1 })
+      expect(() => characterSchema.parse(result)).not.toThrow()
+    })
+  })
+
   it('이미 만료된 엔트리(until < lastSeenTick)도 똑같이 민다(D7)', () => {
     const character = makeCharacter({
       lastSeenTick: LAST_SEEN,

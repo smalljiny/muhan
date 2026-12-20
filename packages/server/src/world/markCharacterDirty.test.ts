@@ -219,6 +219,40 @@ describe('createMarkCharacterDirty', () => {
     })
   })
 
+  describe('trapPrepare 스냅샷 복사 (PPREPA 경계)', () => {
+    it('키가 없으면 스냅샷에도 키가 없다', () => {
+      const h = harness()
+
+      h.markCharacterDirty('char-1', makeCharacter())
+
+      expect('trapPrepare' in h.snapshot()).toBe(false)
+    })
+
+    it('null이면 스냅샷 값도 null이다', () => {
+      const h = harness()
+
+      h.markCharacterDirty('char-1', makeCharacter({ trapPrepare: null }))
+
+      expect(h.snapshot().trapPrepare).toBeNull()
+    })
+
+    it('객체는 값 보존 + 별개 참조이고 라이브 변이가 스냅샷에 새지 않는다', () => {
+      const h = harness()
+      const trapPrepare = { active: true, readyAt: 1_015 }
+
+      h.markCharacterDirty('char-1', makeCharacter({ trapPrepare }))
+      const snap = h.snapshot()
+
+      expect(snap.trapPrepare).toEqual({ active: true, readyAt: 1_015 })
+      expect(snap.trapPrepare).not.toBe(trapPrepare)
+
+      trapPrepare.active = false
+      trapPrepare.readyAt = 9_999
+
+      expect(snap.trapPrepare).toEqual({ active: true, readyAt: 1_015 })
+    })
+  })
+
   describe('dailyUses 별칭 격리 — 컨테이너 + fullHeal 엔트리 복사', () => {
     it('마킹 뒤 라이브 dailyUses.fullHeal.cur를 바꿔도 스냅샷 값은 그대로다', () => {
       const h = harness()
@@ -459,6 +493,7 @@ describe('createMarkCharacterDirty', () => {
         'stats',
         'status',
         'statusEffects',
+        'trapPrepare',
         'upDmg',
         'weapon',
         'wimpy',

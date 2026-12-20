@@ -123,7 +123,7 @@ WsClientSnapshot
 
 ### 광원·실명 게이트 (#129)
 
-원본 `display_rom`(`room.c:520-547`)처럼 투영기(`createRoomViewProjector`)가 관찰자마다 시야를 판정한다. 판정은 `world/roomSight.ts`의 순수 함수(`isRoomDark`·`hasLight`·`judgeSight`)이고, 입력은 `RoomViewSources`(이름·flags·시야 특성 리졸버와 게임 시각, `ws/roomViewSources.ts`가 1회 조립)다. 모든 방 뷰 생산자(진입·이동·도망·봐·몬스터 사망·줍기·버리기·방 변화 통지 등)가 같은 투영기를 쓰므로 같은 판정을 받는다.
+원본 `display_rom`(`room.c:520-547`)처럼 투영기(`createRoomViewProjector`)가 관찰자마다 시야를 판정한다. 판정은 `world/roomSight.ts`의 순수 함수(`isRoomDark`·`hasLight`·`judgeSight`)이고, 입력은 `RoomViewSources`(이름·flags·시야 특성 리졸버와 게임 시각, `ws/roomViewSources.ts`가 1회 조립)다. 모든 방 뷰 생산자(진입·이동·도망·귀환·봐·몬스터 사망·줍기·버리기·방 변화 통지 등)가 같은 투영기를 쓰므로 같은 판정을 받는다.
 
 판정 순서(첫 일치에서 멈춘다):
 

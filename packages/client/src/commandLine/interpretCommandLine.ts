@@ -9,6 +9,7 @@ import { interpretInfoCommand } from './interpretInfoCommand.js'
 import { interpretItemCommand } from './interpretItemCommand.js'
 import { interpretItemUseCommand } from './interpretItemUseCommand.js'
 import { interpretMerchantCommand } from './interpretMerchantCommand.js'
+import { interpretMovementCommand } from './interpretMovementCommand.js'
 import { interpretShopCommand } from './interpretShopCommand.js'
 import { interpretTeachCommand } from './interpretTeachCommand.js'
 import { resolveVerb } from './resolveVerb.js'
@@ -54,6 +55,9 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['withdraw', (parsed) => interpretBankCommand('withdraw', parsed)],
   ['bank_inv', (parsed) => interpretBankCommand('bank_inv', parsed)],
   ['output_bank', (parsed) => interpretBankCommand('output_bank', parsed)],
+  ['return_square', (parsed) => interpretMovementCommand('return_square', parsed)],
+  ['prepare', (parsed) => interpretMovementCommand('prepare', parsed)],
+  ['special', (parsed) => interpretMovementCommand('special', parsed)],
 ])
 
 const PASSTHROUGH: CommandLineInterpretation = { kind: 'passthrough' }

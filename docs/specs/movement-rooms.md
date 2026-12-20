@@ -30,6 +30,11 @@ E4-1a 런타임 뼈대(1Hz `WorldClock`·타이머 주입 확장 지점(seam)·g
 | `findExit` | `packages/server/src/world/findExit.ts` | 문 명령의 출구 이름 접두·서수 해석(오라클 `find_ext`) |
 | `checkRoomExits` | `packages/server/src/world/checkExits.ts` | 방 입장 시 그 방 출구의 자동 재잠금/재닫힘(순수 함수) |
 | `createRoomChannelAdapter` | `packages/server/src/ws/roomChannelAdapter.ts` | `ChannelPort` 실 구현 — 방 멤버 동기 fan-out |
+| `judgeRecall`·`RECALL_ROOM_ID` | `packages/server/src/world/recall.ts` | 귀환 순수 판정(전투 → 광장 → 도력 박탈 여부)과 목적지 1001 |
+| `judgePrepare`·`prepareInterval`·`clearsPrepareOnArrival` | `packages/server/src/world/trapPrepare.ts` | 경계 판정(이미 경계 → 대기)·대기 간격·도착 해제 함정 번호 규칙(순수) |
+| `clearPrepareOnArrival`·`setTrapPrepare` | `packages/server/src/character/trapPrepare.ts` | 캐릭터 문서 `trapPrepare`의 불변 갱신 |
+| `createRecallHandler`·`createPrepareHandler`·`createPushHandler` | `packages/server/src/ws/handlers/recall.ts`·`prepare.ts`·`push.ts` | `world:recall`·`world:prepare`·`world:push` 핸들러(조립은 `ws/movementCommandDeps.ts`) |
+| `notifyRecallObserved`·`notifyPrepareObserved` | `packages/server/src/ws/handlers/movementObservers.ts` | 귀환·경계 관찰자 통지(PDMINV·투명 판정) |
 
 ### 그래프 타입 (`shared/worldGraph.ts`)
 
@@ -55,6 +60,7 @@ export type RoomNode = {
   lolevel?: number        // 방 레벨 하한(원본 room.lolevel). 0은 제한 없음. 불변
   hilevel?: number        // 방 레벨 상한(원본 room.hilevel). 0은 제한 없음. 불변
   special?: number        // 방 special 번호(원본 room.special). 패거리 전용·결혼 게이트가 대조. 불변
+  trap?: number           // 방 함정 번호(원본 room.trap). 0은 함정 없음. 경계 도착 해제가 대조. 불변
 }
 
 export type DirectionHints = { cardinal: ExitEdge[]; other: ExitEdge[] }
@@ -64,6 +70,8 @@ export function getDirectionHints(room: RoomNode): DirectionHints
 **가변성 경계** (프로젝트 CRITICAL immutability 규칙의 의도된 carve-out): 라이브 가변은 `RoomNode.occupants`(점유자 Set)와 `ExitEdge.flags`·`ExitEdge.ltime`(문 상태머신)뿐이다. 정적 로드 필드 전부와 `RoomNode.flags`(64비트 방 flags)는 불변이다. 방 flags(불변)와 출구 flags(가변 문 상태)를 혼동하지 않는다.
 
 `lolevel`·`hilevel`·`special`은 타입상 선택 필드지만 `loadWorldGraph`가 항상 채운다(`rooms.json`의 값, 없으면 0). 소비자(`levelGate`·`checkFleeArrival`·`familyOnlyGate`·`marriageGate`)는 `?? 0`으로 읽어 필드가 없는 손수 만든 노드도 "제한 없음"으로 다룬다. 기준 데이터에서 `lolevel > 0`인 방은 37곳, `hilevel > 0`인 방은 2곳이다.
+
+`trap`도 같은 규칙이다 — `loadWorldGraph`가 `rooms.json`의 `trap`(없으면 0)을 채우고 소비자(`clearPrepareOnArrival`)는 `?? 0`으로 읽는다. 기준 데이터의 함정 방은 32곳이다(1(구덩이) 17, 2 4, 3 5, 5 1, 7 4, 49 1 — 49는 `3601 혼돈의 땅 입구`의 정의 없는 값). 지금 읽는 곳은 경계 도착 해제(아래 §경계와 도착 해제)뿐이고, 함정 발동은 이식하지 않았다(§제약사항).
 
 `getDirectionHints`는 노드 필드로 인스턴스를 생성하지 않는 on-demand 파생 조회다. 출구를 기본 6방향(`동/서/남/북/위/밑`)과 그 외(명명·대각·밖)로 분류한다. 무한 월드에는 좌표(x/y/z)가 없어 좌표를 합성하지 않는다.
 
@@ -238,6 +246,53 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 
 **시간 게이트**는 게임시각(`currentHour`, 0~23)으로 strict 비교한다 — `XNGHTO`(야간전용)는 `6<t<20`에 거부(t=6·20 통과), `XDAYON`(주간전용)은 `t<6 || t>20`에 거부. **정원 게이트**는 알려진 근사다 — 원본은 가시 플레이어 수(`PINVIS` 제외)로 판정하나 여기서는 `occupants.size` 전 카운트로 근사한다(E5 가시성 필터 도입 후 정정).
 
+### 귀환 (`world/recall.ts`·`ws/handlers/recall.ts`)
+
+`world:recall`(`귀환`·`귀`)은 오라클 `return_square`(`command1.c:766-818`)를 옮긴다. 이동 게이트·`check_traps`를 타지 않고 대기시간·비용이 없다. `createRecallHandler` 순서:
+
+1. `now`를 1회 읽고 라이브 엔트리·출발 방을 해석한다. 없으면 `error{internal}`.
+2. `judgeRecall({ fighting: isFightingInRoom(source, id), roomId, level, classId })` — 원본 순서대로 전투 중이면 `당신은 싸우고 있는 중입니다!!`, 이미 1001이면 `당신은 이미 광장에 와 있습니다!`를 `error{rule_rejected}`로 거부한다. 원본 3단계 그룹 게이트(`command1.c:787-796`)는 두지 않는다 — 포트에 그룹 상태가 없다. 그룹을 이식하는 토픽이 이 자리에 넣는다.
+3. 목적지 `resolveRoom(1001)`. 없으면 어떤 상태도 바꾸기 전에 `error{internal}`이다(원본은 로드 실패를 검사하지 않는다).
+4. `level > 20 && class < INVINCIBLE`이면 도력을 빼앗는다. 라이브 엔트리를 다시 읽어 전투상태 hp·mp를 얹고 `mpCurrent: 0`으로 바꾼 문서를 `commitRefreshedCharacter`로 확정한다. 세션 중 mp의 기준 상태는 전투상태라 문서만 바꾸면 다음 flush가 옛 mp로 덮는다.
+5. 출발 방 관찰자에게 `world:recallObserved{vanished}`("님이 갑자기 사라집니다!").
+6. `relocateOccupant(tryMoveDeps, source, plaza, actor, { exitless: true })` — 출구 없는 재배치(초인의 돌 선례). 출발 방 `exited`, 도착 방 `entered`(announce는 PDMINV·PHIDDN 억제), 활성화·상주 리스폰·문 재닫힘 훅이 돈다. `entered`의 "님이 도착하였습니다."가 원본 8단계(`add_ply_rom`)다.
+7. 도착 방 관찰자에게 `world:recallObserved{appeared}`("님이 갑자기 자욱한 연기와 함께 나타났습니다!").
+8. 라이브 엔트리를 **다시 읽어** `currentRoom = 1001` 새 문서를 register·마킹한다(재배치 훅이 엔트리를 교체했을 수 있다 — 도망 선례). 재조회가 실패하면 `error{internal}`이고 점유 이동·방송은 되돌리지 않는다(조립 오류 한정).
+9. 반환은 `world:recalled{mpDrained}` → (박탈이면) `character:stats` → `world:room`(1001, 시야 게이트 포함)이다.
+
+관찰 통지(5·7)는 행위자 flags에 PDMINV가 있으면 보내지 않는다(원본 `command1.c:808,816`). 투명(PINVIS) 행위자는 PDINVI가 없는 관찰자에게 보내지 않고(원본 "누군가" 마스킹 대신 노출만 막는다), 은신(PHIDDN) 행위자는 원본대로 보낸다 — 숨은 사람도 이름이 알려진다. 행위자 flags는 1단계 시각으로 1회 합성한 값을 두 통지가 함께 쓴다. 귀환은 은신·투명을 풀지 않고 `trapPrepare`도 건드리지 않는다(원본 귀환은 `check_traps`를 부르지 않는다).
+
+목적지는 항상 1001이다. 원본 PFRTUN(패거리 귀환, `3300 + 패거리 번호`) 분기는 이식하지 않았다 — 포트에 PFRTUN 표현과 writer가 없다. `설정·해제 패거리귀환`을 연결하는 토픽이 writer와 함께 넣는다. 경험치 감소는 원본에서 주석 처리돼 있어 없다.
+
+### 경계와 도착 해제 (`world/trapPrepare.ts`·`ws/handlers/prepare.ts`)
+
+`world:prepare`(`경계`)는 오라클 `prepare()`(`command9.c:439-472`)를 옮긴다. 원본 PPREPA(24)와 대기시간 `LT_PREPA`는 캐릭터 문서 `trapPrepare: { active, readyAt } | null` 하나에 담는다([character-flags.md](character-flags.md) §경계 영속 필드 `trapPrepare`). `createPrepareHandler` 순서:
+
+1. `now` 1회 → 라이브 엔트리·방 해석. 없으면 `error{internal}`이고 대기를 소모하지 않는다.
+2. `judgePrepare(trapPrepare, now)` — `active`면 `당신은 이미 함정들을 주의하고 있습니다.`, `now < readyAt`이면 `pleaseWaitMessage(readyAt - now)`를 `error{rule_rejected}`로 거부한다. 이미 경계 중이면 대기 중이어도 경계 문구가 먼저다. `now == readyAt`은 통과다.
+3. flags를 1회 합성하고 `trapPrepare = { active: !PBLIND, readyAt: now + prepareInterval(class) }`(DM 0초, 그 밖 15초)를 register·마킹한다. 실명이면 대기를 쓰고 두 문구를 내되 `active`를 켜지 않는다(원본 :467-469).
+4. 관찰자에게 `world:prepareObserved`("님이 함정을 조심하며 갑니다."). 투명 행위자는 PDINVI 없는 관찰자에게 보내지 않는다. PDMINV는 보지 않는다(원본 :465).
+5. 반환 `world:prepared`.
+
+**도착 해제** — 원본 `check_traps`(`room.c:772-`)의 PPREPA 해제 규칙만 옮겼다. `clearPrepareOnArrival(character, arrivedRoom)`은 경계 중이고 `clearsPrepareOnArrival(room.trap ?? 0)`이 참이면(`trap`이 0 또는 1~7) `active: false`로 바꾼 새 문서를, 아니면 같은 참조를 돌려준다. 그 밖의 함정 번호(기준 데이터의 49)는 원본 `default: return`처럼 끄지 않는다. `readyAt`은 해제와 무관하게 남는다. 호출 지점은 원본 `check_traps` 호출 지점 중 포트에 있는 둘이다.
+
+- **이동 성공** — `ws/handlers/move.ts` 성공 경로가 `currentRoom`을 갱신한 문서에 적용한다. 바뀌면 새 문서를 register하고, 마킹은 어느 쪽이든 1회다. 거부·등반 부상(`fell`)으로 멈춘 경우는 도착이 아니라 부르지 않는다.
+- **도망 통과** — `ws/handlers/flee.ts` `persistChange`가 `currentRoom`을 반영한 같은 문서에 적용한다. 되돌아옴(`bounced`)은 부르지 않는다.
+
+귀환·초인의 돌·사망 부활 재배치는 원본처럼 끄지 않는다. 함정 발동 굴림은 없다(§제약사항). PPREPA는 `composeCharacterFlags`에 합성하지 않는다 — 읽는 소비자가 없다.
+
+### 눌러 (`ws/handlers/push.ts`)
+
+`world:push`(`눌러`·`밀어`)는 원본 `special_cmd(ply, SP_COMBO, cmnd)`(`special1.c:91-117`) → `special_obj`(`special1.c:24-84`)를 옮긴다. `createPushHandler` 순서:
+
+1. `target`이 없으면 `무얼 누릅니까?`(라이브 해석보다 먼저 — 원본 `cmnd->num < 2`).
+2. 라이브 엔트리·현재 방 해석(없으면 `error{internal}`), flags 1회 합성.
+3. 지목 — `resolveCarriedObject`(미착용 → 착용 2단) → 없으면 `resolveRoomItem`(OINVIS는 PDINVI 없으면 미해석). 못 찾으면 `그같은 물건이 없습니다.`.
+4. `special !== SP_COMBO(2)`이면 `무얼 하려고 하는데요?.`.
+5. SP_COMBO면 조합 자물쇠(`combo_box`)를 이식하지 않고 `logger.error` + `error{internal}`로 격리한다.
+
+거부는 모두 `error{rule_rejected, 원문}`이고 성공 이벤트가 없다. 문서를 바꾸지 않고 은신·투명 해제와 관찰자 통지가 없다. **SP_COMBO 격리** — SP_COMBO 물건(`objects.json` 30종)은 템플릿에만 있고 `rooms.json` 바닥·`creatures.json` carry에 인스턴스가 0개라 5단계는 도달하지 않는다. `world/spCombo.realData.test.ts`가 이 사실을 고정하고, 인스턴스가 생기면 테스트가 깨지고 로그로 드러난다. 조합 자물쇠는 상주 아이템(`perm_obj`) 적재나 DM 생성으로 인스턴스가 생길 때 이식한다.
+
 ### 문 상태머신 (`door.ts`)
 
 문은 별도 엔티티가 아니라 출구 플래그 조합이다. 상태 2비트(`XCLOSD=3`·`XLOCKD=2`)와 능력 3비트(`XCLOSS=5`·`XLOCKS=4`·`XUNPCK=6`)로 상태머신을 이룬다. `hasFlag`/`setFlag`/`clearFlag`가 원본 `F_ISSET`(`flags[f/8] & (1<<(f%8))`)를 이식한다.
@@ -336,7 +391,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 - **dangling 1b와 은신 단계 순서(known-divergence)** — 원본은 dangling 출구를 은신 분기 뒤(`command2.c:499-503`)에서 실패시킨다. 포트는 출발 측 게이트 1b에서 거부하므로 굴림이 없고 은신이 유지된다.
 - **flag 52 latent bug 미재현** — A4 §8이 경고한 `F_ISSET(ext, 52)` 경계 밖 접근(비트 52는 4바이트 출구 flags 범위 밖 → ltime 침범)은 어떤 게이트·flee 로직도 읽지 않는다. 그 뒤의 `mrand(1,5) < 2` 굴림도 없다.
 - **dangling 1b 순서(known-divergence)** — 포트 게이트 순서는 dangling(1b)이 맨 앞이라, dangling 출구에서 전투·경비 조건이 겹쳐도 dangling 문구가 먼저 나온다. 오라클은 전투·경비를 먼저 본다.
-- **도망 후 함정 미이식** — 도착 후 `check_traps`(command7.c:131)를 이식하지 않는다. 이동 경로도 함정을 이식하지 않았다(A4 §5 범위 밖). 방 추적(`RPTRAK`)도 기록하지 않는다.
+- **도망 후 함정 미이식** — 도착 후 `check_traps`(command7.c:131)를 이식하지 않는다. 이동 경로도 함정을 이식하지 않았다(A4 §5 범위 밖). 방 추적(`RPTRAK`)도 기록하지 않는다. 예외로 `check_traps`의 PPREPA(경계) 해제 규칙만 이동 성공·도망 통과 도착에 이식했다(위 §경계와 도착 해제). 함정 굴림·피해·경보는 함정 발동 토픽 몫이다.
 - **도망 시 `PHIDDN` 해제** — 출구가 정해지면(레벨·정원 되돌아옴 판정 앞) `releaseStealth`로 도망자의 은신을 푼다(`command7.c:95`와 같다). 해제는 `revealed`를 같은 방 관찰자에게 보낸다([character-flags.md](character-flags.md) §은신 라이브 작성자와 해제 지점).
 - **되돌아옴(`bounced`) 방송 없음** — 오라클은 출발 방에 "도망을 갑니다"를, 되돌아오면 대상 방에 도착을 방송하지만 포트는 둘 다 하지 않는다. 실제 이동이 없어 재현하면 `world:presence`가 점유자 목록과 어긋난다.
 - **도망 연타 대기 없음** — 오라클의 도망 대기 검사(`t < MAX(LT_ATTCK.ltime, LT_SPELL.ltime)`)는 과거 시각 비교라 죽은 분기라서 이식하지 않는다. 연타는 계정별 인바운드 프레임 한도만 받는다.
@@ -375,3 +430,19 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 | 사망 송신 순서: `applyFall`은 hp·관찰자 통지만 하고, 핸들러가 `world:fell{died}`를 `sendToCharacter`로 먼저 push한 뒤 사망 통지를 실행하고 반환하지 않는다 | 반환 이벤트는 핸들러 종료 뒤 송신되어 push된 사망 통지보다 늦는다. 반환값으로 보내려면 사망 통지를 핸들러 밖으로 미루는 새 지연 경로가 필요하다. 이 방식은 핸들러 한 곳만 바꾸고, 사망 seam이 tryMove가 중단된 뒤에 불려 부활 이동(점유 재배치)이 tryMove의 출발 방 처리와 겹치지 않는다 |
 | hp 출처·동기화: `PlayerCombatState.hpCurrent`를 읽고 부상도 in-place로 깎은 뒤 `applyVitals`로 라이브 문서에 되쓴다. 전투상태가 없으면 등반 판정이 걸리는 이동만 `error{internal}`이고 그 밖의 이동은 영향 없다 | health-pulse가 전투상태를 입력으로 삼고 결과를 전투상태에 먼저 쓴 뒤 문서로 되쓴다. 라이브 문서만 깎으면 다음 pulse·전투가 전투상태 값으로 덮어 피해가 사라진다. 전투상태는 place/release가 라이브 엔트리와 짝으로 관리하므로 없는 것은 불변식 위반이고, 새로 만들지 않는 선례(`refreshCombatState`)를 따른다 |
 | 의존 조립 위치: `ws/moveWiring.ts` `createMoveDeps`가 `attackDeps`에서 `fall` 의존을 합성하고 `liveWorldWiring`은 타입만 쓴다 | `liveWorldWiring`의 이동 의존이 사망 seam보다 먼저 만들어진다. 도망 의존 합성(`fleeWiring`)과 같은 방식이다 |
+| 눌러의 조합 자물쇠: 이식하지 않는다. 인자·지목·비 SP_COMBO 거부까지만 옮기고, SP_COMBO를 지목하면 `error{internal}` + 로그로 격리한다. 실데이터 테스트가 인스턴스 0개를 고정한다 | SP_COMBO 인스턴스가 원본 as-shipped(`perm_obj` 포함)와 포트 어디에도 없다. `combo_box`는 세션 버퍼·HP 피해와 사망·출구 잠금 해제를 함께 건드려 도달 불가 코드치고 크다. 조용한 무시 대신 internal로 두어 데이터가 바뀌면 바로 드러난다 |
+| 귀환 목적지: 항상 1001이다. PFRTUN 분기(`3300 + 패거리 번호`)는 `설정·해제 패거리귀환`을 연결하는 토픽이 writer와 함께 넣는다 | 포트에 PFRTUN 표현과 writer가 없어 분기가 도달하지 않는다. writer 없이 필드만 만들면 테스트가 픽스처로만 가능하다 |
+| 귀환 그룹 게이트: 판정 단계를 두지 않고 `world/recall.ts` 주석에 원본 단계와 이유를 적는다. 그룹(`따라`·`그룹`)을 이식하는 토픽이 이 자리에 넣는다 | 포트에 그룹 상태가 없다. 항상 거짓인 술어를 두면 그룹 토픽이 이 자리를 놓쳐도 테스트가 통과한다 |
+| 귀환 이동과 관찰 문구: 재배치는 `relocateOccupant` 출구 없는 문맥이다. 원본 문구는 관찰 이벤트 `world:recallObserved{vanished\|appeared}`로 보내고 presence에 새 변화 종류를 만들지 않는다 | presence 스키마는 점유자 목록 갱신의 단일 경로이고 변화 종류를 늘리면 클라이언트 목록 로직·은신 수신 규칙을 함께 고쳐야 한다. 원본도 목록 변화와 귀환 문구를 따로 낸다 |
+| 관찰 통지 가시성: 귀환 두 문구는 PDMINV면 보내지 않는다. 경계 문구는 PDMINV를 보지 않는다. 투명 행위자는 PDINVI가 없는 관찰자에게 보내지 않는다. 은신 행위자는 원본처럼 보낸다 | 원본 판정 그대로다(`command1.c:808,816`, `command9.c:465`). 투명 생략은 원본 "누군가" 마스킹 대신 노출만 막는 선례, 은신 노출은 원본 우선 선례다 |
+| 도력 박탈 반영: 재배치 전에 전투상태 hp·mp를 얹은 문서의 `mpCurrent`를 0으로 바꿔 `commitRefreshedCharacter`로 확정하고 `character:stats`를 보낸다 | 세션 중 mp의 기준 상태는 전투상태라 문서만 바꾸면 다음 flush가 옛 mp로 덮는다. 원본 순서(박탈 문구 → 귀환 문구 → 이동)를 지킨다 |
+| 경계 상태 영속: 캐릭터 문서 optional 필드 `trapPrepare: { active, readyAt } \| null`에 플래그와 대기를 함께 담고 `timerShift`가 `readyAt`을 민다 | 원본은 PPREPA와 `lasttime`을 저장하고 로그인 때 민다(`player.c:121-125`). 효과·대기를 한 엔트리에 담는 것은 `upDmg` 선례다. 비영속 저장소는 세션 종결 정리를 라이브 월드 조립에 더해야 한다 |
+| 경계 해제 지점: 원본 `check_traps`의 PPREPA 해제 규칙만 이동 성공·도망 통과 도착에 이식한다(도착 방 `trap`이 0 또는 1~7이면 끔). 귀환·초인의 돌·부활은 끄지 않는다 | 해제하지 않으면 한 번 경계한 뒤 영구히 "이미 주의하고 있습니다"가 된다. 원본 호출 지점과 정의 없는 값(49)의 비해제까지 맞춘다. `trap`은 rooms.json에 값이 있어 변환기 변경이 없다 |
+| PPREPA 합성: `composeCharacterFlags`에 PPREPA를 넣지 않는다 | 읽는 소비자가 없다(함정 발동·DM 상태 표시 미이식). 필요해지면 `trapPrepare.active`에서 합성을 더한다 |
+| 귀환·경계·눌러 와이어 형태: 명령 3개와 이벤트 4개를 `movementCommands.ts`·`movementEvents.ts`에 두고 union에 등록한다. 거부는 모두 `error{rule_rejected, 원문}`이고 눌러는 성공 이벤트가 없다 | `commands.ts`·`events.ts`가 상한(800)에 가깝다. 숨어와 같은 명령·본인·관찰자 구조다. 눌러의 도달 가능한 결과는 거부뿐이다 |
+| `PROTOCOL_VERSION`: 45로 올린다 | 귀환·경계·눌러 명령과 관찰 이벤트를 모르는 클라이언트를 핸드셰이크에서 막는다 |
+| 귀환·경계·눌러 조립 위치: deps는 `ws/movementCommandDeps.ts`의 `assemble*`가 기존 인스턴스를 참조 그대로 실어 만들고 `commandRegistryDeps.ts`가 부른다. 라이브 월드 조립·세션 FSM 모듈은 바꾸지 않는다 | 문·상점·은행 선례이고, 새 원재료(굴림·저장소)가 없어 조립이 참조 복사로 끝난다 |
+| 귀환·경계·눌러 클라이언트 입력: 명령 입력란 해석만 더하고 버튼·폼은 더하지 않는다 | 세 명령 모두 인자가 없거나 지목 하나라 입력란으로 충분하다 |
+| 눌러 지목 규칙: `resolveCarriedObject`(미착용 → 착용) 뒤 `resolveRoomItem`을 쓴다. 서수가 와이어 범위 밖이면 클라이언트가 "그같은 물건이 없습니다."로 로컬 거부한다 | 원본 `special_obj` 지목(`special1.c:37-58`)이 연구의 2단 탐색 + 방 바닥과 같다 |
+| 귀환 목적지 미해석: 1001이 그래프에 없으면 어떤 상태도 바꾸기 전에 `error{internal}`을 돌려준다 | 원본은 로드 실패를 검사하지 않아 정의되지 않은 동작이다. 조립 오류로 보고 격리한다 |
+| 경계와 실명: 실명이면 대기를 쓰고 두 문구를 내되 `active`를 켜지 않는다 | 원본 순서(`command9.c:461-469`)가 그렇다. 실명은 `composeCharacterFlags`의 PBLIND로 판정한다 |

@@ -75,6 +75,7 @@ describe('createMoveHandler — 도착 방 시야 게이트', () => {
           character: makeCharacter({ _id: 'me', currentRoom: 100 }),
           inventory: [],
         })),
+        register: vi.fn(),
       },
       tryMoveDeps,
       markCharacterDirty: vi.fn(),

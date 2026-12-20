@@ -593,3 +593,100 @@ describe('createFleeHandler — 은신 해제', () => {
     )
   })
 })
+
+describe('createFleeHandler — 도착 방 경계 해제(D8)', () => {
+  const PREPARING = { active: true, readyAt: 65 } as const
+
+  it('도망 통과로 trap 0 방에 도착하면 같은 반영 문서에서 경계를 끄고 register·마킹은 1회씩이다', () => {
+    const h = setup({
+      rooms: [sourceRoom(), targetRoom({ trap: 0 })],
+      character: { trapPrepare: PREPARING },
+      rolls: [1],
+    })
+
+    const events = h.run()
+
+    expect(events.map((e) => e.type)).toEqual(['combat:flee', 'world:room'])
+    expect(h.registry.get(ME)?.character).toMatchObject({
+      currentRoom: TARGET,
+      trapPrepare: { active: false, readyAt: 65 },
+    })
+    expect(h.register).toHaveBeenCalledTimes(1)
+    expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)
+    expect(h.markCharacterDirty.mock.calls[0]?.[1]).toMatchObject({
+      currentRoom: TARGET,
+      trapPrepare: { active: false, readyAt: 65 },
+    })
+  })
+
+  it('팔라딘 손실과 해제가 한 문서에 함께 실린다(register·마킹 1회)', () => {
+    const h = setup({
+      rooms: [sourceRoom(), targetRoom({ trap: 3 })],
+      character: { ...PALADIN_21, trapPrepare: PREPARING },
+      rolls: [1],
+    })
+
+    h.run()
+
+    expect(h.register).toHaveBeenCalledTimes(1)
+    expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)
+    expect(h.markCharacterDirty.mock.calls[0]?.[1]).toMatchObject({
+      experience: 940,
+      currentRoom: TARGET,
+      trapPrepare: { active: false, readyAt: 65 },
+    })
+  })
+
+  it('trap 49 방에 도망 통과하면 경계를 유지하고 register·마킹은 1회씩이다', () => {
+    const h = setup({
+      rooms: [sourceRoom(), targetRoom({ trap: 49 })],
+      character: { trapPrepare: PREPARING },
+      rolls: [1],
+    })
+
+    h.run()
+
+    expect(h.registry.get(ME)?.character).toMatchObject({
+      currentRoom: TARGET,
+      trapPrepare: PREPARING,
+    })
+    expect(h.register).toHaveBeenCalledTimes(1)
+    expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)
+    expect(h.markCharacterDirty.mock.calls[0]?.[1].trapPrepare).toEqual(PREPARING)
+  })
+
+  it('되돌아오면(trap 0 목적지라도) 경계를 유지하고 register·마킹이 없다', () => {
+    const h = setup({
+      rooms: [sourceRoom(), targetRoom({ trap: 0, lolevel: 50 })],
+      character: { trapPrepare: PREPARING },
+      rolls: [1],
+    })
+
+    h.run()
+
+    expect(h.registry.get(ME)?.character).toMatchObject({
+      currentRoom: SOURCE,
+      trapPrepare: PREPARING,
+    })
+    expect(h.register).not.toHaveBeenCalled()
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
+  })
+
+  it('팔라딘이 되돌아와 손실을 반영해도 경계는 유지한다(register·마킹 1회)', () => {
+    const h = setup({
+      rooms: [sourceRoom(), targetRoom({ trap: 0, lolevel: 50 })],
+      character: { ...PALADIN_21, trapPrepare: PREPARING },
+      rolls: [1],
+    })
+
+    h.run()
+
+    expect(h.register).toHaveBeenCalledTimes(1)
+    expect(h.markCharacterDirty).toHaveBeenCalledTimes(1)
+    expect(h.markCharacterDirty.mock.calls[0]?.[1]).toMatchObject({
+      experience: 940,
+      currentRoom: SOURCE,
+      trapPrepare: PREPARING,
+    })
+  })
+})

@@ -138,6 +138,15 @@ describe('runFlee', () => {
     expect(run.events[0]).toMatchObject({ outcome: { kind: 'fled', direction: '북' } })
   })
 
+  it('fled로 trap 없는(0으로 보는) 도착 방에 가면 자동 경로도 경계를 끈다(D8)', () => {
+    const { deps } = setup({ character: { trapPrepare: { active: true, readyAt: 65 } } })
+    runFlee(deps, ME, NOW)
+    expect(deps.liveRegistry.get(ME)?.character).toMatchObject({
+      currentRoom: TARGET,
+      trapPrepare: { active: false, readyAt: 65 },
+    })
+  })
+
   it('rng 호출 수가 같은 시나리오의 명령 경로와 같다', () => {
     const direct = setup()
     runFlee(direct.deps, ME, NOW)
