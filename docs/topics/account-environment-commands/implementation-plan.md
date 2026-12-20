@@ -259,11 +259,11 @@ Story 순서의 근거: 클라이언트 분류표(`errorLifetime.ts`·`combatLog
   Refs #206
   ```
 
-### [ ] Story 7: 클라이언트 — 끝·저장·설정·해제·암호·목매달기 입력 해석
+### [x] Story 7: 클라이언트 — 끝·저장·설정·해제·암호·목매달기 입력 해석
 - **Type**: tdd
 - **Goal**: 명령 입력란의 여섯 동사를 해석한다. `해제` 무인자·미지정 키와 `암호`·`목매달기`는 송신하지 않고 로컬 거부하며, `줄임말`·`줄`은 passthrough로 남긴다(D6·D11·D15·D16, OQ3·OQ4).
 - **Tasks**:
-  - [ ] T7.1 — Write failing interpretation tests in SOV order
+  - [x] T7.1 — Write failing interpretation tests in SOV order
     - 새 `commandLine/interpretAccountCommand.test.ts`(모두 `interpretCommandLine` 경유):
 
       | 입력 | 결과 |
@@ -282,20 +282,21 @@ Story 순서의 근거: 클라이언트 분류표(`errorLifetime.ts`·`combatLog
       | `목매달기`, `찐짜로 목매달기` | `reject(OQ3 목매달기 문구)` |
 
     - `interpretCommandLine.test.ts`: `줄임말`·`줄`·`ls 줄임말`이 passthrough임을 고정한다.
-  - [ ] T7.2 — Implement interpretAccountCommand and register six handlers
+  - [x] T7.2 — Implement interpretAccountCommand and register six handlers
     - 새 `commandLine/interpretAccountCommand.ts`: `AccountHandler = 'quit' | 'savegame' | 'set' | 'clear' | 'passwd' | 'ply_suicide'`, `ACCOUNT_LOCAL_REJECT` 상수(해제 도움말, 잘못 지정, 정수 입력, 암호 안내, 목매달기 안내 — 문구는 "스펙 Open Questions 처리" OQ3·OQ4 행). 키는 `parsed.args[0]?.word` 정확 일치. 도망수치 값은 `args[0].ordinal` — `1`이면 value 생략(원본 `val == 1 → 10`과 동치), 그 밖은 `Number.isSafeInteger`이고 int32 범위면 value, 아니면 로컬 거부(OQ4).
     - `interpretCommandLine.ts` `HANDLERS`에 여섯 항목을 더한다. 먼저 `grep -nE "'(quit|savegame|set|clear|passwd|ply_suicide)'" packages/client/src/commandLine/oracleVerbTable.ts`로 handler 이름이 표와 같음을 확인한다.
-  - [ ] T7.3 — Update the interpretCommandLine property test if it lists handled verbs
+  - [x] T7.3 — Update the interpretCommandLine property test if it lists handled verbs
     - `interpretCommandLine.property.test.ts`가 처리 동사 집합이나 passthrough 동사를 열거하면 여섯 handler를 처리 집합에 더한다. 열거가 없으면 그대로 둔다(판정을 Story 보고서에 적는다).
-  - [ ] T7.4 — Verify App sends interpreted frames and shows local rejects
+  - [x] T7.4 — Verify App sends interpreted frames and shows local rejects
     - `App.options.test.tsx`(또는 `App.account.test.tsx`): 입력란 `도망수치 30 설정` 제출 → `{type: 'character:setOption', option: 'wimpy', value: 30}` 프레임; `해제` 제출 → 프레임 없음, 오류 배너에 도움말 문구; `끝` 제출 → `{type: 'session:quit'}` 프레임. 새 파일을 쓰면 이 Story 완료 기준의 개별 `vitest run` 대상에 함께 넣는다.
 - **Completion Criteria**:
-  - [ ] T7.1 테스트를 구현 전에 실행해 실패(RED)를 확인했다 — 구현 뒤 `pnpm --filter client exec vitest run src/commandLine src/App.options.test.tsx`가 exit 0
-  - [ ] `grep -nE "\['(quit|savegame|set|clear|passwd|ply_suicide)'" packages/client/src/commandLine/interpretCommandLine.ts`가 6줄을 출력한다
-  - [ ] 줄임말 passthrough 유지 — `grep -n "ply_aliases" packages/client/src/commandLine/interpretCommandLine.ts`가 exit 1·출력 없음이고 T7.1의 passthrough 단언이 통과한다
-  - [ ] 클라이언트에 비밀번호·삭제 송신 경로가 없다 — `grep -rnE "passwd|ply_suicide" packages/shared/src/protocol --include='*.ts'`가 exit 1·출력 없음
-  - [ ] `pnpm --filter client type-check`·`lint`·`test`가 exit 0
-  - [ ] 공통 지침의 동결 파일 diff 0 명령(`OptionsForm.tsx` 포함)을 만족한다
+  - [x] T7.1 테스트를 구현 전에 실행해 실패(RED)를 확인했다 — 구현 뒤 `pnpm --filter client exec vitest run src/commandLine src/App.options.test.tsx`가 exit 0
+  - [x] `grep -nE "\['(quit|savegame|set|clear|passwd|ply_suicide)'" packages/client/src/commandLine/interpretCommandLine.ts`가 6줄을 출력한다
+  - [x] 줄임말 passthrough 유지 — `grep -n "ply_aliases" packages/client/src/commandLine/interpretCommandLine.ts`가 exit 1·출력 없음이고 T7.1의 passthrough 단언이 통과한다
+  - [x] 클라이언트에 비밀번호·삭제 송신 경로가 없다 — `grep -rnE "passwd|ply_suicide" packages/shared/src/protocol --include='*.ts'`가 exit 1·출력 없음
+  - [x] `pnpm --filter client type-check`·`lint`·`test`가 exit 0
+  - [x] 공통 지침의 동결 파일 diff 0 명령(`OptionsForm.tsx` 포함)을 만족한다
+- **Done**: 138701bb9207cd8a1bf3600079bcb5982c8a550d
 - **Commit**: `feat(client): 끝·저장·설정·해제·암호·목매달기 입력을 해석한다`
   ```
   명령 입력란에서 끝·저장·설정·해제를 와이어 명령으로 보낸다. 해제의 무인자·

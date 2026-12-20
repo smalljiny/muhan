@@ -38,7 +38,7 @@ E3-1([`transport-protocol.md`](./transport-protocol.md))은 transport-only WS(�
 | `link` | `LinkState = 'live' \| 'link-dead'` |
 | `graceTimer` | link-dead 진입 시 건 grace 타이머 핸들(live면 null) |
 
-`DisconnectReason = 'evictedByNewLogin' | 'graceExpired' | 'idleTimeout' | 'shutdown'` — 종결 사유의 단일 출처(`sessionRegistry.ts`). `SessionLifecyclePort`·`resolveDisconnect`가 이를 import한다. `'shutdown'`은 서버 주도 종료 시 전체 live 바인딩을 일괄 종료할 때 쓴다([`runtime-foundation.md`](./runtime-foundation.md) shutdown 정리).
+`DisconnectReason = 'evictedByNewLogin' | 'graceExpired' | 'idleTimeout' | 'shutdown' | 'quit'` — 종결 사유의 단일 출처(`sessionRegistry.ts`). `SessionLifecyclePort`·`resolveDisconnect`가 이를 import한다. `'shutdown'`은 서버 주도 종료 시 전체 live 바인딩을 일괄 종료할 때 쓴다([`runtime-foundation.md`](./runtime-foundation.md) shutdown 정리). `'quit'`은 끝 명령(`session:quit`)이 작별 이벤트 뒤 grace 없이 세션을 끝낼 때 쓴다(아래 "끝 명령 종결").
 
 ### `ConnectionContext` 확장 (E3-2 슬롯에 2개 추가)
 
@@ -119,10 +119,20 @@ stale 판별의 불변식은 **객체 identity** `registry.get(characterId) === 
 |---|---|---|
 | `command` + 바인딩 등록됨 + `binding.connection===thisCtx` | **markLinkDead + grace 타이머** | 클라 주도 순간 단절 복원 |
 | `characterSelect`/`create`(레지스트리 미등록) | **transport 정리만** — 포트 미호출 | 월드 미진입, 종결 대상 아님 |
-| 서버 주도 종료(evict/idle/grace만료) | `resolveDisconnect` **선행** → identity 불일치 → close는 transport 정리만 | 단일 수렴점 재진입 금지 |
+| 서버 주도 종료(evict/idle/grace만료/quit) | `resolveDisconnect` **선행** → identity 불일치 → close는 transport 정리만 | 단일 수렴점 재진입 금지 |
 | stale/evicted 소켓 close(`binding.connection!==thisCtx`) | transport 정리만 | 옛 바인딩 소켓 |
 
 `binding.connection === ctx` 가드가 load-bearing이다 — 서버 주도 종료 후 옛 소켓의 뒤늦은 close가 새 세션을 markLinkDead하는 재진입을 막는다. 결과적으로 `resolveDisconnect`(및 lifecycle 포트)는 등록된 command 바인딩의 종결에만 호출되며, `normalClose` reason은 존재하지 않는다.
+
+### 끝 명령 종결 (`quit`)
+
+`끝`(`session:quit`) 핸들러는 전투 직후 게이트(`world/quitGate.ts` `judgeQuit`)를 통과하면 `[session:farewell]`을 돌려준다. 핸들러는 상태를 바꾸지 않는다. plugin은 결과 이벤트를 모두 송신한 **뒤** `endSessionOnFarewell(events, binding, resolveDisconnect)`(`ws/sessionQuit.ts`)를 불러, 이벤트에 `session:farewell`이 있으면 `resolveDisconnect(binding, 'quit')`를 1회 부른다. farewell이 close보다 먼저 도착한다.
+
+- **grace 없음** — 서버 주도 종결이 소켓 close 판정보다 먼저라 close는 identity 불일치로 transport 정리만 한다. link-dead 바인딩이 남지 않는다.
+- **저장·점유 정리는 기존 종결 경로** — 전투상태 hp·mp 되쓰기, 저장 마킹, 방 점유 해제, 관찰자 `exited` 통지는 라이브 수명 어댑터가 사유와 무관하게 한다.
+- **재접속은 신규 진입** — 같은 계정이 다시 접속해 선택하면 `session:resumed`가 아니라 `session:entered`다.
+- **밀려난 소켓의 `session:quit`** — 바인딩 신원 가드(아래)에서 무시되어 새 세션을 끝내지 못한다. `endSessionOnFarewell`은 가드를 통과한 binding으로만 부른다.
+- **어댑터 주석** — `liveSessionLifecycleAdapter.ts` 머리 주석의 사유 목록이 넷으로 남은 것은 그 파일이 동결(account-environment-commands D14)이기 때문이다. 어댑터가 사유를 읽지 않아 동작에는 영향이 없다.
 
 ### 밀려난 소켓의 잔여 프레임 (명령 디스패치 경계)
 
@@ -192,7 +202,7 @@ grace·idle 창은 env로 튜닝하며 스키마는 `z.coerce.number().int().min
 - **저장 범위는 방 위치까지** — 실 어댑터가 종료 시 영속화하는 것은 `currentRoom`이며, HP/MP/인벤 등 나머지 라이브 필드의 저장은 그 필드를 실제로 변이하는 후속 규칙 연결 토픽이 함께 얹는다. 포트 시그니처(async 반환·world snapshot 핸들·write-ahead) 확장도 필요 시점에 한다.
 - **월드측 link-dead 동작은 범위 밖** — 세션 계층 rebind만 한다. link-dead 캐릭터는 grace 동안 라이브 레지스트리와 방 점유에 그대로 남으며(종결 시점에만 해제), 피격 가능한지·전투가 지속되는지는 후속 규칙 토픽이 결정한다.
 - **놓친 이벤트 리플레이 없음** — rebind는 `command` 복원 + `session:resumed` + 현재 위치 `world:room`까지다. 단절 중 놓친 이벤트(채팅·전투 로그) 재전송은 없다.
-- **명시적 logout 없음** — 원작 무한에 quit 명령이 없어 이 계층에도 없다. 향후 추가 시 별도 reason으로 `resolveDisconnect`에 매핑한다.
+- **로그아웃은 `끝` 명령뿐** — `끝`(`session:quit`) → 핸들러가 `session:farewell` 반환 → plugin `endSessionOnFarewell` → `resolveDisconnect(binding, 'quit')`. grace 없이 종결하고 재접속은 `session:entered`다(위 "끝 명령 종결").
 - **연결 정원·상한·backpressure 없음** — 레지스트리는 중복/정원 정책이 소비할 seam을 제공할 뿐, 동시 접속 상한·계정별 연결 상한·rate limiting·아웃바운드 backpressure는 별도 하드닝 토픽(#54) 담당이다.
 - **서버 graceful shutdown 정리는 런타임 기반 토픽 담당** — 서버 주도 종료 시 전체 live 바인딩을 `resolveDisconnect(reason:'shutdown')`로 즉시 일괄 종료하는 오케스트레이션은 [`runtime-foundation.md`](./runtime-foundation.md)(shutdown 정리, #56 해소)이 담당한다. 본 계층은 그 정리가 소비하는 seam만 제공한다 — `DisconnectReason`의 `'shutdown'` 값, `SessionRegistry.listBindings` 스냅샷, 그리고 서버 주도 종료 플래그가 set이면 close 핸들러가 `markLinkDead`(grace)를 건너뛰는 판정. close 핸들러의 서버 주도 종료 구분은 §동작 "close 판정" 표의 "서버 주도 종료" 행과 동일 원리다(플래그 가드로 link-dead 진입 차단).
 

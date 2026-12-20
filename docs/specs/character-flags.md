@@ -26,11 +26,11 @@
 | 모듈 | 책임 |
 |---|---|
 | `packages/server/src/character/flags.ts` | `composeCharacterFlags(character, now)` — 네 변환을 OR한 16자 hex 반환. 비트 소유권 파티션의 기준 JSDoc. |
-| `packages/server/src/character/personalityFlags.ts` | `projectPersonalityFlags(character, now)` 변환과 갱신 seam 5개(`setHidden`·`setDmInvisible`·`setChaos`·`setWimpy`·`setFamily`). |
+| `packages/server/src/character/personalityFlags.ts` | `projectPersonalityFlags(character, now)` 변환과 갱신 seam 6개(`setHidden`·`setDmInvisible`·`setChaos`·`setWimpy`·`setFamily`·`setFamilyRecall`). |
 | `packages/server/src/world/hexFlags.ts` | `orFlags(a, b)` 바이트 OR 헬퍼 + `PSILNC`(44)·`PFEARS`(43) 상수. |
 | `packages/server/src/combat/statusEffects.ts` | `projectStatusFlags` + silence·fear의 grant/clear/is\*Active 헬퍼. |
 | `packages/server/src/magic/buffEffects.ts` | `projectResistFlags`·`projectBuffFlags`(기존). |
-| `packages/shared/src/schema/character.ts` | `statusEffects.silence`·`.fear`(`{until}`), `alignment` required, 성격 플래그 5필드(`hidden`·`dmInvisible`·`chaos`·`wimpy`·`family`). |
+| `packages/shared/src/schema/character.ts` | `statusEffects.silence`·`.fear`(`{until}`), `alignment` required, 성격 플래그 5필드(`hidden`·`dmInvisible`·`chaos`·`wimpy`·`family`)와 `composeCharacterFlags` 밖의 `familyRecall`. |
 | `packages/server/src/repo/characterBackfill.ts` | `backfillCharacterV6` — `alignment` 중립 sentinel 시딩, `backfillCharacterV8` — v7 이하 `alignment`를 0으로 되돌림, `CURRENT_CHARACTER_SCHEMA_VERSION = 8`. |
 
 ### 모듈 배치 — 순환 의존 회피
@@ -45,6 +45,7 @@
 characterSchema (MongoDB 영속, v7)
   ├─ statusEffects: { poison?, disease?, blind?, silence?, fear? }
   ├─ buffs: { "<spellNo>": { until } }
+  ├─ familyRecall?   (composeCharacterFlags에 들어가지 않는다 — 아래 "패거리귀환")
   └─ hidden?·dmInvisible?·chaos?·wimpy?·family?
             │
             ├─ projectStatusFlags(character, now)      → hex(16자)
@@ -92,11 +93,13 @@ raw `flags` hex 필드를 두지 않는 규약대로, 성격 플래그도 플래
 | `wimpy` | `{ threshold: int ≥ 2 }` nullable optional | PWIMPY(14) | `wimpy != null` |
 | `chaos` | boolean optional | PCHAOS(28) | `chaos === true` |
 | `family` | `{ id: int ≥ 1 }` nullable optional | PFAMIL(55) | `family != null` |
+| `familyRecall` | boolean optional | PFRTUN(58) | `familyRecall === true` (읽는 곳은 귀환 목적지뿐 — 아래 "패거리귀환") |
 
 - `projectPersonalityFlags(character, now)`는 입력을 바꾸지 않는 순수 함수이고 16자 hex를 돌려준다. 5개 비트가 각각 정확히 한 비트만 세운다. `composeCharacterFlags`가 기존 세 변환과 OR한다.
 - `hidden.until`은 `buffs`·`statusEffects`와 같은 절대 틱(`worldClock`, 1틱=1초)이다. 활성 판정이 buffs와 같고(`until >= now`), 만료된 `hidden`은 지우지 않고 비트만 내지 않는다.
 - `wimpy.threshold ≥ 2`는 오라클 `MAX(WIMPYVALUE, 2)`를, `family.id ≥ 1`은 `daily[DL_EXPND].max`의 0이 "패거리 없음"인 규약을 반영한다. 포트에서는 `wimpy: null`·`family: null`이 그 상태다. 이동 핸들러는 `family?.id ?? 0`을 패거리 번호로 읽어 패거리 전용 게이트(`RONFML`, 방 `special`과 대조)의 입력으로 쓰고, PFAMIL 비트는 패거리 게이트(`RFAMIL`)의 입력이다([movement-rooms.md](movement-rooms.md) §게이트 검사).
 - `characterPatchSchema`는 `characterSchema`에서 파생되므로 새 필드가 같은 검증을 받는다.
+- **패거리귀환(`familyRecall`, PFRTUN)은 `composeCharacterFlags`·`projectPersonalityFlags`에 넣지 않는다.** 읽는 곳이 귀환 목적지 계산(`world/recall.ts` `recallDestination`) 하나뿐이고 필드를 직접 읽는다. 키 부재는 꺼짐이고 끄기는 `false` 대입이다. 켜기 자격(`family != null`)은 호출자인 설정 핸들러가 검사한다. 패거리 탈퇴·해체 때 끄지 않으므로(원본 player.c:72-76) `family: null`에 `familyRecall: true`가 남을 수 있고, 이때 귀환 목적지는 `3300 + 0`이다([movement-rooms.md](movement-rooms.md) §귀환). 새 비트를 합성에 넣으려면 위 파티션 표에 먼저 등재한다.
 
 소비처는 연결 계층이 `composeCharacterFlags`로 받은 hex를 읽는다.
 
@@ -111,7 +114,7 @@ raw `flags` hex 필드를 두지 않는 규약대로, 성격 플래그도 플래
 
 은신의 활성 판정은 `isHiddenActive(c, now)`(`hidden != null && hidden.until >= now`) 한 곳이다. 비트 변환과 이동 은신 유지, 숨어 재시도 판정이 같은 기준을 쓴다. 해제 헬퍼만 만료 은신도 정리하려고 `hidden != null`을 본다(아래 §은신 라이브 작성자와 해제 지점). `until === now`는 활성이고 `until < now`는 만료다.
 
-플래그를 켜고 끄는 명령(혼돈 물약, "도망수치", 패거리, DM 투명)은 이 계층 밖이다. 그 명령은 아래 갱신 seam으로 필드만 바꾼다. 도망수치는 설정·해제 핸들러(`ws/handlers/options.ts`)가 `setWimpy`를 부른다(아래 표).
+플래그를 켜고 끄는 명령(혼돈 물약, "도망수치", 패거리, DM 투명)은 이 계층 밖이다. 그 명령은 아래 갱신 seam으로 필드만 바꾼다. 도망수치·패거리귀환은 설정·해제 핸들러(`ws/handlers/options.ts`)가 `setWimpy`·`setFamilyRecall`을 부른다(아래 표).
 
 ### 은신 라이브 작성자와 해제 지점 ([#247](https://github.com/smalljiny/muhan/issues/247))
 
@@ -148,6 +151,7 @@ raw `flags` hex 필드를 두지 않는 규약대로, 성격 플래그도 플래
 | `setChaos(c, on)` | `chaos: on` | — | 오라클 경로(물약 magic1.c:548)에서만 켠다. 다른 경로에서 켜면 본인 동의 없이 PvP 대상이 된다. 생성 인터뷰 경로(command1.c:302-316)는 신규 문서 리터럴에 `chaos: 선택 === 2`를 직접 싣는다(기존 `Character`가 없어 seam을 거치지 않는다) |
 | `setWimpy(c, threshold \| null)` | `wimpy: { threshold }` 또는 `null` | `threshold` 2 이상 정수 | 호출처는 설정·해제 핸들러(`ws/handlers/options.ts`, #198)다. 오라클 해석(1·생략 → 10, 16비트 잘림, 최소 2)은 `character/wimpyThreshold.ts` `resolveWimpyThreshold`가 하고, 해제는 `null`을 넘긴다 |
 | `setFamily(c, id \| null)` | `family: { id }` 또는 `null` | `id` 1 이상 정수 | 오라클 경로(패거리 가입 command11.c:636)에서만 켠다. 다른 경로에서 켜면 본인 동의 없이 PvP 대상이 된다 |
+| `setFamilyRecall(c, on)` | `familyRecall: on` | — | 호출처는 설정·해제 핸들러(`ws/handlers/options.ts`)다. 켜기 자격(`family != null`)은 호출자 책임이고 seam은 보지 않는다. 끄기는 `false` 대입이다 |
 
 - 범위 밖 입력에는 `RangeError`를 던진다. 호출자 버그를 저장 전에 드러내기 위해서다(flush 단계의 스키마 거부는 로그만 남아 원인 추적이 어렵다).
 - **끄기는 명시값 대입이다.** `null`/`false`를 대입하고 키를 지우지 않는다. 저장 flush는 `$set`만 쓰고 `$unset` 경로가 없어, 키를 지우면 저장된 값이 남는다.
@@ -162,7 +166,7 @@ raw `flags` hex 필드를 두지 않는 규약대로, 성격 플래그도 플래
 | `null` | `null` 유지 |
 | 객체 | `{ ...value }` 새 참조 |
 
-boolean 2개(`dmInvisible`·`chaos`)는 원시값이라 spread로 충분하다.
+boolean 3개(`dmInvisible`·`chaos`·`familyRecall`)는 원시값이라 spread로 충분하다(`markCharacterDirty.ts`는 `familyRecall`을 위해 바뀌지 않았다 — `false`·`true`를 싣고 키 부재는 키를 만들지 않는다).
 
 ### 성격 플래그의 알려진 차이(known-divergence)
 
@@ -265,7 +269,7 @@ toPlayerCombatState(character, effectiveContext, weaponDamage, flags: string): P
 - **명령 연결 미포함** — teach(#119) 명령의 파싱·대상 해석·broadcast·응답 메시지는 연결 토픽이 담당한다. 이 계층은 그들이 소비할 입력원과 합성 경로만 세운다. study(#120)·attack(#121)·cast(#122 공격 주문, #228 회복·치유)는 연결이 끝났고, 실제로 이 계층의 `composeCharacterFlags`를 소비한다 — attack 핸들러가 `now` 1회로 합성한 스냅샷을 대상 리졸버·전투상태 조립기·실명 판정 셋에 같은 값으로 넘긴다(두 번 합성하면 두 `now()` 사이 만료로 판정이 갈린다).
 - **플레이어 대상 디버프 부여 경로(pvp-spell-debuff-opening)** — 사람 실명·공포·봉합구는 이제 PvP 디버프로도 생긴다. `magic/debuffPlayerEffects.ts`의 `applyDebuffToPlayer`가 `grantBlind(INDEFINITE_UNTIL)`·`grantFear(now + dur)`·`grantSilence(now + dur)`로 `statusEffects`에 부여하고, `ws/handlers/debuffAtPlayer.ts`가 문서를 등록한 뒤 `refreshCombatState`가 PBLIND·PFEARS·PSILNC를 합성한다([magic.md](magic.md) §디버프 주문 경로). 이 계층은 값이 안착할 영속 필드와 읽기 경로를 제공한다.
 - **플레이어 매혹(PCHARM)은 플래그가 아니다** — 이혼대법이 사람에게 걸려도 PCHARM(45) 비트나 `statusEffects` 항목을 만들지 않는다. 전투상태의 `charmedUntil`(만료 절대 틱, 0 = 매혹 아님)과 시전자 전투상태의 `charmedPlayers`(characterId 목록)로 표현하고 저장하지 않는다(비영속 carry). `composeCharacterFlags`·`projectStatusFlags`는 PCHARM을 내지 않으며, 거부 판정은 `isPlayerCharmRefused`가 한다([combat.md](combat.md) §근접 공격의 사람 대상).
-- **은신·도망수치 외 성격 플래그를 켜는 명령 미포함** — 패거리 명령이 필드를 갱신 seam으로 바꾼다. PCHAOS는 특수 물약과 신규 캐릭터 생성 인터뷰의 "악" 선택이 켠다(선은 `chaos: false`). 이 매핑은 신규 문서에만 적용하고, 스키마 v8 backfill은 기존 캐릭터의 `chaos`를 켜지 않는다(옛 생성 화면에 PvP 동의 안내가 없었으므로 본인 동의 없이 PvP 대상이 되지 않게 한다). 도망수치(PWIMPY)는 설정·해제 명령(`character:setOption`·`character:clearOption`, [#198](https://github.com/smalljiny/muhan/issues/198))이 켜고 끈다. 이 계층은 필드·변환·seam만 제공한다.
+- **은신·도망수치 외 성격 플래그를 켜는 명령 미포함** — 패거리 명령이 필드를 갱신 seam으로 바꾼다. PCHAOS는 특수 물약과 신규 캐릭터 생성 인터뷰의 "악" 선택이 켠다(선은 `chaos: false`). 이 매핑은 신규 문서에만 적용하고, 스키마 v8 backfill은 기존 캐릭터의 `chaos`를 켜지 않는다(옛 생성 화면에 PvP 동의 안내가 없었으므로 본인 동의 없이 PvP 대상이 되지 않게 한다). 도망수치(PWIMPY)는 설정·해제 명령(`character:setOption`·`character:clearOption`, [#198](https://github.com/smalljiny/muhan/issues/198))이 켜고 끈다. 패거리귀환(PFRTUN)도 같은 명령이 켜고 끈다(`familyRecall`, 켜기는 패거리원만). 이 계층은 필드·변환·seam만 제공한다.
 - **PUPDMG는 `upDmg` 필드에서만 파생한다** — 저장·읽기 규칙은 [persistence.md](persistence.md)의 `upDmg` 항목을 따른다.
 - **`ActorContext.flags`는 채우지 않는다** — 플래그 소비처는 모두 연결 계층에서 `composeCharacterFlags(character, now)`로 직접 합성하므로 이 필드를 읽는 코드가 없다. 명령마다 `now` 1회로 합성하는 규약(위 "`flags` 스냅샷 재조립 시점")과 어긋나는 세션 수명 캐시가 되지 않도록 비워 둔다.
 - **몬스터 M-flag 경로 무변경** — `CreatureInstance.flags`는 이미 라이브 hex를 보유한다.
