@@ -256,13 +256,13 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 4: 방 채팅의 침묵·빈 본문 거부
+### [x] Story 4: 방 채팅의 침묵·빈 본문 거부
 - **Type**: tdd
 - **Goal**: `말`·`외쳐`·`표현`은 빈 본문이면 원문으로 거부하고, PSILNC면 은신 해제 **전에** 원문으로 거부한다. `감정표현`은 은신 해제 **뒤에** PSILNC를 원문으로 거부한다. `ChatCommandDeps.resolveActorFlags`는 optional이고, 미주입이면 플래그 없음으로 폴백한다(G2, D19, 리뷰 노트 c).
 - **Tasks**:
-  - [ ] T4.1 — Create chat/chatMessages.ts with room chat rejection texts
+  - [x] T4.1 — Create chat/chatMessages.ts with room chat rejection texts
     - `packages/server/src/chat/chatMessages.ts`(신규): `ROOM_CHAT_MESSAGES`에 빈 본문 원문(말 `뭘 말하고 싶으세요?`, 외쳐 `무슨말을 외치려구요?`, 표현 `무슨말을 표현하시려구요?`)과 침묵 원문을 둔다. 침묵 원문은 말 `말을 해 보았지만 이 방 밖의 사람들은 들리지 않는듯 하군요.`, 외쳐 `당신의 목소리가 너무 약해서 외칠수 없습니다.`, 표현 `당신은 지금당장 그것을 할 수 없습니다.`, 감정표현 `한마디도 할수 없습니다!`다. 각 상수 주석에 원본 줄(§1.1.1)을 적는다. Story 6·7이 같은 파일에 상수를 더한다.
-  - [ ] T4.2 — Write failing chat handler tests for empty body and silence
+  - [x] T4.2 — Write failing chat handler tests for empty body and silence
     - `ws/handlers/chat.test.ts`에 더한다.
       - `say`·`yell`·`pose`가 정규화 뒤 빈 본문이면 `error{rule_rejected, <채널별 원문>, correlationId: id}`이고, `releaseStealth`와 deliver는 0회다.
       - PSILNC 플래그를 내는 `resolveActorFlags`이면 채널별 침묵 원문이고, `releaseStealth`와 deliver는 0회다.
@@ -272,20 +272,21 @@ Story 순서의 근거:
       - 클래스 예외는 없다. class 12 캐릭터도 PSILNC면 거부한다.
       - `resolveActorFlags` 미주입(3-인자 팩토리)이면 침묵 판정 없이 전달한다.
       - 화자 이름 미해석은 지금처럼 응답 없이 전달하지 않는다.
-  - [ ] T4.3 — Implement judgments in createChatHandler with optional flag resolver
+  - [x] T4.3 — Implement judgments in createChatHandler with optional flag resolver
     - `createChatHandler(channelPort, resolveSpeakerName, releaseStealth = noReleaseStealth, resolveActorFlags = noActorFlags)`. `export const noActorFlags: ResolveActorFlags = () => ''`를 같은 파일에 둔다(`noReleaseStealth` 선례). 반환 타입은 `ServerEvent | undefined`다.
     - 흐름은 §3.3 1이다. say·yell·pose는 정규화 → 빈 본문 → PSILNC → 은신 해제 → 이름 해석 → 전달 순서다. emote는 은신 해제 → PSILNC → 정규화·이름 해석 → 전달 순서다. 머리 주석의 "포트 chat에는 침묵 검사가 없어" 문단과 "fire-and-forget이라 항상 undefined" 문장을 새 흐름으로 고친다.
     - `router.ts`: `ChatCommandDeps.resolveActorFlags?: ResolveActorFlags`(JSDoc "미주입이면 `noActorFlags`")를 두고, `createChatHandler`에 `deps?.chat?.resolveActorFlags ?? noActorFlags`를 넘긴다.
     - `commandRegistryDeps.ts`의 wiring 갈래 `chat`에 `resolveActorFlags: wiring.castDeps.resolveActorFlags`를 더한다(시전 deps와 같은 참조). 묶음 없는 갈래는 그대로 둔다.
-  - [ ] T4.4 — Pin the flag resolver wiring with reference-equality tests
+  - [x] T4.4 — Pin the flag resolver wiring with reference-equality tests
     - `commandRegistryDeps` 테스트(없으면 `ws/commandRegistryDeps.test.ts` 신설): 반환 `chat.resolveActorFlags`가 입력 `castDeps.resolveActorFlags`와 `toBe`다. 묶음 없는 갈래(`wiring === undefined`)의 `chat`에는 `resolveActorFlags` 키가 없다.
     - 기존 router 테스트 파일: `chat` deps 없이 만든 레지스트리에서 PSILNC 판정 없이 `chat:message{say}`가 `handled`로 끝난다(이름 미해석이라 이벤트 0개).
 - **Completion Criteria**:
-  - [ ] T4.2 테스트를 구현 전에 실행해 실패(RED)를 확인했다. 구현 뒤 `pnpm --filter server exec vitest run src/ws/handlers/chat.test.ts src/ws/commandRegistryDeps.test.ts`와 기존 router 테스트 파일이 exit 0이다
-  - [ ] `grep -nE 'resolveActorFlags\?: ResolveActorFlags' packages/server/src/ws/router.ts`가 1줄이다(optional 의존)
-  - [ ] `grep -nE 'export const noActorFlags' packages/server/src/ws/handlers/chat.ts`가 1줄이다
-  - [ ] `pnpm --filter server type-check`·`lint`·`test`가 exit 0이다
-  - [ ] 공통 지침의 줄 수 기준과 동결 파일 diff 0 명령을 만족한다
+  - [x] T4.2 테스트를 구현 전에 실행해 실패(RED)를 확인했다. 구현 뒤 `pnpm --filter server exec vitest run src/ws/handlers/chat.test.ts src/ws/commandRegistryDeps.test.ts`와 기존 router 테스트 파일이 exit 0이다
+  - [x] `grep -nE 'resolveActorFlags\?: ResolveActorFlags' packages/server/src/ws/router.ts`가 1줄이다(optional 의존)
+  - [x] `grep -nE 'export const noActorFlags' packages/server/src/ws/handlers/chat.ts`가 1줄이다
+  - [x] `pnpm --filter server type-check`·`lint`·`test`가 exit 0이다
+  - [x] 공통 지침의 줄 수 기준과 동결 파일 diff 0 명령을 만족한다
+- **Done**: 41ebc6eb4c71aeae5d1d90d5aab30427c7be37db
 - **Commit**: `feat(server): 방 채팅이 침묵과 빈 본문을 원문으로 거부한다`
   ```
   말·외쳐·표현은 빈 본문과 침묵 상태를 원본 문구로 거부하고, 침묵이면 은신도

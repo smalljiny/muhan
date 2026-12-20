@@ -115,6 +115,7 @@ async function buildWorld(a: Character): Promise<World> {
   }
   const channelPort = assembleRoomChannelPort<string>({
     resolveRoom: h.wiring.resolveRoom,
+    resolveRoomById: h.wiring.resolveRoomById,
     registry: sessionRegistry,
     resolveSocket: (connection) => socketByCtx.get(connection),
     safeSend: (socket, event) => h.send(socket, event),

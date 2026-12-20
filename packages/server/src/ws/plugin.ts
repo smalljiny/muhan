@@ -358,6 +358,7 @@ export function registerWebsocket(
       ? createNoopChannelAdapter(app.log)
       : assembleRoomChannelPort<WebSocket>({
           resolveRoom: wiring.resolveRoom,
+          resolveRoomById: wiring.resolveRoomById,
           registry,
           resolveSocket,
           safeSend,
