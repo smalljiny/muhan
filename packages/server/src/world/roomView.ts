@@ -17,8 +17,8 @@ import type { SightTraits } from './roomSight.js'
  * 출구 해석(XNOSEE만 제외)은 계속 통행시킨다 — 비밀 출구는 목록에서 사라지되 방향을 직접
  * 입력하면 지나갈 수 있는 오라클 동작이다. 일관성 목적으로 `tryMove`를 고치지 않는다.
  *
- * **관찰자 의존은 점유자 은신(PHIDDN)·투명(PINVIS)과 관찰자 투명체 감지(PDINVI)다**: 세 번째 인자
- * `visibility`의 flags 리졸버로 점유자와 관찰자의 P-flag를 읽어, 관찰자 본인이 아닌 점유자 중
+ * **관찰자 의존은 점유자 은신(PHIDDN)·투명(PINVIS)과 관찰자 투명체 감지(PDINVI)다**: 두 번째 인자
+ * `sources`의 flags 리졸버로 점유자와 관찰자의 P-flag를 읽어, 관찰자 본인이 아닌 점유자 중
  * `isHiddenFrom`(`world/occupantVisibility.ts`)인 점유자를 빼고(아래 1번 게이트, #247·#229), 관찰자 PDINVI로
  * 아이템·몬스터·출구의 투명 개체 포함 여부를 정한다. 본인 제외는 하지 않는다 — 관찰자 본인은 숨거나 투명해도
  * 싣고 본인 필터는 클라이언트가 수행한다(스펙 §4, 숨어 스펙 D8).
@@ -30,7 +30,7 @@ import type { SightTraits } from './roomSight.js'
  *
  * 1. **점유자 은신·투명 필터 — PDMINV만 남음** — `room.c:637` 표시 루틴은 `PHIDDN`(은신)·
  *    `PINVIS`(투명, PDINVI 보유자는 예외 통과)·`PDMINV`(DM 투명) 플레이어를 제외한다. 이 함수는
- *    `visibility.resolveActorFlags`(wiring이 라이브 문서로 합성한다)의 PHIDDN·PINVIS와 관찰자 PDINVI로
+ *    `sources.resolveActorFlags`(wiring이 라이브 문서로 합성한다)의 PHIDDN·PINVIS와 관찰자 PDINVI로
  *    `isHiddenFrom`을 판정한다. PINVIS는 은둔법(#229)이 `buffs`(SINVIS)로 켜고, PDINVI는 은둔감지술이
  *    `buffs`(SDINVI)로 켠다. `PDMINV`와 광원은 #129에 남는다 — `PDMINV`는 영속 필드(`dmInvisible`)에서
  *    합성되지만 그 필드를 켜는 DM 투명 명령이 아직 없다. 연결되면 `isHiddenFrom`을 함께 넓혀야 한다.
@@ -104,17 +104,6 @@ function hasInvisibleContent(room: RoomNode): boolean {
 }
 
 /**
- * 점유자 가시성 — 누가 보는가(`observerId`)와 캐릭터별 합성 P-flag(`resolveActorFlags`).
- * 선택 인자로 두지 않는다: 새 호출처가 필터를 빠뜨리면 타입 단계에서 드러나야 한다(누락은 과다 노출).
- */
-export interface OccupantVisibility {
-  /** 이 뷰를 받는 캐릭터. 숨거나 투명해도 본인 뷰에는 본인이 남는다(D8). */
-  readonly observerId: string
-  /** characterId → 지금 시각의 합성 P-flag hex. 만료된 은신·투명은 비트를 내지 않아야 한다. */
-  readonly resolveActorFlags: ResolveActorFlags
-}
-
-/**
  * 방 뷰 입력 묶음 — 이름·flags·시야 특성 리졸버와 게임 시각(스펙 §3.3, D7).
  * wiring이 `ws/roomViewSources.ts`의 `createRoomViewSources`로 1회 만들어 모든 생산자가 같은 참조를 쓴다.
  */
@@ -183,9 +172,9 @@ function memoize<V>(compute: (key: string) => V): (key: string) => V {
  */
 export function createRoomViewProjector(
   room: RoomNode,
-  resolveCharacterName: (characterId: string) => string | undefined,
-  resolveActorFlags: ResolveActorFlags,
+  sources: RoomViewSources,
 ): RoomViewProjector {
+  const { resolveCharacterName, resolveActorFlags } = sources
   const bases = new Map<boolean, Omit<RoomView, 'occupants'>>()
   let invisibleContent: boolean | undefined
   const flagsOf = memoize(resolveActorFlags)
@@ -221,19 +210,16 @@ export function createRoomViewProjector(
  * 객체만 만든다(프로젝트 immutability 규칙).
  *
  * @param room 변환할 라이브 방 노드
- * @param resolveCharacterName characterId → 표시 이름 리졸버. `undefined`(미접속·미해석)나 빈
- *   문자열을 돌려준 점유자는 목록에서 빠진다 — 와이어 계약이 `name`에 최소 1자를 요구한다.
- * @param visibility 관찰자와 캐릭터 flags 리졸버. 관찰자 본인이 아닌 점유자 중 `isHiddenFrom`(은신, 또는
- *   관찰자가 감지하지 못하는 투명)인 점유자는 이름을 해석하지 않고 뺀다.
+ * @param sources 방 뷰 입력 묶음. `resolveCharacterName`이 `undefined`(미접속·미해석)나 빈 문자열을
+ *   돌려준 점유자는 목록에서 빠진다(와이어 계약이 `name`에 최소 1자를 요구한다). 관찰자 본인이 아닌
+ *   점유자 중 `resolveActorFlags` 기준 `isHiddenFrom`(은신, 또는 관찰자가 감지하지 못하는 투명)인
+ *   점유자는 이름을 해석하지 않고 뺀다.
+ * @param observerId 이 뷰를 받는 캐릭터. 숨거나 투명해도 본인 뷰에는 본인이 남는다(D8).
  */
 export function projectRoomView(
   room: RoomNode,
-  resolveCharacterName: (characterId: string) => string | undefined,
-  visibility: OccupantVisibility,
+  sources: RoomViewSources,
+  observerId: string,
 ): RoomView {
-  return createRoomViewProjector(
-    room,
-    resolveCharacterName,
-    visibility.resolveActorFlags,
-  )(visibility.observerId)
+  return createRoomViewProjector(room, sources)(observerId)
 }

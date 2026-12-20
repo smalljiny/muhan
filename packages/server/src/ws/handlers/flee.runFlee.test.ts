@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { SPELL_NO, type Character, type ObjectInstance, type RoomNode } from 'shared'
-import { exitFlags, makeCreature, makeExitTo, makeRoom } from '../../world/roomFixtures.testutil.js'
+import {
+  exitFlags,
+  makeCreature,
+  makeExitTo,
+  makeRoom,
+  makeRoomViewSources,
+} from '../../world/roomFixtures.testutil.js'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 import { XCLIMB, XFEMAL, XFLYSP, XMALES, XNAKED } from '../../world/moveGates.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
@@ -86,6 +92,7 @@ function setup(options: SetupOptions = {}) {
     rng,
     now: () => NOW,
     markCharacterDirty: vi.fn<(id: string, character: Character) => void>(),
+    ...makeRoomViewSources(),
     resolveCharacterName: () => undefined,
     resolveActorFlags: () => '',
     releaseStealth: vi.fn(() => undefined),

@@ -1,6 +1,12 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { ServerEvent } from 'shared'
-import { HIDDEN_FLAGS, makeCreature, makeRoom, NO_FLAGS } from '../world/roomFixtures.testutil.js'
+import {
+  HIDDEN_FLAGS,
+  makeCreature,
+  makeRoom,
+  makeRoomViewSources,
+  NO_FLAGS,
+} from '../world/roomFixtures.testutil.js'
 import { projectRoomView } from '../world/roomView.js'
 import { createRoomChangedNotifier } from './roomChangedNotifier.js'
 import { createRoomBroadcast, type SendToRoom } from './roomBroadcast.js'
@@ -28,18 +34,14 @@ function fixture(hiddenIds: readonly string[] = []) {
   const resolveCharacterName = vi.fn((id: string) => names.get(id))
   const hidden = new Set(hiddenIds)
   const resolveActorFlags = (id: string): string => (hidden.has(id) ? HIDDEN_FLAGS : '')
-  const notify = createRoomChangedNotifier({
-    sendToRoom,
-    resolveCharacterName,
-    resolveActorFlags,
-    logger: { error },
-  })
-  return { sendToRoom, error, resolveCharacterName, resolveActorFlags, notify }
+  const sources = makeRoomViewSources({ resolveCharacterName, resolveActorFlags })
+  const notify = createRoomChangedNotifier({ sendToRoom, ...sources, logger: { error } })
+  return { sendToRoom, error, resolveCharacterName, resolveActorFlags, sources, notify }
 }
 
 describe('createRoomChangedNotifier', () => {
   it('방의 현재 뷰를 refresh 표지를 단 world:room으로 그 방 점유자 전원에게(exclude 없이) 보낸다', () => {
-    const { sendToRoom, error, resolveCharacterName, resolveActorFlags, notify } = fixture()
+    const { sendToRoom, error, sources, notify } = fixture()
     const room = makeRoom({
       roomId: 100,
       occupants: new Set(['p1']),
@@ -54,7 +56,7 @@ describe('createRoomChangedNotifier', () => {
     expect(exclude).toBeUndefined()
     const expected: ServerEvent = {
       type: 'world:room',
-      ...projectRoomView(room, resolveCharacterName, { observerId: 'p1', resolveActorFlags }),
+      ...projectRoomView(room, sources, 'p1'),
       refresh: true,
     }
     expect(eventFor(event, 'p1')).toEqual(expected)
@@ -89,7 +91,7 @@ describe('createRoomChangedNotifier', () => {
     })
     const notify = createRoomChangedNotifier({
       sendToRoom,
-      resolveCharacterName: (id) => id,
+      ...makeRoomViewSources(),
       resolveActorFlags: (id) => {
         if (id === 'p2') throw new Error('은신 판정 실패')
         return ''
@@ -120,8 +122,7 @@ describe('createRoomChangedNotifier', () => {
     const resolveCharacterName = vi.fn((id: string) => `이름:${id}`)
     const notify = createRoomChangedNotifier({
       sendToRoom,
-      resolveCharacterName,
-      resolveActorFlags,
+      ...makeRoomViewSources({ resolveCharacterName, resolveActorFlags }),
       logger: { error: vi.fn() },
     })
     const ids = ['p1', 'p2', 'p3', 'p4']

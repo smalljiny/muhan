@@ -418,8 +418,7 @@ export function createLiveWorldWiring(
   bundle.bindRoomChanged?.(
     createRoomChangedNotifier({
       sendToRoom,
-      resolveCharacterName,
-      resolveActorFlags,
+      ...roomViewSources,
       logger: bundle.logger,
     }),
   )
@@ -458,9 +457,8 @@ export function createLiveWorldWiring(
     markCharacterDirty,
     now: bundle.now,
     resolveRoom,
-    resolveCharacterName,
+    ...roomViewSources,
     sendToRoom,
-    resolveActorFlags,
     presence,
     logger: bundle.logger,
   }
@@ -545,8 +543,7 @@ export function createLiveWorldWiring(
   const liveWorldBinding: LiveWorldBinding = {
     entry,
     resolveRoom: resolveRoomById,
-    resolveCharacterName,
-    resolveActorFlags,
+    ...roomViewSources,
     // 진입 뷰 `character:stats` 유효 최대치 판정 시계 — 배치 래퍼·핸들러와 같은 묶음 시계다.
     now: bundle.now,
   }
@@ -569,8 +566,7 @@ export function createLiveWorldWiring(
     liveRegistry: bundle.liveRegistry,
     tryMoveDeps,
     markCharacterDirty,
-    resolveCharacterName,
-    resolveActorFlags,
+    ...roomViewSources,
     now: bundle.now,
   }
 
@@ -619,8 +615,7 @@ export function createLiveWorldWiring(
     resolveRoom,
     markCharacterDirty,
     markObjectDeleted,
-    resolveCharacterName,
-    resolveActorFlags,
+    ...roomViewSources,
     sendToRoom,
     releaseStealth,
     combatRegistry,
@@ -690,8 +685,7 @@ export function createLiveWorldWiring(
       // presence 방송기에 준 것과 같은 방 송신기 — 4단계 방 뷰를 방 점유자 전원에게 보낸다.
       sendToRoom,
       resolveRoomById,
-      resolveCharacterName,
-      resolveActorFlags,
+      ...roomViewSources,
       presence,
       awardedPlayerIds: () => awardCollector.current(),
       // 특수공격 상태 부여 — 같은 라이브·전투 레지스트리·시계·영속 마킹 인스턴스를 싣는다(#3).
@@ -730,7 +724,7 @@ export function createLiveWorldWiring(
     sendToCharacter,
     sendToRoom,
     resolveRoomById,
-    revival: { resolveCharacterName, resolveActorFlags, presence },
+    revival: { ...roomViewSources, presence },
   })
 
   return {

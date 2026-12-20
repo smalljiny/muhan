@@ -12,18 +12,20 @@ import { createFleeDeps } from './fleeWiring.js'
 
 const FLEE_DEPS_KEYS = [
   'combatRegistry',
+  'currentHour',
   'liveRegistry',
   'markCharacterDirty',
   'now',
   'releaseStealth',
   'resolveActorFlags',
   'resolveCharacterName',
+  'resolveSightTraits',
   'rng',
   'tryMoveDeps',
 ]
 
 describe('createFleeDeps', () => {
-  it('키 집합이 정확히 도망 seam 9개다', () => {
+  it('키 집합이 정확히 도망 seam 11개다', () => {
     const { wiring } = buildHarness({ seeds: [player('char-a', '도망자', ARENA)] })
 
     expect(Object.keys(createFleeDeps(wiring.moveDeps, wiring.attackDeps)).sort()).toEqual(

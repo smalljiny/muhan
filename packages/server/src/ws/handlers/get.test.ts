@@ -5,6 +5,7 @@ import {
   makeCreature,
   makeItem,
   makeRoom,
+  makeRoomViewSources,
   NO_FLAGS,
 } from '../../world/roomFixtures.testutil.js'
 import { MGUARD, OHIDDN } from '../../world/hexFlags.js'
@@ -26,7 +27,6 @@ import {
   makeChar,
   makeCoin,
   eventFor,
-  ACTOR_VIEW,
   makeDeps,
   NEW_OBJECT_ID,
   makeSword,
@@ -144,7 +144,7 @@ describe('createGetHandler — 금화 줍기 성공', () => {
     expect(stats.gold).toBe(gotGold.gold)
     expect(room2).toEqual({
       type: 'world:room',
-      ...projectRoomView(room, resolveCharacterName, ACTOR_VIEW),
+      ...projectRoomView(room, makeRoomViewSources({ resolveCharacterName }), ACTOR_ID),
     })
     expect(room2.items.map((i) => i.instanceId)).toEqual(['i-sword'])
     for (const event of events) {
@@ -331,7 +331,10 @@ describe('createGetHandler — 일반 아이템 줍기 성공', () => {
         item: { id: NEW_OBJECT_ID, name: '장검', equipped: false, slot: null },
         index: 0,
       },
-      { type: 'world:room', ...projectRoomView(room, resolveCharacterName, ACTOR_VIEW) },
+      {
+        type: 'world:room',
+        ...projectRoomView(room, makeRoomViewSources({ resolveCharacterName }), ACTOR_ID),
+      },
     ])
     const view = events[2]
     expect(view?.type === 'world:room' && view.items.map((i) => i.instanceId)).toEqual(['i-coin'])

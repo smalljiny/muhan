@@ -21,8 +21,7 @@ import { safeLogError, type SafeLogError } from '../isolate.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { carryState } from '../../items/carryState.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
-import { projectRoomView } from '../../world/roomView.js'
-import type { ResolveActorFlags } from '../../world/occupantVisibility.js'
+import { projectRoomView, type RoomViewSources } from '../../world/roomView.js'
 import { makeErrorEvent } from '../serverEvent.js'
 
 /**
@@ -38,13 +37,10 @@ import { makeErrorEvent } from '../serverEvent.js'
  * `now`는 현재 절대 틱 시계로, 이동 게이트(침묵 PSILNC·비행 PFLYSP·경비 PINVIS)가 읽는 P-flag를
  * `composeCharacterFlags(character, now)`로 합성하는 기준 시각이다(번들 시계와 같은 인스턴스).
  */
-export interface MoveHandlerDeps {
+export interface MoveHandlerDeps extends RoomViewSources {
   readonly liveRegistry: Pick<LiveCharacterRegistry, 'get'>
   readonly tryMoveDeps: TryMoveDeps
   readonly markCharacterDirty: MarkCharacterDirty
-  readonly resolveCharacterName: (characterId: string) => string | undefined
-  /** 도착 방 뷰의 점유자 은신·투명 판정용 캐릭터 flags 리졸버(PHIDDN·PINVIS·관찰자 PDINVI) — 이동자 기준으로 숨은 다른 점유자를 뺀다(#247). */
-  readonly resolveActorFlags: ResolveActorFlags
   readonly now: () => number
   /** 등반 낙상 응답·사망 통지 의존. 조립은 `ws/moveWiring.ts` `createMoveDeps`가 맡는다. */
   readonly fall: MoveFallDeps
@@ -254,10 +250,7 @@ function moveResponse(
   // 같은 방에 대해 같은 페이로드를 내야 한다(가시성 필터 포함).
   const room: ServerEvent = {
     type: 'world:room',
-    ...projectRoomView(result.arrivedRoom, deps.resolveCharacterName, {
-      observerId: characterId,
-      resolveActorFlags: deps.resolveActorFlags,
-    }),
+    ...projectRoomView(result.arrivedRoom, deps, characterId),
   }
   return respond([...fell, ...stealthFailed, room])
 }

@@ -1,7 +1,6 @@
 import type { RoomNode } from 'shared'
 import type { LiveCharacterEntry } from '../world/liveCharacterEntry.js'
-import { projectRoomView, type RoomView } from '../world/roomView.js'
-import type { ResolveActorFlags } from '../world/occupantVisibility.js'
+import { projectRoomView, type RoomView, type RoomViewSources } from '../world/roomView.js'
 import type { SessionLiveWorld } from './fsm/sessionFsm.js'
 
 /**
@@ -19,12 +18,9 @@ import type { SessionLiveWorld } from './fsm/sessionFsm.js'
  * 미접속·미해석 id에는 `undefined`를 돌려주며, 그런 점유자는 방 뷰에서 빠진다. 이동 seam(MoveHandlerDeps)과
  * **같은 클로저 인스턴스**를 공유해야 진입·이동 페이로드가 분기하지 않는다(liveWorldWiring 단일 공유 불변식 #3).
  */
-export interface LiveWorldBinding {
+export interface LiveWorldBinding extends RoomViewSources {
   readonly entry: LiveCharacterEntry
   readonly resolveRoom: (roomId: number) => RoomNode | undefined
-  readonly resolveCharacterName: (characterId: string) => string | undefined
-  /** 점유자 은신·투명 판정용 캐릭터 flags 리졸버(PHIDDN·PINVIS·관찰자 PDINVI) — 다른 world:room 생산자와 **같은 인스턴스**(불변식 #3, #247). */
-  readonly resolveActorFlags: ResolveActorFlags
   /** 현재 절대 틱 — 라이브 월드 묶음 시계(배치 래퍼와 같은 시계). 진입 뷰 `character:stats` 판정 시점이다. */
   readonly now: () => number
 }
@@ -39,13 +35,12 @@ export interface LiveWorldBinding {
  */
 export function buildRoomSummary(
   resolveRoom: (roomId: number) => RoomNode | undefined,
-  resolveCharacterName: (characterId: string) => string | undefined,
-  resolveActorFlags: ResolveActorFlags,
+  sources: RoomViewSources,
 ): (roomId: number, observerId: string) => RoomView | undefined {
   return (roomId, observerId) => {
     const room = resolveRoom(roomId)
     if (room === undefined) return undefined
-    return projectRoomView(room, resolveCharacterName, { observerId, resolveActorFlags })
+    return projectRoomView(room, sources, observerId)
   }
 }
 
@@ -57,11 +52,7 @@ export function buildSessionLiveWorld(binding: LiveWorldBinding): SessionLiveWor
   return {
     hydrate: (characterId) => binding.entry.hydrate(characterId),
     place: (live) => binding.entry.place(live),
-    roomSummary: buildRoomSummary(
-      binding.resolveRoom,
-      binding.resolveCharacterName,
-      binding.resolveActorFlags,
-    ),
+    roomSummary: buildRoomSummary(binding.resolveRoom, binding),
     now: () => binding.now(),
   }
 }

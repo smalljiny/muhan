@@ -1,6 +1,12 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { RoomNode, ServerEvent } from 'shared'
-import { flagsHex, makeItem, makeRoom, NO_FLAGS } from '../../world/roomFixtures.testutil.js'
+import {
+  flagsHex,
+  makeItem,
+  makeRoom,
+  makeRoomViewSources,
+  NO_FLAGS,
+} from '../../world/roomFixtures.testutil.js'
 import { PDINVI, PINVIS } from '../../world/hexFlags.js'
 import type { RecipientEventBuilder, SendToRoom } from '../roomBroadcast.js'
 import { roomViewFor, sendItemObservers, type ItemObservedPayload } from './itemObservers.js'
@@ -33,6 +39,7 @@ function setup(overrides: { name?: string; flags?: Record<string, string> } = {}
   const flags = overrides.flags ?? {}
   const deps = {
     sendToRoom,
+    ...makeRoomViewSources(),
     resolveCharacterName: (id: string): string | undefined =>
       id === ACTOR ? ('name' in overrides ? overrides.name : '무한도사') : '관찰자',
     resolveActorFlags: (id: string): string => flags[id] ?? NO_FLAGS,

@@ -2,7 +2,7 @@ import { vi } from 'vitest'
 import type { Character, ObjectInstance, RoomNode, ServerEvent } from 'shared'
 import { createLiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
-import { makeRoom, NO_FLAGS } from '../../world/roomFixtures.testutil.js'
+import { makeRoom, NO_FLAGS, makeRoomViewSources } from '../../world/roomFixtures.testutil.js'
 import { setHidden } from '../../character/personalityFlags.js'
 import { createCombatRegistry } from '../../combat/combatRegistry.js'
 import { assemblePlayerCombatState } from '../../combat/assemblePlayerCombatState.js'
@@ -93,6 +93,7 @@ export function setupItemHandler(options: ItemHandlerSetupOptions = {}) {
       seq += 1
       return `65000000000000000000000${seq}`
     },
+    ...makeRoomViewSources(),
     resolveCharacterName: (id) => (id === ACTOR_ID ? '무한도사' : '관찰자'),
     resolveActorFlags: (id) => flags[id] ?? NO_FLAGS,
     sendToRoom,

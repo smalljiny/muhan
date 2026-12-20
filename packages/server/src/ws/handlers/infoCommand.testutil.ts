@@ -13,6 +13,7 @@ import type { InfoHandlerDeps } from '../infoDeps.js'
 import type { CastSetupOptions } from './cast.testutil.js'
 import { createInfoHandler, type InfoCommand } from './infoCommand.js'
 import { actor, eventsOf, setupItemUse, type ItemUseHarness } from './itemUse.testutil.js'
+import { makeRoomViewSources } from '../../world/roomFixtures.testutil.js'
 
 /**
  * 정보 명령(비교·상태·시간·봐) 핸들러 테스트 공용 하네스(test-only, `merchantCommand.testutil.ts` 선례).
@@ -88,6 +89,7 @@ export function setupInfo(options: InfoSetupOptions = {}): InfoHarness {
     resolveRoom: options.roomless === true ? () => undefined : h.deps.resolveRoom,
     resolveRoomCreature: h.deps.resolveRoomCreature,
     resolveRoomPlayer: h.deps.resolveRoomPlayer,
+    ...makeRoomViewSources(),
     resolveCharacterName: h.deps.resolveCharacterName,
     resolveActorFlags: h.deps.resolveActorFlags,
     sendToRoom: h.deps.sendToRoom,

@@ -91,10 +91,7 @@ export function runLook(scene: LookScene, command: LookCommand): HandlerResult {
 /** 관찰자 기준 방 뷰 결과(원본 `display_rom`). */
 function roomResult(scene: LookScene, room: RoomNode): LookResult {
   const { deps } = scene
-  const view = projectRoomView(room, deps.resolveCharacterName, {
-    observerId: scene.live.character._id,
-    resolveActorFlags: deps.resolveActorFlags,
-  })
+  const view = projectRoomView(room, deps, scene.live.character._id)
   return { type: 'info:result', action: 'look', kind: 'room', view }
 }
 

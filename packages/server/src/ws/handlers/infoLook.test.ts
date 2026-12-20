@@ -45,10 +45,7 @@ const THIRD = makeCharacter({ _id: 'char-3', name: '임꺽정', gender: 1 })
 function viewOf(h: InfoHarness, roomId: number) {
   const room = h.infoDeps.resolveRoomById(roomId)
   if (room === undefined) throw new Error(`방 ${roomId} 없음`)
-  return projectRoomView(room, h.infoDeps.resolveCharacterName, {
-    observerId: actor.characterId,
-    resolveActorFlags: h.infoDeps.resolveActorFlags,
-  })
+  return projectRoomView(room, h.infoDeps, actor.characterId)
 }
 
 function observedCalls(h: InfoHarness) {

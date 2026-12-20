@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import type { ItemInstance, RoomNode, ServerEvent } from 'shared'
 import { createLiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
-import { makeItem, makeRoom } from '../../world/roomFixtures.testutil.js'
+import { makeItem, makeRoom, makeRoomViewSources } from '../../world/roomFixtures.testutil.js'
 import { F_SET, PDINVI, PINVIS } from '../../world/hexFlags.js'
 import type { SendToRoom } from '../roomBroadcast.js'
 import { normalizeHandlerEvents } from '../router.js'
@@ -61,6 +61,7 @@ function setup(item: ItemInstance, pickerInvisible: boolean) {
       seq += 1
       return `65000000000000000000000${seq}`
     },
+    ...makeRoomViewSources(),
     resolveCharacterName: () => '무한도사',
     resolveActorFlags: (id) => flags[id] ?? '',
     sendToRoom,

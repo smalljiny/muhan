@@ -112,29 +112,30 @@
   더한다. 아직 호출하는 곳은 없다.
   ```
 
-### [ ] Story 4: 방 뷰 입력 리졸버 모듈 `ws/roomViewSources.ts`
+### [x] Story 4: 방 뷰 입력 리졸버 모듈 `ws/roomViewSources.ts`
 - **Type**: tdd
 - **Goal**: 라이브 레지스트리·시계·게임 시각으로 네 리졸버(`resolveCharacterName`·`resolveActorFlags`·`resolveSightTraits`·`currentHour`)를 1회 만드는 모듈을 더하고, `liveWorldWiring.ts`의 인라인 리졸버 정의를 이 모듈로 옮긴다(D7).
 - **Tasks**:
-  - [ ] T4.1 — Write failing tests for createRoomViewSources resolvers
+  - [x] T4.1 — Write failing tests for createRoomViewSources resolvers
     - 신규 `packages/server/src/ws/roomViewSources.test.ts`:
       - `resolveCharacterName`·`resolveActorFlags`는 옮기기 전 정의(`liveWorldWiring.ts:394-404`)와 같은 값을 낸다(미등록 → `undefined`·`''`).
       - `resolveSightTraits`: 미등록 → `{ race: 0, charClass: 0, hasLight: false }`. 라이브 문서의 `race`·`class`를 싣는다. 착용 OLIGHT 물건 → `hasLight: true`. 미착용 OLIGHT만 있음 → `false`. 발광 버프(SLIGHT, `composeCharacterFlags`가 PLIGHT를 내는 상태) → `true`. 같은 버프가 만료된 시각(`now` 주입) → `false`.
       - `currentHour`는 주입한 함수를 그대로 부른다(시각이 바뀌면 다음 호출이 새 값).
-  - [ ] T4.2 — Implement createRoomViewSources in ws/roomViewSources.ts
+  - [x] T4.2 — Implement createRoomViewSources in ws/roomViewSources.ts
     - 신규 `packages/server/src/ws/roomViewSources.ts`: `createRoomViewSources({ liveRegistry, now, currentHour }): RoomViewSources`.
     - 이 Story에서는 `RoomViewSources` 인터페이스를 `world/roomView.ts`에 내보내기만 하고(스펙 §3.3 정의 그대로), 투영기 시그니처는 Story 5에서 바꾼다.
     - `resolveSightTraits`는 `composeCharacterFlags(character, now())`의 flags와 `inventory.filter((o) => o.equipped)`로 `hasLight`를 부른다.
-  - [ ] T4.3 — Replace inline resolvers in liveWorldWiring with the new module
+  - [x] T4.3 — Replace inline resolvers in liveWorldWiring with the new module
     - `packages/server/src/ws/liveWorldWiring.ts:391-404`: 두 인라인 정의를 `const roomViewSources = createRoomViewSources({ liveRegistry: bundle.liveRegistry, now: bundle.now, currentHour: bundle.currentHour })`와 `const { resolveCharacterName, resolveActorFlags } = roomViewSources`로 바꾼다. presence·지목 리졸버 등 방 뷰 생산자가 아닌 소비자는 같은 참조를 계속 받는다(불변식 #3).
     - 옮긴 주석은 새 모듈 docstring으로 옮기고 wiring에는 한 줄 참조만 남긴다.
-  - [ ] T4.4 — Verify liveWorldWiring line count does not grow
+  - [x] T4.4 — Verify liveWorldWiring line count does not grow
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/roomViewSources.test.ts` 통과, 위 `resolveSightTraits` 케이스 포함
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 779 이하
-  - [ ] `grep -n 'const resolveActorFlags = (characterId' packages/server/src/ws/liveWorldWiring.ts`가 exit 1, 출력 없음
-  - [ ] 단일 인스턴스 회귀 없음: `pnpm --filter server exec vitest run src/ws/liveWorldWiring.test.ts src/ws/itemCommandDeps.test.ts` 통과(파일이 없으면 `liveWorldWiring`이 이름에 든 기존 테스트 전부)
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/roomViewSources.test.ts` 통과, 위 `resolveSightTraits` 케이스 포함
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 779 이하
+  - [x] `grep -n 'const resolveActorFlags = (characterId' packages/server/src/ws/liveWorldWiring.ts`가 exit 1, 출력 없음
+  - [x] 단일 인스턴스 회귀 없음: `pnpm --filter server exec vitest run src/ws/liveWorldWiring.test.ts src/ws/itemCommandDeps.test.ts` 통과(파일이 없으면 `liveWorldWiring`이 이름에 든 기존 테스트 전부)
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+- **Done**: c9ce5a82c709c521580b62ab7e0762bb118427bd
 - **Commit**: `feat(server): 방 뷰 입력 리졸버 묶음과 시야 특성 리졸버를 더한다`
   ```
   이름·flags 리졸버를 조립 파일 밖 모듈로 옮기고, 종족·직업·광원

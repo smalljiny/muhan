@@ -25,6 +25,7 @@ export type InfoHandlerDeps = Pick<
   | 'resolveRoomPlayer'
   | 'resolveCharacterName'
   | 'resolveActorFlags'
+  | 'resolveSightTraits'
   | 'sendToRoom'
   | 'now'
   | 'logger'
@@ -53,6 +54,7 @@ export function assembleInfoDeps(
     resolveRoomPlayer: castDeps.resolveRoomPlayer,
     resolveCharacterName: castDeps.resolveCharacterName,
     resolveActorFlags: castDeps.resolveActorFlags,
+    resolveSightTraits: castDeps.resolveSightTraits,
     sendToRoom: castDeps.sendToRoom,
     resolveRoomById,
     now: castDeps.now,

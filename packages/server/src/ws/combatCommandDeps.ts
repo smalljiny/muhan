@@ -1,5 +1,6 @@
 import { defaultCombatRng } from '../combat/dice.js'
 import { resolveRoomCreature, resolveRoomCreatureById } from '../world/roomTargetResolvers.js'
+import type { RoomViewSources } from '../world/roomView.js'
 import type { AttackHandlerDeps, CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 import type { FleeHandlerDeps } from './handlers/flee.js'
 import type { MoveBaseDeps } from './handlers/move.js'
@@ -10,7 +11,7 @@ import type { DeathSeams } from './assembleDeathSeams.js'
 import { createPvpAttackDeps } from './pvpWiring.js'
 
 /** 은신과 전투가 공유하는 부품 — wiring이 1회씩 만든 인스턴스를 두 조립에 같은 참조로 넘긴다(#3). */
-type SharedParts = Omit<HideWiringParts, 'mrand'>
+type SharedParts = Omit<HideWiringParts, 'mrand'> & RoomViewSources
 
 /** 숨어·은신 조립. 해제 헬퍼가 진입 래퍼·이동에도 필요해 전투 조립보다 먼저 부른다. 굴림은 공격과 같은 rng다. */
 export function assembleStealth(parts: SharedParts): HideWiring {
@@ -61,6 +62,8 @@ export function assembleCombatCommands(shared: SharedParts, parts: CombatParts):
     resolveCharacterName: shared.resolveCharacterName,
     sendToRoom: shared.sendToRoom,
     resolveActorFlags: shared.resolveActorFlags,
+    resolveSightTraits: shared.resolveSightTraits,
+    currentHour: shared.currentHour,
     presence: shared.presence,
     logger: shared.logger,
     resolveRoomCreature,

@@ -1,12 +1,18 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { ServerEvent } from 'shared'
-import { HIDDEN_FLAGS, makeCreature, makeRoom } from '../world/roomFixtures.testutil.js'
+import {
+  HIDDEN_FLAGS,
+  makeCreature,
+  makeRoom,
+  makeRoomViewSources,
+} from '../world/roomFixtures.testutil.js'
 import { F_SET, PDINVI, PINVIS } from '../world/hexFlags.js'
 import {
   actorObservedFor,
   actorRefFor,
   broadcastToObservers,
   type ObserverBroadcastDeps,
+  type ObserverRoomViewDeps,
 } from './observerBroadcast.js'
 
 /**
@@ -32,7 +38,8 @@ function harness(
   })
   const logger = { error: vi.fn() }
   const hidden = new Set(options.hidden ?? [])
-  const deps: ObserverBroadcastDeps = {
+  const deps: ObserverRoomViewDeps = {
+    ...makeRoomViewSources(),
     sendToRoom,
     resolveCharacterName: (id) => (id === 'actor' ? options.name : `이름:${id}`),
     resolveActorFlags: (id) => (hidden.has(id) ? HIDDEN_FLAGS : ''),
@@ -192,7 +199,8 @@ describe('broadcastToObservers — 2b 방 뷰 전송 1회 캐시', () => {
     const room = makeRoom({ roomId: 3, occupants: new Set(ids) })
     const sendToRoom = vi.fn<ObserverBroadcastDeps['sendToRoom']>()
     const resolveActorFlags = vi.fn((id: string) => (id === 'o2' ? HIDDEN_FLAGS : ''))
-    const deps: ObserverBroadcastDeps = {
+    const deps: ObserverRoomViewDeps = {
+      ...makeRoomViewSources(),
       sendToRoom,
       resolveCharacterName: (id) => `이름:${id}`,
       resolveActorFlags,
@@ -229,7 +237,8 @@ describe('broadcastToObservers — 2a 투명 행위자·대상 필터', () => {
     const room = makeRoom({ roomId: 3, occupants: new Set(['actor', 'target', ...OBSERVERS]) })
     const sendToRoom = vi.fn<ObserverBroadcastDeps['sendToRoom']>()
     const resolveActorFlags = vi.fn((id: string) => flags[id] ?? '')
-    const deps: ObserverBroadcastDeps = {
+    const deps: ObserverRoomViewDeps = {
+      ...makeRoomViewSources(),
       sendToRoom,
       resolveCharacterName: (id) => `이름:${id}`,
       resolveActorFlags,

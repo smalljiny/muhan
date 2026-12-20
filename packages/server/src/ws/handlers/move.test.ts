@@ -15,6 +15,7 @@ import {
   makeItem,
   makeCreature,
   roomFlags,
+  makeRoomViewSources,
 } from '../../world/roomFixtures.testutil.js'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 import type { ActorContext } from '../actorContext.js'
@@ -108,6 +109,7 @@ function makeFallDeps(): MoveFallDeps {
     sendToCharacter: vi.fn(),
     sendToRoom: vi.fn(),
     revival: {
+      ...makeRoomViewSources(),
       resolveCharacterName: noNames,
       resolveActorFlags: () => '',
       presence: { broadcastLeave: vi.fn(), broadcastJoin: vi.fn() },
@@ -141,6 +143,7 @@ function makeHandler(rooms: RoomNode[], overrides: Partial<MoveHandlerDeps> = {}
     liveRegistry: { get: vi.fn(() => makeLive(100)) },
     tryMoveDeps: deps,
     markCharacterDirty: vi.fn(),
+    ...makeRoomViewSources(),
     resolveCharacterName: noNames,
     resolveActorFlags: () => '',
     now: () => 0,
@@ -595,6 +598,7 @@ describe('createMoveHandler', () => {
         liveRegistry,
         tryMoveDeps,
         markCharacterDirty,
+        ...makeRoomViewSources(),
         resolveCharacterName: noNames,
         resolveActorFlags: () => '',
         now: () => 0,
@@ -774,6 +778,7 @@ describe('createCommandRegistry — world:move 조건부 등록', () => {
         liveRegistry: { get: vi.fn(() => makeLive(100)) },
         tryMoveDeps: deps,
         markCharacterDirty: vi.fn(),
+        ...makeRoomViewSources(),
         resolveCharacterName: noNames,
         resolveActorFlags: () => '',
         now: () => 0,

@@ -7,7 +7,12 @@ import {
   type RoomNode,
   type ServerEvent,
 } from 'shared'
-import { makeCreature, makeExitTo, makeRoom } from '../world/roomFixtures.testutil.js'
+import {
+  makeCreature,
+  makeExitTo,
+  makeRoom,
+  makeRoomViewSources,
+} from '../world/roomFixtures.testutil.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import { noopReleaseStealth, type TryMoveBaseDeps } from '../world/tryMove.js'
@@ -76,6 +81,7 @@ function setup(options: SetupOptions = {}) {
     rng: vi.fn((_min: number, _max: number): number => 1),
     now: () => NOW,
     markCharacterDirty: vi.fn<(id: string, character: Character) => void>(),
+    ...makeRoomViewSources(),
     resolveCharacterName: () => undefined,
     resolveActorFlags: () => '',
     releaseStealth: vi.fn(() => undefined),

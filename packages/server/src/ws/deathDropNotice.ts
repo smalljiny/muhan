@@ -1,8 +1,6 @@
 import type { RoomNode, ServerEvent } from 'shared'
 import type { LiveCharacter } from '../world/liveCharacterRegistry.js'
-import type { ResolveActorFlags } from '../world/occupantVisibility.js'
-import type { ResolveCharacterName } from '../world/roomTargetResolvers.js'
-import { createRoomViewProjector } from '../world/roomView.js'
+import { createRoomViewProjector, type RoomViewSources } from '../world/roomView.js'
 import { toInventoryItemViews } from './inventoryView.js'
 import type { SendToRoom } from './roomBroadcast.js'
 
@@ -20,15 +18,11 @@ import type { SendToRoom } from './roomBroadcast.js'
  * 사망 seam은 여전히 아무것도 보내지 않는다(seam 헤더 D10).
  */
 
-export interface DeathDropNoticeDeps {
+export interface DeathDropNoticeDeps extends RoomViewSources {
   /** 한 캐릭터에게 이벤트 전송. 방 송신기에 준 것과 같은 함수여야 한다. */
   readonly sendToCharacter: (characterId: string, event: ServerEvent) => void
   /** 방 송신기 — presence 방송기·라운드 통지기와 **같은 인스턴스**. */
   readonly sendToRoom: SendToRoom
-  /** 방 뷰 점유자 이름. */
-  readonly resolveCharacterName: ResolveCharacterName
-  /** 방 뷰 점유자 은신·투명 판정용 캐릭터 flags 리졸버 — 관찰자별 투영(#247). */
-  readonly resolveActorFlags: ResolveActorFlags
 }
 
 /**
@@ -53,7 +47,7 @@ export function sendDeathInventory(
  */
 export function sendDeathRoomView(deps: DeathDropNoticeDeps, from: RoomNode, deadId: string): void {
   // 투영기는 전송 1회에 하나 — 점유자 은신 판정·이름을 관찰자끼리 재사용한다(roomBroadcast.ts 헤더).
-  const project = createRoomViewProjector(from, deps.resolveCharacterName, deps.resolveActorFlags)
+  const project = createRoomViewProjector(from, deps)
   deps.sendToRoom(
     from,
     (observerId): ServerEvent => ({ type: 'world:room', ...project(observerId) }),
