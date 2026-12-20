@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest'
+import fc from 'fast-check'
+import { compareEucKr } from 'shared'
 import type { ServerEvent } from 'shared/protocol'
 import {
   applyPresence,
@@ -58,10 +60,14 @@ describe('formatPresenceNotice', () => {
 })
 
 describe('applyPresence occupants', () => {
-  it.each([IN_ANNOUNCED, ENTERED_ANNOUNCED])('adds the subject on $change', (change) => {
-    const room = makeRoom({ occupants: [C1], notices: [] })
-    expect(applyPresence(room, presence(change)).occupants).toEqual([C1, C2])
-  })
+  // 개발전사(C2)는 EUC-KR 이름 순으로 타이(C1)보다 앞이라 목록 앞자리에 들어간다(D8).
+  it.each([IN_ANNOUNCED, ENTERED_ANNOUNCED])(
+    'adds the subject in name order on $change',
+    (change) => {
+      const room = makeRoom({ occupants: [C1], notices: [] })
+      expect(applyPresence(room, presence(change)).occupants).toEqual([C2, C1])
+    },
+  )
 
   it('removes the subject on a fled moved-out just like a walked one', () => {
     const room = makeRoom({ occupants: [C1, C2], notices: [] })
@@ -92,7 +98,7 @@ describe('applyPresence occupants', () => {
   it('updates occupants even when announce is false', () => {
     const room = makeRoom({ occupants: [C1], notices: [] })
     const next = applyPresence(room, presence({ change: 'moved-in', announce: false }))
-    expect(next.occupants).toEqual([C1, C2])
+    expect(next.occupants).toEqual([C2, C1])
   })
 })
 
@@ -174,9 +180,9 @@ describe('applyPresence stealth transitions', () => {
     expect(applyPresence(room, presence(CONCEALED)).occupants).toEqual([C1])
   })
 
-  it('adds an absent subject on revealed', () => {
+  it('adds an absent subject in name order on revealed', () => {
     const room = makeRoom({ occupants: [C1], notices: [] })
-    expect(applyPresence(room, presence(REVEALED)).occupants).toEqual([C1, C2])
+    expect(applyPresence(room, presence(REVEALED)).occupants).toEqual([C2, C1])
   })
 
   it('does not duplicate an existing characterId on revealed', () => {
@@ -194,5 +200,97 @@ describe('applyPresence stealth transitions', () => {
     const snapshot = structuredClone(room)
     applyPresence(room, presence(change))
     expect(room).toEqual(snapshot)
+  })
+})
+
+// 등장 델타의 이름 순서 삽입(D8) — 서버 world:room occupants의 compareEucKr(name) 순서와 맞춘다.
+describe('applyPresence name-ordered insertion', () => {
+  const ARRIVALS: Change[] = [IN_ANNOUNCED, ENTERED_ANNOUNCED, REVEALED]
+  const A = { characterId: 'a', name: '가람' }
+  const M = { characterId: 'm', name: '무한검' }
+  const T = { characterId: 't', name: '타이' }
+
+  it.each(ARRIVALS)('inserts before the first larger name on $change', (change) => {
+    const room = makeRoom({ occupants: [A, T], notices: [] })
+    expect(applyPresence(room, presence(change, M)).occupants).toEqual([A, M, T])
+  })
+
+  it.each(ARRIVALS)('inserts at the front when the name is smallest on $change', (change) => {
+    const room = makeRoom({ occupants: [M, T], notices: [] })
+    expect(applyPresence(room, presence(change, A)).occupants).toEqual([A, M, T])
+  })
+
+  it.each(ARRIVALS)('appends when no name is larger on $change', (change) => {
+    const room = makeRoom({ occupants: [A, M], notices: [] })
+    expect(applyPresence(room, presence(change, T)).occupants).toEqual([A, M, T])
+  })
+
+  it.each(ARRIVALS)('keeps an existing occupant in place on $change', (change) => {
+    // 서버 순서와 어긋난 목록이어도 이미 있는 점유자는 옮기지 않는다.
+    const occupants = [T, A]
+    const room = makeRoom({ occupants, notices: [] })
+    expect(applyPresence(room, presence(change, A)).occupants).toBe(occupants)
+  })
+
+  it('inserts into an empty list', () => {
+    const room = makeRoom({ occupants: [], notices: [] })
+    expect(applyPresence(room, presence(IN_ANNOUNCED, M)).occupants).toEqual([M])
+  })
+
+  it('orders ASCII, full-width, Hangul and Hanja names by EUC-KR bytes', () => {
+    // EUC-KR 바이트: ASCII(1바이트) < 전각 A3xx < 한글 B0~C8 < 한자 CA~FD.
+    const ascii = { characterId: 'p1', name: 'a검' }
+    const fullWidth = { characterId: 'p2', name: 'Ａ전사' }
+    const hangul = { characterId: 'p3', name: '타이' }
+    const hanja = { characterId: 'p4', name: '漢무사' }
+    let room = makeRoom({ occupants: [], notices: [] })
+    for (const subject of [hanja, hangul, ascii, fullWidth]) {
+      room = applyPresence(room, presence(ENTERED_ANNOUNCED, subject))
+    }
+    expect(room.occupants).toEqual([ascii, fullWidth, hangul, hanja])
+  })
+
+  it('matches the name-sorted occupant set after any sequence of arrivals and departures', () => {
+    const nameArb = fc.oneof(
+      fc.string({ minLength: 1, maxLength: 4 }),
+      fc.stringMatching(/^[가-힣Ａ-Ｚ漢字開a-z]{1,4}$/),
+    )
+    const deltaArb = fc.record({
+      id: fc.integer({ min: 0, max: 7 }),
+      name: nameArb,
+      change: fc.constantFrom<Change>(
+        IN_ANNOUNCED,
+        ENTERED_ANNOUNCED,
+        REVEALED,
+        OUT_ANNOUNCED,
+        EXITED,
+        CONCEALED,
+      ),
+    })
+    fc.assert(
+      fc.property(fc.array(deltaArb, { maxLength: 30 }), (deltas) => {
+        let room = makeRoom({ occupants: [], notices: [] })
+        // 기대값 모델: 점유자 집합(characterId → name)을 따로 유지하고 끝에 이름 순으로 정렬한다.
+        const model = new Map<string, string>()
+        for (const { id, name, change } of deltas) {
+          const characterId = `c${id}`
+          room = applyPresence(room, presence(change, { characterId, name }))
+          const arriving = ['moved-in', 'entered', 'revealed'].includes(change.change)
+          if (arriving) {
+            if (!model.has(characterId)) model.set(characterId, name)
+          } else {
+            model.delete(characterId)
+          }
+        }
+        const expected = [...model]
+          .map(([characterId, name]) => ({ characterId, name }))
+          .sort((x, y) => compareEucKr(x.name, y.name))
+        // 동명 점유자끼리는 compareEucKr가 0이라 상대 순서가 정해지지 않으므로 이름 열만 비교한다.
+        expect(room.occupants.map((o) => o.name)).toEqual(expected.map((o) => o.name))
+        expect(new Set(room.occupants.map((o) => o.characterId))).toEqual(
+          new Set(expected.map((o) => o.characterId)),
+        )
+      }),
+    )
   })
 })

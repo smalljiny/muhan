@@ -103,8 +103,8 @@ describe('§3.5 사 — applyBuy', () => {
     expect(kinds(calls)).not.toContain('markCharacterDirty')
     const entry = registered(calls)
     expect(entry.character.gold).toBe(900)
-    expect(entry.inventory.map((o) => o._id)).toEqual([LOW_ID, NEW_ID, HIGH_ID])
-    expect(calls[1]).toEqual({ kind: 'markObjectDirty', doc: entry.inventory[1] })
+    expect(entry.inventory.map((o) => o._id)).toEqual([LOW_ID, HIGH_ID, NEW_ID])
+    expect(calls[1]).toEqual({ kind: 'markObjectDirty', doc: entry.inventory[2] })
     expect(calls[2]).toEqual({
       kind: 'markCharacterDirtyRelocating',
       id: CHAR_ID,
@@ -119,15 +119,29 @@ describe('§3.5 사 — applyBuy', () => {
     const result = applyBuy(deps, live, { stockItem: stockItem(), goldAfter: 900 }, NOW)
 
     const entry = registered(calls)
-    const doc = entry.inventory[1]
+    const doc = entry.inventory[2]
     if (doc === undefined) throw new Error('삽입 문서 없음')
     expect(result).toEqual({
       ok: true,
       events: [
-        { type: 'inventory:added', item: toInventoryItemView(doc), index: 1 },
+        { type: 'inventory:added', item: toInventoryItemView(doc), index: 2 },
         characterStatsEvent({ ...live.character, gold: 900 }, NOW),
       ],
     })
+  })
+
+  it('inventory:added.index는 register한 인벤에서 새 문서의 위치다(이름 순서 중간 삽입)', () => {
+    const { deps, calls } = fakeDeps()
+    // 이름 순서(가방 < 장검 < 책)로 사이에 든다. _id 순서였다면 맨 앞(0)이다.
+    const live = makeLive([owned(HIGH_ID, { name: '가방' }), owned(LOW_ID, { name: '책' })])
+
+    const result = applyBuy(deps, live, { stockItem: stockItem(), goldAfter: 900 }, NOW)
+
+    if (!result.ok) throw new Error('사기 실패')
+    const added = result.events[0]
+    if (added?.type !== 'inventory:added') throw new Error('inventory:added가 아니다')
+    expect(added.index).toBe(1)
+    expect(registered(calls).inventory[added.index]?._id).toBe(NEW_ID)
   })
 
   it('복제본은 내용물이 없고 _id가 새 값이며 OPERM2·OPERMT·OTEMPP가 꺼지고 OHIDDN은 남는다', () => {

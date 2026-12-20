@@ -433,7 +433,7 @@ describe('resolveSupportTarget — id 지목(스펙 §3.2 지원 주문 표)', (
       ).toEqual(noTarget)
     })
 
-    it('가람별이 먼저, 가람이 나중에 입장한 방에서 characterId=가람이면 가람이다(이름 가람은 가람별)', () => {
+    it('characterId=가람별이면 가람별이고 이름 가람은 이름 순서로 앞선 가람이다(입장 순서와 무관)', () => {
       const GARAMBYEOL = 'char-garambyeol'
       const GARAM = 'char-garam'
       const names = new Map([
@@ -447,21 +447,22 @@ describe('resolveSupportTarget — id 지목(스펙 §3.2 지원 주문 표)', (
         resolveRoomPlayerById: createRoomPlayerByIdResolver(resolveCharacterName, NO_ACTOR_FLAGS),
         resolveCharacterName,
       })
+      // 가람별이 먼저 입장했어도 이름 순서는 '가람' < '가람별'이다 — 두 지목이 다른 대상을 가리킨다.
       const room = roomWith([ME, GARAMBYEOL, GARAM])
 
       expect(
-        resolveSupportTarget(deps, room, ME, CASTER_FLAGS, CLERIC, spell, playerSel(GARAM)),
+        resolveSupportTarget(deps, room, ME, CASTER_FLAGS, CLERIC, spell, playerSel(GARAMBYEOL)),
       ).toEqual({
         kind: 'player',
-        characterId: GARAM,
-        name: '가람',
+        characterId: GARAMBYEOL,
+        name: '가람별',
       })
       expect(
         resolveSupportTarget(deps, room, ME, CASTER_FLAGS, CLERIC, spell, byName('가람')),
       ).toEqual({
         kind: 'player',
-        characterId: GARAMBYEOL,
-        name: '가람별',
+        characterId: GARAM,
+        name: '가람',
       })
     })
   })

@@ -101,10 +101,10 @@ describe('sendDeathRoomView', () => {
     expect(toO1.roomId).toBe(DEATH_ROOM)
     expect(toO1.items.map((item) => item.name)).toEqual(['장검'])
     // 관찰자별 투영 — o1에게 숨은 h1은 빠지고, h1 본인 뷰에는 h1이 남는다(#247).
-    expect(toO1.occupants.map((o) => o.characterId)).toEqual(['p1', 'o1'])
+    expect(toO1.occupants.map((o) => o.characterId)).toEqual(['o1', 'p1'])
     const toH1 = h.sent[1]?.event
     if (toH1?.type !== 'world:room') throw new Error('world:room이 아니다')
-    expect(toH1.occupants.map((o) => o.characterId)).toEqual(['p1', 'o1', 'h1'])
+    expect(toH1.occupants.map((o) => o.characterId)).toEqual(['o1', 'p1', 'h1'])
   })
 
   it('사망자가 이미 방을 떠났으면 남은 점유자 전원이 받는다', () => {

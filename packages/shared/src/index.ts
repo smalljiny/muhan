@@ -115,6 +115,9 @@ export {
   type SpellNameMatch,
 } from './naming/matchSpellName.js'
 
+// EUC-KR 바이트 strcmp와 같은 부호를 내는 이름 비교(D1·D3·D10). 서버·클라이언트가 함께 쓴다.
+export { compareEucKr, eucKrKey } from './naming/eucKrCollation.js'
+
 export { emptySpellStore, isKnown, setKnown, SPELL_STORE_BYTES } from './magic/spellStore.js'
 export {
   NON_CAST_BUFF_DUR,

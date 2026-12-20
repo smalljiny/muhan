@@ -52,7 +52,7 @@ describe('createDropGoldHandler — 성공', () => {
     })
   })
 
-  it('소지금을 빼 새 엔트리로 등록하고 room.items 끝에 drop:<newObjectId> MONEY 아이템을 붙인다', () => {
+  it('소지금을 빼 새 엔트리로 등록하고 room.items 이름 순서 자리에 drop:<newObjectId> MONEY 아이템을 넣는다', () => {
     const h = setupItemHandler()
     const before = h.registry.get(ACTOR_ID)
     const existing = makeMoneyItem(5, 'i-old')
@@ -64,8 +64,9 @@ describe('createDropGoldHandler — 성공', () => {
     expect(after?.character.gold).toBe(70)
     expect(after).not.toBe(before)
     expect(before?.character.gold).toBe(100)
-    expect(h.room.items).toEqual([existing, makeMoneyItem(30, `drop:${FIRST_OBJECT_ID}`)])
-    expect(h.room.items[1]?.type).toBe(MONEY)
+    // '30냥' < '5냥'(ASCII '3' < '5').
+    expect(h.room.items).toEqual([makeMoneyItem(30, `drop:${FIRST_OBJECT_ID}`), existing])
+    expect(h.room.items[0]?.type).toBe(MONEY)
   })
 
   it('소지금 전부를 버리면 0냥이 남는다', () => {
@@ -211,5 +212,25 @@ describe('createDropGoldHandler — 확인 순서(라이브·방 조회 → 금�
     const events = normalizeHandlerEvents(handler(NAN_DROP, ACTOR))
 
     expect(events).toEqual([expect.objectContaining({ type: 'error', code: 'internal' })])
+  })
+})
+
+describe('createDropGoldHandler — 이름 순서 삽입(D9)', () => {
+  it('금화 바닥 아이템을 이름(EUC-KR 바이트) 순서 자리에 넣는다', () => {
+    const h = setupItemHandler()
+    const old = makeMoneyItem(5, 'i-old')
+    const shield = makeMoneyItem(1, 'i-shield')
+    const items = [old, { ...shield, name: '방패' }]
+    h.room.items.push(...items)
+
+    const events = normalizeHandlerEvents(createDropGoldHandler(h.deps)(DROP_30, ACTOR))
+
+    // '30냥' < '5냥'(ASCII '3' < '5') < '방패'(한글 2바이트).
+    const order = [`drop:${FIRST_OBJECT_ID}`, 'i-old', 'i-shield']
+    expect(h.room.items.map((item) => item.instanceId)).toEqual(order)
+    expect(events.at(-1)).toMatchObject({
+      type: 'world:room',
+      items: order.map((instanceId) => ({ instanceId })),
+    })
   })
 })

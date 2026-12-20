@@ -30,6 +30,7 @@ import type { MoveActor, TryMoveDeps } from '../world/tryMove.js'
 import { onCreatureDeath, type CreatureDeathDeps } from '../world/creatureDeath.js'
 import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
+import { insertFloorItem } from '../world/nameOrder.js'
 import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
 
 /**
@@ -303,7 +304,9 @@ export function assembleDeathSeams(deps: DeathSeamDeps): DeathSeams {
         //     넣는다" 참조). room.items는 방 아이템 가변 carve-out이라 제자리 push가 의도다.
         const drops = distribution?.drops
         if (stillInRoom && drops !== undefined) {
-          isolateStep(logError, site, 'placeDrops', () => room.items.push(...drops))
+          isolateStep(logError, site, 'placeDrops', () => {
+            for (const item of drops) insertFloorItem(room.items, item)
+          })
         }
 
         // (4) perm 리스폰 타이머 리셋 → MSUMMO 소환 → 방 creatures[] 제거. 제거는 onCreatureDeath
@@ -499,7 +502,9 @@ function firePlayerDeathImpl(
   const { floorItems } = drop
   const placed =
     floorItems.length > 0 &&
-    isolateStep(logError, site, 'placeDeathDrops', () => room.items.push(...floorItems))
+    isolateStep(logError, site, 'placeDeathDrops', () => {
+      for (const item of floorItems) insertFloorItem(room.items, item)
+    })
 
   // 확정 (2) 점유 이동 — 같은 방이면 아무것도 하지 않는다. 훅은 격리한다.
   if (room.roomId !== reviveRoom.roomId) {

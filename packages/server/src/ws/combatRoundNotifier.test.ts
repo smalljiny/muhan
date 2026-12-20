@@ -330,7 +330,7 @@ describe('createCombatRoundNotifier', () => {
         return view.occupants.map((o) => o.characterId)
       }
       expect(occupantsOf('t1')).toEqual(['t1'])
-      expect(occupantsOf('o1')).toEqual(['t1', 'o1'])
+      expect(occupantsOf('o1')).toEqual(['o1', 't1'])
     })
 
     it('부활 방 world:room은 부활자 기준으로 숨은 점유자를 뺀다', () => {

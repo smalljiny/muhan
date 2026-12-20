@@ -8,6 +8,7 @@ import { OCNDES, OCONTN, PDINVI, PINVIS } from '../../world/hexFlags.js'
 import { flagsHex, makeItem, NO_FLAGS } from '../../world/roomFixtures.testutil.js'
 import { normalizeHandlerEvents } from '../router.js'
 import { createPutHandler } from './put.js'
+import { createTakeHandler } from './take.js'
 import {
   ACTOR,
   ACTOR_ID,
@@ -373,5 +374,64 @@ describe('createPutHandler — 새 컨테이너 문서 검증은 상태 변경 �
     expect(h.marks).toEqual([])
     expect(h.sendToRoom).not.toHaveBeenCalled()
     expect(h.deps.logger.error).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('createPutHandler — 이름 순서 삽입(D9)', () => {
+  const helm = toContainedObject(makeObjectInstance({ name: '투구' }))
+  const mask = toContainedObject(makeObjectInstance({ name: '가면' }))
+
+  it('소지 컨테이너: 더 큰 첫 내용물 앞에 넣는다(정렬되지 않은 목록 그대로)', () => {
+    const h = setupItemHandler({
+      inventory: [bag({ contains: [helm, mask], shotscur: 2 }), sword()],
+    })
+
+    createPutHandler(h.deps)(BY_NAME, ACTOR)
+
+    const container = h.registry.get(ACTOR_ID)?.inventory[0]
+    expect(container?.contains).toEqual([toContainedObject(sword()), helm, mask])
+    expect(container?.shotscur).toBe(3)
+  })
+
+  it('바닥 컨테이너: 같은 컨테이너 객체의 contains 순서 자리에 제자리로 넣는다', () => {
+    const h = setupItemHandler({ inventory: [sword()] })
+    const floorHelm = makeItem('i-helm', '투구')
+    const floorMask = makeItem('i-mask', '가면')
+    const container = floorBag({ contains: [floorHelm, floorMask], shotscur: 2 })
+    h.room.items.push(container)
+
+    createPutHandler(h.deps)(BY_NAME, ACTOR)
+
+    expect(h.room.items[0]).toBe(container)
+    expect(container.contains.map((item) => item.instanceId)).toEqual([
+      `drop:${SWORD_ID}`,
+      'i-helm',
+      'i-mask',
+    ])
+    expect(container.shotscur).toBe(3)
+  })
+
+  it('넣은 뒤 꺼내기 서수는 새 순서를 따른다(같은 이름은 adjustment 오름차순)', () => {
+    const sharp = toContainedObject(sword({ _id: '650000000000000000000ccc', adjustment: 3 }))
+    const h = setupItemHandler({ inventory: [bag({ contains: [sharp], shotscur: 1 }), sword()] })
+    createPutHandler(h.deps)(BY_NAME, ACTOR)
+
+    // 새로 넣은 장검(+0)이 1번, 원래 있던 장검(+3)이 2번이다.
+    const take: ClientCommand = {
+      type: 'item:take',
+      target: '장검',
+      ordinal: 2,
+      containerTarget: '자루',
+      id: 'c2',
+    }
+    createTakeHandler(h.deps)(take, ACTOR)
+
+    const inventory = h.registry.get(ACTOR_ID)?.inventory ?? []
+    const container = inventory.find((doc) => doc._id === BAG_ID)
+    expect(container?.contains).toEqual([toContainedObject(sword())])
+    expect(inventory.find((doc) => doc._id !== BAG_ID)).toMatchObject({
+      name: '장검',
+      adjustment: 3,
+    })
   })
 })

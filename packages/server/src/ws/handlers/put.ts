@@ -8,6 +8,7 @@ import { toContainerSelector } from '../../items/containerTarget.js'
 import { toContainedObject } from '../../items/containedConversion.js'
 import { addToOwnedContainer, replaceById } from '../../items/containerContents.js'
 import { floorInstanceIdOf, toFloorItem } from '../../items/toFloorItem.js'
+import { insertFloorItem } from '../../world/nameOrder.js'
 import type { ItemCommandDeps } from '../itemCommandDeps.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
 import { sendItemObservers } from './itemObservers.js'
@@ -153,7 +154,7 @@ function putIntoFloor(
 
   deps.liveRegistry.register({ ...live, inventory: withoutObject(live.inventory, object) })
   // 라이브 가변 carve-out — 헤더 참조.
-  container.contains.push(floor)
+  insertFloorItem(container.contains, floor)
   container.shotscur += 1
   deps.markObjectDeleted(object._id)
 }

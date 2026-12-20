@@ -341,7 +341,7 @@ describe('시나리오 C — `모두` 버리기 → 다른 플레이어 `모두`
     expect([...result.items].sort()).toEqual([...TRIO].sort())
     expect(inventoryOf(h, A)).toEqual([])
     expect([...floorIds(h)].sort()).toEqual(aIds.map((id) => `drop:${id}`).sort())
-    // 순서 계약 — 소지품(`_id` 정렬 = 주운 순서) 순서 그대로 지우고 바닥에 붙인다.
+    // 순서 계약 — 소지품 순서(`compareInventoryOrder`) 그대로 하나씩 지우고 바닥의 이름 순서 자리에 넣는다.
     expect(removed.ids).toEqual(aIds)
     expect(result.items).toEqual([...TRIO])
     expect(floorIds(h)).toEqual(aIds.map((id) => `drop:${id}`))

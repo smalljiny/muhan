@@ -12,6 +12,7 @@ import { scheduleNextAction } from './nextAction.js'
 import { hasFlag } from './door.js'
 import type { SpawnTemplate, SpawnTemplateIndex, InstanceIdAllocator } from './spawn.js'
 import type { OnRoomChanged } from './roomChangedBinding.js'
+import { insertCreature } from './nameOrder.js'
 
 /**
  * random 배회 진입 슬롯 — 20초 폴링으로 플레이어 점유 방에 확률적으로 몬스터를 진입시킨다
@@ -26,7 +27,7 @@ import type { OnRoomChanged } from './roomChangedBinding.js'
  *      mrand(1, numwander), 아니면 1.
  *   5. 각 마리: 팩토리 (b) 인스턴스 생성(소지품 굴림은 값 ±10% 변동 `'jitter'`, 이어서 금화 —
  *      오라클 update.c:160-187) + 타이머 초기화(nextActionAt=now+cadence, scavenge/wander 게이트 = now)
- *      + monotonic idx(D7) → room.creatures push.
+ *      + monotonic idx(D7) → room.creatures 이름 순서 삽입(`insertCreature`, 원본 add_crt_rom).
  *   6. 그 방에 1마리 이상 실제로 push했으면 `onRoomChanged(room)`을 1회 부른다(그룹 스폰도 1회). 스폰이
  *      없으면 부르지 않는다. 플레이어 이동 없이 몬스터가 들어오는 경로라, 같은 방 점유자에게 새 방 뷰를
  *      보낼 계기가 이 통지뿐이다(전송은 `roomChangedBinding.ts`에 지연 바인딩된다).
@@ -120,7 +121,7 @@ export function createRandomSpawn(deps: RandomSpawnDeps): WorldTickSlot {
           scheduleNextAction(creature, now) // nextActionAt = now + cadence(dex)
           creature.lastScavengeAt = now
           creature.lastWanderAt = now
-          room.creatures.push(creature)
+          insertCreature(room, creature)
           spawned += 1
         }
         // (6) 방당 1회 통지 — 실제로 들어온 몬스터가 있을 때만.

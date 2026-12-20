@@ -2,6 +2,7 @@ import type { ObjectInstance, RoomNode, ServerEvent } from 'shared'
 import type { LiveCharacter, LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import { floorInstanceIdOf, toFloorItem } from '../../items/toFloorItem.js'
 import type { MarkObjectDeleted } from '../../save/markObjectDeleted.js'
+import { insertFloorItem } from '../../world/nameOrder.js'
 import {
   roomViewFor,
   sendItemObservers,
@@ -58,8 +59,8 @@ export function burnObject(
  * 소지품 하나를 방 바닥으로 옮기는 공용 원시 조각 — 버리기(`drop.ts`)와 무장·쥐기 튕김(`equipCommon.ts`), 아이템 사용
  * 성향 튕김(`itemUseCommon.ts`)이 쓴다.
  *
- * 순서(#224 버리기 선례): 바닥 아이템을 먼저 만든다(순수) → 소지품에서 `_id`로 빼고 `register` → `room.items` 끝에
- * 붙인다(라이브 가변 carve-out) → `markObjectDeleted`(방 바닥은 비영속) → 관찰자 통지(방 뷰 포함) → 본인 이벤트
+ * 순서(#224 버리기 선례): 바닥 아이템을 먼저 만든다(순수) → 소지품에서 `_id`로 빼고 `register` → `room.items` 이름
+ * 순서 자리에 넣는다(`insertFloorItem`, 라이브 가변 carve-out) → `markObjectDeleted`(방 바닥은 비영속) → 관찰자 통지(방 뷰 포함) → 본인 이벤트
  * `[inventory:removed, result, world:room]`과 등록한 새 엔트리를 돌려준다. 전투상태를 다시 조립하지 않는다 — 착용품을
  * 넘기는 호출처는 돌려받은 `next`로 재조립을 직접 한다.
  *
@@ -83,7 +84,7 @@ export function moveCarriedToFloor(
     inventory: current.inventory.filter((doc) => doc._id !== object._id),
   }
   deps.liveRegistry.register(next)
-  room.items.push(floor)
+  insertFloorItem(room.items, floor)
   deps.markObjectDeleted(object._id)
 
   if (observed === undefined) {

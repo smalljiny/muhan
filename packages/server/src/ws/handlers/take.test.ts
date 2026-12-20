@@ -126,8 +126,19 @@ describe('createTakeHandler — 소지 컨테이너 일반 물건', () => {
 
     expect(events).toEqual([
       { type: 'item:taken', items: ['장검'], containerName: '자루', gold: null },
-      { type: 'inventory:added', item: toInventoryItemView(takenDoc()), index: 0 },
+      { type: 'inventory:added', item: toInventoryItemView(takenDoc()), index: 1 },
     ])
+  })
+
+  it('inventory:added.index는 삽입 뒤 라이브 인벤에서 새 문서의 위치다(이름 순서 중간 삽입)', () => {
+    // 이름 순서(자루 < 장검 < 책)로 사이에 든다. _id 순서였다면 맨 앞(0)이다.
+    const book = makeObjectInstance({ _id: '000000000000000000000fff', name: '책' })
+    const { events, registry } = run(BY_NAME, { inventory: [bag(), book] })
+
+    const added = events[1]
+    if (added?.type !== 'inventory:added') throw new Error('inventory:added가 아니다')
+    expect(added.index).toBe(1)
+    expect(registry.get(ACTOR_ID)?.inventory[added.index]?._id).toBe(NEW_ID)
   })
 
   it('새 문서(_id=newObjectId)를 소지품에 넣고 컨테이너는 내용물·shotscur가 줄어든 새 문서로 바꾼다', () => {
@@ -136,7 +147,7 @@ describe('createTakeHandler — 소지 컨테이너 일반 물건', () => {
 
     createTakeHandler(h.deps)(BY_NAME, ACTOR)
 
-    expect(h.registry.get(ACTOR_ID)?.inventory).toEqual([takenDoc(), bag([], { shotscur: 0 })])
+    expect(h.registry.get(ACTOR_ID)?.inventory).toEqual([bag([], { shotscur: 0 }), takenDoc()])
     expect(before).toEqual([bag()])
   })
 
@@ -200,8 +211,8 @@ describe('createTakeHandler — 착용 컨테이너', () => {
       ['objectDirtyRelocating', BAG_ID],
     ])
     expect(registry.get(ACTOR_ID)?.inventory).toEqual([
-      takenDoc(),
       bag([], { equipped: true, slot: 4, shotscur: 0 }),
+      takenDoc(),
     ])
   })
 })

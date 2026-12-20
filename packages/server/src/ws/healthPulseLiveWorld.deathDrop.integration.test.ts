@@ -103,12 +103,13 @@ describe('사망 장비 처리 — health-pulse DoT 프로덕션 조립(#226)', 
     expect(h.logger.error).not.toHaveBeenCalled()
 
     expect(h.live(P).currentRoom).toBe(REVIVE)
-    // 바닥: 무기가 먼저(규칙 a), 이어서 나머지 착용품(규칙 b, 원인 'player'). temp_perm은 무기뿐이다.
+    // 바닥: 무기가 먼저(규칙 a), 이어서 나머지 착용품(규칙 b, 원인 'player') 순서로 하나씩 이름 순서 자리에
+    // 넣는다(D9) — '갑옷' < '장검'이라 갑옷이 앞이다. temp_perm은 무기뿐이다.
     const floorSword = floorItem(h, sword._id)
     const floorArmor = floorItem(h, armor._id)
     expect(h.arena.items.map((i) => i.instanceId)).toEqual([
-      floorInstanceIdOf(sword._id),
       floorInstanceIdOf(armor._id),
+      floorInstanceIdOf(sword._id),
     ])
     expect([F_ISSET(floorSword.flags, OPERM2), F_ISSET(floorSword.flags, OTEMPP)]).toEqual([
       true,
@@ -139,6 +140,6 @@ describe('사망 장비 처리 — health-pulse DoT 프로덕션 조립(#226)', 
     expect(observed.map((e) => e.type)).toEqual(['world:presence', 'world:room'])
     const view = only(observed, 'world:room')
     expect(view.roomId).toBe(ARENA)
-    expect(view.items.map((i) => i.name)).toEqual(['장검', '갑옷'])
+    expect(view.items.map((i) => i.name)).toEqual(['갑옷', '장검'])
   })
 })

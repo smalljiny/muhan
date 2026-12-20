@@ -622,9 +622,10 @@ describe('라이브 월드 end-to-end (실 소켓 2세션)', () => {
       Promise.resolve(id === CHAR_A ? owned : []),
     )
     const url = await startTracked(h.app)
+    // 진입 정렬은 이름순이다(단검 < 장검).
     const expectedItems = [
-      { id: 'obj-a1', name: '장검', equipped: true, slot: 3 },
       { id: 'obj-a2', name: '단검', equipped: false, slot: null },
+      { id: 'obj-a1', name: '장검', equipped: true, slot: 3 },
     ]
 
     const clientA = trackedClient(url, COOKIE_A)

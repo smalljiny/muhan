@@ -39,12 +39,12 @@ describe('projectRoomView — 점유자 투명 필터(PINVIS·PDINVI)', () => {
 
   it('투명체 감지 관찰자에게는 투명 점유자가 남는다', () => {
     const view = projectRoomView(room, resolveAll, { observerId: 'seer', resolveActorFlags })
-    expect(occupantIds(view)).toEqual(['plain', 'ghost', 'seer'])
+    expect(occupantIds(view)).toEqual(['ghost', 'plain', 'seer'])
   })
 
   it('투명한 본인은 자기 뷰에 남는다', () => {
     const view = projectRoomView(room, resolveAll, { observerId: 'ghost', resolveActorFlags })
-    expect(occupantIds(view)).toEqual(['plain', 'ghost', 'seer'])
+    expect(occupantIds(view)).toEqual(['ghost', 'plain', 'seer'])
   })
 
   it('은신(PHIDDN) 점유자는 투명체 감지 관찰자에게도 빠진다', () => {

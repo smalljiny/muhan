@@ -10,6 +10,7 @@ import {
   type TemplateCreatureSource,
 } from './creatureFactory.js'
 import { F_ISSET, F_SET, MPERMT } from './hexFlags.js'
+import { insertCreature } from './nameOrder.js'
 
 /**
  * 스폰 공통 인프라 + perm 입장 lazy 리스폰(플랜 T4.1, A9 §2.1 add_permcrt_rom room.c:308).
@@ -24,7 +25,7 @@ import { F_ISSET, F_SET, MPERMT } from './hexFlags.js'
  *      충돌), 방별 단조 카운터로 발급한다.
  *
  * perm 리스폰은 스케줄러가 아니라 입장 시점 lazy 재계산이다(빈 방 미리젠 없음) — onRoomEntered
- * (Story 2 seam)에서 호출되며 조립 연결은 Story 6이 담당한다. `room.creatures` push는 라이브 가변
+ * (Story 2 seam)에서 호출되며 조립 연결은 Story 6이 담당한다. `room.creatures` 삽입(splice)은 라이브 가변
  * carve-out(worldGraph 타입 주석과 일치)이다.
  */
 
@@ -138,7 +139,7 @@ export interface PermRespawnDeps {
  *     (원본의 바깥 `> t`·안쪽 `< t` 경계 비대칭까지 재현).
  *   - 방 내 살아있는 동명 MPERMT 수 m을 세어 n − m마리만 스폰한다(중복 방지).
  *   - 각 스폰: 팩토리 (b) 인스턴스 생성(소지품 굴림은 값 변동 없는 `'fixed'`, 이어서 금화) → MPERMT 세팅
- *     → room.creatures push. idx는 monotonic 발급기(D7).
+ *     → room.creatures 이름 순서 삽입(`insertCreature`, 원본 add_crt_rom). idx는 monotonic 발급기(D7).
  *
  * ltime은 여기서 쓰지 않는다(읽기만) — 사망 시 `ltime = now` 리셋은 Story 5(onCreatureDeath) 담당.
  * 스폰된 몬스터 배열을 반환한다(테스트·조립 지점 관찰용).
@@ -184,7 +185,7 @@ export function respawnPermCreatures(
       const creature = fromTemplate(slot.misc, room.roomId, idx, rng, deps.templates, carry)
       if (creature === undefined) continue
       creature.flags = F_SET(creature.flags, MPERMT)
-      room.creatures.push(creature)
+      insertCreature(room, creature)
       spawned.push(creature)
     }
   }

@@ -179,7 +179,7 @@ bounded 큐와 비동기 워커가 Mongo write를 게임 틱과 분리해 처리
 - pending **툼스톤**의 id → 인벤에서 제외
 - pending **문서**의 owner가 이 캐릭터 → 추가 또는 같은 id 교체
 - pending 문서의 owner가 **다른 주체** → 제외(저장소에 같은 id가 있어도 소유가 옮겨 간 것이다)
-- 결과를 `compareIdBytes` 오름차순으로 정렬한다(저장소 조회와 같은 기준이라 겹친 뒤에도 서수가 flush 전후로 바뀌지 않는다)
+- 결과를 `compareInventoryOrder`(이름 → `adjustment` → `_id` 바이트)로 정렬한다(라이브 삽입과 같은 기준이라 겹친 뒤에도 서수가 flush 전후·재접속 전후로 바뀌지 않는다)
 
 pending은 save 계층이 검증 없이 보관한 원시 스냅샷(`unknown`)이다. `overlayPendingObjects`가 소비 지점이므로 **툼스톤 스키마를 먼저, 그다음 `objectSchema`로** 직접 검증한다. 둘 다 아니면 `logger.error` 1건을 남기고 **그 건만 건너뛴다** — hydrate는 던지지 않는다(손상 스냅샷 하나 때문에 진입 전체가 막히는 것보다 그 한 건을 저장소 값으로 두는 편이 낫고, 캐릭터 overlay와 같은 판단이다). 입력을 변경하지 않으며 겹친 문서는 `safeParse`가 새로 만든 값이라 앞으로 영속될 pending 스냅샷과 참조를 공유하지 않는다. 은행 조회(`findByOwner({type:'bank'})`)의 pending 반영은 은행 서비스가 연결되지 않아 범위 밖이다.
 

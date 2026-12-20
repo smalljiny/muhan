@@ -62,14 +62,6 @@ import { pairObject, pairObjects } from './objectPairing.js'
  * 투영해 만들며 템플릿 인덱스를 조회하지 않는다. v1 문서의 템플릿 미해석은 저장소 읽기 경계에서 이미
  * 걸러져 라이브 인벤에 들어오지 않는다.
  *
- * ## ⚠ 알려진 divergence — 1단 서수 기준 순서
- * 이 모듈은 인벤 배열 순서를 **서수 기준으로 처음 소비하는 코드**다. 그 순서는 오라클과 다르다 —
- * 오라클 `first_obj`는 이름 정렬 삽입 리스트(`add_obj_crt`, `player.c:857-898`)라 서수가 사전순인데,
- * 이 포트는 `ObjectRepository.findByOwner`의 `_id` 오름차순을 쓴다. 이식하지 않는 이유(EUC-KR
- * collation 재현 불가)와 영향 범위는 `world/liveCharacterEntry.ts` 헤더의 같은 절에 있다.
- * 2단(착용)은 해당 없다 — `ready[]` 인덱스가 곧 순서라 `slot` 오름차순으로 정확히 재현된다.
- * <!-- 추적 이슈: #142 (방 스코프 자매 이슈 #137 — `world/roomTargetResolvers.ts` 헤더) -->
- *
  * 순수 함수다 — 입력 배열·객체를 변형하지 않고 새 배열만 만든다.
  */
 

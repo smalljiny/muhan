@@ -360,17 +360,18 @@ describe('assembleDeathSeams — fireCreatureDeath 드롭 방 투입(D8 해제, 
     return { dead, floor, room }
   }
 
-  it('바닥 아이템 뒤에 인벤 → 금화 순서로 넣는다(오라클 die 순서)', () => {
+  it('인벤 → 금화 순서로 하나씩 이름 순서 자리에 넣는다(오라클 die 순서, D9)', () => {
     const ctx = setup()
     const loot = makeItem('50:o9', '녹슨 검')
     const { dead, floor, room } = seedDropKill(ctx, { gold: 500, inventory: [loot] })
 
     ctx.seams.fireCreatureDeath(dead, room, 500)
 
+    // '500냥'(ASCII) < '녹슨 검' < '돌멩이'.
     expect(room.items).toHaveLength(3)
-    expect(room.items[0]).toBe(floor)
+    expect(room.items[0]).toMatchObject({ instanceId: '50:c0:gold', name: '500냥', value: 500 })
     expect(room.items[1]).toBe(loot)
-    expect(room.items[2]).toMatchObject({ instanceId: '50:c0:gold', name: '500냥', value: 500 })
+    expect(room.items[2]).toBe(floor)
     // 보상 경로가 투입과 함께 그대로 동작한다(양성 전제).
     expect(ctx.liveRegistry.get('char-1')?.character.experience).toBe(100)
     expect(ctx.logger.error).not.toHaveBeenCalled()
@@ -396,7 +397,7 @@ describe('assembleDeathSeams — fireCreatureDeath 드롭 방 투입(D8 해제, 
 
     ctx.seams.fireCreatureDeath(dead, room, 500)
 
-    expect(room.items.map((item) => item.instanceId)).toEqual([floor.instanceId, '50:c0:gold'])
+    expect(room.items.map((item) => item.instanceId)).toEqual(['50:c0:gold', floor.instanceId])
   })
 
   it('투입이 던져도 seam은 던지지 않고 몬스터 제거·원장 폐기를 끝내며 placeDrops 로그 1건을 남긴다', () => {
@@ -654,5 +655,29 @@ describe('assembleDeathSeams — firePlayerDeath 상태 처리(§3.5)', () => {
       | 'markObjectDirty'
       | 'markObjectDeleted'
     >()
+  })
+})
+
+describe('assembleDeathSeams — fireCreatureDeath 드롭 이름 순서 삽입(D9)', () => {
+  it('인벤 → 금화를 원래 순서대로 하나씩 (이름, adjustment) 순서 자리에 넣는다', () => {
+    const ctx = setup()
+    place(ctx.liveRegistry, makeCharacter({ _id: 'char-1', experience: 0 }))
+    const loot = makeItem('50:o9', '장검')
+    const dead = makeDead({ enemies: ['char-1'], gold: 500, inventory: [loot] })
+    const helm = makeItem('50:o1', '투구')
+    const mask = makeItem('50:o2', '가면')
+    const room = makeRoom({ roomId: 50, creatures: [dead], items: [helm, mask] })
+    accumulateDamage(ctx.ledgers.for(dead.instanceId), 'char-1', 10)
+
+    ctx.seams.fireCreatureDeath(dead, room, 500)
+
+    // 장검 → 투구 앞, 500냥(ASCII) → 맨 앞. 가면은 정렬되지 않은 채 끝에 남는다.
+    expect(room.items.map((item) => item.instanceId)).toEqual([
+      '50:c0:gold',
+      '50:o9',
+      '50:o1',
+      '50:o2',
+    ])
+    expect(ctx.logger.error).not.toHaveBeenCalled()
   })
 })
