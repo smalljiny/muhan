@@ -16,10 +16,12 @@
 //   글자색(HP_BAR_TIER_COLOR)을 건다. 클라이언트에 스타일시트가 없어 클래스는 계약 훅이고 색은 인라인이
 //   맡는다(계획 P5). 원본(creature.c:910-940)은 막대 안만 칠하지만 이 포트는 행 전체에 건다(스펙 §3.2).
 //   다른 행의 <li>에는 클래스·style을 두지 않는다.
+// - chat:said 행은 ChatSaidLine으로 화자 이름을 본문과 다른 요소로 그린다 — 본문의 머리말 흉내가 화자로 보이지 않게 한다.
 import { memo, useMemo } from 'react'
 import type { HpBarTier, ServerEvent } from 'shared/protocol'
 
 import type { LoggedEvent } from '../transport/wsClient'
+import { ChatSaidLine } from './ChatSaidLine'
 import { describeEvent } from './describeEvent'
 
 export interface EventLogProps {
@@ -74,7 +76,7 @@ const EventLogRow = memo(function EventLogRow({ event, selfCharacterId }: EventL
     >
       <span>{event.type}</span>{' '}
       <code style={MULTILINE_EVENT_TYPES.has(event.type) ? PRESERVE_WHITESPACE : undefined}>
-        {text}
+        {event.type === 'chat:said' ? <ChatSaidLine event={event} /> : text}
       </code>
     </li>
   )

@@ -622,7 +622,9 @@ describe('App', () => {
       })
 
       const log = within(screen.getByRole('list', { name: '이벤트 로그' }))
-      expect(log.getByText('[말] 가람: 반가워')).toBeInTheDocument()
+      const row = log.getByText('chat:said').closest('li')
+      expect(row).toHaveTextContent('[말] 가람: 반가워')
+      expect(log.getByTestId('chat-speaker')).toHaveTextContent(/^가람$/)
     })
 
     it('keeps the draft and shows 보내지 못했습니다. when the socket is closing', async () => {

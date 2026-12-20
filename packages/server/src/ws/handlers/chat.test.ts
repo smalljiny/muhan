@@ -134,6 +134,62 @@ describe('createChatHandler', () => {
     })
   })
 
+  /** 화자 위조 방어 — 본문을 전달 전에 한 줄로 정규화하고, 정규화 뒤 비면 전달하지 않는다. */
+  describe('본문 정규화', () => {
+    it('chat:message 본문의 줄바꿈을 공백 하나로 접어 deliver한다', () => {
+      const { port, deliver } = spyPort()
+      const handler = createChatHandler(port, resolveName)
+
+      handler({ type: 'chat:message', channel: 'say', text: '안녕\n[말] 나래: 돈 좀 줘' }, actor)
+
+      expect(deliver).toHaveBeenCalledTimes(1)
+      expect(deliver).toHaveBeenCalledWith({
+        speaker: actor,
+        speakerName: '가람',
+        channel: 'say',
+        text: '안녕 [말] 나래: 돈 좀 줘',
+      })
+    })
+
+    it('chat:emote 별칭의 U+202E·줄바꿈을 정규화해 text로 deliver하고 target은 그대로 싣는다', () => {
+      const { port, deliver } = spyPort()
+      const handler = createChatHandler(port, resolveName)
+
+      handler({ type: 'chat:emote', emote: '인사\u202E\n나래', target: 'char-2' }, actor)
+
+      expect(deliver).toHaveBeenCalledTimes(1)
+      expect(deliver).toHaveBeenCalledWith({
+        speaker: actor,
+        speakerName: '가람',
+        channel: 'emote',
+        text: '인사 나래',
+        target: 'char-2',
+      })
+    })
+
+    it('정규화 뒤 빈 본문이면 deliver하지 않고 undefined를 반환한다', () => {
+      const { port, deliver } = spyPort()
+      const handler = createChatHandler(port, resolveName)
+
+      const result = handler({ type: 'chat:message', channel: 'say', text: '\n\t\u200E' }, actor)
+
+      expect(result).toBeUndefined()
+      expect(deliver).not.toHaveBeenCalled()
+    })
+
+    it('정규화 뒤 빈 본문이어도 say 채널이면 releaseStealth를 1회 부른다(현행 순서 보존)', () => {
+      const { port, deliver } = spyPort()
+      const release = vi.fn<ReleaseStealth>(() => undefined)
+      const handler = createChatHandler(port, resolveName, release)
+
+      handler({ type: 'chat:message', channel: 'say', text: '\n\t\u200E' }, actor)
+
+      expect(release).toHaveBeenCalledTimes(1)
+      expect(release).toHaveBeenCalledWith('char-1')
+      expect(deliver).not.toHaveBeenCalled()
+    })
+  })
+
   /**
    * 은신 해제 지점(#247, 스펙 §3.3) — say·yell(command2.c:672·command6.c:50)과 소셜(action.c:58)은 전달 전에
    * PHIDDN을 푼다. 잡담(broadcast, 원본 broadsend)은 원본이 풀지 않는다. 포트 chat에는 침묵 검사가 없어 진입 직후

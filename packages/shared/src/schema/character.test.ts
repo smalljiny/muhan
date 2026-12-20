@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 // 배럴을 통해 임포트 — 다섯 스키마 파일 + 배럴 전체를 커버리지에 태운다.
-import { characterSchema, type Character } from './index.js'
+import { characterSchema, CHARACTER_NAME_MAX, type Character } from './index.js'
 
 // 유효한 캐릭터 문서 하나를 만든 뒤 케이스별로 변형한다.
 function validCharacter(): Character {
@@ -37,6 +37,19 @@ describe('characterSchema', () => {
   it('name이 빈 문자열이면 거부한다', () => {
     const result = characterSchema.safeParse({ ...validCharacter(), name: '' })
     expect(result.success).toBe(false)
+  })
+
+  it('name이 40자면 통과하고 41자면 거부한다 (CHARACTER_NAME_MAX 상한)', () => {
+    expect(characterSchema.safeParse({ ...validCharacter(), name: '가'.repeat(40) }).success).toBe(
+      true,
+    )
+    expect(characterSchema.safeParse({ ...validCharacter(), name: '가'.repeat(41) }).success).toBe(
+      false,
+    )
+  })
+
+  it('CHARACTER_NAME_MAX를 스키마 배럴로 노출한다 (값 40)', () => {
+    expect(CHARACTER_NAME_MAX).toBe(40)
   })
 
   it('stats가 5-length 튜플이 아니면 거부한다', () => {

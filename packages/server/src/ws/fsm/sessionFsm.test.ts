@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { Character, RoomNode, ServerEvent } from 'shared'
-import { promptKindSchema } from 'shared'
+import { CHARACTER_NAME_MAX, promptKindSchema } from 'shared'
 import {
   createSeededAuthAdapter,
   SEED_ACCOUNT_ID,
@@ -799,6 +799,33 @@ describe('decideCreateInput (1층 순수 create reducer — 8단계 인터뷰)',
     const progress: CreateProgress = { step: 'class', collected: { name: '아무개', gender: 1 } }
     const decision = decideCreateInput(progress, reply(CREATE_PROMPT_IDS.name, '2'))
     expect(decision).toEqual({ kind: 'reject', code: 'session_state' })
+  })
+
+  it('CHARACTER_NAME_MAX(40)자 이름은 advance하고 41자는 reject한다 (생성 이름 상한)', () => {
+    const progress: CreateProgress = { step: 'name', collected: {} }
+    const atMax = '가'.repeat(CHARACTER_NAME_MAX)
+    expect(CHARACTER_NAME_MAX).toBe(40)
+    expect(decideCreateInput(progress, reply(CREATE_PROMPT_IDS.name, atMax))).toEqual({
+      kind: 'advance',
+      nextStep: 'gender',
+      collected: { name: atMax },
+    })
+    expect(
+      decideCreateInput(
+        progress,
+        reply(CREATE_PROMPT_IDS.name, '가'.repeat(CHARACTER_NAME_MAX + 1)),
+      ),
+    ).toEqual({ kind: 'reject', code: 'session_state' })
+  })
+
+  it('앞뒤 공백을 포함한 40자 이름은 trim 뒤 상한 안이라 advance한다', () => {
+    const progress: CreateProgress = { step: 'name', collected: {} }
+    const atMax = '가'.repeat(CHARACTER_NAME_MAX)
+    expect(decideCreateInput(progress, reply(CREATE_PROMPT_IDS.name, `  ${atMax}  `))).toEqual({
+      kind: 'advance',
+      nextStep: 'gender',
+      collected: { name: atMax },
+    })
   })
 
   it('공백만 있는 이름은 reject한다 (trim 후 빈 이름 검증)', () => {

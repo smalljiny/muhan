@@ -144,6 +144,7 @@ import {
   type UnveilCause,
 } from 'shared/protocol'
 import { describeBuffCast, describeBuffObserved, describeBuffReceived } from './buffMessages'
+import { type ChatSaidEvent, chatSaidParts } from './chatSaidParts'
 import { describeDoorEvent } from './describeDoorEvent'
 import { describeEquipEvent } from './describeEquipEvent'
 import { describeInfoEvent } from './describeInfoEvent'
@@ -163,7 +164,6 @@ type InventorySnapshotEvent = Extract<ServerEvent, { type: 'inventory:snapshot' 
 type MagicCastEvent = Extract<ServerEvent, { type: 'magic:cast' }>
 type MagicReceivedEvent = Extract<ServerEvent, { type: 'magic:received' }>
 type DebuffObservedEvent = Extract<ServerEvent, { type: 'magic:debuffObserved' }>
-type ChatSaidEvent = Extract<ServerEvent, { type: 'chat:said' }>
 type ProgressTrainedEvent = Extract<ServerEvent, { type: 'progress:trained' }>
 type CharacterOptionsEvent = Extract<ServerEvent, { type: 'character:options' }>
 type ClearedOptionKey = Extract<ServerEvent, { type: 'character:optionCleared' }>['option']
@@ -674,8 +674,8 @@ function describeCharacterOptions(event: CharacterOptionsEvent): string {
 }
 
 function describeChatSaid(event: ChatSaidEvent): string {
-  const label = event.channel === 'say' ? '말' : event.channel
-  return `[${label}] ${event.speakerName ?? '누군가'}: ${event.text}`
+  const { label, speaker, text } = chatSaidParts(event)
+  return `[${label}] ${speaker}: ${text}`
 }
 
 // 사망 스냅샷 문구 — 오라클 사망 처리가 장비 낙하 단계에서 본인에게 출력하는 원문.

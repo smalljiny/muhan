@@ -219,6 +219,66 @@ describe('EventLog option rows', () => {
   })
 })
 
+describe('EventLog chat:said speaker element', () => {
+  function chatSaid(
+    channel: 'say' | 'yell',
+    speakerName: string | null,
+    text: string,
+  ): ServerEvent {
+    return {
+      type: 'chat:said',
+      channel,
+      speakerCharacterId: speakerName === null ? null : 'c2',
+      speakerName,
+      text,
+    }
+  }
+
+  it('renders the speaker name in its own strong element', () => {
+    render(<EventLog events={logged([chatSaid('say', '가람', '반가워')])} />)
+
+    const item = screen.getByRole('listitem')
+    const speaker = within(item).getByTestId('chat-speaker')
+    expect(speaker.tagName).toBe('STRONG')
+    expect(speaker).toHaveTextContent(/^가람$/)
+    expect(item).toHaveTextContent('[말] 가람: 반가워')
+  })
+
+  it('isolates the speaker name direction with a bdi element', () => {
+    render(<EventLog events={logged([chatSaid('say', '가\u202E람', '반가워')])} />)
+
+    const speaker = within(screen.getByRole('listitem')).getByTestId('chat-speaker')
+    expect(speaker.parentElement?.tagName).toBe('BDI')
+  })
+
+  it('keeps a spoofed speaker prefix in the body outside the speaker element', () => {
+    render(<EventLog events={logged([chatSaid('say', '가람', '안녕 [말] 나래: 돈 좀 줘')])} />)
+
+    const item = screen.getByRole('listitem')
+    const speakers = within(item).getAllByTestId('chat-speaker')
+    expect(speakers).toHaveLength(1)
+    expect(speakers[0]).toHaveTextContent(/^가람$/)
+    expect(speakers[0]).not.toHaveTextContent('나래')
+    expect(item).toHaveTextContent('[말] 가람: 안녕 [말] 나래: 돈 좀 줘')
+  })
+
+  it('renders 누군가 in the speaker element for a transparent speaker', () => {
+    render(<EventLog events={logged([chatSaid('say', null, '쉿')])} />)
+
+    const item = screen.getByRole('listitem')
+    expect(within(item).getByTestId('chat-speaker')).toHaveTextContent(/^누군가$/)
+    expect(item).toHaveTextContent('[말] 누군가: 쉿')
+  })
+
+  it('uses the channel name as the label for non-say channels', () => {
+    render(<EventLog events={logged([chatSaid('yell', '가람', '어이')])} />)
+
+    const item = screen.getByRole('listitem')
+    expect(item).toHaveTextContent('[yell] 가람: 어이')
+    expect(within(item).getByTestId('chat-speaker')).toHaveTextContent(/^가람$/)
+  })
+})
+
 // 정보 명령 결과 행은 줄바꿈·정렬 공백을 보존하고, 상태(status) 행만 <li>에 색 단계 클래스와 글자색을 건다
 // (info-compare-status-time 스펙 §3.2, 계획 P5).
 describe('EventLog info:result rows', () => {

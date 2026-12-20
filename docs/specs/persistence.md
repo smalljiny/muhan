@@ -28,7 +28,7 @@
 | 필드 | 타입 | 비고 |
 |------|------|------|
 | `_id` | `string().min(1)` | 합성 ID |
-| `name` | `string().min(1)` | unique 인덱스 대상 |
+| `name` | `string().min(1).max(CHARACTER_NAME_MAX)` | unique 인덱스 대상. 상한 40(`CHARACTER_NAME_MAX`, `schema/character.ts`, schema 배럴로 노출)은 생성 이름 검증(`sessionFsm` `createNameSchema`)과 같은 값이고, 와이어 `chat:said.speakerName` 상한(`protocol/payloads.ts`의 같은 이름 상수)과의 일치는 `events.chat.test.ts` 교차 테스트가 강제한다(#237). 상한을 넘는 기존 문서는 읽기에서 거부된다 |
 | `class` | `int()` | |
 | `race` | `int()` | |
 | `stats` | `tuple([int, int, int, int, int])` | 능력치 5종 고정 튜플(오라클 순서 유지) |

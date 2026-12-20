@@ -1,5 +1,11 @@
 import { z } from 'zod'
-import { freeTextPayloadSchema, CHAT_TEXT_MAX, CHAT_TARGET_MAX } from './payloads.js'
+import {
+  freeTextPayloadSchema,
+  CHAT_TEXT_MAX,
+  CHAT_TARGET_MAX,
+  CHARACTER_NAME_MAX,
+} from './payloads.js'
+import { containsForbiddenChatChars } from './chatText.js'
 import { characterSummarySchema, promptKindSchema, promptOptionSchema } from './session.js'
 import { optionKeySchema } from './commands.js'
 import { occupantRefShape } from './occupantRef.js'
@@ -275,8 +281,15 @@ export const serverEventSchema = z.discriminatedUnion('type', [
       type: z.literal('chat:said'),
       channel: z.enum(['say', 'yell', 'broadcast', 'emote']),
       speakerCharacterId: z.string().min(1).nullable(),
-      speakerName: z.string().min(1).nullable(),
-      text: z.string().min(1).max(CHAT_TEXT_MAX),
+      speakerName: z.string().min(1).max(CHARACTER_NAME_MAX).nullable(),
+      // 서버 채팅 핸들러가 전달 전에 본문을 정규화하므로 금지 문자(제어·서식·구분자)는 계약 위반이다.
+      text: z
+        .string()
+        .min(1)
+        .max(CHAT_TEXT_MAX)
+        .refine((t) => !containsForbiddenChatChars(t), {
+          message: 'chat:said.text는 제어문자·양방향 서식 문자·줄·문단 구분자를 담을 수 없다',
+        }),
       target: z.string().min(1).max(CHAT_TARGET_MAX).optional(),
     })
     .refine((e) => (e.speakerCharacterId === null) === (e.speakerName === null), {

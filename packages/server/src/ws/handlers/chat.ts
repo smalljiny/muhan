@@ -1,4 +1,4 @@
-import type { ClientCommand } from 'shared'
+import { normalizeChatText, type ClientCommand } from 'shared'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
 import type { ChannelDeliveryContext, ChannelPort } from '../channelPort.js'
@@ -26,7 +26,10 @@ import { noReleaseStealth, type ReleaseStealth } from '../stealthRelease.js'
  * 원본이 풀지 않아 부르지 않는다(원본 환호 `broadsend2`도 PHIDDN을 풀지 않는다).
  * 해제가 관찰자 방송보다 먼저라 관찰자는 `revealed`(world:presence)를 `chat:said`보다 먼저 받는다.
  *
- * 매핑:
+ * 본문 정규화(화자 위조 방어): 전달 전에 본문(chat:message.text·chat:emote.emote)을 `normalizeChatText`로 한 줄로
+ * 정규화한다. 정규화 뒤 빈 문자열이면 화자 이름 미해석과 같은 규칙으로 전달하지 않는다(은신 해제는 그 앞이라 그대로 일어난다).
+ *
+ * 매핑(text는 정규화된 본문):
  * - chat:message → { speaker, speakerName, channel: command.channel, text: command.text }
  * - chat:emote → { speaker, speakerName, channel: 'emote', text: command.emote, target: command.target? }
  *   별칭(emote)이 주 콘텐츠라 text에 command.emote를 싣는다. 선택적 부가 command.text는 E3에서 드롭한다
@@ -53,7 +56,10 @@ function releasesStealth(command: ClientCommand): boolean {
   )
 }
 
-/** 채팅 명령을 전달 컨텍스트로 바꾼다. chat이 아니거나 화자 이름이 미해석(`undefined`·`''`)이면 `undefined`. */
+/**
+ * 채팅 명령을 전달 컨텍스트로 바꾼다. chat이 아니거나 화자 이름이 미해석(`undefined`·`''`)이거나
+ * 정규화 뒤 본문이 비면 `undefined`.
+ */
 function toDeliveryContext(
   command: ClientCommand,
   actor: ActorContext,
@@ -62,10 +68,12 @@ function toDeliveryContext(
   if (command.type !== 'chat:message' && command.type !== 'chat:emote') return undefined
   const speakerName = resolveSpeakerName(actor.characterId)
   if (speakerName === undefined || speakerName === '') return undefined
+  const text = normalizeChatText(command.type === 'chat:message' ? command.text : command.emote)
+  if (text === '') return undefined
   if (command.type === 'chat:message') {
-    return { speaker: actor, speakerName, channel: command.channel, text: command.text }
+    return { speaker: actor, speakerName, channel: command.channel, text }
   }
   return command.target !== undefined
-    ? { speaker: actor, speakerName, channel: 'emote', text: command.emote, target: command.target }
-    : { speaker: actor, speakerName, channel: 'emote', text: command.emote }
+    ? { speaker: actor, speakerName, channel: 'emote', text, target: command.target }
+    : { speaker: actor, speakerName, channel: 'emote', text }
 }
