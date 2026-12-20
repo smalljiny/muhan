@@ -13,7 +13,7 @@ import { resolveGet } from '../../items/get.js'
 import { MONEY } from '../../items/taxonomy.js'
 import { carryState } from '../../items/carryState.js'
 import { toOwnedObject } from '../../items/toOwnedObject.js'
-import { insertById } from '../../items/inventoryOrder.js'
+import { insertByInventoryOrder } from '../../items/inventoryOrder.js'
 import type { MarkObjectDirty } from '../../save/markObjectDirty.js'
 import { toInventoryItemView } from '../inventoryView.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
@@ -116,8 +116,8 @@ function pickUpMoney(
  * 1. 새 `_id` 생성 → `toOwnedObject`로 오라클 플래그 전이를 적용한 소유 문서를 만들고 스키마로 검증한다.
  *    최상위 게이트를 통과해도 내용물이 저장 스키마 밖(`type > 14` 등)이면 `ok: false`다 — 이때는 로그를
  *    남기고 `error{internal}`로 끝낸다. 방·인벤·마킹·전송 모두 그대로다.
- * 2. 여기까지 상태 변경이 없다. 그다음 방에서 참조로 제거 → 라이브 인벤 `_id` 정렬 위치에 삽입
- *    (`insertById`가 새 배열과 삽입 위치를 돌려준다 — 새 배열은 등록하고, 삽입 위치는 방 위치 `index`와
+ * 2. 여기까지 상태 변경이 없다. 그다음 방에서 참조로 제거 → 라이브 인벤 순서 위치에 삽입
+ *    (`insertByInventoryOrder`가 새 배열과 삽입 위치를 돌려준다 — 새 배열은 등록하고, 삽입 위치는 방 위치 `index`와
  *    구분해 `insertedAt`으로 받아 `inventory:added.index`로 싣는다)
  *    → `markObjectDirty(doc)` 1회. 이 세 단계는 던지지 않는다.
  * 3. 관찰자 `item:observed` → `world:room`, 본인 반환 `[item:got, inventory:added, world:room]`.
@@ -150,7 +150,7 @@ function pickUpObject(
 
   // 상태 변경은 여기서부터다 — 위 준비가 모두 성공한 뒤에만 도달한다.
   room.items.splice(index, 1)
-  const { inventory, index: insertedAt } = insertById(live.inventory, doc)
+  const { inventory, index: insertedAt } = insertByInventoryOrder(live.inventory, doc)
   deps.liveRegistry.register({ ...live, inventory })
   deps.markObjectDirty(doc)
 

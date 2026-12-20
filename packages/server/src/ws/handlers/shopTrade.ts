@@ -31,7 +31,7 @@ import type { RepairItem } from '../../economy/shopService.js'
 import { buyTransition, type FlagTransition } from '../../items/flagTransitions.js'
 import { OENCHA } from '../../items/flags.js'
 import { replaceById } from '../../items/containerContents.js'
-import { insertById } from '../../items/inventoryOrder.js'
+import { insertByInventoryOrder } from '../../items/inventoryOrder.js'
 import { toOwnedObject } from '../../items/toOwnedObject.js'
 import { F_CLR } from '../../world/hexFlags.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
@@ -95,7 +95,7 @@ export function applyBuy(
   const { doc } = converted
   const character: Character = { ...live.character, gold: goldAfter }
   const statsEvent = characterStatsEvent(character, now)
-  const { inventory, index } = insertById(live.inventory, doc)
+  const { inventory, index } = insertByInventoryOrder(live.inventory, doc)
 
   // 더하는 쪽(새 소유 문서) 먼저, 빠지는 쪽(금화 차감 캐릭터)은 꼬리 이동으로 나중.
   deps.liveRegistry.register({ ...live, character, inventory })

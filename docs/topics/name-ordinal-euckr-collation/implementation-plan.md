@@ -213,25 +213,26 @@
   넣는다. 여러 개는 원래 순서대로 하나씩 넣는다.
   ```
 
-### [ ] Story 7: 방 플레이어를 이름 순서로 읽기
+### [x] Story 7: 방 플레이어를 이름 순서로 읽기
 - **Type**: tdd
 - **Goal**: 플레이어 리졸버와 방 표시가 `room.occupants`(Set)를 도착 순서가 아니라 `orderOccupants` 이름 순서로 읽는다(목표 2, D5).
 - **Tasks**:
-  - [ ] T7.1 — Rewrite player resolver test to assert name order regardless of arrival
+  - [x] T7.1 — Rewrite player resolver test to assert name order regardless of arrival
     - `world/roomTargetResolvers.test.ts` :189-200: `테이`가 먼저, `테스토스`가 나중에 도착해도 `테 1`이 `테스토스`(둘째 글자 `스` BDBA < `이` C0CC)다. 투명 점유자는 서수 슬롯을 쓰지 않는 기존 단언을 유지한다.
     - `world/roomView.test.ts`: 투영 점유자 순서가 이름 순서이고(관찰자 본인 포함), 숨은 점유자에게 이름 리졸버를 부르지 않는 기존 계약 테스트가 그대로 통과한다.
-  - [ ] T7.2 — Order player resolver candidates with orderOccupants
+  - [x] T7.2 — Order player resolver candidates with orderOccupants
     - `createRoomPlayerResolver`(roomTargetResolvers.ts:311): `orderOccupants(room.occupants, (id) => resolveTargetableOccupantName(resolveCharacterName, resolveActorFlags, id, observer))`로 후보를 세운다. id 리졸버(`createRoomPlayerByIdResolver`)는 바꾸지 않는다.
-  - [ ] T7.3 — Apply orderOccupants after the visibility filter in createRoomViewProjector
+  - [x] T7.3 — Apply orderOccupants after the visibility filter in createRoomViewProjector
     - roomView.ts:182: `isHiddenFrom` 필터를 먼저 적용한 id 목록에만 `orderOccupants(visibleIds, nameOf)`를 적용한다. `projectRoomView`는 projector를 쓰므로 따로 바꾸지 않는다.
-  - [ ] T7.4 — Update player resolver comments and module header divergence note
+  - [x] T7.4 — Update player resolver comments and module header divergence note
     - roomTargetResolvers.ts :305-306 주석과 머리말(:59-71)의 플레이어 부분을 "이름 순서로 읽는다(이름이 unique라 `first_ply` 정렬 삽입과 같다)"로 고친다. 머리말의 "알려진 divergence — 서수 기준 순서" 절에 남은 내용이 없으면 절을 지운다.
-  - [ ] T7.5 — Fix existing tests that relied on occupant arrival order
+  - [x] T7.5 — Fix existing tests that relied on occupant arrival order
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/world/roomTargetResolvers src/world/roomView` 통과(이름 순서, 투명 점유자 서수 미소모, 숨은 점유자 이름 미해석 보존)
-  - [ ] `grep -n '도착 순서' packages/server/src/world/roomTargetResolvers.ts packages/server/src/world/roomView.ts`가 exit 1, 출력 없음
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
-  - [ ] 공통 가드: `git diff --name-only -- legacy/muhan data/world` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+  - [x] `pnpm --filter server exec vitest run src/world/roomTargetResolvers src/world/roomView` 통과(이름 순서, 투명 점유자 서수 미소모, 숨은 점유자 이름 미해석 보존)
+  - [x] `grep -n '도착 순서' packages/server/src/world/roomTargetResolvers.ts packages/server/src/world/roomView.ts`가 exit 1, 출력 없음
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] 공통 가드: `git diff --name-only -- legacy/muhan data/world` 빈 출력, `git status --porcelain -- legacy/muhan data/world packages/port` 빈 출력, `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+- **Done**: eac440f602ec2a889bd47b309739a02decb43446
 - **Commit**: `feat(server): 방 플레이어 서수와 방 표시를 이름 순서로 읽는다`
   ```
   점유 Set은 그대로 두고 리졸버와 방 표시가 읽을 때 이름 순으로 정렬한다.

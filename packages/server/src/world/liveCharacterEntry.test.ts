@@ -8,6 +8,7 @@ import {
   type LiveCharacterEntryDeps,
 } from './liveCharacterEntry.js'
 import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
+import { insertAllByInventoryOrder, insertByInventoryOrder } from '../items/inventoryOrder.js'
 
 /**
  * liveCharacterEntry — hydrate(로드) / place(방 배치) / release(퇴장) 코어.
@@ -40,8 +41,8 @@ function makeCharacter(id: string, currentRoom = 1): Character {
 }
 
 /** 테스트용 유효 ObjectInstance 팩토리 — objectSchema shape를 정확히 만족한다. */
-function makeObject(id: string): ObjectInstance {
-  return makeObjectInstance({ _id: id, type: 3 })
+function makeObject(id: string, overrides: Partial<ObjectInstance> = {}): ObjectInstance {
+  return makeObjectInstance({ _id: id, type: 3, ...overrides })
 }
 
 function makeRoom(roomId: number): RoomNode {
@@ -463,17 +464,43 @@ describe('createLiveCharacterEntry', () => {
       expect(h.peekPendingObjects).toHaveBeenCalledTimes(1)
     })
 
-    it('pending 문서·툼스톤을 저장소 인벤에 겹치고 바이트 순으로 정렬한다', async () => {
+    it('pending 문서·툼스톤을 저장소 인벤에 겹치고 이름 순서로 정렬한다', async () => {
       const character = makeCharacter('char-1', 5)
-      h = makeHarness(character, [makeObject('obj-a'), makeObject('obj-c')])
-      const picked = makeObject('obj-b')
+      // 저장소는 _id 오름차순으로 오지만 이름 순서(검 < 책)는 그와 다르다.
+      h = makeHarness(character, [makeObject('obj-a'), makeObject('obj-c', { name: '검' })])
+      const picked = makeObject('obj-b', { name: '책' })
       h.peekPendingObjects.mockReturnValue([{ _id: 'obj-a', deleted: true }, picked])
 
       const entry = createLiveCharacterEntry(h.deps)
       const result = await entry.hydrate('char-1')
 
-      expect(result.inventory.map((o) => o._id)).toEqual(['obj-b', 'obj-c'])
+      expect(result.inventory.map((o) => o._id)).toEqual(['obj-c', 'obj-b'])
       expect(h.error).not.toHaveBeenCalled()
+    })
+
+    it('같은 문서 집합을 라이브 삽입으로 만든 순서와 진입 정렬 순서가 같다(재접속 전후 서수 동일)', async () => {
+      // 이름·adjustment·_id 동률이 모두 섞인 집합. 저장소는 _id 오름차순으로 돌려준다.
+      const docs = [
+        makeObject('a', { name: '책' }),
+        makeObject('b', { name: '검', adjustment: 2 }),
+        makeObject('c', { name: '가방' }),
+        makeObject('d', { name: '검', adjustment: 1 }),
+        makeObject('e', { name: '검', adjustment: 1 }),
+        makeObject('f', { name: '劍' }),
+      ]
+      // 라이브: 일부를 지닌 채 나머지를 줍기 순서(역순)대로 하나씩 삽입한다.
+      const live = [docs[4]!, docs[2]!, docs[0]!, docs[5]!, docs[3]!, docs[1]!].reduce<ObjectInstance[]>(
+        (inventory, doc) => insertByInventoryOrder(inventory, doc).inventory,
+        [],
+      )
+      expect(insertAllByInventoryOrder([], docs).inventory).toEqual(live)
+
+      h = makeHarness(makeCharacter('char-1', 5), docs)
+      const entry = createLiveCharacterEntry(h.deps)
+      const result = await entry.hydrate('char-1')
+
+      expect(result.inventory.map((o) => o._id)).toEqual(live.map((o) => o._id))
+      expect(result.inventory.map((o) => o._id)).toEqual(['c', 'd', 'e', 'b', 'a', 'f'])
     })
 
     it('orphan 폴백 경로도 겹친 인벤을 싣는다', async () => {
@@ -750,7 +777,7 @@ describe('createLiveCharacterEntry', () => {
 
   // 주석 문자열(오라클 근거·추적 임계·이슈 번호)을 readFileSync로 단언하는 테스트는 두지 않는다 —
   // 동작이 아니라 산문을 검증해 표기를 다듬으면 깨지고, 반대로 주석만 남고 동작이 사라져도 통과한다.
-  // divergence 추적은 CLAUDE.md '알려진 divergence' 절과 이슈 #142가 담당한다.
+  // 인벤 서수 순서 규칙과 남은 차이는 `docs/specs/name-matching.md`가 기록한다.
 
   describe('place', () => {
     it('occupants에 characterId를 추가하고 onRoomEntered를 add 이후에 호출한다(순서 계약)', () => {

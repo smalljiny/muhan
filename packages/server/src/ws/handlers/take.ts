@@ -11,7 +11,7 @@ import { removeFromOwnedContainer, replaceById } from '../../items/containerCont
 import { takeSingleTransition } from '../../items/flagTransitions.js'
 import { toOwnedObject, type ToOwnedObjectResult } from '../../items/toOwnedObject.js'
 import { carryState } from '../../items/carryState.js'
-import { insertById } from '../../items/inventoryOrder.js'
+import { insertByInventoryOrder } from '../../items/inventoryOrder.js'
 import { MONEY } from '../../items/taxonomy.js'
 import type { ItemCommandDeps } from '../itemCommandDeps.js'
 import { toInventoryItemView } from '../inventoryView.js'
@@ -42,7 +42,7 @@ import { TAKE_CONTAINER_REJECT_MESSAGES } from './itemRejectMessages.js'
  * - 일반 물건(`takeObject`): 새 `_id`로 소유 문서를 만든다 — 바닥 컨테이너 내용물은 `toOwnedObject`, 소지·착용
  *   컨테이너 내용물은 `toOwnedFromContained`, 둘 다 단일 꺼내기 전이 `takeSingleTransition`(OPERMT→OPERM2,
  *   OTEMPP 유지, D7). 변환이 실패하면(내용물 type 15 등) 로그를 남기고 `error{internal}` — 상태 불변(줍기
- *   `pickUpObject` 선례). 그다음 컨테이너에서 빼고 `_id` 정렬 위치에 넣는다. 마킹은 `markObjectDirty(새 문서)` →
+ *   `pickUpObject` 선례). 그다음 컨테이너에서 빼고 인벤 순서 위치에 넣는다. 마킹은 `markObjectDirty(새 문서)` →
  *   (소유 컨테이너면) `markObjectDirtyRelocating(컨테이너)`(더하는 쪽 먼저, D8). 본인 반환 `[item:taken, inventory:added]`.
  * - 금화(`takeMoney`): `pickupMoney`로 가산하고 응답 스탯을 먼저 만든 뒤 컨테이너에서 뺀다. 마킹은
  *   `markCharacterDirty` → (소유 컨테이너면) `markObjectDirtyRelocating(컨테이너)`. 본인 반환 `[item:taken{gold}, character:stats]`.
@@ -185,7 +185,7 @@ function takeObject(
 
   // 상태 변경은 여기서부터다 — 위 준비가 모두 성공한 뒤에만 도달한다.
   const detached = detachContent(live.inventory, source)
-  const { inventory, index } = insertById(detached.inventory, doc)
+  const { inventory, index } = insertByInventoryOrder(detached.inventory, doc)
   deps.liveRegistry.register({ ...live, inventory })
   // 더하는 쪽(새 문서) 먼저, 빠지는 쪽(컨테이너)은 꼬리 이동으로 나중(D8).
   deps.markObjectDirty(doc)

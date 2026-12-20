@@ -9,7 +9,7 @@ import {
 import type { LiveCharacter, LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import type { DropSelector } from '../../items/drop.js'
 import { pickupMoney } from '../../economy/moneyService.js'
-import { insertAllById } from '../../items/inventoryOrder.js'
+import { insertAllByInventoryOrder } from '../../items/inventoryOrder.js'
 import { MONEY } from '../../items/taxonomy.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { toInventoryItemView } from '../inventoryView.js'
@@ -168,14 +168,14 @@ export function settleAllGold(
 }
 
 /**
- * 새 소유 문서들을 `_id` 정렬 위치에 차례로 넣은 새 소지품과, 삽입마다 그 시점 위치를 실은 `inventory:added`
+ * 새 소유 문서들을 인벤 순서 위치에 차례로 넣은 새 소지품과, 삽입마다 그 시점 위치를 실은 `inventory:added`
  * 이벤트(삽입 순서)를 돌려준다. 순수 함수다.
  */
 export function insertAllWithEvents(
   inventory: readonly ObjectInstance[],
   docs: readonly OwnedObject[],
 ): { readonly inventory: ObjectInstance[]; readonly added: readonly ServerEvent[] } {
-  const result = insertAllById<ObjectInstance>(inventory, docs)
+  const result = insertAllByInventoryOrder<ObjectInstance>(inventory, docs)
   const added = result.inserted.map(({ doc, index }): ServerEvent => ({
     type: 'inventory:added',
     item: toInventoryItemView(doc),

@@ -41,8 +41,8 @@ import { overlayPendingObjects } from './overlayPendingObjects.js'
  *    조회 결과에도 없어 변경이 통째로 사라진다. 반대 순서의 최악은 이미 저장된 값을 같은 값으로 덮는 것뿐이다.
  *  - **겹치기 규칙**: 툼스톤 id는 제외, owner가 이 캐릭터인 문서는 추가·교체, owner가 다른 주체인
  *    문서는 제외(저장소에 남은 옛 소유 문서까지 빠진다). 검증 실패 스냅샷은 error 1건 뒤 그 건만 건너뛴다.
- *  - **순서**: 결과를 `compareIdBytes`(UTF-8 바이트) 오름차순으로 정렬한다 — 저장소 `_id` 정렬과 같은
- *    기준이라 flush 전후로 서수가 바뀌지 않는다.
+ *  - **순서**: 결과를 `compareInventoryOrder`(이름 → adjustment → `_id` 바이트) 오름차순으로 정렬한다 —
+ *    라이브 삽입(`insertByInventoryOrder`)과 같은 전순서라 재접속·flush 전후로 서수가 바뀌지 않는다.
  *
  * 은행 소유(`owner.type === 'bank'`) 조회의 pending 반영은 범위 밖이다 — 은행 서비스가 아직 연결되지 않았다.
  *
@@ -55,19 +55,21 @@ import { overlayPendingObjects } from './overlayPendingObjects.js'
  *  - 캐릭터당 소유 object 문서 수 p95 > **50건**
  *  - 세션 진입(hydrate) p95 > **200ms**
  *
- * ### ⚠ 알려진 divergence — 인벤 서수 기준 순서
+ * ### 인벤 서수 순서
  * 오라클 인벤 리스트(`first_obj`)는 도착 순서가 아니라 **이름 정렬 삽입 리스트**다
  * (`add_obj_crt`, `legacy/muhan/src/player.c:857-898`: `strcmp(name)` 오름차순 삽입, 동명일 때
- * `adjustment` 오름차순). 즉 오라클 서수는 이름 사전순이다.
+ * `adjustment` 오름차순). 포트는 같은 순서를 `items/inventoryOrder.ts`의 `compareInventoryOrder`로
+ * 재현한다 — 1차 이름(EUC-KR 바이트, `compareEucKr`), 2차 `adjustment`, 3차 `_id` UTF-8 바이트.
+ * 진입은 저장소 결과(`findByOwner`의 `_id` 오름차순 — 결정적 조회 순서일 뿐 서수 계약이 아니다)를
+ * 겹친 뒤 이 전순서로 정렬하고, 줍기·꺼내기·사기는 같은 전순서 자리에 삽입한다.
  *
- * 이 포트는 `ObjectRepository.findByOwner`의 `_id` 오름차순을 그대로 쓴다. 정렬을 이식하지 않는
- * 이유는 방 서수 divergence(#137)와 같다 — `strcmp`는 EUC-KR 바이트 비교인데 KS X 1001 완성형
- * 배열과 Unicode Hangul Syllables 배열이 달라 JS 문자열 비교로 재현되지 않는다(collation 테이블
- * 없이는 이식 불가). 대신 **결정적 순서는 보장한다**: Mongo 자연 순서는 계약이 아니라 같은 인벤이
- * 조회마다 다른 서수를 낼 수 있고, 서수는 플레이어가 관측하는 동작이다.
- *
- * 영향 범위는 질의 접두가 같고 이름이 다른 소지품이 공존할 때의 서수뿐이다.
- * <!-- 추적 이슈: #142 (자매 이슈 #137 — 같은 원인·같은 collation 해법을 공유한다) -->
+ * 남는 차이(D4): 오라클은 저장 파일이 리스트 순서를 보존하고 (이름, adjustment) 동률이면 나중 획득이
+ * 뒤다. 포트 소지품은 문서별 저장이라 순서를 저장하지 않고 진입 때 다시 정렬한다. 3차 키 `_id`는 획득
+ * 때 만든 ObjectId(시간 순)라 대부분 획득 순서와 같지만, 다음은 동명 아이템 사이에서 오라클과 다를 수 있다.
+ *  - 비 ObjectId `_id`(`seed-book` 등) — `_id` 바이트 순서가 획득 순서와 다르다.
+ *  - 수리(`adjustment = 0`)처럼 제자리에서 바뀐 아이템 — 라이브 위치는 그대로지만 재접속 뒤 정렬
+ *    위치로 옮겨진다(오라클은 저장 순서를 보존한다).
+ * 규칙과 남은 차이의 기준 문서는 `docs/specs/name-matching.md`다.
  *
  * ## 오프라인 타이머 보정 (#250)
  * 저장소에서 새로 읽는 hydrate만 `delta = now - lastSeenTick > 0`이면 주입된 `shiftTimers`로 버프·
