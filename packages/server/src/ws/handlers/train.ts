@@ -1,4 +1,4 @@
-import type { ClientCommand, RoomNode, ServerEvent } from 'shared'
+import { effectiveStatsAt, type ClientCommand, type RoomNode, type ServerEvent } from 'shared'
 import type { CommandHandler } from '../router.js'
 import type { ActorContext } from '../actorContext.js'
 import { composeCharacterFlags } from '../../character/flags.js'
@@ -134,7 +134,8 @@ export function createTrainHandler(deps: TrainHandlerDeps): CommandHandler {
     // (6) 성공 — 결과 문서를 확정(재조립 → register → 마킹)한 뒤 성장 결과를 통지한다.
     //     `{ ...live }`로 나머지 필드(인벤토리)를 그대로 옮긴다 — 새 객체를 통째로 만들면 진입에서
     //     1회 로드한 인벤이 조용히 사라지고, 이 토픽 범위에는 그것을 되돌릴 경로가 없다.
-    //     stats는 참조 그대로 싣는다(map/spread는 5-튜플을 number[]로 넓혀 와이어 계약을 깬다).
+    //     stats는 유효값 5-튜플(`Character['stats']` 타입 그대로)이다 — 뒤이은 character:stats와 같은 값이다
+    //     (class-self-buff-skills D4). map/spread는 5-튜플을 number[]로 넓혀 와이어 계약을 깬다.
     commitRefreshedCharacter(deps, live, result.character, now)
     return [
       {
@@ -145,7 +146,7 @@ export function createTrainHandler(deps: TrainHandlerDeps): CommandHandler {
         gold: result.character.gold,
         hpCurrent: result.character.hpCurrent,
         mpCurrent: result.character.mpCurrent,
-        stats: result.character.stats,
+        stats: effectiveStatsAt(result.character, now),
         prestige: result.prestige,
       },
       // 연마가 확정한 문서에서 변환한다(위 헤더 참조) — 라이브 엔트리에 실은 것과 같은 객체다.

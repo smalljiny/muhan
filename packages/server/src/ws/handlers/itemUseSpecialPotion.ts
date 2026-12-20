@@ -1,4 +1,12 @@
-import type { Character, ObjectInstance, RoomNode, ServerEvent } from 'shared'
+import {
+  activeSelfBuffs,
+  effectiveStatsAt,
+  type Character,
+  type ObjectInstance,
+  type RoomNode,
+  type SelfBuffSkill,
+  type ServerEvent,
+} from 'shared'
 import { setChaos } from '../../character/personalityFlags.js'
 import { applyVitals } from '../../combat/applyVitals.js'
 import { THIEF } from '../../combat/constants.js'
@@ -19,7 +27,7 @@ import { roomViewFor } from './itemObservers.js'
  * | 1 주안과 | 누적 플레이 시간 -1일 | 효과 없음(D6 — 나이 필드 없음) |
  * | 2 성향과 | PCHAOS 토글 | `chaos` 토글 |
  * | 3 노안과 | 누적 플레이 시간 +1일 | 효과 없음(D6) |
- * | 4 약병 | 능력치 합이 상한+3 이하면 다섯 능력치 +1 | 같음(OQ2 — 상한 보정 플래그 0) |
+ * | 4 약병 | 능력치 합이 상한+3 이하면 다섯 능력치 +1 | 같음(OQ2 — 유효 능력치 합·활성 기술 상한 가산) |
  * | 5 초인의 돌 | 아이템 `value` 방으로 이동(레벨 제한) | 같음(OQ3 — 이동 수단은 아래) |
  * | 6 | PPOISN 설정 | 데이터 0개라 이식하지 않는다(D6, 실데이터 테스트가 고정) |
  *
@@ -27,9 +35,11 @@ import { roomViewFor } from './itemObservers.js'
  * item:consumed{drink}, inventory:removed | inventory:updated]`, 관찰자는 효과 뒤 시전자가 있는 방에서
  * `item:observed{drink}`를 받는다(원본 `broadcast_rom`이 이동 뒤 `rom_num`을 읽는다).
  *
- * ## OQ2 — 약병 상한의 PHASTE·PPOWER·PMEDIT·PPRAYD
- * 포트에 이 네 플래그의 정의·합성이 없다(활보법·기공집결·참선·신원법 미이식). 그래서 가산(15·3·3·3)을 모두 0으로
- * 두고 차이로 기록한다. 해당 주문이 이식되면 이 계산에 더한다.
+ * ## OQ2 — 약병 상한의 PHASTE·PPOWER·PMEDIT·PPRAYD (닫힘, class-self-buff-skills D10)
+ * 원본은 기술이 능력치 필드 자체를 바꾸므로 `pstat`이 가산된 값의 합이다. 포트는 영속 `stats`가 base라 `pstat`을
+ * 통지 시점의 유효 능력치 합(`effectiveStatsAt`)으로 계산하고, 상한 `total_st`에 활성 기술별 가산
+ * (`SPECIAL_POTION_CAP_BONUS` — 활보법 15·기공집결 3·참선 3·신원법 3)을 더한다. 신원법은 효과 가산(+5)과 상한
+ * 가산(+3)이 달라 규칙 표를 재사용하지 않는다. 성장분(+1)은 base 능력치에 쓴다.
  *
  * ## OQ3 — 초인의 돌 방 이동 수단
  * 공용 재배치(`relocateOccupant`, world/tryMove.ts)를 출구 없는 문맥으로 쓴다 — 순서(leave 방송 → 점유 제거 →
@@ -84,7 +94,7 @@ export function applySpecialPotion(
       // :547-550 — PCHAOS 토글.
       return commitCharacter(deps, input, (c) => setChaos(c, !c.chaos))
     case 4: {
-      const raised = raisedStats(live.character)
+      const raised = raisedStats(live.character, input.now)
       if (raised === undefined) return none
       return commitCharacter(deps, input, (c) => ({ ...c, stats: raised }))
     }
@@ -135,12 +145,29 @@ function commitCharacter(
 }
 
 /**
- * pdice 4 약병(:554-575) — `pstat > total_st + 3`이면 효과 없음(undefined), 아니면 다섯 능력치 +1.
- * `total_st = 54 + trunc(level/4) + (class > THIEF ? 25 : 0)`(OQ2 — 플래그 가산 0).
+ * 약병 상한 `total_st`의 활성 기술별 가산(magic1.c:554-575 — PHASTE 15·PPOWER 3·PMEDIT 3·PPRAYD 3). 살기충전은
+ * 없다. 효과 가산(`SELF_BUFF_RULES`)과 값이 달라(신원법 3 대 5) 약병 전용 표로 둔다.
  */
-function raisedStats(character: Character): Character['stats'] | undefined {
-  const pstat = character.stats.reduce((sum, value) => sum + value, 0)
-  const totalSt = 54 + Math.trunc(character.level / 4) + (character.class > THIEF ? 25 : 0)
+const SPECIAL_POTION_CAP_BONUS: Readonly<Partial<Record<SelfBuffSkill, number>>> = {
+  haste: 15,
+  power: 3,
+  meditate: 3,
+  pray: 3,
+}
+
+/**
+ * pdice 4 약병(:554-575) — `pstat > total_st + 3`이면 효과 없음(undefined), 아니면 base 다섯 능력치 +1.
+ * `pstat`은 `now`의 유효 능력치 합, `total_st = 54 + trunc(level/4) + (class > THIEF ? 25 : 0)` + 활성 기술의
+ * 상한 가산(OQ2 닫힘, class-self-buff-skills D10).
+ */
+function raisedStats(character: Character, now: number): Character['stats'] | undefined {
+  const pstat = effectiveStatsAt(character, now).reduce((sum, value) => sum + value, 0)
+  const capBonus = activeSelfBuffs(character, now).reduce(
+    (sum, skill) => sum + (SPECIAL_POTION_CAP_BONUS[skill] ?? 0),
+    0,
+  )
+  const totalSt =
+    54 + Math.trunc(character.level / 4) + (character.class > THIEF ? 25 : 0) + capBonus
   if (pstat > totalSt + 3) return undefined
   // 튜플 순서는 StatIndex(힘·민첩·체력·지능·신앙)다 — 다섯 모두 1씩 올리므로 순서와 무관하다.
   const [str, dex, con, int, pie] = character.stats

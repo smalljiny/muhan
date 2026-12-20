@@ -223,24 +223,25 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 5: now 경로 전환 ② — 지식·신앙심 지점
+### [x] Story 5: now 경로 전환 ② — 지식·신앙심 지점
 - **Type**: tdd
 - **Goal**: 도력 재생(`progression/regen.ts:63`, `combat/dot.ts:177`), 해로운 방 재생 주기(`combat/healthPulse.ts:53`), 상점 수리(`shopCommand.ts:288`)가 유효 지식·신앙심을 읽는다(§3.4 now 행). 맷집만 읽는 지점은 그대로 둔다.
 - **Tasks**:
-  - [ ] T5.1 — Write failing tests: meditate and pray change regen, DoT, pulse, repair
+  - [x] T5.1 — Write failing tests: meditate and pray change regen, DoT, pulse, repair
     - 새 `progression/regen.selfBuff.test.ts`: base 지식 15·참선 활성(18) → 도력 재생에 `int > 17`의 +1이 붙는다. 비활성은 붙지 않는다.
     - 새 `combat/dot.selfBuff.test.ts`: RPHARM 방(무저항 아님, 질병·독 없음)에서 같은 조건의 +1.
     - 새 `combat/healthPulse.selfBuff.test.ts`: RPHARM 방에서 `intervalSec = 5 − 3*bonus[piety]`가 신원법 활성(+5)으로 달라진다(보너스 표가 바뀌는 base 신앙심을 고른다).
     - 새 `ws/handlers/shopCommand.repair.selfBuff.test.ts`: 수리 규칙 입력 `piety`가 유효값이다(신원법 활성에서 결과가 달라지는 사례, 결정적 rng).
-  - [ ] T5.2 — Read effective intelligence and piety at the four points
+  - [x] T5.2 — Read effective intelligence and piety at the four points
     - 네 곳 모두 이미 있는 `now`를 쓴다 — `regenVitals(char, room, now)`, `resolvePlayerDot`의 `ctx.now`, `resolveHealthPulse`의 `ctx.now`, `runRepair`의 `scene.now`. `dot.ts:139`·`regen.ts:62`·`healthPulse.ts:54`·`autoFleeWiring.ts:65`(맷집)는 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test`가 exit 0이고 T5.1의 새 파일 네 개가 통과한다
-  - [ ] 회귀 — `git diff --exit-code --name-only "$BASE" -- packages/server/src/progression/regen.test.ts packages/server/src/combat/dot.test.ts packages/server/src/combat/healthPulse.test.ts packages/server/src/ws/handlers/shopCommand.repair.test.ts packages/server/src/ws/autoFleeWiring.ts`가 exit 0이고 출력이 없으며, 테스트 파일은 모두 통과한다
-  - [ ] `grep -nE "stats\[StatIndex\.(intelligence|piety)\]|stats\[4\]" packages/server/src/progression/regen.ts packages/server/src/combat/dot.ts packages/server/src/combat/healthPulse.ts packages/server/src/ws/handlers/shopCommand.ts`가 exit 1이고 출력이 없다
-  - [ ] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter server test`가 exit 0이고 T5.1의 새 파일 네 개가 통과한다
+  - [x] 회귀 — `git diff --exit-code --name-only "$BASE" -- packages/server/src/progression/regen.test.ts packages/server/src/combat/dot.test.ts packages/server/src/combat/healthPulse.test.ts packages/server/src/ws/handlers/shopCommand.repair.test.ts packages/server/src/ws/autoFleeWiring.ts`가 exit 0이고 출력이 없으며, 테스트 파일은 모두 통과한다
+  - [x] `grep -nE "stats\[StatIndex\.(intelligence|piety)\]|stats\[4\]" packages/server/src/progression/regen.ts packages/server/src/combat/dot.ts packages/server/src/combat/healthPulse.ts packages/server/src/ws/handlers/shopCommand.ts`가 exit 1이고 출력이 없다
+  - [x] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+- **Done**: 10f1602561856cc9713601f30ddc746252b164ae
 - **Commit**: `feat(server): 재생·해로운 방·상점 수리가 유효 지식·신앙심을 읽는다`
   ```
   참선의 지식 +3과 신원법의 신앙심 +5가 도력 재생, 해로운 방의 재생 주기,
