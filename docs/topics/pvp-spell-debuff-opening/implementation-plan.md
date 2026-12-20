@@ -197,38 +197,39 @@
   내부 오류로 바꾸지 않게 한다.
   ```
 
-### [ ] Story 5: 디버프 6종의 사람 대상과 이혼대법 매혹 기록
+### [x] Story 5: 디버프 6종의 사람 대상과 이혼대법 매혹 기록
 - **Type**: tdd
 - **Goal**: 디버프 6종이 동의 게이트 없이 사람에게 걸려 원본 효과(혼동 대기 덮어쓰기, 실명·공포·봉합구 상태이상, 백치술 경험치, 이혼대법 매혹)를 CAST·아이템 경로에서 반영하고, `PLAYER_TARGET_REJECT`를 지운다(G3·G4 생성부, D5·D8·D9·D10·D12·D16).
 - **Tasks**:
-  - [ ] T5.1 — Write failing resolver tests for player debuff targets
+  - [x] T5.1 — Write failing resolver tests for player debuff targets
     - `packages/server/src/ws/debuffCastGates.test.ts`에 스펙 §3.3 표의 각 칸을 표 테스트로: 몬스터 먼저 4종 — 다른 사람 이름 ASCII 2자·한글 1자(2바이트) → 주문별 없음 문구, ASCII 3자·한글 2자 → `player`, id 지목은 길이 무관 `player`, 자기 → 없음. 사람 먼저 2종 — 다른 사람 → `player`(길이 검사 없음), 자기 → `SPELL_NOT_WIRED_MESSAGE`(D9), 사람 없으면 몬스터(MUNKIL 무시). 투명 사람 미해석. `none` → 미연결 문구(기존).
     - `PLAYER_TARGET_REJECT`를 기대하던 디버프 기존 케이스(`castDebuff.test.ts`·`castDebuffLiveWorld.integration.test.ts`·`castBuffInvisibility.integration.test.ts`의 디버프 몫)를 새 판정으로 바꾼다.
-  - [ ] T5.2 — Return player targets from resolveDebuffTarget and delete the constant
+  - [x] T5.2 — Return player targets from resolveDebuffTarget and delete the constant
     - `ws/debuffCastGates.ts`: `DebuffTargetResult`에 `{kind:'player', characterId}`, 몬스터 먼저 이름 질의 `eucKrByteLength < 3`이면 없음(magic3.c:751, magic8.c:256·377·515), 사람 먼저 자기 → 미연결 문구. 헤더의 strlen·자기 PvP 거부 문단을 고친다.
     - `combat/pvp.ts`의 `PLAYER_TARGET_REJECT`와 JSDoc을 지운다(D16).
-  - [ ] T5.3 — Write failing tests for player branches of the six debuff effects
+  - [x] T5.3 — Write failing tests for player branches of the six debuff effects
     - `magic/debuffEffects.test.ts`에 `describe('사람 대상')`: 혼동 PRMAGI dur 3·아니면 `max(5, dur)`, 공포·봉합구·이혼대법 PRMAGI dur/2(홀수 dur 내림), 실명 dur 없음, 이혼대법 동레벨 성공·하위 레벨 반탄과 굴림 소비 수(반탄도 dur 굴림 소비), 공포 사람은 MPERMT 면역 없음, 백치술 `min(loss, targetExperience)`, 사람 대상인데 `targetExperience` 없음 → 던짐. 몬스터 대상 기존 케이스 불변.
-  - [ ] T5.4 — Implement player branches in debuffEffects and castDebuff
+  - [x] T5.4 — Implement player branches in debuffEffects and castDebuff
     - `magic/debuffEffects.ts`: 6 핸들러의 `NOT_APPLIED` 첫 줄을 사람 갈래로 바꾼다. `targetHasPrmagi`는 사람이면 `F_ISSET(target.flags, PRMAGI)`. 이혼대법 레벨은 `target.state.level`. `DebuffEffectRequest`에 `targetExperience?: number`. 헤더 "player 대상 … 전 계열 보류"를 고친다.
     - `magic/castDebuff.ts`: 옵션에 `targetExperience?`를 받아 요청에 싣는다. 몬스터 골든 fixture(`debuff_cast.json`) 결과는 바뀌지 않아야 한다.
-  - [ ] T5.5 — Write failing tests for applyDebuffToPlayer
+  - [x] T5.5 — Write failing tests for applyDebuffToPlayer
     - 신규 `packages/server/src/magic/debuffPlayerEffects.test.ts`: 혼동 → `{nextAttackAt, nextCastAt} = now + min(9, dur)`(기존 대기가 더 길어도 줄어드는 덮어쓰기, D10), 실명 → `grantBlind(INDEFINITE_UNTIL)`, 공포 → `grantFear(now + dur)`, 봉합구 → `grantSilence(now + dur)`, 백치술 → `experience - loss`(레벨 불변), 이혼대법 → 피해자 `charmedUntil = now + dur`·피해자 class < DM이면 시전자 목록 추가 지시, class DM 피해자는 미추가, 입력 Character·state 불변.
-  - [ ] T5.6 — Implement applyDebuffToPlayer as a pure function
+  - [x] T5.6 — Implement applyDebuffToPlayer as a pure function
     - 신규 `packages/server/src/magic/debuffPlayerEffects.ts`: 반환 `{ character?: Character, victimState?: Partial<Pick<PlayerCombatState,'nextAttackAt'|'nextCastAt'|'charmedUntil'>>, addCasterCharm: boolean }`. DM 비교값은 `combat/constants.ts`의 상수를 쓴다(creature.c:762).
-  - [ ] T5.7 — Write failing handler tests in castDebuff.pvp.test.ts
+  - [x] T5.7 — Write failing handler tests in castDebuff.pvp.test.ts
     - 신규 `packages/server/src/ws/handlers/castDebuff.pvp.test.ts`: 6종 각각 피해자 반영(문서·전투상태)·피해자 `magic:debuffReceived`·관찰자 `magic:debuffObserved`(시전자·피해자 제외)·시전자 `magic:cast{debuffed, targetName}`. RNOKIL 방·선한(¬PCHAOS) 피해자에게도 적용(D5). 실명·공포·봉합구·백치술은 피해자 `character:stats` 송신과 `markCharacterDirty`, 혼동·이혼대법은 문서 불변. 이혼대법 반탄 3시점 통지(시전자·피해자·관찰자 모두 `resisted:true`). 백치술 피해자 `expLoss`. 피해자 미등록 → internal, 피해자 송신 0건. 실명 적용 뒤 피해자 등록 전투상태 flags에 PBLIND.
     - 아이템 경로 몫은 `itemUse.pvp.test.ts`에 막대 혼동·두루마리 공포 각 1건(적용·소비, `itemNotice`가 `silent`인 행은 관찰자 통지 없음).
-  - [ ] T5.8 — Implement debuffAtPlayer and delegate from executeDebuffSpell
+  - [x] T5.8 — Implement debuffAtPlayer and delegate from executeDebuffSpell
     - 신규 `packages/server/src/ws/handlers/debuffAtPlayer.ts`: 시전자 등록 뒤 `refreshCombatState(피해자)`(없으면 `[...lead, error{internal}]`) → `castDebuff(toCaster(state), rule, toCombatant(victimState), { …, targetExperience: victim.character.experience })` → `applyDebuffToPlayer` → 문서가 바뀌면 재조회한 최신 문서로 `liveRegistry.register` → `refreshCombatState` → `markCharacterDirty` → 피해자 `character:stats`(격리) / 전투상태 필드는 등록 객체에 대입 → `addCasterCharm`이면 시전자 `charmedPlayers = addPlayerCharm(…)`(되쓰기 앞) → 통지 → `writeBackCaster`.
     - `executeDebuffSpell.ts`: 입력 `creature`를 `target: {kind:'creature', creature} | {kind:'player', characterId}`로 바꾸고 `register` 직후 사람 갈래 위임. deps `Pick`에 `sendToCharacter` 등 부족한 키를 더한다.
     - 호출부 `ws/handlers/castDebuff.ts`, `itemUseCommon.ts` `resolveDebuffFamilyTarget`(계획 `creature` → `target`), `itemUseExecute.ts` `executeDebuffItem`을 맞춘다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/debuffCastGates.test.ts src/magic/debuffEffects.test.ts src/magic/debuffPlayerEffects.test.ts src/ws/handlers/castDebuff.pvp.test.ts src/ws/handlers/itemUse.pvp.test.ts` 통과, 위 strlen 경계·자기 지목·6종 반영·D5·반탄 3시점·DM 피해자 케이스 포함
-  - [ ] 몬스터 대상 골든 회귀 없음: `pnpm --filter server exec vitest run src/magic/castDebuff.test.ts src/ws/castDebuffLiveWorld.integration.test.ts src/ws/castDebuffEffects.integration.test.ts` 통과, `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/shared/src/oracle` 빈 출력
-  - [ ] `grep -rn 'PLAYER_TARGET_REJECT' packages/server/src --include='*.ts'`가 exit 1, 출력 없음
-  - [ ] `grep -rn '아직 사람은 공격할 수 없습니다' packages --include='*.ts'`가 exit 1, 출력 없음
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/debuffCastGates.test.ts src/magic/debuffEffects.test.ts src/magic/debuffPlayerEffects.test.ts src/ws/handlers/castDebuff.pvp.test.ts src/ws/handlers/itemUse.pvp.test.ts` 통과, 위 strlen 경계·자기 지목·6종 반영·D5·반탄 3시점·DM 피해자 케이스 포함
+  - [x] 몬스터 대상 골든 회귀 없음: `pnpm --filter server exec vitest run src/magic/castDebuff.test.ts src/ws/castDebuffLiveWorld.integration.test.ts src/ws/castDebuffEffects.integration.test.ts` 통과, `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/shared/src/oracle` 빈 출력
+  - [x] `grep -rn 'PLAYER_TARGET_REJECT' packages/server/src --include='*.ts'`가 exit 1, 출력 없음
+  - [x] `grep -rn '아직 사람은 공격할 수 없습니다' packages --include='*.ts'`가 exit 1, 출력 없음
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+- **Done**: 590864407beee7cc0179f71fa87777e2fc80a786
 - **Commit**: `feat(server): 디버프 6종을 사람에게 걸고 이혼대법 매혹을 기록한다`
   ```
   혼동·실명·공포·봉합구·이혼대법·백치술이 동의 판정 없이 사람에게

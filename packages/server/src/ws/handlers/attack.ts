@@ -10,6 +10,7 @@ import { assemblePlayerCombatState, toCarry } from '../../combat/assemblePlayerC
 import type { PlayerCombatState } from '../../combat/playerState.js'
 import { toCombatant } from '../../combat/combatant.js'
 import { initiateAttack } from '../../combat/initiateAttack.js'
+import { isPlayerCharmRefused, removePlayerCharm } from '../../combat/charmList.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { notifyContributors } from '../notifyContributors.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
@@ -48,6 +49,14 @@ const REJECT_MESSAGES: Record<'cooldown' | 'not-found', string> = {
   // 몬스터·플레이어 2단 탐색이 모두 빈손일 때(오라클 command5.c:71,76 순서). id 지목이 미해석일 때도 같다.
   // 사람이 해석돼도 자기 자신이거나 질의가 2바이트 미만이면 같은 문구다(command5.c:79, pvp-gate-opening D3).
   'not-found': '그런 것이 여기에 없습니다',
+}
+
+/**
+ * 플레이어 매혹 거부 문구(D13) — 원본 command5.c:123 "당신은 %S%j 너무 좋아해서 그럴수 없습니다."(`%j` "3" =
+ * 을/를). 서버에 받침 판정이 없어 조사를 `을(를)`로 병기한다(equipMessages·doorGates 선례).
+ */
+function charmRefusedMessage(victimName: string): string {
+  return `당신은 ${victimName}을(를) 너무 좋아해서 그럴수 없습니다.`
 }
 
 /** 대상 해석 결과 — 몬스터를 찾았거나, 사람을 찾았거나, 거부 사유(pvp-gate-opening §3.1). */
@@ -171,10 +180,10 @@ function buildObservedEvent(
  * 다시 읽어 그 최신 문서에 hp·mp만 얹고, `character:stats`도 **그 문서에서** 변환한다.
  *
  * ## 사람 대상 (pvp-gate-opening §3.1, #248)
- * 원본 순서대로 자기·짧은 질의 거부(7) → 피해자 라이브·전투상태 조회(7', 읽기만) → 은신·투명 해제와 기본
- * 쿨다운 소모(7b~9) → `attackPlayer.ts`의 피해자 재조립·`checkPvpGate`(안전지대·선악·패거리)·타격·통지·되쓰기
- * (9'~12)를 실행한다. `checkPvpGate`가 읽는 `PCHAOS`·`PFAMIL`은 영속 필드(`chaos`·`family`)에서
- * `composeCharacterFlags`로 합성된다. 이 파일에는 대상 종류 분기만 두고 공통 단계(prepare·register·되쓰기)를
+ * 원본 순서대로 자기·짧은 질의 거부(7) → 피해자 라이브·전투상태 조회(7', 읽기만) → 플레이어 매혹 거부(7'',
+ * command5.c:121-125) → 피해자 매혹 목록에서 공격자 제거(7a, :126-127) → 은신·투명 해제와 기본 쿨다운 소모(7b~9)
+ * → `attackPlayer.ts`의 피해자 재조립·`checkPvpGate`(안전지대·선악·패거리)·타격·통지·되쓰기(9'~12)를 실행한다.
+ * `checkPvpGate`가 읽는 `PCHAOS`·`PFAMIL`은 영속 필드(`chaos`·`family`)에서 `composeCharacterFlags`로 합성된다. 이 파일에는 대상 종류 분기만 두고 공통 단계(prepare·register·되쓰기)를
  * 사람 대상 갈래와 공유한다.
  *
  * ## 영속화 빈도 판정 (save-policy 대조)
@@ -243,9 +252,11 @@ interface PreparedAttack {
   readonly registered: PlayerCombatState | undefined
   readonly live: LiveCharacter
   readonly flags: string
+  /** 사람 대상이면 (7')에서 읽은 피해자 등록 전투상태 — (7a) 매혹 목록 정리가 다시 조회하지 않고 쓴다. */
+  readonly victimState?: PlayerCombatState
 }
 
-/** (2)~(7') 사전 검사와 대상 해석(부작용 없음). 거부·조립 오류면 응답할 error 이벤트를 돌려준다. */
+/** (2)~(7'') 사전 검사와 대상 해석(부작용 없음). 거부·조립 오류면 응답할 error 이벤트를 돌려준다. */
 function prepareAttack(
   deps: AttackHandlerDeps,
   command: AttackCommand,
@@ -283,25 +294,45 @@ function prepareAttack(
       ? makeErrorEvent('bad_payload', BAD_PAYLOAD_MESSAGE, command.id)
       : makeErrorEvent('rule_rejected', REJECT_MESSAGES[resolved.reason], command.id)
   }
+  const base = { actor, command, now, room, registered, live, flags }
   if (resolved.kind === 'creature') {
-    const target = { kind: 'creature', creature: resolved.creature } as const
-    return { actor, command, now, room, target, registered, live, flags }
+    return { ...base, target: { kind: 'creature', creature: resolved.creature } }
   }
-
-  // (7') 피해자 조회 — 읽기만 한다. 라이브·전투상태는 진입 래퍼가 짝으로 등록하므로 하나라도 없으면 불변식
-  //      위반이다. 은신·쿨다운을 건드리기 전에 끊는다(부작용 없음, D6).
-  const { victimId } = resolved
-  const victim = deps.liveRegistry.get(victimId)
-  if (victim === undefined || deps.combatRegistry.get(victimId) === undefined) {
-    return makeErrorEvent('internal', TARGET_STATE_MISSING_MESSAGE, command.id)
-  }
-  const target: PlayerTarget = { kind: 'player', victimId, victim }
-  return { actor, command, now, room, target, registered, live, flags }
+  return preparePlayerTarget(deps, base, resolved.victimId)
 }
 
-/** (7b)~(9) 은신·투명 해제 → 전투상태 등록 → 기본 쿨다운 소모. */
+/** 사람 대상의 (7')~(7'') — 피해자 조회와 플레이어 매혹 거부(부작용 없음). */
+function preparePlayerTarget(
+  deps: AttackHandlerDeps,
+  base: Omit<PreparedAttack, 'target' | 'victimState'>,
+  victimId: string,
+): ServerEvent | PreparedAttack {
+  const { command, now, registered } = base
+  // (7') 피해자 조회 — 읽기만 한다. 라이브·전투상태는 진입 래퍼가 짝으로 등록하므로 하나라도 없으면 불변식
+  //      위반이다. 은신·쿨다운을 건드리기 전에 끊는다(부작용 없음, D6).
+  const victim = deps.liveRegistry.get(victimId)
+  const victimState = deps.combatRegistry.get(victimId)
+  if (victim === undefined || victimState === undefined) {
+    return makeErrorEvent('internal', TARGET_STATE_MISSING_MESSAGE, command.id)
+  }
+  // (7'') 플레이어 매혹 거부(D13, command5.c:121-125) — 공격자가 매혹 중이고 피해자가 공격자를 매혹했으면 은신
+  //       해제(:130)·쿨다운 소모 앞에서 끊는다. 미등록 공격자(첫 공격)는 매혹 상태가 없어 거부되지 않는다.
+  if (registered !== undefined && isPlayerCharmRefused(registered, victimState, now)) {
+    const message = charmRefusedMessage(victim.character.name)
+    return makeErrorEvent('rule_rejected', message, command.id)
+  }
+  const target: PlayerTarget = { kind: 'player', victimId, victim }
+  return { ...base, target, victimState }
+}
+
+/** (7a)~(9) 매혹 목록 정리 → 은신·투명 해제 → 전투상태 등록 → 기본 쿨다운 소모. */
 function registerAttack(deps: AttackHandlerDeps, target: PreparedAttack): RegisteredAttack {
-  const { actor, live, flags, now, registered } = target
+  const { actor, live, flags, now, registered, victimState } = target
+  // (7a) 거부되지 않은 사람 공격은 피해자 매혹 목록에서 공격자를 지운다(D13, command5.c:126-127 `del_charm_crt`).
+  //      은신 해제(:130)·PvP 게이트(:176) 앞이라 게이트에 거부돼도 지워진다. 등록 상태 필드 재대입만 한다.
+  if (victimState !== undefined) {
+    victimState.charmedPlayers = removePlayerCharm(victimState.charmedPlayers, actor.characterId)
+  }
   // (7b) 은신 해제(#247, command5.c:130) — 대상 해석 뒤·타이머 세팅 앞. undefined(미연결 등)면 명령을 끊지
   //      않고 조회한 엔트리로 폴백한다. 해제로 엔트리가 바뀌었으면 같은 `now`로 flags를 다시 합성해
   //      전투상태에 PHIDDN이 남지 않게 한다(바뀌지 않았으면 기존 스냅샷 그대로 — 합성 1회 유지).
