@@ -30,7 +30,7 @@ SaveEngine (부팅 조립, index.ts)
 
 BankTransactionService (bank/, index.ts와 독립 조립)
                         withTransaction 2-문서 입출금: 은행 쪽 CAS + 캐릭터 쪽 공급 값 $set
-BankGoldCoordinator (bank/, 프로덕션 인스턴스는 은행 명령 연결 #275)
+BankGoldCoordinator (bank/, 프로덕션 인스턴스는 ws/bankDeps.ts)
                         라이브 판정 → openFence → 예약 → 트랜잭션 → 재마킹·release
 ```
 
@@ -181,7 +181,7 @@ bounded 큐와 비동기 워커가 Mongo write를 게임 틱과 분리해 처리
 - pending 문서의 owner가 **다른 주체** → 제외(저장소에 같은 id가 있어도 소유가 옮겨 간 것이다)
 - 결과를 `compareInventoryOrder`(이름 → `adjustment` → `_id` 바이트)로 정렬한다(라이브 삽입과 같은 기준이라 겹친 뒤에도 서수가 flush 전후·재접속 전후로 바뀌지 않는다)
 
-pending은 save 계층이 검증 없이 보관한 원시 스냅샷(`unknown`)이다. `overlayPendingObjects`가 소비 지점이므로 **툼스톤 스키마를 먼저, 그다음 `objectSchema`로** 직접 검증한다. 둘 다 아니면 `logger.error` 1건을 남기고 **그 건만 건너뛴다** — hydrate는 던지지 않는다(손상 스냅샷 하나 때문에 진입 전체가 막히는 것보다 그 한 건을 저장소 값으로 두는 편이 낫고, 캐릭터 overlay와 같은 판단이다). 입력을 변경하지 않으며 겹친 문서는 `safeParse`가 새로 만든 값이라 앞으로 영속될 pending 스냅샷과 참조를 공유하지 않는다. 은행 조회(`findByOwner({type:'bank'})`)의 pending 반영은 은행 서비스가 연결되지 않아 범위 밖이다.
+pending은 save 계층이 검증 없이 보관한 원시 스냅샷(`unknown`)이다. `overlayPendingObjects`가 소비 지점이므로 **툼스톤 스키마를 먼저, 그다음 `objectSchema`로** 직접 검증한다. 둘 다 아니면 `logger.error` 1건을 남기고 **그 건만 건너뛴다** — hydrate는 던지지 않는다(손상 스냅샷 하나 때문에 진입 전체가 막히는 것보다 그 한 건을 저장소 값으로 두는 편이 낫고, 캐릭터 overlay와 같은 판단이다). 입력을 변경하지 않으며 겹친 문서는 `safeParse`가 새로 만든 값이라 앞으로 영속될 pending 스냅샷과 참조를 공유하지 않는다. 은행 보관 조회(`findByOwner({type:'bank'})`)의 pending 반영은 `bank/bankVault.ts`의 `overlayPendingBankHoldings`가 같은 규칙(툼스톤 먼저, owner가 이 계좌인 문서만 채택, 손상 스냅샷은 error 1건 후 건너뜀)으로 한다([`bank-items.md`](bank-items.md) §보관 집합 읽기).
 
 ### collection dispatch 어댑터
 
@@ -278,14 +278,15 @@ pending은 save 계층이 검증 없이 보관한 원시 스냅샷(`unknown`)이
 
 - **세이브 호출처는 일부만 연결됐다**: 라이브 이동, 연마, 세션 종료는 `markCharacterDirty`를 거쳐 실제로 dirty를 마킹한다. 나머지(거래, 전투 등 E6의 남은 부분)에서 `markDirty`/`saveNow`를 부르는 일은 각 연결 토픽이 담당한다.
 - **은행 명령은 `BankGoldCoordinator`를 통해서만 트랜잭션을 호출한다(#43 해소)**:
-  - `BankTransactionService`는 `gold`를 트랜잭션으로 직접 쓰고, `SaveEngine`은 같은 `characters` 문서를 write-behind로 쓴다. 조정기가 두 경로를 키 단위로 조정하므로, 은행 명령은 서비스를 직접 부르지 않고 조정기를 거친다. 조정기의 프로덕션 인스턴스와 은행 명령 연결은 #275가 한다.
+  - `BankTransactionService`는 `gold`를 트랜잭션으로 직접 쓰고, `SaveEngine`은 같은 `characters` 문서를 write-behind로 쓴다. 조정기가 두 경로를 키 단위로 조정하므로, 은행 명령은 서비스를 직접 부르지 않고 조정기를 거친다. 조정기의 프로덕션 인스턴스는 `ws/bankDeps.ts`의 `assembleBankDeps`가 만들고, 은행 명령(`item:bank`)은 캐릭터별 직렬 레인(`bank/bankLane.ts`)을 거쳐 조정기를 부른다.
   - **키 fence**: `SaveEngine.openFence([characters:<id>, bankAccounts:<bid>])`가 트랜잭션 동안 두 키의 write-behind write를 막는다. registry에 대기 중인 마킹은 checkout에서 건너뛰어 보류하고(해제 뒤 평소대로 flush), 큐 pending은 취소하고, in-flight는 완료를 기다리고, checkout 뒤 수락 대기 중인 옛 엔트리는 open 시점의 `checkedOutSeq`를 floor로 삼아 `superseded`로 끝낸다. `release()`는 동기·멱등이다. `saveNow`는 같은 키의 fence 해제를, `shutdown`은 모든 fence의 해제를 기다린다.
   - **캐릭터 금화는 라이브가 기준이다**: 입금 잔액 판정은 라이브 금화로 하고(DB는 최대 한 저장 주기 늦다), 입금은 fence 등록 직후 라이브 금화를 예약 차감한다. 트랜잭션은 캐릭터 쪽에 공급 함수 값으로 `$set {gold}`만 하고, 은행 쪽은 DB CAS(출금 `$gte amt`, 입금 `$lte MAX_BANK_GOLD−amt`)를 유지한다.
   - **해제 직전 재마킹**: 커밋·abort 반영(입금 커밋 재마킹, 입금 abort 환불, 출금 커밋 크레딧, 출금 abort 라이브 재마킹)과 `release()`를 같은 동기 블록에서 한다. fence 중 세션이 종료돼 라이브가 없으면 기준 문서는 보류 스냅샷이다. 입금 abort 환불과 출금 커밋 크레딧은 그 스냅샷의 `gold`만 바꿔 다시 마킹하고(`rebaseCharacterSnapshotGold`), 입금 커밋은 보류 스냅샷을 그대로 둔다(예약이 이미 반영돼 있다). 보류 스냅샷의 `gold`를 읽지 못했거나 rebase 검증이 실패하면 스냅샷은 그대로 두고 조정기 logger에 error(characterId·방향·amt)를 남긴다. 출금 abort 재마킹은 금화를 바꾸지 않고, `openFence`가 통지 없이 취소한 큐 pending 스냅샷의 내용을 라이브로 다시 저장 경로에 올린다.
   - **재진입 대기**: hydrate는 저장소 조회 선형화 지점 전에 `whenUnfenced('characters', id)`를 기다린다. 그래서 트랜잭션 도중 release 뒤 재진입해도 커밋 결과를 읽는다.
   - **`bankAccounts`는 이 트랜잭션이 유일한 writer다**: write-behind로 마킹하지 않는다.
-  - 알려진 한계: `withTransaction`이 커밋 결과 불확실(`UnknownTransactionCommitResult`) 오류를 던지면 조정기는 이를 abort로 반영한다. 실제로 커밋됐다면 금화 합이 amt만큼 어긋날 수 있다. 처리 방식은 은행 명령 연결(#275)에서 정한다. `saveNow` 일반 경로(fence 밖)의 수락 대기 틈은 호출자가 없어 범위 밖이다.
-- **재접속 pending revert는 `characters`와 `objects`에서 해결됐다(#124, #222)**: hydrate가 `peekPending('characters', id)`를 DB 문서 위에 덮어쓰고(overlay), 같은 선형화 지점에서 `peekPendingObjects()`를 저장소 인벤 위에 겹친다(§재적재 시 미영속 objects 반영). 보장 문장은 "pending이 `DirtyTracker`에 살아 있는 동안 hydrate가 그것을 채택한다"이고, 수명 계약이 그 "살아 있는 동안"을 정의한다. 이전에는 objects pending을 합성하지 않아 삭제 마킹된 비법서가 재접속 인벤에 유령처럼 남았다. `bankAccounts`·`roomStates` pending과 은행 보관 조회(`bank` owner)의 반영은 여전히 없다.
+  - **커밋 결과 불확실 판정**: 조정기는 fence 안에서 트랜잭션 전에 `readBankGold`(majority)로 은행 잔고 `before`를 읽어 둔다. `withTransaction`이 `UnknownTransactionCommitResult` 오류를 던지면 fence를 연 채로 잔고를 최대 3회(50·100·200ms) 다시 읽어, `before ± amt`이면 커밋, `before`이면 abort로 반영한다. `bankAccounts`의 writer가 이 트랜잭션 하나이고 레인·fence가 같은 계좌의 다른 작업을 막으므로 비교가 결정적이다. `before` 읽기가 실패하면 트랜잭션을 시작하지 않고 abort로 반영한다. 재조회 값이 둘 다 아니거나 재조회가 모두 실패하면 abort로 반영하고 logger에 error(characterId·bankAccountId·방향·amt·before·관측값)를 남기며 `BankCommitUnknownError`를 던진다. abort로 판정된 경우는 원래 드라이버 오류를 다시 던진다. 두 경우 모두 사용자에게는 `error{internal}`이 간다. 판정 동안 그 캐릭터의 write-behind는 보류되고, 상한은 재조회 횟수가 정한다. `saveNow` 일반 경로(fence 밖)의 수락 대기 틈은 호출자가 없어 범위 밖이다.
+  - **은행 소유 물건의 writer**: 은행 소유 물건(`owner.type='bank'`)은 그 계좌 주인의 은행 명령만 쓰고, 캐릭터별 직렬 레인이 그 명령을 하나씩 실행한다. 보관·인출은 `markObjectDirty`(owner 교체)로 소유를 옮기며 objects 키 fence를 쓰지 않는다. 옛 pending 스냅샷은 키별 LWW 교체와 seq 대체가 밀어낸다([`bank-items.md`](bank-items.md)).
+- **재접속 pending revert는 `characters`와 `objects`에서 해결됐다(#124, #222)**: hydrate가 `peekPending('characters', id)`를 DB 문서 위에 덮어쓰고(overlay), 같은 선형화 지점에서 `peekPendingObjects()`를 저장소 인벤 위에 겹친다(§재적재 시 미영속 objects 반영). 보장 문장은 "pending이 `DirtyTracker`에 살아 있는 동안 hydrate가 그것을 채택한다"이고, 수명 계약이 그 "살아 있는 동안"을 정의한다. 이전에는 objects pending을 합성하지 않아 삭제 마킹된 비법서가 재접속 인벤에 유령처럼 남았다. 은행 보관 조회(`bank` owner)도 명령마다 `peekPendingObjects()`를 겹쳐 읽는다(`overlayPendingBankHoldings`). `bankAccounts`·`roomStates` pending의 반영은 여전히 없다.
 - **키 간 write 시도 순서는 tracker 대기 단계에서만 보장한다(#222 D16)**: 학습의 "캐릭터 먼저, 비법서 삭제 나중"은 최선 노력이다. 기존 비법서 upsert가 큐에 들어간 뒤(큐 대기·수락 대기·진행 중)에는 보장하지 않으며, 그 사이 중단되면 비법서가 사라지고 학습 결과가 저장되지 않을 수 있다(§collection dispatch 어댑터의 D16 표). 같은 키의 최종 상태(`seq` 규칙)와는 별개다.
 - **write가 영구 실패한 스냅샷은 복구하지 않는다**: permanent 실패나 재시도 소진이면 `discard`로 버린다. 그 뒤 그 키의 `peekPending`은 `undefined`가 되어 hydrate가 저장소 값을 쓴다(진행도 손실). 복구하려면 WAL 수준의 영속 큐가 필요하므로, write-behind 손실 모델(아래 Durable WAL 없음)이 이미 받아들인 범위다. 실패는 logger로 확인할 수 있다.
 - **`character.gold`에는 상한이 없다**: 은행 gold는 3억 상한(불변식 6)이 있지만 출금으로 늘어나는 `character.gold`에는 상한을 두지 않는다. 원작 오라클에 소지 gold 상한이 있는지 다시 확인해 확정되면 이 seam에 같은 가드를 추가한다(persistence.md §제약사항의 미결 항목과 연동).
@@ -311,7 +312,7 @@ pending은 save 계층이 검증 없이 보관한 원시 스냅샷(`unknown`)이
 | 동시 은행 작업: 같은 캐릭터에 fence가 열려 있으면 `BankOperationInProgressError`로 거부하고 다른 캐릭터는 독립이다 | fence 중첩과 대기열을 만들지 않고 진행 중 여부의 출처를 fence 집합 하나로 둔다. 1인 1계좌라 키가 겹치지 않는다 |
 | fence 대상 키: `characters:<id>`와 `bankAccounts:<bid>` 둘 다 | `bankAccounts`에는 write-behind writer가 없지만 dispatch 경로는 열려 있어 비용이 작은 방어다 |
 | fence 시간 상한: 따로 두지 않는다 | 길이는 `withTransaction` 재시도 상한이 정한다. 그동안 보류되는 것은 그 캐릭터 한 명의 write뿐이고 shutdown은 해제를 기다린다 |
-| 최소 호출자: #43은 은행 명령·핸들러를 만들지 않는다 | seam은 실제 MongoDB 통합 테스트로 단독 증명된다. 동기 핸들러에서 async 결과를 내보내는 방식은 명령 UX를 정하는 #275의 결정이다 |
+| 최소 호출자: #43은 은행 명령·핸들러를 만들지 않는다 | seam은 실제 MongoDB 통합 테스트로 단독 증명된다. 동기 핸들러에서 async 결과를 내보내는 방식은 은행 명령 연결이 정했다(동기 거부는 반환값, 비동기 결과는 정착 시점 `sendToCharacter`) |
 | 프로토콜: 변경하지 않는다 | 서버 내부 영속 경로만 바뀐다 |
 | `openFence` 형태: `async`가 아닌 함수, 키는 `FenceKey {collection, id}` 배열, 전부 검증 후 전부 등록, 실패는 동기 throw | 뒤쪽 키 실패 때 앞쪽 키가 남으면 그 키의 write가 영구 보류된다. 동기 throw라야 호출자가 같은 동기 블록에서 등록 성공을 확인하고 입금 예약으로 갈 수 있다 |
 | 입금 단계 순서: 라이브 판정 → `openFence` 동기 구간 → 예약을 한 동기 블록에서 하고, 이후는 `try/finally`로 abort 처리와 `release()`를 보장한다 | fence 등록이 실패하면 예약 전이라 되돌릴 것이 없다. 예약을 먼저 하면 실패 경로마다 환불을 빠뜨리지 않아야 한다 |

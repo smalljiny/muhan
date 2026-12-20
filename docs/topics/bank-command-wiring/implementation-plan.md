@@ -438,22 +438,23 @@ S1이 `PROTOCOL_VERSION`을 develop 값(41) + 1 = 42로 올린다. 이 토픽 �
   처리한다. 재접속·크래시를 섞은 명령열에서 물건이 한 곳에만 있다.
   ```
 
-### [ ] Story 14: 클라이언트 보관물·받아 해석과 표시
+### [x] Story 14: 클라이언트 보관물·받아 해석과 표시
 - **Type**: tdd
 - **Goal**: `보관물`·`받아`를 list·store·retrieve로 해석하고 목록·결과·관찰 문구를 원문으로 그린다(스펙 §3.8 물품 부분, D15).
 - **Tasks**:
-  - [ ] T14.1 — Extend interpretBankCommand tests for bank_inv and output_bank
+  - [x] T14.1 — Extend interpretBankCommand tests for bank_inv and output_bank
     - `보관물` → `list`, `모두 보관물`·`모든칼 보관물` → store all(+ target), `칼 2 보관물` → store + 이름·서수, 서수 범위 밖 → "당신은 그런것을 갖고 있지 않습니다." 로컬 거부.
     - `받아`(인자 없음) → target 없이 retrieve, `모두 받아`·`모든칼 받아` → retrieve all, 이름·서수, 서수 범위 밖 → "그 안에 그런것은 없어요.".
     - T9.1의 "보관물·받아 passthrough" 단언을 해석 결과 단언으로 바꾼다.
-  - [ ] T14.2 — Register bank_inv and output_bank handlers in interpretCommandLine
-  - [ ] T14.3 — Extend describeBankEvent for list, store, retrieve, and observed
+  - [x] T14.2 — Register bank_inv and output_bank handlers in interpretCommandLine
+  - [x] T14.3 — Extend describeBankEvent for list, store, retrieve, and observed
     - 목록: `hasAccount:false` 또는 빈 목록 → "보관하고 있는 물건이 없습니다.", 있음 → "당신의 이름이 새겨진 보관함입니다.\n보관품의 목록 : " + ", "로 이은 이름 + ".\n".
     - 보관 "당신은 %1i%j 보관시켰습니다.\n"(`failed`면 "더이상 물건을 보관시킬 수 없습니다."가 앞), 받아 "당신은 %1i%j 받았습니다."(`failed`면 heavy 안내가 앞, `vanished`면 "\n%I%j 사라졌습니다.", `goldNow`마다 "\n당신은 이제 N냥을 가지고 있습니다."). 관찰 보관 "\n%M%j %1i%j 보관시켰습니다.", 관찰 받아 "\n%M이 %1i%j 받았습니다."(고정 "이" 유지, D15·OQ10). 조사는 상점 표시와 같은 조사 함수를 쓴다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/interpretBankCommand.test.ts src/commandLine/interpretCommandLine src/components/describeBankEvent.test.ts` 통과(모든 결과·거부·관찰 문구 원문 일치, 줄바꿈 포함)
-  - [ ] `pnpm --filter client test`·`pnpm --filter client type-check`·`pnpm --filter client lint`·`pnpm --filter client build` 통과
-  - [ ] 공통 가드
+  - [x] `pnpm --filter client exec vitest run src/commandLine/interpretBankCommand.test.ts src/commandLine/interpretCommandLine src/components/describeBankEvent.test.ts` 통과(모든 결과·거부·관찰 문구 원문 일치, 줄바꿈 포함)
+  - [x] `pnpm --filter client test`·`pnpm --filter client type-check`·`pnpm --filter client lint`·`pnpm --filter client build` 통과
+  - [x] 공통 가드
+- **Done**: 7ee5600eb1ab96e403e9d7d90e991033bd4a066b
 - **Commit**: `feat(client): 보관물·받아 입력을 해석하고 보관함 결과를 원문으로 보인다`
   ```
   보관물은 목록·보관·모두 보관으로, 받아는 인출·모두 인출로 바꾼다.

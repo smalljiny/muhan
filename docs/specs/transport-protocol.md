@@ -28,9 +28,11 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 41`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 42`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(39 → 40, 프로토콜 v40)는 #199 이동 등반 낙상의 `world:fell`·`world:fellObserved` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 클라가 신규 `type`을 거부하기 때문에 올렸다.
+- 직전 bump(41 → 42, 프로토콜 v42)는 #275 은행 명령 연결의 `item:bank` 명령과 `bank:list`·`bank:result`·`bank:observed` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 거부하기 때문에 올렸다.
+- 그 전 bump(40 → 41, 프로토콜 v41)는 #248 PvP의 `combat:pvpAttacked`·`combat:pvpReceived`·`combat:pvpObserved` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 클라가 신규 `type`을 거부하기 때문에 올렸다.
+- 그보다 전 bump(39 → 40, 프로토콜 v40)는 #199 이동 등반 낙상의 `world:fell`·`world:fellObserved` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 클라가 신규 `type`을 거부하기 때문에 올렸다.
 - 그 전 bump(38 → 39, 프로토콜 v39)는 #202 셋째 하위 토픽(누구·사용자검색)의 `info:query` `who`·`whois` action과 `info:result` `who`·`whois` 결과 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `action`을 거부하기 때문에 올렸다.
 - 그보다 전 bump(37 → 38, 프로토콜 v38)는 #202 둘째 하위 토픽(봐)의 `info:query` action `look`, `info:result` action `look`(kind room·item·creature), `info:observed` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 값을 거부하기 때문에 올렸다.
 - 그 전 bump(36 → 37, 프로토콜 v37)는 #296의 `chat:said` 계약 강화다. `text` 금지 집합을 `\p{Bidi_Control}`와 보이지 않는 문자(폭 0 서식 문자·한글 채움 문자)까지 넓히고, `speakerName`에 이름 금지 문자 refine(`containsForbiddenNameChars`), `target`에 본문 금지 문자 refine을 걸었다. 필드 형태는 그대로지만 아웃바운드 계약이 좁아져 구버전 서버가 보낼 수 있던 프레임을 신버전 클라가 거부하기 때문에 올렸다. 인바운드 명령 스키마는 바뀌지 않았다.
@@ -159,6 +161,7 @@
 - `{ type: 'item:merchant', action: 'list'|'buy', merchant?: string(max COMMAND_TARGET_MAX), merchantOrdinal?: int(min 1, max 99), target?: string(max COMMAND_TARGET_MAX), ordinal?: int(min 1, max 99), id?: string }` — 몬스터 상점 명령 선택·구입(#277, 오라클 `command10.c`). 몬스터 지목·매진 칸·문구가 방 상점과 달라 `item:shop`을 넓히지 않고 별도 variant로 두며, action 목록은 `merchantActionSchema` 하나가 명령과 서버 판정 표에 공통이다. `merchant`는 몬스터 이름, `target`은 물건 이름이다.
   - `merchantOrdinal`은 `merchant`가 있을 때만, `ordinal`은 `target`이 있을 때만 허용한다(`refine` 둘). 인자가 비면 서버가 명령별 원문("누구의 물건을 봅니까?"·"무엇을 구입하시려구요?"·"사용법: <괴물이름> <물건> 구입")으로 거부한다. list는 `target`·`ordinal`을 무시한다.
   - 거부는 금화 부족을 포함해 모두 `error{rule_rejected, 원문}`이고 `id`를 `correlationId`로 반향한다. 결과는 상관 키 없는 상태 이벤트다. 기준은 [`shop-commands.md`](shop-commands.md)다.
+- `{ type: 'item:bank', id?: string } & ({ action: 'balance' } | { action: 'deposit'|'withdraw', amount?: int(1..MAX_SAFE_INTEGER), all?: true } | { action: 'list' } | { action: 'store', target, ordinal? } | { action: 'store', all: true, target? } | { action: 'retrieve', target?, ordinal? } | { action: 'retrieve', all: true, target? })` — 은행 명령 잔액·입금·출금·보관물·받아(#275, 오라클 `bank.c`, `bankCommands.ts`). action 판별 유니온이다. `amount`와 `all`은 함께 올 수 없고(`refine`), `target`은 `COMMAND_TARGET_MAX` 상한, 서수는 1..99이며 `target`이 있을 때만 허용한다. `all`의 `target`은 `모든X`의 X다. 계좌 id는 싣지 않는다 — 서버가 행위자의 owner 조회로 정한다([`bank-items.md`](bank-items.md)).
 - `{ type: 'info:query', action: 'compare'|'status', target: string(max COMMAND_TARGET_MAX), ordinal?: int(min 1, max 99), id?: string }` / `{ type: 'info:query', action: 'time', id?: string }` — 정보 명령 비교·상태·시간(#202 첫 하위 토픽, 원본 `obj_compare`·`enemy_status`·`prt_time`). `action` 판별 유니온 하나에 variant를 둔다(상점 선례). 이후 정보 하위 토픽(봐·누구)은 action만 늘린다.
   - `{ type: 'info:query', action: 'look', target: string(max COMMAND_TARGET_MAX), ordinal?: int(min 1, max 99), id?: string }` — 봐(#202 둘째 하위 토픽, 원본 `look`, command2.c:34). compare·status와 같은 `infoTargetShape`를 쓴다. 빈 `target`은 **인자 없는 봐**(현재 방 표시)이며 거부가 아니다.
   - `{ type: 'info:query', action: 'who', long: boolean, id?: string }` / `{ type: 'info:query', action: 'whois', target: string(max CHARACTER_NAME_MAX), id?: string }` — 누구·사용자검색(#202 셋째 하위 토픽, v39, 원본 `who`·`whois`). whois는 서수가 없고 빈 `target`은 서버가 "누구를 검색하시려구요?"로 거부한다.
@@ -260,6 +263,10 @@
 - `{ type: 'merchant:result', merchant: string(min 1), item: string(min 1), amount: int(min 0) }` — 몬스터 상점 구입 본인 결과(#277). **행위자 본인에게만** 핸들러 반환으로 1건. `item`은 새로 만든 물건 이름, `amount`는 건넨 금화다. 금화·소지품 변화는 `character:stats`·`inventory:added`가 함께 간다.
 - `{ type: 'merchant:observed', actor: { characterId: string(min 1), name: string(min 1) }, merchant: string(min 1), item: string(min 1), amount: int(min 0) }` — 몬스터 상점 구입 관찰자 통지(#277). 같은 방의 **본인을 뺀** 점유자 각자에게 1건씩 보낸다. 행위자가 투명(PINVIS)이고 수신자가 그를 보지 못하면 그 수신자에게는 보내지 않는다. 선택은 관찰 통지가 없다.
   - `merchant:list`·`merchant:result`는 **transient 오류를 해제하고**(`CLEARS_TRANSIENT_ERROR` 값 `true`), `merchant:observed`는 해제하지 않는다(`false`). 세 이벤트 모두 `correlationId`를 싣지 않고 전투 로그 대상이 아니다.
+- `{ type: 'bank:list', hasAccount: boolean, items: string[] }` — 보관물(인자 없음) 결과(#275, `bankEvents.ts`). **행위자 본인에게만** 1건. `hasAccount: false`는 계좌를 막 만든 경우다(`items` 빈 배열).
+- `{ type: 'bank:result', action: 'balance', bankGold } | { action: 'deposit'|'withdraw', amount, bankGold } | { action: 'store', items: string[], failed?: true } | { action: 'retrieve', items: string[], failed?: true, vanished?: string[], goldNow?: int[] }` — 은행 명령 본인 결과(#275). **행위자 본인에게만** 1건. `bankGold` 상한은 `MAX_BANK_GOLD`다. `failed`는 store의 "더이상 물건을 보관시킬 수 없습니다."·retrieve의 "가지고 있는 물건이 너무 무거워 들 수가 없습니다." 안내가 붙는 경우만 `true`다. `vanished`는 받은 직후 사라진 OEVENT·비ONEWEV 물건 이름, `goldNow`는 `모두` 받아에서 MONEY 물건마다 더한 뒤의 소지금이다. 금화·소지품 변화는 `character:stats`·`inventory:*`가 먼저 간다.
+- `{ type: 'bank:observed', action: 'store'|'retrieve', actor: { characterId: string(min 1), name: string(min 1) }, items: string[] }` — 은행 물품 명령 관찰자 통지(#275). 같은 방의 **본인을 뺀** 점유자 각자에게 1건씩 보낸다. 행위자가 투명(PINVIS)이고 수신자가 그를 보지 못하면 그 수신자에게는 보내지 않는다.
+  - `bank:list`·`bank:result`는 **transient 오류를 해제하고**, `bank:observed`는 해제하지 않는다. 세 이벤트 모두 `correlationId`를 싣지 않고 전투 로그 대상이 아니다. 판정 거부는 `error{rule_rejected, 원문}`이 명령 `id`를 `correlationId`로 반향한다.
 - `{ type: 'info:result', action: 'compare'|'status'|'time'|'look'|'who'|'whois', … }` — 정보 명령 결과(#202 하위 토픽, `infoEvents.ts`). **행위자 본인에게만** 핸들러 반환으로 1건. `action` 판별 유니온이고 compare·status·time·who·whois 모양은 여섯, look은 아래 중첩 유니온 셋이다.
   - compare 방어구: `{ action: 'compare', item: string(min 1), kind: 'armor', minLevel: int | null }`
   - compare 무기: `{ action: 'compare', item: string(min 1), kind: 'weapon', minLevel: int | null, perClass: { fighter, assassinThief, paladinRanger, others: int } | null }`
@@ -729,6 +736,8 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 37→38: #202 `info:query` action `look`, `info:result` action `look`(kind room·item·creature), `info:observed` 이벤트
   - 38→39: #202 `info:query` action `who`·`whois`, `info:result` action `who`·`whois`
   - 39→40: #199 `world:fell`·`world:fellObserved` 이벤트 신설
+  - 40→41: #248 PvP `combat:pvpAttacked`·`combat:pvpReceived`·`combat:pvpObserved` 이벤트 신설
+  - 41→42: #275 `item:bank` 명령, `bank:list`·`bank:result`·`bank:observed` 이벤트
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.
