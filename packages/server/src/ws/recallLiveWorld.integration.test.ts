@@ -106,6 +106,20 @@ describe('귀환 실제 월드 — 패거리귀환', () => {
     expect(w.liveRegistry.get(A)?.character.currentRoom).toBe(FAMILY_1_ROOM)
     expect(roomOf(w.graph, FAMILY_1_ROOM).occupants.has(A)).toBe(true)
   })
+
+  it('패거리 1 캐릭터가 설정 패거리귀환 뒤 귀환하면 3301로 옮긴다(스펙 §3.10)', async () => {
+    const w = buildWorld([seed(A, '패거리원', EAST_ROOM, { family: { id: 1 } })])
+    await w.enter(A)
+
+    const setEvents = w.run(A, { type: 'character:setOption', option: 'familyRecall' })
+    const events = w.run(A, RECALL)
+
+    expect(setEvents.map((e) => e.type)).toEqual(['character:optionSet', 'character:options'])
+    expect(events.map((e) => e.type)).toEqual(['world:recalled', 'world:room'])
+    const room = events[1]
+    expect(room?.type === 'world:room' && room.roomId).toBe(FAMILY_1_ROOM)
+    expect(w.liveRegistry.get(A)?.character.currentRoom).toBe(FAMILY_1_ROOM)
+  })
 })
 
 describe('귀환 실제 월드 — 재배치와 관찰자', () => {

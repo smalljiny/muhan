@@ -36,8 +36,13 @@ export const EVENT_LOG_LIMIT = 200
 /** 스냅샷 errors가 유지하는 최근 전송 오류 건수 상한. */
 export const TRANSPORT_ERROR_LIMIT = 50
 
-/** 설정·해제 명령의 키 — shared optionKeySchema에서 파생해 #206이 enum을 늘리면 함께 넓어진다. */
-export type OptionKey = Extract<ClientCommand, { type: 'character:setOption' }>['option']
+/**
+ * 설정·해제 명령의 키 — shared optionKeySchema에서 파생해 enum이 늘면 함께 넓어진다. setOption의 option은
+ * 생략 가능(목록 요청, D6)이라 undefined를 뺀다.
+ */
+export type OptionKey = NonNullable<
+  Extract<ClientCommand, { type: 'character:setOption' }>['option']
+>
 
 /** WebSocket.OPEN과 같은 값 — 이 readyState일 때만 송신한다. */
 const SOCKET_OPEN = 1

@@ -9,6 +9,7 @@ import {
   COMMAND_TARGET_MAX,
 } from './payloads.js'
 import { clearOptionCommandSchema, setOptionCommandSchema } from './accountCommands.js'
+import { quitCommandSchema, saveCommandSchema } from './accountCommands.js'
 import { bankCommandSchema } from './bankCommands.js'
 import { prepareCommandSchema, pushCommandSchema, recallCommandSchema } from './movementCommands.js'
 
@@ -671,9 +672,11 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   withTargetedItemUseRules(
     targetedItemUseBase('item:use').extend({ all: z.literal(true).optional() }),
   ).refine(hasNothingElseWithAll, { message: USE_ALL_MESSAGE }),
-  // 설정·해제 명령 — 규칙은 accountCommands.ts 머리말이 담당한다.
+  // 설정·해제·끝·저장 명령(v46) — 규칙은 accountCommands.ts 머리말이 담당한다.
   setOptionCommandSchema,
   clearOptionCommandSchema,
+  quitCommandSchema,
+  saveCommandSchema,
   // 은행 명령(v42, bank-command-wiring D2) — action 판별 유니온, 규칙은 bankCommands.ts 머리말이 담당한다.
   bankCommandSchema,
   // 귀환·경계·눌러(v45, movement-command-extensions D10) — 규칙은 movementCommands.ts 머리말이 담당한다.

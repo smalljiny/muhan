@@ -63,34 +63,35 @@ Story 순서의 근거: 클라이언트 분류표(`errorLifetime.ts`·`combatLog
   Refs #206
   ```
 
-### [ ] Story 2: 패거리귀환 상태와 귀환 목적지 분기
+### [x] Story 2: 패거리귀환 상태와 귀환 목적지 분기
 - **Type**: tdd
 - **Goal**: 캐릭터 문서에 optional `familyRecall`을 두고, 귀환이 `familyRecall`이면 `3300 + (family?.id ?? 0)`으로 가게 한다. "이미 광장" 판정이 먼저이고, 미해석 목적지는 상태 변화 전 `error{internal}`이다(D7·D8, OQ2·OQ5).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for familyRecall schema, updater, snapshot, recall target
+  - [x] T2.1 — Write failing tests for familyRecall schema, updater, snapshot, recall target
     - `shared/src/schema/character.test.ts`: `familyRecall` true·false·키 부재 통과, `'yes'`·`1` 거부. `server/src/repo/characterSchemas.test.ts`: patch `{ familyRecall: false }` 통과, 문자열·숫자 거부(기존 `dmInvisible` it.each에 행 추가).
     - `server/src/character/personalityFlags.test.ts`: `setFamilyRecall(c, true)`가 새 객체를 돌려주고 원본 불변, `setFamilyRecall(c, false)`가 키를 `false`로 남긴다(삭제하지 않는다).
     - `server/src/world/markCharacterDirty.test.ts`: 스냅샷이 `familyRecall: false`·`true`를 싣고 키 부재면 키를 만들지 않는다(코드 변경 없이 rest spread로 통과해야 한다).
     - `server/src/world/recall.test.ts`: `recallDestination` — `{familyRecall: true, family: {id: 3}}` → 3303, `{familyRecall: true, family: null}` → 3300, `{familyRecall: false, family: {id: 3}}`·키 부재 → 1001. `judgeRecall`은 바뀌지 않음을 고정한다(1001에서 패거리귀환이 켜져 있어도 `atPlaza`).
-  - [ ] T2.2 — Add familyRecall to characterSchema and setFamilyRecall to personalityFlags
+  - [x] T2.2 — Add familyRecall to characterSchema and setFamilyRecall to personalityFlags
     - `schema/character.ts`의 `family` 아래: `// PFRTUN(58) 패거리 귀환 — 키 부재 = 꺼짐, 끄기는 false 대입(D7). 귀환 목적지만 읽는다.` + `familyRecall: z.boolean().optional()`. `schemaVersion`을 올리지 않고 backfill하지 않는다.
     - `character/personalityFlags.ts`: `setFamilyRecall(c: Character, on: boolean): Character` → `{ ...c, familyRecall: on }`. JSDoc: 호출처는 설정·해제 핸들러, 켜기 자격(`family != null`)은 호출자 책임, 패거리 탈퇴·해체 때 끄지 않는다(원본 player.c:72-76).
     - `character/flags.ts`(`composeCharacterFlags`)에는 PFRTUN을 넣지 않는다(스펙 §3.7).
-  - [ ] T2.3 — Add recallDestination to world/recall.ts
+  - [x] T2.3 — Add recallDestination to world/recall.ts
     - `export const FAMILY_RECALL_BASE_ROOM = 3300`, `export function recallDestination(c: Pick<Character, 'familyRecall' | 'family'>): number`. 머리말의 "목적지는 항상 1001이다 … 이식하지 않는다(D2)" 문단을 원본 `command1.c:811-814` 분기와 이 토픽 D8로 바꾼다.
-  - [ ] T2.4 — Resolve the recall destination through recallDestination in the handler
+  - [x] T2.4 — Resolve the recall destination through recallDestination in the handler
     - `ws/handlers/recall.ts` (3)단계: `const destination = deps.tryMoveDeps.resolveRoom(recallDestination(character))`, undefined면 박탈 전에 `error{internal}`(문구 상수 이름을 `DESTINATION_MISSING`으로 바꾸고 문구는 그대로). (8)단계 `currentRoom: destination.roomId`, (9)단계 `world:room`은 `destination` 투영. `relocateOccupant`·관찰 통지 인자도 `destination`. 머리 주석 단계 설명을 고친다.
     - `ws/handlers/recall.test.ts` 추가: family 3 + 패거리귀환 → `world:room.roomId === 3303`, `markCharacterDirty` 문서 `currentRoom: 3303`; 목적지 미해석(family 16 → 3316을 fixture에 두지 않음, 레벨 21) → `error{internal}`, mp·문서·점유 불변, 마킹 0회; 같은 방 귀환(OQ2) — 3301에 있는 family 1 + 패거리귀환 캐릭터가 귀환하면 `world:recalled` 뒤 3301 점유가 유지되고, 관찰자에게 `vanished`·`appeared`와 presence `exited`·`entered`가 가며, `onRoomLeft`·`onRoomEntered`가 각 1회 그 순서로 불린다.
-  - [ ] T2.5 — Pin real family rooms in the recall live-world integration test
+  - [x] T2.5 — Pin real family rooms in the recall live-world integration test
     - `ws/recallLiveWorld.integration.test.ts` "데이터 전제"에 `loadWorldGraph()`가 3300~3315를 모두 갖고 3316이 없음을 고정한다.
     - fixture `family: { id: 1 }, familyRecall: true` 캐릭터가 1002에서 귀환하면 응답 `world:room.roomId === 3301`이고 라이브 엔트리 `currentRoom === 3301`이다.
 - **Completion Criteria**:
-  - [ ] T2.1 테스트를 구현 전에 실행해 실패(RED)를 확인했다 — 구현 뒤 `pnpm --filter shared exec vitest run src/schema/character.test.ts`와 `pnpm --filter server exec vitest run src/character/personalityFlags.test.ts src/world/markCharacterDirty.test.ts src/world/recall.test.ts src/ws/handlers/recall.test.ts src/ws/recallLiveWorld.integration.test.ts src/repo/characterSchemas.test.ts`가 exit 0
-  - [ ] `markCharacterDirty.ts`·`flags.ts` 무변경 — `git diff --exit-code --name-only HEAD -- packages/server/src/world/markCharacterDirty.ts packages/server/src/character/flags.ts`가 exit 0·출력 없음
-  - [ ] `grep -n 'export function recallDestination' packages/server/src/world/recall.ts`가 1줄, `grep -n 'RECALL_ROOM_ID)' packages/server/src/ws/handlers/recall.ts`가 exit 1·출력 없음(목적지를 상수로 해석하지 않는다)
-  - [ ] `grep -n 'PROTOCOL_VERSION = 45' packages/shared/src/protocol/version.ts`가 1줄(와이어 무변경)
-  - [ ] `pnpm --filter shared build` 뒤 shared·server type-check와 lint가 exit 0, `pnpm --filter shared test`·`pnpm --filter server test`가 exit 0
-  - [ ] 공통 지침의 동결 파일 diff 0 명령과 줄 수 기준을 만족한다
+  - [x] T2.1 테스트를 구현 전에 실행해 실패(RED)를 확인했다 — 구현 뒤 `pnpm --filter shared exec vitest run src/schema/character.test.ts`와 `pnpm --filter server exec vitest run src/character/personalityFlags.test.ts src/world/markCharacterDirty.test.ts src/world/recall.test.ts src/ws/handlers/recall.test.ts src/ws/recallLiveWorld.integration.test.ts src/repo/characterSchemas.test.ts`가 exit 0
+  - [x] `markCharacterDirty.ts`·`flags.ts` 무변경 — `git diff --exit-code --name-only HEAD -- packages/server/src/world/markCharacterDirty.ts packages/server/src/character/flags.ts`가 exit 0·출력 없음
+  - [x] `grep -n 'export function recallDestination' packages/server/src/world/recall.ts`가 1줄, `grep -n 'RECALL_ROOM_ID)' packages/server/src/ws/handlers/recall.ts`가 exit 1·출력 없음(목적지를 상수로 해석하지 않는다)
+  - [x] `grep -n 'PROTOCOL_VERSION = 45' packages/shared/src/protocol/version.ts`가 1줄(와이어 무변경)
+  - [x] `pnpm --filter shared build` 뒤 shared·server type-check와 lint가 exit 0, `pnpm --filter shared test`·`pnpm --filter server test`가 exit 0
+  - [x] 공통 지침의 동결 파일 diff 0 명령과 줄 수 기준을 만족한다
+- **Done**: a94a81f60fae459322a69ad776e37752831c423d
 - **Commit**: `feat(server): 패거리귀환이 켜진 캐릭터의 귀환을 패거리 방으로 보낸다`
   ```
   캐릭터 문서에 optional familyRecall(원본 PFRTUN)을 두고 귀환 목적지를

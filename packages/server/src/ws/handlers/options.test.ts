@@ -94,7 +94,7 @@ describe('createSetOptionHandler — 설정 도망수치 [N]', () => {
 
     const result = h.set(command)
 
-    expect(result).toEqual([{ type: 'character:options', wimpy: expected }])
+    expect(result).toEqual([{ type: 'character:options', wimpy: expected, familyRecall: false }])
     expect(registeredCharacter(h)?.wimpy).toEqual({ threshold: expected })
   })
 
@@ -127,7 +127,7 @@ describe('createSetOptionHandler — 설정 도망수치 [N]', () => {
 
     const result = h.set({ type: 'character:setOption', option: 'wimpy', value: 7 })
 
-    expect(result).toEqual([{ type: 'character:options', wimpy: 7 }])
+    expect(result).toEqual([{ type: 'character:options', wimpy: 7, familyRecall: false }])
     expect(registeredCharacter(h)?.wimpy).toEqual({ threshold: 7 })
   })
 
@@ -159,6 +159,127 @@ describe('createSetOptionHandler — 설정 도망수치 [N]', () => {
 
     expect(h.set({ type: 'character:clearOption', option: 'wimpy' })).toBeUndefined()
     expect(h.register).not.toHaveBeenCalled()
+  })
+})
+
+describe('createSetOptionHandler — 무인자 목록 (D6)', () => {
+  it('option 생략이면 확정하지 않고 현재 설정 목록만 돌려준다', () => {
+    const h = makeHarness({
+      character: makeCharacter({ wimpy: { threshold: 30 }, familyRecall: true }),
+    })
+
+    const result = h.set({ type: 'character:setOption', id: 'l' })
+
+    expect(result).toEqual([{ type: 'character:options', wimpy: 30, familyRecall: true }])
+    expect(h.register).not.toHaveBeenCalled()
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
+  })
+
+  it('키 부재 문서는 wimpy null·familyRecall false로 싣는다', () => {
+    const h = makeHarness()
+
+    expect(h.set({ type: 'character:setOption' })).toEqual([
+      { type: 'character:options', wimpy: null, familyRecall: false },
+    ])
+  })
+})
+
+describe('createSetOptionHandler — 설정 패거리귀환 (D7)', () => {
+  it('패거리원이면 familyRecall: true를 확정하고 optionSet{set} → 목록 순서로 돌려준다', () => {
+    const h = makeHarness({ character: makeCharacter({ family: { id: 2 } }) })
+
+    const result = h.set({ type: 'character:setOption', option: 'familyRecall' })
+
+    expect(result).toEqual([
+      { type: 'character:optionSet', option: 'familyRecall', outcome: 'set' },
+      { type: 'character:options', wimpy: null, familyRecall: true },
+    ])
+    expect(h.calls).toEqual(['register', 'markCharacterDirty'])
+    expect(registeredCharacter(h)?.familyRecall).toBe(true)
+    expect(h.markCharacterDirty.mock.calls[0]?.[1]).toBe(registeredCharacter(h))
+  })
+
+  it('패거리원이 아니면 확정하지 않고 optionSet{notInFamily} → 목록을 돌려준다', () => {
+    const h = makeHarness({ character: makeCharacter({ family: null }) })
+
+    const result = h.set({ type: 'character:setOption', option: 'familyRecall' })
+
+    expect(result).toEqual([
+      { type: 'character:optionSet', option: 'familyRecall', outcome: 'notInFamily' },
+      { type: 'character:options', wimpy: null, familyRecall: false },
+    ])
+    expect(h.register).not.toHaveBeenCalled()
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
+  })
+
+  it('패거리 해체 뒤 남은 familyRecall: true는 notInFamily여도 목록에 그대로 싣는다(D7)', () => {
+    const h = makeHarness({ character: makeCharacter({ family: null, familyRecall: true }) })
+
+    const result = h.set({ type: 'character:setOption', option: 'familyRecall' })
+
+    expect(result).toEqual([
+      { type: 'character:optionSet', option: 'familyRecall', outcome: 'notInFamily' },
+      { type: 'character:options', wimpy: null, familyRecall: true },
+    ])
+    expect(h.register).not.toHaveBeenCalled()
+  })
+})
+
+describe('createSetOptionHandler — 설정 수동공격 (D9)', () => {
+  it('확정하지 않고 optionSet{manualAttack, set} → 목록을 돌려준다', () => {
+    const h = makeHarness()
+
+    const result = h.set({ type: 'character:setOption', option: 'manualAttack' })
+
+    expect(result).toEqual([
+      { type: 'character:optionSet', option: 'manualAttack', outcome: 'set' },
+      { type: 'character:options', wimpy: null, familyRecall: false },
+    ])
+    expect(h.register).not.toHaveBeenCalled()
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
+  })
+})
+
+describe('createSetOptionHandler — 반환 이벤트 계약', () => {
+  it.each<ClientCommand>([
+    { type: 'character:setOption' },
+    { type: 'character:setOption', option: 'familyRecall' },
+    { type: 'character:setOption', option: 'manualAttack' },
+  ])('%o 결과가 serverEventSchema를 통과한다', (command) => {
+    const h = makeHarness({ character: makeCharacter({ family: { id: 2 } }) })
+
+    for (const event of [h.set(command)].flat()) {
+      expect(() => serverEventSchema.parse(event)).not.toThrow()
+    }
+  })
+})
+
+describe('createClearOptionHandler — 해제 패거리귀환·수동공격', () => {
+  it.each([
+    ['키 부재', makeCharacter()],
+    ['false', makeCharacter({ familyRecall: false })],
+    ['true', makeCharacter({ familyRecall: true })],
+  ])(
+    '패거리귀환(%s)을 familyRecall: false로 확정 1회 하고 해제 결과를 돌려준다',
+    (_l, character) => {
+      const h = makeHarness({ character })
+
+      const result = h.clear({ type: 'character:clearOption', option: 'familyRecall' })
+
+      expect(result).toEqual([{ type: 'character:optionCleared', option: 'familyRecall' }])
+      expect(h.calls).toEqual(['register', 'markCharacterDirty'])
+      expect(registeredCharacter(h)?.familyRecall).toBe(false)
+    },
+  )
+
+  it('수동공격 해제는 확정하지 않고 해제 결과만 돌려준다', () => {
+    const h = makeHarness()
+
+    const result = h.clear({ type: 'character:clearOption', option: 'manualAttack' })
+
+    expect(result).toEqual([{ type: 'character:optionCleared', option: 'manualAttack' }])
+    expect(h.register).not.toHaveBeenCalled()
+    expect(h.markCharacterDirty).not.toHaveBeenCalled()
   })
 })
 

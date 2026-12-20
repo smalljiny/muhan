@@ -50,7 +50,7 @@ import {
   recalledEventSchema,
   recallObservedEventSchema,
 } from './movementEvents.js'
-import { characterOptionClearedEventSchema, characterOptionsEventSchema } from './accountEvents.js'
+import * as accountEvents from './accountEvents.js'
 import {
   pvpAttackedEventSchema,
   pvpObservedEventSchema,
@@ -557,9 +557,12 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   recallObservedEventSchema,
   preparedEventSchema,
   prepareObservedEventSchema,
-  // 설정 목록·해제 결과(character:options·character:optionCleared) — 규칙은 accountEvents.ts 머리말이 담당한다.
-  characterOptionsEventSchema,
-  characterOptionClearedEventSchema,
+  // 설정 목록·해제·설정 결과, 작별, 저장 완료(v46) — 규칙은 accountEvents.ts 머리말이 담당한다.
+  accountEvents.characterOptionsEventSchema,
+  accountEvents.characterOptionClearedEventSchema,
+  accountEvents.characterOptionSetEventSchema,
+  accountEvents.sessionFarewellEventSchema,
+  accountEvents.characterSavedEventSchema,
   // 몬스터 상점 선택 목록·본인 구입 결과·관찰자 통지(v34, monster-shop-purchase D3) — 수신 범위는
   // merchantEvents.ts 머리말이 담당한다.
   merchantListEventSchema,

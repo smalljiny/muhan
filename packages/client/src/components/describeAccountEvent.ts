@@ -5,7 +5,8 @@
 // 하나로 쓴다 — `현재 설정 상태:\n  도망수치  : <값>`. 값은 원문 `%-6d`대로 `padEnd(6)`, 꺼짐(null)은 `미설정`이다.
 // 미이식 키 줄과 꼬리 `[설정 도움말]…` 줄은 내지 않는다(D8). 이벤트 하나를 두 행으로 쪼개지 않고, 개행·정렬
 // 공백은 EventLog가 이 행에만 pre-wrap으로 보존한다(D13).
-// character:optionCleared(해제 결과)는 오라클(command5.c clear()) 문구 `도망수치 설정이 해제되었습니다.`를 쓴다.
+// character:optionCleared(해제 결과)는 오라클(command5.c clear()) 문구를 쓴다 — 도망수치 `도망수치 설정이
+// 해제되었습니다.`, 패거리귀환 `광장으로 귀환합니다.`(c5:1057-1060), 수동공격 `이제부터 자동으로 공격합니다.`(c5:1049-1052).
 // 문구는 키별 Record 맵에서 고른다 — 설정 키 enum이 늘면 맵 누락이 컴파일 오류가 된다.
 import type { ServerEvent } from 'shared/protocol'
 
@@ -14,6 +15,8 @@ type ClearedOptionKey = Extract<ServerEvent, { type: 'character:optionCleared' }
 
 const OPTION_CLEARED_TEXT: Readonly<Record<ClearedOptionKey, string>> = {
   wimpy: '도망수치 설정이 해제되었습니다.',
+  familyRecall: '광장으로 귀환합니다.',
+  manualAttack: '이제부터 자동으로 공격합니다.',
 }
 
 // 원문 `%-6d` — 6칸 왼쪽 정렬. 머리와 도망수치 줄 사이 개행은 EventLog의 pre-wrap이 보존한다(D13).

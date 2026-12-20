@@ -66,7 +66,7 @@ describe('App 도망수치 설정 폼', () => {
   it('logs character:options with its alignment spaces preserved', () => {
     const { socket } = renderInRoom()
 
-    emit(socket, { type: 'character:options', wimpy: 30 })
+    emit(socket, { type: 'character:options', wimpy: 30, familyRecall: false })
 
     const log = screen.getByRole('list', { name: '이벤트 로그' })
     const code = Array.from(log.querySelectorAll('code')).find((el) =>

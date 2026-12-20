@@ -109,6 +109,10 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   // 본인 설정 목록·해제 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다(combat:upDmgResult 선례, #198).
   'character:options': true,
   'character:optionCleared': true,
+  // 본인 설정 결과·작별·저장 완료 — 요청 소켓에만 돌아가는 본인 조작 결과다(account-environment-commands).
+  'character:optionSet': true,
+  'session:farewell': true,
+  'character:saved': true,
   // 다른 플레이어가 일으키는 통지라 자신의 조작 결과가 아니다.
   'world:presence': false,
   'chat:said': false,

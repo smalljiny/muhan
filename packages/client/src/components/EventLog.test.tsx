@@ -200,7 +200,7 @@ describe('EventLog memoized rows', () => {
 // 설정 목록 행만 공백·개행을 접지 않는다(D13). 다른 행의 표시는 바뀌지 않는다.
 describe('EventLog option rows', () => {
   const events: ServerEvent[] = [
-    { type: 'character:options', wimpy: 30 },
+    { type: 'character:options', wimpy: 30, familyRecall: false },
     { type: 'character:optionCleared', option: 'wimpy' },
     { type: 'debug:echo:result', text: '퐁' },
   ]

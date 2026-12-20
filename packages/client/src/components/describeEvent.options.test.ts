@@ -7,19 +7,19 @@ import { describeEvent } from './describeEvent'
 
 describe('describeEvent character options', () => {
   it('renders character:options with the header and a left-aligned 6-wide threshold', () => {
-    expect(describeEvent({ type: 'character:options', wimpy: 30 })).toBe(
+    expect(describeEvent({ type: 'character:options', wimpy: 30, familyRecall: false })).toBe(
       '현재 설정 상태:\n  도망수치  : 30    ',
     )
   })
 
   it('renders character:options{wimpy:null} as 미설정', () => {
-    expect(describeEvent({ type: 'character:options', wimpy: null })).toBe(
+    expect(describeEvent({ type: 'character:options', wimpy: null, familyRecall: false })).toBe(
       '현재 설정 상태:\n  도망수치  : 미설정',
     )
   })
 
   it('does not pad a threshold wider than 6 digits', () => {
-    expect(describeEvent({ type: 'character:options', wimpy: 1234567 })).toBe(
+    expect(describeEvent({ type: 'character:options', wimpy: 1234567, familyRecall: false })).toBe(
       '현재 설정 상태:\n  도망수치  : 1234567',
     )
   })
@@ -28,5 +28,12 @@ describe('describeEvent character options', () => {
     expect(describeEvent({ type: 'character:optionCleared', option: 'wimpy' })).toBe(
       '도망수치 설정이 해제되었습니다.',
     )
+  })
+
+  it.each([
+    ['familyRecall', '광장으로 귀환합니다.'],
+    ['manualAttack', '이제부터 자동으로 공격합니다.'],
+  ] as const)('renders character:optionCleared{%s} with the oracle sentence', (option, text) => {
+    expect(describeEvent({ type: 'character:optionCleared', option })).toBe(text)
   })
 })
