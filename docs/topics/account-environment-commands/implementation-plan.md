@@ -230,25 +230,26 @@ Story 순서의 근거: 클라이언트 분류표(`errorLifetime.ts`·`combatLog
   Refs #206
   ```
 
-### [ ] Story 6: 클라이언트 — 계정 명령 결과와 설정 목록 표시
+### [x] Story 6: 클라이언트 — 계정 명령 결과와 설정 목록 표시
 - **Type**: tdd
 - **Goal**: `describeAccountEvent`가 작별·저장 완료·설정 결과 원문을 내고, 설정 목록에 패거리귀환 줄을 원본 서식으로 더한다(스펙 §3.5 클라이언트 표시, D10).
 - **Tasks**:
-  - [ ] T6.1 — Confirm original flag_list and message bytes with iconv
+  - [x] T6.1 — Confirm original flag_list and message bytes with iconv
     - `iconv -f euc-kr -t utf-8 -c legacy/muhan/src/command5.c | sed -n '843,971p'`과 `sed -n '1076,1095p'`, `command8.c`의 `:748`, `command1.c:473-476`으로 원문을 확인한다. 특히 `flag_list`의 패거리귀환 줄 서식(머리 공백·콜론 위치·`" 설정 "`/`"미설정"`)과 도망수치 줄 서식을 그대로 옮긴다. 확인한 원문 줄을 Story 보고서에 적는다.
-  - [ ] T6.2 — Write failing describeAccountEvent tests
+  - [x] T6.2 — Write failing describeAccountEvent tests
     - 새 `components/describeAccountEvent.test.ts`: `session:farewell` → `안녕히 가십시요!`; `character:saved` → `저장하였습니다.`; `optionSet` familyRecall/set → `패거리 존으로 귀환을 합니다.`, familyRecall/notInFamily → `당신은 패거리에 가입되어 있지 않습니다.`, manualAttack/set → `수동으로 공격합니다.`; `character:options{wimpy: 30, familyRecall: true}` → 머리·도망수치 줄·패거리귀환 줄 세 줄(T6.1에서 확인한 서식, 정렬 공백 포함), `familyRecall: false` → `미설정`; 끝의 `[설정 도움말]…` 줄과 다른 14줄이 없음.
     - `describeEvent.options.test.ts`의 기존 두 줄 기대값을 세 줄로 고친다.
-  - [ ] T6.3 — Implement the new renderings in describeAccountEvent.ts
+  - [x] T6.3 — Implement the new renderings in describeAccountEvent.ts
     - `OPTION_SET_TEXT`를 `option`·`outcome` 조합 표로 두고, `describeCharacterOptions`에 패거리귀환 줄을 더한다. 머리 주석에 원문 위치(c5:943-949·962-965, c8:748, c1:473-476)를 적는다.
-  - [ ] T6.4 — Verify farewell and options rows in the event log
+  - [x] T6.4 — Verify farewell and options rows in the event log
     - `EventLog.test.tsx`: 세 줄 `character:options` 행이 pre-wrap으로 줄바꿈·공백을 보존한다(기존 `MULTILINE` 목록 그대로). `App.options.test.tsx`(또는 새 `App.account.test.tsx`): `session:farewell` 수신 뒤 소켓 close를 흉내 내면 로그에 `안녕히 가십시요!`가 남고 상태가 `disconnected`가 된다. 새 파일을 만들면 이 Story 완료 기준의 개별 `vitest run` 대상에 그 파일을 함께 넣는다.
 - **Completion Criteria**:
-  - [ ] T6.2 테스트를 구현 전에 실행해 실패(RED)를 확인했다 — 구현 뒤 `pnpm --filter client exec vitest run src/components/describeAccountEvent.test.ts src/components/describeEvent.options.test.ts src/components/EventLog.test.tsx src/App.options.test.tsx`가 exit 0
-  - [ ] T6.1 원문 확인 결과(패거리귀환·도망수치 줄 원문 서식)를 Story 보고서에 적었다
-  - [ ] `grep -n '설정 도움말' packages/client/src/components/describeAccountEvent.ts`가 exit 1·출력 없음(D10)
-  - [ ] `pnpm --filter client type-check`·`lint`·`test`가 exit 0
-  - [ ] 공통 지침의 줄 수 기준(`describeEvent.ts`)과 동결 파일 diff 0 명령(`OptionsForm.tsx` 포함)을 만족한다
+  - [x] T6.2 테스트를 구현 전에 실행해 실패(RED)를 확인했다 — 구현 뒤 `pnpm --filter client exec vitest run src/components/describeAccountEvent.test.ts src/components/describeEvent.options.test.ts src/components/EventLog.test.tsx src/App.options.test.tsx`가 exit 0
+  - [x] T6.1 원문 확인 결과(패거리귀환·도망수치 줄 원문 서식)를 Story 보고서에 적었다
+  - [x] `grep -n '설정 도움말' packages/client/src/components/describeAccountEvent.ts`가 exit 1·출력 없음(D10)
+  - [x] `pnpm --filter client type-check`·`lint`·`test`가 exit 0
+  - [x] 공통 지침의 줄 수 기준(`describeEvent.ts`)과 동결 파일 diff 0 명령(`OptionsForm.tsx` 포함)을 만족한다
+- **Done**: dd7ed1c32b3e89c0587535842a25b531ad497354
 - **Commit**: `feat(client): 계정 명령 결과와 설정 목록의 패거리귀환 줄을 표시한다`
   ```
   작별·저장 완료·패거리귀환·수동공격 설정 결과를 원본 문구로 보이고, 설정

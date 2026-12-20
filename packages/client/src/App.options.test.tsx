@@ -9,6 +9,7 @@ import { makeRoom, roomEvent } from './test/roomFixtures.testutil'
 import type { SocketLike } from './transport/wsClient'
 
 // App의 도망수치 설정 폼 배선 테스트 — App.test.tsx가 800줄 상한을 넘어 새 파일에 둔다(App.panels.test.tsx 선례).
+// 명령 입력란의 계정 명령(설정·해제·끝) 송신·로컬 거부도 같은 와이어를 쓰므로 여기에 둔다.
 
 function renderInRoom() {
   const user = userEvent.setup()
@@ -106,5 +107,35 @@ describe('App 도망수치 설정 폼', () => {
     const log = screen.getByRole('list', { name: '이벤트 로그' })
     expect(bar.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(form.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
+describe('App 명령 입력란 계정 명령', () => {
+  function sentFrames(send: Mock<(data: string) => void>): unknown[] {
+    return send.mock.calls.map((call) => JSON.parse(call[0]) as unknown)
+  }
+
+  it.each([
+    ['도망수치 30 설정', { type: 'character:setOption', option: 'wimpy', value: 30 }],
+    ['끝', { type: 'session:quit' }],
+  ])('%s 입력은 해석한 프레임 하나를 보낸다', async (line, expected) => {
+    const { user, send } = renderInRoom()
+    send.mockClear()
+
+    await user.type(screen.getByLabelText('명령'), `${line}{Enter}`)
+
+    expect(sentFrames(send)).toEqual([expected])
+  })
+
+  it('해제 입력은 프레임 없이 오류 배너에 도움말 문구를 보인다', async () => {
+    const { user, send } = renderInRoom()
+    send.mockClear()
+
+    await user.type(screen.getByLabelText('명령'), '해제{Enter}')
+
+    expect(send).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '[해제 도움말]이라고 치시면 모든 설정사항들을 볼 수 있습니다.',
+    )
   })
 })
