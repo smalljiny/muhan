@@ -5,6 +5,7 @@ import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { RoomViewSources } from '../world/roomView.js'
 import type { TryMoveBaseDeps } from '../world/tryMove.js'
 import type { AttackHandlerDeps } from './handlers/combatHandlerDeps.js'
+import type { ItemCommandDeps } from './itemCommandDeps.js'
 import type { MoveBaseDeps } from './handlers/move.js'
 import type { SendToRoom } from './roomBroadcast.js'
 import type { ObserverBroadcastDeps } from './observerBroadcast.js'
@@ -89,5 +90,36 @@ export function assemblePrepareDeps(
     now: moveDeps.now,
     resolveCharacterName: moveDeps.resolveCharacterName,
     resolveActorFlags: moveDeps.resolveActorFlags,
+  }
+}
+
+/**
+ * 눌러(`world:push`) 핸들러 의존 묶음(스펙 §3.5, D1·D14). 모든 필드가 라이브 월드 묶음의 **기존 인스턴스**다.
+ *
+ * - `liveRegistry`: 라이브 문서·소지품 조회(`get`). 눌러는 문서를 바꾸지 않아 `register`가 없다.
+ * - `tryMoveDeps.resolveRoom`: 현재 방 해석(바닥 물건 지목 대상).
+ * - `now`: 명령당 1회 읽는 단조 틱(flags 합성 — PDINVI 판정).
+ * - `logger`: SP_COMBO 지목 격리 로그(D1).
+ */
+export interface PushHandlerDeps {
+  readonly liveRegistry: Pick<LiveCharacterRegistry, 'get'>
+  readonly tryMoveDeps: Pick<TryMoveBaseDeps, 'resolveRoom'>
+  readonly now: () => number
+  readonly logger: Pick<EntryLogger, 'error'>
+}
+
+/**
+ * 눌러 묶음을 조립한다 — 이동·아이템 명령 deps의 인스턴스를 참조 그대로 고른다(새 원재료 없음, D12).
+ * 레지스트리·logger는 아이템 명령 deps, 방 리졸버·시계는 이동 deps에서 온다.
+ */
+export function assemblePushDeps(
+  moveDeps: MoveBaseDeps,
+  itemDeps: Pick<ItemCommandDeps, 'liveRegistry' | 'logger'>,
+): PushHandlerDeps {
+  return {
+    liveRegistry: itemDeps.liveRegistry,
+    logger: itemDeps.logger,
+    tryMoveDeps: moveDeps.tryMoveDeps,
+    now: moveDeps.now,
   }
 }

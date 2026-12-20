@@ -46,7 +46,12 @@ import {
 import { createUpDmgHandler, type UpDmgHandlerDeps } from './handlers/upDmg.js'
 import { createRecallHandler } from './handlers/recall.js'
 import { createPrepareHandler } from './handlers/prepare.js'
-import type { PrepareHandlerDeps, RecallHandlerDeps } from './movementCommandDeps.js'
+import { createPushHandler } from './handlers/push.js'
+import type {
+  PrepareHandlerDeps,
+  PushHandlerDeps,
+  RecallHandlerDeps,
+} from './movementCommandDeps.js'
 import { readStringField } from './frame.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from './serverEvent.js'
 import type { ActorContext } from './actorContext.js'
@@ -136,6 +141,8 @@ export interface GameCommandDeps {
   readonly recall?: RecallHandlerDeps
   /** 경계 명령 묶음 — 함정 경계 상태와 다음 시도 시각 영속(world:prepare)이 쓴다. 이동·공격 deps의 부분집합이다. */
   readonly prepare?: PrepareHandlerDeps
+  /** 눌러 명령 묶음 — 물건 지목과 거부 문구, SP_COMBO 격리(world:push)가 쓴다. 이동·아이템 명령 deps의 부분집합이다. */
+  readonly push?: PushHandlerDeps
 }
 
 /**
@@ -259,6 +266,9 @@ export function createCommandRegistry(
   }
   if (deps?.prepare !== undefined) {
     registry.set('world:prepare', createPrepareHandler(deps.prepare))
+  }
+  if (deps?.push !== undefined) {
+    registry.set('world:push', createPushHandler(deps.push))
   }
   return registry
 }

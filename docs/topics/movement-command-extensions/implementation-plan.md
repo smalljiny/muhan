@@ -154,26 +154,27 @@
   문구만 남기고 상태를 켜지 않는다.
   ```
 
-### [ ] Story 5: 이동·도망 도착 때 경계 해제
+### [x] Story 5: 이동·도망 도착 때 경계 해제
 - **Type**: tdd
 - **Goal**: 이동 성공과 도망 통과의 도착 문서에 `clearPrepareOnArrival` 한 단계를 더해, 도착 방 `trap`이 0 또는 1~7이면 경계를 끈다(G2, D8).
 - **Tasks**:
-  - [ ] T5.1 — Widen MoveHandlerDeps liveRegistry to include register
+  - [x] T5.1 — Widen MoveHandlerDeps liveRegistry to include register
     - §3.9 구현 메모: `packages/server/src/ws/handlers/move.ts` `MoveHandlerDeps['liveRegistry']`를 `Pick<LiveCharacterRegistry, 'get' | 'register'>`로 넓힌다. `liveWorldWiring.ts:394`가 이미 전체 `bundle.liveRegistry`를 넘기므로 그 파일은 바뀌지 않는다. `get`만 주던 테스트 픽스처는 `register`를 더한다.
-  - [ ] T5.2 — Apply clearPrepareOnArrival on the move success path
+  - [x] T5.2 — Apply clearPrepareOnArrival on the move success path
     - `moveResponse` (6): 기존 in-place `current.character.currentRoom = …` 대입(라이브 carve-out)은 그대로 두고, `next = clearPrepareOnArrival(current.character, result.arrivedRoom)`가 다른 참조면 `deps.liveRegistry.register({ ...current, character: next })`. 마킹은 `next`로 **1회**만 한다. 거부·등반 부상(`fell`) 경로는 부르지 않는다.
-  - [ ] T5.3 — Apply clearPrepareOnArrival in flee persistChange for fled routes
+  - [x] T5.3 — Apply clearPrepareOnArrival in flee persistChange for fled routes
     - `packages/server/src/ws/handlers/flee.ts`: `FleeChange`에 `arrivedRoom?: RoomNode`를 더하고 `respondFled`가 `targetRoom`을 넘긴다. `persistChange`는 `currentRoom` 반영과 같은 문서에서 `arrivedRoom`이 있을 때만 `clearPrepareOnArrival`을 적용한다. 되돌아옴(`respondBounced`)은 넘기지 않는다. register·마킹 횟수는 그대로다.
-  - [ ] T5.4 — Add arrival-clearing live-world integration tests
+  - [x] T5.4 — Add arrival-clearing live-world integration tests
     - 실제 `data/world`: 경계 → 함정 0인 인접 방으로 이동 → 대기시간이 지난 뒤(시계 seam) 다시 경계가 성공; 3601(trap 49)로 이동하면 다시 경계가 "이미" 거부.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/move.test.ts src/ws/handlers/move.climb.test.ts src/ws/handlers/move.sight.test.ts` 통과. 추가 케이스: 경계 중 trap 0 방 도착이면 문서 `trapPrepare.active === false`이고 `readyAt` 불변; trap 49 방 도착이면 유지; 거부·등반 부상이면 유지; 성공 경로 `markCharacterDirty` 호출 1회(해제 여부와 무관); 경계 없는 캐릭터는 `register` 호출 0회.
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/flee.runFlee.test.ts src/ws/handlers/flee.test.ts` 통과. 추가 케이스: 도망 통과로 trap 0 방 도착이면 해제, trap 49면 유지, 되돌아옴이면 유지, register·마킹 횟수 불변.
-  - [ ] `pnpm --filter server exec vitest run src/ws/prepareLiveWorld.integration.test.ts` 통과(T5.4 두 시나리오).
-  - [ ] `pnpm --filter server test`·`pnpm -r type-check`·`pnpm -r lint` 통과(기존 이동·도망 테스트 전부가 회귀 가드).
-  - [ ] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/fsm/sessionFsm.ts` 출력이 비어 있다.
-  - [ ] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/server/src/world/tryMove.ts packages/server/src/world/presence.ts packages/server/src/world/moveGates.ts packages/server/src/ws/presenceBroadcaster.ts` 출력이 비어 있다.
-  - [ ] 공백만 바뀐 줄 없음: 커밋 전 `git diff --stat | tail -1`과 `git diff -w --stat | tail -1`의 출력이 같다.
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/move.test.ts src/ws/handlers/move.climb.test.ts src/ws/handlers/move.sight.test.ts` 통과. 추가 케이스: 경계 중 trap 0 방 도착이면 문서 `trapPrepare.active === false`이고 `readyAt` 불변; trap 49 방 도착이면 유지; 거부·등반 부상이면 유지; 성공 경로 `markCharacterDirty` 호출 1회(해제 여부와 무관); 경계 없는 캐릭터는 `register` 호출 0회.
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/flee.runFlee.test.ts src/ws/handlers/flee.test.ts` 통과. 추가 케이스: 도망 통과로 trap 0 방 도착이면 해제, trap 49면 유지, 되돌아옴이면 유지, register·마킹 횟수 불변.
+  - [x] `pnpm --filter server exec vitest run src/ws/prepareLiveWorld.integration.test.ts` 통과(T5.4 두 시나리오).
+  - [x] `pnpm --filter server test`·`pnpm -r type-check`·`pnpm -r lint` 통과(기존 이동·도망 테스트 전부가 회귀 가드).
+  - [x] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/fsm/sessionFsm.ts` 출력이 비어 있다.
+  - [x] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/server/src/world/tryMove.ts packages/server/src/world/presence.ts packages/server/src/world/moveGates.ts packages/server/src/ws/presenceBroadcaster.ts` 출력이 비어 있다.
+  - [x] 공백만 바뀐 줄 없음: 커밋 전 `git diff --stat | tail -1`과 `git diff -w --stat | tail -1`의 출력이 같다.
+- **Done**: 2f4e52dead06ad780b30a25875770ec7806995ec
 - **Commit**: `feat(server): 이동·도망 도착 방의 함정 번호에 따라 경계를 해제한다`
   ```
   원본 check_traps의 PPREPA 해제 규칙만 옮긴다. 이동 성공과 도망 통과의 도착
