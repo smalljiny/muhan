@@ -188,11 +188,11 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 4: now 경로 전환 ① — 민첩 지점
+### [x] Story 4: now 경로 전환 ① — 민첩 지점
 - **Type**: tdd
 - **Goal**: 은신(`hide.ts:140`)·자물쇠(`doorPick.ts:53`)·도망(`flee.ts:192`)·이동 등반 낙상(`move.ts:198`)·잠력격발 성공률(`upDmg.ts:194`, D7)이 `effectiveStatsAt(character, now)`의 민첩을 읽는다(§3.4 now 행).
 - **Tasks**:
-  - [ ] T4.1 — Write failing tests showing an active haste changes each dexterity roll
+  - [x] T4.1 — Write failing tests showing an active haste changes each dexterity roll
     - 새 테스트 파일 다섯 개. 각 파일은 base 민첩에서 실패하고 활보법 활성(민첩 +15)에서 성공하는 경계 굴림 하나를 고른다(보너스 표가 달라지는 base 민첩을 고르고, 굴림값을 유효 성공률과 같게 둔다).
       - `ws/handlers/hide.selfBuff.test.ts` — 은신 성공 여부.
       - `ws/handlers/doorPick.selfBuff.test.ts` — 따기 성공 여부.
@@ -200,18 +200,19 @@ Story 순서의 근거:
       - `ws/handlers/move.selfBuff.test.ts` — 등반 출구의 낙상 판정과 `fallResistance`가 유효 민첩을 쓴다.
       - `ws/handlers/upDmg.selfBuff.test.ts` — 잠력격발 성공률이 유효 민첩 보너스를 쓴다(D7).
     - 각 파일에 정리 전 만료값(`until < now`)이면 base 민첩 결과와 같다는 케이스를 하나씩 둔다.
-  - [ ] T4.2 — Read effective dexterity in hide, doorPick, flee, and upDmg handlers
+  - [x] T4.2 — Read effective dexterity in hide, doorPick, flee, and upDmg handlers
     - 네 곳 모두 그 함수에 이미 있는 `now`를 쓴다 — `hide.ts`의 `:120` `now`, `doorPick.ts`의 `prepared.scene.now`, `flee.ts` `runFlee(deps, characterId, now)`, `upDmg.ts`의 `:176` `now`.
     - 머리 주석의 "기본 스탯 `stats[dexterity]`" 서술(`hide.ts:92`, `upDmg.ts:158`, `combat/upDmg.ts:14`, `world/stealth.ts:18`, `world/door.ts:197`의 해당 줄)을 "유효 민첩(`effectiveStatsAt`)"으로 고친다.
-  - [ ] T4.3 — Thread now into buildMoveActor and read effective dexterity in move.ts
+  - [x] T4.3 — Thread now into buildMoveActor and read effective dexterity in move.ts
     - `buildMoveActor(characterId, live, flags, state)`에 `now` 인자를 더하고 호출부(`:151`)가 `:138`의 `now`를 넘긴다. `dexterity = effectiveStatsAt(live.character, now)[StatIndex.dexterity]`. `world/tryMove.ts:67` 주석을 고친다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test`가 exit 0이고 T4.1의 새 파일 다섯 개가 통과한다
-  - [ ] 회귀 — `git diff --exit-code --name-only "$BASE" -- packages/server/src/ws/handlers/hide.test.ts packages/server/src/ws/handlers/doorPick.test.ts packages/server/src/ws/handlers/flee.test.ts packages/server/src/ws/handlers/flee.runFlee.test.ts packages/server/src/ws/handlers/move.test.ts packages/server/src/ws/handlers/move.climb.test.ts packages/server/src/ws/handlers/upDmg.test.ts packages/server/src/combat/upDmg.test.ts packages/server/src/ws/upDmgLiveWorld.integration.test.ts`가 exit 0이고 출력이 없으며, 이 파일들은 모두 통과한다
-  - [ ] `grep -nE "stats\[StatIndex\.dexterity\]" packages/server/src/ws/handlers/hide.ts packages/server/src/ws/handlers/doorPick.ts packages/server/src/ws/handlers/flee.ts packages/server/src/ws/handlers/move.ts packages/server/src/ws/handlers/upDmg.ts`가 exit 1이고 출력이 없다
-  - [ ] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter server test`가 exit 0이고 T4.1의 새 파일 다섯 개가 통과한다
+  - [x] 회귀 — `git diff --exit-code --name-only "$BASE" -- packages/server/src/ws/handlers/hide.test.ts packages/server/src/ws/handlers/doorPick.test.ts packages/server/src/ws/handlers/flee.test.ts packages/server/src/ws/handlers/flee.runFlee.test.ts packages/server/src/ws/handlers/move.test.ts packages/server/src/ws/handlers/move.climb.test.ts packages/server/src/ws/handlers/upDmg.test.ts packages/server/src/combat/upDmg.test.ts packages/server/src/ws/upDmgLiveWorld.integration.test.ts`가 exit 0이고 출력이 없으며, 이 파일들은 모두 통과한다
+  - [x] `grep -nE "stats\[StatIndex\.dexterity\]" packages/server/src/ws/handlers/hide.ts packages/server/src/ws/handlers/doorPick.ts packages/server/src/ws/handlers/flee.ts packages/server/src/ws/handlers/move.ts packages/server/src/ws/handlers/upDmg.ts`가 exit 1이고 출력이 없다
+  - [x] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+- **Done**: aa87c8b052cf33a2da22ca14fad4b69ec1b00a2f
 - **Commit**: `feat(server): 은신·자물쇠·도망·이동·잠력격발이 유효 민첩을 읽는다`
   ```
   원본은 활보법이 민첩 필드 자체를 올려 그 시점의 모든 판정이 오른 값을

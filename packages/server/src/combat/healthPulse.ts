@@ -1,4 +1,4 @@
-import { StatIndex, bonusOf, type Character, type RoomNode } from 'shared'
+import { StatIndex, bonusOf, effectiveStatsAt, type Character, type RoomNode } from 'shared'
 import { hasFlag } from '../world/door.js'
 import { RHEALR, RPHARM } from '../world/roomFlags.js'
 import { regenVitals } from '../progression/regen.js'
@@ -48,9 +48,10 @@ export function resolveHealthPulse(
   }
 
   // player.c:736 C `5 - 3*bonus[piety]`(말미 무조건 대입), 615·632 B `30 - 3*bonus[con]`.
+  // 신앙심은 유효값(`effectiveStatsAt`, 신원법 가산), 맷집은 base를 읽는다.
   const { stats } = character
   const intervalSec = harm
-    ? 5 - 3 * bonusOf(stats[StatIndex.piety])
+    ? 5 - 3 * bonusOf(effectiveStatsAt(character, ctx.now)[StatIndex.piety])
     : 30 - 3 * bonusOf(stats[StatIndex.constitution])
   return { ...resolvePlayerDot(character, room, ctx), intervalSec }
 }
