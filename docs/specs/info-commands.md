@@ -52,7 +52,7 @@ info:result { action: 'time',    gameHour: int(0..23), realTimeMs: int(≥0) }
 info:result { action: 'look', kind: 'room',     view: RoomView }
 info:result { action: 'look', kind: 'item',     name, description, goodGlow, evilGlow, contents|null, weaponClass|null, condition|null }
 info:result { action: 'look', kind: 'creature', subject, name, mirror, male, description, glow|null, wound|null, angry, fighting|null, consider|null, equipment[] }
-info:observed { actor: string, target: string|null }   // null = 거울
+info:observed { actor: string, mirror: bool, target: string|null }   // mirror면 target null, 아니면 null = 투명 대상(누군가)
 ```
 
 - compare·status의 빈 `target`은 스키마가 받는다. 인자 생략은 서버가 원문으로 거부한다.
@@ -106,7 +106,7 @@ info:observed { actor: string, target: string|null }   // null = 거울
 
 - 우선순위 결과: 출구 이름과 아이템 이름이 겹치면 출구, 소지품이 바닥보다, 미착용이 착용보다, `나`가 같은 이름 몬스터보다, 몬스터가 사람보다 먼저다.
 - 거부는 `error{rule_rejected, LOOK_MESSAGES 원문}`이고 `id`를 `correlationId`로 반향한다.
-- 관찰 통지 `info:observed{actor, target}`는 생물 결과(5·6) 뒤에만 같은 방 본인 제외 점유자에게 보낸다. 거울이면 `target: null`. 행위자가 투명(PINVIS)이면 은둔감지(PDINVI)가 없는 점유자에게 보내지 않는다(`actorObservedFor`, #259). 행위자 이름이 해석되지 않으면 생략하고, 전송은 `isolateCall`로 격리해 실패해도 본인 결과를 막지 않는다.
+- 관찰 통지 `info:observed{actor, mirror, target}`는 생물 결과(5·6) 뒤에만 같은 방 본인 제외 점유자에게 보낸다. 거울이면 `mirror: true`·`target: null`. 행위자가 투명(PINVIS)이면 은둔감지(PDINVI)가 없는 점유자에게 보내지 않는다(`actorObservedFor`, #259). 대상이 사람이고 수신자에게 투명(`isInvisibleTo`)하면 그 수신자 몫은 `target: null`로 이름을 가린다 — 원본 `%M`(crt_str, misc.c:138-140)의 "누군가"다. 몬스터 대상은 가리지 않는다(원본 crt_str 몬스터 갈래). 행위자 이름이 해석되지 않으면 생략하고, 전송은 `isolateCall`로 격리해 실패해도 본인 결과를 막지 않는다.
 - deps: `InfoHandlerDeps`는 시전 deps의 `resolveRoomPlayer`·`resolveCharacterName`·`resolveActorFlags`·`sendToRoom` 인스턴스와 `resolveRoomById`(`wiring.resolveRoomById`, `assembleShopDeps` 선례)를 더 싣는다. 시전 deps의 `resolveRoom`은 characterId로 현재 방을 찾는 함수라 출구 대상 방 해석에 쓰지 않는다. 시그니처는 `assembleInfoDeps(castDeps, currentHour, resolveRoomById, wallClockMs = systemWallClockMs)`다.
 
 ## 판정
@@ -185,7 +185,7 @@ info:observed { actor: string, target: string|null }   // null = 거울
 - **room**(계획 P3, `display_rom` room.c:551-710 순서): ① `== {name} ==`(빈 이름은 `== 이름 없는 곳 ==`, 방 패널과 같은 라벨) ② 빈 줄 ③ `longDesc`(빈 문자열이면 생략) ④ `[ 출구 : a, b ]`(없으면 `[ 출구 : 없음  ]`, `없음` 뒤 공백 둘) ⑤ 관찰자 본인을 뺀 점유자 `{a, b}님이 서 있습니다.`(0명이면 생략) ⑥ 몬스터 이름 한 줄씩(묶음 없음) ⑦ `{a, b}이(가) 놓여져 있습니다.`(0개면 생략).
 - **item**: 묘사(빈 문자열 → "특별한 점이 없습니다.") → 광채 줄 → `내용물: a, b.`(빈 배열이면 생략) → `{name}은(는) {무기 문구}` → 내구도 줄.
 - **creature**: 거울 "당신은 거울을 들고 자신을 봅니다." 또는 `당신은 {name}을(를) 봅니다.` → 묘사(몬스터 빈 문자열 → "특별한 것은 보이지 않습니다.", 자신·사람 → `{그|그녀}는 {description}서 있습니다.`) → 광채 → 부상 → 적의 → 교전(`{name}와(과)`) → `consider` 문구(null이면 생략) → 장비 `[{label}] {name}`(`WEAR_SLOT_ORDER` 순서).
-- **info:observed**: `target === null` → `{actor}이(가) 거울을 들고 자신을 바라 봅니다.`, 아니면 `{actor}이(가) {target}을(를) 봅니다.`.
+- **info:observed**: `mirror` → `{actor}이(가) 거울을 들고 자신을 바라 봅니다.`, 아니면 `{actor}이(가) {target}을(를) 봅니다.`(`target`이 null이면 `누군가`).
 - `info:observed`는 transient 오류를 해제하지 않고(`errorLifetime.ts` `false`) 전투 로그 대상이 아니다(`combatLogFilter.ts` `false`).
 
 ### 이벤트 로그 (`EventLog`)
@@ -225,6 +225,8 @@ info:observed { actor: string, target: string|null }   // null = 거울
 | L-P1 결과 스키마 | `action:'look'` 멤버를 `kind` 중첩 판별 유니온으로, creature에만 `refine` 하나 | 세 kind의 필드 집합이 겹치지 않는다 |
 | L-P3 방 빈 값 | 빈 이름 `이름 없는 곳`, 빈 설명·사람·아이템 줄 생략, 출구 없음 `없음  ` | 원본은 이름 줄만 늘 찍고 나머지는 조건부다 |
 | L-P4 부상 hpmax | `resolveEffectiveHpMax(character, now)` | 저장 hpmax가 없고, 스탯 통지·재생과 같은 유효 최대치를 써 화면과 어긋나지 않는다 |
+| L-observed 대상 가림 | 투명한 대상 사람은 감지 못 하는 수신자에게 `target: null`("누군가"), 몬스터는 가리지 않는다. 거울은 `mirror` 필드로 따로 싣는다 | 원본 `crt_str`(misc.c:138-140)이 수신자마다 투명 플레이어를 "누군가"로 찍는다. null을 "누군가"로 쓰는 `chat:said` 화자 관례와 맞춘다 |
+| L-exit 비밀 출구 엿보기 | 출구 엿보기는 XSECRT를 거르지 않는다(`findExit`은 XNOSEE와, 관찰자 PDINVI가 없을 때 XINVIS만 거른다) | 원본 `find_ext`(room.c:736-762)와 같다 |
 | L-P6 거부 원문 위치 | 서버 `info/lookMessages.ts`, 클라이언트 `INFO_LOCAL_REJECT.lookNotFound` | `info/messages.ts`는 병렬 토픽이 같이 늘리는 충돌 지점이다 |
 
 봐 비범위: 누구·사용자검색, 게시판 목록, 지도 두루마리 파일, 광원·어둠 방 게이트와 인자 없는 봐의 실명 문구(#129), 방 목록의 몬스터 교전 줄, `(xN)` 묶음과 방 목록 묘사 문장, 이름 서수 정렬(#137), 묘사 설정 명령.
