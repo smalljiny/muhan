@@ -239,26 +239,27 @@
   거부 문구를 지운다.
   ```
 
-### [ ] Story 6: 근접 공격의 플레이어 매혹 거부
+### [x] Story 6: 근접 공격의 플레이어 매혹 거부
 - **Type**: tdd
 - **Goal**: 매혹된 사람이 자신을 매혹한 사람을 근접 공격하면 은신·쿨다운을 건드리지 않고 한국어 원문으로 거부하고, 거부되지 않은 근접 사람 공격은 피해자 목록에서 공격자를 지운다(G4 소비부, D13).
 - **Tasks**:
-  - [ ] T6.1 — Write failing melee charm tests in attack.charm.test.ts
+  - [x] T6.1 — Write failing melee charm tests in attack.charm.test.ts
     - 신규 `packages/server/src/ws/handlers/attack.charm.test.ts`. 전제: B가 A에게 이혼대법을 걸어 매혹한 상태 — 피해자 B의 `charmedPlayers`에 A id, A의 `charmedUntil >= now`.
       - A가 B를 공격 → `error{rule_rejected, '당신은 <B 이름>을(를) 너무 좋아해서 그럴수 없습니다.', id}`, A 은신·투명·`nextAttackAt` 불변, B·관찰자 송신 0건, B 목록 유지.
       - 만료(`charmedUntil = now - 1`) 뒤 → 거부 없이 진행하고 B 목록에서 A 제거.
       - 목록에는 있으나 A가 매혹 상태가 아님(`charmedUntil = 0`) → 진행하고 제거.
       - 진행했으나 PvP 게이트(RNOKIL)에 거부돼도 목록에서 제거됨(원본 command5.c:126-127이 게이트 :176보다 앞).
       - 몬스터 대상 공격은 어느 목록도 건드리지 않음. 미등록 공격자(첫 공격)는 거부되지 않음.
-  - [ ] T6.2 — Refuse charmed melee attacks after victim lookup in prepareAttack
+  - [x] T6.2 — Refuse charmed melee attacks after victim lookup in prepareAttack
     - `ws/handlers/attack.ts` (7') 피해자 조회 직후: `isPlayerCharmRefused(공격자 등록 상태(없으면 매혹 아님), 피해자 등록 상태, now)`면 거부 이벤트. `prepareAttack`은 부작용 없음을 유지한다.
-  - [ ] T6.3 — Remove the attacker from the victim charm list before stealth release
+  - [x] T6.3 — Remove the attacker from the victim charm list before stealth release
     - `ws/handlers/attack.ts` `registerAttack` 첫 단계(7b 은신 해제 앞): 대상이 사람이면 피해자 등록 전투상태 `charmedPlayers = removePlayerCharm(…, attackerId)`. 헤더 순서 설명에 이 단계를 더한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/attack.charm.test.ts` 통과, 위 거부·만료·비매혹·게이트 거부 후 제거·몬스터 무관·미등록 공격자 케이스 포함
-  - [ ] 근접 회귀 없음: `pnpm --filter server exec vitest run src/ws/handlers/attack.test.ts src/ws/handlers/attack.pvp.test.ts src/ws/handlers/attack.pvpDeath.test.ts src/ws/handlers/attack.invisibility.test.ts src/ws/handlers/attack.nameOrder.test.ts` 기존 기댓값 수정 없이 통과
-  - [ ] `wc -l < packages/server/src/ws/handlers/attack.ts` 출력이 800 이하
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/attack.charm.test.ts` 통과, 위 거부·만료·비매혹·게이트 거부 후 제거·몬스터 무관·미등록 공격자 케이스 포함
+  - [x] 근접 회귀 없음: `pnpm --filter server exec vitest run src/ws/handlers/attack.test.ts src/ws/handlers/attack.pvp.test.ts src/ws/handlers/attack.pvpDeath.test.ts src/ws/handlers/attack.invisibility.test.ts src/ws/handlers/attack.nameOrder.test.ts` 기존 기댓값 수정 없이 통과
+  - [x] `wc -l < packages/server/src/ws/handlers/attack.ts` 출력이 800 이하
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+- **Done**: 04c47c27f7bd5282e1a38048f3306f1baaca8054
 - **Commit**: `feat(server): 매혹된 사람이 매혹한 사람을 근접 공격하지 못하게 한다`
   ```
   근접 공격이 피해자를 확인한 뒤 은신 해제 전에, 공격자가 매혹 중이고
