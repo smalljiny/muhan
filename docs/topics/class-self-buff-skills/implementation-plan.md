@@ -427,17 +427,17 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 10: 클라이언트 입력 해석과 결과 문구
+### [x] Story 10: 클라이언트 입력 해석과 결과 문구
 - **Type**: tdd
 - **Goal**: 입력란의 `활보법`·`신원법`·`기공집결`·`살기충전`·`참선`이 인자를 버리고 `skill:selfBuff{skill}`로 해석되며, 결과·관찰·만료 이벤트가 원본 문구로 보인다(G6, D16).
 - **Tasks**:
-  - [ ] T10.1 — Write failing tests for interpretSkillCommand and the five verbs
+  - [x] T10.1 — Write failing tests for interpretSkillCommand and the five verbs
     - 새 `commandLine/interpretSkillCommand.test.ts`: 다섯 handler가 각자의 `skill`로 명령을 만든다.
     - `interpretCommandLine` 경유(새 `commandLine/interpretCommandLine.skill.test.ts`): `활보법` → `{ type: 'skill:selfBuff', skill: 'haste' }`, `아무개 활보법` → 같음(인자 버림, SOV), `빨리 참선` → `meditate`, `신원법`·`기공집결`·`살기충전` 각각 `pray`·`power`·`accurate`.
-  - [ ] T10.2 — Implement interpretSkillCommand.ts and add five handler entries
+  - [x] T10.2 — Implement interpretSkillCommand.ts and add five handler entries
     - 새 `commandLine/interpretSkillCommand.ts`: `SkillHandler = SelfBuffSkill`(동사 표 handler 값과 같다), `interpretSkillCommand(handler, _parsed)` → `command({ type: 'skill:selfBuff', skill: handler })`. 머리 주석은 `interpretMovementCommand.ts` 형식(인자를 받지 않는다, D16).
     - `interpretCommandLine.ts`: import 한 줄, `HANDLERS`의 `special` 줄 바로 뒤에 다섯 줄(`['haste', (parsed) => interpretSkillCommand('haste', parsed)]` 형식).
-  - [ ] T10.3 — Write failing tests for describeSkillEvent texts
+  - [x] T10.3 — Write failing tests for describeSkillEvent texts
     - 새 `components/describeSkillEvent.test.ts`. 스펙 §1.1.1 문구 표 전체를 고정한다.
       - 결과 성공: 두 줄 원문은 공백 하나로 잇는다(`joinSentences`, `combat:upDmgResult` 선례). 예: 기공집결 `당신은 가부좌를 틀고 기를 모으기 시작합니다. 온몸으로 기가 퍼져나가는것을 느낍니다.`
       - 결과 실패: 다섯 문구(예: 참선 `참선도중 주화입마에 빠졌습니다.`).
@@ -445,17 +445,18 @@ Story 순서의 근거:
       - 만료: 다섯 문구(예: `당신의 몸이 느려졌습니다.`).
       - `skill:` 밖의 이벤트는 `undefined`.
     - `describeEvent` 경유 단언 하나(`skill:selfBuffExpired{haste}` → 만료 문구).
-  - [ ] T10.4 — Implement describeSkillEvent.ts and delegate from describeEvent
+  - [x] T10.4 — Implement describeSkillEvent.ts and delegate from describeEvent
     - 새 `components/describeSkillEvent.ts`: `describeSkillEvent(event: ServerEvent): string | undefined`, 문구 표는 `Record<SelfBuffSkill, …>`(키 누락이 컴파일 오류로 드러난다).
     - `describeEvent.ts`: import 한 줄, `describeAccountEvent` 위임(`:223-224`) 바로 뒤에 위임 두 줄, 머리말에 "직업 기술 결과·관찰·만료 문구는 describeSkillEvent.ts가 맡는다" 한 줄.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client test`가 exit 0이고 T10.1·T10.3의 새 케이스가 통과한다
-  - [ ] `wc -l` 기준 `describeEvent.ts` ≤ B + 4, `interpretCommandLine.ts` ≤ B + 8이고, 새 파일은 각각 400줄 미만이다
-  - [ ] `git diff -U0 "$BASE" -- packages/client/src/components/describeEvent.ts packages/client/src/commandLine/interpretCommandLine.ts`의 hunk가 import, 위임 줄, 핸들러 표 다섯 줄, 머리말 한 줄뿐이다
-  - [ ] `git diff --exit-code --name-only "$BASE" -- packages/client/src/commandLine/oracleVerbTable.ts packages/client/src/transport/wsClient.ts packages/client/src/components/ActionBar.tsx`가 exit 0이고 출력이 없다(D16 — 버튼 없음)
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter client test`가 exit 0이고 T10.1·T10.3의 새 케이스가 통과한다
+  - [x] `wc -l` 기준 `describeEvent.ts` ≤ B + 4, `interpretCommandLine.ts` ≤ B + 8이고, 새 파일은 각각 400줄 미만이다
+  - [x] `git diff -U0 "$BASE" -- packages/client/src/components/describeEvent.ts packages/client/src/commandLine/interpretCommandLine.ts`의 hunk가 import, 위임 줄, 핸들러 표 다섯 줄, 머리말 한 줄뿐이다
+  - [x] `git diff --exit-code --name-only "$BASE" -- packages/client/src/commandLine/oracleVerbTable.ts packages/client/src/transport/wsClient.ts packages/client/src/components/ActionBar.tsx`가 exit 0이고 출력이 없다(D16 — 버튼 없음)
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
+  - [x] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+- **Done**: c730e5994f69acfacd35c9c9a430ae38c19b7626
 - **Commit**: `feat(client): 자기 강화 기술 동사 해석과 결과 문구를 더한다`
   ```
   입력란의 활보법·신원법·기공집결·살기충전·참선을 인자 없이 자기 강화

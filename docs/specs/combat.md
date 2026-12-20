@@ -701,7 +701,11 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 무관하게 1회), 소각·튕김·거부·빈 결과·장비 조회는 재조립하지 않는다. 등록 전투상태가 없으면 조립하지 않는다(진입·해제 래퍼의 몫).
 AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영되는데, 오라클은 명령마다 `compute_ac`·`compute_thaco` 호출이 달라
 쥔 아이템의 `armor` 같은 값이 다음 재계산까지 AC에 안 잡힌다(스펙 known-divergence, [items-equipment.md](items-equipment.md) §착용·벗기·무장·쥐기·장비 명령).
-`character:stats`는 AC·THAC0을 싣지 않아 보내지 않는다. `place`에도 carry가 필요한 이유는 다음과 같다. 진입 코어가 멱등이라 재접속 시
+`character:stats`는 AC·THAC0을 싣지 않아 보내지 않는다.
+
+**능력치 수정 항(`combat/assemblePlayerCombatState.ts` D1 갱신, 직업 자기 강화 기술)**: 예전 조립은 수정 항이 0개라 `buildStatContext`가 `effectiveStrength = stats[0]`·`effectiveDexterity = stats[1]`, `toPlayerCombatState`가 `effectiveIntelligence = stats[3]`·`piety = stats[4]`를 base 그대로 실었다. 이제 이 네 값은 `effectiveStatFromFlags(base, stat, flags)`로 base에 활성 기술의 가산을 더한다(조립이 시각을 읽지 않으므로 `projectBuffFlags`가 세운 PHASTE·PPRAYD·PPOWER·PMEDIT 비트에서 고른다). 힘(기공집결 +3)은 THAC0의 `bonus[str]`·근접 피해·`maxWeight`(소지 한도)에, 민첩(활보법 +15)은 AC와 선공 회피에, 지식(참선 +3)은 주문 실패·버프 지속에, 신앙심(신원법 +5)은 선공 가중치·지원 주문·저항 판정에 들어간다. `thaco`는 `computeThaco(ctx)`의 클램프 **뒤에** `selfBuffThacoDelta(flags)`(PSLAYE이면 −3)를 더한다 — 원본이 이미 클램프된 THAC0 필드에서 3을 빼기 때문에 하한에 걸린 THAC0도 3 더 낮아진다. 비트가 없으면 예전과 같은 값이다. 전투상태는 스냅샷이므로 기술 성공·만료 때 `refreshCombatState`로 다시 조립한다. 상세는 [class-skills.md](class-skills.md)를 따른다.
+
+`place`에도 carry가 필요한 이유는 다음과 같다. 진입 코어가 멱등이라 재접속 시
 일찍 반환하는데, 래퍼가 무조건 덮어쓰면 `nextAttackAt`이 0으로 돌아가 재접속으로 쿨다운을 지울 수 있다.
 
 ### seam 소비·제공
