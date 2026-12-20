@@ -19,32 +19,33 @@
 
 ## Story List
 
-### [ ] Story 1: 저장 계층에 fence 키 checkout 건너뛰기와 큐 seq floor를 더한다
+### [x] Story 1: 저장 계층에 fence 키 checkout 건너뛰기와 큐 seq floor를 더한다
 - **Type**: tdd
 - **Goal**: `DirtyTracker`가 키별 마지막 checkout seq를 기록하고 fence 키를 건너뛰어 checkout할 수 있게 하며, `AsyncWriteQueue`가 키별 floor 이하 seq 엔트리를 `superseded`로 끝내게 한다(기존 호출 경로 동작은 그대로).
 - **Tasks**:
-  - [ ] T1.1 — Add checkedOutSeq tracking and fence-skipping checkout to DirtyTracker
+  - [x] T1.1 — Add checkedOutSeq tracking and fence-skipping checkout to DirtyTracker
     - `save/dirtyTracker.ts`: `private readonly checkedOutSeqs = new Map<string, number>()`. `checkout(isFenced?: (key: string) => boolean)` — `isFenced(key)`가 참인 키는 registry에 그대로 남기고(seq 불변) inProgress로 옮기지 않으며 `checkedOutSeqs`도 갱신하지 않는다. 나머지 키는 기존대로 이관하고 `checkedOutSeqs.set(key, entry.seq)`. 인자 없는 호출은 기존 동작과 같다(registry 전체 비움).
     - `checkedOutSeq(collection, id): number | undefined` 조회 메서드 추가.
     - `evictInProgress(collection, id): void` 추가 — inProgress만 지우고 registry는 건드리지 않는다(fence open의 읽기 측 불변식, 스펙 §3.2 "tracker inProgress" 행).
     - 클래스 도크스트링에 "registry 엔트리 seq > checkedOutSeq ≥ 큐 경로 엔트리 seq" 성질(스펙 §3.2 floor 기준)을 적는다.
-  - [ ] T1.2 — Add per-key seq floor to AsyncWriteQueue superseded judgment
+  - [x] T1.2 — Add per-key seq floor to AsyncWriteQueue superseded judgment
     - `save/asyncWriteQueue.ts`: `private readonly floors = new Map<string, number>()`. `setFloor(collection, id, seq: number | undefined): void` — 그 키의 `keyActivity`가 0이거나 `seq === undefined`면 아무것도 기록하지 않는다. 0보다 크면 `floors.set(key, seq)`(기존 floor가 있으면 큰 값 유지).
     - `isSuperseded`: 기존 `job.seq < acceptedSeq` 판정에 `floor !== undefined && job.seq <= floor`를 OR로 더한다. 같은 자리(대기 진입 전·깨어난 뒤)에서 판정한다.
     - `endActivity`에서 활동이 0이 될 때 `acceptedSeq`와 함께 `floors`도 지운다.
     - `hasActivity(collection, id): boolean`(관측용) 추가.
     - 파일 상단 설계 결정 2-1에 floor 절을 추가하고, `evict` 주석의 "⚠ 세 번째 상태" 단락에 "fence 키는 floor로 닫는다(saveNow 일반 경로는 여전히 열려 있음)"를 덧붙인다.
-  - [ ] T1.3 — Write unit tests for checkout skip and floor lifecycle
+  - [x] T1.3 — Write unit tests for checkout skip and floor lifecycle
     - `save/dirtyTracker.test.ts`: fence 키는 registry에 남고 seq 불변, 다른 키는 이관; 건너뛴 키는 `checkedOutSeq` 미갱신; 인자 없는 checkout 회귀; `evictInProgress`가 registry를 보존.
     - `save/asyncWriteQueue.test.ts`: capacity 1로 엔트리를 수락 대기에 묶은 뒤 `setFloor` → 대기 해제 시 `superseded`·write 0건; 활동 0일 때 `setFloor`는 floor 미생성(이후 같은 키 엔트리 정상 수락); 활동이 0이 된 뒤 floor 삭제 → 새 엔트리(seq ≤ 옛 floor가 아닌 값) 정상 write; floor보다 큰 seq는 정상 수락; 기존 D17 테스트 전부 통과.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/save/dirtyTracker.test.ts src/save/asyncWriteQueue.test.ts src/save/saveEngine.test.ts src/save/saveScheduler.test.ts` 통과(기존 케이스 회귀 없음 포함)
-  - [ ] 새 테스트가 "건너뛴 키의 registry 보존·seq 불변", "floor 이하 수락 대기 엔트리 superseded", "활동 0이면 floor 미생성", "활동 0 도달 시 floor 삭제"를 각각 단언한다
-  - [ ] `pnpm --filter server type-check`와 `pnpm --filter server lint` 통과
-  - [ ] `wc -l < packages/server/src/save/asyncWriteQueue.ts` ≤ 800
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
-  - [ ] `grep -n 'PROTOCOL_VERSION = 40' packages/shared/src/protocol/version.ts` 1줄 출력, `git diff --name-only -- packages/shared/src/protocol` 비어 있음
+  - [x] `pnpm --filter server exec vitest run src/save/dirtyTracker.test.ts src/save/asyncWriteQueue.test.ts src/save/saveEngine.test.ts src/save/saveScheduler.test.ts` 통과(기존 케이스 회귀 없음 포함)
+  - [x] 새 테스트가 "건너뛴 키의 registry 보존·seq 불변", "floor 이하 수락 대기 엔트리 superseded", "활동 0이면 floor 미생성", "활동 0 도달 시 floor 삭제"를 각각 단언한다
+  - [x] `pnpm --filter server type-check`와 `pnpm --filter server lint` 통과
+  - [x] `wc -l < packages/server/src/save/asyncWriteQueue.ts` ≤ 800
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` ≤ 797
+  - [x] `grep -n 'PROTOCOL_VERSION = 40' packages/shared/src/protocol/version.ts` 1줄 출력, `git diff --name-only -- packages/shared/src/protocol` 비어 있음
+- **Done**: 750770f1d93fb72390549d34ab3cb01ac440d17a
 - **Commit**: `feat(server): 저장 계층에 fence 키 checkout 건너뛰기와 seq floor를 더한다`
 
 ### [ ] Story 2: SaveEngine에 키 fence API(openFence·whenUnfenced)를 더한다
