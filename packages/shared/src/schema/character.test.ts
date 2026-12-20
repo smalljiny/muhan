@@ -620,6 +620,45 @@ describe('characterSchema upDmg (PUPDMG 잠력격발)', () => {
   })
 })
 
+describe('characterSchema selfBuffs (직업 자기 강화 기술)', () => {
+  it('키가 없는 문서를 통과시키고 파싱 결과에 키를 만들지 않는다 (backfill·.default 없음)', () => {
+    const result = characterSchema.safeParse(validCharacter())
+    expect(result.success).toBe(true)
+    if (result.success) expect('selfBuffs' in result.data).toBe(false)
+  })
+
+  it.each([
+    ['빈 객체 {}', {}],
+    ['켜짐 haste {until: 10, readyAt: 20}', { haste: { until: 10, readyAt: 20 } }],
+    ['꺼짐 pray {until: null, readyAt: 0}', { pray: { until: null, readyAt: 0 } }],
+    [
+      '다섯 키 모두',
+      {
+        haste: { until: 10, readyAt: 20 },
+        pray: { until: null, readyAt: 30 },
+        power: { until: 40, readyAt: 50 },
+        accurate: { until: null, readyAt: 0 },
+        meditate: { until: 60, readyAt: 70 },
+      },
+    ],
+  ])('값을 그대로 왕복한다: %s', (_label, selfBuffs) => {
+    const result = characterSchema.safeParse({ ...validCharacter(), selfBuffs })
+    expect(result.success).toBe(true)
+    if (result.success) expect(result.data.selfBuffs).toEqual(selfBuffs)
+  })
+
+  it.each([
+    ['모르는 키 upDmg', { upDmg: { until: 10, readyAt: 20 } }],
+    ['엔트리의 추가 필드', { haste: { until: 10, readyAt: 20, extra: 1 } }],
+    ['readyAt -1', { haste: { until: null, readyAt: -1 } }],
+    ['until -1', { haste: { until: -1, readyAt: 0 } }],
+    ['until 1.5', { haste: { until: 1.5, readyAt: 0 } }],
+    ['readyAt 누락', { haste: { until: 10 } }],
+  ])('범위·형태 밖 값을 거부한다: %s', (_label, selfBuffs) => {
+    expect(characterSchema.safeParse({ ...validCharacter(), selfBuffs }).success).toBe(false)
+  })
+})
+
 describe('characterSchema trapPrepare (PPREPA 경계)', () => {
   it('키가 없는 문서를 통과시키고 파싱 결과에 키를 만들지 않는다 (backfill·.default 없음)', () => {
     const result = characterSchema.safeParse(validCharacter())

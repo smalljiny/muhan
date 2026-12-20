@@ -508,6 +508,7 @@ describe('createMarkCharacterDirty', () => {
         'race',
         'realm',
         'schemaVersion',
+        'selfBuffs',
         'spells',
         'stats',
         'status',
