@@ -354,7 +354,15 @@ describe('item:read — 대기·명령 단계 spell_fail·실행·소비(13~17�
     const scroll = makeScroll({ magicpower: SPELL_NO.SPROTE + 1, equipped: true, slot: 0 })
     const h = setupItemUse({
       inventory: [scroll],
-      carry: { hpCurrent: 42, mpCurrent: 5, nextAttackAt: 0, nextCastAt: 0, charmList: [] },
+      carry: {
+        hpCurrent: 42,
+        mpCurrent: 5,
+        nextAttackAt: 0,
+        nextCastAt: 0,
+        charmList: [],
+        charmedPlayers: [],
+        charmedUntil: 0,
+      },
     })
 
     const events = run(h, readCommand({ target: '상처비서' }))

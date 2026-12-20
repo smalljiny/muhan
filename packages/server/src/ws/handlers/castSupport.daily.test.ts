@@ -132,6 +132,8 @@ describe('지원 시전 — 완치 일일 제한(#232)', () => {
           nextAttackAt: 0,
           nextCastAt: NOW - 1,
           charmList: [],
+          charmedPlayers: [],
+          charmedUntil: 0,
         },
       })
       const registeredBefore = h.combatRegistry.get(CASTER_ID)

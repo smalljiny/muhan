@@ -194,6 +194,8 @@ describe('공격 주문 — 투명 해제', () => {
           nextAttackAt: 0,
           nextCastAt: NOW + 5,
           charmList: [],
+          charmedPlayers: [],
+          charmedUntil: 0,
         },
       },
     )

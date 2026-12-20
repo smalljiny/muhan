@@ -105,7 +105,15 @@ describe('사람 대상 — 자기·짧은 질의 거부(D3)', () => {
   it('자기 자신을 지목하면 not-found이고 은신·쿨다운이 그대로다', () => {
     const h = pvpSetup({
       character: veiled(),
-      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: 0, nextCastAt: 0, charmList: [] },
+      carry: {
+        hpCurrent: 42,
+        mpCurrent: 15,
+        nextAttackAt: 0,
+        nextCastAt: 0,
+        charmList: [],
+        charmedPlayers: [],
+        charmedUntil: 0,
+      },
       invisibilityRelease: true,
     })
 
@@ -123,7 +131,15 @@ describe('사람 대상 — 자기·짧은 질의 거부(D3)', () => {
       character: veiled(),
       others: [victim({ name: 'Kim' }), observer()],
       resolveCharacterName: (id) => (id === VICTIM ? 'Kim' : names(id)),
-      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: 0, nextCastAt: 0, charmList: [] },
+      carry: {
+        hpCurrent: 42,
+        mpCurrent: 15,
+        nextAttackAt: 0,
+        nextCastAt: 0,
+        charmList: [],
+        charmedPlayers: [],
+        charmedUntil: 0,
+      },
       invisibilityRelease: true,
     })
 
@@ -166,7 +182,15 @@ describe('사람 대상 — 피해자 조회(D6)', () => {
     const h = pvpSetup({
       character: veiled(),
       othersInCombat: false,
-      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: 0, nextCastAt: 0, charmList: [] },
+      carry: {
+        hpCurrent: 42,
+        mpCurrent: 15,
+        nextAttackAt: 0,
+        nextCastAt: 0,
+        charmList: [],
+        charmedPlayers: [],
+        charmedUntil: 0,
+      },
       invisibilityRelease: true,
     })
 
@@ -183,7 +207,15 @@ describe('사람 대상 — 피해자 조회(D6)', () => {
   it('피해자 라이브 엔트리가 없으면 error{internal}이고 부작용이 없다', () => {
     const h = pvpSetup({
       character: veiled(),
-      carry: { hpCurrent: 42, mpCurrent: 15, nextAttackAt: 0, nextCastAt: 0, charmList: [] },
+      carry: {
+        hpCurrent: 42,
+        mpCurrent: 15,
+        nextAttackAt: 0,
+        nextCastAt: 0,
+        charmList: [],
+        charmedPlayers: [],
+        charmedUntil: 0,
+      },
       invisibilityRelease: true,
     })
     h.liveGet.mockImplementation((id) =>

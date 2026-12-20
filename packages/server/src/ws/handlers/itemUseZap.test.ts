@@ -47,7 +47,15 @@ const ZAP_WAIT = 3
 
 /** 이미 등록된 전투상태의 carry — 시전 대기 시각만 바꾼다. */
 function registeredCarry(nextCastAt = 0): CombatStateCarry {
-  return { hpCurrent: 42, mpCurrent: 5, nextAttackAt: 0, nextCastAt, charmList: [] }
+  return {
+    hpCurrent: 42,
+    mpCurrent: 5,
+    nextAttackAt: 0,
+    nextCastAt,
+    charmList: [],
+    charmedPlayers: [],
+    charmedUntil: 0,
+  }
 }
 
 /** 거부 단정 — 원본 문구 하나, 부수효과 없음, 전투 미등록(시전 대기 미기록). */

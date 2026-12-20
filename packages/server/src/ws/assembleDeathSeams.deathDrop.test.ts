@@ -123,6 +123,8 @@ function setup(inventory: readonly ObjectInstance[] = baseInventory()) {
       nextAttackAt: 777,
       nextCastAt: 888,
       charmList: ['고블린'],
+      charmedPlayers: [],
+      charmedUntil: 0,
     },
   )
   combatRegistry.register(dead)

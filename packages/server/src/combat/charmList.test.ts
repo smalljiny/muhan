@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { addCharm, forgetCharmOnKill, isCharmed, removeCharm } from './charmList.js'
+import {
+  addCharm,
+  addPlayerCharm,
+  forgetCharmOnKill,
+  isCharmed,
+  isPlayerCharmRefused,
+  removeCharm,
+  removePlayerCharm,
+} from './charmList.js'
 import type { PlayerCombatState } from './playerState.js'
 
 describe('addCharm', () => {
@@ -83,5 +91,68 @@ describe('forgetCharmOnKill', () => {
     expect(before).toEqual(['고블린'])
     expect(killer.charmList).toEqual([])
     expect(killer.charmList).not.toBe(before)
+  })
+})
+
+describe('플레이어 매혹', () => {
+  const NOW = 1000
+  const ATTACKER_ID = 'char-a'
+  const attacker = (charmedUntil: number) => ({ characterId: ATTACKER_ID, charmedUntil })
+  const victim = (charmedPlayers: readonly string[]) => ({ charmedPlayers })
+
+  describe('isPlayerCharmRefused', () => {
+    it.each([
+      ['charmedUntil = now면 매혹이다(만료 경계 포함)', NOW, [ATTACKER_ID], true],
+      ['charmedUntil = now - 1이면 만료돼 매혹이 아니다', NOW - 1, [ATTACKER_ID], false],
+      ['피해자 목록에 공격자 id가 없으면 거짓', NOW + 10, [], false],
+      ['피해자 목록에 다른 id만 있으면 거짓', NOW + 10, ['char-x', 'char-y'], false],
+      ['공격자 charmedUntil = 0(매혹 아님)이면 거짓', 0, [ATTACKER_ID], false],
+      ['다른 id 사이에 공격자 id가 있으면 참', NOW + 10, ['char-x', ATTACKER_ID], true],
+    ] as const)('%s', (_name, charmedUntil, charmedPlayers, expected) => {
+      expect(isPlayerCharmRefused(attacker(charmedUntil), victim(charmedPlayers), NOW)).toBe(
+        expected,
+      )
+    })
+  })
+
+  describe('addPlayerCharm', () => {
+    it('없는 id를 끝에 추가한다', () => {
+      expect(addPlayerCharm(['char-x'], 'char-y')).toEqual(['char-x', 'char-y'])
+    })
+
+    it('이미 있는 id는 중복 추가하지 않는다', () => {
+      expect(addPlayerCharm(['char-x', 'char-y'], 'char-x')).toEqual(['char-x', 'char-y'])
+    })
+
+    it('입력 배열을 변형하지 않고 새 배열을 돌려준다', () => {
+      const input = Object.freeze(['char-x'])
+      const out = addPlayerCharm(input, 'char-y')
+      const dup = addPlayerCharm(input, 'char-x')
+      expect(input).toEqual(['char-x'])
+      expect(out).not.toBe(input)
+      expect(dup).not.toBe(input)
+    })
+  })
+
+  describe('removePlayerCharm', () => {
+    it('첫 일치 하나만 제거한다', () => {
+      expect(removePlayerCharm(['char-x', 'char-y', 'char-x'], 'char-x')).toEqual([
+        'char-y',
+        'char-x',
+      ])
+    })
+
+    it('없는 id면 내용이 같은 새 배열이다', () => {
+      const input = Object.freeze(['char-x'])
+      const out = removePlayerCharm(input, 'char-z')
+      expect(out).toEqual(['char-x'])
+      expect(out).not.toBe(input)
+    })
+
+    it('입력 배열을 변형하지 않는다', () => {
+      const input = Object.freeze(['char-x', 'char-y'])
+      removePlayerCharm(input, 'char-x')
+      expect(input).toEqual(['char-x', 'char-y'])
+    })
   })
 })

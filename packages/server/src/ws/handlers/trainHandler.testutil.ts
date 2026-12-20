@@ -142,6 +142,8 @@ export function makeDeps(options: {
           nextAttackAt: 0,
           nextCastAt: 0,
           charmList: [],
+          charmedPlayers: [],
+          charmedUntil: 0,
         }),
       )
     }

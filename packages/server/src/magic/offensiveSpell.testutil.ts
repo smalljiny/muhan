@@ -101,6 +101,8 @@ export function makePlayerTarget(over: Partial<PlayerCombatState> = {}): PlayerC
     nextAttackAt: 0,
     nextCastAt: 0,
     charmList: [],
+    charmedPlayers: [],
+    charmedUntil: 0,
     ...over,
   }
 }

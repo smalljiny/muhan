@@ -97,6 +97,8 @@ function makePlayer(over: Partial<PlayerCombatState> = {}): PlayerCombatState {
     nextAttackAt: 0,
     nextCastAt: 0,
     charmList: [],
+    charmedPlayers: [],
+    charmedUntil: 0,
     ...over,
   }
 }

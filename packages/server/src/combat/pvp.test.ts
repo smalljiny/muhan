@@ -1,7 +1,14 @@
 import { describe, it, expect, expectTypeOf } from 'vitest'
 import fc from 'fast-check'
 import type { CreatureInstance, RoomNode } from 'shared'
-import { checkTargetImmunityPre, checkTargetImmunityPost, checkPvpGate, checkWar } from './pvp.js'
+import {
+  checkTargetImmunityPre,
+  checkTargetImmunityPost,
+  checkPvpGate,
+  checkWar,
+  MELEE_PVP_RULES,
+  SPELL_PVP_RULES,
+} from './pvp.js'
 import type { TargetImmunityInput, PvpGateInput } from './pvp.js'
 import type { PlayerCombatState } from './playerState.js'
 import { F_ISSET, F_SET, MUNKIL, MMGONL, MENONL, PCHAOS, PFAMIL } from '../world/hexFlags.js'
@@ -136,7 +143,7 @@ describe('checkPvpGate (player→player 3중 게이트)', () => {
   it('RNOKIL 방(number[]+setFlag)에서는 무조건 거부한다', () => {
     const r = checkPvpGate({
       attacker: { flags: F_SET('', PCHAOS), level: 1 },
-      defender: { flags: F_SET('', PCHAOS) },
+      defender: { flags: F_SET('', PCHAOS), level: 1 },
       room: roomWith(RNOKIL),
       checkWarResult: false,
     })
@@ -146,7 +153,7 @@ describe('checkPvpGate (player→player 3중 게이트)', () => {
   it('공격자가 선(비 PCHAOS)하고 level<128이고 비 RSUVIV면 거부한다', () => {
     const r = checkPvpGate({
       attacker: { flags: '', level: 1 },
-      defender: { flags: F_SET('', PCHAOS) },
+      defender: { flags: F_SET('', PCHAOS), level: 1 },
       room: plainRoom(),
       checkWarResult: false,
     })
@@ -156,7 +163,7 @@ describe('checkPvpGate (player→player 3중 게이트)', () => {
   it('대상이 선(비 PCHAOS)하고 공격자 level<128이고 비 RSUVIV면 거부한다', () => {
     const r = checkPvpGate({
       attacker: { flags: F_SET('', PCHAOS), level: 1 },
-      defender: { flags: '' },
+      defender: { flags: '', level: 1 },
       room: plainRoom(),
       checkWarResult: false,
     })
@@ -166,7 +173,7 @@ describe('checkPvpGate (player→player 3중 게이트)', () => {
   it('공격자 level>=128이면 선악 게이트를 통과한다', () => {
     const r = checkPvpGate({
       attacker: { flags: '', level: 128 },
-      defender: { flags: '' },
+      defender: { flags: '', level: 1 },
       room: plainRoom(),
       checkWarResult: false,
     })
@@ -176,7 +183,7 @@ describe('checkPvpGate (player→player 3중 게이트)', () => {
   it('RSUVIV 방(number[]+setFlag)에서는 선악 게이트를 통과한다', () => {
     const r = checkPvpGate({
       attacker: { flags: '', level: 1 },
-      defender: { flags: '' },
+      defender: { flags: '', level: 1 },
       room: roomWith(RSUVIV),
       checkWarResult: false,
     })
@@ -186,7 +193,7 @@ describe('checkPvpGate (player→player 3중 게이트)', () => {
   it('양측 PCHAOS면 선악 게이트를 통과한다', () => {
     const r = checkPvpGate({
       attacker: { flags: F_SET('', PCHAOS), level: 1 },
-      defender: { flags: F_SET('', PCHAOS) },
+      defender: { flags: F_SET('', PCHAOS), level: 1 },
       room: plainRoom(),
       checkWarResult: false,
     })
@@ -196,7 +203,7 @@ describe('checkPvpGate (player→player 3중 게이트)', () => {
   it('비-패거리: 선악 게이트 적용 — 선한 공격자면 거부(checkWarResult 무관)', () => {
     const r = checkPvpGate({
       attacker: { flags: '', level: 1 },
-      defender: { flags: '' },
+      defender: { flags: '', level: 1 },
       room: plainRoom(),
       checkWarResult: true, // 비-패거리라 무시됨
     })
@@ -206,7 +213,7 @@ describe('checkPvpGate (player→player 3중 게이트)', () => {
   it('양측 패거리 + 서로 전쟁 중인 쌍(checkWarResult=false): 선악 게이트 스킵 → 선한 양측이어도 허용', () => {
     const r = checkPvpGate({
       attacker: { flags: F_SET('', PFAMIL), level: 1 }, // 선(비 PCHAOS) + PFAMIL
-      defender: { flags: F_SET('', PFAMIL) }, // 선 + PFAMIL
+      defender: { flags: F_SET('', PFAMIL), level: 1 }, // 선 + PFAMIL
       room: plainRoom(),
       checkWarResult: false,
     })
@@ -216,7 +223,7 @@ describe('checkPvpGate (player→player 3중 게이트)', () => {
   it('양측 패거리 + 전쟁 쌍 아님(checkWarResult=true): 선악 게이트 적용 → 선한 공격자 거부', () => {
     const r = checkPvpGate({
       attacker: { flags: F_SET('', PFAMIL), level: 1 },
-      defender: { flags: F_SET('', PFAMIL) },
+      defender: { flags: F_SET('', PFAMIL), level: 1 },
       room: plainRoom(),
       checkWarResult: true,
     })
@@ -226,7 +233,7 @@ describe('checkPvpGate (player→player 3중 게이트)', () => {
   it('성립 시 쿨다운 +3 증분을 constants.ts 상수로 반환한다', () => {
     const r = checkPvpGate({
       attacker: { flags: F_SET('', PCHAOS), level: 1 },
-      defender: { flags: F_SET('', PCHAOS) },
+      defender: { flags: F_SET('', PCHAOS), level: 1 },
       room: plainRoom(),
       checkWarResult: false,
     })
@@ -239,7 +246,7 @@ describe('checkPvpGate (player→player 3중 게이트)', () => {
     const before = [...room.flags]
     checkPvpGate({
       attacker: { flags: F_SET('', PCHAOS), level: 1 },
-      defender: { flags: F_SET('', PCHAOS) },
+      defender: { flags: F_SET('', PCHAOS), level: 1 },
       room,
       checkWarResult: false,
     })
@@ -337,7 +344,7 @@ describe('checkPvpGate ≡ 원본 분기 참조 구현 (property)', () => {
           if (survive) bits.push(RSUVIV)
           const input: PvpGateInput = {
             attacker: { flags: flagsOf(aChaos, aFamily), level },
-            defender: { flags: flagsOf(dChaos, dFamily) },
+            defender: { flags: flagsOf(dChaos, dFamily), level: 1 },
             room: roomWith(...bits),
             checkWarResult,
           }
@@ -350,5 +357,215 @@ describe('checkPvpGate ≡ 원본 분기 참조 구현 (property)', () => {
       ),
       { numRuns: 500 },
     )
+  })
+})
+
+/**
+ * 주문 원본 분기 참조 구현 — magic1.c:1048-1077 `offensive_spell`의 PLAYER→PLAYER 분기를 그대로 옮긴다.
+ * 근접(command5.c:175-201)과 달리 문구가 다르고, `level < 128` 조건이 없으며, RNOKIL 다음에 저레벨 보호
+ * (:1053-1056)가 있다. 통과해도 쿨다운 증분이 없다.
+ */
+function referenceSpellPvpGate(input: PvpGateInput): { ok: boolean; reason?: string } {
+  const { attacker: ply, defender: crt, room, checkWarResult } = input
+  if (hasFlag(room.flags, RNOKIL)) return { ok: false, reason: '이 방에선 전투가 금지되있습니다.' }
+  if (Math.trunc((ply.level + 3) / 4) < 4 && Math.trunc((crt.level + 3) / 4) > 5) {
+    return { ok: false, reason: '!! 좋아요.. 죽을려면 무슨짓을 못하겠어요. !!' }
+  }
+  const alignmentChecks = (): { ok: boolean; reason?: string } | null => {
+    if (!F_ISSET(ply.flags, PCHAOS) && !hasFlag(room.flags, RSUVIV)) {
+      return { ok: false, reason: '미안하지만 당신은 선합니다.' }
+    }
+    if (!F_ISSET(crt.flags, PCHAOS) && !hasFlag(room.flags, RSUVIV)) {
+      return { ok: false, reason: '미안하지만 그사람은 선합니다.' }
+    }
+    return null
+  }
+  if (!F_ISSET(ply.flags, PFAMIL) || !F_ISSET(crt.flags, PFAMIL)) {
+    const rejected = alignmentChecks()
+    if (rejected) return rejected
+  } else if (checkWarResult) {
+    const rejected = alignmentChecks()
+    if (rejected) return rejected
+  }
+  return { ok: true }
+}
+
+describe('checkPvpGate — 규칙표', () => {
+  const flagsOf = (chaos: boolean, family: boolean): string => {
+    let f = ''
+    if (chaos) f = F_SET(f, PCHAOS)
+    if (family) f = F_SET(f, PFAMIL)
+    return f
+  }
+
+  /** 생성기 축: 양측 PCHAOS·PFAMIL, checkWarResult, RNOKIL, RSUVIV, 공격자 level, 대상 level. */
+  const gateInputArb = fc
+    .record({
+      aChaos: fc.boolean(),
+      dChaos: fc.boolean(),
+      aFamily: fc.boolean(),
+      dFamily: fc.boolean(),
+      checkWarResult: fc.boolean(),
+      noKill: fc.boolean(),
+      survive: fc.boolean(),
+      attackerLevel: fc.constantFrom(12, 13, 127, 128),
+      defenderLevel: fc.constantFrom(20, 21),
+    })
+    .map((g): PvpGateInput => {
+      const bits: number[] = []
+      if (g.noKill) bits.push(RNOKIL)
+      if (g.survive) bits.push(RSUVIV)
+      return {
+        attacker: { flags: flagsOf(g.aChaos, g.aFamily), level: g.attackerLevel },
+        defender: { flags: flagsOf(g.dChaos, g.dFamily), level: g.defenderLevel },
+        room: roomWith(...bits),
+        checkWarResult: g.checkWarResult,
+      }
+    })
+
+  it('근접 규칙표(MELEE_PVP_RULES)는 command5.c:175-201 참조 구현과 결과가 같다', () => {
+    fc.assert(
+      fc.property(gateInputArb, (input) => {
+        const expected = referencePvpGate(input)
+        const actual = checkPvpGate(input, MELEE_PVP_RULES)
+        expect(actual.ok).toBe(expected.ok)
+        if (actual.ok) expect(actual.cooldownIncrement).toBe(PVP_COOLDOWN_INCREMENT)
+        else expect(actual.reason).toBe(expected.reason)
+      }),
+      { numRuns: 500 },
+    )
+  })
+
+  it('주문 규칙표(SPELL_PVP_RULES)는 magic1.c:1048-1077 참조 구현과 결과가 같다', () => {
+    fc.assert(
+      fc.property(gateInputArb, (input) => {
+        const expected = referenceSpellPvpGate(input)
+        const actual = checkPvpGate(input, SPELL_PVP_RULES)
+        expect(actual.ok).toBe(expected.ok)
+        if (actual.ok) expect(actual.cooldownIncrement).toBe(0)
+        else expect(actual.reason).toBe(expected.reason)
+      }),
+      { numRuns: 500 },
+    )
+  })
+
+  const gate = (
+    attacker: { flags: string; level: number },
+    defender: { flags: string; level: number },
+    room: { flags: number[] } = plainRoom(),
+  ): PvpGateInput => ({ attacker, defender, room, checkWarResult: true })
+  const chaos = F_SET('', PCHAOS)
+
+  describe('근접 기본값(규칙표 생략)', () => {
+    it('RNOKIL 문구는 "이 곳에서는 싸울 수 없습니다."다', () => {
+      const r = checkPvpGate(
+        gate({ flags: chaos, level: 1 }, { flags: chaos, level: 1 }, roomWith(RNOKIL)),
+      )
+      expect(r).toEqual({ ok: false, reason: '이 곳에서는 싸울 수 없습니다.' })
+    })
+
+    it('선한 공격자·선한 대상 문구가 근접 원문이다', () => {
+      expect(checkPvpGate(gate({ flags: '', level: 1 }, { flags: chaos, level: 1 }))).toEqual({
+        ok: false,
+        reason: '당신은 선하다는걸 아세요.',
+      })
+      expect(checkPvpGate(gate({ flags: chaos, level: 1 }, { flags: '', level: 1 }))).toEqual({
+        ok: false,
+        reason: '그 사용자는 선해서 공격할 수 없습니다.',
+      })
+    })
+
+    it('통과 시 쿨다운 증분 +3, 공격자 level 128은 선악 검사를 건너뛴다', () => {
+      expect(checkPvpGate(gate({ flags: '', level: 128 }, { flags: '', level: 1 }))).toEqual({
+        ok: true,
+        cooldownIncrement: 3,
+      })
+    })
+
+    it('저레벨 보호가 없다 — 시전자 12·대상 21도 통과한다', () => {
+      expect(checkPvpGate(gate({ flags: chaos, level: 12 }, { flags: chaos, level: 21 })).ok).toBe(
+        true,
+      )
+    })
+
+    it('규칙표를 생략하면 MELEE_PVP_RULES와 같다', () => {
+      const input = gate({ flags: '', level: 1 }, { flags: chaos, level: 1 })
+      expect(checkPvpGate(input)).toEqual(checkPvpGate(input, MELEE_PVP_RULES))
+    })
+  })
+
+  describe('주문 규칙(SPELL_PVP_RULES)', () => {
+    it('RNOKIL 문구는 "이 방에선 전투가 금지되있습니다."다', () => {
+      const r = checkPvpGate(
+        gate({ flags: chaos, level: 50 }, { flags: chaos, level: 50 }, roomWith(RNOKIL)),
+        SPELL_PVP_RULES,
+      )
+      expect(r).toEqual({ ok: false, reason: '이 방에선 전투가 금지되있습니다.' })
+    })
+
+    it('선한 시전자·선한 대상 문구가 주문 원문이다', () => {
+      expect(
+        checkPvpGate(gate({ flags: '', level: 50 }, { flags: chaos, level: 50 }), SPELL_PVP_RULES),
+      ).toEqual({ ok: false, reason: '미안하지만 당신은 선합니다.' })
+      expect(
+        checkPvpGate(gate({ flags: chaos, level: 50 }, { flags: '', level: 50 }), SPELL_PVP_RULES),
+      ).toEqual({ ok: false, reason: '미안하지만 그사람은 선합니다.' })
+    })
+
+    it('통과 시 쿨다운 증분은 0이다', () => {
+      expect(
+        checkPvpGate(
+          gate({ flags: chaos, level: 50 }, { flags: chaos, level: 50 }),
+          SPELL_PVP_RULES,
+        ),
+      ).toEqual({ ok: true, cooldownIncrement: 0 })
+    })
+
+    it('level 128 시전자도 선악 검사를 받는다', () => {
+      expect(
+        checkPvpGate(gate({ flags: '', level: 128 }, { flags: chaos, level: 50 }), SPELL_PVP_RULES),
+      ).toEqual({ ok: false, reason: '미안하지만 당신은 선합니다.' })
+    })
+
+    it('저레벨 보호 경계 — 시전자 12·대상 21은 거부한다', () => {
+      expect(
+        checkPvpGate(
+          gate({ flags: chaos, level: 12 }, { flags: chaos, level: 21 }),
+          SPELL_PVP_RULES,
+        ),
+      ).toEqual({ ok: false, reason: '!! 좋아요.. 죽을려면 무슨짓을 못하겠어요. !!' })
+    })
+
+    it('저레벨 보호 경계 — 시전자 13·대상 21은 통과한다', () => {
+      expect(
+        checkPvpGate(
+          gate({ flags: chaos, level: 13 }, { flags: chaos, level: 21 }),
+          SPELL_PVP_RULES,
+        ).ok,
+      ).toBe(true)
+    })
+
+    it('저레벨 보호 경계 — 시전자 12·대상 20은 통과한다', () => {
+      expect(
+        checkPvpGate(
+          gate({ flags: chaos, level: 12 }, { flags: chaos, level: 20 }),
+          SPELL_PVP_RULES,
+        ).ok,
+      ).toBe(true)
+    })
+
+    it('판정 순서는 RNOKIL → 저레벨 → 선악이다', () => {
+      // 셋 모두 걸리는 입력: RNOKIL이 먼저다.
+      expect(
+        checkPvpGate(
+          gate({ flags: '', level: 12 }, { flags: '', level: 21 }, roomWith(RNOKIL)),
+          SPELL_PVP_RULES,
+        ),
+      ).toEqual({ ok: false, reason: '이 방에선 전투가 금지되있습니다.' })
+      // 저레벨·선악이 걸리는 입력: 저레벨이 먼저다.
+      expect(
+        checkPvpGate(gate({ flags: '', level: 12 }, { flags: '', level: 21 }), SPELL_PVP_RULES),
+      ).toEqual({ ok: false, reason: '!! 좋아요.. 죽을려면 무슨짓을 못하겠어요. !!' })
+    })
   })
 })

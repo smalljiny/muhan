@@ -431,6 +431,8 @@ function makeDeadPlayer(overrides: Partial<PlayerCombatState> = {}): PlayerComba
     nextAttackAt: 777,
     nextCastAt: 0,
     charmList: [],
+    charmedPlayers: [],
+    charmedUntil: 0,
     ...overrides,
   }
 }
@@ -528,6 +530,8 @@ describe('assembleDeathSeams — firePlayerDeath 상태 처리(§3.5)', () => {
         nextAttackAt: dead.nextAttackAt,
         nextCastAt: dead.nextCastAt,
         charmList: dead.charmList,
+        charmedPlayers: dead.charmedPlayers,
+        charmedUntil: dead.charmedUntil,
       }),
     )
     expect(next?.hpCurrent).toBe(resolveHpMax(seed))

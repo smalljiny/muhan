@@ -44,7 +44,15 @@ function baseInventory(): ObjectInstance[] {
 }
 
 /** 라이브 문서 mp(docMp)와 전투상태 mp(combatMp)를 따로 줄 수 있는 사망 장면. */
-function setup(opts: { docMp?: number; combatMp?: number; roomFlags?: number[] } = {}) {
+function setup(
+  opts: {
+    docMp?: number
+    combatMp?: number
+    roomFlags?: number[]
+    charmedPlayers?: readonly string[]
+    charmedUntil?: number
+  } = {},
+) {
   const liveRegistry = createLiveCharacterRegistry()
   const combatRegistry = createCombatRegistry()
   const ledgers = createCreatureLedgers()
@@ -96,7 +104,15 @@ function setup(opts: { docMp?: number; combatMp?: number; roomFlags?: number[] }
   const dead = assemblePlayerCombatState(
     { character: seed, inventory },
     composeCharacterFlags(seed, NOW),
-    { hpCurrent: -3, mpCurrent: opts.combatMp ?? 0, nextAttackAt: 0, nextCastAt: 0, charmList: [] },
+    {
+      hpCurrent: -3,
+      mpCurrent: opts.combatMp ?? 0,
+      nextAttackAt: 0,
+      nextCastAt: 0,
+      charmList: [],
+      charmedPlayers: opts.charmedPlayers ?? [],
+      charmedUntil: opts.charmedUntil ?? 0,
+    },
   )
   combatRegistry.register(dead)
 
@@ -277,5 +293,32 @@ describe('firePvpDeath — 격리 로그', () => {
       expect.any(String),
     )
     expect(ctx.markCharacterDirty).not.toHaveBeenCalled()
+  })
+})
+
+describe('플레이어 매혹 carry — 사망 부활을 건넌다', () => {
+  const CHARMED = ['char-3', 'char-4'] as const
+  const UNTIL = NOW + 600
+
+  it('firePvpDeath 부활 뒤에도 charmedUntil·charmedPlayers가 남는다(원본 die() PLAYER 분기는 PCHARM·매혹 목록을 지우지 않는다, creature.c:371-526)', () => {
+    const ctx = setup({ charmedPlayers: CHARMED, charmedUntil: UNTIL })
+
+    ctx.seams.firePvpDeath(ctx.dead, ctx.room, NOW, KILLER_ID)
+
+    const revived = ctx.combatRegistry.get(VICTIM_ID)
+    expect(revived).not.toBe(ctx.dead)
+    expect(revived?.charmedUntil).toBe(UNTIL)
+    expect(revived?.charmedPlayers).toEqual(CHARMED)
+  })
+
+  it('몬스터 사망(firePlayerDeath) 부활 뒤에도 charmedUntil·charmedPlayers가 남는다(creature.c:371-526)', () => {
+    const ctx = setup({ charmedPlayers: CHARMED, charmedUntil: UNTIL })
+
+    ctx.seams.firePlayerDeath(ctx.dead, ctx.room, NOW, ctx.monster)
+
+    const revived = ctx.combatRegistry.get(VICTIM_ID)
+    expect(revived).not.toBe(ctx.dead)
+    expect(revived?.charmedUntil).toBe(UNTIL)
+    expect(revived?.charmedPlayers).toEqual(CHARMED)
   })
 })

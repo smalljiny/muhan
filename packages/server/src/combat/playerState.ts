@@ -10,8 +10,8 @@ import type { DiceSpec } from './dice.js'
  * 담아 `mdice(state.weapon, rng)`(DiceSpec 구조 호환)로 바로 소비한다.
  *
  * 가변 carve-out: coding-style immutability 원칙과 달리 이 객체는 **가변**이다. 전투 resolver가
- * hpCurrent/mpCurrent/nextAttackAt/nextCastAt을 in-place로 차감·갱신하고(charmList는 새 배열로 재대입),
- * 몬스터 처치 성향 적립은 사망 seam이 alignment를 in-place로 대입한다. 레지스트리는 그 참조를 보유한다.
+ * hpCurrent/mpCurrent/nextAttackAt/nextCastAt/charmedUntil을 in-place로 차감·갱신하고
+ * (charmList·charmedPlayers는 새 배열로 재대입), 몬스터 처치 성향 적립은 사망 seam이 alignment를 in-place로 대입한다. 레지스트리는 그 참조를 보유한다.
  * 조립 헬퍼(toPlayerCombatState)는 새 객체를 반환하지만(조립 자체는 불변), 반환 객체는 freeze하지
  * 않는다.
  */
@@ -92,6 +92,22 @@ export type PlayerCombatState = {
    * `[]`다.
    */
   charmList: readonly string[]
+  /**
+   * 플레이어 매혹 목록 — 이 플레이어가 이혼대법으로 매혹한 **사람**의 characterId들(원본 `Ply[fd].extr`의
+   * 매혹 목록, `add_charm_crt(대상, 시전자)` — 매혹한 사람이 매혹당한 사람을 담는다, creature.c:715-800).
+   * 몬스터 이름 목록 `charmList`와 섞지 않는다(스펙 D12 — 동명 몬스터·사람 충돌, 몬스터 라운드 소비처 분리).
+   *
+   * 가변 carve-out: 필드 재대입만 가변이고 배열은 readonly다 — `combat/charmList.ts`의 `addPlayerCharm`·
+   * `removePlayerCharm`이 돌려준 새 배열을 대입한다. **영속하지 않는다** — 재조립·사망 부활은 `toCarry`로
+   * 이어받고, 재접속(carry 없는 최초 조립)은 `[]`다.
+   */
+  charmedPlayers: readonly string[]
+  /**
+   * 플레이어 매혹 만료 시각(절대 틱) — 원본 PCHARM + `LT_CHRMD`. 0이면 매혹 아님, `charmedUntil < now`면
+   * 만료다(`statusEffects` 관례). 가변 carve-out(필드 재대입)이며 **영속하지 않는다**(스펙 D12) — 재조립·
+   * 사망 부활은 `toCarry`로 이어받고, 재접속은 0이다.
+   */
+  charmedUntil: number
 }
 
 /**
@@ -116,6 +132,7 @@ export type WeaponDamage = DiceSpec & {
  * base 필드는 character에서, dexterity/effectiveStrength는 effectiveContext에서, 무기는 weaponDamage에서
  * 취한다(미착용이면 null 전달). alignment는 character.alignment를 그대로 싣고(required, 범위 -1000..1000
  * (스키마)), flags는 주입값을 그대로, nextAttackAt·nextCastAt은 초기값 0, charmList는 빈 배열.
+ * 플레이어 매혹 charmedPlayers는 빈 배열, charmedUntil은 0.
  * 새 객체를 반환한다.
  *
  * @param flags P-flag hex 스냅샷. **호출부(연결 계층)가 `composeCharacterFlags(character, now)`를 계산해
@@ -154,5 +171,7 @@ export function toPlayerCombatState(
     nextAttackAt: 0,
     nextCastAt: 0,
     charmList: [],
+    charmedPlayers: [],
+    charmedUntil: 0,
   }
 }
