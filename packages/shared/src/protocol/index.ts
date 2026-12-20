@@ -41,6 +41,11 @@ export {
   pvpObservedEventSchema,
 } from './pvpEvents.js'
 export {
+  magicPvpReceivedEventSchema,
+  magicPvpObservedEventSchema,
+  magicDebuffReceivedEventSchema,
+} from './pvpMagicEvents.js'
+export {
   shopListEventSchema,
   shopResultEventSchema,
   shopObservedEventSchema,

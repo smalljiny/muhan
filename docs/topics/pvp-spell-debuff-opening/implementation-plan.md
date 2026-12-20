@@ -41,36 +41,37 @@
 
 ## Story List
 
-### [ ] Story 1: 전투 코어 — PvP 규칙표와 플레이어 매혹 상태
+### [x] Story 1: 전투 코어 — PvP 규칙표와 플레이어 매혹 상태
 - **Type**: tdd
 - **Goal**: `checkPvpGate`가 근접·주문 규칙표를 받아 원본 두 분기를 모두 판정하고, 전투상태가 비영속 플레이어 매혹 필드(`charmedPlayers`·`charmedUntil`)를 재조립·사망 부활을 건너 이어받게 한다(G1 판정부·G4 상태부, D1·D12).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for melee and spell PvP rule tables
+  - [x] T1.1 — Write failing tests for melee and spell PvP rule tables
     - `packages/server/src/combat/pvp.test.ts`에 `describe('checkPvpGate — 규칙표')`:
       - fast-check property 두 개(규칙표별): 원본 분기 참조 구현(테스트 안 함수, command5.c:175-201·magic1.c:1048-1077)과 결과(ok·reason·cooldownIncrement)가 같다. 생성기 축: 양측 PCHAOS·PFAMIL, `checkWarResult`, RNOKIL, RSUVIV, 공격자 level {12, 13, 127, 128}, 대상 level {20, 21}.
       - 예시 테스트: 근접 기본값 회귀(문구 '이 곳에서는 싸울 수 없습니다.'·'당신은 선하다는걸 아세요.'·'그 사용자는 선해서 공격할 수 없습니다.', 통과 시 +3, 공격자 level 128은 선악 검사 생략). 주문 규칙: 문구 '이 방에선 전투가 금지되있습니다.'·'!! 좋아요.. 죽을려면 무슨짓을 못하겠어요. !!'·'미안하지만 당신은 선합니다.'·'미안하지만 그사람은 선합니다.', 증분 0, level 128 시전자도 선악 검사, 저레벨 보호 경계(시전자 12·대상 21 거부, 13·21 통과, 12·20 통과), 판정 순서 RNOKIL → 저레벨 → 선악.
-  - [ ] T1.2 — Add PvpRules tables and a rules parameter to checkPvpGate
+  - [x] T1.2 — Add PvpRules tables and a rules parameter to checkPvpGate
     - `packages/server/src/combat/pvp.ts`: `PvpRules { messages: { noKill, attackerGood, defenderGood, lowLevel? }, alignmentLevelCap?: number, lowLevelGuard: boolean, cooldownIncrement: number }`, `MELEE_PVP_RULES`(cap 128, 저레벨 끔, `PVP_COOLDOWN_INCREMENT`), `SPELL_PVP_RULES`(cap 없음, 저레벨 켬, 0). `checkPvpGate(input, rules = MELEE_PVP_RULES)`.
     - `PvpGateInput.defender`에 `level: number`를 더한다. 저레벨 판정은 `Math.trunc((attacker.level + 3) / 4) < 4 && Math.trunc((defender.level + 3) / 4) > 5`.
     - `combat/initiateAttack.ts:63`의 근접 호출부에 `level: defender.state.level` 한 필드만 더한다(스펙 §3.1 표에 없던 파일 — 입력 타입 확장의 유일한 기존 호출부).
     - `PLAYER_TARGET_REJECT`는 이 Story에서 지우지 않는다(Story 5가 마지막 사용처와 함께 지운다).
-  - [ ] T1.3 — Write failing tests for player charm predicate and list operations
+  - [x] T1.3 — Write failing tests for player charm predicate and list operations
     - `packages/server/src/combat/charmList.test.ts`에 `describe('플레이어 매혹')`: `isPlayerCharmRefused(attacker, victim, now)` 표 — `charmedUntil = now`는 매혹(참), `now - 1`은 아님, 피해자 `charmedPlayers`에 공격자 id 없음·다른 id만 있음은 거짓, 공격자 `charmedUntil = 0`은 거짓. `addPlayerCharm`(중복 없이 끝에 추가, 새 배열)·`removePlayerCharm`(첫 일치 하나 제거, 새 배열), 입력 배열 불변(`Object.freeze` 입력).
-  - [ ] T1.4 — Implement isPlayerCharmRefused, addPlayerCharm, removePlayerCharm
+  - [x] T1.4 — Implement isPlayerCharmRefused, addPlayerCharm, removePlayerCharm
     - `packages/server/src/combat/charmList.ts`: 기존 `addCharm`·`removeCharm`·`isCharmed`를 재사용한다. 입력은 `Pick<PlayerCombatState, 'charmedUntil' | 'characterId'>`와 `Pick<PlayerCombatState, 'charmedPlayers'>`처럼 최소 구조로 받는다. 헤더에 원본 대응(`is_charm_crt`·`add_charm_crt`·`del_charm_crt`, creature.c:715-800, 목록 방향 "매혹한 사람이 매혹당한 사람을 담는다")을 적는다.
-  - [ ] T1.5 — Add charmedPlayers and charmedUntil to PlayerCombatState and carry
+  - [x] T1.5 — Add charmedPlayers and charmedUntil to PlayerCombatState and carry
     - `combat/playerState.ts`: `charmedPlayers: readonly string[]`(내가 매혹한 사람 characterId), `charmedUntil: number`(0 = 매혹 아님, 절대 틱). JSDoc에 비영속·carve-out·몬스터 `charmList`와 분리(D12)를 적는다. `toPlayerCombatState` 초기값 `[]`·`0`.
     - `combat/assemblePlayerCombatState.ts`: `CombatStateCarry`의 `Pick`과 `toCarry`에 두 필드를 더한다(JSDoc의 "5필드"를 "7필드"로).
     - 전투상태 리터럴을 직접 만드는 testutil(`combat/combatTick.testutil.ts`, `magic/offensiveSpell.testutil.ts`, `ws/combatRoundNotifier.testutil.ts`, `ws/handlers/castSupport.testutil.ts`, `ws/handlers/trainHandler.testutil.ts` 등 type-check가 가리키는 곳)에 두 필드 초기값을 더한다.
-  - [ ] T1.6 — Verify charm carry survives reassembly and PvP death revival
+  - [x] T1.6 — Verify charm carry survives reassembly and PvP death revival
     - `combat/assemblePlayerCombatState.test.ts`: carry가 두 필드를 이어받고 carry 없는 최초 조립은 `[]`·`0`.
     - `ws/assembleDeathSeams.pvp.test.ts`: `firePvpDeath` 부활 뒤 등록 전투상태가 사망 전 `charmedUntil`·`charmedPlayers`를 그대로 가진다(원본 `die()` PLAYER 분기가 PCHARM·매혹 목록을 지우지 않음, creature.c:371-526 — 테스트 이름에 근거를 적는다). 몬스터 사망 경로(`firePlayerDeath`)도 1건.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/combat/pvp.test.ts src/combat/charmList.test.ts src/combat/assemblePlayerCombatState.test.ts src/ws/assembleDeathSeams.pvp.test.ts` 통과, 위 property 2개·저레벨 경계·만료 경계·사망 부활 carry 케이스 포함
-  - [ ] 근접 기본값 회귀 없음: `pnpm --filter server exec vitest run src/ws/handlers/attack.pvp.test.ts src/ws/handlers/attack.pvpDeath.test.ts src/ws/pvpLiveWorld.integration.test.ts` 기존 기댓값 수정 없이 통과
-  - [ ] `grep -n 'charmedPlayers' packages/server/src/combat/assemblePlayerCombatState.ts`가 2줄 이상(타입·`toCarry`)
-  - [ ] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/assembleDeathSeams.ts packages/server/src/ws/liveWorldWiring.ts` 빈 출력
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] `pnpm --filter server exec vitest run src/combat/pvp.test.ts src/combat/charmList.test.ts src/combat/assemblePlayerCombatState.test.ts src/ws/assembleDeathSeams.pvp.test.ts` 통과, 위 property 2개·저레벨 경계·만료 경계·사망 부활 carry 케이스 포함
+  - [x] 근접 기본값 회귀 없음: `pnpm --filter server exec vitest run src/ws/handlers/attack.pvp.test.ts src/ws/handlers/attack.pvpDeath.test.ts src/ws/pvpLiveWorld.integration.test.ts` 기존 기댓값 수정 없이 통과
+  - [x] `grep -n 'charmedPlayers' packages/server/src/combat/assemblePlayerCombatState.ts`가 2줄 이상(타입·`toCarry`)
+  - [x] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/assembleDeathSeams.ts packages/server/src/ws/liveWorldWiring.ts` 빈 출력
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+- **Done**: 918bfeff60bc286671c9f2654634ba3ff795274b
 - **Commit**: `feat(server): PvP 규칙표와 플레이어 매혹 상태를 전투 코어에 더한다`
   ```
   checkPvpGate가 근접·주문 규칙표를 받아 원본 두 분기(문구, level<128

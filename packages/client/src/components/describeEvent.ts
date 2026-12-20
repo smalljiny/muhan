@@ -21,6 +21,8 @@
 // 세그먼트 순서는 결과 → 무기 떨굼 → 실수 → 처치다. 결과·무기 떨굼·처치 규칙은 combat:observed와 같다.
 // - top-level fumble(본인 공격 실수)이면 `실수`. combat:observed에는 이 필드가 없어 관찰 요약에는 없다.
 // PvP 공격·피격·관찰(combat:pvp*)의 요약 규칙은 describePvpEvent.ts 머리말이 맡는다(공유 어휘는 combatSegments.ts).
+// 공격 주문·디버프 PvP 통지(magic:pvpReceived·magic:pvpObserved·magic:debuffReceived)의 원문 문구는
+// describePvpMagicEvent.ts 머리말이 맡는다.
 //
 // combat:aggro(몬스터의 선공 통지)는 `[전투]` 접두어 없이 한 문장으로 쓴다. 표적이 자신인지는 호출자가 넘긴
 // selfCharacterId(기본 null)와 target.characterId를 비교해 가린다.
@@ -166,6 +168,7 @@ import { describeInfoEvent } from './describeInfoEvent'
 import { describeItemEvent } from './describeItemEvent'
 import { describeMerchantEvent } from './describeMerchantEvent'
 import { describePvpEvent } from './describePvpEvent'
+import { describePvpMagicEvent } from './describePvpMagicEvent'
 import { describeShopEvent } from './describeShopEvent'
 import { describeTeachEvent } from './describeTeachEvent'
 import { formatNameList } from './groupAdjacentNames'
@@ -327,7 +330,7 @@ function describeMagicEvent(event: ServerEvent): string | null | undefined {
       describeBuffObserved(event.effect, event.actor.name, event.target) ?? JSON.stringify(event)
     )
   }
-  return undefined
+  return describePvpMagicEvent(event)
 }
 
 function describeWorldAction(

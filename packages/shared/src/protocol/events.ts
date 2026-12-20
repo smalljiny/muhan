@@ -50,6 +50,11 @@ import {
   pvpObservedEventSchema,
   pvpReceivedEventSchema,
 } from './pvpEvents.js'
+import {
+  magicDebuffReceivedEventSchema,
+  magicPvpObservedEventSchema,
+  magicPvpReceivedEventSchema,
+} from './pvpMagicEvents.js'
 // 타격 원소 스키마는 순환 import를 피하려 wireAttack.ts에 두고 여기서 다시 export한다(pvp-gate-opening P1).
 import { wireAttackSchema } from './wireAttack.js'
 import {
@@ -526,6 +531,10 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   pvpAttackedEventSchema,
   pvpReceivedEventSchema,
   pvpObservedEventSchema,
+  // 공격 주문 피해자·관찰자, 디버프 피해자 통지(v44) — 수신 범위·투명 시전자 처리는 pvpMagicEvents.ts 머리말이 담당한다.
+  magicPvpReceivedEventSchema,
+  magicPvpObservedEventSchema,
+  magicDebuffReceivedEventSchema,
   // 상점 품목·본인 결과·관찰자 통지(v32, shop-commands D2) — 수신 범위·refine 규칙은 shopEvents.ts 머리말이 담당한다.
   shopListEventSchema,
   shopResultEventSchema,
