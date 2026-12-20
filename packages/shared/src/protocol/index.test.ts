@@ -30,6 +30,9 @@ import {
   sessionFarewellEventSchema,
   characterSavedEventSchema,
   characterOptionSetEventSchema,
+  chatMessageCommandSchema,
+  chatEmoteCommandSchema,
+  chatSaidEventSchema,
 } from '../index.js'
 
 describe('shared 루트 배럴 re-export', () => {
@@ -46,6 +49,9 @@ describe('shared 루트 배럴 re-export', () => {
     expect(sessionFarewellEventSchema).toBeDefined()
     expect(characterSavedEventSchema).toBeDefined()
     expect(characterOptionSetEventSchema).toBeDefined()
+    expect(chatMessageCommandSchema).toBeDefined()
+    expect(chatEmoteCommandSchema).toBeDefined()
+    expect(chatSaidEventSchema).toBeDefined()
     expect(freeTextPayloadSchema).toBeDefined()
     expect(noArgsPayloadSchema).toBeDefined()
     expect(targetOrdinalPayloadSchema).toBeDefined()
