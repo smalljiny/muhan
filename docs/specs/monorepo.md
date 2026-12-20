@@ -47,7 +47,7 @@ muhan/
 | `port` | `@muhan/port` | 루트 3파일 이관(순수 CommonJS JS) | 없음(Node 직접 실행) | 유지 |
 
 - 패키지 간 의존은 `workspace:*` 프로토콜. `server`·`client`가 `shared`를 import한다.
-- `shared`는 `exports`/`types`로 `dist/index.d.ts`를 노출해 소비 패키지가 타입을 참조한다.
+- `shared`는 `exports`/`types`로 `dist/index.d.ts`를 노출해 소비 패키지가 타입을 참조한다. 하위 경로 `./protocol`(와이어 스키마)과 `./naming`(이름 비교 `compareEucKr`·`eucKrKey`, Node 전용 모듈 없음)도 같은 방식으로 노출한다.
 - `port`는 `type: "commonjs"`, `@muhan/port`로 네임스페이스화됐고 lint만 태스크로 가진다.
 
 ### 공유 의존성 버전 (pnpm catalog)
@@ -155,7 +155,7 @@ prettier는 포맷 전용으로 분리(`.prettierrc.json` + `.prettierignore`).
 두 도구 모두 경고 모드다 — 위반이 있어도 종료 코드 0이고 CI에는 들어가지 않는다. 기존 위반은 지우지 않고 도입 PR에 기준선(규칙별 개수·목록·분류)으로 남겼다. 정리와 error 승격은 이슈 #177의 후속이다.
 
 - **`pnpm deps:check`** — dependency-cruiser(`.dependency-cruiser.cjs`)로 `packages`를 검사한다. 규칙 6개, 모두 `warn`: `no-circular`, `not-to-test`(제품 코드가 `*.test`·`*.testutil`을 import), `not-to-dev-dep`(패키지 `src`가 자기 devDependency를 import), `shared-not-to-server-client`, `client-not-to-server`, `port-isolated`. `tsPreCompilationDeps`로 타입 전용 import도 경계 위반으로 센다. `tsconfig.depcruise.json`의 `paths`가 `shared`·`shared/*`를 `dist`가 아닌 TS 소스로 해석해, 빌드 전후 결과가 같다. `exclude`는 `^packages/[^/]+/(dist|coverage|\.turbo|test-results|playwright-report)/`로 패키지 생성물만 뺀다 — `(^|/)dist/` 꼴은 진입점이 `dist/` 아래인 npm 패키지(vitest 등)까지 지워 `not-to-dev-dep` 엣지가 사라진다. `node_modules`는 `exclude`하지 않고 `doNotFollow`로 직접 의존까지만 따라간다. 캐시는 `node_modules/.cache/dependency-cruiser`.
-- **`pnpm knip`** — knip(`knip.json`)으로 미사용 파일·export·의존성을 찾는다. `--no-exit-code`. 워크스페이스별 진입점: server `src/index.ts`, client `src/main.tsx`, shared 공개 배럴 두 개(`exports`와 일치), port CommonJS 모듈 세 개와 `node --test` 테스트 세 개, 루트는 `project`를 `scripts/`로 좁혀 `legacy/`·`data/`를 제외한다. 루트 `prettier`는 편집 훅과 `prettier --check`가 쓰지만 분석 범위 밖이라 `ignoreDependencies`로 둔다.
+- **`pnpm knip`** — knip(`knip.json`)으로 미사용 파일·export·의존성을 찾는다. `--no-exit-code`. 워크스페이스별 진입점: server `src/index.ts`, client `src/main.tsx`, shared 공개 배럴 세 개(`exports`와 일치), port CommonJS 모듈 세 개와 수동 실행 KS 표 생성기 `ksx1001Table.js`, `node --test` 테스트 세 개, 루트는 `project`를 `scripts/`로 좁혀 `legacy/`·`data/`를 제외한다. 루트 `prettier`는 편집 훅과 `prettier --check`가 쓰지만 분석 범위 밖이라 `ignoreDependencies`로 둔다.
 
 알려진 맹점: exports 서브패스로만 노출되는 npm import(`firebase-admin/app` 등)는 dependency-cruiser 기본 resolver가 해석하지 못해 `not-to-dev-dep`가 보지 못하고, `shared` 외 워크스페이스를 패키지 이름으로 import하면 빌드 후 `dist/`로 해석돼 경계 규칙을 비켜 간다. 현재 해당 사례는 없다.
 

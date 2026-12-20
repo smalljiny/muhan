@@ -47,7 +47,8 @@ describe('재접속 인벤 적재 — 미영속 objects 반영(D15)', () => {
 
     // 대조 앵커 — 저장소에는 아직 없다(보이는 것은 pending 덕분이다).
     expect(h.objects.has(PICKED_ID)).toBe(false)
-    expect(liveInventoryIds(h)).toEqual([BOOK_INSTANCE_ID, PICKED_ID])
+    // 인벤 순서는 이름순이다 — 픽스처 이름 `test-item`(ASCII)이 비법서의 한글 이름보다 앞이다.
+    expect(liveInventoryIds(h)).toEqual([PICKED_ID, BOOK_INSTANCE_ID])
     expectNoSilentFallback(h)
   })
 

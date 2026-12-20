@@ -28,7 +28,7 @@
 - `src/components/combatLogFilter.ts` — `isCombatLogEvent(event)` 순수 판별 함수. 분류표가 `Record<ServerEvent['type'], boolean>`이라 새 이벤트 타입을 분류하지 않으면 컴파일 오류가 난다. 전투 로그 대상은 `combat:attacked`·`combat:round`·`combat:observed`·`combat:aggro`·`magic:cast`·`magic:received`·`magic:observed` 7타입이다. `shared/protocol` 타입만 import한다(`wsClient.ts` 순환 회피).
 - `src/components/CommandInput.tsx` — 명령 입력 폼. submit 시 주입된 `onSubmit` 콜백에 원문을 넘긴다. `App`이 `interpretCommandLine`으로 해석해 아이템 명령(`WsClient.send`)·로컬 거부(`WsClient.rejectLocally`, 오류 배너)·`debug:echo`(원문 `sendEcho`)로 나눈다([`items-equipment.md`](items-equipment.md) §텍스트 입력, #264). `disabled`가 참이면 제출 버튼을 비활성화하고 submit 핸들러도 송신하지 않는다(입력란은 유지). `App`은 전송 `status`가 `ready`가 아닐 때 `disabled`를 넘긴다([`session-entry.md`](session-entry.md)).
 - `src/components/ActionBar.tsx` — 인자 없는 명령 버튼 막대. `수련`(`progress:train`)·`소지품`(`inventory:list`) 두 버튼이 주입된 콜백을 부른다. `disabled`면 두 버튼을 비활성화한다.
-- `src/components/CastForm.tsx` — 주문 시전 폼. 주문명 입력란(`maxLength`는 `COMMAND_TARGET_MAX`)과 대상 `select`, `주문` 버튼으로 구성한다. 대상 목록은 `자신`(기본) → 방 몬스터(`이름 Lv.N`, 같은 이름이 둘 이상이면 `이름 (n) Lv.N`처럼 도착 순서 번호를 붙인다) → 본인을 뺀 방 사람이다. 송신은 번호가 아니라 `instanceId`·`characterId`로 한다. 고른 대상이 방 목록에서 사라지면 선택을 비우고 `대상을 다시 고르세요`(`role="status"`)를 보이며 제출을 막는다(`주문` 버튼도 비활성). 같은 id가 다시 나타나도 자동으로 되살리지 않고 사용자가 다시 고를 때만 풀린다. 빈 주문명은 제출하지 않는다. 송신 콜백이 `false`를 돌려주면 `보내지 못했습니다.`(`role="alert"`)를 보이고, 주문명은 성공·실패와 무관하게 유지한다.
+- `src/components/CastForm.tsx` — 주문 시전 폼. 주문명 입력란(`maxLength`는 `COMMAND_TARGET_MAX`)과 대상 `select`, `주문` 버튼으로 구성한다. 대상 목록은 `자신`(기본) → 방 몬스터(`이름 Lv.N`, 같은 이름이 둘 이상이면 `이름 (n) Lv.N`처럼 목록 순서 번호를 붙인다) → 본인을 뺀 방 사람이다. 송신은 번호가 아니라 `instanceId`·`characterId`로 한다. 고른 대상이 방 목록에서 사라지면 선택을 비우고 `대상을 다시 고르세요`(`role="status"`)를 보이며 제출을 막는다(`주문` 버튼도 비활성). 같은 id가 다시 나타나도 자동으로 되살리지 않고 사용자가 다시 고를 때만 풀린다. 빈 주문명은 제출하지 않는다. 송신 콜백이 `false`를 돌려주면 `보내지 못했습니다.`(`role="alert"`)를 보이고, 주문명은 성공·실패와 무관하게 유지한다.
 - `src/components/SayInput.tsx` — 방 채팅 입력 폼. 입력란 `maxLength`는 `CHAT_TEXT_MAX`이고 빈 문자열은 제출하지 않는다. 송신 콜백이 `true`를 돌려줄 때만 초안을 비우며, `false`면 초안을 남기고 `보내지 못했습니다.`(`role="alert"`)를 보인다.
 - `src/components/ConnectionStatus.tsx` — 연결 상태 표시 + 수동 재연결 버튼(`onReconnect` 콜백).
 - `vite.config.ts` — React 플러그인, dev 프록시(`/game`·`/dev/login`), `shared`/`shared/protocol` 소스 alias.
@@ -85,7 +85,7 @@ Vite 프록시(`vite.config.ts`)는 CSWSH를 브라우저 실제 Origin으로 �
 
 `ready` 상태에서 `CommandInput`에 아이템 동사가 아닌 텍스트(예: `hello-e2e`)를 넣으면 `App`이 원문을 `sendEcho(text)`로 넘겨 `debug:echo` ClientCommand가 송신되고, 서버가 되돌린 `debug:echo:result`가 `EventLog`에 나타나 왕복을 증명한다.
 
-`shared`/`shared/protocol`은 Vite·Vitest 설정 모두 패키지 `exports`(→ git-ignored `dist`)가 아니라 소스(`../shared/src/index.ts`, `../shared/src/protocol/index.ts`)로 alias 해석한다. clean checkout에서 `shared`를 먼저 빌드하지 않아도 client의 dev·build·test·e2e가 모듈 해석에 실패하지 않는다(패키지 `exports`는 그대로 두어 dist 기준 소비자와의 호환은 유지한다).
+`shared`/`shared/protocol`/`shared/naming`은 Vite·Vitest 설정 모두 패키지 `exports`(→ git-ignored `dist`)가 아니라 소스(`../shared/src/index.ts`, `../shared/src/protocol/index.ts`, `../shared/src/naming/index.ts`)로 alias 해석한다. 루트 `shared`는 Node 전용 `loadWorldFile`(`node:fs`)까지 내보내 브라우저 번들에 값으로 import하면 빌드가 실패하므로, 클라이언트 운영 코드는 값 import를 하위 경로(`shared/protocol`, 이름 비교 `compareEucKr`는 `shared/naming`)로만 한다. clean checkout에서 `shared`를 먼저 빌드하지 않아도 client의 dev·build·test·e2e가 모듈 해석에 실패하지 않는다(패키지 `exports`는 그대로 두어 dist 기준 소비자와의 호환은 유지한다).
 
 ### G4 — 로컬 Docker 검증
 

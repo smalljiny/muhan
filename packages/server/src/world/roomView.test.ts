@@ -207,8 +207,21 @@ describe('projectRoomView — 점유자 이름 해석', () => {
     const room = makeRoom({ occupants: new Set(['self', 'other']) })
 
     expect(projectRoomView(room, resolveAll, NONE_HIDDEN).occupants).toEqual([
-      { characterId: 'self', name: '이름:self' },
       { characterId: 'other', name: '이름:other' },
+      { characterId: 'self', name: '이름:self' },
+    ])
+  })
+
+  it('점유자를 도착 순서와 무관하게 이름(EUC-KR 바이트) 순서로 싣는다 — 관찰자 본인 포함', () => {
+    const names: Record<string, string> = { late: '테스토스', early: '테이', self: '타이' }
+    const room = makeRoom({ occupants: new Set(['early', 'self', 'late']) })
+
+    expect(
+      projectRoomView(room, (id) => names[id], { ...NONE_HIDDEN, observerId: 'self' }).occupants,
+    ).toEqual([
+      { characterId: 'self', name: '타이' },
+      { characterId: 'late', name: '테스토스' },
+      { characterId: 'early', name: '테이' },
     ])
   })
 

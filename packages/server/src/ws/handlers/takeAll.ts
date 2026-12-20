@@ -44,7 +44,7 @@ import { TAKE_CONTAINER_REJECT_MESSAGES } from './itemRejectMessages.js'
  *    OPERMT→OPERM2, D7). 변환 실패 항목은 로그를 남기고 건너뛰어 컨테이너에 남긴다(`모두` 줍기 선례). 남는 성공이
  *    없으면 `error{internal}` — 상태 불변. 금화 합산 결과·응답 스탯도 여기서 만든다.
  * 3. 상태 변경 — 컨테이너에서 꺼낸 내용물을 빼고 `shotscur`를 그 수만큼 줄인다(소유 컨테이너는 새 문서로 교체,
- *    바닥 컨테이너는 아래 carve-out). 소지품은 `_id` 정렬 삽입을 차례로 접어 새 배열로 등록한다(불변). 마킹은 새
+ *    바닥 컨테이너는 아래 carve-out). 소지품은 인벤 순서(`compareInventoryOrder`) 삽입을 차례로 접어 새 배열로 등록한다(불변). 마킹은 새
  *    문서마다 `markObjectDirty`(삽입 순서) → (금화) `markCharacterDirty` → (소유 컨테이너)
  *    `markObjectDirtyRelocating(컨테이너)` 1회(더하는 쪽 먼저, 빠지는 쪽은 꼬리 이동, D8). 금화 정산·소지품 삽입은
  *    `모두` 줍기와 같은 공용 헬퍼(`settleAllGold`·`insertAllWithEvents`)를 쓴다.

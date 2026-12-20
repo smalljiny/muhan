@@ -67,17 +67,18 @@ describe('handleDropAll — 일반 방', () => {
     expect(events[2]).toMatchObject({ type: 'world:room', roomId: room.roomId })
   })
 
-  it('room.items 끝에 소지품 순서대로 drop:<_id> 바닥 아이템을 붙인다', () => {
+  it('소지품 순서대로 drop:<_id> 바닥 아이템을 하나씩 이름 순서 자리에 넣는다', () => {
     const h = setupItemHandler({ inventory: INVENTORY })
     const existing = toFloorItem(makeObjectInstance({ name: '돌' }), 'i-stone')
     h.room.items.push(existing)
 
     createDropHandler(h.deps)(ALL, ACTOR)
 
+    // '돌' < '방패' < '장검'(EUC-KR 바이트).
     expect(h.room.items).toEqual([
       existing,
-      toFloorItem(sword, `drop:${SWORD_ID}`),
       toFloorItem(shield, `drop:${SHIELD_ID}`),
+      toFloorItem(sword, `drop:${SWORD_ID}`),
     ])
   })
 
@@ -275,5 +276,24 @@ describe('handleDropAll — 투명 행위자 관찰 통지(#259)', () => {
       'item:observed',
       'world:room',
     ])
+  })
+})
+
+describe('handleDropAll — 이름 순서 삽입(D9)', () => {
+  it('소지품 순서대로 하나씩 (이름, adjustment) 순서 자리에 넣는다(전체 정렬이 아니다)', () => {
+    const h = setupItemHandler({ inventory: INVENTORY })
+    const helm2 = toFloorItem(makeObjectInstance({ name: '투구' }), 'i-helm')
+    const mask = toFloorItem(makeObjectInstance({ name: '가면' }), 'i-mask')
+    h.room.items.push(helm2, mask)
+
+    const events = normalizeHandlerEvents(createDropHandler(h.deps)(ALL, ACTOR))
+
+    // 장검 → 투구 앞, 방패 → 장검 앞. 가면은 정렬되지 않은 채 끝에 남는다.
+    const order = [`drop:${SHIELD_ID}`, `drop:${SWORD_ID}`, 'i-helm', 'i-mask']
+    expect(h.room.items.map((item) => item.instanceId)).toEqual(order)
+    expect(events.at(-1)).toMatchObject({
+      type: 'world:room',
+      items: order.map((instanceId) => ({ instanceId })),
+    })
   })
 })

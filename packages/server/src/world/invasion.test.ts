@@ -10,6 +10,7 @@ import {
   type InvasionEvent,
 } from './invasion.js'
 import { buildSpawnTemplateIndex, createInstanceIdAllocator, type SpawnTemplate } from './spawn.js'
+import { fromTemplate, defaultCreatureRng } from './creatureFactory.js'
 
 function template(over: Partial<SpawnTemplate & { id: number }> = {}): SpawnTemplate & { id: number } {
   return {
@@ -136,6 +137,27 @@ describe('실행 시 스폰·방송', () => {
     raid?.run(0) // raid 슬롯만 실행 — chaos 슬롯은 건드리지 않음
     expect(r1.creatures).toHaveLength(0)
     expect(r2.creatures).toHaveLength(2)
+  })
+})
+
+describe('이름 순서 삽입(add_crt_rom)', () => {
+  it('기존 몬스터 뒤 끝에 붙지 않고 이름 순서 자리에 들어간다', () => {
+    // '하마'(C7CF…)가 '침공몹'(C4A7…)보다 바이트로 크므로 새 몬스터는 그 앞에 들어간다.
+    const hippoIdx = buildSpawnTemplateIndex([template({ id: 7, name: '하마' })])
+    const hippo = fromTemplate(7, 8000, 0, defaultCreatureRng, hippoIdx)
+    if (hippo === undefined) throw new Error('fixture')
+    const room = makeRoom(8000)
+    room.creatures.push(hippo)
+    const [slot] = createInvasion({
+      events: [{ ...EVENT1, count: 1 }],
+      resolveRoom: (id) => graphOf(room).get(id),
+      templates: buildSpawnTemplateIndex([template()]),
+      alloc: createInstanceIdAllocator([room]),
+      rng: minRng,
+      broadcast: () => {},
+    })
+    slot?.run(4000)
+    expect(room.creatures.map((c) => c.name)).toEqual(['침공몹', '하마'])
   })
 })
 

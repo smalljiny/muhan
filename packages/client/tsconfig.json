@@ -7,7 +7,8 @@
     "baseUrl": ".",
     "paths": {
       "shared": ["../shared/src/index.ts"],
-      "shared/protocol": ["../shared/src/protocol/index.ts"]
+      "shared/protocol": ["../shared/src/protocol/index.ts"],
+      "shared/naming": ["../shared/src/naming/index.ts"]
     }
   },
   "include": ["src", "e2e", "playwright.config.ts"]

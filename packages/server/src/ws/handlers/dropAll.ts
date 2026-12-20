@@ -3,6 +3,7 @@ import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { planDropAll, type DropAllOutcome } from '../../items/all.js'
 import { addCapped } from '../../items/drop.js'
 import { floorInstanceIdOf, toFloorItem } from '../../items/toFloorItem.js'
+import { insertFloorItem } from '../../world/nameOrder.js'
 import type { ItemCommandDeps } from '../itemCommandDeps.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { makeErrorEvent } from '../serverEvent.js'
@@ -19,7 +20,7 @@ import { withoutObjects, type HandlerResult } from './itemHandlerCommon.js'
  * ## 처리
  * - 거부(`event-locked`·`empty`) → `error{rule_rejected, 오라클 문구}` 하나. 상태·마킹·관찰 전송 없음.
  * - 일반 방(`dropAllToFloor`): 바닥 아이템을 먼저 모두 만든 뒤(순수) 소지품에서 빼고(새 배열 `register`)
- *   `room.items` 끝에 소지품 순서대로 `drop:<_id>`를 붙인다(라이브 가변 carve-out, 단일 버리기 선례). 마킹은
+ *   소지품 순서대로 `drop:<_id>`를 하나씩 `room.items` 이름 순서 자리에 넣는다(라이브 가변 carve-out, D9). 마킹은
  *   `markObjectDeleted`를 소지품 순서대로 각 1회(바닥은 비영속이라 더하는 마킹이 없다). 본인
  *   `[inventory:removed{ids}, item:dropped, world:room]`, 관찰자 `item:observed{drop, itemNames}` → `world:room`.
  * - 제물 방(`sacrificeAll`, RDUMPR): 물건을 모두 없애고 금화를 물건마다 10 더한다(1550, 경험치 없음). 마킹은
@@ -76,7 +77,8 @@ function dropAllToFloor(
 
   // 상태 변경은 여기서부터다 — 아래 단계는 던지지 않는다.
   deps.liveRegistry.register({ ...live, inventory: withoutObjects(live.inventory, objects) })
-  room.items.push(...floors)
+  // 오라클 루프처럼 소지품 순서대로 하나씩 이름 순서 자리에 넣는다(D9).
+  for (const floor of floors) insertFloorItem(room.items, floor)
   for (const object of objects) deps.markObjectDeleted(object._id)
 
   sendItemObservers(deps, room, characterId, droppedObserved(objects), { roomView: true })

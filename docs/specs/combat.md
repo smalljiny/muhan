@@ -547,7 +547,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
   재조립(`assembleRevivedCombat`)이 던지면 로그 1건을 남기고 `{ ...dead, ...carry, flags }` 스프레드로 폴백한다(I4 우선).
   확정 순서는 (1) **죽인 몬스터 하나**의 `enemies`와 원장에서 사망자 항목을 짝으로 제거(`forgetEnemy` — 오라클
   `die()`의 `del_enm_crt`. 죽인 주체가 없는 DoT 사망은 어느 몬스터에서도 지우지 않는다), (1') 바닥 아이템을 사망한
-  방 `room.items` 끝에 붙임(격리 단계 `placeDeathDrops`, 오라클 순서대로 점유 이동보다 앞), (2) 출발 방과 부활 방이
+  방 `room.items`의 이름 순서 자리에 하나씩 넣음(격리 단계 `placeDeathDrops`, 오라클 순서대로 점유 이동보다 앞), (2) 출발 방과 부활 방이
   다르면 점유 이동과 `onRoomLeft`·`onRoomEntered` 훅, (3) 전투 레지스트리 등록, (4) 라이브 레지스트리 재등록과
   `markCharacterDirty` 1회, (5) 내린 문서마다 `markObjectDirty` → (1'이 성공했을 때만) 바닥 문서마다
   `markObjectDeleted`(문서 단위 격리, [save-policy.md](save-policy.md))다. 레지스트리 등록은 훅 뒤라 훅은 사망 전
@@ -718,7 +718,7 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
   옛 참조의 `nextAttackAt`·`hpCurrent` 갱신이 유실되기 때문이다) 다음 자동 라운드의 PALADIN 보정과 성향형 선공이
   새 값을 본다. 전투상태가 없는 기여자는 건드리지 않는다. PvP 처치(`firePvpDeath`)는 원본대로 성향을 바꾸지 않는다.
 - **`drops`는 사망 seam이 `room.items`에 넣는다(#196).** 적립 확정 뒤 `onCreatureDeath` 앞의 격리 단계
-  `placeDrops`가 `drops`를 `room.items` 끝에 순서대로 넣는다(MTRADE가 아니면 인벤토리, 이어서 gold > 0이면
+  `placeDrops`가 `drops`를 순서대로 하나씩 `room.items`의 이름 순서 자리에 넣는다(MTRADE가 아니면 인벤토리, 이어서 gold > 0이면
   금화 — 오라클 `die` 순서). 던져도 로그 1건을 남기고 몬스터 제거·원장 폐기는 계속된다. 투입은 `onCreatureDeath`와
   같은 방 소속 검사(`room.creatures.includes(dead)`, 1회 평가) 아래라서, 같은 몬스터에 seam이 다시 불려도
   드롭은 한 번만 들어간다. 분배 계산이 던져 결과가 없으면 투입하지 않는다. 금화는 줍기 명령(`item:get`)으로

@@ -328,7 +328,8 @@ describe('WsClient world:presence', () => {
     const { client, last } = enteredHarness()
     last().emit(presenceEvent({ change: 'moved-in', announce: true }))
     const room = client.getSnapshot().room
-    expect(room?.occupants).toEqual([...roomA.occupants, C2])
+    // 개발전사는 EUC-KR 이름 순으로 타이(roomA 점유자)보다 앞자리에 들어간다(D8).
+    expect(room?.occupants).toEqual([C2, ...roomA.occupants])
     expect(room?.notices).toEqual([ARRIVED])
   })
 
@@ -377,7 +378,8 @@ describe('WsClient world:presence', () => {
     const { client, last } = enteredHarness()
     last().emit(presenceEvent({ change: 'moved-in', announce: false }))
     const room = client.getSnapshot().room
-    expect(room?.occupants).toEqual([...roomA.occupants, C2])
+    // 개발전사는 EUC-KR 이름 순으로 타이(roomA 점유자)보다 앞자리에 들어간다(D8).
+    expect(room?.occupants).toEqual([C2, ...roomA.occupants])
     expect(room?.notices).toEqual([])
   })
 

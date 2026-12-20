@@ -99,7 +99,7 @@
   - `containedObjectSchema` — 컨테이너 내용물. 속성 + `contains`(재귀)이고 소유 필드가 없다. **내용물은 별도 문서가 아니라 소유 문서에 내장한다**(오라클 저장 형태와 같고, 꺼내기 전에는 내용물을 개별로 조작하지 않는다).
 - **`objectSchemaV1`**(보존) — 옛 문서 형태 `{_id, objnum, type, owner, slot, equipped, value, shotscur, schemaVersion: int}`. 쓰기에는 쓰지 않고 읽기 경계의 승격 입력으로만 쓴다(아래 §ObjectRepository).
 - `objectTombstoneSchema` — `{_id, deleted: true}`. objects 저장 라우트가 삭제 의도를 표현하는 스냅샷이다([`save-policy.md`](save-policy.md)). 영속 문서가 아니다.
-- `compareIdBytes(a, b)` — `_id`를 UTF-8 바이트 사전순으로 비교한다. 인벤 순서 계약(저장소 조회·라이브 삽입·pending 겹치기)이 같은 비교를 쓴다. Mongo 기본(simple) 콜레이션 문자열 정렬이 UTF-8 바이트 비교라 저장소 조회와 일치하고, JS 기본 비교(UTF-16 코드 단위)는 보충 평면 문자에서 어긋나므로 쓰지 않는다.
+- `compareIdBytes(a, b)` — `_id`를 UTF-8 바이트 사전순으로 비교한다. 인벤 순서 계약 `compareInventoryOrder`(이름 → `adjustment` → `_id`)의 3차 키이고, 저장소 조회 정렬도 같은 비교다. Mongo 기본(simple) 콜레이션 문자열 정렬이 UTF-8 바이트 비교라 저장소 조회와 일치하고, JS 기본 비교(UTF-16 코드 단위)는 보충 평면 문자에서 어긋나므로 쓰지 않는다.
 
 방, 몬스터, 플레이어, 은행이 함께 쓰는 단일 스키마다. 템플릿 카탈로그(`objects.json`)는 새 인스턴스를 찍는 틀과 v1 승격의 출처일 뿐, 이제 v2 인스턴스의 이름·스탯을 조회하는 곳이 아니다.
 
@@ -146,7 +146,7 @@
 `types.ts`가 `IRepository<T>` 인터페이스(`findById`/`insert`/`updateById`/`deleteById`)와 `DocumentNotFoundError`를 정의한다. 생성자 주입이 관례다. 구현체는 `constructor(private readonly db: Db)`로 mongodb `Db` 핸들을 받는다(서비스 로케이터나 전역 싱글턴은 쓰지 않는다). **write 계약**: `updateById`와 `deleteById`는 매칭 문서가 0건이면 `DocumentNotFoundError`를 던진다(silent lost write 방지). 판정은 `matchedCount`(NOT `modifiedCount`)로 하므로, 멱등 갱신(matched=1, modified=0)은 성공으로 처리된다. `_id`는 patch 타입(`Partial<Omit<T, '_id'>>`)에서 빠지므로 immutable-`_id` 에러를 타입 단계에서 막는다.
 
 - **`ObjectRepository`**(`objectRepository.ts`) — `IRepository<ObjectInstance>` 구현. `_id`가 Mongo `_id`로 그대로 매핑된다(별도 매핑 계층 없음).
-  - `findByOwner(owner: ObjectOwner)`는 `{'owner.type', 'owner.id'}` dot-notation 필터로 소유 집합을 조회하고 **`_id` 오름차순으로 정렬한다**. 이 정렬은 인벤 서수(`비법서 2 연마`)의 계약이다. Mongo 자연 순서는 계약이 아니어서, 같은 인벤이라도 조회할 때마다 서수가 달라질 수 있다. 서수는 플레이어가 관측하는 동작이다. 오라클 대비 divergence 근거는 [`live-world-foundation.md`](live-world-foundation.md)에 있고, 추적 이슈는 [#142](https://github.com/smalljiny/muhan/issues/142)다.
+  - `findByOwner(owner: ObjectOwner)`는 `{'owner.type', 'owner.id'}` dot-notation 필터로 소유 집합을 조회하고 **`_id` 오름차순으로 정렬한다**. 이 정렬은 결정적 조회 순서이고 인벤 서수 계약이 아니다(Mongo 자연 순서는 조회마다 다를 수 있다). 인벤 서수(`비법서 2 연마`)는 진입 때 `overlayPendingObjects`가 `compareInventoryOrder`로 다시 정렬해 정한다([`name-matching.md`](name-matching.md) §서수 기준 순서).
   - `init()`은 `{'owner.type':1, 'owner.id':1, '_id':1}` 복합 인덱스를 만든다(멱등). `_id`를 뒤에 붙여 정렬을 인덱스가 직접 제공하게 한다. 없으면 IXSCAN 뒤에 blocking in-memory SORT 스테이지가 붙는다.
   - 구 2키 인덱스는 신 인덱스의 순수 prefix라 불필요하지만 **부팅 경로에서 드롭하지 않는다**. 피하려는 문제는 세 가지다: 롤링 배포 중 구·신 버전이 번갈아 인덱스를 만들고 지우는 thrash, 부팅 임계 경로의 컬렉션 락, 오퍼레이터가 만든 진단 인덱스의 무단 삭제. 정리는 1회성 마이그레이션이 담당한다.
   - **생성자는 `(db, templates, logger)`**다. `templates`(`ObjectTemplateIndex`)는 v1 문서 승격의 출처이고, `logger`(`warn(context, message)`)는 승격 불가 경고를 남긴다. 그래서 부팅이 템플릿 로드(`loadObjectTemplates`)를 저장소 생성 **앞**으로 옮겼다.
@@ -155,7 +155,7 @@
     - **저장값 우선**: `_id`·`objnum`·`type`·`value`·`shotscur`·`owner`·`slot`·`equipped`는 문서에 저장된 값을 쓴다. 저장 이후 바뀌었을 수 있기 때문이다(충전 소모·판매가 변동 등). 템플릿 type이 SCROLL(7)이어도 저장 type이 다르면 승격 뒤 저장 type을 따른다(학습의 type 7 판정이 거부된다 — 의도된 변화).
     - **템플릿 출처**: 나머지 속성(`name`·`description`·`keys`·`weight`·`adjustment`·`shotsmax`·`ndice`·`sdice`·`pdice`·`armor`·`wearflag`·`magicpower`·`magicrealm`·`special`·`questnum`·`flags`)은 `objnum`의 템플릿에서 복사한다(`keys`는 새 배열). `contains`는 `[]`, `schemaVersion`은 2다. 비ASCII `_id`도 그대로 보존한다.
     - **템플릿이 없으면 제외**: `findByOwner`는 그 문서를 결과에서 빼고(나머지 순서는 그대로) `logger.warn({objectId, objnum})` 1건을 남긴다. `findById`는 `null`을 돌려주고 같은 경고를 남긴다(은행 서비스는 "없음"으로 처리한다).
-  - **`findByOwner` 정렬 계약**: `_id` 오름차순(simple 콜레이션, UTF-8 바이트 사전순)이고 승격·제외 뒤에도 유지된다. 라이브 인벤(줍기 `insertById`)과 pending 겹치기가 같은 `compareIdBytes`를 쓴다.
+  - **`findByOwner` 정렬 계약**: `_id` 오름차순(simple 콜레이션, UTF-8 바이트 사전순)이고 승격·제외 뒤에도 유지된다. 결정적 조회 순서일 뿐 서수 계약은 아니다 — 라이브 인벤(줍기 `insertByInventoryOrder`)과 pending 겹치기는 `compareInventoryOrder`를 쓰고, `compareIdBytes`는 그 3차 키다.
   - **부분 갱신 계약(`updateById`)** — 대상 문서가 v1일 수도 v2일 수도 있어 **두 버전이 같은 의미·같은 제약으로 공유하는 필드만** 받는다: `owner`·`slot`·`equipped`·`type`·`value`·`shotscur`. 패치는 v1·v2 각각의 `pick(...).partial()` strict 스키마를 **둘 다** 통과해야 한다(값 범위의 교집합 — 예: `value`는 0 이상). 그래야 v1 문서는 갱신 뒤에도 v1으로, v2 문서는 v2로 읽힌다. `schemaVersion`·`contains`·이름·스탯 같은 v2 전용 필드나 v1 범위 밖 값(`value -1` 등)은 ZodError로 거부하고 아무것도 쓰지 않는다(두 strict 스키마 어디서도 읽히지 않는 문서가 생기는 것을 막는다). 은행 owner 재지정 같은 기존 사용은 그대로 동작하고, v2 전용 변경은 완전한 문서 `upsert`로만 한다.
   - **`upsert(doc)`**(신규) — 완전한 v2 문서를 `replaceOne({_id}, doc, {upsert: true})`로 쓴다. 쓰기 전에 v2 검증을 하므로 실패하면 아무것도 쓰지 않는다. v1 문서도 v2로 교체된다. objects 저장 라우트의 문서 스냅샷 경로다.
   - **`deleteIfExists(id)`**(신규) — 문서가 없어도 성공하는 멱등 삭제다. objects 저장 라우트의 툼스톤 경로이며, 줍고 flush 전에 소비한 아이템처럼 영속된 적 없는 문서의 삭제도 오류 없이 끝나야 하기 때문이다. **`deleteById`는 `IRepository` 계약대로 유지**한다(0건이면 `DocumentNotFoundError`). 인터페이스 계약을 바꾸지 않고 멱등 삭제가 필요한 저장 라우트만 새 메서드를 쓴다.

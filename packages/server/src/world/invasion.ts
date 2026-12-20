@@ -3,6 +3,7 @@ import type { RoomNode } from 'shared'
 import type { WorldTickSlot } from './worldClock.js'
 import { fromTemplate, defaultCreatureRng } from './creatureFactory.js'
 import type { SpawnTemplateIndex, InstanceIdAllocator } from './spawn.js'
+import { insertCreature } from './nameOrder.js'
 
 /**
  * invasion 침공 슬롯 — 데이터 정의 이벤트로 방/몬스터 범위에 대량 스폰하고 전역 방송한다
@@ -88,7 +89,7 @@ export function createInvasion(deps: InvasionDeps): WorldTickSlot[] {
         const idx = deps.alloc.next(room)
         const creature = fromTemplate(mob, room.roomId, idx, defaultCreatureRng, deps.templates)
         if (creature === undefined) continue
-        room.creatures.push(creature)
+        insertCreature(room, creature)
       }
       // 방송은 주기 도래 시 나간다(원본은 루프 후 broadcast). 전역 방송 실 연결은 E7 seam.
       broadcast(event.broadcast)

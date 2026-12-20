@@ -338,22 +338,22 @@ describe('지원 시전 — id 지목', () => {
       )
     })
 
-    it('가람별이 먼저, 가람이 나중에 입장한 방에서 characterId=가람이면 magic:cast.target이 가람이다', () => {
+    it('characterId=가람별이면 magic:cast.target이 가람별이고 이름 가람은 가람이다(입장 순서와 무관)', () => {
       const garambyeol = ally({ name: '가람별' })
       const garam = third({ name: '가람' })
       const h = castSetup({ others: [garambyeol, garam] })
 
       const byId = castAndStats(
-        run(h.handler, castCommand(nameOf(SPELL_NO.SVIGOR), { characterId: THIRD_ID })),
+        run(h.handler, castCommand(nameOf(SPELL_NO.SVIGOR), { characterId: ALLY_ID })),
       )
-      expect(byId.cast).toMatchObject({ target: { kind: 'player', name: '가람' } })
+      expect(byId.cast).toMatchObject({ target: { kind: 'player', name: '가람별' } })
 
-      // 대조 — 같은 방에서 이름 '가람'은 먼저 입장한 '가람별'을 지목한다.
+      // 대조 — 같은 방에서 이름 '가람'은 입장 순서와 무관하게 이름 순서로 앞선 '가람'을 지목한다.
       const h2 = castSetup({ others: [garambyeol, garam] })
       const byName = castAndStats(
         run(h2.handler, castCommand(nameOf(SPELL_NO.SVIGOR), { target: '가람' })),
       )
-      expect(byName.cast).toMatchObject({ target: { kind: 'player', name: '가람별' } })
+      expect(byName.cast).toMatchObject({ target: { kind: 'player', name: '가람' } })
     })
   })
 

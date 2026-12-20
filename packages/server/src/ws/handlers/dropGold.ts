@@ -5,6 +5,7 @@ import type { ActorContext } from '../actorContext.js'
 import { resolveDropGold, type DropGoldOutcome } from '../../items/drop.js'
 import { makeMoneyItem } from '../../items/moneyItem.js'
 import { floorInstanceIdOf } from '../../items/toFloorItem.js'
+import { insertFloorItem } from '../../world/nameOrder.js'
 import type { ItemCommandDeps } from '../itemCommandDeps.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
@@ -24,8 +25,8 @@ import { resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
  * 은신을 풀지 않는다. 은신은 오라클 `drop`이 `drop_money`로 넘기기 전(1278)에 풀므로 판정 거부여도 풀린다.
  *
  * ## 성공 처리(`dropMoney`)
- * 응답 스탯을 상태 변경 전에 만든 뒤(get.ts `pickUpMoney` 선례) `room.items` 끝에 `drop:<newObjectId()>` 금화
- * 아이템(이름 `N냥`, value N)을 붙이고(라이브 가변 carve-out), 소지금을 뺀 새 엔트리를 `register`하고,
+ * 응답 스탯을 상태 변경 전에 만든 뒤(get.ts `pickUpMoney` 선례) `room.items` 이름 순서 자리에 `drop:<newObjectId()>`
+ * 금화 아이템(이름 `N냥`, value N)을 넣고(라이브 가변 carve-out), 소지금을 뺀 새 엔트리를 `register`하고,
  * `markCharacterDirty` 1회. 관찰자 `item:observed{drop, itemNames:[], amount}` → `world:room`. 본인
  * `[item:droppedGold, character:stats, world:room]`. 오라클에 RDUMPR 처리가 없어 제물 방에서도 바닥에 남는다.
  *
@@ -60,7 +61,7 @@ function dropMoney(
   const statsEvent = characterStatsEvent(character, now)
 
   // 상태 변경은 여기서부터다 — 아래 단계는 던지지 않는다.
-  room.items.push(money)
+  insertFloorItem(room.items, money)
   deps.liveRegistry.register({ ...live, character })
   deps.markCharacterDirty(character._id, character)
 

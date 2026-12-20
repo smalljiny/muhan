@@ -247,12 +247,12 @@ describe('createGetHandler — 금화 줍기 성공', () => {
 // ── 일반 아이템 줍기 ─────────────────────────────────────────────────────────
 
 describe('createGetHandler — 일반 아이템 줍기 성공', () => {
-  /** 기존 id(`5-old`·`seed-book`) 사이로 새 ObjectId가 정렬 삽입되는 인벤. */
+  /** 기존 id(`5-old`·`seed-book`)를 가진 인벤 — 이름(`test-item`)이 `장검`보다 앞이라 새 문서는 끝에 든다. */
   function sortedInventory(): ObjectInstance[] {
     return [makeObjectInstance({ _id: '5-old' }), makeObjectInstance({ _id: 'seed-book' })]
   }
 
-  it('참조로 방에서 빼고 소유 문서를 인벤 _id 정렬 위치에 넣는다', () => {
+  it('참조로 방에서 빼고 소유 문서를 인벤 순서 위치에 넣는다', () => {
     const coin = makeCoin('i-coin')
     const sword = makeSword()
     const room = makeRoom({ items: [coin, sword] })
@@ -264,10 +264,10 @@ describe('createGetHandler — 일반 아이템 줍기 성공', () => {
     expect(room.items).toHaveLength(1)
     expect(room.items[0]).toBe(coin)
     const after = registry.get(ACTOR_ID)?.inventory ?? []
-    expect(after.map((o) => o._id)).toEqual(['5-old', NEW_OBJECT_ID, 'seed-book'])
+    expect(after.map((o) => o._id)).toEqual(['5-old', 'seed-book', NEW_OBJECT_ID])
     expect(after[0]).toBe(inventory[0])
-    expect(after[2]).toBe(inventory[1])
-    expect(after[1]).toMatchObject({
+    expect(after[1]).toBe(inventory[1])
+    expect(after[2]).toMatchObject({
       _id: NEW_OBJECT_ID,
       owner: { type: 'character', id: ACTOR_ID },
       slot: null,
@@ -278,7 +278,7 @@ describe('createGetHandler — 일반 아이템 줍기 성공', () => {
       weight: 10,
       value: 200,
     })
-    expect(objectSchema.safeParse(after[1]).success).toBe(true)
+    expect(objectSchema.safeParse(after[2]).success).toBe(true)
     // 입력 인벤 배열은 변형하지 않는다(새 배열로 교체).
     expect(inventory.map((o) => o._id)).toEqual(['5-old', 'seed-book'])
   })
@@ -340,12 +340,12 @@ describe('createGetHandler — 일반 아이템 줍기 성공', () => {
     }
   })
 
-  it('inventory:added.index는 삽입 뒤 라이브 인벤에서 새 문서의 위치다(중간 삽입)', () => {
+  it('inventory:added.index는 삽입 뒤 라이브 인벤에서 새 문서의 위치다(이름 순서 중간 삽입)', () => {
     const room = makeRoom({ items: [makeSword()] })
-    // NEW_OBJECT_ID보다 작은 id 하나·큰 id 하나 사이로 들어간다.
+    // 이름 순서(가방 < 장검 < 책)로 사이에 든다. _id 순서였다면 맨 앞(0)이다.
     const inventory = [
-      makeObjectInstance({ _id: '000000000000000000000001' }),
-      makeObjectInstance({ _id: 'seed-book' }),
+      makeObjectInstance({ _id: 'seed-bag', name: '가방' }),
+      makeObjectInstance({ _id: 'seed-book', name: '책' }),
     ]
     const { deps, registry } = makeDeps({ character: makeChar(), inventory, room })
 
