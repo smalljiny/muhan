@@ -12,3 +12,19 @@ export function legacyWidth(text: string): number {
 export function padLegacy(text: string, width: number): string {
   return text + ' '.repeat(Math.max(0, width - legacyWidth(text)))
 }
+
+/**
+ * 원문 `%-N.Ns`의 `.N`처럼 폭 N 바이트까지만 남긴다. 폭을 넘기는 글자는 반쪽으로 자르지 않고 통째로 버린다
+ * (info-who-list 계획 P6) — 모자란 폭은 뒤이은 padLegacy가 공백으로 채운다.
+ */
+export function truncLegacy(text: string, width: number): string {
+  let result = ''
+  let used = 0
+  for (const char of text) {
+    const charWidth = legacyWidth(char)
+    if (used + charWidth > width) break
+    result += char
+    used += charWidth
+  }
+  return result
+}

@@ -85,4 +85,12 @@ describe('interpretCommandLine', () => {
   it('resolves 가 to go rather than get', () => {
     expect(interpretCommandLine('사과 가')).toStrictEqual({ kind: 'passthrough' })
   })
+
+  it.each([
+    ['누구', { type: 'info:query', action: 'who', long: false }],
+    ['l 누구', { type: 'info:query', action: 'who', long: true }],
+    ['철수 사용자검색', { type: 'info:query', action: 'whois', target: '철수' }],
+  ])('누구·사용자검색 %j를 info:query 명령으로 해석한다', (line, expected) => {
+    expect(interpretCommandLine(line)).toStrictEqual({ kind: 'command', command: expected })
+  })
 })

@@ -31,7 +31,7 @@ import { createStealthRelease, type ReleaseStealth } from './stealthRelease.js'
 
 /** 숨어 조립 부품 — 전부 `createLiveWorldWiring`이 이미 1회씩 만든 인스턴스다. */
 export interface HideWiringParts {
-  readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
+  readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register' | 'list'>
   /** 라이브 전투상태 레지스트리 — 투명 해제 뒤 전투상태 재조립(flags 스냅샷의 PINVIS 제거). */
   readonly combatRegistry: Pick<CombatRegistry, 'get' | 'register'>
   readonly markCharacterDirty: MarkCharacterDirty

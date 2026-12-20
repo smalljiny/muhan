@@ -141,7 +141,7 @@ export function makeTeachHarness(options: TeachHarnessOptions = {}): TeachHarnes
   )
 
   const deps: TeachHandlerDeps = {
-    liveRegistry: { get: (id) => registry.get(id), register },
+    liveRegistry: { get: (id) => registry.get(id), list: () => registry.list(), register },
     resolveRoom: options.resolveRoom ?? (() => room),
     resolveRoomPlayer,
     resolveCharacterName,

@@ -97,3 +97,12 @@ export {
   type PromptOption,
 } from './session.js'
 export { PROTOCOL_VERSION } from './version.js'
+// 표시 카탈로그 재노출: 브라우저 클라이언트가 node:fs 없는 이 경로로만 값을 import한다
+export {
+  CLASS_LABELS,
+  RACE_LABELS,
+  LEVEL_TITLES,
+  classLabel,
+  raceLabel,
+  levelTitle,
+} from '../naming/characterLabels.js'

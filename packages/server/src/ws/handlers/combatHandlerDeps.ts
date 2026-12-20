@@ -27,7 +27,8 @@ import type { ReleaseInvisibility } from '../invisibilityRelease.js'
  * 확장해 받는다 — 사본을 두면 `ResolveContext`의 seam에 인자가 붙어도 타입 에러 없이 통과해(인자 적은
  * 함수는 인자 많은 함수 타입에 할당 가능) 새 인자를 조용히 무시하는 사본이 남는다.
  *
- * `liveRegistry`는 라이브 캐릭터 단일 출처로, 소비하는 두 메서드만 요구한다(최소 인터페이스). `combatRegistry`는
+ * `liveRegistry`는 라이브 캐릭터 단일 출처로, 소비하는 메서드만 요구한다(최소 인터페이스). `list`는 정보 명령 누구·사용자검색이 접속자 전체를
+ * 읽으려고 이 묶음에서 파생한 `InfoHandlerDeps`로 쓴다. `combatRegistry`는
  * 라이브 전투상태(hp·mp·쿨다운)의 단일 출처다. `resolveRoom`은 actor가 있는 방 노드 해석 seam이고,
  * `resolveRoomCreature`·`resolveRoomPlayer`는 방 스코프 대상 지목자다(질의 전처리·서수 규칙은 그들이 담당).
  * `resolveRoomCreatureById`는 `instanceId` 지목 경로의 몬스터 리졸버로, 이름 리졸버와 같은 가시성 게이트를 탄다.
@@ -52,7 +53,7 @@ import type { ReleaseInvisibility } from '../invisibilityRelease.js'
  * 묶음 logger를 그대로 받는다. 핸들러는 이를 `safeLogError`로 감싸 로깅 실패도 삼킨다.
  */
 export interface AttackHandlerDeps extends DeathSeams {
-  readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
+  readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register' | 'list'>
   readonly combatRegistry: Pick<CombatRegistry, 'get' | 'register'>
   readonly resolveRoom: (characterId: string) => RoomNode | undefined
   readonly resolveRoomCreature: RoomCreatureResolver

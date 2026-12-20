@@ -47,6 +47,7 @@ function fakeDeps() {
   const deps: ShopTradeDeps = {
     liveRegistry: {
       get: () => undefined,
+      list: () => [],
       register: (live) => calls.push({ kind: 'register', live }),
     },
     markObjectDirty: (doc) => calls.push({ kind: 'markObjectDirty', doc }),

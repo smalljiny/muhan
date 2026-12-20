@@ -285,6 +285,67 @@ describe('infoResultEventSchema (look)', () => {
 })
 
 /**
+ * 누구(who)·사용자검색(whois) 결과(info-who-list 스펙 §3.3). 서버는 정수 코드만 싣고 문구·열 배치는
+ * 클라이언트가 그린다. familyId 0("패거리 없음")은 null로 싣는다.
+ */
+const WHO_PLAYER = { name: 'Alice', marked: false, level: 7, class: 4, race: 1, familyId: 3 }
+const WHOIS_BASE = { type: 'info:result', action: 'whois', name: 'Alice', level: 7, class: 4, race: 1 }
+
+const WHO_VALID: ReadonlyArray<Record<string, unknown>> = [
+  { type: 'info:result', action: 'who', layout: 'wide', players: [WHO_PLAYER] },
+  { type: 'info:result', action: 'who', layout: 'compact', players: [WHO_PLAYER] },
+  { type: 'info:result', action: 'who', layout: 'wide', players: [] },
+  {
+    type: 'info:result',
+    action: 'who',
+    layout: 'wide',
+    players: [{ ...WHO_PLAYER, marked: true, familyId: null }],
+  },
+  { ...WHOIS_BASE, gender: 'male' },
+  { ...WHOIS_BASE, gender: 'female' },
+]
+
+const WHO_INVALID: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+  [
+    'who level 0',
+    { type: 'info:result', action: 'who', layout: 'wide', players: [{ ...WHO_PLAYER, level: 0 }] },
+  ],
+  [
+    'who familyId 0',
+    {
+      type: 'info:result',
+      action: 'who',
+      layout: 'wide',
+      players: [{ ...WHO_PLAYER, familyId: 0 }],
+    },
+  ],
+  ['who layout other', { type: 'info:result', action: 'who', layout: 'other', players: [] }],
+  [
+    'who 항목 추가 키',
+    {
+      type: 'info:result',
+      action: 'who',
+      layout: 'wide',
+      players: [{ ...WHO_PLAYER, extra: 1 }],
+    },
+  ],
+  ['whois gender other', { ...WHOIS_BASE, gender: 'other' }],
+  ['whois 추가 키', { ...WHOIS_BASE, gender: 'male', extra: 1 }],
+]
+
+describe('infoResultEventSchema (who·whois)', () => {
+  it.each(WHO_VALID)('유효한 결과를 받는다: %o', (event) => {
+    expect(infoResultEventSchema.safeParse(event).success).toBe(true)
+    expect(serverEventSchema.parse(event)).toEqual(event)
+  })
+
+  it.each(WHO_INVALID)('%s → 거부한다', (_label, event) => {
+    expect(infoResultEventSchema.safeParse(event).success).toBe(false)
+    expect(serverEventSchema.safeParse(event).success).toBe(false)
+  })
+})
+
+/**
  * 봐 관찰 통지(계획 P2) — mirror가 참이면 거울(target은 null), 거울이 아닌데 target이 null이면 대상 플레이어가
  * 수신자에게 투명해 "누군가"로 가린 것이다(원본 crt_str, misc.c:138-140).
  */
