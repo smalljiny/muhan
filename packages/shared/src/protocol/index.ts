@@ -79,6 +79,16 @@ export {
   chatIgnoreListEventSchema,
   chatIgnoreChangedEventSchema,
 } from './chatEvents.js'
+export {
+  SOCIAL_ACTION_VERBS,
+  socialActionSchema,
+  SOCIAL_ACTION_GROUP,
+  TARGETED_GROUPS,
+  NO_MODIFIER_GROUPS,
+  NEVER_TARGET_GROUPS,
+  type SocialActionVerb,
+  type SocialActionGroup,
+} from './socialActions.js'
 export { bankCommandSchema, type BankCommand } from './bankCommands.js'
 export {
   recallCommandSchema,
