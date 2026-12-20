@@ -220,7 +220,7 @@ info:observed { actor: string, mirror: bool, target: string|null }   // mirror�
 | L-D3 게시판·지도 두루마리 | 일반 아이템 묘사로 처리 | 게시판은 #37, 지도 파일은 이식되지 않았다 |
 | L-D4 사람 묘사·결혼 | 사람 `description`은 빈 문자열, PMARRI 문구 없음 | 포트 캐릭터에 묘사·결혼 상태가 없다 |
 | L-D5 몬스터 묘사 | `CreatureInstance.description` 선택 필드, 팩토리가 늘 채운다 | 인라인 리터럴 픽스처가 많다(`keys`·`carry` 선례) |
-| L-D6 프로토콜 | 봐 계약 추가로 `PROTOCOL_VERSION`을 37로 올린다. 병렬 토픽과 겹치면 나중에 병합하는 쪽이 한 번 더 올린다 | 명령·이벤트 variant가 늘어난다(상위 D4) |
+| L-D6 프로토콜 | 봐 계약 추가로 `PROTOCOL_VERSION`을 38로 올린다(#296이 먼저 37을 써서 병합 때 한 번 더 올렸다). 병렬 토픽과 겹치면 나중에 병합하는 쪽이 한 번 더 올린다 | 명령·이벤트 variant가 늘어난다(상위 D4) |
 | L-D7 사람 정렬 쿼크 | 사람 광채·부상 조건을 원본 그대로 | 오라클 이식 원칙 |
 | L-P1 결과 스키마 | `action:'look'` 멤버를 `kind` 중첩 판별 유니온으로, creature에만 `refine` 하나 | 세 kind의 필드 집합이 겹치지 않는다 |
 | L-P3 방 빈 값 | 빈 이름 `이름 없는 곳`, 빈 설명·사람·아이템 줄 생략, 출구 없음 `없음  ` | 원본은 이름 줄만 늘 찍고 나머지는 조건부다 |
@@ -233,7 +233,7 @@ info:observed { actor: string, mirror: bool, target: string|null }   // mirror�
 
 ## 관련 문서
 
-- [`transport-protocol.md`](transport-protocol.md) — `info:query`·`info:result`·`info:observed` 계약, `PROTOCOL_VERSION` 37
+- [`transport-protocol.md`](transport-protocol.md) — `info:query`·`info:result`·`info:observed` 계약, `PROTOCOL_VERSION` 38
 - [`world-view.md`](world-view.md) — `RoomView`·몬스터 목록 표시 규칙
 - [`door-commands.md`](door-commands.md) — 빈 인자·로컬 거부 선례
 - [`shop-commands.md`](shop-commands.md) — action 판별 명령·pre-wrap 행 선례

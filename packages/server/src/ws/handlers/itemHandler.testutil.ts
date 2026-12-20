@@ -26,7 +26,7 @@ export const ACTOR = { accountId: 'acc-1', characterId: ACTOR_ID }
 
 /** 저장 마킹 호출 기록 — `[종류, id]`. */
 export type MarkRecord = readonly [
-  'character' | 'objectDirty' | 'objectDirtyRelocating' | 'objectDeleted',
+  'character' | 'characterRelocating' | 'objectDirty' | 'objectDirtyRelocating' | 'objectDeleted',
   string,
 ]
 
@@ -76,6 +76,9 @@ export function setupItemHandler(options: ItemHandlerSetupOptions = {}) {
     now: () => NOW,
     markCharacterDirty: vi.fn((id: string) => {
       marks.push(['character', id])
+    }),
+    markCharacterDirtyRelocating: vi.fn((id: string) => {
+      marks.push(['characterRelocating', id])
     }),
     markObjectDirty: vi.fn((doc: ObjectInstance) => {
       marks.push(['objectDirty', doc._id])

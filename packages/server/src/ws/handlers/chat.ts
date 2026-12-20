@@ -28,12 +28,13 @@ import { noReleaseStealth, type ReleaseStealth } from '../stealthRelease.js'
  *
  * 본문 정규화(화자 위조 방어): 전달 전에 본문(chat:message.text·chat:emote.emote)을 `normalizeChatText`로 한 줄로
  * 정규화한다. 정규화 뒤 빈 문자열이면 화자 이름 미해석과 같은 규칙으로 전달하지 않는다(은신 해제는 그 앞이라 그대로 일어난다).
+ * 감정표현 대상(chat:emote.target)도 같은 함수로 정규화한다. 정규화 뒤 빈 대상은 발화를 막지 않고 target 키만 뺀다.
  *
- * 매핑(text는 정규화된 본문):
+ * 매핑(text는 정규화된 본문, target은 정규화된 대상):
  * - chat:message → { speaker, speakerName, channel: command.channel, text: command.text }
- * - chat:emote → { speaker, speakerName, channel: 'emote', text: command.emote, target: command.target? }
+ * - chat:emote → { speaker, speakerName, channel: 'emote', text: command.emote, target: normalize(command.target)? }
  *   별칭(emote)이 주 콘텐츠라 text에 command.emote를 싣는다. 선택적 부가 command.text는 E3에서 드롭한다
- *   (별칭 해석은 E7로 보류). target은 값이 있을 때만 키를 실어 undefined 키를 금지한다(errorEvent 관례 미러).
+ *   (별칭 해석은 E7로 보류). target은 정규화 뒤 비어 있지 않을 때만 키를 실어 undefined 키를 금지한다(errorEvent 관례 미러).
  */
 export function createChatHandler(
   channelPort: ChannelPort,
@@ -73,7 +74,8 @@ function toDeliveryContext(
   if (command.type === 'chat:message') {
     return { speaker: actor, speakerName, channel: command.channel, text }
   }
-  return command.target !== undefined
-    ? { speaker: actor, speakerName, channel: 'emote', text, target: command.target }
+  const target = normalizeChatText(command.target ?? '')
+  return target !== ''
+    ? { speaker: actor, speakerName, channel: 'emote', text, target }
     : { speaker: actor, speakerName, channel: 'emote', text }
 }

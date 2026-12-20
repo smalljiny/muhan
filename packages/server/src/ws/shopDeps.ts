@@ -14,6 +14,8 @@ export type ResolveRoomById = (roomId: number) => RoomNode | undefined
  */
 export interface ShopItemDeps {
   readonly markCharacterDirty: MarkCharacterDirty
+  /** 금화가 빠지는 캐릭터 마킹(사·수리) — 꼬리 이동 seam이다. */
+  readonly markCharacterDirtyRelocating: MarkCharacterDirty
   readonly markObjectDirty: MarkObjectDirty
   readonly markObjectDeleted: MarkObjectDeleted
   readonly newObjectId: () => string
@@ -24,7 +26,8 @@ export interface ShopItemDeps {
  *
  * - 은신 해제·시계·rng·방 송신기·이름·flags 리졸버·로거는 시전 deps 인스턴스다(#3).
  * - 영속은 기존 write-behind 마킹 seam만 쓴다(스펙 D8) — 더하는 쪽은 `markObjectDirty`·`markCharacterDirty`,
- *   빠지는 쪽은 `markObjectDeleted`(꼬리 이동 툼스톤). 은행 직접 쓰기는 싣지 않는다.
+ *   빠지는 쪽은 `markObjectDeleted`(꼬리 이동 툼스톤)와 금화가 빠지는 캐릭터의 `markCharacterDirtyRelocating`
+ *   (꼬리 이동). 은행 직접 쓰기는 싣지 않는다.
  * - `newObjectId`는 사 복제본의 새 `_id` 생성기다(스펙 D5).
  *
  * 라우터 모듈을 import하지 않는다(순환 방지, `doorDeps.ts` 선례).
@@ -64,6 +67,7 @@ export function assembleShopDeps(
     resolveActorFlags: castDeps.resolveActorFlags,
     logger: castDeps.logger,
     markCharacterDirty: itemDeps.markCharacterDirty,
+    markCharacterDirtyRelocating: itemDeps.markCharacterDirtyRelocating,
     markObjectDirty: itemDeps.markObjectDirty,
     markObjectDeleted: itemDeps.markObjectDeleted,
     newObjectId: itemDeps.newObjectId,

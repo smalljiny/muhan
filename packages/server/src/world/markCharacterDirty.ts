@@ -12,7 +12,9 @@ import type { Character } from 'shared'
  * ## 강제 범위(과대 주장 금지)
  * 타입 강제는 이 헬퍼(`MarkCharacterDirty`)를 경유하는 라이브 경로에 한정된다 — 연결 계층
  * (`ws/liveWorldWiring.ts`)이 묶음당 인스턴스 1개를 만들어 이동·세션 종료·수련·전투·지원 효과·사망
- * 경로에 같은 인스턴스로 넘긴다. 하위 원시 seam `SaveEngine.markDirty(collection, id, snapshot: unknown)`은
+ * 경로에 같은 인스턴스로 넘긴다. 금화가 빠지는 캐릭터(상점 사·수리)용으로 아이템 명령 묶음
+ * (`ws/itemCommandDeps.ts`)이 꼬리 이동 원시 seam으로 만든 인스턴스(`markCharacterDirtyRelocating`)가 하나
+ * 더 있고, 상점·몬스터 상점이 받는다. 하위 원시 seam `SaveEngine.markDirty(collection, id, snapshot: unknown)`은
  * 여전히 열려 있다(현재 원시 seam을 직접 소비하는 characters writer는 없다). 즉
  * 계약은 "이 헬퍼를 경유하는 코드"에서 타입으로 강제되고, 원시 seam을 직접 쓰는 신규 코드는 여전히
  * `markDirty('characters', id, {gold})` 같은 부분 스냅샷을 넣을 수 있다. characters 쓰기를 추가할

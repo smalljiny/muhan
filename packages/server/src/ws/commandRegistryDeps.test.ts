@@ -27,6 +27,7 @@ const wiring = {
     markObjectDirty: () => {},
     markObjectDeleted: () => {},
     markCharacterDirty: () => {},
+    markCharacterDirtyRelocating: () => {},
     newObjectId: () => 'new-id',
   },
   inventoryDeps: { tag: 'inventory' },
@@ -94,6 +95,9 @@ describe('buildGameCommandDeps', () => {
     expect(deps?.shop?.markObjectDirty).toBe(wiring.itemDeps.markObjectDirty)
     expect(deps?.shop?.markObjectDeleted).toBe(wiring.itemDeps.markObjectDeleted)
     expect(deps?.shop?.markCharacterDirty).toBe(wiring.itemDeps.markCharacterDirty)
+    expect(deps?.shop?.markCharacterDirtyRelocating).toBe(
+      wiring.itemDeps.markCharacterDirtyRelocating,
+    )
     expect(deps?.shop?.newObjectId).toBe(wiring.itemDeps.newObjectId)
   })
 
@@ -103,6 +107,9 @@ describe('buildGameCommandDeps', () => {
     expect(deps?.merchant?.objectTemplates).toBe(wiring.objectTemplates)
     expect(deps?.merchant?.markObjectDirty).toBe(wiring.itemDeps.markObjectDirty)
     expect(deps?.merchant?.markCharacterDirty).toBe(wiring.itemDeps.markCharacterDirty)
+    expect(deps?.merchant?.markCharacterDirtyRelocating).toBe(
+      wiring.itemDeps.markCharacterDirtyRelocating,
+    )
     expect(deps?.merchant?.newObjectId).toBe(wiring.itemDeps.newObjectId)
   })
 

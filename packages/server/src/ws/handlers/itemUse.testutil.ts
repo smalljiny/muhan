@@ -17,6 +17,7 @@ import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { makeRoom } from '../../world/roomFixtures.testutil.js'
 import type { MarkObjectDeleted } from '../../save/markObjectDeleted.js'
 import type { MarkObjectDirty } from '../../save/markObjectDirty.js'
+import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { ItemCommandDeps } from '../itemCommandDeps.js'
 import type { ItemUseDeps } from '../itemUseDeps.js'
 import { createReadCooldowns, type ReadCooldowns } from '../readCooldowns.js'
@@ -43,7 +44,10 @@ import { createWieldHandler } from './wield.js'
 export { actor }
 
 /** 마킹 기록 — `[종류, id]`. */
-export type ItemUseMark = readonly ['character' | 'objectDirty' | 'objectDeleted', string]
+export type ItemUseMark = readonly [
+  'character' | 'characterRelocating' | 'objectDirty' | 'objectDeleted',
+  string,
+]
 
 export interface ItemUseSetupOptions {
   readonly character?: Partial<Character>
@@ -79,6 +83,8 @@ export interface ItemUseHarness extends CastHarness {
   readonly marks: ItemUseMark[]
   readonly markObjectDirty: Mock<MarkObjectDirty>
   readonly markObjectDeleted: Mock<MarkObjectDeleted>
+  /** 금화가 빠지는 캐릭터 꼬리 이동 마킹 — 호출하면 `marks`에 `['characterRelocating', id]`를 남긴다. */
+  readonly markCharacterDirtyRelocating: Mock<MarkCharacterDirty>
   readonly relocate: { readonly [K in keyof ItemUseRelocate]: Mock<ItemUseRelocate[K]> }
   readonly rngSpy: Mock<CombatRng>
 }
@@ -116,6 +122,9 @@ export function setupItemUse(options: ItemUseSetupOptions = {}): ItemUseHarness 
   const markObjectDeleted = vi.fn<MarkObjectDeleted>((id) => {
     marks.push(['objectDeleted', id])
   })
+  const markCharacterDirtyRelocating = vi.fn<MarkCharacterDirty>((id) => {
+    marks.push(['characterRelocating', id])
+  })
   const rooms = new Map<number, RoomNode>([[h.room.roomId, h.room]])
   for (const room of options.rooms ?? []) rooms.set(room.roomId, room)
   const relocate = {
@@ -134,7 +143,7 @@ export function setupItemUse(options: ItemUseSetupOptions = {}): ItemUseHarness 
     relocate,
     readCooldowns,
   }
-  const itemCommandDeps = itemCommandDepsOf(itemDeps)
+  const itemCommandDeps = itemCommandDepsOf(itemDeps, markCharacterDirtyRelocating)
   const equip = {
     wield: createWieldHandler(itemCommandDeps),
     wear: createWearHandler(itemCommandDeps),
@@ -153,6 +162,7 @@ export function setupItemUse(options: ItemUseSetupOptions = {}): ItemUseHarness 
     marks,
     markObjectDirty,
     markObjectDeleted,
+    markCharacterDirtyRelocating,
     relocate,
     rngSpy,
   }
@@ -160,11 +170,16 @@ export function setupItemUse(options: ItemUseSetupOptions = {}): ItemUseHarness 
 
 /**
  * 아이템 사용 묶음에서 착용 계열 핸들러의 아이템 명령 묶음을 만든다 — 같은 레지스트리·마킹 seam을 그대로 싣고,
- * 착용 계열이 쓰지 않는 새 문서 id 생성기·꼬리 이동 마킹만 테스트용으로 더한다(호출되면 테스트를 깬다).
+ * 착용 계열이 쓰지 않는 새 문서 id 생성기·꼬리 이동 objects 마킹만 테스트용으로 더한다(호출되면 테스트를 깬다).
+ * 꼬리 이동 캐릭터 마킹은 harness의 mock을 그대로 싣는다(`marks`에 기록된다).
  */
-function itemCommandDepsOf(itemDeps: ItemUseDeps): ItemCommandDeps {
+function itemCommandDepsOf(
+  itemDeps: ItemUseDeps,
+  markCharacterDirtyRelocating: MarkCharacterDirty,
+): ItemCommandDeps {
   return {
     ...itemDeps,
+    markCharacterDirtyRelocating,
     newObjectId: () => {
       throw new Error('착용 계열 명령은 새 문서 id를 만들지 않는다')
     },

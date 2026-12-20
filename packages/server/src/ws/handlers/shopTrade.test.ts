@@ -33,6 +33,11 @@ type Call =
   | { readonly kind: 'register'; readonly live: LiveCharacter }
   | { readonly kind: 'markObjectDirty'; readonly doc: ObjectInstance }
   | { readonly kind: 'markCharacterDirty'; readonly id: string; readonly character: Character }
+  | {
+      readonly kind: 'markCharacterDirtyRelocating'
+      readonly id: string
+      readonly character: Character
+    }
   | { readonly kind: 'markObjectDeleted'; readonly id: string }
 
 /** 호출 순서를 한 줄로 기록하는 가짜 deps. */
@@ -47,6 +52,8 @@ function fakeDeps() {
     markObjectDirty: (doc) => calls.push({ kind: 'markObjectDirty', doc }),
     markCharacterDirty: (id, character) =>
       calls.push({ kind: 'markCharacterDirty', id, character }),
+    markCharacterDirtyRelocating: (id, character) =>
+      calls.push({ kind: 'markCharacterDirtyRelocating', id, character }),
     markObjectDeleted: (id) => calls.push({ kind: 'markObjectDeleted', id }),
     newObjectId: () => NEW_ID,
     logger,
@@ -85,19 +92,20 @@ function registered(calls: readonly Call[]): LiveCharacter {
 }
 
 describe('§3.5 사 — applyBuy', () => {
-  it('인벤 삽입+금화 차감을 한 번에 register → markObjectDirty(새 문서) → markCharacterDirty 순서다', () => {
+  it('인벤 삽입+금화 차감을 한 번에 register → markObjectDirty(새 문서) → markCharacterDirtyRelocating 순서다', () => {
     const { deps, calls } = fakeDeps()
     const live = makeLive([owned(LOW_ID), owned(HIGH_ID)])
 
     applyBuy(deps, live, { stockItem: stockItem(), goldAfter: 900 }, NOW)
 
-    expect(kinds(calls)).toEqual(['register', 'markObjectDirty', 'markCharacterDirty'])
+    expect(kinds(calls)).toEqual(['register', 'markObjectDirty', 'markCharacterDirtyRelocating'])
+    expect(kinds(calls)).not.toContain('markCharacterDirty')
     const entry = registered(calls)
     expect(entry.character.gold).toBe(900)
     expect(entry.inventory.map((o) => o._id)).toEqual([LOW_ID, NEW_ID, HIGH_ID])
     expect(calls[1]).toEqual({ kind: 'markObjectDirty', doc: entry.inventory[1] })
     expect(calls[2]).toEqual({
-      kind: 'markCharacterDirty',
+      kind: 'markCharacterDirtyRelocating',
       id: CHAR_ID,
       character: entry.character,
     })
@@ -192,7 +200,9 @@ describe('§3.5 팔아 — applySell', () => {
 
     applySell(deps, live, { object: sword, goldAfter: 150 }, NOW)
 
+    // 팔아는 더하는 쪽(금화)이라 일반 seam 그대로다 — 꼬리 이동은 툼스톤이 맡는다.
     expect(kinds(calls)).toEqual(['register', 'markCharacterDirty', 'markObjectDeleted'])
+    expect(kinds(calls)).not.toContain('markCharacterDirtyRelocating')
     const entry = registered(calls)
     expect(entry.character.gold).toBe(150)
     expect(entry.inventory.map((o) => o._id)).toEqual([LOW_ID, HIGH_ID])
@@ -257,21 +267,22 @@ describe('§3.5 수리 성공 — prepareRepair → applyRepair', () => {
     return applyRepair(deps, live, checked.prepared, NOW)
   }
 
-  it('물건 갱신+금화 차감을 register → markObjectDirty → markCharacterDirty 순서다', () => {
+  it('물건 갱신+금화 차감을 register → markObjectDirty → markCharacterDirtyRelocating 순서다', () => {
     const { deps, calls } = fakeDeps()
     const sword = enchantedSword()
     const live = makeLive([owned(LOW_ID), sword, owned(HIGH_ID)], 100)
 
     repair(deps, live, { object: sword, goldAfter: 75, downgraded: true, item: repairedFields })
 
-    expect(kinds(calls)).toEqual(['register', 'markObjectDirty', 'markCharacterDirty'])
+    expect(kinds(calls)).toEqual(['register', 'markObjectDirty', 'markCharacterDirtyRelocating'])
+    expect(kinds(calls)).not.toContain('markCharacterDirty')
     const entry = registered(calls)
     expect(entry.character.gold).toBe(75)
     expect(entry.inventory.map((o) => o._id)).toEqual([LOW_ID, SWORD_ID, HIGH_ID])
     const updated = entry.inventory[1]
     expect(calls[1]).toEqual({ kind: 'markObjectDirty', doc: updated })
     expect(calls[2]).toEqual({
-      kind: 'markCharacterDirty',
+      kind: 'markCharacterDirtyRelocating',
       id: CHAR_ID,
       character: entry.character,
     })
@@ -365,7 +376,7 @@ describe('§3.5 수리 성공 — prepareRepair → applyRepair', () => {
 })
 
 describe('§3.5 수리 파손 — applyRepairBroken', () => {
-  it('인벤 제거만 register(금화 불변) → markObjectDeleted 순서이고 markCharacterDirty가 없다', () => {
+  it('인벤 제거만 register(금화 불변) → markObjectDeleted 순서이고 캐릭터 마킹이 없다', () => {
     const { deps, calls } = fakeDeps()
     const sword = owned(SWORD_ID)
     const live = makeLive([owned(LOW_ID), sword], 100)
@@ -373,6 +384,8 @@ describe('§3.5 수리 파손 — applyRepairBroken', () => {
     applyRepairBroken(deps, live, sword)
 
     expect(kinds(calls)).toEqual(['register', 'markObjectDeleted'])
+    expect(kinds(calls)).not.toContain('markCharacterDirty')
+    expect(kinds(calls)).not.toContain('markCharacterDirtyRelocating')
     const entry = registered(calls)
     expect(entry.character).toBe(live.character)
     expect(entry.character.gold).toBe(100)
