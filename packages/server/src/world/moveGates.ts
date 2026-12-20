@@ -179,11 +179,40 @@ export function closedGate(input: MoveGateInput): MoveGateResult {
 }
 
 /**
+ * 무소지 술어 — XNAKED 출구에서 소지 무게가 0보다 크면 true다. 이동 게이트와 도망 후보 필터가 공유한다.
+ */
+export function isNakedBlocked(exit: ExitEdge, carriedWeight: number): boolean {
+  return hasFlag(exit.flags, XNAKED) && carriedWeight > 0
+}
+
+/**
+ * 여성 전용 술어 — XFEMAL 출구에서 남성(`gender === MOVE_GATE_MALE`)이면 true다. 미설정은 남성이 아니다.
+ * 이동 게이트와 도망 후보 필터가 공유한다.
+ */
+export function isFemaleOnlyBlocked(exit: ExitEdge, gender: number | undefined): boolean {
+  return hasFlag(exit.flags, XFEMAL) && gender === MOVE_GATE_MALE
+}
+
+/**
+ * 남성 전용 술어 — XMALES 출구에서 남성이 아니면(미설정 포함) true다. 이동 게이트와 도망 후보 필터가 공유한다.
+ */
+export function isMaleOnlyBlocked(exit: ExitEdge, gender: number | undefined): boolean {
+  return hasFlag(exit.flags, XMALES) && gender !== MOVE_GATE_MALE
+}
+
+/**
+ * 비행 술어 — XFLYSP 출구에서 PFLYSP가 없으면 true다. 이동 게이트와 도망 후보 필터가 공유한다.
+ */
+export function isFlightBlocked(exit: ExitEdge, flags: string): boolean {
+  return hasFlag(exit.flags, XFLYSP) && !F_ISSET(flags, PFLYSP)
+}
+
+/**
  * 6 비행 — XFLYSP 출구에서 이동자에 PFLYSP가 없으면 거부한다(command2.c:395).
  * 문구는 오라클 "그 쪽으로는 날아서 가야 될것 같군요." 끝의 마침표를 뺀 것이다(모듈 문구 관례).
  */
 export function flightGate(input: MoveGateInput): MoveGateResult {
-  return hasFlag(input.exit.flags, XFLYSP) && !F_ISSET(input.actor.flags, PFLYSP)
+  return isFlightBlocked(input.exit, input.actor.flags)
     ? { ok: false, reason: '그 쪽으로는 날아서 가야 될것 같군요' }
     : PASS
 }
@@ -242,11 +271,10 @@ export function guardGate(input: MoveGateInput): MoveGateResult {
  * XMALES 문구는 끝의 마침표를 뺀다(모듈 문구 관례).
  */
 export function genderGate(input: MoveGateInput): MoveGateResult {
-  const male = input.actor.gender === MOVE_GATE_MALE
-  if (hasFlag(input.exit.flags, XFEMAL) && male) {
+  if (isFemaleOnlyBlocked(input.exit, input.actor.gender)) {
     return { ok: false, reason: '여성만 들어갈수 있습니다. 여탕인가~~' }
   }
-  if (hasFlag(input.exit.flags, XMALES) && !male) {
+  if (isMaleOnlyBlocked(input.exit, input.actor.gender)) {
     return { ok: false, reason: '남성만 들어갈수 있습니다' }
   }
   return PASS
@@ -257,7 +285,7 @@ export function genderGate(input: MoveGateInput): MoveGateResult {
  * 문구는 오라클 "뭘 가지고는 들어갈수 없습니다." 끝의 마침표를 뺀 것이다(모듈 문구 관례).
  */
 export function nakedGate(input: MoveGateInput): MoveGateResult {
-  return hasFlag(input.exit.flags, XNAKED) && input.actor.carriedWeight > 0
+  return isNakedBlocked(input.exit, input.actor.carriedWeight)
     ? { ok: false, reason: '뭘 가지고는 들어갈수 없습니다' }
     : PASS
 }
