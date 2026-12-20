@@ -219,6 +219,56 @@ describe('createMarkCharacterDirty', () => {
     })
   })
 
+  describe('selfBuffs 스냅샷 복사 (자기 강화 기술, 2단 복사)', () => {
+    it('키가 없으면 스냅샷에도 키가 없다', () => {
+      const h = harness()
+
+      h.markCharacterDirty('char-1', makeCharacter())
+
+      expect('selfBuffs' in h.snapshot()).toBe(false)
+    })
+
+    it('컨테이너와 각 엔트리가 별개 참조이고 값은 같다', () => {
+      const h = harness()
+      const character = makeCharacter({
+        selfBuffs: {
+          haste: { until: 1_120, readyAt: 1_600 },
+          pray: { until: null, readyAt: 1_700 },
+        },
+      })
+
+      h.markCharacterDirty('char-1', character)
+      const snap = h.snapshot()
+
+      expect(snap.selfBuffs).toEqual({
+        haste: { until: 1_120, readyAt: 1_600 },
+        pray: { until: null, readyAt: 1_700 },
+      })
+      expect(snap.selfBuffs).not.toBe(character.selfBuffs)
+      expect(snap.selfBuffs?.haste).not.toBe(character.selfBuffs?.haste)
+      expect(snap.selfBuffs?.pray).not.toBe(character.selfBuffs?.pray)
+    })
+
+    it('라이브 엔트리를 나중에 바꿔도 스냅샷이 바뀌지 않는다', () => {
+      const h = harness()
+      const character = makeCharacter({ selfBuffs: { haste: { until: 1_120, readyAt: 1_600 } } })
+
+      h.markCharacterDirty('char-1', character)
+      const snap = h.snapshot()
+
+      const { selfBuffs } = character
+      const haste = selfBuffs?.haste
+      if (selfBuffs === undefined || haste === undefined) {
+        throw new Error('픽스처 불변식: selfBuffs.haste가 있어야 한다')
+      }
+      haste.until = null
+      haste.readyAt = 9_999
+      selfBuffs.power = { until: 5, readyAt: 6 }
+
+      expect(snap.selfBuffs).toEqual({ haste: { until: 1_120, readyAt: 1_600 } })
+    })
+  })
+
   describe('trapPrepare 스냅샷 복사 (PPREPA 경계)', () => {
     it('키가 없으면 스냅샷에도 키가 없다', () => {
       const h = harness()

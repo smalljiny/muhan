@@ -67,16 +67,16 @@ Story 순서의 근거:
 
 ## Story List
 
-### [ ] Story 1: shared 규칙 표·활성 판정·유효 능력치와 selfBuffs 필드
+### [x] Story 1: shared 규칙 표·활성 판정·유효 능력치와 selfBuffs 필드
 - **Type**: tdd
 - **Goal**: 다섯 기술의 차이를 담은 규칙 표, 활성 판정, 지속 식, 유효 능력치 계산을 shared `progression/selfBuffs.ts`에 두고, 캐릭터 문서에 optional `selfBuffs` 필드를 더한다(D2·D3·D6·D8·D17). 와이어와 서버 동작은 바뀌지 않는다.
 - **Tasks**:
-  - [ ] T1.1 — Record baseline line counts and protocol version in the Story report
+  - [x] T1.1 — Record baseline line counts and protocol version in the Story report
     - 공통 지침의 `wc -l` 결과(B)와 `BASE_V`를 Story 1 보고서에 적는다.
-  - [ ] T1.2 — Write failing schema tests for the selfBuffs field
+  - [x] T1.2 — Write failing schema tests for the selfBuffs field
     - `schema/character.test.ts`에 더한다. 통과: 필드 부재, `{}`, `{ haste: { until: 10, readyAt: 20 } }`, `{ pray: { until: null, readyAt: 0 } }`, 다섯 키 모두 있는 값.
     - 거부: 모르는 키(`{ upDmg: {...} }`), 엔트리의 추가 필드, `readyAt: -1`, `until: -1`, `until: 1.5`, `readyAt` 누락.
-  - [ ] T1.3 — Write failing tests for rules, duration, activity, and effective stats
+  - [x] T1.3 — Write failing tests for rules, duration, activity, and effective stats
     - 새 `progression/selfBuffs.test.ts`:
       - 규칙 표: 클래스(활보법 `[7]`, 신원법 `[3, 6]`, 기공집결 `[4]`, 살기충전 `[1, 8]`, 참선 `[6, 3]`), 성공률 능력치(활보법·기공집결·살기충전 `dexterity`, 신원법·참선 `piety`), 효과(민첩 +15, 신앙심 +5, 힘 +3, THAC0 −3, 지식 +3), 쿨다운(600·600·600·700·700), 실패 대기(10·10·10·110·110, D8).
       - `selfBuffDuration`: 레벨 16 → 120·150(circle 4, +0), 레벨 17 → 180·210(circle 5, +60), 레벨 37 → 240·270(circle 10, +120), 신원법은 레벨과 무관하게 300.
@@ -85,27 +85,28 @@ Story 순서의 근거:
       - `effectiveStatsAt`: 활성 없음 → base와 같은 값의 **새** 배열(참조 다름), 활보법+기공집결+참선+신원법 동시 활성 → `[s0+3, s1+15, s2, s3+3, s4+5]`, 살기충전만 활성 → base와 같은 값(능력치 가산 없음), 입력 문서 불변(`Object.freeze`한 입력으로 확인).
       - `selfBuffEffectOff({ until: 5, readyAt: 9 })` → `{ until: null, readyAt: 9 }`, 입력 불변.
       - `SELF_BUFF_EXPIRY_ORDER`는 `['haste', 'power', 'accurate', 'meditate', 'pray']`다(원본 `update_ply` 순서에서 잠력격발을 뺀 것).
-  - [ ] T1.4 — Implement progression/selfBuffs.ts and the selfBuffs schema field
+  - [x] T1.4 — Implement progression/selfBuffs.ts and the selfBuffs schema field
     - `SELF_BUFF_SKILLS = ['haste', 'pray', 'power', 'accurate', 'meditate'] as const`, `type SelfBuffSkill`. 규칙 표 `SELF_BUFF_RULES: Readonly<Record<SelfBuffSkill, SelfBuffRule>>`의 필드는 `classes`(mtype.h 클래스 인덱스 리터럴 — `buffCatalog.ts` 관례), `chanceStat: StatKey`, `statDelta?: { stat: StatKey; delta: number }`, `thacoDelta?: number`, `cooldownSec`, `failWaitSec`, `duration: { baseSec; perFiveCirclesSec }`이다. 문구는 이 표에 두지 않는다(아래 "스펙과 다르게 정한 점").
     - 함수: `isSelfBuffActive(character, skill, now)`, `activeSelfBuffs(character, now)`, `selfBuffDuration(skill, level)`(`circle = trunc((level+3)/4)`), `selfBuffStatModifiers(skills): readonly StatModifier[]`(source `selfBuff:<skill>`), `effectiveStatsAt(character, now): Character['stats']`(`effectiveStat`을 stat별로 적용한 5-튜플), `selfBuffEffectOff(entry)`.
     - `schema/character.ts`: `upDmg` 블록 바로 뒤에 `selfBuffs: z.strictObject({ haste: entry, pray: entry, power: entry, accurate: entry, meditate: entry }).partial().optional()`. 엔트리는 `z.strictObject({ until: z.int().min(0).nullable(), readyAt: z.int().min(0) })`다. `.default`·backfill·`schemaVersion` 변경 없음. 주석은 `upDmg` 블록 형식(끄기 = `until: null`, 키 부재 = 사용 이력 없음)을 따른다.
-  - [ ] T1.5 — Add the self_buff_duration golden fixture and approve it
+  - [x] T1.5 — Add the self_buff_duration golden fixture and approve it
     - 생성기 `oracle/generators/selfBuffDurationFixture.ts`(`upDmgChanceFixture.ts` 형식, manual 오라클, `command9.c:125-126·184·297-298·359-360·416-417`). 지속 식을 독립 리터럴로 옮겨 적고 `progression/`·server를 import하지 않는다. 케이스: 다섯 기술 × 레벨 1·16·17·20·21·36·37·40.
     - `oracle/generators/selfBuffDurationFixture.test.ts`(다른 생성기 테스트 형식)와 산출물 `oracle/fixtures/self_buff_duration.json`.
     - approve는 `progression/selfBuffs.test.ts`가 한다. 음성 대조로 `selfBuffDuration(...) + 1`을 쓰는 가짜 SUT가 적어도 한 케이스에서 불일치함을 단언한다.
-  - [ ] T1.6 — Export the selfBuffs module from the shared barrel
+  - [x] T1.6 — Export the selfBuffs module from the shared barrel
     - `shared/src/index.ts`의 `progression/upDmg.js` export 블록 바로 뒤에 export 블록을 더한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared test`가 exit 0이고, `progression/selfBuffs.test.ts`·`schema/character.test.ts`·`oracle/generators/selfBuffDurationFixture.test.ts`의 새 케이스가 포함돼 통과한다
-  - [ ] 독립 옮겨 적기 — `grep -nE "^import .*(progression/|server)" packages/shared/src/oracle/generators/selfBuffDurationFixture.ts`가 exit 1이고 출력이 없다
-  - [ ] `test -f packages/shared/src/oracle/fixtures/self_buff_duration.json`이 exit 0이다
-  - [ ] `grep -nE "selfBuffs" packages/shared/src/index.ts`가 1줄 이상이다
-  - [ ] 프로토콜 번호 무변경 — 공통 지침의 `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
-  - [ ] `pnpm --filter shared build` 뒤 `pnpm --filter shared type-check`·`pnpm --filter server type-check`·`pnpm --filter client type-check`가 exit 0이다
-  - [ ] `pnpm --filter shared lint`가 exit 0이다
-  - [ ] `pnpm --filter server test`·`pnpm --filter client test`가 exit 0이다(서버·클라이언트 동작 무변경)
-  - [ ] `wc -l packages/shared/src/schema/character.ts`가 800 미만이고, 새 파일은 각각 400줄 미만이다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter shared test`가 exit 0이고, `progression/selfBuffs.test.ts`·`schema/character.test.ts`·`oracle/generators/selfBuffDurationFixture.test.ts`의 새 케이스가 포함돼 통과한다
+  - [x] 독립 옮겨 적기 — `grep -nE "^import .*(progression/|server)" packages/shared/src/oracle/generators/selfBuffDurationFixture.ts`가 exit 1이고 출력이 없다
+  - [x] `test -f packages/shared/src/oracle/fixtures/self_buff_duration.json`이 exit 0이다
+  - [x] `grep -nE "selfBuffs" packages/shared/src/index.ts`가 1줄 이상이다
+  - [x] 프로토콜 번호 무변경 — 공통 지침의 `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
+  - [x] `pnpm --filter shared build` 뒤 `pnpm --filter shared type-check`·`pnpm --filter server type-check`·`pnpm --filter client type-check`가 exit 0이다
+  - [x] `pnpm --filter shared lint`가 exit 0이다
+  - [x] `pnpm --filter server test`·`pnpm --filter client test`가 exit 0이다(서버·클라이언트 동작 무변경)
+  - [x] `wc -l packages/shared/src/schema/character.ts`가 800 미만이고, 새 파일은 각각 400줄 미만이다
+  - [x] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+- **Done**: af8e35259251cc4dce98b1cdb49671e03f48c2ef
 - **Commit**: `feat(shared): 자기 강화 기술 규칙 표와 유효 능력치 계산을 더한다`
   ```
   활보법·신원법·기공집결·살기충전·참선의 클래스·성공률 능력치·가산·쿨다운·
