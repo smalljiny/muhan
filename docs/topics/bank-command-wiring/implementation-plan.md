@@ -370,32 +370,33 @@ S1이 `PROTOCOL_VERSION`을 develop 값(41) + 1 = 42로 올린다. 이 토픽 �
   DB에 바로 쓰던 서비스를 지우고 보관 한도 규칙만 옮긴다.
   ```
 
-### [ ] Story 12: 보관물 목록과 보관(단일·모두) 연결
+### [x] Story 12: 보관물 목록과 보관(단일·모두) 연결
 - **Type**: tdd
 - **Goal**: `보관물`(목록), `보관물 X`, `보관물 모두`·`모든X`가 보관 집합을 읽은 뒤 적용 단계에서 라이브 인벤 제거 + `markObjectDirty`(owner 교체)로 소유를 옮긴다(스펙 §3.5 보관 부분, D10). 실제 DB 통합으로 보관 쪽 B2·B3·B4를 확인한다.
 - **Tasks**:
-  - [ ] T12.1 — Add store and list rows to bankGates.test.ts
+  - [x] T12.1 — Add store and list rows to bankGates.test.ts
     - 보관물 X: RBANK → 미착용 소지품 지목 실패 "당신은 그런것을 갖고 있지 않습니다."(동기) → (적용) 보관 집합 ≥ 200 "보관함 안에 더이상 넣을 수 없습니다.\n" → OCONTN "보따리 종류는 보관할 수 없습니다.\n". 가득 찬 보관함에 컨테이너 보관 → slot 문구가 먼저다.
     - 모두: 넣은 것 없음 "당신은 보관시킬 물건을 아무것도 갖고 있지 않습니다.", 실패만 있음 "더이상 물건을 보관시킬 수 없습니다.".
-  - [ ] T12.2 — Write bankVaultTrade.test.ts and bankObservers.test.ts for store
+  - [x] T12.2 — Write bankVaultTrade.test.ts and bankObservers.test.ts for store
     - 마킹 내용: `markObjectDirty({...doc, owner:{type:'bank', id}})` 물건마다 1회, 캐릭터 마킹 0회(금화 불변, §3.5 마킹 순서). 인벤에서 빠진 새 배열로 register 1회. `inventory:removed`(물건마다) → `bank:result{store, items, failed?}` 순서. 관찰 `bank:observed`는 본인 제외 같은 방 점유자에게 1건씩이고 투명 행위자는 상점 관찰과 같은 규칙으로 가린다.
     - 적용 단계 재해석: 비동기 단계 중 물건이 인벤에서 사라졌으면 "당신은 그런것을 갖고 있지 않습니다." 거부, 세션 종료면 무변화.
-  - [ ] T12.3 — Add list and store cases to bankCommand tests
+  - [x] T12.3 — Add list and store cases to bankCommand tests
     - 위치: `ws/handlers/bankCommand.vault.test.ts`. 보관물(인자 없음): 계좌를 새로 만들면 `bank:list{hasAccount:false, items:[]}`, 있으면 가시성(OHIDDN·OSCENE 제외, PDINVI 없으면 OINVIS 제외)으로 거른 이름 목록. 은신 미해제.
-  - [ ] T12.4 — Implement list and store in bankVaultTrade, bankObservers, and handler
+  - [x] T12.4 — Implement list and store in bankVaultTrade, bankObservers, and handler
     - `ws/handlers/bankVaultTrade.ts`(목록·보관 적용), `ws/handlers/bankObservers.ts`(`notifyBankObservers`), `bankCommand.ts`의 list·store 분기와 `bankGates.ts`의 보관 행. S10의 임시 응답을 list·store에서 걷어 낸다.
-  - [ ] T12.5 — Extend BankWiringInputs with object lookup and pending objects
+  - [x] T12.5 — Extend BankWiringInputs with object lookup and pending objects
     - `bankDeps.ts`의 `BankWiringInputs`에 `findObjectsByOwner`(ObjectRepository)·`peekPendingObjects`를, `BankHandlerDeps`에 아이템 deps의 `markObjectDirty`·`markObjectDeleted`를 더한다. `index.ts`와 통합 하니스에 두 줄씩 더한다. `bankDeps.test.ts`에 새 필드의 참조 동일성 단언을 더한다.
-  - [ ] T12.6 — Add store-side B2, B3, and B4 to bankLiveWorld.integration.test.ts
+  - [x] T12.6 — Add store-side B2, B3, and B4 to bankLiveWorld.integration.test.ts
     - B2(보관): 보관 → flush 전 재접속(hydrate) → 인벤에 없고 `보관물` 목록에 있다.
     - B3(보관): 보관 직후 엔진을 버리고(크래시 모사) DB를 읽으면 물건은 캐릭터 소유 한 건이다.
     - B4: 물건의 옛 스냅샷(owner=캐릭터)이 큐에 있는 상태에서 보관 → `shutdown()` → DB owner=은행.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/bankGates.test.ts src/ws/handlers/bankVaultTrade.test.ts src/ws/handlers/bankObservers.test.ts src/ws/handlers/bankCommand src/ws/bankDeps.test.ts` 통과
-  - [ ] `pnpm --filter server exec vitest run src/ws/bankLiveWorld.integration.test.ts` 통과(실제 MongoDB replica set — 보관 B2·B3·B4와 S8의 B1·B5·B6)
-  - [ ] `grep -rn 'updateById' packages/server/src/bank packages/server/src/ws/handlers --include='bank*.ts' --exclude='*.test.ts'`가 exit 1, 출력 없음(물건 직접 write 없음; 테스트 파일은 조정기 테스트의 캐릭터 저장소 목 때문에 제외 — S12 진행 중 조정)
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
-  - [ ] 공통 가드
+  - [x] `pnpm --filter server exec vitest run src/ws/bankGates.test.ts src/ws/handlers/bankVaultTrade.test.ts src/ws/handlers/bankObservers.test.ts src/ws/handlers/bankCommand src/ws/bankDeps.test.ts` 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/bankLiveWorld.integration.test.ts` 통과(실제 MongoDB replica set — 보관 B2·B3·B4와 S8의 B1·B5·B6)
+  - [x] `grep -rn 'updateById' packages/server/src/bank packages/server/src/ws/handlers --include='bank*.ts' --exclude='*.test.ts'`가 exit 1, 출력 없음(물건 직접 write 없음; 테스트 파일은 조정기 테스트의 캐릭터 저장소 목 때문에 제외 — S12 진행 중 조정)
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] 공통 가드
+- **Done**: be370100f4c363cac749d9b52bb280862c359bc7
 - **Commit**: `feat(server): 은행 보관물 목록과 보관을 연결한다`
   ```
   보관함 목록은 원본 가시성 규칙으로 거른다. 보관은 라이브 소지품에서

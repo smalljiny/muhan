@@ -1,13 +1,19 @@
 import { describe, it, expect } from 'vitest'
-import { BANK_SLOT_LIMIT } from '../bank/bankVault.js'
+import { maxWeight } from 'shared'
+import { BANK_SLOT_LIMIT, type RetrieveAllPlan } from '../bank/bankVault.js'
+import { carryState } from '../items/carryState.js'
 import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
-import { F_SET, OCONTN, OINVIS, PDINVI } from '../world/hexFlags.js'
+import { makeCharacter } from '../world/characterFixtures.testutil.js'
+import { F_SET, OCONTN, OHIDDN, OINVIS, PDINVI } from '../world/hexFlags.js'
 import { RBANK, RPAWNS, RSHOPP } from '../world/roomFlags.js'
 import { flagsHex, roomFlags } from '../world/roomFixtures.testutil.js'
 import {
   BANK_MESSAGES,
   checkBankGoldGates,
   checkBankListGates,
+  checkBankRetrieveAllApply,
+  checkBankRetrieveApply,
+  checkBankRetrievePrepare,
   checkBankStoreAllApply,
   checkBankStoreApply,
   checkBankStorePrepare,
@@ -34,6 +40,11 @@ describe('BANK_MESSAGES — bank.c 원문', () => {
     ['storeContainer', '보따리 종류는 보관할 수 없습니다.\n'], // bank.c:173
     ['storeAllNothing', '당신은 보관시킬 물건을 아무것도 갖고 있지 않습니다.'], // bank.c:465
     ['storeAllFull', '더이상 물건을 보관시킬 수 없습니다.'], // bank.c:470 — failed 안내(클라이언트 표시)
+    ['retrieveWhat', '은행으로부터 무엇을 받으시려고요?'], // bank.c:219
+    ['retrieveNotFound', '그 안에 그런것은 없어요.'], // bank.c:236
+    ['retrieveCantCarry', '당신은 더이상 가질 수 없습니다.'], // bank.c:242
+    ['retrieveAllNothing', '보관품이 아무것도 없습니다.'], // bank.c:571
+    ['retrieveAllHeavy', '가지고 있는 물건이 너무 무거워 들 수가 없습니다.\n'], // bank.c:576
   ] as const)('%s는 원문 %j이다', (key, expected) => {
     expect(BANK_MESSAGES[key]).toBe(expected)
   })
@@ -309,5 +320,132 @@ describe('checkBankStoreAllApply — 보관물 모두 결과(bank.c:463-472)', (
       ok: false,
       message: BANK_MESSAGES.storeAllNothing,
     })
+  })
+})
+
+// ── 받아(bank.c `output_bank` :190-269, `get_all_bank` :484-588) ─────────────────────────────────────────
+
+describe('checkBankRetrievePrepare — 받아 동기 단계(bank.c:201-232)', () => {
+  it('은행 방이고 이름이 있으면 통과한다', () => {
+    expect(checkBankRetrievePrepare({ roomFlags: BANK_ROOM, target: '장검' })).toEqual({ ok: true })
+  })
+
+  it('1단계: RBANK가 아니면 인자가 없어도 방 문구가 먼저다', () => {
+    expect(checkBankRetrievePrepare({ roomFlags: roomFlags() })).toEqual({
+      ok: false,
+      message: BANK_MESSAGES.notBank,
+    })
+  })
+
+  it('2단계: 인자가 없으면 "은행으로부터 무엇을 받으시려고요?"', () => {
+    expect(checkBankRetrievePrepare({ roomFlags: BANK_ROOM })).toEqual({
+      ok: false,
+      message: BANK_MESSAGES.retrieveWhat,
+    })
+  })
+
+  it('모두·모든X는 이름 없이 통과한다', () => {
+    expect(checkBankRetrievePrepare({ roomFlags: BANK_ROOM, all: true })).toEqual({ ok: true })
+    expect(checkBankRetrievePrepare({ roomFlags: BANK_ROOM, all: true, target: '장' })).toEqual({
+      ok: true,
+    })
+  })
+})
+
+const ROOMY = carryState({ character: makeCharacter(), inventory: [] }, '')
+const HIDDEN = makeObjectInstance({ _id: 'obj-hid', name: '장검', flags: flagsHex(OHIDDN) })
+
+describe('checkBankRetrieveApply — 받아 X 적용 단계(bank.c:233-244, D16)', () => {
+  const vault = [SWORD, SWORD2, GHOST]
+  const base = { vault, target: '장검', observerFlags: '', carrier: ROOMY }
+
+  it('보관함에서 이름으로 지목해 그 물건을 싣는다', () => {
+    expect(checkBankRetrieveApply(base)).toEqual({ ok: true, object: SWORD })
+  })
+
+  it('서수로 같은 이름의 둘째를 고른다', () => {
+    expect(checkBankRetrieveApply({ ...base, ordinal: 2 })).toEqual({ ok: true, object: SWORD2 })
+  })
+
+  it.each([
+    ['이름 없음', { target: '방패' }],
+    ['서수 범위 밖', { ordinal: 3 }],
+    ['PDINVI 없이 투명 물건', { target: '유령검' }],
+  ] as const)('1단계: 지목 실패(%s) "그 안에 그런것은 없어요."', (_label, overrides) => {
+    expect(checkBankRetrieveApply({ ...base, ...overrides })).toEqual({
+      ok: false,
+      message: BANK_MESSAGES.retrieveNotFound,
+    })
+  })
+
+  it('PDINVI면 투명 물건도 지목한다', () => {
+    expect(
+      checkBankRetrieveApply({ ...base, target: '유령검', observerFlags: F_SET('', PDINVI) }),
+    ).toEqual({ ok: true, object: GHOST })
+  })
+
+  it('find_obj는 OHIDDN을 가리지 않는다 — 숨은 물건도 지목한다', () => {
+    expect(checkBankRetrieveApply({ ...base, vault: [HIDDEN] })).toEqual({
+      ok: true,
+      object: HIDDEN,
+    })
+  })
+
+  it('2단계: 개수 > 150이면 "당신은 더이상 가질 수 없습니다."', () => {
+    expect(checkBankRetrieveApply({ ...base, carrier: { ...ROOMY, invCount: 151 } })).toEqual({
+      ok: false,
+      message: BANK_MESSAGES.retrieveCantCarry,
+    })
+  })
+
+  it('지목 실패가 개수보다 먼저다', () => {
+    expect(
+      checkBankRetrieveApply({ ...base, target: '방패', carrier: { ...ROOMY, invCount: 151 } }),
+    ).toEqual({ ok: false, message: BANK_MESSAGES.retrieveNotFound })
+  })
+
+  it('무게 초과여도 개수 ≤ 150이면 통과한다(D16 — 오라클 무게 조건은 늘 거짓)', () => {
+    const carrier = { ...ROOMY, invCount: 150, weightCarried: maxWeight(ROOMY.context) + 1000 }
+    expect(checkBankRetrieveApply({ ...base, carrier })).toEqual({ ok: true, object: SWORD })
+  })
+})
+
+function plan(overrides: Partial<RetrieveAllPlan> = {}): RetrieveAllPlan {
+  return { taken: [], money: [], heavy: [], goldNow: [], found: 0, ...overrides }
+}
+
+describe('checkBankRetrieveAllApply — 받아 모두 결과(bank.c:566-580)', () => {
+  it('대상이 없으면 "보관품이 아무것도 없습니다."', () => {
+    expect(checkBankRetrieveAllApply(plan())).toEqual({
+      kind: 'reject',
+      message: BANK_MESSAGES.retrieveAllNothing,
+    })
+  })
+
+  it('대상이 전부 heavy면 "가지고 있는 물건이 너무 무거워 들 수가 없습니다.\\n"', () => {
+    expect(checkBankRetrieveAllApply(plan({ heavy: [SWORD], found: 1 }))).toEqual({
+      kind: 'reject',
+      message: BANK_MESSAGES.retrieveAllHeavy,
+    })
+  })
+
+  it('heavy와 건너뛴 물건만 있으면 heavy 문구 뒤 받은 것이 없어 끝난다 — 같은 거부다', () => {
+    expect(checkBankRetrieveAllApply(plan({ heavy: [SWORD], found: 2 }))).toEqual({
+      kind: 'reject',
+      message: BANK_MESSAGES.retrieveAllHeavy,
+    })
+  })
+
+  it('대상이 있었지만 전부 건너뛰었으면(OEVENT 등) 아무 문구 없이 끝난다(bank.c:578)', () => {
+    expect(checkBankRetrieveAllApply(plan({ found: 2 }))).toEqual({ kind: 'silent' })
+  })
+
+  it('받은 물건이나 금화가 있으면 적용한다(heavy가 섞여도)', () => {
+    expect(checkBankRetrieveAllApply(plan({ taken: [SWORD], found: 1 }))).toEqual({
+      kind: 'apply',
+    })
+    expect(
+      checkBankRetrieveAllApply(plan({ money: [SWORD], goldNow: [10], heavy: [BAG], found: 2 })),
+    ).toEqual({ kind: 'apply' })
   })
 })

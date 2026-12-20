@@ -1,10 +1,22 @@
 import type { ObjectInstance, ServerEvent } from 'shared'
-import { planStoreAll, type BankVault } from '../../bank/bankVault.js'
+import { planRetrieveAll, planStoreAll, type BankVault } from '../../bank/bankVault.js'
+import { carryState } from '../../items/carryState.js'
 import { resolveUnwornObjectById } from '../../items/carriedTargetResolver.js'
+import { OEVENT, ONEWEV } from '../../items/flags.js'
+import { takeSingleTransition } from '../../items/flagTransitions.js'
+import { insertAllById, insertById } from '../../items/inventoryOrder.js'
 import { F_ISSET, OHIDDN, OINVIS, OSCENE, PDINVI } from '../../world/hexFlags.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { BankHandlerDeps } from '../bankDeps.js'
-import { BANK_MESSAGES, checkBankStoreAllApply, checkBankStoreApply } from '../bankGates.js'
+import {
+  BANK_MESSAGES,
+  checkBankRetrieveAllApply,
+  checkBankRetrieveApply,
+  checkBankStoreAllApply,
+  checkBankStoreApply,
+} from '../bankGates.js'
+import { characterStatsEvent } from '../characterStatsEvent.js'
+import { toInventoryItemView } from '../inventoryView.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { isStorableObject, withoutObjects } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
@@ -12,12 +24,15 @@ import { notifyBankObservers } from './bankObservers.js'
 
 /**
  * 은행 보관물 적용 단계 — 비동기 보관 집합 읽기(`loadBankVault`) 뒤 라이브를 다시 해석해 상태를 바꾸고 결과를
- * 보낸다(bank-command-wiring 스펙 §3.5 보관 부분, D10).
+ * 보낸다(bank-command-wiring 스펙 §3.5, D10·D16).
  *
  * | 명령 | 등록·마킹 | 본인 이벤트 | 관찰 |
  * |---|---|---|---|
  * | 보관물(목록) | 없음 | `bank:list` | 없음 |
  * | 보관물 X·모두 | 인벤 제거 register 1회 → 물건마다 `markObjectDirty({...doc, owner: 은행})` | `inventory:removed`(물건마다) → `bank:result{store}` | `bank:observed` |
+ * | 받아 X | 인벤 삽입 register 1회 → `markObjectDirty({...doc, owner: 캐릭터})` | `inventory:added` → `bank:result{retrieve}` | `bank:observed` |
+ * | 받아 X(OEVENT·비ONEWEV) | `markObjectDeleted`만 | `bank:result{retrieve, vanished}` | `bank:observed` |
+ * | 받아 모두 | 인벤 삽입·금화 register 1회 → 물건 `markObjectDirty` → (금화) `markCharacterDirty` → 금화 물건 `markObjectDeleted` | `inventory:added`(물건마다) → (금화) `character:stats` → `bank:result{retrieve, failed?, goldNow?}` | `bank:observed`(받은 물건 이름이 있을 때) |
  *
  * - 소유 이동은 물건 문서 한 건의 owner 교체다. 같은 키의 옛 스냅샷은 저장 엔진의 키별 최신 교체가 밀어내므로
  *   꼬리 이동이 필요 없다. 금화가 바뀌지 않으므로 캐릭터를 마킹하지 않는다(캐릭터 문서는 소지품 배열을 저장하지
@@ -27,8 +42,18 @@ import { notifyBankObservers } from './bankObservers.js'
  * - owner를 바꾼 문서는 register **전에** 저장 스키마로 검증한다 — 마킹이 던져 등록과 영속이 어긋나지 않게 한다.
  * - 은신을 풀지 않는다(D17). 관찰 통지는 본인 결과 뒤다(오라클 print → broadcast_rom 순서).
  *
- * 인벤 삽입·정렬 호출이 필요해지면(받아, S13) 이 파일 안에만 둔다 — 병행 토픽 #137의 이름 변경 대응 지점이다.
- * 라우터 모듈을 import하지 않는다(순환 방지).
+ * - 받아의 마킹은 "더하는 쪽 먼저"(`shop-commands.md` 영속 순서, 팔아와 같다)다 — 물건 owner 교체 → 금화가
+ *   늘어난 캐릭터 → 금화 물건 툼스톤 순이다. 금화가 바뀌지 않는 받아는 캐릭터를 마킹하지 않는다.
+ *
+ * 인벤 삽입 호출(`insertById`·`insertAllById`)은 은행 쪽에서 이 파일 안에만 둔다 — 병행 토픽 #137의 이름 변경
+ * 대응 지점이다. 라우터 모듈을 import하지 않는다(순환 방지).
+ *
+ * ## 원본과 다른 점
+ * - 원본 `get_all_bank`는 받은 것이 금화뿐이면(`!strlen(str)`) `save_bank` 없이 끝난다(bank.c:578-580). 보관함
+ *   파일에는 금화 물건이 남은 채 소지금만 늘어 금화가 복제된다. 포트는 따르지 않는다 — 금화 물건을 툼스톤으로
+ *   지우고 캐릭터를 마킹한다. 이때 결과는 이름 없이(`items: []`) `goldNow`만 싣는다(원본은 금화 문구만 낸다).
+ * - 원본은 단일 받아의 이벤트 물건을 소지품에 넣었다가 지운다(bank.c:254-262). 포트는 소지품에 넣지 않고 툼스톤만
+ *   마킹한다 — 보이는 결과(받음 → 사라짐 문구, 관찰 통지)는 같다.
  */
 
 /** 적용 단계가 쓰는 deps 부분. */
@@ -41,7 +66,10 @@ export type BankVaultTradeDeps = Pick<
   | 'resolveCharacterName'
   | 'resolveActorFlags'
   | 'logger'
+  | 'now'
   | 'markObjectDirty'
+  | 'markObjectDeleted'
+  | 'markCharacterDirty'
 >
 
 /** 명령 장면 — 행위자와 거부가 반향할 상관 키. */
@@ -52,6 +80,7 @@ export interface BankVaultScene {
 
 /** 원문이 없는 저장 문서 검증 실패의 본인 안내 문구. */
 const STORE_INTERNAL_MESSAGE = '보관할 물건을 저장할 수 없습니다'
+const RETRIEVE_INTERNAL_MESSAGE = '받을 물건을 저장할 수 없습니다'
 
 function send(deps: BankVaultTradeDeps, scene: BankVaultScene, events: readonly ServerEvent[]) {
   for (const event of events) deps.sendToCharacter(scene.characterId, event)
@@ -164,4 +193,143 @@ function moveToVault(
   if (room !== undefined) {
     notifyBankObservers(deps, room, scene.characterId, { action: 'store', items: names })
   }
+}
+
+// ── 받아(bank.c `output_bank` :190-269, `get_all_bank` :484-588) ───────────────────────────────────────
+
+/** 받아 단일 지목 — 이름(+서수). */
+export interface BankRetrieveSelector {
+  readonly target: string
+  readonly ordinal?: number | undefined
+}
+
+/** owner를 이 캐릭터로 바꾼 문서. */
+function toCharacterOwned(object: ObjectInstance, characterId: string): ObjectInstance {
+  return { ...object, owner: { type: 'character', id: characterId } }
+}
+
+/** 관찰 통지 — 방이 해석될 때만(본인 결과 뒤, 오라클 print → broadcast_rom 순서). */
+function notifyRetrieve(deps: BankVaultTradeDeps, scene: BankVaultScene, names: string[]): void {
+  const room = deps.resolveRoom(scene.characterId)
+  if (room !== undefined) {
+    notifyBankObservers(deps, room, scene.characterId, { action: 'retrieve', items: names })
+  }
+}
+
+/**
+ * 받아 단일 적용 — 라이브 재해석 → 보관함 지목·개수 판정 → OPERMT 승격(`takeSingleTransition`, 오라클
+ * `get_perm_obj`) → OEVENT·비ONEWEV면 툼스톤 + `vanished`, 아니면 인벤 삽입 + owner 교체 마킹.
+ */
+export function applyRetrieve(
+  deps: BankVaultTradeDeps,
+  scene: BankVaultScene,
+  vault: BankVault,
+  selector: BankRetrieveSelector,
+): void {
+  const live = deps.liveRegistry.get(scene.characterId)
+  if (live === undefined) return
+  const observerFlags = deps.resolveActorFlags(scene.characterId)
+  const gate = checkBankRetrieveApply({
+    vault: vault.items,
+    target: selector.target,
+    ordinal: selector.ordinal,
+    observerFlags,
+    carrier: carryState(live, observerFlags),
+  })
+  if (!gate.ok) {
+    send(deps, scene, [ruleRejected(gate.message, scene.correlationId)])
+    return
+  }
+  const { object } = gate
+  const flags = takeSingleTransition(object.flags)
+  const names = [object.name]
+
+  // 오라클은 받은 뒤 바로 "\n%I%j 사라졌습니다."와 함께 지운다(bank.c:260-262) — 소지품을 거치지 않는다.
+  if (F_ISSET(flags, OEVENT) && !F_ISSET(flags, ONEWEV)) {
+    deps.markObjectDeleted(object._id)
+    send(deps, scene, [{ type: 'bank:result', action: 'retrieve', items: names, vanished: names }])
+    notifyRetrieve(deps, scene, names)
+    return
+  }
+
+  const doc = toCharacterOwned({ ...object, flags }, scene.characterId)
+  const context = { actorId: scene.characterId, roomId: live.character.currentRoom }
+  if (!isStorableObject(deps.logger, doc, context, '받아 문서 검증 실패')) {
+    send(deps, scene, [makeErrorEvent('internal', RETRIEVE_INTERNAL_MESSAGE, scene.correlationId)])
+    return
+  }
+  const inserted = insertById<ObjectInstance>(live.inventory, doc)
+  deps.liveRegistry.register({ ...live, inventory: inserted.inventory })
+  deps.markObjectDirty(doc)
+  send(deps, scene, [
+    { type: 'inventory:added', item: toInventoryItemView(doc), index: inserted.index },
+    { type: 'bank:result', action: 'retrieve', items: names },
+  ])
+  notifyRetrieve(deps, scene, names)
+}
+
+/**
+ * 받아 `모두`·`모든X` 적용 — 그 시점 라이브로 `planRetrieveAll` → 결과 판정 → 소유 이동·금화 가산.
+ *
+ * 금화 물건은 소지품에 넣지 않고 툼스톤으로 지운다. 결과 이름에는 소지품에 들어간 물건만 싣는다 — 오라클의 받은
+ * 목록 `str`도 금화 물건을 빼고 이어 붙인다(bank.c:549-559). 원본 금화 복제 버그는 따르지 않는다(파일 머리 참조).
+ */
+export function applyRetrieveAll(
+  deps: BankVaultTradeDeps,
+  scene: BankVaultScene,
+  vault: BankVault,
+  filter?: string,
+): void {
+  const live = deps.liveRegistry.get(scene.characterId)
+  if (live === undefined) return
+  const observerFlags = deps.resolveActorFlags(scene.characterId)
+  const plan = planRetrieveAll({
+    vault: vault.items,
+    observerFlags,
+    gold: live.character.gold,
+    carrier: carryState(live, observerFlags),
+    ...(filter === undefined ? {} : { filter }),
+  })
+  const gate = checkBankRetrieveAllApply(plan)
+  if (gate.kind === 'silent') return
+  if (gate.kind === 'reject') {
+    send(deps, scene, [ruleRejected(gate.message, scene.correlationId)])
+    return
+  }
+
+  const docs = plan.taken.map((object) => toCharacterOwned(object, scene.characterId))
+  const context = { actorId: scene.characterId, roomId: live.character.currentRoom }
+  if (!docs.every((doc) => isStorableObject(deps.logger, doc, context, '받아 문서 검증 실패'))) {
+    send(deps, scene, [makeErrorEvent('internal', RETRIEVE_INTERNAL_MESSAGE, scene.correlationId)])
+    return
+  }
+  const goldAfter = plan.goldNow.at(-1)
+  const character =
+    goldAfter === undefined ? live.character : { ...live.character, gold: goldAfter }
+  const inserted = insertAllById<ObjectInstance>(live.inventory, docs)
+
+  deps.liveRegistry.register({ ...live, character, inventory: inserted.inventory })
+  // 더하는 쪽(owner 교체 문서·금화가 는 캐릭터) 먼저, 빠지는 쪽(금화 물건 툼스톤, 꼬리 이동 seam) 나중 —
+  // 사이에서 중단되면 금화가 사라지지 않고 복제 쪽으로 남는다(save-policy #224 D8, 상점 팔아와 같은 순서).
+  for (const doc of docs) deps.markObjectDirty(doc)
+  if (goldAfter !== undefined) deps.markCharacterDirty(scene.characterId, character)
+  for (const object of plan.money) deps.markObjectDeleted(object._id)
+
+  const names = plan.taken.map((object) => object.name)
+  send(deps, scene, [
+    ...inserted.inserted.map(({ doc, index }): ServerEvent => ({
+      type: 'inventory:added',
+      item: toInventoryItemView(doc),
+      index,
+    })),
+    ...(goldAfter === undefined ? [] : [characterStatsEvent(character, deps.now())]),
+    {
+      type: 'bank:result',
+      action: 'retrieve',
+      items: names,
+      ...(plan.heavy.length > 0 ? { failed: true } : {}),
+      ...(plan.goldNow.length > 0 ? { goldNow: [...plan.goldNow] } : {}),
+    },
+  ])
+  notifyRetrieve(deps, scene, names)
 }

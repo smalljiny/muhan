@@ -615,6 +615,7 @@ describe('planRetrieveAll', () => {
       money: [],
       heavy: [],
       goldNow: [],
+      found: 1,
     })
   })
 
@@ -674,13 +675,28 @@ describe('planRetrieveAll', () => {
     expect(names(plan.taken)).toEqual(['장검'])
   })
 
-  it('대상이 없으면 모두 빈 배열이다', () => {
+  it('대상이 없으면 모두 빈 배열이고 found는 0이다', () => {
     expect(planRetrieveAll(retrieveInput())).toEqual({
       taken: [],
       money: [],
       heavy: [],
       goldNow: [],
+      found: 0,
     })
+  })
+
+  it('found는 대상 수다 — heavy·건너뛴 물건을 포함하고 제외 물건·이름 불일치는 세지 않는다(bank.c:509-519)', () => {
+    const carrier = { ...ROOMY, weightCarried: MAX - 5 }
+    const vault = [
+      held('a', { name: '장검', weight: 1 }),
+      held('b', { name: '장바위', weight: 10 }),
+      held('c', { name: '장부적', weight: 1, flags: flagsHex(OEVENT) }),
+      held('d', { name: '장면', flags: flagsHex(OSCENE) }),
+      held('e', { name: '방패', weight: 1 }),
+    ]
+
+    expect(planRetrieveAll(retrieveInput({ vault, carrier, filter: '장' })).found).toBe(3)
+    expect(planRetrieveAll(retrieveInput({ vault, carrier })).found).toBe(4)
   })
 
   it('입력을 변경하지 않는다', () => {

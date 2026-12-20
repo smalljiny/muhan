@@ -1,14 +1,21 @@
-import type { ObjectInstance, RoomNode } from 'shared'
-import { BANK_SLOT_LIMIT, type StoreAllPlan } from '../bank/bankVault.js'
+import {
+  canCarry,
+  matchTarget,
+  type CarrierState,
+  type ObjectInstance,
+  type RoomNode,
+  type WeightNode,
+} from 'shared'
+import { BANK_SLOT_LIMIT, type RetrieveAllPlan, type StoreAllPlan } from '../bank/bankVault.js'
 import { resolveUnwornObject } from '../items/carriedTargetResolver.js'
 import { hasFlag } from '../world/door.js'
-import { F_ISSET, OCONTN } from '../world/hexFlags.js'
+import { F_ISSET, OCONTN, OINVIS, PDINVI } from '../world/hexFlags.js'
 import { RBANK } from '../world/roomFlags.js'
 
 /**
  * 은행 금화 명령 3종(잔액·입금·출금)의 동기 판정 순서 — 오라클 bank.c `bank`(:102-126)·`deposit`
  * (:271-331)·`withdraw`(:333-387)를 명령별 순서 있는 규칙 배열로 옮긴다(bank-command-wiring 스펙 §3.6,
- * `shopGates.ts` 표 패턴). 보관물 목록·보관은 파일 끝에 동기 단계와 적용 단계(계좌 로드 뒤) 판정을 따로 둔다.
+ * `shopGates.ts` 표 패턴). 보관물 목록·보관·받아는 파일 끝에 동기 단계와 적용 단계(계좌 로드 뒤) 판정을 따로 둔다.
  *
  * 순서가 곧 계약이다. 첫 거부에서 멈추고 원문 문구를 돌려준다. 각 거부는 앞선 규칙을 모두 통과한 입력에서만
  * 나온다.
@@ -41,6 +48,12 @@ export const BANK_MESSAGES = {
   storeAllNothing: '당신은 보관시킬 물건을 아무것도 갖고 있지 않습니다.', // :465 — `모두` 보관한 것 없음
   /** :470 — `모두` 보관의 실패 안내. 서버는 `bank:result{failed: true}`로 싣고 클라이언트가 성공 문구 앞에 그린다. */
   storeAllFull: '더이상 물건을 보관시킬 수 없습니다.',
+  retrieveWhat: '은행으로부터 무엇을 받으시려고요?', // :219 — 받아 인자 없음
+  retrieveNotFound: '그 안에 그런것은 없어요.', // :236 — 보관함 지목 실패
+  retrieveCantCarry: '당신은 더이상 가질 수 없습니다.', // :242 — 개수 > 150
+  retrieveAllNothing: '보관품이 아무것도 없습니다.', // :571 — `모두` 받아 대상 없음
+  /** :576 — `모두` 받아 heavy 안내. 받은 것이 있으면 `bank:result{failed: true}`로 싣는다. */
+  retrieveAllHeavy: '가지고 있는 물건이 너무 무거워 들 수가 없습니다.\n',
 } as const
 
 /** 금화 명령 action. */
@@ -179,4 +192,80 @@ export function checkBankStoreApply(input: {
  */
 export function checkBankStoreAllApply(plan: StoreAllPlan): BankGateResult {
   return plan.stored.length === 0 ? reject(M.storeAllNothing) : PASS
+}
+
+// ── 받아(bank.c `output_bank` :190-269, `get_all_bank` :484-588) ────────────────────────────────────────
+
+/**
+ * 받아 동기 판정 — RBANK(:201) → 인자 없음(:218, `모두`·`모든X`가 아니고 이름도 없음). 오라클은 이 사이에
+ * 보관함을 읽지만 문구가 없어 순서에 영향이 없다.
+ */
+export function checkBankRetrievePrepare(input: {
+  readonly roomFlags: RoomNode['flags']
+  readonly target?: string | undefined
+  readonly all?: boolean | undefined
+}): BankGateResult {
+  if (!hasFlag(input.roomFlags, RBANK)) return reject(M.notBank)
+  if (input.all !== true && input.target === undefined) return reject(M.retrieveWhat)
+  return PASS
+}
+
+/** 받아 단일 적용 판정 입력. */
+export interface BankRetrieveApplyInput {
+  /** 보관함 순서의 보관 집합(`loadBankVault`의 `items`). */
+  readonly vault: readonly ObjectInstance[]
+  readonly target: string
+  readonly ordinal?: number | undefined
+  /** 행위자 P-flag hex — 지목 OINVIS 게이트(PDINVI)에 쓴다. */
+  readonly observerFlags: string
+  /** 받기 전 소지 상태 — 호출부가 `carryState(live, flags)`로 만든다. 개수만 본다. */
+  readonly carrier: CarrierState
+}
+
+/** 받아 단일 적용 판정 결과 — 지목한 보관 물건(입력 원소 참조)을 싣는다. */
+export type BankRetrieveApplyResult =
+  | { readonly ok: true; readonly object: ObjectInstance }
+  | { readonly ok: false; readonly message: string }
+
+/** 무게 0 노드 — 개수만 볼 때 `canCarry`의 무게 항을 늘리지 않는다(꺼내기 `take.ts`와 같은 방식). */
+const WEIGHTLESS_NODE: WeightNode = { weight: 0, weightless: false, contents: [] }
+
+/**
+ * 받아 단일 적용 판정 — 보관함 지목(:233-238) → 개수 > 150(:240-244) 순서다.
+ *
+ * - 지목은 오라클 `find_obj`(object.c:134) 그대로다 — 이름·서수, OINVIS는 PDINVI 관찰자만 후보이고 가시성 게이트를
+ *   매칭 **앞**에 걸어 서수 슬롯을 쓰지 않는다(꺼내기 `items/take.ts`와 같은 규칙). OHIDDN·OSCENE은 가리지 않는다.
+ * - 무게는 보지 않는다(D16). 보관함 object는 `read_obj`가 `parent_rom = 0`으로 읽어 `&& cnt_ptr->parent_rom`이
+ *   늘 거짓이다(files1.c:386). 개수는 `canCarry`의 무게 항을 0으로 만들어 150 상한(strict `>`)만 본다.
+ */
+export function checkBankRetrieveApply(input: BankRetrieveApplyInput): BankRetrieveApplyResult {
+  const seesInvisible = F_ISSET(input.observerFlags, PDINVI)
+  const visible = input.vault.filter((o) => seesInvisible || !F_ISSET(o.flags, OINVIS))
+  const object = matchTarget(visible, input.target, input.ordinal ?? 1)
+  if (object === undefined) return { ok: false, message: M.retrieveNotFound }
+  if (!canCarry({ ...input.carrier, weightCarried: 0 }, WEIGHTLESS_NODE, 'get')) {
+    return { ok: false, message: M.retrieveCantCarry }
+  }
+  return { ok: true, object }
+}
+
+/** `모두` 받아 결과 판정 — 적용·거부·무문구 종료. */
+export type BankRetrieveAllGateResult =
+  | { readonly kind: 'apply' }
+  | { readonly kind: 'reject'; readonly message: string }
+  | { readonly kind: 'silent' }
+
+/**
+ * `모두` 받아 결과 판정(bank.c:566-580, 위에서부터):
+ *  - 대상이 없다(`found == 0`) → "보관품이 아무것도 없습니다."
+ *  - 받은 물건도 금화도 없고 heavy가 있다 → heavy 안내. 오라클은 `heavy == found`면 여기서 끝나고, 아니면(건너뛴
+ *    물건이 섞임) 받은 이름이 없어(`!strlen(str)`) 끝난다 — 보이는 것은 같다.
+ *  - 받은 물건도 금화도 heavy도 없다(전부 OEVENT 등으로 건너뜀) → 아무 문구 없이 끝난다.
+ *  - 그 밖 → 적용. heavy가 섞이면 핸들러가 결과에 `failed: true`를 싣는다.
+ */
+export function checkBankRetrieveAllApply(plan: RetrieveAllPlan): BankRetrieveAllGateResult {
+  if (plan.found === 0) return { kind: 'reject', message: M.retrieveAllNothing }
+  if (plan.taken.length > 0 || plan.money.length > 0) return { kind: 'apply' }
+  if (plan.heavy.length > 0) return { kind: 'reject', message: M.retrieveAllHeavy }
+  return { kind: 'silent' }
 }

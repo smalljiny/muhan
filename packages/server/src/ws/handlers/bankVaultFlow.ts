@@ -1,29 +1,44 @@
-import type { BankCommand } from 'shared'
+import type { BankCommand, RoomNode } from 'shared'
 import { loadBankVault, type BankVault } from '../../bank/bankVault.js'
 import type { BankHandlerDeps } from '../bankDeps.js'
-import { checkBankListGates, checkBankStorePrepare } from '../bankGates.js'
+import {
+  checkBankListGates,
+  checkBankRetrievePrepare,
+  checkBankStorePrepare,
+} from '../bankGates.js'
 import { safeLogError } from '../isolate.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { BANK_INTERNAL_MESSAGE, type BankPrepared } from './bankGold.js'
 import { resolveLiveScope } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
-import { applyBankList, applyStore, applyStoreAll, type BankVaultScene } from './bankVaultTrade.js'
+import {
+  applyBankList,
+  applyRetrieve,
+  applyRetrieveAll,
+  applyStore,
+  applyStoreAll,
+  type BankVaultScene,
+} from './bankVaultTrade.js'
 
 /**
- * 은행 보관물 명령(목록·보관)의 동기 판정과 비동기 흐름(bank-command-wiring 스펙 §3.5 보관 부분, D3·D10·D11).
+ * 은행 보관물 명령(목록·보관·받아)의 동기 판정과 비동기 흐름(bank-command-wiring 스펙 §3.5, D3·D10·D11·D16).
  *
  * ## 세 단계
- * - 동기 단계(`prepareBankVault`): 라이브·방 해석 → 판정(목록은 RBANK, 보관은 RBANK → 미착용 소지품 지목).
+ * - 동기 단계(`prepareBankVault`): 라이브·방 해석 → 판정(목록은 RBANK, 보관은 RBANK → 미착용 소지품 지목,
+ *   받아는 RBANK → 인자 없음).
  *   거부는 `error{rule_rejected}`로 돌려주고 아무것도 바꾸지 않는다.
  * - 비동기 단계: `loadBankVault`(계좌 보장 + 저장소·objects 보류 스냅샷 겹치기). 명령마다 읽는다(세션 캐시 없음).
- * - 적용 단계(`bankVaultTrade.ts`): 라이브를 다시 해석해 slot·OCONTN 판정과 소유 이동을 하고 결과를 보낸다.
+ * - 적용 단계(`bankVaultTrade.ts`): 라이브를 다시 해석해 남은 판정(보관 slot·OCONTN, 받아 지목·개수)과 소유
+ *   이동을 하고 결과를 보낸다.
  *
  * 비동기·적용 단계가 던지면 error 로그를 남기고, 라이브가 있으면 `error{internal}`로 답한다(금화 흐름과 같은 대응).
  * 은신을 풀지 않는다(D17).
  */
 
-/** 보관물 명령 — 와이어 `item:bank`의 list·store. */
-export type BankVaultCommand = Extract<BankCommand, { action: 'list' | 'store' }>
+/** 보관물 명령 — 와이어 `item:bank`의 list·store·retrieve. */
+export type BankVaultCommand = Extract<BankCommand, { action: 'list' | 'store' | 'retrieve' }>
+
+type RetrieveCommand = Extract<BankCommand, { action: 'retrieve' }>
 
 /** 동기 단계 — 라이브·방 해석과 판정. 통과하면 레인에 넣을 비동기 작업을 돌려준다. 부수효과가 없다. */
 export function prepareBankVault(
@@ -44,6 +59,8 @@ export function prepareBankVault(
     }
   }
 
+  if (command.action === 'retrieve') return prepareRetrieve(deps, command, scene, scope.room.flags)
+
   const gate = checkBankStorePrepare({
     roomFlags: scope.room.flags,
     target: command.target,
@@ -58,6 +75,24 @@ export function prepareBankVault(
     object === undefined
       ? (vault: BankVault) => applyStoreAll(deps, scene, vault, command.target)
       : (vault: BankVault) => applyStore(deps, scene, vault, object._id)
+  return { ok: true, run: () => runVault(deps, command, scene, apply) }
+}
+
+/** 받아 동기 단계 — RBANK → 인자 없음. 통과하면 단일·`모두` 적용을 고른다. */
+function prepareRetrieve(
+  deps: BankHandlerDeps,
+  command: RetrieveCommand,
+  scene: BankVaultScene,
+  roomFlags: RoomNode['flags'],
+): BankPrepared {
+  const gate = checkBankRetrievePrepare({ roomFlags, target: command.target, all: command.all })
+  if (!gate.ok) return { ok: false, error: ruleRejected(gate.message, command.id) }
+  // 판정을 통과했으면 `모두`가 아닌 명령에는 이름이 있다.
+  const { target, ordinal } = command
+  const apply =
+    command.all !== true && target !== undefined
+      ? (vault: BankVault) => applyRetrieve(deps, scene, vault, { target, ordinal })
+      : (vault: BankVault) => applyRetrieveAll(deps, scene, vault, target)
   return { ok: true, run: () => runVault(deps, command, scene, apply) }
 }
 

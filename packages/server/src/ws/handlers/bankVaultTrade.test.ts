@@ -1,35 +1,30 @@
-import { describe, it, expect, vi } from 'vitest'
-import { serverEventSchema, type ObjectInstance, type ServerEvent } from 'shared'
-import { BANK_SLOT_LIMIT, type BankVault } from '../../bank/bankVault.js'
+import { describe, it, expect } from 'vitest'
+import { BANK_SLOT_LIMIT } from '../../bank/bankVault.js'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
-import { DirtyTracker } from '../../save/dirtyTracker.js'
-import { createMarkObjectDirty } from '../../save/markObjectDirty.js'
-import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { OEVENT } from '../../items/flags.js'
 import { F_SET, OCONTN, OHIDDN, OINVIS, OSCENE, PDINVI, PINVIS } from '../../world/hexFlags.js'
-import { createLiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
-import { RBANK } from '../../world/roomFlags.js'
-import { flagsHex, makeRoom, roomFlags } from '../../world/roomFixtures.testutil.js'
+import { flagsHex } from '../../world/roomFixtures.testutil.js'
 import { BANK_MESSAGES } from '../bankGates.js'
-import { createRoomBroadcast } from '../roomBroadcast.js'
+import { applyBankList, applyStore, applyStoreAll } from './bankVaultTrade.js'
 import {
-  applyBankList,
-  applyStore,
-  applyStoreAll,
-  type BankVaultTradeDeps,
-} from './bankVaultTrade.js'
+  BANK_ID,
+  CHAR_ID,
+  OBJECTS,
+  OBSERVER_ID,
+  SEER_ID,
+  filler,
+  ruleError,
+  scene,
+  setupTrade,
+  vaultOf,
+  type TradeSetupOptions,
+} from './bankVaultTrade.testutil.js'
 
 /**
- * 은행 보관물 적용 단계(bank-command-wiring 스펙 §3.5 보관 부분, D10) — 비동기 보관 집합 읽기 뒤 라이브를 다시
- * 해석해 인벤 제거 + `markObjectDirty`(owner 교체)로 소유를 옮긴다. 실 레지스트리·실 `DirtyTracker` 마킹·실 방
- * 송신기를 쓰고, 본인·관찰자 송신은 한 기록에 순서대로 남긴다.
+ * 은행 보관물 적용 단계(bank-command-wiring 스펙 §3.5, D10·D16) — 비동기 보관 집합 읽기 뒤 라이브를 다시
+ * 해석해 인벤 제거 + `markObjectDirty`(owner 교체)로 소유를 옮긴다. 받아 적용은
+ * `bankCommand.retrieveApply.test.ts`, 하네스는 `bankVaultTrade.testutil.ts`.
  */
-
-const CHAR_ID = 'char-1'
-const OBSERVER_ID = 'observer'
-const SEER_ID = 'seer'
-const BANK_ID = '650000000000000000000ba1'
-const OBJECTS = 'objects'
 
 const sword = makeObjectInstance({ _id: 'o-sword', name: '장검', keys: ['장검'] })
 const shield = makeObjectInstance({ _id: 'o-shield', name: '방패', keys: ['방패'] })
@@ -37,65 +32,8 @@ const bag = makeObjectInstance({ _id: 'o-bag', name: '보따리', flags: flagsHe
 const event = makeObjectInstance({ _id: 'o-event', name: '부적', flags: flagsHex(OEVENT) })
 const worn = makeObjectInstance({ _id: 'o-worn', name: '갑옷', equipped: true, slot: 0 })
 
-function vaultOf(items: readonly ObjectInstance[], created = false): BankVault {
-  return { bankAccountId: BANK_ID, created, items }
-}
-
-/** 보관 집합 n개 — 은행 소유 채움 물건. */
-function filler(n: number): ObjectInstance[] {
-  return Array.from({ length: n }, (_, i) =>
-    makeObjectInstance({ _id: `v-${String(i)}`, owner: { type: 'bank', id: BANK_ID } }),
-  )
-}
-
-function setup(options: { inventory?: ObjectInstance[]; flags?: Record<string, string> } = {}) {
-  const registry = createLiveCharacterRegistry()
-  registry.register({
-    character: makeCharacter({ _id: CHAR_ID, gold: 1000 }),
-    inventory: options.inventory ?? [sword, shield, worn],
-  })
-  const register = vi.spyOn(registry, 'register')
-  const room = makeRoom({
-    roomId: 1027,
-    flags: roomFlags(RBANK),
-    occupants: new Set([CHAR_ID, OBSERVER_ID, SEER_ID]),
-  })
-  const tracker = new DirtyTracker()
-  const markObjectDirty = vi.fn(createMarkObjectDirty((c, id, s) => tracker.markDirty(c, id, s)))
-  const log: { id: string; event: ServerEvent }[] = []
-  const sendToCharacter = vi.fn((id: string, e: ServerEvent) => {
-    expect(serverEventSchema.safeParse(e).success).toBe(true)
-    log.push({ id, event: e })
-  })
-  const logger = { error: vi.fn() }
-  const deps: BankVaultTradeDeps = {
-    liveRegistry: registry,
-    resolveRoom: (id) => (id === CHAR_ID ? room : undefined),
-    sendToCharacter,
-    sendToRoom: createRoomBroadcast({ sendToCharacter, logger }),
-    resolveCharacterName: (id) => (id === CHAR_ID ? '테스토스' : undefined),
-    resolveActorFlags: (id) => options.flags?.[id] ?? '',
-    logger,
-    markObjectDirty,
-  }
-  return {
-    deps,
-    registry,
-    register,
-    tracker,
-    markObjectDirty,
-    logger,
-    self: () => log.filter(({ id }) => id === CHAR_ID).map(({ event: e }) => e),
-    observed: () => log.filter(({ id }) => id !== CHAR_ID),
-    log,
-    inventoryIds: () => registry.get(CHAR_ID)?.inventory.map((o) => o._id),
-  }
-}
-
-const scene = { characterId: CHAR_ID, correlationId: 's1' }
-
-function ruleError(message: string): ServerEvent {
-  return { type: 'error', code: 'rule_rejected', message, correlationId: 's1' }
+function setup(options: Partial<TradeSetupOptions> = {}) {
+  return setupTrade({ inventory: [sword, shield, worn], ...options })
 }
 
 describe('applyBankList — 보관물(인자 없음)', () => {

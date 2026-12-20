@@ -240,6 +240,11 @@ export interface RetrieveAllPlan {
   readonly heavy: readonly ObjectInstance[]
   /** `money`의 각 항목을 더한 뒤의 소지금(오라클이 항목마다 문구를 낸다). */
   readonly goldNow: readonly number[]
+  /**
+   * 대상 수(오라클 `found`) — heavy·건너뛴 물건을 포함한다. "보관품이 아무것도 없습니다."(0)와 전부 건너뛴
+   * 무문구 종료(> 0, 받은 것·heavy 없음)를 가른다(bank.c:566-578).
+   */
+  readonly found: number
 }
 
 /** 자격(bank.c:506-508) + `모든X` 이름 필터. 포트는 제외를 먼저 하고 이름으로 거른다. */
@@ -289,8 +294,10 @@ export function planRetrieveAll(input: RetrieveAllInput): RetrieveAllPlan {
   const goldNow: number[] = []
   let carrier = input.carrier
   let gold = input.gold
+  let found = 0
   for (const object of input.vault) {
     if (!isRetrieveAllCandidate(object, input)) continue
+    found += 1
     if (!canCarry(carrier, toWeightNode(object), 'get')) {
       heavy.push(object)
       continue
@@ -307,5 +314,5 @@ export function planRetrieveAll(input: RetrieveAllInput): RetrieveAllPlan {
     }
     carrier = carryAfterRetrieve(carrier, object)
   }
-  return { taken, money, heavy, goldNow }
+  return { taken, money, heavy, goldNow, found }
 }

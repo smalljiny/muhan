@@ -26,14 +26,14 @@ import {
 } from './mongoSocketHarness.testutil.js'
 
 /**
- * 은행 명령 라이브 월드 통합 테스트(bank-command-wiring 스펙 §3.11 B1·B5·B6, 보관 쪽 B2·B3·B4, D10·D13) — 실 소켓·실 Mongo
+ * 은행 명령 라이브 월드 통합 테스트(bank-command-wiring 스펙 §3.11 B1·B5·B6, 보관·인출 쪽 B2·B3, 보관 B4, D10·D13) — 실 소켓·실 Mongo
  * 하네스(`mongoSocketHarness.testutil`)에 은행 입력(실제 `BankTransactionService` + 계좌 저장소 + 이 앱의
  * SaveEngine fence·보류 조회·원시 마킹)을 선택 인자로 얹는다. 명령은 프로덕션과 같은 조립 경로
  * (`buildApp` → `registerWebsocket` → `buildGameCommandDeps` → `item:bank`)를 탄다.
  *
  * SaveEngine은 FakeClock이라 주기 flush가 돌지 않는다 — 캐릭터 문서의 write-behind 영속은 오직
  * `shutdown()`이다. 은행 트랜잭션은 커밋 시점에 캐릭터·계좌 문서를 함께 쓰므로, `shutdown()`의 flush가
- * 그 결과를 옛 스냅샷으로 되돌리지 않는지도 같이 본다. 보관은 물건 owner를 write-behind 마킹으로 옮기므로
+ * 그 결과를 옛 스냅샷으로 되돌리지 않는지도 같이 본다. 보관·인출은 물건 owner를 write-behind 마킹으로 옮기므로
  * flush 전 재접속·크래시 모사·옛 스냅샷 경합을 DB와 진입 스냅샷으로 확인한다.
  */
 
@@ -131,6 +131,37 @@ describe('은행 금화 명령 → 트랜잭션·write-behind (실 소켓 · 실
     })
     await repos.objects.insert(sword)
     return sword
+  }
+
+  /** A 계좌(`A_BANK_ID`)와 그 계좌 소유 장검 1건을 저장소에 심는다. */
+  async function seedVaultSword(): Promise<void> {
+    await seedBank(A_BANK_ID, A, 0)
+    await repos.objects.insert(
+      makeObjectInstance({
+        _id: SWORD_ID,
+        name: '장검',
+        keys: ['장검'],
+        owner: { type: 'bank', id: A_BANK_ID },
+      }),
+    )
+  }
+
+  /** 장검을 받고 본인 결과 두 프레임을 확인한다. */
+  async function retrieveSword(
+    client: ReturnType<typeof connect>,
+    s: EnteredSession,
+  ): Promise<void> {
+    send(client, { type: 'item:bank', action: 'retrieve', target: '장검', id: 'r1' })
+    expect(await s.reader.next()).toMatchObject({
+      type: 'inventory:added',
+      item: { id: SWORD_ID },
+      index: 0,
+    })
+    expect(await s.reader.next()).toEqual({
+      type: 'bank:result',
+      action: 'retrieve',
+      items: ['장검'],
+    })
   }
 
   async function dbObjects(id: string): Promise<ObjectInstance[]> {
@@ -345,5 +376,52 @@ describe('은행 금화 명령 → 트랜잭션·write-behind (실 소켓 · 실
     const account = await dbBank(A)
     expect(docs).toHaveLength(1)
     expect(docs[0]?.owner).toEqual({ type: 'bank', id: account?._id })
+  })
+
+  it('B2 — 인출 뒤 flush 전에 재접속하면 인벤에 있고 보관물 목록에 없다', async () => {
+    await seedCharacter(A, A_ACCOUNT, BANK_ROOM)
+    await seedVaultSword()
+    const { h, client, s, url } = await enterA()
+    expect(snapshotIds(s.inventory)).toEqual([])
+
+    await retrieveSword(client, s)
+    await closeAndWaitForRelease(h, client, A, BANK_ROOM)
+    // flush 미실행 — owner=캐릭터 스냅샷은 보류 중이고 저장소는 아직 은행 소유다.
+    expect(h.saveEngine.peekPending('objects', SWORD_ID)).toMatchObject({
+      owner: { type: 'character', id: A },
+    })
+
+    const again = connect(url, A_COOKIE)
+    const re = await enterWorld(again, A)
+    expect(snapshotIds(re.inventory)).toEqual([SWORD_ID])
+    send(again, { type: 'item:bank', action: 'list', id: 'l1' })
+    expect(await re.reader.next()).toEqual({ type: 'bank:list', hasAccount: true, items: [] })
+  })
+
+  it('B3 — 인출 직후 엔진을 버리면(크래시 모사) DB의 물건은 은행 소유 한 건이다', async () => {
+    await seedCharacter(A, A_ACCOUNT, BANK_ROOM)
+    await seedVaultSword()
+    const { client, s } = await enterA()
+
+    await retrieveSword(client, s)
+
+    // shutdown 없이 DB를 읽는다 — write-behind 손실 모델대로 인출 전 상태 한 건이 남는다.
+    const docs = await dbObjects(SWORD_ID)
+    expect(docs).toHaveLength(1)
+    expect(docs[0]?.owner).toEqual({ type: 'bank', id: A_BANK_ID })
+  })
+
+  it('인출 뒤 shutdown()하면 DB owner는 캐릭터다', async () => {
+    await seedCharacter(A, A_ACCOUNT, BANK_ROOM)
+    await seedVaultSword()
+    const { h, client, s } = await enterA()
+
+    await retrieveSword(client, s)
+    await closeAndWaitForRelease(h, client, A, BANK_ROOM)
+    await h.saveEngine.shutdown()
+
+    const docs = await dbObjects(SWORD_ID)
+    expect(docs).toHaveLength(1)
+    expect(docs[0]?.owner).toEqual({ type: 'character', id: A })
   })
 })

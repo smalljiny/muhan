@@ -313,3 +313,20 @@ export function store(
     ? { type: 'item:bank', action: 'store', all: true, id }
     : { type: 'item:bank', action: 'store', all: true, target: target.target, id }
 }
+
+/** 받아 — 이름(+서수), `모두`(`all`, 선택 `모든X` 이름), 인자 없음(`undefined`). */
+export function retrieve(
+  target: string | { readonly all: true; readonly target?: string } | undefined,
+  ordinal?: number,
+  id = 'b1',
+): BankCommand {
+  if (target === undefined) return { type: 'item:bank', action: 'retrieve', id }
+  if (typeof target === 'string') {
+    return ordinal === undefined
+      ? { type: 'item:bank', action: 'retrieve', target, id }
+      : { type: 'item:bank', action: 'retrieve', target, ordinal, id }
+  }
+  return target.target === undefined
+    ? { type: 'item:bank', action: 'retrieve', all: true, id }
+    : { type: 'item:bank', action: 'retrieve', all: true, target: target.target, id }
+}

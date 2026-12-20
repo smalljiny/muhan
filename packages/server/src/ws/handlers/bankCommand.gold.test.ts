@@ -365,20 +365,3 @@ describe('은신·관찰', () => {
     expect(h.live().hidden).toEqual({ until: 10_000 })
   })
 })
-
-describe('물품 action — 서버 연결 전 임시 응답(S13이 걷어 낸다)', () => {
-  it.each([['retrieve', { type: 'item:bank', action: 'retrieve', all: true, id: 'i1' }]] as const)(
-    '%s는 error{unknown_type, correlationId}이고 레인·조회 0건',
-    async (_action, command) => {
-      const h = setupBank()
-      expect(h.run(command)).toEqual(
-        expect.objectContaining({ type: 'error', code: 'unknown_type', correlationId: 'i1' }),
-      )
-      await settle()
-      expect(h.submit).not.toHaveBeenCalled()
-      expect(h.sendToCharacter).not.toHaveBeenCalled()
-      expect(h.findByOwner).not.toHaveBeenCalled()
-      expect(h.ensureForOwner).not.toHaveBeenCalled()
-    },
-  )
-})
