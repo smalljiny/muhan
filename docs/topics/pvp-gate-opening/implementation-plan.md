@@ -201,22 +201,23 @@
 - **Done**: 442d9124f353d03e8feda30c53df699a47d51c63
 - **Commit**: `feat(client): PvP 공격·피격·관찰을 전투 요약 한 줄로 표시한다`
 
-### [ ] Story 6: 공격 질의의 EUC-KR 바이트 길이 헬퍼를 더한다
+### [x] Story 6: 공격 질의의 EUC-KR 바이트 길이 헬퍼를 더한다
 - **Type**: tdd
 - **Goal**: 원본 `strlen(cmnd->str[1]) < 2`(command5.c:79)의 바이트 의미를 재현하는 순수 함수 `eucKrByteLength(query)`를 더한다(스펙 §3.1, D3).
 - **Tasks**:
-  - [ ] T6.1 — Add eucKrByteLength tests for empty, ASCII, Hangul and mixed queries
+  - [x] T6.1 — Add eucKrByteLength tests for empty, ASCII, Hangul and mixed queries
     - 빈 문자열 0, ASCII 한 글자 1, 한글 한 글자 2, `a가` 3, 한자·전각 한 글자 2, 서로게이트 쌍(이모지 1자)은 코드 포인트 1개로 세어 2.
-  - [ ] T6.2 — Implement eucKrByteLength in world/eucKrByteLength.ts
+  - [x] T6.2 — Implement eucKrByteLength in world/eucKrByteLength.ts
     - 코드 포인트 단위 순회(`for…of`), ≤ 0x7F는 1, 그 밖은 2(KS X 1001 완성형 기준). 파일 머리말에 원본 근거와 "공격 대상 질의의 짧은 질의 판정 전용"을 적는다. `roomTargetResolvers.ts`는 고치지 않는다(P2).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/world/eucKrByteLength.test.ts` 통과
-  - [ ] 빈 문자열·ASCII 한 글자·한글 한 글자 세 경계 단언이 있다
-  - [ ] `git diff --name-only HEAD -- packages/server/src/world/roomTargetResolvers.ts` 출력이 비어 있다
-  - [ ] `pnpm --filter server type-check` 통과
-  - [ ] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
-  - [ ] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 `797` 이하다
-  - [ ] import 전용 6개 파일의 `git diff --name-only HEAD -- …`(Overview 공통 조건) 출력이 비어 있다
+  - [x] `pnpm --filter server exec vitest run src/world/eucKrByteLength.test.ts` 통과
+  - [x] 빈 문자열·ASCII 한 글자·한글 한 글자 세 경계 단언이 있다
+  - [x] `git diff --name-only HEAD -- packages/server/src/world/roomTargetResolvers.ts` 출력이 비어 있다
+  - [x] `pnpm --filter server type-check` 통과
+  - [x] `git diff --name-only -- legacy/muhan packages/port data/world` 출력이 비어 있다
+  - [x] `wc -l < packages/server/src/ws/liveWorldWiring.ts` 출력이 `797` 이하다
+  - [x] import 전용 6개 파일의 `git diff --name-only HEAD -- …`(Overview 공통 조건) 출력이 비어 있다
+- **Done**: a0995ede7b9b63408788d87676b9f443d303e122
 - **Commit**: `feat(server): 공격 질의의 EUC-KR 바이트 길이 헬퍼를 더한다`
 
 ### [ ] Story 7: PvP 공격 사망 통지 의존을 조립한다
