@@ -122,11 +122,11 @@ S1이 `PROTOCOL_VERSION`을 develop 값(41) + 1 = 42로 올린다. 이 토픽 �
   majority 잔고 조회를 더한다.
   ```
 
-### [ ] Story 4: 조정기 잔고 반환과 커밋 결과 불확실 판정
+### [x] Story 4: 조정기 잔고 반환과 커밋 결과 불확실 판정
 - **Type**: tdd
 - **Goal**: `BankGoldCoordinator.deposit/withdraw`가 `{ bankGold }`를 돌려주고, `UnknownTransactionCommitResult`를 fence가 열린 채 잔고 재조회로 커밋/abort 판정한다(스펙 §3.7, D9, 넘겨받은 T1). 조정 흐름(fence 키·예약·재마킹·release 순서)은 바꾸지 않는다(D1).
 - **Tasks**:
-  - [ ] T4.1 — Add unit tests for bankGold return and uncertain commit resolution
+  - [x] T4.1 — Add unit tests for bankGold return and uncertain commit resolution
     - `bank/bankGoldCoordinator.test.ts`에 더한다:
       - 성공 시 반환 `bankGold`가 서비스 값과 같다.
       - 트랜잭션 전 fence 안에서 `readBankGold`가 1회 불린다(호출 순서: open 대기 → readBankGold → 트랜잭션).
@@ -137,21 +137,22 @@ S1이 `PROTOCOL_VERSION`을 develop 값(41) + 1 = 42로 올린다. 이 토픽 �
       - 트랜잭션 전 `readBankGold` 실패 → 트랜잭션 0회, abort 반영, reject.
       - 다른 오류(라벨 없음)는 기존처럼 재조회 없이 abort 반영.
     - 재조회 대기는 주입한 `wait(ms)` seam으로 즉시 끝낸다.
-  - [ ] T4.2 — Extend coordinator property test with uncertain-commit generator
+  - [x] T4.2 — Extend coordinator property test with uncertain-commit generator
     - `bank/bankGoldCoordinator.property.test.ts`: 트랜잭션 래퍼가 무작위로 "실제 커밋 후 불확실 오류" 또는 "abort 후 불확실 오류"를 내게 하는 생성기를 더하고, 기존 금화 합 보존 불변식(캐릭터 + 은행 = 초기 합)을 다시 확인한다. 생성기가 두 경우를 모두 만들었음을 세는 비-vacuity 단언을 둔다.
-  - [ ] T4.3 — Implement bankGold return and uncertain commit resolution in runFenced
+  - [x] T4.3 — Implement bankGold return and uncertain commit resolution in runFenced
     - deps의 `transactions` Pick에 `readBankGold`를 더하고, `wait?: (ms: number) => Promise<void>`(기본 `setTimeout` 기반)를 더한다.
     - `runFenced`는 open 대기 → `before = await readBankGold` → 트랜잭션. 불확실 오류면 `readBankGold`를 최대 3회(대기 50·100·200ms) 다시 읽어 판정한다. 커밋이면 `onCommit`, 아니면 `onAbort`, 그 뒤 `release()`는 기존처럼 같은 동기 블록의 finally에서 한다.
     - 판정 불가 시 핸들러가 `error{internal}`로 바꿀 수 있게 전용 오류 `BankCommitUnknownError`를 export해 던진다.
     - 모듈 머리말 "알려진 한계 — 커밋 결과 불확실" 절을 새 판정 규칙으로 바꾼다.
-  - [ ] T4.4 — Update coordinator testutil to wire readBankGold from the real service
+  - [x] T4.4 — Update coordinator testutil to wire readBankGold from the real service
     - `bank/bankGoldCoordinator.testutil.ts`의 `transactions`에 `readBankGold`를 싣는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/bank/bankGoldCoordinator` 통과(단위·통합·property — 반환값, 불확실 커밋/abort/판정 불가, fence 유지, 비-vacuity)
-  - [ ] `grep -n 'UnknownTransactionCommitResult' packages/server/src/bank/bankGoldCoordinator.ts`가 판정 코드 줄을 출력하고, `grep -n '#275' packages/server/src/bank/bankGoldCoordinator.ts`가 exit 1(넘긴 한계 문구 해소)
-  - [ ] fence 등록·예약 차감·재마킹·release 순서를 단언하던 기존 테스트가 유지된다: `git diff -- packages/server/src/bank/bankGoldCoordinator.test.ts`에 `-  it(`로 시작하는 삭제 줄이 없다
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
-  - [ ] 공통 가드
+  - [x] `pnpm --filter server exec vitest run src/bank/bankGoldCoordinator` 통과(단위·통합·property — 반환값, 불확실 커밋/abort/판정 불가, fence 유지, 비-vacuity)
+  - [x] `grep -n 'UnknownTransactionCommitResult' packages/server/src/bank/bankGoldCoordinator.ts`가 판정 코드 줄을 출력하고, `grep -n '#275' packages/server/src/bank/bankGoldCoordinator.ts`가 exit 1(넘긴 한계 문구 해소)
+  - [x] fence 등록·예약 차감·재마킹·release 순서를 단언하던 기존 테스트가 유지된다: `git diff -- packages/server/src/bank/bankGoldCoordinator.test.ts`에 `-  it(`로 시작하는 삭제 줄이 없다
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] 공통 가드
+- **Done**: be5fe2ea1ae94b9f4f39022c1728b53c11c57e80
 - **Commit**: `feat(server): 은행 커밋 결과가 불확실하면 잔고를 다시 읽어 판정한다`
   ```
   fence 안에서 트랜잭션 전 잔고를 읽어 두고, 커밋 결과 불확실 오류면
