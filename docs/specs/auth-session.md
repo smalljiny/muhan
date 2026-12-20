@@ -53,7 +53,7 @@
 
 ### 세션 FSM (`packages/server/src/ws/fsm/sessionFsm.ts`·`sessionModel.ts`·`sessionDeciders.ts`)
 
-`ConnectionState` enum(`characterSelect`/`create`/`command`) + `Record<ConnectionState, StateHandler>` 핸들러 맵이 `io->fn`을 대체한다. 파일 경계는 상태 모델(`ConnectionState`·상수·progress·context 타입) `sessionModel.ts`, 1층 decider와 생성 스키마 `sessionDeciders.ts`, 2·3층 `sessionFsm.ts`다. 의존은 `sessionModel` ← `sessionDeciders` ← `sessionFsm` 한 방향이고, 외부 import 경로는 `sessionFsm.ts`의 재내보내기로 그대로 유지한다. 3층 구조:
+`ConnectionState` enum(`characterSelect`/`create`/`command`) + `Record<ConnectionState, StateHandler>` 핸들러 맵이 `io->fn`을 대체한다. 파일 경계는 상태 모델(`ConnectionState`·상수·progress·context 타입) `sessionModel.ts`, 1층 decider와 생성 스키마 `sessionDeciders.ts`, 2·3층 `sessionFsm.ts`다. 의존은 `sessionModel` ← `sessionDeciders` ← `sessionFsm` 한 방향이고, 외부 import 경로는 `sessionFsm.ts`의 재내보내기로 그대로 유지한다(파일 안에서 쓰는 곳이 없어진 결정 타입 4개는 재내보내기 specifier에 `@public` JSDoc을 달아 knip 미사용 export 검사에서 뺀다). 3층 구조:
 
 - **1층 순수 decider** (`sessionDeciders.ts`) — `decideCharacterSelectInput(frame)`·`decideCreateInput(progress, frame)`. 포트·emit·소켓 없이 (상태 기준) 프레임→결정만 계산한다. `clientCommandSchema.safeParse` + variant narrow로만 판별하고 필드를 hand-parse하지 않는다(우회 표면 재도입 금지). plain-data로 단위 테스트한다.
 - **2층 StateHandler** (`sessionFsm.ts`) — `onEnter`(prompt 발생)·`handleInput`(포트 호출 후 다음 상태 반환)·선택 `onExit`. 이벤트는 주입 `emit` 콜백으로만 내보낸다(소켓 직접 접근 금지).

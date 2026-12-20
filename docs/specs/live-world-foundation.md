@@ -220,3 +220,15 @@ fan-out 대상 결정은 `createRoomChannelAdapter`(발화자 현재 방의 occu
 - 선행: [`movement-rooms.md`](movement-rooms.md), [`runtime-foundation.md`](runtime-foundation.md), [`session-lifecycle.md`](session-lifecycle.md), [`freechat-permission-seam.md`](freechat-permission-seam.md), [`transport-protocol.md`](transport-protocol.md), [`persistence.md`](persistence.md), [`save-policy.md`](save-policy.md)
 - 파생: [`name-matching.md`](name-matching.md)(방 스코프 이름 리졸버 — 본 팩토리가 연결)
 - 후속: 규칙 명령 연결(#106), 소셜·채널 전역 fan-out(#37), 프론트엔드 월드뷰(#60)
+
+## Decisions
+
+| Decision | Rationale |
+|---|---|
+| `liveWorldWiring` 분할 단위: 묶음 계약(타입)과 진입 전투상태 래퍼 두 개만 뺀다. 전투 명령·사망 seam·tick 조립은 팩토리에 둔다 | 두 단위는 팩토리 지역 변수를 거의 읽지 않아 옮겨도 조립 순서를 건드리지 않는다. 묶음 분리는 `tickHandlerWiring.ts`와의 순환 경고도 없앤다. 사망 seam·전투 명령 근처는 인스턴스 공유(#3)가 촘촘해 옮길 이득보다 위험이 크다 |
+| 래퍼 위치: 새 파일이 아니라 `ws/liveEntryWiring.ts`의 `wrapLiveEntryWithCombat`에 둔다 | 진입 코어 조립(`assembleLiveEntry`)과 같은 책임(진입 seam 조립)이다. `release` 정리 대상은 `releaseStores` 배열로 받아 순서를 호출부가 정한다 |
+| 상점 잔여분: 묶음 필드 `objectTemplates?`는 묶음 타입과 함께 두고, 빈 인덱스 기본값과 산출 필드는 팩토리에 남긴다 | 남은 상점 코드는 약 20줄이고 `resolveRoomById`는 공용 리졸버라 상점 모듈이 가지면 책임이 어긋난다. 상점·상인 deps 조립은 이미 `shopDeps.ts`·`merchantDeps.ts`·`commandRegistryDeps.ts`에 있다 |
+| `sessionFsm` 분할 기준: 3층 구조를 따라 모델(`sessionModel.ts`) / 1층 decider(`sessionDeciders.ts`) / 2·3층(`sessionFsm.ts`)으로 나눈다 | 1층은 포트·emit·소켓이 없는 순수 함수라 파일 경계로 그 규칙을 강제할 수 있다. 2층과 3층은 `stateHandlers`를 함께 써 더 나누지 않는다 |
+| 모델을 맨 아래에: `ConnectionState`·상수·progress·context 타입을 `sessionModel.ts`에 모으고, 이 모듈은 다른 FSM 모듈을 import하지 않는다 | `tsPreCompilationDeps: true`라 타입 전용 import도 순환으로 잡힌다. 모델이 바닥에 있으면 그래프가 단방향이 된다 |
+| 기존 import 경로: `sessionFsm.ts`·`liveWorldWiring.ts`가 옮긴 것을 다시 내보내고, 가져다 쓰는 곳은 그대로 둔다(`tickHandlerWiring.ts`만 순환을 끊으려고 새 모듈을 직접 참조) | `liveWorldEntry.ts`·`roomChannelPortAssembly.ts` 재내보내기 선례다. 테스트 파일을 바꾸지 않은 채 통과하는 것이 동작 불변의 증거가 된다 |
+| 모듈 이름: `ws/liveWorldWiringBundle.ts`, `ws/fsm/sessionModel.ts`, `ws/fsm/sessionDeciders.ts` | 서버에 `*Types.ts` 관례가 없고, 내용(묶음 계약, 상태 모델, decider)을 그대로 적는 기존 이름 방식을 따른다 |
