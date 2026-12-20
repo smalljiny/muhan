@@ -29,26 +29,27 @@ D8(병합 전 CI 재발 시 이슈 #323에 카운터 이름·run id 기록)은 �
 
 ## Story List
 
-### [ ] Story 1: FC_SEED 해석 헬퍼 추가
+### [x] Story 1: FC_SEED 해석 헬퍼 추가
 - **Type**: tdd
 - **Goal**: 두 은행 property 테스트가 같이 쓸 seed 해석 함수를 `bank/bankGoldCoordinator.testutil.ts`에 단위 테스트와 함께 둔다(D2·D3).
 - **Tasks**:
-  - [ ] T1.1 — Write failing unit tests for resolvePropertySeed
+  - [x] T1.1 — Write failing unit tests for resolvePropertySeed
     - 새 파일 `packages/server/src/bank/bankGoldCoordinator.testutil.test.ts`(선례: `src/util/clock.testutil.test.ts`).
     - 시그니처: `resolvePropertySeed(raw: string | undefined = process.env.FC_SEED, random: () => number = Math.random): number`.
     - 케이스: `'1095'` → 1095, `'-7'` → -7, `'0'` → 0; `undefined`·`''`·`'abc'`·`'1.5'`·`' 12'`·`'1e3'`·`'99999999999999999999'`(안전 정수 밖) → 주입한 `random`으로 만든 값; 무작위 값은 `Number.isInteger`이고 32비트 부호 있는 정수 범위(`-2**31 ≤ x < 2**31`)이며 `random`이 0과 0.9999…일 때 양 끝이 범위 안.
     - 기본 인자 경로(`process.env.FC_SEED`)는 `vi.stubEnv('FC_SEED', '42')` → 42로 한 번 확인하고 `vi.unstubAllEnvs()`로 정리한다.
-  - [ ] T1.2 — Implement resolvePropertySeed in bankGoldCoordinator.testutil.ts
+  - [x] T1.2 — Implement resolvePropertySeed in bankGoldCoordinator.testutil.ts
     - 정수 문자열 판정은 `/^-?\d+$/` + `Number.isSafeInteger`. 통과하면 그 값, 아니면 `Math.floor(random() * 2 ** 32) - 2 ** 31`.
     - JSDoc에 용도(로컬 재현용 `FC_SEED`, 스펙 D2·D3), "정수 문자열이 아니면 무작위"를 적는다. 모듈 머리말 주석의 소비자 목록에 vault property를 더한다.
-  - [ ] T1.3 — Run server type-check, lint, and the new unit test
+  - [x] T1.3 — Run server type-check, lint, and the new unit test
 - **Completion Criteria**:
-  - [ ] T1.1 테스트를 구현 전에 실행해 실패(RED)를 확인했다 — `pnpm --filter server exec vitest run src/bank/bankGoldCoordinator.testutil.test.ts`가 구현 전 실패, 구현 뒤 통과
-  - [ ] `grep -n 'export function resolvePropertySeed' packages/server/src/bank/bankGoldCoordinator.testutil.ts`가 1줄을 출력한다
-  - [ ] `pnpm --filter server type-check`와 `pnpm --filter server lint`가 exit 0
-  - [ ] 기존 두 property 테스트는 아직 바뀌지 않았다 — `git diff --exit-code --name-only HEAD -- packages/server/src/bank/bankGoldCoordinator.property.test.ts packages/server/src/bank/bankVault.property.test.ts`가 exit 0, 출력 없음
-  - [ ] 공통 지침의 제품 코드 diff 0 명령이 exit 0, 출력 없음
-  - [ ] `git diff -U0 packages/server/src/bank/bankGoldCoordinator.testutil.ts`의 hunk가 헬퍼 추가·머리말 주석 줄뿐이다(전체 포맷 변경 없음)
+  - [x] T1.1 테스트를 구현 전에 실행해 실패(RED)를 확인했다 — `pnpm --filter server exec vitest run src/bank/bankGoldCoordinator.testutil.test.ts`가 구현 전 실패, 구현 뒤 통과
+  - [x] `grep -n 'export function resolvePropertySeed' packages/server/src/bank/bankGoldCoordinator.testutil.ts`가 1줄을 출력한다
+  - [x] `pnpm --filter server type-check`와 `pnpm --filter server lint`가 exit 0
+  - [x] 기존 두 property 테스트는 아직 바뀌지 않았다 — `git diff --exit-code --name-only HEAD -- packages/server/src/bank/bankGoldCoordinator.property.test.ts packages/server/src/bank/bankVault.property.test.ts`가 exit 0, 출력 없음
+  - [x] 공통 지침의 제품 코드 diff 0 명령이 exit 0, 출력 없음
+  - [x] `git diff -U0 packages/server/src/bank/bankGoldCoordinator.testutil.ts`의 hunk가 헬퍼 추가·머리말 주석 줄뿐이다(전체 포맷 변경 없음)
+- **Done**: bd07201a2b94770192ec7e809ad962e2776481ed
 - **Commit**: `test(server): 은행 property 테스트 seed 해석 헬퍼를 추가한다`
   ```
   FC_SEED가 정수 문자열이면 그 값, 아니면 32비트 무작위 seed를 돌려준다.
