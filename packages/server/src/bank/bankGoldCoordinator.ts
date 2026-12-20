@@ -35,14 +35,37 @@ import {
  * 객체 참조를 잡아 두지 않고 판정·공급·반영 시점마다 `resolveBase`로 다시 고른다. fence 중 세션이
  * release되면 라이브가 사라지고 release 마킹(보류 스냅샷)이 기준 문서가 된다.
  *
- * ## 알려진 한계 — 커밋 결과 불확실
- * `withTransaction`이 `UnknownTransactionCommitResult` 재시도 상한을 넘겨 던진 오류는 실제로는
- * 커밋됐을 수 있다. 조정기는 이를 다른 오류와 같이 abort로 반영하므로(입금 환불·출금 무반영) 그때는
- * 캐릭터·은행 금화 합이 amt만큼 어긋날 수 있다. 은행 명령을 붙이는 쪽(#275)이 이 오류의 처리
- * (재조회·운영 로그)를 정한다.
+ * ## 커밋 결과 불확실 판정(bank-command-wiring D9)
+ * open 대기 뒤 트랜잭션 전에 fence 안에서 은행 잔고 `before`를 읽어 둔다(읽기 실패는 abort 반영).
+ * `withTransaction`이 `UnknownTransactionCommitResult` 라벨 오류를 던지면 실제로는 커밋됐을 수 있으므로
+ * 바로 abort로 반영하지 않고, **fence가 열린 채로** 잔고를 최대 3회(대기 50·100·200ms) 다시 읽는다.
+ * 은행 계좌는 이 트랜잭션이 유일한 writer이고 fence가 같은 계좌의 다른 작업을 막으므로 관측값은
+ * `before`(abort) 또는 `before ± amt`(커밋)다. 커밋이면 커밋 반영 후 관측 잔고를 돌려주고, abort면
+ * abort 반영 후 원래 오류로 reject한다. 둘 다 아니거나 읽기가 모두 실패하면 abort로 반영하고
+ * `logger.error`(캐릭터·계좌·방향·amt·before·관측값)를 남긴 뒤 `BankCommitUnknownError`로 reject한다
+ * — 이때는 캐릭터·은행 금화 합이 amt만큼 어긋났을 수 있어 운영 대사가 필요하다.
+ *
+ * 라벨 없는 오류는 재조회 없이 abort로 반영한다. 트랜잭션 서비스가 커밋 뒤에 던질 수 있는 방어 분기
+ * (`committedBankGold` — 드라이버 계약 위반으로 은행 잔고가 비어 있음)도 라벨이 없어 abort로 반영되므로,
+ * 그 분기가 실제로 나면 커밋된 이동을 되돌려 반영(입금 환불·출금 무반영)하게 된다(입금이면 금화 복제).
+ * 드라이버 계약상 일어나지 않는 경로라 판정 대상에 넣지 않는다.
  *
  * 이 모듈은 프로덕션 인스턴스를 만들지 않는다(D14) — 조립은 은행 명령을 붙이는 쪽이 맡는다.
  */
+
+/**
+ * 커밋 결과 불확실 오류를 잔고 재조회로도 판정하지 못했을 때 던진다(D9). abort로 반영한 뒤이며,
+ * 호출자는 사용자에게 내부 오류로 알린다. 원래 드라이버 오류는 `cause`에 담는다.
+ */
+export class BankCommitUnknownError extends Error {
+  constructor(characterId: string, bankAccountId: string, cause: unknown) {
+    super(
+      `은행 트랜잭션 커밋 결과를 판정하지 못했습니다: characters/${characterId}, bankAccounts/${bankAccountId}`,
+      { cause },
+    )
+    this.name = 'BankCommitUnknownError'
+  }
+}
 
 /** 같은 캐릭터에 은행 작업이 이미 진행 중일 때 던진다(D11 — fence 집합이 진행 여부의 단일 출처). */
 export class BankOperationInProgressError extends Error {
@@ -69,17 +92,46 @@ export interface BankGoldCoordinatorDeps {
   readonly peekPendingCharacter: (id: string) => unknown
   readonly markCharacterDirty: MarkCharacterDirty
   readonly rebaseCharacterSnapshotGold: RebaseCharacterSnapshotGold
-  /**
-   * 트랜잭션 서비스의 입출금. 반환값(`{ bankGold }`)은 아직 쓰지 않으므로 `Promise<unknown>`으로
-   * 받는다 — 반환값 전달은 S4가 붙인다.
-   */
-  readonly transactions: {
-    readonly [K in 'deposit' | 'withdraw']: (
-      ...args: Parameters<BankTransactionService[K]>
-    ) => Promise<unknown>
-  }
-  /** 보류 스냅샷에 환불·크레딧을 반영하지 못했을 때 error를 남긴다(console 금지). */
+  /** 트랜잭션 서비스의 입출금과 커밋 결과 판정용 잔고 조회. */
+  readonly transactions: Pick<BankTransactionService, 'deposit' | 'withdraw' | 'readBankGold'>
+  /** 보류 스냅샷 반영 실패·커밋 결과 판정 불가 때 error를 남긴다(console 금지). */
   readonly logger: RebaseLogger
+  /** 커밋 결과 재조회 사이 대기(테스트 seam). 기본은 `setTimeout` 기반. */
+  readonly wait?: (ms: number) => Promise<void>
+}
+
+/** 입출금 결과 — 커밋 뒤 은행 잔고. */
+export interface BankGoldResult {
+  readonly bankGold: number
+}
+
+/** 드라이버가 커밋 결과를 모를 때 붙이는 오류 라벨. */
+const UNKNOWN_COMMIT_LABEL = 'UnknownTransactionCommitResult'
+
+/** 커밋 결과 재조회 대기(ms) — 길이가 곧 최대 재조회 횟수다. */
+const RECHECK_DELAYS_MS: readonly number[] = [50, 100, 200]
+
+const defaultWait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** 오류가 `UnknownTransactionCommitResult` 라벨을 가졌는지(드라이버 `hasErrorLabel`). */
+function isCommitResultUnknown(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  const hasErrorLabel = (error as { hasErrorLabel?: unknown }).hasErrorLabel
+  return (
+    typeof hasErrorLabel === 'function' &&
+    (hasErrorLabel as (label: string) => unknown).call(error, UNKNOWN_COMMIT_LABEL) === true
+  )
+}
+
+/** runFenced가 판정·로그에 쓰는 작업 정보. */
+interface FencedOp {
+  readonly characterId: string
+  readonly bankAccountId: string
+  readonly direction: 'deposit' | 'withdraw'
+  readonly amount: number
+  readonly transact: () => Promise<BankGoldResult>
+  readonly onCommit: () => void
+  readonly onAbort: () => void
 }
 
 /** 한 시점의 기준 문서(§3.4 표의 세 행). */
@@ -95,37 +147,11 @@ function readSnapshotGold(pending: unknown): number | undefined {
   return typeof gold === 'number' ? gold : undefined
 }
 
-/**
- * 비동기 구간 공통 골격 — open 대기 → 트랜잭션 → 커밋/abort 반영 → `release()`.
- * 반영과 release는 같은 동기 블록에서 일어난다(D9): 트랜잭션 await가 끝난 뒤 반영 함수가 돌고, 이어서
- * finally가 await 없이 release한다. `try/finally`로 예상 밖 예외에도 abort 반영과 release를 보장한다.
- */
-async function runFenced(
-  opened: Promise<FenceHandle>,
-  transact: () => Promise<unknown>,
-  onCommit: () => void,
-  onAbort: () => void,
-): Promise<void> {
-  let handle: FenceHandle | undefined
-  let committed = false
-  try {
-    handle = await opened
-    await transact()
-    committed = true
-    onCommit()
-  } catch (error) {
-    if (!committed) onAbort()
-    throw error
-  } finally {
-    handle?.release()
-  }
-}
-
 export class BankGoldCoordinator {
   constructor(private readonly deps: BankGoldCoordinatorDeps) {}
 
   /** 입금(캐릭터 → 은행). 첫 await 전 실패는 동기 throw, 이후는 reject. */
-  deposit(characterId: string, bankAccountId: string, amount: number): Promise<void> {
+  deposit(characterId: string, bankAccountId: string, amount: number): Promise<BankGoldResult> {
     const live = this.assertPreconditions(characterId, bankAccountId, amount)
     // (a) 라이브 판정 — DB를 보지 않는다(H2). (a)~(c)는 한 동기 블록이라 판정이 예약까지 유효하다.
     if (live.character.gold < amount) {
@@ -136,34 +162,113 @@ export class BankGoldCoordinator {
     // (c) 예약 — fence 등록 뒤라 "예약은 됐는데 fence가 없는" 상태가 없다(D17). 마킹은 하지 않는다 —
     // 커밋이면 해제 직전 재마킹이, abort면 환불 재마킹이 영속을 맡는다.
     this.registerLiveGold(live, -amount)
-    return runFenced(
-      opened,
-      () =>
+    return this.runFenced(opened, {
+      characterId,
+      bankAccountId,
+      direction: 'deposit',
+      amount,
+      transact: () =>
         this.deps.transactions.deposit(characterId, bankAccountId, amount, () =>
           this.requireBaseGold(characterId),
         ),
-      () => this.remarkLiveBase(characterId),
-      () => this.applyToBase(characterId, amount, 'deposit-refund'),
-    )
+      onCommit: () => this.remarkLiveBase(characterId),
+      onAbort: () => this.applyToBase(characterId, amount, 'deposit-refund'),
+    })
   }
 
   /** 출금(은행 → 캐릭터). 첫 await 전 실패는 동기 throw, 이후는 reject. */
-  withdraw(characterId: string, bankAccountId: string, amount: number): Promise<void> {
+  withdraw(characterId: string, bankAccountId: string, amount: number): Promise<BankGoldResult> {
     this.assertPreconditions(characterId, bankAccountId, amount)
     // 라이브 금화는 커밋 전까지 바꾸지 않는다 — 커밋 전 크레딧을 쓰게 두지 않는다(D6).
     const opened = this.openFence(characterId, bankAccountId)
-    return runFenced(
-      opened,
-      () =>
+    return this.runFenced(opened, {
+      characterId,
+      bankAccountId,
+      direction: 'withdraw',
+      amount,
+      transact: () =>
         this.deps.transactions.withdraw(
           characterId,
           bankAccountId,
           amount,
           () => this.requireBaseGold(characterId) + amount,
         ),
-      () => this.applyToBase(characterId, amount, 'withdraw-credit'),
-      () => this.remarkLiveBase(characterId),
+      onCommit: () => this.applyToBase(characterId, amount, 'withdraw-credit'),
+      onAbort: () => this.remarkLiveBase(characterId),
+    })
+  }
+
+  /**
+   * 비동기 구간 공통 골격 — open 대기 → 잔고 `before` 조회 → 트랜잭션 → (불확실이면 재조회 판정) →
+   * 커밋/abort 반영 → `release()`. 반영과 release는 같은 동기 블록에서 일어난다(#43 D9): 마지막 await가
+   * 끝난 뒤 반영 함수가 돌고, 이어서 finally가 await 없이 release한다. 재조회 동안에는 fence가 열려 있다.
+   * `try/finally`로 예상 밖 예외에도 abort 반영과 release를 보장한다.
+   */
+  private async runFenced(opened: Promise<FenceHandle>, op: FencedOp): Promise<BankGoldResult> {
+    let handle: FenceHandle | undefined
+    let committed = false
+    try {
+      handle = await opened
+      const before = await this.deps.transactions.readBankGold(op.bankAccountId)
+      let result: BankGoldResult
+      try {
+        result = await op.transact()
+      } catch (error) {
+        // 라벨 없는 오류(커밋 뒤 방어 분기 포함 — 머리말 참고)는 그대로 abort로 반영한다.
+        if (!isCommitResultUnknown(error)) throw error
+        result = await this.resolveUnknownCommit(op, before, error)
+      }
+      committed = true
+      op.onCommit()
+      return result
+    } catch (error) {
+      if (!committed) op.onAbort()
+      throw error
+    } finally {
+      handle?.release()
+    }
+  }
+
+  /**
+   * 커밋 결과 불확실 판정(D9) — 잔고를 다시 읽어 `before ± amt`면 커밋(관측 잔고 반환), `before`면 원래
+   * 오류를 다시 던져 abort로 반영하게 한다. 둘 다 아니거나 읽기가 모두 실패하면 error 로그를 남기고
+   * `BankCommitUnknownError`를 던진다(호출 쪽이 abort로 반영).
+   */
+  private async resolveUnknownCommit(
+    op: FencedOp,
+    before: number,
+    error: unknown,
+  ): Promise<BankGoldResult> {
+    const observed = await this.recheckBankGold(op.bankAccountId)
+    const afterCommit = op.direction === 'deposit' ? before + op.amount : before - op.amount
+    if (observed === afterCommit) return { bankGold: observed }
+    if (observed === before) throw error
+    this.deps.logger.error(
+      {
+        characterId: op.characterId,
+        bankAccountId: op.bankAccountId,
+        direction: op.direction,
+        amount: op.amount,
+        before,
+        observed,
+      },
+      'BankGoldCoordinator: 커밋 결과를 판정하지 못해 abort로 반영한다 — 금화 대사가 필요하다',
     )
+    throw new BankCommitUnknownError(op.characterId, op.bankAccountId, error)
+  }
+
+  /** 대기 후 잔고 재조회를 최대 `RECHECK_DELAYS_MS` 길이만큼 시도한다. 모두 실패하면 null. */
+  private async recheckBankGold(bankAccountId: string): Promise<number | null> {
+    const wait = this.deps.wait ?? defaultWait
+    for (const ms of RECHECK_DELAYS_MS) {
+      await wait(ms)
+      try {
+        return await this.deps.transactions.readBankGold(bankAccountId)
+      } catch {
+        // 다음 대기 뒤 다시 읽는다 — 마지막까지 실패하면 판정 불가로 넘긴다.
+      }
+    }
+    return null
   }
 
   /** 동기 공통 가드 — 금액·id 형태와 라이브 엔트리 존재. */

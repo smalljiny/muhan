@@ -129,13 +129,23 @@ export function rawMarkDirty(engine: SaveEngine): RawMarkDirty {
   }
 }
 
-/** 실제 엔진의 markDirty·openFence·peekPending에 연결한 조정기를 조립한다. */
+/** 조정기가 쓰는 트랜잭션 서비스 메서드(입출금 + 커밋 결과 판정용 잔고 조회). */
+export type CoordinatorTransactions = Pick<
+  BankTransactionService,
+  'deposit' | 'withdraw' | 'readBankGold'
+>
+
+/**
+ * 실제 엔진의 markDirty·openFence·peekPending에 연결한 조정기를 조립한다. 재조회 대기(`wait`)는 기본이
+ * 즉시 끝난다(비결정적 타이밍 제거).
+ */
 export function makeBankGoldCoordinator(opts: {
   readonly engine: SaveEngine
   readonly registry: LiveCharacterRegistry
-  readonly transactions: Pick<BankTransactionService, 'deposit' | 'withdraw'>
+  readonly transactions: CoordinatorTransactions
+  readonly wait?: (ms: number) => Promise<void>
 }): BankGoldCoordinator {
-  const { engine, registry, transactions } = opts
+  const { engine, registry, transactions, wait = immediate } = opts
   const raw = rawMarkDirty(engine)
   return new BankGoldCoordinator({
     liveRegistry: registry,
@@ -145,6 +155,7 @@ export function makeBankGoldCoordinator(opts: {
     rebaseCharacterSnapshotGold: createRebaseCharacterSnapshotGold(raw, NOOP_LOGGER),
     transactions,
     logger: NOOP_LOGGER,
+    wait,
   })
 }
 

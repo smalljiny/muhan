@@ -93,27 +93,28 @@ S1이 `PROTOCOL_VERSION`을 develop 값(41) + 1 = 42로 올린다. 이 토픽 �
   오류는 한 번 다시 읽어 흡수한다. 은행 방 플래그 RBANK(bit 39)를 더한다.
   ```
 
-### [ ] Story 3: 트랜잭션 서비스의 owner CAS·잔고 반환·잔고 조회
+### [x] Story 3: 트랜잭션 서비스의 owner CAS·잔고 반환·잔고 조회
 - **Type**: tdd
 - **Goal**: 은행 쪽 CAS 필터에 `owner: characterId`를 넣고, 입출금이 커밋 뒤 은행 잔고 `{ bankGold }`를 돌려주며, D9 판정용 `readBankGold`를 더한다(스펙 §3.4 트랜잭션 서비스 변경, D8).
 - **Tasks**:
-  - [ ] T3.1 — Add owner-mismatch and bankGold return tests to service tests
+  - [x] T3.1 — Add owner-mismatch and bankGold return tests to service tests
     - `bank/bankTransactionService.test.ts`: 필터 객체에 `owner`가 들어가는지, 반환이 `returnDocument:'after'` 문서의 `gold`인지.
     - `bank/bankTransactionService.integration.test.ts`(실제 replica set): 다른 캐릭터 소유 계좌 id로 입금 → `BankCapExceededError`로 abort, 출금 → `InsufficientFundsError`로 abort. 두 계좌·두 캐릭터 금화가 모두 그대로다. 정상 입출금은 `{ bankGold }`가 DB 값과 같다.
     - `readBankGold`: 있는 계좌는 gold, 없는 계좌는 `DocumentNotFoundError`.
-  - [ ] T3.2 — Add owner to bank-side CAS filters and return { bankGold }
+  - [x] T3.2 — Add owner to bank-side CAS filters and return { bankGold }
     - `deposit`·`withdraw` 반환 타입을 `Promise<{ readonly bankGold: number }>`로 바꾼다. 콜백 안에서 마지막 실행의 `credited.gold`·`debited.gold`를 지역 변수에 담아 `withTransaction` 뒤 돌려준다(콜백 재시도 시 마지막 값).
     - 모듈 머리말의 "에러 구분의 한계" 문단은 "계좌를 먼저 보장하므로(D6) 매칭 0은 값 위반 또는 owner 불일치"로 고친다.
-  - [ ] T3.3 — Add readBankGold with majority read concern
+  - [x] T3.3 — Add readBankGold with majority read concern
     - `bankAccounts.findOne({_id}, {readConcern: {level:'majority'}})`. 문서가 없으면 `DocumentNotFoundError`.
-  - [ ] T3.4 — Keep the coordinator compiling against the new return type
+  - [x] T3.4 — Keep the coordinator compiling against the new return type
     - `bankGoldCoordinator.ts`의 `transact` 콜백 타입만 `Promise<unknown>`을 받게 넓힌다. 반환값 전달은 S4에서 한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/bank/bankTransactionService` 통과(단위 + 실제 replica set 통합 — owner 불일치 abort·금화 불변, `bankGold` 반환, `readBankGold`)
-  - [ ] `grep -nE 'owner: characterId' packages/server/src/bank/bankTransactionService.ts`가 두 줄(입금·출금 필터) 출력
-  - [ ] 기존 `bankGoldCoordinator` 단위·통합·property 테스트가 그대로 통과: `pnpm --filter server exec vitest run src/bank/bankGoldCoordinator`
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
-  - [ ] 공통 가드
+  - [x] `pnpm --filter server exec vitest run src/bank/bankTransactionService` 통과(단위 + 실제 replica set 통합 — owner 불일치 abort·금화 불변, `bankGold` 반환, `readBankGold`)
+  - [x] `grep -nE 'owner: characterId' packages/server/src/bank/bankTransactionService.ts`가 두 줄(입금·출금 필터) 출력
+  - [x] 기존 `bankGoldCoordinator` 단위·통합·property 테스트가 그대로 통과: `pnpm --filter server exec vitest run src/bank/bankGoldCoordinator`
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint` 통과
+  - [x] 공통 가드
+- **Done**: f3d9131ee0eb919d910874df4bb165ffccbef47b
 - **Commit**: `feat(server): 은행 트랜잭션이 계좌 소유자를 확인하고 잔고를 돌려준다`
   ```
   은행 쪽 조건부 갱신 필터에 owner를 넣어 남의 계좌로 금화가 움직이지

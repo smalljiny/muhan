@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest'
+import { MongoError } from 'mongodb'
 import type { Character } from 'shared'
 import type { CharacterRepository } from '../repo/characterRepository.js'
 import type { BankRepository } from '../repo/bankRepository.js'
@@ -20,6 +21,7 @@ import {
 } from '../world/markCharacterDirty.js'
 import { BankCapExceededError, InsufficientFundsError } from './bankTransactionService.js'
 import {
+  BankCommitUnknownError,
   BankOperationInProgressError,
   CharacterNotLiveError,
   BankGoldCoordinator,
@@ -59,11 +61,21 @@ type TxFn = (
   bankAccountId: string,
   amount: number,
   supply: Supplier,
-) => Promise<void>
+) => Promise<{ readonly bankGold: number }>
+type ReadBankGoldFn = (bankAccountId: string) => Promise<number>
+
+/** 드라이버가 커밋 결과를 모를 때 던지는 형태의 오류(`UnknownTransactionCommitResult` 라벨). */
+function uncertainCommitError(): MongoError {
+  const error = new MongoError('커밋 결과 불확실')
+  error.addErrorLabel('UnknownTransactionCommitResult')
+  return error
+}
 
 /**
  * fake 트랜잭션 서비스. 실제 서비스처럼 콜백(시도)마다 공급 함수를 부르고, 공급 함수의 throw는
- * abort(reject)가 된다. 게이트·시도 횟수·시도 사이 훅·실패를 제어한다.
+ * abort(reject)가 된다. 게이트·시도 횟수·시도 사이 훅·실패를 제어한다. 은행 잔고(`bankGold`)를
+ * 들고 있어 커밋이면 ±amt를 반영하고, `readBankGold`는 그 값을 돌려준다. `uncertain`이면 커밋
+ * (`commit`) 또는 abort(`abort`) 뒤 커밋 결과 불확실 오류를 던진다.
  */
 function makeFakeTransactions() {
   const supplied: number[] = []
@@ -73,25 +85,36 @@ function makeFakeTransactions() {
     gate: Promise<void> | undefined
     betweenAttempts: (() => void) | undefined
     afterSupply: (() => void) | undefined
+    bankGold: number
+    uncertain: 'commit' | 'abort' | undefined
   } = {
     attempts: 1,
     fail: undefined,
     gate: undefined,
     betweenAttempts: undefined,
     afterSupply: undefined,
+    bankGold: 5000,
+    uncertain: undefined,
   }
-  const run: TxFn = async (_characterId, _bankAccountId, _amount, supply) => {
-    if (control.gate !== undefined) await control.gate
-    for (let i = 0; i < control.attempts; i++) {
-      if (i > 0) control.betweenAttempts?.()
-      supplied.push(supply())
+  const run =
+    (sign: 1 | -1): TxFn =>
+    async (_characterId, _bankAccountId, amount, supply) => {
+      if (control.gate !== undefined) await control.gate
+      for (let i = 0; i < control.attempts; i++) {
+        if (i > 0) control.betweenAttempts?.()
+        supplied.push(supply())
+      }
+      control.afterSupply?.()
+      if (control.fail !== undefined) throw control.fail
+      if (control.uncertain === 'abort') throw uncertainCommitError()
+      control.bankGold += sign * amount
+      if (control.uncertain === 'commit') throw uncertainCommitError()
+      return { bankGold: control.bankGold }
     }
-    control.afterSupply?.()
-    if (control.fail !== undefined) throw control.fail
-  }
   return {
-    deposit: vi.fn<TxFn>(run),
-    withdraw: vi.fn<TxFn>(run),
+    deposit: vi.fn<TxFn>(run(1)),
+    withdraw: vi.fn<TxFn>(run(-1)),
+    readBankGold: vi.fn<ReadBankGoldFn>(() => Promise.resolve(control.bankGold)),
     supplied,
     control,
   }
@@ -111,6 +134,8 @@ describe('BankGoldCoordinator', () => {
   let coordinatorLogger: {
     error: Mock<(context: Record<string, unknown>, message: string) => void>
   }
+  /** 재조회 대기 seam — 기본은 즉시 끝나고, 받은 ms를 기록한다. */
+  let wait: Mock<(ms: number) => Promise<void>>
 
   function liveGold(id = CHAR_ID): number | undefined {
     return registry.get(id)?.character.gold
@@ -184,6 +209,7 @@ describe('BankGoldCoordinator', () => {
     )
     tx = makeFakeTransactions()
     coordinatorLogger = { error: vi.fn() }
+    wait = vi.fn<(ms: number) => Promise<void>>(() => Promise.resolve())
     coordinator = new BankGoldCoordinator({
       liveRegistry: registry,
       fence: { openFence: openFenceSpy },
@@ -196,8 +222,9 @@ describe('BankGoldCoordinator', () => {
         observeMark('rebase')
         return coordinatorRebase(id, pending, gold)
       },
-      transactions: { deposit: tx.deposit, withdraw: tx.withdraw },
+      transactions: { deposit: tx.deposit, withdraw: tx.withdraw, readBankGold: tx.readBankGold },
       logger: coordinatorLogger,
+      wait,
     })
     registerLive(makeCharacter({ _id: CHAR_ID, gold: 1000 }))
   })
@@ -547,6 +574,212 @@ describe('BankGoldCoordinator', () => {
       expect(tx.supplied).toEqual([1300])
       expect(rawMarkDirty).not.toHaveBeenCalled()
       expect(order).toEqual(['release'])
+    })
+  })
+
+  describe('은행 잔고 반환', () => {
+    it('입금 커밋이면 서비스가 돌려준 은행 잔고를 돌려준다', async () => {
+      await expect(coordinator.deposit(CHAR_ID, BANK_ID, 300)).resolves.toEqual({ bankGold: 5300 })
+    })
+
+    it('출금 커밋이면 서비스가 돌려준 은행 잔고를 돌려준다', async () => {
+      await expect(coordinator.withdraw(CHAR_ID, BANK_ID, 300)).resolves.toEqual({ bankGold: 4700 })
+    })
+  })
+
+  describe('트랜잭션 전 잔고 조회', () => {
+    it.each(['deposit', 'withdraw'] as const)(
+      '%s — open 대기 → readBankGold 1회 → 트랜잭션 순서로 부른다',
+      async (op) => {
+        const calls: string[] = []
+        openFenceSpy.mockImplementation((keys) => {
+          calls.push('openFence')
+          return engine.openFence(keys).then((handle) => {
+            calls.push('opened')
+            return handle
+          })
+        })
+        tx.readBankGold.mockImplementation((id) => {
+          calls.push(`read:${id}`)
+          return Promise.resolve(tx.control.bankGold)
+        })
+        tx[op].mockImplementationOnce(() => {
+          calls.push('transact')
+          return Promise.resolve({ bankGold: 1 })
+        })
+
+        await coordinator[op](CHAR_ID, BANK_ID, 300)
+
+        expect(calls).toEqual(['openFence', 'opened', `read:${BANK_ID}`, 'transact'])
+        expect(tx.readBankGold).toHaveBeenCalledTimes(1)
+      },
+    )
+
+    it('입금 전 잔고 조회가 실패하면 트랜잭션 없이 예약을 환불하고 그 오류로 reject한다', async () => {
+      const failure = new Error('read failed')
+      tx.readBankGold.mockRejectedValueOnce(failure)
+
+      await expect(coordinator.deposit(CHAR_ID, BANK_ID, 300)).rejects.toBe(failure)
+
+      expect(tx.deposit).not.toHaveBeenCalled()
+      expect(liveGold()).toBe(1000)
+      expect(pendingGold()).toBe(1000)
+      expect(order).toEqual(['mark', 'release', 'microtask'])
+    })
+
+    it('출금 전 잔고 조회가 실패하면 트랜잭션 없이 라이브를 재마킹하고 그 오류로 reject한다', async () => {
+      const failure = new Error('read failed')
+      tx.readBankGold.mockRejectedValueOnce(failure)
+
+      await expect(coordinator.withdraw(CHAR_ID, BANK_ID, 300)).rejects.toBe(failure)
+
+      expect(tx.withdraw).not.toHaveBeenCalled()
+      expect(liveGold()).toBe(1000)
+      expect(order).toEqual(['mark', 'release', 'microtask'])
+    })
+  })
+
+  describe('커밋 결과 불확실 판정(D9)', () => {
+    it('입금 — 재조회가 before + amt면 커밋으로 반영하고 관측 잔고를 돌려준다', async () => {
+      tx.control.uncertain = 'commit'
+
+      await expect(coordinator.deposit(CHAR_ID, BANK_ID, 300)).resolves.toEqual({ bankGold: 5300 })
+
+      expect(tx.readBankGold).toHaveBeenCalledTimes(2)
+      expect(wait).toHaveBeenCalledWith(50)
+      expect(liveGold()).toBe(700)
+      expect(pendingGold()).toBe(700)
+      expect(order).toEqual(['mark', 'release', 'microtask'])
+      expect(coordinatorLogger.error).not.toHaveBeenCalled()
+    })
+
+    it('출금 — 재조회가 before − amt면 커밋으로 반영(+amt 크레딧)하고 관측 잔고를 돌려준다', async () => {
+      tx.control.uncertain = 'commit'
+
+      await expect(coordinator.withdraw(CHAR_ID, BANK_ID, 300)).resolves.toEqual({ bankGold: 4700 })
+
+      expect(liveGold()).toBe(1300)
+      expect(pendingGold()).toBe(1300)
+      expect(order).toEqual(['mark', 'release', 'microtask'])
+    })
+
+    it('입금 — 재조회가 before면 abort로 반영(환불)하고 원래 오류로 reject한다', async () => {
+      tx.control.uncertain = 'abort'
+
+      const error = await coordinator.deposit(CHAR_ID, BANK_ID, 300).catch((e: unknown) => e)
+
+      expect(error).toBeInstanceOf(MongoError)
+      expect((error as MongoError).hasErrorLabel('UnknownTransactionCommitResult')).toBe(true)
+      expect(liveGold()).toBe(1000)
+      expect(pendingGold()).toBe(1000)
+      expect(order).toEqual(['mark', 'release', 'microtask'])
+      expect(coordinatorLogger.error).not.toHaveBeenCalled()
+    })
+
+    it('출금 — 재조회가 before면 abort로 반영(라이브 재마킹)하고 reject한다', async () => {
+      tx.control.uncertain = 'abort'
+
+      await expect(coordinator.withdraw(CHAR_ID, BANK_ID, 300)).rejects.toBeInstanceOf(MongoError)
+
+      expect(liveGold()).toBe(1000)
+      expect(order).toEqual(['mark', 'release', 'microtask'])
+    })
+
+    it('재조회가 처음 두 번 실패하면 50·100·200ms 대기로 세 번째까지 읽어 판정한다', async () => {
+      tx.control.uncertain = 'commit'
+      tx.readBankGold
+        .mockImplementationOnce(() => Promise.resolve(tx.control.bankGold))
+        .mockRejectedValueOnce(new Error('read 1'))
+        .mockRejectedValueOnce(new Error('read 2'))
+
+      await expect(coordinator.deposit(CHAR_ID, BANK_ID, 300)).resolves.toEqual({ bankGold: 5300 })
+
+      expect(tx.readBankGold).toHaveBeenCalledTimes(4)
+      expect(wait.mock.calls.map(([ms]) => ms)).toEqual([50, 100, 200])
+      expect(liveGold()).toBe(700)
+    })
+
+    it('관측값이 before도 before ± amt도 아니면 abort 반영 + error 로그 + BankCommitUnknownError', async () => {
+      tx.control.uncertain = 'commit'
+      tx.readBankGold
+        .mockImplementationOnce(() => Promise.resolve(5000))
+        .mockImplementationOnce(() => Promise.resolve(4321))
+
+      const result = coordinator.deposit(CHAR_ID, BANK_ID, 300)
+
+      await expect(result).rejects.toBeInstanceOf(BankCommitUnknownError)
+      expect(liveGold()).toBe(1000)
+      expect(order).toEqual(['mark', 'release', 'microtask'])
+      expect(coordinatorLogger.error).toHaveBeenCalledTimes(1)
+      expect(coordinatorLogger.error).toHaveBeenCalledWith(
+        expect.objectContaining({
+          characterId: CHAR_ID,
+          bankAccountId: BANK_ID,
+          direction: 'deposit',
+          amount: 300,
+          before: 5000,
+          observed: 4321,
+        }),
+        expect.any(String),
+      )
+    })
+
+    it('재조회 3회가 모두 실패하면 abort 반영 + error 로그(관측값 없음) + BankCommitUnknownError', async () => {
+      tx.control.uncertain = 'commit'
+      tx.readBankGold
+        .mockImplementationOnce(() => Promise.resolve(5000))
+        .mockRejectedValueOnce(new Error('read 1'))
+        .mockRejectedValueOnce(new Error('read 2'))
+        .mockRejectedValueOnce(new Error('read 3'))
+
+      await expect(coordinator.withdraw(CHAR_ID, BANK_ID, 300)).rejects.toBeInstanceOf(
+        BankCommitUnknownError,
+      )
+
+      expect(tx.readBankGold).toHaveBeenCalledTimes(4)
+      expect(liveGold()).toBe(1000)
+      expect(order).toEqual(['mark', 'release', 'microtask'])
+      expect(coordinatorLogger.error).toHaveBeenCalledTimes(1)
+      expect(coordinatorLogger.error).toHaveBeenCalledWith(
+        expect.objectContaining({
+          characterId: CHAR_ID,
+          bankAccountId: BANK_ID,
+          direction: 'withdraw',
+          amount: 300,
+          before: 5000,
+          observed: null,
+        }),
+        expect.any(String),
+      )
+    })
+
+    it('판정하는 동안 fence가 유지된다 — 재조회 대기 중에는 release되지 않는다', async () => {
+      tx.control.uncertain = 'commit'
+      const g = gate()
+      wait.mockImplementationOnce(() => g.promise)
+
+      const result = coordinator.deposit(CHAR_ID, BANK_ID, 300)
+      await barrier()
+      expect(wait).toHaveBeenCalledTimes(1)
+      expect(order).toEqual([])
+      expect(() => coordinator.withdraw(CHAR_ID, BANK_ID, 100)).toThrow(
+        BankOperationInProgressError,
+      )
+
+      g.open()
+      await result
+      expect(order).toEqual(['mark', 'release', 'microtask'])
+    })
+
+    it('라벨 없는 오류는 재조회 없이 abort로 반영한다', async () => {
+      const failure = new Error('plain abort')
+      tx.control.fail = failure
+
+      await expect(coordinator.deposit(CHAR_ID, BANK_ID, 300)).rejects.toBe(failure)
+
+      expect(tx.readBankGold).toHaveBeenCalledTimes(1)
+      expect(wait).not.toHaveBeenCalled()
+      expect(liveGold()).toBe(1000)
     })
   })
 })

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import fc from 'fast-check'
-import type { Db } from 'mongodb'
+import { MongoError, type Db } from 'mongodb'
 import { MAX_BANK_GOLD, type Character } from 'shared'
 import { intInRangeArb } from 'shared/property/arbitraries.testutil'
 import { createMongoTestDb, type MongoTestDb } from '../repo/mongoTestDb.testutil.js'
@@ -23,6 +23,7 @@ import {
   BankOperationInProgressError,
   CharacterNotLiveError,
   type BankGoldCoordinator,
+  type BankGoldResult,
 } from './bankGoldCoordinator.js'
 import {
   BANK_ID,
@@ -47,6 +48,10 @@ import {
  * 2. DB (캐릭터 + 은행) gold 합 = 초기 합 + 은행과 무관한 금화 변화의 합.
  * 3. DB 은행 gold ∈ [0, MAX_BANK_GOLD].
  *
+ * 불확실 변형(`uncertain`)은 트랜잭션 래퍼가 "실제 커밋 후" 또는 "abort 후(서비스 미호출)"
+ * `UnknownTransactionCommitResult` 오류를 내게 해, 조정기의 잔고 재조회 판정(bank-command-wiring D9)이
+ * 커밋·abort를 바르게 갈라 불변식을 지키는지 본다.
+ *
  * 명령은 순차 실행한다. 겹침 변형(`overlap`)만 입금·출금 트랜잭션을 gate로 붙잡아 Promise 대기 중에
  * 다른 명령을 끼우며, 끼운 은행 작업은 동기 거부(`BankOperationInProgressError` 등)로 판정한다.
  * 각 은행 작업의 성공·실패는 모델(라이브 gold·은행 gold)로 미리 판정해 실제 결과와 대조한다.
@@ -61,6 +66,8 @@ type TickCmd = { readonly kind: 'tick' }
 type ReleaseCmd = { readonly kind: 'release' }
 type ReenterCmd = { readonly kind: 'reenter' }
 type BankOp = 'deposit' | 'withdraw'
+/** 불확실 변형의 실제 결과 — 커밋 뒤 오류(`commit`) 또는 커밋 없이 오류(`abort`). */
+type UncertainMode = 'commit' | 'abort'
 
 /** 겹침 구간 안에서 끼우는 명령 — 은행 작업은 동기 거부되어야 한다. */
 type InnerCmd =
@@ -87,6 +94,12 @@ type Cmd =
       readonly op: BankOp
       readonly amount: number
       readonly inner: readonly InnerCmd[]
+    }
+  | {
+      readonly kind: 'uncertain'
+      readonly op: BankOp
+      readonly amount: number
+      readonly mode: UncertainMode
     }
 
 const amountArb = intInRangeArb(1, 3000)
@@ -142,6 +155,15 @@ const cmdArb: fc.Arbitrary<Cmd> = fc.oneof(
     }),
     weight: 3,
   },
+  {
+    arbitrary: fc.record({
+      kind: fc.constant('uncertain' as const),
+      op: bankOpArb,
+      amount: amountArb,
+      mode: fc.constantFrom<UncertainMode>('commit', 'abort'),
+    }),
+    weight: 2,
+  },
 )
 
 const scenarioArb = fc.record({
@@ -154,6 +176,13 @@ const scenarioArb = fc.record({
   bankGold: fc.oneof(intInRangeArb(0, 5000), intInRangeArb(MAX_BANK_GOLD - 500, MAX_BANK_GOLD)),
   cmds: fc.array(cmdArb, { minLength: 1, maxLength: 12 }),
 })
+
+/** 드라이버가 커밋 결과를 모를 때 던지는 형태의 오류(`UnknownTransactionCommitResult` 라벨). */
+function uncertainCommitError(): MongoError {
+  const error = new MongoError('커밋 결과 불확실')
+  error.addErrorLabel('UnknownTransactionCommitResult')
+  return error
+}
 
 /** 오류 생성자 — 예상 결과 판정에 쓴다. */
 type ErrorClass = new (...args: never[]) => Error
@@ -180,6 +209,10 @@ interface Stats {
   overlapWithInner: number
   /** fence 중 라이브 세션 release. */
   releaseDuringFence: number
+  /** 실제 커밋 뒤 불확실 오류 → 재조회로 커밋 판정. */
+  uncertainCommit: number
+  /** 커밋 없이 불확실 오류 → 재조회로 abort 판정. */
+  uncertainAbort: number
 }
 
 function newStats(): Stats {
@@ -192,6 +225,8 @@ function newStats(): Stats {
     inProgress: 0,
     overlapWithInner: 0,
     releaseDuringFence: 0,
+    uncertainCommit: 0,
+    uncertainAbort: 0,
   }
 }
 
@@ -216,6 +251,8 @@ describe('BankGoldCoordinator 금화 보존 property (real replset)', () => {
     hold: { readonly entered: () => void; readonly released: Promise<void> } | undefined
     /** 만든 gate의 해제 함수 — run 정리 시 모두 열어 shutdown이 gate에 걸려 멈추지 않게 한다. */
     readonly releasers: Array<() => void>
+    /** 설정하면 다음 트랜잭션 1건이 그 모드로 커밋 결과 불확실 오류를 낸다(진입 시 소비). */
+    uncertain: UncertainMode | undefined
   }
 
   /** 한 run의 하네스 — 엔진·레지스트리·진입 코어·조정기를 새로 조립한다. */
@@ -258,7 +295,7 @@ describe('BankGoldCoordinator 금화 보존 property (real replset)', () => {
       shiftTimers: (character) => character,
       logger: { warn: vi.fn(), error: vi.fn() },
     })
-    const gate: TxGate = { hold: undefined, releasers: [] }
+    const gate: TxGate = { hold: undefined, releasers: [], uncertain: undefined }
     type TxFn = BankTransactionService['deposit']
     const gated =
       (fn: TxFn): TxFn =>
@@ -269,7 +306,12 @@ describe('BankGoldCoordinator 금화 보존 property (real replset)', () => {
           hold.entered()
           await hold.released
         }
-        return fn(...args)
+        const mode = gate.uncertain
+        gate.uncertain = undefined
+        if (mode === 'abort') throw uncertainCommitError()
+        const result = await fn(...args)
+        if (mode === 'commit') throw uncertainCommitError()
+        return result
       }
     return {
       clock,
@@ -282,6 +324,7 @@ describe('BankGoldCoordinator 금화 보존 property (real replset)', () => {
         transactions: {
           deposit: gated((...args) => repos.service.deposit(...args)),
           withdraw: gated((...args) => repos.service.withdraw(...args)),
+          readBankGold: (id) => repos.service.readBankGold(id),
         },
       }),
       markCharacterDirty: createMarkCharacterDirty(rawMarkDirty(engine)),
@@ -330,7 +373,7 @@ describe('BankGoldCoordinator 금화 보존 property (real replset)', () => {
     }
   }
 
-  function callBankOp(run: Run, op: BankOp, amount: number): Promise<void> {
+  function callBankOp(run: Run, op: BankOp, amount: number): Promise<BankGoldResult> {
     return op === 'deposit'
       ? run.coordinator.deposit(CHAR_ID, BANK_ID, amount)
       : run.coordinator.withdraw(CHAR_ID, BANK_ID, amount)
@@ -342,8 +385,8 @@ describe('BankGoldCoordinator 금화 보존 property (real replset)', () => {
     op: BankOp,
     amount: number,
     expected: Expected,
-  ): Promise<void> | undefined {
-    let promise: Promise<void>
+  ): Promise<BankGoldResult> | undefined {
+    let promise: Promise<BankGoldResult>
     try {
       promise = track(run, callBankOp(run, op, amount))
     } catch (error) {
@@ -364,7 +407,7 @@ describe('BankGoldCoordinator 금화 보존 property (real replset)', () => {
     op: BankOp,
     amount: number,
     expected: Expected,
-    promise: Promise<void>,
+    promise: Promise<BankGoldResult>,
   ): Promise<void> {
     if (expected.phase === 'async') {
       await expect(promise).rejects.toBeInstanceOf(expected.error)
@@ -373,7 +416,7 @@ describe('BankGoldCoordinator 금화 보존 property (real replset)', () => {
       countFailure(run, expected)
       return
     }
-    await promise
+    const { bankGold } = await promise
     if (op === 'deposit') {
       run.bankModel += amount
       run.stats.depositOk++
@@ -382,6 +425,8 @@ describe('BankGoldCoordinator 금화 보존 property (real replset)', () => {
       run.charModel += amount
       run.stats.withdrawOk++
     }
+    // 돌려준 은행 잔고는 커밋 뒤 모델 잔고다(불확실 커밋 판정이면 재조회 관측값).
+    expect(bankGold).toBe(run.bankModel)
   }
 
   async function runBankOp(run: Run, op: BankOp, amount: number): Promise<void> {
@@ -471,6 +516,27 @@ describe('BankGoldCoordinator 금화 보존 property (real replset)', () => {
     if (hydrating !== undefined) placeReentered(run, await hydrating)
   }
 
+  /**
+   * 불확실 변형 — 트랜잭션 래퍼가 커밋 결과 불확실 오류를 내게 한다. 커밋 모드에서 실제 트랜잭션이
+   * 성공하면 조정기는 재조회로 커밋을 판정해 성공으로 끝나고, abort 모드면 재조회로 abort를 판정해
+   * 원래 오류(MongoError)로 reject한다. 실제 트랜잭션이 실패하는 경우(상한·잔액)는 그 오류가 그대로다.
+   */
+  async function runUncertain(run: Run, cmd: Extract<Cmd, { kind: 'uncertain' }>): Promise<void> {
+    const base = predict(run, cmd.op, cmd.amount)
+    const expected: Expected =
+      cmd.mode === 'abort' && base.phase !== 'sync' ? { phase: 'async', error: MongoError } : base
+    run.gate.uncertain = cmd.mode
+    try {
+      const promise = startBankOp(run, cmd.op, cmd.amount, expected)
+      if (promise === undefined) return
+      await settleBankOp(run, cmd.op, cmd.amount, expected, promise)
+      if (cmd.mode === 'abort') run.stats.uncertainAbort++
+      else if (base.phase === 'ok') run.stats.uncertainCommit++
+    } finally {
+      run.gate.uncertain = undefined
+    }
+  }
+
   async function runInnerSequential(run: Run, inner: InnerCmd): Promise<void> {
     if (inner.kind === 'innerBank') await runBankOp(run, inner.op, inner.amount)
     else await runCmd(run, inner)
@@ -508,6 +574,9 @@ describe('BankGoldCoordinator 금화 보존 property (real replset)', () => {
       }
       case 'overlap':
         await runOverlap(run, cmd)
+        return
+      case 'uncertain':
+        await runUncertain(run, cmd)
         return
     }
   }
@@ -568,5 +637,7 @@ describe('BankGoldCoordinator 금화 보존 property (real replset)', () => {
     expect(stats.inProgress).toBeGreaterThanOrEqual(1)
     expect(stats.overlapWithInner).toBeGreaterThanOrEqual(1)
     expect(stats.releaseDuringFence).toBeGreaterThanOrEqual(1)
+    expect(stats.uncertainCommit).toBeGreaterThanOrEqual(1)
+    expect(stats.uncertainAbort).toBeGreaterThanOrEqual(1)
   }, 120_000)
 })

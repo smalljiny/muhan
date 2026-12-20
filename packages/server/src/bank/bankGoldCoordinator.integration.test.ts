@@ -25,6 +25,7 @@ import {
   seedBankCoordinatorDocs,
   startBankCoordinatorEngine,
   type BankCoordinatorRepos,
+  type CoordinatorTransactions,
 } from './bankGoldCoordinator.testutil.js'
 
 /**
@@ -135,15 +136,13 @@ describe('BankGoldCoordinator (integration, real replset)', () => {
   })
 
   /** 조정기 조립 — 트랜잭션 서비스는 기본이 실제 서비스, 케이스별 데코레이터로 바꿀 수 있다. */
-  function makeCoordinator(
-    transactions: Pick<BankTransactionService, 'deposit' | 'withdraw'> = service,
-  ): BankGoldCoordinator {
+  function makeCoordinator(transactions: CoordinatorTransactions = service): BankGoldCoordinator {
     return makeBankGoldCoordinator({ engine, registry, transactions })
   }
 
   /** 트랜잭션 진입을 gate로 붙잡는 데코레이터 — 진입 신호를 낸 뒤 해제까지 실제 서비스를 부르지 않는다. */
   function gatedTransactions(): {
-    readonly transactions: Pick<BankTransactionService, 'deposit' | 'withdraw'>
+    readonly transactions: CoordinatorTransactions
     readonly entered: Deferred
     readonly release: Deferred
   } {
@@ -160,6 +159,7 @@ describe('BankGoldCoordinator (integration, real replset)', () => {
       transactions: {
         deposit: wrap((...args) => service.deposit(...args)),
         withdraw: wrap((...args) => service.withdraw(...args)),
+        readBankGold: (id) => service.readBankGold(id),
       },
       entered,
       release,
@@ -168,7 +168,7 @@ describe('BankGoldCoordinator (integration, real replset)', () => {
 
   /** 트랜잭션 진입 횟수를 세는 데코레이터 — in-flight 대기 중 트랜잭션 미시작 단언용. */
   function countingTransactions(): {
-    readonly transactions: Pick<BankTransactionService, 'deposit' | 'withdraw'>
+    readonly transactions: CoordinatorTransactions
     readonly calls: () => number
   } {
     let calls = 0
@@ -182,6 +182,7 @@ describe('BankGoldCoordinator (integration, real replset)', () => {
           calls++
           return service.withdraw(...args)
         },
+        readBankGold: (id) => service.readBankGold(id),
       },
       calls: () => calls,
     }
@@ -281,7 +282,7 @@ describe('BankGoldCoordinator (integration, real replset)', () => {
     const pulsedHp = seeded.hpCurrent - 5
     let pulses = 0
     // 데코레이터 — 공급 함수 호출 직전(트랜잭션 콜백 안)에 health-pulse 형태 마킹을 1회 끼운다.
-    const transactions: Pick<BankTransactionService, 'deposit' | 'withdraw'> = {
+    const transactions: CoordinatorTransactions = {
       deposit: (characterId, bankAccountId, amount, supply) =>
         service.deposit(characterId, bankAccountId, amount, () => {
           if (pulses === 0) {
@@ -297,6 +298,7 @@ describe('BankGoldCoordinator (integration, real replset)', () => {
           return supply()
         }),
       withdraw: (...args) => service.withdraw(...args),
+      readBankGold: (id) => service.readBankGold(id),
     }
     const coordinator = makeCoordinator(transactions)
 
