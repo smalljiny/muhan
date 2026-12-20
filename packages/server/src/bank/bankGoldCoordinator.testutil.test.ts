@@ -35,7 +35,7 @@ describe('resolvePropertySeed', () => {
   )
 
   it.each([[0], [0.5], [0.9999999999999999]])(
-    'random이 %d일 때 무작위 seed는 32비트 부호 있는 정수 범위 안의 정수다',
+    'random이 %s일 때 무작위 seed는 32비트 부호 있는 정수 범위 안의 정수다',
     (r) => {
       const seed = resolvePropertySeed(undefined, () => r)
 
