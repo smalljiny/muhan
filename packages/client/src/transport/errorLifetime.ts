@@ -91,7 +91,7 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   // 해제한다(world:doorResult 선례).
   'shop:list': true,
   'shop:result': true,
-  // 본인 은행 보관물·결과 — 요청 소켓에만 돌아가는 본인 조작 결과다(shop:list·shop:result 선례).
+  // 본인 은행 보관물·결과 — 정착 시점 sendToCharacter로 본인에게만 보내는 본인 조작 결과다(shop:list·shop:result 선례).
   'bank:list': true,
   'bank:result': true,
   // 본인 몬스터 상점 선택 목록·구입 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다(shop:list·shop:result 선례).

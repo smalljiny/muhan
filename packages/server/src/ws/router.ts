@@ -120,7 +120,7 @@ export interface GameCommandDeps {
   readonly door?: DoorHandlerDeps
   /** 상점 명령 묶음 — 품목·사·팔아·가치·수리(item:shop 하나에 action으로 가른다)가 쓴다. */
   readonly shop?: ShopHandlerDeps
-  /** 은행 명령 묶음 — 잔액·입금·출금(item:bank 하나에 action으로 가른다)이 쓴다. 은행 입력이 있을 때만 실린다. */
+  /** 은행 명령 묶음 — 잔액·입금·출금·보관물·받아(item:bank 하나에 action으로 가른다)가 쓴다. 은행 입력이 있을 때만 실린다. */
   readonly bank?: BankHandlerDeps
   /** 몬스터 상점 명령 묶음(#277) — 선택·구입(item:merchant 하나에 action으로 가른다)이 쓴다. */
   readonly merchant?: MerchantHandlerDeps

@@ -164,7 +164,8 @@ const BANK_ERROR_REPLIES: readonly (readonly [
       reject(scene, scene.command.action === 'deposit' ? M.depositNoGold : M.withdrawNoBalance),
     ],
   ],
-  // 레인 때문에 정상 흐름에서는 나오지 않는다 — 방어적으로 포트 문구(D5).
+  // 둘 다 정상 흐름에서는 나오지 않는다 — fence 중복은 레인이 막고, 레인 포화는 submit이 동기로 거부한다.
+  // 방어적으로 포트 문구(D5)에 대응시킨다.
   [BankOperationInProgressError, (scene) => [reject(scene, M.laneFull)]],
   [BankLaneFullError, (scene) => [reject(scene, M.laneFull)]],
 ]
