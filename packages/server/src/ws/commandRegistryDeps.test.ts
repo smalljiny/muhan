@@ -101,6 +101,12 @@ describe('buildGameCommandDeps', () => {
     expect(deps?.door?.markObjectDirty).toBe(wiring.itemDeps.markObjectDirty)
   })
 
+  it('묶음이 있으면 귀환 묶음을 싣는다(참조 동일성은 movementCommandDeps.test.ts)', () => {
+    const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
+
+    expect(deps?.recall?.tryMoveDeps).toBe(wiring.moveDeps.tryMoveDeps)
+  })
+
   it('묶음이 있으면 상점 명령 묶음을 싣는다 — 방 번호 리졸버와 마킹 seam은 묶음의 참조 그대로다', () => {
     const deps = buildGameCommandDeps(wiring, wiring.liveWorldBinding)
 

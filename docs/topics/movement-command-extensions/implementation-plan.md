@@ -56,32 +56,33 @@
   timerShift가 readyAt을 오프라인 시간만큼 밀고 저장 스냅샷이 객체를 복사한다.
   ```
 
-### [ ] Story 2: 이동 확장 와이어 계약과 클라이언트 표시
+### [x] Story 2: 이동 확장 와이어 계약과 클라이언트 표시
 - **Type**: tdd
 - **Goal**: 명령 3개·이벤트 4개를 shared 프로토콜에 더하고 `PROTOCOL_VERSION`을 `<V>`로 올리며, 클라이언트가 새 이벤트를 원문으로 표시하고 분류한다(G4, D10·D11, OQ2).
 - **Tasks**:
-  - [ ] T2.1 — Create `protocol/movementCommands.ts` with recall, prepare, push variants
+  - [x] T2.1 — Create `protocol/movementCommands.ts` with recall, prepare, push variants
     - `bankCommands.ts` 선례. `world:recall{id?}`·`world:prepare{id?}` strict, `world:push{target?: 1..COMMAND_TARGET_MAX, ordinal?: 1..99, id?}` — `ordinal`만 있고 `target`이 없으면 거부(refine).
     - `protocol/commands.ts` union에 한 줄 등록.
-  - [ ] T2.2 — Create `protocol/movementEvents.ts` with four event schemas
+  - [x] T2.2 — Create `protocol/movementEvents.ts` with four event schemas
     - `doorEvents.ts` 선례. `world:recalled{mpDrained: boolean}`, `world:recallObserved{actor: OccupantRef, phase: 'vanished'|'appeared'}`, `world:prepared{}`, `world:prepareObserved{actor: OccupantRef}`. correlationId 없음.
     - `protocol/events.ts` union에 한 줄, `protocol/index.ts`·`shared/src/index.ts`에서 export.
-  - [ ] T2.3 — Bump PROTOCOL_VERSION to develop value plus one
+  - [x] T2.3 — Bump PROTOCOL_VERSION to develop value plus one
     - 계획 머리의 재번호 규칙대로 `<V>`를 정해 `version.ts`·`version.test.ts`·`index.test.ts`를 고친다.
-  - [ ] T2.4 — Create `describeMovementEvent.ts` and delegate from `describeEvent.ts`
+  - [x] T2.4 — Create `describeMovementEvent.ts` and delegate from `describeEvent.ts`
     - OQ2 결정: `world:recalled`는 **로그 한 행**으로 그린다(`world:hid` 선례). `mpDrained`면 "당신이 귀환하려하자 흑암의 세력이 당신의 도력을 뺏습니다." + 공백 하나 + "당신이 \"귀환!\"이라고 외치자 이상한 힘에 의해 어딘가로 빨려들어갑니다.", 아니면 뒤 문장만.
     - `world:recallObserved` — vanished "<이름>님이 갑자기 사라집니다!", appeared "<이름>님이 갑자기 자욱한 연기와 함께 나타났습니다!". `world:prepared` — "당신은 이제부터 함정이 있나 살펴보며 갑니다.". `world:prepareObserved` — "<이름>님이 함정을 조심하며 갑니다.".
     - `describeEvent.ts`(712줄)에는 위임 한 줄과 import만 더한다.
-  - [ ] T2.5 — Classify the four events in errorLifetime and combatLogFilter
+  - [x] T2.5 — Classify the four events in errorLifetime and combatLogFilter
     - `transport/errorLifetime.ts` `CLEARS_TRANSIENT_ERROR`: `world:recalled`·`world:prepared` true, `world:recallObserved`·`world:prepareObserved` false. `components/combatLogFilter.ts`: 네 개 모두 false. 두 파일의 테스트 기대표도 갱신한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/commands.movement.test.ts src/protocol/events.movement.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과. 다음을 포함한다: `world:push`의 `ordinal`만 있는 입력 거부, `target` 길이 상한 초과 거부, `ordinal` 0·100 거부, `world:recall`·`world:prepare`의 여분 키 거부, 이벤트 네 개 수락과 필드 누락·잘못된 `phase` 거부, `PROTOCOL_VERSION === <V>`.
-  - [ ] `pnpm --filter client exec vitest run src/components/describeMovementEvent.test.ts src/transport/errorLifetime.test.ts src/components/combatLogFilter.test.ts` 통과. `describeMovementEvent.test.ts`는 다섯 문구를 따옴표·느낌표·마침표까지 원문과 정확히 비교하고 `mpDrained` 참·거짓 두 경우를 단언한다.
-  - [ ] `grep -nE "'world:(recall|prepare|push)'" packages/shared/src/protocol/commands.ts`가 출력 없이 exit 1(variant 리터럴은 `movementCommands.ts`에만 있다).
-  - [ ] `pnpm -r test`·`pnpm -r type-check`·`pnpm -r lint` 통과.
-  - [ ] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/fsm/sessionFsm.ts` 출력이 비어 있다.
-  - [ ] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- legacy/muhan data/world packages/port` 출력이 비어 있다.
-  - [ ] 공백만 바뀐 줄 없음: 커밋 전 `git diff --stat | tail -1`과 `git diff -w --stat | tail -1`의 출력이 같다.
+  - [x] `pnpm --filter shared exec vitest run src/protocol/commands.movement.test.ts src/protocol/events.movement.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과. 다음을 포함한다: `world:push`의 `ordinal`만 있는 입력 거부, `target` 길이 상한 초과 거부, `ordinal` 0·100 거부, `world:recall`·`world:prepare`의 여분 키 거부, 이벤트 네 개 수락과 필드 누락·잘못된 `phase` 거부, `PROTOCOL_VERSION === <V>`.
+  - [x] `pnpm --filter client exec vitest run src/components/describeMovementEvent.test.ts src/transport/errorLifetime.test.ts src/components/combatLogFilter.test.ts` 통과. `describeMovementEvent.test.ts`는 다섯 문구를 따옴표·느낌표·마침표까지 원문과 정확히 비교하고 `mpDrained` 참·거짓 두 경우를 단언한다.
+  - [x] `grep -nE "'world:(recall|prepare|push)'" packages/shared/src/protocol/commands.ts`가 출력 없이 exit 1(variant 리터럴은 `movementCommands.ts`에만 있다).
+  - [x] `pnpm -r test`·`pnpm -r type-check`·`pnpm -r lint` 통과.
+  - [x] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/fsm/sessionFsm.ts` 출력이 비어 있다.
+  - [x] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- legacy/muhan data/world packages/port` 출력이 비어 있다.
+  - [x] 공백만 바뀐 줄 없음: 커밋 전 `git diff --stat | tail -1`과 `git diff -w --stat | tail -1`의 출력이 같다.
+- **Done**: 235ba6730db5535390ffba296017fde873968197
 - **Commit**: `feat(shared): 귀환·경계·눌러 와이어 계약과 이벤트 표시를 더한다`
   ```
   world:recall·world:prepare·world:push 명령과 귀환·경계 본인·관찰자 이벤트

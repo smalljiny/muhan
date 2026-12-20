@@ -44,6 +44,8 @@ import {
   type OptionsHandlerDeps,
 } from './handlers/options.js'
 import { createUpDmgHandler, type UpDmgHandlerDeps } from './handlers/upDmg.js'
+import { createRecallHandler } from './handlers/recall.js'
+import type { RecallHandlerDeps } from './movementCommandDeps.js'
 import { readStringField } from './frame.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from './serverEvent.js'
 import type { ActorContext } from './actorContext.js'
@@ -129,6 +131,8 @@ export interface GameCommandDeps {
   readonly upDmg?: UpDmgHandlerDeps
   /** 설정·해제 명령 두 개(character:setOption·character:clearOption)가 같은 deps를 쓴다(#198). */
   readonly options?: OptionsHandlerDeps
+  /** 귀환 명령 묶음 — 광장(1001) 재배치와 도력 박탈(world:recall)이 쓴다. 이동·공격 deps의 부분집합이다. */
+  readonly recall?: RecallHandlerDeps
 }
 
 /**
@@ -246,6 +250,9 @@ export function createCommandRegistry(
   if (deps?.options !== undefined) {
     registry.set('character:setOption', createSetOptionHandler(deps.options))
     registry.set('character:clearOption', createClearOptionHandler(deps.options))
+  }
+  if (deps?.recall !== undefined) {
+    registry.set('world:recall', createRecallHandler(deps.recall))
   }
   return registry
 }

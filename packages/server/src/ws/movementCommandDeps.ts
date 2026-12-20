@@ -1,0 +1,56 @@
+import type { CombatRegistry } from '../combat/combatRegistry.js'
+import type { EntryLogger } from '../world/liveCharacterEntry.js'
+import type { LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
+import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
+import type { RoomViewSources } from '../world/roomView.js'
+import type { TryMoveBaseDeps } from '../world/tryMove.js'
+import type { AttackHandlerDeps } from './handlers/combatHandlerDeps.js'
+import type { MoveBaseDeps } from './handlers/move.js'
+import type { SendToRoom } from './roomBroadcast.js'
+
+/**
+ * 귀환(`world:recall`) 핸들러 의존 묶음(스펙 §3.3, D12). 모든 필드가 라이브 월드 묶음의 **기존 인스턴스**다(#3).
+ *
+ * - `liveRegistry`: 라이브 문서 단일 출처. 재배치 뒤 재조회해 `currentRoom = 1001` 새 문서를 등록한다(`get`·`register`).
+ * - `combatRegistry`: 도력 박탈 때 전투상태 hp·mp를 문서에 얹고(`get`), `commitRefreshedCharacter`가 재조립·교체한다(`register`).
+ * - `tryMoveDeps`: 방 해석(`resolveRoom`)과 재배치(`relocateOccupant`)의 leave/join 방송·훅. 게이트는 타지 않는다.
+ * - `markCharacterDirty`: write-behind 영속화 — 위치 변경 1회(박탈은 `commitRefreshedCharacter`가 따로 1회).
+ * - `sendToRoom`: 관찰자 `world:recallObserved` 송신기.
+ * - `now`: 명령당 1회 읽는 단조 틱(flags 합성·전투상태 재조립·`character:stats` 시점).
+ * - `logger`: 관찰자 통지 격리 로그.
+ * - `RoomViewSources`: 도착 방 `world:room` 투영 입력과 관찰자 투명 판정 리졸버.
+ *
+ * 라우터 모듈을 import하지 않는다(순환 방지, 문 명령 묶음 선례).
+ */
+export interface RecallHandlerDeps extends RoomViewSources {
+  readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
+  readonly combatRegistry: Pick<CombatRegistry, 'get' | 'register'>
+  readonly tryMoveDeps: TryMoveBaseDeps
+  readonly markCharacterDirty: MarkCharacterDirty
+  readonly sendToRoom: SendToRoom
+  readonly now: () => number
+  readonly logger: Pick<EntryLogger, 'error'>
+}
+
+/**
+ * 귀환 묶음을 조립한다 — `CommandDepsWiring`의 이동·공격 deps에서 인스턴스를 참조 그대로 고른다(새 원재료 없음, D12).
+ * 레지스트리·송신기·logger는 공격 deps, 재배치·마킹·시계·방 뷰 리졸버는 이동 deps에서 온다.
+ */
+export function assembleRecallDeps(
+  moveDeps: MoveBaseDeps,
+  attackDeps: AttackHandlerDeps,
+): RecallHandlerDeps {
+  return {
+    liveRegistry: attackDeps.liveRegistry,
+    combatRegistry: attackDeps.combatRegistry,
+    sendToRoom: attackDeps.sendToRoom,
+    logger: attackDeps.logger,
+    tryMoveDeps: moveDeps.tryMoveDeps,
+    markCharacterDirty: moveDeps.markCharacterDirty,
+    now: moveDeps.now,
+    resolveCharacterName: moveDeps.resolveCharacterName,
+    resolveActorFlags: moveDeps.resolveActorFlags,
+    resolveSightTraits: moveDeps.resolveSightTraits,
+    currentHour: moveDeps.currentHour,
+  }
+}
