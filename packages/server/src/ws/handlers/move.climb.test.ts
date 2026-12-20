@@ -338,3 +338,50 @@ describe('이동 핸들러 — 전투상태 없음 가드(P3)', () => {
     expect(h.move()).toMatchObject({ type: 'world:room', roomId: TARGET })
   })
 })
+
+describe('이동 핸들러 — 등반 낙상과 경계 해제(D8)', () => {
+  const PREPARING = { active: true, readyAt: 515 } as const
+
+  it('XCLIMB 부상(fell)은 도착이 아니라 trap 0 목적지여도 경계를 유지한다', () => {
+    const h = setup({
+      exitBits: [XCLIMB],
+      climbRolls: [FALL, DAMAGE],
+      character: { trapPrepare: PREPARING },
+      target: { trap: 0 },
+    })
+
+    h.move()
+
+    expect(h.doc()).toMatchObject({ currentRoom: SOURCE, trapPrepare: PREPARING })
+  })
+
+  it('XREPEL 부상 뒤 trap 0 방에 도착하면 낙상 피해 위에서 경계를 끈다', () => {
+    const h = setup({
+      exitBits: [XREPEL],
+      climbRolls: [FALL, DAMAGE],
+      character: { trapPrepare: PREPARING },
+      target: { trap: 0 },
+    })
+
+    h.move()
+
+    expect(h.doc()).toMatchObject({
+      currentRoom: TARGET,
+      hpCurrent: HP - DAMAGE,
+      trapPrepare: { active: false, readyAt: 515 },
+    })
+  })
+
+  it('XREPEL 부상 뒤 목적지 거부면 경계를 유지한다', () => {
+    const h = setup({
+      exitBits: [XREPEL],
+      climbRolls: [FALL, DAMAGE],
+      character: { trapPrepare: PREPARING },
+      target: { trap: 0, lolevel: 99 },
+    })
+
+    h.move()
+
+    expect(h.doc()).toMatchObject({ currentRoom: SOURCE, trapPrepare: PREPARING })
+  })
+})

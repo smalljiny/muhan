@@ -128,24 +128,25 @@
   나타남 통지를 원본 순서로 보내고 PDMINV면 억제한다.
   ```
 
-### [ ] Story 4: 경계 명령
+### [x] Story 4: 경계 명령
 - **Type**: tdd
 - **Goal**: `world:prepare`가 원본 판정 1~5를 따라 경계 상태와 다음 시도 가능 시각을 영속하고, 실명이면 대기·문구만 남기며, 관찰자에게 통지한다(G2, D5·D7·D16).
 - **Tasks**:
-  - [ ] T4.1 — Add prepare observer notice to `movementObservers.ts`
+  - [x] T4.1 — Add prepare observer notice to `movementObservers.ts`
     - `notifyPrepareObserved(deps, room, actorId, actorFlags)` — PDMINV 억제 없음(원본 :465), 투명 행위자는 `actorObservedForFlags`로 비감지 관찰자 생략.
-  - [ ] T4.2 — Add PrepareHandlerDeps and assemblePrepareDeps
+  - [x] T4.2 — Add PrepareHandlerDeps and assemblePrepareDeps
     - `ws/movementCommandDeps.ts`: `liveRegistry`(get·register), `tryMoveDeps.resolveRoom`, `markCharacterDirty`, `sendToRoom`, `resolveActorFlags`, `now`. 조립은 `moveDeps`·`attackDeps` 참조만 쓴다.
-  - [ ] T4.3 — Create `ws/handlers/prepare.ts` implementing createPrepareHandler
+  - [x] T4.3 — Create `ws/handlers/prepare.ts` implementing createPrepareHandler
     - 스펙 §3.4 1~5단계: `now` 1회 → 라이브 엔트리·방(없으면 `error{internal}`, 대기 소모 없음) → `judgePrepare` 결과 `already`는 `PREPARE_MESSAGES.already`, `wait`는 `pleaseWaitMessage(seconds)`(`ws/castGates.ts` import만)로 `error{rule_rejected}` → `composeCharacterFlags` 1회 → `setTrapPrepare(character, nextTrapPrepare({ now, classId, blind: PBLIND }))` 새 문서를 register·마킹 → `notifyPrepareObserved` → `[world:prepared]`.
-  - [ ] T4.4 — Register prepare in router and commandRegistryDeps
+  - [x] T4.4 — Register prepare in router and commandRegistryDeps
     - `GameCommandDeps.prepare?`, `registry.set('world:prepare', …)`, `buildGameCommandDeps`에 `prepare: assemblePrepareDeps(…)` 한 줄.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/prepare.test.ts` 통과. 포함 케이스: 성공 시 문서 `trapPrepare.active === true`·`readyAt === now + 15`, DM이면 `readyAt === now`; 실명(PBLIND)이면 `active === false`인데 `readyAt` 갱신·`world:prepared`·관찰 이벤트 모두 있음; 이미 경계면 "당신은 이미 함정들을 주의하고 있습니다." 거부; 대기 중이면 `pleaseWaitMessage` 문구 거부; 거부 시 라이브 문서·마킹 호출 불변; 투명 행위자는 비감지 관찰자에게 `world:prepareObserved` 없음; PDMINV 행위자도 관찰 이벤트 있음; 라이브 미등록이면 `error{internal}`.
-  - [ ] `pnpm --filter server test`·`pnpm -r type-check`·`pnpm -r lint` 통과.
-  - [ ] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/fsm/sessionFsm.ts` 출력이 비어 있다.
-  - [ ] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/hideCooldowns.ts packages/server/src/ws/castGates.ts` 출력이 비어 있다(비영속 대기 저장소를 쓰지 않고 `pleaseWaitMessage`는 import만).
-  - [ ] 공백만 바뀐 줄 없음: 커밋 전 `git diff --stat | tail -1`과 `git diff -w --stat | tail -1`의 출력이 같다.
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/prepare.test.ts` 통과. 포함 케이스: 성공 시 문서 `trapPrepare.active === true`·`readyAt === now + 15`, DM이면 `readyAt === now`; 실명(PBLIND)이면 `active === false`인데 `readyAt` 갱신·`world:prepared`·관찰 이벤트 모두 있음; 이미 경계면 "당신은 이미 함정들을 주의하고 있습니다." 거부; 대기 중이면 `pleaseWaitMessage` 문구 거부; 거부 시 라이브 문서·마킹 호출 불변; 투명 행위자는 비감지 관찰자에게 `world:prepareObserved` 없음; PDMINV 행위자도 관찰 이벤트 있음; 라이브 미등록이면 `error{internal}`.
+  - [x] `pnpm --filter server test`·`pnpm -r type-check`·`pnpm -r lint` 통과.
+  - [x] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/fsm/sessionFsm.ts` 출력이 비어 있다.
+  - [x] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/hideCooldowns.ts packages/server/src/ws/castGates.ts` 출력이 비어 있다(비영속 대기 저장소를 쓰지 않고 `pleaseWaitMessage`는 import만).
+  - [x] 공백만 바뀐 줄 없음: 커밋 전 `git diff --stat | tail -1`과 `git diff -w --stat | tail -1`의 출력이 같다.
+- **Done**: bf917a116c0c00d02d0101b39b62e3774790b404
 - **Commit**: `feat(server): 경계 명령으로 함정 경계 상태와 대기시간을 연결한다`
   ```
   이미 경계 중이거나 대기시간 안이면 원문으로 거부하고, 성공하면 trapPrepare에

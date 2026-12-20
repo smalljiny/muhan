@@ -9,36 +9,17 @@ vi.mock('../combat/dice.js', async (importOriginal) => {
   return { ...actual, defaultCombatRng: combatRngScript.rng }
 })
 
-import {
-  serverEventSchema,
-  type Character,
-  type ClientCommand,
-  type RoomNode,
-  type ServerEvent,
-} from 'shared'
+import type { Character, ClientCommand, ServerEvent } from 'shared'
 import { loadWorldGraph } from '../world/worldGraph.js'
-import { buildSpawnTemplateIndex } from '../world/spawn.js'
-import { createWorldRuntime } from '../world/worldRuntime.js'
-import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { makeCreature } from '../world/roomFixtures.testutil.js'
-import { CHARACTERS_COLLECTION } from '../world/markCharacterDirty.js'
 import { RECALL_MESSAGES, RECALL_ROOM_ID } from '../world/recall.js'
-import { makeTemplateIndex } from '../items/objectFixtures.testutil.js'
 import { combatRngScript } from './scriptedCombatRng.testutil.js'
-import { buildGameCommandDeps } from './commandRegistryDeps.js'
-import { createLiveWorldWiring, type LiveWorldWiringBundle } from './liveWorldWiring.js'
-import { createCommandRegistry, dispatch } from './router.js'
-import { createNoopChannelAdapter } from './noopChannelAdapter.js'
-import { createPermissivePermissionAdapter } from './permissivePermissionAdapter.js'
+import { buildLiveWorld, drainSentEvents, roomOf } from './movementLiveWorld.testutil.js'
 
 /**
- * 귀환 라이브 월드 통합 테스트(스펙 §3.10 server 통합) — 실제 `data/world` 그래프를 `loadWorldGraph()`로 읽고
- * `createWorldRuntime` → `createLiveWorldWiring` → plugin과 같은 `buildGameCommandDeps` → 라우터 레지스트리·
- * `dispatch`를 소켓 없이 관통한다(`roomSightLiveWorld.integration.test.ts` 조립 선례, `doorLiveWorld` 관통 선례).
- *
- * 저장 대기열은 묶음 `markDirty`가 받은 마지막 characters 스냅샷을 `peekPending`이 돌려주는 메모리 표로 흉내 낸다
- * (SaveEngine의 미영속 overlay 계약). 재접속은 `entry.release` → `hydrate` → `place`로 재현한다.
+ * 귀환 라이브 월드 통합 테스트(스펙 §3.10 server 통합) — 실제 `data/world` 그래프를 소켓 없이 관통한다.
+ * 조립(저장 대기열 흉내·재접속 재현 포함)은 `movementLiveWorld.testutil.ts`가 맡는다.
  */
 
 /** 광장 동쪽 방 — 1001과 출구로 이어진 평범한 방. */
@@ -67,108 +48,14 @@ function seed(
   })
 }
 
-interface World {
-  readonly graph: Map<number, RoomNode>
-  readonly liveRegistry: ReturnType<typeof createLiveCharacterRegistry>
-  readonly wiring: ReturnType<typeof createLiveWorldWiring>
-  /** characters 저장 대기열의 마지막 스냅샷. */
-  pending(characterId: string): Record<string, unknown> | undefined
-  enter(characterId: string): Promise<void>
-  release(characterId: string): void
-  run(characterId: string, command: ClientCommand): readonly ServerEvent[]
-  sentTo(characterId: string): ServerEvent[]
-  clearSent(): void
-}
-
-let sentEvents: Array<readonly [string, ServerEvent]> = []
-
 afterEach(() => {
-  for (const [, event] of sentEvents) serverEventSchema.parse(event)
-  sentEvents = []
+  drainSentEvents()
   combatRngScript.reset()
   vi.clearAllMocks()
 })
 
-function buildWorld(seeds: readonly Character[]): World {
-  const graph = loadWorldGraph()
-  const now = (): number => NOW
-  const worldRuntime = createWorldRuntime(graph, {
-    now,
-    templates: buildSpawnTemplateIndex([]),
-    events: [],
-  })
-  const stored = new Map(seeds.map((c) => [c._id, c]))
-  const pendingCharacters = new Map<string, Record<string, unknown>>()
-  const liveRegistry = createLiveCharacterRegistry()
-  const bundle: LiveWorldWiringBundle = {
-    worldGraph: graph,
-    liveRegistry,
-    characterRepo: {
-      findById: (id) => Promise.resolve(stored.get(id) ?? null),
-      hydrateInventory: () => Promise.resolve([]),
-    },
-    spawnTemplates: worldRuntime.templates,
-    alloc: worldRuntime.alloc,
-    objectTemplates: makeTemplateIndex([]),
-    markDirty: vi.fn<LiveWorldWiringBundle['markDirty']>((collection, id, snapshot) => {
-      if (collection === CHARACTERS_COLLECTION) {
-        pendingCharacters.set(id, snapshot as Record<string, unknown>)
-      }
-    }),
-    markDirtyRelocating: vi.fn<LiveWorldWiringBundle['markDirtyRelocating']>(),
-    peekPending: (collection, id) =>
-      collection === CHARACTERS_COLLECTION ? pendingCharacters.get(id) : undefined,
-    peekPendingObjects: () => [],
-    whenUnfenced: () => Promise.resolve(),
-    currentHour: () => 12,
-    now,
-    onRoomEntered: worldRuntime.onRoomEntered,
-    onRoomLeft: worldRuntime.onRoomLeft,
-    logger: { warn: vi.fn(), error: vi.fn() },
-  }
-  const sendToCharacter = (characterId: string, event: ServerEvent): void => {
-    sentEvents.push([characterId, event])
-  }
-  const wiring = createLiveWorldWiring(bundle, { sendToCharacter })
-  const registry = createCommandRegistry(
-    createNoopChannelAdapter({ info: vi.fn() }),
-    buildGameCommandDeps(wiring, wiring.liveWorldBinding),
-  )
-
-  return {
-    graph,
-    liveRegistry,
-    wiring,
-    pending: (id) => pendingCharacters.get(id),
-    async enter(characterId) {
-      wiring.liveWorldBinding.entry.place(await wiring.liveWorldBinding.entry.hydrate(characterId))
-    },
-    release(characterId) {
-      wiring.liveWorldBinding.entry.release(characterId)
-    },
-    run(characterId, command) {
-      const result = dispatch(
-        registry,
-        command,
-        { accountId: `acct-${characterId}`, characterId },
-        createPermissivePermissionAdapter(),
-      )
-      expect(result.outcome, JSON.stringify(result.events)).toBe('handled')
-      for (const event of result.events) serverEventSchema.parse(event)
-      return result.events
-    },
-    sentTo: (characterId) =>
-      sentEvents.filter(([id]) => id === characterId).map(([, event]) => event),
-    clearSent() {
-      sentEvents = []
-    },
-  }
-}
-
-function roomOf(graph: Map<number, RoomNode>, roomId: number): RoomNode {
-  const room = graph.get(roomId)
-  if (room === undefined) throw new Error(`${roomId}번 방 없음`)
-  return room
+function buildWorld(seeds: readonly Character[]) {
+  return buildLiveWorld(seeds, { now: () => NOW })
 }
 
 /** 수신 이벤트를 `종류[:단계]` 표지로 줄인다 — 귀환 관련 이벤트만 남긴다. */

@@ -19,6 +19,7 @@ import { notifyPlayerDeath, type PlayerDeathNoticeDeps } from '../playerDeathNot
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { safeLogError, type SafeLogError } from '../isolate.js'
 import { composeCharacterFlags } from '../../character/flags.js'
+import { clearPrepareOnArrival } from '../../character/trapPrepare.js'
 import { carryState } from '../../items/carryState.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import { projectRoomView, type RoomViewSources } from '../../world/roomView.js'
@@ -28,8 +29,8 @@ import { makeErrorEvent } from '../serverEvent.js'
  * move 핸들러 의존성 seam(전역 금지 — 인자 주입).
  *
  * `liveRegistry`는 방 위치 단일 출처(`character.currentRoom`, D-A1)를 조회할 라이브 레지스트리로,
- * 핸들러가 소비하는 유일한 메서드 `get`만 요구한다(최소 인터페이스). `tryMoveDeps`는 통합 이동 경로가
- * 소비하는 방 그래프·게임시각·방송·훅·rng seam이다(tryMove가 담당·전달, 핸들러는 그대로 위임).
+ * 핸들러가 소비하는 `get`과 도착 방 경계 해제(D8) 문서를 등록하는 `register`만 요구한다(최소 인터페이스).
+ * `tryMoveDeps`는 통합 이동 경로가 소비하는 방 그래프·게임시각·방송·훅·rng seam이다(tryMove가 담당·전달, 핸들러는 그대로 위임).
  * `markCharacterDirty`는 write-behind 영속화 seam으로, characters 스냅샷을 전체 Character 문서로
  * 통일하는 타입 좁힌 헬퍼다(부분 스냅샷은 타입 에러 — markCharacterDirty.ts 참조).
  * `resolveCharacterName`은 도착 방 점유자 characterId를 표시 이름으로 바꾸는 seam으로, 진입 경로
@@ -38,7 +39,7 @@ import { makeErrorEvent } from '../serverEvent.js'
  * `composeCharacterFlags(character, now)`로 합성하는 기준 시각이다(번들 시계와 같은 인스턴스).
  */
 export interface MoveHandlerDeps extends RoomViewSources {
-  readonly liveRegistry: Pick<LiveCharacterRegistry, 'get'>
+  readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
   readonly tryMoveDeps: TryMoveDeps
   readonly markCharacterDirty: MarkCharacterDirty
   readonly now: () => number
@@ -242,10 +243,13 @@ function moveResponse(
 
   // (6) 성공 — 낙상 반영·해제가 엔트리를 교체했을 수 있으니 다시 읽고, 방 위치를 도착 방으로 갱신(D-A1 라이브
   //     carve-out)한 뒤 그 시점 문서를 write-behind. 갱신이 마킹보다 반드시 먼저다 — 순서가 뒤집히면
-  //     출발 방이 스냅샷에 실린다.
+  //     출발 방이 스냅샷에 실린다. 도착 방 함정 번호가 0·1~7이면 경계를 끈 새 문서를 등록한다(D8 — 원본
+  //     check_traps의 PPREPA 해제). 바뀌지 않으면 같은 참조라 등록하지 않는다. 마킹은 어느 쪽이든 1회다.
   const current = deps.liveRegistry.get(characterId) ?? live
   current.character.currentRoom = result.arrivedRoom.roomId
-  deps.markCharacterDirty(characterId, current.character)
+  const arrived = clearPrepareOnArrival(current.character, result.arrivedRoom)
+  if (arrived !== current.character) deps.liveRegistry.register({ ...current, character: arrived })
+  deps.markCharacterDirty(characterId, arrived)
   // 필드를 손으로 열거하지 않고 진입 경로와 같은 변환(projectRoomView)을 스프레드한다 — 두 생산자가
   // 같은 방에 대해 같은 페이로드를 내야 한다(가시성 필터 포함).
   const room: ServerEvent = {
