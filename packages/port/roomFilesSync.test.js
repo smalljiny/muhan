@@ -165,6 +165,49 @@ test('(i) 번들 안에 둘 이상 나오는 id는 duplicateBundleIds에 들어�
   assert.deepEqual(result, expected({ duplicateBundleIds: [3], fileCount: 1, bundleCount: 2 }));
 });
 
+test('(j) 두 방별 파일의 내용이 맞바뀌면 다른 분류 없이 nameMismatches만 잡는다', () => {
+  const rooms = [room(6), room(7)];
+  const files = { [fileName(6)]: room(7), [fileName(7)]: room(6) };
+  const result = findRoomFileMismatches(makeWorld(rooms, files));
+  assert.deepEqual(
+    result,
+    expected({
+      nameMismatches: [
+        { file: 'r00006.json', id: 7 },
+        { file: 'r00007.json', id: 6 },
+      ],
+      fileCount: 2,
+      bundleCount: 2,
+    }),
+  );
+});
+
+test('(k) 같은 id 방별 파일 여럿이 번들에 없거나 번들과 다르면 그 id를 한 번만 싣는다', () => {
+  const stale = room(1);
+  stale.name = '낡은 방';
+  const files = {
+    [fileName(1)]: stale,
+    [fileName(2)]: stale,
+    [fileName(8)]: room(9),
+    [fileName(9)]: room(9),
+  };
+  const result = findRoomFileMismatches(makeWorld([room(1)], files));
+  assert.deepEqual(
+    result,
+    expected({
+      differing: [1],
+      onlyInFiles: [9],
+      nameMismatches: [
+        { file: 'r00002.json', id: 1 },
+        { file: 'r00008.json', id: 9 },
+      ],
+      duplicateFileIds: [1, 9],
+      fileCount: 4,
+      bundleCount: 1,
+    }),
+  );
+});
+
 test('어긋남 메시지는 어긋난 방 id와 재생성 명령을 담는다', () => {
   const message = formatRoomFileMismatches(
     expected({

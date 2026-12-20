@@ -46,8 +46,9 @@ function findRoomFileMismatches(worldDir) {
   const roomsDir = path.join(worldDir, 'rooms');
   const fileNames = fs.readdirSync(roomsDir).filter((f) => ROOM_FILE_PATTERN.test(f));
 
-  const differing = [];
-  const onlyInFiles = [];
+  // 같은 id 방별 파일이 여럿이어도 id는 한 번만 싣는다(중복은 duplicateFileIds가 따로 잡는다)
+  const differing = new Set();
+  const onlyInFiles = new Set();
   const nameMismatches = [];
   const fileIds = [];
   for (const name of fileNames) {
@@ -58,17 +59,17 @@ function findRoomFileMismatches(worldDir) {
     }
     const bundleRoom = bundle.get(fileRoom.id);
     if (bundleRoom === undefined) {
-      onlyInFiles.push(fileRoom.id);
+      onlyInFiles.add(fileRoom.id);
     } else if (!util.isDeepStrictEqual(fileRoom, bundleRoom)) {
-      differing.push(fileRoom.id);
+      differing.add(fileRoom.id);
     }
   }
   const seen = new Set(fileIds);
   const onlyInBundle = [...bundle.keys()].filter((id) => !seen.has(id));
 
   return {
-    differing: differing.sort(byNumber),
-    onlyInFiles: onlyInFiles.sort(byNumber),
+    differing: [...differing].sort(byNumber),
+    onlyInFiles: [...onlyInFiles].sort(byNumber),
     onlyInBundle: onlyInBundle.sort(byNumber),
     nameMismatches: nameMismatches.sort((a, b) => a.file.localeCompare(b.file)),
     duplicateFileIds: duplicatesOf(fileIds),
