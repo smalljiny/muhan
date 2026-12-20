@@ -24,26 +24,27 @@
 
 ## Story List
 
-### [ ] Story 1: 몬스터 라이브 인스턴스에 원본 묘사를 싣는다
+### [x] Story 1: 몬스터 라이브 인스턴스에 원본 묘사를 싣는다
 - **Type**: tdd
 - **Goal**: `CreatureInstance`에 선택 필드 `description`을 더하고 템플릿 스폰·방에 박힌 몬스터 두 출처 모두에서 인스턴스로 옮긴다(스펙 Goal 5, D5).
 - **Tasks**:
-  - [ ] T1.1 — Add optional description field to CreatureInstance in shared worldGraph
+  - [x] T1.1 — Add optional description field to CreatureInstance in shared worldGraph
     - `packages/shared/src/worldGraph.ts`의 `CreatureInstance`에 `description?: string`(선택 필드, `keys`·`carry` 선례 주석)을 더한다.
-  - [ ] T1.2 — Carry description through creatureFactory materialize for both sources
+  - [x] T1.2 — Carry description through creatureFactory materialize for both sources
     - `packages/server/src/world/creatureFactory.ts`의 `CreatureSource` Pick 목록에 `'description'`을 더하고, `materialize`가 `description: src.description ?? ''`를 싣는다(팩토리가 항상 채운다, D5).
-  - [ ] T1.3 — Copy description in buildSpawnTemplateIndex
+  - [x] T1.3 — Copy description in buildSpawnTemplateIndex
     - `packages/server/src/world/spawn.ts`의 `buildSpawnTemplateIndex`가 `description: c.description`을 복사한다(명시 매핑이라 누락하면 템플릿 스폰 몬스터가 빈 묘사가 된다).
-  - [ ] T1.4 — Write regression tests for description on embedded and template spawns
+  - [x] T1.4 — Write regression tests for description on embedded and template spawns
     - `creatureFactory.test.ts`: `fromEmbedded`·`fromTemplate` 모두 소스 `description`을 옮기고, 소스에 없으면 `''`다.
     - `spawn` 테스트: `buildSpawnTemplateIndex` 결과에 `description`이 있다.
     - 기준 월드 데이터(`creatures.json`의 `노동자` 템플릿 → `"억세보이는 노동자가 서있습니다."`)를 `loadSpawnTemplates`·`fromTemplate`로 읽어 인스턴스 `description`을 단언하는 테스트 1건.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/world/creatureFactory.test.ts` 통과(두 출처 + 소스 누락 시 `''` 케이스 포함)
-  - [ ] 템플릿 인덱스·기준 데이터 테스트가 `노동자` 묘사 `억세보이는 노동자가 서있습니다.`를 단언하고 통과한다
-  - [ ] 인라인 `CreatureInstance` 리터럴 픽스처를 고치지 않아도 `pnpm type-check` 통과(선택 필드 보존)
-  - [ ] `pnpm lint`·`pnpm test` 통과
-  - [ ] `git diff --name-only -- legacy/muhan packages/port` 출력이 비어 있다
+  - [x] `pnpm --filter server exec vitest run src/world/creatureFactory.test.ts` 통과(두 출처 + 소스 누락 시 `''` 케이스 포함)
+  - [x] 템플릿 인덱스·기준 데이터 테스트가 `노동자` 묘사 `억세보이는 노동자가 서있습니다.`를 단언하고 통과한다
+  - [x] 인라인 `CreatureInstance` 리터럴 픽스처를 고치지 않아도 `pnpm type-check` 통과(선택 필드 보존)
+  - [x] `pnpm lint`·`pnpm test` 통과
+  - [x] `git diff --name-only -- legacy/muhan packages/port` 출력이 비어 있다
+- **Done**: afe4795886df97f3a307d8b521d923a46f5705e5
 - **Commit**: `feat(server): 몬스터 인스턴스에 원본 묘사를 싣는다`
 
 ### [ ] Story 2: 봐 아이템·생물 판정 순수 함수와 방 플래그를 더한다
