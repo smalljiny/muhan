@@ -103,7 +103,7 @@ raw `flags` hex 필드를 두지 않는 규약대로, 성격 플래그도 플래
 | 소비처 | 읽는 비트 | 동작 |
 |---|---|---|
 | `combat/aggro.ts` `selectAggroTarget` | PHIDDN(1)·PDMINV(10) | 은신·DM투명 대상을 선공 후보에서 제외한다(같은 함수가 읽는 PINVIS는 `projectBuffFlags` 소유) |
-| `combat/pvp.ts` `checkPvpGate` | PCHAOS(28)·PFAMIL(55) | 근접 공격의 사람 대상 경로가 부른다. 공격자 PCHAOS·대상 PCHAOS는 선악 동의이고(`level < 128 ∧ ¬RSUVIV`일 때 한쪽이라도 PCHAOS가 아니면 거부), 양쪽 PFAMIL은 `checkWar` 결과가 선악 검사 적용 여부를 정한다. `check_war`는 전쟁 미이식이라 항상 true(`checkWar(a, b, atWar = 0)`)이고 `InitiateContext.checkWarResult` 기본값도 true다. 패거리 번호는 `family?.id ?? 0`이다([combat.md](combat.md) §개시 게이트) |
+| `combat/pvp.ts` `checkPvpGate` | PCHAOS(28)·PFAMIL(55) | 근접 공격과 공격 주문의 사람 대상 경로가 부른다(주문은 `SPELL_PVP_RULES` 규칙표, `level < 128` 조건 없음 — [combat.md](combat.md)). 공격자 PCHAOS·대상 PCHAOS는 선악 동의이고(`level < 128 ∧ ¬RSUVIV`일 때 한쪽이라도 PCHAOS가 아니면 거부), 양쪽 PFAMIL은 `checkWar` 결과가 선악 검사 적용 여부를 정한다. `check_war`는 전쟁 미이식이라 항상 true(`checkWar(a, b, atWar = 0)`)이고 `InitiateContext.checkWarResult` 기본값도 true다. 패거리 번호는 `family?.id ?? 0`이다([combat.md](combat.md) §개시 게이트) |
 | `world/presence.ts` | PHIDDN·PDMINV | `announce` 억제 판정과 숨은 주체 등장·종료 이벤트 미전송 판정 |
 | `world/roomView.ts` | PHIDDN | 방 점유자 목록에서 숨은 사람을 뺀다(본인 목록은 유지) |
 | `world/moveGates.ts` `familyGate` | PFAMIL(55) | 패거리 방(`RFAMIL`) 이동 게이트(18)의 입력. PFAMIL이 없으면 막는다(class 면제 없음). 가입 여부만 보며 `world/tryMove.ts`가 합성 flags를 그대로 넘긴다 |
@@ -250,12 +250,13 @@ toPlayerCombatState(character, effectiveContext, weaponDamage, flags: string): P
 ## 제약사항
 
 - **명령 연결 미포함** — teach(#119) 명령의 파싱·대상 해석·broadcast·응답 메시지는 연결 토픽이 담당한다. 이 계층은 그들이 소비할 입력원과 합성 경로만 세운다. study(#120)·attack(#121)·cast(#122 공격 주문, #228 회복·치유)는 연결이 끝났고, 실제로 이 계층의 `composeCharacterFlags`를 소비한다 — attack 핸들러가 `now` 1회로 합성한 스냅샷을 대상 리졸버·전투상태 조립기·실명 판정 셋에 같은 값으로 넘긴다(두 번 합성하면 두 `now()` 사이 만료로 판정이 갈린다).
-- **플레이어 대상 디버프 부여 경로 미연결** — `magic/debuffEffects.ts`는 `target.kind !== 'creature'`에서 전면 보류 중이다. 플레이어에게 침묵·공포를 **거는** writer는 이 계층 밖이며, 여기서는 값이 안착할 영속 필드와 읽기 경로만 제공한다.
+- **플레이어 대상 디버프 부여 경로(pvp-spell-debuff-opening)** — 사람 실명·공포·봉합구는 이제 PvP 디버프로도 생긴다. `magic/debuffPlayerEffects.ts`의 `applyDebuffToPlayer`가 `grantBlind(INDEFINITE_UNTIL)`·`grantFear(now + dur)`·`grantSilence(now + dur)`로 `statusEffects`에 부여하고, `ws/handlers/debuffAtPlayer.ts`가 문서를 등록한 뒤 `refreshCombatState`가 PBLIND·PFEARS·PSILNC를 합성한다([magic.md](magic.md) §디버프 주문 경로). 이 계층은 값이 안착할 영속 필드와 읽기 경로를 제공한다.
+- **플레이어 매혹(PCHARM)은 플래그가 아니다** — 이혼대법이 사람에게 걸려도 PCHARM(45) 비트나 `statusEffects` 항목을 만들지 않는다. 전투상태의 `charmedUntil`(만료 절대 틱, 0 = 매혹 아님)과 시전자 전투상태의 `charmedPlayers`(characterId 목록)로 표현하고 저장하지 않는다(비영속 carry). `composeCharacterFlags`·`projectStatusFlags`는 PCHARM을 내지 않으며, 거부 판정은 `isPlayerCharmRefused`가 한다([combat.md](combat.md) §근접 공격의 사람 대상).
 - **은신·도망수치 외 성격 플래그를 켜는 명령 미포함** — 패거리 명령이 필드를 갱신 seam으로 바꾼다. PCHAOS는 특수 물약과 신규 캐릭터 생성 인터뷰의 "악" 선택이 켠다(선은 `chaos: false`). 이 매핑은 신규 문서에만 적용하고, 스키마 v8 backfill은 기존 캐릭터의 `chaos`를 켜지 않는다(옛 생성 화면에 PvP 동의 안내가 없었으므로 본인 동의 없이 PvP 대상이 되지 않게 한다). 도망수치(PWIMPY)는 설정·해제 명령(`character:setOption`·`character:clearOption`, [#198](https://github.com/smalljiny/muhan/issues/198))이 켜고 끈다. 이 계층은 필드·변환·seam만 제공한다.
 - **PUPDMG는 `upDmg` 필드에서만 파생한다** — 저장·읽기 규칙은 [persistence.md](persistence.md)의 `upDmg` 항목을 따른다.
 - **`ActorContext.flags`는 채우지 않는다** — 플래그 소비처는 모두 연결 계층에서 `composeCharacterFlags(character, now)`로 직접 합성하므로 이 필드를 읽는 코드가 없다. 명령마다 `now` 1회로 합성하는 규약(위 "`flags` 스냅샷 재조립 시점")과 어긋나는 세션 수명 캐시가 되지 않도록 비워 둔다.
 - **몬스터 M-flag 경로 무변경** — `CreatureInstance.flags`는 이미 라이브 hex를 보유한다.
-- **`statusEffects.blind`의 영구 실명 표현 미결** — 오라클의 `blindEffect`는 dur를 부여하지 않으나(개안술 전까지 영구) 스키마는 `until`이 필수다. sentinel 관례는 플레이어 실명 부여 writer가 생기는 연결 토픽으로 넘긴다. 침묵·공포는 실 dur이 있어 이 문제가 없다.
+- **`statusEffects.blind`의 영구 실명 표현 미결** — 오라클의 `blindEffect`는 dur를 부여하지 않으나(개안술 전까지 영구) 스키마는 `until`이 필수다. 플레이어 실명 부여 writer(사람 대상 실명, pvp-spell-debuff-opening)는 `INDEFINITE_UNTIL` sentinel(`combat/statusEffects.ts`)을 `until`에 넣어 개안술(SRMBLD)로만 풀리게 한다. 사망은 실명을 지우지 않는다(원본 `die()`와 같다). 침묵·공포는 실 dur이 있어 이 문제가 없다.
 - **`flags` 스냅샷 재조립 시점** — 명령 핸들러는 명령마다 `now` 1회로 합성한다(`ws/handlers/`의 `attack.ts` `prepareAttack`, `cast.ts` `prepareCast`, `get.ts`, `study.ts`, `inventory.ts`, `train.ts`). 전투상태 스냅샷은 진입 때 조립하고(`ws/liveWorldWiring.ts` 진입 래퍼의 `place`), 상태가 바뀌는 지점에서 `refreshCombatState`(`ws/refreshCombatState.ts`)로 다시 조립한다(호출처 `statusGrant.ts`, `healthPulseWiring.ts`, `handlers/castOffensive.ts`, `handlers/castSupport.ts`, `applySupportEffect.ts`, `applyBuffEffect.ts`, 연마 `handlers/train.ts`, 잠력격발 `handlers/upDmg.ts`, 잠력격발 만료 루틴 `ws/upDmgExpiry.ts`). 몬스터 선공 후보 flags는 tick 시각에 다시 합성한다(`ws/tickHandlerWiring.ts`가 `liveWorldWiring.ts`의 `resolveActorFlags`를 넘긴다, [combat.md](combat.md) D7).
 
 ## 관련 문서

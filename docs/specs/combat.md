@@ -65,7 +65,7 @@ server에 두고, 순수 공식 하위 모듈로 나눠 테스트하기 쉽게 �
 | `flee.ts` | `decideFlee`(PWIMPY/PFEARS 도주 결정, 순수 boolean)와 `paladinFleePenalty`(도망 시 팔라딘 경험치 손실량, 순수). `decideFlee`는 `combatTick`의 자동 도주 seam이 부른다. 도망 실행 코어(`runFlee`)·출구 선택은 `ws/handlers/flee.ts`·`world/flee.ts`가 맡는다. |
 | `combatTick.ts` | `createCombatTick(deps)`. `onCombatTick` 핸들러 팩토리다(몬스터 근접, MMAGIC seam, 적 플레이어 반격, #91 라운드 순서, 라운드 보고 seam `onRoundResolved`, 자동 도주 seam `autoFlee`). `CombatRoundReport`·`IncomingAction`·`AutoFleeSeam` 타입도 여기서 정의한다. |
 | `initiateAttack.ts` | 플레이어 오프너 `initiateAttack`. 개시 게이트(pre/post 무적 분해), `resolveAttack` 1회, death ripple, 적대 등록을 묶는다. **#121이 `ws/handlers/attack.ts`에서 라이브로 호출한다.** |
-| `assemblePlayerCombatState.ts` | `LiveCharacter` → `PlayerCombatState` 조립기(순수, #121). 장비 페어링, `projectEquipStats` 변환, WIELD 무기 해석을 묶어 전투 입력을 만든다. `flags`는 합성하지 않고 주입받는다. 다음 조립으로 넘길 5필드(hp·mp·`nextAttackAt`·`nextCastAt`·`charmList`)를 만드는 `toCarry`도 함께 export한다. |
+| `assemblePlayerCombatState.ts` | `LiveCharacter` → `PlayerCombatState` 조립기(순수, #121). 장비 페어링, `projectEquipStats` 변환, WIELD 무기 해석을 묶어 전투 입력을 만든다. `flags`는 합성하지 않고 주입받는다. 다음 조립으로 넘길 7필드(hp·mp·`nextAttackAt`·`nextCastAt`·`charmList`·`charmedPlayers`·`charmedUntil`)를 만드는 `toCarry`도 함께 export한다. |
 | `applyVitals.ts` | 전투상태의 hp·mp를 캐릭터 문서에 병합한다(순수, #121). 하한 0 클램프를 담당한다. `combatant.ts`의 피해 차감에는 클램프가 없어 음수가 될 수 있다. 그런데 `characterSchema`와 와이어 `character:stats`가 둘 다 `min(0)`이라 음수 값은 조용한 flush 실패로 이어진다. 되쓰기 지점이 둘(공격 핸들러, 세션 종료)이라 별도 모듈로 뺐다. |
 | `creatureLedgers.ts` | `createCreatureLedgers()`. `Map<instanceId, DamageLedger>` 라우터다(#121). 아래 "ledger per-creature 스코핑" 문제를 해결한다. `for`(없으면 생성)·`discard`(원장 폐기)·`forget`(공격자 항목 하나 제거, 원장을 만들지 않고 비면 라우터에서 삭제)·`has`(조회 전용)와, 적 항목·원장 항목을 짝으로 지우는 `forgetEnemy`를 제공한다. |
 | `clearCharacterEnmity.ts` | `clearCharacterEnmity(rooms, ledgers, characterId)`. 주어진 방들의 모든 몬스터에서 한 캐릭터의 적 항목·원장 항목을 짝으로 지운다(세션 종결 정리, 오라클 `clear_enm_crt`). |
@@ -410,7 +410,7 @@ deps는 다음과 같다. `rng`·`registry`·`now`·`fireCreatureDeath`·`firePl
    목록에 없는 표적에게는 MCHARM 몬스터도 평소대로 시전·근접한다. 몬스터가 플레이어에게 처치되면 처치자의
    `charmList`에서 그 이름 하나를 지운다(`creature.c` die()의 `del_charm_crt`). 처치자를 아는 반격·오프너·공격 주문
    처치 지점에서 `forgetCharmOnKill`을 부르고, 사망 seam 시그니처는 바꾸지 않는다. MCHARM·`charmedUntil` 만료는
-   autonomic이 지우며 목록은 건드리지 않는다. 플레이어 대상 매혹(PCHARM)과 DM 매혹 목록 조회(`*charm`)는 범위 밖이다.
+   autonomic이 지우며 목록은 건드리지 않는다. 사람 대상 이혼대법의 플레이어 매혹은 이 목록이 아니라 별도 필드 `charmedPlayers`·`charmedUntil`로 둔다(아래 §근접 공격의 사람 대상 매혹 거부). DM 매혹 목록 조회(`*charm`)는 범위 밖이다.
    MBEFUD 몬스터의 근접 피해 `/3`은 플레이어 혼동 시전으로도 켜진다(`befuddledUntil` 만료).
    **시전 치사(D7)**: `castSpell` 안에서 표적의 사망 seam이 실행되면(offensiveSpell 치사 경로) 근접·반격 없이
    라운드를 끝낸다. 다른 적의 반격도 없다(오라클: `crt_spell` 뒤 표적 재조회 실패 → `end_enm_crt` 후 `continue`).
@@ -542,8 +542,8 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
   소지품·사망 원인(`killer` 있음 → `'creature'`, 없음 → `'player'`)·사망한 방의 RSUVIV로 낙하 계획을 계산해 부활
   소지품과 바닥 아이템을 만들고([items-equipment.md](items-equipment.md) §플레이어 사망 장비 처리), 부활 전투상태를
   `assemblePlayerCombatState`로 다시 조립해 armor·thaco·무기를 낙하 뒤 장비로 파생한다. 이때 carry는
-  `{ ...toCarry(dead), hpCurrent, mpCurrent }`로 hp·mp는 부활 문서의 풀회복 값이고 `nextAttackAt`·`nextCastAt`·`charmList`는 dead에서
-  이어받는다. 낙하 준비(`prepareDeathDrops`)가 던지면 로그 1건을 남기고 장비 처리 없이 부활을 계속하고,
+  `{ ...toCarry(dead), hpCurrent, mpCurrent }`로 hp·mp는 부활 문서의 풀회복 값이고 `nextAttackAt`·`nextCastAt`·`charmList`·`charmedPlayers`·`charmedUntil`는 dead에서
+  이어받는다(원본 `die()`가 매혹·실명을 지우지 않는다, creature.c:371-526 — 포트 carry가 플레이어 매혹을 부활 너머로 잇고, 실명은 사망이 아니라 개안술로만 풀린다). 낙하 준비(`prepareDeathDrops`)가 던지면 로그 1건을 남기고 장비 처리 없이 부활을 계속하고,
   재조립(`assembleRevivedCombat`)이 던지면 로그 1건을 남기고 `{ ...dead, ...carry, flags }` 스프레드로 폴백한다(I4 우선).
   확정 순서는 (1) **죽인 몬스터 하나**의 `enemies`와 원장에서 사망자 항목을 짝으로 제거(`forgetEnemy` — 오라클
   `die()`의 `del_enm_crt`. 죽인 주체가 없는 DoT 사망은 어느 몬스터에서도 지우지 않는다), (1') 바닥 아이템을 사망한
@@ -594,6 +594,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 |---|---|---|
 | 1 | 자기 지목이거나 질의의 EUC-KR 바이트 길이가 2 미만이면 미해석 처리([name-matching.md](name-matching.md)). 은신·쿨다운 불변 | `error{rule_rejected, '그런 것이 여기에 없습니다'}` |
 | 2 | 피해자 조회 — 라이브 레지스트리·전투 레지스트리를 읽기만 한다 | 둘 중 하나라도 없으면 `error{internal}`(부작용 없음) |
+| 2' | **플레이어 매혹 거부**(D13, command5.c:121-128) — 공격자가 매혹 중(`charmedUntil >= now`)이고 피해자 `charmedPlayers`에 공격자가 있으면 끊는다. 쿨다운 검사 뒤·은신 해제 앞이라 은신·쿨다운이 불변이고 피해자·관찰자에게 아무것도 보내지 않는다. 거부되지 않으면(PvP 게이트 거부여도) 피해자 `charmedPlayers`에서 공격자를 지운다(`del_charm_crt`) | `error{rule_rejected, '당신은 {피해자}을(를) 너무 좋아해서 그럴수 없습니다.'}` (`%S%j`는 받침 판정이 서버에 없어 조사를 병기) |
 | 3 | 은신·투명 해제, 공격자 전투상태 재조립·등록, 기본 쿨다운 소모 — 몬스터 경로와 같은 헬퍼 | — |
 | 4 | 피해자 재조립 `refreshCombatState` — flags(PCHAOS·PFAMIL·PINVIS)·armor를 현재 문서로 다시 파생하고 hp·mp·쿨다운은 이어받는다 | 결과 없으면 `error{internal}`(쿨다운은 이미 소모) |
 | 5 | `checkPvpGate`(RNOKIL·선악·패거리, `checkWarResult`는 항상 true) | `error{rule_rejected, 게이트 문구}`. 해제·기본 쿨다운은 이미 일어났고 +3은 없다. 피해자·관찰자에게는 아무것도 보내지 않는다 |
@@ -615,7 +616,8 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
   사망 갈래가 push하고 반환하지 않는 것은 핸들러 반환이 핸들러 종료 뒤에 송신되어(router.ts) 공격자가 피해자 퇴장·방 뷰를 처치 결과보다 먼저 받기 때문이다.
 - **사망 갈래 격리(D18)**: 공격자 재조회 실패(`error{internal}`을 push)나 송신·되쓰기 예외와 무관하게 피해자 `notifyPlayerDeath`를 항상 실행한다. 피해자 hp는 이미 1 미만이라 seam을 건너뛰면 사망 처리 없이 방에 남는다. 공격자 쪽 단계는 각각 격리해 던져도 로그 1건만 남긴다.
 - **처치자 보상 없음**: 원본 `die()` PLAYER 분기는 처치자에게 경험치·성향을 주지 않는다. 처치자의 `LT_PLYKL`은 읽는 곳이 없어 옮기지 않는다.
-- **범위 밖**: 공격 주문·디버프·백스탭 계열의 사람 대상은 거부 유지(`PLAYER_TARGET_REJECT`, [magic.md](magic.md)). 플레이어 매혹(PCHARM) 거부, DM 투명(PDMINV) 해제, 패거리 전쟁 선포, 사망 전체 방송은 이식하지 않았다. 피해자 자동 반격·지속 PvP 라운드도 없다(원본도 플레이어는 명령마다 1회 공격한다).
+- **공격 주문·디버프의 사람 대상**: 공격 주문(안전지대·저레벨 보호·선악·매혹 거부)과 디버프 6종의 사람 대상은 열렸고 [magic.md](magic.md) §공격 주문의 사람 대상·§디버프 주문 경로를 따른다. 공격 주문 사람 처치도 이 절의 `firePvpDeath`·`notifyPlayerDeath`를 재사용한다.
+- **범위 밖**: 백스탭·서클·후려치기·발차기 계열의 사람 대상(명령 자체가 없다), DM 투명(PDMINV) 해제, 패거리 전쟁 선포, 사망 전체 방송은 이식하지 않았다. 피해자 자동 반격·지속 PvP 라운드도 없다(원본도 플레이어는 명령마다 1회 공격한다).
 
 ### PvP 사망
 
@@ -624,6 +626,8 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 1. **부활 문서**: 라이브 문서에 `applyVitals`로 전투상태 hp·mp를 먼저 얹고(mp 하한이 세션 권위 값을 보게) `applyPlayerDeath(…, { reviveRoom, killedBy: 'player' })`를 적용한다. `killedBy: 'player'`면 경험치 손실·하한 클램프를 건너뛰고(경험치 무손실), hp는 유효 최대치로 풀회복하며, `mpCurrent = max(현재 mp, trunc(유효 최대 mp / 10))`이다(creature.c:461-462). 독·질병 해제와 부활 방은 같다.
 2. **장비 낙하 원인은 `'player'`**: 무기는 바닥 temp_perm, 나머지 착용품은 모두 바닥이다. RSUVIV 방이면 장비를 유지한다. `check_war`는 항상 참이다([items-equipment.md](items-equipment.md) §플레이어 사망 장비 처리).
 3. **`forgetEnemy`를 부르지 않는다**: 처치자가 몬스터가 아니다. 원본 RSUVIV 갈래의 `del_enm_crt(피해자, 처치자 플레이어)`는 플레이어에게 적 목록이 없어 무동작이다. `killerId`는 로그 context에만 싣는다.
+
+이 seam은 근접 처치와 공격 주문 처치(`ws/handlers/offensiveAtPlayer.ts`)가 같이 쓴다. 사망은 매혹·실명을 지우지 않는다 — 원본 `die()`가 PCHARM·PBLIND를 지우지 않으므로(creature.c:371-526) 포트도 `charmedPlayers`·`charmedUntil`을 carry로 부활 너머로 잇고 실명은 개안술로만 푼다.
 
 seam은 아무것도 보내지 않는다. 통지는 `notifyPlayerDeath`가 사망 seam → 부활 이동 알림 → `inventory:snapshot{death}` → 사망한 방 `world:room`(사망자 제외, 공격자 포함) → 피해자 `character:stats` 순서로 격리해 보낸다.
 
@@ -641,6 +645,17 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
   오라클 `add_enm_crt`(:153) 호출이 MUNKIL 거부 뒤, MMGONL/MENONL 거부 앞에 있다. 이 분해는 "MMGONL/MENONL
   몬스터에 실패한 물리 공격도 aggro는 등록된다"는 끼어든 순서를 재현한다. 게이트 하나로 묶어서는 표현할
   수 없던 동작이다. 두 단계를 모두 통과하면 쿨다운 증분은 0이다.
+- **PvP 규칙표(D1)**: `checkPvpGate(input, rules = MELEE_PVP_RULES)`는 근접과 공격 주문의 차이를 `PvpRules`(거부 문구 4종·`alignmentLevelCap?`·`lowLevelGuard`·`cooldownIncrement`)로 받는다. 입력 `defender`에 `level`이 있다(저레벨 보호용).
+
+  | 항목 | `MELEE_PVP_RULES`(command5.c:175-203) | `SPELL_PVP_RULES`(magic1.c:1048-1077) |
+  |---|---|---|
+  | 안전지대(RNOKIL) 문구 | "이 곳에서는 싸울 수 없습니다." | "이 방에선 전투가 금지되있습니다." |
+  | 선악 검사 조건 | `attacker.level < 128` ∧ ¬RSUVIV | 레벨 조건 없음, ¬RSUVIV |
+  | 선악 문구 | "당신은 선하다는걸 아세요."·"그 사용자는 선해서 공격할 수 없습니다." | "미안하지만 당신은 선합니다."·"미안하지만 그사람은 선합니다." |
+  | 저레벨 보호 | 없음 | `(공격자 lv+3)/4 < 4 ∧ (대상 lv+3)/4 > 5`면 "!! 좋아요.. 죽을려면 무슨짓을 못하겠어요. !!" (안전지대 뒤·선악 앞) |
+  | 통과 쿨다운 증분 | +3 | 0 |
+
+  패거리·`checkWarResult` 구조는 같다. 아래 서술은 근접 규칙표 기준이다.
 - **PvP 3중**(`checkPvpGate`): RNOKIL 안전지대면 무조건 거부한다("이 곳에서는 싸울 수 없습니다."). 양쪽이 모두
   PFAMIL이 아니거나, 모두 PFAMIL이고 주입된 `checkWarResult`가 true이면 선악 검사를 적용한다(`consentApplies`).
   적용되면 `attacker.level < 128`이고 RSUVIV가 아닐 때(두 검사 모두 **공격자** level), 공격자가 PCHAOS가 아니면
@@ -679,8 +694,8 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 어댑터는 제거를 하지 않는다.
 
 조립 입력은 `assemblePlayerCombatState(live, flags, carry?)`가 만든다. 다시 조립하는 시점은
-**공격·시전할 때마다, 그리고 세션 진입(`place`)**이다. 진행 중인 전투의 hp, mp, `nextAttackAt`, `nextCastAt`(#122 재시전 대기시간), `charmList`(#257 매혹 목록)는 `toCarry`로
-이어받는다. 이렇게 하면 무효화 규칙 없이도 레벨업과 장비 변경이 다음 공격에 자동으로 반영되고, 진행 중인
+**공격·시전할 때마다, 그리고 세션 진입(`place`)**이다. 진행 중인 전투의 hp, mp, `nextAttackAt`, `nextCastAt`(#122 재시전 대기시간), `charmList`(#257 매혹 목록), `charmedPlayers`(내가 매혹한 사람의 characterId 목록)·`charmedUntil`(내가 매혹된 만료 절대 틱, 0 = 매혹 아님)은 `toCarry`로
+이어받는다. 플레이어 매혹 두 필드는 저장하지 않는 라이브 값이다(스펙 D12, 원본 매혹 목록이 접속 단위인 것과 같다). 이렇게 하면 무효화 규칙 없이도 레벨업과 장비 변경이 다음 공격에 자동으로 반영되고, 진행 중인
 전투는 초기화되지 않는다. 착용 명령(#201)은 여기에 더해 즉시 재조립한다 — 착용·벗기·무장·쥐기 성공 시 `ws/handlers/equipCommon.ts`가
 `refreshCombatState`로 등록 전투상태를 즉시 한 번 재조립하고(착용 상태가 바뀐 문서를 소지품에 반영한 뒤, `모두` 착용·`모두` 벗기도 문서 수와
 무관하게 1회), 소각·튕김·거부·빈 결과·장비 조회는 재조립하지 않는다. 등록 전투상태가 없으면 조립하지 않는다(진입·해제 래퍼의 몫).
@@ -864,7 +879,7 @@ PvP 게이트 개방(#248, `pvp-gate-opening`)의 결정이다.
 
 | Decision | Rationale |
 |----------|-----------|
-| D1 범위: 근접 공격(combat:attack)의 사람 대상만 연다. 공격 주문·디버프·백스탭·후려치기 계열은 거부 유지 | 이슈 작업 3항목이 근접 경로다. 공격 주문 PvP 게이트는 원본이 다르다(magic1.c:1048-1079 — level 조건 없음, 저레벨→고레벨 차단 `(lv+3)/4<4 ∧ >5`, 문구 "이 방에선 전투가 금지되있습니다."·"미안하지만 당신은 선합니다.") — 묶으면 PR이 두 배가 된다 |
+| D1 범위: 근접 공격(combat:attack)의 사람 대상만 연다. 공격 주문·디버프·백스탭·후려치기 계열은 거부 유지(공격 주문·디버프는 이후 pvp-spell-debuff-opening이 열었다 — 위 PvP 규칙표) | 이슈 작업 3항목이 근접 경로다. 공격 주문 PvP 게이트는 원본이 다르다(magic1.c:1048-1079 — level 조건 없음, 저레벨→고레벨 차단 `(lv+3)/4<4 ∧ >5`, 문구 "이 방에선 전투가 금지되있습니다."·"미안하지만 당신은 선합니다.") — 묶으면 PR이 두 배가 된다 |
 | D2 check_war 값: checkWar(a, b, atWar = 0) 순수 이식, 호출은 결과 true. InitiateContext 기본값도 true | 포트에 전쟁 선포가 없어 원본 값이 항상 1이다. 기본값 `false`는 "서로 전쟁 중"이라 패거리원끼리 동의 없이 공격된다. 함수로 두면 전쟁 이식 때 `atWar`만 주입하면 된다 |
 | D3 자기·짧은 질의: 사람 해석 뒤 victimId === attackerId 또는 질의 EUC-KR 바이트 < 2면 not-found, 은신·쿨다운 불변 | 원본 `attack`(command5.c:79)이 `attack_crt` 진입 전에 끊는다. name-matching.md가 이 조건을 attack 소비처 몫으로 남겨 두었다 |
 | D4 해제·쿨다운 위치: 은신·투명 해제와 기본 쿨다운 소모는 PvP 게이트 앞, +3은 통과 뒤 | 원본 :130-145 → :175-201 순서. 기존 known divergence(사람 지목 시 은신 유지)를 없앤다 |

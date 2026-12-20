@@ -267,28 +267,29 @@
   공격은 피해자 목록에서 공격자를 지운다(command5.c:121-128).
   ```
 
-### [ ] Story 7: 주문·디버프 PvP 세 세션 통합 테스트
+### [x] Story 7: 주문·디버프 PvP 세 세션 통합 테스트
 - **Type**: tdd
 - **Goal**: 실제 조립(라우터 디스패치)과 세 세션(A 시전자·B 피해자·C 관찰자)으로 공격 주문 생존·거부·처치, 디버프 반영, 플레이어 매혹 거부의 소켓별 순서와 와이어 유효성을 고정한다(G1~G5 통합, 스펙 §3.6·§8).
 - **Tasks**:
-  - [ ] T7.1 — Build a three-session harness reusing the PvP live-world setup
+  - [x] T7.1 — Build a three-session harness reusing the PvP live-world setup
     - 신규 `packages/server/src/ws/pvpSpellLiveWorld.integration.test.ts`. `pvpLiveWorld.integration.test.ts`의 조립과 `creatureTickLiveWorld.testutil.ts`의 `expectAllSentWireValid`를 재사용한다. A·B `chaos: true`, 같은 방, A에게 공격 주문·이혼대법·공포·실명 습득(실명은 SUB_DM↑ 클래스).
-  - [ ] T7.2 — Cover offensive spell survive, safe-room refusal, and kill
+  - [x] T7.2 — Cover offensive spell survive, safe-room refusal, and kill
     - 생존: 소켓별 순서가 스펙 §3.6 표와 같다(A `magic:cast hit → character:stats`, B `magic:pvpReceived → character:stats`, C `magic:pvpObserved`).
     - RNOKIL 방: A만 `error{rule_rejected}`, B·C 수신 0건, A MP 불변.
     - 처치: A `magic:cast{killed:true}`가 B 퇴장 presence보다 먼저, B 부활 방 이동, B 경험치 불변, C `magic:pvpObserved{died:true}` → presence → `world:room`.
-  - [ ] T7.3 — Cover debuff application and pulse stability
+  - [x] T7.3 — Cover debuff application and pulse stability
     - 공포·실명: B 라이브 문서 `statusEffects`에 반영, 다음 health pulse(틱 진행) 뒤에도 등록 전투상태 flags가 PFEARS·PBLIND를 유지.
     - 혼동: B 다음 공격이 대기 문구로 거부됨.
-  - [ ] T7.4 — Cover charm refusal and its survival across the victim death
+  - [x] T7.4 — Cover charm refusal and its survival across the victim death
     - A가 B에게 이혼대법 적용(A level ≥ B level) → B가 A를 근접 공격하면 한국어 거부, 공격 주문이면 "You just can't bring yourself to do that.".
     - B가 사망·부활한 뒤에도 매혹 만료 전이면 B의 A 근접 공격이 계속 거부됨(확인한 사실 1·2 — 원본 `die()`가 매혹을 지우지 않음). 실명도 부활 뒤 유지(확인한 사실 2 덧붙임).
     - 모든 송신 프레임에 `expectAllSentWireValid`.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/pvpSpellLiveWorld.integration.test.ts` 통과, T7.2~T7.4 케이스 포함
-  - [ ] RED 확인 기록: 매혹 거부 술어를 임시로 늘 `false`로 바꾼 상태에서 T7.4 단언이 실패하는 것을 한 번 확인하고 되돌린다(Story 보고에 실패한 테스트 이름을 남긴다)
-  - [ ] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- data/world legacy/muhan packages/port packages/server/src/ws/liveWorldWiring.ts` 빈 출력
-  - [ ] `pnpm --filter server test`·`pnpm --filter server lint` 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/pvpSpellLiveWorld.integration.test.ts` 통과, T7.2~T7.4 케이스 포함
+  - [x] RED 확인 기록: 매혹 거부 술어를 임시로 늘 `false`로 바꾼 상태에서 T7.4 단언이 실패하는 것을 한 번 확인하고 되돌린다(Story 보고에 실패한 테스트 이름을 남긴다)
+  - [x] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- data/world legacy/muhan packages/port packages/server/src/ws/liveWorldWiring.ts` 빈 출력
+  - [x] `pnpm --filter server test`·`pnpm --filter server lint` 통과
+- **Done**: 5af300a9e1e54d13253e3757290f2ac88d6af08e
 - **Commit**: `test(server): 주문·디버프 PvP 세 세션 통합 테스트를 더한다`
   ```
   시전자·피해자·관찰자 세 세션으로 공격 주문 생존·안전지대 거부·처치,

@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 43`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 44`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(42 → 43, 프로토콜 v43)는 #129 방 표시 광원·실명 게이트의 `roomViewShape` 선택 필드 `obscured`(`'dark' | 'blind'`) 신설이다. `world:room`과 봐 방 결과가 같은 shape를 쓰고 variant가 `z.strictObject`라 구버전 클라가 모르는 키로 거부하며, v42 클라가 가려진 뷰를 빈 방으로 그리지 않도록 올렸다.
+- 직전 bump(43 → 44, 프로토콜 v44)는 #310 공격 주문·디버프 PvP의 `magic:pvpReceived`·`magic:pvpObserved`·`magic:debuffReceived` 이벤트 신설이다(`protocol/pvpMagicEvents.ts`). 판별 union에 variant를 더하면 구버전 클라가 신규 `type`을 거부하기 때문에 올렸다. 병렬 토픽 #129가 먼저 43을 써서 develop 현재값 + 1로 다시 매겼다.
+- 그 전 bump(42 → 43, 프로토콜 v43)는 #129 방 표시 광원·실명 게이트의 `roomViewShape` 선택 필드 `obscured`(`'dark' | 'blind'`) 신설이다. `world:room`과 봐 방 결과가 같은 shape를 쓰고 variant가 `z.strictObject`라 구버전 클라가 모르는 키로 거부하며, v42 클라가 가려진 뷰를 빈 방으로 그리지 않도록 올렸다.
 - 그 전 bump(41 → 42, 프로토콜 v42)는 #275 은행 명령 연결의 `item:bank` 명령과 `bank:list`·`bank:result`·`bank:observed` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 거부하기 때문에 올렸다.
 - 그 전 bump(40 → 41, 프로토콜 v41)는 #248 PvP의 `combat:pvpAttacked`·`combat:pvpReceived`·`combat:pvpObserved` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 클라가 신규 `type`을 거부하기 때문에 올렸다.
 - 그보다 전 bump(39 → 40, 프로토콜 v40)는 #199 이동 등반 낙상의 `world:fell`·`world:fellObserved` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 클라가 신규 `type`을 거부하기 때문에 올렸다.
@@ -187,7 +188,7 @@
   - 사전 게이트 ①~⑧·대상 거부는 `error{rule_rejected}`이고 `id`를 `correlationId`로 반향한다. 성공 통지(`magic:cast`)는 상태 이벤트라 상관 키를 싣지 않는다. 라이브 상태·방을 해석하지 못하면 `error{internal}`이다.
   - 기준은 [`magic.md`](magic.md) §플레이어 시전이다.
 
-**`events.ts`** — `serverEventSchema = z.discriminatedUnion('type', [...])` + `errorCodeSchema`. `magic:*` 이벤트 스키마(`magic:cast`·`magic:observed`·`magic:received`·`magic:debuffObserved`·`magic:buffReceived`·`magic:buffObserved`와 효과 종류 스키마)는 800줄 한도 때문에 `magicEvents.ts`에 두고 `events.ts`가 합친다.
+**`events.ts`** — `serverEventSchema = z.discriminatedUnion('type', [...])` + `errorCodeSchema`. `magic:*` 이벤트 스키마(`magic:cast`·`magic:observed`·`magic:received`·`magic:debuffObserved`·`magic:buffReceived`·`magic:buffObserved`와 효과 종류 스키마)는 800줄 한도 때문에 `magicEvents.ts`에 두고 `events.ts`가 합친다. PvP 주문·디버프 이벤트 3종(`magic:pvpReceived`·`magic:pvpObserved`·`magic:debuffReceived`)은 `pvpMagicEvents.ts`에 두고 `events.ts`는 import와 유니온 세 줄만 더한다(`pvpEvents.ts` 선례).
 
 - `{ type: 'system:hello', protocolVersion: int }` — 연결 직후 서버가 자기 버전을 push한다.
 - `{ type: 'system:reload', reason: string(min 1) }` — 버전이 맞지 않을 때 재연결과 재동기를 지시한다. `reason`은 사람이 읽는 사유다.
@@ -363,7 +364,7 @@
 - `{ type: 'magic:cast', outcome, spellName: string(min 1), ... }` — 주문 시전 본인 결과(#122). `progress:cast`가 시전 판정까지 간 경우 **본인에게만** 1회 보낸다(핸들러 반환). `outcome`으로 판별하는 유니온이며 각 variant는 strict라 해당하지 않는 필드를 거부한다.
   - `hit`(몬스터 대상): `targetName: string(min 1)`, `damage: int`, `killed: boolean`
   - `self`(자기대상): `damage: int`, `clampedToOne: boolean` — 자기대상은 사망하지 않아 HP가 1에서 멈췄는지만 싣는다.
-  - **아이템 경로 필드(#205)**: `hit`·`self`·`failed`·`restored`·`debuffed`·`buffed`는 선택 필드 `delivery: 'scroll' | 'potion' | 'wand'`를 가진다. 생략이 CAST이고 `cast` 명시는 거부한다. `restored`·`buffed`·`debuffed`는 선택 필드 `notice`도 가진다(`delivery`가 있을 때만 허용). `restored`는 `'item' | 'itemAfflicted' | 'silent'`, `buffed`는 `'item' | 'itemAnnounced'`, `debuffed`는 `'silent'`이고 생략이 CAST 문구다. `mage-only`에는 두 필드가 없다. 관찰·대상 통지(`magic:observed`·`magic:received`·`magic:buffReceived`·`magic:buffObserved`·`magic:debuffObserved`)는 경로 필드를 싣지 않는다.
+  - **아이템 경로 필드(#205)**: `hit`·`self`·`failed`·`restored`·`debuffed`·`buffed`는 선택 필드 `delivery: 'scroll' | 'potion' | 'wand'`를 가진다. 생략이 CAST이고 `cast` 명시는 거부한다. `restored`·`buffed`·`debuffed`는 선택 필드 `notice`도 가진다(`delivery`가 있을 때만 허용). `restored`는 `'item' | 'itemAfflicted' | 'silent'`, `buffed`는 `'item' | 'itemAnnounced'`, `debuffed`는 `'silent'`이고 생략이 CAST 문구다. `mage-only`에는 두 필드가 없다. 관찰·대상 통지(`magic:observed`·`magic:received`·`magic:buffReceived`·`magic:buffObserved`·`magic:debuffObserved`·`magic:pvpReceived`·`magic:pvpObserved`·`magic:debuffReceived`)는 경로 필드를 싣지 않는다. 사람 대상이면 `hit`·`debuffed`의 `targetName`은 피해자 이름이다.
   - `failed`: 주문 실패(`spell_fail`). 추가 필드 없음
   - `mage-only`: tier5 도술사 전용 주문을 다른 클래스가 시전. 추가 필드 없음
   - `debuffed`(디버프 주문, #230): `targetName: string(min 1)`, `effect: DebuffEffectKind`, `resisted: boolean`. 몬스터 대상에 걸렸거나(`resisted: false`) 대상이 반탄·면역했다(`resisted: true`). 디버프의 spell_fail은 `failed`를 그대로 쓴다.
@@ -393,6 +394,14 @@
   - **디버프 적용 전부와 이혼대법 반탄에만** 보낸다. spell_fail과 공포 면역은 오라클도 시전자에게만 출력하므로 보내지 않는다. 그래서 `resisted: true`는 `charm`에서만 허용한다(`refine`, 경로 `resisted`).
   - `magic:observed`의 creature·`killed` refine을 건드리지 않으려고 별도 이벤트로 둔다.
   - **`correlationId`를 싣지 않는다.** 다른 사람이 일으킨 상태 통지이고 **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['magic:debuffObserved'] = false`, `magic:observed` 선례).
+  - 사람 대상 디버프의 관찰자도 이 이벤트를 받는다(시전자·피해자 제외, 둘 중 하나라도 못 보는 관찰자는 제외). 피해자는 아래 `magic:debuffReceived`를 받는다.
+- PvP 주문·디버프 이벤트 3종(`protocol/pvpMagicEvents.ts`, v44) — 공격 주문·디버프가 사람을 대상으로 할 때 피해자·관찰자에게 나간다. 모두 strict이고 상태 이벤트라 **`correlationId`를 싣지 않으며 transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR` 셋 다 `false`). 거부는 기존 `error{rule_rejected}`가 상관 키를 반향한다. 시전자 본인 결과는 기존 `magic:cast`(`hit`·`debuffed`, `targetName`은 피해자 이름)가 담는다. 셋 다 전투 로그 대상이다(`combatLogFilter` true).
+  - `{ type: 'magic:pvpReceived', actor: { characterId, name } | null, spellName: string(min 1), damage: int, died: boolean }` — 공격 주문 피해자 1명에게 1건. 시전자가 피해자에게 투명하면 `actor`는 `null`이다(`magic:received` 선례, 클라이언트는 "누군가"로 그린다).
+  - `{ type: 'magic:pvpObserved', actor: occupantRef, target: occupantRef, spellName: string(min 1), died: boolean }` — 시전자·피해자를 **뺀** 같은 방 점유자 각자에게 1건씩. 둘 중 하나라도 그 관찰자에게 투명하면 보내지 않으므로 `actor`·`target`은 null이 아니다. 원본 방 문구에 피해량이 없어 `damage`를 싣지 않는다. 처치(`died: true`)면 뒤에 피해자 퇴장 presence·`world:room`이 따른다.
+  - `{ type: 'magic:debuffReceived', actor: { characterId, name } | null, spellName: string(min 1), effect: DebuffEffectKind, resisted: boolean, expLoss?: int(min 0) }` — 디버프 피해자 1명에게 1건. `refine` 두 개: `resisted: true`는 `effect`가 `charm`일 때만 허용(이혼대법 반탄, 경로 `resisted`), `expLoss`는 `effect`가 `drainExp`이고 `resisted: false`일 때만 필수이고 그 밖에는 금지(경로 `expLoss`). spell_fail은 알리지 않는다.
+  - 소켓별 순서: 공격 주문 피해자 `magic:pvpReceived` → `character:stats`(처치면 `pvpReceived{died}` → 부활 알림 → `inventory:snapshot{death}` → `character:stats`), 디버프 피해자 `magic:debuffReceived` → (문서가 바뀐 효과면) `character:stats`, 관찰자 공격 주문 `magic:pvpObserved`·디버프 `magic:debuffObserved`.
+  - `magic:cast`·`magic:observed`·`magic:debuffObserved` 스키마는 바꾸지 않는다(`magic:observed`의 `player` 대상은 지원 주문용으로 `killed` 금지 refine을 유지한다).
+  - 기준은 [`magic.md`](magic.md) §공격 주문의 사람 대상·§디버프 주문 경로다.
 - `{ type: 'magic:buffReceived', actor: { characterId: string(min 1), name: string(min 1) } | null, spellName: string(min 1), effect: BuffEffectKind }` — 버프 주문 대상 통지(#229). 타인 시전의 대상 1명에게만 보낸다.
   - `actor`는 시전자다. `null`이면 시전자가 대상에게 투명하다는 뜻이고 클라이언트가 "누군가"로 그린다(`magic:received`와 같다). 자기 시전에는 보내지 않는다(본인은 `magic:cast buffed`를 받는다).
   - **적용(`applied`) 결과에만 보낸다**(반영 전에 보내므로 해석과 반영 사이 이탈한 대상에게도 간다). `failed`·거부에는 보내지 않는다. RPMEXT 줄은 시전자에게만 나가므로 싣지 않는다.
@@ -741,6 +750,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 40→41: #248 PvP `combat:pvpAttacked`·`combat:pvpReceived`·`combat:pvpObserved` 이벤트 신설
   - 41→42: #275 `item:bank` 명령, `bank:list`·`bank:result`·`bank:observed` 이벤트
   - 42→43: #129 `roomViewShape` 선택 필드 `obscured`(`world:room`·봐 방 결과)
+  - 43→44: #310 공격 주문·디버프 PvP `magic:pvpReceived`·`magic:pvpObserved`·`magic:debuffReceived` 이벤트 신설
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.
