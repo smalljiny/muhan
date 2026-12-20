@@ -75,6 +75,7 @@ server에 두고, 순수 공식 하위 모듈로 나눠 테스트하기 쉽게 �
 | `ws/healthPulseWiring.ts` | 플레이어별 `LT_HEALS` 스케줄 처리기. 아래 "health-pulse 라이브 연결"에서 설명한다. 1Hz 지연 바인딩 슬롯은 `world/healthPulseBinding.ts`다. |
 | `ws/revivalNotice.ts` | `sendRevivalNotice`. 라운드 통지기와 health-pulse가 공유하는 부활 이동 알림 전송이다(stats 전송은 호출자 책임). |
 | `ws/deathDropNotice.ts` | `sendDeathInventory`·`sendDeathRoomView`. 사망 장비 처리(#226) 결과를 알리는 두 전송이다. 본인에게 최신 라이브 소지품 전체로 `inventory:snapshot{reason:'death'}`를, 사망한 방(출발 방) 점유자 중 사망자를 뺀 전원에게 관찰자별 `world:room`을 보낸다. 라운드 통지기와 health-pulse가 공유하며 호출자가 단계별로 격리한다. |
+| `ws/playerDeathNotice.ts` | `notifyPlayerDeath`. 사망 seam(killer 없음) → 부활 이동 알림 → death 스냅샷 → 사망한 방 `world:room` → 부활 문서 `character:stats`를 단계별로 격리해 보내는 플레이어 사망 통지 헬퍼다. health-pulse와 이동 등반 낙상 사망이 공유한다. |
 | `ws/enmityLifecycleWiring.ts` | 원장·적 목록 수명의 조립 조각. `createCreatureRemovedHandler`(wander-out된 몬스터의 원장 폐기)와 `createReleaseEnmityCleanup`(세션 종결 시 전 방 적대 정리)이다. 둘 다 예외를 스스로 삼키고 로그 1건을 남긴다. |
 | `ws/isolate.ts` | `safeLogError`와 `isolateCall` — 외부 호출 하나를 격리해 실패를 로그 1건으로 삼키는 공용 헬퍼. 사망 seam의 단계 격리와 위 조립 조각이 쓴다. |
 | `ws/roomBroadcast.ts` | `createRoomBroadcast(deps)`가 만드는 `sendToRoom(room, event, exclude?)`. 호출 시점의 점유자 스냅샷을 순회해 `exclude`를 건너뛰고 수신자마다 격리해 보내며 절대 던지지 않는다. presence 방송기·라운드 통지기·공격 핸들러가 같은 인스턴스를 쓴다. |
@@ -273,9 +274,9 @@ interval은 음수로 클램프하지 않는다. 도래 판정이 `now > lastAt 
   도래하면 처리 전에 `lastAt = now`로 당겨 두어, 건너뜀·예외 시 다음 시도가 한 주기 뒤가 되게 한다(백오프).
 - **반영**: statusEffects(RPPOIS 부여)만 라이브 문서에 반영하고 `refreshCombatState`로 재조립한다. 전투상태 hp·mp를
   결과값으로 갱신하고 쿨다운이 있으면 `nextAttackAt`을 덮어쓴다(D14).
-- **사망**: `firePlayerDeath` → 부활 이동 알림(`sendRevivalNotice`) → 본인 `inventory:snapshot{reason:'death'}` →
+- **사망**: `ws/playerDeathNotice.ts`의 `notifyPlayerDeath`가 맡는다. 사망 seam `firePlayerDeath`(killer 없음) → 부활 이동 알림(`sendRevivalNotice`) → 본인 `inventory:snapshot{reason:'death'}` →
   사망한 방(pulse 시점 방) 점유자 중 사망자를 뺀 전원의 `world:room`(#226) → 부활 문서 `character:stats` 순서이고(스펙 §3.3),
-  각 단계를 격리한다. seam 호출 뒤 라이브 레지스트리에 사망자 엔트리가 없으면 오류를 남기고 부활 이동 알림·스냅샷·사망한 방 `world:room`·`character:stats`를 모두 건너뛴다. 엔트리가 남아 있으면 seam이 부활 방 조회 실패 같은 이유로 조기 반환했더라도 네 전송을 그대로 진행하고, 스냅샷·stats는 그 시점의 라이브 문서로 보낸다(조기 반환이면 seam이 부활·장비 처리를 적용하지 않은 문서다). 라운드 통지기는 반대로 stats → revival 순서다. 영속 마킹은 경로당 최대 1회(생존 경로는 pulse가,
+  각 단계를 격리한다. 이 헬퍼는 health-pulse와 이동 등반 낙상 사망([movement-rooms.md](movement-rooms.md) §등반 낙상 단계)이 같은 순서로 공유하며 로그 접두어(`label`)만 다르다(`health-pulse`·`move-fall`). seam 호출 뒤 라이브 레지스트리에 사망자 엔트리가 없으면 오류를 남기고 부활 이동 알림·스냅샷·사망한 방 `world:room`·`character:stats`를 모두 건너뛴다. 엔트리가 남아 있으면 seam이 부활 방 조회 실패 같은 이유로 조기 반환했더라도 네 전송을 그대로 진행하고, 스냅샷·stats는 그 시점의 라이브 문서로 보낸다(조기 반환이면 seam이 부활·장비 처리를 적용하지 않은 문서다). 라운드 통지기는 반대로 stats → revival 순서다. 영속 마킹은 경로당 최대 1회(생존 경로는 pulse가,
   사망 경로는 사망 seam이)다. 생존 경로는 pulse 전 라이브 문서 대비 hp·mp·statusEffects 중 하나라도 바뀌었을
   때만 등록·마킹한다(풀피 분기 A 같은 무변경 pulse는 쓰기 없음). `character:stats`는 hp·mp가 바뀐 경우에만 보낸다.
 - **예외**: 플레이어 단위로 격리해 `{err, characterId}`를 남기고 다음 플레이어로 넘어간다.

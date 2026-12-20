@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { ExitEdge, RoomNode } from 'shared'
 import { setFlag, XLOCKD, XNOSEE } from './door.js'
-import { RONEPL } from './moveGates.js'
+import { RONEPL, RONFML } from './moveGates.js'
 import type { PresenceJoinContext, PresenceLeaveContext } from './presence.js'
 import {
+  noopApplyFall,
   tryMove,
   relocateOccupant,
   type MoveActor,
@@ -18,7 +19,7 @@ import { XMALES, XNAKED, XPGUAR } from './moveGates.js'
 
 // ── 테스트 픽스처 팩토리 ──────────────────────────────────────────────────────
 
-// 게이트가 읽는 이동자 능력치의 중립 값 — level 10·FIGHTER(4)·플래그 없음·dex 10(bonus 0)·남성(1)·소지 무게 0.
+// 게이트가 읽는 이동자 능력치의 중립 값 — level 10·FIGHTER(4)·플래그 없음·dex 10(bonus 0)·남성(1)·소지 무게 0·hp 50·낙상 저항 0.
 // 레벨·경비·성별·무소지 게이트에 걸리지 않고, 숨지 않았으니 은신 단계(14)도 굴리지 않는다.
 const GATE_STATS = {
   level: 10,
@@ -27,6 +28,9 @@ const GATE_STATS = {
   dexterity: 10,
   gender: 1,
   carriedWeight: 0,
+  familyId: 0,
+  hpCurrent: 50,
+  fallResistance: () => 0,
 } as const
 
 // 출구 엣지(4바이트=32비트 flags). name·targetRoomId·세팅 비트만 지정.
@@ -83,6 +87,8 @@ function makeDeps(rooms: RoomNode[], currentHour = 12, roll = 1) {
     onRoomEntered: vi.fn(),
     onRoomLeft: vi.fn(),
     stealthRng: vi.fn(() => roll),
+    climbRng: () => 100,
+    applyFall: noopApplyFall,
     releaseStealth: vi.fn((a: MoveActor) => {
       // 해제 시점: actor는 아직 출발 방 점유자여야 한다(leave 방송 前).
       const room = graph.get(a.currentRoomId)
@@ -103,7 +109,12 @@ describe('tryMove 출구 해석', () => {
     const { deps } = makeDeps([])
     const actor: TryMoveActor = { characterId: 'me', currentRoomId: 999, ...GATE_STATS }
     const result = tryMove(deps, actor, '동', 'directional')
-    expect(result.ok).toBe(false)
+    expect(result).toMatchObject({
+      ok: false,
+      kind: 'rejected',
+      reason: '길이 막혀 있습니다',
+      fall: { kind: 'none' },
+    })
   })
 
   it.each(['directional', 'named', 'sneak'] as const)(
@@ -124,8 +135,12 @@ describe('tryMove 출구 해석', () => {
     const { deps } = makeDeps([source, makeRoom(200, [])])
     const actor: TryMoveActor = { characterId: 'me', currentRoomId: 100, ...GATE_STATS }
     const result = tryMove(deps, actor, '서', 'named')
-    expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.reason).toBe('길이 막혀 있습니다')
+    expect(result).toMatchObject({
+      ok: false,
+      kind: 'rejected',
+      reason: '길이 막혀 있습니다',
+      fall: { kind: 'none' },
+    })
   })
 
   it('XNOSEE 출구는 이름/방향 탐색에서 제외되어 이름 이동이 거부된다(6번째 강제 게이트)', () => {
@@ -134,8 +149,12 @@ describe('tryMove 출구 해석', () => {
     const { deps } = makeDeps([source, target])
     const actor: TryMoveActor = { characterId: 'me', currentRoomId: 100, ...GATE_STATS }
     const result = tryMove(deps, actor, '비밀문', 'named')
-    expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.reason).toBe('길이 막혀 있습니다')
+    expect(result).toMatchObject({
+      ok: false,
+      kind: 'rejected',
+      reason: '길이 막혀 있습니다',
+      fall: { kind: 'none' },
+    })
   })
 
   it('target을 exit.targetRoomId로 해석한다', () => {
@@ -300,8 +319,10 @@ describe('tryMove 게이트 입력 (출발 방·level·class·flags)', () => {
     const result = tryMove(deps, actor, '동', 'directional')
     expect(result).toEqual({
       ok: false,
+      kind: 'rejected',
       reason: '싸우는 중에는 이동할 수 없습니다',
       stealth: 'not-hidden',
+      fall: { kind: 'none' },
     })
     expect(source.occupants.has('me')).toBe(true)
     expect(target.occupants.has('me')).toBe(false)
@@ -322,8 +343,10 @@ describe('tryMove 게이트 입력 (출발 방·level·class·flags)', () => {
     }
     expect(run(10)).toEqual({
       ok: false,
+      kind: 'rejected',
       reason: '레벨 11 이상이어야 그 곳으로 갈 수 있습니다',
       stealth: 'not-hidden',
+      fall: { kind: 'none' },
     })
     expect(run(11).ok).toBe(true)
   })
@@ -345,8 +368,10 @@ describe('tryMove 게이트 입력 (출발 방·level·class·flags)', () => {
     }
     expect(run(4)).toEqual({
       ok: false,
+      kind: 'rejected',
       reason: '문지기이(가) 당신의 길을 막습니다',
       stealth: 'not-hidden',
+      fall: { kind: 'none' },
     })
     expect(run(11).ok).toBe(true)
   })
@@ -365,8 +390,10 @@ describe('tryMove 게이트 입력 (출발 방·level·class·flags)', () => {
     }
     expect(run(undefined)).toEqual({
       ok: false,
+      kind: 'rejected',
       reason: '남성만 들어갈수 있습니다',
       stealth: 'not-hidden',
+      fall: { kind: 'none' },
     })
     expect(run(1).ok).toBe(true)
   })
@@ -385,10 +412,34 @@ describe('tryMove 게이트 입력 (출발 방·level·class·flags)', () => {
     }
     expect(run(3)).toEqual({
       ok: false,
+      kind: 'rejected',
       reason: '뭘 가지고는 들어갈수 없습니다',
       stealth: 'not-hidden',
+      fall: { kind: 'none' },
     })
     expect(run(0).ok).toBe(true)
+  })
+
+  it('이동자 familyId를 패거리 전용 게이트에 넘긴다(RONFML 방: special과 다르면 거부)', () => {
+    const run = (familyId: number) => {
+      const target = { ...makeRoom(200, [], [], [RONFML]), special: 3 }
+      const source = makeRoom(100, [makeExit('동', 200)], ['me'])
+      const { deps } = makeDeps([source, target])
+      return tryMove(
+        deps,
+        { characterId: 'me', currentRoomId: 100, ...GATE_STATS, familyId },
+        '동',
+        'directional',
+      )
+    }
+    expect(run(4)).toEqual({
+      ok: false,
+      kind: 'rejected',
+      reason: '그곳은 당신이 갈수 없는 곳입니다',
+      stealth: 'not-hidden',
+      fall: { kind: 'none' },
+    })
+    expect(run(3).ok).toBe(true)
   })
 })
 
@@ -403,6 +454,9 @@ describe('tryMove 은신 유지 단계 (14)', () => {
     dexterity: 17,
     gender: 1,
     carriedWeight: 0,
+    familyId: 0,
+    hpCurrent: 50,
+    fallResistance: () => 0,
   } as const
   const hiddenActor = (over: Partial<TryMoveActor> = {}): TryMoveActor => ({
     characterId: 'me',
@@ -477,7 +531,13 @@ describe('tryMove 은신 유지 단계 (14)', () => {
   it('출발 측 게이트(잠김)에 거부되면 굴림·해제가 없어 은신이 그대로다', () => {
     const { deps, source } = setup(99, {}, [XLOCKD])
     const result = tryMove(deps, hiddenActor(), '동', 'directional')
-    expect(result).toEqual({ ok: false, reason: '문이 잠겨 있습니다', stealth: 'not-hidden' })
+    expect(result).toEqual({
+      ok: false,
+      kind: 'rejected',
+      reason: '문이 잠겨 있습니다',
+      stealth: 'not-hidden',
+      fall: { kind: 'none' },
+    })
     expect(deps.stealthRng).not.toHaveBeenCalled()
     expect(deps.releaseStealth).not.toHaveBeenCalled()
     expect(source.occupants.has('me')).toBe(true)
@@ -488,8 +548,10 @@ describe('tryMove 은신 유지 단계 (14)', () => {
     const result = tryMove(deps, hiddenActor(), '동', 'directional')
     expect(result).toEqual({
       ok: false,
+      kind: 'rejected',
       reason: '레벨 11 이상이어야 그 곳으로 갈 수 있습니다',
       stealth: 'lost-roll',
+      fall: { kind: 'none' },
     })
     expect(deps.releaseStealth).toHaveBeenCalledTimes(1)
     expect(deps.broadcastLeave).not.toHaveBeenCalled()

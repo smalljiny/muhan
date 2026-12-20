@@ -2,7 +2,7 @@ import { defaultCombatRng } from '../combat/dice.js'
 import { resolveRoomCreature, resolveRoomCreatureById } from '../world/roomTargetResolvers.js'
 import type { AttackHandlerDeps, CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 import type { FleeHandlerDeps } from './handlers/flee.js'
-import type { MoveHandlerDeps } from './handlers/move.js'
+import type { MoveBaseDeps } from './handlers/move.js'
 import { createHideWiring, type HideWiring, type HideWiringParts } from './hideWiring.js'
 import { createCastDeps } from './castWiring.js'
 import { createFleeDeps } from './fleeWiring.js'
@@ -21,7 +21,7 @@ interface CombatParts extends Pick<
   'resolveRoomPlayer' | 'resolveRoomPlayerById' | 'ledgers' | 'openerAwards' | 'sendToCharacter'
 > {
   readonly deathSeams: DeathSeams
-  readonly moveDeps: MoveHandlerDeps
+  readonly moveDeps: MoveBaseDeps
   readonly hide: HideWiring
 }
 

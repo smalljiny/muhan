@@ -95,7 +95,7 @@ raw `flags` hex 필드를 두지 않는 규약대로, 성격 플래그도 플래
 
 - `projectPersonalityFlags(character, now)`는 입력을 바꾸지 않는 순수 함수이고 16자 hex를 돌려준다. 5개 비트가 각각 정확히 한 비트만 세운다. `composeCharacterFlags`가 기존 세 변환과 OR한다.
 - `hidden.until`은 `buffs`·`statusEffects`와 같은 절대 틱(`worldClock`, 1틱=1초)이다. 활성 판정이 buffs와 같고(`until >= now`), 만료된 `hidden`은 지우지 않고 비트만 내지 않는다.
-- `wimpy.threshold ≥ 2`는 오라클 `MAX(WIMPYVALUE, 2)`를, `family.id ≥ 1`은 `daily[DL_EXPND].max`의 0이 "패거리 없음"인 규약을 반영한다. 포트에서는 `wimpy: null`·`family: null`이 그 상태다.
+- `wimpy.threshold ≥ 2`는 오라클 `MAX(WIMPYVALUE, 2)`를, `family.id ≥ 1`은 `daily[DL_EXPND].max`의 0이 "패거리 없음"인 규약을 반영한다. 포트에서는 `wimpy: null`·`family: null`이 그 상태다. 이동 핸들러는 `family?.id ?? 0`을 패거리 번호로 읽어 패거리 전용 게이트(`RONFML`, 방 `special`과 대조)의 입력으로 쓰고, PFAMIL 비트는 패거리 게이트(`RFAMIL`)의 입력이다([movement-rooms.md](movement-rooms.md) §게이트 검사).
 - `characterPatchSchema`는 `characterSchema`에서 파생되므로 새 필드가 같은 검증을 받는다.
 
 소비처는 연결 계층이 `composeCharacterFlags`로 받은 hex를 읽는다.
@@ -106,6 +106,7 @@ raw `flags` hex 필드를 두지 않는 규약대로, 성격 플래그도 플래
 | `combat/pvp.ts` `checkPvpGate` | PCHAOS(28)·PFAMIL(55) | 입력 비트가 이제 생산된다. 다만 `attack.ts`가 플레이어 대상을 일괄 거부하므로 게이트는 열리지 않는다([#248](https://github.com/smalljiny/muhan/issues/248)) |
 | `world/presence.ts` | PHIDDN·PDMINV | `announce` 억제 판정과 숨은 주체 등장·종료 이벤트 미전송 판정 |
 | `world/roomView.ts` | PHIDDN | 방 점유자 목록에서 숨은 사람을 뺀다(본인 목록은 유지) |
+| `world/moveGates.ts` `familyGate` | PFAMIL(55) | 패거리 방(`RFAMIL`) 이동 게이트(18)의 입력. PFAMIL이 없으면 막는다(class 면제 없음). 가입 여부만 보며 `world/tryMove.ts`가 합성 flags를 그대로 넘긴다 |
 | `combat/flee.ts` `wimpyValue` | PWIMPY(14) | 자동 도주 판정. `ws/autoFleeWiring.ts`의 `profile`이 판정 시각에 `resolveActorFlags`로 합성한 hex와 `wimpy?.threshold ?? 0`을 넣는다([#198](https://github.com/smalljiny/muhan/issues/198), [combat.md](combat.md) §자동 도주) |
 
 은신의 활성 판정은 `isHiddenActive(c, now)`(`hidden != null && hidden.until >= now`) 한 곳이다. 비트 변환과 이동 은신 유지, 숨어 재시도 판정이 같은 기준을 쓴다. 해제 헬퍼만 만료 은신도 정리하려고 `hidden != null`을 본다(아래 §은신 라이브 작성자와 해제 지점). `until === now`는 활성이고 `until < now`는 만료다.

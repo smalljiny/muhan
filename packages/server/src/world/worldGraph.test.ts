@@ -198,6 +198,7 @@ describe('loadWorldGraph — 실제 번들', () => {
         'random',
         'roomId',
         'shortDesc',
+        'special',
         'traffic',
       ].sort(),
     )
@@ -311,6 +312,19 @@ describe('loadWorldGraph — fixture worldRoot 오버라이드', () => {
       const a = loadWorldGraph(root).get(1)
       expect(a?.lolevel).toBe(0)
       expect(a?.hilevel).toBe(0)
+    })
+  })
+
+  it('raw에 special 키가 없는 방은 special을 0으로 싣는다', () => {
+    withFixtureWorld(fixtureRooms, (root) => {
+      expect(loadWorldGraph(root).get(1)?.special).toBe(0)
+    })
+  })
+
+  it('raw special 값을 방 노드에 그대로 싣는다(패거리 전용·결혼 게이트 입력)', () => {
+    const rooms = [{ ...fixtureRooms[1], special: 7 }]
+    withFixtureWorld(rooms, (root) => {
+      expect(loadWorldGraph(root).get(2)?.special).toBe(7)
     })
   })
 

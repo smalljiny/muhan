@@ -168,7 +168,7 @@ export const PUPDMG = 59
  */
 export const PRMAGI = 32
 
-// ── object flag 비트(scavenge 제외 판정) ─────────────────────────────────────
+// ── object flag 비트(mtype.h) ─────────────────────────────────────────────────
 /** 영구 아이템(회수 불가). */
 export const OPERMT = 0
 /** 숨겨진 아이템(회수 불가). */
@@ -186,6 +186,8 @@ export const OWTLES = 7
 export const OTEMPP = 8
 /** 영구2(회수 불가). 영구 인벤 아이템 — OPERM2(mtype.h:485). */
 export const OPERM2 = 9
+/** 등반 장비 — OCLIMB(mtype.h:492). 착용하면 pdice × 3만큼 낙상 저항이 오른다(player.c `fall_ply`). */
+export const OCLIMB = 16
 /** 집을 수 없음(회수 불가). */
 export const ONOTAK = 17
 /** 배경 소품(회수 불가). */

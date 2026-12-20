@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { buildGameCommandDeps, type CommandDepsWiring } from './commandRegistryDeps.js'
+import type { GameCommandDeps } from './router.js'
 
 /**
  * 명령 레지스트리 deps 조립 — 채팅 화자 이름 출처는 호출자가 넘기는 라이브 월드 리졸버이고, 규칙 명령 deps는
@@ -42,6 +43,17 @@ const wiring = {
   objectTemplates: new Map(),
 } as unknown as CommandDepsWiring
 
+// 이동 deps는 `createMoveDeps`가 base 위에 낙상 의존을 더한 새 객체다 — base 필드가 같은 참조로 실렸는지 본다.
+function expectMoveFromWiring(move: GameCommandDeps['move']): void {
+  const { tryMoveDeps, ...rest } = wiring.moveDeps
+  for (const [key, value] of Object.entries(rest)) {
+    expect(move?.[key as keyof typeof rest], key).toBe(value)
+  }
+  for (const [key, value] of Object.entries(tryMoveDeps)) {
+    expect(move?.tryMoveDeps[key as keyof typeof tryMoveDeps], key).toBe(value)
+  }
+}
+
 describe('buildGameCommandDeps', () => {
   it('묶음도 라이브 월드도 없으면 undefined다(규칙 명령 미등록, 채팅 미전달)', () => {
     expect(buildGameCommandDeps(undefined, undefined)).toBeUndefined()
@@ -52,7 +64,7 @@ describe('buildGameCommandDeps', () => {
 
     expect(deps?.chat?.resolveSpeakerName).toBe(resolveFromWiring)
     expect(deps?.chat?.releaseStealth).toBe(wiring.releaseStealth)
-    expect(deps?.move).toBe(wiring.moveDeps)
+    expectMoveFromWiring(deps?.move)
     expect(deps?.train).toBe(wiring.trainDeps)
     expect(deps?.study).toBe(wiring.studyDeps)
     expect(deps?.attack).toBe(wiring.attackDeps)
@@ -158,6 +170,6 @@ describe('buildGameCommandDeps', () => {
     const deps = buildGameCommandDeps(wiring, { resolveCharacterName: resolveFromExplicit })
 
     expect(deps?.chat?.resolveSpeakerName).toBe(resolveFromExplicit)
-    expect(deps?.move).toBe(wiring.moveDeps)
+    expectMoveFromWiring(deps?.move)
   })
 })

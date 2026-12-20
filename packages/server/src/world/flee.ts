@@ -1,19 +1,18 @@
 import { bonusOf, type ExitEdge, type RoomNode } from 'shared'
 import { hasFlag, XCLOSD, XINVIS, XNOSEE, XSECRT } from './door.js'
-import { F_ISSET, MPGUAR, PDINVI, PFLYSP, PINVIS, PLEVIT } from './hexFlags.js'
+import { F_ISSET, MPGUAR, PDINVI, PINVIS, PLEVIT } from './hexFlags.js'
 import {
+  isFemaleOnlyBlocked,
   isFightingInRoom,
+  isFlightBlocked,
+  isMaleOnlyBlocked,
+  isNakedBlocked,
   isRoomFull,
   isTimeBlocked,
   MOVE_GATE_CLASS,
-  MOVE_GATE_MALE,
   type MoveGateActor,
   XCLIMB,
   XDCLIM,
-  XFEMAL,
-  XFLYSP,
-  XMALES,
-  XNAKED,
   XPGUAR,
 } from './moveGates.js'
 
@@ -94,18 +93,25 @@ function isGuarded(exit: ExitEdge, room: RoomNode, actor: FleeActor): boolean {
 }
 
 /**
- * 몸 조건 필터 — 등반(XCLIMB·XDCLIM && !PLEVIT) → 무소지(XNAKED && 소지 무게 > 0) → XFEMAL && 남성 →
- * XMALES && 남성 아님 → 비행(XFLYSP && !PFLYSP). 오라클 command7.c flee 루프의 XCLOSD 다음 순서 그대로다.
- * 판정식은 이동 게이트와 같지만 등반은 낙상 없는 단순 제외다.
+ * 등반 술어 — (XCLIMB ∨ XDCLIM) ∧ ¬PLEVIT. 도망은 낙상 없는 단순 제외다.
+ */
+export function isFleeClimbBlocked(exit: ExitEdge, flags: string): boolean {
+  const climb = hasFlag(exit.flags, XCLIMB) || hasFlag(exit.flags, XDCLIM)
+  return climb && !F_ISSET(flags, PLEVIT)
+}
+
+/**
+ * 몸 조건 필터 — 등반 → 무소지 → XFEMAL → XMALES → 비행. 오라클 command7.c flee 루프의 XCLOSD 다음 순서 그대로며,
+ * 판정식은 이동 게이트와 공용 술어를 쓴다.
  */
 function isBodyBlocked(exit: ExitEdge, actor: FleeActor): boolean {
-  const climb = hasFlag(exit.flags, XCLIMB) || hasFlag(exit.flags, XDCLIM)
-  if (climb && !F_ISSET(actor.flags, PLEVIT)) return true
-  if (hasFlag(exit.flags, XNAKED) && actor.carriedWeight > 0) return true
-  const male = actor.gender === MOVE_GATE_MALE
-  if (hasFlag(exit.flags, XFEMAL) && male) return true
-  if (hasFlag(exit.flags, XMALES) && !male) return true
-  return hasFlag(exit.flags, XFLYSP) && !F_ISSET(actor.flags, PFLYSP)
+  return (
+    isFleeClimbBlocked(exit, actor.flags) ||
+    isNakedBlocked(exit, actor.carriedWeight) ||
+    isFemaleOnlyBlocked(exit, actor.gender) ||
+    isMaleOnlyBlocked(exit, actor.gender) ||
+    isFlightBlocked(exit, actor.flags)
+  )
 }
 
 /** G3a 후보 필터 — 오라클 루프의 `continue` 조건 1~8 전체를 원본 순서로 본다. */

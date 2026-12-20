@@ -18,6 +18,7 @@ import {
   useTrackedHarness,
   type LiveWorldHarness,
 } from './creatureTickLiveWorld.testutil.js'
+import { createMoveDeps } from './moveWiring.js'
 import { createCommandRegistry, dispatch } from './router.js'
 import { createNoopChannelAdapter } from './noopChannelAdapter.js'
 import { createPermissivePermissionAdapter } from './permissivePermissionAdapter.js'
@@ -60,7 +61,7 @@ function run(
   command: ClientCommand,
 ): readonly ServerEvent[] {
   const registry = createCommandRegistry(createNoopChannelAdapter({ info: vi.fn() }), {
-    move: h.wiring.moveDeps,
+    move: createMoveDeps(h.wiring.moveDeps, h.wiring.attackDeps),
     flee: h.wiring.fleeDeps,
   })
   const result = dispatch(

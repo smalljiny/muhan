@@ -1,6 +1,6 @@
 import type { MarkObjectDeleted } from '../save/markObjectDeleted.js'
 import type { MarkObjectDirty } from '../save/markObjectDirty.js'
-import type { RelocateDeps, TryMoveDeps } from '../world/tryMove.js'
+import type { RelocateDeps, TryMoveBaseDeps } from '../world/tryMove.js'
 import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 import type { ReadCooldowns } from './readCooldowns.js'
 
@@ -22,7 +22,7 @@ export type ItemUseDeps = CastHandlerDeps & {
    * 초인의 돌 이동 seam — 목적지 방 해석(`resolveRoom`, 아이템 `value`)과 점유 재배치 방송·훅. 이동 경로의
    * `tryMoveDeps`와 같은 참조다.
    */
-  readonly relocate: RelocateDeps & Pick<TryMoveDeps, 'resolveRoom'>
+  readonly relocate: RelocateDeps & Pick<TryMoveBaseDeps, 'resolveRoom'>
   /**
    * 두루마리 읽기 대기(LT_READS, 라이브 전용 D8) — wiring이 1회 만들고 세션 종결(`entry.release`)이 같은 참조로
    * 지운다(#3).
@@ -37,7 +37,7 @@ export type ItemUseDeps = CastHandlerDeps & {
 export function assembleItemUseDeps(
   castDeps: CastHandlerDeps,
   itemParts: Pick<ItemUseDeps, 'markObjectDirty' | 'markObjectDeleted'>,
-  tryMoveDeps: TryMoveDeps,
+  tryMoveDeps: TryMoveBaseDeps,
   readCooldowns: ReadCooldowns,
 ): ItemUseDeps {
   return {

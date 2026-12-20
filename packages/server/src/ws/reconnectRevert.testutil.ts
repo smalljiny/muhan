@@ -34,6 +34,7 @@ import { SCROLL } from '../items/taxonomy.js'
 import { createStudyHandler } from './handlers/study.js'
 import { createTrainHandler } from './handlers/train.js'
 import { createMoveHandler } from './handlers/move.js'
+import { createMoveDeps } from './moveWiring.js'
 import { createLiveWorldWiring } from './liveWorldWiring.js'
 import type { LiveWorldWiring, LiveWorldWiringBundle } from './liveWorldWiring.js'
 import type { ActorContext } from './actorContext.js'
@@ -419,7 +420,7 @@ export function buildHarness(options: { capacity?: number } = {}): Harness {
   const wiring = createLiveWorldWiring(bundle)
   const studyHandler = createStudyHandler(wiring.studyDeps)
   const trainHandler = createTrainHandler(wiring.trainDeps)
-  const moveHandler = createMoveHandler(wiring.moveDeps)
+  const moveHandler = createMoveHandler(createMoveDeps(wiring.moveDeps, wiring.attackDeps))
 
   return {
     clock,

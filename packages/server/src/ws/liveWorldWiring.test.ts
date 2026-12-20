@@ -6,6 +6,7 @@ import { createConnectionContext, type ConnectionContext } from './connection.js
 import { createSessionRegistry } from './sessionRegistry.js'
 import { createCommandRegistry, dispatch } from './router.js'
 import { createMoveHandler } from './handlers/move.js'
+import { createMoveDeps } from './moveWiring.js'
 import { buildSessionLiveWorld } from './liveWorldBinding.js'
 import { createNoopChannelAdapter } from './noopChannelAdapter.js'
 import type { ChannelDeliveryContext, ChannelPort } from './channelPort.js'
@@ -422,7 +423,7 @@ describe('world:room 두 생산자 페이로드 동일성 (진입 vs 이동)', (
     h.liveRegistry.register({ character: makeCharacter('char-1', 100), inventory: [] })
 
     const wiring = createLiveWorldWiring(h.bundle)
-    const handler = createMoveHandler(wiring.moveDeps)
+    const handler = createMoveHandler(createMoveDeps(wiring.moveDeps, wiring.attackDeps))
 
     const moveEvent = handler(
       { type: 'world:move', direction: '동' },
@@ -449,7 +450,9 @@ describe('createCommandRegistry with wiring.moveDeps (#4 world:move 등록)', ()
     const wiring = createLiveWorldWiring(bundle)
     const noop = createNoopChannelAdapter({ info: vi.fn() })
 
-    const registry = createCommandRegistry(noop, { move: wiring.moveDeps })
+    const registry = createCommandRegistry(noop, {
+      move: createMoveDeps(wiring.moveDeps, wiring.attackDeps),
+    })
 
     expect(registry.has('world:move')).toBe(true)
   })

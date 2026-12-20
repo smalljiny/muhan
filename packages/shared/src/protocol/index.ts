@@ -34,6 +34,7 @@ export {
   type MerchantAction,
 } from './commands.js'
 export { doorResultEventSchema, doorObservedEventSchema } from './doorEvents.js'
+export { fellEventSchema, fellObservedEventSchema } from './fallEvents.js'
 export {
   shopListEventSchema,
   shopResultEventSchema,

@@ -80,7 +80,19 @@ export function actorObservedFor(
   observed: ServerEvent,
   actorId: string,
 ): ServerEvent | RecipientEventBuilder {
-  const actorFlags = resolveActorFlags(actorId)
+  return actorObservedForFlags(resolveActorFlags, observed, actorId, resolveActorFlags(actorId))
+}
+
+/**
+ * `actorObservedFor`의 스냅샷 변형 — 행위자 flags를 다시 읽지 않고 호출부가 합성한 `actorFlags`로 판정한다.
+ * 숨어 `world:hideObserved`·낙상 `world:fellObserved`처럼 행동 시각 스냅샷으로 투명을 판정하는 통지가 쓴다.
+ */
+export function actorObservedForFlags(
+  resolveActorFlags: ResolveActorFlags,
+  observed: ServerEvent,
+  actorId: string,
+  actorFlags: string,
+): ServerEvent | RecipientEventBuilder {
   if (!F_ISSET(actorFlags, PINVIS)) return observed
   return (observerId) =>
     isInvisibleTo(actorFlags, resolveActorFlags(observerId), actorId, observerId)

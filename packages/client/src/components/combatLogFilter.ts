@@ -53,6 +53,8 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'world:hideObserved': false,
   'world:doorResult': false,
   'world:doorObserved': false,
+  'world:fell': false,
+  'world:fellObserved': false,
   'shop:list': false,
   'shop:result': false,
   'shop:observed': false,

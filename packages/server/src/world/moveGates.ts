@@ -1,6 +1,6 @@
 import type { ExitEdge, RoomNode } from 'shared'
 import { hasFlag, XLOCKD, XCLOSD } from './door.js'
-import { F_ISSET, MDINVI, MPGUAR, PFLYSP, PINVIS, PSILNC } from './hexFlags.js'
+import { F_ISSET, MDINVI, MPGUAR, PFAMIL, PFLYSP, PINVIS, PSILNC } from './hexFlags.js'
 
 /**
  * 이동 게이트 검사 — A4 §1의 순차 거부 검사를 순수 predicate 배열로 이식한다.
@@ -8,8 +8,7 @@ import { F_ISSET, MDINVI, MPGUAR, PFLYSP, PINVIS, PSILNC } from './hexFlags.js'
  * 오라클 `docs/notes/game-analysis-20260625/a4-movement-rooms.md` §1 + spec §3.3:
  *   원본 `move()`(command2.c:284)는 정규화된 출구명 이후 ~20단 게이트를 순서대로 평가하고,
  *   하나라도 걸리면 즉시 거부·이동 취소한다. 본 이식은 그 순서(콘텐츠)를 보존하되 각 게이트를
- *   부수효과 없는 순수 predicate로 만든다. 강제 게이트는 실 거부하고, 입력 에픽 대기 게이트는
- *   순서상 자리만 지키는 pass-through stub이다. 침묵(2)·전투(3)·비행(6)·경비(9)·성별(10·11)·무소지(12)·
+ *   부수효과 없는 순수 predicate로 만든다. 배열의 게이트는 모두 실 거부한다. 침묵(2)·전투(3)·비행(6)·경비(9)·성별(10·11)·무소지(12)·
  *   레벨(15·16)은 이동자 level·class·flags·gender·carriedWeight와 출발 방을 입력으로 받아 강제한다(침묵은
  *   PSILNC, 비행은 XFLYSP 출구의 PFLYSP, 성별은 XFEMAL·XMALES 출구의 gender, 무소지는 XNAKED 출구의 소지 무게).
  *
@@ -22,10 +21,11 @@ import { F_ISSET, MDINVI, MPGUAR, PFLYSP, PINVIS, PSILNC } from './hexFlags.js'
  * 순수성: 모든 게이트는 입력을 읽기만 하고 변형하지 않는다(출구 flags·방 occupants·actor 불변).
  *   문 상태 변경은 door.ts 전이 함수의 carve-out이지 게이트의 책임이 아니다.
  *
- * 분할(#247 D9): 게이트 14 '은신'은 거부가 아니라 부수효과(은신 유지 굴림·해제)라 게이트 배열 밖에 둔다.
- *   게이트를 출발 측(1b~13, `evaluateDepartureGates`)과 목적지 측(15~20, `evaluateDestinationGates`)으로
- *   나누고, tryMove가 그 사이에서 은신 단계를 실행한다. 출발 측에 거부되면 굴리지 않고, 목적지 측에
- *   거부되면 이미 굴린 결과(해제 포함)가 남는다 — 원본 `command2.c:467-492` 뒤 `:509-550` 거부와 같다.
+ * 분할(#247 D9): 게이트 13 '등반'(낙상 굴림·피해)과 14 '은신'(은신 유지 굴림·해제)은 거부가 아니라 부수효과라
+ *   게이트 배열 밖에 둔다. 게이트를 출발 측(1b~12, `evaluateDepartureGates`)과 목적지 측(15~20,
+ *   `evaluateDestinationGates`)으로 나누고, tryMove가 그 사이에서 등반·은신 단계를 실행한다. 출발 측에
+ *   거부되면 굴리지 않고, 목적지 측에 거부되면 이미 굴린 결과(낙상 피해·은신 해제)가 남는다 — 원본
+ *   `command2.c:443-492` 뒤 `:509-550` 거부와 같다.
  */
 
 // ── 신규 플래그 비트 상수 (mtype.h 오라클 검증 완료) ──────────────────────────
@@ -35,12 +35,17 @@ import { F_ISSET, MDINVI, MPGUAR, PFLYSP, PINVIS, PSILNC } from './hexFlags.js'
 export const XNAKED = 7
 /**
  * 등반 출구 — exit.flags 비트 8(XCLIMB, mtype.h:537). 도망 후보 필터가 PLEVIT 없는 이동자에게서 거르고,
- * 이동 등반 게이트(#199)가 재사용할 값이다.
+ * 이동 등반 단계(climb.ts)가 낙상 굴림 발동과 낙상 뒤 이동 중단 판정에 쓴다.
  */
 export const XCLIMB = 8
 /**
+ * 하강 등반 출구 — exit.flags 비트 9(XREPEL, mtype.h:538). 이동 등반 단계(climb.ts)가 낙상 굴림을 발동하지만,
+ * XCLIMB와 달리 낙상해도 이동을 멈추지 않는다. 도망 후보 필터는 이 비트를 보지 않는다(command7.c).
+ */
+export const XREPEL = 9
+/**
  * 험한 등반 출구 — exit.flags 비트 10(XDCLIM, mtype.h:539). 도망 후보 필터가 PLEVIT 없는 이동자에게서 거르고,
- * 이동 등반 게이트(#199)가 재사용할 값이다.
+ * 이동 등반 단계(climb.ts)가 낙상 확률에 50을 더한다(단독으로는 굴림을 발동하지 않는다).
  */
 export const XDCLIM = 10
 /** 비행 전용 출구 — exit.flags 비트 11(XFLYSP, mtype.h:540). PFLYSP 없는 이동자는 지나지 못한다. */
@@ -60,11 +65,12 @@ export const XPGUAR = 18
 // world/ 는 combat/ 을 import하지 않는다(계층 규약). roomTargetResolvers.ts의 로컬 CARETAKER와 같은
 // 이유로 여기 로컬 상수를 두고, 테스트가 combat/constants.ts 값과 같음을 단언한다.
 
-/** 이동 게이트가 읽는 class 임계값. INVINCIBLE=9·CARETAKER=10·SUB_DM=11(mtype.h). */
+/** 이동 게이트가 읽는 class 임계값. INVINCIBLE=9·CARETAKER=10·SUB_DM=11·DM=12(mtype.h). */
 export const MOVE_GATE_CLASS = {
   INVINCIBLE: 9,
   CARETAKER: 10,
   SUB_DM: 11,
+  DM: 12,
 } as const
 
 /**
@@ -87,6 +93,12 @@ export const RONEPL = 14
 export const RTWOPL = 15
 /** 3인 전용 방 — room.flags 비트 16. 점유자 3명 이상이면 만원. */
 export const RTHREE = 16
+/** 패거리 방 — room.flags 비트 37(RFAMIL, mtype.h:338). PFAMIL 없는 이동자는 들어가지 못한다. */
+export const RFAMIL = 37
+/** 패거리 전용 방 — room.flags 비트 38(RONFML, mtype.h:339). 패거리 번호가 방 special과 같아야 한다. */
+export const RONFML = 38
+/** 결혼(사유지) 방 — room.flags 비트 40(RONMAR, mtype.h:341). 결혼 번호가 방 special과 같아야 한다. */
+export const RONMAR = 40
 
 // ── 입력·결과 타입 ────────────────────────────────────────────────────────────
 
@@ -99,6 +111,8 @@ export const RTHREE = 16
  *   - gender: 라이브 문서 `gender`(1=남·2=여). 성별 게이트가 읽으며 `=== MOVE_GATE_MALE`만 남성이다
  *     (미설정 undefined는 남성 아님 — 원본 PMALES 미세팅과 같다).
  *   - carriedWeight: `carryState(live, flags).weightCarried`(착용품 포함) = 오라클 `weight_ply`. 무소지 게이트가 읽는다.
+ *   - familyId: 패거리 번호(`family?.id ?? 0`) = 오라클 `daily[DL_EXPND].max`. 패거리 전용 게이트가 방 special과
+ *     대조한다. 패거리 가입 여부(PFAMIL)는 합성 flags에서 읽는다(패거리 게이트).
  */
 export type MoveGateActor = {
   readonly characterId: string
@@ -107,6 +121,7 @@ export type MoveGateActor = {
   readonly flags: string
   readonly gender: number | undefined
   readonly carriedWeight: number
+  readonly familyId: number
 }
 
 /**
@@ -126,7 +141,7 @@ export interface MoveGateInput {
 /** 게이트 평가 결과. 통과면 ok:true, 거부면 ok:false + 거부 사유 메시지. */
 export type MoveGateResult = { readonly ok: true } | { readonly ok: false; readonly reason: string }
 
-/** 통과 결과 상수 — 재사용해 stub·통과 경로가 동일 객체를 반환한다. */
+/** 통과 결과 상수 — 재사용해 모든 통과 경로가 동일 객체를 반환한다. */
 const PASS: MoveGateResult = { ok: true }
 
 // ── 강제 게이트 predicate ─────────────────────────────────────────────────────
@@ -179,11 +194,40 @@ export function closedGate(input: MoveGateInput): MoveGateResult {
 }
 
 /**
+ * 무소지 술어 — XNAKED 출구에서 소지 무게가 0보다 크면 true다. 이동 게이트와 도망 후보 필터가 공유한다.
+ */
+export function isNakedBlocked(exit: ExitEdge, carriedWeight: number): boolean {
+  return hasFlag(exit.flags, XNAKED) && carriedWeight > 0
+}
+
+/**
+ * 여성 전용 술어 — XFEMAL 출구에서 남성(`gender === MOVE_GATE_MALE`)이면 true다. 미설정은 남성이 아니다.
+ * 이동 게이트와 도망 후보 필터가 공유한다.
+ */
+export function isFemaleOnlyBlocked(exit: ExitEdge, gender: number | undefined): boolean {
+  return hasFlag(exit.flags, XFEMAL) && gender === MOVE_GATE_MALE
+}
+
+/**
+ * 남성 전용 술어 — XMALES 출구에서 남성이 아니면(미설정 포함) true다. 이동 게이트와 도망 후보 필터가 공유한다.
+ */
+export function isMaleOnlyBlocked(exit: ExitEdge, gender: number | undefined): boolean {
+  return hasFlag(exit.flags, XMALES) && gender !== MOVE_GATE_MALE
+}
+
+/**
+ * 비행 술어 — XFLYSP 출구에서 PFLYSP가 없으면 true다. 이동 게이트와 도망 후보 필터가 공유한다.
+ */
+export function isFlightBlocked(exit: ExitEdge, flags: string): boolean {
+  return hasFlag(exit.flags, XFLYSP) && !F_ISSET(flags, PFLYSP)
+}
+
+/**
  * 6 비행 — XFLYSP 출구에서 이동자에 PFLYSP가 없으면 거부한다(command2.c:395).
  * 문구는 오라클 "그 쪽으로는 날아서 가야 될것 같군요." 끝의 마침표를 뺀 것이다(모듈 문구 관례).
  */
 export function flightGate(input: MoveGateInput): MoveGateResult {
-  return hasFlag(input.exit.flags, XFLYSP) && !F_ISSET(input.actor.flags, PFLYSP)
+  return isFlightBlocked(input.exit, input.actor.flags)
     ? { ok: false, reason: '그 쪽으로는 날아서 가야 될것 같군요' }
     : PASS
 }
@@ -242,11 +286,10 @@ export function guardGate(input: MoveGateInput): MoveGateResult {
  * XMALES 문구는 끝의 마침표를 뺀다(모듈 문구 관례).
  */
 export function genderGate(input: MoveGateInput): MoveGateResult {
-  const male = input.actor.gender === MOVE_GATE_MALE
-  if (hasFlag(input.exit.flags, XFEMAL) && male) {
+  if (isFemaleOnlyBlocked(input.exit, input.actor.gender)) {
     return { ok: false, reason: '여성만 들어갈수 있습니다. 여탕인가~~' }
   }
-  if (hasFlag(input.exit.flags, XMALES) && !male) {
+  if (isMaleOnlyBlocked(input.exit, input.actor.gender)) {
     return { ok: false, reason: '남성만 들어갈수 있습니다' }
   }
   return PASS
@@ -257,7 +300,7 @@ export function genderGate(input: MoveGateInput): MoveGateResult {
  * 문구는 오라클 "뭘 가지고는 들어갈수 없습니다." 끝의 마침표를 뺀 것이다(모듈 문구 관례).
  */
 export function nakedGate(input: MoveGateInput): MoveGateResult {
-  return hasFlag(input.exit.flags, XNAKED) && input.actor.carriedWeight > 0
+  return isNakedBlocked(input.exit, input.actor.carriedWeight)
     ? { ok: false, reason: '뭘 가지고는 들어갈수 없습니다' }
     : PASS
 }
@@ -314,13 +357,52 @@ export function capacityGate(input: MoveGateInput): MoveGateResult {
   return isRoomFull(room) ? { ok: false, reason: '그 방에 있는 사용자가 너무 많습니다' } : PASS
 }
 
-// ── 순서-유지 stub ────────────────────────────────────────────────────────────
+/**
+ * 18 패거리 — RFAMIL 방에 PFAMIL 없는 이동자를 거부한다(command2.c:526). class 면제가 없다.
+ * 문구는 오라클 "그곳에는 패거리 가입자만 갈 수 있습니다. " 끝의 마침표·공백을 뺀 것이다(모듈 문구 관례).
+ * targetRoom undefined는 dangling 게이트가 선행 거부한다. 직접 호출 방어로 통과한다(capacityGate 관례).
+ */
+export function familyGate(input: MoveGateInput): MoveGateResult {
+  const room = input.targetRoom
+  if (room === undefined) return PASS
+  return hasFlag(room.flags, RFAMIL) && !F_ISSET(input.actor.flags, PFAMIL)
+    ? { ok: false, reason: '그곳에는 패거리 가입자만 갈 수 있습니다' }
+    : PASS
+}
 
 /**
- * pass-through stub — 항상 통과한다. §3.3 순서상 자리를 지키되 강제하지 않는 게이트에 쓴다.
- * 입력을 읽지 않으므로 파라미터를 두지 않는다(tsc noUnusedParameters 게이트 회피).
+ * 19 패거리 전용 — class < DM이고 RONFML 방의 special이 이동자 패거리 번호와 다르면 거부한다(command2.c:530).
+ * special은 선택 필드라 `?? 0`으로 읽는다. targetRoom undefined는 통과한다(capacityGate 관례).
  */
-const passStub = (): MoveGateResult => PASS
+export function familyOnlyGate(input: MoveGateInput): MoveGateResult {
+  const room = input.targetRoom
+  if (room === undefined) return PASS
+  const { actor } = input
+  return actor.class < MOVE_GATE_CLASS.DM &&
+    hasFlag(room.flags, RONFML) &&
+    actor.familyId !== (room.special ?? 0)
+    ? { ok: false, reason: '그곳은 당신이 갈수 없는 곳입니다' }
+    : PASS
+}
+
+/** 포트 이동자의 결혼 번호. 결혼 시스템이 없어 원본 미혼 기본값 0으로 본다(D4). */
+const UNMARRIED_MARRIAGE_ID = 0
+
+/**
+ * 20 결혼 — class < DM이고 RONMAR 방의 special이 이동자 결혼 번호와 다르면 거부한다(command2.c:534-549).
+ * 포트에는 결혼 번호(`daily[DL_MARRI].max`)와 초대 파일(`invite_<special>`)이 없어, 결혼 번호는 미혼 기본값 0,
+ * 초대 목록은 파일 없음으로 판정한다(D4). 그래서 special ≠ 0인 RONMAR 방은 DM 미만에게 모두 막힌다.
+ * targetRoom undefined는 통과한다(capacityGate 관례).
+ */
+export function marriageGate(input: MoveGateInput): MoveGateResult {
+  const room = input.targetRoom
+  if (room === undefined) return PASS
+  return input.actor.class < MOVE_GATE_CLASS.DM &&
+    hasFlag(room.flags, RONMAR) &&
+    (room.special ?? 0) !== UNMARRIED_MARRIAGE_ID
+    ? { ok: false, reason: '그곳은 사유지입니다' }
+    : PASS
+}
 
 // ── 게이트 검사 배열 (spec §3.3 순서) ──────────────────────────────────────────────
 
@@ -340,8 +422,8 @@ function evaluateGates(gates: readonly MoveGate[], input: MoveGateInput): MoveGa
 }
 
 /**
- * 출발 측 게이트(1b~13) — spec §3.3 표 순서를 배열 순서로 인코딩한다. 각 stub 항목의 주석은 실 강제를 붙일
- * 대기 에픽이고, 강제 항목은 "강제"로 표기한다. 시간(7·8)·성별(10·11)은 §3.3가 묶은 행 단위로 한 항목씩 둔다.
+ * 출발 측 게이트(1b~12) — spec §3.3 표 순서를 배열 순서로 인코딩한다. 강제 항목은 "강제"로 표기한다.
+ * 등반(13)은 거부가 아니라 낙상 부수효과라 배열 밖 tryMove 단계다(D1). 시간(7·8)·성별(10·11)은 §3.3가 묶은 행 단위로 한 항목씩 둔다.
  */
 const MOVE_DEPARTURE_GATES: readonly MoveGate[] = [
   { name: 'dangling', evaluate: danglingGate }, // 1b 강제
@@ -354,20 +436,21 @@ const MOVE_DEPARTURE_GATES: readonly MoveGate[] = [
   { name: '경비', evaluate: guardGate }, // 9 XPGUAR+MPGUAR 강제
   { name: '성별', evaluate: genderGate }, // 10·11 XFEMAL/XMALES 강제
   { name: '무소지', evaluate: nakedGate }, // 12 XNAKED 강제
-  { name: '등반', evaluate: passStub }, // 13 XCLIMB/XREPEL — #199 후속
 ]
 
 /**
- * 목적지 측 게이트(15~20) — 도착 방 레벨·정원·패거리결혼. 레벨(15·16)·패거리결혼(18·19·20)은 §3.3가 묶은
- * 행 단위로 한 항목씩 둔다.
+ * 목적지 측 게이트(15~20) — 도착 방 레벨·정원·패거리·패거리 전용·결혼. 레벨(15·16)은 §3.3가 묶은 행 단위로
+ * 한 항목이고, 패거리(18)·패거리 전용(19)·결혼(20)은 원본 순서대로 한 항목씩 둔다.
  */
 const MOVE_DESTINATION_GATES: readonly MoveGate[] = [
   { name: '레벨', evaluate: levelGate }, // 15·16 lolevel/hilevel 강제
   { name: '정원', evaluate: capacityGate }, // 17 강제(근사)
-  { name: '패거리결혼', evaluate: passStub }, // 18·19·20 RFAMIL/RONFML/RONMAR — #199 후속
+  { name: '패거리', evaluate: familyGate }, // 18 RFAMIL 강제(class 면제 없음)
+  { name: '패거리전용', evaluate: familyOnlyGate }, // 19 RONFML 강제
+  { name: '결혼', evaluate: marriageGate }, // 20 RONMAR 강제(결혼 번호 0·초대 없음)
 ]
 
-/** 출발 측 게이트 이름(1b~13 순서) — 분할 검증 테스트에 노출한다. */
+/** 출발 측 게이트 이름(1b~12 순서) — 분할 검증 테스트에 노출한다. */
 export const MOVE_DEPARTURE_GATE_ORDER: readonly string[] = MOVE_DEPARTURE_GATES.map((g) => g.name)
 
 /** 목적지 측 게이트 이름(15~20 순서) — 분할 검증 테스트에 노출한다. */
@@ -376,17 +459,18 @@ export const MOVE_DESTINATION_GATE_ORDER: readonly string[] = MOVE_DESTINATION_G
 )
 
 /**
- * 이동 단계 전체 이름을 §3.3 순서대로 나열한다 — 출발 측, 은신 유지 단계(14, tryMove 담당), 목적지 측.
- * 순서 검증 테스트에 노출한다.
+ * 이동 단계 전체 이름을 §3.3 순서대로 나열한다 — 출발 측, 등반 낙상 단계(13)·은신 유지 단계(14, 둘 다
+ * 거부가 아닌 부수효과라 tryMove 담당, D1), 목적지 측. 순서 검증 테스트에 노출한다.
  */
 export const MOVE_GATE_ORDER: readonly string[] = [
   ...MOVE_DEPARTURE_GATE_ORDER,
+  '등반',
   '은신',
   ...MOVE_DESTINATION_GATE_ORDER,
 ]
 
 /**
- * 출발 측 게이트(1b~13)를 순차 평가한다. 첫 거부에서 즉시 정지해 그 결과를 반환하고, 모두 통과하면
+ * 출발 측 게이트(1b~12)를 순차 평가한다. 첫 거부에서 즉시 정지해 그 결과를 반환하고, 모두 통과하면
  * { ok: true }다. 순수 함수 — 입력을 변형하지 않는다.
  */
 export function evaluateDepartureGates(input: MoveGateInput): MoveGateResult {
