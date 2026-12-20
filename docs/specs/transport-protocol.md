@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 44`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 45`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(43 → 44, 프로토콜 v44)는 #310 공격 주문·디버프 PvP의 `magic:pvpReceived`·`magic:pvpObserved`·`magic:debuffReceived` 이벤트 신설이다(`protocol/pvpMagicEvents.ts`). 판별 union에 variant를 더하면 구버전 클라가 신규 `type`을 거부하기 때문에 올렸다. 병렬 토픽 #129가 먼저 43을 써서 develop 현재값 + 1로 다시 매겼다.
+- 직전 bump(44 → 45, 프로토콜 v45)는 이동 확장 명령(귀환·경계·눌러)의 `world:recall`·`world:prepare`·`world:push` 명령과 `world:recalled`·`world:recallObserved`·`world:prepared`·`world:prepareObserved` 이벤트 신설이다(`protocol/movementCommands.ts`·`protocol/movementEvents.ts`). 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 거부하기 때문에 올렸다. 병렬 토픽 #310이 먼저 44를 써서 develop 현재값 + 1로 매겼다.
+- 그 전 bump(43 → 44, 프로토콜 v44)는 #310 공격 주문·디버프 PvP의 `magic:pvpReceived`·`magic:pvpObserved`·`magic:debuffReceived` 이벤트 신설이다(`protocol/pvpMagicEvents.ts`). 판별 union에 variant를 더하면 구버전 클라가 신규 `type`을 거부하기 때문에 올렸다. 병렬 토픽 #129가 먼저 43을 써서 develop 현재값 + 1로 다시 매겼다.
 - 그 전 bump(42 → 43, 프로토콜 v43)는 #129 방 표시 광원·실명 게이트의 `roomViewShape` 선택 필드 `obscured`(`'dark' | 'blind'`) 신설이다. `world:room`과 봐 방 결과가 같은 shape를 쓰고 variant가 `z.strictObject`라 구버전 클라가 모르는 키로 거부하며, v42 클라가 가려진 뷰를 빈 방으로 그리지 않도록 올렸다.
 - 그 전 bump(41 → 42, 프로토콜 v42)는 #275 은행 명령 연결의 `item:bank` 명령과 `bank:list`·`bank:result`·`bank:observed` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 거부하기 때문에 올렸다.
 - 그 전 bump(40 → 41, 프로토콜 v41)는 #248 PvP의 `combat:pvpAttacked`·`combat:pvpReceived`·`combat:pvpObserved` 이벤트 신설이다. 판별 union에 variant를 더하면 구버전 클라가 신규 `type`을 거부하기 때문에 올렸다.
@@ -153,6 +154,15 @@
 - `{ type: 'world:hide', id?: string }` — 숨어(#247). 인자가 없다(`progress:train` 선례). 물건 숨기기(`숨겨 <물건>`)는 옮기지 않았고 `숨겨`·`숨어`는 둘 다 자기 은신 명령이다. `id`는 상관 키(선택)다.
   - 대기 간격·성공률·실명 상한은 전부 서버가 판정한다. 대기 중이면 `error{rule_rejected, "N초동안 기다리세요."}`(1초면 `1초만 기다리세요.`)로 거부하고 `id`를 `correlationId`로 반향한다. 라이브 상태·방을 해석하지 못하면 `error{internal}`이며 대기를 소모하지 않는다.
   - 시도가 성공이든 실패든 대기를 소모하고 `world:hid` 1개로 답한다. 기준은 [`character-flags.md`](character-flags.md) §은신 라이브 작성자와 해제 지점이다.
+- `{ type: 'world:recall', id?: string }` — 귀환·귀(v45, `protocol/movementCommands.ts`). 인자가 없다(strict). 원본이 인자를 읽지 않으므로 클라가 인자를 버린다. `id`는 상관 키(선택)다.
+  - 전투 중(`당신은 싸우고 있는 중입니다!!`)·이미 광장(`당신은 이미 광장에 와 있습니다!`)은 `error{rule_rejected, 원문}`이고 `id`를 `correlationId`로 반향한다. 라이브 상태·출발 방·목적지(1001)를 해석하지 못하면 `error{internal}`이다.
+  - 성공은 `world:recalled` → (도력 박탈이면) `character:stats` → `world:room`(1001)이다. 방 이동은 기존 `world:presence`(`exited`·`entered`)가 알린다. 기준은 [`movement-rooms.md`](movement-rooms.md) §귀환이다.
+- `{ type: 'world:prepare', id?: string }` — 경계(v45). 인자가 없다(strict). `id`는 상관 키(선택)다.
+  - 이미 경계 중(`당신은 이미 함정들을 주의하고 있습니다.`)·대기 중(`N초동안 기다리세요.`, 1초면 `1초만 기다리세요.`)은 `error{rule_rejected}`이고 `id`를 반향한다. 라이브 상태·방을 해석하지 못하면 `error{internal}`이며 대기를 소모하지 않는다.
+  - 성공은 `world:prepared` 1개다. 기준은 [`movement-rooms.md`](movement-rooms.md) §경계와 도착 해제다.
+- `{ type: 'world:push', target?: string(max COMMAND_TARGET_MAX), ordinal?, id?: string }` — 눌러·밀어(v45). `target`·`ordinal`은 `targetOrdinalPayloadSchema.shape`에서 가져오고(`target`만 optional), `ordinal`(1..99)은 `target`이 있을 때만 허용한다(`refine`, 위반은 `ordinal` 경로의 `bad_payload`).
+  - `target` 생략이 원본 "인자 없음"이다. 서버가 `무얼 누릅니까?`로 거부한다(빈 문자열 지목 대신 생략을 쓴다). 클라는 서수가 와이어 범위 밖이면 `그같은 물건이 없습니다.`로 로컬 거부한다.
+  - 도달 가능한 결과는 거부뿐이라 성공 이벤트가 없다 — 미해석 `그같은 물건이 없습니다.`, 조합 자물쇠가 아닌 물건 `무얼 하려고 하는데요?.`(모두 `error{rule_rejected}`, `id` 반향). SP_COMBO 물건은 조합 자물쇠 미이식이라 `error{internal}`이다. 기준은 [`movement-rooms.md`](movement-rooms.md) §눌러다.
 - `{ type: 'world:door', action: 'open'|'close'|'lock'|'unlock'|'pick', exit: string(max COMMAND_TARGET_MAX), exitOrdinal?, key?: string(max COMMAND_TARGET_MAX), keyOrdinal?, id?: string }` — 문 명령 열어·닫아·잠궈·풀어·따(#272). 다섯 명령이 출구 지목 형태를 공유해 variant 하나에 `action`으로 가른다. `exit`는 출구 이름 **접두**다(`world:move`의 정확 일치와 다르다).
   - `exit`·`key`는 빈 문자열을 허용한다. 인자가 모자라면 서버가 명령별 원문("무엇을 열고 싶으세요?"·"뭘 가지고 열려구요?" 등)으로 거부한다. 서수는 1..99다.
   - `refine` 두 개가 "`keyOrdinal`은 `key`가 있을 때만"과 "`key`·`keyOrdinal`은 `lock`·`unlock`에서만"을 강제한다.
@@ -256,6 +266,16 @@
 - `{ type: 'world:doorObserved', action, actor: { characterId: string(min 1), name: string(min 1) }, exit: string(min 1), phase?: 'attempt'|'success' }` — 문 명령 관찰자 통지(#272). 같은 방의 **본인을 뺀** 점유자 각자에게 1건씩 보낸다(`world:hideObserved` 선례). 행위자가 투명(PINVIS)이고 수신자가 그를 보지 못하면 그 수신자에게는 보내지 않는다.
   - `phase`는 `pick`에서만 필수이고 그 밖의 action에서는 허용하지 않는다(`refine`). 따기는 굴림 전 시도(`attempt`, 항상)와 성공(`success`)을 따로 보낸다.
   - `correlationId`를 싣지 않고 **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['world:doorObserved'] = false`). 전투 로그 대상이 아니다.
+- `{ type: 'world:recalled', mpDrained: boolean }` — 귀환 본인 결과(v45, `protocol/movementEvents.ts`). 귀환한 **본인에게만** 핸들러 반환으로 1건 보낸다. `mpDrained`는 레벨 21 이상 비무적이라 도력을 빼앗겼는지다.
+  - 상태 이벤트라 **`correlationId`를 싣지 않는다.** 본인 조작 결과라 **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['world:recalled'] = true`). 전투 로그 대상이 아니다(`combatLogFilter`는 false).
+  - 클라는 `mpDrained`이면 `당신이 귀환하려하자 흑암의 세력이 당신의 도력을 뺏습니다.` 다음에 공백 하나로 `당신이 "귀환!"이라고 외치자 이상한 힘에 의해 어딘가로 빨려들어갑니다.`를 이어 로그 한 행으로 그린다.
+- `{ type: 'world:recallObserved', actor: { characterId: string(min 1), name: string(min 1) }, phase: 'vanished'|'appeared' }` — 귀환 관찰자 통지(v45). 출발 방(`vanished`)과 도착 방(`appeared`)의 **본인을 뺀** 점유자 각자에게 1건씩 보낸다. 행위자가 PDMINV면 보내지 않고, 투명(PINVIS) 행위자는 PDINVI 없는 수신자에게 보내지 않아 `actor`는 항상 occupantRef다. 은신(PHIDDN) 행위자는 그대로 통지한다.
+  - 순서는 출발 방 `vanished` → `world:presence exited` → 도착 방 `world:presence entered` → `appeared`다. 문장 전용이라 점유자 목록은 건드리지 않는다.
+  - **`correlationId`를 싣지 않고** **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['world:recallObserved'] = false`). 전투 로그 대상이 아니다. 클라 문구는 `<이름>님이 갑자기 사라집니다!`·`<이름>님이 갑자기 자욱한 연기와 함께 나타났습니다!`다.
+- `{ type: 'world:prepared' }` — 경계 본인 결과(v45). 경계를 시작한 **본인에게만** 1건. 필드가 없다(원본 문구에 인자가 없다). 실명이라 경계 상태가 켜지지 않아도 보낸다.
+  - 상태 이벤트라 **`correlationId`를 싣지 않는다.** **transient 오류를 해제한다**(`CLEARS_TRANSIENT_ERROR['world:prepared'] = true`). 전투 로그 대상이 아니다. 클라 문구는 `당신은 이제부터 함정이 있나 살펴보며 갑니다.`다.
+- `{ type: 'world:prepareObserved', actor: { characterId: string(min 1), name: string(min 1) } }` — 경계 관찰자 통지(v45). 같은 방의 **본인을 뺀** 점유자 각자에게 1건씩 보낸다. 투명 행위자는 PDINVI 없는 수신자에게 보내지 않는다. PDMINV는 억제하지 않는다(원본 그대로).
+  - **`correlationId`를 싣지 않고** **transient 오류를 해제하지 않는다**(`CLEARS_TRANSIENT_ERROR['world:prepareObserved'] = false`). 전투 로그 대상이 아니다. 클라 문구는 `<이름>님이 함정을 조심하며 갑니다.`다.
 - `{ type: 'shop:list', items: { name: string(min 1), price: int(min 0) }[] }` — 품목 결과(#203). **행위자 본인에게만** 1건. 창고 바닥 물건을 방 순서대로, `price`는 `buyPrice(value)`다.
 - `{ type: 'shop:result', action: 'buy'|'sell'|'value'|'repair', item: string(min 1), amount: int(min 0), lucky?, broken?, downgraded?, valueKind?: 'pawn'|'repair' }` — 상점 명령 본인 결과(#203). **행위자 본인에게만** 핸들러 반환으로 1건. `amount`는 buy=가격, sell=받은 금액(lucky면 두 배), value=판매가 또는 수리비, repair=건넨 수리비다.
   - 선택 플래그는 일어났을 때만 `true`로 싣는다. `refine`이 `lucky`는 sell에서만, `broken`·`downgraded`는 repair에서만, `valueKind`는 value에서 필수(다른 action은 불허), `broken`과 `downgraded`의 동시 `true` 불허를 강제한다. `downgraded`는 수리 인챈트 하향 때의 주인 대사(c8:278)를 그리기 위한 필드다.
@@ -649,6 +669,9 @@ export interface GameCommandDeps {
   readonly info?: InfoHandlerDeps
   readonly upDmg?: UpDmgHandlerDeps
   readonly options?: OptionsHandlerDeps
+  readonly recall?: RecallHandlerDeps
+  readonly prepare?: PrepareHandlerDeps
+  readonly push?: PushHandlerDeps
 }
 createCommandRegistry(channelPort: ChannelPort, deps?: GameCommandDeps): HandlerRegistry
 ```
@@ -768,6 +791,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 41→42: #275 `item:bank` 명령, `bank:list`·`bank:result`·`bank:observed` 이벤트
   - 42→43: #129 `roomViewShape` 선택 필드 `obscured`(`world:room`·봐 방 결과)
   - 43→44: #310 공격 주문·디버프 PvP `magic:pvpReceived`·`magic:pvpObserved`·`magic:debuffReceived` 이벤트 신설
+  - 44→45: 이동 확장 `world:recall`·`world:prepare`·`world:push` 명령, `world:recalled`·`world:recallObserved`·`world:prepared`·`world:prepareObserved` 이벤트 신설
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.

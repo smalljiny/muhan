@@ -211,20 +211,21 @@
   인스턴스 0개를 실데이터 테스트로 고정한다.
   ```
 
-### [ ] Story 7: 클라이언트 입력 해석
+### [x] Story 7: 클라이언트 입력 해석
 - **Type**: tdd
 - **Goal**: 명령 입력란의 `귀환`·`귀`·`경계`·`눌러`·`밀어`를 새 명령으로 해석해 송신한다(G4, D13·D14).
 - **Tasks**:
-  - [ ] T7.1 — Create `commandLine/interpretMovementCommand.ts`
+  - [x] T7.1 — Create `commandLine/interpretMovementCommand.ts`
     - `return_square` → `{ type: 'world:recall' }`, `prepare` → `{ type: 'world:prepare' }`(인자 무시), `special` → 첫 인자 없으면 `{ type: 'world:push' }`, 있으면 `toArgNameForm`으로 `target`·`ordinal`. 서수가 1..99 밖이면 "그같은 물건이 없습니다."로 로컬 거부(문 명령 선례). 셋째 이후 인자는 버린다.
-  - [ ] T7.2 — Register three handlers in interpretCommandLine HANDLERS
+  - [x] T7.2 — Register three handlers in interpretCommandLine HANDLERS
     - `packages/client/src/commandLine/interpretCommandLine.ts`에 `['return_square', …]`, `['prepare', …]`, `['special', …]` 세 줄.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/interpretMovementCommand.test.ts src/commandLine/interpretCommandLine.test.ts` 통과. 포함 케이스: `귀`·`귀환`·`귀환 아무거나` → 인자 없는 `world:recall`; `경계`·`경계 뭐` → `world:prepare`; `눌러` → `{ type: 'world:push' }`(target 없음); `눌러 단추 2` → target·ordinal 2; `밀어 단추 0`·`밀어 단추 100` → 로컬 거부 "그같은 물건이 없습니다."; `interpretCommandLine`을 거친 결합에서 다섯 동사가 passthrough가 아님.
-  - [ ] `pnpm --filter client test`·`pnpm -r type-check`·`pnpm -r lint` 통과.
-  - [ ] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/client/src/commandLine/oracleVerbTable.ts` 출력이 비어 있다(동사 표는 이미 있다).
-  - [ ] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/fsm/sessionFsm.ts` 출력이 비어 있다.
-  - [ ] 공백만 바뀐 줄 없음: 커밋 전 `git diff --stat | tail -1`과 `git diff -w --stat | tail -1`의 출력이 같다.
+  - [x] `pnpm --filter client exec vitest run src/commandLine/interpretMovementCommand.test.ts src/commandLine/interpretCommandLine.test.ts` 통과. 포함 케이스: `귀`·`귀환`·`귀환 아무거나` → 인자 없는 `world:recall`; `경계`·`경계 뭐` → `world:prepare`; `눌러` → `{ type: 'world:push' }`(target 없음); `눌러 단추 2` → target·ordinal 2; `밀어 단추 0`·`밀어 단추 100` → 로컬 거부 "그같은 물건이 없습니다."; `interpretCommandLine`을 거친 결합에서 다섯 동사가 passthrough가 아님.
+  - [x] `pnpm --filter client test`·`pnpm -r type-check`·`pnpm -r lint` 통과.
+  - [x] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/client/src/commandLine/oracleVerbTable.ts` 출력이 비어 있다(동사 표는 이미 있다).
+  - [x] `git diff --name-only "$(git merge-base origin/develop HEAD)" -- packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/fsm/sessionFsm.ts` 출력이 비어 있다.
+  - [x] 공백만 바뀐 줄 없음: 커밋 전 `git diff --stat | tail -1`과 `git diff -w --stat | tail -1`의 출력이 같다.
+- **Done**: 359a6f957be929f26df984f2f81d7880a262f1e0
 - **Commit**: `feat(client): 귀환·경계·눌러 입력을 명령으로 해석한다`
 
 ### [ ] Story 8: 기준 문서 갱신

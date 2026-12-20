@@ -241,6 +241,19 @@ toPlayerCombatState(character, effectiveContext, weaponDamage, flags: string): P
 
 `world:presence`의 `announce` 판정(`world/presence.ts`의 `isPresenceAnnounced`)은 `PHIDDN`·`PDMINV`를 읽는다. 이동자 플래그는 `ws/liveWorldWiring.ts`의 `resolveActorFlags`가 라이브 레지스트리 문서에 `composeCharacterFlags`를 적용해 넘기며(미등록이면 빈 hex), 이 경계 밖에서 플래그를 따로 합성하지 않는다. 두 비트가 켜진 이동자는 `moved-out`이 `PDMINV`일 때 `announce`가 억제된다(퇴장은 은신을 억제하지 않는 원본 비대칭). `moved-in`·`entered`는 `PDMINV`면 `announce`가 억제되고, 숨은 주체(`PHIDDN`)면 이벤트 자체를 보내지 않는다. `announce`만 false로 보내면 이벤트의 `subject`로 클라이언트가 그 사람을 점유자 목록에 넣어 이름이 새기 때문이다. `exited`는 원본이 알리지 않아 `announce: false`이고, 숨은 주체의 `exited`도 보내지 않는다(관찰자 목록에 이미 없다). 은신 전이 `concealed`·`revealed`는 `announce: false`다. `moved-out`은 숨은 주체여도 원본대로 보낸다. PDMINV 점유자 필터와 PINVIS 예외는 [#129](https://github.com/smalljiny/muhan/issues/129) 담당이다.
 
+### 경계 영속 필드 `trapPrepare`
+
+원본 PPREPA(24, 함정 주의)와 경계 대기시간 `LT_PREPA`는 비트가 아니라 영속 필드 하나에 담는다. 쓰는 곳은 경계 명령(`world:prepare`)과 이동·도망 도착 해제이고 규칙은 [movement-rooms.md](movement-rooms.md) §경계와 도착 해제를 따른다.
+
+| 필드 | 스키마 | 비트 | 켜짐 조건 |
+|---|---|---|---|
+| `trapPrepare` | `{ active: boolean, readyAt: int ≥ 0 }` nullable optional | 합성하지 않음(PPREPA 24) | `trapPrepare?.active === true`(`isPrepareActive`) |
+
+- 키 부재·`null`은 꺼짐·대기 없음이다. `schemaVersion`을 올리지 않고 backfill하지 않는다(`hidden` 선례).
+- 끄기는 키 삭제가 아니라 `active: false` 대입이다. flush가 `$set`만 쓰므로 꺼짐을 저장하려면 값이 남아야 한다. `readyAt`은 끌 때도 남는다.
+- `readyAt`은 절대 틱이다. `character/timerShift.ts`가 오프라인 시간만큼 밀고(값이 객체일 때만, `null`은 그대로), `markCharacterDirty`는 `upDmg`처럼 객체를 1단 복사한다.
+- **PPREPA를 `composeCharacterFlags`에 합성하지 않는다.** 읽는 소비자가 없다(원본에서 PPREPA를 읽는 `check_traps`의 함정 발동과 DM 상태 표시가 미이식). 그래서 위 비트 소유권 파티션 표에도 없다. 함정 발동 토픽이 필요하면 `trapPrepare.active`에서 합성을 더하고 파티션 표에 먼저 등재한다.
+
 ### `ActorContext.flags` 타입
 
 `readonly flags?: readonly string[]` → `readonly flags?: string`으로 정정했다. 이 포트의 플래그 기준 표현은 hex **문자열**이며 `F_ISSET(hex, bit)`로 읽는다 — PBLIND(42)·PFEARS(43)·PSILNC(44)가 비트 인덱스 > 31이라 number bitfield로도 담을 수 없다.
