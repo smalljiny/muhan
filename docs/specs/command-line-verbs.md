@@ -176,3 +176,5 @@
 | 빈 본문·상한: 빈 본문은 `뭘 말하고 싶으세요?`, `chat:message.text` 스키마 초과는 `너무 깁니다.`로 송신 없이 거부한다 | 와이어 `text`는 `min(1)`이라 빈 본문은 `bad_payload`다. 문구는 `command2.c:664`이고 상한 처리는 채팅 동사 선례와 같다 |
 | 말하기와 줄임말·composer·`!`: 대기열·줄임말 순서와 composer 우선을 바꾸지 않고, `!` 줄은 passthrough 그대로다 | 원본은 `alias_cmd`가 먼저이고(`command1.c:469`) 편지 작성 중엔 `parse`를 타지 않는다. 포트에 `!` 반복이 없어 펼치지 않은 줄을 말하면 원본과 다른 본문이 나간다 |
 | `SayInput` 유지·끝 공백 줄: `SayInput`은 남기고, 끝이 공백인 줄도 말하기다 | `SayInput` 제거는 #62 화면 정리 몫이다. 원본은 줄 끝 공백을 다듬지 않고 `' '`를 말하기 끝 글자로 본다(`io.c:787-800`, `command1.c:517`) |
+| 말하기 와이어·서버 무변경: 입력란 말하기는 shared·server·`PROTOCOL_VERSION`을 바꾸지 않고 클라이언트 해석만 바꾼다 | 서버 `chat` 핸들러가 원본 `say` 판정을 이미 구현했고 `SayInput`이 같은 프레임을 쓴다. 클라이언트만 배포·되돌림하면 된다 |
+| 말하기 기준 문서: 입력란 말하기 규칙은 이 문서 §말하기에 두고, `items-equipment.md`·`transport-protocol.md`·`transport-shell.md`·`command-aliases.md`는 한두 줄과 링크만 둔다 | 입력란 동사 규칙과 passthrough 진행 대조(#206)를 한 곳에 모은다. 다른 문서에 "말하기는 passthrough" 문장이 남으면 서로 어긋난다 |
