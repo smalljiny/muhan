@@ -8,7 +8,7 @@
 
 **범위 밖**(다른 토픽·후속):
 
-- 방 게시판(`써`·`글삭제`·`게시판`, `읽어`·`봐`의 게시판 분기) — 3b `room-bulletin-boards`. composer 갈래와 저장소 주입 seam을 이 문서의 계약대로 재사용한다.
+- 방 게시판(`써`·`글삭제`·`게시판`, `읽어`·`봐`의 게시판 분기) — 3b, [`bulletin-boards.md`](bulletin-boards.md). composer 갈래와 저장소 주입 seam을 이 문서의 계약대로 재사용한다.
 - 패거리 공지(`패거리공지`, 접속 때 패거리 공지) — 토픽 4. 패거리 번호·두목 판정이 필요하다.
 - 사용자정보(`pfinger`)의 편지 줄 — `pfinger` 이식 때 `MailStore`에 "가장 최근 편지 시각" 조회를 더한다.
 - DM 메모장(`*메모`)·DM 우편 열람(`dm_view`) — DM·빌더 명령 트랙.
@@ -198,7 +198,7 @@ SOV — 동사는 마지막 단어다. 로컬 거부는 없고 판정은 모두 
 - `App.tsx`는 `composer.active`일 때 입력란 `onSubmit`을 `composer.submitLine`으로 고르고 `useCommandQueue`의 `active`에 `&& !composer.active`를 붙인다. `CommandInput`은 선택 props `placeholder`·`allowEmpty`·`hint`를 받는다 — 편지 빈 줄을 받으려고 composer 활성 중에만 빈 제출을 연다. 모은 줄은 로그에 그대로 보이지 않고 자리표시와 줄 수 힌트만 보인다(미리보기·수정은 #62).
 - **OQ6 대기열 규칙**: composer는 `mail:composing`을 이벤트 로그에서 처리한 렌더부터 줄을 모은다. 그 전에 친 줄은 명령 대기열로 가서 명령으로 해석된다. composer가 시작되면 `useCommandQueue`의 `active`가 false가 되어 대기 중인 사용자 줄·줄임말 조각과 타이머를 버리고, composer가 끝나 `active`가 다시 true가 되어도 되살리지 않는다(대기열 API를 넓히지 않고 기존 입력으로 비우기를 얻는다). 3b는 이 규칙을 그대로 쓴다.
 
-**3b가 더할 자리**: `ComposerState` 합집합에 `BoardComposerState`, `COMPOSER_START_TABLE`에 `'board:composing'` 행, `COMPOSER_BRANCHES`에 `board` 갈래 하나(처리기는 새 `composerBoard.ts`)를 더한다. 제목 단계와 `!!` 취소 줄은 그 갈래의 상태 전이이고 우편 갈래는 고치지 않는다. 합집합 인덱싱이 좁혀지지 않으면 `branchOf`에서 `as ComposerBranch<ActiveComposerState>`로 우회한다. 갈래가 둘이 되어도 `composer.ts`가 400줄 미만이 되게 처리기는 갈래 파일에 둔다.
+**3b가 더할 자리**: `ComposerState` 합집합에 `BoardComposerState`, `COMPOSER_START_TABLE`에 `'board:composing'` 행, `COMPOSER_BRANCHES`에 `board` 갈래 하나(처리기는 새 `composerBoard.ts`)를 더한다. 제목 단계와 `!!` 취소 줄은 그 갈래의 상태 전이이고 우편 갈래는 고치지 않는다. 합집합 인덱싱이 좁혀지지 않으면 `branchOf`에서 `as ComposerBranch<ActiveComposerState>`로 우회한다. 갈래가 둘이 되어도 `composer.ts`가 400줄 미만이 되게 처리기는 갈래 파일에 둔다. 구현은 [`bulletin-boards.md`](bulletin-boards.md)에 있다.
 
 ## 제약사항
 

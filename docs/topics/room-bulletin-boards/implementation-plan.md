@@ -392,11 +392,11 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 9: composer 게시판 갈래와 게시판 문구
+### [x] Story 9: composer 게시판 갈래와 게시판 문구
 - **Type**: tdd
 - **Goal**: 3a composer에 `board:composing` 시작 행과 `board` 갈래(제목 → 본문, 빈 제목·`!!` 취소, `.` 등록)를 더하고, 게시판 이벤트 6종의 로그 문구를 원문 서식으로 그린다(G4, D9·D10·D12, OQ5(1)).
 - **Tasks**:
-  - [ ] T9.1 — Write failing board branch transition tests
+  - [x] T9.1 — Write failing board branch transition tests
     - 새 `commandLine/composerBoard.test.ts`(< 400), 스펙 §3.6 전이 표 전 행(3a `composer.test.ts`의 행 표 형식):
       - idle + `board:composing` → `board{stage:'title'}`, 자리표시 `'제목: '`.
       - title + 빈 줄 → notice `'게시물 작성을 취소합니다.'`, idle. title + 금지 문자만 든 줄 → 같은 취소(OQ5(1)). title + `'  공지  '` → 앞뒤 공백 보존 제목, 작성 안내 두 줄을 `\n`으로 이은 notice 하나, `board{stage:'body', lines:[]}`, 자리표시 `'  1: '`. 제목 41바이트 입력 → 40바이트로 잘림(글자 경계).
@@ -404,26 +404,27 @@ Story 순서의 근거:
       - 새 `board:composing`·`mail:composing`이 진행 중 갈래를 덮는다.
       - 힌트: 제목 단계·본문 단계(`n/100줄`).
     - `composer.test.ts`의 시작 표·갈래 표 키 단언 2줄에 `'board:composing'`·`'board'`를 더한다(허용 목록). 우편 갈래 행은 그대로 통과한다(3a 회귀).
-  - [ ] T9.2 — Write failing board message rendering tests
+  - [x] T9.2 — Write failing board message rendering tests
     - 새 `components/describeBoardEvent.test.ts`(< 400), 고정 epoch ms·`Asia/Seoul`로 결정적:
       - `board:listing` 0행 → `'등록된 게시물이 없습니다.'`(`// board.c:124-129`). 행 있음 → 머리 `' 번호 올린이       날짜  줄수 조회 제목'` + `'-'.repeat(75)` + 행 `" %4d %-12s %02d/%02d %4d %4d %-40s"`(`// board.c:141-161`). 올린이·제목 폭은 원본 바이트 폭(`padLegacy`, 한글 2). 음수 `readnum`은 그대로(`  -2`).
       - `board:article` → `'번호: 2  올린이: 철수  제목: 공지'` / `'올린날: 2026년 12월 21일 9시 5분  총줄수: 3  읽은횟수: 0'`(네 자리 연도, D12 — `// board.c:367-374`, 원문 `19%d년` 결함은 옮기지 않음) / `'-'.repeat(63)` / 본문 줄(빈 줄·들여쓰기 보존).
       - `board:composing` → `'제목: '`, `board:posted` → `'게시물이 등록되었습니다.'`, `board:deleted` → 삭제·복구 두 문구, `board:observed` → `'<이름>님이 게시판을 봅니다.'`·`'…게시판에 글을 씁니다.'`·`'…게시판의 글을 읽습니다.'`.
     - 새 `App.board.test.tsx`(< 300, `App.mail.test.tsx` 모양): `써` → `board:compose` 송신, `board:composing` 수신 뒤 `공지` → 안내, 줄 두 개, `.` → `board:post{title:'공지', lines:[…]}` 하나가 나가고 명령 해석으로 돌아온다. 쓰는 중 줄은 별칭·명령 대기열을 거치지 않는다. `!!`로 취소하면 아무것도 보내지 않는다.
-  - [ ] T9.3 — Implement composerBoard.ts and register the board branch
+  - [x] T9.3 — Implement composerBoard.ts and register the board branch
     - 새 `commandLine/composerBoard.ts`(< 120): `BoardComposerState{kind:'board', stage:'title'} | {kind:'board', stage:'body', title, lines}`, `startBoardComposer()`, `boardComposerBranch`. 정규화는 `stripForbiddenChatChars` + `truncateLegacyBytes`(3a `normalizeMailLine` 형태).
     - `composer.ts`: `ComposerState` 합집합·`ComposerStartType`·`COMPOSER_START_TABLE`·`COMPOSER_BRANCHES`에 board를 더한다. 합집합 인덱싱이 좁혀지지 않으면 `branchOf`에서 `as ComposerBranch<ActiveComposerState>`로 우회한다(`mail.md` composer 계약). `useComposer.ts`·`App.tsx`는 바꾸지 않는다.
-  - [ ] T9.4 — Implement describeBoardEvent and delegate from describeEvent
+  - [x] T9.4 — Implement describeBoardEvent and delegate from describeEvent
     - 새 `components/describeBoardEvent.ts`(< 150): 문구는 shared `BOARD_TEXT`가 단일 출처. 날짜는 `Intl.DateTimeFormat`(`timeZone: 'Asia/Seoul'`) 부분값으로 조립한다(`describeMailEvent.ts` 선례).
     - `describeEvent.ts`: 병행 토픽 절의 자리에 import 1줄 + 위임 2줄.
     - `EventLog.tsx`: `MULTILINE_EVENT_TYPES`의 `'mail:letters',` 바로 뒤에 `'board:listing',`·`'board:article',`(정렬 공백·본문 들여쓰기 보존).
 - **허용 목록**: `packages/client/src/commandLine/composer.test.ts`(시작 표·갈래 표 키 단언 2줄에 board 키 추가).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/composer src/components/describeBoardEvent src/App.board src/App.mail`가 exit 0이다.
-  - [ ] `useComposer.ts`·`App.tsx`·`composerMail.ts` 무변경 — 공통 지침의 동결 파일 검사가 exit 0이다.
-  - [ ] `composer.ts`가 200줄 미만이다 — `test "$(wc -l < packages/client/src/commandLine/composer.ts)" -lt 200`이 exit 0이다.
-  - [ ] `pnpm --filter client exec tsc --noEmit`과 `pnpm --filter client exec vitest run`이 exit 0이다.
-  - [ ] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+  - [x] `pnpm --filter client exec vitest run src/commandLine/composer src/components/describeBoardEvent src/App.board src/App.mail`가 exit 0이다.
+  - [x] `useComposer.ts`·`App.tsx`·`composerMail.ts` 무변경 — 공통 지침의 동결 파일 검사가 exit 0이다.
+  - [x] `composer.ts`가 200줄 미만이다 — `test "$(wc -l < packages/client/src/commandLine/composer.ts)" -lt 200`이 exit 0이다.
+  - [x] `pnpm --filter client exec tsc --noEmit`과 `pnpm --filter client exec vitest run`이 exit 0이다.
+  - [x] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+- **Done**: 84cace337fa2bd3cbd35cef82038319a1e86c525
 - **Commit**: `feat(client): 게시판 글쓰기 줄 모으기와 게시판 문구를 더한다`
   ```
   쓰기 허락을 받으면 입력란이 제목과 본문 줄을 모아 . 에서 게시물 하나로
