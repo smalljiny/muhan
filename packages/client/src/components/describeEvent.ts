@@ -159,6 +159,7 @@ import { describeDoorEvent } from './describeDoorEvent'
 import { describeEquipEvent } from './describeEquipEvent'
 import { describeIncinerateEvent } from './describeIncinerateEvent'
 import { describeForgeEvent } from './describeForgeEvent'
+import { describeRenameRememberEvent } from './describeRenameRememberEvent'
 import { describeInfoEvent } from './describeInfoEvent'
 import { describeItemEvent } from './describeItemEvent'
 import { describeGiveEvent } from './describeGiveEvent'
@@ -256,6 +257,8 @@ export function describeEvent(
   if (incinerateText !== undefined) return incinerateText
   const forgeText = describeForgeEvent(event)
   if (forgeText !== undefined) return forgeText
+  const renameRememberText = describeRenameRememberEvent(event)
+  if (renameRememberText !== undefined) return renameRememberText
   const doorText = describeDoorEvent(event)
   if (doorText !== undefined) return doorText
   const shopText = describeShopEvent(event)

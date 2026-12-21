@@ -76,6 +76,11 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'forge:composing': true,
   'forge:made': true,
   'forge:observed': false,
+  // 명명·기억(item-rename-stone-memory) — 결과는 요청 소켓의 조작 결과, 관찰자 통지는 남의 행동이다.
+  'item:renamed': true,
+  'item:renameObserved': false,
+  'item:remembered': true,
+  'item:rememberObserved': false,
   'item:bounced': true,
   // 아이템 사용 소비 결과(v28, #205) — 요청 소켓에만 돌아가는 본인 조작 결과다(item:bounced 선례).
   'item:consumed': true,

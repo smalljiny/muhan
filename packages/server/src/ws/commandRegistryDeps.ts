@@ -8,6 +8,7 @@ import { assembleBankDeps, type BankWiringInputs } from './bankDeps.js'
 import { assembleMerchantDeps } from './merchantDeps.js'
 import { assembleIncinerateDeps } from './incinerateDeps.js'
 import { assembleForgeDeps } from './forgeDeps.js'
+import { assembleRenameRememberDeps } from './renameRememberDeps.js'
 import { assembleTeachDeps } from './teachDeps.js'
 import { assembleSocialChatDeps } from './chatChannelDeps.js'
 import { noConnection, type ResolveConnection } from './chatSessionState.js'
@@ -107,6 +108,7 @@ export function buildGameCommandDeps(
     merchant: assembleMerchantDeps(wiring.castDeps, wiring.itemDeps, wiring.objectTemplates),
     incinerate: assembleIncinerateDeps(wiring.castDeps, wiring.itemDeps),
     forge: assembleForgeDeps(wiring.castDeps, wiring.itemDeps, wiring.objectTemplates),
+    renameRemember: assembleRenameRememberDeps(wiring.itemDeps),
     info: assembleInfoDeps(
       wiring.castDeps,
       wiring.moveDeps.tryMoveDeps.currentHour,

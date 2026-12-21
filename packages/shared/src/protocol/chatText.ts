@@ -60,3 +60,12 @@ export function stripForbiddenChatChars(text: string): string {
 export function containsForbiddenNameChars(text: string): boolean {
   return FORBIDDEN_NAME_RE.test(text)
 }
+
+const FORBIDDEN_NAME_GLOBAL_RE = new RegExp(FORBIDDEN_NAME_RE, 'gu') // replace 전용
+/**
+ * 이름 금지 집합(본문 금지 집합 + ZWNJ·ZWJ)의 문자를 지우기만 한다. 공백·괄호는 그대로
+ * 두고 앞뒤를 자르지 않는다 — 명명 새김 이름 정규화(item-rename-stone-memory).
+ */
+export function stripForbiddenNameChars(text: string): string {
+  return text.replace(FORBIDDEN_NAME_GLOBAL_RE, '')
+}
