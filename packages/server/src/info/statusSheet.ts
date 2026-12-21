@@ -105,8 +105,8 @@ export function activeEffectsFromFlags(flags: string): ActiveEffect[] {
 
 /**
  * 아는 주문 이름(주문번호 0-55)을 원본 `qsort(strcmp)`와 같은 EUC-KR 바이트 순으로 정렬한다.
- * 카탈로그 이름은 모두 한글 완성형 음절이고 KS X 1001 완성형은 유니코드와 같은 가나다 순이라
- * 기본 정렬(UTF-16 코드 단위)이 EUC-KR 바이트 순과 같다(스펙 §3.3, 테스트가 전제를 단언한다).
+ * 카탈로그 이름은 모두 KS X 1001 완성형 2350자 안의 음절이고 그 범위는 유니코드와 같은 가나다 순이라
+ * 기본 정렬(UTF-16 코드 단위)이 EUC-KR 바이트 순과 같다(스펙 §3.3, iconv 정렬 리터럴 대조 테스트가 보증한다).
  */
 export function knownSpellNames(spells: readonly number[]): string[] {
   return SPELL_CATALOG.filter((s) => s.spellNo < SPELL_SCAN_LIMIT && isKnown(spells, s.spellNo))

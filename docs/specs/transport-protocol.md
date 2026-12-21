@@ -318,7 +318,7 @@
 - `{ type: 'bank:result', action: 'balance', bankGold } | { action: 'deposit'|'withdraw', amount, bankGold } | { action: 'store', items: string[], failed?: true } | { action: 'retrieve', items: string[], failed?: true, vanished?: string[], goldNow?: int[] }` — 은행 명령 본인 결과(#275). **행위자 본인에게만** 1건. `bankGold` 상한은 `MAX_BANK_GOLD`다. `failed`는 store의 "더이상 물건을 보관시킬 수 없습니다."·retrieve의 "가지고 있는 물건이 너무 무거워 들 수가 없습니다." 안내가 붙는 경우만 `true`다. `vanished`는 받은 직후 사라진 OEVENT·비ONEWEV 물건 이름, `goldNow`는 `모두` 받아에서 MONEY 물건마다 더한 뒤의 소지금이다. 금화·소지품 변화는 `character:stats`·`inventory:*`가 먼저 간다.
 - `{ type: 'bank:observed', action: 'store'|'retrieve', actor: { characterId: string(min 1), name: string(min 1) }, items: string[] }` — 은행 물품 명령 관찰자 통지(#275). 같은 방의 **본인을 뺀** 점유자 각자에게 1건씩 보낸다. 행위자가 투명(PINVIS)이고 수신자가 그를 보지 못하면 그 수신자에게는 보내지 않는다.
   - `bank:list`·`bank:result`는 **transient 오류를 해제하고**, `bank:observed`는 해제하지 않는다. 세 이벤트 모두 `correlationId`를 싣지 않고 전투 로그 대상이 아니다. 판정 거부는 `error{rule_rejected, 원문}`이 명령 `id`를 `correlationId`로 반향한다.
-- `{ type: 'info:result', action: 'compare'|'status'|'time'|'look'|'who'|'whois'|'health'|'info', … }` — 정보 명령 결과(#202 하위 토픽, `infoEvents.ts`). **행위자 본인에게만** 핸들러 반환으로 1건. `action` 판별 유니온이고 compare·status·time·who·whois 모양은 여섯, look은 아래 중첩 유니온 셋이다.
+- `{ type: 'info:result', action: 'compare'|'status'|'time'|'look'|'who'|'whois'|'health'|'info', … }` — 정보 명령 결과(#202 하위 토픽, `infoEvents.ts`). **행위자 본인에게만** 핸들러 반환으로 1건. `action` 판별 유니온이고 compare·status·time·who·whois 모양은 여섯과 health·info 둘, look은 아래 중첩 유니온 셋이다.
   - compare 방어구: `{ action: 'compare', item: string(min 1), kind: 'armor', minLevel: int | null }`
   - compare 무기: `{ action: 'compare', item: string(min 1), kind: 'weapon', minLevel: int | null, perClass: { fighter, assassinThief, paladinRanger, others: int } | null }`
   - status: `{ action: 'status', name: string(min 1), cells: int(0..15), tier: 'cyan'|'green'|'yellow'|'magenta'|'red' }`
@@ -850,6 +850,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 51→52: #37 `mail:compose`·`mail:send`·`mail:read`·`mail:delete` 명령, `mail:composing`·`mail:sent`·`mail:letters`·`mail:deleted`·`mail:waiting` 이벤트 신설
   - 52→53: #206 `skill:turnCooldown` 명령, `skill:turnCooldownResult`·`skill:turnCooldownObserved` 이벤트 신설, `world:unveiled.cause` `'turnCooldown'` 추가
   - 53→54: #37 `board:list`·`board:compose`·`board:post`·`board:read`·`board:delete` 명령, `board:listing`·`board:composing`·`board:posted`·`board:article`·`board:deleted`·`board:observed` 이벤트 신설
+  - 54→55: `world:go` 명령 신설(가·들어가)
   - 55→56: #349 `info:query` action `health`·`info`, `info:result` action `health`·`info`(`infoSheetEvents.ts`)
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.

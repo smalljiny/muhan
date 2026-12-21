@@ -4,7 +4,7 @@
 
 ## 개요
 
-- **범위**: 위 아홉 동사. 건강·점수·정보는 새 와이어가 필요해 #349로 뗐고 그때까지 passthrough다. #349가 `HANDLERS`에 `health`·`info`를 더해 이관했다(기준은 [info-commands.md](info-commands.md)).
+- **범위**: 위 아홉 동사. 건강·점수·정보는 새 와이어가 필요해 #349로 뗐고, #349가 `HANDLERS` `health`·`info`로 이관했다(기준은 [info-commands.md](info-commands.md)).
 - **클라이언트만 바뀐다**: 아홉 동사의 와이어 명령과 서버 판정은 이미 있고 행동 막대·방 패널·주문 폼 버튼이 쓰고 있다. shared·server·`PROTOCOL_VERSION`은 바뀌지 않는다. 클라이언트만 배포해도 동작하고 되돌림도 클라이언트만이다.
 - **해석 흐름 위치**: `interpretCommandLine`의 판정 순서(반복 `!` → 말하기 → 감정표현 → 줄임말 → 채팅 → `HANDLERS`)는 그대로이고, 아홉 동사는 `HANDLERS` 조회 단계에서만 걸린다. 말하기 단계는 `say` 갈래(`interpretSayCommand`)로 간다(§말하기). `HANDLERS`에서 `['kick', …]` 행 바로 뒤에 `move`·`attack`·`cast`·`study`·`train`·`flee`·`hide`·`up_dmg`·`inventory` 순서로 있다.
 - **모듈**: `move`는 이동 확장과 같은 계열이라 `interpretMovementCommand.ts`(`normalizeMove`)에, 나머지 여덟은 `interpretCoreVerbCommand.ts`(`CORE_VERB_LOCAL_REJECT`)에 있다.

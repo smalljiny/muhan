@@ -158,11 +158,15 @@ info:result { action: 'info', name, level, class, race, chaos, alignmentBand, st
 |---|---|---|---|
 | 1 | 라이브·방 해석 실패 | `error{internal}` | — |
 | 2 | 행위자 실명(PBLIND, 합성 flags) | "당신은 눈이 멀어 있습니다!"(`HEALTH_MESSAGES.blind`) | c4:44 |
-| 3 | 그 밖 | `info:result{action:'health'}` — 아래 값 표 | c4:50-106 |
+| 3 | 그 밖 | `info:result{action:'health'}` — 아래 §건강·정보 값 표 | c4:50-106 |
 
 ### 정보 (`info`, command4.c:234)
 
 실명 검사 없이 늘 `info:result{action:'info'}` 1건이다. 원본 `info`·`info_2` 두 화면을 결과 하나에 싣는다(H-D4). 두 명령 모두 상태를 바꾸지 않는다(마킹·rng·송신 없음).
+
+### 건강·정보 값 표
+
+`(건강)`·`(정보)` 표시가 없는 행은 두 결과에 같이 쓴다.
 
 | 필드 | 값 | 원본 |
 |---|---|---|
@@ -381,7 +385,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 
 ## 관련 문서
 
-- [`transport-protocol.md`](transport-protocol.md) — `info:query`·`info:result`·`info:observed` 계약, `PROTOCOL_VERSION` 39
+- [`transport-protocol.md`](transport-protocol.md) — `info:query`·`info:result`·`info:observed` 계약, `PROTOCOL_VERSION` 56
 - [`world-view.md`](world-view.md) — `RoomView`·몬스터 목록 표시 규칙
 - [`door-commands.md`](door-commands.md) — 빈 인자·로컬 거부 선례
 - [`shop-commands.md`](shop-commands.md) — action 판별 명령·pre-wrap 행 선례
