@@ -298,11 +298,11 @@ exit 1, 출력 없음이 통과다.
   Refs #206
   ```
 
-### [ ] Story 4: 도움말 주제 판정 순수 함수
+### [x] Story 4: 도움말 주제 판정 순수 함수
 - **Type**: tdd
 - **Goal**: `packages/server/src/help/helpLookup.ts`의 `resolveHelpDoc(corpus, topic, handler)`가 스펙 §3.4 순서(목차 → 주술 → 정책 → 명령 → 주술 문서 → 없음)로 문서 또는 원문 거부를 돌려준다(G3 판정).
 - **Tasks**:
-  - [ ] T4.1 — Write failing oracle table tests with command4.c line comments
+  - [x] T4.1 — Write failing oracle table tests with command4.c line comments
     - `helpLookup.test.ts` 대조 표, 행마다 `// command4.c:<줄>` 또는 `// misc.c:347` 주석. 커밋된 자원을 `loadHelpCorpus()`로 읽어 기대 줄 배열과 비교한다.
     - H1 `''` → `index`(c4:129-133). H2 `주술` → `spells`(c4:134-138). H3 `정책` → `policy`(c4:140-144). 순서 2·3은 `handler`를 임의 값(`'say'`·`'__proto__'`·null)으로 주어도 결과 불변. 순서 1은 `handler`를 읽지 않는다(`topic ''` + `handler 'say'` → `index`).
     - H4·H5(c4:146-165): `말`/`say` → `commands['4']`, 완전 일치 우선 `수련`/`train` → `commands['46']`, 첫 접두 `수`/`move` → `commands['1']`, `?`/`help` → `commands['14']`, DM 명령 목록 문서 `*도움말`/`dm_help` → `commands['143']`, 명령 우선 `추적`/`track` → `commands['21']`(주술 `spell.20`에 닿지 않음).
@@ -311,19 +311,20 @@ exit 1, 출력 없음이 통과다.
     - H7·H10(c4:172-187·200-202): 주술 완전 일치 `회복` → `spellDocs['0']`, 첫 접두(`SPELL_CATALOG` 순서에서 처음 맞는 주술 — 접두가 둘 이상인 주제를 하나 골라 첫 번째 주술 문서임을 단언), 문서 없는 주술 47(`백치술`)·54(`봉합구`) → "화일을 읽을 수 없습니다.".
     - H8(c4:189-192) 일치 없음(`handler null`, 주술 접두도 아닌 주제) → "그 명령어에 대한 도움말은 없습니다.".
     - `matchHelpSpell` 단독: 완전 일치가 앞선 접두를 이김, 모호해도 거부하지 않고 첫 접두를 고름(H9 주석 처리, D8).
-  - [ ] T4.2 — Implement HELP_MESSAGES and matchHelpSpell over SPELL_CATALOG
+  - [x] T4.2 — Implement HELP_MESSAGES and matchHelpSpell over SPELL_CATALOG
     - `HELP_MESSAGES = { noFile: '화일을 읽을 수 없습니다.', noTopic: '그 명령어에 대한 도움말은 없습니다.' } as const`. `info/messages.ts`는 쓰지 않는다(동결).
     - `matchHelpSpell(topic)`: `SPELL_CATALOG` 순서로 `koreanName === topic`이면 즉시, 아니면 `koreanName.startsWith(topic)`인 첫 항목. `matchSpellName` 재사용 안 함.
-  - [ ] T4.3 — Implement resolveHelpDoc in spec order with hasOwn guards
+  - [x] T4.3 — Implement resolveHelpDoc in spec order with hasOwn guards
     - 반환 `{ ok: true; lines: readonly string[] } | { ok: false; message: string }`. `HELP_COMMAND_NO`·`corpus.commands`·`corpus.spellDocs` 읽기는 모두 `Object.hasOwn` 가드 뒤에 한다(security.md).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test -- src/help/helpLookup.test.ts` exit 0, T4.1의 모든 행이 통과한다.
-  - [ ] `grep -cE '// (command4\.c|misc\.c):[0-9]' packages/server/src/help/helpLookup.test.ts` 출력이 15 이상이다(H1-H5·H7·H8·H10·misc.c:347 행이 모두 원본 줄 주석을 가진다).
-  - [ ] 문서 없는 cmdno 10개가 각각 독립 행으로 있다: 테스트 표의 cmdno 열(또는 handler 열)이 13·31·78·93·129·147·152·153·154·−2를 모두 포함한다(리뷰에서 표를 대조).
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint` exit 0.
-  - [ ] 새 파일 상한: `helpLookup.ts` < 150, `helpLookup.test.ts` < 350.
-  - [ ] P6 동결 검사 exit 0(`info/messages.ts`·`catalog.ts`·`matchSpellName.ts` 불변).
-  - [ ] P7 수정된 기존 테스트가 `index.test.ts`·`version.test.ts` 두 개뿐이다.
+  - [x] `pnpm --filter server test -- src/help/helpLookup.test.ts` exit 0, T4.1의 모든 행이 통과한다.
+  - [x] `grep -cE '// (command4\.c|misc\.c):[0-9]' packages/server/src/help/helpLookup.test.ts` 출력이 15 이상이다(H1-H5·H7·H8·H10·misc.c:347 행이 모두 원본 줄 주석을 가진다).
+  - [x] 문서 없는 cmdno 10개가 각각 독립 행으로 있다: 테스트 표의 cmdno 열(또는 handler 열)이 13·31·78·93·129·147·152·153·154·−2를 모두 포함한다(리뷰에서 표를 대조).
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint` exit 0.
+  - [x] 새 파일 상한: `helpLookup.ts` < 150, `helpLookup.test.ts` < 350.
+  - [x] P6 동결 검사 exit 0(`info/messages.ts`·`catalog.ts`·`matchSpellName.ts` 불변).
+  - [x] P7 수정된 기존 테스트가 `index.test.ts`·`version.test.ts` 두 개뿐이다.
+- **Done**: 366cf641e4e94ad0f40b1f3cef297ca4c48ac23e
 - **Commit**: `feat(server): 도움말 주제를 원본 순서로 고르는 판정을 더한다`
   ```
   빈 주제·주술·정책·명령 handler·주술 이름 순서로 문서를 고르고, 문서가 없거나
