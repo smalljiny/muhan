@@ -15,6 +15,7 @@ import { meleeSkillCommandSchema, selfBuffCommandSchema } from './skillCommands.
 import { turnCooldownSkillCommandSchema } from './skillCommands.js'
 import { itemGiveCommandSchema, itemGiveGoldCommandSchema } from './giveCommands.js'
 import * as aliasCommands from './aliasCommands.js'
+import { worldPeekCommandSchema, worldStealCommandSchema } from './peekStealCommands.js'
 import * as mailCommands from './mailCommands.js'
 import * as boardCommands from './boardCommands.js'
 import { itemIncinerateCommandSchema } from './incinerateCommands.js'
@@ -344,6 +345,9 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   // 검색·추적 명령(#344) — 인자 없음·응답 규칙은 searchTrackCommands.ts 머리말이 담당한다.
   worldSearchCommandSchema,
   worldTrackCommandSchema,
+  // 엿봐·훔쳐 명령(#344) — 지목 규칙·응답 경계는 peekStealCommands.ts 머리말이 담당한다.
+  worldPeekCommandSchema,
+  worldStealCommandSchema,
   // 문 명령(v31, #272 D4) — 다섯 명령이 출구 지목 형태를 공유하므로 variant 하나에 action으로 가른다. exit는
   // 출구 이름 **접두**(오라클 find_ext 접두 일치 — world:move의 정확 일치와 다르다), key는 소지품 열쇠 이름이다.
   // exit·key는 **빈 문자열을 허용**한다 — 오라클은 인자가 모자라면(`cmnd->num < 2`·`< 3`) "무엇을 열고

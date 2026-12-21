@@ -56,6 +56,13 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'world:searchObserved': false,
   'world:tracked': false,
   'world:trackObserved': false,
+  // 엿봐·훔쳐 본인 결과·대상 통지·관찰자 통지는 비전투 기술이라 로그에 남는다(#344).
+  'world:peeked': false,
+  'world:peekNoticed': false,
+  'world:peekObserved': false,
+  'world:stole': false,
+  'world:stealNoticed': false,
+  'world:stealObserved': false,
   'world:doorResult': false,
   'world:doorObserved': false,
   'world:fell': false,
@@ -354,6 +361,34 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
   'world:trackObserved': {
     type: 'world:trackObserved',
     actor: { characterId: 'c2', name: '개발전사' },
+  },
+  'world:peeked': { type: 'world:peeked', outcome: 'seen', targetMale: true, items: ['소주'] },
+  'world:peekNoticed': {
+    type: 'world:peekNoticed',
+    actor: { characterId: 'c2', name: '개발전사' },
+  },
+  'world:peekObserved': {
+    type: 'world:peekObserved',
+    actor: { characterId: 'c2', name: '개발전사' },
+    targetName: '주정뱅이',
+    targetKind: 'creature',
+  },
+  'world:stole': {
+    type: 'world:stole',
+    outcome: 'stolen',
+    victimKind: 'creature',
+    itemName: '소주',
+  },
+  'world:stealNoticed': {
+    type: 'world:stealNoticed',
+    actor: { characterId: 'c2', name: '개발전사' },
+    itemName: '단검',
+  },
+  'world:stealObserved': {
+    type: 'world:stealObserved',
+    actor: { characterId: 'c2', name: '개발전사' },
+    victimName: '영희',
+    victimKind: 'player',
   },
   'world:doorResult': { type: 'world:doorResult', action: 'open', exit: '북', succeeded: true },
   'world:doorObserved': {

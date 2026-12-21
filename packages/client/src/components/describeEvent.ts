@@ -167,6 +167,7 @@ import { describeBoardEvent } from './describeBoardEvent'
 import { describeMerchantEvent } from './describeMerchantEvent'
 import { describeMovementEvent } from './describeMovementEvent'
 import { describeSearchTrackEvent } from './describeSearchTrackEvent'
+import { describePeekStealEvent } from './describePeekStealEvent'
 import { describePvpEvent } from './describePvpEvent'
 import { describePvpMagicEvent } from './describePvpMagicEvent'
 import { describeShopEvent } from './describeShopEvent'
@@ -271,6 +272,8 @@ export function describeEvent(
   if (movementText !== undefined) return movementText
   const searchTrackText = describeSearchTrackEvent(event)
   if (searchTrackText !== undefined) return searchTrackText
+  const peekStealText = describePeekStealEvent(event)
+  if (peekStealText !== undefined) return peekStealText
   const mailText = describeMailEvent(event)
   if (mailText !== undefined) return mailText
   const boardText = describeBoardEvent(event)

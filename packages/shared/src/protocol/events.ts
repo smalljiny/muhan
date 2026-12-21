@@ -42,6 +42,7 @@ import { itemConsumedEventSchema } from './itemUseEvents.js'
 import { doorObservedEventSchema, doorResultEventSchema } from './doorEvents.js'
 import { fellEventSchema, fellObservedEventSchema } from './fallEvents.js'
 import * as searchTrackEvents from './searchTrackEvents.js'
+import * as peekStealEvents from './peekStealEvents.js'
 import {
   preparedEventSchema,
   prepareObservedEventSchema,
@@ -152,7 +153,7 @@ export const unveilCauseSchema = z.enum([
   'fear',
   'silence',
   'attack',
-  // 직업 전투 기술(기습·교란·맹공·차기) — 근접 공격과 달리 "드러납니다" 시제다(melee-attack-skills D9).
+  // 직업 전투 기술(기습·교란·맹공·차기)·훔쳐 — 근접 공격과 달리 "드러납니다" 시제다(melee-attack-skills D9).
   'skill',
   // 직업 대기 공유 기술(혈도봉쇄·독살포·방혼술·흡성대법) — "나타나기 시작합니다" 문구다(turn-cooldown-skills D11).
   'turnCooldown',
@@ -505,6 +506,13 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   searchTrackEvents.worldSearchObservedEventSchema,
   searchTrackEvents.worldTrackedEventSchema,
   searchTrackEvents.worldTrackObservedEventSchema,
+  // 엿봐·훔쳐 본인 결과·대상 통지·관찰자 통지(#344) — 수신 범위·투명 행위자 생략 규칙은 peekStealEvents.ts 머리말이 담당한다.
+  peekStealEvents.worldPeekedEventSchema,
+  peekStealEvents.worldPeekNoticedEventSchema,
+  peekStealEvents.worldPeekObservedEventSchema,
+  peekStealEvents.worldStoleEventSchema,
+  peekStealEvents.worldStealNoticedEventSchema,
+  peekStealEvents.worldStealObservedEventSchema,
   // 문 명령 결과(본인)·관찰자 통지(v31, #272) — 수신 범위·투명 행위자 생략 규칙은 doorEvents.ts 머리말이 담당한다.
   doorResultEventSchema,
   doorObservedEventSchema,
