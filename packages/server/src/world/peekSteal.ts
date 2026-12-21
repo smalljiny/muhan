@@ -1,6 +1,6 @@
 import { matchTarget, type CreatureInstance, type ItemInstance } from 'shared'
 import type { FlagTransition } from '../items/flagTransitions.js'
-import { isPersonalBound } from '../items/flags.js'
+import { isPersonalBound, MALE } from '../items/flags.js'
 import { hasFlag } from './door.js'
 import {
   F_ISSET,
@@ -176,9 +176,9 @@ export type PronounTarget =
   | { readonly kind: 'player'; readonly gender: number }
   | { readonly kind: 'creature'; readonly flags: string }
 
-/** 대상이 남성인지(PMALES·MMALES 비트 12). 사람 `PMALES`는 합성 flags 밖이라 `gender === 1`로 본다. */
+/** 대상이 남성인지(PMALES·MMALES 비트 12). 사람 `PMALES`는 합성 flags 밖이라 `gender === MALE`로 본다. */
 export function targetIsMale(target: PronounTarget): boolean {
-  return target.kind === 'player' ? target.gender === 1 : F_ISSET(target.flags, MMALES)
+  return target.kind === 'player' ? target.gender === MALE : F_ISSET(target.flags, MMALES)
 }
 
 /** 목록·해석이 보는 물건의 최소 형태. */

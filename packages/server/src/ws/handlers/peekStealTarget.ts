@@ -49,7 +49,7 @@ export function resolveRoomTarget(
 export function targetFlagsOf(
   deps: Pick<PeekStealHandlerDeps, 'resolveActorFlags'>,
   t: RoomTarget,
-) {
+): string {
   return t.kind === 'creature' ? t.creature.flags : deps.resolveActorFlags(t.id)
 }
 
