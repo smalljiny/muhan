@@ -79,6 +79,10 @@ const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'chat:tellSent',
   'chat:ignoreList',
   'chat:ignoreChanged',
+  'mail:composing',
+  'mail:sent',
+  'mail:letters',
+  'mail:deleted',
 ]
 
 const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
@@ -126,6 +130,7 @@ const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'debug:echo:result',
   'session:characterList',
   'error',
+  'mail:waiting',
 ]
 
 describe('ERROR_LIFETIME', () => {

@@ -139,6 +139,11 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'character:optionSet': false,
   'session:farewell': false,
   'character:saved': false,
+  'mail:composing': false,
+  'mail:sent': false,
+  'mail:letters': false,
+  'mail:deleted': false,
+  'mail:waiting': false,
 }
 
 /** 이 이벤트가 전투 로그 패널에 그릴 대상인지 판정한다. */

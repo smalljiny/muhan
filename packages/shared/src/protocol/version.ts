@@ -27,5 +27,9 @@
  * 관찰자 이벤트(skill:meleeResult·skill:meleeReceived·skill:meleeObserved), world:unveiled cause 'skill'을
  * 더한다. 병합 직전 develop 값(50) + 1이며, develop이 다시 앞서면 develop을 병합한 뒤 develop + 1로 다시
  * 매긴다(D15).
+ *
+ * 52 — post-office-mail: 우편 명령 4종(mail:compose·mail:send·mail:read·mail:delete)과 이벤트 5종
+ * (mail:composing·mail:sent·mail:letters·mail:deleted·mail:waiting). 병합 직전 develop 값(51) + 1이며,
+ * develop이 다시 앞서면 develop을 병합한 뒤 develop + 1로 다시 매긴다(D11).
  */
-export const PROTOCOL_VERSION = 51
+export const PROTOCOL_VERSION = 52

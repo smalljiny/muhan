@@ -79,20 +79,20 @@ Story 순서의 근거:
 
 ## Story List
 
-### [ ] Story 1: shared 우편 상한·문구·스키마와 금지 문자 제거 헬퍼
+### [x] Story 1: shared 우편 상한·문구·스키마와 금지 문자 제거 헬퍼
 - **Type**: tdd
 - **Goal**: 새 `protocol/mailCommands.ts`(상한 상수·원문 문구 `MAIL_TEXT`·줄/받는 사람 스키마·명령 4종)와 `protocol/mailEvents.ts`(이벤트 5종), `chatText.ts`의 `stripForbiddenChatChars`를 데이터로 두고 배럴에서 내보낸다. 와이어 union과 동작은 바뀌지 않는다(G1·G5, D3·D7·D10).
 - **Tasks**:
-  - [ ] T1.1 — Record baselines and reconcile the merged command-aliases queue API
+  - [x] T1.1 — Record baselines and reconcile the merged command-aliases queue API
     - 공통 지침의 `wc -l` 결과(B)와 `BASE_V`를 Story 1 보고서에 적는다.
     - 선행 의존 확인: `test -f packages/shared/src/naming/legacyByteWidth.ts`가 exit 0이고 `grep -nE "legacyByteWidth|truncateLegacyBytes" packages/shared/src/protocol/index.ts`가 2줄 이상인지 본다. 아니면 멈춘다.
     - 대기열 API 대조(이 계획 "command-aliases 대기열 API 가정" 표의 A1~A6): `grep -nE "export function useCommandQueue|active|aliases|run" packages/client/src/commandLine/useCommandQueue.ts`, `grep -nE "useCommandQueue|runCommandLine|const active" packages/client/src/App.tsx`, `useCommandQueue.test.tsx`의 `active`가 false가 되는 케이스를 읽어 각 가정의 일치 여부를 보고서에 `가정 | 실제 코드 위치 | 일치 | 조정` 표로 적는다. A3(`active` false → 대기 줄·타이머 비움, true 복귀 시 되살리지 않음)이 성립하지 않으면 Story 1을 멈추고 알린다. 이름·경로만 다르면 Story 9 Task와 공통 지침 동결 목록을 실제 이름으로 읽고 보고서에 적는다.
     - 병행 동결 대조: `ls docs/topics`와 `ls ../muhan.worktrees`로 진행 중 토픽을 찾고, 각 계획의 동결(diff 0) 목록에 이 토픽이 바꾸는 파일(공통 지침 줄 수 목록 + 새 파일 경로)이 있는지 표로 적는다. `liveWorldWiring.ts`가 melee 동결 목록에 있는 것은 예상된 겹침(그쪽은 바꾸지 않음)으로 적는다. 그 밖의 겹침이 있으면 멈추고 알린다.
-  - [ ] T1.2 — Write failing tests for stripForbiddenChatChars
+  - [x] T1.2 — Write failing tests for stripForbiddenChatChars
     - 새 `protocol/chatText.strip.test.ts`: `'  들여쓰기  '` 그대로(앞뒤 공백 보존), `'a\u0007b'` → `'ab'`, `'a\tb'` → `'ab'`(탭도 `\p{Cc}`), `'\u200B'` → `''`, `'a\u202Eb'` → `'ab'`, ZWJ `'\u200D'` 보존, `''` → `''`. fast-check: 임의 문자열 `s`에 대해 결과에 `containsForbiddenChatChars`가 false, 두 번 적용해도 같음, 금지 문자가 없는 `s`는 그대로.
-  - [ ] T1.3 — Implement stripForbiddenChatChars in chatText.ts
+  - [x] T1.3 — Implement stripForbiddenChatChars in chatText.ts
     - `FORBIDDEN_CHAT_CLASS`로 만든 전역 정규식(`'gu'`) 하나와 `export function stripForbiddenChatChars(text: string): string`. 문서 주석에 `normalizeChatText`와 달리 앞뒤 공백·제어문자 자리를 접지 않고 지우기만 한다(우편 줄 들여쓰기 보존, post-office-mail D7)를 적는다. 기존 함수·상수는 바꾸지 않는다.
-  - [ ] T1.4 — Write failing schema tests for mail commands and events
+  - [x] T1.4 — Write failing schema tests for mail commands and events
     - 새 `protocol/mailCommands.test.ts`(스키마는 `../index.js`에서 import해 배럴 export를 함께 확인한다):
       - 상수: `MAILBOX_MAX_LETTERS` 20, `MAILBOX_READ_LIMIT` 40, `MAIL_MAX_LINES` 40, `MAIL_LINE_MAX_BYTES` 79, `MAIL_RECIPIENT_MAX` 64.
       - 원문 문구 표(`line` 열 + 리터럴 기대값, 줄 번호는 공통 지침 iconv 출력으로 확정): `post.c:40` "여기는 우체국이 아닙니다.", `post.c:45` "누구한테 편지를 보내시려구요?", `post.c:5x` "그런 사용자는 없습니다.", `post.c:60` "편지 내용을 입력하십시요. 문장처음에 [.]을 치시면 편지쓰기를 종료합니다."(깨진 바이트 제거, D10), `post.c:61` "각 행은 80자를 넘길 수 없습니다.", `post.c:9x` "편지를 보냈습니다.", `post.c:14x` "이곳은 우체국이 아닙니다.", `post.c:15x` "받은 편지가 없습니다.", `post.c:18x` "편지가 삭제되었습니다.", `player.c:252` "*** 우체국에 편지가 와있습니다.", 포트 문구 3행(`line: 'port'`): "그 사람의 우편함이 가득 찼습니다.", "편지가 너무 깁니다. 줄 처음에 [.]을 치면 보냅니다.", "우편 일을 보고 있습니다. 잠시 후 다시 하세요.".
@@ -101,23 +101,24 @@ Story 순서의 근거:
       - `mail:send`: `lines: []` 통과, 40줄 통과·41줄 거부, 줄 하나가 80바이트면 거부, `recipient` 누락 거부, 모르는 키 거부.
       - `mail:read`·`mail:delete`: `{type}`·`{type, id}` 통과, 모르는 키 거부.
     - 새 `protocol/mailEvents.test.ts`: `mail:composing{recipient}` 통과·`recipient` 누락 거부, `mail:sent`·`mail:deleted`·`mail:waiting` `{type}` 통과, `mail:letters` 1통·40통 통과·0통·41통 거부, 편지 `lines` 1줄·40줄 통과·0줄·41줄 거부, `sentAt` 음수·실수 거부, `sender` `''` 거부, 모든 이벤트가 `correlationId` 키를 거부(상태 이벤트, strict).
-  - [ ] T1.5 — Implement mailCommands.ts and mailEvents.ts with limits and texts
+  - [x] T1.5 — Implement mailCommands.ts and mailEvents.ts with limits and texts
     - `mailCommands.ts`: 상수 5개, `MAIL_TEXT`(원문 10개 + 포트 3개, 각 항목 위 `// post.c:<줄>`·`// player.c:252`·`// 포트 문구` 주석), `mailLineSchema`(`legacyByteWidth ≤ 79`, `containsForbiddenChatChars` 거부), `mailRecipientSchema`(1~64자, `containsForbiddenNameChars` 거부), `mailComposeCommandSchema`·`mailSendCommandSchema`·`mailReadCommandSchema`·`mailDeleteCommandSchema`(`z.strictObject`, `id: z.string().optional()`). 머리 주석에 원본 위치(`global.c:324-326`, `post.c:28-194`)와 판정 분담(스키마는 형식, 우체국·받는 사람·우편함은 서버, 줄 절단은 클라이언트 — D3·D7)을 적는다.
     - `mailEvents.ts`: `mailLetterViewSchema = z.strictObject({ sender: z.string().min(1), sentAt: z.int().min(0), lines: z.array(mailLineSchema).min(1).max(MAIL_MAX_LINES) })`, 이벤트 5종 스키마, `type MailLetterView`.
-  - [ ] T1.6 — Export mail schemas and the strip helper from the protocol barrel
+  - [x] T1.6 — Export mail schemas and the strip helper from the protocol barrel
     - `protocol/index.ts` 파일 끝에 `./mailCommands.js`(상수·`MAIL_TEXT`·스키마)·`./mailEvents.js`(스키마·`type MailLetterView`) export 블록 두 개, 기존 `./chatText.js` export에 `stripForbiddenChatChars`. `commands.ts`·`events.ts`·`version.ts`는 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared test`가 exit 0이고 T1.2·T1.4의 새 케이스가 통과한다
-  - [ ] 원문 문구 표 — `grep -cE "line: '(post|player)\.c:[0-9]+'" packages/shared/src/protocol/mailCommands.test.ts`가 10 이상이고, `grep -cE "받은 편지가 없습니다\." packages/shared/src/protocol/mailCommands.test.ts`가 1 이상이다
-  - [ ] 경계 — `mailCommands.test.ts`에 줄 79/80바이트·한글 39/40자·40/41줄·`recipient` 64/65자 케이스가, `mailEvents.test.ts`에 `letters` 40/41개 케이스가 있다(Story 보고서에 케이스 이름 목록)
-  - [ ] `grep -cE "mailCommands|mailEvents|stripForbiddenChatChars" packages/shared/src/protocol/index.ts`가 3 이상이다
-  - [ ] union 미등록 — `grep -nE "mail" packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts`가 exit 1이고 출력이 없다
-  - [ ] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
-  - [ ] `pnpm --filter shared build` 뒤 `pnpm --filter shared type-check`·`pnpm --filter server type-check`·`pnpm --filter client type-check`·`pnpm --filter shared lint`가 exit 0이다
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
-  - [ ] Story 1 보고서에 B·`BASE_V`·대기열 API 대조 표(A1~A6)·병행 동결 대조 표가 있다
-  - [ ] 줄 수 기준 `protocol/index.ts` ≤ B + 26, `chatText.ts` ≤ B + 12, 새 파일은 각각 400줄 미만이다
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter shared test`가 exit 0이고 T1.2·T1.4의 새 케이스가 통과한다
+  - [x] 원문 문구 표 — `grep -cE "line: '(post|player)\.c:[0-9]+'" packages/shared/src/protocol/mailCommands.test.ts`가 10 이상이고, `grep -cE "받은 편지가 없습니다\." packages/shared/src/protocol/mailCommands.test.ts`가 1 이상이다
+  - [x] 경계 — `mailCommands.test.ts`에 줄 79/80바이트·한글 39/40자·40/41줄·`recipient` 64/65자 케이스가, `mailEvents.test.ts`에 `letters` 40/41개 케이스가 있다(Story 보고서에 케이스 이름 목록)
+  - [x] `grep -cE "mailCommands|mailEvents|stripForbiddenChatChars" packages/shared/src/protocol/index.ts`가 3 이상이다
+  - [x] union 미등록 — `grep -nE "mail" packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts`가 exit 1이고 출력이 없다
+  - [x] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
+  - [x] `pnpm --filter shared build` 뒤 `pnpm --filter shared type-check`·`pnpm --filter server type-check`·`pnpm --filter client type-check`·`pnpm --filter shared lint`가 exit 0이다
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
+  - [x] Story 1 보고서에 B·`BASE_V`·대기열 API 대조 표(A1~A6)·병행 동결 대조 표가 있다
+  - [x] 줄 수 기준 `protocol/index.ts` ≤ B + 26, `chatText.ts` ≤ B + 12, 새 파일은 각각 400줄 미만이다
+  - [x] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+- **Done**: c1d76df784db02747dc9752c3deff5ef15b8fc76
 - **Commit**: `feat(shared): 우편 명령·이벤트 스키마와 원문 문구를 더한다`
   ```
   우편함 20통·읽기 40통·편지 40줄·줄 79바이트 상한과 우편 원문 문구,
