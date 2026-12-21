@@ -17,6 +17,6 @@
  *
  * 49 — social-actions-and-world-notices: 자유 별칭을 싣던 옛 감정표현 명령을 지우고 chat:said.channel에서
  * emote를 뺀다(하위 비호환). 감정표현 명령 chat:action(40개 정규 동사 허용 목록)과 시점별 결과 이벤트
- * chat:acted를 신설한다.
+ * chat:acted, 전 서버 공지 이벤트 chat:notice(입장·퇴장·사망·레벨 상승·초인 승급)를 신설한다.
  */
 export const PROTOCOL_VERSION = 49

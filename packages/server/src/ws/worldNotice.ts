@@ -145,7 +145,8 @@ function playerKillerFor(
       recipientId,
     )
     return { kind: 'player', name: hidden ? null : (deps.resolveCharacterName(killerId) ?? null) }
-  } catch {
+  } catch (err) {
+    deps.logError({ err, killerId, characterId: recipientId }, '사망 공지 처치자 가림 판정 실패 — 가린다')
     return { kind: 'player', name: null }
   }
 }

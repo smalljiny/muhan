@@ -146,6 +146,10 @@ describe('notifyPlayerDeath — 사망 공지(death-notice)', () => {
     h.run()
     const toO1 = h.sent.find((s) => s.to === 'o1' && s.event.type === 'chat:notice')
     expect(killerOf(toO1!.event)).toEqual({ kind: 'player', name: null })
+    expect(h.logError).toHaveBeenCalledWith(
+      expect.objectContaining({ killerId: 'k1', characterId: 'o1' }),
+      '사망 공지 처치자 가림 판정 실패 — 가린다',
+    )
   })
 
   it('대련장(RSUVIV) 사망은 공지하지 않는다', () => {

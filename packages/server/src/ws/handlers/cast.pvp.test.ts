@@ -371,6 +371,20 @@ describe('사람 대상 처치 — 지연 사망과 push 순서(D11)', () => {
     expect(toObserver[0]).toMatchObject({ died: true })
   })
 
+  it('관찰자가 받는 사망 공지는 시전자를 플레이어 처치자로 싣는다', () => {
+    const h = killSetup()
+
+    run(h.handler, castAtVictim())
+
+    const notices = receivedBy(h.sendToCharacter, OBSERVER).filter((e) => e.type === 'chat:notice')
+    expect(notices).toEqual([
+      {
+        type: 'chat:notice',
+        notice: { kind: 'died', name: VICTIM_NAME, killer: { kind: 'player', name: '시전자' } },
+      },
+    ])
+  })
+
   it('시전자 라이브 재조회가 실패해도 error{internal}을 push하고 피해자 사망 처리는 실행된다(#248 D18)', () => {
     const h = killSetup()
     const { handler, firePvpDeath } = handlerWithDeathSpy(h)
