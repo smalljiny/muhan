@@ -153,6 +153,7 @@ import {
 import { describeBuffCast, describeBuffObserved, describeBuffReceived } from './buffMessages'
 import { describeChatEvent } from './describeChatEvent'
 import { describeAccountEvent } from './describeAccountEvent'
+import { describeClassChangeEvent } from './describeClassChangeEvent'
 import { describeAliasEvent } from './describeAliasEvent'
 import { describeBankEvent } from './describeBankEvent'
 import { describeDoorEvent } from './describeDoorEvent'
@@ -243,6 +244,8 @@ export function describeEvent(
   if (event.type === 'progress:trained') {
     return describeProgressTrained(event)
   }
+  const classChangeText = describeClassChangeEvent(event)
+  if (classChangeText !== undefined) return classChangeText
   const combatEventText = describeCombatEvent(event, selfCharacterId)
   if (combatEventText !== undefined) return combatEventText
   const itemUseText = describeItemUseEvent(event)

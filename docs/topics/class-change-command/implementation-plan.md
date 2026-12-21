@@ -380,29 +380,30 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 6: 직업전환 확인을 받는 composer 갈래를 추가한다
+### [x] Story 6: 직업전환 확인을 받는 composer 갈래를 추가한다
 - **Type**: tdd
 - **Goal**: `progress:classChangeComposing`이 composer `classChange` 갈래를 열고, 확인 줄이 `예`로 시작하면(`line.startsWith('예')`, D17) `progress:classChange{}` 하나를, 그 밖이면 취소 안내 `직업전환이 되지 않았습니다`를 내고 idle로 돌아가게 한다.
 - **Tasks**:
-  - [ ] T6.1 — Write failing tests for classChange composer branch and full flow
+  - [x] T6.1 — Write failing tests for classChange composer branch and full flow
     - 새 `packages/client/src/commandLine/composerClassChange.test.ts`(P-R 규약), `composer.ts`의 `startComposer`·`feedLine`·`composerPrompt`·`composerHint` 경유:
     - 시작: idle에서 `progress:classChangeComposing` → `{ kind: 'classChange' }`, 자리표시 `': '`, hint `''`
     - K1 // command7.c:1189-1190: `예`·`예스`·`예아니오` → effect `[send {type:'progress:classChange'}]`, idle, consumed true
     - K2 // command7.c:1193-1194: ` 예`(앞 공백)·`아니오`·`` (빈 줄)·`네` → effect `[notice '직업전환이 되지 않았습니다']`(마침표 없음), 송신 0, idle
     - 전 흐름: forge 갈래 진행 중 `progress:classChangeComposing`이 갈래를 덮고, classChange 진행 중 `forge:composing`이 덮는다. idle `feedLine`은 consumed false. `resetComposer` 뒤 idle
     - send의 command가 `clientCommandSchema.safeParse` 통과
-  - [ ] T6.2 — Implement composerClassChange.ts branch handler
+  - [x] T6.2 — Implement composerClassChange.ts branch handler
     - 새 `packages/client/src/commandLine/composerClassChange.ts`(< 60): `ClassChangeComposerState`(`{ readonly kind: 'classChange' }`), `startClassChangeComposer()`, `classChangeComposerBranch`(`onLine`·`prompt` `': '`·`hint` `''`), 취소 문구는 `CLASS_CHANGE_TEXT.cancelled`. 타입은 `./composer.js`에서 `import type`만(composerForge 선례)
-  - [ ] T6.3 — Register classChange branch in composer tables
+  - [x] T6.3 — Register classChange branch in composer tables
     - `composer.ts`: 머리 주석 마지막 줄(`// 대장간(smithy-forge-commands)은 …composerForge.ts에 둔다.`) 바로 뒤 주석 1줄, `} from './composerForge.js'` import 블록 바로 뒤 import 블록(5줄), `export type { ForgeComposerState } from './composerForge.js'` 바로 뒤 재노출 1줄, `ComposerState` 합집합 줄과 `ComposerStartType` 합집합 줄에 항 1개씩(수정 2줄), `  'forge:composing': (event) => …,` 행 바로 뒤 `  'progress:classChangeComposing': () => startClassChangeComposer(),`, `  forge: forgeComposerBranch,` 행 바로 뒤 `  classChange: classChangeComposerBranch,`
-  - [ ] T6.4 — Add fast-check property for confirm line decision
+  - [x] T6.4 — Add fast-check property for confirm line decision
     - 새 `packages/client/src/commandLine/composerClassChange.property.test.ts`: 임의 문자열 줄에 대해 `startsWith('예')`면 effect가 `send progress:classChange` 하나, 아니면 notice 하나이고 둘 다 idle·consumed true로 끝나며, send의 command는 `clientCommandSchema`를 통과한다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/composerClassChange.test.ts src/commandLine/composerClassChange.property.test.ts src/commandLine/composerForge.test.ts src/commandLine/composerForge.property.test.ts` 통과
-  - [ ] `git diff "$MB" -- packages/client/src/commandLine/composerClassChange.test.ts | grep -cE '^\+[^+].*// command7\.c:(1189|1190|1193)'`가 2 이상, `grep -cE "^\+[^+].*' 예'"`(앞 공백 취소 행)가 1 이상
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/client/src/commandLine/composer.ts` 둘째 열 2, `packages/client/src/commandLine/composer.test.ts` 둘째 열 2(계획 정정 9)
-  - [ ] P-L·P-N 출력 없음(`composer.ts` ≤ B+12, `composerClassChange.ts` < 60, 테스트 < 220·< 150), P-F exit 0(`composerMail.ts`·`composerBoard.ts`·`composerForge.ts`·`useComposer.ts`·`App.tsx` 포함), P-T 허용 목록 안
-  - [ ] P-Q 통과
+  - [x] `pnpm --filter client exec vitest run src/commandLine/composerClassChange.test.ts src/commandLine/composerClassChange.property.test.ts src/commandLine/composerForge.test.ts src/commandLine/composerForge.property.test.ts` 통과
+  - [x] `git diff "$MB" -- packages/client/src/commandLine/composerClassChange.test.ts | grep -cE '^\+[^+].*// command7\.c:(1189|1190|1193)'`가 2 이상, `grep -cE "^\+[^+].*' 예'"`(앞 공백 취소 행)가 1 이상
+  - [x] P-A: `git diff --numstat "$MB" -- packages/client/src/commandLine/composer.ts` 둘째 열 2, `packages/client/src/commandLine/composer.test.ts` 둘째 열 2(계획 정정 9)
+  - [x] P-L·P-N 출력 없음(`composer.ts` ≤ B+12, `composerClassChange.ts` < 60, 테스트 < 220·< 150), P-F exit 0(`composerMail.ts`·`composerBoard.ts`·`composerForge.ts`·`useComposer.ts`·`App.tsx` 포함), P-T 허용 목록 안
+  - [x] P-Q 통과
+- **Done**: 9096b106801a1b4616d6f6531ca3ed53ac9ede52
 - **Commit**: `feat(client): 직업전환 확인을 받는 composer 갈래를 더한다`
   ```
   확인 질문 이벤트가 열고 다음 입력 줄 하나를 받는 갈래를 더한다. 원본처럼
