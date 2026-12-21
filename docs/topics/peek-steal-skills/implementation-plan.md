@@ -265,11 +265,11 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 4: 훔쳐 성공·실패 처리와 물건 이동 영속 경로를 추가한다
+### [x] Story 4: 훔쳐 성공·실패 처리와 물건 이동 영속 경로를 추가한다
 - **Type**: tdd
 - **Goal**: 새 `stealCommit.ts`가 스펙 §3.4의 성공 두 갈래(몬스터 M·사람 P)와 실패를 처리하고, 두 갈래 모두 objects 문서 한 건에 `markObjectDirty` 1회임을 실 `DirtyTracker` 호출 순서 테스트로 고정한다.
 - **Tasks**:
-  - [ ] T4.1 — Write failing tests for creature and player success branches
+  - [x] T4.1 — Write failing tests for creature and player success branches
     - 새 `packages/server/src/ws/handlers/stealCommit.test.ts`:
     - M 성공: 새 `_id = newObjectId()`, `toOwnedObject(item, thiefId, _id, stealTransition)` 문서 owner가 행위자, `creature.inventory` 배열은 같은 참조이고 그 인스턴스만 빠짐(in-place splice), 행위자 `inventory`는 `insertByInventoryOrder` 위치, 응답 `[선두?, world:stole{outcome:'stolen', victimKind:'creature', itemName}, inventory:added{item, index}]`
     - M 변환 실패(`ok:false`): 로그 1회, `error{internal, '물건을 훔치지 못했습니다'}`, 몬스터 소지품·행위자 인벤·마킹 그대로
@@ -277,21 +277,22 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
     - P `isStorableObject` 실패: `error{internal}`, 두 엔트리 참조 그대로
     - 무게·개수 한도를 넘는 행위자도 성공(한도 검사 없음, D9)
     - 성향·경험치·LT_PLYKL 변화 없음, 추가 rng 호출 없음(D10)
-  - [ ] T4.2 — Write failing tests for failure notices and enemy registration
+  - [x] T4.2 — Write failing tests for failure notices and enemy registration
     - 몬스터 실패: `registerEnemy`로 `creature.enemies` 끝에 행위자 추가, 방이 RNOKIL이어도 등록(D20), 응답 `world:stole{outcome:'failed', victimKind:'creature'}`
     - 사람 실패: 대상에게 `world:stealNoticed{actor, itemName}`(격리 송신 — 송신 예외가 응답을 막지 않음), 적대 등록 없음
     - 관찰자 `world:stealObserved{actor, victimName, victimKind}`: 행위자·대상 제외, 사람 대상이면 `alsoExclude:[대상]`·`subjectIds:[대상]`
     - 실패는 상태·마킹을 바꾸지 않는다
-  - [ ] T4.3 — Implement stealCommit success and failure functions
+  - [x] T4.3 — Implement stealCommit success and failure functions
     - 새 `packages/server/src/ws/handlers/stealCommit.ts`(< 220): `commitStealFromCreature`·`commitStealFromPlayer`·`commitStealFailure`. `toOwnedObject`·`insertByInventoryOrder`·`withoutObject`·`isStorableObject`·`registerEnemy`·`broadcastToObservers`·`isolateCall`은 import만 한다(동결 파일). 한 동기 블록 안에서 splice/register → `markObjectDirty` 1회
-  - [ ] T4.4 — Add mark-order test with real DirtyTracker for both branches
+  - [x] T4.4 — Add mark-order test with real DirtyTracker for both branches
     - 새 `packages/server/src/ws/handlers/stealMarkOrder.test.ts`(< 200, `itemCommandMarkOrder.test.ts` 모양): M은 `register(행위자)` → `markObjectDirty(새 문서)`, P는 `register(대상)` → `register(행위자)` → `markObjectDirty(교체 문서)`를 `invocationCallOrder`로 단언. 실 `DirtyTracker`에 objects 키 정확히 1개(문서 `_id`), 캐릭터 키 0개, flush 때 objects write 1회
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/stealCommit.test.ts src/ws/handlers/stealMarkOrder.test.ts src/ws/itemCommandMarkOrder.test.ts` 통과
-  - [ ] 마킹 순서 테스트가 두 갈래 모두 `markObjectDirty` 호출 수 1과 `invocationCallOrder` 순서를 단언하고, 캐릭터 마킹 호출 수 0을 단언한다
-  - [ ] `git diff "$MB" -- packages/server/src/ws/handlers/stealCommit.ts | grep -nE '^\+[^+].*markCharacterDirty'`가 출력 0, exit 1
-  - [ ] P-L·P-N 출력 없음(`stealCommit.ts` < 220, `stealCommit.test.ts` < 350, `stealMarkOrder.test.ts` < 200), P-F exit 0(`toOwnedObject.ts`·`give.ts`·`itemHandlerCommon.ts`·`enmity.ts`·`inventoryOrder.ts` 포함), P-T 허용 목록 안
-  - [ ] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/stealCommit.test.ts src/ws/handlers/stealMarkOrder.test.ts src/ws/itemCommandMarkOrder.test.ts` 통과
+  - [x] 마킹 순서 테스트가 두 갈래 모두 `markObjectDirty` 호출 수 1과 `invocationCallOrder` 순서를 단언하고, 캐릭터 마킹 호출 수 0을 단언한다
+  - [x] `git diff "$MB" -- packages/server/src/ws/handlers/stealCommit.ts | grep -nE '^\+[^+].*markCharacterDirty'`가 출력 0, exit 1
+  - [x] P-L·P-N 출력 없음(`stealCommit.ts` < 220, `stealCommit.test.ts` < 350, `stealMarkOrder.test.ts` < 200), P-F exit 0(`toOwnedObject.ts`·`give.ts`·`itemHandlerCommon.ts`·`enmity.ts`·`inventoryOrder.ts` 포함), P-T 허용 목록 안
+  - [x] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+- **Done**: f7fe9186a4f0dcdaab3d09d158cfcd12a09af4ff
 - **Commit**: `feat(server): 훔쳐 성공·실패 처리와 물건 이동 영속 경로를 더한다`
   ```
   몬스터 소지품은 줍기와 같은 변환으로 새 소유 문서를 만들어 몬스터 목록에서

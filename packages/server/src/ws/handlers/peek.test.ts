@@ -25,6 +25,7 @@ import {
   invisible,
   makeDrunk,
   resistsCold,
+  rejected,
   runHandler,
   setupPeekSteal,
   type PeekStealSetupOptions,
@@ -51,8 +52,6 @@ function setup(options: PeekStealSetupOptions = {}) {
   return { ...h, handler, peek, remaining }
 }
 
-const rejected = (message: string): ServerEvent =>
-  makeErrorEvent('rule_rejected', message, CORRELATION_ID)
 const seen = (targetMale: boolean, items: string[]): ServerEvent =>
   ({ type: 'world:peeked', outcome: 'seen', targetMale, items }) as const
 const FAILED: ServerEvent = { type: 'world:peeked', outcome: 'failed', targetMale: null, items: [] }

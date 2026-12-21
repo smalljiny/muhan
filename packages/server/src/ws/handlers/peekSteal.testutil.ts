@@ -24,10 +24,11 @@ import {
   type RoomPlayerResolver,
 } from '../../world/roomTargetResolvers.js'
 import { createHideCooldowns } from '../hideCooldowns.js'
-import type { ReleaseInvisibility } from '../invisibilityRelease.js'
+import { createInvisibilityRelease, type ReleaseInvisibility } from '../invisibilityRelease.js'
 import type { PeekStealHandlerDeps } from '../peekStealDeps.js'
 import { createRoomBroadcast, type SendToRoom } from '../roomBroadcast.js'
 import type { CommandHandler } from '../router.js'
+import { makeErrorEvent } from '../serverEvent.js'
 import { createStealthRelease, type ReleaseStealth } from '../stealthRelease.js'
 
 /**
@@ -54,6 +55,9 @@ export const CREATURE_ID = 'crt-1'
 export const CREATURE_NAME = '주정뱅이'
 export const ACTOR_CONTEXT = { accountId: 'acct-1', characterId: ACTOR_ID }
 export const CORRELATION_ID = 'c1'
+/** 규칙 거부 응답 이벤트(`rule_rejected` + 상관 id) — 핸들러 테스트 공용. */
+export const rejected = (message: string): ServerEvent =>
+  makeErrorEvent('rule_rejected', message, CORRELATION_ID)
 /** 이벤트 `actor` 필드의 행위자 참조. */
 export const ACTOR_REF = { characterId: ACTOR_ID, name: ACTOR_NAME }
 /** 투명 해제 응답 선두(`world:unveiled{cause:'skill'}`) — 훔쳐 처리 함수가 응답 앞에 그대로 붙인다. */
@@ -165,10 +169,19 @@ export function setupPeekSteal(options: PeekStealSetupOptions = {}) {
       presence: { broadcastVisibility: vi.fn() },
     }),
   )
-  const releaseInvisibility: Mock<ReleaseInvisibility> = vi.fn<ReleaseInvisibility>((id) => ({
-    live: registry.get(id),
-    unveiled: false,
-  }))
+  const sendToRoom = options.sendToRoom?.(realSendToRoom) ?? realSendToRoom
+  // 실제 투명 해제 — 전투상태 미등록(재조립 없음)이고 해제 마킹·가시성 방송은 mock이다.
+  const releaseInvisibility: Mock<ReleaseInvisibility> = vi.fn<ReleaseInvisibility>(
+    createInvisibilityRelease({
+      liveRegistry: registry,
+      combatRegistry: { get: () => undefined, register: vi.fn() },
+      markCharacterDirty: vi.fn(),
+      now: () => NOW,
+      resolveRoom,
+      sendToRoom,
+      presence: { broadcastVisibility: vi.fn() },
+    }),
+  )
   const markObjectDirty: Mock<(doc: ObjectInstance) => void> = vi.fn((doc: ObjectInstance) => {
     calls.push(`objectDirty:${doc._id}`)
   })
@@ -189,7 +202,7 @@ export function setupPeekSteal(options: PeekStealSetupOptions = {}) {
     rng,
     releaseStealth,
     releaseInvisibility,
-    sendToRoom: options.sendToRoom?.(realSendToRoom) ?? realSendToRoom,
+    sendToRoom,
     sendToCharacter,
     resolveCharacterName,
     resolveActorFlags,

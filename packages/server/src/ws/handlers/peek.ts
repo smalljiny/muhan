@@ -1,4 +1,4 @@
-import type { ClientCommand, CreatureInstance, RoomNode, ServerEvent } from 'shared'
+import type { ClientCommand, RoomNode, ServerEvent } from 'shared'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { F_ISSET, PBLIND } from '../../world/hexFlags.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
@@ -11,24 +11,26 @@ import {
   listPeekItems,
   peekChance,
   peekNoticeChance,
-  targetIsMale,
 } from '../../world/peekSteal.js'
 import type { ActorContext } from '../actorContext.js'
 import { pleaseWaitMessage } from '../castGates.js'
 import { isolateCall, safeLogError } from '../isolate.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
-import { displayNameOf, type PeekStealHandlerDeps } from '../peekStealDeps.js'
+import type { PeekStealHandlerDeps } from '../peekStealDeps.js'
+import {
+  displayNameOf,
+  isMaleTarget,
+  resolveRoomTarget,
+  targetFlagsOf,
+  targetStatsOf,
+  type RoomTarget,
+} from './peekStealTarget.js'
 import type { CommandHandler } from '../router.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { resolveLiveScope } from './itemHandlerCommon.js'
 
 // 라우터가 핸들러 import 한 줄로 묶음 타입까지 받도록 다시 내보낸다(searchTrack 선례).
 export type { PeekStealHandlerDeps } from '../peekStealDeps.js'
-
-/** 엿봐 대상 — 방 몬스터 또는 방 사람(라이브 엔트리). */
-type PeekTarget =
-  | { readonly kind: 'creature'; readonly creature: CreatureInstance }
-  | { readonly kind: 'player'; readonly id: string; readonly live: LiveCharacter }
 
 /**
  * 들킴 통지(command4.c:1011-1015) — 사람 대상에게 `world:peekNoticed`(대상이 본인이면 돌려주어 본인 응답에 싣는다),
@@ -39,7 +41,7 @@ function notifyNoticed(
   deps: PeekStealHandlerDeps,
   room: RoomNode,
   actor: LiveCharacter,
-  target: PeekTarget,
+  target: RoomTarget,
 ): ServerEvent[] {
   const actorId = actor.character._id
   const noticed: ServerEvent = {
@@ -115,19 +117,15 @@ export function createPeekHandler(deps: PeekStealHandlerDeps): CommandHandler {
     if (F_ISSET(flags, PBLIND)) return reject(PEEK_STEAL_TEXT.peekBlind)
 
     // (3) 대상 — 몬스터 → 사람.
-    let target: PeekTarget
-    const creature = deps.resolveRoomCreature(room, command.target, flags, command.ordinal)
-    if (creature !== undefined) {
-      target = { kind: 'creature', creature }
-    } else {
-      const observer = { characterId, flags }
-      const targetId = deps.resolveRoomPlayer(room, command.target, observer, command.ordinal)
-      if (targetId === undefined) return reject(PEEK_STEAL_TEXT.peekNotFound)
-      const targetLive = deps.liveRegistry.get(targetId)
-      if (targetLive === undefined) {
-        return makeErrorEvent('internal', '대상 라이브 상태를 찾을 수 없습니다', command.id)
-      }
-      target = { kind: 'player', id: targetId, live: targetLive }
+    const target = resolveRoomTarget(
+      deps,
+      room,
+      { name: command.target, ordinal: command.ordinal },
+      { characterId, flags },
+    )
+    if (target === 'notFound') return reject(PEEK_STEAL_TEXT.peekNotFound)
+    if (target === 'noLive') {
+      return makeErrorEvent('internal', '대상 라이브 상태를 찾을 수 없습니다', command.id)
     }
 
     // (4) 대기 → (5) 대기 기록.
@@ -136,13 +134,11 @@ export function createPeekHandler(deps: PeekStealHandlerDeps): CommandHandler {
     deps.peekCooldowns.consume(characterId, now, PEEK_WAIT_SEC)
 
     // (6) 보호 비트 — 사람 대상도 몬스터 비트 번호로 읽는다(D7).
-    const targetFlags =
-      target.kind === 'creature' ? target.creature.flags : deps.resolveActorFlags(target.id)
-    if (isPeekProtected(targetFlags, character.class)) return reject(PEEK_STEAL_TEXT.peekProtected)
+    if (isPeekProtected(targetFlagsOf(deps, target), character.class))
+      return reject(PEEK_STEAL_TEXT.peekProtected)
 
     // (7) 성공 굴림.
-    const targetLevel =
-      target.kind === 'creature' ? target.creature.level : target.live.character.level
+    const { level: targetLevel } = targetStatsOf(target)
     const chance = peekChance({ level: character.level, targetLevel, class: character.class })
     if (deps.rng(1, 100) > chance) {
       return [{ type: 'world:peeked', outcome: 'failed', targetMale: null, items: [] }]
@@ -159,14 +155,14 @@ export function createPeekHandler(deps: PeekStealHandlerDeps): CommandHandler {
       target.kind === 'creature'
         ? target.creature.inventory
         : target.live.inventory.filter((object) => !object.equipped)
-    const targetMale = targetIsMale(
-      target.kind === 'creature'
-        ? { kind: 'creature', flags: target.creature.flags }
-        : { kind: 'player', gender: target.live.character.gender ?? 0 },
-    )
     return [
       ...lead,
-      { type: 'world:peeked', outcome: 'seen', targetMale, items: listPeekItems(items, flags) },
+      {
+        type: 'world:peeked',
+        outcome: 'seen',
+        targetMale: isMaleTarget(target),
+        items: listPeekItems(items, flags),
+      },
     ]
   }
 }

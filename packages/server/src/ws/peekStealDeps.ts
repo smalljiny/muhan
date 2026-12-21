@@ -2,7 +2,6 @@ import type { MarkObjectDirty } from '../save/markObjectDirty.js'
 import type { RoomViewSources } from '../world/roomView.js'
 import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 import { createHideCooldowns, type HideCooldowns } from './hideCooldowns.js'
-import type { LiveCharacter } from '../world/liveCharacterRegistry.js'
 
 /**
  * 엿봐·훔쳐가 쓰는 아이템 명령 seam — 아이템 명령 묶음과 같은 인스턴스를 받지만 그 타입을 import하지 않고 필드만
@@ -82,13 +81,4 @@ export function assemblePeekStealDeps(
     peekCooldowns: createHideCooldowns(),
     stealCooldowns: createHideCooldowns(),
   }
-}
-
-/** 이름 해석 — 방 뷰와 같은 리졸버, 미해석이면 라이브 문서 이름으로 폴백한다(이벤트 이름은 빈 문자열 불가). */
-export function displayNameOf(
-  deps: Pick<PeekStealHandlerDeps, 'resolveCharacterName'>,
-  live: LiveCharacter,
-): string {
-  const name = deps.resolveCharacterName(live.character._id)
-  return name === undefined || name === '' ? live.character.name : name
 }
