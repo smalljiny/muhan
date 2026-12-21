@@ -140,28 +140,29 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 2: 게시판 와이어 union 등록·프로토콜 번호·클라이언트 망라 표
+### [x] Story 2: 게시판 와이어 union 등록·프로토콜 번호·클라이언트 망라 표
 - **Type**: tdd
 - **Goal**: 명령 5종·이벤트 6종을 판별 union에 등록하고 `PROTOCOL_VERSION`을 BASE_V + 1로 올리며, 컴파일러가 강제하는 클라이언트 분류표 두 개에 행을 더한다(G5, D14).
 - **Tasks**:
-  - [ ] T2.1 — Write failing union-membership and version tests
+  - [x] T2.1 — Write failing union-membership and version tests
     - 새 `protocol/boardWire.test.ts`(< 400): `clientCommandSchema`가 다섯 명령을, `serverEventSchema`가 여섯 이벤트를 받는다. 대표 페이로드 왕복(parse 결과가 입력과 같다). 모르는 `board:*` type 거부.
     - `version.test.ts`·`index.test.ts`의 `toBe(BASE_V)` 단언을 `BASE_V + 1`로 바꾼다(허용 목록).
-  - [ ] T2.2 — Register board schemas in commands.ts and events.ts unions
+  - [x] T2.2 — Register board schemas in commands.ts and events.ts unions
     - 병행 토픽 절의 자리에 import 1줄 + 주석 1줄 + 항목만 더한다.
-  - [ ] T2.3 — Bump PROTOCOL_VERSION and add the history comment
+  - [x] T2.3 — Bump PROTOCOL_VERSION and add the history comment
     - `version.ts` 머리 주석에 `<BASE_V+1> — room-bulletin-boards: …` 문단(3~4줄)을 더하고 번호 줄을 BASE_V + 1로 바꾼다.
-  - [ ] T2.4 — Classify board events in errorLifetime and combatLogFilter tables
+  - [x] T2.4 — Classify board events in errorLifetime and combatLogFilter tables
     - `errorLifetime.ts` `CLEARS_TRANSIENT_ERROR`: 주석 1줄 + `board:listing`·`board:composing`·`board:posted`·`board:article`·`board:deleted` true(본인 요청의 성공), `board:observed` false(타인 행동 통지).
     - `combatLogFilter.ts` `COMBAT_LOG_TYPES`: 여섯 개 모두 false.
 - **허용 목록**: `packages/shared/src/protocol/version.test.ts`(버전 단언과 테스트 이름의 버전 숫자 2줄), `packages/shared/src/protocol/index.test.ts`(버전 단언 1줄), `packages/client/src/transport/errorLifetime.test.ts`·`packages/client/src/components/combatLogFilter.test.ts`(이벤트 타입 망라 표에 board 행 추가만 — `Record<EventType, …>`·분할 단언이 컴파일러·테스트로 강제, 3a `fd66399e` 선례; 구현 중 추가).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/protocol`가 exit 0이다.
-  - [ ] `pnpm --filter shared build` 뒤 `pnpm --filter client exec tsc --noEmit`·`pnpm --filter server exec tsc --noEmit`이 exit 0이다.
-  - [ ] `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다.
-  - [ ] `grep -rnE "toBe\($BASE_V\)" packages/shared/src/protocol --include='*.test.ts'`가 exit 1이고 출력이 없다.
-  - [ ] `pnpm --filter client exec vitest run src/transport/errorLifetime src/components/combatLogFilter`가 exit 0이다.
-  - [ ] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+  - [x] `pnpm --filter shared exec vitest run src/protocol`가 exit 0이다.
+  - [x] `pnpm --filter shared build` 뒤 `pnpm --filter client exec tsc --noEmit`·`pnpm --filter server exec tsc --noEmit`이 exit 0이다.
+  - [x] `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다.
+  - [x] `grep -rnE "toBe\($BASE_V\)" packages/shared/src/protocol --include='*.test.ts'`가 exit 1이고 출력이 없다.
+  - [x] `pnpm --filter client exec vitest run src/transport/errorLifetime src/components/combatLogFilter`가 exit 0이다.
+  - [x] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+- **Done**: 6e5375114b56e09e0fa183d79c2e35e495616f17
 - **Commit**: `feat(shared): 게시판 와이어를 union에 등록하고 프로토콜 번호를 올린다`
   ```
   게시판 명령 5종·이벤트 6종을 판별 union에 등록하고 프로토콜 번호를
