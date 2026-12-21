@@ -335,29 +335,30 @@ exit 1, 출력 없음이 통과다.
   Refs #206
   ```
 
-### [ ] Story 5: 도움말·환영 핸들러와 정보 분기 연결
+### [x] Story 5: 도움말·환영 핸들러와 정보 분기 연결
 - **Type**: tdd
 - **Goal**: `infoHelp.ts`의 `runHelp`·`runWelcome`이 결과 1건 또는 원문 거부·내부 오류를 조립하고, `createInfoHandler`의 `case 'info'` 뒤에 두 action을 연결한다(G3).
 - **Tasks**:
-  - [ ] T5.1 — Write failing handler tests for results, rejections, and internal errors
+  - [x] T5.1 — Write failing handler tests for results, rejections, and internal errors
     - `infoCommand.help.test.ts`(기존 `infoCommand.sheet.test.ts`의 deps 스텁 방식): `createInfoHandler`로 help 빈 주제 → `{type:'info:result', action:'help', lines: index}`(상관 키 없음), welcome → `lines` 121줄, 없는 주제 + `id:'h1'` → `error{code:'rule_rejected', message:'그 명령어에 대한 도움말은 없습니다.', correlationId:'h1'}`, 문서 없는 handler → "화일을 읽을 수 없습니다.", 라이브 없음 → `error{internal}`.
     - `runHelp`·`runWelcome`에 throw하는 로더를 넘기면 `error{internal, correlationId: id}`이고 `deps.logger.error`가 1회 불린다.
     - 상태 불변: 호출 전후 라이브 캐릭터 객체가 같은 값이다(마킹·rng·송신 없음).
-  - [ ] T5.2 — Implement runHelp and runWelcome with an injectable corpus loader
+  - [x] T5.2 — Implement runHelp and runWelcome with an injectable corpus loader
     - `runHelp(deps, command, loadCorpus = defaultHelpCorpus)`·`runWelcome(deps, command, loadCorpus = defaultHelpCorpus)`. 로더 throw → `deps.logger.error` + 기존 internal 오류 형태(`itemHandlerCommon`·`resolveLiveScope`와 같은 모양). 거부는 기존 `ruleRejected(message, command.id)`.
-  - [ ] T5.3 — Wire help and welcome cases right after the info case in infoCommand.ts
+  - [x] T5.3 — Wire help and welcome cases right after the info case in infoCommand.ts
     - import 1줄을 `runWho` import 바로 뒤, `case 'info':` 분기 바로 뒤에 `case 'help'`·`case 'welcome'`(각 2줄), 머리말 단계 2줄. B+8 이내, 추가만.
-  - [ ] T5.4 — Add server property test for arbitrary topic and handler
+  - [x] T5.4 — Add server property test for arbitrary topic and handler
     - `helpLookup.property.test.ts`(fast-check): `topic` = `fc.string({ maxLength: 32 })` ∪ 주술·동사 이름 표본, `handler` = `fc.constantFrom(null, '__proto__', 'constructor', 'toString', 'say', 'help', 'special')` ∪ `fc.string({ minLength: 1, maxLength: 32 })`. `runHelp` 응답이 `serverEventSchema.safeParse` 성공이고, `type`이 `info:result`이거나 `error{code:'rule_rejected'}`이며 그 message가 `HELP_MESSAGES` 두 값 중 하나다. throw 없음.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test -- src/ws/handlers/infoCommand.help.test.ts src/help/helpLookup.property.test.ts` exit 0, T5.1·T5.4 단언이 통과한다.
-  - [ ] 기존 정보 명령 테스트(`infoCommand.compare|status|time|who|sheet|appraise.test.ts`)가 수정 없이 통과한다(`pnpm --filter server test -- src/ws/handlers` exit 0, P6의 `infoCommand.*.test.ts` glob 불변).
-  - [ ] `grep -nE -A4 "case 'info':" packages/server/src/ws/handlers/infoCommand.ts`가 `runInfoSheet` 반환 바로 뒤에 `case 'help':`·`case 'welcome':`를 보인다.
-  - [ ] P3 추가 전용 검사 출력 없음(`infoCommand.ts` 삭제 0), P5 상한 검사 출력 없음(`infoCommand.ts` ≤ B+8).
-  - [ ] 새 파일 상한: `infoHelp.ts` < 80, `infoCommand.help.test.ts` < 200, `helpLookup.property.test.ts` < 150.
-  - [ ] P6 동결 검사 exit 0(`infoDeps.ts`·`router.ts`·`commandRegistryDeps.ts` 불변 — 새 deps 없음).
-  - [ ] P7 수정된 기존 테스트가 `index.test.ts`·`version.test.ts` 두 개뿐이다.
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint` exit 0.
+  - [x] `pnpm --filter server test -- src/ws/handlers/infoCommand.help.test.ts src/help/helpLookup.property.test.ts` exit 0, T5.1·T5.4 단언이 통과한다.
+  - [x] 기존 정보 명령 테스트(`infoCommand.compare|status|time|who|sheet|appraise.test.ts`)가 수정 없이 통과한다(`pnpm --filter server test -- src/ws/handlers` exit 0, P6의 `infoCommand.*.test.ts` glob 불변).
+  - [x] `grep -nE -A4 "case 'info':" packages/server/src/ws/handlers/infoCommand.ts`가 `runInfoSheet` 반환 바로 뒤에 `case 'help':`·`case 'welcome':`를 보인다.
+  - [x] P3 추가 전용 검사 출력 없음(`infoCommand.ts` 삭제 0), P5 상한 검사 출력 없음(`infoCommand.ts` ≤ B+8).
+  - [x] 새 파일 상한: `infoHelp.ts` < 80, `infoCommand.help.test.ts` < 200, `helpLookup.property.test.ts` < 150.
+  - [x] P6 동결 검사 exit 0(`infoDeps.ts`·`router.ts`·`commandRegistryDeps.ts` 불변 — 새 deps 없음).
+  - [x] P7 수정된 기존 테스트가 `index.test.ts`·`version.test.ts` 두 개뿐이다.
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint` exit 0.
+- **Done**: 2b9192c8390e53042346c0145797a3468a19994b
 - **Commit**: `feat(server): 정보 명령에 도움말·환영 처리를 연결한다`
   ```
   info:query help·welcome을 받아 고른 문서를 줄 배열 결과 1건으로 돌려주고,
