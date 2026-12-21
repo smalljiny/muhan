@@ -14,8 +14,8 @@ describe('interpretCommandLine', () => {
     ['사과 버려?'],
     ['hello'],
     ['hello-e2e'],
-    ['주문'],
-    ['화염 주문'],
+    ['정보'],
+    ['문 가'],
     ['건강'],
     [''],
   ])('passes %j through', (line) => {

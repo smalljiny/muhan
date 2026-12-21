@@ -1,19 +1,33 @@
 // 입력란 핵심 동사 해석 property(command-line-core-verbs) — 핵심 동사를 마지막 단어로 둔 임의 문장에서
 // 던지지 않고, 만든 명령은 늘 클라이언트 명령 스키마를 통과한다. 이동(move) 문장은 로컬 거부 없이
-// direction 1~32자의 world:move가 된다.
+// direction 1~32자의 world:move가 된다. 인자 있는 동사(공격·주문·배워/연마)의 거부 문구는
+// CORE_VERB_LOCAL_REJECT 값 안에 있다.
 import fc from 'fast-check'
 import { clientCommandSchema } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
 
 import { interpretCommandLine } from './interpretCommandLine.js'
+import { CORE_VERB_LOCAL_REJECT } from './interpretCoreVerbCommand.js'
 import { ORACLE_VERB_TABLE } from './oracleVerbTable.js'
 
-// ORACLE_VERB_TABLE move 항목의 고유 입력 43개(global.c:204-248) — 표에서 뽑아 표가 바뀌면 따라간다.
-const MOVE_VERBS = [
-  ...new Set(
-    ORACLE_VERB_TABLE.filter((entry) => entry.handler === 'move').map((entry) => entry.verb),
-  ),
-]
+// ORACLE_VERB_TABLE에서 handler로 뽑은 고유 입력 — 표가 바뀌면 따라간다.
+function verbsOf(...handlers: readonly string[]): string[] {
+  return [
+    ...new Set(
+      ORACLE_VERB_TABLE.filter((entry) => handlers.includes(entry.handler)).map(
+        (entry) => entry.verb,
+      ),
+    ),
+  ]
+}
+
+// move 항목의 고유 입력 43개(global.c:204-248).
+const MOVE_VERBS = verbsOf('move')
+// G2 인자 있는 동사 변형(global.c:285-288·307-309).
+const ARG_VERBS = verbsOf('attack', 'cast', 'study')
+const CORE_VERB_REJECT_MESSAGES: ReadonlySet<string> = new Set(
+  Object.values(CORE_VERB_LOCAL_REJECT),
+)
 
 const WORD_PARTS = ['철수', '사과', 'abc', 'A', '0', '1', '2', '99', '100', '-1', '#', '-', '😀']
 
@@ -48,6 +62,24 @@ describe('interpretCommandLine core verb properties', () => {
         if (result.command.type !== 'world:move') return
         expect(result.command.direction.length).toBeGreaterThanOrEqual(1)
         expect(result.command.direction.length).toBeLessThanOrEqual(32)
+      }),
+      { numRuns: 2000 },
+    )
+  })
+
+  it('공격·주문·배워/연마 문장은 던지지 않고, 명령은 스키마를 통과하며 거부 문구는 표 안에 있다', () => {
+    fc.assert(
+      fc.property(sentenceOf(ARG_VERBS), (line) => {
+        const result = interpretCommandLine(line)
+        expect(result.kind).not.toBe('passthrough')
+        if (result.kind === 'command') {
+          expect(clientCommandSchema.safeParse(result.command).success).toBe(true)
+          expect(['combat:attack', 'progress:cast', 'progress:study']).toContain(
+            result.command.type,
+          )
+        } else if (result.kind === 'reject') {
+          expect(CORE_VERB_REJECT_MESSAGES.has(result.message)).toBe(true)
+        }
       }),
       { numRuns: 2000 },
     )

@@ -73,15 +73,15 @@ Story 순서의 근거:
 
 ## Story List
 
-### [ ] Story 1: 입력란 이동 동사를 원본 정규화대로 world:move로 보낸다
+### [x] Story 1: 입력란 이동 동사를 원본 정규화대로 world:move로 보낸다
 - **Type**: tdd
 - **Goal**: `move` handler로 풀리는 입력(방향어·숫자·자모·PUA·방 고유 출구어 45항목과 그 접두)을 입력한 동사 문자열 그대로 원본 정규화(D3)를 거쳐 `world:move{direction}`으로 보내고, 줄임말 대기열을 탄 이동이 조각마다 간격을 두고 나가게 한다(G1, D2·D3·D14).
 - **Tasks**:
-  - [ ] T1.1 — Record baselines and confirm the parallel-topic boundary
+  - [x] T1.1 — Record baselines and confirm the parallel-topic boundary
     - 공통 지침의 `wc -l` 결과(B)와 `BASE`(`git merge-base origin/develop HEAD`) 값을 Story 1 보고서에 적는다.
     - `grep -nE "^  \['(kick|meditate|ignore)'," packages/client/src/commandLine/interpretCommandLine.ts`로 세 앵커 행 위치를, `grep -nE "postsend|interpretMail" packages/client/src/commandLine/interpretCommandLine.ts`로 post-office-mail 병합 여부를 보고서에 적는다. `['kick', …]` 행이 없으면 멈추고 알린다.
     - 공통 지침의 iconv 출력 중 `global.c:203-248`·`command2.c:284-360`을 보고서에 붙이고, 정규화 7갈래(`command2.c:338-345`)의 정확한 줄을 확정한다.
-  - [ ] T1.2 — Write failing move-normalization and dispatch tests
+  - [x] T1.2 — Write failing move-normalization and dispatch tests
     - 새 `commandLine/interpretCommandLine.move.test.ts`:
       - 표 테스트(행마다 `// global.c:<줄>`, 정규화 행은 `// command2.c:<줄>`도): `ORACLE_VERB_TABLE`의 `move` 45항목(고유 43개 — `북동`·`남서`가 두 번 나온다)의 고유 입력 43개를 리터럴 기대값과 대조한다. 정규화 19개 — `8`·`ㅂ`·`'\uE9AA＂'`→`북`, `2`·`ㄴ`·`'\uE9A5＂'`→`남`, `6`·`ㄷ`·`'\uE9A6＂'`→`동`, `4`·`ㅅ`·`'\uE9AC＂'`→`서`, `9`·`ㅇ`·`'\uE9AE＂'`→`위`, `3`·`ㅁ`·`'\uE9A9＂'`→`밑`, `나가`→`밖`. 나머지 24개(`나가는길`·`광장`·`향로`·`수련장`·`현감에게`·`면회허가`·`반하도인`·`월광반`·`반야바라밀`·`북`·`남`·`동`·`서`·`북동`·`ㅂㄷ`·`북서`·`남서`·`ㅂㅅ`·`남동`·`ㄴㄷ`·`ㄴㅅ`·`위`·`밑`·`밖`)는 입력 그대로. 결과는 `{ kind: 'command', command: { type: 'world:move', direction } }`(toStrictEqual).
       - 표 키 집합 = `new Set(ORACLE_VERB_TABLE.filter((e) => e.handler === 'move').map((e) => e.verb))`이고 원 항목 수가 45임을 단언한다(표 드리프트 차단).
@@ -95,26 +95,27 @@ Story 순서의 근거:
       - 입력란 `북{Enter}` 송신 프레임이 `world:room`(exits에 `북` 포함)을 받은 뒤 `RoomPanel` `북` 버튼 클릭 프레임과 같다(둘 다 `{ type: 'world:move', direction: '북' }`).
       - 줄임말 `{ name: 'ㄱ', body: '북;북;동' }`에서 `ㄱ{Enter}` → 즉시 `world:move 북`, 100ms 뒤 두 번째 `북`, 200ms 뒤 `동`(각 시점의 누적 프레임을 단언, command-aliases D12).
       - 이름이 동사와 같은 줄임말이 이긴다(`command1.c:469`): `{ name: '북', body: '남' }`에서 `북{Enter}` → `{ type: 'world:move', direction: '남' }` 하나.
-  - [ ] T1.3 — Add move handler and normalizeMove to interpretMovementCommand.ts
+  - [x] T1.3 — Add move handler and normalizeMove to interpretMovementCommand.ts
     - `MovementHandler`에 `'move'`를 더하고 `export function normalizeMove(verb: string): string`을 둔다. 숫자 `2`·`4`·`6`·`8`·`3`·`9`는 `verb[0] ===` 판정, 자모·PUA·`나가`는 `===` 정확 일치, 그 밖은 그대로. PUA 6종(`\uE9AA＂`·`\uE9A5＂`·`\uE9A6＂`·`\uE9AC＂`·`\uE9AE＂`·`\uE9A9＂`)은 `oracleVerbTable.ts`와 같은 코드 포인트(`'\uE9A5＂'` 등)로 적고 줄마다 원본 바이트 주석(`// command2.c:<줄> 원본 바이트 c9 a5 a3 a2`)을 단다.
     - `switch`에 `case 'move': return command({ type: 'world:move', direction: normalizeMove(parsed.verb) })`. 인자는 읽지 않는다.
     - 머리 주석에 `move`(입력 동사 그대로, `command2.c:302·338-345`, 대각 줄임 미정규화, 로컬 거부 없음)를 더한다. 기존 함수·`MOVEMENT_LOCAL_REJECT`는 바꾸지 않는다.
-  - [ ] T1.4 — Register the move row after the kick row in HANDLERS
+  - [x] T1.4 — Register the move row after the kick row in HANDLERS
     - `['kick', …]` 행 바로 뒤에 `['move', (parsed) => interpretMovementCommand('move', parsed)],` 한 줄. 그 밖의 줄은 바꾸지 않는다.
-  - [ ] T1.5 — Replace the 북 passthrough row in interpretCommandLine.test.ts
+  - [x] T1.5 — Replace the 북 passthrough row in interpretCommandLine.test.ts
     - passthrough 표의 `['북'],`을 `['건강'],`으로 교체한다(D17). 다른 줄은 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client test`가 exit 0이고 T1.2의 새 케이스가 통과한다
-  - [ ] 이동 표 — `grep -cE "// global\.c:[0-9]+" packages/client/src/commandLine/interpretCommandLine.move.test.ts`가 43 이상이고 `grep -cE "// command2\.c:3[0-9]{2}" packages/client/src/commandLine/interpretCommandLine.move.test.ts`가 7 이상이다
-  - [ ] 대각 줄임 유지 — `interpretCommandLine.move.test.ts`에 `ㅂㄷ`·`ㅂㅅ`·`ㄴㄷ`·`ㄴㅅ`가 입력 그대로인 케이스와 `normalizeMove('24')`·`normalizeMove('나가는길')` 케이스가 있다(Story 보고서에 케이스 이름 목록)
-  - [ ] 줄임말 대기열 — `App.coreVerbs.test.tsx`의 `북;북;동` 0/100/200ms 케이스와 줄임말 `북` 우선 케이스가 통과한다
-  - [ ] `interpretCommandLine.ts` 추가 줄 1·삭제 줄 0, 추가 줄이 `['kick', …]` 행 바로 다음 줄이다(공통 지침 명령)
-  - [ ] `git diff -U0 "$BASE" -- packages/client/src/commandLine/interpretCommandLine.test.ts | grep -E '^[-+][^-+]'`의 출력이 `-    ['북'],`·`+    ['건강'],` 두 줄이다
-  - [ ] 기존 테스트 파일 — `git diff --diff-filter=M --name-only "$BASE" -- '*.test.ts' '*.test.tsx'`의 출력이 `packages/client/src/commandLine/interpretCommandLine.test.ts`뿐이다
-  - [ ] 공통 지침의 shared·server diff 0, `version.ts` diff 0, 무변경 파일 diff 0 명령이 모두 exit 0이고 출력이 없다
-  - [ ] 줄 수 — `interpretMovementCommand.ts` ≤ B + 45, `interpretCommandLine.ts` ≤ B + 11, `interpretCommandLine.test.ts` ≤ B + 0, 새 테스트 파일 각각 400줄 미만
-  - [ ] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
-  - [ ] Story 1 보고서에 B·`BASE`·앵커 행 위치·post-office-mail 병합 여부·iconv 구간이 있다
+  - [x] `pnpm --filter client test`가 exit 0이고 T1.2의 새 케이스가 통과한다
+  - [x] 이동 표 — `grep -cE "// global\.c:[0-9]+" packages/client/src/commandLine/interpretCommandLine.move.test.ts`가 43 이상이고 `grep -cE "// command2\.c:3[0-9]{2}" packages/client/src/commandLine/interpretCommandLine.move.test.ts`가 7 이상이다
+  - [x] 대각 줄임 유지 — `interpretCommandLine.move.test.ts`에 `ㅂㄷ`·`ㅂㅅ`·`ㄴㄷ`·`ㄴㅅ`가 입력 그대로인 케이스와 `normalizeMove('24')`·`normalizeMove('나가는길')` 케이스가 있다(Story 보고서에 케이스 이름 목록)
+  - [x] 줄임말 대기열 — `App.coreVerbs.test.tsx`의 `북;북;동` 0/100/200ms 케이스와 줄임말 `북` 우선 케이스가 통과한다
+  - [x] `interpretCommandLine.ts` 추가 줄 1·삭제 줄 0, 추가 줄이 `['kick', …]` 행 바로 다음 줄이다(공통 지침 명령)
+  - [x] `git diff -U0 "$BASE" -- packages/client/src/commandLine/interpretCommandLine.test.ts | grep -E '^[-+][^-+]'`의 출력이 `-    ['북'],`·`+    ['건강'],` 두 줄이다
+  - [x] 기존 테스트 파일 — `git diff --diff-filter=M --name-only "$BASE" -- '*.test.ts' '*.test.tsx'`의 출력이 `packages/client/src/commandLine/interpretCommandLine.test.ts`뿐이다
+  - [x] 공통 지침의 shared·server diff 0, `version.ts` diff 0, 무변경 파일 diff 0 명령이 모두 exit 0이고 출력이 없다
+  - [x] 줄 수 — `interpretMovementCommand.ts` ≤ B + 45, `interpretCommandLine.ts` ≤ B + 11, `interpretCommandLine.test.ts` ≤ B + 0, 새 테스트 파일 각각 400줄 미만
+  - [x] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
+  - [x] Story 1 보고서에 B·`BASE`·앵커 행 위치·post-office-mail 병합 여부·iconv 구간이 있다
+- **Done**: 6dac1058b4c8fa34856237b9b454e7aaf595dd00
 - **Commit**: `feat(client): 입력란 이동 동사를 원본 정규화대로 world:move로 보낸다`
   ```
   방향어·숫자·자모·PUA·방 고유 출구어로 풀리는 입력을 입력한 동사 그대로

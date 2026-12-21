@@ -92,3 +92,32 @@ describe('App 명령 입력란 이동', () => {
     expect(sentFrames(send)).toEqual([{ type: 'world:move', direction: '남' }])
   })
 })
+
+describe('App 명령 입력란 공격·주문', () => {
+  it('`화염 주문` 입력란 송신 프레임은 주문 폼 자기 대상 송신 프레임과 같다', async () => {
+    const { user, send, socket } = renderWithAliases([])
+    emit(socket, roomEvent(makeRoom({ creatures: [{ instanceId: '1:c0', name: '쥐', level: 1 }] })))
+    send.mockClear()
+
+    await user.type(screen.getByLabelText('명령'), '화염 주문{Enter}')
+    const typed = sentFrames(send)
+    send.mockClear()
+
+    await user.type(screen.getByRole('textbox', { name: '주문명' }), '화염')
+    await user.selectOptions(screen.getByRole('combobox', { name: '대상' }), '자신')
+    await user.click(screen.getByRole('button', { name: '주문' }))
+    const clicked = sentFrames(send)
+
+    expect(typed).toEqual([{ type: 'progress:cast', spell: '화염' }])
+    expect(clicked).toEqual(typed)
+  })
+
+  it('`공격` 입력란은 프레임 없이 오류 배너에 원본 문구를 보인다', async () => {
+    const { user, send } = renderWithAliases([])
+
+    await user.type(screen.getByLabelText('명령'), '공격{Enter}')
+
+    expect(send).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('누구를 공격하시려구요?')
+  })
+})
