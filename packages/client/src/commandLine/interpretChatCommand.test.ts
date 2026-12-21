@@ -79,10 +79,12 @@ describe('interpretCommandLine 채팅 동사', () => {
     })
   })
 
-  it.each([['안녕 잡담 '], ['안녕.'], ['철수 안녕 얘기?']])(
-    '말하기 줄 %j는 passthrough다(기존 판정이 앞선다)',
-    (line) => {
-      expect(interpretCommandLine(line)).toStrictEqual({ kind: 'passthrough' })
-    },
-  )
+  it.each([
+    ['안녕 잡담 ', '안녕 잡담'],
+    ['안녕.', '안녕.'],
+    ['철수 안녕 얘기?', '철수 안녕 얘기?'],
+  ])('말하기 줄 %j는 방 말하기다(말하기 판정이 앞선다)', (line, text) => {
+    const said = { kind: 'command', command: { type: 'chat:message', channel: 'say', text } }
+    expect(interpretCommandLine(line)).toStrictEqual(said)
+  })
 })

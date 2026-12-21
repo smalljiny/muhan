@@ -15,7 +15,7 @@ export const COMMAND_MAX = 7
 /** COMMANDMAX에 닿았을 때 남기는 항목 수(원본 num = 5: 동사 + 인자 4개). */
 const CUTOFF_ITEM_COUNT = 5
 
-/** 말하기 줄의 동사 — 해석 진입점이 passthrough 판정에 쓴다. */
+/** 말하기 줄의 동사 — 원본 parse가 말하기 줄에 붙이는 동사(say 항목으로 풀린다). */
 export const SPEECH_VERB = '말'
 const SPEECH_ENDINGS: ReadonlySet<string> = new Set([' ', '.', '!', '?'])
 const NUMERIC_PIECE = /^-?[0-9]*$/
@@ -36,7 +36,7 @@ function lowercizeAscii(line: string): string {
 }
 
 /** 끝 글자가 공백·마침표·느낌표·물음표면 말하기다(원본 517-519). */
-function isSpeech(line: string): boolean {
+export function isSpeech(line: string): boolean {
   return line.length > 0 && SPEECH_ENDINGS.has(line[line.length - 1] ?? '')
 }
 

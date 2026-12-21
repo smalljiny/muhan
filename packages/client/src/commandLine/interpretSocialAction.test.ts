@@ -51,8 +51,9 @@ describe('interpretCommandLine — 감정표현(chat:action, 스펙 §3.4·D9)',
     })
   })
 
-  it('말하기 줄(끝이 마침표)은 passthrough다', () => {
-    expect(interpretCommandLine('웃어.')).toEqual({ kind: 'passthrough' })
+  it('말하기 줄(끝이 마침표)은 방 말하기다', () => {
+    const said = { type: 'chat:message', channel: 'say', text: '웃어.' }
+    expect(interpretCommandLine('웃어.')).toEqual({ kind: 'command', command: said })
   })
 })
 
