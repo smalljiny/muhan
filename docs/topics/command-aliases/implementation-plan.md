@@ -153,28 +153,29 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 3: 캐릭터 문서 aliases 필드와 스냅샷 복사
+### [x] Story 3: 캐릭터 문서 aliases 필드와 스냅샷 복사
 - **Type**: tdd
 - **Goal**: `characterSchema`에 순서 있는 선택 필드 `aliases`(최대 50개, 엔트리는 와이어와 같은 `aliasEntrySchema`)를 backfill·`schemaVersion` 변경 없이 더하고, `snapshotCharacter`가 배열과 각 엔트리를 새 참조로 복사한다(G1, D2·D14, 스펙 §3.7).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for the aliases character field
+  - [x] T3.1 — Write failing tests for the aliases character field
     - 새 `schema/character.aliases.test.ts`: 키 부재 문서 통과(파싱 결과에 키 없음), `[]` 통과, 50개 통과·51개 거부, 엔트리 모르는 키 거부, 엔트리 이름 ASCII 15자 거부, 본문 제어문자 거부, 순서 보존. 기존 `character.test.ts`는 바꾸지 않는다.
-  - [ ] T3.2 — Add the optional aliases field to characterSchema
+  - [x] T3.2 — Add the optional aliases field to characterSchema
     - `lastSeenTick` 필드 바로 앞에 주석(원본 `alias/<이름>` 별도 파일 대신 캐릭터 문서 선택 필드, 키 부재 = 빈 목록, 모두 지우면 `[]` 대입 — hidden D3 선례)과 `aliases: z.array(aliasEntrySchema).max(ALIAS_MAX_COUNT).optional(),`. import 한 줄(`../protocol/aliasCommands.js` — 순환 없음: `aliasCommands.ts`는 `chatText.ts`·`legacyByteWidth.ts`만 import한다).
-  - [ ] T3.3 — Write failing snapshot copy tests for aliases
+  - [x] T3.3 — Write failing snapshot copy tests for aliases
     - 새 `world/markCharacterDirty.aliases.test.ts`(기존 테스트의 하네스 헬퍼 패턴을 복사해 쓴다): 키 부재 → 스냅샷에 키 없음, `[]` → `[]`이고 새 참조, 엔트리 2개 → 배열·각 엔트리 모두 새 참조이고 값 같음, 마킹 뒤 원본 배열에 push·엔트리 `body` 변경 → 스냅샷 불변, 스냅샷이 `characterPatchSchema.safeParse` 통과.
-  - [ ] T3.4 — Copy aliases array and entries in snapshotCharacter
+  - [x] T3.4 — Copy aliases array and entries in snapshotCharacter
     - `markCharacterDirty.ts`: `trapPrepare` 줄 뒤에 `if (character.aliases !== undefined) snapshot.aliases = character.aliases.map((entry) => ({ ...entry }))`와 주석 한 줄, 파일 머리 복사 깊이 목록에 `aliases` 한 항목(2줄 이내).
     - 허용 목록(사유: 새 스키마 키 — 스펙 §3.10이 허용): `world/markCharacterDirty.test.ts`의 `EXPECTED_KEYS`에 `'aliases',` 한 줄(알파벳 순서 자리, `'alignment'` 앞).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared test`·`pnpm --filter server test`가 exit 0이고 T3.1·T3.3의 새 케이스가 통과한다
-  - [ ] `git diff -U0 HEAD -- packages/server/src/world/markCharacterDirty.test.ts | grep -cE '^[-+][^-+]'`가 1을 출력한다(`'aliases',` 추가 한 줄)
-  - [ ] 허용 목록 준수 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 `packages/server/src/world/markCharacterDirty.test.ts` 하나뿐이다
-  - [ ] backfill·버전 무변경 — `git diff -U0 HEAD -- packages/shared/src/schema/character.ts | grep -nE 'schemaVersion|backfill'`가 exit 1이고 출력이 없다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter shared build` 뒤 세 패키지 `type-check`, `pnpm --filter shared lint`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 줄 수 기준 `character.ts` ≤ B + 8, `markCharacterDirty.ts` ≤ B + 6, 새 파일은 각각 400줄 미만이다
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter shared test`·`pnpm --filter server test`가 exit 0이고 T3.1·T3.3의 새 케이스가 통과한다
+  - [x] `git diff -U0 HEAD -- packages/server/src/world/markCharacterDirty.test.ts | grep -cE '^[-+][^-+]'`가 1을 출력한다(`'aliases',` 추가 한 줄)
+  - [x] 허용 목록 준수 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 `packages/server/src/world/markCharacterDirty.test.ts` 하나뿐이다
+  - [x] backfill·버전 무변경 — `git diff -U0 HEAD -- packages/shared/src/schema/character.ts | grep -nE 'schemaVersion|backfill'`가 exit 1이고 출력이 없다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter shared build` 뒤 세 패키지 `type-check`, `pnpm --filter shared lint`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 줄 수 기준 `character.ts` ≤ B + 8, `markCharacterDirty.ts` ≤ B + 6, 새 파일은 각각 400줄 미만이다
+  - [x] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+- **Done**: 17c092a4eb6cac94bcceae071a885dfafe40ec0c
 - **Commit**: `feat(shared): 캐릭터 문서에 줄임말 목록 필드를 더한다`
   ```
   원본이 캐릭터별 별도 파일에 두던 줄임말을 캐릭터 문서의 순서 있는
