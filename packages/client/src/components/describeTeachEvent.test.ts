@@ -46,6 +46,18 @@ const cases: readonly (readonly [string, ServerEvent, string])[] = [
       '오옷~~~ 이 주문을 외우자 주위에 이상한 기운이 모이는 것이 ' +
       '그 사람에게 상당한 도움이 될 것 같습니다.',
   ],
+  // magic1.c:330 연마 성공 — 첫 문장만(:332는 비법서 이름이 이벤트에 없어 기대값에 없다).
+  [
+    'progress:studied',
+    {
+      type: 'progress:studied',
+      spellNo: 7,
+      spellName: '화염구',
+      spells: SPELLS,
+      consumedObjectId: 'obj-1',
+    },
+    '당신은 화염구의 내용을 알아내고 연마하기 시작합니다. 연마를 해 나감에 따라 몸안에서 이상한 기운이 퍼져 나가는 것이 느껴집니다. 이야야~~~~~얍 그 기운이 안정되면서 완전히 당신의 것이 되었습니다.',
+  ],
 ]
 
 describe('describeTeachEvent', () => {

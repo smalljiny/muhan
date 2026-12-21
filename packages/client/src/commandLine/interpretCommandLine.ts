@@ -2,6 +2,7 @@
 // `!`로 시작하는 줄(직전 명령 반복, 범위 밖)·말하기·핸들러가 없는 동사는 passthrough로 돌려
 // 기존 echo 경로에 맡긴다(D5). #206의 다른 동사는 핸들러 표에 항목을 더해 얹는다.
 // 자유 텍스트 채팅 동사는 토크나이저 결과 대신 동사 앞 원문을 채팅 해석에 넘긴다(chat-channels-and-tell §3.11).
+// 핵심 동사(이동·공격·주문·연마·수련·도망·숨어·잠력격발·소지품)는 버튼과 같은 와이어 명령으로 보낸다(command-line-core-verbs).
 
 import { interpretAccountCommand } from './interpretAccountCommand.js'
 import { interpretAliasCommand } from './interpretAliasCommand.js'
@@ -11,6 +12,7 @@ import {
   interpretIgnoreCommand,
   isChatHandler,
 } from './interpretChatCommand.js'
+import { interpretCoreVerbCommand } from './interpretCoreVerbCommand.js'
 import { interpretDoorCommand } from './interpretDoorCommand.js'
 import { interpretEquipCommand } from './interpretEquipCommand.js'
 import { interpretInfoCommand } from './interpretInfoCommand.js'
@@ -83,6 +85,15 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['circle', (parsed) => interpretMeleeSkillCommand('circle', parsed)],
   ['bash', (parsed) => interpretMeleeSkillCommand('bash', parsed)],
   ['kick', (parsed) => interpretMeleeSkillCommand('kick', parsed)],
+  ['move', (parsed) => interpretMovementCommand('move', parsed)],
+  ['attack', (parsed) => interpretCoreVerbCommand('attack', parsed)],
+  ['cast', (parsed) => interpretCoreVerbCommand('cast', parsed)],
+  ['study', (parsed) => interpretCoreVerbCommand('study', parsed)],
+  ['train', (parsed) => interpretCoreVerbCommand('train', parsed)],
+  ['flee', (parsed) => interpretCoreVerbCommand('flee', parsed)],
+  ['hide', (parsed) => interpretCoreVerbCommand('hide', parsed)],
+  ['up_dmg', (parsed) => interpretCoreVerbCommand('up_dmg', parsed)],
+  ['inventory', (parsed) => interpretCoreVerbCommand('inventory', parsed)],
   ['quit', (parsed) => interpretAccountCommand('quit', parsed)],
   ['savegame', (parsed) => interpretAccountCommand('savegame', parsed)],
   ['set', (parsed) => interpretAccountCommand('set', parsed)],

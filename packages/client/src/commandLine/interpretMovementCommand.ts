@@ -5,6 +5,10 @@
 //
 // 와이어가 받지 못하는 서수(0·음수·100 이상)는 보내지 않고 지목 실패 원문으로 로컬 거부한다
 // (#264 D6·#272 P6 선례, 스펙 D14).
+//
+// 이동(move, command-line-core-verbs D3)은 고른 표 항목이 아니라 입력한 동사 문자열 그대로(command2.c:302)를
+// command2.c:338-345 순서로 정규화해 world:move로 보낸다. 대각 줄임(ㅂㄷ 등)은 원본에서 정규화가 주석
+// 처리돼(command2.c:328-337) 그대로 남는다. 인자는 버리고 로컬 거부는 없다 — 출구·전투 판정은 서버가 한다.
 
 import { toArgNameForm } from './argForms.js'
 import type { ParsedCommandLine } from './tokenizeCommandLine.js'
@@ -16,7 +20,23 @@ export const MOVEMENT_LOCAL_REJECT = {
 } as const
 
 /** 이동 확장 동사의 오라클 함수 이름 — 동사 표(oracleVerbTable)의 handler 값. */
-export type MovementHandler = 'return_square' | 'prepare' | 'special'
+export type MovementHandler = 'return_square' | 'prepare' | 'special' | 'move'
+
+/**
+ * 원본 move의 방향 정규화(command2.c:338-345). 숫자는 첫 글자(str[0]==), 자모·PUA·나가는 정확 일치(strcmp),
+ * 그 밖은 그대로. PUA 항목은 oracleVerbTable과 같은 코드 포인트로 적는다.
+ */
+export function normalizeMove(verb: string): string {
+  const first = verb[0]
+  if (first === '2' || verb === '\uE9A5＂' || verb === 'ㄴ') return '남' // command2.c:338 원본 바이트 c9 a5 a3 a2
+  if (first === '4' || verb === '\uE9AC＂' || verb === 'ㅅ') return '서' // command2.c:339 원본 바이트 c9 ac a3 a2
+  if (first === '6' || verb === '\uE9A6＂' || verb === 'ㄷ') return '동' // command2.c:340 원본 바이트 c9 a6 a3 a2
+  if (first === '8' || verb === '\uE9AA＂' || verb === 'ㅂ') return '북' // command2.c:341 원본 바이트 c9 aa a3 a2
+  if (first === '3' || verb === '\uE9A9＂' || verb === 'ㅁ') return '밑' // command2.c:342 원본 바이트 c9 a9 a3 a2
+  if (first === '9' || verb === '\uE9AE＂' || verb === 'ㅇ') return '위' // command2.c:343 원본 바이트 c9 ae a3 a2
+  if (verb === '나가') return '밖' // command2.c:344
+  return verb // command2.c:345
+}
 
 /** 눌러·밀어 — 첫 인자를 target·ordinal로 싣는다. 서수가 범위 밖이면 로컬 거부. */
 function interpretPush(parsed: ParsedCommandLine): CommandLineInterpretation {
@@ -27,7 +47,7 @@ function interpretPush(parsed: ParsedCommandLine): CommandLineInterpretation {
   return command({ type: 'world:push', ...nameForm })
 }
 
-/** 이동 확장 동사의 인자를 world:recall·world:prepare·world:push 명령 또는 원문 거부 문구로 푼다. */
+/** 이동 확장 동사의 인자를 world:recall·world:prepare·world:push·world:move 명령 또는 원문 거부 문구로 푼다. */
 export function interpretMovementCommand(
   handler: MovementHandler,
   parsed: ParsedCommandLine,
@@ -39,5 +59,7 @@ export function interpretMovementCommand(
       return command({ type: 'world:prepare' })
     case 'special':
       return interpretPush(parsed)
+    case 'move':
+      return command({ type: 'world:move', direction: normalizeMove(parsed.verb) })
   }
 }
