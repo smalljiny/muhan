@@ -131,42 +131,43 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
 
 ## Story List
 
-### [ ] Story 1: 엿봐·훔쳐 와이어 명령·이벤트를 추가하고 프로토콜 번호를 올린다
+### [x] Story 1: 엿봐·훔쳐 와이어 명령·이벤트를 추가하고 프로토콜 번호를 올린다
 - **Type**: tdd
 - **Goal**: `world:peek`·`world:steal` 명령과 이벤트 6개를 새 파일 두 개에 두고 union·export·`PROTOCOL_VERSION`(BASE_V + 1)을 등록하며, 클라이언트의 `Record<ServerEvent['type'], …>` 분류 표 두 개와 그 테스트를 같은 커밋에서 갱신해 type-check를 통과시킨다.
 - **Tasks**:
-  - [ ] T1.0 — Record merge-base line baselines in line-baseline.txt
+  - [x] T1.0 — Record merge-base line baselines in line-baseline.txt
     - P-0으로 MB를 계산하고, P-L 표의 18개 경로를 `git show "$MB":<경로> | wc -l`로 실측해 `<경로> <B> <N>`으로 기록한다(첫 편집 전)
-  - [ ] T1.1 — Write failing tests for peek and steal command schemas
+  - [x] T1.1 — Write failing tests for peek and steal command schemas
     - 새 `packages/shared/src/protocol/peekStealCommands.test.ts`: `world:peek{target}`·`{target, ordinal:2, id}` 통과, `ordinal` 0·100 거부, 빈 `target` 거부(출처 `targetOrdinalPayloadSchema` 규칙 그대로), 알 수 없는 키 거부. `world:steal{target, victim}`·`{target, ordinal, victim, victimOrdinal, id}` 통과, `victim` 누락·`victimOrdinal` 0·100 거부. 두 정상 프레임이 `clientCommandSchema.safeParse` 성공
-  - [ ] T1.2 — Implement peekStealCommands.ts from targetOrdinalPayloadSchema
+  - [x] T1.2 — Implement peekStealCommands.ts from targetOrdinalPayloadSchema
     - 새 `packages/shared/src/protocol/peekStealCommands.ts`(< 60): `worldPeekCommandSchema`·`worldStealCommandSchema`(strictObject, 이름·서수 필드 규칙은 `payloads.ts` `targetOrdinalPayloadSchema`의 shape에서 가져온다 — 줘 `recipient` 선례, D2). 머리말에 응답 경계(D3: 굴림 전 거부는 `error{rule_rejected}`, 굴림 결과는 상태 이벤트)
-  - [ ] T1.3 — Write failing tests for six peek and steal event schemas
+  - [x] T1.3 — Write failing tests for six peek and steal event schemas
     - 새 `packages/shared/src/protocol/peekStealEvents.test.ts`: `world:peeked` refine(`failed` ⇔ `targetMale === null`, `failed` ⇒ `items.length === 0`, `seen`에 빈 `items` 허용, `items` 원소 빈 문자열 거부), `world:stole`·`world:stealObserved`의 `victimKind` enum, `world:peekObserved.targetKind` enum, 이름 필드 `min(1)`, `actor` occupantRef, 알 수 없는 키 거부, `correlationId` 키 거부. 여섯 정상 견본이 `serverEventSchema.safeParse` 성공
-  - [ ] T1.4 — Implement peekStealEvents.ts with six state event schemas
+  - [x] T1.4 — Implement peekStealEvents.ts with six state event schemas
     - 새 `packages/shared/src/protocol/peekStealEvents.ts`(< 140): 스펙 §3.5 그대로(`actor`는 `occupantRefShape`). 머리말에 수신 범위(본인·대상·관찰자, D4·D12)와 `world:unveiled{cause:'skill'}`·`inventory:*` 재사용
-  - [ ] T1.5 — Register peek and steal schemas in protocol barrels
+  - [x] T1.5 — Register peek and steal schemas in protocol barrels
     - `commands.ts`: import `import * as aliasCommands from './aliasCommands.js'` 줄 바로 뒤 1줄, union `worldTrackCommandSchema,` 바로 뒤 주석 1줄 + 2줄
     - `events.ts`: import `import * as searchTrackEvents from './searchTrackEvents.js'` 줄 바로 뒤 1줄, union `searchTrackEvents.worldTrackObservedEventSchema,` 바로 뒤 주석 1줄 + 6줄, `unveilCauseSchema`의 `'skill'` 위 주석 1줄을 훔쳐 투명 해제도 포함하도록 수정(번호 표기 없이)
     - `index.ts`: `} from './searchTrackEvents.js'` 줄 바로 뒤 export 블록 2개(스키마·타입)
-  - [ ] T1.6 — Bump PROTOCOL_VERSION to BASE_V + 1 with history entry
+  - [x] T1.6 — Bump PROTOCOL_VERSION to BASE_V + 1 with history entry
     - `version.ts`: 상수 1줄 수정, 59 항목 뒤 빈 줄 + 이력 항목(`NN — peek-steal-skills: 엿봐·훔쳐 명령 world:peek·world:steal과 이벤트 6종. 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(BASE_V) + 1이며, 앞서면 develop + 1로 다시 매긴다(D13).`)
     - `version.test.ts` 5·6행, `index.test.ts` 97행 번호 수정
-  - [ ] T1.7 — Add six event rows to client classification tables and tests
+  - [x] T1.7 — Add six event rows to client classification tables and tests
     - `errorLifetime.ts` `CLEARS_TRANSIENT_ERROR`: `'world:tracked': true,` 바로 뒤 주석 1줄 + `world:peeked`·`world:stole` true, `'world:trackObserved': false,` 바로 뒤 주석 1줄 + `world:peekNoticed`·`world:peekObserved`·`world:stealNoticed`·`world:stealObserved` false
     - `combatLogFilter.ts` `COMBAT_LOG_TYPES`: `'world:trackObserved': false,` 바로 뒤 주석 1줄 + 6행 모두 false
     - `errorLifetime.test.ts`: `CLEARING_TYPES`의 `'world:tracked',` 뒤 2행, `NON_CLEARING_TYPES`의 `'world:trackObserved',` 뒤 4행
     - `combatLogFilter.test.ts`: `EXPECTED`의 `'world:trackObserved': false,` 뒤 주석 1줄 + 6행, `FIXTURES`의 `'world:trackObserved'` 견본 뒤 6개 와이어 유효 견본(각 타입의 정확한 형태)
 - **Completion Criteria**:
-  - [ ] `docs/_local/topics/peek-steal-skills/line-baseline.txt`가 P-L 표의 18개 경로를 모두 담고, `git status --porcelain docs/_local` 출력이 비어 있다(git-ignored)
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/peekStealCommands.test.ts src/protocol/peekStealEvents.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과
-  - [ ] `pnpm --filter client exec vitest run src/transport/errorLifetime.test.ts src/components/combatLogFilter.test.ts` 통과(키 집합 비교·FIXTURES 스키마 통과 포함)
-  - [ ] `grep -nE 'PROTOCOL_VERSION = ' packages/shared/src/protocol/version.ts`의 값이 P-V의 BASE_V + 1
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/index.ts packages/client/src/transport/errorLifetime.ts packages/client/src/components/combatLogFilter.ts packages/client/src/transport/errorLifetime.test.ts packages/client/src/components/combatLogFilter.test.ts`의 모든 행 둘째 열 0, `events.ts` 1, `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1
-  - [ ] P-L 상한 검사 출력 없음, P-N 검사 출력 없음(`peekStealCommands.ts` < 60, `peekStealEvents.ts` < 140, 테스트 < 120·< 200)
-  - [ ] P-F 동결 검사 exit 0, P-T 수정 테스트 파일이 허용 목록 안
-  - [ ] P-G 번호 표기 검사가 출력 0, exit 1
-  - [ ] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+  - [x] `docs/_local/topics/peek-steal-skills/line-baseline.txt`가 P-L 표의 18개 경로를 모두 담고, `git status --porcelain docs/_local` 출력이 비어 있다(git-ignored)
+  - [x] `pnpm --filter shared exec vitest run src/protocol/peekStealCommands.test.ts src/protocol/peekStealEvents.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과
+  - [x] `pnpm --filter client exec vitest run src/transport/errorLifetime.test.ts src/components/combatLogFilter.test.ts` 통과(키 집합 비교·FIXTURES 스키마 통과 포함)
+  - [x] `grep -nE 'PROTOCOL_VERSION = ' packages/shared/src/protocol/version.ts`의 값이 P-V의 BASE_V + 1
+  - [x] P-A: `git diff --numstat "$MB" -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/index.ts packages/client/src/transport/errorLifetime.ts packages/client/src/components/combatLogFilter.ts packages/client/src/transport/errorLifetime.test.ts packages/client/src/components/combatLogFilter.test.ts`의 모든 행 둘째 열 0, `events.ts` 1, `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1
+  - [x] P-L 상한 검사 출력 없음, P-N 검사 출력 없음(`peekStealCommands.ts` < 60, `peekStealEvents.ts` < 140, 테스트 < 120·< 200)
+  - [x] P-F 동결 검사 exit 0, P-T 수정 테스트 파일이 허용 목록 안
+  - [x] P-G 번호 표기 검사가 출력 0, exit 1
+  - [x] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+- **Done**: d7726a454b8bf602e0398b6a18ffd3750c70bf5f
 - **Commit**: `feat(shared): 엿봐·훔쳐 와이어 명령과 이벤트를 더한다`
   ```
   world:peek·world:steal 명령과 본인·대상·관찰자 시점의 상태 이벤트 여섯 개를
