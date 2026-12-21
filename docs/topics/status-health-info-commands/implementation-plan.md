@@ -107,29 +107,30 @@
 
 ## Story List
 
-### [ ] Story 1: 건강·정보 화면용 경험치 목표 함수를 더한다
+### [x] Story 1: 건강·정보 화면용 경험치 목표 함수를 더한다
 - **Type**: tdd
 - **Goal**: `expCurve.ts`에 원본 `health`·`info`의 `level < MAXALVL` 비교를 따르는 `neededExpForDisplay(level)`를 더하고 shared 배럴로 노출한다(D9, 스펙 §3.3). 기존 `neededExp`는 바꾸지 않는다.
 - **Tasks**:
-  - [ ] T1.1 — Record baseline line counts B for every capped file
+  - [x] T1.1 — Record baseline line counts B for every capped file
     - Prerequisites의 B 명령 출력 표를 Story 1 보고서에 남기고 커밋 본문에도 적는다.
-  - [ ] T1.2 — Write failing display exp tests in expCurve.display.test.ts
+  - [x] T1.2 — Write failing display exp tests in expCurve.display.test.ts
     - 새 `packages/shared/src/progression/expCurve.display.test.ts`(< 100). 레벨 1·127·128·129·200에서 원본 식 `level < 128 ? needed_exp[level-1] : needed_exp[126] + (level-127)*5000000`(command4.c:80-83·246-249)과 같은지 리터럴로 단언한다(128 → 105,000,000, 129 → 110,000,000).
     - 128에서만 `neededExp`와 다르고(105,000,000 대 190,000,000) 1·127·129·200에서는 같음을 단언한다.
     - level < 1 방어 동작은 `neededExp`와 같게(`needed_exp[0]`) 단언한다.
-  - [ ] T1.3 — Implement neededExpForDisplay in expCurve.ts
+  - [x] T1.3 — Implement neededExpForDisplay in expCurve.ts
     - `neededExp` 아래에 둔다. 기존 상수 `LINEAR_STEP`·`LINEAR_PIVOT_INDEX`를 재사용한다. JSDoc에 원본 줄(command4.c:80-83·246-249)과 수련(`command7.c:590`, `<=`)과의 차이를 적는다.
     - 파일 머리 주석·기존 함수 줄은 바꾸지 않는다.
-  - [ ] T1.4 — Export neededExpForDisplay from shared index right after expCurve line
+  - [x] T1.4 — Export neededExpForDisplay from shared index right after expCurve line
     - `packages/shared/src/index.ts`의 `export { neededExp, expToLevel } from './progression/expCurve.js'` 줄 바로 뒤에 `export { neededExpForDisplay } from './progression/expCurve.js'` 1줄을 더한다. 기존 줄은 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/progression` 통과. `expCurve.display.test.ts`에 레벨 128 값 105000000과 `neededExp(128)`과의 차이 단언이 있다
-  - [ ] 기존 `expCurve.test.ts`가 수정 없이 통과한다(`git diff --exit-code "$BASE" -- packages/shared/src/progression/expCurve.test.ts` 종료 코드 0, `neededExp` 보존)
-  - [ ] `git diff "$BASE" -- packages/shared/src/progression/expCurve.ts | grep -cE '^-[^-]'` 출력 `0`(기존 줄 보존), 줄 수 B+18 이하
-  - [ ] `packages/shared/src/index.ts` 줄 수가 B+1이고 F2에서 삭제 0
-  - [ ] T1.1의 B 표가 Story 1 보고서와 커밋 본문에 있다
-  - [ ] F1 종료 코드 0
-  - [ ] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과
+  - [x] `pnpm --filter shared exec vitest run src/progression` 통과. `expCurve.display.test.ts`에 레벨 128 값 105000000과 `neededExp(128)`과의 차이 단언이 있다
+  - [x] 기존 `expCurve.test.ts`가 수정 없이 통과한다(`git diff --exit-code "$BASE" -- packages/shared/src/progression/expCurve.test.ts` 종료 코드 0, `neededExp` 보존)
+  - [x] `git diff "$BASE" -- packages/shared/src/progression/expCurve.ts | grep -cE '^-[^-]'` 출력 `0`(기존 줄 보존), 줄 수 B+18 이하
+  - [x] `packages/shared/src/index.ts` 줄 수가 B+1이고 F2에서 삭제 0
+  - [x] T1.1의 B 표가 Story 1 보고서와 커밋 본문에 있다
+  - [x] F1 종료 코드 0
+  - [x] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과
+- **Done**: 0244127f41525d5f0b5abddfbcf9e2d284cd04c6
 - **Commit**: `feat(shared): 건강·정보 화면용 경험치 목표 함수를 더한다`
   ```
   원본 health·info는 레벨 128 미만만 표를 읽어 수련의 목표치와 레벨 128에서

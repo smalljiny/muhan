@@ -44,5 +44,9 @@
  *
  * 55 — exit-prefix-go-command: 출구 접두·서수 이동 명령 world:go 하나를 더한다. 판별 union variant 추가로 구버전이
  * 거부한다. 병합 직전 develop 값(54) + 1이며, develop이 다시 앞서면 develop + 1로 다시 매긴다(D13).
+ *
+ * 56 — status-health-info-commands: info:query에 action health·info를, info:result에 건강·정보 결과 둘을
+ * 더한다. 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(55) + 1이며, develop이 앞서면
+ * develop + 1로 다시 매긴다(D10).
  */
-export const PROTOCOL_VERSION = 55
+export const PROTOCOL_VERSION = 56
