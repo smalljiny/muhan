@@ -166,46 +166,47 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
 
 ## Story List
 
-### [ ] Story 1: 직업전환 와이어 명령·이벤트와 원문 문구 표를 추가하고 프로토콜 번호를 올린다
+### [x] Story 1: 직업전환 와이어 명령·이벤트와 원문 문구 표를 추가하고 프로토콜 번호를 올린다
 - **Type**: tdd
 - **Goal**: `progress:classChangeOpen`·`progress:classChange` 명령과 `progress:classChangeComposing`·`progress:classChanged` 이벤트, 원문 문구 표 `CLASS_CHANGE_TEXT`를 새 파일 두 개에 두고 union·export·`PROTOCOL_VERSION`(BASE_V + 1)을 등록하며, 클라이언트의 `Record<ServerEvent['type'], …>` 분류 표 두 개와 그 테스트를 같은 커밋에서 갱신해 type-check를 통과시킨다.
 - **Tasks**:
-  - [ ] T1.0 — Record merge-base line baselines in line-baseline.txt
+  - [x] T1.0 — Record merge-base line baselines in line-baseline.txt
     - P-0으로 MB를 계산하고 P-L 표의 21개 경로(`growth-personal-commands.md` 행 제외)를 `git show "$MB":<경로> | wc -l`로 실측해 `<경로> <B> <N>`으로 기록한다(첫 편집 전)
-  - [ ] T1.1 — Write failing tests for class change command schemas and text table
+  - [x] T1.1 — Write failing tests for class change command schemas and text table
     - 새 `packages/shared/src/protocol/classChangeCommands.test.ts`: `progress:classChangeOpen{}`·`{id}`·`progress:classChange{}`·`{id}` 통과, 여분 키(`class`·`newClass`·`confirm`) 거부(strict, D8), 두 정상 프레임이 `clientCommandSchema.safeParse` 성공
     - `CLASS_CHANGE_TEXT` 원문 단언(P-R): `blind` `당신은 눈이 멀어 직업전환을 할 수 없습니다!` // command7.c:1119-1124, `notTrainingRoom` `이 곳은 수련장이 아닙니다!` // command7.c:1125-1128, `classLocked` `당신은 직업전환을 할 수 없는 직업을 갖고 있습니다.` // command7.c:1134-1137, `sameClass` `직업전환을 하려면 자신이 수련하는곳에서는 할 수 없습니다.` // command7.c:1138-1141, `insufficientExp` `직업전환을 하려면 경험치 10만이 필요합니다.` // command7.c:1142-1145, `confirmQuestion` `정말로 직업전환을 하시겠습니까?(예/아니오)` // command7.c:1181-1187(프롬프트 끝 `: `는 버림), `cancelled` `직업전환이 되지 않았습니다`(마침표 없음) // command7.c:1193-1194, `changed` `당신의 직업이 전환되었습니다.` // command7.c:1168
-  - [ ] T1.2 — Implement classChangeCommands.ts with CLASS_CHANGE_TEXT
+  - [x] T1.2 — Implement classChangeCommands.ts with CLASS_CHANGE_TEXT
     - 새 `packages/shared/src/protocol/classChangeCommands.ts`(< 90): `CLASS_CHANGE_TEXT`(as const), `classChangeOpenCommandSchema`·`classChangeCommandSchema`(둘 다 `z.strictObject({ type, id: optional })`, `progress:train` 선례), 타입 2개
     - 머리말: 둘 다 인자가 없고 새 직업은 서버가 지금 방에서 정한다(D8), 거부는 `error{rule_rejected, 원문}`, 결과는 상관 키 없는 상태 이벤트, 저장 스키마 불변(D2). 번호 표기 없음
-  - [ ] T1.3 — Write failing tests for the two class change event schemas
+  - [x] T1.3 — Write failing tests for the two class change event schemas
     - 새 `packages/shared/src/protocol/classChangeEvents.test.ts`: `progress:classChangeComposing{}`·`progress:classChanged{}` 통과, 추가 키·`correlationId` 거부, 두 견본이 `serverEventSchema.safeParse` 성공
-  - [ ] T1.4 — Implement classChangeEvents.ts with two state event schemas
+  - [x] T1.4 — Implement classChangeEvents.ts with two state event schemas
     - 새 `packages/shared/src/protocol/classChangeEvents.ts`(< 50): 머리말에 성공 응답 순서(`progress:classChanged` → `character:stats`, 직업 값은 싣지 않음 — 클라이언트에 직업 라이브 상태가 없다)
-  - [ ] T1.5 — Register class change schemas in protocol barrels
+  - [x] T1.5 — Register class change schemas in protocol barrels
     - `commands.ts`: `import * as boardCommands from './boardCommands.js'` 줄 바로 뒤 `import * as classChangeCommands from './classChangeCommands.js'` 1줄, union 끝 `  boardCommands.boardDeleteCommandSchema,` 줄 바로 뒤 주석 1줄 + 2줄
     - `events.ts`: `import * as skillEvents from './skillEvents.js'` 줄 바로 뒤 1줄, union 끝 `  boardEvents.boardObservedEventSchema,` 줄 바로 뒤 주석 1줄 + 2줄
     - `index.ts`: 파일 끝 `} from './boardEvents.js'` 줄 바로 뒤에 명령 export 블록(`CLASS_CHANGE_TEXT`·두 스키마·두 타입)과 이벤트 export 블록
-  - [ ] T1.6 — Bump PROTOCOL_VERSION to BASE_V + 1 with history entry
+  - [x] T1.6 — Bump PROTOCOL_VERSION to BASE_V + 1 with history entry
     - `version.ts`: 상수 1줄 수정, 마지막 이력 항목(`62 — peek-steal-skills:` 항목, 병합 뒤면 develop의 마지막 항목) 뒤 빈 줄 + 이력 항목(`NN — class-change-command: 직업전환 명령 progress:classChangeOpen·progress:classChange와 이벤트 progress:classChangeComposing·progress:classChanged. 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(BASE_V) + 1이며, 앞서면 develop + 1로 다시 매긴다(D12).`, 3줄 안)
     - `version.test.ts` 5·6행, `index.test.ts` 97행 번호 수정
-  - [ ] T1.7 — Add two event rows to client classification tables and tests
+  - [x] T1.7 — Add two event rows to client classification tables and tests
     - `errorLifetime.ts` `CLEARS_TRANSIENT_ERROR`: `  'progress:taught': true,` 줄 바로 뒤 주석 1줄 + `'progress:classChangeComposing': true`·`'progress:classChanged': true`(본인 조작 결과)
     - `combatLogFilter.ts` `COMBAT_LOG_TYPES`: `  'progress:teachObserved': false,` 줄 바로 뒤 주석 1줄 + 2행 모두 false
     - `errorLifetime.test.ts`: `CLEARING_TYPES`의 `  'progress:taught',` 줄 바로 뒤 2행(P-L 산정)
     - `combatLogFilter.test.ts`: `EXPECTED`의 `  'progress:teachObserved': false,` 줄 바로 뒤 2행, `FIXTURES`의 `'progress:trained'` 블록 닫는 `  },` 바로 뒤(`  'progress:studied': {` 앞) 견본 2개(각 한 줄 `{ type: … }`)
 - **Completion Criteria**:
-  - [ ] `docs/_local/topics/class-change-command/line-baseline.txt`가 P-L 표의 21개 경로를 담고, `git status --porcelain docs/_local` 출력이 비어 있다(git-ignored)
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/classChangeCommands.test.ts src/protocol/classChangeEvents.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과
-  - [ ] `pnpm --filter client exec vitest run src/transport/errorLifetime.test.ts src/components/combatLogFilter.test.ts` 통과(키 집합 비교·FIXTURES 스키마 통과 포함)
-  - [ ] `grep -nE 'PROTOCOL_VERSION = ' packages/shared/src/protocol/version.ts`의 값이 P-V의 BASE_V + 1
-  - [ ] `git diff "$MB" -- packages/shared/src/protocol/classChangeCommands.test.ts | grep -cE '^\+[^+].*// command7\.c:(1119|1125|1134|1138|1142|1181|1193|1168)'`가 8 이상
-  - [ ] `git diff "$MB" -- packages/shared/src/protocol/classChangeCommands.ts | grep -nE "^\+[^+].*'직업전환이 되지 않았습니다'"` 출력 1줄 이상(마침표 없는 원문)
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts packages/shared/src/protocol/index.ts packages/client/src/transport/errorLifetime.ts packages/client/src/components/combatLogFilter.ts packages/client/src/transport/errorLifetime.test.ts packages/client/src/components/combatLogFilter.test.ts`의 모든 행 둘째 열 0, `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1
-  - [ ] P-L 상한 검사 출력 없음(`errorLifetime.test.ts` ≤ B+2, `combatLogFilter.test.ts` ≤ B+4 포함), P-N 출력 없음(`classChangeCommands.ts` < 90, `classChangeEvents.ts` < 50)
-  - [ ] P-F exit 0, `renameRemember` 이름 검사 출력 0·exit 1, P-T 허용 목록 안
-  - [ ] P-G 번호 표기 검사 출력 0, exit 1
-  - [ ] P-Q 통과
+  - [x] `docs/_local/topics/class-change-command/line-baseline.txt`가 P-L 표의 21개 경로를 담고, `git status --porcelain docs/_local` 출력이 비어 있다(git-ignored)
+  - [x] `pnpm --filter shared exec vitest run src/protocol/classChangeCommands.test.ts src/protocol/classChangeEvents.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과
+  - [x] `pnpm --filter client exec vitest run src/transport/errorLifetime.test.ts src/components/combatLogFilter.test.ts` 통과(키 집합 비교·FIXTURES 스키마 통과 포함)
+  - [x] `grep -nE 'PROTOCOL_VERSION = ' packages/shared/src/protocol/version.ts`의 값이 P-V의 BASE_V + 1
+  - [x] `git diff "$MB" -- packages/shared/src/protocol/classChangeCommands.test.ts | grep -cE '^\+[^+].*// command7\.c:(1119|1125|1134|1138|1142|1181|1193|1168)'`가 8 이상
+  - [x] `git diff "$MB" -- packages/shared/src/protocol/classChangeCommands.ts | grep -nE "^\+[^+].*'직업전환이 되지 않았습니다'"` 출력 1줄 이상(마침표 없는 원문)
+  - [x] P-A: `git diff --numstat "$MB" -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts packages/shared/src/protocol/index.ts packages/client/src/transport/errorLifetime.ts packages/client/src/components/combatLogFilter.ts packages/client/src/transport/errorLifetime.test.ts packages/client/src/components/combatLogFilter.test.ts`의 모든 행 둘째 열 0, `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1
+  - [x] P-L 상한 검사 출력 없음(`errorLifetime.test.ts` ≤ B+2, `combatLogFilter.test.ts` ≤ B+4 포함), P-N 출력 없음(`classChangeCommands.ts` < 90, `classChangeEvents.ts` < 50)
+  - [x] P-F exit 0, `renameRemember` 이름 검사 출력 0·exit 1, P-T 허용 목록 안
+  - [x] P-G 번호 표기 검사 출력 0, exit 1
+  - [x] P-Q 통과
+- **Done**: f63ea29cb111539f518315466e5c253f6973a3da
 - **Commit**: `feat(shared): 직업전환 와이어 명령과 이벤트를 더한다`
   ```
   직업전환 열기·확정 명령과 본인 상태 이벤트 두 개, 원문 문구 표를 새
