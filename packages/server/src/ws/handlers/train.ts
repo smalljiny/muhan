@@ -93,8 +93,9 @@ const REJECT_MESSAGES: Record<Extract<TrainResult, { ok: false }>['reason'], str
  * ## 레벨 상승·초인 공지 (D15, OQ1)
  * 성공 확정 뒤 `prestige === 'caretaker'`면 초인 승급 공지, 아니면 `levelsGained >= 1`이면 레벨 상승 공지를 만들고
  * 그 밖(무적 전환 — 레벨이 1에서 끝난다)은 공지하지 않는다. `announce`가 있으면 수련자를 뺀 접속자에게 보내고 같은
- * 공지를 응답 배열 끝에 붙인다 — 핸들러 안에서 본인에게 직접 보내면 반환 응답보다 먼저 도착해 원본의 "결과 문구 뒤
- * 공지" 순서(command7.c:640-660)가 뒤집힌다. `announce`가 없으면 응답은 두 이벤트 그대로다.
+ * 공지를 응답 배열 끝에 붙인다. 원본은 `broadcast_all`로 공지를 "축하합니다!" 결과 문구보다 먼저 내지만
+ * (command7.c:631-632·652-658), 핸들러 안에서 본인에게 직접 보내면 공지가 반환 응답(수련 결과)보다 먼저 도착하므로
+ * 응답 끝에 붙여 결과 뒤에 오게 한다. `announce`가 없으면 응답은 두 이벤트 그대로다.
  *
  * 반환:
  *   - 성공 → `[progress:trained, character:stats]`(둘 다 상태 이벤트라 correlationId 없음 — world:room 선례),
