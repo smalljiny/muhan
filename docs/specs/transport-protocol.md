@@ -854,6 +854,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 53→54: #37 `board:list`·`board:compose`·`board:post`·`board:read`·`board:delete` 명령, `board:listing`·`board:composing`·`board:posted`·`board:article`·`board:deleted`·`board:observed` 이벤트 신설
   - 54→55: `world:go` 명령 신설(가·들어가)
   - 55→56: #349 `info:query` action `health`·`info`, `info:result` action `health`·`info`(`infoSheetEvents.ts`)
+  - 56→57: #343 `item:give`·`item:giveGold` 명령, `item:given`·`item:received`·`item:giveObserved` 이벤트 신설(`giveCommands.ts`·`giveEvents.ts`)
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.
