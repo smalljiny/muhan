@@ -118,11 +118,12 @@ git diff --name-only --diff-filter=A "$MB" | while read f; do c=$(wc -l < "$f" |
 | `packages/shared/src/protocol/version.ts` | 1 | 상수 줄 |
 | `packages/shared/src/protocol/version.test.ts` | 2 | 테스트 이름·`toBe` |
 | `packages/shared/src/protocol/index.test.ts` | 1 | `toBe` |
-| `packages/shared/src/progression/levelUp.ts` | 2 | `downLevel` JSDoc의 "**현재 프로덕션 호출처는 0건이다** …"·"고정하며, 호출처가 생기면(전직 등) …" 두 줄(주석만) |
+| `packages/shared/src/progression/levelUp.ts` | 4 | `downLevel` JSDoc의 "**현재 프로덕션 호출처는 0건이다** …"·"고정하며, 호출처가 생기면(전직 등) …" 두 줄과 Precondition 단락의 "이 토픽에는 런타임 소비자가"·"없고(… chg_class_main은 Non-goal) …" 두 줄(주석만, 계획 정정 8) |
 | `packages/client/src/commandLine/composer.ts` | 2 | 한 줄짜리 `export type ComposerState = …` 합집합과 `type ComposerStartType = …` 합집합에 항 1개씩(스펙 §3.6 "합집합 1항·시작 타입 1항") |
 | `packages/client/src/commandLine/interpretCoreVerbCommand.ts` | 1 | 한 줄짜리 `CoreVerbHandler` 합집합 줄에 `'change_class'` 1항 |
 | `docs/specs/transport-protocol.md` | 2 | 31행 상수 문장, 기존 `- 직전 bump(` 행의 첫 단어(`직전`→`그 전`) |
 | `docs/specs/command-line-verbs.md` | 1 | 남는 passthrough 표 `#346 성장·개인 설정` 행에서 `` `change_class`(직업전환), `` 제거 |
+| `docs/specs/up-damage.md` | 1 | 알려진 한계의 "`downLevel` 프로덕션 호출처 없음" 항목 한 줄(계획 정정 8) |
 | `docs/specs/progression.md` | 2 | `downLevel`의 프로덕션 호출처 문장(현 114행)·범위 밖 목록의 직업전환(현 120행) |
 | `docs/specs/growth-personal-commands.md`(D15 갈래 A만) | 1 | §후속 표의 직업전환(갈래 B) 행을 "이식됨"으로 |
 
@@ -269,37 +270,38 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 3: 직업전환 열기·확정 명령 핸들러를 추가한다
+### [x] Story 3: 직업전환 열기·확정 명령 핸들러를 추가한다
 - **Type**: tdd
 - **Goal**: `createClassChangeHandler(deps)`가 스펙 §3.4·§3.5대로 열기 명령은 판정 후 `progress:classChangeComposing`만 보내고, 확정 명령은 지금 방·지금 문서로 다섯 게이트를 다시 본 뒤 적용 결과를 `commitRefreshedCharacter`로 확정하며, 재조립 → register → `markCharacterDirty` 1회 순서를 실 `DirtyTracker` 테스트로 고정한다.
 - **Tasks**:
-  - [ ] T3.1 — Create classChange testutil with rooms, characters and spies
+  - [x] T3.1 — Create classChange testutil with rooms, characters and spies
     - 새 `packages/server/src/ws/handlers/classChange.testutil.ts`: 고정 `now`, 방(1015 국술관·1017 검무관·1001 광장, 실데이터와 같은 번호·플래그), 행위자 라이브 엔트리(검사 4·레벨 37·경험치 100,000), 등록 전투상태 유무, `register`·`markCharacterDirty`·`combatRegistry` spy, `TrainHandlerDeps` 모양의 deps
-  - [ ] T3.2 — Write failing handler tests for open command gates and reply
+  - [x] T3.2 — Write failing handler tests for open command gates and reply
     - 새 `packages/server/src/ws/handlers/classChange.test.ts`(P-R 규약): C1·C2·C4·C5·C6 거부 → `error{rule_rejected, CLASS_CHANGE_TEXT 원문, correlationId: id}` 1건, register·마킹·전투상태 등록 0회 // command7.c:1119-1145
     - C7 // command7.c:1146·:1181-1187: 통과 → `progress:classChangeComposing` 1건(배열 아님 또는 길이 1), register·마킹 0회, 라이브 문서 참조 불변
     - 입력은 등록 전투상태가 있으면 `applyVitals` 값(전투상태 hp가 문서보다 낮을 때 결과 hp가 전투상태 기준), 없으면 라이브 문서
     - 라이브 없음·방 없음 → `error{internal}`
-  - [ ] T3.3 — Write failing handler tests for confirm recheck and apply
+  - [x] T3.3 — Write failing handler tests for confirm recheck and apply
     - K3 // command7.c:1158-1162: 1015에서 열고 확정 직전 방을 1017로 바꿈(행위자 직업은 2가 아닌 경우) → 새 직업은 확정 시점 방(1017 → 4)으로, 행위자 직업이 4면 C5 문구로 거부
     - 재검사(D7): 열고 나서 실명이 됨 → C1 문구, 수련장 밖으로 이동 → C2 문구, 경험치가 99,999로 줄어듦 → C6 문구, 직업이 9로 바뀜 → C4 문구. 모두 상태·마킹 불변
     - 열기 없이 바로 확정(조작 프레임)도 같은 게이트를 탄다
     - K4·K6·K7 // command7.c:1163-1168: 성공 → 응답 `[progress:classChanged, character:stats]` 순서, stats `level 1`·`experience 0`·`hpMax`·`mpMax`가 새 직업 식(`resolveHpMax({class:2, level:1})`)
     - 은신(PHIDDN) 행위자는 은신 유지, `world:room`·관찰 통지·`chat:notice` 없음(응답 이벤트 타입이 정확히 두 개)
     - 착용 물건·`spells`·`gold`가 그대로(D11)
-  - [ ] T3.4 — Implement createClassChangeHandler for open and confirm types
+  - [x] T3.4 — Implement createClassChangeHandler for open and confirm types
     - 새 `packages/server/src/ws/handlers/classChange.ts`(< 170): `ClassChangeHandlerDeps extends RefreshCombatStateDeps`(`liveRegistry: Pick<…, 'get'|'register'>`·`resolveRoom`·`markCharacterDirty`·`now`, `announce`·`rng`·`releaseStealth`·`sendToRoom` 없음, D10), 거부 사유 → 문구 `Record<reason, string>`(`CLASS_CHANGE_TEXT` 참조, 빠짐없이 강제). 한 팩토리가 두 타입을 narrow로 가른다. `now` 1회 → 라이브·방 → 입력(`applyVitals`) → `composeCharacterFlags(입력, now)` → `judgeClassChange` → (확정만) `applyClassChange` → `commitRefreshedCharacter(deps, live, 결과, now)` → `[{type:'progress:classChanged'}, characterStatsEvent(결과, now)]`
-  - [ ] T3.5 — Add mark-order test with real DirtyTracker for confirm
+  - [x] T3.5 — Add mark-order test with real DirtyTracker for confirm
     - 새 `packages/server/src/ws/handlers/classChange.markOrder.test.ts`(`forgeMarkOrder.test.ts` 모양): 확정 성공에서 전투상태 재조립 → `register` → `markCharacterDirty`를 `invocationCallOrder`로 단언, `markCharacterDirty` 1회, 실 `DirtyTracker`에 캐릭터 키 1개·objects 키 0개, 마킹된 문서가 응답 `character:stats`의 원천 문서와 같은 참조. 재조립이 던지면 예외가 핸들러 밖으로 나가고 register·마킹 0회
-  - [ ] T3.6 — Add property test for handler side effects and event schema
+  - [x] T3.6 — Add property test for handler side effects and event schema
     - 새 `packages/server/src/ws/handlers/classChange.property.test.ts`(fast-check): 임의 상태(직업 1~12, 레벨, 경험치, 실명 여부, 방 1001·RTRAIN 8방, 명령 두 타입)에서 거부·열기면 register·마킹·전투상태 등록 0회, 확정 성공이면 register 1회·`markCharacterDirty` 1회. 응답 이벤트가 모두 `serverEventSchema` 통과(거부는 `rule_rejected`만, `bad_payload` 없음)
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/classChange.test.ts src/ws/handlers/classChange.markOrder.test.ts src/ws/handlers/classChange.property.test.ts src/ws/handlers/train.test.ts` 통과
-  - [ ] `git diff "$MB" -- packages/server/src/ws/handlers/classChange.test.ts | grep -cE '^\+[^+].*// command7\.c:(1119|1125|1134|1138|1142|1146|1158|1163|1168)'`가 9 이상
-  - [ ] `git diff "$MB" -- packages/server/src/ws/handlers/classChange.ts | grep -nE '^\+[^+].*(markObjectDirty|releaseStealth|sendToRoom|announce|rng)'`가 출력 0, exit 1
-  - [ ] 마킹 순서 테스트가 `markCharacterDirty` 호출 수 1·`invocationCallOrder` 순서·재조립 실패 시 0회를 단언한다(`git diff "$MB" -- packages/server/src/ws/handlers/classChange.markOrder.test.ts | grep -cE '^\+[^+].*invocationCallOrder'`가 1 이상)
-  - [ ] P-L·P-N 출력 없음(`classChange.ts` < 170, `classChange.test.ts` < 390), P-F exit 0(`commitRefreshedCharacter.ts`·`refreshCombatState.ts`·`characterStatsEvent.ts`·`handlers/train.ts`·`combat`·`character/flags.ts`·`save` 포함), P-T 허용 목록 안
-  - [ ] P-Q 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/classChange.test.ts src/ws/handlers/classChange.markOrder.test.ts src/ws/handlers/classChange.property.test.ts src/ws/handlers/train.test.ts` 통과
+  - [x] `git diff "$MB" -- packages/server/src/ws/handlers/classChange.test.ts | grep -cE '^\+[^+].*// command7\.c:(1119|1125|1134|1138|1142|1146|1158|1163|1168)'`가 9 이상
+  - [x] `git diff "$MB" -- packages/server/src/ws/handlers/classChange.ts | grep -nE '^\+[^+].*(markObjectDirty|releaseStealth|sendToRoom|announce|rng)'`가 출력 0, exit 1
+  - [x] 마킹 순서 테스트가 `markCharacterDirty` 호출 수 1·`invocationCallOrder` 순서·재조립 실패 시 0회를 단언한다(`git diff "$MB" -- packages/server/src/ws/handlers/classChange.markOrder.test.ts | grep -cE '^\+[^+].*invocationCallOrder'`가 1 이상)
+  - [x] P-L·P-N 출력 없음(`classChange.ts` < 170, `classChange.test.ts` < 390), P-F exit 0(`commitRefreshedCharacter.ts`·`refreshCombatState.ts`·`characterStatsEvent.ts`·`handlers/train.ts`·`combat`·`character/flags.ts`·`save` 포함), P-T 허용 목록 안
+  - [x] P-Q 통과
+- **Done**: 72c84bcab871b1cdb6eaf11b28da5140db96793f
 - **Commit**: `feat(server): 직업전환 열기·확정 명령 핸들러를 더한다`
   ```
   열기 명령은 판정을 통과하면 확인 질문 이벤트만 보내고 상태를 바꾸지
@@ -332,7 +334,7 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
 - **Completion Criteria**:
   - [ ] `pnpm --filter server exec vitest run src/ws/router.classChange.test.ts src/ws/classChangeLiveWorld.integration.test.ts src/ws/commandRegistryDeps.test.ts src/ws/trainUpDmgLiveWorld.integration.test.ts` 통과
   - [ ] `git diff "$MB" -- packages/server/src/ws/classChangeLiveWorld.integration.test.ts | grep -cE '^\+[^+].*(1015|1017)'`가 2 이상
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/server/src/ws/router.ts packages/server/src/ws/commandRegistryDeps.ts` 모든 행 둘째 열 0, `packages/shared/src/progression/levelUp.ts` 둘째 열 2이고 주석 전용 검사(P-A) 출력 0·exit 1
+  - [ ] P-A: `git diff --numstat "$MB" -- packages/server/src/ws/router.ts packages/server/src/ws/commandRegistryDeps.ts` 모든 행 둘째 열 0, `packages/shared/src/progression/levelUp.ts` 둘째 열 4(계획 정정 8)이고 주석 전용 검사(P-A) 출력 0·exit 1
   - [ ] P-L·P-N 출력 없음(`router.ts` ≤ B+8, `commandRegistryDeps.ts` ≤ B+2, `levelUp.ts` ≤ B+1, 통합 테스트 < 390), P-F exit 0(`liveWorldWiring.ts`·`liveWorldWiringBundle.ts`·`mongoSocketHarness.testutil.ts`·`save`·`data/world` 포함), P-T 허용 목록 안
   - [ ] P-Q 통과
 - **Commit**: `feat(server): 직업전환 명령을 등록하고 실소켓 통합 테스트를 더한다`
@@ -446,6 +448,7 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
     - 갈래 A: 기존 절 뒤(§후속 자리 절 앞)에 절을 더하고, §후속 표의 직업전환 행만 "이식됨"으로 고친다(삭제 1)
   - [ ] T8.2 — Update transport-protocol.md constant, bump rows and wire lists
     - 31행 `PROTOCOL_VERSION = NN` 문장(수정 1줄)
+    - (계획 정정 8) `docs/specs/up-damage.md` 알려진 한계의 "`downLevel` 프로덕션 호출처 없음" 항목을 호출처가 직업전환이라는 사실로 고친다(수정 1줄)
     - 상단 기존 `- 직전 bump(…)` 행: 맨 앞 `직전`만 `그 전`으로(수정 1줄, 나머지 글자 그대로). 그 행 **바로 위**에 새 행 `- 직전 bump(NN-1 → NN, 프로토콜 vNN)는 #346 \`직업전환\`의 명령 \`progress:classChangeOpen\`·\`progress:classChange\`와 이벤트 \`progress:classChangeComposing\`·\`progress:classChanged\` 신설이다(\`protocol/classChangeCommands.ts\`·\`protocol/classChangeEvents.ts\`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(NN-1) + 1이며 상세는 [\`growth-personal-commands.md\`](growth-personal-commands.md)가 소유한다.` 1줄
     - 명령 목록: `progress:train` 항목의 마지막 하위 줄(`  - 기준은 [`progression.md`](progression.md)다.`, 다음 줄이 `- { type: 'progress:study', …`) 바로 뒤 두 명령 형태·응답(거부 `error{rule_rejected}`·열기 성공 `progress:classChangeComposing`·확정 성공 `progress:classChanged` → `character:stats`)·기준 문서 링크 1줄(번호 표기 없음)
     - 이벤트 목록: `progress:trained` 항목의 마지막 하위 줄(`  - 기준은 [`progression.md`](progression.md)다.`, 다음이 빈 줄과 `- { type: 'progress:studied', …`) 바로 뒤 두 이벤트 형태(필드 없음, `correlationId` 없음) 1줄
@@ -488,3 +491,4 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
 5. **추가 테스트 파일**: 스펙에 이름이 없는 `progression/classChange.property.test.ts`(스펙 property 두 개를 한 파일에), `handlers/classChange.testutil.ts`, `handlers/classChange.property.test.ts`, `interpretCommandLine.changeClass.property.test.ts`(입력란 bad_payload 없음)를 둔다. 모두 400줄 미만이다.
 6. **라우터 import 줄 수**: 스펙 §3.8은 router import를 2줄로 적었지만 핸들러와 deps 타입이 한 파일(`handlers/classChange.ts`)이라 1줄(100자 미만)로 쓴다. 필드 2 + 등록 블록 5와 합쳐 상한 B+8에 맞는다(상한은 그대로).
 7. **스펙 허용 목록 밖의 낡은 문장(손대지 않음, 확인 필요)**: `levelUp.ts` `downLevel` JSDoc의 Precondition 단락(47-48행, "이 토픽에는 런타임 소비자가 없고 … chg_class_main은 Non-goal")과 `docs/specs/up-damage.md:257`("`downLevel` 프로덕션 호출처 없음 … 전직은 이식되지 않았다")도 직업전환 뒤 낡는다. 스펙이 수정을 허용한 줄은 JSDoc 두 줄과 `progression.md` 두 줄뿐이라 이 계획은 건드리지 않는다. 고치려면 스펙 허용 목록과 P-A 기대 삭제 수를 함께 늘려야 한다.
+8. **계획 정정 — 낡은 문장 두 곳 수정(7번 뒤집기)**: 오케스트레이터 지시로 7번의 두 곳도 사실대로 고친다. `levelUp.ts` `downLevel` JSDoc Precondition 단락의 런타임 소비자 문장(두 줄)은 Story 4에서, `docs/specs/up-damage.md`의 "`downLevel` 프로덕션 호출처 없음" 항목(한 줄)은 Story 8에서 고친다. 주석·문서만이고 코드 동작은 바뀌지 않는다. P-A 기대 삭제 수를 `levelUp.ts` 2→4로 늘리고 `up-damage.md` 1을 더했으며, `line-baseline.txt`에 `docs/specs/up-damage.md <B> 0`을 더한다. PR 본문에 명시한다.
