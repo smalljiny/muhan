@@ -314,29 +314,30 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 4: 직업전환 명령을 등록하고 실소켓으로 검증한다
+### [x] Story 4: 직업전환 명령을 등록하고 실소켓으로 검증한다
 - **Type**: tdd
 - **Goal**: `classChange` 묶음이 있을 때만 두 명령을 등록하고 부팅 조립에서 `wiring.trainDeps`를 참조 그대로 실어, 실소켓에서 확정(본인 응답 순서·관찰자 무통지·라이브 반영·저장·재접속), 같은 직업 거부, 취소(확정 없음), 조작 프레임을 확인한다. `downLevel` JSDoc의 호출처 문장을 고친다.
 - **Tasks**:
-  - [ ] T4.1 — Write failing router test for conditional classChange registration
+  - [x] T4.1 — Write failing router test for conditional classChange registration
     - 새 `packages/server/src/ws/router.classChange.test.ts`(`router.forge.test.ts` 모양): 묶음 없으면 `progress:classChangeOpen`·`progress:classChange` 모두 `unknown_type`, 있으면 핸들러로 디스패치. `buildGameCommandDeps`가 싣는 `classChange`가 `wiring.trainDeps`와 `toBe` 동일하고 `announce` 키가 없다(기존 `commandRegistryDeps.test.ts`는 고치지 않는다)
-  - [ ] T4.2 — Register classChange handler in router and command registry deps
+  - [x] T4.2 — Register classChange handler in router and command registry deps
     - `router.ts`: `import { createTrainHandler, type TrainHandlerDeps } from './handlers/train.js'` 줄 바로 뒤 `import { createClassChangeHandler, type ClassChangeHandlerDeps } from './handlers/classChange.js'` 1줄, `  readonly train?: TrainHandlerDeps` 줄 바로 뒤 주석 1줄 + `  readonly classChange?: ClassChangeHandlerDeps`, `registry.set('progress:train', createTrainHandler(deps.train))`를 감싼 블록의 닫는 `  }` 바로 뒤 `if (deps?.classChange !== undefined) { … }` 블록(한 인스턴스를 두 타입에 등록, 5줄)
     - `commandRegistryDeps.ts`: `    train: { ...wiring.trainDeps, announce: createWorldAnnouncer(wiring.castDeps) },` 줄 바로 뒤 `    classChange: wiring.trainDeps,` 1줄. import 없음
-  - [ ] T4.3 — Update downLevel JSDoc to name class change as production caller
+  - [x] T4.3 — Update downLevel JSDoc to name class change as production caller
     - `levelUp.ts`: `   * **현재 프로덕션 호출처는 0건이다** — …`·`   * 고정하며, 호출처가 생기면(전직 등) …` 두 줄을 "프로덕션 호출처는 직업전환(`server/src/progression/classChange.ts` `applyClassChange`)이다 — 직업을 바꾼 뒤 `expToLevel` 아래로 반복 호출해 새 직업 `level_cycle`로 내린다. 사망은 레벨을 유지한다." 취지의 주석 2~3줄로 바꾼다. `downLevel` 본문·다른 줄은 바꾸지 않는다
-  - [ ] T4.4 — Add live-socket integration test for confirm, reject and cancel
+  - [x] T4.4 — Add live-socket integration test for confirm, reject and cancel
     - 새 `packages/server/src/ws/classChangeLiveWorld.integration.test.ts`(`trainUpDmgLiveWorld.integration.test.ts` 모양, `mongoSocketHarness.testutil.ts` 인자 변경 없음)
     - ① 검사(4)·레벨 37·경험치 100,000인 A와 관찰자 B가 방 1015에 있다. A `progress:classChangeOpen` → `progress:classChangeComposing` → A `progress:classChange` → A 소켓 `progress:classChanged` → `character:stats`(레벨 1·경험치 0) 순서. B는 그 뒤 보낸 자기 확인용 명령의 응답을 첫 프레임으로 받는다(관찰 통지·`world:room` 없음). 같은 세션 A `progress:train`이 `이곳은 당신의 수련장이 아닙니다`가 아닌 문구로 거부된다(라이브 반영 — 레벨 1·경험치 0이라 경험 부족). 연결을 닫고 저장 문서 `class 2`·`level 1`·`experience 0` → 재접속 진입 스탯이 같은 값
     - ② 같은 캐릭터를 방 1017(검무관, 직업 4)에 두고 열기 → `error{rule_rejected, '직업전환을 하려면 자신이 수련하는곳에서는 할 수 없습니다.'}`, flush 뒤 저장 문서 불변
     - ③ 열지 않고 바로 `progress:classChange`(조작 프레임)도 게이트를 탄다 — 경험치 99,999 캐릭터는 C6 문구, 문서 불변
     - ④ 취소 흐름(composer가 확정을 보내지 않음): 열기 → composing 뒤 확정 없이 다른 명령을 보내면 정상 처리되고, flush 뒤 저장 문서 불변(서버에 대화 상태 없음)
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/router.classChange.test.ts src/ws/classChangeLiveWorld.integration.test.ts src/ws/commandRegistryDeps.test.ts src/ws/trainUpDmgLiveWorld.integration.test.ts` 통과
-  - [ ] `git diff "$MB" -- packages/server/src/ws/classChangeLiveWorld.integration.test.ts | grep -cE '^\+[^+].*(1015|1017)'`가 2 이상
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/server/src/ws/router.ts packages/server/src/ws/commandRegistryDeps.ts` 모든 행 둘째 열 0, `packages/shared/src/progression/levelUp.ts` 둘째 열 4(계획 정정 8)이고 주석 전용 검사(P-A) 출력 0·exit 1
-  - [ ] P-L·P-N 출력 없음(`router.ts` ≤ B+8, `commandRegistryDeps.ts` ≤ B+2, `levelUp.ts` ≤ B+1, 통합 테스트 < 390), P-F exit 0(`liveWorldWiring.ts`·`liveWorldWiringBundle.ts`·`mongoSocketHarness.testutil.ts`·`save`·`data/world` 포함), P-T 허용 목록 안
-  - [ ] P-Q 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/router.classChange.test.ts src/ws/classChangeLiveWorld.integration.test.ts src/ws/commandRegistryDeps.test.ts src/ws/trainUpDmgLiveWorld.integration.test.ts` 통과
+  - [x] `git diff "$MB" -- packages/server/src/ws/classChangeLiveWorld.integration.test.ts | grep -cE '^\+[^+].*(1015|1017)'`가 2 이상
+  - [x] P-A: `git diff --numstat "$MB" -- packages/server/src/ws/router.ts packages/server/src/ws/commandRegistryDeps.ts` 모든 행 둘째 열 0, `packages/shared/src/progression/levelUp.ts` 둘째 열 4(계획 정정 8)이고 주석 전용 검사(P-A) 출력 0·exit 1
+  - [x] P-L·P-N 출력 없음(`router.ts` ≤ B+8, `commandRegistryDeps.ts` ≤ B+2, `levelUp.ts` ≤ B+1, 통합 테스트 < 390), P-F exit 0(`liveWorldWiring.ts`·`liveWorldWiringBundle.ts`·`mongoSocketHarness.testutil.ts`·`save`·`data/world` 포함), P-T 허용 목록 안
+  - [x] P-Q 통과
+- **Done**: 5033dac4d787cf5b9fae39a5689a8ba950152a4a
 - **Commit**: `feat(server): 직업전환 명령을 등록하고 실소켓 통합 테스트를 더한다`
   ```
   직업전환 묶음이 있을 때만 열기·확정 명령을 라우터에 등록하고 부팅
