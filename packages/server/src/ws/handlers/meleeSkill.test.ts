@@ -18,7 +18,6 @@ import {
 import {
   BLIND,
   CMD_ID,
-  PLAYER_NAME,
   arrange,
   eligible,
   expectExecuted,
@@ -298,15 +297,6 @@ describe('대상 해석 — 몬스터 해석에는 질의 길이 검사가 없�
   it('서수가 몬스터 수를 넘으면 대상 없음', () => {
     const a = arrange({ character: barbarian() })
     expectRejected(a, 'kick', '고블린', NOT_FOUND.kick, 2)
-  })
-
-  // 2a 상태(스펙 §1.3) — 사람 해석은 Story 9가 연다. Story 9가 이 `it` 하나를 지운다.
-  it('2a: 같은 방 사람 이름은 기술별 대상 없음 문구다', () => {
-    for (const skill of SKILLS) {
-      const { character, inventory } = eligible(skill)
-      const a = arrange({ character, inventory })
-      expectRejected(a, skill, PLAYER_NAME, NOT_FOUND[skill])
-    }
   })
 })
 

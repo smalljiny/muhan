@@ -377,11 +377,11 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 8: (2b) 사람 대상 실행 모듈
+### [x] Story 8: (2b) 사람 대상 실행 모듈
 - **Type**: tdd
 - **Goal**: 새 `ws/handlers/meleeSkillPlayer.ts`의 `executePlayerMeleeSkill(deps, prepared)`가 피해자 재조립(`refreshCombatState`)으로 시작해 기술별 실행 순서대로 해제·공격자 재조립·대기 소모·굴림·피해를 하고, 피해자 `skill:meleeReceived` → 관찰자 `skill:meleeObserved` → 생존 되쓰기 또는 PvP 사망(`firePvpDeath` → `notifyPlayerDeath{killerId}`)을 처리한다(G1, D7·D8·D10·D16, OQ6·OQ8).
 - **Tasks**:
-  - [ ] T8.1 — Write failing executor tests for player targets
+  - [x] T8.1 — Write failing executor tests for player targets
     - 새 `ws/handlers/meleeSkillPlayer.test.ts`(fake deps, 스크립트 rng, 사전 단계 통과 준비값):
       - 실행 시작에 피해자 `refreshCombatState` 1회, 결과 없음 → `[...lead, error{internal}]`(대기는 기술 순서상 이미 소모됐을 수 있음).
       - 명중 임계가 재조립된 피해자 `armor`를 쓴다. PvP 증분 0 — 성공 뒤 `nextAttackAt`이 기술 간격 그대로(근접 +3 없음).
@@ -390,17 +390,18 @@ Story 순서의 근거:
       - 사망: 공격자 이벤트 push(반환 `undefined`) → `notifyPlayerDeath`가 `killerId: attackerId`로 호출되고 `firePvpDeath(dead, room, now, attackerId)` 1회. 공격자 재조회 실패(라이브 제거)여도 피해자 사망 처리가 실행된다(격리).
       - 피해자 hp < 1(사망 취소 상태) → 피해·사망 없이 빗맞음(D10).
       - 피해자에게 투명한 공격자 → `attacker: null`(실제로는 해제 뒤라 대상 아님을 주석으로).
-  - [ ] T8.2 — Implement meleeSkillPlayer.ts executor
+  - [x] T8.2 — Implement meleeSkillPlayer.ts executor
     - `attackPlayer.ts`의 구조(`notifyVictimAndObservers`·`finishSurvivedPvp`·`pushAttackerDeathEvents`)를 따르되 파일을 import하지 않고 `writeBackVitals`·`refreshCombatState`·`broadcastToObservers`·`actorRefFor`·`isolateCall`·`notifyPlayerDeath`를 직접 쓴다. 공격자 쪽 해제·재조립·대기 단계는 Story 5와 공유하는 함수로 부른다(필요하면 `meleeSkillCreature.ts`의 공통 단계를 새 `meleeSkillExecCommon.ts`로 옮긴다 — 행위 불변, Story 5 테스트 무변경). 머리 주석에 사망 갈래 push 순서(스펙 §3.2 수신자별 순서표)와 D16을 적는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test`가 exit 0이고 T8.1의 새 케이스가 통과한다
-  - [ ] `grep -nE "killerId: attackerId|killerId: actor" packages/server/src/ws/handlers/meleeSkillPlayer.ts`가 1줄 이상이다
-  - [ ] 사람 대상 혼동 없음 — `grep -nE "applyDebuffToCreature|MBEFUD" packages/server/src/ws/handlers/meleeSkillPlayer.ts`가 exit 1이고 출력이 없다
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다(Story 5·6 테스트 포함)
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 새 파일은 각각 400줄 미만이고, 공통 단계를 옮겼으면 `meleeSkillCreature.ts`도 400 미만이다
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령(`attackPlayer.ts`·`playerDeathNotice.ts`·`refreshCombatState.ts`·`assembleDeathSeams.ts` 포함)이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter server test`가 exit 0이고 T8.1의 새 케이스가 통과한다
+  - [x] `grep -nE "killerId: attackerId|killerId: actor" packages/server/src/ws/handlers/meleeSkillPlayer.ts`가 1줄 이상이다
+  - [x] 사람 대상 혼동 없음 — `grep -nE "applyDebuffToCreature|MBEFUD" packages/server/src/ws/handlers/meleeSkillPlayer.ts`가 exit 1이고 출력이 없다
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다(Story 5·6 테스트 포함)
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 새 파일은 각각 400줄 미만이고, 공통 단계를 옮겼으면 `meleeSkillCreature.ts`도 400 미만이다
+  - [x] 공통 지침의 무변경 파일 diff 0 명령(`attackPlayer.ts`·`playerDeathNotice.ts`·`refreshCombatState.ts`·`assembleDeathSeams.ts` 포함)이 exit 0이고 출력이 없다
+- **Done**: f13e6cb2ff99077006ad27c3d85abb8e602066f0
 - **Commit**: `feat(server): 직업 전투 기술의 사람 대상 실행을 더한다`
   ```
   사람을 지목한 기술이 피해자 전투상태를 다시 세운 뒤 원본 순서대로

@@ -41,23 +41,37 @@ export interface Arranged {
   readonly send: (skill: MeleeSkill, target: string, ordinal?: number) => readonly ServerEvent[]
 }
 
-/** `carry: null`이면 전투상태 미등록(첫 사용). */
+/**
+ * `carry: null`이면 전투상태 미등록(첫 사용). 사람 대상(Story 9)은 `victim`으로 같은 방 사람(기본 `철수`)을 바꾸고
+ * `victimInCombat`으로 그 전투상태를 등록한다. `roomFlags`·`resolveActorFlags`·`resolveCharacterName`은 근접 하네스에 그대로 넘긴다.
+ */
 export function arrange(opts: {
   readonly character: Character
   readonly creatures?: readonly CreatureInstance[]
   readonly inventory?: readonly ObjectInstance[]
   readonly carry?: CombatStateCarry | null
   readonly roomless?: boolean
+  readonly victim?: Character
+  readonly victimInCombat?: boolean
+  readonly roomFlags?: readonly number[]
+  readonly resolveActorFlags?: (characterId: string) => string
+  readonly resolveCharacterName?: (characterId: string) => string | undefined
 }): Arranged {
   const creatures = opts.creatures ?? [tough()]
   const h = setup({
     character: opts.character,
     inventory: opts.inventory ?? [],
     creatures,
-    others: [makeCharacter({ _id: PLAYER_ID, name: PLAYER_NAME })],
+    others: [opts.victim ?? makeCharacter({ _id: PLAYER_ID, name: PLAYER_NAME })],
     ...(opts.carry === null ? {} : { carry: opts.carry ?? CARRY }),
     invisibilityRelease: true,
     ...(opts.roomless === true ? { roomless: true } : {}),
+    ...(opts.victimInCombat === true ? { othersInCombat: true } : {}),
+    ...(opts.roomFlags === undefined ? {} : { roomFlags: opts.roomFlags }),
+    ...(opts.resolveActorFlags === undefined ? {} : { resolveActorFlags: opts.resolveActorFlags }),
+    ...(opts.resolveCharacterName === undefined
+      ? {}
+      : { resolveCharacterName: opts.resolveCharacterName }),
   })
   const handler = createMeleeSkillHandler(h.deps)
   const register = vi.spyOn(h.combatRegistry, 'register')
