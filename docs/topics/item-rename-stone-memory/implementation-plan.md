@@ -381,22 +381,23 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 7: 명명·기억 결과 문구를 표시한다
+### [x] Story 7: 명명·기억 결과 문구를 표시한다
 - **Type**: tdd
 - **Goal**: 이벤트 4개가 스펙 §3.7 표의 원문 문구(두 줄은 공백 하나로 잇고, 관찰 둘째 줄의 붙은 이름은 그대로)로 그려진다.
 - **Tasks**:
-  - [ ] T7.1 — Write failing literal tests for describeRenameRememberEvent
+  - [x] T7.1 — Write failing literal tests for describeRenameRememberEvent
     - 새 `packages/client/src/components/describeRenameRememberEvent.test.ts`: `item:renamed` → `이름 명명 되었습니다.` // command8.c:1096-1098, `item:renameObserved` → `철수님이 자신의 물건에 이름을 명명합니다.` // command8.c:1100, `item:remembered` → `당신은 초인의 돌에 이곳의 장소를 기억시킵니다. 초인의 돌이 갑자기 밝은 빛을 내다 다시 투명해 집니다.` // command8.c:1139-1140, `item:rememberObserved` → `철수님이 초인의 돌에 이곳의 장소를 기억시킵니다. 철수님초인의 돌이 갑자기 밝은 빛을 내다 다시 투명해 집니다.` // command8.c:1137-1138, 그 밖 이벤트 → `undefined`
     - `describeEvent` 경유 결과가 같다
-  - [ ] T7.2 — Implement describeRenameRememberEvent and delegate from describeEvent
+  - [x] T7.2 — Implement describeRenameRememberEvent and delegate from describeEvent
     - 새 `packages/client/src/components/describeRenameRememberEvent.ts`(< 60, `describeForgeEvent.ts` 모양, 문구는 `RENAME_REMEMBER_TEXT`)
     - `describeEvent.ts`: `import { describeForgeEvent } from './describeForgeEvent'` 줄 바로 뒤 import 1줄, `  if (forgeText !== undefined) return forgeText` 줄 바로 뒤 2줄
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/components/describeRenameRememberEvent.test.ts src/components/describeForgeEvent.test.ts` 통과
-  - [ ] `grep -nE '철수님초인의 돌이' packages/client/src/components/describeRenameRememberEvent.test.ts` 출력 1줄 이상(D12 붙은 이름 고정)
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/client/src/components/describeEvent.ts` 첫째 열 3, 둘째 열 0
-  - [ ] P-L·P-N 출력 없음(`describeEvent.ts` ≤ B+3, `describeRenameRememberEvent.ts` < 60), P-F exit 0(`EventLog.tsx`·`inventoryState.ts`·`wsClient.ts` 포함), P-T 허용 목록 안
-  - [ ] P-Q 통과
+  - [x] `pnpm --filter client exec vitest run src/components/describeRenameRememberEvent.test.ts src/components/describeForgeEvent.test.ts` 통과
+  - [x] `grep -nE '철수님초인의 돌이' packages/client/src/components/describeRenameRememberEvent.test.ts` 출력 1줄 이상(D12 붙은 이름 고정)
+  - [x] P-A: `git diff --numstat "$MB" -- packages/client/src/components/describeEvent.ts` 첫째 열 3, 둘째 열 0
+  - [x] P-L·P-N 출력 없음(`describeEvent.ts` ≤ B+3, `describeRenameRememberEvent.ts` < 60), P-F exit 0(`EventLog.tsx`·`inventoryState.ts`·`wsClient.ts` 포함), P-T 허용 목록 안
+  - [x] P-Q 통과
+- **Done**: 2f898a3666c90ef41e3ba82d4f703948f7900f5a
 - **Commit**: `feat(client): 명명·기억 결과와 관찰 통지 문구를 그린다`
   ```
   명명·기억의 본인 결과와 같은 방 관찰자 통지를 원문 문구로 그린다. 한
@@ -415,7 +416,7 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
     - 새 `docs/specs/growth-personal-commands.md`(< 260): 머리말(이슈 #346 전체의 기준 문서, D15), 구성 요소 표(§3.1), 원본 판정 표 N1~N12·M1~M7(원본 줄 번호), 실데이터 요약(§1.1.3, 단 기억된 돌은 정정한 사실대로 6개이고 2527은 방 이름이 `선희방`으로 바뀐 옛 새김 `은 행`이라고 적는다), 와이어 요약(번호 표기 없음), 서버 흐름(§3.3·§3.4), 마킹 순서(§3.5), 입력란·표시 표(§3.6·§3.7), 원본과의 알려진 차이(§3.9), 검증 파일 목록, 유효한 결정(D1~D17 중 유효 항목)
     - `## 후속 자리` 절: §1.3 후속 토픽 표(직업전환·칭호/칭호삭제/묘사·메모·향상, 먼저 정할 점)와 ONAMED 소비처 `교환`(`command10.c:709-712`) 이식 때 ONAMED 거부를 넣는다는 문장
   - [ ] T8.2 — Update transport-protocol.md constant, last bump and command list
-    - 31행 `PROTOCOL_VERSION = 63`(수정 1줄). 기존 33행 #344 "직전 bump(61 → 62)" 문장은 덮어쓰지 않고 머리만 "그 전 bump"로 고쳐 내려 보존하고(수정 1줄), 그 위에 이 토픽의 "직전 bump(62 → 63, 프로토콜 v63)" 문장(명명·기억 명령·이벤트 4종, 파일 `renameRememberCommands.ts`·`renameRememberEvents.ts`, 상세는 `growth-personal-commands.md`)을 1줄 더한다(정정 8)
+    - 31행 상수 값을 63으로(수정 1줄). 기존 33행 #344 "직전 bump(61 → 62)" 문장은 덮어쓰지 않고 머리만 "그 전 bump"로 고쳐 내려 보존하고(수정 1줄), 그 위에 이 토픽의 "직전 bump(62 → 63, 프로토콜 v63)" 문장(명명·기억 명령·이벤트 4종, 파일 `renameRememberCommands.ts`·`renameRememberEvents.ts`, 상세는 `growth-personal-commands.md`)을 1줄 더한다(정정 8)
     - 명령 목록의 `` - `{ type: 'forge:open', … }` `` 줄(현재 153행) 바로 뒤 `item:rename`·`item:remember` 형태·결과 이벤트·응답 순서·기준 문서 링크 1줄(번호 표기 없음)
     - 하단 bump 요약의 `  - 60→61: #345 …` 줄 바로 뒤 `  - NN-1→NN: #346 …` 1줄
   - [ ] T8.3 — Add verb rows and trim the #346 leftover row in command-line-verbs.md
