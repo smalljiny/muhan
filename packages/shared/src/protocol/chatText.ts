@@ -25,6 +25,8 @@ const FORBIDDEN_CHAT_CLASS = `\\p{Cc}${REMOVABLE_CLASS}`
 // ZWNJ·ZWJ — 본문에서는 허용, 이름에서는 금지, 빈 본문 판정에서는 보이지 않는 문자로 센다.
 const JOINER_CLASS = '\\u200C\\u200D'
 const FORBIDDEN_CHAT_RE = new RegExp(`[${FORBIDDEN_CHAT_CLASS}]`, 'u')
+// 지우기 전용(replace만 쓴다 — test()와 섞지 않아 lastIndex 문제가 없다).
+const FORBIDDEN_CHAT_GLOBAL_RE = new RegExp(`[${FORBIDDEN_CHAT_CLASS}]`, 'gu')
 const FORBIDDEN_NAME_RE = new RegExp(`[${FORBIDDEN_CHAT_CLASS}${JOINER_CLASS}]`, 'u')
 // 공백과 ZWNJ·ZWJ만 남은 본문 — 보이는 글자가 없으므로 빈 본문으로 본다.
 const BLANK_BODY_RE = new RegExp(`^[\\s${JOINER_CLASS}]*$`, 'u')
@@ -44,6 +46,14 @@ export function normalizeChatText(text: string): string {
 /** 본문이 본문 금지 집합의 문자를 하나라도 담으면 true. ZWNJ·ZWJ는 담아도 false다. */
 export function containsForbiddenChatChars(text: string): boolean {
   return FORBIDDEN_CHAT_RE.test(text)
+}
+
+/**
+ * 본문 금지 집합의 문자를 지우기만 한다. `normalizeChatText`와 달리 앞뒤 공백을 자르거나
+ * 제어문자 자리를 공백으로 접지 않는다 — 우편 줄 들여쓰기 보존(post-office-mail D7).
+ */
+export function stripForbiddenChatChars(text: string): string {
+  return text.replace(FORBIDDEN_CHAT_GLOBAL_RE, '')
 }
 
 /** 이름이 본문 금지 집합 또는 ZWNJ·ZWJ를 하나라도 담으면 true. */
