@@ -132,6 +132,10 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   // 태워·소각(item-burn-appraise) — 본인 결과·관찰자 통지 모두 비전투 물건 조작이다.
   'item:incinerated': false,
   'item:incinerateObserved': false,
+  // 대장간(smithy-forge-commands) — 허락·결과·관찰 모두 비전투 물건 제작 문구다.
+  'forge:composing': false,
+  'forge:made': false,
+  'forge:observed': false,
   'item:bounced': false,
   // 아이템 사용 소비 결과(v28, #205) — 주문 효과는 magic:cast로 따로 오고, 소비 문구는 비전투 본인 조작 결과다.
   'item:consumed': false,

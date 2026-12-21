@@ -47,7 +47,7 @@
 | `packages/client/src/transport/errorLifetime.ts` | 4 |
 | `packages/client/src/components/combatLogFilter.ts` | 4 |
 | `packages/client/src/transport/errorLifetime.test.ts` | 4 |
-| `packages/client/src/components/combatLogFilter.test.ts` | 4 |
+| `packages/client/src/components/combatLogFilter.test.ts` | 7 |
 | `docs/specs/command-line-verbs.md` | 2 |
 | `docs/specs/transport-protocol.md` | 4 |
 | `docs/specs/save-policy.md` | 1 |

@@ -21,6 +21,7 @@ import { itemIncinerateCommandSchema } from './incinerateCommands.js'
 import { bankCommandSchema } from './bankCommands.js'
 import { prepareCommandSchema, pushCommandSchema, recallCommandSchema } from './movementCommands.js'
 import { goCommandSchema } from './movementCommands.js'
+import { forgeMakeCommandSchema, forgeOpenCommandSchema } from './forgeCommands.js'
 
 // 설정 키 스키마는 accountCommands.ts로 옮겼다 — 기존 import 경로를 지키려고 재노출한다.
 export { optionKeySchema } from './accountCommands.js'
@@ -537,6 +538,9 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   }),
   // 태워·소각 명령(item-burn-appraise §3.2) — 지목 규칙은 incinerateCommands.ts 머리말.
   itemIncinerateCommandSchema,
+  // 대장간 대화 시작·확정(smithy-forge-commands §3.2) — 대화·확정 규칙은 forgeCommands.ts 머리말.
+  forgeOpenCommandSchema,
+  forgeMakeCommandSchema,
   // 넣기 명령 — 소지품의 물건을 컨테이너에 넣는다. 물건은 item:drop과 같은 3형태, 컨테이너는 소지품 id·바닥
   // id·이름(+서수) 중 정확히 하나다. id는 상관 키(선택, 거부 error의 correlationId로 반향).
   z

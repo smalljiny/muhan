@@ -184,6 +184,26 @@ export {
   type ItemIncineratedEvent,
   type ItemIncinerateObservedEvent,
 } from './incinerateEvents.js'
+export {
+  forgeVariantSchema,
+  forgeOpenCommandSchema,
+  forgeMakeCommandSchema,
+  forgeNameProblem,
+  FORGE_TEXT,
+  FORGE_NAME_MIN_BYTES,
+  FORGE_NAME_MAX_BYTES,
+  type ForgeVariant,
+  type ForgeOpenCommand,
+  type ForgeMakeCommand,
+} from './forgeCommands.js'
+export {
+  forgeComposingEventSchema,
+  forgeMadeEventSchema,
+  forgeObservedEventSchema,
+  type ForgeComposingEvent,
+  type ForgeMadeEvent,
+  type ForgeObservedEvent,
+} from './forgeEvents.js'
 export { appraiseTraitSchema, appraiseResultSchema } from './appraiseEvents.js'
 export type { AppraiseTrait, AppraiseResult } from './appraiseEvents.js'
 export {
