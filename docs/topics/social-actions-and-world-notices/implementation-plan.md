@@ -294,28 +294,29 @@ Story 순서의 근거:
 
 > **분할 경계** — 여기까지가 2a `social-actions`(G1~G3)다. 리뷰에서 분할이 결정되면 Story 11의 감정표현 몫(T11.1의 감정표현 절, T11.2, T11.3, T11.6의 감정표현 용어)을 이 뒤 별도 커밋으로 2a에 붙이고, Story 7~10과 Story 11 나머지를 2b `world-notices`로 옮긴다. 2b는 2a 병합 뒤 develop에서 시작하며 Story 7에서 `PROTOCOL_VERSION`을 그때의 develop + 1로 다시 올린다.
 
-### [ ] Story 7: chat:notice 와이어와 공지 문구
+### [x] Story 7: chat:notice 와이어와 공지 문구
 - **Type**: tdd
 - **Goal**: `chat:notice`(`arrived`·`departed`·`died`·`levelUp`·`prestige` 판별 union)를 shared에 두고, 클라이언트 분류표에 행을 더하며 `describeSocialEvent`가 원문 공지 문구를 그린다(G4 와이어, D10·D19).
 - **Tasks**:
-  - [ ] T7.1 — Write failing schema tests for chat:notice kinds
+  - [x] T7.1 — Write failing schema tests for chat:notice kinds
     - 새 `protocol/chatNotice.test.ts`: 다섯 kind 통과(`died.killer`의 `null`·`{kind:'creature', name}`·`{kind:'player', name: null}`·`{kind:'player', name: '철수'}`), `levelsGained: 0` 거부, `level: 0` 거부, `characterClass: 13`·`-1` 거부, 모르는 kind 거부, `creature` 처치자 `name: null` 거부, 이름 금지 문자 거부, `serverEventSchema`가 `chat:notice`를 받는다.
-  - [ ] T7.2 — Add chatNoticeEventSchema to chatEvents and register it
+  - [x] T7.2 — Add chatNoticeEventSchema to chatEvents and register it
     - `chatEvents.ts`: `chatNoticeEventSchema = z.strictObject({ type: z.literal('chat:notice'), notice: z.discriminatedUnion('kind', [...]) })` — kind 판별 union을 `notice` 안에 두어 토픽 4가 kind를 더할 때 바깥 variant를 늘리지 않는다. 필드는 스펙 §3.2 표대로, 이름은 `characterNameSchema`, 몬스터 이름은 금지 문자 refine + `CHAT_TARGET_MAX`.
     - `events.ts`: 채팅 블록 끝에 한 줄. `index.ts`: export 한 이름. `version.ts`·버전 테스트는 바꾸지 않는다(같은 PR).
-  - [ ] T7.3 — Classify chat:notice in client event tables
+  - [x] T7.3 — Classify chat:notice in client event tables
     - `errorLifetime.ts`: `'chat:acted': false,` 바로 뒤에 `'chat:notice': false,`. `combatLogFilter.ts`: 같은 자리 한 줄.
-  - [ ] T7.4 — Write failing tests and implement notice texts in describeSocialEvent
+  - [x] T7.4 — Write failing tests and implement notice texts in describeSocialEvent
     - `describeSocialEvent.test.ts`에 공지 표(다섯 kind, 일곱 문구): `### 전사 철수님이 들어오셨습니다.`(`classLabel` 사용, 직업 코드 표 두 개 이상), `### 철수님이 나가셨습니다.`, `### 애석하게도 철수님이 죽었습니다.`, `### 애석하게도 철수님이 고블린에게 죽었습니다.`, `### 애석하게도 철수님이 영희에게 죽었습니다.`(플레이어 처치자 "님" 없음), 처치자 null 플레이어 → `누군가에게`, `### 철수님이 12레벨로 올랐습니다!`, `### 철수님이 12레벨로 3단계 올랐습니다!`, `### 철수님께서 초인이 되셨습니다!!`.
     - `describeSocialEvent.ts`에 `chat:notice` 갈래, `describeChatEvent.ts`에 `case 'chat:notice'` 위임 한 줄.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared test`·`pnpm --filter client test`가 exit 0이고 T7.1·T7.4의 새 케이스가 통과한다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다(재증가 없음)
-  - [ ] `git diff --exit-code --name-only HEAD~1 -- packages/shared/src/protocol/version.ts packages/shared/src/protocol/version.test.ts packages/shared/src/protocol/index.test.ts`가 exit 0이고 출력이 없다(이 Story는 번호를 바꾸지 않는다)
-  - [ ] `pnpm --filter shared build` 뒤 세 패키지 `type-check`·`lint`가 exit 0이고 `pnpm --filter server test`가 exit 0이다
-  - [ ] 줄 수 기준 `events.ts` ≤ B + 2, `errorLifetime.ts` ≤ B + 6, `combatLogFilter.ts` ≤ B + 4, `chatEvents.ts` < 400
-  - [ ] 기존 테스트 파일 무변경 — Story 보고서의 변경 테스트 파일 목록이 새 파일 `chatNotice.test.ts`와 Story 5에서 만든 `describeSocialEvent.test.ts`뿐이다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령(`plugin.ts` 포함)이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter shared test`·`pnpm --filter client test`가 exit 0이고 T7.1·T7.4의 새 케이스가 통과한다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다(재증가 없음)
+  - [x] `git diff --exit-code --name-only HEAD~1 -- packages/shared/src/protocol/version.ts packages/shared/src/protocol/version.test.ts packages/shared/src/protocol/index.test.ts`가 exit 0이고 출력이 없다(이 Story는 번호를 바꾸지 않는다)
+  - [x] `pnpm --filter shared build` 뒤 세 패키지 `type-check`·`lint`가 exit 0이고 `pnpm --filter server test`가 exit 0이다
+  - [x] 줄 수 기준 `events.ts` ≤ B + 2, `errorLifetime.ts` ≤ B + 6, `combatLogFilter.ts` ≤ B + 4, `chatEvents.ts` < 400
+  - [x] 기존 테스트 파일 무변경 — Story 보고서의 변경 테스트 파일 목록이 새 파일 `chatNotice.test.ts`와 Story 5에서 만든 `describeSocialEvent.test.ts`뿐이다
+  - [x] 공통 지침의 동결 파일 diff 0 명령(`plugin.ts` 포함)이 exit 0이고 출력이 없다
+- **Done**: 4d5454c0ce2db7a319944bf6a875cabf7f4c31f9
 - **Commit**: `feat(shared): 전 서버 공지 chat:notice 와이어와 문구를 더한다`
   ```
   입장·퇴장·사망·레벨 상승·초인 승급 공지를 kind 판별 union 하나로 싣는

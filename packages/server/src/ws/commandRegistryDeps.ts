@@ -14,6 +14,7 @@ import { createMoveDeps } from './moveWiring.js'
 import { assemblePrepareDeps, assemblePushDeps, assembleRecallDeps } from './movementCommandDeps.js'
 import { assembleQuitDeps, assembleSaveDeps } from './accountCommandDeps.js'
 import { assembleSelfBuffDeps } from './selfBuffDeps.js'
+import { createWorldAnnouncer } from './worldNotice.js'
 
 /** 명령 deps 조립이 읽는 라이브 월드 묶음 필드. */
 export type CommandDepsWiring = Pick<
@@ -73,7 +74,7 @@ export function buildGameCommandDeps(
     },
     social: assembleSocialChatDeps(wiring.castDeps, resolveConnection),
     move: createMoveDeps(wiring.moveDeps, wiring.attackDeps),
-    train: wiring.trainDeps,
+    train: { ...wiring.trainDeps, announce: createWorldAnnouncer(wiring.castDeps) },
     study: wiring.studyDeps,
     teach: assembleTeachDeps(wiring.castDeps),
     attack: wiring.attackDeps,

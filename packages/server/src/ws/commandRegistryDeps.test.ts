@@ -73,7 +73,10 @@ describe('buildGameCommandDeps', () => {
     expect(deps?.chat?.releaseStealth).toBe(wiring.releaseStealth)
     expect(deps?.chat?.resolveActorFlags).toBe(wiring.castDeps.resolveActorFlags)
     expectMoveFromWiring(deps?.move)
-    expect(deps?.train).toBe(wiring.trainDeps)
+    expect({ ...deps?.train, announce: typeof deps?.train?.announce }).toEqual({
+      ...wiring.trainDeps,
+      announce: 'function',
+    })
     expect(deps?.study).toBe(wiring.studyDeps)
     expect(deps?.attack).toBe(wiring.attackDeps)
     expect(deps?.cast).toBe(wiring.castDeps)
