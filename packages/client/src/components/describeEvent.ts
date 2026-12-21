@@ -157,6 +157,7 @@ import { describeAliasEvent } from './describeAliasEvent'
 import { describeBankEvent } from './describeBankEvent'
 import { describeDoorEvent } from './describeDoorEvent'
 import { describeEquipEvent } from './describeEquipEvent'
+import { describeIncinerateEvent } from './describeIncinerateEvent'
 import { describeInfoEvent } from './describeInfoEvent'
 import { describeItemEvent } from './describeItemEvent'
 import { describeGiveEvent } from './describeGiveEvent'
@@ -248,6 +249,8 @@ export function describeEvent(
   if (giveText !== undefined) return giveText
   const equipText = describeEquipEvent(event)
   if (equipText !== undefined) return equipText
+  const incinerateText = describeIncinerateEvent(event)
+  if (incinerateText !== undefined) return incinerateText
   const doorText = describeDoorEvent(event)
   if (doorText !== undefined) return doorText
   const shopText = describeShopEvent(event)

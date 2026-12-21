@@ -16,9 +16,11 @@
 // `실제 시간: {YYYY-MM-DD HH:mm:ss}.`(:327). 원문의 ctime·`(PST)` 대신 사용자 시간대 24시간제로 쓴다(스펙 §3.2, 계획 P4).
 // look(봐) 결과와 관찰 통지 info:observed는 describeLookEvent에 위임한다(info-look-target 계획 P2).
 // 건강(health)·정보(info) 결과는 describeStatusSheet에 위임한다(status-health-info-commands 스펙 §3.4).
+// 감정(appraise) 결과는 describeAppraise에 위임한다(item-burn-appraise 스펙 §3.5).
 import type { ServerEvent } from 'shared/protocol'
 
 import { describeLookEvent } from './describeLookEvent'
+import { describeAppraise } from './describeAppraise'
 import { describeHealth, describeInfoSheet } from './describeStatusSheet'
 import { describeWho, describeWhois } from './describeWhoEvent'
 
@@ -86,6 +88,7 @@ export function describeInfoEvent(
   if (event.type === 'info:observed') return describeLookEvent(event, selfCharacterId)
   if (event.type !== 'info:result') return undefined
   if (event.action === 'compare') return describeCompare(event)
+  if (event.action === 'appraise') return describeAppraise(event)
   if (event.action === 'status') return describeStatus(event)
   if (event.action === 'time') return describeTime(event)
   if (event.action === 'look') return describeLookEvent(event, selfCharacterId)

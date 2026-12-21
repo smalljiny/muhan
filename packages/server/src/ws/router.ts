@@ -41,6 +41,8 @@ import { createDoorHandler } from './handlers/doorCommand.js'
 import type { DoorHandlerDeps } from './doorDeps.js'
 import { createShopHandler } from './handlers/shopCommand.js'
 import type { ShopHandlerDeps } from './shopDeps.js'
+import { createIncinerateHandler } from './handlers/incinerate.js'
+import type { IncinerateHandlerDeps } from './incinerateDeps.js'
 import { createBankHandler } from './handlers/bankCommand.js'
 import type { BankHandlerDeps } from './bankDeps.js'
 import { createMailHandler } from './handlers/mail.js'
@@ -157,6 +159,8 @@ export interface GameCommandDeps {
   readonly door?: DoorHandlerDeps
   /** 상점 명령 묶음 — 품목·사·팔아·가치·수리(item:shop 하나에 action으로 가른다)가 쓴다. */
   readonly shop?: ShopHandlerDeps
+  /** 태워 명령 묶음(#343) — 태워·소각(item:incinerate)이 쓴다. */
+  readonly incinerate?: IncinerateHandlerDeps
   /** 은행 명령 묶음 — 잔액·입금·출금·보관물·받아(item:bank 하나에 action으로 가른다)가 쓴다. 은행 입력이 있을 때만 실린다. */
   readonly bank?: BankHandlerDeps
   /** 몬스터 상점 명령 묶음(#277) — 선택·구입(item:merchant 하나에 action으로 가른다)이 쓴다. */
@@ -296,6 +300,9 @@ export function createCommandRegistry(
   }
   if (deps?.shop !== undefined) {
     registry.set('item:shop', createShopHandler(deps.shop))
+  }
+  if (deps?.incinerate !== undefined) {
+    registry.set('item:incinerate', createIncinerateHandler(deps.incinerate))
   }
   if (deps?.bank !== undefined) {
     registry.set('item:bank', createBankHandler(deps.bank))

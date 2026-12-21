@@ -43,6 +43,8 @@ export const ONSHAT = 41
 export const OMARRI = 45
 /** 이벤트 아이템 — OEVENT. */
 export const OEVENT = 46
+/** 소각 불가 — ONOBUN(mtype.h:524 `can not burn`). 태워 거부(command2.c:1724), class 무관. */
+export const ONOBUN = 48
 /** 착용 유지(wield held) — OWHELD. */
 export const OWHELD = 49
 /** 개인 귀속(personal bound) — ONEWEV(신규 이벤트 귀속). */
