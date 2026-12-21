@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { SPELL_CATALOG } from '../magic/catalog.js'
+import { aliasEntrySchema, ALIAS_MAX_COUNT } from '../protocol/aliasCommands.js'
 
 /**
  * buffs 엔트리 하나의 형태 — 주문번호별 만료 타이머. until은 statusEffects와 동일한 절대-틱
@@ -204,6 +205,9 @@ export const characterSchema = z.strictObject({
   noTells: z.boolean().optional(),
   noBroadcast: z.boolean().optional(),
   noCheer: z.boolean().optional(),
+  // 줄임말(선택) — 원본 `alias/<이름>` 별도 파일 대신 캐릭터 문서의 순서 있는 필드. 키 부재 = 빈 목록,
+  // 모두 지우면 키 삭제가 아니라 `[]` 대입이다(hidden D3 선례).
+  aliases: z.array(aliasEntrySchema).max(ALIAS_MAX_COUNT).optional(),
   // 마지막 접속 틱(선택) — 오라클 lasttime[LT_HOURS].ltime. 스냅샷마다 찍고 hydrate 보정에 쓴다.
   lastSeenTick: z.int().min(0).optional(),
 })

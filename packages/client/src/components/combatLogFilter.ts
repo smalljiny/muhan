@@ -133,6 +133,7 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'character:stats': false,
   // 본인 설정 목록·해제 결과 — 비전투 본인 조작 결과라 이벤트 로그에 남는다(world:hid 선례, #198).
   'character:options': false,
+  'alias:table': false,
   'character:optionCleared': false,
   // 본인 설정 결과·작별·저장 완료 — 비전투 본인 조작 결과라 이벤트 로그에 남는다(account-environment-commands).
   'character:optionSet': false,

@@ -153,6 +153,7 @@ import {
 import { describeBuffCast, describeBuffObserved, describeBuffReceived } from './buffMessages'
 import { describeChatEvent } from './describeChatEvent'
 import { describeAccountEvent } from './describeAccountEvent'
+import { describeAliasEvent } from './describeAliasEvent'
 import { describeBankEvent } from './describeBankEvent'
 import { describeDoorEvent } from './describeDoorEvent'
 import { describeEquipEvent } from './describeEquipEvent'
@@ -225,6 +226,8 @@ export function describeEvent(
   if (accountText !== undefined) return accountText
   const skillText = describeSkillEvent(event)
   if (skillText !== undefined) return skillText
+  const aliasText = describeAliasEvent(event)
+  if (aliasText !== undefined) return aliasText
   if (event.type === 'progress:trained') {
     return describeProgressTrained(event)
   }

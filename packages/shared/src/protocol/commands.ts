@@ -12,6 +12,7 @@ import { chatActionCommandSchema, chatMessageCommandSchema } from './chatCommand
 import { chatGlobalCommandSchema, chatIgnoreCommandSchema } from './chatCommands.js'
 import { chatReplyCommandSchema, chatTellCommandSchema } from './chatCommands.js'
 import { meleeSkillCommandSchema, selfBuffCommandSchema } from './skillCommands.js'
+import * as aliasCommands from './aliasCommands.js'
 import { bankCommandSchema } from './bankCommands.js'
 import { prepareCommandSchema, pushCommandSchema, recallCommandSchema } from './movementCommands.js'
 
@@ -659,9 +660,13 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   clearOptionCommandSchema,
   quitCommandSchema,
   saveCommandSchema,
+  // 줄임말 목록·설정·삭제 명령(command-aliases D4) — 규칙은 aliasCommands.ts 머리말이 담당한다.
+  aliasCommands.aliasListCommandSchema,
+  aliasCommands.aliasDefineCommandSchema,
+  aliasCommands.aliasDeleteCommandSchema,
   // 자기 강화 기술 명령(v48, class-self-buff-skills D14) — 규칙은 skillCommands.ts 머리말이 담당한다.
   selfBuffCommandSchema,
-  // 직업 전투 기술 명령(v50, melee-attack-skills D2) — 규칙은 skillCommands.ts 머리말이 담당한다.
+  // 직업 전투 기술 명령(v51, melee-attack-skills D2) — 규칙은 skillCommands.ts 머리말이 담당한다.
   meleeSkillCommandSchema,
   // 은행 명령(v42, bank-command-wiring D2) — action 판별 유니온, 규칙은 bankCommands.ts 머리말이 담당한다.
   bankCommandSchema,

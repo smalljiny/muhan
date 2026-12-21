@@ -39,6 +39,7 @@ const PRESERVE_WHITESPACE = { whiteSpace: 'pre-wrap' } as const
 // 개행·정렬 공백을 보존하는 행의 이벤트 타입.
 const MULTILINE_EVENT_TYPES: ReadonlySet<ServerEvent['type']> = new Set([
   'character:options',
+  'alias:table',
   'shop:list',
   'merchant:list',
   'info:result',

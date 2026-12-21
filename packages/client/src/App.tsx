@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'r
 import type { ItemUseVerb } from 'shared'
 
 import { interpretCommandLine } from './commandLine/interpretCommandLine'
+import { useCommandQueue } from './commandLine/useCommandQueue'
 import { ActionBar } from './components/ActionBar'
 import { CastForm } from './components/CastForm'
 import { CharacterList } from './components/CharacterList'
@@ -84,7 +85,7 @@ export function App({ socketFactory }: AppProps = {}) {
   }, [client])
 
   // 명령 입력란 한 줄 — 아이템 명령이면 구조화 명령, 로컬 거부면 오류 배너, 그 밖은 원문 debug:echo(#264 G4).
-  const submitCommandLine = useCallback(
+  const runCommandLine = useCallback(
     (text: string) => {
       const result = interpretCommandLine(text)
       switch (result.kind) {
@@ -101,6 +102,16 @@ export function App({ socketFactory }: AppProps = {}) {
     },
     [client],
   )
+  // 입력란 제출만 명령 대기열을 거친다 — 줄임말이면 조각을 첫 조각 즉시·이후 100ms 간격으로 넘기고(D12),
+  // 연결 ready·진입 단계를 벗어나면 남은 줄을 버린다. 행동 막대·방 패널·말 입력란은 거치지 않는다.
+  const queueActive =
+    snapshot.status === 'ready' &&
+    (snapshot.session.phase === 'entered' || snapshot.session.phase === 'resumed')
+  const submitCommandLine = useCommandQueue({
+    aliases: snapshot.aliases,
+    active: queueActive,
+    run: runCommandLine,
+  })
   const reconnect = useCallback(() => client.reconnect(), [client])
   const selectCharacter = useCallback(
     (characterId: string) => client.selectCharacter(characterId),

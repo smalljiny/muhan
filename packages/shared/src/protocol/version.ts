@@ -19,9 +19,13 @@
  * emote를 뺀다(하위 비호환). 감정표현 명령 chat:action(40개 정규 동사 허용 목록)과 시점별 결과 이벤트
  * chat:acted, 전 서버 공지 이벤트 chat:notice(입장·퇴장·사망·레벨 상승·초인 승급)를 신설한다.
  *
- * 50 — melee-attack-skills: 직업 전투 기술(기습·교란·맹공·차기) 명령 skill:melee 하나와 본인 결과·사람 피해자·
+ * 50 — command-aliases: 줄임말 목록·설정·삭제 명령(alias:list·alias:define·alias:delete)과 줄임말 표 이벤트
+ * alias:table. 병합 직전 develop 값(49) + 1이며, develop이 다시 앞서면 develop을 병합한 뒤 develop + 1로 다시
+ * 매긴다(D5).
+ *
+ * 51 — melee-attack-skills: 직업 전투 기술(기습·교란·맹공·차기) 명령 skill:melee 하나와 본인 결과·사람 피해자·
  * 관찰자 이벤트(skill:meleeResult·skill:meleeReceived·skill:meleeObserved), world:unveiled cause 'skill'을
- * 더한다. 병합 직전 develop 값(49) + 1이며, develop이 다시 앞서면 develop을 병합한 뒤 develop + 1로 다시
+ * 더한다. 병합 직전 develop 값(50) + 1이며, develop이 다시 앞서면 develop을 병합한 뒤 develop + 1로 다시
  * 매긴다(D15).
  */
-export const PROTOCOL_VERSION = 50
+export const PROTOCOL_VERSION = 51
