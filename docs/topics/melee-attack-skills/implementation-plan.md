@@ -171,34 +171,35 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 3: 기술 규칙표·단계 순서표와 차기 대기 슬롯
+### [x] Story 3: 기술 규칙표·단계 순서표와 차기 대기 슬롯
 - **Type**: tdd
 - **Goal**: 새 `combat/meleeSkillRules.ts`에 기술별 거부·문구 상수, 사전 단계 순서표 `MELEE_SKILL_STEPS`, 기술용 PvP 규칙표 `SKILL_PVP_RULES`를 데이터로 두고, `PlayerCombatState.nextKickAt?`(LT_KICK)을 더해 재조립 carry로 넘기며, `quitGate.ts` 주석을 고친다(G1, D3·D7·D17, OQ8).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for step order and reject texts
+  - [x] T3.1 — Write failing tests for step order and reject texts
     - 새 `combat/meleeSkillRules.test.ts`:
       - 사전 단계 순서표(행마다 `line`, 리터럴 배열): 기습 `['class','blind','weapon','wait','target','fighting','pvp','munkil','charm2']`(`command7.c:352-427`), 교란 `['class','target','pvp','wait']`(`command8.c:361-420`, 인자 없음은 클라이언트), 맹공 `['blind','class','target','fighting','pvp','wait']`(`:499-573`), 차기 `['blind','class','target','pvp','wait']`(`:1169-1238`). 규칙: 교란에 `blind` 없음, 교란·차기에 `fighting` 없음, `munkil`·`charm2`는 기습만.
       - 대상 질의 규칙: 차기만 EUC-KR 2바이트 미만 허용(`:1184-1197`), 나머지는 2바이트 미만 미해석.
       - 거부 문구 표(리터럴, 원본 줄): 클래스 3종(`command7.c:354` "도둑과 자객만 사용할 수 있는 기술입니다.", `command8.c:363` "권법가와 검사만 쓸수 있는 기술입니다.", `:1176` "권법가만 쓸수 있는 기술입니다."), 실명·인자 없음 4종, 무기(`command7.c:363`), 대상 없음 3종, 이미 적대(기습 "싸울 수 없습니다"·맹공 "싸우는 중입니다", MMALES 대명사 그/그녀), MUNKIL·MMGONL·MENONL 문구(기술별), 매혹2(`command7.c:425`), 플레이어 매혹 3종(§1.1.3). 대명사 행은 남성·여성 두 행씩.
       - `SKILL_PVP_RULES`: 네 기술 모두 `noKill` "이 방에서는 싸울 수 없습니다.", `defenderGood` "그 사용자는 선해서 보호받고 있습니다.", `attackerGood` 기습 "…다른 사람을 공격할 수 없습니다." / 그 외 "…다른 사용자를 공격할 수 없습니다.", `alignmentLevelCap` 없음, `lowLevelGuard: false`, `cooldownIncrement: 0`(D7).
       - `checkPvpGate(input, SKILL_PVP_RULES.kick)`에 공격자 level 200·선함 → `attackerGood` 거부(레벨 128 조건 없음 — 근접은 통과).
-  - [ ] T3.2 — Implement meleeSkillRules.ts with texts, step table, and PvP rules
+  - [x] T3.2 — Implement meleeSkillRules.ts with texts, step table, and PvP rules
     - `type MeleeSkillStep`, `MELEE_SKILL_STEPS: Record<MeleeSkill, readonly MeleeSkillStep[]>`, `MELEE_SKILL_TEXT: Record<MeleeSkill, …>`(대명사 문구는 `(male: boolean) => string`, 이름 문구는 `(name: string) => string`, 조사는 `을(를)`·`이(가)` 병기), `SKILL_PVP_RULES: Record<MeleeSkill, PvpRules>`. `pvp.ts`는 바꾸지 않는다(타입 `PvpRules`만 import). 각 문구 위에 `// command8.c:<줄>` 주석.
-  - [ ] T3.3 — Write failing tests for nextKickAt carry across reassembly
+  - [x] T3.3 — Write failing tests for nextKickAt carry across reassembly
     - 새 `combat/assemblePlayerCombatState.kick.test.ts`: 최초 조립 결과에 `nextKickAt` 키 없음(부재 = 0), 등록 상태 `nextKickAt: 105`를 `toCarry` → 재조립하면 105 유지, `nextKickAt` 없는 상태의 `toCarry` 결과에 `nextKickAt` 키가 없음(`Object.keys`로 7개 단언), `nextAttackAt` 변경이 `nextKickAt`을 바꾸지 않음.
-  - [ ] T3.4 — Add optional nextKickAt to combat state and carry
+  - [x] T3.4 — Add optional nextKickAt to combat state and carry
     - `playerState.ts`: `nextKickAt?: number` — 원본 LT_KICK, 부재 = 0, 저장하지 않음, `nextCastAt`과 같은 가변 carve-out 주석. `createPlayerCombatState` 초기값에는 넣지 않는다(기존 리터럴 무변경).
     - `assemblePlayerCombatState.ts`: `CombatStateCarry`의 `Pick`에 `'nextKickAt'`, `toCarry`에 `...(state.nextKickAt !== undefined && { nextKickAt: state.nextKickAt })`(부재면 키를 만들지 않는다), 7필드 주석을 "가변 필드"로 고친다.
     - `world/quitGate.ts`: OQ1 대조 주석의 미이식 writer 목록에 기습·교란·맹공이 `nextAttackAt` writer임을 한 줄로 더한다(주석만).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test`가 exit 0이고 T3.1·T3.3의 새 케이스가 통과한다
-  - [ ] 원본 대조 — `grep -cE "line: 'command[78]\.c:[0-9]+'" packages/server/src/combat/meleeSkillRules.test.ts`가 15 이상이고, `grep -cE "도둑과 자객만 사용할 수 있는 기술입니다\.|권법가만 쓸수 있는 기술입니다\.|이 방에서는 싸울 수 없습니다\." packages/server/src/combat/meleeSkillRules.test.ts`가 3 이상이다
-  - [ ] `pvp.ts` 무변경 — 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
-  - [ ] `quitGate.ts`는 주석만 — `git diff -U0 HEAD -- packages/server/src/world/quitGate.ts | grep -E '^[-+][^-+]' | grep -vE '^[-+]\s*(\*|//)'`가 exit 1이고 출력이 없다
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다(`PlayerCombatState`·`CombatStateCarry` 리터럴을 쓰는 기존 테스트가 수정 없이 통과)
-  - [ ] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 줄 수 기준 `playerState.ts` ≤ B + 12, `assemblePlayerCombatState.ts` ≤ B + 6, `quitGate.ts` ≤ B + 2, `combat/meleeSkillRules.ts` < 200
+  - [x] `pnpm --filter server test`가 exit 0이고 T3.1·T3.3의 새 케이스가 통과한다
+  - [x] 원본 대조 — `grep -cE "line: 'command[78]\.c:[0-9]+'" packages/server/src/combat/meleeSkillRules.test.ts`가 15 이상이고, `grep -cE "도둑과 자객만 사용할 수 있는 기술입니다\.|권법가만 쓸수 있는 기술입니다\.|이 방에서는 싸울 수 없습니다\." packages/server/src/combat/meleeSkillRules.test.ts`가 3 이상이다
+  - [x] `pvp.ts` 무변경 — 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `quitGate.ts`는 주석만 — `git diff -U0 HEAD -- packages/server/src/world/quitGate.ts | grep -E '^[-+][^-+]' | grep -vE '^[-+]\s*(\*|//)'`가 exit 1이고 출력이 없다
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다(`PlayerCombatState`·`CombatStateCarry` 리터럴을 쓰는 기존 테스트가 수정 없이 통과)
+  - [x] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 줄 수 기준 `playerState.ts` ≤ B + 12, `assemblePlayerCombatState.ts` ≤ B + 6, `quitGate.ts` ≤ B + 2, `combat/meleeSkillRules.ts` < 200
+- **Done**: dcf28fe8de35ac7b9b2e178c1c2c5c6b592a795d
 - **Commit**: `feat(server): 직업 전투 기술 규칙표와 차기 대기 슬롯을 더한다`
   ```
   네 기술의 사전 판정 순서, 거부·결과 문구, 기술용 PvP 규칙표(안전지대

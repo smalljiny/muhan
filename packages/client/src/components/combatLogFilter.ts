@@ -1,7 +1,8 @@
 // 전투 로그 판별 — 수신 이벤트가 전투 로그 패널 대상인지 가리는 순수 함수(스펙 G5).
-// - 대상은 전투·주문 24타입(combat:attacked·combat:round·combat:observed·combat:aggro·combat:flee·
+// - 대상은 전투·주문 27타입(combat:attacked·combat:round·combat:observed·combat:aggro·combat:flee·
 //   combat:upDmgResult·combat:upDmgObserved·combat:upDmgExpired·skill:selfBuffResult·
-//   skill:selfBuffObserved·skill:selfBuffExpired·combat:pvpAttacked·combat:pvpReceived·
+//   skill:selfBuffObserved·skill:selfBuffExpired·skill:meleeResult·skill:meleeReceived·
+//   skill:meleeObserved·combat:pvpAttacked·combat:pvpReceived·
 //   combat:pvpObserved·magic:cast·magic:received·magic:observed·magic:debuffObserved·magic:buffReceived·
 //   magic:buffObserved·magic:pvpReceived·magic:pvpObserved·magic:debuffReceived·world:unveiled)이다.
 //   나머지는 이벤트 로그에 남는다.
@@ -32,6 +33,9 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'skill:selfBuffResult': true,
   'skill:selfBuffObserved': true,
   'skill:selfBuffExpired': true,
+  'skill:meleeResult': true,
+  'skill:meleeReceived': true,
+  'skill:meleeObserved': true,
   // 본인 사람 대상 공격 결과.
   'combat:pvpAttacked': true,
   // 다른 플레이어가 나를 친 피격.

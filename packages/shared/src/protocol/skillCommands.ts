@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { targetOrdinalPayloadSchema } from './payloads.js'
 
 /**
  * 직업 기술 명령 와이어(class-self-buff-skills 스펙 §3.2·G6). commands.ts가 상한에 가까워
@@ -7,6 +8,9 @@ import { z } from 'zod'
  * - `skill:selfBuff` — 원본 `활보법`·`신원법`·`기공집결`·`살기충전`·`참선`(command9.c haste·pray·power·
  *   accurate·meditate). skill 값은 원본 함수 이름이고 클라이언트 동사 표의 handler 값과 같다. 잠력격발은
  *   `combat:upDmg`에 남는다(비목표).
+ * - `skill:melee` — 원본 `기습`·`교란`·`맹공`·`차기`(command7.c backstab, command8.c circle·bash·kick,
+ *   melee-attack-skills D2). 대상 필수이고 target·ordinal은 targetOrdinalPayloadSchema를 spread한다
+ *   (`progress:teach` 선례). instanceId 지목은 두지 않는다(D14). 사람·몬스터 대상 판정은 서버가 한다.
  *
  * 결과는 상관 키 없는 상태 이벤트(skillEvents.ts)이고, 거부만 error{rule_rejected}가 id를 correlationId로
  * 반향한다. `skill:` 네임스페이스는 직업 기술용이며, 후속 직업 기술 토픽(토픽 2·3)이 이 파일에 명령을 얹는다.
@@ -25,5 +29,18 @@ export const selfBuffSkillSchema = z.enum(['haste', 'pray', 'power', 'accurate',
 export const selfBuffCommandSchema = z.strictObject({
   type: z.literal('skill:selfBuff'),
   skill: selfBuffSkillSchema,
+  id: z.string().optional(),
+})
+
+/**
+ * 직업 전투 기술 키 — server `MELEE_SKILLS`(combat/meleeSkill.ts)와 같은 순서의 리터럴 목록이다. 같은
+ * 배열임은 server combat/meleeSkill.wire.test.ts가 고정한다. skillEvents.ts가 이 스키마를 가져다 쓴다.
+ */
+export const meleeSkillSchema = z.enum(['backstab', 'circle', 'bash', 'kick'])
+
+export const meleeSkillCommandSchema = z.strictObject({
+  type: z.literal('skill:melee'),
+  skill: meleeSkillSchema,
+  ...targetOrdinalPayloadSchema.shape,
   id: z.string().optional(),
 })

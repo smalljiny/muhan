@@ -145,6 +145,8 @@ export const unveilCauseSchema = z.enum([
   'fear',
   'silence',
   'attack',
+  // 직업 전투 기술(기습·교란·맹공·차기) — 근접 공격과 달리 "드러납니다" 시제다(melee-attack-skills D9).
+  'skill',
 ])
 
 /**
@@ -526,6 +528,10 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   skillEvents.selfBuffResultEventSchema,
   skillEvents.selfBuffObservedEventSchema,
   skillEvents.selfBuffExpiredEventSchema,
+  // 직업 전투 기술 본인 결과·사람 피해자·관찰자 통지(v50, melee-attack-skills D15) — 규칙은 skillEvents.ts 머리말.
+  skillEvents.meleeSkillResultEventSchema,
+  skillEvents.meleeSkillReceivedEventSchema,
+  skillEvents.meleeSkillObservedEventSchema,
   // 몬스터 상점 선택 목록·본인 구입 결과·관찰자 통지(v34, monster-shop-purchase D3) — 수신 범위는
   // merchantEvents.ts 머리말이 담당한다.
   merchantListEventSchema,

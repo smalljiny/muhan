@@ -91,11 +91,19 @@ export {
   type SocialActionVerb,
   type SocialActionGroup,
 } from './socialActions.js'
-export { selfBuffSkillSchema, selfBuffCommandSchema } from './skillCommands.js'
+export {
+  selfBuffSkillSchema,
+  selfBuffCommandSchema,
+  meleeSkillSchema,
+  meleeSkillCommandSchema,
+} from './skillCommands.js'
 export {
   selfBuffResultEventSchema,
   selfBuffObservedEventSchema,
   selfBuffExpiredEventSchema,
+  meleeSkillResultEventSchema,
+  meleeSkillReceivedEventSchema,
+  meleeSkillObservedEventSchema,
 } from './skillEvents.js'
 export { bankCommandSchema, type BankCommand } from './bankCommands.js'
 export {

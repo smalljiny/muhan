@@ -32,7 +32,7 @@ const EFFECTS = [
 
 const NON_LIGHT = EFFECTS.filter((effect) => effect !== 'light')
 
-const CAUSES = ['offensive', 'befuddle', 'blind', 'fear', 'silence', 'attack'] as const
+const CAUSES = ['offensive', 'befuddle', 'blind', 'fear', 'silence', 'attack', 'skill'] as const
 
 const ACTOR = { characterId: 'c1', name: '무한' }
 const PLAYER = { kind: 'player', name: '조력자' }
@@ -78,7 +78,7 @@ describe('buffEffectKindSchema·unveilCauseSchema', () => {
     expect([...buffEffectKindSchema.options].sort()).toEqual([...EFFECTS].sort())
   })
 
-  it('투명 해제 원인은 6종이다', () => {
+  it('투명 해제 원인은 7종이다', () => {
     expect([...unveilCauseSchema.options].sort()).toEqual([...CAUSES].sort())
   })
 
