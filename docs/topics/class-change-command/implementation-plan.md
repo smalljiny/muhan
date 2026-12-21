@@ -414,22 +414,23 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 7: 직업전환 확인 질문과 결과 문구를 표시한다
+### [x] Story 7: 직업전환 확인 질문과 결과 문구를 표시한다
 - **Type**: tdd
 - **Goal**: 두 이벤트가 스펙 §3.7 표의 원문 문구(확인 질문 두 줄은 공백 하나로 잇고 프롬프트 끝 `: `는 버림)로 그려진다.
 - **Tasks**:
-  - [ ] T7.1 — Write failing literal tests for describeClassChangeEvent
+  - [x] T7.1 — Write failing literal tests for describeClassChangeEvent
     - 새 `packages/client/src/components/describeClassChangeEvent.test.ts`: `progress:classChangeComposing` → `직업전환을 하려면 경험치 10만이 필요합니다. 정말로 직업전환을 하시겠습니까?(예/아니오)` // command7.c:1181-1187, `progress:classChanged` → `당신의 직업이 전환되었습니다.` // command7.c:1168, 그 밖 이벤트 → `undefined`
     - `describeEvent` 경유 결과가 같다
-  - [ ] T7.2 — Implement describeClassChangeEvent and delegate from describeEvent
+  - [x] T7.2 — Implement describeClassChangeEvent and delegate from describeEvent
     - 새 `packages/client/src/components/describeClassChangeEvent.ts`(< 40, `describeForgeEvent.ts` 모양, 문구는 `CLASS_CHANGE_TEXT`)
     - `describeEvent.ts`: `import { describeAccountEvent } from './describeAccountEvent'` 줄 바로 뒤 import 1줄, `progress:trained` 분기 블록(`    return describeProgressTrained(event)` 다음 닫는 `  }`) 바로 뒤 2줄
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/components/describeClassChangeEvent.test.ts src/components/describeForgeEvent.test.ts` 통과
-  - [ ] `git diff "$MB" -- packages/client/src/components/describeClassChangeEvent.test.ts | grep -nE '^\+[^+].*필요합니다\. 정말로 직업전환을 하시겠습니까\?\(예/아니오\)'` 출력 1줄 이상
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/client/src/components/describeEvent.ts` 첫째 열 3, 둘째 열 0
-  - [ ] P-L·P-N 출력 없음(`describeEvent.ts` ≤ B+3, `describeClassChangeEvent.ts` < 40), P-F exit 0(`EventLog.tsx`·`wsClient.ts` 포함), P-T 허용 목록 안
-  - [ ] P-Q 통과
+  - [x] `pnpm --filter client exec vitest run src/components/describeClassChangeEvent.test.ts src/components/describeForgeEvent.test.ts` 통과
+  - [x] `git diff "$MB" -- packages/client/src/components/describeClassChangeEvent.test.ts | grep -nE '^\+[^+].*필요합니다\. 정말로 직업전환을 하시겠습니까\?\(예/아니오\)'` 출력 1줄 이상
+  - [x] P-A: `git diff --numstat "$MB" -- packages/client/src/components/describeEvent.ts` 첫째 열 3, 둘째 열 0
+  - [x] P-L·P-N 출력 없음(`describeEvent.ts` ≤ B+3, `describeClassChangeEvent.ts` < 40), P-F exit 0(`EventLog.tsx`·`wsClient.ts` 포함), P-T 허용 목록 안
+  - [x] P-Q 통과
+- **Done**: db885febce38d70c9f27751226da4163b3e6f15f
 - **Commit**: `feat(client): 직업전환 확인 질문과 결과 문구를 그린다`
   ```
   확인 질문 이벤트는 원문 두 줄을 공백 하나로 이어 한 행으로, 결과
