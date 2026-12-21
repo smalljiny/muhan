@@ -9,6 +9,8 @@
 // 문구 표는 기술 키별 Record라 기술이 늘면 누락이 컴파일 오류로 드러난다.
 import type { SelfBuffSkill, ServerEvent } from 'shared'
 
+import { describeMeleeSkillEvent } from './describeMeleeSkillEvent'
+
 interface SelfBuffTexts {
   /** 성공 본인 문구 — 원문 줄 단위. */
   readonly succeeded: readonly string[]
@@ -74,6 +76,10 @@ export function describeSkillEvent(event: ServerEvent): string | undefined {
     }
     case 'skill:selfBuffExpired':
       return SELF_BUFF_TEXTS[event.skill].expired
+    case 'skill:meleeResult':
+    case 'skill:meleeReceived':
+    case 'skill:meleeObserved':
+      return describeMeleeSkillEvent(event)
     default:
       return undefined
   }

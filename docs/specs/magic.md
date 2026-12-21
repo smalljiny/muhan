@@ -354,7 +354,7 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 
   | 효과 | 쓰는 값 | 소비처 |
   |------|--------|--------|
-  | `befuddle` | `flags \|= MBEFUD`, `befuddledUntil = now + dur` | 몬스터 근접 피해 `/3`, autonomic 만료 |
+  | `befuddle` | `flags \|= MBEFUD`, `befuddledUntil = now + dur` | 몬스터 근접 피해 `/3`, autonomic 만료. 교란·맹공(직업 전투 기술)도 같은 필드를 쓴다([class-skills.md](class-skills.md)) |
   | `charm` | `flags \|= MCHARM`, `charmedUntil = now + dur`, 시전자 `charmList`에 몬스터 이름 추가(CAST·SCROLL·WAND) | 그 시전자를 표적으로 한 몬스터의 시전·근접 억제([combat](combat.md) §MMAGIC 분기), autonomic 만료 |
   | `fear`·`silence`·`blind` | `flags \|= MFEARS`·`MSILNC`·`MBLIND` | 없음(오라클도 읽는 곳이 없다) |
   | `drainExp` | `experience = (experience ?? 0) - expLoss` (핸들러가 `MIN(loss, exp)`로 잘라 0 미만이 되지 않는다) | 처치 경험치 분배 |

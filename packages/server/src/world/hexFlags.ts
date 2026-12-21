@@ -81,6 +81,10 @@ export const MSILNC = 48
 export const MBLIND = 49
 /** 매혹 불가 — MNOCHA(mtype.h:473 "Monster cannot be charmed"). charm 완전 반탄 조건(magic8.c:751). */
 export const MNOCHA = 62
+/** 언데드 — MUNDED(mtype.h:425 "Undead"). 교란 성공률 감산 `5 + circle(대상)*2`(command8.c:432). */
+export const MUNDED = 14
+/** 교란 불가 — MNOCIR(mtype.h:455 "Monster cannot be circled"). 교란 성공률 1(command8.c:435). */
+export const MNOCIR = 44
 /** 선한 플레이어 공격형(성향 alg=-1). */
 export const MGAGGR = 39
 /** 악한 플레이어 공격형(성향 alg=1). */
