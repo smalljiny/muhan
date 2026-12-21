@@ -2,6 +2,7 @@ import type { LiveWorldBinding } from './liveWorldBinding.js'
 import type { LiveWorldWiring } from './liveWorldWiring.js'
 import { assembleItemUseDeps } from './itemUseDeps.js'
 import { assembleDoorDeps } from './doorDeps.js'
+import { assembleGiveDeps } from './giveDeps.js'
 import { assembleShopDeps } from './shopDeps.js'
 import { assembleBankDeps, type BankWiringInputs } from './bankDeps.js'
 import { assembleMerchantDeps } from './merchantDeps.js'
@@ -94,6 +95,7 @@ export function buildGameCommandDeps(
       wiring.readCooldowns,
     ),
     door: assembleDoorDeps(wiring.castDeps, wiring.itemDeps, wiring.pickCooldowns),
+    give: assembleGiveDeps(wiring.castDeps, wiring.itemDeps),
     shop: assembleShopDeps(wiring.castDeps, wiring.itemDeps, wiring.resolveRoomById),
     ...(bankInputs === undefined
       ? {}

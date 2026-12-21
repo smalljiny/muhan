@@ -149,6 +149,20 @@ export {
   type BankResultEvent,
 } from './bankEvents.js'
 export {
+  itemGiveCommandSchema,
+  itemGiveGoldCommandSchema,
+  type ItemGiveCommand,
+  type ItemGiveGoldCommand,
+} from './giveCommands.js'
+export {
+  itemGivenEventSchema,
+  itemReceivedEventSchema,
+  itemGiveObservedEventSchema,
+  type ItemGivenEvent,
+  type ItemReceivedEvent,
+  type ItemGiveObservedEvent,
+} from './giveEvents.js'
+export {
   merchantListEventSchema,
   merchantResultEventSchema,
   merchantObservedEventSchema,

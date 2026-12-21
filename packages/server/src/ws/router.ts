@@ -31,6 +31,9 @@ import { createDrinkHandler } from './handlers/itemUseDrink.js'
 import { createReadHandler } from './handlers/itemUseRead.js'
 import { createZapHandler } from './handlers/itemUseZap.js'
 import { createUseHandler, type UseEquipHandlers } from './handlers/itemUse.js'
+import { createGiveHandler } from './handlers/give.js'
+import { createGiveGoldHandler } from './handlers/giveGold.js'
+import type { GiveHandlerDeps } from './giveDeps.js'
 import { createInventoryHandler, type InventoryHandlerDeps } from './handlers/inventory.js'
 import { createFleeHandler, type FleeHandlerDeps } from './handlers/flee.js'
 import { createHideHandler, type HideHandlerDeps } from './handlers/hide.js'
@@ -158,6 +161,8 @@ export interface GameCommandDeps {
   readonly bank?: BankHandlerDeps
   /** 몬스터 상점 명령 묶음(#277) — 선택·구입(item:merchant 하나에 action으로 가른다)이 쓴다. */
   readonly merchant?: MerchantHandlerDeps
+  /** 줘 명령 묶음(#343) — 물건 주기(item:give)·금화 주기(item:giveGold)가 쓴다. */
+  readonly give?: GiveHandlerDeps
   /** 정보 명령 묶음 — 비교·상태·시간(info:query 하나에 action으로 가른다)이 쓴다. 조회만 한다. */
   readonly info?: InfoHandlerDeps
   readonly upDmg?: UpDmgHandlerDeps
@@ -297,6 +302,10 @@ export function createCommandRegistry(
   }
   if (deps?.merchant !== undefined) {
     registry.set('item:merchant', createMerchantHandler(deps.merchant))
+  }
+  if (deps?.give !== undefined) {
+    registry.set('item:give', createGiveHandler(deps.give))
+    registry.set('item:giveGold', createGiveGoldHandler(deps.give))
   }
   if (deps?.info !== undefined) {
     registry.set('info:query', createInfoHandler(deps.info))

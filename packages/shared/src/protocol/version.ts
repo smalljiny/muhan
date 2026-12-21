@@ -48,5 +48,8 @@
  * 56 — status-health-info-commands: info:query에 action health·info를, info:result에 건강·정보 결과 둘을
  * 더한다. 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(55) + 1이며, develop이 앞서면
  * develop + 1로 다시 매긴다(D10).
+ *
+ * 57 — item-give-command: 줘 명령 item:give·item:giveGold와 이벤트 item:given·item:received·item:giveObserved.
+ * 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(56) + 1이며, 앞서면 다시 매긴다(D14).
  */
-export const PROTOCOL_VERSION = 56
+export const PROTOCOL_VERSION = 57
