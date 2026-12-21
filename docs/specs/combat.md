@@ -688,6 +688,7 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
   in-place로 갱신하고, 레지스트리는 그 참조를 들고 있다.
 - `nextAttackAt`은 몬스터의 `nextActionAt`과 다른 별도 필드(플레이어 세션 액터 타이머)다.
 - `nextKickAt?`(차기 LT_KICK, 선택·부재 = 0)은 `nextAttackAt`과 독립인 별도 슬롯이다. 저장하지 않고 `toCarry`로 재조립을 넘긴다([class-skills.md](class-skills.md) "대기 슬롯").
+- `nextTurnAt?`(대기 공유 기술 LT_TURNS, 선택·부재 = 0)은 혈도봉쇄·독살포·방혼술·흡성대법이 공유하는 슬롯이다. 저장하지 않고 `toCarry`로 재조립을 넘기며 `nextAttackAt`은 `max`로만 갱신한다([class-skills.md](class-skills.md) "직업 대기 공유 기술").
 - `nextCastAt`(#122)은 재시전 대기시간 타이머다. 시전 핸들러가 `hit`·`self`·`restored`(지원 주문 성공, #228) 뒤 등록 상태에 쓰고, 근접 `nextAttackAt`과 독립이며 저장하지 않는다(재부팅·세션 종료 시 0).
 - **전투 중 대상 회복(#228 D14)**: 지원 주문의 대상이 전투 중이면 HP·MP의 진실은 등록된 전투상태다. `applySupportEffect`는 등록 전투상태가 있으면 그 `hpCurrent`·`mpCurrent`를 기준으로 회복을 계산하고(상한은 문서의 class·level로 `resolveHpMax`·`resolveMpMax`), 전투상태 값을 in-place로 갱신한 뒤 `applyVitals`로 문서에도 쓴다. 등록 전투상태가 없으면 문서 값이 기준이다. 문서만 바꾸면 다음 재조립(`toCarry`)에서 전투상태 값이 문서를 덮어써 회복이 사라지기 때문이다. 이어서 `refreshCombatState`가 flags를 재합성하며 갱신된 HP·MP를 이어받는다.
 

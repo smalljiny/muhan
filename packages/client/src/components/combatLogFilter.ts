@@ -5,6 +5,7 @@
 //   skill:meleeObserved·combat:pvpAttacked·combat:pvpReceived·
 //   combat:pvpObserved·magic:cast·magic:received·magic:observed·magic:debuffObserved·magic:buffReceived·
 //   magic:buffObserved·magic:pvpReceived·magic:pvpObserved·magic:debuffReceived·world:unveiled)이다.
+//   대기 공유 기술 skill:turnCooldownResult·skill:turnCooldownObserved도 대상이다(turn-cooldown-skills).
 //   나머지는 이벤트 로그에 남는다.
 // - 분류표를 Record<ServerEvent['type'], boolean>으로 선언해, shared 프로토콜에 이벤트 타입이 추가되면
 //   분류하지 않은 키가 컴파일 오류로 드러나게 한다(errorLifetime.ts 선례).
@@ -36,6 +37,8 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'skill:meleeResult': true,
   'skill:meleeReceived': true,
   'skill:meleeObserved': true,
+  'skill:turnCooldownResult': true,
+  'skill:turnCooldownObserved': true,
   // 본인 사람 대상 공격 결과.
   'combat:pvpAttacked': true,
   // 다른 플레이어가 나를 친 피격.

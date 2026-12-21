@@ -149,6 +149,8 @@ export const unveilCauseSchema = z.enum([
   'attack',
   // 직업 전투 기술(기습·교란·맹공·차기) — 근접 공격과 달리 "드러납니다" 시제다(melee-attack-skills D9).
   'skill',
+  // 직업 대기 공유 기술(혈도봉쇄·독살포·방혼술·흡성대법) — "나타나기 시작합니다" 문구다(turn-cooldown-skills D11).
+  'turnCooldown',
 ])
 
 /**
@@ -536,6 +538,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   skillEvents.meleeSkillResultEventSchema,
   skillEvents.meleeSkillReceivedEventSchema,
   skillEvents.meleeSkillObservedEventSchema,
+  skillEvents.turnCooldownSkillResultEventSchema,
+  skillEvents.turnCooldownSkillObservedEventSchema,
   // 몬스터 상점 선택 목록·본인 구입 결과·관찰자 통지(v34, monster-shop-purchase D3) — 수신 범위는
   // merchantEvents.ts 머리말이 담당한다.
   merchantListEventSchema,

@@ -91,6 +91,12 @@ export type PlayerCombatState = {
    */
   nextKickAt?: number
   /**
+   * LT_TURNS 대기(mtype.h:176) — 혈도봉쇄·독살포·방혼술·흡성대법 네 기술이 공유하는 슬롯이다(간격 20/15/30/30초).
+   * 부재 = 0(즉시 가능)이라 최초 조립은 키를 두지 않는다. `nextKickAt`과 같이 **영속하지 않고** 재조립 시
+   * `toCarry`가 이어받는다(turn-cooldown-skills D8).
+   */
+  nextTurnAt?: number
+  /**
    * 매혹 목록 — 이 플레이어가 이혼대법으로 매혹한 몬스터 이름들(원본 `extr->charm`, magic8.c charm()의
    * `add_charm_crt`). 몬스터 라운드가 "그 몬스터를 매혹한 사람"인지 판정하는 데 쓴다.
    *

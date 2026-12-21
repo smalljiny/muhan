@@ -44,3 +44,22 @@ export const meleeSkillCommandSchema = z.strictObject({
   ...targetOrdinalPayloadSchema.shape,
   id: z.string().optional(),
 })
+
+/**
+ * 직업 대기 공유 기술 키(turn-cooldown-skills D2) — 원본 `혈도봉쇄`·`독살포`(command7.c magic_stop·
+ * poison_mon)와 `방혼술`·`흡성대법`(magic3.c turn·absorb). 네 기술은 대기 슬롯 LT_TURNS를 공유한다.
+ * server `TURN_COOLDOWN_SKILLS`(combat/turnCooldownSkill.ts)와 같은 배열임은 server
+ * combat/turnCooldownSkill.wire.test.ts가 고정한다. skillEvents.ts가 이 스키마를 가져다 쓴다.
+ */
+export const turnCooldownSkillSchema = z.enum(['magic_stop', 'poison_mon', 'turn', 'absorb'])
+
+/**
+ * `skill:turnCooldown` — 대상은 몬스터뿐이고 필수다. target·ordinal은 targetOrdinalPayloadSchema를
+ * spread하고 instanceId 지목은 두지 않는다(D12, 근접 기술 D14 선례).
+ */
+export const turnCooldownSkillCommandSchema = z.strictObject({
+  type: z.literal('skill:turnCooldown'),
+  skill: turnCooldownSkillSchema,
+  ...targetOrdinalPayloadSchema.shape,
+  id: z.string().optional(),
+})
