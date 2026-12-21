@@ -169,43 +169,44 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 2: 명명·기억 와이어 명령과 이벤트를 추가하고 프로토콜 번호를 올린다
+### [x] Story 2: 명명·기억 와이어 명령과 이벤트를 추가하고 프로토콜 번호를 올린다
 - **Type**: tdd
 - **Goal**: `item:rename`·`item:remember` 명령과 이벤트 4개, 원문 문구 표 `RENAME_REMEMBER_TEXT`를 새 파일 두 개에 두고 union·export·`PROTOCOL_VERSION`(BASE_V + 1)을 등록하며, 클라이언트의 `Record<ServerEvent['type'], …>` 분류 표 두 개와 그 테스트를 같은 커밋에서 갱신해 type-check를 통과시킨다.
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for rename and remember command schemas
+  - [x] T2.1 — Write failing tests for rename and remember command schemas
     - 새 `packages/shared/src/protocol/renameRememberCommands.test.ts`: `item:rename{target, name}`·`{target, ordinal:2, name, id}` 통과, `name: ''` 통과(D6), 폭 79 통과·80 거부(ASCII 79자/80자, 한글 39자 + ASCII 1자/한글 40자), `name`에 ZWJ·U+200E·`\n` 있으면 거부, 괄호·색 코드 `{빨` 통과(D5), `name` 누락 거부, `ordinal` 0·100 거부, 빈 `target` 거부, 알 수 없는 키 거부. `item:remember{target}`·`{target, ordinal, id}` 통과, `name` 키 거부(strict). 두 정상 프레임이 `clientCommandSchema.safeParse` 성공
     - `RENAME_REMEMBER_TEXT` 원문 단언(P-R): 사용법 두 개(`어떤 물건을 무슨 이름으로 바꾸고 싶으세요? <물건> [#] <이름> 명명` // command8.c:1036-1040, `무엇에 이곳의 위치를 기억시키실껀가요? <물건> [#] <이름> 기억` // command8.c:1114-1118), `그런 물건은 없어요.`, `명명 할수 있는 물건이 아닙니다.`, `광장에선 기억을 시킬 수 없습니다.`, `그것은 이미 어떤 장소를 기억하고 있습니다.`, `이름 명명 되었습니다.`, 기억 본인 두 줄, 관찰 문구 고정 부분
-  - [ ] T2.2 — Implement renameRememberCommands.ts with ITEM_RENAME_MAX_BYTES
+  - [x] T2.2 — Implement renameRememberCommands.ts with ITEM_RENAME_MAX_BYTES
     - 새 `packages/shared/src/protocol/renameRememberCommands.ts`(< 110): `ITEM_RENAME_MAX_BYTES = 79`(D7), `RENAME_REMEMBER_TEXT`(as const), `itemRenameCommandSchema`(`...targetOrdinalPayloadSchema.shape`, `name: z.string().max(ITEM_RENAME_MAX_BYTES, { abort: true }).refine(n => legacyByteWidth(n) <= ITEM_RENAME_MAX_BYTES && !containsForbiddenNameChars(n))` — UTF-16 길이 ≤ 폭이라 `max`가 먼저 거대 입력을 끊는다), `itemRememberCommandSchema`, 타입 2개
     - 머리말: 응답 경계(거부는 `error{rule_rejected}`, 결과는 상관 키 없는 상태 이벤트), 서수·이름은 입력란이 원문에서 다시 읽음(D4), 저장 스키마는 바꾸지 않음(D2·D5)
-  - [ ] T2.3 — Add fast-check property for rename name acceptance rule
+  - [x] T2.3 — Add fast-check property for rename name acceptance rule
     - 새 `packages/shared/src/protocol/renameRememberCommands.property.test.ts`: 임의 유니코드 문자열 `name`(유효 `target`)에 대해 `itemRenameCommandSchema`가 `legacyByteWidth(name) ≤ 79 ∧ ¬containsForbiddenNameChars(name)`일 때만 통과
-  - [ ] T2.4 — Write failing tests for four rename and remember event schemas
+  - [x] T2.4 — Write failing tests for four rename and remember event schemas
     - 새 `packages/shared/src/protocol/renameRememberEvents.test.ts`: `item:renamed{}`·`item:remembered{}` 통과·추가 키 거부·`correlationId` 거부, `item:renameObserved{actor}`·`item:rememberObserved{actor}`는 `actor` occupantRef(빈 이름 거부), 네 정상 견본이 `serverEventSchema.safeParse` 성공
-  - [ ] T2.5 — Implement renameRememberEvents.ts with four state event schemas
+  - [x] T2.5 — Implement renameRememberEvents.ts with four state event schemas
     - 새 `packages/shared/src/protocol/renameRememberEvents.ts`(< 70): `forgeEvents.ts` 모양(`actor: z.strictObject(occupantRefShape)`), 머리말에 응답 순서(본인 `inventory:updated` → 결과, 관찰자는 본인 반환 전, 빈 이름은 무응답)
-  - [ ] T2.6 — Register rename and remember schemas in protocol barrels
+  - [x] T2.6 — Register rename and remember schemas in protocol barrels
     - `commands.ts`: import `import { forgeMakeCommandSchema, forgeOpenCommandSchema } from './forgeCommands.js'` 줄 바로 뒤 1줄, union `  forgeMakeCommandSchema,` 줄 바로 뒤 주석 1줄 + 2줄
     - `events.ts`: import `import * as forgeEvents from './forgeEvents.js'` 줄 바로 뒤 1줄, union `  forgeEvents.forgeObservedEventSchema,` 줄 바로 뒤 주석 1줄 + 4줄
     - `index.ts`: `} from './forgeEvents.js'` 줄 바로 뒤에 명령 export 블록, 이벤트 export 블록, `export { stripForbiddenNameChars } from './chatText.js'` 1줄(클라이언트가 `shared/protocol`에서 가져오도록, 기존 `chatText.js` export 블록은 고치지 않는다)
-  - [ ] T2.7 — Bump PROTOCOL_VERSION to BASE_V + 1 with history entry
+  - [x] T2.7 — Bump PROTOCOL_VERSION to BASE_V + 1 with history entry
     - `version.ts`: 상수 1줄 수정, 61 항목 뒤 빈 줄 + 이력 항목(`NN — item-rename-stone-memory: 명명·기억 명령 item:rename·item:remember와 이벤트 item:renamed·item:renameObserved·item:remembered·item:rememberObserved. 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(BASE_V) + 1이며, 앞서면 다시 매긴다(D13).`)
     - `version.test.ts` 5·6행, `index.test.ts` 97행 번호 수정
-  - [ ] T2.8 — Add four event rows to client classification tables and tests
+  - [x] T2.8 — Add four event rows to client classification tables and tests
     - `errorLifetime.ts` `CLEARS_TRANSIENT_ERROR`: `  'forge:observed': false,` 줄 바로 뒤 주석 1줄 + `'item:renamed': true`·`'item:renameObserved': false`·`'item:remembered': true`·`'item:rememberObserved': false`
     - `combatLogFilter.ts` `COMBAT_LOG_TYPES`: `  'forge:observed': false,` 줄 바로 뒤 주석 1줄 + 4행 모두 false
     - `errorLifetime.test.ts`: `CLEARING_TYPES`의 `  'forge:made',` 바로 뒤 2행, `NON_CLEARING_TYPES`의 `  'forge:observed',` 바로 뒤 2행(P-L 산정)
     - `combatLogFilter.test.ts`: `EXPECTED`의 `  'forge:observed': false,` 바로 뒤 주석 1줄 + 4행, `FIXTURES`의 `  'forge:observed': { … },` 견본 바로 뒤 와이어 유효 견본 4개(`actor: { characterId: 'c2', name: '개발전사' }`)
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/renameRememberCommands.test.ts src/protocol/renameRememberCommands.property.test.ts src/protocol/renameRememberEvents.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과
-  - [ ] `pnpm --filter client exec vitest run src/transport/errorLifetime.test.ts src/components/combatLogFilter.test.ts` 통과(키 집합 비교·FIXTURES 스키마 통과 포함)
-  - [ ] `grep -nE 'PROTOCOL_VERSION = ' packages/shared/src/protocol/version.ts`의 값이 P-V의 BASE_V + 1
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts packages/shared/src/protocol/index.ts packages/client/src/transport/errorLifetime.ts packages/client/src/components/combatLogFilter.ts packages/client/src/transport/errorLifetime.test.ts packages/client/src/components/combatLogFilter.test.ts`의 모든 행 둘째 열 0, `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1
-  - [ ] P-L 상한 검사 출력 없음(`errorLifetime.test.ts` ≤ B+4, `combatLogFilter.test.ts` ≤ B+15 포함), P-N 출력 없음(`renameRememberCommands.ts` < 110, `renameRememberEvents.ts` < 70)
-  - [ ] P-F exit 0(`payloads.ts`·`occupantRef.ts`·`legacyByteWidth.ts` 포함), P-T 허용 목록 안
-  - [ ] P-G 번호 표기 검사가 출력 0, exit 1
-  - [ ] P-Q 통과
+  - [x] `pnpm --filter shared exec vitest run src/protocol/renameRememberCommands.test.ts src/protocol/renameRememberCommands.property.test.ts src/protocol/renameRememberEvents.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과
+  - [x] `pnpm --filter client exec vitest run src/transport/errorLifetime.test.ts src/components/combatLogFilter.test.ts` 통과(키 집합 비교·FIXTURES 스키마 통과 포함)
+  - [x] `grep -nE 'PROTOCOL_VERSION = ' packages/shared/src/protocol/version.ts`의 값이 P-V의 BASE_V + 1
+  - [x] P-A: `git diff --numstat "$MB" -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts packages/shared/src/protocol/index.ts packages/client/src/transport/errorLifetime.ts packages/client/src/components/combatLogFilter.ts packages/client/src/transport/errorLifetime.test.ts packages/client/src/components/combatLogFilter.test.ts`의 모든 행 둘째 열 0, `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1
+  - [x] P-L 상한 검사 출력 없음(`errorLifetime.test.ts` ≤ B+4, `combatLogFilter.test.ts` ≤ B+15 포함), P-N 출력 없음(`renameRememberCommands.ts` < 110, `renameRememberEvents.ts` < 70)
+  - [x] P-F exit 0(`payloads.ts`·`occupantRef.ts`·`legacyByteWidth.ts` 포함), P-T 허용 목록 안
+  - [x] P-G 번호 표기 검사가 출력 0, exit 1
+  - [x] P-Q 통과
+- **Done**: 6485f4b04cb6449030df291555aea496dd85866b
 - **Commit**: `feat(shared): 명명·기억 와이어 명령과 이벤트를 더한다`
   ```
   item:rename·item:remember 명령과 본인·관찰자 상태 이벤트 네 개, 원문 문구
@@ -220,7 +221,7 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
 
 ### [ ] Story 3: 명명·기억 원본 판정과 물건 새김 순수 규칙을 추가한다
 - **Type**: tdd
-- **Goal**: 새 `items/renameRemember.ts`가 비트·값 상수와 `judgeRename`·`renameObject`·`judgeRemember`·`rememberRoom`을 원본 판정 순서대로 두고, 원본 줄 번호 표 테스트와 실데이터 테스트(OCNAME 템플릿 14개, 값 1001 템플릿, 광장, 사물함의 기억된 돌 5개)로 고정한다.
+- **Goal**: 새 `items/renameRemember.ts`가 비트·값 상수와 `judgeRename`·`renameObject`·`judgeRemember`·`rememberRoom`을 원본 판정 순서대로 두고, 원본 줄 번호 표 테스트와 실데이터 테스트(OCNAME 템플릿 14개, 값 1001 템플릿, 광장, 보관함의 기억된 돌 6개)로 고정한다.
 - **Tasks**:
   - [ ] T3.1 — Write failing source-table tests for judgeRename and renameObject
     - 새 `packages/server/src/items/renameRemember.test.ts`(P-R 규약): 상수 `OCNAME === 43`·`ONAMED === 47`(mtype.h:519·523), `STONE_BLANK_VALUE === 1001`, `PLAZA_ROOM_ID === 1001`
@@ -237,11 +238,11 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
     - OCNAME 템플릿 id 목록이 정확히 `[531, 599, 600, 850, 905, 906, 907, 908, 909, 910, 911, 912, 913, 914]`(14개), ONAMED 템플릿 0개
     - `value === 1001` 템플릿이 640 하나이고 keys `['초인','돌']`
     - 방 1001이 있고 이름이 `광장`
-    - 방 `items`를 `contains`까지 재귀로 훑어 `value !== 1001`이고 `description`이 `의 광경이 어른거립니다.`로 끝나는 돌을 모은다 → 5개. 각각 `rememberRoom(빈 돌, graph.get(stone.value))`의 `value`·`description`·`keys`와 같다(예: 3630 갈림길, 2527 `은 행`)
+    - 방 `items`를 `contains`까지 재귀로 훑어 `value !== 1001`이고 `description`이 `의 광경이 어른거립니다.`로 끝나는 돌을 모은다 → 6개(3200 사물함 3630 갈림길·8102 라작의 방, 3217 황금보관함 3173 감옥 안 ×3, 3446 신발장 2527 `은 행`). 현재 방 이름과 일치하는 5개(3630·8102·3173 ×3)는 각각 `rememberRoom(빈 돌, graph.get(stone.value))`의 `value`·`description`·`keys`와 같다. 2527은 방 이름이 `선희방`으로 바뀐 옛 새김이라 형식만 대조한다(`description === keys[1] + '의 광경이 어른거립니다.'`, `keys[1] === '은 행'`, `value === 2527`) — 실데이터 사실 정정(hub 승인, 계획 정정 목록 7)
 - **Completion Criteria**:
   - [ ] `pnpm --filter server exec vitest run src/items/renameRemember.test.ts src/items/renameRemember.realData.test.ts` 통과
   - [ ] `grep -cE '// command8\.c:(1073|1086|1093|1095|1127|1132|1142)' packages/server/src/items/renameRemember.test.ts`가 7 이상
-  - [ ] 실데이터 테스트가 기억된 돌 개수 5를 단언한다(`grep -nE 'toHaveLength\(5\)|toBe\(5\)' packages/server/src/items/renameRemember.realData.test.ts` 출력 1줄 이상)
+  - [ ] 실데이터 테스트가 기억된 돌 6개와 현재 방 이름과 일치하는 5개를 단언한다(`grep -nE 'toHaveLength\(5\)|toBe\(5\)' packages/server/src/items/renameRemember.realData.test.ts`와 `grep -nE 'toHaveLength\(6\)|toBe\(6\)' packages/server/src/items/renameRemember.realData.test.ts` 출력이 각각 1줄 이상)
   - [ ] P-L·P-N 출력 없음(`renameRemember.ts` < 170, 테스트 < 350·< 150), P-F exit 0(`hexFlags.ts`·`items/flags.ts`·`get.ts`·`recall.ts`·`data/world` 포함), P-T 허용 목록 안
   - [ ] P-Q 통과
 - **Commit**: `feat(server): 명명·기억 원본 판정과 물건 새김 규칙을 더한다`
@@ -249,7 +250,7 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   OCNAME·ONAMED 비트와 빈 돌 값, 광장 번호를 두고 명명 판정·이름 교체와
   기억 판정·장소 새김을 순수 함수로 만든다. 기억은 값만 보고 방 이름과
   설명을 자르지 않는다. 원본 줄 번호 표와 실데이터(명명 가능 템플릿 14개,
-  사물함의 기억된 돌 5개)로 고정한다.
+  보관함의 기억된 돌 6개)로 고정한다.
 
   Refs #346
   Refs #206
@@ -407,7 +408,7 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
 - **Goal**: 새 `docs/specs/growth-personal-commands.md`에 명명·기억 절과 §후속 자리를 두고, `transport-protocol.md`·`command-line-verbs.md`·`save-policy.md`를 갱신한다.
 - **Tasks**:
   - [ ] T8.1 — Create growth-personal-commands.md with rename and remember sections
-    - 새 `docs/specs/growth-personal-commands.md`(< 260): 머리말(이슈 #346 전체의 기준 문서, D15), 구성 요소 표(§3.1), 원본 판정 표 N1~N12·M1~M7(원본 줄 번호), 실데이터 요약(§1.1.3), 와이어 요약(번호 표기 없음), 서버 흐름(§3.3·§3.4), 마킹 순서(§3.5), 입력란·표시 표(§3.6·§3.7), 원본과의 알려진 차이(§3.9), 검증 파일 목록, 유효한 결정(D1~D17 중 유효 항목)
+    - 새 `docs/specs/growth-personal-commands.md`(< 260): 머리말(이슈 #346 전체의 기준 문서, D15), 구성 요소 표(§3.1), 원본 판정 표 N1~N12·M1~M7(원본 줄 번호), 실데이터 요약(§1.1.3, 단 기억된 돌은 정정한 사실대로 6개이고 2527은 방 이름이 `선희방`으로 바뀐 옛 새김 `은 행`이라고 적는다), 와이어 요약(번호 표기 없음), 서버 흐름(§3.3·§3.4), 마킹 순서(§3.5), 입력란·표시 표(§3.6·§3.7), 원본과의 알려진 차이(§3.9), 검증 파일 목록, 유효한 결정(D1~D17 중 유효 항목)
     - `## 후속 자리` 절: §1.3 후속 토픽 표(직업전환·칭호/칭호삭제/묘사·메모·향상, 먼저 정할 점)와 ONAMED 소비처 `교환`(`command10.c:709-712`) 이식 때 ONAMED 거부를 넣는다는 문장
   - [ ] T8.2 — Update transport-protocol.md constant, last bump and command list
     - 31행 `PROTOCOL_VERSION = NN`(수정 1줄), 33행 "직전 bump" 문장을 이 토픽 내용(명명·기억 명령·이벤트 4종, 파일 `renameRememberCommands.ts`·`renameRememberEvents.ts`, 상세는 `growth-personal-commands.md`)으로(수정 1줄)
@@ -446,3 +447,4 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
 4. **실소켓 통합 ②의 방 R**: 스펙은 "방 R"이라고만 적었다. 실데이터 대조가 되도록 실데이터와 같은 번호·이름(3630 `갈림길`)의 픽스처 방을 쓰고, 저장 문서를 `loadWorldGraph()` 사물함의 기억된 돌(value 3630)과 비교한다. 대상 지목은 기억 전 `돌`, 기억 뒤 `초인`이다(§1.1.2 끝 주).
 5. **추가 테스트 파일**: 스펙 §3.10에 이름이 없는 `renameRememberCommands.property.test.ts`(shared 스키마 property), `handlers/renameRemember.testutil.ts`(공용 픽스처), `handlers/renameRemember.property.test.ts`(server property), `interpretRenameRememberCommand.property.test.ts`(client property)를 둔다. shared의 `stripForbiddenNameChars` 멱등 property는 스펙대로 `chatText.test.ts`의 새 `describe` 블록에 둔다. 모두 400줄 미만이다.
 6. **명명 분기에 넘기는 원문**: 스펙은 "원문 줄과 함께 부른다"고만 적었다. 기존 `chatHeadOf`는 동사 앞부분을 trim해 이름 끝 공백(원본은 마지막 공백 앞 공백을 남긴다)을 지우므로, 분기는 `line` 자체를 넘기고 `parseRenameLine`이 마지막 `' '`로 직접 나눈다.
+7. **실데이터 기억된 돌 정정(구현 중 발견, hub 승인)**: 스펙 §1.1.3·§3.10·D10과 이 계획 초안은 기억된 돌을 5개로 적었으나 실제 `data/world`는 6개다(3200 사물함 3630·8102, 3217 황금보관함 3173 ×3, 3446 신발장 2527). 2527 돌은 `은 행`을 새겼지만 현재 방 2527 이름은 `선희방`이라 `rememberRoom` 대조가 성립하지 않는다. T3.4는 6개를 단언하고, 현재 방 이름과 일치하는 5개만 `rememberRoom`과 대조하며, 2527은 형식만 대조한다. 스펙은 고치지 않고 기준 문서(Story 8)와 PR 본문의 계획 정정 목록에 사실대로 적는다.
