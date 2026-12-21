@@ -333,15 +333,15 @@ while read -r f b lim; do n=$(wc -l < "$f" | tr -d ' '); [ "$n" -le $((b + lim))
   Refs #206
   ```
 
-### [ ] Story 5: 검색 핸들러와 검색·추적 deps 조립
+### [x] Story 5: 검색 핸들러와 검색·추적 deps 조립
 - **Type**: tdd
 - **Goal**: `assembleSearchTrackDeps`와 `createSearchHandler`를 만들어 §3.3의 7단계(확률 → 대기 → 은신 해제 → 대기 기록 → 굴림 → 관찰자 → 본인)를 처리한다.
 - **Tasks**:
-  - [ ] T5.1 — Write failing tests for assembleSearchTrackDeps
+  - [x] T5.1 — Write failing tests for assembleSearchTrackDeps
     - 새 `packages/server/src/ws/searchTrackDeps.test.ts`: 시전 deps의 `liveRegistry`·`resolveRoom`·`now`·`rng`·`releaseStealth`·`sendToRoom`·`resolveCharacterName`·`resolveActorFlags`·`logger`를 참조 그대로 싣는다. `searchCooldowns`·`trackCooldowns`는 서로 다른 인스턴스이고 한쪽 `consume`이 다른 쪽 `remaining`에 영향을 주지 않는다.
-  - [ ] T5.2 — Implement searchTrackDeps.ts with two cooldown stores
+  - [x] T5.2 — Implement searchTrackDeps.ts with two cooldown stores
     - 새 `packages/server/src/ws/searchTrackDeps.ts`(< 90): `SearchTrackHandlerDeps` 타입, `assembleSearchTrackDeps(castDeps)`가 `createHideCooldowns()`를 두 번 불러 LT_SERCH·LT_TRACK 저장소를 만든다(D6, `doorDeps.ts` 모양). 라우터 모듈을 import하지 않는다.
-  - [ ] T5.3 — Write failing handler tests for world:search
+  - [x] T5.3 — Write failing handler tests for world:search
     - 새 `packages/server/src/ws/handlers/search.test.ts`(`doorPick.test.ts`·`hide.test.ts` 모양, < 400).
     - 대기 거부(:575-581): `error{rule_rejected, '1초만 기다리세요.' | 'N초동안 기다리세요.', correlationId}`, 은신 유지, 굴림 0회, 대기 재기록 없음.
     - 통과: 은신 해제(:583), 대기 기록 포졸 3·그 밖 7(:585-589), 굴림 횟수 = 후보 수.
@@ -349,15 +349,16 @@ while read -r f b lim; do n=$(wc -l < "$f" | tr -d ' '); [ "$n" -le $((b + lim))
     - 관찰자(:633-637): 본인 제외, `found` = finds 비어 있지 않음, `actorMale` gender 1 → true·2·미설정 → false, 투명 행위자면 PDINVI 없는 관찰자 생략, 이름 미해석이면 보내지 않음, 송신 예외는 격리.
     - 후보: 투명한 숨은 사람(PDINVI 있음/없음), PDMINV 숨은 사람 제외, 찾아진 사람에게 별도 통지 없음, 방·대상 플래그 무변경.
     - 라이브 엔트리·방 미해석은 `error{internal}`.
-  - [ ] T5.4 — Implement createSearchHandler in handlers/search.ts
+  - [x] T5.4 — Implement createSearchHandler in handlers/search.ts
     - 새 `packages/server/src/ws/handlers/search.ts`(< 200). `now` 1회 읽기, `composeCharacterFlags`, `bonusOf(effectiveStatsAt(...)[StatIndex.piety])`, `pleaseWaitMessage`, `releaseStealth`, `collectSearchFinds`에 `roll = () => deps.rng(1, 100)`, `orderOccupants`, 관찰자는 `hide.ts` `notifyObservers` 모양(`isolateCall`·`actorObservedForFlags`).
     - 라우터 import 줄을 늘리지 않기 위해 `search.ts`에서 `export type { SearchTrackHandlerDeps } from '../searchTrackDeps.js'`로 타입을 다시 내보낸다.
 - **Completion Criteria**:
-  - [ ] 새 테스트를 구현 전에 실행해 실패를 확인했고, 구현 뒤 `pnpm --filter server test -- searchTrackDeps search.test` 통과
-  - [ ] 대기 거부 케이스가 은신 유지와 굴림 0회를 함께 단언한다(검색 은신 해제는 대기 검사 뒤)
-  - [ ] 굴림 횟수 = 후보 수 단언이 XNOSEE·XINVIS 비밀 출구를 포함한 방에서 성립한다
-  - [ ] `pnpm turbo run build type-check lint test` 통과
-  - [ ] P6 동결 파일 검사 exit 0(`hideCooldowns.ts`·`observerBroadcast.ts`·`stealthRelease.ts`·`castGates.ts`·`liveWorldWiring.ts` 무변경 포함). `searchTrackDeps.ts` < 90, `search.ts` < 200, 테스트 각 < 400
+  - [x] 새 테스트를 구현 전에 실행해 실패를 확인했고, 구현 뒤 `pnpm --filter server test -- searchTrackDeps search.test` 통과
+  - [x] 대기 거부 케이스가 은신 유지와 굴림 0회를 함께 단언한다(검색 은신 해제는 대기 검사 뒤)
+  - [x] 굴림 횟수 = 후보 수 단언이 XNOSEE·XINVIS 비밀 출구를 포함한 방에서 성립한다
+  - [x] `pnpm turbo run build type-check lint test` 통과
+  - [x] P6 동결 파일 검사 exit 0(`hideCooldowns.ts`·`observerBroadcast.ts`·`stealthRelease.ts`·`castGates.ts`·`liveWorldWiring.ts` 무변경 포함). `searchTrackDeps.ts` < 90, `search.ts` < 200, 테스트 각 < 400
+- **Done**: 8fb3a70c31441096b423c0c42115bc5d59536bd7
 - **Commit**: `feat(server): 검색 명령 핸들러와 탐색 기술 의존 묶음을 더한다`
   ```
   시전 의존 묶음의 참조를 그대로 싣고 검색·추적 대기 저장소 두 개를

@@ -15,6 +15,7 @@ import { createMoveDeps } from './moveWiring.js'
 import { assemblePrepareDeps, assemblePushDeps, assembleRecallDeps } from './movementCommandDeps.js'
 import { assembleQuitDeps, assembleSaveDeps } from './accountCommandDeps.js'
 import { assembleSelfBuffDeps } from './selfBuffDeps.js'
+import { assembleSearchTrackDeps } from './searchTrackDeps.js'
 import { assembleMailDeps } from './mailDeps.js'
 import { assembleBoardDeps } from './boardDeps.js'
 import { createWorldAnnouncer } from './worldNotice.js'
@@ -111,6 +112,7 @@ export function buildGameCommandDeps(
     inventory: wiring.inventoryDeps,
     flee: wiring.fleeDeps,
     hide: wiring.hideDeps,
+    searchTrack: assembleSearchTrackDeps(wiring.castDeps),
     upDmg: wiring.upDmgDeps,
     selfBuff: assembleSelfBuffDeps(wiring.upDmgDeps),
     meleeSkill: wiring.attackDeps,

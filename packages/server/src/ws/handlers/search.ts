@@ -33,27 +33,26 @@ function searchOccupants(deps: SearchTrackHandlerDeps, room: RoomNode): string[]
   )
 }
 
+/** 관찰 이벤트의 행위자 표기(`occupantRef`). */
+type ObservedActor = { readonly characterId: string; readonly name: string }
+
 /**
- * 관찰자 통지(command5.c:633-637) — 본인을 뺀 방 전원에게 `world:searchObserved`. 원본의 방 알림 두 줄("주변을
- * 샅샅이 뒤져봅니다"·"뭘 발견한것 같군요!")을 `found` 하나로 합친다(D3). 행위자가 투명하면 PDINVI 없는 관찰자를
- * 건너뛴다(D11, `hide.ts` 선례). 이름 미해석이면 보내지 않고, 송신 실패는 격리한다.
+ * 검색·추적 공용 관찰자 통지 — 본인을 뺀 방 전원에게 `build(actor)` 이벤트를 보낸다. 행위자가 투명하면 PDINVI
+ * 없는 관찰자를 건너뛴다(D11, `hide.ts` 선례). 이름 미해석이면 보내지 않고, 송신 실패는 격리한다.
  */
-function notifyObservers(
+export function notifySearchTrackObservers(
   deps: SearchTrackHandlerDeps,
   room: RoomNode,
   actorId: string,
   actorFlags: string,
-  fields: { readonly found: boolean; readonly actorMale: boolean },
+  log: { readonly step: string; readonly message: string },
+  build: (actor: ObservedActor) => ServerEvent,
 ): void {
-  const logFields = { actorId, roomId: room.roomId, step: 'searchObserved' }
-  isolateCall(safeLogError(deps.logger), logFields, '검색 관찰자 통지 전송 실패', () => {
+  const logFields = { actorId, roomId: room.roomId, step: log.step }
+  isolateCall(safeLogError(deps.logger), logFields, log.message, () => {
     const name = deps.resolveCharacterName(actorId)
     if (name === undefined || name === '') return
-    const event: ServerEvent = {
-      type: 'world:searchObserved',
-      actor: { characterId: actorId, name },
-      ...fields,
-    }
+    const event = build({ characterId: actorId, name })
     deps.sendToRoom(
       room,
       actorObservedForFlags(deps.resolveActorFlags, event, actorId, actorFlags),
@@ -124,10 +123,20 @@ export function createSearchHandler(deps: SearchTrackHandlerDeps): CommandHandle
     )
 
     // (6) 관찰자 → (7) 본인.
-    notifyObservers(deps, room, characterId, flags, {
-      found: finds.length > 0,
-      actorMale: character.gender === MOVE_GATE_MALE,
-    })
+    // 원본의 방 알림 두 줄("주변을 샅샅이 뒤져봅니다"·"뭘 발견한것 같군요!")을 `found` 하나로 합친다(D3).
+    notifySearchTrackObservers(
+      deps,
+      room,
+      characterId,
+      flags,
+      { step: 'searchObserved', message: '검색 관찰자 통지 전송 실패' },
+      (observed) => ({
+        type: 'world:searchObserved',
+        actor: observed,
+        found: finds.length > 0,
+        actorMale: character.gender === MOVE_GATE_MALE,
+      }),
+    )
     return [{ type: 'world:searched', finds }]
   }
 }
