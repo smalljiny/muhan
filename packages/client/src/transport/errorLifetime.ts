@@ -110,6 +110,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'world:prepared': true,
   // 본인 설정 목록·해제 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다(combat:upDmgResult 선례, #198).
   'character:options': true,
+  // 줄임말 표 — 본인 요청(목록·설정·삭제·동기화)의 성공.
+  'alias:table': true,
   'character:optionCleared': true,
   // 본인 설정 결과·작별·저장 완료 — 요청 소켓에만 돌아가는 본인 조작 결과다(account-environment-commands).
   'character:optionSet': true,

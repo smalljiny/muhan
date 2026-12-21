@@ -11,10 +11,12 @@
 // lastError 수명: transient 오류는 해제 집합 이벤트(errorLifetime.ts의 CLEARS_TRANSIENT_ERROR, refresh 표지가 붙은
 // world:room 제외) 처리 뒤 지우고,
 // sticky 오류(unauthorized·forbidden)는 새 transient 오류로 덮어쓰지 않고 dismissError()로만 지운다.
+// 줄임말 표(aliases)는 진입·재개 때 비운 뒤 alias:list{sync}로 다시 받고, alias:table마다 통째로 교체된다.
 // 로그 상한: events는 seq를 매긴 최근 EVENT_LOG_LIMIT건, errors는 최근 TRANSPORT_ERROR_LIMIT건만 유지한다.
 
 import {
   clientCommandSchema,
+  type AliasEntry,
   serverEventSchema,
   PROTOCOL_VERSION,
   type CharacterSummary,
@@ -25,6 +27,7 @@ import {
   type ServerEvent,
   type ServerEventPayload,
 } from 'shared/protocol'
+import { aliasesFromTable } from './aliasState.js'
 import { appendBounded } from './appendBounded.js'
 import { clearsTransientErrorOn, isStickyError } from './errorLifetime.js'
 import { insertAt, removeById, replaceById, type InventoryState } from './inventoryState.js'
@@ -170,6 +173,11 @@ export interface WsClientSnapshot {
    * 진입 스냅샷이 곧 기준을 세운다. 재연결 구간에는 직전 값을 유지하고 새 진입 스냅샷이 교체한다(stats 선례).
    */
   inventory: InventoryState | null
+  /**
+   * 본인 줄임말 표(등록 순서). 처음에는 []이고, session:entered·resumed 때 []로 비운 뒤 alias:list{sync}를 보내며,
+   * alias:table(sync·list·set·deleted) 수신마다 entries의 새 배열로 통째로 교체된다. 다른 캐릭터 표가 남지 않는다.
+   */
+  aliases: readonly AliasEntry[]
 }
 
 export interface WsClientOptions {
@@ -200,6 +208,7 @@ export class WsClient {
     room: null,
     stats: null,
     inventory: null,
+    aliases: [],
   }
 
   constructor(options: WsClientOptions) {
@@ -464,10 +473,14 @@ export class WsClient {
       case 'session:entered':
         this.setStatus('ready')
         this.setSession({ phase: 'entered', characterId: event.characterId })
+        this.setAliases([])
+        this.send({ type: 'alias:list', purpose: 'sync' })
         break
       case 'session:resumed':
         this.setStatus('ready')
         this.setSession({ phase: 'resumed', characterId: event.characterId })
+        this.setAliases([])
+        this.send({ type: 'alias:list', purpose: 'sync' })
         break
       case 'world:room': {
         // 스냅샷이지 델타가 아니다 — 판별자만 떼고 방 전체를 통째로 교체한다. 알림은 같은 방
@@ -527,6 +540,9 @@ export class WsClient {
         if (next !== inventory) this.setInventory(next)
         break
       }
+      case 'alias:table':
+        this.setAliases(aliasesFromTable(event))
+        break
       case 'error':
         this.applyError({ code: event.code, message: event.message })
         break
@@ -583,6 +599,12 @@ export class WsClient {
   /** 인벤 서브상태를 불변 재할당한다. 호출부가 매번 새 배열을 넘기므로 동등성 조기 반환은 두지 않는다(setStats 선례). */
   private setInventory(inventory: InventoryState): void {
     this.snapshot = { ...this.snapshot, inventory }
+    this.notify()
+  }
+
+  /** 줄임말 표를 불변 재할당한다. 호출부가 매번 새 배열을 넘기므로 동등성 조기 반환은 두지 않는다(setInventory 선례). */
+  private setAliases(aliases: readonly AliasEntry[]): void {
+    this.snapshot = { ...this.snapshot, aliases }
     this.notify()
   }
 

@@ -47,6 +47,7 @@ import {
 } from './movementEvents.js'
 import * as accountEvents from './accountEvents.js'
 import * as skillEvents from './skillEvents.js'
+import * as aliasEvents from './aliasEvents.js'
 import {
   pvpAttackedEventSchema,
   pvpObservedEventSchema,
@@ -522,6 +523,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   accountEvents.characterOptionSetEventSchema,
   accountEvents.sessionFarewellEventSchema,
   accountEvents.characterSavedEventSchema,
+  // 줄임말 표(command-aliases D4) — 규칙은 aliasEvents.ts 머리말이 담당한다.
+  aliasEvents.aliasTableEventSchema,
   // 자기 강화 기술 본인 결과·관찰자·만료 통지(v48, class-self-buff-skills D14) — 규칙은 skillEvents.ts 머리말이 담당한다.
   skillEvents.selfBuffResultEventSchema,
   skillEvents.selfBuffObservedEventSchema,

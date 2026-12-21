@@ -18,10 +18,6 @@ describe('interpretCommandLine', () => {
     ['화염 주문'],
     ['북'],
     [''],
-    // 줄임말(ply_aliases)은 하위 토픽 command-aliases 몫이라 아직 해석하지 않는다(D15).
-    ['줄임말'],
-    ['줄'],
-    ['ls 줄임말'],
   ])('passes %j through', (line) => {
     expect(interpretCommandLine(line)).toStrictEqual({ kind: 'passthrough' })
   })
