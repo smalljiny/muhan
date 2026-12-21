@@ -147,30 +147,31 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 2: 대장간 순수 판정·재료 표·무기 제작 함수를 추가한다
+### [x] Story 2: 대장간 순수 판정·재료 표·무기 제작 함수를 추가한다
 - **Type**: tdd
 - **Goal**: `RFORGE` 상수와 새 `packages/server/src/items/forge.ts`의 방 게이트·직업 제한·가격·제작 함수를 원본 표대로 만들고, 실데이터로 방 집합과 150조합 스키마 통과를 고정한다.
 - **Tasks**:
-  - [ ] T2.1 — Write failing table tests for forge recipes, cost and gates
+  - [x] T2.1 — Write failing table tests for forge recipes, cost and gates
     - 새 `packages/server/src/items/forge.test.ts`: `FORGE_RECIPES` 행마다 `// command7.c:<줄>`(제련 재료 :743-764, 담금질 :781-804, 무기만들기 재료 :964-983, 담금질 :1005-1031) — 재료 3 × 2 + 담금질 5 × 2 리터럴
     - `forgeCost` 경계: 제련 (1,1) 100,000·(3,5) 2,300,000, 무기만들기 (1,1) 2,000,000·(3,5) 8,000,000
     - 무기만들기 담금질 2 → `shotsmax = shotscur = 200`(메뉴 "300번"과 다름, D9)
     - `craftForgedItem`: 제련 재료 3 flags 비트가 정확히 {31,32,33,35,38,39} ∪ 템플릿 {41}, 제련 재료 1·2는 템플릿 flags 그대로, 무기만들기는 템플릿 ∪ {14}, `ndice`/`sdice`/`pdice` 표 값, `name` 덮어쓰기, 입력 객체 불변(`Object.freeze` 또는 깊은 비교)
     - `isForgeClassBarred`: 제련은 class 3·5·6만 true, 0~15의 나머지 false. 무기만들기는 0~15 전부 false
     - `judgeForgeRoom`: RFORGE 없음 → 대장간 아님 문구(두 명령), RFORGE + 1042 → 제련 통과·무기만들기 "여기서는 무기를 만들 수가 없습니다.", RFORGE + 611 → 둘 다 통과, RFORGE 없는 611 → 대장간 아님(E1이 E2보다 먼저)
-  - [ ] T2.2 — Add RFORGE constant to roomFlags after RPMEXT
+  - [x] T2.2 — Add RFORGE constant to roomFlags after RPMEXT
     - `roomFlags.ts`: `export const RPMEXT = 32` 바로 뒤 빈 줄 + 주석 1줄(`mtype.h:336` "무기 제련소") + `export const RFORGE = 35`
-  - [ ] T2.3 — Implement forge.ts recipes, gates, cost and craftForgedItem
+  - [x] T2.3 — Implement forge.ts recipes, gates, cost and craftForgedItem
     - 새 `packages/server/src/items/forge.ts`(< 180): `FORGE_TEMPLATE_BASE = 900`, `NEWFORGE_ROOM_ID = 611`, `FORGE_RECIPES`, `judgeForgeRoom(room, variant)`(문구는 shared `FORGE_TEXT`), `isForgeClassBarred(cls, variant)`(`CLERIC`·`PALADIN`·`MAGE` from `combat/constants.ts`), `forgeCost`, `craftForgedItem(item, variant, choice, name)` — 새 객체, flags는 `F_SET`(`hexFlags.ts`)로 OCLSEL·`OCLSEL + ASSASSIN/BARBARIAN/FIGHTER/RANGER/THIEF` 또는 OENCHA
     - 동결 파일(`flags.ts`·`constants.ts`·`hexFlags.ts`·`objectTemplate.ts`)은 import만 한다
-  - [ ] T2.4 — Add real-data test for forge rooms and 150 crafted documents
+  - [x] T2.4 — Add real-data test for forge rooms and 150 crafted documents
     - 새 `packages/server/src/items/forge.realData.test.ts`: `data/world/rooms.json`에서 RFORGE 방 id 집합이 정확히 {611, 1042}, `objects.json` 900~904가 type 0~4·`ndice 4`·`pdice 3`·ONSHAT(41), 두 명령 × 종류 5 × 재료 3 × 담금질 5 = 150조합의 `craftForgedItem(instantiateObjectTemplate(...))` 결과를 `toOwnedObject`로 바꾼 문서가 모두 `objectSchema.safeParse` 성공(`objnum` 미설정, D8·R1-1)
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/items/forge.test.ts src/items/forge.realData.test.ts` 통과
-  - [ ] 실데이터 테스트가 150조합을 모두 단언한다(조합 수 `expect(count).toBe(150)`)
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/server/src/world/roomFlags.ts` 둘째 열 0
-  - [ ] P-L·P-N 출력 없음, P-F exit 0, P-T 허용 목록 안
-  - [ ] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+  - [x] `pnpm --filter server exec vitest run src/items/forge.test.ts src/items/forge.realData.test.ts` 통과
+  - [x] 실데이터 테스트가 150조합을 모두 단언한다(조합 수 `expect(count).toBe(150)`)
+  - [x] P-A: `git diff --numstat "$MB" -- packages/server/src/world/roomFlags.ts` 둘째 열 0
+  - [x] P-L·P-N 출력 없음, P-F exit 0, P-T 허용 목록 안
+  - [x] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+- **Done**: 19684accfb36f3c27574af28a1db52857b063fbf
 - **Commit**: `feat(server): 대장간 무기 제작 판정과 재료·담금질 표를 더한다`
   ```
   RFORGE 방 플래그와 제련·무기만들기의 방 게이트, 금강석 직업 제한, 재료·
@@ -203,7 +204,7 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   - [ ] T3.5 — Add mark-order test fixing new document before gold tail
     - 새 `packages/server/src/ws/handlers/forgeMarkOrder.test.ts`(`shopMarkOrder.test.ts` 모양): 호출 순서 `register` → `markObjectDirty(새 문서)` → `markCharacterDirtyRelocating`, 앞 명령이 캐릭터 키를 대기시켜도 캐릭터가 꼬리로 간다(D7)
   - [ ] T3.6 — Add property test for gold conservation and crafted fields
-    - 새 `packages/server/src/ws/handlers/forge.property.test.ts`(fast-check): 임의 금화·직업(0~15)·방(611·1042·일반)·variant·kind·material·temper·유효 이름 → 성공이면 금화 차이 = `forgeCost`, 소지품이 새 `_id` 하나만 늘고 다른 항목은 참조 그대로, 새 문서의 주사위·사용회수·flags·이름이 `FORGE_RECIPES`와 같다. 거부면 엔트리 참조 불변·마킹 0회
+    - 새 `packages/server/src/ws/handlers/forge.property.test.ts`(fast-check): 임의 금화·직업(0~12 — 13 이상은 `characterStatsEvent`가 거부, 0~15 판정은 Story 2 단위 테스트)·방(611·1042·일반)·variant·kind·material·temper·유효 이름 → 성공이면 금화 차이 = `forgeCost`, 소지품이 새 `_id` 하나만 늘고 다른 항목은 참조 그대로, 새 문서의 주사위·사용회수·flags·이름이 `FORGE_RECIPES`와 같다. 거부면 엔트리 참조 불변·마킹 0회
 - **Completion Criteria**:
   - [ ] `pnpm --filter server exec vitest run src/ws/forgeDeps.test.ts src/ws/handlers/forge.test.ts src/ws/handlers/forgeMarkOrder.test.ts src/ws/handlers/forge.property.test.ts src/ws/handlers/shopMarkOrder.test.ts` 통과
   - [ ] 마킹 순서 테스트가 `markObjectDirty`가 `markCharacterDirtyRelocating`보다 먼저 호출됨을 `invocationCallOrder`로 단언한다
