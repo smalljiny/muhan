@@ -37,6 +37,12 @@ export function useCommandQueue({
   // 맨 앞 한 칸을 처리하고, 남은 칸이 있으면 한 간격 뒤에 자신을 다시 부른다. 다음 타이머를 run보다 먼저
   // 걸어 run이 던져도 대기열이 멈추지 않는다.
   const processNext = useCallback(function processNext(): void {
+    // 비활성 전환 커밋과 passive 정리 effect 사이에 타이머가 먼저 발화해도 조각을 실행하지 않는다.
+    if (!activeRef.current) {
+      queueRef.current = []
+      timerRef.current = null
+      return
+    }
     timerRef.current = null
     const taken = takeNext(queueRef.current, aliasesRef.current)
     queueRef.current = taken.queue

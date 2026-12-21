@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
+import { useLayoutEffect } from 'react'
 import type { AliasEntry } from 'shared/protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -135,6 +136,28 @@ describe('useCommandQueue', () => {
 
     submit('남')
     expect(ran()).toEqual(['하나', '남'])
+  })
+
+  it('비활성 전환 커밋 뒤 정리 effect보다 타이머가 먼저 발화해도 조각을 실행하지 않는다', () => {
+    const run = vi.fn<(line: string) => void>()
+    // 훅 뒤에 선언한 layout effect는 훅의 layout effect(ref 갱신) 다음, passive 정리 effect 전에 돈다.
+    // 그 자리에서 타이머를 발화시켜 커밋과 정리 사이에 만료된 타이머를 재현한다.
+    const hook = renderHook(
+      (props: Props & { fire: boolean }) => {
+        const submit = useCommandQueue({ aliases: props.aliases, active: props.active, run })
+        useLayoutEffect(() => {
+          if (props.fire) vi.advanceTimersByTime(100)
+        }, [props.fire])
+        return submit
+      },
+      { initialProps: { aliases: THREE, active: true, fire: false } },
+    )
+    act(() => {
+      hook.result.current('ㅅ')
+    })
+    hook.rerender({ aliases: THREE, active: false, fire: true })
+    expect(run.mock.calls.map((call) => call[0])).toEqual(['하나'])
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('비활성 중 들어온 줄은 실행하지도 쌓지도 않는다', () => {
