@@ -133,6 +133,7 @@ export {
   type PrepareCommand,
   type PushCommand,
 } from './movementCommands.js'
+export { goCommandSchema, type GoCommand } from './movementCommands.js'
 export {
   recalledEventSchema,
   recallObservedEventSchema,
