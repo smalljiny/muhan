@@ -287,20 +287,20 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 5: 대기 공유 기술 핸들러와 이벤트 빌더
+### [x] Story 5: 대기 공유 기술 핸들러와 이벤트 빌더
 - **Type**: tdd
 - **Goal**: `createTurnCooldownSkillHandler(deps: AttackHandlerDeps)`가 스펙 §3.3의 사전 단계(읽기만)와 실행 단계(투명 해제 → 대기 → MUNKIL → 등록·적대 → 대기 소모 → 굴림 → 적용 → 통지 → 응답)를 원본 순서대로 수행하고, 이벤트 빌더가 와이어 `damage`를 D6대로 매핑한다(G1, D1·D3·D5~D11·D17).
 - **Tasks**:
-  - [ ] T5.1 — Add a turn-cooldown handler test harness under 400 lines
+  - [x] T5.1 — Add a turn-cooldown handler test harness under 400 lines
     - 새 `ws/handlers/turnCooldownSkill.testutil.ts`(< 400): 기존 `meleeSkillCreature.testutil.ts`·`attack.testutil.ts`를 import해 라이브 캐릭터(클래스·레벨·능력치·hp/mp·투명/은신 flags 지정)·같은 방 몬스터(MUNDED·MUNKIL·MMALES·hp 지정)·관찰자·스크립트 rng·`skill:turnCooldown` 명령 빌더를 만든다. 기존 testutil은 바꾸지 않는다.
-  - [ ] T5.2 — Write failing pre-stage and ordering tests for the handler
+  - [x] T5.2 — Write failing pre-stage and ordering tests for the handler
     - 새 `ws/handlers/turnCooldownSkill.test.ts`(< 400). 다층 guard 원칙 — 각 거부 케이스는 앞 단계를 모두 통과하는 입력으로 쓴다.
       - 클래스가 대상보다 먼저(허용되지 않는 클래스 + 없는 대상 → 클래스 문구).
       - 대상: 사람 이름만 맞으면 "그런 괴물은 존재하지 않습니다."(D1), 서수 지정 대상.
       - 방혼술 언데드 검사: 비언데드 → "죽은 괴물에게만 사용가능합니다.", 이 거부에서 투명이 유지된다(사전 단계 = 읽기만, D3).
       - 사전 거부는 `error{rule_rejected}` 하나이고 `id`를 반향, 투명·대기·적대·전투상태 등록 무변화, 관찰자 통지·`character:stats` 없음(D17).
       - 라이브 미등록 → `error{internal}`.
-  - [ ] T5.3 — Write failing cooldown-sharing and slot tests for the handler
+  - [x] T5.3 — Write failing cooldown-sharing and slot tests for the handler
     - 새 `ws/handlers/turnCooldownSkill.flow.test.ts`(< 400):
       - 투명 해제가 대기보다 먼저: 대기 중 + 투명 → `[world:unveiled{cause:'turnCooldown'}, error{please_wait}]`(D11).
       - 대기 공유: 한 기술 직후 다른 세 기술이 남은 초 문구(`castWaitMessage`)로 거부, 첫 사용(미등록)은 대기 없음, 간격 20/15/30/30이 `nextTurnAt = now + 간격`으로 기록(D8).
@@ -308,7 +308,7 @@ Story 순서의 근거:
       - LT_ATTCK: 소모 때 `nextAttackAt = max(기존, now + 1)` — 기존 값이 더 크면 줄이지 않는다(D9).
       - `nextKickAt`·`nextCastAt` 무변화, 은신(PHIDDN) 유지(D11).
       - 재조립 carry: 투명 해제가 재조립해도 소모한 `nextTurnAt`이 이어진다.
-  - [ ] T5.4 — Write failing outcome and kill tests for the handler
+  - [x] T5.4 — Write failing outcome and kill tests for the handler
     - 새 `ws/handlers/turnCooldownSkill.outcome.test.ts`(< 400):
       - 독살포 성공 → 대상 flags에 MPOISN(16) 비트, 실패면 없음(D5). 혈도봉쇄 성공 → 대상 flags·타이머 무변화(LT_SPELL 미기록, D5).
       - 흡성대법 흡수 → 본인 hp가 최대치를 넘어 되쓰이고 `character:stats.hpCurrent > hpMax`(D7), 반동 → 본인 mp 0·대상 hp 무변화.
@@ -316,29 +316,30 @@ Story 순서의 근거:
       - 처치(흡성대법·방혼술 소멸·독살포 피해): `fireCreatureDeath` 1회, 기여자 통지, 관찰자 `skill:turnCooldownObserved{died:true}` → `world:room`, 본인 `[…, skill:turnCooldownResult{died:true}, character:stats, world:room]`, 경험치가 재조회 문서에서 읽힌다.
       - 와이어 `damage`: 방혼술 소멸은 `outcome:'destroyed', damage:0`(D6), 혈도봉쇄 급소 hp 1은 `damaged, damage:0`.
       - 수신자별 순서(스펙 §3.2 표): 생존 시 관찰자는 `skill:turnCooldownObserved` 하나.
-  - [ ] T5.5 — Write failing tests for the turn-cooldown event builders
+  - [x] T5.5 — Write failing tests for the turn-cooldown event builders
     - 새 `ws/handlers/turnCooldownSkillEvents.test.ts`(< 400): 빌더 출력이 shared 스키마를 통과, `wireDamage`가 `outcome === 'damaged' ? amount : 0`(소멸 → 0, 반동 → 0, 피해 → amount), 관찰 이벤트에 `actor{characterId, name}`, 대명사 필드 없음.
-  - [ ] T5.6 — Implement turnCooldownSkillEvents.ts builders with D6 damage mapping
+  - [x] T5.6 — Implement turnCooldownSkillEvents.ts builders with D6 damage mapping
     - 새 `ws/handlers/turnCooldownSkillEvents.ts`(< 100): `buildTurnCooldownResult`·`buildTurnCooldownObserved`·`wireDamage`. `strike.damage?.amount ?? 0`을 그대로 싣지 않는다(D6).
-  - [ ] T5.7 — Implement createTurnCooldownSkillHandler pre-stage and execution
+  - [x] T5.7 — Implement createTurnCooldownSkillHandler pre-stage and execution
     - 새 `ws/handlers/turnCooldownSkill.ts`(< 350). `now` 1회, `composeCharacterFlags` 1회. 사전: 라이브 → 방 → `canUseTurnCooldownSkill` → `resolveRoomCreature(room, target, flags, ordinal)` → `requiresUndead`면 MUNDED.
     - 실행: `startMeleeSkill` → `releaseSkillInvisibility(deps, attacker, 'turnCooldown')` → `castWaitMessage(now, combatRegistry.get(id)?.nextTurnAt ?? 0)` → MUNKIL → `registerSkillState` → `registerEnemy` → `nextTurnAt = now + interval` → `nextAttackAt = Math.max(nextAttackAt, now + ATTACK_COOLDOWN_INTERVAL)` → `resolveTurnCooldownSkill(deps.rng, …)`(대상 hp < 1 가드는 규칙 모듈) → `poison`이면 `applyDebuffToCreature(creature, { applied: true, flag: MPOISN }, now)` → `drainSelfMp`면 `state.mpCurrent = 0`, `selfHpGain`이면 `state.hpCurrent += selfHpGain` → `strikeCreature(deps, attacker, creature, { succeeded: true, damage })` → `broadcastToObservers(observed, killed)` → `respondMeleeSkill(…, result, killed ? [world:room] : [])`. 처치 꼬리·관찰자 순서는 `executeCreatureMeleeSkill`(meleeSkillCreature.ts)과 같은 방식으로 만든다.
     - 실행 단계 거부는 `rejectMeleeSkill(attacker, 문구)` → `[...lead, error]`.
-  - [ ] T5.8 — Update the quitGate LT_ATTCK writer note for the four skills
+  - [x] T5.8 — Update the quitGate LT_ATTCK writer note for the four skills
     - `world/quitGate.ts` 머리 주석의 "대응이 없는 writer는 `turn`·`absorb`뿐" 문단을 네 기술(`magic_stop` command7.c:1252, `poison_mon` :1359, `turn` magic3.c:222, `absorb` :343) → `ws/handlers/turnCooldownSkill.ts`(`max(nextAttackAt, now + 1)`, D9)로 고친다. 주석만, ±3줄.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/turnCooldownSkill`이 exit 0이고 T5.2~T5.5의 새 케이스가 통과한다
-  - [ ] 순서 — 클래스→대상, 언데드 거부 시 투명 유지, 대기 거부 선두 `world:unveiled`, MUNKIL 미소모·미등록·미적대 케이스가 있다(Story 보고서에 케이스 이름 목록)
-  - [ ] 대기 공유 — 네 기술 × 다른 세 기술 거부 케이스(12조합 또는 `it.each` 1개)가 있다
-  - [ ] D6 — `grep -nE "destroyed" packages/server/src/ws/handlers/turnCooldownSkillEvents.test.ts`가 1줄 이상이고 그 케이스가 `damage: 0`을 단언한다
-  - [ ] D7 — `character:stats.hpCurrent > hpMax` 단언과 반동 `mpCurrent === 0` 단언이 `turnCooldownSkill.outcome.test.ts`에 있다
-  - [ ] D9 — `nextAttackAt`이 이미 `now + 1`보다 클 때 줄지 않는 케이스가 `turnCooldownSkill.flow.test.ts`에 있다
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] `git diff -U0 "$BASE" -- packages/server/src/world/quitGate.ts | grep -E '^[-+][^-+]' | grep -vE '^[-+] \*'`가 exit 1이고 출력이 없다(주석 줄만 바뀜)
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
-  - [ ] 줄 수 — `quitGate.ts` ≤ B + 3, `turnCooldownSkill.ts` < 350, `turnCooldownSkillEvents.ts` < 100, 새 테스트·testutil 각각 400줄 미만
-  - [ ] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
-  - [ ] 공통 지침의 D14 행위 불변 명령이 exit 0이다
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/turnCooldownSkill`이 exit 0이고 T5.2~T5.5의 새 케이스가 통과한다
+  - [x] 순서 — 클래스→대상, 언데드 거부 시 투명 유지, 대기 거부 선두 `world:unveiled`, MUNKIL 미소모·미등록·미적대 케이스가 있다(Story 보고서에 케이스 이름 목록)
+  - [x] 대기 공유 — 네 기술 × 다른 세 기술 거부 케이스(12조합 또는 `it.each` 1개)가 있다
+  - [x] D6 — `grep -nE "destroyed" packages/server/src/ws/handlers/turnCooldownSkillEvents.test.ts`가 1줄 이상이고 그 케이스가 `damage: 0`을 단언한다
+  - [x] D7 — `character:stats.hpCurrent > hpMax` 단언과 반동 `mpCurrent === 0` 단언이 `turnCooldownSkill.outcome.test.ts`에 있다
+  - [x] D9 — `nextAttackAt`이 이미 `now + 1`보다 클 때 줄지 않는 케이스가 `turnCooldownSkill.flow.test.ts`에 있다
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] `git diff -U0 "$BASE" -- packages/server/src/world/quitGate.ts | grep -E '^[-+][^-+]' | grep -vE '^[-+] \*'`가 exit 1이고 출력이 없다(주석 줄만 바뀜)
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
+  - [x] 줄 수 — `quitGate.ts` ≤ B + 3, `turnCooldownSkill.ts` < 350, `turnCooldownSkillEvents.ts` < 100, 새 테스트·testutil 각각 400줄 미만
+  - [x] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] 공통 지침의 D14 행위 불변 명령이 exit 0이다
+- **Done**: 876b475b070b22f8de5141a4c360ed6c4e7c8ad4
 - **Commit**: `feat(server): 혈도봉쇄·독살포·방혼술·흡성대법 핸들러를 더한다`
   ```
   몬스터만 지목하는 대기 공유 기술 네 개의 사전 단계(클래스·대상·언데드)와

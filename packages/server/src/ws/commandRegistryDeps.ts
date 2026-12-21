@@ -104,6 +104,7 @@ export function buildGameCommandDeps(
     upDmg: wiring.upDmgDeps,
     selfBuff: assembleSelfBuffDeps(wiring.upDmgDeps),
     meleeSkill: wiring.attackDeps,
+    turnCooldownSkill: wiring.attackDeps,
     options: wiring.optionsDeps,
     recall: assembleRecallDeps(wiring.moveDeps, wiring.attackDeps),
     prepare: assemblePrepareDeps(wiring.moveDeps, wiring.attackDeps),
