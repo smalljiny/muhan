@@ -78,7 +78,7 @@ interface GivePlan {
 }
 
 /** 이름 해석 — 방 뷰와 같은 리졸버, 미해석이면 라이브 문서 이름으로 폴백한다(이벤트 이름은 빈 문자열 불가). */
-function nameOf(deps: GiveHandlerDeps, live: LiveCharacter): string {
+export function nameOf(deps: GiveHandlerDeps, live: LiveCharacter): string {
   const name = deps.resolveCharacterName(live.character._id)
   return name === undefined || name === '' ? live.character.name : name
 }

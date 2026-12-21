@@ -105,15 +105,15 @@
   Refs #206
   ```
 
-### [ ] Story 3: give deps 조립과 item:give 핸들러
+### [x] Story 3: give deps 조립과 item:give 핸들러
 - **Type**: tdd
 - **Goal**: `assembleGiveDeps`로 기존 seam을 참조 그대로 묶고, `item:give`를 스펙 §3.3 단계 0~11 순서로 처리하며 objects 문서 한 건 owner 교체와 `markObjectDirty` 1회로 영속한다.
 - **Tasks**:
-  - [ ] T3.1 — Write giveDeps reference-identity test
+  - [x] T3.1 — Write giveDeps reference-identity test
     - 새 `packages/server/src/ws/giveDeps.test.ts`: 반환 묶음의 각 seam이 `castDeps`·`itemDeps`의 같은 인스턴스(`toBe`)
-  - [ ] T3.2 — Implement assembleGiveDeps in giveDeps.ts
+  - [x] T3.2 — Implement assembleGiveDeps in giveDeps.ts
     - 새 `packages/server/src/ws/giveDeps.ts` < 100줄, `assembleBankDeps` 선례, 재생성 없음
-  - [ ] T3.3 — Write failing item:give handler tests for order and stealth
+  - [x] T3.3 — Write failing item:give handler tests for order and stealth
     - 새 `packages/server/src/ws/handlers/give.test.ts`(`itemHandler.testutil.ts` 재사용)
     - 은신: 물건 없음 → 유지, 물건 있음+받는 사람 없음 → 해제, 자기 자신 → 해제 후 6행 문구, 한도 거부 → 해제된 채
     - 거부 시 register·`markObjectDirty`·`sendToCharacter`·관찰 전송 0회(은신 해제 마킹 제외)
@@ -121,17 +121,18 @@
     - 투명 주는 사람 → `giverName: null`; 관찰자는 두 사람 제외, 투명 당사자를 못 보는 관찰자 건너뜀
     - 같은 방 몬스터 이름을 지목해도 "그런 사람은 여기 없어요!"(몬스터 탐색 없음, D5)
     - `objectSchema` 검증 실패 → `error{internal}`이고 register·마킹 0회
-  - [ ] T3.4 — Implement createGiveHandler in handlers/give.ts
+  - [x] T3.4 — Implement createGiveHandler in handlers/give.ts
     - 새 `packages/server/src/ws/handlers/give.ts` < 300줄. 플래그는 명령당 `composeCharacterFlags` 1회
-  - [ ] T3.5 — Pin object give mark order in giveMarkOrder.test.ts
+  - [x] T3.5 — Pin object give mark order in giveMarkOrder.test.ts
     - 새 `packages/server/src/ws/handlers/giveMarkOrder.test.ts`(`shopMarkOrder.test.ts` 모양): `markObjectDirty` 정확히 1회, owner = 받는 사람, 툼스톤·캐릭터 마킹 없음(은신 해제 마킹 제외), 두 register가 마킹보다 먼저
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test -- giveDeps handlers/give.test giveMarkOrder` 통과
-  - [ ] 마킹 순서 테스트가 `markObjectDirty` 호출 1회·owner 값·캐릭터 마킹 부재를 단언한다
-  - [ ] 은신 해제 시점 케이스 4개(유지 1·해제 3)가 있다
-  - [ ] `giveDeps.ts` < 100, `handlers/give.ts` < 300, 새 테스트 파일 각 < 400
-  - [ ] `git diff --exit-code "$MB" -- <FROZEN>` exit 0(`itemCommandDeps.ts`·`liveWorldWiring.ts`·`plugin.ts` 포함)
-  - [ ] `git diff --name-only --diff-filter=M "$MB" -- '*.test.ts'` 출력이 Prerequisites 허용 목록 네 파일 이하
+  - [x] `pnpm --filter server test -- giveDeps handlers/give.test giveMarkOrder` 통과
+  - [x] 마킹 순서 테스트가 `markObjectDirty` 호출 1회·owner 값·캐릭터 마킹 부재를 단언한다
+  - [x] 은신 해제 시점 케이스 4개(유지 1·해제 3)가 있다
+  - [x] `giveDeps.ts` < 100, `handlers/give.ts` < 300, 새 테스트 파일 각 < 400
+  - [x] `git diff --exit-code "$MB" -- <FROZEN>` exit 0(`itemCommandDeps.ts`·`liveWorldWiring.ts`·`plugin.ts` 포함)
+  - [x] `git diff --name-only --diff-filter=M "$MB" -- '*.test.ts'` 출력이 Prerequisites 허용 목록 네 파일 이하
+- **Done**: 17654a47a71ef82f5b13da216c115135b7b7c5f2
 - **Commit**: `feat(server): 같은 방 사람에게 물건을 주는 핸들러를 더한다`
   ```
   기존 시전·아이템 deps를 참조 그대로 묶는 조립을 두고, 미착용 소지품을
