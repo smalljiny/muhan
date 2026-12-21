@@ -250,11 +250,11 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 5: 우편 핸들러·직렬 레인과 라우터 등록, 저장소 패스스루
+### [x] Story 5: 우편 핸들러·직렬 레인과 라우터 등록, 저장소 패스스루
 - **Type**: tdd
 - **Goal**: 새 `ws/handlers/mail.ts`가 동기 게이트를 그 자리에서 답하고 저장소 단계를 캐릭터별 직렬 레인에서 돌려 결과를 `sendToCharacter`로 보내며, `ws/mailDeps.ts`·`commandRegistryDeps.ts`·`router.ts`가 `mailStore`가 있을 때만 네 명령을 등록하고, `liveWorldWiringBundle.ts`→`liveWorldWiring.ts`가 `mailStore?`를 그대로 넘긴다(G2, D4·D8, OQ7).
 - **Tasks**:
-  - [ ] T5.1 — Write failing handler tests for sync gates, lane results, and errors
+  - [x] T5.1 — Write failing handler tests for sync gates, lane results, and errors
     - 새 `ws/handlers/mail.test.ts`(`bankCommand.testutil.ts`의 가짜 `liveRegistry`·`resolveRoom`·`sendToCharacter`·logger 패턴을 새 `ws/handlers/mail.testutil.ts`로 옮겨 쓴다, 가짜 `MailStore`, 고정 시각):
       - 동기 거부(반환값 `error{rule_rejected, correlationId: id}`, 저장소 호출 0회): 우체국 밖 `mail:compose{recipient}` → `post.c:40`, 우체국 `mail:compose{}` → `post.c:45`, 우체국 밖 `mail:read`·`mail:delete` → "이곳은 우체국이 아닙니다.", 우체국 밖 `mail:send` → `post.c:40`.
       - 비동기 결과(반환 `undefined`, 레인 정착 뒤 `sendToCharacter` 1회): `mail:compose{recipient:'kim'}` → `mail:composing{recipient:'Kim'}`, 없는 이름 → `error{rule_rejected, '그런 사용자는 없습니다.', id}`, `mail:send` 시작 없이 바로 와도 같은 게이트(없는 이름 거부·저장 0회, D4), `mail:send{lines:[]}` → `mail:sent`·저장 0회, 20통 → 포트 문구, `mail:read` 0통·2통, `mail:delete` 0통.
@@ -263,26 +263,27 @@ Story 순서의 근거:
       - 대기 중 차례가 왔을 때 우체국을 떠났으면 그때 상태로 "여기는 우체국이 아닙니다."를 `sendToCharacter`로, 라이브 없음(세션 종료)이면 아무것도 보내지 않는다.
       - 저장소 throw → `error{internal, correlationId: id}` 송신, logger.error 1회이고 기록 객체에 `characterId`·`type`이 있으며 `JSON.stringify(기록)`에 편지 본문 문자열이 없다.
       - 라이브 미등록 → `error{internal}`. 다른 `type` → `undefined`.
-  - [ ] T5.2 — Implement the mail handler, mailDeps, and lane assembly
+  - [x] T5.2 — Implement the mail handler, mailDeps, and lane assembly
     - `ws/mailDeps.ts`: `MailHandlerDeps = Pick<CastHandlerDeps, 'liveRegistry' | 'resolveRoom' | 'sendToCharacter' | 'logger'> & { store: MailStore; lane: BankLane; nowDate: () => Date }`, `assembleMailDeps(castDeps, store: MailStore | undefined): MailHandlerDeps | undefined`(없으면 `undefined`, 있으면 `createBankLane`으로 우편 전용 레인 1개를 만들고 `nowDate: () => new Date()`). 라우터 모듈을 import하지 않는다(순환 방지, `bankDeps.ts` 선례).
     - `ws/handlers/mail.ts`: `createMailHandler(deps)` — `command.type`으로 네 갈래를 나누는 팩토리 하나. 레인이 비면 동기 게이트를 그 자리에서 돌려 거부는 반환하고, 통과하면 비동기 작업을 레인에 넣고 `undefined`. 레인이 바쁘면 동기 단계째로 대기열에 넣는다(`bankCommand.ts` 구조). 내부 오류 문구 상수 `MAIL_INTERNAL_MESSAGE = '우편 일을 처리할 수 없습니다'`. 로그에 `lines`를 넣지 않는다.
-  - [ ] T5.3 — Pass mailStore through the wiring bundle and register mail commands
+  - [x] T5.3 — Pass mailStore through the wiring bundle and register mail commands
     - `liveWorldWiringBundle.ts`: 선택 필드 `readonly mailStore?: MailStore`와 JSDoc(우편 저장소·이름 조회 묶음, 없으면 우편 명령 미등록·편지 알림 없음, 3b가 같은 자리에 `boardStore?`를 더한다 — post-office-mail D8). `import type { MailStore } from '../mail/mailStore.js'`.
     - `liveWorldWiring.ts`(정확히 3줄 추가): 인터페이스 `objectTemplates` 필드 바로 뒤에 `/** 우편 저장소 — 묶음 값 그대로(없으면 우편 명령 미등록, D8). */`와 `readonly mailStore?: LiveWorldWiringBundle['mailStore']`, 반환 객체 `objectTemplates:` 줄 바로 뒤에 `mailStore: bundle.mailStore,`.
     - `commandRegistryDeps.ts`: import 한 줄, Pick에 `| 'mailStore'`, 반환 객체 `save:` 줄 바로 뒤에 `mail: assembleMailDeps(wiring.castDeps, wiring.mailStore),`.
     - `router.ts`: import(`createMailHandler`, `type MailHandlerDeps`), `GameCommandDeps.mail?`(JSDoc 한 줄), `save` 블록 바로 뒤에 `if (deps?.mail !== undefined) { const mailHandler = createMailHandler(deps.mail); registry.set('mail:compose' | 'mail:send' | 'mail:read' | 'mail:delete', mailHandler) }`.
     - 새 `ws/router.mail.test.ts`: `mail` deps 없으면 네 명령이 `rejected{unknown_type}`, 있으면 핸들러로 디스패치, `mail:send{recipient:'a', lines:[<80바이트>], id:'x'}`는 `rejected{bad_payload, correlationId:'x'}`. `buildGameCommandDeps`에 `mailStore` 없는 묶음 → 결과 `mail`이 `undefined`, 있는 묶음 → 정의됨.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test`가 exit 0이고 T5.1·T5.3의 새 케이스가 통과한다
-  - [ ] `grep -cE "'mail:(compose|send|read|delete)'" packages/server/src/ws/router.ts`가 4이다
-  - [ ] `liveWorldWiring.ts` 허용 주입 — 공통 지침 기준(추가 3줄·삭제 0줄·추가 줄 모두 `mailStore`)이 성립한다
-  - [ ] 항목 추가만 — `git diff -U0 HEAD -- packages/server/src/ws/router.ts packages/server/src/ws/commandRegistryDeps.ts packages/server/src/ws/liveWorldWiringBundle.ts | grep -cE '^-[^-]'`가 0을 출력한다
-  - [ ] 로그 본문 미포함 — `mail.test.ts`에 기록 객체 직렬화 결과에 본문 문자열이 없다는 단언이 있다(Story 보고서에 케이스 이름)
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 줄 수 기준 `router.ts` ≤ B + 11, `commandRegistryDeps.ts` ≤ B + 3, `liveWorldWiring.ts` ≤ B + 3, `liveWorldWiringBundle.ts` ≤ B + 10, 새 파일은 각각 400줄 미만이다
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령(`plugin.ts`·`bank/` 포함)이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter server test`가 exit 0이고 T5.1·T5.3의 새 케이스가 통과한다
+  - [x] `grep -cE "'mail:(compose|send|read|delete)'" packages/server/src/ws/router.ts`가 4이다
+  - [x] `liveWorldWiring.ts` 허용 주입 — 공통 지침 기준(추가 3줄·삭제 0줄·추가 줄 모두 `mailStore`)이 성립한다
+  - [x] 항목 추가만 — `git diff -U0 HEAD -- packages/server/src/ws/router.ts packages/server/src/ws/commandRegistryDeps.ts packages/server/src/ws/liveWorldWiringBundle.ts | grep -cE '^-[^-]'`가 0을 출력한다
+  - [x] 로그 본문 미포함 — `mail.test.ts`에 기록 객체 직렬화 결과에 본문 문자열이 없다는 단언이 있다(Story 보고서에 케이스 이름)
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 줄 수 기준 `router.ts` ≤ B + 11, `commandRegistryDeps.ts` ≤ B + 3, `liveWorldWiring.ts` ≤ B + 3, `liveWorldWiringBundle.ts` ≤ B + 10, 새 파일은 각각 400줄 미만이다
+  - [x] 공통 지침의 무변경 파일 diff 0 명령(`plugin.ts`·`bank/` 포함)이 exit 0이고 출력이 없다
+- **Done**: f4f15030f364cdbfd535d8a69e7f0810ff2b5e1e
 - **Commit**: `feat(server): 우편 명령을 처리하고 저장소가 있을 때만 등록한다`
   ```
   우체국과 받는 사람 인자는 그 자리에서 판정하고, 받는 사람 조회와

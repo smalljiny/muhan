@@ -1,0 +1,51 @@
+import type { LiveCharacter } from '../world/liveCharacterRegistry.js'
+import { safeLogError } from './isolate.js'
+import type { LiveWorldWiring } from './liveWorldWiring.js'
+
+/**
+ * 접속 편지 알림 연결(post-office-mail D5·D8) — 원본 `init_ply`(`player.c:251-253`)가 접속 때 우편함에
+ * 편지가 있으면 "편지가 와 있습니다"를 알리던 것을 옮긴다. `createLiveWorldWiring` 결과의 라이브 배치
+ * (`entry.place`)를 감싸 본인에게 `mail:waiting`을 한 번 보낸다.
+ *
+ * - 새 배치 기준은 입장 공지(`worldNoticeWiring.ts`)와 같다 — 내부 `place` 호출 **전** 레지스트리에 없던
+ *   캐릭터만 알린다. link-dead 재연결(rebind)은 알리지 않는다.
+ * - 우편함 조회는 비동기이고 `place`는 기다리지 않는다. 그래서 알림은 `session:entered`·진입 뷰 뒤에
+ *   도착한다(D5). 조회가 풀린 때 레지스트리에 없으면(연결 종료) 보내지 않는다.
+ * - 조회 실패(동기 throw·reject)는 `safeLogError`로 기록만 하고 배치 흐름으로 새지 않는다.
+ * - `mailStore`가 없으면 같은 참조를 돌려준다. `entry`의 `place` 밖 필드와 묶음의 다른 필드는 같은 참조로 둔다.
+ */
+export function withMailNotice(wiring: LiveWorldWiring): LiveWorldWiring {
+  const store = wiring.mailStore
+  if (store === undefined) return wiring
+  const { castDeps } = wiring
+  const binding = wiring.liveWorldBinding
+  const innerEntry = binding.entry
+
+  const notify = (characterId: string): void => {
+    const logError = safeLogError(castDeps.logger)
+    const fail = (err: unknown): void => logError({ err, characterId }, '편지 알림 조회 실패')
+    try {
+      // 송신 실패도 같은 catch로 기록한다(배치 흐름은 이미 끝났다).
+      store
+        .hasLetters(characterId)
+        .then((has) => {
+          if (has && castDeps.liveRegistry.get(characterId) !== undefined) {
+            castDeps.sendToCharacter(characterId, { type: 'mail:waiting' })
+          }
+        })
+        .catch(fail)
+    } catch (err) {
+      fail(err)
+    }
+  }
+
+  const place = (live: LiveCharacter): LiveCharacter => {
+    const characterId = live.character._id
+    const isNew = castDeps.liveRegistry.get(characterId) === undefined
+    const placed = innerEntry.place(live)
+    if (isNew) notify(characterId)
+    return placed
+  }
+
+  return { ...wiring, liveWorldBinding: { ...binding, entry: { ...innerEntry, place } } }
+}

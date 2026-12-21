@@ -6,6 +6,8 @@ import { buildApp } from '../app.js'
 import { InMemorySessionAuthAdapter } from '../auth/inMemorySessionAuthAdapter.js'
 import { CharacterRepository } from '../repo/characterRepository.js'
 import { BankRepository } from '../repo/bankRepository.js'
+import { MailRepository } from '../repo/mailRepository.js'
+import type { MailStore } from '../mail/mailStore.js'
 import { WorldRepository } from '../repo/worldRepository.js'
 import { ObjectRepository, type ObjectRepositoryLogger } from '../repo/objectRepository.js'
 import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
@@ -54,6 +56,7 @@ export interface MongoRepos {
   readonly objects: ObjectRepository
   readonly bank: BankRepository
   readonly world: WorldRepository
+  readonly mails: MailRepository
 }
 
 /** 실 저장소 4종을 만들고 인덱스를 보장한다(`index.ts` 부팅 순서 미러 — 템플릿 → objects → 나머지). */
@@ -66,8 +69,9 @@ export async function createMongoRepos(
   const characters = new CharacterRepository(db, objects)
   const bank = new BankRepository(db, objects)
   const world = new WorldRepository(db)
-  await Promise.all([objects.init(), characters.init(), bank.init()])
-  return { db, characters, objects, bank, world }
+  const mails = new MailRepository(db)
+  await Promise.all([objects.init(), characters.init(), bank.init(), mails.init()])
+  return { db, characters, objects, bank, world, mails }
 }
 
 /** 하네스 인증 시드 1건 — 쿠키 하나가 계정 하나·캐릭터 하나에 대응한다. */
@@ -110,6 +114,7 @@ export function buildMongoSocketApp(
   accounts: readonly HarnessAccount[],
   logger: LiveWorldLogger,
   bank?: MongoSocketBankOptions,
+  mail?: { readonly store: MailStore },
 ): MongoSocketApp {
   const worldGraph = new Map<number, RoomNode>(rooms.map((room) => [room.roomId, room]))
   const clock = new FakeClock()
@@ -143,6 +148,7 @@ export function buildMongoSocketApp(
     onRoomEntered: worldRuntime.onRoomEntered,
     onRoomLeft: worldRuntime.onRoomLeft,
     logger,
+    ...(mail === undefined ? {} : { mailStore: mail.store }),
   }
 
   const sessionAuth = new InMemorySessionAuthAdapter({
