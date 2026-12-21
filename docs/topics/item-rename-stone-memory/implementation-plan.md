@@ -338,11 +338,11 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 6: 명명·기억 입력란 해석을 추가한다
+### [x] Story 6: 명명·기억 입력란 해석을 추가한다
 - **Type**: tdd
 - **Goal**: SOV 입력 `<물건> [#] <이름> 명명`·`<물건> [#] 기억`이 스펙 §3.6 표대로 로컬 거부되거나 와이어 명령으로 가고, 명명은 원문 줄을 원본(:1043-1083)대로 다시 읽어 서수·이름을 정한다.
 - **Tasks**:
-  - [ ] T6.1 — Write failing table tests for interpretRenameCommand
+  - [x] T6.1 — Write failing table tests for interpretRenameCommand
     - 새 `packages/client/src/commandLine/interpretRenameRememberCommand.test.ts`(P-R 규약), 모두 `interpretCommandLine(line)` 경유:
     - N1 // command8.c:1036-1040: `명명`, `검 명명`, `검 2 명명` → 로컬 거부 `어떤 물건을 무슨 이름으로 바꾸고 싶으세요? <물건> [#] <이름> 명명`
     - N3 // command8.c:1051-1053: `검 2 새이름 명명` → `{target:'검', ordinal:2, name:'새이름'}`, `검#2 새이름 명명` → 서수 생략(1)·이름 `새이름`, `검 3검 명명` → 서수 3·이름 `검`, `검 007 x 명명` → 서수 7·이름 `x`
@@ -351,24 +351,25 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
     - N9 // command8.c:1093-1094: 폭 78·79·80바이트 이름(ASCII·한글·혼합)은 79 안으로 글자 통째 절단
     - 이름이 원문 대소문자 보존(`검 NewName 명명` → `NewName`), 대상은 소문자화된 첫 인자·32자 절단
     - 금지 문자(ZWJ·U+200E)만 있던 이름 → `name: ''`로 송신(D6)
-  - [ ] T6.2 — Write failing table tests for interpretRememberCommand
+  - [x] T6.2 — Write failing table tests for interpretRememberCommand
     - M1 // command8.c:1114-1118: `기억` → 로컬 거부 `무엇에 이곳의 위치를 기억시키실껀가요? <물건> [#] <이름> 기억`
     - `초인 기억` → `{type:'item:remember', target:'초인'}`, `돌 2 기억` → `ordinal:2`, `돌 100 기억`·`돌 0 기억`처럼 서수 범위 밖 → `그런 물건은 없어요.`(정정 9), 둘째 이후 인자(`돌 새이름 기억`)는 버림
     - 두 동사 결과가 passthrough(`debug:echo`)가 아니다
-  - [ ] T6.3 — Implement interpretRenameRememberCommand with parseRenameLine
+  - [x] T6.3 — Implement interpretRenameRememberCommand with parseRenameLine
     - 새 `packages/client/src/commandLine/interpretRenameRememberCommand.ts`(< 130): `RENAME_REMEMBER_TEXT`(shared)에서 문구를 가져오고, `parseRenameLine(line)`(마지막 `' '` 앞부분에서 C `isspace` 공백 → 첫 단어 → 공백 건너뛰기, ASCII 숫자면 숫자 열을 서수로 읽고 숫자·공백을 건너뛴 나머지가 이름), 이름 = `truncateLegacyBytes(stripForbiddenNameChars(rawName), ITEM_RENAME_MAX_BYTES)`, 대상 = `truncateTarget(args[0].word)`, 서수 1 생략(`toNameForm`)
     - 동결 `argForms.ts`·`tokenizeCommandLine.ts`는 import만 한다
-  - [ ] T6.4 — Wire rename branch and moon_set HANDLERS row in interpretCommandLine
+  - [x] T6.4 — Wire rename branch and moon_set HANDLERS row in interpretCommandLine
     - `interpretCommandLine.ts`: `import { interpretTeachCommand } from './interpretTeachCommand.js'` 줄 바로 뒤 import 1줄, `  if (handlerName === 'ply_aliases') return interpretAliasCommand(parsed, chatHeadOf(line))` 줄 바로 뒤 `  if (handlerName === 'chg_name') return interpretRenameCommand(parsed, line)` 1줄(원문 줄 그대로 넘긴다 — `chatHeadOf`는 끝 공백을 잘라 쓰지 않는다), `  ['del_board', (parsed) => interpretBoardCommand('del_board', parsed)],` 줄 바로 뒤 `  ['moon_set', interpretRememberCommand],` 1행
-  - [ ] T6.5 — Add property test that rename and remember lines never yield bad_payload
+  - [x] T6.5 — Add property test that rename and remember lines never yield bad_payload
     - 새 `packages/client/src/commandLine/interpretRenameRememberCommand.property.test.ts`(fast-check): 임의 `<단어> [숫자] <이름> 명명` 줄(한글·공백·금지 문자·긴 이름·0·100 이상 숫자 포함)의 결과는 허용 거부 문구 집합(사용법·`그런 물건은 없어요.`) 안이거나 `clientCommandSchema.safeParse`를 통과하는 `item:rename`이고, 그 `name`·`ordinal`이 테스트 안 참조 모델(원문 재해석)과 같다. 이름 정규화(`truncateLegacyBytes(stripForbiddenNameChars(x), 79)`)를 두 번 적용해도 같다. `<단어> [숫자] 기억` 줄도 같은 형태로
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/interpretRenameRememberCommand.test.ts src/commandLine/interpretRenameRememberCommand.property.test.ts` 통과
-  - [ ] 기존 입력란 테스트가 수정 없이 통과(`pnpm --filter client exec vitest run src/commandLine`), P-T 출력에 새로 수정된 테스트 파일 없음
-  - [ ] `grep -cE '// command8\.c:(1036|1051|1080|1093|1114)' packages/client/src/commandLine/interpretRenameRememberCommand.test.ts`가 5 이상
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/client/src/commandLine/interpretCommandLine.ts` 첫째 열 3, 둘째 열 0
-  - [ ] P-L·P-N 출력 없음(`interpretRenameRememberCommand.ts` < 130, 테스트 < 250·< 200), P-F exit 0(`oracleVerbTable.ts`·`argForms.ts`·`tokenizeCommandLine.ts`·`composer.ts`·`useComposer.ts` 포함)
-  - [ ] P-Q 통과
+  - [x] `pnpm --filter client exec vitest run src/commandLine/interpretRenameRememberCommand.test.ts src/commandLine/interpretRenameRememberCommand.property.test.ts` 통과
+  - [x] 기존 입력란 테스트가 수정 없이 통과(`pnpm --filter client exec vitest run src/commandLine`), P-T 출력에 새로 수정된 테스트 파일 없음
+  - [x] `grep -cE '// command8\.c:(1036|1051|1080|1093|1114)' packages/client/src/commandLine/interpretRenameRememberCommand.test.ts`가 5 이상
+  - [x] P-A: `git diff --numstat "$MB" -- packages/client/src/commandLine/interpretCommandLine.ts` 첫째 열 3, 둘째 열 0
+  - [x] P-L·P-N 출력 없음(`interpretRenameRememberCommand.ts` < 130, 테스트 < 250·< 200), P-F exit 0(`oracleVerbTable.ts`·`argForms.ts`·`tokenizeCommandLine.ts`·`composer.ts`·`useComposer.ts` 포함)
+  - [x] P-Q 통과
+- **Done**: 46c83f71043784c9e461275bb00f5f03aef603fd
 - **Commit**: `feat(client): 명명·기억 입력란 해석을 더한다`
   ```
   명명 줄은 원본처럼 원문을 다시 읽어 둘째 단어의 숫자를 서수로, 나머지를
