@@ -602,7 +602,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 - **두 마킹 사이 중단의 복제 창 (수용 위험, D8)** — 아이템 명령은 더하는 쪽을 먼저 쓰므로 두 write 사이에 프로세스가 죽으면 같은 아이템이 양쪽에 남을 수 있다(예: 꺼낸 새 문서는 저장되고 컨테이너는 옛 내용물 그대로). 사라지는 쪽보다 덜 해로워 받아들인 대가이고 원자성·보상 트랜잭션은 없다([save-policy.md](save-policy.md)).
 - **재구현 금지 경계**: stats-core는 소비만(computeAc/computeThaco 재구현 금지), magic은 seam 호출만(spell effect 본체 재구현 금지 — magic #84 담당), enchant는 rng 주입(Math.random 직접 호출 금지).
 - **E6 보류 필드 → 명시 입력**: 결혼 상태·수치 성향·무기 숙련(proficiency[5])·ONEWEV 소유자 일치는 순수 함수의 명시 입력 인자로 받는다. 착용 경로의 Character→입력 어댑터는 연결됐다(#201) — `wearActor.ts`의 `toWearActor`가 캐릭터 문서를 착용 주체로 바꾸고(결혼 상태는 결혼 시스템이 없어 늘 미혼), `isBoundOwner`가 ONEWEV 소유자 일치(`keys[2] === name`)를 판정한다. 무기 숙련 어댑터(`equipStats.ts`의 `weaponProficiency`)는 여전히 보류다.
-- **경제·은행 범위 밖**: 금화·상점·전당포·수리·소지한도는 [economy.md](economy.md), 은행 물품 보관은 [bank-items.md](bank-items.md)에서 이식(#87). 거래(trade 물물교환)는 보류.
+- **경제·은행 범위 밖**: 금화·상점·전당포·수리·소지한도는 [economy.md](economy.md), 은행 물품 보관은 [bank-items.md](bank-items.md)에서 이식(#87). 같은 방 사람에게 물건·금화 주기(`줘`)는 [item-give.md](item-give.md). 거래(trade 물물교환)는 보류.
 
 ## 관련 문서
 

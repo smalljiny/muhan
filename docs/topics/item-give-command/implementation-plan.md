@@ -264,21 +264,22 @@
   Refs #206
   ```
 
-### [ ] Story 8: 줘 이벤트 표시 문구
+### [x] Story 8: 줘 이벤트 표시 문구
 - **Type**: tdd
 - **Goal**: 세 이벤트를 §3.5 표 문구(사람 이름 `님`, 몬스터·물건 조사 병기)로 그린다.
 - **Tasks**:
-  - [ ] T8.1 — Write failing describeGiveEvent tests for every cell
+  - [x] T8.1 — Write failing describeGiveEvent tests for every cell
     - 새 `packages/client/src/components/describeGiveEvent.test.ts`: §3.5 표 전 칸 × 받는이 사람·몬스터 × `giverName` null
-  - [ ] T8.2 — Implement describeGiveEvent for the three give events
+  - [x] T8.2 — Implement describeGiveEvent for the three give events
     - 새 `packages/client/src/components/describeGiveEvent.ts` < 120줄, 그 밖의 이벤트는 `undefined`
-  - [ ] T8.3 — Wire describeGiveEvent into describeEvent after item text
+  - [x] T8.3 — Wire describeGiveEvent into describeEvent after item text
     - `describeEvent.ts`: import는 `import { describeItemEvent } from './describeItemEvent'` 바로 뒤, 분기는 주 함수의 `const itemText = describeItemEvent(event)` 다음 `if (itemText !== undefined) return itemText`(현재 245행) 바로 뒤 2줄. `describeMagicCast` 안의 같은 모양 줄(현재 454행)이 아니다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client test -- describeGiveEvent describeEvent` 통과
-  - [ ] `git diff "$MB" -- packages/client/src/components/describeEvent.ts | grep -cE '^-[^-]'` 출력 `0`, 파일 ≤ B+3
-  - [ ] `describeGiveEvent.ts` < 120, `describeGiveEvent.test.ts` < 400
-  - [ ] `git diff --exit-code "$MB" -- <FROZEN>` exit 0(`describeItemEvent.ts`·`EventLog.tsx` 포함)
+  - [x] `pnpm --filter client test -- describeGiveEvent describeEvent` 통과
+  - [x] `git diff "$MB" -- packages/client/src/components/describeEvent.ts | grep -cE '^-[^-]'` 출력 `0`, 파일 ≤ B+3
+  - [x] `describeGiveEvent.ts` < 120, `describeGiveEvent.test.ts` < 400
+  - [x] `git diff --exit-code "$MB" -- <FROZEN>` exit 0(`describeItemEvent.ts`·`EventLog.tsx` 포함)
+- **Done**: b3ae54ebeab68e3c22462de391e01d19e7a63ad7
 - **Commit**: `feat(client): 줘 이벤트의 표시 문구를 더한다`
   ```
   본인·받는 사람·관찰자 이벤트를 원문 형식으로 그린다. 사람 이름에는
