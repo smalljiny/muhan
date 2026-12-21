@@ -87,7 +87,7 @@
 `withMailNotice(wiring)`가 라이브 배치(`entry.place`)를 감싼다. `withWorldNotices`가 반환 직전에 이 감싸기를 적용하므로 `plugin.ts`·`sessionFsm.ts`는 바뀌지 않는다.
 
 - 내부 `place`를 부르기 **전** 레지스트리에 없던 캐릭터(새 배치)만 알린다. link-dead 재연결(rebind)은 알리지 않는다. 입장 공지와 같은 기준이다([`social-chat.md`](social-chat.md)).
-- `hasLetters(characterId)`는 비동기이고 `place`는 기다리지 않는다. 그래서 `mail:waiting`은 `session:entered`·진입 뷰 **뒤에** 도착한다. 조회가 풀린 때 레지스트리에 없으면(연결 종료) 보내지 않는다.
+- `hasLetters(characterId)`는 비동기이고 `place`는 기다리지 않는다. 그래서 `mail:waiting`은 `session:entered`·진입 뷰 **뒤에** 도착한다. 새 배치마다 캐릭터별 배치 세대를 올려 두고, 조회가 풀린 때 같은 세대이고 레지스트리에 있을 때만 보낸다 — 연결이 끝났으면 보내지 않고, 조회 중 끊었다 다시 들어오면 새 배치 몫으로 한 번만 보낸다. 라이브 엔트리는 상태가 바뀔 때마다 새 객체로 교체되므로 객체 참조가 아니라 세대로 판정한다.
 - 조회 실패(동기 throw·reject)와 송신 실패는 로그만 남기고 배치 흐름으로 새지 않는다.
 - 우편함이 비지 않은 동안은 접속할 때마다 알린다(원본과 같다). 접속 중인 받는 사람에게 실시간 알림은 없다.
 - `mailStore`가 없으면 같은 참조를 돌려준다.
@@ -194,7 +194,7 @@ SOV — 동사는 마지막 단어다. 로컬 거부는 없고 판정은 모두 
 **훅(`useComposer`)과 연결**:
 
 - 시작 이벤트는 `WsClient` 스냅샷의 이벤트 로그(`LoggedEvent.seq`)에서 읽는다. 커서는 첫 렌더의 최대 seq에서 시작하므로 마운트 전에 이미 로그에 있던 시작 이벤트는 재생하지 않는다. `wsClient.ts`는 바꾸지 않으므로 3b가 시작 이벤트를 더해도 `wsClient.ts`를 건드리지 않는다.
-- `resetKey`(연결 상태·세션 단계·캐릭터)가 바뀌면 idle로 돌아가고, 이 초기화는 시작 이벤트 처리보다 먼저 한다. 상태의 단일 출처는 ref라 렌더 사이에 줄이 연달아 들어와도 직전 결과 위에 쌓인다.
+- `resetKey`(연결 상태·세션 단계·캐릭터)가 바뀌면 idle로 돌아가고, 그 렌더에서는 커서를 로그 끝으로 옮겨 같은 렌더에 묶여 온 이벤트를 넣지 않는다 — 끊기기 전에 온 쓰기 허락이 새 세션의 composer를 열지 않는다. 초기화 뒤에 새 seq로 온 시작 이벤트는 다시 연다. 상태의 단일 출처는 ref라 렌더 사이에 줄이 연달아 들어와도 직전 결과 위에 쌓인다.
 - `App.tsx`는 `composer.active`일 때 입력란 `onSubmit`을 `composer.submitLine`으로 고르고 `useCommandQueue`의 `active`에 `&& !composer.active`를 붙인다. `CommandInput`은 선택 props `placeholder`·`allowEmpty`·`hint`를 받는다 — 편지 빈 줄을 받으려고 composer 활성 중에만 빈 제출을 연다. 모은 줄은 로그에 그대로 보이지 않고 자리표시와 줄 수 힌트만 보인다(미리보기·수정은 #62).
 - **OQ6 대기열 규칙**: composer는 `mail:composing`을 이벤트 로그에서 처리한 렌더부터 줄을 모은다. 그 전에 친 줄은 명령 대기열로 가서 명령으로 해석된다. composer가 시작되면 `useCommandQueue`의 `active`가 false가 되어 대기 중인 사용자 줄·줄임말 조각과 타이머를 버리고, composer가 끝나 `active`가 다시 true가 되어도 되살리지 않는다(대기열 API를 넓히지 않고 기존 입력으로 비우기를 얻는다). 3b는 이 규칙을 그대로 쓴다.
 
