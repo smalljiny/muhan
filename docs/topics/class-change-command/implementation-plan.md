@@ -120,6 +120,7 @@ git diff --name-only --diff-filter=A "$MB" | while read f; do c=$(wc -l < "$f" |
 | `packages/shared/src/protocol/index.test.ts` | 1 | `toBe` |
 | `packages/shared/src/progression/levelUp.ts` | 4 | `downLevel` JSDoc의 "**현재 프로덕션 호출처는 0건이다** …"·"고정하며, 호출처가 생기면(전직 등) …" 두 줄과 Precondition 단락의 "이 토픽에는 런타임 소비자가"·"없고(… chg_class_main은 Non-goal) …" 두 줄(주석만, 계획 정정 8) |
 | `packages/client/src/commandLine/composer.ts` | 2 | 한 줄짜리 `export type ComposerState = …` 합집합과 `type ComposerStartType = …` 합집합에 항 1개씩(스펙 §3.6 "합집합 1항·시작 타입 1항") |
+| `packages/client/src/commandLine/composer.test.ts` | 2 | `composer 표 구조` 테스트의 `COMPOSER_START_TABLE` 키 배열에 `'progress:classChangeComposing'`, `COMPOSER_BRANCHES` 키 배열에 `'classChange'` 1항씩(계획 정정 9) |
 | `packages/client/src/commandLine/interpretCoreVerbCommand.ts` | 1 | 한 줄짜리 `CoreVerbHandler` 합집합 줄에 `'change_class'` 1항 |
 | `docs/specs/transport-protocol.md` | 2 | 31행 상수 문장, 기존 `- 직전 bump(` 행의 첫 단어(`직전`→`그 전`) |
 | `docs/specs/command-line-verbs.md` | 1 | 남는 passthrough 표 `#346 성장·개인 설정` 행에서 `` `change_class`(직업전환), `` 제거 |
@@ -149,7 +150,7 @@ item-rename-stone-memory의 새 파일(`renameRemember*`)은 MB에 없을 수도
 git diff --name-only "$MB" | grep -E 'renameRemember'
 ```
 
-**P-T 기존 테스트 파일 수정 허용 목록**: `version.test.ts`·`index.test.ts`(번호 단언), `errorLifetime.test.ts`·`combatLogFilter.test.ts`(이벤트 2개 행 추가), `interpretCoreVerbCommand.test.ts`(`직업전환` 행 추가). 그 밖의 기존 `*.test.ts`·`*.test.tsx`·`*.testutil.ts`는 diff 0이다 — `git diff --name-only --diff-filter=M "$MB" | grep -E '\.(test|testutil)\.'`의 출력이 이 다섯 경로의 부분집합이어야 한다. 수정한 파일과 사유는 PR 본문에 적는다(스펙 §3.8).
+**P-T 기존 테스트 파일 수정 허용 목록**: `version.test.ts`·`index.test.ts`(번호 단언), `errorLifetime.test.ts`·`combatLogFilter.test.ts`(이벤트 2개 행 추가), `interpretCoreVerbCommand.test.ts`(`직업전환` 행 추가), `composer.test.ts`(시작 표·갈래 표 키 집합 고정 배열에 항 1개씩, 계획 정정 9). 그 밖의 기존 `*.test.ts`·`*.test.tsx`·`*.testutil.ts`는 diff 0이다 — `git diff --name-only --diff-filter=M "$MB" | grep -E '\.(test|testutil)\.'`의 출력이 이 여섯 경로의 부분집합이어야 한다. 수정한 파일과 사유는 PR 본문에 적는다(스펙 §3.8).
 
 **P-G 추가 줄 한정 grep**: 완료 기준의 문구·번호 grep은 develop 기존 줄의 오탐을 피하려고 `git diff "$MB"`의 추가 줄(`^\+[^+]`)로 한정하고 `grep -E`를 쓴다. 새 파일은 검사 전에 색인에 올려 diff에 보이게 한다(P-N). 일치 없음이 기대인 검사는 "출력 0, exit 1"이 통과다. 번호 표기 부재 검사:
 
@@ -349,25 +350,26 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 5: 입력란 직업전환 동사를 열기 명령으로 보낸다
+### [x] Story 5: 입력란 직업전환 동사를 열기 명령으로 보낸다
 - **Type**: tdd
 - **Goal**: 입력란 `직업전환`이 인자와 무관하게 `progress:classChangeOpen`을 보내고(D16, 로컬 거부 없음), 어떤 줄도 `bad_payload`가 되지 않음을 property로 고정한다.
 - **Tasks**:
-  - [ ] T5.1 — Add failing change_class rows to core verb table tests
+  - [x] T5.1 — Add failing change_class rows to core verb table tests
     - `interpretCoreVerbCommand.test.ts`(추가만): `    ['수련', 'train'], // global.c:317` 줄 바로 뒤 `['직업전환', 'change_class'], // global.c:375` 1행, `    ['철수 2 사과 수련', commandOf({ type: 'progress:train' })], // command7.c:529 (인자 버림)` 줄 바로 뒤 `['직업전환', commandOf({ type: 'progress:classChangeOpen' })], // command7.c:1111`·`['아무거나 직업전환', …] // command7.c:1111 (cmnd 인자를 읽지 않음)` 행. describe 제목 줄은 고치지 않는다
-  - [ ] T5.2 — Add change_class branch to interpretCoreVerbCommand
+  - [x] T5.2 — Add change_class branch to interpretCoreVerbCommand
     - `interpretCoreVerbCommand.ts`: `CoreVerbHandler` 합집합 줄에 `| 'change_class'`(수정 1줄), 머리 주석의 인자 없는 동사 단락(`// 로컬 거부는 없다. 숨어·숨겨(D8)는…` 단락 끝 `// 있으면 원본의 방 바닥 물건 숨기기(:799-832)인데 이식되지 않아 passthrough로 둔다.` 줄) 바로 뒤 `// 직업전환(command7.c:1111)도 cmnd 인자를 읽지 않아 progress:classChangeOpen을 보낸다(확인은 composer).` 1줄, switch의 `    case 'train':`·`      return command({ type: 'progress:train' })` 바로 뒤 `case 'change_class':` + `return command({ type: 'progress:classChangeOpen' })` 2줄
-  - [ ] T5.3 — Add change_class row after train in HANDLERS
+  - [x] T5.3 — Add change_class row after train in HANDLERS
     - `interpretCommandLine.ts`: `  ['train', (parsed) => interpretCoreVerbCommand('train', parsed)],` 줄 바로 뒤 `  ['change_class', (parsed) => interpretCoreVerbCommand('change_class', parsed)],` 1행. import 없음
-  - [ ] T5.4 — Add property test that change_class lines never yield bad_payload
+  - [x] T5.4 — Add property test that change_class lines never yield bad_payload
     - 새 `packages/client/src/commandLine/interpretCommandLine.changeClass.property.test.ts`(fast-check): 임의 인자 조각 0~4개(한글·숫자·공백 섞음, `!`로 시작하지 않음) + ` 직업전환` 줄의 결과가 passthrough·거부가 아닌 `progress:classChangeOpen` 명령이고 `clientCommandSchema.safeParse`를 통과한다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/interpretCoreVerbCommand.test.ts src/commandLine/interpretCommandLine.changeClass.property.test.ts src/commandLine/interpretCommandLine.coreVerbs.property.test.ts` 통과
-  - [ ] 기존 입력란 테스트가 통과(`pnpm --filter client exec vitest run src/commandLine`), P-T 출력이 허용 목록 안(`interpretCoreVerbCommand.test.ts`만 이 Story에서 새로 수정)
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/client/src/commandLine/interpretCommandLine.ts` 첫째 열 1·둘째 열 0, `interpretCoreVerbCommand.ts` 둘째 열 1, `interpretCoreVerbCommand.test.ts` 둘째 열 0
-  - [ ] `git diff "$MB" -- packages/client/src/commandLine/interpretCoreVerbCommand.test.ts | grep -cE '^\+[^+].*(global\.c:375|command7\.c:1111)'`가 3 이상
-  - [ ] P-L·P-N 출력 없음(`interpretCommandLine.ts` ≤ B+1, `interpretCoreVerbCommand.ts` ≤ B+6, 테스트 ≤ B+6, 새 property < 120), P-F exit 0(`oracleVerbTable.ts`·`tokenizeCommandLine.ts` 포함)
-  - [ ] P-Q 통과
+  - [x] `pnpm --filter client exec vitest run src/commandLine/interpretCoreVerbCommand.test.ts src/commandLine/interpretCommandLine.changeClass.property.test.ts src/commandLine/interpretCommandLine.coreVerbs.property.test.ts` 통과
+  - [x] 기존 입력란 테스트가 통과(`pnpm --filter client exec vitest run src/commandLine`), P-T 출력이 허용 목록 안(`interpretCoreVerbCommand.test.ts`만 이 Story에서 새로 수정)
+  - [x] P-A: `git diff --numstat "$MB" -- packages/client/src/commandLine/interpretCommandLine.ts` 첫째 열 1·둘째 열 0, `interpretCoreVerbCommand.ts` 둘째 열 1, `interpretCoreVerbCommand.test.ts` 둘째 열 0
+  - [x] `git diff "$MB" -- packages/client/src/commandLine/interpretCoreVerbCommand.test.ts | grep -cE '^\+[^+].*(global\.c:375|command7\.c:1111)'`가 3 이상
+  - [x] P-L·P-N 출력 없음(`interpretCommandLine.ts` ≤ B+1, `interpretCoreVerbCommand.ts` ≤ B+6, 테스트 ≤ B+6, 새 property < 120), P-F exit 0(`oracleVerbTable.ts`·`tokenizeCommandLine.ts` 포함)
+  - [x] P-Q 통과
+- **Done**: 94b7d0aa7718ad577ee526319ef84d2b39b3853e
 - **Commit**: `feat(client): 입력란 직업전환 동사를 열기 명령으로 보낸다`
   ```
   원본처럼 인자를 읽지 않는 동사로 보고 직업전환 줄을 인자와 무관하게
@@ -398,7 +400,7 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
 - **Completion Criteria**:
   - [ ] `pnpm --filter client exec vitest run src/commandLine/composerClassChange.test.ts src/commandLine/composerClassChange.property.test.ts src/commandLine/composerForge.test.ts src/commandLine/composerForge.property.test.ts` 통과
   - [ ] `git diff "$MB" -- packages/client/src/commandLine/composerClassChange.test.ts | grep -cE '^\+[^+].*// command7\.c:(1189|1190|1193)'`가 2 이상, `grep -cE "^\+[^+].*' 예'"`(앞 공백 취소 행)가 1 이상
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/client/src/commandLine/composer.ts` 둘째 열 2
+  - [ ] P-A: `git diff --numstat "$MB" -- packages/client/src/commandLine/composer.ts` 둘째 열 2, `packages/client/src/commandLine/composer.test.ts` 둘째 열 2(계획 정정 9)
   - [ ] P-L·P-N 출력 없음(`composer.ts` ≤ B+12, `composerClassChange.ts` < 60, 테스트 < 220·< 150), P-F exit 0(`composerMail.ts`·`composerBoard.ts`·`composerForge.ts`·`useComposer.ts`·`App.tsx` 포함), P-T 허용 목록 안
   - [ ] P-Q 통과
 - **Commit**: `feat(client): 직업전환 확인을 받는 composer 갈래를 더한다`
@@ -493,3 +495,4 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
 6. **라우터 import 줄 수**: 스펙 §3.8은 router import를 2줄로 적었지만 핸들러와 deps 타입이 한 파일(`handlers/classChange.ts`)이라 1줄(100자 미만)로 쓴다. 필드 2 + 등록 블록 5와 합쳐 상한 B+8에 맞는다(상한은 그대로).
 7. **스펙 허용 목록 밖의 낡은 문장(손대지 않음, 확인 필요)**: `levelUp.ts` `downLevel` JSDoc의 Precondition 단락(47-48행, "이 토픽에는 런타임 소비자가 없고 … chg_class_main은 Non-goal")과 `docs/specs/up-damage.md:257`("`downLevel` 프로덕션 호출처 없음 … 전직은 이식되지 않았다")도 직업전환 뒤 낡는다. 스펙이 수정을 허용한 줄은 JSDoc 두 줄과 `progression.md` 두 줄뿐이라 이 계획은 건드리지 않는다. 고치려면 스펙 허용 목록과 P-A 기대 삭제 수를 함께 늘려야 한다.
 8. **계획 정정 — 낡은 문장 두 곳 수정(7번 뒤집기)**: 오케스트레이터 지시로 7번의 두 곳도 사실대로 고친다. `levelUp.ts` `downLevel` JSDoc Precondition 단락의 런타임 소비자 문장(두 줄)은 Story 4에서, `docs/specs/up-damage.md`의 "`downLevel` 프로덕션 호출처 없음" 항목(한 줄)은 Story 8에서 고친다. 주석·문서만이고 코드 동작은 바뀌지 않는다. P-A 기대 삭제 수를 `levelUp.ts` 2→4로 늘리고 `up-damage.md` 1을 더했으며, `line-baseline.txt`에 `docs/specs/up-damage.md <B> 0`을 더한다. PR 본문에 명시한다.
+9. **계획 정정 — `composer.test.ts` 허용(Story 6)**: 기존 `composer.test.ts`의 `composer 표 구조` 테스트가 시작 표·갈래 표의 키 집합을 고정하고("행을 더할 때 함께 고친다"), 직업전환 행을 더하면 깨진다. 오케스트레이터 승인으로 P-T 허용 목록에 넣고, 범위는 두 배열에 `'progress:classChangeComposing'`·`'classChange'` 항 1개씩(수정 2줄, P-A 기대 삭제 2)으로 한정한다. 대장간(3f724094) 선례와 같다. PR 본문에 명시한다.
