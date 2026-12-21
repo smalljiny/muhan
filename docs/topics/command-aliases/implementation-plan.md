@@ -229,29 +229,30 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 5: 클라이언트 줄임말 표 동기화와 결과 문구
+### [x] Story 5: 클라이언트 줄임말 표 동기화와 결과 문구
 - **Type**: tdd
 - **Goal**: `WsClient`가 진입·재개 직후 `alias:list{purpose:'sync'}`를 한 번 보내고 `alias:table`마다 스냅샷 `aliases`를 통째로 바꾸며(진입 시 `[]` 초기화), 새 `describeAliasEvent.ts`가 목록·설정·삭제를 원문 문구로 그린다(G2·G3, D3·D15).
 - **Tasks**:
-  - [ ] T5.1 — Write failing tests for describeAliasEvent against alias.c lines
+  - [x] T5.1 — Write failing tests for describeAliasEvent against alias.c lines
     - 새 `components/describeAliasEvent.test.ts` 표(`line` 열, 리터럴 기대값): `:165` 빈 목록 → "설정된 줄임말이 없습니다.", `:168`·`:170` 목록 `[{ㄱ, 북}, {abcdefghijklmn, x}, {공격, $1 때려}]` → `"줄임말:\n  ㄱ            : 북\n  abcdefghijklmn: x\n  공격          : $1 때려"`(한글 1칸 = 2바이트 폭), `:225` `set` → "줄임말이 설정되었습니다.", `:187` `deleted` → "줄임말이 삭제되었습니다.", `sync` → `null`, 다른 이벤트 → `undefined`. `describeEvent`를 거쳐도 같은 결과(`sync`는 `null`).
     - 새 `components/EventLog.aliases.test.tsx`: `alias:table{list}` 행의 `code`가 기존 `character:options` 행과 같은 공백 보존 style이고 줄 4개가 보인다, `alias:table{sync}` 행은 렌더되지 않는다.
-  - [ ] T5.2 — Implement describeAliasEvent and delegate from describeEvent
+  - [x] T5.2 — Implement describeAliasEvent and delegate from describeEvent
     - `describeAliasEvent(event): string | null | undefined` — 목록 행은 `'  ' + padLegacy(name, ALIAS_NAME_MAX_BYTES) + ': ' + body`(`legacyPad.ts` 재사용, D15). 문구는 `ALIAS_TEXT`.
     - `describeEvent.ts`: import 한 줄, `skillText` 위임 두 줄 바로 뒤에 `const aliasText = describeAliasEvent(event)` / `if (aliasText !== undefined) return aliasText` 두 줄. `EventLog.tsx`: `MULTILINE_EVENT_TYPES`에 `'alias:table',` 한 줄.
-  - [ ] T5.3 — Write failing WsClient tests for alias table sync
+  - [x] T5.3 — Write failing WsClient tests for alias table sync
     - 새 `transport/wsClient.aliases.test.ts`(`wsHarness.testutil.ts`): 초기 `aliases`는 `[]`, `session:entered` 수신 뒤 송신 프레임 중 `alias:list{purpose:'sync'}`가 정확히 1개이고 `aliases`가 `[]`로 초기화, `session:resumed`도 같다, `alias:table`(네 `reason` 모두) 수신 시 `entries`로 교체(새 배열), 표가 있는 상태에서 다른 캐릭터 `session:entered` → 응답 전 `aliases`가 `[]`, `session:characterList`·`session:prompt`에는 sync를 보내지 않는다.
     - 새 `transport/aliasState.test.ts`: `aliasesFromTable(event)`가 `entries`와 같은 값의 새 배열을 돌려준다.
-  - [ ] T5.4 — Add aliases to the WsClient snapshot and send sync on entry
+  - [x] T5.4 — Add aliases to the WsClient snapshot and send sync on entry
     - 새 `transport/aliasState.ts`(`aliasesFromTable`). `wsClient.ts`: `WsClientSnapshot.aliases: readonly AliasEntry[]`(문서 주석), 초기값 `[]`, `session:entered`·`session:resumed` 갈래에서 `setAliases([])` 뒤 `this.send({ type: 'alias:list', purpose: 'sync' })`, `alias:table` 갈래 `setAliases(aliasesFromTable(event))`, private `setAliases`. 파일 머리 주석 한 줄.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client test`가 exit 0이고 T5.1·T5.3의 새 케이스가 통과한다
-  - [ ] 원문 표 — `grep -cE "line: ':[0-9]+'" packages/client/src/components/describeAliasEvent.test.ts`가 4 이상이고, `grep -nE "padLegacy" packages/client/src/components/describeAliasEvent.ts`가 1줄 이상이다
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다(기존 `wsClient*.test.ts`·`App*.test.tsx`가 진입 직후 sync 프레임에도 그대로 통과한다)
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
-  - [ ] 줄 수 기준 `describeEvent.ts` ≤ B + 3, `EventLog.tsx` ≤ B + 2, `wsClient.ts` ≤ B + 25, 새 파일은 각각 400줄 미만이다
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter client test`가 exit 0이고 T5.1·T5.3의 새 케이스가 통과한다
+  - [x] 원문 표 — `grep -cE "line: ':[0-9]+'" packages/client/src/components/describeAliasEvent.test.ts`가 4 이상이고, `grep -nE "padLegacy" packages/client/src/components/describeAliasEvent.ts`가 1줄 이상이다
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다(기존 `wsClient*.test.ts`·`App*.test.tsx`가 진입 직후 sync 프레임에도 그대로 통과한다)
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
+  - [x] 줄 수 기준 `describeEvent.ts` ≤ B + 3, `EventLog.tsx` ≤ B + 2, `wsClient.ts` ≤ B + 25, 새 파일은 각각 400줄 미만이다
+  - [x] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+- **Done**: acab74b2b6fb430b0d92cd3f72e50e91453ef939
 - **Commit**: `feat(client): 줄임말 표를 동기화하고 결과 문구를 그린다`
   ```
   월드에 진입하거나 재개하면 줄임말 표를 한 번 요청하고, 줄임말 표

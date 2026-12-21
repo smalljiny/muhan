@@ -4,6 +4,7 @@
 // 자유 텍스트 채팅 동사는 토크나이저 결과 대신 동사 앞 원문을 채팅 해석에 넘긴다(chat-channels-and-tell §3.11).
 
 import { interpretAccountCommand } from './interpretAccountCommand.js'
+import { interpretAliasCommand } from './interpretAliasCommand.js'
 import { interpretBankCommand } from './interpretBankCommand.js'
 import {
   interpretChatCommand,
@@ -103,6 +104,7 @@ export function interpretCommandLine(line: string): CommandLineInterpretation {
   const entry = resolveVerbEntry(parsed.verb)
   const handlerName = entry?.handler ?? null
   if (entry?.handler === 'action') return interpretSocialVerb(entry.verb, parsed, chatHeadOf(line))
+  if (handlerName === 'ply_aliases') return interpretAliasCommand(parsed, chatHeadOf(line))
   if (isChatHandler(handlerName)) return interpretChatCommand(handlerName, chatHeadOf(line))
   const handler = handlerName === null ? undefined : HANDLERS.get(handlerName)
   return handler ? handler(parsed) : PASSTHROUGH
