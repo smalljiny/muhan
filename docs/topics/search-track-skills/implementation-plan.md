@@ -169,43 +169,44 @@ while read -r f b lim; do n=$(wc -l < "$f" | tr -d ' '); [ "$n" -le $((b + lim))
 
 ## Story List
 
-### [ ] Story 1: 검색·추적 와이어 계약과 프로토콜 상향
+### [x] Story 1: 검색·추적 와이어 계약과 프로토콜 상향
 - **Type**: tdd
 - **Goal**: 명령 2개·이벤트 4개 스키마를 새 파일에 두고 union·export·클라이언트 이벤트 분류표에 등록하며 `PROTOCOL_VERSION`을 BASE_V + 1로 올린다.
 - **Tasks**:
-  - [ ] T1.1 — Record merge-base line baselines into line-baseline.txt
+  - [x] T1.1 — Record merge-base line baselines into line-baseline.txt
     - P1의 `MB`·`BASE_V`를 구하고, P7 표의 모든 파일 B를 merge-base에서 실측해 `<경로> <B> <N>`로 기록한다. 이 파일은 git-ignored 로컬 폴더에 있다.
-  - [ ] T1.2 — Write failing schema tests for search/track commands and events
+  - [x] T1.2 — Write failing schema tests for search/track commands and events
     - 새 `packages/shared/src/protocol/searchTrackCommands.test.ts`: `world:search{id?}`·`world:track{id?}` 통과, 알 수 없는 키 거부(strictObject).
     - 새 `packages/shared/src/protocol/searchTrackEvents.test.ts`: 빈 `name`, 알 수 없는 `kind`, 알 수 없는 키, `outcome:'found'`인데 `direction:null`, `outcome:'failed'`·`'none'`인데 direction 문자열을 모두 거부한다. `finds: []`, 네 kind 혼합, `actorMale` 두 값은 통과한다.
     - 새 `packages/shared/src/protocol/searchTrackWire.test.ts`(`boardWire.test.ts` 선례): 두 명령이 `clientCommandSchema`에, 네 이벤트가 `serverEventSchema`에 속한다.
-  - [ ] T1.3 — Add searchTrackCommands.ts and searchTrackEvents.ts schemas
+  - [x] T1.3 — Add searchTrackCommands.ts and searchTrackEvents.ts schemas
     - 스펙 §3.2 모양 그대로. `searchTrackCommands.ts` < 40줄, `searchTrackEvents.ts` < 100줄. 머리말에 인자 없음·응답 규칙(굴림 전 거부는 `error{rule_rejected}`), 수신 범위·투명 행위자 생략 규칙을 적는다. 머리말에 버전 숫자는 쓰지 않는다.
     - `world:tracked`는 refine으로 `outcome === 'found'` ⇔ `direction !== null`을 강제한다. `actor`는 기존 `occupantRef` 스키마를 재사용한다.
-  - [ ] T1.4 — Register variants after world:hide entries in commands.ts and events.ts
+  - [x] T1.4 — Register variants after world:hide entries in commands.ts and events.ts
     - `commands.ts`: import는 `import { goCommandSchema } from './movementCommands.js'` 줄 바로 뒤 1줄. union은 `world:hide` variant의 닫는 `}),` 바로 뒤(문 명령 주석 앞)에 주석 1줄 + 2줄.
     - `events.ts`: import는 `import { fellEventSchema, fellObservedEventSchema } from './fallEvents.js'` 바로 뒤 1줄. union은 `world:hideObserved` variant의 닫는 `}),` 바로 뒤(문 명령 결과 주석 앞)에 주석 1줄 + 4줄. `itemBurnedEventSchema,` 주변과 `info:*`는 건드리지 않는다.
     - `index.ts`: `export { fellEventSchema, fellObservedEventSchema } from './fallEvents.js'` 바로 뒤에 새 export 블록 2개(스키마·타입).
-  - [ ] T1.5 — Bump PROTOCOL_VERSION to BASE_V + 1 with history entry
+  - [x] T1.5 — Bump PROTOCOL_VERSION to BASE_V + 1 with history entry
     - `version.ts`: 이력 주석 끝(` */` 앞)에 이 토픽 항목을 더하고 상수 줄만 바꾼다. 항목에는 "병합 직전 develop 값(BASE_V) + 1, develop이 앞서면 develop + 1로 다시 매긴다(D13)"를 적는다.
     - `version.test.ts` 제목·`toBe`, `index.test.ts:97` `toBe`만 바꾼다.
-  - [ ] T1.6 — Add four event rows to errorLifetime and combatLogFilter tables
+  - [x] T1.6 — Add four event rows to errorLifetime and combatLogFilter tables
     - `errorLifetime.ts`: `'world:hid': true,` 바로 뒤에 주석 1줄 + `'world:searched': true,`·`'world:tracked': true,`. `'world:hideObserved': false,` 바로 뒤에 주석 1줄 + 관찰 이벤트 2행 `false`.
     - `combatLogFilter.ts`: `'world:hideObserved': false,` 바로 뒤에 주석 1줄 + 4행 모두 `false`.
     - 같은 커밋에서 `errorLifetime.test.ts`(목록 4행)·`combatLogFilter.test.ts`(기대표 4행 + `world:hideObserved` 표본 뒤 표본 이벤트 4개)를 갱신한다. item-burn-appraise 자리(`'item:burned'` 행 뒤)는 쓰지 않는다.
 - **Completion Criteria**:
-  - [ ] `docs/_local/topics/search-track-skills/line-baseline.txt`가 있고 P7 표의 25개 파일이 `<경로> <B> <N>` 형식으로 한 줄씩 있다
-  - [ ] `pnpm --filter shared test` 통과(새 테스트 3개 포함). 새 테스트를 구현 전에 실행해 실패하는 것을 먼저 확인했다
-  - [ ] `pnpm turbo run build type-check lint` 통과(클라이언트 `Record<ServerEvent['type'], boolean>` 두 표 포함)
-  - [ ] `pnpm --filter client test -- errorLifetime combatLogFilter` 통과
-  - [ ] `grep -nE '^export const PROTOCOL_VERSION = ' packages/shared/src/protocol/version.ts` 출력의 숫자가 `$((BASE_V + 1))`과 같다
-  - [ ] `grep -nA1 "import { goCommandSchema } from './movementCommands.js'" packages/shared/src/protocol/commands.ts` 둘째 줄이 `searchTrackCommands.js` import다. `events.ts`의 `fallEvents.js` import 바로 다음 줄이 `searchTrackEvents.js` import다
-  - [ ] `git diff "$MB" -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts | grep -E '^\+.*info:'`가 exit 1, 출력 없음(정보 유니온 무변경)
-  - [ ] P3 add-only 검사: `commands.ts`·`events.ts`·`index.ts`·`errorLifetime.ts`·`errorLifetime.test.ts`·`combatLogFilter.ts`·`combatLogFilter.test.ts` 각각 `0`
-  - [ ] `git diff "$MB" -- packages/shared/src/protocol/version.ts | grep -E '^-[^-]'`의 출력이 `export const PROTOCOL_VERSION = <BASE_V>` 한 줄뿐이다
-  - [ ] `git diff "$MB" -- packages/shared/src/protocol/version.ts packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts packages/shared/src/protocol/searchTrackCommands.ts packages/shared/src/protocol/searchTrackEvents.ts | grep -E '^\+.*//.*v[0-9]{2}'`가 exit 1(버전 숫자를 코드 주석에 쓰지 않음, version.ts 이력 블록은 `*`로 시작해 제외됨)
-  - [ ] P6 동결 파일 검사 exit 0
-  - [ ] P7 상한 검사 출력 없음. 새 파일 `wc -l`: `searchTrackCommands.ts` < 40, `searchTrackEvents.ts` < 100, 새 테스트 각 < 400
+  - [x] `docs/_local/topics/search-track-skills/line-baseline.txt`가 있고 P7 표의 25개 파일이 `<경로> <B> <N>` 형식으로 한 줄씩 있다
+  - [x] `pnpm --filter shared test` 통과(새 테스트 3개 포함). 새 테스트를 구현 전에 실행해 실패하는 것을 먼저 확인했다
+  - [x] `pnpm turbo run build type-check lint` 통과(클라이언트 `Record<ServerEvent['type'], boolean>` 두 표 포함)
+  - [x] `pnpm --filter client test -- errorLifetime combatLogFilter` 통과
+  - [x] `grep -nE '^export const PROTOCOL_VERSION = ' packages/shared/src/protocol/version.ts` 출력의 숫자가 `$((BASE_V + 1))`과 같다
+  - [x] `grep -nA1 "import { goCommandSchema } from './movementCommands.js'" packages/shared/src/protocol/commands.ts` 둘째 줄이 `searchTrackCommands.js` import다. `events.ts`의 `fallEvents.js` import 바로 다음 줄이 `searchTrackEvents.js` import다
+  - [x] `git diff "$MB" -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts | grep -E '^\+.*info:'`가 exit 1, 출력 없음(정보 유니온 무변경)
+  - [x] P3 add-only 검사: `commands.ts`·`events.ts`·`index.ts`·`errorLifetime.ts`·`errorLifetime.test.ts`·`combatLogFilter.ts`·`combatLogFilter.test.ts` 각각 `0`
+  - [x] `git diff "$MB" -- packages/shared/src/protocol/version.ts | grep -E '^-[^-]'`의 출력이 `export const PROTOCOL_VERSION = <BASE_V>` 한 줄뿐이다
+  - [x] `git diff "$MB" -- packages/shared/src/protocol/version.ts packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts packages/shared/src/protocol/searchTrackCommands.ts packages/shared/src/protocol/searchTrackEvents.ts | grep -E '^\+.*//.*v[0-9]{2}'`가 exit 1(버전 숫자를 코드 주석에 쓰지 않음, version.ts 이력 블록은 `*`로 시작해 제외됨)
+  - [x] P6 동결 파일 검사 exit 0
+  - [x] P7 상한 검사 출력 없음. 새 파일 `wc -l`: `searchTrackCommands.ts` < 40, `searchTrackEvents.ts` < 100, 새 테스트 각 < 400
+- **Done**: 850fb9cccd90378ece4b6081c515f579607e84b7
 - **Commit**: `feat(shared): 검색·추적 명령과 이벤트 와이어 계약을 더한다`
   ```
   world:search·world:track 명령과 world:searched·world:searchObserved·
