@@ -17,6 +17,7 @@ import { itemGiveCommandSchema, itemGiveGoldCommandSchema } from './giveCommands
 import * as aliasCommands from './aliasCommands.js'
 import * as mailCommands from './mailCommands.js'
 import * as boardCommands from './boardCommands.js'
+import { itemIncinerateCommandSchema } from './incinerateCommands.js'
 import { bankCommandSchema } from './bankCommands.js'
 import { prepareCommandSchema, pushCommandSchema, recallCommandSchema } from './movementCommands.js'
 import { goCommandSchema } from './movementCommands.js'
@@ -532,6 +533,8 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     amount: z.int().min(1).max(Number.MAX_SAFE_INTEGER),
     id: z.string().optional(),
   }),
+  // 태워·소각 명령(item-burn-appraise §3.2) — 지목 규칙은 incinerateCommands.ts 머리말.
+  itemIncinerateCommandSchema,
   // 넣기 명령 — 소지품의 물건을 컨테이너에 넣는다. 물건은 item:drop과 같은 3형태, 컨테이너는 소지품 id·바닥
   // id·이름(+서수) 중 정확히 하나다. id는 상관 키(선택, 거부 error의 correlationId로 반향).
   z

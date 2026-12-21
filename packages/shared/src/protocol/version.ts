@@ -51,5 +51,8 @@
  *
  * 57 — item-give-command: 줘 명령 item:give·item:giveGold와 이벤트 item:given·item:received·item:giveObserved.
  * 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(56) + 1이며, 앞서면 다시 매긴다(D14).
+ *
+ * 58 — item-burn-appraise: 태워·소각 명령 item:incinerate와 이벤트 item:incinerated·item:incinerateObserved.
+ * 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(57) + 1이며, 앞서면 다시 매긴다(D14).
  */
-export const PROTOCOL_VERSION = 57
+export const PROTOCOL_VERSION = 58

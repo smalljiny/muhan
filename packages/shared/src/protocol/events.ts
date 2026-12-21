@@ -37,6 +37,7 @@ import {
   itemEquippedEventSchema,
   itemUnequippedEventSchema,
 } from './equipEvents.js'
+import * as incinerateEvents from './incinerateEvents.js'
 import { itemConsumedEventSchema } from './itemUseEvents.js'
 import { doorObservedEventSchema, doorResultEventSchema } from './doorEvents.js'
 import { fellEventSchema, fellObservedEventSchema } from './fallEvents.js'
@@ -608,6 +609,9 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   itemEquippedEventSchema,
   itemUnequippedEventSchema,
   itemBurnedEventSchema,
+  // 태워·소각 결과·관찰(item-burn-appraise §3.2) — 응답 순서는 incinerateEvents.ts 머리말.
+  incinerateEvents.itemIncineratedEventSchema,
+  incinerateEvents.itemIncinerateObservedEventSchema,
   itemBouncedEventSchema,
   // 아이템 사용 소비 결과(v28, #205) — 본인 전용. 형태 결정은 itemUseEvents.ts 머리말이 담당한다.
   itemConsumedEventSchema,

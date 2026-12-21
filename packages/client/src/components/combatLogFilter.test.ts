@@ -100,6 +100,8 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'item:equipped': false,
   'item:unequipped': false,
   'item:burned': false,
+  'item:incinerated': false,
+  'item:incinerateObserved': false,
   'item:bounced': false,
   'item:consumed': false,
   'item:given': false,
@@ -483,6 +485,13 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
   'item:equipped': { type: 'item:equipped', action: 'wear', items: ['가죽갑옷'], wearflag: 1 },
   'item:unequipped': { type: 'item:unequipped', items: ['가죽갑옷'] },
   'item:burned': { type: 'item:burned', action: 'wear', itemName: '가죽갑옷' },
+  'item:incinerated': { type: 'item:incinerated', itemName: '사과', jackpot: false },
+  'item:incinerateObserved': {
+    type: 'item:incinerateObserved',
+    actor: { characterId: 'c2', name: '개발전사' },
+    itemName: '사과',
+    jackpot: true,
+  },
   'item:bounced': { type: 'item:bounced', action: 'hold', itemName: '횃불' },
   'item:consumed': { type: 'item:consumed', action: 'drink', itemName: '회복약' },
   'item:given': {
