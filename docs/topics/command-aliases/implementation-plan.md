@@ -301,11 +301,11 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 7: 줄임말 치환 순수 함수
+### [x] Story 7: 줄임말 치환 순수 함수
 - **Type**: tdd
 - **Goal**: 새 `commandLine/expandAlias.ts`의 `expandAlias(table, line)`가 동사-이름 완전 일치 → `$*`·`$1`~`$16` 치환 → 255바이트 절단 → `;` 분할(64칸, 빈 조각 제외)을 원본 `alias_cmd`·`command_separate` 규칙대로 하는 순수 함수가 된다(G3, D9·D10, OQ3·OQ4).
 - **Tasks**:
-  - [ ] T7.1 — Write failing table tests for expandAlias against alias.c rules
+  - [x] T7.1 — Write failing table tests for expandAlias against alias.c rules
     - 새 `commandLine/expandAlias.test.ts`, 행마다 `line` 열(원본 위치):
       - 일치(`:106-107`): 표가 비면 `null`, 이름 불일치 `null`, `!`로 시작하는 줄은 이름 `!`이 있어도 `null`(D9), 대문자 줄 `X`가 이름 `x`와 일치(OQ4), 말하기 줄 `안녕 하세요 `는 이름 `말`과 일치, 이름 `줄`도 일치(OQ3 — 내장 동사보다 먼저), 일치하지 않는 앞 항목을 건너뛰고 첫 일치 항목 하나만 쓴다.
       - 인자 머리(`:279`, `command1.c:670-685`): `Hello World ㅈ`(`$* 잡담`) → `['Hello World 잡담']`, `ㅈ` 단독 → `[' 잡담']`, 말하기 `안녕 하세요 `(`말` = `$* 잡담`) → `['안녕 하세요 잡담']`, `안녕.` → `[' 잡담']`.
@@ -313,19 +313,20 @@ Story 순서의 근거:
       - `$` 버림(`:303-309`): `$a` → `a`, 끝 `$` → 버림, `$$1` → 첫 단어, 치환 값은 다시 읽지 않는다(`$2 공` + `$1 x` → `['$2 x']`).
       - 255바이트(`:295`, `:299`): `$*` + 한글 130자 머리 → 한글 127자(254바이트, 반쪽 글자 없음), ASCII 300자 머리 → 255자.
       - 분할(`:112-123`): `북;남` → `['북','남']`, `a;;b` → `['a','b']`, `;a` → `['a']`, `a;` → `['a']`, `;` → `[]`(일치했지만 조각 없음), `북 ;남` → `['북 ','남']`(조각 공백 보존), `ㅈ`(`$*`) + 머리 `1;2;…;70` → 64개(마지막 `'64'`), 머리 `;` 10개 + `1;…;60` → `'1'`~`'54'`(빈 칸도 64칸에 센다).
-  - [ ] T7.2 — Write property tests for expandAlias invariants with fast-check
+  - [x] T7.2 — Write property tests for expandAlias invariants with fast-check
     - 새 `commandLine/expandAlias.property.test.ts`(`fc.assert` 6개 이상): 빈 표면 늘 `null` / 결과가 `null`이 아니면 길이 ≤ 64, 모든 조각이 비지 않고 `;`가 없으며 `legacyByteWidth(join(';')) ≤ 255` / `$`가 없는 줄이면 결과 어디에도 `$`가 없다 / 본문에 `$`·`;`가 없으면 일치 시 `[body]` / 본문이 `$N`(1~16)이면 결과가 `[aliasArgHead(line)의 N번째 단어]` 또는 그 단어가 없을 때 `[]` / 표에 줄의 동사와 같은 이름이 없으면 `null`. 같은 파일에 shared `legacyByteWidth`와 client `legacyWidth`가 임의 문자열에서 같다는 property 하나.
-  - [ ] T7.3 — Implement expandAlias as a pure substitution and split function
+  - [x] T7.3 — Implement expandAlias as a pure substitution and split function
     - `expandAlias(table: readonly AliasEntry[], line: string): readonly string[] | null`, `aliasArgHead(line)`(마지막 `' '` 앞부분, 공백이 없으면 `''`, 앞뒤 공백 제거 — `chatHeadOf`와 달리 줄을 먼저 trim하지 않는다), `substituteAliasBody(body, head)`. 동사는 `tokenizeCommandLine(line).verb`. 절단은 `truncateLegacyBytes(…, ALIAS_EXPANDED_MAX_BYTES)`, 분할은 `split(';')` → 앞 `ALIAS_SEGMENT_MAX`칸 → 빈 문자열 제외. 머리 주석에 원본 위치와 `$` 숫자열은 값으로 읽고 16 초과(오버플로 포함)는 버린다는 점을 적는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client test`가 exit 0이고 T7.1·T7.2의 새 케이스가 통과한다
-  - [ ] `grep -cE "line: '[^']+'" packages/client/src/commandLine/expandAlias.test.ts`가 10 이상이고, `grep -cE "fc\.assert" packages/client/src/commandLine/expandAlias.property.test.ts`가 6 이상이다
-  - [ ] 순수 모듈 — `grep -nE "from 'react'|from '\.\./(transport|components)/" packages/client/src/commandLine/expandAlias.ts`가 exit 1이고 출력이 없다
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
-  - [ ] 새 파일은 각각 400줄 미만이다
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter client test`가 exit 0이고 T7.1·T7.2의 새 케이스가 통과한다
+  - [x] `grep -cE "line: '[^']+'" packages/client/src/commandLine/expandAlias.test.ts`가 10 이상이고, `grep -cE "fc\.assert" packages/client/src/commandLine/expandAlias.property.test.ts`가 6 이상이다
+  - [x] 순수 모듈 — `grep -nE "from 'react'|from '\.\./(transport|components)/" packages/client/src/commandLine/expandAlias.ts`가 exit 1이고 출력이 없다
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
+  - [x] 새 파일은 각각 400줄 미만이다
+  - [x] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+- **Done**: 6f737676adeea924f211d3ab323defdf4492eaae
 - **Commit**: `feat(client): 줄임말 본문 인자 치환과 명령 분할을 더한다`
   ```
   입력 줄의 동사가 줄임말 이름과 같으면 본문의 $*를 동사 앞 원문으로,
