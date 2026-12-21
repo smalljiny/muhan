@@ -130,29 +130,30 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 2: 우편 명령·이벤트 와이어 등록과 프로토콜 번호
+### [x] Story 2: 우편 명령·이벤트 와이어 등록과 프로토콜 번호
 - **Type**: tdd
 - **Goal**: `clientCommandSchema`에 `mail:compose`·`mail:send`·`mail:read`·`mail:delete`를, `serverEventSchema`에 `mail:composing`·`mail:sent`·`mail:letters`·`mail:deleted`·`mail:waiting`을 등록하고 `PROTOCOL_VERSION`을 `BASE_V + 1`로 올리며, 컴파일러가 강제하는 클라이언트 망라 표에 행을 더한다(G5, D11).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for mail commands and events in the unions
+  - [x] T2.1 — Write failing tests for mail commands and events in the unions
     - 새 `protocol/mailWire.test.ts`: `clientCommandSchema`가 네 명령을 통과시키고 `mail:send{recipient:'철수', lines:[<80바이트 줄>]}`·`mail:compose{recipient:''}`를 거부한다. `serverEventSchema`가 다섯 이벤트를 통과시키고 `mail:letters{letters:[]}`를 거부한다.
     - 허용 목록(사유: 프로토콜 번호 bump): `protocol/version.test.ts`의 제목 문자열과 단언, `protocol/index.test.ts`의 버전 단언을 `BASE_V + 1`로. `grep -rnE "toBe\($BASE_V\)" packages/shared/src/protocol`가 찾는 다른 버전 단언이 있으면 같은 사유로 허용 목록에 더하고 보고서에 적는다.
-  - [ ] T2.2 — Register mail schemas in the command and event unions
+  - [x] T2.2 — Register mail schemas in the command and event unions
     - `commands.ts`: `import * as mailCommands from './mailCommands.js'` 한 줄. union 마지막 항목 바로 뒤에 `// 우편 보내기 시작·확정·읽기·지우기(post-office-mail G2) — 규칙은 mailCommands.ts 머리말이 담당한다.` 주석과 네 줄.
     - `events.ts`: `import * as mailEvents from './mailEvents.js'` 한 줄. union 마지막 항목 바로 뒤에 주석 한 줄과 다섯 줄.
     - `version.ts`: `PROTOCOL_VERSION`을 `BASE_V + 1`로, 머리 주석에 이 토픽 항목(우편 명령 4종·이벤트 5종, 병합 직전 develop + 1 재번호 규칙 D11) 한 문단.
-  - [ ] T2.3 — Classify mail events in the client event tables and their tests
+  - [x] T2.3 — Classify mail events in the client event tables and their tests
     - `transport/errorLifetime.ts`: 표 마지막 행 바로 뒤에 주석 한 줄과 `'mail:composing': true`, `'mail:sent': true`, `'mail:letters': true`, `'mail:deleted': true`(본인 요청의 성공), `'mail:waiting': false`(요청 응답이 아닌 접속 통지). `components/combatLogFilter.ts`: 다섯 행 모두 `false`.
     - 허용 목록(사유: `Record<ServerEvent['type'], …>` 망라 표 — 이벤트 타입 추가): `transport/errorLifetime.test.ts`의 해제·비해제 목록에 다섯 항목, `components/combatLogFilter.test.ts`의 `EXPECTED` 표 다섯 줄과 표본 이벤트 표 다섯 항목.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared test`·`pnpm --filter client test`·`pnpm --filter server test`가 exit 0이고 T2.1의 새 케이스가 통과한다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `grep -cE "mailCommands\.mail(Compose|Send|Read|Delete)CommandSchema" packages/shared/src/protocol/commands.ts`가 4이고, `grep -cE "mailEvents\.mail[A-Za-z]+EventSchema" packages/shared/src/protocol/events.ts`가 5이다
-  - [ ] 항목 추가만 — `git diff -U0 HEAD -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts | grep -cE '^-[^-]'`가 0을 출력한다
-  - [ ] 허용 목록 준수 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 `version.test.ts`·`index.test.ts`·`errorLifetime.test.ts`·`combatLogFilter.test.ts`(와 T2.1에서 보고서에 더한 버전 단언 파일)의 부분집합이다
-  - [ ] `pnpm --filter shared build` 뒤 세 패키지 `type-check`·`lint`가 exit 0이다
-  - [ ] 줄 수 기준 `commands.ts` ≤ B + 6, `events.ts` ≤ B + 7, `version.ts` ≤ B + 8, `errorLifetime.ts` ≤ B + 7, `combatLogFilter.ts` ≤ B + 5
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter shared test`·`pnpm --filter client test`·`pnpm --filter server test`가 exit 0이고 T2.1의 새 케이스가 통과한다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `grep -cE "mailCommands\.mail(Compose|Send|Read|Delete)CommandSchema" packages/shared/src/protocol/commands.ts`가 4이고, `grep -cE "mailEvents\.mail[A-Za-z]+EventSchema" packages/shared/src/protocol/events.ts`가 5이다
+  - [x] 항목 추가만 — `git diff -U0 HEAD -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts | grep -cE '^-[^-]'`가 0을 출력한다
+  - [x] 허용 목록 준수 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 `version.test.ts`·`index.test.ts`·`errorLifetime.test.ts`·`combatLogFilter.test.ts`(와 T2.1에서 보고서에 더한 버전 단언 파일)의 부분집합이다
+  - [x] `pnpm --filter shared build` 뒤 세 패키지 `type-check`·`lint`가 exit 0이다
+  - [x] 줄 수 기준 `commands.ts` ≤ B + 6, `events.ts` ≤ B + 7, `version.ts` ≤ B + 8, `errorLifetime.ts` ≤ B + 7, `combatLogFilter.ts` ≤ B + 5
+  - [x] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+- **Done**: fd66399e2c3397b96753ca23c8bd7b045181d4f4
 - **Commit**: `feat(shared): 우편 명령·이벤트를 와이어에 등록한다`
   ```
   우편 보내기 시작·확정·읽기·지우기 명령과 쓰기 허락·보냄·편지 목록·
