@@ -178,38 +178,39 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 2: 엿봐·훔쳐 순수 판정 규칙과 확률식을 추가한다
+### [x] Story 2: 엿봐·훔쳐 순수 판정 규칙과 확률식을 추가한다
 - **Type**: tdd
 - **Goal**: `MUNSTL` 상수와 새 `world/peekSteal.ts`의 클래스 게이트·확률식·보호 검사·목록·물건 해석·훔쳐 게이트를 원본 식대로 만들고, 원본 줄 번호 표 테스트와 fast-check property로 고정한다.
 - **Tasks**:
-  - [ ] T2.1 — Write failing source-table tests for peek rules and text
+  - [x] T2.1 — Write failing source-table tests for peek rules and text
     - 새 `packages/server/src/world/peekSteal.test.ts`(P-R 규약): `PEEK_STEAL_CLASS`가 `combat/constants.ts`의 THIEF·INVINCIBLE·CARETAKER·SUB_DM·DM과 같음, `PEEK_STEAL_TEXT` 원문 전부(P1~P4·P7·P8 실패·P9 두 줄·P10 두 줄, S1~S3·S8~S15·S17·S18 원문, S10 "그(그녀)는 싸우는 중이 아닙니다." 원문 그대로)
     - `canPeekOrSteal`: class 0~7 false, 8(THIEF) true, 9~12 true — P2·S3 공통 // command4.c:959, command6.c:747
     - `peekChance`: 레벨 1·4·5, 대상 레벨이 더 높아 음수 → 0, CARETAKER·SUB_DM·DM → 100 // command4.c:1001-1005
     - `peekNoticeChance`: 레벨 1 → 20, 레벨 64에서 `min(90, …)` 상한 90 // command4.c:1009
     - `isPeekProtected`: MUNSTL(15)·MTRADE(37)·MPURIT(36) 각각 거부, DM은 통과 // command4.c:996
-  - [ ] T2.2 — Write failing tests for flag-overlap rows and peek item listing
+  - [x] T2.2 — Write failing tests for flag-overlap rows and peek item listing
     - §1.1.3 겹침 표 다섯 행(D7): 사람 flags의 PRCOLD(36)만 → `isPeekProtected` true, PBRWAT(37)만 → true, 비트 15는 사람 생산자가 없어 늘 꺼짐(합성 flags에 비트 15 없음을 확인), 대명사는 사람 `gender === 1`·몬스터 MMALES(12) 비트로 고르는 헬퍼(`targetIsMale`)
     - `listPeekItems`: OHIDDN·OSCENE 늘 제외, OINVIS는 관찰자 PDINVI일 때만 포함, 같은 이름 묶음 없음(D18), 입력 순서 유지 // object.c:174-200
     - `resolveCreatureItem`: 접두·서수, OINVIS는 PDINVI만, OHIDDN은 보지 않음(숨은 물건도 지목됨) // object.c:134-163
-  - [ ] T2.3 — Write failing tests for steal gates and every stealChance line
+  - [x] T2.3 — Write failing tests for steal gates and every stealChance line
     - `stealCreatureGate`: MUNKIL → S9, 적 목록에 행위자 → S10, MUNKIL이 S10보다 먼저 // command6.c:788-797
     - `stealPlayerGate`: RNOKIL → S11, 행위자 비PCHAOS && class < SUB_DM → S12, 대상 비PCHAOS → S13, SUB_DM 이상은 S12·S13 우회, 순서 S11 → S12 → S13 // command6.c:800-813
     - `stealChance` S16 줄마다: THIEF 계수 4·INVINCIBLE 계수 3(:828-829), `dexBonus * 3`(:830), 대상 레벨이 높을 때만 `15 * (c(대상) − c(본인))` 감산·같거나 낮으면 감산 없음(:831-832), 최상위 임무 0(:833), 65 상한·음수 유지(:834), 임무·대상 MUNSTL 0(:836-837), DM 100(:839-840), 대상 DM 0(:842), 최상위 ONEWEV는 DM도 0(:843), 최상위 임무를 DM은 100(:844 건너뜀), 내용물 한 단계 임무·ONEWEV는 DM 아니면 0·DM이면 유지(:845-850), `questnum <= 0`은 임무 아님
-  - [ ] T2.4 — Add MUNSTL constant to hexFlags after MPURIT
+  - [x] T2.4 — Add MUNSTL constant to hexFlags after MPURIT
     - `hexFlags.ts`: `export const MPURIT = 36` 바로 뒤 `/** 훔칠 수 없음 — MUNSTL(mtype.h:426). … */` 1줄 + `export const MUNSTL = 15` 1줄(D19)
-  - [ ] T2.5 — Implement peekSteal.ts pure rules, gates, chance and text table
+  - [x] T2.5 — Implement peekSteal.ts pure rules, gates, chance and text table
     - 새 `packages/server/src/world/peekSteal.ts`(< 300): 스펙 §3.1 목록 전부 — `PEEK_STEAL_CLASS`, `PEEK_STEAL_TEXT`, `canPeekOrSteal`, `peekChance`, `peekNoticeChance`, `isPeekProtected`, `targetIsMale`, `listPeekItems`, `resolveCreatureItem`, `stealCreatureGate`, `stealPlayerGate`, `stealChance`(입력: 행위자 class·level·`dexBonus`, 대상 class·level·flags, 물건 `{questnum, flags, contents}`), `stealTransition`(항등 전이), `PEEK_WAIT_SEC = 5`, `STEAL_WAIT_SEC = 5`
     - `combat/`을 import하지 않는다(클래스 값은 로컬 사본). `items/flags.ts`의 `ONEWEV`, `hexFlags.ts`의 상수는 import한다. 순수 함수 — 입력을 바꾸지 않는다
-  - [ ] T2.6 — Add property tests for chance bounds and listing subsequence
+  - [x] T2.6 — Add property tests for chance bounds and listing subsequence
     - 새 `packages/server/src/world/peekSteal.property.test.ts`(fast-check): `peekChance` ∈ [0, 100], `peekNoticeChance` ≤ 90, `stealChance`는 DM 행위자(대상 DM 아님·최상위 ONEWEV 아님)면 100이고 그 밖에는 ≤ 65, 비DM이 임무·ONEWEV·MUNSTL·대상 DM이면 0. `listPeekItems` 결과는 입력 이름 순서의 부분열이고 입력 배열·원소가 그대로(깊은 비교)
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/world/peekSteal.test.ts src/world/peekSteal.property.test.ts` 통과
-  - [ ] `grep -cE '// command6\.c:(828|830|831|833|834|836|839|842|843|844|845)' packages/server/src/world/peekSteal.test.ts`가 11 이상(S16 각 줄 최소 한 행)
-  - [ ] `grep -nE "^import .*from '\.\./combat/" packages/server/src/world/peekSteal.ts`가 출력 0, exit 1(계층 규약)
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/server/src/world/hexFlags.ts` 첫째 열 2, 둘째 열 0
-  - [ ] P-L·P-N 출력 없음(`peekSteal.ts` < 300, 테스트 < 380·< 250), P-F exit 0(`combat/constants.ts`·`items/flags.ts`·`searchTrack.ts` 포함), P-T 허용 목록 안
-  - [ ] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+  - [x] `pnpm --filter server exec vitest run src/world/peekSteal.test.ts src/world/peekSteal.property.test.ts` 통과
+  - [x] `grep -cE '// command6\.c:(828|830|831|833|834|836|839|842|843|844|845)' packages/server/src/world/peekSteal.test.ts`가 11 이상(S16 각 줄 최소 한 행)
+  - [x] `grep -nE "^import .*from '\.\./combat/" packages/server/src/world/peekSteal.ts`가 출력 0, exit 1(계층 규약)
+  - [x] P-A: `git diff --numstat "$MB" -- packages/server/src/world/hexFlags.ts` 첫째 열 2, 둘째 열 0
+  - [x] P-L·P-N 출력 없음(`peekSteal.ts` < 300, 테스트 < 380·< 250), P-F exit 0(`combat/constants.ts`·`items/flags.ts`·`searchTrack.ts` 포함), P-T 허용 목록 안
+  - [x] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+- **Done**: 427c788c47c6c907ff6b4dc4caa3a3b4d1b5272a
 - **Commit**: `feat(server): 엿봐·훔쳐 원본 판정 규칙과 확률식을 더한다`
   ```
   MUNSTL 몬스터 비트를 더하고 직업 게이트, 엿봐 성공·들킴 확률, 보호 비트
