@@ -205,6 +205,10 @@ const UNVEIL_TEXT: Readonly<
     self: '당신의 모습이 서서히 드러납니다.',
     room: (a) => `${a}의 모습이 서서히 드러납니다.`,
   },
+  turnCooldown: {
+    self: '당신의 모습이 나타나기 시작합니다.',
+    room: (a) => `${a}의 모습이 보이기 시작합니다.`,
+  },
 }
 
 /**

@@ -27,5 +27,10 @@
  * 관찰자 이벤트(skill:meleeResult·skill:meleeReceived·skill:meleeObserved), world:unveiled cause 'skill'을
  * 더한다. 병합 직전 develop 값(50) + 1이며, develop이 다시 앞서면 develop을 병합한 뒤 develop + 1로 다시
  * 매긴다(D15).
+ *
+ * 52 — turn-cooldown-skills: 직업 대기 공유 기술(혈도봉쇄·독살포·방혼술·흡성대법) 명령 skill:turnCooldown과
+ * 본인 결과·관찰자 이벤트(skill:turnCooldownResult·skill:turnCooldownObserved), world:unveiled cause
+ * 'turnCooldown'을 더한다. 판별 union variant·열거 확대로 구버전이 거부한다. 번호는 merge-base develop 값 + 1이며,
+ * develop이 앞서면 develop을 병합한 뒤 develop + 1로 다시 매긴다(D15).
  */
-export const PROTOCOL_VERSION = 51
+export const PROTOCOL_VERSION = 52

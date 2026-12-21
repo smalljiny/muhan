@@ -156,34 +156,35 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 2: shared 대기 공유 기술 명령·이벤트 스키마
+### [x] Story 2: shared 대기 공유 기술 명령·이벤트 스키마
 - **Type**: tdd
 - **Goal**: `skillCommands.ts`에 `turnCooldownSkillSchema`·`turnCooldownSkillCommandSchema`를, `skillEvents.ts`에 결과·관찰 이벤트 스키마와 기술별 `outcome` refine을 데이터로 두고 배럴에서 내보낸다. union과 프로토콜 번호는 바뀌지 않는다(G2, D2, 스펙 §3.2).
 - **Tasks**:
-  - [ ] T2.1 — Write failing wire schema tests for the turn-cooldown command and events
+  - [x] T2.1 — Write failing wire schema tests for the turn-cooldown command and events
     - 새 `packages/shared/src/protocol/turnCooldownSkillWire.test.ts`(< 400, 스키마는 `./index.js`에서 import해 배럴 export를 함께 확인):
       - 명령: `{ type: 'skill:turnCooldown', skill, target: '해골' }` 네 기술 통과, `ordinal` 범위(`targetOrdinalPayloadSchema`와 같은 경계 — 기존 `meleeSkillWire.test.ts`의 서수 경계값과 같은 값), 모르는 키·`instanceId` 거부(strict), `target` 누락 거부, 모르는 `skill` 거부, `id` 선택.
       - 결과·관찰 이벤트: 스펙 §3.2 허용 표의 칸마다 통과(혈도봉쇄·독살포 resisted/applied/damaged, 방혼술 resisted/damaged/destroyed, 흡성대법 resisted/damaged/backlash), 도달 불가 칸 거부(예: 혈도봉쇄 `destroyed`, 방혼술 `applied`, 흡성대법 `destroyed`).
       - 일관성 refine: `damage > 0`이면 `outcome === 'damaged'`(방혼술 `destroyed`에 `damage: 5` 거부, D6), `died: true`는 `damaged`·`destroyed`만, `destroyed`면 `died: true` 필수, `damage` 음수·실수 거부, `damaged`에 `damage: 0` 통과(혈도봉쇄 hp 1).
       - 관찰자 `actor.name`에 금지 문자(`'a\u200Db'`) 거부(`actorSchema`), 두 이벤트 모두 `correlationId` 키 거부, 관찰 이벤트에 대명사 필드(`actorMale`) 거부.
     - 새 `packages/server/src/combat/turnCooldownSkill.wire.test.ts`(< 400): `turnCooldownSkillSchema.options`가 server `TURN_COOLDOWN_SKILLS`와 같은 배열, `turnCooldownOutcomeSchema.options`가 server `TurnCooldownOutcome` 값 집합과 같다(근접 기술 `meleeSkill.wire.test.ts` 선례).
-  - [ ] T2.2 — Implement turn-cooldown schemas in skillCommands.ts and skillEvents.ts
+  - [x] T2.2 — Implement turn-cooldown schemas in skillCommands.ts and skillEvents.ts
     - `skillCommands.ts` 파일 끝(기존 줄 뒤)에 `turnCooldownSkillSchema = z.enum(['magic_stop', 'poison_mon', 'turn', 'absorb'])`와 `turnCooldownSkillCommandSchema`(`type: z.literal('skill:turnCooldown')`, `...targetOrdinalPayloadSchema.shape`, `id: z.string().optional()`), 머리 주석 대신 각 스키마 위 문서 주석(원본 `command7.c magic_stop·poison_mon`, `magic3.c turn·absorb`, D2·D12).
     - `skillEvents.ts` 파일 끝에 `turnCooldownOutcomeSchema`, 기술별 허용 집합 표, 몬스터 대상 `{ instanceId, name }` strict 스키마, `turnCooldownSkillResultEventSchema`·`turnCooldownSkillObservedEventSchema`(`.refine` 3종: 허용 집합·`damage > 0 ⇒ damaged`·`died` 일관성). 파일 import 줄은 `meleeSkillSchema` import 줄을 바꾸지 않고 별도 import 줄로 더한다.
-  - [ ] T2.3 — Export turn-cooldown schemas from the protocol barrel
+  - [x] T2.3 — Export turn-cooldown schemas from the protocol barrel
     - `protocol/index.ts`의 기존 `./skillCommands.js` 블록 안 `meleeSkillCommandSchema,` 뒤에 `turnCooldownSkillSchema,`·`turnCooldownSkillCommandSchema,`, `./skillEvents.js` 블록 안 `meleeSkillObservedEventSchema,` 뒤에 `turnCooldownOutcomeSchema,`·`turnCooldownSkillResultEventSchema,`·`turnCooldownSkillObservedEventSchema,`. `commands.ts`·`events.ts`·`version.ts`는 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared build` 뒤 `pnpm --filter shared test`와 `pnpm --filter server exec vitest run src/combat/turnCooldownSkill.wire.test.ts`가 exit 0이고 T2.1의 새 케이스가 통과한다
-  - [ ] 허용 표 — `turnCooldownSkillWire.test.ts`에 스펙 §3.2 허용 표의 통과 칸 12개와 도달 불가 칸 거부가 기술마다 1개 이상 있다(Story 보고서에 케이스 목록)
-  - [ ] `grep -cE "turnCooldown" packages/shared/src/protocol/index.ts`가 5 이상이다
-  - [ ] union 미등록 — `grep -nE "turnCooldown" packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts`가 exit 1이고 출력이 없다
-  - [ ] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
-  - [ ] `pnpm --filter shared type-check`·`pnpm --filter server type-check`·`pnpm --filter client type-check`·`pnpm --filter shared lint`가 exit 0이다
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
-  - [ ] 줄 수 — `skillCommands.ts` ≤ B + 19, `skillEvents.ts` ≤ 150, `protocol/index.ts` ≤ B + 6, 새 파일 각각 400줄 미만
-  - [ ] 공통 지침의 공유 파일 항목 추가 검사가 0을 출력한다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
-  - [ ] 공통 지침의 D14 행위 불변 명령이 exit 0이다
+  - [x] `pnpm --filter shared build` 뒤 `pnpm --filter shared test`와 `pnpm --filter server exec vitest run src/combat/turnCooldownSkill.wire.test.ts`가 exit 0이고 T2.1의 새 케이스가 통과한다
+  - [x] 허용 표 — `turnCooldownSkillWire.test.ts`에 스펙 §3.2 허용 표의 통과 칸 12개와 도달 불가 칸 거부가 기술마다 1개 이상 있다(Story 보고서에 케이스 목록)
+  - [x] `grep -cE "turnCooldown" packages/shared/src/protocol/index.ts`가 5 이상이다
+  - [x] union 미등록 — `grep -nE "turnCooldown" packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts`가 exit 1이고 출력이 없다
+  - [x] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
+  - [x] `pnpm --filter shared type-check`·`pnpm --filter server type-check`·`pnpm --filter client type-check`·`pnpm --filter shared lint`가 exit 0이다
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
+  - [x] 줄 수 — `skillCommands.ts` ≤ B + 19, `skillEvents.ts` ≤ 150, `protocol/index.ts` ≤ B + 6, 새 파일 각각 400줄 미만
+  - [x] 공통 지침의 공유 파일 항목 추가 검사가 0을 출력한다
+  - [x] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] 공통 지침의 D14 행위 불변 명령이 exit 0이다
+- **Done**: 73d83e97ea60469362747c70ec2beb8b8ce6ed23
 - **Commit**: `feat(shared): 대기 공유 기술 명령·이벤트 스키마를 더한다`
   ```
   skill:turnCooldown 명령과 skill:turnCooldownResult·skill:turnCooldownObserved

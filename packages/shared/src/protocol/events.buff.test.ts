@@ -32,7 +32,16 @@ const EFFECTS = [
 
 const NON_LIGHT = EFFECTS.filter((effect) => effect !== 'light')
 
-const CAUSES = ['offensive', 'befuddle', 'blind', 'fear', 'silence', 'attack', 'skill'] as const
+const CAUSES = [
+  'offensive',
+  'befuddle',
+  'blind',
+  'fear',
+  'silence',
+  'attack',
+  'skill',
+  'turnCooldown',
+] as const
 
 const ACTOR = { characterId: 'c1', name: '무한' }
 const PLAYER = { kind: 'player', name: '조력자' }

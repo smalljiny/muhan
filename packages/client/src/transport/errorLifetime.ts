@@ -85,6 +85,7 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'skill:selfBuffResult': true,
   // 본인 직업 전투 기술 결과 — 빗맞음·교란 실패도 명령이 굴림까지 간 결과라 해제한다(skill:selfBuffResult 선례).
   'skill:meleeResult': true,
+  'skill:turnCooldownResult': true,
   // 본인 숨어 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다. 실패도 명령이 은신 굴림까지 간 결과라
   // 해제한다(magic:cast 선례, #247).
   'world:hid': true,
@@ -171,6 +172,7 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   // 다른 플레이어의 직업 전투 기술에 맞은 피해자·관찰자 통지라 본인 조작 결과가 아니다(combat:pvp* 선례).
   'skill:meleeReceived': false,
   'skill:meleeObserved': false,
+  'skill:turnCooldownObserved': false,
   // 다른 플레이어의 주문 시전 통지라 본인 조작 결과가 아니다(combat:observed 선례, #122 §3.1). 처치 뒤 함께
   // 오는 world:room은 해제한다.
   'magic:observed': false,
