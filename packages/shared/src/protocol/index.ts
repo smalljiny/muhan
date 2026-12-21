@@ -256,6 +256,13 @@ export {
   levelTitle,
 } from '../naming/characterLabels.js'
 export {
+  HELP_COMMAND_NO,
+  HELP_LINES_MAX,
+  HELP_LINE_LENGTH_MAX,
+  helpResultSchema,
+  welcomeResultSchema,
+} from './helpDocs.js'
+export {
   MAILBOX_MAX_LETTERS,
   MAILBOX_READ_LIMIT,
   MAIL_MAX_LINES,
