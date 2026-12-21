@@ -74,26 +74,27 @@
   Refs #206
   ```
 
-### [ ] Story 2: 줘 순수 판정과 원본 문구 표
+### [x] Story 2: 줘 순수 판정과 원본 문구 표
 - **Type**: tdd
 - **Goal**: `items/give.ts`에 `judgeGiveObject`(§1.1.1 8~11행)·`judgeGiveGold`(§1.1.2 2행 + 가산 범위)·`GIVE_TEXT`를 두고 원본 줄 번호 표 테스트와 보존 property로 고정한다.
 - **Tasks**:
-  - [ ] T2.1 — Write command8.c line-tagged table tests for GIVE_TEXT
+  - [x] T2.1 — Write command8.c line-tagged table tests for GIVE_TEXT
     - 새 `packages/server/src/items/give.test.ts`: `GIVE_TEXT` 행마다 `// command8.c:<줄>` 주석과 리터럴 기대값(§1.1.1 1·3·5·6·8·9·10·11행, §1.1.2 1·2·3행), `Object.keys(GIVE_TEXT).length` 단언
-  - [ ] T2.2 — Write failing judgment order and boundary tests
+  - [x] T2.2 — Write failing judgment order and boundary tests
     - 순서: 임무+이벤트 → 임무, 이벤트+무게 초과 → 이벤트, 내용물은 앞 항목이 이김(임무 내용물 뒤 이벤트 내용물 → 임무 문구), `ONEWEV`+`keys[2] === '이벤트'` 최상위는 통과·같은 조건의 내용물은 거부, DM(12) 8~10행 통과·SUB_DM(11) 거부
     - 경계: 받는 사람 무게 `= maxWeight` 통과·`+1` 거부, 개수 150 통과·151 거부, 최상위 OWTLES 물건 자기 무게 포함, 금화 `amount = gold` 통과·`gold + 1` 거부, 소지금 0, 받는 쪽 `MAX_SAFE_INTEGER` 근처 가산 거부
     - 한도 문구는 `` `${이름}은(는) 더이상 가질 수 없습니다.` ``
-  - [ ] T2.3 — Implement judgeGiveObject, judgeGiveGold and GIVE_TEXT in give.ts
+  - [x] T2.3 — Implement judgeGiveObject, judgeGiveGold and GIVE_TEXT in give.ts
     - `carryState`·`canCarry(…, 'give')`·`toWeightNode`·`isAddableAmount` 재사용, 파일 < 200줄
-  - [ ] T2.4 — Add fast-check conservation property for pure judgment
+  - [x] T2.4 — Add fast-check conservation property for pure judgment
     - 새 `packages/server/src/items/give.property.test.ts`(`itemArbitraries.testutil.ts` 재사용): 판정이 입력을 변형하지 않고, `judgeGiveGold` 승인이면 `giveMoney` 결과 금화 합이 보존된다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test -- src/items/give` 통과
-  - [ ] `grep -cE '// command8\.c:[0-9]+' packages/server/src/items/give.test.ts` 출력이 `Object.keys(GIVE_TEXT)` 개수 이상
-  - [ ] `ONEWEV` 이벤트 열쇠 예외(최상위 통과·내용물 거부) 케이스가 각각 1개 이상 있다
-  - [ ] `give.ts` < 200, `give.test.ts`·`give.property.test.ts` 각 < 400(`wc -l`)
-  - [ ] `git diff --exit-code "$MB" -- <FROZEN>` exit 0
+  - [x] `pnpm --filter server test -- src/items/give` 통과
+  - [x] `grep -cE '// command8\.c:[0-9]+' packages/server/src/items/give.test.ts` 출력이 `Object.keys(GIVE_TEXT)` 개수 이상
+  - [x] `ONEWEV` 이벤트 열쇠 예외(최상위 통과·내용물 거부) 케이스가 각각 1개 이상 있다
+  - [x] `give.ts` < 200, `give.test.ts`·`give.property.test.ts` 각 < 400(`wc -l`)
+  - [x] `git diff --exit-code "$MB" -- <FROZEN>` exit 0
+- **Done**: 4e9499b06fa740977b17f1073dbceaa0e85f6a78
 - **Commit**: `feat(server): 줘 물건·금화 판정과 원본 문구 표를 더한다`
   ```
   임무·이벤트·내용물·소지 한도 순서의 물건 판정과 소지금·가산 범위의
