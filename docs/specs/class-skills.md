@@ -513,7 +513,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 |---|---|---|
 | 혈도봉쇄 | 급소 `mrand(25,100) <= chance` | `trunc(hpcur/2)` — hp ≥ 1이면 처치하지 않는다 |
 | 독살포 | `mrand(10,100) <= chance` | `trunc(hpmax/3)` — 처치할 수 있다 |
-| 방혼술 | 소멸 `1d100 > 90 − bonus[신앙심]` | 원장·피해 모두 `hpcur`(hp는 깎지 않고 같은 사망 경로로 처치) |
+| 방혼술 | 소멸 `1d100 > 90 − bonus[신앙심]` | 원장·피해 모두 `hpcur`(원본은 hp를 깎지 않으나 포트는 피해로 hp 0을 만들어 같은 사망 경로로 처치) |
 | 방혼술 | 그 외 | `max(1, trunc(hpcur/2))` — hp 1이면 1로 처치 |
 | 흡성대법 | 비언데드 | `trunc((레벨+73)/4)*10`(레벨 1이면 180), 본인 `hpCurrent += max(1, dmg)` — 최대치 상한 없음(원본 `:380-382` 주석 처리). 다음 재생 틱이 최대치로 자른다 |
 | 흡성대법 | 언데드 대상 | 피해 없음, 본인 MP 0 |
@@ -586,4 +586,4 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | `packages/server/src/ws/router.ts`·`commandRegistryDeps.ts` | `skill:turnCooldown` 등록, `turnCooldownSkill: wiring.attackDeps` |
 | `packages/shared/src/protocol/skillCommands.ts`·`skillEvents.ts`·`version.ts` | 명령·이벤트 스키마·refine, 버전 53 |
 | `packages/client/src/commandLine/interpretTurnCooldownSkillCommand.ts`·`components/describeTurnCooldownSkillEvent.ts` | 입력 해석, 문구 표 |
-| 테스트 | 각 파일 옆 `*.test.ts` — `combat/turnCooldownSkill.{test,rolls.test,spellRolls.test,property.test,wire.test}.ts`, `ws/handlers/turnCooldownSkill.{test,flow.test,outcome.test}.ts`·`turnCooldownSkillEvents.test.ts`, `ws/router.turnCooldownSkill.test.ts`·`commandRegistryDeps.turnCooldown.test.ts`, 실소켓 `ws/turnCooldownSkillLiveWorld.integration.test.ts`, shared `protocol/turnCooldownSkillWire.test.ts`·`turnCooldownSkillUnion.test.ts`, client `interpretTurnCooldownSkillCommand.test.ts`·`interpretCommandLine.turnCooldown.test.ts`·`describeTurnCooldownSkillEvent.test.ts`·`describeEvent.unveiledTurnCooldown.test.ts` |
+| 테스트 | 각 파일 옆 `*.test.ts` — `combat/turnCooldownSkill.{test,rolls.test,spellRolls.test,property.test,wire.test}.ts`·`turnCooldownSkillText.test.ts`·`assemblePlayerCombatState.turn.test.ts`, `ws/handlers/meleeSkillExecCommon.generic.test.ts`, `ws/handlers/turnCooldownSkill.{test,flow.test,outcome.test}.ts`·`turnCooldownSkillEvents.test.ts`, `ws/router.turnCooldownSkill.test.ts`·`commandRegistryDeps.turnCooldown.test.ts`, 실소켓 `ws/turnCooldownSkillLiveWorld.integration.test.ts`, shared `protocol/turnCooldownSkillWire.test.ts`·`turnCooldownSkillUnion.test.ts`, client `interpretTurnCooldownSkillCommand.test.ts`·`interpretCommandLine.turnCooldown.test.ts`·`describeTurnCooldownSkillEvent.test.ts`·`describeTurnCooldownSkillEvent.spell.test.ts`·`describeEvent.unveiledTurnCooldown.test.ts` |
