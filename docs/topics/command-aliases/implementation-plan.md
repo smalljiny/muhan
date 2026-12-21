@@ -186,11 +186,11 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 4: 서버 줄임말 핸들러와 라우터 등록
+### [x] Story 4: 서버 줄임말 핸들러와 라우터 등록
 - **Type**: tdd
 - **Goal**: 새 `ws/handlers/aliases.ts`의 `createAliasHandler(deps: OptionsHandlerDeps)`가 목록·정의(중복 → 70바이트 → 50개)·삭제를 원문 거부와 함께 처리하고 성공 시 라이브 `register` → `markCharacterDirty` 1회로 확정하며, 라우터가 기존 `deps.options` 블록에서 세 명령을 등록한다(G1·G2, D4·D6·D14·D20, OQ1).
 - **Tasks**:
-  - [ ] T4.1 — Write failing handler tests for list, define, and delete
+  - [x] T4.1 — Write failing handler tests for list, define, and delete
     - 새 `ws/handlers/aliases.test.ts`(`handlers/options.test.ts`의 fake `liveRegistry`·`markCharacterDirty` 패턴):
       - 목록: `purpose: 'show'` → `[alias:table{reason:'list', entries}]`, `'sync'` → `reason:'sync'`, `aliases` 키 부재 → `entries: []`. 확정 0회.
       - 정의 성공: 끝에 붙인 새 배열로 `register` → `markCharacterDirty` 순서 각 1회(호출 순서 단언), 응답 `alias:table{reason:'set'}`의 `entries`가 저장 값과 같다, 라이브 원본 배열은 변하지 않는다.
@@ -198,26 +198,27 @@ Story 순서의 근거:
       - 70바이트 경계: 이름 `a`(1) + 1 + 본문 68바이트 = 70 통과, 본문 69바이트 거부. 이름 `공`(2) + 1 + 본문 한글 33자 + ASCII 1자(67바이트) = 70 통과.
       - 삭제: 가운데 항목 삭제 시 나머지 순서 유지·확정 1회·`alias:table{reason:'deleted'}`, 마지막 하나 삭제 시 저장 값이 `[]`(키 삭제 아님), 없는 이름 → `:191` 거부·확정 0회.
       - 라이브 미등록 → 세 명령 모두 `error{internal}`(id 있으면 correlationId), 확정 0회. 다른 `type` → `undefined`.
-  - [ ] T4.2 — Implement createAliasHandler in ws/handlers/aliases.ts
+  - [x] T4.2 — Implement createAliasHandler in ws/handlers/aliases.ts
     - 한 팩토리가 `command.type`으로 세 갈래를 나눈다(채팅 핸들러가 두 type을 공유하는 선례). deps는 `OptionsHandlerDeps`를 그대로 받는다(D20). 70바이트는 `legacyByteWidth(name) + 1 + legacyByteWidth(body) > ALIAS_LINE_MAX_BYTES`. 거부 문구는 `ALIAS_TEXT`, 오류는 `makeErrorEvent('rule_rejected', …, command.id)`. 머리 주석에 원본 대응(`alias.c:162-228`, `:138-141`)과 즉시 파일 쓰기 대신 write-behind(D14)를 적는다.
-  - [ ] T4.3 — Register alias commands in the router options block
+  - [x] T4.3 — Register alias commands in the router options block
     - `ws/router.ts`: `import { createAliasHandler } from './handlers/aliases.js'` 한 줄, `if (deps?.options !== undefined)` 블록 안에 `const aliasHandler = createAliasHandler(deps.options)`와 `registry.set('alias:list' | 'alias:define' | 'alias:delete', aliasHandler)` 세 줄. `GameCommandDeps.options` 문서 주석 한 줄을 줄임말 명령 포함으로 고친다.
     - 새 `ws/router.aliases.test.ts`: `options` deps 없으면 세 명령이 `rejected{unknown_type}`, 있으면 핸들러로 디스패치, `alias:define{name: 'abcdefghijklmno', id: 'x'}`는 `rejected{bad_payload, correlationId: 'x'}`.
-  - [ ] T4.4 — Add live-world integration tests for alias sync and persistence
+  - [x] T4.4 — Add live-world integration tests for alias sync and persistence
     - 새 `ws/aliasLiveWorld.integration.test.ts`:
       - (실소켓, `multiAccountLiveWorld.testutil.ts` 하네스, 시드 `aliases: [{ name: 'ㄱ', body: '북' }]`) `session:selectCharacter`를 보내고 `session:entered`가 도착하는 즉시(`character:stats`를 기다리지 않고) `alias:list{purpose:'sync'}`를 보낸다 → `alias:table{reason:'sync', entries:[ㄱ]}`가 도착하고 그 위치가 `character:stats` 뒤다(OQ1). 이어 `alias:define{name:'ㅂ', body:'$1 버려'}` → `alias:table{reason:'set'}`(두 항목), `markDirty`가 `characters` 스냅샷에 같은 `aliases`를 싣는다.
       - (실소켓, 재개) `quitLiveWorld.integration.test.ts`의 유예 안 재연결 패턴으로 같은 쿠키 재접속 → `session:resumed` 도착 즉시 sync → `alias:table{reason:'sync'}`가 두 항목을 싣는다.
       - (영속, `upDmgLiveWorld.testutil.ts`의 `buildUpDmgHarness` + `buildGameCommandDeps` + `dispatch`) 정의 → `flush()` → `enter` → `alias:list{sync}` 응답이 같은 표, 모두 삭제 → `flush()` → `enter` → 라이브 문서 `aliases`가 `[]`.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test`가 exit 0이고 T4.1·T4.3·T4.4의 새 케이스가 통과한다
-  - [ ] 거부 문구 리터럴 — `grep -cE "그 줄임말은 이미 설정되어 있습니다\.|줄임말의 전체적 길이가 너무 깁니다\.|더이상 줄임말을 설정할 수 없습니다\.|그 이름으로 설정된 줄임말이 없습니다\." packages/server/src/ws/handlers/aliases.test.ts`가 4 이상이다
-  - [ ] `grep -cE "'alias:(list|define|delete)'" packages/server/src/ws/router.ts`가 3이다
-  - [ ] `git diff -U0 HEAD -- packages/server/src/ws/router.ts`의 hunk가 import 한 줄, `options` 블록 안 네 줄, 문서 주석 한 줄뿐이다(Story 보고서에 hunk 목록)
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 줄 수 기준 `router.ts` ≤ B + 5, 새 파일은 각각 400줄 미만이다
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령(`handlers/options.ts`·`commandRegistryDeps.ts`·`liveWorldWiring.ts`·`sessionFsm.ts` 포함)이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter server test`가 exit 0이고 T4.1·T4.3·T4.4의 새 케이스가 통과한다
+  - [x] 거부 문구 리터럴 — `grep -cE "그 줄임말은 이미 설정되어 있습니다\.|줄임말의 전체적 길이가 너무 깁니다\.|더이상 줄임말을 설정할 수 없습니다\.|그 이름으로 설정된 줄임말이 없습니다\." packages/server/src/ws/handlers/aliases.test.ts`가 4 이상이다
+  - [x] `grep -cE "'alias:(list|define|delete)'" packages/server/src/ws/router.ts`가 3이다
+  - [x] `git diff -U0 HEAD -- packages/server/src/ws/router.ts`의 hunk가 import 한 줄, `options` 블록 안 네 줄, 문서 주석 한 줄뿐이다(Story 보고서에 hunk 목록)
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 줄 수 기준 `router.ts` ≤ B + 5, 새 파일은 각각 400줄 미만이다
+  - [x] 공통 지침의 무변경 파일 diff 0 명령(`handlers/options.ts`·`commandRegistryDeps.ts`·`liveWorldWiring.ts`·`sessionFsm.ts` 포함)이 exit 0이고 출력이 없다
+- **Done**: 04ccfac202cf9d1161c4bc911d7292010215aee8
 - **Commit**: `feat(server): 줄임말 목록·설정·삭제 명령을 처리한다`
   ```
   줄임말 목록은 표 전체를 돌려주고, 설정은 같은 이름·이름과 본문
