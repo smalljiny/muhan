@@ -31,38 +31,39 @@
 
 ## Story List
 
-### [ ] Story 1: 줘 와이어 스키마·union 등록·프로토콜 버전 상향
+### [x] Story 1: 줘 와이어 스키마·union 등록·프로토콜 버전 상향
 - **Type**: tdd
 - **Goal**: 명령 2개·이벤트 3개를 새 파일에 정의하고 union·export·클라이언트 이벤트 분류 표에 등록한 뒤 `PROTOCOL_VERSION`을 `BASE_V + 1`로 올린다.
 - **Tasks**:
-  - [ ] T1.1 — Record merge-base line baseline B for every capped file
+  - [x] T1.1 — Record merge-base line baseline B for every capped file
     - 대상: 스펙 §3.6 기존 파일 상한 표 전 행. 출력 위치: `docs/_local/topics/item-give-command/line-baseline.txt`
-  - [ ] T1.2 — Write failing schema tests for give commands and events
+  - [x] T1.2 — Write failing schema tests for give commands and events
     - 새 `packages/shared/src/protocol/giveCommands.test.ts`: 빈·33자 `target`/`recipient`, `ordinal`·`recipientOrdinal` 0·100, `amount` 0·`Number.MAX_SAFE_INTEGER + 1`, 알 수 없는 키 거부, 서수 생략 통과
     - 새 `packages/shared/src/protocol/giveEvents.test.ts`: `itemName`·`amount` 둘 다·둘 다 null 거부, `itemName`인데 `recipientKind: 'creature'` 거부, `giverName: null`은 `item:received`만 허용
     - 새 `packages/shared/src/protocol/giveWire.test.ts`(`boardWire.test.ts` 모양): `clientCommandSchema`·`serverEventSchema`가 다섯 타입을 받는다
-  - [ ] T1.3 — Add giveCommands.ts and giveEvents.ts per spec section 3.2
+  - [x] T1.3 — Add giveCommands.ts and giveEvents.ts per spec section 3.2
     - `giveCommands.ts` < 80줄, 머리말에 지목 규칙. `giveEvents.ts` < 100줄, 머리말에 응답 순서. `targetOrdinalPayloadSchema` 재사용
-  - [ ] T1.4 — Register give schemas in commands.ts, events.ts and index.ts
+  - [x] T1.4 — Register give schemas in commands.ts, events.ts and index.ts
     - `commands.ts`: import는 `import { turnCooldownSkillCommandSchema } from './skillCommands.js'` 줄 바로 뒤, variant는 `bankCommandSchema,` 바로 뒤 주석 1줄 + 2줄
     - `events.ts`: import는 `import { inventoryItemViewSchema } from './inventoryItemView.js'` 바로 뒤, variant는 `itemConsumedEventSchema,` 바로 뒤 주석 1줄 + 3줄
     - `index.ts`: `} from './bankEvents.js'` 블록 바로 뒤 새 export 블록 2개
-  - [ ] T1.5 — Classify the three give events in client lookup tables
+  - [x] T1.5 — Classify the three give events in client lookup tables
     - `errorLifetime.ts` `CLEARS_TRANSIENT_ERROR`·`combatLogFilter.ts` `COMBAT_LOG_TYPES`: `'item:consumed'` 행 바로 뒤 주석 1줄 + 3행
     - `CLEARS_TRANSIENT_ERROR`: `item:given` true(본인 조작 결과), `item:received`·`item:giveObserved` false(타인 행동 통지). `COMBAT_LOG_TYPES`: 셋 모두 false
-  - [ ] T1.6 — Bump PROTOCOL_VERSION to BASE_V + 1 with history comment
+  - [x] T1.6 — Bump PROTOCOL_VERSION to BASE_V + 1 with history comment
     - `version.ts` 상수와 이력 주석 1행, `version.test.ts`·`index.test.ts` 숫자 단언만
 - **Completion Criteria**:
-  - [ ] `line-baseline.txt`가 스펙 §3.6 표 전 행의 B를 담는다
-  - [ ] `pnpm --filter shared test -- giveCommands giveEvents giveWire version index` 통과
-  - [ ] `pnpm turbo run type-check` 통과(클라이언트 `Record<ServerEvent['type'], boolean>` 표 누락 없음)
-  - [ ] `version.ts`의 `PROTOCOL_VERSION`이 Prerequisites의 BASE_V 값 + 1과 같다
-  - [ ] `git diff "$MB" -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts packages/shared/src/protocol/index.ts packages/client/src/transport/errorLifetime.ts packages/client/src/components/combatLogFilter.ts | grep -cE '^-[^-]'` 출력 `0`
+  - [x] `line-baseline.txt`가 스펙 §3.6 표 전 행의 B를 담는다
+  - [x] `pnpm --filter shared test -- giveCommands giveEvents giveWire version index` 통과
+  - [x] `pnpm turbo run type-check` 통과(클라이언트 `Record<ServerEvent['type'], boolean>` 표 누락 없음)
+  - [x] `version.ts`의 `PROTOCOL_VERSION`이 Prerequisites의 BASE_V 값 + 1과 같다
+  - [x] `git diff "$MB" -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts packages/shared/src/protocol/index.ts packages/client/src/transport/errorLifetime.ts packages/client/src/components/combatLogFilter.ts | grep -cE '^-[^-]'` 출력 `0`
   - 일치 행이 없으면 `grep -c`는 `0`을 출력하고 종료 코드 `1`을 돌려준다 — 이 검사에서는 출력 `0`(exit 1)이 통과다.
-  - [ ] `git diff "$MB" -- packages/shared/src/protocol/version.ts | grep -cE '^-[^-]'` 출력 `1`(상수 줄)
-  - [ ] 줄 상한: `commands.ts` ≤ B+4, `events.ts` ≤ B+5, `index.ts` ≤ B+20, `version.ts` ≤ B+4, `errorLifetime.ts`·`combatLogFilter.ts` ≤ B+4; `giveCommands.ts` < 80, `giveEvents.ts` < 100, 새 테스트 파일 각 < 400(`wc -l`)
-  - [ ] `git diff --exit-code "$MB" -- <FROZEN>` exit 0
-  - [ ] 기존 테스트 파일 수정은 `version.test.ts`·`index.test.ts`의 버전 숫자 단언 줄과 `combatLogFilter.test.ts`·`errorLifetime.test.ts`의 새 이벤트 행 추가(삭제 0)뿐이다
+  - [x] `git diff "$MB" -- packages/shared/src/protocol/version.ts | grep -cE '^-[^-]'` 출력 `1`(상수 줄)
+  - [x] 줄 상한: `commands.ts` ≤ B+4, `events.ts` ≤ B+5, `index.ts` ≤ B+20, `version.ts` ≤ B+4, `errorLifetime.ts`·`combatLogFilter.ts` ≤ B+4; `giveCommands.ts` < 80, `giveEvents.ts` < 100, 새 테스트 파일 각 < 400(`wc -l`)
+  - [x] `git diff --exit-code "$MB" -- <FROZEN>` exit 0
+  - [x] 기존 테스트 파일 수정은 `version.test.ts`·`index.test.ts`의 버전 숫자 단언 줄과 `combatLogFilter.test.ts`·`errorLifetime.test.ts`의 새 이벤트 행 추가(삭제 0)뿐이다
+- **Done**: 0a47a5338e30d07f72b6353ad1c8b94aea12386c
 - **Commit**: `feat(shared): 줘 명령·이벤트 와이어를 더하고 프로토콜 버전을 올린다`
   ```
   item:give·item:giveGold 명령과 item:given·item:received·item:giveObserved
