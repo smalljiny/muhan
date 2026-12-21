@@ -106,6 +106,14 @@ describe('useComposer', () => {
     expect(send).not.toHaveBeenCalled()
   })
 
+  it('resetKey 변화와 같은 렌더에 묶여 온, 끊기기 전 시작 이벤트는 composer를 열지 않는다', () => {
+    const { result, rerender } = setup({ events: [], resetKey: 'a' })
+
+    rerender({ events: [logged(0, COMPOSING)], resetKey: 'b' })
+
+    expect(result.current.active).toBe(false)
+  })
+
   it('resetKey 변화 뒤에 온 새 시작 이벤트는 다시 composer를 연다', () => {
     const { result, rerender } = setup({ events: [], resetKey: 'a' })
     rerender({ events: [logged(0, COMPOSING)], resetKey: 'a' })

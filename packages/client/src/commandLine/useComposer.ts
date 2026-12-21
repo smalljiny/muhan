@@ -50,15 +50,16 @@ export function useComposer({ events, resetKey, send, notice }: ComposerHookOpti
     setState(next)
   }, [])
 
-  // 초기화를 시작 이벤트 처리보다 먼저 둔다 — 같은 커밋에서 둘이 겹치면 새 시작이 남는다.
-  useEffect(() => {
-    if (resetKeyRef.current === resetKey) return
-    resetKeyRef.current = resetKey
-    commit(resetComposer())
-  }, [resetKey, commit])
-
+  // 초기화와 시작 이벤트 처리를 한 effect에서 한다. resetKey가 바뀐 커밋에서는 커서를 그때 로그 끝으로 옮기고
+  // 그 커밋의 이벤트를 넣지 않는다 — 끊기기 전에 온 쓰기 허락이 같은 렌더에 묶여 와도 composer를 다시 열지 않는다.
   // 커서 뒤 이벤트만 순서대로 넣는다. 커서를 먼저 옮겨 StrictMode 이중 effect에서도 한 번만 처리한다.
   useEffect(() => {
+    if (resetKeyRef.current !== resetKey) {
+      resetKeyRef.current = resetKey
+      cursorRef.current = maxSeq(events)
+      commit(resetComposer())
+      return
+    }
     let next = stateRef.current
     for (const logged of events) {
       if (logged.seq <= (cursorRef.current ?? -1)) continue
@@ -66,7 +67,7 @@ export function useComposer({ events, resetKey, send, notice }: ComposerHookOpti
       next = startComposer(next, logged.event)
     }
     commit(next)
-  }, [events, commit])
+  }, [events, resetKey, commit])
 
   const submitLine = useCallback(
     (line: string) => {
