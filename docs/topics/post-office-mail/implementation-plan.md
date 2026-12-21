@@ -295,11 +295,11 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 6: 접속 편지 알림과 부팅 조립, 통합 테스트
+### [x] Story 6: 접속 편지 알림과 부팅 조립, 통합 테스트
 - **Type**: tdd
 - **Goal**: 새 `ws/mailNoticeWiring.ts`의 `withMailNotice`가 새 배치에서 우편함이 비어 있지 않으면 본인에게 `mail:waiting`을 진입 뷰 뒤에 한 번 보내고, `withWorldNotices`가 반환 직전에 이를 적용하며, `index.ts`가 `MailRepository`를 만들어 묶음에 싣는다. 실소켓·실 MongoDB로 오프라인 받는 사람 흐름을 고정한다(G1·G3, D5·D8).
 - **Tasks**:
-  - [ ] T6.1 — Write failing tests for withMailNotice placement rules
+  - [x] T6.1 — Write failing tests for withMailNotice placement rules
     - 새 `ws/mailNoticeWiring.test.ts`(`worldNoticeWiring.test.ts`의 가짜 wiring 패턴, 수동으로 푸는 `hasLetters` Promise):
       - 새 배치 + 편지 있음 → 내부 `place`가 먼저 불리고, 조회가 풀린 뒤 본인에게 `{ type: 'mail:waiting' }` 1회(다른 캐릭터 0회).
       - 새 배치 + 편지 없음 → 송신 0회. rebind(배치 전 레지스트리에 있음) → 조회 0회·송신 0회.
@@ -307,27 +307,28 @@ Story 순서의 근거:
       - 조회 중 레지스트리에서 빠짐(연결 종료) → 송신 0회.
       - `mailStore` 없는 wiring → 같은 참조를 돌려준다. 있으면 `liveWorldBinding.entry`의 `place` 밖 필드와 `lifecyclePort`·그 밖의 wiring 필드는 같은 참조다.
       - `withWorldNotices(wiring)` 결과에도 위 새 배치 + 편지 있음 동작이 나타난다(입장 공지와 함께).
-  - [ ] T6.2 — Implement withMailNotice and apply it inside withWorldNotices
+  - [x] T6.2 — Implement withMailNotice and apply it inside withWorldNotices
     - `ws/mailNoticeWiring.ts`: `withMailNotice(wiring: LiveWorldWiring): LiveWorldWiring` — `wiring.mailStore`가 없으면 그대로. 감싼 `place`는 내부 호출 **전** `castDeps.liveRegistry.get(id) === undefined`로 새 배치를 판정하고, 내부 `place` 뒤 새 배치면 `hasLetters(id)`를 기다리지 않고 시작해 참이고 그때 레지스트리에 있으면 `castDeps.sendToCharacter(id, { type: 'mail:waiting' })`. 실패는 `safeLogError(castDeps.logger)`로만. 머리 주석에 원본 `init_ply`(`player.c:251-253`), 새 배치 기준이 입장 공지와 같음, 비동기라 `session:entered`·진입 뷰 뒤에 도착함(D5)을 적는다.
     - `worldNoticeWiring.ts`(+2 이하): import 한 줄, 반환 객체를 `withMailNotice({ … })`로 감싼다(여는 줄·닫는 줄만 바뀐다).
-  - [ ] T6.3 — Create MailRepository at boot and put mailStore in the bundle
+  - [x] T6.3 — Create MailRepository at boot and put mailStore in the bundle
     - `index.ts`: `const mails = new MailRepository(conn.db)`, 기존 `Promise.all([...])`에 `mails.init()`, 묶음에 주석 한 줄과 `mailStore: createMailStore(mails, characters),`.
     - `mongoSocketHarness.testutil.ts`(항목 추가만): `createMongoRepos`가 `mails: MailRepository`를 만들고 `init()`하며 `MongoRepos`에 싣는다. `buildMongoSocketApp`에 마지막 선택 인자 `mail?: { readonly store: MailStore }`를 더해 주면 묶음에 `mailStore`를 싣는다(주지 않으면 지금과 같다).
-  - [ ] T6.4 — Add live-world integration tests for offline mail delivery
+  - [x] T6.4 — Add live-world integration tests for offline mail delivery
     - 새 `ws/mailLiveWorld.integration.test.ts`(`mongoSocketHarness.testutil.ts`, 방 2개 — 우체국(flags 비트 10)·일반 방, 계정 A·B):
       - A만 접속(우체국) → `철수` 대신 B의 이름으로 `mail:compose` → `mail:composing{recipient: B 이름}` → `mail:send{lines:['안녕', '', '  들여쓰기']}` → `mail:sent`, `repos.db.collection('mails')`에 1건(SaveEngine flush 없이 — `saveEngine.shutdown()` 호출 전).
       - B 접속(우체국 방) → `session:entered`와 진입 뷰(`character:stats`·`inventory:snapshot{entry}`) **뒤**에 `mail:waiting` 1회. B `mail:read` → `mail:letters` 1통(`sender` = A 이름, `lines` 그대로). B `mail:delete` → `mail:deleted`. B 재접속(새 배치) → `mail:waiting` 없음(`nextOfType` 대기 시간 안에 오지 않음).
       - B가 일반 방에서 `mail:read` → `error{rule_rejected, '이곳은 우체국이 아닙니다.'}`.
       - `mail` 인자 없이 조립한 앱에서 `mail:read` → `error{unknown_type}`.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test`가 exit 0이고 T6.1·T6.4의 새 케이스가 통과한다
-  - [ ] `git diff -U0 "$BASE" -- packages/server/src/ws/worldNoticeWiring.ts | grep -cE '^-[^-]'`가 2 이하이고, `wc -l packages/server/src/ws/worldNoticeWiring.ts`가 B + 2 이하다
-  - [ ] testutil 항목 추가만 — `git diff -U0 HEAD -- packages/server/src/ws/mongoSocketHarness.testutil.ts | grep -cE '^-[^-]'`가 변경 줄(시그니처·`Promise.all`·반환 객체 줄)만큼이고 그 줄 목록을 Story 보고서에 적는다
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다(기존 `worldNoticeWiring.test.ts`·mongo 하네스 사용 테스트가 그대로 통과한다)
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 줄 수 기준 `index.ts` ≤ B + 12, `mongoSocketHarness.testutil.ts` ≤ B + 8, 새 파일은 각각 400줄 미만이다
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령(`plugin.ts`·`sessionFsm.ts`·`assembleDeathSeams.ts` 포함)이 exit 0이고 출력이 없으며, `liveWorldWiring.ts` 허용 주입 기준이 성립한다
+  - [x] `pnpm --filter server test`가 exit 0이고 T6.1·T6.4의 새 케이스가 통과한다
+  - [x] `git diff -U0 "$BASE" -- packages/server/src/ws/worldNoticeWiring.ts | grep -cE '^-[^-]'`가 2 이하이고, `wc -l packages/server/src/ws/worldNoticeWiring.ts`가 B + 2 이하다
+  - [x] testutil 항목 추가만 — `git diff -U0 HEAD -- packages/server/src/ws/mongoSocketHarness.testutil.ts | grep -cE '^-[^-]'`가 변경 줄(시그니처·`Promise.all`·반환 객체 줄)만큼이고 그 줄 목록을 Story 보고서에 적는다
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다(기존 `worldNoticeWiring.test.ts`·mongo 하네스 사용 테스트가 그대로 통과한다)
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 줄 수 기준 `index.ts` ≤ B + 12, `mongoSocketHarness.testutil.ts` ≤ B + 8, 새 파일은 각각 400줄 미만이다
+  - [x] 공통 지침의 무변경 파일 diff 0 명령(`plugin.ts`·`sessionFsm.ts`·`assembleDeathSeams.ts` 포함)이 exit 0이고 출력이 없으며, `liveWorldWiring.ts` 허용 주입 기준이 성립한다
+- **Done**: 758af5574df04a64e277d0027d5bddadb7a98eec
 - **Commit**: `feat(server): 접속할 때 편지 알림을 보내고 우편 저장소를 조립한다`
   ```
   새로 배치된 캐릭터의 우편함이 비어 있지 않으면 진입 화면 뒤에 본인
