@@ -297,15 +297,15 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 6: `world:go` 등록과 실소켓 통합
+### [x] Story 6: `world:go` 등록과 실소켓 통합
 - **Type**: tdd
 - **Goal**: 라우터의 `move` 블록에 `world:go`를 등록하고(deps 신설 없음), 실소켓으로 접두·서수 이동과 관찰자 `world:presence`, 거부 상관 키를 검증한다(G1·G2, D10).
 - **Tasks**:
-  - [ ] T6.1 — Write failing router registration test
+  - [x] T6.1 — Write failing router registration test
     - 새 `ws/router.go.test.ts`(< 100): `move` deps가 있으면 `world:go`가 등록되고, 없으면 `world:go`가 `unknown_type`이다.
-  - [ ] T6.2 — Register world:go next to world:move in router.ts
+  - [x] T6.2 — Register world:go next to world:move in router.ts
     - 병행 토픽 절의 자리에 import 1줄과 `registry.set('world:go', createGoHandler(deps.move))` 1줄(≤ B + 2). `commandRegistryDeps.ts`·`liveWorldWiring.ts`·`plugin.ts`는 바꾸지 않는다.
-  - [ ] T6.3 — Write the live-world socket integration test for world:go
+  - [x] T6.3 — Write the live-world socket integration test for world:go
     - 새 `ws/goLiveWorld.integration.test.ts`(< 300). 접속·진입은 `quitLiveWorld.integration.test.ts`의 `buildApp({ liveWorldDeps })` + `injectWS` 모양, 그래프 구성은 `doorLiveWorld.integration.test.ts` 모양(합성 그래프). 기존 testutil은 import만.
       - 방 A에 출구 `문`(→B)·`문짝`(→C), 이동자 X·관찰자 Y가 A에 있다.
       - X `world:go{exit:'문', exitOrdinal:2}` → X가 `world:room`(C)을 받고, Y가 `world:presence{moved-out, direction:'문짝'}`을 받는다.
@@ -313,12 +313,13 @@ Story 순서의 근거:
       - 모든 수신 프레임이 `serverEventSchema`를 통과한다.
 - **허용 목록**: 없음.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/router.go src/ws/goLiveWorld src/ws/router`가 exit 0이다.
-  - [ ] 이동 회귀: `pnpm --filter server exec vitest run src/ws/moveFallLiveWorld src/ws/doorLiveWorld src/ws/handlers/move`가 exit 0이다.
-  - [ ] `grep -cE "'world:go'" packages/server/src/ws/router.ts`가 1이다.
-  - [ ] `router.ts` ≤ B + 2, `plugin.ts` = B.
-  - [ ] `pnpm --filter server exec tsc --noEmit`이 exit 0이다.
-  - [ ] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+  - [x] `pnpm --filter server exec vitest run src/ws/router.go src/ws/goLiveWorld src/ws/router`가 exit 0이다.
+  - [x] 이동 회귀: `pnpm --filter server exec vitest run src/ws/moveFallLiveWorld src/ws/doorLiveWorld src/ws/handlers/move`가 exit 0이다.
+  - [x] `grep -cE "'world:go'" packages/server/src/ws/router.ts`가 1이다.
+  - [x] `router.ts` ≤ B + 2, `plugin.ts` = B.
+  - [x] `pnpm --filter server exec tsc --noEmit`이 exit 0이다.
+  - [x] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+- **Done**: 7a4738fc8871932f259fe9d451f42ab84de5a2d0
 - **Commit**: `feat(server): world:go 명령을 이동 묶음에 등록한다`
   ```
   이동 의존이 있을 때 world:go를 world:move와 같은 의존으로 등록한다.
@@ -347,10 +348,10 @@ Story 순서의 근거:
   - [ ] T7.3 — Implement the go branch and add the HANDLERS row
     - `interpretMovementCommand.ts`: `MovementHandler`에 `'go'`, `MOVEMENT_LOCAL_REJECT`에 `goExitNotFound`, `interpretGo(parsed)`(첫 인자 없으면 `{type:'world:go'}`, `toArgNameForm(first)`가 null이면 로컬 거부, 아니면 `target`→`exit`·`ordinal`→`exitOrdinal`), `switch`에 `case 'go'`. 머리 주석에 `가`·`들어가` 문단 2~3줄을 더한다. < 120.
     - `interpretCommandLine.ts`: `['move', …]` 행 바로 뒤 `['go', (parsed) => interpretMovementCommand('go', parsed)],` 1행(≤ B + 1, 머리 주석·import·말하기 줄 무변경).
-- **허용 목록**: `packages/client/src/commandLine/interpretCommandLine.test.ts`(`'사과 가'` 단언 1줄, D11).
+- **허용 목록**: `packages/client/src/commandLine/interpretCommandLine.test.ts`(`'사과 가'` 단언 1줄 교체 + passthrough 표의 `['문 가']` 행 1줄 삭제, D11 — 둘 다 `가` passthrough를 단언하던 옛 동작), `packages/client/src/commandLine/interpretCommandLine.property.test.ts`(허용 거부 문구 집합에 `MOVEMENT_LOCAL_REJECT` 추가 — `ITEM_VERBS`의 `가` 줄이 이제 서수 밖 로컬 거부를 낼 수 있다). 구현 중 발견해 보정했다.
 - **Completion Criteria**:
   - [ ] `pnpm --filter client exec vitest run src/commandLine`가 exit 0이다(기존 `interpretMovementCommand.test.ts`·`interpretCommandLine.move.test.ts`·`interpretCommandLine.coreVerbs.property.test.ts` 무수정 통과).
-  - [ ] `git diff -U0 "$BASE" -- packages/client/src/commandLine/interpretCommandLine.test.ts | grep -cE '^[-+][^-+]'`가 2다(1줄 교체).
+  - [ ] `git diff -U0 "$BASE" -- packages/client/src/commandLine/interpretCommandLine.test.ts | grep -cE '^[-+][^-+]'`가 3이다(1줄 교체 + `['문 가']` 행 삭제).
   - [ ] `grep -nE "^\s*\['go', " packages/client/src/commandLine/interpretCommandLine.ts`가 1줄을 출력하고, 그 줄 번호가 `['move', …]` 행 번호 + 1이다.
   - [ ] property 테스트가 2000회 이상 돈다 — `grep -nE "numRuns: *[0-9]{4,}" packages/client/src/commandLine/interpretCommandLine.go.property.test.ts`가 exit 0이다.
   - [ ] `interpretCommandLine.ts` ≤ B + 1, `interpretMovementCommand.ts` < 120.

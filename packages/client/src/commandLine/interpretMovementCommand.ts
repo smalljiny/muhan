@@ -9,18 +9,23 @@
 // 이동(move, command-line-core-verbs D3)은 고른 표 항목이 아니라 입력한 동사 문자열 그대로(command2.c:302)를
 // command2.c:338-345 순서로 정규화해 world:move로 보낸다. 대각 줄임(ㅂㄷ 등)은 원본에서 정규화가 주석
 // 처리돼(command2.c:328-337) 그대로 남는다. 인자는 버리고 로컬 거부는 없다 — 출구·전투 판정은 서버가 한다.
+//
+// 가·들어가(go, exit-prefix-go-command D11)는 첫 인자(str[1]·val[1])를 world:go의 출구 이름 접두·서수로 싣는다.
+// 인자가 없으면 그대로 보내 서버가 원문으로 거부하고, 와이어 밖 서수만 "그런 출구는 없습니다."로 로컬 거부한다.
+// 방향어 정규화는 하지 않는다(원본 go는 str[1]을 그대로 find_ext에 넘긴다).
 
 import { toArgNameForm } from './argForms.js'
 import type { ParsedCommandLine } from './tokenizeCommandLine.js'
 import { command, reject, type CommandLineInterpretation } from './types.js'
 
-/** 클라이언트에서 끝나는 눌러 거부의 원문(special1.c 지목 실패). */
+/** 클라이언트에서 끝나는 눌러(special1.c 지목 실패)·가(command6.c 출구 없음) 거부의 원문. */
 export const MOVEMENT_LOCAL_REJECT = {
   pushNotFound: '그같은 물건이 없습니다.',
+  goExitNotFound: '그런 출구는 없습니다.', // command6.c:103
 } as const
 
 /** 이동 확장 동사의 오라클 함수 이름 — 동사 표(oracleVerbTable)의 handler 값. */
-export type MovementHandler = 'return_square' | 'prepare' | 'special' | 'move'
+export type MovementHandler = 'return_square' | 'prepare' | 'special' | 'move' | 'go'
 
 /**
  * 원본 move의 방향 정규화(command2.c:338-345). 숫자는 첫 글자(str[0]==), 자모·PUA·나가는 정확 일치(strcmp),
@@ -47,7 +52,21 @@ function interpretPush(parsed: ParsedCommandLine): CommandLineInterpretation {
   return command({ type: 'world:push', ...nameForm })
 }
 
-/** 이동 확장 동사의 인자를 world:recall·world:prepare·world:push·world:move 명령 또는 원문 거부 문구로 푼다. */
+/** 가·들어가 — 첫 인자를 exit·exitOrdinal로 싣는다. 서수가 범위 밖이면 로컬 거부. */
+function interpretGo(parsed: ParsedCommandLine): CommandLineInterpretation {
+  const [first] = parsed.args
+  if (first === undefined) return command({ type: 'world:go' })
+  const nameForm = toArgNameForm(first)
+  if (nameForm === null) return reject(MOVEMENT_LOCAL_REJECT.goExitNotFound)
+  const { target, ordinal } = nameForm
+  return command({
+    type: 'world:go',
+    exit: target,
+    ...(ordinal === undefined ? {} : { exitOrdinal: ordinal }),
+  })
+}
+
+/** 이동 확장 동사의 인자를 world:recall·world:prepare·world:push·world:move·world:go 명령 또는 원문 거부 문구로 푼다. */
 export function interpretMovementCommand(
   handler: MovementHandler,
   parsed: ParsedCommandLine,
@@ -61,5 +80,7 @@ export function interpretMovementCommand(
       return interpretPush(parsed)
     case 'move':
       return command({ type: 'world:move', direction: normalizeMove(parsed.verb) })
+    case 'go':
+      return interpretGo(parsed)
   }
 }
