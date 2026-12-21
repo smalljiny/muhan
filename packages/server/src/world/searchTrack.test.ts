@@ -1,11 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import { CARETAKER, DM, INVINCIBLE, PALADIN, RANGER, SUB_DM, THIEF } from '../combat/constants.js'
-import { makeRoom, roomFlags } from './roomFixtures.testutil.js'
+import { XINVIS, XNOSEE, XSECRT } from './door.js'
+import { MHIDDN, MINVIS, OHIDDN, OINVIS, PDMINV, PHIDDN, PINVIS } from './hexFlags.js'
+import { orderOccupants } from './nameOrder.js'
+import {
+  NO_FLAGS,
+  exitFlags,
+  flagsHex,
+  makeCreature,
+  makeExit,
+  makeItem,
+  makeRoom,
+  roomFlags,
+} from './roomFixtures.testutil.js'
 import { RPTRAK } from './roomFlags.js'
+import { createScriptedMrand } from './scriptedMrand.testutil.js'
 import {
   SEARCH_TRACK_CLASS,
   SEARCH_TRACK_TEXT,
+  type SearchFindsInput,
   canTrack,
+  collectSearchFinds,
   recordTrack,
   searchChance,
   searchInterval,
@@ -133,5 +148,183 @@ describe('recordTrack — 출발 방 흔적 기록', () => {
     const unset = makeRoom({ flags: roomFlags(RPTRAK) })
     recordTrack(unset, '남')
     expect(unset.track).toBeUndefined()
+  })
+})
+
+/** 굴림 큐를 정확히 다 쓰는지까지 확인하며 collectSearchFinds를 부른다(예산 초과는 큐가 throw). */
+function search(overrides: Partial<SearchFindsInput>, rolls: readonly number[]) {
+  const mrand = createScriptedMrand(rolls)
+  const finds = collectSearchFinds(
+    {
+      exits: [],
+      items: [],
+      creatures: [],
+      occupants: [],
+      searcherId: 'me',
+      seesInvisible: false,
+      chance: 50,
+      resolveFlags: () => NO_FLAGS,
+      resolveName: (id) => id,
+      ...overrides,
+    },
+    () => mrand.rng(1, 100),
+  )
+  return { finds, rolled: mrand.consumed().length, left: mrand.remaining() }
+}
+
+describe('collectSearchFinds — 출구(command5.c:591-600)', () => {
+  it.each([
+    // [설명, 출구 비트, PDINVI, 굴림 큐, 찾음]
+    ['XSECRT 아닌 출구는 굴리지 않는다', [], false, [], false], // command5.c:593
+    ['XINVIS만 있는 출구도 굴리지 않는다', [XINVIS], true, [], false], // command5.c:593
+    ['XSECRT·굴림 = chance면 찾는다', [XSECRT], false, [50], true], // command5.c:593
+    ['XSECRT·굴림 > chance면 못 찾는다', [XSECRT], false, [51], false], // command5.c:593
+    ['XSECRT·XINVIS는 PDINVI 없으면 굴림만 쓴다', [XSECRT, XINVIS], false, [1], false], // command5.c:594
+    ['XSECRT·XINVIS는 PDINVI 있으면 찾는다', [XSECRT, XINVIS], true, [1], true], // command5.c:594
+    ['XSECRT·XNOSEE는 굴림을 쓰고 늘 빠진다', [XSECRT, XNOSEE], true, [1], false], // command5.c:595
+  ] as const)('%s', (_label, bits, seesInvisible, rolls, found) => {
+    const exit = makeExit('비밀문', exitFlags(...bits))
+    const r = search({ exits: [exit], seesInvisible }, rolls)
+    expect(r.rolled).toBe(rolls.length)
+    expect(r.left).toBe(0)
+    expect(r.finds).toEqual(found ? [{ kind: 'exit', name: '비밀문' }] : [])
+  })
+})
+
+describe('collectSearchFinds — 바닥 물건(command5.c:602-610)', () => {
+  it.each([
+    ['OHIDDN 아닌 물건은 굴리지 않는다', [], false, [], false], // command5.c:604
+    ['OHIDDN·굴림 성공이면 찾는다', [OHIDDN], false, [50], true], // command5.c:604
+    ['OHIDDN·굴림 실패면 못 찾는다', [OHIDDN], false, [51], false], // command5.c:604
+    ['OHIDDN·OINVIS는 PDINVI 없으면 굴림만 쓴다', [OHIDDN, OINVIS], false, [1], false], // command5.c:605
+    ['OHIDDN·OINVIS는 PDINVI 있으면 찾는다', [OHIDDN, OINVIS], true, [1], true], // command5.c:605
+  ] as const)('%s', (_label, bits, seesInvisible, rolls, found) => {
+    const item = makeItem('i1', '돈주머니', flagsHex(...bits))
+    const r = search({ items: [item], seesInvisible }, rolls)
+    expect(r.rolled).toBe(rolls.length)
+    expect(r.left).toBe(0)
+    expect(r.finds).toEqual(found ? [{ kind: 'item', name: '돈주머니' }] : [])
+  })
+
+  it('컨테이너 속 OHIDDN은 굴리지 않는다(바닥 1단만)', () => {
+    const inner = makeItem('i2', '보석', flagsHex(OHIDDN))
+    const box = makeItem('i1', '상자', NO_FLAGS, [inner])
+    const r = search({ items: [box] }, []) // command5.c:602-603 first_obj만 돈다
+    expect(r.rolled).toBe(0)
+    expect(r.finds).toEqual([])
+  })
+})
+
+describe('collectSearchFinds — 사람(command5.c:612-621)', () => {
+  const flagsOf =
+    (table: Record<string, readonly number[]>) =>
+    (id: string): string =>
+      flagsHex(...(table[id] ?? []))
+
+  it.each([
+    ['은신 아닌 사람은 굴리지 않는다', [], false, [], false], // command5.c:614
+    ['PHIDDN·굴림 성공이면 찾는다', [PHIDDN], false, [50], true], // command5.c:614-615
+    ['PHIDDN·굴림 실패면 못 찾는다', [PHIDDN], false, [51], false], // command5.c:615
+    ['PHIDDN·PDMINV는 굴리지 않는다', [PHIDDN, PDMINV], true, [], false], // command5.c:614
+    ['PHIDDN·PINVIS는 PDINVI 없으면 굴림만 쓴다', [PHIDDN, PINVIS], false, [1], false], // command5.c:616
+    ['PHIDDN·PINVIS는 PDINVI 있으면 찾는다', [PHIDDN, PINVIS], true, [1], true], // command5.c:616
+  ] as const)('%s', (_label, bits, seesInvisible, rolls, found) => {
+    const r = search(
+      { occupants: ['me', 'p1'], resolveFlags: flagsOf({ me: [PHIDDN], p1: bits }), seesInvisible },
+      rolls,
+    )
+    expect(r.rolled).toBe(rolls.length)
+    expect(r.left).toBe(0)
+    expect(r.finds).toEqual(found ? [{ kind: 'player', name: 'p1' }] : [])
+  })
+
+  it('본인은 은신이어도 후보가 아니다', () => {
+    const r = search({ occupants: ['me'], resolveFlags: flagsOf({ me: [PHIDDN] }) }, [])
+    expect(r.rolled).toBe(0) // command5.c:583 본인 은신은 이미 풀렸다
+    expect(r.finds).toEqual([])
+  })
+
+  it('이름이 해석되지 않으면 굴린 뒤 목록에서 뺀다', () => {
+    const r = search(
+      {
+        occupants: ['ghost', 'p1'],
+        resolveFlags: flagsOf({ ghost: [PHIDDN], p1: [PHIDDN] }),
+        resolveName: (id) => (id === 'ghost' ? undefined : '철수'),
+      },
+      [1, 1],
+    ) // command5.c:614-615
+    expect(r.rolled).toBe(2)
+    expect(r.finds).toEqual([{ kind: 'player', name: '철수' }])
+  })
+
+  it('orderOccupants 순서대로 굴린다', () => {
+    const names: Record<string, string> = { a: '하늘', b: '가람', c: '나래' }
+    const ordered = orderOccupants(['a', 'b', 'c'], (id) => names[id])
+    const r = search(
+      {
+        occupants: ordered.map((o) => o.characterId),
+        resolveFlags: () => flagsHex(PHIDDN),
+        resolveName: (id) => names[id],
+      },
+      [1, 99, 1],
+    ) // command5.c:612-621 first_ply 순서
+    expect(r.finds).toEqual([
+      { kind: 'player', name: '가람' },
+      { kind: 'player', name: '하늘' },
+    ])
+  })
+})
+
+describe('collectSearchFinds — 몬스터(command5.c:623-631)', () => {
+  it.each([
+    ['MHIDDN 아닌 몬스터는 굴리지 않는다', [], 10, false, [], false], // command5.c:625
+    ['MHIDDN·굴림 성공이면 찾는다', [MHIDDN], 10, false, [50], true], // command5.c:625
+    ['MHIDDN·굴림 실패면 못 찾는다', [MHIDDN], 10, false, [51], false], // command5.c:625
+    ['hpcur 0인 MHIDDN은 굴리지 않는다', [MHIDDN], 0, true, [], false], // command5.c:623 사망 대기 개체는 목록 밖
+    ['MHIDDN·MINVIS는 PDINVI 없으면 굴림만 쓴다', [MHIDDN, MINVIS], 10, false, [1], false], // command5.c:626
+    ['MHIDDN·MINVIS는 PDINVI 있으면 찾는다', [MHIDDN, MINVIS], 10, true, [1], true], // command5.c:626
+  ] as const)('%s', (_label, bits, hpcur, seesInvisible, rolls, found) => {
+    const creature = makeCreature('c1', '너구리', { flags: flagsHex(...bits), hpcur })
+    const r = search({ creatures: [creature], seesInvisible }, rolls)
+    expect(r.rolled).toBe(rolls.length)
+    expect(r.left).toBe(0)
+    expect(r.finds).toEqual(found ? [{ kind: 'creature', name: '너구리' }] : [])
+  })
+})
+
+describe('collectSearchFinds — 종류 순서와 불변', () => {
+  it('출구 → 물건 → 사람 → 몬스터 순으로 후보마다 한 번 굴린다', () => {
+    const room = makeRoom({
+      exits: [makeExit('동'), makeExit('비밀문', exitFlags(XSECRT)), makeExit('굴', exitFlags(XSECRT))],
+      items: [makeItem('i1', '돈주머니', flagsHex(OHIDDN))],
+      creatures: [makeCreature('c1', '너구리', { flags: flagsHex(MHIDDN) })],
+      occupants: new Set(['me', 'p1']),
+    })
+    const before = structuredClone(room)
+    const r = search(
+      {
+        exits: room.exits,
+        items: room.items,
+        creatures: room.creatures,
+        occupants: [...room.occupants],
+        resolveFlags: () => flagsHex(PHIDDN),
+        chance: 30,
+      },
+      [30, 31, 1, 1, 1],
+    ) // command5.c:591-631
+    expect(r.left).toBe(0)
+    expect(r.finds).toEqual([
+      { kind: 'exit', name: '비밀문' },
+      { kind: 'item', name: '돈주머니' },
+      { kind: 'player', name: 'p1' },
+      { kind: 'creature', name: '너구리' },
+    ])
+    expect(room).toEqual(before)
+  })
+
+  it('chance가 음수면 굴림 1도 실패한다', () => {
+    const r = search({ items: [makeItem('i1', '돈주머니', flagsHex(OHIDDN))], chance: -3 }, [1])
+    expect(r.rolled).toBe(1) // command5.c:604
+    expect(r.finds).toEqual([])
   })
 })

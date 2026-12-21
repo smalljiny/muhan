@@ -219,19 +219,19 @@ while read -r f b lim; do n=$(wc -l < "$f" | tr -d ' '); [ "$n" -le $((b + lim))
   Refs #206
   ```
 
-### [ ] Story 2: 방 흔적 필드·RPTRAK·검색·추적 순수 식
+### [x] Story 2: 방 흔적 필드·RPTRAK·검색·추적 순수 식
 - **Type**: tdd
 - **Goal**: `RoomNode.track`을 로더가 기준 데이터로 채우게 하고, 확률·대기·직업·흔적 기록 순수 함수와 원문 표를 원본 줄 번호 표 테스트로 고정한다.
 - **Tasks**:
-  - [ ] T2.1 — Write failing loader tests for RoomNode.track
+  - [x] T2.1 — Write failing loader tests for RoomNode.track
     - 새 `packages/server/src/world/worldGraph.track.test.ts`: 기준 데이터 50번 방 `track === '서'`, RPTRAK 방 8034 `track === ''`, `track` 키가 없는 raw 방은 `''`.
     - `worldGraph.test.ts:195-213` 키 목록에 `'track'` 1줄만 더한다(P5).
-  - [ ] T2.2 — Add RoomNode.track field and loader mapping
+  - [x] T2.2 — Add RoomNode.track field and loader mapping
     - shared `worldGraph.ts`: `trap?` 필드 뒤에 `track?: string`(주석: 원본 `room.track`, 라이브 가변·비영속, 리터럴 픽스처 호환 선택 필드, 소비자는 `room.track ?? ''`). 머리말은 "방 flags와 exit flags를 혼동하지 않는다" 줄 바로 뒤에 가변성 1줄.
     - server `worldGraph.ts`: `RawRoom`의 `trap?: number` 뒤에 `track?: string`, `toRoomNode`의 `trap: raw.trap ?? 0,` 뒤에 `track: raw.track ?? '',`.
-  - [ ] T2.3 — Add RPTRAK bit constant to roomFlags.ts
+  - [x] T2.3 — Add RPTRAK bit constant to roomFlags.ts
     - `RNOMAG = 17`과 `REARTH = 19` 사이에 주석 1줄 + `export const RPTRAK = 18`(mtype.h:319 "Permanent tracks in room"). 머리말은 고치지 않는다.
-  - [ ] T2.4 — Write failing oracle table tests for search/track formulas
+  - [x] T2.4 — Write failing oracle table tests for search/track formulas
     - 새 `packages/server/src/world/searchTrack.test.ts`. 행마다 `// command5.c:<줄>`·`// command4.c:<줄>` 주석과 리터럴 기대값.
     - 검색 확률(:563-573): 신앙심 보너스 −4·레벨 1 → −3, 상한 90 직전(89)·직후(91→90), 포졸 100, 실명 일반 ≤20, 실명 포졸 20, 실명 CARETAKER 100, INVINCIBLE은 식대로, DM 100.
     - 검색 대기(:585-589): 포졸 3, 도둑 7, CARETAKER 7, DM 7.
@@ -240,16 +240,17 @@ while read -r f b lim; do n=$(wc -l < "$f" | tr -d ' '); [ "$n" -le $((b + lim))
     - 추적 확률(:912): 민첩 −4·레벨 1 → 10, 상한 없음(100 초과 값 그대로).
     - `SEARCH_TRACK_TEXT` 두 원문(:891 직업 거부, :909 실명 거부)과 `SEARCH_TRACK_CLASS`가 `combat/constants.ts`의 `RANGER`·`INVINCIBLE`·`CARETAKER`와 같은지.
     - `recordTrack`: 일반 방은 출구 이름으로 덮어쓰고, RPTRAK 방은 바뀌지 않는다.
-  - [ ] T2.5 — Implement searchTrack.ts formulas, text table, and recordTrack
+  - [x] T2.5 — Implement searchTrack.ts formulas, text table, and recordTrack
     - 새 `packages/server/src/world/searchTrack.ts`: `SEARCH_TRACK_CLASS`, `SEARCH_TRACK_TEXT`, `searchChance`, `searchInterval`, `canTrack`, `trackInterval`, `trackChance`, `recordTrack`(스펙 §3.5). `c(x)`는 `Math.trunc((x + 3) / 4)`. `world/`에서 `combat/`을 import하지 않는다. `recordTrack`만 입력(방 노드)을 바꾼다.
 - **Completion Criteria**:
-  - [ ] 새 테스트를 구현 전에 실행해 실패를 확인했고, 구현 뒤 `pnpm --filter server test -- searchTrack.test worldGraph` 통과
-  - [ ] `pnpm turbo run build type-check lint test` 통과(서버·클라이언트 전체 회귀 포함)
-  - [ ] `grep -nE "from '\.\./combat/" packages/server/src/world/searchTrack.ts`가 exit 1(계층 규약)
-  - [ ] `grep -cE '// command(4|5)\.c:[0-9]+' packages/server/src/world/searchTrack.test.ts` 출력이 10 이상
-  - [ ] P3 add-only 검사: shared `worldGraph.ts`, `roomFlags.ts`, server `worldGraph.ts`, `worldGraph.test.ts` 각각 `0`
-  - [ ] `git diff "$MB" -- packages/server/src/world/worldGraph.test.ts | grep -cE '^\+[^+]'` 출력이 `1`
-  - [ ] P6 동결 파일 검사 exit 0, P7 상한 검사 출력 없음. `searchTrack.ts` 현재 줄 수 < 220
+  - [x] 새 테스트를 구현 전에 실행해 실패를 확인했고, 구현 뒤 `pnpm --filter server test -- searchTrack.test worldGraph` 통과
+  - [x] `pnpm turbo run build type-check lint test` 통과(서버·클라이언트 전체 회귀 포함)
+  - [x] `grep -nE "from '\.\./combat/" packages/server/src/world/searchTrack.ts`가 exit 1(계층 규약)
+  - [x] `grep -cE '// command(4|5)\.c:[0-9]+' packages/server/src/world/searchTrack.test.ts` 출력이 10 이상
+  - [x] P3 add-only 검사: shared `worldGraph.ts`, `roomFlags.ts`, server `worldGraph.ts`, `worldGraph.test.ts` 각각 `0`
+  - [x] `git diff "$MB" -- packages/server/src/world/worldGraph.test.ts | grep -cE '^\+[^+]'` 출력이 `1`
+  - [x] P6 동결 파일 검사 exit 0, P7 상한 검사 출력 없음. `searchTrack.ts` 현재 줄 수 < 220
+- **Done**: 2a883b0a128dc0dce59244563fe331a489df6ad2
 - **Commit**: `feat(server): 방 흔적 필드와 검색·추적 판정 식을 더한다`
   ```
   RoomNode.track을 rooms.json 흔적 값으로 채우고 RPTRAK 비트를 둔다.
