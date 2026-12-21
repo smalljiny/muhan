@@ -1,5 +1,6 @@
 // 감정표현 결과(chat:acted) 한 행 문구를 만드는 순수 함수(social-actions-and-world-notices 스펙 D7·§3.4).
-// describeChatEvent가 chat:acted를 이 모듈로 위임한다. 문구 데이터는 socialActionPhrases.ts의 action.c 전사다.
+// 전 서버 공지(chat:notice) 문구(§1.1.2 원문, D10·D19)도 여기서 그린다.
+// describeChatEvent가 chat:acted·chat:notice를 이 모듈로 위임한다. 문구 데이터는 socialActionPhrases.ts의 action.c 전사다.
 //
 // - 갈래는 SOCIAL_ACTION_GROUP[action], 대상 갈래 여부는 target 유무로 고른다. 대상 갈래 문구가 없는 갈래는
 //   무대상 문구를 쓴다.
@@ -10,7 +11,7 @@
 // - 원문 앞뒤 줄바꿈은 버린다.
 // 문자열은 React 텍스트 노드로만 렌더되므로 여기서 이스케이프하지 않는다.
 
-import { SOCIAL_ACTION_GROUP, type ServerEvent } from 'shared/protocol'
+import { SOCIAL_ACTION_GROUP, classLabel, type ServerEvent } from 'shared/protocol'
 import { SOCIAL_ACTION_PHRASES, type PhraseLines } from './socialActionPhrases'
 
 type ActedEvent = Extract<ServerEvent, { type: 'chat:acted' }>
@@ -57,6 +58,30 @@ function describeActed(event: ActedEvent): string {
     .replace(/^\n+|\n+$/g, '')
 }
 
+type Notice = Extract<ServerEvent, { type: 'chat:notice' }>['notice']
+
+// 공지 주인공 이름은 가리지 않는다(원본 %s). 처치자는 %1m이라 플레이어여도 "님"이 없고, 가려지면 누군가다.
+function describeNotice(notice: Notice): string {
+  switch (notice.kind) {
+    case 'arrived':
+      return `### ${classLabel(notice.characterClass)} ${notice.name}님이 들어오셨습니다.`
+    case 'departed':
+      return `### ${notice.name}님이 나가셨습니다.`
+    case 'died':
+      return notice.killer === null
+        ? `### 애석하게도 ${notice.name}님이 죽었습니다.`
+        : `### 애석하게도 ${notice.name}님이 ${notice.killer.name ?? '누군가'}에게 죽었습니다.`
+    case 'levelUp':
+      return notice.levelsGained > 1
+        ? `### ${notice.name}님이 ${notice.level}레벨로 ${notice.levelsGained}단계 올랐습니다!`
+        : `### ${notice.name}님이 ${notice.level}레벨로 올랐습니다!`
+    case 'prestige':
+      return `### ${notice.name}님께서 초인이 되셨습니다!!`
+  }
+}
+
 export function describeSocialEvent(event: ServerEvent): string | undefined {
-  return event.type === 'chat:acted' ? describeActed(event) : undefined
+  if (event.type === 'chat:acted') return describeActed(event)
+  if (event.type === 'chat:notice') return describeNotice(event.notice)
+  return undefined
 }

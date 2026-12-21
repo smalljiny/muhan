@@ -228,3 +228,74 @@ describe('describeSocialEvent — 위임', () => {
     expect(describeChatEvent(acted('웃어', 'observer'))).toBe('철수님이 생긋 웃습니다.')
   })
 })
+
+/**
+ * 전 서버 공지 문구(스펙 §1.1.2 원문, D19). 기대값은 원본 printf 문자열(player.c:87-90·326-329,
+ * creature.c:499-506, command7.c:617-660)의 `%s`·`%d`·`%1m`을 고정 입력으로 확정한 것이다.
+ * 플레이어 처치자는 `%1m`이라 "님"이 붙지 않고, 가려지면(null) `누군가`다.
+ */
+type NoticeEvent = Extract<ServerEvent, { type: 'chat:notice' }>
+
+function noticeOf(n: NoticeEvent['notice']): NoticeEvent {
+  return { type: 'chat:notice', notice: n }
+}
+
+describe('describeSocialEvent — chat:notice 공지', () => {
+  it.each<[string, NoticeEvent['notice'], string]>([
+    [
+      '입장(검사)',
+      { kind: 'arrived', name: '철수', characterClass: 4 },
+      '### 검사 철수님이 들어오셨습니다.',
+    ],
+    [
+      '입장(도둑)',
+      { kind: 'arrived', name: '철수', characterClass: 8 },
+      '### 도둑 철수님이 들어오셨습니다.',
+    ],
+    [
+      '입장(자객)',
+      { kind: 'arrived', name: '철수', characterClass: 1 },
+      '### 자객 철수님이 들어오셨습니다.',
+    ],
+    ['퇴장', { kind: 'departed', name: '철수' }, '### 철수님이 나가셨습니다.'],
+    [
+      '자기 사망',
+      { kind: 'died', name: '철수', killer: null },
+      '### 애석하게도 철수님이 죽었습니다.',
+    ],
+    [
+      '몬스터 처치자',
+      { kind: 'died', name: '철수', killer: { kind: 'creature', name: '고블린' } },
+      '### 애석하게도 철수님이 고블린에게 죽었습니다.',
+    ],
+    [
+      '플레이어 처치자',
+      { kind: 'died', name: '철수', killer: { kind: 'player', name: '영희' } },
+      '### 애석하게도 철수님이 영희에게 죽었습니다.',
+    ],
+    [
+      '가려진 플레이어 처치자',
+      { kind: 'died', name: '철수', killer: { kind: 'player', name: null } },
+      '### 애석하게도 철수님이 누군가에게 죽었습니다.',
+    ],
+    [
+      '레벨 상승 1단계',
+      { kind: 'levelUp', name: '철수', level: 12, levelsGained: 1 },
+      '### 철수님이 12레벨로 올랐습니다!',
+    ],
+    [
+      '레벨 상승 여러 단계',
+      { kind: 'levelUp', name: '철수', level: 12, levelsGained: 3 },
+      '### 철수님이 12레벨로 3단계 올랐습니다!',
+    ],
+    ['초인 승급', { kind: 'prestige', name: '철수' }, '### 철수님께서 초인이 되셨습니다!!'],
+  ])('%s', (_label, n, expected) => {
+    expect(describeSocialEvent(noticeOf(n))).toBe(expected)
+  })
+
+  it('describeChatEvent는 chat:notice를 공지 문구로 위임한다', () => {
+    expect(describeChatEvent(noticeOf({ kind: 'departed', name: '철수' }))).toBe(
+      '### 철수님이 나가셨습니다.',
+    )
+  })
+})

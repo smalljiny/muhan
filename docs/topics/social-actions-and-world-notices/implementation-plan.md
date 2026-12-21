@@ -259,28 +259,29 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 6: 클라이언트 감정표현 입력 해석 (2a 끝)
+### [x] Story 6: 클라이언트 감정표현 입력 해석 (2a 끝)
 - **Type**: tdd
 - **Goal**: 입력란의 40개 동사(접두 포함)를 `chat:action`으로 보낸다 — 정규 동사, 첫 단어 대상 질의·서수, 동사 앞 원문 부사(G3, D9).
 - **Tasks**:
-  - [ ] T6.1 — Write failing tests for resolveVerbEntry and the verb table parity
+  - [x] T6.1 — Write failing tests for resolveVerbEntry and the verb table parity
     - 새 `commandLine/resolveVerb.entry.test.ts`: `resolveVerbEntry('웃')` → `{ verb: '웃어', handler: 'action' }`, `resolveVerbEntry('응')` → `응` 항목, `resolveVerbEntry('')` → null, 일치 없음 → null. 기존 `resolveVerb.test.ts`는 바꾸지 않는다.
     - 같은 파일: `ORACLE_VERB_TABLE`의 `handler: 'action'` 항목 동사 목록이 shared `SOCIAL_ACTION_VERBS`와 같은 순서·같은 집합이다(스펙 §3.10 shared 케이스를 클라이언트로 옮김 — "스펙과 다르게 정한 점" 4).
-  - [ ] T6.2 — Write failing SOV tests for interpretSocialAction
+  - [x] T6.2 — Write failing SOV tests for interpretSocialAction
     - 새 `commandLine/interpretSocialAction.test.ts`(`interpretCommandLine` 경유): `웃어` → `{type:'chat:action', action:'웃어'}`, `철수 웃어` → `{action:'웃어', target:'철수', text:'철수'}`, `철수 크게 웃어` → `{target:'철수', text:'철수 크게'}`, `고블린 2 찔러` → `{action:'찔러', target:'고블린', ordinal:2, text:'고블린 2'}`, `응` → `{action:'응'}`, `웃` → `{action:'웃어'}`, `Kim Big Smile 웃어` → `{target:'kim', text:'Kim Big Smile'}`(대상 질의는 토크나이저 소문자, 부사 원문 보존), 대상 단어가 `CHAT_TARGET_MAX` 초과 → `target`·`ordinal` 없음·`text` 유지, 본문이 `CHAT_TEXT_MAX` 초과 → 로컬 거부 `너무 깁니다.`, `고블린 0 찔러`(서수 1 미만) → `target`·`ordinal` 없음, `웃어.` → passthrough(말하기).
-  - [ ] T6.3 — Implement resolveVerbEntry and interpretSocialAction
+  - [x] T6.3 — Implement resolveVerbEntry and interpretSocialAction
     - `resolveVerb.ts`: `resolveVerbEntry(verb): OracleVerbEntry | null`를 내보내고 `resolveVerb`는 `resolveVerbEntry(verb)?.handler ?? null`로 바꾼다(해석 규칙 무변경).
     - 새 `commandLine/interpretSocialAction.ts`: `interpretSocialAction(verb: SocialActionVerb, parsed, head)`. 대상 단어·본문 상한은 shared `chatActionCommandSchema` 필드 스키마로 판정한다. 거부 문구는 `CHAT_LOCAL_REJECT.tooLong`을 import해 쓴다. 결과 명령은 `chatActionCommandSchema.parse`로 한 번 더 검증한다.
     - `interpretCommandLine.ts`: import 두 줄, `resolveVerb` 호출을 `resolveVerbEntry`로 바꾸고, `isChatHandler` 갈래 앞에 `if (entry?.handler === 'action') return interpretSocialAction(entry.verb as SocialActionVerb, parsed, chatHeadOf(line))` 한 줄(정규 동사 타입 좁힘은 `socialActionSchema.safeParse`로 하고 실패하면 passthrough). `HANDLERS` 표는 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client test`가 exit 0이고 T6.1·T6.2의 새 케이스가 통과한다
-  - [ ] `git diff --exit-code --name-only "$BASE" -- packages/client/src/commandLine/resolveVerb.test.ts packages/client/src/commandLine/interpretCommandLine.test.ts packages/client/src/commandLine/oracleVerbTable.ts`가 exit 0이고 출력이 없다(기존 해석 회귀 무변경)
-  - [ ] `git diff -U0 "$BASE" -- packages/client/src/commandLine/interpretCommandLine.ts`의 hunk가 import, `resolveVerbEntry` 호출 줄, `action` 갈래 한 줄뿐이다(`HANDLERS` 표 무변경)
-  - [ ] 줄 수 기준 `interpretCommandLine.ts` ≤ B + 4, 새 파일은 각각 400줄 미만이다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
-  - [ ] 2a 묶음 점검 — `pnpm --filter shared test`·`pnpm --filter server test`·`pnpm --filter client test`가 모두 exit 0이다(분할 병합 단위)
-  - [ ] 공통 지침의 동결 파일 diff 0 명령(`plugin.ts` 포함)이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter client test`가 exit 0이고 T6.1·T6.2의 새 케이스가 통과한다
+  - [x] `git diff --exit-code --name-only "$BASE" -- packages/client/src/commandLine/resolveVerb.test.ts packages/client/src/commandLine/interpretCommandLine.test.ts packages/client/src/commandLine/oracleVerbTable.ts`가 exit 0이고 출력이 없다(기존 해석 회귀 무변경)
+  - [x] `git diff -U0 "$BASE" -- packages/client/src/commandLine/interpretCommandLine.ts`의 hunk가 import, `resolveVerbEntry` 호출 줄, `action` 갈래 한 줄뿐이다(`HANDLERS` 표 무변경)
+  - [x] 줄 수 기준 `interpretCommandLine.ts` ≤ B + 4, 새 파일은 각각 400줄 미만이다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
+  - [x] 2a 묶음 점검 — `pnpm --filter shared test`·`pnpm --filter server test`·`pnpm --filter client test`가 모두 exit 0이다(분할 병합 단위)
+  - [x] 공통 지침의 동결 파일 diff 0 명령(`plugin.ts` 포함)이 exit 0이고 출력이 없다
+- **Done**: bb317ddae138ba58303482e5969a527b2cc6980f
 - **Commit**: `feat(client): 감정표현 동사 입력을 chat:action으로 해석한다`
   ```
   입력란의 감정표현 40개 동사를 원본 동사 해석 순서(정확 일치 우선,

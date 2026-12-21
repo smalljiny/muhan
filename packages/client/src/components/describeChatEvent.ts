@@ -11,7 +11,7 @@
 //   받는 사람에게 투명한 발신자(speakerName null)는 `누군가`로 그린다.
 // - chat:yellEchoed — 인접 방 외침(command6.c:56-63). 원본처럼 본문 끝에 `!`를 붙인다.
 // - chat:ignoreList·chat:ignoreChanged — 듣기거부 목록·추가·삭제(command9.c:577-637).
-// - chat:acted — 감정표현 결과(action.c:106-274)는 describeSocialEvent.ts에 위임한다.
+// - chat:acted·chat:notice — 감정표현 결과(action.c:106-274)와 전 서버 공지는 describeSocialEvent.ts에 위임한다.
 // 문자열은 React 텍스트 노드로만 렌더되므로 여기서 이스케이프하지 않는다.
 
 import type { ServerEvent } from 'shared/protocol'
@@ -40,6 +40,7 @@ export function describeChatEvent(event: ServerEvent): string | undefined {
         ? `${event.name}님을 이야기 듣기 거부 대상에 추가합니다.`
         : `${event.name}님을 이야기 듣기 거부 대상에서 삭제합니다.`
     case 'chat:acted':
+    case 'chat:notice':
       return describeSocialEvent(event)
     default:
       return undefined

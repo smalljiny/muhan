@@ -12,6 +12,7 @@ import { socialActionSchema } from './socialActions.js'
  * - `chat:tellSent`·`chat:told` — 이야기·대답의 발신자 확인과 대상 수신(D8 가림).
  * - `chat:ignoreList`·`chat:ignoreChanged` — 듣기거부 목록 조회와 토글 결과.
  * - `chat:acted` — 감정표현 결과의 시점별 통지(social-actions-and-world-notices §3.2).
+ * - `chat:notice` — 전 서버 공지(입장·퇴장·사망·레벨 상승·초인 승급, 같은 스펙 §3.2·D10).
  *
  * 모두 상태 통지라 correlationId를 싣지 않는다(거부만 error로 상관 키를 반향한다).
  */
@@ -119,14 +120,7 @@ export const chatActedEventSchema = z
         }),
         z.strictObject({
           kind: z.literal('creature'),
-          name: z
-            .string()
-            .min(1)
-            .max(CHAT_TARGET_MAX)
-            .refine((n) => !containsForbiddenChatChars(n), {
-              message:
-                'chat:acted.target.name은 제어문자·양방향 서식 문자·줄·문단 구분자·보이지 않는 문자를 담을 수 없다',
-            }),
+          name: creatureNameSchema('chat:acted.target.name'),
         }),
       ])
       .optional(),
@@ -140,3 +134,60 @@ export const chatActedEventSchema = z
     path: ['actorName'],
     message: 'actor 시점의 chat:acted는 행위자 이름을 실어야 한다',
   })
+
+// 몬스터 표시 이름 — 서버가 CreatureInstance.name을 그대로 싣는다. 채팅 대상 상한과 금지 문자 규칙을 건다.
+function creatureNameSchema(field: string) {
+  return z
+    .string()
+    .min(1)
+    .max(CHAT_TARGET_MAX)
+    .refine((n) => !containsForbiddenChatChars(n), {
+      message: `${field}은 제어문자·양방향 서식 문자·줄·문단 구분자·보이지 않는 문자를 담을 수 없다`,
+    })
+}
+
+// 전 서버 공지 — serverEventSchema가 type 판별 union이라 바깥은 한 variant로 두고, 공지 종류는 notice 안의
+// kind 판별 union으로 가른다(토픽 4가 kind를 더해도 바깥 variant·분류표는 그대로다). 문구는 클라이언트가
+// 그린다(D10). 공지 주인공 이름은 가리지 않고, PvP 처치자만 수신자별로 가려 null을 싣는다(D19).
+export const chatNoticeEventSchema = z.strictObject({
+  type: z.literal('chat:notice'),
+  notice: z.discriminatedUnion('kind', [
+    z.strictObject({
+      kind: z.literal('arrived'),
+      name: characterNameSchema('chat:notice.name'),
+      // 원본 class_str 13개(0..12) — 직업 표시 이름은 클라이언트가 classLabel로 고른다.
+      characterClass: z.number().int().min(0).max(12),
+    }),
+    z.strictObject({
+      kind: z.literal('departed'),
+      name: characterNameSchema('chat:notice.name'),
+    }),
+    z.strictObject({
+      kind: z.literal('died'),
+      name: characterNameSchema('chat:notice.name'),
+      // null이면 자기 사망(DoT·낙상 등) 문구, 아니면 처치자 문구다.
+      killer: z
+        .discriminatedUnion('kind', [
+          z.strictObject({
+            kind: z.literal('creature'),
+            name: creatureNameSchema('chat:notice.killer.name'),
+          }),
+          z.strictObject({
+            kind: z.literal('player'),
+            name: characterNameSchema('chat:notice.killer.name').nullable(),
+          }),
+        ])
+        .nullable(),
+    }),
+    z.strictObject({
+      kind: z.literal('levelUp'),
+      name: characterNameSchema('chat:notice.name'),
+      level: z.number().int().min(1),
+      levelsGained: z.number().int().min(1),
+    }),
+    z.strictObject({
+      kind: z.literal('prestige'),
+      name: characterNameSchema('chat:notice.name'),
+    }),
+  ]),
+})

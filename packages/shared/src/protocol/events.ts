@@ -275,6 +275,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   chatEvents.chatIgnoreListEventSchema,
   chatEvents.chatIgnoreChangedEventSchema,
   chatEvents.chatActedEventSchema,
+  chatEvents.chatNoticeEventSchema,
   // 연마 성공 통지 — train()이 확정한 성장 결과 스냅샷을 본인에게 1회 발생시킨다(D-C 최소 상태 통지).
   // world:room 선례를 따라 correlationId를 싣지 않는다(상태 이벤트 — 거부만 error로 상관 키를 반향한다).
   // stats는 characterSchema.stats와 동일한 5-튜플이다 — 와이어 계약이라 길이 드리프트를 타입으로 막는다.

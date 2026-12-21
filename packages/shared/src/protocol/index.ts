@@ -79,6 +79,7 @@ export {
   chatIgnoreListEventSchema,
   chatIgnoreChangedEventSchema,
   chatActedEventSchema,
+  chatNoticeEventSchema,
 } from './chatEvents.js'
 export {
   SOCIAL_ACTION_VERBS,
