@@ -359,30 +359,31 @@
   Refs #206
   ```
 
-### [ ] Story 6: 입력란 해석(태워·소각·감정)과 태워 표시 문구
+### [x] Story 6: 입력란 해석(태워·소각·감정)과 태워 표시 문구
 - **Type**: tdd
 - **Goal**: 입력란 `<물건> [n] 태워|소각`과 `<물건> [n] 감정`을 SOV(마지막 단어가 동사) 규칙으로 와이어 명령 또는 로컬 거부로 바꾸고, 두 태워 이벤트의 문구를 그린다.
 - **Tasks**:
-  - [ ] T6.1 — Write failing interpretIncinerateCommand table and property tests
+  - [x] T6.1 — Write failing interpretIncinerateCommand table and property tests
     - 새 `packages/client/src/commandLine/interpretIncinerateCommand.test.ts`(< 400): §3.4 태워 표 전 행(`태워`·`소각` 인자 0개 → "무엇을 태우시려구요?" `// command2.c:1703`, `사과 0 태워` → "당신은 그런것을 갖고 있지 않습니다." `// command2.c:1720`, `사과 태워` → `{type:'item:incinerate', target:'사과'}`, `사과 2 소각` → `ordinal: 2`), 서수 1 생략, 33자 이상 이름 32자 절단, 둘째 이후 인자 버림, `모두 태워` → `target:'모두'`.
     - 새 `interpretIncinerateCommand.property.test.ts`(< 400): 임의 인자 + `태워` 줄은 `INCINERATE_LOCAL_REJECT` 문구이거나 `clientCommandSchema.safeParse` 성공(`bad_payload` 없음).
-  - [ ] T6.2 — Implement interpretIncinerateCommand and INCINERATE_LOCAL_REJECT
+  - [x] T6.2 — Implement interpretIncinerateCommand and INCINERATE_LOCAL_REJECT
     - 새 `packages/client/src/commandLine/interpretIncinerateCommand.ts`(< 50): 첫 인자만 `toArgNameForm`으로 접는다.
-  - [ ] T6.3 — Write failing appraise input tests in interpretInfoCommand.appraise.test.ts
+  - [x] T6.3 — Write failing appraise input tests in interpretInfoCommand.appraise.test.ts
     - 새 `packages/client/src/commandLine/interpretInfoCommand.appraise.test.ts`(< 400): `감정` → `{type:'info:query', action:'appraise', target:''}`(로컬 거부 아님), `칼 0 감정` → "당신은 그런것을 갖고 있지 않습니다."(`// command3.c:985`), `칼 감정`·`칼 2 감정` 정상, `칼 감정`이 감정표현 갈래로 가지 않음, 같은 property(임의 인자 + `감정` 줄은 로컬 거부 문구이거나 `safeParse` 성공).
-  - [ ] T6.4 — Add info_obj to interpretInfoCommand and two HANDLERS rows
+  - [x] T6.4 — Add info_obj to interpretInfoCommand and two HANDLERS rows
     - `interpretInfoCommand.ts`: 머리 주석 끝 1~2줄, `INFO_LOCAL_REJECT` `compareNotCarried` 뒤 `appraiseNotCarried` 1줄, `InfoHandler` 유니온 줄에 `'info_obj'`, `TargetedAction` 줄에 `'appraise'`(두 줄 수정은 P-3 예외), `TARGETED_SPECS` `obj_compare` 뒤 1줄(B+6).
     - `interpretCommandLine.ts`: `import { interpretItemCommand } from './interpretItemCommand.js'` 바로 뒤 import 1줄, `['equipment', …]` 바로 뒤 `['burn', …]`, `['obj_compare', …]` 바로 뒤 `['info_obj', …]`(B+3).
-  - [ ] T6.5 — Write failing describeIncinerateEvent tests and implement it
+  - [x] T6.5 — Write failing describeIncinerateEvent tests and implement it
     - 새 `packages/client/src/components/describeIncinerateEvent.test.ts`(< 400): §3.5 표 전 칸(행운 유무 × 본인·관찰자), 원문 옆 `// command2.c:<줄>`. 본인 "당신은 사과을(를) 태웠습니다. 당신은 약간의 상금과 경험을 받았습니다." + 행운 " 신이 당신의 정성이 갸륵해서 경험치와 돈벼락을 내립니다.", 관찰자 "철수님이 사과을(를) 태웠습니다." + 행운 " 신이 철수님에게 경험치와 돈벼락을 내립니다.".
     - 새 `describeIncinerateEvent.ts`(< 60). `describeEvent.ts`: `import { describeEquipEvent } from './describeEquipEvent'` 바로 뒤 import 1줄, `if (equipText !== undefined) return equipText` 바로 뒤 2줄(B+3).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/interpretIncinerateCommand.test.ts src/commandLine/interpretIncinerateCommand.property.test.ts src/commandLine/interpretInfoCommand.appraise.test.ts src/components/describeIncinerateEvent.test.ts` 통과.
-  - [ ] 기존 `pnpm --filter client exec vitest run src/commandLine` 통과(동결 `interpretCommandLine.property.test.ts`·`interpretInfoCommand.test.ts` 포함), `grep -rnE '태워|소각|감정' packages/client/src/commandLine --include='interpretCommandLine*.test.ts'` exit 1(passthrough 단언 없음).
-  - [ ] P-3 삭제 검사: `interpretCommandLine.ts`·`describeEvent.ts`는 0 출력·exit 1, `interpretInfoCommand.ts`는 2(`InfoHandler`·`TargetedAction` 줄)이고 그 두 삭제 줄이 `git diff "$MB" -- packages/client/src/commandLine/interpretInfoCommand.ts | grep -E '^-[^-]'`에서 `'obj_compare' |`와 `type TargetedAction`만 포함한다.
-  - [ ] 상한: `interpretCommandLine.ts` B+3, `interpretInfoCommand.ts` B+6, `describeEvent.ts` B+3 이하. 새 파일 `interpretIncinerateCommand.ts` < 50, `describeIncinerateEvent.ts` < 60, 테스트 각 < 400.
-  - [ ] P-4 동결 검사 두 명령 exit 0(특히 `oracleVerbTable.ts`·`argForms.ts`·`interpretItemCommand.ts`·`describeItemEvent.ts`·`describeEquipEvent.ts`·`EventLog.tsx`). P-5 검사 통과.
-  - [ ] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과.
+  - [x] `pnpm --filter client exec vitest run src/commandLine/interpretIncinerateCommand.test.ts src/commandLine/interpretIncinerateCommand.property.test.ts src/commandLine/interpretInfoCommand.appraise.test.ts src/components/describeIncinerateEvent.test.ts` 통과.
+  - [x] 기존 `pnpm --filter client exec vitest run src/commandLine` 통과(동결 `interpretCommandLine.property.test.ts`·`interpretInfoCommand.test.ts` 포함), `grep -rnE '태워|소각|감정' packages/client/src/commandLine --include='interpretCommandLine*.test.ts'` exit 1(passthrough 단언 없음).
+  - [x] P-3 삭제 검사: `interpretCommandLine.ts`·`describeEvent.ts`는 0 출력·exit 1, `interpretInfoCommand.ts`는 2(`InfoHandler`·`TargetedAction` 줄)이고 그 두 삭제 줄이 `git diff "$MB" -- packages/client/src/commandLine/interpretInfoCommand.ts | grep -E '^-[^-]'`에서 `'obj_compare' |`와 `type TargetedAction`만 포함한다.
+  - [x] 상한: `interpretCommandLine.ts` B+3, `interpretInfoCommand.ts` B+6, `describeEvent.ts` B+3 이하. 새 파일 `interpretIncinerateCommand.ts` < 50, `describeIncinerateEvent.ts` < 60, 테스트 각 < 400.
+  - [x] P-4 동결 검사 두 명령 exit 0(특히 `oracleVerbTable.ts`·`argForms.ts`·`interpretItemCommand.ts`·`describeItemEvent.ts`·`describeEquipEvent.ts`·`EventLog.tsx`). P-5 검사 통과.
+  - [x] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과.
+- **Done**: 2c26dc015c50c7db773e4fec38310a63b18a7496
 - **Commit**: `feat(client): 태워·소각·감정 입력란 해석과 소각 문구를 더한다`
   ```
   태워·소각은 인자 없음과 서수 범위 밖만 로컬에서 거부하고, 감정은 직업 검사가
