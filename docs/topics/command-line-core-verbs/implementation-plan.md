@@ -173,11 +173,11 @@ Story 순서의 근거:
   Closes #342
   ```
 
-### [ ] Story 3: 입력란 수련·도망·숨어·잠력격발·소지품 동사를 명령으로 보낸다
+### [x] Story 3: 입력란 수련·도망·숨어·잠력격발·소지품 동사를 명령으로 보낸다
 - **Type**: tdd
 - **Goal**: `train`·`flee`·`up_dmg`·`inventory`는 인자를 버리고 `progress:train`·`combat:flee`·`combat:upDmg`·`inventory:list`를, `hide`는 인자가 없을 때만 `world:hide`를 보내고 인자가 있으면 passthrough로 둔다(G3, D7·D8).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for train, flee, hide, up_dmg and inventory
+  - [x] T3.1 — Write failing tests for train, flee, hide, up_dmg and inventory
     - `interpretCoreVerbCommand.test.ts`에 더한다(행마다 원본 위치 주석):
       - `수련`(`command7.c:529`) → `{type:'progress:train'}`, `도망`·`도`(`command7.c:19`) → `{type:'combat:flee'}`, `잠력격발`(`command9.c:202`) → `{type:'combat:upDmg'}`, `소지품`·접두 `소`(`command2.c:1193`, `resolveVerb('소') === 'inventory'` 단언) → `{type:'inventory:list'}`. 각 동사에 인자 0개·여러 개(`철수 2 사과 수련` 등) 모두 같은 명령.
       - 정확 일치 우선: `resolveVerb('수련') === 'train'`이고 `interpretCommandLine('수련')`이 `progress:train`이다(표에서 `수련장`(move)이 앞서도, `command1.c:589-634`). 대조로 `수`는 Story 1대로 `world:move{direction:'수'}`.
@@ -185,23 +185,24 @@ Story 순서의 근거:
       - 비전투 도망 등 서버 판정은 명령으로 나간다(인자 없는 동사는 로컬 거부가 없다).
     - `interpretCommandLine.coreVerbs.property.test.ts`에 G3 동사(`수련`·`도망`·`도`·`숨어`·`숨겨`·`잠력격발`·`소지품`) 문장을 더하고, 이 동사들은 `reject`가 나오지 않음을 단언한다.
     - `App.coreVerbs.test.tsx`에 `소지품`·`수련`·`도망`·`숨어`·`잠력격발` 입력란 제출 프레임이 각 `ActionBar` 버튼 클릭 프레임과 같음을 더한다. 버튼이 활성인 상태는 `App.test.tsx`의 해당 버튼 케이스(도망·숨어·잠력격발 활성 조건)와 같은 이벤트로 만든다.
-  - [ ] T3.2 — Add train, flee, hide, up_dmg and inventory branches to interpretCoreVerbCommand
+  - [x] T3.2 — Add train, flee, hide, up_dmg and inventory branches to interpretCoreVerbCommand
     - `CoreVerbHandler`에 `'train' | 'flee' | 'hide' | 'up_dmg' | 'inventory'`를 더하고 `switch` 갈래를 둔다. `hide`는 `parsed.args.length === 0`이면 `world:hide`, 아니면 `{ kind: 'passthrough' }`(types.ts의 기존 형태를 쓴다).
     - 머리 주석에 인자 없는 동사(원본 함수가 `cmnd` 인자를 읽지 않음)와 D8(물건 숨기기 미이식, passthrough 유지)을 더한다.
-  - [ ] T3.3 — Register the five argument-free rows after the study row
+  - [x] T3.3 — Register the five argument-free rows after the study row
     - `['study', …]` 행 바로 뒤에 `['train', …]`·`['flee', …]`·`['hide', …]`·`['up_dmg', …]`·`['inventory', …]` 다섯 줄.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client test`가 exit 0이고 T3.1의 새 케이스가 통과한다
-  - [ ] 원본 대조 — `grep -cE "// (command7|command9|command2|command5)\.c:[0-9]+" packages/client/src/commandLine/interpretCoreVerbCommand.test.ts`가 Story 2 끝 값보다 5 이상 늘었다(Story 보고서에 전후 값)
-  - [ ] 숨어 분기 — `사과 숨겨`·`사과 2 숨어`가 passthrough, `숨어`·`숨겨`가 `world:hide`인 케이스가 통과한다
-  - [ ] 정확 일치 우선 — `수련` → `progress:train`, `수` → `world:move{direction:'수'}` 케이스가 통과한다
-  - [ ] App 송신 프레임 — `App.coreVerbs.test.tsx`의 다섯 버튼 대조 케이스가 통과한다
-  - [ ] `interpretCommandLine.ts` 누적 추가 줄 11·삭제 줄 0, `grep -nE -A9 "^  \['kick'," packages/client/src/commandLine/interpretCommandLine.ts`의 다음 9줄이 `move`·`attack`·`cast`·`study`·`train`·`flee`·`hide`·`up_dmg`·`inventory` 순이다
-  - [ ] `grep -nE "'(health|info)'" packages/client/src/commandLine/interpretCommandLine.ts`가 exit 1이고 출력이 없다(D1·D12 — 건강·정보는 passthrough 유지)
-  - [ ] 기존 테스트 파일 — `git diff --diff-filter=M --name-only "$BASE" -- '*.test.ts' '*.test.tsx'`의 출력이 `interpretCommandLine.test.ts`·`interpretCommandLine.property.test.ts`의 부분집합이다
-  - [ ] 공통 지침의 shared·server diff 0, `version.ts` diff 0, 무변경 파일 diff 0 명령이 모두 exit 0이고 출력이 없다
-  - [ ] 줄 수 — `interpretCoreVerbCommand.ts` ≤ 150, `interpretCommandLine.ts` ≤ B + 11, 새 테스트 파일 각각 400줄 미만
-  - [ ] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
+  - [x] `pnpm --filter client test`가 exit 0이고 T3.1의 새 케이스가 통과한다
+  - [x] 원본 대조 — `grep -cE "// (command7|command9|command2|command5)\.c:[0-9]+" packages/client/src/commandLine/interpretCoreVerbCommand.test.ts`가 Story 2 끝 값보다 5 이상 늘었다(Story 보고서에 전후 값)
+  - [x] 숨어 분기 — `사과 숨겨`·`사과 2 숨어`가 passthrough, `숨어`·`숨겨`가 `world:hide`인 케이스가 통과한다
+  - [x] 정확 일치 우선 — `수련` → `progress:train`, `수` → `world:move{direction:'수'}` 케이스가 통과한다
+  - [x] App 송신 프레임 — `App.coreVerbs.test.tsx`의 다섯 버튼 대조 케이스가 통과한다
+  - [x] `interpretCommandLine.ts` 누적 추가 줄 11·삭제 줄 0, `grep -nE -A9 "^  \['kick'," packages/client/src/commandLine/interpretCommandLine.ts`의 다음 9줄이 `move`·`attack`·`cast`·`study`·`train`·`flee`·`hide`·`up_dmg`·`inventory` 순이다
+  - [x] `grep -nE "'(health|info)'" packages/client/src/commandLine/interpretCommandLine.ts`가 exit 1이고 출력이 없다(D1·D12 — 건강·정보는 passthrough 유지)
+  - [x] 기존 테스트 파일 — `git diff --diff-filter=M --name-only "$BASE" -- '*.test.ts' '*.test.tsx'`의 출력이 `interpretCommandLine.test.ts`·`interpretCommandLine.property.test.ts`의 부분집합이다
+  - [x] 공통 지침의 shared·server diff 0, `version.ts` diff 0, 무변경 파일 diff 0 명령이 모두 exit 0이고 출력이 없다
+  - [x] 줄 수 — `interpretCoreVerbCommand.ts` ≤ 150, `interpretCommandLine.ts` ≤ B + 11, 새 테스트 파일 각각 400줄 미만
+  - [x] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
+- **Done**: 452d2bae1113d78fc1c25ae8576702e7be8a92a5
 - **Commit**: `feat(client): 입력란 수련·도망·숨어·잠력격발·소지품 동사를 명령으로 보낸다`
   ```
   수련·도망·잠력격발·소지품은 인자를 버리고 행동 막대 버튼과 같은 명령을
