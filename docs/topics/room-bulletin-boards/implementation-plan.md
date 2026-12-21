@@ -93,15 +93,15 @@ Story 순서의 근거:
 
 ## Story List
 
-### [ ] Story 1: 게시판 와이어 데이터(상한·원문 문구·명령·이벤트 스키마)
+### [x] Story 1: 게시판 와이어 데이터(상한·원문 문구·명령·이벤트 스키마)
 - **Type**: tdd
 - **Goal**: shared에 게시판 상한·원문 문구 표 `BOARD_TEXT`·게시판 번호 집합 `BOARD_TYPES`와 명령 5종·이벤트 6종 스키마를 union 등록 없이 두어 와이어 형식을 고정한다(G1·G2·G5, D3·D4·D10, OQ4).
 - **Tasks**:
-  - [ ] T1.1 — Record line baselines, BASE_V, oracle text, and parallel-topic overlap
+  - [x] T1.1 — Record line baselines, BASE_V, oracle text, and parallel-topic overlap
     - 공통 지침의 `wc -l` 결과(B)와 `BASE_V`를 Story 1 보고서에 적는다.
     - 공통 지침의 iconv 출력에서 스펙 §1.1.1 표의 문구 줄을 확정해 보고서에 붙인다(특히 "제목: " 프롬프트 :248-252, 작성 안내 두 줄 :266-270, "무엇을 읽습니까?" `magic1.c` 줄, 머리 서식 :141-161·:367-374). 스펙 줄 번호와 다르면 실제 줄로 적는다.
     - 병행 토픽 대조: `ls docs/topics`와 `git worktree list`로 진행 중 토픽을 찾고, 각 계획의 동결(diff 0) 목록에 이 토픽이 바꾸는 파일(공통 지침 줄 수 목록 + 새 파일 경로)이 있는지 `파일 | 토픽 | 그쪽 처리 | 이 토픽 처리` 표로 적는다. turn-cooldown-skills의 동결 목록에 있는 `liveWorldWiring.ts`는 그쪽이 바꾸지 않으므로 텍스트 충돌이 없다고 적는다. 그 밖의 겹침이 있으면 멈추고 알린다.
-  - [ ] T1.2 — Write failing schema boundary tests for board commands
+  - [x] T1.2 — Write failing schema boundary tests for board commands
     - 새 `protocol/boardCommands.test.ts`(< 400):
       - 상한 상수: `BOARD_TITLE_MAX_BYTES` 40, `BOARD_LINE_MAX_BYTES` 255, `BOARD_MAX_LINES` 100, `BOARD_LIST_LIMIT` 100, `BOARD_NUMBER_MAX` 999999.
       - `BOARD_TYPES`가 `100…116`과 `120`(18개)이고 99·117·119·121이 없다(`// board.c:33-57` 행 주석).
@@ -110,25 +110,26 @@ Story 순서의 근거:
       - `board:read.number`: 1 거부·2 통과·999999 통과·1000000 거부, 소수 거부. `board:delete.number`: 1 통과·0 거부·999999 통과·1000000 거부.
       - `board:list`·`board:compose`: 필드 없음, 모든 명령이 `id?`를 받고 모르는 키를 거부한다(strict).
     - `BOARD_TEXT` 원문 표 테스트: 행마다 `// board.c:<줄>`·`// magic1.c:<줄>` 주석과 리터럴 기대값. 항목: `noBoard`(:77-83, :187-193, :408-414 같은 문구), `invalidBoard`, `noPosts`, `listHeader`, `titlePrompt`(`'제목: '`), `cancelled`, `composeGuide`, `composeCancelGuide`, `posted`, `readWhat`(`magic1.c`), `outOfRange`, `deletedPost`, `deleteUsage`, `noPermission`, `deleted`, `restored`. 포트 문구 `tooLong`("게시물이 너무 깁니다. 줄 처음에 [.]을 치면 등록합니다.")·`busy`는 `// 포트 문구` 주석. `Object.keys(BOARD_TEXT)` 개수 단언(3a `MAIL_TEXT` 선례).
-  - [ ] T1.3 — Write failing schema tests for board events
+  - [x] T1.3 — Write failing schema tests for board events
     - 새 `protocol/boardEvents.test.ts`(< 400):
       - `board:listing.entries` 0행·100행 통과, 101행 거부. 행 필드 `number`(1~999999 정수), `author`(0~40자, 이름 금지 문자 거부), `postedAt`(0 이상 정수 epoch ms — OQ4), `lineCount`(0~100), `readnum`(음수 허용 정수), `title`(0~40바이트, 본문 금지 문자 거부).
       - `board:article`: 위 필드 + `lines`(0~100줄, 줄마다 0~255바이트·금지 문자 거부).
       - `board:deleted{restored: boolean}`, `board:observed{actor: 1~40자·이름 금지 문자 거부, action: 'list' | 'write' | 'read'}`, `board:composing`·`board:posted` 필드 없음.
       - 모든 이벤트가 strict라 `correlationId`를 거부한다.
-  - [ ] T1.4 — Implement boardCommands.ts and boardEvents.ts and export them
+  - [x] T1.4 — Implement boardCommands.ts and boardEvents.ts and export them
     - 새 `protocol/boardCommands.ts`(< 150): 머리말에 원본 위치(`global.c:310·381-383`, `board.c`)와 판정 분담(스키마는 형식만, 게시판 해석·권한·번호 존재는 서버, 금지 문자 제거·절단은 클라이언트)을 적는다. `boardTitleSchema`·`boardLineSchema`는 `mailLineSchema`와 같은 구조(`max(N, {abort:true})` → `legacyByteWidth` refine → `containsForbiddenChatChars` refine).
     - 새 `protocol/boardEvents.ts`(< 100): 이벤트 6종. 이벤트 쪽 `title`은 0바이트를 허용한다(저장된 제목이 송출 정규화로 비어도 스키마를 통과하게).
     - `protocol/index.ts` 끝에 두 파일의 export 블록을 더한다(기존 줄 무변경).
 - **허용 목록**: 없음.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/boardCommands src/protocol/boardEvents`가 exit 0이다.
-  - [ ] `pnpm --filter shared build`와 `pnpm --filter shared exec tsc --noEmit`이 exit 0이다.
-  - [ ] `grep -nE "board" packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts`가 exit 1이고 출력이 없다(union 미등록).
-  - [ ] `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다.
-  - [ ] `BOARD_TEXT` 표 테스트의 모든 행에 `// board.c:`·`// magic1.c:`·`// 포트 문구` 중 하나의 주석이 있다 — `grep -cE "// (board\.c|magic1\.c):[0-9]|// 포트 문구" packages/shared/src/protocol/boardCommands.test.ts`가 `BOARD_TEXT` 항목 수 이상이다.
-  - [ ] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
-  - [ ] Story 1 보고서에 B 표·`BASE_V`·원문 구간·병행 토픽 대조 표가 있다.
+  - [x] `pnpm --filter shared exec vitest run src/protocol/boardCommands src/protocol/boardEvents`가 exit 0이다.
+  - [x] `pnpm --filter shared build`와 `pnpm --filter shared exec tsc --noEmit`이 exit 0이다.
+  - [x] `grep -nE "board" packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts`가 exit 1이고 출력이 없다(union 미등록).
+  - [x] `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다.
+  - [x] `BOARD_TEXT` 표 테스트의 모든 행에 `// board.c:`·`// magic1.c:`·`// 포트 문구` 중 하나의 주석이 있다 — `grep -cE "// (board\.c|magic1\.c):[0-9]|// 포트 문구" packages/shared/src/protocol/boardCommands.test.ts`가 `BOARD_TEXT` 항목 수 이상이다.
+  - [x] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+  - [x] Story 1 보고서에 B 표·`BASE_V`·원문 구간·병행 토픽 대조 표가 있다.
+- **Done**: 50f08f10b41fd0476683547bc7a443f9203ea777
 - **Commit**: `feat(shared): 게시판 명령·이벤트 스키마와 원문 문구 표를 더한다`
   ```
   게시판 목록·쓰기 시작·확정·읽기·글삭제 명령 5종과 목록·쓰기 허락·
@@ -153,7 +154,7 @@ Story 순서의 근거:
   - [ ] T2.4 — Classify board events in errorLifetime and combatLogFilter tables
     - `errorLifetime.ts` `CLEARS_TRANSIENT_ERROR`: 주석 1줄 + `board:listing`·`board:composing`·`board:posted`·`board:article`·`board:deleted` true(본인 요청의 성공), `board:observed` false(타인 행동 통지).
     - `combatLogFilter.ts` `COMBAT_LOG_TYPES`: 여섯 개 모두 false.
-- **허용 목록**: `packages/shared/src/protocol/version.test.ts`(버전 단언 1줄), `packages/shared/src/protocol/index.test.ts`(버전 단언 1줄).
+- **허용 목록**: `packages/shared/src/protocol/version.test.ts`(버전 단언과 테스트 이름의 버전 숫자 2줄), `packages/shared/src/protocol/index.test.ts`(버전 단언 1줄), `packages/client/src/transport/errorLifetime.test.ts`·`packages/client/src/components/combatLogFilter.test.ts`(이벤트 타입 망라 표에 board 행 추가만 — `Record<EventType, …>`·분할 단언이 컴파일러·테스트로 강제, 3a `fd66399e` 선례; 구현 중 추가).
 - **Completion Criteria**:
   - [ ] `pnpm --filter shared exec vitest run src/protocol`가 exit 0이다.
   - [ ] `pnpm --filter shared build` 뒤 `pnpm --filter client exec tsc --noEmit`·`pnpm --filter server exec tsc --noEmit`이 exit 0이다.

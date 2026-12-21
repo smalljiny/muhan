@@ -49,6 +49,7 @@ import * as accountEvents from './accountEvents.js'
 import * as skillEvents from './skillEvents.js'
 import * as aliasEvents from './aliasEvents.js'
 import * as mailEvents from './mailEvents.js'
+import * as boardEvents from './boardEvents.js'
 import {
   pvpAttackedEventSchema,
   pvpObservedEventSchema,
@@ -688,6 +689,13 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   mailEvents.mailLettersEventSchema,
   mailEvents.mailDeletedEventSchema,
   mailEvents.mailWaitingEventSchema,
+  // 게시판 목록·쓰기 허락·등록·글·삭제·관찰 통지(room-bulletin-boards G5) — 규칙은 boardEvents.ts 머리말이 담당한다.
+  boardEvents.boardListingEventSchema,
+  boardEvents.boardComposingEventSchema,
+  boardEvents.boardPostedEventSchema,
+  boardEvents.boardArticleEventSchema,
+  boardEvents.boardDeletedEventSchema,
+  boardEvents.boardObservedEventSchema,
 ])
 
 export type ErrorCode = z.infer<typeof errorCodeSchema>

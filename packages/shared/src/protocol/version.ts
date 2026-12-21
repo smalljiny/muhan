@@ -31,5 +31,10 @@
  * 52 — post-office-mail: 우편 명령 4종(mail:compose·mail:send·mail:read·mail:delete)과 이벤트 5종
  * (mail:composing·mail:sent·mail:letters·mail:deleted·mail:waiting). 병합 직전 develop 값(51) + 1이며,
  * develop이 다시 앞서면 develop을 병합한 뒤 develop + 1로 다시 매긴다(D11).
+ *
+ * 53 — room-bulletin-boards: 게시판 명령 5종(board:list·board:compose·board:post·board:read·board:delete)과
+ * 이벤트 6종(board:listing·board:composing·board:posted·board:article·board:deleted·board:observed).
+ * 병합 직전 develop 값(52) + 1이며, develop이 다시 앞서면 develop을 병합한 뒤 develop + 1로 다시
+ * 매긴다(D14).
  */
-export const PROTOCOL_VERSION = 52
+export const PROTOCOL_VERSION = 53

@@ -83,6 +83,11 @@ const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'mail:sent',
   'mail:letters',
   'mail:deleted',
+  'board:listing',
+  'board:composing',
+  'board:posted',
+  'board:article',
+  'board:deleted',
 ]
 
 const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
@@ -131,6 +136,7 @@ const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'session:characterList',
   'error',
   'mail:waiting',
+  'board:observed',
 ]
 
 describe('ERROR_LIFETIME', () => {

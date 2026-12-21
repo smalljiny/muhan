@@ -112,6 +112,12 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'mail:letters': false,
   'mail:deleted': false,
   'mail:waiting': false,
+  'board:listing': false,
+  'board:composing': false,
+  'board:posted': false,
+  'board:article': false,
+  'board:deleted': false,
+  'board:observed': false,
 }
 
 // 타입별 와이어 이벤트 표본 — 매핑 타입이라 모든 타입을 빠짐없이, 해당 타입의 정확한 형태로 채워야 한다.
@@ -479,6 +485,21 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
   },
   'mail:deleted': { type: 'mail:deleted' },
   'mail:waiting': { type: 'mail:waiting' },
+  'board:listing': { type: 'board:listing', entries: [] },
+  'board:composing': { type: 'board:composing' },
+  'board:posted': { type: 'board:posted' },
+  'board:article': {
+    type: 'board:article',
+    number: 2,
+    author: '철수',
+    postedAt: 0,
+    lineCount: 1,
+    readnum: 0,
+    title: '제목',
+    lines: ['안녕'],
+  },
+  'board:deleted': { type: 'board:deleted', restored: false },
+  'board:observed': { type: 'board:observed', actor: '철수', action: 'read' },
 }
 
 const ALL_TYPES = Object.keys(EXPECTED) as EventType[]
