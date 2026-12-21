@@ -360,11 +360,11 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 8: 게시판 입력란 해석
+### [x] Story 8: 게시판 입력란 해석
 - **Type**: tdd
 - **Goal**: `게시판`·`써`·`<번호> 읽어`·`게시판 <번호> 글삭제`를 SOV로 해석해 와이어 명령 또는 원문 로컬 거부로 바꾼다(G2, 스펙 §3.6 해석 표, OQ5(2)).
 - **Tasks**:
-  - [ ] T8.1 — Write failing interpretation table tests
+  - [x] T8.1 — Write failing interpretation table tests
     - 새 `commandLine/interpretBoardCommand.test.ts`(< 400), 스펙 §3.6 표 전 행:
       - `게시판`·`아무거나 게시판` → `board:list`. `써`·`책 써` → `board:compose`.
       - `3 읽어` → `board:read{number: 3}`, `999999 읽어` → `{number: 999999}`, `1000000 읽어`·`99999999999999999999 읽어` → 로컬 거부 `outOfRange`.
@@ -372,16 +372,17 @@ Story 순서의 근거:
       - `게시판 5 글삭제` → `board:delete{number: 5}`. `게시판 글삭제`·`게시판 1 글삭제` → `board:delete{number: 1}`(서버가 클래스로 판정). `글삭제`·`책 3 글삭제` → 로컬 거부 `deleteUsage`. `게시판 0 글삭제`·`게시판 -2 글삭제`·`게시판 1000000 글삭제` → 로컬 거부 `outOfRange`(OQ5(2)).
       - 기대 문구는 리터럴로 적는다(`'범위에 벗어나는 게시물입니다.'`, `'사용법: 게시판 <번호> 글삭제'`).
     - 새 `commandLine/interpretBoardCommand.property.test.ts`(< 200): 임의 정수 n과 임의 인자로 만든 줄의 결과가 `bad_payload`를 낼 명령이 아니다 — 결과가 `command`면 `clientCommandSchema.safeParse`가 성공한다(2000회).
-  - [ ] T8.2 — Implement interpretBoardCommand and wire HANDLERS and readscroll
+  - [x] T8.2 — Implement interpretBoardCommand and wire HANDLERS and readscroll
     - 새 `commandLine/interpretBoardCommand.ts`(< 80): `BoardHandler = 'look_board' | 'writeboard' | 'del_board'`, `interpretBoardRead(verbValue)`.
     - `interpretCommandLine.ts`: 병행 토픽 절의 자리에 import 1줄 + `['look_board', …]`·`['writeboard', …]`·`['del_board', …]` 3행.
     - `interpretItemUseCommand.ts`: `readscroll`이고 인자가 없고 `verbValue > 1`이면 `interpretBoardRead`로 간다. 머리 주석 4-5행의 "범위 밖(E7)" 문장을 게시판 분기 설명으로 고친다.
 - **허용 목록**: 없음.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/commandLine`가 exit 0이다(기존 `interpretItemUseCommand`·`interpretCommandLine*` 테스트 무수정 통과).
-  - [ ] `grep -nE "'(look_board|writeboard|del_board)'" packages/client/src/commandLine/interpretCommandLine.ts`가 3줄을 출력한다.
-  - [ ] `pnpm --filter client exec tsc --noEmit`이 exit 0이다.
-  - [ ] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+  - [x] `pnpm --filter client exec vitest run src/commandLine`가 exit 0이다(기존 `interpretItemUseCommand`·`interpretCommandLine*` 테스트 무수정 통과).
+  - [x] `grep -nE "'(look_board|writeboard|del_board)'" packages/client/src/commandLine/interpretCommandLine.ts`가 3줄을 출력한다.
+  - [x] `pnpm --filter client exec tsc --noEmit`이 exit 0이다.
+  - [x] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+- **Done**: b469c173bb0e45ded7f2a32cf060f680d2535079
 - **Commit**: `feat(client): 게시판 목록·쓰기·읽기·글삭제 입력을 해석한다`
   ```
   게시판·써·<번호> 읽어·게시판 <번호> 글삭제 입력을 게시판 명령으로
