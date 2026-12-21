@@ -6,6 +6,7 @@ import { assembleGiveDeps } from './giveDeps.js'
 import { assembleShopDeps } from './shopDeps.js'
 import { assembleBankDeps, type BankWiringInputs } from './bankDeps.js'
 import { assembleMerchantDeps } from './merchantDeps.js'
+import { assembleIncinerateDeps } from './incinerateDeps.js'
 import { assembleTeachDeps } from './teachDeps.js'
 import { assembleSocialChatDeps } from './chatChannelDeps.js'
 import { noConnection, type ResolveConnection } from './chatSessionState.js'
@@ -102,6 +103,7 @@ export function buildGameCommandDeps(
       ? {}
       : { bank: assembleBankDeps(wiring.castDeps, wiring.itemDeps, bankInputs) }),
     merchant: assembleMerchantDeps(wiring.castDeps, wiring.itemDeps, wiring.objectTemplates),
+    incinerate: assembleIncinerateDeps(wiring.castDeps, wiring.itemDeps),
     info: assembleInfoDeps(
       wiring.castDeps,
       wiring.moveDeps.tryMoveDeps.currentHour,

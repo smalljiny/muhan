@@ -193,6 +193,15 @@ export {
 } from './infoEvents.js'
 export { roomViewShape, roomViewSchema, type RoomView } from './roomView.js'
 export { itemUseVerbSchema, type ItemUseVerb } from './inventoryItemView.js'
+export { itemIncinerateCommandSchema, type ItemIncinerateCommand } from './incinerateCommands.js'
+export {
+  itemIncineratedEventSchema,
+  itemIncinerateObservedEventSchema,
+  type ItemIncineratedEvent,
+  type ItemIncinerateObservedEvent,
+} from './incinerateEvents.js'
+export { appraiseTraitSchema, appraiseResultSchema } from './appraiseEvents.js'
+export type { AppraiseTrait, AppraiseResult } from './appraiseEvents.js'
 export {
   serverEventSchema,
   errorCodeSchema,

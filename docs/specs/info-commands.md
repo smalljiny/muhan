@@ -9,6 +9,7 @@
 - 판정은 서버 순수 함수(`packages/server/src/info/`)가 맡고, 핸들러는 라이브 조회·리졸버 호출·이벤트 조립만 한다.
 - 문구는 클라이언트가 만든다. 서버는 판정 결과(최소 레벨·칸 수·색 단계·시각, 누구·사용자검색은 정수 코드)만 싣는다. 거부 문구만 서버가 원문으로 보낸다.
 - 명령은 `info:query` 하나에 `action`으로 가른다. 이후 정보 하위 토픽은 action만 늘린다(스펙 D3).
+- 감정(`info_obj`, #343)도 `info:query` action `appraise`로 실린다. 판정 순서·문구·와이어 상세는 [`item-burn-appraise.md`](item-burn-appraise.md)가 소유한다.
 
 ### 모듈
 
@@ -21,6 +22,7 @@
 | `naming/characterLabels.ts` | shared | 직업·종족·칭호 표 `CLASS_LABELS`·`RACE_LABELS`·`LEVEL_TITLES`, `classLabel`·`raceLabel`·`levelTitle`. protocol 배럴에서 재노출 |
 | `info/whoList.ts` | server | 누구·사용자검색 순수 판정 — `isListedInWho`·`isFoundByWhois`·`isMarkedInWho`·`whoLayout`·`findWhoTarget` |
 | `info/compare.ts` | server | `judgeCompare` — 방어구·무기 판정(obj_compare) |
+| `info/appraise.ts`·`ws/handlers/infoAppraise.ts` | server | 감정(info_obj) 판정 `judgeAppraise`와 `runAppraise` 위임 — 상세는 [`item-burn-appraise.md`](item-burn-appraise.md) |
 | `info/enemyStatus.ts` | server | `computeHpBar` — 체력 막대 칸 수·색 단계(display_status) |
 | `info/lookMessages.ts` | server | 봐 거부 원문 `LOOK_MESSAGES` 다섯 개(계획 P6) |
 | `info/lookItem.ts` | server | `judgeLookItem` — 묘사·광채·내용물·무기 종류·내구도 |
@@ -51,6 +53,7 @@
 
 ```
 info:query { action: 'compare', target: string(max 32), ordinal?: int(1..99), id?: string }
+info:query { action: 'appraise', target: string(max 32), ordinal?: int(1..99), id?: string }   // 빈 target 허용 (v58)
 info:query { action: 'status',  target: string(max 32), ordinal?: int(1..99), id?: string }
 info:query { action: 'time', id?: string }   // strict
 info:query { action: 'look',    target: string(max 32), ordinal?: int(1..99), id?: string }   // 빈 target = 인자 없는 봐
@@ -61,6 +64,7 @@ info:query { action: 'info', id?: string }     // strict, 인자 없음 (v56)
 
 info:result { action: 'compare', item, kind: 'armor',  minLevel: int|null }
 info:result { action: 'compare', item, kind: 'weapon', minLevel: int|null, perClass: {fighter, assassinThief, paladinRanger, others}|null }
+info:result { action: 'appraise', item, shotscur, category, weaponClass|null, dice|null, armor|null, traits[≤6] }   // 상세는 item-burn-appraise.md
 info:result { action: 'status',  name, cells: int(0..15), tier: 'cyan'|'green'|'yellow'|'magenta'|'red' }
 info:result { action: 'time',    gameHour: int(0..23), realTimeMs: int(≥0) }
 info:result { action: 'look', kind: 'room',     view: RoomView }

@@ -17,6 +17,7 @@ import { itemGiveCommandSchema, itemGiveGoldCommandSchema } from './giveCommands
 import * as aliasCommands from './aliasCommands.js'
 import * as mailCommands from './mailCommands.js'
 import * as boardCommands from './boardCommands.js'
+import { itemIncinerateCommandSchema } from './incinerateCommands.js'
 import { bankCommandSchema } from './bankCommands.js'
 import { prepareCommandSchema, pushCommandSchema, recallCommandSchema } from './movementCommands.js'
 import { goCommandSchema } from './movementCommands.js'
@@ -408,6 +409,8 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   // target(빈 문자열 허용 — 서버가 "누구를 검색하시려구요?"로 거부, 상한은 캐릭터 이름 상한)만 싣는다.
   z.discriminatedUnion('action', [
     z.strictObject({ action: z.literal('compare'), ...infoTargetShape }),
+    // 감정(item-burn-appraise 스펙 §3.2) — 빈 target 허용(서버가 원문으로 거부).
+    z.strictObject({ action: z.literal('appraise'), ...infoTargetShape }),
     z.strictObject({ action: z.literal('status'), ...infoTargetShape }),
     // 봐(info-look-target 스펙 §3.3) — 빈 target은 인자 없는 봐(현재 방)다.
     z.strictObject({ action: z.literal('look'), ...infoTargetShape }),
@@ -536,6 +539,8 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     amount: z.int().min(1).max(Number.MAX_SAFE_INTEGER),
     id: z.string().optional(),
   }),
+  // 태워·소각 명령(item-burn-appraise §3.2) — 지목 규칙은 incinerateCommands.ts 머리말.
+  itemIncinerateCommandSchema,
   // 넣기 명령 — 소지품의 물건을 컨테이너에 넣는다. 물건은 item:drop과 같은 3형태, 컨테이너는 소지품 id·바닥
   // id·이름(+서수) 중 정확히 하나다. id는 상관 키(선택, 거부 error의 correlationId로 반향).
   z

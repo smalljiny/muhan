@@ -10,6 +10,7 @@ import type { ActorContext } from '../actorContext.js'
 import type { InfoHandlerDeps } from '../infoDeps.js'
 import { resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
 import { runLook } from './infoLook.js'
+import { runAppraise } from './infoAppraise.js'
 import { ruleRejected } from './itemUseCommon.js'
 import { runHealth, runInfoSheet } from './infoSheetCommand.js'
 import { runWho, runWhois } from './infoWhoCommand.js'
@@ -30,6 +31,7 @@ import { runWho, runWhois } from './infoWhoCommand.js'
  *   7. 사용자검색: `infoWhoCommand.runWhois`에 위임 — 빈 인자 → 이름 찾기 → 가시성 → 한 명 상세.
  *   8. 건강: `infoSheetCommand.runHealth`에 위임 — 실명 → 유효 최대치·방어력·상태 표지·경험치 게이지.
  *   9. 정보: `infoSheetCommand.runInfoSheet`에 위임 — 실명 검사 없이 능력치·무게·개수·숙련·주문·효과.
+ *  10. 감정: `infoAppraise.runAppraise`에 위임 — 직업(인자보다 먼저) → 인자 없음 → 미착용 소지품 → 값 판정.
  *
  * 거부는 `error{rule_rejected, INFO_MESSAGES 원문}`이고 명령 `id`를 반향한다(계획 P7). 성공은 본인에게
  * `info:result` 1건이며 상관 키를 싣지 않는다.
@@ -125,6 +127,8 @@ export function createInfoHandler(
     switch (command.action) {
       case 'compare':
         return runCompare(scene, command)
+      case 'appraise':
+        return runAppraise(scene, command)
       case 'status':
         return runStatus(scene, command)
       case 'time':

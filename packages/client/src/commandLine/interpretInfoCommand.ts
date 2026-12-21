@@ -14,6 +14,8 @@
 // 누구·사용자검색(who·whois)은 인자 규칙이 달라 interpretWhoCommand로 넘긴다.
 // 건강·점수(health, command4.c:30)·정보(info, command4.c:234)는 원본 함수가 인자를 읽지 않아 인자를 모두
 // 버리고 고정 프레임을 보낸다. 와이어가 받지 못하는 형태가 없어 로컬 거부도 없다.
+// 감정(info_obj, command3.c:958-1045)은 비교와 같은 지목 규칙이다. 인자 없음은 직업 검사가 먼저라 빈 target으로
+// 보내고, 서수 범위 밖만 "당신은 그런것을 갖고 있지 않습니다."(command3.c:985)로 로컬 거부한다.
 
 import { toArgNameForm } from './argForms.js'
 import { interpretWhoCommand } from './interpretWhoCommand.js'
@@ -26,12 +28,15 @@ export const INFO_LOCAL_REJECT = {
   statusNotFound: '그런것은 여기에 없습니다.',
   lookNotFound: '그런 건 보이지 않습니다.',
 } as const
+/** 감정 서수 범위 밖 거부 원문 — INFO_LOCAL_REJECT 표는 기존 테스트가 고정해 따로 둔다(command3.c:985). */
+export const APPRAISE_NOT_CARRIED = '당신은 그런것을 갖고 있지 않습니다.'
 
 /** 정보 동사의 오라클 함수 이름 — 동사 표(oracleVerbTable)의 handler 값. */
 export type InfoHandler =
-  'obj_compare' | 'enemy_status' | 'prt_time' | 'look' | 'who' | 'whois' | 'health' | 'info'
+  'obj_compare' | 'info_obj' | 'enemy_status' | 'prt_time' | 'look' | 'who' | 'whois' | 'health'
+  | 'info'
 
-type TargetedAction = 'compare' | 'status' | 'look'
+type TargetedAction = 'compare' | 'appraise' | 'status' | 'look'
 
 /** 대상을 지목하는 동사의 와이어 action·서수 범위 밖 거부 문구. */
 type TargetedSpec = { readonly action: TargetedAction; readonly notFound: string }
@@ -40,6 +45,7 @@ const TARGETED_SPECS: Readonly<
   Record<Exclude<InfoHandler, 'prt_time' | 'who' | 'whois' | 'health' | 'info'>, TargetedSpec>
 > = {
   obj_compare: { action: 'compare', notFound: INFO_LOCAL_REJECT.compareNotCarried },
+  info_obj: { action: 'appraise', notFound: APPRAISE_NOT_CARRIED },
   enemy_status: { action: 'status', notFound: INFO_LOCAL_REJECT.statusNotFound },
   look: { action: 'look', notFound: INFO_LOCAL_REJECT.lookNotFound },
 }
