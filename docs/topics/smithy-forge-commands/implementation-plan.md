@@ -100,41 +100,42 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
 
 ## Story List
 
-### [ ] Story 1: 대장간 와이어 스키마·이벤트를 추가하고 프로토콜 번호를 올린다
+### [x] Story 1: 대장간 와이어 스키마·이벤트를 추가하고 프로토콜 번호를 올린다
 - **Type**: tdd
 - **Goal**: `forge:open`·`forge:make` 명령과 `forge:composing`·`forge:made`·`forge:observed` 이벤트, 원문 문구 표 `FORGE_TEXT`와 이름 규칙 `forgeNameProblem`을 shared에 두고 union·export·`PROTOCOL_VERSION`(BASE_V + 1)을 등록해, 클라이언트 이벤트 분류 표까지 같은 커밋에서 type-check가 통과하게 한다.
 - **Tasks**:
-  - [ ] T1.0 — Record merge-base line baselines in line-baseline.txt
+  - [x] T1.0 — Record merge-base line baselines in line-baseline.txt
     - P-0으로 MB 계산, P-L 표의 모든 경로를 `git show "$MB":<경로> | wc -l`로 실측해 기록(첫 편집 전)
-  - [ ] T1.1 — Write failing tests for forgeCommands text table and name rule
+  - [x] T1.1 — Write failing tests for forgeCommands text table and name rule
     - 새 `packages/shared/src/protocol/forgeCommands.test.ts`: `FORGE_TEXT` 키마다 `// command7.c:<줄>` + 리터럴 기대값(§3.5 표 전 칸: 종류 질문, 재료 질문 2, 담금질 질문 2, 이름 질문, 확인 질문, 재질문 "하나를 선택하시오:", 금강석 거부 2문장, 괄호·긴·짧은 이름 재질문, 취소, 금화 부족, 성공 본인, 방 관찰, 대장간 아님, 무기 못 만듦), `Object.keys(FORGE_TEXT).length` 단언
     - 겹친 공백 원문 보존: `너무  깁니다`, `훌륭한  무기는  담금질로 내구력이  향상됩니다.`, `2.티타늄 200만냥  3.일루션`, `1. 100번  백만냥`, `   무기를  제련하였습니다.`
     - `forgeNameProblem`: `((((((((((((((((((((((` → `'paren'`(길이보다 괄호 먼저), ASCII 폭 2→`'short'`·3→`null`·20→`null`·21→`'long'`, 한글 `가`(2)→`'short'`·`가나`(4)→`null`·한글 10자(20)→`null`·11자(22)→`'long'`, 공백 3칸 → `null`
-  - [ ] T1.2 — Implement forgeCommands.ts with schemas, FORGE_TEXT and name rule
+  - [x] T1.2 — Implement forgeCommands.ts with schemas, FORGE_TEXT and name rule
     - 새 `packages/shared/src/protocol/forgeCommands.ts`(< 150): `forgeVariantSchema`, `forgeOpenCommandSchema`, `forgeMakeCommandSchema`(§3.2 그대로, `name` refine = `forgeNameProblem(n) === null && !containsForbiddenChatChars(n)`), `FORGE_NAME_MIN_BYTES = 3`, `FORGE_NAME_MAX_BYTES = 20`, `forgeNameProblem`(`legacyByteWidth` 사용, 괄호 → 긴 → 짧은 순), 머리말에 대화·확정 규칙(D2·D4)
-  - [ ] T1.3 — Implement forgeEvents.ts with composing, made and observed schemas
+  - [x] T1.3 — Implement forgeEvents.ts with composing, made and observed schemas
     - 새 `packages/shared/src/protocol/forgeEvents.ts`(< 70): §3.2의 세 스키마(`actor`는 `occupantRefShape`, `item:incinerateObserved` 선례), 머리말에 응답 순서(§3.3 9단계)
-  - [ ] T1.4 — Write wire tests for bounds, unknown keys and union membership
+  - [x] T1.4 — Write wire tests for bounds, unknown keys and union membership
     - 새 `packages/shared/src/protocol/forgeWire.test.ts`(`incinerateWire.test.ts` 모양): kind 0·6, material 0·4, temper 0·6, 이름 괄호·2바이트·21바이트·금지 문자 거부, 알 수 없는 키 거부, 정상 프레임이 `clientCommandSchema`·`serverEventSchema`(union) 파싱 성공
-  - [ ] T1.5 — Register forge schemas in commands, events and index barrels
+  - [x] T1.5 — Register forge schemas in commands, events and index barrels
     - `commands.ts`: import `goCommandSchema` 줄 바로 뒤 1줄, union `itemIncinerateCommandSchema,` 바로 뒤 주석 1줄 + 2줄
     - `events.ts`: import `boardEvents` 줄 바로 뒤 1줄, union `incinerateEvents.itemIncinerateObservedEventSchema,` 바로 뒤 주석 1줄 + 3줄
     - `index.ts`: `} from './incinerateEvents.js'` 블록 바로 뒤 export 블록 2개(스키마·타입·`FORGE_TEXT`·`forgeNameProblem`·상수)
-  - [ ] T1.6 — Bump PROTOCOL_VERSION to BASE_V + 1 with history comment
+  - [x] T1.6 — Bump PROTOCOL_VERSION to BASE_V + 1 with history comment
     - `version.ts` 상수 1줄 수정 + 맨 끝 이력 항목(번호·"병합 직전 develop 값(BASE_V) + 1이며, 앞서면 다시 매긴다(D12)"), `version.test.ts` 2줄·`index.test.ts` 1줄 번호 수정
-  - [ ] T1.7 — Add forge rows to client event tables and their tests
+  - [x] T1.7 — Add forge rows to client event tables and their tests
     - `errorLifetime.ts`·`combatLogFilter.ts`: `'item:incinerateObserved'` 행 바로 뒤 주석 1줄 + 3행. `CLEARS_TRANSIENT_ERROR`: `forge:composing` true, `forge:made` true, `forge:observed` false. `COMBAT_LOG_TYPES`: 셋 다 false
     - `errorLifetime.test.ts`·`combatLogFilter.test.ts`: 기대표에 같은 3행(+주석)만 추가
 - **Completion Criteria**:
-  - [ ] `docs/_local/topics/smithy-forge-commands/line-baseline.txt`가 P-L 표의 22개 경로를 모두 담고, `git status --porcelain docs/_local` 출력이 비어 있다(git-ignored)
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/forgeCommands.test.ts src/protocol/forgeWire.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과
-  - [ ] `pnpm --filter client exec vitest run src/transport/errorLifetime.test.ts src/components/combatLogFilter.test.ts` 통과
-  - [ ] `PROTOCOL_VERSION` = BASE_V + 1 (`grep -nE 'PROTOCOL_VERSION = ' packages/shared/src/protocol/version.ts`의 값이 P-V 계산값 + 1)
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts packages/shared/src/protocol/index.ts packages/client/src/transport/errorLifetime.ts packages/client/src/components/combatLogFilter.ts packages/client/src/transport/errorLifetime.test.ts packages/client/src/components/combatLogFilter.test.ts`의 모든 행 둘째 열이 0, `version.ts` 1·`version.test.ts` 2·`index.test.ts` 1
-  - [ ] P-L 상한 검사 출력 없음, P-N 검사 출력 없음
-  - [ ] P-F 동결 검사 exit 0, P-T 수정 테스트 파일이 허용 목록 안
-  - [ ] P-G 번호 표기 검사 exit 1(출력 없음)
-  - [ ] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+  - [x] `docs/_local/topics/smithy-forge-commands/line-baseline.txt`가 P-L 표의 22개 경로를 모두 담고, `git status --porcelain docs/_local` 출력이 비어 있다(git-ignored)
+  - [x] `pnpm --filter shared exec vitest run src/protocol/forgeCommands.test.ts src/protocol/forgeWire.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과
+  - [x] `pnpm --filter client exec vitest run src/transport/errorLifetime.test.ts src/components/combatLogFilter.test.ts` 통과
+  - [x] `PROTOCOL_VERSION` = BASE_V + 1 (`grep -nE 'PROTOCOL_VERSION = ' packages/shared/src/protocol/version.ts`의 값이 P-V 계산값 + 1)
+  - [x] P-A: `git diff --numstat "$MB" -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts packages/shared/src/protocol/index.ts packages/client/src/transport/errorLifetime.ts packages/client/src/components/combatLogFilter.ts packages/client/src/transport/errorLifetime.test.ts packages/client/src/components/combatLogFilter.test.ts`의 모든 행 둘째 열이 0, `version.ts` 1·`version.test.ts` 2·`index.test.ts` 1
+  - [x] P-L 상한 검사 출력 없음, P-N 검사 출력 없음
+  - [x] P-F 동결 검사 exit 0, P-T 수정 테스트 파일이 허용 목록 안
+  - [x] P-G 번호 표기 검사 exit 1(출력 없음)
+  - [x] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+- **Done**: 6ecf9b65d289b9462e8465edd27dc993e3c27a43
 - **Commit**: `feat(shared): 제련·무기만들기 와이어 명령과 이벤트를 더한다`
   ```
   forge:open·forge:make 명령과 forge:composing·forge:made·forge:observed
