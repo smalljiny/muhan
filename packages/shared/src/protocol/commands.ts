@@ -18,6 +18,7 @@ import * as mailCommands from './mailCommands.js'
 import * as boardCommands from './boardCommands.js'
 import { bankCommandSchema } from './bankCommands.js'
 import { prepareCommandSchema, pushCommandSchema, recallCommandSchema } from './movementCommands.js'
+import { goCommandSchema } from './movementCommands.js'
 
 // 설정 키 스키마는 accountCommands.ts로 옮겼다 — 기존 import 경로를 지키려고 재노출한다.
 export { optionKeySchema } from './accountCommands.js'
@@ -678,6 +679,8 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   recallCommandSchema,
   prepareCommandSchema,
   pushCommandSchema,
+  // 가·들어가(v55, exit-prefix-go-command D2) — 규칙은 movementCommands.ts 머리말.
+  goCommandSchema,
   // 우편 보내기 시작·확정·읽기·지우기(post-office-mail G2) — 규칙은 mailCommands.ts 머리말이 담당한다.
   mailCommands.mailComposeCommandSchema,
   mailCommands.mailSendCommandSchema,

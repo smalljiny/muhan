@@ -90,6 +90,7 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['bash', (parsed) => interpretMeleeSkillCommand('bash', parsed)],
   ['kick', (parsed) => interpretMeleeSkillCommand('kick', parsed)],
   ['move', (parsed) => interpretMovementCommand('move', parsed)],
+  ['go', (parsed) => interpretMovementCommand('go', parsed)],
   ['attack', (parsed) => interpretCoreVerbCommand('attack', parsed)],
   ['cast', (parsed) => interpretCoreVerbCommand('cast', parsed)],
   ['study', (parsed) => interpretCoreVerbCommand('study', parsed)],

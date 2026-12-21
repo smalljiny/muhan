@@ -6,6 +6,7 @@ import {
   evaluateDestinationGates,
   type MoveGateActor,
   type MoveGateInput,
+  type MoveGateResult,
 } from './moveGates.js'
 import { resolveMoveStealth, type MoveStealthOutcome } from './stealth.js'
 import type { StealthRng } from './worldRng.js'
@@ -223,11 +224,14 @@ export function findMoveExit(sourceRoom: RoomNode, selector: string): ExitEdge |
 /** 등반 단계 앞에서 끝난 결과의 낙상 값 — 굴리지 않았다. */
 const NO_FALL: ClimbOutcome = { kind: 'none' }
 
+/** 출구를 못 찾았을 때의 거부 문구(막힌 방향). */
+const NO_EXIT_REASON = '길이 막혀 있습니다'
+
 /** 출구를 못 찾았을 때의 거부 사유(막힌 방향). 등반·은신 단계 앞이라 낙상·은신 변화가 없다. */
 const NO_EXIT: TryMoveResult = {
   ok: false,
   kind: 'rejected',
-  reason: '길이 막혀 있습니다',
+  reason: NO_EXIT_REASON,
   stealth: 'not-hidden',
   fall: NO_FALL,
 }
@@ -329,9 +333,8 @@ export function relocateOccupant(
 /**
  * 통합 이동. 이름/방향 mode가 이 단일 경로를 공유하고 출구 선택 방식만 분기한다.
  *
- * 순서: (1) source 방 해석 → (2) mode별 출구 해석(gate 1 + XNOSEE 제외) → (3) target 해석 →
- * (4) 출발 측 게이트(1b~12) → (4b) 등반 낙상 단계(13) → (5) 은신 유지 단계(14) → (6) 목적지 측 게이트(15~20) →
- * 통과 시 (7) relocateOccupant.
+ * 순서: (1) source 방 해석 → (2) mode별 출구 해석(gate 1 + XNOSEE 제외) → 이후 (3)~(7)은 기본 프로필로
+ * `moveThroughExit`에 위임한다(출발 측 게이트 → 등반 → 은신 → 목적지 측 게이트 → 재배치).
  * 어느 게이트든 거부되면 이동을 취소하고(재배치·이동 방송 없음) 거부 결과를 반환한다. XCLIMB 낙상·사망은 은신 단계
  * 앞에서 `fell`로 멈춘다. 등반 단계의 낙상 피해와 은신 단계의 해제는 목적지 측 거부 뒤에도 남는다(D9 — 원본과
  * 같다) — 그 해제가 보낸 `revealed` 방송도 함께 남는다.
@@ -350,6 +353,56 @@ export function tryMove(
   const exit = findMoveExit(sourceRoom, selector)
   if (exit === undefined) return NO_EXIT
 
+  return moveThroughExit(deps, actor, sourceRoom, exit, { ...MOVE_PROFILE_GATES, mode })
+}
+
+/**
+ * 이동 프로필 — `moveThroughExit`가 단계 본체를 공유하되 명령마다 달리 쓰는 값이다. 출발 측·목적지 측 게이트 평가,
+ * 방어 경로의 출구 없음 문구, 재배치 presence mode.
+ */
+export interface MoveProfile {
+  readonly evaluateDeparture: (input: MoveGateInput) => MoveGateResult
+  readonly evaluateDestination: (input: MoveGateInput) => MoveGateResult
+  readonly noExitReason: string
+  readonly mode: TryMoveMode
+  /** 공격 대기 단계(13b) — 있으면 등반 뒤·은신 앞에서 `now < nextAttackAt`을 `message(남은 초)`로 거부한다. */
+  readonly attackWait?: {
+    readonly now: number
+    readonly nextAttackAt: number
+    readonly message: (seconds: number) => string
+  }
+}
+
+/** 기본(`move`) 프로필의 게이트 묶음 — 현행 출발·목적지 게이트와 출구 없음 문구. mode는 호출부가 채운다. */
+export const MOVE_PROFILE_GATES: Omit<MoveProfile, 'mode'> = {
+  evaluateDeparture: evaluateDepartureGates,
+  evaluateDestination: evaluateDestinationGates,
+  noExitReason: NO_EXIT_REASON,
+}
+
+/** 프로필의 출구 없음 문구로 만든 거부 결과 — 등반·은신 단계 앞이라 낙상·은신 변화가 없다. */
+function rejectedNoExit(profile: MoveProfile): TryMoveResult {
+  return {
+    ok: false,
+    kind: 'rejected',
+    reason: profile.noExitReason,
+    stealth: 'not-hidden',
+    fall: NO_FALL,
+  }
+}
+
+/**
+ * 출구가 정해진 뒤의 단계 — (3) 도착 방 해석 → (4) 출발 측 게이트 → (4b) 등반 → (4c) 공격 대기(프로필 선택) →
+ * (5) 은신 → (6) 목적지 측 게이트 → (7) 재배치. 게이트 평가·문구·presence mode·공격 대기 입력은 프로필이 정하고,
+ * 단계 순서와 부수효과는 모든 프로필이 공유한다.
+ */
+export function moveThroughExit(
+  deps: TryMoveDeps,
+  actor: TryMoveActor,
+  sourceRoom: RoomNode,
+  exit: ExitEdge,
+  profile: MoveProfile,
+): TryMoveResult {
   // (3) 도착 방 = resolveRoom(exit.targetRoomId). 미해석(dangling)이면 게이트 검사가 거부하므로
   //     undefined를 그대로 게이트 검사에 넘긴다.
   const targetRoom = deps.resolveRoom(exit.targetRoomId)
@@ -372,7 +425,7 @@ export function tryMove(
     },
     currentHour: deps.currentHour(),
   }
-  const departure = evaluateDepartureGates(gateInput)
+  const departure = profile.evaluateDeparture(gateInput)
   if (!departure.ok) {
     return {
       ok: false,
@@ -390,21 +443,28 @@ export function tryMove(
     return { ok: false, kind: 'fell', fall, stealth: 'not-hidden' }
   }
 
+  // (4c) 공격 대기 단계(13b, command6.c:204-210) — `t < i`만 거부한다. 등반 피해는 남고 은신은 굴리지 않는다.
+  const wait = profile.attackWait
+  if (wait !== undefined && wait.now < wait.nextAttackAt) {
+    const reason = wait.message(Math.ceil(wait.nextAttackAt - wait.now))
+    return { ok: false, kind: 'rejected', reason, stealth: 'not-hidden', fall }
+  }
+
   // (5) 은신 유지 단계(14) — 굴림·해제는 부수효과라 게이트 배열 밖에서 실행한다(D9).
   const stealth = runStealthStep(deps, actor)
 
   // (6) 목적지 측 게이트(15~20) — 레벨·정원·패거리·패거리 전용·결혼. 거부돼도 (4b)의 피해·(5)의 해제는 남는다.
-  const destination = evaluateDestinationGates(gateInput)
+  const destination = profile.evaluateDestination(gateInput)
   if (!destination.ok) {
     return { ok: false, kind: 'rejected', reason: destination.reason, stealth, fall }
   }
 
   // 출발 측 통과 시 targetRoom은 반드시 정의됨(dangling 게이트가 undefined를 선행 거부).
   // 타입 좁힘을 위한 방어 — 도달 불가 경로.
-  if (targetRoom === undefined) return NO_EXIT
+  if (targetRoom === undefined) return rejectedNoExit(profile)
 
   // (7) 통과 — 공용 재배치(leave 방송 → 이동 → 훅 → join 방송).
-  relocateOccupant(deps, sourceRoom, targetRoom, actor, { mode, exit })
+  relocateOccupant(deps, sourceRoom, targetRoom, actor, { mode: profile.mode, exit })
 
   return { ok: true, arrivedRoom: targetRoom, stealth, fall }
 }

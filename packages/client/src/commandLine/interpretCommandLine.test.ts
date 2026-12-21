@@ -12,7 +12,6 @@ describe('interpretCommandLine', () => {
     ['hello'],
     ['hello-e2e'],
     ['정보'],
-    ['문 가'],
     ['건강'],
     [''],
   ])('passes %j through', (line) => {
@@ -81,7 +80,7 @@ describe('interpretCommandLine', () => {
   })
 
   it('resolves 가 to go rather than get', () => {
-    expect(interpretCommandLine('사과 가')).toStrictEqual({ kind: 'passthrough' })
+    expect(interpretCommandLine('사과 가')).toStrictEqual({ kind: 'command', command: { type: 'world:go', exit: '사과' } })
   })
 
   it.each([

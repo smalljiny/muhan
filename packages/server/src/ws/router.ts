@@ -2,6 +2,7 @@ import { clientCommandSchema, type ClientCommand, type ServerEvent } from 'share
 import { echoHandler } from './handlers/echo.js'
 import { createChatHandler, noActorFlags } from './handlers/chat.js'
 import { createMoveHandler, type MoveHandlerDeps } from './handlers/move.js'
+import { createGoHandler } from './handlers/go.js'
 import { createTrainHandler, type TrainHandlerDeps } from './handlers/train.js'
 import { createStudyHandler, type StudyHandlerDeps } from './handlers/study.js'
 import { createTeachHandler } from './handlers/teach.js'
@@ -230,6 +231,7 @@ export function createCommandRegistry(
   }
   if (deps?.move !== undefined) {
     registry.set('world:move', createMoveHandler(deps.move))
+    registry.set('world:go', createGoHandler(deps.move))
   }
   if (deps?.train !== undefined) {
     registry.set('progress:train', createTrainHandler(deps.train))

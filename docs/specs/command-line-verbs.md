@@ -17,6 +17,8 @@
 | handler (동사) | 명령표 | 원본 함수 | 인자 | 결과 |
 |---|---|---|---|---|
 | `move` (방향어·숫자·자모·PUA·방 고유 출구어 45항목) | `global.c:204-248` | `command2.c:284-360` | 무시 | `world:move{direction: normalizeMove(입력 동사)}` |
+| `go` (가·들어가) — 아홉 동사 밖, #350 | `global.c:297-298` | `command6.c:76-356` | 0 | `world:go`(서버가 "어디로 가고 싶으세요?"로 거부) |
+| | | | 1+ (첫 인자만) | 첫 인자의 접두·서수 → `world:go{exit, exitOrdinal?}`, 서수가 1~99 밖이면 로컬 거부 "그런 출구는 없습니다." (기준은 [`movement-rooms.md`](movement-rooms.md) §가·들어가) |
 | `attack` (공격·공·쳐·때려) | `global.c:285-288` | `command5.c:36-87` | 0 | reject `attackMissingTarget` |
 | | | | 1+ (첫 인자만) | 서수 1~99 → `combat:attack{target, ordinal?}`, 밖 → reject `attackNotFound` |
 | `cast` (주문) | `global.c:307` | `magic1.c:23-115` | 0 | reject `castMissingSpell` |
@@ -133,7 +135,6 @@
 | #37 E7 — post-office-mail | `postsend`(편지보내기), `postread`(편지받기), `postdelete`(편지삭제) |
 | #37 E7 — family-marriage-follow | `family`·`out_family`·`fm_out`·`family_talk`·`family_who`·`family_member`·`family_news`·`list_family`·`boss_family`(패거리 계열·가입허가), `call_war`(선전포고), `marriage`(결혼), `divorce`(이혼), `invite`(초대), `m_send`(사랑말), `follow`(따라), `lose`(내보내), `group`(그룹·무리), `gtalk`(그룹말·무리말·=) |
 | #349 건강·점수·정보 | `health`(건강·점수), `info`(정보) — 새 와이어(`info:query` action 확장)가 필요하다 |
-| #350 가·들어가 | `go`(가·들어가) — 원본 `go`(`command6.c:76-`)는 `find_ext` 접두·서수 일치와 별도 문구를 써서 서버 변경이 필요하다 |
 | DM·빌더 명령 트랙 | `*`로 시작하는 `dm_*` 계열 전부, `notepad`, `list_act`, `list_enm`, `list_charm` |
 
 목록은 병행 토픽이 병합되면 줄어든다(예: post-office-mail이 `post*` 세 handler를 더한다). 진행 대조는 #206에서 한다.
