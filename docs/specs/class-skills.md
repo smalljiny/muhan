@@ -388,16 +388,19 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 
 ### 결정 (이 토픽 스펙의 번호)
 
-| 항목 | 결정 |
+| 결정 | 근거 |
 |---|---|
-| D2·D3 | 명령 하나에 네 기술. 사전 단계 순서를 `MELEE_SKILL_STEPS` 데이터로 고정하고 실행 순서는 기술별 함수 표로 둔다 |
-| D4·D5·D6 | 명중 1d20·보정 없음, 기술 피해에 힘·숙련·치명타 없음, 성공률·기습 대기의 능력치는 유효값 |
-| D7·D8 | `SKILL_PVP_RULES` 규칙표(`pvp.ts` 무변경), 매혹 조건은 원본 그대로(기습은 공격자, 나머지는 피해자 방향) |
-| D9 | 투명 해제 문구용 `world:unveiled.cause 'skill'` |
-| D10 | 피해 기술(기습·맹공·차기)은 대상 HP < 1이면 굴림 없이 빗맞음(교란은 가드 없음) |
-| D13 | `meleeSkill: wiring.attackDeps` — `liveWorldWiring.ts`·`plugin.ts`·`assembleDeathSeams.ts`·`sessionFsm.ts` 무변경 |
-| D15·D16·D17·D18 | 번호는 develop + 1(51), 사망 공지 `killerId`, `nextKickAt` 선택 필드, MBEFUD 재사용 |
-| D19 | 상세는 이 문서에 두고 `combat.md`·`transport-protocol.md`에는 링크·버전·이력만 |
+| D1 범위: 네 기술을 한 묶음으로, 대상은 몬스터·사람 모두 | 한 뼈대(사전 단계 표·실행 공통 단계)를 공유하고 와이어 기술 키 enum이 하나다 |
+| D2·D3 명령·단계 표: 명령 하나(`skill:melee`)에 네 기술. 사전 단계 순서는 `MELEE_SKILL_STEPS` 데이터, 실행 순서는 기술별 함수 표 | 단계 집합은 같고 순서만 달라 순서 차이가 거부 문구·대기 소모·은신 해제를 바꾼다. 실행 단계는 데이터 의존(은신 스냅샷·재등록)이 있어 함수 표가 읽기 쉽다 |
+| D4·D5·D6 명중·피해·능력치: 명중 1d20(기습 +2)·PFEARS·PBLIND 보정 없음, 기술 피해에 힘·숙련·치명타 없음, 성공률·기습 대기 능력치는 유효값 | 원본 네 함수의 식 그대로다. 자기 주사위는 `playerSelfDice`로 근접 공격과 한 함수를 쓴다 |
+| D7·D8 PvP·매혹: `SKILL_PVP_RULES` 규칙표(`pvp.ts` 무변경), 매혹 조건은 원본 그대로(기습은 공격자, 나머지는 피해자 방향) | `checkPvpGate`의 규칙표 seam을 그대로 쓴다. 매혹 방향은 도달 가능한 원본 조건이라 콘텐츠로 옮긴다(OQ2) |
+| D9 투명 해제 문구: `world:unveiled.cause skill` | 기술 문구가 근접 공격과 시제가 달라 원인별 문구를 클라이언트가 고른다 |
+| D10 사망 취소 상태 대상: 피해 기술(기습·맹공·차기)은 대상 HP < 1이면 굴림 없이 빗맞음(교란은 가드 없음) | 사망 seam 재실행·음수 원장을 막는 `resolveAttack` 진입 가드와 같은 이유다 |
+| D12·D14 입력·지목: 입력란 `<대상>[ 서수] <동사>`(SOV), 인자 없음·서수 범위 밖은 클라이언트가 원문으로 거부, 이름 지목만(`instanceId` 없음) | 행동 막대 버튼이 없어 id 지목 송신자가 없다. 자기 강화 입력 선례와 같다 |
+| D13 deps: `meleeSkill: wiring.attackDeps` — `liveWorldWiring.ts`·`plugin.ts`·`assembleDeathSeams.ts`·`sessionFsm.ts` 무변경 | 필요한 레지스트리·리졸버·사망 seam·원장·해제 헬퍼·`pvp` 묶음이 모두 근접 공격 deps에 있다 |
+| D15·D16·D17·D18 번호·처치자·대기·혼동: 번호는 develop + 1(51), PvP 사망 공지에 `killerId`, `nextKickAt` 선택 필드, MBEFUD는 `applyDebuffToCreature` 재사용 | 병렬 토픽과 번호 충돌을 병합 시점에 푼다. 처치자 이름은 선택 필드라 빠뜨려도 컴파일되므로 명시한다. 선택 필드는 기존 테스트 리터럴을 바꾸지 않는다. 혼동술과 같은 필드·만료·피해 감소를 쓴다 |
+| D19 문서: 상세는 이 문서에 두고 `combat.md`·`transport-protocol.md`에는 링크·버전·이력만 | 두 문서가 이미 800줄을 넘는다 |
+| OQ8 사전/실행 경계: PvP 관문은 사전 단계에서 합성 flags로 판정하고 피해자 재조립은 사람 실행의 첫 단계 | `refreshCombatState`는 등록 부작용이 있어 사전 단계에 두면 무부작용 거부가 깨진다. 판정 입력(`{flags, level}`)은 같다 |
 
 ### 원본과의 알려진 차이 (전투 기술)
 
