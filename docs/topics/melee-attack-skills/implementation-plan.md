@@ -210,11 +210,11 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 4: 직업 전투 기술 와이어 등록과 프로토콜 번호
+### [x] Story 4: 직업 전투 기술 와이어 등록과 프로토콜 번호
 - **Type**: tdd
 - **Goal**: shared에 `skill:melee` 명령과 세 이벤트 스키마를 두고 판별 union에 등록하며 `world:unveiled.cause`에 `'skill'`을 더하고 `PROTOCOL_VERSION`을 `BASE_V + 1`로 올리며, 컴파일러가 강제하는 클라이언트 망라 표(`errorLifetime`·`combatLogFilter`·`UNVEIL_TEXT`)에 행을 더한다(G2, D2·D9·D14·D15, 스펙 §3.2).
 - **Tasks**:
-  - [ ] T4.1 — Write failing schema tests for melee skill command and events
+  - [x] T4.1 — Write failing schema tests for melee skill command and events
     - 새 `protocol/meleeSkillWire.test.ts`(스키마는 `../index.js`에서 import):
       - 명령: 네 `skill` 값 통과, `'trip'` 거부, `target` 누락·빈 문자열 거부, `ordinal` 0·1.5 거부, `instanceId` 키 거부(D14), `id` 선택, 모르는 키 거부.
       - `skill:meleeResult`: `target` 판별 union(`creature{instanceId,name}`·`player{characterId,name}`) 통과, `damage` 음수·소수 거부, `skill: 'circle'`에 `died: true` 거부(refine), `correlationId` 키 거부.
@@ -223,25 +223,26 @@ Story 순서의 근거:
       - `clientCommandSchema`·`serverEventSchema`가 위 값을 통과시키고, `world:unveiled{cause:'skill'}` 통과.
     - 새 서버 테스트 `combat/meleeSkill.wire.test.ts`: shared `meleeSkillSchema.options`가 server `MELEE_SKILLS`와 같은 배열이다(키 목록 단일 출처 확인, selfBuff 선례).
     - 허용 목록(사유: 프로토콜 번호 bump): `protocol/version.test.ts`의 제목 문자열과 단언, `protocol/index.test.ts`의 버전 단언을 `BASE_V + 1`로. `grep -rnE "toBe\($BASE_V\)" packages/shared/src/protocol`가 찾는 다른 버전 단언이 있으면 같은 사유로 허용 목록에 더하고 보고서에 적는다.
-  - [ ] T4.2 — Add melee skill schemas to skillCommands.ts and skillEvents.ts
+  - [x] T4.2 — Add melee skill schemas to skillCommands.ts and skillEvents.ts
     - `skillCommands.ts`: `meleeSkillSchema = z.enum(['backstab','circle','bash','kick'])`, `meleeSkillCommandSchema = z.strictObject({ type: z.literal('skill:melee'), skill: meleeSkillSchema, ...targetOrdinalPayloadSchema.shape, id: z.string().optional() })`(대상 필수, `progress:teach` 선례). 머리 주석에 이 토픽 항목 한 문단.
     - `skillEvents.ts`: `meleeTargetSchema`(판별 union), `meleeSkillResultEventSchema`·`meleeSkillReceivedEventSchema`·`meleeSkillObservedEventSchema`(`actorSchema` 재사용, `damage: z.number().int().nonnegative()`, 교란 `died` refine). 필드는 스펙 §3.2 표 그대로.
-  - [ ] T4.3 — Register melee skill wire in unions and bump the protocol version
+  - [x] T4.3 — Register melee skill wire in unions and bump the protocol version
     - `commands.ts`·`events.ts`·`protocol/index.ts`: "Implementation Prerequisites"의 자리에 항목만 더한다. `unveilCauseSchema`에 `'skill'`과 주석(기습·교란·맹공·차기, "드러납니다" 시제).
     - `version.ts`: `PROTOCOL_VERSION`을 `BASE_V + 1`로, 머리 주석에 이 토픽 항목(명령 1·이벤트 3·`unveil 'skill'`, D15 재번호 규칙) 한 문단.
-  - [ ] T4.4 — Classify new events in client exhaustive tables
+  - [x] T4.4 — Classify new events in client exhaustive tables
     - `transport/errorLifetime.ts`: `skill:meleeResult`만 `true`(본인 요청의 결과), `skill:meleeReceived`·`skill:meleeObserved`는 `false`. `components/combatLogFilter.ts`: 셋 다 `true`(전투 로그), 머리 주석 목록에 세 이름. `components/describeEvent.ts`: `UNVEIL_TEXT.skill = { self: '당신의 모습이 서서히 드러납니다.', room: (actor) => \`${actor}의 모습이 서서히 드러납니다.\` }`(D9).
     - 허용 목록(사유: `Record<ServerEvent['type'], …>` 망라 표 — 이벤트 타입 추가): `transport/errorLifetime.test.ts`의 해제/비해제 이벤트 목록 세 줄, `components/combatLogFilter.test.ts`의 `EXPECTED` 표 세 줄과 표본 이벤트 표 세 항목.
     - 새 `components/describeEvent.unveiledSkill.test.ts`: `cause: 'skill'` 본인·방 문구 리터럴 단언. 기존 `describeEvent.unveiled.test.ts`는 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared test`·`pnpm --filter server test`·`pnpm --filter client test`가 exit 0이고 T4.1·T4.4의 새 케이스가 통과한다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `grep -cE "meleeSkillCommandSchema" packages/shared/src/protocol/commands.ts`가 2 이상이고, `grep -cE "skillEvents\.meleeSkill(Result|Received|Observed)EventSchema" packages/shared/src/protocol/events.ts`가 3이다
-  - [ ] 항목 추가만 — `git diff -U0 HEAD -- packages/shared/src/protocol/events.ts packages/client/src/transport/errorLifetime.ts packages/client/src/components/describeEvent.ts | grep -cE '^-[^-]'`가 0을 출력한다
-  - [ ] 허용 목록 준수 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 `version.test.ts`·`index.test.ts`·`errorLifetime.test.ts`·`combatLogFilter.test.ts`(와 T4.1에서 보고서에 더한 버전 단언 파일)의 부분집합이다
-  - [ ] `pnpm --filter shared build` 뒤 세 패키지 `type-check`·`lint`가 exit 0이다
-  - [ ] 줄 수 기준 `commands.ts` ≤ B + 5, `events.ts` ≤ B + 6, `protocol/index.ts` ≤ B + 10, `version.ts` ≤ B + 8, `errorLifetime.ts` ≤ B + 5, `combatLogFilter.ts` ≤ B + 5, `describeEvent.ts` ≤ B + 5, `skillCommands.ts`·`skillEvents.ts`는 각각 400 미만
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter shared test`·`pnpm --filter server test`·`pnpm --filter client test`가 exit 0이고 T4.1·T4.4의 새 케이스가 통과한다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `grep -cE "meleeSkillCommandSchema" packages/shared/src/protocol/commands.ts`가 2 이상이고, `grep -cE "skillEvents\.meleeSkill(Result|Received|Observed)EventSchema" packages/shared/src/protocol/events.ts`가 3이다
+  - [x] 항목 추가만 — `git diff -U0 HEAD -- packages/shared/src/protocol/events.ts packages/client/src/transport/errorLifetime.ts packages/client/src/components/describeEvent.ts | grep -cE '^-[^-]'`가 0을 출력한다
+  - [x] 허용 목록 준수 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 `version.test.ts`·`index.test.ts`·`errorLifetime.test.ts`·`combatLogFilter.test.ts`(와 T4.1에서 보고서에 더한 버전 단언 파일)의 부분집합이다
+  - [x] `pnpm --filter shared build` 뒤 세 패키지 `type-check`·`lint`가 exit 0이다
+  - [x] 줄 수 기준 `commands.ts` ≤ B + 5, `events.ts` ≤ B + 6, `protocol/index.ts` ≤ B + 10, `version.ts` ≤ B + 8, `errorLifetime.ts` ≤ B + 5, `combatLogFilter.ts` ≤ B + 5, `describeEvent.ts` ≤ B + 5, `skillCommands.ts`·`skillEvents.ts`는 각각 400 미만
+  - [x] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+- **Done**: b5d22edb5cd1e088fd93937ca6a4c02de38066a0
 - **Commit**: `feat(shared): 직업 전투 기술 명령·이벤트를 와이어에 등록한다`
   ```
   기습·교란·맹공·차기를 지목하는 명령 하나와 본인 결과·사람 피해자·
