@@ -361,29 +361,30 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 9: 플레이어 사망 공지
+### [x] Story 9: 플레이어 사망 공지
 - **Type**: tdd
 - **Goal**: 라운드 통지기 5단계와 `notifyPlayerDeath`가 부활 알림 앞에 사망 공지를 보낸다 — 대련장(RSUVIV) 제외, 처치자는 라운드 = 몬스터, PvP = 플레이어(수신자별 가림), DoT·낙상 = 없음(G4, D14·D19, OQ4·OQ6·OQ7).
 - **Tasks**:
-  - [ ] T9.1 — Write failing tests for death notices in both notification paths
+  - [x] T9.1 — Write failing tests for death notices in both notification paths
     - 새 `ws/combatRoundNotifier.deathNotice.test.ts`: 사망자마다 `chat:notice{died}`가 `revival`보다 먼저, 처치자 `{kind:'creature', name: report.creature.name}`, 다른 방·`noBroadcast` 접속자도 받는다, RSUVIV 방 사망 → 공지 0, 공지 송신 예외가 부활 알림을 막지 않는다, `liveRegistry.list`가 없는 deps → 공지 0·나머지 단계 그대로.
     - 새 `ws/playerDeathNotice.deathNotice.test.ts`: `killerId` 없음 → `killer: null`, 있음 → `{kind:'player', name}`, PINVIS 처치자는 PDINVI 없는 수신자에게 `name: null`·PDINVI 수신자에게 이름, RSUVIV → 공지 0, 순서 `death-notice → revival`.
-  - [ ] T9.2 — Send death notices from the round notifier and notifyPlayerDeath
+  - [x] T9.2 — Send death notices from the round notifier and notifyPlayerDeath
     - `worldNotice.ts`에 `sendDeathNotice(deps, { deadName, room, killer })` — `room.flags`에 `RSUVIV`(`world/moveGates.ts`)가 있으면 아무것도 하지 않는다. 플레이어 처치자는 수신자별 빌더에서 `isInvisibleTo(resolveActorFlags(killerId), resolveActorFlags(recipientId), killerId, recipientId)`로 가린다(판정 예외 → 가림).
     - `combatRoundNotifier.ts`: deps 타입의 `liveRegistry`를 `Pick<LiveCharacterRegistry, 'get' | 'register'> & Partial<Pick<LiveCharacterRegistry, 'list'>>`로, 5단계 루프의 `revival` 앞에 `isolate(ctx, id, 'death-notice', …)` 한 단계.
     - `playerDeathNotice.ts`: 같은 타입 확장, `PlayerDeathTarget.killerId?: string`, `firePlayerDeath` 뒤 `revival` 앞에 `isolate('death-notice', …)`. `list`가 없으면 건너뛴다(OQ4).
     - `attackPlayer.ts`·`offensiveAtPlayer.ts`: `notifyPlayerDeath` 대상 객체에 `killerId: attackerId`·`killerId: casterId` 한 필드.
-  - [ ] T9.3 — Add death notice integration tests and update strict frame assertions
+  - [x] T9.3 — Add death notice integration tests and update strict frame assertions
     - 새 `ws/worldNoticeDeathLiveWorld.integration.test.ts`: 몬스터에게 죽은 플레이어의 사망 공지가 다른 방 접속자에게 도착한다(`creatureTickLiveWorld` 하네스 패턴), PvP 사망 공지의 처치자 이름(`pvpLiveWorld` 하네스 패턴).
     - `pnpm --filter server test`를 돌려 새 `chat:notice{died}` 프레임 때문에 실패하는 기존 테스트를 찾는다. 허용 목록(사유: 사망 공지 프레임 추가 — 와이어 변경): 사망 경로의 통합·단위 테스트(`creatureTickLiveWorld.*`, `healthPulseLiveWorld*`, `moveFallLiveWorld`, `pvpLiveWorld`, `pvpSpellLiveWorld`, `combatRoundNotifier.test.ts` 등) 중 실패한 파일. 고치는 방법은 (a) 기대 프레임 순서에 `chat:notice` 한 항목을 그 자리에 넣거나 (b) 새 헬퍼 `ws/worldNotice.testutil.ts`의 `skipWorldNotices(reader)`로 공지 프레임을 건너뛰는 것 둘뿐이다. 다른 단언은 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test`가 exit 0이고 T9.1·T9.3의 새 케이스가 통과한다
-  - [ ] `git diff --exit-code --name-only "$BASE" -- packages/server/src/ws/assembleDeathSeams.ts packages/server/src/ws/handlers/move.ts packages/server/src/ws/pvpWiring.ts packages/server/src/ws/healthPulseWiring.ts packages/server/src/ws/liveWorldWiring.ts`가 exit 0이고 출력이 없다(OQ4·OQ6)
-  - [ ] T9.3 허용 목록 준수 — Story 보고서에 바뀐 기존 테스트 파일마다 `파일 | 바꾼 줄 수 | (a)/(b)` 표가 있고, `git diff -U0 "$BASE" -- <그 파일들> | grep -E '^-[^-]' | grep -vE 'chat:notice|reader|next\('`가 exit 1이고 출력이 없다
-  - [ ] 줄 수 기준 `attackPlayer.ts`·`offensiveAtPlayer.ts` ≤ B + 2, `combatRoundNotifier.ts`·`playerDeathNotice.ts`·`worldNotice.ts` < 400
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령(`plugin.ts` 포함)이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter server test`가 exit 0이고 T9.1·T9.3의 새 케이스가 통과한다
+  - [x] `git diff --exit-code --name-only "$BASE" -- packages/server/src/ws/assembleDeathSeams.ts packages/server/src/ws/handlers/move.ts packages/server/src/ws/pvpWiring.ts packages/server/src/ws/healthPulseWiring.ts packages/server/src/ws/liveWorldWiring.ts`가 exit 0이고 출력이 없다(OQ4·OQ6)
+  - [x] T9.3 허용 목록 준수 — Story 보고서에 바뀐 기존 테스트 파일마다 `파일 | 바꾼 줄 수 | (a)/(b)` 표가 있고, `git diff -U0 "$BASE" -- <그 파일들> | grep -E '^-[^-]' | grep -vE 'chat:notice|reader|next\('`가 exit 1이고 출력이 없다
+  - [x] 줄 수 기준 `attackPlayer.ts`·`offensiveAtPlayer.ts` ≤ B + 2, `combatRoundNotifier.ts`·`playerDeathNotice.ts`·`worldNotice.ts` < 400
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 공통 지침의 동결 파일 diff 0 명령(`plugin.ts` 포함)이 exit 0이고 출력이 없다
+- **Done**: 49a77227ddc722b94be2847a34a78366a4ceda9c
 - **Commit**: `feat(server): 플레이어 사망을 전 서버에 공지한다`
   ```
   몬스터 라운드 사망과 DoT·낙상·PvP 사망의 두 통지 지점에서 부활 알림
