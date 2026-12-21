@@ -437,25 +437,26 @@ while read -r f b lim; do n=$(wc -l < "$f" | tr -d ' '); [ "$n" -le $((b + lim))
   Refs #206
   ```
 
-### [ ] Story 8: 입력란 해석과 이벤트 표시
+### [x] Story 8: 입력란 해석과 이벤트 표시
 - **Type**: tdd
 - **Goal**: `검색`·`찾아`·`추적` 입력을 와이어 명령으로 보내고 네 이벤트를 원문 형식 문구로 그린다.
 - **Tasks**:
-  - [ ] T8.1 — Write failing tests for interpretSearchTrackCommand
+  - [x] T8.1 — Write failing tests for interpretSearchTrackCommand
     - 새 `packages/client/src/commandLine/interpretSearchTrackCommand.test.ts`: `검색`·`찾아` → `{type:'world:search'}`, `추적` → `{type:'world:track'}`, `철수 검색`·`북 추적`처럼 인자를 붙여도 같은 명령(인자 버림).
     - 새 `interpretSearchTrackCommand.property.test.ts`: 세 동사 앞에 임의 인자를 붙인 줄(`!`로 시작하지 않음)은 passthrough가 아니고 늘 `clientCommandSchema.safeParse` 통과(bad_payload 없음).
-  - [ ] T8.2 — Implement interpretSearchTrackCommand and add HANDLERS rows
+  - [x] T8.2 — Implement interpretSearchTrackCommand and add HANDLERS rows
     - 새 `interpretSearchTrackCommand.ts`(< 40). `interpretCommandLine.ts`: import는 `interpretTurnCooldownSkillCommand` import 바로 뒤 1줄, `HANDLERS`는 `['hide', …]` 행 바로 뒤에 `['search', …]`·`['track', …]` 2행.
-  - [ ] T8.3 — Write failing tests for describeSearchTrackEvent
+  - [x] T8.3 — Write failing tests for describeSearchTrackEvent
     - 새 `packages/client/src/components/describeSearchTrackEvent.test.ts`: 스펙 §3.8 표 전 칸. 네 kind가 섞인 finds의 순서와 `\n` 연결, 빈 finds → "당신은 아무것도 찾지 못했습니다.", exit "출구를 찾았습니다: <이름>.", item "당신은 <이름>을(를) 찾았습니다.", player "당신은 숨어있는 <이름>을(를) 찾아내었습니다."(`님` 없음), creature 같은 형식, 관찰 "<이름>님이 주변을 샅샅이 뒤져봅니다." + found면 "\n그가 뭘 발견한것 같군요!"/"\n그녀가 …", tracked failed "추적 실패!"·none "아무런 흔적이 남아있지 않습니다."·found "<방향>쪽으로 흔적이 나 있습니다.", 관찰 "<이름>님이 적이 지나간 흔적을 찾았습니다.". 각 행에 `// command5.c:<줄>`·`// command4.c:<줄>`.
-  - [ ] T8.4 — Implement describeSearchTrackEvent and add describeEvent branch
+  - [x] T8.4 — Implement describeSearchTrackEvent and add describeEvent branch
     - 새 `describeSearchTrackEvent.ts`(< 110). `describeEvent.ts`: import는 `describeMovementEvent` import 바로 뒤 1줄, 분기는 `if (movementText !== undefined) return movementText` 바로 뒤 2줄.
 - **Completion Criteria**:
-  - [ ] 새 테스트를 구현 전에 실행해 실패를 확인했고, 구현 뒤 `pnpm --filter client test` 통과(기존 `interpretCommandLine*.test.ts` 포함)
-  - [ ] `grep -rnE "'(검색|찾아|추적)'" packages/client/src/commandLine --include='*.test.ts'`에서 passthrough 기대 행이 없다(새 테스트 파일의 명령 기대 행만 나온다)
-  - [ ] `git diff --exit-code "$MB" -- packages/client/src/commandLine/oracleVerbTable.ts packages/client/src/commandLine/interpretCoreVerbCommand.ts packages/client/src/commandLine/interpretCommandLine.property.test.ts packages/client/src/components/describeMovementEvent.ts packages/client/src/components/EventLog.tsx` exit 0
-  - [ ] P3 add-only 검사: `interpretCommandLine.ts`·`describeEvent.ts` 각각 `0`
-  - [ ] `pnpm turbo run build type-check lint test` 통과. P7 출력 없음. 새 파일: `interpretSearchTrackCommand.ts` < 40, `describeSearchTrackEvent.ts` < 110, 테스트 각 < 400
+  - [x] 새 테스트를 구현 전에 실행해 실패를 확인했고, 구현 뒤 `pnpm --filter client test` 통과(기존 `interpretCommandLine*.test.ts` 포함)
+  - [x] `grep -rnE "'(검색|찾아|추적)'" packages/client/src/commandLine --include='*.test.ts'`에서 passthrough 기대 행이 없다(새 테스트 파일의 명령 기대 행만 나온다)
+  - [x] `git diff --exit-code "$MB" -- packages/client/src/commandLine/oracleVerbTable.ts packages/client/src/commandLine/interpretCoreVerbCommand.ts packages/client/src/commandLine/interpretCommandLine.property.test.ts packages/client/src/components/describeMovementEvent.ts packages/client/src/components/EventLog.tsx` exit 0
+  - [x] P3 add-only 검사: `interpretCommandLine.ts`·`describeEvent.ts` 각각 `0`
+  - [x] `pnpm turbo run build type-check lint test` 통과. P7 출력 없음. 새 파일: `interpretSearchTrackCommand.ts` < 40, `describeSearchTrackEvent.ts` < 110, 테스트 각 < 400
+- **Done**: dad2c20076529952143c7a818d8cf844387c6bd2
 - **Commit**: `feat(client): 검색·찾아·추적 입력과 결과 문구를 더한다`
   ```
   세 동사를 인자와 무관하게 검색·추적 명령으로 보내고, 본인 결과와
