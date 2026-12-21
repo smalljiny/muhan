@@ -326,30 +326,31 @@
   Refs #206
   ```
 
-### [ ] Story 7: 입력란 건강·점수·정보를 정보 질의로 보낸다
+### [x] Story 7: 입력란 건강·점수·정보를 정보 질의로 보낸다
 - **Type**: tdd
 - **Goal**: `HANDLERS`에 `health`·`info`를 더해 인자를 모두 버리고 고정 프레임 `{type:'info:query', action}`을 보낸다(G3·D11·D12, 스펙 §3.5).
 - **Tasks**:
-  - [ ] T7.1 — Write failing input tests in interpretInfoCommand.sheet.test.ts
+  - [x] T7.1 — Write failing input tests in interpretInfoCommand.sheet.test.ts
     - 새 `packages/client/src/commandLine/interpretInfoCommand.sheet.test.ts`(< 100). `interpretCommandLine` 기준 표: `건강`·`점수`·`사과 3 건강`·`건`→`health`, `정보`·`아무거나 정보`·`정`→`info`. 모두 `{kind:'command', command:{type:'info:query', action}}`과 `toStrictEqual`.
     - 입력은 SOV다 — 마지막 단어가 동사(`tokenizeCommandLine.ts` `splitVerb`). 스펙 §3.5의 `정보 아무거나`는 동사가 `아무거나`가 되므로 `아무거나 정보`로 쓴다.
-  - [ ] T7.2 — Replace passthrough rows for 정보 and 건강 in interpretCommandLine.test.ts
+  - [x] T7.2 — Replace passthrough rows for 정보 and 건강 in interpretCommandLine.test.ts
     - `['정보'],` 행을 `['*정보'],`로 바꾸고 `['건강'],` 행을 지운다(D12). 다른 줄은 바꾸지 않는다.
-  - [ ] T7.3 — Add health and info branches to interpretInfoCommand
+  - [x] T7.3 — Add health and info branches to interpretInfoCommand
     - `InfoHandler`에 `'health' | 'info'`, `TARGETED_SPECS`의 `Exclude`에 두 값, `prt_time` 분기 근처에 `health`·`info` 분기 2줄. 머리 주석 1~2줄(원본 두 함수는 인자를 읽지 않는다, command4.c:30·234). 로컬 거부 없음.
-  - [ ] T7.4 — Add health and info rows right after whois in HANDLERS
+  - [x] T7.4 — Add health and info rows right after whois in HANDLERS
     - `interpretCommandLine.ts` `['whois', …]` 행 바로 뒤에 `['health', (parsed) => interpretInfoCommand('health', parsed)]`·`['info', …]` 2행. import·다른 행 무변경.
-  - [ ] T7.5 — Add property test that sheet verbs always build schema-valid frames
+  - [x] T7.5 — Add property test that sheet verbs always build schema-valid frames
     - 새 `packages/client/src/commandLine/interpretCommandLine.sheet.property.test.ts`(< 80). 임의 인자 조각(공백 없음, `!`로 시작하지 않음) 0~3개 + `건강`/`점수`/`정보`로 끝나는 줄의 결과가 늘 `kind:'command'`이고 `clientCommandSchema.safeParse` 성공이며 고정 프레임과 같다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/commandLine` 통과. `interpretInfoCommand.sheet.test.ts`에 `사과 3 건강`·`아무거나 정보`·`건`·`정` 행이 있다
-  - [ ] `git diff "$BASE" -- packages/client/src/commandLine/interpretCommandLine.test.ts | grep -cE '^-[^-]'` 출력 `2`, `grep -cE '^\+[^+]'` 출력 `1`, 줄 수 B−1, `'*정보'` passthrough 행이 통과한다
-  - [ ] 기존 `interpretInfoCommand.test.ts`·`interpretCommandLine.property.test.ts`가 수정 없이 통과한다(F1, 기존 정보 동사 해석 보존)
-  - [ ] `interpretCommandLine.ts` B+2, F2 삭제 0, `grep -nE "\['(whois|health|info)'" packages/client/src/commandLine/interpretCommandLine.ts`의 세 줄 번호가 연속이다
-  - [ ] `interpretInfoCommand.ts` B+8 이하
-  - [ ] 새 테스트 파일 각각 100·80줄 미만
-  - [ ] F1 종료 코드 0(`oracleVerbTable.ts`·`resolveVerb.ts`·`tokenizeCommandLine.ts`·`argForms.ts` 무변경)
-  - [ ] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과
+  - [x] `pnpm --filter client exec vitest run src/commandLine` 통과. `interpretInfoCommand.sheet.test.ts`에 `사과 3 건강`·`아무거나 정보`·`건`·`정` 행이 있다
+  - [x] `git diff "$BASE" -- packages/client/src/commandLine/interpretCommandLine.test.ts | grep -cE '^-[^-]'` 출력 `2`, `grep -cE '^\+[^+]'` 출력 `1`, 줄 수 B−1, `'*정보'` passthrough 행이 통과한다
+  - [x] 기존 `interpretInfoCommand.test.ts`·`interpretCommandLine.property.test.ts`가 수정 없이 통과한다(F1, 기존 정보 동사 해석 보존)
+  - [x] `interpretCommandLine.ts` B+2, F2 삭제 0, `grep -nE "\['(whois|health|info)'" packages/client/src/commandLine/interpretCommandLine.ts`의 세 줄 번호가 연속이다
+  - [x] `interpretInfoCommand.ts` B+8 이하
+  - [x] 새 테스트 파일 각각 100·80줄 미만
+  - [x] F1 종료 코드 0(`oracleVerbTable.ts`·`resolveVerb.ts`·`tokenizeCommandLine.ts`·`argForms.ts` 무변경)
+  - [x] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과
+- **Done**: 0fa33d22f39c1a636ed8eb78af7da581b50c1e14
 - **Commit**: `feat(client): 입력란 건강·점수·정보를 정보 질의로 보낸다`
   ```
   건강·점수는 info:query health, 정보는 info:query info로 보내고 인자는 모두
