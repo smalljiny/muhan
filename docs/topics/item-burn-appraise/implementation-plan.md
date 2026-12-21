@@ -277,11 +277,11 @@
   Refs #206
   ```
 
-### [ ] Story 4: 태워 핸들러·deps 조립·라우터 등록과 영속 순서
+### [x] Story 4: 태워 핸들러·deps 조립·라우터 등록과 영속 순서
 - **Type**: tdd
 - **Goal**: `createIncinerateHandler`가 스펙 §3.3 단계 0~9 순서로 대기·은신 해제·지목·판정·보상·영속·관찰자 통지·본인 응답을 처리하고, `register → markCharacterDirty → markObjectDeleted` 순서를 테스트로 고정한 뒤 라우터에 등록한다.
 - **Tasks**:
-  - [ ] T4.1 — Write failing handler tests in handlers/incinerate.test.ts
+  - [x] T4.1 — Write failing handler tests in handlers/incinerate.test.ts
     - 새 `packages/server/src/ws/handlers/incinerate.test.ts`(< 400, `itemHandler.testutil.ts` 재사용):
       - 대기: 성공 직후 같은 틱 "2초동안 기다리세요.", +1틱 "1초만 기다리세요.", +2틱 통과, 거부된 시도(물건 없음·ONOBUN)는 대기를 기록하지 않음(`// command2.c:1707`·`:1751`).
       - 은신: 대기 거부면 은신 유지, 물건 없음이면 은신 해제(대기 검사 뒤·물건 찾기 전, `// command2.c:1714`).
@@ -290,27 +290,28 @@
       - 거부 시 `register`·`markCharacterDirty`·`markObjectDeleted`·`sendToRoom` 0회(은신 해제 헬퍼 호출 제외).
       - 관찰자 `item:incinerateObserved{actor, itemName, jackpot}`가 본인 제외로 전송되고 투명 행위자를 못 보는 관찰자는 건너뜀.
       - 행운: 주입 `rng`·`wallClockSec`로 본인·관찰자 `jackpot: true`, 금화 +100004·경험치 +11. 실패 경로에서 `rng` 0회 호출.
-  - [ ] T4.2 — Write failing mark-order test in incinerateMarkOrder.test.ts
+  - [x] T4.2 — Write failing mark-order test in incinerateMarkOrder.test.ts
     - 새 `packages/server/src/ws/handlers/incinerateMarkOrder.test.ts`(< 400, `shopMarkOrder.test.ts` 모양): 호출 순서 `register` → `markCharacterDirty(보상 문서)` → `markObjectDeleted(_id)` 고정, 툼스톤 1회, 컨테이너 내용물은 따로 마킹하지 않음, 앞 명령이 같은 objects 키를 대기시켜도 툼스톤이 꼬리로 간다.
-  - [ ] T4.3 — Implement assembleIncinerateDeps with fresh cooldown store
+  - [x] T4.3 — Implement assembleIncinerateDeps with fresh cooldown store
     - 새 `packages/server/src/ws/incinerateDeps.ts`(< 90): 시전 deps의 `rng`·`wallClockSec`, 아이템 deps의 `liveRegistry`·`resolveRoom`·`now`·`logger`·`resolveCharacterName`·`resolveActorFlags`·`sendToRoom`·`releaseStealth`·`markCharacterDirty`·`markObjectDeleted`를 참조 그대로 싣고 `cooldowns = createHideCooldowns()`만 새로 만든다(D7, `assembleGiveDeps` 선례).
-  - [ ] T4.4 — Implement createIncinerateHandler following spec §3.3 steps 0-9
+  - [x] T4.4 — Implement createIncinerateHandler following spec §3.3 steps 0-9
     - 새 `packages/server/src/ws/handlers/incinerate.ts`(< 220). 단계 7은 한 동기 블록. 관찰자 통지는 `observerBroadcast.ts`의 실제 시그니처(`actorObservedFor` 또는 `actorObservedForFlags`)를 쓴다. 함수 50줄 이하로 단계별 헬퍼 분리.
-  - [ ] T4.5 — Add handler property test for removal and untouched references
+  - [x] T4.5 — Add handler property test for removal and untouched references
     - 새 `packages/server/src/ws/handlers/incinerate.property.test.ts`(< 400, `itemArbitraries.testutil.ts`): 임의 소지품·class·명령에서 성공이면 그 `_id`가 라이브 소지품에서 빠지고 다른 항목은 참조까지 그대로, 툼스톤이 그 `_id`로 정확히 1회, 금화·경험치 차이 `{4,1}` 또는 `{100004,11}`. 거부면 라이브 엔트리가 참조까지 그대로(은신 해제 제외).
-  - [ ] T4.6 — Register incinerate handler in router and commandRegistryDeps
+  - [x] T4.6 — Register incinerate handler in router and commandRegistryDeps
     - `router.ts`: `import type { ShopHandlerDeps } from './shopDeps.js'` 바로 뒤 import 2줄, `shop?` 필드 바로 뒤 주석 + `incinerate?` 필드, `item:shop` 등록 블록 바로 뒤 `if (deps?.incinerate …)` 블록(합계 B+9 이하).
     - `commandRegistryDeps.ts`: `import { assembleMerchantDeps } from './merchantDeps.js'` 바로 뒤 import 1줄, `merchant: assembleMerchantDeps(…)` 줄 바로 뒤 조립 1줄(B+2).
-  - [ ] T4.7 — Add router.incinerate and incinerateDeps tests
+  - [x] T4.7 — Add router.incinerate and incinerateDeps tests
     - 새 `packages/server/src/ws/router.incinerate.test.ts`(`router.give.test.ts` 모양): `incinerate` 묶음이 있을 때만 `item:incinerate` 등록. 새 `packages/server/src/ws/incinerateDeps.test.ts`: 받은 인스턴스를 참조 그대로(`toBe`) 싣고, 대기 저장소는 조립마다 새 인스턴스.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/incinerate.test.ts src/ws/handlers/incinerateMarkOrder.test.ts src/ws/handlers/incinerate.property.test.ts src/ws/router.incinerate.test.ts src/ws/incinerateDeps.test.ts` 통과.
-  - [ ] 마킹 순서 단언 존재: `grep -cE 'markCharacterDirty|markObjectDeleted' packages/server/src/ws/handlers/incinerateMarkOrder.test.ts`가 2 이상이고 순서를 호출 기록 배열로 단언한다.
-  - [ ] 대기·은신 경계 단언 존재: `grep -cE '2초동안 기다리세요|1초만 기다리세요' packages/server/src/ws/handlers/incinerate.test.ts`가 2 이상.
-  - [ ] P-3 삭제 검사: `router.ts`·`commandRegistryDeps.ts` 0 출력·exit 1. 상한 `router.ts` B+9, `commandRegistryDeps.ts` B+2 이하.
-  - [ ] 새 파일 상한: `incinerateDeps.ts` < 90, `handlers/incinerate.ts` < 220, 테스트 각 < 400.
-  - [ ] P-4 동결 검사 두 명령 exit 0(특히 `liveWorldWiring.ts`·`itemCommandDeps.ts`·`hideCooldowns.ts`·`stealthRelease.ts`·`observerBroadcast.ts`·`shopTrade.ts`·`markObjectDeleted.ts`·`plugin.ts`·`itemCommandMarkOrder.test.ts`). P-5 검사 통과.
-  - [ ] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과.
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/incinerate.test.ts src/ws/handlers/incinerateMarkOrder.test.ts src/ws/handlers/incinerate.property.test.ts src/ws/router.incinerate.test.ts src/ws/incinerateDeps.test.ts` 통과.
+  - [x] 마킹 순서 단언 존재: `grep -cE 'markCharacterDirty|markObjectDeleted' packages/server/src/ws/handlers/incinerateMarkOrder.test.ts`가 2 이상이고 순서를 호출 기록 배열로 단언한다.
+  - [x] 대기·은신 경계 단언 존재: `grep -cE '2초동안 기다리세요|1초만 기다리세요' packages/server/src/ws/handlers/incinerate.test.ts`가 2 이상.
+  - [x] P-3 삭제 검사: `router.ts`·`commandRegistryDeps.ts` 0 출력·exit 1. 상한 `router.ts` B+9, `commandRegistryDeps.ts` B+2 이하.
+  - [x] 새 파일 상한: `incinerateDeps.ts` < 90, `handlers/incinerate.ts` < 220, 테스트 각 < 400.
+  - [x] P-4 동결 검사 두 명령 exit 0(특히 `liveWorldWiring.ts`·`itemCommandDeps.ts`·`hideCooldowns.ts`·`stealthRelease.ts`·`observerBroadcast.ts`·`shopTrade.ts`·`markObjectDeleted.ts`·`plugin.ts`·`itemCommandMarkOrder.test.ts`). P-5 검사 통과.
+  - [x] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과.
+- **Done**: 6ca3f230d0eb7d08b81108bee0b305d7499afe94
 - **Commit**: `feat(server): 태워 명령 핸들러를 등록하고 소각 결과를 영속한다`
   ```
   2초 대기, 은신 해제, 미착용 소지품 지목, 소각 게이트, 보상 가산 뒤 한 동기
