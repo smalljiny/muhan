@@ -8,6 +8,7 @@ import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
  *
  * - 라이브 조회·방 해석·방 몬스터 리졸버·시계·로거는 시전 deps 인스턴스다. 네 명령 모두 상태를 바꾸지 않아
  *   마킹·rng를 싣지 않는다.
+ * - `combatRegistry`는 건강 최면 표지 판정용 전투상태 레지스트리다(시전 deps 같은 인스턴스, 읽기만 한다).
  * - 봐(look)는 방 사람 리졸버·이름 리졸버·flags 리졸버(방 뷰·투명 판정)와 방 송신기(`info:observed`)를 시전 deps
  *   인스턴스 그대로 쓴다.
  * - `resolveRoomById`는 출구 엿보기의 대상 방 해석이다(`wiring.resolveRoomById`, `assembleShopDeps` 선례). 시전
@@ -24,6 +25,7 @@ import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 export type InfoHandlerDeps = Pick<
   CastHandlerDeps,
   | 'liveRegistry'
+  | 'combatRegistry'
   | 'resolveRoom'
   | 'resolveRoomCreature'
   | 'resolveRoomPlayer'
@@ -56,6 +58,7 @@ export function assembleInfoDeps(
 ): InfoHandlerDeps {
   return {
     liveRegistry: castDeps.liveRegistry,
+    combatRegistry: castDeps.combatRegistry,
     resolveRoom: castDeps.resolveRoom,
     resolveRoomCreature: castDeps.resolveRoomCreature,
     resolveRoomPlayer: castDeps.resolveRoomPlayer,

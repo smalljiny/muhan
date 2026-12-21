@@ -12,6 +12,8 @@
 // 원본과의 차이(P6, 문 명령 R7과 같은 종류): 서버의 상태 판정은 대상을 찾기 전에 실명 검사(PBLIND)를 먼저 본다.
 // 로컬 거부는 그 앞 단계를 건너뛰고 지목 실패 문구를 낸다.
 // 누구·사용자검색(who·whois)은 인자 규칙이 달라 interpretWhoCommand로 넘긴다.
+// 건강·점수(health, command4.c:30)·정보(info, command4.c:234)는 원본 함수가 인자를 읽지 않아 인자를 모두
+// 버리고 고정 프레임을 보낸다. 와이어가 받지 못하는 형태가 없어 로컬 거부도 없다.
 
 import { toArgNameForm } from './argForms.js'
 import { interpretWhoCommand } from './interpretWhoCommand.js'
@@ -26,7 +28,8 @@ export const INFO_LOCAL_REJECT = {
 } as const
 
 /** 정보 동사의 오라클 함수 이름 — 동사 표(oracleVerbTable)의 handler 값. */
-export type InfoHandler = 'obj_compare' | 'enemy_status' | 'prt_time' | 'look' | 'who' | 'whois'
+export type InfoHandler =
+  'obj_compare' | 'enemy_status' | 'prt_time' | 'look' | 'who' | 'whois' | 'health' | 'info'
 
 type TargetedAction = 'compare' | 'status' | 'look'
 
@@ -34,7 +37,7 @@ type TargetedAction = 'compare' | 'status' | 'look'
 type TargetedSpec = { readonly action: TargetedAction; readonly notFound: string }
 
 const TARGETED_SPECS: Readonly<
-  Record<Exclude<InfoHandler, 'prt_time' | 'who' | 'whois'>, TargetedSpec>
+  Record<Exclude<InfoHandler, 'prt_time' | 'who' | 'whois' | 'health' | 'info'>, TargetedSpec>
 > = {
   obj_compare: { action: 'compare', notFound: INFO_LOCAL_REJECT.compareNotCarried },
   enemy_status: { action: 'status', notFound: INFO_LOCAL_REJECT.statusNotFound },
@@ -49,6 +52,8 @@ export function interpretInfoCommand(
   // 누구·사용자검색은 인자 규칙이 달라(서수 해석 없음) 전용 해석으로 넘긴다.
   if (handler === 'who' || handler === 'whois') return interpretWhoCommand(handler, parsed)
   if (handler === 'prt_time') return command({ type: 'info:query', action: 'time' })
+  if (handler === 'health') return command({ type: 'info:query', action: 'health' })
+  if (handler === 'info') return command({ type: 'info:query', action: 'info' })
   const spec = TARGETED_SPECS[handler]
   const [first] = parsed.args
   if (first === undefined) return command({ type: 'info:query', action: spec.action, target: '' })

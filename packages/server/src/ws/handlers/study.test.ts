@@ -169,7 +169,7 @@ describe('createStudyHandler', () => {
         consumedObjectId: 'book-1',
       })
       const studied = events[0]
-      const spells = studied !== undefined && 'spells' in studied ? studied.spells : []
+      const spells = studied?.type === 'progress:studied' ? studied.spells : []
       expect(isKnown(spells, BOOK_SPELL_NO)).toBe(true)
       expect(events[1]).toMatchObject({ type: 'character:stats' })
     })
