@@ -17,13 +17,19 @@
 //
 // 지목 방식(D10): 입력란은 이름+서수(target·ordinal)로, 버튼은 개체 id(instanceId·characterId)로 지목한다. 같은
 // 와이어 타입·서버 핸들러를 타고, 이름 지목은 원본처럼 같은 방 사람도 대상으로 잡는다(PvP 게이트는 서버).
+//
+// 인자 없는 동사(G3, D7): 수련(command7.c:529)·도망(command7.c:19)·잠력격발(command9.c:202)·소지품
+// (command2.c:1193)은 원본 함수가 cmnd 인자를 읽지 않으므로 인자를 버리고 행동 막대 버튼과 같은 명령을 보낸다.
+// 로컬 거부는 없다. 숨어·숨겨(D8)는 인자가 없을 때만(원본 num == 1, command5.c:765) world:hide이고, 인자가
+// 있으면 원본의 방 바닥 물건 숨기기(:799-832)인데 이식되지 않아 passthrough로 둔다.
 
 import { toArgNameForm, truncateTarget } from './argForms.js'
 import type { ParsedCommandLine } from './tokenizeCommandLine.js'
 import { command, reject, type CommandLineInterpretation } from './types.js'
 
 /** 이 모듈이 맡는 오라클 함수 이름(oracleVerbTable handler 값). */
-export type CoreVerbHandler = 'attack' | 'cast' | 'study'
+export type CoreVerbHandler =
+  'attack' | 'cast' | 'study' | 'train' | 'flee' | 'hide' | 'up_dmg' | 'inventory'
 
 /** 클라이언트에서 끝나는 거부의 원문(앞뒤 `\n`만 뺀다). */
 export const CORE_VERB_LOCAL_REJECT = {
@@ -82,5 +88,15 @@ export function interpretCoreVerbCommand(
       return interpretCast(parsed)
     case 'study':
       return interpretStudy(parsed)
+    case 'train':
+      return command({ type: 'progress:train' })
+    case 'flee':
+      return command({ type: 'combat:flee' })
+    case 'hide':
+      return parsed.args.length === 0 ? command({ type: 'world:hide' }) : { kind: 'passthrough' }
+    case 'up_dmg':
+      return command({ type: 'combat:upDmg' })
+    case 'inventory':
+      return command({ type: 'inventory:list' })
   }
 }

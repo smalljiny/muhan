@@ -126,11 +126,11 @@ Story 순서의 근거:
   Closes #342
   ```
 
-### [ ] Story 2: 입력란 공격·주문·배워/연마 동사를 인자 해석해 보낸다
+### [x] Story 2: 입력란 공격·주문·배워/연마 동사를 인자 해석해 보낸다
 - **Type**: tdd
 - **Goal**: 새 `interpretCoreVerbCommand.ts`가 `attack`·`cast`·`study`를 SOV 인자 해석으로 `combat:attack`·`progress:cast`·`progress:study`로 보내고, 필수 인자 없음·서수 범위 밖만 `CORE_VERB_LOCAL_REJECT`의 원문으로 로컬 거부한다(G2, D4·D5·D6·D9·D10).
 - **Tasks**:
-  - [ ] T2.1 — Write failing table tests for attack, cast and study
+  - [x] T2.1 — Write failing table tests for attack, cast and study
     - 새 `commandLine/interpretCoreVerbCommand.test.ts`(행마다 `// <파일>:<줄>`, 기대값 리터럴, `interpretCommandLine` 경유):
       - 공격(`command5.c:59-80`): 동사 변형 `공격`·`공`·`쳐`·`때려`와 접두 `때`(먼저 `resolveVerb('때') === 'attack'` 단언). 인자 0(`공격`·`3 공격`) → reject "누구를 공격하시려구요?"(`command5.c:60`). `쥐 공격` → `{type:'combat:attack', target:'쥐'}`, `쥐 1 공격` → 서수 생략, `쥐 2 공격` → `ordinal: 2`, `쥐 99 공격` → `ordinal: 99`, `쥐 0`·`쥐 100`·`쥐 -1`·`쥐 100000000000000000000 공격` → reject "그런건 여기 없습니다."(`command5.c:80`). 둘째 이후 인자 버림: `쥐 고양이 공격` → `target:'쥐'`만. 33자 이름 → 32자로 절단. 없는 대상 이름(`없는놈 공격`)은 명령으로 나간다.
       - 주문(`magic1.c:33-70·894·1025-1036`): 인자 0(`주문`) → reject "어떤 주술을 펼치실겁니까?"(`magic1.c:34`). 인자 1 `화염 주문` → `{type:'progress:cast', spell:'화염'}`(대상 필드 없음), `화염 0 주문`·`화염 100 주문` → 주문 이름 서수는 버려 같은 명령. 인자 2 `화염 쥐 주문` → `{spell:'화염', target:'쥐'}`, `화염 쥐 2 주문` → `ordinal: 2`, `화염 쥐 99 주문` → `ordinal: 99`, `화염 쥐 0`·`화염 쥐 100 주문` → reject "그런 것은 여기에 존재하지 않습니다."(`magic1.c:1036`). 셋째 이후 버림. 33자 주문 이름 → 32자. 모르는 주문 이름(`모르는주문 주문`)은 명령으로 나간다.
@@ -138,30 +138,31 @@ Story 순서의 근거:
       - `verbValue`(동사 값, 원본 `val[0]`)를 읽지 않는다: `3 공격`·`3 주문`·`3 연마`는 인자 0개라 각각 인자 없음 거부다.
     - `interpretCommandLine.coreVerbs.property.test.ts`에 G2 동사 변형(`공격`·`공`·`쳐`·`때려`·`주문`·`배워`·`연마`) 문장 arbitrary를 더하고 (3) `reject`면 문구가 `Object.values(CORE_VERB_LOCAL_REJECT)` 안에 있다를 단언한다.
     - `App.coreVerbs.test.tsx`에 `화염 주문{Enter}` 프레임이 `CastForm` 자기 대상 송신 프레임(`App.test.tsx`의 주문 폼 케이스 관용구로 자기 대상 선택 후 `주문` 버튼)과 같고 `{ type: 'progress:cast', spell: '화염' }`임을, `공격{Enter}`는 프레임 없이 오류 배너에 "누구를 공격하시려구요?"가 보임을 더한다.
-  - [ ] T2.2 — Implement interpretCoreVerbCommand.ts for attack, cast and study
+  - [x] T2.2 — Implement interpretCoreVerbCommand.ts for attack, cast and study
     - `export type CoreVerbHandler = 'attack' | 'cast' | 'study'`, `export const CORE_VERB_LOCAL_REJECT`(스펙 §3.3 키 6개, 항목마다 `// <파일>:<줄>`), `export function interpretCoreVerbCommand(handler, parsed)`.
     - 공격·연마: 첫 인자 `toArgNameForm`, null이면 범위 밖 문구. 주문: 첫 인자 `truncateTarget(word)`(서수 버림), 둘째 인자 `toArgNameForm` → `{ spell, ...nameForm }`, 둘째 인자가 없으면 `{ type: 'progress:cast', spell }`.
     - 머리 주석: 원본 위치, 로컬 거부 두 경우(D9)와 알려진 차이(공격 class 0·대기, 주문 실명·벙어리·주문 이름 판정이 원본에서 먼저), 이름 지목과 버튼 id 지목의 차이(D10).
-  - [ ] T2.3 — Register attack, cast and study rows and the import in interpretCommandLine.ts
+  - [x] T2.3 — Register attack, cast and study rows and the import in interpretCommandLine.ts
     - `interpretChatCommand` import 블록 바로 뒤에 `import { interpretCoreVerbCommand } from './interpretCoreVerbCommand.js'` 한 줄.
     - `['move', …]` 행 바로 뒤에 `['attack', …]`·`['cast', …]`·`['study', …]` 세 줄(`(parsed) => interpretCoreVerbCommand('<handler>', parsed)`).
     - 기존 머리 주석 4줄 바로 뒤에 한 줄: `// 핵심 동사(이동·공격·주문·연마·수련·도망·숨어·잠력격발·소지품)는 버튼과 같은 와이어 명령으로 보낸다(command-line-core-verbs).`
-  - [ ] T2.4 — Update the existing passthrough rows and property reject set
+  - [x] T2.4 — Update the existing passthrough rows and property reject set
     - `interpretCommandLine.test.ts`: `['주문'],` → `['정보'],`, `['화염 주문'],` → `['문 가'],`.
     - `interpretCommandLine.property.test.ts`: `import { CORE_VERB_LOCAL_REJECT } from './interpretCoreVerbCommand.js'` 1줄, `const CORE_VERB_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(CORE_VERB_LOCAL_REJECT))` 1줄, `assertWellFormed`의 OR 체인에 `CORE_VERB_REJECT_MESSAGES.has(result.message) ||` 1줄. 기존 줄은 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client test`가 exit 0이고 T2.1의 새 케이스가 통과한다
-  - [ ] 원본 대조 — `grep -cE "// (command5|magic1)\.c:[0-9]+" packages/client/src/commandLine/interpretCoreVerbCommand.test.ts`가 6 이상이고, 세 거부 문구 리터럴(`누구를 공격하시려구요\?`·`어떤 주술을 펼치실겁니까\?`·`무엇을 연마하실려고요\?`)이 각각 1회 이상 나온다(`grep -cE`)
-  - [ ] 경계 — 공격·주문 대상·연마 각각에 서수 0·1·99·100 케이스와 인자 없음 케이스가 있다(Story 보고서에 케이스 이름 목록)
-  - [ ] 서버 판정 입력 — `없는놈 공격`·`모르는주문 주문`이 `kind: 'command'`인 케이스가 통과한다
-  - [ ] `grep -cE "// (command5|magic1)\.c:[0-9]+" packages/client/src/commandLine/interpretCoreVerbCommand.ts`가 6 이상이다(거부 표 항목 주석)
-  - [ ] `interpretCommandLine.ts` 누적 추가 줄 6·삭제 줄 0, `['kick'` 다음 4줄이 `['move'`·`['attack'`·`['cast'`·`['study'` 순이다
-  - [ ] `git diff -U0 "$BASE" -- packages/client/src/commandLine/interpretCommandLine.test.ts | grep -cE '^-[^-]'`가 3이고 삭제 줄이 `['북'],`·`['주문'],`·`['화염 주문'],`뿐이다
-  - [ ] `git diff -U0 "$BASE" -- packages/client/src/commandLine/interpretCommandLine.property.test.ts`의 삭제 줄 수(`grep -cE '^-[^-]'`)가 0, 추가 줄 수(`grep -cE '^\+[^+]'`)가 3 이하이고 추가 줄이 모두 `CORE_VERB`를 포함한다
-  - [ ] 기존 테스트 파일 — `git diff --diff-filter=M --name-only "$BASE" -- '*.test.ts' '*.test.tsx'`의 출력이 `interpretCommandLine.test.ts`·`interpretCommandLine.property.test.ts`의 부분집합이다
-  - [ ] 공통 지침의 shared·server diff 0, `version.ts` diff 0, 무변경 파일 diff 0 명령이 모두 exit 0이고 출력이 없다
-  - [ ] 줄 수 — `interpretCoreVerbCommand.ts` ≤ 150, `interpretCommandLine.property.test.ts` ≤ B + 3, 새 테스트 파일 각각 400줄 미만
-  - [ ] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
+  - [x] `pnpm --filter client test`가 exit 0이고 T2.1의 새 케이스가 통과한다
+  - [x] 원본 대조 — `grep -cE "// (command5|magic1)\.c:[0-9]+" packages/client/src/commandLine/interpretCoreVerbCommand.test.ts`가 6 이상이고, 세 거부 문구 리터럴(`누구를 공격하시려구요\?`·`어떤 주술을 펼치실겁니까\?`·`무엇을 연마하실려고요\?`)이 각각 1회 이상 나온다(`grep -cE`)
+  - [x] 경계 — 공격·주문 대상·연마 각각에 서수 0·1·99·100 케이스와 인자 없음 케이스가 있다(Story 보고서에 케이스 이름 목록)
+  - [x] 서버 판정 입력 — `없는놈 공격`·`모르는주문 주문`이 `kind: 'command'`인 케이스가 통과한다
+  - [x] `grep -cE "// (command5|magic1)\.c:[0-9]+" packages/client/src/commandLine/interpretCoreVerbCommand.ts`가 6 이상이다(거부 표 항목 주석)
+  - [x] `interpretCommandLine.ts` 누적 추가 줄 6·삭제 줄 0, `['kick'` 다음 4줄이 `['move'`·`['attack'`·`['cast'`·`['study'` 순이다
+  - [x] `git diff -U0 "$BASE" -- packages/client/src/commandLine/interpretCommandLine.test.ts | grep -cE '^-[^-]'`가 3이고 삭제 줄이 `['북'],`·`['주문'],`·`['화염 주문'],`뿐이다
+  - [x] `git diff -U0 "$BASE" -- packages/client/src/commandLine/interpretCommandLine.property.test.ts`의 삭제 줄 수(`grep -cE '^-[^-]'`)가 0, 추가 줄 수(`grep -cE '^\+[^+]'`)가 3 이하이고 추가 줄이 모두 `CORE_VERB`를 포함한다
+  - [x] 기존 테스트 파일 — `git diff --diff-filter=M --name-only "$BASE" -- '*.test.ts' '*.test.tsx'`의 출력이 `interpretCommandLine.test.ts`·`interpretCommandLine.property.test.ts`의 부분집합이다
+  - [x] 공통 지침의 shared·server diff 0, `version.ts` diff 0, 무변경 파일 diff 0 명령이 모두 exit 0이고 출력이 없다
+  - [x] 줄 수 — `interpretCoreVerbCommand.ts` ≤ 150, `interpretCommandLine.property.test.ts` ≤ B + 3, 새 테스트 파일 각각 400줄 미만
+  - [x] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
+- **Done**: 0d01a6e5535faf5eb8dfe7bb063042808ce1e093
 - **Commit**: `feat(client): 입력란 공격·주문·배워/연마 동사를 인자 해석해 보낸다`
   ```
   공격·주문·배워/연마를 SOV 인자 해석으로 combat:attack·progress:cast·

@@ -1,7 +1,7 @@
 // 입력란 핵심 동사 해석 property(command-line-core-verbs) — 핵심 동사를 마지막 단어로 둔 임의 문장에서
 // 던지지 않고, 만든 명령은 늘 클라이언트 명령 스키마를 통과한다. 이동(move) 문장은 로컬 거부 없이
 // direction 1~32자의 world:move가 된다. 인자 있는 동사(공격·주문·배워/연마)의 거부 문구는
-// CORE_VERB_LOCAL_REJECT 값 안에 있다.
+// CORE_VERB_LOCAL_REJECT 값 안에 있다. 인자 없는 동사(수련·도망·숨어/숨겨·잠력격발·소지품)는 거부가 없다.
 import fc from 'fast-check'
 import { clientCommandSchema } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
@@ -25,6 +25,9 @@ function verbsOf(...handlers: readonly string[]): string[] {
 const MOVE_VERBS = verbsOf('move')
 // G2 인자 있는 동사 변형(global.c:285-288·307-309).
 const ARG_VERBS = verbsOf('attack', 'cast', 'study')
+// G3 인자 없는 동사(global.c:261·292-293·305-306·317·389).
+const NO_ARG_VERBS = verbsOf('train', 'flee', 'hide', 'up_dmg', 'inventory')
+const HIDE_VERBS: ReadonlySet<string> = new Set(verbsOf('hide'))
 const CORE_VERB_REJECT_MESSAGES: ReadonlySet<string> = new Set(
   Object.values(CORE_VERB_LOCAL_REJECT),
 )
@@ -79,6 +82,29 @@ describe('interpretCommandLine core verb properties', () => {
           )
         } else if (result.kind === 'reject') {
           expect(CORE_VERB_REJECT_MESSAGES.has(result.message)).toBe(true)
+        }
+      }),
+      { numRuns: 2000 },
+    )
+  })
+
+  it('수련·도망·숨어/숨겨·잠력격발·소지품 문장은 던지지 않고 거부가 없으며, 명령은 스키마를 통과한다', () => {
+    fc.assert(
+      fc.property(sentenceOf(NO_ARG_VERBS), (line) => {
+        const result = interpretCommandLine(line)
+        expect(result.kind).not.toBe('reject')
+        if (result.kind === 'command') {
+          expect(clientCommandSchema.safeParse(result.command).success).toBe(true)
+          expect([
+            'progress:train',
+            'combat:flee',
+            'world:hide',
+            'combat:upDmg',
+            'inventory:list',
+          ]).toContain(result.command.type)
+        } else {
+          // passthrough는 인자 있는 숨어/숨겨(물건 숨기기 미이식, D8)뿐이다.
+          expect(HIDE_VERBS.has(line.split(' ').at(-1) ?? '')).toBe(true)
         }
       }),
       { numRuns: 2000 },

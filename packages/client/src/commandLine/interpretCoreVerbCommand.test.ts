@@ -114,3 +114,64 @@ describe('배워·연마(study) 입력란 해석', () => {
     expect(interpretCommandLine(line)).toStrictEqual(expected)
   })
 })
+
+describe('인자 없는 동사(train·flee·up_dmg·inventory) 입력란 해석', () => {
+  it.each<[string, string]>([
+    ['수련', 'train'], // global.c:317
+    ['도망', 'flee'], // global.c:305
+    ['도', 'flee'], // global.c:306
+    ['잠력격발', 'up_dmg'], // global.c:389
+    ['소지품', 'inventory'], // global.c:261
+    ['소', 'inventory'], // global.c:261 — 첫 접두 일치
+  ])('동사 %j는 %s로 풀린다', (verb, handler) => {
+    expect(resolveVerb(verb)).toBe(handler)
+  })
+
+  // 원본 네 함수는 cmnd 인자를 읽지 않는다 — 인자 0개·여러 개 모두 같은 명령이고 로컬 거부가 없다(D7).
+  // 초인 수련 금지·비전투 도망·클래스 자격·실명은 서버가 판정한다.
+  it.each<[string, Row]>([
+    ['수련', commandOf({ type: 'progress:train' })], // command7.c:529
+    ['3 수련', commandOf({ type: 'progress:train' })], // command7.c:529 (동사 값만 있음)
+    ['철수 2 사과 수련', commandOf({ type: 'progress:train' })], // command7.c:529 (인자 버림)
+    ['도망', commandOf({ type: 'combat:flee' })], // command7.c:19 (비전투 판정은 서버)
+    ['도', commandOf({ type: 'combat:flee' })], // command7.c:19
+    ['빨리 북 도망', commandOf({ type: 'combat:flee' })], // command7.c:19 (인자 버림)
+    ['잠력격발', commandOf({ type: 'combat:upDmg' })], // command9.c:202 (자격 판정은 서버)
+    ['철수 2 잠력격발', commandOf({ type: 'combat:upDmg' })], // command9.c:202 (인자 버림)
+    ['소지품', commandOf({ type: 'inventory:list' })], // command2.c:1193
+    ['소', commandOf({ type: 'inventory:list' })], // command2.c:1193
+    ['사과 2 소지품', commandOf({ type: 'inventory:list' })], // command2.c:1193 (인자 버림)
+  ])('%j', (line, expected) => {
+    expect(interpretCommandLine(line)).toStrictEqual(expected)
+  })
+
+  it('정확 일치가 접두보다 앞선다 — `수련`은 수련장(move)이 표에서 앞서도 train이다', () => {
+    // command1.c:597 정확 일치(strcmp)면 바로 고른다(process_cmd command1.c:589-634)
+    expect(resolveVerb('수련')).toBe('train')
+    expect(interpretCommandLine('수련')).toStrictEqual(commandOf({ type: 'progress:train' }))
+    // 대조: 접두 `수`는 표에서 먼저 나오는 수련장(move)으로 풀리고 입력 그대로 방향이 된다
+    expect(resolveVerb('수')).toBe('move')
+    expect(interpretCommandLine('수')).toStrictEqual(
+      commandOf({ type: 'world:move', direction: '수' }),
+    )
+  })
+})
+
+describe('숨어·숨겨(hide) 입력란 해석', () => {
+  it.each<[string]>([['숨어'], ['숨겨'], ['숨']])('동사 %j는 hide로 풀린다', (verb) => {
+    // global.c:292-293 — `숨`은 첫 접두 일치
+    expect(resolveVerb(verb)).toBe('hide')
+  })
+
+  // 원본은 num == 1일 때만 자기 은신이고, 인자가 있으면 방 바닥 물건 숨기기라 미이식 — passthrough 유지(D8).
+  it.each<[string, Row | { kind: 'passthrough' }]>([
+    ['숨어', commandOf({ type: 'world:hide' })], // command5.c:765
+    ['숨겨', commandOf({ type: 'world:hide' })], // command5.c:765
+    ['숨', commandOf({ type: 'world:hide' })], // command5.c:765
+    ['3 숨어', commandOf({ type: 'world:hide' })], // command5.c:765 (동사 값만 있음 — 인자 0개)
+    ['사과 숨겨', { kind: 'passthrough' }], // command5.c:799-832 (물건 숨기기 미이식)
+    ['사과 2 숨어', { kind: 'passthrough' }], // command5.c:799-800 (물건 숨기기 미이식)
+  ])('%j', (line, expected) => {
+    expect(interpretCommandLine(line)).toStrictEqual(expected)
+  })
+})
