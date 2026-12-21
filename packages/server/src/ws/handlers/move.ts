@@ -161,7 +161,13 @@ export function createMoveHandler(deps: MoveHandlerDeps): CommandHandler {
       }
       return undefined
     }
-    return moveResponse(deps, { command, characterId: actor.characterId, live, result, now })
+    return moveResponse(deps, {
+      commandId: command.id,
+      characterId: actor.characterId,
+      live,
+      result,
+      now,
+    })
   }
 }
 
@@ -190,9 +196,9 @@ function isolateMissingCombatState(
 
 /**
  * 이동자 조립 — hp는 전투상태 우선, 낙상 저항은 등반 단계가 발동할 때만 계산하는 지연 값이다. 민첩은 `now`
- * 시각의 유효 민첩(`effectiveStatsAt`, 활성 자기 강화 기술 가산 포함)이다.
+ * 시각의 유효 민첩(`effectiveStatsAt`, 활성 자기 강화 기술 가산 포함)이다. `go` 핸들러도 쓴다.
  */
-function buildMoveActor(
+export function buildMoveActor(
   characterId: string,
   live: LiveCharacter,
   flags: string,
@@ -217,19 +223,19 @@ function buildMoveActor(
 
 /**
  * 사망이 아닌 이동 결과의 응답 조립 — 낙상 부상 이벤트·은신 실패·거부·성공(도착 방 갱신·마킹·`world:room`)을
- * 정해진 순서로 만든다.
+ * 정해진 순서로 만든다. `go` 핸들러도 쓰므로 명령은 상관 id(`commandId`)만 받는다.
  */
-function moveResponse(
+export function moveResponse(
   deps: MoveHandlerDeps,
   ctx: {
-    readonly command: Extract<ClientCommand, { type: 'world:move' }>
+    readonly commandId: string | undefined
     readonly characterId: string
     readonly live: LiveCharacter
     readonly result: TryMoveResult
     readonly now: number
   },
 ): ServerEvent | readonly ServerEvent[] {
-  const { command, characterId, live, result, now } = ctx
+  const { commandId, characterId, live, result, now } = ctx
   // 낙상 부상 응답 — applyFall이 되쓴 문서를 다시 읽어 stats를 만든다. XCLIMB 부상은 여기서 끝난다(D3).
   const fell = fallEvents(deps, characterId, result.fall, now)
   if (!result.ok && result.kind === 'fell') return respond(fell)
@@ -241,7 +247,7 @@ function moveResponse(
   // (5) 거부 — 게임 규칙 거부(D-D). tryMove가 재배치 전 bail하므로 currentRoom은 불변이다. 목적지 측 거부
   //     전에 등반 단계가 피해를 반영했거나 은신 단계가 해제했다면 그 결과(헬퍼의 등록·마킹)는 남는다(D9).
   if (!result.ok) {
-    const rejected = makeErrorEvent('rule_rejected', result.reason, command.id)
+    const rejected = makeErrorEvent('rule_rejected', result.reason, commandId)
     return respond([...fell, ...stealthFailed, rejected])
   }
 
@@ -302,7 +308,7 @@ function fallEvents(
  * 문서의 이동 전 방이다(tryMove가 멈춰 재배치하지 않았다). 사망은 등반 단계가 발동해야 일어나고, 발동은 전투상태가
  * 있을 때만 하므로 호출부가 state를 좁혀 넘긴다. 방이 없으면 조립 오류로 보고 로그만 남긴다.
  */
-function notifyFallDeath(
+export function notifyFallDeath(
   deps: MoveHandlerDeps,
   logError: SafeLogError,
   target: {

@@ -216,11 +216,11 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 4: `go` 이동 프로필과 공격 대기 단계
+### [x] Story 4: `go` 이동 프로필과 공격 대기 단계
 - **Type**: tdd
 - **Goal**: 이동 프로필에 선택 단계 `attackWait`(13b — 등반 뒤·은신 앞, `now < nextAttackAt`이면 `please_wait` 거부)를 더하고, `goGates.ts`에 `go` 프로필 조립 함수를 둔다(G1, D5·D8·D9).
 - **Tasks**:
-  - [ ] T4.1 — Write failing tests for the go profile and attack-wait step
+  - [x] T4.1 — Write failing tests for the go profile and attack-wait step
     - 새 `world/tryMove.go.test.ts`(< 400), 행마다 `// command6.c:<줄>` 주석:
       - 대기 중(`now < nextAttackAt`) → `{kind:'rejected', reason: message(ceil(nextAttackAt − now)), stealth:'not-hidden'}`, 은신 rng·`releaseStealth`·재배치 seam이 불리지 않는다(:204-210). 문구 함수는 테스트가 주입한 가짜이며 인자(남은 초)를 단언한다 — 소수 차이 0.4초는 1초로 올림.
       - 경계: `now === nextAttackAt` → 통과(`t < i`만 거부). 전투상태 없음(`nextAttackAt` 0) → 통과.
@@ -230,18 +230,19 @@ Story 순서의 근거:
       - 목적지 측: 레벨 상한 `hilevel + 1` 문구, dangling → `'그 방향의 지도가 없습니다.'`.
       - 통과 시 `broadcastLeave` ctx가 `{change:'moved-out', mode:'named', exit}`이고 `broadcastJoin`이 `moved-in`·`named`이다.
       - `attackWait`가 없는 프로필(기본 이동)은 `nextAttackAt`과 무관하게 진행한다.
-  - [ ] T4.2 — Add the optional attackWait step to moveThroughExit
+  - [x] T4.2 — Add the optional attackWait step to moveThroughExit
     - `MoveProfile`에 `attackWait?: { readonly now: number; readonly nextAttackAt: number; readonly message: (seconds: number) => string }`. 등반 단계 직후·은신 단계 앞에서 `now < nextAttackAt`이면 `{ok:false, kind:'rejected', reason: message(Math.ceil(nextAttackAt − now)), stealth:'not-hidden', fall}`. world 계층은 문구를 만들지 않는다(`quitGate`·`trapPrepare` 선례).
-  - [ ] T4.3 — Add createGoMoveProfile to goGates.ts
+  - [x] T4.3 — Add createGoMoveProfile to goGates.ts
     - `createGoMoveProfile(attackWait): MoveProfile` — `evaluateGoDepartureGates`·`evaluateGoDestinationGates`, `noExitReason: GO_TEXT.exitNotFound`, `mode: 'named'`, `attackWait`. `goGates.ts`는 `MoveProfile`을 타입만 import한다.
 - **허용 목록**: 없음.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/world/tryMove src/world/goGates`가 exit 0이다(기존 `tryMove*.test.ts` 무수정 통과 포함).
-  - [ ] `grep -cE "// command6\.c:[0-9]" packages/server/src/world/tryMove.go.test.ts`가 6 이상이다.
-  - [ ] `grep -nE "from '\.\./ws/" packages/server/src/world/tryMove.ts packages/server/src/world/goGates.ts`가 exit 1이고 출력이 없다(world → ws import 없음).
-  - [ ] `tryMove.ts` ≤ B + 60 그리고 < 480, `goGates.ts` < 200.
-  - [ ] `pnpm --filter server exec tsc --noEmit`이 exit 0이다.
-  - [ ] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+  - [x] `pnpm --filter server exec vitest run src/world/tryMove src/world/goGates`가 exit 0이다(기존 `tryMove*.test.ts` 무수정 통과 포함).
+  - [x] `grep -cE "// command6\.c:[0-9]" packages/server/src/world/tryMove.go.test.ts`가 6 이상이다.
+  - [x] `grep -nE "from '\.\./ws/" packages/server/src/world/tryMove.ts packages/server/src/world/goGates.ts`가 exit 1이고 출력이 없다(world → ws import 없음).
+  - [x] `tryMove.ts` ≤ B + 60 그리고 < 480, `goGates.ts` < 200.
+  - [x] `pnpm --filter server exec tsc --noEmit`이 exit 0이다.
+  - [x] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+- **Done**: 89245a6c8248ab0bf59b76cbad699f30c5e7bbc7
 - **Commit**: `feat(server): 가·들어가 이동 프로필에 공격 대기 단계를 더한다`
   ```
   이동 프로필에 선택 단계인 공격 대기를 더한다. 등반 낙상 뒤·은신 굴림
