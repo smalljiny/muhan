@@ -52,6 +52,7 @@ const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'item:burned',
   'item:bounced',
   'item:consumed',
+  'item:given',
   'magic:cast',
   'combat:flee',
   'combat:upDmgResult',
@@ -139,6 +140,8 @@ const NON_CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'error',
   'mail:waiting',
   'board:observed',
+  'item:received',
+  'item:giveObserved',
 ]
 
 describe('ERROR_LIFETIME', () => {

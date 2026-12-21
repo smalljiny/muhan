@@ -132,6 +132,10 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'item:bounced': false,
   // 아이템 사용 소비 결과(v28, #205) — 주문 효과는 magic:cast로 따로 오고, 소비 문구는 비전투 본인 조작 결과다.
   'item:consumed': false,
+  // 줘 결과·받음·관찰(v56, item-give-command) — 비전투 물건·금화 주고받기 문구다.
+  'item:given': false,
+  'item:received': false,
+  'item:giveObserved': false,
   // 스탯 스냅샷은 스탯 패널이 그린다(로그 줄 없음).
   'character:stats': false,
   // 본인 설정 목록·해제 결과 — 비전투 본인 조작 결과라 이벤트 로그에 남는다(world:hid 선례, #198).

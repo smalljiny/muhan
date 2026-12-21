@@ -13,6 +13,7 @@ import { chatGlobalCommandSchema, chatIgnoreCommandSchema } from './chatCommands
 import { chatReplyCommandSchema, chatTellCommandSchema } from './chatCommands.js'
 import { meleeSkillCommandSchema, selfBuffCommandSchema } from './skillCommands.js'
 import { turnCooldownSkillCommandSchema } from './skillCommands.js'
+import { itemGiveCommandSchema, itemGiveGoldCommandSchema } from './giveCommands.js'
 import * as aliasCommands from './aliasCommands.js'
 import * as mailCommands from './mailCommands.js'
 import * as boardCommands from './boardCommands.js'
@@ -675,6 +676,9 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   turnCooldownSkillCommandSchema,
   // 은행 명령(v42, bank-command-wiring D2) — action 판별 유니온, 규칙은 bankCommands.ts 머리말이 담당한다.
   bankCommandSchema,
+  // 줘 물건·금화(v56, item-give-command §3.2) — 지목 규칙은 giveCommands.ts 머리말.
+  itemGiveCommandSchema,
+  itemGiveGoldCommandSchema,
   // 귀환·경계·눌러(v45, movement-command-extensions D10) — 규칙은 movementCommands.ts 머리말이 담당한다.
   recallCommandSchema,
   prepareCommandSchema,

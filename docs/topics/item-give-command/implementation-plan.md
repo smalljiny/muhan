@@ -24,7 +24,7 @@
   packages/server/src/ws/plugin.ts packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/liveWorldWiringBundle.ts packages/server/src/ws/itemCommandDeps.ts packages/server/src/ws/assembleDeathSeams.ts packages/server/src/ws/fsm/sessionFsm.ts packages/server/src/ws/castGates.ts packages/server/src/ws/observerBroadcast.ts packages/server/src/ws/infoDeps.ts packages/server/src/ws/handlers/infoCommand.ts packages/server/src/world/roomTargetResolvers.ts packages/server/src/items/drop.ts packages/server/src/items/carryState.ts packages/server/src/economy/moneyService.ts packages/server/src/combat/deathDistribution.ts packages/shared/src/economy/carry.ts packages/shared/src/protocol/itemEvents.ts packages/shared/src/protocol/infoEvents.ts packages/client/src/commandLine/oracleVerbTable.ts packages/client/src/commandLine/tokenizeCommandLine.ts packages/client/src/commandLine/resolveVerb.ts packages/client/src/commandLine/argForms.ts packages/client/src/commandLine/interpretItemCommand.ts packages/client/src/commandLine/interpretCommandLine.property.test.ts packages/client/src/components/describeItemEvent.ts packages/client/src/components/EventLog.tsx 'packages/server/src/ws/handlers/drop*.test.ts' 'packages/server/src/ws/handlers/get*.test.ts' 'packages/server/src/ws/handlers/bank*.test.ts' packages/server/src/ws/itemCommandMarkOrder.test.ts legacy/muhan data/world packages/port
   ```
 - **줄 상한**: Story 1 시작 때 스펙 §3.6 기존 파일 상한 표의 파일마다 `B`(merge-base 줄 수)를 `docs/_local/topics/item-give-command/line-baseline.txt`(git-ignored)에 기록한다 — `for f in <파일들>; do printf '%s %s\n' "$f" "$(git show "$MB:$f" | wc -l)"; done`. develop 병합으로 `$MB`가 바뀌면 다시 기록한다. 각 파일은 표의 `B + N` 이하, 바꾼 모든 파일은 800줄 미만(`git diff --name-only "$MB"`의 각 파일 `wc -l`), 새 파일(테스트 포함)은 400줄 미만(스펙 §3.1·§3.6 개별 상한이 더 작으면 그 값)이다.
-- **기존 테스트 파일 수정 허용 목록**: `packages/shared/src/protocol/version.test.ts`·`index.test.ts`(버전 숫자 단언만). 그 밖의 기존 `*.test.ts`는 수정하지 않는다 — `git diff --name-only --diff-filter=M "$MB" -- '*.test.ts'` 출력이 이 두 파일 이하.
+- **기존 테스트 파일 수정 허용 목록**: `packages/shared/src/protocol/version.test.ts`·`index.test.ts`(버전 숫자 단언만), `packages/client/src/components/combatLogFilter.test.ts`·`packages/client/src/transport/errorLifetime.test.ts`(이벤트 타입 전체를 나열하는 표라 새 이벤트 3종 행 추가만 — 삭제 0, 구현 중 보완). 그 밖의 기존 `*.test.ts`는 수정하지 않는다 — `git diff --name-only --diff-filter=M "$MB" -- '*.test.ts'` 출력이 이 네 파일 이하.
 - **포맷**: 기존 파일에 prettier 전체 적용 금지. 바꾼 줄만 포맷한다(Prettier 훅이 기존 줄을 바꾸면 해당 hunk를 되돌린다). 새 파일은 전체 포맷해도 된다.
 - **패키지 필터**: `pnpm --filter shared|server|client` (각 `package.json`의 `name`).
 - **커밋 본문**: 모든 Story 커밋 본문 끝 두 줄은 `Refs #343`·`Refs #206`이다. `Closes`는 쓰지 않는다.
@@ -62,7 +62,7 @@
   - [ ] `git diff "$MB" -- packages/shared/src/protocol/version.ts | grep -cE '^-[^-]'` 출력 `1`(상수 줄)
   - [ ] 줄 상한: `commands.ts` ≤ B+4, `events.ts` ≤ B+5, `index.ts` ≤ B+20, `version.ts` ≤ B+4, `errorLifetime.ts`·`combatLogFilter.ts` ≤ B+4; `giveCommands.ts` < 80, `giveEvents.ts` < 100, 새 테스트 파일 각 < 400(`wc -l`)
   - [ ] `git diff --exit-code "$MB" -- <FROZEN>` exit 0
-  - [ ] 기존 테스트 파일 수정은 `version.test.ts`·`index.test.ts`의 버전 숫자 단언 줄뿐이다
+  - [ ] 기존 테스트 파일 수정은 `version.test.ts`·`index.test.ts`의 버전 숫자 단언 줄과 `combatLogFilter.test.ts`·`errorLifetime.test.ts`의 새 이벤트 행 추가(삭제 0)뿐이다
 - **Commit**: `feat(shared): 줘 명령·이벤트 와이어를 더하고 프로토콜 버전을 올린다`
   ```
   item:give·item:giveGold 명령과 item:given·item:received·item:giveObserved
@@ -129,7 +129,7 @@
   - [ ] 은신 해제 시점 케이스 4개(유지 1·해제 3)가 있다
   - [ ] `giveDeps.ts` < 100, `handlers/give.ts` < 300, 새 테스트 파일 각 < 400
   - [ ] `git diff --exit-code "$MB" -- <FROZEN>` exit 0(`itemCommandDeps.ts`·`liveWorldWiring.ts`·`plugin.ts` 포함)
-  - [ ] `git diff --name-only --diff-filter=M "$MB" -- '*.test.ts'` 출력이 `version.test.ts`·`index.test.ts` 이하
+  - [ ] `git diff --name-only --diff-filter=M "$MB" -- '*.test.ts'` 출력이 Prerequisites 허용 목록 네 파일 이하
 - **Commit**: `feat(server): 같은 방 사람에게 물건을 주는 핸들러를 더한다`
   ```
   기존 시전·아이템 deps를 참조 그대로 묶는 조립을 두고, 미착용 소지품을

@@ -44,5 +44,8 @@
  *
  * 55 — exit-prefix-go-command: 출구 접두·서수 이동 명령 world:go 하나를 더한다. 판별 union variant 추가로 구버전이
  * 거부한다. 병합 직전 develop 값(54) + 1이며, develop이 다시 앞서면 develop + 1로 다시 매긴다(D13).
+ *
+ * 56 — item-give-command: 줘 명령 item:give·item:giveGold와 이벤트 item:given·item:received·item:giveObserved.
+ * 판별 union variant 추가로 구버전이 거부한다. merge-base develop 값(55) + 1이며, 앞서면 다시 매긴다(D14).
  */
-export const PROTOCOL_VERSION = 55
+export const PROTOCOL_VERSION = 56
