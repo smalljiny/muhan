@@ -89,32 +89,32 @@ Story 순서의 근거:
 
 ## Story List
 
-### [ ] Story 1: 서버 순수 판정 규칙·거부 문구·MPOISN 비트
+### [x] Story 1: 서버 순수 판정 규칙·거부 문구·MPOISN 비트
 - **Type**: tdd
 - **Goal**: `combat/turnCooldownSkill.ts`에 네 기술의 규칙표·성공률·굴림 순서·결과 보고를, `combat/turnCooldownSkillText.ts`에 서버 거부 문구를, `hexFlags.ts`에 `MPOISN`을 두어 원본 식과 굴림 순서를 와이어와 무관하게 고정한다(G1·G3, D3·D4·D5·D6·D7·D10).
 - **Tasks**:
-  - [ ] T1.1 — Record line baselines, BASE_V, and the parallel-topic overlap table
+  - [x] T1.1 — Record line baselines, BASE_V, and the parallel-topic overlap table
     - 공통 지침의 `wc -l` 결과(B)와 `BASE_V`를 Story 1 보고서에 적는다.
     - 병행 토픽 대조: `ls docs/topics`와 `git worktree list`로 진행 중 토픽을 찾고, 각 계획·스펙의 동결(diff 0) 목록에 이 토픽이 바꾸는 파일(공통 지침 줄 수 목록 + 새 파일 경로)이 있는지 `파일 | 토픽 | 그쪽 처리 | 이 토픽 처리` 표로 적는다. 스펙 §3.7 표 밖의 겹침이 있으면 멈추고 알린다.
     - 공통 지침의 iconv 출력에서 네 함수의 문구·식 줄을 확정해 보고서에 붙인다. 특히 (a) 흡성대법 피해 식 `(레벨+73)/4`의 레벨 주체(magic3.c:376 부근), (b) 독살포·혈도봉쇄 처치 갈래가 지속 굴림(:1291-1301·:1398-1408) 전에 `return`하는지를 확인해 보고서에 적는다.
-  - [ ] T1.2 — Write failing rule-table and chance tests with oracle line refs
+  - [x] T1.2 — Write failing rule-table and chance tests with oracle line refs
     - 새 `combat/turnCooldownSkill.test.ts`(< 400):
       - 규칙표: `TURN_COOLDOWN_SKILLS`가 `['magic_stop', 'poison_mon', 'turn', 'absorb']`, 간격 20·15·30·30(`command7.c:1251`·`:1358`, `magic3.c:221`·`:342` — 정확한 줄은 T1.1 출력), `requiresUndead`는 `turn`만 true.
       - `canUseTurnCooldownSkill`: 혈도봉쇄 포졸(7)만, 독살포 자객(1)만, 방혼술 불제자(3)·무사(6), 흡성대법 도술사(5), 네 기술 모두 무적(9)·초인(10)·DM(12) 통과, 그 밖의 클래스 거부.
       - `turnCooldownChance` 표(행마다 원본 줄): 혈도봉쇄·독살포 `Δc*20 + bonus[민첩]*6`, 방혼술 `Δc*20 + bonus[신앙심]*5 + (무사 15, 그 외 25)` — `class >= INVINCIBLE`이면 25, 흡성대법 `Δc*20 + bonus[지식]*5`. `c(x) = trunc((level+3)/4)`.
       - 경계: 상한 80(계산값 79·80·81·200 → 79·80·80·80), 하한 없음(레벨 차가 큰 대상에서 음수 그대로 반환).
       - 유효 능력치: 입력이 전투상태의 `dexterity`·`piety`·`effectiveIntelligence`를 쓴다 — 같은 기본 능력치에 가산값만 다른 두 입력의 결과가 다르다(신원법·참선·활보법 반영, D4).
-  - [ ] T1.3 — Write failing roll-order tests for magic_stop and poison_mon
+  - [x] T1.3 — Write failing roll-order tests for magic_stop and poison_mon
     - 새 `combat/turnCooldownSkill.rolls.test.ts`(< 400). 스크립트 rng(호출마다 `(min, max)`를 기록하고 정해진 값을 돌려준다)로 소비 개수·순서·범위를 단언한다.
       - 혈도봉쇄: 실패(`1d100 > chance`) → `resisted`, 굴림 1개 `(1,100)`. 성공·급소 실패 → `applied`, 굴림 `(1,100)`·`(25,100)`·`(1,6)`·`(1,6)`. 성공·급소(`mrand(25,100) <= chance`) → `damaged`, `damage = { amount: trunc(hp/2), ledger: min(hp, trunc(hp/2)) }`, hp 1 → amount 0. chance 24 이하면 급소 굴림이 25 이상이라 급소가 나지 않는다(경계 24/25). 처치 불가(hp ≥ 1이면 amount < hp).
       - 독살포: 실패 1개. 성공 → `poison: true`, 피해 굴림 `(10,100)`, 피해 갈래 `damage.amount = trunc(hpmax/3)`(hpmax 2 → 0), `ledger = min(hp(차감 전), amount)`(D6 — 원본 차감 뒤 식과 다른 값을 내는 입력 1행 포함, 행 주석에 "D6 정정"), `amount >= hp`면 처치 가능한 값. 지속 굴림 `(1,6)`×2 소비는 T1.1 확인 결과(처치 갈래 `return` 여부)를 따른다.
       - 공통: 대상 `hpcur < 1`이면 굴림 0개, `resisted`(D10).
       - 지속 굴림 값은 결과에 싣지 않는다(D5) — 결과 객체 키에 `dur`가 없다.
-  - [ ] T1.4 — Write failing roll-order tests for turn and absorb
+  - [x] T1.4 — Write failing roll-order tests for turn and absorb
     - 새 `combat/turnCooldownSkill.spellRolls.test.ts`(< 400):
       - 방혼술: 실패 1개 `(1,100)`. 성공 → 두 번째 `(1,100)`. `> 90 − bonus[신앙심]`이면 `destroyed`, `damage = { amount: hpcur, ledger: hpcur }`(D6). 경계: 신앙심 보너스 0에서 90 → 피해, 91 → 소멸. 아니면 `damaged`, `amount = max(1, trunc(hp/2))`(hp 1 → 1), `ledger = min(hp, amount)`.
       - 흡성대법: 굴림 1개뿐. 실패 → `resisted`. 성공·대상 MUNDED → `backlash`, `damage` 없음, `drainSelfMp: true`. 성공·비언데드 → `damaged`, `amount = trunc((레벨+73)/4)*10`(레벨 1 → 180, T1.1에서 확정한 주체), `ledger = min(hp, amount)`, `selfHpGain = max(1, amount)`(상한 없음 — 결과에 최대치 클램프 필드가 없다, D7).
-  - [ ] T1.5 — Write failing fast-check properties for resolveTurnCooldownSkill
+  - [x] T1.5 — Write failing fast-check properties for resolveTurnCooldownSkill
     - 새 `combat/turnCooldownSkill.property.test.ts`(< 400), 임의 기술·클래스·레벨·능력치·대상 hp/hpmax/MUNDED·rng 값:
       - `turnCooldownChance ≤ 80`.
       - `damage.ledger ∈ [0, 차감 전 hpcur]`.
@@ -122,30 +122,31 @@ Story 순서의 근거:
       - 방혼술 `damaged`면 `amount ≥ 1`.
       - `outcome`이 기술별 허용 집합 안: 혈도봉쇄·독살포 {resisted, applied, damaged}, 방혼술 {resisted, damaged, destroyed}, 흡성대법 {resisted, damaged, backlash}.
       - `damage.amount > 0 ⇒ outcome ∈ {damaged, destroyed}`, `destroyed ⇒ amount = ledger = hpcur`.
-  - [ ] T1.6 — Implement turnCooldownSkill.ts rules, chance, and resolver
+  - [x] T1.6 — Implement turnCooldownSkill.ts rules, chance, and resolver
     - 공개 API: `TURN_COOLDOWN_SKILLS`(as const)·`type TurnCooldownSkill`·`TURN_COOLDOWN_SKILL_RULES: Readonly<Record<TurnCooldownSkill, { classes: readonly number[]; interval: number; requiresUndead: boolean }>>`·`canUseTurnCooldownSkill(skill, cls)`(허용 클래스 또는 `cls >= INVINCIBLE`)·`turnCooldownChance(skill, attacker, targetLevel)`·`type TurnCooldownOutcome`·`interface TurnCooldownResolution { outcome; damage?: { amount; ledger }; selfHpGain?; drainSelfMp?: true; poison?: true }`·`resolveTurnCooldownSkill(rng: CombatRng, input)`.
     - `circleLevel`(combat/meleeSkill.ts, 같은 식)·`dice`(combat/dice.ts)·`bonusOf`(shared)·클래스 상수(combat/constants.ts `ASSASSIN`·`CLERIC`·`MAGE`·`PALADIN`·`RANGER`·`INVINCIBLE`)를 import한다. 동결 파일은 import만 하고 바꾸지 않는다.
     - 머리 주석에 원본 위치 표(스펙 §1.1.1 요약)와 pure-report 원칙(`debuffEffects` 선례 — 부작용 없이 보고만)을 적는다.
-  - [ ] T1.7 — Implement server reject texts and the MPOISN flag constant
+  - [x] T1.7 — Implement server reject texts and the MPOISN flag constant
     - 새 `combat/turnCooldownSkillText.ts`(< 100): `TURN_COOLDOWN_SKILL_TEXT: Readonly<Record<TurnCooldownSkill, { classOnly: string; noCreature: string; notUndead?: string; unkillable: (male: boolean) => string }>>`. 항목 위에 `// command7.c:<줄>`·`// magic3.c:<줄>` 주석. 문구는 스펙 §1.1.1 표 그대로("포졸만이 혈도봉쇄를 사용할수 있습니다.", "자객만이 가능합니다.", "불제자와 무사만이 방혼술을 사용할수 있습니다.", "도술사만이 흡성대법을 사용할수 있습니다.", "그런 괴물은 존재하지 않습니다.", "죽은 괴물에게만 사용가능합니다.", MUNKIL 그/그녀 문구 넷).
     - `world/hexFlags.ts`에 `MPOISN = 16`(주석 `mtype.h:427`, 몬스터 비트 — 같은 번호의 PPOISN은 사람 비트) 추가.
     - 새 `combat/turnCooldownSkillText.test.ts`(< 400): 기술별 문구 리터럴 표(행마다 원본 줄), `unkillable(true)`는 "그", `unkillable(false)`는 "그녀", `MPOISN === 16`.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/combat/turnCooldownSkill` 가 exit 0이고 T1.2~T1.5·T1.7의 새 케이스가 통과한다
-  - [ ] 원본 줄 표 — `grep -cE "(command7|magic3)\.c:[0-9]+" packages/server/src/combat/turnCooldownSkill.test.ts packages/server/src/combat/turnCooldownSkill.rolls.test.ts packages/server/src/combat/turnCooldownSkill.spellRolls.test.ts packages/server/src/combat/turnCooldownSkillText.test.ts`의 합이 30 이상이다
-  - [ ] 경계 — 성공률 79/80/81, 혈도봉쇄 급소 chance 24/25, 방혼술 소멸 90/91, hp 1(혈도봉쇄 0·방혼술 1), hpmax 2(독살포 0), 흡성대법 레벨 1 → 180 케이스가 있다(Story 보고서에 케이스 이름 목록)
-  - [ ] 굴림 순서·개수 — 기술·갈래별 소비 개수(혈도봉쇄·독살포 실패 1, 성공 4 또는 T1.1 확인 결과, 방혼술 실패 1·성공 2, 흡성대법 1, 대상 hp < 1은 0)를 단언하는 케이스가 있다
-  - [ ] D6 독살포 원장 정정 행 — `grep -nE "D6" packages/server/src/combat/turnCooldownSkill.rolls.test.ts`가 1줄 이상이다
-  - [ ] D7 흡성대법 반동 MP 0·회복 상한 없음 케이스가 `turnCooldownSkill.spellRolls.test.ts`에 있다
-  - [ ] property — `grep -cE "fc\.(assert|property)" packages/server/src/combat/turnCooldownSkill.property.test.ts`가 6 이상이다
-  - [ ] `grep -nE "MPOISN = 16" packages/server/src/world/hexFlags.ts`가 1줄이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
-  - [ ] 줄 수 — `hexFlags.ts` ≤ B + 2, 새 파일 각각 400줄 미만(`turnCooldownSkill.ts` < 250, `turnCooldownSkillText.ts` < 100)
-  - [ ] Story 1 보고서에 B·`BASE_V`·병행 토픽 대조 표·iconv 확인 결과(흡성대법 레벨 주체, 처치 갈래 `return` 여부)가 있다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
-  - [ ] 공통 지침의 D14 행위 불변 명령이 exit 0이다
+  - [x] `pnpm --filter server exec vitest run src/combat/turnCooldownSkill` 가 exit 0이고 T1.2~T1.5·T1.7의 새 케이스가 통과한다
+  - [x] 원본 줄 표 — `grep -cE "(command7|magic3)\.c:[0-9]+" packages/server/src/combat/turnCooldownSkill.test.ts packages/server/src/combat/turnCooldownSkill.rolls.test.ts packages/server/src/combat/turnCooldownSkill.spellRolls.test.ts packages/server/src/combat/turnCooldownSkillText.test.ts`의 합이 30 이상이다
+  - [x] 경계 — 성공률 79/80/81, 혈도봉쇄 급소 chance 24/25, 방혼술 소멸 90/91, hp 1(혈도봉쇄 0·방혼술 1), hpmax 2(독살포 0), 흡성대법 레벨 1 → 180 케이스가 있다(Story 보고서에 케이스 이름 목록)
+  - [x] 굴림 순서·개수 — 기술·갈래별 소비 개수(혈도봉쇄·독살포 실패 1, 성공 4 또는 T1.1 확인 결과, 방혼술 실패 1·성공 2, 흡성대법 1, 대상 hp < 1은 0)를 단언하는 케이스가 있다
+  - [x] D6 독살포 원장 정정 행 — `grep -nE "D6" packages/server/src/combat/turnCooldownSkill.rolls.test.ts`가 1줄 이상이다
+  - [x] D7 흡성대법 반동 MP 0·회복 상한 없음 케이스가 `turnCooldownSkill.spellRolls.test.ts`에 있다
+  - [x] property — `grep -cE "fc\.(assert|property)" packages/server/src/combat/turnCooldownSkill.property.test.ts`가 6 이상이다
+  - [x] `grep -nE "MPOISN = 16" packages/server/src/world/hexFlags.ts`가 1줄이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
+  - [x] 줄 수 — `hexFlags.ts` ≤ B + 2, 새 파일 각각 400줄 미만(`turnCooldownSkill.ts` < 250, `turnCooldownSkillText.ts` < 100)
+  - [x] Story 1 보고서에 B·`BASE_V`·병행 토픽 대조 표·iconv 확인 결과(흡성대법 레벨 주체, 처치 갈래 `return` 여부)가 있다
+  - [x] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] 공통 지침의 D14 행위 불변 명령이 exit 0이다
+- **Done**: c08a50c2123afbf7ec11155d84de9813bb818f09
 - **Commit**: `feat(server): 대기 공유 기술 네 종의 순수 판정 규칙을 더한다`
   ```
   혈도봉쇄·독살포·방혼술·흡성대법의 허용 클래스·간격·성공률·굴림 순서·

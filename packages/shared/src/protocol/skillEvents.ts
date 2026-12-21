@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { containsForbiddenNameChars } from './chatText.js'
 import { occupantRefShape } from './occupantRef.js'
 import { meleeSkillSchema, selfBuffSkillSchema } from './skillCommands.js'
+import { turnCooldownSkillSchema } from './skillCommands.js'
 
 /**
  * 직업 기술 이벤트(class-self-buff-skills 스펙 §3.2·G6). events.ts가 상한에 가까워 accountEvents.ts
@@ -97,3 +98,53 @@ export const meleeSkillObservedEventSchema = z
     ...meleeOutcomeShape,
   })
   .refine(circleNeverKills, { message: CIRCLE_DIED_MESSAGE, path: ['died'] })
+
+/**
+ * 직업 대기 공유 기술(turn-cooldown-skills 스펙 §3.2·D2·D6) — 굴림까지 간 경우에만 나간다.
+ * - `skill:turnCooldownResult` — **본인에게** 1회. 대상은 몬스터뿐이다.
+ * - `skill:turnCooldownObserved` — 본인을 뺀 같은 방 플레이어에게 1건씩. 원문 "그의"가 고정이라 대명사
+ *   필드가 없다. 혈도봉쇄·독살포 방 문구에 수치가 있어 damage를 싣는다.
+ */
+const TURN_COOLDOWN_OUTCOMES = ['resisted', 'applied', 'damaged', 'destroyed', 'backlash'] as const
+export const turnCooldownOutcomeSchema = z.enum(TURN_COOLDOWN_OUTCOMES)
+
+/** 기술별 허용 갈래(§3.2 허용 표) — 혈도봉쇄·독살포 급소/피해, 방혼술 소멸, 흡성대법 언데드 반동. */
+const TURN_COOLDOWN_ALLOWED: Record<z.infer<typeof turnCooldownSkillSchema>, readonly string[]> = {
+  magic_stop: ['resisted', 'applied', 'damaged'],
+  poison_mon: ['resisted', 'applied', 'damaged'],
+  turn: ['resisted', 'damaged', 'destroyed'],
+  absorb: ['resisted', 'damaged', 'backlash'],
+}
+
+const turnCooldownShape = {
+  skill: turnCooldownSkillSchema,
+  target: z.strictObject({ instanceId: z.string().min(1), name: z.string().min(1) }),
+  outcome: turnCooldownOutcomeSchema,
+  damage: meleeDamageSchema,
+  died: z.boolean(),
+}
+type TurnCooldownFields = z.infer<z.ZodObject<typeof turnCooldownShape>>
+
+/**
+ * refine 3종 — 기술별 허용 집합, `damage > 0`은 damaged뿐(방혼술 소멸은 0, D6), died는 damaged·
+ * destroyed에서만 true이고 destroyed면 항상 true다.
+ */
+const refineTurnCooldown = <S extends z.ZodType<TurnCooldownFields>>(schema: S) =>
+  schema
+    .refine((e) => TURN_COOLDOWN_ALLOWED[e.skill].includes(e.outcome), { path: ['outcome'] })
+    .refine((e) => e.damage === 0 || e.outcome === 'damaged', { path: ['damage'] })
+    .refine((e) => (e.outcome === 'destroyed' ? e.died : !e.died || e.outcome === 'damaged'), {
+      path: ['died'],
+    })
+
+export const turnCooldownSkillResultEventSchema = refineTurnCooldown(
+  z.strictObject({ type: z.literal('skill:turnCooldownResult'), ...turnCooldownShape }),
+)
+
+export const turnCooldownSkillObservedEventSchema = refineTurnCooldown(
+  z.strictObject({
+    type: z.literal('skill:turnCooldownObserved'),
+    actor: actorSchema,
+    ...turnCooldownShape,
+  }),
+)
