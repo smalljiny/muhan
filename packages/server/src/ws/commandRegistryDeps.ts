@@ -2,9 +2,13 @@ import type { LiveWorldBinding } from './liveWorldBinding.js'
 import type { LiveWorldWiring } from './liveWorldWiring.js'
 import { assembleItemUseDeps } from './itemUseDeps.js'
 import { assembleDoorDeps } from './doorDeps.js'
+import { assembleGiveDeps } from './giveDeps.js'
 import { assembleShopDeps } from './shopDeps.js'
 import { assembleBankDeps, type BankWiringInputs } from './bankDeps.js'
 import { assembleMerchantDeps } from './merchantDeps.js'
+import { assembleIncinerateDeps } from './incinerateDeps.js'
+import { assembleForgeDeps } from './forgeDeps.js'
+import { assembleRenameRememberDeps } from './renameRememberDeps.js'
 import { assembleTeachDeps } from './teachDeps.js'
 import { assembleSocialChatDeps } from './chatChannelDeps.js'
 import { noConnection, type ResolveConnection } from './chatSessionState.js'
@@ -14,6 +18,8 @@ import { createMoveDeps } from './moveWiring.js'
 import { assemblePrepareDeps, assemblePushDeps, assembleRecallDeps } from './movementCommandDeps.js'
 import { assembleQuitDeps, assembleSaveDeps } from './accountCommandDeps.js'
 import { assembleSelfBuffDeps } from './selfBuffDeps.js'
+import { assembleSearchTrackDeps } from './searchTrackDeps.js'
+import { assemblePeekStealDeps } from './peekStealDeps.js'
 import { assembleMailDeps } from './mailDeps.js'
 import { assembleBoardDeps } from './boardDeps.js'
 import { createWorldAnnouncer } from './worldNotice.js'
@@ -81,6 +87,7 @@ export function buildGameCommandDeps(
     social: assembleSocialChatDeps(wiring.castDeps, resolveConnection),
     move: createMoveDeps(wiring.moveDeps, wiring.attackDeps),
     train: { ...wiring.trainDeps, announce: createWorldAnnouncer(wiring.castDeps) },
+    classChange: wiring.trainDeps,
     study: wiring.studyDeps,
     teach: assembleTeachDeps(wiring.castDeps),
     attack: wiring.attackDeps,
@@ -94,11 +101,15 @@ export function buildGameCommandDeps(
       wiring.readCooldowns,
     ),
     door: assembleDoorDeps(wiring.castDeps, wiring.itemDeps, wiring.pickCooldowns),
+    give: assembleGiveDeps(wiring.castDeps, wiring.itemDeps),
     shop: assembleShopDeps(wiring.castDeps, wiring.itemDeps, wiring.resolveRoomById),
     ...(bankInputs === undefined
       ? {}
       : { bank: assembleBankDeps(wiring.castDeps, wiring.itemDeps, bankInputs) }),
     merchant: assembleMerchantDeps(wiring.castDeps, wiring.itemDeps, wiring.objectTemplates),
+    incinerate: assembleIncinerateDeps(wiring.castDeps, wiring.itemDeps),
+    forge: assembleForgeDeps(wiring.castDeps, wiring.itemDeps, wiring.objectTemplates),
+    renameRemember: assembleRenameRememberDeps(wiring.itemDeps),
     info: assembleInfoDeps(
       wiring.castDeps,
       wiring.moveDeps.tryMoveDeps.currentHour,
@@ -109,6 +120,8 @@ export function buildGameCommandDeps(
     inventory: wiring.inventoryDeps,
     flee: wiring.fleeDeps,
     hide: wiring.hideDeps,
+    searchTrack: assembleSearchTrackDeps(wiring.castDeps),
+    peekSteal: assemblePeekStealDeps(wiring.castDeps, wiring.itemDeps),
     upDmg: wiring.upDmgDeps,
     selfBuff: assembleSelfBuffDeps(wiring.upDmgDeps),
     meleeSkill: wiring.attackDeps,

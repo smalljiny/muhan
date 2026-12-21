@@ -1,5 +1,8 @@
 import { z } from 'zod'
 import { roomViewSchema } from './roomView.js'
+import { healthResultSchema, infoSheetResultSchema } from './infoSheetEvents.js'
+import { appraiseResultSchema } from './appraiseEvents.js'
+import { helpResultSchema, welcomeResultSchema } from './helpDocs.js'
 
 /**
  * 정보 명령 결과 이벤트(info-compare-status-time 스펙 §3.3, 누구·사용자검색은 info-who-list 스펙 §3.3). events.ts가 상한에 가까워 merchantEvents.ts
@@ -11,6 +14,8 @@ import { roomViewSchema } from './roomView.js'
  *
  * - 봐(look) 결과 → `info:result{action:'look'}` — kind(room·item·creature)로 다시 가르는 중첩 판별
  *   유니온이다(info-look-target 계획 P1). 생물을 보면 같은 방 다른 점유자에게 `info:observed`가 간다(P2).
+ * - 건강(health)·정보(info) 결과 스키마는 `infoSheetEvents.ts`에 있고 여기서 유니온에 등록한다.
+ * - 도움말(help)·환영(welcome) 결과 스키마는 `helpDocs.ts`에 있고 여기서 유니온에 등록한다.
  *
  * 상태 이벤트라 correlationId를 싣지 않는다 — 거부만 error가 상관 키를 반향한다.
  */
@@ -185,11 +190,16 @@ const whoisResultSchema = z.strictObject({
 
 export const infoResultEventSchema = z.discriminatedUnion('action', [
   compareResultSchema,
+  appraiseResultSchema,
   statusResultSchema,
   timeResultSchema,
   lookResultSchema,
   whoResultSchema,
   whoisResultSchema,
+  healthResultSchema,
+  infoSheetResultSchema,
+  helpResultSchema,
+  welcomeResultSchema,
 ])
 
 /**

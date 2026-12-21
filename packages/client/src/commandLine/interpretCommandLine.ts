@@ -17,18 +17,25 @@ import {
 import { interpretCoreVerbCommand } from './interpretCoreVerbCommand.js'
 import { interpretDoorCommand } from './interpretDoorCommand.js'
 import { interpretEquipCommand } from './interpretEquipCommand.js'
+import { interpretGiveCommand } from './interpretGiveCommand.js'
 import { interpretInfoCommand } from './interpretInfoCommand.js'
+import { interpretHelpCommand } from './interpretHelpCommand.js'
 import { interpretItemCommand } from './interpretItemCommand.js'
+import { interpretIncinerateCommand } from './interpretIncinerateCommand.js'
+import { interpretForgeCommand } from './interpretForgeCommand.js'
 import { interpretItemUseCommand } from './interpretItemUseCommand.js'
 import { interpretMailCommand } from './interpretMailCommand.js'
 import { interpretBoardCommand } from './interpretBoardCommand.js'
 import { interpretMeleeSkillCommand } from './interpretMeleeSkillCommand.js'
 import { interpretTurnCooldownSkillCommand } from './interpretTurnCooldownSkillCommand.js'
+import { interpretSearchTrackCommand } from './interpretSearchTrackCommand.js'
+import { interpretPeekStealCommand } from './interpretPeekStealCommand.js'
 import { interpretMerchantCommand } from './interpretMerchantCommand.js'
 import { interpretMovementCommand } from './interpretMovementCommand.js'
 import { interpretShopCommand } from './interpretShopCommand.js'
 import { interpretSkillCommand } from './interpretSkillCommand.js'
 import { interpretTeachCommand } from './interpretTeachCommand.js'
+import * as renameRemember from './interpretRenameRememberCommand.js'
 import { interpretSocialVerb } from './interpretSocialAction.js'
 import { resolveVerbEntry } from './resolveVerb.js'
 import { isSpeech, tokenizeCommandLine, type ParsedCommandLine } from './tokenizeCommandLine.js'
@@ -40,11 +47,15 @@ type CommandLineHandler = (parsed: ParsedCommandLine) => CommandLineInterpretati
 const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, CommandLineHandler>([
   ['get', (parsed) => interpretItemCommand('get', parsed)],
   ['drop', (parsed) => interpretItemCommand('drop', parsed)],
+  ['give', interpretGiveCommand],
   ['wear', (parsed) => interpretEquipCommand('wear', parsed)],
   ['remove_obj', (parsed) => interpretEquipCommand('remove_obj', parsed)],
   ['ready', (parsed) => interpretEquipCommand('ready', parsed)],
   ['hold', (parsed) => interpretEquipCommand('hold', parsed)],
   ['equipment', (parsed) => interpretEquipCommand('equipment', parsed)],
+  ['burn', interpretIncinerateCommand],
+  ['forge', () => interpretForgeCommand('forge')],
+  ['newforge', () => interpretForgeCommand('newforge')],
   ['drink', (parsed) => interpretItemUseCommand('drink', parsed)],
   ['readscroll', (parsed) => interpretItemUseCommand('readscroll', parsed)],
   ['zap', (parsed) => interpretItemUseCommand('zap', parsed)],
@@ -63,11 +74,16 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['selection', (parsed) => interpretMerchantCommand('selection', parsed)],
   ['purchase', (parsed) => interpretMerchantCommand('purchase', parsed)],
   ['obj_compare', (parsed) => interpretInfoCommand('obj_compare', parsed)],
+  ['info_obj', (parsed) => interpretInfoCommand('info_obj', parsed)],
   ['enemy_status', (parsed) => interpretInfoCommand('enemy_status', parsed)],
   ['prt_time', (parsed) => interpretInfoCommand('prt_time', parsed)],
   ['look', (parsed) => interpretInfoCommand('look', parsed)],
   ['who', (parsed) => interpretInfoCommand('who', parsed)],
   ['whois', (parsed) => interpretInfoCommand('whois', parsed)],
+  ['health', (parsed) => interpretInfoCommand('health', parsed)],
+  ['info', (parsed) => interpretInfoCommand('info', parsed)],
+  ['help', (parsed) => interpretHelpCommand('help', parsed)],
+  ['welcome', (parsed) => interpretHelpCommand('welcome', parsed)],
   ['bank', (parsed) => interpretBankCommand('bank', parsed)],
   ['deposit', (parsed) => interpretBankCommand('deposit', parsed)],
   ['withdraw', (parsed) => interpretBankCommand('withdraw', parsed)],
@@ -95,8 +111,13 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['cast', (parsed) => interpretCoreVerbCommand('cast', parsed)],
   ['study', (parsed) => interpretCoreVerbCommand('study', parsed)],
   ['train', (parsed) => interpretCoreVerbCommand('train', parsed)],
+  ['change_class', (parsed) => interpretCoreVerbCommand('change_class', parsed)],
   ['flee', (parsed) => interpretCoreVerbCommand('flee', parsed)],
   ['hide', (parsed) => interpretCoreVerbCommand('hide', parsed)],
+  ['search', (parsed) => interpretSearchTrackCommand('search', parsed)],
+  ['track', (parsed) => interpretSearchTrackCommand('track', parsed)],
+  ['peek', (parsed) => interpretPeekStealCommand('peek', parsed)],
+  ['steal', (parsed) => interpretPeekStealCommand('steal', parsed)],
   ['up_dmg', (parsed) => interpretCoreVerbCommand('up_dmg', parsed)],
   ['inventory', (parsed) => interpretCoreVerbCommand('inventory', parsed)],
   ['quit', (parsed) => interpretAccountCommand('quit', parsed)],
@@ -112,6 +133,7 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['look_board', (parsed) => interpretBoardCommand('look_board', parsed)],
   ['writeboard', (parsed) => interpretBoardCommand('writeboard', parsed)],
   ['del_board', (parsed) => interpretBoardCommand('del_board', parsed)],
+  ['moon_set', renameRemember.interpretRememberCommand],
 ])
 
 const PASSTHROUGH: CommandLineInterpretation = { kind: 'passthrough' }
@@ -138,6 +160,7 @@ export function interpretCommandLine(line: string): CommandLineInterpretation {
     return interpretSayCommand(isSpeech(line) ? line.trim() : chatHeadOf(line))
   if (entry?.handler === 'action') return interpretSocialVerb(entry.verb, parsed, chatHeadOf(line))
   if (handlerName === 'ply_aliases') return interpretAliasCommand(parsed, chatHeadOf(line))
+  if (handlerName === 'chg_name') return renameRemember.interpretRenameCommand(parsed, line)
   if (isChatHandler(handlerName)) return interpretChatCommand(handlerName, chatHeadOf(line))
   const handler = handlerName === null ? undefined : HANDLERS.get(handlerName)
   return handler ? handler(parsed) : PASSTHROUGH

@@ -26,6 +26,7 @@ describe('assembleInfoDeps', () => {
     const deps = assembleInfoDeps(wiring.castDeps, currentHour, resolveRoomById, wallClockMs)
 
     expect(deps.liveRegistry).toBe(wiring.castDeps.liveRegistry)
+    expect(deps.combatRegistry).toBe(wiring.castDeps.combatRegistry)
     expect(deps.resolveRoom).toBe(wiring.castDeps.resolveRoom)
     expect(deps.resolveRoomCreature).toBe(wiring.castDeps.resolveRoomCreature)
     expect(deps.now).toBe(wiring.castDeps.now)
@@ -56,6 +57,7 @@ describe('assembleInfoDeps', () => {
     expect(Object.keys(deps).sort()).toEqual(
       [
         'liveRegistry',
+        'combatRegistry',
         'resolveRoom',
         'resolveRoomCreature',
         'now',

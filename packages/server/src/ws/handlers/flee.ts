@@ -13,6 +13,7 @@ import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import { relocateOccupant, type TryMoveBaseDeps } from '../../world/tryMove.js'
 import { checkFleeArrival, selectFleeExit } from '../../world/flee.js'
+import { recordTrack } from '../../world/searchTrack.js'
 import { projectRoomView, type RoomViewSources } from '../../world/roomView.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { clearPrepareOnArrival } from '../../character/trapPrepare.js'
@@ -206,6 +207,7 @@ export function runFlee(deps: FleeHandlerDeps, characterId: string, now: number)
   //     엔트리로 폴백한다. 이후 반영(`persistChange`)은 레지스트리를 재조회하므로 해제된 문서 위에 쓴다.
   const { exit } = selection
   const current = (deps.releaseStealth(characterId) ?? live).character
+  recordTrack(sourceRoom, exit.name)
   const expLost = paladinFleePenalty(current.class, current.level, current.experience)
   const target = deps.tryMoveDeps.resolveRoom(exit.targetRoomId)
   const arrival = checkFleeArrival(target, current.level)
@@ -233,7 +235,7 @@ export function runFlee(deps: FleeHandlerDeps, characterId: string, now: number)
  *   7. 팔라딘 level>20 경험치 손실 — `paladinFleePenalty`. `lower_prof`는 생략한다(D5).
  *   8. 대상 방 레벨(command7.c:117)·정원(:125) — `checkFleeArrival`. dangling도 되돌아옴이다(D16).
  *      손실은 되돌아와도 유지되고, 잃었을 때만 반영·마킹·stats를 낸다.
- *   9. 방 이동 — `relocateOccupant`(이동과 공유하는 재배치). 방 추적(RPTRAK)은 기록하지 않는다(D8).
+ *   9. 방 이동 — `relocateOccupant`(이동과 공유하는 재배치). 흔적은 은신 해제 뒤·도착 판정 앞에서 기록한다(:102-103).
  *      도착 후 함정 발동(`check_traps`, :131)은 이동 경로와 마찬가지로 이식하지 않았고, 그 가운데 경계(PPREPA)
  *      해제만 반영 문서에 옮긴다(D8 — 도착 방 trap 0·1~7이면 끈다, 되돌아옴은 유지).
  *   후보 필터는 원본 루프의 조건(닫힘·등반·무소지·성별·비행·투명·비밀·NOSEE·시간·경비)을 모두 적용한다.

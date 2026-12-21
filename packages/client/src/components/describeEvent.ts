@@ -153,16 +153,23 @@ import {
 import { describeBuffCast, describeBuffObserved, describeBuffReceived } from './buffMessages'
 import { describeChatEvent } from './describeChatEvent'
 import { describeAccountEvent } from './describeAccountEvent'
+import { describeClassChangeEvent } from './describeClassChangeEvent'
 import { describeAliasEvent } from './describeAliasEvent'
 import { describeBankEvent } from './describeBankEvent'
 import { describeDoorEvent } from './describeDoorEvent'
 import { describeEquipEvent } from './describeEquipEvent'
+import { describeIncinerateEvent } from './describeIncinerateEvent'
+import { describeForgeEvent } from './describeForgeEvent'
+import { describeRenameRememberEvent } from './describeRenameRememberEvent'
 import { describeInfoEvent } from './describeInfoEvent'
 import { describeItemEvent } from './describeItemEvent'
+import { describeGiveEvent } from './describeGiveEvent'
 import { describeMailEvent } from './describeMailEvent'
 import { describeBoardEvent } from './describeBoardEvent'
 import { describeMerchantEvent } from './describeMerchantEvent'
 import { describeMovementEvent } from './describeMovementEvent'
+import { describeSearchTrackEvent } from './describeSearchTrackEvent'
+import { describePeekStealEvent } from './describePeekStealEvent'
 import { describePvpEvent } from './describePvpEvent'
 import { describePvpMagicEvent } from './describePvpMagicEvent'
 import { describeShopEvent } from './describeShopEvent'
@@ -237,14 +244,24 @@ export function describeEvent(
   if (event.type === 'progress:trained') {
     return describeProgressTrained(event)
   }
+  const classChangeText = describeClassChangeEvent(event)
+  if (classChangeText !== undefined) return classChangeText
   const combatEventText = describeCombatEvent(event, selfCharacterId)
   if (combatEventText !== undefined) return combatEventText
   const itemUseText = describeItemUseEvent(event)
   if (itemUseText !== undefined) return itemUseText
   const itemText = describeItemEvent(event)
   if (itemText !== undefined) return itemText
+  const giveText = describeGiveEvent(event)
+  if (giveText !== undefined) return giveText
   const equipText = describeEquipEvent(event)
   if (equipText !== undefined) return equipText
+  const incinerateText = describeIncinerateEvent(event)
+  if (incinerateText !== undefined) return incinerateText
+  const forgeText = describeForgeEvent(event)
+  if (forgeText !== undefined) return forgeText
+  const renameRememberText = describeRenameRememberEvent(event)
+  if (renameRememberText !== undefined) return renameRememberText
   const doorText = describeDoorEvent(event)
   if (doorText !== undefined) return doorText
   const shopText = describeShopEvent(event)
@@ -259,6 +276,10 @@ export function describeEvent(
   if (bankText !== undefined) return bankText
   const movementText = describeMovementEvent(event)
   if (movementText !== undefined) return movementText
+  const searchTrackText = describeSearchTrackEvent(event)
+  if (searchTrackText !== undefined) return searchTrackText
+  const peekStealText = describePeekStealEvent(event)
+  if (peekStealText !== undefined) return peekStealText
   const mailText = describeMailEvent(event)
   if (mailText !== undefined) return mailText
   const boardText = describeBoardEvent(event)

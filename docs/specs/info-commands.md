@@ -1,37 +1,44 @@
-# 정보 명령 (비교·상태·시간·봐·누구·사용자검색)
+# 정보 명령 (비교·상태·시간·봐·누구·사용자검색·건강·정보)
 
-> 원본 정보 명령 가운데 한두 줄 텍스트로 답하는 `비교`(obj_compare)·`상태`(enemy_status)·`시간`(prt_time)을 라이브 세션에 연결한다. 명령 계약, 명령별 판정 순서와 원문 거부 문구, 판정 식, 웹 클라이언트 입력·표시를 다룬다(#202 첫 하위 토픽). 둘째 하위 토픽이 `봐`(look)를 §봐로, 셋째 하위 토픽이 접속자 목록 `누구`(who)와 접속자 한 명 상세 `사용자검색`(whois)을 명령별 절로 더했다.
+> 원본 정보 명령 가운데 한두 줄 텍스트로 답하는 `비교`(obj_compare)·`상태`(enemy_status)·`시간`(prt_time)을 라이브 세션에 연결한다. 명령 계약, 명령별 판정 순서와 원문 거부 문구, 판정 식, 웹 클라이언트 입력·표시를 다룬다(#202 첫 하위 토픽). 둘째 하위 토픽이 `봐`(look)를 §봐로, 셋째 하위 토픽이 접속자 목록 `누구`(who)와 접속자 한 명 상세 `사용자검색`(whois)을 명령별 절로 더했다. #349가 자기 상태 화면 `건강`·`점수`(health)와 `정보`(info)를 더했다.
 
 ## 개요
 
-여섯 명령 모두 부수효과가 없는 조회다. 성공하면 행위자 본인에게 `info:result` 1건을 보내고, 거부하면 `error{rule_rejected, 원문}`으로 답한다. 관찰 통지는 봐가 생물을 볼 때만 있다(`info:observed`, §봐).
+여덟 명령 모두 부수효과가 없는 조회다. 성공하면 행위자 본인에게 `info:result` 1건을 보내고, 거부하면 `error{rule_rejected, 원문}`으로 답한다. 관찰 통지는 봐가 생물을 볼 때만 있다(`info:observed`, §봐).
 
 - 판정은 서버 순수 함수(`packages/server/src/info/`)가 맡고, 핸들러는 라이브 조회·리졸버 호출·이벤트 조립만 한다.
 - 문구는 클라이언트가 만든다. 서버는 판정 결과(최소 레벨·칸 수·색 단계·시각, 누구·사용자검색은 정수 코드)만 싣는다. 거부 문구만 서버가 원문으로 보낸다.
 - 명령은 `info:query` 하나에 `action`으로 가른다. 이후 정보 하위 토픽은 action만 늘린다(스펙 D3).
+- 감정(`info_obj`, #343)도 `info:query` action `appraise`로 실린다. 판정 순서·문구·와이어 상세는 [`item-burn-appraise.md`](item-burn-appraise.md)가 소유한다.
+- 도움말·환영(`help`·`welcome`, #347)도 `info:query` action `help`·`welcome`으로 실린다. 판정 순서·자원·와이어 상세는 [`help-welcome.md`](help-welcome.md)가 소유한다.
 
 ### 모듈
 
 | 파일 | 패키지 | 역할 |
 |---|---|---|
-| `protocol/commands.ts` | shared | `info:query` action 판별 유니온(compare·status·time·look·who·whois) |
+| `protocol/commands.ts` | shared | `info:query` action 판별 유니온(compare·status·time·look·who·whois·health·info) |
 | `protocol/infoEvents.ts` | shared | `info:result` 스키마(look은 kind 중첩 유니온), `info:observed`, `hpBarTierSchema` |
 | `protocol/roomView.ts` | shared | 공용 `roomViewShape`·`roomViewSchema` — `world:room`과 봐 방 결과가 같이 쓴다 |
 | `info/messages.ts` | server | 거부 원문 `INFO_MESSAGES` 아홉 개 |
 | `naming/characterLabels.ts` | shared | 직업·종족·칭호 표 `CLASS_LABELS`·`RACE_LABELS`·`LEVEL_TITLES`, `classLabel`·`raceLabel`·`levelTitle`. protocol 배럴에서 재노출 |
 | `info/whoList.ts` | server | 누구·사용자검색 순수 판정 — `isListedInWho`·`isFoundByWhois`·`isMarkedInWho`·`whoLayout`·`findWhoTarget` |
 | `info/compare.ts` | server | `judgeCompare` — 방어구·무기 판정(obj_compare) |
+| `info/appraise.ts`·`ws/handlers/infoAppraise.ts` | server | 감정(info_obj) 판정 `judgeAppraise`와 `runAppraise` 위임 — 상세는 [`item-burn-appraise.md`](item-burn-appraise.md) |
 | `info/enemyStatus.ts` | server | `computeHpBar` — 체력 막대 칸 수·색 단계(display_status) |
 | `info/lookMessages.ts` | server | 봐 거부 원문 `LOOK_MESSAGES` 다섯 개(계획 P6) |
 | `info/lookItem.ts` | server | `judgeLookItem` — 묘사·광채·내용물·무기 종류·내구도 |
 | `info/lookCreature.ts` | server | 부상·`consider`·거울·광채 판정 순수 함수 |
 | `ws/infoDeps.ts` | server | `InfoHandlerDeps`·`assembleInfoDeps`·`systemWallClockMs` |
-| `ws/handlers/infoCommand.ts` | server | `createInfoHandler` — 게이트 순서와 이벤트 조립, look은 `runLook`, who·whois는 `runWho`·`runWhois`에 위임 |
+| `ws/handlers/infoCommand.ts` | server | `createInfoHandler` — 게이트 순서와 이벤트 조립, look은 `runLook`, who·whois는 `runWho`·`runWhois`, health·info는 `runHealth`·`runInfoSheet`에 위임 |
 | `ws/handlers/infoLook.ts` | server | `runLook` — 봐 판정 순서·결과 조립·관찰 통지 |
 | `ws/handlers/infoWhoCommand.ts` | server | `runWho`·`runWhois` — 누구·사용자검색 응답 조립 |
+| `protocol/infoSheetEvents.ts` | shared | 건강·정보 결과 `healthResultSchema`·`infoSheetResultSchema`, 현재 주문 효과 열거 `activeEffectSchema`. 유니온 등록은 `infoEvents.ts` |
+| `info/statusSheet.ts` | server | 건강·정보 판정 — `HEALTH_MESSAGES`·`healthExpGauge`·`alignmentBand`·`activeEffectsFromFlags`·`knownSpellNames`·`statusMarkers`. 경험치 목표는 shared `neededExpForDisplay` |
+| `ws/handlers/infoSheetCommand.ts` | server | `runHealth`·`runInfoSheet`(값 수집)과 순수 조립 `buildHealthResult`·`buildInfoSheetResult` |
+| `components/describeStatusSheet.ts` | client | 건강·정보 결과의 원본 printf 형식 문구, 효과 라벨 `ACTIVE_EFFECT_LABELS` |
 | `commandLine/interpretInfoCommand.ts` | client | 입력란 문장 → `info:query` 또는 로컬 거부 |
 | `commandLine/interpretWhoCommand.ts` | client | 누구·사용자검색 입력 해석, `WHOIS_TARGET_MAX`(40) 로컬 거부 |
-| `components/describeInfoEvent.ts` | client | 결과 이벤트의 로그 문구, look·`info:observed`·who·whois는 위임 |
+| `components/describeInfoEvent.ts` | client | 결과 이벤트의 로그 문구, look·`info:observed`·who·whois·health·info는 위임 |
 | `components/describeLookEvent.ts` | client | 봐 결과와 관찰 통지의 원문 문구 |
 | `components/describeWhoEvent.ts` | client | 누구·사용자검색 결과의 원본 열 배치 문구 |
 | `components/legacyPad.ts` | client | EUC-KR 바이트 폭 `legacyWidth`·`padLegacy`, `%-N.Ns` 자르기 `truncLegacy` |
@@ -47,14 +54,20 @@
 
 ```
 info:query { action: 'compare', target: string(max 32), ordinal?: int(1..99), id?: string }
+info:query { action: 'appraise', target: string(max 32), ordinal?: int(1..99), id?: string }   // 빈 target 허용 (v58)
 info:query { action: 'status',  target: string(max 32), ordinal?: int(1..99), id?: string }
 info:query { action: 'time', id?: string }   // strict
 info:query { action: 'look',    target: string(max 32), ordinal?: int(1..99), id?: string }   // 빈 target = 인자 없는 봐
 info:query { action: 'who',   long: boolean, id?: string }   // strict
 info:query { action: 'whois', target: string(max 40), id?: string }   // strict, 빈 값 허용, 서수 없음
+info:query { action: 'health', id?: string }   // strict, 인자 없음 (v56)
+info:query { action: 'info', id?: string }     // strict, 인자 없음 (v56)
+info:query { action: 'help', topic: string(max 32), handler: string(1..32)|null, id?: string }   // strict, 상세는 help-welcome.md
+info:query { action: 'welcome', id?: string }  // strict, 인자 없음
 
 info:result { action: 'compare', item, kind: 'armor',  minLevel: int|null }
 info:result { action: 'compare', item, kind: 'weapon', minLevel: int|null, perClass: {fighter, assassinThief, paladinRanger, others}|null }
+info:result { action: 'appraise', item, shotscur, category, weaponClass|null, dice|null, armor|null, traits[≤6] }   // 상세는 item-burn-appraise.md
 info:result { action: 'status',  name, cells: int(0..15), tier: 'cyan'|'green'|'yellow'|'magenta'|'red' }
 info:result { action: 'time',    gameHour: int(0..23), realTimeMs: int(≥0) }
 info:result { action: 'look', kind: 'room',     view: RoomView }
@@ -63,6 +76,9 @@ info:result { action: 'look', kind: 'creature', subject, name, mirror, male, des
 info:observed { actor: string, mirror: bool, target: string|null }   // mirror면 target null, 아니면 null = 투명 대상(누군가)
 info:result { action: 'who',     layout: 'wide'|'compact', players: [{ name, marked: boolean, level: int≥1, class: int, race: int, familyId: int≥1|null }] }
 info:result { action: 'whois',   name, gender: 'male'|'female', level: int≥1, class: int, race: int }
+info:result { action: 'health', name, level, class, markers{hidden,poisoned,charmed,silenced,diseased}, hpCurrent, hpMax, mpCurrent, mpMax, defense, expLabel: 'goal'|'advance', expValue, gold, description }
+info:result { action: 'info', name, level, class, race, chaos, alignmentBand, stats[5], hp·mp, experience, expRemaining, gold, defense, weight, itemCount, weaponProficiency[5], realmProficiency[4], spells: string[≤56], effects[≤14] }
+info:result { action: 'help'|'welcome', lines: string[≤200] }   // 상세는 help-welcome.md
 ```
 
 - compare·status의 빈 `target`은 스키마가 받는다. 인자 생략은 서버가 원문으로 거부한다.
@@ -144,6 +160,41 @@ info:result { action: 'whois',   name, gender: 'male'|'female', level: int≥1, 
 - 3·4단계는 원본이 한 조건식으로 같은 문구를 내므로 순서가 결과에 영향이 없다(W8).
 - `gender`는 `character.gender === MALE`(1)이면 `male`, 그 밖(2·없음)은 `female`이다(원본 PMALES가 없으면 여, c5:531).
 
+### 건강·점수 (`health`, command4.c:30)
+
+| 순서 | 조건 | 결과 | 원문 위치 |
+|---|---|---|---|
+| 1 | 라이브·방 해석 실패 | `error{internal}` | — |
+| 2 | 행위자 실명(PBLIND, 합성 flags) | "당신은 눈이 멀어 있습니다!"(`HEALTH_MESSAGES.blind`) | c4:44 |
+| 3 | 그 밖 | `info:result{action:'health'}` — 아래 §건강·정보 값 표 | c4:50-106 |
+
+### 정보 (`info`, command4.c:234)
+
+실명 검사 없이 늘 `info:result{action:'info'}` 1건이다. 원본 `info`·`info_2` 두 화면을 결과 하나에 싣는다(H-D4). 두 명령 모두 상태를 바꾸지 않는다(마킹·rng·송신 없음).
+
+### 건강·정보 값 표
+
+`(건강)`·`(정보)` 표시가 없는 행은 두 결과에 같이 쓴다.
+
+| 필드 | 값 | 원본 |
+|---|---|---|
+| `name`·`level`·`class`·`race`·`gold` | `Character` 그대로 | c4:50·262-266 |
+| `markers` (건강) | 은신·중독·벙어리·질병은 합성 flags `PHIDDN`·`PPOISN`·`PSILNC`·`PDISEA`. 최면은 `combatRegistry`의 `charmedUntil`이 0이 아니고 `now` 이상(전투상태 없으면 false, H-D7) | c4:52-79 |
+| `hpMax`·`mpMax` | `resolveEffectiveHpMax/MpMax(character, now)`(잠력격발 +100) | c4:86·282 |
+| `defense` | `100 - computeAc(buildStatContext(live, flags))` | c4:92·288 |
+| `expLabel`·`expValue` (건강) | `healthExpGauge`: 초인(class 10) → `advance`, `max(0, experience − 100000000)` / 그 밖 → `goal`, `max(0, neededExpForDisplay(level) − experience)` | c4:80-102 |
+| `expRemaining` (정보) | `max(0, neededExpForDisplay(level) − experience)` — 초인도 같은 식 | c4:246-249·282-285 |
+| `description` (건강) | `''` — 묘사 영속 필드가 없다(H-D6) | c4:106 |
+| `chaos`·`alignmentBand` | `PCHAOS`, `alignmentBand(alignment)`: `< −100` evil, `< 101` neutral, 그 밖 good | c4:251-256·266 |
+| `stats` | 다섯 칸 `effectiveStatFromFlags`(자기 강화 기술 가산 포함) | c4:278-281 |
+| `weight`·`itemCount` | `carryState(live, flags).weightCarried`, 착용 수 + `purchaseInvCount(inventory)`(200 상한) | c4:258-260·288 |
+| `weaponProficiency` | 다섯 칸 `UNPERSISTED_PROFICIENCY`(0) — 숙련 영속 필드가 없다(H-D5) | c4:291-296 |
+| `realmProficiency` | `mprofic(class, realm, 1..4)`(땅·바람·불·물) | c4:298-302 |
+| `spells` | `knownSpellNames`: 주문번호 0-55 중 아는 `koreanName`을 EUC-KR 바이트 순으로 정렬(카탈로그 이름이 모두 완성형 음절이라 기본 정렬과 같다) | c4:336-352 |
+| `effects` | `activeEffectsFromFlags`: 14비트(`PBLESS`…`PSSHLD`)를 원본 순서로 거른 키 | c4:354-375 |
+
+`neededExpForDisplay(level)`(`shared/progression/expCurve.ts`)는 원본 `level < 128` 비교라 수련의 `neededExp`(`<=`, c7:590)와 레벨 128에서만 다르다(105,000,000 대 190,000,000).
+
 ## 판정
 
 ### 비교 판정 (`judgeCompare`)
@@ -208,7 +259,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 
 ### 입력 (`interpretInfoCommand`)
 
-동사 표(`oracleVerbTable.ts`)의 handler `obj_compare`·`enemy_status`·`prt_time`·`who`·`whois`가 `interpretCommandLine`의 HANDLERS로 이어진다. `who`·`whois`는 `interpretInfoCommand`가 `interpretWhoCommand`로 넘긴다.
+동사 표(`oracleVerbTable.ts`)의 handler `obj_compare`·`enemy_status`·`prt_time`·`look`·`who`·`whois`·`health`·`info`가 `interpretCommandLine`의 HANDLERS로 이어진다. `who`·`whois`는 `interpretInfoCommand`가 `interpretWhoCommand`로 넘긴다.
 
 - `<아이템> [n] 비교`·`<대상> [n] 상태`: 첫 인자만 대상으로 본다(32자로 자름, 서수 1은 생략). 인자가 없으면 `target: ''`을 보내 서버가 원문으로 거부하게 한다.
 - 서수가 와이어 범위(1~99) 밖이면 보내지 않고 로컬에서 거부한다(계획 P6) — 비교 "당신은 그런 것을 갖고 있지 않습니다.", 상태 "그런것은 여기에 없습니다.". 상태는 원본이 실명 검사를 먼저 하지만 로컬 거부는 그 단계를 건너뛴다(문 명령 R7과 같은 종류의 차이).
@@ -253,6 +304,23 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 - **사용자검색**(c5:527-536): 머리줄 `%-18s  %-4s [레벨] %-4s %-20s  %-10s`(사용자·성별·직업·칭호·종족), 구분선 `-`×76, 행 `{이름 %-18s}  {' 남'|' 여' %-4s} [ {레벨 %02d} ] {직업 %-4.4s} {칭호 %-20s}  {종족 %-10s}`. 나이 열은 없다(W4).
 
 원본 ANSI 색, 전쟁 중 패거리 줄(c5:489-491), 사용자 지정 칭호(`ply_titles`), 마지막 명령 열은 재현하지 않는다.
+
+### 문구 — 건강·정보 (`describeStatusSheet`)
+
+입력은 `건강`·`점수`→`{action:'health'}`, `정보`→`{action:'info'}`이고 인자·서수를 모두 버린다(원본 두 함수가 인자를 읽지 않는다, 로컬 거부 없음). 결과는 줄 배열을 `\n`으로 이은 한 행이다. 원문 printf의 공백·괄호를 그대로 두고 줄 끝 채움 공백을 지우지 않는다. 숫자·ASCII `%-Nd`·`%-Ns`는 `padEnd`, `%2d`는 `padStart`이고 한글 폭 지정은 정보의 직업 `%-20s` 하나라 그것만 `padLegacy`로 채운다. 칭호·직업·종족은 shared 카탈로그를 쓴다. ANSI 색은 없다.
+
+| 화면 | 줄 형식(원본 위치) |
+|---|---|
+| 건강 1 | `{name} : {칭호} (레벨 {level})` + 켜진 표지마다 ` *은신* `·` *중독* `·` *최면* `·` *벙어리* `·` *질병* `(c4:50-79) |
+| 건강 2-4 | ` [체  력] {hp/hpMax %-16s} [도  력] {mp/mpMax %-16s}[방어력]: {defense}`, ` [목표치\|향상치] {expValue %-16} [  돈  ] {gold}냥`, ` 당신은 {description}서 있습니다.`(c4:86-106) |
+| 정보 1-4 | `[이  름]`·`[칭  호]`, 빈 줄, `[레  벨] %-20d`·`[종  족]`, `[직  업] %-20s`·`[성  향] {악\|선} {alstr}`(`alstr`는 앞 공백, good은 끝 공백까지 원문, c4:262-268) |
+| 정보 5-12 | 빈 줄(접속시간 줄 대신), 능력치 두 줄(`%-2d`), 빈 줄, 체력·경험치/도력·돈/방어력·소지품 무게 세 줄(`%-5d`·`%-7lu`), 빈 줄(c4:276-289) |
+| 정보 13-19 | `## 무기사용능력 ##`, 빈 줄, 숙련 두 줄(`%2d%%`), 빈 줄, `## 주 술  계 열 ##:`, 주술 한 줄(c4:291-302) |
+| 정보 20-23 | 빈 줄(프롬프트 대신), `주문: a, b.`, `당신의 현주문: a, b.`(빈 목록은 `없음.`), `당신은 현재 달성한 임무가 없습니다.`(c4:336-379) |
+
+효과 라벨은 원문(c4:355-368) 순서·문구이고 `은둔감지`·`주문감지`는 카탈로그 이름과 다르다.
+
+원본과의 차이: 페이지 넘김 프롬프트(c4:305)·중단 경로와 접속시간 줄(c4:270-276)이 없다(H-D4·H-D5). 임무 줄은 늘 0 갈래, 무기 숙련은 늘 0%, 묘사는 빈 문자열(`당신은 서 있습니다.`), 칭호는 늘 직업·레벨 칭호다. 최면은 전투상태라 재접속하면 꺼진다.
 
 ### 이벤트 로그 (`EventLog`)
 
@@ -309,9 +377,24 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 
 봐 비범위: 누구·사용자검색, 지도 두루마리 파일, 방 목록의 몬스터 교전 줄, `(xN)` 묶음과 방 목록 묘사 문장, 묘사 설정 명령.
 
+건강·정보(#349) 결정:
+
+| ID | 결정 | 근거 |
+|---|---|---|
+| H-D1 와이어 | `info:query` action `health`·`info`(strict, `id?`만)와 `info:result` 결과 둘. `PROTOCOL_VERSION` 56(병합 직전 develop 55 + 1, develop이 앞서면 develop + 1로 다시 매긴다) | D3 확장 규칙. 판별 union variant 추가로 구버전이 거부한다 |
+| H-D2 문구 위치 | 서버는 값만, 판정 식(경험치 목표·성향 구간·효과 목록·주문 정렬·최면 만료)은 서버 순수 함수, 줄은 클라이언트 | W7 선례 |
+| H-D3 주문 목록 | 서버가 EUC-KR 바이트 순으로 정렬한 이름 배열 | 정렬이 원본 판정(`qsort strcmp`)이고 주문 카탈로그는 protocol 배럴 밖이다 |
+| H-D4 페이지 넘김 | 결과 1건을 로그 한 행으로, 프롬프트 줄과 `.` 중단 경로 없음 | 웹 로그는 스크롤된다. 엔터 대기 상태를 만들지 않는다 |
+| H-D5 스키마에 없는 값 | 캐릭터 스키마 불변. 무기 숙련은 전투와 같은 0, 접속시간 줄은 그리지 않고 임무 줄은 0 갈래 고정 | 출처가 없는 값을 지어내지 않는다(W4 선례). 체계가 생기면 필드·번호를 더한다 |
+| H-D6 묘사 | 건강 결과에 `description`을 두고 `''`를 싣는다 | 묘사 영속 필드·명령(#346)이 번호 없이 서버만 바꾼다. 봐 L-D4와 같은 상태다 |
+| H-D7 최면 출처 | `InfoHandlerDeps.combatRegistry`(시전 deps 같은 인스턴스)의 `charmedUntil` | 플레이어 매혹은 합성 flags가 아니라 전투상태에 있다. 만료 규칙은 `isPlayerCharmRefused`와 같다 |
+| H-D8 값 출처·목표치 식 | 최대치·방어력·무게·개수·능력치·주술 숙련은 기존 모듈을 재사용하고 새 식은 `neededExpForDisplay`(`<`)·`alignmentBand`·`healthExpGauge`뿐 | 상태 패널·전투와 같은 수가 나와야 한다. 원본 health·info와 수련의 비교가 달라 함수를 따로 둔다 |
+| H-D9 실명 원문 위치 | `info/statusSheet.ts`의 `HEALTH_MESSAGES` | `info/messages.ts`는 병행 토픽 충돌 지점이다(L-P6) |
+
 ## 관련 문서
 
-- [`transport-protocol.md`](transport-protocol.md) — `info:query`·`info:result`·`info:observed` 계약, `PROTOCOL_VERSION` 39
+- [`transport-protocol.md`](transport-protocol.md) — `info:query`·`info:result`·`info:observed` 계약, `PROTOCOL_VERSION` 56
+- [`help-welcome.md`](help-welcome.md) — 도움말·환영(`info:query` action `help`·`welcome`) 판정·자원·와이어
 - [`world-view.md`](world-view.md) — `RoomView`·몬스터 목록 표시 규칙
 - [`door-commands.md`](door-commands.md) — 빈 인자·로컬 거부 선례
 - [`shop-commands.md`](shop-commands.md) — action 판별 명령·pre-wrap 행 선례

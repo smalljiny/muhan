@@ -77,6 +77,18 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'world:presence': false,
   'world:hid': false,
   'world:hideObserved': false,
+  // 검색·추적 본인 결과·관찰자 통지 — 비전투 탐색이라 이벤트 로그에 남는다(world:hid 선례, #344).
+  'world:searched': false,
+  'world:searchObserved': false,
+  'world:tracked': false,
+  'world:trackObserved': false,
+  // 엿봐·훔쳐 본인 결과·대상 통지·관찰자 통지 — 비전투 도둑 기술이라 이벤트 로그에 남는다(world:hid 선례, #344).
+  'world:peeked': false,
+  'world:peekNoticed': false,
+  'world:peekObserved': false,
+  'world:stole': false,
+  'world:stealNoticed': false,
+  'world:stealObserved': false,
   'world:doorResult': false,
   'world:doorObserved': false,
   'world:fell': false,
@@ -113,6 +125,9 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'progress:taught': false,
   'progress:learned': false,
   'progress:teachObserved': false,
+  // 직업전환 확인 질문·결과 — 비전투 성장 문구다(progress:trained 선례).
+  'progress:classChangeComposing': false,
+  'progress:classChanged': false,
   'item:gotGold': false,
   'item:observed': false,
   'item:got': false,
@@ -129,9 +144,25 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'item:equipped': false,
   'item:unequipped': false,
   'item:burned': false,
+  // 태워·소각(item-burn-appraise) — 본인 결과·관찰자 통지 모두 비전투 물건 조작이다.
+  'item:incinerated': false,
+  'item:incinerateObserved': false,
+  // 대장간(smithy-forge-commands) — 허락·결과·관찰 모두 비전투 물건 제작 문구다.
+  'forge:composing': false,
+  'forge:made': false,
+  'forge:observed': false,
+  // 명명·기억(item-rename-stone-memory) — 결과·관찰 모두 비전투 물건 새김 문구다.
+  'item:renamed': false,
+  'item:renameObserved': false,
+  'item:remembered': false,
+  'item:rememberObserved': false,
   'item:bounced': false,
   // 아이템 사용 소비 결과(v28, #205) — 주문 효과는 magic:cast로 따로 오고, 소비 문구는 비전투 본인 조작 결과다.
   'item:consumed': false,
+  // 줘 결과·받음·관찰(v57, item-give-command) — 비전투 물건·금화 주고받기 문구다.
+  'item:given': false,
+  'item:received': false,
+  'item:giveObserved': false,
   // 스탯 스냅샷은 스탯 패널이 그린다(로그 줄 없음).
   'character:stats': false,
   // 본인 설정 목록·해제 결과 — 비전투 본인 조작 결과라 이벤트 로그에 남는다(world:hid 선례, #198).

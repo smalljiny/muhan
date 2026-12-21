@@ -10,8 +10,11 @@ import type { ActorContext } from '../actorContext.js'
 import type { InfoHandlerDeps } from '../infoDeps.js'
 import { resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
 import { runLook } from './infoLook.js'
+import { runAppraise } from './infoAppraise.js'
 import { ruleRejected } from './itemUseCommon.js'
+import { runHealth, runInfoSheet } from './infoSheetCommand.js'
 import { runWho, runWhois } from './infoWhoCommand.js'
+import { runHelp, runWelcome } from './infoHelp.js'
 
 /**
  * info:query 핸들러 — 정보 명령 비교(compare, command12.c:20)·상태(status, command8.c:1339)·시간(time,
@@ -27,6 +30,11 @@ import { runWho, runWhois } from './infoWhoCommand.js'
  *   5. 봐: 원본 `look`(command2.c:34) 판정 순서를 `runLook`(`infoLook.ts`)에 위임한다.
  *   6. 누구: `infoWhoCommand.runWho`에 위임 — 실명 → 라이브 레지스트리 전체를 진입 순으로 가시성 거르기.
  *   7. 사용자검색: `infoWhoCommand.runWhois`에 위임 — 빈 인자 → 이름 찾기 → 가시성 → 한 명 상세.
+ *   8. 건강: `infoSheetCommand.runHealth`에 위임 — 실명 → 유효 최대치·방어력·상태 표지·경험치 게이지.
+ *   9. 정보: `infoSheetCommand.runInfoSheet`에 위임 — 실명 검사 없이 능력치·무게·개수·숙련·주문·효과.
+ *  10. 감정: `infoAppraise.runAppraise`에 위임 — 직업(인자보다 먼저) → 인자 없음 → 미착용 소지품 → 값 판정.
+ *  11. 도움말·환영: `infoHelp.runHelp`·`runWelcome`에 위임 — 자원 로드(실패면 `error{internal}`) → 문서 한 편
+ *      또는 원문 거부(help-welcome-commands 스펙 §3.4).
  *
  * 거부는 `error{rule_rejected, INFO_MESSAGES 원문}`이고 명령 `id`를 반향한다(계획 P7). 성공은 본인에게
  * `info:result` 1건이며 상관 키를 싣지 않는다.
@@ -122,6 +130,8 @@ export function createInfoHandler(
     switch (command.action) {
       case 'compare':
         return runCompare(scene, command)
+      case 'appraise':
+        return runAppraise(scene, command)
       case 'status':
         return runStatus(scene, command)
       case 'time':
@@ -132,6 +142,14 @@ export function createInfoHandler(
         return runWho(deps, scope.live, now, command)
       case 'whois':
         return runWhois(deps, scope.live, now, command)
+      case 'health':
+        return runHealth(deps, scope.live, now, command)
+      case 'info':
+        return runInfoSheet(deps, scope.live, now, command)
+      case 'help':
+        return runHelp(deps, command)
+      case 'welcome':
+        return runWelcome(deps, command)
     }
   }
 }

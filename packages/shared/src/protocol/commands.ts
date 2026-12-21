@@ -13,12 +13,19 @@ import { chatGlobalCommandSchema, chatIgnoreCommandSchema } from './chatCommands
 import { chatReplyCommandSchema, chatTellCommandSchema } from './chatCommands.js'
 import { meleeSkillCommandSchema, selfBuffCommandSchema } from './skillCommands.js'
 import { turnCooldownSkillCommandSchema } from './skillCommands.js'
+import { itemGiveCommandSchema, itemGiveGoldCommandSchema } from './giveCommands.js'
 import * as aliasCommands from './aliasCommands.js'
+import { worldPeekCommandSchema, worldStealCommandSchema } from './peekStealCommands.js'
 import * as mailCommands from './mailCommands.js'
 import * as boardCommands from './boardCommands.js'
+import * as classChangeCommands from './classChangeCommands.js'
+import { itemIncinerateCommandSchema } from './incinerateCommands.js'
 import { bankCommandSchema } from './bankCommands.js'
 import { prepareCommandSchema, pushCommandSchema, recallCommandSchema } from './movementCommands.js'
 import { goCommandSchema } from './movementCommands.js'
+import { worldSearchCommandSchema, worldTrackCommandSchema } from './searchTrackCommands.js'
+import { forgeMakeCommandSchema, forgeOpenCommandSchema } from './forgeCommands.js'
+import { itemRememberCommandSchema, itemRenameCommandSchema } from './renameRememberCommands.js'
 
 // 설정 키 스키마는 accountCommands.ts로 옮겼다 — 기존 import 경로를 지키려고 재노출한다.
 export { optionKeySchema } from './accountCommands.js'
@@ -337,6 +344,12 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     type: z.literal('world:hide'),
     id: z.string().optional(),
   }),
+  // 검색·추적 명령(#344) — 인자 없음·응답 규칙은 searchTrackCommands.ts 머리말이 담당한다.
+  worldSearchCommandSchema,
+  worldTrackCommandSchema,
+  // 엿봐·훔쳐 명령(#344) — 지목 규칙·응답 경계는 peekStealCommands.ts 머리말이 담당한다.
+  worldPeekCommandSchema,
+  worldStealCommandSchema,
   // 문 명령(v31, #272 D4) — 다섯 명령이 출구 지목 형태를 공유하므로 variant 하나에 action으로 가른다. exit는
   // 출구 이름 **접두**(오라클 find_ext 접두 일치 — world:move의 정확 일치와 다르다), key는 소지품 열쇠 이름이다.
   // exit·key는 **빈 문자열을 허용**한다 — 오라클은 인자가 모자라면(`cmnd->num < 2`·`< 3`) "무엇을 열고
@@ -403,6 +416,8 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   // target(빈 문자열 허용 — 서버가 "누구를 검색하시려구요?"로 거부, 상한은 캐릭터 이름 상한)만 싣는다.
   z.discriminatedUnion('action', [
     z.strictObject({ action: z.literal('compare'), ...infoTargetShape }),
+    // 감정(item-burn-appraise 스펙 §3.2) — 빈 target 허용(서버가 원문으로 거부).
+    z.strictObject({ action: z.literal('appraise'), ...infoTargetShape }),
     z.strictObject({ action: z.literal('status'), ...infoTargetShape }),
     // 봐(info-look-target 스펙 §3.3) — 빈 target은 인자 없는 봐(현재 방)다.
     z.strictObject({ action: z.literal('look'), ...infoTargetShape }),
@@ -421,6 +436,32 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
       type: z.literal('info:query'),
       action: z.literal('whois'),
       target: z.string().max(CHARACTER_NAME_MAX),
+      id: z.string().optional(),
+    }),
+    // 건강·점수(원본 health, command4.c:30)·정보(원본 info, command4.c:234) — 원본이 인자를 읽지 않아
+    // 상관 키 id만 둔다. strict라 target·ordinal 같은 키가 오면 스키마가 거부한다.
+    z.strictObject({
+      type: z.literal('info:query'),
+      action: z.literal('health'),
+      id: z.string().optional(),
+    }),
+    z.strictObject({
+      type: z.literal('info:query'),
+      action: z.literal('info'),
+      id: z.string().optional(),
+    }),
+    // 도움말(원본 help, command4.c:118)·환영(welcome, command4.c:212) — help는 첫 인자(topic, 빈 문자열 = 인자 없음)와
+    // 클라이언트 동사 표가 topic으로 고른 handler 이름(없으면 null)을 싣는다. 문서 선택은 서버가 한다(helpDocs.ts).
+    z.strictObject({
+      type: z.literal('info:query'),
+      action: z.literal('help'),
+      topic: z.string().max(COMMAND_TARGET_MAX),
+      handler: z.string().min(1).max(COMMAND_TARGET_MAX).nullable(),
+      id: z.string().optional(),
+    }),
+    z.strictObject({
+      type: z.literal('info:query'),
+      action: z.literal('welcome'),
       id: z.string().optional(),
     }),
   ]),
@@ -519,6 +560,14 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     amount: z.int().min(1).max(Number.MAX_SAFE_INTEGER),
     id: z.string().optional(),
   }),
+  // 태워·소각 명령(item-burn-appraise §3.2) — 지목 규칙은 incinerateCommands.ts 머리말.
+  itemIncinerateCommandSchema,
+  // 대장간 대화 시작·확정(smithy-forge-commands §3.2) — 대화·확정 규칙은 forgeCommands.ts 머리말.
+  forgeOpenCommandSchema,
+  forgeMakeCommandSchema,
+  // 명명·기억(item-rename-stone-memory §3.2) — 응답 경계는 renameRememberCommands.ts 머리말.
+  itemRenameCommandSchema,
+  itemRememberCommandSchema,
   // 넣기 명령 — 소지품의 물건을 컨테이너에 넣는다. 물건은 item:drop과 같은 3형태, 컨테이너는 소지품 id·바닥
   // id·이름(+서수) 중 정확히 하나다. id는 상관 키(선택, 거부 error의 correlationId로 반향).
   z
@@ -675,6 +724,9 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   turnCooldownSkillCommandSchema,
   // 은행 명령(v42, bank-command-wiring D2) — action 판별 유니온, 규칙은 bankCommands.ts 머리말이 담당한다.
   bankCommandSchema,
+  // 줘 물건·금화(v57, item-give-command §3.2) — 지목 규칙은 giveCommands.ts 머리말.
+  itemGiveCommandSchema,
+  itemGiveGoldCommandSchema,
   // 귀환·경계·눌러(v45, movement-command-extensions D10) — 규칙은 movementCommands.ts 머리말이 담당한다.
   recallCommandSchema,
   prepareCommandSchema,
@@ -692,6 +744,9 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   boardCommands.boardPostCommandSchema,
   boardCommands.boardReadCommandSchema,
   boardCommands.boardDeleteCommandSchema,
+  // 직업전환 열기·확정(class-change-command §3.2) — 대화·확정 규칙은 classChangeCommands.ts 머리말이 담당한다.
+  classChangeCommands.classChangeOpenCommandSchema,
+  classChangeCommands.classChangeCommandSchema,
 ])
 
 export type ClientCommand = z.infer<typeof clientCommandSchema>

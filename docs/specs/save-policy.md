@@ -232,8 +232,13 @@ pending은 save 계층이 검증 없이 보관한 원시 스냅샷(`unknown`)이
 | 튕김(무장·쥐기) | `markObjectDeleted(아이템)` 1회(아이템은 비영속 바닥으로 간다). 튕김(착용)은 상태가 그대로라 마킹이 없다 |
 | 착용 장비 조회 | 마킹 없음 |
 | 상점 사·몬스터 상점 구입(#278) | `markObjectDirty(새 문서)` → `markCharacterDirtyRelocating`(금화 차감, 꼬리 이동) |
+| 대장간 제련·무기만들기(#345) | `markObjectDirty(새 무기 문서)` → `markCharacterDirtyRelocating`(금화 차감, 꼬리 이동). 상점 구입과 같은 `applyBuy` 경로([smithy-forge.md](smithy-forge.md) §마킹 순서) |
+| 명명·기억(#346) | `markObjectDirty(바뀐 문서)` 1회. 캐릭터 마킹·툼스톤 없음(제자리 교체, 문서 한 건 write라 중간 상태가 없다, [growth-personal-commands.md](growth-personal-commands.md) §마킹 순서) |
 | 상점 팔아 | `markCharacterDirty`(금화 가산) → `markObjectDeleted(물건)` |
+| 태워·소각(#343) | `markCharacterDirty`(보상) → `markObjectDeleted`(물건, 내장 내용물 포함 1건) |
 | 상점 수리 성공·파손(#278) | 성공은 `markObjectDirty(물건)` → `markCharacterDirtyRelocating`(금화 차감, 꼬리 이동). 파손은 `markObjectDeleted(물건)`만(금화 불변) |
+| 줘 — 물건(#343) | `markObjectDirty(owner 교체 문서)` 1회. 캐릭터 마킹·툼스톤 없음(문서 한 건 write라 중간 상태가 없다, [item-give.md](item-give.md) D7) |
+| 줘 — 금화(#343) | 사람: `markCharacterDirty(받는 쪽)` → `markCharacterDirtyRelocating(주는 쪽, 꼬리 이동)`. 몬스터: 주는 쪽 `markCharacterDirtyRelocating`만(몬스터 금화는 비영속). 받는 쪽 은행 fence 보류는 잔여 위험([item-give.md](item-give.md) §마킹 순서) |
 | 플레이어 사망 장비 처리(#226) | `markCharacterDirty`(부활 문서) → 소지품으로 내린 문서마다 `markObjectDirty` → (바닥 투입이 성공했을 때만) 바닥으로 간 문서마다 `markObjectDeleted`. 지우는 쪽이 나중이고, 문서 단위로 격리한다. 투입이 던졌는데 툼스톤을 쓰면 아이템이 바닥에도 저장소에도 없어지므로 건너뛴다(다음 로그인에 소지품으로 돌아온다). 바닥 아이템은 비영속이다 |
 
 **착용 계열 마킹(#201, 입어·벗어·무장·쥐어)** — 아이템이 소지품 안에서 같은 문서의 `equipped`·`slot`만 바꾸므로 더하는 쪽·지우는 쪽 쌍이 없어 위 D8의 순서 제약이 걸리지 않는다. 바뀐 문서마다 `markObjectDirty`(일반 seam, upsert)만 부르고 한 명령이 문서를 옮기지 않는다. 캐릭터 문서는 바뀌지 않아 장비 처리는 `markCharacterDirty`를 부르지 않는다(은신 해제 헬퍼가 같은 명령에서 남기는 캐릭터 마킹은 장비 처리와 별개다). 소각·무장·쥐기 튕김은 소지품에서 문서가 빠지므로 `markObjectDeleted`(툼스톤, 꼬리 이동)다. 저장 전에 문서마다 `objectSchema`·유효 슬롯을 검사해 하나라도 실패하면 마킹 없이 `error{internal}`로 끝난다. 착용 상태(`equipped`·`slot`)는 objects 문서에 영속되고 저장 뒤 새 앱으로 재접속하면 그대로 유지된다. 마킹·순서 기준은 [`items-equipment.md`](items-equipment.md) §착용·벗기·무장·쥐기·장비 명령이다.

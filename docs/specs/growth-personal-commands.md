@@ -1,0 +1,363 @@
+# 성장·개인 설정 명령 (growth-personal-commands)
+
+이슈 #346 "성장·개인 설정 명령" 여덟 동사(향상·직업전환·명명·칭호·칭호삭제·묘사·메모·기억)의 기준 문서다. 지금은 **명명**(원본 `chg_name`, `legacy/muhan/src/command8.c:1021-1103`)과 **기억**(원본 `moon_set`, `command8.c:1105-1147`)이 이식돼 있고, 나머지 여섯 동사는 [§후속 자리](#후속-자리)의 갈래로 나눠 후속 토픽이 이 문서에 절을 더한다.
+
+명명·기억은 캐릭터가 아니라 **미착용 소지품 물건 하나**를 바꾼다. 명명은 OCNAME(43)이 켜진 물건의 이름을 바꾸고 OCNAME을 끄고 ONAMED(47)를 켠다. 기억은 값(`value`)이 1001인 물건(실데이터에서는 초인의 돌 640)에 지금 방의 번호·이름을 새겨 기존 `마셔`의 초인의 돌 이동(`itemUseSpecialPotion.ts`)이 그 방으로 옮기게 한다. 바뀌는 필드는 모두 소유 문서 v2(`objectSchemaV2`)에 있어 캐릭터·물건 저장 스키마를 바꾸지 않는다.
+
+## 구성 요소
+
+| 구성 요소 | 위치 |
+|---|---|
+| 명령 스키마 `itemRenameCommandSchema`·`itemRememberCommandSchema`, 이름 폭 `ITEM_RENAME_MAX_BYTES`(79), 원문 문구 표 `RENAME_REMEMBER_TEXT` | `packages/shared/src/protocol/renameRememberCommands.ts` |
+| 이벤트 스키마 `item:renamed`·`item:renameObserved`·`item:remembered`·`item:rememberObserved` | `packages/shared/src/protocol/renameRememberEvents.ts` |
+| 이름 금지 문자 지우기 `stripForbiddenNameChars` | `packages/shared/src/protocol/chatText.ts` |
+| 순수 판정·새김 `OCNAME`·`ONAMED`·`STONE_BLANK_VALUE`(1001)·`PLAZA_ROOM_ID`(1001), `judgeRename`·`renameObject`·`judgeRemember`·`rememberRoom` | `packages/server/src/items/renameRemember.ts` |
+| deps 조립 `assembleRenameRememberDeps(itemDeps)` — 아이템 명령 seam 참조 그대로 | `packages/server/src/ws/renameRememberDeps.ts` |
+| 핸들러 `createRenameRememberHandler` — 두 타입을 한 팩토리가 가른다 | `packages/server/src/ws/handlers/renameRemember.ts` |
+| 등록 | `router.ts`의 `renameRemember?` 묶음(있을 때만 두 타입 등록), `commandRegistryDeps.ts`의 조립 1줄 |
+| 입력란 `interpretRenameCommand(parsed, line)`·`interpretRememberCommand(parsed)`, 원문 재해석 `parseRenameLine` | `packages/client/src/commandLine/interpretRenameRememberCommand.ts` |
+| 표시 `describeRenameRememberEvent` | `packages/client/src/components/describeRenameRememberEvent.ts` |
+
+## 명명
+
+입력은 SOV `<물건> [#] <이름> 명명`이다. 원본 `cmnd->fullstr`은 소문자화 전 원문 줄이고 `cut_command`(`command1.c:670-685`)가 마지막 공백에서 동사를 떼어 낸다.
+
+### 원본 판정 표
+
+| # | 원본 | 판정·동작 | 원문 / 포트 |
+|---|---|---|---|
+| N1 | command8.c:1036-1040 | 인자 2개 미만 | "어떤 물건을 무슨 이름으로 바꾸고 싶으세요? <물건> [#] <이름> 명명" — 입력란 로컬 거부 |
+| N2 | command8.c:1043-1049 | 원문의 앞 공백 → 첫 단어 → 공백을 건너뛴다(C `isspace`) | 입력란 `parseRenameLine` |
+| N3 | command8.c:1051-1053 | 파서 서수를 버리고, 둘째 단어가 ASCII 숫자로 시작하면 `atoi`로 서수를 읽는다 | 입력란. `검#2 새이름 명명`은 서수 1, `검 3검 명명`은 서수 3·이름 `검` |
+| N4 | command8.c:1055-1063 | 미착용 소지품에서 대상을 찾지 못함 | "그런 물건은 없어요." — 서버 `error{rule_rejected}` |
+| N5 | command8.c:1065-1072 | ONEWEV "이벤트" 기록 갈래(주석 처리된 비활성 코드) | 이식하지 않음 |
+| N6 | command8.c:1073-1077 | OCNAME 없음 | "명명 할수 있는 물건이 아닙니다." |
+| N7 | command8.c:1080-1083 | 숫자·공백을 건너뛴 나머지가 이름(안쪽·끝 공백 보존) | 입력란 |
+| N8 | command8.c:1086-1089 | 이름이 비면 문구 없이 끝 | 서버가 대상·OCNAME 판정 뒤 응답 없음 |
+| N9 | command8.c:1093-1094 | `strncpy(…, 80)` + `name[79]=0` | 입력란이 원본 바이트 폭 79로 글자 통째 절단 |
+| N10 | command8.c:1095·1099 | `F_CLR(OCNAME)`, `F_SET(ONAMED)` | `renameObject` |
+| N11 | command8.c:1096-1098 | 본인 | "이름 명명 되었습니다." |
+| N12 | command8.c:1100 | 같은 방(본인 제외) | "<이름>님이 자신의 물건에 이름을 명명합니다." |
+
+직업·레벨·실명·은신·전투·대기 검사가 없고 은신(PHIDDN)을 풀지 않는다. 물건 위치는 제자리이고(재접속하면 이름순으로 다시 놓인다), 서버는 와이어가 검증한 이름을 자르거나 다듬지 않는다.
+
+### 서버 흐름 — `item:rename`
+
+| 단계 | 동작 |
+|---|---|
+| 0 | `now` 1회 → `resolveLiveScope`(라이브·방이 없으면 `error{internal}`) |
+| 1 | `resolveUnwornTarget(inventory, {kind:'name', query: target, ordinal}, composeCharacterFlags(character, now))` 없음 → "그런 물건은 없어요." |
+| 2 | OCNAME 없음 → "명명 할수 있는 물건이 아닙니다." |
+| 3 | `name === ''` → 응답 없음(핸들러가 `undefined`), 상태 불변 |
+| 4 | `renameObject` → `isStorableObject` 실패면 로그 + `error{internal, '이름을 바꾼 물건을 저장할 수 없습니다'}`, 상태 불변 |
+| 5 | 한 동기 블록: `register({...live, inventory: replaceById(inventory, updated)})` → `markObjectDirty(updated)` |
+| 6 | 관찰자 `item:renameObserved{actor}` — 본인 제외, 투명 행위자를 못 보는 관찰자 건너뜀(`actorObservedFor`), 이름이 해석되지 않으면 생략, 전송 격리(`isolateCall`) |
+| 7 | 본인 `[inventory:updated{items:[view]}, item:renamed]` |
+
+## 기억
+
+입력은 `<물건> [#] 기억`이다(사용법 문구의 `<이름>`은 읽지 않는다).
+
+### 원본 판정 표
+
+| # | 원본 | 판정·동작 | 원문 / 포트 |
+|---|---|---|---|
+| M1 | command8.c:1114-1118 | 인자 없음 | "무엇에 이곳의 위치를 기억시키실껀가요? <물건> [#] <이름> 기억" — 입력란 로컬 거부 |
+| M2 | command8.c:1120-1125 | 미착용 소지품에서 대상을 찾지 못함(파서 서수) | "그런 물건은 없어요." |
+| M3 | command8.c:1127-1130 | 지금 방이 1001(광장) — 빈 돌 판정보다 먼저 | "광장에선 기억을 시킬 수 없습니다." |
+| M4 | command8.c:1132-1135 | `value !== 1001` | "그것은 이미 어떤 장소를 기억하고 있습니다." |
+| M5 | command8.c:1137-1138 | 같은 방(본인 제외) 두 줄, 둘째 줄은 이름 뒤 조사 없음 | "<이름>님이 초인의 돌에 이곳의 장소를 기억시킵니다. <이름>님초인의 돌이 갑자기 밝은 빛을 내다 다시 투명해 집니다." |
+| M6 | command8.c:1139-1140 | 본인 두 줄 | "당신은 초인의 돌에 이곳의 장소를 기억시킵니다. 초인의 돌이 갑자기 밝은 빛을 내다 다시 투명해 집니다." |
+| M7 | command8.c:1142-1144 | 새김 | `value` = 방 번호, `description` = "<방 이름>의 광경이 어른거립니다.", `keys[1]` = 방 이름 |
+
+물건 종류·이름·OSPECI와 방 플래그(RNOTEL 등)를 보지 않는다 — `value`가 1001이면 무엇이든 새긴다. 문구는 늘 "초인의 돌"이다. 기억 뒤에는 `keys[1]`이 `돌`에서 방 이름으로 바뀌어 `돌`로 지목되지 않는다(`초인`으로 지목한다). `value`는 상점 판매가이기도 해서 기억 뒤 판매가는 방 번호가 된다.
+
+### 서버 흐름 — `item:remember`
+
+| 단계 | 동작 |
+|---|---|
+| 0~1 | `item:rename`과 같다 — 대상 없음 → "그런 물건은 없어요." |
+| 2 | `room.roomId === PLAZA_ROOM_ID` → "광장에선 기억을 시킬 수 없습니다." |
+| 3 | `value !== STONE_BLANK_VALUE` → "그것은 이미 어떤 장소를 기억하고 있습니다." |
+| 4 | `rememberRoom(object, room)` — `keys`가 2개 미만이면 `keys[0]`을 `''`로 채우고 `keys[2]` 이후는 그대로 둔다. 방 이름·`description`을 자르지 않는다 → `isStorableObject` 실패면 로그 + `error{internal, '장소를 기억시킨 물건을 저장할 수 없습니다'}` |
+| 5 | 한 동기 블록: `register`(`replaceById`) → `markObjectDirty(updated)` |
+| 6 | 관찰자 `item:rememberObserved{actor}`(명명 6단계와 같은 규칙) |
+| 7 | 본인 `[inventory:updated{items:[view]}, item:remembered]` |
+
+돌을 먹는 쪽(`itemUseSpecialPotion.ts`, 원본 `magic1.c:577-581`)은 바꾸지 않았다 — 그 경로가 `value`를 목적지로 읽는다.
+
+## 실데이터
+
+`data/world/objects.json` 709개·`rooms.json` 2341방 기준. `packages/server/src/items/renameRemember.realData.test.ts`가 고정한다.
+
+- OCNAME 템플릿 14개: 531 쥐는물건, 599 칵테일, 600 케이크, 850 경로 지팡이, 905~914 몸·팔·다리·목·손·머리·발·손가락·얼굴보호대·방패. ONAMED 템플릿 0개.
+- `value === 1001` 템플릿은 640 초인의 돌 하나다(keys `["초인","돌"]`).
+- 방 1001은 "광장"이다.
+- 방 보관함에 들어 있는 기억된 돌은 **6개**다 — 방 3200(편지의집) 사물함의 3630 갈림길·8102 라작의 방, 방 3217 황금보관함의 3173 감옥 안 3개, 방 3446 신발장의 2527 `은 행`. 앞의 5개는 지금 방 이름과 같아 `rememberRoom(빈 돌, 그 방)`과 값이 같다. 2527 돌은 `은 행`을 새겼지만 지금 방 2527의 이름은 `선희방`이라, 방 이름이 바뀌기 전에 새긴 **옛 새김**으로 형식(`description` = `keys[1]` + "의 광경이 어른거립니다.")만 맞는다.
+- 이름이 19바이트를 넘는 방은 321개, 가장 긴 방 이름은 57바이트다(원본 `key[1]`·`description` 넘침 대상, 포트는 자르지 않는다).
+
+## 와이어
+
+```text
+item:rename   { target, ordinal?, name, id? }   // name: 원본 바이트 폭 ≤ 79, 이름 금지 문자 없음, 빈 문자열 허용
+item:remember { target, ordinal?, id? }
+item:renamed {} · item:remembered {}                                   // 본인
+item:renameObserved { actor } · item:rememberObserved { actor }        // 같은 방 관찰자(본인 제외)
+```
+
+- 지목은 `targetOrdinalPayloadSchema`(이름 1..32자, 서수 1..99)를 쓴다. 판정 거부는 `error{rule_rejected, 원문, correlationId: id}` 1건이고, 결과 이벤트는 상관 키 없는 상태 이벤트다.
+- 본인 응답 순서는 `inventory:updated` → `item:renamed` | `item:remembered`, 관찰자 통지는 본인 반환 전이다.
+- 클라이언트 분류: `CLEARS_TRANSIENT_ERROR`는 본인 결과 둘 true·관찰 둘 false, `COMBAT_LOG_TYPES`는 넷 모두 false다.
+- 판별 union variant를 더해 프로토콜 번호를 올렸다. 번호는 [`transport-protocol.md`](transport-protocol.md)가 소유한다.
+
+## 마킹 순서
+
+두 명령 모두 `markObjectDirty(바뀐 문서)` 1회다. 캐릭터 마킹·툼스톤이 없고 문서 한 건 write라 중간 상태가 없다. 등록(`register`)과 마킹은 한 동기 블록이고 등록이 먼저다. [`save-policy.md`](save-policy.md) 마킹 순서 표의 "명명·기억(#346)" 행이 같은 내용이다.
+
+## 입력란·표시
+
+**명명** — `interpretCommandLine`이 `handlerName === 'chg_name'`일 때 원문 줄과 함께 부른다(`ply_aliases`처럼 진입점 분기 1줄, `chatHeadOf`는 끝 공백을 지워 쓰지 않는다).
+
+| 순서 | 판정 | 결과 |
+|---|---|---|
+| 1 | 인자 2개 미만 | 로컬 거부 사용법(N1) |
+| 2 | `parseRenameLine(line)` — 마지막 `' '` 앞부분에서 앞 공백·첫 단어·공백을 건너뛰고 ASCII 숫자 열을 서수로(없으면 1), 숫자·공백을 건너뛴 나머지를 이름으로 | `{ordinal, rawName}` |
+| 3 | 서수가 1~99 밖 | 로컬 거부 "그런 물건은 없어요." |
+| 4 | 이름 = `truncateLegacyBytes(stripForbiddenNameChars(rawName), 79)` | 비어도 보낸다 |
+| 5 | 그 밖 | `item:rename{target: 첫 인자(소문자화·32자 절단), ordinal?(1이면 생략), name}` |
+
+**기억** — `HANDLERS`의 `moon_set` 행. 인자 없음은 사용법(M1), 서수 범위 밖은 "그런 물건은 없어요.", 그 밖은 `item:remember{target, ordinal?}`이고 둘째 이후 인자는 버린다.
+
+**표시** — 원문의 앞뒤 줄바꿈은 버리고 한 이벤트의 두 줄은 공백 하나로 잇는다. 행위자는 `<이름>님`이다. 문구의 단일 출처는 `RENAME_REMEMBER_TEXT`이고, 기억 관찰 둘째 줄의 조사 없이 붙는 이름은 원문 그대로다.
+
+## 원본과의 알려진 차이
+
+| 차이 | 원본 | 포트 |
+|---|---|---|
+| 이름 길이 | `strncpy` 79바이트, 한글 반쪽 바이트가 남을 수 있다 | 원본 바이트 폭 79, 넘치는 글자는 통째로 버린다 |
+| 이름 문자 | 검사 없음 | 입력란이 이름 금지 집합을 지우고 와이어 스키마가 다시 막는다. 저장 스키마는 바꾸지 않는다. 괄호·색 코드는 막지 않는다 |
+| 빈 이름 | 대상·OCNAME 판정 뒤 무응답 | 같다. 금지 문자만 있던 이름도 빈 이름이 된다 |
+| 서수 0·100 이상 | `find_obj`에 그대로 넘긴다(`atoi`는 int로 잘려 극단 값이 1이 되기도 한다) | 와이어 범위 밖이라 입력란에서 "그런 물건은 없어요."로 거부 |
+| 첫 단어 뒤 원문 없음 | 버퍼 끝을 지나 읽는다(정의되지 않은 동작) | 빈 이름 |
+| `key[1]` 넘침 | 19바이트를 넘는 방 이름이 `key[2]`·이후 필드로 넘친다 | `keys[1]`에 방 이름 전체, `keys[2]` 이후 불변 |
+| `description` 넘침 | 57바이트 방 이름에서 1바이트 넘친다 | 자르지 않는다 |
+| 투명 행위자 관찰 | 못 보는 사람에게 `누군가` | 투명 행위자를 못 보는 관찰자는 건너뛴다(#259 D1) |
+| 이름 표시 | `%M`(볼 수 있는 투명 사람 `(*)`) | `님`만, `(*)` 표지 없음 |
+| 즉시 반영 | 라이브 구조체 직접 변경, 주기 저장 | write-behind `markObjectDirty` 1회 |
+
+## 결정
+
+| 항목 | 결정 | 근거 |
+|---|---|---|
+| 범위·분할 | #346을 다섯 갈래로 나누고 명명·기억을 먼저 옮겼다(§후속 자리) | 여덟 동사가 물건 문서·캐릭터 필드·새 컬렉션·최대치 식으로 저장 계층이 갈린다 |
+| 스키마 | 캐릭터·물건 저장 스키마를 바꾸지 않는다 | 바뀌는 필드가 모두 소유 문서 v2에 있다 |
+| 와이어 파일 | 명령·이벤트를 새 파일 두 개에 둔다 | `commands.ts`·`events.ts`가 800줄 상한에 가깝다 |
+| 서수·이름 해석 위치 | 클라이언트가 원문 줄을 원본대로 다시 읽고 서버는 와이어 값만 판정한다 | 원본은 파서 서수를 버리고 원문을 다시 읽는다. 원문 줄은 클라이언트에만 있다 |
+| 이름 문자 | 입력란이 이름 금지 집합을 지우고 와이어가 다시 막는다. 저장 스키마는 그대로 | 관찰자 문구·소지품 목록에 그대로 나오는 이름이다. 저장 스키마는 구조·길이만 본다(#338) |
+| 빈 이름 | 송신하고 서버가 대상·OCNAME 판정 뒤 응답 없이 끝낸다 | 원본 판정 순서. 클라이언트에서 끊으면 앞 판정의 문구가 사라진다 |
+| 이름 상한 | 원본 바이트 폭 79, `ITEM_RENAME_MAX_BYTES` 하나를 입력란·스키마가 함께 쓴다 | 원본 `name[79]=0`. 한글 반쪽 바이트는 웹에서 표현할 수 없다 |
+| 영속 | 제자리 교체 + `markObjectDirty` 1회, 등록 전에 `isStorableObject` | 상점 수리와 같은 조합 |
+| 기억 대상 | `value === 1001`만 본다. 방 플래그도 보지 않는다 | 원본 판정 그대로 |
+| 기억 새김 | 방 이름·`description`을 자르지 않고 `keys[2]` 이후는 그대로 | 원본 넘침은 메모리 손상이라 재현 대상이 아니다 |
+| 무작위·대기·은신 | `rng`·대기 저장소·은신 해제를 쓰지 않는다 | 원본에 없다 |
+| 문구 | 원문 그대로(붙은 이름, 늘 "초인의 돌", 사용법의 `<이름>`), 두 줄은 공백 하나로 잇는다 | 완료 기준이 원본 문구다 |
+| 관찰자 | 본인 제외, 투명 행위자를 못 보는 관찰자 건너뜀, 이름 미해석 생략, 전송 격리. 은신 행위자도 통지한다 | 원본 `broadcast_rom`은 은신을 보지 않는다 |
+| composer | 쓰지 않는다 | 두 명령 모두 한 줄 입력이다 |
+
+## 직업전환
+
+수련장(RTRAIN) 방에서 그 방의 직업으로 바꾸고 경험치 100,000을 빼며, 줄어든 경험치에 맞게 레벨을 내린다(원본 `change_class` `command7.c:1111-1148`, 확정 `chg_class_main` `:1149-1174`, 예/아니오 대화 `change_class_ok` `:1175-1196`). 바뀌는 필드(`class`·`experience`·`level`·`stats`·`hpCurrent`·`mpCurrent`·`upDmg`)는 모두 캐릭터 스키마에 있어 저장 스키마를 바꾸지 않는다. 원본의 줄 입력 확인(PREADI)은 우편·게시판·대장간과 같은 composer 갈래가 맡고, 서버는 대화 상태 없이 확정 명령 때 게이트를 다시 본다.
+
+### 구성 요소
+
+| 구성 요소 | 위치 |
+|---|---|
+| 명령 스키마 `classChangeOpenCommandSchema`·`classChangeCommandSchema`, 원문 문구 표 `CLASS_CHANGE_TEXT` | `packages/shared/src/protocol/classChangeCommands.ts` |
+| 이벤트 스키마 `classChangeComposingEventSchema`·`classChangedEventSchema` | `packages/shared/src/protocol/classChangeEvents.ts` |
+| 순수 판정·적용 `CLASS_CHANGE_EXP_COST`(100,000)·`CLASS_CHANGE_MAX_CLASS`(8), `trainingRoomClass`, `judgeClassChange`, `applyClassChange` | `packages/server/src/progression/classChange.ts` |
+| 핸들러 `createClassChangeHandler`·`ClassChangeHandlerDeps` — 두 타입을 한 팩토리가 가른다 | `packages/server/src/ws/handlers/classChange.ts` |
+| 등록 | `router.ts`의 `classChange?` 묶음(있을 때만 두 타입 등록), `commandRegistryDeps.ts`의 `classChange: wiring.trainDeps` 1줄(연마 deps를 참조 그대로) |
+| 입력란 | `interpretCoreVerbCommand.ts`의 `'change_class'` 갈래, `interpretCommandLine.ts` `HANDLERS` 1행 |
+| composer 갈래 `classChangeComposerBranch`·`startClassChangeComposer` | `packages/client/src/commandLine/composerClassChange.ts`, 표 등록은 `composer.ts` |
+| 표시 `describeClassChangeEvent` | `packages/client/src/components/describeClassChangeEvent.ts` |
+
+### 원본 판정 표
+
+진입(`change_class`)
+
+| # | 원본 | 판정·동작 | 원문 / 포트 |
+|---|---|---|---|
+| C1 | command7.c:1119-1124 | 실명(PBLIND) — 수련장 판정보다 먼저 | "당신은 눈이 멀어 직업전환을 할 수 없습니다!" |
+| C2 | command7.c:1125-1128 | 방에 RTRAIN(3) 없음 | "이 곳은 수련장이 아닙니다!" |
+| C3 | command7.c:1129-1133 | 새 직업 = 방 비트 RTRAIN+1·+2·+3을 MSB부터 읽은 값 + 1(늘 1~8) | `trainingRoomClass` |
+| C4 | command7.c:1134-1137 | 직업이 8 초과(무적 9·초인 10·운영자 11·관리자 12) — 같은 직업 판정보다 먼저 | "당신은 직업전환을 할 수 없는 직업을 갖고 있습니다." |
+| C5 | command7.c:1138-1141 | 새 직업 == 지금 직업 — 경험치 판정보다 먼저 | "직업전환을 하려면 자신이 수련하는곳에서는 할 수 없습니다." |
+| C6 | command7.c:1142-1145 | 경험치 100,000 미만 | "직업전환을 하려면 경험치 10만이 필요합니다." |
+| C7 | command7.c:1146 → :1181-1187 | 통과하면 질문 두 줄을 내고 PREADI를 켠다 | C6 문구(첫 줄) + "정말로 직업전환을 하시겠습니까?(예/아니오)" |
+
+확인·확정(`change_class_ok`·`chg_class_main`)
+
+| # | 원본 | 판정·동작 | 원문 / 포트 |
+|---|---|---|---|
+| K1 | command7.c:1190 | 줄이 `예`로 **시작**하면 확정(`strncmp(str,"예",2)`) — `예스`·`예아니오`도 확정, 앞 공백·빈 줄은 취소 | composer `line.startsWith('예')` |
+| K2 | command7.c:1193-1194 | 취소 | "직업전환이 되지 않았습니다" (마침표 없음) |
+| K3 | command7.c:1158-1162 | 새 직업을 **지금 방**의 비트로 다시 계산(원본은 게이트를 다시 보지 않는다) | 서버가 확정 때 지금 방에서 계산, 게이트도 다시 본다 |
+| K4 | command7.c:1163 | `experience -= 100000`(하한 없음) | `applyClassChange` |
+| K5 | command7.c:1164 | `class = new_class` | 〃 |
+| K6 | command7.c:1165-1167 | `exp_to_lev(experience)`보다 높은 동안 `down_level` — 직업을 바꾼 **뒤** 내리므로 새 직업의 `class_stats`·`level_cycle`을 쓴다 | `expToLevel`·`downLevel` 반복 |
+| K7 | command7.c:1168 | 본인 | "당신의 직업이 전환되었습니다." |
+| K8 | command7.c:1169-1172 | PFAMIL이면 패거리 명단 갱신(`edit_member`) | 패거리 미이식이라 생략(§후속 자리) |
+
+- 레벨·금화·성향·은신·전투·대기 검사가 없고 은신을 풀지 않는다. 방 관찰자 통지·전 서버 공지도 없다. 금화를 쓰지 않는다.
+- 강등(`down_level`, `player.c:820-848`)은 레벨당 `level--`, PUPDMG(잠력격발)를 끄고(`player.c:826-831`), 강등 전 레벨이 4의 배수면 `level_cycle[새 직업]`의 능력치 하나를 1 뺀다(`player.c:838-846`). 포트 `downLevel`이 같은 규칙이고 현재 체력·도력은 새 최대치로 클램프한다(풀회복이 아니다).
+
+### 수련장 실데이터
+
+`data/world/rooms.json` 2341방 중 RTRAIN 방은 8개이고 직업 1~8이 한 번씩 나온다. `packages/server/src/progression/classChange.realData.test.ts`가 고정한다.
+
+| 방 | 이름 | 직업 |
+|---|---|---|
+| 1019 | 자객객잔 | 1 자객 |
+| 1015 | 국술관 | 2 권법가 |
+| 1036 | 영불사 | 3 불제자 |
+| 1017 | 검무관 | 4 검사 |
+| 1034 | 도선관 | 5 도술사 |
+| 1053 | 연무관 | 6 무사 |
+| 1038 | 포도청 | 7 포졸 |
+| 1055 | 도귀당 | 8 도둑 |
+
+경험치 곡선에서 100,000은 레벨 37 문턱이다. 경험치 100,000인 레벨 37 캐릭터는 전환 뒤 경험치 0·**레벨 1**, 120,000이면 25, 200,000이면 37, 1,000,000인 레벨 62는 61, 5,000,000인 레벨 90은 90(변화 없음)이다.
+
+### 순수 규칙 — `progression/classChange.ts`
+
+```text
+trainingRoomClass(room)              // C3. RTRAIN 여부는 보지 않는다(확정 때 원본이 다시 보지 않는다)
+judgeClassChange(char, room, flags)  // C1 → C2 → (C3) → C4 → C5 → C6.
+  → { ok: false, reason: 'blind' | 'not-training-room' | 'class-locked' | 'same-class' | 'insufficient-exp' }
+  | { ok: true, newClass }
+applyClassChange(char, newClass, now)  // K4·K5, K6 강등 루프, 마무리 클램프
+```
+
+- `judgeClassChange`는 입력을 바꾸지 않고 `applyClassChange`는 새 `Character`를 돌려준다. 마킹·register는 핸들러가 한다. `flags`는 호출자가 `composeCharacterFlags`로 합성한 hex이고 PBLIND만 읽는다.
+- 강등 루프는 `level > expToLevel(experience)`에서만 돌아 `downLevel`의 전제(`level >= 2`)를 늘 만족한다.
+- 마무리로 `hpCurrent`·`mpCurrent`를 새 직업의 유효 최대치로 클램프한다(올리지 않는다). 강등이 없어도 최대치가 새 직업 식으로 바뀌기 때문이다. 활성 잠력격발이 남아 있으면 유효 최대치(+100) 기준이라 보너스를 지우지 않는다.
+- `trainingRoomClass`는 `train.ts`의 수련 직업 비트 해석과 같은 사상이다. `train.ts`는 고치지 않고 property 테스트가 같음을 고정한다.
+
+### 와이어
+
+```text
+progress:classChangeOpen { id? }   // 진입 판정 C1~C6, 통과하면 progress:classChangeComposing
+progress:classChange     { id? }   // 확정 — 게이트를 지금 방에서 다시 본 뒤 적용
+progress:classChangeComposing {} · progress:classChanged {}   // 본인 상태 이벤트(correlationId 없음)
+```
+
+- 두 명령 모두 인자가 없다. 새 직업은 서버가 정한다 — 직업을 받으면 조작 프레임으로 다른 직업을 고를 수 있다.
+- 거부는 `error{rule_rejected, 원문, correlationId: id}` 1건이고 상태를 바꾸지 않는다. 확정 성공 응답 순서는 `progress:classChanged` → `character:stats`다. 직업 값은 싣지 않는다(클라이언트에 직업 라이브 상태가 없다).
+- 클라이언트 분류: `CLEARS_TRANSIENT_ERROR`는 두 이벤트 true, `COMBAT_LOG_TYPES`는 둘 다 false다.
+- 판별 union variant를 더해 프로토콜 번호를 올렸다. 번호는 [`transport-protocol.md`](transport-protocol.md)가 소유한다.
+
+### 서버 흐름
+
+deps `ClassChangeHandlerDeps`는 `liveRegistry`·`resolveRoom`·`combatRegistry`·`markCharacterDirty`·`now`이고 연마 deps에서 `announce`만 뺀 모양이다. 난수·은신 해제·방 송신·대기 저장소는 없다.
+
+| 단계 | 동작 | 원본 |
+|---|---|---|
+| 0 | `now` 1회 → 라이브 조회·방 해석(없으면 `error{internal}`) | — |
+| 1 | 입력 = 등록 전투상태가 있으면 `applyVitals(live.character, 등록 상태)`, 없으면 `live.character`. 플래그 = `composeCharacterFlags(입력, now)` | — |
+| 2 | `judgeClassChange` 거부 → `error{rule_rejected, 원문}` 1건 | :1119-1145 |
+| 3(열기) | 통과 → `progress:classChangeComposing` 1건. 상태·마킹 불변 | :1146·:1181-1187 |
+| 3(확정) | `applyClassChange(입력, newClass, now)` — 새 직업은 지금 방에서 다시 계산 | :1158-1167 |
+| 4(확정) | `commitRefreshedCharacter(deps, live, 결과, now)` — (등록 전투상태가 있을 때) 재조립(던지면 라우터가 `error{internal}`로 격리, 문서·전투상태 불변) → hp·mp 동기 → register → `markCharacterDirty` 1회 | — |
+| 5(확정) | 본인 `[progress:classChanged, characterStatsEvent(결과, now)]` | :1168 |
+
+착용 물건은 그대로 둔다(착용 직업 제한은 착용 시점에만 본다). 주문 지식·계열 숙련·자기 강화 기술 상태·일일 카운터·금화·성향은 바꾸지 않는다. 명중표·최대치가 직업에서 파생되므로 전투상태 재조립이 필요하다. 마킹은 캐릭터 문서 1회라 [`save-policy.md`](save-policy.md) 마킹 순서 표에 따로 행을 두지 않는다(연마와 같다).
+
+### 입력란·composer·표시
+
+**입력란** — `interpretCoreVerbCommand('change_class', parsed)`가 인자와 무관하게 `progress:classChangeOpen`을 보낸다(원본이 `cmnd`를 읽지 않는다). 로컬 거부가 없다. `HANDLERS` 행은 `['train', …]` 바로 뒤다.
+
+**composer `classChange` 갈래** — 상태 `{kind: 'classChange'}` 하나(단계 없음).
+
+| 상태 | 입력 | effect | 다음 |
+|---|---|---|---|
+| idle | `progress:classChangeComposing` 수신 | — | `classChange` |
+| `classChange` | `예`로 시작 | send `progress:classChange{}` | idle |
+| `classChange` | 그 밖(빈 줄, 앞 공백 뒤 `예` 포함) | notice "직업전환이 되지 않았습니다" | idle |
+
+자리표시는 `": "`(원본 프롬프트 끝), hint는 `''`다 — 질문 두 줄은 `progress:classChangeComposing` 이벤트 로그 행에 한 번 나온다. 새 시작 이벤트가 진행 중 갈래를 덮고 연결·세션이 바뀌면 idle로 돌아가는 규칙은 `useComposer` 공통이다([`mail.md`](mail.md) §composer 계약).
+
+**표시** — 원문의 앞뒤 줄바꿈과 프롬프트 끝 `": "`는 버리고 두 줄은 공백 하나로 잇는다. `progress:classChangeComposing`은 "직업전환을 하려면 경험치 10만이 필요합니다. 정말로 직업전환을 하시겠습니까?(예/아니오)", `progress:classChanged`는 "당신의 직업이 전환되었습니다."다. 거부 원문 5개·질문·취소·성공 문구의 단일 출처는 `CLASS_CHANGE_TEXT`이고, 서버 거부 사유 → 문구 사상은 `Record`로 빠짐없이 강제한다. 원본의 빨간색(ANSI)은 옮기지 않는다.
+
+### 원본과의 알려진 차이
+
+| 차이 | 원본 | 포트 |
+|---|---|---|
+| 확정 때 게이트 | 다시 보지 않는다. 대화 중 소환 등으로 수련장 밖에 있으면 직업 1(자객)이 되고, 경험치가 줄었으면 음수가 된다 | C1~C6을 지금 방·문서로 다시 보고 거부한다. 새 직업은 원본처럼 지금 방에서 계산한다 |
+| 대화 중 다른 행동 | PREADI 동안 명령을 받지 않는다 | 입력란은 composer가 잡지만 행동 막대·방 패널 버튼은 composer를 거치지 않는다(대장간과 같다) |
+| 최대 체력·도력 | 저장값. 강등 때 새 직업 증가분을 빼고, 강등이 없으면 옛 직업 최대치가 다음 레벨업까지 남는다 | `class`·`level` 닫힌 식이라 그 자리에서 새 직업 식이 된다. 원본도 다음 레벨업에서 같은 식으로 맞추므로 도착점이 같다 |
+| 강등 회복 | `down_level`이 체력·도력을 최대치로 채운다 | `downLevel`은 새 최대치로 클램프만 한다. 강등이 없어도 새 최대치로 클램프한다 |
+| 미뤄진 강등 | 사망이 `down_level`로 레벨을 맞춰 두므로 `level == exp_to_lev(exp)` | 사망이 레벨을 유지해 `expToLevel(exp) = level-1`일 수 있다. 전환이 원본 식(`while level > n`)을 그대로 써 그 1레벨도 함께 내려간다 |
+| 패거리 명단 | PFAMIL이면 `edit_member`로 직업 갱신 | 패거리 미이식이라 생략 |
+| 확인 질문 줄 | 두 줄 + 프롬프트 `": "` | 이벤트 로그 한 행(두 문장을 공백으로 잇고 `": "`는 입력란 자리표시) |
+| 색 | 실명 거부가 빨간색 | 색 없음 |
+
+### 결정
+
+| 항목 | 결정 | 근거 |
+|---|---|---|
+| 스키마 | 캐릭터 저장 스키마를 바꾸지 않는다 | 바뀌는 필드가 모두 기존 필드이고 `class`는 `z.int()`다 |
+| 최대치 | 원본의 저장 `hpmax` 증감을 재현하지 않고 닫힌 식이 새 직업 기준으로 바로 계산한다 | 포트는 최대치를 저장하지 않는다. 재현하려면 최대치 저장 필드가 필요하다 |
+| 강등 | 직업을 먼저 바꾸고 `expToLevel`보다 높은 동안 `downLevel`을 반복한다 | 원본 K5·K6 순서라 능력치 감소가 새 직업 `level_cycle`을 쓴다 |
+| 현재 체력·도력 | 강등의 클램프 뒤 새 유효 최대치로 한 번 더 클램프, 올리지 않는다 | 포트 레벨 변화의 공통 규칙(재생이 채운다). 활성 잠력격발은 보너스를 지우지 않는다 |
+| 확인 대화 | composer 갈래가 `예` 확인을 받고 서버는 대화 상태가 없다. 확인 인자 방식은 쓰지 않는다 | 포트의 PREADI 대응이 composer다. 경험치가 모자란 사람에게 질문 전에 거부하는 순서(C6 → C7)를 지키려면 진입 명령이 따로 있어야 한다 |
+| 확정 재검사 | 확정이 C1·C2·C4·C5·C6을 지금 상태로 다시 본다 | 행동 막대로 대화 중 이동할 수 있고 조작 프레임도 막아야 한다 |
+| 새 직업 결정 | 확정 명령에 직업을 싣지 않고 서버가 지금 방에서 정한다 | 원본도 확정 때 방에서 다시 계산한다(:1158-1162) |
+| 영속·라이브 | `commitRefreshedCharacter` — 재조립 → register → `markCharacterDirty` 1회 | 연마와 같은 캐릭터 한 문서 경로 |
+| deps | 연마 deps를 참조 그대로 싣는다 | 같은 원재료다. 새 조립 파일이 필요 없다 |
+| 착용 물건 | 그대로 둔다. 다시 검사하거나 벗기지 않는다 | 원본이 검사하지 않고 포트도 착용 시점에만 본다 |
+| 와이어 파일 | 명령·이벤트를 새 파일 두 개에 둔다 | `commands.ts`·`events.ts`가 800줄 상한에 가깝다 |
+| 확인 판정·문구 | `line.startsWith('예')`, 취소 문구의 마침표 없음·"수련하는곳에서는" 띄어쓰기 등 원문 그대로 | 완료 기준이 원본 판정·문구다 |
+| 패거리 명단 | 옮기지 않는다 | 패거리가 이식되지 않았다(§후속 자리) |
+
+### 테스트 위치
+
+| 파일 | 고정하는 것 |
+|---|---|
+| `packages/shared/src/protocol/classChangeCommands.test.ts`·`classChangeEvents.test.ts` | strict 형태, 여분 키 거부, 원문 문구 |
+| `packages/server/src/progression/classChange.test.ts`·`.property.test.ts`·`.realData.test.ts` | 원본 줄 번호 대조 표(C1~C6·K4~K6), 경계, 적용 불변식(property), 수련 비트 해석과 같음, RTRAIN 8방 |
+| `packages/server/src/ws/handlers/classChange.test.ts`·`.property.test.ts`·`.markOrder.test.ts` | 판정 순서·응답·재검사, 거부면 register·마킹 0회(property), 재조립 → register → 마킹 1회 순서 |
+| `packages/server/src/ws/router.classChange.test.ts` | 묶음이 있을 때만 두 타입 등록 |
+| `packages/server/src/ws/classChangeLiveWorld.integration.test.ts` | 실소켓: 열기 → 확정 → 같은 세션 반영 → 저장·재접속, 같은 직업 거부, 열지 않은 확정의 게이트 |
+| `packages/client/src/commandLine/interpretCoreVerbCommand.test.ts`·`interpretCommandLine.changeClass.property.test.ts` | `직업전환` → 열기 명령, 인자 무시 |
+| `packages/client/src/commandLine/composerClassChange.test.ts`·`.property.test.ts`·`composer.test.ts` | `예` 시작 확정·취소, 표 구조 |
+| `packages/client/src/components/describeClassChangeEvent.test.ts` | 두 문구 원문 |
+
+## 후속 자리
+
+#346의 나머지 동사는 아래 갈래로 나눠 후속 토픽이 이 문서에 절을 더한다.
+
+| 순서 권장 | 토픽(안) | 동사 | 먼저 정할 점 |
+|---|---|---|---|
+| 2 | `class-change-command` | 직업전환 | 이식됨 — [§직업전환](#직업전환)이 기준이다 |
+| 3 | `title-description-commands` | 칭호, 칭호삭제, 묘사 | ① 캐릭터 선택 필드 `title`·`description`(키 부재 = 없음)으로 두고 `schemaVersion`을 올리지 않을지. ② 칭호 색 코드(`alias.c:373-447`)를 색으로 그릴지 지울지, 누구 목록의 35바이트 절단. ③ 길이: 칭호 78바이트(`alias.c:336`), 묘사는 동사 포함 31바이트(`command12.c:487`)에 끝 공백 하나. ④ 저장 스키마는 길이·구조만, 금지 문자는 와이어 단계에서. ⑤ 칭호 표시 필드를 누구·사용자검색·건강·정보 이벤트에 더하는 와이어 변경 |
+| 4 | `player-memo-notes` | 메모 | ① 받는 사람이 접속 중이 아니어도 쌓이므로 우편처럼 새 컬렉션에 즉시 단일 문서 쓰기로 둘지. ② 받는 사람 존재 판정을 캐릭터 저장소 이름 조회로. ③ 다음 입장 때 한 번 보이고 지우기(`player.c:243-248`) — 입장 흐름 어디서 보낼지. ④ 같은 파일의 접속 시도 기록(`misc.c:603-630`)은 이식하지 않을지. ⑤ 80바이트 상한(`command12.c:110`)과 시각 머리줄 |
+| 5 | `caretaker-stat-boost` | 향상 | ① 최대 체력·도력 영구 가산을 담을 필드 — 선택 필드로 두고 `computeHpMax`·`computeMpMax` 소비처가 더하게 할지, `schemaVersion`을 올려 backfill할지(범위가 가장 크다). ② 능력치 상한 44와 무작위 체력 4/도력 3. ③ 주사위 4·4·4(`command11.c:1100-1102`). ④ 전 서버 공지(`:1103`)를 `chat:notice` 새 kind로 |
+
+- 향상과 칭호·묘사는 둘 다 `packages/shared/src/schema/character.ts`에 필드를 더하므로 동시에 진행하지 않거나 삽입 자리를 미리 나눈다. 직업전환·메모는 캐릭터 스키마를 바꾸지 않는다.
+- **ONAMED 소비처**: 원본에서 ONAMED를 읽는 곳은 `교환`(`trade`, `command10.c:709-712` "교역할 수 있는 물건이 아닙니다.")뿐이다. 교환은 아직 포트에 없다(#343 남는 passthrough). 교환을 이식할 때 ONAMED 물건 거부를 넣는다.
+- 초인의 돌 생성(`update_moonstone`, `update.c:728-748`)과 이름 정렬 재삽입, DM 투명 `(*)` 표지는 범위 밖이다.
+- **패거리 명단(직업전환 K8)**: 직업전환은 원본의 패거리 명단 갱신(`edit_member`, `command7.c:1169-1172`)을 옮기지 않았다. 패거리 토픽(family-marriage-follow)이 명단을 만들 때 직업을 라이브 문서에서 읽으면 따로 갱신할 필요가 없다.
+
+## 테스트 위치
+
+| 파일 | 고정하는 것 |
+|---|---|
+| `packages/shared/src/protocol/chatText.test.ts`(`stripForbiddenNameChars` 블록) | 금지 문자 지우기, 결과에 금지 문자 없음·멱등(property) |
+| `packages/shared/src/protocol/renameRememberCommands.test.ts`·`.property.test.ts`·`renameRememberEvents.test.ts` | 스키마 경계(폭 79·80, 금지 문자, 빈 이름, strict), 원문 문구 |
+| `packages/server/src/items/renameRemember.test.ts`·`.realData.test.ts` | 원본 줄 번호 대조 표, 새김 경계, 실데이터(OCNAME 14개, 돌 640, 광장, 기억된 돌 6개) |
+| `packages/server/src/ws/renameRememberDeps.test.ts` | deps 참조 동일성 |
+| `packages/server/src/ws/handlers/renameRemember.test.ts`·`.property.test.ts`·`renameRememberMarkOrder.test.ts` | 판정 순서·응답·관찰자·은신·저장 실패, 바뀐 필드 한정(property), 등록 → 마킹 1회 순서(실 `DirtyTracker`) |
+| `packages/server/src/ws/router.renameRemember.test.ts` | 묶음이 있을 때만 두 타입 등록 |
+| `packages/server/src/ws/renameRememberLiveWorld.integration.test.ts` | 실소켓: 칵테일 명명·저장·재접속, 빈 돌 기억 저장 값이 실데이터 3630 돌과 같고 `마셔`로 이동, 광장 거부 |
+| `packages/client/src/commandLine/interpretRenameRememberCommand.test.ts`·`.property.test.ts` | 원문 재해석·로컬 거부·이름 정규화 |
+| `packages/client/src/components/describeRenameRememberEvent.test.ts` | 표시 문구(붙은 이름 포함) |

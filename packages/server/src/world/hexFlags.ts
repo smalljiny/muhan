@@ -54,6 +54,8 @@ export const MMALES = 12
 export const MTRADE = 37
 /** 판매 몬스터 — MPURIT(mtype.h:447 "player can purchase from monster"). 몬스터 상점 선택·구입 게이트(command10.c). */
 export const MPURIT = 36
+/** 훔칠 수 없음 — MUNSTL(mtype.h:426). 엿봐 보호·훔쳐 확률 0 게이트(command4.c:996·command6.c:836). */
+export const MUNSTL = 15
 /** 주문 시전 가능 — MMAGIC(mtype.h:17 `#define MMAGIC 17`, "Can cast spells"). 몬스터 틱 주문 분기 게이트(update.c:348). */
 export const MMAGIC = 17
 /** 무언가 주움(scavenge 성공 표식 — wander-out 제외 조건). */

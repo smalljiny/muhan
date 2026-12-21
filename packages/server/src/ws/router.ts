@@ -4,6 +4,7 @@ import { createChatHandler, noActorFlags } from './handlers/chat.js'
 import { createMoveHandler, type MoveHandlerDeps } from './handlers/move.js'
 import { createGoHandler } from './handlers/go.js'
 import { createTrainHandler, type TrainHandlerDeps } from './handlers/train.js'
+import { createClassChangeHandler, type ClassChangeHandlerDeps } from './handlers/classChange.js'
 import { createStudyHandler, type StudyHandlerDeps } from './handlers/study.js'
 import { createTeachHandler } from './handlers/teach.js'
 import type { TeachHandlerDeps } from './teachDeps.js'
@@ -31,13 +32,26 @@ import { createDrinkHandler } from './handlers/itemUseDrink.js'
 import { createReadHandler } from './handlers/itemUseRead.js'
 import { createZapHandler } from './handlers/itemUseZap.js'
 import { createUseHandler, type UseEquipHandlers } from './handlers/itemUse.js'
+import { createGiveHandler } from './handlers/give.js'
+import { createGiveGoldHandler } from './handlers/giveGold.js'
+import type { GiveHandlerDeps } from './giveDeps.js'
 import { createInventoryHandler, type InventoryHandlerDeps } from './handlers/inventory.js'
 import { createFleeHandler, type FleeHandlerDeps } from './handlers/flee.js'
 import { createHideHandler, type HideHandlerDeps } from './handlers/hide.js'
+import { createSearchHandler, type SearchTrackHandlerDeps } from './handlers/search.js'
+import { createTrackHandler } from './handlers/track.js'
+import { createPeekHandler, type PeekStealHandlerDeps } from './handlers/peek.js'
+import { createStealHandler } from './handlers/steal.js'
 import { createDoorHandler } from './handlers/doorCommand.js'
 import type { DoorHandlerDeps } from './doorDeps.js'
 import { createShopHandler } from './handlers/shopCommand.js'
 import type { ShopHandlerDeps } from './shopDeps.js'
+import { createIncinerateHandler } from './handlers/incinerate.js'
+import type { IncinerateHandlerDeps } from './incinerateDeps.js'
+import { createForgeHandler } from './handlers/forge.js'
+import type { ForgeHandlerDeps } from './forgeDeps.js'
+import { createRenameRememberHandler } from './handlers/renameRemember.js'
+import type { RenameRememberHandlerDeps } from './renameRememberDeps.js'
 import { createBankHandler } from './handlers/bankCommand.js'
 import type { BankHandlerDeps } from './bankDeps.js'
 import { createMailHandler } from './handlers/mail.js'
@@ -137,6 +151,8 @@ export interface GameCommandDeps {
   readonly social?: SocialChatDeps
   readonly move?: MoveHandlerDeps
   readonly train?: TrainHandlerDeps
+  /** 직업전환 명령 묶음(#346) — 열기·확정(progress:classChangeOpen·progress:classChange)이 한 핸들러를 쓴다. */
+  readonly classChange?: ClassChangeHandlerDeps
   readonly study?: StudyHandlerDeps
   /** 전수 명령 묶음 — 같은 방 사람에게 주문을 전수한다(progress:teach). 시전 deps의 부분집합이다. */
   readonly teach?: TeachHandlerDeps
@@ -150,14 +166,26 @@ export interface GameCommandDeps {
   readonly inventory?: InventoryHandlerDeps
   readonly flee?: FleeHandlerDeps
   readonly hide?: HideHandlerDeps
+  /** 탐색 기술 묶음(#344) — 검색·찾아(world:search)·추적(world:track) 두 명령이 쓴다. */
+  readonly searchTrack?: SearchTrackHandlerDeps
+  /** 도둑 기술 묶음(#344) — 엿봐(world:peek)·훔쳐(world:steal) 두 명령이 쓴다. */
+  readonly peekSteal?: PeekStealHandlerDeps
   /** 문 명령 묶음(#272) — 열어·닫아·풀어·잠궈·따(world:door 하나에 action으로 가른다)가 쓴다. */
   readonly door?: DoorHandlerDeps
   /** 상점 명령 묶음 — 품목·사·팔아·가치·수리(item:shop 하나에 action으로 가른다)가 쓴다. */
   readonly shop?: ShopHandlerDeps
+  /** 태워 명령 묶음(#343) — 태워·소각(item:incinerate)이 쓴다. */
+  readonly incinerate?: IncinerateHandlerDeps
+  /** 대장간 명령 묶음(#345) — 제련·무기만들기(forge:open·forge:make 두 타입에 한 핸들러)가 쓴다. */
+  readonly forge?: ForgeHandlerDeps
+  /** 명명·기억 명령 묶음(#346) — 명명(item:rename)·기억(item:remember) 두 타입에 한 핸들러가 쓴다. */
+  readonly renameRemember?: RenameRememberHandlerDeps
   /** 은행 명령 묶음 — 잔액·입금·출금·보관물·받아(item:bank 하나에 action으로 가른다)가 쓴다. 은행 입력이 있을 때만 실린다. */
   readonly bank?: BankHandlerDeps
   /** 몬스터 상점 명령 묶음(#277) — 선택·구입(item:merchant 하나에 action으로 가른다)이 쓴다. */
   readonly merchant?: MerchantHandlerDeps
+  /** 줘 명령 묶음(#343) — 물건 주기(item:give)·금화 주기(item:giveGold)가 쓴다. */
+  readonly give?: GiveHandlerDeps
   /** 정보 명령 묶음 — 비교·상태·시간(info:query 하나에 action으로 가른다)이 쓴다. 조회만 한다. */
   readonly info?: InfoHandlerDeps
   readonly upDmg?: UpDmgHandlerDeps
@@ -236,6 +264,11 @@ export function createCommandRegistry(
   if (deps?.train !== undefined) {
     registry.set('progress:train', createTrainHandler(deps.train))
   }
+  if (deps?.classChange !== undefined) {
+    const classChange = createClassChangeHandler(deps.classChange)
+    registry.set('progress:classChangeOpen', classChange)
+    registry.set('progress:classChange', classChange)
+  }
   if (deps?.study !== undefined) {
     registry.set('progress:study', createStudyHandler(deps.study))
   }
@@ -286,17 +319,42 @@ export function createCommandRegistry(
   if (deps?.hide !== undefined) {
     registry.set('world:hide', createHideHandler(deps.hide))
   }
+  if (deps?.searchTrack !== undefined) {
+    registry.set('world:search', createSearchHandler(deps.searchTrack))
+    registry.set('world:track', createTrackHandler(deps.searchTrack))
+  }
+  if (deps?.peekSteal !== undefined) {
+    registry.set('world:peek', createPeekHandler(deps.peekSteal))
+    registry.set('world:steal', createStealHandler(deps.peekSteal))
+  }
   if (deps?.door !== undefined) {
     registry.set('world:door', createDoorHandler(deps.door))
   }
   if (deps?.shop !== undefined) {
     registry.set('item:shop', createShopHandler(deps.shop))
   }
+  if (deps?.incinerate !== undefined) {
+    registry.set('item:incinerate', createIncinerateHandler(deps.incinerate))
+  }
+  if (deps?.forge !== undefined) {
+    const forge = createForgeHandler(deps.forge)
+    registry.set('forge:open', forge)
+    registry.set('forge:make', forge)
+  }
+  if (deps?.renameRemember !== undefined) {
+    const renameRemember = createRenameRememberHandler(deps.renameRemember)
+    registry.set('item:rename', renameRemember)
+    registry.set('item:remember', renameRemember)
+  }
   if (deps?.bank !== undefined) {
     registry.set('item:bank', createBankHandler(deps.bank))
   }
   if (deps?.merchant !== undefined) {
     registry.set('item:merchant', createMerchantHandler(deps.merchant))
+  }
+  if (deps?.give !== undefined) {
+    registry.set('item:give', createGiveHandler(deps.give))
+    registry.set('item:giveGold', createGiveGoldHandler(deps.give))
   }
   if (deps?.info !== undefined) {
     registry.set('info:query', createInfoHandler(deps.info))

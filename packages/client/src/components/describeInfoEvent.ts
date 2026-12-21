@@ -15,9 +15,14 @@
 // time(c8): `현재 시간: {오전|오후} {h}시.`(:319, `hour > 11`이면 오후, `hour % 12 === 0`이면 12) + 줄바꿈 +
 // `실제 시간: {YYYY-MM-DD HH:mm:ss}.`(:327). 원문의 ctime·`(PST)` 대신 사용자 시간대 24시간제로 쓴다(스펙 §3.2, 계획 P4).
 // look(봐) 결과와 관찰 통지 info:observed는 describeLookEvent에 위임한다(info-look-target 계획 P2).
+// 건강(health)·정보(info) 결과는 describeStatusSheet에 위임한다(status-health-info-commands 스펙 §3.4).
+// 감정(appraise) 결과는 describeAppraise에 위임한다(item-burn-appraise 스펙 §3.5).
+// 도움말(help)·환영(welcome) 결과는 문서 줄 배열을 `\n`으로 이은 한 행이다(help-welcome-commands 스펙 §3.6).
 import type { ServerEvent } from 'shared/protocol'
 
 import { describeLookEvent } from './describeLookEvent'
+import { describeAppraise } from './describeAppraise'
+import { describeHealth, describeInfoSheet } from './describeStatusSheet'
 import { describeWho, describeWhois } from './describeWhoEvent'
 
 type InfoResultEvent = Extract<ServerEvent, { type: 'info:result' }>
@@ -84,9 +89,13 @@ export function describeInfoEvent(
   if (event.type === 'info:observed') return describeLookEvent(event, selfCharacterId)
   if (event.type !== 'info:result') return undefined
   if (event.action === 'compare') return describeCompare(event)
+  if (event.action === 'appraise') return describeAppraise(event)
   if (event.action === 'status') return describeStatus(event)
   if (event.action === 'time') return describeTime(event)
   if (event.action === 'look') return describeLookEvent(event, selfCharacterId)
+  if (event.action === 'help' || event.action === 'welcome') return event.lines.join('\n')
+  if (event.action === 'health') return describeHealth(event)
+  if (event.action === 'info') return describeInfoSheet(event)
   // 누구·사용자검색 문구는 describeWhoEvent가 맡는다.
   if (event.action === 'who') return describeWho(event)
   return describeWhois(event)

@@ -4,7 +4,7 @@
 
 ## 개요
 
-- **범위**: 위 아홉 동사. 건강·점수·정보는 새 와이어가 필요해 #349로 뗐고 그때까지 passthrough다.
+- **범위**: 위 아홉 동사. 건강·점수·정보는 새 와이어가 필요해 #349로 뗐고, #349가 `HANDLERS` `health`·`info`로 이관했다(기준은 [info-commands.md](info-commands.md)).
 - **클라이언트만 바뀐다**: 아홉 동사의 와이어 명령과 서버 판정은 이미 있고 행동 막대·방 패널·주문 폼 버튼이 쓰고 있다. shared·server·`PROTOCOL_VERSION`은 바뀌지 않는다. 클라이언트만 배포해도 동작하고 되돌림도 클라이언트만이다.
 - **해석 흐름 위치**: `interpretCommandLine`의 판정 순서(반복 `!` → 말하기 → 감정표현 → 줄임말 → 채팅 → `HANDLERS`)는 그대로이고, 아홉 동사는 `HANDLERS` 조회 단계에서만 걸린다. 말하기 단계는 `say` 갈래(`interpretSayCommand`)로 간다(§말하기). `HANDLERS`에서 `['kick', …]` 행 바로 뒤에 `move`·`attack`·`cast`·`study`·`train`·`flee`·`hide`·`up_dmg`·`inventory` 순서로 있다.
 - **모듈**: `move`는 이동 확장과 같은 계열이라 `interpretMovementCommand.ts`(`normalizeMove`)에, 나머지 여덟은 `interpretCoreVerbCommand.ts`(`CORE_VERB_LOCAL_REJECT`)에 있다.
@@ -19,6 +19,13 @@
 | `move` (방향어·숫자·자모·PUA·방 고유 출구어 45항목) | `global.c:204-248` | `command2.c:284-360` | 무시 | `world:move{direction: normalizeMove(입력 동사)}` |
 | `go` (가·들어가) — 아홉 동사 밖, #350 | `global.c:297-298` | `command6.c:76-356` | 0 | `world:go`(서버가 "어디로 가고 싶으세요?"로 거부) |
 | | | | 1+ (첫 인자만) | 첫 인자의 접두·서수 → `world:go{exit, exitOrdinal?}`, 서수가 1~99 밖이면 로컬 거부 "그런 출구는 없습니다." (기준은 [`movement-rooms.md`](movement-rooms.md) §가·들어가) |
+| `give` (줘) — 아홉 동사 밖, #343 | `global.c:318` | `command8.c:28-193` | 2+ (둘째까지) | 첫 인자가 냥이면 `item:giveGold{amount, recipient, recipientOrdinal?}`, 아니면 `item:give{target, ordinal?, recipient, recipientOrdinal?}`. 인자 부족·금액·서수 범위는 로컬 거부(기준은 [`item-give.md`](item-give.md) §입력란 해석) |
+| `burn` (태워·소각) — 아홉 동사 밖, #343 | `global.c:369-370` | `command2.c:1692-1754` | 0 / 1+ (첫 인자만) | 인자 없음은 로컬 거부 "무엇을 태우시려구요?", 서수 1~99 밖은 "당신은 그런것을 갖고 있지 않습니다.", 그 밖은 `item:incinerate{target, ordinal?}`(기준은 [`item-burn-appraise.md`](item-burn-appraise.md) §입력란 해석) |
+| `info_obj` (감정) — 아홉 동사 밖, #343 | `global.c:385` | `command3.c:958-1045` | 0 / 1+ (첫 인자만) | 인자 없음도 `info:query{action:'appraise', target:''}`(직업 검사가 먼저), 서수 1~99 밖만 로컬 거부 "당신은 그런것을 갖고 있지 않습니다." (기준은 [`item-burn-appraise.md`](item-burn-appraise.md)) |
+| `forge` (제련) — 아홉 동사 밖, #345 | `global.c:373` | `command7.c:669-861` | 무시 | `forge:open{variant:'forge'}`. 이어지는 종류·재료·담금질·이름·확인은 composer `forge` 갈래가 묻는다(기준은 [`smithy-forge.md`](smithy-forge.md)) |
+| `newforge` (무기만들기) — 아홉 동사 밖, #345 | `global.c:374` | `command7.c:871-1103` | 무시 | `forge:open{variant:'newforge'}`(기준은 [`smithy-forge.md`](smithy-forge.md)) |
+| `chg_name` (명명) — 아홉 동사 밖, #346 | `global.c:384` | `command8.c:1021-1103` | 2+ (원문 재해석) | 인자 2개 미만은 로컬 거부 "어떤 물건을 무슨 이름으로 바꾸고 싶으세요? <물건> [#] <이름> 명명". 원문 줄의 둘째 단어 숫자를 서수로 읽고(1~99 밖은 "그런 물건은 없어요.") 나머지를 이름 금지 문자 제거·79바이트 절단해 `item:rename{target, ordinal?, name}`(빈 이름도 송신, 기준은 [`growth-personal-commands.md`](growth-personal-commands.md)) |
+| `moon_set` (기억) — 아홉 동사 밖, #346 | `global.c:436` | `command8.c:1105-1147` | 0 / 1+ (첫 인자만) | 인자 없음은 로컬 거부 "무엇에 이곳의 위치를 기억시키실껀가요? <물건> [#] <이름> 기억", 서수 1~99 밖은 "그런 물건은 없어요.", 그 밖은 `item:remember{target, ordinal?}`(기준은 [`growth-personal-commands.md`](growth-personal-commands.md)) |
 | `attack` (공격·공·쳐·때려) | `global.c:285-288` | `command5.c:36-87` | 0 | reject `attackMissingTarget` |
 | | | | 1+ (첫 인자만) | 서수 1~99 → `combat:attack{target, ordinal?}`, 밖 → reject `attackNotFound` |
 | `cast` (주문) | `global.c:307` | `magic1.c:23-115` | 0 | reject `castMissingSpell` |
@@ -27,9 +34,14 @@
 | `study` (배워·연마) | `global.c:308-309` | `magic1.c:259-342` | 0 | reject `studyMissingTarget` |
 | | | | 1+ (첫 인자만) | 서수 1~99 → `progress:study{target, ordinal?}`, 밖 → reject `studyNotCarried` |
 | `train` (수련) | `global.c:317` | `command7.c:529` | 무시 | `progress:train` |
+| `change_class` (직업전환) — 아홉 동사 밖, #346 | `global.c:375` | `command7.c:1111-1148` | 무시 | `progress:classChangeOpen`. 확인 줄은 composer `classChange` 갈래가 받는다(기준은 [`growth-personal-commands.md`](growth-personal-commands.md)) |
 | `flee` (도망·도) | `global.c:305-306` | `command7.c:19` | 무시 | `combat:flee` |
 | `hide` (숨어·숨겨) | `global.c:292-293` | `command5.c:741-835` | 0 | `world:hide` |
 | | | | 1+ | passthrough |
+| `search` (검색·찾아) | `global.c:289-290` | `command5.c:549-641` | 무시 | `world:search`(#344, [`thief-search-skills.md`](thief-search-skills.md)) |
+| `track` (추적) | `global.c:283` | `command4.c:881-930` | 무시 | `world:track`(#344) |
+| `peek` (엿봐) | `global.c:284` | `command4.c:940-1028` | `<대상>` (SOV, 둘째 이후 버림) | `world:peek`(#344, [`thief-search-skills.md`](thief-search-skills.md)) |
+| `steal` (훔쳐) | `global.c:304` | `command6.c:723-884` | `<물건> <대상>` (SOV, 셋째 이후 버림) | `world:steal`(#344) |
 | `up_dmg` (잠력격발) | `global.c:389` | `command9.c:202` | 무시 | `combat:upDmg` |
 | `inventory` (소지품) | `global.c:261` | `command2.c:1193` | 무시 | `inventory:list` |
 
@@ -127,17 +139,15 @@
 
 | 배정 | handler (동사) |
 |---|---|
-| #343 물건 명령 | `give`(줘), `trade`(교환), `burn`(태워·소각), `info_obj`(감정) |
-| #344 도둑·탐색 | `steal`(훔쳐), `peek`(엿봐), `search`(검색·찾아), `track`(추적) |
-| #345 대장간 | `forge`(제련), `newforge`(무기만들기) |
-| #346 성장·개인 설정 | `buy_states`(향상), `change_class`(직업전환), `chg_name`(명명), `set_title`(칭호), `clear_title`(칭호삭제), `description`(묘사), `memo`(메모), `moon_set`(기억) |
+| #343 물건 명령 | `trade`(교환) |
+| #346 성장·개인 설정 | `buy_states`(향상), `set_title`(칭호), `clear_title`(칭호삭제), `description`(묘사), `memo`(메모) |
 | #347 안내·공동체 | `talk`(대화), `vote`(투표), `welcome`(환영), `help`(도움말·?), `pfinger`(사용자정보) |
 | #37 E7 — post-office-mail | `postsend`(편지보내기), `postread`(편지받기), `postdelete`(편지삭제) |
 | #37 E7 — family-marriage-follow | `family`·`out_family`·`fm_out`·`family_talk`·`family_who`·`family_member`·`family_news`·`list_family`·`boss_family`(패거리 계열·가입허가), `call_war`(선전포고), `marriage`(결혼), `divorce`(이혼), `invite`(초대), `m_send`(사랑말), `follow`(따라), `lose`(내보내), `group`(그룹·무리), `gtalk`(그룹말·무리말·=) |
-| #349 건강·점수·정보 | `health`(건강·점수), `info`(정보) — 새 와이어(`info:query` action 확장)가 필요하다 |
 | DM·빌더 명령 트랙 | `*`로 시작하는 `dm_*` 계열 전부, `notepad`, `list_act`, `list_enm`, `list_charm` |
 
 목록은 병행 토픽이 병합되면 줄어든다(예: post-office-mail이 `post*` 세 handler를 더한다). 진행 대조는 #206에서 한다.
+#347 가운데 `help`(도움말·?)·`welcome`(환영)은 [`help-welcome.md`](help-welcome.md)가 `info:query` action으로 더했고, `talk`(대화)·`vote`(투표)·`pfinger`(사용자정보)가 남는다.
 
 ## 관련 문서
 
@@ -155,7 +165,7 @@
 
 | Decision | Rationale |
 |---|---|
-| 범위와 분할: 와이어가 있는 동사 아홉 개(이동·공격·주문·배워/연마·수련·도망·숨어/숨겨·잠력격발·소지품)만 다루고, 건강·점수·정보는 #349로 떼어 그때까지 passthrough로 둔다 | 건강·정보는 새 와이어(프로토콜 번호 증가)·서버 투영·스키마에 없는 값 처리를 함께 정해야 한다. 묶으면 클라이언트 표 행 추가가 와이어 변경의 리뷰·병합 일정에 묶인다 |
+| 범위와 분할: 와이어가 있는 동사 아홉 개(이동·공격·주문·배워/연마·수련·도망·숨어/숨겨·잠력격발·소지품)만 다루고, 건강·점수·정보는 #349로 떼어 그때까지 passthrough로 둔다. #349가 `HANDLERS` `health`·`info`로 이관했다(기준은 info-commands.md) | 건강·정보는 새 와이어(프로토콜 번호 증가)·서버 투영·스키마에 없는 값 처리를 함께 정해야 한다. 묶으면 클라이언트 표 행 추가가 와이어 변경의 리뷰·병합 일정에 묶인다 |
 | 모듈 배치: `move`는 `interpretMovementCommand.ts`에, 나머지 여덟 handler는 `interpretCoreVerbCommand.ts` 하나에 둔다 | `move`는 이동 확장과 같은 계열이다. 나머지는 얇은 매핑이라 handler별 파일로 쪼개면 import만 늘어난다 |
 | 이동 정규화: 입력한 동사 문자열을 `command2.c:338-345` 순서로 바꾼다 — 숫자는 첫 글자, 자모·PUA·`나가`는 정확 일치, 대각 줄임은 그대로. 인자는 버리고 로컬 거부는 없다 | 원본 `move`는 `str[0]`을 읽고 대각 정규화는 주석 처리돼 있다. `world:move`는 방향 별칭 해석을 클라이언트 몫으로 정했고, `move`로 풀리는 입력은 늘 1~32자라 와이어 거부가 없다. 출구·PSILNC·전투 판정은 서버가 원본 순서로 한다 |
 | 공격: 첫 인자를 `combat:attack{target, ordinal?}`에 싣고 둘째 이후는 버린다. 인자 없음·서수 범위 밖만 원문으로 로컬 거부한다 | 원본은 `str[1]`·`val[1]`만 읽는다. 와이어는 `target`·`instanceId` 중 하나를 요구해 인자 없음을 보낼 수 없다. 몬스터→사람 해석·PvP 게이트는 서버가 한다 |
@@ -166,7 +176,7 @@
 | 로컬 거부 경계: 필수 인자 없음과 서수 1~99 밖 두 경우만 로컬 거부하고 나머지는 전부 서버가 판정한다. 문구는 `CORE_VERB_LOCAL_REJECT` 표 하나에 둔다 | #264 D6·#272 P6 관례다. 와이어가 받지 못하는 형태는 `bad_payload`가 나므로 보내지 않고 원본의 지목 실패 문구로 대신한다 |
 | 지목 방식: 입력란은 이름+서수로, 버튼은 개체 id로 지목한다. 같은 와이어 타입·서버 핸들러를 탄다 | 입력란에는 개체 id가 없다. 이름 지목은 서버의 원본 접두·서수 해석을 그대로 탄다. 같은 방 사람도 대상이 되고 PvP 게이트는 서버가 본다 |
 | 연마 성공 표시: `describeTeachEvent`가 `progress:studied`를 `magic1.c:330` 첫 문장으로 그리고 둘째 문장(`:332`)은 그리지 않는다 | 입력란이 연마의 유일한 경로라 결과가 JSON 덤프로 보이면 안 된다. 둘째 문장은 비법서 이름이 필요한데 이벤트에 없고, 실으려면 와이어를 바꿔야 한다 |
-| 건강·정보: `HANDLERS`에 넣지 않는다. 후속(#349)에서 `info:query`에 action을 더하고 `info:result` variant를 둔다 | 원본 출력에 클라이언트가 모르는 값(상태 표지·방어력·숙련·주문 목록 등)이 많고, 스키마에 없는 값과 `info`의 페이지 넘김을 따로 정해야 한다 |
+| 건강·정보: `HANDLERS`에 넣지 않는다. 후속(#349)에서 `info:query`에 action을 더하고 `info:result` variant를 둔다. #349가 `HANDLERS` `health`·`info`와 `info:query` action으로 이관했다(기준은 info-commands.md) | 원본 출력에 클라이언트가 모르는 값(상태 표지·방어력·숙련·주문 목록 등)이 많고, 스키마에 없는 값과 `info`의 페이지 넘김을 따로 정해야 한다 |
 | 줄임말 대기열과의 관계: 새 동사도 입력란 → `useCommandQueue` → `interpretCommandLine`을 타고 대기열·줄임말 해석은 바꾸지 않는다 | 원본은 `alias_cmd`가 `process_cmd`보다 먼저다(`command1.c:469`). 줄임말 조각은 조각마다 100ms 간격으로 나간다 |
 | 와이어·서버 무변경: shared·server·`PROTOCOL_VERSION`을 바꾸지 않는다 | 아홉 동사의 와이어 명령과 서버 판정은 이미 있고 버튼이 쓰고 있다. 클라이언트만 배포·되돌림하면 된다 |
 | 기준 문서: 동사별 매핑·로컬 거부 표·원본과의 차이·남는 passthrough 목록은 이 문서에 두고 `items-equipment.md`에는 모듈 표 행과 링크만 둔다 | `items-equipment.md`는 아이템 중심 문서다. 남는 passthrough 목록은 #206 진행 대조에 쓰이므로 한 곳에 둔다 |

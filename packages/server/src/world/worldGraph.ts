@@ -23,6 +23,7 @@ type RawRoom = {
   hilevel?: number
   special?: number
   trap?: number
+  track?: string
   short_desc: string
   long_desc: string
 }
@@ -86,6 +87,8 @@ function toRoomNode(raw: RawRoom): RoomNode {
     special: raw.special ?? 0,
     // 방 함정 번호(경계 도착 해제 판정). 키가 없으면 0(함정 없음).
     trap: raw.trap ?? 0,
+    // 방 흔적(추적이 읽고 이동·도망이 쓰는 라이브 값). 키가 없으면 ''(흔적 없음).
+    track: raw.track ?? '',
   }
 }
 

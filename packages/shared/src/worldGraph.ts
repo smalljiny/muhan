@@ -10,11 +10,13 @@
  *     타이머·enemies·inventory), `ExitEdge.flags`+`ExitEdge.ltime`(문 개폐/재잠금 상태 머신 — 오라클 a4 §111
  *     `check_exits`가 ltime+interval로 재잠금), `RoomNode.permMon[].ltime`(perm 리스폰 타이머 —
  *     exit ltime과 동형, 입장 lazy 리스폰·사망 시 now로 세팅. Story 4·5).
+ *     `CreatureInstance.gold`(줘 금화 가산 — 같은 객체 in-place, 비영속, 처치 드롭으로 돌아온다. #343 D10).
  *   - immutable: 정적 필드 전부(전투 스탯 + `CreatureInstance`의 마법 읽기 필드
  *     realm·spells·class·intelligence·piety는 콘텐츠 불변 — 성장·학습 write 경로 없음, #85 보류) +
  *     `RoomNode.flags`(64비트 raw 방 flags는 콘텐츠로 불변) +
  *     `RoomNode.random`/`RoomNode.traffic`(스폰 정의 콘텐츠, 불변).
  *   방 flags와 exit flags를 혼동하지 않는다 — 전자는 불변, 후자는 문 상태로 가변이다.
+ *   `RoomNode.track`(방 흔적)은 라이브 가변·비영속이다 — 이동·가·도망이 출발 방에 나간 출구 이름을 쓴다.
  */
 
 /**
@@ -285,6 +287,11 @@ export type RoomNode = {
    * 로더는 항상 채운다 — 선택 필드인 것은 리터럴 픽스처 호환을 위해서다(`lolevel` 선례). 불변 콘텐츠다.
    */
   trap?: number
+  /**
+   * 방 흔적 — 원본 `room.track`(rooms.json `track`). 이동·가·도망이 출발 방에 나간 출구 이름을 덮어쓴다(RPTRAK 방 제외).
+   * 라이브 가변·비영속. 로더는 항상 채우고, 선택 필드인 것은 리터럴 픽스처 호환 때문이다. 소비자는 `room.track ?? ''`로 읽는다.
+   */
+  track?: string
 }
 
 /**

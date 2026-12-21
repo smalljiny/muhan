@@ -43,6 +43,9 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'progress:studied': true,
   // 전수 성공 — 요청 소켓(시전자)에만 돌아가는 본인 조작 결과다(progress:studied 선례).
   'progress:taught': true,
+  // 직업전환 확인 허락·결과 — 요청 소켓에만 돌아가는 본인 조작 결과다(progress:trained 선례).
+  'progress:classChangeComposing': true,
+  'progress:classChanged': true,
   // 본인 공격 성공 — 요청 소켓에만 돌아가는 본인 공격 결과(헤더 참조).
   'combat:attacked': true,
   // 본인 사람 대상 공격 성공 — 요청 소켓에만 돌아가는 본인 공격 결과다(combat:attacked 선례, pvp-gate-opening).
@@ -69,9 +72,25 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'item:equipped': true,
   'item:unequipped': true,
   'item:burned': true,
+  // 태워·소각(item-burn-appraise) — 본인 결과는 요청 소켓의 조작 결과, 관찰자 통지는 남의 행동이다.
+  'item:incinerated': true,
+  'item:incinerateObserved': false,
+  // 대장간(smithy-forge-commands) — 허락·결과는 요청 소켓의 조작 결과, 관찰자 통지는 남의 행동이다.
+  'forge:composing': true,
+  'forge:made': true,
+  'forge:observed': false,
+  // 명명·기억(item-rename-stone-memory) — 결과는 요청 소켓의 조작 결과, 관찰자 통지는 남의 행동이다.
+  'item:renamed': true,
+  'item:renameObserved': false,
+  'item:remembered': true,
+  'item:rememberObserved': false,
   'item:bounced': true,
   // 아이템 사용 소비 결과(v28, #205) — 요청 소켓에만 돌아가는 본인 조작 결과다(item:bounced 선례).
   'item:consumed': true,
+  // 줘(v57, item-give-command) — item:given은 본인 조작 결과, 받음·관찰은 타인 행동 통지라 해제하지 않는다.
+  'item:given': true,
+  'item:received': false,
+  'item:giveObserved': false,
   // 본인 주문 시전 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다. failed·mage-only도 명령이 시전 판정까지
   // 간 결과라 해제한다(combat:attacked 선례, #122 §3.1).
   'magic:cast': true,
@@ -89,6 +108,12 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   // 본인 숨어 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다. 실패도 명령이 은신 굴림까지 간 결과라
   // 해제한다(magic:cast 선례, #247).
   'world:hid': true,
+  // 본인 검색·추적 결과 — 굴림 실패·흔적 없음도 명령이 굴림까지 간 결과라 해제한다(world:hid 선례, #344).
+  'world:searched': true,
+  'world:tracked': true,
+  // 본인 엿봐·훔쳐 결과 — 실패도 명령이 굴림까지 간 결과라 해제한다(world:hid 선례, #344).
+  'world:peeked': true,
+  'world:stole': true,
   // 본인 문 명령 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다. 따기 실패도 명령이 굴림까지 간 결과라
   // 해제한다(world:hid 선례, #272).
   'world:doorResult': true,
@@ -149,6 +174,14 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'info:observed': false,
   // 다른 플레이어의 숨어 통지라 본인 조작 결과가 아니다(item:observed 선례, #247).
   'world:hideObserved': false,
+  // 다른 플레이어의 검색·추적 통지라 본인 조작 결과가 아니다(world:hideObserved 선례, #344).
+  'world:searchObserved': false,
+  'world:trackObserved': false,
+  // 다른 플레이어의 엿봐·훔쳐 대상 통지·관찰자 통지라 본인 조작 결과가 아니다(world:hideObserved 선례, #344).
+  'world:peekNoticed': false,
+  'world:peekObserved': false,
+  'world:stealNoticed': false,
+  'world:stealObserved': false,
   // 다른 플레이어의 문 명령 통지라 본인 조작 결과가 아니다(world:hideObserved 선례, #272).
   'world:doorObserved': false,
   // 다른 플레이어의 등반 낙상 통지라 본인 조작 결과가 아니다(world:hideObserved 선례).

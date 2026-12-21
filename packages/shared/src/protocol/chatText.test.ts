@@ -194,3 +194,33 @@ describe('normalizeChatText property', () => {
     )
   })
 })
+
+// 이름 금지 문자 지우기 — 명명 새김 정규화(item-rename-stone-memory).
+import { stripForbiddenNameChars } from './chatText.js'
+describe('stripForbiddenNameChars', () => {
+  it.each([
+    ['ZWNJ·ZWJ 제거', 'a\u200Cb\u200Dc', 'abc'],
+    ['제어문자·양방향 서식·구분자 제거', 'a\u0007\t\u202E\u2028\u2029b', 'ab'],
+    ['폭 0·한글 채움 문자 제거', '가\u200B\uFEFF\u3164\u115F나', '가나'],
+    ['공백·괄호·색 코드 문자 보존', ' (검) {빨칼} ', ' (검) {빨칼} '],
+    ['금지 문자만 있으면 빈 문자열', '\u200D\u200B\n', ''],
+    ['빈 문자열 그대로', '', ''],
+  ])('%s', (_name, input, expected) => {
+    expect(stripForbiddenNameChars(input)).toBe(expected)
+  })
+
+  const anyString = fc.oneof(chatString, fc.string({ unit: 'binary' }))
+  it('결과에는 이름 금지 문자가 없고 멱등이다', () => {
+    fc.assert(
+      fc.property(anyString, (s) => {
+        const once = stripForbiddenNameChars(s)
+        return !containsForbiddenNameChars(once) && stripForbiddenNameChars(once) === once
+      }),
+    )
+  })
+
+  it('금지 문자가 없는 문자열은 그대로다', () => {
+    const clean = anyString.filter((s) => !containsForbiddenNameChars(s))
+    fc.assert(fc.property(clean, (s) => stripForbiddenNameChars(s) === s))
+  })
+})

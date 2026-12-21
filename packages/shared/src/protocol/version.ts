@@ -44,5 +44,38 @@
  *
  * 55 — exit-prefix-go-command: 출구 접두·서수 이동 명령 world:go 하나를 더한다. 판별 union variant 추가로 구버전이
  * 거부한다. 병합 직전 develop 값(54) + 1이며, develop이 다시 앞서면 develop + 1로 다시 매긴다(D13).
+ *
+ * 56 — status-health-info-commands: info:query에 action health·info를, info:result에 건강·정보 결과 둘을
+ * 더한다. 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(55) + 1이며, develop이 앞서면
+ * develop + 1로 다시 매긴다(D10).
+ *
+ * 57 — item-give-command: 줘 명령 item:give·item:giveGold와 이벤트 item:given·item:received·item:giveObserved.
+ * 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(56) + 1이며, 앞서면 다시 매긴다(D14).
+ *
+ * 58 — item-burn-appraise: 태워·소각 명령 item:incinerate와 이벤트 item:incinerated·item:incinerateObserved.
+ * 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(57) + 1이며, 앞서면 다시 매긴다(D14).
+ * 같은 버전에 info:query action appraise와 info:result 감정 결과도 더한다.
+ *
+ * 59 — search-track-skills: 검색·추적 명령 world:search·world:track과 이벤트 world:searched·world:searchObserved·
+ * world:tracked·world:trackObserved. 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(58) + 1이며,
+ * develop이 앞서면 develop + 1로 다시 매긴다(D13).
+ *
+ * 60 — help-welcome-commands: info:query에 action help·welcome을, info:result에 도움말·환영 줄 배열 결과 둘을
+ * 더한다. 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(59) + 1이며, 앞서면 다시
+ * 매긴다(D11).
+ *
+ * 61 — smithy-forge-commands: 대장간 명령 forge:open·forge:make와 이벤트 forge:composing·forge:made·forge:observed.
+ * 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(60) + 1이며, 앞서면 다시 매긴다(D12).
+ *
+ * 62 — peek-steal-skills: 엿봐·훔쳐 명령 world:peek·world:steal과 이벤트 6종. 판별 union variant 추가로 구버전이
+ * 거부한다. 병합 직전 develop 값(61) + 1이며, 앞서면 develop + 1로 다시 매긴다(PS12).
+ *
+ * 63 — item-rename-stone-memory: 명명·기억 명령 item:rename·item:remember와 이벤트 item:renamed·item:renameObserved·
+ * item:remembered·item:rememberObserved. 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(62)
+ * + 1이며, 앞서면 다시 매긴다(D13).
+ *
+ * 64 — class-change-command: 직업전환 명령 progress:classChangeOpen·progress:classChange와 이벤트
+ * progress:classChangeComposing·progress:classChanged. 판별 union variant 추가로 구버전이 거부한다. 병합 직전
+ * develop 값(63) + 1이며, 앞서면 develop + 1로 다시 매긴다(D12).
  */
-export const PROTOCOL_VERSION = 55
+export const PROTOCOL_VERSION = 64

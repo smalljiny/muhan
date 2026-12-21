@@ -37,6 +37,42 @@ export {
 export { doorResultEventSchema, doorObservedEventSchema } from './doorEvents.js'
 export { fellEventSchema, fellObservedEventSchema } from './fallEvents.js'
 export {
+  worldSearchCommandSchema,
+  worldTrackCommandSchema,
+  type WorldSearchCommand,
+  type WorldTrackCommand,
+} from './searchTrackCommands.js'
+export {
+  worldSearchedEventSchema,
+  worldSearchObservedEventSchema,
+  worldTrackedEventSchema,
+  worldTrackObservedEventSchema,
+  type WorldSearchedEvent,
+  type WorldSearchObservedEvent,
+  type WorldTrackedEvent,
+  type WorldTrackObservedEvent,
+} from './searchTrackEvents.js'
+export {
+  worldPeekCommandSchema,
+  worldStealCommandSchema,
+  type WorldPeekCommand,
+  type WorldStealCommand,
+} from './peekStealCommands.js'
+export {
+  worldPeekedEventSchema,
+  worldPeekNoticedEventSchema,
+  worldPeekObservedEventSchema,
+  worldStoleEventSchema,
+  worldStealNoticedEventSchema,
+  worldStealObservedEventSchema,
+  type WorldPeekedEvent,
+  type WorldPeekNoticedEvent,
+  type WorldPeekObservedEvent,
+  type WorldStoleEvent,
+  type WorldStealNoticedEvent,
+  type WorldStealObservedEvent,
+} from './peekStealEvents.js'
+export {
   pvpAttackedEventSchema,
   pvpReceivedEventSchema,
   pvpObservedEventSchema,
@@ -149,6 +185,20 @@ export {
   type BankResultEvent,
 } from './bankEvents.js'
 export {
+  itemGiveCommandSchema,
+  itemGiveGoldCommandSchema,
+  type ItemGiveCommand,
+  type ItemGiveGoldCommand,
+} from './giveCommands.js'
+export {
+  itemGivenEventSchema,
+  itemReceivedEventSchema,
+  itemGiveObservedEventSchema,
+  type ItemGivenEvent,
+  type ItemReceivedEvent,
+  type ItemGiveObservedEvent,
+} from './giveEvents.js'
+export {
   merchantListEventSchema,
   merchantResultEventSchema,
   merchantObservedEventSchema,
@@ -163,6 +213,54 @@ export {
 } from './infoEvents.js'
 export { roomViewShape, roomViewSchema, type RoomView } from './roomView.js'
 export { itemUseVerbSchema, type ItemUseVerb } from './inventoryItemView.js'
+export { itemIncinerateCommandSchema, type ItemIncinerateCommand } from './incinerateCommands.js'
+export {
+  itemIncineratedEventSchema,
+  itemIncinerateObservedEventSchema,
+  type ItemIncineratedEvent,
+  type ItemIncinerateObservedEvent,
+} from './incinerateEvents.js'
+export {
+  forgeVariantSchema,
+  forgeOpenCommandSchema,
+  forgeMakeCommandSchema,
+  forgeNameProblem,
+  FORGE_TEXT,
+  FORGE_NAME_MIN_BYTES,
+  FORGE_NAME_MAX_BYTES,
+  type ForgeVariant,
+  type ForgeOpenCommand,
+  type ForgeMakeCommand,
+} from './forgeCommands.js'
+export {
+  forgeComposingEventSchema,
+  forgeMadeEventSchema,
+  forgeObservedEventSchema,
+  type ForgeComposingEvent,
+  type ForgeMadeEvent,
+  type ForgeObservedEvent,
+} from './forgeEvents.js'
+export {
+  itemRenameCommandSchema,
+  itemRememberCommandSchema,
+  RENAME_REMEMBER_TEXT,
+  ITEM_RENAME_MAX_BYTES,
+  type ItemRenameCommand,
+  type ItemRememberCommand,
+} from './renameRememberCommands.js'
+export {
+  itemRenamedEventSchema,
+  itemRenameObservedEventSchema,
+  itemRememberedEventSchema,
+  itemRememberObservedEventSchema,
+  type ItemRenamedEvent,
+  type ItemRenameObservedEvent,
+  type ItemRememberedEvent,
+  type ItemRememberObservedEvent,
+} from './renameRememberEvents.js'
+export { stripForbiddenNameChars } from './chatText.js'
+export { appraiseTraitSchema, appraiseResultSchema } from './appraiseEvents.js'
+export type { AppraiseTrait, AppraiseResult } from './appraiseEvents.js'
 export {
   serverEventSchema,
   errorCodeSchema,
@@ -217,6 +315,13 @@ export {
   levelTitle,
 } from '../naming/characterLabels.js'
 export {
+  HELP_COMMAND_NO,
+  HELP_LINES_MAX,
+  HELP_LINE_LENGTH_MAX,
+  helpResultSchema,
+  welcomeResultSchema,
+} from './helpDocs.js'
+export {
   MAILBOX_MAX_LETTERS,
   MAILBOX_READ_LIMIT,
   MAIL_MAX_LINES,
@@ -268,3 +373,16 @@ export {
   boardObservedEventSchema,
   type BoardEntryView,
 } from './boardEvents.js'
+export {
+  CLASS_CHANGE_TEXT,
+  classChangeOpenCommandSchema,
+  classChangeCommandSchema,
+  type ClassChangeOpenCommand,
+  type ClassChangeCommand,
+} from './classChangeCommands.js'
+export {
+  classChangeComposingEventSchema,
+  classChangedEventSchema,
+  type ClassChangeComposingEvent,
+  type ClassChangedEvent,
+} from './classChangeEvents.js'

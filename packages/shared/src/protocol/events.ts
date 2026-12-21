@@ -29,6 +29,7 @@ import {
   itemTakenEventSchema,
 } from './itemEvents.js'
 import { inventoryItemViewSchema } from './inventoryItemView.js'
+import * as giveEvents from './giveEvents.js'
 import {
   inventoryUpdatedEventSchema,
   itemBouncedEventSchema,
@@ -36,9 +37,12 @@ import {
   itemEquippedEventSchema,
   itemUnequippedEventSchema,
 } from './equipEvents.js'
+import * as incinerateEvents from './incinerateEvents.js'
 import { itemConsumedEventSchema } from './itemUseEvents.js'
 import { doorObservedEventSchema, doorResultEventSchema } from './doorEvents.js'
 import { fellEventSchema, fellObservedEventSchema } from './fallEvents.js'
+import * as searchTrackEvents from './searchTrackEvents.js'
+import * as peekStealEvents from './peekStealEvents.js'
 import {
   preparedEventSchema,
   prepareObservedEventSchema,
@@ -47,9 +51,12 @@ import {
 } from './movementEvents.js'
 import * as accountEvents from './accountEvents.js'
 import * as skillEvents from './skillEvents.js'
+import * as classChangeEvents from './classChangeEvents.js'
 import * as aliasEvents from './aliasEvents.js'
 import * as mailEvents from './mailEvents.js'
 import * as boardEvents from './boardEvents.js'
+import * as forgeEvents from './forgeEvents.js'
+import * as renameRememberEvents from './renameRememberEvents.js'
 import {
   pvpAttackedEventSchema,
   pvpObservedEventSchema,
@@ -148,7 +155,7 @@ export const unveilCauseSchema = z.enum([
   'fear',
   'silence',
   'attack',
-  // 직업 전투 기술(기습·교란·맹공·차기) — 근접 공격과 달리 "드러납니다" 시제다(melee-attack-skills D9).
+  // 직업 전투 기술(기습·교란·맹공·차기)·훔쳐 — 근접 공격과 달리 "드러납니다" 시제다(melee-attack-skills D9).
   'skill',
   // 직업 대기 공유 기술(혈도봉쇄·독살포·방혼술·흡성대법) — "나타나기 시작합니다" 문구다(turn-cooldown-skills D11).
   'turnCooldown',
@@ -496,6 +503,18 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     actor: z.strictObject(occupantRefShape),
     succeeded: z.boolean(),
   }),
+  // 검색·추적 본인 결과·관찰자 통지(#344) — 수신 범위·투명 행위자 생략 규칙은 searchTrackEvents.ts 머리말이 담당한다.
+  searchTrackEvents.worldSearchedEventSchema,
+  searchTrackEvents.worldSearchObservedEventSchema,
+  searchTrackEvents.worldTrackedEventSchema,
+  searchTrackEvents.worldTrackObservedEventSchema,
+  // 엿봐·훔쳐 본인 결과·대상 통지·관찰자 통지(#344) — 수신 범위·투명 행위자 생략 규칙은 peekStealEvents.ts 머리말이 담당한다.
+  peekStealEvents.worldPeekedEventSchema,
+  peekStealEvents.worldPeekNoticedEventSchema,
+  peekStealEvents.worldPeekObservedEventSchema,
+  peekStealEvents.worldStoleEventSchema,
+  peekStealEvents.worldStealNoticedEventSchema,
+  peekStealEvents.worldStealObservedEventSchema,
   // 문 명령 결과(본인)·관찰자 통지(v31, #272) — 수신 범위·투명 행위자 생략 규칙은 doorEvents.ts 머리말이 담당한다.
   doorResultEventSchema,
   doorObservedEventSchema,
@@ -607,9 +626,25 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   itemEquippedEventSchema,
   itemUnequippedEventSchema,
   itemBurnedEventSchema,
+  // 태워·소각 결과·관찰(item-burn-appraise §3.2) — 응답 순서는 incinerateEvents.ts 머리말.
+  incinerateEvents.itemIncineratedEventSchema,
+  incinerateEvents.itemIncinerateObservedEventSchema,
+  // 대장간 허락·결과·관찰(smithy-forge-commands §3.2) — 응답 순서는 forgeEvents.ts 머리말.
+  forgeEvents.forgeComposingEventSchema,
+  forgeEvents.forgeMadeEventSchema,
+  forgeEvents.forgeObservedEventSchema,
+  // 명명·기억 결과·관찰(item-rename-stone-memory §3.2) — 응답 순서는 renameRememberEvents.ts 머리말.
+  renameRememberEvents.itemRenamedEventSchema,
+  renameRememberEvents.itemRenameObservedEventSchema,
+  renameRememberEvents.itemRememberedEventSchema,
+  renameRememberEvents.itemRememberObservedEventSchema,
   itemBouncedEventSchema,
   // 아이템 사용 소비 결과(v28, #205) — 본인 전용. 형태 결정은 itemUseEvents.ts 머리말이 담당한다.
   itemConsumedEventSchema,
+  // 줘 결과·받음·관찰(v57, item-give-command §3.2) — 응답 순서는 giveEvents.ts 머리말.
+  giveEvents.itemGivenEventSchema,
+  giveEvents.itemReceivedEventSchema,
+  giveEvents.itemGiveObservedEventSchema,
   // 도망 결과 — combat:flee 명령이 출구 판정까지 간 경우 **본인에게만** 1회 발생시킨다(핸들러 반환).
   // 비전투 등 명령 전제가 틀린 거부는 이 이벤트가 아니라 error{rule_rejected}다.
   // 자동 도주 경로(#198)도 같은 이벤트를 낸다 — 몬스터 근접 명중 뒤 도망수치·공포 판정이 도망하면 연결 계층이
@@ -700,6 +735,9 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   boardEvents.boardArticleEventSchema,
   boardEvents.boardDeletedEventSchema,
   boardEvents.boardObservedEventSchema,
+  // 직업전환 확인 허락·결과(class-change-command §3.2) — 응답 순서는 classChangeEvents.ts 머리말이 담당한다.
+  classChangeEvents.classChangeComposingEventSchema,
+  classChangeEvents.classChangedEventSchema,
 ])
 
 export type ErrorCode = z.infer<typeof errorCodeSchema>

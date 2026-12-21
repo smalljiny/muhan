@@ -46,6 +46,9 @@ export const RHEALR = 13
 /** 주술 금지 방 — RNOMAG bit 17(mtype.h:318). 주문 시전 거부(magic1.c:73-75 cast 게이트 ④). */
 export const RNOMAG = 17
 
+/** 영구 흔적 방 — RPTRAK bit 18(mtype.h:319 `Permanent tracks in room`). 이동·가·도망이 흔적을 덮어쓰지 않는다(command2.c:495). */
+export const RPTRAK = 18
+
 /** 땅 realm 방 — REARTH bit 19(mtype.h). EARTH 강화·WIND 약화(상성). */
 export const REARTH = 19
 /** 바람 realm 방 — RWINDR bit 20(mtype.h). WIND 강화·EARTH 약화. */
@@ -73,6 +76,9 @@ export const RNOPOT = 31
  * `F_ISSET(ply_ptr->parent_rom, RPMEXT)`). computeBuffDur input.rpmext의 방 판정 소스(#85 G5).
  */
 export const RPMEXT = 32
+
+/** 대장간 방 — RFORGE bit 35(mtype.h:336 "무기 제련소"). 제련·무기만들기의 진입 게이트(command7.c:683·887). */
+export const RFORGE = 35
 
 /** 패거리 전용 방 — RONFML bit 38(mtype.h:339 `Only Family`). 봐 출구 엿보기 거부("그 방은 볼 수가 없습니다.", command2.c:80). */
 export const RONFML = 38

@@ -118,6 +118,7 @@ describe('배워·연마(study) 입력란 해석', () => {
 describe('인자 없는 동사(train·flee·up_dmg·inventory) 입력란 해석', () => {
   it.each<[string, string]>([
     ['수련', 'train'], // global.c:317
+    ['직업전환', 'change_class'], // global.c:375
     ['도망', 'flee'], // global.c:305
     ['도', 'flee'], // global.c:306
     ['잠력격발', 'up_dmg'], // global.c:389
@@ -133,6 +134,8 @@ describe('인자 없는 동사(train·flee·up_dmg·inventory) 입력란 해석'
     ['수련', commandOf({ type: 'progress:train' })], // command7.c:529
     ['3 수련', commandOf({ type: 'progress:train' })], // command7.c:529 (동사 값만 있음)
     ['철수 2 사과 수련', commandOf({ type: 'progress:train' })], // command7.c:529 (인자 버림)
+    ['직업전환', commandOf({ type: 'progress:classChangeOpen' })], // command7.c:1111
+    ['아무거나 직업전환', commandOf({ type: 'progress:classChangeOpen' })], // command7.c:1111 (cmnd 인자를 읽지 않음)
     ['도망', commandOf({ type: 'combat:flee' })], // command7.c:19 (비전투 판정은 서버)
     ['도', commandOf({ type: 'combat:flee' })], // command7.c:19
     ['빨리 북 도망', commandOf({ type: 'combat:flee' })], // command7.c:19 (인자 버림)

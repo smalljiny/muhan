@@ -11,8 +11,7 @@ describe('interpretCommandLine', () => {
     ['!잡담'],
     ['hello'],
     ['hello-e2e'],
-    ['정보'],
-    ['건강'],
+    ['*정보'],
     [''],
   ])('passes %j through', (line) => {
     expect(interpretCommandLine(line)).toStrictEqual({ kind: 'passthrough' })
