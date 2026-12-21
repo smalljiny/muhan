@@ -421,18 +421,18 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 9: composer 훅과 입력란·명령 대기열 연결
+### [x] Story 9: composer 훅과 입력란·명령 대기열 연결
 - **Type**: tdd
 - **Goal**: 새 `commandLine/useComposer.ts`가 이벤트 로그에서 시작 이벤트를 받아 composer를 돌리고 세션 단계·연결이 바뀌면 초기화하며, `App`이 composer 활성 중 입력란 줄을 composer로 보내고 명령 대기열을 끄며(`active` false), `CommandInput`이 자리표시·빈 줄 제출·상태 힌트를 받는다(G4, D6, OQ6).
 - **Tasks**:
-  - [ ] T9.1 — Write failing hook tests for useComposer start, reset, and effects
+  - [x] T9.1 — Write failing hook tests for useComposer start, reset, and effects
     - 새 `commandLine/useComposer.test.tsx`(`renderHook`, 가짜 `send`·`notice`): 마운트 시 이미 로그에 있던 `mail:composing`은 무시(재생 없음), 새 seq의 `mail:composing` → `active` true·`prompt` "-: ", `submitLine('안녕')` → `prompt` ": "·`send` 0회, `submitLine('.')` → `send` 1회(`mail:send{recipient, lines:['안녕']}`)·`active` false, 40줄 뒤 줄 → `notice` 1회, `resetKey` 변경 → `active` false·이후 `.`에도 송신 0회, StrictMode 이중 effect에서도 시작 1회.
-  - [ ] T9.2 — Implement useComposer over the event log with a seq cursor
+  - [x] T9.2 — Implement useComposer over the event log with a seq cursor
     - `useComposer({ events, resetKey, send, notice }) → { active, prompt, hint, submitLine }`. 커서 ref는 첫 렌더의 최대 seq로 시작하고, `events`가 바뀌면 커서 뒤 이벤트를 순서대로 `startComposer`에 넣는다. `resetKey`가 바뀌면 `resetComposer()`. `submitLine`은 `feedLine` 결과의 effects를 차례로 `send`·`notice`로 실행한다.
-  - [ ] T9.3 — Route command input through the composer before the command queue
+  - [x] T9.3 — Route command input through the composer before the command queue
     - `CommandInput.tsx`: 선택 props `placeholder?: string`, `allowEmpty?: boolean`(참이면 빈 줄도 제출), `hint?: string`(입력란 위 한 줄). 기본값에서 지금과 같은 동작.
     - `App.tsx`: `const composer = useComposer({ events: snapshot.events, resetKey: \`${snapshot.status}|${phase}|${snapshot.session.characterId ?? ''}\`, send: (command) => client.send(command), notice: (message) => client.rejectLocally(message) })`, `useCommandQueue`의 `active`를 `<기존 active> && !composer.active`로, `<CommandInput onSubmit={composer.active ? composer.submitLine : submitCommandLine} placeholder={composer.prompt} allowEmpty={composer.active} hint={composer.hint} …/>`. `SayInput`·`ActionBar`·`RoomPanel` 경로는 바꾸지 않는다. (T1.1에서 대기열 API 이름이 달랐으면 실제 이름을 쓴다.)
-  - [ ] T9.4 — Add App tests for composing, queue bypass, and reset
+  - [x] T9.4 — Add App tests for composing, queue bypass, and reset
     - 새 `App.mail.test.tsx`(`test/appHarness.testutil.ts`, `vi.useFakeTimers` + `userEvent.setup({ advanceTimers: vi.advanceTimersByTime })`):
       - `철수 편지보내기` → `mail:compose{recipient:'철수'}` 한 프레임. `mail:composing{recipient:'철수'}` 수신 → 입력란 자리표시 "-: ", 안내 두 줄이 로그에 보임. `안녕`·빈 줄(Enter만)·`사과 버려`(명령처럼 보이는 줄) 입력 → 프레임 0개. `.` → `mail:send{recipient:'철수', lines:['안녕', '', '사과 버려']}` 한 프레임, 이후 `사과 버려` → `item:drop` 프레임(명령 해석 복귀).
       - OQ6: 줄임말 `ㅁ` = `철수 편지보내기;사과 버려` 정의(`alias:table{sync}`) 뒤 `ㅁ` → 즉시 `mail:compose`, 100ms 전에 `mail:composing` 수신 → 타이머를 1000ms 진행해도 `item:drop` 프레임 없음(대기 조각 버림). `mail:composing` 전에 친 `사과 버려` → `item:drop`으로 해석된다.
@@ -440,13 +440,14 @@ Story 순서의 근거:
       - composer 활성 중 소켓 `onclose` → 재진입 뒤 `.`가 `mail:send`를 보내지 않는다(초기화). `mail:send` 뒤 서버 `error{rule_rejected, '그 사람의 우편함이 가득 찼습니다.'}` → 배너 표시, composer idle(OQ4 — 초안 버림).
       - 40줄 모은 뒤 줄 → 배너 "편지가 너무 깁니다. 줄 처음에 [.]을 치면 보냅니다.", 프레임 0개.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client test`가 exit 0이고 T9.1·T9.4의 새 케이스가 통과한다
-  - [ ] 기존 App·입력 테스트 회귀 없음 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다(`CommandInput.test.tsx`의 빈 입력 차단, `App.aliases.test.tsx`의 대기열 동작이 그대로 통과한다)
-  - [ ] 대기열·`wsClient` 무변경 — 공통 지침의 무변경 파일 diff 0 명령(`commandQueue.ts`·`useCommandQueue.ts`·`expandAlias.ts`·`wsClient.ts`·`SayInput.tsx` 경로 포함)이 exit 0이고 출력이 없다
-  - [ ] `grep -nE "useComposer" packages/client/src/App.tsx`가 2줄 이상이다(import·호출)
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
-  - [ ] 줄 수 기준 `App.tsx` ≤ B + 16, `CommandInput.tsx` ≤ B + 12, 새 파일은 각각 400줄 미만이다
+  - [x] `pnpm --filter client test`가 exit 0이고 T9.1·T9.4의 새 케이스가 통과한다
+  - [x] 기존 App·입력 테스트 회귀 없음 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다(`CommandInput.test.tsx`의 빈 입력 차단, `App.aliases.test.tsx`의 대기열 동작이 그대로 통과한다)
+  - [x] 대기열·`wsClient` 무변경 — 공통 지침의 무변경 파일 diff 0 명령(`commandQueue.ts`·`useCommandQueue.ts`·`expandAlias.ts`·`wsClient.ts`·`SayInput.tsx` 경로 포함)이 exit 0이고 출력이 없다
+  - [x] `grep -nE "useComposer" packages/client/src/App.tsx`가 2줄 이상이다(import·호출)
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
+  - [x] 줄 수 기준 `App.tsx` ≤ B + 16, `CommandInput.tsx` ≤ B + 12, 새 파일은 각각 400줄 미만이다
+- **Done**: cb9339c94abd7abb9fbcc6289e478a5210a0fa82
 - **Commit**: `feat(client): 편지 쓰기 동안 입력란 줄을 모아 한 번에 보낸다`
   ```
   쓰기 허락을 받으면 입력란 줄을 명령으로 해석하지 않고 모으며, 줄임말
