@@ -182,35 +182,36 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 3: 대장간 핸들러와 생성 경로를 추가한다
+### [x] Story 3: 대장간 핸들러와 생성 경로를 추가한다
 - **Type**: tdd
 - **Goal**: `createForgeHandler`가 `forge:open`·`forge:make`를 §3.3 순서로 판정하고, 성공이면 `applyBuy(… {transition: purchaseTransition, source: 'forge'})`로 새 문서 먼저·금화 차감 꼬리로 영속하며 본인·관찰자 이벤트를 낸다.
 - **Tasks**:
-  - [ ] T3.1 — Add forge source to BuySource and convert failure messages
+  - [x] T3.1 — Add forge source to BuySource and convert failure messages
     - `shopTrade.ts`: `BuySource` 한 줄 유니온에 `| 'forge'`(수정 1줄), `BUY_CONVERT_FAILURE_MESSAGES`의 `merchant:` 행 바로 뒤 `forge: '대장간 무기 제작 소유 문서 변환 실패',` 1행
-  - [ ] T3.2 — Implement assembleForgeDeps passing references unchanged
+  - [x] T3.2 — Implement assembleForgeDeps passing references unchanged
     - 새 `packages/server/src/ws/forgeDeps.ts`(< 70): `ForgeHandlerDeps`(§3.3 deps 목록, `itemCommandDeps.ts` 타입을 import하지 않고 구조적 필드 — `incinerateDeps.ts` 선례), `assembleForgeDeps(castDeps, itemDeps, objectTemplates)`. `rng`·`releaseStealth`·대기 저장소 없음(D11)
     - 새 `packages/server/src/ws/forgeDeps.test.ts`: 받은 인스턴스를 참조 그대로(`toBe`) 싣는다, `rng`·`releaseStealth` 키 없음
-  - [ ] T3.3 — Write failing handler tests for gate order, gold and responses
+  - [x] T3.3 — Write failing handler tests for gate order, gold and responses
     - 새 `packages/server/src/ws/handlers/forge.testutil.ts`(`merchantCommand`·`incinerate.testutil.ts` 모양, 템플릿 900~904 인덱스 주입)와 `forge.test.ts`
     - `forge:open`: 일반 방 → `error{rule_rejected, "여기는 대장간이 아닙니다.", id}`, 1042 + newforge → "여기서는 무기를 만들 수가 없습니다.", 611 → `forge:composing{variant, classBarred}`(제련·불제자 true, 무기만들기 false), 상태 불변
     - `forge:make` 단계 순서: 방 → 611 → 직업(금강석, 첫 문장만 "당신은 이런 무기를 사용할 능력이 없습니다.") → 템플릿 없음(`error{internal}` + 로그) → 금화(외상 문구, 안쪽 줄바꿈 공백 하나, 겹친 공백 보존)
     - 금화 = 합계면 통과·합계 − 1이면 거부
     - 성공 응답 순서 `[inventory:added, character:stats, forge:made]`, 관찰자 `forge:observed{actor}`, 투명 행위자를 못 보는 관찰자 건너뜀, 행위자 이름 미해석이면 관찰 생략, 은신 플래그 유지, `world:room` 미전송
     - 거부 때 `register`·마킹·`sendToRoom` 호출 0회
-  - [ ] T3.4 — Implement createForgeHandler for open and make commands
+  - [x] T3.4 — Implement createForgeHandler for open and make commands
     - 새 `packages/server/src/ws/handlers/forge.ts`(< 220): 한 팩토리가 `type`으로 가른다. `resolveLiveScope`, `judgeForgeRoom`, `isForgeClassBarred`, `objectTemplates.get(900 + kind - 1)`, `forgeCost`, `craftForgedItem(instantiateObjectTemplate(template, 'forge:<objnum>'), …)`, `applyBuy`, 관찰 전송은 `actorObservedFor` + `isolateCall`(`sendItemObservers` 관례)
     - 변환 실패면 `applyBuy`의 `error{internal}`을 그대로 돌려준다
-  - [ ] T3.5 — Add mark-order test fixing new document before gold tail
+  - [x] T3.5 — Add mark-order test fixing new document before gold tail
     - 새 `packages/server/src/ws/handlers/forgeMarkOrder.test.ts`(`shopMarkOrder.test.ts` 모양): 호출 순서 `register` → `markObjectDirty(새 문서)` → `markCharacterDirtyRelocating`, 앞 명령이 캐릭터 키를 대기시켜도 캐릭터가 꼬리로 간다(D7)
-  - [ ] T3.6 — Add property test for gold conservation and crafted fields
+  - [x] T3.6 — Add property test for gold conservation and crafted fields
     - 새 `packages/server/src/ws/handlers/forge.property.test.ts`(fast-check): 임의 금화·직업(0~12 — 13 이상은 `characterStatsEvent`가 거부, 0~15 판정은 Story 2 단위 테스트)·방(611·1042·일반)·variant·kind·material·temper·유효 이름 → 성공이면 금화 차이 = `forgeCost`, 소지품이 새 `_id` 하나만 늘고 다른 항목은 참조 그대로, 새 문서의 주사위·사용회수·flags·이름이 `FORGE_RECIPES`와 같다. 거부면 엔트리 참조 불변·마킹 0회
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/forgeDeps.test.ts src/ws/handlers/forge.test.ts src/ws/handlers/forgeMarkOrder.test.ts src/ws/handlers/forge.property.test.ts src/ws/handlers/shopMarkOrder.test.ts` 통과
-  - [ ] 마킹 순서 테스트가 `markObjectDirty`가 `markCharacterDirtyRelocating`보다 먼저 호출됨을 `invocationCallOrder`로 단언한다
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/server/src/ws/handlers/shopTrade.ts` 둘째 열 1(`BuySource` 줄), 첫째 열 2
-  - [ ] P-L·P-N 출력 없음, P-F exit 0(`merchantDeps.ts`·`merchantCommand.ts`·`flagTransitions.ts`·`toOwnedObject.ts` 포함), P-T 허용 목록 안
-  - [ ] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/forgeDeps.test.ts src/ws/handlers/forge.test.ts src/ws/handlers/forgeMarkOrder.test.ts src/ws/handlers/forge.property.test.ts src/ws/handlers/shopMarkOrder.test.ts` 통과
+  - [x] 마킹 순서 테스트가 `markObjectDirty`가 `markCharacterDirtyRelocating`보다 먼저 호출됨을 `invocationCallOrder`로 단언한다
+  - [x] P-A: `git diff --numstat "$MB" -- packages/server/src/ws/handlers/shopTrade.ts` 둘째 열 1(`BuySource` 줄), 첫째 열 2
+  - [x] P-L·P-N 출력 없음, P-F exit 0(`merchantDeps.ts`·`merchantCommand.ts`·`flagTransitions.ts`·`toOwnedObject.ts` 포함), P-T 허용 목록 안
+  - [x] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+- **Done**: 9c63c818d80d97989630e4e7e97eaeba210f7aff
 - **Commit**: `feat(server): 제련·무기만들기 명령 핸들러와 생성 경로를 더한다`
   ```
   forge:open은 대장간 방 게이트만 보고 쓰기 허락을 돌려주고, forge:make는
@@ -233,6 +234,7 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
     - `commandRegistryDeps.ts`: import `assembleIncinerateDeps` 줄 바로 뒤 1줄, `incinerate: assembleIncinerateDeps(…)` 줄 바로 뒤 `forge: assembleForgeDeps(wiring.castDeps, wiring.itemDeps, wiring.objectTemplates),` 1줄
   - [ ] T4.3 — Add live-socket integration test for forge flows
     - 새 `packages/server/src/ws/forgeLiveWorld.integration.test.ts`(< 350, `merchantLiveWorld.integration.test.ts` 모양, 템플릿 900~904 주입)
+    - 실소켓·Mongo flush 검증은 `incinerateLiveWorld` 하네스를 쓴다. 템플릿 주입용으로 `mongoSocketHarness.testutil.ts`에 선택 인자 `objectTemplates` 1개(+3줄, 기존 호출 불변)를 더한다
     - 방 611(RFORGE)에 X(검사, 금화 충분)·Z(관찰자): `forge:open{newforge}` → X `forge:composing{newforge, classBarred:false}`; `forge:make{newforge, kind:2, material:3, temper:5, name:'용검'}` → X `inventory:added`·`character:stats`·`forge:made`, Z `forge:observed`
     - 저장 flush 뒤 objects 문서 `ndice 6, sdice 5, pdice 5, shotsmax 500`, OENCHA 비트, 이름 `용검`, 캐릭터 금화 −8,000,000
     - 방 1042 `forge:open{newforge}` → "여기서는 무기를 만들 수가 없습니다.", 일반 방 → "여기는 대장간이 아닙니다.", 금화 부족 → 외상 문구, 불제자 X′의 `forge:make{forge, material:3}` → 직업 문구
