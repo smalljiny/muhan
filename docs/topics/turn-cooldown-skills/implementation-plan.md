@@ -383,28 +383,29 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 7: 클라이언트 입력 해석(SOV)
+### [x] Story 7: 클라이언트 입력 해석(SOV)
 - **Type**: tdd
 - **Goal**: 입력란 `<대상>[ 서수] <동사>`로 친 네 동사가 `skill:turnCooldown` 명령으로 해석되고, 로컬 거부는 인자 없음(기술별 원문)과 와이어 범위 밖 서수뿐이다(G2, D12).
 - **Tasks**:
-  - [ ] T7.1 — Write failing tests for interpretTurnCooldownSkillCommand
+  - [x] T7.1 — Write failing tests for interpretTurnCooldownSkillCommand
     - 새 `commandLine/interpretTurnCooldownSkillCommand.test.ts`(< 400):
       - 인자 없음 원문 표(행마다 원본 줄): 혈도봉쇄 "누구의 혈도를 봉쇄하실려구요?"(`command7.c:1213-1217`), 독살포 "누구를 중독시키시려고요?"(`:1318-1322`), 방혼술·흡성대법 "누구에게 주문을 거실려고요?"(`magic3.c:167-171`·`:295-299`) — 정확한 줄은 iconv 출력.
       - 대상: `{ target: '해골' }`, 서수 `{ target: '해골', ordinal: 2 }`, 둘째 이후 인자는 버림, 와이어 범위 밖 서수 → "그런 괴물은 존재하지 않습니다.", 32자 절단(`toArgNameForm` 경유).
     - 새 `commandLine/interpretCommandLine.turnCooldown.test.ts`(< 400, SOV): `해골 방혼술` → `skill:turnCooldown{skill:'turn', target:'해골'}`, `해골 2 흡성대법` → `ordinal: 2`, `고블린 혈도봉쇄`·`고블린 독살포` → 각 기술, `방혼술` → 로컬 거부. 회귀: `고블린 기습`은 `skill:melee`, `참선`은 `skill:selfBuff` 그대로.
-  - [ ] T7.2 — Implement interpretTurnCooldownSkillCommand with local rejects
+  - [x] T7.2 — Implement interpretTurnCooldownSkillCommand with local rejects
     - 새 `commandLine/interpretTurnCooldownSkillCommand.ts`(< 70): `type TurnCooldownSkill = Extract<ClientCommand, { type: 'skill:turnCooldown' }>['skill']`, `TURN_COOLDOWN_LOCAL_REJECT: Readonly<Record<TurnCooldownSkill, string>>`(항목 위 원본 줄 주석), `interpretTurnCooldownSkillCommand(skill, parsed)` — 첫 인자만, `toArgNameForm`이 null이면 "그런 괴물은 존재하지 않습니다.". 머리 주석에 `interpretMeleeSkillCommand` 선례와 D12.
-  - [ ] T7.3 — Add four HANDLERS rows after the meditate row
+  - [x] T7.3 — Add four HANDLERS rows after the meditate row
     - `interpretCommandLine.ts`: `interpretMeleeSkillCommand` import 줄 바로 뒤에 import 1줄, `['meditate', …]` 행 바로 뒤 `['magic_stop', …]`·`['poison_mon', …]`·`['turn', …]`·`['absorb', …]` 4행.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client test`가 exit 0이고 T7.1의 새 케이스가 통과한다
-  - [ ] `grep -nE "\['(magic_stop|poison_mon|turn|absorb)'" packages/client/src/commandLine/interpretCommandLine.ts`가 4줄이고, 첫 줄 번호가 `['meditate'` 줄 번호 + 1이다
-  - [ ] 원본 줄 표 — `grep -cE "(command7|magic3)\.c:[0-9]+" packages/client/src/commandLine/interpretTurnCooldownSkillCommand.test.ts`가 4 이상이다
-  - [ ] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
-  - [ ] 줄 수 — `interpretCommandLine.ts` ≤ B + 5, `interpretTurnCooldownSkillCommand.ts` < 70, 새 테스트 각각 400줄 미만
-  - [ ] 공통 지침의 공유 파일 항목 추가 검사가 0을 출력한다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter client test`가 exit 0이고 T7.1의 새 케이스가 통과한다
+  - [x] `grep -nE "\['(magic_stop|poison_mon|turn|absorb)'" packages/client/src/commandLine/interpretCommandLine.ts`가 4줄이고, 첫 줄 번호가 `['meditate'` 줄 번호 + 1이다
+  - [x] 원본 줄 표 — `grep -cE "(command7|magic3)\.c:[0-9]+" packages/client/src/commandLine/interpretTurnCooldownSkillCommand.test.ts`가 4 이상이다
+  - [x] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
+  - [x] 줄 수 — `interpretCommandLine.ts` ≤ B + 5, `interpretTurnCooldownSkillCommand.ts` < 70, 새 테스트 각각 400줄 미만
+  - [x] 공통 지침의 공유 파일 항목 추가 검사가 0을 출력한다
+  - [x] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+- **Done**: ed0ca6b36e2ec3ca79cbedd975b5abfc9aaa7f64
 - **Commit**: `feat(client): 대기 공유 기술 동사 네 개를 명령으로 해석한다`
   ```
   입력란의 혈도봉쇄·독살포·방혼술·흡성대법을 대상·서수를 실은 직업 기술
