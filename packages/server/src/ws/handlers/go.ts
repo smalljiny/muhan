@@ -29,7 +29,7 @@ import { buildMoveActor, moveResponse, notifyFallDeath, type MoveHandlerDeps } f
  * 다음 공격 시각 0으로 통과한다. 응답 조립(낙상 → 은신 실패 → 방·거부, 성공 시 currentRoom 갱신 → 도착 경계
  * 해제 → 마킹)과 낙상 사망 통지는 방향 이동과 같은 `move.ts` 함수를 쓴다(D10·D12).
  *
- * 이식하지 않는 단계(D1 — 방향 이동에도 없다): 추적 기록 `RPTRAK`(:239-240), 추종자 재귀·`MDMFOL` 동행(:308-319),
+ * 이식하지 않는 단계(D1 — 방향 이동에도 없다): 추종자 재귀·`MDMFOL` 동행(:308-319),
  * 적대 `MFOLLO` 몬스터 추격(:321-352), 함정 발동 `check_traps`(:354), DM 투명 `PDMINV` 방송 생략(:294).
  */
 export function createGoHandler(deps: MoveHandlerDeps): CommandHandler {

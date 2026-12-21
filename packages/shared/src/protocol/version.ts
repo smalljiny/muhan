@@ -55,5 +55,9 @@
  * 58 — item-burn-appraise: 태워·소각 명령 item:incinerate와 이벤트 item:incinerated·item:incinerateObserved.
  * 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(57) + 1이며, 앞서면 다시 매긴다(D14).
  * 같은 버전에 info:query action appraise와 info:result 감정 결과도 더한다.
+ *
+ * 59 — search-track-skills: 검색·추적 명령 world:search·world:track과 이벤트 world:searched·world:searchObserved·
+ * world:tracked·world:trackObserved. 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(58) + 1이며,
+ * develop이 앞서면 develop + 1로 다시 매긴다(D13).
  */
-export const PROTOCOL_VERSION = 58
+export const PROTOCOL_VERSION = 59

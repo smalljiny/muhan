@@ -21,6 +21,7 @@
 | 전투 조립(`buildStatContext`·`toPlayerCombatState`)의 수정 항·THAC0 −3 | [combat](combat.md) |
 | 특수 물약(약병)·소지 한도의 유효 힘 | [items-equipment](items-equipment.md) |
 | 잠력격발 뼈대(영속 엔트리·만료 루틴·슬롯 순서·오프라인 보정) | [up-damage](up-damage.md) |
+| 탐색 기술 검색·찾아·추적(포졸 전용 추적, LT_SERCH·LT_TRACK) | [thief-search-skills](thief-search-skills.md) |
 | `selfBuffs` 영속·스냅샷 복사·오프라인 보정 | [persistence](persistence.md), [save-policy](save-policy.md) |
 | 프로토콜 버전·이력(`skill:` 요약) | [transport-protocol](transport-protocol.md) |
 | 용어(활보법·신원법·기공집결·살기충전·참선·유효 능력치) | [glossary](../glossary.md) |

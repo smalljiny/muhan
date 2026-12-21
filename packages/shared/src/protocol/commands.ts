@@ -21,6 +21,7 @@ import { itemIncinerateCommandSchema } from './incinerateCommands.js'
 import { bankCommandSchema } from './bankCommands.js'
 import { prepareCommandSchema, pushCommandSchema, recallCommandSchema } from './movementCommands.js'
 import { goCommandSchema } from './movementCommands.js'
+import { worldSearchCommandSchema, worldTrackCommandSchema } from './searchTrackCommands.js'
 
 // 설정 키 스키마는 accountCommands.ts로 옮겼다 — 기존 import 경로를 지키려고 재노출한다.
 export { optionKeySchema } from './accountCommands.js'
@@ -339,6 +340,9 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     type: z.literal('world:hide'),
     id: z.string().optional(),
   }),
+  // 검색·추적 명령(#344) — 인자 없음·응답 규칙은 searchTrackCommands.ts 머리말이 담당한다.
+  worldSearchCommandSchema,
+  worldTrackCommandSchema,
   // 문 명령(v31, #272 D4) — 다섯 명령이 출구 지목 형태를 공유하므로 variant 하나에 action으로 가른다. exit는
   // 출구 이름 **접두**(오라클 find_ext 접두 일치 — world:move의 정확 일치와 다르다), key는 소지품 열쇠 이름이다.
   // exit·key는 **빈 문자열을 허용**한다 — 오라클은 인자가 모자라면(`cmnd->num < 2`·`< 3`) "무엇을 열고

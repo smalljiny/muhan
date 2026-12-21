@@ -46,6 +46,9 @@ export const RHEALR = 13
 /** 주술 금지 방 — RNOMAG bit 17(mtype.h:318). 주문 시전 거부(magic1.c:73-75 cast 게이트 ④). */
 export const RNOMAG = 17
 
+/** 영구 흔적 방 — RPTRAK bit 18(mtype.h:319 `Permanent tracks in room`). 이동·가·도망이 흔적을 덮어쓰지 않는다(command2.c:495). */
+export const RPTRAK = 18
+
 /** 땅 realm 방 — REARTH bit 19(mtype.h). EARTH 강화·WIND 약화(상성). */
 export const REARTH = 19
 /** 바람 realm 방 — RWINDR bit 20(mtype.h). WIND 강화·EARTH 약화. */
