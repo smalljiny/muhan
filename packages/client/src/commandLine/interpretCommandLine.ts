@@ -29,6 +29,7 @@ import { interpretBoardCommand } from './interpretBoardCommand.js'
 import { interpretMeleeSkillCommand } from './interpretMeleeSkillCommand.js'
 import { interpretTurnCooldownSkillCommand } from './interpretTurnCooldownSkillCommand.js'
 import { interpretSearchTrackCommand } from './interpretSearchTrackCommand.js'
+import { interpretPeekStealCommand } from './interpretPeekStealCommand.js'
 import { interpretMerchantCommand } from './interpretMerchantCommand.js'
 import { interpretMovementCommand } from './interpretMovementCommand.js'
 import { interpretShopCommand } from './interpretShopCommand.js'
@@ -113,6 +114,8 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['hide', (parsed) => interpretCoreVerbCommand('hide', parsed)],
   ['search', (parsed) => interpretSearchTrackCommand('search', parsed)],
   ['track', (parsed) => interpretSearchTrackCommand('track', parsed)],
+  ['peek', (parsed) => interpretPeekStealCommand('peek', parsed)],
+  ['steal', (parsed) => interpretPeekStealCommand('steal', parsed)],
   ['up_dmg', (parsed) => interpretCoreVerbCommand('up_dmg', parsed)],
   ['inventory', (parsed) => interpretCoreVerbCommand('inventory', parsed)],
   ['quit', (parsed) => interpretAccountCommand('quit', parsed)],

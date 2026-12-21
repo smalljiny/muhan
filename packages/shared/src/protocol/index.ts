@@ -53,6 +53,26 @@ export {
   type WorldTrackObservedEvent,
 } from './searchTrackEvents.js'
 export {
+  worldPeekCommandSchema,
+  worldStealCommandSchema,
+  type WorldPeekCommand,
+  type WorldStealCommand,
+} from './peekStealCommands.js'
+export {
+  worldPeekedEventSchema,
+  worldPeekNoticedEventSchema,
+  worldPeekObservedEventSchema,
+  worldStoleEventSchema,
+  worldStealNoticedEventSchema,
+  worldStealObservedEventSchema,
+  type WorldPeekedEvent,
+  type WorldPeekNoticedEvent,
+  type WorldPeekObservedEvent,
+  type WorldStoleEvent,
+  type WorldStealNoticedEvent,
+  type WorldStealObservedEvent,
+} from './peekStealEvents.js'
+export {
   pvpAttackedEventSchema,
   pvpReceivedEventSchema,
   pvpObservedEventSchema,

@@ -19,6 +19,7 @@ import { assemblePrepareDeps, assemblePushDeps, assembleRecallDeps } from './mov
 import { assembleQuitDeps, assembleSaveDeps } from './accountCommandDeps.js'
 import { assembleSelfBuffDeps } from './selfBuffDeps.js'
 import { assembleSearchTrackDeps } from './searchTrackDeps.js'
+import { assemblePeekStealDeps } from './peekStealDeps.js'
 import { assembleMailDeps } from './mailDeps.js'
 import { assembleBoardDeps } from './boardDeps.js'
 import { createWorldAnnouncer } from './worldNotice.js'
@@ -119,6 +120,7 @@ export function buildGameCommandDeps(
     flee: wiring.fleeDeps,
     hide: wiring.hideDeps,
     searchTrack: assembleSearchTrackDeps(wiring.castDeps),
+    peekSteal: assemblePeekStealDeps(wiring.castDeps, wiring.itemDeps),
     upDmg: wiring.upDmgDeps,
     selfBuff: assembleSelfBuffDeps(wiring.upDmgDeps),
     meleeSkill: wiring.attackDeps,

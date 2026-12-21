@@ -1,6 +1,6 @@
-# 검색·추적 — 탐색 기술 (search-track-skills)
+# 도둑·탐색 기술 — 검색·추적·엿봐·훔쳐 (search-track-skills, peek-steal-skills)
 
-입력란 `검색`·`찾아`와 `추적`을 원본 `search`(`legacy/muhan/src/command5.c:549-641`)와 `track`(`legacy/muhan/src/command4.c:881-930`)의 판정 순서·확률·대기·문구대로 처리하는 기준 문서(#344 일부). 검색은 숨은 출구·바닥 물건·사람·몬스터를 후보마다 한 번씩 굴려 찾은 것을 **본인에게 한 번 출력**하고 어떤 상태도 남기지 않는다. 추적은 방에 남은 마지막 퇴장 출구 이름(`RoomNode.track`)을 읽는다. 이 흔적은 방향 이동·가·도망이 원본과 같은 시점에 출발 방에 기록한다. 같은 이슈의 `엿봐`·`훔쳐`는 후속 토픽 `thief-peek-steal-skills`가 이 문서에 절을 더한다(§후속 자리).
+입력란 `검색`·`찾아`와 `추적`을 원본 `search`(`legacy/muhan/src/command5.c:549-641`)와 `track`(`legacy/muhan/src/command4.c:881-930`)의 판정 순서·확률·대기·문구대로 처리하는 기준 문서(#344 일부). 검색은 숨은 출구·바닥 물건·사람·몬스터를 후보마다 한 번씩 굴려 찾은 것을 **본인에게 한 번 출력**하고 어떤 상태도 남기지 않는다. 추적은 방에 남은 마지막 퇴장 출구 이름(`RoomNode.track`)을 읽는다. 이 흔적은 방향 이동·가·도망이 원본과 같은 시점에 출발 방에 기록한다. 같은 이슈의 `엿봐`·`훔쳐`는 `peek-steal-skills`가 더한 §엿봐·훔쳐 절이 담당한다.
 
 ## 개요
 
@@ -167,9 +167,194 @@ world:trackObserved{ actor: occupantRef }                                       
 - 핸들러·등록: `ws/handlers/search.test.ts`·`track.test.ts`·`ws/searchTrackDeps.test.ts`·`ws/router.searchTrack.test.ts`.
 - 실소켓 통합 `ws/searchTrackSocket.integration.test.ts`: 50번 방에서 숨은 돈주머니 검색 → 재검색 대기 거부 → 흔적 `서` 추적 → 다른 사람이 `동`으로 나간 뒤 재추적 `동`을 본인·관찰자 양쪽으로 확인한다. 하네스 시계가 고정이라 재추적은 민첩 보너스 5(추적 대기 0초)로 같은 시각에 한다.
 
-## 후속 자리
+## 엿봐·훔쳐
 
-`엿봐`(command4.c:940-1028)·`훔쳐`(command6.c:723-883)는 후속 토픽 `thief-peek-steal-skills`가 이 문서에 절을 더한다. 둘은 같은 방 사람·몬스터를 지목하고 대상 소지품을 해석한다. 훔쳐는 물건 이동에 줘의 owner 교체 경로를 재사용하고, 몬스터 소지품(라이브 `ItemInstance`)을 objects 문서로 바꾸는 방식을 정해야 한다. 원본 단계 요약은 토픽 스펙의 Non-goals를 이어받는다. `주문 추적`(`magictrack`)은 주문 체계 몫이고 동사 `추적`과 별개다.
+입력란 `엿봐`와 `훔쳐`를 원본 `peek`(`legacy/muhan/src/command4.c:940-1028`)과 `steal`(`legacy/muhan/src/command6.c:723-884`)의 판정 순서·확률·대기·문구대로 처리한다(#344 나머지, 토픽 `peek-steal-skills`). 엿봐는 같은 방 몬스터·사람 하나를 지목해 그 미착용 소지품 목록을 보고, 들키면 대상과 방에 알린다. 훔쳐는 같은 방 몬스터·사람의 미착용 소지품 하나를 지목해 굴림에 성공하면 자기 소지품으로 옮기고, 실패하면 대상·방에 알리며 몬스터는 적대를 등록한다. 사람 대상 훔쳐는 PvP 공용 게이트(`combat/pvp.ts` `checkPvpGate`)가 아니라 원본 훔쳐 고유의 안전지대·선악 검사를 쓴다. 주문 `추적`(`magictrack`)은 주문 체계 몫이고 동사 `추적`과 별개다. 클래스 값은 THIEF(도둑) 8, INVINCIBLE 9, CARETAKER 10, SUB_DM 11, DM 12(`mtype.h:94-105`)이고 `c(x) = trunc((x+3)/4)`다.
+
+### 구성 요소
+
+| 구성 요소 | 위치 |
+|---|---|
+| 명령 `world:peek`·`world:steal`, 이벤트 6종 | `packages/shared/src/protocol/peekStealCommands.ts`·`peekStealEvents.ts` |
+| 상수 `MUNSTL = 15`(`mtype.h:426`) | `packages/server/src/world/hexFlags.ts` — `MPURIT` 바로 뒤 |
+| 순수 규칙 | `packages/server/src/world/peekSteal.ts` — `canPeekOrSteal`·`peekChance`·`peekNoticeChance`·`isPeekProtected`·`listPeekItems`·`resolveCreatureItem`·`stealCreatureGate`·`stealPlayerGate`·`stealChance`·`targetIsMale`·`stealTransition`(항등), 원문 `PEEK_STEAL_TEXT`, 클래스 로컬 사본 `PEEK_STEAL_CLASS`, `PEEK_WAIT_SEC`·`STEAL_WAIT_SEC` = 5 |
+| deps 조립 | `packages/server/src/ws/peekStealDeps.ts` `assemblePeekStealDeps(castDeps, itemDeps)` — `createHideCooldowns()` 둘(`peekCooldowns`·`stealCooldowns`) |
+| 공용 대상 헬퍼 | `packages/server/src/ws/handlers/peekStealTarget.ts` — `resolveRoomTarget`(몬스터 → 사람), `targetFlagsOf`·`targetStatsOf`·`isMaleTarget`, `displayNameOf` |
+| 핸들러 | `ws/handlers/peek.ts` `createPeekHandler`, `steal.ts` `createStealHandler`(판정), `stealCommit.ts` `commitStealFromCreature`·`commitStealFromPlayer`·`commitStealFailure`(이동·통지) |
+| 등록 | `ws/router.ts` `peekSteal?` 필드 하나로 두 명령, `ws/commandRegistryDeps.ts` 조립 1줄 |
+| 입력란·표시 | `packages/client/src/commandLine/interpretPeekStealCommand.ts`(`HANDLERS` 2행), `components/describePeekStealEvent.ts`(`describeEvent.ts` 분기) |
+| 이벤트 분류 | `packages/client/src/transport/errorLifetime.ts`·`components/combatLogFilter.ts` 6행씩 |
+
+`world/peekSteal.ts`는 `combat/`을 import하지 않는다(D12 선례, 테스트가 `combat/constants.ts`와 같음을 단언). `items/flags.ts`의 `isPersonalBound`(ONEWEV)는 import하고 `registerEnemy`는 핸들러가 import한다.
+
+### 원본 판정 표 — 엿봐 `peek`(command4.c:940-1028, 입력 `<대상> 엿봐`)
+
+| # | 단계 | 줄 | 원문·식 |
+|---|---|---|---|
+| P1 | 인자 없음 | :954-957 | "누구의 소지품을 보려구요?" |
+| P2 | `class != THIEF && class < INVINCIBLE`이면 거부 | :959-962 | "당신 직업으로는 다른사람의 소지품을 볼 수 없습니다." |
+| P3 | 실명(PBLIND)이면 거부 | :964-969 | "당신은 눈이 멀어 있습니다!" |
+| P4 | 방 몬스터 → 없으면 방 사람(`find_crt`). **본인 제외가 없다** | :971-983 | "그런 사람 없어요!" |
+| P5·P6 | 대기 LT_PEEKS가 남았으면 거부(`please_wait`), 아니면 대기 5초 기록(굴림·보호 검사 **전**) | :985-994 | `please_wait` |
+| P7 | 대상 flags의 `MUNSTL(15) \|\| MTRADE(37) \|\| MPURIT(36)` && `class < DM`이면 거부 | :996-999 | "당신은 다른사람의 소지품을 볼 수 없습니다.\n다른사람이 당신보고 도둑이라고 생각할 것입니다." |
+| P8 | `chance = 25 + c(level)*10 - c(대상 level)*5`, 음수면 0, `class >= CARETAKER`면 100. 굴림 `> chance`면 실패 | :1001-1007 | "실패하였습니다!" |
+| P9 | `chance2 = min(90, 15 + c(level)*5)`. **굴림을 먼저 하고** `> chance2 && class < CARETAKER`이면 들킨다 — 대상에게 한 줄, 행위자·대상을 뺀 방 전원에게 한 줄 | :1009-1016 | 대상 "%s님이 당신의 소지품을 슬쩍 엿봅니다."(행위자 이름 원문) / 방 "%M이 %M의 소지품을 슬쩍 엿봅니다." |
+| P10 | 대상 `first_obj`(미착용 소지품)를 `list_obj`로 나열. 대명사는 대상 비트 12(`PMALES`=`MMALES`) | :1018-1024 | "그(그녀)의 소지품: <목록>" / "그(그녀)는 아무것도 들고 있지 않습니다." |
+
+- 은신(PHIDDN)·투명(PINVIS)을 풀지 않는다. 들켜도(P9) 행위자는 목록을 본다. 들킴 판정 굴림은 CARETAKER 이상에서도 소비된다(`&&` 왼쪽이 굴림). `list_obj`(object.c:174-223)는 OHIDDN·OSCENE을 늘, OINVIS를 행위자가 PDINVI가 없을 때 뺀다.
+
+### 원본 판정 표 — 훔쳐 `steal`(command6.c:723-884, 입력 `<물건> <대상> 훔쳐`)
+
+| # | 단계 | 줄 | 원문·식 |
+|---|---|---|---|
+| S1·S2 | 물건 인자 없음 / 대상 인자 없음 | :737-745 | "무엇을 훔치려구요?" / "누구한테서 훔치려구요?" |
+| S3 | `class != THIEF && class < INVINCIBLE`이면 거부 | :747-750 | "도둑만 훔칠수 있습니다." |
+| S4 | 은신 해제 — **대기 검사 전**이라 대기 거부여도 풀린다 | :752 | — |
+| S5 | 대기 LT_STEAL이 남았으면 거부 | :754-760 | `please_wait` |
+| S6 | 투명이면 해제하고 본인·방에 알린다(대기 통과 뒤) | :762-767 | "당신의 모습이 서서히 드러납니다." / "%M의 모습이 서서히 드러납니다." |
+| S7 | 대기 기록 5초 | :769-770 | — |
+| S8 | 방 몬스터 → 없으면 방 사람. 사람이 없거나 **본인**이거나 **행위자가 실명**이면 거부 | :772-785 | "그런건 여기 없습니다." |
+| S9·S10 | 몬스터: MUNKIL이면 거부 / 행위자가 이미 그 몬스터의 적이면 거부 | :788-797 | "당신은 그(그녀)를 해칠수 없습니다." / "그(그녀)는 싸우는 중이 아닙니다." |
+| S11 | 사람: 방이 RNOKIL이면 거부 | :800-803 | "이 방에서는 훔칠 수 없습니다." |
+| S12 | 사람: 행위자가 PCHAOS가 아니고 `class < SUB_DM`이면 거부 | :805-808 | "당신은 선해서 훔칠 수 없습니다." |
+| S13 | 사람: 대상이 PCHAOS가 아니고 행위자 `class < SUB_DM`이면 거부 | :810-813 | "그 사용자는 선해서 보호받고 있습니다." |
+| S14 | 실명이면 거부(사람 대상은 S8에서 걸러져 몬스터 대상만 닿는다) | :815-818 | "당신은 눈이 멀어 훔칠 수 없습니다." |
+| S15 | 대상 미착용 소지품에서 `find_obj`(OINVIS는 PDINVI만, OHIDDN은 보지 않음) | :819-826 | "그(그녀)는 그런 물건을 갖고 있지 않습니다." |
+| S16 | 확률(아래 표) | :828-850 | — |
+| S17 | 굴림 `<= chance`면 성공: 대상에게서 빼 행위자에게 넣고 두 사람을 저장 | :854-866 | "훔쳤습니다." |
+| S18 | 실패: 본인 한 줄(몬스터면 둘째 줄), 행위자·대상을 뺀 방 전원에게 한 줄, 사람 대상에게 한 줄, 몬스터면 적대 등록 | :868-880 | "실패하였습니다." + "\n그가 당신을 공격합니다."(몬스터) / 방 "%M이 %M에게서 물건을 훔치려고 합니다." / 대상 "%M이 당신에게서 %1i%j 훔치려고 합니다." |
+
+| S16 줄(줄 순서대로 덮어쓴다) | 식 |
+|---|---|
+| `command6.c:828` | `chance = (class == THIEF ? 4 : 3) * c(level)` |
+| `command6.c:830` | `chance += bonus[dex] * 3` |
+| `command6.c:831` | `if (대상 level > level) chance -= 15 * (c(대상 level) - c(level))` |
+| `command6.c:833` | `if (obj.questnum) chance = 0` |
+| `command6.c:834` | `chance = min(chance, 65)` — 하한 없음, 음수면 늘 실패 |
+| `command6.c:836` | `if (obj.questnum \|\| 대상 MUNSTL) chance = 0` |
+| `command6.c:839` | `if (class == DM) chance = 100` |
+| `command6.c:842` | `if (대상 class == DM) chance = 0` |
+| `command6.c:843` | `if (obj ONEWEV) chance = 0` — DM도 0 |
+| `command6.c:844` | `if (obj.questnum && class < DM) chance = 0` |
+| `command6.c:845` | `for (내용물 한 단계) if ((questnum \|\| ONEWEV) && class < DM) chance = 0`(:845-850) |
+
+- DM은 최상위 임무 물건도 100으로 훔친다(:836의 0을 :839가 덮고 :844는 DM을 건너뛴다). 최상위 ONEWEV는 DM도 0이다. 무게·개수 한도 검사가 없고(`add_obj_crt` 직행) 성공은 대상·방에 알리지 않는다. 성향·경험치 변화가 없고 사람 대상 성공의 LT_PLYKL은 원본 어디서도 읽지 않아 옮기지 않는다.
+
+### 원본 헬퍼와 플래그 번호 겹침
+
+| 헬퍼 | 위치 | 이 기능에서의 의미 |
+|---|---|---|
+| `find_crt` | creature.c:29-60 | 이름 접두·서수, MINVIS는 PDINVI만. **MHIDDN·PHIDDN 검사 없음** — 숨은 몬스터·사람도 지목된다. 포트 `resolveRoomCreature`·`resolveRoomPlayer` |
+| `find_obj` | object.c:134-161 | OINVIS는 PDINVI만, OHIDDN을 보지 않는다. 포트 `resolveUnwornObject`(사람)·`resolveCreatureItem`(몬스터) |
+| `is_enm_crt`·`add_enm_crt`·`broadcast_rom2` | creature.c:235-250·70-99, io.c:1027-1043 | 포트 `creature.enemies.includes`·`registerEnemy`, `broadcastToObservers`(`alsoExclude`·`subjectIds`) |
+
+원본은 대상이 사람이어도 몬스터 비트 이름으로 검사한다. 번호가 같은 사람 비트가 대신 읽히고 포트는 이를 그대로 재현한다. 그래서 냉기 저항이나 수생 주문이 걸린 사람은 엿봐로 볼 수 없다(P7 문구로 거부).
+
+| 원본 검사 | 비트 | 사람 대상일 때 실제로 읽히는 비트 | 포트 생산자 |
+|---|---|---|---|
+| P7 `MUNSTL` | 15 | `PEAVES`(엿듣기) | 없음 — 늘 꺼짐 |
+| P7 `MPURIT` | 36 | `PRCOLD`(냉기 저항) | `projectResistFlags`(저항 주문) |
+| P7 `MTRADE` | 37 | `PBRWAT`(수생) | `projectBuffFlags`(수생 주문) |
+| P10·S9·S10·S15 `PMALES`/`MMALES` | 12 | 성별 | 사람은 `character.gender === 1`, 몬스터는 `creature.flags` 비트 12 |
+| S16 `MUNSTL` | 15 | `PEAVES` | 없음 — 늘 꺼짐 |
+
+### 서버 흐름 — `world:peek`(`handlers/peek.ts`)
+
+| 단계 | 동작 | 원본 |
+|---|---|---|
+| 0 | `now` 1회, 라이브·방 해석(없으면 `error{internal}`, 부수효과 없음). 행위자 flags `composeCharacterFlags` 1회 | — |
+| 1 | `!canPeekOrSteal(class)` → `error{rule_rejected, P2 문구}`. flags PBLIND → P3 문구 | :959-969 |
+| 2 | `resolveRoomTarget`: 몬스터 → 사람(본인 허용) → 없으면 P4 문구. 대상 라이브 엔트리가 없으면 `error{internal}`(대기 기록 전) | :971-983 |
+| 3 | `peekCooldowns.remaining > 0` → `pleaseWaitMessage`, 아니면 `consume(now, PEEK_WAIT_SEC)` | :985-994 |
+| 4 | 대상 flags로 `isPeekProtected` → P7 문구 | :996-999 |
+| 5 | `rng(1,100) > peekChance` → `[world:peeked{outcome:'failed'}]` | :1001-1007 |
+| 6 | `rng(1,100)`을 **늘** 굴리고 `> peekNoticeChance(level) && class < CARETAKER`면 들킴: 사람 대상에게 `world:peekNoticed{actor}`(대상이 본인이면 본인 응답에 싣는다), 행위자·대상을 뺀 방에 `world:peekObserved` | :1009-1016 |
+| 7 | 본인 `world:peeked{outcome:'seen', targetMale, items: listPeekItems(대상 미착용 소지품, flags)}` | :1018-1024 |
+
+사람 대상 소지품은 대상 라이브 엔트리 `inventory` 중 `equipped === false`, 몬스터는 `creature.inventory`이며 소지 순서 그대로다. `targetMale`은 사람 `character.gender === 1`, 몬스터 `MMALES`다.
+
+### 서버 흐름 — `world:steal`(`handlers/steal.ts` 판정 → `stealCommit.ts` 처리)
+
+| 단계 | 동작 | 원본 |
+|---|---|---|
+| 0 | `now` 1회, 라이브·방 해석. `!canPeekOrSteal(class)` → S3 문구(부수효과 없음) | :747-750 |
+| 1 | `releaseStealth(id)` | :752 |
+| 2 | `stealCooldowns.remaining > 0` → `pleaseWaitMessage`(은신은 이미 풀렸고 투명은 유지) | :754-760 |
+| 3 | `releaseInvisibility(id, 'skill')` → 활성 투명이었으면 응답 선두 `world:unveiled{cause:'skill'}`. 이후 모든 응답(거부 포함)에 선두를 붙인다. 이어 `stealCooldowns.consume(now, STEAL_WAIT_SEC)` | :762-770 |
+| 4 | 해제 뒤 엔트리로 flags 재합성. `resolveRoomTarget` → 없음·본인·PBLIND면 S8 문구. 사람 대상 라이브 엔트리가 없으면 `error{internal}`(대기는 이미 기록됨) | :772-785 |
+| 5a 몬스터 | `stealCreatureGate`: MUNKIL → S9, `creature.enemies.includes(id)` → S10 | :787-798 |
+| 5b 사람 | `stealPlayerGate`: RNOKIL → S11, 행위자 비PCHAOS && `class < SUB_DM` → S12, 대상 비PCHAOS && 행위자 `class < SUB_DM` → S13 | :799-814 |
+| 6 | flags PBLIND → S14. 물건 해석: 사람은 `resolveUnwornObject`, 몬스터는 `resolveCreatureItem` → 없으면 S15 문구 | :815-826 |
+| 7 | `stealChance` → `rng(1,100) <= chance`면 성공, 아니면 실패(아래 처리 순서) | :828-880 |
+
+- `stealChance`는 민첩 보너스를 변환된 `dexBonus` 값으로 받는다(`bonus[dex]` 변환은 핸들러). S16의 `대상 class == DM`은 몬스터 `creature.class`·사람 `character.class` 둘 다 본다. `대상 MUNSTL`은 몬스터 `creature.flags`, 사람은 `resolveActorFlags(대상)`의 비트 15(늘 꺼짐)다. `questnum`은 `> 0`만 임무로 본다(줘·드롭·은행 관례).
+
+### 처리·영속 순서(`stealCommit.ts`)
+
+- **성공 — 몬스터 대상**: (1) 새 `_id = newObjectId()`, `toOwnedObject(item, thiefId, _id, stealTransition)`. `ok: false`면 로그를 남기고 `error{internal}` — 몬스터 소지품·인벤·마킹 그대로다(굴림·대기·해제는 이미 끝났다). (2) 한 동기 블록: `creature.inventory`에서 그 인스턴스를 참조로 찾아 **in-place splice**(라이브 가변 필드 — 객체 교체는 전투·적대 목록 참조를 끊는다) → 행위자 `register(insertByInventoryOrder)` → `markObjectDirty(새 문서)` 1회. (3) 본인 `[선두?, world:stole{outcome:'stolen', victimKind:'creature', itemName}, inventory:added{item, index}]`.
+- **성공 — 사람 대상**: (1) 교체 문서 `{...object, owner:{type:'character', id: thiefId}}`를 `isStorableObject`로 검증(실패 → `error{internal}`, 상태 그대로). (2) 한 동기 블록: 대상 `register(withoutObject)` → 행위자 `register(insertByInventoryOrder)` → `markObjectDirty(교체 문서)` 1회(`item-give.md` D7과 같다). (3) 대상에게 `inventory:removed{ids:[object._id]}`만 보낸다(문구 없음, `isolateCall`로 격리). (4) 본인 응답은 몬스터와 같고 `victimKind:'player'`다.
+- **영속**: 두 갈래 모두 objects 문서 한 건의 write 1회다. 캐릭터 문서는 소지품을 저장하지 않는다(인벤은 `object.owner`에서 파생). 몬스터 갈래는 새 문서라 중단되면 물건이 몬스터(비영속, 재시작 때 재생성)에서도 행위자에게서도 사라질 뿐 복제가 없다. 사람 갈래는 한 문서의 owner 교체라 저장소에 중간 상태가 없다. 툼스톤·캐릭터 마킹·`markCharacterDirtyRelocating`이 없다. 은신·투명 해제의 캐릭터 마킹은 별개다.
+- **실패(S18)**: 몬스터면 `registerEnemy(creature, thiefId)`(다음 몬스터 틱이 공격한다). 사람 대상에게 `world:stealNoticed{actor, itemName}`(격리 송신). 행위자·대상을 뺀 방에 `world:stealObserved{actor, victimName, victimKind}`(`broadcastToObservers`, 사람이면 `alsoExclude`·`subjectIds`로 대상 제외·가시성 필터). 본인 `[선두?, world:stole{outcome:'failed', victimKind, itemName}]`.
+- 성향·경험치는 바꾸지 않는다. LT_PLYKL(`mrand(7,10)`일)은 옮기지 않고 그 굴림도 하지 않는다.
+
+### 와이어 요약
+
+```ts
+world:peek{ target, ordinal?, id? }                                  // strictObject, 이름·서수는 targetOrdinalPayloadSchema 출처
+world:steal{ target, ordinal?, victim, victimOrdinal?, id? }         // 훔칠 물건 + 대상
+world:peeked{ outcome: 'failed'|'seen', targetMale: boolean|null, items: string(min 1)[] }   // refine: failed ⇔ targetMale === null, failed ⇒ items 빈 배열
+world:peekNoticed{ actor: occupantRef }                              // 들킴 — 사람 대상에게
+world:peekObserved{ actor: occupantRef, targetName: string(min 1), targetKind: 'player'|'creature' }
+world:stole{ outcome: 'stolen'|'failed', victimKind: 'player'|'creature', itemName: string(min 1) }
+world:stealNoticed{ actor: occupantRef, itemName: string(min 1) }   // 실패 — 사람 대상에게
+world:stealObserved{ actor: occupantRef, victimName: string(min 1), victimKind: 'player'|'creature' }
+```
+
+- 굴림 전 거부(P2~P7, S3·S5·S8~S15)는 `error{rule_rejected, 원문, correlationId: id}`, 굴림까지 간 결과는 `correlationId` 없는 상태 이벤트다(D3 경계). `targetName`·`victimName`은 서버가 정한 표시 이름이고 `님`·조사는 클라이언트가 붙인다. 투명 해제는 기존 `world:unveiled{cause:'skill'}`, 소지품 델타는 기존 `inventory:added`·`inventory:removed`를 쓴다.
+- 분류 표: `CLEARS_TRANSIENT_ERROR`는 `world:peeked`·`world:stole` true, 나머지 넷 false. `COMBAT_LOG_TYPES`는 여섯 모두 false. 프로토콜 번호는 `transport-protocol.md`가 소유한다.
+
+### 입력란·표시
+
+입력란(`interpretPeekStealCommand.ts`)은 SOV(마지막 단어가 동사)이고 두 인자 모두 `toArgNameForm`으로 32자 절단·서수 1 생략이다. 이름 뒤 숫자가 서수다(`주정뱅이 2 엿봐`, `소주 2 주정뱅이 3 훔쳐`). 로컬 거부 문구는 상수 `PEEK_STEAL_LOCAL_REJECT`에 있다.
+
+| 입력 | 결과 |
+|---|---|
+| `엿봐` 인자 0개 / 서수 범위 밖 | 로컬 거부 "누구의 소지품을 보려구요?"(P1) / "그런 사람 없어요!" |
+| `<대상> 엿봐` | `world:peek{target, ordinal?}`. 둘째 이후 인자는 버린다 |
+| `훔쳐` 인자 0개 / 1개 | 로컬 거부 "무엇을 훔치려구요?"(S1) / "누구한테서 훔치려구요?"(S2) |
+| `훔쳐` 대상·물건 서수 범위 밖 | 로컬 거부 "그런건 여기 없습니다." |
+| `<물건> <대상> 훔쳐` | `world:steal{target, ordinal?, victim, victimOrdinal?}`. 셋째 이후 인자는 버린다 |
+
+`모두`·`모든X`는 이름으로 그대로 보낸다(원본에 전체 지목이 없다). 로컬 거부는 원본에서 직업 검사보다 앞서는 인자 부족(P1·S1·S2)과 와이어가 받지 못하는 서수뿐이다. 표시(`describePeekStealEvent.ts`)는 `<행위자>`가 `<이름>님`, 사람 대상은 `<이름>님`, 몬스터는 이름 그대로(원본 `%M`)이고 조사는 병기한다.
+
+| 이벤트 | 문구 |
+|---|---|
+| `world:peeked` failed | `실패하였습니다!` |
+| `world:peeked` seen | items가 있으면 `<그\|그녀>의 소지품: <이름>, <이름>`, 없으면 `<그\|그녀>는 아무것도 들고 있지 않습니다.` |
+| `world:peekNoticed` / `world:peekObserved` | `<이름>님이 당신의 소지품을 슬쩍 엿봅니다.` / `<행위자>이 <대상>의 소지품을 슬쩍 엿봅니다.` |
+| `world:stole` | stolen `훔쳤습니다.` / failed 사람 `실패하였습니다.`, 몬스터 `실패하였습니다.\n그가 당신을 공격합니다.` |
+| `world:stealNoticed` / `world:stealObserved` | `<이름>님이 당신에게서 <물건>을(를) 훔치려고 합니다.` / `<행위자>이 <대상>에게서 물건을 훔치려고 합니다.` |
+
+`<행위자>이`는 `<이름>님이`가 된다. 몬스터 실패의 `그가`는 원본대로 성별과 무관하다.
+
+### 원본과의 알려진 차이
+
+| 차이 | 원본 | 포트 |
+|---|---|---|
+| 즉시 저장 | 성공 때 두 사람 `savegame_nomsg` | write-behind `markObjectDirty` 1회 |
+| LT_PLYKL·경험치·성향·무게·개수 한도 | LT_PLYKL 7~10일. 나머지는 변화·검사 없음 | LT_PLYKL은 옮기지 않음(굴림도 없음). 나머지는 원본 그대로 |
+| 대기 영속 | `lasttime` 저장 | 라이브 메모리. 재접속 뒤 남고 재시작하면 사라진다 |
+| 엿봐 목록·투명 행위자 관찰 | `(xN)` 묶음·PDMAGI 강화치 표지, 관찰은 모두에게(PDINVI 없으면 `누군가`) | 이름만, PDINVI 없는 관찰자 생략 |
+| 서수 0·음수·100 이상 | `find_*` 실패 문구(훔쳐는 은신·투명 해제·대기 기록 뒤) | 클라이언트 로컬 거부라 은신·투명 해제·대기 설정이 일어나지 않는다. 물건 서수는 대명사 대신 "그런건 여기 없습니다." |
+| 인자 절단·음수 `questnum` | 20바이트, 0이 아니면 임무 | 32자(UTF-16), `> 0`만 임무 |
+| 몬스터 실패 적대 | RNOKIL을 보지 않고 `add_enm_crt` | 방이 RNOKIL이어도 `registerEnemy`만 부른다 |
+| `peekChance` 상한·사망 대기 몬스터 | 100 초과 가능, 사망 대기 몬스터는 목록에 없다 | 100으로 자른다(판정 결과 같다), 리졸버에 `hpcur` 게이트가 없어 지목될 수 있다 |
+
+### 엿봐·훔쳐 검증
+
+- 원본 줄 번호를 단 표 테스트: `world/peekSteal.test.ts`(P2·P7~P9 식·경계, P10, S3, S9~S13 순서, S16 식 모든 줄, `PEEK_STEAL_CLASS`·원문, 겹침 표 다섯 행), `ws/handlers/peek.test.ts`·`steal.test.ts`(단계 순서·부수효과·통지), `ws/handlers/stealCommit.test.ts`(성공 두 갈래·실패·변환 실패 무변경), `components/describePeekStealEvent.test.ts`·`commandLine/interpretPeekStealCommand.test.ts`(문구·입력 표).
+- 마킹 순서 `ws/handlers/stealMarkOrder.test.ts`(실 `DirtyTracker`로 두 갈래 모두 objects 문서 write 1회, 캐릭터 마킹 없음 — 해제 마킹 제외). property: `world/peekSteal.property.test.ts`(확률 범위·`listPeekItems` 부분열), `ws/handlers/peek.property.test.ts`·`steal.property.test.ts`(소지품 보존·응답 스키마 통과), `commandLine/interpretPeekStealCommand.property.test.ts`(로컬 거부 아니면 `clientCommandSchema` 통과). 와이어·등록: `protocol/peekStealCommands.test.ts`·`peekStealEvents.test.ts`, `ws/peekStealDeps.test.ts`·`ws/router.peekSteal.test.ts`.
+- 실소켓 통합 `ws/peekStealSocket.integration.test.ts`: 실 Mongo 하네스로 64번 방 `주정뱅이`의 `소주`를 엿봐 → 재엿봐 대기 거부 → 다른 도둑의 훔쳐 실패(`world:stole{failed}`, 몬스터 `enemies`에 그 도둑) → 훔쳐 성공(`inventory:added`, 몬스터 소지품 0, flush 뒤 새 objects 문서 owner). 사람 대상은 두 도둑(성향 chaos)의 성공(대상 `inventory:removed`·owner 교체)과 실패(대상 `world:stealNoticed`·관찰자 `world:stealObserved`), 엿봐 들킴(대상 `world:peekNoticed`)을 확인한다. 하네스 시계가 고정이라 대기 재시도는 다른 캐릭터로 한다.
 
 ## 유효한 결정
 
@@ -192,3 +377,18 @@ world:trackObserved{ actor: occupantRef }                                       
 | D15 | 이슈 #344의 기준 문서는 이 문서 하나이고, 후속 도둑 토픽이 엿봐·훔쳐 절을 더한다 | 이슈 하나에 기준 문서 하나 |
 | D16 | `HANDLERS`의 `['hide', …]` 바로 뒤에 두 행, 인자는 버린다 | 원본이 인자를 읽지 않는다. 숨어와 달리 인자 분기가 없다 |
 | D17 | 골든 fixture 없이 원본 줄 번호 표 테스트·굴림 property·흔적 기록 테스트·실소켓 통합으로 동작을 고정한다 | 새 식은 정수 산술 몇 줄뿐이라 분포를 대조할 대상이 없다 |
+
+| # | 결정 | 근거 |
+|---|---|---|
+| PS1 | 엿봐·훔쳐를 한 토픽으로 묶는다 | 같은 대상 해석·클래스 게이트·순수 모듈·deps·기준 문서 절을 쓴다. 나누면 번호·공유 파일 삽입·라우터 묶음이 두 번 생긴다 |
+| PS2 | 명령은 `world:peek{target, ordinal?, id?}`·`world:steal{target, ordinal?, victim, victimOrdinal?, id?}`, 새 `peekStealCommands.ts`. 굴림 전 거부는 `error{rule_rejected, 원문}`, 굴림까지 간 결과는 상태 이벤트 | 숨어·검색·추적과 같은 `world:` 계열(D3 경계). 줘의 `recipient`처럼 둘째 지목에 역할 이름을 붙인다 |
+| PS3 | 이벤트는 시점별 6종(본인·대상·관찰자 × 2). 투명 해제는 `world:unveiled{cause:'skill'}`, 소지품 델타는 기존 `inventory:*` | 줘의 `given`·`received`·`giveObserved` 선례. `'skill'` 문구가 S6 원문과 같다 |
+| PS4 | 대상은 몬스터 → 사람 순서로 시전 deps 리졸버를 쓴다. 엿봐는 본인도 지목되고 훔쳐는 본인·실명이면 S8. 숨은 몬스터·사람도 지목된다. 몬스터 물건은 `resolveCreatureItem`(OINVIS 선필터, OHIDDN 무시) | 원본 `find_crt`·`find_obj` 순서와 게이트. `roomTargetResolvers.ts`를 고치지 않으려 몬스터 소지품 해석은 새 모듈에 둔다 |
+| PS5 | 판정은 순수 함수로 원본 식을 옮기고 시전 deps `rng(1,100)`을 쓴다. 엿봐는 굴림 2회(둘째는 늘), 훔쳐는 1회. 대기 기록·은신/투명 해제 위치는 원본 줄 순서. 대기 저장소는 `createHideCooldowns()` 둘을 레지스트리 조립당 1회 만들고 `release`로 지우지 않는다 | 대기 거부 때 은신 해제 여부, 들킴 굴림 소비가 관찰 가능한 차이다(D6·D7 선례) |
+| PS6 | P7·S16의 몬스터 비트 검사를 사람 대상의 합성 flags에 그대로 적용한다 — 냉기 저항·수생이 걸린 사람은 엿볼 수 없다. `MUNSTL = 15`를 `world/hexFlags.ts`에 더하고 비트 15는 계속 생산자가 없다 | 원본 as-shipped. 표 테스트가 겹침 표 다섯 행을 고정해 의도를 남긴다 |
+| PS7 | 사람 대상 훔쳐는 `checkPvpGate` 대신 `stealPlayerGate`(RNOKIL → 행위자 PCHAOS → 대상 PCHAOS, 둘 다 `class < SUB_DM`만)를 둔다. 몬스터는 MUNKIL·적 목록만. 엿봐에는 PvP 게이트가 없다 | 원본 훔쳐는 대련장 예외·패거리 전쟁·레벨 조건이 없고 SUB_DM이 선악을 우회하며 문구가 다르다 |
+| PS8 | 물건 이동: 몬스터는 `toOwnedObject(…, stealTransition = 항등)` 새 문서 → in-place splice → 행위자 register → `markObjectDirty` 1회, 사람은 owner 교체 → 두 엔트리 register → `markObjectDirty` 1회. 무게·개수 검사 없음. LT_PLYKL은 옮기지 않고 `mrand(7,10)` 굴림도 하지 않는다 | 문서 한 건 write라 복제 창이 없다(`item-give.md` D7, 줍기 선례). 몬스터 소지품은 라이브 가변 필드라 in-place다. LT_PLYKL은 원본에 읽는 곳이 없다 |
+| PS9 | 엿봐 들킴: 사람 대상에게 행위자 이름을 늘 싣고(원본 `%s` 원문), 관찰자는 행위자·대상 제외, 투명 행위자면 PDINVI 없는 관찰자 생략, 사람 대상이면 `subjectIds`로 대상 이름 가림. 훔쳐 성공은 사람 대상에게 `inventory:removed`만. 실패는 대상·관찰자 통지 | 원본 P9의 `%s`는 `crt_str`을 거치지 않는다. 성공 무통지는 원본 그대로이고 델타는 소지품 동기화에 필요하다 |
+| PS10 | 입력란은 `HANDLERS`의 `['track', …]` 바로 뒤 2행. 로컬 거부는 인자 부족(P1·S1·S2)과 와이어가 못 받는 서수뿐. 엿봐 목록은 이름만(같은 이름 묶음·강화치 표지 없음) | 줘 입력란 선례. 은행 `보관물`·검색 결과 선례 |
+| PS11 | 몬스터 실패는 `registerEnemy`만 부르고 방이 RNOKIL이어도 그대로 둔다. 골든 fixture 없이 원본 줄 번호 표·property·마킹 순서·실소켓 통합으로 고정한다 | 원본 몬스터 분기는 RNOKIL을 보지 않는다. 검증은 D17과 같다 |
+| PS12 | `PROTOCOL_VERSION`은 병합 직전 develop 값 + 1이고 번호는 `transport-protocol.md`가 소유한다. 이 문서에는 쓰지 않는다 | D13과 같은 규칙. 병행 토픽과 번호를 다투면 나중에 병합하는 쪽이 다시 매긴다 |
