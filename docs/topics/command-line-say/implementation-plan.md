@@ -89,15 +89,15 @@ Story 순서의 근거:
 
 ## Story List
 
-### [ ] Story 1: 입력란 말하기 갈래와 원본 대조 표 테스트
+### [x] Story 1: 입력란 말하기 갈래와 원본 대조 표 테스트
 - **Type**: tdd
 - **Goal**: 말하기 줄(끝 글자 공백·`.`·`!`·`?`)과 `말`·`"`·`'` 동사 줄을 해석 진입점의 한 `say` 갈래로 모아 `chat:message{channel:'say'}`로 보내고, 빈 본문·상한 초과를 송신 없이 로컬 거부한다(G1·G2, D2~D5·D8·D10·D11).
 - **Tasks**:
-  - [ ] T1.1 — Record line baselines, oracle excerpts, and parallel-topic overlap
+  - [x] T1.1 — Record line baselines, oracle excerpts, and parallel-topic overlap
     - 공통 지침의 `wc -l` 결과(B)를 Story 1 보고서에 적는다.
     - 공통 지침의 iconv 출력에서 스펙 §1.1.1 표의 줄(`command1.c:449-453·460-462·516-520·521-527·838-850`, `command2.c:650-666`, `global.c:254-256`, `alias.c:107·112-123`, `mstruct.h:89`)을 확인해 보고서에 붙인다. 스펙 줄 번호와 다르면 실제 줄로 적고 표 테스트 주석도 실제 줄을 쓴다.
     - `ls docs/topics`와 `git worktree list`로 진행 중 토픽을 찾아, 각 계획·스펙의 동결 목록에 이 토픽이 바꾸는 파일(공통 지침 허용 목록)이 있는지 `파일 | 토픽 | 그쪽 처리 | 이 토픽 처리` 표로 적는다. room-bulletin-boards의 `tokenizeCommandLine.ts` 동결은 merge-base 기준이라 걸리지 않는다고(스펙 §3.6) 적는다. 그 밖의 겹침이 있으면 멈추고 알린다.
-  - [ ] T1.2 — Write failing oracle table tests in interpretCommandLine.say.test.ts
+  - [x] T1.2 — Write failing oracle table tests in interpretCommandLine.say.test.ts
     - 새 `packages/client/src/commandLine/interpretCommandLine.say.test.ts`(< 250). 기대값 헬퍼 `say(t)` = `{ kind: 'command', command: { type: 'chat:message', channel: 'say', text: t } }`, 거부 기대값은 리터럴 `{ kind: 'reject', message: '뭘 말하고 싶으세요?' }`(`// command2.c:664`)·`'너무 깁니다.'`(`// 포트 문구 — 채팅 동사 상한 거부 선례`).
     - 스펙 §3.3 표의 모든 행을 `it.each` 표로, 원본 근거가 있는 행마다 `// <파일>:<줄>` 주석: `안녕하세요.`·`뭐해?`·`와!`·`안녕 `(→ `'안녕'`)·`Hello World.`·`북.`·`쥐 공격 `·`웃어.`·`안녕 잡담 `·`.`·`안녕하세요 말`·`안녕 하세요 "`·`반가워 '`·`HELLO 말`·`안녕. 말`·`말`·`"`·`'`·` 말`·`  말`·` `·`가`×513 + `.`·`가`×512 + ` 말`(원본 근거 없음, `// 포트 상한 경계`)·`안녕;북.`·`!안녕.`(passthrough)·`"안녕`(passthrough)·`말해`(passthrough).
     - 경계(스펙 §3.4) 추가 행:
@@ -108,41 +108,42 @@ Story 순서의 근거:
       - 상한 512·513(UTF-16): 말하기 줄 `'가'.repeat(511) + '.'` → say(512자), `'가'.repeat(512) + '.'` → `tooLong`; 동사 줄 `'가'.repeat(512) + ' 말'` → say, `'가'.repeat(513) + ' 말'` → `tooLong`; 서로게이트 쌍 `'😀'.repeat(256) + ' 말'` → say(UTF-16 512), `'😀'.repeat(256) + '가 말'` → `tooLong`.
       - 탭: `'안녕\t말'` → passthrough(탭은 동사 분리 공백이 아니다).
     - `pnpm --filter client exec vitest run src/commandLine/interpretCommandLine.say.test.ts`가 say 기대 행에서 실패함(RED)을 확인한다.
-  - [ ] T1.3 — Export isSpeech from tokenizeCommandLine without behavior change
+  - [x] T1.3 — Export isSpeech from tokenizeCommandLine without behavior change
     - `function isSpeech` → `export function isSpeech`(D10, 판정 단일 출처). `SPEECH_VERB` 주석(`:18`)의 "해석 진입점이 passthrough 판정에 쓴다"를 현재 쓰임(말하기 줄의 동사)으로 한 줄 교체한다. 줄 수 증가 ≤ 2, 그 밖 줄 diff 0.
-  - [ ] T1.4 — Add sayEmpty and interpretSayCommand to interpretChatCommand.ts
+  - [x] T1.4 — Add sayEmpty and interpretSayCommand to interpretChatCommand.ts
     - `CHAT_LOCAL_REJECT`에 `sayEmpty: '뭘 말하고 싶으세요?'`를 더하고 같은 줄 또는 바로 위 주석에 `// command2.c:664`.
     - 상한 스키마는 `chatMessageCommandSchema.shape.text`를 쓴다(스펙 §3.2 "`chat:message.text` 스키마"). shared import 블록에 `chatMessageCommandSchema`를 더한다.
     - `export function interpretSayCommand(text: string): CommandLineInterpretation`: `''` → reject `sayEmpty`, 스키마 불통과 → reject `tooLong`, 그 밖 → `command({ type: 'chat:message', channel: 'say', text })`. 던지지 않는다.
     - 머리 주석 `:8` "말하기 채널은 기존 echo 경로(passthrough)에 남는다(#194 범위)"를 "말하기(말·\"·'·말하기 줄)는 진입점이 본문을 골라 `interpretSayCommand`로 넘긴다" 취지의 줄로 교체한다.
-  - [ ] T1.5 — Route say handler lines to interpretSayCommand in interpretCommandLine
+  - [x] T1.5 — Route say handler lines to interpretSayCommand in interpretCommandLine
     - `:128` `if (parsed.verb === SPEECH_VERB) return PASSTHROUGH`를 지우고, `handlerName` 계산 줄(`:130`) 바로 뒤에 `say` 갈래를 둔다: `entry?.handler === 'say'`이면 `interpretSayCommand(isSpeech(line) ? line.trim() : chatHeadOf(line))`. 감정표현(`action`) 판정보다 앞이다(D2 판정 순서 유지). `HANDLERS`에 `say` 행을 넣지 않는다.
     - import: `:10-14` 블록에 `interpretSayCommand`를 더하고, `:31`의 `SPEECH_VERB`를 `isSpeech`로 바꾼다.
     - 머리 주석 `:2`에서 "말하기·"를 빼고, 말하기 갈래 한 줄(원본 `command1.c:516-520`·`command2.c:650-659`, 본문은 소문자화 전 원문)을 `:1-6` 안에 더한다. `:3-6` 기존 줄은 바꾸지 않는다.
     - 줄 수 ≤ B + 4. `printWidth` 100을 넘는 갈래 줄은 prettier가 `if (…)\n    return …` 두 줄로 접는다.
-  - [ ] T1.6 — Update allowlisted existing tests to the say expectations
+  - [x] T1.6 — Update allowlisted existing tests to the say expectations
     - `interpretCommandLine.test.ts`: passthrough 표의 `'사과 버려.'`·`'사과 버려 '`·`'사과 버려?'` 세 행을 지우고 머리 주석 `:1`의 "말하기·"를 뺀다. 그 밖 줄 diff 0(`:87` `'사과 가'`는 exit-prefix-go-command 몫이라 손대지 않는다).
     - `interpretChatCommand.test.ts:82-87`: 제목을 say 명령 기대로 바꾸고 `['안녕 잡담 ', '안녕 잡담']`·`['안녕.', '안녕.']`·`['철수 안녕 얘기?', '철수 안녕 얘기?']` → `{ kind: 'command', command: { type: 'chat:message', channel: 'say', text } }`.
     - `interpretAliasCommand.test.ts:89-91`: `줄.` 기대를 `chat:message{say, '줄.'}`로.
     - `interpretSocialAction.test.ts:54-56`: `웃어.` 기대를 `chat:message{say, '웃어.'}`로.
     - `interpretCommandLine.property.test.ts:70`: 주석 "말하기 끝 글자는 passthrough라"를 "말하기 끝 글자는 say 갈래라"로 바꾸는 한 줄 교체만. 허용 거부 집합(`CHAT_REJECT_MESSAGES`)은 손대지 않는다(`sayEmpty`가 `CHAT_LOCAL_REJECT`에 들어가 자동 포함).
     - Story 보고서에 `파일 | 바꾼 줄 수 | 사유` 표를 적는다.
-  - [ ] T1.7 — Run client tests, type-check, and lint
+  - [x] T1.7 — Run client tests, type-check, and lint
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/interpretCommandLine.say.test.ts`가 통과한다(스펙 §3.3 모든 행 + §3.4 경계 행).
-  - [ ] `grep -cE '// (command1|command2|global|alias|io)\.c:[0-9]|// mstruct\.h:[0-9]' packages/client/src/commandLine/interpretCommandLine.say.test.ts`가 20 이상을 출력한다(§3.3 표의 원본 근거 행마다 주석, 한 줄에 여러 입력을 묶은 행은 한 번으로 센다).
-  - [ ] `grep -nE "import .*CHAT_LOCAL_REJECT" packages/client/src/commandLine/interpretCommandLine.say.test.ts`가 exit 1이고 출력이 없다(기대값은 리터럴).
-  - [ ] `grep -nE "^export function isSpeech" packages/client/src/commandLine/tokenizeCommandLine.ts`가 한 줄을 출력하고, `pnpm --filter client exec vitest run src/commandLine/tokenizeCommandLine.test.ts`가 무수정으로 통과한다(토크나이저 동작 무변경).
-  - [ ] `grep -nE "sayEmpty: '뭘 말하고 싶으세요\?'" packages/client/src/commandLine/interpretChatCommand.ts`가 한 줄을 출력한다.
-  - [ ] `grep -nE "passthrough" packages/client/src/commandLine/interpretChatCommand.ts`가 exit 1이고 출력이 없다(머리 주석 교체).
-  - [ ] `grep -nE "SPEECH_VERB" packages/client/src/commandLine/interpretCommandLine.ts`가 exit 1이고 출력이 없다.
-  - [ ] 허용 목록 다섯 기존 테스트 파일이 통과한다: `pnpm --filter client exec vitest run src/commandLine/interpretCommandLine.test.ts src/commandLine/interpretChatCommand.test.ts src/commandLine/interpretAliasCommand.test.ts src/commandLine/interpretSocialAction.test.ts src/commandLine/interpretCommandLine.property.test.ts`.
-  - [ ] `git diff -U0 "$BASE" -- packages/client/src/commandLine/interpretCommandLine.property.test.ts | grep -cE '^[-+][^-+]'`가 2를 출력한다(주석 한 줄 교체만, 허용 거부 집합 무수정).
-  - [ ] 공통 지침의 와이어·서버 무변경, 동결 파일 diff 0, 바뀌는 경로 허용 목록, `HANDLERS` 리터럴 diff 0, `interpretCommandLine.ts` 지운 줄 검사가 모두 기대대로다.
-  - [ ] 기존 테스트 수정이 허용 목록 다섯 파일의 부분집합이다(공통 지침 명령).
-  - [ ] 상한: `tokenizeCommandLine.ts` ≤ B + 2, `interpretCommandLine.ts` ≤ B + 4, `interpretChatCommand.ts` ≤ B + 20, `interpretCommandLine.test.ts` ≤ B + 2, `interpretChatCommand.test.ts` ≤ B + 4, `interpretAliasCommand.test.ts` ≤ B + 2, `interpretSocialAction.test.ts` ≤ B + 2, `interpretCommandLine.property.test.ts` = B, `interpretCommandLine.say.test.ts` < 250(`wc -l`).
-  - [ ] 바꾼 기존 파일에 손대지 않은 영역의 hunk가 없다(`git diff -U0 "$BASE" -- <각 기존 파일>`로 확인, prettier 전체 적용 없음).
-  - [ ] `pnpm --filter client test`, `pnpm --filter client type-check`, `pnpm --filter client lint`가 통과한다.
+  - [x] `pnpm --filter client exec vitest run src/commandLine/interpretCommandLine.say.test.ts`가 통과한다(스펙 §3.3 모든 행 + §3.4 경계 행).
+  - [x] `grep -cE '// (command1|command2|global|alias|io)\.c:[0-9]|// mstruct\.h:[0-9]' packages/client/src/commandLine/interpretCommandLine.say.test.ts`가 20 이상을 출력한다(§3.3 표의 원본 근거 행마다 주석, 한 줄에 여러 입력을 묶은 행은 한 번으로 센다).
+  - [x] `grep -nE "import .*CHAT_LOCAL_REJECT" packages/client/src/commandLine/interpretCommandLine.say.test.ts`가 exit 1이고 출력이 없다(기대값은 리터럴).
+  - [x] `grep -nE "^export function isSpeech" packages/client/src/commandLine/tokenizeCommandLine.ts`가 한 줄을 출력하고, `pnpm --filter client exec vitest run src/commandLine/tokenizeCommandLine.test.ts`가 무수정으로 통과한다(토크나이저 동작 무변경).
+  - [x] `grep -nE "sayEmpty: '뭘 말하고 싶으세요\?'" packages/client/src/commandLine/interpretChatCommand.ts`가 한 줄을 출력한다.
+  - [x] `grep -nE "passthrough" packages/client/src/commandLine/interpretChatCommand.ts`가 exit 1이고 출력이 없다(머리 주석 교체).
+  - [x] `grep -nE "SPEECH_VERB" packages/client/src/commandLine/interpretCommandLine.ts`가 exit 1이고 출력이 없다.
+  - [x] 허용 목록 다섯 기존 테스트 파일이 통과한다: `pnpm --filter client exec vitest run src/commandLine/interpretCommandLine.test.ts src/commandLine/interpretChatCommand.test.ts src/commandLine/interpretAliasCommand.test.ts src/commandLine/interpretSocialAction.test.ts src/commandLine/interpretCommandLine.property.test.ts`.
+  - [x] `git diff -U0 "$BASE" -- packages/client/src/commandLine/interpretCommandLine.property.test.ts | grep -cE '^[-+][^-+]'`가 2를 출력한다(주석 한 줄 교체만, 허용 거부 집합 무수정).
+  - [x] 공통 지침의 와이어·서버 무변경, 동결 파일 diff 0, 바뀌는 경로 허용 목록, `HANDLERS` 리터럴 diff 0, `interpretCommandLine.ts` 지운 줄 검사가 모두 기대대로다.
+  - [x] 기존 테스트 수정이 허용 목록 다섯 파일의 부분집합이다(공통 지침 명령).
+  - [x] 상한: `tokenizeCommandLine.ts` ≤ B + 2, `interpretCommandLine.ts` ≤ B + 4, `interpretChatCommand.ts` ≤ B + 20, `interpretCommandLine.test.ts` ≤ B + 2, `interpretChatCommand.test.ts` ≤ B + 4, `interpretAliasCommand.test.ts` ≤ B + 2, `interpretSocialAction.test.ts` ≤ B + 2, `interpretCommandLine.property.test.ts` = B, `interpretCommandLine.say.test.ts` < 250(`wc -l`).
+  - [x] 바꾼 기존 파일에 손대지 않은 영역의 hunk가 없다(`git diff -U0 "$BASE" -- <각 기존 파일>`로 확인, prettier 전체 적용 없음).
+  - [x] `pnpm --filter client test`, `pnpm --filter client type-check`, `pnpm --filter client lint`가 통과한다.
+- **Done**: 320a96052f5ff323f146f3c9fa7c01675f3175dc
 - **Commit**: `feat(client): 명령 입력란 말하기 줄과 말 동사를 방 말하기로 보낸다`
   ```
   끝 글자가 공백·마침표·느낌표·물음표인 줄과 마지막 단어가 말·"·'인 줄을
