@@ -9,6 +9,7 @@ import {
   type MoveGateResult,
 } from './moveGates.js'
 import { resolveMoveStealth, type MoveStealthOutcome } from './stealth.js'
+import { recordTrack } from './searchTrack.js'
 import type { StealthRng } from './worldRng.js'
 import {
   isClimbRollRequired,
@@ -452,6 +453,8 @@ export function moveThroughExit(
 
   // (5) 은신 유지 단계(14) — 굴림·해제는 부수효과라 게이트 배열 밖에서 실행한다(D9).
   const stealth = runStealthStep(deps, actor)
+  // (5b) 흔적 기록(command2.c:495-496·command6.c:239-240) — 목적지 측 거부 뒤에도 남는다. RPTRAK 방은 쓰지 않는다.
+  recordTrack(sourceRoom, exit.name)
 
   // (6) 목적지 측 게이트(15~20) — 레벨·정원·패거리·패거리 전용·결혼. 거부돼도 (4b)의 피해·(5)의 해제는 남는다.
   const destination = profile.evaluateDestination(gateInput)

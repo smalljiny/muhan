@@ -210,6 +210,7 @@ describe('loadWorldGraph — 실제 번들', () => {
         'special',
         'traffic',
         'trap',
+        'track',
       ].sort(),
     )
     const pouch = room50.items.find((i) => i.name === '숨겨진 돈주머니')

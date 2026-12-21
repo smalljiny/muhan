@@ -33,6 +33,8 @@
 | `flee` (도망·도) | `global.c:305-306` | `command7.c:19` | 무시 | `combat:flee` |
 | `hide` (숨어·숨겨) | `global.c:292-293` | `command5.c:741-835` | 0 | `world:hide` |
 | | | | 1+ | passthrough |
+| `search` (검색·찾아) | `global.c:289-290` | `command5.c:549-641` | 무시 | `world:search`(#344, [`thief-search-skills.md`](thief-search-skills.md)) |
+| `track` (추적) | `global.c:283` | `command4.c:881-930` | 무시 | `world:track`(#344) |
 | `up_dmg` (잠력격발) | `global.c:389` | `command9.c:202` | 무시 | `combat:upDmg` |
 | `inventory` (소지품) | `global.c:261` | `command2.c:1193` | 무시 | `inventory:list` |
 
@@ -131,7 +133,7 @@
 | 배정 | handler (동사) |
 |---|---|
 | #343 물건 명령 | `trade`(교환) |
-| #344 도둑·탐색 | `steal`(훔쳐), `peek`(엿봐), `search`(검색·찾아), `track`(추적) |
+| #344 도둑·탐색 | `steal`(훔쳐), `peek`(엿봐) |
 | #345 대장간 | `forge`(제련), `newforge`(무기만들기) |
 | #346 성장·개인 설정 | `buy_states`(향상), `change_class`(직업전환), `chg_name`(명명), `set_title`(칭호), `clear_title`(칭호삭제), `description`(묘사), `memo`(메모), `moon_set`(기억) |
 | #347 안내·공동체 | `talk`(대화), `vote`(투표), `welcome`(환영), `help`(도움말·?), `pfinger`(사용자정보) |

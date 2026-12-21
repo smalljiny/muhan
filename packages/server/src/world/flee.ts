@@ -34,7 +34,7 @@ import {
  *
  * known-divergence:
  *   - D2: 루프 앞의 대기 검사(`t < MAX(LT_ATTCK, LT_SPELL ltime)`)는 과거 시각 비교라 죽은 분기다. 이식하지 않는다.
- *   - D8: 방 추적(`rom_ptr->track`, RPTRAK)을 기록하지 않는다. 포트에 track 필드·소비자가 없다.
+ *   - D8: 방 흔적(`rom_ptr->track`)은 여기서 쓰지 않는다. 기록 위치(RPTRAK 검사 포함)는 `ws/handlers/flee.ts`다.
  *   - D9: exit flag 52(4바이트 exit flags 범위 밖)를 읽지 않는다. 그 뒤의 `mrand(1,5) < 2` 굴림도 없다.
  *   - D16: dangling 출구(대상 방 없음)도 후보에서 빼지 않는다. 선택 뒤 도착 판정이 되돌린다.
  *
