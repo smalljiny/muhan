@@ -110,6 +110,11 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'forge:composing': false,
   'forge:made': false,
   'forge:observed': false,
+  // 명명·기억(item-rename-stone-memory) — 결과·관찰 모두 비전투 물건 새김 문구다.
+  'item:renamed': false,
+  'item:renameObserved': false,
+  'item:remembered': false,
+  'item:rememberObserved': false,
   'item:bounced': false,
   'item:consumed': false,
   'item:given': false,
@@ -515,6 +520,16 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
   'forge:composing': { type: 'forge:composing', variant: 'forge', classBarred: false },
   'forge:made': { type: 'forge:made' },
   'forge:observed': { type: 'forge:observed', actor: { characterId: 'c2', name: '개발전사' } },
+  'item:renamed': { type: 'item:renamed' },
+  'item:renameObserved': {
+    type: 'item:renameObserved',
+    actor: { characterId: 'c2', name: '개발전사' },
+  },
+  'item:remembered': { type: 'item:remembered' },
+  'item:rememberObserved': {
+    type: 'item:rememberObserved',
+    actor: { characterId: 'c2', name: '개발전사' },
+  },
   'item:bounced': { type: 'item:bounced', action: 'hold', itemName: '횃불' },
   'item:consumed': { type: 'item:consumed', action: 'drink', itemName: '회복약' },
   'item:given': {

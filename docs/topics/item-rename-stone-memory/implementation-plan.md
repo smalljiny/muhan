@@ -140,24 +140,25 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
 
 ## Story List
 
-### [ ] Story 1: 이름 금지 문자 지우기 함수를 추가한다
+### [x] Story 1: 이름 금지 문자 지우기 함수를 추가한다
 - **Type**: tdd
 - **Goal**: `chatText.ts`에 이름 금지 집합(본문 금지 집합 + ZWNJ·ZWJ)의 문자를 지우기만 하는 `stripForbiddenNameChars`를 더하고, 결과에 금지 문자가 없고 멱등임을 표 테스트와 fast-check로 고정한다.
 - **Tasks**:
-  - [ ] T1.0 — Record merge-base line baselines in line-baseline.txt
+  - [x] T1.0 — Record merge-base line baselines in line-baseline.txt
     - P-0으로 MB를 계산하고 P-L 표의 19개 경로를 `git show "$MB":<경로> | wc -l`로 실측해 `<경로> <B> <N>`으로 기록한다(첫 편집 전)
-  - [ ] T1.1 — Write failing tests for stripForbiddenNameChars in chatText.test.ts
+  - [x] T1.1 — Write failing tests for stripForbiddenNameChars in chatText.test.ts
     - `chatText.test.ts` 끝에 `describe('stripForbiddenNameChars', …)` 블록만 더한다: ZWNJ(U+200C)·ZWJ(U+200D)·`\p{Cc}`·양방향 서식·U+2028·U+2029·폭 0 문자·한글 채움 문자를 지움, 앞뒤·안쪽 공백과 괄호·`{빨`·`}` 같은 색 코드 문자는 그대로, 금지 문자만 있던 문자열은 `''`
     - 같은 블록의 fast-check property: 임의 유니코드 문자열 `s`에 대해 `containsForbiddenNameChars(stripForbiddenNameChars(s)) === false`, `strip(strip(s)) === strip(s)`(멱등), 금지 문자가 없는 `s`는 그대로
-  - [ ] T1.2 — Implement stripForbiddenNameChars after containsForbiddenNameChars
+  - [x] T1.2 — Implement stripForbiddenNameChars after containsForbiddenNameChars
     - `chatText.ts` 파일 끝 `containsForbiddenNameChars`(`return FORBIDDEN_NAME_RE.test(text)` 함수) 뒤에 전역 정규식 1줄(`FORBIDDEN_NAME_GLOBAL_RE`, `replace` 전용 — `test()`와 섞지 않는다)과 `/** … */` 주석 + 함수를 더한다. 기존 줄은 바꾸지 않는다
 - **Completion Criteria**:
-  - [ ] `docs/_local/topics/item-rename-stone-memory/line-baseline.txt`가 P-L 표의 19개 경로를 모두 담고, `git status --porcelain docs/_local` 출력이 비어 있다(git-ignored)
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/chatText.test.ts src/protocol/chatText.strip.test.ts` 통과
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/shared/src/protocol/chatText.ts packages/shared/src/protocol/chatText.test.ts`의 두 행 둘째 열 0
-  - [ ] P-L 상한 검사 출력 없음(`chatText.ts` ≤ B+10, `chatText.test.ts` ≤ B+30)
-  - [ ] P-F 동결 검사 exit 0, P-T 수정 테스트 파일이 허용 목록 안
-  - [ ] P-Q 통과
+  - [x] `docs/_local/topics/item-rename-stone-memory/line-baseline.txt`가 P-L 표의 19개 경로를 모두 담고, `git status --porcelain docs/_local` 출력이 비어 있다(git-ignored)
+  - [x] `pnpm --filter shared exec vitest run src/protocol/chatText.test.ts src/protocol/chatText.strip.test.ts` 통과
+  - [x] P-A: `git diff --numstat "$MB" -- packages/shared/src/protocol/chatText.ts packages/shared/src/protocol/chatText.test.ts`의 두 행 둘째 열 0
+  - [x] P-L 상한 검사 출력 없음(`chatText.ts` ≤ B+10, `chatText.test.ts` ≤ B+30)
+  - [x] P-F 동결 검사 exit 0, P-T 수정 테스트 파일이 허용 목록 안
+  - [x] P-Q 통과
+- **Done**: 1524a5429cf99a06aa745c510640058ecce06ae0
 - **Commit**: `feat(shared): 이름 금지 문자를 지우는 함수를 더한다`
   ```
   이름 금지 집합(본문 금지 집합과 ZWNJ·ZWJ)의 문자를 지우기만 하는

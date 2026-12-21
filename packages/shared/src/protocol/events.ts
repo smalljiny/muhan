@@ -54,6 +54,7 @@ import * as aliasEvents from './aliasEvents.js'
 import * as mailEvents from './mailEvents.js'
 import * as boardEvents from './boardEvents.js'
 import * as forgeEvents from './forgeEvents.js'
+import * as renameRememberEvents from './renameRememberEvents.js'
 import {
   pvpAttackedEventSchema,
   pvpObservedEventSchema,
@@ -623,6 +624,11 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   forgeEvents.forgeComposingEventSchema,
   forgeEvents.forgeMadeEventSchema,
   forgeEvents.forgeObservedEventSchema,
+  // 명명·기억 결과·관찰(item-rename-stone-memory §3.2) — 응답 순서는 renameRememberEvents.ts 머리말.
+  renameRememberEvents.itemRenamedEventSchema,
+  renameRememberEvents.itemRenameObservedEventSchema,
+  renameRememberEvents.itemRememberedEventSchema,
+  renameRememberEvents.itemRememberObservedEventSchema,
   itemBouncedEventSchema,
   // 아이템 사용 소비 결과(v28, #205) — 본인 전용. 형태 결정은 itemUseEvents.ts 머리말이 담당한다.
   itemConsumedEventSchema,

@@ -220,6 +220,25 @@ export {
   type ForgeMadeEvent,
   type ForgeObservedEvent,
 } from './forgeEvents.js'
+export {
+  itemRenameCommandSchema,
+  itemRememberCommandSchema,
+  RENAME_REMEMBER_TEXT,
+  ITEM_RENAME_MAX_BYTES,
+  type ItemRenameCommand,
+  type ItemRememberCommand,
+} from './renameRememberCommands.js'
+export {
+  itemRenamedEventSchema,
+  itemRenameObservedEventSchema,
+  itemRememberedEventSchema,
+  itemRememberObservedEventSchema,
+  type ItemRenamedEvent,
+  type ItemRenameObservedEvent,
+  type ItemRememberedEvent,
+  type ItemRememberObservedEvent,
+} from './renameRememberEvents.js'
+export { stripForbiddenNameChars } from './chatText.js'
 export { appraiseTraitSchema, appraiseResultSchema } from './appraiseEvents.js'
 export type { AppraiseTrait, AppraiseResult } from './appraiseEvents.js'
 export {

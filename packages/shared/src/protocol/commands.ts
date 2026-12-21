@@ -23,6 +23,7 @@ import { prepareCommandSchema, pushCommandSchema, recallCommandSchema } from './
 import { goCommandSchema } from './movementCommands.js'
 import { worldSearchCommandSchema, worldTrackCommandSchema } from './searchTrackCommands.js'
 import { forgeMakeCommandSchema, forgeOpenCommandSchema } from './forgeCommands.js'
+import { itemRememberCommandSchema, itemRenameCommandSchema } from './renameRememberCommands.js'
 
 // 설정 키 스키마는 accountCommands.ts로 옮겼다 — 기존 import 경로를 지키려고 재노출한다.
 export { optionKeySchema } from './accountCommands.js'
@@ -559,6 +560,9 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   // 대장간 대화 시작·확정(smithy-forge-commands §3.2) — 대화·확정 규칙은 forgeCommands.ts 머리말.
   forgeOpenCommandSchema,
   forgeMakeCommandSchema,
+  // 명명·기억(item-rename-stone-memory §3.2) — 응답 경계는 renameRememberCommands.ts 머리말.
+  itemRenameCommandSchema,
+  itemRememberCommandSchema,
   // 넣기 명령 — 소지품의 물건을 컨테이너에 넣는다. 물건은 item:drop과 같은 3형태, 컨테이너는 소지품 id·바닥
   // id·이름(+서수) 중 정확히 하나다. id는 상관 키(선택, 거부 error의 correlationId로 반향).
   z
