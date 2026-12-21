@@ -292,29 +292,30 @@
   Refs #206
   ```
 
-### [ ] Story 6: 정보 명령 핸들러를 연결하고 실소켓으로 확인한다
+### [x] Story 6: 정보 명령 핸들러를 연결하고 실소켓으로 확인한다
 - **Type**: tdd
 - **Goal**: `info:query{action:'info'}`가 실명 검사 없이 정보 결과 1건을 돌려주고, 실소켓 통합 테스트 하나가 두 action과 실명 거부를 확인한다(G2·D3·D5·D8, 스펙 §3.3 정보 단계·§3.8).
 - **Tasks**:
-  - [ ] T6.1 — Write failing info handler tests in infoCommand.sheet.test.ts
+  - [x] T6.1 — Write failing info handler tests in infoCommand.sheet.test.ts
     - 같은 파일에 정보 케이스를 더한다(400줄에 닿으면 P7).
     - 실명이어도 결과, 자기 강화 기술 중 유효 능력치(`effectiveStatFromFlags`), 보따리 내용물이 든 `itemCount`(착용 수 + `purchaseInvCount`), `OWTLES` 무게 제외, realm 값의 `realmProficiency`, `weaponProficiency` 다섯 칸 0, `spells` 정렬, `effects` 원본 순서, 초인도 `expRemaining`이 목표치 식, `chaos`·`alignmentBand`.
-  - [ ] T6.2 — Implement runInfoSheet and buildInfoSheetResult in infoSheetCommand.ts
+  - [x] T6.2 — Implement runInfoSheet and buildInfoSheetResult in infoSheetCommand.ts
     - 값 출처는 스펙 §3.3 표: `carryState(live, flags).weightCarried`, 착용 수 + `purchaseInvCount(live.inventory)`, `mprofic(class, realm, 1..4)`, `UNPERSISTED_PROFICIENCY` × 5, `knownSpellNames`, `activeEffectsFromFlags`, `alignmentBand`, `neededExpForDisplay`.
-  - [ ] T6.3 — Add info case to createInfoHandler switch
+  - [x] T6.3 — Add info case to createInfoHandler switch
     - `infoCommand.ts`: `switch`에 `case 'info': return runInfoSheet(deps, scope.live, now, command)` 1줄, Story 5가 더한 `infoSheetCommand.js` import 줄에 `runInfoSheet`를 더한다(P9 — BASE 대비 추가 줄). BASE 줄 삭제 0 유지.
-  - [ ] T6.4 — Extend property test to buildInfoSheetResult
+  - [x] T6.4 — Extend property test to buildInfoSheetResult
     - `statusSheet.property.test.ts`에 임의 경험치·레벨·직업·종족·성향·주문 store(16바이트)·flags·무게·개수에서 `buildInfoSheetResult` 결과가 `serverEventSchema`를 통과하는 property를 더한다.
-  - [ ] T6.5 — Write real socket integration test for health, info and blind rejection
+  - [x] T6.5 — Write real socket integration test for health, info and blind rejection
     - 새 `packages/server/src/ws/infoSheetLiveWorld.integration.test.ts`(< 300, `infoLiveWorld.integration.test.ts` 모양). 주문 둘을 알고 보호 버프(`PPROTE`)가 걸린 캐릭터가 `info:query{action:'health'}` → 이름·hp·`defense`, `{action:'info', id}` → `spells` 정렬·`effects`·`itemCount`, 실명 상태로 `{action:'health', id}` → `error{rule_rejected, '당신은 눈이 멀어 있습니다!', correlationId}`.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/infoCommand.sheet.test.ts src/info/statusSheet.property.test.ts src/ws/infoSheetLiveWorld.integration.test.ts` 통과(P7로 옮겼으면 `src/ws/handlers/infoSheetCommand.test.ts`도)
-  - [ ] T6.1 케이스(실명이어도 결과·유효 능력치·`itemCount`·`OWTLES`·`realmProficiency`·숙련 0·정렬·효과 순서·초인 목표치·성향)가 각각 있다
-  - [ ] 통합 테스트에 두 action 결과와 실명 거부 `correlationId` 반향 단언이 있다
-  - [ ] `infoCommand.ts` 누적 B+8 이하, `git diff "$BASE" -- packages/server/src/ws/handlers/infoCommand.ts | grep -cE '^-[^-]'` 출력 `0`
-  - [ ] `infoSheetCommand.ts` 220줄 미만, 새 테스트 파일 각각 스펙 상한(400·200·300) 미만
-  - [ ] F1 종료 코드 0(`buildStatContext.ts`·`carryState.ts`·`mprofic.ts`·`selfBuffModifiers.ts` 무변경)
-  - [ ] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/infoCommand.sheet.test.ts src/info/statusSheet.property.test.ts src/ws/infoSheetLiveWorld.integration.test.ts` 통과(P7로 옮겼으면 `src/ws/handlers/infoSheetCommand.test.ts`도)
+  - [x] T6.1 케이스(실명이어도 결과·유효 능력치·`itemCount`·`OWTLES`·`realmProficiency`·숙련 0·정렬·효과 순서·초인 목표치·성향)가 각각 있다
+  - [x] 통합 테스트에 두 action 결과와 실명 거부 `correlationId` 반향 단언이 있다
+  - [x] `infoCommand.ts` 누적 B+8 이하, `git diff "$BASE" -- packages/server/src/ws/handlers/infoCommand.ts | grep -cE '^-[^-]'` 출력 `0`
+  - [x] `infoSheetCommand.ts` 220줄 미만, 새 테스트 파일 각각 스펙 상한(400·200·300) 미만
+  - [x] F1 종료 코드 0(`buildStatContext.ts`·`carryState.ts`·`mprofic.ts`·`selfBuffModifiers.ts` 무변경)
+  - [x] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과
+- **Done**: 52862ae0772579f6e525f2ca1a1239cb4aee73e3
 - **Commit**: `feat(server): 정보 명령이 능력치·숙련·주문 값을 돌려준다`
   ```
   info:query info가 이름·레벨·직업·종족·성향, 유효 능력치, hp·mp, 경험치와
