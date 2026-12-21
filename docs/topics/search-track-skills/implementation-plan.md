@@ -261,20 +261,20 @@ while read -r f b lim; do n=$(wc -l < "$f" | tr -d ' '); [ "$n" -le $((b + lim))
   Refs #206
   ```
 
-### [ ] Story 3: 검색 후보 굴림 collectSearchFinds
+### [x] Story 3: 검색 후보 굴림 collectSearchFinds
 - **Type**: tdd
 - **Goal**: 출구 → 바닥 물건 → 사람 → 몬스터 순으로 후보마다 가시성 검사 전에 1회 굴리는 `collectSearchFinds`를 구현하고 property로 굴림 횟수·순서·불변을 고정한다.
 - **Tasks**:
-  - [ ] T3.1 — Write failing table tests for collectSearchFinds candidates
+  - [x] T3.1 — Write failing table tests for collectSearchFinds candidates
     - `searchTrack.test.ts`에 추가(< 400줄 유지, 넘으면 `searchTrack.finds.test.ts`로 분리).
     - 출구(command5.c:591-600): XSECRT만 후보, XINVIS 비밀 출구는 PDINVI 없으면 굴림은 쓰고 결과에서 빠짐, XNOSEE 비밀 출구는 굴림을 쓰고 늘 빠짐.
     - 물건(:602-610): 바닥 1단 OHIDDN만, `contains` 속 OHIDDN은 굴리지 않음, OINVIS는 PDINVI 필요.
     - 사람(:612-621): 본인 제외, PHIDDN && !PDMINV만 굴림, PINVIS는 PDINVI 필요, 이름 미해석은 굴린 뒤 목록에서 빠짐, `orderOccupants` 순서.
     - 몬스터(:623-631): `hpcur > 0`인 MHIDDN만 굴림, MINVIS는 PDINVI 필요.
-  - [ ] T3.2 — Implement collectSearchFinds in searchTrack.ts
+  - [x] T3.2 — Implement collectSearchFinds in searchTrack.ts
     - 입력 모양은 스펙 §3.5(`exits`, `items`, `creatures`, `occupants`, `searcherId`, `seesInvisible`, `chance`, `resolveFlags`, `resolveName`). `roll: () => number`, 조건은 `roll() <= chance`.
     - 입력 객체·배열을 바꾸지 않는다. 결과는 `{ kind, name }[]`.
-  - [ ] T3.3 — Add fast-check property for roll count, order, and immutability
+  - [x] T3.3 — Add fast-check property for roll count, order, and immutability
     - 새 `packages/server/src/world/searchTrack.property.test.ts`(스펙 §3.10).
     - roll 호출 수 = XSECRT 출구 수 + OHIDDN 바닥 물건 수 + 본인 외 PHIDDN·!PDMINV 사람 수 + 살아 있는 MHIDDN 몬스터 수(XNOSEE·XINVIS 출구도 포함).
     - 결과가 후보 순서를 지킨 부분열(kind 순서 exit → item → player → creature).
@@ -282,11 +282,12 @@ while read -r f b lim; do n=$(wc -l < "$f" | tr -d ' '); [ "$n" -le $((b + lim))
     - 입력 방 노드가 호출 전 `structuredClone`과 깊은 비교로 같다.
     - `recordTrack`: RPTRAK 방은 임의 호출열 뒤에도 그대로, 그 밖의 방은 마지막 호출의 출구 이름.
 - **Completion Criteria**:
-  - [ ] 새 테스트를 구현 전에 실행해 실패를 확인했고, 구현 뒤 `pnpm --filter server test -- searchTrack` 통과(property 포함)
-  - [ ] property 테스트가 "roll 호출 수 = 후보 수" 단언을 포함한다(`grep -nE 'toHaveBeenCalledTimes|calls' packages/server/src/world/searchTrack.property.test.ts` 1건 이상)
-  - [ ] XNOSEE·XINVIS 비밀 출구의 굴림 소비를 확인하는 표 행이 있다(`grep -nE 'XNOSEE|XINVIS' packages/server/src/world/searchTrack*.test.ts` 1건 이상)
-  - [ ] `pnpm turbo run build type-check lint test` 통과
-  - [ ] P6 동결 파일 검사 exit 0. `searchTrack.ts` < 220줄, 각 테스트 파일 < 400줄
+  - [x] 새 테스트를 구현 전에 실행해 실패를 확인했고, 구현 뒤 `pnpm --filter server test -- searchTrack` 통과(property 포함)
+  - [x] property 테스트가 "roll 호출 수 = 후보 수" 단언을 포함한다(`grep -nE 'toHaveBeenCalledTimes|calls' packages/server/src/world/searchTrack.property.test.ts` 1건 이상)
+  - [x] XNOSEE·XINVIS 비밀 출구의 굴림 소비를 확인하는 표 행이 있다(`grep -nE 'XNOSEE|XINVIS' packages/server/src/world/searchTrack*.test.ts` 1건 이상)
+  - [x] `pnpm turbo run build type-check lint test` 통과
+  - [x] P6 동결 파일 검사 exit 0. `searchTrack.ts` < 220줄, 각 테스트 파일 < 400줄
+- **Done**: 36fd3ecccbec5ddd9f1de5807c106e9fa53eea78
 - **Commit**: `feat(server): 검색 후보 굴림 순서와 가시성 판정을 구현한다`
   ```
   숨은 출구·바닥 물건·사람·몬스터를 원본 순서대로 돌며 후보마다
