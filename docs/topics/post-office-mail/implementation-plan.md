@@ -379,11 +379,11 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 8: composer 순수 상태기계
+### [x] Story 8: composer 순수 상태기계
 - **Type**: tdd
 - **Goal**: 새 `commandLine/composer.ts`(시작 이벤트 → 갈래 상태 표, 갈래 처리기 표, 공통 초기화)와 새 `commandLine/composerMail.ts`(우편 갈래)가 줄 모으기를 React 없이 표로 정의한다. 3b는 `board:composing` 행과 게시판 갈래 파일만 더한다(G4, D6·D7, OQ4·OQ5).
 - **Tasks**:
-  - [ ] T8.1 — Write failing transition-table tests for the composer
+  - [x] T8.1 — Write failing transition-table tests for the composer
     - 새 `commandLine/composer.test.ts` — 행마다 `{ name, from, input, to, effects, prompt }` 표(`it.each`):
       - idle + `mail:composing{recipient:'철수'}` → `mail{recipient:'철수', lines:[]}`, 자리표시 "-: ".
       - idle + `mail:sent`·`world:room` 등 시작 이벤트가 아닌 이벤트 → idle(변화 없음).
@@ -397,19 +397,20 @@ Story 순서의 근거:
       - 취소 줄 없음(OQ5): `mail` + `!!` → 줄 `'!!'` 추가.
     - 같은 파일 fast-check: 임의 줄 배열을 넣고 `.`로 끝내면 송신 명령이 `clientCommandSchema.safeParse`를 통과하고 `lines.length ≤ 40`, 모든 줄 `legacyByteWidth ≤ 79`.
     - 표 구조 고정: `COMPOSER_START_TABLE`의 키 집합이 `['mail:composing']`, `COMPOSER_BRANCHES`의 키 집합이 `['mail']`(3b가 행을 더할 때 이 단언을 함께 고친다).
-  - [ ] T8.2 — Implement composer.ts tables and the mail branch in composerMail.ts
+  - [x] T8.2 — Implement composer.ts tables and the mail branch in composerMail.ts
     - `composer.ts`: `type ComposerState = { kind: 'idle' } | MailComposerState`, `type ComposerEffect = { kind: 'send'; command: ClientCommand } | { kind: 'notice'; message: string }`, `interface ComposerBranch<S> { onLine(state: S, line: string): ComposerStep; prompt(state: S): string; hint(state: S): string }`, `COMPOSER_START_TABLE: { readonly [T in ComposerStartType]: (event: Extract<ServerEvent, { type: T }>) => ComposerState }`, `COMPOSER_BRANCHES`, `startComposer(state, event): ComposerState`(시작 이벤트가 아니면 같은 참조), `feedLine(state, line): ComposerStep`(`{ state, effects, consumed }`), `composerPrompt(state)`, `composerHint(state)`, `resetComposer()`. 머리 주석에 3b가 더할 자리(표 행·갈래 파일·`ComposerState` 합집합)와 공통 규칙(초기화·별칭·대기열 우회는 훅 몫)을 적는다. 200줄 미만.
     - `composerMail.ts`: `MailComposerState = { kind: 'mail'; recipient: string; lines: readonly string[] }`, 우편 갈래 처리기 — `stripForbiddenChatChars` → `truncateLegacyBytes(…, MAIL_LINE_MAX_BYTES)`, 40줄 상한 안내(`MAIL_TEXT`), 자리표시 "-: "(첫 줄 전)·": ", 상태 힌트 `"<recipient>에게 편지를 쓰는 중 (<n>/40줄)"`(포트 문구).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client test`가 exit 0이고 T8.1의 새 케이스가 통과한다
-  - [ ] 표 기반 — `grep -cE "it\.each" packages/client/src/commandLine/composer.test.ts`가 1 이상이고 표 행이 20개 이상이다(Story 보고서에 행 이름 목록)
-  - [ ] 순수 모듈 — `grep -nE "from 'react'|from '\.\./(transport|components)/|setTimeout" packages/client/src/commandLine/composer.ts packages/client/src/commandLine/composerMail.ts`가 exit 1이고 출력이 없다
-  - [ ] `wc -l packages/client/src/commandLine/composer.ts`가 200 미만이다
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
-  - [ ] 새 파일은 각각 400줄 미만이다
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter client test`가 exit 0이고 T8.1의 새 케이스가 통과한다
+  - [x] 표 기반 — `grep -cE "it\.each" packages/client/src/commandLine/composer.test.ts`가 1 이상이고 표 행이 20개 이상이다(Story 보고서에 행 이름 목록)
+  - [x] 순수 모듈 — `grep -nE "from 'react'|from '\.\./(transport|components)/|setTimeout" packages/client/src/commandLine/composer.ts packages/client/src/commandLine/composerMail.ts`가 exit 1이고 출력이 없다
+  - [x] `wc -l packages/client/src/commandLine/composer.ts`가 200 미만이다
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
+  - [x] 새 파일은 각각 400줄 미만이다
+  - [x] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+- **Done**: 35e7b7c411d78f57ee7e4e25b8019985e6ac2f4c
 - **Commit**: `feat(client): 여러 줄 입력을 모으는 상태기계를 더한다`
   ```
   서버의 쓰기 허락 이벤트로 시작하는 줄 모으기를 시작 이벤트와 갈래
