@@ -10,6 +10,7 @@
 - 문구는 클라이언트가 만든다. 서버는 판정 결과(최소 레벨·칸 수·색 단계·시각, 누구·사용자검색은 정수 코드)만 싣는다. 거부 문구만 서버가 원문으로 보낸다.
 - 명령은 `info:query` 하나에 `action`으로 가른다. 이후 정보 하위 토픽은 action만 늘린다(스펙 D3).
 - 감정(`info_obj`, #343)도 `info:query` action `appraise`로 실린다. 판정 순서·문구·와이어 상세는 [`item-burn-appraise.md`](item-burn-appraise.md)가 소유한다.
+- 도움말·환영(`help`·`welcome`, #347)도 `info:query` action `help`·`welcome`으로 실린다. 판정 순서·자원·와이어 상세는 [`help-welcome.md`](help-welcome.md)가 소유한다.
 
 ### 모듈
 
@@ -61,6 +62,8 @@ info:query { action: 'who',   long: boolean, id?: string }   // strict
 info:query { action: 'whois', target: string(max 40), id?: string }   // strict, 빈 값 허용, 서수 없음
 info:query { action: 'health', id?: string }   // strict, 인자 없음 (v56)
 info:query { action: 'info', id?: string }     // strict, 인자 없음 (v56)
+info:query { action: 'help', topic: string(max 32), handler: string(1..32)|null, id?: string }   // strict, 상세는 help-welcome.md
+info:query { action: 'welcome', id?: string }  // strict, 인자 없음
 
 info:result { action: 'compare', item, kind: 'armor',  minLevel: int|null }
 info:result { action: 'compare', item, kind: 'weapon', minLevel: int|null, perClass: {fighter, assassinThief, paladinRanger, others}|null }
@@ -75,6 +78,7 @@ info:result { action: 'who',     layout: 'wide'|'compact', players: [{ name, mar
 info:result { action: 'whois',   name, gender: 'male'|'female', level: int≥1, class: int, race: int }
 info:result { action: 'health', name, level, class, markers{hidden,poisoned,charmed,silenced,diseased}, hpCurrent, hpMax, mpCurrent, mpMax, defense, expLabel: 'goal'|'advance', expValue, gold, description }
 info:result { action: 'info', name, level, class, race, chaos, alignmentBand, stats[5], hp·mp, experience, expRemaining, gold, defense, weight, itemCount, weaponProficiency[5], realmProficiency[4], spells: string[≤56], effects[≤14] }
+info:result { action: 'help'|'welcome', lines: string[≤200] }   // 상세는 help-welcome.md
 ```
 
 - compare·status의 빈 `target`은 스키마가 받는다. 인자 생략은 서버가 원문으로 거부한다.
@@ -390,6 +394,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 ## 관련 문서
 
 - [`transport-protocol.md`](transport-protocol.md) — `info:query`·`info:result`·`info:observed` 계약, `PROTOCOL_VERSION` 56
+- [`help-welcome.md`](help-welcome.md) — 도움말·환영(`info:query` action `help`·`welcome`) 판정·자원·와이어
 - [`world-view.md`](world-view.md) — `RoomView`·몬스터 목록 표시 규칙
 - [`door-commands.md`](door-commands.md) — 빈 인자·로컬 거부 선례
 - [`shop-commands.md`](shop-commands.md) — action 판별 명령·pre-wrap 행 선례

@@ -392,30 +392,31 @@ exit 1, 출력 없음이 통과다.
   Refs #206
   ```
 
-### [ ] Story 7: 입력란 도움말·?·환영 해석
+### [x] Story 7: 입력란 도움말·?·환영 해석
 - **Type**: tdd
 - **Goal**: 입력란 `도움말`·`<주제> 도움말`·`환영`이 passthrough 대신 `info:query` help·welcome 프레임을 만든다(G4 입력, 스펙 §3.5).
 - **Tasks**:
-  - [ ] T7.1 — Write failing interpretHelpCommand table tests per spec §3.5
+  - [x] T7.1 — Write failing interpretHelpCommand table tests per spec §3.5
     - `interpretHelpCommand.test.ts`(입력은 SOV — 주제가 앞, 동사가 끝). `interpretCommandLine`을 통해 단언한다.
     - `도움말`·`3 도움말` → `{type:'info:query', action:'help', topic:'', handler:null}`(c4:129, 동사 값 무시).
     - `말 도움말` → `topic '말', handler 'say'`. `말 2 사과 도움말` → 서수·둘째 인자 버림, 같은 결과. `수련 도움말` → `handler 'train'`, `수 도움말` → `handler 'move'`. `? 도움말` → `topic '?', handler 'help'`. `*도움말 도움말` → `handler 'dm_help'`. `회복 도움말` → `handler null`(동사 표에 없음 — 서버가 주술로 고른다). 33자 이상 단어 → `truncateTarget`으로 32자.
     - `환영`·`사과 환영` → `{type:'info:query', action:'welcome'}`(인자 무시).
     - `?` 단독 줄과 `사과 ?` → help 프레임이 아니다(`interpretCommandLine('?')`가 `interpretSayCommand('?')`와 같은 결과, 말하기 — 스펙 §3.5·Non-goals).
-  - [ ] T7.2 — Implement interpretHelpCommand with resolveVerbEntry handler lookup
+  - [x] T7.2 — Implement interpretHelpCommand with resolveVerbEntry handler lookup
     - `interpretHelpCommand(handler: 'help' | 'welcome', parsed)`. help: `parsed.args[0]`이 없으면 빈 주제·null, 있으면 `truncateTarget(word)`와 `resolveVerbEntry(topic)?.handler ?? null`. 로컬 거부 없음.
-  - [ ] T7.3 — Register help and welcome rows right after the info row in HANDLERS
+  - [x] T7.3 — Register help and welcome rows right after the info row in HANDLERS
     - import 1줄을 `interpretInfoCommand` import 바로 뒤, `['info', …]` 행 바로 뒤에 `['help', …]`·`['welcome', …]` 2행. B+3 이내, 추가만.
-  - [ ] T7.4 — Add property test that help and welcome lines yield valid frames
+  - [x] T7.4 — Add property test that help and welcome lines yield valid frames
     - `interpretCommandLine.help.property.test.ts`: 공백·`#` 없고 `!`로 시작하지 않는 임의 단어 0~3개와 서수(1..99) 조합 뒤에 `도움말`·`환영`을 붙인 줄이 `kind: 'command'`이고 `clientCommandSchema.safeParse` 성공(`bad_payload` 없음), action이 각각 help·welcome이다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client test -- src/commandLine/interpretHelpCommand.test.ts src/commandLine/interpretCommandLine.help.property.test.ts src/commandLine/helpCommandNo.crosscheck.test.ts` exit 0, T7.1·T7.4 단언이 통과한다.
-  - [ ] `grep -nE -A2 "\['info', " packages/client/src/commandLine/interpretCommandLine.ts`가 바로 다음 두 줄로 `['help', …]`·`['welcome', …]`를 보이고, `grep -nE -A1 "from './interpretInfoCommand.js'" packages/client/src/commandLine/interpretCommandLine.ts`의 다음 줄이 `interpretHelpCommand` import다.
-  - [ ] P3 추가 전용 검사 출력 없음(`interpretCommandLine.ts` 삭제 0), P5 상한 검사 출력 없음.
-  - [ ] 새 파일 상한: `interpretHelpCommand.ts` < 60, `interpretHelpCommand.test.ts` < 200, `interpretCommandLine.help.property.test.ts` < 150.
-  - [ ] P6 동결 검사 exit 0(`oracleVerbTable.ts`·`resolveVerb.ts`·`tokenizeCommandLine.ts`·`interpretInfoCommand.ts`·`argForms.ts`·`composer.ts`·기존 `interpretCommandLine*.test.ts` 불변).
-  - [ ] P7 수정된 기존 테스트가 두 개뿐이다.
-  - [ ] `pnpm --filter client type-check`·`pnpm --filter client lint` exit 0.
+  - [x] `pnpm --filter client test -- src/commandLine/interpretHelpCommand.test.ts src/commandLine/interpretCommandLine.help.property.test.ts src/commandLine/helpCommandNo.crosscheck.test.ts` exit 0, T7.1·T7.4 단언이 통과한다.
+  - [x] `grep -nE -A2 "\['info', " packages/client/src/commandLine/interpretCommandLine.ts`가 바로 다음 두 줄로 `['help', …]`·`['welcome', …]`를 보이고, `grep -nE -A1 "from './interpretInfoCommand.js'" packages/client/src/commandLine/interpretCommandLine.ts`의 다음 줄이 `interpretHelpCommand` import다.
+  - [x] P3 추가 전용 검사 출력 없음(`interpretCommandLine.ts` 삭제 0), P5 상한 검사 출력 없음.
+  - [x] 새 파일 상한: `interpretHelpCommand.ts` < 60, `interpretHelpCommand.test.ts` < 200, `interpretCommandLine.help.property.test.ts` < 150.
+  - [x] P6 동결 검사 exit 0(`oracleVerbTable.ts`·`resolveVerb.ts`·`tokenizeCommandLine.ts`·`interpretInfoCommand.ts`·`argForms.ts`·`composer.ts`·기존 `interpretCommandLine*.test.ts` 불변).
+  - [x] P7 수정된 기존 테스트가 두 개뿐이다.
+  - [x] `pnpm --filter client type-check`·`pnpm --filter client lint` exit 0.
+- **Done**: 1fef0ec166683e475319275e18fd02180b358442
 - **Commit**: `feat(client): 입력란 도움말·?·환영을 정보 명령으로 보낸다`
   ```
   도움말은 첫 인자를 주제로, 동사 표로 고른 handler를 함께 보내고 환영은 인자를
