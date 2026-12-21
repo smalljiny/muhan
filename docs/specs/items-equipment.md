@@ -573,9 +573,9 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 | 꺼내기 컨테이너 / 물건 | "그런것은 보이지 않습니다." / "그 안에 그런것은 없어요." |
 | 넣기 컨테이너 | "그런 물건은 없습니다." |
 
-**원본과 다른 점**: 비교는 EUC-KR 바이트가 아니라 글자 단위다(ASCII 뒤에 한글이 오는 명령표 항목은 원본에서 접두 일치하지 않는다). `COMMANDMAX` 넘침의 배열 밖 쓰기는 재현하지 않는다. 원본 20바이트 절단 대신 와이어 상한 32자로 자르고, 원본의 24바이트 절단 뒤 숫자 판정(숫자 24자 이상으로 시작하는 조각을 서수로 봄)은 재현하지 않는다. 100 이상 서수와 범위 밖 서수·금액은 은신 해제·앞선 게이트 없이 문구만 보인다. 꺼내기·넣기에서 물건 서수만 범위 밖이면 컨테이너 존재·종류 게이트를 보지 않고 물건 문구로 거부한다. `alias_cmd`·`!` 반복과 "이런 명령어는 없네요" 안내는 하지 않는다(#206).
+**원본과 다른 점**: 비교는 EUC-KR 바이트가 아니라 글자 단위다(ASCII 뒤에 한글이 오는 명령표 항목은 원본에서 접두 일치하지 않는다). `COMMANDMAX` 넘침의 배열 밖 쓰기는 재현하지 않는다. 원본 20바이트 절단 대신 와이어 상한 32자로 자르고, 원본의 24바이트 절단 뒤 숫자 판정(숫자 24자 이상으로 시작하는 조각을 서수로 봄)은 재현하지 않는다. 100 이상 서수와 범위 밖 서수·금액은 은신 해제·앞선 게이트 없이 문구만 보인다. 꺼내기·넣기에서 물건 서수만 범위 밖이면 컨테이너 존재·종류 게이트를 보지 않고 물건 문구로 거부한다. `!` 반복과 "이런 명령어는 없네요" 안내는 하지 않는다(#206). 줄임말(`alias_cmd`)은 [`command-aliases.md`](command-aliases.md)가 담당한다.
 
-**표시 경로**: `App`이 `command`면 `WsClient.send`, `reject`면 `WsClient.rejectLocally(message)`, `passthrough`면 원문 `sendEcho`를 부른다. `rejectLocally`는 송신 없이 `session.lastError`를 `{ code: 'rule_rejected', message }`로 둬 서버 아이템 거부와 같은 오류 배너·transient 수명을 따르고, sticky 오류는 덮지 않는다.
+**표시 경로**: `App`이 `command`면 `WsClient.send`, `reject`면 `WsClient.rejectLocally(message)`, `passthrough`면 원문 `sendEcho`를 부른다. `rejectLocally`는 송신 없이 `session.lastError`를 `{ code: 'rule_rejected', message }`로 둬 서버 아이템 거부와 같은 오류 배너·transient 수명을 따르고, sticky 오류는 덮지 않는다. 입력란 제출은 해석 전에 명령 대기열(`useCommandQueue`)을 거쳐, 줄임말이면 펼친 조각을 차례로 이 경로에 넘긴다([`command-aliases.md`](command-aliases.md)).
 
 ### 플레이어 사망 장비 처리 (#226)
 

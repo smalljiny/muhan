@@ -337,30 +337,31 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 8: 명령 대기열과 입력란 연결
+### [x] Story 8: 명령 대기열과 입력란 연결
 - **Type**: tdd
 - **Goal**: 새 순수 대기열 `commandLine/commandQueue.ts`와 훅 `commandLine/useCommandQueue.ts`로 입력란 줄을 줄임말 검사 → 조각 실행(첫 조각 즉시, 이후 100ms 간격) → 대기 사용자 줄 순서로 처리하고, 연결·세션 단계가 바뀌면 비운다. `App`은 입력란 제출만 이 대기열로 보낸다(G3, D11·D12·D13, OQ2·OQ10).
 - **Tasks**:
-  - [ ] T8.1 — Write failing tests for the pure command queue
+  - [x] T8.1 — Write failing tests for the pure command queue
     - 새 `commandLine/commandQueue.test.ts`: `ALIAS_SEGMENT_INTERVAL_MS`는 100, `enqueueTyped`는 끝에 붙인다, 빈 대기열 `takeNext` → `{ run: null }`, 일치 없는 사용자 줄 → 그 줄 실행, 일치하는 사용자 줄 → 첫 조각 실행·나머지 조각이 다른 대기 사용자 줄보다 앞, 펼친 조각은 다시 펼치지 않는다(A = `B`, B = `북`일 때 `A` → 실행 `B`, 그 뒤 `북` 없음 — D11, 자기참조 A = `A`도 한 번), `!`로 시작하는 사용자 줄은 펼치지 않는다, 조각이 0개인 줄임말(`;`)은 사용자 줄만 소비하고 실행 없음, 줄임말 표는 `takeNext` 호출 시점 값을 쓴다(대기 중 표가 바뀌면 새 표로 검사).
-  - [ ] T8.2 — Write failing timing tests for useCommandQueue with fake timers
+  - [x] T8.2 — Write failing timing tests for useCommandQueue with fake timers
     - 새 `commandLine/useCommandQueue.test.tsx`(`renderHook`, `vi.useFakeTimers`): 빈 대기열의 사용자 줄은 타이머 진행 없이 동기로 한 번 실행, 3조각 줄임말은 t=0·100·200에 하나씩(99ms에는 둘째 없음), OQ10 — t=50에 친 사용자 줄은 마지막 조각(200) 뒤 100ms인 t=300에 실행(200에 실행하지 않음), 대기열이 빈 뒤 t=250에 친 줄은 즉시 실행, 대기 사용자 줄이 줄임말이면 그 차례에 첫 조각·다음 조각은 100ms 뒤, `active`가 false가 되면 남은 줄과 타이머를 비우고(1000ms 진행해도 실행 0) 다시 true가 돼도 되살리지 않음, 언마운트 시 타이머 정리.
-  - [ ] T8.3 — Implement commandQueue.ts and the useCommandQueue hook
+  - [x] T8.3 — Implement commandQueue.ts and the useCommandQueue hook
     - `commandQueue.ts`(순수): `QueuedLine = { line, expanded }`, `enqueueTyped`, `takeNext(queue, aliases) → { queue, run }`(사용자 줄이면 `expandAlias` → 일치 시 조각을 `expanded: true`로 앞에 넣는다). 상수 `ALIAS_SEGMENT_INTERVAL_MS = 100`(OQ2 고정 상수, 머리 주석에 `ws-rate-limit.md` 기본 리필 10/초와 같은 값임을 적는다).
     - `useCommandQueue({ aliases, active, run }) → submit(line)`: 대기열이 비고 타이머가 없으면 즉시 `takeNext`·`run`, 남으면 100ms 타이머. 타이머가 돌 때마다 하나씩 처리하고 남으면 다시 100ms. `aliases`·`run`은 ref로 최신값을 읽는다. `active`가 false가 되면 대기열과 타이머를 비운다.
-  - [ ] T8.4 — Route command input submissions through the queue in App
+  - [x] T8.4 — Route command input submissions through the queue in App
     - `App.tsx`: 기존 `submitCommandLine`의 switch를 `runCommandLine(line)`(`passthrough`면 `sendEcho(line)`)으로 바꾸고, `const submitCommandLine = useCommandQueue({ aliases: snapshot.aliases, active, run: runCommandLine })`. `active`는 `snapshot.status === 'ready'`이고 `phase`가 `entered`·`resumed`일 때 참. `SayInput`·`ActionBar`·`RoomPanel` 경로는 바꾸지 않는다.
-  - [ ] T8.5 — Add App tests for alias expansion from the command input
+  - [x] T8.5 — Add App tests for alias expansion from the command input
     - 새 `App.aliases.test.tsx`(`appHarness.testutil.ts`, `vi.useFakeTimers` + `userEvent.setup({ advanceTimers: vi.advanceTimersByTime })`): `alias:table{sync, entries:[{ㅂ, '$1 버려;$2 버려'}]}` 수신 뒤 `사과 배 ㅂ` 입력 → 즉시 `item:drop{target:'사과'}` 한 프레임, 100ms 뒤 `item:drop{target:'배'}`. `ㅈ` = `$* 잡담`일 때 `Hello World ㅈ` → `interpretCommandLine('Hello World 잡담')`이 만드는 명령과 같은 프레임 하나(채팅 원문 머리 D20). 줄임말 없는 `사과 버려`는 지금과 같은 한 프레임. 펼치는 중 소켓 `onclose` → 이후 타이머를 진행해도 프레임 없음. 말하기 입력란 송신은 대기열을 거치지 않는다(조각 대기 중에도 즉시 송신).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client test`가 exit 0이고 T8.1·T8.2·T8.5의 새 케이스가 통과한다
-  - [ ] 기존 App·입력 테스트 회귀 없음 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다(`App.commandLine.test.tsx`·`App.door.test.tsx` 등이 동기 즉시 처리로 그대로 통과한다)
-  - [ ] `grep -nE "ALIAS_SEGMENT_INTERVAL_MS = 100" packages/client/src/commandLine/commandQueue.ts`가 1줄이다
-  - [ ] 순수 모듈 — `grep -nE "from 'react'|setTimeout" packages/client/src/commandLine/commandQueue.ts`가 exit 1이고 출력이 없다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
-  - [ ] 줄 수 기준 `App.tsx` ≤ B + 25, 새 파일은 각각 400줄 미만이다
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령(`SayInput.tsx`·`ActionBar.tsx`·`RoomPanel.tsx`·`env.ts`·`messageRateLimiter.ts` 포함)이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter client test`가 exit 0이고 T8.1·T8.2·T8.5의 새 케이스가 통과한다
+  - [x] 기존 App·입력 테스트 회귀 없음 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다(`App.commandLine.test.tsx`·`App.door.test.tsx` 등이 동기 즉시 처리로 그대로 통과한다)
+  - [x] `grep -nE "ALIAS_SEGMENT_INTERVAL_MS = 100" packages/client/src/commandLine/commandQueue.ts`가 1줄이다
+  - [x] 순수 모듈 — `grep -nE "from 'react'|setTimeout" packages/client/src/commandLine/commandQueue.ts`가 exit 1이고 출력이 없다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
+  - [x] 줄 수 기준 `App.tsx` ≤ B + 25, 새 파일은 각각 400줄 미만이다
+  - [x] 공통 지침의 무변경 파일 diff 0 명령(`SayInput.tsx`·`ActionBar.tsx`·`RoomPanel.tsx`·`env.ts`·`messageRateLimiter.ts` 포함)이 exit 0이고 출력이 없다
+- **Done**: 705dba42ba24a46806f7c9287e5d2817df4b22e2
 - **Commit**: `feat(client): 입력란 줄을 줄임말로 펼쳐 차례로 실행한다`
   ```
   입력란 줄의 동사가 줄임말이면 펼친 조각을 첫 조각은 바로, 다음부터

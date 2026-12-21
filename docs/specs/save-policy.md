@@ -97,6 +97,7 @@ BankGoldCoordinator (bank/, 프로덕션 인스턴스는 ws/bankDeps.ts)
   - 배열 필드 `stats`·`spells`·`realm`(원소가 number라 1단으로 충분)
   - 객체 필드 `buffs`·`statusEffects`는 컨테이너와 **각 엔트리 객체까지** 복사한다. 엔트리가 만료 타이머라 in-place로 갱신될 수 있기 때문이다.
   - 자기 강화 기술 객체 필드 `selfBuffs`(기술 → `{ until, readyAt }`)는 컨테이너와 **각 엔트리 객체까지** 복사한다(2단 스냅샷 복사). `upDmg`의 1단 복사보다 한 단 깊다 — 엔트리가 만료 타이머라 정리 루틴이 갱신할 수 있기 때문이다. 키가 없으면 스냅샷에도 키가 없고, 엔트리 값이 `undefined`인 키는 만들지 않으며, `until: null` 엔트리는 그대로 실어 꺼짐을 저장한다([class-skills.md](class-skills.md)).
+  - 줄임말 배열 필드 `aliases`(`{ name, body }[]`)는 값이 있으면 배열과 **각 엔트리 객체까지** 새 참조로 복사한다(2단 스냅샷 복사). 핸들러는 늘 새 배열로 바꾸지만 복사 계약은 쓰기 방식과 무관하게 지킨다. 키가 없으면 스냅샷에도 키가 없다([command-aliases.md](command-aliases.md)).
   - 성격 플래그 객체 필드 `hidden`·`wimpy`·`family`는 값이 `!= null`이면 `{ ...value }` 새 참조로 복사한다. `null`(꺼짐)은 rest spread가 그대로 실어 끄기를 저장한다. boolean `dmInvisible`·`chaos`는 원시값이라 별도 복사가 없다([character-flags.md](character-flags.md)).
   - `deletedAt`(Date)은 참조 그대로 둔다(라이브가 in-place로 바꾸지 않는다).
 
