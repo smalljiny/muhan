@@ -157,7 +157,7 @@ describe('isPeekProtected — 보호 비트(P7)', () => {
   })
 })
 
-describe('§1.1.3 플래그 번호 겹침 — 사람 대상', () => {
+describe('원본 헬퍼와 플래그 번호 겹침 — 사람 대상', () => {
   const NOW = 1000
   const buffed = (...spellNos: number[]) => buffedFrom(makeCharacter(), spellNos)
   const buffedFrom = (base: ReturnType<typeof makeCharacter>, spellNos: number[]) =>

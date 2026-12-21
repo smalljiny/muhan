@@ -4,7 +4,7 @@ import type { ServerEvent } from 'shared'
 import { describeEvent } from './describeEvent'
 import { describePeekStealEvent } from './describePeekStealEvent'
 
-// 엿봐·훔쳐 이벤트의 로그 문구 표(기준 문서 입력란·표시). 원본 command4.c peek·command6.c steal의
+// 엿봐·훔쳐 이벤트의 로그 문구 표(기준 문서 엿봐·훔쳐 입력란·표시). 원본 command4.c peek·command6.c steal의
 // 문구를 리터럴로 둔다. 행위자는 원본 `%M`이라 `<이름>님`에 조사 `이`를 고정하고, 사람 대상은 `<이름>님`,
 // 몬스터 대상은 이름 그대로다. 원본 broadcast 앞의 `\n`은 로그 한 행이라 옮기지 않는다.
 

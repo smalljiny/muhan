@@ -1,4 +1,4 @@
-// 엿봐·훔쳐 입력란 해석 표 테스트(기준 문서 입력란·표시) — 원본 command4.c peek(:940-1028)·
+// 엿봐·훔쳐 입력란 해석 표 테스트(기준 문서 엿봐·훔쳐 입력란·표시) — 원본 command4.c peek(:940-1028)·
 // command6.c steal(:723-884)에서 직업 검사보다 앞서는 인자 부족과 와이어가 받지 못하는 서수만 로컬 거부하고,
 // 나머지는 와이어 명령으로 보낸다. 서수는 이름 뒤 숫자 조각이다(`주정뱅이 2 엿봐`).
 import { clientCommandSchema, COMMAND_ORDINAL_MAX, type ClientCommand } from 'shared/protocol'
@@ -84,7 +84,7 @@ describe('interpretPeekStealCommand — 훔쳐', () => {
   })
 
   it.each([0, -1, COMMAND_ORDINAL_MAX + 1])('물건 서수 %i는 "그런건 여기 없습니다."', (n) => {
-    // command6.c:823 — 원본은 대상 대명사 문구지만 클라이언트가 대상을 모른다(기준 문서 입력란·표시)
+    // command6.c:823 — 원본은 대상 대명사 문구지만 클라이언트가 대상을 모른다(기준 문서 엿봐·훔쳐 입력란·표시)
     expectReject(`소주 ${n} 주정뱅이 훔쳐`, '그런건 여기 없습니다.')
   })
 
