@@ -37,6 +37,8 @@
 | | | | 1+ | passthrough |
 | `search` (검색·찾아) | `global.c:289-290` | `command5.c:549-641` | 무시 | `world:search`(#344, [`thief-search-skills.md`](thief-search-skills.md)) |
 | `track` (추적) | `global.c:283` | `command4.c:881-930` | 무시 | `world:track`(#344) |
+| `peek` (엿봐) | `global.c:284` | `command4.c:940-1028` | `<대상>` (SOV, 둘째 이후 버림) | `world:peek`(#344, [`thief-search-skills.md`](thief-search-skills.md)) |
+| `steal` (훔쳐) | `global.c:304` | `command6.c:723-884` | `<물건> <대상>` (SOV, 셋째 이후 버림) | `world:steal`(#344) |
 | `up_dmg` (잠력격발) | `global.c:389` | `command9.c:202` | 무시 | `combat:upDmg` |
 | `inventory` (소지품) | `global.c:261` | `command2.c:1193` | 무시 | `inventory:list` |
 
@@ -135,7 +137,6 @@
 | 배정 | handler (동사) |
 |---|---|
 | #343 물건 명령 | `trade`(교환) |
-| #344 도둑·탐색 | `steal`(훔쳐), `peek`(엿봐) |
 | #346 성장·개인 설정 | `buy_states`(향상), `change_class`(직업전환), `chg_name`(명명), `set_title`(칭호), `clear_title`(칭호삭제), `description`(묘사), `memo`(메모), `moon_set`(기억) |
 | #347 안내·공동체 | `talk`(대화), `vote`(투표), `welcome`(환영), `help`(도움말·?), `pfinger`(사용자정보) |
 | #37 E7 — post-office-mail | `postsend`(편지보내기), `postread`(편지받기), `postdelete`(편지삭제) |

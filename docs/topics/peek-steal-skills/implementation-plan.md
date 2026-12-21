@@ -375,30 +375,31 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 7: 엿봐·훔쳐 입력란 해석과 결과 문구를 추가한다
+### [x] Story 7: 엿봐·훔쳐 입력란 해석과 결과 문구를 추가한다
 - **Type**: tdd
 - **Goal**: SOV 입력 `<대상> 엿봐`·`<물건> <대상> 훔쳐`가 스펙 §3.6 표대로 로컬 거부되거나 와이어 명령으로 가고, 이벤트 6개가 원문 문구로 그려진다.
 - **Tasks**:
-  - [ ] T7.1 — Write failing tests for interpretPeekStealCommand table rows
+  - [x] T7.1 — Write failing tests for interpretPeekStealCommand table rows
     - 새 `packages/client/src/commandLine/interpretPeekStealCommand.test.ts`: `엿봐` → 로컬 거부 "누구의 소지품을 보려구요?", `100.주정뱅이 엿봐`처럼 서수 범위 밖 → "그런 사람 없어요!", `주정뱅이 엿봐` → `world:peek{target:'주정뱅이'}`, `2.주정뱅이 엿봐` → `ordinal:2`, 둘째 이후 인자 버림
     - `훔쳐` → "무엇을 훔치려구요?", `소주 훔쳐` → "누구한테서 훔치려구요?", 대상 서수 범위 밖·물건 서수 범위 밖 → "그런건 여기 없습니다.", `소주 주정뱅이 훔쳐` → `world:steal{target:'소주', victim:'주정뱅이'}`, 서수 1 생략, 셋째 이후 인자 버림, 33자 이상 이름은 32자 절단, `모두`·`모든소주`는 이름 그대로
     - `interpretCommandLine` 경유 결과가 같고 passthrough(`debug:echo`)가 아니다
-  - [ ] T7.2 — Implement interpretPeekStealCommand and add two HANDLERS rows
+  - [x] T7.2 — Implement interpretPeekStealCommand and add two HANDLERS rows
     - 새 `packages/client/src/commandLine/interpretPeekStealCommand.ts`(< 70): `toArgNameForm`(동결 `argForms.ts` import)
     - `interpretCommandLine.ts`: `import { interpretSearchTrackCommand } from './interpretSearchTrackCommand.js'` 바로 뒤 import 1줄, `['track', (parsed) => interpretSearchTrackCommand('track', parsed)],` 바로 뒤 `['peek', …]`·`['steal', …]` 2행(D17)
-  - [ ] T7.3 — Add property test that peek and steal lines never yield bad_payload
+  - [x] T7.3 — Add property test that peek and steal lines never yield bad_payload
     - 새 `packages/client/src/commandLine/interpretPeekStealCommand.property.test.ts`(fast-check): 임의 인자 열(서수 접두·긴 이름·공백·한글 포함)의 `… 엿봐`·`… 훔쳐` 줄은 로컬 거부이거나 `clientCommandSchema.safeParse` 성공인 명령만 만든다
-  - [ ] T7.4 — Write failing literal tests for describePeekStealEvent
+  - [x] T7.4 — Write failing literal tests for describePeekStealEvent
     - 새 `packages/client/src/components/describePeekStealEvent.test.ts`(§3.6 표 전 행): `world:peeked` failed `실패하였습니다!`, seen 남 `그의 소지품: 소주, 단검`, 여 `그녀의 소지품: …`, 빈 목록 `그는 아무것도 들고 있지 않습니다.`·`그녀는 …`, `world:peekNoticed` `철수님이 당신의 소지품을 슬쩍 엿봅니다.`, `world:peekObserved` 사람 대상 `철수님이 영희님의 소지품을 슬쩍 엿봅니다.`·몬스터 대상 `철수님이 주정뱅이의 소지품을 슬쩍 엿봅니다.`, `world:stole` stolen `훔쳤습니다.`, failed 사람 `실패하였습니다.`·몬스터 `실패하였습니다.\n그가 당신을 공격합니다.`(성별 무관), `world:stealNoticed` `철수님이 당신에게서 소주을(를) 훔치려고 합니다.`, `world:stealObserved` 사람·몬스터 두 형태, 그 밖 이벤트 → `undefined`
-  - [ ] T7.5 — Implement describePeekStealEvent and delegate from describeEvent
+  - [x] T7.5 — Implement describePeekStealEvent and delegate from describeEvent
     - 새 `packages/client/src/components/describePeekStealEvent.ts`(< 110)
     - `describeEvent.ts`: `import { describeSearchTrackEvent } from './describeSearchTrackEvent'` 바로 뒤 import 1줄, `if (searchTrackText !== undefined) return searchTrackText` 바로 뒤 2줄
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/interpretPeekStealCommand.test.ts src/commandLine/interpretPeekStealCommand.property.test.ts src/components/describePeekStealEvent.test.ts` 통과
-  - [ ] 기존 입력란 테스트가 수정 없이 통과(`pnpm --filter client exec vitest run src/commandLine`), P-T 출력에 새로 수정된 테스트 파일 없음
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/client/src/commandLine/interpretCommandLine.ts packages/client/src/components/describeEvent.ts` 모든 행 둘째 열 0
-  - [ ] P-L·P-N 출력 없음(`interpretPeekStealCommand.ts` < 70, `describePeekStealEvent.ts` < 110), P-F exit 0(`oracleVerbTable.ts`·`argForms.ts`·`composer.ts`·`EventLog.tsx`·`describeSearchTrackEvent.ts` 포함)
-  - [ ] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+  - [x] `pnpm --filter client exec vitest run src/commandLine/interpretPeekStealCommand.test.ts src/commandLine/interpretPeekStealCommand.property.test.ts src/components/describePeekStealEvent.test.ts` 통과
+  - [x] 기존 입력란 테스트가 수정 없이 통과(`pnpm --filter client exec vitest run src/commandLine`), P-T 출력에 새로 수정된 테스트 파일 없음
+  - [x] P-A: `git diff --numstat "$MB" -- packages/client/src/commandLine/interpretCommandLine.ts packages/client/src/components/describeEvent.ts` 모든 행 둘째 열 0
+  - [x] P-L·P-N 출력 없음(`interpretPeekStealCommand.ts` < 70, `describePeekStealEvent.ts` < 110), P-F exit 0(`oracleVerbTable.ts`·`argForms.ts`·`composer.ts`·`EventLog.tsx`·`describeSearchTrackEvent.ts` 포함)
+  - [x] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+- **Done**: 4f5e9c5aef54145fe8a1a438422a8cef76fdec07
 - **Commit**: `feat(client): 엿봐·훔쳐 입력란 해석과 결과 문구를 더한다`
   ```
   대상 엿봐와 물건 대상 훔쳐 줄을 와이어 명령으로 보내고, 원본에서 직업
