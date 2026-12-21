@@ -77,6 +77,11 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'world:presence': false,
   'world:hid': false,
   'world:hideObserved': false,
+  // 검색·추적 본인 결과·관찰자 통지 — 비전투 탐색이라 이벤트 로그에 남는다(world:hid 선례, #344).
+  'world:searched': false,
+  'world:searchObserved': false,
+  'world:tracked': false,
+  'world:trackObserved': false,
   'world:doorResult': false,
   'world:doorObserved': false,
   'world:fell': false,
