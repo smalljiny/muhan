@@ -43,10 +43,7 @@ export function hitThreshold(attacker: Combatant, defender: Combatant): number {
 export function playerBaseDamage(attacker: PlayerCombatant, rng: CombatRng): number {
   const { state } = attacker
   const strBonus = bonusOf(state.effectiveStrength)
-  const classDice: DiceSpec = class_stats[state.class] ?? class_stats[0]!
-  const selfDice: DiceSpec = F_ISSET(state.flags, PUPDMG)
-    ? { ...classDice, pdice: classDice.pdice + UP_DMG_DICE_BONUS }
-    : classDice
+  const selfDice = playerSelfDice(state)
 
   // 1단계 — base 분기(무기 착용 / 바바리안·초인 초과 / 그 외).
   let n: number
@@ -64,6 +61,13 @@ export function playerBaseDamage(attacker: PlayerCombatant, rng: CombatRng): num
   }
 
   return n
+}
+
+/** 플레이어 자기 주사위 — class_stats[class](범위 밖은 [0]), PUPDMG면 pdice +5. 맹공 맨손·차기도 쓴다. */
+export function playerSelfDice(state: Pick<PlayerCombatant['state'], 'class' | 'flags'>): DiceSpec {
+  const classDice: DiceSpec = class_stats[state.class] ?? class_stats[0]!
+  if (!F_ISSET(state.flags, PUPDMG)) return classDice
+  return { ...classDice, pdice: classDice.pdice + UP_DMG_DICE_BONUS }
 }
 
 /**
