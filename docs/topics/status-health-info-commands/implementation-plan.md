@@ -181,35 +181,36 @@
   Refs #206
   ```
 
-### [ ] Story 3: 건강·정보 결과를 원본 출력 형식으로 그린다
+### [x] Story 3: 건강·정보 결과를 원본 출력 형식으로 그린다
 - **Type**: tdd
 - **Goal**: 두 결과를 `info:result` 유니온에 등록하고, 클라이언트 `describeStatusSheet.ts`가 원본 printf 형식(스펙 §3.4)으로 한 로그 행을 그린다(G1 등록·G3 표시·D2·D4·D5).
 - **Tasks**:
-  - [ ] T3.1 — Generate oracle expected lines with iconv for health and info
+  - [x] T3.1 — Generate oracle expected lines with iconv for health and info
     - `iconv -f euc-kr -t utf-8 -c legacy/muhan/src/command4.c | sed -n '30,108p'`·`sed -n '234,384p'`로 printf 원문(공백·괄호·`%`)을 옮긴다. 고정 입력 하나씩으로 기대 줄 리터럴을 만든다(원문 형식 그대로).
-  - [ ] T3.2 — Write failing oracle table tests in describeStatusSheet.test.ts
+  - [x] T3.2 — Write failing oracle table tests in describeStatusSheet.test.ts
     - 새 `packages/client/src/components/describeStatusSheet.test.ts`(< 400). 행마다 `// command4.c:<줄>` 주석.
     - 건강 4줄(H2·H3·H5-H9, :50-106)과 정보 23줄(I4-I6·I8-I13·I15-I17, §3.4 표 1~23행)을 전체 문자열로 대조한다. 정보 기대 문자열에 접속시간 줄과 `[엔터]` 프롬프트 줄이 없음을 따로 단언한다(D4·D5).
     - `ACTIVE_EFFECT_LABELS` 14개 순서·문구(`은둔감지`·`주문감지` 원문 라벨, command4.c:355-368) 단언.
     - 경계: 표지 0·1·5개(이어진 표지 사이 공백 둘), 초인 `[향상치]`, 0값(hp `0/0`·돈 0·경험치 0·숙련 0 → ` 0%`·110 → `110%`), 16자 넘는 `hp/hpmax`(채움 없이 그대로), 음수 방어력, 성향 세 구간과 good의 끝 공백·`악`/`선` 조합, 주문·효과 빈 배열 `없음.`, 주문 1개(`주문: 회복.`), 범위 밖 직업·종족 코드(`?`, 칭호 빈 문자열).
-  - [ ] T3.3 — Register health and info results in info:result union
+  - [x] T3.3 — Register health and info results in info:result union
     - `packages/shared/src/protocol/infoEvents.ts`: import 1줄(`./infoSheetEvents.js`), 유니온 `whoisResultSchema,` 바로 뒤에 `healthResultSchema,`·`infoSheetResultSchema,`, 머리 주석에 1줄(건강·정보 결과는 `infoSheetEvents.ts`). 다른 줄은 바꾸지 않는다.
     - `infoSheetEvents.test.ts`에 두 결과 최소형이 `serverEventSchema.safeParse`를 통과하는 케이스를 더한다.
-  - [ ] T3.4 — Implement describeHealth and describeInfoSheet in describeStatusSheet.ts
+  - [x] T3.4 — Implement describeHealth and describeInfoSheet in describeStatusSheet.ts
     - 새 `packages/client/src/components/describeStatusSheet.ts`(< 250). 줄 배열을 `\n`으로 잇는다. `%-Nd`·ASCII `%-Ns`는 `padEnd`, `%2d`는 `padStart`, 직업 `%-20s`만 `padLegacy(classLabel, 20)`. 줄 끝 채움 공백을 지우지 않는다.
     - 칭호·직업·종족은 `shared/protocol` 배럴의 `levelTitle`·`classLabel`·`raceLabel`. 성향 문구 `alstr` 세 문자열(앞 공백, good 끝 공백 포함, command4.c:251-256), 표지 문구(:52-79), 효과 라벨 표, 임무 고정 문구(:379)를 원본 줄 번호 주석과 함께 상수로 둔다. ANSI 색 없음.
     - 타입은 `Extract<ServerEvent, { type: 'info:result'; action: 'health' }>`·`'info'`로 얻는다(shared 패키지 exports가 deep import를 막는다).
-  - [ ] T3.5 — Delegate health and info actions in describeInfoEvent before who branch
+  - [x] T3.5 — Delegate health and info actions in describeInfoEvent before who branch
     - `packages/client/src/components/describeInfoEvent.ts`: import 1줄, `if (event.action === 'who')` 앞에 `health`·`info` 분기 2줄. 머리 주석 1줄 이내. 기존 줄은 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/components/describeStatusSheet.test.ts` 통과. 건강 4줄·정보 23줄 전체 문자열 대조와 각 행의 `// command4.c:` 주석이 있다(`grep -cE '// command4\.c:[0-9]+' packages/client/src/components/describeStatusSheet.test.ts` 출력 20 이상)
-  - [ ] T3.2의 경계 케이스(표지 0·1·5개, 초인, 0값, 16자 초과, 음수 방어력, 성향 세 구간, 빈 주문·효과, 주문 1개, 범위 밖 코드)가 각각 `it`/`it.each` 행으로 있고 통과한다
-  - [ ] `infoSheetEvents.test.ts`에 두 결과의 `serverEventSchema` 통과 케이스가 있고 통과한다
-  - [ ] 기존 `describeInfoEvent.test.ts`가 수정 없이 통과한다(F1, 기존 정보 결과 표시 보존)
-  - [ ] `infoEvents.ts` B+4 이하·`describeInfoEvent.ts` B+5 이하, F2에서 `infoEvents.ts` 삭제 0, `git diff "$BASE" -- packages/client/src/components/describeInfoEvent.ts | grep -cE '^-[^-]'` 출력 `0`
-  - [ ] `describeStatusSheet.ts` 250줄 미만, `describeStatusSheet.test.ts` 400줄 미만
-  - [ ] F1 종료 코드 0(`describeEvent.ts`·`EventLog.tsx`·`legacyPad.ts` 무변경)
-  - [ ] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과
+  - [x] `pnpm --filter client exec vitest run src/components/describeStatusSheet.test.ts` 통과. 건강 4줄·정보 23줄 전체 문자열 대조와 각 행의 `// command4.c:` 주석이 있다(`grep -cE '// command4\.c:[0-9]+' packages/client/src/components/describeStatusSheet.test.ts` 출력 20 이상)
+  - [x] T3.2의 경계 케이스(표지 0·1·5개, 초인, 0값, 16자 초과, 음수 방어력, 성향 세 구간, 빈 주문·효과, 주문 1개, 범위 밖 코드)가 각각 `it`/`it.each` 행으로 있고 통과한다
+  - [x] `infoSheetEvents.test.ts`에 두 결과의 `serverEventSchema` 통과 케이스가 있고 통과한다
+  - [x] 기존 `describeInfoEvent.test.ts`가 수정 없이 통과한다(F1, 기존 정보 결과 표시 보존)
+  - [x] `infoEvents.ts` B+4 이하·`describeInfoEvent.ts` B+5 이하, F2에서 `infoEvents.ts` 삭제 0, `git diff "$BASE" -- packages/client/src/components/describeInfoEvent.ts | grep -cE '^-[^-]'` 출력 `0`
+  - [x] `describeStatusSheet.ts` 250줄 미만, `describeStatusSheet.test.ts` 400줄 미만
+  - [x] F1 종료 코드 0(`describeEvent.ts`·`EventLog.tsx`·`legacyPad.ts` 무변경)
+  - [x] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과
+- **Done**: e41cacbda782abf1485aeaa327f90412e67e1284
 - **Commit**: `feat(client): 건강·정보 결과를 원본 출력 형식으로 그린다`
   ```
   건강·정보 결과를 info:result 판별 유니온에 등록하고 클라이언트가 원본 printf
