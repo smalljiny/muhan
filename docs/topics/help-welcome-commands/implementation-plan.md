@@ -370,18 +370,19 @@ exit 1, 출력 없음이 통과다.
   Refs #206
   ```
 
-### [ ] Story 6: 도움말·환영 실소켓 통합 테스트
+### [x] Story 6: 도움말·환영 실소켓 통합 테스트
 - **Type**: tdd
 - **Goal**: 실제 소켓으로 진입한 세션에서 목차·명령 문서·주술 문서·거부·환영 프레임이 계약대로 오가는지 확인한다(G3 통합).
 - **Tasks**:
-  - [ ] T6.1 — Add live-socket integration test for help and welcome frames
+  - [x] T6.1 — Add live-socket integration test for help and welcome frames
     - `packages/server/src/ws/infoHelpLiveWorld.integration.test.ts` — `infoSheetLiveWorld.integration.test.ts`의 `buildApp`·injectWS·진입 절차를 따른다.
     - 프레임: help `topic ''` → `lines` = 커밋본 `index`, help `topic '말' handler 'say'` → `commands['4']`, help `topic '회복' handler null` → `spellDocs['0']`, help `topic '없는주제' handler null id 'x1'` → `error{rule_rejected, '그 명령어에 대한 도움말은 없습니다.', correlationId 'x1'}`, welcome → `welcome` 121줄. 각 응답이 `serverEventSchema`를 통과한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test -- src/ws/infoHelpLiveWorld.integration.test.ts` exit 0, 다섯 프레임 단언이 모두 통과한다.
-  - [ ] 새 파일 상한: `infoHelpLiveWorld.integration.test.ts` < 250.
-  - [ ] 커밋 전 `git status --porcelain -- packages data docs/specs` 출력이 `?? packages/server/src/ws/infoHelpLiveWorld.integration.test.ts` 한 줄뿐이다(이 Story는 테스트 파일 하나만 더한다).
-  - [ ] P6 동결 검사 exit 0, P7 수정된 기존 테스트가 두 개뿐이다.
+  - [x] `pnpm --filter server test -- src/ws/infoHelpLiveWorld.integration.test.ts` exit 0, 다섯 프레임 단언이 모두 통과한다.
+  - [x] 새 파일 상한: `infoHelpLiveWorld.integration.test.ts` < 250.
+  - [x] 커밋 전 `git status --porcelain -- packages data docs/specs` 출력이 `?? packages/server/src/ws/infoHelpLiveWorld.integration.test.ts` 한 줄뿐이다(이 Story는 테스트 파일 하나만 더한다).
+  - [x] P6 동결 검사 exit 0, P7 수정된 기존 테스트가 두 개뿐이다.
+- **Done**: eefb141183cba02d77ee4c3a0a256c86f31c5f5e
 - **Commit**: `test(server): 도움말·환영 실소켓 통합 테스트를 더한다`
   ```
   실제 소켓으로 진입한 세션에서 목차·명령 문서·주술 문서·없는 주제 거부·
