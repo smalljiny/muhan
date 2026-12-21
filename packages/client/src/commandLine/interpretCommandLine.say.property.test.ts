@@ -34,7 +34,7 @@ const speechLine = fc
   .filter((line) => !line.startsWith(REPEAT_PREFIX))
 
 // 생성기 B(말 동사 줄): 머리 + ' ' + 말·"·'. 동사가 마지막 ' ' 뒤 한 글자라 말하기 끝 글자로
-// 끝나지 않지만, 계획대로 끝 글자 필터도 둔다. `!`로 시작하는 줄은 뺀다.
+// 끝나지 않지만, 생성기가 바뀌어 말하기 줄이 섞이지 않도록 끝 글자 방어 필터를 둔다. `!`로 시작하는 줄은 뺀다.
 const sayVerbLine = fc
   .tuple(body, fc.constantFrom(...SAY_VERBS))
   .map(([head, verb]) => `${head} ${verb}`)
