@@ -151,6 +151,11 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'forge:composing': false,
   'forge:made': false,
   'forge:observed': false,
+  // 명명·기억(item-rename-stone-memory) — 결과·관찰 모두 비전투 물건 새김 문구다.
+  'item:renamed': false,
+  'item:renameObserved': false,
+  'item:remembered': false,
+  'item:rememberObserved': false,
   'item:bounced': false,
   // 아이템 사용 소비 결과(v28, #205) — 주문 효과는 magic:cast로 따로 오고, 소비 문구는 비전투 본인 조작 결과다.
   'item:consumed': false,

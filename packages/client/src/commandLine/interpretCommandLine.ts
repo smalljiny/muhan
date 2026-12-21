@@ -35,6 +35,7 @@ import { interpretMovementCommand } from './interpretMovementCommand.js'
 import { interpretShopCommand } from './interpretShopCommand.js'
 import { interpretSkillCommand } from './interpretSkillCommand.js'
 import { interpretTeachCommand } from './interpretTeachCommand.js'
+import * as renameRemember from './interpretRenameRememberCommand.js'
 import { interpretSocialVerb } from './interpretSocialAction.js'
 import { resolveVerbEntry } from './resolveVerb.js'
 import { isSpeech, tokenizeCommandLine, type ParsedCommandLine } from './tokenizeCommandLine.js'
@@ -131,6 +132,7 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['look_board', (parsed) => interpretBoardCommand('look_board', parsed)],
   ['writeboard', (parsed) => interpretBoardCommand('writeboard', parsed)],
   ['del_board', (parsed) => interpretBoardCommand('del_board', parsed)],
+  ['moon_set', renameRemember.interpretRememberCommand],
 ])
 
 const PASSTHROUGH: CommandLineInterpretation = { kind: 'passthrough' }
@@ -157,6 +159,7 @@ export function interpretCommandLine(line: string): CommandLineInterpretation {
     return interpretSayCommand(isSpeech(line) ? line.trim() : chatHeadOf(line))
   if (entry?.handler === 'action') return interpretSocialVerb(entry.verb, parsed, chatHeadOf(line))
   if (handlerName === 'ply_aliases') return interpretAliasCommand(parsed, chatHeadOf(line))
+  if (handlerName === 'chg_name') return renameRemember.interpretRenameCommand(parsed, line)
   if (isChatHandler(handlerName)) return interpretChatCommand(handlerName, chatHeadOf(line))
   const handler = handlerName === null ? undefined : HANDLERS.get(handlerName)
   return handler ? handler(parsed) : PASSTHROUGH

@@ -70,8 +70,12 @@
  * 62 — peek-steal-skills: 엿봐·훔쳐 명령 world:peek·world:steal과 이벤트 6종. 판별 union variant 추가로 구버전이
  * 거부한다. 병합 직전 develop 값(61) + 1이며, 앞서면 develop + 1로 다시 매긴다(PS12).
  *
- * 63 — class-change-command: 직업전환 명령 progress:classChangeOpen·progress:classChange와 이벤트
+ * 63 — item-rename-stone-memory: 명명·기억 명령 item:rename·item:remember와 이벤트 item:renamed·item:renameObserved·
+ * item:remembered·item:rememberObserved. 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(62)
+ * + 1이며, 앞서면 다시 매긴다(D13).
+ *
+ * 64 — class-change-command: 직업전환 명령 progress:classChangeOpen·progress:classChange와 이벤트
  * progress:classChangeComposing·progress:classChanged. 판별 union variant 추가로 구버전이 거부한다. 병합 직전
- * develop 값(62) + 1이며, 앞서면 develop + 1로 다시 매긴다(D12).
+ * develop 값(63) + 1이며, 앞서면 develop + 1로 다시 매긴다(D12).
  */
-export const PROTOCOL_VERSION = 63
+export const PROTOCOL_VERSION = 64
