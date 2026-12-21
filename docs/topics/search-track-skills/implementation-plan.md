@@ -370,11 +370,11 @@ while read -r f b lim; do n=$(wc -l < "$f" | tr -d ' '); [ "$n" -le $((b + lim))
   Refs #206
   ```
 
-### [ ] Story 6: 추적 핸들러와 라우터 등록
+### [x] Story 6: 추적 핸들러와 라우터 등록
 - **Type**: tdd
 - **Goal**: `createTrackHandler`로 §3.4의 8단계를 처리하고, 라우터 `searchTrack?` 필드 하나로 두 명령을 등록해 프로덕션 조립에 연결한다.
 - **Tasks**:
-  - [ ] T6.1 — Write failing handler tests for world:track
+  - [x] T6.1 — Write failing handler tests for world:track
     - 새 `packages/server/src/ws/handlers/track.test.ts`(< 400).
     - 직업 거부(command4.c:890-893): "포졸만 쓸수 있는 명령입니다.", 은신 해제 없음·대기 기록 없음·굴림 0회.
     - 대기 거부(:897-903): 은신은 이미 풀림(:895 은신 해제가 대기 검사 앞), 굴림 0회.
@@ -382,20 +382,21 @@ while read -r f b lim; do n=$(wc -l < "$f" | tr -d ' '); [ "$n" -le $((b + lim))
     - 대기 기록(:905-906): `5 - bonus[민첩]`, 0 이하면 다음 시도에 대기 없음.
     - 굴림 1회: `roll > chance` → `outcome:'failed'`(:914-917), 흔적 빈 값 → `'none'`(:919-922), 성공 → `'found'`·`direction = room.track`(:924-925).
     - 관찰자 `world:trackObserved`(:926)는 성공 때만, 본인 제외, 투명 행위자면 PDINVI 없는 관찰자 생략. 실패·흔적 없음에는 없다.
-  - [ ] T6.2 — Implement createTrackHandler in handlers/track.ts
+  - [x] T6.2 — Implement createTrackHandler in handlers/track.ts
     - 새 `packages/server/src/ws/handlers/track.ts`(< 170). 실명 판정은 은신 해제 뒤 엔트리로 합성한 flags로 한다. 흔적은 `room.track ?? ''`로 읽는다.
-  - [ ] T6.3 — Write failing router and registry wiring tests for searchTrack
+  - [x] T6.3 — Write failing router and registry wiring tests for searchTrack
     - 새 `packages/server/src/ws/router.searchTrack.test.ts`(`router.board.test.ts` 모양): `searchTrack` 묶음이 없으면 두 명령이 `unknown_type`, 있으면 각 핸들러로 디스패치. `buildGameCommandDeps(wiring, …)?.searchTrack`이 정의되고 `rng`·`releaseStealth`가 `wiring.castDeps`와 같은 참조.
-  - [ ] T6.4 — Register world:search and world:track after world:hide
+  - [x] T6.4 — Register world:search and world:track after world:hide
     - `router.ts`: import는 `createHideHandler` import 줄 바로 뒤에 `import { createSearchHandler, type SearchTrackHandlerDeps } from './handlers/search.js'`·`import { createTrackHandler } from './handlers/track.js'` 2줄. 필드는 `readonly hide?: HideHandlerDeps` 바로 뒤에 주석 1줄 + `readonly searchTrack?: SearchTrackHandlerDeps`. 등록은 `world:hide` 등록 블록 바로 뒤에 `if (deps?.searchTrack !== undefined) { … }` 4줄. 합계 8줄.
     - `commandRegistryDeps.ts`: `assembleSelfBuffDeps` import 바로 뒤에 import 1줄, `hide: wiring.hideDeps,` 바로 뒤에 `searchTrack: assembleSearchTrackDeps(wiring.castDeps),` 1줄. `shop`·`merchant:` 주변은 건드리지 않는다.
 - **Completion Criteria**:
-  - [ ] 새 테스트를 구현 전에 실행해 실패를 확인했고, 구현 뒤 `pnpm --filter server test -- track.test router commandRegistryDeps` 통과(기존 `router.test.ts`·`commandRegistryDeps.test.ts` 수정 0)
-  - [ ] 추적 테스트가 "대기 거부여도 은신이 풀린다"와 "실명 거부에도 대기 기록이 남는다"를 각각 단언한다
-  - [ ] 추적 대기 경계 민첩 보너스 4 → 1, 5 → 0, 7 → −2(다음 틱 통과)를 핸들러 테스트가 확인한다
-  - [ ] `grep -nA2 "createHideHandler, type HideHandlerDeps" packages/server/src/ws/router.ts`의 다음 두 줄이 search·track import다. `grep -nA1 'hide: wiring.hideDeps,' packages/server/src/ws/commandRegistryDeps.ts` 다음 줄이 `searchTrack:`이다
-  - [ ] P3 add-only 검사: `router.ts`·`commandRegistryDeps.ts` 각각 `0`
-  - [ ] `pnpm turbo run build type-check lint test` 통과. P6 exit 0(`plugin.ts`·`liveWorldWiring.ts` 무변경), P7 출력 없음. `track.ts` < 170
+  - [x] 새 테스트를 구현 전에 실행해 실패를 확인했고, 구현 뒤 `pnpm --filter server test -- track.test router commandRegistryDeps` 통과(기존 `router.test.ts`·`commandRegistryDeps.test.ts` 수정 0)
+  - [x] 추적 테스트가 "대기 거부여도 은신이 풀린다"와 "실명 거부에도 대기 기록이 남는다"를 각각 단언한다
+  - [x] 추적 대기 경계 민첩 보너스 4 → 1, 5 → 0, 7 → −2(다음 틱 통과)를 핸들러 테스트가 확인한다
+  - [x] `grep -nA2 "createHideHandler, type HideHandlerDeps" packages/server/src/ws/router.ts`의 다음 두 줄이 search·track import다. `grep -nA1 'hide: wiring.hideDeps,' packages/server/src/ws/commandRegistryDeps.ts` 다음 줄이 `searchTrack:`이다
+  - [x] P3 add-only 검사: `router.ts`·`commandRegistryDeps.ts` 각각 `0`
+  - [x] `pnpm turbo run build type-check lint test` 통과. P6 exit 0(`plugin.ts`·`liveWorldWiring.ts` 무변경), P7 출력 없음. `track.ts` < 170
+- **Done**: bff85cd0f8b72cb2ea42ec047cef4bd90f72d23f
 - **Commit**: `feat(server): 추적 명령 핸들러를 더하고 검색·추적을 등록한다`
   ```
   추적은 직업 확인, 은신 해제, 대기 검사, 대기 기록, 실명 확인, 굴림,
