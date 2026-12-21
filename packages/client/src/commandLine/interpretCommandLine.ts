@@ -78,6 +78,7 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['circle', (parsed) => interpretMeleeSkillCommand('circle', parsed)],
   ['bash', (parsed) => interpretMeleeSkillCommand('bash', parsed)],
   ['kick', (parsed) => interpretMeleeSkillCommand('kick', parsed)],
+  ['move', (parsed) => interpretMovementCommand('move', parsed)],
   ['quit', (parsed) => interpretAccountCommand('quit', parsed)],
   ['savegame', (parsed) => interpretAccountCommand('savegame', parsed)],
   ['set', (parsed) => interpretAccountCommand('set', parsed)],
