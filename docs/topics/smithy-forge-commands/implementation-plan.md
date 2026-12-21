@@ -253,27 +253,28 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 5: 입력란 해석과 대장간 결과 문구를 추가한다
+### [x] Story 5: 입력란 해석과 대장간 결과 문구를 추가한다
 - **Type**: tdd
 - **Goal**: `제련`·`무기만들기` 줄이 인자와 무관하게 `forge:open{variant}`로 가고, 세 이벤트가 §3.5 원문 문구로 그려진다.
 - **Tasks**:
-  - [ ] T5.1 — Write failing tests for interpretForgeCommand
+  - [x] T5.1 — Write failing tests for interpretForgeCommand
     - 새 `packages/client/src/commandLine/interpretForgeCommand.test.ts`: `제련`·`무기만들기`·`아무거나 제련`·`검 하나 무기만들기`(동사는 줄 끝, SOV) → `forge:open{variant}`, 로컬 거부 없음, `interpretCommandLine` 경유 결과도 같음(passthrough 아님)
     - 새 `packages/client/src/commandLine/interpretForgeCommand.property.test.ts`(fast-check): 동사 + 임의 인자 줄은 늘 `forge:open`이고 `clientCommandSchema.safeParse` 성공
-  - [ ] T5.2 — Implement interpretForgeCommand and add two HANDLERS rows
+  - [x] T5.2 — Implement interpretForgeCommand and add two HANDLERS rows
     - 새 `packages/client/src/commandLine/interpretForgeCommand.ts`(< 40): 인자를 버린다(원본이 `cmnd`를 읽지 않는다)
     - `interpretCommandLine.ts`: import `interpretIncinerateCommand` 줄 바로 뒤 1줄, `['burn', interpretIncinerateCommand],` 바로 뒤 `['forge', …]`·`['newforge', …]` 2행
-  - [ ] T5.3 — Write failing literal tests for describeForgeEvent
+  - [x] T5.3 — Write failing literal tests for describeForgeEvent
     - 새 `packages/client/src/components/describeForgeEvent.test.ts`: `forge:composing` → `어떤 종류의 무기를 원하십니까? 1. 도 2. 검 3. 봉 4. 창 5. 궁 ?`, `forge:made` → `주인이 당신에게 새로 제작된 무기를 건네줍니다.`, `forge:observed` → `<이름>님이   무기를  제련하였습니다.`(겹친 공백 보존), 그 밖 이벤트 → `undefined`
-  - [ ] T5.4 — Implement describeForgeEvent and delegate from describeEvent
+  - [x] T5.4 — Implement describeForgeEvent and delegate from describeEvent
     - 새 `packages/client/src/components/describeForgeEvent.ts`(< 60): 문구는 shared `FORGE_TEXT`
     - `describeEvent.ts`: import `describeIncinerateEvent` 줄 바로 뒤 1줄, `if (incinerateText !== undefined) return incinerateText` 바로 뒤 2줄
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/interpretForgeCommand.test.ts src/commandLine/interpretForgeCommand.property.test.ts src/components/describeForgeEvent.test.ts` 통과
-  - [ ] 기존 `interpretCommandLine` 계열 테스트가 수정 없이 통과(`pnpm --filter client exec vitest run src/commandLine`), `제련` passthrough 단언이 기존 테스트에 없음 — `grep -rnE '제련|무기만들기' packages/client/src --include='*.test.ts'`가 이 Story의 새 테스트 파일 밖의 줄을 내지 않는다
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/client/src/commandLine/interpretCommandLine.ts packages/client/src/components/describeEvent.ts` 모든 행 둘째 열 0
-  - [ ] P-L·P-N 출력 없음, P-F exit 0(`oracleVerbTable.ts`·`EventLog.tsx` 포함), P-T 허용 목록 안
-  - [ ] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+  - [x] `pnpm --filter client exec vitest run src/commandLine/interpretForgeCommand.test.ts src/commandLine/interpretForgeCommand.property.test.ts src/components/describeForgeEvent.test.ts` 통과
+  - [x] 기존 `interpretCommandLine` 계열 테스트가 수정 없이 통과(`pnpm --filter client exec vitest run src/commandLine`), `제련` passthrough 단언이 기존 테스트에 없음 — `grep -rnE '제련|무기만들기' packages/client/src --include='*.test.ts'`가 이 Story의 새 테스트 파일 밖의 줄을 내지 않는다
+  - [x] P-A: `git diff --numstat "$MB" -- packages/client/src/commandLine/interpretCommandLine.ts packages/client/src/components/describeEvent.ts` 모든 행 둘째 열 0
+  - [x] P-L·P-N 출력 없음, P-F exit 0(`oracleVerbTable.ts`·`EventLog.tsx` 포함), P-T 허용 목록 안
+  - [x] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+- **Done**: 783c558c12dee6e05b56b47c1067a1a0a8ae9a30
 - **Commit**: `feat(client): 제련·무기만들기 입력란 해석과 결과 문구를 더한다`
   ```
   제련·무기만들기 줄을 인자와 무관하게 forge:open으로 보내고, 쓰기 허락·
