@@ -12,7 +12,7 @@ import {
 import { flagsHex, makeItem } from './roomFixtures.testutil.js'
 
 /**
- * 엿봐·훔쳐 확률·목록 property(스펙 §3.8, command4.c:1001-1009·command6.c:828-850·object.c:174-200).
+ * 엿봐·훔쳐 확률·목록 property(기준 문서 엿봐·훔쳐 검증, command4.c:1001-1009·command6.c:828-850·object.c:174-200).
  *
  * - `peekChance` ∈ [0, 100], `peekNoticeChance` ≤ 90
  * - `stealChance`는 DM 행위자(대상 DM 아님·최상위 ONEWEV 아님)면 100, 그 밖에는 ≤ 65

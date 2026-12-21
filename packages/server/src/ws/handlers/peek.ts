@@ -35,7 +35,7 @@ export type { PeekStealHandlerDeps } from '../peekStealDeps.js'
 /**
  * 들킴 통지(command4.c:1011-1015) — 사람 대상에게 `world:peekNoticed`(대상이 본인이면 돌려주어 본인 응답에 싣는다),
  * 행위자·대상을 뺀 방에 `world:peekObserved`. 대상 송신은 격리하고, 관찰자 송신은 `broadcastToObservers`가
- * 격리·투명 필터(행위자, 사람 대상)를 맡는다(D12).
+ * 격리·투명 필터(행위자, 사람 대상)를 맡는다(PS9).
  */
 function notifyNoticed(
   deps: PeekStealHandlerDeps,
@@ -81,14 +81,14 @@ function notifyNoticed(
 }
 
 /**
- * `world:peek{target, ordinal?, id?}`를 원본 peek(command4.c:940-1028)으로 잇는 핸들러 팩토리(스펙 §3.2).
+ * `world:peek{target, ordinal?, id?}`를 원본 peek(command4.c:940-1028)으로 잇는 핸들러 팩토리(기준 문서 서버 흐름(엿봐)).
  *
  * ## 단계(원본 순서)
  *   0. `now` 1회, 라이브·방 해석(없으면 `error{internal}`, 부수효과 없음). 행위자 flags 1회 합성.
  *   1. 직업(:959-962) → 2. 실명(:964-969) — 대상 해석보다 먼저다.
  *   3. 대상(:971-983) — 몬스터 → 사람(본인 허용). 없으면 P4 문구. 사람의 라이브 엔트리가 없으면 `error{internal}`.
  *   4. 대기(:985-991) → 5. 대기 기록(:993-994) — 굴림·보호 검사 **전**이다.
- *   6. 보호 비트(:996-999) — 대상 flags(몬스터 `creature.flags`, 사람 합성 flags)로 판정한다(D7).
+ *   6. 보호 비트(:996-999) — 대상 flags(몬스터 `creature.flags`, 사람 합성 flags)로 판정한다(PS6).
  *   7. 성공 굴림(:1001-1007) — 넘으면 `world:peeked{failed}`.
  *   8. 들킴 굴림(:1009-1016) — **늘** 굴린다(CARETAKER 이상도 소비). 들키면 대상·관찰자에게 알린다.
  *   9. 목록(:1018-1024) — 대상 미착용 소지품의 보이는 이름을 소지 순서대로.
@@ -133,7 +133,7 @@ export function createPeekHandler(deps: PeekStealHandlerDeps): CommandHandler {
     if (wait > 0) return reject(pleaseWaitMessage(wait))
     deps.peekCooldowns.consume(characterId, now, PEEK_WAIT_SEC)
 
-    // (6) 보호 비트 — 사람 대상도 몬스터 비트 번호로 읽는다(D7).
+    // (6) 보호 비트 — 사람 대상도 몬스터 비트 번호로 읽는다(PS6).
     if (isPeekProtected(targetFlagsOf(deps, target), character.class))
       return reject(PEEK_STEAL_TEXT.peekProtected)
 

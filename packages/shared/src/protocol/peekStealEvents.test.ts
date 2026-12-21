@@ -10,7 +10,7 @@ import {
 } from '../index.js'
 
 /**
- * 엿봐·훔쳐 이벤트 스키마(peek-steal-skills 스펙 §3.5, D4). world:peeked는 failed ⇔ targetMale === null,
+ * 엿봐·훔쳐 이벤트 스키마(기준 문서 와이어 요약, PS3). world:peeked는 failed ⇔ targetMale === null,
  * failed ⇒ items가 비어 있음을 refine으로 강제한다. 관찰·통지 이벤트의 actor는 occupantRef 형태다. 모두
  * strictObject라 알 수 없는 키(상관 키 correlationId 포함)를 거부한다.
  */

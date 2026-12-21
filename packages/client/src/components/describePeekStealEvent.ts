@@ -1,9 +1,9 @@
-// 엿봐·훔쳐 이벤트의 로그 한 행 문구를 만드는 순수 함수(peek-steal-skills 스펙 §3.6).
+// 엿봐·훔쳐 이벤트의 로그 한 행 문구를 만드는 순수 함수(기준 문서 입력란·표시).
 // describeEvent.ts가 800줄 상한에 가까워 이 모듈로 뺐다. describeEvent는 위임만 한다.
 //
 // 원본 command4.c peek(:940-1028)·command6.c steal(:723-884)의 문구다. 행위자는 원본 `%M`이라
 // `<이름>님`에 조사 `이`를 고정하고, 대상은 사람이면 `<이름>님`, 몬스터면 이름 그대로다. 물건 조사는
-// `을(를)`로 병기한다. 엿봐 목록은 이름만 잇는다(같은 이름 묶음·강화치 표지 없음, D18).
+// `을(를)`로 병기한다. 엿봐 목록은 이름만 잇는다(같은 이름 묶음·강화치 표지 없음, PS10).
 import type { ServerEvent } from 'shared/protocol'
 
 type VictimKind = Extract<ServerEvent, { type: 'world:stole' }>['victimKind']

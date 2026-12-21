@@ -1,4 +1,4 @@
-// 엿봐·훔쳐 입력란 해석 property(peek-steal-skills 스펙 §3.6) — `… 엿봐`·`… 훔쳐` 줄은 인자가 무엇이든
+// 엿봐·훔쳐 입력란 해석 property(기준 문서 입력란·표시) — `… 엿봐`·`… 훔쳐` 줄은 인자가 무엇이든
 // 로컬 거부이거나 clientCommandSchema를 통과하는 world:peek·world:steal 명령이다(bad_payload 없음).
 import fc from 'fast-check'
 import { clientCommandSchema } from 'shared/protocol'

@@ -3,7 +3,7 @@ import { occupantRefShape } from './occupantRef.js'
 
 /**
  * 엿봐·훔쳐 이벤트(`world:peeked`·`world:peekNoticed`·`world:peekObserved`·`world:stole`·
- * `world:stealNoticed`·`world:stealObserved`, peek-steal-skills 스펙 §3.5). events.ts가 상한에 가까워
+ * `world:stealNoticed`·`world:stealObserved`, 기준 문서 와이어 요약). events.ts가 상한에 가까워
  * searchTrackEvents.ts 선례대로 따로 둔다.
  *
  * 수신 범위(본인·대상·관찰자 × 두 동사)

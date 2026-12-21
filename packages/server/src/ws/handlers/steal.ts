@@ -72,7 +72,7 @@ function resolveVictim(ctx: StealContext): ResolvedVictim | { readonly reply: Ha
   return { target, flags: targetFlagsOf(deps, target) }
 }
 
-/** (7) 게이트(command6.c:787-814) — 몬스터는 MUNKIL·적 목록, 사람은 원본 고유 게이트(스펙 D8). */
+/** (7) 게이트(command6.c:787-814) — 몬스터는 MUNKIL·적 목록, 사람은 원본 고유 게이트(PS7). */
 function gateReason(ctx: StealContext, victim: ResolvedVictim): string | undefined {
   const { thief, room } = ctx.base
   if (victim.target.kind === 'creature') {
@@ -137,7 +137,7 @@ function rollAndCommit(ctx: StealContext, victim: ResolvedVictim, now: number): 
 
 /**
  * `world:steal{target, ordinal?, victim, victimOrdinal?, id?}`를 원본 steal(command6.c:723-884)로 잇는 핸들러
- * 팩토리(스펙 §3.3).
+ * 팩토리(기준 문서 서버 흐름(훔쳐)).
  *
  * ## 단계(원본 순서)
  *   0. `now` 1회, 라이브·방 해석(없으면 `error{internal}`, 부수효과 없음).
@@ -148,7 +148,7 @@ function rollAndCommit(ctx: StealContext, victim: ResolvedVictim, now: number): 
  *   5. 대기 기록(:769-770) — 이후 거부도 대기를 남긴다.
  *   6. 대상(:772-785) → 7. 게이트(:787-814) → 8. 실명(:815-818) → 9. 물건(:819-826) → 10. 굴림(:828-880).
  *
- * 해제 뒤 엔트리로 flags를 다시 합성한다. 사람 대상도 PvP 공용 게이트를 거치지 않는다(D8). 성공·실패 처리는
+ * 해제 뒤 엔트리로 flags를 다시 합성한다. 사람 대상도 PvP 공용 게이트를 거치지 않는다(PS7). 성공·실패 처리는
  * `stealCommit.ts`가 맡는다.
  */
 export function createStealHandler(deps: PeekStealHandlerDeps): CommandHandler {

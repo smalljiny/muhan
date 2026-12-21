@@ -27,9 +27,9 @@ import { detectsInvisible } from './occupantVisibility.js'
  *   - 엿봐 성공(command4.c:1001-1005): `25 + c(level)*10 - c(대상 level)*5`, 음수면 0, CARETAKER 이상 100.
  *   - 엿봐 들킴(command4.c:1009): `min(90, 15 + c(level)*5)`.
  *   - 엿봐 보호(command4.c:996): 대상 flags의 MUNSTL·MTRADE·MPURIT && `class < DM`. 대상이 사람이어도
- *     몬스터 비트 번호로 읽는다 — PRCOLD(36)·PBRWAT(37)가 걸린 사람이 보호된다(스펙 D7, as-shipped).
+ *     몬스터 비트 번호로 읽는다 — PRCOLD(36)·PBRWAT(37)가 걸린 사람이 보호된다(PS6, as-shipped).
  *   - 목록(object.c:174-200): OHIDDN·OSCENE은 늘, OINVIS는 PDINVI가 없으면 뺀다. 같은 이름 묶음·강화치
- *     표지는 옮기지 않는다(스펙 D18).
+ *     표지는 옮기지 않는다(PS10).
  *   - 물건 해석(object.c:134-163): OINVIS는 PDINVI만, OHIDDN은 보지 않는다.
  *   - 훔쳐 확률(command6.c:828-850): `stealChance` 주석의 줄 순서 그대로 덮어쓴다.
  *
@@ -164,7 +164,7 @@ export function peekNoticeChance(level: number): number {
   return Math.min(PEEK_NOTICE_CAP, PEEK_NOTICE_BASE + levelQuarter(level) * 5)
 }
 
-/** 엿봐 보호 비트(command4.c:996). 사람 대상에도 몬스터 비트 번호로 읽는다(스펙 D7). */
+/** 엿봐 보호 비트(command4.c:996). 사람 대상에도 몬스터 비트 번호로 읽는다(PS6). */
 export function isPeekProtected(targetFlags: string, cls: number): boolean {
   const guarded =
     F_ISSET(targetFlags, MUNSTL) || F_ISSET(targetFlags, MTRADE) || F_ISSET(targetFlags, MPURIT)
@@ -193,7 +193,7 @@ function invisibleGate(observerFlags: string): (item: { readonly flags: string }
   return (item) => seesInvisible || !F_ISSET(item.flags, OINVIS)
 }
 
-/** 엿봐 목록(object.c:174-200) — 보이는 물건 이름을 입력 순서대로. 묶음·표지 없음(스펙 D18). */
+/** 엿봐 목록(object.c:174-200) — 보이는 물건 이름을 입력 순서대로. 묶음·표지 없음(PS10). */
 export function listPeekItems(items: readonly NamedFlags[], observerFlags: string): string[] {
   const visible = invisibleGate(observerFlags)
   return items
@@ -235,7 +235,7 @@ export interface StealPlayerGateInput {
 
 /**
  * 사람 대상 게이트(command6.c:800-813) — RNOKIL → 행위자 비PCHAOS → 대상 비PCHAOS 순. 선악 검사는
- * `class < SUB_DM`만 받는다. PvP 공용 게이트를 쓰지 않는다(스펙 D8). 통과면 `undefined`.
+ * `class < SUB_DM`만 받는다. PvP 공용 게이트를 쓰지 않는다(PS7). 통과면 `undefined`.
  */
 export function stealPlayerGate(input: StealPlayerGateInput): string | undefined {
   const bound = input.actorClass < PEEK_STEAL_CLASS.SUB_DM

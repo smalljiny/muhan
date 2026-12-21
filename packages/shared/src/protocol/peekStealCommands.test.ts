@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { clientCommandSchema, worldPeekCommandSchema, worldStealCommandSchema } from '../index.js'
 
 /**
- * 엿봐·훔쳐 명령 스키마(peek-steal-skills 스펙 §3.5, D2). 이름·서수 필드는 targetOrdinalPayloadSchema
+ * 엿봐·훔쳐 명령 스키마(기준 문서 와이어 요약, PS2). 이름·서수 필드는 targetOrdinalPayloadSchema
  * 규칙(1..32자, 서수 1..99·생략 = 1)을 그대로 쓰고, 훔쳐의 대상은 victim·victimOrdinal에 싣는다.
  * 알 수 없는 키는 거부한다(strictObject).
  */

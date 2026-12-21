@@ -42,7 +42,7 @@ import {
 } from './mongoSocketHarness.testutil.js'
 
 /*
- * 엿봐·훔쳐 실소켓 통합 테스트(peek-steal-skills Story 6, 스펙 §3.8) — 실데이터 방 그래프 전체를 실 Mongo
+ * 엿봐·훔쳐 실소켓 통합 테스트(peek-steal-skills Story 6, 기준 문서 엿봐·훔쳐 검증) — 실데이터 방 그래프 전체를 실 Mongo
  * 소켓 하네스에 싣고 프로덕션 조립 경로(`buildApp` → `buildGameCommandDeps`의 `peekSteal` 묶음 → 라우터 등록)로
  * 64번 방(쓰레기장)의 주정뱅이(레벨 4, 소지품 소주)를 엿보고 훔친다. 사람 대상 훔쳐 성공·실패와 엿봐 들킴은
  * 같은 방의 사람끼리 본다. 굴림만 스크립트 큐다(예산 초과·범위 밖·잔여를 모두 잡는다).

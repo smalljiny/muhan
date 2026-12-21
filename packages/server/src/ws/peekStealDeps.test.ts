@@ -6,7 +6,7 @@ import { assemblePeekStealDeps } from './peekStealDeps.js'
 
 /**
  * 엿봐·훔쳐 의존 묶음 — 시전 deps와 아이템 명령 묶음의 인스턴스를 참조 그대로 싣고(liveWorldWiring 불변식 #3),
- * LT_PEEKS·LT_STEAL 대기 저장소 두 개를 새로 만든다(스펙 §3.1·D11).
+ * LT_PEEKS·LT_STEAL 대기 저장소 두 개를 새로 만든다(기준 문서 구성 요소·PS5).
  */
 
 function makeWiring() {

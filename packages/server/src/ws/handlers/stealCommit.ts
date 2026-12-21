@@ -14,16 +14,16 @@ import { makeErrorEvent } from '../serverEvent.js'
 import { isStorableObject, withoutObject, type HandlerResult } from './itemHandlerCommon.js'
 
 /**
- * 훔쳐 성공·실패 처리(스펙 §3.4, command6.c:854-880) — 판정(대상·게이트·물건·굴림)은 훔쳐 핸들러가 끝내고
+ * 훔쳐 성공·실패 처리(기준 문서 처리·영속 순서, command6.c:854-880) — 판정(대상·게이트·물건·굴림)은 훔쳐 핸들러가 끝내고
  * 넘긴다. 여기서는 물건 이동·영속 마킹·통지·본인 응답만 한다.
  *
- * ## 영속(D9)
+ * ## 영속(PS8)
  * 두 성공 갈래 모두 objects 문서 한 건을 `markObjectDirty`로 1회 마킹한다. 캐릭터 문서는 소지품을 저장하지 않으므로
  * (인벤은 `object.owner`에서 파생) 캐릭터를 마킹하지 않는다. 실패할 수 있는 준비(문서 변환·검증)를 모두 끝낸 뒤
  * 한 동기 블록에서 상태를 바꾸고 마지막에 마킹한다.
  *
  * 무게·개수 한도를 보지 않고(원본 `add_obj_crt` 직행), 성향·경험치·LT_PLYKL을 바꾸지 않으며 굴림도 더 하지
- * 않는다(D10).
+ * 않는다(PS8).
  */
 
 /** 처리 함수 공통 입력 — 방, 해제 뒤 행위자 엔트리, 응답 선두(투명 해제), 요청 id. */
@@ -138,7 +138,7 @@ export function commitStealFromPlayer(
 }
 
 /**
- * 실패(S18) — 몬스터면 적대 목록 끝에 행위자를 더한다(방이 RNOKIL이어도, D20). 사람 대상에게
+ * 실패(S18) — 몬스터면 적대 목록 끝에 행위자를 더한다(방이 RNOKIL이어도, PS11). 사람 대상에게
  * `world:stealNoticed`를 격리 송신하고, 행위자·대상을 뺀 방에 `world:stealObserved`를 보낸다(사람 대상은
  * `subjectIds`로 투명 필터). 라이브 엔트리·소지품·마킹은 바꾸지 않는다.
  */

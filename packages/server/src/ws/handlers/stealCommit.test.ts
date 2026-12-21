@@ -39,7 +39,7 @@ import {
 } from './stealCommit.js'
 
 /**
- * 훔쳐 성공·실패 처리(스펙 §3.4, command6.c:854-880) — 판정은 Story 5 핸들러가 끝내고 넘긴다고 보고, 이 함수들의
+ * 훔쳐 성공·실패 처리(기준 문서 처리·영속 순서, command6.c:854-880) — 판정은 Story 5 핸들러가 끝내고 넘긴다고 보고, 이 함수들의
  * 상태 변경·응답·통지만 고정한다. 마킹 순서는 실 `DirtyTracker`로 `stealMarkOrder.test.ts`가 본다.
  */
 
@@ -172,7 +172,7 @@ describe('commitStealFromCreature — 몬스터 소지품 성공(M)', () => {
     expect(h.markObjectDirty).not.toHaveBeenCalled()
   })
 
-  it('무게·개수 한도를 넘은 행위자도 훔친다(한도 검사 없음, D9)', () => {
+  it('무게·개수 한도를 넘은 행위자도 훔친다(한도 검사 없음, PS8)', () => {
     const rock = makeItem('it-1', '바위', undefined, [], { weight: 999 })
     const creature = makeDrunk({ inventory: [rock] })
     const h = setup({ creatures: [creature], actorInventory: heavyInventory() })
@@ -247,14 +247,14 @@ describe('commitStealFromPlayer — 사람 소지품 성공(P)', () => {
     expect(h.markObjectDirty).not.toHaveBeenCalled()
   })
 
-  it('무게·개수 한도를 넘은 행위자도 훔친다(한도 검사 없음, D9)', () => {
+  it('무게·개수 한도를 넘은 행위자도 훔친다(한도 검사 없음, PS8)', () => {
     const h = setup({ actorInventory: heavyInventory() })
 
     expect(h.fromPlayer(SWORD)[0]).toEqual(stole('stolen', 'player', '장검'))
     expect(h.live(ACTOR_ID).inventory).toHaveLength(61)
   })
 
-  it('성향·경험치·LT_PLYKL을 바꾸지 않고 추가 굴림·은신/투명 해제가 없다(D10)', () => {
+  it('성향·경험치·LT_PLYKL을 바꾸지 않고 추가 굴림·은신/투명 해제가 없다(PS8)', () => {
     const h = setup()
     const before = { thief: h.live(ACTOR_ID).character, victim: h.live(VICTIM_ID).character }
 
@@ -287,7 +287,7 @@ describe('commitStealFailure — 실패(S18)', () => {
     expect(h.receivedBy(ACTOR_ID)).toEqual([])
   })
 
-  it('몬스터: 방이 RNOKIL이어도 적대를 등록한다(D20)', () => {
+  it('몬스터: 방이 RNOKIL이어도 적대를 등록한다(PS11)', () => {
     const creature = makeDrunk()
     const h = setup({ creatures: [creature], roomFlags: roomFlags(RNOKIL) })
 

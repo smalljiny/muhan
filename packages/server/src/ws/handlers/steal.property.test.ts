@@ -19,13 +19,13 @@ import {
 import { createStealHandler } from './steal.js'
 
 /**
- * 훔쳐 물건 보존 property(스펙 §3.8, D9) — 임의 클래스·레벨·민첩·성향(PCHAOS)·방 RNOKIL·대상 종류·굴림에서:
+ * 훔쳐 물건 보존 property(기준 문서 엿봐·훔쳐 검증, PS8) — 임의 클래스·레벨·민첩·성향(PCHAOS)·방 RNOKIL·대상 종류·굴림에서:
  *
  * - (a) 사람 대상: 성공이면 두 사람 소지품 id 합집합·총 개수가 이동 전과 같고(복제 없음) 그 물건 하나만 owner가
  *   행위자로 바뀐다. 아니면 두 엔트리 `inventory`가 참조까지 그대로다(command6.c:854-858).
  * - (b) 몬스터 대상: 성공이면 몬스터 소지품 −1·행위자 +1(새 항목 하나), 실패·거부면 몬스터 소지품 길이 불변.
  * - (c) 응답 이벤트가 모두 `serverEventSchema`를 통과한다(`runHandler`가 단언).
- * - (d) rng 호출 수 ≤ 1(command6.c:852 — LT_PLYKL `mrand(7,10)`은 옮기지 않는다, D10).
+ * - (d) rng 호출 수 ≤ 1(command6.c:852 — LT_PLYKL `mrand(7,10)`은 옮기지 않는다, PS8).
  */
 
 const NAMES = ['장검', '사과', '방패'] as const

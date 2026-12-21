@@ -1,4 +1,4 @@
-// 오라클 peek(command4.c:940-1028)·steal(command6.c:723-884)의 입력란 해석(peek-steal-skills 스펙 §3.6·D17).
+// 오라클 peek(command4.c:940-1028)·steal(command6.c:723-884)의 입력란 해석(기준 문서 입력란·표시·PS10).
 // SOV — `주정뱅이 엿봐`는 대상 하나, `소주 주정뱅이 훔쳐`는 물건·대상 순서다. 남는 인자는 버린다.
 // 로컬 거부는 원본에서 직업 검사보다 앞서는 인자 부족과 와이어가 받지 못하는 서수뿐이다.
 // 원본에 전체 지목이 없어 `모두`·`모든X`도 이름으로 보낸다.
@@ -9,7 +9,7 @@ import { command, reject, type CommandLineInterpretation } from './types.js'
 
 export type PeekStealHandler = 'peek' | 'steal'
 
-/** 클라이언트에서 끝나는 엿봐·훔쳐 거부의 원본 문구(스펙 §3.6). */
+/** 클라이언트에서 끝나는 엿봐·훔쳐 거부의 원본 문구(기준 문서 입력란·표시). */
 export const PEEK_STEAL_LOCAL_REJECT = {
   peekNoTarget: '누구의 소지품을 보려구요?',
   peekNoSuchPerson: '그런 사람 없어요!',

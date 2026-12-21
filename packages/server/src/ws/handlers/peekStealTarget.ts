@@ -45,7 +45,7 @@ export function resolveRoomTarget(
   return live === undefined ? 'noLive' : { kind: 'player', id, live }
 }
 
-/** 대상 flags — 몬스터 `creature.flags`, 사람은 합성 flags(D7). */
+/** 대상 flags — 몬스터 `creature.flags`, 사람은 합성 flags(PS6). */
 export function targetFlagsOf(
   deps: Pick<PeekStealHandlerDeps, 'resolveActorFlags'>,
   t: RoomTarget,

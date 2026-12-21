@@ -21,7 +21,7 @@ import {
 } from './peekSteal.testutil.js'
 
 /**
- * 엿봐 굴림 소비 property(스펙 D6) — 임의 클래스·레벨·대상·보호 비트·실명·대기·굴림 스크립트에서:
+ * 엿봐 굴림 소비 property(PS5) — 임의 클래스·레벨·대상·보호 비트·실명·대기·굴림 스크립트에서:
  *
  * - rng 호출 수는 굴림 전 거부(직업·실명·대상 없음·대기·보호) 0, 첫 굴림 실패 1, 그 밖 2다
  *   (command4.c:1004·1011 — 들킴 굴림은 CARETAKER 이상에서도 소비된다).
@@ -46,7 +46,7 @@ const scenarioArb = fc.record({
 
 type Scenario = typeof scenarioArb extends fc.Arbitrary<infer T> ? T : never
 
-/** 사람 대상 보호 상태 — 비트 15(PEAVES)는 생산자가 없어 냉기 저항·수생 둘만 켤 수 있다(D7). */
+/** 사람 대상 보호 상태 — 비트 15(PEAVES)는 생산자가 없어 냉기 저항·수생 둘만 켤 수 있다(PS6). */
 function playerProtection(protection: Protection): Partial<Character> {
   if (protection === 'first') return resistsCold
   if (protection === 'second') return breathesWater

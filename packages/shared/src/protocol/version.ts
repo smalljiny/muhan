@@ -68,6 +68,6 @@
  * 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(60) + 1이며, 앞서면 다시 매긴다(D12).
  *
  * 62 — peek-steal-skills: 엿봐·훔쳐 명령 world:peek·world:steal과 이벤트 6종. 판별 union variant 추가로 구버전이
- * 거부한다. 병합 직전 develop 값(61) + 1이며, 앞서면 develop + 1로 다시 매긴다(D13).
+ * 거부한다. 병합 직전 develop 값(61) + 1이며, 앞서면 develop + 1로 다시 매긴다(PS12).
  */
 export const PROTOCOL_VERSION = 62

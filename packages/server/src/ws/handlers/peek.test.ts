@@ -199,7 +199,7 @@ describe('peek — 보호 비트(command4.c:996-999)', () => {
   it.each([
     ['냉기 저항(PRCOLD)', resistsCold],
     ['수생(PBRWAT)', breathesWater],
-  ])('사람 대상에 %s가 켜져 있으면 P7 문구(D7)', (_label, state) => {
+  ])('사람 대상에 %s가 켜져 있으면 P7 문구(PS6)', (_label, state) => {
     const h = setup({ victim: state })
 
     expect(h.peek(VICTIM_NAME)).toEqual([rejected(PEEK_STEAL_TEXT.peekProtected)]) // command4.c:996
@@ -274,7 +274,7 @@ describe('peek — 들킴 굴림(command4.c:1009-1016)', () => {
     expect(quiet.sendToCharacter).not.toHaveBeenCalled() // command4.c:1011
   })
 
-  it('투명 행위자도 대상에게 이름을 싣고, PDINVI 없는 관찰자는 생략한다(D12)', () => {
+  it('투명 행위자도 대상에게 이름을 싣고, PDINVI 없는 관찰자는 생략한다(PS9)', () => {
     const h = setup({ actor: invisible, rolls: SUCCESS_NOTICED })
 
     h.peek(VICTIM_NAME)

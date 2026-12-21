@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { targetOrdinalPayloadSchema } from './payloads.js'
 
 /**
- * 엿봐·훔쳐 명령(`world:peek`·`world:steal`, peek-steal-skills 스펙 §3.5). commands.ts가 상한에 가까워
+ * 엿봐·훔쳐 명령(`world:peek`·`world:steal`, 기준 문서 와이어 요약). commands.ts가 상한에 가까워
  * 따로 두고 clientCommandSchema에는 union 등록만 더한다(searchTrackCommands.ts 선례). 원본은 command4.c
  * peek(:940-1028)·command6.c steal(:723-884)이다.
  *

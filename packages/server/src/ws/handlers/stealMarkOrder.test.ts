@@ -19,7 +19,7 @@ import {
 import { commitStealFromCreature, commitStealFromPlayer } from './stealCommit.js'
 
 /**
- * 훔쳐 성공의 영속 — 두 갈래 모두 objects 문서 한 건의 마킹 1회(스펙 D9)를 실제 `DirtyTracker`로 본다
+ * 훔쳐 성공의 영속 — 두 갈래 모두 objects 문서 한 건의 마킹 1회(PS8)를 실제 `DirtyTracker`로 본다
  * (`giveMarkOrder.test.ts` 모양). 라이브 엔트리 교체가 모두 마킹보다 먼저이고, 캐릭터 문서는 마킹하지 않는다.
  */
 
