@@ -142,34 +142,35 @@
   Refs #206
   ```
 
-### [ ] Story 2: 정보 질의에 건강·정보 action과 결과 스키마를 더한다
+### [x] Story 2: 정보 질의에 건강·정보 action과 결과 스키마를 더한다
 - **Type**: tdd
 - **Goal**: `info:query`에 strict variant `action:'health'`·`'info'`(`id?`만)를 더하고, 결과 스키마 `healthResultSchema`·`infoSheetResultSchema`·`activeEffectSchema`를 새 `infoSheetEvents.ts`에 두며, `PROTOCOL_VERSION`을 `BASE_V + 1`로 올린다(G1·D1·D6·D10, 스펙 §3.2). 결과의 `info:result` 유니온 등록은 Story 3이 한다(P1).
 - **Tasks**:
-  - [ ] T2.1 — Write failing schema tests in infoSheetEvents.test.ts
+  - [x] T2.1 — Write failing schema tests in infoSheetEvents.test.ts
     - 새 `packages/shared/src/protocol/infoSheetEvents.test.ts`(< 300).
     - 명령: `clientCommandSchema.safeParse({type:'info:query', action:'health'})`·`{…, id:'q1'}`·`action:'info'` 통과, `target`·`ordinal`·`long` 같은 알 수 없는 키 거부(strict).
     - 결과: 두 스키마 최소형 통과, 음수 `hpCurrent`·`gold`·`expValue` 거부, `stats`·`weaponProficiency`·`realmProficiency` 튜플 길이 틀림 거부, `effects`의 열거 밖 값 거부, `effects` 15개 거부, `spells` 빈 문자열 이름 거부, `spells` 57개 거부, `expLabel` 열거 밖 거부, `alignmentBand` 열거 밖 거부.
     - `activeEffectSchema.options`가 원본 순서(command4.c:355-368) 14개 키 리터럴 배열과 같음을 단언한다.
-  - [ ] T2.2 — Add health and info strict variants after whois in info:query union
+  - [x] T2.2 — Add health and info strict variants after whois in info:query union
     - `packages/shared/src/protocol/commands.ts` `info:query` 유니온 안 `whois` strictObject 바로 뒤에 두 variant와 주석 1~2줄(원본 `health` command4.c:30, `info` command4.c:234, 인자를 읽지 않아 `id?`만 둔다). 번호 표기 없음(P5).
     - 유니온 머리 주석(:402 부근)은 바꾸지 않는다.
-  - [ ] T2.3 — Create infoSheetEvents.ts with result schemas and activeEffectSchema
+  - [x] T2.3 — Create infoSheetEvents.ts with result schemas and activeEffectSchema
     - 새 `packages/shared/src/protocol/infoSheetEvents.ts`(< 150). 스펙 §3.2 코드 블록 그대로. 머리 주석에 `info:result`의 action 판별 유니온에 `infoEvents.ts`가 등록한다는 것, 상관 키 없음, 문구는 클라이언트가 그린다는 것을 적는다.
     - `HealthResult`·`InfoSheetResult`·`ActiveEffect` 타입을 `z.infer`로 export한다.
-  - [ ] T2.4 — Bump PROTOCOL_VERSION to BASE_V + 1 with history comment
+  - [x] T2.4 — Bump PROTOCOL_VERSION to BASE_V + 1 with history comment
     - `packages/shared/src/protocol/version.ts`: 상수를 `BASE_V + 1`로, 닫는 ` */` 바로 앞에 이력 문단(빈 줄 + 3줄 안팎: 토픽 이름, `info:query` action `health`·`info`와 `info:result` 결과 둘, "병합 직전 develop 값(BASE_V) + 1, develop이 앞서면 develop + 1로 다시 매긴다(D10)").
     - `version.test.ts`의 제목 숫자와 `toBe` 숫자, `index.test.ts:97`의 `toBe` 숫자를 바꾼다. 다른 줄은 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/protocol` 통과. `infoSheetEvents.test.ts`에 명령 strict 거부·결과 거부 케이스와 `activeEffectSchema` 순서 단언이 있다
-  - [ ] `grep -oE 'PROTOCOL_VERSION = [0-9]+' packages/shared/src/protocol/version.ts`의 숫자가 `$((BASE_V + 1))`과 같다
-  - [ ] `git diff "$BASE" -- packages/shared/src/protocol/version.test.ts packages/shared/src/protocol/index.test.ts | grep -cE '^-[^-]'` 출력 `3`(version.test.ts 제목·기대값 2줄, index.test.ts 기대값 1줄)
-  - [ ] 기존 `commands.info.test.ts`·`infoEvents.test.ts`가 수정 없이 통과한다(F1에 포함, 기존 정보 명령 동작 보존)
-  - [ ] `commands.ts` B+14 이하·`version.ts` B+4 이하, F2에서 `commands.ts` 삭제 0·`version.ts` 삭제 1
-  - [ ] `grep -nE "z\.literal\('(whois|health|info)'\)|bankCommandSchema," packages/shared/src/protocol/commands.ts`에서 `health`·`info` 줄이 `whois` 줄보다 뒤이고 `bankCommandSchema,` 줄보다 앞이다
-  - [ ] `infoSheetEvents.ts` 150줄 미만, `infoSheetEvents.test.ts` 300줄 미만
-  - [ ] F1 종료 코드 0
-  - [ ] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과
+  - [x] `pnpm --filter shared exec vitest run src/protocol` 통과. `infoSheetEvents.test.ts`에 명령 strict 거부·결과 거부 케이스와 `activeEffectSchema` 순서 단언이 있다
+  - [x] `grep -oE 'PROTOCOL_VERSION = [0-9]+' packages/shared/src/protocol/version.ts`의 숫자가 `$((BASE_V + 1))`과 같다
+  - [x] `git diff "$BASE" -- packages/shared/src/protocol/version.test.ts packages/shared/src/protocol/index.test.ts | grep -cE '^-[^-]'` 출력 `3`(version.test.ts 제목·기대값 2줄, index.test.ts 기대값 1줄)
+  - [x] 기존 `commands.info.test.ts`·`infoEvents.test.ts`가 수정 없이 통과한다(F1에 포함, 기존 정보 명령 동작 보존)
+  - [x] `commands.ts` B+14 이하·`version.ts` B+4 이하, F2에서 `commands.ts` 삭제 0·`version.ts` 삭제 1
+  - [x] `grep -nE "z\.literal\('(whois|health|info)'\)|bankCommandSchema," packages/shared/src/protocol/commands.ts`에서 `health`·`info` 줄이 `whois` 줄보다 뒤이고 `bankCommandSchema,` 줄보다 앞이다
+  - [x] `infoSheetEvents.ts` 150줄 미만, `infoSheetEvents.test.ts` 300줄 미만
+  - [x] F1 종료 코드 0
+  - [x] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과
+- **Done**: c2e6dd23bf98b09e65deb517899b83dd6094d3de
 - **Commit**: `feat(shared): 정보 질의에 건강·정보 action과 결과 스키마를 더한다`
   ```
   info:query 판별 유니온에 인자 없는 health·info variant를 더하고 결과 스키마

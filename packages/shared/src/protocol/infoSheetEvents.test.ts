@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { clientCommandSchema } from './commands.js'
+import { serverEventSchema } from './events.js'
 import { activeEffectSchema, healthResultSchema, infoSheetResultSchema } from './infoSheetEvents.js'
 
 /**
@@ -175,5 +176,14 @@ describe('infoSheetResultSchema', () => {
   it('주문 이름 57개를 거부한다', () => {
     const spells = Array.from({ length: 57 }, (_, index) => `주문${index}`)
     expect(infoSheetResultSchema.safeParse({ ...info, spells }).success).toBe(false)
+  })
+})
+
+describe('serverEventSchema (info:result health·info)', () => {
+  it.each([
+    ['health', health],
+    ['info', info],
+  ])('%s 결과 최소형이 info:result 유니온을 통과한다', (_action, event) => {
+    expect(serverEventSchema.safeParse(event).success).toBe(true)
   })
 })
