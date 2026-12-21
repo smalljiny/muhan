@@ -11,6 +11,7 @@
 // - 확정 명령을 보내는 순간 idle이 된다. 서버 거부 때 초안은 되살리지 않는다(OQ4).
 // - 세션 단계·연결 변화에 따른 초기화(`resetComposer`), 별칭 확장·명령 대기열 우회는 훅이 맡는다.
 // 대장간(smithy-forge-commands)은 `forge:composing` 행과 `forge` 갈래를 `board` 행 뒤에 더하고 처리기는 `composerForge.ts`에 둔다.
+// 직업전환(class-change-command)은 시작 행과 `classChange` 갈래를 `forge` 행 뒤에 더하고 처리기는 `composerClassChange.ts`에 둔다.
 
 import type { ClientCommand, ServerEvent } from 'shared/protocol'
 import { mailComposerBranch, startMailComposer, type MailComposerState } from './composerMail.js'
@@ -24,12 +25,18 @@ import {
   startForgeComposer,
   type ForgeComposerState,
 } from './composerForge.js'
+import {
+  classChangeComposerBranch,
+  startClassChangeComposer,
+  type ClassChangeComposerState,
+} from './composerClassChange.js'
 
 export type { MailComposerState } from './composerMail.js'
 export type { BoardComposerState } from './composerBoard.js'
 export type { ForgeComposerState } from './composerForge.js'
+export type { ClassChangeComposerState } from './composerClassChange.js'
 
-export type ComposerState = { readonly kind: 'idle' } | MailComposerState | BoardComposerState | ForgeComposerState
+export type ComposerState = { readonly kind: 'idle' } | MailComposerState | BoardComposerState | ForgeComposerState | ClassChangeComposerState
 
 export type ComposerEffect =
   | { readonly kind: 'send'; readonly command: ClientCommand }
@@ -50,7 +57,7 @@ export interface ComposerBranch<S> {
 }
 
 type ActiveComposerState = Exclude<ComposerState, { kind: 'idle' }>
-type ComposerStartType = 'mail:composing' | 'board:composing' | 'forge:composing'
+type ComposerStartType = 'mail:composing' | 'board:composing' | 'forge:composing' | 'progress:classChangeComposing'
 
 /** 시작 이벤트 → 갈래 시작 상태. */
 export const COMPOSER_START_TABLE: {
@@ -59,6 +66,7 @@ export const COMPOSER_START_TABLE: {
   'mail:composing': (event) => startMailComposer(event.recipient),
   'board:composing': () => startBoardComposer(),
   'forge:composing': (event) => startForgeComposer(event.variant, event.classBarred),
+  'progress:classChangeComposing': () => startClassChangeComposer(),
 }
 
 /** 갈래 종류 → 처리기. */
@@ -70,6 +78,7 @@ export const COMPOSER_BRANCHES: {
   mail: mailComposerBranch,
   board: boardComposerBranch,
   forge: forgeComposerBranch,
+  classChange: classChangeComposerBranch,
 }
 
 const IDLE: ComposerState = { kind: 'idle' }

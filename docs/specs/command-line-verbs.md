@@ -34,6 +34,7 @@
 | `study` (배워·연마) | `global.c:308-309` | `magic1.c:259-342` | 0 | reject `studyMissingTarget` |
 | | | | 1+ (첫 인자만) | 서수 1~99 → `progress:study{target, ordinal?}`, 밖 → reject `studyNotCarried` |
 | `train` (수련) | `global.c:317` | `command7.c:529` | 무시 | `progress:train` |
+| `change_class` (직업전환) — 아홉 동사 밖, #346 | `global.c:375` | `command7.c:1111-1148` | 무시 | `progress:classChangeOpen`. 확인 줄은 composer `classChange` 갈래가 받는다(기준은 [`growth-personal-commands.md`](growth-personal-commands.md)) |
 | `flee` (도망·도) | `global.c:305-306` | `command7.c:19` | 무시 | `combat:flee` |
 | `hide` (숨어·숨겨) | `global.c:292-293` | `command5.c:741-835` | 0 | `world:hide` |
 | | | | 1+ | passthrough |
@@ -139,7 +140,7 @@
 | 배정 | handler (동사) |
 |---|---|
 | #343 물건 명령 | `trade`(교환) |
-| #346 성장·개인 설정 | `buy_states`(향상), `change_class`(직업전환), `set_title`(칭호), `clear_title`(칭호삭제), `description`(묘사), `memo`(메모) |
+| #346 성장·개인 설정 | `buy_states`(향상), `set_title`(칭호), `clear_title`(칭호삭제), `description`(묘사), `memo`(메모) |
 | #347 안내·공동체 | `talk`(대화), `vote`(투표), `welcome`(환영), `help`(도움말·?), `pfinger`(사용자정보) |
 | #37 E7 — post-office-mail | `postsend`(편지보내기), `postread`(편지받기), `postdelete`(편지삭제) |
 | #37 E7 — family-marriage-follow | `family`·`out_family`·`fm_out`·`family_talk`·`family_who`·`family_member`·`family_news`·`list_family`·`boss_family`(패거리 계열·가입허가), `call_war`(선전포고), `marriage`(결혼), `divorce`(이혼), `invite`(초대), `m_send`(사랑말), `follow`(따라), `lose`(내보내), `group`(그룹·무리), `gtalk`(그룹말·무리말·=) |

@@ -164,13 +164,181 @@ item:renameObserved { actor } · item:rememberObserved { actor }        // 같�
 | 관찰자 | 본인 제외, 투명 행위자를 못 보는 관찰자 건너뜀, 이름 미해석 생략, 전송 격리. 은신 행위자도 통지한다 | 원본 `broadcast_rom`은 은신을 보지 않는다 |
 | composer | 쓰지 않는다 | 두 명령 모두 한 줄 입력이다 |
 
+## 직업전환
+
+수련장(RTRAIN) 방에서 그 방의 직업으로 바꾸고 경험치 100,000을 빼며, 줄어든 경험치에 맞게 레벨을 내린다(원본 `change_class` `command7.c:1111-1148`, 확정 `chg_class_main` `:1149-1174`, 예/아니오 대화 `change_class_ok` `:1175-1196`). 바뀌는 필드(`class`·`experience`·`level`·`stats`·`hpCurrent`·`mpCurrent`·`upDmg`)는 모두 캐릭터 스키마에 있어 저장 스키마를 바꾸지 않는다. 원본의 줄 입력 확인(PREADI)은 우편·게시판·대장간과 같은 composer 갈래가 맡고, 서버는 대화 상태 없이 확정 명령 때 게이트를 다시 본다.
+
+### 구성 요소
+
+| 구성 요소 | 위치 |
+|---|---|
+| 명령 스키마 `classChangeOpenCommandSchema`·`classChangeCommandSchema`, 원문 문구 표 `CLASS_CHANGE_TEXT` | `packages/shared/src/protocol/classChangeCommands.ts` |
+| 이벤트 스키마 `classChangeComposingEventSchema`·`classChangedEventSchema` | `packages/shared/src/protocol/classChangeEvents.ts` |
+| 순수 판정·적용 `CLASS_CHANGE_EXP_COST`(100,000)·`CLASS_CHANGE_MAX_CLASS`(8), `trainingRoomClass`, `judgeClassChange`, `applyClassChange` | `packages/server/src/progression/classChange.ts` |
+| 핸들러 `createClassChangeHandler`·`ClassChangeHandlerDeps` — 두 타입을 한 팩토리가 가른다 | `packages/server/src/ws/handlers/classChange.ts` |
+| 등록 | `router.ts`의 `classChange?` 묶음(있을 때만 두 타입 등록), `commandRegistryDeps.ts`의 `classChange: wiring.trainDeps` 1줄(연마 deps를 참조 그대로) |
+| 입력란 | `interpretCoreVerbCommand.ts`의 `'change_class'` 갈래, `interpretCommandLine.ts` `HANDLERS` 1행 |
+| composer 갈래 `classChangeComposerBranch`·`startClassChangeComposer` | `packages/client/src/commandLine/composerClassChange.ts`, 표 등록은 `composer.ts` |
+| 표시 `describeClassChangeEvent` | `packages/client/src/components/describeClassChangeEvent.ts` |
+
+### 원본 판정 표
+
+진입(`change_class`)
+
+| # | 원본 | 판정·동작 | 원문 / 포트 |
+|---|---|---|---|
+| C1 | command7.c:1119-1124 | 실명(PBLIND) — 수련장 판정보다 먼저 | "당신은 눈이 멀어 직업전환을 할 수 없습니다!" |
+| C2 | command7.c:1125-1128 | 방에 RTRAIN(3) 없음 | "이 곳은 수련장이 아닙니다!" |
+| C3 | command7.c:1129-1133 | 새 직업 = 방 비트 RTRAIN+1·+2·+3을 MSB부터 읽은 값 + 1(늘 1~8) | `trainingRoomClass` |
+| C4 | command7.c:1134-1137 | 직업이 8 초과(무적 9·초인 10·운영자 11·관리자 12) — 같은 직업 판정보다 먼저 | "당신은 직업전환을 할 수 없는 직업을 갖고 있습니다." |
+| C5 | command7.c:1138-1141 | 새 직업 == 지금 직업 — 경험치 판정보다 먼저 | "직업전환을 하려면 자신이 수련하는곳에서는 할 수 없습니다." |
+| C6 | command7.c:1142-1145 | 경험치 100,000 미만 | "직업전환을 하려면 경험치 10만이 필요합니다." |
+| C7 | command7.c:1146 → :1181-1187 | 통과하면 질문 두 줄을 내고 PREADI를 켠다 | C6 문구(첫 줄) + "정말로 직업전환을 하시겠습니까?(예/아니오)" |
+
+확인·확정(`change_class_ok`·`chg_class_main`)
+
+| # | 원본 | 판정·동작 | 원문 / 포트 |
+|---|---|---|---|
+| K1 | command7.c:1190 | 줄이 `예`로 **시작**하면 확정(`strncmp(str,"예",2)`) — `예스`·`예아니오`도 확정, 앞 공백·빈 줄은 취소 | composer `line.startsWith('예')` |
+| K2 | command7.c:1193-1194 | 취소 | "직업전환이 되지 않았습니다" (마침표 없음) |
+| K3 | command7.c:1158-1162 | 새 직업을 **지금 방**의 비트로 다시 계산(원본은 게이트를 다시 보지 않는다) | 서버가 확정 때 지금 방에서 계산, 게이트도 다시 본다 |
+| K4 | command7.c:1163 | `experience -= 100000`(하한 없음) | `applyClassChange` |
+| K5 | command7.c:1164 | `class = new_class` | 〃 |
+| K6 | command7.c:1165-1167 | `exp_to_lev(experience)`보다 높은 동안 `down_level` — 직업을 바꾼 **뒤** 내리므로 새 직업의 `class_stats`·`level_cycle`을 쓴다 | `expToLevel`·`downLevel` 반복 |
+| K7 | command7.c:1168 | 본인 | "당신의 직업이 전환되었습니다." |
+| K8 | command7.c:1169-1172 | PFAMIL이면 패거리 명단 갱신(`edit_member`) | 패거리 미이식이라 생략(§후속 자리) |
+
+- 레벨·금화·성향·은신·전투·대기 검사가 없고 은신을 풀지 않는다. 방 관찰자 통지·전 서버 공지도 없다. 금화를 쓰지 않는다.
+- 강등(`down_level`, `player.c:820-848`)은 레벨당 `level--`, PUPDMG(잠력격발)를 끄고(`player.c:826-831`), 강등 전 레벨이 4의 배수면 `level_cycle[새 직업]`의 능력치 하나를 1 뺀다(`player.c:838-846`). 포트 `downLevel`이 같은 규칙이고 현재 체력·도력은 새 최대치로 클램프한다(풀회복이 아니다).
+
+### 수련장 실데이터
+
+`data/world/rooms.json` 2341방 중 RTRAIN 방은 8개이고 직업 1~8이 한 번씩 나온다. `packages/server/src/progression/classChange.realData.test.ts`가 고정한다.
+
+| 방 | 이름 | 직업 |
+|---|---|---|
+| 1019 | 자객객잔 | 1 자객 |
+| 1015 | 국술관 | 2 권법가 |
+| 1036 | 영불사 | 3 불제자 |
+| 1017 | 검무관 | 4 검사 |
+| 1034 | 도선관 | 5 도술사 |
+| 1053 | 연무관 | 6 무사 |
+| 1038 | 포도청 | 7 포졸 |
+| 1055 | 도귀당 | 8 도둑 |
+
+경험치 곡선에서 100,000은 레벨 37 문턱이다. 경험치 100,000인 레벨 37 캐릭터는 전환 뒤 경험치 0·**레벨 1**, 120,000이면 25, 200,000이면 37, 1,000,000인 레벨 62는 61, 5,000,000인 레벨 90은 90(변화 없음)이다.
+
+### 순수 규칙 — `progression/classChange.ts`
+
+```text
+trainingRoomClass(room)              // C3. RTRAIN 여부는 보지 않는다(확정 때 원본이 다시 보지 않는다)
+judgeClassChange(char, room, flags)  // C1 → C2 → (C3) → C4 → C5 → C6.
+  → { ok: false, reason: 'blind' | 'not-training-room' | 'class-locked' | 'same-class' | 'insufficient-exp' }
+  | { ok: true, newClass }
+applyClassChange(char, newClass, now)  // K4·K5, K6 강등 루프, 마무리 클램프
+```
+
+- `judgeClassChange`는 입력을 바꾸지 않고 `applyClassChange`는 새 `Character`를 돌려준다. 마킹·register는 핸들러가 한다. `flags`는 호출자가 `composeCharacterFlags`로 합성한 hex이고 PBLIND만 읽는다.
+- 강등 루프는 `level > expToLevel(experience)`에서만 돌아 `downLevel`의 전제(`level >= 2`)를 늘 만족한다.
+- 마무리로 `hpCurrent`·`mpCurrent`를 새 직업의 유효 최대치로 클램프한다(올리지 않는다). 강등이 없어도 최대치가 새 직업 식으로 바뀌기 때문이다. 활성 잠력격발이 남아 있으면 유효 최대치(+100) 기준이라 보너스를 지우지 않는다.
+- `trainingRoomClass`는 `train.ts`의 수련 직업 비트 해석과 같은 사상이다. `train.ts`는 고치지 않고 property 테스트가 같음을 고정한다.
+
+### 와이어
+
+```text
+progress:classChangeOpen { id? }   // 진입 판정 C1~C6, 통과하면 progress:classChangeComposing
+progress:classChange     { id? }   // 확정 — 게이트를 지금 방에서 다시 본 뒤 적용
+progress:classChangeComposing {} · progress:classChanged {}   // 본인 상태 이벤트(correlationId 없음)
+```
+
+- 두 명령 모두 인자가 없다. 새 직업은 서버가 정한다 — 직업을 받으면 조작 프레임으로 다른 직업을 고를 수 있다.
+- 거부는 `error{rule_rejected, 원문, correlationId: id}` 1건이고 상태를 바꾸지 않는다. 확정 성공 응답 순서는 `progress:classChanged` → `character:stats`다. 직업 값은 싣지 않는다(클라이언트에 직업 라이브 상태가 없다).
+- 클라이언트 분류: `CLEARS_TRANSIENT_ERROR`는 두 이벤트 true, `COMBAT_LOG_TYPES`는 둘 다 false다.
+- 판별 union variant를 더해 프로토콜 번호를 올렸다. 번호는 [`transport-protocol.md`](transport-protocol.md)가 소유한다.
+
+### 서버 흐름
+
+deps `ClassChangeHandlerDeps`는 `liveRegistry`·`resolveRoom`·`combatRegistry`·`markCharacterDirty`·`now`이고 연마 deps에서 `announce`만 뺀 모양이다. 난수·은신 해제·방 송신·대기 저장소는 없다.
+
+| 단계 | 동작 | 원본 |
+|---|---|---|
+| 0 | `now` 1회 → 라이브 조회·방 해석(없으면 `error{internal}`) | — |
+| 1 | 입력 = 등록 전투상태가 있으면 `applyVitals(live.character, 등록 상태)`, 없으면 `live.character`. 플래그 = `composeCharacterFlags(입력, now)` | — |
+| 2 | `judgeClassChange` 거부 → `error{rule_rejected, 원문}` 1건 | :1119-1145 |
+| 3(열기) | 통과 → `progress:classChangeComposing` 1건. 상태·마킹 불변 | :1146·:1181-1187 |
+| 3(확정) | `applyClassChange(입력, newClass, now)` — 새 직업은 지금 방에서 다시 계산 | :1158-1167 |
+| 4(확정) | `commitRefreshedCharacter(deps, live, 결과, now)` — (등록 전투상태가 있을 때) 재조립(던지면 라우터가 `error{internal}`로 격리, 문서·전투상태 불변) → hp·mp 동기 → register → `markCharacterDirty` 1회 | — |
+| 5(확정) | 본인 `[progress:classChanged, characterStatsEvent(결과, now)]` | :1168 |
+
+착용 물건은 그대로 둔다(착용 직업 제한은 착용 시점에만 본다). 주문 지식·계열 숙련·자기 강화 기술 상태·일일 카운터·금화·성향은 바꾸지 않는다. 명중표·최대치가 직업에서 파생되므로 전투상태 재조립이 필요하다. 마킹은 캐릭터 문서 1회라 [`save-policy.md`](save-policy.md) 마킹 순서 표에 따로 행을 두지 않는다(연마와 같다).
+
+### 입력란·composer·표시
+
+**입력란** — `interpretCoreVerbCommand('change_class', parsed)`가 인자와 무관하게 `progress:classChangeOpen`을 보낸다(원본이 `cmnd`를 읽지 않는다). 로컬 거부가 없다. `HANDLERS` 행은 `['train', …]` 바로 뒤다.
+
+**composer `classChange` 갈래** — 상태 `{kind: 'classChange'}` 하나(단계 없음).
+
+| 상태 | 입력 | effect | 다음 |
+|---|---|---|---|
+| idle | `progress:classChangeComposing` 수신 | — | `classChange` |
+| `classChange` | `예`로 시작 | send `progress:classChange{}` | idle |
+| `classChange` | 그 밖(빈 줄, 앞 공백 뒤 `예` 포함) | notice "직업전환이 되지 않았습니다" | idle |
+
+자리표시는 `": "`(원본 프롬프트 끝), hint는 `''`다 — 질문 두 줄은 `progress:classChangeComposing` 이벤트 로그 행에 한 번 나온다. 새 시작 이벤트가 진행 중 갈래를 덮고 연결·세션이 바뀌면 idle로 돌아가는 규칙은 `useComposer` 공통이다([`mail.md`](mail.md) §composer 계약).
+
+**표시** — 원문의 앞뒤 줄바꿈과 프롬프트 끝 `": "`는 버리고 두 줄은 공백 하나로 잇는다. `progress:classChangeComposing`은 "직업전환을 하려면 경험치 10만이 필요합니다. 정말로 직업전환을 하시겠습니까?(예/아니오)", `progress:classChanged`는 "당신의 직업이 전환되었습니다."다. 거부 원문 5개·질문·취소·성공 문구의 단일 출처는 `CLASS_CHANGE_TEXT`이고, 서버 거부 사유 → 문구 사상은 `Record`로 빠짐없이 강제한다. 원본의 빨간색(ANSI)은 옮기지 않는다.
+
+### 원본과의 알려진 차이
+
+| 차이 | 원본 | 포트 |
+|---|---|---|
+| 확정 때 게이트 | 다시 보지 않는다. 대화 중 소환 등으로 수련장 밖에 있으면 직업 1(자객)이 되고, 경험치가 줄었으면 음수가 된다 | C1~C6을 지금 방·문서로 다시 보고 거부한다. 새 직업은 원본처럼 지금 방에서 계산한다 |
+| 대화 중 다른 행동 | PREADI 동안 명령을 받지 않는다 | 입력란은 composer가 잡지만 행동 막대·방 패널 버튼은 composer를 거치지 않는다(대장간과 같다) |
+| 최대 체력·도력 | 저장값. 강등 때 새 직업 증가분을 빼고, 강등이 없으면 옛 직업 최대치가 다음 레벨업까지 남는다 | `class`·`level` 닫힌 식이라 그 자리에서 새 직업 식이 된다. 원본도 다음 레벨업에서 같은 식으로 맞추므로 도착점이 같다 |
+| 강등 회복 | `down_level`이 체력·도력을 최대치로 채운다 | `downLevel`은 새 최대치로 클램프만 한다. 강등이 없어도 새 최대치로 클램프한다 |
+| 미뤄진 강등 | 사망이 `down_level`로 레벨을 맞춰 두므로 `level == exp_to_lev(exp)` | 사망이 레벨을 유지해 `expToLevel(exp) = level-1`일 수 있다. 전환이 원본 식(`while level > n`)을 그대로 써 그 1레벨도 함께 내려간다 |
+| 패거리 명단 | PFAMIL이면 `edit_member`로 직업 갱신 | 패거리 미이식이라 생략 |
+| 확인 질문 줄 | 두 줄 + 프롬프트 `": "` | 이벤트 로그 한 행(두 문장을 공백으로 잇고 `": "`는 입력란 자리표시) |
+| 색 | 실명 거부가 빨간색 | 색 없음 |
+
+### 결정
+
+| 항목 | 결정 | 근거 |
+|---|---|---|
+| 스키마 | 캐릭터 저장 스키마를 바꾸지 않는다 | 바뀌는 필드가 모두 기존 필드이고 `class`는 `z.int()`다 |
+| 최대치 | 원본의 저장 `hpmax` 증감을 재현하지 않고 닫힌 식이 새 직업 기준으로 바로 계산한다 | 포트는 최대치를 저장하지 않는다. 재현하려면 최대치 저장 필드가 필요하다 |
+| 강등 | 직업을 먼저 바꾸고 `expToLevel`보다 높은 동안 `downLevel`을 반복한다 | 원본 K5·K6 순서라 능력치 감소가 새 직업 `level_cycle`을 쓴다 |
+| 현재 체력·도력 | 강등의 클램프 뒤 새 유효 최대치로 한 번 더 클램프, 올리지 않는다 | 포트 레벨 변화의 공통 규칙(재생이 채운다). 활성 잠력격발은 보너스를 지우지 않는다 |
+| 확인 대화 | composer 갈래가 `예` 확인을 받고 서버는 대화 상태가 없다. 확인 인자 방식은 쓰지 않는다 | 포트의 PREADI 대응이 composer다. 경험치가 모자란 사람에게 질문 전에 거부하는 순서(C6 → C7)를 지키려면 진입 명령이 따로 있어야 한다 |
+| 확정 재검사 | 확정이 C1·C2·C4·C5·C6을 지금 상태로 다시 본다 | 행동 막대로 대화 중 이동할 수 있고 조작 프레임도 막아야 한다 |
+| 새 직업 결정 | 확정 명령에 직업을 싣지 않고 서버가 지금 방에서 정한다 | 원본도 확정 때 방에서 다시 계산한다(:1158-1162) |
+| 영속·라이브 | `commitRefreshedCharacter` — 재조립 → register → `markCharacterDirty` 1회 | 연마와 같은 캐릭터 한 문서 경로 |
+| deps | 연마 deps를 참조 그대로 싣는다 | 같은 원재료다. 새 조립 파일이 필요 없다 |
+| 착용 물건 | 그대로 둔다. 다시 검사하거나 벗기지 않는다 | 원본이 검사하지 않고 포트도 착용 시점에만 본다 |
+| 와이어 파일 | 명령·이벤트를 새 파일 두 개에 둔다 | `commands.ts`·`events.ts`가 800줄 상한에 가깝다 |
+| 확인 판정·문구 | `line.startsWith('예')`, 취소 문구의 마침표 없음·"수련하는곳에서는" 띄어쓰기 등 원문 그대로 | 완료 기준이 원본 판정·문구다 |
+| 패거리 명단 | 옮기지 않는다 | 패거리가 이식되지 않았다(§후속 자리) |
+
+### 테스트 위치
+
+| 파일 | 고정하는 것 |
+|---|---|
+| `packages/shared/src/protocol/classChangeCommands.test.ts`·`classChangeEvents.test.ts` | strict 형태, 여분 키 거부, 원문 문구 |
+| `packages/server/src/progression/classChange.test.ts`·`.property.test.ts`·`.realData.test.ts` | 원본 줄 번호 대조 표(C1~C6·K4~K6), 경계, 적용 불변식(property), 수련 비트 해석과 같음, RTRAIN 8방 |
+| `packages/server/src/ws/handlers/classChange.test.ts`·`.property.test.ts`·`.markOrder.test.ts` | 판정 순서·응답·재검사, 거부면 register·마킹 0회(property), 재조립 → register → 마킹 1회 순서 |
+| `packages/server/src/ws/router.classChange.test.ts` | 묶음이 있을 때만 두 타입 등록 |
+| `packages/server/src/ws/classChangeLiveWorld.integration.test.ts` | 실소켓: 열기 → 확정 → 같은 세션 반영 → 저장·재접속, 같은 직업 거부, 열지 않은 확정의 게이트 |
+| `packages/client/src/commandLine/interpretCoreVerbCommand.test.ts`·`interpretCommandLine.changeClass.property.test.ts` | `직업전환` → 열기 명령, 인자 무시 |
+| `packages/client/src/commandLine/composerClassChange.test.ts`·`.property.test.ts`·`composer.test.ts` | `예` 시작 확정·취소, 표 구조 |
+| `packages/client/src/components/describeClassChangeEvent.test.ts` | 두 문구 원문 |
+
 ## 후속 자리
 
 #346의 나머지 동사는 아래 갈래로 나눠 후속 토픽이 이 문서에 절을 더한다.
 
 | 순서 권장 | 토픽(안) | 동사 | 먼저 정할 점 |
 |---|---|---|---|
-| 2 | `class-change-command` | 직업전환 | ① 원본은 `hpmax`를 저장값으로 두고 레벨마다 깎지만 포트 최대치는 class·level 닫힌 식이라 직업이 바뀌면 새 직업 식으로 다시 계산된다 — 받아들일지. ② 수련장 직업 비트 해석(`command7.c:1131-1135`)을 `progression/train.ts`와 같은 헬퍼로 쓸지. ③ 예/아니오 확인을 composer 갈래로 옮기고 확정 명령에서 게이트(실명·수련장·직업·경험치 10만)를 다시 볼지. ④ 패거리 명단 갱신(PFAMIL)은 패거리 미이식이라 생략할지 |
+| 2 | `class-change-command` | 직업전환 | 이식됨 — [§직업전환](#직업전환)이 기준이다 |
 | 3 | `title-description-commands` | 칭호, 칭호삭제, 묘사 | ① 캐릭터 선택 필드 `title`·`description`(키 부재 = 없음)으로 두고 `schemaVersion`을 올리지 않을지. ② 칭호 색 코드(`alias.c:373-447`)를 색으로 그릴지 지울지, 누구 목록의 35바이트 절단. ③ 길이: 칭호 78바이트(`alias.c:336`), 묘사는 동사 포함 31바이트(`command12.c:487`)에 끝 공백 하나. ④ 저장 스키마는 길이·구조만, 금지 문자는 와이어 단계에서. ⑤ 칭호 표시 필드를 누구·사용자검색·건강·정보 이벤트에 더하는 와이어 변경 |
 | 4 | `player-memo-notes` | 메모 | ① 받는 사람이 접속 중이 아니어도 쌓이므로 우편처럼 새 컬렉션에 즉시 단일 문서 쓰기로 둘지. ② 받는 사람 존재 판정을 캐릭터 저장소 이름 조회로. ③ 다음 입장 때 한 번 보이고 지우기(`player.c:243-248`) — 입장 흐름 어디서 보낼지. ④ 같은 파일의 접속 시도 기록(`misc.c:603-630`)은 이식하지 않을지. ⑤ 80바이트 상한(`command12.c:110`)과 시각 머리줄 |
 | 5 | `caretaker-stat-boost` | 향상 | ① 최대 체력·도력 영구 가산을 담을 필드 — 선택 필드로 두고 `computeHpMax`·`computeMpMax` 소비처가 더하게 할지, `schemaVersion`을 올려 backfill할지(범위가 가장 크다). ② 능력치 상한 44와 무작위 체력 4/도력 3. ③ 주사위 4·4·4(`command11.c:1100-1102`). ④ 전 서버 공지(`:1103`)를 `chat:notice` 새 kind로 |
@@ -178,6 +346,7 @@ item:renameObserved { actor } · item:rememberObserved { actor }        // 같�
 - 향상과 칭호·묘사는 둘 다 `packages/shared/src/schema/character.ts`에 필드를 더하므로 동시에 진행하지 않거나 삽입 자리를 미리 나눈다. 직업전환·메모는 캐릭터 스키마를 바꾸지 않는다.
 - **ONAMED 소비처**: 원본에서 ONAMED를 읽는 곳은 `교환`(`trade`, `command10.c:709-712` "교역할 수 있는 물건이 아닙니다.")뿐이다. 교환은 아직 포트에 없다(#343 남는 passthrough). 교환을 이식할 때 ONAMED 물건 거부를 넣는다.
 - 초인의 돌 생성(`update_moonstone`, `update.c:728-748`)과 이름 정렬 재삽입, DM 투명 `(*)` 표지는 범위 밖이다.
+- **패거리 명단(직업전환 K8)**: 직업전환은 원본의 패거리 명단 갱신(`edit_member`, `command7.c:1169-1172`)을 옮기지 않았다. 패거리 토픽(family-marriage-follow)이 명단을 만들 때 직업을 라이브 문서에서 읽으면 따로 갱신할 필요가 없다.
 
 ## 테스트 위치
 

@@ -22,6 +22,7 @@
 // (command2.c:1193)은 원본 함수가 cmnd 인자를 읽지 않으므로 인자를 버리고 행동 막대 버튼과 같은 명령을 보낸다.
 // 로컬 거부는 없다. 숨어·숨겨(D8)는 인자가 없을 때만(원본 num == 1, command5.c:765) world:hide이고, 인자가
 // 있으면 원본의 방 바닥 물건 숨기기(:799-832)인데 이식되지 않아 passthrough로 둔다.
+// 직업전환(command7.c:1111)도 cmnd 인자를 읽지 않아 progress:classChangeOpen을 보낸다(확인은 composer).
 
 import { toArgNameForm, truncateTarget } from './argForms.js'
 import type { ParsedCommandLine } from './tokenizeCommandLine.js'
@@ -29,7 +30,7 @@ import { command, reject, type CommandLineInterpretation } from './types.js'
 
 /** 이 모듈이 맡는 오라클 함수 이름(oracleVerbTable handler 값). */
 export type CoreVerbHandler =
-  'attack' | 'cast' | 'study' | 'train' | 'flee' | 'hide' | 'up_dmg' | 'inventory'
+  'attack' | 'cast' | 'study' | 'train' | 'flee' | 'hide' | 'up_dmg' | 'inventory' | 'change_class'
 
 /** 클라이언트에서 끝나는 거부의 원문(앞뒤 `\n`만 뺀다). */
 export const CORE_VERB_LOCAL_REJECT = {
@@ -90,6 +91,8 @@ export function interpretCoreVerbCommand(
       return interpretStudy(parsed)
     case 'train':
       return command({ type: 'progress:train' })
+    case 'change_class':
+      return command({ type: 'progress:classChangeOpen' })
     case 'flee':
       return command({ type: 'combat:flee' })
     case 'hide':

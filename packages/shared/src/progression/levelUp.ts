@@ -43,8 +43,8 @@ export function upLevel(char: Character): Character {
  *
  * **Precondition: `char.level >= 2`.** 원본 down_level과 동일하게 level에 floor를 두지 않는다 —
  * level 1 입력은 level 0을 산출해 `characterSchema.level.min(1)`을 위반한다. 소비자가 level>=2를
- * 보장한다(clampVital의 음수 미방어와 동일한 소비자-책임 관례). 이 토픽에는 런타임 소비자가
- * 없고(D7 death는 down_level 미호출·레벨 유지, chg_class_main은 Non-goal) inverse-property
+ * 보장한다(clampVital의 음수 미방어와 동일한 소비자-책임 관례). 런타임 소비자는 직업전환 강등 루프뿐이고
+ * (level > 목표 >= 1에서만 돈다, 사망은 레벨 유지) 그 밖에는 단위 테스트의 inverse-property
  * 페어링으로만 소비되며, upLevel이 항상 level>=2를 방출하므로 그 경로에선 위반이 없다.
  *
  * **잠력격발 해제(D14)**: 원본 `player.c:826-831`은 PUPDMG가 켜져 있으면 끄고 최대치·주사위
@@ -52,8 +52,8 @@ export function upLevel(char: Character): Character {
  * 만든다(메시지 없음, 재사용 대기 유지). 효과 보너스는 투영이라 따로 되돌릴 것이 없고, 이어지는
  * `resync`가 hp·mp를 기본 최대치로 클램프한다. 정리 전 만료값(`until < now`)·`until: null`·null·키
  * 부재는 해제하지 않고 그대로 둔다(정리는 만료 정리 루틴 몫).
- * **현재 프로덕션 호출처는 0건이다** — 사망은 레벨을 유지하고 전직은 이식되지 않았다. 단위 테스트로만
- * 고정하며, 호출처가 생기면(전직 등) 별도 작업 없이 원본과 맞는다.
+ * **프로덕션 호출처는 직업전환이다** — `applyClassChange`(server/src/progression/classChange.ts)가
+ * 직업을 바꾼 뒤 `expToLevel` 아래로 반복 호출해 새 직업 `level_cycle`로 내린다. 사망은 레벨을 유지한다.
  */
 export function downLevel(char: Character, now: number): Character {
   const newLevel = char.level - 1

@@ -51,6 +51,7 @@ import {
 } from './movementEvents.js'
 import * as accountEvents from './accountEvents.js'
 import * as skillEvents from './skillEvents.js'
+import * as classChangeEvents from './classChangeEvents.js'
 import * as aliasEvents from './aliasEvents.js'
 import * as mailEvents from './mailEvents.js'
 import * as boardEvents from './boardEvents.js'
@@ -734,6 +735,9 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   boardEvents.boardArticleEventSchema,
   boardEvents.boardDeletedEventSchema,
   boardEvents.boardObservedEventSchema,
+  // 직업전환 확인 허락·결과(class-change-command §3.2) — 응답 순서는 classChangeEvents.ts 머리말이 담당한다.
+  classChangeEvents.classChangeComposingEventSchema,
+  classChangeEvents.classChangedEventSchema,
 ])
 
 export type ErrorCode = z.infer<typeof errorCodeSchema>

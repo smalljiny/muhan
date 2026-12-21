@@ -111,6 +111,7 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['cast', (parsed) => interpretCoreVerbCommand('cast', parsed)],
   ['study', (parsed) => interpretCoreVerbCommand('study', parsed)],
   ['train', (parsed) => interpretCoreVerbCommand('train', parsed)],
+  ['change_class', (parsed) => interpretCoreVerbCommand('change_class', parsed)],
   ['flee', (parsed) => interpretCoreVerbCommand('flee', parsed)],
   ['hide', (parsed) => interpretCoreVerbCommand('hide', parsed)],
   ['search', (parsed) => interpretSearchTrackCommand('search', parsed)],

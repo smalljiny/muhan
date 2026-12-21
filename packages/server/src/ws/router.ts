@@ -4,6 +4,7 @@ import { createChatHandler, noActorFlags } from './handlers/chat.js'
 import { createMoveHandler, type MoveHandlerDeps } from './handlers/move.js'
 import { createGoHandler } from './handlers/go.js'
 import { createTrainHandler, type TrainHandlerDeps } from './handlers/train.js'
+import { createClassChangeHandler, type ClassChangeHandlerDeps } from './handlers/classChange.js'
 import { createStudyHandler, type StudyHandlerDeps } from './handlers/study.js'
 import { createTeachHandler } from './handlers/teach.js'
 import type { TeachHandlerDeps } from './teachDeps.js'
@@ -150,6 +151,8 @@ export interface GameCommandDeps {
   readonly social?: SocialChatDeps
   readonly move?: MoveHandlerDeps
   readonly train?: TrainHandlerDeps
+  /** 직업전환 명령 묶음(#346) — 열기·확정(progress:classChangeOpen·progress:classChange)이 한 핸들러를 쓴다. */
+  readonly classChange?: ClassChangeHandlerDeps
   readonly study?: StudyHandlerDeps
   /** 전수 명령 묶음 — 같은 방 사람에게 주문을 전수한다(progress:teach). 시전 deps의 부분집합이다. */
   readonly teach?: TeachHandlerDeps
@@ -260,6 +263,11 @@ export function createCommandRegistry(
   }
   if (deps?.train !== undefined) {
     registry.set('progress:train', createTrainHandler(deps.train))
+  }
+  if (deps?.classChange !== undefined) {
+    const classChange = createClassChangeHandler(deps.classChange)
+    registry.set('progress:classChangeOpen', classChange)
+    registry.set('progress:classChange', classChange)
   }
   if (deps?.study !== undefined) {
     registry.set('progress:study', createStudyHandler(deps.study))

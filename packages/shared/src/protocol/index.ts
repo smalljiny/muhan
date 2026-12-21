@@ -373,3 +373,16 @@ export {
   boardObservedEventSchema,
   type BoardEntryView,
 } from './boardEvents.js'
+export {
+  CLASS_CHANGE_TEXT,
+  classChangeOpenCommandSchema,
+  classChangeCommandSchema,
+  type ClassChangeOpenCommand,
+  type ClassChangeCommand,
+} from './classChangeCommands.js'
+export {
+  classChangeComposingEventSchema,
+  classChangedEventSchema,
+  type ClassChangeComposingEvent,
+  type ClassChangedEvent,
+} from './classChangeEvents.js'
