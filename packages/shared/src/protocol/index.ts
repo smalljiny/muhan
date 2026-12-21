@@ -184,6 +184,8 @@ export {
   type ItemIncineratedEvent,
   type ItemIncinerateObservedEvent,
 } from './incinerateEvents.js'
+export { appraiseTraitSchema, appraiseResultSchema } from './appraiseEvents.js'
+export type { AppraiseTrait, AppraiseResult } from './appraiseEvents.js'
 export {
   serverEventSchema,
   errorCodeSchema,

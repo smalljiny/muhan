@@ -405,6 +405,8 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   // target(빈 문자열 허용 — 서버가 "누구를 검색하시려구요?"로 거부, 상한은 캐릭터 이름 상한)만 싣는다.
   z.discriminatedUnion('action', [
     z.strictObject({ action: z.literal('compare'), ...infoTargetShape }),
+    // 감정(item-burn-appraise 스펙 §3.2) — 빈 target 허용(서버가 원문으로 거부).
+    z.strictObject({ action: z.literal('appraise'), ...infoTargetShape }),
     z.strictObject({ action: z.literal('status'), ...infoTargetShape }),
     // 봐(info-look-target 스펙 §3.3) — 빈 target은 인자 없는 봐(현재 방)다.
     z.strictObject({ action: z.literal('look'), ...infoTargetShape }),

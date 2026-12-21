@@ -162,37 +162,38 @@
 
 ## Story List
 
-### [ ] Story 1: 태워 와이어 스키마와 프로토콜 버전 상향
+### [x] Story 1: 태워 와이어 스키마와 프로토콜 버전 상향
 - **Type**: tdd
 - **Goal**: `item:incinerate` 명령과 `item:incinerated`·`item:incinerateObserved` 이벤트를 새 파일에 정의해 union·배럴에 등록하고, `PROTOCOL_VERSION`을 BASE_V + 1로 올리며, 클라이언트 이벤트 분류 표 두 곳을 같은 커밋에서 갱신한다.
 - **Tasks**:
-  - [ ] T1.1 — Record line baseline B for shared files into line-baseline.txt
+  - [x] T1.1 — Record line baseline B for shared files into line-baseline.txt
     - P-2의 기록 명령을 실행한다. 이후 모든 Story가 이 파일을 쓴다.
-  - [ ] T1.2 — Write failing wire tests in incinerateWire.test.ts
+  - [x] T1.2 — Write failing wire tests in incinerateWire.test.ts
     - 새 `packages/shared/src/protocol/incinerateWire.test.ts`(< 400, `giveWire.test.ts` 모양): `target` 빈 문자열·33자 거부, 32자 통과, `ordinal` 0·100 거부·1·99 통과, 알 수 없는 키 거부(strict), `clientCommandSchema`·`serverEventSchema` 소속, 두 이벤트의 `itemName` 빈 문자열 거부·`jackpot` boolean 필수, `actor`가 `occupantRefShape` strict.
-  - [ ] T1.3 — Add itemIncinerateCommandSchema in incinerateCommands.ts
+  - [x] T1.3 — Add itemIncinerateCommandSchema in incinerateCommands.ts
     - 새 `packages/shared/src/protocol/incinerateCommands.ts`(< 40): `z.strictObject({ type: z.literal('item:incinerate'), ...targetOrdinalPayloadSchema.shape, id: z.string().optional() })`. 머리말에 지목 규칙(이름 접두·서수 1..99, 전체·id 지목 없음).
-  - [ ] T1.4 — Add incinerate event schemas in incinerateEvents.ts
+  - [x] T1.4 — Add incinerate event schemas in incinerateEvents.ts
     - 새 `packages/shared/src/protocol/incinerateEvents.ts`(< 70): 스펙 §3.2 그대로. 머리말에 응답 순서(`inventory:removed` → `item:incinerated` → `character:stats`, 관찰자 `item:incinerateObserved`)와 correlationId 없음.
-  - [ ] T1.5 — Register incinerate schemas in commands.ts, events.ts, index.ts
+  - [x] T1.5 — Register incinerate schemas in commands.ts, events.ts, index.ts
     - `commands.ts`: `import * as boardCommands from './boardCommands.js'` 바로 뒤 import 1줄, `type: z.literal('item:dropGold')` 블록 `}),` 바로 뒤 주석 1줄 + variant 1줄(+3).
     - `events.ts`: `} from './equipEvents.js'` 바로 뒤 import 1줄, `serverEventSchema` 안 `itemBurnedEventSchema,` 바로 뒤 주석 1줄 + 2줄(+4).
     - `index.ts`: `export { itemUseVerbSchema, type ItemUseVerb } from './inventoryItemView.js'` 바로 뒤에 incinerate export 블록 1개(스키마 3개와 추론 타입).
-  - [ ] T1.6 — Bump PROTOCOL_VERSION to BASE_V + 1 with history comment
+  - [x] T1.6 — Bump PROTOCOL_VERSION to BASE_V + 1 with history comment
     - `version.ts`: 이력 주석 끝에 이 토픽 항목(명령·이벤트 이름, 판별 union variant 추가로 구버전 거부, 병합 직전 develop 값 + 1, 앞서면 다시 매김 D14)과 상수 줄 수정. `version.test.ts`(제목·단언)·`index.test.ts`(단언) 숫자 수정.
-  - [ ] T1.7 — Add incinerate rows to errorLifetime and combatLogFilter tables
+  - [x] T1.7 — Add incinerate rows to errorLifetime and combatLogFilter tables
     - `packages/client/src/transport/errorLifetime.ts`·`packages/client/src/components/combatLogFilter.ts`: `'item:burned'` 행 바로 뒤 주석 1줄 + 2행. 값 — `CLEARS_TRANSIENT_ERROR`: `item:incinerated` true·`item:incinerateObserved` false. `COMBAT_LOG_TYPES`: 둘 다 false.
     - `errorLifetime.test.ts`: 해제 목록에 `item:incinerated`, 비해제 목록에 `item:incinerateObserved` 각 1행. `combatLogFilter.test.ts`: 기대 표 2행과 표본 이벤트 맵 2항목.
 - **Completion Criteria**:
-  - [ ] `docs/_local/topics/item-burn-appraise/line-baseline.txt`가 P-2 목록 23개 파일의 `<경로> <B>` 줄을 가진다(`wc -l` 23).
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/incinerateWire.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과.
-  - [ ] `pnpm --filter client exec vitest run src/transport/errorLifetime.test.ts src/components/combatLogFilter.test.ts` 통과.
-  - [ ] `grep -oE 'PROTOCOL_VERSION = [0-9]+' packages/shared/src/protocol/version.ts`의 숫자가 P-1의 BASE_V + 1이다.
-  - [ ] P-3 삭제 검사: `commands.ts`·`events.ts`·`index.ts`·`errorLifetime.ts`·`combatLogFilter.ts`·`errorLifetime.test.ts`·`combatLogFilter.test.ts`는 `grep -cE '^-[^-]'`가 0 출력·exit 1, `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1.
-  - [ ] P-2 상한: 이 Story가 바꾼 파일 모두 B + N 이하, 새 파일 두 개가 각 상한(< 40, < 70) 미만, `incinerateWire.test.ts` < 400.
-  - [ ] `grep -nE '\b5[0-9]\b' packages/shared/src/protocol/incinerateCommands.ts packages/shared/src/protocol/incinerateEvents.ts` exit 1(새 코드 주석에 버전 숫자 없음).
-  - [ ] P-4 동결 검사 두 명령 exit 0. P-5 수정 테스트 목록 검사 통과.
-  - [ ] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과.
+  - [x] `docs/_local/topics/item-burn-appraise/line-baseline.txt`가 P-2 목록 23개 파일의 `<경로> <B>` 줄을 가진다(`wc -l` 23).
+  - [x] `pnpm --filter shared exec vitest run src/protocol/incinerateWire.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과.
+  - [x] `pnpm --filter client exec vitest run src/transport/errorLifetime.test.ts src/components/combatLogFilter.test.ts` 통과.
+  - [x] `grep -oE 'PROTOCOL_VERSION = [0-9]+' packages/shared/src/protocol/version.ts`의 숫자가 P-1의 BASE_V + 1이다.
+  - [x] P-3 삭제 검사: `commands.ts`·`events.ts`·`index.ts`·`errorLifetime.ts`·`combatLogFilter.ts`·`errorLifetime.test.ts`·`combatLogFilter.test.ts`는 `grep -cE '^-[^-]'`가 0 출력·exit 1, `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1.
+  - [x] P-2 상한: 이 Story가 바꾼 파일 모두 B + N 이하, 새 파일 두 개가 각 상한(< 40, < 70) 미만, `incinerateWire.test.ts` < 400.
+  - [x] `grep -nE '\b5[0-9]\b' packages/shared/src/protocol/incinerateCommands.ts packages/shared/src/protocol/incinerateEvents.ts` exit 1(새 코드 주석에 버전 숫자 없음).
+  - [x] P-4 동결 검사 두 명령 exit 0. P-5 수정 테스트 목록 검사 통과.
+  - [x] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과.
+- **Done**: ed7237a6ad08548066d96eccc617995f1f453461
 - **Commit**: `feat(shared): 태워 명령·이벤트 와이어를 더하고 프로토콜 버전을 올린다`
   ```
   item:incinerate 명령과 item:incinerated·item:incinerateObserved 이벤트를

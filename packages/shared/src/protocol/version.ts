@@ -54,5 +54,6 @@
  *
  * 58 — item-burn-appraise: 태워·소각 명령 item:incinerate와 이벤트 item:incinerated·item:incinerateObserved.
  * 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(57) + 1이며, 앞서면 다시 매긴다(D14).
+ * 같은 버전에 info:query action appraise와 info:result 감정 결과도 더한다.
  */
 export const PROTOCOL_VERSION = 58

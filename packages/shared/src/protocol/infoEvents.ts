@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { roomViewSchema } from './roomView.js'
 import { healthResultSchema, infoSheetResultSchema } from './infoSheetEvents.js'
+import { appraiseResultSchema } from './appraiseEvents.js'
 
 /**
  * 정보 명령 결과 이벤트(info-compare-status-time 스펙 §3.3, 누구·사용자검색은 info-who-list 스펙 §3.3). events.ts가 상한에 가까워 merchantEvents.ts
@@ -187,6 +188,7 @@ const whoisResultSchema = z.strictObject({
 
 export const infoResultEventSchema = z.discriminatedUnion('action', [
   compareResultSchema,
+  appraiseResultSchema,
   statusResultSchema,
   timeResultSchema,
   lookResultSchema,
