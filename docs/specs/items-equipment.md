@@ -543,6 +543,8 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 | `interpretEquipCommand.ts` | `wear`·`remove_obj`·`ready`·`hold`·`equipment` 인자 해석과 로컬 거부 문구 표 `EQUIP_LOCAL_REJECT`(#201). 인자 헬퍼(`truncateTarget` 등)는 `argForms.ts`를 `get`·`drop`과 공유한다 |
 | `interpretItemUseCommand.ts` | `drink`·`readscroll`·`zap`·`use` 인자 해석과 로컬 거부 문구 표 `ITEM_USE_LOCAL_REJECT`(#205) |
 | `interpretDoorCommand.ts` | `openexit`·`closeexit`·`unlock`·`lock`·`picklock` 인자 해석과 로컬 거부 문구 표 `DOOR_LOCAL_REJECT`(#272, [door-commands.md](door-commands.md)) |
+| `interpretMovementCommand.ts` | 이동 확장(귀환·경계·눌러)과 이동 `move` — 입력 동사를 원본 정규화(`normalizeMove`)해 `world:move`로 보낸다(#342, [command-line-verbs.md](command-line-verbs.md)) |
+| `interpretCoreVerbCommand.ts` | 공격·주문·연마·수련·도망·숨어·잠력격발·소지품 인자 해석과 로컬 거부 문구 표 `CORE_VERB_LOCAL_REJECT`(#342, [command-line-verbs.md](command-line-verbs.md)) |
 | `interpretCommandLine.ts` | 진입점. 오라클 함수 이름 → 핸들러 표(`Map`, `get`·`drop`·`wear`·`remove_obj`·`ready`·`hold`·`equipment`·`drink`·`readscroll`·`zap`·`use`·`openexit`·`closeexit`·`unlock`·`lock`·`picklock`) |
 
 **토크나이저**: 끝 글자가 공백·`.`·`!`·`?`면 동사 `말`(말하기, passthrough). 그 밖은 마지막 공백 뒤 단어가 동사, 앞부분을 공백·`#`으로 잘라 빈 조각을 버린다. 숫자 조각(`-?[0-9]*`, `-` 단독은 0)은 직전 항목에 서수가 없으면 그 서수가 되고 아니면 새 인자다. 동사 바로 뒤 숫자는 동사 값이라 `2 사과 버려`는 `사과` 1번째, `3 버려`는 인자 0개다. 서수 없는 인자는 1. 서수 슬롯이 `COMMANDMAX`(7)에 닿으면 동사 + 앞 인자 4개로 멈춘다.
