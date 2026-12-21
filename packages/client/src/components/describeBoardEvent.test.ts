@@ -34,7 +34,7 @@ function entry(overrides: Partial<Record<string, unknown>> = {}) {
 }
 
 function listing(entries: ReturnType<typeof entry>[]): ServerEvent {
-  return { type: 'board:listing', entries } as ServerEvent
+  return { type: 'board:listing', entries }
 }
 
 const ORIGINAL_ROWS: readonly Row[] = [
@@ -83,7 +83,7 @@ const ORIGINAL_ROWS: readonly Row[] = [
   {
     // board.c:367-374 — 머리 세 줄 뒤 본문(view_file, :385-386)
     line: 'board.c:367-374',
-    event: { type: 'board:article', ...entry(), lines: ['안녕', '', '  들여쓰기'] } as ServerEvent,
+    event: { type: 'board:article', ...entry(), lines: ['안녕', '', '  들여쓰기'] },
     expected:
       '번호: 2  올린이: 철수  제목: 공지\n' +
       '올린날: 2026년 12월 21일 9시 5분  총줄수: 3  읽은횟수: 0\n' +
@@ -102,7 +102,7 @@ function articleDate(postedAt: number): string {
       type: 'board:article',
       ...entry({ postedAt }),
       lines: [],
-    } as ServerEvent) ?? ''
+    }) ?? ''
   return text.split('\n')[1] ?? ''
 }
 

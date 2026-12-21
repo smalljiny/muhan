@@ -70,9 +70,9 @@ function isStartType(type: string): type is ComposerStartType {
 }
 
 function branchOf(state: ActiveComposerState): ComposerBranch<ActiveComposerState> {
-  // 갈래 표는 kind로 정확히 짝지어져 있다. 갈래가 둘 이상이면 합집합 인덱싱이 좁혀지지 않아
-  // `as ComposerBranch<ActiveComposerState>`로 우회한다(mail.md composer 계약).
-  return COMPOSER_BRANCHES[state.kind] as ComposerBranch<ActiveComposerState>
+  // 갈래 표는 kind로 정확히 짝지어져 있다. 갈래가 둘이어도 합집합 인덱싱이 반환 타입에
+  // 그대로 맞아 단언 없이 돌려준다.
+  return COMPOSER_BRANCHES[state.kind]
 }
 
 /** 시작 이벤트면 새 갈래 상태를, 아니면 같은 참조를 돌려준다. */
