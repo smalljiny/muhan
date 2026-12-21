@@ -218,43 +218,44 @@ exit 1, 출력 없음이 통과다.
   Refs #206
   ```
 
-### [ ] Story 2: 도움말·환영 와이어 계약, 명령 번호 표, 결과 표시
+### [x] Story 2: 도움말·환영 와이어 계약, 명령 번호 표, 결과 표시
 - **Type**: tdd
 - **Goal**: `info:query` action `help`·`welcome`과 `info:result` 결과 둘, `HELP_COMMAND_NO`를 shared에 두고 `PROTOCOL_VERSION`을 BASE_V + 1로 올리며, 클라이언트 표시를 같은 커밋에서 맞춰 type-check를 통과시킨다(G2, G4 표시).
 - **Tasks**:
-  - [ ] T2.1 — Write failing helpDocs tests for schemas, limits, and cmdno samples
+  - [x] T2.1 — Write failing helpDocs tests for schemas, limits, and cmdno samples
     - `packages/shared/src/protocol/helpDocs.test.ts`: `clientCommandSchema`가 `{type:'info:query', action:'help', topic:'', handler:null}`·`{…, topic:'말', handler:'say', id:'q1'}`·`{type:'info:query', action:'welcome'}`을 받고, 추가 키(`target`)·`topic` 33자·`handler` 빈 문자열·`handler` 33자·welcome에 `topic`을 거부한다.
     - `serverEventSchema`가 `{type:'info:result', action:'help'|'welcome', lines:[…]}`을 받고, 줄 201개·201자 줄·추가 키를 거부한다.
     - 대표 값 고정(행마다 `// global.c:<줄>` 주석): `help` 14·`welcome` 61·`talk` 56·`vote` 79·`pfinger` 80·`family_talk` 148·`special` −2. 키 수 175.
-  - [ ] T2.2 — Add HELP_COMMAND_NO and help/welcome result schemas in helpDocs.ts
+  - [x] T2.2 — Add HELP_COMMAND_NO and help/welcome result schemas in helpDocs.ts
     - 스펙 §3.3 코드 그대로: `HELP_LINES_MAX = 200`, `HELP_LINE_LENGTH_MAX = 200`, `helpResultSchema`·`welcomeResultSchema`(strict), `HELP_COMMAND_NO: Readonly<Record<string, number>>` 키당 1줄.
     - global.c cmdlist에서 handler마다 cmdno를 뽑을 때 한 handler가 서로 다른 cmdno를 둘 이상 가지면 멈추고 보고한다(스펙은 handler → cmdno가 하나라고 전제한다).
-  - [ ] T2.3 — Add help and welcome variants right after the info variant in commands.ts
+  - [x] T2.3 — Add help and welcome variants right after the info variant in commands.ts
     - `info:query` 유니온의 `action: z.literal('info')` variant 바로 뒤에 주석 2줄 + strict variant 둘(스펙 §3.3). 새 import 없음(`COMMAND_TARGET_MAX` 기존).
-  - [ ] T2.4 — Register results in infoEvents.ts and export helpDocs from the barrel
+  - [x] T2.4 — Register results in infoEvents.ts and export helpDocs from the barrel
     - `infoEvents.ts`: import 1줄을 `appraiseEvents.js` import 바로 뒤, 머리말 1줄, 유니온 `infoSheetResultSchema,` 바로 뒤 `helpResultSchema,`·`welcomeResultSchema,` 두 줄.
     - `index.ts`: `} from '../naming/characterLabels.js'` 바로 뒤에 `export { HELP_COMMAND_NO, HELP_LINES_MAX, HELP_LINE_LENGTH_MAX, helpResultSchema, welcomeResultSchema } from './helpDocs.js'` 여러 줄 블록(B+8 이내).
-  - [ ] T2.5 — Add help/welcome branch before health in describeInfoEvent with a test
+  - [x] T2.5 — Add help/welcome branch before health in describeInfoEvent with a test
     - 머리말 1줄 + `health` 분기 앞에 `if (event.action === 'help' || event.action === 'welcome') return event.lines.join('\n')` 1줄(B+3 이내).
     - `describeInfoEvent.help.test.ts`: 탭·줄 끝 공백·빈 줄이 보존된 `\n` 연결, welcome도 같은 규칙, 빈 `lines`는 빈 문자열.
-  - [ ] T2.6 — Add crosscheck test between ORACLE_VERB_TABLE handlers and HELP_COMMAND_NO
+  - [x] T2.6 — Add crosscheck test between ORACLE_VERB_TABLE handlers and HELP_COMMAND_NO
     - `packages/client/src/commandLine/helpCommandNo.crosscheck.test.ts`: `new Set(ORACLE_VERB_TABLE.map((e) => e.handler))`와 `new Set(Object.keys(HELP_COMMAND_NO))`가 같다(`shared/protocol`에서 import).
-  - [ ] T2.7 — Bump PROTOCOL_VERSION to BASE_V + 1 with history comment and tests
+  - [x] T2.7 — Bump PROTOCOL_VERSION to BASE_V + 1 with history comment and tests
     - `version.ts`: 이력 주석 끝에 이 토픽 항목(빈 줄 포함 B+4 이내 — `info:query` action help·welcome과 `info:result` 결과 둘, 판별 union variant 추가로 구버전 거부, 병합 직전 develop 값 + 1이며 앞서면 다시 매김(D11)) + 상수 줄 교체.
     - `version.test.ts` 제목·`toBe`, `index.test.ts` :97 `toBe`만 바꾼다.
 - **Completion Criteria**:
-  - [ ] `pnpm turbo run build type-check lint test --filter=shared --filter=client --filter=server` exit 0.
-  - [ ] T2.1 단언(수락 3종·거부 5종·결과 거부 3종·대표 cmdno 7개·키 수 175)이 `helpDocs.test.ts`에서 통과한다.
-  - [ ] `helpCommandNo.crosscheck.test.ts`가 통과한다(동사 표 handler 집합 = `HELP_COMMAND_NO` 키 집합).
-  - [ ] `describeInfoEvent.help.test.ts`가 통과한다.
-  - [ ] `grep -E '^export const PROTOCOL_VERSION = ' packages/shared/src/protocol/version.ts` 출력이 `export const PROTOCOL_VERSION = $((BASE_V + 1))`와 같다.
-  - [ ] 자리: `grep -nE "action: z.literal\('(info|help|welcome)'\)" packages/shared/src/protocol/commands.ts`의 줄 번호가 info < help < welcome 순서로 연속 구간(사이에 다른 action 없음)이다. `grep -nE -A2 '^  infoSheetResultSchema,' packages/shared/src/protocol/infoEvents.ts`가 바로 다음 두 줄로 `helpResultSchema,`·`welcomeResultSchema,`를 보인다. `grep -nE -A1 "from '../naming/characterLabels.js'" packages/shared/src/protocol/index.ts`의 다음 줄이 `export {`이고 그 블록이 `from './helpDocs.js'`로 끝난다.
-  - [ ] P3 추가 전용 검사 출력 없음(이 Story에서 바뀐 `commands.ts`·`infoEvents.ts`·`index.ts`·`describeInfoEvent.ts`).
-  - [ ] P4 예외의 numstat 삭제 수: `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1(`git diff --numstat "$MB" -- <파일>` 둘째 열).
-  - [ ] P5 상한 검사 출력 없음, 새 파일 `helpDocs.ts` < 250·`helpDocs.test.ts` < 200·`helpCommandNo.crosscheck.test.ts` < 80·`describeInfoEvent.help.test.ts` < 100.
-  - [ ] P6 동결 검사 exit 0(`events.ts`·`errorLifetime.ts`·`combatLogFilter.ts`·`EventLog.tsx` 불변 — 새 이벤트 type 없음).
-  - [ ] P7 수정된 기존 테스트가 `index.test.ts`·`version.test.ts` 두 개뿐이다.
-  - [ ] P8 버전 표기 검사 exit 1, 출력 없음.
+  - [x] `pnpm turbo run build type-check lint test --filter=shared --filter=client --filter=server` exit 0.
+  - [x] T2.1 단언(수락 3종·거부 5종·결과 거부 3종·대표 cmdno 7개·키 수 175)이 `helpDocs.test.ts`에서 통과한다.
+  - [x] `helpCommandNo.crosscheck.test.ts`가 통과한다(동사 표 handler 집합 = `HELP_COMMAND_NO` 키 집합).
+  - [x] `describeInfoEvent.help.test.ts`가 통과한다.
+  - [x] `grep -E '^export const PROTOCOL_VERSION = ' packages/shared/src/protocol/version.ts` 출력이 `export const PROTOCOL_VERSION = $((BASE_V + 1))`와 같다.
+  - [x] 자리: `grep -nE "action: z.literal\('(info|help|welcome)'\)" packages/shared/src/protocol/commands.ts`의 줄 번호가 info < help < welcome 순서로 연속 구간(사이에 다른 action 없음)이다. `grep -nE -A2 '^  infoSheetResultSchema,' packages/shared/src/protocol/infoEvents.ts`가 바로 다음 두 줄로 `helpResultSchema,`·`welcomeResultSchema,`를 보인다. `grep -nE -A1 "from '../naming/characterLabels.js'" packages/shared/src/protocol/index.ts`의 다음 줄이 `export {`이고 그 블록이 `from './helpDocs.js'`로 끝난다.
+  - [x] P3 추가 전용 검사 출력 없음(이 Story에서 바뀐 `commands.ts`·`infoEvents.ts`·`index.ts`·`describeInfoEvent.ts`).
+  - [x] P4 예외의 numstat 삭제 수: `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1(`git diff --numstat "$MB" -- <파일>` 둘째 열).
+  - [x] P5 상한 검사 출력 없음, 새 파일 `helpDocs.ts` < 250·`helpDocs.test.ts` < 200·`helpCommandNo.crosscheck.test.ts` < 80·`describeInfoEvent.help.test.ts` < 100.
+  - [x] P6 동결 검사 exit 0(`events.ts`·`errorLifetime.ts`·`combatLogFilter.ts`·`EventLog.tsx` 불변 — 새 이벤트 type 없음).
+  - [x] P7 수정된 기존 테스트가 `index.test.ts`·`version.test.ts` 두 개뿐이다.
+  - [x] P8 버전 표기 검사 exit 1, 출력 없음.
+- **Done**: 011376fdd2e091685bb740886914979f0a1720c1
 - **Commit**: `feat(shared): 도움말·환영 정보 명령 와이어 계약과 명령 번호 표를 더한다`
   ```
   info:query에 action help·welcome을, info:result에 줄 배열 결과 둘을 더하고
