@@ -407,25 +407,26 @@ while read -r f b lim; do n=$(wc -l < "$f" | tr -d ' '); [ "$n" -le $((b + lim))
   Refs #206
   ```
 
-### [ ] Story 7: 검색·추적 실소켓 통합 테스트
+### [x] Story 7: 검색·추적 실소켓 통합 테스트
 - **Type**: tdd
 - **Goal**: 실소켓으로 50번 방 숨은 물건 검색·대기 거부·흔적 추적·이동 뒤 추적을 본인과 관찰자 양쪽에서 끝까지 확인한다.
 - **Tasks**:
-  - [ ] T7.1 — Write socket integration test for search and track end to end
+  - [x] T7.1 — Write socket integration test for search and track end to end
     - 새 `packages/server/src/ws/searchTrackSocket.integration.test.ts`(< 300, `meleeSkillPvpSocket.integration.test.ts` 모양). `multiAccountLiveWorld.testutil.ts`와 기준 방 그래프를 쓰고 `scriptedCombatRng.testutil.ts`로 `defaultCombatRng`만 바꾼다. 시계는 하네스가 주는 테스트 시계로 진행한다.
     - 1) 계정 A(포졸)와 B를 50번 방에 둔다.
     - 2) A `world:search`, 굴림을 모두 1로 공급(후보 수만큼) → A `world:searched{finds:[{kind:'item', name:'숨겨진 돈주머니'}]}`(50번 방의 다른 숨은 후보가 있으면 실제 후보 순서대로 기대값을 적는다), B `world:searchObserved{found:true}`.
     - 3) A 곧바로 재검색 → `error{rule_rejected, '3초동안 기다리세요.', correlationId}`.
     - 4) A `world:track`, 굴림 1 → A `world:tracked{outcome:'found', direction:'서'}`, B `world:trackObserved`.
     - 5) B `world:move{direction:'동'}`로 나간 뒤 대기가 지나 A 재추적 → `direction:'동'`.
-  - [ ] T7.2 — Confirm the test fails without registration then passes
+  - [x] T7.2 — Confirm the test fails without registration then passes
     - 작성 중 `searchTrack` 등록 줄을 임시로 주석 처리해 실패(unknown_type)를 확인한 뒤 되돌린다. 커밋에는 테스트 파일만 들어간다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test -- searchTrackSocket` 통과
-  - [ ] 등록을 끈 상태에서 이 테스트가 실패하는 것을 확인했다(되돌린 뒤 `git diff --exit-code HEAD -- packages/server/src/ws/router.ts packages/server/src/ws/commandRegistryDeps.ts` exit 0)
-  - [ ] 테스트가 본인 이벤트와 관찰자 이벤트를 둘 다 단언한다(5단계 모두)
-  - [ ] `wc -l packages/server/src/ws/searchTrackSocket.integration.test.ts` < 300
-  - [ ] `pnpm turbo run build type-check lint test` 통과. P6 exit 0
+  - [x] `pnpm --filter server test -- searchTrackSocket` 통과
+  - [x] 등록을 끈 상태에서 이 테스트가 실패하는 것을 확인했다(되돌린 뒤 `git diff --exit-code HEAD -- packages/server/src/ws/router.ts packages/server/src/ws/commandRegistryDeps.ts` exit 0)
+  - [x] 테스트가 본인 이벤트와 관찰자 이벤트를 둘 다 단언한다(5단계 모두)
+  - [x] `wc -l packages/server/src/ws/searchTrackSocket.integration.test.ts` < 300
+  - [x] `pnpm turbo run build type-check lint test` 통과. P6 exit 0
+- **Done**: 20d0b2cd8a146242c862b826ef63ba5f757aa4de
 - **Commit**: `test(server): 검색·추적을 실소켓으로 관통하는 통합 테스트를 더한다`
   ```
   기준 데이터 50번 방에서 숨은 돈주머니 검색, 재시도 대기 거부, 흔적
