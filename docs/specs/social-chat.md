@@ -91,7 +91,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 | 공지 | 송신 지점 | 조건 | 수신자 |
 |---|---|---|---|
 | 입장 | `ws/worldNoticeWiring.ts`의 `withWorldNotices`가 감싼 `entry.place` | 호출 전 라이브 레지스트리에 없던 캐릭터(새 배치), class < DM(12), `dmInvisible` 아님 | `noBroadcast`가 아닌 라이브 접속자, **입장자 본인 제외** |
-| 퇴장 | 감싼 `lifecyclePort.onSessionEnd` | 사유가 `shutdown`이 아님, class ≤ SUB_DM(11), `dmInvisible` 아님, 라이브 엔트리가 있음. 엔트리가 해제되기 전에 이름·class를 읽는다 | `noBroadcast`가 아닌 라이브 접속자, 떠나는 본인 제외 |
+| 퇴장 | 감싼 `lifecyclePort.onSessionEnd` | 사유가 `shutdown`이 아님, class < DM(12), `dmInvisible` 아님(입장과 같은 `announcesPresence`), 라이브 엔트리가 있음. 엔트리가 해제되기 전에 이름·class를 읽는다 | `noBroadcast`가 아닌 라이브 접속자, 떠나는 본인 제외 |
 | 사망(라운드) | `ws/combatRoundNotifier.ts` 5단계, 사망자마다 부활 알림 앞(`death-notice` 격리 단계) | 사망한 방이 RSUVIV(대련장)가 아님. 처치자는 `report.creature` | 라이브 접속자 전원(사망자·`noBroadcast` 포함) |
 | 사망(그 밖) | `ws/playerDeathNotice.ts`의 `notifyPlayerDeath`, 사망 seam 뒤 부활 알림 앞 | RSUVIV가 아님. `killerId`가 있으면 플레이어 처치자(PvP 근접·주문), 없으면 `killer: null`(DoT·등반 낙상) | 라이브 접속자 전원 |
 | 레벨·초인 | `ws/handlers/train.ts`가 성공 결과를 확정한 뒤 `deps.announce` | `prestige === 'caretaker'`면 `prestige`, 아니면 `levelsGained >= 1`이면 `levelUp`, 나머지는 없음 | 라이브 접속자 전원 중 수련자 본인 제외, 본인은 응답 끝에서 받는다 |
@@ -177,6 +177,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 - **퇴장자 본인 제외**: 떠나는 사람은 자기 퇴장 공지를 받지 않는다(원본 `FD_CLR` 선행과 같다).
 - **수련 공지 위치**: 수련자 본인은 별도 송신이 아니라 응답 배열 끝에서 받는다.
 - **PvP 처치자 가림이 사실상 일어나지 않음**: 공격이 투명을 먼저 풀기 때문이다.
+- **DM 투명 캐릭터의 사망·수련 공지**: 입장·퇴장은 DM 투명(`dmInvisible`)을 공지하지 않지만 사망·레벨·초인 공지는 거르지 않는다. 원본 `broadcast_all` 경로를 그대로 따른 것이며(D19), 투명 노출 정책은 #332·#325가 DM 투명 명령과 함께 정한다.
 - **사망 공지 범위**: 사망자 본인과 잡담듣기 거부자도 받는다(원본 `broadcast_all`). 대련장(RSUVIV) 사망은 공지하지 않는다.
 - **범위 밖**: 자살 신청·패거리·결혼·이혼·문주 사망·능력치 향상·DM 공지·서버 종료·낮밤·월드 이벤트 공지, 감정표현 문구 결함 수정, 채널별 스트림·감정표현 UI(#62), `감정표현 도움` 목록.
 
