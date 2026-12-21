@@ -103,6 +103,8 @@ export function buildGameCommandDeps(
       wiring.castDeps,
       wiring.moveDeps.tryMoveDeps.currentHour,
       wiring.resolveRoomById,
+      undefined, // 벽시계는 기본값
+      board,
     ),
     inventory: wiring.inventoryDeps,
     flee: wiring.fleeDeps,

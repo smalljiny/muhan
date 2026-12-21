@@ -287,20 +287,20 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 6: 게시판 저장소 주입·명령 등록·부팅과 실소켓 통합
+### [x] Story 6: 게시판 저장소 주입·명령 등록·부팅과 실소켓 통합
 - **Type**: tdd
 - **Goal**: `boardStore?`를 3a 묶음 패스스루 자리에 더해 `LiveWorldWiring` → `buildGameCommandDeps` → 라우터로 잇고, 부팅이 `BoardRepository`를 만들어 싣게 하며, 실소켓·실 Mongo로 관통을 검증한다(G2, D11).
 - **Tasks**:
-  - [ ] T6.1 — Write failing wiring and registration tests
+  - [x] T6.1 — Write failing wiring and registration tests
     - 새 `ws/liveWorldWiring.boardStore.test.ts`(< 100): `liveWorldWiring.mailStore.test.ts` 모양 — 묶음 값이 그대로 넘어가고, 없으면 `undefined`.
     - 새 `ws/router.board.test.ts`(< 200): `board` deps가 있으면 다섯 type이 등록되고, 없으면 `unknown_type`.
-  - [ ] T6.2 — Add the boardStore pass-through and register board commands
+  - [x] T6.2 — Add the boardStore pass-through and register board commands
     - `liveWorldWiringBundle.ts`: `MailStore` 타입 import 줄 바로 뒤 `BoardStore` 타입 import, `mailStore?` 필드 바로 뒤 JSDoc + `readonly boardStore?: BoardStore`. 기존 "3b가 같은 자리에 …" 주석 줄은 바꾸지 않는다.
     - `liveWorldWiring.ts`(+3 이하): `mailStore` 필드 바로 뒤 JSDoc 1줄 + 필드 1줄, 반환 객체 `mailStore: bundle.mailStore,` 바로 뒤 `boardStore: bundle.boardStore,`.
     - `commandRegistryDeps.ts`: Pick에 `| 'boardStore'`, import `assembleBoardDeps`, `return {` 바로 앞 `const board = assembleBoardDeps(wiring.castDeps, wiring.boardStore)`, `mail: …` 줄 바로 뒤 `board,`. 레인 인스턴스를 Story 7의 `봐` 분기와 나누기 위해 지역 상수로 한 번만 만든다.
     - `router.ts`: 병행 토픽 절의 자리에 import 2줄, `readonly board?: BoardHandlerDeps` 필드(JSDoc 포함), `if (deps?.board !== undefined) { … }` 등록 블록.
     - `server/src/index.ts`: `MailRepository` import 줄 바로 뒤 `BoardRepository` import, `const mails = …` 바로 뒤 `const boards = new BoardRepository(conn.db)`, `init` 병렬 목록은 기존 줄을 바꾸지 않도록 다음 줄에 `await boards.init()`을 더하고, 묶음의 `mailStore` 줄 바로 뒤 주석 + `boardStore: boards,`.
-  - [ ] T6.3 — Write the live-world socket integration test
+  - [x] T6.3 — Write the live-world socket integration test
     - `mongoSocketHarness.testutil.ts`의 `buildMongoSocketApp`에 선택 인자 `board?: { readonly store: BoardStore }`와 묶음 spread 1줄을 더한다(허용 목록, 기존 줄 무변경).
     - 새 `ws/boardLiveWorld.integration.test.ts`(< 400, 실 소켓·실 Mongo, `mailLiveWorld.integration.test.ts` 모양). 두 방(같은 type 100 게시판, 서로 다른 방)과 캐릭터 A(비-DM)·B(비-DM)·D(DM, class 12):
       - A `board:compose` → `board:composing`, 같은 방 B에 `board:observed{write}`. A `board:post{title, lines}` → `board:posted`, `boardPosts`에 번호 2 문서가 바로 있다(SaveEngine flush 전).
@@ -310,11 +310,12 @@ Story 순서의 근거:
       - `board:post` 제목 41바이트 → `bad_payload`(스키마). 저장소를 주지 않은 앱에서 `board:list` → `unknown_type`.
 - **허용 목록**: `packages/server/src/ws/mongoSocketHarness.testutil.ts`(선택 인자 `board`와 묶음 spread 1줄 추가, 기존 줄 무변경).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/liveWorldWiring.boardStore src/ws/router.board src/ws/boardLiveWorld`가 exit 0이다.
-  - [ ] 3a 회귀: `pnpm --filter server exec vitest run src/ws/router.mail src/ws/mailLiveWorld src/ws/liveWorldWiring.mailStore src/ws/handlers/mail`가 exit 0이다.
-  - [ ] `git diff --exit-code --name-only "$BASE" -- packages/server/src/ws/plugin.ts`가 exit 0이고 출력이 없다.
-  - [ ] `pnpm --filter server exec tsc --noEmit`이 exit 0이다.
-  - [ ] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+  - [x] `pnpm --filter server exec vitest run src/ws/liveWorldWiring.boardStore src/ws/router.board src/ws/boardLiveWorld`가 exit 0이다.
+  - [x] 3a 회귀: `pnpm --filter server exec vitest run src/ws/router.mail src/ws/mailLiveWorld src/ws/liveWorldWiring.mailStore src/ws/handlers/mail`가 exit 0이다.
+  - [x] `git diff --exit-code --name-only "$BASE" -- packages/server/src/ws/plugin.ts`가 exit 0이고 출력이 없다.
+  - [x] `pnpm --filter server exec tsc --noEmit`이 exit 0이다.
+  - [x] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+- **Done**: d1996e758c97e9f2c5fe7dd28057c7e222674d52
 - **Commit**: `feat(server): 게시판 저장소를 주입하고 게시판 명령을 등록한다`
   ```
   라이브 월드 묶음에 선택 필드 boardStore를 더해 명령 deps까지 그대로

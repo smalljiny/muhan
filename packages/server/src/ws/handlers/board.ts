@@ -1,15 +1,10 @@
-import {
-  BOARD_TEXT,
-  type ClientCommand,
-  type ItemInstance,
-  type RoomNode,
-  type ServerEvent,
-} from 'shared'
+import { BOARD_TEXT, type ClientCommand, type RoomNode, type ServerEvent } from 'shared'
 import { BankLaneFullError, type BankLaneTask } from '../../bank/bankLane.js'
 import {
   checkBoardType,
   checkDeleteUsage,
   findBoardItem,
+  type BoardObject,
   isDm,
   resolveBoard,
 } from '../../board/boardGates.js'
@@ -103,11 +98,12 @@ function notifyObservers(
 function prepareListing(
   deps: BoardHandlerDeps,
   scene: BoardScene,
-  item: ItemInstance,
+  item: BoardObject,
   commandId: string | undefined,
   actorIsDm: boolean,
+  notify = true,
 ): BoardPrepared {
-  notifyObservers(deps, scene, 'list')
+  if (notify) notifyObservers(deps, scene, 'list')
   const typed = checkBoardType(item)
   if (!typed.ok) return rejected(typed.message, commandId)
   return { kind: 'run', run: () => listBoard(deps.store, typed.board, { isDm: actorIsDm }) }
@@ -236,31 +232,35 @@ async function settlePrepared(
 function prepareLookListing(
   deps: BoardHandlerDeps,
   scene: BoardScene,
-  item: ItemInstance,
+  item: BoardObject,
   commandId: string | undefined,
+  notify = true,
 ): BoardPrepared {
   const live = deps.liveRegistry.get(scene.characterId)
   if (live === undefined) return reply(internalError(commandId))
-  return prepareListing(deps, scene, item, commandId, isDm(live.character.class))
+  return prepareListing(deps, scene, item, commandId, isDm(live.character.class), notify)
 }
 
 /**
  * 목록 경로 — `봐`가 찾은 게시판 물건으로 관찰자 통지 → type 검사 → 레인 목록(계획 "스펙과 다르게 판단한 점" 5).
  * 레인이 비어 있으면 동기 거부는 반환값이다. 레인이 바쁘면 명령 경로처럼 동기 단계째 대기열에 넣고, 차례에
  * 라이브가 없으면 아무것도 하지 않으며 있으면 같은 물건으로 다시 판정한다(거부는 `sendToCharacter`).
+ * 그사이 방이 바뀌었으면 관찰자 통지만 생략한다.
  * 레인에 넣으면 빈 배열 `[]`을 돌려준다(`runLook`의 `??` 연쇄를 끊는다). 대기열이 차면 busy 거부다.
  */
 export function startBoardListing(
   deps: BoardHandlerDeps,
   scene: BoardScene,
-  item: ItemInstance,
+  item: BoardObject,
   commandId: string | undefined,
 ): HandlerResult {
   const { characterId } = scene
   if (!deps.lane.isIdle(characterId)) {
     const queued = () => {
       if (deps.liveRegistry.get(characterId) === undefined) return undefined
-      const prepared = prepareLookListing(deps, scene, item, commandId)
+      // 읽기 통지 재확인과 같은 원칙 — 목록은 그대로 보낸다.
+      const stillThere = deps.resolveRoom(characterId) === scene.room
+      const prepared = prepareLookListing(deps, scene, item, commandId, stillThere)
       return settlePrepared(deps, 'board:list', commandId, characterId, prepared)
     }
     return submit(deps, commandId, characterId, queued) ?? []

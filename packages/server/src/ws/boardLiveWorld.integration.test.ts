@@ -221,6 +221,38 @@ describe('게시판 — 쓰기·읽기·글삭제 흐름 (실 소켓 · 실 Mong
     expect(await listOf(b, 'l3')).toMatchObject([{ number: 2, readnum: 1 }])
   })
 
+  it('게시판 봐는 info:result 대신 그 게시판 목록을 보내고 같은 방 관찰자에게 알린다', async () => {
+    await seed(A, A_NAME, 4, BOARD_ROOM)
+    await seed(B, B_NAME, 4, BOARD_ROOM)
+    const url = await startApp()
+    const a = await enter(url, A)
+    const b = await enter(url, B)
+    send(a, { type: 'board:post', title: TITLE, lines: LINES, id: 'p1' })
+    await nextOfType(a.reader, 'board:posted')
+
+    send(a, { type: 'info:query', action: 'look', target: '게시판', id: 'q1' })
+    expect(await nextOfType(a.reader, 'board:listing')).toMatchObject({
+      entries: [{ number: 2, author: A_NAME, title: TITLE }],
+    })
+    expect(await nextOfType(b.reader, 'board:observed')).toEqual({
+      type: 'board:observed',
+      actor: A_NAME,
+      action: 'list',
+    })
+  })
+
+  it('게시판 저장소 없이 조립한 앱의 게시판 봐는 일반 아이템 묘사다', async () => {
+    await seed(A, A_NAME, 4, BOARD_ROOM)
+    const a = await enter(await startApp(false), A)
+
+    send(a, { type: 'info:query', action: 'look', target: '게시판', id: 'q1' })
+    expect(await nextOfType(a.reader, 'info:result')).toMatchObject({
+      action: 'look',
+      kind: 'item',
+      name: '낡은 게시판',
+    })
+  })
+
   it('41바이트 제목의 board:post는 bad_payload다', async () => {
     await seed(A, A_NAME, 4, BOARD_ROOM)
     const a = await enter(await startApp(), A)

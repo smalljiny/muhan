@@ -20,6 +20,9 @@ import { resolveRoomItem } from '../world/roomTargetResolvers.js'
 /** 게시판 물건 special — `mtype.h:556 #define SP_BOARD 4`. */
 export const SP_BOARD = 4 // mtype.h:556
 
+/** 목록 경로가 읽는 물건 필드 — 방 바닥 물건과 `봐`가 찾은 소지품 모두 된다. */
+export type BoardObject = Pick<ItemInstance, 'type'>
+
 /** 게이트 거부 — 원문 문구. */
 export interface BoardGateRejection {
   readonly ok: false
@@ -59,7 +62,7 @@ export function findBoardItem(
 
 /** 2단계 — 물건 `type`이 게시판 표 안인지(board.c:109-117). 통과하면 게시판 키를 돌려준다. */
 export function checkBoardType(
-  item: ItemInstance,
+  item: BoardObject,
 ): { readonly ok: true; readonly board: number } | BoardGateRejection {
   if (!BOARD_TYPES.has(item.type)) return { ok: false, message: BOARD_TEXT.invalidBoard }
   return { ok: true, board: item.type }
