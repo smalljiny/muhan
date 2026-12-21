@@ -232,6 +232,7 @@ pending은 save 계층이 검증 없이 보관한 원시 스냅샷(`unknown`)이
 | 튕김(무장·쥐기) | `markObjectDeleted(아이템)` 1회(아이템은 비영속 바닥으로 간다). 튕김(착용)은 상태가 그대로라 마킹이 없다 |
 | 착용 장비 조회 | 마킹 없음 |
 | 상점 사·몬스터 상점 구입(#278) | `markObjectDirty(새 문서)` → `markCharacterDirtyRelocating`(금화 차감, 꼬리 이동) |
+| 대장간 제련·무기만들기(#345) | `markObjectDirty(새 무기 문서)` → `markCharacterDirtyRelocating`(금화 차감, 꼬리 이동). 상점 구입과 같은 `applyBuy` 경로([smithy-forge.md](smithy-forge.md) §마킹 순서) |
 | 상점 팔아 | `markCharacterDirty`(금화 가산) → `markObjectDeleted(물건)` |
 | 태워·소각(#343) | `markCharacterDirty`(보상) → `markObjectDeleted`(물건, 내장 내용물 포함 1건) |
 | 상점 수리 성공·파손(#278) | 성공은 `markObjectDirty(물건)` → `markCharacterDirtyRelocating`(금화 차감, 꼬리 이동). 파손은 `markObjectDeleted(물건)`만(금화 불변) |

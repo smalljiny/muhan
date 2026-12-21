@@ -284,29 +284,30 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 6: composer 대장간 갈래로 무기 제작 대화를 옮긴다
+### [x] Story 6: composer 대장간 갈래로 무기 제작 대화를 옮긴다
 - **Type**: tdd
 - **Goal**: `forge:composing`이 composer `forge` 갈래를 열고, 종류·재료·담금질·이름·확인 다섯 단계를 §3.4 표대로 진행해 확인 줄에서 `forge:make` 하나를 보낸다.
 - **Tasks**:
-  - [ ] T6.1 — Write failing transition table tests for composerForge
+  - [x] T6.1 — Write failing transition table tests for composerForge
     - 새 `packages/client/src/commandLine/composerForge.test.ts`: §3.4 표 전 행을 두 명령 모두(`// command7.c:<줄>` 주석) — 시작 hint `''`·prompt `': '`, `kind` 1~5/그 밖(빈 줄) → notice "하나를 선택하시오:", `material` 3 + 제련 + `classBarred` → notice 2문장·같은 단계, `classBarred` false면 재료 3 통과, 무기만들기는 `classBarred`와 무관, `temper`, `name` 괄호 → 긴 → 짧은 순 notice, 금지 문자 제거 뒤 판정·앞뒤 공백 유지, `confirm` `예`·`예스` → send, `아니오`·빈 줄 → notice "무기 제련을 취소하였습니다."·idle
     - 첫 글자만 판정: `2번` → 2, ` 2` → 재질문
     - 단계별 hint 리터럴(§3.5, 명령별 재료·담금질 문구, 무기만들기 담금질은 메뉴 원문 100·300·500·700·900번)
     - 확정 명령 필드 `{type:'forge:make', variant, kind, material, temper, name}`
-  - [ ] T6.2 — Add composer property test for a single valid send
+  - [x] T6.2 — Add composer property test for a single valid send
     - 새 `packages/client/src/commandLine/composerForge.property.test.ts`(fast-check): `forge:composing` 뒤 임의 줄 수열(금지 문자·괄호·긴 줄을 섞은 이름 생성기 포함)에서 send effect는 많아야 하나이고 마지막 effect이며, 그 명령이 `clientCommandSchema.safeParse`에 성공(`bad_payload` 없음)
-  - [ ] T6.3 — Implement composerForge branch with stages, hints and notices
+  - [x] T6.3 — Implement composerForge branch with stages, hints and notices
     - 새 `packages/client/src/commandLine/composerForge.ts`(< 200): `ForgeComposerState{kind:'forge', variant, classBarred, stage, weaponKind?, material?, temper?, name?}`, `startForgeComposer(variant, classBarred)`, `forgeComposerBranch`(onLine·prompt·hint). 문구는 shared `FORGE_TEXT`, 이름 판정은 `stripForbiddenChatChars` 뒤 `forgeNameProblem`
-  - [ ] T6.4 — Register forge branch in composer tables and key assertions
+  - [x] T6.4 — Register forge branch in composer tables and key assertions
     - `composer.ts`: 머리 주석 끝 1줄, `composerBoard.js` import 블록 뒤 import 1블록·`export type { ForgeComposerState }` 1줄, `ComposerState`·`ComposerStartType` 한 줄 유니온에 forge 항목(수정 2줄), `COMPOSER_START_TABLE`·`COMPOSER_BRANCHES`의 `board` 행 바로 뒤 1행씩
     - `composer.test.ts` 286·287행: 키 목록에 `'forge:composing'`·`'forge'` 추가(정렬 순서, 수정 2줄)
-  - [ ] T6.5 — Add App test for full forge dialog through the input
+  - [x] T6.5 — Add App test for full forge dialog through the input
     - 새 `packages/client/src/App.forge.test.tsx`(< 300, `App.mail.test.tsx` 모양): `제련` 입력 → `forge:open` 송신, `forge:composing` 수신 뒤 다섯 줄이 명령 대기열을 거치지 않고 `forge:make` 하나로 나가며 hint가 단계마다 바뀐다. 재질문 줄은 notice로 보이고 송신이 없다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/composerForge.test.ts src/commandLine/composerForge.property.test.ts src/commandLine/composer.test.ts src/App.forge.test.tsx src/App.mail.test.tsx` 통과
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/client/src/commandLine/composer.ts` 둘째 열 2, `packages/client/src/commandLine/composer.test.ts` 첫째·둘째 열 2·2
-  - [ ] P-L·P-N 출력 없음(`composer.ts` ≤ B+11, `composer.test.ts` ≤ B), P-F exit 0(`useComposer.ts`·`composerMail.ts`·`composerBoard.ts`·`App.tsx`·`CommandInput.tsx` 포함), P-T 허용 목록 안
-  - [ ] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+  - [x] `pnpm --filter client exec vitest run src/commandLine/composerForge.test.ts src/commandLine/composerForge.property.test.ts src/commandLine/composer.test.ts src/App.forge.test.tsx src/App.mail.test.tsx` 통과
+  - [x] P-A: `git diff --numstat "$MB" -- packages/client/src/commandLine/composer.ts` 둘째 열 2, `packages/client/src/commandLine/composer.test.ts` 첫째·둘째 열 2·2
+  - [x] P-L·P-N 출력 없음(`composer.ts` ≤ B+11, `composer.test.ts` ≤ B), P-F exit 0(`useComposer.ts`·`composerMail.ts`·`composerBoard.ts`·`App.tsx`·`CommandInput.tsx` 포함), P-T 허용 목록 안
+  - [x] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+- **Done**: 3f724094e30ff39014b7b99cfcf038b6e54eedc6
 - **Commit**: `feat(client): composer 대장간 갈래로 무기 제작 대화를 옮긴다`
   ```
   쓰기 허락 이벤트가 대장간 갈래를 열고 종류·재료·담금질·이름·확인을 원문
