@@ -141,39 +141,40 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 2: `go` 게이트 문구 표와 게이트 배열
+### [x] Story 2: `go` 게이트 문구 표와 게이트 배열
 - **Type**: tdd
 - **Goal**: 새 `world/goGates.ts`가 `moveGates.ts`의 export 게이트 함수를 감싸 거부 문구만 `go` 원문으로 바꾼 출발 측·목적지 측 게이트 배열(무소지가 성별 앞)과 원문 표 `GO_TEXT`를 둔다(G1, D5·D6·D7).
 - **Tasks**:
-  - [ ] T2.1 — Write failing GO_TEXT table tests with command6.c line refs
+  - [x] T2.1 — Write failing GO_TEXT table tests with command6.c line refs
     - 새 `world/goGates.test.ts`(< 400). `GO_TEXT` 행마다 `// command6.c:<줄>` 주석과 리터럴 기대값. 대상은 스펙 §1.1.2의 1~13·18~24행이다(15번 공격 대기는 핸들러가 `pleaseWaitMessage`로 조립하므로 Story 4·5 테스트에서 다룬다):
       - `noArgument`(:94-97 "어디로 가고 싶으세요?"), `exitNotFound`(:99-105 "그런 출구는 없습니다."), `silenced`(:107-110), `fighting`(:112-115 — `move`와 마침표만 달라 포함), `locked`(:117-120), `closed`(:121-124), `flyOnly`(:126-129), `nightOnly`(:131-135), `dayOnly`(:137-140), `guard(name)`(:142-157, `이(가)` 병기), `naked`(:159-162), `femaleOnly`(:164-167), `maleOnly`(:169-172), `dangling`(:245-249), `levelMin(lolevel)`(:253-257), `levelMax(hilevel)`(:258-263 — 표시값 `hilevel + 1`), `capacity`(:264-268), `family`(:269-272), `familyOnly`(:273-276), `marriage`(:277-291).
       - `Object.keys(GO_TEXT)` 개수 단언(20).
       - 상한 문구: 방 `hilevel` 10, 레벨 11 → `'그곳으로 갈려면 레벨 11이하여야만 합니다.'`.
-  - [ ] T2.2 — Write failing gate order and message selection tests
+  - [x] T2.2 — Write failing gate order and message selection tests
     - 같은 파일 또는 새 `world/goGates.order.test.ts`(< 400):
       - `GO_DEPARTURE_GATE_ORDER`가 `['dangling', '침묵', '전투', 'XLOCKD', 'XCLOSD', '비행', '시간', '경비', '무소지', '성별']`이다. `GO_DESTINATION_GATE_ORDER`가 `MOVE_DESTINATION_GATE_ORDER`와 같다.
       - 각 게이트의 거부 입력에서 `go` 문구가 나온다: 시간(XNGHTO 낮 → `nightOnly`, XDAYON 밤 → `dayOnly`), 성별(XFEMAL 남성 → `femaleOnly`, XMALES 여성·미설정 → `maleOnly`), 레벨(하한 → `levelMin(lolevel)`, 상한 → `levelMax(hilevel)`), 경비(PINVIS 없는 이동자 + MPGUAR 몬스터 → 그 몬스터 이름의 `guard`, 투명 이동자 + MDINVI 몬스터만 막음, class ≥ SUB_DM 통과).
       - 순서 차이 고정: XNAKED + XFEMAL 출구, 남성·소지 무게 > 0 이동자 → `go`는 `naked`, `move`(`evaluateDepartureGates`)는 성별 문구(`// command6.c:159` vs `// command2.c:428`).
       - 통과 입력은 `{ok: true}`이다.
-  - [ ] T2.3 — Write failing fast-check property for gate verdict equivalence
+  - [x] T2.3 — Write failing fast-check property for gate verdict equivalence
     - 새 `world/goGates.property.test.ts`(< 300), `numRuns` 2000 이상:
       - 임의 출구 flags(XLOCKD·XCLOSD·XFLYSP·XNGHTO·XDAYON·XPGUAR·XNAKED·XFEMAL·XMALES 조합)·이동자(level·class·flags·gender·carriedWeight·familyId)·출발 방 몬스터·도착 방(undefined 포함, lolevel·hilevel·정원·RFAMIL·RONFML·RONMAR)·시각(0~23)에 대해 `evaluateGoDepartureGates(input).ok === evaluateDepartureGates(input).ok`, `evaluateGoDestinationGates(input).ok === evaluateDestinationGates(input).ok`.
       - 각 이름 게이트 쌍(같은 이름의 `go`·`move` 게이트)도 개별로 `ok`가 같다.
       - 경비 게이트가 거부하면 `go` 문구가 `move` 문구 + `'.'`과 같다(같은 차단 몬스터를 골랐다).
-  - [ ] T2.4 — Implement goGates.ts wrapping moveGates exports
+  - [x] T2.4 — Implement goGates.ts wrapping moveGates exports
     - 새 `world/goGates.ts`(< 200). 머리말에 원본 위치(`command6.c:76-356`)와 규칙(판정은 `moveGates.ts`의 원 함수 하나, 거부면 같은 입력으로 `go` 문구를 만든다, 마침표 보존·`이(가)` 병기·`hilevel + 1`, D6·D7)을 적는다.
     - 감싸기 형태: `wrapGate(name, moveGate, goReason)` — `moveGate(input)`이 거부면 `{ok:false, reason: goReason(input)}`, 통과면 그대로. 갈래 선택은 시간 `isTimeBlocked`, 성별 `isFemaleOnlyBlocked`·`isMaleOnlyBlocked`, 레벨은 `levelGate`와 같은 하한 조건(`lolevel > level && class < MOVE_GATE_CLASS.INVINCIBLE`)으로 하한·상한을 고른다. 경비 몬스터 이름은 `guardGate`가 거부한 뒤에만 같은 탐색식(`MPGUAR && (!PINVIS || MDINVI)`의 첫 몬스터)으로 찾는다(T2.3 property가 동일성을 고정).
     - export: `GO_TEXT`, `GO_DEPARTURE_GATE_ORDER`, `GO_DESTINATION_GATE_ORDER`, `evaluateGoDepartureGates`, `evaluateGoDestinationGates`. `moveGates.ts`는 import만 한다(diff 0).
 - **허용 목록**: 없음.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/world/goGates`가 exit 0이다.
-  - [ ] 원본 대조 주석이 문구 표 행마다 있다 — `grep -cE "// command6\.c:[0-9]" packages/server/src/world/goGates.test.ts`가 20 이상이다.
-  - [ ] property 테스트가 2000회 이상 돈다 — `grep -nE "numRuns: *[0-9]{4,}" packages/server/src/world/goGates.property.test.ts`가 exit 0이다.
-  - [ ] `test "$(wc -l < packages/server/src/world/goGates.ts)" -lt 200`이 exit 0이다.
-  - [ ] 기존 게이트 회귀: `pnpm --filter server exec vitest run src/world/moveGates`가 exit 0이다.
-  - [ ] `pnpm --filter server exec tsc --noEmit`이 exit 0이다.
-  - [ ] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+  - [x] `pnpm --filter server exec vitest run src/world/goGates`가 exit 0이다.
+  - [x] 원본 대조 주석이 문구 표 행마다 있다 — `grep -cE "// command6\.c:[0-9]" packages/server/src/world/goGates.test.ts`가 20 이상이다.
+  - [x] property 테스트가 2000회 이상 돈다 — `grep -nE "numRuns: *[0-9]{4,}" packages/server/src/world/goGates.property.test.ts`가 exit 0이다.
+  - [x] `test "$(wc -l < packages/server/src/world/goGates.ts)" -lt 200`이 exit 0이다.
+  - [x] 기존 게이트 회귀: `pnpm --filter server exec vitest run src/world/moveGates`가 exit 0이다.
+  - [x] `pnpm --filter server exec tsc --noEmit`이 exit 0이다.
+  - [x] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+- **Done**: c84b83a9d46bd4dd361bfcfd8e1656c0b772b28f
 - **Commit**: `feat(server): 가·들어가 게이트 문구 표와 판정 순서를 더한다`
   ```
   기존 이동 게이트 함수를 감싸 판정은 그대로 두고 거부 문구만 원본 go
