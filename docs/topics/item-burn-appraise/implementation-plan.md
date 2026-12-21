@@ -205,31 +205,32 @@
   Refs #206
   ```
 
-### [ ] Story 2: 감정 와이어와 감정 결과 표시 문구
+### [x] Story 2: 감정 와이어와 감정 결과 표시 문구
 - **Type**: tdd
 - **Goal**: `info:query` action `appraise`와 `info:result{action:'appraise'}` 스키마를 더하고, 클라이언트가 감정 값을 원본 command3.c 줄 형식으로 그리게 해 결과 union 확장과 표시 분기가 한 커밋에서 type-check를 통과하게 한다.
 - **Tasks**:
-  - [ ] T2.1 — Write failing schema tests in appraiseEvents.test.ts
+  - [x] T2.1 — Write failing schema tests in appraiseEvents.test.ts
     - 새 `packages/shared/src/protocol/appraiseEvents.test.ts`(< 400): category `weapon`이 아닌데 weaponClass·dice non-null 거부, `weapon`인데 null 거부, armor는 `armor`일 때만 non-null, traits 중복·역순·7개 거부, 6개 순서대로 통과, `info:query{action:'appraise', target:''}` 통과·`target` 33자 거부·`ordinal` 0 거부, `serverEventSchema` 소속.
-  - [ ] T2.2 — Add appraiseResultSchema and appraiseTraitSchema in appraiseEvents.ts
+  - [x] T2.2 — Add appraiseResultSchema and appraiseTraitSchema in appraiseEvents.ts
     - 새 `packages/shared/src/protocol/appraiseEvents.ts`(< 90): 스펙 §3.2 그대로(`infoSheetEvents.ts` 선례). refine은 category↔weaponClass·dice·armor 일치와 traits 엄격 오름차순.
-  - [ ] T2.3 — Register appraise in commands, infoEvents, and index exports
+  - [x] T2.3 — Register appraise in commands, infoEvents, and index exports
     - `commands.ts`: info 유니온 `z.strictObject({ action: z.literal('compare'), ...infoTargetShape }),` 바로 뒤 주석 1줄 + 1줄(누적 +5).
     - `infoEvents.ts`: `import { healthResultSchema, infoSheetResultSchema } from './infoSheetEvents.js'` 바로 뒤 import 1줄, `compareResultSchema,` 바로 뒤 1줄(+2).
     - `index.ts`: Story 1 블록 바로 뒤 appraise export 블록(누적 ≤ +12).
-  - [ ] T2.4 — Write failing describeAppraise tests for every category and trait
+  - [x] T2.4 — Write failing describeAppraise tests for every category and trait
     - 새 `packages/client/src/components/describeAppraise.test.ts`(< 400): 각 기대 문자열 옆 `// command3.c:<줄>`. 무기 도·검·봉·창·궁, 보정 0(괄호 없음)·+2(` (+2)`)·-3(` (+-3)`); 방어구 방어력 5 → `방어력: 05`, 15 → `15`, 0 → `00`, -5 → `-05`; 약·주문서·주문걸린 물건·담는 종류·열쇠·광원·모르겠음; `none` → `종류: `(끝 공백 보존); `사용회수 3`(콜론 없음); 특성 없음 → `특성 : 특성 없음.`, 하나 → `특성 : 선한 사람용.`, 여섯 → 원본 strcat 순서 + 끝 `.`; 줄은 `\n`으로 이은 한 문자열.
-  - [ ] T2.5 — Implement describeAppraise and branch it in describeInfoEvent
+  - [x] T2.5 — Implement describeAppraise and branch it in describeInfoEvent
     - 새 `packages/client/src/components/describeAppraise.ts`(< 100): 종류 이름 표·`%2.2d`(절댓값 두 자리 0 채움, 음수 `-` 접두)·특성 라벨 표.
     - `describeInfoEvent.ts`: `import { describeLookEvent } from './describeLookEvent'` 바로 뒤 import 1줄, `if (event.action === 'compare') return describeCompare(event)` 바로 뒤 분기 1줄, 머리 주석 1줄(+3 이하 ≤ B+4). 분기를 빼면 `describeWhois(event)` 폴백의 좁힘이 깨져 type-check가 실패하므로 같은 커밋에 둔다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/appraiseEvents.test.ts` 통과.
-  - [ ] `pnpm --filter client exec vitest run src/components/describeAppraise.test.ts` 통과, 방어력 `05`·`00`·`-05`와 `종류: `(끝 공백) 단언이 있다.
-  - [ ] `grep -cE '// command3\.c:[0-9]+' packages/client/src/components/describeAppraise.test.ts`가 7 이상.
-  - [ ] P-3 삭제 검사: `commands.ts`·`infoEvents.ts`·`index.ts`·`describeInfoEvent.ts`가 각각 0 출력·exit 1.
-  - [ ] P-2 상한: `commands.ts` B+5, `infoEvents.ts` B+2, `index.ts` B+12, `describeInfoEvent.ts` B+4 이하. 새 파일 `appraiseEvents.ts` < 90, `describeAppraise.ts` < 100, 테스트 각 < 400.
-  - [ ] P-4 동결 검사 두 명령 exit 0(특히 `infoSheetEvents.ts`·`describeLookEvent.ts`·`describeStatusSheet.ts`·`EventLog.tsx`). P-5 검사 통과.
-  - [ ] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과.
+  - [x] `pnpm --filter shared exec vitest run src/protocol/appraiseEvents.test.ts` 통과.
+  - [x] `pnpm --filter client exec vitest run src/components/describeAppraise.test.ts` 통과, 방어력 `05`·`00`·`-05`와 `종류: `(끝 공백) 단언이 있다.
+  - [x] `grep -cE '// command3\.c:[0-9]+' packages/client/src/components/describeAppraise.test.ts`가 7 이상.
+  - [x] P-3 삭제 검사: `commands.ts`·`infoEvents.ts`·`index.ts`·`describeInfoEvent.ts`가 각각 0 출력·exit 1.
+  - [x] P-2 상한: `commands.ts` B+5, `infoEvents.ts` B+2, `index.ts` B+12, `describeInfoEvent.ts` B+4 이하. 새 파일 `appraiseEvents.ts` < 90, `describeAppraise.ts` < 100, 테스트 각 < 400.
+  - [x] P-4 동결 검사 두 명령 exit 0(특히 `infoSheetEvents.ts`·`describeLookEvent.ts`·`describeStatusSheet.ts`·`EventLog.tsx`). P-5 검사 통과.
+  - [x] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과.
+- **Done**: ad80dcee887475b7616435b3be8ceda18fb25bc9
 - **Commit**: `feat(shared): 감정 정보 조회 action과 결과 스키마·표시 문구를 더한다`
   ```
   info:query에 action appraise를, info:result에 감정 결과(이름·사용회수·종류·
