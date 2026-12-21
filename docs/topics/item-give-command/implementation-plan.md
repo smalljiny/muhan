@@ -143,31 +143,32 @@
   Refs #206
   ```
 
-### [ ] Story 4: item:giveGold 핸들러와 몬스터 금화 가변 경로
+### [x] Story 4: item:giveGold 핸들러와 몬스터 금화 가변 경로
 - **Type**: tdd
 - **Goal**: `item:giveGold`를 스펙 §3.3 금화 표대로 처리하고, 사람은 "더하는 쪽 먼저" 두 마킹, 몬스터는 라이브 `gold` in-place 가산으로 반영한다.
 - **Tasks**:
-  - [ ] T4.1 — Write failing giveGold handler tests for person and creature
+  - [x] T4.1 — Write failing giveGold handler tests for person and creature
     - 새 `packages/server/src/ws/handlers/giveGold.test.ts`
     - `amount > gold` 거부, 사람 없음·본인이면 같은 질의·서수로 몬스터, 둘 다 없음 → "그런 사람은 여기 없어요!", 자기 자신+같은 이름 몬스터 있음 → 몬스터가 받음
     - 은신은 어떤 결과에도 유지
     - 받는 쪽 가산 범위 밖 → 한도 문구, 상태 불변
     - 응답 순서: 본인 `[item:given, character:stats]`, 받는 사람 `item:received` → `character:stats`; 관찰자 `alsoExclude`·`subjectIds`
     - 몬스터: `creature.gold` 증가(같은 객체 참조 유지), 그 몬스터 처치 시 `deathDistribution` 기존 경로 드롭 금액에 반영 1건
-  - [ ] T4.2 — Implement createGiveGoldHandler in handlers/giveGold.ts
+  - [x] T4.2 — Implement createGiveGoldHandler in handlers/giveGold.ts
     - 새 `packages/server/src/ws/handlers/giveGold.ts` < 250줄, `giveMoney` 사용, 두 스탯 이벤트는 상태 변경 전에 만든다
-  - [ ] T4.3 — Add gold to worldGraph live-mutable header list
+  - [x] T4.3 — Add gold to worldGraph live-mutable header list
     - `packages/shared/src/worldGraph.ts` 머리말 라이브 가변 목록에 `gold`(줘 금화 가산) 1줄 추가, 타입 무변경
-  - [ ] T4.4 — Pin gold mark order in giveMarkOrder.test.ts
+  - [x] T4.4 — Pin gold mark order in giveMarkOrder.test.ts
     - 사람: `markCharacterDirty(받는 사람)`가 `markCharacterDirtyRelocating(주는 사람)`보다 먼저, 앞 명령이 같은 키를 대기시킨 상태에서도 성립
     - 몬스터: 주는 사람 `markCharacterDirtyRelocating` 1회, 다른 캐릭터 마킹 없음
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test -- giveGold giveMarkOrder` 통과
-  - [ ] 마킹 순서 테스트가 호출 순서 배열(받는 쪽 dirty → 주는 쪽 relocating)을 `toEqual`로 단언한다
-  - [ ] 몬스터 금화 증가 테스트와 처치 드롭 반영 테스트가 각각 1개 이상 있다
-  - [ ] `git diff "$MB" -- packages/shared/src/worldGraph.ts | grep -cE '^-[^-]'` 출력 `0`, `worldGraph.ts` ≤ B+1
-  - [ ] `giveGold.ts` < 250, 새 테스트 파일 각 < 400
-  - [ ] `git diff --exit-code "$MB" -- <FROZEN>` exit 0(`moneyService.ts`·`deathDistribution.ts` 포함)
+  - [x] `pnpm --filter server test -- giveGold giveMarkOrder` 통과
+  - [x] 마킹 순서 테스트가 호출 순서 배열(받는 쪽 dirty → 주는 쪽 relocating)을 `toEqual`로 단언한다
+  - [x] 몬스터 금화 증가 테스트와 처치 드롭 반영 테스트가 각각 1개 이상 있다
+  - [x] `git diff "$MB" -- packages/shared/src/worldGraph.ts | grep -cE '^-[^-]'` 출력 `0`, `worldGraph.ts` ≤ B+1
+  - [x] `giveGold.ts` < 250, 새 테스트 파일 각 < 400
+  - [x] `git diff --exit-code "$MB" -- <FROZEN>` exit 0(`moneyService.ts`·`deathDistribution.ts` 포함)
+- **Done**: 3968370709479889218b89825b31286e10fe7503
 - **Commit**: `feat(server): 사람·몬스터에게 금화를 주는 핸들러를 더한다`
   ```
   사람에게는 받는 쪽을 먼저 마킹하고 주는 쪽을 꼬리 이동으로 마킹한다.
