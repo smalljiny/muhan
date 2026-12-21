@@ -241,31 +241,32 @@
   Refs #206
   ```
 
-### [ ] Story 3: 태워 순수 판정·행운 굴림·보상 가산
+### [x] Story 3: 태워 순수 판정·행운 굴림·보상 가산
 - **Type**: tdd
 - **Goal**: `ONOBUN` 비트와 `items/incinerate.ts`(`INCINERATE_TEXT`·`judgeIncinerate`·`rollJackpot`·`applyIncinerateReward`)를 원본 command2.c 판정·문구 표 테스트와 소멸 대상 property로 고정한다.
 - **Tasks**:
-  - [ ] T3.1 — Write failing table tests in items/incinerate.test.ts
+  - [x] T3.1 — Write failing table tests in items/incinerate.test.ts
     - 새 `packages/server/src/items/incinerate.test.ts`(< 400): `INCINERATE_TEXT` 행마다 `// command2.c:<줄>` 주석과 리터럴 기대값, `Object.keys(INCINERATE_TEXT).length` 단언. 원문: "무엇을 태우시려구요?"(:1703), "당신은 그런것을 갖고 있지 않습니다."(:1720), "소각할수 없는 아이템입니다."(:1725), "임무 아이템은 태우지 못합니다."(:1730), "이벤트 아이템은 소각할수 없습니다."(:1734).
     - 판정 순서: ONOBUN + 임무 → ONOBUN, 임무 + 이벤트 → 임무.
     - 문턱: class 10(CARETAKER) 임무·이벤트 거부, 11(SUB_DM)·12(DM) 통과, ONOBUN은 12도 거부.
     - `shotscur` 0·-1인 임무·이벤트 물건 통과, 1 거부. 임무 물건이 든 컨테이너 통과(내용물 검사 없음).
-  - [ ] T3.2 — Write failing jackpot and reward boundary tests
+  - [x] T3.2 — Write failing jackpot and reward boundary tests
     - 같은 파일: `rollJackpot(t, rng)` — `t=159, roll=100` 참, `t=158, roll=100` 거짓, `t=8, roll=1` 참, `t=9, roll=1..100` 전부 거짓, `rng`가 `(1, 100)` 인자로 정확히 1회 호출(`// command2.c:1745`).
     - `applyIncinerateReward`: 금화 +4·경험치 +1, 행운 +100004·+11(`// command2.c:1742`·`:1748`), `MAX_SAFE_INTEGER - 3`에서 포화(D8), 입력 객체 불변.
-  - [ ] T3.3 — Add ONOBUN = 48 after OEVENT in items/flags.ts
+  - [x] T3.3 — Add ONOBUN = 48 after OEVENT in items/flags.ts
     - `export const OEVENT = 46` 바로 뒤 주석 1줄(`// mtype.h:524`) + 상수 1줄(B+2).
-  - [ ] T3.4 — Implement INCINERATE_TEXT, judgeIncinerate, rollJackpot, applyIncinerateReward
+  - [x] T3.4 — Implement INCINERATE_TEXT, judgeIncinerate, rollJackpot, applyIncinerateReward
     - 새 `packages/server/src/items/incinerate.ts`(< 150). `judgeIncinerate({object, actorClass})`는 ONOBUN → 임무(`questnum && class < SUB_DM && shotscur > 0`) → 이벤트(`ONEWEV && …`) 순. `SUB_DM`은 `combat/constants.ts`에서 import(동결 파일 수정 없음).
-  - [ ] T3.5 — Add incineration property test over arbitrary objects and classes
+  - [x] T3.5 — Add incineration property test over arbitrary objects and classes
     - 새 `packages/server/src/items/incinerate.property.test.ts`(< 400, `itemArbitraries.testutil.ts` 재사용): 임의 물건·class에서 `judgeIncinerate`가 ONOBUN이면 항상 거부, class ≥ SUB_DM이고 ONOBUN 없으면 항상 통과, 보상 차이가 `{4,1}` 또는 `{100004,11}`(포화 전).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/items/incinerate.test.ts src/items/incinerate.property.test.ts` 통과.
-  - [ ] `grep -cE '// command2\.c:[0-9]+' packages/server/src/items/incinerate.test.ts`가 9 이상(§1.1.1 1·4~7·9·10행 원문과 행운·보상).
-  - [ ] 경계 단언 존재: `grep -cE 'SUB_DM|CARETAKER|MAX_SAFE_INTEGER' packages/server/src/items/incinerate.test.ts`가 3 이상.
-  - [ ] `flags.ts` P-3 삭제 검사 0 출력·exit 1, B+2 이하. `incinerate.ts` < 150, 테스트 각 < 400.
-  - [ ] P-4 동결 검사 두 명령 exit 0(`combat/constants.ts`·`items/drop.ts` 포함). P-5 검사 통과.
-  - [ ] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과.
+  - [x] `pnpm --filter server exec vitest run src/items/incinerate.test.ts src/items/incinerate.property.test.ts` 통과.
+  - [x] `grep -cE '// command2\.c:[0-9]+' packages/server/src/items/incinerate.test.ts`가 9 이상(§1.1.1 1·4~7·9·10행 원문과 행운·보상).
+  - [x] 경계 단언 존재: `grep -cE 'SUB_DM|CARETAKER|MAX_SAFE_INTEGER' packages/server/src/items/incinerate.test.ts`가 3 이상.
+  - [x] `flags.ts` P-3 삭제 검사 0 출력·exit 1, B+2 이하. `incinerate.ts` < 150, 테스트 각 < 400.
+  - [x] P-4 동결 검사 두 명령 exit 0(`combat/constants.ts`·`items/drop.ts` 포함). P-5 검사 통과.
+  - [x] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과.
+- **Done**: 9bf0db21ec8b22e445ab4e18795aa235feed1375
 - **Commit**: `feat(server): 태워 판정·행운 굴림·보상 가산 순수 함수를 더한다`
   ```
   원본 burn의 소각 불가·임무·이벤트 게이트(SUB_DM 문턱, shotscur > 0일 때만)와
