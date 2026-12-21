@@ -96,6 +96,8 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'progress:taught': false,
   'progress:learned': false,
   'progress:teachObserved': false,
+  'progress:classChangeComposing': false,
+  'progress:classChanged': false,
   'item:gotGold': false,
   'item:observed': false,
   'item:got': false,
@@ -484,6 +486,8 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
     stats: [10, 11, 12, 13, 14],
     prestige: 'none',
   },
+  'progress:classChangeComposing': { type: 'progress:classChangeComposing' },
+  'progress:classChanged': { type: 'progress:classChanged' },
   'progress:studied': {
     type: 'progress:studied',
     spellNo: 3,

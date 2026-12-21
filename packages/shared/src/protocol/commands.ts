@@ -18,6 +18,7 @@ import * as aliasCommands from './aliasCommands.js'
 import { worldPeekCommandSchema, worldStealCommandSchema } from './peekStealCommands.js'
 import * as mailCommands from './mailCommands.js'
 import * as boardCommands from './boardCommands.js'
+import * as classChangeCommands from './classChangeCommands.js'
 import { itemIncinerateCommandSchema } from './incinerateCommands.js'
 import { bankCommandSchema } from './bankCommands.js'
 import { prepareCommandSchema, pushCommandSchema, recallCommandSchema } from './movementCommands.js'
@@ -739,6 +740,9 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   boardCommands.boardPostCommandSchema,
   boardCommands.boardReadCommandSchema,
   boardCommands.boardDeleteCommandSchema,
+  // 직업전환 열기·확정(class-change-command §3.2) — 대화·확정 규칙은 classChangeCommands.ts 머리말이 담당한다.
+  classChangeCommands.classChangeOpenCommandSchema,
+  classChangeCommands.classChangeCommandSchema,
 ])
 
 export type ClientCommand = z.infer<typeof clientCommandSchema>
