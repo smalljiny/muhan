@@ -219,32 +219,33 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 3: 명명·기억 원본 판정과 물건 새김 순수 규칙을 추가한다
+### [x] Story 3: 명명·기억 원본 판정과 물건 새김 순수 규칙을 추가한다
 - **Type**: tdd
 - **Goal**: 새 `items/renameRemember.ts`가 비트·값 상수와 `judgeRename`·`renameObject`·`judgeRemember`·`rememberRoom`을 원본 판정 순서대로 두고, 원본 줄 번호 표 테스트와 실데이터 테스트(OCNAME 템플릿 14개, 값 1001 템플릿, 광장, 보관함의 기억된 돌 6개)로 고정한다.
 - **Tasks**:
-  - [ ] T3.1 — Write failing source-table tests for judgeRename and renameObject
+  - [x] T3.1 — Write failing source-table tests for judgeRename and renameObject
     - 새 `packages/server/src/items/renameRemember.test.ts`(P-R 규약): 상수 `OCNAME === 43`·`ONAMED === 47`(mtype.h:519·523), `STONE_BLANK_VALUE === 1001`, `PLAZA_ROOM_ID === 1001`
     - `judgeRename`: OCNAME 없음 → `not-nameable` // command8.c:1073-1077, OCNAME 있고 `name === ''` → `silent` // command8.c:1086-1089, 그 밖 → `rename`
     - `renameObject` // command8.c:1093-1099: 이름 교체, OCNAME 0·ONAMED 1, 다른 비트(예: 0·22·44·48·50) 불변, 원래 ONAMED가 켜져 있어도 1, 입력 객체 불변(깊은 비교), 이름 안쪽·끝 공백 보존(서버는 다듬지 않는다)
-  - [ ] T3.2 — Write failing source-table tests for judgeRemember and rememberRoom
+  - [x] T3.2 — Write failing source-table tests for judgeRemember and rememberRoom
     - `judgeRemember`: 방 1001 + 빈 돌 → `plaza`(광장 판정이 빈 돌 판정보다 먼저) // command8.c:1127-1130, 방 1001이 아니고 `value !== 1001`(기억된 돌 3630, 일반 물건 0) → `already` // command8.c:1132-1135, 그 밖 → `remember`. 종류·OSPECI·이름을 보지 않음(value 1001인 일반 물건도 `remember`, D9)
     - `rememberRoom` // command8.c:1142-1144: 방 3630 "갈림길" → `value 3630`, `description '갈림길의 광경이 어른거립니다.'`, `keys ['초인','갈림길']`
     - 경계: 방 이름 19·20·57바이트(57바이트 이름을 자르지 않음, D10), `keys` 길이 0 → `['', 방이름]`, 1 → `[k0, 방이름]`, 2, 3 → `[k0, 방이름, k2]`(`keys[2]` 이후 불변), 입력 객체 불변
-  - [ ] T3.3 — Implement renameRemember.ts pure rules and constants
+  - [x] T3.3 — Implement renameRemember.ts pure rules and constants
     - 새 `packages/server/src/items/renameRemember.ts`(< 170): `OCNAME`·`ONAMED`·`STONE_BLANK_VALUE`·`PLAZA_ROOM_ID`, `judgeRename(object, name)`, `renameObject(object, name)`(`F_SET(F_CLR(flags, OCNAME), ONAMED)`, `world/hexFlags.ts`의 `F_ISSET`·`F_SET`·`F_CLR` import만), `judgeRemember(object, roomId)`, `rememberRoom(object, room)`. 동결 파일(`items/flags.ts`·`hexFlags.ts`·`get.ts`·`recall.ts`)은 import만 하거나 건드리지 않는다
-  - [ ] T3.4 — Add real-data tests for OCNAME templates and remembered stones
+  - [x] T3.4 — Add real-data tests for OCNAME templates and remembered stones
     - 새 `packages/server/src/items/renameRemember.realData.test.ts`(`loadObjectTemplates`·`loadWorldGraph`, `itemUseSpecialPotion.realData.test.ts` 모양)
     - OCNAME 템플릿 id 목록이 정확히 `[531, 599, 600, 850, 905, 906, 907, 908, 909, 910, 911, 912, 913, 914]`(14개), ONAMED 템플릿 0개
     - `value === 1001` 템플릿이 640 하나이고 keys `['초인','돌']`
     - 방 1001이 있고 이름이 `광장`
     - 방 `items`를 `contains`까지 재귀로 훑어 `value !== 1001`이고 `description`이 `의 광경이 어른거립니다.`로 끝나는 돌을 모은다 → 6개(3200 사물함 3630 갈림길·8102 라작의 방, 3217 황금보관함 3173 감옥 안 ×3, 3446 신발장 2527 `은 행`). 현재 방 이름과 일치하는 5개(3630·8102·3173 ×3)는 각각 `rememberRoom(빈 돌, graph.get(stone.value))`의 `value`·`description`·`keys`와 같다. 2527은 방 이름이 `선희방`으로 바뀐 옛 새김이라 형식만 대조한다(`description === keys[1] + '의 광경이 어른거립니다.'`, `keys[1] === '은 행'`, `value === 2527`) — 실데이터 사실 정정(hub 승인, 계획 정정 목록 7)
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/items/renameRemember.test.ts src/items/renameRemember.realData.test.ts` 통과
-  - [ ] `grep -cE '// command8\.c:(1073|1086|1093|1095|1127|1132|1142)' packages/server/src/items/renameRemember.test.ts`가 7 이상
-  - [ ] 실데이터 테스트가 기억된 돌 6개와 현재 방 이름과 일치하는 5개를 단언한다(`grep -nE 'toHaveLength\(5\)|toBe\(5\)' packages/server/src/items/renameRemember.realData.test.ts`와 `grep -nE 'toHaveLength\(6\)|toBe\(6\)' packages/server/src/items/renameRemember.realData.test.ts` 출력이 각각 1줄 이상)
-  - [ ] P-L·P-N 출력 없음(`renameRemember.ts` < 170, 테스트 < 350·< 150), P-F exit 0(`hexFlags.ts`·`items/flags.ts`·`get.ts`·`recall.ts`·`data/world` 포함), P-T 허용 목록 안
-  - [ ] P-Q 통과
+  - [x] `pnpm --filter server exec vitest run src/items/renameRemember.test.ts src/items/renameRemember.realData.test.ts` 통과
+  - [x] `grep -cE '// command8\.c:(1073|1086|1093|1095|1127|1132|1142)' packages/server/src/items/renameRemember.test.ts`가 7 이상
+  - [x] 실데이터 테스트가 기억된 돌 6개와 현재 방 이름과 일치하는 5개를 단언한다(`grep -nE 'toHaveLength\(5\)|toBe\(5\)' packages/server/src/items/renameRemember.realData.test.ts`와 `grep -nE 'toHaveLength\(6\)|toBe\(6\)' packages/server/src/items/renameRemember.realData.test.ts` 출력이 각각 1줄 이상)
+  - [x] P-L·P-N 출력 없음(`renameRemember.ts` < 170, 테스트 < 350·< 150), P-F exit 0(`hexFlags.ts`·`items/flags.ts`·`get.ts`·`recall.ts`·`data/world` 포함), P-T 허용 목록 안
+  - [x] P-Q 통과
+- **Done**: 41d029eace7c2c7f60bc523d6ee69f770017cf49
 - **Commit**: `feat(server): 명명·기억 원본 판정과 물건 새김 규칙을 더한다`
   ```
   OCNAME·ONAMED 비트와 빈 돌 값, 광장 번호를 두고 명명 판정·이름 교체와
