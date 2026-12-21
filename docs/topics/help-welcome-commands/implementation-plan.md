@@ -181,32 +181,33 @@ exit 1, 출력 없음이 통과다.
 
 ## Story List
 
-### [ ] Story 1: 원본 도움말 문서를 UTF-8 자원으로 변환
+### [x] Story 1: 원본 도움말 문서를 UTF-8 자원으로 변환
 - **Type**: tdd
 - **Goal**: `packages/port/convertHelp.js`가 `legacy/muhan/help/`의 도달 가능 문서를 `data/help/help.json`(스펙 §3.2 형식)으로 결정적으로 옮기고, 생성물을 커밋한다(G1).
 - **Tasks**:
-  - [ ] T1.1 — Record merge-base line baselines in line-baseline.txt
+  - [x] T1.1 — Record merge-base line baselines in line-baseline.txt
     - P1의 `MB`·`BASE_V`를 구하고 P5 블록으로 12개 파일을 기록한다. 첫 편집 전에 한다.
-  - [ ] T1.2 — Write failing convertHelp tests for counts, CR, tabs, and determinism
+  - [x] T1.2 — Write failing convertHelp tests for counts, CR, tabs, and determinism
     - `node:test` + `node:assert/strict`, CommonJS(`require`). 기존 `convertWorld.test.js`처럼 `path.join(__dirname, '../../legacy/muhan/help')`.
     - 단언: 문서 수 `commands` 145·`spellDocs` 53·단일 문서 4(`welcome`·`index`·`spells`·`policy`), 줄 수 `welcome` 121·`commands['120']` 147, `help.137`·`138`·`139`·`143`에서 온 줄에 `\r` 없음, 탭을 가진 줄이 남아 있음(107개 파일 탭 보존 — 최소 1개 문서에 `\t` 포함), 어떤 줄에도 U+FFFD 없음, 모든 줄 ≤ 200자·모든 문서 ≤ 200줄(shared `HELP_LINE_LENGTH_MAX`·`HELP_LINES_MAX`와 같은 값을 주석으로 밝힌 상수 — CommonJS 패키지라 TS를 import하지 않는다), 범위 밖 파일(`dmhelp`·`welcome.sav`·`help109.bak` 등) 내용이 들어가지 않음(키 집합이 정확히 `generatedFrom`·`encoding`·`welcome`·`index`·`spells`·`policy`·`commands`·`spellDocs`), `commands`·`spellDocs` 키가 숫자 오름차순.
     - 결정성: 같은 디렉터리를 두 번 변환한 문자열이 바이트 단위로 같다. 커밋본 일치: 변환 결과 = `fs.readFileSync('data/help/help.json', 'utf8')`.
     - 임시 디렉터리 픽스처(`fs.mkdtempSync(os.tmpdir())`)로 CR·마지막 빈 조각 처리, 잘못된 EUC-KR 바이트에서 변환이 throw하는지 본다.
-  - [ ] T1.3 — Implement convertHelp.js with fatal EUC-KR decoding and fixed key order
+  - [x] T1.3 — Implement convertHelp.js with fatal EUC-KR decoding and fixed key order
     - `new TextDecoder('euc-kr', { fatal: true })`, `\r` 전부 제거 → `\n` 분할 → 마지막 빈 조각 하나 버림, 탭·줄 끝 공백·빈 줄 보존.
     - 대상: `welcome`·`helpfile`·`spellfile`·`policy`와 `^help\.[0-9]+$`·`^spell\.[0-9]+$`만. 출력 `JSON.stringify(value, null, 2) + '\n'`.
     - `module.exports = { convertHelp }`(문자열 반환) + `require.main === module`일 때 CLI(`node packages/port/convertHelp.js [helpDir] [outFile]`, 기본 `legacy/muhan/help` → `data/help/help.json`, 저장소 루트 기준). `require`는 `node:` 내장 모듈만.
-  - [ ] T1.4 — Generate data/help/help.json and commit it with the converter
+  - [x] T1.4 — Generate data/help/help.json and commit it with the converter
     - `node packages/port/convertHelp.js`로 생성. `packages/port`·`data`는 `.prettierignore` 대상이라 포맷하지 않는다.
 - **Completion Criteria**:
-  - [ ] `docs/_local/topics/help-welcome-commands/line-baseline.txt`가 12줄이고 각 줄이 `<경로> <정수> <정수>` 형식이다(`wc -l` 출력 12, `grep -cvE '^[^ ]+ [0-9]+ [0-9]+$'`가 0 출력·exit 1).
-  - [ ] `pnpm --filter @muhan/port test` exit 0, `convertHelp.test.js`의 T1.2 단언이 모두 통과한다.
-  - [ ] `node packages/port/convertHelp.js && git diff --exit-code -- data/help/help.json` exit 0(재생성 결과 = 커밋본).
-  - [ ] `grep -nE "require\(" packages/port/convertHelp.js | grep -vE "require\('node:[a-z/]+'\)"` exit 1, 출력 없음(의존성 없음).
-  - [ ] `grep -cE '^(import|export) ' packages/port/convertHelp.js` 출력 0, exit 1(CommonJS — 일치 없음).
-  - [ ] `pnpm --filter @muhan/port lint` exit 0.
-  - [ ] 새 파일 상한: `convertHelp.js` < 150, `convertHelp.test.js` < 250(`wc -l`).
-  - [ ] P6 동결 검사 exit 0(`packages/port/convertWorld.js`·`data/world`·`legacy/muhan` 불변 포함).
+  - [x] `docs/_local/topics/help-welcome-commands/line-baseline.txt`가 12줄이고 각 줄이 `<경로> <정수> <정수>` 형식이다(`wc -l` 출력 12, `grep -cvE '^[^ ]+ [0-9]+ [0-9]+$'`가 0 출력·exit 1).
+  - [x] `pnpm --filter @muhan/port test` exit 0, `convertHelp.test.js`의 T1.2 단언이 모두 통과한다.
+  - [x] `node packages/port/convertHelp.js && git diff --exit-code -- data/help/help.json` exit 0(재생성 결과 = 커밋본).
+  - [x] `grep -nE "require\(" packages/port/convertHelp.js | grep -vE "require\('node:[a-z/]+'\)"` exit 1, 출력 없음(의존성 없음).
+  - [x] `grep -cE '^(import|export) ' packages/port/convertHelp.js` 출력 0, exit 1(CommonJS — 일치 없음).
+  - [x] `pnpm --filter @muhan/port lint` exit 0.
+  - [x] 새 파일 상한: `convertHelp.js` < 150, `convertHelp.test.js` < 250(`wc -l`).
+  - [x] P6 동결 검사 exit 0(`packages/port/convertWorld.js`·`data/world`·`legacy/muhan` 불변 포함).
+- **Done**: 511ca9125279c5fa41723a98d2d9909e5b4bdff2
 - **Commit**: `feat(port): 원본 도움말 문서를 UTF-8 자원으로 옮기는 변환기를 더한다`
   ```
   legacy/muhan/help의 목차·주술 목차·정책·환영과 help.N 145개·spell.N 53개를
