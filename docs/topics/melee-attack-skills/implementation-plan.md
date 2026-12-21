@@ -254,11 +254,11 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 5: (2a) 몬스터 대상 실행 모듈
+### [x] Story 5: (2a) 몬스터 대상 실행 모듈
 - **Type**: tdd
 - **Goal**: 새 `ws/handlers/meleeSkillCreature.ts`의 `executeCreatureMeleeSkill(deps, prepared)`가 스펙 §3.3 실행 순서표대로 해제·전투상태 재조립·대기 소모·몬스터 거부·적대 등록·굴림·피해·원장·혼동·처치·통지·되쓰기를 하고, 새 `ws/handlers/meleeSkillEvents.ts`가 세 이벤트를 한 함수씩으로 짓는다(G1, D4·D5·D10·D11·D18, OQ1·OQ4·OQ7).
 - **Tasks**:
-  - [ ] T5.1 — Write failing executor tests for order, waits, and rejects
+  - [x] T5.1 — Write failing executor tests for order, waits, and rejects
     - 새 `ws/handlers/meleeSkillCreature.test.ts`(`selfBuff.testutil.ts`·`attack` 테스트의 fake deps 패턴, 스크립트 rng). 입력은 사전 단계를 모두 통과한 준비값(`{ actor, command, now, room, live, flags, registered, creature }`)이다(다층 guard 원칙 — 실행 단계 거부는 사전 단계 통과 입력으로).
       - 기습: 투명 해제 → 재조립·등록 → `nextAttackAt = now + (민첩 > 18 ? 1 : 2)` → `registerEnemy` → MMGONL·MENONL(클래스 조건 없음, 무기 adjustment < 1) 거부 시 응답 `[...lead, error{rule_rejected}]`만, 적대 등록됨·대기 소모·**은신 유지**(`releaseStealth` 미호출), 관찰자 송신 없음(OQ1). 통과 시 은신 해제 → 굴림. 비은신이면 1d20 20에서도 빗맞음·`nextAttackAt = now + interval*3`.
       - 교란: 은신 → 투명 해제 → 재조립 → MUNKIL 거부 시 응답 `[world:unveiled{cause:'skill'}, error]`, `revealed` presence 송신됨, `nextAttackAt`은 등록 전 값 그대로, 적대 미등록(OQ4). 성공 → MBEFUD·`befuddledUntil = now + 지속`(`applyDebuffToCreature` 경유), `nextAttackAt = now + 2`, 실패 → 3. 교란은 `damage: 0`·`died: false`.
@@ -269,21 +269,22 @@ Story 순서의 근거:
       - OQ7: 굴림까지 간 모든 결과(교란 실패 포함)에 `character:stats`가 붙고, 실행 단계 거부(MMGONL 등)에는 붙지 않는다.
       - 관찰자: `actorMale = gender === 1`, 성별 미설정 → false(OQ3).
       - 무기 마모·숙련 미적립(D11): 착용 무기 `shotscur`·숙련 필드가 실행 뒤 그대로.
-  - [ ] T5.2 — Write failing tests for melee skill event builders
+  - [x] T5.2 — Write failing tests for melee skill event builders
     - 새 `ws/handlers/meleeSkillEvents.test.ts`: 세 빌더 결과가 `serverEventSchema.safeParse` 통과, 관찰자 이벤트에 `damage` 키 없음, 교란 `died` 항상 false, 키 집합 완전 일치(`Object.keys(...).sort()`).
-  - [ ] T5.3 — Implement meleeSkillEvents.ts and meleeSkillCreature.ts
+  - [x] T5.3 — Implement meleeSkillEvents.ts and meleeSkillCreature.ts
     - `meleeSkillEvents.ts`: `buildMeleeResult`·`buildMeleeReceived`·`buildMeleeObserved` — 이벤트 타입은 `Extract<ServerEvent, …>`로 파생, 반환 타입 명시(`attackCommon.ts` `toWireAttack` 선례).
     - `meleeSkillCreature.ts`: 기술별 실행 순서를 `Record<MeleeSkill, …>` 함수 표로 두고 공통 단계(해제·재조립·처치·되쓰기)는 함수로 공유한다. 재조립은 `assemblePlayerCombatState(current, combatFlags, toCarry(registered))` + `combatRegistry.register`. 투명 해제는 `releaseInvisibility(id, 'skill')`, 해제 문구 선두는 `unveiledLead(..., 'skill', ...)`. 기습 은신 판정은 사전 단계 `flags`의 PHIDDN 스냅샷. 되쓰기는 `writeBackVitals`(attackCommon export)로 하고, 재조회 실패는 `[...lead, error{internal}]`. 머리 주석에 실행 순서표와 원본 줄(`command7.c:428-520`, `command8.c:422-473·575-699·1240-1332`)을 적는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test`가 exit 0이고 T5.1·T5.2의 새 케이스가 통과한다
-  - [ ] 대기 소모 표 — `grep -cE "nextKickAt|nextAttackAt" packages/server/src/ws/handlers/meleeSkillCreature.test.ts`가 10 이상이다
-  - [ ] `grep -nE "applyDebuffToCreature" packages/server/src/ws/handlers/meleeSkillCreature.ts`가 1줄 이상이고 `grep -nE "releaseInvisibility\([^)]*'skill'" packages/server/src/ws/handlers/meleeSkillCreature.ts`가 1줄 이상이다
-  - [ ] 라우터 미등록 — `grep -nE "skill:melee" packages/server/src/ws/router.ts`가 exit 1이고 출력이 없다
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 새 파일은 각각 400줄 미만, `meleeSkillEvents.ts` < 200
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령(`attack.ts`·`attackCommon.ts`·`castDebuff.ts`·`invisibilityRelease.ts`·`withOpenerAwards.ts` 포함)이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter server test`가 exit 0이고 T5.1·T5.2의 새 케이스가 통과한다
+  - [x] 대기 소모 표 — `grep -cE "nextKickAt|nextAttackAt" packages/server/src/ws/handlers/meleeSkillCreature.test.ts`가 10 이상이다
+  - [x] `grep -nE "applyDebuffToCreature" packages/server/src/ws/handlers/meleeSkillCreature.ts`가 1줄 이상이고 `grep -nE "releaseInvisibility\([^)]*'skill'" packages/server/src/ws/handlers/meleeSkillCreature.ts`가 1줄 이상이다
+  - [x] 라우터 미등록 — `grep -nE "skill:melee" packages/server/src/ws/router.ts`가 exit 1이고 출력이 없다
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 새 파일은 각각 400줄 미만, `meleeSkillEvents.ts` < 200
+  - [x] 공통 지침의 무변경 파일 diff 0 명령(`attack.ts`·`attackCommon.ts`·`castDebuff.ts`·`invisibilityRelease.ts`·`withOpenerAwards.ts` 포함)이 exit 0이고 출력이 없다
+- **Done**: 7846454c968fa5657ae269b3b07686ff9a8f5c87
 - **Commit**: `feat(server): 직업 전투 기술의 몬스터 대상 실행을 더한다`
   ```
   기습·교란·맹공·차기가 몬스터를 지목했을 때 원본 순서대로 은신·투명을
