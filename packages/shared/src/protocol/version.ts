@@ -63,5 +63,8 @@
  * 60 — help-welcome-commands: info:query에 action help·welcome을, info:result에 도움말·환영 줄 배열 결과 둘을
  * 더한다. 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(59) + 1이며, 앞서면 다시
  * 매긴다(D11).
+ *
+ * 61 — smithy-forge-commands: 대장간 명령 forge:open·forge:make와 이벤트 forge:composing·forge:made·forge:observed.
+ * 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(60) + 1이며, 앞서면 다시 매긴다(D12).
  */
-export const PROTOCOL_VERSION = 60
+export const PROTOCOL_VERSION = 61

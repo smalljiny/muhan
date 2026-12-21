@@ -77,6 +77,9 @@ export const RNOPOT = 31
  */
 export const RPMEXT = 32
 
+/** 대장간 방 — RFORGE bit 35(mtype.h:336 "무기 제련소"). 제련·무기만들기의 진입 게이트(command7.c:683·887). */
+export const RFORGE = 35
+
 /** 패거리 전용 방 — RONFML bit 38(mtype.h:339 `Only Family`). 봐 출구 엿보기 거부("그 방은 볼 수가 없습니다.", command2.c:80). */
 export const RONFML = 38
 

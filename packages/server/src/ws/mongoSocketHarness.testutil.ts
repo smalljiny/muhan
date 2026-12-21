@@ -117,6 +117,8 @@ export function buildMongoSocketApp(
   bank?: MongoSocketBankOptions,
   mail?: { readonly store: MailStore },
   board?: { readonly store: BoardStore },
+  // 템플릿 인덱스(대장간 900~904 등) — 주면 묶음 `objectTemplates`로 싣는다.
+  objectTemplates?: ObjectTemplateIndex,
 ): MongoSocketApp {
   const worldGraph = new Map<number, RoomNode>(rooms.map((room) => [room.roomId, room]))
   const clock = new FakeClock()
@@ -152,6 +154,7 @@ export function buildMongoSocketApp(
     logger,
     ...(mail === undefined ? {} : { mailStore: mail.store }),
     ...(board === undefined ? {} : { boardStore: board.store }),
+    ...(objectTemplates === undefined ? {} : { objectTemplates }),
   }
 
   const sessionAuth = new InMemorySessionAuthAdapter({

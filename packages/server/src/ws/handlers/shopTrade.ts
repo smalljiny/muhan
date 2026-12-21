@@ -60,7 +60,7 @@ export type ShopApplyResult =
   | { readonly ok: false; readonly error: ServerEvent }
 
 /** 구입 호출 경로 — 로그 문맥 구분용. */
-export type BuySource = 'shop' | 'merchant'
+export type BuySource = 'shop' | 'merchant' | 'forge'
 
 /** `applyBuy` 선택 인자 — 플래그 전이와 로그 문맥(호출 경로)을 함께 받는다. */
 export interface ApplyBuyOptions {
@@ -74,6 +74,7 @@ export interface ApplyBuyOptions {
 const BUY_CONVERT_FAILURE_MESSAGES: Readonly<Record<BuySource, string>> = {
   shop: '사 소유 문서 변환 실패',
   merchant: '몬스터 상점 구입 소유 문서 변환 실패',
+  forge: '대장간 무기 제작 소유 문서 변환 실패',
 }
 
 /**
