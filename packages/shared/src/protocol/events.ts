@@ -611,7 +611,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   itemBouncedEventSchema,
   // 아이템 사용 소비 결과(v28, #205) — 본인 전용. 형태 결정은 itemUseEvents.ts 머리말이 담당한다.
   itemConsumedEventSchema,
-  // 줘 결과·받음·관찰(v56, item-give-command §3.2) — 응답 순서는 giveEvents.ts 머리말.
+  // 줘 결과·받음·관찰(v57, item-give-command §3.2) — 응답 순서는 giveEvents.ts 머리말.
   giveEvents.itemGivenEventSchema,
   giveEvents.itemReceivedEventSchema,
   giveEvents.itemGiveObservedEventSchema,

@@ -86,6 +86,7 @@ export function setupInfo(options: InfoSetupOptions = {}): InfoHarness {
   const wallClockMs = options.wallClockMs ?? DEFAULT_WALL_MS
   const infoDeps: InfoHandlerDeps = {
     liveRegistry: h.deps.liveRegistry,
+    combatRegistry: h.deps.combatRegistry,
     resolveRoom: options.roomless === true ? () => undefined : h.deps.resolveRoom,
     resolveRoomCreature: h.deps.resolveRoomCreature,
     resolveRoomPlayer: h.deps.resolveRoomPlayer,

@@ -72,7 +72,7 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'item:bounced': true,
   // 아이템 사용 소비 결과(v28, #205) — 요청 소켓에만 돌아가는 본인 조작 결과다(item:bounced 선례).
   'item:consumed': true,
-  // 줘(v56, item-give-command) — item:given은 본인 조작 결과, 받음·관찰은 타인 행동 통지라 해제하지 않는다.
+  // 줘(v57, item-give-command) — item:given은 본인 조작 결과, 받음·관찰은 타인 행동 통지라 해제하지 않는다.
   'item:given': true,
   'item:received': false,
   'item:giveObserved': false,

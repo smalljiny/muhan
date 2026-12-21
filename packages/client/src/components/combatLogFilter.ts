@@ -132,7 +132,7 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'item:bounced': false,
   // 아이템 사용 소비 결과(v28, #205) — 주문 효과는 magic:cast로 따로 오고, 소비 문구는 비전투 본인 조작 결과다.
   'item:consumed': false,
-  // 줘 결과·받음·관찰(v56, item-give-command) — 비전투 물건·금화 주고받기 문구다.
+  // 줘 결과·받음·관찰(v57, item-give-command) — 비전투 물건·금화 주고받기 문구다.
   'item:given': false,
   'item:received': false,
   'item:giveObserved': false,

@@ -51,6 +51,7 @@ export * from './economy/index.js'
 // 배럴로 노출하지 않는다 — 소비자(Story 2 backfill·Story 6 train)는 함수만 쓰고, off-by-one/
 // 선형 피벗 함정은 이 두 함수가 캡슐화한다. 실소비자가 생기면 그때 배럴에 추가한다(stats 선례).
 export { neededExp, expToLevel } from './progression/expCurve.js'
+export { neededExpForDisplay } from './progression/expCurve.js'
 
 // HP/MP 최대치 compute-on-read 래퍼(stats-core 닫힌 식 + 초인 오버라이드 단일 소비 지점, D2)와
 // 현재치 불변식 클램프 헬퍼. 최대치는 저장하지 않고 class·level로 읽을 때마다 파생한다.

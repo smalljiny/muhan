@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /**
- * 줘 이벤트(`item:given`·`item:received`·`item:giveObserved`, item-give-command 스펙 §3.2, v56). events.ts가
+ * 줘 이벤트(`item:given`·`item:received`·`item:giveObserved`, item-give-command 스펙 §3.2, v57). events.ts가
  * 상한에 가까워 bankEvents.ts 선례대로 따로 둔다.
  *
  * 응답 순서(성공 시)

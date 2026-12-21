@@ -424,6 +424,18 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
       target: z.string().max(CHARACTER_NAME_MAX),
       id: z.string().optional(),
     }),
+    // 건강·점수(원본 health, command4.c:30)·정보(원본 info, command4.c:234) — 원본이 인자를 읽지 않아
+    // 상관 키 id만 둔다. strict라 target·ordinal 같은 키가 오면 스키마가 거부한다.
+    z.strictObject({
+      type: z.literal('info:query'),
+      action: z.literal('health'),
+      id: z.string().optional(),
+    }),
+    z.strictObject({
+      type: z.literal('info:query'),
+      action: z.literal('info'),
+      id: z.string().optional(),
+    }),
   ]),
   // 연마 명령 — 인자가 없다. 훈련방 여부·클래스 일치·exp·gold 게이트는 전부 서버(progression/train)가
   // 담당하므로 클라는 의도만 보낸다(대상·수량 같은 인자 인터페이스를 두지 않아 입력 위생 부담이 0이다).
@@ -676,7 +688,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   turnCooldownSkillCommandSchema,
   // 은행 명령(v42, bank-command-wiring D2) — action 판별 유니온, 규칙은 bankCommands.ts 머리말이 담당한다.
   bankCommandSchema,
-  // 줘 물건·금화(v56, item-give-command §3.2) — 지목 규칙은 giveCommands.ts 머리말.
+  // 줘 물건·금화(v57, item-give-command §3.2) — 지목 규칙은 giveCommands.ts 머리말.
   itemGiveCommandSchema,
   itemGiveGoldCommandSchema,
   // 귀환·경계·눌러(v45, movement-command-extensions D10) — 규칙은 movementCommands.ts 머리말이 담당한다.

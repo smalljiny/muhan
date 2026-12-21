@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { targetOrdinalPayloadSchema } from './payloads.js'
 
 /**
- * 줘 명령(`item:give`·`item:giveGold`, item-give-command 스펙 §3.2, v56). commands.ts가 상한에 가까워
+ * 줘 명령(`item:give`·`item:giveGold`, item-give-command 스펙 §3.2, v57). commands.ts가 상한에 가까워
  * 따로 두고 clientCommandSchema에는 union 등록만 더한다(bankCommands.ts 선례). 원본은 command8.c
  * give(:28-134)·give_money(:143-193)다.
  *

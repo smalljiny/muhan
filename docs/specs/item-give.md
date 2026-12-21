@@ -106,7 +106,7 @@
 - 명령: `item:give{target, ordinal?, recipient, recipientOrdinal?, id?}`, `item:giveGold{amount(1..MAX_SAFE_INTEGER), recipient, recipientOrdinal?, id?}`. 이름은 `targetOrdinalPayloadSchema`와 같은 1..32자, 서수 1..99.
 - 이벤트: `item:given{recipientName, recipientKind, itemName, amount}`(본인), `item:received{giverName|null, itemName, amount}`(받는 사람, null = 못 보는 투명한 주는 사람), `item:giveObserved{giverName, recipientName, recipientKind, itemName, amount}`(관찰자). `itemName`과 `amount` 중 정확히 하나가 null이 아니고, 물건이면 `recipientKind`는 `player`만이다(refine). 상태 이벤트라 correlationId가 없다.
 - 클라이언트 분류: `CLEARS_TRANSIENT_ERROR`는 `item:given`만 true, 세 이벤트 모두 전투 로그 대상이 아니다.
-- **번호**: 프로토콜 v56(merge-base develop 55 + 1). 병행 토픽이 먼저 병합되면 develop을 병합한 뒤 develop 값 + 1로 다시 매기고 `version.ts`·`version.test.ts`·`index.test.ts`·[transport-protocol.md](transport-protocol.md)·이 문서를 고친다.
+- **번호**: 프로토콜 v57(병합 직전 develop 56 + 1, status-health-info-commands가 56을 먼저 썼다). develop이 다시 앞서면 develop을 병합한 뒤 develop 값 + 1로 다시 매기고 `version.ts`·`version.test.ts`·`index.test.ts`·[transport-protocol.md](transport-protocol.md)·이 문서를 고친다.
 
 ## 입력란 해석
 
