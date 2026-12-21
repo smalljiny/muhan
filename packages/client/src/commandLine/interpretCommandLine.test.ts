@@ -1,4 +1,4 @@
-// 명령 줄 해석 진입점 표 테스트(스펙 §3.6) — `!` 줄·말하기·비아이템 동사는 passthrough,
+// 명령 줄 해석 진입점 표 테스트(스펙 §3.6) — `!` 줄·비아이템 동사는 passthrough,
 // 줍기·버리기 동사는 아이템 해석으로 간다.
 import { describe, expect, it } from 'vitest'
 import { interpretCommandLine } from './interpretCommandLine.js'
@@ -9,9 +9,6 @@ describe('interpretCommandLine', () => {
     ['!'],
     ['!사과 버려'],
     ['!잡담'],
-    ['사과 버려.'],
-    ['사과 버려 '],
-    ['사과 버려?'],
     ['hello'],
     ['hello-e2e'],
     ['정보'],

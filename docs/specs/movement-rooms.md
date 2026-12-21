@@ -308,7 +308,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 
 **응답·presence** — 새 이벤트가 없다. 성공·거부·낙상·은신 실패는 `world:move`와 같은 이벤트이고(`ws/handlers/move.ts`의 `buildMoveActor`·`moveResponse`·`notifyFallDeath` 공유), presence는 `mode: 'named'`로 같은 `moved-out`·`moved-in`이다.
 
-**와이어** — `{ type: 'world:go', exit?, exitOrdinal?, id? }`(`packages/shared/src/protocol/movementCommands.ts`의 `goCommandSchema`, 라우터 `ws/router.ts`가 `createGoHandler`를 등록). `exitOrdinal`은 1..99이며 `exit`가 있을 때만 받는다. `PROTOCOL_VERSION`은 54다(병합 기준 develop 값 + 1). 재번호 규칙: 병합 직전 develop이 앞서 있으면 develop을 병합한 뒤 develop 값 + 1로 다시 매기고 `version.ts`·`version.test.ts`·`index.test.ts`·[`transport-protocol.md`](transport-protocol.md)·이 문서를 고친다.
+**와이어** — `{ type: 'world:go', exit?, exitOrdinal?, id? }`(`packages/shared/src/protocol/movementCommands.ts`의 `goCommandSchema`, 라우터 `ws/router.ts`가 `createGoHandler`를 등록). `exitOrdinal`은 1..99이며 `exit`가 있을 때만 받는다. `PROTOCOL_VERSION`은 55다(병합 기준 develop 값 + 1). 재번호 규칙: 병합 직전 develop이 앞서 있으면 develop을 병합한 뒤 develop 값 + 1로 다시 매기고 `version.ts`·`version.test.ts`·`index.test.ts`·[`transport-protocol.md`](transport-protocol.md)·이 문서를 고친다.
 
 ### 눌러 (`ws/handlers/push.ts`)
 
@@ -484,4 +484,4 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 | 가·들어가 경비 문구 이름: `guardGate`가 거부한 뒤 같은 탐색식으로 차단 몬스터 이름을 다시 찾는다 | `moveGates.ts`가 차단 몬스터 탐색을 export하지 않는다. "go 문구 = move 문구 + 마침표" property 테스트가 두 탐색이 같은 몬스터를 고름을 고정한다 |
 | `tryMove` 분리 시점: 분리 리팩터를 먼저 커밋해 기존 이동 테스트 무수정 통과로 동작 불변을 증명하고, 대기 단계·`go` 프로필은 그 다음 커밋에서 새 테스트로 고정한다 | 리팩터와 동작 추가가 한 변경이면 회귀 원인을 가를 수 없다 |
 | 가·들어가 범위: 추종자·적대 몬스터 추격·추적 기록·함정·`PDMINV`는 옮기지 않는다 | 방향 이동도 같은 범위를 뺐다. `go`만 넣으면 두 이동 명령이 갈라진다 |
-| `PROTOCOL_VERSION`: 54로 올린다(= 병합 기준 develop 값 + 1) | `world:go` variant를 모르는 구버전을 핸드셰이크에서 막는다. 나중에 병합되는 쪽이 develop 값 + 1로 다시 매기고 `version.ts`·`version.test.ts`·`index.test.ts`·`transport-protocol.md`·이 문서를 고친다 |
+| `PROTOCOL_VERSION`: 55로 올린다(= 병합 기준 develop 값 + 1, 방 게시판 54 병합 뒤 재번호) | `world:go` variant를 모르는 구버전을 핸드셰이크에서 막는다. 나중에 병합되는 쪽이 develop 값 + 1로 다시 매기고 `version.ts`·`version.test.ts`·`index.test.ts`·`transport-protocol.md`·이 문서를 고친다 |

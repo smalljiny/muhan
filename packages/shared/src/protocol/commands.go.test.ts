@@ -3,7 +3,7 @@ import { clientCommandSchema } from './commands.js'
 import { goCommandSchema } from './movementCommands.js'
 
 /**
- * 출구 접두·서수 이동 명령(`world:go`) 계약 테스트(exit-prefix-go-command 스펙 §3.2 D2·D3, v54).
+ * 출구 접두·서수 이동 명령(`world:go`) 계약 테스트(exit-prefix-go-command 스펙 §3.2 D2·D3, v55).
  *
  * - `exit` — 출구 이름 접두(1..32자) 선택. 생략은 원본 "인자 없음"(command6.c:94-97)이고 서버가 거부한다.
  * - `exitOrdinal` — 서수(1..99) 선택, `exit`가 있을 때만 받는다(refine).

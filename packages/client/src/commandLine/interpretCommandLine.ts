@@ -1,6 +1,7 @@
 // 명령 입력 줄 해석 진입점(스펙 §3.2) — 토크나이즈 → 동사 해석 → 핸들러 표로 위임한다.
-// `!`로 시작하는 줄(직전 명령 반복, 범위 밖)·말하기·핸들러가 없는 동사는 passthrough로 돌려
+// `!`로 시작하는 줄(직전 명령 반복, 범위 밖)·핸들러가 없는 동사는 passthrough로 돌려
 // 기존 echo 경로에 맡긴다(D5). #206의 다른 동사는 핸들러 표에 항목을 더해 얹는다.
+// 말하기(say 항목)는 말하기 줄이면 trim한 원문, 아니면 동사 앞 원문을 방 말하기로 보낸다(command1.c:516-520·command2.c:650-659).
 // 자유 텍스트 채팅 동사는 토크나이저 결과 대신 동사 앞 원문을 채팅 해석에 넘긴다(chat-channels-and-tell §3.11).
 // 핵심 동사(이동·공격·주문·연마·수련·도망·숨어·잠력격발·소지품)는 버튼과 같은 와이어 명령으로 보낸다(command-line-core-verbs).
 
@@ -10,6 +11,7 @@ import { interpretBankCommand } from './interpretBankCommand.js'
 import {
   interpretChatCommand,
   interpretIgnoreCommand,
+  interpretSayCommand,
   isChatHandler,
 } from './interpretChatCommand.js'
 import { interpretCoreVerbCommand } from './interpretCoreVerbCommand.js'
@@ -19,6 +21,7 @@ import { interpretInfoCommand } from './interpretInfoCommand.js'
 import { interpretItemCommand } from './interpretItemCommand.js'
 import { interpretItemUseCommand } from './interpretItemUseCommand.js'
 import { interpretMailCommand } from './interpretMailCommand.js'
+import { interpretBoardCommand } from './interpretBoardCommand.js'
 import { interpretMeleeSkillCommand } from './interpretMeleeSkillCommand.js'
 import { interpretTurnCooldownSkillCommand } from './interpretTurnCooldownSkillCommand.js'
 import { interpretMerchantCommand } from './interpretMerchantCommand.js'
@@ -28,7 +31,7 @@ import { interpretSkillCommand } from './interpretSkillCommand.js'
 import { interpretTeachCommand } from './interpretTeachCommand.js'
 import { interpretSocialVerb } from './interpretSocialAction.js'
 import { resolveVerbEntry } from './resolveVerb.js'
-import { SPEECH_VERB, tokenizeCommandLine, type ParsedCommandLine } from './tokenizeCommandLine.js'
+import { isSpeech, tokenizeCommandLine, type ParsedCommandLine } from './tokenizeCommandLine.js'
 import type { CommandLineInterpretation } from './types.js'
 
 type CommandLineHandler = (parsed: ParsedCommandLine) => CommandLineInterpretation
@@ -106,6 +109,9 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['postsend', (parsed) => interpretMailCommand('postsend', parsed)],
   ['postread', (parsed) => interpretMailCommand('postread', parsed)],
   ['postdelete', (parsed) => interpretMailCommand('postdelete', parsed)],
+  ['look_board', (parsed) => interpretBoardCommand('look_board', parsed)],
+  ['writeboard', (parsed) => interpretBoardCommand('writeboard', parsed)],
+  ['del_board', (parsed) => interpretBoardCommand('del_board', parsed)],
 ])
 
 const PASSTHROUGH: CommandLineInterpretation = { kind: 'passthrough' }
@@ -126,9 +132,10 @@ export function interpretCommandLine(line: string): CommandLineInterpretation {
   // 원본처럼 첫 글자만 본다 — 앞 공백이 있는 ` !…`는 펼치지 않고 일반 입력으로 해석한다(§3.8).
   if (line.startsWith(REPEAT_PREFIX)) return PASSTHROUGH
   const parsed = tokenizeCommandLine(line)
-  if (parsed.verb === SPEECH_VERB) return PASSTHROUGH
   const entry = resolveVerbEntry(parsed.verb)
   const handlerName = entry?.handler ?? null
+  if (entry?.handler === 'say')
+    return interpretSayCommand(isSpeech(line) ? line.trim() : chatHeadOf(line))
   if (entry?.handler === 'action') return interpretSocialVerb(entry.verb, parsed, chatHeadOf(line))
   if (handlerName === 'ply_aliases') return interpretAliasCommand(parsed, chatHeadOf(line))
   if (isChatHandler(handlerName)) return interpretChatCommand(handlerName, chatHeadOf(line))

@@ -6,6 +6,7 @@ import {
   type RoomNode,
   type ServerEvent,
 } from 'shared'
+import { SP_BOARD } from '../../board/boardGates.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import {
   computeConsider,
@@ -30,6 +31,7 @@ import type { InfoHandlerDeps } from '../infoDeps.js'
 import { isolateCall, safeLogError } from '../isolate.js'
 import { actorObservedFor } from '../observerBroadcast.js'
 import type { RecipientEventBuilder } from '../roomBroadcast.js'
+import { startBoardListing } from './board.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
 
@@ -113,8 +115,11 @@ function lookExit(ctx: LookContext): HandlerResult | undefined {
 
 // ── 아이템 ───────────────────────────────────────────────────────────────────
 
-/** ④ 소지품(미착용 → 착용) → 방 바닥 아이템(command2.c:88-158). 없으면 `undefined`. */
-function lookItem(ctx: LookContext): LookResult | undefined {
+/**
+ * ④ 소지품(미착용 → 착용) → 방 바닥 아이템(command2.c:88-158). 없으면 `undefined`.
+ * 게시판 물건이면 게시판 deps가 있을 때 목록 경로 결과(`[]` 또는 거부)를 돌려준다(command2.c:110-114).
+ */
+function lookItem(ctx: LookContext): HandlerResult | undefined {
   const { command } = ctx
   const carried = resolveCarriedObject(
     ctx.live.inventory,
@@ -122,9 +127,14 @@ function lookItem(ctx: LookContext): LookResult | undefined {
     ctx.flags,
     command.ordinal,
   )
-  const item: (LookItemInput & { readonly name: string }) | undefined =
+  const item: (LookItemInput & { readonly name: string; readonly special: number }) | undefined =
     carried?.instance ?? resolveRoomItem(ctx.room, command.target, ctx.flags, command.ordinal)
   if (item === undefined) return undefined
+  const { board } = ctx.deps
+  if (item.special === SP_BOARD && board !== undefined) {
+    const scene = { characterId: ctx.live.character._id, room: ctx.room }
+    return startBoardListing(board, scene, item, command.id)
+  }
   const judgement = judgeLookItem(item, ctx.flags)
   return {
     type: 'info:result',

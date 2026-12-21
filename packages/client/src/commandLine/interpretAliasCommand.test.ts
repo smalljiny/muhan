@@ -86,7 +86,8 @@ describe('interpretAliasCommand (interpretCommandLine 경유)', () => {
     expect(interpretCommandLine(input)).toStrictEqual({ kind: 'reject', message })
   })
 
-  it('`줄.`은 말하기라 passthrough다', () => {
-    expect(interpretCommandLine('줄.')).toStrictEqual({ kind: 'passthrough' })
+  it('`줄.`은 말하기라 방 말하기다', () => {
+    const said = { type: 'chat:message', channel: 'say', text: '줄.' }
+    expect(interpretCommandLine('줄.')).toStrictEqual({ kind: 'command', command: said })
   })
 })

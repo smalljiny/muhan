@@ -165,7 +165,7 @@ SOV 예시: `줄` → 목록, `공 $1 때려 줄` → 이름 `공`·본문 `$1 �
 줄임말 검사는 입력 해석보다 앞이다(원본 `alias_cmd` → `process_cmd`).
 
 1. 사용자 줄의 동사가 줄임말 이름이면 펼친다.
-2. 펼친 조각 하나하나를 원문 줄로 `interpretCommandLine`에 넘긴다. 조각 안의 채팅 동사는 조각의 동사 앞 원문(`chatHeadOf(segment)`)을 본문으로 쓰고, 감정표현 동사는 조각을 `action` 갈래로 해석한다. 로컬 거부는 오류 배너, passthrough는 조각 원문의 `debug:echo`다.
+2. 펼친 조각 하나하나를 원문 줄로 `interpretCommandLine`에 넘긴다. 조각 안의 채팅 동사는 조각의 동사 앞 원문(`chatHeadOf(segment)`)을 본문으로 쓰고, 감정표현 동사는 조각을 `action` 갈래로 해석한다. 말하기 조각은 방 말하기(`chat:message{say}`)다. 로컬 거부는 오류 배너, passthrough는 조각 원문의 `debug:echo`다.
 3. 조각을 원문 줄로 넘기므로 채팅 원문 머리 규칙과 감정표현 부사 원문 규칙이 손대지 않고 적용된다.
 
 ## 제약사항

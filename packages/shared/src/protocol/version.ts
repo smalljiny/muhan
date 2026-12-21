@@ -37,7 +37,12 @@
  * 'turnCooldown'을 더한다. 판별 union variant·열거 확대로 구버전이 거부한다. 번호는 병합 직전 develop 값(52) + 1이며,
  * develop이 다시 앞서면 develop을 병합한 뒤 develop + 1로 다시 매긴다(D15).
  *
- * 54 — exit-prefix-go-command: 출구 접두·서수 이동 명령 world:go 하나를 더한다. 판별 union variant 추가로 구버전이
- * 거부한다. 병합 직전 develop 값(53) + 1이며, develop이 다시 앞서면 develop + 1로 다시 매긴다(D13).
+ * 54 — room-bulletin-boards: 게시판 명령 5종(board:list·board:compose·board:post·board:read·board:delete)과
+ * 이벤트 6종(board:listing·board:composing·board:posted·board:article·board:deleted·board:observed).
+ * 병합 직전 develop 값(53) + 1이며, develop이 다시 앞서면 develop을 병합한 뒤 develop + 1로 다시
+ * 매긴다(D14).
+ *
+ * 55 — exit-prefix-go-command: 출구 접두·서수 이동 명령 world:go 하나를 더한다. 판별 union variant 추가로 구버전이
+ * 거부한다. 병합 직전 develop 값(54) + 1이며, develop이 다시 앞서면 develop + 1로 다시 매긴다(D13).
  */
-export const PROTOCOL_VERSION = 54
+export const PROTOCOL_VERSION = 55

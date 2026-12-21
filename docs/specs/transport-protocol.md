@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 54`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 55`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(53 → 54, 프로토콜 v54)는 `가`·`들어가`의 명령 `world:go` 하나 신설이다(이벤트 신설 없음). 판별 union variant를 더하면 구버전이 신규 `type`을 거부해 올렸고, 번호는 병합 직전 develop(53) + 1이며 상세는 [`movement-rooms.md`](movement-rooms.md) §가·들어가가 소유한다.
+- 직전 bump(54 → 55, 프로토콜 v55)는 `가`·`들어가`의 명령 `world:go` 하나 신설이다(이벤트 신설 없음). 판별 union variant를 더하면 구버전이 신규 `type`을 거부해 올렸고, 번호는 병합 직전 develop(54) + 1이며 상세는 [`movement-rooms.md`](movement-rooms.md) §가·들어가가 소유한다.
+- 그 전 bump(53 → 54, 프로토콜 v54)는 #37 방 게시판의 `board:` 네임스페이스 신설이다(`protocol/boardCommands.ts`·`protocol/boardEvents.ts`). `board:list`·`board:compose`·`board:post`·`board:read`·`board:delete` 명령과 `board:listing`·`board:composing`·`board:posted`·`board:article`·`board:deleted`·`board:observed` 이벤트를 더했다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 거부하기 때문에 올렸다. 번호는 병합 직전 develop(53) + 1이고, 상세는 [`bulletin-boards.md`](bulletin-boards.md)가 소유한다.
 - 그 전 bump(52 → 53, 프로토콜 v53)는 #206 직업 대기 공유 기술(혈도봉쇄·독살포·방혼술·흡성대법)의 와이어 추가다(`protocol/skillCommands.ts`·`protocol/skillEvents.ts`). `skill:turnCooldown` 명령과 `skill:turnCooldownResult`·`skill:turnCooldownObserved` 이벤트를 더했고 `world:unveiled.cause`에 `'turnCooldown'`을 더했다. 판별 union variant·열거 확대로 구버전이 거부해 올렸고, 번호는 병합 직전 develop(52) + 1이며 상세는 [`class-skills.md`](class-skills.md)가 소유한다.
 - 그 전 bump(51 → 52, 프로토콜 v52)는 #37 우체국 우편의 `mail:` 네임스페이스 신설이다(`protocol/mailCommands.ts`·`protocol/mailEvents.ts`). `mail:compose`·`mail:send`·`mail:read`·`mail:delete` 명령과 `mail:composing`·`mail:sent`·`mail:letters`·`mail:deleted`·`mail:waiting` 이벤트를 더했다. 판별 union에 variant를 더하면 구버전 서버·클라가 신규 `type`을 거부하기 때문에 올렸다. 번호는 병합 직전 develop(51) + 1이고, 상세는 [`mail.md`](mail.md)가 소유한다.
 - 그 전 bump(50 → 51, 프로토콜 v51)는 #206 직업 전투 기술(기습·교란·맹공·차기)의 와이어 추가다(`protocol/skillCommands.ts`·`protocol/skillEvents.ts`). `skill:melee` 명령과 `skill:meleeResult`·`skill:meleeReceived`·`skill:meleeObserved` 이벤트를 더했고 `world:unveiled.cause`에 `'skill'`을 더했다. 판별 union에 variant를 더하고 열거가 넓어져 구버전 서버·클라가 거부하기 때문에 올렸다. 번호는 병합 직전 develop(50) + 1이고, 상세는 [`class-skills.md`](class-skills.md)가 소유한다.
@@ -173,7 +174,7 @@
 - `{ type: 'world:prepare', id?: string }` — 경계(v45). 인자가 없다(strict). `id`는 상관 키(선택)다.
   - 이미 경계 중(`당신은 이미 함정들을 주의하고 있습니다.`)·대기 중(`N초동안 기다리세요.`, 1초면 `1초만 기다리세요.`)은 `error{rule_rejected}`이고 `id`를 반향한다. 라이브 상태·방을 해석하지 못하면 `error{internal}`이며 대기를 소모하지 않는다.
   - 성공은 `world:prepared` 1개다. 기준은 [`movement-rooms.md`](movement-rooms.md) §경계와 도착 해제다.
-- `{ type: 'world:go', exit?: string, exitOrdinal?: int, id?: string }` — 가·들어가(v54). `exit`는 출구 이름 접두(max COMMAND_TARGET_MAX), `exitOrdinal`(1..99)은 `exit`가 있을 때만 허용한다. 결과·거부는 `world:move`와 같다. 기준은 [`movement-rooms.md`](movement-rooms.md) §가·들어가다.
+- `{ type: 'world:go', exit?: string, exitOrdinal?: int, id?: string }` — 가·들어가(v55). `exit`는 출구 이름 접두(max COMMAND_TARGET_MAX), `exitOrdinal`(1..99)은 `exit`가 있을 때만 허용한다. 결과·거부는 `world:move`와 같다. 기준은 [`movement-rooms.md`](movement-rooms.md) §가·들어가다.
 - `{ type: 'world:push', target?: string(max COMMAND_TARGET_MAX), ordinal?, id?: string }` — 눌러·밀어(v45). `target`·`ordinal`은 `targetOrdinalPayloadSchema.shape`에서 가져오고(`target`만 optional), `ordinal`(1..99)은 `target`이 있을 때만 허용한다(`refine`, 위반은 `ordinal` 경로의 `bad_payload`).
   - `target` 생략이 원본 "인자 없음"이다. 서버가 `무얼 누릅니까?`로 거부한다(빈 문자열 지목 대신 생략을 쓴다). 클라는 서수가 와이어 범위 밖이면 `그같은 물건이 없습니다.`로 로컬 거부한다.
   - 도달 가능한 결과는 거부뿐이라 성공 이벤트가 없다 — 미해석 `그같은 물건이 없습니다.`, 조합 자물쇠가 아닌 물건 `무얼 하려고 하는데요?.`(모두 `error{rule_rejected}`, `id` 반향). SP_COMBO 물건은 조합 자물쇠 미이식이라 `error{internal}`이다. 기준은 [`movement-rooms.md`](movement-rooms.md) §눌러다.
@@ -350,7 +351,7 @@
   - `{ type: 'chat:ignoreList', names: string(min 1, max 40)[] }` — 듣기거부 목록(최근 추가가 앞, 빈 배열 유효). 클라는 `듣기 거부된 사용자: <이름들>.`(없으면 `없음`)을 그린다. transient 오류를 해제한다(`true`).
   - `{ type: 'chat:ignoreChanged', name: string(min 1, max 40), change: 'added'|'removed' }` — 듣기거부 토글 결과. 클라는 `<name>님을 이야기 듣기 거부 대상에 추가합니다.`·`…에서 삭제합니다.`를 그린다. transient 오류를 해제한다(`true`).
   - **알려진 원본 차이(#129 DM 투명에서 다룬다)**: `chat:told`의 가림은 `isInvisibleTo` 기준이라 원본 `crt_str`보다 좁다(발신자의 DM 투명 PDMINV와 본인 가림은 반영하지 않는다). `chat:tellSent.targetName`은 항상 실명이다. 둘 다 DM 전용 경우다.
-  - 입력란(`commandLine/interpretChatCommand.ts`)은 자유 텍스트 채팅 동사(잡담·잡·환호·외쳐·표현·얘기·이야기·대답·`/`)의 마지막 단어를 기존 동사 해석기로 풀어 원문(동사 앞 head)을 그대로 보낸다. 듣기거부는 토크나이저 경로라 첫 인자만 대상으로 보내고, 인자가 없으면 목록을 요청한다. 빈 본문·대상 없음(`무슨 말을 하시려구요?`·`무슨말을 외치려구요?`·`무슨말을 표현하시려구요?`·`무슨 말을 전하시려구요?`·`누구에게 말을 전하시려구요?`)과 상한 초과(`너무 깁니다.`)는 송신 없이 **클라이언트에서 로컬 거부**한다. 상한은 shared 와이어 스키마(UTF-16 길이)로 판정한다.
+  - 입력란(`commandLine/interpretChatCommand.ts`)은 자유 텍스트 채팅 동사(잡담·잡·환호·외쳐·표현·얘기·이야기·대답·`/`)의 마지막 단어를 기존 동사 해석기로 풀어 원문(동사 앞 head)을 그대로 보낸다. 듣기거부는 토크나이저 경로라 첫 인자만 대상으로 보내고, 인자가 없으면 목록을 요청한다. 빈 본문·대상 없음(`무슨 말을 하시려구요?`·`무슨말을 외치려구요?`·`무슨말을 표현하시려구요?`·`무슨 말을 전하시려구요?`·`누구에게 말을 전하시려구요?`)과 상한 초과(`너무 깁니다.`)는 송신 없이 **클라이언트에서 로컬 거부**한다. 상한은 shared 와이어 스키마(zod `max` — UTF-16 길이가 넘으면 코드 포인트로 다시 센다)로 판정한다. 말하기 줄(끝 글자 공백·`.`·`!`·`?`)과 `말`·`"`·`'` 동사 줄은 `chat:message{channel:'say'}`로 보내고, 빈 본문은 `뭘 말하고 싶으세요?`로 로컬 거부한다([command-line-verbs.md](command-line-verbs.md) §말하기).
 - `{ type: 'progress:trained', level: int(min 1), levelsGained: int(min 0), experience: int(min 0), gold: int(min 0), hpCurrent: int(min 0), mpCurrent: int(min 0), stats: [int×5], prestige: 'invincible'|'caretaker'|'none' }` — 수련 성공 통지. `train()`이 확정한 성장 결과 스냅샷을 본인에게 1회 보낸다.
   - `world:room` 선례를 따라 **`correlationId`를 싣지 않는다**. 상태 이벤트이기 때문이다. 거부할 때만 `error`로 상관 키를 돌려준다.
   - train이 실제로 바꾸는 필드만 싣는다. 전체 캐릭터 상태 직렬화는 후속 토픽이 맡는다.
@@ -844,6 +845,8 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 49→50: #206 `alias:list`·`alias:define`·`alias:delete` 명령, `alias:table` 이벤트 신설
   - 50→51: #206 `skill:melee` 명령, `skill:meleeResult`·`skill:meleeReceived`·`skill:meleeObserved` 이벤트 신설, `world:unveiled.cause` `'skill'` 추가
   - 51→52: #37 `mail:compose`·`mail:send`·`mail:read`·`mail:delete` 명령, `mail:composing`·`mail:sent`·`mail:letters`·`mail:deleted`·`mail:waiting` 이벤트 신설
+  - 52→53: #206 `skill:turnCooldown` 명령, `skill:turnCooldownResult`·`skill:turnCooldownObserved` 이벤트 신설, `world:unveiled.cause` `'turnCooldown'` 추가
+  - 53→54: #37 `board:list`·`board:compose`·`board:post`·`board:read`·`board:delete` 명령, `board:listing`·`board:composing`·`board:posted`·`board:article`·`board:deleted`·`board:observed` 이벤트 신설
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.

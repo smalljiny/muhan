@@ -15,6 +15,7 @@ import { meleeSkillCommandSchema, selfBuffCommandSchema } from './skillCommands.
 import { turnCooldownSkillCommandSchema } from './skillCommands.js'
 import * as aliasCommands from './aliasCommands.js'
 import * as mailCommands from './mailCommands.js'
+import * as boardCommands from './boardCommands.js'
 import { bankCommandSchema } from './bankCommands.js'
 import { prepareCommandSchema, pushCommandSchema, recallCommandSchema } from './movementCommands.js'
 import { goCommandSchema } from './movementCommands.js'
@@ -678,13 +679,19 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   recallCommandSchema,
   prepareCommandSchema,
   pushCommandSchema,
-  // 가·들어가(v54, exit-prefix-go-command D2) — 규칙은 movementCommands.ts 머리말.
+  // 가·들어가(v55, exit-prefix-go-command D2) — 규칙은 movementCommands.ts 머리말.
   goCommandSchema,
   // 우편 보내기 시작·확정·읽기·지우기(post-office-mail G2) — 규칙은 mailCommands.ts 머리말이 담당한다.
   mailCommands.mailComposeCommandSchema,
   mailCommands.mailSendCommandSchema,
   mailCommands.mailReadCommandSchema,
   mailCommands.mailDeleteCommandSchema,
+  // 게시판 목록·쓰기 시작·확정·읽기·글삭제(room-bulletin-boards G5) — 규칙은 boardCommands.ts 머리말이 담당한다.
+  boardCommands.boardListCommandSchema,
+  boardCommands.boardComposeCommandSchema,
+  boardCommands.boardPostCommandSchema,
+  boardCommands.boardReadCommandSchema,
+  boardCommands.boardDeleteCommandSchema,
 ])
 
 export type ClientCommand = z.infer<typeof clientCommandSchema>

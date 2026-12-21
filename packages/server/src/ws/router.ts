@@ -42,6 +42,8 @@ import { createBankHandler } from './handlers/bankCommand.js'
 import type { BankHandlerDeps } from './bankDeps.js'
 import { createMailHandler } from './handlers/mail.js'
 import type { MailHandlerDeps } from './mailDeps.js'
+import { createBoardHandler } from './handlers/board.js'
+import type { BoardHandlerDeps } from './boardDeps.js'
 import { createMerchantHandler } from './handlers/merchantCommand.js'
 import type { MerchantHandlerDeps } from './merchantDeps.js'
 import { createInfoHandler } from './handlers/infoCommand.js'
@@ -178,6 +180,8 @@ export interface GameCommandDeps {
   readonly save?: SaveHandlerDeps
   /** 우편 명령 묶음 — 편지보내기 시작·확정·받기·삭제(mail:*)가 쓴다. 우편 저장소가 있을 때만 실린다(D8). */
   readonly mail?: MailHandlerDeps
+  /** 게시판 명령 묶음 — 목록·쓰기 시작·확정·읽기·글삭제(board:*)가 쓴다. 게시판 저장소가 있을 때만 실린다(D11). */
+  readonly board?: BoardHandlerDeps
 }
 
 /**
@@ -338,6 +342,14 @@ export function createCommandRegistry(
     registry.set('mail:send', mailHandler)
     registry.set('mail:read', mailHandler)
     registry.set('mail:delete', mailHandler)
+  }
+  if (deps?.board !== undefined) {
+    const boardHandler = createBoardHandler(deps.board)
+    registry.set('board:list', boardHandler)
+    registry.set('board:compose', boardHandler)
+    registry.set('board:post', boardHandler)
+    registry.set('board:read', boardHandler)
+    registry.set('board:delete', boardHandler)
   }
   return registry
 }

@@ -4,13 +4,14 @@
 //   단어 수를 잃지 않는다.
 // - 얘기·이야기(sendman)는 head의 첫 단어가 대상, 나머지가 본문이다. 대답(resend)은 head 전체가 본문이다.
 // - 빈 본문·대상 없음은 원본 문구로, 상한을 넘는 본문·대상은 자르지 않고 송신 없이 거부한다.
-//   상한은 shared 스키마로 판정해 서버와 같은 기준(UTF-16 길이)을 쓴다.
-// - 말하기 채널은 기존 echo 경로(passthrough)에 남는다(#194 범위) — 여기서 다루지 않는다.
+//   상한은 shared 스키마로 판정해 서버와 같은 기준(zod max — UTF-16 길이가 넘으면 코드 포인트로 다시 센다)을 쓴다.
+// - 말하기(말·"·'·말하기 줄)는 해석 진입점이 본문을 골라 interpretSayCommand로 넘긴다.
 // - 듣기거부(ignore)는 토크나이저 경로다. 첫 인자가 있으면 대상 토글, 없으면 목록 요청이다.
 
 import {
   chatGlobalCommandSchema,
   chatIgnoreCommandSchema,
+  chatMessageCommandSchema,
   chatTellCommandSchema,
 } from 'shared/protocol'
 
@@ -42,12 +43,15 @@ export const CHAT_LOCAL_REJECT = {
   tellEmpty: '무슨 말을 전하시려구요?',
   tellNoTarget: '누구에게 말을 전하시려구요?',
   tooLong: '너무 깁니다.',
+  // command2.c:664
+  sayEmpty: '뭘 말하고 싶으세요?',
 } as const
 
 // 상한 판정용 필드 스키마 — 본문·대상 이름의 단일 출처는 shared 와이어 스키마다.
 const TEXT_SCHEMA = chatGlobalCommandSchema.shape.text
 const TARGET_SCHEMA = chatTellCommandSchema.shape.target
 const IGNORE_TARGET_SCHEMA = chatIgnoreCommandSchema.shape.target
+const SAY_TEXT_SCHEMA = chatMessageCommandSchema.shape.text
 
 /** 본문이 비었으면 빈 본문 문구, 상한을 넘으면 너무 깁니다, 통과하면 null. */
 function textProblem(text: string, emptyMessage: string): CommandLineInterpretation | null {
@@ -107,4 +111,11 @@ export function interpretIgnoreCommand(parsed: ParsedCommandLine): CommandLineIn
   if (target === undefined) return command({ type: 'chat:ignore' })
   if (!IGNORE_TARGET_SCHEMA.safeParse(target).success) return reject(CHAT_LOCAL_REJECT.tooLong)
   return command({ type: 'chat:ignore', target })
+}
+
+/** 방 말하기 — 진입점이 고른 본문(말하기 줄은 trim한 줄, 동사 줄은 동사 앞 원문). 던지지 않는다. */
+export function interpretSayCommand(text: string): CommandLineInterpretation {
+  if (text === '') return reject(CHAT_LOCAL_REJECT.sayEmpty)
+  if (!SAY_TEXT_SCHEMA.safeParse(text).success) return reject(CHAT_LOCAL_REJECT.tooLong)
+  return command({ type: 'chat:message', channel: 'say', text })
 }

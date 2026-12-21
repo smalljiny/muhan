@@ -47,6 +47,8 @@ const MULTILINE_EVENT_TYPES: ReadonlySet<ServerEvent['type']> = new Set([
   'bank:list',
   'mail:composing',
   'mail:letters',
+  'board:listing',
+  'board:article',
   // 가려진 방(obscured)의 실명·어둠 두 줄(describeEvent).
   'world:room',
 ])
