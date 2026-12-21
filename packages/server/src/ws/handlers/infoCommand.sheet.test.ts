@@ -1,17 +1,29 @@
 import { describe, it, expect, vi } from 'vitest'
-import { SPELL_NO, neededExpForDisplay, resolveHpMax, resolveMpMax, type ServerEvent } from 'shared'
+import {
+  SPELL_NO,
+  emptySpellStore,
+  neededExpForDisplay,
+  resolveHpMax,
+  resolveMpMax,
+  setKnown,
+  type ServerEvent,
+} from 'shared'
 import { assemblePlayerCombatState } from '../../combat/assemblePlayerCombatState.js'
 import { HEALTH_MESSAGES } from '../../info/statusSheet.js'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 import { BODY } from '../../items/taxonomy.js'
+import { F_SET, OCONTN, OWTLES } from '../../world/hexFlags.js'
+import { NO_FLAGS } from '../../world/roomFixtures.testutil.js'
 import { NOW, actor, ruleError, setupInfo, type InfoHarness } from './infoCommand.testutil.js'
 
 /**
- * info:query 건강(health, command4.c:30-108) — status-health-info-commands 스펙 §3.3 건강 단계.
+ * info:query 건강(health, command4.c:30-108)·정보(info, command4.c:234-384) — status-health-info-commands
+ * 스펙 §3.3 건강·정보 단계.
  *
  * 단계: 라이브·방 해석 → P-flag 합성 → 실명(PBLIND) 거부 → 값 모으기(유효 hp·mp 최대치, 방어력, 상태 표지 —
  * 최면은 전투상태 `charmedUntil`, 경험치 게이지) → 결과 1건. 상태를 바꾸지 않는다. 하네스 캐릭터는
- * `무한도사`(class 4, level 7, 민첩 18 → bonus 2 → 기본 방어도 90)다.
+ * `무한도사`(class 4, level 7, 민첩 18 → bonus 2 → 기본 방어도 90)다. 정보는 실명 검사 없이 같은 공통 값에
+ * 능력치·무게·개수·숙련·주문·효과를 더한다.
  */
 
 vi.mock('../../character/flags.js', async (importOriginal) => {
@@ -20,6 +32,7 @@ vi.mock('../../character/flags.js', async (importOriginal) => {
 })
 
 type HealthResult = Extract<ServerEvent, { type: 'info:result'; action: 'health' }>
+type InfoSheetResult = Extract<ServerEvent, { type: 'info:result'; action: 'info' }>
 
 const NO_MARKERS = {
   hidden: false,
@@ -36,6 +49,16 @@ function health(h: InfoHarness): HealthResult {
   const [event] = events
   if (event?.type !== 'info:result' || event.action !== 'health')
     throw new Error('건강 결과가 아니다')
+  return event
+}
+
+/** 정보 결과 1건을 꺼낸다. */
+function info(h: InfoHarness): InfoSheetResult {
+  const events = h.run({ action: 'info' })
+  expect(events).toHaveLength(1)
+  const [event] = events
+  if (event?.type !== 'info:result' || event.action !== 'info')
+    throw new Error('정보 결과가 아니다')
   return event
 }
 
@@ -166,5 +189,123 @@ describe('건강 health — 상태 표지', () => {
       silenced: true,
       diseased: true,
     })
+  })
+})
+
+describe('정보 info — 결과', () => {
+  it('실명이어도 정보 결과를 돌려준다(실명 검사 없음)', () => {
+    const h = setupInfo({ character: { statusEffects: { blind: { until: NOW + 10 } } } })
+
+    expect(info(h)).toMatchObject({ type: 'info:result', action: 'info', name: '무한도사' })
+  })
+
+  it('기본 캐릭터 값과 공통 값(유효 최대치·방어력)을 싣고 무기 숙련 다섯 칸은 0이다', () => {
+    const h = setupInfo({
+      character: { level: 7, class: 4, race: 2, experience: 500, gold: 321, alignment: 0 },
+    })
+
+    expect(info(h)).toEqual({
+      type: 'info:result',
+      action: 'info',
+      name: '무한도사',
+      level: 7,
+      class: 4,
+      race: 2,
+      chaos: false,
+      alignmentBand: 'neutral',
+      stats: [16, 18, 12, 10, 14],
+      hpCurrent: 42,
+      hpMax: resolveHpMax({ class: 4, level: 7 }),
+      mpCurrent: 5,
+      mpMax: resolveMpMax({ class: 4, level: 7 }),
+      experience: 500,
+      expRemaining: neededExpForDisplay(7) - 500,
+      gold: 321,
+      defense: 10,
+      weight: 0,
+      itemCount: 0,
+      weaponProficiency: [0, 0, 0, 0, 0],
+      realmProficiency: [0, 0, 0, 0],
+      spells: [],
+      effects: [],
+    })
+  })
+
+  it('자기 강화 기술(기공집결) 중이면 유효 능력치 — 힘 +3을 싣는다', () => {
+    const power = { selfBuffs: { power: { until: NOW + 60, readyAt: NOW + 600 } } }
+
+    expect(info(setupInfo({ character: power })).stats).toEqual([19, 18, 12, 10, 14])
+  })
+
+  it('itemCount는 착용 수 + 미착용 수 + 미착용 보따리 내용물 수이고 OWTLES 미착용 무게는 빠진다', () => {
+    const owner = { type: 'character', id: actor.characterId } as const
+    const worn = makeObjectInstance({
+      _id: 'obj-worn',
+      owner,
+      equipped: true,
+      slot: BODY,
+      weight: 7,
+    })
+    const inner = [1, 2].map((n) => makeObjectInstance({ _id: `obj-in-${n}`, weight: 3 }))
+    const bag = makeObjectInstance({
+      _id: 'obj-bag',
+      owner,
+      weight: 5,
+      flags: F_SET(NO_FLAGS, OCONTN),
+      shotscur: 2,
+      contains: inner,
+    })
+    const feather = makeObjectInstance({
+      _id: 'obj-feather',
+      owner,
+      weight: 50,
+      flags: F_SET(NO_FLAGS, OWTLES),
+    })
+
+    // 착용 1 + 미착용 2(보따리·깃털) + 보따리 내용물 2.
+    expect(info(setupInfo({ inventory: [worn, bag, feather] }))).toMatchObject({
+      itemCount: 5,
+      weight: 7 + 5 + 3 + 3,
+    })
+  })
+
+  it('realmProficiency는 realm 누적 경험치의 mprofic(땅·바람·불·물)이다', () => {
+    const h = setupInfo({ character: { class: 4, realm: [1024, 40_000, 0, 80_000] } })
+
+    expect(info(h).realmProficiency).toEqual([10, 20, 0, 30])
+  })
+
+  it('spells는 아는 주문 이름을 정렬하고 effects는 원본 순서(성현진·발광·수호진)다', () => {
+    const spells = setKnown(setKnown(emptySpellStore(), SPELL_NO.SVIGOR), SPELL_NO.SHURTS)
+    const buffs = {
+      [String(SPELL_NO.SPROTE)]: { until: NOW + 100 },
+      [String(SPELL_NO.SLIGHT)]: { until: NOW + 100 },
+      [String(SPELL_NO.SBLESS)]: { until: NOW + 100 },
+    }
+
+    expect(info(setupInfo({ character: { spells, buffs } }))).toMatchObject({
+      spells: ['삭풍', '회복'],
+      effects: ['bless', 'light', 'protect'],
+    })
+  })
+
+  it('초인도 expRemaining은 목표치 식이고 목표를 넘으면 0이다', () => {
+    const caretaker = { class: 10, level: 200, experience: 100_000_500 }
+    const over = { level: 7, experience: neededExpForDisplay(7) + 1 }
+
+    expect(info(setupInfo({ character: caretaker })).expRemaining).toBe(
+      neededExpForDisplay(200) - 100_000_500,
+    )
+    expect(info(setupInfo({ character: over })).expRemaining).toBe(0)
+  })
+
+  it.each([
+    [-101, false, 'evil'],
+    [100, true, 'neutral'],
+    [101, false, 'good'],
+  ] as const)('성향 %i·혼돈 %s → alignmentBand %s', (alignment, chaos, band) => {
+    const h = setupInfo({ character: { alignment, chaos } })
+
+    expect(info(h)).toMatchObject({ chaos, alignmentBand: band })
   })
 })

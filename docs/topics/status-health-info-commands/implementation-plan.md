@@ -254,34 +254,35 @@
   Refs #206
   ```
 
-### [ ] Story 5: 건강 명령 핸들러를 연결한다
+### [x] Story 5: 건강 명령 핸들러를 연결한다
 - **Type**: tdd
 - **Goal**: `info:query{action:'health'}`가 실명이면 원문으로 거부하고, 그 밖에는 라이브 캐릭터 값으로 건강 결과 1건을 돌려준다(G2·D5·D6·D7·D8, 스펙 §3.3 건강 단계).
 - **Tasks**:
-  - [ ] T5.1 — Add combatRegistry to InfoHandlerDeps and test harness
+  - [x] T5.1 — Add combatRegistry to InfoHandlerDeps and test harness
     - `packages/server/src/ws/infoDeps.ts`: Pick 목록에 `| 'combatRegistry'` 1줄, `assembleInfoDeps` 반환 객체에 `combatRegistry: castDeps.combatRegistry` 1줄. 시그니처 불변, 머리 주석 1줄(최면 판정용 전투상태, 시전 deps 같은 인스턴스).
     - `infoCommand.testutil.ts`의 `infoDeps` 객체에 `combatRegistry: h.deps.combatRegistry` 1줄.
-  - [ ] T5.2 — Write failing health handler tests in infoCommand.sheet.test.ts
+  - [x] T5.2 — Write failing health handler tests in infoCommand.sheet.test.ts
     - 새 `packages/server/src/ws/handlers/infoCommand.sheet.test.ts`(< 400, `setupInfo` 사용, `../../character/flags.js` 부분 mock 선언 — testutil 머리 주석 규칙).
     - 실명 → `ruleError('당신은 눈이 멀어 있습니다!')`만(다른 이벤트 없음, `correlationId: 'q1'`).
     - 표지: 중독·벙어리·질병·은신은 캐릭터 상태 필드로, 최면은 `combatRegistry`에 등록한 전투상태 `charmedUntil` 0·과거·현재·미래와 전투상태 없음.
     - 잠력격발 중 `hpMax`·`mpMax` +100, 착용 방어구와 `PPROTE`가 든 `defense`(`100 - computeAc`), 초인 `expLabel:'advance'`, `description: ''`.
     - 라이브 해석 실패(`roomless`) → `error{internal}`.
-  - [ ] T5.3 — Implement runHealth and buildHealthResult in infoSheetCommand.ts
+  - [x] T5.3 — Implement runHealth and buildHealthResult in infoSheetCommand.ts
     - 새 `packages/server/src/ws/handlers/infoSheetCommand.ts`(< 220). P2·P3 모양. `composeCharacterFlags` → `PBLIND`면 `ruleRejected(HEALTH_MESSAGES.blind, command.id)` → `resolveEffectiveHpMax/MpMax(character, now)`, `computeAc(buildStatContext(live, flags))`, `statusMarkers`, `healthExpGauge`로 `sources`를 모아 `buildHealthResult`.
     - 마킹·rng·송신 없음(상태 불변).
-  - [ ] T5.4 — Add health case to createInfoHandler switch
+  - [x] T5.4 — Add health case to createInfoHandler switch
     - `infoCommand.ts`: import 1줄, `switch`에 `case 'health': return runHealth(deps, scope.live, now, command)`, 머리 단계 목록에 1줄. 기존 줄은 바꾸지 않는다.
-  - [ ] T5.5 — Add server property test for buildHealthResult schema validity
+  - [x] T5.5 — Add server property test for buildHealthResult schema validity
     - 새 `packages/server/src/info/statusSheet.property.test.ts`(< 200). fast-check로 hp·mp(0 이상)·경험치·레벨(1 이상)·직업·성향(−1000..1000)·flags 비트 조합·`charmed`·`defense`를 만들어 `buildHealthResult` 결과가 `serverEventSchema.safeParse`를 통과함을 단언한다. 캐릭터는 `world/characterFixtures.testutil.ts` `makeCharacter`에 덮어쓴다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/infoCommand.sheet.test.ts src/info/statusSheet.property.test.ts` 통과. 실명 거부(다른 이벤트 없음)·표지 5종·최면 5경우·잠력격발 +100·방어력·초인·`description: ''`·`internal` 케이스가 있다
-  - [ ] 기존 `infoCommand.*.test.ts`·`infoLook*.test.ts`·`infoLiveWorld.integration.test.ts`·`infoWhoLiveWorld.integration.test.ts`가 수정 없이 통과한다(F1, 기존 정보 명령 보존)
-  - [ ] `infoCommand.ts` B+8 이하·`infoDeps.ts` B+4 이하·`infoCommand.testutil.ts` B+1, 세 파일 각각 `git diff "$BASE" -- <file> | grep -cE '^-[^-]'` 출력 `0`
-  - [ ] F1 종료 코드 0(`commandRegistryDeps.ts`·`liveWorldWiring*.ts`·`combatHandlerDeps.ts`·`router.ts`·`plugin.ts` 무변경)
-  - [ ] `grep -nE "from '\.\./router\.js'|from '\./infoCommand\.js'" packages/server/src/ws/handlers/infoSheetCommand.ts` 종료 코드 1, 출력 없음
-  - [ ] `infoSheetCommand.ts` 220줄 미만, `infoCommand.sheet.test.ts`·`statusSheet.property.test.ts` 각각 400·200줄 미만
-  - [ ] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/infoCommand.sheet.test.ts src/info/statusSheet.property.test.ts` 통과. 실명 거부(다른 이벤트 없음)·표지 5종·최면 5경우·잠력격발 +100·방어력·초인·`description: ''`·`internal` 케이스가 있다
+  - [x] 기존 `infoCommand.*.test.ts`·`infoLook*.test.ts`·`infoLiveWorld.integration.test.ts`·`infoWhoLiveWorld.integration.test.ts`가 수정 없이 통과한다(F1, 기존 정보 명령 보존)
+  - [x] `infoCommand.ts` B+8 이하·`infoDeps.ts` B+4 이하·`infoCommand.testutil.ts` B+1, 세 파일 각각 `git diff "$BASE" -- <file> | grep -cE '^-[^-]'` 출력 `0`
+  - [x] F1 종료 코드 0(`commandRegistryDeps.ts`·`liveWorldWiring*.ts`·`combatHandlerDeps.ts`·`router.ts`·`plugin.ts` 무변경)
+  - [x] `grep -nE "from '\.\./router\.js'|from '\./infoCommand\.js'" packages/server/src/ws/handlers/infoSheetCommand.ts` 종료 코드 1, 출력 없음
+  - [x] `infoSheetCommand.ts` 220줄 미만, `infoCommand.sheet.test.ts`·`statusSheet.property.test.ts` 각각 400·200줄 미만
+  - [x] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과
+- **Done**: e0e54f9caa7577d42d65c4376aed6c4dac3ea2e7
 - **Commit**: `feat(server): 건강 명령이 자기 상태 값을 돌려준다`
   ```
   info:query health가 실명이면 원문으로 거부하고, 그 밖에는 유효 hp·mp 최대치,

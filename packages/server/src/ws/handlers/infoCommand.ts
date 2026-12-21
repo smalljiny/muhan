@@ -11,7 +11,7 @@ import type { InfoHandlerDeps } from '../infoDeps.js'
 import { resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
 import { runLook } from './infoLook.js'
 import { ruleRejected } from './itemUseCommon.js'
-import { runHealth } from './infoSheetCommand.js'
+import { runHealth, runInfoSheet } from './infoSheetCommand.js'
 import { runWho, runWhois } from './infoWhoCommand.js'
 
 /**
@@ -29,6 +29,7 @@ import { runWho, runWhois } from './infoWhoCommand.js'
  *   6. 누구: `infoWhoCommand.runWho`에 위임 — 실명 → 라이브 레지스트리 전체를 진입 순으로 가시성 거르기.
  *   7. 사용자검색: `infoWhoCommand.runWhois`에 위임 — 빈 인자 → 이름 찾기 → 가시성 → 한 명 상세.
  *   8. 건강: `infoSheetCommand.runHealth`에 위임 — 실명 → 유효 최대치·방어력·상태 표지·경험치 게이지.
+ *   9. 정보: `infoSheetCommand.runInfoSheet`에 위임 — 실명 검사 없이 능력치·무게·개수·숙련·주문·효과.
  *
  * 거부는 `error{rule_rejected, INFO_MESSAGES 원문}`이고 명령 `id`를 반향한다(계획 P7). 성공은 본인에게
  * `info:result` 1건이며 상관 키를 싣지 않는다.
@@ -136,6 +137,8 @@ export function createInfoHandler(
         return runWhois(deps, scope.live, now, command)
       case 'health':
         return runHealth(deps, scope.live, now, command)
+      case 'info':
+        return runInfoSheet(deps, scope.live, now, command)
     }
   }
 }
