@@ -395,29 +395,30 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 10: 입장·퇴장 공지
+### [x] Story 10: 입장·퇴장 공지
 - **Type**: tdd
 - **Goal**: 새 `ws/worldNoticeWiring.ts`의 `withWorldNotices(wiring)`가 라이브 배치(새 배치만)와 세션 종결(`shutdown` 제외)을 감싸 입장·퇴장 공지를 보내고, `plugin.ts`는 `createLiveWorldWiring` 결과를 감싸는 한 지점만 바뀐다(G4, D11·D12·D13, OQ3·OQ8).
 - **Tasks**:
-  - [ ] T10.1 — Write failing tests for withWorldNotices
+  - [x] T10.1 — Write failing tests for withWorldNotices
     - 새 `ws/worldNoticeWiring.test.ts`: 레지스트리에 없던 캐릭터의 `place` → 입장 공지 1(입장자 본인은 제외 — "스펙과 다르게 정한 점" 2), 이미 등록된 캐릭터의 `place`(rebind) → 0, DM(class 12)·`dmInvisible` → 0, CARETAKER(10)·SUB_DM(11) → 공지, `noBroadcast` 수신자 제외. 퇴장: 사유 `shutdown` → 0, `quit`·`graceExpired`·`idleTimeout`·`evictedByNewLogin` → 각 1, SUB_DM → 공지·DM → 0, `dmInvisible` → 0, 라이브 엔트리 없는 종결 → 0, 내부 `onSessionEnd`가 던지면 공지 여부는 같고 예외는 전파된다. 감싼 묶음의 다른 필드(`castDeps`·`resolveRoom`·`getDeps` 등)와 `liveWorldBinding`의 `entry` 외 필드가 입력과 같은 참조(`toBe`), `entry.hydrate`·`entry.release`도 같은 참조.
-  - [ ] T10.2 — Implement withWorldNotices around entry.place and onSessionEnd
+  - [x] T10.2 — Implement withWorldNotices around entry.place and onSessionEnd
     - `withWorldNotices(wiring: LiveWorldWiring): LiveWorldWiring` — `{ ...wiring, liveWorldBinding: { ...binding, entry: { ...binding.entry, place } }, lifecyclePort: { onSessionEnd } }`(`wrapLiveEntryWithCombat`의 스프레드 선례). 입장: 호출 전 `liveRegistry.get(id) === undefined`면 새 배치, 내부 `place` 뒤 공지(`refuseNoBroadcast: true`, `exclude: id`). 퇴장: 내부 호출 전에 엔트리의 이름·class·`dmInvisible`을 읽고 `try/finally`로 내부 호출 뒤 공지(`refuseNoBroadcast: true`). 공지 deps는 `wiring.castDeps`(`liveRegistry`·`sendToCharacter`·`logger`).
-  - [ ] T10.3 — Wrap createLiveWorldWiring with withWorldNotices in plugin.ts
+  - [x] T10.3 — Wrap createLiveWorldWiring with withWorldNotices in plugin.ts
     - `plugin.ts`: import 한 줄, `: createLiveWorldWiring(liveWorldDeps, {…})`를 `withWorldNotices(createLiveWorldWiring(…))`로(줄 수 +1~3). `app.decorate('wsLifecyclePort', …)`·`createResolveDisconnect`·셧다운 조율기가 감싼 포트를 받는다(OQ3).
-  - [ ] T10.4 — Add live-world integration tests for arrival and departure
+  - [x] T10.4 — Add live-world integration tests for arrival and departure
     - 새 `ws/worldNoticeLiveWorld.integration.test.ts`(`multiAccountLiveWorld.testutil.ts`): 두 번째 접속의 입장 공지가 첫 접속에 도착하고 두 번째 접속 자신에게는 오지 않는다, `설정 잡담듣기` 뒤에는 도착하지 않는다, `끝`(quit) 퇴장 공지, link-dead 뒤 유예 안 재연결은 입장·퇴장 공지 0, 같은 캐릭터 새 로그인(evict)은 퇴장·입장 공지 각 1(순서 퇴장 → 입장), 서버 종료 일괄 종결은 퇴장 공지 0.
-  - [ ] T10.5 — Fix strict frame sequences broken by arrival and departure notices
+  - [x] T10.5 — Fix strict frame sequences broken by arrival and departure notices
     - `pnpm --filter server test`를 돌려 새 입장·퇴장 공지 프레임 때문에 실패하는 기존 다중 접속 테스트를 찾는다. 허용 목록·고치는 방법은 T9.3과 같다((a) 기대 순서에 `chat:notice` 삽입, (b) `skipWorldNotices`). 다른 단언은 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test`가 exit 0이고 T10.1·T10.4의 새 케이스가 통과한다
-  - [ ] `git diff -U0 "$BASE" -- packages/server/src/ws/plugin.ts`의 hunk가 import 한 줄과 `withWorldNotices(` 감싸기뿐이고, `wc -l packages/server/src/ws/plugin.ts`가 B + 3 이하이면서 750 이하다(D13)
-  - [ ] 공통 지침의 동결 파일 diff 0 명령(`plugin.ts` 제외)이 exit 0이고 출력이 없다(`liveWorldWiring.ts`·`sessionFsm.ts`·`resolveDisconnect.ts`·`sessionLifecycle.ts`·`liveSessionLifecycleAdapter.ts`·`liveEntryWiring.ts` 포함)
-  - [ ] T10.5 허용 목록 준수 — Story 보고서 표와 `git diff -U0 "$BASE" -- <그 파일들> | grep -E '^-[^-]' | grep -vE 'chat:notice|reader|next\('`가 exit 1이고 출력이 없다
-  - [ ] G5 무변경 — `git diff --exit-code --name-only "$BASE" -- packages/server/src/ws/handlers/globalChat.ts packages/server/src/ws/globalChatBroadcast.ts`가 exit 0이고 출력이 없다(D16)
-  - [ ] 새 파일은 각각 400줄 미만이다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이고 `pnpm --filter client test`가 exit 0이다
+  - [x] `pnpm --filter server test`가 exit 0이고 T10.1·T10.4의 새 케이스가 통과한다
+  - [x] `git diff -U0 "$BASE" -- packages/server/src/ws/plugin.ts`의 hunk가 import 한 줄과 `withWorldNotices(` 감싸기뿐이고, `wc -l packages/server/src/ws/plugin.ts`가 B + 3 이하이면서 750 이하다(D13)
+  - [x] 공통 지침의 동결 파일 diff 0 명령(`plugin.ts` 제외)이 exit 0이고 출력이 없다(`liveWorldWiring.ts`·`sessionFsm.ts`·`resolveDisconnect.ts`·`sessionLifecycle.ts`·`liveSessionLifecycleAdapter.ts`·`liveEntryWiring.ts` 포함)
+  - [x] T10.5 허용 목록 준수 — Story 보고서 표와 `git diff -U0 "$BASE" -- <그 파일들> | grep -E '^-[^-]' | grep -vE 'chat:notice|reader|next\('`가 exit 1이고 출력이 없다
+  - [x] G5 무변경 — `git diff --exit-code --name-only "$BASE" -- packages/server/src/ws/handlers/globalChat.ts packages/server/src/ws/globalChatBroadcast.ts`가 exit 0이고 출력이 없다(D16)
+  - [x] 새 파일은 각각 400줄 미만이다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이고 `pnpm --filter client test`가 exit 0이다
+- **Done**: 7a30e683db8fb030e63f97b087ecb2854c9cc5e4
 - **Commit**: `feat(server): 월드 입장·퇴장을 전 서버에 공지한다`
   ```
   라이브 월드에 새로 배치된 캐릭터의 입장과 세션 종결의 퇴장을 잡담듣기

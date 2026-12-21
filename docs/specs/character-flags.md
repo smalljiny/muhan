@@ -132,7 +132,7 @@ raw `flags` hex 필드를 두지 않는 규약대로, 성격 플래그도 플래
 | 명령 | 해제 시점 |
 |---|---|
 | say·yell(`chat:message`) | 핸들러 진입 직후(포트 chat에는 침묵 검사가 없다) |
-| 소셜(`chat:emote`) | 핸들러 진입 직후 |
+| 소셜(`chat:action`) | 핸들러 진입 직후 |
 | 줍기(`item:get`) | 인자 검증 뒤, 대상 해석 전(판정 거부여도 풀린다) |
 | 연마(`progress:study`) | 클래스 검사 뒤(성공과 `no-spell` 거부) |
 | 공격(`combat:attack`) | 쿨다운 게이트와 대상 해석 뒤, 공격 타이머 세팅 앞 |
