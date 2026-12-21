@@ -323,31 +323,32 @@
   Refs #206
   ```
 
-### [ ] Story 5: 감정 서버 판정과 정보 조회 위임
+### [x] Story 5: 감정 서버 판정과 정보 조회 위임
 - **Type**: tdd
 - **Goal**: `info/appraise.ts`(`APPRAISE_MESSAGES`·`isAppraiser`·`judgeAppraise`)와 `runAppraise`를 원본 command3.c 판정 순서(직업 → 빈 인자 → 미착용 소지품)로 구현하고 `infoCommand.ts` switch에 위임한다.
 - **Tasks**:
-  - [ ] T5.1 — Write failing appraise judge tests in info/appraise.test.ts
+  - [x] T5.1 — Write failing appraise judge tests in info/appraise.test.ts
     - 새 `packages/server/src/info/appraise.test.ts`(< 400): `APPRAISE_MESSAGES` 행마다 `// command3.c:<줄>`과 리터럴("도둑만 물건을 감정할수 있습니다."(:971), "무엇을 감정하실려구요?"(:976), "당신은 그런것을 갖고 있지 않습니다."(:985) — 비교의 "그런 것을"과 다름), `Object.keys` 개수 단언.
     - 직업: 8(THIEF)·9(INVINCIBLE)·12 통과, 0~7 거부.
     - type 0..14 전부의 `category`·`weaponClass`(0..4 → sharp·thrust·blunt·pole·missile, 10·14 → `none`), 방어구만 `armor`, 무기만 `dice`.
     - 특성 6비트 순서 조합(ONOMAG·OGOODO·OEVILO·OENCHA·ONOMAL·ONOFEM). D11 동치 증명: EUC-KR 바이트 `"특성 : "` 7, 가장 짧은 항목 `"남성 금지, "` 11 → 항목이 하나 이상이면 > 11.
-  - [ ] T5.2 — Implement APPRAISE_MESSAGES, isAppraiser, judgeAppraise
+  - [x] T5.2 — Implement APPRAISE_MESSAGES, isAppraiser, judgeAppraise
     - 새 `packages/server/src/info/appraise.ts`(< 150). 사용회수는 인스턴스 `shotscur`, 이름은 `template.name`. `THIEF`·`INVINCIBLE`은 `combat/constants.ts`에서 import. `info/messages.ts`·`lookItem.ts`는 수정하지 않는다.
-  - [ ] T5.3 — Write failing handler tests in infoCommand.appraise.test.ts
+  - [x] T5.3 — Write failing handler tests in infoCommand.appraise.test.ts
     - 새 `packages/server/src/ws/handlers/infoCommand.appraise.test.ts`(< 400, `infoCommand.testutil.ts` 재사용): 도둑 아닌 사람의 빈 target → "도둑만…"(직업 검사가 인자 검사보다 먼저), 도둑의 빈 target → "무엇을 감정하실려구요?", 착용품만 이름이 맞으면 "당신은 그런것을 갖고 있지 않습니다.", 서수 2, 성공 `info:result{action:'appraise'}` 1건이 `appraiseResultSchema` 통과, register·마킹·`sendToRoom` 0회, 은신 유지.
-  - [ ] T5.4 — Implement runAppraise and delegate from infoCommand switch
+  - [x] T5.4 — Implement runAppraise and delegate from infoCommand switch
     - 새 `packages/server/src/ws/handlers/infoAppraise.ts`(< 80) `runAppraise(scene, command)`.
     - `infoCommand.ts`: `import { runLook } from './infoLook.js'` 바로 뒤 import 1줄, `case 'compare':` 두 줄 바로 뒤 `case 'appraise':` 2줄, 머리말 단계 목록 끝 1줄(B+4).
-  - [ ] T5.5 — Add real-data test validating every ownable template
+  - [x] T5.5 — Add real-data test validating every ownable template
     - 새 `packages/server/src/info/appraise.realData.test.ts`(< 400): `data/world/objects.json`의 type 0..14 템플릿 전부가 `judgeAppraise` 결과로 `appraiseResultSchema`를 통과한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/info/appraise.test.ts src/info/appraise.realData.test.ts src/ws/handlers/infoCommand.appraise.test.ts` 통과.
-  - [ ] `grep -cE '// command3\.c:[0-9]+' packages/server/src/info/appraise.test.ts`가 3 이상.
-  - [ ] 직업 선검사 단언 존재: `grep -cE '도둑만 물건을 감정할수 있습니다' packages/server/src/ws/handlers/infoCommand.appraise.test.ts`가 1 이상.
-  - [ ] `infoCommand.ts` P-3 삭제 검사 0 출력·exit 1, B+4 이하. 새 파일 `appraise.ts` < 150, `infoAppraise.ts` < 80, 테스트 각 < 400.
-  - [ ] 기존 `infoCommand.*.test.ts`는 `--diff-filter=DM` 동결 검사로 diff 0(P-4 두 번째 명령 exit 0). P-4 첫 명령도 exit 0. P-5 검사 통과.
-  - [ ] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과.
+  - [x] `pnpm --filter server exec vitest run src/info/appraise.test.ts src/info/appraise.realData.test.ts src/ws/handlers/infoCommand.appraise.test.ts` 통과.
+  - [x] `grep -cE '// command3\.c:[0-9]+' packages/server/src/info/appraise.test.ts`가 3 이상.
+  - [x] 직업 선검사 단언 존재: `grep -cE '도둑만 물건을 감정할수 있습니다' packages/server/src/ws/handlers/infoCommand.appraise.test.ts`가 1 이상.
+  - [x] `infoCommand.ts` P-3 삭제 검사 0 출력·exit 1, B+4 이하. 새 파일 `appraise.ts` < 150, `infoAppraise.ts` < 80, 테스트 각 < 400.
+  - [x] 기존 `infoCommand.*.test.ts`는 `--diff-filter=DM` 동결 검사로 diff 0(P-4 두 번째 명령 exit 0). P-4 첫 명령도 exit 0. P-5 검사 통과.
+  - [x] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과.
+- **Done**: e6457d413593fd6b5172d9a60eef76fee227f9e7
 - **Commit**: `feat(server): 도둑 감정 판정과 정보 조회 위임을 더한다`
   ```
   원본 info_obj 순서대로 직업(도둑 또는 INVINCIBLE 이상)을 인자보다 먼저 보고,

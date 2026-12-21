@@ -20,6 +20,7 @@ import { interpretEquipCommand } from './interpretEquipCommand.js'
 import { interpretGiveCommand } from './interpretGiveCommand.js'
 import { interpretInfoCommand } from './interpretInfoCommand.js'
 import { interpretItemCommand } from './interpretItemCommand.js'
+import { interpretIncinerateCommand } from './interpretIncinerateCommand.js'
 import { interpretItemUseCommand } from './interpretItemUseCommand.js'
 import { interpretMailCommand } from './interpretMailCommand.js'
 import { interpretBoardCommand } from './interpretBoardCommand.js'
@@ -47,6 +48,7 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['ready', (parsed) => interpretEquipCommand('ready', parsed)],
   ['hold', (parsed) => interpretEquipCommand('hold', parsed)],
   ['equipment', (parsed) => interpretEquipCommand('equipment', parsed)],
+  ['burn', interpretIncinerateCommand],
   ['drink', (parsed) => interpretItemUseCommand('drink', parsed)],
   ['readscroll', (parsed) => interpretItemUseCommand('readscroll', parsed)],
   ['zap', (parsed) => interpretItemUseCommand('zap', parsed)],
@@ -65,6 +67,7 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['selection', (parsed) => interpretMerchantCommand('selection', parsed)],
   ['purchase', (parsed) => interpretMerchantCommand('purchase', parsed)],
   ['obj_compare', (parsed) => interpretInfoCommand('obj_compare', parsed)],
+  ['info_obj', (parsed) => interpretInfoCommand('info_obj', parsed)],
   ['enemy_status', (parsed) => interpretInfoCommand('enemy_status', parsed)],
   ['prt_time', (parsed) => interpretInfoCommand('prt_time', parsed)],
   ['look', (parsed) => interpretInfoCommand('look', parsed)],
