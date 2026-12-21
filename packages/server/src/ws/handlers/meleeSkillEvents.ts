@@ -31,6 +31,14 @@ export function creatureMeleeTarget(creature: CreatureInstance): MeleeTarget {
   return { kind: 'creature', instanceId: creature.instanceId, name: creature.name }
 }
 
+/** 사람 대상 와이어 target. */
+export type PlayerMeleeTarget = Extract<MeleeTarget, { kind: 'player' }>
+
+/** 사람 대상 — 사망 뒤 부활해도 "방금 지목한 그 캐릭터"의 식별자를 싣는다. */
+export function playerMeleeTarget(victim: ActorRef): PlayerMeleeTarget {
+  return { kind: 'player', characterId: victim.characterId, name: victim.name }
+}
+
 /** 교란은 처치가 없다 — `died`를 false로 고정한다. */
 function diedFor(skill: MeleeSkill, outcome: MeleeOutcome): boolean {
   return skill !== 'circle' && outcome.died

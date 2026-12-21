@@ -162,9 +162,10 @@ export function arrange(
   }
 }
 
-export const stateOf = (h: AttackHarness): PlayerCombatState => {
-  const state = h.combatRegistry.get(ACTOR)
-  if (state === undefined) throw new Error('전투상태 미등록')
+/** 등록 전투상태 — 기본은 공격자, 사람 대상 테스트는 피해자 id를 넘긴다. */
+export const stateOf = (h: AttackHarness, id: string = ACTOR): PlayerCombatState => {
+  const state = h.combatRegistry.get(id)
+  if (state === undefined) throw new Error(`전투상태 미등록: ${id}`)
   return state
 }
 

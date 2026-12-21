@@ -343,29 +343,30 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 7: (2a) 클라이언트 입력 해석과 결과 문구
+### [x] Story 7: (2a) 클라이언트 입력 해석과 결과 문구
 - **Type**: tdd
 - **Goal**: 입력란 `<대상>[ 서수] <동사>`(SOV)로 친 네 동사가 `skill:melee`로 해석되고(인자 없음·서수 범위 밖은 기술별 원문 로컬 거부), 세 이벤트가 스펙 §1.1.2 원문으로 보인다(G2, D12).
 - **Tasks**:
-  - [ ] T7.1 — Write failing tests for interpretMeleeSkillCommand
+  - [x] T7.1 — Write failing tests for interpretMeleeSkillCommand
     - 새 `commandLine/interpretMeleeSkillCommand.test.ts`(원본 줄 + 리터럴): `고블린 기습` → `{type:'skill:melee', skill:'backstab', target:'고블린'}`, `고블린 2 맹공` → `ordinal: 2`, `철수 차기` → `kick`, 인자 없음 → 기습 "누구를 기습하시려구요?"(`command7.c:358`), 교란 "누구를 교란시키려구요?"(`command8.c:353`), 맹공 "누굴 때립니까?"(`:500`), 차기 "누굴 공격합니까?"(`:1170`). 와이어 범위 밖 서수 → 기습 "그런건 여기 없어요.", 교란 "그런것은 여기 없습니다.", 맹공·차기 "그런 것은 여기 없습니다.". 모든 `command` 결과가 `clientCommandSchema` 통과(fast-check: 임의 대상 단어·서수).
     - 새 `commandLine/interpretCommandLine.melee.test.ts`: `interpretCommandLine('고블린 기습')` 등 네 동사가 passthrough가 아니다. 기존 `interpretCommandLine.test.ts`는 바꾸지 않는다.
-  - [ ] T7.2 — Implement interpretMeleeSkillCommand and register four verbs
+  - [x] T7.2 — Implement interpretMeleeSkillCommand and register four verbs
     - `interpretMeleeSkillCommand(skill, parsed)`: `toArgNameForm`·`truncateTarget`(`interpretTeachCommand.ts` 선례), 로컬 거부 상수 `MELEE_LOCAL_REJECT: Record<MeleeSkill, { missingTarget; targetNotFound }>`. 머리 주석에 D12 알려진 차이(기습 비자격 사용자가 인자 없이 치면 원본은 클래스 문구).
     - `interpretCommandLine.ts`: `['meditate', …]` 줄 바로 뒤 `['backstab', …]`·`['circle', …]`·`['bash', …]`·`['kick', …]`와 import 한 줄.
-  - [ ] T7.3 — Write failing tests for describeMeleeSkillEvent texts
+  - [x] T7.3 — Write failing tests for describeMeleeSkillEvent texts
     - 새 `components/describeMeleeSkillEvent.test.ts`: §1.1.2 표 전체(기술 × 본인/피해자/관찰자 × 명중/실패, 리터럴, 원본 줄), 기습 선행 문구가 명중·빗맞음 문구 앞에 붙음(본인·피해자·관찰자), 기습 빗맞음 대명사 `attackerMale`·`actorMale` true "그가" / false "그녀가", 처치 줄 "당신은 X을(를) 죽였습니다."·"A이(가) X을(를) 죽였습니다.", `attacker: null`의 이름 표기는 `combat:pvpReceived` 문구의 미해석 선례와 같다. `describeEvent(event)`가 세 이벤트에 `undefined`가 아닌 문구를 돌려준다.
-  - [ ] T7.4 — Implement describeMeleeSkillEvent and delegate from describeSkillEvent
+  - [x] T7.4 — Implement describeMeleeSkillEvent and delegate from describeSkillEvent
     - 새 `components/describeMeleeSkillEvent.ts`: `Record<MeleeSkill, …>` 문구 표, 두 줄 원문은 `describeSkillEvent.ts` 선례대로 공백으로 잇는다. `describeSkillEvent.ts`의 `switch`에 세 `case`가 새 함수로 위임한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client test`가 exit 0이고 T7.1·T7.3의 새 케이스가 통과한다
-  - [ ] 원문 — `grep -cE "누구를 교란시키려구요\?|누굴 때립니까\?|누굴 공격합니까\?|그런건 여기 없어요\." packages/client/src/commandLine/interpretMeleeSkillCommand.test.ts`가 4 이상이고, `grep -cE "옆구리를 쿡~ 찌릅니다\.|발차기로|맹공을 가했습니다\.|교란시킵니다\." packages/client/src/components/describeMeleeSkillEvent.test.ts`가 4 이상이다
-  - [ ] `grep -cE "\['(backstab|circle|bash|kick)'," packages/client/src/commandLine/interpretCommandLine.ts`가 4이다
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
-  - [ ] 줄 수 기준 `interpretCommandLine.ts` ≤ B + 6, `describeSkillEvent.ts` ≤ B + 8, `interpretMeleeSkillCommand.ts` < 120, `describeMeleeSkillEvent.ts` < 250
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령(`oracleVerbTable.ts`·`tokenizeCommandLine.ts`·`resolveVerb.ts` 포함)이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter client test`가 exit 0이고 T7.1·T7.3의 새 케이스가 통과한다
+  - [x] 원문 — `grep -cE "누구를 교란시키려구요\?|누굴 때립니까\?|누굴 공격합니까\?|그런건 여기 없어요\." packages/client/src/commandLine/interpretMeleeSkillCommand.test.ts`가 4 이상이고, `grep -cE "옆구리를 쿡~ 찌릅니다\.|발차기로|맹공을 가했습니다\.|교란시킵니다\." packages/client/src/components/describeMeleeSkillEvent.test.ts`가 4 이상이다
+  - [x] `grep -cE "\['(backstab|circle|bash|kick)'," packages/client/src/commandLine/interpretCommandLine.ts`가 4이다
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
+  - [x] 줄 수 기준 `interpretCommandLine.ts` ≤ B + 6, `describeSkillEvent.ts` ≤ B + 8, `interpretMeleeSkillCommand.ts` < 120, `describeMeleeSkillEvent.ts` < 250
+  - [x] 공통 지침의 무변경 파일 diff 0 명령(`oracleVerbTable.ts`·`tokenizeCommandLine.ts`·`resolveVerb.ts` 포함)이 exit 0이고 출력이 없다
+- **Done**: b439b3677d20e4179692145d70cc9b7a31e08d84
 - **Commit**: `feat(client): 기습·교란·맹공·차기 입력과 결과 문구를 더한다`
   ```
   입력란에서 대상과 서수를 앞에 두고 친 네 동사를 직업 전투 기술

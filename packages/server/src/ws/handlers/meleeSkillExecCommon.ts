@@ -9,6 +9,7 @@ import type { SkillAttacker } from '../../combat/meleeSkill.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { unveiledLead, withLead } from '../invisibilityRelease.js'
 import { makeErrorEvent } from '../serverEvent.js'
+import { liveMissingError } from '../writeBackCaster.js'
 import type { AttackHandlerDeps } from './combatHandlerDeps.js'
 import { writeBackVitals } from './attackCommon.js'
 import type { MeleeResultEvent } from './meleeSkillEvents.js'
@@ -149,10 +150,7 @@ export function respondMeleeSkill(
 ): ServerEvent | readonly ServerEvent[] {
   const { actor, command, now } = attacker.prepared
   const character = writeBackVitals(deps, actor.characterId, attacker.state)
-  if (character === undefined) {
-    const missing = makeErrorEvent('internal', '캐릭터 라이브 상태를 찾을 수 없습니다', command.id)
-    return withLead(attacker.lead, missing)
-  }
+  if (character === undefined) return withLead(attacker.lead, liveMissingError(command.id))
   return [...attacker.lead, result, characterStatsEvent(character, now), ...tail]
 }
 
