@@ -1,4 +1,5 @@
 import type { Collection, Db, Filter } from 'mongodb'
+import { z } from 'zod'
 import { characterSchema, type Character, type ObjectInstance } from 'shared'
 import { DocumentNotFoundError, type IRepository } from './types.js'
 import { characterPatchSchema } from './characterSchemas.js'
@@ -92,6 +93,30 @@ export class CharacterRepository implements IRepository<Character> {
       .find({ accountId, status: { $ne: 'deleted' } } as Filter<Character>)
       .toArray()
     return docs.map((doc) => this.parseCharacterDoc(doc))
+  }
+
+  /**
+   * 우편 받는 사람 찾기 — 삭제되지 않은 캐릭터를 이름 정확 일치로 찾아 `{ _id, name }`만 돌려준다.
+   * 원본은 이름을 소문자화한 뒤 첫 글자를 `up(str[1][0])`으로 올리고 그 이름 파일이 있는지 봤다
+   * (`post.c:49-56`). 포트 생성은 대소문자를 고치지 않으므로(OQ1) 후보 [첫 ASCII 대문자화, 원문,
+   * ASCII 소문자화]를 앞 순위로 고른다. 첫 글자 밖 대문자가 든 이름(`KIM`)은 소문자 입력으로 못
+   * 찾는다(알려진 차이). 후보는 서버가 만든 문자열이고 기존 name unique 인덱스를 쓴다.
+   */
+  async findActiveByName(name: string): Promise<{ _id: string; name: string } | null> {
+    const raw = z.string().min(1).parse(name)
+    const lower = raw.replace(/[A-Z]/g, (ch) => ch.toLowerCase())
+    const upFirst = lower.replace(/^[a-z]/, (ch) => ch.toUpperCase())
+    const candidates = [...new Set([upFirst, raw, lower])]
+    const docs = await this.collection
+      .find({ name: { $in: candidates }, status: { $ne: 'deleted' } } as Filter<Character>, {
+        projection: { _id: 1, name: 1 },
+      })
+      .toArray()
+    for (const candidate of candidates) {
+      const hit = docs.find((doc) => doc.name === candidate)
+      if (hit !== undefined) return { _id: hit._id, name: hit.name }
+    }
+    return null
   }
 
   async insert(doc: Character): Promise<void> {

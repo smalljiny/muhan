@@ -14,6 +14,7 @@ import { createMoveDeps } from './moveWiring.js'
 import { assemblePrepareDeps, assemblePushDeps, assembleRecallDeps } from './movementCommandDeps.js'
 import { assembleQuitDeps, assembleSaveDeps } from './accountCommandDeps.js'
 import { assembleSelfBuffDeps } from './selfBuffDeps.js'
+import { assembleMailDeps } from './mailDeps.js'
 import { createWorldAnnouncer } from './worldNotice.js'
 
 /** 명령 deps 조립이 읽는 라이브 월드 묶음 필드. */
@@ -37,6 +38,7 @@ export type CommandDepsWiring = Pick<
   | 'pickCooldowns'
   | 'resolveRoomById'
   | 'objectTemplates'
+  | 'mailStore'
 >
 
 /**
@@ -111,5 +113,6 @@ export function buildGameCommandDeps(
     push: assemblePushDeps(wiring.moveDeps, wiring.itemDeps),
     quit: assembleQuitDeps(wiring.moveDeps, wiring.attackDeps),
     save: assembleSaveDeps(wiring.moveDeps, wiring.attackDeps),
+    mail: assembleMailDeps(wiring.castDeps, wiring.mailStore),
   }
 }

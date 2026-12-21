@@ -12,6 +12,7 @@
 |------|------|----------|----------|
 | **write-behind(주기)** | 자주 바뀌는 연속 상태: 캐릭터 진행·재생·위치, 방 문·리스폰 타임스탬프 | `markDirty` → 주기 flush → 비동기 upsert | 크래시 시 최대 flush 간격만큼 손실(수용) |
 | **동기 즉시** | 중요 이벤트(레벨업, 로그아웃), **돈(은행·금화)** | `saveNow`(await) / `BankTransactionService`(트랜잭션) | 손실 없음 |
+| **우편 — 즉시 단일 문서 쓰기(SaveEngine 밖)** | 편지(`mails` 컬렉션, 받는 사람이 접속 중이 아니어도 쌓임) | `MailRepository.insertLetter`·`deleteAllForRecipient`를 await로 직접 호출. `markDirty`·`saveNow`를 거치지 않고 Character 문서도 바꾸지 않는다([`mail.md`](mail.md)) | 풀린 뒤에는 손실 없음 |
 
 이 엔진은 **메커니즘만** 제공한다. 게임플레이 호출처(레벨업, 거래, 로그아웃에서 `markDirty`/`saveNow`를 부르는 곳)는 후속 에픽의 범위다. 각 컴포넌트는 테스트에서 따로 실행한다(§제약사항).
 

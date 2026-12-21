@@ -37,6 +37,9 @@ export const RDARKR = 8
 /** 밤에 어두운 방 — RDARKN bit 9(mtype.h:310 `Room is dark at night`). 21시~5시(`t<6 || t>20`)에 어둡다(room.c:522). */
 export const RDARKN = 9
 
+/** 우체국 방 — RPOSTO bit 10(mtype.h). 우편 명령의 진입 게이트(post.c:39·143·182). 기준 월드에서 방 1040 하나다. */
+export const RPOSTO = 10
+
 /** 회복실 방 — RHEALR bit 13(mtype.h). 재생 +100 가산(player.c:592-593)과 `LT_HEALS` interval /3 가속. */
 export const RHEALR = 13
 

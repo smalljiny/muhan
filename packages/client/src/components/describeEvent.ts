@@ -159,6 +159,7 @@ import { describeDoorEvent } from './describeDoorEvent'
 import { describeEquipEvent } from './describeEquipEvent'
 import { describeInfoEvent } from './describeInfoEvent'
 import { describeItemEvent } from './describeItemEvent'
+import { describeMailEvent } from './describeMailEvent'
 import { describeMerchantEvent } from './describeMerchantEvent'
 import { describeMovementEvent } from './describeMovementEvent'
 import { describePvpEvent } from './describePvpEvent'
@@ -257,6 +258,8 @@ export function describeEvent(
   if (bankText !== undefined) return bankText
   const movementText = describeMovementEvent(event)
   if (movementText !== undefined) return movementText
+  const mailText = describeMailEvent(event)
+  if (mailText !== undefined) return mailText
   if (event.type === 'inventory:snapshot') {
     return describeInventorySnapshot(event)
   }

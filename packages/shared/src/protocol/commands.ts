@@ -14,6 +14,7 @@ import { chatReplyCommandSchema, chatTellCommandSchema } from './chatCommands.js
 import { meleeSkillCommandSchema, selfBuffCommandSchema } from './skillCommands.js'
 import { turnCooldownSkillCommandSchema } from './skillCommands.js'
 import * as aliasCommands from './aliasCommands.js'
+import * as mailCommands from './mailCommands.js'
 import { bankCommandSchema } from './bankCommands.js'
 import { prepareCommandSchema, pushCommandSchema, recallCommandSchema } from './movementCommands.js'
 
@@ -676,6 +677,11 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   recallCommandSchema,
   prepareCommandSchema,
   pushCommandSchema,
+  // 우편 보내기 시작·확정·읽기·지우기(post-office-mail G2) — 규칙은 mailCommands.ts 머리말이 담당한다.
+  mailCommands.mailComposeCommandSchema,
+  mailCommands.mailSendCommandSchema,
+  mailCommands.mailReadCommandSchema,
+  mailCommands.mailDeleteCommandSchema,
 ])
 
 export type ClientCommand = z.infer<typeof clientCommandSchema>

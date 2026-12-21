@@ -10,6 +10,8 @@ import { CharacterRepository } from './repo/characterRepository.js'
 import { AccountRepository } from './repo/accountRepository.js'
 import { BankRepository } from './repo/bankRepository.js'
 import { WorldRepository } from './repo/worldRepository.js'
+import { MailRepository } from './repo/mailRepository.js'
+import { createMailStore } from './mail/mailStore.js'
 import { SaveEngine } from './save/saveEngine.js'
 import type { SaveLogger } from './save/logger.js'
 import { loadObjectTemplates } from './items/objectTemplate.js'
@@ -58,7 +60,8 @@ async function boot(): Promise<void> {
   const accounts = new AccountRepository(conn.db)
   const bank = new BankRepository(conn.db, objects)
   const world = new WorldRepository(conn.db)
-  await Promise.all([objects.init(), characters.init(), accounts.init(), bank.init()])
+  const mails = new MailRepository(conn.db)
+  await Promise.all([objects.init(), characters.init(), accounts.init(), bank.init(), mails.init()])
 
   // 기준 방 번들을 인메모리 그래프로 로드한다(부팅 스코프에 보관). 템플릿·리스폰은 E4 범위.
   // 부활 방(1008)이 없으면 throw해 boot().catch fail-fast로 부팅을 중단한다(D9).
@@ -182,6 +185,8 @@ async function boot(): Promise<void> {
     bindCreatureRemoved: (handler) => creatureRemovedBinding.bind(handler),
     // 위 슬롯의 bind — wiring이 presence 방송기·라운드 통지기와 같은 방 송신기로 조립한 방 뷰 재전송 핸들러를 1회 꽂는다.
     bindRoomChanged: (handler) => roomChangedBinding.bind(handler),
+    // 우편 저장소 — 편지 컬렉션과 받는 사람 이름 조회(캐릭터 저장소)를 한 묶음으로 싣는다(post-office-mail D8).
+    mailStore: createMailStore(mails, characters),
     logger: {
       warn: (context, message) => app.log.warn(context, message),
       error: (context, message) => app.log.error(context, message),

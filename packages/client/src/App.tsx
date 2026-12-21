@@ -5,6 +5,7 @@ import type { ItemUseVerb } from 'shared'
 
 import { interpretCommandLine } from './commandLine/interpretCommandLine'
 import { useCommandQueue } from './commandLine/useCommandQueue'
+import { useComposer } from './commandLine/useComposer'
 import { ActionBar } from './components/ActionBar'
 import { CastForm } from './components/CastForm'
 import { CharacterList } from './components/CharacterList'
@@ -102,14 +103,21 @@ export function App({ socketFactory }: AppProps = {}) {
     },
     [client],
   )
+  // 편지 쓰기 composer(post-office-mail OQ6) — 이벤트 로그의 쓰기 허락으로 열리고, 연결·단계·캐릭터가 바뀌면 버린다.
+  const composer = useComposer({
+    events: snapshot.events,
+    resetKey: `${snapshot.status}|${snapshot.session.phase}|${snapshot.session.characterId ?? ''}`,
+    send: (command) => client.send(command),
+    notice: (message) => client.rejectLocally(message),
+  })
   // 입력란 제출만 명령 대기열을 거친다 — 줄임말이면 조각을 첫 조각 즉시·이후 100ms 간격으로 넘기고(D12),
-  // 연결 ready·진입 단계를 벗어나면 남은 줄을 버린다. 행동 막대·방 패널·말 입력란은 거치지 않는다.
+  // 연결 ready·진입 단계를 벗어나거나 composer가 열리면 남은 줄을 버린다. 행동 막대·방 패널·말 입력란은 거치지 않는다.
   const queueActive =
     snapshot.status === 'ready' &&
     (snapshot.session.phase === 'entered' || snapshot.session.phase === 'resumed')
   const submitCommandLine = useCommandQueue({
     aliases: snapshot.aliases,
-    active: queueActive,
+    active: queueActive && !composer.active,
     run: runCommandLine,
   })
   const reconnect = useCallback(() => client.reconnect(), [client])
@@ -236,7 +244,14 @@ export function App({ socketFactory }: AppProps = {}) {
             {/* 전투·주문 이벤트는 전투 로그에, 그 밖의 이벤트는 이벤트 로그에 나눠 그린다(중복 없음). */}
             <CombatLog events={combatEvents} selfCharacterId={snapshot.session.characterId} />
             <EventLog events={otherEvents} selfCharacterId={snapshot.session.characterId} />
-            <CommandInput onSubmit={submitCommandLine} disabled={controlsDisabled} />
+            {/* composer 활성 중 줄은 별칭 확장·대기열·명령 해석을 거치지 않고 composer로 간다(빈 줄 포함). */}
+            <CommandInput
+              onSubmit={composer.active ? composer.submitLine : submitCommandLine}
+              disabled={controlsDisabled}
+              placeholder={composer.prompt}
+              allowEmpty={composer.active}
+              hint={composer.hint}
+            />
           </>
         )
       default:

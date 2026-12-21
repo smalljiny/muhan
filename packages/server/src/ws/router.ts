@@ -39,6 +39,8 @@ import { createShopHandler } from './handlers/shopCommand.js'
 import type { ShopHandlerDeps } from './shopDeps.js'
 import { createBankHandler } from './handlers/bankCommand.js'
 import type { BankHandlerDeps } from './bankDeps.js'
+import { createMailHandler } from './handlers/mail.js'
+import type { MailHandlerDeps } from './mailDeps.js'
 import { createMerchantHandler } from './handlers/merchantCommand.js'
 import type { MerchantHandlerDeps } from './merchantDeps.js'
 import { createInfoHandler } from './handlers/infoCommand.js'
@@ -173,6 +175,8 @@ export interface GameCommandDeps {
   readonly quit?: QuitHandlerDeps
   /** 저장 명령 묶음 — 전투상태 hp·mp를 얹은 라이브 문서 재마킹(character:save)이 쓴다. 이동·공격 deps의 부분집합이다. */
   readonly save?: SaveHandlerDeps
+  /** 우편 명령 묶음 — 편지보내기 시작·확정·받기·삭제(mail:*)가 쓴다. 우편 저장소가 있을 때만 실린다(D8). */
+  readonly mail?: MailHandlerDeps
 }
 
 /**
@@ -325,6 +329,13 @@ export function createCommandRegistry(
   }
   if (deps?.save !== undefined) {
     registry.set('character:save', createSaveHandler(deps.save))
+  }
+  if (deps?.mail !== undefined) {
+    const mailHandler = createMailHandler(deps.mail)
+    registry.set('mail:compose', mailHandler)
+    registry.set('mail:send', mailHandler)
+    registry.set('mail:read', mailHandler)
+    registry.set('mail:delete', mailHandler)
   }
   return registry
 }

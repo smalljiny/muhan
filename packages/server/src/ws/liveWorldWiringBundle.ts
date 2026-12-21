@@ -10,6 +10,7 @@ import type { UpDmgExpiryHandler } from '../world/upDmgExpiryBinding.js'
 import type { OnRoomChanged } from '../world/roomChangedBinding.js'
 import type { MoveActor } from '../world/tryMove.js'
 import type { RawMarkDirty } from '../save/markObjectDeleted.js'
+import type { MailStore } from '../mail/mailStore.js'
 
 /**
  * 라이브 월드 부트 원재료 계약 — index.ts boot가 조립하는 `LiveWorldWiringBundle`과 그 logger seam.
@@ -77,6 +78,13 @@ export interface LiveWorldWiringBundle {
    * 미지정 시 빈 인덱스다 — 모든 판매 칸이 해석 실패(매진)가 된다.
    */
   readonly objectTemplates?: ObjectTemplateIndex
+  /**
+   * 우편 저장소 — 편지 저장소와 받는 사람 이름 조회를 묶은 것(post-office-mail D8, OQ7).
+   *
+   * 없으면 우편 명령을 등록하지 않고 접속 편지 알림도 없다. 3b(room-bulletin-boards)가 같은 자리에
+   * `boardStore?`를 더한다.
+   */
+  readonly mailStore?: MailStore
   /** 변경 엔티티 side registry 기록 — 이동 write-behind·종료 정리가 소비한다(실 flush는 저장 스케줄러). */
   readonly markDirty: (collection: string, id: string, snapshot: unknown) => void
   /**

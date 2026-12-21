@@ -207,6 +207,12 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'session:characterList': false,
   // 오류 자체다.
   error: false,
+  // 우편 쓰기 허락·보냄·목록·지움은 본인 요청의 성공이고, 편지 알림은 요청 응답이 아닌 접속 통지다.
+  'mail:composing': true,
+  'mail:sent': true,
+  'mail:letters': true,
+  'mail:deleted': true,
+  'mail:waiting': false,
 }
 
 /** 사용자가 닫을 때까지 남아야 하는 오류 코드인지 판정한다. */

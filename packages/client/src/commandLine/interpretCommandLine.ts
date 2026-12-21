@@ -18,6 +18,7 @@ import { interpretEquipCommand } from './interpretEquipCommand.js'
 import { interpretInfoCommand } from './interpretInfoCommand.js'
 import { interpretItemCommand } from './interpretItemCommand.js'
 import { interpretItemUseCommand } from './interpretItemUseCommand.js'
+import { interpretMailCommand } from './interpretMailCommand.js'
 import { interpretMeleeSkillCommand } from './interpretMeleeSkillCommand.js'
 import { interpretTurnCooldownSkillCommand } from './interpretTurnCooldownSkillCommand.js'
 import { interpretMerchantCommand } from './interpretMerchantCommand.js'
@@ -101,6 +102,9 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['passwd', (parsed) => interpretAccountCommand('passwd', parsed)],
   ['ply_suicide', (parsed) => interpretAccountCommand('ply_suicide', parsed)],
   ['ignore', interpretIgnoreCommand],
+  ['postsend', (parsed) => interpretMailCommand('postsend', parsed)],
+  ['postread', (parsed) => interpretMailCommand('postread', parsed)],
+  ['postdelete', (parsed) => interpretMailCommand('postdelete', parsed)],
 ])
 
 const PASSTHROUGH: CommandLineInterpretation = { kind: 'passthrough' }

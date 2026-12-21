@@ -465,7 +465,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | 관찰자 | `skill:turnCooldownObserved { skill, actor: { characterId, name }, target, outcome, damage, died }` — 본인을 뺀 같은 방 사람에게 1건씩. 대명사 필드 없음(원문 "그의" 고정) |
 | 투명 해제 | `world:unveiled.cause`에 `'turnCooldown'`(D11) |
 | 거부 | 새 이벤트 없이 `error{rule_rejected, 원문}`(`id` 반향). 조립 오류는 `error{internal}` |
-| 버전 | `PROTOCOL_VERSION` 52(merge-base develop 51 + 1, D15). 이력은 [transport-protocol](transport-protocol.md) |
+| 버전 | `PROTOCOL_VERSION` 53(병합 직전 develop 52 + 1, D15 — 우편 v52 뒤 다시 매김). 이력은 [transport-protocol](transport-protocol.md) |
 
 `outcome`은 `'resisted'|'applied'|'damaged'|'destroyed'|'backlash'`이고 기술별 허용 집합을 `protocol/skillEvents.ts` refine이 고정한다.
 
@@ -539,7 +539,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | D12 입력: 입력란 `<대상>[ 서수] <동사>`(SOV). 로컬 거부는 인자 없음(기술별 원문)과 범위 밖 서수뿐, 행동 막대 버튼·`instanceId` 지목 없음 | 근접 기술 D12·D14 선례 |
 | D13 deps: `turnCooldownSkill: wiring.attackDeps` — `plugin.ts`·`assembleDeathSeams.ts`·`liveWorldWiring.ts`·`sessionFsm.ts` 무변경 | 필요한 deps가 모두 근접 공격 묶음에 있다 |
 | D14 재사용: `meleeSkillExecCommon.ts`를 행위 불변으로 일반화(명령 타입 매개변수·기본값 `MeleeSkillCommand`, 해제 `cause` 인자·기본 `'skill'`)하고 `strikeCreature`를 export | 해제 뒤 재합성·등록·carry와 사망 경로를 복제하면 두 벌이 갈라진다 |
-| D15 번호: merge-base develop + 1(52), 병합 직전 develop이 앞서면 다시 매긴다 | 병행 토픽과 병합 순서로 푼다. 다시 매길 때 `version.ts`·`version.test.ts`·`index.test.ts`·`transport-protocol.md`·이 문서를 함께 고친다 |
+| D15 번호: merge-base develop + 1(52 → 우편 병합 뒤 53), 병합 직전 develop이 앞서면 다시 매긴다 | 병행 토픽과 병합 순서로 푼다. 다시 매길 때 `version.ts`·`version.test.ts`·`index.test.ts`·`transport-protocol.md`·이 문서를 함께 고친다 |
 | D17 응답: 굴림까지 간 결과(`resisted` 포함)에만 본인 결과 + `character:stats` + 관찰자 통지 | 근접 기술 OQ7 선례. 흡성대법 HP/MP 변화와 처치 경험치를 한 경로로 알린다 |
 | D18 문서: 상세는 이 절, `combat.md`·`transport-protocol.md`는 링크·버전·이력, `glossary.md` 1행 | 두 문서가 이미 800줄을 넘는다 |
 | D19 골든 fixture 없음: 줄 번호 표 테스트와 property로 고정 | 식이 닫힌 한 줄 식이고 분기 상수가 적다 |
@@ -584,6 +584,6 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | `packages/server/src/ws/handlers/meleeSkillExecCommon.ts`·`meleeSkillCreature.ts` | 공통 단계 일반화(D14), `strikeCreature` export |
 | `packages/server/src/combat/playerState.ts`·`assemblePlayerCombatState.ts`·`world/hexFlags.ts` | `nextTurnAt`, `toCarry`, `MPOISN = 16` |
 | `packages/server/src/ws/router.ts`·`commandRegistryDeps.ts` | `skill:turnCooldown` 등록, `turnCooldownSkill: wiring.attackDeps` |
-| `packages/shared/src/protocol/skillCommands.ts`·`skillEvents.ts`·`version.ts` | 명령·이벤트 스키마·refine, 버전 52 |
+| `packages/shared/src/protocol/skillCommands.ts`·`skillEvents.ts`·`version.ts` | 명령·이벤트 스키마·refine, 버전 53 |
 | `packages/client/src/commandLine/interpretTurnCooldownSkillCommand.ts`·`components/describeTurnCooldownSkillEvent.ts` | 입력 해석, 문구 표 |
 | 테스트 | 각 파일 옆 `*.test.ts` — `combat/turnCooldownSkill.{test,rolls.test,spellRolls.test,property.test,wire.test}.ts`, `ws/handlers/turnCooldownSkill.{test,flow.test,outcome.test}.ts`·`turnCooldownSkillEvents.test.ts`, `ws/router.turnCooldownSkill.test.ts`·`commandRegistryDeps.turnCooldown.test.ts`, 실소켓 `ws/turnCooldownSkillLiveWorld.integration.test.ts`, shared `protocol/turnCooldownSkillWire.test.ts`·`turnCooldownSkillUnion.test.ts`, client `interpretTurnCooldownSkillCommand.test.ts`·`interpretCommandLine.turnCooldown.test.ts`·`describeTurnCooldownSkillEvent.test.ts`·`describeEvent.unveiledTurnCooldown.test.ts` |
