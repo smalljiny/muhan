@@ -81,14 +81,14 @@ Story 순서의 근거:
 
 ## Story List
 
-### [ ] Story 1: 직업 전투 기술 순수 규칙(성공률·임계·피해·지속·대기)
+### [x] Story 1: 직업 전투 기술 순수 규칙(성공률·임계·피해·지속·대기)
 - **Type**: tdd
 - **Goal**: 새 `combat/meleeSkill.ts`에 네 기술의 클래스 자격·대기 슬롯·성공률·명중 임계·피해·교란/맹공 혼동 지속·대기 간격을 원본 식대로 두고, `attackStats.ts`에서 자기 주사위(`playerSelfDice`)를 행위 불변으로 추출하며, `hexFlags.ts`에 `MUNDED`·`MNOCIR`를 더한다(G1, D4·D5·D6, 스펙 §1.1.1·§3.1).
 - **Tasks**:
-  - [ ] T1.1 — Verify social merge, record baselines B and BASE_V
+  - [x] T1.1 — Verify social merge, record baselines B and BASE_V
     - OQ9: `grep -nE 'readonly killerId\?: string' packages/server/src/ws/playerDeathNotice.ts`가 1줄 이상이고 `grep -nE "killerId: attackerId" packages/server/src/ws/handlers/attackPlayer.ts`가 1줄 이상인지 확인한다. 둘 중 하나라도 exit 1이면 Story 1을 시작하지 않고 멈춰 알린다(소셜 PR 미병합).
     - 공통 지침의 `wc -l` 결과(B)와 `BASE_V`를 Story 1 보고서에 적는다. `ls docs/topics`와 `ls ../muhan.worktrees`로 진행 중인 토픽을 찾고, 각 계획의 동결(diff 0) 목록에 이 토픽이 바꾸는 파일이 있는지 표로 적는다. command-aliases의 동결 목록 중 겹치는 파일은 `commandRegistryDeps.ts` 한 줄이며 스펙 §3.7 근거대로 진행한다. 그 밖에 겹치면 멈추고 알린다.
-  - [ ] T1.2 — Write failing tests for melee skill chances and thresholds
+  - [x] T1.2 — Write failing tests for melee skill chances and thresholds
     - 새 `combat/meleeSkill.test.ts`(원본 대조 표 + 경계값):
       - 클래스 자격(`command7.c:352`·`command8.c:361`·`:508`·`:1174`): 기습 1·8, 교란·맹공 2·4, 차기 2 허용, 그 밖 클래스 거부, 9·10·11·12는 네 기술 모두 허용(`class >= INVINCIBLE`).
       - 대기 슬롯: 기습·교란·맹공 `'attack'`, 차기 `'kick'`.
@@ -99,7 +99,7 @@ Story 순서의 근거:
       - 임계 `skillHitThreshold`: `thaco − trunc(armor/8)`, 기습 +2, 기습 비은신 21. armor −9 → `trunc(−9/8) = −1`(floor −2와 다름), armor 15 → 1.
       - 1d20 경계: 임계 `n`에서 굴림 `n` 명중, `n − 1` 빗맞음. 기습 비은신(21)은 굴림 20에서도 빗맞음.
       - 1d100 경계: 성공률 `c`에서 굴림 `c` 성공, `c + 1` 실패. 성공률 1이면 굴림 1만 성공.
-  - [ ] T1.3 — Write failing tests for melee skill damage and durations
+  - [x] T1.3 — Write failing tests for melee skill damage and durations
     - 같은 파일(피해·지속, 스크립트 rng로 굴림 순서·개수 단언):
       - 기습(`command7.c:480-514`): 굴림 순서 `1d20 → mdice(무기) → (도둑) mrand(20,35)`. 도둑 배수 `trunc(r/10)` — r 20·29 → 2, 30·35 → 3. 자객·≥무적 ×5(배수 굴림 없음).
       - 맹공(`command8.c:616-683`): 굴림 순서 `1d100 → (성공) 1d20 → (명중) mrand(5,8) → mdice → (권법가·검사) 1d100`. 무기 `trunc(mdice(무기)*1.5)`, 맨손 `mdice(자기)*3`. 권법가 굴림 51 → `trunc(n*1.5)`, 50 → 그대로. 검사 51 → `n*3`, 50 → 그대로. 원장 `m = min(hpcur, n)`을 **검사 보정 전** 값으로 돌려주고, 검사면 `n = max(trunc(hpcur/4), n)`.
@@ -112,25 +112,26 @@ Story 순서의 근거:
       - 맹공: 검사 최종 피해 ≥ `trunc(hpcur/4)`이고 원장 `m` ≤ hpcur, 무기 피해는 `trunc(1.5·d)` 또는 그 보정 값의 집합 안.
       - 차기: 피해 = 8·d, 범위 `[8·(ndice + pdice), 8·(ndice·sdice + pdice)]`.
       - 세 성공률: 결과 ≤ 상한(80/85), MNOCIR·실명 교란은 항상 1.
-  - [ ] T1.4 — Write failing test for playerSelfDice extraction
+  - [x] T1.4 — Write failing test for playerSelfDice extraction
     - 새 `combat/attackStats.selfDice.test.ts`: `playerSelfDice(state)`가 `class_stats[class]`를 돌려주고, PUPDMG면 pdice +5(`UP_DMG_DICE_BONUS`), 범위 밖 클래스는 `class_stats[0]`. 기존 `attackStats.test.ts`는 바꾸지 않는다(행위 불변 확인).
-  - [ ] T1.5 — Extract playerSelfDice and add MUNDED and MNOCIR flags
+  - [x] T1.5 — Extract playerSelfDice and add MUNDED and MNOCIR flags
     - `attackStats.ts`: `playerBaseDamage` 안의 `classDice`·`selfDice` 계산을 `export function playerSelfDice(state: PlayerCombatant['state']): DiceSpec`로 빼고 `playerBaseDamage`가 부른다. 굴림 순서·횟수는 그대로다.
     - `hexFlags.ts`: `MUNDED = 14`(mtype.h:425)·`MNOCIR = 44`(mtype.h:455)와 원본 위치 주석.
-  - [ ] T1.6 — Implement combat/meleeSkill.ts pure rules
+  - [x] T1.6 — Implement combat/meleeSkill.ts pure rules
     - `MELEE_SKILLS = ['backstab','circle','bash','kick'] as const`, `type MeleeSkill`, `MELEE_SKILL_CLASSES`, `canUseMeleeSkill(skill, cls)`, `MELEE_SKILL_SLOT`, `circleLevel`, `circleChance`·`bashChance`·`kickChance`(입력은 공격자 `{level, dexterity, effectiveStrength, class, blind}`·대상 `{level, dexterity, flags?}` 최소 shape), `skillHitThreshold`, `rollSkillHit(rng, n)`, `backstabDamage`·`bashDamage`(→ `{ damage, ledgerAmount }`)·`kickDamage`, `capCaretakerTarget`, `circleDuration`·`bashBefuddleDuration`, 대기 간격 상수. 모든 `/`는 `Math.trunc`. 부작용 없음. 머리 주석에 원본 위치(`command7.c:342-522`, `command8.c:340-703·1157-1336`)와 D4·D5를 적는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test`가 exit 0이고 T1.2·T1.3·T1.4의 새 케이스(property 포함)가 통과한다
-  - [ ] 원본 대조 — `grep -cE "line: 'command[78]\.c:[0-9]+'" packages/server/src/combat/meleeSkill.test.ts`가 12 이상이다
-  - [ ] property — `grep -cE "fc\.(assert|property)" packages/server/src/combat/meleeSkill.test.ts`가 4 이상이다
-  - [ ] 행위 불변 — 기존 `attackStats.test.ts`가 수정 없이 통과하고 `git diff --exit-code --name-only HEAD -- packages/server/src/combat/attackStats.test.ts`가 exit 0이다
-  - [ ] `grep -nE "MUNDED = 14|MNOCIR = 44" packages/server/src/world/hexFlags.ts`가 2줄이다
-  - [ ] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
-  - [ ] Story 1 보고서에 T1.1의 `killerId` 확인 결과, B, `BASE_V`, 병행 토픽 동결 목록 대조 표가 있다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 줄 수 기준 `attackStats.ts` ≤ B + 15, `hexFlags.ts` ≤ B + 6, `combat/meleeSkill.ts` < 300
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter server test`가 exit 0이고 T1.2·T1.3·T1.4의 새 케이스(property 포함)가 통과한다
+  - [x] 원본 대조 — `grep -cE "line: 'command[78]\.c:[0-9]+'" packages/server/src/combat/meleeSkill.test.ts`가 12 이상이다
+  - [x] property — `grep -cE "fc\.(assert|property)" packages/server/src/combat/meleeSkill.test.ts`가 4 이상이다
+  - [x] 행위 불변 — 기존 `attackStats.test.ts`가 수정 없이 통과하고 `git diff --exit-code --name-only HEAD -- packages/server/src/combat/attackStats.test.ts`가 exit 0이다
+  - [x] `grep -nE "MUNDED = 14|MNOCIR = 44" packages/server/src/world/hexFlags.ts`가 2줄이다
+  - [x] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
+  - [x] Story 1 보고서에 T1.1의 `killerId` 확인 결과, B, `BASE_V`, 병행 토픽 동결 목록 대조 표가 있다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 줄 수 기준 `attackStats.ts` ≤ B + 15, `hexFlags.ts` ≤ B + 6, `combat/meleeSkill.ts` < 300
+  - [x] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+- **Done**: 20c52ca0a3367cbd06dadff2b4b73e31c958e759
 - **Commit**: `feat(server): 직업 전투 기술의 성공률·명중·피해 규칙을 더한다`
   ```
   기습·교란·맹공·차기의 클래스 자격, 대기 슬롯, 성공률 식, 1d20 명중
