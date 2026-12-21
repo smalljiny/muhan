@@ -326,30 +326,31 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 8: 공지 fan-out 모듈과 수련 레벨·초인 공지
+### [x] Story 8: 공지 fan-out 모듈과 수련 레벨·초인 공지
 - **Type**: tdd
 - **Goal**: 새 `ws/worldNotice.ts`가 공지 빌더와 수신자 단위 격리 fan-out을 두고, 수련 성공이 `levelUp`·`prestige` 공지를 보낸다(G4, D11·D15, OQ1).
 - **Tasks**:
-  - [ ] T8.1 — Write failing tests for the world notice fan-out
+  - [x] T8.1 — Write failing tests for the world notice fan-out
     - 새 `ws/worldNotice.test.ts`: `broadcastWorldNotice(deps, build, { refuseNoBroadcast, exclude })` — `liveRegistry.list()` 전원에게 보낸다, `refuseNoBroadcast: true`면 `noBroadcast === true` 캐릭터를 뺀다(입장·퇴장용), `false`면 `noBroadcast`도 받는다(사망·레벨·초인용), `exclude` id는 받지 않는다, 수신자 하나의 송신 예외가 나머지를 막지 않고 `logError` 1건, `build`가 수신자 id를 받아 수신자별 이벤트를 만든다. 빌더 다섯 개가 `chatNoticeEventSchema.parse`를 통과한다.
     - `createWorldAnnouncer(castDeps)` — 조립 시점에 `liveRegistry`·`sendToCharacter`를 읽지 않는다(호출 때 읽는다).
-  - [ ] T8.2 — Implement ws/worldNotice.ts builders and broadcastWorldNotice
+  - [x] T8.2 — Implement ws/worldNotice.ts builders and broadcastWorldNotice
     - `WorldNoticeDeps = { liveRegistry: Pick<LiveCharacterRegistry, 'list'>, sendToCharacter, logError: SafeLogError }`. 빌더 `arrivedNotice(character)`·`departedNotice(name)`·`diedNotice(name, killer)`·`levelUpNotice(name, level, levelsGained)`·`prestigeNotice(name)`. 순회·격리는 `globalChatBroadcast.ts`와 같은 형태(`isolateCall`·`safeLogError`).
     - `createWorldAnnouncer(source: Pick<CastHandlerDeps, 'liveRegistry' | 'sendToCharacter' | 'logger'>)` → `(event, excludeCharacterId) => void`(필터 없음).
-  - [ ] T8.3 — Write failing train handler tests for level and prestige announcements
+  - [x] T8.3 — Write failing train handler tests for level and prestige announcements
     - 새 `ws/handlers/train.announce.test.ts`(기존 `trainHandler.testutil.ts` 재사용): 1단계 → 다른 접속자에게 `levelUp{level, levelsGained: 1}`, 응답 끝에 같은 공지 이벤트(응답 순서 `progress:trained → character:stats → chat:notice`), 여러 단계 → `levelsGained: n`, 초인 승급(`prestige: 'caretaker'`) → `prestige` 공지, 무적 전환(`prestige: 'invincible'`, `levelsGained: 0`) → 공지 0(OQ1), 거부·해제 동반 거부 → 공지 0, `announce` 미주입이면 응답이 지금과 같은 두 이벤트.
-  - [ ] T8.4 — Add optional announce to the train handler and wire it in command deps
+  - [x] T8.4 — Add optional announce to the train handler and wire it in command deps
     - `train.ts`: `TrainHandlerDeps.announce?: (event: ChatNoticeEvent, excludeCharacterId: string) => void`. 성공 확정 뒤 `prestige === 'caretaker'`면 `prestigeNotice`, 아니면 `levelsGained >= 1`이면 `levelUpNotice`, 그 밖 없음. 공지가 있고 `announce`가 있으면 `announce(notice, actor.characterId)`를 부르고 응답 배열 끝에 공지를 붙인다("스펙과 다르게 정한 점" 3). 헤더 주석에 한 문단.
     - `commandRegistryDeps.ts`: `train: wiring.trainDeps` 줄을 `train: { ...wiring.trainDeps, announce: createWorldAnnouncer(wiring.castDeps) }`로(import 한 줄).
     - 허용 목록(사유: D15 감싸기로 참조 동일성 단언이 필드 단언으로 바뀜): `ws/commandRegistryDeps.test.ts`의 `expect(deps?.train).toBe(wiring.trainDeps)` 한 줄을 `trainDeps` 필드가 같은 참조이고 `announce`가 함수인지 보는 단언으로 바꾼다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test`가 exit 0이고 T8.1·T8.3의 새 케이스가 통과한다
-  - [ ] 기존 수련 테스트 무변경 — `git diff --exit-code --name-only "$BASE" -- packages/server/src/ws/handlers/train.test.ts packages/server/src/ws/trainUpDmgLiveWorld.integration.test.ts packages/server/src/progression`이 exit 0이고 출력이 없다
-  - [ ] `git diff -U0 "$BASE" -- packages/server/src/ws/commandRegistryDeps.test.ts | grep -cE '^-[^-]'`이 `1`을 출력한다
-  - [ ] 줄 수 기준 `commandRegistryDeps.ts` ≤ B + 4, `train.ts` < 800, 새 파일은 각각 400줄 미만이다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령(`plugin.ts` 포함)이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter server test`가 exit 0이고 T8.1·T8.3의 새 케이스가 통과한다
+  - [x] 기존 수련 테스트 무변경 — `git diff --exit-code --name-only "$BASE" -- packages/server/src/ws/handlers/train.test.ts packages/server/src/ws/trainUpDmgLiveWorld.integration.test.ts packages/server/src/progression`이 exit 0이고 출력이 없다
+  - [x] `git diff -U0 "$BASE" -- packages/server/src/ws/commandRegistryDeps.test.ts | grep -cE '^-[^-]'`이 `1`을 출력한다
+  - [x] 줄 수 기준 `commandRegistryDeps.ts` ≤ B + 4, `train.ts` < 800, 새 파일은 각각 400줄 미만이다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 공통 지침의 동결 파일 diff 0 명령(`plugin.ts` 포함)이 exit 0이고 출력이 없다
+- **Done**: 756556d1c4b0f5c2d648f7d43e8748dc04839b1d
 - **Commit**: `feat(server): 전 서버 공지 송신과 수련 레벨·초인 공지를 더한다`
   ```
   라이브 접속자 전원에게 수신자 단위로 격리해 공지를 보내는 모듈을 두고,

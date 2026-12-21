@@ -1,5 +1,8 @@
-import type { Character, ServerEvent } from 'shared'
+import type { Character, RoomNode, ServerEvent } from 'shared'
+import { hasFlag } from '../world/door.js'
 import type { LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
+import { RSUVIV } from '../world/moveGates.js'
+import { isInvisibleTo, type ResolveActorFlags } from '../world/occupantVisibility.js'
 import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 import { isolateCall, safeLogError, type SafeLogError } from './isolate.js'
 
@@ -101,4 +104,72 @@ export function createWorldAnnouncer(
       })
     })
   }
+}
+
+/** 사망 공지 처치자 입력 — 몬스터는 이름 그대로, 플레이어는 id로 받아 수신자별로 가린다(D19). null이면 자기 사망. */
+export type DeathNoticeKiller =
+  | { readonly kind: 'creature'; readonly name: string }
+  | { readonly kind: 'player'; readonly characterId: string }
+  | null
+
+/**
+ * 사망 공지 의존 — 통지기 deps의 `liveRegistry.list`는 선택이라(OQ4) 여기서도 선택으로 받는다. 플레이어 처치자
+ * 이름 해석·가림 판정용 해석기를 함께 받는다.
+ */
+export interface DeathNoticeDeps {
+  readonly liveRegistry: Partial<Pick<LiveCharacterRegistry, 'list'>>
+  readonly sendToCharacter: (characterId: string, event: ServerEvent) => void
+  readonly resolveCharacterName: (characterId: string) => string | undefined
+  readonly resolveActorFlags: ResolveActorFlags
+  readonly logError: SafeLogError
+}
+
+/** 사망 공지 입력 — 사망자 이름(가리지 않는다), 사망한 방, 처치자. */
+export interface DeathNoticeInput {
+  readonly deadName: string
+  readonly room: Pick<RoomNode, 'flags'>
+  readonly killer: DeathNoticeKiller
+}
+
+/** 플레이어 처치자를 수신자 기준으로 가린다. 판정 예외·이름 미해석이면 가린다(name null). */
+function playerKillerFor(
+  deps: DeathNoticeDeps,
+  killerId: string,
+  recipientId: string,
+): DiedNoticeKiller {
+  try {
+    const hidden = isInvisibleTo(
+      deps.resolveActorFlags(killerId),
+      deps.resolveActorFlags(recipientId),
+      killerId,
+      recipientId,
+    )
+    return { kind: 'player', name: hidden ? null : (deps.resolveCharacterName(killerId) ?? null) }
+  } catch {
+    return { kind: 'player', name: null }
+  }
+}
+
+/**
+ * 플레이어 사망 공지(스펙 §3.5, D14·D19) — 라이브 접속자 전원(사망자·잡담듣기 거부 포함, 원본 `broadcast_all`)에게
+ * 보낸다. 사망한 방이 대련장(RSUVIV)이거나 `liveRegistry.list`가 없으면 아무것도 하지 않는다. 플레이어 처치자
+ * 이름은 수신자별 `isInvisibleTo`로 가린다(원본 `%1m`). 순회 전 예외(목록 조회)는 호출자의 격리 단계가 받는다.
+ */
+export function sendDeathNotice(deps: DeathNoticeDeps, input: DeathNoticeInput): void {
+  if (hasFlag(input.room.flags, RSUVIV)) return
+  const registry = deps.liveRegistry
+  const list = registry.list
+  if (list === undefined) return
+  const fanOut: WorldNoticeDeps = {
+    liveRegistry: { list: () => list.call(registry) },
+    sendToCharacter: deps.sendToCharacter,
+    logError: deps.logError,
+  }
+  const { deadName, killer } = input
+  const build: BuildWorldNotice =
+    killer?.kind === 'player'
+      ? (recipientId) =>
+          diedNotice(deadName, playerKillerFor(deps, killer.characterId, recipientId))
+      : () => diedNotice(deadName, killer)
+  broadcastWorldNotice(fanOut, build, { refuseNoBroadcast: false })
 }

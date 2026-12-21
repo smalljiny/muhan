@@ -24,6 +24,7 @@ import { makeObjectInstance } from '../items/objectFixtures.testutil.js'
 import { floorInstanceIdOf } from '../items/toFloorItem.js'
 import { ARMOR, SHARP, WIELD_SLOT } from '../items/taxonomy.js'
 import { F_ISSET, OPERM2, OTEMPP } from '../world/hexFlags.js'
+import { skipWorldNotices } from './worldNotice.testutil.js'
 
 /**
  * 플레이어 사망 장비 처리 — health-pulse(DoT) 프로덕션 조립 통합 테스트(#226, 스펙 §3.1~§3.3).
@@ -99,6 +100,7 @@ describe('사망 장비 처리 — health-pulse DoT 프로덕션 조립(#226)', 
     h.clearSent()
     combatRngScript.load([POISON_ROLL])
     h.runHealthPulse()
+    skipWorldNotices(h.send)
     expect(combatRngScript.remaining()).toBe(0)
     expect(h.logger.error).not.toHaveBeenCalled()
 

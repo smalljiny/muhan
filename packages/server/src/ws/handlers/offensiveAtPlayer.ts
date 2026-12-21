@@ -253,10 +253,11 @@ function finishKilled(
   } catch (err) {
     logError({ err, casterId, step: 'caster-writeback' }, '주문 PvP 처치 갈래 시전자 되쓰기 실패')
   }
+  const deathAt = { state: death.dead, room: death.room, now: death.now }
   const afterResponse = (): void =>
     notifyPlayerDeath(
       { ...deps.pvp, firePlayerDeath: (d, r, n) => deps.firePvpDeath(d, r, n, casterId) },
-      { characterId: victimRef.characterId, state: death.dead, room: death.room, now: death.now },
+      { characterId: victimRef.characterId, ...deathAt, killerId: casterId },
       logError,
       'pvp',
     )

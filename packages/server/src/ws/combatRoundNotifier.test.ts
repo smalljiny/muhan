@@ -15,6 +15,7 @@ import {
   reviveRoom,
   setup,
 } from './combatRoundNotifier.testutil.js'
+import { skipWorldNotices } from './worldNotice.testutil.js'
 
 /**
  * 라운드 통지기 — 보고서 하나를 받아 스펙 §3.4 1~5단계 순서로 되쓰기와 전송을 수행한다.
@@ -362,6 +363,7 @@ describe('createCombatRoundNotifier', () => {
       h.combatRegistry.register(makeState('t1', 200, 40))
 
       createCombatRoundNotifier(h.deps)(makeReport(from, { playerDeaths: ['t1'] }))
+      skipWorldNotices(h.sent)
 
       expect(h.order()).toEqual([
         'combat:round>t1',
@@ -401,6 +403,7 @@ describe('createCombatRoundNotifier', () => {
       expect(h.order()).toEqual([
         'combat:round>t1',
         'character:stats>t1',
+        'chat:notice>t1',
         'world:room>t1',
         'inventory:snapshot>t1',
         'world:room>r1',
@@ -431,6 +434,8 @@ describe('createCombatRoundNotifier', () => {
         'combat:round>c1',
         'character:stats>t1',
         'world:room>c1',
+        'chat:notice>t1',
+        'chat:notice>c1',
         'world:presence>c1',
         'world:room>t1',
         'inventory:snapshot>t1',
@@ -459,6 +464,8 @@ describe('createCombatRoundNotifier', () => {
         'world:room>t1',
         'inventory:snapshot>t1',
         'world:room>o1',
+        'chat:notice>t1',
+        'chat:notice>x1',
         'world:presence>o1',
         'world:presence>t1',
         'world:room>x1',
@@ -516,6 +523,8 @@ describe('createCombatRoundNotifier', () => {
       const afterT1Revival = h.order().slice(h.order().indexOf('world:room>t1') + 1)
       expect(afterT1Revival).toEqual([
         'world:room>o1',
+        'chat:notice>t1',
+        'chat:notice>x1',
         'world:presence>o1',
         'world:presence>t1',
         'world:room>x1',
@@ -544,6 +553,7 @@ describe('createCombatRoundNotifier', () => {
       h.combatRegistry.register(makeState('t1', 200, 40))
 
       createCombatRoundNotifier(h.deps)(makeReport(fightRoom('o1'), { playerDeaths: ['t1'] }))
+      skipWorldNotices(h.sent)
 
       expect(h.logger.error).toHaveBeenCalledWith(
         expect.objectContaining({ characterId: 't1', roomId: DEFAULT_REVIVE_ROOM }),
@@ -626,6 +636,8 @@ describe('createCombatRoundNotifier', () => {
         'combat:round>t1',
         'combat:round>c1',
         'character:stats>t1',
+        'chat:notice>t1',
+        'chat:notice>c1',
         'world:presence>c1',
         'world:presence>r1',
         'world:room>t1',

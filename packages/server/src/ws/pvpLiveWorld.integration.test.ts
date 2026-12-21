@@ -27,6 +27,7 @@ import { floorInstanceIdOf } from '../items/toFloorItem.js'
 import { ARMOR, SHARP, WIELD_SLOT } from '../items/taxonomy.js'
 import { RNOKIL } from '../world/moveGates.js'
 import { roomFlags } from '../world/roomFixtures.testutil.js'
+import { skipWorldNotices } from './worldNotice.testutil.js'
 
 /**
  * 근접 공격 PvP 라이브 통합 테스트(pvp-gate-opening 스펙 §3.1·§3.5, D10·D13) — boot 순서 하네스의 프로덕션 조립
@@ -155,6 +156,7 @@ describe('근접 공격 PvP — 프로덕션 조립 경로', () => {
     })
 
     const events = attackB(h, COUNTER_HIT)
+    skipWorldNotices(h.send)
 
     expect(events).toEqual([])
     expect(h.logger.error).not.toHaveBeenCalled()

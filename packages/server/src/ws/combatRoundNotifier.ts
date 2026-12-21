@@ -13,6 +13,7 @@ import { sendRevivalNotice } from './revivalNotice.js'
 import { safeLogError, type SafeLogError } from './isolate.js'
 import type { PresenceBroadcaster } from './presenceBroadcaster.js'
 import type { SendToRoom } from './roomBroadcast.js'
+import { sendDeathNotice } from './worldNotice.js'
 
 /**
  * 라운드 통지기 (스펙 §3.4) — combatTick의 `onRoundResolved` 보고서 하나를 받아 되쓰기와 전송을 한다.
@@ -30,7 +31,8 @@ import type { SendToRoom } from './roomBroadcast.js'
  *   4. 몬스터가 죽었으면 그 방 점유자 전원에게 그 방의 `world:room`(사망 seam이 이미 몬스터를 뺐다).
  *      수신자마다 그 관찰자 기준으로 숨은 점유자를 뺀 뷰다(#247).
  *      수신자는 `sendToRoom` 호출 시점의 점유자 스냅샷이다 — 라운드 비참여 점유자도 받는다(#186).
- *   5. 사망자마다: 출발 방(`report.room`) ≠ 부활 방(라이브 문서 `currentRoom`)이면 출발 방 `exited` →
+ *   5. 사망자마다: 대련장(RSUVIV)이 아니면 라이브 접속자 전원에게 사망 공지(처치자 = 보고서 몬스터, D14) →
+ *      출발 방(`report.room`) ≠ 부활 방(라이브 문서 `currentRoom`)이면 출발 방 `exited` →
  *      부활 방 `entered` presence → 본인에게 부활 방 `world:room`. 같은 방이면 본인 `world:room`만.
  *      이어서 본인에게 최신 라이브 소지품으로 `inventory:snapshot{reason:'death'}` → 사망한 방(출발 방) 점유자 중
  *      사망자를 뺀 전원에게 그 방의 관찰자별 `world:room`(#226 — 장비 낙하 바닥 변화, `ws/deathDropNotice.ts`).
@@ -59,8 +61,9 @@ import type { SendToRoom } from './roomBroadcast.js'
 export type CombatRoundNotifierLogger = Pick<EntryLogger, 'error'>
 
 export interface CombatRoundNotifierDeps extends RoomViewSources {
-  /** 라이브 캐릭터 단일 출처 — 되쓰기 직전·스탯 변환·이동 알림마다 최신 문서를 다시 읽는다. */
-  readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
+  /** 라이브 캐릭터 단일 출처 — 되쓰기·스탯 변환·이동 알림마다 다시 읽는다. `list`가 없으면 사망 공지 생략(OQ4). */
+  readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'> &
+    Partial<Pick<LiveCharacterRegistry, 'list'>>
   /** 라이브 전투상태 — 라운드 끝 hp·mp(상태 변경자 판정·되쓰기 값)의 출처. */
   readonly combatRegistry: Pick<CombatRegistry, 'get'>
   readonly markCharacterDirty: MarkCharacterDirty
@@ -176,6 +179,20 @@ function revivalStep(ctx: RoundContext, characterId: string, from: RoomNode): vo
   )
 }
 
+/** (5 앞) 사망 공지 — 사망자 이름은 다시 읽은 라이브 문서에서, 처치자는 보고서 몬스터다. */
+function deathNoticeStep(ctx: RoundContext, characterId: string, report: CombatRoundReport): void {
+  const live = readLive(ctx, characterId, 'death-notice')
+  if (live === undefined) return
+  sendDeathNotice(
+    { ...ctx.deps, logError: ctx.logError },
+    {
+      deadName: live.character.name,
+      room: report.room,
+      killer: { kind: 'creature', name: report.creature.name },
+    },
+  )
+}
+
 /** (5') 사망자 본인 death 스냅샷 — 다시 읽은 최신 라이브 소지품. 엔트리가 없으면 dedupe 로그만 남긴다. */
 function deathInventoryStep(ctx: RoundContext, characterId: string): void {
   const live = readLive(ctx, characterId, 'death-inventory')
@@ -203,6 +220,7 @@ function notifyRound(ctx: RoundContext, report: CombatRoundReport): void {
   }
   if (report.monsterDied) sendRoomViews(ctx, report.room)
   for (const id of report.playerDeaths) {
+    isolate(ctx, id, 'death-notice', () => deathNoticeStep(ctx, id, report))
     isolate(ctx, id, 'revival', () => revivalStep(ctx, id, report.room))
     isolate(ctx, id, 'death-inventory', () => deathInventoryStep(ctx, id))
     isolate(ctx, id, 'death-room-view', () => sendDeathRoomView(deps, report.room, id))

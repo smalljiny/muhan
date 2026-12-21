@@ -124,9 +124,10 @@ export function executePlayerAttack(
   state.nextAttackAt += result.cooldownIncrement
   pushAttackerDeathEvents(deps, attack, attacked, logError)
   const death = recorded
+  const deathAt = { state: death.dead, room: death.room, now: death.now }
   notifyPlayerDeath(
     { ...deps.pvp, firePlayerDeath: (d, r, n) => deps.firePvpDeath(d, r, n, attackerId) },
-    { characterId: victimId, state: death.dead, room: death.room, now: death.now },
+    { characterId: victimId, ...deathAt, killerId: attackerId },
     logError,
     'pvp',
   )

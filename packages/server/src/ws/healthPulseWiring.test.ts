@@ -27,6 +27,7 @@ import {
   INITIAL_HEAL_INTERVAL_SEC,
   type HealthPulseWiringDeps,
 } from './healthPulseWiring.js'
+import { skipWorldNotices } from './worldNotice.testutil.js'
 
 /**
  * 플레이어별 health-pulse 라이브 처리기(스펙 §3.3). 라이브·전투 레지스트리와 사망 seam은 실물을 쓰고,
@@ -333,6 +334,7 @@ describe('createHealthPulseHandler', () => {
 
     h.runAt(ENTER)
     h.runAt(FIRST_DUE)
+    skipWorldNotices(h.sent)
 
     expect(h.firePlayerDeath).toHaveBeenCalledTimes(1)
     const revived = h.liveDoc(P)
@@ -476,6 +478,7 @@ describe('createHealthPulseHandler', () => {
 
       h.runAt(ENTER)
       h.runAt(FIRST_DUE)
+      skipWorldNotices(h.sent)
 
       expect(h.order()).toEqual([
         'world:room>' + P,
@@ -504,6 +507,7 @@ describe('createHealthPulseHandler', () => {
 
       h.runAt(ENTER)
       h.runAt(FIRST_DUE)
+      skipWorldNotices(h.sent)
 
       expect(h.firePlayerDeath).toHaveBeenCalledTimes(1)
       const roomViews = h.sent.filter(({ event }) => event.type === 'world:room')
@@ -526,6 +530,7 @@ describe('createHealthPulseHandler', () => {
 
       h.runAt(ENTER)
       h.runAt(FIRST_DUE)
+      skipWorldNotices(h.sent)
 
       expect(h.order()).toEqual(['world:room>' + P, 'world:room>o1', 'character:stats>' + P])
       expect(h.logger.error).toHaveBeenCalledWith(

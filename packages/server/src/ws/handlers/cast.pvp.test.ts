@@ -11,6 +11,7 @@ import { castCommand } from '../castFixtures.testutil.js'
 import { WALL_NOW, castSetupFor, type CastHarness, type CastSetupOptions } from './cast.testutil.js'
 import { createCastHandler } from './cast.js'
 import { MAGE_COOLDOWN, OSP, SPELL_NAME, caster as baseCaster } from './castHandler.testutil.js'
+import { skipWorldNotices } from '../worldNotice.testutil.js'
 
 // 하네스가 `composeCharacterFlags` 호출 계수를 초기화하므로 cast.test.ts와 같은 부분 mock(실 구현 위임)을 둔다.
 vi.mock('../../character/flags.js', async (importOriginal) => {
@@ -306,6 +307,7 @@ describe('사람 대상 처치 — 지연 사망과 push 순서(D11)', () => {
     const h = killSetup()
 
     run(h.handler, castAtVictim())
+    skipWorldNotices(h.sendToCharacter)
 
     const toCaster = receivedBy(h.sendToCharacter, CASTER)
     expect(toCaster.map((e) => e.type)).toEqual([
@@ -341,6 +343,7 @@ describe('사람 대상 처치 — 지연 사망과 push 순서(D11)', () => {
     const h = killSetup()
 
     run(h.handler, castAtVictim())
+    skipWorldNotices(h.sendToCharacter)
 
     const toVictim = receivedBy(h.sendToCharacter, VICTIM)
     expect(toVictim.map((e) => e.type)).toEqual([
@@ -357,6 +360,7 @@ describe('사람 대상 처치 — 지연 사망과 push 순서(D11)', () => {
     const h = killSetup()
 
     run(h.handler, castAtVictim())
+    skipWorldNotices(h.sendToCharacter)
 
     const toObserver = receivedBy(h.sendToCharacter, OBSERVER)
     expect(toObserver.map((e) => e.type)).toEqual([
@@ -392,6 +396,7 @@ describe('사람 대상 처치 — 지연 사망과 push 순서(D11)', () => {
     })
 
     expect(() => h.handler(castAtVictim(), actor)).not.toThrow()
+    skipWorldNotices(h.sendToCharacter)
 
     expect(h.liveRegistry.get(VICTIM)?.character.currentRoom).toBe(REVIVE_ROOM_ID)
     expect(receivedBy(h.sendToCharacter, VICTIM).map((e) => e.type)).toEqual([

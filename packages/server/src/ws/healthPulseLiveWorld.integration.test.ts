@@ -201,6 +201,7 @@ describe('health-pulse — 프로덕션 조립 경로', () => {
     expect(F_ISSET(h.state(P).flags, PDISEA)).toBe(false)
     // pulse 사망 순서: 부활 방 world:room → death 스냅샷(#226) → 부활 문서 stats(부활 알림 → stats 보존).
     expect(h.eventsFor(P).map((e) => e.type)).toEqual([
+      'chat:notice',
       'world:room',
       'inventory:snapshot',
       'character:stats',
