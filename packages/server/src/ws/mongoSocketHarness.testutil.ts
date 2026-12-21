@@ -8,6 +8,7 @@ import { CharacterRepository } from '../repo/characterRepository.js'
 import { BankRepository } from '../repo/bankRepository.js'
 import { MailRepository } from '../repo/mailRepository.js'
 import type { MailStore } from '../mail/mailStore.js'
+import type { BoardStore } from '../board/boardStore.js'
 import { WorldRepository } from '../repo/worldRepository.js'
 import { ObjectRepository, type ObjectRepositoryLogger } from '../repo/objectRepository.js'
 import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
@@ -115,6 +116,7 @@ export function buildMongoSocketApp(
   logger: LiveWorldLogger,
   bank?: MongoSocketBankOptions,
   mail?: { readonly store: MailStore },
+  board?: { readonly store: BoardStore },
 ): MongoSocketApp {
   const worldGraph = new Map<number, RoomNode>(rooms.map((room) => [room.roomId, room]))
   const clock = new FakeClock()
@@ -149,6 +151,7 @@ export function buildMongoSocketApp(
     onRoomLeft: worldRuntime.onRoomLeft,
     logger,
     ...(mail === undefined ? {} : { mailStore: mail.store }),
+    ...(board === undefined ? {} : { boardStore: board.store }),
   }
 
   const sessionAuth = new InMemorySessionAuthAdapter({

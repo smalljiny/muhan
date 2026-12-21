@@ -251,11 +251,11 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 5: 게시판 명령 핸들러와 직렬 레인
+### [x] Story 5: 게시판 명령 핸들러와 직렬 레인
 - **Type**: tdd
 - **Goal**: `ws/handlers/board.ts`·`ws/boardDeps.ts`가 다섯 명령을 라우터 동기 계약으로 처리하고, 저장소 단계는 캐릭터별 직렬 레인에서 돌려 `sendToCharacter`로 답하며, 관찰자 통지를 원본 위치에서 보낸다(G2, D5·D7, 스펙 §3.3).
 - **Tasks**:
-  - [ ] T5.1 — Write failing handler tests with fake deps
+  - [x] T5.1 — Write failing handler tests with fake deps
     - 새 `ws/handlers/board.testutil.ts`(< 200): 방·라이브·메모리 저장소·기록 송신기·즉시 레인 조립. `mail.testutil.ts`는 import만 하고 바꾸지 않는다.
     - 새 `ws/handlers/board.test.ts`(< 400):
       - `board:compose`: 저장소 없이 동기로 답한다 — 게시판 없음 `noBoard`(관찰자 통지 없음), 있으면 관찰자 `board:observed{write}` 뒤 type 검사, 통과 시 `board:composing` 반환.
@@ -267,15 +267,16 @@ Story 순서의 근거:
       - 레인: 레인이 바쁘면 동기 단계째 대기열에 넣고 차례에 다시 판정한다. 차례에 라이브가 없으면 아무것도 하지 않는다. 대기열이 차면 `BOARD_TEXT.busy`를 동기로 돌려준다.
       - 저장소 오류: `error{internal}` + error 로그. 로그 필드에 `title`·`lines`가 없다.
       - 모든 거부는 `error{rule_rejected}`이고 명령 `id`를 반향한다.
-  - [ ] T5.2 — Implement boardDeps.ts and the board handler
+  - [x] T5.2 — Implement boardDeps.ts and the board handler
     - 새 `ws/boardDeps.ts`(< 70): `mailDeps.ts` 관례. `BoardHandlerDeps = Pick<CastHandlerDeps, 'liveRegistry' | 'resolveRoom' | 'resolveActorFlags' | 'resolveCharacterName' | 'sendToRoom' | 'sendToCharacter' | 'logger'> & {store, lane, nowDate}`. `assembleBoardDeps(castDeps, store)`는 저장소가 없으면 `undefined`. 레인은 `createBankLane`을 재사용하되 인스턴스를 따로 둔다.
     - 새 `ws/handlers/board.ts`(< 300): `ws/handlers/mail.ts`의 prepare → settle → submit 구조. 목록 경로는 `startBoardListing(deps, scene, item, commandId)`로 따로 내보내 Story 7의 `봐` 분기가 재사용한다(동기 거부는 반환값, 레인에 넣으면 빈 배열 `[]`).
 - **허용 목록**: 없음.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/board`가 exit 0이다.
-  - [ ] `grep -nE "lines|title" packages/server/src/ws/handlers/board.ts | grep -E "logger|safeLogError"`가 exit 1이고 출력이 없다(본문 로그 금지).
-  - [ ] `pnpm --filter server exec tsc --noEmit`이 exit 0이다.
-  - [ ] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/board`가 exit 0이다.
+  - [x] `grep -nE "lines|title" packages/server/src/ws/handlers/board.ts | grep -E "logger|safeLogError"`가 exit 1이고 출력이 없다(본문 로그 금지).
+  - [x] `pnpm --filter server exec tsc --noEmit`이 exit 0이다.
+  - [x] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+- **Done**: 577005d27d5ec6b9c258663df7f5eb9d9055a0b0
 - **Commit**: `feat(server): 게시판 명령 핸들러와 직렬 레인을 더한다`
   ```
   게시판 목록·쓰기 시작·확정·읽기·글삭제를 처리한다. 쓰기 시작은
@@ -304,7 +305,7 @@ Story 순서의 근거:
     - 새 `ws/boardLiveWorld.integration.test.ts`(< 400, 실 소켓·실 Mongo, `mailLiveWorld.integration.test.ts` 모양). 두 방(같은 type 100 게시판, 서로 다른 방)과 캐릭터 A(비-DM)·B(비-DM)·D(DM, class 12):
       - A `board:compose` → `board:composing`, 같은 방 B에 `board:observed{write}`. A `board:post{title, lines}` → `board:posted`, `boardPosts`에 번호 2 문서가 바로 있다(SaveEngine flush 전).
       - B `board:read{2}` → `board:article`(`readnum` 0), DB `readnum` 1, A에게 `board:observed{read}`. A 자기 글 읽기 → 조회수 불변.
-      - B `board:delete{2}` → `noPermission`. A `board:delete{2}` → `board:deleted{restored:false}`. B `board:list` → 2번 없음. D `board:list` → 2번 행 `readnum` −2. D `board:delete{2}` → `{restored:true}`.
+      - B `board:delete{2}` → `noPermission`. A `board:delete{2}` → `board:deleted{restored:false}`. B `board:list` → 2번 없음. D `board:list` → 2번 행 `readnum` −1(조회 1의 부호 반전, board.c:445 — 구현 중 정정). D `board:delete{2}` → `{restored:true}`.
       - 다른 방의 같은 type 게시판에서 `board:list`가 같은 글을 보여 준다.
       - `board:post` 제목 41바이트 → `bad_payload`(스키마). 저장소를 주지 않은 앱에서 `board:list` → `unknown_type`.
 - **허용 목록**: `packages/server/src/ws/mongoSocketHarness.testutil.ts`(선택 인자 `board`와 묶음 spread 1줄 추가, 기존 줄 무변경).

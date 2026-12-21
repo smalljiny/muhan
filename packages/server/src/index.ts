@@ -11,6 +11,7 @@ import { AccountRepository } from './repo/accountRepository.js'
 import { BankRepository } from './repo/bankRepository.js'
 import { WorldRepository } from './repo/worldRepository.js'
 import { MailRepository } from './repo/mailRepository.js'
+import { BoardRepository } from './repo/boardRepository.js'
 import { createMailStore } from './mail/mailStore.js'
 import { SaveEngine } from './save/saveEngine.js'
 import type { SaveLogger } from './save/logger.js'
@@ -61,7 +62,9 @@ async function boot(): Promise<void> {
   const bank = new BankRepository(conn.db, objects)
   const world = new WorldRepository(conn.db)
   const mails = new MailRepository(conn.db)
+  const boards = new BoardRepository(conn.db)
   await Promise.all([objects.init(), characters.init(), accounts.init(), bank.init(), mails.init()])
+  await boards.init()
 
   // 기준 방 번들을 인메모리 그래프로 로드한다(부팅 스코프에 보관). 템플릿·리스폰은 E4 범위.
   // 부활 방(1008)이 없으면 throw해 boot().catch fail-fast로 부팅을 중단한다(D9).
@@ -187,6 +190,8 @@ async function boot(): Promise<void> {
     bindRoomChanged: (handler) => roomChangedBinding.bind(handler),
     // 우편 저장소 — 편지 컬렉션과 받는 사람 이름 조회(캐릭터 저장소)를 한 묶음으로 싣는다(post-office-mail D8).
     mailStore: createMailStore(mails, characters),
+    // 게시판 저장소 — 게시물 컬렉션과 번호 카운터를 그대로 싣는다(room-bulletin-boards D11).
+    boardStore: boards,
     logger: {
       warn: (context, message) => app.log.warn(context, message),
       error: (context, message) => app.log.error(context, message),

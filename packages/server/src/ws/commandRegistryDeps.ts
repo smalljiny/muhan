@@ -15,6 +15,7 @@ import { assemblePrepareDeps, assemblePushDeps, assembleRecallDeps } from './mov
 import { assembleQuitDeps, assembleSaveDeps } from './accountCommandDeps.js'
 import { assembleSelfBuffDeps } from './selfBuffDeps.js'
 import { assembleMailDeps } from './mailDeps.js'
+import { assembleBoardDeps } from './boardDeps.js'
 import { createWorldAnnouncer } from './worldNotice.js'
 
 /** 명령 deps 조립이 읽는 라이브 월드 묶음 필드. */
@@ -39,6 +40,7 @@ export type CommandDepsWiring = Pick<
   | 'resolveRoomById'
   | 'objectTemplates'
   | 'mailStore'
+  | 'boardStore'
 >
 
 /**
@@ -65,6 +67,8 @@ export function buildGameCommandDeps(
       ? undefined
       : { chat: { resolveSpeakerName: liveWorld.resolveCharacterName } }
   }
+  // 게시판 묶음은 한 번만 만든다 — 직렬 레인 인스턴스를 명령 경로와 `봐` 분기가 나눈다(room-bulletin-boards D11).
+  const board = assembleBoardDeps(wiring.castDeps, wiring.boardStore)
   // 채팅 은신 해제(#247)는 다른 해제 지점과 같은 헬퍼 참조다(#3). 이름 출처가 없어 발화가 미전달이어도
   // say·yell·소셜의 해제는 일어나야 하므로 이름 리졸버 유무와 무관하게 싣는다.
   return {
@@ -114,5 +118,6 @@ export function buildGameCommandDeps(
     quit: assembleQuitDeps(wiring.moveDeps, wiring.attackDeps),
     save: assembleSaveDeps(wiring.moveDeps, wiring.attackDeps),
     mail: assembleMailDeps(wiring.castDeps, wiring.mailStore),
+    board,
   }
 }
