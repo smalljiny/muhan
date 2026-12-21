@@ -6,7 +6,7 @@
 
 - **범위**: 위 아홉 동사. 건강·점수·정보는 새 와이어가 필요해 #349로 뗐고 그때까지 passthrough다.
 - **클라이언트만 바뀐다**: 아홉 동사의 와이어 명령과 서버 판정은 이미 있고 행동 막대·방 패널·주문 폼 버튼이 쓰고 있다. shared·server·`PROTOCOL_VERSION`은 바뀌지 않는다. 클라이언트만 배포해도 동작하고 되돌림도 클라이언트만이다.
-- **해석 흐름 위치**: `interpretCommandLine`의 판정 순서(반복 `!` → 말하기 → 감정표현 → 줄임말 → 채팅 → `HANDLERS`)는 그대로이고, 아홉 동사는 `HANDLERS` 조회 단계에서만 걸린다. `HANDLERS`에서 `['kick', …]` 행 바로 뒤에 `move`·`attack`·`cast`·`study`·`train`·`flee`·`hide`·`up_dmg`·`inventory` 순서로 있다.
+- **해석 흐름 위치**: `interpretCommandLine`의 판정 순서(반복 `!` → 말하기 → 감정표현 → 줄임말 → 채팅 → `HANDLERS`)는 그대로이고, 아홉 동사는 `HANDLERS` 조회 단계에서만 걸린다. 말하기 단계는 `say` 갈래(`interpretSayCommand`)로 간다(§말하기). `HANDLERS`에서 `['kick', …]` 행 바로 뒤에 `move`·`attack`·`cast`·`study`·`train`·`flee`·`hide`·`up_dmg`·`inventory` 순서로 있다.
 - **모듈**: `move`는 이동 확장과 같은 계열이라 `interpretMovementCommand.ts`(`normalizeMove`)에, 나머지 여덟은 `interpretCoreVerbCommand.ts`(`CORE_VERB_LOCAL_REJECT`)에 있다.
 - **결과 표시**: 연마 성공 이벤트 `progress:studied`는 `describeTeachEvent`가 원문 첫 문장으로 그린다(아래 §원본과의 차이).
 
@@ -84,6 +84,32 @@
 - **연마 성공 둘째 문장 생략**: `progress:studied`는 원문 첫 문장(`magic1.c:330`, `%s` = 주문 이름, `\n` 조각은 공백 하나로 잇기)만 그린다 — `당신은 <주문>의 내용을 알아내고 연마하기 시작합니다. 연마를 해 나감에 따라 몸안에서 이상한 기운이 퍼져 나가는 것이 느껴집니다. 이야야~~~~~얍 그 기운이 안정되면서 완전히 당신의 것이 되었습니다.` 둘째 문장(`:332`)은 비법서 이름이 필요한데 이벤트는 `consumedObjectId`만 싣고, 이름을 실으려면 와이어를 바꿔야 해 그리지 않는다.
 - **서버 문구**: 서버 공격 미해석 문구 등 서버 판정 문구는 이 토픽이 바꾸지 않는다.
 
+## 말하기
+
+입력란 줄 가운데 말하기 줄과 `말`·`"`·`'` 동사 줄은 `SayInput`과 같은 방 말하기 와이어 `chat:message{channel:'say', text}`로 보낸다. 서버의 빈 본문·침묵·은신 해제 판정은 그대로 탄다. 원본은 `command1.c:516-520`(끝 글자 판정)·`command2.c:650-666`(`say` 본문·빈 본문)·`global.c:254-256`(명령표)이다.
+
+| 줄 | 예 | 결과 |
+|---|---|---|
+| 말하기 줄(끝 글자 공백·`.`·`!`·`?`) | `안녕하세요.`, `북.`, `웃어.`, `안녕 ` | 본문 = 줄 전체를 trim한 값(끝 글자 포함) |
+| `말`·`"`·`'` 동사 줄 | `안녕 말`, `반가워 '` | 본문 = 동사 앞 원문(`chatHeadOf`) |
+| `!`로 시작하는 줄 | `!안녕.` | passthrough 그대로 |
+| 앞머리 `"`·`say` 항목이 아닌 동사 | `"안녕`, `말해` | passthrough 그대로 |
+
+- **판정**: 토크나이저가 말하기 줄에 동사 `말`을 붙이고 `resolveVerbEntry`가 `말`·`"`·`'`를 정확 일치로 `say` 항목에 푼다. 진입점은 `say` 항목이면 `isSpeech(line)`로 본문을 고른다. 판정 순서에서 감정표현·채팅보다 앞이라 명령 동사로 끝나는 말하기 줄(`북.`·`쥐 공격 `·`안녕 잡담 `)도 말하기다. 탭은 동사 분리 공백이 아니라 `안녕\t말`은 passthrough다.
+- **본문**: 소문자화 전 원문이다(원본 `fullstr`, `command1.c:460`).
+- **로컬 거부**: trim 뒤 본문이 비면(`말`·`"`·` 말`·공백만인 줄) `뭘 말하고 싶으세요?`(`CHAT_LOCAL_REJECT.sayEmpty`, `command2.c:664`), `chat:message.text` 스키마 상한(512)을 넘으면 `너무 깁니다.`로 송신 없이 거부한다. 상한은 shared 스키마로 판정한다 — zod `max`는 UTF-16 길이가 넘으면 코드 포인트로 다시 세므로 서로게이트 쌍 본문은 코드 포인트 512까지 통과한다.
+- **줄임말**: 대기열·줄임말 순서는 그대로다. 줄임말 이름은 토크나이저 동사와 비교하므로 이름이 `말`인 줄임말은 말하기 줄을 가로챈다(`alias.c:107`). 줄임말 조각의 말하기 줄은 방 말하기로 나가고, 사용자 줄은 `;`로 나누지 않는다(`안녕;북.`은 말하기 하나, `alias.c:112-123`).
+- **composer**: 편지 작성 중에는 입력란 줄을 composer가 가져가므로 `안녕.`·`.`도 편지 줄·끝 표시다.
+- **`SayInput`**: 남는다. 끝 글자 판정·줄임말 없이 초안 전체를 말하는 직송 경로이고, 같은 초안이면 입력란과 같은 프레임을 보낸다.
+
+원본과의 차이:
+
+- **공백만 남는 본문**: 원본은 `  말`·` `에서 공백 한 칸을 말한다(`command2.c:651,655`). 포트 서버가 빈 본문으로 거부하므로 입력란이 같은 문구로 로컬 거부한다.
+- **앞뒤 공백**: 원본은 끝 공백까지 본문에 넣지만 포트는 trim해서 보낸다. 서버도 trim하므로 보이는 결과는 같다.
+- **상한**: 원본은 `fullstr` 255바이트에서 조용히 자르고, 포트는 와이어 상한을 넘으면 자르지 않고 거부한다.
+- **화자 확인 문구**: 원본 `당신은 "<본문>"라고 말합니다.`·`예. 좋습니다.`는 `chat:said`의 `[말]` 로그 행으로 보인다(`SayInput` 경로와 같다).
+- **composer 열리기 전 틈**: 포트 composer는 서버의 쓰기 허락 이벤트로 열리므로 그 사이에 친 `.`·`안녕.`은 말하기로 나간다. composer 흐름의 문제라 여기서 다루지 않는다.
+
 ## 줄임말 대기열과의 관계
 
 새 동사도 다른 동사처럼 입력란 → `useCommandQueue` → `runCommandLine` → `interpretCommandLine`을 탄다. 대기열·줄임말 해석은 바뀌지 않는다.
@@ -109,7 +135,6 @@
 | #37 E7 — family-marriage-follow | `family`·`out_family`·`fm_out`·`family_talk`·`family_who`·`family_member`·`family_news`·`list_family`·`boss_family`(패거리 계열·가입허가), `call_war`(선전포고), `marriage`(결혼), `divorce`(이혼), `invite`(초대), `m_send`(사랑말), `follow`(따라), `lose`(내보내), `group`(그룹·무리), `gtalk`(그룹말·무리말·=) |
 | #349 건강·점수·정보 | `health`(건강·점수), `info`(정보) — 새 와이어(`info:query` action 확장)가 필요하다 |
 | #350 가·들어가 | `go`(가·들어가) — 원본 `go`(`command6.c:76-`)는 `find_ext` 접두·서수 일치와 별도 문구를 써서 서버 변경이 필요하다 |
-| #351 입력란 말하기 | `say`(`말`·`"` 동사 — 말하기 줄은 진입점에서 passthrough) |
 | DM·빌더 명령 트랙 | `*`로 시작하는 `dm_*` 계열 전부, `notepad`, `list_act`, `list_enm`, `list_charm` |
 
 목록은 병행 토픽이 병합되면 줄어든다(예: post-office-mail이 `post*` 세 handler를 더한다). 진행 대조는 #206에서 한다.
@@ -124,7 +149,7 @@
 - [combat.md](combat.md)·[up-damage.md](up-damage.md) — 공격·도망·잠력격발
 - [info-commands.md](info-commands.md) — `info:query` action 확장 선례(#349)
 - [transport-protocol.md](transport-protocol.md) — 와이어 명령
-- 원본: `legacy/muhan/src/global.c:203-557`, `command1.c:469`, `command2.c:284-360·1193`, `command5.c:36-87·741-835`, `command7.c:19·529`, `command9.c:202`, `magic1.c:23-115·259-342·880-1040`
+- 원본: `legacy/muhan/src/global.c:203-557·254-256`, `command1.c:469·516-520`, `command2.c:284-360·639-685·1193`, `command5.c:36-87·741-835`, `command7.c:19·529`, `command9.c:202`, `magic1.c:23-115·259-342·880-1040`
 
 ## Decisions
 
@@ -145,3 +170,9 @@
 | 줄임말 대기열과의 관계: 새 동사도 입력란 → `useCommandQueue` → `interpretCommandLine`을 타고 대기열·줄임말 해석은 바꾸지 않는다 | 원본은 `alias_cmd`가 `process_cmd`보다 먼저다(`command1.c:469`). 줄임말 조각은 조각마다 100ms 간격으로 나간다 |
 | 와이어·서버 무변경: shared·server·`PROTOCOL_VERSION`을 바꾸지 않는다 | 아홉 동사의 와이어 명령과 서버 판정은 이미 있고 버튼이 쓰고 있다. 클라이언트만 배포·되돌림하면 된다 |
 | 기준 문서: 동사별 매핑·로컬 거부 표·원본과의 차이·남는 passthrough 목록은 이 문서에 두고 `items-equipment.md`에는 모듈 표 행과 링크만 둔다 | `items-equipment.md`는 아이템 중심 문서다. 남는 passthrough 목록은 #206 진행 대조에 쓰이므로 한 곳에 둔다 |
+| 입력란 말하기 와이어: 말하기 줄과 `말`·`"`·`'` 동사 줄은 `SayInput`과 같은 `chat:message{channel:'say', text}`를 보낸다. 새 명령·필드는 없다 | 서버 `chat` 핸들러가 원본 `say` 판정 순서(`command2.c:663-680`)를 이미 구현했다. 같은 프레임이면 두 경로의 결과·로그 표시가 같다 |
+| 말하기 판정 위치: 토크나이저의 끝 글자 판정을 그대로 쓰고 진입점의 말하기 단계를 `say` 갈래로 바꾼다. `HANDLERS`에 `say` 행을 넣지 않는다. 판정 함수 `isSpeech`는 export해 함께 쓴다 | 원본은 동사 분리 전에 끝 글자를 본다(`command1.c:516-520`). 말하기가 감정표현·채팅보다 앞이어야 `웃어.`·`안녕 잡담 `이 말하기가 된다. `HANDLERS` 핸들러는 원문 본문을 받지 못한다 |
+| 말하기 본문: 말하기 줄은 줄 전체를 trim한 값, 동사 줄은 동사 앞 원문. 둘 다 소문자화 전 원문이다 | 원본 `command2.c:650-659`와 `fullstr`(`command1.c:460`). trim은 서버 정규화와 같은 결과다 |
+| 빈 본문·상한: 빈 본문은 `뭘 말하고 싶으세요?`, `chat:message.text` 스키마 초과는 `너무 깁니다.`로 송신 없이 거부한다 | 와이어 `text`는 `min(1)`이라 빈 본문은 `bad_payload`다. 문구는 `command2.c:664`이고 상한 처리는 채팅 동사 선례와 같다 |
+| 말하기와 줄임말·composer·`!`: 대기열·줄임말 순서와 composer 우선을 바꾸지 않고, `!` 줄은 passthrough 그대로다 | 원본은 `alias_cmd`가 먼저이고(`command1.c:469`) 편지 작성 중엔 `parse`를 타지 않는다. 포트에 `!` 반복이 없어 펼치지 않은 줄을 말하면 원본과 다른 본문이 나간다 |
+| `SayInput` 유지·끝 공백 줄: `SayInput`은 남기고, 끝이 공백인 줄도 말하기다 | `SayInput` 제거는 #62 화면 정리 몫이다. 원본은 줄 끝 공백을 다듬지 않고 `' '`를 말하기 끝 글자로 본다(`io.c:787-800`, `command1.c:517`) |

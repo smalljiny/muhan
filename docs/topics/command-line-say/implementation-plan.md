@@ -189,11 +189,11 @@ Story 순서의 근거:
   Closes #351
   ```
 
-### [ ] Story 3: 입력란 말하기 App 통합 테스트
+### [x] Story 3: 입력란 말하기 App 통합 테스트
 - **Type**: tdd
 - **Goal**: 입력란 말하기가 `SayInput`과 같은 프레임을 보내고, 줄임말 가로채기·조각 간격·composer 우선·`;` 미분할이 원본 순서대로임을 App 수준에서 고정한다(스펙 §3.4 App 통합 1~5, D6·D7·D9).
 - **Tasks**:
-  - [ ] T3.1 — Write App.say.test.tsx integration scenarios
+  - [x] T3.1 — Write App.say.test.tsx integration scenarios
     - 새 `packages/client/src/App.say.test.tsx`(< 250). `packages/client/src/test/appHarness.testutil.ts`(`makeFakeSocket`·`driveToEntered`·`emit`)를 쓰고, 렌더 헬퍼·가짜 시계·`asyncWrapper` 처리는 `App.aliases.test.tsx`·`App.mail.test.tsx`와 같은 형태로 둔다(`alias:table{reason:'sync', entries}` 수신 뒤 `send.mockClear()`).
     - 1: 입력란(`getByLabelText('명령')`)에 `안녕하세요.`를 제출한 프레임과 말 입력란(`getByLabelText('말 입력')`)에 같은 초안 `안녕하세요.`를 제출한 프레임이 같고, 둘 다 `{ type: 'chat:message', channel: 'say', text: '안녕하세요.' }`다.
     - 2: `안녕 말` → `[{ type: 'chat:message', channel: 'say', text: '안녕' }]`. `말` → 프레임 없음, `getByRole('alert')`가 `뭘 말하고 싶으세요?`를 보인다.
@@ -201,15 +201,16 @@ Story 순서의 근거:
     - 4: 줄임말 `{ name: '말', body: '북' }`이 있으면 `안녕.` 제출이 `chat:message` 없이 `world:move{북}`를 보낸다(원본 `alias.c:107`).
     - 5: `철수 편지보내기` 제출 → `mail:composing{recipient:'철수'}` 수신 뒤 `안녕.` 제출은 `chat:message`를 보내지 않고 편지 줄이 된다(`철수에게 편지를 쓰는 중 (1/40줄)`), 이어서 `.` 제출이 `mail:send{lines:['안녕.']}` 하나를 보낸다.
     - 6: `;` 미분할 — 사용자 줄 `안녕;북.` 제출 → `chat:message{say, '안녕;북.'}` 하나, `advance(1000)` 뒤에도 `world:move`가 없다(원본은 줄임말 본문만 분할, `alias.c:112-123`).
-  - [ ] T3.2 — Prove scenarios fail when the say branch is reverted
+  - [x] T3.2 — Prove scenarios fail when the say branch is reverted
     - Story 2 T2.2와 같은 방법으로 say 갈래를 잠시 `return PASSTHROUGH`로 바꿔 시나리오 1·2·3·6이 실패함을 확인하고(4·5는 갈래와 무관하게 통과할 수 있다 — 결과를 그대로 적는다) 되돌린다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/App.say.test.tsx`가 통과하고 시나리오 1~6이 모두 있다(`grep -cE "^\s+it\(" packages/client/src/App.say.test.tsx`가 6 이상).
-  - [ ] T3.2 되돌림 실험 결과(시나리오별 통과·실패)가 Story 보고서에 있고, `git diff --exit-code HEAD -- packages/client/src/commandLine/interpretCommandLine.ts`가 exit 0이다.
-  - [ ] `git diff --exit-code "$BASE" -- packages/client/src/App.tsx packages/client/src/components/SayInput.tsx packages/client/src/commandLine/useComposer.ts packages/client/src/commandLine/composer.ts`가 exit 0이다(D7·D9·D13).
-  - [ ] `wc -l packages/client/src/App.say.test.tsx` < 250.
-  - [ ] 공통 지침의 와이어·서버 무변경, 동결 파일 diff 0, 바뀌는 경로 허용 목록, `HANDLERS` 리터럴 diff 0 검사가 기대대로이고, `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx' '*.testutil.ts'`의 출력이 없다(`appHarness.testutil.ts` 무수정).
-  - [ ] `pnpm --filter client test`, `pnpm --filter client type-check`, `pnpm --filter client lint`가 통과한다.
+  - [x] `pnpm --filter client exec vitest run src/App.say.test.tsx`가 통과하고 시나리오 1~6이 모두 있다(`grep -cE "^\s+it\(" packages/client/src/App.say.test.tsx`가 6 이상).
+  - [x] T3.2 되돌림 실험 결과(시나리오별 통과·실패)가 Story 보고서에 있고, `git diff --exit-code HEAD -- packages/client/src/commandLine/interpretCommandLine.ts`가 exit 0이다.
+  - [x] `git diff --exit-code "$BASE" -- packages/client/src/App.tsx packages/client/src/components/SayInput.tsx packages/client/src/commandLine/useComposer.ts packages/client/src/commandLine/composer.ts`가 exit 0이다(D7·D9·D13).
+  - [x] `wc -l packages/client/src/App.say.test.tsx` < 250.
+  - [x] 공통 지침의 와이어·서버 무변경, 동결 파일 diff 0, 바뀌는 경로 허용 목록, `HANDLERS` 리터럴 diff 0 검사가 기대대로이고, `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx' '*.testutil.ts'`의 출력이 없다(`appHarness.testutil.ts` 무수정).
+  - [x] `pnpm --filter client test`, `pnpm --filter client type-check`, `pnpm --filter client lint`가 통과한다.
+- **Done**: 9c28cc734df0eb925994025209affc65189578fd
 - **Commit**: `test(client): 입력란 말하기의 App 통합 테스트를 더한다`
   ```
   입력란 말하기가 말 입력란과 같은 chat:message 프레임을 보내고, 이름이 말인
