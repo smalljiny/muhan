@@ -155,11 +155,11 @@ Story 순서의 근거:
   Closes #351
   ```
 
-### [ ] Story 2: 입력란 말하기 fast-check property
+### [x] Story 2: 입력란 말하기 fast-check property
 - **Type**: tdd
 - **Goal**: 임의 본문의 말하기 줄과 말 동사 줄이 passthrough로 새지 않고, 명령이면 와이어 스키마를 통과해 서버에서 `bad_payload`가 나지 않음을 property로 고정한다(스펙 §3.4 property 1~4).
 - **Tasks**:
-  - [ ] T2.1 — Write say properties in interpretCommandLine.say.property.test.ts
+  - [x] T2.1 — Write say properties in interpretCommandLine.say.property.test.ts
     - 새 `packages/client/src/commandLine/interpretCommandLine.say.property.test.ts`(< 150), fast-check.
     - 생성기 A(말하기 줄): `fc.fullUnicodeString()` 본문 + `fc.constantFrom(' ', '.', '!', '?')` 끝 글자, `!`로 시작하는 줄은 `filter`로 뺀다. 긴 본문 행(`'가'.repeat(600)` 등)을 `fc.oneof`로 섞어 상한 거부 갈래도 밟는다.
     - 생성기 B(말 동사 줄): 임의 머리(`fc.fullUnicodeString()`, 긴 본문 포함) + `' '` + `fc.constantFrom('말', '"', "'")`, `!`로 시작하는 줄과 말하기 끝 글자로 끝나는 줄은 뺀다.
@@ -167,19 +167,20 @@ Story 순서의 근거:
     - property 2: B의 결과는 같은 형태이고 `text`는 테스트 안 헬퍼(trim → 마지막 `' '` 앞 → trim, 공백이 없으면 `''`)로 계산한 머리와 같다. 거부 집합은 위 두 문구.
     - property 3: A·B 모두 `command`면 `clientCommandSchema.safeParse(result.command).success`가 참이다(정상 입력에서 `bad_payload` 없음).
     - 거부 문구는 리터럴로 적는다(`CHAT_LOCAL_REJECT` import 금지).
-  - [ ] T2.2 — Prove the properties fail when the say branch is reverted
+  - [x] T2.2 — Prove the properties fail when the say branch is reverted
     - `interpretCommandLine.ts`의 say 갈래 줄을 잠시 `return PASSTHROUGH`로 바꿔 property 1·2가 실패함을 확인하고(실패 반례를 Story 보고서에 적는다) 되돌린다. 되돌린 뒤 `git diff --exit-code HEAD -- packages/client/src/commandLine/interpretCommandLine.ts`가 exit 0이다.
-  - [ ] T2.3 — Confirm the existing property file still passes unmodified
+  - [x] T2.3 — Confirm the existing property file still passes unmodified
     - property 4: `interpretCommandLine.property.test.ts`는 Story 1의 주석 한 줄 외에 바꾸지 않고 통과한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/interpretCommandLine.say.property.test.ts`가 통과한다.
-  - [ ] T2.2의 되돌림 실험에서 property 1·2가 실패했다는 기록(반례 포함)이 Story 보고서에 있고, `git diff --exit-code HEAD -- packages/client/src/commandLine/interpretCommandLine.ts`가 exit 0이다.
-  - [ ] `grep -nE "clientCommandSchema\.safeParse" packages/client/src/commandLine/interpretCommandLine.say.property.test.ts`가 출력이 있다(property 3).
-  - [ ] `grep -nE "import .*CHAT_LOCAL_REJECT" packages/client/src/commandLine/interpretCommandLine.say.property.test.ts`가 exit 1이고 출력이 없다.
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/interpretCommandLine.property.test.ts`가 통과하고, `git diff --exit-code HEAD -- packages/client/src/commandLine/interpretCommandLine.property.test.ts`가 exit 0이다(property 4, 이 Story에서 무수정).
-  - [ ] `wc -l packages/client/src/commandLine/interpretCommandLine.say.property.test.ts` < 150.
-  - [ ] 공통 지침의 와이어·서버 무변경, 동결 파일 diff 0, 바뀌는 경로 허용 목록, `HANDLERS` 리터럴 diff 0 검사가 기대대로이고, `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx' '*.testutil.ts'`의 출력이 없다.
-  - [ ] `pnpm --filter client test`, `pnpm --filter client type-check`, `pnpm --filter client lint`가 통과한다.
+  - [x] `pnpm --filter client exec vitest run src/commandLine/interpretCommandLine.say.property.test.ts`가 통과한다.
+  - [x] T2.2의 되돌림 실험에서 property 1·2가 실패했다는 기록(반례 포함)이 Story 보고서에 있고, `git diff --exit-code HEAD -- packages/client/src/commandLine/interpretCommandLine.ts`가 exit 0이다.
+  - [x] `grep -nE "clientCommandSchema\.safeParse" packages/client/src/commandLine/interpretCommandLine.say.property.test.ts`가 출력이 있다(property 3).
+  - [x] `grep -nE "import .*CHAT_LOCAL_REJECT" packages/client/src/commandLine/interpretCommandLine.say.property.test.ts`가 exit 1이고 출력이 없다.
+  - [x] `pnpm --filter client exec vitest run src/commandLine/interpretCommandLine.property.test.ts`가 통과하고, `git diff --exit-code HEAD -- packages/client/src/commandLine/interpretCommandLine.property.test.ts`가 exit 0이다(property 4, 이 Story에서 무수정).
+  - [x] `wc -l packages/client/src/commandLine/interpretCommandLine.say.property.test.ts` < 150.
+  - [x] 공통 지침의 와이어·서버 무변경, 동결 파일 diff 0, 바뀌는 경로 허용 목록, `HANDLERS` 리터럴 diff 0 검사가 기대대로이고, `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx' '*.testutil.ts'`의 출력이 없다.
+  - [x] `pnpm --filter client test`, `pnpm --filter client type-check`, `pnpm --filter client lint`가 통과한다.
+- **Done**: af8626e781aa5e4ee2dfedb3e4adcd49c8050132
 - **Commit**: `test(client): 입력란 말하기 해석의 fast-check property를 더한다`
   ```
   임의 본문의 말하기 줄과 말·"·' 동사 줄이 passthrough로 새지 않고, 명령이면
