@@ -43,6 +43,7 @@ import { ATTACK_COOLDOWN_INTERVAL, FIGHTER } from '../combat/constants.js'
 import { applyPlayerDeath } from '../progression/death.js'
 import { F_ISSET, MMAGIC, PUPDMG, PBLIND, PFEARS } from '../world/hexFlags.js'
 import { flagsHex } from '../world/roomFixtures.testutil.js'
+import { skipWorldNotices } from './worldNotice.testutil.js'
 
 /**
  * 몬스터 전투 tick 프로덕션 조립 통합 테스트(스펙 G4) — 바인딩 슬롯 + `createWorldRuntime` +
@@ -159,6 +160,7 @@ describe('몬스터 전투 tick 프로덕션 조립 — 피해·사망', () => {
     // 굴림 예산 4: 몬스터 근접 명중 1(표적 HP<1 → 사망 대기) + P 반격 명중 3(명중·피해·크리).
     combatRngScript.load([MONSTER_HIT, ...COUNTER_HIT])
     h.runCreatureTick()
+    skipWorldNotices(h.send)
     expect(combatRngScript.remaining()).toBe(0)
 
     // §3.4 순서: combat:round → character:stats(부활 후 값) → 부활 방 world:room → death 스냅샷(#226).
@@ -245,6 +247,7 @@ describe('몬스터 전투 tick 프로덕션 조립 — 피해·사망', () => {
     // 근접·반격 굴림이 없다 — 큐가 4번째 굴림에 throw하므로 반격이 있었다면 여기서 실패한다.
     combatRngScript.load([CAST_PASS, SPELL_PICK, SHURTS_ROLL])
     h.runCreatureTick()
+    skipWorldNotices(h.send)
     expect(combatRngScript.remaining()).toBe(0)
 
     const events = h.eventsFor(P)
@@ -307,6 +310,7 @@ describe('몬스터 전투 tick 프로덕션 조립 — 피해·사망', () => {
     // 굴림 예산 2: 몬스터 근접 명중 1(사망 대기) + P 반격 빗맞음 1.
     combatRngScript.load([MONSTER_HIT, MISS])
     h.runCreatureTick()
+    skipWorldNotices(h.send)
     expect(combatRngScript.remaining()).toBe(0)
 
     expect(h.eventsFor(P).map((e) => e.type)).toEqual([

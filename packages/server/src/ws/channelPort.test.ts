@@ -5,8 +5,8 @@ import { CHANNEL_METADATA } from './channelPort.js'
 // 필수 선언 항목이 존재함만 고정한다(강제는 E4/E5/E7 어댑터의 책임).
 describe('CHANNEL_METADATA (선언만·미강제)', () => {
   // 전역 채널(잡담·환호)은 ChannelPort를 거치지 않아 방 채널만 선언한다(D1·D4).
-  it('4개 방 채널(say·yell·pose·emote)을 선언한다', () => {
-    expect(Object.keys(CHANNEL_METADATA).sort()).toEqual(['emote', 'pose', 'say', 'yell'].sort())
+  it('3개 방 채널(say·yell·pose)을 선언한다', () => {
+    expect(Object.keys(CHANNEL_METADATA).sort()).toEqual(['pose', 'say', 'yell'].sort())
   })
 
   it('표현(pose)은 방 내부 전파다', () => {

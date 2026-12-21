@@ -14,6 +14,7 @@ import {
   type AttackHarness,
   type SetupOptions,
 } from './attack.testutil.js'
+import { skipWorldNotices } from '../worldNotice.testutil.js'
 
 // 하네스가 `composeCharacterFlags` 호출 계수를 초기화하므로 attack.test.ts와 같은 부분 mock(실 구현 위임)을 둔다.
 vi.mock('../../character/flags.js', async (importOriginal) => {
@@ -123,6 +124,7 @@ describe('사람 대상 사망 — 반환과 소켓별 순서(D10·D11)', () => 
     const h = deathSetup()
 
     run(h.handler, attackCommand('홍길동'))
+    skipWorldNotices(h.sendToCharacter)
 
     const toAttacker = receivedBy(h.sendToCharacter, ATTACKER)
     expect(toAttacker.map((e) => e.type)).toEqual([
@@ -146,6 +148,7 @@ describe('사람 대상 사망 — 반환과 소켓별 순서(D10·D11)', () => 
     })
 
     run(h.handler, attackCommand('홍길동'))
+    skipWorldNotices(h.sendToCharacter)
 
     expect(receivedBy(h.sendToCharacter, ATTACKER).map((e) => e.type)).toEqual([
       'world:unveiled',
@@ -160,6 +163,7 @@ describe('사람 대상 사망 — 반환과 소켓별 순서(D10·D11)', () => 
     const h = deathSetup()
 
     run(h.handler, attackCommand('홍길동'))
+    skipWorldNotices(h.sendToCharacter)
 
     const toVictim = receivedBy(h.sendToCharacter, VICTIM)
     expect(toVictim.map((e) => e.type)).toEqual([
@@ -181,6 +185,7 @@ describe('사람 대상 사망 — 반환과 소켓별 순서(D10·D11)', () => 
     const h = deathSetup()
 
     run(h.handler, attackCommand('홍길동'))
+    skipWorldNotices(h.sendToCharacter)
 
     const toObserver = receivedBy(h.sendToCharacter, OBSERVER)
     expect(toObserver.map((e) => e.type)).toEqual([
@@ -232,6 +237,7 @@ describe('사람 대상 사망 — 공격자 쪽 실패와 무관한 피해자 �
     failNthGet(h, ATTACKER, 2)
 
     const events = run(h.handler, attackCommand('홍길동'))
+    skipWorldNotices(h.sendToCharacter)
 
     expect(events).toEqual([])
     expect(h.logger.error).toHaveBeenCalledTimes(1)
@@ -255,6 +261,7 @@ describe('사람 대상 사망 — 공격자 쪽 실패와 무관한 피해자 �
     })
 
     expect(() => run(h.handler, attackCommand('홍길동'))).not.toThrow()
+    skipWorldNotices(h.sendToCharacter)
 
     expect(h.logger.error).toHaveBeenCalled()
     expect(h.liveRegistry.get(VICTIM)?.character.currentRoom).toBe(REVIVE_ROOM_ID)

@@ -8,7 +8,7 @@ import {
 } from './payloads.js'
 import { clearOptionCommandSchema, setOptionCommandSchema } from './accountCommands.js'
 import { quitCommandSchema, saveCommandSchema } from './accountCommands.js'
-import { chatEmoteCommandSchema, chatMessageCommandSchema } from './chatCommands.js'
+import { chatActionCommandSchema, chatMessageCommandSchema } from './chatCommands.js'
 import { chatGlobalCommandSchema, chatIgnoreCommandSchema } from './chatCommands.js'
 import { chatReplyCommandSchema, chatTellCommandSchema } from './chatCommands.js'
 import { selfBuffCommandSchema } from './skillCommands.js'
@@ -312,7 +312,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   }),
   // 채팅·감정표현·전역·개인 채팅 명령 — 규칙은 chatCommands.ts 머리말이 담당한다.
   chatMessageCommandSchema,
-  chatEmoteCommandSchema,
+  chatActionCommandSchema,
   chatGlobalCommandSchema,
   chatTellCommandSchema,
   chatReplyCommandSchema,

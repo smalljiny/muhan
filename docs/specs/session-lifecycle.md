@@ -188,6 +188,14 @@ per-connection 타이머는 총 4종이다:
 
 idle 타이머는 `ctx.idle` 슬롯이 단독 소유한다(`createIdleTimer` / `IdleTimer.arm`·`clear`). 진행 데드라인은 `command` 진입 시 clear되고 idle이 그 자리를 이어받는다(시간축 미중첩). idle의 종결은 3층 경계상 셸이 담당하므로, 만료 시 socket.close가 아니라 주입 `onExpire`(캡처한 바인딩으로 `resolveDisconnect(idleTimeout)` 호출)로 종결을 위임한다.
 
+### 입장·퇴장 공지 (`chat:notice`)
+
+`ws/worldNoticeWiring.ts`의 `withWorldNotices`가 라이브 묶음의 `entry.place`와 `lifecyclePort.onSessionEnd`를 감싸 전 서버 공지를 보낸다(`plugin.ts`가 `createLiveWorldWiring` 결과를 감싼다). 이 계층의 FSM·`resolveDisconnect`는 바뀌지 않았다.
+
+- **입장**: `place` 호출 전 라이브 레지스트리에 없던 캐릭터가 배치될 때(새 배치) 공지한다. link-dead 재연결(rebind)은 엔트리가 남아 있어 공지하지 않는다. 같은 캐릭터 새 로그인(evict)은 형제 종결(퇴장) 뒤 새로 배치되어 퇴장 → 입장이 나간다. 입장자 본인은 받지 않는다(`place`가 `session:entered`보다 앞서 불려 진입 이벤트 순서를 지키려는 것).
+- **퇴장**: 종결 사유가 `shutdown`이 아닐 때 공지한다(`quit`·`graceExpired`·`idleTimeout`·`evictedByNewLogin`). 라이브 엔트리가 해제되기 전에 이름·class를 읽는다. 끊김은 grace(기본 30초)가 끝난 뒤, `끝`은 즉시 나간다. 서버 종료는 공지하지 않는다.
+- 입장·퇴장 모두 class < DM(12)이고 DM 투명이 아닌 캐릭터만 공지한다(SUB_DM(11)·CARETAKER(10)는 공지한다). 수신자는 잡담듣기 거부(`noBroadcast`)가 아닌 라이브 접속자다. 상세는 [`social-chat.md`](social-chat.md)가 기준이다.
+
 ### 환경 변수
 
 grace·idle 창은 env로 튜닝하며 스키마는 `z.coerce.number().int().min(1)`로 fail-fast 검증한다(0·음수 거부):

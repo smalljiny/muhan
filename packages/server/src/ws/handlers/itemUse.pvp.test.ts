@@ -287,6 +287,7 @@ describe('읽어·zap·사용 사람 대상 처치 — 결과·소비 push 뒤 �
       'character:stats',
       'item:consumed',
       'inventory:removed',
+      'chat:notice',
       'world:presence',
       'world:room',
     ])
@@ -322,6 +323,7 @@ describe('읽어·zap·사용 사람 대상 처치 — 결과·소비 push 뒤 �
       'magic:cast',
       'character:stats',
       'inventory:updated',
+      'chat:notice',
       'world:presence',
       'world:room',
     ])

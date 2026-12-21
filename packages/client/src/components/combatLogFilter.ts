@@ -98,6 +98,8 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'chat:told': false,
   'chat:ignoreList': false,
   'chat:ignoreChanged': false,
+  'chat:acted': false,
+  'chat:notice': false,
   'progress:trained': false,
   'progress:studied': false,
   // 전수 결과 세 종 — 전투가 아닌 학습 통지라 이벤트 로그에 남는다.

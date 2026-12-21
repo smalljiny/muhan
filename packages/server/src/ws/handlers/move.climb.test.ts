@@ -288,6 +288,7 @@ describe('이동 핸들러 — 등반 낙상 응답 순서', () => {
     ).toEqual([
       `${OBSERVER}:world:fellObserved`,
       `${ME}:world:fell`,
+      `${ME}:chat:notice`,
       `${ME}:world:room`,
       `${ME}:inventory:snapshot:death`,
       `${OBSERVER}:world:room`,

@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import { clientCommandSchema } from './commands.js'
-import { COMMAND_ID_MAX, COMMAND_ORDINAL_MAX, COMMAND_TARGET_MAX } from './payloads.js'
+import {
+  CHAT_TARGET_MAX,
+  CHAT_TEXT_MAX,
+  COMMAND_ID_MAX,
+  COMMAND_ORDINAL_MAX,
+  COMMAND_TARGET_MAX,
+} from './payloads.js'
 
 describe('clientCommandSchema (client→server 봉투)', () => {
   describe('system:ready', () => {
@@ -226,63 +232,88 @@ describe('clientCommandSchema (client→server 봉투)', () => {
     })
   })
 
-  describe('chat:emote', () => {
-    it('emote만 있으면 통과한다 (target·text·id 생략)', () => {
-      const parsed = clientCommandSchema.safeParse({ type: 'chat:emote', emote: '웃음' })
-      expect(parsed.success).toBe(true)
-      if (parsed.success && parsed.data.type === 'chat:emote') {
-        expect(parsed.data.emote).toBe('웃음')
-        expect(parsed.data.target).toBeUndefined()
-        expect(parsed.data.text).toBeUndefined()
-        expect(parsed.data.id).toBeUndefined()
-      }
+  describe('chat:action', () => {
+    // 원본 순서 40개를 한눈에 대조하도록 줄당 10개로 둔다.
+    // prettier-ignore
+    const VERBS = [
+      '보아', '감정표현', '노려봐', '끄덕', '응', '아니', '감', '감사', '미소', '청혼',
+      '떨어', '해', '하품', '웃어', '미안', '악수', '하이파이브', '박수', '흡연', '담배',
+      '절', '찔러', '춤', '노래', '울어', '달래', '당황', '생각', '부끄러', '놀려',
+      '설레', '잘가', '바이', '안녕', '뽀뽀', '윙크', '구걸', '구박', '안아', '껴안아',
+    ]
+
+    it.each(VERBS)('정규 동사 %s만 실어도 통과한다', (action) => {
+      expect(clientCommandSchema.safeParse({ type: 'chat:action', action }).success).toBe(true)
     })
 
-    it('emote + target + text + id가 있으면 통과한다', () => {
+    it('action + target + ordinal + text + id가 있으면 통과한다', () => {
       const parsed = clientCommandSchema.safeParse({
-        type: 'chat:emote',
-        emote: '인사',
-        target: 'char-2',
-        text: '반갑다',
+        type: 'chat:action',
+        action: '찔러',
+        target: '고블린',
+        ordinal: 2,
+        text: '살짝',
         id: 'c4',
       })
       expect(parsed.success).toBe(true)
-      if (parsed.success && parsed.data.type === 'chat:emote') {
-        expect(parsed.data.target).toBe('char-2')
-        expect(parsed.data.text).toBe('반갑다')
+      if (parsed.success && parsed.data.type === 'chat:action') {
+        expect(parsed.data.target).toBe('고블린')
+        expect(parsed.data.ordinal).toBe(2)
+        expect(parsed.data.text).toBe('살짝')
         expect(parsed.data.id).toBe('c4')
       }
     })
 
-    it('emote가 누락되면 거부한다', () => {
-      expect(clientCommandSchema.safeParse({ type: 'chat:emote' }).success).toBe(false)
+    it('허용 목록 밖 동사를 거부한다', () => {
+      expect(clientCommandSchema.safeParse({ type: 'chat:action', action: '춤춰' }).success).toBe(
+        false,
+      )
     })
 
-    it('emote가 빈 문자열이면 거부한다', () => {
-      expect(clientCommandSchema.safeParse({ type: 'chat:emote', emote: '' }).success).toBe(false)
-    })
-
-    it('emote·target·text가 상한을 넘으면 거부한다 (DoS floor)', () => {
+    it('ordinal만 있고 target이 없으면 거부한다', () => {
       expect(
-        clientCommandSchema.safeParse({ type: 'chat:emote', emote: 'ㄱ'.repeat(65) }).success,
+        clientCommandSchema.safeParse({ type: 'chat:action', action: '찔러', ordinal: 2 }).success,
       ).toBe(false)
+    })
+
+    it.each([0, 1.5])('ordinal이 %s이면 거부한다', (ordinal) => {
       expect(
         clientCommandSchema.safeParse({
-          type: 'chat:emote',
-          emote: '웃음',
-          target: 'ㄱ'.repeat(65),
+          type: 'chat:action',
+          action: '찔러',
+          target: '고블린',
+          ordinal,
+        }).success,
+      ).toBe(false)
+    })
+
+    it('target·text가 상한을 넘으면 거부한다 (DoS floor)', () => {
+      expect(
+        clientCommandSchema.safeParse({
+          type: 'chat:action',
+          action: '웃어',
+          target: 'ㄱ'.repeat(CHAT_TARGET_MAX + 1),
         }).success,
       ).toBe(false)
       expect(
-        clientCommandSchema.safeParse({ type: 'chat:emote', emote: '웃음', text: 'ㄱ'.repeat(513) })
-          .success,
+        clientCommandSchema.safeParse({
+          type: 'chat:action',
+          action: '웃어',
+          text: 'ㄱ'.repeat(CHAT_TEXT_MAX + 1),
+        }).success,
       ).toBe(false)
     })
 
     it('알 수 없는 키를 거부한다 (strict)', () => {
       expect(
-        clientCommandSchema.safeParse({ type: 'chat:emote', emote: '웃음', extra: true }).success,
+        clientCommandSchema.safeParse({ type: 'chat:action', action: '웃어', extra: true }).success,
       ).toBe(false)
+    })
+
+    it('삭제된 chat:emote를 거부한다', () => {
+      expect(clientCommandSchema.safeParse({ type: 'chat:emote', emote: '웃음' }).success).toBe(
+        false,
+      )
     })
   })
 

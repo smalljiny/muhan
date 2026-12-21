@@ -480,7 +480,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
   통지 시점에는 투명이 아니고, 이 필터는 같은 경로를 쓰는 다른 관찰자 통지(주문 시전)와 공유하는 단일 지점이다.
   원본처럼 "누군가"로 가리지 않고 노출만 막는다. 2b `world:room`은 이 필터를 쓰지 않고 관찰자별 방 뷰 투영이
   투명 점유자를 뺀다. 아이템 줍기 관찰 통지와 잠력격발 관찰 통지는 같은 판정으로 비감지 관찰자에게 보내지 않고,
-  방 채팅 `chat:said`의 say·yell·emote 화자는 수신자에게 투명이면 null 쌍으로 가린다(#259, 상세는
+  방 채팅 `chat:said`의 say·yell·pose 화자는 수신자에게 투명이면 null 쌍으로 가린다(#259, 상세는
   [magic.md](magic.md) §버프 주문 경로). 잡담·몬스터 라운드·선공 통지는 오라클대로 바꾸지 않는다.
 
 - **공격 명령 대상 해석**: 핸들러는 `toRoomTargetSelector`(`ws/targetSelector.ts`)로 와이어 지목 필드를
@@ -552,7 +552,9 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
   `markCharacterDirty` 1회, (5) 내린 문서마다 `markObjectDirty` → (1'이 성공했을 때만) 바닥 문서마다
   `markObjectDeleted`(문서 단위 격리, [save-policy.md](save-policy.md))다. 레지스트리 등록은 훅 뒤라 훅은 사망 전
   문서를 본다. 같은 사망자로 seam이 다시 불려도 착용품이 이미 처리돼 계획이 비므로 바닥 아이템이 다시 생기지
-  않는다. 사망 전체 방송은 옮기지 않았다(E7 #37).
+  않는다. 사망 전체 방송은 통지 지점(`combatRoundNotifier` 5단계, `notifyPlayerDeath`)이 부활 알림 앞에서
+  `chat:notice{kind:'died'}`로 보낸다([social-chat.md](social-chat.md)). 이 seam은 전송하지 않으며
+  `assembleDeathSeams.ts` 헤더(:199-202)의 "알려진 차이" 문장은 파일 동결로 그대로 남아 있다.
 - **죽인 주체(`killer`) 전달**: 사망 seam의 4인자 시그니처 `FirePlayerDeath`(`combat/playerDeathSeam.ts`)가 단일
   출처다. `combatTick`의 라운드 로컬 클로저가 이번 라운드의 몬스터를 `killer`로 덧붙이므로 근접 치사와 시전
   치사가 모두 죽인 몬스터를 넘긴다. `ResolveContext`의 3인자 seam은 그대로이고, health-pulse(DoT)와 공격
@@ -617,7 +619,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 - **사망 갈래 격리(D18)**: 공격자 재조회 실패(`error{internal}`을 push)나 송신·되쓰기 예외와 무관하게 피해자 `notifyPlayerDeath`를 항상 실행한다. 피해자 hp는 이미 1 미만이라 seam을 건너뛰면 사망 처리 없이 방에 남는다. 공격자 쪽 단계는 각각 격리해 던져도 로그 1건만 남긴다.
 - **처치자 보상 없음**: 원본 `die()` PLAYER 분기는 처치자에게 경험치·성향을 주지 않는다. 처치자의 `LT_PLYKL`은 읽는 곳이 없어 옮기지 않는다.
 - **공격 주문·디버프의 사람 대상**: 공격 주문(안전지대·저레벨 보호·선악·매혹 거부)과 디버프 6종의 사람 대상은 열렸고 [magic.md](magic.md) §공격 주문의 사람 대상·§디버프 주문 경로를 따른다. 공격 주문 사람 처치도 이 절의 `firePvpDeath`·`notifyPlayerDeath`를 재사용한다.
-- **범위 밖**: 백스탭·서클·후려치기·발차기 계열의 사람 대상(명령 자체가 없다), DM 투명(PDMINV) 해제, 패거리 전쟁 선포, 사망 전체 방송은 이식하지 않았다. 피해자 자동 반격·지속 PvP 라운드도 없다(원본도 플레이어는 명령마다 1회 공격한다).
+- **범위 밖**: 백스탭·서클·후려치기·발차기 계열의 사람 대상(명령 자체가 없다), DM 투명(PDMINV) 해제, 패거리 전쟁 선포는 이식하지 않았다. 사망 전체 방송은 이식했다(`chat:notice`, 대련장 RSUVIV 제외, 사망자·잡담듣기 거부자도 받는다 — [social-chat.md](social-chat.md)). 피해자 자동 반격·지속 PvP 라운드도 없다(원본도 플레이어는 명령마다 1회 공격한다).
 
 ### PvP 사망
 

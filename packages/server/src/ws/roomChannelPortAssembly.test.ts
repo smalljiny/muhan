@@ -10,7 +10,7 @@ import { createSessionRegistry } from './sessionRegistry.js'
 import { assembleRoomChannelPort } from './roomChannelPortAssembly.js'
 
 /*
- * 방 채팅 화자 가림(#259 G2) — 화자가 수신자에게 투명(isInvisibleTo)이면 say·yell·emote의 chat:said를
+ * 방 채팅 화자 가림(#259 G2) — 화자가 수신자에게 투명(isInvisibleTo)이면 say·yell의 chat:said를
  * 화자 신원 null 쌍으로 보낸다. 표현(pose)도 말과 같이 가린다. 화자 본인·감지(PDINVI) 수신자는 이름 그대로다.
  * 소켓은 characterId 문자열 fake, flags 리졸버는 spy로 주입한다.
  */
@@ -101,7 +101,7 @@ function masked(channel: ChannelDeliveryContext['channel']): ServerEvent {
 }
 
 describe('assembleRoomChannelPort 투명 화자 가림 (#259 G2)', () => {
-  it.each(['say', 'yell', 'pose', 'emote'] as const)(
+  it.each(['say', 'yell', 'pose'] as const)(
     '%s: 투명 화자는 비감지 수신자에게 null 쌍, 감지 수신자·화자 본인에게 이름으로 보낸다',
     (channel) => {
       const h = makeHarness(INVISIBLE)
@@ -114,13 +114,13 @@ describe('assembleRoomChannelPort 투명 화자 가림 (#259 G2)', () => {
     },
   )
 
-  it('emote의 target·text·channel은 가림과 무관하게 그대로 싣는다', () => {
+  it('pose의 target·text·channel은 가림과 무관하게 그대로 싣는다', () => {
     const h = makeHarness(INVISIBLE)
 
-    h.deliver(utterance('emote', BLIND))
+    h.deliver(utterance('pose', BLIND))
 
-    expect(h.received(BLIND)).toEqual([{ ...masked('emote'), target: BLIND }])
-    expect(h.received(SEER)).toEqual([{ ...named('emote'), target: BLIND }])
+    expect(h.received(BLIND)).toEqual([{ ...masked('pose'), target: BLIND }])
+    expect(h.received(SEER)).toEqual([{ ...named('pose'), target: BLIND }])
   })
 
   it('투명하지 않은 화자는 모든 멤버에게 이름으로 보낸다(회귀)', () => {
@@ -210,7 +210,7 @@ describe('assembleRoomChannelPort 가림 판정 실패 (fail-closed)', () => {
   it('판정이 정상이면 로거를 부르지 않는다', () => {
     const h = makeHarness(INVISIBLE)
 
-    for (const channel of ['say', 'yell', 'pose', 'emote'] as const) {
+    for (const channel of ['say', 'yell', 'pose'] as const) {
       h.deliver(utterance(channel))
     }
 
@@ -324,7 +324,7 @@ describe('assembleRoomChannelPort 외침 인접 방 1홉 전파 (D6, c6:56-63)',
     expect(h.received(C1)).toEqual([ECHO])
   })
 
-  it.each(['say', 'pose', 'emote'] as const)('%s는 인접 방으로 전파하지 않는다', (channel) => {
+  it.each(['say', 'pose'] as const)('%s는 인접 방으로 전파하지 않는다', (channel) => {
     const h = makeEchoHarness({ exits: [makeExitTo('동', ROOM_B), makeExitTo('서', ROOM_C)] })
 
     h.deliver(utterance(channel))

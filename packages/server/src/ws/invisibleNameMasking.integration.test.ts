@@ -228,14 +228,14 @@ describe('투명 이름 가림 라이브 — 줍기(G1·D1)', () => {
 })
 
 describe('투명 이름 가림 라이브 — 방 채팅(G2·D2·D8)', () => {
-  it('투명 A의 say·yell·emote는 B에게 화자 null 쌍으로, D와 A 본인에게는 A 이름으로 간다', async () => {
+  it('투명 A의 say·yell·pose는 B에게 화자 null 쌍으로, D와 A 본인에게는 A 이름으로 간다', async () => {
     const world = await buildWorld(actorA(MAGE))
     const { h } = world
     castInvisibility(world, [CAST_OK])
 
     withRolls([], () => world.run(A, { type: 'chat:message', channel: 'say', text: '안녕' }))
     withRolls([], () => world.run(A, { type: 'chat:message', channel: 'yell', text: '여보세요' }))
-    withRolls([], () => world.run(A, { type: 'chat:emote', emote: '웃음' }))
+    withRolls([], () => world.run(A, { type: 'chat:message', channel: 'pose', text: '웃음' }))
 
     expect(h.eventsFor(B).map((e) => e.type)).toEqual(['chat:said', 'chat:said', 'chat:said'])
     expectNoTraceOfA(h, B)
@@ -256,7 +256,7 @@ describe('투명 이름 가림 라이브 — 방 채팅(G2·D2·D8)', () => {
       },
       {
         type: 'chat:said',
-        channel: 'emote',
+        channel: 'pose',
         speakerCharacterId: null,
         speakerName: null,
         text: '웃음',

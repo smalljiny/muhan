@@ -30,6 +30,7 @@ import { roomFlags } from '../world/roomFixtures.testutil.js'
 import { createCommandRegistry, dispatch } from './router.js'
 import { createNoopChannelAdapter } from './noopChannelAdapter.js'
 import { createPermissivePermissionAdapter } from './permissivePermissionAdapter.js'
+import { skipWorldNotices } from './worldNotice.testutil.js'
 
 /**
  * 플레이어 사망 장비 처리 — 몬스터 전투 tick 프로덕션 조립 통합 테스트(#226, 스펙 §3.1~§3.3).
@@ -101,6 +102,7 @@ function inventoryOf(h: LiveWorldHarness, id: string): readonly ObjectInstance[]
 describe('사망 장비 처리 — 몬스터 전투 tick 프로덕션 조립(#226)', () => {
   it('몬스터에게 죽으면 무기는 사망한 방 바닥에 OPERM2·OTEMPP로 생기고 나머지 착용품은 equipped:false로 소지품에 남는다', async () => {
     const { h } = await killedByMonster()
+    skipWorldNotices(h.send)
 
     const floorSword = h.arena.items.find((i) => i.instanceId === floorInstanceIdOf(sword._id))
     expect(floorSword?.name).toBe('장검')
@@ -169,6 +171,7 @@ describe('사망 장비 처리 — 몬스터 전투 tick 프로덕션 조립(#22
 
   it('사망한 방에 남은 점유자가 낙하 아이템이 보이는 world:room을 받는다', async () => {
     const { h } = await killedByMonster()
+    skipWorldNotices(h.send)
 
     const observed = h.eventsFor(O)
     expect(observed.map((e) => e.type)).toEqual(['world:presence', 'world:room'])

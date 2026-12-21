@@ -40,6 +40,7 @@ import { createMoveDeps } from './moveWiring.js'
 import { createCommandRegistry, dispatch } from './router.js'
 import { createNoopChannelAdapter } from './noopChannelAdapter.js'
 import { createPermissivePermissionAdapter } from './permissivePermissionAdapter.js'
+import { skipWorldNotices } from './worldNotice.testutil.js'
 
 /**
  * 주문·디버프 PvP 세 세션 통합 테스트(pvp-spell-debuff-opening 스펙 §3.6·§8, G1~G5) — boot 순서 하네스의 프로덕션
@@ -289,6 +290,7 @@ describe('공격 주문 PvP — 세 세션 소켓별 순서(스펙 §3.6)', () =
     const h = await enterArena({ victim: { hpCurrent: 1 } })
 
     const events = withRolls(h, A, castAt(SPELL_NO.SHURTS, B_NAME), [SHURTS_LOW])
+    skipWorldNotices(h.send)
 
     // 처치 응답은 push 경로다(D11) — 반환 이벤트는 없다.
     expect(events).toEqual([])

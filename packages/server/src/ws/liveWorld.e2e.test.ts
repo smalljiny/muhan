@@ -35,6 +35,7 @@ import {
   DEFAULT_TEST_ORIGIN,
   type MessageReader,
 } from './wsTestClient.testutil.js'
+import { skipWorldNotices } from './worldNotice.testutil.js'
 
 // Story 8 — 라이브 월드 end-to-end 통합. Story 1~7이 세운 프로덕션 seam(진입·배치·이동·방 채널·세션 수명·
 // 종료 정리·저장 엔진)을 실 TCP 소켓 2개로 관통시켜, 입장→배치→이동→occupants 갱신→방 채팅 전파→종료 저장의
@@ -293,7 +294,7 @@ async function enterWorld(
   inventory: ServerEvent
   stats: ServerEvent
 }> {
-  const reader = createMessageReader(client)
+  const reader = skipWorldNotices(createMessageReader(client))
   await waitForOpen(client)
   await reader.next() // system:hello
   client.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))

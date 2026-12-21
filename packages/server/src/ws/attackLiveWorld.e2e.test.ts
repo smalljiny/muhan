@@ -40,6 +40,7 @@ import {
   DEFAULT_TEST_ORIGIN,
   type MessageReader,
 } from './wsTestClient.testutil.js'
+import { skipWorldNotices } from './worldNotice.testutil.js'
 
 // Story 9 — 공격(combat:attack) end-to-end 통합. 형제 스위트 `liveWorld.e2e.test.ts`(이동·채팅·연마)·
 // `studyLiveWorld.e2e.test.ts`(학습)와 같은 하네스 골격을 쓰되, **진입 → 지목 → 타격 → 통지 → 처치 →
@@ -360,7 +361,7 @@ async function enterWorld(
   inventory: ServerEvent
   stats: ServerEvent
 }> {
-  const reader = createMessageReader(client)
+  const reader = skipWorldNotices(createMessageReader(client))
   await waitForOpen(client)
   await reader.next() // system:hello
   client.send(JSON.stringify({ type: 'system:ready', protocolVersion: PROTOCOL_VERSION }))

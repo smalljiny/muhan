@@ -20,7 +20,7 @@ import type { ActorContext } from './actorContext.js'
 export interface ChannelDeliveryContext {
   readonly speaker: ActorContext
   readonly speakerName: string
-  readonly channel: 'say' | 'yell' | 'pose' | 'emote'
+  readonly channel: 'say' | 'yell' | 'pose'
   readonly text: string
   readonly target?: string
 }
@@ -47,5 +47,4 @@ export const CHANNEL_METADATA = {
   say: { audience: 'room', cost: { hp: 0, dailyLimit: null }, gate: { minLevel: 0 } },
   yell: { audience: 'zone', cost: { hp: 0, dailyLimit: null }, gate: { minLevel: 0 } },
   pose: { audience: 'room', cost: { hp: 0, dailyLimit: null }, gate: { minLevel: 0 } },
-  emote: { audience: 'room', cost: { hp: 0, dailyLimit: null }, gate: { minLevel: 0 } },
 } as const

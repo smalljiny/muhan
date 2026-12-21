@@ -264,7 +264,7 @@ describe('연마 — 정리 전 만료값에서 성공한 뒤 만료 정리의 �
     const result = dispatchTrain(h)
 
     expect(result.outcome).toBe('handled')
-    expect(result.events.map((e) => e.type)).toEqual(['progress:trained', 'character:stats'])
+    expect(result.events.map((e) => e.type)).toEqual(['progress:trained', 'character:stats', 'chat:notice'])
     expectWireValid(result.events)
     const trained = result.events[0]
     if (trained?.type !== 'progress:trained') throw new Error('progress:trained 없음')

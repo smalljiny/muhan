@@ -14,5 +14,9 @@
  * 48 — class-self-buff-skills: skill: 네임스페이스의 자기 강화 기술 명령(skill:selfBuff)과 본인 결과·관찰자·
  * 만료 이벤트(skill:selfBuffResult·skill:selfBuffObserved·skill:selfBuffExpired). 병합 직전 develop 값(47) + 1이며,
  * develop이 다시 앞서면 develop을 병합한 뒤 develop + 1로 다시 매긴다(D14).
+ *
+ * 49 — social-actions-and-world-notices: 자유 별칭을 싣던 옛 감정표현 명령을 지우고 chat:said.channel에서
+ * emote를 뺀다(하위 비호환). 감정표현 명령 chat:action(40개 정규 동사 허용 목록)과 시점별 결과 이벤트
+ * chat:acted, 전 서버 공지 이벤트 chat:notice(입장·퇴장·사망·레벨 상승·초인 승급)를 신설한다.
  */
-export const PROTOCOL_VERSION = 48
+export const PROTOCOL_VERSION = 49

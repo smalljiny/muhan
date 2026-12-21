@@ -38,38 +38,6 @@ describe('createChatHandler', () => {
     })
   })
 
-  it('chat:emote를 channel=emote·text=command.emote로 매핑해 deliver한다 (target 포함)', () => {
-    const { port, deliver } = spyPort()
-    const handler = createChatHandler(port, resolveName)
-
-    handler({ type: 'chat:emote', emote: '인사', target: 'char-2' }, actor)
-
-    expect(deliver).toHaveBeenCalledTimes(1)
-    expect(deliver).toHaveBeenCalledWith({
-      speaker: actor,
-      speakerName: '가람',
-      channel: 'emote',
-      text: '인사',
-      target: 'char-2',
-    })
-  })
-
-  it('chat:emote에 target이 없으면 target 키를 싣지 않는다 (undefined 키 금지)', () => {
-    const { port, deliver } = spyPort()
-    const handler = createChatHandler(port, resolveName)
-
-    handler({ type: 'chat:emote', emote: '웃음' }, actor)
-
-    expect(deliver).toHaveBeenCalledWith({
-      speaker: actor,
-      speakerName: '가람',
-      channel: 'emote',
-      text: '웃음',
-    })
-    const arg = deliver.mock.calls[0]?.[0]
-    expect(Object.prototype.hasOwnProperty.call(arg, 'target')).toBe(false)
-  })
-
   it('chat:message(pose)는 channel: pose 컨텍스트로 deliver한다', () => {
     const { port, deliver } = spyPort()
     const handler = createChatHandler(port, resolveName)
@@ -109,19 +77,6 @@ describe('createChatHandler', () => {
       expect(deliver).not.toHaveBeenCalled()
     })
 
-    it.each([
-      ['undefined', undefined],
-      ['빈 문자열', ''],
-    ])('이름 리졸버 결과가 %s면 chat:emote를 전달하지 않는다', (_label, name) => {
-      const { port, deliver } = spyPort()
-      const handler = createChatHandler(port, () => name)
-
-      const result = handler({ type: 'chat:emote', emote: '인사', target: 'char-2' }, actor)
-
-      expect(result).toBeUndefined()
-      expect(deliver).not.toHaveBeenCalled()
-    })
-
     it('발화자 characterId로 이름을 해석한다', () => {
       const { port } = spyPort()
       const resolve = vi.fn<(characterId: string) => string | undefined>(() => '가람')
@@ -150,70 +105,6 @@ describe('createChatHandler', () => {
       })
     })
 
-    it('chat:emote 별칭의 U+202E·줄바꿈을 정규화해 text로 deliver하고 target은 그대로 싣는다', () => {
-      const { port, deliver } = spyPort()
-      const handler = createChatHandler(port, resolveName)
-
-      handler({ type: 'chat:emote', emote: '인사\u202E\n나래', target: 'char-2' }, actor)
-
-      expect(deliver).toHaveBeenCalledTimes(1)
-      expect(deliver).toHaveBeenCalledWith({
-        speaker: actor,
-        speakerName: '가람',
-        channel: 'emote',
-        text: '인사 나래',
-        target: 'char-2',
-      })
-    })
-
-    it('chat:emote target의 U+202E·줄바꿈을 정규화해 deliver한다', () => {
-      const { port, deliver } = spyPort()
-      const handler = createChatHandler(port, resolveName)
-
-      handler({ type: 'chat:emote', emote: '인사', target: '나래\u202E\n' }, actor)
-
-      expect(deliver).toHaveBeenCalledTimes(1)
-      expect(deliver).toHaveBeenCalledWith({
-        speaker: actor,
-        speakerName: '가람',
-        channel: 'emote',
-        text: '인사',
-        target: '나래',
-      })
-    })
-
-    it('chat:emote target 가운데 제어문자 구간은 공백 하나로 접어 deliver한다', () => {
-      const { port, deliver } = spyPort()
-      const handler = createChatHandler(port, resolveName)
-
-      handler({ type: 'chat:emote', emote: '인사', target: '나\n\r래' }, actor)
-
-      expect(deliver).toHaveBeenCalledWith({
-        speaker: actor,
-        speakerName: '가람',
-        channel: 'emote',
-        text: '인사',
-        target: '나 래',
-      })
-    })
-
-    it.each([
-      ['U+200B', '\u200B'],
-      ['공백·줄바꿈만', '  \n '],
-      ['U+3164', '\u3164'],
-      ['U+200D', '\u200D'],
-    ])('정규화 뒤 빈 target(%s)이면 target 키 없이 deliver한다', (_label, target) => {
-      const { port, deliver } = spyPort()
-      const handler = createChatHandler(port, resolveName)
-
-      handler({ type: 'chat:emote', emote: '인사', target }, actor)
-
-      expect(deliver).toHaveBeenCalledTimes(1)
-      const arg = deliver.mock.calls[0]?.[0]
-      expect(arg).toEqual({ speaker: actor, speakerName: '가람', channel: 'emote', text: '인사' })
-      expect(Object.prototype.hasOwnProperty.call(arg, 'target')).toBe(false)
-    })
-
     it('정규화 뒤 빈 본문이면 deliver하지 않고 은신도 풀지 않은 채 빈 본문 원문으로 거부한다', () => {
       const { port, deliver } = spyPort()
       const release = vi.fn<ReleaseStealth>(() => undefined)
@@ -236,8 +127,8 @@ describe('createChatHandler', () => {
   })
 
   /**
-   * 은신 해제 지점(#247, 스펙 §3.3) — say·yell(command2.c:672·command6.c:50)과 소셜(action.c:58)은 전달 전에
-   * PHIDDN을 푼다. say·yell·pose는 빈 본문·침묵 판정 뒤, 감정표현은 침묵 판정 앞에서 푼다(스펙 §3.3 1).
+   * 은신 해제 지점(#247, 스펙 §3.3) — say·yell(command2.c:672·command6.c:50)은 전달 전에 PHIDDN을 푼다.
+   * say·yell·pose는 빈 본문·침묵 판정 뒤에 푼다(스펙 §3.3 1). 감정표현은 chat:action 핸들러가 맡는다.
    */
   describe('은신 해제', () => {
     function spyRelease() {
@@ -262,20 +153,6 @@ describe('createChatHandler', () => {
         )
       },
     )
-
-    it('chat:emote는 전달 전에 releaseStealth(발화자)를 1회 부른다', () => {
-      const { port, deliver } = spyPort()
-      const release = spyRelease()
-      const handler = createChatHandler(port, resolveName, release)
-
-      handler({ type: 'chat:emote', emote: '인사', target: 'char-2' }, actor)
-
-      expect(release).toHaveBeenCalledTimes(1)
-      expect(release).toHaveBeenCalledWith('char-1')
-      expect(release.mock.invocationCallOrder[0]).toBeLessThan(
-        deliver.mock.invocationCallOrder[0] ?? 0,
-      )
-    })
 
     it('해제가 이름 해석 앞이라 화자 이름이 미해석이어도 해제는 실행된다', () => {
       const { port, deliver } = spyPort()
@@ -304,8 +181,8 @@ describe('createChatHandler', () => {
   })
 
   /**
-   * 빈 본문·침묵 거부(스펙 §1.1.1·§3.3 1, D19). say·yell·pose는 정규화 → 빈 본문 → PSILNC → 은신 해제 순서이고,
-   * 감정표현은 은신 해제 → PSILNC 순서다. 침묵은 합성 플래그(`resolveActorFlags`)의 PSILNC만 보고 클래스 예외가 없다.
+   * 빈 본문·침묵 거부(스펙 §1.1.1·§3.3 1, D19). say·yell·pose는 정규화 → 빈 본문 → PSILNC → 은신 해제 순서다.
+   * 침묵은 합성 플래그(`resolveActorFlags`)의 PSILNC만 보고 클래스 예외가 없다.
    */
   describe('빈 본문·침묵 거부', () => {
     const SILENCED = F_SET('0000000000000000', PSILNC)
@@ -394,38 +271,6 @@ describe('createChatHandler', () => {
         code: 'rule_rejected',
         message: '말을 해 보았지만 이 방 밖의 사람들은 들리지 않는듯 하군요.',
       })
-    })
-
-    it('chat:emote가 침묵이면 은신을 1회 푼 뒤 "한마디도 할수 없습니다!"로 거부하고 전달하지 않는다', () => {
-      const { port, deliver, release } = spies()
-      const flags = vi.fn(silenced)
-      const handler = createChatHandler(port, resolveName, release, flags)
-
-      const result = handler({ type: 'chat:emote', emote: '인사', id: 'e1' }, actor)
-
-      expect(result).toEqual({
-        type: 'error',
-        code: 'rule_rejected',
-        message: '한마디도 할수 없습니다!',
-        correlationId: 'e1',
-      })
-      expect(release).toHaveBeenCalledTimes(1)
-      expect(release).toHaveBeenCalledWith('char-1')
-      expect(release.mock.invocationCallOrder[0]).toBeLessThan(
-        flags.mock.invocationCallOrder[0] ?? 0,
-      )
-      expect(deliver).not.toHaveBeenCalled()
-    })
-
-    it('chat:emote 빈 별칭은 침묵이 아니면 조용히 버린다(응답 없음, 은신 해제는 일어남)', () => {
-      const { port, deliver, release } = spies()
-      const handler = createChatHandler(port, resolveName, release, () => '0000000000000000')
-
-      const result = handler({ type: 'chat:emote', emote: '\u200B', id: 'e2' }, actor)
-
-      expect(result).toBeUndefined()
-      expect(release).toHaveBeenCalledTimes(1)
-      expect(deliver).not.toHaveBeenCalled()
     })
 
     // 핸들러는 클래스를 읽지 않는다 — class 12(DM) 캐릭터도 합성 플래그에 PSILNC가 있으면 거부된다.

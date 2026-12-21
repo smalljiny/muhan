@@ -166,6 +166,7 @@ describe('등반 낙상 — 프로덕션 조립 경로', () => {
     const mine = h.eventsFor(P)
     expect(mine.map((e) => e.type)).toEqual([
       'world:fell',
+      'chat:notice',
       'world:room',
       'inventory:snapshot',
       'character:stats',

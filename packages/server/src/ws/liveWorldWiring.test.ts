@@ -633,7 +633,7 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
     channelPort.deliver({
       speaker,
       speakerName: '가람',
-      channel: 'emote',
+      channel: 'pose',
       text: '인사',
       target: 'char-a2',
     })
@@ -642,7 +642,7 @@ describe('assembleRoomChannelPort (#6 채팅 전파 — wiring 레벨)', () => {
     expect(firstCall).toBeDefined()
     expect(firstCall?.[1]).toEqual({
       type: 'chat:said',
-      channel: 'emote',
+      channel: 'pose',
       speakerCharacterId: 'char-a1',
       speakerName: '가람',
       text: '인사',

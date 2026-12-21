@@ -10,6 +10,12 @@ import { characterStatsEvent } from '../characterStatsEvent.js'
 import { commitRefreshedCharacter } from '../commitRefreshedCharacter.js'
 import type { RefreshCombatStateDeps } from '../refreshCombatState.js'
 import { makeErrorEvent } from '../serverEvent.js'
+import {
+  levelUpNotice,
+  prestigeNotice,
+  type ChatNoticeEvent,
+  type WorldAnnouncer,
+} from '../worldNotice.js'
 
 /**
  * train 핸들러 의존성 seam(전역 금지 — 인자 주입).
@@ -22,12 +28,14 @@ import { makeErrorEvent } from '../serverEvent.js'
  * `markCharacterDirty`는 write-behind 영속화 seam으로, 핸들러가 결과 문서 확정 때 1회 소비한다(train()은 마킹하지 않는다).
  * `now`는 현재 절대 틱 seam(`worldClock.currentTick()` 도메인)이다. 명령 첫머리에서 **1회만** 읽어 플래그 합성·
  * train()의 잠력격발 해제 판정·`character:stats` 유효 최대치 판정에 같은 값을 쓴다.
+ * `announce`(선택)는 레벨 상승·초인 승급 전 서버 공지 송신기다(D15) — 수련자 본인을 빼고 보낸다.
  */
 export interface TrainHandlerDeps extends RefreshCombatStateDeps {
   readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
   readonly resolveRoom: (characterId: string) => RoomNode | undefined
   readonly markCharacterDirty: MarkCharacterDirty
   readonly now: () => number
+  readonly announce?: WorldAnnouncer
 }
 
 /** train() 거부 사유의 사람용 한국어 message. 6개 사유 전부를 빠짐없이 사상한다(Record로 강제). */
@@ -82,8 +90,16 @@ const REJECT_MESSAGES: Record<Extract<TrainResult, { ok: false }>['reason'], str
  * 변환 입력은 `train()`이 **확정한 문서**(`result.character`)다. 명령 시작 시점의 `live.character`를
  * 넘기면 방금 오른 레벨과 그 레벨에서 파생되는 `hpMax`·`mpMax`가 한 박자 늦게 나간다.
  *
+ * ## 레벨 상승·초인 공지 (D15, OQ1)
+ * 성공 확정 뒤 `prestige === 'caretaker'`면 초인 승급 공지, 아니면 `levelsGained >= 1`이면 레벨 상승 공지를 만들고
+ * 그 밖(무적 전환 — 레벨이 1에서 끝난다)은 공지하지 않는다. `announce`가 있으면 수련자를 뺀 접속자에게 보내고 같은
+ * 공지를 응답 배열 끝에 붙인다. 원본은 `broadcast_all`로 공지를 "축하합니다!" 결과 문구보다 먼저 내지만
+ * (command7.c:631-632·652-658), 핸들러 안에서 본인에게 직접 보내면 공지가 반환 응답(수련 결과)보다 먼저 도착하므로
+ * 응답 끝에 붙여 결과 뒤에 오게 한다. `announce`가 없으면 응답은 두 이벤트 그대로다.
+ *
  * 반환:
- *   - 성공 → `[progress:trained, character:stats]`(둘 다 상태 이벤트라 correlationId 없음 — world:room 선례).
+ *   - 성공 → `[progress:trained, character:stats]`(둘 다 상태 이벤트라 correlationId 없음 — world:room 선례),
+ *     공지가 있으면 끝에 `chat:notice`.
  *   - 해제 동반 거부(`released`) → `[character:stats, error{rule_rejected}]` — 해제는 거부돼도 확정된다.
  *   - 그 밖의 게임 규칙 거부 → `error{rule_rejected, message}` **1개**(id 있으면 correlationId 반향 — D-D).
  *     상태가 안 바뀌었으므로 스탯 스냅샷을 붙이지 않는다.
@@ -137,7 +153,7 @@ export function createTrainHandler(deps: TrainHandlerDeps): CommandHandler {
     //     stats는 유효값 5-튜플(`Character['stats']` 타입 그대로)이다 — 뒤이은 character:stats와 같은 값이다
     //     (class-self-buff-skills D4). map/spread는 5-튜플을 number[]로 넓혀 와이어 계약을 깬다.
     commitRefreshedCharacter(deps, live, result.character, now)
-    return [
+    const response: ServerEvent[] = [
       {
         type: 'progress:trained',
         level: result.character.level,
@@ -152,5 +168,20 @@ export function createTrainHandler(deps: TrainHandlerDeps): CommandHandler {
       // 연마가 확정한 문서에서 변환한다(위 헤더 참조) — 라이브 엔트리에 실은 것과 같은 객체다.
       characterStatsEvent(result.character, now),
     ]
+    // (7) 레벨·초인 공지(D15) — 다른 접속자에게 보내고 본인 응답 끝에 같은 공지를 싣는다.
+    const notice = trainNotice(result)
+    if (notice !== undefined && deps.announce !== undefined) {
+      deps.announce(notice, actor.characterId)
+      response.push(notice)
+    }
+    return response
   }
+}
+
+/** 수련 성공 결과의 공지 — 초인 승급 우선, 그다음 1단계 이상 상승, 그 밖(무적 전환)은 없다(OQ1). */
+function trainNotice(result: Extract<TrainResult, { ok: true }>): ChatNoticeEvent | undefined {
+  const { name, level } = result.character
+  if (result.prestige === 'caretaker') return prestigeNotice(name)
+  if (result.levelsGained >= 1) return levelUpNotice(name, level, result.levelsGained)
+  return undefined
 }

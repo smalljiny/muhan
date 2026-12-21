@@ -12,6 +12,7 @@ import { createIgnoreHandler } from './handlers/ignore.js'
 import type { SocialChatDeps } from './chatChannelDeps.js'
 import { createAttackHandler } from './handlers/attack.js'
 import { createCastHandler } from './handlers/cast.js'
+import { createSocialActionHandler } from './handlers/socialAction.js'
 import type { AttackHandlerDeps, CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 import { createGetHandler, type GetHandlerDeps } from './handlers/get.js'
 import { createDropHandler } from './handlers/drop.js'
@@ -169,15 +170,15 @@ export interface GameCommandDeps {
 }
 
 /**
- * 기본 명령 레지스트리를 만든다 — 무인증 `debug:echo`와 자유채팅 `chat:message`·`chat:emote`를 항상
+ * 기본 명령 레지스트리를 만든다 — 무인증 `debug:echo`와 자유채팅 `chat:message`를 항상
  * 연결하고, `GameCommandDeps`의 각 필드(`chat` 제외 — 화자 이름 출처)가 주어지면 대응 명령을 추가로 연결한다.
  *
  * plain object가 아닌 `Map`을 쓰는 것이 load-bearing이다: `registry.get('__proto__')`는
  * prototype 속성에 도달하지 않고 undefined를 반환해 allowlist 우회를 원천 차단한다.
  *
  * `channelPort`는 채팅 핸들러가 발화를 핸드오프할 채널 전달 포트다 — 팩토리는 어댑터를 소유하지 않고
- * 필수 파라미터로 받는다(기본 어댑터 소유·주입은 registerWebsocket 책임). 같은 핸들러 인스턴스를
- * chat:message·chat:emote 두 type에 공유 연결한다(핸들러가 내부에서 type을 narrow한다).
+ * 필수 파라미터로 받는다(기본 어댑터 소유·주입은 registerWebsocket 책임). 핸들러는 chat:message에
+ * 연결한다(핸들러가 내부에서 type을 narrow한다).
  * 채팅 핸들러의 화자 이름 출처는 `deps.chat.resolveSpeakerName`이다. `chat` 미주입(라이브 월드가 없는 조립)이면
  * 항상 `undefined`를 주는 리졸버로 조립해 chat 명령은 handled로 끝나되 발화는 전달되지 않는다 — 이름 미해석
  * 화자의 발화를 전달하지 않는 규칙(스펙 §3.3)과 같은 결과다.
@@ -206,7 +207,6 @@ export function createCommandRegistry(
   const registry = new Map<string, CommandHandler>([
     ['debug:echo', echoHandler],
     ['chat:message', chatHandler],
-    ['chat:emote', chatHandler],
   ])
   if (deps?.social !== undefined) {
     registry.set('chat:global', createGlobalChatHandler(deps.social))
@@ -231,6 +231,7 @@ export function createCommandRegistry(
   }
   if (deps?.cast !== undefined) {
     registry.set('progress:cast', createCastHandler(deps.cast))
+    registry.set('chat:action', createSocialActionHandler(deps.cast))
   }
   if (deps?.get !== undefined) {
     registry.set('item:get', createGetHandler(deps.get))

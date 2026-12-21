@@ -7,17 +7,21 @@ import { sendDeathInventory, sendDeathRoomView } from './deathDropNotice.js'
 import type { SafeLogError } from './isolate.js'
 import { sendRevivalNotice, type RevivalNoticeDeps } from './revivalNotice.js'
 import type { SendToRoom } from './roomBroadcast.js'
+import { sendDeathNotice } from './worldNotice.js'
 
 /**
- * 플레이어 사망 통지 헬퍼 — 사망 seam(killer 없음)을 부르고 부활 이동 알림 → death 스냅샷 → 사망한 방
- * `world:room` → 부활 문서 `character:stats` 순으로 보낸다. health-pulse(DoT 사망)와 등반 낙상 사망이 공유한다.
+ * 플레이어 사망 통지 헬퍼 — 사망 seam(killer 없음)을 부르고 사망 공지(D14) → 부활 이동 알림 → death 스냅샷 →
+ * 사망한 방 `world:room` → 부활 문서 `character:stats` 순으로 보낸다. health-pulse(DoT 사망)·등반 낙상 사망·PvP
+ * 사망이 공유한다. 대련장(RSUVIV) 사망은 공지하지 않는다.
  *
- * 영속 마킹은 사망 seam이 부활 문서에 대해 이미 하므로 여기서 하지 않는다. 네 전송은 각각 격리한다
+ * 영속 마킹은 사망 seam이 부활 문서에 대해 이미 하므로 여기서 하지 않는다. 다섯 전송은 각각 격리한다
  * (앞 전송이 실패해도 뒤 전송은 나간다).
  */
 
 export interface PlayerDeathNoticeDeps {
-  readonly liveRegistry: Pick<LiveCharacterRegistry, 'get'>
+  /** `list`가 없으면 사망 공지를 건너뛴다(OQ4 — 기존 조립·fake 무변경). */
+  readonly liveRegistry: Pick<LiveCharacterRegistry, 'get'> &
+    Partial<Pick<LiveCharacterRegistry, 'list'>>
   readonly firePlayerDeath: DeathSeams['firePlayerDeath']
   /** 방 번호 → 라이브 방 노드(부활 방 해석). */
   readonly resolveRoomById: (roomId: number) => RoomNode | undefined
@@ -36,6 +40,8 @@ export interface PlayerDeathTarget {
   /** 사망한 방(부활 알림의 출발 방). */
   readonly room: RoomNode
   readonly now: number
+  /** PvP 처치자 — 있으면 사망 공지 처치자가 플레이어(수신자별 가림), 없으면 자기 사망(DoT·낙상). */
+  readonly killerId?: string
 }
 
 /**
@@ -76,6 +82,17 @@ export function notifyPlayerDeath(
       logError({ err, characterId: id, step }, `${label} 통지 실패(${step})`)
     }
   }
+  const { killerId } = target
+  isolate('death-notice', () =>
+    sendDeathNotice(
+      { ...noticeDeps, liveRegistry: deps.liveRegistry, logError },
+      {
+        deadName: revived.character.name,
+        room,
+        killer: killerId === undefined ? null : { kind: 'player', characterId: killerId },
+      },
+    ),
+  )
   isolate('revival', () => sendRevivalNotice(revivalDeps, id, revived.character, room))
   isolate('death-inventory', () => sendDeathInventory(noticeDeps, id, revived))
   isolate('death-room-view', () => sendDeathRoomView(noticeDeps, room, id))

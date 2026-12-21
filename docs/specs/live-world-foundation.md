@@ -212,7 +212,7 @@ fan-out 대상 결정은 `createRoomChannelAdapter`(발화자 현재 방의 occu
 - **`world:room`은 스냅샷이고 입·퇴장 델타는 `world:presence`가 담당한다** — `world:room`은 발생 시점이 진입·이동 성공 두 곳뿐이다. 내가 가만히 있는 동안 다른 사람이 들어오거나 나가는 변화는 `world:presence`가 점유자 목록과 알림에 반영하고, 다음 `world:room`에서 목록이 다시 수렴한다. 몬스터·아이템 변화는 여전히 델타가 없다.
 - **스폰 정책 미완결** — orphan `currentRoom`은 `DEFAULT_START_ROOM = 1` 단일 폴백으로만 방어한다. 레벨·종족·소속별 시작지 정책은 별도다.
 - **채널 fan-out에 가시성 필터 없음** — 방 채널 fan-out은 occupants 전 멤버 대상이며 발화자 자신도 제외하지 않는다. PINVIS·어둠·투명 필터는 E5가 담당한다. (방 **표시**의 가시성 필터는 E11에서 별도로 들어왔다 — [`movement-rooms.md`](movement-rooms.md) §방 표시 가시성 필터. 두 필터는 다른 관심사다.)
-- **방 채널은 방 단위, 외침만 인접 방 1홉** — 실 방 어댑터는 `say`·`yell`·`pose`·`emote`를 방 단위로 전달하고, 외침(`yell`)은 방 fan-out 뒤 인접 방 1홉에 화자 없는 `chat:yellEchoed`를 더 보낸다(#37, `ws/roomChannelPortAssembly.ts`). 전역 채널(잡담·환호)은 이 어댑터가 아니라 `chat:global` 핸들러가 레벨·침묵·비용을 판정한 뒤 라이브 접속자 전원에게 보낸다([`freechat-permission-seam.md`](freechat-permission-seam.md)).
+- **방 채널은 방 단위, 외침만 인접 방 1홉** — 실 방 어댑터는 `say`·`yell`·`pose`를 방 단위로 전달하고, 외침(`yell`)은 방 fan-out 뒤 인접 방 1홉에 화자 없는 `chat:yellEchoed`를 더 보낸다(#37, `ws/roomChannelPortAssembly.ts`). 전역 채널(잡담·환호)은 이 어댑터가 아니라 `chat:global` 핸들러가 레벨·침묵·비용을 판정한 뒤 라이브 접속자 전원에게 보낸다([`freechat-permission-seam.md`](freechat-permission-seam.md)).
 - **몬스터 측 live-ization은 전투 tick까지다** — 몬스터 전투 tick은 boot에 연결됐다(위 §몬스터 전투 tick 조립). 플레이어 HP·MP 재생 펄스·특수공격 상태·DoT는 #189가 boot에 연결했다(1Hz health-pulse 슬롯 `world/healthPulseBinding.ts`, 처리기 `ws/healthPulseWiring.ts`, 상태 부여 `ws/statusGrant.ts`. [combat.md](combat.md) §health-pulse).
 
 ## 관련 문서

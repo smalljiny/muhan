@@ -73,6 +73,8 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'chat:told': false,
   'chat:ignoreList': false,
   'chat:ignoreChanged': false,
+  'chat:acted': false,
+  'chat:notice': false,
   'progress:trained': false,
   'progress:studied': false,
   'progress:taught': false,
@@ -343,6 +345,14 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
   'chat:told': { type: 'chat:told', speakerName: null, text: '안녕' },
   'chat:ignoreList': { type: 'chat:ignoreList', names: ['가람'] },
   'chat:ignoreChanged': { type: 'chat:ignoreChanged', name: '가람', change: 'added' },
+  'chat:acted': {
+    type: 'chat:acted',
+    action: '웃어',
+    perspective: 'observer',
+    actorCharacterId: 'c2',
+    actorName: '가람',
+  },
+  'chat:notice': { type: 'chat:notice', notice: { kind: 'prestige', name: '가람' } },
   'progress:trained': {
     type: 'progress:trained',
     level: 2,

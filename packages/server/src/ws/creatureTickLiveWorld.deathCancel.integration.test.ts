@@ -33,6 +33,7 @@ import {
 import { applyPlayerDeath } from '../progression/death.js'
 import { MMAGIC } from '../world/hexFlags.js'
 import { flagsHex } from '../world/roomFixtures.testutil.js'
+import { skipWorldNotices } from './worldNotice.testutil.js'
 
 /**
  * 사망 취소 상태(D8) 통합 테스트 — 프로덕션 조립 경로(바인딩 슬롯 + worldRuntime + wiring)로 스펙 G4의
@@ -97,6 +98,7 @@ describe('사망 취소 상태 표적(D8) — 프로덕션 조립 경로', () =>
     // 굴림 예산 1: 오크 근접 명중 판정(rollHit)만. 피해 굴림 없음, P는 반격하지 않는다(aliveAtStart).
     combatRngScript.load([MONSTER_HIT])
     h.runCreatureTick()
+    skipWorldNotices(h.send)
     expect(combatRngScript.remaining()).toBe(0)
 
     const events = h.eventsFor(P)
