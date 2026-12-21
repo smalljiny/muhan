@@ -71,19 +71,19 @@ Story 순서의 근거:
 
 ## Story List
 
-### [ ] Story 1: shared 원본 바이트 폭과 줄임말 스키마
+### [x] Story 1: shared 원본 바이트 폭과 줄임말 스키마
 - **Type**: tdd
 - **Goal**: 새 `naming/legacyByteWidth.ts`(원본 바이트 폭·글자 경계 절단, D7)와 `protocol/aliasCommands.ts`·`protocol/aliasEvents.ts`(상한 상수·원문 문구·이름/본문/엔트리 스키마·명령 3종·`alias:table` 스키마, D4·D18)를 데이터로 두고 배럴에서 내보낸다. 와이어 union과 동작은 바뀌지 않는다.
 - **Tasks**:
-  - [ ] T1.1 — Record baseline line counts, BASE_V, and parallel freeze lists
+  - [x] T1.1 — Record baseline line counts, BASE_V, and parallel freeze lists
     - 공통 지침의 `wc -l` 결과(B)와 `BASE_V`를 Story 1 보고서에 적는다.
     - OQ7: `ls docs/topics` 와 `ls ../muhan.worktrees`로 진행 중인 토픽을 찾고, 각 계획의 동결(diff 0) 목록에 이 토픽이 바꾸는 파일(공통 지침 줄 수 목록 + 새 파일 경로)이 있는지 보고서에 표로 적는다. 겹치면 Story 1을 멈추고 알린다.
-  - [ ] T1.2 — Write failing tests for legacy byte width and truncation
+  - [x] T1.2 — Write failing tests for legacy byte width and truncation
     - 새 `naming/legacyByteWidth.test.ts`: `legacyByteWidth('')` → 0, `'abc'` → 3, `'공격'` → 4, `'a공'` → 3, `'😀'` → 2(코드 포인트 단위, client `legacyPad.ts` `legacyWidth`와 같은 규칙), `truncateLegacyBytes('가나다', 5)` → `'가나'`(반쪽 글자 없음), `truncateLegacyBytes('abc가', 4)` → `'abc'`, `truncateLegacyBytes('abc', 255)` → `'abc'`.
     - 같은 파일 fast-check: 임의 문자열 `s`·상한 `n`(0~300)에 대해 결과가 `s`의 접두이고 폭 ≤ `n`이며, 결과가 `s`보다 짧으면 다음 코드 포인트를 붙인 폭이 `n`을 넘는다.
-  - [ ] T1.3 — Implement naming/legacyByteWidth.ts
+  - [x] T1.3 — Implement naming/legacyByteWidth.ts
     - `legacyByteWidth(text)`: `for…of` 코드 포인트마다 `< 0x80`이면 1, 그 밖 2. `truncateLegacyBytes(text, maxBytes)`: 폭을 넘기는 글자를 통째로 버린다. 머리 주석에 원본 EUC-KR 바이트 상한(`alias.c:200`·`:211-212`·`:295`)과 client `legacyPad.ts`와 같은 규칙임을 적는다.
-  - [ ] T1.4 — Write failing schema tests for alias commands and the table event
+  - [x] T1.4 — Write failing schema tests for alias commands and the table event
     - 새 `protocol/aliasCommands.test.ts`:
       - 상수: `ALIAS_MAX_COUNT` 50, `ALIAS_NAME_MAX_BYTES` 14, `ALIAS_LINE_MAX_BYTES` 70, `ALIAS_EXPANDED_MAX_BYTES` 255, `ALIAS_SEGMENT_MAX` 64, `ALIAS_BODY_MAX` 256, `ALIAS_DELETE_NAME_MAX` 64.
       - 원문 문구 표(11행, `line` 열 + 리터럴 기대값): `:139` "더이상 줄임말을 설정할 수 없습니다.", `:165` "설정된 줄임말이 없습니다.", `:168` "줄임말:", `:187` "줄임말이 삭제되었습니다.", `:191` "그 이름으로 설정된 줄임말이 없습니다.", `:197` "그 코드로는 줄임말로 설정할 수 없습니다.", `:201` "줄임말의 길이가 너무 깁니다.", `:206` "그 줄임말은 이미 설정되어 있습니다.", `:213` "줄임말의 전체적 길이가 너무 깁니다.", `:225` "줄임말이 설정되었습니다.", `:170` 목록 행 이름 칸 폭 14.
@@ -92,22 +92,23 @@ Story 순서의 근거:
       - `alias:delete`: 이름 64자 통과, 65자·이름 금지 문자 거부, `'~!'` 통과(서버가 "없습니다"로 답한다).
     - 새 `protocol/aliasEvents.test.ts`: `reason` 네 값 통과, 모르는 `reason` 거부, `entries` 50개 통과·51개 거부, 엔트리 모르는 키 거부, 엔트리 이름 한글 8자 거부, `correlationId` 키 거부(상태 이벤트, strict).
     - 두 테스트 파일은 스키마를 `../index.js`에서 import해 배럴 export를 함께 확인한다. `index.test.ts`는 바꾸지 않는다.
-  - [ ] T1.5 — Implement aliasCommands.ts and aliasEvents.ts with limits and texts
+  - [x] T1.5 — Implement aliasCommands.ts and aliasEvents.ts with limits and texts
     - `aliasCommands.ts`: 상수 7개, `ALIAS_TEXT`(원문 문구 11개, 각 항목 위에 `// alias.c:<줄>` 주석), `aliasNameSchema`(1자 이상, 폭 ≤ 14, 공백·`#` 없음, `'~!'` 아님, `containsForbiddenNameChars` 거부), `aliasBodySchema`(1~256자, `containsForbiddenChatChars` 거부), `aliasEntrySchema = z.strictObject({ name: aliasNameSchema, body: aliasBodySchema })`, `type AliasEntry`, `aliasListCommandSchema`·`aliasDefineCommandSchema`·`aliasDeleteCommandSchema`(`id: z.string().optional()`). 70바이트 판정은 넣지 않는다(D6 — 핸들러 몫). 머리 주석에 원본 위치(`global.c:367-368`, `alias.c:10-23,153-228`)와 판정 분담(D6)을 적는다.
     - `aliasEvents.ts`: `aliasTableEventSchema = z.strictObject({ type: z.literal('alias:table'), reason: z.enum(['sync','list','set','deleted']), entries: z.array(aliasEntrySchema).max(ALIAS_MAX_COUNT) })`.
-  - [ ] T1.6 — Export alias schemas and byte width from the protocol barrel
+  - [x] T1.6 — Export alias schemas and byte width from the protocol barrel
     - `protocol/index.ts`의 `accountEvents.js` export 블록 바로 뒤에 `aliasCommands.js`(스키마·상수·`ALIAS_TEXT`·`type AliasEntry`), `aliasEvents.js`, `../naming/legacyByteWidth.js`(`legacyByteWidth`·`truncateLegacyBytes` — `characterLabels` 재노출 선례) 세 블록. `commands.ts`·`events.ts`·`version.ts`는 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared test`가 exit 0이고 T1.2·T1.4의 새 케이스가 통과한다
-  - [ ] 원문 문구 표 — `grep -cE "line: ':[0-9]+'" packages/shared/src/protocol/aliasCommands.test.ts`가 11 이상이고, `grep -cE "더이상 줄임말을 설정할 수 없습니다\." packages/shared/src/protocol/aliasCommands.test.ts`가 1 이상이다
-  - [ ] `grep -cE "aliasCommands|aliasEvents|legacyByteWidth" packages/shared/src/protocol/index.ts`가 3 이상이다
-  - [ ] union 미등록 — `grep -nE "alias" packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts`가 exit 1이고 출력이 없다
-  - [ ] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
-  - [ ] `pnpm --filter shared build` 뒤 `pnpm --filter shared type-check`·`pnpm --filter server type-check`·`pnpm --filter client type-check`·`pnpm --filter shared lint`가 exit 0이다
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
-  - [ ] Story 1 보고서에 B·`BASE_V`·OQ7 동결 목록 대조 표가 있다
-  - [ ] 줄 수 기준 `protocol/index.ts` ≤ B + 16, 새 파일은 각각 400줄 미만이다
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter shared test`가 exit 0이고 T1.2·T1.4의 새 케이스가 통과한다
+  - [x] 원문 문구 표 — `grep -cE "line: ':[0-9]+'" packages/shared/src/protocol/aliasCommands.test.ts`가 11 이상이고, `grep -cE "더이상 줄임말을 설정할 수 없습니다\." packages/shared/src/protocol/aliasCommands.test.ts`가 1 이상이다
+  - [x] `grep -cE "aliasCommands|aliasEvents|legacyByteWidth" packages/shared/src/protocol/index.ts`가 3 이상이다
+  - [x] union 미등록 — `grep -nE "alias" packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts`가 exit 1이고 출력이 없다
+  - [x] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
+  - [x] `pnpm --filter shared build` 뒤 `pnpm --filter shared type-check`·`pnpm --filter server type-check`·`pnpm --filter client type-check`·`pnpm --filter shared lint`가 exit 0이다
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
+  - [x] Story 1 보고서에 B·`BASE_V`·OQ7 동결 목록 대조 표가 있다
+  - [x] 줄 수 기준 `protocol/index.ts` ≤ B + 16, 새 파일은 각각 400줄 미만이다
+  - [x] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+- **Done**: b0f43b4eab0683e9026004ca1d2139a6d6200f36
 - **Commit**: `feat(shared): 줄임말 스키마와 원본 바이트 폭 계산을 더한다`
   ```
   원본 줄임말의 이름 14바이트·본문 70바이트·펼친 결과 255바이트 상한을
