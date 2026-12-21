@@ -283,8 +283,8 @@ describe('composer 갈래 표', () => {
 
 describe('composer 표 구조', () => {
   it('시작 표와 갈래 표의 키 집합을 고정한다(3b가 행을 더할 때 함께 고친다)', () => {
-    expect(Object.keys(COMPOSER_START_TABLE).sort()).toEqual(['board:composing', 'mail:composing'])
-    expect(Object.keys(COMPOSER_BRANCHES).sort()).toEqual(['board', 'mail'])
+    expect(Object.keys(COMPOSER_START_TABLE).sort()).toEqual(['board:composing', 'forge:composing', 'mail:composing'])
+    expect(Object.keys(COMPOSER_BRANCHES).sort()).toEqual(['board', 'forge', 'mail'])
   })
 })
 

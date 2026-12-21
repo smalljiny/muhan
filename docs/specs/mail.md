@@ -199,6 +199,7 @@ SOV — 동사는 마지막 단어다. 로컬 거부는 없고 판정은 모두 
 - **OQ6 대기열 규칙**: composer는 `mail:composing`을 이벤트 로그에서 처리한 렌더부터 줄을 모은다. 그 전에 친 줄은 명령 대기열로 가서 명령으로 해석된다. composer가 시작되면 `useCommandQueue`의 `active`가 false가 되어 대기 중인 사용자 줄·줄임말 조각과 타이머를 버리고, composer가 끝나 `active`가 다시 true가 되어도 되살리지 않는다(대기열 API를 넓히지 않고 기존 입력으로 비우기를 얻는다). 3b는 이 규칙을 그대로 쓴다.
 
 **3b가 더할 자리**: `ComposerState` 합집합에 `BoardComposerState`, `COMPOSER_START_TABLE`에 `'board:composing'` 행, `COMPOSER_BRANCHES`에 `board` 갈래 하나(처리기는 새 `composerBoard.ts`)를 더한다. 제목 단계와 `!!` 취소 줄은 그 갈래의 상태 전이이고 우편 갈래는 고치지 않는다. 합집합 인덱싱이 좁혀지지 않으면 `branchOf`에서 `as ComposerBranch<ActiveComposerState>`로 우회한다. 갈래가 둘이 되어도 `composer.ts`가 400줄 미만이 되게 처리기는 갈래 파일에 둔다. 구현은 [`bulletin-boards.md`](bulletin-boards.md)에 있다.
+- **대장간 갈래**(#345): `COMPOSER_START_TABLE`에 `'forge:composing'` 행, `COMPOSER_BRANCHES`에 `forge` 갈래(처리기는 `composerForge.ts`)를 `board` 행 뒤에 더한다. 메뉴 번호·이름 단계를 hint·notice로 묻고 확인 줄에서 `forge:make` 하나를 보낸다. 기준은 [`smithy-forge.md`](smithy-forge.md)다.
 
 ## 제약사항
 

@@ -54,6 +54,7 @@ import * as skillEvents from './skillEvents.js'
 import * as aliasEvents from './aliasEvents.js'
 import * as mailEvents from './mailEvents.js'
 import * as boardEvents from './boardEvents.js'
+import * as forgeEvents from './forgeEvents.js'
 import {
   pvpAttackedEventSchema,
   pvpObservedEventSchema,
@@ -626,6 +627,10 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   // 태워·소각 결과·관찰(item-burn-appraise §3.2) — 응답 순서는 incinerateEvents.ts 머리말.
   incinerateEvents.itemIncineratedEventSchema,
   incinerateEvents.itemIncinerateObservedEventSchema,
+  // 대장간 허락·결과·관찰(smithy-forge-commands §3.2) — 응답 순서는 forgeEvents.ts 머리말.
+  forgeEvents.forgeComposingEventSchema,
+  forgeEvents.forgeMadeEventSchema,
+  forgeEvents.forgeObservedEventSchema,
   itemBouncedEventSchema,
   // 아이템 사용 소비 결과(v28, #205) — 본인 전용. 형태 결정은 itemUseEvents.ts 머리말이 담당한다.
   itemConsumedEventSchema,

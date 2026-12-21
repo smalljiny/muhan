@@ -19,8 +19,10 @@ import { interpretDoorCommand } from './interpretDoorCommand.js'
 import { interpretEquipCommand } from './interpretEquipCommand.js'
 import { interpretGiveCommand } from './interpretGiveCommand.js'
 import { interpretInfoCommand } from './interpretInfoCommand.js'
+import { interpretHelpCommand } from './interpretHelpCommand.js'
 import { interpretItemCommand } from './interpretItemCommand.js'
 import { interpretIncinerateCommand } from './interpretIncinerateCommand.js'
+import { interpretForgeCommand } from './interpretForgeCommand.js'
 import { interpretItemUseCommand } from './interpretItemUseCommand.js'
 import { interpretMailCommand } from './interpretMailCommand.js'
 import { interpretBoardCommand } from './interpretBoardCommand.js'
@@ -50,6 +52,8 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['hold', (parsed) => interpretEquipCommand('hold', parsed)],
   ['equipment', (parsed) => interpretEquipCommand('equipment', parsed)],
   ['burn', interpretIncinerateCommand],
+  ['forge', () => interpretForgeCommand('forge')],
+  ['newforge', () => interpretForgeCommand('newforge')],
   ['drink', (parsed) => interpretItemUseCommand('drink', parsed)],
   ['readscroll', (parsed) => interpretItemUseCommand('readscroll', parsed)],
   ['zap', (parsed) => interpretItemUseCommand('zap', parsed)],
@@ -76,6 +80,8 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['whois', (parsed) => interpretInfoCommand('whois', parsed)],
   ['health', (parsed) => interpretInfoCommand('health', parsed)],
   ['info', (parsed) => interpretInfoCommand('info', parsed)],
+  ['help', (parsed) => interpretHelpCommand('help', parsed)],
+  ['welcome', (parsed) => interpretHelpCommand('welcome', parsed)],
   ['bank', (parsed) => interpretBankCommand('bank', parsed)],
   ['deposit', (parsed) => interpretBankCommand('deposit', parsed)],
   ['withdraw', (parsed) => interpretBankCommand('withdraw', parsed)],
