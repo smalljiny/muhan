@@ -42,6 +42,8 @@
 | 영속 능력치(base)에 활성 자기 강화 기술의 가산을 더해 읽는 시점에 파생한 능력치 | 유효 능력치 | `effectiveStatsAt`, `effectiveStat`, `effectiveStrength` | 현재 능력치, 최종 능력치. 영속 `stats`는 base이고 유효 능력치를 저장하지 않는다 |
 | 이 체력 이하로 몬스터에게 맞으면 자동으로 도망하게 하는 임계값(원본 설정 키 `도망수치`, PWIMPY 임계값) | 도망수치 | `wimpy.threshold`, 비트 `PWIMPY`, 오라클 `WIMPYVALUE` (wimpy threshold) | — |
 | 몬스터 근접에 맞은 뒤 도망수치·공포(PFEARS) 판정으로 명령 없이 일어나는 도망 | 자동 도주 | `autoFlee`, `AutoFleeSeam`, `createAutoFlee` (auto-flee) | — |
+| 편지를 보내고 받는 방(원본 `RPOSTO`, 기준 월드 방 1040) | 우체국 | `RPOSTO`(방 플래그 10), `mail:*` 명령의 게이트 | 우편소, 포스트 오피스 |
+| 받는 사람의 우편함에 쌓이는 글 한 통(원본 명령어 `편지보내기`·`편지받기`·`편지삭제`) | 편지 | `mails` 컬렉션의 문서 하나, `MailRepository`, 와이어 `mail:*` | 메일, 메시지 |
 | 이동할 때 순서대로 거치는 거부 검사 목록 | 게이트 검사 | `evaluateMoveGates`, `MOVE_GATE_ORDER` | 건틀릿 |
 
 ## 디버프 주문의 이름

@@ -22,6 +22,7 @@ export {
   normalizeChatText,
   containsForbiddenChatChars,
   containsForbiddenNameChars,
+  stripForbiddenChatChars,
 } from './chatText.js'
 export {
   clientCommandSchema,
@@ -209,3 +210,26 @@ export {
   raceLabel,
   levelTitle,
 } from '../naming/characterLabels.js'
+export {
+  MAILBOX_MAX_LETTERS,
+  MAILBOX_READ_LIMIT,
+  MAIL_MAX_LINES,
+  MAIL_LINE_MAX_BYTES,
+  MAIL_RECIPIENT_MAX,
+  MAIL_TEXT,
+  mailLineSchema,
+  mailRecipientSchema,
+  mailComposeCommandSchema,
+  mailSendCommandSchema,
+  mailReadCommandSchema,
+  mailDeleteCommandSchema,
+} from './mailCommands.js'
+export {
+  mailLetterViewSchema,
+  mailComposingEventSchema,
+  mailSentEventSchema,
+  mailLettersEventSchema,
+  mailDeletedEventSchema,
+  mailWaitingEventSchema,
+  type MailLetterView,
+} from './mailEvents.js'

@@ -146,6 +146,8 @@ export interface LiveWorldWiring {
   readonly resolveRoomById: (roomId: number) => RoomNode | undefined
   /** 아이템 템플릿 인덱스 — 묶음 값 그대로(미지정이면 빈 인덱스). 몬스터 상점 명령 묶음이 소비한다(#277 P3). */
   readonly objectTemplates: ObjectTemplateIndex
+  /** 우편 저장소(`mailStore`) — 묶음 값 그대로(없으면 우편 명령 미등록, D8). */
+  readonly mailStore?: LiveWorldWiringBundle['mailStore']
   /**
    * combat:upDmg 연결용 잠력격발 의존(#249). 굴림 seam만 새로 1회 만들고, 만료 정리 루틴은 아래 `upDmgExpiry`와
    * **같은 참조**(D21), 나머지(레지스트리·마킹·by-character 방 리졸버·이름 리졸버·방 송신기·시계·logger)는 기존
@@ -535,6 +537,7 @@ export function createLiveWorldWiring(
     pickCooldowns,
     resolveRoomById,
     objectTemplates: bundle.objectTemplates ?? EMPTY_OBJECT_TEMPLATES,
+    mailStore: bundle.mailStore,
     upDmgDeps,
     optionsDeps,
     getDeps: itemDeps,

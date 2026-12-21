@@ -168,6 +168,8 @@
   - `characterRepository.ts`가 재-export해 기존 import 경로를 보존한다.
   - 재파생은 금지한다. `removeDefault()` 같은 교정이 한쪽에만 반영되면 허용 키가 달라지고, 그 불일치는 예외도 로그도 남기지 않기 때문이다.
 - **`BankRepository`**(`bankRepository.ts`) — `IRepository<BankAccount>` 구현. 생성자가 `Db`와 `ObjectRepository`(보관 하이드레이션용)를 주입받는다. `init()`은 `{owner:1}` unique 인덱스(계좌 1:1)를 만든다. `hydrateHoldings(bankAccountId)`는 `objects.findByOwner({type:'bank', id: bankAccountId})`로 보관 뷰를 파생한다. **금화 무결성 가드(불변식 6)**는 별도 로직이 아니다. 스키마 경계(`gold: int().min(0).max(300_000_000)`)가 `insert`와 `updateById`(partial parse) 양쪽에서 강제한다.
+- **`MailRepository`**(`mailRepository.ts`) — 편지 한 통 = `mails` 문서 하나(`IRepository`를 구현하지 않는다). `init()`은 `{recipientId:1, sentAt:1, _id:1}` 인덱스를 보장한다. 쓰기는 SaveEngine 밖에서 즉시 await하고, `insertLetter` 전에 경계 스키마로 검증한다(구조·길이만 보고 금지 문자는 보지 않는다). 필터는 `recipientId`(비지 않은 문자열로 검증한 서버 값)만 쓴다. 메서드와 계약은 [`mail.md`](mail.md)가 소유한다.
+- **`CharacterRepository.findActiveByName(name)`** — 삭제되지 않은 캐릭터를 이름 정확 일치로 찾아 `{_id, name}`만 돌려준다(`status: {$ne:'deleted'}`, `status` 없는 구버전 문서 포함). 후보 3개(첫 ASCII 대문자화·원문·ASCII 소문자화)를 `$in`으로 기존 `{name:1}` unique 인덱스에서 찾는다. 우편 받는 사람 조회 전용이다.
 - **`WorldRepository`**(`worldRepository.ts`) — `IRepository<T>`를 **구현하지 않는다**. roomState에는 `_id`가 없고 `roomId`(숫자)가 자연키라 문자열 `_id` 계약과 맞지 않기 때문이다. 저장 문서 타입은 `RoomStateDoc = RoomState & { _id: number }`다. 메서드는 세 개다: `findByRoomId(roomId)`, `upsert(state)`(`updateOne({_id: roomId}, {$set}, {upsert:true})`), `deleteByRoomId(roomId)`(0건 매칭 시 `DocumentNotFoundError`). `WorldRepository`에는 자체 `init()`이 없다(자연키라 unique 인덱스가 필요 없음). 그래서 `index.ts` 부팅 연결에도 포함되지 않는다.
 
 인덱스 수명주기는 각 repository가 자기 컬렉션의 `init()`으로 관리한다(`createIndex`는 멱등).
@@ -188,7 +190,7 @@ objmon 템플릿 카탈로그(`objects.json`/`creatures.json`) 로딩과 몬스�
 
 1. `getConfig()` — env를 검증하고, 실패하면 즉시 `process.exit(1)`한다.
 2. `connectMongo(config.MONGODB_URI, config.MONGODB_DB_NAME)` — 실패하면 throw하고, `boot().catch()`에서 에러 메시지만 콘솔에 출력한 뒤 `process.exit(1)`한다. URI 같은 자격증명이 로그로 새지 않도록 `err.message`만 출력한다.
-3. `loadObjectTemplates()`로 object 템플릿 인덱스를 먼저 읽은 뒤(v1 승격의 출처라 저장소 생성 전에 필요하다), `ObjectRepository`(`conn.db`·템플릿 인덱스·경고 로거)/`CharacterRepository`/`BankRepository`를 생성한다(Character와 Bank에는 `objects`를 함께 주입). 그다음 `Promise.all([objects.init(), characters.init(), bank.init()])`로 프로덕션에 인덱스를 보장한다.
+3. `loadObjectTemplates()`로 object 템플릿 인덱스를 먼저 읽은 뒤(v1 승격의 출처라 저장소 생성 전에 필요하다), `ObjectRepository`(`conn.db`·템플릿 인덱스·경고 로거)/`CharacterRepository`/`BankRepository`/`MailRepository`를 생성한다(Character와 Bank에는 `objects`를 함께 주입). 그다음 `Promise.all([objects.init(), characters.init(), accounts.init(), bank.init(), mails.init()])`로 프로덕션에 인덱스를 보장한다.
 4. `loadWorldGraph()` — 월드를 인메모리 그래프로 로드하고, boot 스코프 지역 변수 `world`에 보관한다.
 5. `assembleSessionAuth(config, …)` — 세션 인증 어댑터를 조립한다. `DEV_LOGIN_ENABLED`가 true면 여기서 dev 시드 캐릭터를 `characters`에 보장하고, 정합 실패는 throw로 부팅을 멈춘다([transport-shell.md](transport-shell.md) §G4). `/health`가 `ok`면 시드도 끝났다.
 6. `buildApp({ pingDb: () => pingDb(conn.db), ... })` — ping을 `/health`의 진실 원천으로 주입하고, 5단계의 세션 인증 결과를 함께 넘긴다.

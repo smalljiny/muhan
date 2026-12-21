@@ -48,6 +48,7 @@ import {
 import * as accountEvents from './accountEvents.js'
 import * as skillEvents from './skillEvents.js'
 import * as aliasEvents from './aliasEvents.js'
+import * as mailEvents from './mailEvents.js'
 import {
   pvpAttackedEventSchema,
   pvpObservedEventSchema,
@@ -681,6 +682,12 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     stats: wireStatsSchema,
     gold: z.int().min(0),
   }),
+  // 우편 쓰기 허락·보냄·편지 목록·지움·편지 알림(post-office-mail G2) — 규칙은 mailEvents.ts 머리말이 담당한다.
+  mailEvents.mailComposingEventSchema,
+  mailEvents.mailSentEventSchema,
+  mailEvents.mailLettersEventSchema,
+  mailEvents.mailDeletedEventSchema,
+  mailEvents.mailWaitingEventSchema,
 ])
 
 export type ErrorCode = z.infer<typeof errorCodeSchema>
