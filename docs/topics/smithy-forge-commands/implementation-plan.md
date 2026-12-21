@@ -223,26 +223,27 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 4: 대장간 명령을 라우터에 등록하고 실소켓으로 검증한다
+### [x] Story 4: 대장간 명령을 라우터에 등록하고 실소켓으로 검증한다
 - **Type**: tdd
 - **Goal**: `forge` 묶음이 있을 때만 두 타입을 등록하고 부팅 조립에 연결해, 실소켓에서 본인·관찰자 이벤트와 flush 뒤 저장 문서·금화가 맞음을 확인한다.
 - **Tasks**:
-  - [ ] T4.1 — Write failing router test for conditional forge registration
+  - [x] T4.1 — Write failing router test for conditional forge registration
     - 새 `packages/server/src/ws/router.forge.test.ts`(`router.incinerate.test.ts` 모양): `forge` 있으면 `forge:open`·`forge:make` 등록, 없으면 둘 다 미등록
-  - [ ] T4.2 — Register forge handlers in router and command registry deps
+  - [x] T4.2 — Register forge handlers in router and command registry deps
     - `router.ts`: import `IncinerateHandlerDeps` 줄 바로 뒤 2줄(`createForgeHandler`·`ForgeHandlerDeps`), `incinerate?` 필드 바로 뒤 주석 + `readonly forge?: ForgeHandlerDeps`, `item:incinerate` 등록 블록 바로 뒤 `if (deps?.forge !== undefined) { … }` 블록(핸들러 하나를 두 타입에 set)
     - `commandRegistryDeps.ts`: import `assembleIncinerateDeps` 줄 바로 뒤 1줄, `incinerate: assembleIncinerateDeps(…)` 줄 바로 뒤 `forge: assembleForgeDeps(wiring.castDeps, wiring.itemDeps, wiring.objectTemplates),` 1줄
-  - [ ] T4.3 — Add live-socket integration test for forge flows
+  - [x] T4.3 — Add live-socket integration test for forge flows
     - 새 `packages/server/src/ws/forgeLiveWorld.integration.test.ts`(< 350, `merchantLiveWorld.integration.test.ts` 모양, 템플릿 900~904 주입)
     - 실소켓·Mongo flush 검증은 `incinerateLiveWorld` 하네스를 쓴다. 템플릿 주입용으로 `mongoSocketHarness.testutil.ts`에 선택 인자 `objectTemplates` 1개(+3줄, 기존 호출 불변)를 더한다
     - 방 611(RFORGE)에 X(검사, 금화 충분)·Z(관찰자): `forge:open{newforge}` → X `forge:composing{newforge, classBarred:false}`; `forge:make{newforge, kind:2, material:3, temper:5, name:'용검'}` → X `inventory:added`·`character:stats`·`forge:made`, Z `forge:observed`
     - 저장 flush 뒤 objects 문서 `ndice 6, sdice 5, pdice 5, shotsmax 500`, OENCHA 비트, 이름 `용검`, 캐릭터 금화 −8,000,000
     - 방 1042 `forge:open{newforge}` → "여기서는 무기를 만들 수가 없습니다.", 일반 방 → "여기는 대장간이 아닙니다.", 금화 부족 → 외상 문구, 불제자 X′의 `forge:make{forge, material:3}` → 직업 문구
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/router.forge.test.ts src/ws/forgeLiveWorld.integration.test.ts src/ws/router.incinerate.test.ts` 통과
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/server/src/ws/router.ts packages/server/src/ws/commandRegistryDeps.ts` 모든 행 둘째 열 0
-  - [ ] P-L·P-N 출력 없음(`router.ts` ≤ B+9, `commandRegistryDeps.ts` ≤ B+2), P-F exit 0(`plugin.ts`·`liveWorldWiring.ts`·`liveWorldWiringBundle.ts` 포함), P-T 허용 목록 안
-  - [ ] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/router.forge.test.ts src/ws/forgeLiveWorld.integration.test.ts src/ws/router.incinerate.test.ts` 통과
+  - [x] P-A: `git diff --numstat "$MB" -- packages/server/src/ws/router.ts packages/server/src/ws/commandRegistryDeps.ts` 모든 행 둘째 열 0
+  - [x] P-L·P-N 출력 없음(`router.ts` ≤ B+9, `commandRegistryDeps.ts` ≤ B+2), P-F exit 0(`plugin.ts`·`liveWorldWiring.ts`·`liveWorldWiringBundle.ts` 포함), P-T 허용 목록 안
+  - [x] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+- **Done**: 99dddaae2e1f3694f45d42324e0aa82c9b715b7a
 - **Commit**: `feat(server): 대장간 명령을 등록하고 실소켓 통합 테스트를 더한다`
   ```
   forge 묶음이 있을 때만 forge:open·forge:make를 라우터에 등록하고 부팅 조립에
@@ -257,7 +258,7 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
 - **Goal**: `제련`·`무기만들기` 줄이 인자와 무관하게 `forge:open{variant}`로 가고, 세 이벤트가 §3.5 원문 문구로 그려진다.
 - **Tasks**:
   - [ ] T5.1 — Write failing tests for interpretForgeCommand
-    - 새 `packages/client/src/commandLine/interpretForgeCommand.test.ts`: `제련`·`무기만들기`·`제련 아무거나`·`무기만들기 검 하나` → `forge:open{variant}`, 로컬 거부 없음, `interpretCommandLine` 경유 결과도 같음(passthrough 아님)
+    - 새 `packages/client/src/commandLine/interpretForgeCommand.test.ts`: `제련`·`무기만들기`·`아무거나 제련`·`검 하나 무기만들기`(동사는 줄 끝, SOV) → `forge:open{variant}`, 로컬 거부 없음, `interpretCommandLine` 경유 결과도 같음(passthrough 아님)
     - 새 `packages/client/src/commandLine/interpretForgeCommand.property.test.ts`(fast-check): 동사 + 임의 인자 줄은 늘 `forge:open`이고 `clientCommandSchema.safeParse` 성공
   - [ ] T5.2 — Implement interpretForgeCommand and add two HANDLERS rows
     - 새 `packages/client/src/commandLine/interpretForgeCommand.ts`(< 40): 인자를 버린다(원본이 `cmnd`를 읽지 않는다)
@@ -269,7 +270,7 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
     - `describeEvent.ts`: import `describeIncinerateEvent` 줄 바로 뒤 1줄, `if (incinerateText !== undefined) return incinerateText` 바로 뒤 2줄
 - **Completion Criteria**:
   - [ ] `pnpm --filter client exec vitest run src/commandLine/interpretForgeCommand.test.ts src/commandLine/interpretForgeCommand.property.test.ts src/components/describeForgeEvent.test.ts` 통과
-  - [ ] 기존 `interpretCommandLine` 계열 테스트가 수정 없이 통과(`pnpm --filter client exec vitest run src/commandLine`), `제련` passthrough 단언이 기존 테스트에 없음 — `grep -rnE '제련|무기만들기' packages/client/src --include='*.test.ts'`가 새 파일 두 개 밖의 줄을 내지 않는다
+  - [ ] 기존 `interpretCommandLine` 계열 테스트가 수정 없이 통과(`pnpm --filter client exec vitest run src/commandLine`), `제련` passthrough 단언이 기존 테스트에 없음 — `grep -rnE '제련|무기만들기' packages/client/src --include='*.test.ts'`가 이 Story의 새 테스트 파일 밖의 줄을 내지 않는다
   - [ ] P-A: `git diff --numstat "$MB" -- packages/client/src/commandLine/interpretCommandLine.ts packages/client/src/components/describeEvent.ts` 모든 행 둘째 열 0
   - [ ] P-L·P-N 출력 없음, P-F exit 0(`oracleVerbTable.ts`·`EventLog.tsx` 포함), P-T 허용 목록 안
   - [ ] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
