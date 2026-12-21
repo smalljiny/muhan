@@ -205,16 +205,16 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 4: 서버 우편 도메인 — 우체국 판별·게이트·흐름
+### [x] Story 4: 서버 우편 도메인 — 우체국 판별·게이트·흐름
 - **Type**: tdd
 - **Goal**: `RPOSTO = 10`, 새 `mail/mailStore.ts`(저장소 계약과 부팅 조립 함수), 새 `mail/mailGates.ts`(순수 동기 게이트), 새 `mail/mailService.ts`(받는 사람 조회·우편함 상한·저장 흐름)를 원본 판정 순서대로 두고 가짜 저장소로 고정한다(G1·G2, D3·D4·D14, OQ2·OQ7).
 - **Tasks**:
-  - [ ] T4.1 — Write failing table tests for mail gates against post.c lines
+  - [x] T4.1 — Write failing table tests for mail gates against post.c lines
     - 새 `mail/mailGates.test.ts`(행마다 `line`, 기대 문구 리터럴). 다층 guard 원칙 — 각 거부는 앞 게이트를 모두 통과하는 입력으로 만든다:
       - 보내기 동기 게이트 `checkMailSendSync({ roomFlags, recipient })`: 우체국 아님 + 인자 없음 → `post.c:40` "여기는 우체국이 아닙니다."(우체국이 먼저), 우체국 + 인자 없음 → `post.c:45`, 우체국 + 인자 있음 → 통과.
       - 읽기·지우기 `checkPostOffice(roomFlags, 'read' | 'delete')`: 우체국 아님 → `post.c:14x`·`post.c:18x` "이곳은 우체국이 아닙니다."(보내기 문구 "여기는"과 다름), 우체국 → 통과.
       - `RPOSTO`는 10이고 비트 10만 켠 방은 우체국, 비트 11(RNOKIL)만 켠 방은 아니다.
-  - [ ] T4.2 — Write failing flow tests for mailService with a fake store
+  - [x] T4.2 — Write failing flow tests for mailService with a fake store
     - 새 `mail/mailService.test.ts`(가짜 `MailStore` — 메모리 배열, 호출 기록):
       - 시작 `composeMail(store, recipient)`: 없는 이름 → `post.c:5x` "그런 사용자는 없습니다."(조회 1회), 있는 이름 `kim` → `{ ok, recipient: 'Kim' }`(서버가 찾은 저장 이름), 자기 자신 이름 통과.
       - 확정 `sendMail(store, actor, { recipient, lines }, now)`: 없는 이름 → `post.c:5x`·저장 0회, `lines: []` → `mail:sent`·`countForRecipient`·`insertLetter` 0회(원본 "내용 없이 `.`"), 받는 사람 19통 → 저장 1회·`mail:sent`, 20통 → 포트 "그 사람의 우편함이 가득 찼습니다."·저장 0회(우체국·존재하는 받는 사람·내용 있는 편지에서), 저장 인자가 `{ recipientId: 찾은 _id, senderId: actor id, senderName: actor 이름, sentAt: now, lines }`.
@@ -222,22 +222,23 @@ Story 순서의 근거:
       - 지우기 `deleteMail(store, characterId)`: 0통·3통 모두 `mail:deleted`, `deleteAllForRecipient` 1회.
       - 저장소 throw는 그대로 전파한다(로그·`internal` 응답은 핸들러 몫).
     - 새 `mail/mailStore.test.ts`: `createMailStore(mailRepo, characters)`가 `findActiveByName`은 캐릭터 저장소로, 나머지 다섯 메서드는 우편 저장소로 같은 인자를 넘긴다(가짜 두 객체, 호출 기록).
-  - [ ] T4.3 — Implement RPOSTO, MailStore, mailGates, and mailService
+  - [x] T4.3 — Implement RPOSTO, MailStore, mailGates, and mailService
     - `world/roomFlags.ts`: `/** 우체국 방 — RPOSTO bit 10(mtype.h). 우편 명령의 진입 게이트(post.c:39·143·182). 기준 월드에서 방 1040 하나다. */`와 `export const RPOSTO = 10`(어둠 방 상수 뒤). 머리 주석의 RPOSTO 언급은 바꾸지 않는다.
     - `mail/mailStore.ts`: `interface MailStore { findActiveByName; insertLetter; listForRecipient; hasLetters; countForRecipient; deleteAllForRecipient }`(OQ7 — 이름 조회를 우편 저장소 묶음에 함께 둔다), `MailLetterInput`·`StoredLetter` 타입, `createMailStore(mails, characters)`.
     - `mail/mailGates.ts`: `hasFlag`(`world/door.js`)와 `MAIL_TEXT`로 두 게이트. 결과는 `{ ok: true } | { ok: false; message }`.
     - `mail/mailService.ts`: 네 흐름. 결과는 `{ ok: true; event: ServerEvent } | { ok: false; message: string }`. 시각은 인자로 받는다. 머리 주석에 판정 순서(①우체국 ②인자 ③받는 사람 ④우편함 ⑤저장), 확정이 같은 ①~③을 다시 탄다(D4), ④·⑤ 사이 경쟁은 근사(OQ2)를 적는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test`가 exit 0이고 T4.1·T4.2의 새 케이스가 통과한다
-  - [ ] 원문 표 — `grep -cE "line: 'post\.c:[0-9]+'" packages/server/src/mail/mailGates.test.ts packages/server/src/mail/mailService.test.ts`의 합이 6 이상이고, `grep -cE "여기는 우체국이 아닙니다\.|이곳은 우체국이 아닙니다\." packages/server/src/mail/mailGates.test.ts`가 2 이상이다
-  - [ ] 우편함 경계 — `mailService.test.ts`에 19통 통과·20통 거부 케이스가 있다(Story 보고서에 케이스 이름)
-  - [ ] `grep -nE "export const RPOSTO = 10" packages/server/src/world/roomFlags.ts`가 1줄이다
-  - [ ] 순수 게이트 — `grep -nE "await|Promise|mailStore" packages/server/src/mail/mailGates.ts`가 exit 1이고 출력이 없다
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 줄 수 기준 `roomFlags.ts` ≤ B + 3, 새 파일은 각각 400줄 미만이다
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령과 `liveWorldWiring.ts` 허용 주입 기준(추가 0줄)이 성립한다
+  - [x] `pnpm --filter server test`가 exit 0이고 T4.1·T4.2의 새 케이스가 통과한다
+  - [x] 원문 표 — `grep -cE "line: 'post\.c:[0-9]+'" packages/server/src/mail/mailGates.test.ts packages/server/src/mail/mailService.test.ts`의 합이 6 이상이고, `grep -cE "여기는 우체국이 아닙니다\.|이곳은 우체국이 아닙니다\." packages/server/src/mail/mailGates.test.ts`가 2 이상이다
+  - [x] 우편함 경계 — `mailService.test.ts`에 19통 통과·20통 거부 케이스가 있다(Story 보고서에 케이스 이름)
+  - [x] `grep -nE "export const RPOSTO = 10" packages/server/src/world/roomFlags.ts`가 1줄이다
+  - [x] 순수 게이트 — `grep -nE "await|Promise|mailStore" packages/server/src/mail/mailGates.ts`가 exit 1이고 출력이 없다
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 줄 수 기준 `roomFlags.ts` ≤ B + 3, 새 파일은 각각 400줄 미만이다
+  - [x] 공통 지침의 무변경 파일 diff 0 명령과 `liveWorldWiring.ts` 허용 주입 기준(추가 0줄)이 성립한다
+- **Done**: e3c3ffa3090a605703a0993b92192ea98f8ad0f3
 - **Commit**: `feat(server): 우편 판정 순서와 보내기·읽기·지우기 흐름을 더한다`
   ```
   우체국 방 플래그를 두고, 보내기는 우체국·받는 사람 인자·받는 사람
