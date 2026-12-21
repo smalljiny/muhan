@@ -172,11 +172,11 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 3: 게시판 글 저장소와 원자 번호 발급
+### [x] Story 3: 게시판 글 저장소와 원자 번호 발급
 - **Type**: tdd
 - **Goal**: `repo/boardRepository.ts`가 `boardPosts`(글 하나 = 문서 하나)·`boardCounters`를 맡아 번호 발급·조회수·삭제/복구 토글을 단일 원자 갱신으로 하고, `board/boardStore.ts`가 흐름이 쓰는 저장소 계약을 둔다(G1, D2·D3·D13, 스펙 §3.5).
 - **Tasks**:
-  - [ ] T3.1 — Write failing repository tests on mongodb-memory-server
+  - [x] T3.1 — Write failing repository tests on mongodb-memory-server
     - 새 `repo/boardRepository.test.ts`(< 400, `createMongoTestDb` 사용):
       - `init()` 두 번 호출이 멱등이고 `{board:1, number:-1}` unique 인덱스가 생긴다.
       - `allocateNumber(100)` 첫 값 2, 둘째 3. 다른 게시판(101)은 따로 2에서 시작한다. `Promise.all` 10개 동시 발급이 서로 다른 10개 값(2~11)이다.
@@ -187,16 +187,17 @@ Story 순서의 근거:
       - `readAndCount`: 갱신 **전** 문서를 돌려주고 저장값은 `readnum ≥ 0`이면 +1, `< 0`이면 −1. 동시 10개 → +10. 없는 번호는 null.
       - `toggleDeleted`: 0 → −1 → 1, 5 → −5 → 5, 갱신 **뒤** 문서를 돌려준다. 없는 번호는 null.
       - 필터 인자 검증: `number` 0·음수·소수·문자열, `board` 표 밖 값이 들어오면 DB 호출 전에 throw한다(operator 주입 경로 없음).
-  - [ ] T3.2 — Implement BoardRepository and the BoardStore contract
+  - [x] T3.2 — Implement BoardRepository and the BoardStore contract
     - 새 `repo/boardRepository.ts`(< 250): `mailRepository.ts` 관례(생성자 `Db`, `init()`, 서버 전용 strict 경계 스키마, 읽은 문서도 스키마 재통과). 번호 발급은 `boardCounters.findOneAndUpdate({_id: board}, {$inc: {seq: 1}}, {upsert: true, returnDocument: 'after'})`의 `seq + 1`을 번호로 쓴다(첫 발급 seq 1 → 번호 2, D3). 조회수·토글은 스펙 §3.5의 파이프라인 `findOneAndUpdate`.
     - 새 `board/boardStore.ts`(< 40): `BoardStore` 인터페이스(`allocateNumber`·`insertPost`·`listPosts`·`findPost`·`readAndCount`·`toggleDeleted`)와 입출력 타입. import는 모두 타입이다(묶음 파일이 타입만 가져가도록).
 - **허용 목록**: 없음.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/repo/boardRepository`가 exit 0이다.
-  - [ ] 동시 발급 10개 유일성·동시 조회수 +10 테스트가 있다 — `grep -cE "Promise\.all" packages/server/src/repo/boardRepository.test.ts`가 2 이상이다.
-  - [ ] `grep -nE "system\(|child_process|exec\(" packages/server/src/repo/boardRepository.ts packages/server/src/board/boardStore.ts`가 exit 1이고 출력이 없다(전역 불변식 6).
-  - [ ] `pnpm --filter server exec tsc --noEmit`이 exit 0이다.
-  - [ ] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+  - [x] `pnpm --filter server exec vitest run src/repo/boardRepository`가 exit 0이다.
+  - [x] 동시 발급 10개 유일성·동시 조회수 +10 테스트가 있다 — `grep -cE "Promise\.all" packages/server/src/repo/boardRepository.test.ts`가 2 이상이다.
+  - [x] `grep -nE "system\(|child_process|exec\(" packages/server/src/repo/boardRepository.ts packages/server/src/board/boardStore.ts`가 exit 1이고 출력이 없다(전역 불변식 6).
+  - [x] `pnpm --filter server exec tsc --noEmit`이 exit 0이다.
+  - [x] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+- **Done**: a4655a35da99d904b10c125f6b52c306deaaa84a
 - **Commit**: `feat(server): 게시판 글 저장소와 원자 번호 발급을 더한다`
   ```
   글 하나를 boardPosts 문서 하나로 저장하고, 게시판별 번호를
