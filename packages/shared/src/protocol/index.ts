@@ -37,6 +37,22 @@ export {
 export { doorResultEventSchema, doorObservedEventSchema } from './doorEvents.js'
 export { fellEventSchema, fellObservedEventSchema } from './fallEvents.js'
 export {
+  worldSearchCommandSchema,
+  worldTrackCommandSchema,
+  type WorldSearchCommand,
+  type WorldTrackCommand,
+} from './searchTrackCommands.js'
+export {
+  worldSearchedEventSchema,
+  worldSearchObservedEventSchema,
+  worldTrackedEventSchema,
+  worldTrackObservedEventSchema,
+  type WorldSearchedEvent,
+  type WorldSearchObservedEvent,
+  type WorldTrackedEvent,
+  type WorldTrackObservedEvent,
+} from './searchTrackEvents.js'
+export {
   pvpAttackedEventSchema,
   pvpReceivedEventSchema,
   pvpObservedEventSchema,

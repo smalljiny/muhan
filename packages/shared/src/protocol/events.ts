@@ -41,6 +41,7 @@ import * as incinerateEvents from './incinerateEvents.js'
 import { itemConsumedEventSchema } from './itemUseEvents.js'
 import { doorObservedEventSchema, doorResultEventSchema } from './doorEvents.js'
 import { fellEventSchema, fellObservedEventSchema } from './fallEvents.js'
+import * as searchTrackEvents from './searchTrackEvents.js'
 import {
   preparedEventSchema,
   prepareObservedEventSchema,
@@ -498,6 +499,11 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     actor: z.strictObject(occupantRefShape),
     succeeded: z.boolean(),
   }),
+  // 검색·추적 본인 결과·관찰자 통지(#344) — 수신 범위·투명 행위자 생략 규칙은 searchTrackEvents.ts 머리말이 담당한다.
+  searchTrackEvents.worldSearchedEventSchema,
+  searchTrackEvents.worldSearchObservedEventSchema,
+  searchTrackEvents.worldTrackedEventSchema,
+  searchTrackEvents.worldTrackObservedEventSchema,
   // 문 명령 결과(본인)·관찰자 통지(v31, #272) — 수신 범위·투명 행위자 생략 규칙은 doorEvents.ts 머리말이 담당한다.
   doorResultEventSchema,
   doorObservedEventSchema,
