@@ -15,6 +15,7 @@ import { meleeSkillCommandSchema, selfBuffCommandSchema } from './skillCommands.
 import { turnCooldownSkillCommandSchema } from './skillCommands.js'
 import * as aliasCommands from './aliasCommands.js'
 import * as mailCommands from './mailCommands.js'
+import * as boardCommands from './boardCommands.js'
 import { bankCommandSchema } from './bankCommands.js'
 import { prepareCommandSchema, pushCommandSchema, recallCommandSchema } from './movementCommands.js'
 
@@ -682,6 +683,12 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   mailCommands.mailSendCommandSchema,
   mailCommands.mailReadCommandSchema,
   mailCommands.mailDeleteCommandSchema,
+  // 게시판 목록·쓰기 시작·확정·읽기·글삭제(room-bulletin-boards G5) — 규칙은 boardCommands.ts 머리말이 담당한다.
+  boardCommands.boardListCommandSchema,
+  boardCommands.boardComposeCommandSchema,
+  boardCommands.boardPostCommandSchema,
+  boardCommands.boardReadCommandSchema,
+  boardCommands.boardDeleteCommandSchema,
 ])
 
 export type ClientCommand = z.infer<typeof clientCommandSchema>

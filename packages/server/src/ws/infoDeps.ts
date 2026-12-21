@@ -1,4 +1,5 @@
 import type { RoomNode } from 'shared'
+import type { BoardHandlerDeps } from './boardDeps.js'
 import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 
 /**
@@ -36,6 +37,8 @@ export type InfoHandlerDeps = Pick<
   readonly resolveRoomById: (roomId: number) => RoomNode | undefined
   readonly currentHour: () => number
   readonly wallClockMs: () => number
+  /** 봐 게시판 분기의 게시판 묶음 — 명령 경로와 같은 레인 인스턴스다. 없으면 일반 묘사(room-bulletin-boards D8). */
+  readonly board?: BoardHandlerDeps
 }
 
 /** 프로덕션 벽시계 — 실제 시간 epoch ms. */
@@ -49,6 +52,7 @@ export function assembleInfoDeps(
   currentHour: () => number,
   resolveRoomById: (roomId: number) => RoomNode | undefined,
   wallClockMs: () => number = systemWallClockMs,
+  board?: BoardHandlerDeps,
 ): InfoHandlerDeps {
   return {
     liveRegistry: castDeps.liveRegistry,
@@ -64,5 +68,6 @@ export function assembleInfoDeps(
     logger: castDeps.logger,
     currentHour,
     wallClockMs,
+    ...(board === undefined ? {} : { board }),
   }
 }

@@ -13,10 +13,16 @@
 
 import type { ClientCommand, ServerEvent } from 'shared/protocol'
 import { mailComposerBranch, startMailComposer, type MailComposerState } from './composerMail.js'
+import {
+  boardComposerBranch,
+  startBoardComposer,
+  type BoardComposerState,
+} from './composerBoard.js'
 
 export type { MailComposerState } from './composerMail.js'
+export type { BoardComposerState } from './composerBoard.js'
 
-export type ComposerState = { readonly kind: 'idle' } | MailComposerState
+export type ComposerState = { readonly kind: 'idle' } | MailComposerState | BoardComposerState
 
 export type ComposerEffect =
   | { readonly kind: 'send'; readonly command: ClientCommand }
@@ -37,13 +43,14 @@ export interface ComposerBranch<S> {
 }
 
 type ActiveComposerState = Exclude<ComposerState, { kind: 'idle' }>
-type ComposerStartType = 'mail:composing'
+type ComposerStartType = 'mail:composing' | 'board:composing'
 
 /** 시작 이벤트 → 갈래 시작 상태. */
 export const COMPOSER_START_TABLE: {
   readonly [T in ComposerStartType]: (event: Extract<ServerEvent, { type: T }>) => ComposerState
 } = {
   'mail:composing': (event) => startMailComposer(event.recipient),
+  'board:composing': () => startBoardComposer(),
 }
 
 /** 갈래 종류 → 처리기. */
@@ -53,6 +60,7 @@ export const COMPOSER_BRANCHES: {
   >
 } = {
   mail: mailComposerBranch,
+  board: boardComposerBranch,
 }
 
 const IDLE: ComposerState = { kind: 'idle' }
@@ -62,8 +70,8 @@ function isStartType(type: string): type is ComposerStartType {
 }
 
 function branchOf(state: ActiveComposerState): ComposerBranch<ActiveComposerState> {
-  // 갈래 표는 kind로 정확히 짝지어져 있다. 3b가 갈래를 더해 합집합 인덱싱이 좁혀지지 않으면
-  // 여기서 `as ComposerBranch<ActiveComposerState>`로 우회한다(갈래가 하나인 지금은 필요 없다).
+  // 갈래 표는 kind로 정확히 짝지어져 있다. 갈래가 둘이어도 합집합 인덱싱이 반환 타입에
+  // 그대로 맞아 단언 없이 돌려준다.
   return COMPOSER_BRANCHES[state.kind]
 }
 

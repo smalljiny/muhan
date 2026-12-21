@@ -160,6 +160,7 @@ import { describeEquipEvent } from './describeEquipEvent'
 import { describeInfoEvent } from './describeInfoEvent'
 import { describeItemEvent } from './describeItemEvent'
 import { describeMailEvent } from './describeMailEvent'
+import { describeBoardEvent } from './describeBoardEvent'
 import { describeMerchantEvent } from './describeMerchantEvent'
 import { describeMovementEvent } from './describeMovementEvent'
 import { describePvpEvent } from './describePvpEvent'
@@ -260,6 +261,8 @@ export function describeEvent(
   if (movementText !== undefined) return movementText
   const mailText = describeMailEvent(event)
   if (mailText !== undefined) return mailText
+  const boardText = describeBoardEvent(event)
+  if (boardText !== undefined) return boardText
   if (event.type === 'inventory:snapshot') {
     return describeInventorySnapshot(event)
   }
