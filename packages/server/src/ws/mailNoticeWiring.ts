@@ -20,8 +20,10 @@ export function withMailNotice(wiring: LiveWorldWiring): LiveWorldWiring {
   const { castDeps } = wiring
   const binding = wiring.liveWorldBinding
   const innerEntry = binding.entry
+  // 캐릭터별 배치 세대 — 라이브 엔트리는 상태가 바뀔 때마다 새 객체로 교체되므로 참조 대신 세대로 같은 배치를 판정한다.
+  const generations = new Map<string, number>()
 
-  const notify = (characterId: string, placed: LiveCharacter): void => {
+  const notify = (characterId: string, generation: number): void => {
     const logError = safeLogError(castDeps.logger)
     const fail = (err: unknown): void => logError({ err, characterId }, '편지 알림 조회 실패')
     try {
@@ -30,7 +32,8 @@ export function withMailNotice(wiring: LiveWorldWiring): LiveWorldWiring {
         .hasLetters(characterId)
         .then((has) => {
           // 조회 중 끊었다 다시 들어오면 새 배치가 따로 알린다 — 같은 배치일 때만 보내 두 번 가지 않게 한다.
-          if (has && castDeps.liveRegistry.get(characterId) === placed) {
+          const sameBatch = generations.get(characterId) === generation
+          if (has && sameBatch && castDeps.liveRegistry.get(characterId) !== undefined) {
             castDeps.sendToCharacter(characterId, { type: 'mail:waiting' })
           }
         })
@@ -44,7 +47,11 @@ export function withMailNotice(wiring: LiveWorldWiring): LiveWorldWiring {
     const characterId = live.character._id
     const isNew = castDeps.liveRegistry.get(characterId) === undefined
     const placed = innerEntry.place(live)
-    if (isNew) notify(characterId, placed)
+    if (isNew) {
+      const generation = (generations.get(characterId) ?? 0) + 1
+      generations.set(characterId, generation)
+      notify(characterId, generation)
+    }
     return placed
   }
 

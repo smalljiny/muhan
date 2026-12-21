@@ -137,6 +137,16 @@ describe('withMailNotice — 새 배치', () => {
     expect(s.received).toEqual([{ id: 'n', event: { type: 'mail:waiting' } }])
   })
 
+  it('조회 중 같은 배치의 라이브가 새 객체로 교체돼도 한 번 보낸다', async () => {
+    const s = setup()
+    const wrapped = withMailNotice(s.wiring)
+    wrapped.liveWorldBinding.entry.place(live(ch('n')))
+    s.liveRegistry.register(live(ch('n')))
+    s.pending.resolve(true)
+    await flush()
+    expect(s.received).toEqual([{ id: 'n', event: { type: 'mail:waiting' } }])
+  })
+
   it('조회가 reject되면 characterId를 담아 logger.error 1회만 남기고 보내지 않는다', async () => {
     const s = setup()
     const wrapped = withMailNotice(s.wiring)
