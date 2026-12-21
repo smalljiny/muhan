@@ -342,16 +342,16 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 6: 엿봐·훔쳐 명령을 등록하고 실소켓으로 검증한다
+### [x] Story 6: 엿봐·훔쳐 명령을 등록하고 실소켓으로 검증한다
 - **Type**: tdd
 - **Goal**: `peekSteal` 묶음이 있을 때만 두 명령을 등록하고 부팅 조립에 연결해, 실소켓에서 64번 방 `주정뱅이`의 `소주` 엿봐·훔쳐와 사람 대상 훔쳐 성공·실패를 본인·대상·관찰자 쪽에서 확인한다.
 - **Tasks**:
-  - [ ] T6.1 — Write failing router test for conditional peekSteal registration
+  - [x] T6.1 — Write failing router test for conditional peekSteal registration
     - 새 `packages/server/src/ws/router.peekSteal.test.ts`(< 150, `router.searchTrack.test.ts` 모양): 묶음 없으면 `world:peek`·`world:steal` 모두 `unknown_type`, 있으면 각 핸들러로 디스패치. `buildGameCommandDeps`가 `peekSteal`을 싣고 `rng`·`liveRegistry`·`markObjectDirty`가 wiring과 `toBe` 동일
-  - [ ] T6.2 — Register peekSteal handlers in router and command registry deps
+  - [x] T6.2 — Register peekSteal handlers in router and command registry deps
     - `router.ts`: `import { createTrackHandler } from './handlers/track.js'` 바로 뒤 3줄(`createPeekHandler`·`createStealHandler`·`PeekStealHandlerDeps` 타입), `readonly searchTrack?: SearchTrackHandlerDeps` 바로 뒤 주석 1줄 + `readonly peekSteal?: PeekStealHandlerDeps`, `world:track` 등록 블록(`if (deps?.searchTrack !== undefined) { … }`) 바로 뒤 `if (deps?.peekSteal !== undefined) { … }` 블록
     - `commandRegistryDeps.ts`: `import { assembleSearchTrackDeps } from './searchTrackDeps.js'` 바로 뒤 1줄, `searchTrack: assembleSearchTrackDeps(wiring.castDeps),` 바로 뒤 `peekSteal: assemblePeekStealDeps(wiring.castDeps, wiring.itemDeps),` 1줄
-  - [ ] T6.3 — Add live-socket integration test for room 64 and player theft
+  - [x] T6.3 — Add live-socket integration test for room 64 and player theft
     - 새 `packages/server/src/ws/peekStealSocket.integration.test.ts`(< 380, `searchTrackSocket.integration.test.ts` 모양, `scriptedCombatRng`)
     - 64번 방(`쓰레기장`), 도둑 레벨 1 A: `world:peek{target:'주정뱅이'}` → A `world:peeked{outcome:'seen', targetMale:true, items:['소주']}`, 곧바로 다시 → 대기 `error{rule_rejected}`
     - `world:steal{target:'소주', victim:'주정뱅이'}` 성공 → A `world:stole{stolen, creature}`·`inventory:added`, 저장 flush 뒤 objects 문서 owner가 A, 몬스터 소지품 0
@@ -359,11 +359,12 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
     - 사람 대상: 성향 chaos 도둑 D·E와 관찰자 F. D가 E의 물건 성공 → E `inventory:removed`, flush 뒤 문서 owner 교체. 다른 도둑 G(chaos)가 E에게 실패 → E `world:stealNoticed`, F `world:stealObserved`, G 응답 `world:stole{failed, player}`
     - 들킴 경로 1건: 도둑이 사람 대상을 엿보다 들킴 → 대상 `world:peekNoticed`, 관찰자 `world:peekObserved`
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/router.peekSteal.test.ts src/ws/peekStealSocket.integration.test.ts src/ws/router.searchTrack.test.ts src/ws/searchTrackSocket.integration.test.ts` 통과
-  - [ ] 통합 테스트가 `주정뱅이`·`소주`·`64`를 사용하고 flush 뒤 objects 문서 owner를 단언한다(`grep -nE '주정뱅이|소주' packages/server/src/ws/peekStealSocket.integration.test.ts` 출력 2줄 이상)
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/server/src/ws/router.ts packages/server/src/ws/commandRegistryDeps.ts` 모든 행 둘째 열 0
-  - [ ] P-L·P-N 출력 없음(`router.ts` ≤ B+10, `commandRegistryDeps.ts` ≤ B+2), P-F exit 0(`plugin.ts`·`liveWorldWiring.ts`·`liveWorldWiringBundle.ts`·`itemCommandDeps.ts`·`data/world` 포함), P-T 허용 목록 안
-  - [ ] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/router.peekSteal.test.ts src/ws/peekStealSocket.integration.test.ts src/ws/router.searchTrack.test.ts src/ws/searchTrackSocket.integration.test.ts` 통과
+  - [x] 통합 테스트가 `주정뱅이`·`소주`·`64`를 사용하고 flush 뒤 objects 문서 owner를 단언한다(`grep -nE '주정뱅이|소주' packages/server/src/ws/peekStealSocket.integration.test.ts` 출력 2줄 이상)
+  - [x] P-A: `git diff --numstat "$MB" -- packages/server/src/ws/router.ts packages/server/src/ws/commandRegistryDeps.ts` 모든 행 둘째 열 0
+  - [x] P-L·P-N 출력 없음(`router.ts` ≤ B+10, `commandRegistryDeps.ts` ≤ B+2), P-F exit 0(`plugin.ts`·`liveWorldWiring.ts`·`liveWorldWiringBundle.ts`·`itemCommandDeps.ts`·`data/world` 포함), P-T 허용 목록 안
+  - [x] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+- **Done**: a717c137eb94408cb15ec78b2608edd49da32fb9
 - **Commit**: `feat(server): 엿봐·훔쳐 명령을 등록하고 실소켓 통합 테스트를 더한다`
   ```
   도둑 기술 묶음이 있을 때만 world:peek·world:steal을 라우터에 등록하고 부팅
