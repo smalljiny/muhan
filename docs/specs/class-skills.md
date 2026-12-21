@@ -1,6 +1,6 @@
-# 직업 기술 (자기 강화 기술 다섯 개)
+# 직업 기술 (자기 강화 기술 다섯 개 · 전투 기술 네 개)
 
-> 클래스별로 쓰는 시간제 자기 강화 기술 다섯 개(활보법·신원법·기공집결·살기충전·참선, 오라클 `command9.c` `haste`·`pray`·`power`·`accurate`·`meditate`)의 판정·효과·유효 능력치 투영·만료·와이어를 한곳에서 안내하는 진입점. 이후 직업 기술 토픽(전투 기술, 대기 공유 기술)도 같은 `skill:` 네임스페이스로 이 문서에 절을 더한다.
+> 클래스별로 쓰는 시간제 자기 강화 기술 다섯 개(활보법·신원법·기공집결·살기충전·참선, 오라클 `command9.c` `haste`·`pray`·`power`·`accurate`·`meditate`)의 판정·효과·유효 능력치 투영·만료·와이어를 한곳에서 안내하는 진입점. 대상을 지목하는 전투 기술 네 개(기습·교란·맹공·차기)는 아래 "직업 전투 기술" 절이 받는다. 이후 직업 기술 토픽(대기 공유 기술)도 같은 `skill:` 네임스페이스로 이 문서에 절을 더한다.
 
 ## 개요
 
@@ -9,7 +9,7 @@
 | 순서 | 토픽 | 동사 | 상태 |
 |---|---|---|---|
 | 1 | `class-self-buff-skills` | 활보법·신원법·기공집결·살기충전·참선 | 이식됨(이 문서) |
-| 2 | `melee-attack-skills` | 기습·교란·맹공·차기 | 미이식. 대상 지목·PvP 게이트·대기 슬롯(LT_ATTCK/LT_KICK) |
+| 2 | `melee-attack-skills` | 기습·교란·맹공·차기 | 이식됨(아래 "직업 전투 기술" 절). 대상 지목·PvP 게이트·대기 슬롯(LT_ATTCK/LT_KICK) |
 | 3 | `turn-cooldown-skills` | 혈도봉쇄·독살포·방혼술·흡성대법 | 미이식. 네 기술이 LT_TURNS 한 슬롯을 공유, 몬스터만 대상 |
 
 다섯 기술은 잠력격발([up-damage](up-damage.md))과 같은 뼈대(클래스 → 사용 중 → 대기 → 굴림 → 시간제 효과 → 만료 통지)를 쓴다. 대상이 없고 전투와 무관하며(전투 중에도 쓴다) 마나·실명·침묵 검사와 은신 해제가 없다. 효과는 능력치(민첩·신앙심·힘·지식)와 THAC0를 바꾼다. 포트에는 능력치 수정 항이 없었으므로 이 토픽이 **유효 능력치 투영**(영속 base + 활성 기술의 가산)을 처음 들였고, 뒤 토픽이 그대로 읽는다.
@@ -200,7 +200,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | | `skill:selfBuffObserved { skill, actor: { characterId, name }, succeeded }`(같은 방 다른 플레이어) |
 | | `skill:selfBuffExpired { skill }`(본인, 만료 1건마다) |
 | 거부 | 새 이벤트 없이 `error{rule_rejected, 원문}`. `id`를 반향한다 |
-| 버전 | `PROTOCOL_VERSION` 48 |
+| 버전 | 이 토픽이 올린 번호는 `PROTOCOL_VERSION` 48(현재 값·이력은 [transport-protocol](transport-protocol.md)) |
 
 - 세 이벤트는 상태 이벤트라 `correlationId`를 싣는 필드가 없다. 정의는 `protocol/skillEvents.ts`다.
 - `skill:` 네임스페이스는 직업 기술용이다. 잠력격발(`combat:upDmg*`)은 옮기지 않는다. 후속 토픽의 명령도 `skillCommands.ts`·`skillEvents.ts`와 클라이언트 `interpretSkillCommand.ts`·`describeSkillEvent.ts`에 얹는다.
@@ -271,3 +271,166 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 - **재조립 실패 틱의 반격**: 만료 재조립이 실패한 틱의 자동 반격은 낡은 비트로 판정될 수 있다. 다음 틱 재시도에 맡긴다.
 - **현재치 > 최대치 구간**: 잠력격발이 함께 만료되면 hpCurrent·mpCurrent가 줄어든 최대치를 넘은 채 남을 수 있다. 다음 재생·DoT 클램프가 깎는다.
 - **용어**: 기술 이름은 활보법·신원법·기공집결·살기충전·참선이다. 주문 효과(`buffs`)와 섞어 부르지 않고, 읽을 때 파생한 값은 "유효 능력치"라 부른다.
+
+## 직업 전투 기술 (기습·교란·맹공·차기)
+
+> 토픽 `melee-attack-skills`(#206 partial). 이 절의 D·OQ 번호는 이 토픽 스펙의 번호이며 위 자기 강화 절의 D·OQ와 별개다.
+
+### 개요
+
+네 기술은 대상을 지목해 몬스터 또는 같은 방 사람에게 쓴다. 명령은 `skill:melee { skill, target, ordinal? }` 하나이고 `skill` 값이 원본 함수 이름이다(D2). 몬스터 대상은 적대 등록·피해 원장·처치 보상을, 사람 대상은 기술용 PvP 규칙표·매혹 거부·PvP 사망을 탄다. 대상 해석·해제·재조립·사망 seam·통지 헬퍼는 근접 공격([combat](combat.md))을 그대로 재사용하고, 기술별 차이(순서·성공률·피해·대기·문구)는 순수 규칙 모듈 두 개에 모았다. 근접 공격의 `rollHit`(1d30·PFEARS·PBLIND 보정)는 쓰지 않는다 — 네 기술은 1d20이고 보정이 없다(D4).
+
+| 기술 | 키 | 허용 클래스(`class >= INVINCIBLE`은 모두) | 슬롯 | 오라클 | 명령 테이블 |
+|---|---|---|---|---|---|
+| 기습 | `backstab` | 도둑(8)·자객(1) | `nextAttackAt` | `command7.c:342-522` | `global.c:316` |
+| 교란 | `circle` | 권법가(2)·검사(4) | `nextAttackAt` | `command8.c:340-477` | `global.c:321` |
+| 맹공 | `bash` | 권법가(2)·검사(4) | `nextAttackAt` | `command8.c:487-703` | `global.c:322` |
+| 차기 | `kick` | 권법가(2) | `nextKickAt` | `command8.c:1157-1336` | `global.c:387` |
+
+`circle(x) = trunc((x.level + 3)/4)`이고 모든 `/`는 C 정수 나눗셈(`Math.trunc`, 음수 armor에서 floor와 갈린다)이다.
+
+### 사전 단계와 실행 단계 (OQ8)
+
+`ws/handlers/meleeSkill.ts`가 명령당 `now`를 1회 읽고 `composeCharacterFlags`를 1회 합성한 뒤 `MELEE_SKILL_STEPS[skill]` 순서로 **사전 단계**를 돈다. 사전 단계는 읽기만 해서 거부되면 은신·투명·대기·적대·등록 전투상태가 그대로다(`register` 미호출). 모두 통과하면 대상 종류에 따라 **실행 단계**(`meleeSkillCreature.ts`·`meleeSkillPlayer.ts`)로 넘어간다. 사람 대상 PvP 관문·매혹 거부도 사전 단계다(원본 사람 게이트가 해제·`ltime` 앞이다). 인자 없음은 클라이언트가 먼저 거부한다(D12).
+
+| 기술 | 사전 단계 순서 | 비고 |
+|---|---|---|
+| 기습 | class → blind → weapon → wait → target → fighting → pvp → munkil → charm2 | blind는 실명 거부(인자 없음 문구). weapon은 착용 무기 종류가 SHARP(0)·THRUST(1)가 아니면 거부. charm2는 공격자 매혹 중 ∧ 대상이 공격자 매혹 목록에 있음(몬스터는 이름, 사람은 characterId) |
+| 교란 | class → target → pvp → wait | 실명 검사 없음. 대기가 대상·PvP 뒤 |
+| 맹공 | blind → class → target → fighting → pvp → wait | |
+| 차기 | blind → class → target → pvp → wait | 사람 질의 2바이트 미만 검사 없음(자기만 미해석). "이미 싸우는 중" 검사 없음 |
+
+- **target**: 몬스터를 먼저 해석한다(질의 길이 검사 없음). 없으면 같은 방 사람이며 자기·EUC-KR 2바이트 미만(차기 제외)은 미해석이다. 사람이면 피해자 라이브·등록 전투상태를 읽고 둘 중 하나라도 없으면 `error{internal}`이다.
+- **fighting**: 몬스터 `enemies`에 공격자가 있으면 거부(기습·맹공은 개시 전용). 교란·차기는 전투 중에도 쓴다.
+- **pvp**: `checkPvpGate(…, SKILL_PVP_RULES[skill])` — RNOKIL "이 방에서는 싸울 수 없습니다.", 선악 레벨 조건 없음, 저레벨 보호 없음, 대기 증분 0, 선함 문구만 기습이 "다른 사람을"이다(D7). 피해자 flags는 문서 기준 `composeCharacterFlags(victim.character, now)`다.
+- **매혹**: 기습은 공격자 방향(`charmList.ts` `isPlayerCharmRefused`), 교란·맹공·차기는 **피해자** 방향 `isVictimCharmRefused`(`meleeSkillRules.ts`)다(D8·OQ2). 어느 쪽도 매혹 목록을 지우지 않는다.
+
+**실행 단계 순서** (몬스터 대상. 사람 대상은 앞에 피해자 `refreshCombatState`가 붙고 적대 등록·무적 거부·원장이 없다):
+
+| 기술 | 순서 |
+|---|---|
+| 기습 | 투명 해제 → 재조립·등록 → `nextAttackAt = now + (민첩 > 18 ? 1 : 2)` → `registerEnemy` → MMGONL/MENONL(클래스 조건 없음) 거부(은신 **유지**) → 은신 스냅샷 → 은신 해제 → 1d20 → 빗맞음이면 `nextAttackAt = now + interval*3` |
+| 교란 | 은신 해제 → 투명 해제 → 재조립·등록 → MUNKIL 거부(**대기 미소모**, 해제는 이미 일어남, OQ4) → `registerEnemy` → 1d100 → (성공) 지속 → `nextAttackAt = now + (성공 2 / 실패 3)` |
+| 맹공 | 재조립·등록 → `nextAttackAt = now + 1` → 은신·투명 해제 → MUNKIL·MMGONL·MENONL(클래스 조건 없음) 거부(**적대 미등록**) → `registerEnemy` → 1d100 → 1d20 → 혼동 지속 → 피해 |
+| 차기 | 재조립·등록 → `nextKickAt = now + 2` → 은신·투명 해제 → MUNKIL·MMGONL·MENONL(`class < CARETAKER`일 때만) 거부 → `registerEnemy` → 1d100 → 1d20 → 피해 → 명중이면 `nextKickAt = now + 3` |
+
+- 실행 단계 거부는 `[...lead, error{rule_rejected}]` 하나다(`lead` = 투명 해제 `world:unveiled`). 관찰자 통지와 `character:stats`는 없다(OQ7). `MELEE_SKILL_STEPS`는 사전 단계 순서만 담고, 실행 순서는 실행 모듈의 기술별 함수 표 `CREATURE_FLOWS`·`PLAYER_FLOWS`가 가진다(D3 적용 범위).
+- 투명 해제는 `releaseInvisibility(id, 'skill')`이고 해제 문구가 근접 공격("드러났습니다")과 시제가 달라 `world:unveiled.cause`에 `'skill'`을 더했다(D9). 은신·투명 해제가 엔트리를 바꾸면 flags를 다시 합성하고 이미 등록했으면 다시 조립·등록한다(소모한 대기는 carry로 이어받는다).
+- 대상 HP가 이미 1 미만(사망 취소 상태)이면 굴림·피해·원장·사망 없이 빗맞음이다(D10).
+- 재조립 carry의 `nextKickAt`은 부재면 키를 만들지 않는다(조건부 spread).
+
+### 성공률·임계·피해·지속
+
+| 기술 | 식 |
+|---|---|
+| 공통 머리 | `50 + (circle(나) − circle(대상))*10 + (bonus[나 민첩] − bonus[대상 민첩])*2`. 능력치는 유효값(D6) |
+| 교란 성공률 | 머리 − (몬스터 대상이 MUNDED(14)면 `5 + circle(대상)*2`) → `min(80, ·)` → 대상 MNOCIR(44) 또는 내가 PBLIND면 `1`. MNOCIR는 사람이어도 같은 비트를 읽는다 |
+| 맹공 성공률 | 머리 + `bonus[나 힘]*3` + (권법가 5) → `min(85, ·)`. 실명 상한 20은 앞 단계가 막아 도달하지 않는다 |
+| 차기 성공률 | 맹공 식 + (`class > INVINCIBLE` 5) |
+| 명중 | `mrand(1,20) >= thaco − trunc(armor/8)`. 기습은 `+2`, **은신이 아니면 21**(불가능, 해제 전 PHIDDN 스냅샷). `thaco`는 등록 전투상태 값이라 살기충전 −3이 들어 있다 |
+| 기습 피해 | `mdice(착용 무기)` × (도둑 `trunc(mrand(20,35)/10)` = 2 또는 3, 그 외 5) |
+| 맹공 피해 | 무기 있으면 `trunc(mdice(무기)*1.5)`, 맨손이면 `mdice(자기)*3` → 권법가 `1d100 > 50`이면 `trunc(n*1.5)`, 검사 `1d100 > 50`이면 `n*3` → 원장 `m = min(hp, n)` → **검사면 `n = max(trunc(hp/4), n)`**(원장 뒤) |
+| 차기 피해 | `mdice(자기)*8`(무기·힘 무관) |
+| 공통 | 대상 `class > CARETAKER`면 피해 1(원장 `m`은 상한 전 값). 힘 보너스·숙련·치명타·불발·PALADIN 보정·다중공격 없음(D5) |
+| 교란 혼동 지속 | 권법가 `mrand(6,9)`, 그 외 `mrand(6,12)` |
+| 맹공 혼동 지속 | `mrand(5,8)`(명중 시) |
+
+"자기 주사위"는 클래스 성장 주사위이고 잠력격발(PUPDMG) 중에는 pdice +5다. `attackStats.ts`의 `playerSelfDice`가 근접 공격 맨손 분기와 한 함수로 쓴다(행위 불변 추출). 굴림 순서(시드 고정 테스트의 기준)는 기습 `1d20 → mdice → (도둑) mrand(20,35)`, 교란 `1d100 → (성공) 지속`, 맹공 `1d100 → 1d20 → mrand(5,8) → mdice → (권법가·검사) 1d100`, 차기 `1d100 → 1d20 → mdice(자기)`다. 성공률·기습 배수·맹공 피해 보정은 골든 fixture(`oracle/fixtures/melee_skill.json`, 생성기 `oracle/generators/meleeSkillFixture.ts`는 server를 import하지 않는 독립 옮겨 적기, 서버 `meleeSkill.fixture.test.ts`가 읽는다)로 고정한다.
+
+### 대기 슬롯
+
+| 원본 | 포트 | writer |
+|---|---|---|
+| LT_ATTCK | `PlayerCombatState.nextAttackAt`(기존) | 기습(1/2, 빗맞음 ×3)·교란(2/3)·맹공(1). 근접 공격·자동 반격(`combatTick`)과 같은 필드라 기술 뒤 반격 박자와 `끝` 게이트(`world/quitGate.ts`)가 그대로 따라온다 |
+| LT_KICK | `PlayerCombatState.nextKickAt?`(신규, 선택, 부재 = 0, D17) | 차기(2, 명중 3)만. 저장하지 않고 `toCarry`로 재조립을 넘긴다. 세션 종결로 전투상태가 지워지면 사라진다(`nextCastAt` 선례). 차기는 `nextAttackAt`을 건드리지 않아 일반 공격과 서로 독립이다 |
+
+대기 판정은 사전 단계 `wait`가 `castWaitMessage`(= 원본 `please_wait`, 남은 초 올림)로 한다. 등록 전투상태가 없으면(첫 사용) 대기가 없다.
+
+### 혼동 재사용 (D18)
+
+교란 성공·맹공 명중의 몬스터 대상은 `applyDebuffToCreature(creature, { applied: true, flag: MBEFUD, dur }, now)`로 혼동술과 같은 필드(MBEFUD·`befuddledUntil`)·만료(`world/autonomic.ts`)·몬스터 근접 피해 1/3을 쓴다([magic](magic.md) 혼동 절). 사람 대상에는 효과를 남기지 않는다(원본 LT_BEFUD를 사람에게 읽는 곳이 없다). 원본처럼 지속 굴림은 하고 버려 굴림 순서를 보존한다. 사람 대상 교란도 대기 2/3초는 쓴다(OQ6).
+
+### 와이어
+
+| 항목 | 내용 |
+|---|---|
+| 명령 | `skill:melee { skill: 'backstab'\|'circle'\|'bash'\|'kick', target: string, ordinal?: int, id? }` — `target`·`ordinal`은 `targetOrdinalPayloadSchema`를 spread. `instanceId` 지목은 두지 않는다(D14). `meleeSkillSchema`가 키 목록의 단일 출처이고 server `MELEE_SKILLS`와 같은 배열임을 `meleeSkill.wire.test.ts`가 고정한다 |
+| 본인 | `skill:meleeResult { skill, target, succeeded, damage, died }` |
+| 사람 피해자 | `skill:meleeReceived { skill, attacker: { characterId, name } \| null, attackerMale, succeeded, damage, died }` — 피해자에게 투명한 공격자면 `attacker`가 null |
+| 관찰자 | `skill:meleeObserved { skill, actor: { characterId, name }, actorMale, target, succeeded, died }` — 피해 수치를 싣지 않는다(원본 방 문구에 수치가 없다) |
+| `target` | `{ kind: 'creature', instanceId, name } \| { kind: 'player', characterId, name }` 판별 union |
+| 투명 해제 | `world:unveiled.cause`에 `'skill'` |
+| 거부 | 새 이벤트 없이 `error{rule_rejected, 원문}`(`id` 반향). 조립 오류는 `error{internal}` |
+| 버전 | `PROTOCOL_VERSION` 51(병합 직전 develop 50 + 1, D15). 이력은 [transport-protocol](transport-protocol.md) |
+
+- `succeeded`는 기습·맹공·차기는 명중(성공률·임계 모두 통과), 교란은 성공률 통과다. `damage`는 정수 ≥ 0이고 실패·교란이면 0이다. `died`는 교란이면 항상 false(스키마 refine). 처치 문구는 별도 이벤트 없이 `died: true`로 표현한다.
+- `actor.name`·`attacker.name`은 금지 문자 refine을 거친 스키마를 쓴다(`skill:selfBuffObserved` 선례). 세 이벤트 모두 상태 이벤트라 `correlationId`가 없다. 정의는 `protocol/skillEvents.ts`·`protocol/skillCommands.ts`다.
+- `actorMale`·`attackerMale`은 서버가 `character.gender === 1`로 계산하며 기습 빗맞음의 "그가/그녀가"에만 쓴다.
+- **수신자별 순서**
+
+  | 수신자 | 몬스터 대상 | 사람 대상 생존 | 사람 대상 사망 |
+  |---|---|---|---|
+  | 본인 | (`world:unveiled`) → `skill:meleeResult` → `character:stats` → (처치면) `world:room` — 핸들러 반환 | (`world:unveiled`) → `skill:meleeResult` → `character:stats` — 반환 | 같은 세 이벤트 → 피해자 퇴장 presence → `world:room` — **전부 push, 반환 없음**(`attackPlayer.ts` D10 선례) |
+  | 피해자 | — | `skill:meleeReceived` → `character:stats` | `skill:meleeReceived{died}` → `chat:notice{died}`(RSUVIV 제외) → 부활 알림 → `inventory:snapshot{death}` → `character:stats` |
+  | 관찰자 | `skill:meleeObserved` → (처치면) `world:room` | `skill:meleeObserved` | `skill:meleeObserved{died}` → 피해자 퇴장 presence → `world:room` |
+
+- 관찰자 범위·가림은 `broadcastToObservers` 그대로다 — 공격자(사람 대상이면 피해자도)를 뺀 방 점유자, 공격자나 피해자를 보지 못하는(투명·PDINVI 없음) 관찰자는 건너뛴다. 투명은 결과 통지 전에 이미 풀려 실제로는 은신 중이던 공격자의 이름이 해제 뒤에 나간다.
+- `character:stats`는 굴림까지 간 모든 결과(교란·빗맞음 포함)에 붙고 실행 단계·사전 단계 거부에는 붙지 않는다(OQ7). 몬스터 처치 경험치는 사망 seam 재조회 문서에서 읽는다(`attack.ts` 선례).
+- 사람 사망은 `firePvpDeath(dead, room, now, attackerId)` → `notifyPlayerDeath(…, { killerId: attackerId })`다. `killerId`가 선택 필드라 빠뜨려도 컴파일되므로 통합 테스트가 사망 공지의 처치자 이름을 단언한다(D16). 공격자 쪽 단계 실패와 무관하게 피해자 사망 처리를 항상 실행한다(`attackPlayer.ts` D18).
+
+### 클라이언트
+
+| 파일 | 내용 |
+|---|---|
+| `commandLine/interpretMeleeSkillCommand.ts`·`interpretCommandLine.ts` | `<대상>[ 서수] 동사`(SOV)를 `skill:melee`로 푼다. 로컬 거부는 인자 없음(기술별 원문)과 와이어 범위 밖 서수("그런 …없습니다")뿐이다. 둘째 이후 인자는 버린다. 행동 막대 버튼은 더하지 않는다(D12) |
+| `components/describeMeleeSkillEvent.ts`·`describeSkillEvent.ts`·`describeEvent.ts` | 세 이벤트를 `Record<MeleeSkill, …>` 문구 표로 그린다(원문 공백 보존, `%M이`·`%j`는 `이(가)`·`을(를)` 병기, 사람 대상 기습 선행은 피해자에게 두 줄). `UNVEIL_TEXT`에 `skill` |
+| `transport/errorLifetime.ts`·`components/combatLogFilter.ts` | `skill:meleeResult`만 transient 오류를 해제하고 세 이벤트 모두 전투 로그 대상이다 |
+
+### 결정 (이 토픽 스펙의 번호)
+
+| 항목 | 결정 |
+|---|---|
+| D2·D3 | 명령 하나에 네 기술. 사전 단계 순서를 `MELEE_SKILL_STEPS` 데이터로 고정하고 실행 순서는 기술별 함수 표로 둔다 |
+| D4·D5·D6 | 명중 1d20·보정 없음, 기술 피해에 힘·숙련·치명타 없음, 성공률·기습 대기의 능력치는 유효값 |
+| D7·D8 | `SKILL_PVP_RULES` 규칙표(`pvp.ts` 무변경), 매혹 조건은 원본 그대로(기습은 공격자, 나머지는 피해자 방향) |
+| D9 | 투명 해제 문구용 `world:unveiled.cause 'skill'` |
+| D10 | 대상 HP < 1이면 굴림 없이 빗맞음 |
+| D13 | `meleeSkill: wiring.attackDeps` — `liveWorldWiring.ts`·`plugin.ts`·`assembleDeathSeams.ts`·`sessionFsm.ts` 무변경 |
+| D15·D16·D17·D18 | 번호는 develop + 1(51), 사망 공지 `killerId`, `nextKickAt` 선택 필드, MBEFUD 재사용 |
+| D19 | 상세는 이 문서에 두고 `combat.md`·`transport-protocol.md`에는 링크·버전·이력만 |
+
+### 원본과의 알려진 차이 (전투 기술)
+
+| 번호 | 차이 | 포트 동작 |
+|---|---|---|
+| OQ1 | 기습 몬스터 MMGONL/MENONL 거부 앞의 찌르기 문구(본인·방, `command7.c:441-447`) | `[...lead, error{rule_rejected}]` 하나만 낸다. 찌르기 문구·관찰 통지 없음. 적대 등록·대기 소모·은신 유지는 원본대로 |
+| OQ2 | 교란·맹공·차기의 사람 매혹 거부가 **피해자** PCHARM을 본다(`command8.c:407`·`:560`·`:1225`, 원본 오기로 보임) | 그대로 옮긴다(as-shipped). 피해자가 매혹 중 ∧ 피해자 목록에 공격자일 때 거부하고 반대 쪽 매혹이면 통과한다. 기습은 공격자 방향 |
+| OQ3 | 기습 빗맞음 대명사는 공격자 PMALES | 서버가 `gender === 1`만 남성으로 보고 미설정은 "그녀가"다(원본 미세팅과 같고 `moveGates.ts` 관례) |
+| D11 | 기습·맹공의 무기 부서짐(`shotscur < 1`), 기습 처치의 `shotscur--`, 기습·맹공 숙련 적립 | 옮기지 않는다. 근접 공격도 무기 아이템 이동·숙련을 옮기지 않아 마모 모델을 맞춘다 |
+| §1.1.2 | 차기 명중 뒤 본인에게 붙는 대상 체력 막대(`display_status`, `:1301`) | 없다. `combat:attacked`도 체력 막대를 싣지 않는다 |
+| D12 | 기습은 원본이 클래스를 인자보다 먼저 본다 — 비자격자가 인자 없이 치면 클래스 문구 | 인자 없음은 클라이언트가 먼저 "누구를 기습하시려구요?"로 거부한다. 교란은 원본도 인자가 먼저라 같다 |
+| OQ6 | 사람 대상 교란·맹공의 혼동(`LT_BEFUD`) | 원본에도 읽는 곳이 없어 효과가 없고, 포트는 지속 굴림만 하고 상태를 남기지 않는다 |
+| D10 | 대상 HP < 1이면 원본은 굴린 뒤 판정한다 | 굴림 전에 가드해 굴림 없이 빗맞음이다(가드가 굴림·혼동보다 앞). 사람 대상도 같다 |
+| D8·OQ1 | 기습 사람 대상: 원본은 피해자에게 선행 문구(`command7.c:415`)를 보낸 뒤 charm2(`:424`)를 검사 — charm2 거부 시에도 피해자가 문구를 받는다 | 사전 단계가 무부작용이라 charm2 거부 시 피해자는 아무것도 받지 않는다 |
+| 표시 | `%M이`·`%j`·`%s를` 조사 | `이(가)`·`을(를)` 병기, 원문에 박힌 조사는 그대로. 색상은 클라이언트 표시 규칙에 맡긴다 |
+
+### 제약사항 (전투 기술)
+
+- **비목표**: 토픽 3의 동사(혈도봉쇄·독살포·방혼술·흡성대법), 무기 마모·숙련(D11), 차기 체력 막대, 사람 대상 혼동 효과, 피해자 자동 반격·지속 PvP 라운드(근접 공격과 같다), 행동 막대 버튼, `instanceId` 지목, DM 투명(PDMINV)·패거리 전쟁 선포(`checkWar`는 근접 공격처럼 항상 통과).
+- **동결**: `attack.ts`·`attackPlayer.ts`·`initiateAttack.ts`·`resolveAttack.ts`·`pvp.ts`·`combatTick.ts`·`combatRoundNotifier.ts`·`playerDeathNotice.ts`·`plugin.ts`·`assembleDeathSeams.ts`·`liveWorldWiring.ts`·`sessionFsm.ts`는 바꾸지 않는다. 근접 공격 와이어(`combat:attacked`·`combat:pvp*`)와 문구도 그대로다.
+- **상태 비저장**: `nextKickAt`은 저장하지 않는다. 재부팅·세션 종료 시 0이다.
+
+### 소스 위치 (전투 기술)
+
+| 파일 | 역할 |
+|---|---|
+| `packages/server/src/combat/meleeSkill.ts` | 순수 규칙 — 클래스 표·슬롯·성공률·임계·피해·지속·간격 상수. 굴림은 `CombatRng` 주입 |
+| `packages/server/src/combat/meleeSkillRules.ts` | 사전 단계 순서 `MELEE_SKILL_STEPS`·거부 문구 `MELEE_SKILL_TEXT`·`SKILL_PVP_RULES`·`isVictimCharmRefused` |
+| `packages/server/src/ws/handlers/meleeSkill.ts` | `createMeleeSkillHandler` — 사전 단계·대상 해석·종류 분기 |
+| `packages/server/src/ws/handlers/meleeSkillCreature.ts`·`meleeSkillPlayer.ts` | 몬스터·사람 대상 실행(기술별 함수 표) |
+| `packages/server/src/ws/handlers/meleeSkillExecCommon.ts`·`meleeSkillEvents.ts` | 공통 해제·재조립·거부·응답, 세 이벤트 빌더 |
+| `packages/server/src/combat/playerState.ts`·`assemblePlayerCombatState.ts`·`attackStats.ts` | `nextKickAt`, `toCarry`, `playerSelfDice` |
+| `packages/server/src/world/hexFlags.ts` | MUNDED(14)·MNOCIR(44) |
+| `packages/server/src/ws/router.ts`·`commandRegistryDeps.ts` | `skill:melee` 등록, `meleeSkill: wiring.attackDeps` |
+| `packages/shared/src/protocol/skillCommands.ts`·`skillEvents.ts`·`version.ts` | 명령·이벤트 스키마, 버전 51 |
+| `packages/client/src/commandLine/interpretMeleeSkillCommand.ts`·`components/describeMeleeSkillEvent.ts` | 입력 해석, 문구 표 |

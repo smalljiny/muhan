@@ -619,7 +619,7 @@ death seam은 근접과 반격 전체를 통틀어 정확히 1회 실행된다. 
 - **사망 갈래 격리(D18)**: 공격자 재조회 실패(`error{internal}`을 push)나 송신·되쓰기 예외와 무관하게 피해자 `notifyPlayerDeath`를 항상 실행한다. 피해자 hp는 이미 1 미만이라 seam을 건너뛰면 사망 처리 없이 방에 남는다. 공격자 쪽 단계는 각각 격리해 던져도 로그 1건만 남긴다.
 - **처치자 보상 없음**: 원본 `die()` PLAYER 분기는 처치자에게 경험치·성향을 주지 않는다. 처치자의 `LT_PLYKL`은 읽는 곳이 없어 옮기지 않는다.
 - **공격 주문·디버프의 사람 대상**: 공격 주문(안전지대·저레벨 보호·선악·매혹 거부)과 디버프 6종의 사람 대상은 열렸고 [magic.md](magic.md) §공격 주문의 사람 대상·§디버프 주문 경로를 따른다. 공격 주문 사람 처치도 이 절의 `firePvpDeath`·`notifyPlayerDeath`를 재사용한다.
-- **범위 밖**: 백스탭·서클·후려치기·발차기 계열의 사람 대상(명령 자체가 없다), DM 투명(PDMINV) 해제, 패거리 전쟁 선포는 이식하지 않았다. 사망 전체 방송은 이식했다(`chat:notice`, 대련장 RSUVIV 제외, 사망자·잡담듣기 거부자도 받는다 — [social-chat.md](social-chat.md)). 피해자 자동 반격·지속 PvP 라운드도 없다(원본도 플레이어는 명령마다 1회 공격한다).
+- **범위 밖**: DM 투명(PDMINV) 해제, 패거리 전쟁 선포는 이식하지 않았다. 직업 전투 기술(기습·교란·맹공·차기)의 사람 대상 PvP는 별도 명령으로 이식했다([class-skills.md](class-skills.md) "직업 전투 기술"). 사망 전체 방송은 이식했다(`chat:notice`, 대련장 RSUVIV 제외, 사망자·잡담듣기 거부자도 받는다 — [social-chat.md](social-chat.md)). 피해자 자동 반격·지속 PvP 라운드도 없다(원본도 플레이어는 명령마다 1회 공격한다).
 
 ### PvP 사망
 
@@ -687,6 +687,7 @@ death ripple → 적대 등록을 차례로 묶은 것이다.
 - **가변 carve-out**: 이 객체는 가변이다. 전투 resolver가 `hpCurrent`/`mpCurrent`/`nextAttackAt`을
   in-place로 갱신하고, 레지스트리는 그 참조를 들고 있다.
 - `nextAttackAt`은 몬스터의 `nextActionAt`과 다른 별도 필드(플레이어 세션 액터 타이머)다.
+- `nextKickAt?`(차기 LT_KICK, 선택·부재 = 0)은 `nextAttackAt`과 독립인 별도 슬롯이다. 저장하지 않고 `toCarry`로 재조립을 넘긴다([class-skills.md](class-skills.md) "대기 슬롯").
 - `nextCastAt`(#122)은 재시전 대기시간 타이머다. 시전 핸들러가 `hit`·`self`·`restored`(지원 주문 성공, #228) 뒤 등록 상태에 쓰고, 근접 `nextAttackAt`과 독립이며 저장하지 않는다(재부팅·세션 종료 시 0).
 - **전투 중 대상 회복(#228 D14)**: 지원 주문의 대상이 전투 중이면 HP·MP의 진실은 등록된 전투상태다. `applySupportEffect`는 등록 전투상태가 있으면 그 `hpCurrent`·`mpCurrent`를 기준으로 회복을 계산하고(상한은 문서의 class·level로 `resolveHpMax`·`resolveMpMax`), 전투상태 값을 in-place로 갱신한 뒤 `applyVitals`로 문서에도 쓴다. 등록 전투상태가 없으면 문서 값이 기준이다. 문서만 바꾸면 다음 재조립(`toCarry`)에서 전투상태 값이 문서를 덮어써 회복이 사라지기 때문이다. 이어서 `refreshCombatState`가 flags를 재합성하며 갱신된 HP·MP를 이어받는다.
 

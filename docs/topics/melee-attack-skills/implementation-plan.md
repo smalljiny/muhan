@@ -413,11 +413,11 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 9: (2b) 사람 대상 사전 단계 연결과 PvP 통합 테스트
+### [x] Story 9: (2b) 사람 대상 사전 단계 연결과 PvP 통합 테스트
 - **Type**: tdd
 - **Goal**: 사전 단계 핸들러의 대상 해석에 사람 2단을 더하고 `pvp` 단계(피해자 조회 → 합성 flags로 `checkPvpGate(…, SKILL_PVP_RULES[skill])` → 플레이어 매혹 거부)와 기습 `charm2`의 사람 갈래를 실행한 뒤 사람 실행 모듈로 넘기며, 실소켓 통합 테스트가 PvP 처치와 사망 공지 처치자 이름을 고정한다(G1·G3, D7·D8·D16, OQ2·OQ8·OQ9).
 - **Tasks**:
-  - [ ] T9.1 — Write failing handler tests for player pre-stage gates
+  - [x] T9.1 — Write failing handler tests for player pre-stage gates
     - 새 `ws/handlers/meleeSkill.pvp.test.ts`(부작용 없음 단언 — 거부 시 공격자 은신·투명·대기, 피해자 등록 전투상태 객체가 그대로):
       - 해석: 몬스터 먼저, 없으면 사람(공격자에게 투명한 사람 제외), 자기 → 대상 없음, 차기는 1바이트 사람 질의 허용.
       - PvP: RNOKIL "이 방에서는 싸울 수 없습니다."(네 기술), 공격자 선함 → 기습 "…다른 사람을…", 교란·맹공·차기 "…다른 사용자를…", 피해자 선함 "그 사용자는 선해서 보호받고 있습니다.", 공격자 level 200도 선악 검사(레벨 128 조건 없음), RSUVIV 방은 선악 생략.
@@ -427,22 +427,23 @@ Story 순서의 근거:
       - 순서: 교란 대기 미도래 + PvP 거부 → PvP 문구(대기는 PvP 뒤), 기습 대기 미도래 + PvP 거부 → 대기 문구(대기가 대상 앞).
       - 피해자 라이브·전투상태 미등록 → `error{internal}`.
     - 허용 목록(사유: 2a 상태 행 교체 — Story 6이 예고): `ws/handlers/meleeSkill.test.ts`의 "같은 방 사람 이름 → 대상 없음" 한 행을 삭제한다(사람 해석 행은 새 파일에 있다).
-  - [ ] T9.2 — Add player resolution and PvP pre-stage to meleeSkill.ts
+  - [x] T9.2 — Add player resolution and PvP pre-stage to meleeSkill.ts
     - `target` 단계에 `resolveRoomPlayer(room, query, { characterId, flags }, ordinal)`, `pvp` 단계(피해자 `liveRegistry.get`·`combatRegistry.get` → `checkPvpGate({ attacker: { flags, level }, defender: { flags: composeCharacterFlags(victim.character, now), level: victim.character.level }, room, checkWarResult: checkWar(...) }, SKILL_PVP_RULES[skill])` → 매혹), `charm2` 사람 갈래를 더하고, 사람 대상이면 `executePlayerMeleeSkill`로 넘긴다. 사전 단계에서 등록·되쓰기를 하지 않는다.
-  - [ ] T9.3 — Add PvP live-world tests including the death notice killer
+  - [x] T9.3 — Add PvP live-world tests including the death notice killer
     - 새 `ws/meleeSkillPvpLiveWorld.integration.test.ts`(`pvpLiveWorld.integration.test.ts`·`multiAccountLiveWorld.testutil.ts` 하네스, 세 계정, 고정 rng, 대련장 아닌 PCHAOS 양측):
       - 권법가가 `철수 차기`로 처치 → 공격자 `skill:meleeResult{died:true}` → `character:stats` → 피해자 퇴장 presence → `world:room`(push 순서), 피해자 `skill:meleeReceived{died:true}` → `chat:notice{died}`의 처치자 이름이 공격자 이름(`killer: { kind: 'player', name: <공격자 이름> }`) → 부활 알림 → `inventory:snapshot{death}` → `character:stats`, 관찰자 `skill:meleeObserved{died:true}` → 피해자 퇴장 presence → `world:room`. 관찰자도 같은 처치자 이름의 사망 공지를 받는다(소셜 공지 수신 범위대로).
       - 검사 `맹공` 생존 → 피해자 체력이 줄어든 `character:stats`, 피해자에게 혼동 없음.
       - 안전지대 방에서 `기습` → 공격자만 `error{rule_rejected, "이 방에서는 싸울 수 없습니다."}`, 피해자·관찰자 수신 없음.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test`가 exit 0이고 T9.1·T9.3의 새 케이스가 통과한다
-  - [ ] OQ9 — `grep -nE "killer" packages/server/src/ws/meleeSkillPvpLiveWorld.integration.test.ts`가 1줄 이상이고, 그 단언이 공격자 캐릭터 이름 리터럴과 비교한다(Story 보고서에 단언 줄 인용)
-  - [ ] PvP 원문 — `grep -cE "이 방에서는 싸울 수 없습니다\.|다른 사람을 공격할 수 없습니다\.|다른 사용자를 공격할 수 없습니다\.|선해서 보호받고 있습니다\." packages/server/src/ws/handlers/meleeSkill.pvp.test.ts`가 4 이상이다
-  - [ ] 허용 목록 준수 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 `packages/server/src/ws/handlers/meleeSkill.test.ts` 하나이거나 없고, 그 파일의 diff는 삭제 줄만 있다(`git diff -U0 HEAD -- packages/server/src/ws/handlers/meleeSkill.test.ts | grep -cE '^\+[^+]'`가 0)
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 줄 수 기준 `meleeSkill.ts` < 400, 새 파일은 각각 400줄 미만이다
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령(`pvp.ts`·`charmList.ts`·`playerDeathNotice.ts` 포함)이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter server test`가 exit 0이고 T9.1·T9.3의 새 케이스가 통과한다
+  - [x] OQ9 — `grep -nE "killer" packages/server/src/ws/meleeSkillPvpLiveWorld.integration.test.ts`가 1줄 이상이고, 그 단언이 공격자 캐릭터 이름 리터럴과 비교한다(Story 보고서에 단언 줄 인용)
+  - [x] PvP 원문 — `grep -cE "이 방에서는 싸울 수 없습니다\.|다른 사람을 공격할 수 없습니다\.|다른 사용자를 공격할 수 없습니다\.|선해서 보호받고 있습니다\." packages/server/src/ws/handlers/meleeSkill.pvp.test.ts`가 4 이상이다
+  - [x] 허용 목록 준수 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 `packages/server/src/ws/handlers/meleeSkill.test.ts` 하나이거나 없고, 그 파일의 diff는 삭제 줄만 있다(`git diff -U0 HEAD -- packages/server/src/ws/handlers/meleeSkill.test.ts | grep -cE '^\+[^+]'`가 0)
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 줄 수 기준 `meleeSkill.ts` < 400, 새 파일은 각각 400줄 미만이다
+  - [x] 공통 지침의 무변경 파일 diff 0 명령(`pvp.ts`·`charmList.ts`·`playerDeathNotice.ts` 포함)이 exit 0이고 출력이 없다
+- **Done**: de2056689465aab9dcaa4d105d12329fb57495d2
 - **Commit**: `feat(server): 직업 전투 기술 명령을 사람 대상으로 연결한다`
   ```
   기습·교란·맹공·차기가 같은 방 사람도 지목하게 하고, 원본 순서대로
