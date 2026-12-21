@@ -339,35 +339,36 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 7: 클라이언트 우편 결과 문구와 입력 해석
+### [x] Story 7: 클라이언트 우편 결과 문구와 입력 해석
 - **Type**: tdd
 - **Goal**: 새 `components/describeMailEvent.ts`가 우편 이벤트 다섯을 원문 문구로(편지 머리는 `ctime` 형식·`Asia/Seoul`) 그리고, 새 `commandLine/interpretMailCommand.ts`가 `편지보내기`·`편지받기`·`편지삭제`를 SOV로 해석한다(G2, D9·D10, 스펙 §3.6).
 - **Tasks**:
-  - [ ] T7.1 — Write failing tests for describeMailEvent against post.c lines
+  - [x] T7.1 — Write failing tests for describeMailEvent against post.c lines
     - 새 `components/describeMailEvent.test.ts`(행마다 `line`, 리터럴 기대값):
       - `post.c:60-61` `mail:composing` → `"편지 내용을 입력하십시요. 문장처음에 [.]을 치시면 편지쓰기를 종료합니다.\n각 행은 80자를 넘길 수 없습니다."`, `post.c:9x` `mail:sent` → "편지를 보냈습니다.", `post.c:18x` `mail:deleted` → "편지가 삭제되었습니다.", `player.c:252` `mail:waiting` → "*** 우체국에 편지가 와있습니다.".
       - `post.c:97-108`·`:155-161` `mail:letters` 1통(`sentAt` = 2026-12-21T01:02:03Z, `Asia/Seoul` 10:02:03) → `"---\n철수 (Mon Dec 21 10:02:03 2026)님에게서의 편지:\n\n안녕\n\n  들여쓰기"`. 2통 → 두 블록 사이에 빈 줄 하나(`"…\n줄1\n\n---\n영희 (…)님에게서의 편지:\n\n줄2"`).
       - `ctime` 형식: 한 자리 날짜는 공백 채움(`Tue Dec  1 …`), 시각 0시 `00:00:00`, UTC 15:00 → 서울 다음 날 0시(날짜·요일 넘김). 원본 머리가 `ctime`의 끝 줄바꿈을 지우는지 iconv 출력(`post.c:97-108`)으로 확인해 보고서에 적고, 지우지 않으면 기대값을 원본대로 고친다.
       - 다른 이벤트 → `undefined`. `describeEvent`를 거쳐도 같은 결과.
     - 새 `components/EventLog.mail.test.tsx`: `mail:letters`·`mail:composing` 행의 `<code>`가 `pre-wrap`이고 빈 줄·앞 공백이 보존된다.
-  - [ ] T7.2 — Implement describeMailEvent and delegate from describeEvent
+  - [x] T7.2 — Implement describeMailEvent and delegate from describeEvent
     - `describeMailEvent(event): string | undefined` — 문구는 `MAIL_TEXT`, 날짜는 `Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', … }).formatToParts`로 `Www Mmm dd hh:mm:ss yyyy`를 조립한다(`dd`는 공백 채움 2칸).
     - `describeEvent.ts`: import 한 줄, 기존 위임 줄 묶음 끝에 `const mailText = describeMailEvent(event)` / `if (mailText !== undefined) return mailText` 두 줄. `EventLog.tsx`: `MULTILINE_EVENT_TYPES`에 `'mail:composing',`·`'mail:letters',` 두 줄.
-  - [ ] T7.3 — Write failing SOV tests for mail command interpretation
+  - [x] T7.3 — Write failing SOV tests for mail command interpretation
     - 새 `commandLine/interpretMailCommand.test.ts`(`interpretCommandLine` 경유): `철수 편지보내기` → `{type:'mail:compose', recipient:'철수'}`, `Kim 편지보내기` → `recipient:'kim'`(토크나이저 소문자화, 서버가 대문자화), `철수 2 편지보내기` → `recipient:'철수'`(서수 무시), `철수 영희 편지보내기` → `recipient:'철수'`(첫 인자), `편지보내기` → `{type:'mail:compose'}`(`recipient` 키 없음), `편지` 접두는 동사 표 접두 규칙대로(동사 표가 고르는 handler를 따른다 — 기대값은 `resolveVerbEntry('편지')` 결과로 보고서에 적는다), 65자 이름 → 64자로 잘라 보냄, `편지받기`·`아무개 편지받기` → `{type:'mail:read'}`, `편지삭제`·`다 편지삭제` → `{type:'mail:delete'}`. 모든 `command` 결과가 `clientCommandSchema.safeParse` 성공(fast-check: 한글·ASCII·숫자·`#` 단어 0~4개 + ` 편지보내기`).
-  - [ ] T7.4 — Implement interpretMailCommand and add three HANDLERS rows
+  - [x] T7.4 — Implement interpretMailCommand and add three HANDLERS rows
     - 새 `commandLine/interpretMailCommand.ts`: `interpretMailCommand(handler: 'postsend' | 'postread' | 'postdelete', parsed)`. 이름 금지 문자가 든 첫 인자는 해석기에서 지운 뒤 비면 인자 없음으로 보낸다(정상 입력에서 `bad_payload`가 나지 않게 — 서버가 "누구한테…"로 답한다).
     - `interpretCommandLine.ts`: import 한 줄, `HANDLERS`의 `['ignore', interpretIgnoreCommand],` 바로 뒤에 `['postsend', …]`·`['postread', …]`·`['postdelete', …]` 세 행. 함수 본문은 바꾸지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client test`가 exit 0이고 T7.1·T7.3의 새 케이스가 통과한다
-  - [ ] 원문 표 — `grep -cE "line: '(post|player)\.c:[0-9-]+'" packages/client/src/components/describeMailEvent.test.ts`가 5 이상이다
-  - [ ] 결정적 날짜 — `grep -nE "Asia/Seoul" packages/client/src/components/describeMailEvent.ts`가 1줄 이상이고, 테스트가 고정 `sentAt` 리터럴만 쓴다(`grep -nE "Date\.now|new Date\(\)" packages/client/src/components/describeMailEvent.test.ts`가 exit 1이고 출력이 없다)
-  - [ ] `git diff -U0 HEAD -- packages/client/src/commandLine/interpretCommandLine.ts`에서 `grep -cE '^\+[^+]'`가 4, `grep -cE '^-[^-]'`가 0을 출력한다
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
-  - [ ] 줄 수 기준 `interpretCommandLine.ts` ≤ B + 4, `describeEvent.ts` ≤ B + 3, `EventLog.tsx` ≤ B + 2, 새 파일은 각각 400줄 미만이다
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령(`oracleVerbTable.ts`·`tokenizeCommandLine.ts`·`resolveVerb.ts`·`interpretItemUseCommand.ts` 포함)이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter client test`가 exit 0이고 T7.1·T7.3의 새 케이스가 통과한다
+  - [x] 원문 표 — `grep -cE "line: '(post|player)\.c:[0-9-]+'" packages/client/src/components/describeMailEvent.test.ts`가 5 이상이다
+  - [x] 결정적 날짜 — `grep -nE "Asia/Seoul" packages/client/src/components/describeMailEvent.ts`가 1줄 이상이고, 테스트가 고정 `sentAt` 리터럴만 쓴다(`grep -nE "Date\.now|new Date\(\)" packages/client/src/components/describeMailEvent.test.ts`가 exit 1이고 출력이 없다)
+  - [x] `git diff -U0 HEAD -- packages/client/src/commandLine/interpretCommandLine.ts`에서 `grep -cE '^\+[^+]'`가 4, `grep -cE '^-[^-]'`가 0을 출력한다
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
+  - [x] 줄 수 기준 `interpretCommandLine.ts` ≤ B + 4, `describeEvent.ts` ≤ B + 3, `EventLog.tsx` ≤ B + 2, 새 파일은 각각 400줄 미만이다
+  - [x] 공통 지침의 무변경 파일 diff 0 명령(`oracleVerbTable.ts`·`tokenizeCommandLine.ts`·`resolveVerb.ts`·`interpretItemUseCommand.ts` 포함)이 exit 0이고 출력이 없다
+- **Done**: 5cfeb0febff44ea7a98de5fe904ae9011533aa29
 - **Commit**: `feat(client): 우편 결과 문구를 그리고 편지 명령을 해석한다`
   ```
   쓰기 안내·보냄·지움·편지 알림을 원문으로, 편지 목록은 통마다 구분선과
