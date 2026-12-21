@@ -590,11 +590,11 @@
             <div class="st-bar"><i style="width:100%"></i></div>
           </div>
 
-          <div class="st wip">
-            <div class="node">6/7</div>
+          <div class="st done">
+            <div class="node">7/7</div>
             <div class="st-id">M5</div>
             <div class="st-lbl">걷기</div>
-            <div class="st-bar"><i style="width:86%"></i></div>
+            <div class="st-bar"><i style="width:100%"></i></div>
           </div>
 
           <div class="st gate">
@@ -654,7 +654,7 @@
         <ul class="s-list">
           <li>E7 다음 토픽 post-office-mail(우편) — 스펙·계획 확정, 착수 대기 중입니다(<a href="https://github.com/smalljiny/muhan/issues/37">#37</a>)</li>
           <li><a href="https://github.com/smalljiny/muhan/issues/37">#37</a> E7 남은 토픽 — post-office-mail → room-bulletin-boards(게시판, 스펙 확정, 우편 병합 뒤) → family-marriage-follow(패거리공지 포함) 순서입니다. 완료: chat-channels-and-tell(PR #331) · social-actions-and-world-notices(PR #335)</li>
-          <li><a href="https://github.com/smalljiny/muhan/issues/206">#206</a> 남은 명령 어휘 — 직업 스킬 혈도봉쇄·독살포·방혼술·흡성대법(turn-cooldown-skills 예정) · 한글 자유 텍스트 파서 · DM 투명(PDMINV). <code>plugin.ts</code>(745줄)·<code>assembleDeathSeams.ts</code>(737줄)는 상한에 가깝습니다</li>
+          <li><a href="https://github.com/smalljiny/muhan/issues/206">#206</a> 남은 명령 어휘 — 직업 스킬 혈도봉쇄·독살포·방혼술·흡성대법(turn-cooldown-skills 예정) · 한글 자유 텍스트 파서 · DM 투명(PDMINV). <code>plugin.ts</code>(748줄)·<code>assembleDeathSeams.ts</code>(737줄)는 상한에 가깝습니다</li>
         </ul>
       </div>
       <div class="s-card nextup">
@@ -837,11 +837,11 @@
         </div>
       </div>
 
-      <div class="ms is-now">
+      <div class="ms">
         <div class="ms-head">
           <span class="ms-id">M5</span>
           <span class="ms-name">걷기 — 이동 · 대화 라이브화</span>
-          <span class="ms-meta">6/7 · 남은 항목 #119</span>
+          <span class="ms-meta">7/7 완료</span>
         </div>
         <div class="cards">
           <div class="card d">
@@ -859,11 +859,11 @@
               <a class="card-num" href="https://github.com/smalljiny/muhan/issues/118">#118</a></div>
             <div class="kv"><span class="k">머지</span><span class="v">PR #140 (08-10) — <code>shared/naming/matchTarget.ts</code>(4필드 순수 접두 + 서수) · <code>matchSpellName.ts</code> · <code>magic/catalog.ts</code>의 <code>spellByName</code> · <code>server/world/roomTargetResolvers.ts</code>(방 스코프 리졸버) + 별칭 파이프라인(<code>data/world</code> 재생성)</span></div>
           </div>
-          <div class="card t">
-            <div class="card-top"><span class="chip t">착수 가능</span><span class="card-title">teach 명령 연결</span>
+          <div class="card d">
+            <div class="card-top"><span class="chip d">완료</span><span class="card-title">teach 명령 연결</span>
               <a class="card-num" href="https://github.com/smalljiny/muhan/issues/119">#119</a></div>
             <div class="kv"><span class="k">범위</span><span class="v"><code>progress:teach</code> variant + 방 스코프 대상 해석 + <code>setKnown</code> write-back·<code>markDirty</code> + 양측 broadcast. 실패 6종은 <code>rule_rejected</code> 하나로 묶음</span></div>
-            <div class="kv"><span class="k">선행</span><span class="v"><strong>없음</strong> — #117 ✅ · #118 ✅ 모두 해소. 체인에서 가장 작은 항목이라, deps 번들 패턴을 따라 하는 첫 예시로 적합</span></div>
+            <div class="kv"><span class="k">머지</span><span class="v">PR #280~#284 (12-19) — 가르쳐(전수) 명령이 원본 판정 순서·문구로 연결됨. 이슈 12-19 close</span></div>
           </div>
           <div class="card d">
             <div class="card-top"><span class="chip d">완료</span><span class="card-title">이동 leave/join 방송 연결</span>
@@ -1047,7 +1047,7 @@
             <div class="card-top"><span class="chip t">부분 해제</span><span class="card-title">E13 소셜·채팅 UI</span>
               <a class="card-num" href="https://github.com/smalljiny/muhan/issues/62">#62</a></div>
             <div class="kv"><span class="k">충족</span><span class="v">방 채팅 — <code>chat:message</code> + <code>chat:said</code> 실재, <code>roomChannelAdapter</code> fan-out 동작 → <strong>방 채팅 입력·<code>chat:said</code> 표시도 <a href="https://github.com/smalljiny/muhan/issues/194">#194</a>(PR #236, 12-05)로 충족</strong>(CP1 "대화"의 클라이언트 쪽)</span></div>
-            <div class="kv rest"><span class="k">미충족</span><span class="v">전역/채널·귓속말·이모트 — E7이 채널 ServerEvent를 추가해야 함. <code>chat:emote</code> 커맨드는 있으나 <strong>대응 ServerEvent가 없음</strong></span></div>
+            <div class="kv rest"><span class="k">미충족</span><span class="v">전역/채널·귓속말·감정표현·월드 공지 입력·표시 — 서버 쪽 ServerEvent는 E7 PR #331(PROTOCOL 47)·#335(49)로 들어옴(전역 채널·이야기·<code>chat:acted</code>·<code>chat:notice</code>, <code>chat:emote</code> 커맨드는 PR #335에서 삭제). 남은 것은 #62의 클라이언트 UI(채널 전환·대상 지정 입력 등)</span></div>
           </div>
         </div>
       </div>
@@ -1155,7 +1155,7 @@
       <div class="next-card">
         <div class="next-n">03</div>
         <div class="next-t"><a href="https://github.com/smalljiny/muhan/issues/62">#62</a> E13 소셜·채팅 UI</div>
-        <div class="next-d">방 채팅은 이미 충족했습니다. #37이 채널 ServerEvent를 내면 전역/채널·귓속말·이모트 입력과 표시를 클라이언트에 붙여 CP3를 닫습니다.</div>
+        <div class="next-d">방 채팅은 이미 충족했고, 전역 채널·이야기·감정표현·월드 공지 ServerEvent도 #37 두 토픽(PR #331·#335)으로 들어왔습니다. 그 위에 채널·귓속말·감정표현 입력과 표시를 클라이언트에 붙여 CP3를 닫습니다.</div>
       </div>
     </div>
   </section>
@@ -1163,7 +1163,7 @@
   <footer>
     <span>출처: GitHub 이슈 #1~#340 · PR ~#339 (2026-12-21)</span>
     <span>설계 기준: docs/specs/architecture.md (ADR #14)</span>
-    <span>구현 명세: docs/specs/ 34개 문서 · 용어 기준: docs/glossary.md</span>
+    <span>구현 명세: docs/specs/ 37개 문서 · 용어 기준: docs/glossary.md</span>
     <span>SoT는 GitHub 이슈·PR·docs/specs/ — 이 페이지는 그 내용을 정리한 요약이고, M0~M7·CP1~CP3은 이슈 의존 관계에서 도출한 그룹핑입니다</span>
   </footer>
 </div>
