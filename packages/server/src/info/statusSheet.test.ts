@@ -197,7 +197,7 @@ describe('knownSpellNames', () => {
     expect(knownSpellNames(all)).toEqual(SORTED_ALL_SPELLS)
   })
 
-  it('전제: 카탈로그 0-55 이름의 모든 글자가 한글 완성형(가-힣)이다', () => {
+  it('전제: 카탈로그 0-55 이름의 모든 글자가 한글 음절(가-힣)이다', () => {
     const names = SPELL_CATALOG.filter((s) => s.spellNo < 56).map((s) => s.koreanName)
     expect(names).toHaveLength(56)
     for (const name of names) expect(name).toMatch(/^[가-힣]+$/)

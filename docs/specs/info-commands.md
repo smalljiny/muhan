@@ -14,7 +14,7 @@
 
 | 파일 | 패키지 | 역할 |
 |---|---|---|
-| `protocol/commands.ts` | shared | `info:query` action 판별 유니온(compare·status·time·look·who·whois) |
+| `protocol/commands.ts` | shared | `info:query` action 판별 유니온(compare·status·time·look·who·whois·health·info) |
 | `protocol/infoEvents.ts` | shared | `info:result` 스키마(look은 kind 중첩 유니온), `info:observed`, `hpBarTierSchema` |
 | `protocol/roomView.ts` | shared | 공용 `roomViewShape`·`roomViewSchema` — `world:room`과 봐 방 결과가 같이 쓴다 |
 | `info/messages.ts` | server | 거부 원문 `INFO_MESSAGES` 아홉 개 |
@@ -26,7 +26,7 @@
 | `info/lookItem.ts` | server | `judgeLookItem` — 묘사·광채·내용물·무기 종류·내구도 |
 | `info/lookCreature.ts` | server | 부상·`consider`·거울·광채 판정 순수 함수 |
 | `ws/infoDeps.ts` | server | `InfoHandlerDeps`·`assembleInfoDeps`·`systemWallClockMs` |
-| `ws/handlers/infoCommand.ts` | server | `createInfoHandler` — 게이트 순서와 이벤트 조립, look은 `runLook`, who·whois는 `runWho`·`runWhois`에 위임 |
+| `ws/handlers/infoCommand.ts` | server | `createInfoHandler` — 게이트 순서와 이벤트 조립, look은 `runLook`, who·whois는 `runWho`·`runWhois`, health·info는 `runHealth`·`runInfoSheet`에 위임 |
 | `ws/handlers/infoLook.ts` | server | `runLook` — 봐 판정 순서·결과 조립·관찰 통지 |
 | `ws/handlers/infoWhoCommand.ts` | server | `runWho`·`runWhois` — 누구·사용자검색 응답 조립 |
 | `protocol/infoSheetEvents.ts` | shared | 건강·정보 결과 `healthResultSchema`·`infoSheetResultSchema`, 현재 주문 효과 열거 `activeEffectSchema`. 유니온 등록은 `infoEvents.ts` |
@@ -35,7 +35,7 @@
 | `components/describeStatusSheet.ts` | client | 건강·정보 결과의 원본 printf 형식 문구, 효과 라벨 `ACTIVE_EFFECT_LABELS` |
 | `commandLine/interpretInfoCommand.ts` | client | 입력란 문장 → `info:query` 또는 로컬 거부 |
 | `commandLine/interpretWhoCommand.ts` | client | 누구·사용자검색 입력 해석, `WHOIS_TARGET_MAX`(40) 로컬 거부 |
-| `components/describeInfoEvent.ts` | client | 결과 이벤트의 로그 문구, look·`info:observed`·who·whois는 위임 |
+| `components/describeInfoEvent.ts` | client | 결과 이벤트의 로그 문구, look·`info:observed`·who·whois·health·info는 위임 |
 | `components/describeLookEvent.ts` | client | 봐 결과와 관찰 통지의 원문 문구 |
 | `components/describeWhoEvent.ts` | client | 누구·사용자검색 결과의 원본 열 배치 문구 |
 | `components/legacyPad.ts` | client | EUC-KR 바이트 폭 `legacyWidth`·`padLegacy`, `%-N.Ns` 자르기 `truncLegacy` |
@@ -251,7 +251,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 
 ### 입력 (`interpretInfoCommand`)
 
-동사 표(`oracleVerbTable.ts`)의 handler `obj_compare`·`enemy_status`·`prt_time`·`who`·`whois`가 `interpretCommandLine`의 HANDLERS로 이어진다. `who`·`whois`는 `interpretInfoCommand`가 `interpretWhoCommand`로 넘긴다.
+동사 표(`oracleVerbTable.ts`)의 handler `obj_compare`·`enemy_status`·`prt_time`·`look`·`who`·`whois`·`health`·`info`가 `interpretCommandLine`의 HANDLERS로 이어진다. `who`·`whois`는 `interpretInfoCommand`가 `interpretWhoCommand`로 넘긴다.
 
 - `<아이템> [n] 비교`·`<대상> [n] 상태`: 첫 인자만 대상으로 본다(32자로 자름, 서수 1은 생략). 인자가 없으면 `target: ''`을 보내 서버가 원문으로 거부하게 한다.
 - 서수가 와이어 범위(1~99) 밖이면 보내지 않고 로컬에서 거부한다(계획 P6) — 비교 "당신은 그런 것을 갖고 있지 않습니다.", 상태 "그런것은 여기에 없습니다.". 상태는 원본이 실명 검사를 먼저 하지만 로컬 거부는 그 단계를 건너뛴다(문 명령 R7과 같은 종류의 차이).
