@@ -47,6 +47,8 @@ import { createIncinerateHandler } from './handlers/incinerate.js'
 import type { IncinerateHandlerDeps } from './incinerateDeps.js'
 import { createForgeHandler } from './handlers/forge.js'
 import type { ForgeHandlerDeps } from './forgeDeps.js'
+import { createRenameRememberHandler } from './handlers/renameRemember.js'
+import type { RenameRememberHandlerDeps } from './renameRememberDeps.js'
 import { createBankHandler } from './handlers/bankCommand.js'
 import type { BankHandlerDeps } from './bankDeps.js'
 import { createMailHandler } from './handlers/mail.js'
@@ -169,6 +171,8 @@ export interface GameCommandDeps {
   readonly incinerate?: IncinerateHandlerDeps
   /** 대장간 명령 묶음(#345) — 제련·무기만들기(forge:open·forge:make 두 타입에 한 핸들러)가 쓴다. */
   readonly forge?: ForgeHandlerDeps
+  /** 명명·기억 명령 묶음(#346) — 명명(item:rename)·기억(item:remember) 두 타입에 한 핸들러가 쓴다. */
+  readonly renameRemember?: RenameRememberHandlerDeps
   /** 은행 명령 묶음 — 잔액·입금·출금·보관물·받아(item:bank 하나에 action으로 가른다)가 쓴다. 은행 입력이 있을 때만 실린다. */
   readonly bank?: BankHandlerDeps
   /** 몬스터 상점 명령 묶음(#277) — 선택·구입(item:merchant 하나에 action으로 가른다)이 쓴다. */
@@ -320,6 +324,11 @@ export function createCommandRegistry(
     const forge = createForgeHandler(deps.forge)
     registry.set('forge:open', forge)
     registry.set('forge:make', forge)
+  }
+  if (deps?.renameRemember !== undefined) {
+    const renameRemember = createRenameRememberHandler(deps.renameRemember)
+    registry.set('item:rename', renameRemember)
+    registry.set('item:remember', renameRemember)
   }
   if (deps?.bank !== undefined) {
     registry.set('item:bank', createBankHandler(deps.bank))

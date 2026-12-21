@@ -257,17 +257,17 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 4: 명명·기억 명령 핸들러와 의존 묶음을 추가한다
+### [x] Story 4: 명명·기억 명령 핸들러와 의존 묶음을 추가한다
 - **Type**: tdd
 - **Goal**: `assembleRenameRememberDeps(itemDeps)`가 아이템 명령 seam 참조를 그대로 싣고, `createRenameRememberHandler`가 스펙 §3.3·§3.4의 0~7단계를 처리하며, 등록 → `markObjectDirty` 1회 순서를 실 `DirtyTracker` 테스트로 고정한다.
 - **Tasks**:
-  - [ ] T4.1 — Write failing deps test for reference identity
+  - [x] T4.1 — Write failing deps test for reference identity
     - 새 `packages/server/src/ws/renameRememberDeps.test.ts`: `liveRegistry`·`resolveRoom`·`now`·`logger`·`resolveCharacterName`·`resolveActorFlags`·`sendToRoom`·`markObjectDirty`가 `itemDeps`와 `toBe` 동일, `rng`·`releaseStealth` 키가 없다(D11)
-  - [ ] T4.2 — Implement assembleRenameRememberDeps from item command seam
+  - [x] T4.2 — Implement assembleRenameRememberDeps from item command seam
     - 새 `packages/server/src/ws/renameRememberDeps.ts`(< 70): `RenameRememberHandlerDeps`(구조적 필드 — `itemCommandDeps.ts` 타입을 import하지 않는다, `forgeDeps.ts` 선례), 라우터 모듈을 import하지 않는다
-  - [ ] T4.3 — Create renameRemember testutil with live room and observers
+  - [x] T4.3 — Create renameRemember testutil with live room and observers
     - 새 `packages/server/src/ws/handlers/renameRemember.testutil.ts`: 고정 `now`, 방(1001 광장·3630 갈림길·일반 방), 행위자·관찰자 라이브 엔트리, OCNAME 물건·빈 돌·기억된 돌 견본, `register`·`markObjectDirty`·`sendToRoom` spy
-  - [ ] T4.4 — Write failing handler tests for rename steps and responses
+  - [x] T4.4 — Write failing handler tests for rename steps and responses
     - 새 `packages/server/src/ws/handlers/renameRemember.test.ts`(P-R 규약):
     - 대상 없음·착용 중인 물건·서수 초과 → `error{rule_rejected, '그런 물건은 없어요.', correlationId: id}` // command8.c:1055-1063
     - OCNAME 없음 → `명명 할수 있는 물건이 아닙니다.`, register·마킹·방 전송 0회 // command8.c:1073-1077
@@ -278,22 +278,23 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
     - 은신(PHIDDN) 행위자: 은신 유지, `world:room` 미송신, 관찰자 통지는 보냄(D14)
     - `isStorableObject` 실패(저장 스키마 밖 문서를 소지품에 심어 재현) → 로그 1회 + `error{internal, '이름을 바꾼 물건을 저장할 수 없습니다'}`, 상태 불변
     - 라이브·방 없음 → `error{internal}`
-  - [ ] T4.5 — Write failing handler tests for remember steps and responses
+  - [x] T4.5 — Write failing handler tests for remember steps and responses
     - 대상 없음 → `그런 물건은 없어요.` // command8.c:1120-1125, 방 1001 → `광장에선 기억을 시킬 수 없습니다.` // command8.c:1127-1130, value ≠ 1001 → `그것은 이미 어떤 장소를 기억하고 있습니다.` // command8.c:1132-1135, 거부는 상태·마킹·방 전송 0회
     - 성공 // command8.c:1137-1144: 문서 `value`·`description`·`keys[1]`만 바뀜, 본인 `[inventory:updated, item:remembered]`, 관찰자 `item:rememberObserved{actor}`, 순간이동 금지(RNOTEL) 방에서도 성공(D9)
-  - [ ] T4.6 — Implement createRenameRememberHandler for both command types
+  - [x] T4.6 — Implement createRenameRememberHandler for both command types
     - 새 `packages/server/src/ws/handlers/renameRemember.ts`(< 220): 한 팩토리가 `item:rename`·`item:remember`를 가른다(forge 선례). 반환 타입은 `CommandHandler`의 `HandlerResult | undefined`(D6). `now` 1회, `resolveLiveScope` → `resolveUnwornTarget(inventory, {kind:'name', query: target, ordinal}, composeCharacterFlags(character, now))` → Story 3 판정 → `isStorableObject` → 한 동기 블록에서 `register({...live, inventory: replaceById(inventory, updated)})` → `markObjectDirty(updated)` → 관찰자(`actorObservedFor` + `isolateCall`) → 본인 응답. 문구는 `RENAME_REMEMBER_TEXT`
-  - [ ] T4.7 — Add mark-order test with real DirtyTracker for both commands
+  - [x] T4.7 — Add mark-order test with real DirtyTracker for both commands
     - 새 `packages/server/src/ws/handlers/renameRememberMarkOrder.test.ts`(`incinerateMarkOrder.test.ts` 모양): 두 명령 모두 `register` 다음 `markObjectDirty`를 `invocationCallOrder`로 단언, `markObjectDirty` 1회, 실 `DirtyTracker`에 objects 키 정확히 1개(문서 `_id`), 캐릭터 키 0개
-  - [ ] T4.8 — Add property test for changed fields and rejection side effects
+  - [x] T4.8 — Add property test for changed fields and rejection side effects
     - 새 `packages/server/src/ws/handlers/renameRemember.property.test.ts`(fast-check): 임의 소지품(OCNAME·value 임의)·지목·이름·방 번호에서 성공이면 대상 문서 하나만 바뀌고(명명: `name`과 비트 43·47만, 기억: `value`·`description`·`keys[1]`만) 다른 문서는 참조까지 같으며 `markObjectDirty` 1회. 거부·무응답이면 register·마킹·방 전송 0회. 응답 이벤트가 모두 `serverEventSchema` 통과
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/renameRememberDeps.test.ts src/ws/handlers/renameRemember.test.ts src/ws/handlers/renameRememberMarkOrder.test.ts src/ws/handlers/renameRemember.property.test.ts` 통과
-  - [ ] `grep -cE '// command8\.c:(1055|1073|1086|1096|1100|1120|1127|1132|1137)' packages/server/src/ws/handlers/renameRemember.test.ts`가 9 이상
-  - [ ] `git diff "$MB" -- packages/server/src/ws/handlers/renameRemember.ts packages/server/src/ws/renameRememberDeps.ts | grep -nE '^\+[^+].*(markCharacterDirty|releaseStealth|rng)'`가 출력 0, exit 1
-  - [ ] 마킹 순서 테스트가 두 명령 모두 `markObjectDirty` 호출 수 1·`invocationCallOrder` 순서·캐릭터 키 0을 단언한다
-  - [ ] P-L·P-N 출력 없음(`renameRemember.ts` < 220, `renameRememberDeps.ts` < 70, `renameRemember.test.ts` < 390), P-F exit 0(`itemHandlerCommon.ts`·`drop.ts`·`containerContents.ts`·`observerBroadcast.ts`·`inventoryView.ts`·`itemCommandDeps.ts`·`save` 포함), P-T 허용 목록 안
-  - [ ] P-Q 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/renameRememberDeps.test.ts src/ws/handlers/renameRemember.test.ts src/ws/handlers/renameRememberMarkOrder.test.ts src/ws/handlers/renameRemember.property.test.ts` 통과
+  - [x] `grep -cE '// command8\.c:(1055|1073|1086|1096|1100|1120|1127|1132|1137)' packages/server/src/ws/handlers/renameRemember.test.ts`가 9 이상
+  - [x] `git diff "$MB" -- packages/server/src/ws/handlers/renameRemember.ts packages/server/src/ws/renameRememberDeps.ts | grep -nE '^\+[^+].*(markCharacterDirty|releaseStealth|rng)'`가 출력 0, exit 1
+  - [x] 마킹 순서 테스트가 두 명령 모두 `markObjectDirty` 호출 수 1·`invocationCallOrder` 순서·캐릭터 키 0을 단언한다
+  - [x] P-L·P-N 출력 없음(`renameRemember.ts` < 220, `renameRememberDeps.ts` < 70, `renameRemember.test.ts` < 390), P-F exit 0(`itemHandlerCommon.ts`·`drop.ts`·`containerContents.ts`·`observerBroadcast.ts`·`inventoryView.ts`·`itemCommandDeps.ts`·`save` 포함), P-T 허용 목록 안
+  - [x] P-Q 통과
+- **Done**: 8ad3b54ce1e7d88b7a87d30747c7aa57057543b8
 - **Commit**: `feat(server): 명명·기억 명령 핸들러와 의존 묶음을 더한다`
   ```
   아이템 명령 의존을 참조 그대로 싣는 묶음과 두 명령을 가르는 핸들러를
