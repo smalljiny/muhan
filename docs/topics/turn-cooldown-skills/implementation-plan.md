@@ -351,28 +351,29 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 6: 라우터·deps 등록과 실소켓 통합 테스트
+### [x] Story 6: 라우터·deps 등록과 실소켓 통합 테스트
 - **Type**: tdd
 - **Goal**: `skill:turnCooldown`을 `wiring.attackDeps`로 라우터에 등록하고(D13), 실소켓으로 Zod → FSM → 라우터 → 송신 관통을 검증한다(G1·G3).
 - **Tasks**:
-  - [ ] T6.1 — Write failing router and registry-deps tests for skill:turnCooldown
+  - [x] T6.1 — Write failing router and registry-deps tests for skill:turnCooldown
     - 새 `ws/router.turnCooldownSkill.test.ts`(< 400, `router.meleeSkill.test.ts` 형식): `turnCooldownSkill` deps가 있으면 네 기술이 핸들러로 디스패치(라이브 미등록 → `error{internal}`, `outcome: 'handled'`), deps 없이 만든 레지스트리에서는 `unknown_type`.
     - 새 `ws/commandRegistryDeps.turnCooldown.test.ts`(< 400): 조립 결과의 `turnCooldownSkill`이 `wiring.attackDeps`와 같은 객체다.
-  - [ ] T6.2 — Register skill:turnCooldown in router and command registry deps
+  - [x] T6.2 — Register skill:turnCooldown in router and command registry deps
     - `router.ts`: `createMeleeSkillHandler` import 줄 바로 뒤 import 1줄, `readonly meleeSkill?: AttackHandlerDeps` 줄 바로 뒤 `readonly turnCooldownSkill?: AttackHandlerDeps`, `meleeSkill` 등록 블록 바로 뒤 3줄 블록. 합계 ≤ 5줄.
     - `commandRegistryDeps.ts`: `meleeSkill: wiring.attackDeps,` 바로 뒤 `turnCooldownSkill: wiring.attackDeps,`. 머리 주석 명령 나열은 바꾸지 않는다(증분 1줄).
-  - [ ] T6.3 — Write a live-socket integration test for turn-cooldown skills
+  - [x] T6.3 — Write a live-socket integration test for turn-cooldown skills
     - 새 `ws/turnCooldownSkillLiveWorld.integration.test.ts`(< 400, `meleeSkillLiveWorld.integration.test.ts`·`meleeSkillPvpSocket.integration.test.ts`와 같은 하네스를 import만): (a) 도술사 흡성대법 처치 — 본인 `skill:turnCooldownResult{died:true}`·`character:stats`(hp 증가)·`world:room`, 관찰자 소켓 `skill:turnCooldownObserved{died:true}` → `world:room`, 경험치 증가, (b) 불제자 방혼술 비언데드 → `error{rule_rejected, "죽은 괴물에게만 사용가능합니다."}`, (c) 대기 공유 — 한 클래스로는 네 기술을 모두 쓸 수 없으므로 무적(9) 캐릭터로 혈도봉쇄 직후 독살포를 보내 남은 초 문구로 거부되는지 확인. 스크립트 rng는 하네스의 rng 주입 경로를 쓴다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/router.turnCooldownSkill.test.ts src/ws/commandRegistryDeps.turnCooldown.test.ts src/ws/turnCooldownSkillLiveWorld.integration.test.ts`가 exit 0이다
-  - [ ] `grep -cE "turnCooldownSkill" packages/server/src/ws/router.ts`가 3 이상이고 `grep -cE "turnCooldownSkill: wiring\.attackDeps" packages/server/src/ws/commandRegistryDeps.ts`가 1이다
-  - [ ] D13 — `git diff --exit-code --name-only "$BASE" -- packages/server/src/ws/plugin.ts packages/server/src/ws/assembleDeathSeams.ts packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/fsm/sessionFsm.ts`가 exit 0이고 출력이 없다
-  - [ ] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
-  - [ ] 줄 수 — `router.ts` ≤ B + 5, `commandRegistryDeps.ts` ≤ B + 1, 새 파일 각각 400줄 미만
-  - [ ] 공통 지침의 공유 파일 항목 추가 검사가 0을 출력한다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
-  - [ ] 공통 지침의 D14 행위 불변 명령이 exit 0이다
+  - [x] `pnpm --filter server exec vitest run src/ws/router.turnCooldownSkill.test.ts src/ws/commandRegistryDeps.turnCooldown.test.ts src/ws/turnCooldownSkillLiveWorld.integration.test.ts`가 exit 0이다
+  - [x] `grep -cE "turnCooldownSkill" packages/server/src/ws/router.ts`가 3 이상이고 `grep -cE "turnCooldownSkill: wiring\.attackDeps" packages/server/src/ws/commandRegistryDeps.ts`가 1이다
+  - [x] D13 — `git diff --exit-code --name-only "$BASE" -- packages/server/src/ws/plugin.ts packages/server/src/ws/assembleDeathSeams.ts packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/fsm/sessionFsm.ts`가 exit 0이고 출력이 없다
+  - [x] `pnpm --filter server test`·`pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
+  - [x] 줄 수 — `router.ts` ≤ B + 5, `commandRegistryDeps.ts` ≤ B + 1, 새 파일 각각 400줄 미만
+  - [x] 공통 지침의 공유 파일 항목 추가 검사가 0을 출력한다
+  - [x] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] 공통 지침의 D14 행위 불변 명령이 exit 0이다
+- **Done**: 14f8a63fd77c82d7f58290b5640ce30999d32166
 - **Commit**: `feat(server): skill:turnCooldown 명령을 라우터에 등록한다`
   ```
   대기 공유 기술 명령을 근접 공격 deps 그대로 라우터에 등록한다. 플러그인·

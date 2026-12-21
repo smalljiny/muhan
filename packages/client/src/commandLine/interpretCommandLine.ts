@@ -17,6 +17,7 @@ import { interpretInfoCommand } from './interpretInfoCommand.js'
 import { interpretItemCommand } from './interpretItemCommand.js'
 import { interpretItemUseCommand } from './interpretItemUseCommand.js'
 import { interpretMeleeSkillCommand } from './interpretMeleeSkillCommand.js'
+import { interpretTurnCooldownSkillCommand } from './interpretTurnCooldownSkillCommand.js'
 import { interpretMerchantCommand } from './interpretMerchantCommand.js'
 import { interpretMovementCommand } from './interpretMovementCommand.js'
 import { interpretShopCommand } from './interpretShopCommand.js'
@@ -74,6 +75,10 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['power', (parsed) => interpretSkillCommand('power', parsed)],
   ['accurate', (parsed) => interpretSkillCommand('accurate', parsed)],
   ['meditate', (parsed) => interpretSkillCommand('meditate', parsed)],
+  ['magic_stop', (parsed) => interpretTurnCooldownSkillCommand('magic_stop', parsed)],
+  ['poison_mon', (parsed) => interpretTurnCooldownSkillCommand('poison_mon', parsed)],
+  ['turn', (parsed) => interpretTurnCooldownSkillCommand('turn', parsed)],
+  ['absorb', (parsed) => interpretTurnCooldownSkillCommand('absorb', parsed)],
   ['backstab', (parsed) => interpretMeleeSkillCommand('backstab', parsed)],
   ['circle', (parsed) => interpretMeleeSkillCommand('circle', parsed)],
   ['bash', (parsed) => interpretMeleeSkillCommand('bash', parsed)],
