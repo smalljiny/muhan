@@ -263,33 +263,34 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 6: 줄·줄임말 입력 해석
+### [x] Story 6: 줄·줄임말 입력 해석
 - **Type**: tdd
 - **Goal**: 입력란의 `줄`·`줄임말`(접두 포함)을 원본 갈래(인자 0개 목록, 1개 삭제, 2개 이상 정의)·`숫자` 접두·판정 순서대로 해석해 `alias:*` 명령 또는 원문 로컬 거부로 바꾼다(G2, D6·D8·D19, OQ8·OQ9).
 - **Tasks**:
-  - [ ] T6.1 — Write failing SOV tests for alias listing, deletion, and definition
+  - [x] T6.1 — Write failing SOV tests for alias listing, deletion, and definition
     - 새 `commandLine/interpretAliasCommand.test.ts`(`interpretCommandLine` 경유):
       - 목록: `줄`·`줄임말`·`줄임` → `{type:'alias:list', purpose:'show'}`.
       - 삭제: `공 줄` → `{type:'alias:delete', name:'공'}`, `숫자1 줄` → `name:'1'`, `숫자 줄` → `name:'숫자'`, `1 북 줄` → `name:'북'`, `ㄱ 2 줄` → `name:'ㄱ'`, `KIM 줄` → `name:'kim'`.
       - 정의: `공 $1 때려 줄` → `{name:'공', body:'$1 때려'}`, `숫자1 북;북 줄` → `{name:'1', body:'북;북'}`, `ㅈ $* 잡담 줄` → `{name:'ㅈ', body:'$* 잡담'}`, `철수 Kim 2 #x 때려 줄` → `{name:'철수', body:'Kim 2 #x 때려'}`(본문 원문 보존), `  공   $1  때려  줄` → `{name:'공', body:'$1  때려'}`, `2 공 $1 줄` → `{name:'공', body:'공 $1'}`(parse 부산물, 스펙 §1.1.1), OQ9 `ㄱ#때려 줄` → `{name:'ㄱ', body:'때려'}`, `ㄱ#때려#북 줄` → `{name:'ㄱ', body:'때려#북'}`.
       - 로컬 거부 순서 표(`line`, 리터럴 문구): `~! 북 줄`·`숫자~! 북 줄` → `:197`, `a\u200Bb 북 줄` → `:197`(OQ8), 이름 금지 문자 + 15바이트 → `:197`(금지 문자가 길이보다 먼저), `가나다라마바사아 북 줄`·`abcdefghijklmno x 줄` → `:201`, 한글 7자·ASCII 14자 이름은 정의, 본문 257자 → `:213`, 본문 256자 → 정의, 본문 `'a\u0007b'` → `:197`(OQ8). 삭제: `abcdefghijklmno 줄`·`a\u200Bb 줄` → `:191`(OQ8).
       - `줄.` → passthrough(말하기).
-  - [ ] T6.2 — Write property tests for alias interpretation results
+  - [x] T6.2 — Write property tests for alias interpretation results
     - 새 `commandLine/interpretAliasCommand.property.test.ts`(fast-check): 한글·ASCII 대소문자·숫자·`#`·`$`·`;`·공백·`~`·`!`·`\u200B`·`\u0007`로 만든 단어 0~6개 + ` 줄` 줄에 대해 결과가 `command`이면 `clientCommandSchema.safeParse` 성공(정상 입력에서 `bad_payload` 없음, OQ8), `reject`이면 메시지가 `:191`·`:197`·`:201`·`:213` 문구 중 하나, `alias:define`이면 `body.length ≥ 1`.
-  - [ ] T6.3 — Implement interpretAliasCommand and branch it in interpretCommandLine
+  - [x] T6.3 — Implement interpretAliasCommand and branch it in interpretCommandLine
     - 새 `commandLine/interpretAliasCommand.ts`: `interpretAliasCommand(parsed, head)` — `head`는 원문 줄(앞뒤 공백 제거)의 마지막 공백 앞부분이다. 흐름은 스펙 §3.3 + OQ8·OQ9 결정: 인자 0개 목록 → 이름 `args[0].word`, `숫자` 접두이고 더 길면 뗀다 → 인자 1개 삭제(폭 > 14 또는 이름 금지 문자면 `:191` 로컬 거부) → 정의: `~!` 또는 이름 금지 문자 `:197` → 폭 > 14 `:201` → 본문 = `head`의 첫 공백 뒤(공백이 없으면 첫 `#` 뒤), 앞뒤 공백 제거 → 256자 초과 `:213` → 본문 금지 문자 `:197` → `alias:define`. 결과 명령은 shared 명령 스키마 `safeParse`로 한 번 더 확인하고 실패하면 `:197`로 거부한다.
     - `interpretCommandLine.ts`: import 한 줄, 소셜 `action` 갈래 줄 바로 뒤·`isChatHandler` 줄 바로 앞에 `if (<동사 해석 결과 handler> === 'ply_aliases') return interpretAliasCommand(parsed, chatHeadOf(line))` 한 줄(소셜 병합 후 그 함수의 변수 이름을 쓴다).
     - 허용 목록(사유: `줄임말`·`줄`이 더는 passthrough가 아님): `commandLine/interpretCommandLine.test.ts`의 passthrough 표에서 `// 줄임말(ply_aliases)은 …` 주석 줄과 `['줄임말']`·`['줄']`·`['ls 줄임말']` 세 줄을 지운다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client test`가 exit 0이고 T6.1·T6.2의 새 케이스가 통과한다
-  - [ ] `git diff -U0 HEAD -- packages/client/src/commandLine/interpretCommandLine.ts`에서 `grep -cE '^\+[^+]'`가 2, `grep -cE '^-[^-]'`가 0을 출력한다(import 한 줄·갈래 한 줄, `HANDLERS` 표 무변경)
-  - [ ] `git diff -U0 HEAD -- packages/client/src/commandLine/interpretCommandLine.test.ts`에서 `grep -cE '^\+[^+]'`가 0, `grep -cE '^-[^-]'`가 4를 출력한다
-  - [ ] 허용 목록 준수 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 `packages/client/src/commandLine/interpretCommandLine.test.ts` 하나뿐이다
-  - [ ] 로컬 거부 리터럴 — `grep -cE "line: ':(191|197|201|213)'" packages/client/src/commandLine/interpretAliasCommand.test.ts`가 6 이상이다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
-  - [ ] 줄 수 기준 `interpretCommandLine.ts` ≤ B + 3, 새 파일은 각각 400줄 미만이다
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령(`oracleVerbTable.ts`·`tokenizeCommandLine.ts`·`resolveVerb.ts` 포함)이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter client test`가 exit 0이고 T6.1·T6.2의 새 케이스가 통과한다
+  - [x] `git diff -U0 HEAD -- packages/client/src/commandLine/interpretCommandLine.ts`에서 `grep -cE '^\+[^+]'`가 2, `grep -cE '^-[^-]'`가 0을 출력한다(import 한 줄·갈래 한 줄, `HANDLERS` 표 무변경)
+  - [x] `git diff -U0 HEAD -- packages/client/src/commandLine/interpretCommandLine.test.ts`에서 `grep -cE '^\+[^+]'`가 0, `grep -cE '^-[^-]'`가 4를 출력한다
+  - [x] 허용 목록 준수 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 `packages/client/src/commandLine/interpretCommandLine.test.ts` 하나뿐이다
+  - [x] 로컬 거부 리터럴 — `grep -cE "line: ':(191|197|201|213)'" packages/client/src/commandLine/interpretAliasCommand.test.ts`가 6 이상이다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
+  - [x] 줄 수 기준 `interpretCommandLine.ts` ≤ B + 3, 새 파일은 각각 400줄 미만이다
+  - [x] 공통 지침의 무변경 파일 diff 0 명령(`oracleVerbTable.ts`·`tokenizeCommandLine.ts`·`resolveVerb.ts` 포함)이 exit 0이고 출력이 없다
+- **Done**: 9012c1d2256320051576049b957306fdc5822d4a
 - **Commit**: `feat(client): 줄·줄임말 입력을 줄임말 명령으로 해석한다`
   ```
   입력란의 줄·줄임말을 인자 수로 목록·삭제·정의로 가르고, 이름의
