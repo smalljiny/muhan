@@ -41,7 +41,7 @@ import {
 import { NO_FLAGS, flagsHex, makeCreature, makeItem, roomFlags } from './roomFixtures.testutil.js'
 
 /**
- * 엿봐·훔쳐 순수 규칙 원본 대조 표(command4.c:940-1028 peek, command6.c:723-884 steal, object.c:134-200).
+ * 엿봐·훔쳐 순수 규칙 원본 대조 표(command4.c:940-1028 peek, command6.c:723-884 steal, object.c:134-223).
  * 행마다 원본 줄 번호와 리터럴 기대값을 둔다. `c(x) = trunc((x+3)/4)`.
  * combat/constants.ts는 테스트에서만 import해 로컬 사본과 값이 같은지 단언한다.
  */
@@ -61,7 +61,6 @@ describe('PEEK_STEAL_CLASS — combat/constants.ts 사본 일치', () => {
 describe('PEEK_STEAL_TEXT — 엿봐 원문', () => {
   const t = PEEK_STEAL_TEXT
   it.each([
-    [t.peekNoTarget, '누구의 소지품을 보려구요?'], // command4.c:955
     [t.peekClass, '당신 직업으로는 다른사람의 소지품을 볼 수 없습니다.'], // command4.c:960
     [t.peekBlind, '당신은 눈이 멀어 있습니다!'], // command4.c:966
     [t.peekNotFound, '그런 사람 없어요!'], // command4.c:980
@@ -69,13 +68,6 @@ describe('PEEK_STEAL_TEXT — 엿봐 원문', () => {
       t.peekProtected,
       '당신은 다른사람의 소지품을 볼 수 없습니다.\n다른사람이 당신보고 도둑이라고 생각할 것입니다.',
     ], // command4.c:997
-    [t.peekFailed, '실패하였습니다!'], // command4.c:1006
-    [t.peekNoticed('도둑'), '도둑님이 당신의 소지품을 슬쩍 엿봅니다.'], // command4.c:1012
-    [t.peekObserved('도둑님', '주정뱅이'), '도둑님이 주정뱅이의 소지품을 슬쩍 엿봅니다.'], // command4.c:1014
-    [t.peekList(true, ['소주', '단검']), '그의 소지품: 소주, 단검'], // command4.c:1018
-    [t.peekList(false, ['소주']), '그녀의 소지품: 소주'], // command4.c:1018
-    [t.peekEmpty(true), '그는 아무것도 들고 있지 않습니다.'], // command4.c:1023
-    [t.peekEmpty(false), '그녀는 아무것도 들고 있지 않습니다.'], // command4.c:1023
   ])('%s', (actual, expected) => {
     expect(actual).toBe(expected)
   })
@@ -84,8 +76,6 @@ describe('PEEK_STEAL_TEXT — 엿봐 원문', () => {
 describe('PEEK_STEAL_TEXT — 훔쳐 원문', () => {
   const t = PEEK_STEAL_TEXT
   it.each([
-    [t.stealNoItem, '무엇을 훔치려구요?'], // command6.c:738
-    [t.stealNoVictim, '누구한테서 훔치려구요?'], // command6.c:743
     [t.stealClass, '도둑만 훔칠수 있습니다.'], // command6.c:748
     [t.stealNotFound, '그런건 여기 없습니다.'], // command6.c:781
     [t.stealUnkillable(true), '당신은 그를 해칠수 없습니다.'], // command6.c:789
@@ -98,11 +88,6 @@ describe('PEEK_STEAL_TEXT — 훔쳐 원문', () => {
     [t.stealBlind, '당신은 눈이 멀어 훔칠 수 없습니다.'], // command6.c:816
     [t.stealNoSuchItem(true), '그는 그런 물건을 갖고 있지 않습니다.'], // command6.c:823
     [t.stealNoSuchItem(false), '그녀는 그런 물건을 갖고 있지 않습니다.'], // command6.c:823
-    [t.stolen, '훔쳤습니다.'], // command6.c:855
-    [t.stealFailed(false), '실패하였습니다.'], // command6.c:869
-    [t.stealFailed(true), '실패하였습니다.\n그가 당신을 공격합니다.'], // command6.c:869-870
-    [t.stealObserved('도둑님', '주정뱅이'), '도둑님이 주정뱅이에게서 물건을 훔치려고 합니다.'], // command6.c:872
-    [t.stealNoticed('도둑님', '소주'), '도둑님이 당신에게서 소주을(를) 훔치려고 합니다.'], // command6.c:876
   ])('%s', (actual, expected) => {
     expect(actual).toBe(expected)
   })

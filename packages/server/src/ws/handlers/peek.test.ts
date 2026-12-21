@@ -21,6 +21,7 @@ import {
   VICTIM_NAME,
   blind,
   breathesWater,
+  detectsInvisible,
   hidden,
   invisible,
   makeDrunk,
@@ -279,6 +280,15 @@ describe('peek — 들킴 굴림(command4.c:1009-1016)', () => {
 
     h.peek(VICTIM_NAME)
 
+    expect(h.receivedBy(VICTIM_ID)).toEqual([NOTICED]) // command4.c:1012
+    expect(h.receivedBy(OBSERVER_ID)).toEqual([])
+    expect(h.receivedBy(SEER_ID)).toHaveLength(1)
+  })
+
+  it('투명한 사람 대상이면 PDINVI 없는 관찰자는 생략한다(subjectIds)', () => {
+    const h = setup({ actor: detectsInvisible, victim: invisible, rolls: SUCCESS_NOTICED })
+
+    expect(h.peek(VICTIM_NAME)).toEqual([seen(false, [])])
     expect(h.receivedBy(VICTIM_ID)).toEqual([NOTICED]) // command4.c:1012
     expect(h.receivedBy(OBSERVER_ID)).toEqual([])
     expect(h.receivedBy(SEER_ID)).toHaveLength(1)

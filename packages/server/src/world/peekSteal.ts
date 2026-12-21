@@ -28,7 +28,7 @@ import { detectsInvisible } from './occupantVisibility.js'
  *   - 엿봐 들킴(command4.c:1009): `min(90, 15 + c(level)*5)`.
  *   - 엿봐 보호(command4.c:996): 대상 flags의 MUNSTL·MTRADE·MPURIT && `class < DM`. 대상이 사람이어도
  *     몬스터 비트 번호로 읽는다 — PRCOLD(36)·PBRWAT(37)가 걸린 사람이 보호된다(PS6, as-shipped).
- *   - 목록(object.c:174-200): OHIDDN·OSCENE은 늘, OINVIS는 PDINVI가 없으면 뺀다. 같은 이름 묶음·강화치
+ *   - 목록(object.c:174-223): OHIDDN·OSCENE은 늘, OINVIS는 PDINVI가 없으면 뺀다. 같은 이름 묶음·강화치
  *     표지는 옮기지 않는다(PS10).
  *   - 물건 해석(object.c:134-163): OINVIS는 PDINVI만, OHIDDN은 보지 않는다.
  *   - 훔쳐 확률(command6.c:828-850): `stealChance` 주석의 줄 순서 그대로 덮어쓴다.
@@ -58,12 +58,10 @@ function pronoun(male: boolean): string {
 }
 
 /**
- * 엿봐·훔쳐 원문. 문장 앞의 `\n`은 뺀다. `%M`은 호출부가 만든 표시 이름(사람 `<이름>님`, 몬스터 이름)을 받고,
- * 엿봐 들킴의 `%s`는 행위자 원래 이름을 받는다. 대기 문구는 `pleaseWaitMessage`, 투명 해제는 `world:unveiled`.
+ * 서버가 내는 엿봐·훔쳐 거부 원문. 문장 앞의 `\n`은 뺀다. 인자 없음·결과·들킴 표시 문구는 클라이언트가 소유한다.
+ * 대기 문구는 `pleaseWaitMessage`, 투명 해제는 `world:unveiled`.
  */
 export const PEEK_STEAL_TEXT = {
-  /** P1 인자 없음(command4.c:955). */
-  peekNoTarget: '누구의 소지품을 보려구요?',
   /** P2 직업 거부(command4.c:960). */
   peekClass: '당신 직업으로는 다른사람의 소지품을 볼 수 없습니다.',
   /** P3 실명(command4.c:966). */
@@ -73,21 +71,6 @@ export const PEEK_STEAL_TEXT = {
   /** P7 보호 비트(command4.c:997). */
   peekProtected:
     '당신은 다른사람의 소지품을 볼 수 없습니다.\n다른사람이 당신보고 도둑이라고 생각할 것입니다.',
-  /** P8 실패(command4.c:1006). */
-  peekFailed: '실패하였습니다!',
-  /** P9 대상에게(command4.c:1012). */
-  peekNoticed: (actorName: string) => `${actorName}님이 당신의 소지품을 슬쩍 엿봅니다.`,
-  /** P9 방에(command4.c:1014). */
-  peekObserved: (actor: string, target: string) => `${actor}이 ${target}의 소지품을 슬쩍 엿봅니다.`,
-  /** P10 목록(command4.c:1018). */
-  peekList: (male: boolean, names: readonly string[]) =>
-    `${pronoun(male)}의 소지품: ${names.join(', ')}`,
-  /** P10 빈 목록(command4.c:1023). */
-  peekEmpty: (male: boolean) => `${pronoun(male)}는 아무것도 들고 있지 않습니다.`,
-  /** S1 인자 없음(command6.c:738). */
-  stealNoItem: '무엇을 훔치려구요?',
-  /** S2 대상 인자 없음(command6.c:743). */
-  stealNoVictim: '누구한테서 훔치려구요?',
   /** S3 직업 거부(command6.c:748). */
   stealClass: '도둑만 훔칠수 있습니다.',
   /** S8 대상 없음·본인·실명(command6.c:781). */
@@ -106,17 +89,6 @@ export const PEEK_STEAL_TEXT = {
   stealBlind: '당신은 눈이 멀어 훔칠 수 없습니다.',
   /** S15 물건 없음(command6.c:823). */
   stealNoSuchItem: (male: boolean) => `${pronoun(male)}는 그런 물건을 갖고 있지 않습니다.`,
-  /** S17 성공(command6.c:855). */
-  stolen: '훔쳤습니다.',
-  /** S18 본인(command6.c:869-870). 몬스터 둘째 줄의 "그가"는 성별과 무관하다. */
-  stealFailed: (creature: boolean) =>
-    creature ? '실패하였습니다.\n그가 당신을 공격합니다.' : '실패하였습니다.',
-  /** S18 방에(command6.c:872). */
-  stealObserved: (actor: string, victim: string) =>
-    `${actor}이 ${victim}에게서 물건을 훔치려고 합니다.`,
-  /** S18 사람 대상에게(command6.c:876, `%j` "3" = 을/를 병기). */
-  stealNoticed: (actor: string, itemName: string) =>
-    `${actor}이 당신에게서 ${itemName}을(를) 훔치려고 합니다.`,
 } as const
 
 /** 엿봐 성공 확률 기준값(command4.c:1001). */
@@ -193,7 +165,7 @@ function invisibleGate(observerFlags: string): (item: { readonly flags: string }
   return (item) => seesInvisible || !F_ISSET(item.flags, OINVIS)
 }
 
-/** 엿봐 목록(object.c:174-200) — 보이는 물건 이름을 입력 순서대로. 묶음·표지 없음(PS10). */
+/** 엿봐 목록(object.c:174-223) — 보이는 물건 이름을 입력 순서대로. 묶음·표지 없음(PS10). */
 export function listPeekItems(items: readonly NamedFlags[], observerFlags: string): string[] {
   const visible = invisibleGate(observerFlags)
   return items
