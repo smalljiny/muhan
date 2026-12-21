@@ -17,7 +17,7 @@ import type { ActorContext } from '../actorContext.js'
 import { pleaseWaitMessage } from '../castGates.js'
 import { isolateCall, safeLogError } from '../isolate.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
-import type { PeekStealHandlerDeps } from '../peekStealDeps.js'
+import { displayNameOf, type PeekStealHandlerDeps } from '../peekStealDeps.js'
 import type { CommandHandler } from '../router.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { resolveLiveScope } from './itemHandlerCommon.js'
@@ -29,12 +29,6 @@ export type { PeekStealHandlerDeps } from '../peekStealDeps.js'
 type PeekTarget =
   | { readonly kind: 'creature'; readonly creature: CreatureInstance }
   | { readonly kind: 'player'; readonly id: string; readonly live: LiveCharacter }
-
-/** 이름 해석 — 방 뷰와 같은 리졸버, 미해석이면 라이브 문서 이름으로 폴백한다(이벤트 이름은 빈 문자열 불가). */
-function nameOf(deps: PeekStealHandlerDeps, live: LiveCharacter): string {
-  const name = deps.resolveCharacterName(live.character._id)
-  return name === undefined || name === '' ? live.character.name : name
-}
 
 /**
  * 들킴 통지(command4.c:1011-1015) — 사람 대상에게 `world:peekNoticed`(대상이 본인이면 돌려주어 본인 응답에 싣는다),
@@ -50,7 +44,7 @@ function notifyNoticed(
   const actorId = actor.character._id
   const noticed: ServerEvent = {
     type: 'world:peekNoticed',
-    actor: { characterId: actorId, name: nameOf(deps, actor) },
+    actor: { characterId: actorId, name: displayNameOf(deps, actor) },
   }
   const toSelf: ServerEvent[] = []
   if (target.kind === 'player') {
@@ -66,7 +60,8 @@ function notifyNoticed(
       )
     }
   }
-  const targetName = target.kind === 'player' ? nameOf(deps, target.live) : target.creature.name
+  const targetName =
+    target.kind === 'player' ? displayNameOf(deps, target.live) : target.creature.name
   const subject = target.kind === 'player' ? [target.id] : []
   broadcastToObservers(deps, room, actorId, {
     observed: (actorName) => ({

@@ -4,15 +4,15 @@ import { CARETAKER, DM, FIGHTER, INVINCIBLE } from '../../combat/constants.js'
 import { makeObjectInstance } from '../../items/objectFixtures.testutil.js'
 import { MHIDDN, MMALES, MPURIT, MTRADE, MUNSTL, OHIDDN } from '../../world/hexFlags.js'
 import { PEEK_STEAL_TEXT } from '../../world/peekSteal.js'
-import { flagsHex, makeCreature, makeItem } from '../../world/roomFixtures.testutil.js'
+import { flagsHex, makeItem } from '../../world/roomFixtures.testutil.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { createPeekHandler } from './peek.js'
 import {
   ACTOR_CONTEXT,
   ACTOR_ID,
+  ACTOR_REF,
   ACTOR_NAME,
   CORRELATION_ID,
-  CREATURE_ID,
   CREATURE_NAME,
   NOW,
   OBSERVER_ID,
@@ -23,6 +23,7 @@ import {
   breathesWater,
   hidden,
   invisible,
+  makeDrunk,
   resistsCold,
   runHandler,
   setupPeekSteal,
@@ -37,7 +38,6 @@ import {
  * 기본 행위자는 도둑 레벨 1 — 사람 대상(레벨 7) chance = 25 + 1×10 − 2×5 = 25, 몬스터(레벨 3) 30, 들킴 문턱 20.
  */
 
-const ACTOR_REF = { characterId: ACTOR_ID, name: ACTOR_NAME }
 const NOTICED: ServerEvent = { type: 'world:peekNoticed', actor: ACTOR_REF }
 const SUCCESS_QUIET = [1, 1]
 const SUCCESS_NOTICED = [1, 21]
@@ -56,12 +56,7 @@ const rejected = (message: string): ServerEvent =>
 const seen = (targetMale: boolean, items: string[]): ServerEvent =>
   ({ type: 'world:peeked', outcome: 'seen', targetMale, items }) as const
 const FAILED: ServerEvent = { type: 'world:peeked', outcome: 'failed', targetMale: null, items: [] }
-const drunk = (overrides = {}) =>
-  makeCreature(CREATURE_ID, CREATURE_NAME, {
-    flags: flagsHex(MMALES),
-    inventory: [makeItem('it-1', '소주')],
-    ...overrides,
-  })
+const drunk = makeDrunk
 
 describe('peek — 다른 명령', () => {
   it('world:peek이 아니면 undefined를 돌려준다', () => {

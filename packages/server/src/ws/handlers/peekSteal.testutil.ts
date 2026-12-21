@@ -15,7 +15,8 @@ import {
   createLiveCharacterRegistry,
   type LiveCharacterRegistry,
 } from '../../world/liveCharacterRegistry.js'
-import { makeRoom } from '../../world/roomFixtures.testutil.js'
+import { MMALES } from '../../world/hexFlags.js'
+import { flagsHex, makeCreature, makeItem, makeRoom } from '../../world/roomFixtures.testutil.js'
 import {
   createRoomPlayerResolver,
   resolveRoomCreature,
@@ -53,6 +54,19 @@ export const CREATURE_ID = 'crt-1'
 export const CREATURE_NAME = '주정뱅이'
 export const ACTOR_CONTEXT = { accountId: 'acct-1', characterId: ACTOR_ID }
 export const CORRELATION_ID = 'c1'
+/** 이벤트 `actor` 필드의 행위자 참조. */
+export const ACTOR_REF = { characterId: ACTOR_ID, name: ACTOR_NAME }
+/** 투명 해제 응답 선두(`world:unveiled{cause:'skill'}`) — 훔쳐 처리 함수가 응답 앞에 그대로 붙인다. */
+export const SKILL_LEAD: ServerEvent = { type: 'world:unveiled', actor: ACTOR_REF, cause: 'skill' }
+
+/** 남성 몬스터 `주정뱅이`(소지품 `소주` 하나) — 덮어쓰기로 소지품·flags를 바꾼다. */
+export function makeDrunk(overrides: Partial<CreatureInstance> = {}): CreatureInstance {
+  return makeCreature(CREATURE_ID, CREATURE_NAME, {
+    flags: flagsHex(MMALES),
+    inventory: [makeItem('it-1', '소주')],
+    ...overrides,
+  })
+}
 
 /** 캐릭터 상태 조각 — 은신(PHIDDN)·투명(PINVIS)·투명 감지(PDINVI)·실명(PBLIND)·냉기 저항(PRCOLD)·수생(PBRWAT). */
 export const hidden: Partial<Character> = { hidden: { until: UNTIL } }

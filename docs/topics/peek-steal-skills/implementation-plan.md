@@ -221,17 +221,17 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 3: 엿봐 명령 핸들러와 도둑 기술 의존 묶음을 추가한다
+### [x] Story 3: 엿봐 명령 핸들러와 도둑 기술 의존 묶음을 추가한다
 - **Type**: tdd
 - **Goal**: `assemblePeekStealDeps`가 시전·아이템 deps 참조와 대기 저장소 두 개를 싣고, `createPeekHandler`가 스펙 §3.2의 0~9단계를 원본 순서대로 처리한다.
 - **Tasks**:
-  - [ ] T3.1 — Write failing deps test for reference identity and cooldowns
+  - [x] T3.1 — Write failing deps test for reference identity and cooldowns
     - 새 `packages/server/src/ws/peekStealDeps.test.ts`: 시전 deps의 `liveRegistry`·`resolveRoom`·`resolveRoomCreature`·`resolveRoomPlayer`·`now`·`rng`·`releaseStealth`·`releaseInvisibility`·`sendToRoom`·`sendToCharacter`·`resolveCharacterName`·`resolveActorFlags`·`logger`와 아이템 deps의 `markObjectDirty`·`newObjectId`·방 뷰 입력(`resolveSightTraits`·`currentHour`)이 `toBe` 동일, `peekCooldowns`와 `stealCooldowns`가 서로 다른 인스턴스이고 한쪽 `consume`이 다른 쪽 `remaining`에 영향 없음, 두 번 조립하면 저장소가 새로 생긴다
-  - [ ] T3.2 — Implement assemblePeekStealDeps with two cooldown stores
+  - [x] T3.2 — Implement assemblePeekStealDeps with two cooldown stores
     - 새 `packages/server/src/ws/peekStealDeps.ts`(< 120): `PeekStealHandlerDeps`(아이템 deps는 `itemCommandDeps.ts` 타입을 import하지 않고 구조적 필드 — `giveDeps.ts` 선례), `assemblePeekStealDeps(castDeps, itemDeps)`. 라우터 모듈을 import하지 않는다(D11)
-  - [ ] T3.3 — Create peekSteal testutil with live room, creature and players
+  - [x] T3.3 — Create peekSteal testutil with live room, creature and players
     - 새 `packages/server/src/ws/handlers/peekSteal.testutil.ts`: 스크립트 rng(호출 수 기록), 고정 `now`, 방·몬스터(`inventory` 포함)·사람 엔트리 조립, `releaseStealth`·`releaseInvisibility`·송신 spy. Story 4·5가 확장한다
-  - [ ] T3.4 — Write failing peek handler tests for step order and notices
+  - [x] T3.4 — Write failing peek handler tests for step order and notices
     - 새 `packages/server/src/ws/handlers/peek.test.ts`(P-R 규약):
     - 직업 거부(P2) → 실명 거부(P3)가 대상 해석보다 먼저(대상이 없어도 P3 문구), 둘 다 대기 미기록·rng 0회
     - 대상 없음(P4) "그런 사람 없어요!"는 대기 기록 전(뒤이은 정상 엿봐가 대기 거부되지 않음)
@@ -245,15 +245,16 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
     - 본인 엿보기에서 들키면 `world:peekNoticed`가 본인 응답에 실린다(별도 송신 없음)
     - 성공 `world:peeked{outcome:'seen', targetMale, items}`: 사람은 `equipped === false`만, 몬스터는 `creature.inventory`, 소지 순서 유지, 빈 소지품 → `items: []`
     - 은신·투명을 풀지 않는다(`releaseStealth`·`releaseInvisibility` 0회), 상태·마킹 변화 없음
-  - [ ] T3.5 — Implement createPeekHandler following spec steps 0 to 9
+  - [x] T3.5 — Implement createPeekHandler following spec steps 0 to 9
     - 새 `packages/server/src/ws/handlers/peek.ts`(< 220): `now` 1회, `composeCharacterFlags` 1회, 리졸버 몬스터 → 사람, 관찰 송신은 `broadcastToObservers` + `actorObservedFor`, 대상 송신은 `isolateCall`로 격리
-  - [ ] T3.6 — Add property test fixing peek rng consumption count
+  - [x] T3.6 — Add property test fixing peek rng consumption count
     - 새 `packages/server/src/ws/handlers/peek.property.test.ts`(fast-check): 임의 클래스(0~12)·레벨·대상 레벨·보호 비트·실명·대기 상태·rng 스크립트에서 rng 호출 수가 굴림 전 거부 0, 첫 굴림 실패 1, 그 밖 2이고, 응답 이벤트가 모두 `serverEventSchema`를 통과하며 라이브 엔트리 참조가 그대로다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/peekStealDeps.test.ts src/ws/handlers/peek.test.ts src/ws/handlers/peek.property.test.ts` 통과
-  - [ ] `peek.test.ts`가 들킴 굴림 소비를 `rng` 호출 수 2로 단언하는 CARETAKER 케이스를 가진다(`grep -nE 'CARETAKER' packages/server/src/ws/handlers/peek.test.ts` 출력 1줄 이상)
-  - [ ] P-L·P-N 출력 없음(`peek.ts` < 220, `peekStealDeps.ts` < 120, `peek.test.ts` < 380), P-F exit 0(`observerBroadcast.ts`·`roomTargetResolvers.ts`·`hideCooldowns.ts`·`searchTrackDeps.ts` 포함), P-T 허용 목록 안
-  - [ ] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/peekStealDeps.test.ts src/ws/handlers/peek.test.ts src/ws/handlers/peek.property.test.ts` 통과
+  - [x] `peek.test.ts`가 들킴 굴림 소비를 `rng` 호출 수 2로 단언하는 CARETAKER 케이스를 가진다(`grep -nE 'CARETAKER' packages/server/src/ws/handlers/peek.test.ts` 출력 1줄 이상)
+  - [x] P-L·P-N 출력 없음(`peek.ts` < 220, `peekStealDeps.ts` < 120, `peek.test.ts` < 380), P-F exit 0(`observerBroadcast.ts`·`roomTargetResolvers.ts`·`hideCooldowns.ts`·`searchTrackDeps.ts` 포함), P-T 허용 목록 안
+  - [x] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+- **Done**: 1a5beeecfea9bc90e3697d384050f70b72d384a9
 - **Commit**: `feat(server): 엿봐 명령 핸들러와 도둑 기술 의존 묶음을 더한다`
   ```
   시전·아이템 의존을 참조 그대로 싣고 엿봐·훔쳐 대기 저장소를 따로 두는
