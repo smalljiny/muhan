@@ -326,30 +326,31 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 7: `봐` 게시판 분기
+### [x] Story 7: `봐` 게시판 분기
 - **Type**: tdd
 - **Goal**: `봐`가 찾은 물건이 SP_BOARD면 `info:result` 대신 그 물건의 type으로 목록 경로(관찰자 `board:observed{list}` → type 검사 → `board:listing`)를 타고, 저장소가 없는 조립에서는 일반 묘사(L-D3)로 간다(G3, D8, OQ3·OQ6).
 - **Tasks**:
-  - [ ] T7.1 — Write failing look-branch tests
+  - [x] T7.1 — Write failing look-branch tests
     - 새 `ws/handlers/infoLook.board.test.ts`(< 300):
       - 방 바닥 SP_BOARD 게시판 `게시판 봐` → 응답 `[]`(fire-and-forget), 본인에게 `board:listing`, 같은 방 관찰자에게 `board:observed{list}`. `info:result`가 나가지 않는다.
       - `봐`가 찾은 물건을 쓴다: 같은 방에 "낡은 게시판"(SP_BOARD, type 100)과 "은영단 게시판"(special 7, type 107)이 있을 때 `은영단 봐`는 일반 묘사, `낡은 봐`는 type 100 목록(키워드 첫 일치가 아님, command2.c:111).
       - SP_BOARD지만 type 표 밖 → 통지 뒤 `invalidBoard` 거부.
       - `board` deps가 없는 조립 → 기존 `info:result{kind:'item'}`(L-D3 그대로).
       - 출구·소지품·생물 판정 순서는 바뀌지 않는다(기존 `infoLook` 테스트가 수정 없이 통과).
-  - [ ] T7.2 — Add optional board deps to InfoHandlerDeps and branch in lookItem
+  - [x] T7.2 — Add optional board deps to InfoHandlerDeps and branch in lookItem
     - `infoDeps.ts`: `InfoHandlerDeps`에 `readonly board?: BoardHandlerDeps`(OQ6의 답 — `sendToCharacter`·저장소·레인은 이 묶음 안에 있다), `assembleInfoDeps`에 다섯째 선택 인자 `board`.
     - `commandRegistryDeps.ts`: `info: assembleInfoDeps(` 호출의 `wiring.resolveRoomById,` 줄 바로 뒤에 `undefined, // 벽시계는 기본값`과 `board,` 두 줄을 더한다(기존 줄 무변경, Story 6의 지역 상수 재사용 — 같은 레인 인스턴스).
     - `infoLook.ts`: `lookItem`이 물건을 찾은 직후 `special === SP_BOARD`이고 `ctx.deps.board`가 있으면 `startBoardListing`을 부른다(분기 로직은 `ws/handlers/board.ts`, 여기는 호출만). `lookItem` 반환 타입을 `HandlerResult | undefined`로 넓히고 `runLook`도 같다 — `infoCommand.ts`는 이미 `HandlerResult | undefined`를 돌려주므로 바뀌지 않는다.
-  - [ ] T7.3 — Extend the live-world integration with the look branch
+  - [x] T7.3 — Extend the live-world integration with the look branch
     - `boardLiveWorld.integration.test.ts`에 `게시판 봐`(`info:query{look, target:'게시판'}`) → `board:listing`·관찰자 통지 행을 더한다(새 파일이라 허용 목록 밖).
 - **허용 목록**: 없음.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/infoLook src/ws/handlers/infoCommand src/ws/infoDeps src/ws/boardLiveWorld`가 exit 0이다.
-  - [ ] 기존 봐 테스트 무수정: `git diff --exit-code --name-only "$BASE" -- 'packages/server/src/ws/handlers/infoLook*.test.ts' 'packages/server/src/ws/handlers/infoCommand*.test.ts' ':!packages/server/src/ws/handlers/infoLook.board.test.ts'`가 exit 0이고 출력이 없다.
-  - [ ] `infoLook.ts` 증분이 B + 10 이하다.
-  - [ ] `pnpm --filter server exec tsc --noEmit`이 exit 0이다.
-  - [ ] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/infoLook src/ws/handlers/infoCommand src/ws/infoDeps src/ws/boardLiveWorld`가 exit 0이다.
+  - [x] 기존 봐 테스트 무수정: `git diff --exit-code --name-only "$BASE" -- 'packages/server/src/ws/handlers/infoLook*.test.ts' 'packages/server/src/ws/handlers/infoCommand*.test.ts' ':!packages/server/src/ws/handlers/infoLook.board.test.ts'`가 exit 0이고 출력이 없다.
+  - [x] `infoLook.ts` 증분이 B + 10 이하다.
+  - [x] `pnpm --filter server exec tsc --noEmit`이 exit 0이다.
+  - [x] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+- **Done**: 3684aa9aa3dc49a42bed02bb0f3ffa4751d45a9a
 - **Commit**: `feat(server): 봐가 찾은 게시판 물건은 게시판 목록으로 답한다`
   ```
   봐가 찾은 물건이 SP_BOARD면 아이템 묘사 대신 그 물건의 게시판 목록을
