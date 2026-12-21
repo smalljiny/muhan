@@ -82,6 +82,13 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'world:searchObserved': false,
   'world:tracked': false,
   'world:trackObserved': false,
+  // 엿봐·훔쳐 본인 결과·대상 통지·관찰자 통지 — 비전투 도둑 기술이라 이벤트 로그에 남는다(world:hid 선례, #344).
+  'world:peeked': false,
+  'world:peekNoticed': false,
+  'world:peekObserved': false,
+  'world:stole': false,
+  'world:stealNoticed': false,
+  'world:stealObserved': false,
   'world:doorResult': false,
   'world:doorObserved': false,
   'world:fell': false,

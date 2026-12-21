@@ -59,5 +59,8 @@
  * 59 — search-track-skills: 검색·추적 명령 world:search·world:track과 이벤트 world:searched·world:searchObserved·
  * world:tracked·world:trackObserved. 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(58) + 1이며,
  * develop이 앞서면 develop + 1로 다시 매긴다(D13).
+ *
+ * 60 — peek-steal-skills: 엿봐·훔쳐 명령 world:peek·world:steal과 이벤트 6종. 판별 union variant 추가로 구버전이
+ * 거부한다. 병합 직전 develop 값(59) + 1이며, 앞서면 develop + 1로 다시 매긴다(D13).
  */
-export const PROTOCOL_VERSION = 59
+export const PROTOCOL_VERSION = 60
