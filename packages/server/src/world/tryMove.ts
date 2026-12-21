@@ -365,6 +365,12 @@ export interface MoveProfile {
   readonly evaluateDestination: (input: MoveGateInput) => MoveGateResult
   readonly noExitReason: string
   readonly mode: TryMoveMode
+  /** 공격 대기 단계(13b) — 있으면 등반 뒤·은신 앞에서 `now < nextAttackAt`을 `message(남은 초)`로 거부한다. */
+  readonly attackWait?: {
+    readonly now: number
+    readonly nextAttackAt: number
+    readonly message: (seconds: number) => string
+  }
 }
 
 /** 기본(`move`) 프로필의 게이트 묶음 — 현행 출발·목적지 게이트와 출구 없음 문구. mode는 호출부가 채운다. */
@@ -386,8 +392,9 @@ function rejectedNoExit(profile: MoveProfile): TryMoveResult {
 }
 
 /**
- * 출구가 정해진 뒤의 단계 — (3) 도착 방 해석 → (4) 출발 측 게이트 → (4b) 등반 → (5) 은신 → (6) 목적지 측 게이트 →
- * (7) 재배치. 게이트 평가·문구·presence mode는 프로필이 정하고, 단계 순서와 부수효과는 모든 프로필이 공유한다.
+ * 출구가 정해진 뒤의 단계 — (3) 도착 방 해석 → (4) 출발 측 게이트 → (4b) 등반 → (4c) 공격 대기(프로필 선택) →
+ * (5) 은신 → (6) 목적지 측 게이트 → (7) 재배치. 게이트 평가·문구·presence mode·공격 대기 입력은 프로필이 정하고,
+ * 단계 순서와 부수효과는 모든 프로필이 공유한다.
  */
 export function moveThroughExit(
   deps: TryMoveDeps,
@@ -434,6 +441,13 @@ export function moveThroughExit(
   const fall = runClimbStep(deps, actor, exit)
   if (fall.kind === 'died' || (fall.kind === 'hurt' && fall.halts)) {
     return { ok: false, kind: 'fell', fall, stealth: 'not-hidden' }
+  }
+
+  // (4c) 공격 대기 단계(13b, command6.c:204-210) — `t < i`만 거부한다. 등반 피해는 남고 은신은 굴리지 않는다.
+  const wait = profile.attackWait
+  if (wait !== undefined && wait.now < wait.nextAttackAt) {
+    const reason = wait.message(Math.ceil(wait.nextAttackAt - wait.now))
+    return { ok: false, kind: 'rejected', reason, stealth: 'not-hidden', fall }
   }
 
   // (5) 은신 유지 단계(14) — 굴림·해제는 부수효과라 게이트 배열 밖에서 실행한다(D9).

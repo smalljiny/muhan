@@ -185,27 +185,28 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 3: `tryMove`의 출구 확정 뒤 단계를 프로필 함수로 분리
+### [x] Story 3: `tryMove`의 출구 확정 뒤 단계를 프로필 함수로 분리
 - **Type**: refactor
 - **Goal**: `tryMove`의 3~7단계(도착 방 해석 → 출발 측 게이트 → 등반 → 은신 → 목적지 측 게이트 → 재배치)를 export 함수 `moveThroughExit`로 떼어 이동 프로필(출발·목적지 게이트 평가, 출구 없음 문구, presence mode)을 받게 하고, `tryMove`는 `move` 기본 프로필로 위임해 시그니처·결과·동작이 그대로다(D8, 스펙 §3.5).
 - **Tasks**:
-  - [ ] T3.1 — Run existing move tests to record the pre-refactor baseline
+  - [x] T3.1 — Run existing move tests to record the pre-refactor baseline
     - `pnpm --filter server exec vitest run src/world/tryMove src/world/moveGates src/ws/handlers/move src/ws/moveFallLiveWorld src/ws/moveWiring`의 통과 수를 Story 3 보고서에 적는다.
-  - [ ] T3.2 — Extract moveThroughExit and the default move profile in tryMove.ts
+  - [x] T3.2 — Extract moveThroughExit and the default move profile in tryMove.ts
     - `MoveProfile` 타입: `evaluateDeparture: (input: MoveGateInput) => MoveGateResult`, `evaluateDestination: (…) => MoveGateResult`, `noExitReason: string`, `mode: TryMoveMode`. (Story 4가 선택 필드 `attackWait`를 더한다.)
     - `moveThroughExit(deps, actor, sourceRoom, exit, profile): TryMoveResult` — 현행 (3)~(7) 본문을 옮긴다. 도달 불가 방어(`targetRoom === undefined`)는 `profile.noExitReason`으로 거부한다. 재배치 ctx는 `{ mode: profile.mode, exit }`.
     - `MOVE_PROFILE_GATES`(현행 `evaluateDepartureGates`·`evaluateDestinationGates`·`'길이 막혀 있습니다'`)와 `tryMove`의 위임: (1)·(2)는 그대로(`NO_EXIT`·`findMoveExit`), 그 뒤 `moveThroughExit(deps, actor, sourceRoom, exit, { ...MOVE_PROFILE_GATES, mode })`.
     - `tryMove`·`findMoveExit`·`relocateOccupant`·`TryMoveResult`·`TryMoveActor`의 export 시그니처는 바꾸지 않는다. 머리말 주석에 분리 문단 2~3줄을 더한다.
-  - [ ] T3.3 — Add a delegation equivalence test for moveThroughExit
+  - [x] T3.3 — Add a delegation equivalence test for moveThroughExit
     - 새 `world/tryMove.profile.test.ts`(< 200): 출구가 정해진 같은 입력에서 `moveThroughExit(…, 기본 프로필)`과 `tryMove(…)`가 같은 결과·같은 seam 호출 순서(applyFall·releaseStealth·broadcastLeave·broadcastJoin·onRoomLeft·onRoomEntered)를 낸다 — 통과·출발 측 거부·XCLIMB 낙상·XREPEL 부상 + 목적지 거부 네 경우.
 - **허용 목록**: 없음.
 - **Completion Criteria**:
-  - [ ] 기존 이동 테스트가 수정 없이 통과한다 — `pnpm --filter server exec vitest run src/world/tryMove src/world/moveGates src/ws/handlers/move src/ws/moveFallLiveWorld src/ws/moveWiring`가 exit 0이고 통과 수가 T3.1 값 + 새 `tryMove.profile.test.ts` 케이스 수다.
-  - [ ] 공통 지침의 기존 이동 테스트 수정·삭제 검사(`--diff-filter=MDR`)가 exit 0이고 출력이 없다.
-  - [ ] `git diff "$BASE" -- packages/server/src/world/tryMove.ts | grep -E '^-export'`가 exit 1이고 출력이 없다(기존 export 선언 줄 무변경).
-  - [ ] `tryMove.ts` ≤ B + 60 그리고 < 480.
-  - [ ] `pnpm --filter server exec tsc --noEmit`이 exit 0이다.
-  - [ ] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+  - [x] 기존 이동 테스트가 수정 없이 통과한다 — `pnpm --filter server exec vitest run src/world/tryMove src/world/moveGates src/ws/handlers/move src/ws/moveFallLiveWorld src/ws/moveWiring`가 exit 0이고 통과 수가 T3.1 값 + 새 `tryMove.profile.test.ts` 케이스 수다.
+  - [x] 공통 지침의 기존 이동 테스트 수정·삭제 검사(`--diff-filter=MDR`)가 exit 0이고 출력이 없다.
+  - [x] `git diff "$BASE" -- packages/server/src/world/tryMove.ts | grep -E '^-export'`가 exit 1이고 출력이 없다(기존 export 선언 줄 무변경).
+  - [x] `tryMove.ts` ≤ B + 60 그리고 < 480.
+  - [x] `pnpm --filter server exec tsc --noEmit`이 exit 0이다.
+  - [x] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+- **Done**: 5eb59160a7a83d2574f518f0a9ebe1077fb74ebe
 - **Commit**: `refactor(server): 이동 경로의 출구 확정 뒤 단계를 프로필 함수로 분리한다`
   ```
   출구가 정해진 뒤의 도착 방 해석·출발 측 게이트·등반·은신·목적지 측

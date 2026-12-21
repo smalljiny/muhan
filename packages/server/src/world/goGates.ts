@@ -21,6 +21,7 @@ import {
   type MoveGateInput,
   type MoveGateResult,
 } from './moveGates.js'
+import type { MoveProfile } from './tryMove.js'
 
 /**
  * `go` 게이트 — 원본 `go`(command6.c:76-356)의 거부 판정 순서와 문구를 이식한다.
@@ -34,8 +35,6 @@ import {
  *     레벨 상한 문구는 원문 결함대로 `hilevel + 1`을 표시한다(판정은 `hilevel` 그대로).
  *   - 경비 문구의 몬스터 이름은 `guardGate`가 거부한 뒤에만 같은 탐색식으로 찾는다(`moveGates.ts`가
  *     차단 몬스터 탐색을 export하지 않아서다). 같은 몬스터를 고름은 property 테스트가 고정한다.
- *
- * 범위: 인자 없음·출구 없음 문구는 핸들러·tryMove가 쓰고, 공격 대기(:204-210)는 별도 단계다.
  */
 
 /** `go` 원문 문구 표(§1.1.2의 1~13·18~24행). 함수 항목은 원문 `%d`·`%M` 자리를 채운다. */
@@ -188,3 +187,12 @@ export function evaluateGoDepartureGates(input: MoveGateInput): MoveGateResult {
 export function evaluateGoDestinationGates(input: MoveGateInput): MoveGateResult {
   return evaluate(GO_DESTINATION_GATES, input)
 }
+
+/** `go` 이동 프로필(D8) — go 게이트·출구 없음 문구·named 문맥에 공격 대기(:204-210, 문구는 호출부)를 싣는다. */
+export const createGoMoveProfile = (attackWait: MoveProfile['attackWait']): MoveProfile => ({
+  evaluateDeparture: evaluateGoDepartureGates,
+  evaluateDestination: evaluateGoDestinationGates,
+  noExitReason: GO_TEXT.exitNotFound,
+  mode: 'named',
+  attackWait,
+})
