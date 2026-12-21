@@ -1,4 +1,4 @@
-import type { ClientCommand, RoomNode, ServerEvent } from 'shared'
+import type { ClientCommand, RoomNode, ServerEvent, UnveilCause } from 'shared'
 import type { ActorContext } from '../actorContext.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { F_ISSET, PBLIND } from '../../world/hexFlags.js'
@@ -12,7 +12,6 @@ import { makeErrorEvent } from '../serverEvent.js'
 import { liveMissingError } from '../writeBackCaster.js'
 import type { AttackHandlerDeps } from './combatHandlerDeps.js'
 import { writeBackVitals } from './attackCommon.js'
-import type { MeleeResultEvent } from './meleeSkillEvents.js'
 
 /**
  * 직업 전투 기술 실행 단계 공통(melee-attack-skills 스펙 §3.3) — 몬스터 대상(`meleeSkillCreature.ts`)과 사람
@@ -23,14 +22,18 @@ import type { MeleeResultEvent } from './meleeSkillEvents.js'
  *   `attacker.state`의 최신 등록 상태를 쓴다.
  * - 재조립 carry는 지금 등록된 상태에서 잇는다 — 첫 재조립이면 사전 단계의 `registered`와 같은 상태(또는 투명
  *   해제가 그것을 재조립한 상태)이고, 미등록(첫 사용)이면 문서 값으로 시작한다(`attack.ts` (8)과 같다).
+ * - 명령 타입 `C`(기본값 근접 기술)·투명 해제 원인(기본값 `'skill'`)·`ServerEvent` 결과로 일반화해 대기 공유
+ *   기술도 같은 단계를 쓴다 — 근접 기술 동작은 바뀌지 않는다(turn-cooldown-skills D14).
  */
 
 export type MeleeSkillCommand = Extract<ClientCommand, { type: 'skill:melee' }>
+/** 공통 단계가 명령에서 읽는 것은 상관 id뿐이다. */
+export type SkillCommand = { readonly id?: string | undefined }
 
 /** 사전 단계를 통과한 준비값 — 몬스터·사람 실행이 공유한다. `flags`는 사전 단계가 1회 합성한 스냅샷이다. */
-export interface PreparedMeleeSkill {
+export interface PreparedMeleeSkill<C extends SkillCommand = MeleeSkillCommand> {
   readonly actor: ActorContext
-  readonly command: MeleeSkillCommand
+  readonly command: C
   readonly now: number
   readonly room: RoomNode
   readonly live: LiveCharacter
@@ -47,8 +50,8 @@ export interface PreparedMeleeSkill {
  * 실행 중 공격자 — 해제마다 `current`·`flags`가, 재조립마다 `state`가 바뀐다(라이브 가변 carve-out, `attack.ts`
  * 재조립과 같은 모델). `lead`는 투명 해제 응답 선두다.
  */
-export interface MeleeSkillAttacker {
-  readonly prepared: PreparedMeleeSkill
+export interface MeleeSkillAttacker<C extends SkillCommand = MeleeSkillCommand> {
+  readonly prepared: PreparedMeleeSkill<C>
   current: LiveCharacter
   flags: string
   state: PlayerCombatState | undefined
@@ -56,10 +59,15 @@ export interface MeleeSkillAttacker {
 }
 
 /** 전투상태를 등록한 뒤의 공격자 — `state`는 늘 지금 등록된 객체다(해제가 재등록하면 함께 바뀐다). */
-export type RegisteredSkillAttacker = MeleeSkillAttacker & { state: PlayerCombatState }
+export type RegisteredSkillAttacker<C extends SkillCommand = MeleeSkillCommand> =
+  MeleeSkillAttacker<C> & {
+    state: PlayerCombatState
+  }
 
 /** 실행 단계의 시작 — 아직 해제·등록 전이다. */
-export function startMeleeSkill(prepared: PreparedMeleeSkill): MeleeSkillAttacker {
+export function startMeleeSkill<C extends SkillCommand = MeleeSkillCommand>(
+  prepared: PreparedMeleeSkill<C>,
+): MeleeSkillAttacker<C> {
   return {
     prepared,
     current: prepared.live,
@@ -74,10 +82,10 @@ export function startMeleeSkill(prepared: PreparedMeleeSkill): MeleeSkillAttacke
  * 상태(첫 등록이면 사전 단계의 `registered`, 투명 해제가 재조립했으면 그 상태)에서 이어받는다. 미등록이면 문서 값.
  * 호출 뒤 `attacker.state`는 등록한 객체로 좁혀진다.
  */
-export function registerSkillState(
+export function registerSkillState<C extends SkillCommand = MeleeSkillCommand>(
   deps: Pick<AttackHandlerDeps, 'combatRegistry'>,
-  attacker: MeleeSkillAttacker,
-): asserts attacker is RegisteredSkillAttacker {
+  attacker: MeleeSkillAttacker<C>,
+): asserts attacker is RegisteredSkillAttacker<C> {
   const registered = deps.combatRegistry.get(attacker.prepared.actor.characterId)
   const carry = registered === undefined ? undefined : toCarry(registered)
   const state = assemblePlayerCombatState(attacker.current, attacker.flags, carry)
@@ -90,9 +98,9 @@ export function registerSkillState(
  * 투명 해제 헬퍼가 이미 재조립·등록한 상태(등록 객체가 바뀜)는 다시 읽기만 하고, 은신 해제처럼 등록 상태를
  * 건드리지 않는 해제는 같은 `now`로 다시 조립·등록한다(소모한 대기는 carry로 이어받는다).
  */
-function adopt(
+function adopt<C extends SkillCommand>(
   deps: Pick<AttackHandlerDeps, 'combatRegistry'>,
-  attacker: MeleeSkillAttacker,
+  attacker: MeleeSkillAttacker<C>,
   next: LiveCharacter | undefined,
 ): void {
   if (next === undefined || next === attacker.current) return
@@ -108,25 +116,29 @@ function adopt(
 }
 
 /** 은신 해제(`F_CLR(PHIDDN)`). */
-export function releaseSkillStealth(deps: AttackHandlerDeps, attacker: MeleeSkillAttacker): void {
+export function releaseSkillStealth<C extends SkillCommand = MeleeSkillCommand>(
+  deps: AttackHandlerDeps,
+  attacker: MeleeSkillAttacker<C>,
+): void {
   adopt(deps, attacker, deps.releaseStealth(attacker.prepared.actor.characterId))
 }
 
-/** 투명 해제 — cause `'skill'`("드러납니다", D9). 활성 투명이었으면 응답 선두에 `world:unveiled`를 싣는다. */
-export function releaseSkillInvisibility(
+/** 투명 해제 — cause 기본값 `'skill'`("드러납니다", D9). 활성 투명이었으면 응답 선두에 `world:unveiled`를 싣는다. */
+export function releaseSkillInvisibility<C extends SkillCommand = MeleeSkillCommand>(
   deps: AttackHandlerDeps,
-  attacker: MeleeSkillAttacker,
+  attacker: MeleeSkillAttacker<C>,
+  cause: UnveilCause = 'skill',
 ): void {
   const id = attacker.prepared.actor.characterId
-  const unveil = deps.releaseInvisibility(id, 'skill')
+  const unveil = deps.releaseInvisibility(id, cause)
   adopt(deps, attacker, unveil.live)
   const name = attacker.current.character.name
-  attacker.lead = unveiledLead({ characterId: id, name }, 'skill', unveil.unveiled)
+  attacker.lead = unveiledLead({ characterId: id, name }, cause, unveil.unveiled)
 }
 
 /** 실행 단계 거부 — 해제 문구 선두 뒤 error 하나. */
-export function rejectMeleeSkill(
-  attacker: MeleeSkillAttacker,
+export function rejectMeleeSkill<C extends SkillCommand = MeleeSkillCommand>(
+  attacker: MeleeSkillAttacker<C>,
   message: string,
 ): ServerEvent | readonly ServerEvent[] {
   const { id } = attacker.prepared.command
@@ -142,10 +154,10 @@ export function isMaleAttacker(attacker: MeleeSkillAttacker): boolean {
  * 공격자 재조회 → hp·mp 되쓰기·마킹 → `[...lead, result, character:stats, ...tail]`. 재조회 실패는
  * `[...lead, error{internal}]`(`attackerMissing`과 같은 순서).
  */
-export function respondMeleeSkill(
+export function respondMeleeSkill<C extends SkillCommand = MeleeSkillCommand>(
   deps: AttackHandlerDeps,
-  attacker: RegisteredSkillAttacker,
-  result: MeleeResultEvent,
+  attacker: RegisteredSkillAttacker<C>,
+  result: ServerEvent,
   tail: readonly ServerEvent[] = [],
 ): ServerEvent | readonly ServerEvent[] {
   const { actor, command, now } = attacker.prepared

@@ -1,16 +1,16 @@
-# 직업 기술 (자기 강화 기술 다섯 개 · 전투 기술 네 개)
+# 직업 기술 (자기 강화 기술 다섯 개 · 전투 기술 네 개 · 대기 공유 기술 네 개)
 
-> 클래스별로 쓰는 시간제 자기 강화 기술 다섯 개(활보법·신원법·기공집결·살기충전·참선, 오라클 `command9.c` `haste`·`pray`·`power`·`accurate`·`meditate`)의 판정·효과·유효 능력치 투영·만료·와이어를 한곳에서 안내하는 진입점. 대상을 지목하는 전투 기술 네 개(기습·교란·맹공·차기)는 아래 "직업 전투 기술" 절이 받는다. 이후 직업 기술 토픽(대기 공유 기술)도 같은 `skill:` 네임스페이스로 이 문서에 절을 더한다.
+> 클래스별로 쓰는 시간제 자기 강화 기술 다섯 개(활보법·신원법·기공집결·살기충전·참선, 오라클 `command9.c` `haste`·`pray`·`power`·`accurate`·`meditate`)의 판정·효과·유효 능력치 투영·만료·와이어를 한곳에서 안내하는 진입점. 대상을 지목하는 전투 기술 네 개(기습·교란·맹공·차기)는 아래 "직업 전투 기술" 절이 받는다. 몬스터 한 마리를 지목하고 대기 슬롯 LT_TURNS를 공유하는 대기 공유 기술 네 개(혈도봉쇄·독살포·방혼술·흡성대법)는 "직업 대기 공유 기술" 절이 받는다. 세 토픽 모두 같은 `skill:` 네임스페이스를 쓴다.
 
 ## 개요
 
-에픽 #206 "명령 어휘 이식"의 직업 스킬 줄 15개 동사 중 `숨어`([movement-rooms](movement-rooms.md))와 `잠력격발`([up-damage](up-damage.md))은 먼저 이식됐다. 남은 13개는 설계 면이 달라 세 토픽으로 나눈다. 이 문서가 받는 범위는 첫 토픽이다.
+에픽 #206 "명령 어휘 이식"의 직업 스킬 줄 15개 동사 중 `숨어`([movement-rooms](movement-rooms.md))와 `잠력격발`([up-damage](up-damage.md))은 먼저 이식됐다. 남은 13개는 설계 면이 달라 세 토픽으로 나눴고, 세 토픽 모두 이 문서가 받는다.
 
 | 순서 | 토픽 | 동사 | 상태 |
 |---|---|---|---|
 | 1 | `class-self-buff-skills` | 활보법·신원법·기공집결·살기충전·참선 | 이식됨(이 문서) |
 | 2 | `melee-attack-skills` | 기습·교란·맹공·차기 | 이식됨(아래 "직업 전투 기술" 절). 대상 지목·PvP 게이트·대기 슬롯(LT_ATTCK/LT_KICK) |
-| 3 | `turn-cooldown-skills` | 혈도봉쇄·독살포·방혼술·흡성대법 | 미이식. 네 기술이 LT_TURNS 한 슬롯을 공유, 몬스터만 대상 |
+| 3 | `turn-cooldown-skills` | 혈도봉쇄·독살포·방혼술·흡성대법 | 이식됨(아래 "직업 대기 공유 기술" 절). 네 기술이 LT_TURNS 한 슬롯을 공유, 몬스터만 대상 |
 
 다섯 기술은 잠력격발([up-damage](up-damage.md))과 같은 뼈대(클래스 → 사용 중 → 대기 → 굴림 → 시간제 효과 → 만료 통지)를 쓴다. 대상이 없고 전투와 무관하며(전투 중에도 쓴다) 마나·실명·침묵 검사와 은신 해제가 없다. 효과는 능력치(민첩·신앙심·힘·지식)와 THAC0를 바꾼다. 포트에는 능력치 수정 항이 없었으므로 이 토픽이 **유효 능력치 투영**(영속 base + 활성 기술의 가산)을 처음 들였고, 뒤 토픽이 그대로 읽는다.
 
@@ -437,3 +437,153 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | `packages/server/src/ws/router.ts`·`commandRegistryDeps.ts` | `skill:melee` 등록, `meleeSkill: wiring.attackDeps` |
 | `packages/shared/src/protocol/skillCommands.ts`·`skillEvents.ts`·`version.ts` | 명령·이벤트 스키마, 버전 51 |
 | `packages/client/src/commandLine/interpretMeleeSkillCommand.ts`·`components/describeMeleeSkillEvent.ts` | 입력 해석, 문구 표 |
+
+## 직업 대기 공유 기술 (혈도봉쇄·독살포·방혼술·흡성대법)
+
+> 토픽 `turn-cooldown-skills`(#348, #206 마지막 토픽). 이 절의 D 번호는 이 토픽 스펙의 번호이며 위 두 절의 D·OQ와 별개다. 근접 공격 기술의 실행 공통 단계·사망 경로·클라이언트 구조를 재사용한다.
+
+### 개요
+
+네 기술은 같은 방 **몬스터 한 마리**만 대상으로 하고(사람 해석 없음, D1) 원본 대기 슬롯 LT_TURNS 하나를 공유한다. 명령은 `skill:turnCooldown { skill, target, ordinal? }` 하나이고 `skill` 값이 원본 함수 이름이다(D2). 적대 등록·피해 원장·처치 보상·기여자 통지·관찰자 `world:room`은 근접 기술과 같은 `strikeCreature`를 탄다(D14). 기술별 차이(클래스·간격·성공률·결과 갈래·문구)는 순수 규칙 모듈 `combat/turnCooldownSkill.ts`에 모았다. `circle(x) = trunc((x.level+3)/4)`, 모든 `/`는 C 정수 나눗셈이다.
+
+| 기술 | 키 | 허용 클래스(`class >= INVINCIBLE`은 모두) | 간격(초) | 성공률 기술 항 | 오라클 | 간격 줄 |
+|---|---|---|---|---|---|---|
+| 혈도봉쇄 | `magic_stop` | 포졸(7) | 20 | `bonus[민첩]*6`, 상한 뒤 포졸 +10 | `command7.c:1203-1304` | :1253 |
+| 독살포 | `poison_mon` | 자객(1) | 15 | `bonus[민첩]*6` | `command7.c:1308-1411` | :1360 |
+| 방혼술 | `turn` | 불제자(3)·무사(6) | 30 | `bonus[신앙심]*5 + (무사 15, 그 외 25)` | `magic3.c:155-274` | :223 |
+| 흡성대법 | `absorb` | 도술사(5) | 30 | `bonus[지식]*5` | `magic3.c:283-398` | :344 |
+
+- 성공률은 `min(80, (circle(나) − circle(대상))*20 + 기술 항)`이고 하한이 없다. 능력치는 전투상태의 유효값이다(D4, 신원법·참선·활보법 가산 반영). **혈도봉쇄를 포졸(RANGER)이 쓰면 80 상한 뒤 +10**(최대 90, `command7.c:1257`)이고 1d100 판정과 급소 판정 `mrand(25,100) <= chance`에 같은 값을 쓴다. 무적 이상은 +10이 없다.
+- 없는 것: 마나 소모, 은신(PHIDDN) 해제, 실명·침묵 검사, PvP·사람 대상, "이미 싸우는 중" 검사, 무기 조건.
+
+### 와이어
+
+| 항목 | 내용 |
+|---|---|
+| 명령 | `skill:turnCooldown { skill: 'magic_stop'\|'poison_mon'\|'turn'\|'absorb', target: string, ordinal?: int, id? }` — `target`·`ordinal`은 `targetOrdinalPayloadSchema` spread, `instanceId` 지목 없음. `turnCooldownSkillSchema`(`protocol/skillCommands.ts`)가 키 목록의 단일 출처이고 server `TURN_COOLDOWN_SKILLS`와 같은 배열임을 `turnCooldownSkill.wire.test.ts`가 고정한다 |
+| 본인 | `skill:turnCooldownResult { skill, target: { instanceId, name }, outcome, damage, died }` |
+| 관찰자 | `skill:turnCooldownObserved { skill, actor: { characterId, name }, target, outcome, damage, died }` — 본인을 뺀 같은 방 사람에게 1건씩. 대명사 필드 없음(원문 "그의" 고정) |
+| 투명 해제 | `world:unveiled.cause`에 `'turnCooldown'`(D11) |
+| 거부 | 새 이벤트 없이 `error{rule_rejected, 원문}`(`id` 반향). 조립 오류는 `error{internal}` |
+| 버전 | `PROTOCOL_VERSION` 53(병합 직전 develop 52 + 1, D15 — 우편 v52 뒤 다시 매김). 이력은 [transport-protocol](transport-protocol.md) |
+
+`outcome`은 `'resisted'|'applied'|'damaged'|'destroyed'|'backlash'`이고 기술별 허용 집합을 `protocol/skillEvents.ts` refine이 고정한다.
+
+| 기술 | resisted | applied | damaged | destroyed | backlash |
+|---|---|---|---|---|---|
+| 혈도봉쇄 | 실패 | 성공(급소 없음) | 성공 + 급소 | — | — |
+| 독살포 | 실패 | 성공(중독만) | 성공 + 피해 | — | — |
+| 방혼술 | 실패 | — | 피해(처치 포함) | 소멸 | — |
+| 흡성대법 | 실패 | — | 흡수(처치 포함) | — | 언데드 반동 |
+
+- `damage`는 정수 ≥ 0이고 `damaged`일 때만 0보다 클 수 있다(혈도봉쇄 급소가 hp 1이면 0). 방혼술 소멸은 내부 보고 피해가 `hpcur`여도 와이어 `damage`는 0이다(D6, `outcome === 'damaged' ? amount : 0`). `died`는 `damaged`·`destroyed`에서만 true이고 `destroyed`면 항상 true다.
+- 두 이벤트 모두 상태 이벤트라 `correlationId`가 없고 `actor.name`은 금지 문자 refine을 거친다. 관찰자 `damage`는 혈도봉쇄·독살포 방 문구에만 그린다(D16).
+- **`world:unveiled.cause`는 8값**이다(`'turnCooldown'` 추가). 원인별 문구는 client `describeEvent.ts` `UNVEIL_TEXT`가 가진다("당신의 모습이 나타나기 시작합니다." / "`<나>`의 모습이 보이기 시작합니다.").
+- **수신자별 순서**: 본인(핸들러 반환) 생존 `(world:unveiled) → skill:turnCooldownResult → character:stats`, 처치면 뒤에 `world:room`. 관찰자 생존 `skill:turnCooldownObserved`, 처치면 `skill:turnCooldownObserved{died} → world:room`. 관찰자 범위·투명 가림은 `broadcastToObservers` 그대로다.
+
+### 흐름
+
+`ws/handlers/turnCooldownSkill.ts`가 명령당 `now`를 1회 읽고 `composeCharacterFlags`를 1회 합성한다.
+
+**사전 단계(읽기만, D3)** — 거부되면 투명·은신·대기·적대·등록 전투상태가 그대로다.
+
+| 순서 | 단계 | 거부 문구 |
+|---|---|---|
+| 1 | class — `canUseTurnCooldownSkill` | 기술별: "포졸만이 혈도봉쇄를 사용할수 있습니다."·"자객만이 가능합니다."·"불제자와 무사만이 방혼술을 사용할수 있습니다."·"도술사만이 흡성대법을 사용할수 있습니다." |
+| 2 | target — `resolveRoomCreature`만(사람 이름이면 미해석) | "그런 괴물은 존재하지 않습니다." |
+| 3 | undead — 방혼술만, 대상 MUNDED(14)가 아니면 | "죽은 괴물에게만 사용가능합니다." |
+
+**실행 단계**(원본 순서):
+
+| 순서 | 내용 |
+|---|---|
+| 1 | 투명 해제 `releaseSkillInvisibility(…, 'turnCooldown')` — 은신은 풀지 않는다(D11). 활성 투명이면 응답 선두에 `world:unveiled` |
+| 2 | 대기 — 등록 전투상태의 `nextTurnAt ?? 0`으로 `castWaitMessage`. 거부면 `[...lead, error]`. 미등록(첫 사용)은 대기 없음 |
+| 3 | MUNKIL — 대기 미소모·적대 미등록·전투상태 미등록. "당신은 그/그녀의 혈도를 봉쇄할수 없습니다."(독살포 "…그/그녀를 중독시킬수…", 방혼술 "…혼을 소멸시킬 수…", 흡성대법 "…기를 흡수할수…", 그/그녀는 대상 MMALES) |
+| 4 | `registerSkillState` → `registerEnemy` → `nextTurnAt = now + 간격` → `nextAttackAt = max(기존, now + 1)`(D8·D9) |
+| 5 | `resolveTurnCooldownSkill(rng, …)` — 대상 `hpcur < 1`이면 굴림 없이 `resisted`(D10) |
+| 6 | 적용: 독살포 성공이면 MPOISN(16) → 흡성대법 반동이면 본인 MP 0, 흡수면 본인 HP `+= max(1, dmg)` → 피해가 있으면 `strikeCreature`(원장 → 피해 → 처치면 매혹 정리·`fireCreatureDeath`·기여자 통지) |
+| 7 | 관찰자 통지 → 재조회 되쓰기 → `[...lead, result, character:stats, (처치) world:room]`(D17) |
+
+- 실행 단계 거부(대기·MUNKIL)는 `[...lead, error{rule_rejected}]`뿐이고 관찰자 통지·`character:stats`가 없다. 투명 해제가 대기 판정보다 앞이라 대기 거부에도 `world:unveiled`가 붙는다(원본 순서).
+- **굴림 순서**(시드 고정 테스트의 기준): 혈도봉쇄 `1d100 → (성공) mrand(25,100) → dice(2,6)`, 독살포 `1d100 → (성공) mrand(10,100) → dice(2,6)`, 방혼술 `1d100 → (성공) 1d100`, 흡성대법 `1d100`. 혈도봉쇄·독살포는 처치 갈래가 원본에서 return하지 않아 **성공이면 굴림 4개를 늘 소비**한다(지속 굴림 값은 버린다). 대상 hp < 1은 0개다.
+- **피해 식**(원장은 모두 차감 전 `min(hpcur, dmg)`, 운영진 상한 없음):
+
+| 기술 | 갈래 | 피해 |
+|---|---|---|
+| 혈도봉쇄 | 급소 `mrand(25,100) <= chance` | `trunc(hpcur/2)` — hp ≥ 1이면 처치하지 않는다 |
+| 독살포 | `mrand(10,100) <= chance` | `trunc(hpmax/3)` — 처치할 수 있다 |
+| 방혼술 | 소멸 `1d100 > 90 − bonus[신앙심]` | 원장·피해 모두 `hpcur`(원본은 hp를 깎지 않으나 포트는 피해로 hp 0을 만들어 같은 사망 경로로 처치) |
+| 방혼술 | 그 외 | `max(1, trunc(hpcur/2))` — hp 1이면 1로 처치 |
+| 흡성대법 | 비언데드 | `trunc((레벨+73)/4)*10`(레벨 1이면 180), 본인 `hpCurrent += max(1, dmg)` — 최대치 상한 없음(원본 `:380-382` 주석 처리). 다음 재생 틱이 최대치로 자른다 |
+| 흡성대법 | 언데드 대상 | 피해 없음, 본인 MP 0 |
+
+### 대기 슬롯
+
+| 원본 | 포트 | writer |
+|---|---|---|
+| LT_TURNS | `PlayerCombatState.nextTurnAt?`(신규, 선택, 부재 = 0, D8) | 네 기술 공유 — 혈도봉쇄 20·독살포 15·방혼술 30·흡성대법 30초. 한 기술을 쓰면 네 기술 모두 기다린다. 저장하지 않고 `toCarry`(조건부 spread)로 재조립을 넘기며 세션 종결로 전투상태가 지워지면 사라진다(`nextKickAt` 선례) |
+| LT_ATTCK | `nextAttackAt`(기존) | 네 기술 — `max(현재, now + 1)`(D9). 근접 공격·자동 반격(`combatTick`)과 `끝` 게이트(`quitGate.ts`)가 그대로 따라온다 |
+
+### 결정 (이 토픽 스펙의 번호)
+
+| 결정 | 근거 |
+|---|---|
+| D1 범위: 네 기술을 한 토픽으로, 대상은 몬스터만 | 원본 네 함수가 `find_crt(first_mon)`만 쓰고 LT_TURNS 공유로 대기 판정이 하나다 |
+| D2 와이어 분리: `skill:turnCooldown`과 이벤트 2개, 결과는 기술별 허용 집합 `outcome` | `skill:melee`를 넓히면 사람 대상이 없는 기술에 도달 불가 칸이 생기고 동결 파일을 고쳐야 한다. 갈래가 성공/실패 둘이 아니다(소멸·반동·급소) |
+| D3 단계 구조: 사전(클래스 → 대상 → 방혼술 언데드) / 실행(해제 → 대기 → MUNKIL → 등록·적대 → 대기 소모 → 굴림), 규칙표 `requiresUndead` 플래그 | 네 함수 순서가 같고 방혼술만 한 단계가 더 있다 |
+| D4 성공률: `min(80, Δc*20 + 기술 항)`, 하한 없음, 능력치는 유효값 | 원본 식 그대로, 근접 기술 D6 선례 |
+| D7 흡성대법 본인: 흡수면 HP `+= max(1, dmg)`(상한 없음), 반동이면 MP 0 | 포트가 최대치 초과 HP를 이미 허용한다(잠력격발 만료 선례) |
+| D8 LT_TURNS: `nextTurnAt?` 선택 필드, 네 기술 공유, 저장하지 않음 | `nextKickAt` 선례. 선택 필드라 기존 테스트 리터럴이 바뀌지 않는다 |
+| D11 해제: 투명만 푼다(`cause 'turnCooldown'`), 은신은 풀지 않는다 | 원본 네 함수에 `F_CLR(PHIDDN)`이 없고 문구가 기존 원인과 다르다 |
+| D12 입력: 입력란 `<대상>[ 서수] <동사>`(SOV). 로컬 거부는 인자 없음(기술별 원문)과 범위 밖 서수뿐, 행동 막대 버튼·`instanceId` 지목 없음 | 근접 기술 D12·D14 선례 |
+| D13 deps: `turnCooldownSkill: wiring.attackDeps` — `plugin.ts`·`assembleDeathSeams.ts`·`liveWorldWiring.ts`·`sessionFsm.ts` 무변경 | 필요한 deps가 모두 근접 공격 묶음에 있다 |
+| D14 재사용: `meleeSkillExecCommon.ts`를 행위 불변으로 일반화(명령 타입 매개변수·기본값 `MeleeSkillCommand`, 해제 `cause` 인자·기본 `'skill'`)하고 `strikeCreature`를 export | 해제 뒤 재합성·등록·carry와 사망 경로를 복제하면 두 벌이 갈라진다 |
+| D15 번호: merge-base develop + 1(52 → 우편 병합 뒤 53), 병합 직전 develop이 앞서면 다시 매긴다 | 병행 토픽과 병합 순서로 푼다. 다시 매길 때 `version.ts`·`version.test.ts`·`index.test.ts`·`transport-protocol.md`·이 문서를 함께 고친다 |
+| D17 응답: 굴림까지 간 결과(`resisted` 포함)에만 본인 결과 + `character:stats` + 관찰자 통지 | 근접 기술 OQ7 선례. 흡성대법 HP/MP 변화와 처치 경험치를 한 경로로 알린다 |
+| D18 문서: 상세는 이 절, `combat.md`·`transport-protocol.md`는 링크·버전·이력, `glossary.md` 1행 | 두 문서가 이미 800줄을 넘는다 |
+| D19 골든 fixture 없음: 줄 번호 표 테스트와 property로 고정 | 식이 닫힌 한 줄 식이고 분기 상수가 적다 |
+
+### 원본과의 알려진 차이 (대기 공유 기술)
+
+스펙 §3.9 7행이다. 결정 번호는 같다.
+
+| 번호 | 차이 | 포트 동작 |
+|---|---|---|
+| D9 | LT_ATTCK는 원본이 `ltime = t`만 바꾸고 직전 `interval`을 유지한다 → 다음 공격 = `t + 직전 간격` | 간격을 저장하지 않으므로 `max(현재 nextAttackAt, now + 1)`. 직전 간격이 1(몬스터 일반 공격)이면 같고, 더 큰 간격이 이미 끝났으면 포트가 더 짧다 |
+| D6 | 독살포 원장이 차감 **뒤** `min(hpcur, dmg)` — 처치하면 음수 원장(처치자 경험치가 음수, `creature.c:292`) | 차감 전 `min(hpcur, dmg)`(다른 세 기술·근접 기술과 같다). 혈도봉쇄는 두 식이 같은 값이다 |
+| D5 | 혈도봉쇄·독살포의 대상 LT_SPELL 쓰기 | 쓰지 않는다(원본 몬스터 시전 `crt_spell`이 LT_SPELL을 읽지 않아 관측 차이 없음). 지속 굴림은 소비한다 |
+| D5 | 독살포 MPOISN은 원본 DM 상태 화면(`dm2.c:404`)만 읽는다 | 비트(16)는 세우나 포트에 그 화면이 없어 관측되지 않는다. 만료 없음 |
+| D10 | 대상 HP < 1(사망 취소 상태)이면 원본은 굴린 뒤 판정한다(방혼술 `m` 음수·`die` 재호출 가능) | 굴림 없이 `resisted`. 대기는 소모한다 |
+| D16 | `%M이`·`%M가`·`%m을`·`%M%j` 조사 | `이(가)`·`을(를)` 병기. 원문 겹공백·오타(빙글비글·혼을소멸·모든기·"그러나  `<대상>`")는 보존하고 줄바꿈은 줄 끝 공백을 지운 뒤 공백 하나로 잇는다. **흡성대법 흡수 생존**(`damaged`, `died` false)은 원문에 수치 문구가 없어 성공 줄만 그린다 |
+| D11 | 투명 해제 방 문구가 기존 원인과 다르다 | 새 원인 `turnCooldown` — 차이 없음(표시만 정리) |
+
+- 스펙 §1.1.1 초안에서 빠졌던 원본 사실을 구현이 바로잡았다: 포졸 혈도봉쇄 +10(`command7.c:1257`)과 혈도봉쇄·독살포 처치 갈래가 return하지 않아 성공 때 굴림 4개를 늘 소비하는 점.
+- 혈도봉쇄의 "주문 봉쇄"와 독살포의 "중독"은 원본에서 몬스터 행동을 바꾸지 않는다. 이 토픽이 옮기는 효과는 피해·처치·원장·본인 HP/MP·MPOISN 비트뿐이다.
+
+### 클라이언트
+
+| 파일 | 내용 |
+|---|---|
+| `commandLine/interpretTurnCooldownSkillCommand.ts`·`interpretCommandLine.ts` | `magic_stop`·`poison_mon`·`turn`·`absorb` 네 handler를 `skill:turnCooldown`으로 푼다. 로컬 거부는 인자 없음(기술별 원문 "누구의 혈도를 봉쇄하실려구요?"·"누구를 중독시키시려고요?"·"누구에게 주문을 거실려고요?")과 범위 밖 서수("그런 괴물은 존재하지 않습니다.")뿐이고 둘째 이후 인자는 버린다 |
+| `components/describeTurnCooldownSkillEvent.ts`·`describeSkillEvent.ts`·`describeEvent.ts` | 두 이벤트를 `Record<TurnCooldownSkill, …>` 문구 표로 그린다(갈래 → 처치 문구 순, 한 이벤트 = 한 행). `UNVEIL_TEXT`에 `turnCooldown` |
+| `transport/errorLifetime.ts`·`components/combatLogFilter.ts` | `skill:turnCooldownResult`만 transient 오류를 해제하고 두 이벤트 모두 전투 로그 대상이다 |
+
+### 제약사항 (대기 공유 기술)
+
+- **비목표**: 사람 대상·PvP, 혈도봉쇄의 실제 침묵 효과·몬스터 독 주기 피해(원본에 없다), DM 몬스터 상태 화면, 행동 막대 버튼, `instanceId` 지목, 근접 기술 판정·문구 변경(D14는 타입 일반화만), LT_ATTCK 간격 필드 신설(D9).
+- **동결**: `attack.ts`·`attackPlayer.ts`·`initiateAttack.ts`·`resolveAttack.ts`·`pvp.ts`·`combatTick.ts`·`castDebuff.ts`·`debuffEffects.ts`·`plugin.ts`·`assembleDeathSeams.ts`·`liveWorldWiring.ts`·`sessionFsm.ts`는 바꾸지 않는다. 근접 기술 와이어·문구도 그대로다.
+- **상태 비저장**: `nextTurnAt`·대상 MPOISN은 저장하지 않는다(재부팅·세션 종료 시 0). 흡성대법 HP가 최대치를 넘은 채 남을 수 있고 다음 재생 틱이 자른다.
+
+### 소스 위치 (대기 공유 기술)
+
+| 파일 | 역할 |
+|---|---|
+| `packages/server/src/combat/turnCooldownSkill.ts`·`turnCooldownSkillText.ts` | 순수 규칙(`TURN_COOLDOWN_SKILLS`·`TURN_COOLDOWN_SKILL_RULES`·`turnCooldownChance`·`resolveTurnCooldownSkill`, 굴림은 `CombatRng` 주입), 서버 거부 문구 |
+| `packages/server/src/ws/handlers/turnCooldownSkill.ts`·`turnCooldownSkillEvents.ts` | `createTurnCooldownSkillHandler` — 사전·실행 단계, 두 이벤트 빌더 |
+| `packages/server/src/ws/handlers/meleeSkillExecCommon.ts`·`meleeSkillCreature.ts` | 공통 단계 일반화(D14), `strikeCreature` export |
+| `packages/server/src/combat/playerState.ts`·`assemblePlayerCombatState.ts`·`world/hexFlags.ts` | `nextTurnAt`, `toCarry`, `MPOISN = 16` |
+| `packages/server/src/ws/router.ts`·`commandRegistryDeps.ts` | `skill:turnCooldown` 등록, `turnCooldownSkill: wiring.attackDeps` |
+| `packages/shared/src/protocol/skillCommands.ts`·`skillEvents.ts`·`version.ts` | 명령·이벤트 스키마·refine, 버전 53 |
+| `packages/client/src/commandLine/interpretTurnCooldownSkillCommand.ts`·`components/describeTurnCooldownSkillEvent.ts` | 입력 해석, 문구 표 |
+| 테스트 | 각 파일 옆 `*.test.ts` — `combat/turnCooldownSkill.{test,rolls.test,spellRolls.test,property.test,wire.test}.ts`·`turnCooldownSkillText.test.ts`·`assemblePlayerCombatState.turn.test.ts`, `ws/handlers/meleeSkillExecCommon.generic.test.ts`, `ws/handlers/turnCooldownSkill.{test,flow.test,outcome.test}.ts`·`turnCooldownSkillEvents.test.ts`, `ws/router.turnCooldownSkill.test.ts`·`commandRegistryDeps.turnCooldown.test.ts`, 실소켓 `ws/turnCooldownSkillLiveWorld.integration.test.ts`, shared `protocol/turnCooldownSkillWire.test.ts`·`turnCooldownSkillUnion.test.ts`, client `interpretTurnCooldownSkillCommand.test.ts`·`interpretCommandLine.turnCooldown.test.ts`·`describeTurnCooldownSkillEvent.test.ts`·`describeTurnCooldownSkillEvent.spell.test.ts`·`describeEvent.unveiledTurnCooldown.test.ts` |

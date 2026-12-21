@@ -54,6 +54,7 @@ import {
   type MeleeSkillAttacker,
   type PreparedMeleeSkill,
   type RegisteredSkillAttacker,
+  type SkillCommand,
 } from './meleeSkillExecCommon.js'
 
 /**
@@ -91,7 +92,7 @@ export interface PreparedCreatureMeleeSkill extends PreparedMeleeSkill {
  * 굴림까지 간 판정. `damage`는 피해를 주는 명중에만 있다 — `amount`는 운영진 상한 뒤 실제로 깎을 값, `ledger`는
  * 원장 `m`(원본 순서의 상한 전 값). 교란 성공은 `succeeded`여도 피해가 없어 `damage`가 없다.
  */
-interface CreatureStrike {
+export interface CreatureStrike {
   readonly succeeded: boolean
   readonly damage?: { readonly amount: number; readonly ledger: number }
 }
@@ -259,9 +260,9 @@ const kick: CreatureFlow = (deps, attacker, creature) => {
 const CREATURE_FLOWS: Readonly<Record<MeleeSkill, CreatureFlow>> = { backstab, circle, bash, kick }
 
 /** 피해 적용 → (처치면) 매혹 정리·사망 seam·기여자 통지. 처치했으면 true. 피해 없는 판정(빗맞음·교란)은 건너뛴다. */
-function strikeCreature(
+export function strikeCreature<C extends SkillCommand>(
   deps: AttackHandlerDeps,
-  attacker: RegisteredSkillAttacker,
+  attacker: RegisteredSkillAttacker<C>,
   creature: CreatureInstance,
   strike: CreatureStrike,
 ): boolean {

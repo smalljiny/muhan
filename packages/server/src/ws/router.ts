@@ -55,6 +55,7 @@ import { createUpDmgHandler, type UpDmgHandlerDeps } from './handlers/upDmg.js'
 import { createSelfBuffHandler } from './handlers/selfBuff.js'
 import type { SelfBuffHandlerDeps } from './selfBuffDeps.js'
 import { createMeleeSkillHandler } from './handlers/meleeSkill.js'
+import { createTurnCooldownSkillHandler } from './handlers/turnCooldownSkill.js'
 import { createRecallHandler } from './handlers/recall.js'
 import { createPrepareHandler } from './handlers/prepare.js'
 import { createPushHandler } from './handlers/push.js'
@@ -161,6 +162,7 @@ export interface GameCommandDeps {
   readonly selfBuff?: SelfBuffHandlerDeps
   /** 직업 전투 기술 묶음 — 기습·교란·맹공·차기(skill:melee)가 쓴다. 근접 공격 deps 그대로다(D13). */
   readonly meleeSkill?: AttackHandlerDeps
+  readonly turnCooldownSkill?: AttackHandlerDeps
   /** 설정·해제 명령 두 개(character:setOption·character:clearOption, #198)와 줄임말 명령 세 개(alias:*)가 같은 deps를 쓴다. */
   readonly options?: OptionsHandlerDeps
   /** 귀환 명령 묶음 — 광장(1001) 재배치와 도력 박탈(world:recall)이 쓴다. 이동·공격 deps의 부분집합이다. */
@@ -301,6 +303,9 @@ export function createCommandRegistry(
   }
   if (deps?.meleeSkill !== undefined) {
     registry.set('skill:melee', createMeleeSkillHandler(deps.meleeSkill))
+  }
+  if (deps?.turnCooldownSkill !== undefined) {
+    registry.set('skill:turnCooldown', createTurnCooldownSkillHandler(deps.turnCooldownSkill))
   }
   if (deps?.options !== undefined) {
     registry.set('character:setOption', createSetOptionHandler(deps.options))

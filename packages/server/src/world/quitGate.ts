@@ -19,8 +19,9 @@
  *     `ws/healthPulseWiring.ts`.
  *   - 혼동 피해자(magic3.c:788-789) → `ws/handlers/debuffAtPlayer.ts`.
  *   - 기습·교란·맹공(command7.c:434-438·519, command8.c:463·470·473·575-576·671) → `ws/handlers/meleeSkillCreature.ts`·`meleeSkillPlayer.ts`.
- *   대응이 없는 writer는 `turn`(magic3.c:222)·`absorb`(magic3.c:343)뿐이고 포트에 미이식이다 — 그 명령을 이식하는
- *   토픽이 `nextAttackAt`을 함께 갱신한다.
+ *   - 혈도봉쇄·독살포·방혼술·흡성대법(`magic_stop` command7.c:1252, `poison_mon` :1359, `turn` magic3.c:222,
+ *     `absorb` :343) → `ws/handlers/turnCooldownSkill.ts`(`max(nextAttackAt, now + 1)` — 원본은 직전 간격을 유지하나
+ *     포트는 간격을 저장하지 않는다, turn-cooldown-skills D9).
  */
 
 /** 전투 직후 끝을 막는 대기 — 마지막 공격 대기 끝에서 이 초가 지나야 한다(원본 `+ 20`). */

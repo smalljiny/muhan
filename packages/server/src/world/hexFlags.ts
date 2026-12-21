@@ -83,6 +83,8 @@ export const MBLIND = 49
 export const MNOCHA = 62
 /** 언데드 — MUNDED(mtype.h:425 "Undead"). 교란 성공률 감산 `5 + circle(대상)*2`(command8.c:432). */
 export const MUNDED = 14
+/** 중독(몬스터) — MPOISN(mtype.h:427). 독살포 성공 시 F_SET(command7.c:1379). 같은 번호의 PPOISN은 사람 비트다. */
+export const MPOISN = 16
 /** 교란 불가 — MNOCIR(mtype.h:455 "Monster cannot be circled"). 교란 성공률 1(command8.c:435). */
 export const MNOCIR = 44
 /** 선한 플레이어 공격형(성향 alg=-1). */

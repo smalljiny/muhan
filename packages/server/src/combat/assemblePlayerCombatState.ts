@@ -54,6 +54,7 @@ export type CombatStateCarry = Pick<
   | 'charmedPlayers'
   | 'charmedUntil'
   | 'nextKickAt'
+  | 'nextTurnAt'
 >
 
 /**
@@ -76,6 +77,7 @@ export function toCarry(state: PlayerCombatState): CombatStateCarry {
     charmedUntil: state.charmedUntil,
     // 부재면 키를 만들지 않는다 — 기존 carry 결과·리터럴이 바뀌지 않는다(부재 = 0).
     ...(state.nextKickAt !== undefined && { nextKickAt: state.nextKickAt }),
+    ...(state.nextTurnAt !== undefined && { nextTurnAt: state.nextTurnAt }),
   }
 }
 

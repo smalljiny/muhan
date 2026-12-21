@@ -10,6 +10,7 @@
 import type { SelfBuffSkill, ServerEvent } from 'shared'
 
 import { describeMeleeSkillEvent } from './describeMeleeSkillEvent'
+import { describeTurnCooldownSkillEvent } from './describeTurnCooldownSkillEvent'
 
 interface SelfBuffTexts {
   /** 성공 본인 문구 — 원문 줄 단위. */
@@ -80,6 +81,9 @@ export function describeSkillEvent(event: ServerEvent): string | undefined {
     case 'skill:meleeReceived':
     case 'skill:meleeObserved':
       return describeMeleeSkillEvent(event)
+    case 'skill:turnCooldownResult':
+    case 'skill:turnCooldownObserved':
+      return describeTurnCooldownSkillEvent(event)
     default:
       return undefined
   }
