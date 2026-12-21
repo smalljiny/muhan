@@ -219,11 +219,11 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 2: 직업전환 원본 판정과 직업·레벨 적용 순수 규칙을 추가한다
+### [x] Story 2: 직업전환 원본 판정과 직업·레벨 적용 순수 규칙을 추가한다
 - **Type**: tdd
 - **Goal**: 새 `progression/classChange.ts`가 `trainingRoomClass`·`judgeClassChange`·`applyClassChange`를 원본 판정 순서(C1 → C2 → C4 → C5 → C6)와 K3~K6 식대로 두고, 원본 줄 번호 표 테스트·경계·실데이터(수련장 8방)·fast-check property(연마 해석과 같은 사상, 경험치·레벨 관계)로 고정한다.
 - **Tasks**:
-  - [ ] T2.1 — Write failing source-table tests for judgeClassChange order
+  - [x] T2.1 — Write failing source-table tests for judgeClassChange order
     - 새 `packages/server/src/progression/classChange.test.ts`(P-R 규약): 상수 `CLASS_CHANGE_EXP_COST === 100000`, `CLASS_CHANGE_MAX_CLASS === 8`
     - C1 // command7.c:1119-1124: 실명(PBLIND) 검사(4)·방 1015·경험치 200,000 → `blind`, 같은 실명 캐릭터가 비수련장(방 1001)에서도 `blind`(실명이 수련장보다 먼저)
     - C2 // command7.c:1125-1128: 방 1001, 실명 아님 → `not-training-room`
@@ -231,9 +231,9 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
     - C5 // command7.c:1138-1141: 권법가(2) in 1015 → `same-class`, 경험치 0이어도 `same-class`(같은 직업 거부가 경험치 검사보다 먼저)
     - C6 // command7.c:1142-1145: 경험치 99,999 → `insufficient-exp`, 100,000·100,001 → `{ ok: true, newClass: 2 }`
     - `judgeClassChange`가 입력 캐릭터·방을 바꾸지 않는다(깊은 비교)
-  - [ ] T2.2 — Write failing tests for trainingRoomClass bit mapping
+  - [x] T2.2 — Write failing tests for trainingRoomClass bit mapping
     - C3 // command7.c:1129-1133: 방 비트 RTRAIN+1·+2·+3 조합 8가지 → 1~8(MSB부터), RTRAIN 비트가 없어도 계산한다(K3는 RTRAIN을 다시 보지 않음), 다른 비트(0·2·7)는 결과에 영향이 없다
-  - [ ] T2.3 — Write failing tests for applyClassChange experience and level
+  - [x] T2.3 — Write failing tests for applyClassChange experience and level
     - K4·K6 // command7.c:1163-1167: 레벨 37·경험치 100,000·검사(4) → 새 직업 2 → 경험치 0·레벨 1·직업 2
     - 경험치 120,000 → 레벨 25, 200,000 → 37, 레벨 62·1,000,000 → 61, 레벨 90·5,000,000 → 90(강등 없음)
     - 미뤄진 강등: 사망으로 `level = expToLevel(exp) + 1`인 캐릭터에서 `expToLevel(exp - 100000) = level - 1`이면 정확히 1레벨 내려간다 / `= level`이면 그대로
@@ -242,20 +242,21 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
     - K6 잠력격발 // player.c:826-831: 활성 잠력격발 + 강등 1회 → `upDmg.until === null`(readyAt 유지) / 강등 0회 → 그대로, `hpCurrent`가 유효 최대치(+100) 기준으로만 클램프. 만료 경계 `until === now`
     - 마무리 클램프: 강등 없이 새 직업 최대치가 작아지면 `hpCurrent`·`mpCurrent`가 새 최대치로 내려가고, 최대치보다 작으면 그대로(올리지 않는다, D5)
     - 바뀌지 않는 필드(`spells`·`realm`·`selfBuffs`·`gold`·`alignment`·`currentRoom`·장비)가 참조까지 같다, 입력 객체 불변
-  - [ ] T2.4 — Implement classChange.ts pure rules and constants
+  - [x] T2.4 — Implement classChange.ts pure rules and constants
     - 새 `packages/server/src/progression/classChange.ts`(< 150): `CLASS_CHANGE_EXP_COST`·`CLASS_CHANGE_MAX_CLASS`, `trainingRoomClass(room)`(`RTRAIN`은 `./train.js`에서, `hasFlag`는 `../world/door.js`에서 import만), `judgeClassChange(char, room, flags)`(`F_ISSET(flags, PBLIND)`는 `../world/hexFlags.js`에서), `applyClassChange(char, newClass, now)`(K4·K5 → `while (c.level > n) c = downLevel(c, now)` → `resolveEffectiveHpMax`/`MpMax(c, now)`로 클램프). 동결 파일(`train.ts`·`door.ts`·`hexFlags.ts`·shared progression)은 import만 한다
-  - [ ] T2.5 — Add real-data test for the eight training rooms
+  - [x] T2.5 — Add real-data test for the eight training rooms
     - 새 `packages/server/src/progression/classChange.realData.test.ts`(`loadWorldGraph`): RTRAIN 방이 정확히 8개, 방 번호 → 직업이 1019→1·1015→2·1036→3·1017→4·1034→5·1053→6·1038→7·1055→8, 직업 1~8이 한 번씩, 1001(광장)은 RTRAIN이 없다
-  - [ ] T2.6 — Add fast-check properties for room mapping and level relation
+  - [x] T2.6 — Add fast-check properties for room mapping and level relation
     - 새 `packages/server/src/progression/classChange.property.test.ts`:
     - 임의 방 플래그 배열과 직업 1~8(실명 아님, 초인 아님, 낮은 레벨)에 대해 "RTRAIN이 있고 `trainingRoomClass(room) === class`"이면 `train()` 결과가 `not-training-room`·`class-mismatch`가 아니고, 아니면 둘 중 하나다(연마 해석과 같은 사상)
     - 임의 캐릭터(직업 1~8, 레벨 1~100, 경험치 ≥ 100,000, 잠력격발 임의)·새 직업 1~8에 대해 `class === newClass`, `experience === old - 100000`, `level === min(old.level, expToLevel(experience))`, 능력치 합 감소량 = 건너간 4의 배수 강등 전 레벨 L 중 `level_cycle[newClass][(L-2)%10] !== 0`인 수, `hpCurrent ≤ resolveEffectiveHpMax(결과, now)`·`mpCurrent` 대칭, `hpCurrent ≤ old.hpCurrent`, 나머지 필드는 참조까지 같다(`stats`·`hpCurrent`·`mpCurrent`·`upDmg`·`level`·`class`·`experience` 제외), 결과가 `characterSchema.safeParse` 통과
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/progression/classChange.test.ts src/progression/classChange.realData.test.ts src/progression/classChange.property.test.ts src/progression/train.test.ts` 통과
-  - [ ] `git diff "$MB" -- packages/server/src/progression/classChange.test.ts | grep -cE '^\+[^+].*// (command7\.c:(1119|1125|1129|1134|1138|1142|1163)|player\.c:(826|842))'`가 9 이상
-  - [ ] `git diff "$MB" -- packages/server/src/progression/classChange.realData.test.ts | grep -cE '^\+[^+].*(1019|1015|1036|1017|1034|1053|1038|1055)'`가 8 이상
-  - [ ] P-L·P-N 출력 없음(`classChange.ts` < 150, 테스트 < 390·< 120·< 250), P-F exit 0(`train.ts`·`door.ts`·`hexFlags.ts`·shared progression·`data/world` 포함), P-T 허용 목록 안
-  - [ ] P-Q 통과
+  - [x] `pnpm --filter server exec vitest run src/progression/classChange.test.ts src/progression/classChange.realData.test.ts src/progression/classChange.property.test.ts src/progression/train.test.ts` 통과
+  - [x] `git diff "$MB" -- packages/server/src/progression/classChange.test.ts | grep -cE '^\+[^+].*// (command7\.c:(1119|1125|1129|1134|1138|1142|1163)|player\.c:(826|842))'`가 9 이상
+  - [x] `git diff "$MB" -- packages/server/src/progression/classChange.realData.test.ts | grep -cE '^\+[^+].*(1019|1015|1036|1017|1034|1053|1038|1055)'`가 8 이상
+  - [x] P-L·P-N 출력 없음(`classChange.ts` < 150, 테스트 < 390·< 120·< 250), P-F exit 0(`train.ts`·`door.ts`·`hexFlags.ts`·shared progression·`data/world` 포함), P-T 허용 목록 안
+  - [x] P-Q 통과
+- **Done**: ff06bb7557b747e0a80d62a3fc9e46c580b6c5c2
 - **Commit**: `feat(server): 직업전환 원본 판정과 직업·레벨 적용 규칙을 더한다`
   ```
   수련장 방 비트로 새 직업을 읽고, 실명·수련장·직업 상한·같은 직업·경험치
