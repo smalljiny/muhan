@@ -1,0 +1,54 @@
+import { describe, it, expect } from 'vitest'
+import fc from 'fast-check'
+import { serverEventSchema } from 'shared'
+import { intInRangeArb } from 'shared/property/arbitraries.testutil'
+import { makeCharacter } from '../world/characterFixtures.testutil.js'
+import { F_SET } from '../world/hexFlags.js'
+import { NO_FLAGS } from '../world/roomFixtures.testutil.js'
+import { buildHealthResult } from '../ws/handlers/infoSheetCommand.js'
+
+/**
+ * 건강·정보 결과 조립 property — 임의 캐릭터 값·flags 비트 조합에서 조립 함수 결과가 늘
+ * `serverEventSchema`를 통과한다(status-health-info-commands 스펙 §3.8, 계획 P3 — 조립 함수를 직접 부른다).
+ *
+ * 캐릭터는 `makeCharacter`에 덮어써 `characterSchema`를 통과한 문서만 쓴다. 방어력은 `computeAc`의 clamp
+ * 범위 [-127, 127]에서 나오는 `100 - ac` 전 구간이다.
+ */
+
+const vitalArb = intInRangeArb(0, 100_000)
+/** 합성 flags — 64비트 중 임의 비트 조합. */
+const flagsArb = fc
+  .uniqueArray(intInRangeArb(0, 63), { maxLength: 64 })
+  .map((bits) => bits.reduce((hex, bit) => F_SET(hex, bit), NO_FLAGS))
+
+const characterArb = fc
+  .record({
+    hpCurrent: vitalArb,
+    mpCurrent: vitalArb,
+    experience: intInRangeArb(0, 2_000_000_000),
+    level: intInRangeArb(1, 300),
+    class: intInRangeArb(0, 15),
+    alignment: intInRangeArb(-1000, 1000),
+    gold: intInRangeArb(0, 2_000_000_000),
+  })
+  .map((overrides) => makeCharacter(overrides))
+
+describe('buildHealthResult — 스키마 유효성', () => {
+  it('임의 hp·mp·경험치·레벨·직업·성향·flags·최면·방어력에서 serverEventSchema를 통과한다', () => {
+    fc.assert(
+      fc.property(
+        characterArb,
+        flagsArb,
+        fc.boolean(),
+        vitalArb,
+        vitalArb,
+        intInRangeArb(-27, 227),
+        (character, flags, charmed, hpMax, mpMax, defense) => {
+          const result = buildHealthResult({ character, flags, charmed, hpMax, mpMax, defense })
+          expect(serverEventSchema.safeParse(result).success).toBe(true)
+          expect(result.markers.charmed).toBe(charmed)
+        },
+      ),
+    )
+  })
+})

@@ -220,11 +220,11 @@
   Refs #206
   ```
 
-### [ ] Story 4: 건강·정보 판정 순수 함수를 더한다
+### [x] Story 4: 건강·정보 판정 순수 함수를 더한다
 - **Type**: tdd
 - **Goal**: 서버 `info/statusSheet.ts`에 경험치 게이지·성향 구간·현재 효과 목록·아는 주문 정렬·상태 표지 판정과 실명 거부 원문을 순수 함수로 둔다(G2·D2·D3·D7·D13).
 - **Tasks**:
-  - [ ] T4.1 — Write failing pure function tests in statusSheet.test.ts
+  - [x] T4.1 — Write failing pure function tests in statusSheet.test.ts
     - 새 `packages/server/src/info/statusSheet.test.ts`(< 300).
     - `alignmentBand` −101→evil, −100→neutral, 100→neutral, 101→good(command4.c:251-256).
     - `healthExpGauge`: 초인(class 10) 경험치 1억 미만 → `{label:'advance', value:0}`, 1억 초과분, 일반 목표 초과 → `{label:'goal', value:0}`, 레벨 128 목표가 105,000,000 기준(command4.c:80-102).
@@ -232,18 +232,19 @@
     - `knownSpellNames`: 빈 store → `[]`, 0번·55번, 56번 이상 비트 무시, 56개 전부 — T4.2 리터럴과 대조, 카탈로그 0-55 이름의 모든 글자가 `가`-`힣`임을 단언.
     - `statusMarkers`: PHIDDN·PPOISN·PSILNC·PDISEA 각각, 최면 `charmedUntil` undefined·0·과거·now·미래(P4).
     - `HEALTH_MESSAGES.blind === '당신은 눈이 멀어 있습니다!'`(command4.c:44).
-  - [ ] T4.2 — Build EUC-KR sorted literal of all 56 spell names with iconv
+  - [x] T4.2 — Build EUC-KR sorted literal of all 56 spell names with iconv
     - 카탈로그 0-55 `koreanName`을 한 줄씩 뽑아 `iconv -f utf-8 -t euc-kr | LC_ALL=C sort | iconv -f euc-kr -t utf-8`로 정렬한 결과를 테스트 리터럴로 옮긴다. 생성 명령을 테스트 주석에 적는다.
-  - [ ] T4.3 — Implement statusSheet.ts with HEALTH_MESSAGES and judgment functions
+  - [x] T4.3 — Implement statusSheet.ts with HEALTH_MESSAGES and judgment functions
     - 새 `packages/server/src/info/statusSheet.ts`(< 200). `HEALTH_MESSAGES`·`healthExpGauge(class, level, experience)`·`alignmentBand(alignment)`·`activeEffectsFromFlags(flags)`·`knownSpellNames(spells)`·`statusMarkers(flags, charmedUntil, now)`.
     - 효과 비트 표는 `world/hexFlags.ts`의 `PBLESS`…`PSSHLD` 14개를 원본 순서(command4.c:355-368)로 두고 키는 `ActiveEffect` 열거와 같다. 경험치 목표는 shared `neededExpForDisplay`, 초인 판정은 `combat/constants.ts` `CARETAKER`.
     - 정렬은 shared `compareEucKr`를 쓰거나 기본 정렬을 쓰되 T4.1의 56개 대조가 기준이다. `info/messages.ts`는 쓰지 않는다(D13).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/info/statusSheet.test.ts` 통과. 성향 경계 4값, 초인·일반 게이지, 14비트 순서, 56개 정렬 리터럴 대조, `가`-`힣` 전제, 최면 5경우, `HEALTH_MESSAGES.blind` 원문 단언이 있다
-  - [ ] `grep -nE 'info/messages|\./messages\.js' packages/server/src/info/statusSheet.ts` 종료 코드 1, 출력 없음
-  - [ ] `statusSheet.ts` 200줄 미만, `statusSheet.test.ts` 300줄 미만
-  - [ ] F1 종료 코드 0(`info/messages.ts`·`charmList.ts`·`flags.ts` 무변경)
-  - [ ] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과
+  - [x] `pnpm --filter server exec vitest run src/info/statusSheet.test.ts` 통과. 성향 경계 4값, 초인·일반 게이지, 14비트 순서, 56개 정렬 리터럴 대조, `가`-`힣` 전제, 최면 5경우, `HEALTH_MESSAGES.blind` 원문 단언이 있다
+  - [x] `grep -nE 'info/messages|\./messages\.js' packages/server/src/info/statusSheet.ts` 종료 코드 1, 출력 없음
+  - [x] `statusSheet.ts` 200줄 미만, `statusSheet.test.ts` 300줄 미만
+  - [x] F1 종료 코드 0(`info/messages.ts`·`charmList.ts`·`flags.ts` 무변경)
+  - [x] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과
+- **Done**: 80f8dd6014fb260d9ce723beadd0ac6661b073e6
 - **Commit**: `feat(server): 건강·정보 판정 순수 함수를 더한다`
   ```
   경험치 목표·향상치, 성향 구간, 현재 주문 효과 14개의 원본 순서, 아는 주문의
