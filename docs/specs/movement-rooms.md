@@ -27,7 +27,9 @@ E4-1a 런타임 뼈대(1Hz `WorldClock`·타이머 주입 확장 지점(seam)·g
 | `evaluateDepartureGates`·`evaluateDestinationGates` + 게이트 predicate | `packages/server/src/world/moveGates.ts` | A4 §1 게이트 검사(출발 측 1b~12, 목적지 측 15~20. 등반 13·은신 14는 배열 밖 `tryMove` 단계). 몸 조건 공용 술어 `isNakedBlocked`·`isFemaleOnlyBlocked`·`isMaleOnlyBlocked`·`isFlightBlocked`를 이동 게이트와 도망 후보 필터가 공유한다 |
 | `resolveMoveStealth`·`hideChance` 등 | `packages/server/src/world/stealth.ts` | 숨어 성공률·대기 간격과 이동 은신 유지 굴림(순수) |
 | door 전이 함수·`keyMatch`·플래그 헬퍼 | `packages/server/src/world/door.ts` | open/close/lock/unlock/picklock 상태머신 + 열쇠 매칭 + 따기 클래스·확률 |
-| `findExit` | `packages/server/src/world/findExit.ts` | 문 명령의 출구 이름 접두·서수 해석(오라클 `find_ext`) |
+| `findExit` | `packages/server/src/world/findExit.ts` | 문 명령·`go`의 출구 이름 접두·서수 해석(오라클 `find_ext`) |
+| `evaluateGoDepartureGates`·`evaluateGoDestinationGates`·`createGoMoveProfile`·`GO_TEXT` | `packages/server/src/world/goGates.ts` | `go` 게이트(원 게이트 함수가 판정하고 거부 문구만 `go` 원문) + `go` 이동 프로필 |
+| `createGoHandler` | `packages/server/src/ws/handlers/go.ts` | `world:go` 핸들러(사전 단계·출구 해석·`moveThroughExit` 호출, 응답은 `move.ts`와 공유) |
 | `checkRoomExits` | `packages/server/src/world/checkExits.ts` | 방 입장 시 그 방 출구의 자동 재잠금/재닫힘(순수 함수) |
 | `createRoomChannelAdapter` | `packages/server/src/ws/roomChannelAdapter.ts` | `ChannelPort` 실 구현 — 방 멤버 동기 fan-out |
 | `judgeRecall`·`RECALL_ROOM_ID` | `packages/server/src/world/recall.ts` | 귀환 순수 판정(전투 → 광장 → 도력 박탈 여부)과 목적지 `recallDestination`(패거리귀환이면 3300 + 패거리 번호, 아니면 1001) |
@@ -281,6 +283,33 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 
 귀환·초인의 돌·사망 부활 재배치는 원본처럼 끄지 않는다. 함정 발동 굴림은 없다(§제약사항). PPREPA는 `composeCharacterFlags`에 합성하지 않는다 — 읽는 소비자가 없다.
 
+### 가·들어가 (`world:go`)
+
+원본 `go`(`command6.c:76-356`, `가`·`들어가`)다. 출구를 이름 **접두**와 **서수**로 지목하고 `tryMove`와 같은 이동 경로를 `go` 프로필로 탄다. 입력란은 첫 인자만 `exit`·`exitOrdinal`로 싣는다([`command-line-verbs.md`](command-line-verbs.md)).
+
+**사전 단계**(`ws/handlers/go.ts`, 거부되면 상태가 바뀌지 않는다): 라이브 엔트리 없음 → `error{internal}` → `exit` 없음 "어디로 가고 싶으세요?" → 이동 시각 `now`로 flags 1회 합성 → `findExit`로 출구 해석, 없으면 "그런 출구는 없습니다." → 전투상태 없이 등반 판정 출구면 `error{internal}`.
+
+**출구 해석**은 `findExit`(`find_ext`)다. 접두 일치이고 방 출구 목록 순서에서 먼저 나온 것이 이긴다(`승` → `승강기`, 목록에 `남서`가 `남`보다 앞이면 `남` → `남서`). `XNOSEE`는 제외하고, `PDINVI`가 없으면 `XINVIS`도 제외하며, `XSECRT`는 허용한다. 서수는 접두 일치 출구 중 N번째다. 침묵 등 게이트보다 앞이다.
+
+**프로필 분리** — `tryMove`의 출구 확정 뒤 단계를 `moveThroughExit(deps, actor, sourceRoom, exit, profile)`로 떼었다. `MoveProfile`은 출발 측·목적지 측 게이트 평가, 출구 없음 문구, presence `mode`, 선택 `attackWait`를 싣는다. `tryMove`는 `MOVE_PROFILE_GATES`로 위임하고 시그니처·결과가 그대로다. `go` 프로필은 `createGoMoveProfile`이 만든다(`mode: 'named'`).
+
+`go` 판정 순서와 원문(끝 마침표 보존, `%M%j`는 `이(가)` 병기):
+
+| 단계 | 판정 | 문구 |
+|---|---|---|
+| 출발 측 | dangling(1b) → 침묵 → 전투 → `XLOCKD` → `XCLOSD` → 비행 | 그 방향의 지도가 없습니다. / 당신은 움직일 수가 없습니다. / 싸우는 중에는 이동할 수 없습니다. / 그 출구는 잠겨 있습니다. / 그 출구는 닫혀 있습니다. / 그곳에는 날아서만 갈 수 있습니다. |
+| 출발 측 | 시간 → 경비 → 무소지 → 성별 | 그 출구는 밤에만 갈 수 있습니다. / 그 출구로는 낮에만 갈 수 있습니다. / `<이름>이(가) 당신의 길을 막습니다.` / 뭘 가지고는 들어갈 수 없습니다. / 여성만 들어갈 수 있습니다. 여탕인가~~ / 남성만 들어갈 수 있습니다. |
+| 등반(13) | 통합 경로의 등반 낙상 단계 그대로 | `world:fell` 재사용 |
+| 공격 대기(13b) | `now < nextAttackAt`이면 거부(등반 피해는 남고 은신은 굴리지 않는다) | `pleaseWaitMessage(ceil(nextAttackAt − now))`, 전투상태가 없으면 0 |
+| 은신(14) | 통합 경로의 은신 유지 단계 그대로 | — |
+| 목적지 측 | 레벨 → 정원 → 패거리 → 패거리 전용 → 결혼(이동과 같은 순서) | 레벨 N 이상이어야 그 곳으로 갈 수 있습니다. / 그곳으로 갈려면 레벨 `hilevel + 1`이하여야만 합니다. / 그 방에 있는 사용자가 너무 많습니다. / 그곳에는 패거리 가입자만 갈 수 있습니다. / 그곳은 당신이 갈 수 없는 곳입니다. / 그곳은 사유지입니다. |
+
+**`move`와의 차이** — 출발 측에서 무소지가 성별보다 앞이다. 거부 문구는 마침표를 보존한다. 레벨 상한 문구는 `hilevel + 1`을 표시한다(판정은 `hilevel` 그대로). 등반 뒤에 공격 대기 단계가 있다(방향 이동은 원본에서 이 검사가 주석 처리돼 있다). 경비 문구의 몬스터 이름은 `guardGate`가 거부한 뒤 같은 탐색식으로 찾는다. 판정은 `moveGates.ts`의 원 게이트 함수 하나이고 `goGates.ts`는 문구만 바꾼다.
+
+**응답·presence** — 새 이벤트가 없다. 성공·거부·낙상·은신 실패는 `world:move`와 같은 이벤트이고(`ws/handlers/move.ts`의 `buildMoveActor`·`moveResponse`·`notifyFallDeath` 공유), presence는 `mode: 'named'`로 같은 `moved-out`·`moved-in`이다.
+
+**와이어** — `{ type: 'world:go', exit?, exitOrdinal?, id? }`(`packages/shared/src/protocol/movementCommands.ts`의 `goCommandSchema`, 라우터 `ws/router.ts`가 `createGoHandler`를 등록). `exitOrdinal`은 1..99이며 `exit`가 있을 때만 받는다. `PROTOCOL_VERSION`은 54다(병합 기준 develop 값 + 1). 재번호 규칙: 병합 직전 develop이 앞서 있으면 develop을 병합한 뒤 develop 값 + 1로 다시 매기고 `version.ts`·`version.test.ts`·`index.test.ts`·[`transport-protocol.md`](transport-protocol.md)·이 문서를 고친다.
+
 ### 눌러 (`ws/handlers/push.ts`)
 
 `world:push`(`눌러`·`밀어`)는 원본 `special_cmd(ply, SP_COMBO, cmnd)`(`special1.c:91-117`) → `special_obj`(`special1.c:24-84`)를 옮긴다. `createPushHandler` 순서:
@@ -380,7 +409,8 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 - **결혼·초대 시스템 없음** — 결혼 번호는 미혼 기본값 0, 초대 목록은 파일 없음으로 판정한다(E7 #37이 결혼·초대·패거리 가입 명령과 영속화를 맡는다). 패거리 해체 검사·가입 대기 번호(PRDFML)도 없어 가입 대기 중 번호는 0이다.
 - **낙상 관찰자 통지는 투명 필터만 쓴다(의도된 차이)** — 원본 `broadcast_rom`에는 투명 필터가 없지만 포트는 `world:hideObserved`와 같은 수신 범위를 위해 투명 행위자를 PDINVI 없는 관찰자에게서 거른다. 은신(PHIDDN) 행위자의 낙상은 관찰자에게 그대로 통지된다.
 - **dangling 출구에서는 낙상을 굴리지 않는다(known-divergence)** — 포트는 도착 방 없는 출구를 출발 측 게이트 1b에서 먼저 거부하므로, 원본과 달리 그런 등반 출구에서는 낙상 굴림이 일어나지 않는다.
-- **원본 `go`·`sneak` 안의 등반 사본은 없다** — 포트에 그 명령이 없다.
+- **`go`는 통합 경로의 등반 단계를 쓴다** — 원본 `go` 안의 등반 사본을 따로 두지 않는다. `sneak` 명령은 포트에 없다.
+- **`go` 원본 차이** — 서수 0은 받지 않는다(와이어가 1..99, 원본은 첫 출구로 간다). 출구 이름은 20바이트 절단 대신 32자 상한이다. dangling은 1b에서 먼저 거부한다. 등반 낙상 본인 문구는 `world:fell`의 것이라 원본 `go`의 끝 마침표가 없다. 추종자·추격·추적 기록·함정·`PDMINV` 방송 생략은 옮기지 않았다.
 - **정원 게이트 근사** — 전 점유자 카운트로 판정한다(가시 플레이어 필터 `PINVIS`는 E5 입력). 투명 플레이어가 있으면 원본보다 빨리 만원 판정될 수 있다.
 - **문 명령은 별도 계층** — 열어·닫아·풀어·잠궈·따 명령은 [`door-commands.md`](door-commands.md)가 다룬다(#272). 이 계층은 전이 함수와 출구 해석만 제공한다.
 - **이동 통지는 `world:presence`로 연결됨, 전달 여부만 수신자별이다** — `broadcastLeave`/`broadcastJoin`은 프로덕션에서 presence 방송기에 연결돼 `world:presence`를 보낸다. `announce` 판정은 이동자 플래그만 보고 수신자를 보지 않는다. 이벤트를 그 수신자에게 보낼지는 은신·투명 판정(위 §방 표시 가시성 필터)으로 수신자마다 정한다. DM 투명(`PDMINV`) 수신자별 가시성은 DM 투명 명령 트랙(#206) 몫이다. 방 채팅 전파는 여전히 채널 포트가 담당한다.
@@ -446,3 +476,12 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 | 눌러 지목 규칙: `resolveCarriedObject`(미착용 → 착용) 뒤 `resolveRoomItem`을 쓴다. 서수가 와이어 범위 밖이면 클라이언트가 "그같은 물건이 없습니다."로 로컬 거부한다 | 원본 `special_obj` 지목(`special1.c:37-58`)이 연구의 2단 탐색 + 방 바닥과 같다 |
 | 귀환 목적지 미해석: 목적지 방(1001 또는 패거리 방)이 그래프에 없으면 어떤 상태도 바꾸기 전에 `error{internal}`을 돌려준다 | 원본은 로드 실패를 검사하지 않아 정의되지 않은 동작이다. 조립 오류로 보고 격리한다 |
 | 경계와 실명: 실명이면 대기를 쓰고 두 문구를 내되 `active`를 켜지 않는다 | 원본 순서(`command9.c:461-469`)가 그렇다. 실명은 `composeCharacterFlags`의 PBLIND로 판정한다 |
+| 가·들어가 와이어: `world:move`에 모드·서수를 더하지 않고 별도 명령 `world:go{exit?, exitOrdinal?, id?}`를 둔다. `exit` 생략이 원본 인자 없음이다 | `world:move.direction`은 정확 일치·named 비노출이 계약이다. 모드 필드를 더하면 한 핸들러가 두 판정 순서·문구 표를 분기한다 |
+| 가·들어가 판정: 원 게이트 함수가 판정하고 `goGates.ts`는 거부 문구만 바꾼다. 출발 측은 무소지가 성별 앞, 등반 뒤 공격 대기(13b), dangling은 이동처럼 1b | 판정식이 한 벌이라 두 명령의 조건이 갈라지지 않는다. 순서·문구는 원본 `go`를 따른다 |
+| 가·들어가 문구: 원문 그대로 끝 마침표를 보존하고 `%M%j`는 `이(가)`를 병기한다. 레벨 상한은 원문 결함대로 `hilevel + 1`을 표시한다 | 문 명령·도망 `bounced` 선례다. `+1`은 표시만 다르고 판정은 같다 |
+| 가·들어가 공격 대기: `nextAttackAt`·`now`·문구 함수를 world 계층 단계에 넘기고 문구는 핸들러가 `pleaseWaitMessage`로 만든다. 전투상태가 없으면 0이다 | world 계층은 ws를 import하지 않는다. 경계(`now === nextAttackAt`이면 통과)를 단위 테스트로 고정한다 |
+| 가·들어가 응답: 새 이벤트 없이 `world:move`와 같은 이벤트·presence(`mode: 'named'`)를 쓰고 낙상 본인 문구의 마침표 차이는 받아들인다 | 관찰 문구가 두 명령에서 같다. 이벤트를 늘리면 공유 파일을 함께 바꾼다 |
+| 가·들어가 경비 문구 이름: `guardGate`가 거부한 뒤 같은 탐색식으로 차단 몬스터 이름을 다시 찾는다 | `moveGates.ts`가 차단 몬스터 탐색을 export하지 않는다. "go 문구 = move 문구 + 마침표" property 테스트가 두 탐색이 같은 몬스터를 고름을 고정한다 |
+| `tryMove` 분리 시점: 분리 리팩터를 먼저 커밋해 기존 이동 테스트 무수정 통과로 동작 불변을 증명하고, 대기 단계·`go` 프로필은 그 다음 커밋에서 새 테스트로 고정한다 | 리팩터와 동작 추가가 한 변경이면 회귀 원인을 가를 수 없다 |
+| 가·들어가 범위: 추종자·적대 몬스터 추격·추적 기록·함정·`PDMINV`는 옮기지 않는다 | 방향 이동도 같은 범위를 뺐다. `go`만 넣으면 두 이동 명령이 갈라진다 |
+| `PROTOCOL_VERSION`: 54로 올린다(= 병합 기준 develop 값 + 1) | `world:go` variant를 모르는 구버전을 핸드셰이크에서 막는다. 나중에 병합되는 쪽이 develop 값 + 1로 다시 매기고 `version.ts`·`version.test.ts`·`index.test.ts`·`transport-protocol.md`·이 문서를 고친다 |

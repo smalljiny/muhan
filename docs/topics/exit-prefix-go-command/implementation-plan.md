@@ -329,11 +329,11 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 7: 입력란 `가`·`들어가` 해석
+### [x] Story 7: 입력란 `가`·`들어가` 해석
 - **Type**: tdd
 - **Goal**: `HANDLERS`에 `go` 행을 더하고 `interpretMovementCommand`의 `go` 갈래가 첫 인자를 `exit`·`exitOrdinal`로 싣게 하며, 와이어 밖 서수만 "그런 출구는 없습니다."로 로컬 거부한다(G3, D11, 스펙 §3.4).
 - **Tasks**:
-  - [ ] T7.1 — Write failing go interpretation table tests
+  - [x] T7.1 — Write failing go interpretation table tests
     - 새 `commandLine/interpretMovementCommand.go.test.ts`(< 300), 스펙 §3.4 표 전 행(`가`·`들어가` 각각 같은 결과):
       - `가`·`들어가` → `{type:'world:go'}`.
       - `문 가` → `{type:'world:go', exit:'문'}`. `문 2 들어가` → `{…, exit:'문', exitOrdinal:2}`. `2 문 가` → `{…, exit:'문'}`(`// command1.c:505-580` 동사 값은 버린다).
@@ -343,20 +343,21 @@ Story 순서의 근거:
       - `MOVEMENT_LOCAL_REJECT.goExitNotFound`가 `'그런 출구는 없습니다.'`이다.
     - 새 `commandLine/interpretCommandLine.go.test.ts`(< 200): `interpretCommandLine` 진입점에서 `승강기 가`·`문 2 들어가`가 위 명령이 되고, `동`·`나가`(move 동사)는 여전히 `world:move`다.
     - `interpretCommandLine.test.ts:87`의 `'사과 가'` 기대값을 `{kind:'command', command:{type:'world:go', exit:'사과'}}`로 바꾼다(허용 목록, 단언 1줄).
-  - [ ] T7.2 — Write failing fast-check property for go lines without bad_payload
+  - [x] T7.2 — Write failing fast-check property for go lines without bad_payload
     - 새 `commandLine/interpretCommandLine.go.property.test.ts`(< 200), `numRuns` 2000 이상: 임의 인자 조각(한글·숫자·음수·긴 단어·공백) + `가`/`들어가` 줄의 결과가 던지지 않고, 로컬 거부이거나 `command`이면 `clientCommandSchema.safeParse`가 성공하고 `type === 'world:go'`다(`interpretCommandLine.coreVerbs.property.test.ts` 선례).
-  - [ ] T7.3 — Implement the go branch and add the HANDLERS row
+  - [x] T7.3 — Implement the go branch and add the HANDLERS row
     - `interpretMovementCommand.ts`: `MovementHandler`에 `'go'`, `MOVEMENT_LOCAL_REJECT`에 `goExitNotFound`, `interpretGo(parsed)`(첫 인자 없으면 `{type:'world:go'}`, `toArgNameForm(first)`가 null이면 로컬 거부, 아니면 `target`→`exit`·`ordinal`→`exitOrdinal`), `switch`에 `case 'go'`. 머리 주석에 `가`·`들어가` 문단 2~3줄을 더한다. < 120.
     - `interpretCommandLine.ts`: `['move', …]` 행 바로 뒤 `['go', (parsed) => interpretMovementCommand('go', parsed)],` 1행(≤ B + 1, 머리 주석·import·말하기 줄 무변경).
 - **허용 목록**: `packages/client/src/commandLine/interpretCommandLine.test.ts`(`'사과 가'` 단언 1줄 교체 + passthrough 표의 `['문 가']` 행 1줄 삭제, D11 — 둘 다 `가` passthrough를 단언하던 옛 동작), `packages/client/src/commandLine/interpretCommandLine.property.test.ts`(허용 거부 문구 집합에 `MOVEMENT_LOCAL_REJECT` 추가 — `ITEM_VERBS`의 `가` 줄이 이제 서수 밖 로컬 거부를 낼 수 있다). 구현 중 발견해 보정했다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/commandLine`가 exit 0이다(기존 `interpretMovementCommand.test.ts`·`interpretCommandLine.move.test.ts`·`interpretCommandLine.coreVerbs.property.test.ts` 무수정 통과).
-  - [ ] `git diff -U0 "$BASE" -- packages/client/src/commandLine/interpretCommandLine.test.ts | grep -cE '^[-+][^-+]'`가 3이다(1줄 교체 + `['문 가']` 행 삭제).
-  - [ ] `grep -nE "^\s*\['go', " packages/client/src/commandLine/interpretCommandLine.ts`가 1줄을 출력하고, 그 줄 번호가 `['move', …]` 행 번호 + 1이다.
-  - [ ] property 테스트가 2000회 이상 돈다 — `grep -nE "numRuns: *[0-9]{4,}" packages/client/src/commandLine/interpretCommandLine.go.property.test.ts`가 exit 0이다.
-  - [ ] `interpretCommandLine.ts` ≤ B + 1, `interpretMovementCommand.ts` < 120.
-  - [ ] `pnpm --filter client exec tsc --noEmit`이 exit 0이다.
-  - [ ] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+  - [x] `pnpm --filter client exec vitest run src/commandLine`가 exit 0이다(기존 `interpretMovementCommand.test.ts`·`interpretCommandLine.move.test.ts`·`interpretCommandLine.coreVerbs.property.test.ts` 무수정 통과).
+  - [x] `git diff -U0 "$BASE" -- packages/client/src/commandLine/interpretCommandLine.test.ts | grep -cE '^[-+][^-+]'`가 3이다(1줄 교체 + `['문 가']` 행 삭제).
+  - [x] `grep -nE "^\s*\['go', " packages/client/src/commandLine/interpretCommandLine.ts`가 1줄을 출력하고, 그 줄 번호가 `['move', …]` 행 번호 + 1이다.
+  - [x] property 테스트가 2000회 이상 돈다 — `grep -nE "numRuns: *[0-9]{4,}" packages/client/src/commandLine/interpretCommandLine.go.property.test.ts`가 exit 0이다.
+  - [x] `interpretCommandLine.ts` ≤ B + 1, `interpretMovementCommand.ts` < 120.
+  - [x] `pnpm --filter client exec tsc --noEmit`이 exit 0이다.
+  - [x] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+- **Done**: 54fe2fdc537ad2ae1a0f6c8d4842c4315e96e7f1
 - **Commit**: `feat(client): 가·들어가 입력을 출구 접두·서수 이동으로 해석한다`
   ```
   <출구> 가·<출구> <서수> 들어가 입력의 첫 인자를 world:go의 출구 이름
