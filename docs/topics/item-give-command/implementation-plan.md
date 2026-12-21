@@ -237,23 +237,24 @@
   Refs #206
   ```
 
-### [ ] Story 7: 입력란 줘 해석
+### [x] Story 7: 입력란 줘 해석
 - **Type**: tdd
 - **Goal**: `HANDLERS`에 `give`를 더해 §3.4 표대로 로컬 거부하거나 `item:give`·`item:giveGold`를 만든다(SOV — 마지막 단어가 동사, 앞 두 인자만 사용).
 - **Tasks**:
-  - [ ] T7.1 — Write failing interpretGiveCommand table tests
+  - [x] T7.1 — Write failing interpretGiveCommand table tests
     - 새 `packages/client/src/commandLine/interpretGiveCommand.test.ts`: §3.4 표 전 행(`줘`·`사과 줘`, `0냥`·`-5냥`·`냥냥`, `MAX_SAFE_INTEGER` 초과, 금화·물건 서수 범위 밖, `100냥 경비병 2 줘`, `사과 2 철수 줘`), 32자 절단, 서수 1 생략, `모두 철수 줘` → `target:'모두'`, 셋째 인자 무시
-  - [ ] T7.2 — Implement interpretGiveCommand with GIVE_LOCAL_REJECT
+  - [x] T7.2 — Implement interpretGiveCommand with GIVE_LOCAL_REJECT
     - 새 `packages/client/src/commandLine/interpretGiveCommand.ts` < 120줄, `isMoneyWord`·`parseAtolAmount`·`toArgNameForm` 재사용(`toItemForm` 미사용)
-  - [ ] T7.3 — Add give row to HANDLERS after the drop row
+  - [x] T7.3 — Add give row to HANDLERS after the drop row
     - `interpretCommandLine.ts`: import는 `interpretEquipCommand` import 바로 뒤, `['give', interpretGiveCommand]`는 `['drop', …]` 행 바로 뒤
-  - [ ] T7.4 — Add property test for local reject or schema-valid command
+  - [x] T7.4 — Add property test for local reject or schema-valid command
     - 새 `packages/client/src/commandLine/interpretGiveCommand.property.test.ts`: 임의 인자 + `줘` 줄은 `GIVE_LOCAL_REJECT` 문구이거나 `clientCommandSchema.safeParse` 성공(서버 `bad_payload`를 부르는 형태 없음)
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client test -- interpretGiveCommand interpretCommandLine` 통과(기존 `interpretCommandLine*.test.ts`에 `줘` passthrough 단언이 없어 무수정 통과)
-  - [ ] `git diff "$MB" -- packages/client/src/commandLine/interpretCommandLine.ts | grep -cE '^-[^-]'` 출력 `0`, 파일 ≤ B+2
-  - [ ] `interpretGiveCommand.ts` < 120, 새 테스트 파일 각 < 400
-  - [ ] `git diff --exit-code "$MB" -- <FROZEN>` exit 0(`argForms.ts`·`tokenizeCommandLine.ts`·`interpretCommandLine.property.test.ts` 포함)
+  - [x] `pnpm --filter client test -- interpretGiveCommand interpretCommandLine` 통과(기존 `interpretCommandLine*.test.ts`에 `줘` passthrough 단언이 없어 무수정 통과)
+  - [x] `git diff "$MB" -- packages/client/src/commandLine/interpretCommandLine.ts | grep -cE '^-[^-]'` 출력 `0`, 파일 ≤ B+2
+  - [x] `interpretGiveCommand.ts` < 120, 새 테스트 파일 각 < 400
+  - [x] `git diff --exit-code "$MB" -- <FROZEN>` exit 0(`argForms.ts`·`tokenizeCommandLine.ts`·`interpretCommandLine.property.test.ts` 포함)
+- **Done**: 6a8d003f3d4899930d5be07645e5ceb5e8aabf1a
 - **Commit**: `feat(client): 입력란 줘를 물건·금화 주기 명령으로 해석한다`
   ```
   첫 인자의 냥 여부로 물건·금화를 가르고, 인자 부족·금액·서수 범위는

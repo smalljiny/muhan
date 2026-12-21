@@ -159,6 +159,7 @@ import { describeDoorEvent } from './describeDoorEvent'
 import { describeEquipEvent } from './describeEquipEvent'
 import { describeInfoEvent } from './describeInfoEvent'
 import { describeItemEvent } from './describeItemEvent'
+import { describeGiveEvent } from './describeGiveEvent'
 import { describeMailEvent } from './describeMailEvent'
 import { describeBoardEvent } from './describeBoardEvent'
 import { describeMerchantEvent } from './describeMerchantEvent'
@@ -243,6 +244,8 @@ export function describeEvent(
   if (itemUseText !== undefined) return itemUseText
   const itemText = describeItemEvent(event)
   if (itemText !== undefined) return itemText
+  const giveText = describeGiveEvent(event)
+  if (giveText !== undefined) return giveText
   const equipText = describeEquipEvent(event)
   if (equipText !== undefined) return equipText
   const doorText = describeDoorEvent(event)
