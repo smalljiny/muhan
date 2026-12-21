@@ -164,11 +164,11 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 3: 우편 저장소와 이름으로 캐릭터 찾기
+### [x] Story 3: 우편 저장소와 이름으로 캐릭터 찾기
 - **Type**: tdd
 - **Goal**: 새 `repo/mailRepository.ts`(`mails` 컬렉션 — 인덱스, 경계 스키마 검증 뒤 즉시 `insertOne`, 받는 사람별 정렬 조회·존재·개수·일괄 삭제)와 `CharacterRepository.findActiveByName`(OQ1 후보 정확 일치)을 실 MongoDB로 고정하고, 사용자 문자열이 필터 연산자로 해석되지 않음을 테스트로 묶는다(G1, D2·D3·D14, OQ1).
 - **Tasks**:
-  - [ ] T3.1 — Write failing mongodb-memory-server tests for MailRepository
+  - [x] T3.1 — Write failing mongodb-memory-server tests for MailRepository
     - 새 `repo/mailRepository.test.ts`(`mongoTestDb.testutil.ts`의 `createMongoTestDb`, `bankRepository.test.ts` 구성):
       - 인덱스: `init()` 두 번 호출이 성공하고 `listIndexes()`에 키 `{ recipientId: 1, sentAt: 1, _id: 1 }`가 정확히 하나 있다.
       - 즉시 쓰기: `insertLetter` 의 Promise가 풀린 직후 `db.collection('mails').findOne({ recipientId })`가 문서를 돌려주고 `schemaVersion`이 1, `_id`가 비지 않은 문자열이다(SaveEngine 없이 조립).
@@ -177,22 +177,23 @@ Story 순서의 근거:
       - `deleteAllForRecipient`: a만 지우고 b는 남는다, 0통에서도 throw하지 않는다.
       - 스키마 위반 거부(삽입 전 throw, 컬렉션 0건): `lines: []`, 41줄, 80바이트 줄, 줄에 `\u0007`, `senderName: ''`, `recipientId: ''`, 모르는 키.
       - operator 주입 없음: `listForRecipient({ $ne: null } as unknown as string)`·`hasLetters({ $gt: '' } as unknown as string)`·`countForRecipient({ $exists: true } as unknown as string)`가 reject되고, `deleteAllForRecipient({ $ne: null } as unknown as string)`가 reject된 뒤 두 받는 사람의 편지가 모두 남는다.
-  - [ ] T3.2 — Implement MailRepository with schema-checked immediate writes
+  - [x] T3.2 — Implement MailRepository with schema-checked immediate writes
     - 생성자 `(db: Db, newId: () => string = () => new ObjectId().toHexString())`. 파일 안 `mailLetterDocSchema = z.strictObject({ _id, schemaVersion: z.literal(1), recipientId, senderId, senderName(1~CHARACTER_NAME_MAX, 이름 금지 문자 거부), sentAt: z.date(), lines: z.array(mailLineSchema).min(1).max(MAIL_MAX_LINES) })`. 모든 메서드는 `recipientId`를 `z.string().min(1).parse`로 검증한 뒤 필터 `{ recipientId }`에만 쓴다. `listForRecipient`는 `.sort({ sentAt: 1, _id: 1 }).limit(MAILBOX_READ_LIMIT)`이고 각 문서를 스키마로 parse한다. 머리 주석에 원본 `POSTPATH/<이름>` 이어 쓰기 대체(D2), SaveEngine 밖 즉시 쓰기, 필터에 서버가 만든 값만 넣는다(`persistence.md` 제약)를 적는다.
-  - [ ] T3.3 — Write failing tests for CharacterRepository.findActiveByName
+  - [x] T3.3 — Write failing tests for CharacterRepository.findActiveByName
     - 새 `repo/characterRepository.findActiveByName.test.ts`(기존 `characterRepository.test.ts`는 바꾸지 않는다): 한글 이름 정확 일치 → `{ _id, name }`만 돌려준다(다른 필드 없음), 접두(`철`)는 `null`, 저장 `Kim`을 `kim`으로 찾음(첫 ASCII 대문자화, 원본 `up`), 저장 `kim`을 `kim`으로 찾음(OQ1 — 생성이 대소문자를 고치지 않는 포트), `Kim`·`kim` 둘 다 저장 시 `kim` → `Kim`(원본 규칙 우선), 저장 `KIM`은 `kim`으로 `null`(알려진 차이), `status: 'deleted'` → `null`, `status` 필드 없는 구버전 문서는 찾음, 주입 입력 `{ $ne: '' } as unknown as string` → reject.
-  - [ ] T3.4 — Add findActiveByName with first-letter capitalization candidates
+  - [x] T3.4 — Add findActiveByName with first-letter capitalization candidates
     - `findActiveByName(name: string): Promise<{ _id: string; name: string } | null>` — `z.string().min(1).parse(name)` 뒤 후보 `[upFirstAscii(lowerAscii(name)), name, lowerAscii(name)]`(중복 제거, 순서 = 우선순위)로 `find({ name: { $in: candidates }, status: { $ne: 'deleted' } }, { projection: { _id: 1, name: 1 } })`, 결과 중 우선순위가 가장 높은 후보와 같은 이름을 고른다. 기존 `{ name: 1 }` unique 인덱스를 그대로 쓴다(새 인덱스 없음). 문서 주석에 원본 `up(str[1][0])` + 파일 존재(`post.c:49-56`), OQ1 결정과 알려진 차이(첫 글자 밖 대문자가 든 이름)를 적는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test`가 exit 0이고 T3.1·T3.3의 새 케이스가 통과한다
-  - [ ] 주입 방지 — `grep -cE '\$ne: null|\$gt|\$exists' packages/server/src/repo/mailRepository.test.ts`가 3 이상이고 `grep -cE '\$ne' packages/server/src/repo/characterRepository.findActiveByName.test.ts`가 1 이상이다
-  - [ ] 읽기 한도 — `mailRepository.test.ts`에 40/41통 케이스가 있다(Story 보고서에 케이스 이름)
-  - [ ] 새 인덱스 없음 — `git diff -U0 "$BASE" -- packages/server/src/repo/characterRepository.ts | grep -nE 'createIndex'`가 exit 1이고 출력이 없다
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 줄 수 기준 `characterRepository.ts` ≤ B + 30, 새 파일은 각각 400줄 미만이다
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter server test`가 exit 0이고 T3.1·T3.3의 새 케이스가 통과한다
+  - [x] 주입 방지 — `grep -cE '\$ne: null|\$gt|\$exists' packages/server/src/repo/mailRepository.test.ts`가 3 이상이고 `grep -cE '\$ne' packages/server/src/repo/characterRepository.findActiveByName.test.ts`가 1 이상이다
+  - [x] 읽기 한도 — `mailRepository.test.ts`에 40/41통 케이스가 있다(Story 보고서에 케이스 이름)
+  - [x] 새 인덱스 없음 — `git diff -U0 "$BASE" -- packages/server/src/repo/characterRepository.ts | grep -nE 'createIndex'`가 exit 1이고 출력이 없다
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 줄 수 기준 `characterRepository.ts` ≤ B + 30, 새 파일은 각각 400줄 미만이다
+  - [x] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+- **Done**: f53d60dc3688a1d763256c46c4023e72fff9c53d
 - **Commit**: `feat(server): 우편 저장소와 이름으로 캐릭터 찾기를 더한다`
   ```
   편지 한 통을 mails 컬렉션 문서 하나로 검증 뒤 바로 넣고, 받는
