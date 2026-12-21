@@ -194,23 +194,23 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 3: 와이어 등록·프로토콜 번호·투명 해제 원인과 클라이언트 망라 표
+### [x] Story 3: 와이어 등록·프로토콜 번호·투명 해제 원인과 클라이언트 망라 표
 - **Type**: tdd
 - **Goal**: 명령·이벤트를 판별 union에 등록하고 `unveilCauseSchema`에 `'turnCooldown'`을 더하며 `PROTOCOL_VERSION`을 BASE_V + 1로 올리고, 컴파일러가 강제하는 클라이언트 표(`errorLifetime`·`combatLogFilter`·`UNVEIL_TEXT`) 행을 같은 커밋에 둔다(G2, D11·D15).
 - **Tasks**:
-  - [ ] T3.1 — Write failing union and unveil-cause tests
+  - [x] T3.1 — Write failing union and unveil-cause tests
     - 새 `packages/shared/src/protocol/turnCooldownSkillUnion.test.ts`(< 400): `clientCommandSchema`가 `skill:turnCooldown`을 파싱, `serverEventSchema`가 두 이벤트를 파싱, `world:unveiled{cause:'turnCooldown'}` 통과.
     - 새 `packages/client/src/components/describeEvent.unveiledTurnCooldown.test.ts`(< 400): `world:unveiled{cause:'turnCooldown'}` 본인 → "당신의 모습이 나타나기 시작합니다.", 관찰자 → "`<나>`의 모습이 보이기 시작합니다."(행 주석 `command7.c:1230-1237`·`magic3.c:195-202` 등 네 함수의 해제 줄, D11).
-  - [ ] T3.2 — Register the command, events, and unveil cause in the protocol unions
+  - [x] T3.2 — Register the command, events, and unveil cause in the protocol unions
     - `commands.ts`: line 14 import 줄 바로 뒤에 `import { turnCooldownSkillCommandSchema } from './skillCommands.js'`, union의 `meleeSkillCommandSchema,` 줄 바로 뒤에 `turnCooldownSkillCommandSchema,`.
     - `events.ts`: `skillEvents.meleeSkillObservedEventSchema,` 바로 뒤에 `skillEvents.turnCooldownSkillResultEventSchema,`·`skillEvents.turnCooldownSkillObservedEventSchema,`. `unveilCauseSchema`의 `'skill',` 줄 바로 뒤에 주석 1줄(대기 공유 기술 — "나타나기 시작합니다" 문구, turn-cooldown-skills D11) + `'turnCooldown',`.
-  - [ ] T3.3 — Bump PROTOCOL_VERSION to BASE_V + 1 with a header paragraph
+  - [x] T3.3 — Bump PROTOCOL_VERSION to BASE_V + 1 with a header paragraph
     - `version.ts`: 값 = BASE_V + 1, 머리 주석에 한 문단(직업 대기 공유 기술 와이어 추가, 판별 union variant·열거 확대로 구버전 거부, 번호는 merge-base develop + 1이고 develop이 앞서면 병합 뒤 재번호 — D15).
-  - [ ] T3.4 — Add client exhaustive-table rows for the new events and cause
+  - [x] T3.4 — Add client exhaustive-table rows for the new events and cause
     - `transport/errorLifetime.ts` `CLEARS_TRANSIENT_ERROR`: `'skill:meleeResult': true,` 바로 뒤 `'skill:turnCooldownResult': true,`, `'skill:meleeObserved': false,` 바로 뒤 `'skill:turnCooldownObserved': false,`(결과만 transient 해제, 스펙 §3.1).
     - `components/combatLogFilter.ts` `COMBAT_LOG_TYPES`: `'skill:meleeObserved': true,` 바로 뒤 두 행 `true`(둘 다 전투 로그). 머리 주석 나열이 필요하면 새 주석 줄 1개.
     - `components/describeEvent.ts` `UNVEIL_TEXT`: `skill` 항목 바로 뒤 `turnCooldown: { self: '당신의 모습이 나타나기 시작합니다.', room: (a) => \`${a}의 모습이 보이기 시작합니다.\` }`(4줄 이하).
-  - [ ] T3.5 — Update allow-listed exhaustive tests for the new version and types
+  - [x] T3.5 — Update allow-listed exhaustive tests for the new version and types
     - 허용 목록의 다섯 파일만 바꾼다(아래 Completion Criteria). `grep -rnE "toBe\($BASE_V\)" packages/shared/src/protocol`가 찾는 단언을 `BASE_V + 1`로 고친다.
 - **허용 목록(기존 테스트 수정)**:
   - `packages/shared/src/protocol/events.buff.test.ts` — `CAUSES`에 `'turnCooldown'`(unveil 원인 망라 7 → 8)
@@ -219,17 +219,18 @@ Story 순서의 근거:
   - `packages/client/src/transport/errorLifetime.test.ts` — 망라 목록에 두 이벤트 타입
   - `packages/client/src/components/combatLogFilter.test.ts` — `Record<ServerEvent['type'], boolean>` 기대표 두 행과 표본 이벤트 두 개
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared build` 뒤 `pnpm --filter shared test`·`pnpm --filter client test`가 exit 0이고 T3.1의 새 케이스가 통과한다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `grep -rnE "toBe\($BASE_V\)" packages/shared/src/protocol`가 exit 1이고 출력이 없다
-  - [ ] `grep -cE "'turnCooldown'" packages/shared/src/protocol/events.ts`가 1이다
-  - [ ] `grep -cE "turnCooldownSkill(Command|ResultEvent|ObservedEvent)Schema" packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts`의 합이 4(commands 2·events 2)이다
-  - [ ] 기존 테스트 파일 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 위 허용 목록 다섯 파일의 부분집합이고, Story 보고서에 `파일 | 바꾼 줄 수 | 사유` 표가 있다
-  - [ ] `pnpm --filter shared type-check`·`pnpm --filter server type-check`·`pnpm --filter client type-check`·`pnpm --filter shared lint`·`pnpm --filter client lint`가 exit 0이다
-  - [ ] 줄 수 — `commands.ts` ≤ B + 2, `events.ts` ≤ B + 4, `version.ts` ≤ B + 5, `describeEvent.ts` ≤ B + 4, `errorLifetime.ts` ≤ B + 3, `combatLogFilter.ts` ≤ B + 3, 새 파일 각각 400줄 미만
-  - [ ] 공통 지침의 공유 파일 항목 추가 검사가 0을 출력한다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
-  - [ ] 공통 지침의 D14 행위 불변 명령이 exit 0이다
+  - [x] `pnpm --filter shared build` 뒤 `pnpm --filter shared test`·`pnpm --filter client test`가 exit 0이고 T3.1의 새 케이스가 통과한다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `grep -rnE "toBe\($BASE_V\)" packages/shared/src/protocol`가 exit 1이고 출력이 없다
+  - [x] `grep -cE "'turnCooldown'" packages/shared/src/protocol/events.ts`가 1이다
+  - [x] `grep -cE "turnCooldownSkill(Command|ResultEvent|ObservedEvent)Schema" packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts`의 합이 4(commands 2·events 2)이다
+  - [x] 기존 테스트 파일 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 위 허용 목록 다섯 파일의 부분집합이고, Story 보고서에 `파일 | 바꾼 줄 수 | 사유` 표가 있다
+  - [x] `pnpm --filter shared type-check`·`pnpm --filter server type-check`·`pnpm --filter client type-check`·`pnpm --filter shared lint`·`pnpm --filter client lint`가 exit 0이다
+  - [x] 줄 수 — `commands.ts` ≤ B + 2, `events.ts` ≤ B + 4, `version.ts` ≤ B + 5, `describeEvent.ts` ≤ B + 4, `errorLifetime.ts` ≤ B + 3, `combatLogFilter.ts` ≤ B + 3, 새 파일 각각 400줄 미만
+  - [x] 공통 지침의 공유 파일 항목 추가 검사가 0을 출력한다
+  - [x] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] 공통 지침의 D14 행위 불변 명령이 exit 0이다
+- **Done**: 42d8723f9101f8a77e254a92e36dfaf041a77560
 - **Commit**: `feat(shared): 대기 공유 기술 와이어를 등록하고 프로토콜 번호를 올린다`
   ```
   skill:turnCooldown 명령과 결과·관찰 이벤트를 판별 union에 등록하고
