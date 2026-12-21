@@ -268,26 +268,27 @@ exit 1, 출력 없음이 통과다.
   Refs #206
   ```
 
-### [ ] Story 3: 서버 도움말 자원 로더
+### [x] Story 3: 서버 도움말 자원 로더
 - **Type**: tdd
 - **Goal**: `packages/server/src/help/helpCorpus.ts`가 `data/help/help.json`을 zod 경계 스키마로 검증해 읽고, 첫 요청 때 한 번 읽은 결과를 보관한다(D13).
 - **Tasks**:
-  - [ ] T3.1 — Write failing helpCorpus tests for the committed file and bad inputs
+  - [x] T3.1 — Write failing helpCorpus tests for the committed file and bad inputs
     - 커밋본이 경계 스키마를 통과하고 `welcome.length` 121·`Object.keys(commands).length` 145·`Object.keys(spellDocs).length` 53이다.
     - 임시 파일로: 파일 없음 → throw, JSON 문법 오류 → throw, 추가 최상위 키 → throw, 문서 키가 10진 숫자 문자열이 아님 → throw, 줄 수 `HELP_LINES_MAX` 초과·줄 길이 `HELP_LINE_LENGTH_MAX` 초과 → throw.
     - `defaultHelpCorpus()`를 두 번 부르면 같은 객체(`toBe`)다.
-  - [ ] T3.2 — Implement loadHelpCorpus with a strict zod boundary schema
+  - [x] T3.2 — Implement loadHelpCorpus with a strict zod boundary schema
     - 스키마: `generatedFrom`·`encoding` 문자열, `welcome`·`index`·`spells`·`policy` 줄 배열, `commands`·`spellDocs`는 `z.record(z.string().regex(/^[0-9]+$/), lines)`. 줄 배열 상한은 shared `HELP_LINES_MAX`·`HELP_LINE_LENGTH_MAX`를 import해 쓴다.
     - `loadHelpCorpus(path = DEFAULT_HELP_PATH)` — `readFileSync` + `JSON.parse` + `parse`. 기본 경로는 `worldLoader.ts` 선례대로 모듈 위치 기준 `resolve(HERE, '../../../../data/help/help.json')`(src·tsx 실행 모두 저장소 루트).
-  - [ ] T3.3 — Add lazily cached defaultHelpCorpus that caches only success
+  - [x] T3.3 — Add lazily cached defaultHelpCorpus that caches only success
     - 성공한 결과만 모듈 변수에 보관한다. 실패는 보관하지 않고 throw를 호출자에게 넘긴다(호출자가 `error{internal}`과 로그를 맡는다 — Story 5).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test -- src/help/helpCorpus.test.ts` exit 0, T3.1 단언이 모두 통과한다.
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint` exit 0.
-  - [ ] 새 파일 상한: `helpCorpus.ts` < 100, `helpCorpus.test.ts` < 150.
-  - [ ] `git diff "$MB" -- packages/server/src/help/helpCorpus.ts | grep -E '^\+[^+]' | grep -nE 'legacy/muhan|euc-kr'` exit 1, 출력 없음(런타임에 EUC-KR 원본을 읽지 않는다, D4). 새 파일은 아직 추적되지 않았으면 `git add -N packages/server/src/help/helpCorpus.ts` 뒤에 본다.
-  - [ ] P6 동결 검사 exit 0(`infoDeps.ts`·`liveWorldWiring.ts`·`commandRegistryDeps.ts`·`packages/server/src/index.ts` 불변 — 기동 경로 변경 없음, D13).
-  - [ ] P7 수정된 기존 테스트가 `index.test.ts`·`version.test.ts` 두 개뿐이다.
+  - [x] `pnpm --filter server test -- src/help/helpCorpus.test.ts` exit 0, T3.1 단언이 모두 통과한다.
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint` exit 0.
+  - [x] 새 파일 상한: `helpCorpus.ts` < 100, `helpCorpus.test.ts` < 150.
+  - [x] `git diff "$MB" -- packages/server/src/help/helpCorpus.ts | grep -E '^\+[^+]' | grep -nE 'legacy/muhan|euc-kr'` exit 1, 출력 없음(런타임에 EUC-KR 원본을 읽지 않는다, D4). 새 파일은 아직 추적되지 않았으면 `git add -N packages/server/src/help/helpCorpus.ts` 뒤에 본다.
+  - [x] P6 동결 검사 exit 0(`infoDeps.ts`·`liveWorldWiring.ts`·`commandRegistryDeps.ts`·`packages/server/src/index.ts` 불변 — 기동 경로 변경 없음, D13).
+  - [x] P7 수정된 기존 테스트가 `index.test.ts`·`version.test.ts` 두 개뿐이다.
+- **Done**: 5206fcb031f98a0d08fed87e69f0b505c0e087ee
 - **Commit**: `feat(server): 도움말 자원을 검증해 한 번만 읽는 로더를 더한다`
   ```
   data/help/help.json을 경계 스키마로 검증해 읽고, 첫 요청 때 읽은 결과를
