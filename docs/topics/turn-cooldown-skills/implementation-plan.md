@@ -415,35 +415,36 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 8: 클라이언트 결과 문구
+### [x] Story 8: 클라이언트 결과 문구
 - **Type**: tdd
 - **Goal**: `skill:turnCooldownResult`·`skill:turnCooldownObserved`가 스펙 §1.1.3 원문을 D16 표시 규칙(조사 병기·겹공백·오타 보존·줄바꿈 공백 하나)으로 그린다(G2, D16).
 - **Tasks**:
-  - [ ] T8.1 — Write failing text-table tests for magic_stop and poison_mon events
+  - [x] T8.1 — Write failing text-table tests for magic_stop and poison_mon events
     - 새 `components/describeTurnCooldownSkillEvent.test.ts`(< 400), 행마다 원본 줄, 기대값 리터럴. 본인·관찰자 × 갈래:
       - 혈도봉쇄 실패 본인 "당신은 적의 혈도를 재빨리 봉쇄했습니다. 그러나 적이 살짝 피해 빗나갔습니다.", 관찰자 "철수이(가) 적의 혈도를 재빨리 봉쇄했습니다. 그러나 해골이(가) 살짝 피했습니다."(`command7.c:1259-1264`).
       - 혈도봉쇄 `applied`(성공 줄만), `damaged`(성공 줄 + "해골의 급소를 짚어서 0의 피해를 입혔습니다." — 관찰자는 수치 포함).
       - 독살포 실패 관찰자 겹공백 "그러나  해골이(가) 살짝 피했습니다."(`:1365-1370`), 피해 줄 "해골을(를) 중독을  시켜서 N의  피해를 입혔습니다."(겹공백 두 곳, `:1382-1384`), 처치 본인 "당신은 해골을(를) 죽였습니다.", 관찰자 "철수이(가)    해골을(를)    죽였습니다."(공백 넷 보존, `%j` 인자는 T1.1 iconv 출력으로 확정).
-  - [ ] T8.2 — Write failing text-table tests for turn and absorb events
+  - [x] T8.2 — Write failing text-table tests for turn and absorb events
     - 새 `components/describeTurnCooldownSkillEvent.spell.test.ts`(< 400):
       - 방혼술 실패 본인 "…방혼술의 주문을 외쳤습니다.하지만 …"(원문 줄 끝 공백 + `\n`은 공백 하나, D16), 소멸 본인 "빙글비글" 오타·관찰자 "빙글빙글"·"혼을소멸시켜" 보존, 피해 본인 "N만큼의 타격을 입혔습니다"(마침표 없음 보존)·관찰자 수치 없음, 처치 관찰자 빈 줄 버림.
       - 흡성대법 실패·성공·반동("윽! 악령의 사악한 기운이 당신에게 흘러듭니다." 본인만, 관찰자는 성공 줄만)·처치("모든기" 보존, 관찰자 `' <대상>'` 앞 공백과 `<나> 의` 보존).
       - 관찰자 `damage`는 방혼술·흡성대법 문구에 그리지 않는다(`damage: 999`를 넣어도 문자열에 999가 없다).
       - `describeSkillEvent`가 두 이벤트를 이 모듈로 위임한다(타입 2개 각 1케이스).
-  - [ ] T8.3 — Implement describeTurnCooldownSkillEvent with per-skill text tables
+  - [x] T8.3 — Implement describeTurnCooldownSkillEvent with per-skill text tables
     - 새 `components/describeTurnCooldownSkillEvent.ts`(< 250): `Record<TurnCooldownSkill, …>` 문구 표(본인·관찰자 × 갈래 줄 배열), 한 이벤트 = 한 행(갈래 줄을 원본 출력 순서대로 공백 하나로 잇는다: 성공 → 급소/피해 → 처치). 머리 주석에 D16 규칙.
-  - [ ] T8.4 — Delegate the two turn-cooldown events in describeSkillEvent
+  - [x] T8.4 — Delegate the two turn-cooldown events in describeSkillEvent
     - `describeSkillEvent.ts`: import 1줄, `case 'skill:meleeObserved':` 블록 뒤에 `case 'skill:turnCooldownResult':`·`case 'skill:turnCooldownObserved':`·`return describeTurnCooldownSkillEvent(event)`.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client test`가 exit 0이고 T8.1·T8.2의 새 케이스가 통과한다
-  - [ ] 전체 표 — 기술 × 허용 갈래 × 본인/관찰자 조합(스펙 §3.2 허용 표 12칸 × 2, 처치 변형 포함)이 두 테스트 파일에 모두 있다(Story 보고서에 조합 표)
-  - [ ] 원본 줄 표 — 두 테스트 파일의 `grep -cE "(command7|magic3)\.c:[0-9]+"` 합이 20 이상이다
-  - [ ] 보존 확인 — `grep -cE "빙글비글|혼을소멸|모든기" packages/client/src/components/describeTurnCooldownSkillEvent.spell.test.ts`가 3 이상이다
-  - [ ] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
-  - [ ] 줄 수 — `describeSkillEvent.ts` ≤ B + 5, `describeTurnCooldownSkillEvent.ts` < 250, 새 테스트 각각 400줄 미만
-  - [ ] 공통 지침의 공유 파일 항목 추가 검사가 0을 출력한다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter client test`가 exit 0이고 T8.1·T8.2의 새 케이스가 통과한다
+  - [x] 전체 표 — 기술 × 허용 갈래 × 본인/관찰자 조합(스펙 §3.2 허용 표 12칸 × 2, 처치 변형 포함)이 두 테스트 파일에 모두 있다(Story 보고서에 조합 표)
+  - [x] 원본 줄 표 — 두 테스트 파일의 `grep -cE "(command7|magic3)\.c:[0-9]+"` 합이 20 이상이다
+  - [x] 보존 확인 — `grep -cE "빙글비글|혼을소멸|모든기" packages/client/src/components/describeTurnCooldownSkillEvent.spell.test.ts`가 3 이상이다
+  - [x] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
+  - [x] 줄 수 — `describeSkillEvent.ts` ≤ B + 5, `describeTurnCooldownSkillEvent.ts` < 250, 새 테스트 각각 400줄 미만
+  - [x] 공통 지침의 공유 파일 항목 추가 검사가 0을 출력한다
+  - [x] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+- **Done**: d4c7bd92c43ede9d0c8ce2913bedcf5b13107ab8
 - **Commit**: `feat(client): 대기 공유 기술 결과를 원문 문구로 그린다`
   ```
   혈도봉쇄·독살포·방혼술·흡성대법의 본인 결과와 관찰자 이벤트를 원본 문구
