@@ -179,26 +179,27 @@
   Refs #206
   ```
 
-### [ ] Story 5: 라우터 등록과 핸들러 보존 property
+### [x] Story 5: 라우터 등록과 핸들러 보존 property
 - **Type**: tdd
 - **Goal**: `give` 묶음이 있을 때만 두 명령을 라우터에 등록하고, 임의 입력에서 물건·금화 총량 보존과 `bad_payload` 부재를 property로 고정한다.
 - **Tasks**:
-  - [ ] T5.1 — Write failing router registration test for give commands
+  - [x] T5.1 — Write failing router registration test for give commands
     - 새 `packages/server/src/ws/router.give.test.ts`: `give` 있을 때 `item:give`·`item:giveGold` 등록, 없으면 미등록
-  - [ ] T5.2 — Register give handlers in router.ts and commandRegistryDeps.ts
+  - [x] T5.2 — Register give handlers in router.ts and commandRegistryDeps.ts
     - `router.ts`: import는 `createUseHandler` import 줄 바로 뒤, 필드는 `merchant?` 필드 바로 뒤 `give?`, 등록은 `item:merchant` 등록 블록 바로 뒤 새 `if (deps?.give …)` 블록
     - `commandRegistryDeps.ts`: import는 `assembleDoorDeps` import 바로 뒤, 조립은 `door: assembleDoorDeps(…)` 줄 바로 뒤 1줄
-  - [ ] T5.3 — Add handler conservation property tests with fast-check
+  - [x] T5.3 — Add handler conservation property tests with fast-check
     - 새 `packages/server/src/ws/handlers/give.property.test.ts`(`itemArbitraries.testutil.ts` 재사용)
     - 성공: 두 엔트리 물건 `_id` 합집합 불변, 옮긴 물건만 owner 변경; 금화 합(주는 사람 + 받는 쪽, 몬스터 포함) 불변
     - 거부: 두 엔트리가 참조까지 그대로
     - `clientCommandSchema`를 통과하는 임의 `item:give`·`item:giveGold`에 대해 응답에 `error{bad_payload}`가 없다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test -- router.give give.property` 통과
-  - [ ] `git diff "$MB" -- packages/server/src/ws/router.ts packages/server/src/ws/commandRegistryDeps.ts | grep -cE '^-[^-]'` 출력 `0`
-  - [ ] `router.ts` ≤ B+10, `commandRegistryDeps.ts` ≤ B+2, 새 테스트 파일 각 < 400
-  - [ ] `git diff --exit-code "$MB" -- <FROZEN>` exit 0
-  - [ ] `pnpm turbo run type-check` 통과
+  - [x] `pnpm --filter server test -- router.give give.property` 통과
+  - [x] `git diff "$MB" -- packages/server/src/ws/router.ts packages/server/src/ws/commandRegistryDeps.ts | grep -cE '^-[^-]'` 출력 `0`
+  - [x] `router.ts` ≤ B+10, `commandRegistryDeps.ts` ≤ B+2, 새 테스트 파일 각 < 400
+  - [x] `git diff --exit-code "$MB" -- <FROZEN>` exit 0
+  - [x] `pnpm turbo run type-check` 통과
+- **Done**: 59ecc0613257678e254184d2c59cd850547c906d
 - **Commit**: `feat(server): 줘 명령 두 개를 라우터에 등록한다`
   ```
   명령 등록 deps에 줘 묶음을 조립해 넣고, 묶음이 있을 때만 두 핸들러를
