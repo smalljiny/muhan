@@ -17,6 +17,7 @@ import {
 import { interpretCoreVerbCommand } from './interpretCoreVerbCommand.js'
 import { interpretDoorCommand } from './interpretDoorCommand.js'
 import { interpretEquipCommand } from './interpretEquipCommand.js'
+import { interpretGiveCommand } from './interpretGiveCommand.js'
 import { interpretInfoCommand } from './interpretInfoCommand.js'
 import { interpretItemCommand } from './interpretItemCommand.js'
 import { interpretItemUseCommand } from './interpretItemUseCommand.js'
@@ -40,6 +41,7 @@ type CommandLineHandler = (parsed: ParsedCommandLine) => CommandLineInterpretati
 const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, CommandLineHandler>([
   ['get', (parsed) => interpretItemCommand('get', parsed)],
   ['drop', (parsed) => interpretItemCommand('drop', parsed)],
+  ['give', interpretGiveCommand],
   ['wear', (parsed) => interpretEquipCommand('wear', parsed)],
   ['remove_obj', (parsed) => interpretEquipCommand('remove_obj', parsed)],
   ['ready', (parsed) => interpretEquipCommand('ready', parsed)],

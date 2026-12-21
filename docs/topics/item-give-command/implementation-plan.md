@@ -210,23 +210,24 @@
   Refs #206
   ```
 
-### [ ] Story 6: 줘 실소켓 통합 테스트
+### [x] Story 6: 줘 실소켓 통합 테스트
 - **Type**: tdd
 - **Goal**: 실소켓으로 세 수신자 이벤트, 저장 flush 뒤 objects owner와 금화 합, 무게 초과 거부를 확인한다.
 - **Tasks**:
-  - [ ] T6.1 — Add giveLiveWorld integration test with three sockets
+  - [x] T6.1 — Add giveLiveWorld integration test with three sockets
     - 새 `packages/server/src/ws/giveLiveWorld.integration.test.ts` < 350줄(`bankLiveWorld.integration.test.ts`·`getLiveWorld.save.integration.test.ts` 모양)
     - 같은 방 X(주는 사람)·Y(받는 사람)·Z(관찰자) 소켓
-  - [ ] T6.2 — Assert object give events, saved owner and reconnect snapshot
+  - [x] T6.2 — Assert object give events, saved owner and reconnect snapshot
     - `item:give{target:'사과', recipient:'Y'}` → X `inventory:removed`·`item:given`, Y `inventory:added`·`item:received`, Z `item:giveObserved`; flush 뒤 objects 문서 owner = Y; Y 재접속 `inventory:snapshot`에 실림
-  - [ ] T6.3 — Assert gold give stats and saved gold sum invariance
+  - [x] T6.3 — Assert gold give stats and saved gold sum invariance
     - `item:giveGold{amount:100, recipient:'Y'}` → X·Y `character:stats`, flush 뒤 두 캐릭터 문서 금화 합 불변
-  - [ ] T6.4 — Assert overweight recipient rejection with correlationId
+  - [x] T6.4 — Assert overweight recipient rejection with correlationId
     - `error{rule_rejected, 'Y은(는) 더이상 가질 수 없습니다.', correlationId}`
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test -- giveLiveWorld.integration` 통과
-  - [ ] `giveLiveWorld.integration.test.ts` < 350(`wc -l`)
-  - [ ] `git diff --exit-code "$MB" -- <FROZEN>` exit 0
+  - [x] `pnpm --filter server test -- giveLiveWorld.integration` 통과
+  - [x] `giveLiveWorld.integration.test.ts` < 350(`wc -l`)
+  - [x] `git diff --exit-code "$MB" -- <FROZEN>` exit 0
+- **Done**: dfade9d91e8cd75a49ad5729c6e38fde2293158f
 - **Commit**: `test(server): 줘 실소켓 통합 테스트를 더한다`
   ```
   같은 방 세 소켓으로 물건·금화 주기의 수신자별 이벤트, 저장 뒤 owner와
