@@ -298,29 +298,30 @@ while read -r f b lim; do n=$(wc -l < "$f" | tr -d ' '); [ "$n" -le $((b + lim))
   Refs #206
   ```
 
-### [ ] Story 4: 이동·가·도망의 흔적 기록
+### [x] Story 4: 이동·가·도망의 흔적 기록
 - **Type**: tdd
 - **Goal**: `moveThroughExit`의 은신 단계 뒤·목적지 게이트 앞과 `runFlee`의 은신 해제 뒤·도착 판정 앞에서 출발 방에 나간 출구 이름을 기록한다.
 - **Tasks**:
-  - [ ] T4.1 — Write failing track-recording tests for moveThroughExit
+  - [x] T4.1 — Write failing track-recording tests for moveThroughExit
     - 새 `packages/server/src/world/tryMove.track.test.ts`: 통과 시 출발 방 `track`이 출구 이름, 도착 방은 그대로. 목적지 레벨 거부여도 기록(command2.c:495-496). 출발 측 거부(잠김)·낙상 멈춤·공격 대기 거부는 기록 안 함. RPTRAK 출발 방은 바뀌지 않음. `go` 프로필(command6.c:239-240)로 통과 1건.
-  - [ ] T4.2 — Write failing track-recording tests for runFlee
+  - [x] T4.2 — Write failing track-recording tests for runFlee
     - 새 `packages/server/src/ws/handlers/flee.track.test.ts`: `fled`·`bounced`(command7.c:102-103, :115-120)는 기록, `failed`·`not-fighting`은 기록 안 함, RPTRAK 출발 방은 그대로.
-  - [ ] T4.3 — Call recordTrack in moveThroughExit before destination gates
+  - [x] T4.3 — Call recordTrack in moveThroughExit before destination gates
     - `tryMove.ts`: `import { recordTrack } from './searchTrack.js'` 새 줄 1개, `const stealth = runStealthStep(deps, actor)` 뒤·`profile.evaluateDestination` 앞에 주석 1줄 + `recordTrack(sourceRoom, exit.name)` 1줄. 기존 줄(단계 설명 주석 포함)은 바꾸지 않는다.
-  - [ ] T4.4 — Call recordTrack in runFlee after stealth release
+  - [x] T4.4 — Call recordTrack in runFlee after stealth release
     - `handlers/flee.ts`: import 1줄, `const current = (deps.releaseStealth(characterId) ?? live).character` 뒤·`checkFleeArrival` 앞에 `recordTrack(sourceRoom, exit.name)`. `:236` 주석의 "방 추적(RPTRAK)은 기록하지 않는다(D8)"를 기록 지점 설명으로 1줄 교체.
-  - [ ] T4.5 — Update stale no-track comments in world/flee.ts and go.ts
+  - [x] T4.5 — Update stale no-track comments in world/flee.ts and go.ts
     - `world/flee.ts:37`: D8 문장을 "기록 위치는 `ws/handlers/flee.ts`"로 1줄 교체(로직 무변경).
     - `handlers/go.ts:32`: "이식하지 않는 단계" 목록에서 추적 기록 항목만 뺀다(같은 줄 교체, 줄 수 B+0).
 - **Completion Criteria**:
-  - [ ] 새 테스트 2개를 구현 전에 실행해 실패를 확인했고, 구현 뒤 `pnpm --filter server test -- tryMove flee go move` 통과
-  - [ ] 기존 이동·가·도망 테스트 수정 0: `git diff --exit-code "$MB" -- 'packages/server/src/world/tryMove*.test.ts' ':(exclude)packages/server/src/world/tryMove.track.test.ts' 'packages/server/src/world/flee*.test.ts' 'packages/server/src/world/goGates*.test.ts' 'packages/server/src/ws/handlers/flee*.test.ts' ':(exclude)packages/server/src/ws/handlers/flee.track.test.ts' 'packages/server/src/ws/handlers/go*.test.ts' 'packages/server/src/ws/handlers/move*.test.ts'` exit 0, 그리고 이 테스트들이 통과한다(move 동작 불변)
-  - [ ] `tryMove.ts`에서 `recordTrack(` 줄이 `runStealthStep(` 줄보다 뒤, `evaluateDestination(` 줄보다 앞이다(`grep -nE 'runStealthStep\(deps|recordTrack\(|profile\.evaluateDestination\(' packages/server/src/world/tryMove.ts`의 줄 번호 순서)
-  - [ ] `handlers/flee.ts`에서 `recordTrack(` 줄이 `deps.releaseStealth(` 줄보다 뒤, `checkFleeArrival(` 호출 줄보다 앞이다(같은 방식)
-  - [ ] `relocateOccupant` 본체에 `recordTrack`이 없다: `grep -rnE 'recordTrack' packages/server/src --include='*.ts'`의 비테스트 결과가 `searchTrack.ts`·`tryMove.ts`·`handlers/flee.ts`뿐이다
-  - [ ] P3 add-only 검사: `tryMove.ts` `0`. `world/flee.ts`·`handlers/flee.ts`·`go.ts`의 삭제 줄은 P4의 각 1줄뿐이다(`git diff "$MB" -- <파일> | grep -cE '^-[^-]'` 출력 `1`)
-  - [ ] `pnpm turbo run build type-check lint test` 통과. P6 exit 0, P7 출력 없음
+  - [x] 새 테스트 2개를 구현 전에 실행해 실패를 확인했고, 구현 뒤 `pnpm --filter server test -- tryMove flee go move` 통과
+  - [x] 기존 이동·가·도망 테스트 수정 0: `git diff --exit-code "$MB" -- 'packages/server/src/world/tryMove*.test.ts' ':(exclude)packages/server/src/world/tryMove.track.test.ts' 'packages/server/src/world/flee*.test.ts' 'packages/server/src/world/goGates*.test.ts' 'packages/server/src/ws/handlers/flee*.test.ts' ':(exclude)packages/server/src/ws/handlers/flee.track.test.ts' 'packages/server/src/ws/handlers/go*.test.ts' 'packages/server/src/ws/handlers/move*.test.ts'` exit 0, 그리고 이 테스트들이 통과한다(move 동작 불변)
+  - [x] `tryMove.ts`에서 `recordTrack(` 줄이 `runStealthStep(` 줄보다 뒤, `evaluateDestination(` 줄보다 앞이다(`grep -nE 'runStealthStep\(deps|recordTrack\(|profile\.evaluateDestination\(' packages/server/src/world/tryMove.ts`의 줄 번호 순서)
+  - [x] `handlers/flee.ts`에서 `recordTrack(` 줄이 `deps.releaseStealth(` 줄보다 뒤, `checkFleeArrival(` 호출 줄보다 앞이다(같은 방식)
+  - [x] `relocateOccupant` 본체에 `recordTrack`이 없다: `grep -rnE 'recordTrack' packages/server/src --include='*.ts'`의 비테스트 결과가 `searchTrack.ts`·`tryMove.ts`·`handlers/flee.ts`뿐이다
+  - [x] P3 add-only 검사: `tryMove.ts` `0`. `world/flee.ts`·`handlers/flee.ts`·`go.ts`의 삭제 줄은 P4의 각 1줄뿐이다(`git diff "$MB" -- <파일> | grep -cE '^-[^-]'` 출력 `1`)
+  - [x] `pnpm turbo run build type-check lint test` 통과. P6 exit 0, P7 출력 없음
+- **Done**: 0de39beae99f4bf1cc8eb4620c0a3b0686d24778
 - **Commit**: `feat(server): 이동·가·도망이 출발 방에 흔적을 남기게 한다`
   ```
   방향·이름 이동과 가는 은신 단계 뒤 목적지 게이트 앞에서, 도망은
