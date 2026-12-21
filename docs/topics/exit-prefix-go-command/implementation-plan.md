@@ -253,11 +253,11 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 5: `world:go` 명령 핸들러
+### [x] Story 5: `world:go` 명령 핸들러
 - **Type**: tdd
 - **Goal**: 새 `ws/handlers/go.ts` `createGoHandler(deps: MoveHandlerDeps)`가 사전 단계(인자 없음 → 출구 해석 → 전투상태 격리)를 원본 순서로 처리하고 `moveThroughExit`에 `go` 프로필을 넘기며, 응답 조립은 `move.ts`에서 export한 함수를 그대로 쓴다(G1, D4·D9·D10·D12, 스펙 §3.3).
 - **Tasks**:
-  - [ ] T5.1 — Write failing handler tests for exit resolution and pre-steps
+  - [x] T5.1 — Write failing handler tests for exit resolution and pre-steps
     - 새 `ws/handlers/go.test.ts`(< 400), 기존 move 테스트 헬퍼·testutil은 import만:
       - `exit` 없음 → `error{rule_rejected, '어디로 가고 싶으세요?', correlationId: id}`(`// command6.c:94-97`), 상태 변화 없음.
       - 접두: `무` → `문`. 앞선 긴 이름 우선: 방 782 모양 출구(`남서`·`북동`·`남`)에서 `남` → `남서`(`// room.c:749`).
@@ -266,7 +266,7 @@ Story 순서의 근거:
       - 일치 없음·출발 방 없음 → `'그런 출구는 없습니다.'`(`// command6.c:99-105`).
       - 단계 순서: 출구 없음이 침묵보다 앞(PSILNC 이동자 + 없는 출구 → `exitNotFound`, `// command6.c:99` → `:107`).
       - 라이브 엔트리 없음 → `error{internal}`. 전투상태 없음 + 해석한 출구가 등반 판정 출구 → `error{internal}`, 그 밖의 출구는 진행.
-  - [ ] T5.2 — Write failing handler tests for response order, fall, and wait
+  - [x] T5.2 — Write failing handler tests for response order, fall, and wait
     - 새 `ws/handlers/go.response.test.ts`(< 400):
       - 성공 → `world:room`(도착 방, `projectRoomView`), 라이브 `currentRoom` 갱신 → 도착 `trapPrepare` 해제 → 마킹 1회 순서.
       - 공격 대기: 전투상태 `nextAttackAt = now + 3` → `error{rule_rejected, pleaseWaitMessage(3)}`(`'3초동안 기다리세요.'` 리터럴, `// command6.c:204-210`), `nextAttackAt = now` → 통과.
@@ -274,18 +274,19 @@ Story 순서의 근거:
       - 은신 굴림 실패 → `world:stealthFailed`가 `world:room`·`error`보다 먼저.
       - `go` 문구: 잠긴 출구 `'그 출구는 잠겨 있습니다.'`, XNAKED + XFEMAL에서 `'뭘 가지고는 들어갈 수 없습니다.'`.
       - 관찰자 `world:presence`의 `direction`이 출구 전체 이름(`문짝`)이다.
-  - [ ] T5.3 — Export move.ts response helpers narrowed to commandId
+  - [x] T5.3 — Export move.ts response helpers narrowed to commandId
     - `move.ts`: `buildMoveActor`·`moveResponse`·`notifyFallDeath`를 export하고, `moveResponse` ctx의 `command`를 `commandId: string | undefined`로 좁힌다(`createMoveHandler`는 `command.id`를 넘긴다). `isolateMissingCombatState`·`requiresClimbRoll`은 `move` 전용으로 둔다. 동작 불변, ≤ B + 10.
-  - [ ] T5.4 — Implement createGoHandler in ws/handlers/go.ts
+  - [x] T5.4 — Implement createGoHandler in ws/handlers/go.ts
     - 새 `ws/handlers/go.ts`(< 250). 사전 단계는 스펙 §3.3 1~6. `findExit(출발 방, exit, exitOrdinal ?? 1, flags)`. 이동자는 `buildMoveActor`, 프로필은 `createGoMoveProfile({ now, nextAttackAt: state?.nextAttackAt ?? 0, message: pleaseWaitMessage })`(`ws/castGates.ts`는 import만), `moveThroughExit(deps.tryMoveDeps, moveActor, sourceRoom, exit, profile)`. 사망이면 `notifyFallDeath`, 아니면 `moveResponse(deps, { commandId: command.id, … })`.
     - 머리말에 원본 위치·사전 단계 순서·이식하지 않는 단계(추종자·몬스터 추격·추적·함정·`PDMINV`, D1)를 적는다.
 - **허용 목록**: 없음.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/go src/ws/handlers/move src/world/tryMove`가 exit 0이다(기존 `move*.test.ts` 무수정 통과).
-  - [ ] `grep -cE "// (command6|room)\.c:[0-9]" packages/server/src/ws/handlers/go.test.ts packages/server/src/ws/handlers/go.response.test.ts`의 합이 8 이상이다.
-  - [ ] `move.ts` ≤ B + 10, `go.ts` < 250.
-  - [ ] `pnpm --filter server exec tsc --noEmit`이 exit 0이다.
-  - [ ] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/go src/ws/handlers/move src/world/tryMove`가 exit 0이다(기존 `move*.test.ts` 무수정 통과).
+  - [x] `grep -cE "// (command6|room)\.c:[0-9]" packages/server/src/ws/handlers/go.test.ts packages/server/src/ws/handlers/go.response.test.ts`의 합이 8 이상이다.
+  - [x] `move.ts` ≤ B + 10, `go.ts` < 250.
+  - [x] `pnpm --filter server exec tsc --noEmit`이 exit 0이다.
+  - [x] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+- **Done**: a53931e1207013b581b9354967ba79e2849d91d2
 - **Commit**: `feat(server): 출구 접두·서수로 이동하는 world:go 핸들러를 더한다`
   ```
   인자 없음, 출구 접두·서수 해석(투명 출구는 투명 감지가 있을 때만),
