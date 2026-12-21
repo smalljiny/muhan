@@ -547,6 +547,7 @@ describe('createMarkCharacterDirty', () => {
       const EXPECTED_KEYS = [
         '_id',
         'accountId',
+        'aliases',
         'alignment',
         'buffs',
         'chaos',

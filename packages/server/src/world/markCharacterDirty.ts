@@ -45,6 +45,8 @@ import { characterPatchSchema } from '../repo/characterSchemas.js'
  *    spread로 충분하다). 키 부재(undefined)와 값이 undefined인 엔트리는 키를 만들지 않는다.
  *  - 경계 객체 필드 `trapPrepare`(`{active, readyAt}`): `upDmg`와 같이 값이 객체일 때만 `{ ...value }` 새
  *    참조로 복사한다(원소가 boolean·number라 1단 spread로 충분하다). `null`은 rest spread가 그대로 싣는다.
+ *  - 줄임말 배열 필드 `aliases`(`{name, body}[]`): 값이 있으면 배열 + **각 엔트리 객체**를 새 참조로
+ *    복사한다(엔트리 원소가 string이라 1단 spread로 충분하다). 키 부재는 키를 만들지 않는다.
  *  - `deletedAt`(Date)은 **참조를 그대로 둔다** — soft-delete 시각이라 라이브 경로가 in-place로
  *    변이하지 않고(삭제 시 새 Date를 대입한다) 매 flush마다 Date를 재생성할 이유가 없다.
  *
@@ -199,6 +201,9 @@ function snapshotCharacter(character: Character): CharacterSnapshot {
   }
   // 경계 — undefined는 키를 만들지 않고 null은 rest spread가 이미 실었다.
   if (character.trapPrepare != null) snapshot.trapPrepare = { ...character.trapPrepare }
+  // 줄임말 — 배열 + 각 엔트리 새 참조. undefined는 키를 만들지 않는다.
+  if (character.aliases !== undefined)
+    snapshot.aliases = character.aliases.map((entry) => ({ ...entry }))
   return snapshot
 }
 

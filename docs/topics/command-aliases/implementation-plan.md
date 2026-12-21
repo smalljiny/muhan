@@ -119,29 +119,30 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 2: 줄임말 명령·이벤트 와이어 등록과 프로토콜 번호
+### [x] Story 2: 줄임말 명령·이벤트 와이어 등록과 프로토콜 번호
 - **Type**: tdd
 - **Goal**: `clientCommandSchema`에 `alias:list`·`alias:define`·`alias:delete`를, `serverEventSchema`에 `alias:table`을 등록하고 `PROTOCOL_VERSION`을 `BASE_V + 1`로 올리며, 컴파일러가 강제하는 클라이언트 망라 표에 행을 더한다(D4·D5).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for alias commands and events in the unions
+  - [x] T2.1 — Write failing tests for alias commands and events in the unions
     - 새 `protocol/aliasWire.test.ts`: `clientCommandSchema`가 세 명령을 통과시키고 `alias:define{name:'abcdefghijklmno'}`(15바이트)·`alias:list{}`를 거부한다. `serverEventSchema`가 `alias:table` 네 `reason`을 통과시키고 모르는 `reason`을 거부한다.
     - 허용 목록(사유: 프로토콜 번호 bump): `protocol/version.test.ts`의 제목 문자열과 단언, `protocol/index.test.ts`의 버전 단언을 `BASE_V + 1`로. `grep -rnE "toBe\($BASE_V\)" packages/shared/src/protocol`가 찾는 다른 버전 단언이 있으면 같은 사유로 허용 목록에 더하고 보고서에 적는다.
-  - [ ] T2.2 — Register alias schemas in the command and event unions
+  - [x] T2.2 — Register alias schemas in the command and event unions
     - `commands.ts`: `import * as aliasCommands from './aliasCommands.js'` 한 줄. union의 `saveCommandSchema,` 줄 바로 뒤에 `// 줄임말 목록·설정·삭제 명령(command-aliases D4) — 규칙은 aliasCommands.ts 머리말이 담당한다.` 주석 한 줄과 `aliasCommands.aliasListCommandSchema,`·`aliasCommands.aliasDefineCommandSchema,`·`aliasCommands.aliasDeleteCommandSchema,` 세 줄.
     - `events.ts`: `import * as aliasEvents from './aliasEvents.js'` 한 줄(`skillEvents` import 바로 뒤). union의 `accountEvents.characterSavedEventSchema,` 줄 바로 뒤에 주석 한 줄과 `aliasEvents.aliasTableEventSchema,` 한 줄.
     - `version.ts`: `PROTOCOL_VERSION`을 `BASE_V + 1`로, 머리 주석에 이 토픽 항목(줄임말 명령 3종·`alias:table`, 병합 직전 develop + 1 재번호 규칙 D5) 한 문단.
-  - [ ] T2.3 — Classify alias:table in the client event tables and their tests
+  - [x] T2.3 — Classify alias:table in the client event tables and their tests
     - `transport/errorLifetime.ts`: `'character:options': true,` 줄 바로 뒤에 `// 줄임말 표 — 본인 요청(목록·설정·삭제·동기화)의 성공.` 주석과 `'alias:table': true,`. `components/combatLogFilter.ts`: `'character:options': false,` 줄 바로 뒤에 `'alias:table': false,`.
     - 허용 목록(사유: `Record<ServerEvent['type'], …>` 망라 표 — 이벤트 타입 추가): `transport/errorLifetime.test.ts`의 해제 이벤트 목록에 `'alias:table'` 한 줄, `components/combatLogFilter.test.ts`의 `EXPECTED` 표 한 줄과 표본 이벤트 표 한 항목(`{ type: 'alias:table', reason: 'list', entries: [] }`).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared test`·`pnpm --filter client test`·`pnpm --filter server test`가 exit 0이고 T2.1의 새 케이스가 통과한다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `grep -cE "aliasCommands\.alias(List|Define|Delete)CommandSchema" packages/shared/src/protocol/commands.ts`가 3이고, `grep -cE "aliasEvents\.aliasTableEventSchema" packages/shared/src/protocol/events.ts`가 1이다
-  - [ ] 항목 추가만 — `git diff -U0 HEAD -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts | grep -cE '^-[^-]'`가 0을 출력한다(삭제 줄 없음)
-  - [ ] 허용 목록 준수 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 `version.test.ts`·`index.test.ts`·`errorLifetime.test.ts`·`combatLogFilter.test.ts`(와 T2.1에서 보고서에 더한 버전 단언 파일)의 부분집합이다
-  - [ ] `pnpm --filter shared build` 뒤 세 패키지 `type-check`·`lint`가 exit 0이다
-  - [ ] 줄 수 기준 `commands.ts` ≤ B + 5, `events.ts` ≤ B + 3, `errorLifetime.ts` ≤ B + 3, `combatLogFilter.ts` ≤ B + 2
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter shared test`·`pnpm --filter client test`·`pnpm --filter server test`가 exit 0이고 T2.1의 새 케이스가 통과한다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `grep -cE "aliasCommands\.alias(List|Define|Delete)CommandSchema" packages/shared/src/protocol/commands.ts`가 3이고, `grep -cE "aliasEvents\.aliasTableEventSchema" packages/shared/src/protocol/events.ts`가 1이다
+  - [x] 항목 추가만 — `git diff -U0 HEAD -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts | grep -cE '^-[^-]'`가 0을 출력한다(삭제 줄 없음)
+  - [x] 허용 목록 준수 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 `version.test.ts`·`index.test.ts`·`errorLifetime.test.ts`·`combatLogFilter.test.ts`(와 T2.1에서 보고서에 더한 버전 단언 파일)의 부분집합이다
+  - [x] `pnpm --filter shared build` 뒤 세 패키지 `type-check`·`lint`가 exit 0이다
+  - [x] 줄 수 기준 `commands.ts` ≤ B + 5, `events.ts` ≤ B + 3, `errorLifetime.ts` ≤ B + 3, `combatLogFilter.ts` ≤ B + 2
+  - [x] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+- **Done**: 676cea2d4129bc9e69d6c0dab81dab5c0b40cb4c
 - **Commit**: `feat(shared): 줄임말 명령·이벤트를 와이어에 등록한다`
   ```
   줄임말 목록·설정·삭제 명령과 줄임말 표 이벤트를 명령·이벤트 판별
