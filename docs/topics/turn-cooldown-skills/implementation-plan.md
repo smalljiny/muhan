@@ -241,40 +241,41 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 4: 실행 공통 단계 일반화와 LT_TURNS 대기 슬롯
+### [x] Story 4: 실행 공통 단계 일반화와 LT_TURNS 대기 슬롯
 - **Type**: tdd
 - **Goal**: `meleeSkillExecCommon.ts`를 명령 타입 매개변수·해제 원인 인자·`ServerEvent` 결과 타입으로 행위 불변 일반화하고 `strikeCreature`·`CreatureStrike`를 export하며(D14), `PlayerCombatState.nextTurnAt?`와 `toCarry` 조건부 spread를 더한다(D8).
 - **Tasks**:
-  - [ ] T4.1 — Write failing tests for the turnCooldown unveil cause in the common step
+  - [x] T4.1 — Write failing tests for the turnCooldown unveil cause in the common step
     - 새 `ws/handlers/meleeSkillExecCommon.generic.test.ts`(< 400, 기존 `meleeSkillCreature.testutil.ts`를 import만 한다):
       - `releaseSkillInvisibility(deps, attacker, 'turnCooldown')`가 활성 투명이면 `lead`가 `world:unveiled{cause:'turnCooldown'}` 하나이고 `deps.releaseInvisibility`가 `'turnCooldown'`으로 불린다.
       - 원인을 생략하면 지금처럼 `'skill'`이다(기본값 보존).
       - `respondMeleeSkill`이 임의의 `ServerEvent`(예: `skill:turnCooldownResult`)를 결과로 받아 `[...lead, result, character:stats, ...tail]`을 돌려준다.
       - `strikeCreature`가 export되어 `{ succeeded: true, damage: { amount, ledger } }`로 원장·피해·처치(`fireCreatureDeath` 1회)를 수행하고, `damage`가 없으면 false·무동작이다.
-  - [ ] T4.2 — Write failing tests for nextTurnAt carry across reassembly
+  - [x] T4.2 — Write failing tests for nextTurnAt carry across reassembly
     - 새 `combat/assemblePlayerCombatState.turn.test.ts`(< 400): `nextTurnAt`이 있는 상태의 `toCarry` 결과에 `nextTurnAt`이 있고 재조립 상태에 이어진다, 없는 상태의 `toCarry` 결과에는 `nextTurnAt` 키가 없다(`'nextTurnAt' in carry`가 false), `nextKickAt`·`nextAttackAt`과 서로 독립이다.
-  - [ ] T4.3 — Generalize meleeSkillExecCommon with a command type parameter and cause
+  - [x] T4.3 — Generalize meleeSkillExecCommon with a command type parameter and cause
     - `PreparedMeleeSkill<C = MeleeSkillCommand>`·`MeleeSkillAttacker<C = …>`·`RegisteredSkillAttacker<C = …>`·`startMeleeSkill`·`registerSkillState`·`adopt`·`releaseSkillStealth`·`releaseSkillInvisibility`·`rejectMeleeSkill`·`respondMeleeSkill`에 `C extends { readonly id?: string }` 형태의 타입 매개변수를 두고 기본값을 `MeleeSkillCommand`로 한다.
     - `releaseSkillInvisibility(deps, attacker, cause: UnveilCause = 'skill')` — `deps.releaseInvisibility(id, cause)`·`unveiledLead(…, cause, …)`.
     - `respondMeleeSkill`의 `result` 타입을 `ServerEvent`로 바꾸고 `MeleeResultEvent` import가 쓰이지 않으면 지운다.
     - 함수 본문 흐름은 바꾸지 않는다. 머리 주석에 일반화 한 문장(turn-cooldown-skills D14).
-  - [ ] T4.4 — Export strikeCreature and CreatureStrike with a generic attacker
+  - [x] T4.4 — Export strikeCreature and CreatureStrike with a generic attacker
     - `meleeSkillCreature.ts`: `interface CreatureStrike` → `export interface`, `function strikeCreature(…attacker: RegisteredSkillAttacker…)` → `export function strikeCreature<C extends { readonly id?: string }>(…attacker: RegisteredSkillAttacker<C>…)`. 본문 무변경, 증분 ≤ 3줄.
-  - [ ] T4.5 — Add the optional nextTurnAt slot and its conditional carry
+  - [x] T4.5 — Add the optional nextTurnAt slot and its conditional carry
     - `combat/playerState.ts`: `nextKickAt?` 바로 뒤에 `nextTurnAt?: number` + 문서 주석(LT_TURNS `mtype.h:176`, 네 기술 공유 20/15/30/30초, 부재 = 0, 저장하지 않음 — D8).
     - `combat/assemblePlayerCombatState.ts`: `CombatStateCarry` Pick의 `| 'nextKickAt'` 바로 뒤 `| 'nextTurnAt'`, `toCarry`의 `nextKickAt` spread 줄 바로 뒤 `...(state.nextTurnAt !== undefined && { nextTurnAt: state.nextTurnAt }),`.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/meleeSkillExecCommon.generic.test.ts src/combat/assemblePlayerCombatState.turn.test.ts`가 exit 0이고 T4.1·T4.2의 새 케이스가 통과한다
-  - [ ] D14 행위 불변 — 공통 지침의 D14 명령(근접 기술 테스트 실행 exit 0, 근접 기술 테스트·testutil diff 0)이 통과한다
-  - [ ] `pnpm --filter server test`가 exit 0이다(`PlayerCombatState` 리터럴을 쓰는 기존 테스트가 수정 없이 통과)
-  - [ ] `grep -nE "^export (function strikeCreature|interface CreatureStrike)" packages/server/src/ws/handlers/meleeSkillCreature.ts`가 2줄이다
-  - [ ] `grep -nE "cause: UnveilCause = 'skill'" packages/server/src/ws/handlers/meleeSkillExecCommon.ts`가 1줄이다
-  - [ ] `grep -cE "nextTurnAt" packages/server/src/combat/assemblePlayerCombatState.ts`가 2 이상이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
-  - [ ] 줄 수 — `meleeSkillExecCommon.ts` ≤ B + 15, `meleeSkillCreature.ts` ≤ B + 3, `playerState.ts` ≤ B + 7, `assemblePlayerCombatState.ts` ≤ B + 3, 새 파일 각각 400줄 미만
-  - [ ] 공통 지침의 공유 파일 항목 추가 검사가 0을 출력한다
-  - [ ] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/meleeSkillExecCommon.generic.test.ts src/combat/assemblePlayerCombatState.turn.test.ts`가 exit 0이고 T4.1·T4.2의 새 케이스가 통과한다
+  - [x] D14 행위 불변 — 공통 지침의 D14 명령(근접 기술 테스트 실행 exit 0, 근접 기술 테스트·testutil diff 0)이 통과한다
+  - [x] `pnpm --filter server test`가 exit 0이다(`PlayerCombatState` 리터럴을 쓰는 기존 테스트가 수정 없이 통과)
+  - [x] `grep -nE "^export (function strikeCreature|interface CreatureStrike)" packages/server/src/ws/handlers/meleeSkillCreature.ts`가 2줄이다
+  - [x] `grep -nE "cause: UnveilCause = 'skill'" packages/server/src/ws/handlers/meleeSkillExecCommon.ts`가 1줄이다
+  - [x] `grep -cE "nextTurnAt" packages/server/src/combat/assemblePlayerCombatState.ts`가 2 이상이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
+  - [x] 줄 수 — `meleeSkillExecCommon.ts` ≤ B + 15, `meleeSkillCreature.ts` ≤ B + 3, `playerState.ts` ≤ B + 7, `assemblePlayerCombatState.ts` ≤ B + 3, 새 파일 각각 400줄 미만
+  - [x] 공통 지침의 공유 파일 항목 추가 검사가 0을 출력한다
+  - [x] 공통 지침의 동결 파일 diff 0 명령이 exit 0이고 출력이 없다
+- **Done**: 6176ca7ebaf8102bf3d3fe640b62e71bee35885f
 - **Commit**: `feat(server): 직업 기술 실행 공통 단계를 일반화하고 LT_TURNS 슬롯을 더한다`
   ```
   직업 기술 실행 공통 단계에 명령 타입 매개변수(기본값 근접 기술)와 투명
