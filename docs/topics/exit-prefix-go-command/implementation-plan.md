@@ -99,37 +99,38 @@ Story 순서의 근거:
 
 ## Story List
 
-### [ ] Story 1: `world:go` 와이어 명령과 프로토콜 번호
+### [x] Story 1: `world:go` 와이어 명령과 프로토콜 번호
 - **Type**: tdd
 - **Goal**: shared에 `goCommandSchema`(`exit?`·`exitOrdinal?`·`id?`, `exitOrdinal`은 `exit`가 있을 때만)를 두고 `clientCommandSchema`에 등록하며 `PROTOCOL_VERSION`을 BASE_V + 1로 올린다(G2, D2·D3·D13).
 - **Tasks**:
-  - [ ] T1.1 — Record line baselines, BASE_V, oracle text, and parallel-topic overlap
+  - [x] T1.1 — Record line baselines, BASE_V, oracle text, and parallel-topic overlap
     - 공통 지침의 `wc -l` 결과(B)와 `BASE_V`를 Story 1 보고서에 적는다.
     - 공통 지침의 iconv 출력에서 스펙 §1.1.2 표 1~29행의 `go` 문구 줄과 `move` 문구 줄을 확정해 보고서에 붙인다(특히 :94-97 인자 없음, :103 출구 없음, :190 낙상 문구, :204-210 대기, :245-249 dangling, :258-263 `hilevel+1`). 스펙 줄 번호와 다르면 실제 줄로 적는다.
     - 병행 토픽 대조: `ls docs/topics`와 `git worktree list`로 진행 중 토픽을 찾고, 각 계획의 동결(diff 0) 목록에 이 토픽이 바꾸는 파일(공통 지침 줄 수 목록 + 새 파일 경로)이 있는지 `파일 | 토픽 | 그쪽 처리 | 이 토픽 처리` 표로 적는다. room-bulletin-boards는 `tryMove.ts`·`move.ts`·`interpretMovementCommand.ts`를 바꾸지 않는다고 확인한다. 겹침이 있으면 멈추고 알린다.
-  - [ ] T1.2 — Write failing schema tests for world:go in commands.go.test.ts
+  - [x] T1.2 — Write failing schema tests for world:go in commands.go.test.ts
     - 새 `protocol/commands.go.test.ts`(< 200). 기존 `commands.movement.test.ts`는 바꾸지 않는다.
       - 통과: 최소형 `{type:'world:go'}`, `{exit:'문'}`, `{exit:'문', exitOrdinal: 2, id:'x'}`, 32자 `exit`, `exitOrdinal` 1·99.
       - 거부: 빈 `exit`, 33자 `exit`, `exitOrdinal` 0·100·1.5, `exit` 없는 `exitOrdinal`, 알 수 없는 키(strict).
       - `clientCommandSchema.safeParse`가 위 통과 형태를 받고 `world:go` 아닌 모르는 type을 거부한다(union 등록 확인).
     - `version.test.ts`·`index.test.ts`의 `toBe(BASE_V)` 단언을 `BASE_V + 1` 숫자로 바꾼다(허용 목록).
-  - [ ] T1.3 — Add goCommandSchema to movementCommands.ts and export it
+  - [x] T1.3 — Add goCommandSchema to movementCommands.ts and export it
     - 스펙 §3.2 코드 그대로(`targetOrdinalPayloadSchema.shape.target.optional()`·`.shape.ordinal`, refine `path: ['exitOrdinal']`). `GoCommand` 타입 export.
     - 머리말에 `world:go` 규칙 문단(원본 `go` `command6.c:76-356`, `exit` 접두·`exitOrdinal` 서수, 생략 = 인자 없음 → 서버 "어디로 가고 싶으세요?")을 더한다. 기존 머리말 줄은 바꾸지 않는다.
     - `protocol/index.ts`: `} from './movementCommands.js'` 줄 바로 뒤에 `export { goCommandSchema, type GoCommand } from './movementCommands.js'`(기존 줄 무변경).
-  - [ ] T1.4 — Register world:go in clientCommandSchema and bump PROTOCOL_VERSION
+  - [x] T1.4 — Register world:go in clientCommandSchema and bump PROTOCOL_VERSION
     - `commands.ts`: 병행 토픽 절의 자리에 import 1줄, `pushCommandSchema,` 바로 뒤 주석 1줄(`// 가·들어가(v<BASE_V+1>, exit-prefix-go-command D2) — 규칙은 movementCommands.ts 머리말.`) + `goCommandSchema,`.
     - `version.ts`: 53 문단 뒤에 빈 줄 + `<BASE_V+1> — exit-prefix-go-command: …` 문단(명령 `world:go` 하나, 판별 union variant 추가로 구버전이 거부, 병합 직전 develop 값 + 1, D13)을 3줄 이하로 더하고 번호 줄을 BASE_V + 1로 바꾼다.
 - **허용 목록**: `packages/shared/src/protocol/version.test.ts`(버전 단언 1줄), `packages/shared/src/protocol/index.test.ts`(버전 단언 1줄).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/protocol`가 exit 0이다.
-  - [ ] `pnpm --filter shared build` 뒤 `pnpm --filter server exec tsc --noEmit`·`pnpm --filter client exec tsc --noEmit`이 exit 0이다.
-  - [ ] `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다.
-  - [ ] `grep -rnE "toBe\($BASE_V\)" packages/shared/src/protocol --include='*.test.ts'`가 exit 1이고 출력이 없다.
-  - [ ] `grep -nE "world:(go|move)" packages/shared/src/protocol/events.ts`의 출력이 `$BASE`와 같다(이벤트 무변경 — 공통 지침 동결 검사로 확인).
-  - [ ] `test "$(wc -l < packages/shared/src/protocol/movementCommands.ts)" -lt 100`이 exit 0이다.
-  - [ ] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
-  - [ ] Story 1 보고서에 B 표·`BASE_V`·원문 구간·병행 토픽 대조 표가 있다.
+  - [x] `pnpm --filter shared exec vitest run src/protocol`가 exit 0이다.
+  - [x] `pnpm --filter shared build` 뒤 `pnpm --filter server exec tsc --noEmit`·`pnpm --filter client exec tsc --noEmit`이 exit 0이다.
+  - [x] `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다.
+  - [x] `grep -rnE "toBe\($BASE_V\)" packages/shared/src/protocol --include='*.test.ts'`가 exit 1이고 출력이 없다.
+  - [x] `grep -nE "world:(go|move)" packages/shared/src/protocol/events.ts`의 출력이 `$BASE`와 같다(이벤트 무변경 — 공통 지침 동결 검사로 확인).
+  - [x] `test "$(wc -l < packages/shared/src/protocol/movementCommands.ts)" -lt 100`이 exit 0이다.
+  - [x] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+  - [x] Story 1 보고서에 B 표·`BASE_V`·원문 구간·병행 토픽 대조 표가 있다.
+- **Done**: a2584771cefc2cf4c9a08336dbab71ac72fbc19f
 - **Commit**: `feat(shared): 출구 접두·서수 이동 명령 world:go를 더한다`
   ```
   출구 이름 접두(exit)와 서수(exitOrdinal)로 출구를 지목하는 이동 명령
