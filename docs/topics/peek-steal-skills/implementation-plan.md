@@ -303,11 +303,11 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 5: 훔쳐 명령 판정 순서를 원본대로 처리한다
+### [x] Story 5: 훔쳐 명령 판정 순서를 원본대로 처리한다
 - **Type**: tdd
 - **Goal**: `createStealHandler`가 스펙 §3.3 0~10단계(은신 해제 → 대기 → 투명 해제 → 대기 기록 → 대상 → 게이트 → 실명 → 물건 → 확률 굴림)를 원본 순서대로 처리하고 Story 4의 처리 함수로 넘기며, 물건 보존 property가 통과한다.
 - **Tasks**:
-  - [ ] T5.1 — Write failing steal handler tests for gate order and releases
+  - [x] T5.1 — Write failing steal handler tests for gate order and releases
     - 새 `packages/server/src/ws/handlers/steal.test.ts`(P-R 규약):
     - 직업 거부(S3): 은신 유지(`releaseStealth` 0회), 대기 미기록, rng 0회
     - 대기 거부(S5): 은신은 풀림(`releaseStealth` 1회), 투명은 유지(`releaseInvisibility` 0회) — 은신 해제(대기 전)·투명 해제(대기 뒤)
@@ -318,19 +318,20 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
     - 물건 없음(S15): 사람은 `resolveUnwornObject`(착용품·OINVIS 비감지 제외), 몬스터는 `resolveCreatureItem`(OHIDDN 물건도 지목됨), 대명사 문구
     - 확률: `rng(1,100) <= chance` 성공, `chance` 음수(예: 대상 레벨이 훨씬 높음)면 굴림 1에서도 실패, DM 행위자 100%(굴림 100 성공), 최상위 ONEWEV는 DM도 0%(굴림 1 실패), 민첩 보너스는 `bonusOf(effectiveStatsAt(character, now).dex)` 변환
     - 사람 대상 라이브 엔트리 없음 → `error{internal}`, 대기는 이미 기록
-  - [ ] T5.2 — Implement createStealHandler delegating to stealCommit
+  - [x] T5.2 — Implement createStealHandler delegating to stealCommit
     - 새 `packages/server/src/ws/handlers/steal.ts`(< 300): `now` 1회, 해제 뒤 엔트리로 flags 재합성, `unveiledLead`·`withLead`, `stealCreatureGate`·`stealPlayerGate`·`stealChance`, 성공·실패는 `stealCommit.ts` 함수 호출. 대상 `class == DM`은 몬스터 `creature.class`·사람 `character.class`, 대상 MUNSTL은 몬스터 `creature.flags`·사람 `resolveActorFlags(대상)`
-  - [ ] T5.3 — Add property tests for item conservation and wire validity
+  - [x] T5.3 — Add property tests for item conservation and wire validity
     - 새 `packages/server/src/ws/handlers/steal.property.test.ts`(fast-check): 임의 클래스·레벨·민첩·성향(PCHAOS)·방 RNOKIL·대상 종류·rng 스크립트에서
     - (a) 사람 대상: 성공이면 두 사람 소지품 id 합집합이 이동 전과 같고 총 개수 같음(복제 없음), 그 물건 하나만 owner가 행위자로 바뀜. 아니면 두 엔트리 `inventory`가 참조까지 그대로
     - (b) 몬스터 대상: 성공이면 몬스터 소지품 −1·행위자 +1, 행위자 새 항목은 하나뿐. 실패·거부면 몬스터 소지품 배열 길이 불변
     - (c) 응답 이벤트가 모두 `serverEventSchema` 통과, (d) rng 호출 수 ≤ 1
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/steal.test.ts src/ws/handlers/steal.property.test.ts src/ws/handlers/stealCommit.test.ts` 통과
-  - [ ] `git diff "$MB" -- packages/server/src/ws/handlers/steal.ts | grep -nE '^\+[^+].*checkPvpGate'`가 출력 0, exit 1(D8)
-  - [ ] `steal.test.ts`가 대기 거부 케이스에서 `releaseStealth` 1회·`releaseInvisibility` 0회를 함께 단언한다
-  - [ ] P-L·P-N 출력 없음(`steal.ts` < 300, `steal.test.ts` < 380, `steal.property.test.ts` < 250), P-F exit 0(`pvp.ts`·`carriedTargetResolver.ts`·`stealthRelease.ts`·`invisibilityRelease.ts` 포함), P-T 허용 목록 안
-  - [ ] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/steal.test.ts src/ws/handlers/steal.property.test.ts src/ws/handlers/stealCommit.test.ts` 통과
+  - [x] `git diff "$MB" -- packages/server/src/ws/handlers/steal.ts | grep -nE '^\+[^+].*checkPvpGate'`가 출력 0, exit 1(D8)
+  - [x] `steal.test.ts`가 대기 거부 케이스에서 `releaseStealth` 1회·`releaseInvisibility` 0회를 함께 단언한다
+  - [x] P-L·P-N 출력 없음(`steal.ts` < 300, `steal.test.ts` < 380, `steal.property.test.ts` < 250), P-F exit 0(`pvp.ts`·`carriedTargetResolver.ts`·`stealthRelease.ts`·`invisibilityRelease.ts` 포함), P-T 허용 목록 안
+  - [x] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과
+- **Done**: 492e7a17aeffb6bb8fc860024ddf87b806c4bef3
 - **Commit**: `feat(server): 훔쳐 명령 판정 순서를 원본대로 처리한다`
   ```
   은신은 대기 검사 전, 투명은 대기 통과 뒤 풀고 대기를 기록한 다음 대상·

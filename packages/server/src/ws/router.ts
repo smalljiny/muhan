@@ -39,6 +39,8 @@ import { createFleeHandler, type FleeHandlerDeps } from './handlers/flee.js'
 import { createHideHandler, type HideHandlerDeps } from './handlers/hide.js'
 import { createSearchHandler, type SearchTrackHandlerDeps } from './handlers/search.js'
 import { createTrackHandler } from './handlers/track.js'
+import { createPeekHandler, type PeekStealHandlerDeps } from './handlers/peek.js'
+import { createStealHandler } from './handlers/steal.js'
 import { createDoorHandler } from './handlers/doorCommand.js'
 import type { DoorHandlerDeps } from './doorDeps.js'
 import { createShopHandler } from './handlers/shopCommand.js'
@@ -161,6 +163,8 @@ export interface GameCommandDeps {
   readonly hide?: HideHandlerDeps
   /** 탐색 기술 묶음(#344) — 검색·찾아(world:search)·추적(world:track) 두 명령이 쓴다. */
   readonly searchTrack?: SearchTrackHandlerDeps
+  /** 도둑 기술 묶음(#344) — 엿봐(world:peek)·훔쳐(world:steal) 두 명령이 쓴다. */
+  readonly peekSteal?: PeekStealHandlerDeps
   /** 문 명령 묶음(#272) — 열어·닫아·풀어·잠궈·따(world:door 하나에 action으로 가른다)가 쓴다. */
   readonly door?: DoorHandlerDeps
   /** 상점 명령 묶음 — 품목·사·팔아·가치·수리(item:shop 하나에 action으로 가른다)가 쓴다. */
@@ -306,6 +310,10 @@ export function createCommandRegistry(
   if (deps?.searchTrack !== undefined) {
     registry.set('world:search', createSearchHandler(deps.searchTrack))
     registry.set('world:track', createTrackHandler(deps.searchTrack))
+  }
+  if (deps?.peekSteal !== undefined) {
+    registry.set('world:peek', createPeekHandler(deps.peekSteal))
+    registry.set('world:steal', createStealHandler(deps.peekSteal))
   }
   if (deps?.door !== undefined) {
     registry.set('world:door', createDoorHandler(deps.door))
