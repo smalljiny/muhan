@@ -142,25 +142,26 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 2: 직업 전투 기술 골든 fixture
+### [x] Story 2: 직업 전투 기술 골든 fixture
 - **Type**: tdd
 - **Goal**: shared에 server를 import하지 않는 독립 옮겨 적기 생성기 `oracle/generators/meleeSkillFixture.ts`와 체크인 `oracle/fixtures/melee_skill.json`을 두고, server 순수 규칙이 그 fixture와 전 케이스 일치함을 approve 테스트로 고정한다(G3, 스펙 §3.8).
 - **Tasks**:
-  - [ ] T2.1 — Write failing generator tests with hand-computed locks
+  - [x] T2.1 — Write failing generator tests with hand-computed locks
     - 새 `oracle/generators/meleeSkillFixture.test.ts`(`selfBuffDurationFixture.test.ts` 구조): `buildCases` 손계산 lock(교란·맹공·차기 성공률 각 3행 이상 — 상한 도달·MUNDED·음수 결과 포함, 기습 배수 r 20·29·30·35, 맹공 보정 권법가·검사 50/51·검사 `max(trunc(hp/4), n)`), `+1` 음성 대조(옮겨 적기 식에 1을 더하면 lock이 깨짐), `buildFixture`의 `fn === 'melee_skill'`, `writeFixtureFile` 왕복, 체크인 json과 `buildFixture` 결과 일치.
-  - [ ] T2.2 — Implement meleeSkillFixture generator and check in the json
+  - [x] T2.2 — Implement meleeSkillFixture generator and check in the json
     - `meleeSkillFixture.ts`: server를 import하지 않고 원본 식을 다시 옮겨 적는다(`bonusOf`는 shared에서). 머리 주석에 재생성 명령(`selfBuffDurationFixture.ts:30` 형식)과 원본 줄 번호. 생성한 `fixtures/melee_skill.json`을 커밋한다.
-  - [ ] T2.3 — Approve server melee skill rules against the fixture
+  - [x] T2.3 — Approve server melee skill rules against the fixture
     - 새 `combat/meleeSkill.fixture.test.ts`: `new URL('../../../shared/src/oracle/fixtures/melee_skill.json', import.meta.url)`로 읽어(`upDmg.test.ts:87` 선례) 전 케이스를 `combat/meleeSkill.ts` 함수에 넣어 일치를 단언한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared test`·`pnpm --filter server test`가 exit 0이고 T2.1·T2.3의 새 케이스가 통과한다
-  - [ ] 독립성 — `grep -nE "from ['\"](server|\.\./\.\./\.\./server)" packages/shared/src/oracle/generators/meleeSkillFixture.ts`가 exit 1이고 출력이 없다
-  - [ ] `test -f packages/shared/src/oracle/fixtures/melee_skill.json`가 exit 0이고 `grep -cE '"fn": "melee_skill"' packages/shared/src/oracle/fixtures/melee_skill.json`가 1이다
-  - [ ] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
-  - [ ] `pnpm --filter shared build` 뒤 `pnpm --filter shared type-check`·`pnpm --filter server type-check`·`pnpm --filter shared lint`가 exit 0이다
-  - [ ] 새 파일은 각각 400줄 미만이다
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter shared test`·`pnpm --filter server test`가 exit 0이고 T2.1·T2.3의 새 케이스가 통과한다
+  - [x] 독립성 — `grep -nE "from ['\"](server|\.\./\.\./\.\./server)" packages/shared/src/oracle/generators/meleeSkillFixture.ts`가 exit 1이고 출력이 없다
+  - [x] `test -f packages/shared/src/oracle/fixtures/melee_skill.json`가 exit 0이고 `grep -cE '"fn": "melee_skill"' packages/shared/src/oracle/fixtures/melee_skill.json`가 1이다
+  - [x] 프로토콜 번호 무변경 — `test "$CUR_V" -eq "$BASE_V"`가 exit 0이다
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
+  - [x] `pnpm --filter shared build` 뒤 `pnpm --filter shared type-check`·`pnpm --filter server type-check`·`pnpm --filter shared lint`가 exit 0이다
+  - [x] 새 파일은 각각 400줄 미만이다
+  - [x] 공통 지침의 무변경 파일 diff 0 명령이 exit 0이고 출력이 없다
+- **Done**: ba4342b0947e2e471d56207d2d1cf1022d43a168
 - **Commit**: `test(shared): 직업 전투 기술 성공률·피해 골든 fixture를 더한다`
   ```
   교란·맹공·차기 성공률 식과 기습 배수, 맹공 피해 보정을 서버 코드와

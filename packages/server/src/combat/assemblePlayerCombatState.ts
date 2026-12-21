@@ -34,10 +34,10 @@ import { toPlayerCombatState, type PlayerCombatState, type WeaponDamage } from '
  */
 
 /**
- * 재조립 시 넘겨줄 가변 상태 — 전투 중 in-place로 갱신되는 7필드다.
+ * 재조립 시 넘겨줄 가변 상태 — 전투 중 in-place로 갱신되는 가변 필드다(차기 대기 `nextKickAt`은 있을 때만).
  *
  * 재조립(장비 교체·버프 만료로 armor/thaco가 바뀔 때)은 캐릭터 문서에서 값을 다시 읽으므로,
- * 진행 중인 전투의 현재 HP/MP와 공격 쿨다운·재시전 대기시간·매혹 목록이 조용히 되돌아간다. 그 7필드만
+ * 진행 중인 전투의 현재 HP/MP와 공격 쿨다운·재시전 대기시간·매혹 목록이 조용히 되돌아간다. 그 가변 필드만
  * 넘겨 유지한다(D4). `nextCastAt`·`charmList`는 영속하지 않으므로 재조립을 건너 살아남는 유일한 경로가 이
  * carry다(#122 D6 — 시전 직후 영역 성장 반영이 재조립을 일으켜도 대기시간이 풀리지 않는다. 매혹 목록도
  * 같은 이유로 이혼대법 직후 되쓰기 재조립을 건너 유지된다). 플레이어 매혹 `charmedPlayers`·`charmedUntil`도
@@ -53,6 +53,7 @@ export type CombatStateCarry = Pick<
   | 'charmList'
   | 'charmedPlayers'
   | 'charmedUntil'
+  | 'nextKickAt'
 >
 
 /**
@@ -73,6 +74,8 @@ export function toCarry(state: PlayerCombatState): CombatStateCarry {
     charmList: state.charmList,
     charmedPlayers: state.charmedPlayers,
     charmedUntil: state.charmedUntil,
+    // 부재면 키를 만들지 않는다 — 기존 carry 결과·리터럴이 바뀌지 않는다(부재 = 0).
+    ...(state.nextKickAt !== undefined && { nextKickAt: state.nextKickAt }),
   }
 }
 
@@ -95,7 +98,7 @@ function resolveWieldedWeapon(paired: readonly EquippedPair[]): WeaponDamage | n
  *
  * @param live 라이브 캐릭터 엔트리(캐릭터 문서 + 소유 아이템 인스턴스).
  * @param flags P-flag hex 스냅샷. 연결 계층이 `composeCharacterFlags(character, now)`로 합성해 주입한다.
- * @param carry 넘겨줄 가변 7필드. 최초 조립에는 생략한다(캐릭터 문서 HP/MP + nextAttackAt·nextCastAt 0 +
+ * @param carry 넘겨줄 가변 필드. 최초 조립에는 생략한다(캐릭터 문서 HP/MP + nextAttackAt·nextCastAt 0 +
  *   charmList·charmedPlayers 빈 배열 + charmedUntil 0).
  */
 export function assemblePlayerCombatState(
