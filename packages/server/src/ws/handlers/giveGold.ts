@@ -6,12 +6,11 @@ import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { isInvisibleTo } from '../../world/occupantVisibility.js'
 import type { ActorContext } from '../actorContext.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
-import type { GiveHandlerDeps } from '../giveDeps.js'
+import { nameOf, type GiveHandlerDeps } from '../giveDeps.js'
 import { isolateCall, safeLogError } from '../isolate.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
 import type { CommandHandler } from '../router.js'
 import { makeErrorEvent } from '../serverEvent.js'
-import { nameOf } from './give.js'
 import { resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
 
 /**
@@ -115,6 +114,9 @@ function judgeGold(deps: GiveHandlerDeps, command: GiveGoldCommand, giverId: str
   const gold = live.character.gold
 
   const first = judgeGiveGold({ gold, amount: command.amount })
+  // recipientGold 없이 부르면 overflow는 나올 수 없다 — 나오면 판정 계약 위반이라 이름 없는 한도 문구를 내지 않는다.
+  if (first.kind === 'overflow')
+    return { ok: false, error: makeErrorEvent('internal', '금화 판정 오류', command.id) }
   if (first.kind !== 'give') return ruleRejected(rejectMessage(first.kind, ''), command)
 
   const flags = composeCharacterFlags(live.character, deps.now())

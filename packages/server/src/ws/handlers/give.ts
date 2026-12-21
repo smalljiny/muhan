@@ -6,7 +6,7 @@ import { insertByInventoryOrder } from '../../items/inventoryOrder.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { isInvisibleTo } from '../../world/occupantVisibility.js'
 import type { ActorContext } from '../actorContext.js'
-import type { GiveHandlerDeps } from '../giveDeps.js'
+import { nameOf, type GiveHandlerDeps } from '../giveDeps.js'
 import { toInventoryItemView } from '../inventoryView.js'
 import { isolateCall, safeLogError } from '../isolate.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
@@ -75,12 +75,6 @@ interface GivePlan {
   readonly doc: ObjectInstance
   readonly giverName: string
   readonly recipientName: string
-}
-
-/** 이름 해석 — 방 뷰와 같은 리졸버, 미해석이면 라이브 문서 이름으로 폴백한다(이벤트 이름은 빈 문자열 불가). */
-export function nameOf(deps: GiveHandlerDeps, live: LiveCharacter): string {
-  const name = deps.resolveCharacterName(live.character._id)
-  return name === undefined || name === '' ? live.character.name : name
 }
 
 const ruleRejected = (message: string, command: GiveCommand): ServerEvent =>

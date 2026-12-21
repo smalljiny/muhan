@@ -1,7 +1,7 @@
 import type { RoomNode } from 'shared'
 import type { MarkObjectDirty } from '../save/markObjectDirty.js'
 import type { EntryLogger } from '../world/liveCharacterEntry.js'
-import type { LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
+import type { LiveCharacter, LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { RoomViewSources } from '../world/roomView.js'
 import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
@@ -65,4 +65,10 @@ export function assembleGiveDeps(
     markCharacterDirty: itemDeps.markCharacterDirty,
     markCharacterDirtyRelocating: itemDeps.markCharacterDirtyRelocating,
   }
+}
+
+/** 이름 해석 — 방 뷰와 같은 리졸버, 미해석이면 라이브 문서 이름으로 폴백한다(이벤트 이름은 빈 문자열 불가). */
+export function nameOf(deps: GiveHandlerDeps, live: LiveCharacter): string {
+  const name = deps.resolveCharacterName(live.character._id)
+  return name === undefined || name === '' ? live.character.name : name
 }
