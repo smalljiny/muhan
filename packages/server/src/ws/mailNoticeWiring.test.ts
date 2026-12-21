@@ -206,6 +206,17 @@ describe('withMailNotice — rebind·내부 예외', () => {
     expect(s.received).toEqual([])
   })
 
+  it('조회 중 같은 배치에 rebind가 끼어도 원래 배치 몫으로 한 번 보낸다', async () => {
+    const s = setup()
+    const wrapped = withMailNotice(s.wiring)
+    wrapped.liveWorldBinding.entry.place(live(ch('n')))
+    wrapped.liveWorldBinding.entry.place(live(ch('n')))
+    s.pending.resolve(true)
+    await flush()
+    expect(s.hasLetters).toHaveBeenCalledTimes(1)
+    expect(s.received).toEqual([{ id: 'n', event: { type: 'mail:waiting' } }])
+  })
+
   it('내부 place가 던지면 그대로 전파하고 조회하지 않는다', () => {
     const s = setup()
     s.innerPlace.mockImplementation(() => {
