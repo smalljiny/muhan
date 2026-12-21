@@ -1,0 +1,128 @@
+# 입력란 핵심 동사 (command-line-verbs)
+
+웹 클라이언트 명령 입력란(`CommandInput`)에 친 줄 가운데 이동·공격·주문·배워/연마·수련·도망·숨어/숨겨·잠력격발·소지품 아홉 동사를 버튼 경로와 같은 와이어 명령으로 보내는 규칙(#342). 입력란 해석 전반(토크나이저·동사 표·결과 세 종)은 [items-equipment.md](items-equipment.md) §텍스트 입력, 줄임말·대기열은 [command-aliases.md](command-aliases.md)를 따른다.
+
+## 개요
+
+- **범위**: 위 아홉 동사. 건강·점수·정보는 새 와이어가 필요해 #349로 뗐고 그때까지 passthrough다.
+- **클라이언트만 바뀐다**: 아홉 동사의 와이어 명령과 서버 판정은 이미 있고 행동 막대·방 패널·주문 폼 버튼이 쓰고 있다. shared·server·`PROTOCOL_VERSION`은 바뀌지 않는다. 클라이언트만 배포해도 동작하고 되돌림도 클라이언트만이다.
+- **해석 흐름 위치**: `interpretCommandLine`의 판정 순서(반복 `!` → 말하기 → 감정표현 → 줄임말 → 채팅 → `HANDLERS`)는 그대로이고, 아홉 동사는 `HANDLERS` 조회 단계에서만 걸린다. `HANDLERS`에서 `['kick', …]` 행 바로 뒤에 `move`·`attack`·`cast`·`study`·`train`·`flee`·`hide`·`up_dmg`·`inventory` 순서로 있다.
+- **모듈**: `move`는 이동 확장과 같은 계열이라 `interpretMovementCommand.ts`(`normalizeMove`)에, 나머지 여덟은 `interpretCoreVerbCommand.ts`(`CORE_VERB_LOCAL_REJECT`)에 있다.
+- **결과 표시**: 연마 성공 이벤트 `progress:studied`는 `describeTeachEvent`가 원문 첫 문장으로 그린다(아래 §원본과의 차이).
+
+## 동사별 매핑
+
+입력은 SOV다 — 마지막 단어가 동사이고 앞 단어들이 인자다(`쥐 공격`, `화염 철수 주문`, `비법서 연마`, `빨리 북`). 원본 위치는 `legacy/muhan/src/`의 파일과 줄이다.
+
+| handler (동사) | 명령표 | 원본 함수 | 인자 | 결과 |
+|---|---|---|---|---|
+| `move` (방향어·숫자·자모·PUA·방 고유 출구어 45항목) | `global.c:204-248` | `command2.c:284-360` | 무시 | `world:move{direction: normalizeMove(입력 동사)}` |
+| `attack` (공격·공·쳐·때려) | `global.c:285-288` | `command5.c:36-87` | 0 | reject `attackMissingTarget` |
+| | | | 1+ (첫 인자만) | 서수 1~99 → `combat:attack{target, ordinal?}`, 밖 → reject `attackNotFound` |
+| `cast` (주문) | `global.c:307` | `magic1.c:23-115` | 0 | reject `castMissingSpell` |
+| | | | 1 | `progress:cast{spell}` — 대상 필드 없음 |
+| | | | 2+ (둘째까지) | 대상 서수 1~99 → `progress:cast{spell, target, ordinal?}`, 밖 → reject `castTargetNotFound` |
+| `study` (배워·연마) | `global.c:308-309` | `magic1.c:259-342` | 0 | reject `studyMissingTarget` |
+| | | | 1+ (첫 인자만) | 서수 1~99 → `progress:study{target, ordinal?}`, 밖 → reject `studyNotCarried` |
+| `train` (수련) | `global.c:317` | `command7.c:529` | 무시 | `progress:train` |
+| `flee` (도망·도) | `global.c:305-306` | `command7.c:19` | 무시 | `combat:flee` |
+| `hide` (숨어·숨겨) | `global.c:292-293` | `command5.c:741-835` | 0 | `world:hide` |
+| | | | 1+ | passthrough |
+| `up_dmg` (잠력격발) | `global.c:389` | `command9.c:202` | 무시 | `combat:upDmg` |
+| `inventory` (소지품) | `global.c:261` | `command2.c:1193` | 무시 | `inventory:list` |
+
+- 동사는 `resolveVerb`의 정확 일치 우선·표 순서 첫 접두 일치로 고른다. 접두 `때`(attack)·`배`·`연`(study)·`숨`(hide)·`소`(inventory)도 같은 handler로 풀린다(`도`는 표의 별도 항목이라 정확 일치로 flee다). `수련`은 정확 일치라 표에서 앞선 `수련장`(move)보다 이겨 `progress:train`이고, `수`는 접두 일치로 `move`가 되어 `world:move{direction:'수'}`다.
+- 이름 지목은 `argForms.ts`의 `toArgNameForm`(32자 절단·서수 1 생략·범위 밖이면 null)을 쓴다. 주문 이름은 `truncateTarget`으로 32자로 자르고 그 서수는 버린다. 공격·연마는 둘째 이후, 주문은 셋째 이후 인자를 버린다.
+- 동사 바로 뒤 숫자(동사 값, 원본 `val[0]`)는 어느 동사도 읽지 않는다 — `3 공격`은 인자 0개라 인자 없음 거부, `3 숨어`는 `world:hide`다.
+- 주문 대상이 없는 `화염 주문`은 주문 폼(`CastForm`)의 자기 대상 프레임 `{ type: 'progress:cast', spell: '화염' }`과 같고 서버의 주문별 생략 규칙을 탄다.
+
+**버튼 경로와의 대조**: 입력란 제출 프레임은 같은 동작의 버튼 프레임과 같다 — `북` = 방 패널 `북` 출구 버튼, `소지품`·`수련`·`도망`·`숨어`·`잠력격발` = 각 행동 막대 버튼, `화염 주문` = 주문 폼 자기 대상. 단 지목 방식은 다르다: 입력란은 이름+서수(`target`·`ordinal`)로, 버튼은 개체 id(`instanceId`·`characterId`)로 지목한다. 둘 다 같은 와이어 타입·같은 서버 핸들러를 타고, 이름 지목은 서버의 원본 접두·서수 해석을 그대로 탄다. 이름 지목은 원본처럼 같은 방 사람도 공격·주문 대상으로 잡는다 — 몬스터 버튼에는 없는 경로이고 PvP 게이트는 서버가 본다.
+
+## 이동 정규화 (`normalizeMove`)
+
+입력한 동사 문자열(접두로 고른 표 항목이 아니라 입력 그대로, `command2.c:302` `str[0]`)을 `command2.c:338-345` 순서로 바꾼다.
+
+| 원본 줄 | 첫 글자 판정 (`str[0]==`) | 정확 일치 (`strcmp`) | direction |
+|---|---|---|---|
+| `command2.c:338` | `2` | PUA `\uE9A5＂`(원본 바이트 c9 a5 a3 a2), `ㄴ` | `남` |
+| `command2.c:339` | `4` | PUA `\uE9AC＂`(c9 ac a3 a2), `ㅅ` | `서` |
+| `command2.c:340` | `6` | PUA `\uE9A6＂`(c9 a6 a3 a2), `ㄷ` | `동` |
+| `command2.c:341` | `8` | PUA `\uE9AA＂`(c9 aa a3 a2), `ㅂ` | `북` |
+| `command2.c:342` | `3` | PUA `\uE9A9＂`(c9 a9 a3 a2), `ㅁ` | `밑` |
+| `command2.c:343` | `9` | PUA `\uE9AE＂`(c9 ae a3 a2), `ㅇ` | `위` |
+| `command2.c:344` | — | `나가` | `밖` |
+| `command2.c:345` | 그 밖 | | 입력 그대로 |
+
+- **대각 줄임 유지**: 원본의 대각 정규화(`command2.c:328-337`)는 주석 처리돼 있어 `ㅂㄷ`·`ㅂㅅ`·`ㄴㄷ`·`ㄴㅅ`은 그대로 나간다. 그 이름의 출구가 없으면 서버가 막는다.
+- 숫자만 첫 글자로 판정하므로 `normalizeMove('24')`는 `남`이다. 자모·PUA·`나가`는 정확 일치라 `나가는길`은 그대로다. `move`로 풀리는 입력 중 숫자로 시작하는 것은 단독 숫자뿐이라 결과는 정확 일치와 같지만 원본 형태를 그대로 옮겼다.
+- PUA 항목은 `oracleVerbTable.ts`와 같은 코드 포인트로 적는다.
+- 인자는 버린다(`빨리 북` = `북`). `move`로 풀리는 입력은 표 항목(최대 5자)의 접두라 늘 1~32자 안이므로 로컬 거부가 없다. 출구 없음·PSILNC·전투 판정은 서버(`tryMove.ts`)가 원본 순서로 한다.
+
+## 로컬 거부 문구 표 (`CORE_VERB_LOCAL_REJECT`)
+
+로컬 거부는 두 경우뿐이다 — (가) 와이어가 필수로 요구하는 인자가 없을 때(공격 대상·주문 이름·연마 대상), (나) 서수가 와이어 범위 1~99 밖일 때(0·음수·100 이상·안전 정수 초과). 와이어가 받지 못하는 형태를 보내면 `bad_payload`가 나므로 보내지 않고 원본의 해당 문구로 대신한다(#264 D6·#272 P6 관례). 그 밖(대상·주문 이름 미해석, 출구 없음, 실명, 대기, 클래스, 전투 여부)은 전부 명령으로 보내고 서버가 판정한다 — `없는놈 공격`·`모르는주문 주문`도 명령으로 나간다. 문구는 원문에서 앞뒤 `\n`만 뺀다.
+
+| 키 | 문구 | 원본 |
+|---|---|---|
+| `attackMissingTarget` | 누구를 공격하시려구요? | `command5.c:60` |
+| `attackNotFound` | 그런건 여기 없습니다. | `command5.c:80` |
+| `castMissingSpell` | 어떤 주술을 펼치실겁니까? | `magic1.c:34` |
+| `castTargetNotFound` | 그런 것은 여기에 존재하지 않습니다. | `magic1.c:1036` |
+| `studyMissingTarget` | 무엇을 연마하실려고요? | `magic1.c:269` |
+| `studyNotCarried` | 그런 것을 소지하고 있지 않습니다. | `magic1.c:296` |
+
+- 주문 대상 서수 문구는 클라이언트가 주문 종류를 모르므로 공격 주문 문구를 쓴다(`interpretItemUseCommand.ts` `castTargetNotFound` 선례).
+- 인자 없는 동사(수련·도망·숨어·잠력격발·소지품)와 이동은 로컬 거부가 없다.
+- 입력란 property 테스트는 이 표의 값을 허용 거부 문구 집합에 넣는다.
+
+## 원본과의 차이
+
+- **이동 접두 입력**: 원본처럼 입력 문자열로 출구를 찾는다. `수`를 치면 `수련장` 항목으로 풀려도 direction은 `수`라 그 이름의 출구가 없으면 막힌다 — 원본과 같은 동작이고, 버튼 경로와 다른 점이다.
+- **물건 숨기기**: 원본 `hide`는 인자가 있으면 방 바닥 물건을 숨긴다(`command5.c:799-832`). 이식되지 않았고 `world:hide`는 인자가 없으므로, 인자 있는 `숨어`·`숨겨`(`사과 숨겨`)는 자기 은신으로 보내지 않고 passthrough로 둔다. 물건 숨기기를 이식할 때 이 갈래만 바꾼다.
+- **거부 순서**: 원본은 공격에서 class 0(`command5.c:50`)·대기(`:54`)를, 주문에서 실명·벙어리(`magic1.c:37-48`)·주문 이름 판정(`:49-70`)을 인자·대상 판정보다 먼저 본다. 입력란은 인자 없음·서수 범위만 먼저 보고 나머지는 서버에 맡기므로 그 상태의 사용자에게 원본은 다른 문구를 낸다. 서수 0도 원본은 거부하지 않고 첫 대상으로 찾기도 하지만(연마 `magic1.c:282-293`) 와이어 범위 밖이라 거부한다.
+- **이름 지목**: 입력란은 이름+서수로 지목해 같은 방 사람도 대상으로 잡는다(§동사별 매핑).
+- **연마 성공 둘째 문장 생략**: `progress:studied`는 원문 첫 문장(`magic1.c:330`, `%s` = 주문 이름, `\n` 조각은 공백 하나로 잇기)만 그린다 — `당신은 <주문>의 내용을 알아내고 연마하기 시작합니다. 연마를 해 나감에 따라 몸안에서 이상한 기운이 퍼져 나가는 것이 느껴집니다. 이야야~~~~~얍 그 기운이 안정되면서 완전히 당신의 것이 되었습니다.` 둘째 문장(`:332`)은 비법서 이름이 필요한데 이벤트는 `consumedObjectId`만 싣고, 이름을 실으려면 와이어를 바꿔야 해 그리지 않는다.
+- **서버 문구**: 서버 공격 미해석 문구 등 서버 판정 문구는 이 토픽이 바꾸지 않는다.
+
+## 줄임말 대기열과의 관계
+
+새 동사도 다른 동사처럼 입력란 → `useCommandQueue` → `runCommandLine` → `interpretCommandLine`을 탄다. 대기열·줄임말 해석은 바뀌지 않는다.
+
+- 원본은 `alias_cmd`가 `process_cmd`보다 먼저다(`command1.c:469`) — 이름이 `북`·`ㅂ`인 줄임말은 이동보다 이긴다(줄임말 `북`=`남`이면 `북`은 `world:move{direction:'남'}` 하나).
+- 줄임말 조각 `북;북;동`은 조각마다 `world:move`가 100ms 간격으로 나간다([command-aliases.md](command-aliases.md) D12).
+- 편지 작성(composer)이 활성인 동안 입력란 줄은 별칭·대기열·해석을 거치지 않으므로 `북`을 쳐도 편지 줄이 된다(원본 줄 편집 모드와 같다).
+- 행동 막대·방 패널 버튼은 대기열을 거치지 않는다.
+
+## 남는 passthrough 동사
+
+이 토픽 뒤에도 `HANDLERS`에 없는 handler(`global.c` 활성 항목 기준). 채팅·감정표현·줄임말은 별도 진입 갈래라 제외했다. 입력하면 지금처럼 원문 `debug:echo`로 넘어간다.
+
+| 배정 | handler (동사) |
+|---|---|
+| #343 물건 명령 | `give`(줘), `trade`(교환), `burn`(태워·소각), `info_obj`(감정) |
+| #344 도둑·탐색 | `steal`(훔쳐), `peek`(엿봐), `search`(검색·찾아), `track`(추적) |
+| #345 대장간 | `forge`(제련), `newforge`(무기만들기) |
+| #346 성장·개인 설정 | `buy_states`(향상), `change_class`(직업전환), `chg_name`(명명), `set_title`(칭호), `clear_title`(칭호삭제), `description`(묘사), `memo`(메모), `moon_set`(기억) |
+| #347 안내·공동체 | `talk`(대화), `vote`(투표), `welcome`(환영), `help`(도움말·?), `pfinger`(사용자정보) |
+| #348 직업 스킬 | `magic_stop`(혈도봉쇄), `poison_mon`(독살포), `turn`(방혼술), `absorb`(흡성대법) |
+| #37 E7 — post-office-mail | `postsend`(편지보내기), `postread`(편지받기), `postdelete`(편지삭제) |
+| #37 E7 — room-bulletin-boards | `writeboard`(써), `del_board`(글삭제), `look_board`(게시판) |
+| #37 E7 — family-marriage-follow | `family`·`out_family`·`fm_out`·`family_talk`·`family_who`·`family_member`·`family_news`·`list_family`·`boss_family`(패거리 계열·가입허가), `call_war`(선전포고), `marriage`(결혼), `divorce`(이혼), `invite`(초대), `m_send`(사랑말), `follow`(따라), `lose`(내보내), `group`(그룹·무리), `gtalk`(그룹말·무리말·=) |
+| #349 건강·점수·정보 | `health`(건강·점수), `info`(정보) — 새 와이어(`info:query` action 확장)가 필요하다 |
+| #350 가·들어가 | `go`(가·들어가) — 원본 `go`(`command6.c:76-`)는 `find_ext` 접두·서수 일치와 별도 문구를 써서 서버 변경이 필요하다 |
+| #351 입력란 말하기 | `say`(`말`·`"` 동사 — 말하기 줄은 진입점에서 passthrough) |
+| DM·빌더 명령 트랙 | `*`로 시작하는 `dm_*` 계열 전부, `notepad`, `list_act`, `list_enm`, `list_charm` |
+
+목록은 병행 토픽이 병합되면 줄어든다(예: post-office-mail이 `post*` 세 handler를 더한다). 진행 대조는 #206에서 한다.
+
+## 관련 문서
+
+- [items-equipment.md](items-equipment.md) §텍스트 입력 — 토크나이저·동사 표·결과 세 종, 모듈 표
+- [command-aliases.md](command-aliases.md) — 줄임말·대기열(D9·D12)
+- [class-skills.md](class-skills.md) — 직업 전투 기술 입력란(melee-attack-skills의 로컬 거부 순서 차이 선례)
+- [movement-rooms.md](movement-rooms.md) — `tryMove`·출구 탐색
+- [magic.md](magic.md)·[magic-progression.md](magic-progression.md) — 주문·연마
+- [combat.md](combat.md)·[up-damage.md](up-damage.md) — 공격·도망·잠력격발
+- [info-commands.md](info-commands.md) — `info:query` action 확장 선례(#349)
+- [transport-protocol.md](transport-protocol.md) — 와이어 명령
+- 원본: `legacy/muhan/src/global.c:203-557`, `command1.c:469`, `command2.c:284-360·1193`, `command5.c:36-87·741-835`, `command7.c:19·529`, `command9.c:202`, `magic1.c:23-115·259-342·880-1040`

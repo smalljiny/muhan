@@ -212,26 +212,27 @@ Story 순서의 근거:
   Closes #342
   ```
 
-### [ ] Story 4: 연마 성공 이벤트를 원문 첫 문장으로 그린다
+### [x] Story 4: 연마 성공 이벤트를 원문 첫 문장으로 그린다
 - **Type**: tdd
 - **Goal**: `describeTeachEvent`에 `progress:studied` 갈래를 더해 `magic1.c:330` 첫 문장(`%s` = `spellName`, `\n` 조각은 공백 하나로 잇기)을 그리고, `describeEvent`의 JSON 폴백을 벗어나게 한다(G3, D11).
 - **Tasks**:
-  - [ ] T4.1 — Write a failing progress:studied row in describeTeachEvent.test.ts
+  - [x] T4.1 — Write a failing progress:studied row in describeTeachEvent.test.ts
     - 공통 지침의 `magic1.c:259-342` iconv 출력에서 `:330` 첫 문장을 확정해 보고서에 붙인다.
     - `cases` 배열 끝에 `// magic1.c:330` 주석과 함께 `['progress:studied', { type: 'progress:studied', spellNo: 7, spellName: '화염구', spells: <16개 0 배열>, consumedObjectId: 'obj-1' }, '<원문 첫 문장 리터럴, %s=화염구>']` 한 행을 더한다. 기존 `it.each(cases)` 두 블록(직접 호출·`describeEvent` 위임)이 이 행을 함께 돈다. 둘째 문장(`:332`)은 기대값에 없다.
-  - [ ] T4.2 — Add the progress:studied branch to describeTeachEvent
+  - [x] T4.2 — Add the progress:studied branch to describeTeachEvent
     - `case 'progress:studied': return …`(원문 첫 문장, `spellName` 보간). `spells`·`consumedObjectId`는 읽지 않는다.
     - 머리 주석 첫 줄을 "전수·연마 결과 이벤트"로 바꾸고, 변환 규칙 목록에 `progress:studied(:330)` 항목과 둘째 문장(`:332`)을 그리지 않는 이유(비법서 이름이 이벤트에 없고, 실으려면 와이어 변경이 필요 — D15)를 더한다. 둘째 문장 원문은 주석에도 옮기지 않고 줄 번호로만 가리킨다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client test`가 exit 0이고 `describeTeachEvent.test.ts`의 `progress:studied` 행이 직접 호출·`describeEvent` 위임 두 블록 모두에서 통과한다
-  - [ ] `grep -cE "// magic1\.c:330" packages/client/src/components/describeTeachEvent.test.ts`가 1 이상이다
-  - [ ] 둘째 문장 미표시 — `grep -nE "연마를 마치자" packages/client/src/components/describeTeachEvent.ts`가 exit 1이고 출력이 없다
-  - [ ] `git diff -U0 "$BASE" -- packages/client/src/components/describeTeachEvent.test.ts | grep -cE '^-[^-]'`가 0이다
-  - [ ] `describeEvent.ts` 무변경 — `git diff --exit-code "$BASE" -- packages/client/src/components/describeEvent.ts`가 exit 0이다
-  - [ ] 기존 테스트 파일 — `git diff --diff-filter=M --name-only "$BASE" -- '*.test.ts' '*.test.tsx'`의 출력이 `interpretCommandLine.test.ts`·`interpretCommandLine.property.test.ts`·`describeTeachEvent.test.ts`의 부분집합이다
-  - [ ] 공통 지침의 shared·server diff 0, `version.ts` diff 0, 무변경 파일 diff 0 명령이 모두 exit 0이고 출력이 없다
-  - [ ] 줄 수 — `describeTeachEvent.ts` ≤ B + 10, `describeTeachEvent.test.ts` ≤ B + 12
-  - [ ] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
+  - [x] `pnpm --filter client test`가 exit 0이고 `describeTeachEvent.test.ts`의 `progress:studied` 행이 직접 호출·`describeEvent` 위임 두 블록 모두에서 통과한다
+  - [x] `grep -cE "// magic1\.c:330" packages/client/src/components/describeTeachEvent.test.ts`가 1 이상이다
+  - [x] 둘째 문장 미표시 — `grep -nE "연마를 마치자" packages/client/src/components/describeTeachEvent.ts`가 exit 1이고 출력이 없다
+  - [x] `git diff -U0 "$BASE" -- packages/client/src/components/describeTeachEvent.test.ts | grep -cE '^-[^-]'`가 0이다
+  - [x] `describeEvent.ts` 무변경 — `git diff --exit-code "$BASE" -- packages/client/src/components/describeEvent.ts`가 exit 0이다
+  - [x] 기존 테스트 파일 — `git diff --diff-filter=M --name-only "$BASE" -- '*.test.ts' '*.test.tsx'`의 출력이 `interpretCommandLine.test.ts`·`interpretCommandLine.property.test.ts`·`describeTeachEvent.test.ts`의 부분집합이다
+  - [x] 공통 지침의 shared·server diff 0, `version.ts` diff 0, 무변경 파일 diff 0 명령이 모두 exit 0이고 출력이 없다
+  - [x] 줄 수 — `describeTeachEvent.ts` ≤ B + 10, `describeTeachEvent.test.ts` ≤ B + 12
+  - [x] `pnpm --filter client type-check`·`pnpm --filter client lint`가 exit 0이다
+- **Done**: aae0afb4341087fc3f8d47b2f7e0829318c83ff1
 - **Commit**: `feat(client): 연마 성공 이벤트를 원문 첫 문장으로 그린다`
   ```
   progress:studied를 JSON 덤프 대신 magic1.c:330 첫 문장으로 로그에 그린다.
