@@ -394,25 +394,26 @@
   Refs #206
   ```
 
-### [ ] Story 7: 태워·감정 실소켓 통합 테스트
+### [x] Story 7: 태워·감정 실소켓 통합 테스트
 - **Type**: tdd
 - **Goal**: 실제 WebSocket·라이브 월드·저장 flush 경로에서 본인·관찰자 이벤트, 대기 거부, 툼스톤·보상 영속, 재접속 소지품, 감정 결과와 직업 거부를 한 파일로 확인한다.
 - **Tasks**:
-  - [ ] T7.1 — Write incinerateLiveWorld integration test with actor and observer
+  - [x] T7.1 — Write incinerateLiveWorld integration test with actor and observer
     - 새 `packages/server/src/ws/incinerateLiveWorld.integration.test.ts`(< 350, `getLiveWorld.save.integration.test.ts`·`giveLiveWorld.integration.test.ts` 모양): 같은 방 X(도둑)·Z(관찰자).
     - `item:incinerate{target:'사과'}` → X `inventory:removed`·`item:incinerated`·`character:stats` 순, Z `item:incinerateObserved`.
     - 같은 틱 재시도 → `error{rule_rejected, '2초동안 기다리세요.', correlationId}`.
     - 저장 flush 뒤 objects 문서 없음, 캐릭터 금화 +4·경험치 +1, X 재접속 `inventory:snapshot`에 해당 `_id` 없음.
-  - [ ] T7.2 — Cover appraise result and non-thief rejection over the socket
+  - [x] T7.2 — Cover appraise result and non-thief rejection over the socket
     - `info:query{action:'appraise', target:'칼'}` → X `info:result{action:'appraise'}`, Z 전송 0. Z(도둑 아님)의 감정 → "도둑만 물건을 감정할수 있습니다.".
-  - [ ] T7.3 — Cover jackpot path with mocked combat rng and fake Date
+  - [x] T7.3 — Cover jackpot path with mocked combat rng and fake Date
     - `defaultCombatRng` 모듈 mock(`autoFleeLiveWorld.integration.test.ts` 선례)과 `Date`만 가짜로 둔 시각으로 행운 1건: X·Z `jackpot: true`, 저장 뒤 금화 +100004·경험치 +11.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/incinerateLiveWorld.integration.test.ts` 통과.
-  - [ ] `wc -l < packages/server/src/ws/incinerateLiveWorld.integration.test.ts` < 350.
-  - [ ] 이 Story는 테스트 파일 1개만 추가한다: `git diff --name-only HEAD~1 HEAD`(커밋 뒤)가 그 파일 하나(계획 진행 표시 경로 제외).
-  - [ ] P-4 동결 검사 두 명령 exit 0. P-5 검사 통과.
-  - [ ] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과.
+  - [x] `pnpm --filter server exec vitest run src/ws/incinerateLiveWorld.integration.test.ts` 통과.
+  - [x] `wc -l < packages/server/src/ws/incinerateLiveWorld.integration.test.ts` < 350.
+  - [x] 이 Story는 테스트 파일 1개만 추가한다: `git diff --name-only HEAD~1 HEAD`(커밋 뒤)가 그 파일 하나(계획 진행 표시 경로 제외).
+  - [x] P-4 동결 검사 두 명령 exit 0. P-5 검사 통과.
+  - [x] `pnpm build && pnpm type-check && pnpm lint && pnpm test` 통과.
+- **Done**: f8340e2a4ee15ad3fbccae4d1ffd3dd52f83999c
 - **Commit**: `test(server): 태워·감정 실소켓 통합 테스트를 더한다`
   ```
   본인·관찰자 이벤트 순서, 같은 틱 대기 거부, 저장 뒤 물건 문서 삭제와 보상,

@@ -20,6 +20,8 @@
 | `go` (가·들어가) — 아홉 동사 밖, #350 | `global.c:297-298` | `command6.c:76-356` | 0 | `world:go`(서버가 "어디로 가고 싶으세요?"로 거부) |
 | | | | 1+ (첫 인자만) | 첫 인자의 접두·서수 → `world:go{exit, exitOrdinal?}`, 서수가 1~99 밖이면 로컬 거부 "그런 출구는 없습니다." (기준은 [`movement-rooms.md`](movement-rooms.md) §가·들어가) |
 | `give` (줘) — 아홉 동사 밖, #343 | `global.c:318` | `command8.c:28-193` | 2+ (둘째까지) | 첫 인자가 냥이면 `item:giveGold{amount, recipient, recipientOrdinal?}`, 아니면 `item:give{target, ordinal?, recipient, recipientOrdinal?}`. 인자 부족·금액·서수 범위는 로컬 거부(기준은 [`item-give.md`](item-give.md) §입력란 해석) |
+| `burn` (태워·소각) — 아홉 동사 밖, #343 | `global.c:369-370` | `command2.c:1692-1754` | 0 / 1+ (첫 인자만) | 인자 없음은 로컬 거부 "무엇을 태우시려구요?", 서수 1~99 밖은 "당신은 그런것을 갖고 있지 않습니다.", 그 밖은 `item:incinerate{target, ordinal?}`(기준은 [`item-burn-appraise.md`](item-burn-appraise.md) §입력란 해석) |
+| `info_obj` (감정) — 아홉 동사 밖, #343 | `global.c:385` | `command3.c:958-1045` | 0 / 1+ (첫 인자만) | 인자 없음도 `info:query{action:'appraise', target:''}`(직업 검사가 먼저), 서수 1~99 밖만 로컬 거부 "당신은 그런것을 갖고 있지 않습니다." (기준은 [`item-burn-appraise.md`](item-burn-appraise.md)) |
 | `attack` (공격·공·쳐·때려) | `global.c:285-288` | `command5.c:36-87` | 0 | reject `attackMissingTarget` |
 | | | | 1+ (첫 인자만) | 서수 1~99 → `combat:attack{target, ordinal?}`, 밖 → reject `attackNotFound` |
 | `cast` (주문) | `global.c:307` | `magic1.c:23-115` | 0 | reject `castMissingSpell` |
@@ -128,7 +130,7 @@
 
 | 배정 | handler (동사) |
 |---|---|
-| #343 물건 명령 | `trade`(교환), `burn`(태워·소각), `info_obj`(감정) |
+| #343 물건 명령 | `trade`(교환) |
 | #344 도둑·탐색 | `steal`(훔쳐), `peek`(엿봐), `search`(검색·찾아), `track`(추적) |
 | #345 대장간 | `forge`(제련), `newforge`(무기만들기) |
 | #346 성장·개인 설정 | `buy_states`(향상), `change_class`(직업전환), `chg_name`(명명), `set_title`(칭호), `clear_title`(칭호삭제), `description`(묘사), `memo`(메모), `moon_set`(기억) |

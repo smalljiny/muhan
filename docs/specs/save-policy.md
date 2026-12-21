@@ -233,6 +233,7 @@ pending은 save 계층이 검증 없이 보관한 원시 스냅샷(`unknown`)이
 | 착용 장비 조회 | 마킹 없음 |
 | 상점 사·몬스터 상점 구입(#278) | `markObjectDirty(새 문서)` → `markCharacterDirtyRelocating`(금화 차감, 꼬리 이동) |
 | 상점 팔아 | `markCharacterDirty`(금화 가산) → `markObjectDeleted(물건)` |
+| 태워·소각(#343) | `markCharacterDirty`(보상) → `markObjectDeleted`(물건, 내장 내용물 포함 1건) |
 | 상점 수리 성공·파손(#278) | 성공은 `markObjectDirty(물건)` → `markCharacterDirtyRelocating`(금화 차감, 꼬리 이동). 파손은 `markObjectDeleted(물건)`만(금화 불변) |
 | 줘 — 물건(#343) | `markObjectDirty(owner 교체 문서)` 1회. 캐릭터 마킹·툼스톤 없음(문서 한 건 write라 중간 상태가 없다, [item-give.md](item-give.md) D7) |
 | 줘 — 금화(#343) | 사람: `markCharacterDirty(받는 쪽)` → `markCharacterDirtyRelocating(주는 쪽, 꼬리 이동)`. 몬스터: 주는 쪽 `markCharacterDirtyRelocating`만(몬스터 금화는 비영속). 받는 쪽 은행 fence 보류는 잔여 위험([item-give.md](item-give.md) §마킹 순서) |
