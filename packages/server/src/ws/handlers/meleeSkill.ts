@@ -29,14 +29,14 @@ import { executePlayerMeleeSkill } from './meleeSkillPlayer.js'
 import type { MeleeSkillCommand, PreparedMeleeSkill } from './meleeSkillExecCommon.js'
 
 /**
- * 직업 전투 기술 사전 단계 핸들러(melee-attack-skills 스펙 §1.1.1·§3.3, D3·D12·D13, OQ8, Story 6).
+ * 직업 전투 기술 사전 단계 핸들러(melee-attack-skills 스펙 §1.1.1·§3.3, D3·D12·D13, OQ8).
  *
  * `skill:melee{skill, target, ordinal?}`를 받아 공통 전처리(`now` 1회 → 라이브 → `composeCharacterFlags` 1회 → 방 →
  * 등록 전투상태) 뒤 `MELEE_SKILL_STEPS[skill]` 순서로 사전 단계를 실행하고, 모두 통과하면 실행 모듈에 넘긴다.
  *
  * ## 사전/실행 경계(OQ8)
  * 사전 단계(이 파일)는 **읽기만** 한다 — 거부되면 은신·투명·대기·적대·등록 전투상태가 그대로다(`register` 미호출).
- * 해제·재조립·대기 소모·실행 단계 무적 거부·적대 등록·굴림은 실행 모듈(`meleeSkillCreature.ts`, 사람은 Story 8의
+ * 해제·재조립·대기 소모·실행 단계 무적 거부·적대 등록·굴림은 실행 모듈(`meleeSkillCreature.ts`, 사람은
  * `meleeSkillPlayer.ts`)이 원본 순서로 한다. 원본 순서는 기습 command7.c:352-427, 교란 command8.c:352-420, 맹공
  * :499-573, 차기 :1169-1238이며, 모두 이 구간이 해제·`ltime` 앞이다.
  *
@@ -50,7 +50,7 @@ import type { MeleeSkillCommand, PreparedMeleeSkill } from './meleeSkillExecComm
  * `error{internal}`이다(진입 래퍼가 짝으로 등록하는 불변식 위반). `target`과 `pvp` 사이 단계(`fighting`)는 몬스터
  * 전용이라 피해자 조회 위치(`pvp` 대신 `target`)는 관측되지 않는다.
  *
- * ## 사람 대상 단계(Story 9, D7·D8·OQ2)
+ * ## 사람 대상 단계(D7·D8·OQ2)
  * - `pvp`: `checkPvpGate(…, SKILL_PVP_RULES[skill])` — 피해자 flags는 `composeCharacterFlags(victim.character, now)`
  *   (등록 상태 flags가 옛 값이어도 문서 기준, OQ8), 패거리는 `checkWar`(전쟁 미이식이라 늘 1). 이어 플레이어 매혹:
  *   기습은 공격자 방향 `isPlayerCharmRefused`(command7.c:412), 교란·맹공·차기는 피해자 방향

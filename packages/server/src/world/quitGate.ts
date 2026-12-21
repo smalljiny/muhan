@@ -18,7 +18,7 @@
  *   - 질병(player.c:626-629·670-673)·RPBEFU 방(player.c:653-654) → `combat/dot.ts` `attackCooldownSec` →
  *     `ws/healthPulseWiring.ts`.
  *   - 혼동 피해자(magic3.c:788-789) → `ws/handlers/debuffAtPlayer.ts`.
- *   - 기습·교란·맹공(command7.c:434-438·519, command8.c:463·470·473·575-576·671) → `ws/handlers/meleeSkillCreature.ts`.
+ *   - 기습·교란·맹공(command7.c:434-438·519, command8.c:463·470·473·575-576·671) → `ws/handlers/meleeSkillCreature.ts`·`meleeSkillPlayer.ts`.
  *   대응이 없는 writer는 `turn`(magic3.c:222)·`absorb`(magic3.c:343)뿐이고 포트에 미이식이다 — 그 명령을 이식하는
  *   토픽이 `nextAttackAt`을 함께 갱신한다.
  */

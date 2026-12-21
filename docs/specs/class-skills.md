@@ -316,7 +316,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 
 - 실행 단계 거부는 `[...lead, error{rule_rejected}]` 하나다(`lead` = 투명 해제 `world:unveiled`). 관찰자 통지와 `character:stats`는 없다(OQ7). `MELEE_SKILL_STEPS`는 사전 단계 순서만 담고, 실행 순서는 실행 모듈의 기술별 함수 표 `CREATURE_FLOWS`·`PLAYER_FLOWS`가 가진다(D3 적용 범위).
 - 투명 해제는 `releaseInvisibility(id, 'skill')`이고 해제 문구가 근접 공격("드러났습니다")과 시제가 달라 `world:unveiled.cause`에 `'skill'`을 더했다(D9). 은신·투명 해제가 엔트리를 바꾸면 flags를 다시 합성하고 이미 등록했으면 다시 조립·등록한다(소모한 대기는 carry로 이어받는다).
-- 대상 HP가 이미 1 미만(사망 취소 상태)이면 굴림·피해·원장·사망 없이 빗맞음이다(D10).
+- 피해 기술(기습·맹공·차기)은 대상 HP가 이미 1 미만(사망 취소 상태)이면 굴림·피해·원장·사망 없이 빗맞음이다(D10). 교란에는 이 가드가 없다.
 - 재조립 carry의 `nextKickAt`은 부재면 키를 만들지 않는다(조건부 spread).
 
 ### 성공률·임계·피해·지속
@@ -394,7 +394,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | D4·D5·D6 | 명중 1d20·보정 없음, 기술 피해에 힘·숙련·치명타 없음, 성공률·기습 대기의 능력치는 유효값 |
 | D7·D8 | `SKILL_PVP_RULES` 규칙표(`pvp.ts` 무변경), 매혹 조건은 원본 그대로(기습은 공격자, 나머지는 피해자 방향) |
 | D9 | 투명 해제 문구용 `world:unveiled.cause 'skill'` |
-| D10 | 대상 HP < 1이면 굴림 없이 빗맞음 |
+| D10 | 피해 기술(기습·맹공·차기)은 대상 HP < 1이면 굴림 없이 빗맞음(교란은 가드 없음) |
 | D13 | `meleeSkill: wiring.attackDeps` — `liveWorldWiring.ts`·`plugin.ts`·`assembleDeathSeams.ts`·`sessionFsm.ts` 무변경 |
 | D15·D16·D17·D18 | 번호는 develop + 1(51), 사망 공지 `killerId`, `nextKickAt` 선택 필드, MBEFUD 재사용 |
 | D19 | 상세는 이 문서에 두고 `combat.md`·`transport-protocol.md`에는 링크·버전·이력만 |
@@ -410,7 +410,7 @@ PHASTE(19)·PPRAYD(22)·PPOWER(52)·PSLAYE(53)·PMEDIT(54)(`mtype.h:364·367·39
 | §1.1.2 | 차기 명중 뒤 본인에게 붙는 대상 체력 막대(`display_status`, `:1301`) | 없다. `combat:attacked`도 체력 막대를 싣지 않는다 |
 | D12 | 기습은 원본이 클래스를 인자보다 먼저 본다 — 비자격자가 인자 없이 치면 클래스 문구 | 인자 없음은 클라이언트가 먼저 "누구를 기습하시려구요?"로 거부한다. 교란은 원본도 인자가 먼저라 같다 |
 | OQ6 | 사람 대상 교란·맹공의 혼동(`LT_BEFUD`) | 원본에도 읽는 곳이 없어 효과가 없고, 포트는 지속 굴림만 하고 상태를 남기지 않는다 |
-| D10 | 대상 HP < 1이면 원본은 굴린 뒤 판정한다 | 굴림 전에 가드해 굴림 없이 빗맞음이다(가드가 굴림·혼동보다 앞). 사람 대상도 같다 |
+| D10 | 대상 HP < 1이면 원본은 굴린 뒤 판정한다 | 피해 기술(기습·맹공·차기)은 굴림 전에 가드해 굴림 없이 빗맞음이다. 사람 대상도 같다 |
 | D8·OQ1 | 기습 사람 대상: 원본은 피해자에게 선행 문구(`command7.c:415`)를 보낸 뒤 charm2(`:424`)를 검사 — charm2 거부 시에도 피해자가 문구를 받는다 | 사전 단계가 무부작용이라 charm2 거부 시 피해자는 아무것도 받지 않는다 |
 | 표시 | `%M이`·`%j`·`%s를` 조사 | `이(가)`·`을(를)` 병기, 원문에 박힌 조사는 그대로. 색상은 클라이언트 표시 규칙에 맡긴다 |
 

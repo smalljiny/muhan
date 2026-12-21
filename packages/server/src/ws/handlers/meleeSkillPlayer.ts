@@ -58,11 +58,11 @@ import {
 } from './meleeSkillExecCommon.js'
 
 /**
- * 직업 전투 기술 사람 대상 실행 모듈(melee-attack-skills 스펙 §3.2·§3.3, Story 8).
+ * 직업 전투 기술 사람 대상 실행 모듈(melee-attack-skills 스펙 §3.2·§3.3).
  *
  * 사전 단계(`meleeSkill.ts`, 부작용 없음 — PvP 관문·매혹 거부 포함, OQ8)를 통과한 준비값을 받는다. 실행 첫
  * 단계로 피해자 전투상태를 재조립·등록하고(`refreshCombatState` — 물약으로 바꾼 flags·벗은 장비 armor를 실행
- * 직전 문서로 다시 파생, 계획 "스펙과 다르게 정한 점" 1), 그 뒤 기술별 공격자 쪽 순서는 몬스터 대상
+ * 직전 문서로 다시 파생 — 사전 단계는 부작용이 없어야 해서 여기서 한다), 그 뒤 기술별 공격자 쪽 순서는 몬스터 대상
  * (`meleeSkillCreature.ts`)과 같은 공통 단계(`meleeSkillExecCommon.ts`)로 한다. 몬스터 전용 단계(무적 거부·적대
  * 등록·원장)는 사람에게 없다.
  *

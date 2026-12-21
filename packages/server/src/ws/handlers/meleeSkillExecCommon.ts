@@ -16,7 +16,7 @@ import type { MeleeResultEvent } from './meleeSkillEvents.js'
 
 /**
  * 직업 전투 기술 실행 단계 공통(melee-attack-skills 스펙 §3.3) — 몬스터 대상(`meleeSkillCreature.ts`)과 사람
- * 대상(Story 8) 실행이 공유하는 준비값 타입과 공격자 쪽 단계(해제·재조립·거부·되쓰기 응답)다.
+ * 대상(`meleeSkillPlayer.ts`) 실행이 공유하는 준비값 타입과 공격자 쪽 단계(해제·재조립·거부·되쓰기 응답)다.
  *
  * - 해제가 엔트리를 바꾸면 같은 `now`로 flags를 다시 합성하고, 이미 등록했으면 다시 조립·등록한다(소모한 대기는
  *   carry로 이어받는다). 투명 해제 헬퍼도 등록 상태를 재조립하므로(`refreshCombatState`) 이후 단계는 늘
@@ -38,7 +38,7 @@ export interface PreparedMeleeSkill {
   /**
    * 사전 단계가 대기 게이트(`nextAttackAt`·`nextKickAt`)를 판정할 때 읽은 등록 전투상태(미등록이면 undefined).
    * 실행 단계는 이 값을 읽지 않고 재조립 carry를 `combatRegistry`에서 다시 읽는다 — 투명 해제가 그사이 재조립할 수
-   * 있어서다. Story 6 사전 단계가 채운다.
+   * 있어서다. 사전 단계(`meleeSkill.ts`)가 채운다.
    */
   readonly registered: PlayerCombatState | undefined
 }

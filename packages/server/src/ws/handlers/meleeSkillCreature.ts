@@ -57,12 +57,12 @@ import {
 } from './meleeSkillExecCommon.js'
 
 /**
- * 직업 전투 기술 몬스터 대상 실행 모듈(melee-attack-skills 스펙 §3.3, Story 5).
+ * 직업 전투 기술 몬스터 대상 실행 모듈(melee-attack-skills 스펙 §3.3).
  *
  * 사전 단계(`meleeSkill.ts`, 부작용 없음)를 모두 통과한 준비값을 받아 원본 순서대로 해제·전투상태 재조립·대기
  * 소모·무적 거부·적대 등록·굴림·피해·원장·혼동·처치·통지·되쓰기를 한다. 기술마다 순서가 섞이므로 실행 순서는
- * 단계 이름 표가 아니라 기술별 함수 표 `CREATURE_FLOWS`로 두고(계획 "스펙과 다르게 정한 점" 6), 공격자 쪽 공통
- * 단계(해제·재조립·거부·응답)는 `meleeSkillExecCommon.ts`에 두어 사람 대상 실행(Story 8)과 공유한다.
+ * 단계 이름 표가 아니라 기술별 함수 표 `CREATURE_FLOWS`로 두고, 공격자 쪽 공통
+ * 단계(해제·재조립·거부·응답)는 `meleeSkillExecCommon.ts`에 두어 사람 대상 실행(`meleeSkillPlayer.ts`)과 공유한다.
  *
  * | 기술 | 실행 순서 | 원본 |
  * |---|---|---|
