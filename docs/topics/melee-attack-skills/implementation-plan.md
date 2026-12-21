@@ -296,11 +296,11 @@ Story 순서의 근거:
   Refs #206
   ```
 
-### [ ] Story 6: (2a) 사전 단계 핸들러와 라우터 등록
+### [x] Story 6: (2a) 사전 단계 핸들러와 라우터 등록
 - **Type**: tdd
 - **Goal**: 새 `ws/handlers/meleeSkill.ts`의 `createMeleeSkillHandler(deps: AttackHandlerDeps)`가 공통 전처리 뒤 `MELEE_SKILL_STEPS[skill]` 순서로 부작용 없는 사전 단계를 실행하고 몬스터 대상을 실행 모듈에 넘기며, 라우터·deps가 `skill:melee`를 등록하고, 실소켓 통합 테스트가 몬스터 경로를 고정한다(G1·G2, D3·D12·D13, OQ8). 이 Story에서 사람 이름 질의는 기술별 "그런 …없습니다" 문구로 거부된다(2a 상태, Story 9가 연다).
 - **Tasks**:
-  - [ ] T6.1 — Write failing handler tests for per-skill step order
+  - [x] T6.1 — Write failing handler tests for per-skill step order
     - 새 `ws/handlers/meleeSkill.test.ts`(fake deps). 각 거부 케이스는 앞 단계를 모두 통과하는 입력으로 쓰고(다층 guard 원칙), 거부 응답은 `error{rule_rejected, 원문, correlationId: id}`이며 은신·투명·대기·적대·등록 전투상태가 바뀌지 않는다(부작용 없음 단언).
       - 기습: 클래스 거부가 실명보다 먼저(실명 + 비자격 → 클래스 문구), 실명 → "누구를 기습하시려구요?", 무기 없음·type 2(둔기) → 무기 문구, 대기 미도래 → `pleaseWaitMessage`(대상 해석 앞 — 없는 대상이어도 대기 문구), 몬스터 이미 적대 → "싸울 수 없습니다"(대명사), MUNKIL → 해칠수 없습니다(해제 앞, `world:unveiled` 없음), 매혹2(공격자 매혹 중 ∧ 몬스터 이름이 `charmList`에 있음) 거부.
       - 교란: 클래스, 대상 없음 "그런것은 여기 없습니다.", 대기 미도래가 대상 해석 **뒤**(없는 대상 → 대상 문구), 이미 적대여도 통과(전투 중 사용), 실명이어도 사전 단계 통과.
@@ -310,27 +310,28 @@ Story 순서의 근거:
       - 2a 상태: 같은 방 사람 이름 → 기술별 대상 없음 문구(Story 9가 이 행을 사람 실행으로 바꾼다 — 이 행은 Story 9 허용 목록에 있다).
       - 라이브 미등록·방 미해석 → `error{internal}`. 다른 `type` → `undefined`.
       - 미등록 전투상태(첫 사용) → 대기 게이트 없음.
-  - [ ] T6.2 — Implement createMeleeSkillHandler pre-stage in meleeSkill.ts
+  - [x] T6.2 — Implement createMeleeSkillHandler pre-stage in meleeSkill.ts
     - 공통 전처리(`now` 1회 → 라이브 → `composeCharacterFlags` 1회 → 방 → 등록 전투상태) 뒤 단계 함수 표 `Record<MeleeSkillStep, StepFn>`를 `MELEE_SKILL_STEPS[skill]` 순서로 실행한다. 단계는 읽기만 한다. 대상 해석은 `resolveRoomCreature`(공격자 flags로 가시성)·`eucKrByteLength`. 무기 종류는 `findWieldedPair(pairObjects(live.inventory))?.template.type ∈ {0,1}`. 대기 슬롯은 `MELEE_SKILL_SLOT`으로 `nextAttackAt` 또는 `nextKickAt ?? 0`, 남은 초는 `Math.ceil`. 사전 단계 통과 시 `executeCreatureMeleeSkill`에 준비값을 넘긴다. 머리 주석에 사전/실행 경계(OQ8)와 원본 줄을 적는다.
-  - [ ] T6.3 — Register skill:melee in router and command registry deps
+  - [x] T6.3 — Register skill:melee in router and command registry deps
     - `ws/router.ts`: import 한 줄, `GameCommandDeps.meleeSkill?: AttackHandlerDeps`(문서 주석 한 줄), `selfBuff` 블록 바로 뒤 `if (deps?.meleeSkill !== undefined) registry.set('skill:melee', createMeleeSkillHandler(deps.meleeSkill))` 블록.
     - `ws/commandRegistryDeps.ts`: `selfBuff:` 줄 바로 뒤 `meleeSkill: wiring.attackDeps,` 한 줄. 머리 주석의 규칙 명령 목록에 `meleeSkill`을 같은 줄 안에서 더한다.
     - 새 `ws/router.meleeSkill.test.ts`: deps 없으면 `rejected{unknown_type}`, 있으면 디스패치, `skill:melee{skill:'trip', id:'x'}` → `rejected{bad_payload, correlationId:'x'}`.
-  - [ ] T6.4 — Add live-world integration tests for creature targets
+  - [x] T6.4 — Add live-world integration tests for creature targets
     - 새 `ws/meleeSkillLiveWorld.integration.test.ts`(`selfBuffLiveWorld.integration.test.ts`·`upDmgLiveWorld.testutil.ts` 하네스, 고정 rng):
       - 권법가 `고블린 맹공` 명중 → 응답 `[skill:meleeResult, character:stats]`, 몬스터 `enemies`에 공격자, MBEFUD·`befuddledUntil` 설정 → 다음 `combatTick`의 몬스터 반격 피해가 `monsterDamage` 1/3 규칙으로 줄어든다.
       - 도둑(은신 상태) `기습` 처치 → `fireCreatureDeath` 경로로 경험치 증가가 공격자 `character:stats`에 보이고, 같은 방 관찰자가 `skill:meleeObserved{died:true}` → `world:room`을 받는다.
       - 같은 연결에서 차기 직후 `combat:attack`이 대기 거부 없이 통과(슬롯 독립).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server test`가 exit 0이고 T6.1·T6.3·T6.4의 새 케이스가 통과한다
-  - [ ] 단계 순서 원문 — `grep -cE "누구를 기습하시려구요\?|그런것은 여기 없습니다\.|싸우는 중입니다|권법가만 쓸수 있는 기술입니다\." packages/server/src/ws/handlers/meleeSkill.test.ts`가 4 이상이다
-  - [ ] `grep -cE "'skill:melee'" packages/server/src/ws/router.ts`가 1이고, `git diff -U0 HEAD -- packages/server/src/ws/commandRegistryDeps.ts | grep -cE '^\+[^+]'`가 2 이하다
-  - [ ] `git diff -U0 HEAD -- packages/server/src/ws/router.ts`의 hunk가 import 한 줄, deps 필드·주석, `selfBuff` 블록 뒤 새 블록뿐이다(Story 보고서에 hunk 목록)
-  - [ ] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
-  - [ ] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
-  - [ ] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
-  - [ ] 줄 수 기준 `router.ts` ≤ B + 6, `commandRegistryDeps.ts` ≤ B + 2, `meleeSkill.ts` < 400
-  - [ ] 공통 지침의 무변경 파일 diff 0 명령(`plugin.ts`·`liveWorldWiring.ts`·`sessionFsm.ts`·`combatHandlerDeps.ts` 포함)이 exit 0이고 출력이 없다
+  - [x] `pnpm --filter server test`가 exit 0이고 T6.1·T6.3·T6.4의 새 케이스가 통과한다
+  - [x] 단계 순서 원문 — `grep -cE "누구를 기습하시려구요\?|그런것은 여기 없습니다\.|싸우는 중입니다|권법가만 쓸수 있는 기술입니다\." packages/server/src/ws/handlers/meleeSkill.test.ts`가 4 이상이다
+  - [x] `grep -cE "'skill:melee'" packages/server/src/ws/router.ts`가 1이고, `git diff -U0 HEAD -- packages/server/src/ws/commandRegistryDeps.ts | grep -cE '^\+[^+]'`가 2 이하다
+  - [x] `git diff -U0 HEAD -- packages/server/src/ws/router.ts`의 hunk가 import 한 줄, deps 필드·주석, `selfBuff` 블록 뒤 새 블록뿐이다(Story 보고서에 hunk 목록)
+  - [x] 기존 테스트 파일 무변경 — `git diff --diff-filter=M --name-only HEAD -- '*.test.ts' '*.test.tsx'`의 출력이 없다
+  - [x] 프로토콜 번호 — `test "$CUR_V" -eq "$((BASE_V + 1))"`가 exit 0이다
+  - [x] `pnpm --filter server type-check`·`pnpm --filter server lint`가 exit 0이다
+  - [x] 줄 수 기준 `router.ts` ≤ B + 6, `commandRegistryDeps.ts` ≤ B + 2, `meleeSkill.ts` < 400
+  - [x] 공통 지침의 무변경 파일 diff 0 명령(`plugin.ts`·`liveWorldWiring.ts`·`sessionFsm.ts`·`combatHandlerDeps.ts` 포함)이 exit 0이고 출력이 없다
+- **Done**: 5f838778683c8c87c87a5d02b89ee0fe021d50cb
 - **Commit**: `feat(server): 직업 전투 기술 명령을 몬스터 대상으로 연결한다`
   ```
   기습·교란·맹공·차기 명령이 원본 기술별 순서로 클래스·실명·무기·대기·
