@@ -208,11 +208,11 @@ Story 순서의 근거:
   Refs #37
   ```
 
-### [ ] Story 4: 게시판 해석 게이트와 흐름 서비스
+### [x] Story 4: 게시판 해석 게이트와 흐름 서비스
 - **Type**: tdd
 - **Goal**: `board/boardGates.ts`(순수 동기 게이트)와 `board/boardService.ts`(저장소 단계·송출 정규화)가 스펙 §1.1.1·§3.3의 판정 순서·문구·권한을 원본대로 돌려준다(G2, D4·D6·D10·D13).
 - **Tasks**:
-  - [ ] T4.1 — Write failing gate order tests with board.c line refs
+  - [x] T4.1 — Write failing gate order tests with board.c line refs
     - 새 `board/boardGates.test.ts`(< 400), 행마다 원본 줄 주석:
       - `resolveBoard(room, flags, {requireSpecial})`: 키워드 `'게시판'` 첫 일치(`resolveRoomItem`, 서수 1). 없음 → `noBoard`. `requireSpecial`이고 `special !== 4` → `noBoard`(:408-414). type 표 밖 → `invalidBoard`. 통과 시 `{item, board: type}`.
       - 방 3339 모양(`special` 7, type 107): 목록용 해석 통과, 글삭제용 해석 `noBoard`(D4 비대칭).
@@ -221,25 +221,26 @@ Story 순서의 근거:
       - 관찰자 통지와 type 검사의 순서를 위해 해석을 두 단계(`findBoardItem` → `checkBoardType`)로도 노출한다 — 목록·쓰기 시작은 "물건 찾기 → 통지 → type 검사" 순서다(:105·:109, :218·:222).
       - `checkDeleteUsage(number, isDm)`: `number === 1`이고 비-DM이면 `deleteUsage`(:402-406), DM은 통과.
       - `isDm(class)`: 12만 true, 11(SUB_DM)·10 false(`combat/constants.ts` `DM`).
-  - [ ] T4.2 — Write failing service tests with a fake store
+  - [x] T4.2 — Write failing service tests with a fake store
     - 새 `board/boardService.test.ts`(< 400), 저장소는 메모리 가짜(`BoardStore` 구현):
       - 목록: `listPosts` 인자 `includeDeleted`가 DM에서만 true, `limit` 100. 0행이면 `board:listing{entries: []}`(문구는 클라이언트가 "등록된 게시물이 없습니다.").
       - 확정: `allocateNumber` → `insertPost(authorId, authorName, postedAt=now, lines, title, readnum 0)` → `board:posted`. 줄 0개도 저장한다(원본 `.`만 친 경우도 레코드를 쓴다, :284-310).
       - 읽기 판정 순서(다층 guard — 각 거부는 앞 게이트를 모두 통과한 입력으로): 없는 번호 → `outOfRange`(:350-355). `readnum < 0`·비-DM → `deletedPost`(:359-363). DM은 삭제 글을 읽는다. 읽는 이 ≠ 올린이면 `readAndCount`를 부르고 증가 **전** `readnum`으로 `board:article`(:367-382). 읽는 이 = 올린이면 `readAndCount`를 부르지 않는다(조회수 불변). 관찰자 통지 콜백은 범위·삭제 거부 뒤, 글 출력 전에 한 번 불린다(:364).
       - 글삭제 판정 순서: 없는 번호 → `outOfRange`(:433-436). 올린이 id ≠ 행위자이고 비-DM → `noPermission`(:440-444). DM은 남의 글을 지운다. `toggleDeleted` 결과 음수 → `board:deleted{restored: false}`, 양수 → `{restored: true}`(:445-452). 관찰자 통지 없음.
       - 송출 정규화(#338·#356, 공통 지침): 저장된 제목·줄·올린이 이름에 금지 문자(`\u0007`, 이름 금지 문자)가 있으면 지우고 앞뒤 공백을 보존하며, 41바이트 제목·256바이트 줄은 절단한다. 이름에서 금지 문자를 지운 결과가 41자 이상이면 40자로 자른다.
-  - [ ] T4.3 — Write failing fast-check property for outbound normalization
+  - [x] T4.3 — Write failing fast-check property for outbound normalization
     - 새 `board/boardService.property.test.ts`(< 400): 임의 문자열(금지 문자·서로게이트·제어 문자 포함)의 저장 문서(제목·줄·이름은 경계 스키마 길이 안)에서 `toListingEntry`·`toArticle` 결과가 항상 `board:listing`·`board:article` 이벤트 스키마를 통과한다(2000회).
-  - [ ] T4.4 — Implement boardGates.ts and boardService.ts
+  - [x] T4.4 — Implement boardGates.ts and boardService.ts
     - `SP_BOARD = 4`(`// mtype.h:556`)는 `boardGates.ts`에 둔다. 게이트는 순수 함수다(저장소·시각·rng 없음).
     - 서비스는 `mailService.ts` 구조(결과 `{ok:true, event} | {ok:false, message}`, 시각은 인자, 저장소 오류는 그대로 전파)를 따른다. 읽기의 관찰자 통지는 서비스가 콜백(`notifyRead`)으로 받아 판정 순서 안에서 부른다.
 - **허용 목록**: 없음.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/board`가 exit 0이다.
-  - [ ] 원본 대조 주석이 게이트·서비스 표 테스트에 있다 — `grep -cE "// board\.c:[0-9]" packages/server/src/board/boardGates.test.ts packages/server/src/board/boardService.test.ts`의 합이 12 이상이다.
-  - [ ] property 테스트가 2000회 이상 돈다 — `grep -nE "numRuns: *[0-9]{4,}" packages/server/src/board/boardService.property.test.ts`가 exit 0이다.
-  - [ ] `pnpm --filter server exec tsc --noEmit`이 exit 0이다.
-  - [ ] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+  - [x] `pnpm --filter server exec vitest run src/board`가 exit 0이다.
+  - [x] 원본 대조 주석이 게이트·서비스 표 테스트에 있다 — `grep -cE "// board\.c:[0-9]" packages/server/src/board/boardGates.test.ts packages/server/src/board/boardService.test.ts`의 합이 12 이상이다.
+  - [x] property 테스트가 2000회 이상 돈다 — `grep -nE "numRuns: *[0-9]{4,}" packages/server/src/board/boardService.property.test.ts`가 exit 0이다.
+  - [x] `pnpm --filter server exec tsc --noEmit`이 exit 0이다.
+  - [x] 공통 지침의 동결 파일·항목 추가만·줄 수·새 파일 400줄·허용 목록 검사를 모두 통과한다.
+- **Done**: 06d92fbd2cf650a846ea0d5dc7e79d77995991b6
 - **Commit**: `feat(server): 게시판 판정 순서와 송출 정규화를 더한다`
   ```
   게시판 물건 해석(키워드 첫 일치·SP_BOARD·type 표)과 목록·확정·읽기·
