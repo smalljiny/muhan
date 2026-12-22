@@ -141,30 +141,31 @@ git diff "$MB" -- packages/client/src | grep -E '^\+[^+]' | grep -E 'sessionStor
   Refs #62
   ```
 
-### [ ] Story 2: 끈 채널 목록 저장 channelFilterStorage
+### [x] Story 2: 끈 채널 목록 저장 channelFilterStorage
 - **Type**: tdd
 - **Goal**: 끈 채팅 채널 목록을 저장소 키 `muhan:eventLog:hiddenChannels:v1`에 `{"hidden":[…]}`로 읽고 쓰며, 모든 실패를 기본값(빈 집합)으로 삼킨다(G3).
 - **Tasks**:
-  - [ ] T2.0 — Record merge-base sha and run frozen check F
-  - [ ] T2.1 — Write channelFilterStorage.test.ts with fake Storage cases
+  - [x] T2.0 — Record merge-base sha and run frozen check F
+  - [x] T2.1 — Write channelFilterStorage.test.ts with fake Storage cases
     - 왕복(save → load), 키 없음, `"{"`, `{"hidden":"x"}`, `null`, 알 수 없는 채널 이름(버림), 중복(제거) → 정의대로.
     - `getItem`·`setItem`이 던지는 가짜 저장소에서 예외가 밖으로 나오지 않음.
     - fast-check: 임의 문자열을 값으로 넣어도 `load`가 던지지 않고 결과가 알려진 채널의 부분집합.
     - 저장 값 형식이 끈 채널만 담은 `{"hidden":[...]}`인지 `setItem` 인자로 확인.
-  - [ ] T2.2 — Run the tests and confirm they fail (RED)
-  - [ ] T2.3 — Implement channelFilterStorage.ts with type guard and safe load/save (GREEN)
+  - [x] T2.2 — Run the tests and confirm they fail (RED)
+  - [x] T2.3 — Implement channelFilterStorage.ts with type guard and safe load/save (GREEN)
     - `isStoredHiddenChannels`(객체이고 `hidden`이 문자열 배열) 타입 가드, `zod` import 없음(R1-1).
     - `loadHiddenChannels(storage)`: `ReadonlySet<ChatStreamChannel>`, 알려진 id만 남김. `saveHiddenChannels(storage, hidden)`: 예외를 삼키고 `console` 출력 없음.
     - 알려진 채널 집합은 `streamChannel.ts`의 `CHAT_STREAM_CHANNELS`에서 얻는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/components/channelFilterStorage.test.ts` exit 0
-  - [ ] `pnpm --filter client type-check` exit 0, `pnpm --filter client lint` exit 0
-  - [ ] `grep -c 'muhan:eventLog:hiddenChannels:v1' packages/client/src/components/channelFilterStorage.ts` 출력 1 이상
-  - [ ] `grep -nE "from ['\"]zod['\"]" packages/client/src/components/channelFilterStorage.ts` 출력 0, exit 1
-  - [ ] `wc -l < packages/client/src/components/channelFilterStorage.ts` 출력 < 100, 테스트 < 400
-  - [ ] T2.2에서 실패(RED)를 확인한 기록이 Story 보고서에 있다
-  - [ ] P3 동결 검사 F 통과
-  - [ ] P4 추가 줄 검사 A 두 명령 모두 출력 0, exit 1
+  - [x] `pnpm --filter client exec vitest run src/components/channelFilterStorage.test.ts` exit 0
+  - [x] `pnpm --filter client type-check` exit 0, `pnpm --filter client lint` exit 0
+  - [x] `grep -c 'muhan:eventLog:hiddenChannels:v1' packages/client/src/components/channelFilterStorage.ts` 출력 1 이상
+  - [x] `grep -nE "from ['\"]zod['\"]" packages/client/src/components/channelFilterStorage.ts` 출력 0, exit 1
+  - [x] `wc -l < packages/client/src/components/channelFilterStorage.ts` 출력 < 100, 테스트 < 400
+  - [x] T2.2에서 실패(RED)를 확인한 기록이 Story 보고서에 있다
+  - [x] P3 동결 검사 F 통과
+  - [x] P4 추가 줄 검사 A 두 명령 모두 출력 0, exit 1
+- **Done**: 427fdb5b461175cb76bb22ab8caa2e3370713411
 - **Commit**: `feat(client): 끈 채팅 채널 목록을 localStorage 값으로 읽고 쓴다`
   ```
   channelFilterStorage.ts가 끈 채널만 {"hidden":[...]}로 저장하고 읽는다.
