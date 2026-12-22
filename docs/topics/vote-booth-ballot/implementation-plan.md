@@ -446,24 +446,25 @@ COMMIT_MSG
   Refs #206
   ```
 
-### [ ] Story 4: 안건·투표 저장소와 안건 텍스트 해석기
+### [x] Story 4: 안건·투표 저장소와 안건 텍스트 해석기
 
 - **Type**: tdd
 - **Goal**: 원본 `ISSUE` 형식 텍스트를 문항 목록으로 바꾸는 순수 해석기와, `voteAgendas`(문서 1건)·`voteBallots`(캐릭터마다 1건) 두 컬렉션을 다루는 `VoteRepository`(`VoteStore` 구현)를 만든다(G3 저장, §3.3·§3.4 해석 표, D8~D10·D13·D26).
 - **Tasks**:
-  - [ ] T4.1 — Implement parseAgendaText for the original ISSUE file format
+  - [x] T4.1 — Implement parseAgendaText for the original ISSUE file format
     - 새 `packages/server/src/vote/agendaText.ts`(< 120줄): 스펙 §3.4 해석 표 그대로. 결과 `{ok: true, questions, warnings} | {ok: false, error}`, 던지지 않음, 문항 앞뒤 공백 보존. 한도는 shared `VOTE_QUESTION_MAX`·`VOTE_QUESTION_TEXT_MAX`. 오류·경고 문구는 표 원문 그대로(이름 붙은 상수).
     - 새 `agendaText.test.ts`: 표 행마다 하나 — `\r\n`, 둘째 낱말 경고, 79 초과 경고 + 79문항(T23 해석기 쪽), 줄 부족·초과 경고, 빈 문항·공백만 문항, 500·501자, 제어 문자(탭 허용), 머리 줄만, 문항 수 0·음수·숫자 아님, 파일 끝 빈 줄.
     - 새 `agendaText.property.test.ts`: 임의 문항 목록(1~79개, 각 1~500자, 제어 문자 없음, 비공백 포함)을 원본 형식으로 쓴 텍스트 왕복, 임의 문자열 입력에 던지지 않음. 비-vacuity 카운터.
-  - [ ] T4.2 — Implement VoteRepository with agenda and ballot collections
+  - [x] T4.2 — Implement VoteRepository with agenda and ballot collections
     - 새 `packages/server/src/repo/voteRepository.ts`(< 220줄): 스펙 §3.3의 `VoteAgenda`·`VoteBallot`·`VoteStore`와 `VoteRepository`(`readAgenda`·`readBallot`·`writeBallot`·`replaceAgenda`·`setAgendaOpen`·`removeAgenda`·`listBallots`·`init`) + **`countBallots(): Promise<number>`**(운영 미리 보기의 "지워질 투표 수" — 계획 추가). 서버 전용 Zod 경계 스키마로 읽기·쓰기 검증(`memoRepository.ts` 선례), 필터에는 검증한 값만. `replaceAgenda`는 현재 revision + 1 `replaceOne` upsert(`open: true`, `updatedAt`) 뒤 `deleteMany({revision: {$ne: 새 revision}})`.
     - 새 실 Mongo 테스트 `repo/voteRepository.test.ts`(`mongoTestDb.testutil.ts`, 400줄 넘으면 `voteRepository.ballot.test.ts`로 나눈다): 안건 없음 `null`, `replaceAgenda` revision 1 → 2와 옛 투표 삭제 수, `setAgendaOpen` 안건 없음 false·있음 true, `removeAgenda` 두 컬렉션 정리, `writeBallot` upsert 덮어쓰기('AAA' → 'BBB' 한 문서, T15), `listBallots(revision)` 필터, `countBallots`, 경계 스키마 위반 문서 읽기 throw, `init` 인덱스 `{revision:1}`, 객체 `characterId` 거부(필터 주입 방지).
 - **Completion Criteria**:
-  - [ ] P-V 명령 전부 exit 0, 새 knip·deps 경고 0줄(이 Story의 export를 아직 쓰는 프로덕션 코드가 없어 knip이 미사용 export를 보고하면, 그 줄은 Story 5·6에서 사라질 것으로 `$L/knip-pending.txt`에 기록하고 Story 6 완료 기준에서 0줄을 확인한다)
-  - [ ] SaveEngine 우회 검증: `added 'packages/server/src/repo/voteRepository.ts' | grep -E 'markDirty|SaveEngine'` exit 1, 출력 없음
-  - [ ] `grep -cE "'voteAgendas'|'voteBallots'" packages/server/src/repo/voteRepository.ts` 출력 2 이상
-  - [ ] P-A: 이 Story가 바꾼 기존 파일 없음(삭제 0), 이전 Story 값 유지
-  - [ ] P-L(새 파일 400 미만)·P-F·P-N·P-T(기존 테스트 변경 없음)·P-X 통과
+  - [x] P-V 명령 전부 exit 0, 새 knip·deps 경고 0줄(이 Story의 export를 아직 쓰는 프로덕션 코드가 없어 knip이 미사용 export를 보고하면, 그 줄은 Story 5·6에서 사라질 것으로 `$L/knip-pending.txt`에 기록하고 Story 6 완료 기준에서 0줄을 확인한다)
+  - [x] SaveEngine 우회 검증: `added 'packages/server/src/repo/voteRepository.ts' | grep -E 'markDirty|SaveEngine'` exit 1, 출력 없음
+  - [x] `grep -cE "'voteAgendas'|'voteBallots'" packages/server/src/repo/voteRepository.ts` 출력 2 이상
+  - [x] P-A: 이 Story가 바꾼 기존 파일 없음(삭제 0), 이전 Story 값 유지
+  - [x] P-L(새 파일 400 미만)·P-F·P-N·P-T(기존 테스트 변경 없음)·P-X 통과
+- **Done**: b5a5d1ee9eedc58e31ad05967280a0691be4b193
 - **Commit**: `feat(server): 투표 안건·투표 저장소와 안건 텍스트 해석기를 더한다`
   ```
   안건은 voteAgendas 문서 한 건(revision·진행 여부·문항 목록), 투표는
