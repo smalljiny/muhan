@@ -94,7 +94,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 | 입장 | `ws/worldNoticeWiring.ts`의 `withWorldNotices`가 감싼 `entry.place` | 호출 전 라이브 레지스트리에 없던 캐릭터(새 배치), class < DM(12), `dmInvisible` 아님 | `noBroadcast`가 아닌 라이브 접속자, **입장자 본인 제외** |
 | 퇴장 | 감싼 `lifecyclePort.onSessionEnd` | 사유가 `shutdown`이 아님, class < DM(12), `dmInvisible` 아님(입장과 같은 `announcesPresence`), 라이브 엔트리가 있음. 엔트리가 해제되기 전에 이름·class를 읽는다 | `noBroadcast`가 아닌 라이브 접속자, 떠나는 본인 제외 |
 | 사망(라운드) | `ws/combatRoundNotifier.ts` 5단계, 사망자마다 부활 알림 앞(`death-notice` 격리 단계) | 사망한 방이 RSUVIV(대련장)가 아님. 처치자는 `report.creature` | 라이브 접속자 전원(사망자·`noBroadcast` 포함) |
-| 사망(그 밖) | `ws/playerDeathNotice.ts`의 `notifyPlayerDeath`, 사망 seam 뒤 부활 알림 앞 | RSUVIV가 아님. `killerId`가 있으면 플레이어 처치자(PvP 근접·주문), 없으면 `killer: null`(DoT·등반 낙상) | 라이브 접속자 전원 |
+| 사망(그 밖) | `ws/playerDeathNotice.ts`의 `notifyPlayerDeath`, 사망 seam 뒤 부활 알림 앞 | RSUVIV가 아님. `killerId`가 있으면 플레이어 처치자(PvP 근접·주문), 없고 `creatureKillerName`이 있으면 몬스터 처치자(대화 주문), 둘 다 없으면 `killer: null`(DoT·등반 낙상) | 라이브 접속자 전원 |
 | 레벨·초인 | `ws/handlers/train.ts`가 성공 결과를 확정한 뒤 `deps.announce` | `prestige === 'caretaker'`면 `prestige`, 아니면 `levelsGained >= 1`이면 `levelUp`, 나머지는 없음 | 라이브 접속자 전원 중 수련자 본인 제외, 본인은 응답 끝에서 받는다 |
 | 향상 | `ws/handlers/statUpgrade.ts`가 구입 결과를 확정한 뒤 `deps.announce` | 구입 성공 | 라이브 접속자 전원 중 본인 제외, 본인은 응답 첫 이벤트로 받는다 |
 

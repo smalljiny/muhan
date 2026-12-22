@@ -489,21 +489,22 @@ COMMIT_MSG
   Refs #401
   ```
 
-### [ ] Story 7: 입력란 property 허용 거부 문구를 모든 해석기 문구로 넓힘 (LOW 2)
+### [x] Story 7: 입력란 property 허용 거부 문구를 모든 해석기 문구로 넓힘 (LOW 2)
 
 - **Type**: tdd
 - **Goal**: `interpretCommandLine.property.test.ts`의 허용 거부 문구 집합이 입력란 해석기의 모든 지역 거부 문구를 덮고, 새 해석기 문구가 빠지면 가드 테스트가 실패하게 한다(Goal 6, D15).
 - **Tasks**:
-  - [ ] T7.1 — Add a guard test that every reject source is imported by the property test
+  - [x] T7.1 — Add a guard test that every reject source is imported by the property test
     - 새 테스트 `interpretCommandLine.rejectSources.test.ts`(< 150줄, RED 먼저): `node:fs`로 `packages/client/src/commandLine/interpret*.ts`(테스트 제외) 원문을 읽어 `reject(` 호출 인자 안의 대문자 식별자(`/\b[A-Z][A-Z0-9_]*(?:_LOCAL_REJECT|_TEXT)\b/`)를 모으고, 그 집합이 `interpretCommandLine.property.test.ts` 원문의 import 식별자 집합에 모두 들었는지 단언한다. 식별자가 없는 호출(`interpretInfoCommand.ts:67` `reject(spec.notFound)`)은 파일별 명시 대응표(`INFO_LOCAL_REJECT`)로 처리하고, 대응표 항목이 그 파일에 실제로 있는지도 단언한다. 이 시점에는 `BANK_LOCAL_REJECT` 등이 없어 실패한다.
-  - [ ] T7.2 — Extend the allowed reject message sets in the property test
+  - [x] T7.2 — Extend the allowed reject message sets in the property test
     - `interpretCommandLine.property.test.ts`: :22 뒤 import 삽입(`BANK_LOCAL_REJECT`·`BANK_VAULT_LOCAL_REJECT`·`DOOR_LOCAL_REJECT`·`ITEM_USE_LOCAL_REJECT`·`TEACH_LOCAL_REJECT`·`TRADE_LOCAL_REJECT`·`WHO_LOCAL_REJECT`·`INFO_LOCAL_REJECT`와 공유 문구 `ALIAS_TEXT`·`FINGER_TEXT`·`TITLE_DESCRIPTION_TEXT` — 이미 import된 `BOARD_TEXT`·`MEMO_TEXT`·`RENAME_REMEMBER_TEXT`는 새 import 줄에서 다시 가져오지 않는다), :44 뒤 `OTHER_REJECT_MESSAGES` 집합(위 표의 모든 값 + `BOARD_TEXT.outOfRange`·`MEMO_TEXT.noSuchUser`·`RENAME_REMEMBER_TEXT.rememberUsage`·`RENAME_REMEMBER_TEXT.noSuchObject`; 함수형 값은 그 문구가 고정 문자열이 아니면 접두·접미 판정 함수로 둔다), :132 뒤 `OTHER_REJECT_MESSAGES.has(result.message) ||` 한 줄. 기존 집합·단언·생성기는 고치지 않는다(삽입만, G15).
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] 가드 RED 확인: T7.2 전 `pnpm --filter client exec vitest run src/commandLine/interpretCommandLine.rejectSources.test.ts`가 실패하고(로컬 기록에 실패 식별자 목록), T7.2 뒤 exit 0
-  - [ ] 삽입 전용 검증: `removed packages/client/src/commandLine/interpretCommandLine.property.test.ts` exit 1, 출력 없음
-  - [ ] 해석기 불변 검증: `git diff --name-only "$MB" -- packages/client/src/commandLine | grep -vE '\.test\.ts$'` exit 1, 출력 없음
-  - [ ] P-L(+40 이하, 새 파일 < 150)·P-F·P-T(G15만)·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] 가드 RED 확인: T7.2 전 `pnpm --filter client exec vitest run src/commandLine/interpretCommandLine.rejectSources.test.ts`가 실패하고(로컬 기록에 실패 식별자 목록), T7.2 뒤 exit 0
+  - [x] 삽입 전용 검증: `removed packages/client/src/commandLine/interpretCommandLine.property.test.ts` exit 1, 출력 없음
+  - [x] 해석기 불변 검증: `git diff --name-only "$MB" -- packages/client/src/commandLine | grep -vE '\.test\.ts$'` exit 1, 출력 없음
+  - [x] P-L(+40 이하, 새 파일 < 150)·P-F·P-T(G15만)·P-X 통과
+- **Done**: b8b8be820b9803fbbdb99a094f6bb2c44ce38cc7
 - **Commit**: `test(client): 입력란 property 허용 거부 문구를 모든 해석기 문구로 넓힌다`
   ```
   다글자 동사의 지역 거부 문구가 허용 집합에 없어 property 실패를

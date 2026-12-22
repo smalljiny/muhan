@@ -1,6 +1,6 @@
 # 대화 — 몬스터 키워드 대화와 대화 행동 (monster-talk)
 
-입력란 `<몬스터> [키워드] 대화`를 원본 `talk`(`legacy/muhan/src/command8.c:798-869`)와 `talk_action`(`command8.c:883-1010`)의 판정 순서·문구대로 처리하는 기준 문서(#347 일부). 키워드 없이 말을 걸면 몬스터의 기본 대화 문구를 듣고, 키워드가 대화 파일의 항목과 맞으면 응답을 들은 뒤 몬스터가 공격·사회 행동·아이템 주기를 한다. 주문(CAST) 행동은 응답 줄까지만 내고(D3), 임무 아이템 주기는 거부한다(D11).
+입력란 `<몬스터> [키워드] 대화`를 원본 `talk`(`legacy/muhan/src/command8.c:798-869`)와 `talk_action`(`command8.c:883-1010`)의 판정 순서·문구대로 처리하는 기준 문서(#347 일부). 키워드 없이 말을 걸면 몬스터의 기본 대화 문구를 듣고, 키워드가 대화 파일의 항목과 맞으면 응답을 들은 뒤 몬스터가 공격·사회 행동·아이템 주기·주문을 한다. 주문(CAST) 행동은 몬스터가 대화한 플레이어에게 주문을 걸고(§주문 행동), 임무 아이템 주기는 거부한다(D11).
 
 ## 개요
 
@@ -14,6 +14,8 @@
 | 자원 로더·매칭 `loadTalkCorpus`·`talkFileKey`·`findTalkEntries` | `packages/server/src/talk/talkCorpus.ts` |
 | 순수 판정 `judgeTalk`·`matchKeyword` | `packages/server/src/talk/judgeTalk.ts` |
 | 순수 행동 계획 `planSocial`·`judgeGive` | `packages/server/src/talk/talkActions.ts` |
+| 순수 주문 계획 `planTalkCast`·`shouldApologize` | `packages/server/src/talk/monsterCast.ts` |
+| 주문 실행기 `executeTalkCast` | `packages/server/src/ws/handlers/talkCast.ts` |
 | 핸들러 `createTalkHandler` | `packages/server/src/ws/handlers/talk.ts` |
 | deps 조립 `assembleTalkDeps(castDeps, itemDeps, objectTemplates, corpus?)` | `packages/server/src/ws/talkDeps.ts` |
 | 등록 | `router.ts`의 `talk?` 묶음(있을 때만 `talk:ask` 등록), `commandRegistryDeps.ts`의 조립 1줄 |
@@ -48,7 +50,7 @@
 |---|---|---|---|
 | A1 공격 | :903-908 | 적 목록에 등록. 공격은 다음 전투 틱이 한다 | 본인 `attacksYou`, 방 `attacks` |
 | A2 사회 행동 | :910-927 | 몬스터가 행위자인 `action()` | §사회 행동 |
-| A3 주문 | :928-968 | 응답 줄까지만 낸다(D3) | — |
+| A3 주문 | :928-968 | 대화한 플레이어에게 주문을 건다 | §주문 행동 |
 | G2 주기 | :975-976 | 아이템 번호가 0 이하면 아무것도 하지 않는다(변환기가 행동 없음으로 옮긴다) | — |
 | G3 | :977·:1007-1008 | 아이템 템플릿 없음 | 본인 `nothingToGive` |
 | G4 | :979-980 | ORENCH면 인챈트를 한 번 굴린다. 뒤에서 거부돼도 굴림은 일어난다 | — |
@@ -117,19 +119,19 @@ action = { kind: 'attack' }
 
 | 단계 | 동작 | 원본 |
 |---|---|---|
-| 0 | `resolveLiveScope`(라이브·방 없으면 `error{internal}`) → 행위자 flags 1회 합성 | — |
+| 0 | `resolveLiveScope`(라이브·방 없으면 `error{internal}`) → 행위자 flags 합성(은신을 풀면 다시 합성) | — |
 | 1 | `resolveRoomCreature` 없음 → `error{rule_rejected, notHere}`. 은신은 그대로다 | K2 |
 | 2 | `releaseStealth` — 은신 중일 때만 풀고 알린다 | K3 |
 | 3 | `judgeTalk` → `base`·`silent`·`reply`·`shrug` | K4~K8 |
 | 4 | `base`·`shrug`에서 MTLKAG면 `registerEnemy`(중복 등록 없음) | K4c·K8 |
-| 5 | `reply`면 행동: 공격은 `registerEnemy`, 사회 행동은 `planSocial`, 주기는 `judgeGive` | A1~A4 |
+| 5 | `reply`면 행동: 공격은 `registerEnemy`, 사회 행동은 `planSocial`, 주기는 `judgeGive`, 주문은 `executeTalkCast`(§주문 행동) | A1~A4 |
 | 6 | 주기 성공: `toOwnedObject`로 새 소유 문서를 만들어 검증 → 한 동기 블록에서 `register` → `markObjectDirty`. 검증 실패는 로그 1건 + `error{internal}`, 소지품 불변 | G7 |
 | 7 | 관찰자 `talk:observed` — 본인 제외, 투명 행위자를 못 보는 관찰자는 건너뜀. `silent`는 보내지 않는다. 전송은 격리한다 | K4·K6~K8 |
-| 8 | 본인 `[inventory:added(주기 성공일 때만), talk:replied]` | 같음 |
+| 8 | 본인 `[inventory:added(주기 성공일 때만), talk:replied]`. 주문은 뒤따르는 이벤트를 붙이고, 죽으면 직접 보낸 뒤 사망을 처리한다(§주문 행동) | 같음 |
 
 `world:room`은 보내지 않는다. 방 목록이 바뀌지 않기 때문이다.
 
-**마킹**: 주기 성공은 `markObjectDirty(새 문서)` 1회다. 지우는 아이템이 없어 소실·복제 창이 없다. 소지품은 `object.owner`에서 파생되므로 캐릭터는 마킹하지 않고, 은신 해제만 캐릭터를 마킹한다. 적 목록은 라이브 상태라 저장하지 않는다.
+**마킹**: 주기 성공은 `markObjectDirty(새 문서)` 1회다. 지우는 아이템이 없어 소실·복제 창이 없다. 소지품은 `object.owner`에서 파생되므로 캐릭터는 마킹하지 않는다. 캐릭터를 마킹하는 것은 은신 해제와 주문 행동의 대상 반영기다(§주문 행동). 적 목록은 라이브 상태라 저장하지 않는다.
 
 ## 와이어
 
@@ -145,6 +147,7 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
         | { kind: 'social', verb, perspective: 'target'|'observer', modifier? }   // 본인
         | { kind: 'social', verb, targeted: boolean, modifier? }                  // 관찰자
         | { kind: 'giveRefused', reason: 'noTemplate'|'full'|'questItem' }        // 본인만
+        | 주문 variant                                                            // §주문 행동 > 와이어 variant
 ```
 
 - 스키마는 모두 strict다. 결과는 상태 이벤트라 correlationId를 싣지 않고, 거부 `error`만 `id`를 되돌린다.
@@ -171,6 +174,73 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
 | `cannotCarry` | 당신은 더이상 가질 수 없습니다. | :984 |
 | `nothingToGive(m)` | ${m}는 당신에게 줄 물건을 아무것도 가지고 있지 않습니다. | :1008 |
 | `questItem` | 아직 받을 수 없는 물건입니다. | 포트 전용(D11) |
+| `castRefused(m)` | ${m}이(가) 당신에게 어떤 주문을 거는것을 거부했습니다. | :957 |
+| `castApology(m)` | ${m}이(가) 지금은 당신에게 주문을 걸어줄 수 없다고 사과합니다. | :966 |
+
+## 주문 행동
+
+키워드 응답 뒤 몬스터가 대화한 플레이어에게 주문을 건다(#401). 몬스터를 `toCaster(creature)`로 세워 플레이어 시전과 같은 코어와 대상 반영기를 부른다(D21, [`magic.md`](magic.md)).
+
+### 원본 판정 표 — `talk_action` case 3(command8.c:928-968)
+
+| 줄 | 판정·동작 |
+|---|---|
+| :930 | 시전 전 몬스터 도력을 기억한다 |
+| :931-936 | 대상을 플레이어 이름으로 적은 시전 명령을 만든다 |
+| :938-948 | 주문 이름을 완전 일치로 찾는다. 없으면 아무 일도 없다(사과도 없다) |
+| :950-955 | 공격 주문이면 적대 검사 없이 `offensive_spell`을 부른다 |
+| :956-959 | 비공격 주문인데 플레이어가 적 목록에 있으면 본인에게만 `castRefused`를 보내고 끝낸다 |
+| :960-961 | 그 밖에는 주문 함수를 부른다 |
+| :964-967 | 도력이 그대로면 본인에게만 `castApology`를 보낸다. 도력반과 권풍술은 사과하지 않는다 |
+
+권풍술 면제는 원본 버그를 재현한 것이다(D26). 964행이 `ospell` 인덱스 8(권풍술)로 `spllist[8]`(도력반)을 읽는다.
+
+### 몬스터 시전자에게 걸리는 판정
+
+| 주문 | 결과 |
+|---|---|
+| 회복·치료·개안술 | 직업 게이트. 실데이터 시전자는 모두 막혀 사과한다 |
+| 실명 | SUB_DM 미만이면 막혀 사과한다. 실데이터 시전자는 모두 해당한다 |
+| 동설주·파천풍·태양안 | 도술사 전용. 도력을 쓴 뒤 막혀 아무도 줄을 보지 못한다 |
+| 주문 실패(`spell_fail`) | 도력을 쓰고 출력이 없다. class 0은 실패하지 않는다 |
+| 대상을 못 봄(플레이어 투명 + MDINVI 없음, 운영진 투명), 혼동·공포에서 이름 3바이트 미만 | 코어를 부르지 않는다. 도력이 그대로라 사과한다(권풍술은 무출력). 발광은 대상을 찾지 않아 해당하지 않는다 |
+
+실데이터 54건을 최소 굴림, class 4 플레이어로 실행한 분류다.
+
+| 대상 | 공격 명중 | 도술사 전용 | 직업 게이트 사과 | 지원 | 버프 | 발광 | 디버프 | 미이식 |
+|---|---|---|---|---|---|---|---|---|
+| 전체 54건 | 5 | 4 | 7 | 2 | 26 | 2 | 4 | 4 |
+| 배치된 몬스터 31건 | 4 | 3 | 5 | 1 | 13 | 1 | 2 | 2 |
+
+### 서버 흐름과 송신 순서
+
+`planTalkCast`(`talk/monsterCast.ts`, 순수)가 주문 조회 → 미이식 → 적대 거부 → 대상 → 게이트 순으로 정하고, `executeTalkCast`(`ws/handlers/talkCast.ts`)가 갈래를 실행한 뒤 도력을 비교한다.
+
+| 갈래 | 코어 | 대상 반영 |
+|---|---|---|
+| 지원 5종 | `castSupport` | `applySupportEffect` — `character:stats`를 바로 보낸다 |
+| 버프 13종 | `castBuff` | `applyBuffEffect` |
+| 발광 | `castBuff` | 없음. 몬스터 도력만 쓴다(D29) |
+| 혼동·공포 | `castDebuff` | `applyDebuffToPlayer` → 대기 시각(혼동) 또는 문서(공포) |
+| 공격 7종 | `castOffensiveAt` | `writeBackVitals`, 사망이면 `notifyPlayerDeath` |
+
+1. 지원 주문의 `character:stats`는 실행 중에 본인에게 먼저 간다.
+2. 관찰자 `talk:observed`. 행위자의 투명은 은신 해제 뒤·주문 전 플래그로 판정한다. 은둔법에 걸려도 관찰자는 그 대화를 보고, 전부터 투명했으면 감지하는 관찰자만 본다.
+3. 은둔법이 새로 걸렸으면 못 보는 관찰자에게 `concealed`를 방송한다.
+4. 본인 `talk:replied`. 공격 생존과 공포는 `character:stats`가 뒤따른다.
+5. 공격으로 죽었으면 `talk:replied{died:true}`를 보낸 뒤 사망을 처리한다. 전 서버 `chat:notice`(대련장 제외, 처치자는 몬스터 이름, 본인도 받는다) → 부활 이동 → `inventory:snapshot` → 사망 방 `world:room` → `character:stats` 순이다.
+
+공격·혼동·공포는 플레이어 전투상태가 없으면 코어를 부르지 않고 본인에게 `error{internal}`을 덧붙인다. 사과하지 않는다. 지원·버프·발광에는 이 검사가 없다. 저장 표시는 대상 반영기가 하고, 몬스터 도력과 혼동 대기 시각은 저장하지 않는다.
+
+### 와이어 variant
+
+| 이벤트 | action | 필드 |
+|---|---|---|
+| `talk:replied` | `castRefused`·`castApology` | 없음 |
+| `talk:replied` | `cast` | `spellName`, `result` = `support{effect}` · `buff{effect}` · `light` · `debuff{effect: befuddle\|fear}` · `offensive{damage, died}` |
+| `talk:observed` | `cast` | `spellName`, `result` = `support` · `buff{effect}` · `light` · `debuff{effect}` · `offensive{died}` |
+
+거부·사과·무출력이면 관찰자 이벤트에 action이 없다. 관찰자 결과에는 회복량·피해량을 싣지 않는다. 문구는 `describeTalkCast.ts`가 주문 이벤트의 기존 문구로 그린다.
 
 ## 입력란 해석
 
@@ -193,7 +263,13 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
 
 | 차이 | 원본 | 포트 |
 |---|---|---|
-| 주문 행동 | 몬스터가 주문을 건다 | 응답 줄까지만 낸다(D3) |
+| 축지법·저주해소 | 플레이어를 옮기거나 저주를 푼다. 적대 플레이어에게는 거부 줄을 낸다 | 응답 줄만 낸다. 적대여도 거부 줄이 없다(D24) |
+| 주문 대상 탐색 | 공격·혼동·공포가 플레이어 이름으로 몬스터를 먼저 찾는다 | 늘 대화한 플레이어다(D23) |
+| 대상을 못 찾은 공포 | 대상을 찾기 전에 도력 15를 빼서 아무 줄도 없다(magic8.c:330) | 도력이 그대로이고 사과한다. 대상 해석이 먼저다 |
+| SUB_DM 이상 몬스터의 실명 | 플레이어가 실명한다 | 사과한다. 와이어에 실명이 없고, 그런 대화 몬스터도 없다 |
+| 공격·혼동·공포 때 몬스터 투명 | 투명이 풀리고 방에 알린다 | 풀지 않는다(D28) |
+| 발광 | 몬스터의 17번 비트(MMAGIC)가 켜진다 | 몬스터 플래그를 바꾸지 않는다(D29) |
+| 주문별 묘사 줄 | 있음 | 없음([`magic.md`](magic.md)와 같다) |
 | 임무 아이템 주기 | 완수면 거부, 아니면 임무 완수·경험치·숙련 | `questItem`으로 거부, 상태 불변(D11) |
 | 적재 시점 | 몬스터마다 처음 물을 때 | 서버 조립 때 1회(D6) |
 | 유령·빈 키 항목 | 목록에 있음 | 없음. 도달할 수 없어 결과가 같다(D5) |
@@ -205,7 +281,7 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
 
 ## 범위 밖
 
-- 주문 행동 실행. 몬스터가 시전자인 비공격 주문과 몬스터 행위자 마법 이벤트가 필요하다(후속 `monster-talk-cast`).
+- 축지법·저주해소 대화 시전. 플레이어 시전도 미이식이다(후속 이슈).
 - 임무 체계(#396). 대상 주기는 `백학도인`의 337과 `흑검성주`의 346이다.
 - `objmon/rndtalk/`의 혼잣말과 MSAYTLK 주기 발화. 원본에서도 읽는 코드가 없다([`creature-spawn.md`](creature-spawn.md)).
 - 영문 대화 파일 30개, 키워드 목록·힌트 UI.
@@ -215,7 +291,7 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
 | Decision | Rationale |
 |---|---|
 | D2 변환 대상: 내용에 한글 음절이 있는 파일 61개만 옮긴다 | 영문 파일 30개는 배치된 몬스터와 맞는 것이 없다 |
-| D3 주문 행동: 자원에는 `cast`로 옮기고 서버는 응답 줄까지만 낸다 | 비공격 주문 24종의 몬스터 시전 경로가 없다. 원본도 응답이 행동보다 먼저라 나눠도 줄 순서가 같다 |
+| D3 주문 행동: 자원에는 `cast`로 옮기고 #401에서 실행한다 | 원본도 응답이 행동보다 먼저라 나눠 옮겨도 줄 순서가 같다 |
 | D4 자원 위치: `data/talk/talk.json`, 생성물 커밋, 재생성 일치 테스트 | `convertWorld.js`의 산출물과 결정성 테스트를 건드리지 않는다. 도움말 자원 선례 |
 | D5 적재 충실도: 원본 분해를 바이트 단위로 옮기되 유령·빈 키 항목은 버린다 | 전수 조사에서 도달할 수 없었고, 깨진 반쪽 바이트를 자원에 남기지 않는다 |
 | D6 시동 적재: 조립 때 1회 읽고 실패하면 기동 실패 | 파일이 실행 중 바뀌지 않아 결과가 같고, 잘못된 자원을 첫 요청이 아니라 기동 때 잡는다 |
@@ -231,12 +307,23 @@ action  = { kind: 'attack' } | { kind: 'given', itemName }
 | D16 입력란: 인자 0개와 몬스터 서수 밖만 로컬 거부한다 | 원본이 둘째 인자의 서수를 쓰지 않는다 |
 | D17 관찰: 본인을 뺀 방 사람에게 1건, 투명 행위자를 못 보는 관찰자는 건너뛴다 | 원본 `broadcast_rom(fd, …)`과 교환 선례 |
 | D20 골든 fixture를 두지 않는다 | 새 수식이 없다. 원본 줄 번호 표와 실데이터 전수로 고정한다 |
+| D21 시전자(monster-talk-cast D1): 기존 코어를 `toCaster(creature)`로 부르고 계획 모듈과 실행기만 새로 둔다 | 게이트·도력 순서·효과 공식이 한 곳에 있다 |
+| D22 적대 거부(monster-talk-cast D3): 비공격 주문만 적 목록을 본다 | 원본 :950-959 |
+| D23 주문 대상(monster-talk-cast D4): 늘 대화한 플레이어이고, 몬스터 시야와 이름 바이트 길이 거부는 재현한다 | 사회 행동과 같다. 같은 이름의 몬스터가 맞는 것은 원본 의도가 아니다 |
+| D24 미이식 주문(monster-talk-cast D5): 축지법·저주해소는 응답 줄만 내고 사과하지 않는다 | 플레이어 시전도 없다. 원본은 대개 성공해 사과가 더 어긋난다 |
+| D25 주문 와이어(monster-talk-cast D6): 대화 이벤트의 action variant로 보낸다 | 응답 줄과 행동이 한 이벤트라 순서가 보장된다 |
+| D26 사과(monster-talk-cast D7): 시전 전후 도력을 비교하고 도력반·권풍술은 면제한다 | 원본 :964-967. 보이는 결과를 맞추려고 권풍술 버그도 재현한다 |
+| D27 저장(monster-talk-cast D11): 플레이어 변경은 기존 반영기가 표시하고 몬스터 도력은 라이브 전용이다 | 기존 저장 정책과 같은 경로다 |
+| D28 몬스터 투명(monster-talk-cast D9): 시전해도 풀지 않는다 | 전투 AI `crtSpell`과 같다. 주문 행동이 바꾸는 몬스터 상태는 도력뿐이다 |
+| D29 발광(monster-talk-cast D10): 몬스터 플래그를 바꾸지 않고 줄만 보낸다 | 실데이터 시전자에게서 보이는 차이가 없다 |
+| D30 공격 부수효과(monster-talk-cast D12): 적대·전투 시작과 안전 방 검사가 없고, 죽으면 몬스터 처치 사망이다 | 원본은 시전자가 플레이어일 때만 검사한다 |
 
 ## 테스트
 
 - 변환기: `packages/port/convertTalk.test.js`(항목 수, 분해 규칙, 변환 실패 조건, 결정성, 커밋본 일치)
 - 판정: `talk/judgeTalk.test.ts`·`talkActions.test.ts`(원본 줄 번호 대조 표)와 각 `.property.test.ts`
 - 실데이터: `talk/talk.realData.test.ts`(몬스터 매칭, 아이템 템플릿 존재, 이름 있는 모든 몬스터의 문구가 와이어 스키마 통과)
+- 주문 행동: `talk/monsterCast.test.ts`·`monsterCast.gates.test.ts`·`monsterCast.property.test.ts`(계획·사과), `ws/handlers/talkCast.support.test.ts`·`.buffDebuff.test.ts`·`.offensive.test.ts`·`.property.test.ts`(반영·지연 사망), `ws/handlers/talk.cast.test.ts`·`talk.stealthFlags.test.ts`(송신 순서·관찰자 투명), `talk/talkCast.realData.test.ts`(54건 분류), `ws/talkCast.integration.test.ts`(실소켓), `ws/playerDeathNotice.creatureKiller.test.ts`
 - 핸들러: `ws/handlers/talk.test.ts`·`talk.actions.test.ts`·`talk.property.test.ts`(소지품 보존, 적대 중복 없음)
 - 조립·통합: `ws/talkDeps.test.ts`, `ws/router.talk.test.ts`, `ws/talkLiveWorld.integration.test.ts`(실소켓·실 Mongo, 저장·재접속)
-- 와이어·클라이언트: `protocol/talkCommands.test.ts`·`talkEvents.test.ts`·`talkWire.test.ts`, `interpretTalkCommand.test.ts`·`.property.test.ts`, `describeTalkEvent.test.ts`, `legacyText.test.ts`
+- 와이어·클라이언트: `protocol/talkCommands.test.ts`·`talkEvents.test.ts`·`talkEvents.cast.test.ts`·`talkWire.test.ts`, `interpretTalkCommand.test.ts`·`.property.test.ts`, `describeTalkEvent.test.ts`·`describeTalkCast.test.ts`, `legacyText.test.ts`
