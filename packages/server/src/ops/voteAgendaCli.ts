@@ -1,6 +1,7 @@
 import { VOTE_CHOICES } from 'shared'
 import type { VoteAgenda, VoteBallot, VoteRepository } from '../repo/voteRepository.js'
 import { parseAgendaText } from '../vote/agendaText.js'
+import { dbErrorLine, errorMessage, EXIT_FAILURE } from './opsOutput.js'
 
 /**
  * 안건 운영 CLI `ops:vote`의 본체(vote-booth-ballot 스펙 §3.4, D12).
@@ -27,7 +28,7 @@ interface VoteAgendaCliDeps {
 /** 종료 코드 — 0 성공, 1 사용법·상태(미리 보기 포함), 2 env·DB. */
 const EXIT_OK = 0
 const EXIT_REJECTED = 1
-export const EXIT_FAILURE = 2
+export { dbErrorLine, EXIT_FAILURE }
 
 const CONFIRM_FLAG = '--yes'
 const NO_AGENDA = '안건 없음'
@@ -43,24 +44,6 @@ const USAGE = [
   'set과 remove는 --yes가 없으면 미리 보기만 한다.',
   '파일의 상대 경로는 실행 디렉터리 기준이다(pnpm --filter server면 packages/server).',
 ] as const
-
-/**
- * 오류 메시지에 섞여 들어올 수 있는 접속 문자열(비밀번호 포함). 스킴만 따옴표로 묶은 드라이버 안내
- * 문구(`"mongodb://"`)는 가리지 않는다.
- */
-const CONNECTION_STRING_PATTERN = /mongodb(?:\+srv)?:\/\/[^\s"']\S*/g
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
-/** DB 오류를 stderr 한 줄로 만든다. 접속 문자열은 가린다. */
-export function dbErrorLine(error: unknown): string {
-  const message = errorMessage(error)
-    .replace(CONNECTION_STRING_PATTERN, '<접속 문자열>')
-    .replace(/\s+/g, ' ')
-  return `DB 오류: ${message}`
-}
 
 function agendaTitle({ revision, open }: VoteAgenda): string {
   return `안건 revision ${String(revision)} (${open ? '진행 중' : '마감'})`

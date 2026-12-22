@@ -379,25 +379,26 @@ COMMIT_MSG
   Refs #37
   ```
 
-### [ ] Story 2: 패거리 저장소 계약과 표 캐시
+### [x] Story 2: 패거리 저장소 계약과 표 캐시
 
 - **Type**: tdd
 - **Goal**: 핸들러·CLI·접속 정리가 쓰는 `FamilyStore` 계약(패거리 저장소 + 캐릭터 이름·직업·존재 조회)과 동기 소비처용 표 캐시 `FamilyDirectory`를 만든다(§3.1·§3.3, D3·D5, C9·C10).
 - **Tasks**:
-  - [ ] T2.1 — Implement createFamilyDirectory with refresh, interval, and stop
+  - [x] T2.1 — Implement createFamilyDirectory with refresh, interval, and stop
     - 새 `packages/server/src/family/familyDirectory.ts`(< 120줄): `get(id: number | undefined)`·`list()`·`replace(docs)`·`upsert(doc)`·`start(onError)`·`stop()`. `start`는 1회 `refresh` 후 `setInterval(refresh, 60_000)`(타이머 `unref()`), `refresh` 실패는 `onError`로만 알린다(던지지 않는다). `stop`은 타이머를 지우고 두 번 불러도 안전하다. 시계·타이머 seam(`setInterval`·`clearInterval`)을 선택 인자로 받는다.
     - 새 테스트 `familyDirectory.test.ts`(`vi.useFakeTimers`): 부팅 refresh, 60초마다 refresh, `stop` 뒤 더 부르지 않음, refresh reject가 `onError` 1회·타이머 유지, `replace`·`upsert`가 `get`에 반영, 없는 번호·`undefined` → `undefined`.
-  - [ ] T2.2 — Implement createFamilyStore composing repository, characters, and directory
+  - [x] T2.2 — Implement createFamilyStore composing repository, characters, and directory
     - 새 `packages/server/src/family/familyStore.ts`(< 200줄): `FamilyStore` = `FamilyRepository`의 읽기·조건부 쓰기(운영 쓰기 제외) + `findActiveCharacter(name)`(`CharacterRepository.findActiveByName` 위임) + `listRoster(familyId)`(member 행만, 행마다 `findById`, `status === 'deleted'`·`null` 제외, `{ name, class }`를 `since` 순서로 — C10) + `directory: FamilyDirectory`. `listFamilies()`는 결과로 `directory.replace`, `getFamily(id)`는 `directory.upsert`(없으면 그대로)를 부른다(§3.3 "명령이 읽을 때마다").
     - 새 헬퍼 `packages/server/src/family/fakeFamilyStore.testutil.ts`(< 250줄): 메모리 Map 기반 `FamilyStore` 구현(조건부 쓰기 의미가 실 저장소와 같다, 호출 기록·지연 주입 훅 `beforeWrite` 포함). Story 6~8 핸들러 테스트가 쓴다.
     - 새 테스트 `familyStore.test.ts`: 실 Mongo(`createMongoTestDb`)로 `listRoster`(삭제 캐릭터 제외, 가입 순서, 현재 직업), `listFamilies`·`getFamily`가 디렉터리를 갱신, `findActiveCharacter` 위임. 가짜 저장소가 같은 시나리오에서 같은 결과를 낸다(계약 대조 `describe.each([real, fake])`).
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] 도메인 순수성 검증: `added packages/server/src/family | grep -E "from '\.\./ws/|Math\.random"` exit 1, 출력 없음
-  - [ ] 캐릭터 저장소 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/repo/characterRepository.ts packages/server/src/repo/characterRepository.findActiveByName.test.ts` exit 0
-  - [ ] 주기 갱신 검증: `familyDirectory.test.ts`에 60초 경과 단언과 `stop` 뒤 미호출 단언이 있고 통과
-  - [ ] P-A: 이 Story는 기존 파일을 바꾸지 않는다
-  - [ ] P-L·P-F·P-G(기존 테스트 변경 없음)·P-T·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] 도메인 순수성 검증: `added packages/server/src/family | grep -E "from '\.\./ws/|Math\.random"` exit 1, 출력 없음
+  - [x] 캐릭터 저장소 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/repo/characterRepository.ts packages/server/src/repo/characterRepository.findActiveByName.test.ts` exit 0
+  - [x] 주기 갱신 검증: `familyDirectory.test.ts`에 60초 경과 단언과 `stop` 뒤 미호출 단언이 있고 통과
+  - [x] P-A: 이 Story는 기존 파일을 바꾸지 않는다
+  - [x] P-L·P-F·P-G(기존 테스트 변경 없음)·P-T·P-X 통과
+- **Done**: 70258359839cc2d700ddc0b80019a5e02c58a00a
 - **Commit**: `feat(server): 패거리 저장소 계약과 누구 목록용 표 캐시를 더한다`
   ```
   패거리·소속 저장소와 캐릭터 이름·직업 조회를 한 계약으로 묶는다. 명부는
