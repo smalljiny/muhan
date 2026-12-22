@@ -11,6 +11,8 @@ export const SECONDS_PER_AGE_YEAR = 86_400
 export const PLAYED_SECONDS_MAX = 2_147_483_647
 /** 투표할 수 있는 나이(command11.c:197). */
 export const VOTING_AGE = 21
+/** 결혼 최소 나이(command11.c:1134·1169). */
+export const MARRIAGE_AGE = 25
 
 /** 누적 접속 시간의 나이. 키 부재와 음수는 0초로 본다. */
 export function ageFromPlayedSeconds(seconds: number | undefined): number {
