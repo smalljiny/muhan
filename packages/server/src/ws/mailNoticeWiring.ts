@@ -1,6 +1,7 @@
 import type { LiveCharacter } from '../world/liveCharacterRegistry.js'
 import { safeLogError } from './isolate.js'
 import type { LiveWorldWiring } from './liveWorldWiring.js'
+import { deliverMemos } from './memoNoticeWiring.js'
 
 /**
  * 접속 편지 알림 연결(post-office-mail D5·D8) — 원본 `init_ply`(`player.c:251-253`)가 접속 때 우편함에
@@ -12,11 +13,15 @@ import type { LiveWorldWiring } from './liveWorldWiring.js'
  * - 우편함 조회는 비동기이고 `place`는 기다리지 않는다. 그래서 알림은 `session:entered`·진입 뷰 뒤에
  *   도착한다(D5). 조회가 풀린 때 레지스트리에 그 배치가 없으면(연결 종료·재배치) 보내지 않는다.
  * - 조회 실패(동기 throw·reject)는 `safeLogError`로 기록만 하고 배치 흐름으로 새지 않는다.
- * - `mailStore`가 없으면 같은 참조를 돌려준다. `entry`의 `place` 밖 필드와 묶음의 다른 필드는 같은 참조로 둔다.
+ * - `memoStore`가 있으면 같은 새 배치에서 메모 전달(`memoNoticeWiring.ts`)을 먼저 끝낸 뒤 편지를 조회한다.
+ *   원본도 메모(R3, `player.c:243-248`) 다음에 편지 알림(R4, `:251-253`)을 보인다(offline-memo-notes D15).
+ *   메모 단계가 실패해도 편지 알림은 돈다. `memoStore`가 없으면 편지 조회를 `place` 안에서 바로 시작한다.
+ * - `mailStore`와 `memoStore`가 모두 없으면 같은 참조를 돌려준다. `entry`의 `place` 밖 필드와 묶음의 다른 필드는 같은 참조로 둔다.
  */
 export function withMailNotice(wiring: LiveWorldWiring): LiveWorldWiring {
   const store = wiring.mailStore
-  if (store === undefined) return wiring
+  const { memoStore } = wiring
+  if (store === undefined && memoStore === undefined) return wiring
   const { castDeps } = wiring
   const binding = wiring.liveWorldBinding
   const innerEntry = binding.entry
@@ -24,6 +29,7 @@ export function withMailNotice(wiring: LiveWorldWiring): LiveWorldWiring {
   const generations = new Map<string, number>()
 
   const notify = (characterId: string, generation: number): void => {
+    if (store === undefined) return
     const logError = safeLogError(castDeps.logger)
     const fail = (err: unknown): void => logError({ err, characterId }, '편지 알림 조회 실패')
     try {
@@ -50,7 +56,20 @@ export function withMailNotice(wiring: LiveWorldWiring): LiveWorldWiring {
     if (isNew) {
       const generation = (generations.get(characterId) ?? 0) + 1
       generations.set(characterId, generation)
-      notify(characterId, generation)
+      if (memoStore === undefined) notify(characterId, generation)
+      else {
+        const isCurrentBatch = (): boolean =>
+          generations.get(characterId) === generation &&
+          castDeps.liveRegistry.get(characterId) !== undefined
+        const { sendToCharacter, logger } = castDeps
+        void deliverMemos(
+          { store: memoStore, sendToCharacter, logger },
+          characterId,
+          isCurrentBatch,
+        )
+          // deliverMemos는 reject하지 않으므로 메모 단계가 실패해도 이어진다.
+          .then(() => notify(characterId, generation))
+      }
     }
     return placed
   }

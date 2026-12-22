@@ -46,16 +46,20 @@ export interface RoomChannelPortDeps<Socket> {
  * 세션 색인으로 바인딩을 찾고 소켓을 역참조해 받은 이벤트를 그대로 safeSend로 1회 내보낸다. 미등록
  * 캐릭터(색인 없음)·정리된 소켓(역참조 undefined)은 조용히 건너뛴다. Socket 타입을 제네릭으로 열어 소켓
  * 구현(ws.WebSocket)에 결합하지 않아 fake 소켓으로 단위 테스트된다.
+ *
+ * 돌려주는 값은 소켓에 넘겼는지다 — 건너뛰었으면 false. safeSend가 닫히는 소켓·버퍼 상한으로 버린 것은
+ * 구분하지 못해 true다. 보낸 뒤 원본을 지우는 메모 전달(`memoNoticeWiring.ts`)만 이 값을 본다.
  */
 export function createSendToCharacter<Socket>(
   deps: Pick<RoomChannelPortDeps<Socket>, 'registry' | 'resolveSocket' | 'safeSend'>,
-): (characterId: string, event: ServerEvent) => void {
+): (characterId: string, event: ServerEvent) => boolean {
   return (characterId, event) => {
     const binding = deps.registry.get(characterId)
-    if (binding === undefined) return
+    if (binding === undefined) return false
     const socket = deps.resolveSocket(binding.connection)
-    if (socket === undefined) return
+    if (socket === undefined) return false
     deps.safeSend(socket, event)
+    return true
   }
 }
 

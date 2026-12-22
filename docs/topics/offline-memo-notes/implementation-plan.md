@@ -60,7 +60,7 @@ B는 `git show "$MB:<경로>" | wc -l`로 측정한다. 아래 표의 B는 스�
 토픽 전체에서 수정할 수 있는 기존 파일은 아래뿐이다. 계획 진행 표시 때문에 바뀌는 토픽 계획 파일을 함께 넣는다.
 
 ```bash
-ALLOW_RE='^(docs/topics/offline-memo-notes/implementation-plan\.md|packages/shared/src/protocol/(commands|events|index|version|version\.test|index\.test)\.ts|packages/client/src/components/(combatLogFilter|combatLogFilter\.test|streamChannel\.test|describeEvent|describeMailEvent)\.ts|packages/client/src/components/EventLog\.tsx|packages/client/src/transport/(errorLifetime|errorLifetime\.test)\.ts|packages/client/src/commandLine/interpretCommandLine\.ts|packages/server/src/index\.ts|packages/server/src/ws/(router|commandRegistryDeps|liveWorldWiringBundle|liveWorldWiring|mailNoticeWiring|mailNoticeWiring\.test|mongoSocketHarness\.testutil)\.ts|docs/specs/(growth-personal-commands|transport-protocol|command-line-verbs|save-policy|persistence|mail)\.md)$'
+ALLOW_RE='^(docs/topics/offline-memo-notes/implementation-plan\.md|packages/shared/src/protocol/(commands|events|index|version|version\.test|index\.test)\.ts|packages/client/src/components/(combatLogFilter|combatLogFilter\.test|streamChannel\.test|describeEvent|describeMailEvent)\.ts|packages/client/src/components/EventLog\.tsx|packages/client/src/transport/(errorLifetime|errorLifetime\.test)\.ts|packages/client/src/commandLine/interpretCommandLine\.ts|packages/server/src/index\.ts|packages/server/src/ws/(router|commandRegistryDeps|liveWorldWiringBundle|liveWorldWiring|mailNoticeWiring|mailNoticeWiring\.test|roomChannelPortAssembly|mongoSocketHarness\.testutil)\.ts|docs/specs/(growth-personal-commands|transport-protocol|command-line-verbs|save-policy|persistence|mail)\.md)$'
 git diff --name-only --diff-filter=M "$MB" | grep -vE "$ALLOW_RE"     # 기대: 출력 0, exit 1
 git diff --name-only --diff-filter=DR "$MB"                           # 기대: 출력 0
 ```
@@ -74,6 +74,7 @@ git diff --name-only --diff-filter=DR "$MB"                           # 기대: 
 | `packages/shared/src/protocol/index.test.ts` | 1 | 값 단언 줄(`:97`) |
 | `packages/client/src/components/describeMailEvent.ts` | 1 | `:24` `function` → `export function` |
 | `packages/server/src/ws/mailNoticeWiring.ts` | 3 (상한 6) | `:15` JSDoc 참조 보존 문장, `:19` 조기 반환 조건, `:53` 알림 호출. 3을 넘으면 넘는 줄마다 사유를 Story 보고서에 적고, 6을 넘으면 P-S로 멈춘다 |
+| `packages/server/src/ws/roomChannelPortAssembly.ts` | 3 | 계획 정정(2026-12-22, hub 승인): `createSendToCharacter`의 반환 타입 줄과 조기 반환 두 줄. 바인딩·소켓이 없으면 false, 소켓에 넘겼으면 true를 돌려준다(기존 호출부는 값을 쓰지 않아 동작이 같다). 이 토픽의 변경은 이 함수에만 둔다 |
 | `docs/specs/growth-personal-commands.md` | 1 | §후속 자리 `:343` 메모 행 |
 | `docs/specs/transport-protocol.md` | 2 | `:31` `PROTOCOL_VERSION = <값>`, 기존 "직전 bump" 행의 맨 앞 단어 |
 | `docs/specs/command-line-verbs.md` | 1 | `:143` #346 남는 passthrough 행에서 `memo`(메모) 제거 |
@@ -274,27 +275,28 @@ grep -nE 'PROTOCOL_VERSION = [0-9]+' docs/specs/transport-protocol.md
   Refs #206
   ```
 
-### [ ] Story 5: 메모 명령 핸들러와 등록
+### [x] Story 5: 메모 명령 핸들러와 등록
 - **Type**: tdd
 - **Goal**: `memo:write`를 메모 전용 직렬 레인에서 처리하는 핸들러를 만들고, `memoStore?`가 묶음에 있을 때만 등록되도록 주입 경로를 연다(G1, D14·D18, 스펙 §3.3).
 - **Tasks**:
-  - [ ] T5.1 — Create ws/memoDeps.ts with MemoHandlerDeps and a dedicated lane
+  - [x] T5.1 — Create ws/memoDeps.ts with MemoHandlerDeps and a dedicated lane
     - `MemoHandlerDeps = Pick<CastHandlerDeps, 'liveRegistry' | 'sendToCharacter' | 'logger'> & {store: MemoStore, lane: BankLane, nowDate: () => Date}`. `assembleMemoDeps(castDeps, store)` — 저장소가 없으면 `undefined`, 있으면 `createBankLane`으로 새 레인 인스턴스(`onTaskError`는 행위자 id만 로그). 라우터를 import하지 않는다(`mailDeps.ts` 선례).
-  - [ ] T5.2 — Create ws/handlers/memo.ts implementing createMemoHandler
+  - [x] T5.2 — Create ws/handlers/memo.ts implementing createMemoHandler
     - 스펙 §3.3 0~8단계: 라이브 없음 → `error{internal}`; `lane.submit`이 `BankLaneFullError`를 던지면 동기로 `error{rule_rejected, MEMO_TEXT.busy, correlationId: id}`; 정상 투입이면 `undefined` 반환.
     - 레인 차례: 라이브가 없으면 아무것도 하지 않음 → `writeMemo` → 거부면 `sendToCharacter(actor, error{rule_rejected, message, correlationId: id})`, 성공이면 `sendToCharacter(actor, {type: 'memo:written'})`. 저장소 throw·reject는 `logger.error({err, characterId, type: 'memo:write'}, …)`(본문·받는 사람 없음) + `error{internal, MEMO_TEXT.internal, correlationId: id}`.
-  - [ ] T5.3 — Pass memoStore through the bundle and register memo:write
+  - [x] T5.3 — Pass memoStore through the bundle and register memo:write
     - `liveWorldWiringBundle.ts`: `MemoStore` 타입 import 1줄을 `:14` 뒤, JSDoc + `readonly memoStore?: MemoStore`를 `:94`(`boardStore`) 뒤(+7 이하).
     - `liveWorldWiring.ts`: 필드 주석 1줄 + `readonly memoStore?: LiveWorldWiringBundle['memoStore']`를 `:152` 뒤, 패스스루 `memoStore: bundle.memoStore,`를 `:543` 뒤.
     - `commandRegistryDeps.ts`: import 1줄 `:11` 뒤, `CommandDepsWiring` Pick에 `| 'memoStore'`를 `:49` 뒤, 조립 `memo: assembleMemoDeps(wiring.castDeps, wiring.memoStore),`를 `:112`(renameRemember) 뒤.
     - `router.ts`: import 2줄 `:54` 뒤, `GameCommandDeps`에 주석 + `readonly memo?: MemoHandlerDeps`를 `:182` 뒤, 등록 블록(`deps?.memo !== undefined`면 `registry.set('memo:write', createMemoHandler(deps.memo))`)을 renameRemember 등록 블록(`:344-348`) 끝 뒤.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/memoDeps.test.ts src/ws/handlers/memo.test.ts src/ws/router.memo.test.ts` 통과. 포함 케이스: `assembleMemoDeps`가 저장소 없으면 `undefined`, 있으면 `liveRegistry`·`sendToCharacter`·`logger`·`store`가 같은 참조이고 레인 인스턴스가 같은 `castDeps`로 만든 `assembleMailDeps` 결과의 레인과 다름; 핸들러 반환이 `undefined`이고 정착 뒤 `memo:written` 1건; 거부 문구 네 종(없는 사람·길이·빈 본문·상한)이 `rule_rejected`·`correlationId` 반향; 진행 1 + 대기 4가 찬 뒤 여섯 번째 명령은 동기 `busy` 문구; 차례 때 라이브가 빠졌으면 송신 0·저장소 호출 0; 저장소 reject → `error{internal}`이고 `logger.error` 첫 인자에 본문·받는 사람 키 없음; 받는 사람이 접속 중이어도 받는 사람에게 송신 0; 라우터에 묶음이 있으면 `memo:write` 처리, 없으면 `unknown_type`.
-  - [ ] `pnpm --filter server test`·`pnpm -r type-check`·`pnpm -r lint` 통과(P-S 적용).
-  - [ ] `added packages/server/src/ws/handlers/memo.ts packages/server/src/ws/memoDeps.ts | grep -E '(markDirty|saveNow|markCharacterDirty)'` — 출력 0, exit 1.
-  - [ ] P-L: `router.ts` ≤ 546, `commandRegistryDeps.ts` ≤ 141, `liveWorldWiringBundle.ts` ≤ 183, `liveWorldWiring.ts` ≤ 575, `memoDeps.ts` < 60, `handlers/memo.ts` < 130.
-  - [ ] P-A: `ALLOW_RE`·DR 검사, `git diff --numstat "$MB" -- packages/server/src/ws/router.ts packages/server/src/ws/commandRegistryDeps.ts packages/server/src/ws/liveWorldWiringBundle.ts packages/server/src/ws/liveWorldWiring.ts | awk '$2 != 0'` 출력 0.
-  - [ ] P-F 출력 0·exit 0, P-W 두 출력 일치·`console.` 추가 없음.
+  - [x] `pnpm --filter server exec vitest run src/ws/memoDeps.test.ts src/ws/handlers/memo.test.ts src/ws/router.memo.test.ts` 통과. 포함 케이스: `assembleMemoDeps`가 저장소 없으면 `undefined`, 있으면 `liveRegistry`·`sendToCharacter`·`logger`·`store`가 같은 참조이고 레인 인스턴스가 같은 `castDeps`로 만든 `assembleMailDeps` 결과의 레인과 다름; 핸들러 반환이 `undefined`이고 정착 뒤 `memo:written` 1건; 거부 문구 네 종(없는 사람·길이·빈 본문·상한)이 `rule_rejected`·`correlationId` 반향; 진행 1 + 대기 4가 찬 뒤 여섯 번째 명령은 동기 `busy` 문구; 차례 때 라이브가 빠졌으면 송신 0·저장소 호출 0; 저장소 reject → `error{internal}`이고 `logger.error` 첫 인자에 본문·받는 사람 키 없음; 받는 사람이 접속 중이어도 받는 사람에게 송신 0; 라우터에 묶음이 있으면 `memo:write` 처리, 없으면 `unknown_type`.
+  - [x] `pnpm --filter server test`·`pnpm -r type-check`·`pnpm -r lint` 통과(P-S 적용).
+  - [x] `added packages/server/src/ws/handlers/memo.ts packages/server/src/ws/memoDeps.ts | grep -E '(markDirty|saveNow|markCharacterDirty)'` — 출력 0, exit 1.
+  - [x] P-L: `router.ts` ≤ 546, `commandRegistryDeps.ts` ≤ 141, `liveWorldWiringBundle.ts` ≤ 183, `liveWorldWiring.ts` ≤ 575, `memoDeps.ts` < 60, `handlers/memo.ts` < 130.
+  - [x] P-A: `ALLOW_RE`·DR 검사, `git diff --numstat "$MB" -- packages/server/src/ws/router.ts packages/server/src/ws/commandRegistryDeps.ts packages/server/src/ws/liveWorldWiringBundle.ts packages/server/src/ws/liveWorldWiring.ts | awk '$2 != 0'` 출력 0.
+  - [x] P-F 출력 0·exit 0, P-W 두 출력 일치·`console.` 추가 없음.
+- **Done**: 392c1b4d226c23fa98059d6549f3bdf66c4cfce3
 - **Commit**: `feat(server): 메모 명령을 전용 직렬 레인 핸들러로 등록한다`
   ```
   memo:write를 캐릭터별 메모 전용 레인에서 판정·삽입하고 결과와 거부를
@@ -312,16 +314,17 @@ grep -nE 'PROTOCOL_VERSION = [0-9]+' docs/specs/transport-protocol.md
 - **Tasks**:
   - [ ] T6.1 — Create ws/memoNoticeWiring.ts with a never-rejecting deliverMemos
     - `deliverMemos(deps: {store: Pick<MemoStore, 'listForRecipient' | 'deleteDelivered'>, sendToCharacter, logger}, characterId, isCurrentBatch): Promise<void>` — `async` 함수 본문 전체를 try/catch로 감싸 동기 throw도 reject도 밖으로 내지 않는다.
-    - 순서: 조회 → 0건이면 끝 → `isCurrentBatch()` 거짓이면 송신·삭제 없이 끝 → `sendToCharacter(characterId, {type: 'memo:delivered', memos: docs.map(toMemoView)})`(throw면 삭제 없이 끝) → `deleteDelivered(characterId, docs의 _id)`. 오류는 `safeLogError(logger)`로 `{err, characterId}`만 기록한다.
+    - 순서: 조회 → 0건이면 끝 → `isCurrentBatch()` 거짓이면 송신·삭제 없이 끝 → `sendToCharacter(characterId, {type: 'memo:delivered', memos: docs.map(toMemoView)})`(throw면 삭제 없이 끝, false를 돌려주면 소켓이 없어 보내지 못한 것이라 삭제 없이 끝 — 계획 정정) → `deleteDelivered(characterId, docs의 _id)`. 오류는 `safeLogError(logger)`로 `{err, characterId}`만 기록한다.
   - [ ] T6.2 — Chain memo delivery before the mail notice in withMailNotice
     - `mailStore`와 `memoStore`가 **모두** 없을 때만 같은 참조를 돌려준다(`:19` 조건 수정, `:15` JSDoc 문장 수정).
     - `memoStore`가 없으면 편지 알림 조회를 지금처럼 `place` 안에서 동기로 부른다 — 기존 테스트의 `order === ['place', 'hasLetters']`가 그대로 통과해야 한다. `notify` 첫머리에 `mailStore`가 없으면 반환하는 가드 1줄을 더한다.
     - `memoStore`가 있으면 `:53` 호출을 `void deliverMemos(…, () => generations.get(characterId) === generation && castDeps.liveRegistry.get(characterId) !== undefined).then(() => notify(characterId, generation))`로 바꾼다. `deliverMemos`가 reject하지 않으므로 메모 단계가 실패해도 편지 단계가 돈다.
     - 머리 JSDoc에 원본 R3 → R4 순서(`player.c:243-253`)와 메모 사슬을 추가 줄로 적는다. `worldNoticeWiring.ts`는 바꾸지 않는다.
+    - 계획 정정(2026-12-22, hub 승인): Story 6 리뷰에서 메모 유실이 재현됐다. 조회 중 소켓이 끊기면 link-dead 유예 동안 라이브 엔트리가 남아 `isCurrentBatch`가 참이고, `createSendToCharacter`는 소켓이 없어 조용히 끝나 보내지 못한 메모가 지워졌다. `roomChannelPortAssembly.ts`의 `createSendToCharacter`가 전송 여부를 돌려주게 해 막는다. `plugin.ts`의 `safeSend`는 동결을 유지하므로 소켓 CLOSING·버퍼 상한 초과로 버려지는 창은 남으며, S9에서 `## 메모` 절의 "알려진 한계"로 적는다. 스펙은 고치지 않는다.
   - [ ] T6.3 — Add chain tests to mailNoticeWiring.test.ts without touching existing cases
     - 기존 `setup`·케이스는 그대로 두고, 파일 끝에 메모 저장소용 setup 헬퍼와 `describe` 블록을 더한다(삭제 0).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/memoNoticeWiring.test.ts src/ws/mailNoticeWiring.test.ts` 통과. `memoNoticeWiring.test.ts` 포함 케이스: 0건이면 송신·삭제 0; 3건이면 남긴 순 `memo:delivered` 1건 뒤 그 세 `_id`로 `deleteDelivered` 1회; `isCurrentBatch` 거짓이면 송신·삭제 0; 송신 throw → 삭제 0·`logger.error` 1회; 조회 reject·조회 동기 throw·삭제 reject 모두 반환 Promise가 resolve되고 `logger.error` 인자에 본문 없음; `logger.error`가 던져도 resolve. `mailNoticeWiring.test.ts` 추가 블록 포함 케이스: 두 저장소 모두 없으면 같은 참조, `memoStore`만 있어도 감쌈, 메모 조회를 늦게 풀어도 송신 순서가 `memo:delivered` → `mail:waiting`, 메모 조회 reject 뒤에도 `mail:waiting` 1회, rebind면 메모 조회 0회, 조회 중 끊었다 다시 배치되면 새 배치 몫으로 한 번만 전달. 기존 케이스 전부 수정 없이 통과.
+  - [ ] `pnpm --filter server exec vitest run src/ws/memoNoticeWiring.test.ts src/ws/mailNoticeWiring.test.ts` 통과. `memoNoticeWiring.test.ts` 포함 케이스: 0건이면 송신·삭제 0; 3건이면 남긴 순 `memo:delivered` 1건 뒤 그 세 `_id`로 `deleteDelivered` 1회; `isCurrentBatch` 거짓이면 송신·삭제 0; 송신 throw → 삭제 0·`logger.error` 1회; 조회 reject·조회 동기 throw·삭제 reject 모두 반환 Promise가 resolve되고 `logger.error` 인자에 본문 없음; `logger.error`가 던져도 resolve. `mailNoticeWiring.test.ts` 추가 블록 포함 케이스: 두 저장소 모두 없으면 같은 참조, `memoStore`만 있어도 감쌈, 메모 조회를 늦게 풀어도 송신 순서가 `memo:delivered` → `mail:waiting`, 메모 조회 reject 뒤에도 `mail:waiting` 1회, rebind면 메모 조회 0회, 조회 중 끊었다 다시 배치되면 새 배치 몫으로 한 번만 전달. 조회 중 소켓이 끊기면(라이브 엔트리는 남음) `deleteDelivered` 0회이고 다음 새 배치가 전달. 송신 함수가 false면 삭제 0·로그 0, `createSendToCharacter`의 반환값(바인딩 없음·소켓 없음 false, 전송 true). 기존 케이스 전부 수정 없이 통과.
   - [ ] `pnpm --filter server test`·`pnpm -r type-check`·`pnpm -r lint` 통과(P-S 적용).
   - [ ] P-L: `mailNoticeWiring.ts` ≤ 84, `memoNoticeWiring.ts` < 90, `mailNoticeWiring.test.ts` < 450.
   - [ ] P-A: `ALLOW_RE`·DR 검사, `git diff --numstat "$MB" -- packages/server/src/ws/mailNoticeWiring.test.ts | awk '$2 != 0'` 출력 0, `mailNoticeWiring.ts` 삭제 열 3(6 이하, 3 초과분은 보고서에 줄별 사유).
@@ -329,9 +332,10 @@ grep -nE 'PROTOCOL_VERSION = [0-9]+' docs/specs/transport-protocol.md
 - **Commit**: `feat(server): 접속 때 메모를 편지 알림보다 먼저 전달하고 지운다`
   ```
   새 배치마다 받는 사람의 메모를 남긴 순 최대 40건 한 이벤트로 보내고 보낸
-  _id만 지운다. 끊긴 배치에는 보내지도 지우지도 않아 유실이 없다. 같은
-  사슬에서 메모 전달 뒤 편지 알림을 돌려 원본 접속 순서를 지키고, 메모
-  단계 실패는 기록만 하고 편지 알림을 막지 않는다.
+  _id만 지운다. 끊긴 배치에는 보내지도 지우지도 않고, 소켓이 없어 보내지
+  못했으면 송신 함수가 false를 돌려줘 메모를 남긴다. 같은 사슬에서 메모
+  전달 뒤 편지 알림을 돌려 원본 접속 순서를 지키고, 메모 단계 실패는
+  기록만 하고 편지 알림을 막지 않는다.
 
   Refs #346
   Refs #206
@@ -395,7 +399,7 @@ grep -nE 'PROTOCOL_VERSION = [0-9]+' docs/specs/transport-protocol.md
   - [ ] T9.1 — Run the develop merge procedure before editing docs
     - P-D를 실행해 `<V>`가 develop + 1인지 확인한다(필요하면 P-V 재번호).
   - [ ] T9.2 — Add the memo section to growth-personal-commands.md
-    - 명명·기억 `## 결정` 표 끝(`:165`) 뒤, `## 직업전환`(`:167`) 앞에 `## 메모` 절: 구성 요소 표(새 파일 위치), 원본 판정 표 W1~W10과 전달 R3, 서버 흐름·전달 사슬(메모 → 편지 알림), 저장(`memos` 문서·인덱스·상한), 알려진 차이(스펙 §3.7), 결정(D1~D18 요지), 테스트 위치 표.
+    - 명명·기억 `## 결정` 표 끝(`:165`) 뒤, `## 직업전환`(`:167`) 앞에 `## 메모` 절: 구성 요소 표(새 파일 위치), 원본 판정 표 W1~W10과 전달 R3, 서버 흐름·전달 사슬(메모 → 편지 알림), 저장(`memos` 문서·인덱스·상한), 알려진 차이(스펙 §3.7), 알려진 한계(소켓 CLOSING·버퍼 상한 초과로 `safeSend`가 버린 메모는 지워진다 — 계획 정정), 결정(D1~D18 요지), 테스트 위치 표.
     - §후속 자리 `:343` 행을 토픽 `offline-memo-notes`·"이식됨 — [§메모](#메모)가 기준이다"로 바꾼다. 3행 머리글은 고치지 않는다(D16).
   - [ ] T9.3 — Update transport-protocol bump rows and version line
     - `:31` 값 `<V>`, 기존 "직전 bump" 행 맨 앞 단어만 "그 전"으로, 그 위에 새 행: `- 직전 bump(<V-1> → <V>, 프로토콜 v<V>)는 #346 \`메모\`의 명령 \`memo:write\`와 이벤트 \`memo:written\`·\`memo:delivered\` 신설이다(\`protocol/memoCommands.ts\`·\`protocol/memoEvents.ts\`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(<V-1>) + 1이며 상세는 [\`growth-personal-commands.md\`](growth-personal-commands.md)가 소유한다.`

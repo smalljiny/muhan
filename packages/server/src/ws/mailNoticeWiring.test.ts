@@ -4,8 +4,12 @@ import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { LiveCharacter } from '../world/liveCharacterRegistry.js'
 import type { MailStore } from '../mail/mailStore.js'
+import type { StoredMemo } from '../memo/memoStore.js'
+import { fakeMemoStore } from './handlers/memo.testutil.js'
 import type { LiveWorldWiring } from './liveWorldWiring.js'
 import { withMailNotice } from './mailNoticeWiring.js'
+import { createSendToCharacter } from './roomChannelPortAssembly.js'
+import type { SessionBinding } from './sessionRegistry.js'
 import { withWorldNotices } from './worldNoticeWiring.js'
 
 /**
@@ -272,5 +276,130 @@ describe('withWorldNotices — 편지 알림 적용', () => {
     await flush()
     expect(s.hasLetters).not.toHaveBeenCalled()
     expect(waiting(s.received)).toEqual([])
+  })
+})
+
+const MEMO: StoredMemo = {
+  _id: 'memo-1',
+  senderId: 'a',
+  senderName: '이름a',
+  sentAt: new Date(1_000),
+  text: '안녕',
+}
+
+/** 메모 저장소를 더한 묶음 — 메모 조회마다 수동으로 푸는 Promise를 `lists`에 차례로 쌓는다. */
+function setupMemoChain(...args: Parameters<typeof setup>) {
+  const s = setup(...args)
+  const lists: ReturnType<typeof deferred<StoredMemo[]>>[] = []
+  const memoStore = fakeMemoStore()
+  memoStore.listForRecipient.mockImplementation(() => {
+    s.order.push('listMemos')
+    const list = deferred<StoredMemo[]>()
+    lists.push(list)
+    return list.promise
+  })
+  const wrapped = withMailNotice({ ...s.wiring, memoStore })
+  const sentTypes = () => s.received.map((r) => `${r.id}:${r.event.type}`)
+  return { ...s, memoStore, lists, wrapped, sentTypes }
+}
+
+describe('withMailNotice — 메모 전달 사슬(스펙 §3.4, player.c:243-253)', () => {
+  it('memoStore만 있어도 감싸서 메모를 전달하고 편지 알림은 없다', async () => {
+    const s = setupMemoChain([], { withStore: false })
+    s.wrapped.liveWorldBinding.entry.place(live(ch('n')))
+    s.lists[0]?.resolve([MEMO])
+    await flush()
+    expect(s.sentTypes()).toEqual(['n:memo:delivered'])
+    expect(s.memoStore.deleteDelivered.mock.calls).toEqual([['n', ['memo-1']]])
+    expect(s.logger.error).not.toHaveBeenCalled()
+  })
+
+  it('편지 조회가 먼저 풀려 있어도 메모 전달이 끝난 뒤에 mail:waiting을 보낸다', async () => {
+    const s = setupMemoChain()
+    s.pending.resolve(true)
+    const newcomer = live(ch('n'))
+    expect(s.wrapped.liveWorldBinding.entry.place(newcomer)).toBe(newcomer)
+    await flush()
+    expect(s.order).toEqual(['place', 'listMemos'])
+
+    s.lists[0]?.resolve([MEMO])
+    await flush()
+
+    expect(s.sentTypes()).toEqual(['n:memo:delivered', 'n:mail:waiting'])
+  })
+
+  it('메모 조회가 reject돼도 mail:waiting 1회를 보낸다', async () => {
+    const s = setupMemoChain()
+    s.pending.resolve(true)
+    s.wrapped.liveWorldBinding.entry.place(live(ch('n')))
+    s.lists[0]?.reject(new Error('db down'))
+    await flush()
+    expect(s.sentTypes()).toEqual(['n:mail:waiting'])
+    expect(s.logger.error).toHaveBeenCalledTimes(1)
+  })
+
+  it('rebind는 메모를 조회하지 않는다', async () => {
+    const s = setupMemoChain([ch('n')])
+    s.wrapped.liveWorldBinding.entry.place(live(ch('n')))
+    await flush()
+    expect(s.memoStore.listForRecipient).not.toHaveBeenCalled()
+    expect(s.hasLetters).not.toHaveBeenCalled()
+  })
+
+  it('조회 중 레지스트리에서 빠지면 메모를 보내지도 지우지도 않는다', async () => {
+    const s = setupMemoChain()
+    s.wrapped.liveWorldBinding.entry.place(live(ch('n')))
+    s.liveRegistry.remove('n')
+    s.lists[0]?.resolve([MEMO])
+    await flush()
+    expect(s.received).toEqual([])
+    expect(s.memoStore.deleteDelivered).not.toHaveBeenCalled()
+  })
+
+  it('조회 중 끊었다 다시 배치되면 새 배치 몫으로 한 번만 전달하고 지운다', async () => {
+    const s = setupMemoChain()
+    s.pending.resolve(true)
+    s.wrapped.liveWorldBinding.entry.place(live(ch('n')))
+    s.liveRegistry.remove('n')
+    s.wrapped.liveWorldBinding.entry.place(live(ch('n')))
+
+    s.lists[0]?.resolve([MEMO])
+    await flush()
+    expect(s.received).toEqual([])
+    expect(s.memoStore.deleteDelivered).not.toHaveBeenCalled()
+
+    s.lists[1]?.resolve([MEMO])
+    await flush()
+    expect(s.sentTypes()).toEqual(['n:memo:delivered', 'n:mail:waiting'])
+    expect(s.memoStore.deleteDelivered).toHaveBeenCalledTimes(1)
+  })
+
+  it('조회 중 소켓이 끊기면 라이브 엔트리가 남아 있어도 지우지 않고, 다음 새 배치가 전달한다', async () => {
+    const s = setupMemoChain([], { withStore: false })
+    // 운영 송신 함수를 그대로 쓴다 — link-dead 유예 동안 바인딩은 남고 소켓만 사라진다.
+    let socket: string | undefined = 'socket'
+    const safeSend = vi.fn<(socket: string, event: ServerEvent) => void>()
+    const sendToCharacter = createSendToCharacter<string>({
+      registry: { get: () => ({ connection: {} }) as SessionBinding },
+      resolveSocket: () => socket,
+      safeSend,
+    })
+    const castDeps = { ...s.wiring.castDeps, sendToCharacter }
+    const wrapped = withMailNotice({ ...s.wiring, castDeps, memoStore: s.memoStore })
+    const { entry } = wrapped.liveWorldBinding
+    entry.place(live(ch('n')))
+    socket = undefined
+    s.lists[0]?.resolve([MEMO])
+    await flush()
+    expect(s.liveRegistry.get('n')).toBeDefined()
+    expect(s.memoStore.deleteDelivered).not.toHaveBeenCalled()
+
+    s.liveRegistry.remove('n')
+    socket = 'socket'
+    entry.place(live(ch('n')))
+    s.lists[1]?.resolve([MEMO])
+    await flush()
+    expect(safeSend.mock.calls.map(([, event]) => event.type)).toEqual(['memo:delivered'])
+    expect(s.memoStore.deleteDelivered.mock.calls).toEqual([['n', ['memo-1']]])
   })
 })
