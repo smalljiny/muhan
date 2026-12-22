@@ -29,13 +29,15 @@ describe('assembleTradeDeps', () => {
     expect(deps.resolveCharacterName).toBe(castDeps.resolveCharacterName)
     expect(deps.resolveActorFlags).toBe(castDeps.resolveActorFlags)
     expect(deps.logger).toBe(castDeps.logger)
+    expect(deps.combatRegistry).toBe(castDeps.combatRegistry)
     expect(deps.markObjectDirty).toBe(itemDeps.markObjectDirty)
     expect(deps.markObjectDeleted).toBe(itemDeps.markObjectDeleted)
+    expect(deps.markCharacterDirtyRelocating).toBe(itemDeps.markCharacterDirtyRelocating)
     expect(deps.newObjectId).toBe(itemDeps.newObjectId)
     expect(deps.objectTemplates).toBe(templates)
   })
 
-  it('정해진 필드만 싣는다(캐릭터 마킹·은신 해제·굴림 없음)', () => {
+  it('정해진 필드만 싣는다(은신 해제·굴림 없음)', () => {
     const { castDeps, itemDeps } = makeWiring()
 
     const deps = assembleTradeDeps(castDeps, itemDeps, new Map())
@@ -49,8 +51,10 @@ describe('assembleTradeDeps', () => {
         'resolveCharacterName',
         'resolveActorFlags',
         'logger',
+        'combatRegistry',
         'markObjectDirty',
         'markObjectDeleted',
+        'markCharacterDirtyRelocating',
         'newObjectId',
         'objectTemplates',
       ].sort(),

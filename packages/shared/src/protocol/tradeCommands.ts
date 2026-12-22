@@ -45,8 +45,8 @@ export const TRADE_TEXT = {
   noStock: (trader: string) => `${trader}은(는) 교역할 물건을 갖고있지 않습니다.`,
   // command10.c:744
   notWanted: (trader: string) => `${trader}이(가) "난 그런거 필요없어요!"라고 말합니다.`,
-  // 포트 전용 — 임무 보상 교환은 임무 체계가 생길 때까지 거부한다(D3).
-  questReward: '아직 교환할 수 없는 물건입니다.',
+  // command10.c:759 — 이미 완료한 임무의 보상
+  questReward: '당신은 이미 임무를 완수했습니다.',
   // command10.c:750-752 — 줄 것 없음 두 줄
   thanksNoReward: (trader: string, item: string) =>
     `${trader}이(가) "고맙습니다! ${item}이(가) 필요했는데 잘됐군요.`,

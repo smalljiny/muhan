@@ -222,6 +222,8 @@ F=docs/specs/transport-protocol.md
 | C7 | §3.6 `streamChannel.ts` | 소스는 바꾸지 않고 테스트 표만 1행 | 기본값이 게임 채널이다 |
 | C8 | §3.5 "세 문장" | 대화는 두 문장 | 1.1.1의 Q4 원문이 둘이다 |
 | C9 | §3.4 언급 없음 | 변환에 실패한 임무 물건과 같은 번호의 다른 물건은 그 회차에 "무거움"으로 건너뛴다 | 순수 판정이 변환보다 앞선다. 기록되지 않으므로 다시 주우면 된다 |
+| C10 | G5·§3.9: 위조품 테스트의 `findTradeSlot([objnum], …)` 단언(:65)을 중복으로 보고 지운다 | 그 단언은 남기고 `slice(0, 5)` 단언을 지운다 | 중복이 아니다. 원하는 아이템 22종 가운데 `slice(0, 5)`는 앞 5종만 보며, 이 테스트가 지키려는 별칭 없는 832 지룡의 이빨·863 용사의 증표는 거기 없다 |
+| C11 | G5: 몬스터 소지품을 펼쳐도 결과가 같다고 봄 | 종류가 템플릿과 다른 물건의 기대값을 용의 팔찌 1개에서 4개로 고친다 | 방 3511 천룡의 소지품에 방 3419 쓰레기통의 것과 같은 type 5 용의 팔찌가 3개 있다. 자기 칸과 일치하지 않는 물건은 여전히 0건이다 |
 
 ## Story List
 
@@ -303,37 +305,38 @@ F=docs/specs/transport-protocol.md
   Refs #396
   ```
 
-### [ ] Story 3: 임무 물건 줍기와 공용 확정 단계
+### [x] Story 3: 임무 물건 줍기와 공용 확정 단계
 
 - **Type**: tdd
 - **Goal**: 임무 물건을 단일·`모두` 줍기로 처음 얻을 때 기록과 보상을 함께 확정하고, 이미 완료한 임무 물건은 원본대로 거부한다(G2의 Q1·Q2, G3, 스펙 §3.3·§3.4, D5~D8).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for pickup judgement and the commit step
+  - [x] T3.1 — Write failing tests for pickup judgement and the commit step
     - 새 `packages/server/src/items/get.quest.test.ts`: 미완료면 `object`/`money`, 완료면 `quest-done`. 무게 초과이면서 완료면 `too-heavy`(8행 먼저), `type 15`이면서 임무면 `not-yet`(7행 먼저), 금화는 완료이면서 금액 위반이면 `quest-done`, 미완료이면서 금액 위반이면 `overflow`, 129번은 거부.
     - 새 `items/all.quest.test.ts`: 같은 번호 둘이면 첫째만 줍고 `tooHeavy: true`, 완료 항목만이면 `all-failed`, 다른 번호 둘은 모두 줍기, 임무 금화 둘, 입력 불변.
     - 새 `ws/handlers/questCommit.test.ts`: 표시 순서가 register → 물건 → 캐릭터 꼬리 이동 → 삭제 → 전투상태 재조립, 등록된 전투상태의 체력·도력이 문서에 실림, 전투상태가 없으면 문서 값 유지, 영역 증가가 재조립한 전투상태에 반영, 재조립이 던져도 라이브와 저장 표시는 끝나 있음.
     - 새 `ws/handlers/get.quest.test.ts`와 `getAll.quest.test.ts`: 스펙 §3.4의 이벤트 순서를 정확히 비교하고, 다시 주우면 거부, 거부 때 상태·표시 0회, 관찰자 통지는 일반 물건과 같음, 변환 실패가 섞이면 그 번호는 기록되지 않음, 스탯 이벤트는 회차에 한 번.
-  - [ ] T3.2 — Accept quest completion state in the floor item judgement
+  - [x] T3.2 — Accept quest completion state in the floor item judgement
     - `items/get.ts`: `GetInput`에 `isQuestDone: (questnum: number) => boolean`, `GetOutcome`·`FloorItemJudgement`에 `quest-done`. `judgeFloorItem`은 금화 분기에서 금액 범위보다 먼저, 일반 물건은 무게·개수(:144) 뒤에 완료를 본다. 임무 물건 여부는 `questnum > 0`이다. 머리 주석 9행을 고친다.
     - `items/all.ts`: `judgeGetAll`이 이번 회차에 고른 번호를 누적하고 `quest-done`을 `tooHeavy`로 센다. `not-yet`은 지금처럼 안내 없이 건너뛴다. 주석 :43·:47을 고친다.
     - `handlers/getMessages.ts`: `'quest-done': '당신은 그것을 주울수 없습니다. 이미 당신은 임무를 완수하였습니다..'`
-  - [ ] T3.3 — Add the shared quest commit module
+  - [x] T3.3 — Add the shared quest commit module
     - 새 `ws/handlers/questCommit.ts`(200줄 미만). 의존은 구조적 타입(`liveRegistry.register`, `combatRegistry`, `markObjectDirty`, `markCharacterDirtyRelocating`, 선택 `markObjectDeleted`).
     - `prepareQuestCompletion(deps, character, questnums, now)`: 상태를 바꾸지 않고 새 문서, 완료별 경험치, `character:stats`를 돌려준다. 전투상태가 있으면 `applyVitals`를 먼저 적용한다.
     - `commitQuestCompletion(deps, { live, character, inventory, addedDocs, deletedIds }, now)`: 스펙 §3.3의 2(등록)·3·4단계. 바닥 제거는 호출자가 바로 앞에서 한다.
     - `questCompletedEvents(source, completions)`.
-  - [ ] T3.4 — Open quest pickup in the get and get-all handlers
+  - [x] T3.4 — Open quest pickup in the get and get-all handlers
     - `handlers/get.ts`: `GetHandlerDeps`에 `combatRegistry`와 `markCharacterDirtyRelocating` 타입을 더한다. `resolveGet`에 `isQuestDone`을 넘기고, `pickUpObject`·`pickUpMoney`가 `now`를 받아 임무 물건일 때만 공용 단계를 쓴다. 소유 문서 검증 같은 실패 가능한 일은 바닥 제거보다 앞에 둔다. #222 D5 주석(:176)을 고친다.
     - `handlers/getAll.ts`: `GetAllDeps`에 같은 둘을 더하고, 실제로 줍는 항목의 번호만 완료로 기록한다. 임무 물건이 없는 회차는 기존 경로와 표시 순서를 그대로 쓴다.
     - G9~G14를 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/items/get.quest.test.ts src/items/all.quest.test.ts src/ws/handlers/questCommit.test.ts src/ws/handlers/get.quest.test.ts src/ws/handlers/getAll.quest.test.ts` exit 0
-  - [ ] 동기 구간: `grep -nE '^[^/*]*\b(async|await)\b' packages/server/src/ws/handlers/questCommit.ts packages/server/src/ws/handlers/get.ts packages/server/src/ws/handlers/getAll.ts` 출력 0줄, exit 1
-  - [ ] 순환 방지: `grep -nE "from '(\./get|\.\./itemCommandDeps)\.js'" packages/server/src/ws/handlers/questCommit.ts packages/server/src/ws/handlers/getAll.ts` 출력 0줄, exit 1
-  - [ ] 일반 물건 흐름 보존: `git diff --exit-code "$MB" -- packages/server/src/ws/handlers/get.test.ts packages/server/src/ws/itemCommandMarkOrder.test.ts` exit 0이고 두 테스트가 통과한다
-  - [ ] `type > 14`의 `not-yet` 보존: `get.object.test.ts`의 "7행 type > 14" 케이스가 단언 변경 없이 통과한다
-  - [ ] P-L·P-F·P-T(G9~G14만) 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/items/get.quest.test.ts src/items/all.quest.test.ts src/ws/handlers/questCommit.test.ts src/ws/handlers/get.quest.test.ts src/ws/handlers/getAll.quest.test.ts` exit 0
+  - [x] 동기 구간: `grep -nE '^[^/*]*\b(async|await)\b' packages/server/src/ws/handlers/questCommit.ts packages/server/src/ws/handlers/get.ts packages/server/src/ws/handlers/getAll.ts` 출력 0줄, exit 1
+  - [x] 순환 방지: `grep -nE "from '(\./get|\.\./itemCommandDeps)\.js'" packages/server/src/ws/handlers/questCommit.ts packages/server/src/ws/handlers/getAll.ts` 출력 0줄, exit 1
+  - [x] 일반 물건 흐름 보존: `git diff --exit-code "$MB" -- packages/server/src/ws/handlers/get.test.ts packages/server/src/ws/itemCommandMarkOrder.test.ts` exit 0이고 두 테스트가 통과한다
+  - [x] `type > 14`의 `not-yet` 보존: `get.object.test.ts`의 "7행 type > 14" 케이스가 단언 변경 없이 통과한다
+  - [x] P-L·P-F·P-T(G9~G14만) 통과
+- **Done**: 7720fb63e91e1aa58e8694cc694548540f316258
 - **Commit**: `feat(server): 임무 물건을 주우면 완료를 기록하고 보상을 준다`
   ```
   임무 물건 줍기를 원본대로 연다. 처음 주우면 경험치와 마법 영역 숙련을
@@ -359,21 +362,21 @@ F=docs/specs/transport-protocol.md
     - `tradeDeps.ts`: `combatRegistry`(시전 의존)와 `markCharacterDirtyRelocating`(아이템 의존)을 참조로 싣고 주석을 고친다. `TradeItemDeps`를 넓혀도 `TalkItemDeps`의 `Pick` 목록은 이 Story에서 바꾸지 않는다.
     - `tradeCommands.ts` `questReward`를 `당신은 이미 임무를 완수했습니다.`로 바꾼다. G15~G21을 고친다.
   - [ ] T4.4 — Flatten monster inventories in the trade real-data test
-    - `trade.realData.test.ts` :29가 `room.creatures[].inventory`도 펼치게 하고 :65 단언을 지운다. :52의 기대값 `['용의 팔찌']`가 달라지면 기대값을 바로 고치지 말고, 새로 잡힌 물건을 확인해 보고한다.
+    - `trade.realData.test.ts` :29가 `room.creatures[].inventory`도 펼치게 하고, 위조품 테스트의 `slice(0, 5)` 단언을 지운다(C10). :52의 기대값 `['용의 팔찌']`가 달라지면 기대값을 바로 고치지 말고, 새로 잡힌 물건을 확인해 보고한다.
 - **Completion Criteria**:
   - [ ] P-V 다섯 명령이 모두 exit 0
   - [ ] `pnpm --filter server exec vitest run src/ws/handlers/trade.quest.test.ts src/items/trade.quest.realData.test.ts src/items/trade.realData.test.ts src/ws/tradeDeps.test.ts` exit 0
   - [ ] `grep -cF '당신은 이미 임무를 완수했습니다.' packages/shared/src/protocol/tradeCommands.ts` 출력 1, exit 0
   - [ ] `grep -rn '아직 교환할 수 없는 물건입니다' packages --include='*.ts' --include='*.tsx'` 출력 0줄, exit 1
-  - [ ] G5: `grep -nF 'findTradeSlot([objnum]' packages/server/src/items/trade.realData.test.ts` 출력 0줄, exit 1. `grep -cF '.inventory' packages/server/src/items/trade.realData.test.ts` 출력 1 이상
+  - [ ] G5(C10): `grep -cF 'findTradeSlot([objnum], forged' packages/server/src/items/trade.realData.test.ts` 출력 1, `grep -nF 'slice(0, 5), forged' packages/server/src/items/trade.realData.test.ts` 출력 0줄, exit 1. `grep -cF '.inventory' packages/server/src/items/trade.realData.test.ts` 출력 1 이상
   - [ ] 일반 교환 보존: `trade.property.test.ts`의 `expectConserved` 본문이 바뀌지 않고(`removed packages/server/src/ws/handlers/trade.property.test.ts | grep -F 'expect('` 출력 0줄, exit 1) 통과한다
   - [ ] P-L·P-F·P-T(G15~G22만) 통과
 - **Commit**: `feat(server): 임무 보상 교환을 열고 완료를 기록한다`
   ```
   교역 몬스터의 임무 보상을 원본대로 한 번만 받게 한다. 보상, 캐릭터,
   내놓은 물건 순서로 저장 표시하고, 이미 완료한 임무면 내놓은 물건을
-  그대로 둔다. 실데이터 교환 검사는 몬스터 소지품까지 펼치고 겹치는
-  단언을 없앤다.
+  그대로 둔다. 실데이터 교환 검사는 몬스터 소지품까지 펼치고,
+  앞 다섯 종만 보던 위조품 단언을 없앤다.
 
   Refs #396
   ```

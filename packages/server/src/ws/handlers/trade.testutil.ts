@@ -105,6 +105,12 @@ export function setupTrade(options: TradeSetupOptions = {}) {
     calls.push(`objectDeleted:${id}`)
     base.deps.markObjectDeleted(id)
   })
+  const markCharacterDirtyRelocating = vi.fn<TradeHandlerDeps['markCharacterDirtyRelocating']>(
+    (id, character) => {
+      calls.push(`characterRelocating:${id}`)
+      base.deps.markCharacterDirtyRelocating(id, character)
+    },
+  )
   const now = vi.fn(base.deps.now)
   const logError = vi.fn<TradeHandlerDeps['logger']['error']>()
   const deps: TradeHandlerDeps = {
@@ -115,8 +121,10 @@ export function setupTrade(options: TradeSetupOptions = {}) {
     resolveCharacterName: base.deps.resolveCharacterName,
     resolveActorFlags: base.deps.resolveActorFlags,
     logger: { error: logError },
+    combatRegistry: base.deps.combatRegistry,
     markObjectDirty,
     markObjectDeleted,
+    markCharacterDirtyRelocating,
     newObjectId: base.deps.newObjectId,
     objectTemplates: options.templates ?? TEMPLATES,
   }
