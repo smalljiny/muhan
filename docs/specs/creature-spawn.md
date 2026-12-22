@@ -20,7 +20,7 @@ E4 월드 상태 엔진의 세 번째 토픽이다. E4-1a(`runtime-foundation.md
 
 | 모듈 | 책임 |
 |---|---|
-| `creatureFactory.ts` | 템플릿·embedded 데이터 → 라이브 인스턴스. `fromEmbedded`(방 내장 몬스터 전체 필드와 판매 목록 `carry`), `fromTemplate`(몬스터 번호 조회). 두 출처 모두 묘사 `description`을 옮기고 소스에 없으면 `''`로 채운다(`봐 <몬스터>`가 보인다, [`info-commands.md`](info-commands.md)). `creatureInstanceId(roomId, idx)` 결정적 ID 규약, `CreatureRng` gold 랜덤화 seam, 소지품 굴림 seam(`CarryValueMode`·`CarryRollInput`·`CarryRoller`·`CarrySpawn`, 기본 빈손 `defaultCarryRoller`). `fromEmbedded`는 방 파일에 저장된 소지품을 `world/itemInstance.ts`로 변환해 싣고, `fromTemplate`은 `CarrySpawn`(`{ roller, valueMode }`)을 받아 소지품을 굴린 **뒤** 금화를 굴린다. 금화 게이트: `MNRGLD`(고정 금화, 비트 25)가 아니고 금화가 0보다 클 때만 seam을 호출한다(오라클 update.c:186·room.c:378·creature.c:881) |
+| `creatureFactory.ts` | 템플릿·embedded 데이터 → 라이브 인스턴스. `fromEmbedded`(방 내장 몬스터 전체 필드와 판매 목록 `carry`), `fromTemplate`(몬스터 번호 조회). 두 출처 모두 묘사 `description`을 옮기고 소스에 없으면 `''`로 채운다(`봐 <몬스터>`가 보인다, [`info-commands.md`](info-commands.md)). 기본 대화 문구 `talk`도 같은 방식으로 옮긴다([`monster-talk.md`](monster-talk.md)). `creatureInstanceId(roomId, idx)` 결정적 ID 규약, `CreatureRng` gold 랜덤화 seam, 소지품 굴림 seam(`CarryValueMode`·`CarryRollInput`·`CarryRoller`·`CarrySpawn`, 기본 빈손 `defaultCarryRoller`). `fromEmbedded`는 방 파일에 저장된 소지품을 `world/itemInstance.ts`로 변환해 싣고, `fromTemplate`은 `CarrySpawn`(`{ roller, valueMode }`)을 받아 소지품을 굴린 **뒤** 금화를 굴린다. 금화 게이트: `MNRGLD`(고정 금화, 비트 25)가 아니고 금화가 0보다 클 때만 seam을 호출한다(오라클 update.c:186·room.c:378·creature.c:881) |
 | `activeSet.ts` | 점유 이벤트 기반 활성/비활성(`activate`/`deactivate`), 활성 방 조회(`activeRooms`) |
 | `nextAction.ts` | `cadenceSec(dexterity)`(민첩<20→3초, 그 외 2초), `scheduleNextAction`, `isDue` |
 | `creatureTick.ts` | `WorldTickSlot`(1s). 도래한 몬스터에 autonomic을 실행하고 `onCombatTick` seam을 호출. wander-out으로 몬스터를 방에서 뺀 직후 `onCreatureRemoved` 훅(기본 no-op)을 부른다. 방을 다 돈 뒤 wander-out·scavenge로 방 표시가 바뀌었으면 `onRoomChanged`를 방당 1회 부른다. 몬스터마다 `isActive`를 확인해 tick 도중 비활성화된 방을 동결 |
@@ -29,7 +29,7 @@ E4 월드 상태 엔진의 세 번째 토픽이다. E4-1a(`runtime-foundation.md
 | `roomChangedBinding.ts` | 방 표시 변화 지연 바인딩 슬롯(`createRoomChangedBinding`). creatureTick(wander-out·scavenge)과 randomSpawn(배회 진입)이 방이 바뀐 방마다 tick당 1회 `onRoomChanged(room)`을 부른다. 계약은 `creatureRemovedBinding.ts`와 같다 |
 | `autonomic.ts` | `runAutonomic` 순수 함수. 만료, 재생, scavenge, wander-out(A9 §3.1~3.5), `AutonomicRng` seam |
 | `itemInstance.ts` | `toItemInstance(raw, idPrefix, path)` — raw 아이템 → `ItemInstance` 재귀 변환. 방 바닥 아이템과 내장 몬스터 소지품이 공유한다(팩토리와 `worldGraph.ts`의 순환 import를 피하려고 분리) |
-| `spawn.ts` | perm 리스폰(`respawnPermCreatures`, 소지품은 `'fixed'`로 굴림), `InstanceIdAllocator`(방별 monotonic idx), 스폰 템플릿 인덱스 로드(`carry`·`description`을 복사해 싣는다) |
+| `spawn.ts` | perm 리스폰(`respawnPermCreatures`, 소지품은 `'fixed'`로 굴림), `InstanceIdAllocator`(방별 monotonic idx), 스폰 템플릿 인덱스 로드(`carry`·`description`·`talk`를 복사해 싣는다) |
 | `randomSpawn.ts` | random 배회 슬롯(`intervalSec=20`), `SpawnRng` seam, `RPLWAN=23`. 소지품은 `'jitter'`로 굴린다. 1마리 이상 스폰한 방마다 `onRoomChanged`를 1회 부른다 |
 | `invasion.ts` | invasion 이벤트 슬롯(이벤트당 1 슬롯), `InvasionRng`·`SpawnBroadcast` seam |
 | `creatureDeath.ts` | `onCreatureDeath` seam. perm 리셋, `onDeathSummon`(MSUMMO, 소지품은 `'jitter'`로 굴림), 제거 |
@@ -164,8 +164,8 @@ perm은 스케줄러를 쓰지 않고 입장 시점에 lazy하게 재계산한�
 - **RNG seam**: 스폰 확률(traffic), scavenge 15%, wander-out, gold 랜덤화는 주입 seam이다. boot는 `defaultCombatRng`(`Math.random` 기반 균등 정수) 위에 `createWorldRngs`로 만든 프로덕션 seam을 주입한다. 테스트 기본값은 결정적 no-op·identity로 남는다(`spawnRng`를 주입하지 않으면 random 슬롯은 아무것도 하지 않는다). 결과 범위와 임계만 오라클과 맞추고, 범위 안의 분포(libc `rand()` 모듈로 편향)는 재현하지 않는다. seeded PRNG와 재현 로그는 범위 밖이다. 플레이어 도망 굴림은 전투와 같은 `CombatRng` 인스턴스를 쓴다([`movement-rooms.md`](movement-rooms.md) 도망 경로).
 - **배선 경계**: `onCombatTick`은 프로덕션 boot가 지연 바인딩 슬롯으로 전투 핸들러에 연결한다. 방 활성화·비활성화(entry/leave 훅)도 세션 진입·이동 경로가 연결한다. `onCreatureDeath`는 사망 seam이 호출한다. 비사망 소멸 훅 `onCreatureRemoved`도 같은 방식의 지연 바인딩 슬롯(`creatureRemovedBinding.ts`)으로 연결돼, wander-out된 몬스터의 데미지 원장을 폐기한다([`combat.md`](combat.md)). 훅 예외는 바인딩된 핸들러가 스스로 삼키고 로그를 남긴다. boot가 creatureTick의 `rng`(`autonomicRng`)를 주입하므로 wander-out과 scavenge가 동작한다. 방 표시 변화(배회 진입·wander-out·scavenge)는 지연 바인딩 슬롯 `onRoomChanged`(`roomChangedBinding.ts`)로 연결 계층에 전달되고, `ws/roomChangedNotifier.ts`가 공유 방 송신기로 그 방 점유자 전원에게 `world:room` 스냅샷을 다시 보낸다(플레이어 이동 없이 방이 바뀌는 경로라 이것이 같은 방 점유자 화면을 갱신하는 유일한 계기다). 이 스냅샷은 `refresh: true`를 실어, 클라이언트가 방 목록만 교체하고 직전 조작의 일시 오류 배너는 남기게 한다([`session-entry.md`](session-entry.md) §에러 표면화). 방 입장 경로의 perm 리스폰은 이 통지를 내지 않는다 — 입장자 본인은 진입·이동 응답으로 새 뷰를 받지만 이미 방에 있던 점유자의 화면은 갱신되지 않는다(후속 과제). 다만 기본 월드의 초기 바닥 아이템은 모두 `OPERMT`라 scavenge는 #196이 회수 가능한 아이템을 공급한 뒤에야 관찰된다. 몬스터 단위 예외는 wiring의 핸들러 래퍼가 격리한다(한 몬스터의 예외가 그 tick의 나머지를 건너뛰게 하지 않는다). 기본이 no-op인 주입 seam으로 남은 것은 broadcast이고, invasion 슬롯은 `invasionRng`가 주입될 때만 동작한다.
 - **전투·전술 판정 범위 밖**: 전투 실행, 어그로 타깃(piety 역가중), 특수공격(breath, 드레인, 상태이상, 아이템파괴), 주문 시전, HP<1 사망 판정은 E6이 맡는다. 사망 보상(경험치, gold 드롭, 인벤 드롭)은 E6/E8이 맡는다.
-- **명령·특수 디스패치 범위 밖**: 플레이어 WS 명령 연결, object/room `special` 디스패치, interactive talk는 명령 에픽/E5/E7이 맡는다.
-- **데드 스캐폴드 미구현**: 몬스터 도주(MFLEER)와 주기 발화(MSAYTLK)는 출시본(as-shipped)에서도 동작하지 않는 데드 코드다. 그래서 그대로 재현한다(구현하지 않음). 되살릴지는 별도 결정 게이트에서 정한다.
+- **명령·특수 디스패치 범위 밖**: 플레이어 WS 명령 연결, object/room `special` 디스패치는 명령 에픽/E5/E7이 맡는다. 몬스터 키워드 대화는 [`monster-talk.md`](monster-talk.md)가 기준이다.
+- **데드 스캐폴드 미구현**: 몬스터 도주(MFLEER)와 주기 발화(MSAYTLK)는 출시본(as-shipped)에서도 동작하지 않는 데드 코드다. 그래서 그대로 재현한다(구현하지 않음). 그 발화 데이터인 `objmon/rndtalk/` 세 파일도 원본에서 읽는 코드가 없어 옮기지 않는다. 되살릴지는 별도 결정 게이트에서 정한다.
 - **영속화 없음**: 라이브 상태와 perm `ltime`은 인메모리에만 있고, write-back은 후속 작업이다. 재부팅하면 스폰 상태는 기본값으로 돌아간다. 내장 몬스터와 그 소지품도 처음 상태로 돌아온다(바닥 아이템과 같은 제약).
 - **소지품 범위 밖**: 방 상주 아이템 재생성(`perm_obj`, `room.c:391-457`), 대화 보상·교환·구매·DM 생성, 처치 때 "가지고 있던것" 문구, 훔치기, 몬스터 장비 착용, 몬스터 소지품의 이름순 정렬(생성 순서를 쓴다)은 다루지 않는다.
 
