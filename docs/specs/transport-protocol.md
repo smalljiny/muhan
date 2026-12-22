@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 76`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 77`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(75 → 76, 프로토콜 v76)는 #37 패거리의 명령 `family:joinOpen`·`family:apply`·`family:approve`·`family:leaveOpen`·`family:leave`·`family:expel`·`family:who`·`family:members`·`family:list`와 이벤트 `family:composing`·`family:result`·`family:notice`·`family:listing` 신설, `chat:notice` kind `familyJoined`·`familyLeft`와 `info:result` 누구 접속자 `familyName` 추가다(`protocol/familyCommands.ts`·`protocol/familyEvents.ts`·`protocol/chatEvents.ts`·`protocol/infoEvents.ts`). 판별 union variant·공지 kind·`strictObject` 새 키로 구버전이 거부해 올렸고, 번호는 병합 직전 develop(75) + 1이며 상세는 [`family-guild.md`](family-guild.md)가 소유한다.
+- 직전 bump(76 → 77, 프로토콜 v77)는 #396 임무 완료의 이벤트 `quest:completed` 신설과 `info:result{action:'info'}`의 필수 필드 `questProgress` 추가다(`protocol/questEvents.ts`·`protocol/infoSheetEvents.ts`). 판별 union variant와 `strictObject` 새 키로 구버전이 거부해 올렸고, 번호는 병합 직전 develop(76) + 1이며 상세는 [`quests.md`](quests.md)가 소유한다.
+- 그 전 bump(75 → 76, 프로토콜 v76)는 #37 패거리의 명령 `family:joinOpen`·`family:apply`·`family:approve`·`family:leaveOpen`·`family:leave`·`family:expel`·`family:who`·`family:members`·`family:list`와 이벤트 `family:composing`·`family:result`·`family:notice`·`family:listing` 신설, `chat:notice` kind `familyJoined`·`familyLeft`와 `info:result` 누구 접속자 `familyName` 추가다(`protocol/familyCommands.ts`·`protocol/familyEvents.ts`·`protocol/chatEvents.ts`·`protocol/infoEvents.ts`). 판별 union variant·공지 kind·`strictObject` 새 키로 구버전이 거부해 올렸고, 번호는 병합 직전 develop(75) + 1이며 상세는 [`family-guild.md`](family-guild.md)가 소유한다.
 - 그 전 bump(74 → 75, 프로토콜 v75)는 #37 결혼의 명령 `marriage:marry`·`marriage:divorce`·`marriage:say`와 이벤트 `marriage:result`·`marriage:notice`·`marriage:said` 신설, `chat:notice` kind `married`·`divorced` 추가, 봐 결과(`info:result`)의 선택 키 `spouse` 추가다(`protocol/marriageCommands.ts`·`protocol/marriageEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(74) + 1이며 상세는 [`marriage.md`](marriage.md)가 소유한다.
 - 그 전 bump(73 → 74, 프로토콜 v74)는 #401 대화 주문 행동의 `talk:replied` action variant `cast`·`castRefused`·`castApology`와 `talk:observed` action variant `cast` 추가다(`protocol/talkEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(73) + 1이며 상세는 [`monster-talk.md`](monster-talk.md)가 소유한다.
 - 그 전 bump(72 → 73, 프로토콜 v73)는 #347 `투표`의 명령 `vote:open`·`vote:cast`와 이벤트 `vote:composing`·`vote:recorded` 신설이다(`protocol/voteCommands.ts`·`protocol/voteEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(72) + 1이며 상세는 [`vote-ballot.md`](vote-ballot.md)가 소유한다.
@@ -349,6 +350,7 @@
 - `{ type: 'bank:result', action: 'balance', bankGold } | { action: 'deposit'|'withdraw', amount, bankGold } | { action: 'store', items: string[], failed?: true } | { action: 'retrieve', items: string[], failed?: true, vanished?: string[], goldNow?: int[] }` — 은행 명령 본인 결과(#275). **행위자 본인에게만** 1건. `bankGold` 상한은 `MAX_BANK_GOLD`다. `failed`는 store의 "더이상 물건을 보관시킬 수 없습니다."·retrieve의 "가지고 있는 물건이 너무 무거워 들 수가 없습니다." 안내가 붙는 경우만 `true`다. `vanished`는 받은 직후 사라진 OEVENT·비ONEWEV 물건 이름, `goldNow`는 `모두` 받아에서 MONEY 물건마다 더한 뒤의 소지금이다. 금화·소지품 변화는 `character:stats`·`inventory:*`가 먼저 간다.
 - `{ type: 'bank:observed', action: 'store'|'retrieve', actor: { characterId: string(min 1), name: string(min 1) }, items: string[] }` — 은행 물품 명령 관찰자 통지(#275). 같은 방의 **본인을 뺀** 점유자 각자에게 1건씩 보낸다. 행위자가 투명(PINVIS)이고 수신자가 그를 보지 못하면 그 수신자에게는 보내지 않는다.
   - `bank:list`·`bank:result`는 **transient 오류를 해제하고**, `bank:observed`는 해제하지 않는다. 세 이벤트 모두 `correlationId`를 싣지 않고 전투 로그 대상이 아니다. 판정 거부는 `error{rule_rejected, 원문}`이 명령 `id`를 `correlationId`로 반향한다.
+- `{ type: 'quest:completed', source: 'get'|'getAll'|'trade'|'talk', experience: int(min 0) }` — 임무 완료 통지(#396, v77, `questEvents.ts`). **행위자 본인에게만** 핸들러 반환으로 보내고 임무마다 1건이다. 문구는 클라이언트가 `source`로 고른다. 기준은 [`quests.md`](quests.md)다.
 - `{ type: 'info:result', action: 'compare'|'status'|'time'|'look'|'who'|'whois'|'health'|'info', … }` — 정보 명령 결과(#202 하위 토픽, `infoEvents.ts`). **행위자 본인에게만** 핸들러 반환으로 1건. `action` 판별 유니온이고 compare·status·time·who·whois 모양은 여섯과 health·info 둘, look은 아래 중첩 유니온 셋이다.
   - compare 방어구: `{ action: 'compare', item: string(min 1), kind: 'armor', minLevel: int | null }`
   - compare 무기: `{ action: 'compare', item: string(min 1), kind: 'weapon', minLevel: int | null, perClass: { fighter, assassinThief, paladinRanger, others: int } | null }`
@@ -357,6 +359,7 @@
   - who: `{ action: 'who', layout: 'wide'|'compact', players: [{ name: string(min 1), marked: boolean, level: int(min 1), class: int, race: int, familyId: int(min 1) | null, familyName: string | null }] }` (v39, `familyName`은 v76). 직업·종족은 정수 코드만 싣고 클라이언트가 shared 카탈로그로 그린다. 패거리는 운영자가 정한 이름이라 카탈로그에 없어 이름을 싣는다.
   - whois: `{ action: 'whois', name: string(min 1), gender: 'male'|'female', level: int(min 1), class: int, race: int }` (v39)
   - health·info: `protocol/infoSheetEvents.ts`의 `healthResultSchema`·`infoSheetResultSchema`(v56) — 값만 싣고 문구는 클라이언트가 원본 printf 형식으로 그린다. 필드는 [`info-commands.md`](info-commands.md) §건강·점수·§정보가 기준이다.
+  - info는 필수 필드 `questProgress: int(0..128)`(1번부터 이어서 완료한 임무 개수, v77, #396)를 싣는다.
   - who 접속자·whois·health·info는 선택 키 `title?`(고른 칭호 원문, 없으면 키 없음, #346)을 싣는다. 건강·봐 자신·사람의 `description`은 캐릭터 묘사 저장값이다.
   - compare는 strictObject 하나에 `refine` 둘을 건다(판별 유니온 멤버는 같은 `action` 값을 둘 수 없다): armor면 `perClass` 키가 없고, weapon이면 `perClass` 키가 반드시 있으며(객체 또는 `null`), `perClass`가 객체면 `minLevel`은 `null`이다.
   - transient 오류를 **해제하고**(`CLEARS_TRANSIENT_ERROR` 값 `true`, `shop:list` 선례) `correlationId`를 싣지 않으며 전투 로그 대상이 아니다.
@@ -906,6 +909,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 73→74: #401 `talk:replied` action variant `cast`·`castRefused`·`castApology`, `talk:observed` action variant `cast` 추가(`talkEvents.ts`)
   - 74→75: #37 `marriage:*` 명령 셋, 이벤트 셋 신설(`marriageCommands.ts`·`marriageEvents.ts`), `chat:notice` kind 둘과 봐 `spouse` 키 추가
   - 75→76: #37 `family:*` 명령 아홉·이벤트 넷 신설(`familyCommands.ts`·`familyEvents.ts`), `chat:notice` kind 둘과 누구 `familyName` 키 추가
+  - 76→77: #396 `quest:completed` 이벤트 신설(`questEvents.ts`), `info:result{action:'info'}` 필수 필드 `questProgress`(`infoSheetEvents.ts`)
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.

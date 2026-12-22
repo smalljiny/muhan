@@ -383,32 +383,33 @@ F=docs/specs/transport-protocol.md
   Refs #396
   ```
 
-### [ ] Story 5: 대화 임무 보상과 실소켓 통합 확인
+### [x] Story 5: 대화 임무 보상과 실소켓 통합 확인
 
 - **Type**: tdd
 - **Goal**: 몬스터 대화로 임무 물건을 받는 갈래를 열고, 저장과 재접속을 거쳐도 보상이 다시 나오지 않음을 실소켓으로 확인한다(G1, G2의 Q4, 스펙 §3.4·§3.9).
 - **Tasks**:
-  - [ ] T5.1 — Write failing tests for quest items given by talk
+  - [x] T5.1 — Write failing tests for quest items given by talk
     - 새 `packages/server/src/ws/handlers/talk.quest.test.ts`: 이벤트 순서 `inventory:added` → `talk:replied` → `quest:completed` → `character:stats`, 완료했으면 `giveRefused{reason:'questItem'}`이고 상태·표시 불변, 무게 초과가 임무 거부보다 먼저, 인챈트 굴림 횟수는 완료 여부와 무관, 관찰자는 완료를 듣지 않음.
     - 새 `talk/talk.quest.realData.test.ts`: 백학도인 337(6번)과 흑검성주 346(8번)이 미완료면 `give`, 완료면 `quest-item`.
-  - [ ] T5.2 — Open the quest item branch in talk
+  - [x] T5.2 — Open the quest item branch in talk
     - `talk/talkActions.ts`: `GiveInput`에 `isQuestDone`, :102를 완료했을 때만 거부로 바꾸고 주석 :93을 고친다.
     - `handlers/talk.ts`: `give`(:124-150)만 바꾼다. 임무 물건이면 공용 단계를 쓰고 추가 이벤트는 `trailing`에 싣는다.
     - `talkDeps.ts`: `TalkItemDeps`에 `markCharacterDirtyRelocating` 하나만 더한다. `combatRegistry`는 이미 있다.
     - `talkCommands.ts` `questItem`을 `당신은 그것을 가질 수 없습니다. 당신은 이미 이 임무를 달성했습니다.`로 바꾼다. G23~G29를 고친다.
-  - [ ] T5.3 — Verify completion survives save and reconnect over real sockets
+  - [x] T5.3 — Verify completion survives save and reconnect over real sockets
     - 새 `packages/server/src/ws/questLiveWorld.integration.test.ts`(400줄 미만). `tradeLiveWorld.integration.test.ts`의 하네스와 시드 방식을 따른다.
     - 임무 보상 교환 → 경험치와 완료 이벤트 확인 → 연결 종료와 저장 → `characters` 문서의 `completedQuests` 확인 → 같은 Mongo로 새 앱을 띄워 재접속 → 같은 번호의 보상 교환 거부. 재접속 뒤 교환할 재료가 남도록 재료를 둘 시드한다.
     - 대화 주기와 줍기를 한 번씩 하고, 정보 명령의 `questProgress`가 기록과 맞는지 본다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/talk.quest.test.ts src/talk/talk.quest.realData.test.ts src/ws/questLiveWorld.integration.test.ts src/ws/talkDeps.test.ts` exit 0이고 건너뛴 테스트가 없다
-  - [ ] `grep -rnE '아직 받을 수 없는 물건입니다' packages --include='*.ts' --include='*.tsx'` 출력 0줄, exit 1
-  - [ ] `grep -cF '당신은 이미 이 임무를 달성했습니다.' packages/shared/src/protocol/talkCommands.ts` 출력 1, exit 0
-  - [ ] 병행 토픽 파일 보존: `git diff --exit-code "$MB" -- packages/server/src/ws/handlers/talkCast.ts` exit 0
-  - [ ] 일반 주기 보존: `removed packages/server/src/ws/handlers/talk.property.test.ts | grep -F 'expect('` 출력 0줄, exit 1
-  - [ ] `pnpm knip | grep -E 'src/quest/|questCommit|questEvents|describeQuestEvent'` 출력 0줄, exit 1
-  - [ ] P-L·P-F·P-T(G23~G29만) 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/talk.quest.test.ts src/talk/talk.quest.realData.test.ts src/ws/questLiveWorld.integration.test.ts src/ws/talkDeps.test.ts` exit 0이고 건너뛴 테스트가 없다
+  - [x] `grep -rnE '아직 받을 수 없는 물건입니다' packages --include='*.ts' --include='*.tsx'` 출력 0줄, exit 1
+  - [x] `grep -cF '당신은 이미 이 임무를 달성했습니다.' packages/shared/src/protocol/talkCommands.ts` 출력 1, exit 0
+  - [x] 병행 토픽 파일 보존: `git diff --exit-code "$MB" -- packages/server/src/ws/handlers/talkCast.ts` exit 0
+  - [x] 일반 주기 보존: `removed packages/server/src/ws/handlers/talk.property.test.ts | grep -F 'expect('` 출력 0줄, exit 1
+  - [x] `pnpm knip | grep -E 'src/quest/|questCommit|questEvents|describeQuestEvent'` 출력 0줄, exit 1
+  - [x] P-L·P-F·P-T(G23~G29만) 통과
+- **Done**: d7c1b67baf4ba493f81b25b66425ba86e0912a8c
 - **Commit**: `feat(server): 대화로 받는 임무 물건을 열고 완료를 기록한다`
   ```
   키워드 대화의 임무 물건 주기를 원본대로 한 번만 허용한다. 교환 완료가
