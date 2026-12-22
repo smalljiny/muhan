@@ -12,7 +12,7 @@
 
 ## 채널 스트림 필터
 
-이벤트 로그 바로 위의 `채널 표시` 체크박스 8개로 보고 싶은 채팅 채널만 고른다. **클라이언트 표시 필터**다. 서버는 이벤트를 그대로 보내고, 숨긴 줄은 이벤트 버퍼에 남아 다시 켜면 원래 자리로 돌아온다. 와이어·서버·shared를 바꾸지 않으므로 `PROTOCOL_VERSION`과 무관하다.
+이벤트 로그 바로 위의 `채널 표시` 체크박스 9개로 보고 싶은 채팅 채널만 고른다. **클라이언트 표시 필터**다. 서버는 이벤트를 그대로 보내고, 숨긴 줄은 이벤트 버퍼에 남아 다시 켜면 원래 자리로 돌아온다. 와이어·서버·shared를 바꾸지 않으므로 `PROTOCOL_VERSION`과 무관하다.
 
 ### 구성 요소
 
@@ -27,7 +27,7 @@
 
 ### 채널 분류
 
-모든 `ServerEvent`는 채널 9개 중 하나에 든다. 표의 순서가 체크박스 순서다(방 → 개인 → 전역 → 서버).
+모든 `ServerEvent`는 채널 10개 중 하나에 든다. 표의 순서가 체크박스 순서다(방 → 개인 → 전역 → 서버).
 
 | id | 라벨 | 이벤트 |
 |---|---|---|
@@ -36,6 +36,7 @@
 | `action` | 감정표현 | `chat:acted`(세 시점 모두) |
 | `yell` | 외침 | `chat:said{channel:'yell'}`, `chat:yellEchoed`(인접 방 전파) |
 | `tell` | 이야기 | `chat:tellSent`, `chat:told` |
+| `group` | 그룹말 | `group:said` |
 | `broadcast` | 잡담 | `chat:said{channel:'broadcast'}` |
 | `cheer` | 환호 | `chat:said{channel:'cheer'}` |
 | `notice` | 공지 | `chat:notice`(모든 kind) |
@@ -43,7 +44,7 @@
 
 - 채팅 채널에는 사람이 보낸 채팅과 전 서버 공지만 넣는다. 듣기거부 목록·토글 결과(`chat:ignoreList`·`chat:ignoreChanged`)는 본인 명령의 결과이고, 편지 도착(`mail:waiting`)과 게시판 관찰(`board:observed`)은 게임 상태 통지라 `game`이다.
 - `chat:said`는 `channel` 값으로 가른다. 이 표는 채널 열거 전체를 키로 요구해, 열거가 늘면 소스가 컴파일되지 않는다.
-- 나머지 타입은 채팅 5타입만 적은 희소 표로 가르고, 표에 없으면 `game`이다.
+- 나머지 타입은 채팅 6타입만 적은 희소 표로 가르고, 표에 없으면 `game`이다.
 
 **새 이벤트 타입을 더할 때**: `streamChannel.test.ts`의 `EXPECTED`가 `chat:said`를 뺀 이벤트 타입 전체를 키로 요구하므로 `type-check`가 실패한다. 이 표에 행을 더한다. 게임 결과라면 `'<type>': 'game'` 한 줄이면 되고 소스는 고치지 않는다. 사람이 보낸 채팅이면 `streamChannel.ts`의 `CHAT_TYPE_CHANNEL`에도 넣는다.
 
@@ -53,7 +54,7 @@
 
 1. `game` 채널의 줄
 2. 끄지 않은 채널의 줄
-3. 본인이 보낸 줄 — `chat:said`의 화자 id가 본인, `chat:tellSent`, `chat:acted`의 `actor` 시점
+3. 본인이 보낸 줄 — `chat:said`·`group:said`의 화자 id가 본인, `chat:tellSent`, `chat:acted`의 `actor` 시점
 
 본인이 보낸 줄을 남기는 까닭은 돌아온 줄이 유일한 송신 확인이기 때문이다. 대상 시점(`chat:acted`의 `target`, `chat:told`)은 남이 보낸 것이라 채널을 따른다. 화자가 가려진 줄(`speakerCharacterId`가 `null`)은 본인으로 보지 않는다.
 
@@ -84,7 +85,7 @@
 | 다시 켰을 때 | 그동안의 줄은 없다 | 버퍼에 남은 줄이 돌아온다 |
 | 상대에게 | 이야기 발신자에게 거부 문구가 간다 | 영향이 없다 |
 | 저장 | 캐릭터 | 브라우저 |
-| 대상 | 이야기·잡담·환호 | 채팅 채널 8개 |
+| 대상 | 이야기·잡담·환호 | 채팅 채널 9개 |
 
 ### 두지 않는 것
 

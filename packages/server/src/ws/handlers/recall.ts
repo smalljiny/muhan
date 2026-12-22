@@ -36,7 +36,7 @@ function drainMp(deps: RecallHandlerDeps, characterId: string, now: number): boo
  *
  * ## 단계 (스펙 §3.3 1~9)
  *   1. `now`를 1회 읽고 라이브 엔트리·출발 방을 해석한다. 없으면 `error{internal}`.
- *   2. `judgeRecall`(전투 → 광장) — 거부는 `error{rule_rejected, 원문}`이 id를 반향한다. 그룹 단계는 없다(D3).
+ *   2. `judgeRecall`(전투 → 광장 → 그룹) — 거부는 `error{rule_rejected, 원문}`이 id를 반향한다.
  *   3. 목적지 `resolveRoom(recallDestination(character))`(패거리 귀환이면 3300 + 패거리 번호, 아니면 1001 — D8) —
  *      없으면 어떤 상태도 바꾸기 전에 `error{internal}`(D15). 이미 목적지 방이면 특례 없이 같은 방에 다시 들어간다(OQ2).
  *   4. 박탈(`level > 20 && class < INVINCIBLE`)이면 `drainMp`로 확정한다(D6, 원본 순서 — 박탈 문구가 이동보다 먼저).
@@ -76,12 +76,13 @@ export function createRecallHandler(deps: RecallHandlerDeps): CommandHandler {
     const source = deps.tryMoveDeps.resolveRoom(character.currentRoom)
     if (source === undefined) return makeErrorEvent('internal', ROOM_MISSING, command.id)
 
-    // (2) 판정 — 전투 → 광장 → 박탈 여부.
+    // (2) 판정 — 전투 → 광장 → 그룹 → 박탈 여부.
     const judgement = judgeRecall({
       fighting: isFightingInRoom(source, characterId),
       roomId: source.roomId,
       level: character.level,
       classId: character.class,
+      inGroup: deps.followRegistry?.groupOf(characterId) !== undefined,
     })
     if (!judgement.ok) return makeErrorEvent('rule_rejected', judgement.message, command.id)
 

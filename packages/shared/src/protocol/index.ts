@@ -388,6 +388,23 @@ export {
   mailWaitingEventSchema,
   type MailLetterView,
 } from './mailEvents.js'
+export { GROUP_TEXT } from './groupText.js'
+export {
+  groupFollowCommandSchema,
+  groupLoseCommandSchema,
+  groupListCommandSchema,
+  groupSayCommandSchema,
+} from './groupCommands.js'
+export {
+  groupMemberViewSchema,
+  groupFollowedEventSchema,
+  groupLostEventSchema,
+  groupMembersEventSchema,
+  groupSaidEventSchema,
+  groupNoticeEventSchema,
+  type GroupMemberView,
+  type GroupNotice,
+} from './groupEvents.js'
 export {
   BOARD_TITLE_MAX_BYTES,
   BOARD_LINE_MAX_BYTES,

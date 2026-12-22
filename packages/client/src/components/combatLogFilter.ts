@@ -194,6 +194,12 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'mail:letters': false,
   'mail:deleted': false,
   'mail:waiting': false,
+  // 추종·그룹 결과·그룹말·통지는 전투가 아니라 이벤트 로그에 남는다.
+  'group:followed': false,
+  'group:lost': false,
+  'group:members': false,
+  'group:said': false,
+  'group:notice': false,
   // 게시판 목록·쓰기 허락·등록·글·삭제·관찰 통지는 전투가 아니라 이벤트 로그에 남는다.
   'board:listing': false,
   'board:composing': false,

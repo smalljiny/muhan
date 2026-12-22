@@ -119,4 +119,4 @@ registerWebsocket(
 - **자유 텍스트 필드 값 검증** — 40개 별칭 allowlist 값 검증은 `chat:action`(`social-chat.md`)이 해결했다(`chat:emote` 삭제, 동사는 zod enum). 나머지 채널 전파 필드(`text`·`target`)는 프로토콜 계층에서 non-empty + 길이 상한(DoS floor)만 강제하고, 값은 E4/E7가 채널별로 더 좁힐 수 있다.
 - **전역 방송 게이트는 `PermissionPort`가 아니라 핸들러가 강제한다** (load-bearing) — `PermissionPort`는 여전히 permissive이지만 전역 채널의 레벨·침묵·비용 판정은 `chat:global` 핸들러가 직접 하므로 임의 인증 actor가 게이트 없이 전서버 방송을 할 수 없다. `chat:message`에는 `broadcast`가 없다(v47에서 삭제) — 옛 경로를 남기면 게이트 없는 우회로가 된다.
 - **감정표현 허용 목록·`target` 검증은 해결됐다** — `chat:emote`를 삭제하고 `chat:action`(동사 허용 목록, `target`은 서버가 방에서 해석할 질의)으로 바꿨다. 이벤트 대상 이름은 서버가 해석한 표시 이름만 싣는다([`social-chat.md`](social-chat.md), 프로토콜 49).
-- **나머지 소셜 자유텍스트 명령** — 그룹말·패거리말·자유 이모트(`:이름이 <문장>`). 같은 seam으로 후속 토픽. 표현(`pose`)·잡담·환호·이야기·대답·듣기거부는 #37이 이식했다. (감정표현(action)은 `chat:action`으로 이식했다 — 이름 유사한 별개 명령.)
+- **나머지 소셜 자유텍스트 명령** — 패거리말·자유 이모트(`:이름이 <문장>`). 같은 seam으로 후속 토픽. 그룹말은 이 seam이 아니라 `group:say`로 이식했다([`follow-group.md`](follow-group.md)). 표현(`pose`)·잡담·환호·이야기·대답·듣기거부는 #37이 이식했다. (감정표현(action)은 `chat:action`으로 이식했다 — 이름 유사한 별개 명령.)

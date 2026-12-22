@@ -26,6 +26,7 @@ const EXPECTED: Readonly<Record<Exclude<EventType, 'chat:said'>, StreamChannel>>
   'chat:told': 'tell',
   'chat:acted': 'action',
   'chat:notice': 'notice',
+  'group:said': 'group',
   // 그 밖은 게임 줄이라 늘 보인다.
   error: 'game',
   'alias:table': 'game',
@@ -107,6 +108,10 @@ const EXPECTED: Readonly<Record<Exclude<EventType, 'chat:said'>, StreamChannel>>
   'mail:letters': 'game',
   'mail:deleted': 'game',
   'mail:waiting': 'game',
+  'group:followed': 'game',
+  'group:lost': 'game',
+  'group:members': 'game',
+  'group:notice': 'game',
   'memo:written': 'game',
   'memo:delivered': 'game',
   'merchant:list': 'game',
@@ -242,13 +247,14 @@ describe('streamChannelOf', () => {
 })
 
 describe('CHAT_STREAM_CHANNELS', () => {
-  it('lists the eight chat channels in display order with labels', () => {
+  it('lists the nine chat channels in display order with labels', () => {
     expect(CHAT_STREAM_CHANNELS).toEqual([
       { id: 'say', label: '말' },
       { id: 'pose', label: '표현' },
       { id: 'action', label: '감정표현' },
       { id: 'yell', label: '외침' },
       { id: 'tell', label: '이야기' },
+      { id: 'group', label: '그룹말' },
       { id: 'broadcast', label: '잡담' },
       { id: 'cheer', label: '환호' },
       { id: 'notice', label: '공지' },
@@ -261,7 +267,7 @@ describe('CHAT_STREAM_CHANNELS', () => {
   })
 
   it('has no duplicate ids', () => {
-    expect(new Set(CHAT_STREAM_CHANNELS.map(({ id }) => id)).size).toBe(8)
+    expect(new Set(CHAT_STREAM_CHANNELS.map(({ id }) => id)).size).toBe(9)
   })
 })
 

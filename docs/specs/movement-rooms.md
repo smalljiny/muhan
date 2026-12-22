@@ -32,7 +32,7 @@ E4-1a 런타임 뼈대(1Hz `WorldClock`·타이머 주입 확장 지점(seam)·g
 | `createGoHandler` | `packages/server/src/ws/handlers/go.ts` | `world:go` 핸들러(사전 단계·출구 해석·`moveThroughExit` 호출, 응답은 `move.ts`와 공유) |
 | `checkRoomExits` | `packages/server/src/world/checkExits.ts` | 방 입장 시 그 방 출구의 자동 재잠금/재닫힘(순수 함수) |
 | `createRoomChannelAdapter` | `packages/server/src/ws/roomChannelAdapter.ts` | `ChannelPort` 실 구현 — 방 멤버 동기 fan-out |
-| `judgeRecall`·`RECALL_ROOM_ID` | `packages/server/src/world/recall.ts` | 귀환 순수 판정(전투 → 광장 → 도력 박탈 여부)과 목적지 `recallDestination`(패거리귀환이면 3300 + 패거리 번호, 아니면 1001) |
+| `judgeRecall`·`RECALL_ROOM_ID` | `packages/server/src/world/recall.ts` | 귀환 순수 판정(전투 → 광장 → 그룹 → 도력 박탈 여부)과 목적지 `recallDestination`(패거리귀환이면 3300 + 패거리 번호, 아니면 1001) |
 | `judgePrepare`·`prepareInterval`·`clearsPrepareOnArrival` | `packages/server/src/world/trapPrepare.ts` | 경계 판정(이미 경계 → 대기)·대기 간격·도착 해제 함정 번호 규칙(순수) |
 | `clearPrepareOnArrival`·`setTrapPrepare` | `packages/server/src/character/trapPrepare.ts` | 캐릭터 문서 `trapPrepare`의 불변 갱신 |
 | `createRecallHandler`·`createPrepareHandler`·`createPushHandler` | `packages/server/src/ws/handlers/recall.ts`·`prepare.ts`·`push.ts` | `world:recall`·`world:prepare`·`world:push` 핸들러(조립은 `ws/movementCommandDeps.ts`) |
@@ -253,7 +253,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 `world:recall`(`귀환`·`귀`)은 오라클 `return_square`(`command1.c:766-818`)를 옮긴다. 이동 게이트·`check_traps`를 타지 않고 대기시간·비용이 없다. `createRecallHandler` 순서:
 
 1. `now`를 1회 읽고 라이브 엔트리·출발 방을 해석한다. 없으면 `error{internal}`.
-2. `judgeRecall({ fighting: isFightingInRoom(source, id), roomId, level, classId })` — 원본 순서대로 전투 중이면 `당신은 싸우고 있는 중입니다!!`, 이미 1001이면 `당신은 이미 광장에 와 있습니다!`를 `error{rule_rejected}`로 거부한다. 원본 3단계 그룹 게이트(`command1.c:787-796`)는 두지 않는다 — 포트에 그룹 상태가 없다. 그룹을 이식하는 토픽이 이 자리에 넣는다.
+2. `judgeRecall({ fighting: isFightingInRoom(source, id), roomId, level, classId, inGroup })` — 원본 순서대로 전투 중이면 `당신은 싸우고 있는 중입니다!!`, 이미 1001이면 `당신은 이미 광장에 와 있습니다!`, 대장이 있거나 따르는 사람이 있으면(원본 3단계 그룹 게이트 `command1.c:787-796`) `먼저 그룹에서 나오세요.`를 `error{rule_rejected}`로 거부한다. 그룹 여부는 [`follow-group.md`](follow-group.md)의 추종 저장소가 답한다.
 3. 목적지 `resolveRoom(recallDestination(character))`. 해석하지 못하면(예: 패거리 16 → 3316은 데이터에 없다) 어떤 상태도 바꾸기 전에 `error{internal}`이다(원본은 로드 실패를 검사하지 않는다).
 4. `level > 20 && class < INVINCIBLE`이면 도력을 빼앗는다. 라이브 엔트리를 다시 읽어 전투상태 hp·mp를 얹고 `mpCurrent: 0`으로 바꾼 문서를 `commitRefreshedCharacter`로 확정한다. 세션 중 mp의 기준 상태는 전투상태라 문서만 바꾸면 다음 flush가 옛 mp로 덮는다.
 5. 출발 방 관찰자에게 `world:recallObserved{vanished}`("님이 갑자기 사라집니다!").
@@ -410,7 +410,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 - **낙상 관찰자 통지는 투명 필터만 쓴다(의도된 차이)** — 원본 `broadcast_rom`에는 투명 필터가 없지만 포트는 `world:hideObserved`와 같은 수신 범위를 위해 투명 행위자를 PDINVI 없는 관찰자에게서 거른다. 은신(PHIDDN) 행위자의 낙상은 관찰자에게 그대로 통지된다.
 - **dangling 출구에서는 낙상을 굴리지 않는다(known-divergence)** — 포트는 도착 방 없는 출구를 출발 측 게이트 1b에서 먼저 거부하므로, 원본과 달리 그런 등반 출구에서는 낙상 굴림이 일어나지 않는다.
 - **`go`는 통합 경로의 등반 단계를 쓴다** — 원본 `go` 안의 등반 사본을 따로 두지 않는다. `sneak` 명령은 포트에 없다.
-- **`go` 원본 차이** — 서수 0은 받지 않는다(와이어가 1..99, 원본은 첫 출구로 간다). 출구 이름은 20바이트 절단 대신 32자 상한이다. dangling은 1b에서 먼저 거부한다. 등반 낙상 본인 문구는 `world:fell`의 것이라 원본 `go`의 끝 마침표가 없다. 추종자·추격·함정·`PDMINV` 방송 생략은 옮기지 않았다. 추적 흔적은 방향 이동과 같은 `moveThroughExit`가 기록한다([`thief-search-skills.md`](thief-search-skills.md) §흔적 기록).
+- **`go` 원본 차이** — 서수 0은 받지 않는다(와이어가 1..99, 원본은 첫 출구로 간다). 출구 이름은 20바이트 절단 대신 32자 상한이다. dangling은 1b에서 먼저 거부한다. 등반 낙상 본인 문구는 `world:fell`의 것이라 원본 `go`의 끝 마침표가 없다. 추격·함정·`PDMINV` 방송 생략은 옮기지 않았다. 따르는 사람의 동행은 [`follow-group.md`](follow-group.md)의 이동 래퍼가 맡는다. 추적 흔적은 방향 이동과 같은 `moveThroughExit`가 기록한다([`thief-search-skills.md`](thief-search-skills.md) §흔적 기록).
 - **정원 게이트 근사** — 전 점유자 카운트로 판정한다(가시 플레이어 필터 `PINVIS`는 E5 입력). 투명 플레이어가 있으면 원본보다 빨리 만원 판정될 수 있다.
 - **문 명령은 별도 계층** — 열어·닫아·풀어·잠궈·따 명령은 [`door-commands.md`](door-commands.md)가 다룬다(#272). 이 계층은 전이 함수와 출구 해석만 제공한다.
 - **이동 통지는 `world:presence`로 연결됨, 전달 여부만 수신자별이다** — `broadcastLeave`/`broadcastJoin`은 프로덕션에서 presence 방송기에 연결돼 `world:presence`를 보낸다. `announce` 판정은 이동자 플래그만 보고 수신자를 보지 않는다. 이벤트를 그 수신자에게 보낼지는 은신·투명 판정(위 §방 표시 가시성 필터)으로 수신자마다 정한다. DM 투명(`PDMINV`) 수신자별 가시성은 DM 투명 명령 트랙(#206) 몫이다. 방 채팅 전파는 여전히 채널 포트가 담당한다.
@@ -462,7 +462,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 | 의존 조립 위치: `ws/moveWiring.ts` `createMoveDeps`가 `attackDeps`에서 `fall` 의존을 합성하고 `liveWorldWiring`은 타입만 쓴다 | `liveWorldWiring`의 이동 의존이 사망 seam보다 먼저 만들어진다. 도망 의존 합성(`fleeWiring`)과 같은 방식이다 |
 | 눌러의 조합 자물쇠: 이식하지 않는다. 인자·지목·비 SP_COMBO 거부까지만 옮기고, SP_COMBO를 지목하면 `error{internal}` + 로그로 격리한다. 실데이터 테스트가 인스턴스 0개를 고정한다 | SP_COMBO 인스턴스가 원본 as-shipped(`perm_obj` 포함)와 포트 어디에도 없다. `combo_box`는 세션 버퍼·HP 피해와 사망·출구 잠금 해제를 함께 건드려 도달 불가 코드치고 크다. 조용한 무시 대신 internal로 두어 데이터가 바뀌면 바로 드러난다 |
 | 귀환 목적지: `recallDestination` — `familyRecall`이면 `3300 + (family?.id ?? 0)`, 아니면 1001이다. "이미 광장" 판정이 먼저이고 같은 방 귀환에 특례를 두지 않는다 (#206) | 원본 PFRTUN 분기(`command1.c:811-814`)를 `설정·해제 패거리귀환` writer와 함께 넣었다. 원본도 같은 방에 다시 들어가 문구가 모두 나간다 |
-| 귀환 그룹 게이트: 판정 단계를 두지 않고 `world/recall.ts` 주석에 원본 단계와 이유를 적는다. 그룹(`따라`·`그룹`)을 이식하는 토픽이 이 자리에 넣는다 | 포트에 그룹 상태가 없다. 항상 거짓인 술어를 두면 그룹 토픽이 이 자리를 놓쳐도 테스트가 통과한다 |
+| 귀환 그룹 게이트: `judgeRecall`이 원본 순서대로 광장 다음, 도력 박탈 앞에서 판정한다. 추종 저장소([`follow-group.md`](follow-group.md))는 있을 때만 귀환 deps에 싣는다 (#37) | 저장소가 없는 조립에는 추종 명령도 없어 그룹이 생길 수 없다. 조립기의 기존 키 집합도 그대로 둔다 |
 | 귀환 이동과 관찰 문구: 재배치는 `relocateOccupant` 출구 없는 문맥이다. 원본 문구는 관찰 이벤트 `world:recallObserved{vanished\|appeared}`로 보내고 presence에 새 변화 종류를 만들지 않는다 | presence 스키마는 점유자 목록 갱신의 단일 경로이고 변화 종류를 늘리면 클라이언트 목록 로직·은신 수신 규칙을 함께 고쳐야 한다. 원본도 목록 변화와 귀환 문구를 따로 낸다 |
 | 관찰 통지 가시성: 귀환 두 문구는 PDMINV면 보내지 않는다. 경계 문구는 PDMINV를 보지 않는다. 투명 행위자는 PDINVI가 없는 관찰자에게 보내지 않는다. 은신 행위자는 원본처럼 보낸다 | 원본 판정 그대로다(`command1.c:808,816`, `command9.c:465`). 투명 생략은 원본 "누군가" 마스킹 대신 노출만 막는 선례, 은신 노출은 원본 우선 선례다 |
 | 도력 박탈 반영: 재배치 전에 전투상태 hp·mp를 얹은 문서의 `mpCurrent`를 0으로 바꿔 `commitRefreshedCharacter`로 확정하고 `character:stats`를 보낸다 | 세션 중 mp의 기준 상태는 전투상태라 문서만 바꾸면 다음 flush가 옛 mp로 덮는다. 원본 순서(박탈 문구 → 귀환 문구 → 이동)를 지킨다 |
@@ -483,7 +483,7 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 | 가·들어가 응답: 새 이벤트 없이 `world:move`와 같은 이벤트·presence(`mode: 'named'`)를 쓰고 낙상 본인 문구의 마침표 차이는 받아들인다 | 관찰 문구가 두 명령에서 같다. 이벤트를 늘리면 공유 파일을 함께 바꾼다 |
 | 가·들어가 경비 문구 이름: `guardGate`가 거부한 뒤 같은 탐색식으로 차단 몬스터 이름을 다시 찾는다 | `moveGates.ts`가 차단 몬스터 탐색을 export하지 않는다. "go 문구 = move 문구 + 마침표" property 테스트가 두 탐색이 같은 몬스터를 고름을 고정한다 |
 | `tryMove` 분리 시점: 분리 리팩터를 먼저 커밋해 기존 이동 테스트 무수정 통과로 동작 불변을 증명하고, 대기 단계·`go` 프로필은 그 다음 커밋에서 새 테스트로 고정한다 | 리팩터와 동작 추가가 한 변경이면 회귀 원인을 가를 수 없다 |
-| 가·들어가 범위: 추종자·적대 몬스터 추격·함정·`PDMINV`는 옮기지 않는다(추적 흔적 기록은 [`thief-search-skills.md`](thief-search-skills.md)이 이식했다) | 방향 이동도 같은 범위를 뺐다. `go`만 넣으면 두 이동 명령이 갈라진다 |
+| 가·들어가 범위: 적대 몬스터 추격·함정·`PDMINV`는 옮기지 않는다(따르는 사람의 동행은 [`follow-group.md`](follow-group.md), 추적 흔적 기록은 [`thief-search-skills.md`](thief-search-skills.md)이 이식했다) | 방향 이동도 같은 범위를 뺐다. `go`만 넣으면 두 이동 명령이 갈라진다 |
 | 가·들어가 출구 해석: 문 명령의 `findExit`를 그대로 쓴다(접두·서수, `XNOSEE` 제외, `PDINVI` 없으면 `XINVIS` 제외, `XSECRT` 허용). 관찰자 flags는 이동 시각 합성 flags다 | 문 명령과 같은 원본 함수(`find_ext`)라 두 경로가 같은 출구를 고른다. 새 해석 코드를 만들지 않는다 |
 | 가·들어가 경로: `tryMove`의 출구 확정 뒤 단계를 `moveThroughExit`로 떼고 `MoveProfile`을 받는다. `tryMove`는 기본 프로필로 위임해 시그니처·결과가 그대로다 | 원본의 이동 복제를 하나로 합친 통합 경로를 유지한다. 등반·은신·재배치를 복제하면 두 벌이 갈라진다 |
 | 가·들어가 핸들러·deps: `createGoHandler(deps: MoveHandlerDeps)`를 라우터의 `move` 블록에 등록하고, `move.ts`의 이동자 조립·응답 조립·낙상 사망 통지를 공유한다 | 필요한 seam이 모두 이동 deps에 있어 의존 조립·웹소켓 등록을 바꾸지 않는다. 응답 순서를 한 곳에서 유지한다 |

@@ -1,4 +1,5 @@
 import type { CombatRegistry } from '../combat/combatRegistry.js'
+import type { FollowRegistry } from '../group/followRegistry.js'
 import type { EntryLogger } from '../world/liveCharacterEntry.js'
 import type { LiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
@@ -32,6 +33,8 @@ export interface RecallHandlerDeps extends RoomViewSources {
   readonly sendToRoom: SendToRoom
   readonly now: () => number
   readonly logger: Pick<EntryLogger, 'error'>
+  /** 그룹 게이트 입력. 없으면 추종 명령도 등록되지 않아 그룹이 생길 수 없다. */
+  readonly followRegistry?: Pick<FollowRegistry, 'groupOf'>
 }
 
 /**
@@ -41,6 +44,7 @@ export interface RecallHandlerDeps extends RoomViewSources {
 export function assembleRecallDeps(
   moveDeps: MoveBaseDeps,
   attackDeps: AttackHandlerDeps,
+  followRegistry?: Pick<FollowRegistry, 'groupOf'>,
 ): RecallHandlerDeps {
   return {
     liveRegistry: attackDeps.liveRegistry,
@@ -54,6 +58,7 @@ export function assembleRecallDeps(
     resolveActorFlags: moveDeps.resolveActorFlags,
     resolveSightTraits: moveDeps.resolveSightTraits,
     currentHour: moveDeps.currentHour,
+    ...(followRegistry === undefined ? {} : { followRegistry }),
   }
 }
 
