@@ -2,7 +2,7 @@ import { FAMILY_TEXT, type ClientCommand, type ServerEvent } from 'shared'
 import { judgeNews, judgeNewsWrite, toNewsView } from '../../family/familyTalkNewsRules.js'
 import type { ActorContext } from '../actorContext.js'
 import type { FamilyHandlerDeps } from '../familyDeps.js'
-import type { ReconciledActor } from './familyActor.js'
+import { mirrorId, type ReconciledActor } from './familyActor.js'
 import { submitReconciled, type FamilyCommand } from './familyCommand.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
@@ -55,6 +55,26 @@ async function runNewsWrite(
   return kind === 'newsWritten'
     ? { type: 'family:result', result: { kind } }
     : ruleRejected(FAMILY_TEXT[kind], id)
+}
+
+/**
+ * 새로 접속한 패거리원에게 공지를 보낸다(player.c:234-241). 공지가 없으면 보내지 않는다. 읽는 사이 나갔거나
+ * 다시 배치됐거나 거울이 `familyId`를 떠났으면 그만둔다. 확인부터 송신까지는 같은 동기 구간이다.
+ */
+export async function sendEntryNews(
+  {
+    store,
+    liveRegistry,
+    sendToCharacter,
+  }: Pick<FamilyHandlerDeps, 'store' | 'liveRegistry' | 'sendToCharacter'>,
+  characterId: string,
+  familyId: number,
+  isCurrent: () => boolean,
+): Promise<void> {
+  const lines = await store.readNews(familyId)
+  const live = isCurrent() ? liveRegistry.get(characterId) : undefined
+  if (lines.length === 0 || live === undefined || mirrorId(live) !== familyId) return
+  sendToCharacter(characterId, { type: 'family:newsShown', lines: toNewsView(lines) })
 }
 
 /** 패거리공지 명령 둘의 핸들러 팩토리. */

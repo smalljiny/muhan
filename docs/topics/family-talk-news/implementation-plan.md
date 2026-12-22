@@ -292,32 +292,33 @@ F=docs/specs/transport-protocol.md
   Refs #37
   ```
 
-### [ ] Story 3: 서버 패거리공지 저장과 명령
+### [x] Story 3: 서버 패거리공지 저장과 명령
 
 - **Type**: tdd
 - **Goal**: 공지를 `familyNews`에 저장하고 읽기·쓰기·지우기 N1~N9를 원본 순서와 문구로 처리한다(G2, 스펙 §3.3, D5~D8).
 - **Tasks**:
-  - [ ] T3.1 — Write failing repository tests against real Mongo
+  - [x] T3.1 — Write failing repository tests against real Mongo
     - 새 `packages/server/src/repo/familyRepository.news.test.ts`(`createMongoTestDb`, 전용 DB 이름): 문서가 없으면 빈 배열, 덧붙인 순서 유지, 빈 줄 보존, 99줄 + 1줄 성공, 99줄 + 2줄은 false이고 내용 불변, 60줄 + 40줄 성공, 없는 문서에 동시 덧붙이기 둘이 모두 남음, 동시에 여러 번 써도 100줄 이하이고 성공한 호출의 줄만 있음, 0줄·41줄·80바이트 입력 거부, 지우기와 없는 공지 지우기, 다른 번호 공지 불변.
     - 같은 파일에서 `dissolveFamily`가 그 번호의 공지만 지우고 반환값은 지운 소속 행 수임을 본다.
-  - [ ] T3.2 — Add news storage to the family repository and store
+  - [x] T3.2 — Add news storage to the family repository and store
     - `familyRepository.ts`: 컬렉션 getter, 저장 스키마(번호 1~15, 줄 수와 바이트 폭만 확인), `readNews`·`appendNews`·`clearNews`. `appendNews`는 `$setOnInsert` upsert(C10) 뒤 `lines.<100 − n>`이 없을 때만 `$push`와 `$each`로 한 번에 붙이고 `updatedAt`을 고친다. `dissolveFamily`(:241-245)는 소속 행을 지운 뒤 공지를 지운다.
     - `familyStore.ts`(MB 실측): `FamilyStoreReads`에 `readNews`, `FamilyStoreWrites`에 `appendNews`·`clearNews`, `createFamilyStore`에 위임 셋.
     - G14: 가짜 저장소에 쓰기 둘과 메모리 구현 셋.
-  - [ ] T3.3 — Write failing tests for news judgements and handlers
+  - [x] T3.3 — Write failing tests for news judgements and handlers
     - `familyTalkNewsRules.test.ts`에 N1·N3·N5·N7과 전체 상한 거부를 더한다. N3은 두목이 아닌 패거리원으로 검증한다. `toNewsView`는 저장된 금지 문자를 지우고 줄 수와 빈 줄을 유지한다.
     - 새 `packages/server/src/ws/handlers/familyNews.test.ts`: 읽기의 있음·없음, 쓰기 시작은 두목이 아니어도 허용, 지우기의 두목·패거리원, 공지가 없어도 지우기 성공, 잘못된 옵션, 신청자는 네 action 모두 N1, 0줄은 저장 없이 `newsWritten`, 가득 차면 `newsFull`, 시작 뒤 추방된 사람의 쓰기는 N1, 저장소 오류는 `internal`이고 로그에 공지 본문이 없음.
-  - [ ] T3.4 — Add and register the news handlers
+  - [x] T3.4 — Add and register the news handlers
     - `familyTalkNewsRules.ts`에 `judgeNews`·`judgeNewsWrite`·`toNewsView`. `toNewsView`는 우편(`mailService.ts:85-93`)과 같은 방식으로 금지 문자를 지우고 폭을 맞춘다.
     - 새 `packages/server/src/ws/handlers/familyNews.ts`(150줄 미만): 두 핸들러를 `submitReconciled`로 돌린다. 거부 응답에는 `id`를 싣는다.
     - `familyRegistration.ts`에 둘을 등록하고 G13의 목록 끝에 둘을 더한다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/repo/familyRepository.news.test.ts src/family/familyTalkNewsRules.test.ts src/ws/handlers/familyNews.test.ts src/ws/router.family.test.ts` exit 0이고 건너뛴 테스트가 없다
-  - [ ] 해체 동작 보존: `git diff --exit-code "$MB" -- packages/server/src/repo/familyRepository.test.ts packages/server/src/repo/familyRepository.writes.test.ts packages/server/src/ops` exit 0이고 그 테스트가 통과한다
-  - [ ] 패거리 문서 스키마 보존: `removed packages/server/src/repo/familyRepository.ts | grep -E 'z\.'` 출력 0줄, exit 1
-  - [ ] `grep -cE "type: 'family:(say|news|newsWrite)'" packages/server/src/ws/router.family.test.ts` 출력 3, exit 0
-  - [ ] P-L·P-F·P-T(G13·G14만) 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/repo/familyRepository.news.test.ts src/family/familyTalkNewsRules.test.ts src/ws/handlers/familyNews.test.ts src/ws/router.family.test.ts` exit 0이고 건너뛴 테스트가 없다
+  - [x] 해체 동작 보존: `git diff --exit-code "$MB" -- packages/server/src/repo/familyRepository.test.ts packages/server/src/repo/familyRepository.writes.test.ts packages/server/src/ops` exit 0이고 그 테스트가 통과한다
+  - [x] 패거리 문서 스키마 보존: `removed packages/server/src/repo/familyRepository.ts | grep -E 'z\.'` 출력 0줄, exit 1
+  - [x] `grep -cE "type: 'family:(say|news|newsWrite)'" packages/server/src/ws/router.family.test.ts` 출력 3, exit 0
+  - [x] P-L·P-F·P-T(G13·G14만) 통과
+- **Done**: f4cddfd2d0aff8be61a080d82e7c8633d0b35882
 - **Commit**: `feat(server): 패거리 공지를 저장하고 읽고 지운다`
   ```
   패거리마다 공지를 따로 저장한다. 원본처럼 패거리원이면 누구나 덧붙이고
