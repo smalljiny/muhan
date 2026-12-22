@@ -291,32 +291,33 @@ git diff "$MB" -- packages/client/src | grep -E '^\+[^+]' | grep -E 'sessionStor
   Refs #62
   ```
 
-### [ ] Story 6: 기준 문서 social-chat-ui와 관련 문서 갱신
+### [x] Story 6: 기준 문서 social-chat-ui와 관련 문서 갱신
 - **Type**: config
 - **Goal**: 새 `docs/specs/social-chat-ui.md`에 §채널 스트림 필터 절을 두고, `transport-shell.md` 모듈 목록·`glossary.md` 용어·`social-chat.md` 범위 밖 줄의 가리킴을 고친다(G4, D15·D16).
 - **Tasks**:
-  - [ ] T6.0 — Record merge-base sha and measure B for three docs
+  - [x] T6.0 — Record merge-base sha and measure B for three docs
     - `transport-shell.md`(확인값 164)·`glossary.md`(170)·`social-chat.md`(191). 스펙 §3.7 행 번호를 다시 잰다.
-  - [ ] T6.1 — Create docs/specs/social-chat-ui.md with channel stream filter section
+  - [x] T6.1 — Create docs/specs/social-chat-ui.md with channel stream filter section
     - 머리말에 #62 웹 클라이언트 소셜·채팅 UI 기준 문서임을 적고, `## 채널 스트림 필터` 절에 구성 요소(새 모듈 4개), 채널 분류 표(스펙 §3.2 채널 id·라벨·이벤트, `game` 기본값 규칙), 본인 발화 규칙(D5), 숨긴 줄 처리(D6), 저장 키·형식·실패 처리(§3.4, D7·D8), App 연결 지점(§3.5), UI(§3.6, D9), 서버 수신 거부와의 경계(D2), 새 이벤트 타입 추가 시 `streamChannel.test.ts` `EXPECTED` 행 규칙(D10·D12), 결정 요약, 테스트 위치, 후속 자리(입력 보조·소셜 패널이 같은 문서에 절을 더함)를 둔다.
     - 실제 구현과 다른 점이 생겼으면 구현 기준으로 적는다.
-  - [ ] T6.2 — Add four module entries after combatLogFilter.ts in transport-shell.md
+  - [x] T6.2 — Add four module entries after combatLogFilter.ts in transport-shell.md
     - `combatLogFilter.ts` 항목(:28) 바로 뒤 `streamChannel.ts`·`channelFilterStorage.ts`·`useChannelFilter.ts`·`ChannelFilter.tsx` 4항목. `App.tsx` 항목(:18) 끝에 채널 표시 필터 연결 한 문장을 덧붙인다.
-  - [ ] T6.3 — Add the 채널 표시 필터 row at the end of the social-chat glossary table
+  - [x] T6.3 — Add the 채널 표시 필터 row at the end of the social-chat glossary table
     - `전 서버 공지` 행(:103) 바로 뒤 1행. 뜻에 "듣기 거부(서버, 받지 않음)와 다르다"를 넣고 사용자 대면 이름 `채널 표시`를 적는다(D16).
-  - [ ] T6.4 — Point the out-of-scope line in social-chat.md to social-chat-ui.md
+  - [x] T6.4 — Point the out-of-scope line in social-chat.md to social-chat-ui.md
     - :182의 `채널별 스트림·감정표현 UI(#62)`를 `감정표현 UI(#62), 채널별 스트림은 social-chat-ui.md`로 바꾼다(줄 수 불변).
 - **Completion Criteria**:
-  - [ ] `test -f docs/specs/social-chat-ui.md` exit 0, `grep -c '^## 채널 스트림 필터' docs/specs/social-chat-ui.md` 출력 1
-  - [ ] `grep -cE 'streamChannel\.ts|channelFilterStorage\.ts|useChannelFilter\.ts|ChannelFilter\.tsx' docs/specs/transport-shell.md` 출력 4 이상
-  - [ ] `wc -l < docs/specs/transport-shell.md` 출력 ≤ B + 5(기본 169)
-  - [ ] `git diff --numstat "$MB" -- docs/specs/transport-shell.md` 삭제 열 ≤ 1(App.tsx 항목 줄 한 줄만 수정)
-  - [ ] `wc -l < docs/glossary.md` 출력 ≤ B + 1(기본 171), `git diff --numstat "$MB" -- docs/glossary.md` 출력 `1	0	docs/glossary.md`(추가 전용)
-  - [ ] `grep -c '^| 채널 표시 필터 |' docs/glossary.md` 출력 1
-  - [ ] `wc -l < docs/specs/social-chat.md` 출력 = B(기본 191), `git diff --numstat "$MB" -- docs/specs/social-chat.md` 출력 `1	1	docs/specs/social-chat.md`
-  - [ ] `grep -c '채널별 스트림은 social-chat-ui.md' docs/specs/social-chat.md` 출력 1
-  - [ ] `git diff --exit-code "$MB" -- docs/specs/transport-protocol.md` 출력 0, exit 0
-  - [ ] P3 동결 검사 F 통과
+  - [x] `test -f docs/specs/social-chat-ui.md` exit 0, `grep -c '^## 채널 스트림 필터' docs/specs/social-chat-ui.md` 출력 1
+  - [x] `grep -cE 'streamChannel\.ts|channelFilterStorage\.ts|useChannelFilter\.ts|ChannelFilter\.tsx' docs/specs/transport-shell.md` 출력 4 이상
+  - [x] `wc -l < docs/specs/transport-shell.md` 출력 ≤ B + 5(기본 169)
+  - [x] `git diff --numstat "$MB" -- docs/specs/transport-shell.md` 삭제 열 ≤ 2(App.tsx 항목 줄과 EventLog.tsx 항목 줄 수정) — 정정(2026-12-22): 처음 기준은 ≤ 1이었다. 최종 리뷰에서 App이 끈 채널의 줄도 빼고 넘긴다는 사실에 맞춰 EventLog 항목 1줄을 더 고쳤고(38ce33a5), 오케스트레이터가 승인했다
+  - [x] `wc -l < docs/glossary.md` 출력 ≤ B + 1(기본 171), `git diff --numstat "$MB" -- docs/glossary.md` 출력 `1	0	docs/glossary.md`(추가 전용)
+  - [x] `grep -c '^| 채널 표시 필터 |' docs/glossary.md` 출력 1
+  - [x] `wc -l < docs/specs/social-chat.md` 출력 = B(기본 191), `git diff --numstat "$MB" -- docs/specs/social-chat.md` 출력 `1	1	docs/specs/social-chat.md`
+  - [x] `grep -c '채널별 스트림은 social-chat-ui.md' docs/specs/social-chat.md` 출력 1
+  - [x] `git diff --exit-code "$MB" -- docs/specs/transport-protocol.md` 출력 0, exit 0
+  - [x] P3 동결 검사 F 통과
+- **Done**: ee79d1728cbe9d21a25bc65b39d391d2ca5fe069
 - **Commit**: `docs(specs): 채널 표시 필터 기준 문서 social-chat-ui를 추가한다`
   ```
   #62 웹 클라이언트 소셜·채팅 UI 기준 문서를 새로 만들고 채널 스트림 필터
