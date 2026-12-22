@@ -31,6 +31,7 @@ import { interpretItemUseCommand } from './interpretItemUseCommand.js'
 import { interpretMailCommand } from './interpretMailCommand.js'
 import { interpretGroupCommand, interpretGroupSay } from './interpretGroupCommand.js'
 import { interpretFamilyCommand, isFamilyHandler } from './interpretFamilyCommand.js'
+import { interpretFamilySay } from './interpretFamilyCommand.js'
 import { interpretMarriageCommand, interpretMarriageSay } from './interpretMarriageCommand.js'
 import { interpretBoardCommand } from './interpretBoardCommand.js'
 import { interpretMeleeSkillCommand } from './interpretMeleeSkillCommand.js'
@@ -184,6 +185,7 @@ export function interpretCommandLine(line: string): CommandLineInterpretation {
   if (handlerName === 'ply_aliases') return interpretAliasCommand(parsed, chatHeadOf(line))
   if (handlerName === 'gtalk') return interpretGroupSay(chatHeadOf(line))
   if (handlerName === 'm_send') return interpretMarriageSay(chatHeadOf(line))
+  if (handlerName === 'family_talk') return interpretFamilySay(chatHeadOf(line))
   if (handlerName === 'chg_name') return renameRemember.interpretRenameCommand(parsed, line)
   if (handlerName === 'memo') return interpretMemoCommand(parsed, chatHeadOf(line))
   if (handlerName === 'pfinger') return interpretFingerCommand(parsed)

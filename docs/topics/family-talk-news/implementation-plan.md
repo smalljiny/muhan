@@ -329,27 +329,28 @@ F=docs/specs/transport-protocol.md
   Refs #37
   ```
 
-### [ ] Story 4: 접속 때 패거리 공지와 실소켓 통합
+### [x] Story 4: 접속 때 패거리 공지와 실소켓 통합
 
 - **Type**: tdd
 - **Goal**: 새로 접속한 패거리원에게 공지를 한 번 보이고, 말과 공지의 왕복을 실소켓과 실 Mongo로 확인한다(G2의 저장 유지, G3, 스펙 §3.3 접속 공지, D10).
 - **Tasks**:
-  - [ ] T4.1 — Write failing tests for the entry news notice
+  - [x] T4.1 — Write failing tests for the entry news notice
     - 새 `packages/server/src/ws/familyEntryWiring.news.test.ts`: 공지가 있으면 `family:newsShown` 한 번, 없으면 송신 없음, 신청자와 무소속은 읽지도 않음, 접속 사이 해체된 패거리원은 받지 않음, 재연결은 받지 않음, 읽는 중 퇴장·읽는 중 재접속(옛 세대는 보내지 않고 새 세대가 한 번 보냄)·읽는 중 추방이면 보내지 않음, 저장소 오류는 로그 한 건이고 배치 결과는 그대로.
-  - [ ] T4.2 — Send the news after the entry reconcile
+  - [x] T4.2 — Send the news after the entry reconcile
     - `handlers/familyNews.ts`에 `sendEntryNews(deps, characterId, familyId, isCurrent)`를 더한다. 읽은 뒤 `isCurrent()`, 라이브 있음, `mirrorId`가 `familyId`와 같음(C9)을 모두 확인하고 `toNewsView`를 거쳐 보낸다.
     - `familyEntryWiring.ts`: `castDeps`에서 `sendToCharacter`도 꺼내고, `reconcileActor` 결과가 패거리원이면 `sendEntryNews`를 잇는다. 정리 실패의 기존 로그 문구는 그대로 두고, 공지 실패는 `접속 패거리 공지 실패`로 따로 한 번만 남긴다. `place`는 기다리지 않는다. 머리 주석에 메모·편지 알림과의 순서를 보장하지 않는다고 적는다.
-  - [ ] T4.3 — Verify talk and news over real sockets
+  - [x] T4.3 — Verify talk and news over real sockets
     - 새 `packages/server/src/ws/familyTalkNewsLiveWorld.integration.test.ts`: `useFamilyLiveWorld`로 두목·패거리원·무소속을 접속시킨다. 서로 `family:say`를 주고받고 무소속은 받지 않음 → 패거리원이 `news{write}`와 `newsWrite` → `familyNews` 문서 확인 → 두목이 다시 접속해 `family:newsShown` 수신 → 두목이 지움 → 읽으면 N7.
     - 다시 접속하는 것은 재연결이 아니라 새 배치여야 한다. 같은 Mongo로 `start()`를 한 번 더 불러 새 앱에 들어간다. 이렇게 하면 서버를 다시 켠 뒤에도 공지가 남는지(G2)도 함께 본다.
     - G15를 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/familyEntryWiring.news.test.ts src/ws/familyTalkNewsLiveWorld.integration.test.ts src/ws/familyLiveWorld.integration.test.ts` exit 0이고 건너뛴 테스트가 없다
-  - [ ] 접속 정리 보존: `git diff --exit-code "$MB" -- packages/server/src/ws/familyEntryWiring.test.ts` exit 0이고 그 테스트가 통과한다
-  - [ ] 배치가 기다리지 않음: `grep -nE '^[^/*]*\bawait\b' packages/server/src/ws/familyEntryWiring.ts` 출력 0줄, exit 1
-  - [ ] `grep -cF '접속 소속 정리 실패' packages/server/src/ws/familyEntryWiring.ts`와 `grep -cF '접속 패거리 공지 실패' packages/server/src/ws/familyEntryWiring.ts`가 각각 1
-  - [ ] P-L·P-F·P-T(G15만) 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/familyEntryWiring.news.test.ts src/ws/familyTalkNewsLiveWorld.integration.test.ts src/ws/familyLiveWorld.integration.test.ts` exit 0이고 건너뛴 테스트가 없다
+  - [x] 접속 정리 보존: `git diff --exit-code "$MB" -- packages/server/src/ws/familyEntryWiring.test.ts` exit 0이고 그 테스트가 통과한다
+  - [x] 배치가 기다리지 않음: `grep -nE '^[^/*]*\bawait\b' packages/server/src/ws/familyEntryWiring.ts` 출력 0줄, exit 1
+  - [x] `grep -cF '접속 소속 정리 실패' packages/server/src/ws/familyEntryWiring.ts`와 `grep -cF '접속 패거리 공지 실패' packages/server/src/ws/familyEntryWiring.ts`가 각각 1
+  - [x] P-L·P-F·P-T(G15만) 통과
+- **Done**: ec3bebeafbdff10a2b741b66bc141e6283a9b6c3
 - **Commit**: `feat(server): 접속한 패거리원에게 패거리 공지를 보인다`
   ```
   새로 접속하면 소속을 정리한 뒤 패거리 공지를 한 번 보낸다. 끊겼다 돌아온
