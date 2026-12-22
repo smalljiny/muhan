@@ -324,11 +324,27 @@ describe('createMarryHandler — 대소문자만 다른 이름', () => {
 
       expect(h.events).toEqual(rejected(MARRIAGE_TEXT.notFound))
       expect(h.sent).toEqual([])
-      expect(h.spouseOf(GROOM)).toBe(h.spouseOf('upper'))
+      for (const id of [GROOM, LOWER._id, UPPER._id]) expect(h.spouseOf(id)).toBeUndefined()
       expect(h.markCharacterDirty).not.toHaveBeenCalled()
       expect(h.ledger.proposalOf(LOWER._id)).toBe(GROOM)
     },
   )
+
+  it('본인과 대소문자만 다른 상대와는 성혼할 수 있다', () => {
+    const h = run(
+      { groom: { name: 'Kim' }, others: [LOWER], proposals: [[LOWER._id, GROOM]] },
+      'kim',
+    )
+
+    expect(h.spouseOf(GROOM)).toBe('kim')
+    expect(h.spouseOf(LOWER._id)).toBe('Kim')
+  })
+
+  it('본인만 일치하면 본인을 대상으로 판정한다', () => {
+    const h = run({ groom: { name: 'Kim' } }, 'kim')
+
+    expect(h.events).toEqual(rejected(MARRIAGE_TEXT.bothMale))
+  })
 
   it('한 사람만 접속해 있으면 대소문자를 가리지 않고 찾는다', () => {
     const h = run({ others: [UPPER] }, 'kim')

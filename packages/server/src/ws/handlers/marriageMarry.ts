@@ -48,15 +48,18 @@ function personFrom(character: Character, now: number): MarriagePerson {
 /**
  * 이름으로 대상을 찾는다. 입력란이 이름을 소문자로 바꿔 보내므로 ASCII 대소문자를 접어 비교하되, 접은 이름이 같은
  * 사람이 둘 이상이면 누구인지 알 수 없어 찾지 못한 것으로 본다. 첫 사람을 고르면 `Kim`에게 청혼하려다 `kim`의
- * 청혼을 받아들여 남과 성혼할 수 있다.
+ * 청혼을 받아들여 남과 성혼할 수 있다. 본인은 늘 접속해 있으므로 다른 사람이 일치하면 세지 않는다.
  */
 function findMarryTarget(
   entries: readonly LiveCharacter[],
   name: string,
+  selfId: string,
 ): LiveCharacter | undefined {
   const wanted = foldAscii(name)
   const matches = entries.filter((entry) => foldAscii(entry.character.name) === wanted)
-  return matches.length === 1 ? matches[0] : undefined
+  const others = matches.filter((entry) => entry.character._id !== selfId)
+  if (others.length === 0) return matches[0]
+  return others.length === 1 ? others[0] : undefined
 }
 
 function marryTargetOf(
@@ -114,7 +117,7 @@ export function createMarryHandler(deps: MarriageHandlerDeps): CommandHandler {
 
     // 명령당 시각 1회 — 두 사람의 flags를 같은 시각으로 합성한다.
     const now = deps.now()
-    const target = findMarryTarget(deps.liveRegistry.list(), command.target)
+    const target = findMarryTarget(deps.liveRegistry.list(), command.target, actor.characterId)
     const verdict = judgeMarry({
       roomFlags: room.flags,
       actor: personFrom(live.character, now),
