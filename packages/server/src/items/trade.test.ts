@@ -20,21 +20,21 @@ import { findTradeSlot, isTrader, isWornOut, judgeTrade, type TradeOutcome } fro
 const [A, B, C, D, E] = [201, 202, 203, 204, 205]
 /** A와 이름·첫 별칭이 같고 번호만 다른 템플릿 — 첫 일치 칸이 이기는지 가린다. */
 const A2 = 206
-/** 충전이 0/0이어도 받는 MISC 원하는 아이템. */
-const HERB = 207
+/** 별칭이 빈 원하는 아이템 — 종류까지 같아야 일치한다. */
+const TOKEN = 207
 /** 짝 칸 보상 번호. Q는 임무 보상, NEG는 음수 임무 번호 보상이다. */
 const [R1, R2, R3, R4, R5, Q, NEG] = [301, 302, 303, 304, 305, 311, 312]
 /** 인덱스에 없는 템플릿 번호. */
 const MISSING = 999
 
 const ginseng = { name: '산삼', keys: ['산삼', '약초'] }
-const herb = { name: '약재', keys: ['약재'], type: MISC }
+const token = { name: '용사의 증표', keys: [], type: ARMOR }
 const fang = { name: '지룡의 이빨', keys: ['이빨'] }
 
 const templates = makeTemplateIndex([
   makeObjectTemplate({ objnum: A, ...ginseng }),
   makeObjectTemplate({ objnum: A2, ...ginseng }),
-  makeObjectTemplate({ objnum: HERB, ...herb }),
+  makeObjectTemplate({ objnum: TOKEN, ...token }),
   makeObjectTemplate({ objnum: B, ...fang }),
   ...[C, D, E].map((objnum) =>
     makeObjectTemplate({ objnum, name: `물건${objnum}`, keys: [`별칭${objnum}`] }),
@@ -136,9 +136,21 @@ const ROWS: readonly Row[] = [
     expected: reward(R1),
   },
   {
-    name: 'T8 이름·첫 별칭이 같아도 종류가 다르면 불일치(포트 전용) // command10.c:737',
-    object: offered({ type: 0 }),
+    name: 'T8 별칭이 빈 아이템은 종류가 다르면 불일치(포트 전용) // command10.c:737',
+    creature: trader([TOKEN, 0, 0, 0, 0, R1, 0, 0, 0, 0]),
+    object: offered({ ...token, type: 0 }),
     expected: { kind: 'not-wanted' },
+  },
+  {
+    name: 'T8 별칭이 빈 아이템도 종류가 같으면 일치 // command10.c:737',
+    creature: trader([TOKEN, 0, 0, 0, 0, R1, 0, 0, 0, 0]),
+    object: offered(token),
+    expected: reward(R1),
+  },
+  {
+    name: 'T8 별칭이 있으면 종류가 달라도 일치 // command10.c:737',
+    object: offered({ type: 0 }),
+    expected: reward(R1),
   },
   {
     name: 'T8 번호가 다른 두 칸이 모두 일치하면 첫 칸이 이긴다 // command10.c:737-740',
@@ -167,8 +179,7 @@ const ROWS: readonly Row[] = [
   },
   {
     name: 'T9 충전 0/0 MISC는 통과 // command10.c:743-744',
-    creature: trader([HERB, 0, 0, 0, 0, R1, 0, 0, 0, 0]),
-    object: offered({ ...herb, shotscur: 0, shotsmax: 0 }),
+    object: offered({ shotscur: 0, shotsmax: 0, type: MISC }),
     expected: reward(R1),
   },
   {

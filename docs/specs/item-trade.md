@@ -44,7 +44,7 @@
 
 `judgeTrade({ creature, object, templates })`는 T4 → T6 → T7 → T8·T9 → T10 → T11 → T12 순서로 다음 가운데 하나를 낸다: `not-trader`, `named`, `no-stock`, `not-wanted`, `no-reward`, `reward-missing{rewardObjnum}`, `quest-reward`, `reward{template}`. 입력을 바꾸지 않고 굴림과 시계를 쓰지 않는다. 가시성은 핸들러의 해석기가 이미 처리해 관찰자 플래그를 받지 않는다.
 
-- **일치 칸**: `findTradeSlot`은 칸 0..4를 순서대로 보아 양수이고 템플릿이 있으며 이름, 첫 별칭(`keys[0] ?? ''`), 종류(`type`)가 같은 첫 칸 i를 돌려준다. 보상은 칸 i+5다(D5). 기준이 템플릿 번호가 아니므로 셋이 같은 다른 템플릿의 아이템도 받는다. 종류 비교는 포트가 더한 위조 방지다(D18).
+- **일치 칸**: `findTradeSlot`은 칸 0..4를 순서대로 보아 양수이고 템플릿이 있으며 이름과 첫 별칭(`keys[0] ?? ''`)이 같은 첫 칸 i를 돌려준다. 보상은 칸 i+5다(D5). 기준이 템플릿 번호가 아니므로 이름과 첫 별칭이 같은 다른 템플릿의 아이템도 받는다. 템플릿의 첫 별칭이 비었으면 종류(`type`)도 같아야 한다. 포트가 더한 위조 방지다(D18).
 - **닳음**: `isWornOut`은 `shotscur <= Math.trunc(shotsmax / 10) && type !== MISC`다. 충전이 0/0인 MISC 밖 아이템도 닳은 것으로 본다.
 - **임무 보상**: `questnum > 0`(드롭·줍기·은행·줘와 같은 관례).
 
@@ -138,7 +138,7 @@ item:tradeObserved { actor: OccupantRef, traderName: string(1..), itemName: stri
 | T11 보상 템플릿 없음 | 무응답 | 로그 + `error{internal}`, 상태 불변. 배치된 몬스터에서는 도달하지 않는다 |
 | T12~T14 임무 보상 | 완수면 거부, 아니면 비트·경험치·숙련 | `questReward` 문구로 거부, 상태 불변(D3) |
 | 임무 판정 부호 | `questnum != 0` | `> 0`. 음수 템플릿은 0건이다 |
-| 일치 조건 | 이름과 첫 별칭 | 종류(`type`)도 같아야 한다(D18). 정상 아이템의 결과는 같다 |
+| 일치 조건 | 이름과 첫 별칭 | 별칭이 빈 원하는 아이템은 종류(`type`)도 같아야 한다(D18). 월드에 놓인 정품의 결과는 같다 |
 | 첫 별칭 비교 | `key[0]` 원문 | 위생 처리한 `keys[0] ?? ''` |
 | 서수 0·100 이상 | `find_*` 실패 문구 | 클라이언트가 같은 문구로 로컬 거부. 아이템 서수는 T4보다 먼저 거부된다 |
 | 투명 행위자 관찰 | 못 보는 사람에게 `누군가` | 못 보는 관찰자는 건너뛴다 |
@@ -167,11 +167,11 @@ item:tradeObserved { actor: OccupantRef, traderName: string(1..), itemName: stri
 | D11 와이어 번호 | 병합 직전 develop 값 + 1. 앞서면 다시 매긴다 | 줘·태워와 같은 규칙 |
 | D12 입력란 | 인자 부족과 서수 밖만 로컬 거부, 몬스터 먼저 | 원본 T3이 T5보다 먼저다 |
 | D16 골든 fixture | 두지 않는다 | 새 수식이 없다 |
-| D18 위조 방지 | 일치 조건에 종류를 더한다 | 대장간([`smithy-forge.md`](smithy-forge.md))은 무기 이름을 플레이어가 정하고 ONAMED를 켜지 않는다. 별칭이 빈 `지룡의 이빨`·`용사의 증표`는 이름만 맞춘 무기로 교환할 수 있었다. 원본에도 있는 허점이지만 재현하지 않는다. 대장간 무기는 type 0~4, 두 아이템은 5다 |
+| D18 위조 방지 | 별칭이 빈 원하는 아이템은 종류도 본다 | 대장간([`smithy-forge.md`](smithy-forge.md))은 무기 이름을 플레이어가 정하고 ONAMED를 켜지 않는다. 별칭이 빈 `지룡의 이빨`·`용사의 증표`는 이름만 맞춘 무기로 교환할 수 있었다. 원본에도 있는 허점이지만 재현하지 않는다. 대장간 무기는 type 0~4, 두 아이템은 5다. 별칭이 있는 아이템은 위조할 수 없고, 3419번 방 쓰레기통의 `용의 팔찌`처럼 종류가 템플릿과 다른 정품이 있어 종류를 보지 않는다 |
 
 ## 테스트
 
-- 판정: `items/trade.test.ts`(원본 줄 번호 대조 표), `items/trade.property.test.ts`(원본 직역과 비교, 입력 불변), `items/trade.realData.test.ts`(대장간 위조품 거부)
+- 판정: `items/trade.test.ts`(원본 줄 번호 대조 표), `items/trade.property.test.ts`(원본 직역과 비교, 입력 불변), `items/trade.realData.test.ts`(대장간 위조품 거부, 방에 놓인 정품 일치)
 - 핸들러: `ws/handlers/trade.test.ts`, `trade.property.test.ts`(소지품 보존), `tradeMarkOrder.test.ts`(실 `DirtyTracker`)
 - 조립·통합: `ws/tradeDeps.test.ts`, `ws/router.trade.test.ts`, `ws/tradeLiveWorld.integration.test.ts`(실소켓·실 Mongo, 저장·재접속)
 - 와이어·클라이언트: `protocol/tradeCommands.test.ts`·`tradeEvents.test.ts`·`tradeWire.test.ts`, `interpretTradeCommand.test.ts`·`.property.test.ts`, `describeTradeEvent.test.ts`

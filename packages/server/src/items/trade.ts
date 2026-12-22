@@ -60,14 +60,16 @@ export function isWornOut(object: Pick<ObjectInstance, 'type' | 'shotscur' | 'sh
 }
 
 /**
- * 이름과 첫 별칭이 모두 같은가(:737). 템플릿 번호는 보지 않는다. 종류(type) 비교는 포트가 더했다 — 대장간
- * 무기는 이름을 플레이어가 정하고 별칭이 비어, 별칭 없는 원하는 아이템과 이름만 맞춘 위조품이 통과한다.
+ * 이름과 첫 별칭이 모두 같은가(:737). 템플릿 번호는 보지 않는다. 별칭이 빈 원하는 아이템은 종류(type)도
+ * 본다(포트 전용) — 대장간 무기는 이름을 플레이어가 정하고 별칭이 비어 이름만 맞춘 위조품이 통과한다. 별칭이
+ * 있으면 위조할 수 없고, 월드에 종류가 템플릿과 다른 정품(용의 팔찌)이 있어 종류를 보지 않는다.
  */
 function isSameKind(object: NamedObject, template: NamedObject): boolean {
+  const alias = template.keys[0] ?? ''
   return (
     object.name === template.name &&
-    (object.keys[0] ?? '') === (template.keys[0] ?? '') &&
-    object.type === template.type
+    (object.keys[0] ?? '') === alias &&
+    (alias !== '' || object.type === template.type)
   )
 }
 
