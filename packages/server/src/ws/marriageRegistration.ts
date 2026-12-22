@@ -1,4 +1,6 @@
+import { createDivorceHandler } from './handlers/marriageDivorce.js'
 import { createMarryHandler } from './handlers/marriageMarry.js'
+import { createMarriageSayHandler } from './handlers/marriageSay.js'
 import type { MarriageHandlerDeps } from './marriageDeps.js'
 import type { HandlerRegistry } from './router.js'
 
@@ -9,4 +11,6 @@ export function registerMarriageHandlers(
 ): void {
   if (deps === undefined) return
   registry.set('marriage:marry', createMarryHandler(deps))
+  registry.set('marriage:divorce', createDivorceHandler(deps))
+  registry.set('marriage:say', createMarriageSayHandler(deps))
 }

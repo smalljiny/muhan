@@ -458,33 +458,34 @@ grep -c "PROTOCOL_VERSION = $N" docs/specs/transport-protocol.md
   Refs #37
   ```
 
-### [ ] Story 4: 결혼 묶음 조립·등록과 청혼·성혼 처리
+### [x] Story 4: 결혼 묶음 조립·등록과 청혼·성혼 처리
 
 - **Type**: tdd
 - **Goal**: 결혼 deps 조립과 라우터 등록 한 줄, 배우자 반영 `commitSpouse`, 결혼 핸들러를 만든다(G1 쓰기, G2, §3.4 결혼, D4·D5·D11·D13).
 - **Tasks**:
-  - [ ] T4.1 — Implement commitSpouse with vitals write-back and one dirty mark
+  - [x] T4.1 — Implement commitSpouse with vitals write-back and one dirty mark
     - 새 `packages/server/src/ws/handlers/marriageCommit.ts`: 등록 전투상태가 있으면 `applyVitals`로 현재 hp·mp를 얹고 `spouseName`을 대입해 `liveRegistry.register`, `markCharacterDirty` 1회. 선례는 `packages/server/src/ws/playTimeWiring.ts:86-93`.
     - 새 테스트 `packages/server/src/ws/handlers/marriageCommit.test.ts`: 전투상태 hp가 문서에 되쓰임, 전투상태가 없으면 문서 값 유지, `null` 대입, 마킹 1회, 입력 문서 불변, 소지품 유지.
-  - [ ] T4.2 — Implement assembleMarriageDeps sharing one ledger
+  - [x] T4.2 — Implement assembleMarriageDeps sharing one ledger
     - 새 `packages/server/src/ws/marriageDeps.ts`: `assembleMarriageDeps(castDeps, combatRegistry, mailStore)`. `mailStore`가 없으면 `undefined`. 원장 1개, `createWorldAnnouncer(castDeps)`, 이름 조회는 `Pick<MailStore, 'findActiveByName'>`.
     - 새 테스트 `packages/server/src/ws/marriageDeps.test.ts`: `mailStore` 없음 → `undefined`, 있음 → 원장과 조회 함수가 있음.
-  - [ ] T4.3 — Implement the marriage:marry handler in oracle order
+  - [x] T4.3 — Implement the marriage:marry handler in oracle order
     - 새 `packages/server/src/ws/handlers/marriageMarry.ts`: 스펙 §3.4 결혼 1~4단계. 전 구간 동기(await 없음). 거부는 `MARRIAGE_TEXT` 원문 `error{rule_rejected}` 1건과 `id` 반향. 은신을 풀지 않는다.
     - 새 테스트 `packages/server/src/ws/handlers/marriageMarry.test.ts`: M1·M2·M4~M10·M13 거부 문구, M3 취소(인자가 있어도), M11 통지 → 결과와 원장, M12 순서(본인 반환 `[accepted, chat:notice{married}]`, 상대 통지가 전체 공지보다 먼저), 공지의 first = 청혼자·second = 수락자, `noBroadcast` 수신자도 공지를 받음, 행위자는 공지를 한 번만 받음, 청혼자가 결혼식장 밖에 있어도 성혼, 상대 송신 실패가 성혼을 막지 않음, 두 사람 `spouseName`과 마킹, 원장 해제.
-  - [ ] T4.4 — Register the marriage bundle in router and command deps
+  - [x] T4.4 — Register the marriage bundle in router and command deps
     - 새 `packages/server/src/ws/marriageRegistration.ts`: `registerMarriageHandlers(registry, deps)`. 이 Story에서는 `marriage:marry`만 등록한다.
     - `packages/server/src/ws/router.ts`(+5)·`packages/server/src/ws/commandRegistryDeps.ts`(+6, C3).
     - 새 테스트 `packages/server/src/ws/router.marriage.test.ts`: 묶음이 없으면 `unknown_type`, 있으면 결혼 핸들러에 닿음.
-  - [ ] T4.5 — Verify plugin and live world wiring stay untouched
+  - [x] T4.5 — Verify plugin and live world wiring stay untouched
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0, 통과 수가 기준선 이상
-  - [ ] 동기 검증: `grep -nE '\b(await|async)\b' packages/server/src/ws/handlers/marriageMarry.ts` 출력 0·exit 1
-  - [ ] 등록 한 줄 검증: `grep -c 'registerMarriageHandlers(registry, deps.marriage)' packages/server/src/ws/router.ts` 출력 1
-  - [ ] 문구 단일 출처: `grep -nE "습니다|시려고요" packages/server/src/ws/handlers/marriageMarry.ts` 출력 0·exit 1
-  - [ ] T4.5 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/plugin.ts packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/liveWorldWiringBundle.ts packages/server/src/index.ts` exit 0
-  - [ ] P-A: `router.ts`·`commandRegistryDeps.ts` 삭제 0
-  - [ ] P-L(Story 4 행)·P-F·P-G·P-T(기존 테스트 변경 없음)·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0, 통과 수가 기준선 이상
+  - [x] 동기 검증: `grep -nE '\b(await|async)\b' packages/server/src/ws/handlers/marriageMarry.ts` 출력 0·exit 1
+  - [x] 등록 한 줄 검증: `grep -c 'registerMarriageHandlers(registry, deps.marriage)' packages/server/src/ws/router.ts` 출력 1
+  - [x] 문구 단일 출처: `grep -nE "습니다|시려고요" packages/server/src/ws/handlers/marriageMarry.ts` 출력 0·exit 1
+  - [x] T4.5 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/plugin.ts packages/server/src/ws/liveWorldWiring.ts packages/server/src/ws/liveWorldWiringBundle.ts packages/server/src/index.ts` exit 0
+  - [x] P-A: `router.ts`·`commandRegistryDeps.ts` 삭제 0
+  - [x] P-L(Story 4 행)·P-F·P-G·P-T(기존 테스트 변경 없음)·P-X 통과
+- **Done**: 38a1b8905c2a3953d53597b7bc531f64848498ca
 - **Commit**: `feat(server): 결혼 청혼과 성혼을 원본 순서대로 처리한다`
   ```
   결혼식장에서 청혼하고 상대가 같은 명령으로 받으면 두 사람의 배우자

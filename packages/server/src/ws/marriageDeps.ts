@@ -1,7 +1,9 @@
+import { createBankLane, type BankLane } from '../bank/bankLane.js'
 import type { CombatRegistry } from '../combat/combatRegistry.js'
 import type { MailStore } from '../mail/mailStore.js'
 import { createMarriageLedger, type MarriageLedger } from '../marriage/marriageLedger.js'
 import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
+import { safeLogError } from './isolate.js'
 import { createWorldAnnouncer, type WorldAnnouncer } from './worldNotice.js'
 
 /**
@@ -10,13 +12,7 @@ import { createWorldAnnouncer, type WorldAnnouncer } from './worldNotice.js'
  */
 export type MarriageHandlerDeps = Pick<
   CastHandlerDeps,
-  | 'liveRegistry'
-  | 'resolveRoom'
-  | 'resolveActorFlags'
-  | 'sendToCharacter'
-  | 'markCharacterDirty'
-  | 'now'
-  | 'logger'
+  'liveRegistry' | 'resolveRoom' | 'sendToCharacter' | 'markCharacterDirty' | 'now' | 'logger'
 > & {
   /** 배우자를 적을 때 되쓰는 현재 체력·도력 출처. */
   readonly combatRegistry: Pick<CombatRegistry, 'get'>
@@ -26,6 +22,8 @@ export type MarriageHandlerDeps = Pick<
   readonly announce: WorldAnnouncer
   /** 접속하지 않은 배우자가 존재하는지 보는 이름 조회(D11). */
   readonly characterNames: Pick<MailStore, 'findActiveByName'>
+  /** 이름 조회 전용 직렬 레인 — 이혼을 연달아 보내도 저장소 조회가 쌓이지 않게 한다(`fingerDeps.ts` 선례). */
+  readonly lookupLane: BankLane
 }
 
 /**
@@ -41,7 +39,6 @@ export function assembleMarriageDeps(
   return {
     liveRegistry: castDeps.liveRegistry,
     resolveRoom: castDeps.resolveRoom,
-    resolveActorFlags: castDeps.resolveActorFlags,
     sendToCharacter: castDeps.sendToCharacter,
     markCharacterDirty: castDeps.markCharacterDirty,
     now: castDeps.now,
@@ -50,5 +47,11 @@ export function assembleMarriageDeps(
     ledger: createMarriageLedger(),
     announce: createWorldAnnouncer(castDeps),
     characterNames: mailStore,
+    // 작업 하나의 오류는 레인을 멈추지 않는다. 배우자 이름은 남기지 않는다.
+    lookupLane: createBankLane({
+      onTaskError: (err, characterId) => {
+        safeLogError(castDeps.logger)({ err, characterId }, '이혼 작업이 예상 밖 오류로 끝났다')
+      },
+    }),
   }
 }

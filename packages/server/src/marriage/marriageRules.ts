@@ -61,7 +61,7 @@ export interface MarryInput {
   readonly target: MarryTarget
 }
 
-export type MarryRejection =
+type MarryRejection =
   | 'notWeddingHall'
   | 'tooYoung'
   | 'alreadyMarried'
@@ -104,7 +104,7 @@ export function judgeMarry(input: MarryInput): MarryVerdict {
  * - `live`: 라이브에 있다. `mutual`은 배우자의 `spouseName`이 내 이름인지다.
  * - `absent`: 라이브에 없다. `lookup`은 이름 조회 결과이고, 아직 조회하지 않았으면 `unknown`이다.
  */
-export type DivorceSpouse =
+type DivorceSpouse =
   | { readonly kind: 'live'; readonly mutual: boolean; readonly divorceRequested: boolean }
   | { readonly kind: 'absent'; readonly lookup: 'unknown' | 'exists' | 'gone' }
 
@@ -117,7 +117,7 @@ export type DivorceInput =
       readonly spouse: DivorceSpouse
     }
 
-export type DivorceRejection = 'notMarried' | 'spouseOffline'
+type DivorceRejection = 'notMarried' | 'spouseOffline'
 
 /** `lookup`은 배우자 이름을 조회한 뒤 처음부터 다시 판정하라는 뜻이다. */
 export type DivorceVerdict =
@@ -158,7 +158,7 @@ export interface MarriageSayInput {
   readonly text: string
 }
 
-export type MarriageSayRejection = 'notMarried' | 'spouseAway' | 'sayEmpty'
+type MarriageSayRejection = 'notMarried' | 'spouseAway' | 'sayEmpty'
 
 export type MarriageSayVerdict = Rejected<MarriageSayRejection> | { readonly kind: 'said' }
 

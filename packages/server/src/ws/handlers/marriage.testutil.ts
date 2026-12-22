@@ -8,7 +8,7 @@ import {
   type MarriageNotice,
   type ServerEvent,
 } from 'shared'
-import { composeCharacterFlags } from '../../character/flags.js'
+import { createBankLane } from '../../bank/bankLane.js'
 import { createCombatRegistry } from '../../combat/combatRegistry.js'
 import { FEMALE, MALE } from '../../items/flags.js'
 import type { MailStore } from '../../mail/mailStore.js'
@@ -101,10 +101,6 @@ export function setupMarriage(options: MarriageSetupOptions = {}) {
     liveRegistry,
     combatRegistry,
     resolveRoom: (id) => rooms.get(liveRegistry.get(id)?.character.currentRoom ?? -1),
-    resolveActorFlags: (id) => {
-      const live = liveRegistry.get(id)
-      return live === undefined ? '' : composeCharacterFlags(live.character, NOW)
-    },
     sendToCharacter,
     markCharacterDirty,
     now,
@@ -112,6 +108,11 @@ export function setupMarriage(options: MarriageSetupOptions = {}) {
     ledger,
     announce: createWorldAnnouncer({ liveRegistry, sendToCharacter, logger }),
     characterNames: { findActiveByName },
+    lookupLane: createBankLane({
+      onTaskError: (err, characterId) => {
+        logError({ err, characterId }, 'lane')
+      },
+    }),
   }
 
   /** 핸들러를 한 번 실행한다. 응답과 송신이 모두 와이어 스키마에 맞는지도 확인한다. */

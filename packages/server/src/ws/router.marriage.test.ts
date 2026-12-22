@@ -11,7 +11,7 @@ import { createCommandRegistry, dispatch } from './router.js'
 
 /**
  * 라우터 등록 — 결혼 묶음(`deps.marriage`)이 있을 때만 결혼 명령이 등록된다. 묶음은 우편 저장소가 있을 때만
- * 실린다(D11). 핸들러 동작은 `handlers/marriageMarry.test.ts`가 고정한다.
+ * 실린다(D11). 핸들러 동작은 `handlers/marriage*.test.ts`가 고정한다.
  */
 
 const channelPort: ChannelPort = { deliver: () => {} }
@@ -42,6 +42,23 @@ describe('createCommandRegistry — marriage:*', () => {
       events: [{ type: 'marriage:result', result: { kind: 'proposed', name: BRIDE_NAME } }],
     })
     expect(ledger.proposalOf(GROOM)).toBe(BRIDE)
+  })
+
+  it('세 핸들러가 원장 하나를 나눈다 — 이혼이 청혼을 취소하면 다시 청혼할 수 있다', () => {
+    const { deps, ledger } = setupMarriage()
+    const registry = createCommandRegistry(channelPort, { marriage: deps })
+    const send = (command: ClientCommand) => dispatch(registry, command, ACTOR, permission).events
+    const proposed = [{ type: 'marriage:result', result: { kind: 'proposed', name: BRIDE_NAME } }]
+
+    expect(send(MARRY)).toEqual(proposed)
+    expect(send({ type: 'marriage:say', text: '안녕', id: 'm1' })).toEqual(
+      rejected(MARRIAGE_TEXT.notMarried),
+    )
+    expect(send({ type: 'marriage:divorce' })).toEqual([
+      { type: 'marriage:result', result: { kind: 'proposalCancelled' } },
+    ])
+    expect(ledger.proposalOf(GROOM)).toBeUndefined()
+    expect(send(MARRY)).toEqual(proposed)
   })
 })
 

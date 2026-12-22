@@ -10,7 +10,6 @@ import { assembleMarriageDeps } from './marriageDeps.js'
 const CAST_KEYS = [
   'liveRegistry',
   'resolveRoom',
-  'resolveActorFlags',
   'sendToCharacter',
   'markCharacterDirty',
   'now',
@@ -52,6 +51,20 @@ describe('assembleMarriageDeps', () => {
 
     expect(first?.ledger.proposalOf('a')).toBe('b')
     expect(second?.ledger.proposalOf('a')).toBeUndefined()
+  })
+
+  it('이름 조회 레인을 하나 만들고 작업 오류는 캐릭터 id만 남긴다', () => {
+    const { castDeps, combatRegistry } = makeWiring()
+    const error = vi.fn()
+    const deps = assembleMarriageDeps({ ...castDeps, logger: { error } }, combatRegistry, names)
+    const err = new Error('lane boom')
+
+    deps?.lookupLane.submit('a', () => {
+      throw err
+    })
+
+    expect(deps?.lookupLane.isIdle('a')).toBe(true)
+    expect(error.mock.calls).toEqual([[{ err, characterId: 'a' }, expect.any(String)]])
   })
 
   it('공지는 잡담 듣기 거부자에게도 가고 제외한 사람에게는 가지 않는다', () => {

@@ -3,7 +3,6 @@ import {
   MARRIAGE_TEXT,
   type Character,
   type ClientCommand,
-  type MarriageNotice,
   type ServerEvent,
 } from 'shared'
 import { findWhoTarget } from '../../info/whoList.js'
@@ -16,7 +15,6 @@ import {
 } from '../../marriage/marriageRules.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { ActorContext } from '../actorContext.js'
-import { isolateCall, safeLogError } from '../isolate.js'
 import type { MarriageHandlerDeps } from '../marriageDeps.js'
 import type { CommandHandler } from '../router.js'
 import { makeErrorEvent } from '../serverEvent.js'
@@ -24,6 +22,7 @@ import type { ChatNoticeEvent } from '../worldNotice.js'
 import { subjectFrom } from './groupSubject.js'
 import { resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
 import { commitSpouse } from './marriageCommit.js'
+import { notifyMarriage } from './marriageNotify.js'
 
 /**
  * 결혼(`marriage:marry`) 핸들러 — 원본 `marriage`(command11.c:1112-1228). 청혼·성혼·청혼 취소를 한 명령이
@@ -58,22 +57,10 @@ function marryTargetOf(
   return { kind: 'found', person, proposalTo: deps.ledger.proposalOf(person.id) }
 }
 
-/** 상대에게 통지한다. 실패는 기록만 한다. */
-function notify(
-  deps: MarriageHandlerDeps,
-  actorId: string,
-  recipientId: string,
-  notice: MarriageNotice,
-): void {
-  isolateCall(safeLogError(deps.logger), { actorId, recipientId }, '결혼 통지 송신 실패', () => {
-    deps.sendToCharacter(recipientId, { type: 'marriage:notice', notice })
-  })
-}
-
 /** 청혼 — 원장에 적고 상대에게 알린다(command11.c:1178-1192). */
 function propose(deps: MarriageHandlerDeps, self: Character, target: Character): ServerEvent {
   deps.ledger.propose(self._id, target._id)
-  notify(deps, self._id, target._id, { kind: 'proposalReceived', name: self.name })
+  notifyMarriage(deps, self._id, target._id, { kind: 'proposalReceived', name: self.name })
   return { type: 'marriage:result', result: { kind: 'proposed', name: target.name } }
 }
 
@@ -93,7 +80,7 @@ function accept(
   commitSpouse(deps, self, proposerName)
   commitSpouse(deps, proposer, selfName)
 
-  notify(deps, selfId, proposerId, { kind: 'proposalAccepted', name: selfName })
+  notifyMarriage(deps, selfId, proposerId, { kind: 'proposalAccepted', name: selfName })
   // 청혼자가 먼저, 수락자가 나중이다(command11.c:1214).
   const married: ChatNoticeEvent = {
     type: 'chat:notice',
