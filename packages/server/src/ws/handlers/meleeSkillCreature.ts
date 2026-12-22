@@ -32,6 +32,7 @@ import {
 } from '../../combat/meleeSkill.js'
 import { MELEE_SKILL_TEXT } from '../../combat/meleeSkillRules.js'
 import { applyDebuffToCreature } from '../../magic/castDebuff.js'
+import { realmGrowthAmount } from '../../magic/realmGrowth.js'
 import { notifyContributors } from '../notifyContributors.js'
 import { broadcastToObservers } from '../observerBroadcast.js'
 import { withOpenerAwards } from '../withOpenerAwards.js'
@@ -77,7 +78,8 @@ import {
  * - 실행 단계 거부는 `[...lead, error{rule_rejected}]`만 낸다 — 관찰자 통지·`character:stats` 없음(OQ1·OQ7).
  *   기습 거부의 찌르기 문구가 빠지는 것은 알려진 차이다.
  * - 대상 HP < 1(사망 취소 상태)이면 굴림·피해·원장·사망 없이 빗맞음이다(D10, `resolveAttack` 진입 가드).
- * - 혼동은 `applyDebuffToCreature`(혼동술과 같은 필드·만료, D18). 무기 마모·숙련은 옮기지 않는다(D11).
+ * - 혼동은 `applyDebuffToCreature`(혼동술과 같은 필드·만료, D18). 무기 마모는 옮기지 않는다(D11).
+ * - 기습·맹공은 피해 적용 앞에서 무기 숙련 성장을 알린다(`notifyWeaponGrowth`). 교란·차기에는 없다.
  * - 처치: `forgetCharmOnKill` → `fireCreatureDeath` 1회(`withOpenerAwards` 안) → 기여자 통지(공격자 제외) →
  *   관찰자 `skill:meleeObserved{died}` → `world:room`. 공격자 응답은 재조회 문서로 되쓴 뒤
  *   `[...lead, skill:meleeResult, character:stats, (처치면) world:room]`이다(사망 seam 재조회 — `attack.ts` 헤더).
@@ -281,7 +283,24 @@ export function strikeCreature<C extends SkillCommand>(
 }
 
 /**
- * 몬스터 대상 실행 — 기술별 흐름 → 피해·처치 → 관찰자 통지 → 되쓰기·응답. 반환 규칙은 파일 머리 주석.
+ * 기습·맹공의 무기 숙련 성장 통지(command7.c:488-499, command8.c:646-658) — 양은 원장 `m`으로 계산한다.
+ * `strikeCreature`는 성장이 없는 대기 공유 기술도 쓰므로 그 안에 두지 않는다.
+ */
+function notifyWeaponGrowth(
+  deps: AttackHandlerDeps,
+  { state, prepared }: RegisteredSkillAttacker,
+  { experience, hpmax }: CreatureInstance,
+  { damage }: CreatureStrike,
+): void {
+  const { skill } = prepared.command
+  const index = state.weapon?.proficiencyIndex
+  if ((skill !== 'backstab' && skill !== 'bash') || !damage || index === undefined) return
+  const amount = realmGrowthAmount(damage.ledger, experience ?? 0, hpmax)
+  if (amount > 0) deps.growWeaponProficiency?.(state.characterId, index, amount)
+}
+
+/**
+ * 몬스터 대상 실행 — 기술별 흐름 → 숙련 성장 → 피해·처치 → 관찰자 통지 → 되쓰기·응답. 반환 규칙은 파일 머리 주석.
  */
 export function executeCreatureMeleeSkill(
   deps: AttackHandlerDeps,
@@ -294,6 +313,7 @@ export function executeCreatureMeleeSkill(
   if ('rejected' in result) return rejectMeleeSkill(started, result.rejected)
   const { attacker, strike } = result
 
+  notifyWeaponGrowth(deps, attacker, creature, strike)
   const died = strikeCreature(deps, attacker, creature, strike)
   const damage = strike.damage?.amount ?? 0
   const outcome: MeleeOutcome = { succeeded: strike.succeeded, damage, died }

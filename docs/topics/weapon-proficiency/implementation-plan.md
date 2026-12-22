@@ -187,30 +187,31 @@ pnpm deps:check
   Refs #396
   ```
 
-### [ ] Story 3: 몬스터를 무기로 맞히면 숙련이 오른다
+### [x] Story 3: 몬스터를 무기로 맞히면 숙련이 오른다
 
 - **Type**: tdd
 - **Goal**: 공격 명령과 자동 반격의 타격마다 원본 식만큼 올리고, 뒤따르는 저장이 그 값을 되돌리지 않게 한다(G3, 스펙 §3.4, D3~D6).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for the growth notice in resolveAttack
+  - [x] T3.1 — Write failing tests for the growth notice in resolveAttack
     - 새 `packages/server/src/combat/resolveAttack.weaponGrowth.test.ts`: 성장량이 `min(trunc(m·경험치/최대체력), 경험치)`이고 `m`은 남은 체력에서 잘린다. 다중 공격은 타격마다 한 번. 빗맞음·떨어뜨림·맨손·사람 대상·몬스터 공격자·성장량 0은 부르지 않는다. 통지는 사망 seam보다 먼저다.
-  - [ ] T3.2 — Notify growth from performStrike through an optional seam
+  - [x] T3.2 — Notify growth from performStrike through an optional seam
     - `ResolveContext`에 `growWeaponProficiency?: (characterId, index, amount) => void`. `accumulateDamage` 바로 뒤에서 부르고 식은 `magic/realmGrowth.ts`의 `realmGrowthAmount`를 쓴다.
-  - [ ] T3.3 — Write failing tests for committing growth to the live document
+  - [x] T3.3 — Write failing tests for committing growth to the live document
     - 새 `packages/server/src/ws/weaponGrowth.test.ts`: 부를 때마다 라이브를 다시 읽는다. 새 문서를 등록하고 저장 표시를 한 번 한다. 등록된 전투상태는 **같은 객체**로 남고 환산값만 바뀐다. 든 무기와 다른 칸이 오르면 그 무기의 %는 그대로다. 봉 칸이 오르면 `bareHandProficiency`도 바뀐다. 라이브 없음은 무동작. 등록·저장 표시가 던지면 기록하고 밖으로 던지지 않는다.
-  - [ ] T3.4 — Implement and wire the growth committer
+  - [x] T3.4 — Implement and wire the growth committer
     - 새 `packages/server/src/ws/weaponGrowth.ts`의 `createWeaponGrowth({ liveRegistry, combatRegistry, markCharacterDirty, logger })`. 내부 상태가 없으므로 두 곳에서 만들어도 된다. `playerState.ts`의 `weapon`은 `readonly`를 풀거나 `proficiency`만 가변으로 두고 까닭을 적는다(`alignment` 선례).
     - `combatHandlerDeps.ts`에 선택 필드, `combatCommandDeps.ts`의 `base`에서 생성, `attack.ts`의 `initiateAttack` 문맥에 전달. `combatTick.ts`의 의존과 틱 문맥에 더하고 `tickHandlerWiring.ts`가 `parts.notifierDeps`와 묶음 logger로 만들어 넘긴다. `liveWorldWiring.ts`는 고치지 않는다.
-  - [ ] T3.5 — Prove growth survives every later write in the real wiring
+  - [x] T3.5 — Prove growth survives every later write in the real wiring
     - 새 `packages/server/src/ws/weaponProficiencyLiveWorld.integration.test.ts`(실제 조립, 소켓 없음. 선례 `equipLiveWorld.integration.test.ts`·`creatureTickLiveWorld.testutil.ts`): 공격 명령 처치 뒤 성장과 사망 보상 경험치가 함께 남는다. **피해를 받지 않고 반격만 한 라운드**에서도 저장 표시된 스냅샷에 새 값이 있다. 성장 뒤 피해를 받은 라운드·도망·시전·임무 완료를 지나도 값이 남는다. `정보`의 칸이 오른다.
     - 새 `packages/server/src/ws/weaponProficiencyLiveWorld.save.integration.test.ts`(실 Mongo. 선례 `castLiveWorld.save.integration.test.ts`): 필드 없는 캐릭터로 들어와 때리고 나가 저장한 문서가 `시작값 + 성장량`이고, 다시 들어와도 같다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/combat/resolveAttack.weaponGrowth.test.ts src/ws/weaponGrowth.test.ts src/ws/weaponProficiencyLiveWorld.integration.test.ts src/ws/weaponProficiencyLiveWorld.save.integration.test.ts` exit 0
-  - [ ] 두 배선: `grep -l 'createWeaponGrowth(' "$S/ws/combatCommandDeps.ts" "$S/ws/tickHandlerWiring.ts" | wc -l` 출력 2
-  - [ ] 배선 검출력: 두 파일의 전달 줄을 하나씩 지우면 통합 테스트가 실패하는 것을 확인하고 되돌린다. 결과를 로컬 기록에 남긴다
-  - [ ] 기존 전투 테스트 보존: `git diff --exit-code "$MB" -- "$S/combat/resolveAttack.test.ts" "$S/combat/combatTick.test.ts" "$S/combat/initiateAttack.test.ts" "$S/ws/handlers/attack.test.ts"` exit 0
-  - [ ] P-L·P-F·P-T(새 수정 없음) 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/combat/resolveAttack.weaponGrowth.test.ts src/ws/weaponGrowth.test.ts src/ws/weaponProficiencyLiveWorld.integration.test.ts src/ws/weaponProficiencyLiveWorld.save.integration.test.ts` exit 0
+  - [x] 두 배선: `grep -l 'createWeaponGrowth(' "$S/ws/combatCommandDeps.ts" "$S/ws/tickHandlerWiring.ts" | wc -l` 출력 2
+  - [x] 배선 검출력: 두 파일의 전달 줄을 하나씩 지우면 통합 테스트가 실패하는 것을 확인하고 되돌린다. 결과를 로컬 기록에 남긴다
+  - [x] 기존 전투 테스트 보존: `git diff --exit-code "$MB" -- "$S/combat/resolveAttack.test.ts" "$S/combat/combatTick.test.ts" "$S/combat/initiateAttack.test.ts" "$S/ws/handlers/attack.test.ts"` exit 0
+  - [x] P-L·P-F·P-T(새 수정 없음) 통과
+- **Done**: c680aa8d39ebd0b44782b02f2c625c7071c19973
 - **Commit**: `feat(server): 몬스터를 무기로 맞히면 숙련이 오른다`
   ```
   공격 명령과 자동 반격의 타격마다 원본 식만큼 든 무기의 숙련을 올린다.

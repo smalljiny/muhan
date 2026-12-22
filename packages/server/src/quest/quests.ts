@@ -1,4 +1,5 @@
 import type { Character } from 'shared'
+import { addProficiencyShare } from '../combat/weaponProficiency.js'
 import { QUEST_EXP } from './questExp.js'
 
 /**
@@ -24,8 +25,7 @@ export function isQuestCompleted(character: Character, questnum: number): boolea
 }
 
 /**
- * 임무 완료를 적용한다 — 번호 기록, 경험치, 마법 영역 네 칸의 몫. 포트에는 무기 숙련 필드가 없어 그 몫은
- * 버리고, 나누는 수는 원본 9를 유지한다(D4).
+ * 임무 완료를 적용한다 — 번호 기록, 경험치, 마법 영역 네 칸과 무기 숙련 다섯 칸의 몫(D4).
  *
  * 호출 전에 `isQuestCompleted`로 판정하는 것이 계약이다. 이미 완료했거나 임무 번호가 아니면 던진다.
  */
@@ -44,6 +44,7 @@ export function completeQuest(character: Character, questnum: number): QuestComp
       ...character,
       experience: character.experience + experience,
       realm: [earth + share, wind + share, fire + share, water + share],
+      weaponProficiency: addProficiencyShare(character, share),
       completedQuests: [...recorded].sort((a, b) => a - b),
     },
     experience,

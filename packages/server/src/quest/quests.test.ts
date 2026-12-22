@@ -78,6 +78,7 @@ describe('completeQuest', () => {
       completedQuests: [1, 3],
       experience: before.experience + 120,
       realm: [22, 22, 22, 22],
+      weaponProficiency: [13, 13, 13, 13, 13],
     })
   })
 
