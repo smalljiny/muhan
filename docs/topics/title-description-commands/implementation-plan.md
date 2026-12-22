@@ -282,28 +282,29 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 3: 원본 색 코드·절단 규칙대로 칭호를 그리는 함수를 추가한다
+### [x] Story 3: 원본 색 코드·절단 규칙대로 칭호를 그리는 함수를 추가한다
 - **Type**: tdd
 - **Goal**: shared `naming/playerTitle.ts`의 `renderPlayerTitle(raw, cut)`·`displayTitle(title, class, level, cut)`가 원본 `ansi_title`(색 설정 꺼짐)과 `title_ply` 판정(R1~R6)대로 색 코드를 지우고 35바이트에서 자르며, 원본 줄 번호 표·경계·property로 고정된다.
 - **Tasks**:
-  - [ ] T3.1 — Write failing source-table tests for renderPlayerTitle and displayTitle
+  - [x] T3.1 — Write failing source-table tests for renderPlayerTitle and displayTitle
     - 새 `packages/shared/src/naming/playerTitle.test.ts`(P-R 규약): `TITLE_CUT_BYTES === 35`, `TITLE_COLOR_MARKS`가 `빨 노 파 하 보 녹 흰` 일곱
     - R3 // alias.c:402-414: 색 일곱 각각 `{빨무한` → `무한`, 예시 `{빨무한{파대전 {노만세~~}` → `무한대전 만세~~`
     - R4 // alias.c:415-419: `{x` → `{x`, 끝의 `{` → `{`, `{{빨a` → `{a`
     - R5 // alias.c:421-425: `}` 제거, `{빨}` → `''`
     - R6 // alias.c:426-429(cut): `a`×36 → `a`×35, `a`×34+`한` → `a`×34, `a`×33+`한` → `a`×33+`한`, `a`×35+`{`+`b` → `a`×35+`{`, `{`×40 → `{`×40, 비 cut은 자르지 않는다
     - R1·R2 // player.c:954-961: 칭호 있음 → 운영자(11)·관리자(12)·범위 밖 직업(99)에서도 `renderPlayerTitle` 결과(D20), `null`·`undefined`·`''` → `levelTitle(class, level)`(자르지 않음)
-  - [ ] T3.2 — Implement playerTitle.ts render and display functions
+  - [x] T3.2 — Implement playerTitle.ts render and display functions
     - 새 `packages/shared/src/naming/playerTitle.ts`(< 90): 스펙 §3.4 의사코드대로 코드 포인트 단위로 훑는다. `legacyByteWidth`·`levelTitle`은 import만(`./legacyByteWidth.js`·`./characterLabels.js`, 동결). `displayTitle`의 `title` 인자는 `string | null | undefined`
     - `index.ts`: Story 1의 이벤트 export 블록 바로 뒤에 `export { TITLE_CUT_BYTES, TITLE_COLOR_MARKS, displayTitle, renderPlayerTitle } from '../naming/playerTitle.js'`(100자를 넘으면 Prettier 블록). Story 1·3의 세 블록 합 ≤ 24줄
-  - [ ] T3.3 — Add fast-check properties for cut prefix and byte bound
+  - [x] T3.3 — Add fast-check properties for cut prefix and byte bound
     - 새 `packages/shared/src/naming/playerTitle.property.test.ts`: 임의 문자열(색 표지·`{`·`}`·한글·ASCII 섞음)에 대해 ① cut 결과가 비 cut 결과의 접두다, ② 비 cut 결과가 생성기 쪽에서 원본 판정 순서로 따로 계산한 기대값과 같다(`}`가 없고, 남은 `{`는 R4 규칙의 것뿐), ③ cut 결과에서 R4로 남은 `{`를 뺀 바이트 폭 ≤ 35이고 코드 포인트를 반으로 자르지 않는다(결과 문자열이 원 코드 포인트 열의 부분열이다)
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/naming/playerTitle.test.ts src/naming/playerTitle.property.test.ts src/naming/characterLabels.test.ts src/naming/legacyByteWidth.test.ts` 통과
-  - [ ] `git diff "$MB" -- packages/shared/src/naming/playerTitle.test.ts | grep -cE '^\+[^+].*// (alias\.c:(402|415|421|426)|player\.c:954)'`가 5 이상
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/shared/src/protocol/index.ts` 둘째 열 0
-  - [ ] P-L 출력 없음(`index.ts` ≤ B+24), P-N 출력 없음(`playerTitle.ts` < 90, 테스트 < 200·< 150), P-F exit 0(`characterLabels.ts`·`legacyByteWidth.ts` 포함), P-T 허용 목록 안
-  - [ ] P-Q 통과
+  - [x] `pnpm --filter shared exec vitest run src/naming/playerTitle.test.ts src/naming/playerTitle.property.test.ts src/naming/characterLabels.test.ts src/naming/legacyByteWidth.test.ts` 통과
+  - [x] `git diff "$MB" -- packages/shared/src/naming/playerTitle.test.ts | grep -cE '^\+[^+].*// (alias\.c:(402|415|421|426)|player\.c:954)'`가 5 이상
+  - [x] P-A: `git diff --numstat "$MB" -- packages/shared/src/protocol/index.ts` 둘째 열 0
+  - [x] P-L 출력 없음(`index.ts` ≤ B+24), P-N 출력 없음(`playerTitle.ts` < 90, 테스트 < 200·< 150), P-F exit 0(`characterLabels.ts`·`legacyByteWidth.ts` 포함), P-T 허용 목록 안
+  - [x] P-Q 통과
+- **Done**: 2f9206c420762035676dadc4416d5d7968abc9be
 - **Commit**: `feat(shared): 원본 색 코드·절단 규칙의 칭호 그리기 함수를 더한다`
   ```
   고른 칭호의 일곱 가지 색 표지와 닫는 괄호를 지우고, 알 수 없는 여는 괄호는
