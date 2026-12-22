@@ -221,10 +221,10 @@ familyMembers { _id: string(캐릭터 _id), familyId: int(1..15), status: 'membe
 | `family:leave` | 정리 → L1·L2(신청이면 취소)·L3 → 소지금 < 탈퇴비 L6 → `removeMember` → 라이브 재조회: 소지금이 모자라면 `restoreMember`로 되돌리고 L6 → gold − 탈퇴비, 거울 끄기, dirty → 본인 `family:result{left, gold}`, 전 서버 `chat:notice{familyLeft}` |
 | `family:expel{target}` | 정리 → 두목 아님 X1 → 빈 대상 X2 → 접속자(`findWhoTarget`, 가시성 안 봄, 유예 중 포함)가 본인이면 X3 → 접속자가 아니면 `findActiveByName` 없음 X4 → 대상 소속 행이 내 패거리 `member`가 아님 X5·X6 문구 → `removeMember` → 접속 중이면 거울 끄기·dirty·대상 `family:notice{expelled}` → 두목 `family:result{expelled, name}`. 오프라인이면 캐릭터 문서를 쓰지 않는다(다음 접속 정리가 끈다, D3) |
 | `family:who{target?}` | 실명 W1 → 대상 있으면 W2(가시성 A3. 대상은 소속 행·문서만 읽고 거울은 고치지 않는다) → 없으면 정리 → W3 → 같은 번호 소속 행 가운데 접속자를 `$in`으로 한 번에 읽어 `family:listing{view:'online'}` |
-- W2의 "대상 소속·신청 없음"(`%s님은 어떤 패거리에도 소속되어 있지 않습니다.`)은 W3처럼 `error{rule_rejected}`로 보낸다. `family:listing`의 `whois` variant는 소속·신청 중인 대상만 싣는다.
 | `family:members` | 정리 → M1 → 명부(§3.2) `family:listing{view:'roster'}` |
 | `family:list` | 전체 문서 `family:listing{view:'all'}`. 자격 검사 없음 |
 
+- W2의 "대상 소속·신청 없음"(`%s님은 어떤 패거리에도 소속되어 있지 않습니다.`)은 W3처럼 `error{rule_rejected}`로 보낸다. `family:listing`의 `whois` variant는 소속·신청 중인 대상만 싣는다.
 - 결과 이벤트는 상태 이벤트라 correlationId를 싣지 않는다(follow-group 선례). 문구 조립은 클라이언트가 한다(D11).
 - 접속자 판정: 원본 `find_who`는 끊긴 사람도 찾는다. 포트는 라이브 레지스트리(유예 중 포함)를 쓴다. 송신은 끊긴 사람에게 가지 않는다(송신기 기존 동작). 패거리누구 W5는 원본처럼 끊긴 사람을 뺀다(연결 있는 사람만).
 - 누구 목록(`info:result` who): `infoWhoCommand.ts`가 `familyName: familyDirectory.get(character.family?.id)?.name ?? null`을 싣는다. 해체된 패거리도 이름을 싣는다(거울이 남은 짧은 동안 원본처럼 이름이 보인다).
