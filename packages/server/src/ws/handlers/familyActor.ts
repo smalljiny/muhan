@@ -6,7 +6,7 @@ import {
   type FamilyStanding,
 } from '../../family/familyReconcile.js'
 import type { FamilyStore } from '../../family/familyStore.js'
-import { findWhoTarget } from '../../info/whoList.js'
+import { findWhoTarget, foldAscii } from '../../info/whoList.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { FamilyHandlerDeps } from '../familyDeps.js'
@@ -41,6 +41,22 @@ export const findOnline = (
   name: string,
 ): LiveCharacter | undefined =>
   findWhoTarget(liveRegistry.list(), name, ({ character }) => character.name)
+
+/** 이름이 ASCII 대소문자를 무시하고 같은 접속자를 모두 찾는다. `abc`와 `Abc`가 함께 있을 수 있다. */
+export function findAllOnline(
+  { liveRegistry }: Pick<FamilyHandlerDeps, 'liveRegistry'>,
+  name: string,
+): readonly LiveCharacter[] {
+  const wanted = foldAscii(name)
+  return liveRegistry.list().filter(({ character }) => foldAscii(character.name) === wanted)
+}
+
+/** 접속 중인 두목을 찾는다. 두목 권한 판정(`familyStanding`)처럼 이름이 완전히 같은 사람만 본다. */
+export const findOnlineBoss = (
+  { liveRegistry }: Pick<FamilyHandlerDeps, 'liveRegistry'>,
+  bossName: string,
+): LiveCharacter | undefined =>
+  liveRegistry.list().find(({ character }) => character.name === bossName)
 
 /** 라이브 캐릭터의 패거리 거울만 바꾼다. 이미 같으면 받은 엔트리를 그대로 돌려준다. */
 export function applyMirror(

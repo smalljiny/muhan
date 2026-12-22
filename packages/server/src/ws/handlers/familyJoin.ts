@@ -8,13 +8,17 @@ import {
   settleSubsidy,
   type ApproveInput,
 } from '../../family/familyRules.js'
-import { findWhoTarget, isFoundByWhois } from '../../info/whoList.js'
+import { isFoundByWhois } from '../../info/whoList.js'
 import type { Family } from '../../repo/familyRepository.js'
-import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { ActorContext } from '../actorContext.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import type { FamilyHandlerDeps } from '../familyDeps.js'
-import { commitCharacter, findOnline, type ReconciledActor } from './familyActor.js'
+import {
+  commitCharacter,
+  findAllOnline,
+  findOnlineBoss,
+  type ReconciledActor,
+} from './familyActor.js'
 import {
   announceFamily,
   sendIsolated,
@@ -44,12 +48,10 @@ async function runJoinOpen(
   const decision = judgeJoinOpen(standing)
   if (decision.kind !== 'open') return ruleRejected(FAMILY_TEXT[decision.kind], command.id)
   const stored = await deps.store.listFamilies()
-  const online = deps.liveRegistry.list()
-  const isOnline = (name: string) =>
-    findWhoTarget(online, name, ({ character }) => character.name) !== undefined
   const families = stored.map((family) => {
     const entry = familyEntry(family)
-    return { ...entry, bossOnline: entry.boss !== null && isOnline(entry.boss) }
+    const bossOnline = entry.boss !== null && findOnlineBoss(deps, entry.boss) !== undefined
+    return { ...entry, bossOnline }
   })
   return { type: 'family:composing', step: 'join', families }
 }
@@ -63,7 +65,7 @@ async function runApply(
   const { store } = deps
   const { _id: actorId, name } = live.character
   const family = await store.findFamilyByName(command.name)
-  const boss = family === null ? undefined : findOnline(deps, family.bossName)
+  const boss = family === null ? undefined : findOnlineBoss(deps, family.bossName)
   const decision = judgeApply({ actor: standing, family, bossOnline: boss !== undefined })
   if (decision.kind === 'joinBossOffline') {
     return ruleRejected(FAMILY_TEXT.joinBossOffline(decision.bossName), command.id)
@@ -83,16 +85,42 @@ async function runApply(
   return { type: 'family:result', result: { kind: 'applied', family: decision.family.name } }
 }
 
-/** 가입허가 판정에 넣을 대상. 접속하지 않았거나 보이지 않으면 소속 행을 읽지 않는다. */
-async function readApplicant(
-  { store, resolveActorFlags }: FamilyHandlerDeps,
+/** 가입허가 대상과 판정 입력. */
+interface Applicant {
+  readonly id: string
+  readonly input: NonNullable<ApproveInput['target']>
+}
+
+/**
+ * 가입허가 대상을 찾는다. 입력란이 영문을 소문자로 바꿔 보내므로 대소문자만 다른 접속자를 모두 모아 이
+ * 패거리의 신청자만 남긴다. 둘 이상이면 누구인지 가릴 수 없어 없는 사람으로 본다 — 보조금이 엉뚱한 사람에게
+ * 가지 않게 한다. 신청자가 없으면 처음 찾은 사람을 신청 행 없이 돌려주어 A3·A4로 거부한다.
+ */
+async function findApplicant(
+  deps: FamilyHandlerDeps,
   bossId: string,
-  target: LiveCharacter | undefined,
-): Promise<ApproveInput['target']> {
-  if (target === undefined) return null
-  const { _id: targetId, gold } = target.character
-  if (!isFoundByWhois(resolveActorFlags(bossId), resolveActorFlags(targetId))) return null
-  return { visible: true, membership: await store.findMembership(targetId), gold }
+  familyId: number,
+  name: string,
+): Promise<Applicant | null> {
+  const { store, resolveActorFlags } = deps
+  const people = findAllOnline(deps, name).map(({ character: { _id: id, gold } }) => ({
+    id,
+    gold,
+    visible: isFoundByWhois(resolveActorFlags(bossId), resolveActorFlags(id)),
+  }))
+  const [first] = people
+  if (first === undefined) return null
+
+  const rows = await store.findMembershipsIn(
+    familyId,
+    people.map(({ id }) => id),
+  )
+  const applications = rows.filter(({ status }) => status === 'applicant')
+  if (applications.length > 1) return null
+  const [membership = null] = applications
+  const { id, gold, visible } =
+    people.find((person) => person.id === membership?.characterId) ?? first
+  return { id, input: { visible, membership, gold } }
 }
 
 /** 두 사람을 다시 본 결과. 거부면 아무것도 바꾸지 않았고, 허가면 갱신한 두 사람을 싣는다. */
@@ -151,16 +179,24 @@ async function runApprove(
 ): Promise<ServerEvent | undefined> {
   const { store } = deps
   const { _id: bossId, gold: bossGold } = live.character
-  const found = findOnline(deps, command.target)
-  const target = await readApplicant(deps, bossId, found)
   const hasTarget = command.target !== ''
-  const decision = judgeApprove({ actor: standing, hasTarget, target, bossGold })
+  // 두목이 아니면 거부가 정해져 있어 대상을 읽지 않는다.
+  const target =
+    hasTarget && standing.status === 'member' && standing.isBoss
+      ? await findApplicant(deps, bossId, standing.family.id, command.target)
+      : null
+  const decision = judgeApprove({
+    actor: standing,
+    hasTarget,
+    target: target?.input ?? null,
+    bossGold,
+  })
   if (decision.kind !== 'approve') return ruleRejected(FAMILY_TEXT[decision.kind], command.id)
   // 허가 판정은 대상이 있을 때만 난다.
-  if (found === undefined) return undefined
+  if (target === null) return undefined
 
   const { family, appliedAt } = decision
-  const targetId = found.character._id
+  const { id: targetId } = target
   if (!(await store.promoteApplicant(targetId, family.id, deps.nowDate()))) {
     return ruleRejected(FAMILY_TEXT.approveNotApplicant, command.id)
   }

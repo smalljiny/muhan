@@ -98,6 +98,36 @@ describe('FamilyStore 계약', () => {
       expect(await store.listRoster(3)).toEqual([])
     })
 
+    it('findMembersByName은 대소문자만 다른 패거리원을 모두 싣고 신청자·삭제·다른 패거리를 뺀다', async () => {
+      const store = await open({
+        characters: [
+          makeCharacter({ _id: 'c-abc', name: 'abc' }),
+          makeCharacter({ _id: 'c-Abc', name: 'Abc' }),
+          makeCharacter({ _id: 'c-ABC', name: 'ABC', status: 'deleted' }),
+          makeCharacter({ _id: 'c-aBc', name: 'aBc' }),
+          makeCharacter({ _id: 'c-abC', name: 'abC' }),
+          makeCharacter({ _id: 'c-abcd', name: 'abcd' }),
+        ],
+        memberships: [
+          row('c-abc', 'member', at(20)),
+          row('c-Abc', 'member', at(10)),
+          row('c-ABC'),
+          row('c-aBc', 'applicant'),
+          row('c-abC', 'member', at(0), 2),
+          row('c-abcd'),
+        ],
+      })
+
+      const twins = [
+        { _id: 'c-Abc', name: 'Abc' },
+        { _id: 'c-abc', name: 'abc' },
+      ]
+      expect(await store.findMembersByName(1, 'abc')).toEqual(twins)
+      expect(await store.findMembersByName(1, 'ABC')).toEqual(twins)
+      expect(await store.findMembersByName(2, 'abc')).toEqual([{ _id: 'c-abC', name: 'abC' }])
+      expect(await store.findMembersByName(1, 'nobody')).toEqual([])
+    })
+
     it('listFamilies는 번호 순서로 읽고 디렉터리를 그 결과로 바꾼다', async () => {
       const first = makeFamily({ id: 1, name: '낭인' })
       const second = makeFamily({ id: 2, name: '무영문', dissolved: true })

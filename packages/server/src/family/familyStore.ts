@@ -1,3 +1,4 @@
+import { foldAscii } from '../info/whoList.js'
 import type { CharacterRepository } from '../repo/characterRepository.js'
 import type { Family, FamilyRepository } from '../repo/familyRepository.js'
 import { createFamilyDirectory, type FamilyDirectory } from './familyDirectory.js'
@@ -52,6 +53,14 @@ export interface FamilyStore extends FamilyStoreFamilies {
   findActiveCharacter(name: string): Promise<{ _id: string; name: string } | null>
   /** 패거리원만 가입 순서로 싣는다. 신청자와 삭제된 캐릭터는 뺀다. */
   listRoster(familyId: number): Promise<readonly FamilyRosterMember[]>
+  /**
+   * 이름이 ASCII 대소문자를 무시하고 같은 패거리원을 모두 싣는다. 신청자와 삭제된 캐릭터는 뺀다. 둘 이상이면
+   * 이름만으로 누구인지 가릴 수 없다.
+   */
+  findMembersByName(
+    familyId: number,
+    name: string,
+  ): Promise<readonly { readonly _id: string; readonly name: string }[]>
   readonly directory: FamilyDirectory
 }
 
@@ -64,6 +73,16 @@ export function createFamilyStore(
   const remember = (family: Family | null): Family | null => {
     if (family !== null) directory.upsert(family)
     return family
+  }
+  /** 삭제되지 않은 패거리원의 캐릭터 문서를 가입 순서로 읽는다. */
+  const readMembers = async (familyId: number) => {
+    const rows = await families.listMembershipsOf(familyId)
+    const docs = await Promise.all(
+      rows
+        .filter(({ status }) => status === 'member')
+        .map(({ characterId }) => characters.findById(characterId)),
+    )
+    return docs.filter((doc) => doc !== null).filter(({ status }) => status !== 'deleted')
   }
 
   return {
@@ -91,16 +110,13 @@ export function createFamilyStore(
     restoreMember: (characterId, familyId, since) =>
       families.restoreMember(characterId, familyId, since),
     findActiveCharacter: (name) => characters.findActiveByName(name),
-    listRoster: async (familyId) => {
-      const rows = await families.listMembershipsOf(familyId)
-      const docs = await Promise.all(
-        rows
-          .filter(({ status }) => status === 'member')
-          .map(({ characterId }) => characters.findById(characterId)),
-      )
-      return docs.flatMap((doc) =>
-        doc === null || doc.status === 'deleted' ? [] : [{ name: doc.name, class: doc.class }],
-      )
+    listRoster: async (familyId) =>
+      (await readMembers(familyId)).map((doc) => ({ name: doc.name, class: doc.class })),
+    findMembersByName: async (familyId, name) => {
+      const wanted = foldAscii(name)
+      return (await readMembers(familyId))
+        .filter((doc) => foldAscii(doc.name) === wanted)
+        .map((doc) => ({ _id: doc._id, name: doc.name }))
     },
   }
 }

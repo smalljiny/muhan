@@ -137,10 +137,10 @@ familyMembers { _id: 캐릭터 _id, familyId: int(1..15), status: 'member' | 'ap
 |---|---|
 | `family:joinOpen` | 정리 → J1·J2 → 전체 목록과 두목 접속 여부를 `family:composing{step:'join'}`으로 |
 | `family:apply{name}` | 정리 → J1·J2·J7·J4·J5를 다시 본다 → 신청 행 쓰기(이미 행이 있으면 J2) → 두목 `applicationReceived`, 본인 `applied` |
-| `family:approve{target}` | 정리 → A1~A5 → 신청 행을 `member`로 올림 → 두 사람과 소지금을 다시 읽어 금화 이동과 거울 켜기 → 알림 |
+| `family:approve{target}` | 정리 → 이름이 대소문자를 무시하고 같은 접속자 가운데 내 패거리의 신청자를 고른다(둘 이상이면 A3) → A1~A5 → 신청 행을 `member`로 올림 → 두 사람과 소지금을 다시 읽어 금화 이동과 거울 켜기 → 알림 |
 | `family:leaveOpen` | 정리 → L1~L3 → `family:composing{step:'leave'}` |
 | `family:leave` | 정리 → L1~L3·L6 → 소속 행 삭제 → 소지금을 다시 읽어 탈퇴비 빼기와 거울 끄기 → 알림 |
-| `family:expel{target}` | 정리 → X1~X6 → 소속 행 삭제 → 접속 중이면 거울 끄기 → 알림. 두목이 아니면 대상을 읽지 않는다 |
+| `family:expel{target}` | 정리 → 명부에서 이름이 대소문자를 무시하고 같은 패거리원을 고른다(둘 이상이면 X4, 없으면 접속자·저장된 캐릭터를 찾아 X4·X5를 가른다) → X1~X6 → 소속 행 삭제 → 접속 중이면 거울 끄기 → 알림. 두목이 아니면 대상을 읽지 않는다 |
 | `family:who{target?}` | W1~W5. 대상은 읽기만 하고 정리하지 않는다 |
 | `family:members`·`family:list` | M1·M2, F1 |
 
@@ -228,7 +228,7 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 | 가입·탈퇴 대화의 판정 위치 | 서버가 단계마다 | 이름 단계는 클라이언트가 목록으로 먼저, 서버가 확정 때 다시. 탈퇴 확인에 `예`가 아닌 답은 늘 L5다 |
 | 허가·탈퇴 경쟁 | 동기라 없음 | 레인, 조건부 쓰기, 다시 판정, 되돌리기 |
 | 금화가 바뀐 뒤 | 문구만 | `character:stats`도 보낸다 |
-| 영문 이름 추방 | 첫 글자를 대문자로 올린다 | 접속자·저장된 캐릭터 찾기의 공통 대소문자 규칙을 따른다 |
+| 영문 이름 대상 | 허가는 대소문자를 무시한 첫 접속자, 추방은 첫 글자를 대문자로 올린 이름 | 대소문자를 무시하되 허가는 내 패거리의 신청자, 추방은 내 패거리의 명부에서 한 사람으로 좁혀질 때만 처리한다 |
 | 시험 데이터 | 번호 0에 사악파가 있다 | 번호 1~15만 쓰고 시드가 없다 |
 | 캐릭터 삭제 | 명부에서 지운다 | 행은 남고 읽을 때 뺀다 |
 
@@ -239,7 +239,9 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 - 탈퇴 중 소속 행을 지운 뒤 서버가 죽거나 되돌리기가 실패하면 탈퇴비를 내지 않고 나간다.
 - 허가 중 신청 행을 올린 직후 운영자가 해체하면 가입보조금이 옮겨지고 거울이 켜진다. 금화 총량은 그대로이고 거울은 다음 정리가 끈다.
 - 해체한 번호를 다시 쓰면 접속 중이던 옛 소속원이 다음 접속이나 패거리 명령까지 새 패거리 소속으로 보인다. 패거리 방 출입과 PvP 판정도 그렇게 본다. `create`의 미리 보기가 이를 알린다.
-- 첫 글자의 대소문자만 다른 영문 이름이 둘 있으면 접속하지 않은 소문자 쪽은 추방하거나 두목으로 지정할 수 없고, 두목 접속 판정(J5)도 다른 쪽을 두목으로 볼 수 있다. 두목 권한은 이름이 완전히 같아야 하므로 넘어가지 않는다.
+- 대소문자만 다른 영문 이름(`abc`·`Abc`)이 둘 다 같은 패거리의 신청자로 접속해 있으면 허가할 수 없고(A3 문구), 둘 다 같은 패거리원이면 추방할 수 없다(X4 문구, 두목 이름과 겹치면 X3 문구). 입력란이 영문을 소문자로 바꿔 보내 누구인지 가릴 수 없어서다. 허가는 한쪽이 나가거나 신청을 취소하면 된다. 허가는 접속자만 보므로 신청자 `Abc`가 나간 사이 `Abc`를 허가하면 접속 중인 신청자 `abc`가 허가된다. 근본 대책은 이런 이름을 만들지 못하게 하는 것이다(#409).
+- 첫 글자의 대소문자만 다른 영문 이름이 둘 있으면 소문자 쪽은 `ops:family`로 두목에 지정할 수 없다.
+- 접속한 채로 삭제된 패거리원은 명부에서 빠져 그 접속이 끝날 때까지 추방되지 않는다(X5 문구). 이때 대소문자만 다른 패거리원이 있으면 그 사람이 추방된다.
 - 받는 사람의 소지금 상한을 검사하지 않는다. 안전 정수 범위에 가까운 금액에서만 문제가 된다.
 - 두 줄짜리 거부(L6)가 오류 배너에서 한 줄로 이어져 보인다([`bulletin-boards.md`](bulletin-boards.md)와 같은 한계).
 
@@ -280,6 +282,8 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 | 번호: 1~15, 0은 무소속 | 귀환 방과 게시판이 번호에 묶여 있다 |
 | 해체: 문서를 남기고 소속 행을 지운다 | 원본 목록이 해체한 패거리도 보이고 센다 |
 | 금액: 보조금과 탈퇴비는 원본 그대로이고 게임 안 상한이 없다. CLI의 0~10000은 입력 실수 방지다 | 원본 표의 값 × 10,000과 × 20,000이다 |
+| 두목 접속 판정(J5)과 신청 알림: 이름이 완전히 같은 사람만 본다 | 두목 권한 판정과 같은 기준이다. 대소문자만 다른 남에게 알림이 가지 않는다 |
+| 허가·추방 대상: 소속 행으로 한 사람까지 좁혀지지 않으면 아무것도 바꾸지 않는다 | 엉뚱한 사람이 추방되거나 가입보조금을 받는 것을 막는다 |
 | 대상 찾기: 연결이 끊긴 사람까지 찾고 가시성은 판정마다 원본을 따른다 | 원본 `find_who`를 부르는 곳마다 가시성 검사가 다르다 |
 | 접속하지 않은 사람의 추방: 소속 행만 지운다 | 캐릭터 문서를 쓰면 접속과 경쟁한다 |
 | 와이어: 결과·통지·목록을 kind 판별 union으로 모으고 문구는 클라이언트가 만든다 | 이벤트 수가 줄고 후속 갈래가 variant만 더하면 된다 |
@@ -295,7 +299,7 @@ composer `family` 갈래는 `family:composing`을 받아 시작한다.
 
 - 판정·정리: `family/familyRules.test.ts`(원본 줄 번호 대조)·`.property.test.ts`, `familyReconcile.test.ts`·`.property.test.ts`
 - 저장소·캐시: `repo/familyRepository.test.ts`·`familyRepository.writes.test.ts`, `family/familyStore.test.ts`·`familyDirectory.test.ts`
-- 핸들러: `ws/handlers/familyInfo.test.ts`·`familyJoin.test.ts`·`familyJoin.approve.test.ts`·`familyLeave.test.ts`·`familyLeave.expel.test.ts`
+- 핸들러: `ws/handlers/familyInfo.test.ts`·`familyJoin.test.ts`·`familyJoin.approve.test.ts`·`familyLeave.test.ts`·`familyLeave.expel.test.ts`·`family.caseTwins.test.ts`(대소문자만 다른 이름)
 - 조립·접속: `ws/familyDeps.test.ts`·`familyEntryWiring.test.ts`·`router.family.test.ts`
 - 실 Mongo 경쟁과 실소켓: `ws/familyLane.integration.test.ts`·`familyLiveWorld.integration.test.ts`·`familyExpelLiveWorld.integration.test.ts`
 - 운영 CLI: `ops/familyCli.test.ts`·`familyCli.create.test.ts`·`opsOutput.test.ts`

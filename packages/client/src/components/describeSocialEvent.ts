@@ -11,8 +11,13 @@
 // - 원문 앞뒤 줄바꿈은 버린다.
 // 문자열은 React 텍스트 노드로만 렌더되므로 여기서 이스케이프하지 않는다.
 
-import { MARRIAGE_TEXT, SOCIAL_ACTION_GROUP, classLabel, type ServerEvent } from 'shared/protocol'
-import { FAMILY_TEXT } from 'shared/protocol'
+import {
+  FAMILY_TEXT,
+  MARRIAGE_TEXT,
+  SOCIAL_ACTION_GROUP,
+  classLabel,
+  type ServerEvent,
+} from 'shared/protocol'
 import { SOCIAL_ACTION_PHRASES, type PhraseLines } from './socialActionPhrases'
 
 type ActedEvent = Extract<ServerEvent, { type: 'chat:acted' }>

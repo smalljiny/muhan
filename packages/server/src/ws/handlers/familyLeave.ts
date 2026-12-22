@@ -7,6 +7,7 @@ import {
   settleLeaveFee,
   type LeaveOpenDecision,
 } from '../../family/familyRules.js'
+import type { FamilyMembership } from '../../repo/familyRepository.js'
 import type { ActorContext } from '../actorContext.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import type { FamilyHandlerDeps } from '../familyDeps.js'
@@ -110,13 +111,36 @@ async function runLeave(
   return undefined
 }
 
-/** 추방 대상 — 접속자를 먼저 찾고(가시성은 보지 않는다) 없으면 삭제되지 않은 캐릭터를 찾는다. */
-async function readExpelTarget(deps: FamilyHandlerDeps, name: string) {
-  if (name === '') return null
+type ExpelTarget =
+  | {
+      readonly kind: 'member'
+      readonly id: string
+      readonly name: string
+      readonly membership: FamilyMembership | null
+    }
+  | { readonly kind: 'ambiguous'; readonly ids: readonly string[] }
+  | { readonly kind: 'outsider' }
+
+/**
+ * 추방 대상. 입력란이 영문을 소문자로 바꿔 보내므로 이 패거리의 명부에서 대소문자만 다른 이름을 모두 모은다 —
+ * 비소속 `Abc`가 있어도 패거리원 `abc`를 추방할 수 있다. 둘 이상이면 누구인지 가릴 수 없어 `ambiguous`다.
+ * 명부에 없으면 접속자(가시성은 보지 않는다), 삭제되지 않은 캐릭터 순서로 찾아 X4·X5를 가른다.
+ */
+async function readExpelTarget(
+  deps: FamilyHandlerDeps,
+  familyId: number,
+  name: string,
+): Promise<ExpelTarget | null> {
+  const [member, ...others] = await deps.store.findMembersByName(familyId, name)
+  if (member !== undefined && others.length > 0) {
+    return { kind: 'ambiguous', ids: [member, ...others].map(({ _id }) => _id) }
+  }
+  if (member !== undefined) {
+    const membership = await deps.store.findMembership(member._id)
+    return { kind: 'member', id: member._id, name: member.name, membership }
+  }
   const found = findOnline(deps, name)?.character ?? (await deps.store.findActiveCharacter(name))
-  if (found === null) return null
-  const { _id: id, name: targetName } = found
-  return { id, name: targetName, membership: await deps.store.findMembership(id) }
+  return found && { kind: 'outsider' }
 }
 
 /**
@@ -131,29 +155,35 @@ async function runExpel(
   const { store, liveRegistry } = deps
   const bossId = live.character._id
   // 두목이 아니면 거부가 정해져 있어 대상을 읽지 않는다.
-  const isBoss = standing.status === 'member' && standing.isBoss
-  const target = isBoss ? await readExpelTarget(deps, command.target) : null
+  const hasTarget = command.target !== ''
+  const target =
+    hasTarget && standing.status === 'member' && standing.isBoss
+      ? await readExpelTarget(deps, standing.family.id, command.target)
+      : null
+  const member = target?.kind === 'member' ? target : null
+  const ambiguous = target?.kind === 'ambiguous' ? target.ids : []
   const decision = judgeExpel({
     actor: standing,
-    hasTarget: command.target !== '',
-    targetIsSelf: target?.id === bossId,
-    targetExists: target !== null,
-    targetMembership: target?.membership ?? null,
+    hasTarget,
+    targetIsSelf: member?.id === bossId || ambiguous.includes(bossId),
+    // 누구인지 가릴 수 없으면 없는 사람으로 보아 X4로 거부한다.
+    targetExists: target !== null && target.kind !== 'ambiguous',
+    targetMembership: member?.membership ?? null,
   })
   if (decision.kind !== 'expel') return ruleRejected(FAMILY_TEXT[decision.kind], command.id)
   // 추방 판정은 대상이 있을 때만 난다.
-  if (target === null) return undefined
+  if (member === null) return undefined
 
-  if (!(await store.removeMember(target.id, decision.family.id))) {
+  if (!(await store.removeMember(member.id, decision.family.id))) {
     return ruleRejected(FAMILY_TEXT.expelNotMember, command.id)
   }
-  const online = liveRegistry.get(target.id)
+  const online = liveRegistry.get(member.id)
   if (online !== undefined) applyMirror(deps, online, null)
   // 원본 출력 순서(command12.c:221-222) — 두목, 대상.
-  const { name } = target
+  const { name } = member
   sendIsolated(deps, bossId, { type: 'family:result', result: { kind: 'expelled', name } })
   if (online !== undefined) {
-    sendIsolated(deps, target.id, { type: 'family:notice', notice: { kind: 'expelled' } })
+    sendIsolated(deps, member.id, { type: 'family:notice', notice: { kind: 'expelled' } })
   }
   return undefined
 }
