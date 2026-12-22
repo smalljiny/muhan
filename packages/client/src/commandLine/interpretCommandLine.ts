@@ -15,6 +15,7 @@ import {
   isChatHandler,
 } from './interpretChatCommand.js'
 import { interpretCoreVerbCommand } from './interpretCoreVerbCommand.js'
+import * as titleDescription from './interpretTitleDescriptionCommand.js'
 import { interpretDoorCommand } from './interpretDoorCommand.js'
 import { interpretEquipCommand } from './interpretEquipCommand.js'
 import { interpretGiveCommand } from './interpretGiveCommand.js'
@@ -158,6 +159,8 @@ export function interpretCommandLine(line: string): CommandLineInterpretation {
   const handlerName = entry?.handler ?? null
   if (entry?.handler === 'say')
     return interpretSayCommand(isSpeech(line) ? line.trim() : chatHeadOf(line))
+  if (titleDescription.isTitleDescriptionHandler(handlerName))
+    return titleDescription.interpretTitleDescription(handlerName, parsed, line)
   if (entry?.handler === 'action') return interpretSocialVerb(entry.verb, parsed, chatHeadOf(line))
   if (handlerName === 'ply_aliases') return interpretAliasCommand(parsed, chatHeadOf(line))
   if (handlerName === 'chg_name') return renameRemember.interpretRenameCommand(parsed, line)

@@ -12,7 +12,7 @@
 // 열 폭은 EUC-KR 바이트(legacyPad)로 세고, `%-4.4s` 자르기는 truncLegacy가 맡는다. 원본 ANSI 색, 전쟁 중
 // 패거리 줄(c5:489-491), 나이 열은 재현하지 않는다. 줄 배열을 `\n`으로 이어 한 행으로 만들고(계획 P7), 원본의 줄 끝
 // 공백(`]  `·`%-32s` 채움)은 지우지 않는다.
-import { classLabel, levelTitle, raceLabel } from 'shared/protocol'
+import { classLabel, displayTitle, raceLabel } from 'shared/protocol'
 import type { ServerEvent } from 'shared/protocol'
 
 import { padLegacy, truncLegacy } from './legacyPad'
@@ -59,7 +59,7 @@ function wideRow(player: WhoPlayer): string {
     `${fixedWidth(classLabel(player.class), 4)} ` +
     `${padLegacy(raceLabel(player.race), 8)} ` +
     `${familyField(player.familyId)} ` +
-    levelTitle(player.class, player.level)
+    displayTitle(player.title, player.class, player.level, true)
   )
 }
 
@@ -116,6 +116,6 @@ export function describeWhois(event: WhoisResult): string {
   const row =
     `${padLegacy(event.name, 18)}  ${padLegacy(event.gender === 'male' ? ' 남' : ' 여', 4)} ` +
     `[ ${pad2(event.level)} ] ${fixedWidth(classLabel(event.class), 4)} ` +
-    `${padLegacy(levelTitle(event.class, event.level), 20)}  ${padLegacy(raceLabel(event.race), 10)}`
+    `${padLegacy(displayTitle(event.title, event.class, event.level, false), 20)}  ${padLegacy(raceLabel(event.race), 10)}`
   return [header, '-'.repeat(WHOIS_RULE_WIDTH), row].join('\n')
 }

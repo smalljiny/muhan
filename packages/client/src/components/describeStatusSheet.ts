@@ -6,7 +6,7 @@
 // 공백은 지우지 않는다. 숫자 `%-Nd`·ASCII `%-Ns`는 padEnd, `%2d`는 padStart, `%d`·`%lu`·`%ld`는 채움 없음. 한글이
 // 들어가는 폭 지정은 정보의 직업 `%-20s` 하나라 그것만 padLegacy(EUC-KR 바이트 폭)로 채운다. ANSI 색은 그리지
 // 않는다. 정보는 두 화면을 한 행에 그리고 [엔터] 프롬프트(:305)·접속시간 줄(:270-276)은 그리지 않는다(D4·D5).
-import { classLabel, levelTitle, raceLabel } from 'shared/protocol'
+import { classLabel, displayTitle, raceLabel } from 'shared/protocol'
 import type { ServerEvent } from 'shared/protocol'
 
 import { padLegacy } from './legacyPad'
@@ -84,7 +84,7 @@ export function describeHealth(event: HealthResult): string {
   const hp = `${event.hpCurrent}/${event.hpMax}`
   const mp = `${event.mpCurrent}/${event.mpMax}`
   return [
-    `${event.name} : ${levelTitle(event.class, event.level)} (레벨 ${event.level})${markers}`, // :50-79
+    `${event.name} : ${displayTitle(event.title, event.class, event.level, false)} (레벨 ${event.level})${markers}`, // :50-79
     ` [체  력] ${left(hp, 16)} [도  력] ${left(mp, 16)}[방어력]: ${event.defense}`, // :86-92
     ` ${EXP_LABELS[event.expLabel]} ${left(event.expValue, 16)} [  돈  ] ${event.gold}냥`, // :95-102
     ` 당신은 ${event.description}서 있습니다.`, // :106
@@ -99,7 +99,7 @@ export function describeInfoSheet(event: InfoSheetResult): string {
   const chaos = event.chaos ? '악' : '선'
   const effects = event.effects.map((effect) => ACTIVE_EFFECT_LABELS[effect])
   return [
-    `[이  름] ${event.name}        [칭  호] ${levelTitle(event.class, event.level)}`, // :262
+    `[이  름] ${event.name}        [칭  호] ${displayTitle(event.title, event.class, event.level, false)}`, // :262
     '',
     `[레  벨] ${left(event.level, 20)}       [종  족] ${raceLabel(event.race)}`, // :264
     `[직  업] ${padLegacy(classLabel(event.class), 20)}       [성  향] ${chaos} ${ALIGNMENT_TEXT[event.alignmentBand]}`, // :266

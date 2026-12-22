@@ -386,3 +386,24 @@ export {
   type ClassChangeComposingEvent,
   type ClassChangedEvent,
 } from './classChangeEvents.js'
+export {
+  TITLE_MAX_BYTES,
+  DESCRIPTION_LINE_MAX_BYTES,
+  DESCRIPTION_MAX_BYTES,
+  DESCRIPTION_STORE_MAX_BYTES,
+  TITLE_DESCRIPTION_TEXT,
+  playerTitleTextSchema,
+  storedTitleSchema,
+  storedDescriptionSchema,
+  showTitleCommandSchema,
+  setTitleCommandSchema,
+  clearTitleCommandSchema,
+  setDescriptionCommandSchema,
+} from './titleDescriptionCommands.js'
+export { titleEventSchema, describedEventSchema } from './titleDescriptionEvents.js'
+export {
+  TITLE_CUT_BYTES,
+  TITLE_COLOR_MARKS,
+  displayTitle,
+  renderPlayerTitle,
+} from '../naming/playerTitle.js'

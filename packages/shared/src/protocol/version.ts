@@ -77,5 +77,9 @@
  * 64 — class-change-command: 직업전환 명령 progress:classChangeOpen·progress:classChange와 이벤트
  * progress:classChangeComposing·progress:classChanged. 판별 union variant 추가로 구버전이 거부한다. 병합 직전
  * develop 값(63) + 1이며, 앞서면 develop + 1로 다시 매긴다(D12).
+ *
+ * 65 — title-description-commands: 칭호·묘사 명령 character:showTitle·character:setTitle·character:clearTitle·character:setDescription과
+ * 이벤트 character:title·character:described, info:result 누구 접속자·사용자검색·건강·정보의 선택 키 title. 판별 union variant 추가와
+ * strictObject 새 키로 구버전이 거부한다. 병합 직전 develop 값(64) + 1이며, 앞서면 develop + 1로 다시 매긴다(D16).
  */
-export const PROTOCOL_VERSION = 64
+export const PROTOCOL_VERSION = 65

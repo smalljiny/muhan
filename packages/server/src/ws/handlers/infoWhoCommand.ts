@@ -14,6 +14,7 @@ import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { InfoHandlerDeps } from '../infoDeps.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
+import { titleField } from '../../character/titleDescription.js'
 
 /**
  * 정보 명령 누구(who, command5.c:367)·사용자검색(whois, command5.c:503) — info-who-list 스펙 §3.2·§3.3.
@@ -57,6 +58,7 @@ export function runWho(
       class: character.class,
       race: character.race,
       familyId: character.family?.id ?? null,
+      ...titleField(character),
     })
   }
   return { type: 'info:result', action: 'who', layout, players }
@@ -87,5 +89,6 @@ export function runWhois(
     level: character.level,
     class: character.class,
     race: character.race,
+    ...titleField(character),
   }
 }

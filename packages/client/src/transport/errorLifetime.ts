@@ -46,6 +46,9 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   // 직업전환 확인 허락·결과 — 요청 소켓에만 돌아가는 본인 조작 결과다(progress:trained 선례).
   'progress:classChangeComposing': true,
   'progress:classChanged': true,
+  // 칭호·묘사 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다(character:options 선례).
+  'character:title': true,
+  'character:described': true,
   // 본인 공격 성공 — 요청 소켓에만 돌아가는 본인 공격 결과(헤더 참조).
   'combat:attacked': true,
   // 본인 사람 대상 공격 성공 — 요청 소켓에만 돌아가는 본인 공격 결과다(combat:attacked 선례, pvp-gate-opening).

@@ -5,6 +5,7 @@ import { createMoveHandler, type MoveHandlerDeps } from './handlers/move.js'
 import { createGoHandler } from './handlers/go.js'
 import { createTrainHandler, type TrainHandlerDeps } from './handlers/train.js'
 import { createClassChangeHandler, type ClassChangeHandlerDeps } from './handlers/classChange.js'
+import { createTitleDescriptionHandler } from './handlers/titleDescription.js'
 import { createStudyHandler, type StudyHandlerDeps } from './handlers/study.js'
 import { createTeachHandler } from './handlers/teach.js'
 import type { TeachHandlerDeps } from './teachDeps.js'
@@ -268,6 +269,13 @@ export function createCommandRegistry(
     const classChange = createClassChangeHandler(deps.classChange)
     registry.set('progress:classChangeOpen', classChange)
     registry.set('progress:classChange', classChange)
+  }
+  if (deps?.options !== undefined) {
+    const titleDescription = createTitleDescriptionHandler(deps.options)
+    registry.set('character:showTitle', titleDescription)
+    registry.set('character:setTitle', titleDescription)
+    registry.set('character:clearTitle', titleDescription)
+    registry.set('character:setDescription', titleDescription)
   }
   if (deps?.study !== undefined) {
     registry.set('progress:study', createStudyHandler(deps.study))

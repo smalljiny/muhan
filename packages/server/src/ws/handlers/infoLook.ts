@@ -34,6 +34,7 @@ import type { RecipientEventBuilder } from '../roomBroadcast.js'
 import { startBoardListing } from './board.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
+import { emittedDescription } from '../../character/titleDescription.js'
 
 /**
  * 봐(look) — 원본 `look`(command2.c:34-273)의 판정 순서를 그대로 잇는다(스펙 §1.1·§3.1·§3.3).
@@ -217,7 +218,7 @@ function selfResult(ctx: LookContext): CreatureResult {
     name: character.name,
     mirror: true,
     male: character.gender === MALE_GENDER,
-    description: '',
+    description: emittedDescription(character),
     glow: monsterGlow(character.alignment, F_ISSET(ctx.flags, PKNOWA)),
     wound: computeMonsterWound(character.hpCurrent, resolveEffectiveHpMax(character, ctx.now)),
     angry: false,
@@ -227,7 +228,7 @@ function selfResult(ctx: LookContext): CreatureResult {
   }
 }
 
-/** 사람 갈래(command2.c:228-266). 사람 묘사는 빈 문자열이다(스펙 D4). */
+/** 사람 갈래(command2.c:228-266). 사람 묘사는 저장값을 송출 정규화해 싣는다(title-description-commands). */
 function playerResult(ctx: LookContext, target: LiveCharacter): CreatureResult {
   const { character, inventory } = target
   return {
@@ -238,7 +239,7 @@ function playerResult(ctx: LookContext, target: LiveCharacter): CreatureResult {
     name: character.name,
     mirror: false,
     male: character.gender === MALE_GENDER,
-    description: '',
+    description: emittedDescription(character),
     glow: playerGlow(character.alignment, F_ISSET(ctx.flags, PKNOWA)),
     wound: computePlayerWound(character.hpCurrent, resolveEffectiveHpMax(character, ctx.now)),
     angry: false,
