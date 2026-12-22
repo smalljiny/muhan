@@ -385,20 +385,21 @@ COMMIT_MSG
   Refs #401
   ```
 
-### [ ] Story 4: 플레이어 사망 통지의 몬스터 처치자 갈래
+### [x] Story 4: 플레이어 사망 통지의 몬스터 처치자 갈래
 
 - **Type**: tdd
 - **Goal**: `PlayerDeathTarget`이 몬스터 처치자 이름을 받아 전 서버 사망 공지에 `killer: { kind: 'creature', name }`을 싣게 한다(Goal 4, Q8, D12).
 - **Tasks**:
-  - [ ] T4.1 — Add creatureKillerName to PlayerDeathTarget and route it to sendDeathNotice
+  - [x] T4.1 — Add creatureKillerName to PlayerDeathTarget and route it to sendDeathNotice
     - `playerDeathNotice.ts`: `killerId?`(:44) 뒤 JSDoc 1 + `readonly creatureKillerName?: string`(몬스터 처치자 이름 — `killerId`가 없을 때만 읽는다). 43행 `killerId` JSDoc을 "PvP 처치자 — 있으면 처치자가 플레이어(수신자별 가림), 없고 `creatureKillerName`이 있으면 몬스터, 둘 다 없으면 자기 사망"으로 교체. 85·92행을 파일 안 헬퍼 `deathNoticeKiller(target): DeathNoticeKiller`(worldNotice.ts 타입 import) 호출로 교체. 파일 머리 주석(:12-19)에 "대화 주문 사망(몬스터 처치자)" 공유자를 **삽입**.
     - 새 테스트 `playerDeathNotice.creatureKiller.test.ts`: (a) `creatureKillerName`만 있으면 모든 라이브 접속자가 `chat:notice{died, killer:{kind:'creature', name}}`를 받는다(수신자별 가림 없음), (b) `killerId`와 함께 있으면 `player` 갈래가 이긴다, (c) 대련장(RSUVIV)이면 공지 없음, (d) 다섯 송신 순서(공지 → 부활 → 인벤 → 방 → stats)가 처치자 없음과 같다, (e) 넘긴 `firePlayerDeath` 클로저가 1회 불린다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] 기존 처치자 갈래 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/playerDeathNotice.test.ts packages/server/src/ws/playerDeathNotice.deathNotice.test.ts packages/server/src/ws/worldNotice.ts` exit 0이고 두 테스트 통과(G14)
-  - [ ] `grep -c "kind: 'creature'" packages/server/src/ws/playerDeathNotice.ts` 출력 1 이상
-  - [ ] P-A: `playerDeathNotice.ts` ≤3(43·85·92), 그 밖 삭제 0
-  - [ ] P-L(`playerDeathNotice.ts` +10 이하)·P-F·P-T·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] 기존 처치자 갈래 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/playerDeathNotice.test.ts packages/server/src/ws/playerDeathNotice.deathNotice.test.ts packages/server/src/ws/worldNotice.ts` exit 0이고 두 테스트 통과(G14)
+  - [x] `grep -c "kind: 'creature'" packages/server/src/ws/playerDeathNotice.ts` 출력 1 이상
+  - [x] P-A: `playerDeathNotice.ts` ≤3(43·85·92), 그 밖 삭제 0
+  - [x] P-L(`playerDeathNotice.ts` +10 이하)·P-F·P-T·P-X 통과
+- **Done**: 6781a72af37aec22349bac3ac3184ee60b3b214f
 - **Commit**: `feat(server): 플레이어 사망 통지가 몬스터 처치자 이름을 받게 한다`
   ```
   사망 통지 대상에 선택 필드로 몬스터 처치자 이름을 더해, 사람 처치자가
