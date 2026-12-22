@@ -247,22 +247,23 @@ grep -nE 'PROTOCOL_VERSION = [0-9]+' docs/specs/transport-protocol.md
   Refs #206
   ```
 
-### [ ] Story 4: 메모 쓰기 판정과 송출 정규화
+### [x] Story 4: 메모 쓰기 판정과 송출 정규화
 - **Type**: tdd
 - **Goal**: 원본 판정 순서 W3 → W4 → W7 → 포트 상한 → 삽입 → W10을 흐름 함수 `writeMemo`로, 저장값 송출 정규화를 `toMemoView`로 만든다(G1·G3, D2·D4·D5·D6·D10).
 - **Tasks**:
-  - [ ] T4.1 — Create memo/memoService.ts with writeMemo in the original order
+  - [x] T4.1 — Create memo/memoService.ts with writeMemo in the original order
     - `writeMemo(store, actor: {id, name}, input: {recipient, text}, now: Date)` → `{kind: 'rejected', message}` | `{kind: 'written'}`. 순서: `findActiveByName(recipient)` null → `MEMO_TEXT.noSuchUser` → `memoExceedsLimit(recipient, text)` → `tooLong` → `body = normalizeChatText(text)` 빈 문자열 → `emptyBody` → `countForRecipient(found._id) >= MEMO_INBOX_MAX` → `inboxFull` → `insertMemo({recipientId: found._id, senderId: actor.id, senderName: actor.name, sentAt: now, text: body})` → `written`.
     - 저장소 오류는 잡지 않고 그대로 던진다(핸들러가 처리). 받는 사람의 접속 여부를 보지 않는다(D8).
-  - [ ] T4.2 — Add toMemoView normalizing stored memos for the wire
+  - [x] T4.2 — Add toMemoView normalizing stored memos for the wire
     - `{sender: senderName을 64자 안으로(코드 포인트 단위), sentAt: sentAt.getTime(), text: truncateLegacyBytes(normalizeChatText(text), 80)}`. 정규화 뒤 빈 본문도 그대로 돌려준다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/memo/memoService.test.ts src/memo/memoService.property.test.ts` 통과. `memoService.test.ts`는 원본 줄 번호 대조 표 형식(W3 :102-107·W4 :110-114·W7 :129-133·W10 :147)이고 포함 케이스: 없는 사람 + 긴 본문 → "그런 사용자는 없습니다.", 있는 사람 + 공백 80바이트 본문 → "메모의 내용이 너무 깁니다."(W4가 W7보다 먼저), 있는 사람 + 공백만(짧게) → "무슨 말을 남기시려고요?", 19건이면 삽입·20건이면 "그 사람에게 남긴 메모가 너무 많습니다.", 자기 자신에게 남기기 성공, 거부 경로마다 `insertMemo` 0회·`countForRecipient`는 W7 통과 뒤에만 호출, 저장 본문이 정규화 값(앞뒤 공백·제어문자 정리), 저장소 reject가 그대로 전파, `toMemoView`가 금지 문자를 지우고 80바이트로 자르며 빈 결과도 돌려줌. property — 임의 입력에서 거부면 삽입 0회, 성공이면 저장 본문에 금지 문자 없음·`legacyByteWidth ≤ 80`·`normalizeChatText(body) === body`.
-  - [ ] `pnpm --filter server test`·`pnpm -r type-check`·`pnpm -r lint` 통과(P-S 적용).
-  - [ ] `added packages/server/src/memo/memoService.ts | grep -E '(sendToCharacter|liveRegistry)'` — 출력 0, exit 1(실시간 알림·접속 판정 없음).
-  - [ ] 이 Story는 기존 파일을 바꾸지 않는다: 커밋 직전 `git diff --name-only --diff-filter=M HEAD -- packages docs/specs` 출력 0.
-  - [ ] P-L: `memoService.ts` < 120.
-  - [ ] P-A `ALLOW_RE`·DR 검사, P-F 출력 0·exit 0, P-W 두 출력 일치·`console.` 추가 없음.
+  - [x] `pnpm --filter server exec vitest run src/memo/memoService.test.ts src/memo/memoService.property.test.ts` 통과. `memoService.test.ts`는 원본 줄 번호 대조 표 형식(W3 :102-107·W4 :110-114·W7 :129-133·W10 :147)이고 포함 케이스: 없는 사람 + 긴 본문 → "그런 사용자는 없습니다.", 있는 사람 + 공백 80바이트 본문 → "메모의 내용이 너무 깁니다."(W4가 W7보다 먼저), 있는 사람 + 공백만(짧게) → "무슨 말을 남기시려고요?", 19건이면 삽입·20건이면 "그 사람에게 남긴 메모가 너무 많습니다.", 자기 자신에게 남기기 성공, 거부 경로마다 `insertMemo` 0회·`countForRecipient`는 W7 통과 뒤에만 호출, 저장 본문이 정규화 값(앞뒤 공백·제어문자 정리), 저장소 reject가 그대로 전파, `toMemoView`가 금지 문자를 지우고 80바이트로 자르며 빈 결과도 돌려줌. property — 임의 입력에서 거부면 삽입 0회, 성공이면 저장 본문에 금지 문자 없음·`legacyByteWidth ≤ 80`·`normalizeChatText(body) === body`.
+  - [x] `pnpm --filter server test`·`pnpm -r type-check`·`pnpm -r lint` 통과(P-S 적용).
+  - [x] `added packages/server/src/memo/memoService.ts | grep -E '(sendToCharacter|liveRegistry)'` — 출력 0, exit 1(실시간 알림·접속 판정 없음).
+  - [x] 이 Story는 기존 파일을 바꾸지 않는다: 커밋 직전 `git diff --name-only --diff-filter=M HEAD -- packages docs/specs` 출력 0.
+  - [x] P-L: `memoService.ts` < 120.
+  - [x] P-A `ALLOW_RE`·DR 검사, P-F 출력 0·exit 0, P-W 두 출력 일치·`console.` 추가 없음.
+- **Done**: 875d6371911181d41bb310d7c6e5c44b2e5e49b5
 - **Commit**: `feat(server): 메모 쓰기 판정과 송출 정규화를 더한다`
   ```
   받는 사람 존재 → 길이(이름 + 공백 + 본문 80바이트) → 빈 본문 → 받는

@@ -9,6 +9,7 @@ import { assembleMerchantDeps } from './merchantDeps.js'
 import { assembleIncinerateDeps } from './incinerateDeps.js'
 import { assembleForgeDeps } from './forgeDeps.js'
 import { assembleRenameRememberDeps } from './renameRememberDeps.js'
+import { assembleMemoDeps } from './memoDeps.js'
 import { assembleTeachDeps } from './teachDeps.js'
 import { assembleSocialChatDeps } from './chatChannelDeps.js'
 import { noConnection, type ResolveConnection } from './chatSessionState.js'
@@ -47,6 +48,7 @@ export type CommandDepsWiring = Pick<
   | 'objectTemplates'
   | 'mailStore'
   | 'boardStore'
+  | 'memoStore'
 >
 
 /**
@@ -110,6 +112,7 @@ export function buildGameCommandDeps(
     incinerate: assembleIncinerateDeps(wiring.castDeps, wiring.itemDeps),
     forge: assembleForgeDeps(wiring.castDeps, wiring.itemDeps, wiring.objectTemplates),
     renameRemember: assembleRenameRememberDeps(wiring.itemDeps),
+    memo: assembleMemoDeps(wiring.castDeps, wiring.memoStore),
     info: assembleInfoDeps(
       wiring.castDeps,
       wiring.moveDeps.tryMoveDeps.currentHour,
