@@ -13,6 +13,7 @@ import { createCastDeps } from './castWiring.js'
 import { createFleeDeps } from './fleeWiring.js'
 import type { DeathSeams } from './assembleDeathSeams.js'
 import { createPvpAttackDeps } from './pvpWiring.js'
+import { createWeaponGrowth } from './weaponGrowth.js'
 
 /** 은신과 전투가 공유하는 부품 — wiring이 1회씩 만든 인스턴스를 두 조립에 같은 참조로 넘긴다(#3). */
 type SharedParts = Omit<HideWiringParts, 'mrand'> & RoomViewSources
@@ -40,7 +41,7 @@ interface CombatCommandDeps {
 }
 
 /**
- * 공격·시전·도망 의존성 조립. 새로 만드는 인스턴스는 없고 전부 받은 참조를 그대로 싣는다(#3).
+ * 공격·시전·도망 의존성 조립. 상태 없는 숙련 성장 확정 말고는 전부 받은 참조를 그대로 싣는다(#3).
  * `resolveCharacterName`은 world:room 생산자와, `sendToCharacter`·`sendToRoom`은 presence 방송기·라운드 통지기와,
  * `ledgers`는 사망 seam과 같은 참조여야 한다. `openerAwards`는 tick 수집기와 **다른** 오프너 인스턴스다.
  * 필드별 계약은 `AttackHandlerDeps` JSDoc이 단일 출처다.
@@ -81,6 +82,7 @@ export function assembleCombatCommands(shared: SharedParts, parts: CombatParts):
     sendToCharacter,
     releaseStealth: hide.releaseStealth,
     releaseInvisibility: hide.releaseInvisibility,
+    growWeaponProficiency: createWeaponGrowth(shared),
   }
   // PvP 사망 통지 의존 — 위 공격 의존과 기본 이동 묶음의 참조만 싣는다(pvp-gate-opening §3.7, D14).
   const attackDeps: AttackHandlerDeps = { ...base, pvp: createPvpAttackDeps(base, moveDeps) }

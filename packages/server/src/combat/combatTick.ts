@@ -283,6 +283,8 @@ export interface CombatTickDeps {
    * 않으므로 `profile` 조립은 연결 계층이 주입한다.
    */
   readonly autoFlee?: AutoFleeSeam
+  /** 반격 타격의 무기 숙련 성장 통지(옵셔널) — 틱 문맥에 그대로 싣는다. 던지지 않는 계약이다. */
+  readonly growWeaponProficiency?: ResolveContext['growWeaponProficiency']
 }
 
 /** 전투상태 → 선공 후보 shape(스펙 §3.3). id는 characterId, flags는 tick 시각 합성값이다. */
@@ -423,6 +425,7 @@ export function createCombatTick(deps: CombatTickDeps): OnCombatTick {
       fireCreatureDeath: deps.fireCreatureDeath,
       firePlayerDeath,
       ledger: deps.ledgers.for(creature.instanceId),
+      growWeaponProficiency: deps.growWeaponProficiency,
     }
 
     // MMAGIC 주문 분기 — 시전 성공('cast')이면 그 라운드 근접만 스킵한다(update.c:348).

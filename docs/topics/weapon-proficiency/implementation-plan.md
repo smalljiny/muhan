@@ -157,26 +157,27 @@ pnpm deps:check
   Refs #396
   ```
 
-### [ ] Story 2: 전투상태와 정보 화면이 숙련을 읽는다
+### [x] Story 2: 전투상태와 정보 화면이 숙련을 읽는다
 
 - **Type**: tdd
 - **Goal**: 명중·피해·치명타·떨어뜨림과 `정보`가 실제 숙련 %를 쓴다(G2·G4, 스펙 §3.3).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for assembled proficiency values
+  - [x] T2.1 — Write failing tests for assembled proficiency values
     - 새 `packages/server/src/combat/assemblePlayerCombatState.weaponProficiency.test.ts`: 무기 종류 0~4가 그 칸을 읽고 6·7·8은 궁 칸을 읽는다. 맨손은 `weapon`이 null이고 `bareHandProficiency`가 봉 %다. 필드 없는 검사(`weapon: 1`)가 도를 들면 20이고 THAC0가 `weapon` 없는 같은 문서보다 1 낮다. `buildStatContext`도 같은 값을 낸다.
     - 새 `packages/server/src/combat/resolveAttack.bareHand.test.ts`: 맨손 치명타·떨어뜨림 판정이 봉 숙련을 쓰고, 필드가 없으면 0과 같고, 맨손 피해식에는 숙련 항이 없다.
     - 새 `packages/server/src/ws/handlers/infoCommand.weaponProficiency.test.ts`: 다섯 칸이 각각 다른 값을 순서대로 보이고, 필드 없는 `weapon: 2` 검사는 둘째 칸만 20이다.
-  - [ ] T2.2 — Assemble proficiency into the combat state and stat context
+  - [x] T2.2 — Assemble proficiency into the combat state and stat context
     - `WeaponDamage`에 선택 `proficiencyIndex`, `PlayerCombatState`에 선택 `bareHandProficiency`. `UNPERSISTED_PROFICIENCY`를 지우고 divergence D2 주석을 고친다. `resolveAttack.ts`의 `modProfic` null 갈래가 `bareHandProficiency ?? 0`을 나눗수로 나눈다.
     - G2를 고친다.
-  - [ ] T2.3 — Show the real proficiency values in the info sheet
+  - [x] T2.3 — Show the real proficiency values in the info sheet
     - `infoSheetCommand.ts`의 다섯 칸에 `profic(class, 값[i])`를 싣는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/combat/assemblePlayerCombatState.weaponProficiency.test.ts src/combat/resolveAttack.bareHand.test.ts src/ws/handlers/infoCommand.weaponProficiency.test.ts` exit 0
-  - [ ] `grep -rn 'UNPERSISTED_PROFICIENCY' packages --include='*.ts' --exclude-dir=node_modules --exclude-dir=dist` 출력 0줄, exit 1
-  - [ ] 기존 0 단언 보존: `git diff --exit-code "$MB" -- "$S/combat/buildStatContext.test.ts" "$S/ws/handlers/infoCommand.sheet.test.ts" "$S/combat/resolveAttack.test.ts"` exit 0
-  - [ ] P-L·P-F·P-T(G1·G2만) 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/combat/assemblePlayerCombatState.weaponProficiency.test.ts src/combat/resolveAttack.bareHand.test.ts src/ws/handlers/infoCommand.weaponProficiency.test.ts` exit 0
+  - [x] `grep -rn 'UNPERSISTED_PROFICIENCY' packages --include='*.ts' --exclude-dir=node_modules --exclude-dir=dist` 출력 0줄, exit 1
+  - [x] 기존 0 단언 보존: `git diff --exit-code "$MB" -- "$S/combat/buildStatContext.test.ts" "$S/ws/handlers/infoCommand.sheet.test.ts" "$S/combat/resolveAttack.test.ts"` exit 0
+  - [x] P-L·P-F·P-T(G1·G2만) 통과
+- **Done**: a94c75f730144447901c7dd8d10345441b251019
 - **Commit**: `feat(server): 전투와 정보 화면이 무기 숙련을 읽는다`
   ```
   늘 0이던 숙련 자리에 캐릭터의 값을 직업별로 환산해 싣는다. 맨손은 원본처럼

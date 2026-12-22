@@ -3,6 +3,7 @@ import type { CombatRng } from './dice.js'
 import { combatantHp, applyCombatantDamage, type Combatant } from './combatant.js'
 import type { PlayerCombatState } from './playerState.js'
 import type { DamageLedger } from './enmity.js'
+import type { WeaponIndex } from './weaponProficiency.js'
 import { accumulateDamage } from './enmity.js'
 import { playerBaseDamage, monsterDamage, hitThreshold, applyPaladinAlignment } from './attackStats.js'
 import { resolveSpecialAttack, type SpecialAttackResult } from './specialAttack.js'
@@ -15,6 +16,7 @@ import {
   INVINCIBLE,
   DM,
 } from './constants.js'
+import { realmGrowthAmount } from '../magic/realmGrowth.js'
 import { F_ISSET, PUPDMG, OALCRT, OCURSE, MBEFUD } from '../world/hexFlags.js'
 
 /**
@@ -36,9 +38,10 @@ import { F_ISSET, PUPDMG, OALCRT, OCURSE, MBEFUD } from '../world/hexFlags.js'
  *   - 크리 굴림 `mrand(1,100)`은 오라클 `||` 좌변이라 항상 소비된다(OALCRT 자동크리에도). 불발 굴림은
  *     크리 미발동 & 무기 착용 시에만 소비한다.
  *   - 의도적 미이식: 크리 시 무기 파괴 굴림 `mrand(1,100)<3`(command5.c:290)·불발 시 compute_thaco
- *     재계산·숙련 XP 적립은 범위 밖. `if(crt->class>=DM)n=0`(command5.c:264)은 사람 대상만 이식, 몬스터
+ *     재계산은 범위 밖. `if(crt->class>=DM)n=0`(command5.c:264)은 사람 대상만 이식, 몬스터
  *     대상은 미이식(PvE 1종 영향).
  *     무기 아이템 이동(낙하·마모 shotscur)은 플래그로만 드러낸다.
+ *   - 무기 숙련 성장은 양만 계산해 `ctx.growWeaponProficiency`로 알린다. 문서 반영은 연결 계층이 한다.
  */
 
 /** 사망 seam은 (dead, room, now)를 인자로 받는다(사전 바인딩 금지). Story 9가 deps만 바인딩한다. */
@@ -49,6 +52,8 @@ export interface ResolveContext {
   readonly fireCreatureDeath: (dead: CreatureInstance, room: RoomNode, now: number) => void
   readonly firePlayerDeath: (dead: PlayerCombatState, room: RoomNode, now: number) => void
   readonly ledger: DamageLedger
+  /** 몬스터를 무기로 맞힌 타격마다 성장량(1 이상)을 알린다. 사망 seam보다 먼저 부른다(command5.c:329-338). */
+  readonly growWeaponProficiency?: (characterId: string, index: WeaponIndex, amount: number) => void
 }
 
 /**
@@ -231,7 +236,26 @@ export function rollHit(attacker: Combatant, defender: Combatant, rng: CombatRng
 }
 
 /**
- * 단일 타격 처리 — 명중 판정 → 피해 산출 → 내구도 → in-place 차감 → ledger 누적. 사망은 상위 루프가
+ * 든 무기의 숙련 성장을 알린다(command5.c:329-338). 사람 대상·맨손·떨어뜨린 타격은 오르지 않는다.
+ * 식은 마법 영역 성장과 같다. `m`은 남은 체력으로 자른 피해다.
+ */
+function notifyWeaponGrowth(
+  attacker: Combatant,
+  defender: Combatant,
+  m: number,
+  weaponDropped: boolean,
+  ctx: ResolveContext,
+): void {
+  if (attacker.kind !== 'player' || defender.kind !== 'creature' || weaponDropped) return
+  const index = attacker.state.weapon?.proficiencyIndex
+  if (index === undefined) return
+  const { experience, hpmax } = defender.instance
+  const amount = realmGrowthAmount(m, experience ?? 0, hpmax)
+  if (amount > 0) ctx.growWeaponProficiency?.(attacker.state.characterId, index, amount)
+}
+
+/**
+ * 단일 타격 처리 — 명중 판정 → 피해 산출 → 내구도 → in-place 차감 → ledger 누적 → 숙련 성장 통지. 사망은 상위 루프가
  * HP 읽기로 감지한다(내구도 굴림은 사망 판정보다 먼저, command5.c:308<341).
  */
 function performStrike(attacker: Combatant, defender: Combatant, ctx: ResolveContext): AttackDescriptor {
@@ -253,6 +277,7 @@ function performStrike(attacker: Combatant, defender: Combatant, ctx: ResolveCon
 
   // ledger 누적 — defender가 몬스터(비플레이어)일 때만(command5.c:322).
   if (defender.kind === 'creature') accumulateDamage(ctx.ledger, attackerId(attacker), m)
+  notifyWeaponGrowth(attacker, defender, m, strike.weaponDropped, ctx)
 
   return {
     hit: true,
