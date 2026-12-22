@@ -112,6 +112,7 @@ const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'family:result',
   'family:listing',
   'marriage:result',
+  'quest:completed',
   'board:listing',
   'board:composing',
   'board:posted',

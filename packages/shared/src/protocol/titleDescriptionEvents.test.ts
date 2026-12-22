@@ -88,6 +88,7 @@ describe('info:result 선택 키 title', () => {
     realmProficiency: [0, 0, 0, 0],
     spells: [],
     effects: [],
+    questProgress: 0,
   }
 
   it.each([

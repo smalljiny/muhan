@@ -458,6 +458,7 @@ export { familyComposingEventSchema, familyResultEventSchema } from './familyEve
 export { familyNoticeEventSchema, familyListingEventSchema } from './familyEvents.js'
 export type { FamilyJoinEntry, FamilyResult } from './familyEvents.js'
 export type { FamilyNotice, FamilyListingView } from './familyEvents.js'
+export { QUEST_EVENT_SCHEMAS, QUEST_TEXT, questCompletedEventSchema } from './questEvents.js'
 export {
   BOARD_TITLE_MAX_BYTES,
   BOARD_LINE_MAX_BYTES,

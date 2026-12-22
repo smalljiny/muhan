@@ -225,31 +225,32 @@ F=docs/specs/transport-protocol.md
 
 ## Story List
 
-### [ ] Story 1: 완료 기록 필드와 경험치 표, 순수 규칙
+### [x] Story 1: 완료 기록 필드와 경험치 표, 순수 규칙
 
 - **Type**: tdd
 - **Goal**: 완료한 임무 번호를 캐릭터 문서에 저장할 수 있게 하고, 완료·진행 판정을 순수 함수로 만든다(G1, G3의 계산, 스펙 §3.2, D1·D4·D9).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the quest table and pure rules
+  - [x] T1.1 — Write failing tests for the quest table and pure rules
     - 새 `packages/server/src/quest/questExp.test.ts`: 길이 128, 1~20번은 `global.c:110-127`의 값(120, 500, 1000, 1000, 5000, 8000, 10000, 20000, 50000, 80000, 100000, 200000, 500000, 800000, 2500, 2500, 2500, 5, 5, 5)을 테스트에 따로 적어 대조, 21~128번은 125.
     - 새 `quests.test.ts`: 정렬과 중복 없음, 영역 네 칸의 `floor(경험치/9)`, 입력 불변, 이미 완료면 던짐, 127·128·129번 경계, 진행 수의 중간 빈칸(`[1,2,4]` → 2, `[2]` → 0, 키 없음 → 0, 1~128 전부 → 128).
     - 새 `quests.property.test.ts`: 임의 순서로 완료해도 경험치 합이 번호 집합의 합과 같고, 기록은 오름차순이며 중복이 없다.
     - 새 `quests.realData.test.ts`: `data/world/objects.json`에서 `questnum > 0`인 템플릿이 스펙 §1.1.3의 12개와 정확히 같다(11번은 606·607, 9번 없음).
-  - [ ] T1.2 — Add the quest experience table and pure functions
+  - [x] T1.2 — Add the quest experience table and pure functions
     - 새 `questExp.ts`: 0번 칸이 1번 임무인 `readonly number[]`와 원본 줄 주석.
     - 새 `quests.ts`: `isQuestCompleted(character, questnum)`, `completeQuest(character, questnum): { character, experience }`, `questProgress(character)`. 숙련 제수 9와 상한 128은 이름 있는 상수로 둔다.
-  - [ ] T1.3 — Add completedQuests to the character schema and snapshot copy
+  - [x] T1.3 — Add completedQuests to the character schema and snapshot copy
     - `character.ts` `spouseName` 뒤에 `completedQuests: z.array(z.int().min(1).max(128)).max(128).optional()`. backfill과 `schemaVersion`은 바꾸지 않는다.
     - `markCharacterDirty.ts` `snapshotCharacter`의 `aliases` 복사(:205-206) 뒤에 같은 방식으로 배열을 복사하고, 머리 주석 목록에 이름을 더한다.
     - G1을 고친다. 새 `packages/server/src/world/markCharacterDirty.quests.test.ts`: 스냅샷 배열이 라이브 배열과 다른 참조이고 값이 같으며, 키가 없으면 스냅샷에도 없다.
     - 새 `packages/shared/src/schema/character.quests.test.ts`: 키 없음·빈 배열·1·128 통과, 0·129·소수·129개 거부, 순서가 어긋난 배열 통과(D1).
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/quest src/world/markCharacterDirty.quests.test.ts src/world/markCharacterDirty.test.ts` exit 0
-  - [ ] `pnpm --filter shared exec vitest run src/schema/character.quests.test.ts` exit 0
-  - [ ] 스키마 버전 보존: `git diff --exit-code "$MB" -- packages/server/src/repo packages/server/src/ws/reconnectRevert.testutil.ts` exit 0
-  - [ ] `git diff --numstat "$MB" -- packages/shared/src/schema/character.ts`의 삭제 열이 0
-  - [ ] P-L·P-F·P-T(G1만) 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/quest src/world/markCharacterDirty.quests.test.ts src/world/markCharacterDirty.test.ts` exit 0
+  - [x] `pnpm --filter shared exec vitest run src/schema/character.quests.test.ts` exit 0
+  - [x] 스키마 버전 보존: `git diff --exit-code "$MB" -- packages/server/src/repo packages/server/src/ws/reconnectRevert.testutil.ts` exit 0
+  - [x] `git diff --numstat "$MB" -- packages/shared/src/schema/character.ts`의 삭제 열이 0
+  - [x] P-L·P-F·P-T(G1만) 통과
+- **Done**: ef860ce00f4b3252bb45beb5e45b5168cbf654ac
 - **Commit**: `feat(server): 임무 완료 기록 필드와 경험치 규칙을 더한다`
   ```
   캐릭터 문서에 선택 필드 completedQuests를 더하고, 원본 quest_exp 표와
