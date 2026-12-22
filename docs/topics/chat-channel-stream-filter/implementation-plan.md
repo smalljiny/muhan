@@ -245,40 +245,41 @@ git diff "$MB" -- packages/client/src | grep -E '^\+[^+]' | grep -E 'sessionStor
   Refs #62
   ```
 
-### [ ] Story 5: App에 채널 표시 필터 연결과 통합·e2e 검증
+### [x] Story 5: App에 채널 표시 필터 연결과 통합·e2e 검증
 - **Type**: tdd
 - **Goal**: `App.tsx`가 훅을 호출하고 `EventLog` 입력만 `filterEventStream`으로 거르며 `CombatLog`와 `EventLog` 사이에 `ChannelFilter`를 렌더한다. composer·전투 로그·오류 배너 입력은 그대로 둔다(G2·G3, D11).
 - **Tasks**:
-  - [ ] T5.0 — Record merge-base sha and measure B for App.tsx
+  - [x] T5.0 — Record merge-base sha and measure B for App.tsx
     - P6 권장 시점이면 먼저 develop을 병합한다. `git show "$MB":packages/client/src/App.tsx | wc -l` → B(확인값 270). 스펙 §3.7 행 번호를 다시 잰다.
-  - [ ] T5.1 — Write App.channelFilter.test.tsx integration cases with fake socket
+  - [x] T5.1 — Write App.channelFilter.test.tsx integration cases with fake socket
     - `makeFakeSocket`·`driveToEntered`(본인 `c1`)·`emit` 사용. 타인 화자는 `c2`.
     - 기본: 타인 `chat:said` broadcast·say, `chat:notice`, `chat:told`, `world:presence`가 이벤트 로그(`getByRole('list', { name: '이벤트 로그' })`)에 모두 보임.
     - `잡담` 해제 → 잡담 줄만 사라지고 나머지 줄·전투 로그 그대로 → 본인(`c1`) broadcast emit → 보임(D5) → 다시 체크 → 숨긴 줄이 seq 순 원래 자리로 돌아옴.
     - 해제 상태가 `localStorage`의 `muhan:eventLog:hiddenChannels:v1`에 기록되고, 언마운트 뒤 새 소켓으로 다시 렌더하면 해제가 복원됨. 저장 값이 깨져 있으면(`"{"`) 모두 켬.
     - `공지` 해제 상태에서 `mail:composing`이 와도 composer가 열림(`CommandInput` placeholder가 composer 프롬프트로 바뀜).
-  - [ ] T5.2 — Write e2e/channelFilter.spec.ts for real-browser persistence
+  - [x] T5.2 — Write e2e/channelFilter.spec.ts for real-browser persistence
     - `session.ts`의 `loginWithDevCookie`·`enterAsSeedCharacter` 사용, 고정 sleep 없이 web-first assertion.
     - (1) 진입 → `채널 표시` 묶음과 체크박스 8개 모두 체크 (2) `말` 해제 → `말 입력`으로 고유 문자열 발화 → 본인 `[말]` 줄이 이벤트 로그에 보임, `system:hello` 줄도 그대로 (3) 새로고침 → 재진입 → `말` 해제 복원 (4) `말` 다시 체크 → 새로고침 뒤에도 체크.
-  - [ ] T5.3 — Run integration tests and confirm they fail before App wiring (RED)
-  - [ ] T5.4 — Wire useChannelFilter, filterEventStream and ChannelFilter into App.tsx (GREEN)
+  - [x] T5.3 — Run integration tests and confirm they fail before App wiring (RED)
+  - [x] T5.4 — Wire useChannelFilter, filterEventStream and ChannelFilter into App.tsx (GREEN)
     - 자리(스펙 §3.7): import `ChannelFilter`는 `./components/CastForm` 바로 뒤 1줄, `streamChannel`·`useChannelFilter`는 `StatsPanel` import 뒤 2줄. 훅은 `dismissError` 바로 뒤 주석 + 1줄. 필터는 `splitCombatEvents` `useMemo` 바로 뒤 주석 + 4줄(`useMemo(() => filterEventStream(otherEvents, channelFilter.hidden, snapshot.session.characterId), [...])`). 렌더는 `CombatLog`·`EventLog` 사이 주석 + `<ChannelFilter …/>` 1줄, `EventLog`의 `events`를 `visibleOtherEvents`로 바꾸는 1줄.
     - `useComposer`의 `events`(`snapshot.events`)·`CombatLog`(`combatEvents`)·`SessionErrorBanner`는 바꾸지 않는다. `EventLog.tsx`는 고치지 않는다.
-  - [ ] T5.5 — Run the full client suite, coverage gate and e2e
+  - [x] T5.5 — Run the full client suite, coverage gate and e2e
     - `docker compose up -d --build` → `pnpm --filter client e2e` → `docker compose down`.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/App.channelFilter.test.tsx` exit 0
-  - [ ] `pnpm --filter client test` exit 0(기존 `App.*.test.tsx`·`EventLog*.test.tsx` 수정 없이 통과, 커버리지 80% 임계 통과)
-  - [ ] `pnpm --filter client type-check` exit 0, `pnpm --filter client lint` exit 0, `pnpm --filter client build` exit 0
-  - [ ] compose 스택에서 `pnpm --filter client e2e` exit 0(새 `channelFilter.spec.ts`와 기존 세 스펙 `transport`·`attack`·`itemUse` 모두 통과)
-  - [ ] `wc -l < packages/client/src/App.tsx` 출력 ≤ B + 14(기본 284)
-  - [ ] `git diff --numstat "$MB" -- packages/client/src/App.tsx` 삭제 열 `1` 이하(바뀌는 기존 줄은 `EventLog` `events` prop 한 줄)
-  - [ ] `git diff "$MB" -- packages/client/src/App.tsx | grep -E '^\+[^+]' | grep -E 'events: snapshot\.events|combatEvents'` 출력 0, exit 1(composer·전투 로그 입력 줄을 새로 쓰지 않음)
-  - [ ] `git diff "$MB" -- packages/client/src/App.tsx | grep -E '^\+[^+]' | grep -cE 'visibleOtherEvents'` 출력 2 이상(정의와 `EventLog` prop)
-  - [ ] `App.channelFilter.test.tsx`·`e2e/channelFilter.spec.ts` 각각 < 400줄
-  - [ ] T5.3에서 실패(RED)를 확인한 기록이 Story 보고서에 있다
-  - [ ] P3 동결 검사 F 통과(`EventLog.tsx`·기존 `App.*.test.tsx`·e2e 헬퍼 포함)
-  - [ ] P4 추가 줄 검사 A 두 명령 모두 출력 0, exit 1
+  - [x] `pnpm --filter client exec vitest run src/App.channelFilter.test.tsx` exit 0
+  - [x] `pnpm --filter client test` exit 0(기존 `App.*.test.tsx`·`EventLog*.test.tsx` 수정 없이 통과, 커버리지 80% 임계 통과)
+  - [x] `pnpm --filter client type-check` exit 0, `pnpm --filter client lint` exit 0, `pnpm --filter client build` exit 0
+  - [x] compose 스택에서 `pnpm --filter client e2e` exit 0(새 `channelFilter.spec.ts`와 기존 세 스펙 `transport`·`attack`·`itemUse` 모두 통과)
+  - [x] `wc -l < packages/client/src/App.tsx` 출력 ≤ B + 14(기본 284)
+  - [x] `git diff --numstat "$MB" -- packages/client/src/App.tsx` 삭제 열 `1` 이하(바뀌는 기존 줄은 `EventLog` `events` prop 한 줄)
+  - [x] `git diff "$MB" -- packages/client/src/App.tsx | grep -E '^\+[^+]' | grep -E 'events: snapshot\.events|combatEvents'` 출력 0, exit 1(composer·전투 로그 입력 줄을 새로 쓰지 않음)
+  - [x] `git diff "$MB" -- packages/client/src/App.tsx | grep -E '^\+[^+]' | grep -cE 'visibleOtherEvents'` 출력 2 이상(정의와 `EventLog` prop)
+  - [x] `App.channelFilter.test.tsx`·`e2e/channelFilter.spec.ts` 각각 < 400줄
+  - [x] T5.3에서 실패(RED)를 확인한 기록이 Story 보고서에 있다
+  - [x] P3 동결 검사 F 통과(`EventLog.tsx`·기존 `App.*.test.tsx`·e2e 헬퍼 포함)
+  - [x] P4 추가 줄 검사 A 두 명령 모두 출력 0, exit 1
+- **Done**: 9143b80022da3d74334b87ed6eab34b0c3d01136
 - **Commit**: `feat(client): 이벤트 로그에 채널 표시 필터를 연결한다`
   ```
   App이 useChannelFilter 상태로 EventLog 입력만 filterEventStream으로 거르고,

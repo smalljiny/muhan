@@ -1,0 +1,122 @@
+# 소셜·채팅 UI (E13)
+
+> 에픽 #62 "E13: 웹 클라이언트 UI — 소셜·채팅"의 기준 문서다. 웹 클라이언트가 채팅·소셜 이벤트를 어떻게 보이고 다루는지를 정한다. 서버 동작과 와이어는 [`social-chat.md`](social-chat.md)·[`freechat-permission-seam.md`](freechat-permission-seam.md)·[`transport-protocol.md`](transport-protocol.md)가 담당한다.
+
+## 개요
+
+| 범위 | 상태 |
+|---|---|
+| 채널 스트림 필터 | 구현됨(아래 절) |
+| 입력 보조(채널·귓속말·감정표현) | 후속. 이 문서에 절을 더한다 |
+| 소셜 패널 | 후속. 이 문서에 절을 더한다 |
+
+## 채널 스트림 필터
+
+이벤트 로그 바로 위의 `채널 표시` 체크박스 8개로 보고 싶은 채팅 채널만 고른다. **클라이언트 표시 필터**다. 서버는 이벤트를 그대로 보내고, 숨긴 줄은 이벤트 버퍼에 남아 다시 켜면 원래 자리로 돌아온다. 와이어·서버·shared를 바꾸지 않으므로 `PROTOCOL_VERSION`과 무관하다.
+
+### 구성 요소
+
+모두 `packages/client/src/components/`에 있다.
+
+| 파일 | 역할 |
+|---|---|
+| `streamChannel.ts` | 채널 순서·라벨 표 `CHAT_STREAM_CHANNELS`(채널 id의 단일 출처, `ChatStreamChannel` 타입을 여기서 끌어낸다), 분류 `streamChannelOf(event)`·`streamChannelOfType(type)`, 본인 발화 판정 `isSelfAuthored`, 필터 `filterEventStream`. 순수 함수이고 `shared/protocol`·`wsClient.ts`는 타입만 import한다 |
+| `channelFilterStorage.ts` | 끈 채널 목록의 읽기 `loadHiddenChannels`·쓰기 `saveHiddenChannels`. 실패를 모두 삼킨다 |
+| `useChannelFilter.ts` | 상태 훅. 마운트할 때 저장소를 한 번 읽고, 토글마다 새 `ReadonlySet`을 만들어 저장한다. `{ hidden, toggle }`을 돌려주며 `toggle` 참조는 바뀌지 않는다 |
+| `ChannelFilter.tsx` | 체크박스 묶음 순수 컴포넌트(props `hidden`·`onToggle`) |
+
+### 채널 분류
+
+모든 `ServerEvent`는 채널 9개 중 하나에 든다. 표의 순서가 체크박스 순서다(방 → 개인 → 전역 → 서버).
+
+| id | 라벨 | 이벤트 |
+|---|---|---|
+| `say` | 말 | `chat:said{channel:'say'}` |
+| `pose` | 표현 | `chat:said{channel:'pose'}` |
+| `action` | 감정표현 | `chat:acted`(세 시점 모두) |
+| `yell` | 외침 | `chat:said{channel:'yell'}`, `chat:yellEchoed`(인접 방 전파) |
+| `tell` | 이야기 | `chat:tellSent`, `chat:told` |
+| `broadcast` | 잡담 | `chat:said{channel:'broadcast'}` |
+| `cheer` | 환호 | `chat:said{channel:'cheer'}` |
+| `notice` | 공지 | `chat:notice`(모든 kind) |
+| `game` | (체크박스 없음) | 그 밖의 모든 타입. 늘 보인다 |
+
+- 채팅 채널에는 사람이 보낸 채팅과 전 서버 공지만 넣는다. 듣기거부 목록·토글 결과(`chat:ignoreList`·`chat:ignoreChanged`)는 본인 명령의 결과이고, 편지 도착(`mail:waiting`)과 게시판 관찰(`board:observed`)은 게임 상태 통지라 `game`이다.
+- `chat:said`는 `channel` 값으로 가른다. 이 표는 채널 열거 전체를 키로 요구해, 열거가 늘면 소스가 컴파일되지 않는다.
+- 나머지 타입은 채팅 5타입만 적은 희소 표로 가르고, 표에 없으면 `game`이다.
+
+**새 이벤트 타입을 더할 때**: `streamChannel.test.ts`의 `EXPECTED`가 `chat:said`를 뺀 이벤트 타입 전체를 키로 요구하므로 `type-check`가 실패한다. 이 표에 행을 더한다. 게임 결과라면 `'<type>': 'game'` 한 줄이면 되고 소스는 고치지 않는다. 사람이 보낸 채팅이면 `streamChannel.ts`의 `CHAT_TYPE_CHANNEL`에도 넣는다.
+
+### 보이는 줄의 규칙
+
+`filterEventStream(events, hidden, selfCharacterId)`는 다음 중 하나에 드는 줄만 수신 순서대로 남긴다.
+
+1. `game` 채널의 줄
+2. 끄지 않은 채널의 줄
+3. 본인이 보낸 줄 — `chat:said`의 화자 id가 본인, `chat:tellSent`, `chat:acted`의 `actor` 시점
+
+본인이 보낸 줄을 남기는 까닭은 돌아온 줄이 유일한 송신 확인이기 때문이다. 대상 시점(`chat:acted`의 `target`, `chat:told`)은 남이 보낸 것이라 채널을 따른다. 화자가 가려진 줄(`speakerCharacterId`가 `null`)은 본인으로 보지 않는다.
+
+끈 채널이 없으면 입력 배열 참조를 그대로 돌려준다.
+
+숨긴 줄도 `WsClient`의 이벤트 버퍼(`EVENT_LOG_LIMIT` 200건, 전투·이벤트 로그 공용)를 차지한다. 상한에 밀려 버퍼에서 빠진 줄은 다시 켜도 돌아오지 않는다.
+
+### 저장
+
+- 저장소는 `localStorage`, 키는 `muhan:eventLog:hiddenChannels:v1`, 값은 끈 채널만 담은 `{"hidden":["broadcast","cheer"]}`이다. 끈 쪽을 저장하므로 나중에 더해진 채널은 켜진 채로 시작한다.
+- 저장 단위는 브라우저(origin)다. 캐릭터별로 나누지 않고, 열려 있는 다른 탭과 실시간으로 맞추지 않는다.
+- 키 없음·JSON 파싱 실패·형식 불일치·읽기 예외는 모두 "모두 켬"으로 시작한다. 알 수 없는 채널 이름은 그것만 버린다.
+- 쓰기 예외(용량·보안 정책)는 삼키고 화면 상태를 유지한다. `window.localStorage` 접근 자체가 막혀 있으면 메모리에서만 동작한다.
+
+### App 연결과 UI
+
+- `App.tsx`는 `splitCombatEvents`로 전투 로그 대상을 나눈 **뒤** 나머지에만 필터를 걸어 `EventLog`에 넘긴다. 전투 로그·`useComposer`·오류 배너는 거르지 않은 입력을 받는다. 그래서 채널을 꺼도 편지·게시판 쓰기 composer가 정상으로 열린다.
+- `ChannelFilter`는 진입 분기의 `CombatLog`와 `EventLog` 사이에 있다. `<fieldset>`·`<legend>채널 표시</legend>` 안에 `<label>`로 감싼 네이티브 체크박스를 둔다. 체크가 보임이다.
+- 연결 상태와 무관한 로컬 설정이라 미연결이어도 막지 않는다.
+
+### 서버 수신 거부와의 차이
+
+서버에는 원본에서 옮긴 수신 거부(`이야기듣기`·`잡담듣기`·`환호듣기`, [`character-flags.md`](character-flags.md)의 "수신 거부" 항목)가 따로 있다. 둘은 연결하지 않는다.
+
+| | 서버 수신 거부 | 채널 표시 필터 |
+|---|---|---|
+| 동작 | 받지 않는다 | 받되 숨긴다 |
+| 다시 켰을 때 | 그동안의 줄은 없다 | 버퍼에 남은 줄이 돌아온다 |
+| 상대에게 | 이야기 발신자에게 거부 문구가 간다 | 영향이 없다 |
+| 저장 | 캐릭터 | 브라우저 |
+| 대상 | 이야기·잡담·환호 | 채팅 채널 8개 |
+
+### 결정
+
+| 항목 | 결정 | 이유 |
+|---|---|---|
+| UI 형태 | 탭이나 토글 버튼이 아니라 체크박스 묶음 | 여러 채널을 함께 켜는 다중 선택이다. 네이티브 체크박스가 이름·키보드 조작을 그대로 준다 |
+| 말·표현·감정표현 | 셋을 따로 둔다 | [`glossary.md`](../glossary.md)가 표현과 감정표현을 구분하고, 감정표현은 정해진 문구가 반복돼 따로 끄고 싶을 수 있다 |
+| 기본 `game` | 새 타입은 표에 없어도 보인다 | 새 이벤트는 대부분 게임 결과이고, 분류 누락은 전수 테스트가 드러낸다 |
+| 전투 로그 분류와 분리 | `combatLogFilter.ts`와 표를 합치지 않는다 | 패널 배치와 채팅 채널은 다른 축이다 |
+| 이름 | 사용자에게는 `채널 표시` | 원본 `잡담듣기` 등과 겹치지 않게 "듣기"를 쓰지 않는다 |
+
+채널별 버퍼, 숨긴 줄 개수, 모두 켜기·끄기 버튼, 채널별 색, `game` 채널 세분은 두지 않는다.
+
+### 테스트
+
+경로는 `packages/client/` 기준이다.
+
+| 파일 | 보는 것 |
+|---|---|
+| `src/components/streamChannel.test.ts` | 이벤트 타입 전수 분류, 본인 발화 판정, 필터 |
+| `src/components/streamChannel.property.test.ts` | 부분 수열·보존·단조성 불변식 |
+| `src/components/channelFilterStorage.test.ts` | 저장 형식, 깨진 값, 저장소 예외 |
+| `src/components/useChannelFilter.test.tsx` | 복원, 토글 저장, 연속 토글, `localStorage` 접근 거부 |
+| `src/components/ChannelFilter.test.tsx` | 묶음 이름, 라벨, 클릭·Space |
+| `src/App.channelFilter.test.tsx` | 숨김·원래 자리 복귀, 전투 로그·composer 불변, 보존 |
+| `e2e/channelFilter.spec.ts` | 실브라우저에서 본인 발화 표시와 다시 로드한 뒤 복원 |
+
+전역 테스트 셋업(`src/test/setup.ts`)은 테스트마다 `localStorage`를 비운다.
+
+## 관련 문서
+
+- [`social-chat.md`](social-chat.md) — 감정표현과 전 서버 공지의 서버 동작·와이어
+- [`freechat-permission-seam.md`](freechat-permission-seam.md) — 방·전역 채널 전달
+- [`transport-shell.md`](transport-shell.md) — 클라이언트 모듈 목록, `EventLog`·`CombatLog`
+- [`mail.md`](mail.md)·[`bulletin-boards.md`](bulletin-boards.md) — composer를 여는 쓰기 허락 이벤트
