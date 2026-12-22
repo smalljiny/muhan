@@ -70,7 +70,7 @@ git diff --name-only --diff-filter=DR "$MB"                           # 기대: 
 | 파일 | 기대 삭제 | 사유 |
 |---|---|---|
 | `packages/shared/src/protocol/version.ts` | 1 | `PROTOCOL_VERSION` 값 줄 |
-| `packages/shared/src/protocol/version.test.ts` | 1 | 값 단언 줄(`:6`) |
+| `packages/shared/src/protocol/version.test.ts` | 2 | 테스트 이름 줄(`:5`)과 값 단언 줄(`:6`). 계획 정정(2026-12-22, hub 지시): 처음에는 단언 줄 1로 적었으나 이름에도 번호가 있어 2로 고쳤다. 이름 줄 수정은 Story 2 커밋에 싣는다 |
 | `packages/shared/src/protocol/index.test.ts` | 1 | 값 단언 줄(`:97`) |
 | `packages/client/src/components/describeMailEvent.ts` | 1 | `:24` `function` → `export function` |
 | `packages/server/src/ws/mailNoticeWiring.ts` | 3 (상한 6) | `:15` JSDoc 참조 보존 문장, `:19` 조기 반환 조건, `:53` 알림 호출. 3을 넘으면 넘는 줄마다 사유를 Story 보고서에 적고, 6을 넘으면 P-S로 멈춘다 |
@@ -113,7 +113,7 @@ git diff --exit-code "$MB" -- \
 - `<V>` = `git show origin/develop:packages/shared/src/protocol/version.ts`의 `PROTOCOL_VERSION` 값 + 1(계획 작성 시점 64 → **65**). S1에서 정하고, 완료 기준의 `<V>`는 그 숫자로 바꿔 실행한다.
 - 숫자는 `version.ts`(값·이력 주석)·`version.test.ts`·`index.test.ts`·`docs/specs/transport-protocol.md`에만 둔다. 새 테스트 파일·커밋 메시지에 번호를 쓰지 않는다.
 - `version.ts` 이력 주석은 기존 마지막 항목(64) 뒤, `*/` 앞에 ` *` 빈 줄 1 + 항목 2줄을 더한다: `<V> — offline-memo-notes: 메모 명령 memo:write와 이벤트 memo:written·memo:delivered. 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(<V-1>) + 1이며, 앞서면 develop + 1로 다시 매긴다(D12).`
-- **재번호**(P-D에서 develop의 값이 `<V>` 이상이 된 경우): 새 `<V>` = develop 값 + 1. ① `version.ts` 값과 이 토픽 이력 항목의 번호·"develop 값(…)"을 고치고, 이력 항목은 develop의 마지막 항목 뒤에 둔다. ② `version.test.ts`·`index.test.ts` 단언. ③ `transport-protocol.md` `:31` 값. ④ `transport-protocol.md` 상단 bump 행: develop이 가져온 "직전 bump" 행은 **맨 앞 단어 "직전"만 "그 전"으로** 바꾸고(나머지 글자 그대로), 이 토픽의 "직전 bump(<V-1> → <V>, 프로토콜 v<V>)" 행을 그 위에 새로 둔다. 기존 행을 덮어쓰지 않는다. S9 전이면 ③④는 S9에서 한다.
+- **재번호**(P-D에서 develop의 값이 `<V>` 이상이 된 경우): 새 `<V>` = develop 값 + 1. ① `version.ts` 값과 이 토픽 이력 항목의 번호·"develop 값(…)"을 고치고, 이력 항목은 develop의 마지막 항목 뒤에 둔다. ② `version.test.ts`의 테스트 이름과 단언, `index.test.ts` 단언. ③ `transport-protocol.md` `:31` 값. ④ `transport-protocol.md` 상단 bump 행: develop이 가져온 "직전 bump" 행은 **맨 앞 단어 "직전"만 "그 전"으로** 바꾸고(나머지 글자 그대로), 이 토픽의 "직전 bump(<V-1> → <V>, 프로토콜 v<V>)" 행을 그 위에 새로 둔다. 기존 행을 덮어쓰지 않는다. S9 전이면 ③④는 S9에서 한다.
 
 ### P-B bump 행 세 줄 검사 (S9 이후, 재번호 뒤마다)
 
@@ -140,38 +140,39 @@ grep -nE 'PROTOCOL_VERSION = [0-9]+' docs/specs/transport-protocol.md
 
 ## Story List
 
-### [ ] Story 1: 메모 와이어 계약·프로토콜 번호·클라이언트 이벤트 분류
+### [x] Story 1: 메모 와이어 계약·프로토콜 번호·클라이언트 이벤트 분류
 - **Type**: tdd
 - **Goal**: `memo:write`·`memo:written`·`memo:delivered` 스키마와 상한·원문 문구를 새 파일 두 개에 두고 union에 등록하며, `PROTOCOL_VERSION`을 `<V>`로 올리고, 클라이언트 전수 분류표 두 개에 새 이벤트를 분류한다(G4, D2·D5·D12·D13).
 - **Tasks**:
-  - [ ] T1.1 — Create protocol/memoCommands.ts with limits, MEMO_TEXT, schemas
+  - [x] T1.1 — Create protocol/memoCommands.ts with limits, MEMO_TEXT, schemas
     - 상수: `MEMO_LINE_MAX_BYTES = 80`, `MEMO_INBOX_MAX = 20`, `MEMO_READ_LIMIT = 40`, `MEMO_RECIPIENT_MAX = CHAT_TARGET_MAX`(64, `mailCommands.ts` 선례).
     - `MEMO_TEXT`(원문 문구 단일 출처, 항목마다 원본 줄 주석 — 원본은 `iconv -f euc-kr -t utf-8 -c legacy/muhan/src/command12.c`로 대조): `usage` "누구에게 어떤 메모를 남기시려고요?"(W1 :96-99), `noSuchUser` "그런 사용자는 없습니다."(W3 :102-107), `tooLong` "메모의 내용이 너무 깁니다."(W4 :110-114), `emptyBody` "무슨 말을 남기시려고요?"(W7 :129-133), `written` "메모를 남겼습니다."(W10 :147), `header` " 에 [{sender}] 님이 남기신 메모 : "(W8 :135-141, 끝 공백 포함), `bodyPrefix` ">>>>> "(W9 :142-145), 포트 문구 `inboxFull` "그 사람에게 남긴 메모가 너무 많습니다.", `busy` "메모를 남기고 있습니다. 잠시 후 다시 하세요.", `internal` "메모를 처리할 수 없습니다".
     - `memoRecipientSchema`(1~64자, `containsForbiddenNameChars`면 거부), `memoTextSchema`(문자열, `.max(80, {abort: true})` 뒤 `legacyByteWidth ≤ 80` refine, `containsForbiddenChatChars`면 거부, 빈 문자열 허용), `memoWriteCommandSchema = z.strictObject({type: z.literal('memo:write'), recipient, text, id?})`(`id`는 `mailCommands.ts`의 상관 키 정의와 같게).
     - `memoExceedsLimit(recipient, text)` — `legacyByteWidth(recipient) + 1 + legacyByteWidth(text) > MEMO_LINE_MAX_BYTES`.
-  - [ ] T1.2 — Create protocol/memoEvents.ts with view and two event schemas
+  - [x] T1.2 — Create protocol/memoEvents.ts with view and two event schemas
     - `memoViewSchema = z.strictObject({sender: 1~64자(금지 문자 검사 없음), sentAt: z.int().min(0), text: memoTextSchema})`, `memoWrittenEventSchema{type:'memo:written'}`, `memoDeliveredEventSchema{type:'memo:delivered', memos: z.array(memoViewSchema).min(1).max(MEMO_READ_LIMIT)}`. 상관 키 없음.
-  - [ ] T1.3 — Register memo variants in commands.ts, events.ts and index.ts
+  - [x] T1.3 — Register memo variants in commands.ts, events.ts and index.ts
     - `commands.ts`: import 1줄을 `:28` 뒤, union에 주석 1줄 + `memoWriteCommandSchema` 1줄을 `:570`(`itemRememberCommandSchema`) 뒤. 합계 +3.
     - `events.ts`: `import * as memoEvents from './memoEvents.js'`를 `:59` 뒤, union에 주석 1줄 + 두 스키마 2줄을 `:640` 뒤. 합계 +4.
     - `protocol/index.ts`: `:260`(renameRememberEvents export 끝) 뒤에 export 블록. +14줄 이하가 되도록 소비자가 쓰는 이름만 낸다(상수 넷·`MEMO_TEXT`·`memoTextSchema`·`memoWriteCommandSchema`·`memoExceedsLimit`·`memoViewSchema`·`type MemoView`).
-  - [ ] T1.4 — Bump PROTOCOL_VERSION to develop value plus one
+  - [x] T1.4 — Bump PROTOCOL_VERSION to develop value plus one
     - P-V대로 `<V>`를 정해 `version.ts`(값 + 이력 3줄)·`version.test.ts`·`index.test.ts`를 고친다.
-  - [ ] T1.5 — Classify memo events in combatLogFilter and errorLifetime tables
+  - [x] T1.5 — Classify memo events in combatLogFilter and errorLifetime tables
     - `combatLogFilter.ts` `:158` 뒤: 주석 1줄 + `'memo:written': false`·`'memo:delivered': false`. `errorLifetime.ts` `:86` 뒤: 주석 1줄 + `'memo:written': true`·`'memo:delivered': false`(`mail:waiting` 선례).
     - `combatLogFilter.test.ts`: `EXPECTED` `:126` 뒤 +3(주석 포함), `FIXTURES` `:571` 뒤 +9 이하(두 이벤트의 와이어 유효 픽스처). `errorLifetime.test.ts`: `CLEARING_TYPES` `:59` 뒤 `'memo:written'`, `NON_CLEARING_TYPES` `:165` 뒤 `'memo:delivered'`.
     - 조건부: 이 Story 시작 때 브랜치에 `packages/client/src/components/streamChannel.test.ts`가 있으면 P-D 4단계의 2행을 더한다.
-  - [ ] T1.6 — Add schema tests and a property test for the W4 truncation invariant
+  - [x] T1.6 — Add schema tests and a property test for the W4 truncation invariant
     - `memoCommands.test.ts`·`memoCommands.property.test.ts`·`memoEvents.test.ts`(스펙 §3.8 행 그대로). 새 테스트는 `PROTOCOL_VERSION`을 단언하지 않는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/memoCommands.test.ts src/protocol/memoCommands.property.test.ts src/protocol/memoEvents.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과. 포함 케이스: strict·여분 키 거부, `recipient` 0자 거부·1자·64자 통과·65자 거부, 이름 금지 문자 거부, `text` 빈 문자열·80바이트(한글 40자) 통과·81바이트 거부, 본문 금지 문자 거부·ZWJ 허용, `MEMO_TEXT` 각 값이 위 원문과 정확히 같음(끝 공백 포함), `memoExceedsLimit('철', <77바이트>)` 거짓·`memoExceedsLimit('철', <78바이트>)` 참; property — 비어 있지 않은 임의 이름과 임의 본문에서 `memoExceedsLimit(r, truncateLegacyBytes(t, 80)) === memoExceedsLimit(r, t)`; `memo:delivered` 0건·41건 거부, 1건·40건 통과, `sender` 금지 문자 허용·65자 거부, `text` 빈 문자열 허용; `PROTOCOL_VERSION === <V>`.
-  - [ ] `pnpm --filter client exec vitest run src/components/combatLogFilter.test.ts src/transport/errorLifetime.test.ts` 통과(조건부 파일이 있으면 `src/components/streamChannel.test.ts`도).
-  - [ ] `pnpm -r type-check`·`pnpm -r lint`·`pnpm -r test` 통과(P-S 적용).
-  - [ ] `added packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts | grep -E "'memo:"` — 출력 0, exit 1(variant 리터럴은 새 파일에만 있다).
-  - [ ] `added packages/shared/src/protocol/memoCommands.test.ts packages/shared/src/protocol/memoCommands.property.test.ts packages/shared/src/protocol/memoEvents.test.ts | grep -E 'PROTOCOL_VERSION'` — 출력 0, exit 1.
-  - [ ] P-L: `commands.ts` ≤ 758, `events.ts` ≤ 769, `protocol/index.ts` ≤ 402, `version.ts` = 84, `combatLogFilter.ts` ≤ 196, `errorLifetime.ts` ≤ 279, `combatLogFilter.test.ts` ≤ 657, `errorLifetime.test.ts` ≤ 245, `memoCommands.ts` < 100, `memoEvents.ts` < 60.
-  - [ ] P-A: `ALLOW_RE` 검사 출력 0·exit 1, DR 검사 출력 0, `git diff --numstat "$MB" -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts packages/shared/src/protocol/index.ts packages/client/src/components/combatLogFilter.ts packages/client/src/transport/errorLifetime.ts packages/client/src/components/combatLogFilter.test.ts packages/client/src/transport/errorLifetime.test.ts packages/client/src/components/streamChannel.test.ts | awk '$2 != 0'` 출력 0, `version.ts`·`version.test.ts`·`index.test.ts`의 삭제 열이 각각 1.
-  - [ ] P-F 출력 0·exit 0, P-W 두 출력 일치·`console.` 추가 없음.
+  - [x] `pnpm --filter shared exec vitest run src/protocol/memoCommands.test.ts src/protocol/memoCommands.property.test.ts src/protocol/memoEvents.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` 통과. 포함 케이스: strict·여분 키 거부, `recipient` 0자 거부·1자·64자 통과·65자 거부, 이름 금지 문자 거부, `text` 빈 문자열·80바이트(한글 40자) 통과·81바이트 거부, 본문 금지 문자 거부·ZWJ 허용, `MEMO_TEXT` 각 값이 위 원문과 정확히 같음(끝 공백 포함), `memoExceedsLimit('철', <77바이트>)` 거짓·`memoExceedsLimit('철', <78바이트>)` 참; property — 비어 있지 않은 임의 이름과 임의 본문에서 `memoExceedsLimit(r, truncateLegacyBytes(t, 80)) === memoExceedsLimit(r, t)`; `memo:delivered` 0건·41건 거부, 1건·40건 통과, `sender` 금지 문자 허용·65자 거부, `text` 빈 문자열 허용; `PROTOCOL_VERSION === <V>`.
+  - [x] `pnpm --filter client exec vitest run src/components/combatLogFilter.test.ts src/transport/errorLifetime.test.ts` 통과(조건부 파일이 있으면 `src/components/streamChannel.test.ts`도).
+  - [x] `pnpm -r type-check`·`pnpm -r lint`·`pnpm -r test` 통과(P-S 적용).
+  - [x] `added packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts | grep -E "'memo:"` — 출력 0, exit 1(variant 리터럴은 새 파일에만 있다).
+  - [x] `added packages/shared/src/protocol/memoCommands.test.ts packages/shared/src/protocol/memoCommands.property.test.ts packages/shared/src/protocol/memoEvents.test.ts | grep -E 'PROTOCOL_VERSION'` — 출력 0, exit 1.
+  - [x] P-L: `commands.ts` ≤ 758, `events.ts` ≤ 769, `protocol/index.ts` ≤ 402, `version.ts` = 84, `combatLogFilter.ts` ≤ 196, `errorLifetime.ts` ≤ 279, `combatLogFilter.test.ts` ≤ 657, `errorLifetime.test.ts` ≤ 245, `memoCommands.ts` < 100, `memoEvents.ts` < 60.
+  - [x] P-A: `ALLOW_RE` 검사 출력 0·exit 1, DR 검사 출력 0, `git diff --numstat "$MB" -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts packages/shared/src/protocol/index.ts packages/client/src/components/combatLogFilter.ts packages/client/src/transport/errorLifetime.ts packages/client/src/components/combatLogFilter.test.ts packages/client/src/transport/errorLifetime.test.ts packages/client/src/components/streamChannel.test.ts | awk '$2 != 0'` 출력 0, `version.ts`·`index.test.ts`의 삭제 열이 각각 1, `version.test.ts`의 삭제 열이 2(계획 정정 — Story 2 커밋부터. Story 1 커밋 시점에는 1).
+  - [x] P-F 출력 0·exit 0, P-W 두 출력 일치·`console.` 추가 없음.
+- **Done**: 2b64e74f9d45b424a2e46a57617f814859f2632a
 - **Commit**: `feat(shared): 메모 와이어 계약과 클라이언트 이벤트 분류를 더한다`
   ```
   memo:write 명령과 memo:written·memo:delivered 이벤트를 별도 파일에 두고
@@ -209,6 +210,8 @@ grep -nE 'PROTOCOL_VERSION = [0-9]+' docs/specs/transport-protocol.md
   머리줄과 ">>>>> " 본문줄로 그리고 이벤트 로그에서 줄바꿈을 보존한다.
   ctime 조립은 우편 표시의 함수를 내보내 함께 쓴다. 원본 노란색은 옮기지
   않는다.
+
+  프로토콜 버전 테스트의 이름을 단언 값과 맞춘다.
 
   Refs #346
   Refs #206
