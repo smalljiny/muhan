@@ -343,17 +343,17 @@ COMMIT_MSG
 
 ## Story List
 
-### [ ] Story 1: 패거리 원문 문구 표와 두 컬렉션 저장소
+### [x] Story 1: 패거리 원문 문구 표와 두 컬렉션 저장소
 
 - **Type**: tdd
 - **Goal**: 원문 문구 표 `FAMILY_TEXT`·상수·이름 스키마를 shared에 두고, `families`·`familyMembers` 경계 스키마·인덱스·읽기·조건부 쓰기를 가진 `FamilyRepository`를 만든다(G1 데이터, §3.1·§3.2, D2·D6·D7·D8).
 - **Tasks**:
-  - [ ] T1.1 — Create familyText.ts with FAMILY_TEXT, constants, and familyNameSchema
+  - [x] T1.1 — Create familyText.ts with FAMILY_TEXT, constants, and familyNameSchema
     - 새 `packages/shared/src/protocol/familyText.ts`(< 220줄): 상수 `FAMILY_ID_MIN = 1`·`FAMILY_ID_MAX = 15`·`FAMILY_NAME_MAX_BYTES = 14`·`FAMILY_DISSOLVED_BOSS = '*해체*'`·`FAMILY_SUBSIDY_UNIT = 10_000`·`FAMILY_LEAVE_FEE_MULTIPLIER = 2`·`FAMILY_SUBSIDY_UNITS_MAX = 10_000`. `familyNameSchema` = 1자 이상, `legacyByteWidth`(`shared/naming/legacyByteWidth.ts`) ≤ 14, 공백 없음, `containsForbiddenNameChars` 거부, `*해체*`와 같으면 거부.
     - `FAMILY_TEXT`: 스펙 §1.1.2~§1.1.6 표의 문구 전부 — J1~J9(`command11.c:505-580`), A1~A6(`:602-647`), L1~L7(`:680-724`), X1~X6(`command12.c:169-231`), W1~W5(`command11.c:788-843`), M1~M2(`command12.c:311-335`), F1(`command11.c:847-865`), WH `[중립]`(`command5.c:470-478`). 보간 문구는 `(n: string) => string`·`(gold: number) => string`. 원문 띄어쓰기·끝 공백(`가입 신청을 하였습니다. `, `패거리의 이름을 입력해 주십시요.  `)을 그대로 둔다. 포트 문구 `busy: '패거리 일을 보고 있습니다. 잠시 후 다시 하세요.'`(C1) 1개만 원문 밖이며 주석으로 표시한다. 항목마다 원본 줄 번호 주석.
     - `packages/shared/src/protocol/index.ts` :419 뒤에 문구 블록 export(`FAMILY_TEXT`·상수·`familyNameSchema`).
     - 새 테스트 `familyText.test.ts`: 키 집합 정확 일치(`Object.keys(FAMILY_TEXT).sort()`), 고정 문구 전부와 보간 문구(`'가람'`·`'사악파'`·`123456`)를 스펙 표와 문자 단위 대조(`it.each`, 행 이름에 `// command11.c:<줄>`), `familyNameSchema` 경계(한글 7자 = 14바이트 통과, 8자 거부, ASCII 14·15자, 공백·제어문자·`*해체*` 거부, 빈 문자열 거부).
-  - [ ] T1.2 — Create FamilyRepository with strict boundary schemas and indexes
+  - [x] T1.2 — Create FamilyRepository with strict boundary schemas and indexes
     - 새 `packages/server/src/repo/familyRepository.ts`(< 360줄): `voteRepository.ts` 선례. 컬렉션 `families`(`_id` int 1..15, `name`, `bossName`, `subsidyUnits` int 0..10000, `dissolved`, `createdAt`, `updatedAt` — `z.strictObject`)와 `familyMembers`(`_id` 캐릭터 id, `familyId` int 1..15, `status: 'member' | 'applicant'`, `since: Date` — strict). 읽은 문서는 경계 스키마로 parse한다(실패는 던진다).
     - `init()`: `families` `{ name: 1 }` unique, `familyMembers` `{ familyId: 1, since: 1 }`.
     - 읽기: `listFamilies()`(`_id` 오름차순), `getFamily(id)`, `findFamilyByName(name)`(완전 일치), `findMembership(characterId)`, `listMembershipsOf(familyId)`(`since` 오름차순, member·applicant 모두), `findMembershipsIn(familyId, characterIds)`(`$in`), `countMemberships(familyId)`(`{ members, applicants }`).
@@ -362,12 +362,13 @@ COMMIT_MSG
     - 새 테스트 `familyRepository.test.ts`(실 Mongo, `createMongoTestDb`, `beforeEach` 두 컬렉션 `deleteMany({})` — G18): 인덱스 둘 존재(`listIndexes`), 경계 parse(여분 키·범위 밖 `_id` 문서를 직접 넣으면 읽기가 던진다), 명부 순서(`since`), `$in` 조회, 이름 unique 위반.
     - 새 테스트 `familyRepository.writes.test.ts`(실 Mongo): 조건부 쓰기 여섯 각각 성공·실패 조건, **경쟁**: 같은 캐릭터 `insertApplicant` 두 개를 `Promise.all` → 정확히 하나 `true`, 같은 신청자 `promoteApplicant` 두 개 → 하나 `true`, `removeMember` 두 개 → 하나 `true`. `dissolveFamily`가 그 번호 행만 지운다, `upsertBossMembership`(신규·같은 패거리 applicant 승격·`since` 보존).
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] `git diff --name-only --diff-filter=A "$MB" -- packages/shared/src/protocol/familyText.ts packages/shared/src/protocol/familyText.test.ts packages/server/src/repo` 출력이 다섯 줄(`familyText.ts`·`familyText.test.ts`·`familyRepository.ts`·`familyRepository.test.ts`·`familyRepository.writes.test.ts`)
-  - [ ] 경쟁 검증: `grep -c 'Promise.all' packages/server/src/repo/familyRepository.writes.test.ts` 출력 3 이상이고 `pnpm --filter server exec vitest run src/repo/familyRepository.writes.test.ts` exit 0
-  - [ ] 캐릭터 문서 미변경 검증: `added packages/server/src/repo/familyRepository.ts | grep -E "collection\('characters'\)|'characters'"` exit 1, 출력 없음
-  - [ ] P-A: 이 Story 기존 파일(`packages/shared/src/protocol/index.ts`) 삭제 0
-  - [ ] P-L(`index.ts` 누적 +30 이하)·P-F·P-G(기존 테스트 변경 없음)·P-T·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] `git diff --name-only --diff-filter=A "$MB" -- packages/shared/src/protocol/familyText.ts packages/shared/src/protocol/familyText.test.ts packages/server/src/repo` 출력이 다섯 줄(`familyText.ts`·`familyText.test.ts`·`familyRepository.ts`·`familyRepository.test.ts`·`familyRepository.writes.test.ts`)
+  - [x] 경쟁 검증: `grep -c 'Promise.all' packages/server/src/repo/familyRepository.writes.test.ts` 출력 3 이상이고 `pnpm --filter server exec vitest run src/repo/familyRepository.writes.test.ts` exit 0
+  - [x] 캐릭터 문서 미변경 검증: `added packages/server/src/repo/familyRepository.ts | grep -E "collection\('characters'\)|'characters'"` exit 1, 출력 없음
+  - [x] P-A: 이 Story 기존 파일(`packages/shared/src/protocol/index.ts`) 삭제 0
+  - [x] P-L(`index.ts` 누적 +30 이하)·P-F·P-G(기존 테스트 변경 없음)·P-T·P-X 통과
+- **Done**: b5fb7653ebfd901da0f56d86639c4826c2e860c6
 - **Commit**: `feat(server): 패거리 원문 문구와 패거리·소속 문서 저장소를 더한다`
   ```
   원본 패거리 표와 명부 파일을 families·familyMembers 두 컬렉션으로 옮긴다.
