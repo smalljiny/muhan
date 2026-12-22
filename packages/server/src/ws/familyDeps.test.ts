@@ -35,7 +35,14 @@ describe('assembleFamilyDeps', () => {
     expect(deps?.store).toBe(bundle.familyStore)
     expect(deps?.resolveConnection).toBe(noConnection)
     expect(Object.keys(deps ?? {}).sort()).toEqual(
-      [...CAST_KEYS, 'markCharacterDirtyRelocating', 'resolveConnection', 'store', 'lane'].sort(),
+      [
+        ...CAST_KEYS,
+        'markCharacterDirtyRelocating',
+        'resolveConnection',
+        'store',
+        'lane',
+        'nowDate',
+      ].sort(),
     )
   })
 

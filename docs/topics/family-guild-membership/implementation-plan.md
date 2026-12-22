@@ -520,25 +520,25 @@ COMMIT_MSG
   Refs #37
   ```
 
-### [ ] Story 6: 패거리 묶음 조립·접속 소속 정리·조회 명령 연결
+### [x] Story 6: 패거리 묶음 조립·접속 소속 정리·조회 명령 연결
 
 - **Type**: tdd
 - **Goal**: 패거리 deps·등록 함수·접속 정리 래퍼를 만들고 부팅 → 묶음 → 명령 deps → 라우터로 연결한 뒤, 조회 명령 셋(패거리누구·패거리원·모든패거리)을 원본 순서로 처리한다(G2·G4, §3.3·§3.4·§3.5 who·members·list, D3·D5·D9·D15).
 - **Tasks**:
-  - [ ] T6.1 — Create assembleFamilyDeps with lane and registerFamilyHandlers
+  - [x] T6.1 — Create assembleFamilyDeps with lane and registerFamilyHandlers
     - 새 `packages/server/src/ws/familyDeps.ts`(< 110줄): `FamilyHandlerDeps` = 시전 deps의 `liveRegistry`·`sendToCharacter`·`now`·`resolveActorFlags`·`markCharacterDirty`·`logger` + 아이템 deps의 `markCharacterDirtyRelocating` + `store: FamilyStore` + `lane: BankLane`(키 = 패거리 번호 문자열, 모르면 `'0'`, `onTaskError`는 로그 1건). `assembleFamilyDeps(castDeps, itemDeps, store | undefined)` — 저장소가 없으면 `undefined`(`voteDeps.ts` 선례).
     - 새 `packages/server/src/ws/familyRegistration.ts`(< 80줄): `registerFamilyHandlers(registry, deps)`. 이 Story는 `family:who`·`family:members`·`family:list` 3행을 등록한다(Story 7·8이 행을 더한다). `CommandRegistry`는 `import type`.
     - 새 헬퍼 `packages/server/src/ws/handlers/family.testutil.ts`(< 250줄): 가짜 저장소(Story 2) + 라이브 레지스트리 + 송신 기록 + 레인 + 가시성 플래그 조립.
     - 새 테스트 `familyDeps.test.ts`: 필드 참조 동일(`toBe`), 키 집합 정확 일치, 저장소 없으면 `undefined`, 레인 작업 예외가 로그 1건·레인 계속.
-  - [ ] T6.2 — Implement who, members, and list handlers in familyInfo.ts
+  - [x] T6.2 — Implement who, members, and list handlers in familyInfo.ts
     - 새 `packages/server/src/ws/handlers/familyInfo.ts`(< 300줄): 스펙 §3.5 `family:who`·`family:members`·`family:list` 흐름. 핸들러는 `[]`를 동기로 돌려주고 레인 안에서 비동기로 처리한 결과를 `sendToCharacter`로 보낸다(투표·사용자정보 선례). 레인이 차면(`BankLaneFullError`) `ruleRejected(FAMILY_TEXT.busy, id)`(C1). 행위자 정리(§3.4)는 공용 함수 `reconcileActor(deps, characterId)`(같은 파일 또는 `familyActor.ts` < 120줄)로: 소속 행·문서를 읽어 `reconcileFamily` → `dropMembership`이면 `removeMember`/`cancelApplication` → 거울이 바뀌었으면 **같은 동기 구간에서** 라이브 재조회 후 `liveRegistry.register({ ...live, character: setFamily(character, id) })` + `markCharacterDirty`. 은신을 풀지 않는다.
     - W1 실명은 인자 유무와 무관하게 맨 먼저(`PBLIND`, `composeCharacterFlags`). W2는 대상 소속 행·문서만 읽고 대상 거울은 고치지 않는다. "대상 없음" → `FAMILY_TEXT` A3 문구, "소속·신청 없음" → W2 문구, 둘 다 `error{rule_rejected}`(스펙 §3.5 끝 절). W5는 라이브 레지스트리 중 연결 있는 사람(유예 중 끊긴 사람 제외 — 연결 리졸버로 판정)만, 같은 번호 소속 행을 `findMembershipsIn`(`$in`)으로 한 번에 읽는다. `family:list`는 자격 검사 없이 전체 문서(해체는 `boss: null`).
     - 새 테스트 `familyInfo.test.ts`: W1~W5·M1~M2·F1 행(핸들러 수준 — 송신 대상·이벤트·`id` 반향), W1이 인자 있는 경우에도 먼저, W2 가시성(DM 투명·감지 없는 투명 → 이용중 아님), W5 끊긴 사람 제외·투명·DM 투명 포함·본인 포함, M2 오프라인 포함·삭제 캐릭터 제외, 행위자 정리(해체된 소속 → 거울 끔 + dirty 1회 + 행 삭제, 운영자가 넣은 두목 행 → 거울 켬), 레인 가득 참 → busy 문구.
-  - [ ] T6.3 — Create withFamilyEntry reconciling membership after new placement
+  - [x] T6.3 — Create withFamilyEntry reconciling membership after new placement
     - 새 `packages/server/src/ws/familyEntryWiring.ts`(< 130줄): `withFamilyEntry(wiring)` — `familyStore`가 없으면 **같은 참조**를 돌려준다. 새 배치 판정은 `mailNoticeWiring.ts:52-75`와 같다(내부 `place` 호출 **전** 레지스트리에 없던 캐릭터만, rebind 제외, 캐릭터별 배치 세대 Map). 배치 뒤 비동기로 `reconcileActor`를 돌리고, 풀린 때 세대가 다르거나 레지스트리에 없으면 적용하지 않는다. 실패는 `safeLogError` 1건. `entry`의 `place` 밖 필드와 묶음 다른 필드는 같은 참조.
     - `worldNoticeWiring.ts`: import 1, :81·:85 교체(P-A 2) → `withMailNotice(withFamilyEntry({ … }))`.
     - 새 테스트 `familyEntryWiring.test.ts`: 저장소 없음 → 같은 참조, 새 배치만(rebind 제외), 세대 판정(조회 중 재배치 → 옛 결과 미적용), 해체·추방된 소속 → 거울 끔·dirty, 운영자가 넣은 두목 행 → 거울 켬, 조회 reject → 로그 1건·배치 흐름 정상, `withWorldNotices` 조립에서 입장 공지 순서 불변.
-  - [ ] T6.4 — Wire familyStore through boot, bundle, wiring, command deps, and router
+  - [x] T6.4 — Wire familyStore through boot, bundle, wiring, command deps, and router
     - `liveWorldWiringBundle.ts`: import type 1, `voteStore?`(:108) 뒤 JSDoc 1 + `readonly familyStore?: FamilyStore`. `liveWorldWiring.ts`: :163 뒤 JSDoc 1 + `readonly familyStore?: LiveWorldWiringBundle['familyStore']`, :572 뒤 `familyStore: bundle.familyStore,`.
     - `commandRegistryDeps.ts`: import 1(:30 뒤), Pick `| 'familyStore'`(:60 뒤), `group:` 블록(:158) 뒤 `family: assembleFamilyDeps(wiring.castDeps, wiring.itemDeps, wiring.familyStore),`. (`info` 인자는 Story 9.)
     - `router.ts`: import 2(:73 뒤 — `FamilyHandlerDeps` 타입, `registerFamilyHandlers`), 필드 :240 뒤 JSDoc 1 + `readonly family?: FamilyHandlerDeps`, 등록 :466 뒤 `if (deps?.family !== undefined) registerFamilyHandlers(registry, deps.family)`.
@@ -546,14 +546,15 @@ COMMIT_MSG
     - `mongoSocketHarness.testutil.ts`: import type 1, :133 뒤 `family?: { readonly store: FamilyStore },`, :173 뒤 `...(family === undefined ? {} : { familyStore: family.store }),`(C5).
     - 새 테스트 `router.family.test.ts`: 묶음 없으면 `family:*` 아홉 미등록(`unknown_type`), 있으면 이 Story의 셋 등록·같은 deps 참조, `buildGameCommandDeps` — 묶음에 저장소가 없으면 `family` 없음.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] 등록 검증: `grep -c 'registerFamilyHandlers(registry, deps.family)' packages/server/src/ws/router.ts` 출력 1, `grep -cE "'family:(who|members|list)'" packages/server/src/ws/familyRegistration.ts` 출력 3
-  - [ ] 래퍼 검증: `grep -c 'withMailNotice(withFamilyEntry({' packages/server/src/ws/worldNoticeWiring.ts` 출력 1
-  - [ ] 접속 공지 회귀 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/worldNoticeWiring.test.ts packages/server/src/ws/mailNoticeWiring.test.ts packages/server/src/ws/pluginLiveWorld.test.ts packages/server/src/ws/plugin.ts` exit 0이고 세 테스트 통과
-  - [ ] 부팅 연결 검증: `grep -cE 'families\.init\(\)|familyStore\.directory\.(start|stop)' packages/server/src/index.ts` 출력 3
-  - [ ] 동결 가드 검증: `git diff --exit-code "$MB" -- packages/server/src/world/markCharacterDirty.test.ts packages/server/src/ws/reconnectRevert.testutil.ts packages/server/src/character/personalityFlags.ts` exit 0
-  - [ ] P-A: `worldNoticeWiring.ts` 2(:81·:85), 그 밖 이 Story 기존 파일 삭제 0
-  - [ ] P-L(Story 6 행)·P-F·P-G(G19·G20)·P-T·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] 등록 검증: `grep -c 'registerFamilyHandlers(registry, deps.family)' packages/server/src/ws/router.ts` 출력 1, `grep -cE "'family:(who|members|list)'" packages/server/src/ws/familyRegistration.ts` 출력 3
+  - [x] 래퍼 검증: `grep -c 'withMailNotice(withFamilyEntry({' packages/server/src/ws/worldNoticeWiring.ts` 출력 1
+  - [x] 접속 공지 회귀 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/worldNoticeWiring.test.ts packages/server/src/ws/mailNoticeWiring.test.ts packages/server/src/ws/pluginLiveWorld.test.ts packages/server/src/ws/plugin.ts` exit 0이고 세 테스트 통과
+  - [x] 부팅 연결 검증: `grep -cE 'families\.init\(\)|familyStore\.directory\.(start|stop)' packages/server/src/index.ts` 출력 3
+  - [x] 동결 가드 검증: `git diff --exit-code "$MB" -- packages/server/src/world/markCharacterDirty.test.ts packages/server/src/ws/reconnectRevert.testutil.ts packages/server/src/character/personalityFlags.ts` exit 0
+  - [x] P-A: `worldNoticeWiring.ts` 2(:81·:85), 그 밖 이 Story 기존 파일 삭제 0
+  - [x] P-L(Story 6 행)·P-F·P-G(G19·G20)·P-T·P-X 통과
+- **Done**: b5242d7d6f4257a003f5ef58d2c2c132e33f5fb7
 - **Commit**: `feat(server): 패거리 명령 묶음과 접속 소속 정리, 조회 명령을 연결한다`
   ```
   패거리 저장소를 부팅 묶음부터 명령 레지스트리까지 연결하고 패거리

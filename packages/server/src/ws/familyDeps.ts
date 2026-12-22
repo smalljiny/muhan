@@ -27,6 +27,8 @@ export type FamilyHandlerDeps = FamilyCastDeps &
     readonly store: FamilyStore
     /** 패거리 번호별 직렬 레인. 키는 번호 문자열이고 소속이 없으면 `'0'`이다(D14). */
     readonly lane: BankLane
+    /** 신청·허가 시각 — `now`는 월드 틱이라 저장소에 쓰지 못한다(`boardDeps.ts` 선례). */
+    readonly nowDate: () => Date
   }
 
 /** 조립이 읽는 라이브 월드 묶음 필드. */
@@ -60,5 +62,6 @@ export function assembleFamilyDeps(
     resolveConnection,
     store: familyStore,
     lane,
+    nowDate: () => new Date(),
   }
 }

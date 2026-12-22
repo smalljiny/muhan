@@ -6,12 +6,12 @@ import {
   onlineFamilyPeople,
   type FamilyWhoInput,
 } from '../../family/familyRules.js'
-import { findWhoTarget, isFoundByWhois } from '../../info/whoList.js'
+import { isFoundByWhois } from '../../info/whoList.js'
 import { F_ISSET, PBLIND } from '../../world/hexFlags.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { ActorContext } from '../actorContext.js'
 import type { FamilyHandlerDeps } from '../familyDeps.js'
-import { readStanding, reconcileActor, type ReconciledActor } from './familyActor.js'
+import { findOnline, readStanding, reconcileActor, type ReconciledActor } from './familyActor.js'
 import { submitFamily, submitReconciled, type FamilyCommand } from './familyCommand.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
@@ -63,13 +63,10 @@ async function runWho(
   command: WhoCommand,
   actorId: string,
 ): Promise<ServerEvent | undefined> {
-  const { store, liveRegistry, resolveActorFlags } = deps
+  const { store, resolveActorFlags } = deps
   const flags = resolveActorFlags(actorId)
   const { target: asked } = command
-  const target =
-    asked === undefined
-      ? undefined
-      : findWhoTarget(liveRegistry.list(), asked, (entry) => entry.character.name)
+  const target = asked === undefined ? undefined : findOnline(deps, asked)
   const subject = await readWhoSubject(deps, actorId, flags, asked, target)
   if (subject === undefined) return undefined
 

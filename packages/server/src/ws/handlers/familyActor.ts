@@ -6,6 +6,7 @@ import {
   type FamilyStanding,
 } from '../../family/familyReconcile.js'
 import type { FamilyStore } from '../../family/familyStore.js'
+import { findWhoTarget } from '../../info/whoList.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { FamilyHandlerDeps } from '../familyDeps.js'
@@ -33,6 +34,13 @@ export function commitCharacter(
   mark(character._id, character)
   return updated
 }
+
+/** 접속 중인 사람을 이름으로 찾는다(원본 `find_who`). 끊긴 사람도 찾고 가시성은 보지 않는다. */
+export const findOnline = (
+  { liveRegistry }: Pick<FamilyHandlerDeps, 'liveRegistry'>,
+  name: string,
+): LiveCharacter | undefined =>
+  findWhoTarget(liveRegistry.list(), name, ({ character }) => character.name)
 
 /** 라이브 캐릭터의 패거리 거울만 바꾼다. 이미 같으면 받은 엔트리를 그대로 돌려준다. */
 export function applyMirror(

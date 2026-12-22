@@ -1,8 +1,9 @@
 import { FAMILY_TEXT, type ClientCommand, type ServerEvent } from 'shared'
 import { BankLaneFullError } from '../../bank/bankLane.js'
 import type { FamilyHandlerDeps } from '../familyDeps.js'
-import { safeLogError } from '../isolate.js'
+import { isolateCall, safeLogError } from '../isolate.js'
 import { makeErrorEvent } from '../serverEvent.js'
+import { broadcastWorldNotice } from '../worldNotice.js'
 import { mirrorId, reconcileActor, type ReconciledActor } from './familyActor.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
@@ -21,6 +22,29 @@ const INTERNAL_MESSAGE = '패거리 일을 처리할 수 없습니다'
 
 function internalError(command: FamilyCommand): ServerEvent {
   return makeErrorEvent('internal', INTERNAL_MESSAGE, command.id)
+}
+
+/** 상태를 바꾼 뒤의 송신 — 하나가 던져도 다음 송신을 잇는다. */
+export function sendIsolated(
+  deps: FamilyHandlerDeps,
+  characterId: string,
+  event: ServerEvent,
+): void {
+  isolateCall(safeLogError(deps.logger), { characterId }, '패거리 결과 송신 실패', () =>
+    deps.sendToCharacter(characterId, event),
+  )
+}
+
+/** 가입·탈퇴를 전 서버에 알린다(원본 `broadcast_all`). 본인과 잡담듣기 거부자도 받는다. */
+export function announceFamily(
+  { liveRegistry, sendToCharacter, logger }: FamilyHandlerDeps,
+  notice: Extract<ServerEvent, { type: 'chat:notice' }>['notice'],
+): void {
+  broadcastWorldNotice(
+    { liveRegistry, sendToCharacter, logError: safeLogError(logger) },
+    () => ({ type: 'chat:notice', notice }),
+    { refuseNoBroadcast: false },
+  )
 }
 
 async function runFamilyFlow(
