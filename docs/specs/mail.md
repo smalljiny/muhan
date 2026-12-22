@@ -22,6 +22,7 @@
 | shared | `protocol/mailCommands.ts`·`protocol/mailEvents.ts` | 상한 상수, 원문 문구 표 `MAIL_TEXT`, 줄·받는 사람 스키마, 명령 4종, 이벤트 5종 |
 | shared | `protocol/chatText.ts` | `stripForbiddenChatChars` — 앞뒤 공백을 보존하고 금지 문자만 지운다 |
 | server repo | `repo/mailRepository.ts` | 편지 문서 경계 스키마, `init`·`insertLetter`·`listForRecipient`·`hasLetters`·`countForRecipient`·`deleteAllForRecipient` |
+| server repo | `repo/mailRepository.ts` | `latestSentAt` — 받는 사람 앞 가장 최근 편지의 보낸 시각. 우편 명령이 아니라 사용자정보가 쓴다([`user-finger.md`](user-finger.md)) |
 | server repo | `repo/characterRepository.ts` | `findActiveByName` |
 | server domain | `mail/mailStore.ts` | `MailStore` 계약과 `createMailStore(mails, characters)` — 우편 저장소와 이름 조회를 한 묶음으로 둔다 |
 | server domain | `mail/mailGates.ts` | 순수 동기 게이트(우체국·받는 사람 인자) |

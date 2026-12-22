@@ -27,6 +27,7 @@
 | `chg_name` (명명) — 아홉 동사 밖, #346 | `global.c:384` | `command8.c:1021-1103` | 2+ (원문 재해석) | 인자 2개 미만은 로컬 거부 "어떤 물건을 무슨 이름으로 바꾸고 싶으세요? <물건> [#] <이름> 명명". 원문 줄의 둘째 단어 숫자를 서수로 읽고(1~99 밖은 "그런 물건은 없어요.") 나머지를 이름 금지 문자 제거·79바이트 절단해 `item:rename{target, ordinal?, name}`(공백만 남으면 빈 이름, 빈 이름도 송신, 기준은 [`growth-personal-commands.md`](growth-personal-commands.md)) |
 | `moon_set` (기억) — 아홉 동사 밖, #346 | `global.c:436` | `command8.c:1105-1147` | 0 / 1+ (첫 인자만) | 인자 없음은 로컬 거부 "무엇에 이곳의 위치를 기억시키실껀가요? <물건> [#] <이름> 기억", 서수 1~99 밖은 "그런 물건은 없어요.", 그 밖은 `item:remember{target, ordinal?}`(기준은 [`growth-personal-commands.md`](growth-personal-commands.md)) |
 | `memo` (메모) — 아홉 동사 밖, #346 | `global.c:437` | `command12.c:84-149` | 2+ (원문 재해석) | 인자 2개 미만은 로컬 거부 "누구에게 어떤 메모를 남기시려고요?", 이름 금지 문자를 지운 받는 사람이 비면 "그런 사용자는 없습니다.". 그 밖은 원문 줄의 첫 공백 뒤를 채팅 정규화·80바이트 절단해 `memo:write{recipient, text}`(빈 본문도 송신, 기준은 [`growth-personal-commands.md`](growth-personal-commands.md)) |
+| `pfinger` (사용자정보) — 아홉 동사 밖, #347 | `global.c:364` | `command11.c:394-468` | 0 / 1+ (첫 인자만) | 인자 없음도 `finger:lookup{name: ''}`(거부 문구는 서버), 이름 금지 문자를 지운 이름이 비거나 40자를 넘으면 로컬 거부 "그런 사용자는 없습니다.", 그 밖은 `finger:lookup{name}`(기준은 [`user-finger.md`](user-finger.md)) |
 | `attack` (공격·공·쳐·때려) | `global.c:285-288` | `command5.c:36-87` | 0 | reject `attackMissingTarget` |
 | | | | 1+ (첫 인자만) | 서수 1~99 → `combat:attack{target, ordinal?}`, 밖 → reject `attackNotFound` |
 | `cast` (주문) | `global.c:307` | `magic1.c:23-115` | 0 | reject `castMissingSpell` |
