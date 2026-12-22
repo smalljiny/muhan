@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { serverEventSchema, type ServerEvent } from 'shared/protocol'
 
 import type { LoggedEvent } from '../transport/wsClient'
+import { chatSaidParts, type ChatSaidEvent } from './chatSaidParts'
 import {
   CHAT_STREAM_CHANNELS,
   filterEventStream,
@@ -14,7 +15,6 @@ import {
 } from './streamChannel'
 
 type EventType = ServerEvent['type']
-type ChatSaid = Extract<ServerEvent, { type: 'chat:said' }>
 type ChatActed = Extract<ServerEvent, { type: 'chat:acted' }>
 
 // 새 타입을 더하면 이 표에 행을 더한다. 사람이 보낸 채팅이면 `streamChannel.ts` `CHAT_TYPE_CHANNEL`에도 넣는다.
@@ -157,7 +157,7 @@ const EXPECTED: Readonly<Record<Exclude<EventType, 'chat:said'>, StreamChannel>>
 }
 
 // chat:said는 channel 값으로 갈라지므로 갈래마다 따로 본다.
-const SAID_EXPECTED: Readonly<Record<ChatSaid['channel'], ChatStreamChannel>> = {
+const SAID_EXPECTED: Readonly<Record<ChatSaidEvent['channel'], ChatStreamChannel>> = {
   say: 'say',
   yell: 'yell',
   pose: 'pose',
@@ -166,12 +166,15 @@ const SAID_EXPECTED: Readonly<Record<ChatSaid['channel'], ChatStreamChannel>> = 
 }
 
 const ALL_TYPES = Object.keys(EXPECTED) as (keyof typeof EXPECTED)[]
-const SAID_CHANNELS = Object.keys(SAID_EXPECTED) as ChatSaid['channel'][]
+const SAID_CHANNELS = Object.keys(SAID_EXPECTED) as ChatSaidEvent['channel'][]
 
 const SELF_ID = 'c1'
 const OTHER_ID = 'c2'
 
-const said = (channel: ChatSaid['channel'], speakerCharacterId: string | null): ChatSaid => ({
+const said = (
+  channel: ChatSaidEvent['channel'],
+  speakerCharacterId: string | null,
+): ChatSaidEvent => ({
   type: 'chat:said',
   channel,
   speakerCharacterId,
@@ -240,6 +243,11 @@ describe('CHAT_STREAM_CHANNELS', () => {
       { id: 'cheer', label: '환호' },
       { id: 'notice', label: '공지' },
     ])
+  })
+
+  it.each(SAID_CHANNELS)('labels %s like its log line prefix', (channel) => {
+    const { label } = chatSaidParts(said(channel, OTHER_ID))
+    expect(CHAT_STREAM_CHANNELS).toContainEqual({ id: SAID_EXPECTED[channel], label })
   })
 
   it('has no duplicate ids', () => {

@@ -4,6 +4,7 @@ import { serverEventSchema, type ServerEvent } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
 
 import type { LoggedEvent } from '../transport/wsClient'
+import type { ChatSaidEvent } from './chatSaidParts'
 import {
   CHAT_STREAM_CHANNELS,
   filterEventStream,
@@ -19,17 +20,15 @@ const CHARACTERS = [
   { id: 'c3', name: '가람' },
 ] as const
 
-type ChatSaid = Extract<ServerEvent, { type: 'chat:said' }>
-
 // 키가 채널 열거 전체라 열거가 늘면 생성기에서 빠지지 않고 컴파일 오류가 난다.
-const SAID_CHANNEL_KEYS: Readonly<Record<ChatSaid['channel'], true>> = {
+const SAID_CHANNEL_KEYS: Readonly<Record<ChatSaidEvent['channel'], true>> = {
   say: true,
   yell: true,
   pose: true,
   broadcast: true,
   cheer: true,
 }
-const SAID_CHANNELS = Object.keys(SAID_CHANNEL_KEYS) as ChatSaid['channel'][]
+const SAID_CHANNELS = Object.keys(SAID_CHANNEL_KEYS) as ChatSaidEvent['channel'][]
 const PERSPECTIVES = ['actor', 'target', 'observer'] as const
 
 const character = fc.constantFrom(...CHARACTERS)

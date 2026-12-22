@@ -4,16 +4,19 @@ import type { ServerEvent } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
 
 import { App } from './App'
+import type { ChatSaidEvent } from './components/chatSaidParts'
 import { driveToEntered, emit, makeFakeSocket } from './test/appHarness.testutil'
 
-// App 채널 표시 필터 배선 테스트(chat-channel-stream-filter 스펙 §3.5·§3.9) — 체크박스가 이벤트 로그 입력만
+// App 채널 표시 필터 연결 테스트(chat-channel-stream-filter 스펙 §3.5·§3.9) — 체크박스가 이벤트 로그 입력만
 // 거르고 전투 로그·composer는 그대로인지, 끈 채널이 localStorage로 보존되는지 본다. 본인은 c1, 타인은 c2다.
 
 const STORAGE_KEY = 'muhan:eventLog:hiddenChannels:v1'
 
-type ChatSaid = Extract<ServerEvent, { type: 'chat:said' }>
-
-function said(channel: ChatSaid['channel'], text: string, speaker: 'c1' | 'c2' = 'c2'): ChatSaid {
+function said(
+  channel: ChatSaidEvent['channel'],
+  text: string,
+  speaker: 'c1' | 'c2' = 'c2',
+): ChatSaidEvent {
   const speakerName = speaker === 'c1' ? '용사' : '나래'
   return { type: 'chat:said', channel, speakerCharacterId: speaker, speakerName, text }
 }

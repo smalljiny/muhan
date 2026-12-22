@@ -3,10 +3,11 @@
 // - 채팅 채널은 사람이 보낸 채팅과 서버 공지뿐이다. 명령 결과·방 상태·전투 등 그 밖은 'game'이고 늘 보인다(D3).
 // - 타입 표는 희소 표 + 기본값 'game'이라 새 이벤트 타입이 이 파일을 건드리지 않는다. 분류 누락은
 //   streamChannel.test.ts의 EXPECTED가 컴파일 오류로 드러낸다(D10·D12).
-// - shared/protocol과 wsClient.ts는 타입만 import한다 — 클라 모듈 사이에 런타임 순환을 만들지 않는다.
+// - 다른 모듈에서는 타입만 import한다 — 클라 모듈 사이에 런타임 순환을 만들지 않는다.
 import type { ServerEvent } from 'shared/protocol'
 
 import type { LoggedEvent } from '../transport/wsClient'
+import type { ChatSaidEvent } from './chatSaidParts'
 
 /** 체크박스 순서·라벨 — 방 범위 → 개인 → 전역 → 서버 공지 순이다(D9). 채널 id의 단일 출처라 여기 없는 채널은 쓸 수 없다. */
 export const CHAT_STREAM_CHANNELS = [
@@ -26,11 +27,10 @@ export type ChatStreamChannel = (typeof CHAT_STREAM_CHANNELS)[number]['id']
 /** 이벤트 로그 줄의 채널. 'game'은 토글이 없고 늘 보인다. */
 export type StreamChannel = ChatStreamChannel | 'game'
 
-type ChatSaid = Extract<ServerEvent, { type: 'chat:said' }>
 type TypeOnlyEventType = Exclude<ServerEvent['type'], 'chat:said'>
 
 // 키가 chat:said 채널 열거 전체라 열거가 늘면(예: 패거리말) 컴파일 오류가 난다(D10).
-const SAID_CHANNEL: Readonly<Record<ChatSaid['channel'], ChatStreamChannel>> = {
+const SAID_CHANNEL: Readonly<Record<ChatSaidEvent['channel'], ChatStreamChannel>> = {
   say: 'say',
   yell: 'yell',
   pose: 'pose',

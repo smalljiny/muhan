@@ -20,7 +20,7 @@
 
 | 파일 | 역할 |
 |---|---|
-| `streamChannel.ts` | 채널 순서·라벨 표 `CHAT_STREAM_CHANNELS`(채널 id의 단일 출처, `ChatStreamChannel` 타입을 여기서 끌어낸다), 분류 `streamChannelOf(event)`·`streamChannelOfType(type)`, 본인 발화 판정 `isSelfAuthored`, 필터 `filterEventStream`. 순수 함수이고 `shared/protocol`·`wsClient.ts`는 타입만 import한다 |
+| `streamChannel.ts` | 채널 순서·라벨 표 `CHAT_STREAM_CHANNELS`(채널 id의 단일 출처, `ChatStreamChannel` 타입을 여기서 끌어낸다), 분류 `streamChannelOf(event)`·`streamChannelOfType(type)`, 본인 발화 판정 `isSelfAuthored`, 필터 `filterEventStream`. 순수 함수이고 다른 모듈에서는 타입만 import한다 |
 | `channelFilterStorage.ts` | 끈 채널 목록의 읽기 `loadHiddenChannels`·쓰기 `saveHiddenChannels`. 실패를 모두 삼킨다 |
 | `useChannelFilter.ts` | 상태 훅. 마운트할 때 저장소를 한 번 읽고, 토글마다 새 `ReadonlySet`을 만들어 저장한다. `{ hidden, toggle }`을 돌려주며 `toggle` 참조는 바뀌지 않는다 |
 | `ChannelFilter.tsx` | 체크박스 묶음 순수 컴포넌트(props `hidden`·`onToggle`) |
