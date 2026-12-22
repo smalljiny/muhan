@@ -101,37 +101,38 @@
   Refs #206
   ```
 
-### [ ] Story 2: 향상 와이어 명령·이벤트·공지 kind와 프로토콜 번호
+### [x] Story 2: 향상 와이어 명령·이벤트·공지 kind와 프로토콜 번호
 - **Type**: tdd
 - **Goal**: `progress:statUpgrade`·`progress:statUpgraded`·`chat:notice` kind `statUpgrade`와 문구 표 `STAT_UPGRADE_TEXT`를 공유 프로토콜에 더하고 `PROTOCOL_VERSION`을 67로 올린다(G1·G3 와이어, D8·D12).
 - **Tasks**:
-  - [ ] T2.1 — Write failing protocol tests for the new command, event, and notice kind
+  - [x] T2.1 — Write failing protocol tests for the new command, event, and notice kind
     - `packages/shared/src/protocol/statUpgradeCommands.test.ts`: target 일곱 단어 열거 + `unknown`, target 키 없음 통과, 열거 밖 값·여분 키 거부(strict), `STAT_UPGRADE_WORDS` 일곱 단어 → 열거 사상, `STAT_UPGRADE_TEXT` 원문(U1·U2(큰따옴표 포함)·U3·U4·U5·U7·U9·U10·U12·U14·U15)
     - `packages/shared/src/protocol/statUpgradeEvents.test.ts`: `{type:'progress:statUpgraded'}` 통과, 여분 키 거부
     - `packages/shared/src/protocol/chatNotice.statUpgrade.test.ts`: `{kind:'statUpgrade', name}` 통과·strict
-  - [ ] T2.2 — Create statUpgradeCommands.ts and statUpgradeEvents.ts
+  - [x] T2.2 — Create statUpgradeCommands.ts and statUpgradeEvents.ts
     - 스펙 §3.1·§3.3. 각 < 90줄·< 30줄
-  - [ ] T2.3 — Register the schemas in commands.ts, events.ts, and index.ts
+  - [x] T2.3 — Register the schemas in commands.ts, events.ts, and index.ts
     - 스펙 §3.8 자리(메모 항목 바로 뒤). `index.ts` 블록은 `memoEvents.js` 줄과 `chatText.js` 줄 **사이**, `chatText.js` 줄은 바꾸지 않는다
-  - [ ] T2.4 — Add the statUpgrade notice kind after prestige in chatEvents.ts
-  - [ ] T2.5 — Bump PROTOCOL_VERSION to 67 with a history paragraph
+  - [x] T2.4 — Add the statUpgrade notice kind after prestige in chatEvents.ts
+  - [x] T2.5 — Bump PROTOCOL_VERSION to 67 with a history paragraph
     - `version.ts` 이력 주석 67 문단 + 상수. `version.test.ts` 테스트 이름 `'현재 와이어 프로토콜 버전은 67이다'`와 단언 `toBe(67)` 2줄을 함께 바꾼다. `index.test.ts` :97 단언 1줄
-  - [ ] T2.6 — Add client classification rows required by the exhaustive tables
+  - [x] T2.6 — Add client classification rows required by the exhaustive tables
     - `packages/client/src/transport/errorLifetime.ts` `CLEARS_TRANSIENT_ERROR`: `'memo:delivered': false,` 뒤 주석 1 + `'progress:statUpgraded': true`
     - `packages/client/src/components/combatLogFilter.ts` `COMBAT_LOG_TYPES`: `'memo:delivered': false,` 뒤 주석 1 + `'progress:statUpgraded': false`
     - `packages/client/src/components/describeSocialEvent.ts` `describeNotice`: `case 'prestige'` 뒤 `case 'statUpgrade'` 2줄(문구 `### ${notice.name}님의 능력치가 향상이 되었습니다!`)
     - P-T의 클라이언트 전수 표 테스트 4곳(`errorLifetime.test.ts`·`combatLogFilter.test.ts` EXPECTED·FIXTURES·`streamChannel.test.ts`)에 1행씩
     - 새 `packages/client/src/components/describeSocialEvent.statUpgrade.test.ts`: 공지 문구가 `STAT_UPGRADE_TEXT.notice` 템플릿(이름 치환)과 같다
 - **Completion Criteria**:
-  - [ ] T2.1 새 테스트가 구현 전 실패, 후 통과: `pnpm --filter shared exec vitest run src/protocol/statUpgradeCommands.test.ts src/protocol/statUpgradeEvents.test.ts src/protocol/chatNotice.statUpgrade.test.ts` exit 0
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/version.test.ts src/protocol/index.test.ts` exit 0, `grep -n '67' packages/shared/src/protocol/version.test.ts`가 이름 줄과 단언 줄 2줄을 출력한다
-  - [ ] `pnpm --filter client exec vitest run src/transport/errorLifetime.test.ts src/components/combatLogFilter.test.ts src/components/streamChannel.test.ts src/components/describeSocialEvent.statUpgrade.test.ts` exit 0
-  - [ ] `pnpm type-check` 통과(`describeNotice` 전수 switch·Record 표 누락 없음)
-  - [ ] `pnpm --filter shared test`·`pnpm --filter client test`·`pnpm --filter server test` 통과, P-T 밖 기존 테스트 수정 0(P-X)
-  - [ ] 삭제 수: `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1, 그 밖에 이 Story가 바꾼 기존 파일 0(P-A)
-  - [ ] 줄 수: `commands.ts` ≤ B+3, `events.ts` ≤ B+3, `index.ts` ≤ B+16, `chatEvents.ts` ≤ B+5, `version.ts` ≤ B+4, `version.test.ts`·`index.test.ts` = B, `errorLifetime.ts`·`combatLogFilter.ts`·`describeSocialEvent.ts` ≤ B+2, `combatLogFilter.test.ts` ≤ B+3, `errorLifetime.test.ts`·`streamChannel.test.ts` ≤ B+1(P-L)
-  - [ ] `git diff "$MB" -- packages/shared/src/protocol/index.ts | grep -E '^-.*chatText'` 출력 0, exit 1(`chatText.js` 줄 불변)
-  - [ ] `streamChannel.ts`·`chatText.ts`·`payloads.ts` 포함 P-F 동결 diff 0, P-G 출력 0
+  - [x] T2.1 새 테스트가 구현 전 실패, 후 통과: `pnpm --filter shared exec vitest run src/protocol/statUpgradeCommands.test.ts src/protocol/statUpgradeEvents.test.ts src/protocol/chatNotice.statUpgrade.test.ts` exit 0
+  - [x] `pnpm --filter shared exec vitest run src/protocol/version.test.ts src/protocol/index.test.ts` exit 0, `grep -n '67' packages/shared/src/protocol/version.test.ts`가 이름 줄과 단언 줄 2줄을 출력한다
+  - [x] `pnpm --filter client exec vitest run src/transport/errorLifetime.test.ts src/components/combatLogFilter.test.ts src/components/streamChannel.test.ts src/components/describeSocialEvent.statUpgrade.test.ts` exit 0
+  - [x] `pnpm type-check` 통과(`describeNotice` 전수 switch·Record 표 누락 없음)
+  - [x] `pnpm --filter shared test`·`pnpm --filter client test`·`pnpm --filter server test` 통과, P-T 밖 기존 테스트 수정 0(P-X)
+  - [x] 삭제 수: `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1, 그 밖에 이 Story가 바꾼 기존 파일 0(P-A)
+  - [x] 줄 수: `commands.ts` ≤ B+3, `events.ts` ≤ B+3, `index.ts` ≤ B+16, `chatEvents.ts` ≤ B+5, `version.ts` ≤ B+4, `version.test.ts`·`index.test.ts` = B, `errorLifetime.ts`·`combatLogFilter.ts`·`describeSocialEvent.ts` ≤ B+2, `combatLogFilter.test.ts` ≤ B+3, `errorLifetime.test.ts`·`streamChannel.test.ts` ≤ B+1(P-L)
+  - [x] `git diff "$MB" -- packages/shared/src/protocol/index.ts | grep -E '^-.*chatText'` 출력 0, exit 1(`chatText.js` 줄 불변)
+  - [x] `streamChannel.ts`·`chatText.ts`·`payloads.ts` 포함 P-F 동결 diff 0, P-G 출력 0
+- **Done**: bfae738f2fb4ea0777c230d0735b73304e479aeb
 - **Commit**: `feat(shared): 향상 명령·이벤트와 전 서버 공지 kind를 와이어에 더한다`
   ```
   progress:statUpgrade(target 열거 일곱 단어 + unknown), progress:statUpgraded,
