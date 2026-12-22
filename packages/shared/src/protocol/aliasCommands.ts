@@ -12,7 +12,8 @@ import { legacyByteWidth } from '../naming/legacyByteWidth.js'
  *
  * 판정 분담(D6): 클라이언트가 `~!` → 이름 14바이트를 로컬 거부하고, 서버 핸들러가 중복 → "이름 본문"
  * 70바이트 → 50개 순서로 판정한다. 스키마는 클라이언트 몫(`~!`·14바이트)을 다시 막고, 70바이트 판정은
- * 표와 순서가 필요해 넣지 않는다. 문자 위생(D18)은 이름에 이름 금지 문자, 본문에 본문 금지 문자를 거부한다.
+ * 표와 순서가 필요해 넣지 않는다. 문자 위생(D18)은 정의·삭제 이름에 이름 금지 문자, 본문에 본문 금지
+ * 문자를 거부한다. 캐릭터 문서와 `alias:table`의 이름은 구조·길이만 본다 — 금지 집합이 넓어져도 로드된다.
  */
 
 /** 캐릭터당 줄임말 최대 개수(`alias.c:15` MAX_ALIAS). */
@@ -65,8 +66,8 @@ const NO_FORBIDDEN_NAME_CHARS = [
   '줄임말 이름에 금지 문자가 있다',
 ] as const
 
-/** 줄임말 이름 — 1자 이상, 원본 바이트 폭 14 이하, 공백·`#` 없음, `~!` 아님, 이름 금지 문자 없음. */
-export const aliasNameSchema = z
+// 저장된 줄임말 이름 — 1자 이상, 원본 바이트 폭 14 이하, 공백·`#` 없음, `~!` 아님.
+const storedAliasNameSchema = z
   .string()
   .min(1)
   // UTF-16 길이는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
@@ -77,7 +78,9 @@ export const aliasNameSchema = z
   )
   .refine((name) => !ALIAS_NAME_SEPARATOR.test(name), '줄임말 이름에 공백·#을 쓸 수 없다')
   .refine((name) => name !== RESERVED_ALIAS_NAME, '~!는 줄임말 이름으로 쓸 수 없다')
-  .refine(...NO_FORBIDDEN_NAME_CHARS)
+
+/** 정의 명령의 줄임말 이름 — 저장 이름 규칙에 이름 금지 문자 없음을 더한다. */
+export const aliasNameSchema = storedAliasNameSchema.refine(...NO_FORBIDDEN_NAME_CHARS)
 
 /** 줄임말 본문 — 1~256자, 본문 금지 문자 없음(ZWNJ·ZWJ는 허용). */
 export const aliasBodySchema = z
@@ -86,8 +89,11 @@ export const aliasBodySchema = z
   .max(ALIAS_BODY_MAX)
   .refine((body) => !containsForbiddenChatChars(body), '줄임말 본문에 금지 문자가 있다')
 
-/** 줄임말 한 항목 — 와이어 표와 캐릭터 문서가 같은 규칙을 쓴다. */
-export const aliasEntrySchema = z.strictObject({ name: aliasNameSchema, body: aliasBodySchema })
+/** 줄임말 한 항목 — 와이어 표와 캐릭터 문서가 같은 저장 규칙을 쓴다. */
+export const aliasEntrySchema = z.strictObject({
+  name: storedAliasNameSchema,
+  body: aliasBodySchema,
+})
 export type AliasEntry = z.infer<typeof aliasEntrySchema>
 
 export const aliasListCommandSchema = z.strictObject({
@@ -97,6 +103,7 @@ export const aliasListCommandSchema = z.strictObject({
 })
 
 export const aliasDefineCommandSchema = aliasEntrySchema.extend({
+  name: aliasNameSchema,
   type: z.literal('alias:define'),
   id: z.string().optional(),
 })

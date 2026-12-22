@@ -4,8 +4,10 @@
  * 본문 금지 집합 = `\p{Cc}`(C0·U+007F·C1 제어문자) + `\p{Bidi_Control}`(LRM·RLM·ALM, LRE–RLO,
  * LRI–PDI) + 줄·문단 구분자(U+2028·U+2029) + 보이지 않는 문자(U+00AD·U+180E·U+200B·U+2060–U+2064·
  * U+FEFF 폭 0 서식 문자, U+115F·U+1160·U+3164·U+FFA0 한글 채움 문자). `\p{Cf}` 전체를 막지는 않는다.
- * ZWNJ(U+200C)·ZWJ(U+200D)는 결합 이모지·문자 결합에 쓰이므로 본문에서는 허용하되, 이것과 공백만
- * 남은 본문은 빈 본문으로 본다. 이름 금지 집합은 본문 금지 집합에 ZWNJ·ZWJ를 더한 것이다.
+ * ZWNJ(U+200C)·ZWJ(U+200D)와 변이 선택자·태그 같은 그 밖의 Default_Ignorable 문자는 결합 이모지·문자
+ * 결합에 쓰이므로 본문에서는 허용하되, 이것과 점자 빈칸(U+2800)·공백만 남은 본문은 빈 본문으로 본다.
+ * 이름 금지 집합은 본문 금지 집합에 ZWNJ·ZWJ, Default_Ignorable 전체, 점자 빈칸, 짝 없는 서로게이트를
+ * 더한 것이다.
  *
  * 서버 채팅 핸들러가 전달 전에 본문을 한 줄로 정규화하고, 아웃바운드 계약(chat:said.text)이
  * 같은 집합으로 금지 문자 부재를 단언한다. 리터럴 제어문자 대신 `\p{Cc}`·`\p{Bidi_Control}`과
@@ -24,18 +26,33 @@ const CONTROL_RUN_RE = /\p{Cc}+/gu
 const FORBIDDEN_CHAT_CLASS = `\\p{Cc}${REMOVABLE_CLASS}`
 // ZWNJ·ZWJ — 본문에서는 허용, 이름에서는 금지, 빈 본문 판정에서는 보이지 않는 문자로 센다.
 const JOINER_CLASS = '\\u200C\\u200D'
+// Unicode 17.0 DerivedCoreProperties `Default_Ignorable_Code_Point` 전체(17개 범위). 브라우저와 Node의
+// 유니코드 버전이 달라도 판정이 같도록 속성 대신 열거한다. 엔진의 속성과 어긋나면
+// chatText.invisible.test.ts의 드리프트 테스트가 실패한다 — 그때 이 범위를 갱신한다.
+// 결합 문자(U+034F·U+17B4·U+180B·U+FE00 범위)를 맨 앞에 모은 것은 ESLint no-misleading-character-class가
+// 앞 글자와의 결합으로 읽지 않게 하려는 것이다. 같은 이유로 INVISIBLE_CLASS는 ZWJ를 맨 뒤에 둔다.
+const DEFAULT_IGNORABLE_CLASS =
+  '\\u034F\\u17B4-\\u17B5\\u180B-\\u180F\\uFE00-\\uFE0F' +
+  '\\u00AD\\u061C\\u115F-\\u1160\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u206F\\u3164\\uFEFF\\uFFA0' +
+  '\\uFFF0-\\uFFF8\\u{1BCA0}-\\u{1BCA3}\\u{1D173}-\\u{1D17A}\\u{E0000}-\\u{E0FFF}'
+// 점자 빈칸 — Default_Ignorable도 공백도 아니지만 빈칸으로 그려진다.
+const BRAILLE_BLANK = '\\u2800'
+// 본문에서는 남기지만 이름에서는 금지하고, 빈 본문 판정에서는 보이지 않는 문자로 센다.
+const INVISIBLE_CLASS = `${DEFAULT_IGNORABLE_CLASS}${BRAILLE_BLANK}${JOINER_CLASS}`
 const FORBIDDEN_CHAT_RE = new RegExp(`[${FORBIDDEN_CHAT_CLASS}]`, 'u')
 // 지우기 전용(replace만 쓴다 — test()와 섞지 않아 lastIndex 문제가 없다).
 const FORBIDDEN_CHAT_GLOBAL_RE = new RegExp(`[${FORBIDDEN_CHAT_CLASS}]`, 'gu')
-const FORBIDDEN_NAME_RE = new RegExp(`[${FORBIDDEN_CHAT_CLASS}${JOINER_CLASS}]`, 'u')
-// 공백과 ZWNJ·ZWJ만 남은 본문 — 보이는 글자가 없으므로 빈 본문으로 본다.
-const BLANK_BODY_RE = new RegExp(`^[\\s${JOINER_CLASS}]*$`, 'u')
+// `\p{Cs}`(u 플래그에서는 짝 없는 서로게이트만) — 남겨 두면 사이의 금지 문자를 지울 때 두 반쪽이 붙어
+// U+E0041 같은 새 금지 문자가 된다.
+const FORBIDDEN_NAME_RE = new RegExp(`[${INVISIBLE_CLASS}${FORBIDDEN_CHAT_CLASS}\\p{Cs}]`, 'u')
+// 공백과 보이지 않는 문자만 남은 본문 — 보이는 글자가 없으므로 빈 본문으로 본다.
+const BLANK_BODY_RE = new RegExp(`^[\\s${INVISIBLE_CLASS}]*$`, 'u')
 
 /**
  * 채팅 본문을 한 줄로 정규화한다.
  *
  * 순서 고정: ① 서식·구분자·보이지 않는 문자 제거 → ② 제어문자 연속 구간을 공백 하나로 →
- * ③ 앞뒤 공백 제거 → ④ 공백·ZWNJ·ZWJ만 남았으면 빈 문자열.
+ * ③ 앞뒤 공백 제거 → ④ 공백·보이지 않는 문자만 남았으면 빈 문자열.
  * ①을 먼저 해야 `\n\u200E\n` 같은 입력이 공백 하나로 접힌다.
  */
 export function normalizeChatText(text: string): string {
@@ -56,14 +73,14 @@ export function stripForbiddenChatChars(text: string): string {
   return text.replace(FORBIDDEN_CHAT_GLOBAL_RE, '')
 }
 
-/** 이름이 본문 금지 집합 또는 ZWNJ·ZWJ를 하나라도 담으면 true. */
+/** 이름이 이름 금지 집합(머리 주석)의 문자를 하나라도 담으면 true. */
 export function containsForbiddenNameChars(text: string): boolean {
   return FORBIDDEN_NAME_RE.test(text)
 }
 
 const FORBIDDEN_NAME_GLOBAL_RE = new RegExp(FORBIDDEN_NAME_RE, 'gu') // replace 전용
 /**
- * 이름 금지 집합(본문 금지 집합 + ZWNJ·ZWJ)의 문자를 지우기만 한다. 공백·괄호는 그대로
+ * 이름 금지 집합(머리 주석)의 문자를 지우기만 한다. 공백·괄호는 그대로
  * 두고 앞뒤를 자르지 않는다 — 명명 새김 이름 정규화(item-rename-stone-memory).
  */
 export function stripForbiddenNameChars(text: string): string {
