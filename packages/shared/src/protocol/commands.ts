@@ -19,6 +19,7 @@ import { worldPeekCommandSchema, worldStealCommandSchema } from './peekStealComm
 import * as mailCommands from './mailCommands.js'
 import * as boardCommands from './boardCommands.js'
 import * as classChangeCommands from './classChangeCommands.js'
+import * as titleDescriptionCommands from './titleDescriptionCommands.js'
 import { itemIncinerateCommandSchema } from './incinerateCommands.js'
 import { bankCommandSchema } from './bankCommands.js'
 import { prepareCommandSchema, pushCommandSchema, recallCommandSchema } from './movementCommands.js'
@@ -747,6 +748,11 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   // 직업전환 열기·확정(class-change-command §3.2) — 대화·확정 규칙은 classChangeCommands.ts 머리말이 담당한다.
   classChangeCommands.classChangeOpenCommandSchema,
   classChangeCommands.classChangeCommandSchema,
+  // 칭호 보기·설정·삭제와 묘사(title-description-commands §3.3) — 규칙은 titleDescriptionCommands.ts 머리말이 담당한다.
+  titleDescriptionCommands.showTitleCommandSchema,
+  titleDescriptionCommands.setTitleCommandSchema,
+  titleDescriptionCommands.clearTitleCommandSchema,
+  titleDescriptionCommands.setDescriptionCommandSchema,
 ])
 
 export type ClientCommand = z.infer<typeof clientCommandSchema>
