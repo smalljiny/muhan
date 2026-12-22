@@ -64,6 +64,7 @@ function input(room: RoomNode, overrides: Partial<GetAllInput> = {}): GetAllInpu
     observerClass: 0,
     gold: 0,
     carrier: ROOMY,
+    isQuestDone: () => false,
     ...overrides,
   }
 }
@@ -303,11 +304,11 @@ describe('planGetAll — 금화', () => {
 })
 
 describe('planGetAll — 포트 not-yet과 전부 실패', () => {
-  it('퀘스트·type>14 물건은 안내 없이 건너뛴다', () => {
-    const quest = thing('i-q', '편지', { questnum: 3 })
+  it('type>14 물건은 안내 없이 건너뛴다', () => {
+    const notice = thing('i-n', '공고', { type: 15 })
     const board = thing('i-b', '게시물', { type: 15 })
     const ok = thing('i-a', '단검')
-    const room = makeRoom({ items: [quest, board, ok] })
+    const room = makeRoom({ items: [notice, board, ok] })
 
     expect(planGetAll(input(room))).toEqual({
       kind: 'taken',
@@ -318,15 +319,15 @@ describe('planGetAll — 포트 not-yet과 전부 실패', () => {
   })
 
   it('not-yet만으로 전부 건너뛰면 empty다', () => {
-    const room = makeRoom({ items: [thing('i-q', '편지', { questnum: 3 })] })
+    const room = makeRoom({ items: [thing('i-b', '게시물', { type: 15 })] })
 
     expect(planGetAll(input(room))).toEqual({ kind: 'empty' })
   })
 
   it('무게·개수 실패가 하나라도 있고 성공이 없으면 all-failed다', () => {
-    const quest = thing('i-q', '편지', { questnum: 3 })
+    const board = thing('i-b', '게시물', { type: 15 })
     const huge = thing('i-a', '바위', { weight: MAX + 1 })
-    const room = makeRoom({ items: [quest, huge] })
+    const room = makeRoom({ items: [board, huge] })
 
     expect(planGetAll(input(room))).toEqual({ kind: 'all-failed' })
   })

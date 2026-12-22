@@ -17,8 +17,8 @@ import { resolveGet, type GetInput } from './get.js'
 /**
  * 일반 아이템 줍기 게이트 — spec §3.3 7~10행(MONEY 분기 뒤).
  *
- * 7행 `type > 14` → not-yet, 8행 무게·개수(`canCarry(.., 'get')`) → too-heavy, 9행 `questnum > 0` →
- * not-yet, 10행 → object{item}. 각 거부는 앞선 게이트(1~6행과 이 표의 앞 행)를 모두 통과하는
+ * 7행 `type > 14` → not-yet, 8행 무게·개수(`canCarry(.., 'get')`) → too-heavy, 9행 완료한 임무 →
+ * quest-done, 10행 → object{item}. 각 거부는 앞선 게이트(1~6행과 이 표의 앞 행)를 모두 통과하는
  * 입력으로 만든다(`.harness/rules/testing.md` 다층 guard 원칙).
  *
  * 소지 상한은 빈 인벤 캐릭터의 실제 `carryState` 컨텍스트로 구한다. 상한 공식 자체는
@@ -58,6 +58,7 @@ function inputFor(item: ItemInstance, carrier: CarrierState, query = '단검'): 
     observerClass: 0,
     gold: 0,
     carrier,
+    isQuestDone: () => false,
   }
 }
 
@@ -145,17 +146,20 @@ describe('resolveGet — 8행 too-heavy(무게·개수)', () => {
   })
 })
 
-describe('resolveGet — 9행 questnum > 0 → not-yet(D5)', () => {
-  it('questnum 1이면 not-yet', () => {
-    expect(resolveGet(inputFor(makeThing({ questnum: 1 }), EMPTY_CARRIER))).toEqual({
-      kind: 'not-yet',
-    })
+describe('resolveGet — 9행 완료한 임무 → quest-done', () => {
+  it('questnum 1이면 처음에는 object, 이미 완료했으면 quest-done', () => {
+    const quest = makeThing({ questnum: 1 })
+    const input = inputFor(quest, EMPTY_CARRIER)
+
+    expect(resolveGet(input)).toEqual({ kind: 'object', item: quest })
+    expect(resolveGet({ ...input, isQuestDone: () => true })).toEqual({ kind: 'quest-done' })
   })
 
-  it('questnum 1이고 무게 초과면 too-heavy(8행이 9행보다 먼저)', () => {
+  it('완료한 questnum 1이고 무게 초과면 too-heavy(8행이 9행보다 먼저)', () => {
     const quest = makeThing({ questnum: 1, weight: LIMIT + 1 })
+    const input = { ...inputFor(quest, EMPTY_CARRIER), isQuestDone: () => true }
 
-    expect(resolveGet(inputFor(quest, EMPTY_CARRIER))).toEqual({ kind: 'too-heavy' })
+    expect(resolveGet(input)).toEqual({ kind: 'too-heavy' })
   })
 })
 
@@ -320,10 +324,12 @@ describe('resolveGet — instanceId 지목(일반 아이템)', () => {
     expect(resolveGet(byIdInput(thing, carrierWith(LIMIT - 9)))).toEqual({ kind: 'too-heavy' })
   })
 
-  it('id로 지목한 questnum 1 아이템은 not-yet', () => {
-    expect(resolveGet(byIdInput(makeThing({ questnum: 1 }), EMPTY_CARRIER))).toEqual({
-      kind: 'not-yet',
-    })
+  it('id로 지목한 questnum 1 아이템은 처음이면 object, 이미 완료했으면 quest-done', () => {
+    const quest = makeThing({ questnum: 1 })
+    const input = byIdInput(quest, EMPTY_CARRIER)
+
+    expect(resolveGet(input)).toEqual({ kind: 'object', item: quest })
+    expect(resolveGet({ ...input, isQuestDone: () => true })).toEqual({ kind: 'quest-done' })
   })
 
   it('id로 지목한 type 15 아이템은 not-yet', () => {

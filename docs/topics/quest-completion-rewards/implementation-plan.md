@@ -260,39 +260,40 @@ F=docs/specs/transport-protocol.md
   Refs #396
   ```
 
-### [ ] Story 2: 임무 완료 이벤트와 정보 화면 임무 줄
+### [x] Story 2: 임무 완료 이벤트와 정보 화면 임무 줄
 
 - **Type**: tdd
 - **Goal**: `quest:completed` 이벤트와 정보 결과의 `questProgress`를 와이어에 더하고 클라이언트가 원문으로 그린다(G4, 스펙 §3.5·§3.6, D11·D12).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the quest event, text, and info field
+  - [x] T2.1 — Write failing tests for the quest event, text, and info field
     - 새 `packages/shared/src/protocol/questEvents.test.ts`: `source` 넷 통과, 모르는 `source`·음수·소수·여분 키 거부, `serverEventSchema` 통과, `QUEST_TEXT` 네 갈래를 스펙 §1.1.1 원문과 문자 단위로 대조. `N를`·`N 을`·`N 를`과 `임무 달성!` 뒤 공백 둘을 그대로 본다.
     - 새 `packages/shared/src/protocol/infoSheetEvents.quest.test.ts`: `questProgress` 0·128 통과, 누락·-1·129 거부.
     - 새 `packages/client/src/components/describeQuestEvent.test.ts`: 네 갈래가 한 행 문구가 되고, `describeEvent`를 거쳐도 같다.
     - 새 `packages/client/src/components/describeStatusSheet.quest.test.ts`: 0이면 `당신은 현재 달성한 임무가 없습니다.`, 3이면 `당신은 현재 임무 3까지 달성하였습니다.`
     - 새 `packages/server/src/ws/handlers/infoCommand.quest.test.ts`: `[1,2,4]`인 인물의 정보 결과가 `questProgress: 2`.
-  - [ ] T2.2 — Add questEvents and register it in the server event union
+  - [x] T2.2 — Add questEvents and register it in the server event union
     - 새 `packages/shared/src/protocol/questEvents.ts`(120줄 미만): `questCompletedEventSchema`(`z.strictObject`), `QUEST_EVENT_SCHEMAS`, `QUEST_TEXT: Record<source, (experience: number) => readonly string[]>`. 문장마다 원본 줄 번호를 적는다.
     - `events.ts` 2줄, `protocol/index.ts` export 블록(P-G).
-  - [ ] T2.3 — Bump the protocol version and add its history paragraph
+  - [x] T2.3 — Bump the protocol version and add its history paragraph
     - `version.ts` 값 77과 단락("77 — quest-completion-rewards: 이벤트 quest:completed와 info:result{action:'info'}의 필수 questProgress. 병합 직전 develop 값 + 1이다."). G2를 고친다.
-  - [ ] T2.4 — Fill questProgress on the server and render it in the client
+  - [x] T2.4 — Fill questProgress on the server and render it in the client
     - `infoSheetEvents.ts` `effects` 뒤에 `questProgress: z.int().min(0).max(128)`. `infoSheetCommand.ts` :155 뒤에 `questProgress: questProgress(character),`.
     - `describeStatusSheet.ts`의 `QUEST_LINE` 상수(:60-62)를 진행 수를 받는 함수로 바꾸고 :124에서 쓴다.
     - G6·G7·G8 픽스처를 고친다.
-  - [ ] T2.5 — Classify quest:completed in the client exhaustive tables
+  - [x] T2.5 — Classify quest:completed in the client exhaustive tables
     - 새 `describeQuestEvent.ts`: `QUEST_TEXT[event.source](event.experience).join(' ')`. `describeEvent.ts`는 위임 3줄만.
     - `combatLogFilter.ts` `false`, `errorLifetime.ts` `true`. G3은 `EXPECTED`와 `FIXTURES` 두 곳, G4·G5는 한 곳이다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `grep -cE '^export const PROTOCOL_VERSION = 77$' packages/shared/src/protocol/version.ts` 출력 1, exit 0
-  - [ ] `grep -c 'toBe(77)' packages/shared/src/protocol/version.test.ts`와 `grep -c 'toBe(77)' packages/shared/src/protocol/index.test.ts`가 각각 1
-  - [ ] 버전 이력 보존: `removed packages/shared/src/protocol/version.ts` 출력이 `-export const PROTOCOL_VERSION = 76` 한 줄뿐
-  - [ ] `wc -l < packages/shared/src/protocol/events.ts` 출력이 800 이하(#405가 없으면 799)
-  - [ ] 전수 표 두 곳: `added packages/client/src/components/combatLogFilter.test.ts | grep -c "'quest:completed'"` 출력이 2 이상
-  - [ ] 거부 문구 보존: `git diff --exit-code "$MB" -- packages/shared/src/protocol/tradeCommands.ts packages/shared/src/protocol/talkCommands.ts` exit 0
-  - [ ] P-A의 추가 전용 파일이 모두 삭제 0
-  - [ ] P-L·P-F·P-T(G2~G8만) 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `grep -cE '^export const PROTOCOL_VERSION = 77$' packages/shared/src/protocol/version.ts` 출력 1, exit 0
+  - [x] `grep -c 'toBe(77)' packages/shared/src/protocol/version.test.ts`와 `grep -c 'toBe(77)' packages/shared/src/protocol/index.test.ts`가 각각 1
+  - [x] 버전 이력 보존: `removed packages/shared/src/protocol/version.ts` 출력이 `-export const PROTOCOL_VERSION = 76` 한 줄뿐
+  - [x] `wc -l < packages/shared/src/protocol/events.ts` 출력이 800 이하(#405가 없으면 799)
+  - [x] 전수 표 두 곳: `added packages/client/src/components/combatLogFilter.test.ts | grep -c "'quest:completed'"` 출력이 2 이상
+  - [x] 거부 문구 보존: `git diff --exit-code "$MB" -- packages/shared/src/protocol/tradeCommands.ts packages/shared/src/protocol/talkCommands.ts` exit 0
+  - [x] P-A의 추가 전용 파일이 모두 삭제 0
+  - [x] P-L·P-F·P-T(G2~G8만) 통과
+- **Done**: 9b50ce47d8e1b2828d1f6a732f2cefb7f2ae722f
 - **Commit**: `feat(shared): 임무 완료 이벤트와 정보 화면의 임무 진행 수를 더한다`
   ```
   본인에게만 가는 quest:completed 이벤트와 원문 문구 표를 더하고, 정보

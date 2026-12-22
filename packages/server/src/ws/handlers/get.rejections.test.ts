@@ -157,11 +157,11 @@ const REJECT_CASES: readonly RejectCase[] = [
     message: '당신은 더이상 가질 수 없습니다.',
   },
   {
-    label: 'not-yet(questnum)',
-    character: makeChar(),
+    label: 'quest-done',
+    character: makeChar({ completedQuests: [1] }),
     room: () => makeRoom({ items: [makeSword('i-quest', { questnum: 1 })] }),
     target: '장검',
-    message: '아직 주울 수 없는 물건입니다.',
+    message: '당신은 그것을 주울수 없습니다. 이미 당신은 임무를 완수하였습니다..',
   },
   {
     label: 'overflow',

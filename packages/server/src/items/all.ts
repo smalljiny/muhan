@@ -40,11 +40,13 @@ import {
  *    - 일반 물건 성공: 개수 +1(+OCONTN이면 `shotscur`), 무게 +`weightOf`(OWTLES면 0) — `carryState` 미착용 규칙.
  *    - 금화 성공: 금화만 늘린다(#196 D5 — 금화는 무게·개수를 보지 않는다, §3.7 divergence).
  *    - `too-heavy`는 건너뛰고 안내 대상으로 센다(오라클 `heavy++; continue` — 중단하지 않는다).
- *    - 포트 `not-yet`(퀘스트·type>14)·금화 `overflow`는 안내 없이 건너뛴다(§3.2 표).
+ *    - `quest-done`(이미 완료한 임무)도 `too-heavy`와 같이 센다(오라클 958-962). 이번 회차에 고른 번호도 완료로 보아
+ *      같은 번호의 둘째 물건을 건너뛴다.
+ *    - 포트 `not-yet`(type>14)·금화 `overflow`는 안내 없이 건너뛴다(§3.2 표).
  * 4. 결과 — 성공이 있으면 `taken`(바닥 순서, `room.items` 원소 참조), 없으면 무게·개수 실패 유무로 `all-failed`
  *    ("너무 무거워" 안내) 또는 `empty`("여기에는 아무것도 없습니다." — 대상이 없거나 안내 없는 건너뛰기뿐).
  *
- * 오라클의 퀘스트 완수 처리(959-985)는 포트에 퀘스트 시스템이 없어 `not-yet`으로 건너뛴다(#222 D5).
+ * 오라클의 임무 완수 기록·보상(963-980)은 핸들러(`ws/handlers/getAll.ts`)가 실제로 줍는 물건으로 한다.
  *
  * 오라클과 다른 점(스펙 §3.7 divergence):
  * - `모든X` — 오라클은 936-938 자격 검사를 순회 중인 `op`에만 걸고, 941 `find_obj`가 돌려준 다음 매치 물건에는
@@ -90,7 +92,7 @@ export type GetAllOutcome =
       readonly taken: readonly ItemInstance[]
       /** 주운 금화 합계. */
       readonly gold: number
-      /** 무게·개수로 건너뛴 물건이 있었는지 — 핸들러가 "너무 무거워" 안내를 덧붙인다. */
+      /** 무게·개수나 완료한 임무로 건너뛴 물건이 있었는지 — 핸들러가 "너무 무거워" 안내를 덧붙인다. */
       readonly tooHeavy: boolean
     }
 
@@ -134,22 +136,27 @@ function judgeGetAll(
   targets: readonly ItemInstance[],
   gold: number,
   carrier: CarrierState,
+  isQuestDone: (questnum: number) => boolean,
 ): GetAllJudgement {
   const taken: ItemInstance[] = []
+  const takenQuests = new Set<number>()
+  const isDone = (questnum: number) => takenQuests.has(questnum) || isQuestDone(questnum)
   let currentGold = gold
   let currentCarrier = carrier
   let goldTaken = 0
   let tooHeavy = false
   for (const item of targets) {
-    const judged = judgeFloorItem(item, currentGold, currentCarrier)
+    const judged = judgeFloorItem(item, currentGold, currentCarrier, isDone)
     if (judged.kind === 'money') {
       taken.push(item)
+      takenQuests.add(item.questnum)
       currentGold += item.value
       goldTaken += item.value
     } else if (judged.kind === 'object') {
       taken.push(item)
+      takenQuests.add(item.questnum)
       currentCarrier = carryAfter(currentCarrier, item)
-    } else if (judged.kind === 'too-heavy') {
+    } else if (judged.kind === 'too-heavy' || judged.kind === 'quest-done') {
       tooHeavy = true
     }
     // 'not-yet'·'overflow'는 안내 없이 건너뛴다(헤더 3).
@@ -168,7 +175,7 @@ export function planGetAll(input: GetAllInput): GetAllOutcome {
       isGetAllCandidate(item, observerFlags) &&
       (filter === undefined || matchesTargetName(item, filter)),
   )
-  const result = judgeGetAll(targets, input.gold, input.carrier)
+  const result = judgeGetAll(targets, input.gold, input.carrier, input.isQuestDone)
   if (result.taken.length === 0) return { kind: result.tooHeavy ? 'all-failed' : 'empty' }
   return { kind: 'taken', taken: result.taken, gold: result.goldTaken, tooHeavy: result.tooHeavy }
 }
