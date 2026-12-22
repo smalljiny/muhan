@@ -73,4 +73,10 @@ export const TALK_TEXT = {
     `${creature}는 당신에게 줄 물건을 아무것도 가지고 있지 않습니다.`,
   // 포트 전용 — 임무 아이템 주기는 임무 체계가 생길 때까지 거부한다(D11).
   questItem: '아직 받을 수 없는 물건입니다.',
+  // command8.c:957
+  castRefused: (creature: string) =>
+    `${creature}이(가) 당신에게 어떤 주문을 거는것을 거부했습니다.`,
+  // command8.c:966
+  castApology: (creature: string) =>
+    `${creature}이(가) 지금은 당신에게 주문을 걸어줄 수 없다고 사과합니다.`,
 } as const

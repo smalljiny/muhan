@@ -241,7 +241,7 @@ function applyVictimChange(
 }
 
 /** 등록 전투상태 필드 재대입(가변 carve-out) — 혼동 대기 덮어쓰기(D10), 이혼대법 매혹 만료 시각. */
-function assignVictimState(
+export function assignVictimState(
   deps: DebuffAtPlayerDeps,
   victimId: string,
   victimState: NonNullable<PlayerDebuffChange['victimState']>,
@@ -263,7 +263,7 @@ function assignVictimState(
  *
  * @returns 등록한 문서. 라이브 엔트리가 없으면 undefined.
  */
-function writeBackVictimDoc(
+export function writeBackVictimDoc(
   deps: DebuffAtPlayerDeps,
   victimId: string,
   character: Character,

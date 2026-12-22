@@ -595,7 +595,7 @@ const DEBUFF_CAST_TEXT: DebuffWording<(target: string) => string> = {
 }
 
 // 관찰자 문구(magic:debuffObserved) — 첫 %M은 시전자, 둘째 %M은 대상 이름이다.
-const DEBUFF_OBSERVED_TEXT: DebuffWording<(actor: string, target: string) => string> = {
+export const DEBUFF_OBSERVED_TEXT: DebuffWording<(actor: string, target: string) => string> = {
   befuddle: {
     applied: (actor, target) =>
       joinSentences([
@@ -685,7 +685,7 @@ function describeSupportTarget(target: SupportTarget): string {
 }
 
 // 지원 주문 효과 문장 — kind별로 빠짐없이 분기한다(새 kind가 생기면 반환 누락이 컴파일 오류로 드러난다).
-function describeSupportEffect(effect: SupportEffect): string {
+export function describeSupportEffect(effect: SupportEffect): string {
   switch (effect.kind) {
     case 'heal':
       return hpRestoredText(effect.amount)

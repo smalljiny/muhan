@@ -59,7 +59,7 @@ const deliveryField = { delivery: itemDeliverySchema.optional() }
  * - restore: 도력반. amount는 HP 회복 굴림값, manaRestored는 도력이 모두 찼는지다(오라클의 "아무 반응 없음" 분기는 false).
  * - cure: 해독·치료·개안술. status는 해제한 상태 이상이다.
  */
-const supportEffectSchema = z.discriminatedUnion('kind', [
+export const supportEffectSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('heal'), amount: z.int().min(0) }),
   z.strictObject({ kind: z.literal('fullHeal') }),
   z.strictObject({

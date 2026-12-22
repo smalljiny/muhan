@@ -109,8 +109,11 @@
  * 73 — vote-booth-ballot: 투표 명령 vote:open·vote:cast와 이벤트 vote:composing·vote:recorded. 판별 union variant 넷
  * 추가로 구버전이 거부한다. 병합 직전 develop 값(72) + 1이며, 앞서면 develop + 1로 다시 매긴다(D18).
  *
- * 74 — marriage-commands: 명령 marriage:marry·marriage:divorce·marriage:say, 이벤트 marriage:result·marriage:notice·
+ * 74 — monster-talk-cast: 대화 이벤트 talk:replied·talk:observed의 action variant(cast·castRefused·castApology,
+ * 관찰 cast) 추가로 구버전이 거부한다. 병합 직전 develop 값(73) + 1이며, 앞서면 develop + 1로 다시 매긴다(D6).
+ *
+ * 75 — marriage-commands: 명령 marriage:marry·marriage:divorce·marriage:say, 이벤트 marriage:result·marriage:notice·
  * marriage:said, chat:notice kind 둘(married·divorced), 봐 선택 키 spouse. 판별 union variant 추가로 구버전이 거부한다.
- * 병합 직전 develop 값(73) + 1이며, 앞서면 develop + 1로 다시 매긴다(D12).
+ * 병합 직전 develop 값(74) + 1이며, 앞서면 develop + 1로 다시 매긴다(D12).
  */
-export const PROTOCOL_VERSION = 74
+export const PROTOCOL_VERSION = 75

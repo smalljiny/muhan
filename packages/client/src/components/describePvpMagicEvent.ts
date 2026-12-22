@@ -17,7 +17,7 @@ type PvpActor = DebuffReceivedEvent['actor']
 
 // 대상 문구의 적용·반탄 원문 — 인자는 주어(조사 포함)다. resisted가 null이면 반탄 원문이 없다.
 // 효과별 Record라 효과 종류가 늘면 키 누락이 컴파일 오류로 드러난다.
-const DEBUFF_RECEIVED_TEXT: Readonly<
+export const DEBUFF_RECEIVED_TEXT: Readonly<
   Record<
     DebuffEffectKind,
     {

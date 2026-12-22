@@ -132,6 +132,20 @@ export function setupTalk(options: TalkSetupOptions = {}) {
     newObjectId: base.deps.newObjectId,
     objectTemplates: options.templates ?? TEMPLATES,
     corpus: options.corpus ?? new Map([[MOB_FILE, ENTRIES]]),
+    combatRegistry: base.deps.combatRegistry,
+    markCharacterDirty: base.deps.markCharacterDirty,
+    sendToCharacter: vi.fn(),
+    fireCreatureDeath: vi.fn(),
+    firePlayerDeath: vi.fn(),
+    presence: { broadcastVisibility: vi.fn() },
+    pvp: {
+      ...base.deps,
+      resolveRoomById: () => undefined,
+      sendToCharacter: vi.fn(),
+      revival: { ...base.deps, presence: { broadcastLeave: vi.fn(), broadcastJoin: vi.fn() } },
+    },
+    resolveSightTraits: base.deps.resolveSightTraits,
+    currentHour: base.deps.currentHour,
   }
   const fire = (
     command: ClientCommand = ask(),
