@@ -81,6 +81,9 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   // 교환(item-trade-command) — 본인 결과는 요청 소켓의 조작 결과, 관찰자 통지는 남의 행동이다.
   'item:traded': true,
   'item:tradeObserved': false,
+  // 대화(monster-keyword-talk) — 본인 결과는 요청 소켓의 조작 결과, 관찰자 통지는 남의 행동이다.
+  'talk:replied': true,
+  'talk:observed': false,
   // 대장간(smithy-forge-commands) — 허락·결과는 요청 소켓의 조작 결과, 관찰자 통지는 남의 행동이다.
   'forge:composing': true,
   'forge:made': true,

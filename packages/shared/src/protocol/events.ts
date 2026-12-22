@@ -39,6 +39,7 @@ import {
 } from './equipEvents.js'
 import * as incinerateEvents from './incinerateEvents.js'
 import * as tradeEvents from './tradeEvents.js'
+import * as talkEvents from './talkEvents.js'
 import { itemConsumedEventSchema } from './itemUseEvents.js'
 import { doorObservedEventSchema, doorResultEventSchema } from './doorEvents.js'
 import { fellEventSchema, fellObservedEventSchema } from './fallEvents.js'
@@ -638,6 +639,9 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   // 교환 결과·관찰(item-trade-command §3.3) — 응답 순서는 tradeEvents.ts 머리말.
   tradeEvents.itemTradedEventSchema,
   tradeEvents.itemTradeObservedEventSchema,
+  // 대화 결과·관찰(monster-keyword-talk §3.6) — 응답 순서는 talkEvents.ts 머리말.
+  talkEvents.talkRepliedEventSchema,
+  talkEvents.talkObservedEventSchema,
   // 대장간 허락·결과·관찰(smithy-forge-commands §3.2) — 응답 순서는 forgeEvents.ts 머리말.
   forgeEvents.forgeComposingEventSchema,
   forgeEvents.forgeMadeEventSchema,

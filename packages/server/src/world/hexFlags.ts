@@ -54,6 +54,10 @@ export const MMALES = 12
 export const MTRADE = 37
 /** 판매 몬스터 — MPURIT(mtype.h:447 "player can purchase from monster"). 몬스터 상점 선택·구입 게이트(command10.c). */
 export const MPURIT = 36
+/** 키워드 대화 가능 — MTALKS(mtype.h:434 "Monster can talk interactively"). 대화 파일 조회 게이트(command8.c `talk`). */
+export const MTALKS = 23
+/** 대화 시 적대 — MTLKAG(mtype.h:437 "Becomes aggressive after talking"). 대화한 플레이어를 적으로 둔다(command8.c `talk`). */
+export const MTLKAG = 26
 /** 훔칠 수 없음 — MUNSTL(mtype.h:426). 엿봐 보호·훔쳐 확률 0 게이트(command4.c:996·command6.c:836). */
 export const MUNSTL = 15
 /** 주문 시전 가능 — MMAGIC(mtype.h:17 `#define MMAGIC 17`, "Can cast spells"). 몬스터 틱 주문 분기 게이트(update.c:348). */

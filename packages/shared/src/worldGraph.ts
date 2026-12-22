@@ -202,6 +202,12 @@ export type CreatureInstance = {
    * 라이브 값은 팩토리가 항상 채우므로 소비자는 `creature.description ?? ''`로 읽는다.
    */
   description?: string
+  /**
+   * 기본 대화 문구(콘텐츠, 불변) — 원본 `char talk[80]`(mstruct.h:167). `대화 <몬스터>`(command8.c:826-841)가 보여 준다.
+   * 생성 시점에 소스 값을 옮긴다(소스에 없으면 `''`). `description`과 같은 이유로 **선택 필드**이며(D15),
+   * 소비자는 `creature.talk ?? ''`로 읽는다.
+   */
+  talk?: string
   flags: string
   enemies: string[]
   /**

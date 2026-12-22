@@ -161,6 +161,7 @@ import { describeDoorEvent } from './describeDoorEvent'
 import { describeEquipEvent } from './describeEquipEvent'
 import { describeIncinerateEvent } from './describeIncinerateEvent'
 import { describeTradeEvent } from './describeTradeEvent'
+import { describeTalkEvent } from './describeTalkEvent'
 import { describeForgeEvent } from './describeForgeEvent'
 import { describeRenameRememberEvent } from './describeRenameRememberEvent'
 import { describeMemoEvent } from './describeMemoEvent'
@@ -268,6 +269,8 @@ export function describeEvent(
   if (incinerateText !== undefined) return incinerateText
   const tradeText = describeTradeEvent(event)
   if (tradeText !== undefined) return tradeText
+  const talkText = describeTalkEvent(event)
+  if (talkText !== undefined) return talkText
   const forgeText = describeForgeEvent(event)
   if (forgeText !== undefined) return forgeText
   const renameRememberText = describeRenameRememberEvent(event)

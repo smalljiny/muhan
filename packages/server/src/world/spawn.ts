@@ -73,6 +73,8 @@ export function buildSpawnTemplateIndex(raw: readonly RawCreatureTemplate[]): Sp
       // 묘사(info-look-target D5) — creatures.json 소스에서 옮긴다. 선택 필드라 여기서 누락해도
       // 컴파일이 통과하고 템플릿 스폰 몬스터가 조용히 빈 묘사가 되므로 spawn.description.test.ts가 방어선이다.
       description: c.description,
+      // 기본 대화 문구(monster-keyword-talk D15) — 선택 필드라 누락해도 컴파일된다. spawn.talk.test.ts가 방어선이다.
+      talk: c.talk,
       flags: c.flags,
       numwander: c.numwander,
       // 소지 슬롯 carry — 템플릿 스폰 소지품 굴림 입력. 선택 필드라 여기서 누락해도 컴파일이 통과하고

@@ -153,6 +153,9 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   // 교환(item-trade-command) — 본인 결과·관찰자 통지 모두 비전투 아이템 조작이다.
   'item:traded': false,
   'item:tradeObserved': false,
+  // 대화(monster-keyword-talk) — 본인 결과·관찰자 통지 모두 비전투 대화 문구다.
+  'talk:replied': false,
+  'talk:observed': false,
   // 대장간(smithy-forge-commands) — 허락·결과·관찰 모두 비전투 물건 제작 문구다.
   'forge:composing': false,
   'forge:made': false,
