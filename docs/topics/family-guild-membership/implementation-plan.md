@@ -478,37 +478,38 @@ COMMIT_MSG
   Refs #37
   ```
 
-### [ ] Story 5: 패거리 명령·이벤트 와이어와 클라이언트 전수 분류
+### [x] Story 5: 패거리 명령·이벤트 와이어와 클라이언트 전수 분류
 
 - **Type**: tdd
 - **Goal**: 명령 9·이벤트 4를 묶음 배열로 등록하고 `chat:notice` kind 2를 더해 PROTOCOL을 74로 올리며, 클라이언트 이벤트 전수 표·공지 문구 switch에 분류를 넣는다(G5 와이어, §3.6, D11·D13).
 - **Tasks**:
-  - [ ] T5.1 — Create familyCommands.ts with nine command schemas and FAMILY_COMMAND_SCHEMAS
+  - [x] T5.1 — Create familyCommands.ts with nine command schemas and FAMILY_COMMAND_SCHEMAS
     - 새 `packages/shared/src/protocol/familyCommands.ts`(< 110줄): 스펙 §3.6 명령 아홉(모두 `z.strictObject`, `id?` 상관 키). `approve`·`expel`의 `target`은 `string(0..CHARACTER_NAME_MAX)`(빈 문자열 허용), `who`의 `target`은 선택 `string(1..CHARACTER_NAME_MAX)`, `apply.name`은 `familyNameSchema`. 묶음 `FAMILY_COMMAND_SCHEMAS = [...] as const`.
     - 새 테스트 `familyCommands.test.ts`: 아홉 각각 정상·여분 키 거부·`id` 문자열 아님 거부, 대상 0·40·41자, `who` 빈 대상 거부, `apply.name` 15바이트 거부.
-  - [ ] T5.2 — Create familyEvents.ts with four event schemas and FAMILY_EVENT_SCHEMAS
+  - [x] T5.2 — Create familyEvents.ts with four event schemas and FAMILY_EVENT_SCHEMAS
     - 새 `packages/shared/src/protocol/familyEvents.ts`(< 180줄): `family:composing`·`family:result`·`family:notice`·`family:listing`(스펙 §3.6 형태, `step`·`result.kind`·`notice.kind`·`view.kind` 판별 union, 모두 strict, correlationId 없음). 이름은 1..`CHARACTER_NAME_MAX` + `containsForbiddenNameChars` 거부(이 파일 안에서 같은 판정으로 만든다 — `chatEvents.ts`의 비공개 함수는 import하지 않는다), 패거리 이름은 `familyNameSchema`, `gold` 0 이상 정수, `class` 0..12. 묶음 `FAMILY_EVENT_SCHEMAS = [...] as const`.
     - 새 테스트 `familyEvents.test.ts`: 이벤트별 정상·여분 키, kind 전부, `boss: null`(해체), `people`·`members`·`families` 빈 배열.
-  - [ ] T5.3 — Add familyJoined and familyLeft notice kinds to chatEvents.ts
+  - [x] T5.3 — Add familyJoined and familyLeft notice kinds to chatEvents.ts
     - `chatEvents.ts`: import 1(`familyNameSchema`), :195 뒤 kind 2(`{ kind, name: characterNameSchema('chat:notice.name'), family: familyNameSchema }`).
     - 새 테스트 `chatNotice.family.test.ts`: 두 kind 정상·여분 키·빈 이름 거부.
-  - [ ] T5.4 — Register family bundles in unions, re-export, and bump PROTOCOL to 74
+  - [x] T5.4 — Register family bundles in unions, re-export, and bump PROTOCOL to 74
     - `commands.ts`: import 1(:20 뒤), 펼침 1(:766 뒤, `...familyCommands.FAMILY_COMMAND_SCHEMAS, // 패거리(family-guild-membership §3.6)`). `events.ts`: import 1(:60 뒤), 펼침 1(:760 뒤). 펼침이 `z.discriminatedUnion` 배열 인자에서 타입을 잃지 않는지 `type-check`로 확인한다. `index.ts` :419 뒤(Story 1 블록 다음) 명령·이벤트 export 블록 둘(스키마·묶음·이벤트 타입).
     - `version.ts`: :110 뒤 ` *` + 74 단락("74 — family-guild-membership: 패거리 명령 family:joinOpen·apply·approve·leaveOpen·leave·expel·who·members·list와 이벤트 family:composing·result·notice·listing, chat:notice kind familyJoined·familyLeft, info:result who familyName. 판별 union variant·공지 kind·strict 새 키로 구버전이 거부한다. 병합 직전 develop 값(73) + 1이며, 앞서면 develop + 1로 다시 매긴다(D11)."), :112 값 74. `version.test.ts` :5·:6, `index.test.ts:97`.
     - 새 테스트 `familyWire.test.ts`: 명령 아홉이 `clientCommandSchema`, 이벤트 넷이 `serverEventSchema`를 통과·거부, 묶음 배열 길이 9·4, 서버 명령 판별 키 중복 없음.
-  - [ ] T5.5 — Classify family events in client exhaustive tables and notice switch
+  - [x] T5.5 — Classify family events in client exhaustive tables and notice switch
     - `combatLogFilter.ts` :205 뒤 주석 1 + 4행 모두 `false`. `errorLifetime.ts` :273 뒤 주석 1 + 4행(`composing`·`result`·`listing` true, `notice` false — 스펙 §3.6).
     - `describeSocialEvent.ts` :81 뒤 case 2(원문 `### ${name}님이 ${family}에 가입을 하였습니다.`(`command11.c:642`)·`### ${name}님이 ${family}에서 탈퇴를 하였습니다.`(`:722`) — `FAMILY_TEXT` 보간 함수 사용).
     - 기존 테스트는 G1·G2·G3·G7 행만 고친다. 새 테스트 `describeSocialEvent.family.test.ts`: 두 kind 문구가 `FAMILY_TEXT`와 같음.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] P-B 값 일치 검사 중 `version.ts`·`version.test.ts`·`index.test.ts` 세 줄이 각각 1을 출력하고, 이력 보존 검사가 `-export const PROTOCOL_VERSION = 73` 한 줄뿐
-  - [ ] 줄 상한 검증: `wc -l < packages/shared/src/protocol/events.ts` 출력 800 이하, `wc -l < packages/shared/src/protocol/commands.ts` 출력 800 미만
-  - [ ] 묶음 등록 검증: `grep -cE '^\s+\.\.\.family(Commands|Events)\.FAMILY_(COMMAND|EVENT)_SCHEMAS,' packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts` 각 파일 1
-  - [ ] 서버 미등록 검증: `grep -rnE "'family:(joinOpen|apply|approve|leaveOpen|leave|expel|who|members|list)'" packages/server/src --include='*.ts'` exit 1, 출력 없음
-  - [ ] 스트림 채널 보존 검증: `git diff --exit-code "$MB" -- packages/client/src/components/streamChannel.ts packages/client/src/components/streamChannel.property.test.ts` exit 0
-  - [ ] P-A: `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1, 그 밖 이 Story 기존 파일 삭제 0
-  - [ ] P-L(Story 5 행)·P-F·P-G(G1~G5·G7만)·P-T·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] P-B 값 일치 검사 중 `version.ts`·`version.test.ts`·`index.test.ts` 세 줄이 각각 1을 출력하고, 이력 보존 검사가 `-export const PROTOCOL_VERSION = 73` 한 줄뿐
+  - [x] 줄 상한 검증: `wc -l < packages/shared/src/protocol/events.ts` 출력 800 이하, `wc -l < packages/shared/src/protocol/commands.ts` 출력 800 미만
+  - [x] 묶음 등록 검증: `grep -cE '^\s+\.\.\.family(Commands|Events)\.FAMILY_(COMMAND|EVENT)_SCHEMAS,' packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts` 각 파일 1
+  - [x] 서버 미등록 검증: `grep -rnE "'family:(joinOpen|apply|approve|leaveOpen|leave|expel|who|members|list)'" packages/server/src --include='*.ts'` exit 1, 출력 없음
+  - [x] 스트림 채널 보존 검증: `git diff --exit-code "$MB" -- packages/client/src/components/streamChannel.ts packages/client/src/components/streamChannel.property.test.ts` exit 0
+  - [x] P-A: `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1, 그 밖 이 Story 기존 파일 삭제 0
+  - [x] P-L(Story 5 행)·P-F·P-G(G1~G5·G7만)·P-T·P-X 통과
+- **Done**: bf5077c19b58338dc3a6e968305163ba7945fc73
 - **Commit**: `feat(shared): 패거리 명령·이벤트와 가입·탈퇴 공지를 와이어에 더한다`
   ```
   패거리가입·가입허가·패거리탈퇴·패거리추방·조회 명령 아홉과 대화 단계·

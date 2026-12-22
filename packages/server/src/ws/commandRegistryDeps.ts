@@ -28,6 +28,7 @@ import { assembleSearchTrackDeps } from './searchTrackDeps.js'
 import { assemblePeekStealDeps } from './peekStealDeps.js'
 import { assembleMailDeps } from './mailDeps.js'
 import { assembleGroupDeps } from './groupDeps.js'
+import { assembleFamilyDeps } from './familyDeps.js'
 import { assembleBoardDeps } from './boardDeps.js'
 import { createWorldAnnouncer } from './worldNotice.js'
 
@@ -58,6 +59,7 @@ export type CommandDepsWiring = Pick<
   | 'memoStore'
   | 'fingerStore'
   | 'voteStore'
+  | 'familyStore'
 >
 
 /**
@@ -156,6 +158,7 @@ export function buildGameCommandDeps(
       wiring.followRegistry,
       resolveConnection,
     ),
+    family: assembleFamilyDeps(wiring, resolveConnection),
     board,
   }
 }

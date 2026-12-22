@@ -4,6 +4,7 @@ import type { LiveCharacter } from '../world/liveCharacterRegistry.js'
 import { isolateCall, safeLogError } from './isolate.js'
 import type { LiveWorldWiring } from './liveWorldWiring.js'
 import { withMailNotice } from './mailNoticeWiring.js'
+import { withFamilyEntry } from './familyEntryWiring.js'
 import type { SessionEndContext } from './sessionLifecyclePort.js'
 import {
   arrivedNotice,
@@ -78,11 +79,11 @@ export function withWorldNotices(wiring: LiveWorldWiring): LiveWorldWiring {
     }
   }
 
-  return withMailNotice({
+  return withMailNotice(withFamilyEntry({
     ...wiring,
     liveWorldBinding: { ...binding, entry: { ...innerEntry, place } },
     lifecyclePort: { onSessionEnd },
-  })
+  }))
 }
 
 /** 입장·퇴장 공지 대상 — DM(class 12) 미만(SUB_DM까지)이고 DM 투명이 아닌 캐릭터. */
