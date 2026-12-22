@@ -181,6 +181,7 @@
 - **`CharacterRepository.findActiveByName(name)`** — 삭제되지 않은 캐릭터를 이름 정확 일치로 찾아 `{_id, name}`만 돌려준다(`status: {$ne:'deleted'}`, `status` 없는 구버전 문서 포함). 후보 3개(첫 ASCII 대문자화·원문·ASCII 소문자화)를 `$in`으로 기존 `{name:1}` unique 인덱스에서 찾는다. 우편과 메모의 받는 사람 조회가 함께 쓴다.
 - **`CharacterRepository.findFingerProfileByName(name)`** — `findActiveByName`과 같은 후보 규칙으로 찾아 사용자정보 프로필 `{_id, name, class, race, lastSeenAtMs?, lastSeenTick?}`을 돌려준다. 결과를 같은 키를 고른 스키마로 검증한다. 계약은 [`user-finger.md`](user-finger.md)가 소유한다.
 - **`VoteRepository`**(`voteRepository.ts`) — 현재 안건 = `voteAgendas` 문서 하나(`_id: 'current'`), 투표 = 캐릭터마다 `voteBallots` 문서 하나(`_id`가 캐릭터 id)다(`IRepository`를 구현하지 않는다). `init()`은 `voteBallots`의 `{revision:1}` 인덱스를 보장한다. 쓰기는 SaveEngine 밖에서 즉시 await하고 경계 스키마로 검증한다. 메서드와 계약은 [`vote-ballot.md`](vote-ballot.md)가 소유한다.
+- **`FamilyRepository`**(`familyRepository.ts`) — 패거리 하나 = `families` 문서 하나(`_id`가 번호 1~15), 소속·신청 = 캐릭터마다 `familyMembers` 문서 하나(`_id`가 캐릭터 id)다(`IRepository`를 구현하지 않는다). `init()`은 `families`의 `{name:1}` unique와 `familyMembers`의 `{familyId:1, since:1}` 인덱스를 보장한다. 쓰기는 SaveEngine 밖에서 즉시 await하고 경계 스키마로 검증한다. 메서드와 계약은 [`family-guild.md`](family-guild.md)가 소유한다.
 - **`WorldRepository`**(`worldRepository.ts`) — `IRepository<T>`를 **구현하지 않는다**. roomState에는 `_id`가 없고 `roomId`(숫자)가 자연키라 문자열 `_id` 계약과 맞지 않기 때문이다. 저장 문서 타입은 `RoomStateDoc = RoomState & { _id: number }`다. 메서드는 세 개다: `findByRoomId(roomId)`, `upsert(state)`(`updateOne({_id: roomId}, {$set}, {upsert:true})`), `deleteByRoomId(roomId)`(0건 매칭 시 `DocumentNotFoundError`). `WorldRepository`에는 자체 `init()`이 없다(자연키라 unique 인덱스가 필요 없음). 그래서 `index.ts` 부팅 연결에도 포함되지 않는다.
 
 인덱스 수명주기는 각 repository가 자기 컬렉션의 `init()`으로 관리한다(`createIndex`는 멱등).
@@ -201,7 +202,7 @@ objmon 템플릿 카탈로그(`objects.json`/`creatures.json`) 로딩과 몬스�
 
 1. `getConfig()` — env를 검증하고, 실패하면 즉시 `process.exit(1)`한다.
 2. `connectMongo(config.MONGODB_URI, config.MONGODB_DB_NAME)` — 실패하면 throw하고, `boot().catch()`에서 에러 메시지만 콘솔에 출력한 뒤 `process.exit(1)`한다. URI 같은 자격증명이 로그로 새지 않도록 `err.message`만 출력한다.
-3. `loadObjectTemplates()`로 object 템플릿 인덱스를 먼저 읽은 뒤(v1 승격의 출처라 저장소 생성 전에 필요하다), `ObjectRepository`(`conn.db`·템플릿 인덱스·경고 로거)/`CharacterRepository`/`BankRepository`/`MailRepository`/`BoardRepository`/`MemoRepository`/`VoteRepository`를 생성한다(Character와 Bank에는 `objects`를 함께 주입). 그다음 `Promise.all([objects.init(), characters.init(), accounts.init(), bank.init(), mails.init()])`, `boards.init()`, `memos.init()`, `votes.init()` 순서로 프로덕션에 인덱스를 보장한다.
+3. `loadObjectTemplates()`로 object 템플릿 인덱스를 먼저 읽은 뒤(v1 승격의 출처라 저장소 생성 전에 필요하다), `ObjectRepository`(`conn.db`·템플릿 인덱스·경고 로거)/`CharacterRepository`/`BankRepository`/`MailRepository`/`BoardRepository`/`MemoRepository`/`VoteRepository`/`FamilyRepository`를 생성한다(Character와 Bank에는 `objects`를 함께 주입). 그다음 `Promise.all([objects.init(), characters.init(), accounts.init(), bank.init(), mails.init()])`, `boards.init()`, `memos.init()`, `votes.init()`, `families.init()` 순서로 프로덕션에 인덱스를 보장한다.
 4. `loadWorldGraph()` — 월드를 인메모리 그래프로 로드하고, boot 스코프 지역 변수 `world`에 보관한다.
 5. `assembleSessionAuth(config, …)` — 세션 인증 어댑터를 조립한다. `DEV_LOGIN_ENABLED`가 true면 여기서 dev 시드 캐릭터를 `characters`에 보장하고, 정합 실패는 throw로 부팅을 멈춘다([transport-shell.md](transport-shell.md) §G4). `/health`가 `ok`면 시드도 끝났다.
 6. `buildApp({ pingDb: () => pingDb(conn.db), ... })` — ping을 `/health`의 진실 원천으로 주입하고, 5단계의 세션 인증 결과를 함께 넘긴다.

@@ -135,7 +135,7 @@
 - `{ type: 'chat:reply', text: string(min 1, max 512), id?: string }` — 대답(#37, v47, 원본 `resend`). 연결 단위로 기억한 마지막 이야기 상대에게 답한다(`findWhoTarget` 완전 일치). 기록·대상이 없으면 `누구에게 말을 전하시려구요?`이고, 나머지 판정·응답은 `chat:tell`과 같다.
 - `{ type: 'chat:ignore', target?: string(min 1, max 40), id?: string }` — 듣기거부(#37, v47, 원본 `ignore`). 연결 단위 목록이라 접속이 끝나면 사라진다. `target`이 없으면 `chat:ignoreList` 1개로 목록을 돌려주고, 있으면 목록에 있으면 빼고(`removed`) 없으면 접속 중인 캐릭터를 찾아 앞에 넣는다(`added`). 접속 중이 아니거나 DM 투명이면 `그 사용자는 접속중이 아닙니다.`로 거부한다. 세션 연결이 없으면 `error{internal}`이다. 목록 크기 상한은 두지 않는다.
 - `{ type: 'chat:action', action: 40개 동사 enum, target?: string(min 1, max 64), ordinal?: int(≥ 1), text?: string(min 1, max 512), id?: string }` — 감정표현(#37, v49, 원본 `action`). `chat:emote`(E3-4)는 v49에서 삭제했다. `target`은 서버가 방에서 해석할 질의이고 `text`는 동사 앞 원문(부사 원문)이다. 침묵(PSILNC)이면 `error{rule_rejected, 한마디도 할수 없습니다!}`다.
-- 결과는 시점별 `chat:acted`(`actor`·`target`·`observer`, 투명 행위자·대상은 이름 null)이고, 전 서버 공지는 `chat:notice{notice: kind 판별 union}`(`arrived`·`departed`·`died`·`levelUp`·`prestige`·`statUpgrade`·`married`·`divorced`)다. 둘 다 상태 이벤트라 `correlationId`를 싣지 않는다. 판정·와이어 상세는 [`social-chat.md`](social-chat.md)가 담당한다.
+- 결과는 시점별 `chat:acted`(`actor`·`target`·`observer`, 투명 행위자·대상은 이름 null)이고, 전 서버 공지는 `chat:notice{notice: kind 판별 union}`(`arrived`·`departed`·`died`·`levelUp`·`prestige`·`statUpgrade`·`married`·`divorced`·`familyJoined`·`familyLeft`)다. 둘 다 상태 이벤트라 `correlationId`를 싣지 않는다. 판정·와이어 상세는 [`social-chat.md`](social-chat.md)가 담당한다.
   - 감정표현은 `ChannelPort`를 거치지 않고 핸들러가 방 점유자마다 `sendToRoom`으로 보낸다. 시전 의존(`deps.cast`)이 있을 때만 등록되며, 옛 `chat:emote` 프레임은 레지스트리에 없어 `unknown_type`으로 거부된다.
 - `{ type: 'world:move', direction: string(min 1, max 32), id?: string }` — 이동.
   - `direction`은 방 그래프 출구 **이름**과 정확히 일치해야 하는 문자열이다. 상한 32는 입력 위생용이다(어떤 출구 이름도 이 안에 든다).
@@ -354,7 +354,7 @@
   - compare 무기: `{ action: 'compare', item: string(min 1), kind: 'weapon', minLevel: int | null, perClass: { fighter, assassinThief, paladinRanger, others: int } | null }`
   - status: `{ action: 'status', name: string(min 1), cells: int(0..15), tier: 'cyan'|'green'|'yellow'|'magenta'|'red' }`
   - time: `{ action: 'time', gameHour: int(0..23), realTimeMs: int(min 0) }`
-  - who: `{ action: 'who', layout: 'wide'|'compact', players: [{ name: string(min 1), marked: boolean, level: int(min 1), class: int, race: int, familyId: int(min 1) | null }] }` (v39). 표시 문자열 없이 정수 코드만 싣고 클라이언트가 shared 카탈로그로 그린다.
+  - who: `{ action: 'who', layout: 'wide'|'compact', players: [{ name: string(min 1), marked: boolean, level: int(min 1), class: int, race: int, familyId: int(min 1) | null, familyName: string | null }] }` (v39, `familyName`은 v76). 직업·종족은 정수 코드만 싣고 클라이언트가 shared 카탈로그로 그린다. 패거리는 운영자가 정한 이름이라 카탈로그에 없어 이름을 싣는다.
   - whois: `{ action: 'whois', name: string(min 1), gender: 'male'|'female', level: int(min 1), class: int, race: int }` (v39)
   - health·info: `protocol/infoSheetEvents.ts`의 `healthResultSchema`·`infoSheetResultSchema`(v56) — 값만 싣고 문구는 클라이언트가 원본 printf 형식으로 그린다. 필드는 [`info-commands.md`](info-commands.md) §건강·점수·§정보가 기준이다.
   - who 접속자·whois·health·info는 선택 키 `title?`(고른 칭호 원문, 없으면 키 없음, #346)을 싣는다. 건강·봐 자신·사람의 `description`은 캐릭터 묘사 저장값이다.

@@ -11,7 +11,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 | 1 | `chat-channels-and-tell` | 병합(PR #331, v47) |
 | 2 | `social-actions-and-world-notices` (이 문서) | 감정표현 + 전역 공지 + 일일한도 재검토 |
 | 3 | `mail-and-boards` | 후속 |
-| 4 | `family-marriage-follow` | 결혼·이혼 공지는 `chat:notice` kind `married`·`divorced`로 얹었다([`marriage.md`](marriage.md)). 패거리·문주 사망 공지는 후속이고 같은 방식으로 얹는다 |
+| 4 | `family-marriage-follow` | 결혼·이혼 공지는 `chat:notice` kind `married`·`divorced`로 얹었다([`marriage.md`](marriage.md)). 패거리 가입·탈퇴 공지는 `familyJoined`·`familyLeft`로 얹었다([`family-guild.md`](family-guild.md)). 문주 사망 공지는 후속이고 같은 방식으로 얹는다 |
 
 이 토픽 안에는 두 묶음이 있고 서로의 코드를 쓰지 않는다. 한 PR로 낸 이유는 와이어 번호를 한 번만 올리고 같은 진입 문서와 표시 파일을 공유하기 때문이다.
 
@@ -86,6 +86,8 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 | `statUpgrade` | `name` | `### <이름>님의 능력치가 향상이 되었습니다!` | `command11.c:1103`, `broadcast_all` |
 | `married` | `first`(신청한 사람), `second`(받아들인 사람) | `### <first>님과 <second>님이 결혼을 하였습니다.` | `command11.c:1214`, `broadcast_all` |
 | `divorced` | `first`(받아들인 사람), `second`(신청한 사람) | `### <first>님과 <second>님이 이혼을 하였습니다.` | `command11.c:1335-1336`, `broadcast` |
+| `familyJoined` | `name`, `family`(패거리 이름) | `### <이름>님이 <패거리>에 가입을 하였습니다.` | `command11.c:642`, `broadcast_all` |
+| `familyLeft` | `name`, `family` | `### <이름>님이 <패거리>에서 탈퇴를 하였습니다.` | `command11.c:716`, `broadcast_all` |
 
 처치자는 원본 `%1m`이라 플레이어여도 "님"이 없고, 수신자에게 가려지면 `누군가`다. 공지 주인공(입장자·퇴장자·사망자·레벨 상승자) 이름은 가리지 않는다(원본 `%s`).
 
@@ -99,9 +101,10 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 | 사망(그 밖) | `ws/playerDeathNotice.ts`의 `notifyPlayerDeath`, 사망 seam 뒤 부활 알림 앞 | RSUVIV가 아님. `killerId`가 있으면 플레이어 처치자(PvP 근접·주문), 없고 `creatureKillerName`이 있으면 몬스터 처치자(대화 주문), 둘 다 없으면 `killer: null`(DoT·등반 낙상) | 라이브 접속자 전원 |
 | 레벨·초인 | `ws/handlers/train.ts`가 성공 결과를 확정한 뒤 `deps.announce` | `prestige === 'caretaker'`면 `prestige`, 아니면 `levelsGained >= 1`이면 `levelUp`, 나머지는 없음 | 라이브 접속자 전원 중 수련자 본인 제외, 본인은 응답 끝에서 받는다 |
 | 향상 | `ws/handlers/statUpgrade.ts`가 구입 결과를 확정한 뒤 `deps.announce` | 구입 성공 | 라이브 접속자 전원 중 본인 제외, 본인은 응답 첫 이벤트로 받는다 |
+| 패거리 가입·탈퇴 | `ws/handlers/familyCommand.ts`의 `announceFamily` | 가입허가·탈퇴를 확정한 뒤 | 라이브 접속자 전원(본인·`noBroadcast` 포함) |
 
 - fan-out은 `ws/worldNotice.ts`의 `broadcastWorldNotice`다. `liveRegistry.list()`를 돌며 `noBroadcast` 필터(`refuseNoBroadcast`)와 `exclude`를 적용하고 수신자마다 `isolateCall`로 예외를 격리한다. 던지지 않는다.
-- 입장·퇴장·이혼은 잡담듣기 거부(`noBroadcast`)를 따르고(원본 `broadcast`의 PNOBRD), 사망·레벨·초인·향상·결혼은 거르지 않는다(원본 `broadcast_all`).
+- 입장·퇴장·이혼은 잡담듣기 거부(`noBroadcast`)를 따르고(원본 `broadcast`의 PNOBRD), 사망·레벨·초인·향상·결혼·패거리 가입·탈퇴는 거르지 않는다(원본 `broadcast_all`).
 - **입장 공지가 입장자 본인에게 가지 않는 이유**: FSM은 `place`를 `session:entered` emit보다 앞에서 부른다. 본인에게 보내면 본인 소켓의 첫 프레임이 `chat:notice`가 되어 진입 이벤트 순서(`session:* → world:room → inventory:snapshot → character:stats`) 계약이 깨진다.
 - **수련 공지는 본인을 응답 배열 끝에 붙인다**: 응답은 `progress:trained → character:stats → chat:notice`다. 핸들러 안에서 `sendToCharacter`로 본인에게 직접 보내면 반환 응답보다 먼저 도착해 순서가 뒤집힌다. `announce(notice, actorId)`는 수련자 본인을 뺀 접속자에게 보낸다.
 - **rebind 무공지**: link-dead 유예 안 재연결은 엔트리가 남아 있어 새 배치가 아니고 월드를 떠난 적도 없다. 입장·퇴장 공지가 모두 없다.
@@ -183,7 +186,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 - **PvP 처치자 가림이 사실상 일어나지 않음**: 공격이 투명을 먼저 풀기 때문이다.
 - **DM 투명 캐릭터의 사망·수련 공지**: 입장·퇴장은 DM 투명(`dmInvisible`)을 공지하지 않지만 사망·레벨·초인·향상 공지는 거르지 않는다. 원본 `broadcast_all` 경로를 그대로 따른 것이며(D19), 투명 노출 정책은 #332·#325가 DM 투명 명령과 함께 정한다.
 - **사망 공지 범위**: 사망자 본인과 잡담듣기 거부자도 받는다(원본 `broadcast_all`). 대련장(RSUVIV) 사망은 공지하지 않는다.
-- **범위 밖**: 자살 신청·패거리·문주 사망·DM 공지·서버 종료·낮밤·월드 이벤트 공지, 감정표현 문구 결함 수정, 감정표현 UI(#62), 채널별 스트림은 social-chat-ui.md, `감정표현 도움` 목록.
+- **범위 밖**: 자살 신청·문주 사망·DM 공지·서버 종료·낮밤·월드 이벤트 공지, 감정표현 문구 결함 수정, 감정표현 UI(#62), 채널별 스트림은 social-chat-ui.md, `감정표현 도움` 목록.
 
 ## 관련 문서
 

@@ -154,7 +154,7 @@ raw `flags` hex 필드를 두지 않는 규약대로, 성격 플래그도 플래
 | `setDmInvisible(c, on)` | `dmInvisible: on` | — | DM 명령(오라클 dm1.c:652·dm2.c:681)에서만 호출하고 호출처가 DM 등급을 먼저 검사한다. seam은 등급을 보지 않는다 |
 | `setChaos(c, on)` | `chaos: on` | — | 오라클 경로(물약 magic1.c:548)에서만 켠다. 다른 경로에서 켜면 본인 동의 없이 PvP 대상이 된다. 생성 인터뷰 경로(command1.c:302-316)는 신규 문서 리터럴에 `chaos: 선택 === 2`를 직접 싣는다(기존 `Character`가 없어 seam을 거치지 않는다) |
 | `setWimpy(c, threshold \| null)` | `wimpy: { threshold }` 또는 `null` | `threshold` 2 이상 정수 | 호출처는 설정·해제 핸들러(`ws/handlers/options.ts`, #198)다. 오라클 해석(1·생략 → 10, 16비트 잘림, 최소 2)은 `character/wimpyThreshold.ts` `resolveWimpyThreshold`가 하고, 해제는 `null`을 넘긴다 |
-| `setFamily(c, id \| null)` | `family: { id }` 또는 `null` | `id` 1 이상 정수 | 오라클 경로(패거리 가입 command11.c:636)에서만 켠다. 다른 경로에서 켜면 본인 동의 없이 PvP 대상이 된다 |
+| `setFamily(c, id \| null)` | `family: { id }` 또는 `null` | `id` 1 이상 정수 | 가입허가(command11.c:636)와, 소속 문서가 패거리원인 사람의 소속 정리(운영자가 지정한 두목 포함)에서만 켠다. 다른 경로에서 켜면 본인 동의 없이 PvP 대상이 된다 |
 | `setFamilyRecall(c, on)` | `familyRecall: on` | — | 호출처는 설정·해제 핸들러(`ws/handlers/options.ts`)다. 켜기 자격(`family != null`)은 호출자 책임이고 seam은 보지 않는다. 끄기는 `false` 대입이다 |
 | `setChannelRefusal(c, field, on)` | `[field]: on` (`field`는 `noTells`·`noBroadcast`·`noCheer`) | — | 호출처는 설정·해제 핸들러(`ws/handlers/options.ts`)다. 설정은 현재 값을 뒤집어(`character[field] !== true`) 넘기는 토글이고, 해제는 `false`를 넘긴다. 끄기는 키를 지우지 않고 `false` 대입이다 |
 
