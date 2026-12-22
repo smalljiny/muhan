@@ -32,7 +32,7 @@ E4-1a 런타임 뼈대(1Hz `WorldClock`·타이머 주입 확장 지점(seam)·g
 | `createGoHandler` | `packages/server/src/ws/handlers/go.ts` | `world:go` 핸들러(사전 단계·출구 해석·`moveThroughExit` 호출, 응답은 `move.ts`와 공유) |
 | `checkRoomExits` | `packages/server/src/world/checkExits.ts` | 방 입장 시 그 방 출구의 자동 재잠금/재닫힘(순수 함수) |
 | `createRoomChannelAdapter` | `packages/server/src/ws/roomChannelAdapter.ts` | `ChannelPort` 실 구현 — 방 멤버 동기 fan-out |
-| `judgeRecall`·`RECALL_ROOM_ID` | `packages/server/src/world/recall.ts` | 귀환 순수 판정(전투 → 광장 → 도력 박탈 여부)과 목적지 `recallDestination`(패거리귀환이면 3300 + 패거리 번호, 아니면 1001) |
+| `judgeRecall`·`RECALL_ROOM_ID` | `packages/server/src/world/recall.ts` | 귀환 순수 판정(전투 → 광장 → 그룹 → 도력 박탈 여부)과 목적지 `recallDestination`(패거리귀환이면 3300 + 패거리 번호, 아니면 1001) |
 | `judgePrepare`·`prepareInterval`·`clearsPrepareOnArrival` | `packages/server/src/world/trapPrepare.ts` | 경계 판정(이미 경계 → 대기)·대기 간격·도착 해제 함정 번호 규칙(순수) |
 | `clearPrepareOnArrival`·`setTrapPrepare` | `packages/server/src/character/trapPrepare.ts` | 캐릭터 문서 `trapPrepare`의 불변 갱신 |
 | `createRecallHandler`·`createPrepareHandler`·`createPushHandler` | `packages/server/src/ws/handlers/recall.ts`·`prepare.ts`·`push.ts` | `world:recall`·`world:prepare`·`world:push` 핸들러(조립은 `ws/movementCommandDeps.ts`) |
