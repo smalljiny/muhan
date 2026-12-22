@@ -404,35 +404,36 @@ COMMIT_MSG
   Refs #206
   ```
 
-### [ ] Story 3: 투표 와이어 명령·이벤트와 PROTOCOL 71
+### [x] Story 3: 투표 와이어 명령·이벤트와 PROTOCOL 71
 
 - **Type**: tdd
 - **Goal**: `vote:open`·`vote:cast` 명령, `vote:composing`·`vote:recorded` 이벤트, 원문 표 `VOTE_TEXT`와 한도 상수를 공유 프로토콜에 더하고 PROTOCOL을 71로 올리며, 클라이언트 이벤트 전수 표와 `transport-protocol.md` bump 행을 맞춘다(G1·G4 와이어, §3.6·§3.7 분류, D18).
 - **Tasks**:
-  - [ ] T3.1 — Create voteCommands.ts with VOTE_TEXT, limits and command schemas
+  - [x] T3.1 — Create voteCommands.ts with VOTE_TEXT, limits and command schemas
     - 새 `packages/shared/src/protocol/voteCommands.ts`(< 90줄): `VOTE_QUESTION_MAX = 79`, `VOTE_QUESTION_TEXT_MAX = 500`, `VOTE_CHOICES = 'ABCDEFG'`, `VOTE_TEXT`(스펙 §3.6 표 13개 키, 항목마다 원본 줄 번호 주석, 프롬프트 둘은 끝 공백 포함), `voteOpenCommandSchema = z.strictObject({ type: z.literal('vote:open'), id })`, `voteCastCommandSchema = z.strictObject({ type: z.literal('vote:cast'), revision: z.int().min(1), choices: z.string().regex(/^[A-G]{1,79}$/), id })`. `id` 정의는 `fingerCommands.ts`와 같다.
     - 새 `voteCommands.test.ts`: strict(모르는 키 거부), `choices` `''`·`'H'`·`'a'`·80자 거부와 79자 통과, `revision` 0·소수 거부, `id` 선택, `VOTE_TEXT` 값이 스펙 표와 문자 단위로 같다(`changePrompt`·`choicePrompt` 끝 공백 포함).
-  - [ ] T3.2 — Create voteEvents.ts with composing and recorded strict schemas
+  - [x] T3.2 — Create voteEvents.ts with composing and recorded strict schemas
     - 새 `packages/shared/src/protocol/voteEvents.ts`(< 50줄): `vote:composing{ revision: int≥1, questions: string(1..500)[](1..79), alreadyVoted: boolean }`, `vote:recorded{}`. `questions`는 길이만 검증한다.
     - 새 `voteEvents.test.ts`: 통과 표, `questions` 0개·80개·501자·빈 문자열 거부, 모르는 키 거부, 금지 문자가 든 문항 통과.
-  - [ ] T3.3 — Register vote schemas in unions and re-export from protocol index
+  - [x] T3.3 — Register vote schemas in unions and re-export from protocol index
     - `commands.ts` 33 뒤 import 1, 583 뒤 주석 1 + 스키마 2. `events.ts` 64 뒤 `import * as voteEvents`, 655 뒤 주석 1 + 두 스키마. `protocol/index.ts` 293 뒤 `VOTE_TEXT`·상수·스키마·타입 재노출.
     - union 파싱 확인은 위 새 테스트 파일에서 `clientCommandSchema`·`serverEventSchema`로 한다(기존 union 테스트는 고치지 않는다).
-  - [ ] T3.4 — Bump PROTOCOL_VERSION to 71 with history and transport doc rows
+  - [x] T3.4 — Bump PROTOCOL_VERSION to 71 with history and transport doc rows
     - `version.ts` 100 뒤 빈 주석 줄 + 스펙 §3.6 71 단락, 102 값 71. `version.test.ts` 5·6("…버전은 71이다", `toBe(71)`), `index.test.ts:97` `toBe(71)`.
     - `docs/specs/transport-protocol.md`: 31행 값 71, 33행 맨 앞 단어만 "그 전 bump", 그 위에 스펙 §3.6의 새 행 "- 직전 bump(70 → 71, 프로토콜 v71)는 #347 `투표`의 …", 896 뒤 `  - 70→71: #347 \`vote:open\`·\`vote:cast\` 명령, \`vote:composing\`·\`vote:recorded\` 이벤트 신설(\`voteCommands.ts\`·\`voteEvents.ts\`)`.
-  - [ ] T3.5 — Classify vote events in client exhaustive event tables
+  - [x] T3.5 — Classify vote events in client exhaustive event tables
     - `combatLogFilter.ts` 171 뒤 주석 + `'vote:composing': false`, `'vote:recorded': false`. `errorLifetime.ts` 99 뒤 주석 + 둘 다 `true`(본인 명령 결과 — `forge:composing`·`finger:result` 선례).
     - 테스트: `combatLogFilter.test.ts` EXPECTED 136 뒤 두 줄, FIXTURES 611 뒤 유효한 `vote:composing`(2문항)·`vote:recorded` 픽스처, `streamChannel.test.ts` 60 뒤 두 줄 `'game'`, `errorLifetime.test.ts` 65 뒤 두 줄.
 - **Completion Criteria**:
-  - [ ] P-V 명령 전부 exit 0, 새 knip·deps 경고 0줄
-  - [ ] P-B 세 곳 동기 검사와 상단 bump 행 세 줄 검사가 모두 exit 0
-  - [ ] 버전 이력 보존 검증: `git diff -U0 "$MB" -- packages/shared/src/protocol/version.ts | grep -E '^-[^-]'` 출력이 `-export const PROTOCOL_VERSION = 70` 한 줄뿐
-  - [ ] 변경 이력 보존 검증: `git diff -U0 "$MB" -- docs/specs/transport-protocol.md | grep -E '^-[^-]'` 출력이 31행 값 줄과 33행 직전 행 두 줄뿐
-  - [ ] 서버 미등록 검증: `grep -rnE "'vote:(open|cast)'" packages/server/src --include='*.ts'` exit 1, 출력 없음
-  - [ ] `git diff --exit-code "$MB" -- packages/client/src/components/streamChannel.ts` exit 0
-  - [ ] P-A: `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1, `transport-protocol.md` 2, 이전 Story 값 유지, 그 밖 삭제 0
-  - [ ] P-L·P-F(`docs/specs/`는 `transport-protocol.md`만 변경)·P-N·P-T(이 Story 행만)·P-X 통과
+  - [x] P-V 명령 전부 exit 0, 새 knip·deps 경고 0줄
+  - [x] P-B 세 곳 동기 검사와 상단 bump 행 세 줄 검사가 모두 exit 0
+  - [x] 버전 이력 보존 검증: `git diff -U0 "$MB" -- packages/shared/src/protocol/version.ts | grep -E '^-[^-]'` 출력이 `-export const PROTOCOL_VERSION = 70` 한 줄뿐
+  - [x] 변경 이력 보존 검증: `git diff -U0 "$MB" -- docs/specs/transport-protocol.md | grep -E '^-[^-]'` 출력이 31행 값 줄과 33행 직전 행 두 줄뿐
+  - [x] 서버 미등록 검증: `grep -rnE "'vote:(open|cast)'" packages/server/src --include='*.ts'` exit 1, 출력 없음
+  - [x] `git diff --exit-code "$MB" -- packages/client/src/components/streamChannel.ts` exit 0
+  - [x] P-A: `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1, `transport-protocol.md` 2, 이전 Story 값 유지, 그 밖 삭제 0
+  - [x] P-L·P-F(`docs/specs/`는 `transport-protocol.md`만 변경)·P-N·P-T(이 Story 행만)·P-X 통과
+- **Done**: 889f238c3b7ccac01fee3b92471a6d67911c9136
 - **Commit**: `feat(shared): 투표 명령·이벤트를 와이어에 더하고 프로토콜 버전을 올린다`
   ```
   투표 열기·확정 명령 vote:open·vote:cast와 이벤트 vote:composing·
