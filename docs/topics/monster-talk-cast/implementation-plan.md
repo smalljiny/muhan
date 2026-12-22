@@ -347,14 +347,14 @@ COMMIT_MSG
   Refs #401
   ```
 
-### [ ] Story 3: 대화 주문 행동의 순수 계획 모듈
+### [x] Story 3: 대화 주문 행동의 순수 계획 모듈
 
 - **Type**: tdd
 - **Goal**: 주문 이름 조회 → 공격/비공격 분기 → 비공격 적대 거부 → 대상 가시성·이름 바이트 길이 → 시전 게이트 → 사과 규칙을 원본 순서대로 판정하는 순수 모듈을 만든다(Goal 1·2, §1.1.2·§3.2·§3.4·§3.5, D2·D3·D4·D5·D7).
 - **Tasks**:
-  - [ ] T3.1 — Export canCreatureSee with a narrowed sight input type
+  - [x] T3.1 — Export canCreatureSee with a narrowed sight input type
     - `talkActions.ts`: 43행 위에 `/** 몬스터 시야 판정 입력 — 몬스터 flags, 합성한 플레이어 flags, 플레이어 class. */ export type CreatureSightInput = Pick<SocialInput, 'creatureFlags' | 'playerFlags' | 'playerClass'>` 삽입, 44행 서명을 `export function canCreatureSee({ creatureFlags, playerFlags, playerClass }: CreatureSightInput): boolean`로 교체(본문 불변, P-A 1). `planSocial`의 호출(:62)은 그대로 컴파일된다.
-  - [ ] T3.2 — Implement planTalkCast and shouldApologize in talk/monsterCast.ts
+  - [x] T3.2 — Implement planTalkCast and shouldApologize in talk/monsterCast.ts
     - 새 `packages/server/src/talk/monsterCast.ts`(≤ 300줄, `ws/` import 금지). 내보내기:
       - `TALK_CAST_SPELLS: ReadonlySet<number>` — 실데이터 31종에서 축지법·저주해소를 뺀 29종 spellNo(공격 7, 지원 5, 디버프 3 = 혼동·실명·공포, 버프 14 = 발광 포함). 상수 이름은 `SPELL_NO`로 적는다.
       - `APOLOGY_EXEMPT: ReadonlySet<number>` = `{SPELL_NO.SRESTO, SPELL_NO.SSHOCK}`(D7 — 도력반, 원본 ospell 인덱스 버그로 권풍술).
@@ -363,16 +363,17 @@ COMMIT_MSG
       - `planTalkCast(input: { spellName, creature: Pick<CreatureInstance, 'flags' | 'enemies'>, caster: Caster, playerId, playerName, playerFlags, playerClass }): TalkCastPlan`. 순서: ① `SPELL_CATALOG`에서 `koreanName === spellName` 완전 일치(원본 `strcmp`, :940) 없으면 `none` ② `TALK_CAST_SPELLS` 밖이면 `unported` ③ `ospellOf(spellNo)`가 있으면 공격 갈래(적대 검사 없음, :950-955), 아니면 `creature.enemies.includes(playerId)`면 `refused` ④ 대상: 발광은 판정하지 않는다(시전자 자신). 그 밖은 `canCreatureSee` 거짓이면 `blocked{target}`. 이름 바이트(`eucKrByteLength`)가 공격 `< 2`, 혼동·공포 `< 3`이면 `blocked{target}` ⑤ 게이트(`magic/gate.ts` 술어만 사용): 공격 = 마나(`osp.mp`)·습득, 지원 = `spell.gateOrder` 순서로 마나·`passesClassGate(class, spell.allowedClasses)`·습득, 디버프 = `rule.gateOrder` 순서로 마나·`class >= rule.minClass`·습득(`arena` 단계는 혼동·실명·공포 행에 없음 — 있으면 던진다), 버프·발광 = `BUFF_GATE_ORDER`(마나·습득). 실패면 `blocked{gate}` ⑥ `execute`.
       - `shouldApologize(spellNo, mpBefore, mpAfter): boolean` = `mpBefore === mpAfter && !APOLOGY_EXEMPT.has(spellNo)`(964-967).
     - 새 테스트 `monsterCast.test.ts`: 스펙 §1.1.2 원본 줄 번호 대조 표 행마다 1 케이스(`it.each`, 행 이름에 `// command8.c:<줄>`): 930 MP 기억(계획은 MP를 바꾸지 않는다 — 계획 전후 `caster.mpCurrent` 동일), 938-948 미등록 이름 → `none`(접두 `회`도 `none`), 950-955 공격 갈래는 적 목록에 있어도 `execute`, 956-959 비공격 + 적 → `refused`, 960-961 `execute`, 964-967 사과 판정(MP 그대로 → true, 감소 → false, 권풍술 → false, 도력반 → false). 미이식 둘 → `unported`. 대상 행: PINVIS + 몬스터 MDINVI 없음 → `blocked{target}`, MDINVI 있음 → `execute`, class ≥ CARETAKER + PDMINV → `blocked{target}`, 한글 한 글자 이름(2바이트) 혼동·공포 → `blocked{target}`, 같은 이름 공격 → `execute`, ASCII 한 글자 이름 공격 → `blocked{target}`, 발광은 투명 플레이어여도 `execute`.
-  - [ ] T3.3 — Pin gate parity and plan invariants with gate and property tests
+  - [x] T3.3 — Pin gate parity and plan invariants with gate and property tests
     - 새 테스트 `monsterCast.gates.test.ts`: 회복·치료·개안술 class 0·1·7 → `blocked{gate}`, INVINCIBLE → `execute`, 실명 class 0·1·7 → `blocked{gate}`, 해독 class 0 → `execute`, 마나 부족·미습득 → `blocked{gate}`, 마법사 전용 3종(동설주·파천풍·태양안) class 0 → `execute`(코어가 MP 차감 뒤 막는다). 패리티: 29종 × class 0..DM × 마나(충분·부족) × 습득(있음·없음)에서 비공격 갈래 게이트 결과가 `ws/castGates.ts` `checkSupportGates`·`ws/debuffCastGates.ts` `checkDebuffGates`·`ws/buffCastGates.ts` `checkBuffGates`의 `ok`와 같다(테스트에서만 `ws/` import — `bank/bankVault.property.test.ts` 선례).
     - 새 테스트 `monsterCast.property.test.ts`(fast-check): 임의 이름·적 목록·flags·class·MP에서 ① 계획이 `caster.mpCurrent`와 입력 객체를 바꾸지 않는다 ② `refused` ⇒ 비공격이고 적 목록에 있음 ③ 공격 주문은 `refused`가 아니다 ④ `shouldApologize` ⇔ (MP 같음 ∧ 면제 아님).
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] 도메인 계층 검증: `grep -nE "from '\.\./ws/" packages/server/src/talk/monsterCast.ts` exit 1, 출력 없음
-  - [ ] 순수성 검증: `added packages/server/src/talk/monsterCast.ts | grep -E 'Math\.random|Date\.now\(\)|mpCurrent\s*-?='` exit 1, 출력 없음
-  - [ ] 사회 행동 판정 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/talk/talkActions.test.ts packages/server/src/talk/talkActions.property.test.ts` exit 0이고 두 테스트 통과
-  - [ ] P-A: `talkActions.ts` 1(44), 그 밖 삭제 0
-  - [ ] P-L(`talkActions.ts` +4 이하, `monsterCast.ts` ≤ 300)·P-F·P-T(기존 테스트 변경 없음)·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] 도메인 계층 검증: `grep -nE "from '\.\./ws/" packages/server/src/talk/monsterCast.ts` exit 1, 출력 없음
+  - [x] 순수성 검증: `added packages/server/src/talk/monsterCast.ts | grep -E 'Math\.random|Date\.now\(\)|mpCurrent\s*-?='` exit 1, 출력 없음
+  - [x] 사회 행동 판정 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/talk/talkActions.test.ts packages/server/src/talk/talkActions.property.test.ts` exit 0이고 두 테스트 통과
+  - [x] P-A: `talkActions.ts` 1(44), 그 밖 삭제 0
+  - [x] P-L(`talkActions.ts` +4 이하, `monsterCast.ts` ≤ 300)·P-F·P-T(기존 테스트 변경 없음)·P-X 통과
+- **Done**: 929e3930d67a6a12f5d4d313c63586d02503f97e
 - **Commit**: `feat(server): 대화 주문 행동의 원본 판정을 순수 계획 모듈로 옮긴다`
   ```
   주문 이름 완전 일치 조회, 공격·비공격 분기, 비공격 주문의 적대 거부,
