@@ -1,6 +1,6 @@
 # 줘 — 물건·금화 주기 (item-give)
 
-입력란 `<물건> <사람> 줘`·`<금액>냥 <사람|몬스터> 줘`를 원본 `give`·`give_money`(`legacy/muhan/src/command8.c:28-193`)의 판정 순서·문구대로 처리하는 기준 문서(#343 일부). 같은 방 사람에게 미착용 소지품 하나를, 같은 방 사람이나 몬스터에게 금화를 건넨다. `교환`·`태워`·`소각`·`감정`은 범위 밖이다(§범위 밖).
+입력란 `<물건> <사람> 줘`·`<금액>냥 <사람|몬스터> 줘`를 원본 `give`·`give_money`(`legacy/muhan/src/command8.c:28-193`)의 판정 순서·문구대로 처리하는 기준 문서(#343 일부). 같은 방 사람에게 미착용 소지품 하나를, 같은 방 사람이나 몬스터에게 금화를 건넨다. `교환`은 [`item-trade.md`](item-trade.md), `태워`·`소각`·`감정`은 [`item-burn-appraise.md`](item-burn-appraise.md)가 기준이다.
 
 ## 개요
 
@@ -148,7 +148,7 @@
 
 ## 범위 밖
 
-- `태워`·`소각`·`감정`(후속 토픽), `교환`(캐릭터 임무 비트가 스키마에 없어 선행 결정 필요). 남는 passthrough는 [command-line-verbs.md](command-line-verbs.md) §남는 passthrough 동사.
+- `태워`·`소각`·`감정`은 [`item-burn-appraise.md`](item-burn-appraise.md), `교환`은 [`item-trade.md`](item-trade.md). 남는 passthrough는 [command-line-verbs.md](command-line-verbs.md) §남는 passthrough 동사.
 - 물건을 몬스터에게 주기(원본도 거부), UI 버튼·id 지목(입력란 전용), DM 투명(`PDMINV`).
 
 ## 유효한 결정

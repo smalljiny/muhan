@@ -763,7 +763,7 @@ db.characters.updateMany(
 | 5 | `stat-upgrade-purchase` | 향상 | 이식됨 — [§향상](#향상)이 기준이다 |
 
 - 향상과 칭호·묘사는 `packages/shared/src/schema/character.ts`에 선택 필드를 더했다. 직업전환·메모는 캐릭터 스키마를 바꾸지 않는다.
-- **ONAMED 소비처**: 원본에서 ONAMED를 읽는 곳은 `교환`(`trade`, `command10.c:709-712` "교역할 수 있는 물건이 아닙니다.")뿐이다. 교환은 아직 포트에 없다(#343 남는 passthrough). 교환을 이식할 때 ONAMED 물건 거부를 넣는다.
+- **ONAMED 소비처**: 원본에서 ONAMED를 읽는 곳은 `교환`(`trade`, `command10.c:709-712` "교역할 수 있는 물건이 아닙니다.")뿐이다. 포트의 교환도 같은 문구로 거부한다([`item-trade.md`](item-trade.md)).
 - 초인의 돌 생성(`update_moonstone`, `update.c:728-748`)과 이름 정렬 재삽입, DM 투명 `(*)` 표지는 범위 밖이다.
 - **묘사보기·칭호 색**: 방 목록의 사람별 묘사 줄은 묘사보기(PDSCRP) 설정과 방 표시 묶음(`roomViewShape`) 변경이 필요하고, 칭호 색은 색 설정(PANSIC·PBRIGH)이 필요하다. 둘 다 설정 표를 이식할 때 다룬다.
 - **패거리 명단(직업전환 K8)**: 직업전환은 원본의 패거리 명단 갱신(`edit_member`, `command7.c:1169-1172`)을 옮기지 않았다. 패거리 토픽(family-marriage-follow)이 명단을 만들 때 직업을 라이브 문서에서 읽으면 따로 갱신할 필요가 없다.

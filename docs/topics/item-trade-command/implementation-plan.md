@@ -24,7 +24,10 @@
   | `packages/shared/src/protocol/version.ts` | 1 | `PROTOCOL_VERSION = 68` 줄 |
   | `packages/shared/src/protocol/version.test.ts` | 2 | 테스트 이름 줄(:5) + 단언 줄(:6) |
   | `packages/shared/src/protocol/index.test.ts` | 1 | :97 번호 단언 |
-  | `docs/specs/transport-protocol.md` | 1 | 기존 "직전 bump" 행(:33)의 맨 앞 단어 → "그 전 bump" |
+  | `docs/specs/transport-protocol.md` | 2 | 기존 "직전 bump" 행(:33)의 맨 앞 단어 → "그 전 bump", :31 `PROTOCOL_VERSION = 68` 숫자(계획 정정: 번호를 올리면 틀린 문장이 된다) |
+  | `docs/specs/shop-commands.md` | 2 | :273·:275 "교환 명령은 없다"·범위 밖 서술(계획 정정: 구현으로 틀린 문장이 된다) |
+  | `docs/specs/growth-personal-commands.md` | 1 | :766 "교환은 아직 포트에 없다"(계획 정정) |
+  | `docs/specs/economy.md` | 1 | :129 "trade 물물교환 미이식"(계획 정정) |
   | `docs/specs/command-line-verbs.md` | 1 | 남는 passthrough 표 #343 행(:147) 삭제 |
   | `docs/specs/items-equipment.md` | 1 | :605 "거래(trade 물물교환)는 보류." → `item-trade.md` 링크 |
   | `docs/specs/item-give.md` | 2 | 머리글 :3 "`교환`·…은 범위 밖" 문장, §범위 밖 :151 "`교환`(캐릭터 임무 비트가 … 선행 결정 필요)" 구. :158 D1 결정 행은 당시 결정 기록이라 바꾸지 않는다 |
@@ -179,25 +182,26 @@
   Refs #206
   ```
 
-### [ ] Story 4: 입력란 `교환`과 결과 문구 표시
+### [x] Story 4: 입력란 `교환`과 결과 문구 표시
 - **Type**: tdd
 - **Goal**: 입력란 `<아이템> <몬스터> 교환`이 로컬 거부(T1·T2·서수 범위 밖) 또는 `item:trade`가 되고, `item:traded`·`item:tradeObserved`가 원문 문구로 보인다(G3, D12).
 - **Tasks**:
-  - [ ] T4.1 — Write failing input-line tests for interpretTradeCommand
+  - [x] T4.1 — Write failing input-line tests for interpretTradeCommand
     - 새 `packages/client/src/commandLine/interpretTradeCommand.test.ts`: 인자 0개 → `noArgs`, 1개 → `usage`, 2개 → `item:trade{target, trader}`, 3개 이상은 셋째 이후 무시, 서수 1 생략·99 전달, 몬스터 서수 범위 밖 → `notHere`, 아이템 서수 범위 밖 → `notCarried`, 둘 다 범위 밖이면 `notHere`가 먼저, 32자 절단, `모두`·냥 형식은 이름, `교` 한 글자는 `교란`(circle)으로 풀림. 로컬 거부 문구가 `TRADE_TEXT` 값과 같다
     - 새 `packages/client/src/commandLine/interpretTradeCommand.property.test.ts`: 동사가 `교환`인 임의 줄(유니코드·공백·서수 섞음) → 로컬 거부이거나 `clientCommandSchema` 통과 `item:trade`(`bad_payload` 없음)
-  - [ ] T4.2 — Implement interpretTradeCommand and add the trade HANDLERS row
+  - [x] T4.2 — Implement interpretTradeCommand and add the trade HANDLERS row
     - 새 `interpretTradeCommand.ts`(< 60줄): `TRADE_LOCAL_REJECT`는 `TRADE_TEXT`를 참조한다(문자열 리터럴 재작성 금지), 두 인자를 `toArgNameForm`으로 접는다
     - `interpretCommandLine.ts`: import(:25 뒤) 1줄, `HANDLERS` `['burn', …]`(:59) 뒤 `['trade', interpretTradeCommand]` 1행
-  - [ ] T4.3 — Add describeTradeEvent and wire it into describeEvent
+  - [x] T4.3 — Add describeTradeEvent and wire it into describeEvent
     - 새 `packages/client/src/components/describeTradeEvent.ts`(< 50줄)·`describeTradeEvent.test.ts`: §3.7 세 갈래 문구가 `TRADE_TEXT` 함수 결과(줄 단위)와 같다, 다른 이벤트 → `undefined`
     - `describeEvent.ts`: import(:162 뒤) 1줄, `incinerateText` 분기(:264-265) 뒤 2줄
 - **Completion Criteria**:
-  - [ ] T4.1·T4.3 새 테스트가 구현 전 실패, 후 통과: `pnpm --filter client exec vitest run src/commandLine/interpretTradeCommand.test.ts src/commandLine/interpretTradeCommand.property.test.ts src/components/describeTradeEvent.test.ts` exit 0
-  - [ ] `added -- packages/client/src/commandLine/interpretTradeCommand.ts | grep -nE '교환하시려구요|사용법:|여기 없습니다|갖고 있지 않습니다'` 출력 0, exit 1(문구 리터럴 없음, `TRADE_TEXT` 참조)
-  - [ ] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과, P-T 밖 기존 테스트 수정 0(P-X)
-  - [ ] 줄 수: `interpretCommandLine.ts` ≤ B+2, `describeEvent.ts` ≤ B+3, 두 파일 삭제 0(P-A, P-M 재측정 B 기준)
-  - [ ] `oracleVerbTable.ts`·`tokenizeCommandLine.ts`·`resolveVerb.ts`·`argForms.ts`·`interpretGiveCommand.ts`·`streamChannel.ts`·`EventLog.tsx`·`wsClient.ts` 포함 P-F 동결 diff 0, P-G 출력 0
+  - [x] T4.1·T4.3 새 테스트가 구현 전 실패, 후 통과: `pnpm --filter client exec vitest run src/commandLine/interpretTradeCommand.test.ts src/commandLine/interpretTradeCommand.property.test.ts src/components/describeTradeEvent.test.ts` exit 0
+  - [x] `added -- packages/client/src/commandLine/interpretTradeCommand.ts | grep -nE '교환하시려구요|사용법:|여기 없습니다|갖고 있지 않습니다'` 출력 0, exit 1(문구 리터럴 없음, `TRADE_TEXT` 참조)
+  - [x] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과, P-T 밖 기존 테스트 수정 0(P-X)
+  - [x] 줄 수: `interpretCommandLine.ts` ≤ B+2, `describeEvent.ts` ≤ B+3, 두 파일 삭제 0(P-A, P-M 재측정 B 기준)
+  - [x] `oracleVerbTable.ts`·`tokenizeCommandLine.ts`·`resolveVerb.ts`·`argForms.ts`·`interpretGiveCommand.ts`·`streamChannel.ts`·`EventLog.tsx`·`wsClient.ts` 포함 P-F 동결 diff 0, P-G 출력 0
+- **Done**: 47b362064dec5ad0f6bd443c7749fbd0663f9bb3
 - **Commit**: `feat(client): 입력란 교환을 와이어 명령으로 보내고 결과 문구를 표시한다`
   ```
   trade 동사가 아이템·몬스터 두 인자를 item:trade로 보낸다. 인자 부족과
@@ -227,7 +231,7 @@
   - [ ] `grep -n '보류' docs/specs/items-equipment.md | grep -n 'trade'` 출력 0, exit 1, `grep -c 'item-trade.md' docs/specs/items-equipment.md docs/specs/item-give.md docs/specs/item-burn-appraise.md`가 세 파일 모두 ≥ 1
   - [ ] `grep -c '교환(#343)' docs/specs/save-policy.md` = 1, `grep -c '교환' docs/glossary.md` ≥ 1
   - [ ] P-B 세 줄 검사 통과
-  - [ ] 삭제 수: `transport-protocol.md` 1, `command-line-verbs.md` 1, `items-equipment.md` 1, `item-give.md` 2, `item-burn-appraise.md` 2, `save-policy.md`·`glossary.md` 0(P-A)
+  - [ ] 삭제 수(계획 정정 반영): `transport-protocol.md` 2, `shop-commands.md` 2, `growth-personal-commands.md` 1, `economy.md` 1, `command-line-verbs.md` 1, `items-equipment.md` 1, `item-give.md` 2, `item-burn-appraise.md` 2, `save-policy.md`·`glossary.md` 0(P-A)
   - [ ] 줄 수: `transport-protocol.md` ≤ B+2, `command-line-verbs.md` ≤ B+0, `save-policy.md`·`glossary.md` ≤ B+1, `items-equipment.md`·`item-give.md`·`item-burn-appraise.md` ≤ B+0(P-L)
   - [ ] `docs/specs/persistence.md` diff 0(P-F), `pnpm type-check`·`pnpm lint`·`pnpm test` 통과
 - **Commit**: `docs(specs): 교환 기준 문서를 더하고 #343 네 동사 이식 완료를 기록한다`
@@ -243,4 +247,4 @@
 ## Follow-up Candidates
 - **임무 체계 이식(새 이슈, PR 때 생성 — D3·D17·§6 Q1)**: 캐릭터 임무 비트 선택 필드(`quests`, 스키마 v8 유지 선택 필드 선례), `quest_exp` 표, `add_prof`(무기 숙련·마법 영역 저장 필드), 줍기 임무 갈래(#222 D5 `not-yet` 해제), 교환 T12~T14(이 토픽의 `quest-reward` 거부 해제), 대화 행동 4(#347 `talk`와 연계), 정보 화면 임무 줄(`info-commands.md` H-D5). 이슈 생성 뒤 `item-trade.md` 범위 밖 절에 링크한다.
 - **#343 진행 표 정리(PR 때)**: 3행(item-trade-command)을 완료로 고치고 "임무 비트 선행 조건" 서술을 §1.1 정정대로 바꾼다.
-- **데이터 결함**: 템플릿 410 `해골 병사`(원하는 748·보상 749 없음)·494(보상 384 없음, 미배치)의 누락 템플릿은 변환기·월드 데이터 범위라 이 토픽에서 고치지 않는다(§5).
+- **데이터 결함**: 템플릿 410 `해골 병사`(보상 749 없음, 미배치)·494(보상 384 없음, 미배치)의 누락 템플릿은 변환기·월드 데이터 범위라 이 토픽에서 고치지 않는다(§5).
