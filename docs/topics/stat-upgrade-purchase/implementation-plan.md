@@ -67,28 +67,29 @@
 
 ## Story List
 
-### [ ] Story 1: 최대 체력·도력 가산분 저장 필드와 초인 최대치 가산
+### [x] Story 1: 최대 체력·도력 가산분 저장 필드와 초인 최대치 가산
 - **Type**: tdd
 - **Goal**: 캐릭터 선택 필드 `hpMaxBonus`·`mpMaxBonus`를 저장 스키마에 더하고, 초인 최대치 resolver가 그 값을 800·600에 더한다(G2).
 - **Tasks**:
-  - [ ] T1.1 — Write failing schema and resolver tests in new files
+  - [x] T1.1 — Write failing schema and resolver tests in new files
     - `packages/shared/src/schema/character.statUpgrade.test.ts`: 키 부재·0·큰 값(예 1,000,000) 통과, 음수·소수 거부, `schemaVersion` 8 기존 픽스처 그대로 파싱
     - `packages/shared/src/progression/maxResolvers.statUpgrade.test.ts`: 초인 `hpMaxBonus` 1200 → `resolveHpMax` 2000, `resolveEffectiveHpMax`는 잠력격발 활성 시 +100, 키 부재와 0이 같음, 초인 아닌 직업(1·9·11)에 가산분 키가 있어도 최대치 불변, Mp 대칭
     - fast-check property: 가산분 없는 임의 `{class, level}`에서 `computeHpMax`/`computeMpMax` 닫힌 식(초인은 800/600)과 같다, 초인이면 800/600 + 가산분
-  - [ ] T1.2 — Add optional hpMaxBonus and mpMaxBonus to characterSchema
+  - [x] T1.2 — Add optional hpMaxBonus and mpMaxBonus to characterSchema
     - `packages/shared/src/schema/character.ts` `description` 필드 뒤 주석 2줄 + `hpMaxBonus: z.int().min(0).optional()`·`mpMaxBonus` 2줄(스펙 §3.2 원문). `schemaVersion` 8 유지, backfill 없음
-  - [ ] T1.3 — Add the bonus to the CARETAKER branch of resolveHpMax and resolveMpMax
+  - [x] T1.3 — Add the bonus to the CARETAKER branch of resolveHpMax and resolveMpMax
     - `packages/shared/src/progression/maxResolvers.ts`: 두 resolver의 `Pick`에 `'hpMaxBonus'`/`'mpMaxBonus'`, 초인 갈래 `CARETAKER_HP_MAX + (char.hpMaxBonus ?? 0)`, 두 유효 resolver의 `Pick`에도 같은 키, 머리말 주석 1줄. 초인 밖 갈래는 바꾸지 않는다
-  - [ ] T1.4 — Add hpMaxBonus and mpMaxBonus rows to EXPECTED_KEYS
+  - [x] T1.4 — Add hpMaxBonus and mpMaxBonus rows to EXPECTED_KEYS
     - `packages/server/src/world/markCharacterDirty.test.ts` `EXPECTED_KEYS`에 2행(P-T 자리)
 - **Completion Criteria**:
-  - [ ] T1.1의 새 테스트가 T1.2·T1.3 전에 실패하고 후에 통과한다: `pnpm --filter shared exec vitest run src/schema/character.statUpgrade.test.ts src/progression/maxResolvers.statUpgrade.test.ts` exit 0
-  - [ ] `pnpm --filter server exec vitest run src/world/markCharacterDirty.test.ts` exit 0
-  - [ ] `pnpm --filter shared test`·`pnpm --filter server test` 통과, 목록 밖 기존 테스트 수정 0(P-X)
-  - [ ] `git diff --numstat "$MB" -- packages/shared/src/progression/maxResolvers.ts`의 삭제 6, `character.ts`·`markCharacterDirty.test.ts` 삭제 0(P-A)
-  - [ ] `character.ts` ≤ B + 4, `maxResolvers.ts` ≤ B + 8, `markCharacterDirty.test.ts` ≤ B + 2(P-L)
-  - [ ] `added -- packages/shared/src/schema/character.ts | grep -nE 'schemaVersion'` 출력 0, exit 1(버전 유지)
-  - [ ] P-F 동결 diff 0(특히 `characterBackfill.ts`·`characterSchemas.ts`·`markCharacterDirty.ts`), P-G 출력 0
+  - [x] T1.1의 새 테스트가 T1.2·T1.3 전에 실패하고 후에 통과한다: `pnpm --filter shared exec vitest run src/schema/character.statUpgrade.test.ts src/progression/maxResolvers.statUpgrade.test.ts` exit 0
+  - [x] `pnpm --filter server exec vitest run src/world/markCharacterDirty.test.ts` exit 0
+  - [x] `pnpm --filter shared test`·`pnpm --filter server test` 통과, 목록 밖 기존 테스트 수정 0(P-X)
+  - [x] `git diff --numstat "$MB" -- packages/shared/src/progression/maxResolvers.ts`의 삭제 6, `character.ts`·`markCharacterDirty.test.ts` 삭제 0(P-A)
+  - [x] `character.ts` ≤ B + 4, `maxResolvers.ts` ≤ B + 8, `markCharacterDirty.test.ts` ≤ B + 2(P-L)
+  - [x] `added -- packages/shared/src/schema/character.ts | grep -nE 'schemaVersion'` 출력 0, exit 1(버전 유지)
+  - [x] P-F 동결 diff 0(특히 `characterBackfill.ts`·`characterSchemas.ts`·`markCharacterDirty.ts`), P-G 출력 0
+- **Done**: d1f866e3c7ee86af34039855c33219b3d419d385
 - **Commit**: `feat(shared): 초인 최대 체력·도력 영구 가산분 필드와 최대치 가산을 더한다`
   ```
   캐릭터 선택 필드 hpMaxBonus·mpMaxBonus(0 이상 정수)를 더하고

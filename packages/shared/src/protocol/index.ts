@@ -269,6 +269,15 @@ export {
   memoExceedsLimit,
 } from './memoCommands.js'
 export { memoViewSchema, type MemoView } from './memoEvents.js'
+export {
+  STAT_UPGRADE_TEXT,
+  STAT_UPGRADE_WORDS,
+  statUpgradeTargetSchema,
+  statUpgradeCommandSchema,
+  type StatUpgradeTarget,
+  type StatUpgradeCommand,
+} from './statUpgradeCommands.js'
+export { statUpgradedEventSchema, type StatUpgradedEvent } from './statUpgradeEvents.js'
 export { stripForbiddenNameChars } from './chatText.js'
 export { appraiseTraitSchema, appraiseResultSchema } from './appraiseEvents.js'
 export type { AppraiseTrait, AppraiseResult } from './appraiseEvents.js'

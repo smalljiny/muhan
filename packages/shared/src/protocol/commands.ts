@@ -28,6 +28,7 @@ import { worldSearchCommandSchema, worldTrackCommandSchema } from './searchTrack
 import { forgeMakeCommandSchema, forgeOpenCommandSchema } from './forgeCommands.js'
 import { itemRememberCommandSchema, itemRenameCommandSchema } from './renameRememberCommands.js'
 import { memoWriteCommandSchema } from './memoCommands.js'
+import { statUpgradeCommandSchema } from './statUpgradeCommands.js'
 
 // 설정 키 스키마는 accountCommands.ts로 옮겼다 — 기존 import 경로를 지키려고 재노출한다.
 export { optionKeySchema } from './accountCommands.js'
@@ -572,6 +573,8 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   itemRememberCommandSchema,
   // 메모 남기기(offline-memo-notes §3.2) — 판정 분담은 memoCommands.ts 머리말.
   memoWriteCommandSchema,
+  // 향상(stat-upgrade-purchase §3.3) — 판정 분담은 statUpgradeCommands.ts 머리말.
+  statUpgradeCommandSchema,
   // 넣기 명령 — 소지품의 물건을 컨테이너에 넣는다. 물건은 item:drop과 같은 3형태, 컨테이너는 소지품 id·바닥
   // id·이름(+서수) 중 정확히 하나다. id는 상관 키(선택, 거부 error의 correlationId로 반향).
   z

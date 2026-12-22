@@ -129,6 +129,8 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   // 메모(offline-memo-notes) — 본인 결과·접속 때 전달 모두 비전투 개인 통지다.
   'memo:written': false,
   'memo:delivered': false,
+  // 향상(stat-upgrade-purchase) — 본인 성장 결과라 비전투다.
+  'progress:statUpgraded': false,
   'item:bounced': false,
   'item:consumed': false,
   'item:given': false,
@@ -588,6 +590,7 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
     type: 'memo:delivered',
     memos: [{ sender: '철수', sentAt: 0, text: '안녕' }],
   },
+  'progress:statUpgraded': { type: 'progress:statUpgraded' },
   'item:bounced': { type: 'item:bounced', action: 'hold', itemName: '횃불' },
   'item:consumed': { type: 'item:consumed', action: 'drink', itemName: '회복약' },
   'item:given': {
