@@ -4,7 +4,7 @@ import { ASSASSIN, BARBARIAN, CLERIC, FIGHTER, PALADIN } from '../combat/constan
 import { SUPPORT_SPELLS, supportNoticeAnnouncesToRoom, type SupportSpell } from './supportSpells.js'
 
 /**
- * SUPPORT_SPELLS 표 — 회복·치유 8종과 저주해소를 오라클 원문 값에 고정한다(스펙 §3.2, 계획 P7·P8).
+ * SUPPORT_SPELLS 표 — 회복·치유 8종과 저주해소·축지법을 오라클 원문 값에 고정한다(스펙 §3.2, 계획 P7·P8).
  * 문구는 오라클 print 인자에서 앞뒤 `\n`만 뺀 것이다(D6 — 마침표 누락·오타 보존).
  */
 
@@ -18,6 +18,7 @@ const ALL_SPELL_NOS = [
   SPELL_NO.SRMDIS,
   SPELL_NO.SRMBLD,
   SPELL_NO.SREMOV,
+  SPELL_NO.STELEP,
 ]
 
 /** 아이템 경로 통지 — 세 경로 모두 시전 문구. */
@@ -30,7 +31,7 @@ function spellOf(spellNo: number): SupportSpell {
 }
 
 describe('SUPPORT_SPELLS 키 집합', () => {
-  it('회복·치유 8종과 저주해소, 모두 9종과 정확히 같다', () => {
+  it('회복·치유 8종과 저주해소·축지법, 모두 10종과 정확히 같다', () => {
     expect(new Set(SUPPORT_SPELLS.keys())).toEqual(new Set(ALL_SPELL_NOS))
   })
 
@@ -261,6 +262,28 @@ describe('SUPPORT_SPELLS 행별 오라클 값', () => {
       },
     })
   })
+
+  // 축지법 teleport — magic4.c:262-386.
+  // 마나 20(:278-281) → S_ISSET(:283-286), 클래스 검사 없음. spell_fail 모든 클래스·모든 경로(:287-291).
+  // 대상 없음 :336-339. 방 통지가 경로를 보지 않아(:300) 자기 대상도 모든 경로가 시전 문구다(D9).
+  it('축지법 STELEP', () => {
+    expect(spellOf(SPELL_NO.STELEP)).toEqual({
+      spellNo: SPELL_NO.STELEP,
+      manaCost: 20,
+      gateOrder: ['mana', 'knowledge'],
+      failClasses: 'all',
+      potionFailExempt: false,
+      itemPreGates: [],
+      itemNotice: { self: ALL_CAST, other: ALL_CAST },
+      targeting: 'single',
+      effect: { kind: 'teleport' },
+      messages: {
+        mana: '당신의 도력이 부족합니다.',
+        knowledge: '당신은 아직 그런 주술을 터득하지 못했습니다.',
+        noTarget: '그런 사람이 존재하지 않습니다.',
+      },
+    })
+  })
 })
 
 describe('SUPPORT_SPELLS 표 불변식', () => {
@@ -301,9 +324,9 @@ describe('SUPPORT_SPELLS 표 불변식', () => {
     }
   })
 
-  it('noTarget은 single·restore 8행에만 있고 room 행(전회복)에는 키가 없다', () => {
+  it('noTarget은 single·restore 9행에만 있고 room 행(전회복)에는 키가 없다', () => {
     const withTarget = [...SUPPORT_SPELLS.values()].filter((s) => s.targeting !== 'room')
-    expect(withTarget).toHaveLength(8)
+    expect(withTarget).toHaveLength(9)
     for (const spell of withTarget) {
       expect(spell.messages.noTarget?.length ?? 0).toBeGreaterThan(0)
     }

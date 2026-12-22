@@ -315,7 +315,7 @@ describe('castSupport', () => {
     })
 
     it('회복 계열 효과인데 핸들러가 회복이 아닌 결과를 내면 던진다', () => {
-      const bogus: SupportSpell = { ...spellOf(SPELL_NO.SVIGOR), spellNo: SPELL_NO.STELEP }
+      const bogus: SupportSpell = { ...spellOf(SPELL_NO.SVIGOR), spellNo: SPELL_NO.SRECAL }
       const { ctx } = makeCtx([])
       expect(() => castSupport(makeCaster(), 0, bogus, ctx, true)).toThrow(/회복 결과/)
     })

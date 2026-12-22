@@ -58,7 +58,7 @@ function expectNoSideEffects(h: ItemUseHarness) {
 
 describe('prepareItemSpell — 8단계 직후 판정(부수효과 없음)', () => {
   it.each([
-    ['미이식 주문(D5)', SPELL_NO.STELEP, SPELL_NOT_WIRED_MESSAGE],
+    ['미이식 주문(D5)', SPELL_NO.SRECAL, SPELL_NOT_WIRED_MESSAGE],
     ['대상 없는 디버프(D12)', SPELL_NO.SBLIND, SPELL_NOT_WIRED_MESSAGE],
     ['전회복 물약 사전 게이트(D11)', SPELL_NO.SRVIGO, '주문이 실패했습니다.'],
   ])('%s는 원본 문구로 거부하고 은신 해제·마킹·rng를 부르지 않는다', (_label, spellNo, message) => {

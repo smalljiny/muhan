@@ -55,7 +55,7 @@ export interface SupportCastInput {
 }
 
 /**
- * 지원 주문(회복·치유 8종과 저주해소) 시전 경로 팩토리 — 스펙 §3.4 1~6단계.
+ * 지원 주문(회복·치유 8종과 저주해소·축지법) 시전 경로 팩토리 — 스펙 §3.4 1~6단계.
  *
  * 1. **게이트·대상·일일 판정**: 전투상태 순수 조립 → `checkSupportGates`(⑧, 주문별 순서) →
  *    `resolveSupportTarget`(HP 0 대상 제외 — #234 D9, 실효 HP는 `createPlayerTargetDeps`) → (행에 `dailyLimit`가 있고

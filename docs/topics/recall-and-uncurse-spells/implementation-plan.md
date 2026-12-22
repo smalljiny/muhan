@@ -295,34 +295,35 @@ develop 병합은 Story 경계에서 작업 트리가 깨끗할 때만 `git merg
   Refs #405
   ```
 
-### [ ] Story 3: 저주해소 시전과 아이템
+### [x] Story 3: 저주해소 시전과 아이템
 
 - **Type**: tdd
 - **Goal**: 저주해소를 자신과 같은 방 플레이어에게 시전하고 두루마리(324)로도 쓴다. 대상의 착용품 저주와 공포가 풀리고 저장된다(G2, G3 일부, 스펙 §3.2·§3.4, D8).
 - **Tasks**:
-  - [ ] T3.1 — Write failing unit and property tests for items/uncurse.ts
+  - [x] T3.1 — Write failing unit and property tests for items/uncurse.ts
     - `uncurse.test.ts`: 착용한 저주품만 새 문서가 된다. 미착용·컨테이너 안·저주 없는 물건은 같은 참조다. 바뀐 문서 목록이 정확하고, 바뀐 것이 없으면 목록이 비고 소지품도 같은 참조다.
     - `uncurse.property.test.ts`: OCURSE(22) 밖의 비트와 다른 필드는 그대로다.
-  - [ ] T3.2 — Implement items/uncurse.ts as a pure function
+  - [x] T3.2 — Implement items/uncurse.ts as a pure function
     - `OCURSE`는 `world/hexFlags.ts:228`의 상수를 쓴다.
-  - [ ] T3.3 — Update the support table guards and add failing SREMOV row tests
+  - [x] T3.3 — Update the support table guards and add failing SREMOV row tests
     - P-T T5~T8의 Story 3 값. 행별 값 테스트는 스펙 §3.2 표와 R1·R2·R5 문구를 리터럴로 고정한다. `supportItemPreGates.test.ts` :93 이름.
-  - [ ] T3.4 — Add the SREMOV row and return the uncurse effect from castSupport
+  - [x] T3.4 — Add the SREMOV row and return the uncurse effect from castSupport
     - `supportSpells.ts`: `SupportEffectKind`에 `uncurse`, ROWS 끝에 한 행. 통지는 기존 `CURE_NOTICE`(두루마리·막대 `cast`, 물약 `item`). 머리 주석의 종 수를 고친다.
     - `castSupport.ts` `cure` 조기 반환(:92-94) 옆에 한 갈래.
     - `itemSpell.ts`: `UNPORTED_ITEM_SPELLS`에서 `SREMOV`를 빼고 주석의 수를 고친다. 행과 같은 커밋이어야 `itemSpell.test.ts:44` 가드가 통과한다.
-  - [ ] T3.5 — Write failing reflection tests for uncurse in applySupportEffect
+  - [x] T3.5 — Write failing reflection tests for uncurse in applySupportEffect
     - 새 `applySupportEffect.uncurse.test.ts`: 공포가 사라짐, 바뀐 물건마다 `markObjectDirty` 1회, 바뀐 것이 없으면 0회, 문서와 소지품을 한 번의 `register`로 씀, 등록 전투상태의 HP·MP가 문서 값으로 되돌아가지 않음, 전투상태의 무기 플래그에서 저주가 빠짐, 대상 = 시전자면 캐릭터 저장 표시를 하지 않음.
-  - [ ] T3.6 — Reflect uncurse in applySupportEffect and extend the deps picks
+  - [x] T3.6 — Reflect uncurse in applySupportEffect and extend the deps picks
     - `ApplySupportEffectDeps`·`ExecuteSupportSpellDeps`·`TalkCastDeps`의 `Pick`에 `spellWorld`(C7). `clearFear`(`combat/statusEffects.ts:143`)를 쓴다. P-T 픽스처 표의 Story 3 행.
-  - [ ] T3.7 — Add cast, scroll and unequip scenario tests
+  - [x] T3.7 — Add cast, scroll and unequip scenario tests
     - 새 `castUncurse.test.ts`: 자기·타인 시전의 이벤트와 도력 18, 도력 17과 미습득 거부, 저주해소비전 성공 소비, 물약 `notice: 'item'`이고 관찰 통지 없음, 시전 전에 거부되던 벗기가 뒤에 된다. 막대는 `cast` 통지.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/items/uncurse.test.ts src/items/uncurse.property.test.ts src/ws/applySupportEffect.uncurse.test.ts src/ws/applySupportEffect.test.ts src/ws/handlers/castUncurse.test.ts` → exit 0, 실패 0
-  - [ ] `pnpm --filter server exec vitest run src/magic/supportSpells.test.ts src/magic/spellFamily.test.ts src/items/itemSpell.test.ts src/items/itemSpell.realData.test.ts` → exit 0, 실패 0
-  - [ ] `grep -nF 'SPELL_NO.SREMOV' packages/server/src/items/itemSpell.ts` → 출력 0줄·exit 1
-  - [ ] `grep -cF 'SPELL_NO.STELEP' packages/server/src/items/itemSpell.ts` → 1 (축지법은 아직 미이식)
-  - [ ] P-F 동결 명령 exit 0, P-V 다섯 명령 exit 0
+  - [x] `pnpm --filter server exec vitest run src/items/uncurse.test.ts src/items/uncurse.property.test.ts src/ws/applySupportEffect.uncurse.test.ts src/ws/applySupportEffect.test.ts src/ws/handlers/castUncurse.test.ts` → exit 0, 실패 0
+  - [x] `pnpm --filter server exec vitest run src/magic/supportSpells.test.ts src/magic/spellFamily.test.ts src/items/itemSpell.test.ts src/items/itemSpell.realData.test.ts` → exit 0, 실패 0
+  - [x] `grep -nF 'SPELL_NO.SREMOV' packages/server/src/items/itemSpell.ts` → 출력 0줄·exit 1
+  - [x] `grep -cF 'SPELL_NO.STELEP' packages/server/src/items/itemSpell.ts` → 1 (축지법은 아직 미이식)
+  - [x] P-F 동결 명령 exit 0, P-V 다섯 명령 exit 0
+- **Done**: d6b0a84a3ead31d7c8b90084c3ed973884bb9053
 - **Commit**: `feat(server): 저주해소 주문을 시전과 아이템에서 쓴다`
 
   ```

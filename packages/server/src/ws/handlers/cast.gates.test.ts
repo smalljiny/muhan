@@ -314,9 +314,9 @@ describe('createCastHandler — ①~⑥ 거부는 전투상태를 조립하지 �
       message: '2초동안 기다리세요.',
     },
     {
-      label: '⑥ 공격도 지원도 아닌 주문(이동 축지법)',
+      label: '⑥ 공격도 지원도 아닌 주문(이동 귀환)',
       options: {},
-      command: castCommand(nameOf(SPELL_NO.STELEP)),
+      command: castCommand(nameOf(SPELL_NO.SRECAL)),
       message: '아직 쓸 수 없는 주문입니다.',
     },
   ]

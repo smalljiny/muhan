@@ -169,9 +169,11 @@ function drinkSpellPotion(deps: ItemUseDeps, input: SpellPotionInput): HandlerRe
   // 원본은 반환 n이 0이면 소비하지 않는다. 효과가 적용됐는데 되쓰기(라이브 재조회) 실패로 succeeded=false인
   // 갈래도 소비하지 않는다 — 부분 반영 상태와 error{internal}만 남긴다(attack 선례).
   if (!result.succeeded) return result.events
+  // 방 문구는 효과가 끝난 뒤의 방으로 간다(magic1.c:652) — 축지법이면 도착 방이다.
+  const drunkIn = deps.resolveRoom(casterId) ?? room
   return [
     ...result.events,
-    ...finishDrink(deps, current, room, object, correlationId, consumeByCharge),
+    ...finishDrink(deps, current, drunkIn, object, correlationId, consumeByCharge),
   ]
 }
 

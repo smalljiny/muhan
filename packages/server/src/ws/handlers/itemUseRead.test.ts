@@ -107,7 +107,7 @@ describe('item:read — 게이트 순서(부수효과 없는 거부)', () => {
 
   it('8단계: 미이식 주문 두루마리는 성향 위반이어도 튕기지 않고 거부한다(D5)', () => {
     const scroll = makeScroll({
-      magicpower: SPELL_NO.STELEP + 1,
+      magicpower: SPELL_NO.SRECAL + 1,
       flags: F_SET(NO_FLAGS, OGOODO),
     })
     const h = setupItemUse({ inventory: [scroll], character: { alignment: -200, ...hidden } })
