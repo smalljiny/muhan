@@ -4,6 +4,7 @@ import {
   normalizeChatText,
   containsForbiddenChatChars,
   containsForbiddenNameChars,
+  stripForbiddenNameChars,
 } from './chatText.js'
 
 // 보이지 않는 문자(폭 0 서식 문자·한글 채움 문자)와 ALM — 스펙 목표 1에서 새로 막는 문자.
@@ -196,7 +197,6 @@ describe('normalizeChatText property', () => {
 })
 
 // 이름 금지 문자 지우기 — 명명 새김 정규화(item-rename-stone-memory).
-import { stripForbiddenNameChars } from './chatText.js'
 describe('stripForbiddenNameChars', () => {
   it.each([
     ['ZWNJ·ZWJ 제거', 'a\u200Cb\u200Dc', 'abc'],
