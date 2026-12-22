@@ -150,6 +150,9 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   // 태워·소각(item-burn-appraise) — 본인 결과·관찰자 통지 모두 비전투 물건 조작이다.
   'item:incinerated': false,
   'item:incinerateObserved': false,
+  // 교환(item-trade-command) — 본인 결과·관찰자 통지 모두 비전투 물건 조작이다.
+  'item:traded': false,
+  'item:tradeObserved': false,
   // 대장간(smithy-forge-commands) — 허락·결과·관찰 모두 비전투 물건 제작 문구다.
   'forge:composing': false,
   'forge:made': false,

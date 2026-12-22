@@ -38,6 +38,7 @@ import {
   itemUnequippedEventSchema,
 } from './equipEvents.js'
 import * as incinerateEvents from './incinerateEvents.js'
+import * as tradeEvents from './tradeEvents.js'
 import { itemConsumedEventSchema } from './itemUseEvents.js'
 import { doorObservedEventSchema, doorResultEventSchema } from './doorEvents.js'
 import { fellEventSchema, fellObservedEventSchema } from './fallEvents.js'
@@ -632,6 +633,9 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   // 태워·소각 결과·관찰(item-burn-appraise §3.2) — 응답 순서는 incinerateEvents.ts 머리말.
   incinerateEvents.itemIncineratedEventSchema,
   incinerateEvents.itemIncinerateObservedEventSchema,
+  // 교환 결과·관찰(item-trade-command §3.3) — 응답 순서는 tradeEvents.ts 머리말.
+  tradeEvents.itemTradedEventSchema,
+  tradeEvents.itemTradeObservedEventSchema,
   // 대장간 허락·결과·관찰(smithy-forge-commands §3.2) — 응답 순서는 forgeEvents.ts 머리말.
   forgeEvents.forgeComposingEventSchema,
   forgeEvents.forgeMadeEventSchema,

@@ -92,5 +92,8 @@
  * 68 — name-invisible-char-hardening: 이름 금지 집합 확장으로 이름을 싣는 양방향 refine이 좁아지고, item:rename은 공백만 있는
  * 이름을 거부하며, alias:table 이름은 금지 문자 검사가 빠져 넓어진다. 구버전과 섞이면 프레임을 거부한다. 병합 직전
  * develop 값(67) + 1이며, 앞서면 develop + 1로 다시 매긴다(D11).
+ *
+ * 69 — item-trade-command: 교환 명령 item:trade와 이벤트 item:traded·item:tradeObserved. 판별 union variant 셋
+ * 추가로 구버전이 거부한다. 병합 직전 develop 값(68) + 1이며, 앞서면 develop + 1로 다시 매긴다(D11).
  */
-export const PROTOCOL_VERSION = 68
+export const PROTOCOL_VERSION = 69
