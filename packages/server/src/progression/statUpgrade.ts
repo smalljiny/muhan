@@ -16,8 +16,8 @@ import type { WorldMrand } from '../world/worldRng.js'
  * 가산분(`hpMaxBonus`·`mpMaxBonus`)에 쌓는다. 입력을 바꾸지 않고 새 Character를 돌려준다. 마킹·라이브
  * register·공지는 핸들러가 한다.
  *
- * 성공 뒤 주사위 대입(`ndice`·`sdice`·`pdice` = 4)은 옮기지 않는다 — 포트 주사위는 직업에서 파생되고
- * 초인은 이미 4·4·4다(D9).
+ * 성공 뒤 주사위 대입(`ndice`·`sdice`·`pdice` = 4)은 저장 필드가 없어 옮기지 않는다(D9). 원본도 승급 때 이미
+ * 4·4·4라 값이 그대로다. 포트 초인의 맨손 주사위는 `class_stats`의 5·5·5이고, 이는 향상과 무관한 기존 차이다.
  */
 
 /** 구입에 쓸 수 없는 경험치 바닥 — 이를 넘는 몫만 쓴다. */
@@ -92,14 +92,14 @@ export function judgeStatUpgrade(
       return cappedLevel && resolveEffectiveMpMax(char, now) >= STAT_UPGRADE_VITAL_CAP
         ? { ok: false, reason: 'mp-capped' }
         : { ok: true, kind: 'vital', vital: 'mp', units }
-    case 'unknown': // command11.c:1094-1097
+    case 'unknown': // command11.c:1096-1099
       return { ok: false, reason: 'unknown-target' }
     default:
       return judgeStat(char, target, now)
   }
 }
 
-/** 능력치 다섯 갈래의 공통 판정(command11.c:1012-1020 외 4갈래) — 경험치가 상한보다 먼저다. */
+/** 능력치 다섯 갈래의 공통 판정(command11.c:1012-1019 외 4갈래) — 경험치가 상한보다 먼저다. */
 function judgeStat(char: Character, target: StatTarget, now: number): StatUpgradeJudgement {
   if (char.experience - STAT_UPGRADE_EXP_FLOOR < STAT_UPGRADE_STAT_EXP_COST) {
     return { ok: false, reason: 'stat-insufficient-exp' }
@@ -146,7 +146,7 @@ function applyVital(
   return { ...raised, mpCurrent: resolveEffectiveMpMax(raised, now) }
 }
 
-/** 능력치 구입(command11.c:1021-1026 외 4갈래) — base 능력치를 1 올리고 현재치는 채우지 않는다. */
+/** 능력치 구입(command11.c:1020-1025 외 4갈래) — base 능력치를 1 올리고 현재치는 채우지 않는다. */
 function applyStat(char: Character, index: 0 | 1 | 2 | 3 | 4, mrand: WorldMrand): Character {
   const stats: Character['stats'] = [...char.stats]
   stats[index] += 1

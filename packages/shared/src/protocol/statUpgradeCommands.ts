@@ -24,15 +24,15 @@ export const STAT_UPGRADE_TEXT = {
   hpCapped: '더이상은 체력을 올릴수 없습니다.',
   // command11.c:993-997 (U7)
   mpCapped: '더이상은 도력을 올릴수 없습니다.',
-  // command11.c:1012-1016 외 4갈래 (U9)
+  // command11.c:1012-1015 외 4갈래 (U9)
   statInsufficientExp: '당신의 경험치로는 능력치를 올릴수 없습니다.',
-  // command11.c:1017-1020 외 4갈래 (U10)
+  // command11.c:1016-1019 외 4갈래 (U10)
   statCapped: '더이상 올릴수 없는 능력치입니다.',
-  // command11.c:1094-1097 (U12)
+  // command11.c:1096-1099 (U12)
   unknownTarget: '어떤 능력치를 올리시려고요?',
-  // command11.c:1101 (U14) — {name}은 올린 사람 이름 자리
+  // command11.c:1103 (U14) — {name}은 올린 사람 이름 자리
   notice: '### {name}님의 능력치가 향상이 되었습니다!',
-  // command11.c:1102 (U15)
+  // command11.c:1104 (U15)
   congrats: '축하합니다! 당신의 능력치가 올랐습니다!',
 } as const
 

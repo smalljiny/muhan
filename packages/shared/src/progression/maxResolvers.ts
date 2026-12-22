@@ -7,7 +7,7 @@ import { isUpDmgActive, UP_DMG_VITAL_BONUS } from './upDmg.js'
  * progression/maxResolvers — HP/MP 최대치의 단일 소비 지점(D2). stats-core 닫힌 식
  * (`computeHpMax`/`computeMpMax`)과 초인(CARETAKER) 오버라이드를 한 래퍼로 통합한다.
  *
- * 최대치는 **저장하지 않고 compute-on-read**한다 — Character의 `class`·`level`만으로
+ * 최대치는 **저장하지 않고 compute-on-read**한다 — Character의 `class`·`level`(초인은 가산분도)로
  * 읽을 때마다 파생한다. 능력치는 HP/MP 닫힌 식에 불필요하므로 컨텍스트 더미로 채운다.
  * 레벨업·강등·재생·승급(Story 4·5·7·8)이 이 함수와 `clampVital`을 공유 소비한다.
  * 초인만 고정값(800·600)에 향상으로 산 영구 가산분(`hpMaxBonus`·`mpMaxBonus`, 키 부재 = 0)을 더한다.
@@ -42,11 +42,11 @@ function closedFormContext(characterClass: number, level: number): EffectiveStat
 }
 
 /**
- * 캐릭터의 HP 최대치를 반환한다. CARETAKER(class 10)이면 레벨과 무관하게 800 고정,
+ * 캐릭터의 HP 최대치를 반환한다. CARETAKER(class 10)이면 레벨과 무관하게 800 + `hpMaxBonus`,
  * 그 외 모든 클래스는 `computeHpMax` 닫힌 식에 위임한다. INVINCIBLE(class 9)은 오버라이드가
  * 아니라 닫힌 식(400+성장)을 그대로 따른다.
  *
- * `class`·`level`만 필요하므로 구조적 subset으로 받는다 — 전체 Character도 할당 가능하다.
+ * 구조적 subset으로 받지만 가산분은 선택 키라 빠져도 컴파일된다 — 초인일 수 있으면 문서 전체를 넘긴다.
  */
 export function resolveHpMax(char: Pick<Character, 'class' | 'level' | 'hpMaxBonus'>): number {
   if (char.class === CARETAKER) return CARETAKER_HP_MAX + (char.hpMaxBonus ?? 0)
@@ -54,7 +54,7 @@ export function resolveHpMax(char: Pick<Character, 'class' | 'level' | 'hpMaxBon
 }
 
 /**
- * 캐릭터의 MP 최대치를 반환한다. CARETAKER(class 10)이면 레벨과 무관하게 600 고정,
+ * 캐릭터의 MP 최대치를 반환한다. CARETAKER(class 10)이면 레벨과 무관하게 600 + `mpMaxBonus`,
  * 그 외 모든 클래스는 `computeMpMax` 닫힌 식에 위임한다. INVINCIBLE(class 9)은 오버라이드가
  * 아니라 닫힌 식을 그대로 따른다.
  */

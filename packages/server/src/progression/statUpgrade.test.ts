@@ -148,29 +148,29 @@ const JUDGE_ROWS: readonly Row[] = [
   ],
   [':1012 U9 경험치 102,000,000', { experience: 102_000_000 }, 'strength', stat(0)],
   // U10
-  [':1017 U10 힘 44', { stats: [44, 21, 22, 23, 24] }, 'strength', stat(0)],
-  [':1017 U10 힘 45', { stats: [45, 21, 22, 23, 24] }, 'strength', reject('stat-capped')],
+  [':1016 U10 힘 44', { stats: [44, 21, 22, 23, 24] }, 'strength', stat(0)],
+  [':1016 U10 힘 45', { stats: [45, 21, 22, 23, 24] }, 'strength', reject('stat-capped')],
   [
-    ':1017 U10 힘 42 + 기공집결',
+    ':1016 U10 힘 42 + 기공집결',
     { stats: [42, 21, 22, 23, 24], ...POWER_ACTIVE },
     'strength',
     reject('stat-capped'),
   ],
   [
-    ':1017 U10 힘 42 + 만료된 기공집결',
+    ':1016 U10 힘 42 + 만료된 기공집결',
     { stats: [42, 21, 22, 23, 24], ...POWER_EXPIRED },
     'strength',
     stat(0),
   ],
-  [':1017 U10 민첩 45', { stats: [20, 45, 22, 23, 24] }, 'dexterity', reject('stat-capped')],
-  [':1017 U10 맷집 45', { stats: [20, 21, 45, 23, 24] }, 'constitution', reject('stat-capped')],
-  [':1017 U10 지식 45', { stats: [20, 21, 22, 45, 24] }, 'intelligence', reject('stat-capped')],
-  [':1017 U10 신앙심 45', { stats: [20, 21, 22, 23, 45] }, 'piety', reject('stat-capped')],
-  [':1017 U10 다른 능력치 45는 무관', { stats: [20, 45, 45, 45, 45] }, 'strength', stat(0)],
+  [':1016 U10 민첩 45', { stats: [20, 45, 22, 23, 24] }, 'dexterity', reject('stat-capped')],
+  [':1016 U10 맷집 45', { stats: [20, 21, 45, 23, 24] }, 'constitution', reject('stat-capped')],
+  [':1016 U10 지식 45', { stats: [20, 21, 22, 45, 24] }, 'intelligence', reject('stat-capped')],
+  [':1016 U10 신앙심 45', { stats: [20, 21, 22, 23, 45] }, 'piety', reject('stat-capped')],
+  [':1016 U10 다른 능력치 45는 무관', { stats: [20, 45, 45, 45, 45] }, 'strength', stat(0)],
   // U12 — U3·U4 뒤
-  [':1094 U12 경험치 부족', { experience: 100_999_999 }, 'unknown', reject('insufficient-exp')],
-  [':1094 U12 금화 부족', { gold: 4_999_999 }, 'unknown', reject('insufficient-gold')],
-  [':1094 U12 비용 충분', {}, 'unknown', reject('unknown-target')],
+  [':1096 U12 경험치 부족', { experience: 100_999_999 }, 'unknown', reject('insufficient-exp')],
+  [':1096 U12 금화 부족', { gold: 4_999_999 }, 'unknown', reject('insufficient-gold')],
+  [':1096 U12 비용 충분', {}, 'unknown', reject('unknown-target')],
 ]
 
 describe('judgeStatUpgrade — command11.c 대조 표', () => {
@@ -265,7 +265,7 @@ describe.each(VITALS)('applyStatUpgrade — $row 구입', (v) => {
 
 const STATS = ['strength', 'dexterity', 'constitution', 'intelligence', 'piety'] as const
 
-describe.each(STATS)('applyStatUpgrade — :1021 U11 %s', (target) => {
+describe.each(STATS)('applyStatUpgrade — :1020 U11 %s', (target) => {
   it.each([
     [1, { hpMaxBonus: 14, mpMaxBonus: 20 }],
     [0, { hpMaxBonus: 10, mpMaxBonus: 23 }],
@@ -291,7 +291,7 @@ describe.each(STATS)('applyStatUpgrade — :1021 U11 %s', (target) => {
   })
 })
 
-describe('applyStatUpgrade — :1021 U11 경계', () => {
+describe('applyStatUpgrade — :1020 U11 경계', () => {
   it('경험치 정확히 1억 2백만이면 1억이 남고, 금화는 백만만 든다', () => {
     const next = upgrade(
       caretaker({ experience: FLOOR + 2 * UNIT, gold: 2 * UNIT }),

@@ -3,7 +3,7 @@ import { STAT_UPGRADE_TEXT } from 'shared/protocol'
 
 import { describeSocialEvent } from './describeSocialEvent'
 
-/** 향상 전 서버 공지 문구(stat-upgrade-purchase 스펙 §3.7, `command11.c:1101`). 앞 줄바꿈은 버린다. */
+/** 향상 전 서버 공지 문구(stat-upgrade-purchase 스펙 §3.7, `command11.c:1103`). 앞 줄바꿈은 버린다. */
 
 describe('chat:notice statUpgrade 문구', () => {
   const text = describeSocialEvent({

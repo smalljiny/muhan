@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { chatNoticeEventSchema, serverEventSchema } from './index.js'
 
-/** 향상 전 서버 공지 kind(stat-upgrade-purchase 스펙 §3.3·D16, `command11.c:1101`). */
+/** 향상 전 서버 공지 kind(stat-upgrade-purchase 스펙 §3.3·D16, `command11.c:1103`). */
 
 const notice = (over: object = {}) => ({
   type: 'chat:notice',

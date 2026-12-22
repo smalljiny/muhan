@@ -78,7 +78,7 @@ export function createStatUpgradeHandler(deps: StatUpgradeHandlerDeps): CommandH
     const result = applyStatUpgrade(input, verdict, deps.mrand, now)
     commitRefreshedCharacter(deps, live, result, now)
 
-    // command11.c:1101-1102 — 전 서버 공지 뒤 본인 축하
+    // command11.c:1103-1104 — 전 서버 공지 뒤 본인 축하
     const notice: ChatNoticeEvent = {
       type: 'chat:notice',
       notice: { kind: 'statUpgrade', name: result.name },
