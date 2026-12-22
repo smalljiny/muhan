@@ -10,6 +10,7 @@ import { F_ISSET, PBLIND, PDISEA, PPOISN } from '../world/hexFlags.js'
 import { createLiveCharacterRegistry } from '../world/liveCharacterRegistry.js'
 import { applySupportEffect } from './applySupportEffect.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
+import { makeSpellWorld } from './handlers/spellWorld.testutil.js'
 
 /**
  * applySupportEffect — 지원 주문 효과를 대상 플레이어의 전투상태·라이브 문서에 반영한다(스펙 §3.4 4단계,
@@ -70,7 +71,14 @@ function setup(opts: {
   })
   const logger = { error: vi.fn() }
   return {
-    deps: { liveRegistry, combatRegistry, markCharacterDirty, sendToCharacter, logger },
+    deps: {
+      liveRegistry,
+      combatRegistry,
+      markCharacterDirty,
+      sendToCharacter,
+      logger,
+      spellWorld: makeSpellWorld(),
+    },
     liveRegistry,
     combatRegistry,
     markCharacterDirty,

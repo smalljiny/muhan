@@ -36,7 +36,7 @@ import {
 import type { CastHandlerDeps } from './combatHandlerDeps.js'
 
 /**
- * executeSupportSpell — 지원 주문(회복·치유 8종)의 "게이트 뒤 실행부"를 전달 경로(delivery)와 함께 실행한다.
+ * executeSupportSpell — 지원 주문(회복·치유 8종과 저주해소)의 "게이트 뒤 실행부"를 전달 경로(delivery)와 함께 실행한다.
  * CAST 경로(`castSupport.ts` 래퍼)와 아이템 사용 명령(마셔·읽어·zap·사용)이 함께 쓴다.
  *
  * 단계: 전투상태 등록 → `castSupport`(마나 차감[CAST만] → spell_fail → 효과 굴림) → 시전자 HP·MP(+일일 카운터)
@@ -156,6 +156,7 @@ export type ExecuteSupportSpellDeps = Pick<
   | 'currentHour'
   | 'logger'
   | 'wallClockSec'
+  | 'spellWorld'
 >
 
 export function executeSupportSpell(

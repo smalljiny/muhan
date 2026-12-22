@@ -38,10 +38,10 @@ describe('spellFamilyOf', () => {
     expect(spellFamilyOf(56)).toBeUndefined()
   })
 
-  it('주문 0~55 가운데 48종이 네 계열 중 하나로 분류된다', () => {
+  it('주문 0~55 가운데 49종이 네 계열 중 하나로 분류된다', () => {
     const classified = Array.from({ length: 56 }, (_, n) => spellFamilyOf(n)).filter(
       (f) => f !== undefined,
     )
-    expect(classified).toHaveLength(48)
+    expect(classified).toHaveLength(49)
   })
 })

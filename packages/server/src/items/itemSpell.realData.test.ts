@@ -28,9 +28,9 @@ describe('아이템 주문 분류 — 실데이터', () => {
     expect(itemsOf(WAND)).toHaveLength(37)
   })
 
-  it('미이식 주문을 담은 아이템은 23개다', () => {
+  it('미이식 주문을 담은 아이템은 22개다', () => {
     expect(usable.filter((t) => classifyItemSpell(t.magicpower).kind === 'unported')).toHaveLength(
-      23,
+      22,
     )
   })
 
@@ -53,8 +53,8 @@ describe('아이템 주문 분류 — 실데이터', () => {
         "debuff": 9,
         "none": 7,
         "offensive": 51,
-        "support": 43,
-        "unported": 23,
+        "support": 44,
+        "unported": 22,
       }
     `)
   })

@@ -90,7 +90,7 @@ describe('checkSupportItemPreGates — 전회복 SRVIGO (magic8.c:26-41)', () =>
   })
 })
 
-describe('checkSupportItemPreGates — 나머지 7종은 아이템 경로에서 항상 통과한다', () => {
+describe('checkSupportItemPreGates — 나머지는 아이템 경로에서 항상 통과한다', () => {
   // 직업·습득·마나 게이트가 모두 `how == CAST` 조건부다(magic2.c:35-48·188-201·476-490, magic3.c:560,
   // magic5.c:264-278, magic7.c:544-558, magic8.c:92-106).
   const others = [...SUPPORT_SPELLS.values()].filter((s) => s.spellNo !== SPELL_NO.SRVIGO)

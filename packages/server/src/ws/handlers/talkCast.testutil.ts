@@ -16,6 +16,7 @@ import { F_SET, MDINVI } from '../../world/hexFlags.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { flagsHex, makeCreature, makeRoom } from '../../world/roomFixtures.testutil.js'
 import { NOW, receivedBy, setup } from './attack.testutil.js'
+import { makeSpellWorld } from './spellWorld.testutil.js'
 import {
   executeTalkCast,
   type TalkCastDeps,
@@ -103,7 +104,7 @@ export function setupTalkCast(options: TalkCastSetupOptions) {
     base.combatRegistry.register(assemblePlayerCombatState({ character, inventory: [] }, flags))
   }
   const firePlayerDeath = vi.fn<TalkCastDeps['firePlayerDeath']>(base.deps.firePlayerDeath)
-  const deps: TalkCastDeps = { ...base.deps, firePlayerDeath }
+  const deps: TalkCastDeps = { ...base.deps, firePlayerDeath, spellWorld: makeSpellWorld() }
 
   const liveOf = (): LiveCharacter => {
     const live = base.liveRegistry.get(PLAYER_ID)

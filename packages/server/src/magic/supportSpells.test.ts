@@ -4,7 +4,7 @@ import { ASSASSIN, BARBARIAN, CLERIC, FIGHTER, PALADIN } from '../combat/constan
 import { SUPPORT_SPELLS, supportNoticeAnnouncesToRoom, type SupportSpell } from './supportSpells.js'
 
 /**
- * SUPPORT_SPELLS 표 — 회복·치유 8종을 오라클 원문 값에 고정한다(스펙 §3.2, 계획 P7·P8).
+ * SUPPORT_SPELLS 표 — 회복·치유 8종과 저주해소를 오라클 원문 값에 고정한다(스펙 §3.2, 계획 P7·P8).
  * 문구는 오라클 print 인자에서 앞뒤 `\n`만 뺀 것이다(D6 — 마침표 누락·오타 보존).
  */
 
@@ -17,6 +17,7 @@ const ALL_SPELL_NOS = [
   SPELL_NO.SCUREP,
   SPELL_NO.SRMDIS,
   SPELL_NO.SRMBLD,
+  SPELL_NO.SREMOV,
 ]
 
 /** 아이템 경로 통지 — 세 경로 모두 시전 문구. */
@@ -29,7 +30,7 @@ function spellOf(spellNo: number): SupportSpell {
 }
 
 describe('SUPPORT_SPELLS 키 집합', () => {
-  it('회복·치유 8종과 정확히 같다', () => {
+  it('회복·치유 8종과 저주해소, 모두 9종과 정확히 같다', () => {
     expect(new Set(SUPPORT_SPELLS.keys())).toEqual(new Set(ALL_SPELL_NOS))
   })
 
@@ -238,6 +239,28 @@ describe('SUPPORT_SPELLS 행별 오라클 값', () => {
       },
     })
   })
+
+  // 저주해소 remove_curse — magic6.c:216-308.
+  // 마나 18(:228-231) → S_ISSET(:233-236), 클래스 검사 없음. spell_fail 모든 클래스·모든 경로(:237-241).
+  // 대상 없음 :280. 자기 대상은 CAST·SCROLL·WAND 시전 문구(:250), POTION 아이템 문구(:257).
+  it('저주해소 SREMOV', () => {
+    expect(spellOf(SPELL_NO.SREMOV)).toEqual({
+      spellNo: SPELL_NO.SREMOV,
+      manaCost: 18,
+      gateOrder: ['mana', 'knowledge'],
+      failClasses: 'all',
+      potionFailExempt: false,
+      itemPreGates: [],
+      itemNotice: { self: { scroll: 'cast', potion: 'item', wand: 'cast' }, other: ALL_CAST },
+      targeting: 'single',
+      effect: { kind: 'uncurse' },
+      messages: {
+        mana: '당신의 도력이 부족합니다.',
+        knowledge: '당신은 아직 그런 주문을 터득하지 못했습니다.',
+        noTarget: '그런 사람이 존재하지 않습니다.',
+      },
+    })
+  })
 })
 
 describe('SUPPORT_SPELLS 표 불변식', () => {
@@ -278,9 +301,9 @@ describe('SUPPORT_SPELLS 표 불변식', () => {
     }
   })
 
-  it('noTarget은 single·restore 7행에만 있고 room 행(전회복)에는 키가 없다', () => {
+  it('noTarget은 single·restore 8행에만 있고 room 행(전회복)에는 키가 없다', () => {
     const withTarget = [...SUPPORT_SPELLS.values()].filter((s) => s.targeting !== 'room')
-    expect(withTarget).toHaveLength(7)
+    expect(withTarget).toHaveLength(8)
     for (const spell of withTarget) {
       expect(spell.messages.noTarget?.length ?? 0).toBeGreaterThan(0)
     }
@@ -336,7 +359,7 @@ describe('SUPPORT_SPELLS 표 불변식', () => {
     }
   })
 
-  // 아이템 사전 게이트는 전회복만 있다 — 나머지 7종의 직업·습득·마나 게이트는 모두 `how == CAST` 조건부다.
+  // 아이템 사전 게이트는 전회복만 있다 — 나머지의 직업·습득·마나 게이트는 모두 `how == CAST` 조건부다.
   it('itemPreGates는 전회복에만 비어 있지 않다', () => {
     for (const [no, spell] of SUPPORT_SPELLS) {
       expect(spell.itemPreGates.length > 0).toBe(no === SPELL_NO.SRVIGO)

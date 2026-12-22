@@ -2,7 +2,7 @@ import { SPELL_NO } from 'shared'
 import { spellFamilyOf, type SpellFamily } from '../magic/spellFamily.js'
 
 /**
- * 효과 본체가 아직 없는 미이식 주문 8종(D5) — 축지법·빙의·귀환·소환·추적·저주해소·천리안·전송.
+ * 효과 본체가 아직 없는 미이식 주문 7종(D5) — 축지법·빙의·귀환·소환·추적·천리안·전송.
  * 후속 토픽이 효과를 이식하면 여기서 빼고 해당 계열 표에 더한다.
  */
 export const UNPORTED_ITEM_SPELLS: ReadonlySet<number> = new Set([
@@ -11,7 +11,6 @@ export const UNPORTED_ITEM_SPELLS: ReadonlySet<number> = new Set([
   SPELL_NO.SRECAL,
   SPELL_NO.SSUMMO,
   SPELL_NO.STRACK,
-  SPELL_NO.SREMOV,
   SPELL_NO.SLOCAT,
   SPELL_NO.STRANO,
 ])
@@ -29,7 +28,7 @@ export type ItemSpellClass =
  * `magicpower - 1`이다.
  *
  * - `magicpower < 1` → `'none'`(담긴 주문 없음).
- * - 미이식 8종(`UNPORTED_ITEM_SPELLS`) → `'unported'`.
+ * - 미이식 7종(`UNPORTED_ITEM_SPELLS`) → `'unported'`.
  * - 그 밖에 시전 게이트 ⑥과 같은 표(`spellFamilyOf`)에 없는 주문도 `'unported'` — 효과 본체가 없는 주문은
  *   부수효과 전에 거부해야 하기 때문이다.
  * - 계열이면 계열 kind(`offensive`·`support`·`debuff`·`buff`)와 표 행.

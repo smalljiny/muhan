@@ -68,6 +68,7 @@ export type TalkCastDeps = Pick<
   | 'firePlayerDeath'
   | 'presence'
   | 'pvp'
+  | 'spellWorld'
 >
 
 /** 주문 행동 한 건의 장면. */

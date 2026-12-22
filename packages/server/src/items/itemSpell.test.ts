@@ -18,7 +18,6 @@ const UNPORTED = [
   ['귀환', SPELL_NO.SRECAL],
   ['소환', SPELL_NO.SSUMMO],
   ['추적', SPELL_NO.STRACK],
-  ['저주해소', SPELL_NO.SREMOV],
   ['천리안', SPELL_NO.SLOCAT],
   ['전송', SPELL_NO.STRANO],
 ] as const
@@ -30,12 +29,12 @@ describe('classifyItemSpell', () => {
     })
   })
 
-  describe('unported — 미이식 8종', () => {
+  describe('unported — 미이식 7종', () => {
     it.each(UNPORTED)('%s(%i)은 unported다', (_name, spellNo) => {
       expect(classifyItemSpell(magicpowerFor(spellNo))).toEqual({ kind: 'unported', spellNo })
     })
 
-    it('미이식 집합은 정확히 8종이다', () => {
+    it('미이식 집합은 정확히 7종이다', () => {
       expect([...UNPORTED_ITEM_SPELLS].sort((a, b) => a - b)).toEqual(
         UNPORTED.map(([, n]) => n).sort((a, b) => a - b),
       )
@@ -65,10 +64,10 @@ describe('classifyItemSpell', () => {
     })
   })
 
-  it('주문 0~55는 계열 48종과 unported 8종으로 빠짐없이 나뉜다', () => {
+  it('주문 0~55는 계열 49종과 unported 7종으로 빠짐없이 나뉜다', () => {
     const kinds = Array.from({ length: 56 }, (_, n) => classifyItemSpell(magicpowerFor(n)).kind)
     const unported = kinds.filter((k) => k === 'unported')
-    expect(unported).toHaveLength(8)
-    expect(kinds.filter((k) => k !== 'unported' && k !== 'none')).toHaveLength(48)
+    expect(unported).toHaveLength(7)
+    expect(kinds.filter((k) => k !== 'unported' && k !== 'none')).toHaveLength(49)
   })
 })

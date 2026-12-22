@@ -3,10 +3,13 @@ import {
   resolveEffectiveHpMax,
   resolveEffectiveMpMax,
   type Character,
+  type ObjectInstance,
   type SupportEffect,
 } from 'shared'
 import { applyVitals } from '../combat/applyVitals.js'
-import { CURE_CLEARERS } from '../combat/statusEffects.js'
+import { clearFear, CURE_CLEARERS } from '../combat/statusEffects.js'
+import { uncurseEquipped } from '../items/uncurse.js'
+import type { LiveCharacter } from '../world/liveCharacterRegistry.js'
 import { characterStatsEvent } from './characterStatsEvent.js'
 import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 import { isolateCall, safeLogError } from './isolate.js'
@@ -15,7 +18,12 @@ import { refreshCombatState } from './refreshCombatState.js'
 /** 대상 반영 의존 — cast 핸들러 seam의 부분집합이다(새 의존성 없음, 스펙 §3.4 조립). */
 export type ApplySupportEffectDeps = Pick<
   CastHandlerDeps,
-  'liveRegistry' | 'combatRegistry' | 'markCharacterDirty' | 'sendToCharacter' | 'logger'
+  | 'liveRegistry'
+  | 'combatRegistry'
+  | 'markCharacterDirty'
+  | 'sendToCharacter'
+  | 'logger'
+  | 'spellWorld'
 >
 
 /** 반영 대상 HP·MP 쌍. */
@@ -52,15 +60,34 @@ function nextVitals(
   }
 }
 
+/** 효과로 바뀌는 문서와 소지품 — `changed`는 저장 표시할 물건이다(저주해소만 비어 있지 않을 수 있다). */
+interface AffectedState extends LiveCharacter {
+  readonly changed: readonly ObjectInstance[]
+}
+
+/** 상태 해제 — cure는 해당 상태를, uncurse는 공포와 착용품 저주를 푼다(magic6.c:259-262). 나머지는 그대로다. */
+function clearAfflictions(live: LiveCharacter, effect: SupportEffect): AffectedState {
+  const { character, inventory } = live
+  switch (effect.kind) {
+    case 'cure':
+      return { character: CURE_CLEARERS[effect.status](character), inventory, changed: [] }
+    case 'uncurse':
+      return { character: clearFear(character), ...uncurseEquipped(inventory) }
+    default:
+      return { character, inventory, changed: [] }
+  }
+}
+
 /**
  * 지원 주문 효과 하나를 대상 플레이어에게 반영한다(스펙 §3.4 4단계). 시전자 본인이 대상일 때도 같은 함수를 쓴다.
  *
  * - **기준값(D14)**: 등록된 전투상태가 있으면 그 `hpCurrent`·`mpCurrent`, 없으면 라이브 문서 값이다. 전투 중
  *   HP의 진실은 전투상태라 문서만 바꾸면 다음 재조립(`toCarry`)에서 덮어써진다.
- * - **계산**: `nextVitals` 참조. cure는 `CURE_CLEARERS[status]`로 상태를 해제한다.
+ * - **계산**: `nextVitals` 참조. cure는 `CURE_CLEARERS[status]`로 상태를 해제한다. uncurse는 공포와
+ *   착용품 저주를 푼다(`clearAfflictions`).
  * - **쓰기 순서**: (전투상태 in-place 갱신) → `applyVitals`로 새 문서 → `liveRegistry.register` →
- *   `refreshCombatState`(플래그 재합성 — 개안술이면 PBLIND가 꺼진다, D15) → (대상 ≠ 시전자) `markCharacterDirty`
- *   1회 → `character:stats` 송신.
+ *   `refreshCombatState`(플래그 재합성 — 개안술이면 PBLIND가 꺼진다, D15) → 저주가 풀린 물건마다
+ *   `markObjectDirty` 1회 → (대상 ≠ 시전자) `markCharacterDirty` 1회 → `character:stats` 송신.
  * - **가변 carve-out**: 라이브 문서는 불변 갱신(새 객체)하지만 등록 전투상태의 `hpCurrent`·`mpCurrent`는 in-place로
  *   쓴다. 레지스트리가 그 참조를 보유하고 시전·전투 판정이 같은 객체를 갱신하는 구조(`magic/caster.ts` `toCaster`
  *   write-through 선례)와 같은 예외다. 바로 뒤의 `refreshCombatState`가 `toCarry`로 이 값을 이어받는다.
@@ -92,12 +119,12 @@ export function applySupportEffect(
     state.hpCurrent = vitals.hpCurrent
     state.mpCurrent = vitals.mpCurrent
   }
-  const cleared =
-    effect.kind === 'cure' ? CURE_CLEARERS[effect.status](live.character) : live.character
+  const { character: cleared, inventory, changed } = clearAfflictions(live, effect)
   const character = applyVitals(cleared, vitals)
-  const nextLive = { ...live, character }
+  const nextLive = { ...live, character, inventory }
   deps.liveRegistry.register(nextLive)
   refreshCombatState(deps, nextLive, now)
+  for (const doc of changed) deps.spellWorld.markObjectDirty(doc)
 
   if (targetId === casterId) return true
   deps.markCharacterDirty(targetId, character)

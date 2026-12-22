@@ -254,36 +254,37 @@ develop 병합은 Story 경계에서 작업 트리가 깨끗할 때만 `git merg
   Refs #405
   ```
 
-### [ ] Story 2: 목적지 추첨과 이동, `spellWorld` 조립
+### [x] Story 2: 목적지 추첨과 이동, `spellWorld` 조립
 
 - **Type**: tdd
 - **Goal**: 원본 목적지 규칙과 저항 판정을 순수 함수로 두고, 귀환과 같은 재배치 함수와 시전 의존 묶음 `spellWorld`를 조립한다(G1 기반, 스펙 §3.3·§3.5, D3~D6·D12). 아직 부르는 주문은 없다.
 - **Tasks**:
-  - [ ] T2.1 — Write failing unit, property and real-data tests for world/teleport.ts
+  - [x] T2.1 — Write failing unit, property and real-data tests for world/teleport.ts
     - `teleport.test.ts`: 번호 0·1·8999·9000, 레벨 = `lolevel`·= `hilevel`·각각 한 칸 밖, `hilevel` 0, RNOTEL, 빈 후보, 굴림 1과 n. 저항은 단계 차 4·5, 시전자 레벨 127·128, 보마진 없음.
     - `teleport.property.test.ts`: 임의 월드에서 뽑힌 방은 늘 네 조건을 만족한다. 굴림 1~n이 후보 전체를 한 번씩 덮는다. 입력은 그대로다.
     - `teleport.realData.test.ts`: 후보 수 레벨 1·20 → 1545, 25 → 1544, 50 → 1546. RONFML·RONMAR·RONEPL 방이 후보에 없다.
-  - [ ] T2.2 — Add RNOTEL to roomFlags.ts and implement world/teleport.ts
+  - [x] T2.2 — Add RNOTEL to roomFlags.ts and implement world/teleport.ts
     - `RNOTEL = 12`는 `RPOSTO`(:41)와 `RHEALR`(:44) 사이. 함수 셋은 스펙 §3.3의 이름과 인자를 따른다. 저항 식은 스펙 T9.
-  - [ ] T2.3 — Write failing tests for relocateByTeleport
+  - [x] T2.3 — Write failing tests for relocateByTeleport
     - `relocateByTeleport.test.ts`: 점유 이동, `currentRoom` 새 문서 등록(이전 문서 객체는 그대로), 저장 표시 1회, 도착 방 `world:room` 반환. 재배치 훅이 라이브 엔트리를 바꾸면 바뀐 엔트리 위에 쓴다. 재조회 실패면 저장 표시 없이 `undefined`. 목적지 = 출발 방도 같은 순서다.
-  - [ ] T2.4 — Implement ws/relocateByTeleport.ts following the recall handler
+  - [x] T2.4 — Implement ws/relocateByTeleport.ts following the recall handler
     - `handlers/recall.ts` :103-123의 재배치·재조회·등록·저장 표시·방 화면 순서. 귀환 관찰 이벤트는 보내지 않는다(D12). `world:room`을 반환하고 송신은 호출자가 한다.
-  - [ ] T2.5 — Write failing wiring tests for spellWorld identity
+  - [x] T2.5 — Write failing wiring tests for spellWorld identity
     - `castWiring.test.ts`(T3): 키 목록, `spellWorld.markObjectDirty`가 `wiring.itemDeps.markObjectDirty`와 같은 참조, `spellWorld.relocate`가 이동 묶음의 `tryMoveDeps`와 같은 참조, `spellWorld.rooms()`가 월드 그래프의 방 전부를 부를 때마다 돌려준다. 아이템 사용 묶음의 `relocate`·`markObjectDirty`와도 같은 참조다.
     - `talkDeps.test.ts`(T4).
-  - [ ] T2.6 — Assemble spellWorld through cast, item and talk deps
+  - [x] T2.6 — Assemble spellWorld through cast, item and talk deps
     - `combatHandlerDeps.ts` `CastHandlerDeps`(:101-107)에 `spellWorld: { relocate: RelocateDeps; rooms: () => Iterable<RoomNode>; markObjectDirty: MarkObjectDirty }`.
     - `castWiring.ts`: `createCastDeps(attackDeps, spellWorld, wallClockSec = systemWallClockSec)`. `combatCommandDeps.ts` `CombatParts`에 한 필드. `liveWorldWiring.ts`는 `itemDeps`(:439) 뒤, `assembleCombatCommands`(:480) 앞에서 `tryMoveDeps`·`() => bundle.worldGraph.values()`·`itemDeps.markObjectDirty`로 만든다.
     - `talkDeps.ts`는 P-G 자리에 두 줄.
-  - [ ] T2.7 — Add a spellWorld test helper and fill the hand-built deps fixtures
+  - [x] T2.7 — Add a spellWorld test helper and fill the hand-built deps fixtures
     - 새 `ws/handlers/spellWorld.testutil.ts`: 방 목록을 받아 `vi.fn` seam을 가진 `spellWorld`를 만든다. P-T 픽스처 표의 Story 2 행에 넣는다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/world/teleport.test.ts src/world/teleport.property.test.ts src/world/teleport.realData.test.ts src/ws/relocateByTeleport.test.ts src/ws/castWiring.test.ts src/ws/talkDeps.test.ts` → exit 0, 실패 0
-  - [ ] `grep -cE '^export const RNOTEL = 12$' packages/server/src/world/roomFlags.ts` → 1
-  - [ ] `removed packages/server/src/ws/talkDeps.ts packages/server/src/ws/talkDeps.test.ts packages/server/src/ws/handlers/talk.testutil.ts` → 출력 0줄·exit 1 (공유 파일은 추가만)
-  - [ ] `grep -nE 'recallObserved|Math\.random' packages/server/src/ws/relocateByTeleport.ts packages/server/src/world/teleport.ts` → 출력 0줄·exit 1
-  - [ ] P-F 동결 명령 exit 0, P-V 다섯 명령 exit 0
+  - [x] `pnpm --filter server exec vitest run src/world/teleport.test.ts src/world/teleport.property.test.ts src/world/teleport.realData.test.ts src/ws/relocateByTeleport.test.ts src/ws/castWiring.test.ts src/ws/talkDeps.test.ts` → exit 0, 실패 0
+  - [x] `grep -cE '^export const RNOTEL = 12$' packages/server/src/world/roomFlags.ts` → 1
+  - [x] `removed packages/server/src/ws/talkDeps.ts packages/server/src/ws/talkDeps.test.ts packages/server/src/ws/handlers/talk.testutil.ts` → 출력 0줄·exit 1 (공유 파일은 추가만)
+  - [x] `grep -nE 'recallObserved|Math\.random' packages/server/src/ws/relocateByTeleport.ts packages/server/src/world/teleport.ts` → 출력 0줄·exit 1
+  - [x] P-F 동결 명령 exit 0, P-V 다섯 명령 exit 0
+- **Done**: 012b438abcc9e449f4143cc28e132035103210f6
 - **Commit**: `feat(server): 공간이동 목적지 규칙과 이동 처리를 더한다`
 
   ```
