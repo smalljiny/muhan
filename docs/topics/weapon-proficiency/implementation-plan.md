@@ -123,30 +123,31 @@ pnpm deps:check
 
 ## Story List
 
-### [ ] Story 1: 숙련 필드와 순수 모듈
+### [x] Story 1: 숙련 필드와 순수 모듈
 
 - **Type**: tdd
 - **Goal**: 숙련 다섯을 문서에 담을 수 있게 하고, 시작값·환산·증가를 순수 함수로 원본과 같게 만든다(G1, 스펙 §3.2, D1·D2).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests for the schema field and snapshot copy
+  - [x] T1.1 — Write failing tests for the schema field and snapshot copy
     - 새 `packages/shared/src/schema/character.weaponProficiency.test.ts`: 필드 없는 문서와 다섯 칸 통과. 네 칸·여섯 칸·음수·소수 거부. 파싱 결과에 키를 새로 만들지 않는다.
     - 새 `packages/server/src/world/markCharacterDirty.weaponProficiency.test.ts`(선례 `markCharacterDirty.quests.test.ts`): 스냅샷 배열이 라이브와 다른 참조이고 라이브 변이에 변하지 않는다. 필드가 없으면 스냅샷에도 키가 없다. G1을 고친다.
-  - [ ] T1.2 — Add the optional weaponProficiency field and copy it in snapshots
+  - [x] T1.2 — Add the optional weaponProficiency field and copy it in snapshots
     - `character.ts`의 `completedQuests` 뒤에 선택 튜플을 둔다. 스키마 버전·backfill·생성 코드는 고치지 않는다. `snapshotCharacter`에 복사를 더한다.
-  - [ ] T1.3 — Write the independent profic oracle generator and its fixture
+  - [x] T1.3 — Write the independent profic oracle generator and its fixture
     - 새 `packages/shared/src/oracle/generators/proficFixture.ts`와 `.test.ts`(선례 `mproficFixture`), `packages/shared/src/oracle/fixtures/profic.json`. 원본 `player.c:1120-1196`의 표를 server 코드를 보지 않고 옮겨 적는다. 직업 1~12마다 0, 각 임계의 바로 앞·경계, 5억, 5억 초과를 담는다.
-  - [ ] T1.4 — Write failing tests for the pure proficiency module
+  - [x] T1.4 — Write failing tests for the pure proficiency module
     - 새 `packages/server/src/combat/weaponProficiency.test.ts`: 골든 전 사례. 임계 5076(불제자·무사·자객)과 3939232를 리터럴로 고정. 1024에서 검사 20·권법가 6·도둑 4·무사 3·도술사 1. 시작값은 필드 우선, `weapon` 1~5, 없음. `weaponIndexOf`는 0~4 그대로이고 5 이상은 4. 덧셈은 `Number.MAX_SAFE_INTEGER`에서 멈춘다. 입력을 바꾸지 않는다.
     - 새 `packages/server/src/combat/weaponProficiency.property.test.ts`: 누적값이 늘면 환산값이 줄지 않고 0~110이다.
-  - [ ] T1.5 — Implement the pure proficiency module
+  - [x] T1.5 — Implement the pure proficiency module
     - 새 `packages/server/src/combat/weaponProficiency.ts`: `profic(class, value)`, `weaponProficiencyOf(character)`, `weaponIndexOf(type)`, `growWeaponProficiency(character, index, amount)`(양이 0이면 같은 참조), `addProficiencyShare(character, share)`(다섯 칸에 더한 새 튜플).
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter shared exec vitest run src/schema/character.weaponProficiency.test.ts src/oracle/generators/proficFixture.test.ts` exit 0
-  - [ ] `pnpm --filter server exec vitest run src/combat/weaponProficiency.test.ts src/combat/weaponProficiency.property.test.ts src/world/markCharacterDirty.weaponProficiency.test.ts src/world/markCharacterDirty.test.ts` exit 0
-  - [ ] 하향 함수 없음: `grep -rnE 'lowerProficiency|capProficiencyOnDeath' packages/server/src` 출력 0줄, exit 1
-  - [ ] G1 보존: `removed packages/server/src/world/markCharacterDirty.test.ts` 출력 0줄, exit 1
-  - [ ] P-L·P-F·P-T(G1만) 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter shared exec vitest run src/schema/character.weaponProficiency.test.ts src/oracle/generators/proficFixture.test.ts` exit 0
+  - [x] `pnpm --filter server exec vitest run src/combat/weaponProficiency.test.ts src/combat/weaponProficiency.property.test.ts src/world/markCharacterDirty.weaponProficiency.test.ts src/world/markCharacterDirty.test.ts` exit 0
+  - [x] 하향 함수 없음: `grep -rnE 'lowerProficiency|capProficiencyOnDeath' packages/server/src` 출력 0줄, exit 1
+  - [x] G1 보존: `removed packages/server/src/world/markCharacterDirty.test.ts` 출력 0줄, exit 1
+  - [x] P-L·P-F·P-T(G1만) 통과
+- **Done**: 71f689df871be4194c0260be72b1cbd829f3859c
 - **Commit**: `feat(server): 무기 숙련 필드와 환산식을 더한다`
   ```
   캐릭터 문서에 무기 숙련 다섯을 선택 필드로 더하고 원본의 직업별 환산표를
@@ -179,7 +180,7 @@ pnpm deps:check
 - **Commit**: `feat(server): 전투와 정보 화면이 무기 숙련을 읽는다`
   ```
   늘 0이던 숙련 자리에 캐릭터의 값을 직업별로 환산해 싣는다. 맨손은 원본처럼
-  봉 숙련으로 치명타와 떨어뜨림을 판정한다. 정보의 무기 사용 능력도 같은 값을
+  봉 숙련으로 명중과 치명타를 판정한다. 정보의 무기 사용 능력도 같은 값을
   보인다. 새 검사는 시작 무기로 명중과 피해가 조금 오른다.
 
   Refs #396

@@ -107,6 +107,7 @@ describe('assemblePlayerCombatState', () => {
         pdice: 3,
         adjustment: 4,
         proficiency: 0,
+        proficiencyIndex: 0,
         flags: WEAPON_FLAGS,
       })
     })
@@ -162,6 +163,7 @@ describe('assemblePlayerCombatState', () => {
         pdice: 3,
         adjustment: 4,
         proficiency: 0,
+        proficiencyIndex: 0,
         flags: WEAPON_FLAGS,
       })
       expect(state.armor).toBe(computeAc(expectedContext({ equipArmor: 6 })))

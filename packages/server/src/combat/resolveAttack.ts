@@ -122,10 +122,11 @@ function multiAttackCount(state: PlayerCombatState, rng: CombatRng): number {
   return count
 }
 
-/** mod_profic 파생값 — 무기 착용 시 trunc(proficiency / 나눗수(class)), 맨손이면 0(command5.c:279). */
+/** mod_profic 파생값 — trunc(숙련% / 나눗수(class)). 맨손이면 봉 숙련을 쓴다(player.c:1057-1061). */
 function modProfic(state: PlayerCombatState): number {
-  if (state.weapon === null) return 0
-  return Math.trunc(state.weapon.proficiency / proficDivisorOf(state.class))
+  const percent =
+    state.weapon === null ? (state.bareHandProficiency ?? 0) : state.weapon.proficiency
+  return Math.trunc(percent / proficDivisorOf(state.class))
 }
 
 /**

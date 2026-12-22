@@ -1,6 +1,7 @@
 import { computeAc, computeThaco, type EffectiveStatContext, type Character } from 'shared'
 import type { DiceSpec } from './dice.js'
 import { effectiveStatFromFlags, selfBuffThacoDelta } from './selfBuffModifiers.js'
+import type { WeaponIndex } from './weaponProficiency.js'
 
 /**
  * 라이브 플레이어 전투상태 — 세션 액터의 매-라운드 전투 입력·가변 상태를 담는다(플랜 D2/T4.1).
@@ -71,6 +72,8 @@ export type PlayerCombatState = {
   alignment: number
   /** 무기 데미지 서술자 — 미착용이면 null(맨손 분기). mdice(weapon)은 착용 시에만 소비. */
   readonly weapon: WeaponDamage | null
+  /** 봉 숙련 환산값(%) — 맨손의 치명타 판정이 읽는다. 조립기가 늘 채우고, 없으면 0이다. */
+  readonly bareHandProficiency?: number
   /**
    * LT_ATTCK 반격 쿨다운 게이트 — 다음 공격 도래 시각.
    * 몬스터 CreatureInstance.nextActionAt과 **구분되는 별도 필드**다(플레이어 세션 액터 타이머).
@@ -131,7 +134,10 @@ export type PlayerCombatState = {
  */
 export type WeaponDamage = DiceSpec & {
   readonly adjustment: number
+  /** 숙련 환산값(%) — 누적값은 캐릭터 문서에만 있다. */
   readonly proficiency: number
+  /** `proficiency`를 읽은 숙련 칸. 조립기가 늘 채운다. */
+  readonly proficiencyIndex?: WeaponIndex
   /**
    * 무기 object flags(hex string) — 크리/불발 판정용(OALCRT=42 자동 크리, OCURSE=22 낙하 제외).
    * 옵셔널(additive non-breaking) — 미지정이면 빈 hex로 취급해 어느 플래그도 세팅되지 않은 것과 동일.

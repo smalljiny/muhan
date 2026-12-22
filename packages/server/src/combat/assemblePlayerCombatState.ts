@@ -1,8 +1,9 @@
 import { findWieldedPair, type EquippedPair } from '../items/equipStats.js'
 import { pairObjects } from '../items/objectPairing.js'
 import type { LiveCharacter } from '../world/liveCharacterRegistry.js'
-import { buildStatContext, UNPERSISTED_PROFICIENCY } from './buildStatContext.js'
+import { BARE_HAND_INDEX, buildStatContext, proficiencyPercentOf } from './buildStatContext.js'
 import { toPlayerCombatState, type PlayerCombatState, type WeaponDamage } from './playerState.js'
+import { weaponIndexOf } from './weaponProficiency.js'
 
 /**
  * LiveCharacter → PlayerCombatState 조립기 — 세션 액터의 라이브 상태에서 전투 입력을 파생한다.
@@ -25,12 +26,11 @@ import { toPlayerCombatState, type PlayerCombatState, type WeaponDamage } from '
  * 가산을 골라 합성한다(이 모듈은 시각을 읽지 않으므로 활성 판정 대신 비트를 읽는다). 비트가 없으면
  * base가 곧 effective다. 다른 능력치 수정 효과(마법·저주 장비)가 생기면 같은 합성 자리에 더한다.
  *
- * ## 알려진 divergence D2 — `weapon.proficiency`가 0 고정
+ * ## 알려진 divergence D2 — 종류가 4를 넘는 무기는 궁 숙련을 쓴다
  *
- * 오라클은 무기 종류별 숙련도(`creature.proficiency[5]`)를 영속화해 명중·피해에 반영한다. 그
- * 영속 필드가 아직 `Character` 스키마에 없어 여기서는 `proficiency: 0`을 싣고, 같은 이유로
- * `projectEquipStats(..., 0)`으로 `weaponProficiency`도 0을 넘긴다. 결과적으로 모든 플레이어가
- * 숙련 보너스 0인 상태로 계산된다 — 숙련도 영속화가 붙는 시점에 두 자리를 함께 교체한다.
+ * 누적값은 캐릭터 문서에만 있고 전투상태는 직업별 환산값(%)만 갖는다. 원본은 종류 6·7·8인 무기의
+ * 피해에서 배열 밖을 읽고 명중에는 봉을 쓴다. 옮길 수 없는 동작이라 읽기와 쓰기를 모두 궁(4) 칸으로
+ * 맞춘다(`weaponIndexOf`).
  */
 
 /**
@@ -87,12 +87,18 @@ export function toCarry(state: PlayerCombatState): CombatStateCarry {
  * 착용 판정을 복제하지 않고 `findWieldedPair`에 위임한다 — `projectEquipStats`가 만드는
  * `weaponAdjustment`와 여기서 만드는 `weapon`이 **같은 아이템**을 설명해야 하고, 그 보장을
  * 주석이 아니라 공유 함수가 진다(근거는 `findWieldedPair` JSDoc).
+ *
+ * @param proficiency `buildStatContext`가 같은 무기로 낸 숙련 환산값(%).
  */
-function resolveWieldedWeapon(paired: readonly EquippedPair[]): WeaponDamage | null {
+function resolveWieldedWeapon(
+  paired: readonly EquippedPair[],
+  proficiency: number,
+): WeaponDamage | null {
   const wield = findWieldedPair(paired)
   if (wield === undefined) return null
-  const { ndice, sdice, pdice, adjustment, flags } = wield.template
-  return { ndice, sdice, pdice, adjustment, proficiency: UNPERSISTED_PROFICIENCY, flags }
+  const { type, ndice, sdice, pdice, adjustment, flags } = wield.template
+  const proficiencyIndex = weaponIndexOf(type)
+  return { ndice, sdice, pdice, adjustment, proficiency, proficiencyIndex, flags }
 }
 
 /**
@@ -113,12 +119,15 @@ export function assemblePlayerCombatState(
   // 장비 기여·능력치·PPROTE 조립은 소지 판정과 공유하는 buildStatContext가 단일 출처다.
   const effectiveContext = buildStatContext(live, flags)
 
-  const state = toPlayerCombatState(
-    character,
-    effectiveContext,
-    resolveWieldedWeapon(paired),
-    flags,
-  )
+  const state: PlayerCombatState = {
+    ...toPlayerCombatState(
+      character,
+      effectiveContext,
+      resolveWieldedWeapon(paired, effectiveContext.weaponProficiency),
+      flags,
+    ),
+    bareHandProficiency: proficiencyPercentOf(character, BARE_HAND_INDEX),
+  }
   // 필드 목록을 본문에 다시 적지 않는다 — CombatStateCarry가 넘겨줄 대상의 단일 출처이므로
   // 넘겨줄 필드가 늘어도 타입만 고치면 된다(본문에 나열하면 타입만 넓히고 값은 조용히 버려진다).
   return carry === undefined ? state : { ...state, ...carry }

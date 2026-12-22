@@ -9,8 +9,9 @@ import {
 } from 'shared'
 import type { InfoResultEvent } from 'shared/protocol'
 import { composeCharacterFlags } from '../../character/flags.js'
-import { UNPERSISTED_PROFICIENCY, buildStatContext } from '../../combat/buildStatContext.js'
+import { buildStatContext, proficiencyPercentOf } from '../../combat/buildStatContext.js'
 import { effectiveStatFromFlags } from '../../combat/selfBuffModifiers.js'
+import type { WeaponIndex } from '../../combat/weaponProficiency.js'
 import {
   HEALTH_MESSAGES,
   activeEffectsFromFlags,
@@ -40,7 +41,8 @@ import { emittedDescription, titleField } from '../../character/titleDescription
  * 값 출처는 기존 모듈 하나씩이다(D8): hp·mp 최대치 `resolveEffective*Max`(잠력격발 +100), 방어력
  * `100 - computeAc(buildStatContext)`, 상태 표지·경험치 게이지 `info/statusSheet.ts`. 최면은 합성 flags가
  * 아니라 전투상태(`combatRegistry`)의 `charmedUntil`로 판정한다(D7). 정보는 무게 `carryState`, 개수 착용 수 +
- * `purchaseInvCount`, 능력치 `effectiveStatFromFlags`, 주술 숙련 `mprofic`을 더한다. 마킹·rng·송신이 없다(상태 불변).
+ * `purchaseInvCount`, 능력치 `effectiveStatFromFlags`, 무기 숙련 `proficiencyPercentOf`, 주술 숙련 `mprofic`을
+ * 더한다. 마킹·rng·송신이 없다(상태 불변).
  *
  * 라우터 모듈과 `infoCommand.ts`를 import하지 않는다(순환 방지) — 명령 타입은 shared에서 직접 뽑는다.
  */
@@ -120,7 +122,7 @@ export function buildInfoSheetResult(sources: InfoSheetSources): InfoSheetResult
   const { character, flags } = sources
   const [str, dex, con, int, pie] = character.stats
   const stat = (base: number, key: StatKey): number => effectiveStatFromFlags(base, key, flags)
-  const zero = UNPERSISTED_PROFICIENCY
+  const weapon = (index: WeaponIndex): number => proficiencyPercentOf(character, index)
   const realm = (index: number): number => mprofic(character.class, character.realm, index)
   return {
     type: 'info:result',
@@ -149,8 +151,8 @@ export function buildInfoSheetResult(sources: InfoSheetSources): InfoSheetResult
     defense: sources.defense,
     weight: sources.weight,
     itemCount: sources.itemCount,
-    // 무기 숙련 영속 필드가 없어 전투와 같은 0을 싣는다(D5).
-    weaponProficiency: [zero, zero, zero, zero, zero],
+    // 도·검·봉·창·궁 — 전투와 같은 환산값(%)이다(command4.c:293-296).
+    weaponProficiency: [weapon(0), weapon(1), weapon(2), weapon(3), weapon(4)],
     realmProficiency: [realm(1), realm(2), realm(3), realm(4)],
     spells: knownSpellNames(character.spells),
     effects: activeEffectsFromFlags(flags),
