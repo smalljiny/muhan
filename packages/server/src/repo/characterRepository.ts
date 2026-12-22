@@ -1,7 +1,8 @@
 import type { Collection, Db, Filter } from 'mongodb'
 import { z } from 'zod'
 import { characterSchema, type Character, type ObjectInstance } from 'shared'
-import { DocumentNotFoundError, type IRepository } from './types.js'
+import { foldAscii } from '../util/foldAscii.js'
+import { DocumentNotFoundError, DuplicateCharacterNameError, type IRepository } from './types.js'
 import { characterPatchSchema } from './characterSchemas.js'
 
 // 검증 스키마의 기준은 의존 0 모듈 `characterSchemas.ts`다(계층 역전 회피 — 그 파일 주석 참조).
@@ -19,6 +20,30 @@ import {
 } from './characterBackfill.js'
 
 const COLLECTION_NAME = 'characters'
+
+/** MongoDB 중복 키 오류 코드(unique 인덱스 위반). */
+const DUPLICATE_KEY_CODE = 11000
+
+/** 조회가 `name_ci` 인덱스를 타려면 인덱스와 콜레이션이 같아야 한다. */
+const NAME_CI_COLLATION = { locale: 'en', strength: 2 } as const
+
+/**
+ * 저장 문서 — `nameKey`는 접은 이름이며 유일성 판정에만 쓴다. 이 필드가 생기기 전에 만든 문서에는 없고,
+ * 채워 넣지도 않는다(이미 겹친 이름 중 누가 키를 가질지 정할 수 없다).
+ */
+type StoredCharacter = Character & { nameKey?: string }
+
+/** 이름 때문에 난 중복 키 오류인지 — `_id` 중복은 이름 문제가 아니므로 제외한다. */
+function isDuplicateNameError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  const { code, keyPattern } = error as { code?: unknown; keyPattern?: unknown }
+  if (code !== DUPLICATE_KEY_CODE || typeof keyPattern !== 'object' || keyPattern === null) {
+    return false
+  }
+  return 'name' in keyPattern || 'nameKey' in keyPattern
+}
+
+const compareCodeUnits = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
 /** 사용자정보 조회 프로필의 경계 스키마 — 아래 조회의 프로젝션과 같은 키를 고른다. */
 const FINGER_PROFILE_KEYS = {
@@ -50,18 +75,29 @@ export class CharacterRepository implements IRepository<Character> {
     private readonly objects: ObjectRepository,
   ) {}
 
-  private get collection(): Collection<Character> {
-    return this.db.collection<Character>(COLLECTION_NAME)
+  private get collection(): Collection<StoredCharacter> {
+    return this.db.collection<StoredCharacter>(COLLECTION_NAME)
   }
 
   /**
    * name unique 인덱스와 accountId 인덱스를 보장한다. createIndex는 멱등이라 반복 호출해도 안전하다.
    * accountId 인덱스는 계정별 캐릭터 조회(findByAccount)를 위한 것이며 유일 제약이 아니다
    * (한 계정이 여러 캐릭터를 소유한다).
+   *
+   * nameKey 인덱스는 부분 인덱스라 키 없는 기존 문서끼리 이름이 겹쳐 있어도 생성이 실패하지 않는다.
+   * name_ci는 그 기존 문서를 찾는 조회용이라 유일 제약이 아니다.
    */
   async init(): Promise<void> {
     await this.collection.createIndex({ name: 1 }, { unique: true })
     await this.collection.createIndex({ accountId: 1 })
+    await this.collection.createIndex(
+      { nameKey: 1 },
+      { unique: true, partialFilterExpression: { nameKey: { $exists: true } } },
+    )
+    await this.collection.createIndex(
+      { name: 1 },
+      { name: 'name_ci', collation: NAME_CI_COLLATION },
+    )
   }
 
   /**
@@ -74,8 +110,11 @@ export class CharacterRepository implements IRepository<Character> {
    *
    * 스텝별 책임(어느 버전이 무엇을 시딩하는지)은 `characterBackfill.ts` 모듈 헤더가 기준이다 —
    * 여기서 다시 옮겨 적으면 버전이 오를 때마다 두 설명이 어긋난다.
+   *
+   * 저장 전용 nameKey는 strict 스키마에 없으므로 체인에 넣기 전에 뺀다.
    */
-  private parseCharacterDoc(doc: Record<string, unknown>): Character {
+  private parseCharacterDoc(stored: Record<string, unknown>): Character {
+    const { nameKey: _nameKey, ...doc } = stored
     return characterSchema.parse(
       backfillCharacterV8(
         backfillCharacterV7(
@@ -141,22 +180,82 @@ export class CharacterRepository implements IRepository<Character> {
     return null
   }
 
+  /**
+   * 접은 이름이 같은 캐릭터가 있는지(삭제된 캐릭터 포함). 미리 알리는 용도이고 최종 판정은 insert가 한다.
+   */
+  async isNameTaken(name: string): Promise<boolean> {
+    const keyed = await this.collection.findOne(
+      { nameKey: foldAscii(name) },
+      { projection: { _id: 1 } },
+    )
+    return keyed !== null || (await this.hasLegacyName(name))
+  }
+
+  /**
+   * nameKey 없는 기존 문서 중 접은 이름이 같은 것이 있는지. 콜레이션은 전각 문자처럼 ASCII 밖의 차이도
+   * 접으므로 후보를 foldAscii로 다시 비교한다.
+   */
+  private async hasLegacyName(name: string): Promise<boolean> {
+    const wanted = foldAscii(name)
+    const candidates = await this.collection
+      .find(
+        { name, nameKey: { $exists: false } },
+        { projection: { name: 1 }, collation: NAME_CI_COLLATION },
+      )
+      .toArray()
+    return candidates.some((candidate) => foldAscii(candidate.name) === wanted)
+  }
+
+  /** 접은 이름이 같은 캐릭터 묶음(삭제 포함). 접은 이름, 이름, `_id` 순의 코드 유닛 오름차순이다. */
+  async listNameOverlaps() {
+    const docs = await this.collection
+      .find()
+      .project<Pick<Character, '_id' | 'name'> & { status?: string }>({ name: 1, status: 1 })
+      .toArray()
+    const groups = new Map<string, typeof docs>()
+    for (const doc of docs) {
+      const folded = foldAscii(doc.name)
+      groups.set(folded, [...(groups.get(folded) ?? []), doc])
+    }
+    return [...groups]
+      .filter(([, characters]) => characters.length > 1)
+      .sort(([a], [b]) => compareCodeUnits(a, b))
+      .map(([folded, characters]) => ({
+        folded,
+        characters: characters.sort(
+          (a, b) => compareCodeUnits(a.name, b.name) || compareCodeUnits(a._id, b._id),
+        ),
+      }))
+  }
+
+  /**
+   * 접은 이름이 같은 캐릭터가 있으면 DuplicateCharacterNameError를 던진다. 조회와 삽입 사이의 경합은
+   * nameKey 인덱스가 막는다 — 키 없는 문서는 새로 생기지 않으므로 조회 결과가 그 사이에 바뀌지 않는다.
+   */
   async insert(doc: Character): Promise<void> {
     const validated = characterSchema.parse(doc)
-    await this.collection.insertOne(validated)
+    if (await this.hasLegacyName(validated.name)) {
+      throw new DuplicateCharacterNameError(validated.name)
+    }
+    try {
+      await this.collection.insertOne({ ...validated, nameKey: foldAscii(validated.name) })
+    } catch (error) {
+      if (isDuplicateNameError(error)) throw new DuplicateCharacterNameError(validated.name)
+      throw error
+    }
   }
 
   /**
    * 없을 때만 삽입 — 부팅 시 멱등 시딩 용도다. 같은 `_id` 문서가 이미 있으면 기존 문서는 바꾸지 않는다.
    * 새로 삽입했으면 true, 기존 문서가 있어 건너뛰었으면 false를 반환한다.
-   * 다른 `_id`가 같은 name을 가지면 E11000을 잡지 않고 전파해 호출자(부팅)를 실패시킨다.
+   * 다른 `_id`가 같은 name이나 nameKey를 가지면 E11000을 잡지 않고 전파해 호출자(부팅)를 실패시킨다.
    */
   async insertIfAbsent(doc: Character): Promise<boolean> {
     const validated = characterSchema.parse(doc)
     const { _id, ...rest } = validated
     const result = await this.collection.updateOne(
       { _id },
-      { $setOnInsert: rest },
+      { $setOnInsert: { ...rest, nameKey: foldAscii(rest.name) } },
       { upsert: true },
     )
     return result.upsertedCount === 1

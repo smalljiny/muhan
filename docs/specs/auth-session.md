@@ -38,7 +38,8 @@
 |------|------|
 | `validateSessionCookie(cookie)` | `AccountIdentity \| null` — 유효 쿠키면 신원, 아니면 null |
 | `listCharacters(accountId)` | `CharacterSummary[]` — 계정 캐릭터 요약(얕은 복사본) |
-| `createCharacter(accountId, dto)` | `CharacterSummary` — 생성 후 요약 반환 |
+| `isCharacterNameTaken(name)` | `boolean` — 영문 대소문자를 접어 같은 이름이 이미 있는지. 미리 알리는 용도이고 최종 판정은 `createCharacter`가 한다 |
+| `createCharacter(accountId, dto)` | `CharacterSummary` — 생성 후 요약 반환. 이미 있는 이름이면 `CharacterNameTakenError` throw([`account-character.md`](account-character.md) 「쓸 수 없는 이름」) |
 | `assertOwnership(accountId, characterId)` | `void` — 미소유 시 `OwnershipError` throw |
 
 `OwnershipError`는 not-found와 not-owned를 **하나의 결과로 collapse**한다(존재 비공개 — 열거 오라클 차단). 상세 메시지(accountId/characterId 포함)는 내부 전용이며 클라이언트로 나가지 않는다.

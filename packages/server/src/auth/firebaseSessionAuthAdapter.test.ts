@@ -254,7 +254,10 @@ describe('FirebaseSessionAuthAdapter (integration)', () => {
         .collection<{ _id: string } & Record<string, unknown>>('characters')
         .findOne({ _id: summary.characterId })
       expect(raw?.dailyUses).toEqual(seedDailyUses(1))
-      expect(characterSchema.safeParse(raw).success).toBe(true)
+      // nameKey는 저장 전용이라 공유 스키마에 없다.
+      const { nameKey, ...character }: Record<string, unknown> = raw ?? {}
+      expect(nameKey).toBe('새캐릭')
+      expect(characterSchema.safeParse(character).success).toBe(true)
     })
 
     it('gender·weapon(선택)을 영속하고 성향 스칼라는 0에서 출발한다', async () => {

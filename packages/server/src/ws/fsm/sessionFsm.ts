@@ -1,5 +1,5 @@
-import type { ServerEvent } from 'shared'
-import { OwnershipError } from '../../auth/sessionAuthPort.js'
+import type { CharacterSummary, ServerEvent } from 'shared'
+import { CharacterNameTakenError, OwnershipError } from '../../auth/sessionAuthPort.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { emitEntryView } from './liveWorldEntry.js'
 import {
@@ -79,6 +79,15 @@ function createFieldPrompt(step: CreateStep): ServerEvent {
 /** session_state error 이벤트를 만든다(현재 상태에서 허용되지 않는 프레임). */
 function sessionStateError(message: string): ServerEvent {
   return { type: 'error', code: 'session_state', message }
+}
+
+/** 이미 있는 이름이라는 error 이벤트를 만든다. */
+function nameTakenError(): ServerEvent {
+  return {
+    type: 'error',
+    code: 'rule_rejected',
+    message: '이미 있는 이름입니다. 영문 대소문자만 다른 이름도 쓸 수 없습니다.',
+  }
 }
 
 /**
@@ -205,6 +214,26 @@ const characterSelectHandler: StateHandler = {
   },
 }
 
+/** 이름 단계를 넘어가도 되는지. 쓸 수 없는 이름이면 알리고, 기다리는 사이 닫혔으면 조용히 false다. */
+async function canLeaveNameStep(session: SessionContext, name: string): Promise<boolean> {
+  const taken = await session.sessionAuth.isCharacterNameTaken(name)
+  if (session.isClosed()) return false
+  if (taken) session.emit(nameTakenError())
+  return !taken
+}
+
+/**
+ * 확정하는 순간 다른 연결이 이름을 먼저 만들었을 때 이름 단계로 되돌린다. 클라이언트는 session:prompt를
+ * 받으면 일시 오류를 지우므로 prompt를 먼저 보낸다.
+ */
+async function returnToNameStep(ctx: FsmContext, session: SessionContext): Promise<ConnectionState> {
+  if (session.isClosed()) return ConnectionState.create
+  await advanceCreate(ctx, session, 'name', {})
+  session.emit(createFieldPrompt('name'))
+  session.emit(nameTakenError())
+  return ConnectionState.create
+}
+
 /**
  * 2층 create StateHandler — 캐릭터 생성 다단 대화.
  *
@@ -233,12 +262,22 @@ const createHandler: StateHandler = {
       return ConnectionState.create
     }
     if (decision.kind === 'advance') {
+      const { name } = decision.collected
+      if (progress.step === 'name' && name !== undefined && !(await canLeaveNameStep(session, name))) {
+        return ConnectionState.create
+      }
       await advanceCreate(ctx, session, decision.nextStep, decision.collected)
       session.emit(createFieldPrompt(decision.nextStep))
       return ConnectionState.create
     }
 
-    const summary = await session.sessionAuth.createCharacter(session.account.accountId, decision.dto)
+    let summary: CharacterSummary
+    try {
+      summary = await session.sessionAuth.createCharacter(session.account.accountId, decision.dto)
+    } catch (error) {
+      if (error instanceof CharacterNameTakenError) return returnToNameStep(ctx, session)
+      throw error
+    }
     // 생성 성공 후 라이브 캐릭터를 로드한다(hydrate) — createCharacter 완료(소유 확정) 뒤, isClosed 가드 전.
     // characterSelect 경로와 동일한 순서·근거(부수효과 없는 로드, D-G 2). liveWorld 미주입이면 skip(T4.5).
     const live = session.liveWorld ? await session.liveWorld.hydrate(summary.characterId) : undefined

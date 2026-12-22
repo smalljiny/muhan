@@ -11,6 +11,14 @@ export class DocumentNotFoundError extends Error {
   }
 }
 
+/** ASCII 대소문자를 접어 같은 이름의 캐릭터가 이미 있어(삭제된 캐릭터 포함) 삽입을 거부할 때 던지는 에러. */
+export class DuplicateCharacterNameError extends Error {
+  constructor(name: string) {
+    super(`이미 있는 캐릭터 이름입니다: ${name}`)
+    this.name = 'DuplicateCharacterNameError'
+  }
+}
+
 /**
  * 문서 저장소 공통 계약.
  *
