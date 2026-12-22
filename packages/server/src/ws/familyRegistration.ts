@@ -2,6 +2,7 @@ import type { FamilyHandlerDeps } from './familyDeps.js'
 import { createFamilyInfoHandler } from './handlers/familyInfo.js'
 import { createFamilyJoinHandler } from './handlers/familyJoin.js'
 import { createFamilyLeaveHandler } from './handlers/familyLeave.js'
+import { createFamilyNewsHandler } from './handlers/familyNews.js'
 import { createFamilySayHandler } from './handlers/familyTalk.js'
 import type { HandlerRegistry } from './router.js'
 
@@ -20,4 +21,7 @@ export function registerFamilyHandlers(registry: HandlerRegistry, deps: FamilyHa
   registry.set('family:members', infoHandler)
   registry.set('family:list', infoHandler)
   registry.set('family:say', createFamilySayHandler(deps))
+  const newsHandler = createFamilyNewsHandler(deps)
+  registry.set('family:news', newsHandler)
+  registry.set('family:newsWrite', newsHandler)
 }

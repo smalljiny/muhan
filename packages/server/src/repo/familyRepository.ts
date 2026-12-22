@@ -1,9 +1,19 @@
 import type { Collection, Db } from 'mongodb'
 import { z } from 'zod'
-import { FAMILY_ID_MAX, FAMILY_ID_MIN, FAMILY_SUBSIDY_UNITS_MAX, familyNameSchema } from 'shared'
+import {
+  FAMILY_ID_MAX,
+  FAMILY_ID_MIN,
+  FAMILY_NEWS_LINE_MAX_BYTES,
+  FAMILY_NEWS_MAX_LINES,
+  FAMILY_NEWS_WRITE_MAX_LINES,
+  FAMILY_SUBSIDY_UNITS_MAX,
+  familyNameSchema,
+  legacyByteWidth,
+} from 'shared'
 
 const FAMILY_COLLECTION = 'families'
 const MEMBER_COLLECTION = 'familyMembers'
+const NEWS_COLLECTION = 'familyNews'
 
 /** MongoDB 중복 키 오류 코드(unique 인덱스 위반). */
 const DUPLICATE_KEY_CODE = 11000
@@ -32,8 +42,26 @@ const memberDocSchema = z.strictObject({
   since: z.date(),
 })
 
+/** 저장용 공지 줄 — 바이트 폭만 본다. 금지 문자는 우편처럼 송출 단계(`toNewsView`)가 지운다. */
+const storedNewsLineSchema = z
+  .string()
+  // UTF-16 길이는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
+  .max(FAMILY_NEWS_LINE_MAX_BYTES, { abort: true })
+  .refine((line) => legacyByteWidth(line) <= FAMILY_NEWS_LINE_MAX_BYTES, '공지 줄이 너무 길다')
+
+/** 공지 문서 경계 스키마. `_id`가 패거리 번호다. 원본 파일 `family_news_<번호>`(`post.c:311`). */
+const newsDocSchema = z.strictObject({
+  _id: familyIdSchema,
+  lines: z.array(storedNewsLineSchema).max(FAMILY_NEWS_MAX_LINES),
+  updatedAt: z.date(),
+})
+
+/** 한 번에 덧붙이는 줄 묶음. */
+const newsAppendSchema = z.array(storedNewsLineSchema).min(1).max(FAMILY_NEWS_WRITE_MAX_LINES)
+
 type FamilyDoc = z.infer<typeof familyDocSchema>
 type MemberDoc = z.infer<typeof memberDocSchema>
+type NewsDoc = z.infer<typeof newsDocSchema>
 
 /** 패거리. 가입보조금은 `subsidyUnits × FAMILY_SUBSIDY_UNIT`냥이고, 해체해도 문서를 남긴다(D7). */
 export interface Family {
@@ -116,6 +144,10 @@ export class FamilyRepository {
     return this.db.collection<MemberDoc>(MEMBER_COLLECTION)
   }
 
+  private get news(): Collection<NewsDoc> {
+    return this.db.collection<NewsDoc>(NEWS_COLLECTION)
+  }
+
   /** 이름 유일성과 명부 조회용 인덱스를 보장한다. createIndex는 멱등이다. */
   async init(): Promise<void> {
     await this.families.createIndex({ name: 1 }, { unique: true })
@@ -178,6 +210,12 @@ export class FamilyRepository {
     return { members, applicants }
   }
 
+  /** 공지 줄을 쓴 순서로 읽는다. 빈 배열은 공지가 없다는 뜻이다. */
+  async readNews(familyId: number): Promise<readonly string[]> {
+    const raw = await this.news.findOne({ _id: familyIdSchema.parse(familyId) })
+    return raw === null ? [] : newsDocSchema.parse(raw).lines
+  }
+
   // ── 조건부 쓰기 ───────────────────────────────────────────────────────
 
   /** 신청 행을 넣는다. 소속·신청 행이 이미 있으면 어느 패거리든 false. */
@@ -211,6 +249,30 @@ export class FamilyRepository {
     return this.insertMembership(characterId, familyId, 'member', since)
   }
 
+  /**
+   * 공지 끝에 1~40줄을 한 번에 붙인다. 모두 100줄을 넘길 쓰기는 일부도 붙이지 않고 false다(D6). 상한 조건과
+   * 덧붙이기가 갱신 하나라 동시에 써도 넘지 않는다.
+   */
+  async appendNews(familyId: number, lines: readonly string[], now: Date): Promise<boolean> {
+    const _id = familyIdSchema.parse(familyId)
+    const added = newsAppendSchema.parse(lines)
+    const updatedAt = newsDocSchema.shape.updatedAt.parse(now)
+    // 동시에 처음 쓰면 중복 키가 날 수 있다. 상대가 빈 문서를 만든 것이라 그대로 덧붙인다.
+    await falseOnDuplicate(
+      this.news.updateOne({ _id }, { $setOnInsert: { lines: [], updatedAt } }, { upsert: true }),
+    )
+    const { matchedCount } = await this.news.updateOne(
+      { _id, [`lines.${FAMILY_NEWS_MAX_LINES - added.length}`]: { $exists: false } },
+      { $push: { lines: { $each: added } }, $set: { updatedAt } },
+    )
+    return matchedCount > 0
+  }
+
+  /** 공지를 지운다. 없어도 성공이다(`post.c:329-331`). */
+  async clearNews(familyId: number): Promise<void> {
+    await this.news.deleteOne({ _id: familyIdSchema.parse(familyId) })
+  }
+
   // ── 운영 쓰기(ops:family 전용) ─────────────────────────────────────────
 
   /** 그 번호의 문서를 통째로 넣거나 바꾼다. 다른 번호가 같은 이름을 쓰면 throw한다. */
@@ -234,13 +296,15 @@ export class FamilyRepository {
   /**
    * 해체 표시를 남기고 그 번호의 소속·신청 행을 모두 지워 지운 수를 돌려준다(D7).
    *
-   * 두 쓰기는 트랜잭션이 아니다. 표시를 먼저 하므로 사이에 멈추거나 겹친 신청이 뒤늦게 들어와도 남은
+   * 세 쓰기는 트랜잭션이 아니다. 표시를 먼저 하므로 사이에 멈추거나 겹친 신청이 뒤늦게 들어와도 남은
    * 행은 소속 정리가 지운다. 번호를 다시 쓸 때는 이 메서드로 남은 행부터 지운다. 없는 번호면 문서를
-   * 만들지 않으며, 번호가 있는지는 호출자가 먼저 확인한다.
+   * 만들지 않으며, 번호가 있는지는 호출자가 먼저 확인한다. 번호를 다시 쓴 패거리가 옛 공지를 물려받지 않게
+   * 공지도 지운다. 지우기 전에 멈춰도 해체된 패거리의 공지는 읽을 길이 없다.
    */
   async dissolveFamily(id: number, now: Date): Promise<number> {
     await this.patchFamily(id, { dissolved: true }, now)
     const { deletedCount } = await this.members.deleteMany({ familyId: familyIdSchema.parse(id) })
+    await this.clearNews(id)
     return deletedCount
   }
 

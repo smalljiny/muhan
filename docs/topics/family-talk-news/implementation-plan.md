@@ -261,27 +261,28 @@ F=docs/specs/transport-protocol.md
   Refs #37
   ```
 
-### [ ] Story 2: 서버 패거리말
+### [x] Story 2: 서버 패거리말
 
 - **Type**: tdd
 - **Goal**: 접속 중인 같은 패거리원 전원에게 말을 전하고 W1~W4를 원본 순서와 문구로 재현한다(G1, 스펙 §3.2, D2·D3).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests for the say judgement and handler
+  - [x] T2.1 — Write failing tests for the say judgement and handler
     - 새 `packages/server/src/family/familyTalkNewsRules.test.ts`: W1(신청자·무소속) → W2 → W3. W2는 패거리원으로, W3은 침묵이 아닌 패거리원으로 검증하고, 셋이 겹치면 W1이 먼저임을 본다. 각 케이스에 원본 줄 번호를 적는다.
     - 새 `packages/server/src/ws/handlers/familyTalk.test.ts`: 같은 패거리만 수신, 신청자·다른 패거리·무소속 제외, 이야기 듣기를 거부한 사람도 수신, 투명한 화자의 이름 유지, 화자는 응답으로 한 번만 수신, 한 명의 송신이 던져도 다음 사람이 수신, 라이브 없음은 `internal`, 거부에 `id` 반환, 가짜 저장소 호출 0회, 레인이 가득 차도 전달.
-  - [ ] T2.2 — Add the pure say judgement
+  - [x] T2.2 — Add the pure say judgement
     - 새 `packages/server/src/family/familyTalkNewsRules.ts`: `judgeFamilySay({ isMember, silenced, text })`. 통과하면 정규화한 본문을, 아니면 `FAMILY_TEXT`의 거부 문구를 돌려준다. 정규화는 `normalizeChatText`다.
-  - [ ] T2.3 — Add and register the family:say handler
+  - [x] T2.3 — Add and register the family:say handler
     - 새 `packages/server/src/ws/handlers/familyTalk.ts`(100줄 미만). 전 구간이 동기다. 소속과 번호는 `familyActor.ts`의 `mirrorId`(MB 실측), 침묵은 `resolveActorFlags`의 PSILNC로 본다. 수신자에게는 `sendIsolated`로 보내고 화자에게는 결과 배열로 돌려준다. 머리 주석에 운영자 도청(W5)을 옮기지 않는 이유(D4)를 적는다.
     - `familyCommand.ts`의 `internalError`를 export한다(C8). `familyRegistration.ts`의 마지막 등록(:20) 뒤에 `family:say`를 더한다.
     - G13: `COMMANDS` 끝에 `family:say`를 더하고 `slice(6)`을 `slice(6, 9)`로 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/family/familyTalkNewsRules.test.ts src/ws/handlers/familyTalk.test.ts src/ws/router.family.test.ts` exit 0
-  - [ ] 동기 처리: `grep -nE '^[^/*]*\b(async|await|submitFamily|submitReconciled|store)\b' packages/server/src/ws/handlers/familyTalk.ts` 출력 0줄, exit 1
-  - [ ] 조회 명령 확인 보존: `removed packages/server/src/ws/router.family.test.ts | grep -F 'expect('` 출력 0줄, exit 1
-  - [ ] `git diff --numstat "$MB" -- packages/server/src/ws/handlers/familyCommand.ts` 출력이 추가 1, 삭제 1
-  - [ ] P-L·P-F·P-T(G13만) 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/family/familyTalkNewsRules.test.ts src/ws/handlers/familyTalk.test.ts src/ws/router.family.test.ts` exit 0
+  - [x] 동기 처리: `grep -nE '^[^/*]*\b(async|await|submitFamily|submitReconciled|store)\b' packages/server/src/ws/handlers/familyTalk.ts` 출력 0줄, exit 1
+  - [x] 조회 명령 확인 보존: `removed packages/server/src/ws/router.family.test.ts | grep -F 'expect('` 출력 0줄, exit 1
+  - [x] `git diff --numstat "$MB" -- packages/server/src/ws/handlers/familyCommand.ts` 출력이 추가 1, 삭제 1
+  - [x] P-L·P-F·P-T(G13만) 통과
+- **Done**: 845f6505f60f8692c988c5d9c8454417b82778bc
 - **Commit**: `feat(server): 패거리말을 접속 중인 패거리원에게 전한다`
   ```
   같은 패거리에 속한 접속자 전원에게 말을 보낸다. 원본처럼 소속과 침묵만
