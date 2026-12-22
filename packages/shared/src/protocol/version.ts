@@ -77,5 +77,8 @@
  * 64 — class-change-command: 직업전환 명령 progress:classChangeOpen·progress:classChange와 이벤트
  * progress:classChangeComposing·progress:classChanged. 판별 union variant 추가로 구버전이 거부한다. 병합 직전
  * develop 값(63) + 1이며, 앞서면 develop + 1로 다시 매긴다(D12).
+ *
+ * 65 — offline-memo-notes: 메모 명령 memo:write와 이벤트 memo:written·memo:delivered. 판별 union variant 추가로
+ * 구버전이 거부한다. 병합 직전 develop 값(64) + 1이며, 앞서면 develop + 1로 다시 매긴다(D12).
  */
-export const PROTOCOL_VERSION = 64
+export const PROTOCOL_VERSION = 65
