@@ -9,6 +9,7 @@ import { CHAT_LOCAL_REJECT } from './interpretChatCommand.js'
 import { interpretCommandLine } from './interpretCommandLine.js'
 import { CORE_VERB_LOCAL_REJECT } from './interpretCoreVerbCommand.js'
 import { EQUIP_LOCAL_REJECT } from './interpretEquipCommand.js'
+import { GROUP_LOCAL_REJECT } from './interpretGroupCommand.js'
 import { MERCHANT_LOCAL_REJECT } from './interpretMerchantCommand.js'
 import { MOVEMENT_LOCAL_REJECT } from './interpretMovementCommand.js'
 import { SHOP_LOCAL_REJECT } from './interpretShopCommand.js'
@@ -21,6 +22,7 @@ const ACCOUNT_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(ACCOU
 const CHAT_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(CHAT_LOCAL_REJECT))
 const CORE_VERB_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(CORE_VERB_LOCAL_REJECT))
 const MOVEMENT_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(MOVEMENT_LOCAL_REJECT))
+const GROUP_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(GROUP_LOCAL_REJECT))
 
 const WEAR_NOT_CARRIED_PREFIX = '당신은 '
 const WEAR_NOT_CARRIED_SUFFIX = '을(를) 가지고 있지 않습니다.'
@@ -108,6 +110,7 @@ function assertWellFormed(line: string): void {
         CHAT_REJECT_MESSAGES.has(result.message) ||
         CORE_VERB_REJECT_MESSAGES.has(result.message) ||
         MOVEMENT_REJECT_MESSAGES.has(result.message) ||
+        GROUP_REJECT_MESSAGES.has(result.message) ||
         isWearNotCarriedMessage(result.message),
     ).toBe(true)
   }
