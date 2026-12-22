@@ -63,14 +63,16 @@ server에 두고, 순수 공식 하위 모듈로 나눠 테스트하기 쉽게 �
 | `deathDistribution.ts` | `distributeCreatureDeath(dead, room, ledger, deps)`. 데미지 비례 exp 분배, 성향 보정, 전리품/골드 드롭을 순수하게 계산해 반환한다. |
 | `aggro.ts` | `selectAggroTarget`/`dexEvades`/`resolveAggro`. 선공 대상을 가중 랜덤으로 고르고 민첩 회피를 판정한다. |
 | `flee.ts` | `decideFlee`(PWIMPY/PFEARS 도주 결정, 순수 boolean)와 `paladinFleePenalty`(도망 시 팔라딘 경험치 손실량, 순수). `decideFlee`는 `combatTick`의 자동 도주 seam이 부른다. 도망 실행 코어(`runFlee`)·출구 선택은 `ws/handlers/flee.ts`·`world/flee.ts`가 맡는다. |
-| `combatTick.ts` | `createCombatTick(deps)`. `onCombatTick` 핸들러 팩토리다(몬스터 근접, MMAGIC seam, 적 플레이어 반격, #91 라운드 순서, 라운드 보고 seam `onRoundResolved`, 자동 도주 seam `autoFlee`). `CombatRoundReport`·`IncomingAction`·`AutoFleeSeam` 타입도 여기서 정의한다. |
+| `combatTick.ts` | `createCombatTick(deps)`. `onCombatTick` 핸들러 팩토리다(몬스터 근접, MMAGIC seam, 적 플레이어 반격, #91 라운드 순서, 라운드 보고 seam `onRoundResolved`, 자동 도주 seam `autoFlee`, 숙련 성장 seam `growWeaponProficiency`). `CombatRoundReport`·`IncomingAction`·`AutoFleeSeam` 타입도 여기서 정의한다. |
 | `initiateAttack.ts` | 플레이어 오프너 `initiateAttack`. 개시 게이트(pre/post 무적 분해), `resolveAttack` 1회, death ripple, 적대 등록을 묶는다. **#121이 `ws/handlers/attack.ts`에서 라이브로 호출한다.** |
 | `assemblePlayerCombatState.ts` | `LiveCharacter` → `PlayerCombatState` 조립기(순수, #121). 장비 페어링, `projectEquipStats` 변환, WIELD 무기 해석을 묶어 전투 입력을 만든다. `flags`는 합성하지 않고 주입받는다. 다음 조립으로 넘길 7필드(hp·mp·`nextAttackAt`·`nextCastAt`·`charmList`·`charmedPlayers`·`charmedUntil`)를 만드는 `toCarry`도 함께 export한다. |
+| `weaponProficiency.ts` | 무기 숙련의 환산(`profic`)·시작값(`weaponProficiencyOf`)·성장(`growWeaponProficiency`)·임무 몫(`addProficiencyShare`) 순수 함수. 아래 "무기 숙련"에서 설명한다. |
 | `applyVitals.ts` | 전투상태의 hp·mp를 캐릭터 문서에 병합한다(순수, #121). 하한 0 클램프를 담당한다. `combatant.ts`의 피해 차감에는 클램프가 없어 음수가 될 수 있다. 그런데 `characterSchema`와 와이어 `character:stats`가 둘 다 `min(0)`이라 음수 값은 조용한 flush 실패로 이어진다. 되쓰기 지점이 둘(공격 핸들러, 세션 종료)이라 별도 모듈로 뺐다. |
 | `creatureLedgers.ts` | `createCreatureLedgers()`. `Map<instanceId, DamageLedger>` 라우터다(#121). 아래 "ledger per-creature 스코핑" 문제를 해결한다. `for`(없으면 생성)·`discard`(원장 폐기)·`forget`(공격자 항목 하나 제거, 원장을 만들지 않고 비면 라우터에서 삭제)·`has`(조회 전용)와, 적 항목·원장 항목을 짝으로 지우는 `forgetEnemy`를 제공한다. |
 | `clearCharacterEnmity.ts` | `clearCharacterEnmity(rooms, ledgers, characterId)`. 주어진 방들의 모든 몬스터에서 한 캐릭터의 적 항목·원장 항목을 짝으로 지운다(세션 종결 정리, 오라클 `clear_enm_crt`). |
 | `playerDeathSeam.ts` | `FirePlayerDeath` 타입. 죽인 주체(`killer`)를 받는 플레이어 사망 seam 4인자 시그니처의 단일 출처다. |
 | `ws/statusGrant.ts` | `createStatusGrant(deps)`. 라운드 통지기 0단계(되쓰기 앞)에서 근접 `specialAttack` 마커(poison·disease·blind)를 표적 라이브 문서 `statusEffects`에 무기한(`INDEFINITE_UNTIL`) 부여한다. 그 라운드에 사망한 표적은 제외한다(D13). |
+| `ws/weaponGrowth.ts` | `createWeaponGrowth(deps)`. 타격으로 오른 무기 숙련을 라이브 문서와 등록 전투상태에 확정하고 저장 표시를 한다. 아래 "무기 숙련"에서 설명한다. |
 | `ws/refreshCombatState.ts` | statusEffects 변경 뒤 flags 재합성과 carry 보존 재조립을 하는 공용 헬퍼다(`statusGrant`·`healthPulseWiring`과 착용·벗기·무장·쥐기 핸들러의 공용 조각 `ws/handlers/equipCommon.ts`가 공유). |
 | `ws/healthPulseWiring.ts` | 플레이어별 `LT_HEALS` 스케줄 처리기. 아래 "health-pulse 라이브 연결"에서 설명한다. 1Hz 지연 바인딩 슬롯은 `world/healthPulseBinding.ts`다. |
 | `ws/revivalNotice.ts` | `sendRevivalNotice`. 라운드 통지기와 health-pulse가 공유하는 부활 이동 알림 전송이다(stats 전송은 호출자 책임). |
@@ -383,7 +385,7 @@ PFEARS(`ff` 공식 굴림)를 보는 else-if 체인으로 도주 여부를 boole
 `resolveAttack`이 fire-free가 되면서(위 절) 오라클의 근접 라운드 순서를 충실히 재현할 수 있게 됐다.
 
 deps는 다음과 같다. `rng`·`registry`·`now`·`fireCreatureDeath`·`firePlayerDeath`는 필수이고 `castSpell`·
-`onRoundResolved`·`onAggro`·`autoFlee`는 선택이다. 데미지 원장은 단일 `ledger`가 아니라 몬스터별 라우터 `ledgers`(`Pick<CreatureLedgers,
+`onRoundResolved`·`onAggro`·`autoFlee`·`growWeaponProficiency`는 선택이다. 데미지 원장은 단일 `ledger`가 아니라 몬스터별 라우터 `ledgers`(`Pick<CreatureLedgers,
 'for'>`)로 받는다. 라운드마다 `ledgers.for(creature.instanceId)`로 이번 몬스터의 원장을 얻고, 조기 반환
 경로(몬스터 사망·present 적 없음 — 선공 분기 포함)에서는 `for()`를 부르지 않는다. 공격 핸들러와 같은 라우터 인스턴스를
 주입해야 반격 피해가 오프너 처치 보상에 합산된다.
@@ -907,7 +909,7 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
 | 4 | −4 | +13.3%p | 4% | 1% | +19.0% |
 | 5 | −5 | +16.7%p | 5% | 0% | +23.7% |
 
-시작 무기를 든 새 검사는 THAC0 −1, 피해 +2, 치명타 1%, 떨어뜨림 4%다. 다른 직업의 시작값은 전투 수치를 바꾸지 않는다. 이미 THAC0 하한인 고레벨은 명중이 변하지 않는다. 사람 대상 공격도 같은 식으로 강해진다.
+시작 무기를 든 새 검사는 THAC0 −1, 피해 +2, 치명타 1%, 떨어뜨림 4%다. 다른 직업의 시작값은 전투 수치를 바꾸지 않는다. 이미 THAC0 하한인 고레벨은 명중이 변하지 않는다. 사람 대상 공격도 같은 식으로 강해진다. 기대 피해는 치명타 배수를 평균 4.5배로 계산했고, 자동 치명타(OALCRT)·저주(OCURSE) 무기는 값이 다르다. 기습·맹공은 1d20이라 THAC0 1마다 5%p다.
 
 **결정**
 
@@ -921,7 +923,7 @@ AC·THAC0은 compute-on-read라 착용 집합이 바뀌면 둘 다 바로 반영
 
 | 계획 | 구현 | 까닭 |
 |---|---|---|
-| 맨손의 떨어뜨림도 봉 숙련으로 판정한다 | 치명타만 봉 숙련을 쓴다 | 원본도 맨손은 떨어뜨리지 않는다(command5.c:299) |
+| 맨손의 떨어뜨림도 봉 숙련으로 판정한다 | 치명타만 봉 숙련을 쓴다 | 원본도 맨손은 떨어뜨리지 않는다(command5.c:302-303) |
 | 새 파일은 400줄 미만 | 골든 `profic.json`은 2027줄 | 직업 12 × 24사례를 담은 생성 데이터다 |
 
 **후속 — 숙련 하향(#396)**: 숙련과 마법 영역은 지금 오르기만 한다.

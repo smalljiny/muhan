@@ -254,8 +254,8 @@ describe('무기 숙련 성장 — 실제 조립', () => {
     expect(only(events, 'quest:completed').source).toBe('get')
     const after = w.h.live(A)
     expect(after.completedQuests).toEqual([2])
-    // 임무 몫이 더해질 수 있어 하한만 본다.
-    expect(after.weaponProficiency?.[SHARP]).toBeGreaterThanOrEqual(grown)
+    // 2번 임무의 몫은 다섯 칸에 각각 floor(500/9) = 55다.
+    expect(after.weaponProficiency).toEqual([grown + 55, 55, 55, 55, 55])
     // 임무 완료는 저장 표시를 재배치 경로로 한다.
     const saved = w.h.markDirtyRelocating.mock.calls.filter(([name]) => name === 'characters')
     expect(saved.at(-1)?.[2]).toMatchObject({

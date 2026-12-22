@@ -7,7 +7,7 @@ import { resolveAttack, type AttackOutcome } from './resolveAttack.js'
 
 /**
  * 맨손 공격의 숙련 — 치명타 판정은 봉 숙련을 나눗수로 나눈 값을 쓴다(player.c:1061). 피해식에는
- * 숙련 항이 없고, 떨어뜨릴 무기가 없어 떨어뜨림은 일어나지 않는다(command5.c:299-300).
+ * 숙련 항이 없고, 떨어뜨릴 무기가 없어 떨어뜨림은 일어나지 않는다(command5.c:302-303).
  */
 
 const CLASS_FIGHTER = 4 // 나눗수 20, 자기 주사위 1d5
