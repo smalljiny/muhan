@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import { TALK_RESPONSE_MAX } from '../talk/talkCorpus.js'
+import { SPELL_NAME_MAX } from '../talk/talkCorpus.js'
+import { buffEffectKindSchema, debuffEffectKindSchema, supportEffectSchema } from './magicEvents.js'
 import { occupantRefShape } from './occupantRef.js'
 import { socialActionSchema } from './socialActions.js'
 import { talkKeywordSchema } from './talkCommands.js'
@@ -19,6 +21,7 @@ import { talkKeywordSchema } from './talkCommands.js'
  * - `keyword`는 물어본 말이고, null이면 기본 대화다.
  * - `said.text`·`creatureName`은 원본 데이터 그대로다. 색 코드·백스페이스가 든 원문이 있어 금지 문자를 막지
  *   않고, 표시할 때 푼다.
+ * - 주문 행동: 거부·사과·무출력은 관찰자에게 보내지 않는다. 관찰자의 주문 결과에는 수치를 싣지 않는다.
  *
  * 상태 이벤트라 correlationId를 싣지 않는다 — 판정 거부는 error{rule_rejected, 원문}이 상관 키를 반향한다.
  */
@@ -40,6 +43,36 @@ const talkReplySchema = z.discriminatedUnion('kind', [
 const attackActionSchema = z.strictObject({ kind: z.literal('attack') })
 const givenActionSchema = z.strictObject({ kind: z.literal('given'), itemName: nameSchema })
 
+const spellNameSchema = z.string().min(1).max(SPELL_NAME_MAX)
+/** 방 전체가 보는 발광은 대상 문구가 없어 `buff`가 아니라 `light`로 따로 둔다. */
+const talkBuffResultSchema = z.strictObject({
+  kind: z.literal('buff'),
+  effect: buffEffectKindSchema.exclude(['light']),
+})
+const lightResultSchema = z.strictObject({ kind: z.literal('light') })
+const talkDebuffResultSchema = z.strictObject({
+  kind: z.literal('debuff'),
+  effect: debuffEffectKindSchema.extract(['befuddle', 'fear']),
+})
+const talkCastResultSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('support'), effect: supportEffectSchema }),
+  talkBuffResultSchema,
+  lightResultSchema,
+  talkDebuffResultSchema,
+  z.strictObject({
+    kind: z.literal('offensive'),
+    damage: z.int().min(0),
+    died: z.boolean(),
+  }),
+])
+const talkSeenCastResultSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('support') }),
+  talkBuffResultSchema,
+  lightResultSchema,
+  talkDebuffResultSchema,
+  z.strictObject({ kind: z.literal('offensive'), died: z.boolean() }),
+])
+
 const talkActorActionSchema = z.discriminatedUnion('kind', [
   attackActionSchema,
   z.strictObject({
@@ -54,6 +87,13 @@ const talkActorActionSchema = z.discriminatedUnion('kind', [
     kind: z.literal('giveRefused'),
     reason: z.enum(['noTemplate', 'full', 'questItem']),
   }),
+  z.strictObject({ kind: z.literal('castRefused') }),
+  z.strictObject({ kind: z.literal('castApology') }),
+  z.strictObject({
+    kind: z.literal('cast'),
+    spellName: spellNameSchema,
+    result: talkCastResultSchema,
+  }),
 ])
 const talkSeenActionSchema = z.discriminatedUnion('kind', [
   attackActionSchema,
@@ -65,6 +105,11 @@ const talkSeenActionSchema = z.discriminatedUnion('kind', [
     modifier: modifierSchema,
   }),
   givenActionSchema,
+  z.strictObject({
+    kind: z.literal('cast'),
+    spellName: spellNameSchema,
+    result: talkSeenCastResultSchema,
+  }),
 ])
 
 export const talkRepliedEventSchema = z.strictObject({

@@ -65,6 +65,8 @@ describe('TALK_TEXT — command8.c:798-1010 원문', () => {
     cannotCarry: TALK_TEXT.cannotCarry,
     nothingToGive: TALK_TEXT.nothingToGive('포졸'),
     questItem: TALK_TEXT.questItem,
+    castRefused: TALK_TEXT.castRefused('포졸'),
+    castApology: TALK_TEXT.castApology('포졸'),
   }
 
   const EXPECTED: Record<keyof typeof TALK_TEXT, string> = {
@@ -85,13 +87,15 @@ describe('TALK_TEXT — command8.c:798-1010 원문', () => {
     // 원문 고정 조사 `는`(:1008).
     nothingToGive: '포졸는 당신에게 줄 물건을 아무것도 가지고 있지 않습니다.',
     questItem: '아직 받을 수 없는 물건입니다.',
+    castRefused: '포졸이(가) 당신에게 어떤 주문을 거는것을 거부했습니다.',
+    castApology: '포졸이(가) 지금은 당신에게 주문을 걸어줄 수 없다고 사과합니다.',
   }
 
   it('모든 문구가 원문과 같다', () => {
     expect(rendered).toEqual(EXPECTED)
   })
 
-  it('표의 키는 스펙 §3.6의 열다섯 개뿐이다', () => {
+  it('표의 키는 스펙 §3.6의 열일곱 개뿐이다', () => {
     expect(Object.keys(TALK_TEXT).sort()).toEqual(Object.keys(EXPECTED).sort())
   })
 })

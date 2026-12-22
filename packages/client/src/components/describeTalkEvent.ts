@@ -17,6 +17,7 @@ import {
 } from 'shared/protocol'
 import { cleanLegacyText } from './legacyText'
 import { SOCIAL_ACTION_PHRASES } from './socialActionPhrases'
+import { describeTalkCastSeen, describeTalkCastToYou } from './describeTalkCast'
 
 type SocialAction = Extract<TalkActorAction | TalkSeenAction, { kind: 'social' }>
 
@@ -77,6 +78,10 @@ function actionToYou(creature: string, action: TalkActorAction): string {
       return socialLine(creature, action, {
         kind: action.perspective === 'target' ? 'target' : 'untargeted',
       })
+    case 'cast':
+    case 'castRefused':
+    case 'castApology':
+      return describeTalkCastToYou(creature, action)
   }
 }
 
@@ -104,6 +109,8 @@ function seenAction(creature: string, actor: string, action: TalkSeenAction): st
           ? { kind: 'watchTarget', targetName: `${actor}님` }
           : { kind: 'untargeted' },
       )
+    case 'cast':
+      return describeTalkCastSeen(creature, actor, action)
   }
 }
 

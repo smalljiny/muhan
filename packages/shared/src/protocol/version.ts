@@ -108,5 +108,8 @@
  *
  * 73 — vote-booth-ballot: 투표 명령 vote:open·vote:cast와 이벤트 vote:composing·vote:recorded. 판별 union variant 넷
  * 추가로 구버전이 거부한다. 병합 직전 develop 값(72) + 1이며, 앞서면 develop + 1로 다시 매긴다(D18).
+ *
+ * 74 — monster-talk-cast: 대화 이벤트 talk:replied·talk:observed의 action variant(cast·castRefused·castApology,
+ * 관찰 cast) 추가로 구버전이 거부한다. 병합 직전 develop 값(73) + 1이며, 앞서면 develop + 1로 다시 매긴다(D6).
  */
-export const PROTOCOL_VERSION = 73
+export const PROTOCOL_VERSION = 74

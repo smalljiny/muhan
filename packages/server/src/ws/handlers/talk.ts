@@ -17,11 +17,13 @@ import { toOwnedObject } from '../../items/toOwnedObject.js'
 import { judgeTalk, type TalkOutcome } from '../../talk/judgeTalk.js'
 import { judgeGive, planSocial, type GiveOutcome, type SocialPlan } from '../../talk/talkActions.js'
 import { findTalkEntries } from '../../talk/talkCorpus.js'
+import { executeTalkCast } from './talkCast.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { resolveRoomCreature } from '../../world/roomTargetResolvers.js'
 import type { ActorContext } from '../actorContext.js'
 import { isolateCall, safeLogError } from '../isolate.js'
-import { actorObservedFor } from '../observerBroadcast.js'
+import { pushThenRun } from '../isolate.js'
+import { actorObservedForFlags } from '../observerBroadcast.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import type { TalkHandlerDeps } from '../talkDeps.js'
 import { insertAllWithEvents, resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
@@ -31,12 +33,12 @@ import { insertAllWithEvents, resolveLiveScope, type HandlerResult } from './ite
  * `legacy/muhan/src/command8.c:798-1010`, monster-keyword-talk 스펙 §3.7).
  *
  * ## 처리 순서(스펙 §3.7 표 0~8)
- * 0. narrow → `resolveLiveScope`(라이브·방 없으면 `error{internal}`) → 행위자 flags 1회 합성.
+ * 0. narrow → `resolveLiveScope`(라이브·방 없으면 `error{internal}`) → 행위자 flags 합성(은신을 풀면 다시 합성).
  * 1. `resolveRoomCreature` 없음 → `notHere`(:816-822). 사람은 찾지 않는다. 은신도 풀지 않는다.
  * 2. `releaseStealth`(:824) — 이후 단계는 해제된 엔트리를 쓴다.
  * 3. `judgeTalk`(:826-868).
  * 4. 기본 대화·으쓱의 `hostile`이면 적으로 등록한다(:840-841·:866-867).
- * 5. 키워드가 일치하면 응답 뒤 행동을 한다(:883-1010). 주문 행동은 응답 줄까지만 낸다(D3).
+ * 5. 키워드가 일치하면 응답 뒤 행동을 한다(:883-1010). 주문 행동은 실행기(`talkCast.ts`)가 원본 case 3 순서로 실행한다.
  * 6. 주기 성공이면 새 소유 문서를 검증한 뒤 한 동기 블록에서 소지품에 넣고 한 번 저장 표시한다(D12).
  *    검증에 실패하면 로그 + `error{internal}`이고 소지품은 그대로다.
  * 7. 관찰자 `talk:observed` — 본인 제외, 투명 행위자를 못 보는 관찰자는 건너뜀, `silent`는 보내지 않는다.
@@ -65,8 +67,11 @@ interface TalkScene {
   readonly live: LiveCharacter
   readonly room: RoomNode
   readonly creature: CreatureInstance
-  /** 명령 시각에 합성한 행위자 flags. */
+  /** 은신 해제 뒤의 행위자 flags. */
   readonly flags: string
+  /** 관찰자 통지가 행위자 투명을 판정할 flags — 은둔법이 걸리기 전 값이라야 관찰자가 대화를 본다. */
+  readonly observedFlags: string
+  readonly now: number
 }
 
 /** 응답 뒤 행동의 결과. `actor`는 본인, `seen`은 관찰자에게 싣고, 없으면 키를 싣지 않는다. */
@@ -74,6 +79,12 @@ interface ActionResult {
   readonly changes: readonly ServerEvent[]
   readonly actor?: TalkActorAction
   readonly seen?: TalkSeenAction
+  /** `talk:replied` 뒤에 붙일 본인 이벤트. */
+  readonly trailing?: readonly ServerEvent[]
+  /** 관찰자 통지 바로 뒤에 부를 은둔법 concealed 방송. */
+  readonly afterObserved?: () => void
+  /** 응답을 보낸 뒤 부를 사망 처리. */
+  readonly afterResponse?: () => void
 }
 
 const NO_ACTION: ActionResult = { changes: [] }
@@ -138,6 +149,11 @@ function give(deps: TalkHandlerDeps, scene: TalkScene, objectId: number): Action
   return { changes: added, actor: given, seen: given }
 }
 
+/** 주문(:928-968) — 실행기 결과를 행동 결과로 바꾼다. 소지품은 바뀌지 않는다. */
+function castAction(deps: TalkHandlerDeps, scene: TalkScene, spellName: string): ActionResult {
+  return { changes: [], ...executeTalkCast(deps, scene, spellName) }
+}
+
 /** 단계 4~6 — 적대 등록과 응답 뒤 행동. 주기 문서 변환 실패면 undefined다. */
 function act(
   deps: TalkHandlerDeps,
@@ -157,7 +173,8 @@ function act(
       return socialize(scene, action)
     case 'give':
       return give(deps, scene, action.objectId)
-    case 'cast': // 주문 행동은 후속 토픽 몫이다(D3).
+    case 'cast':
+      return castAction(deps, scene, action.spell)
     case undefined:
       return NO_ACTION
   }
@@ -198,17 +215,27 @@ function notifyObservers(
       reply,
       ...(seen === undefined ? {} : { action: seen }),
     }
-    const event = actorObservedFor(deps.resolveActorFlags, observed, actorId)
+    const event = actorObservedForFlags(
+      deps.resolveActorFlags,
+      observed,
+      actorId,
+      scene.observedFlags,
+    )
     deps.sendToRoom(room, event, new Set([actorId]))
   })
 }
 
 /** 단계 0~8 — 대화 한 건을 처리하고 본인에게 돌려줄 이벤트를 만든다. */
-function talk(deps: TalkHandlerDeps, command: TalkCommand, actorId: string): HandlerResult {
+function talk(
+  deps: TalkHandlerDeps,
+  command: TalkCommand,
+  actorId: string,
+): HandlerResult | undefined {
   const scope = resolveLiveScope(deps, actorId, command.id)
   if (!scope.ok) return scope.error
   const { room } = scope
-  const flags = composeCharacterFlags(scope.live.character, deps.now())
+  const now = deps.now()
+  const flags = composeCharacterFlags(scope.live.character, now)
 
   const creature = resolveRoomCreature(room, command.target, flags, command.ordinal)
   if (creature === undefined) {
@@ -216,7 +243,9 @@ function talk(deps: TalkHandlerDeps, command: TalkCommand, actorId: string): Han
   }
 
   const live = deps.releaseStealth(actorId) ?? scope.live
-  const scene: TalkScene = { actorId, live, room, creature, flags }
+  const sceneFlags = live === scope.live ? flags : composeCharacterFlags(live.character, now)
+  const observedFlags = deps.resolveActorFlags(actorId)
+  const scene = { actorId, live, room, creature, flags: sceneFlags, observedFlags, now }
   const keyword = command.keyword ?? null
   const entries = findTalkEntries(deps.corpus, creature)
   const outcome = judgeTalk({ creature, keyword, entries })
@@ -227,13 +256,19 @@ function talk(deps: TalkHandlerDeps, command: TalkCommand, actorId: string): Han
   const reply = toReply(outcome)
   // MTALKS가 없으면 키워드를 줘도 기본 대화라 관찰자는 물어봄 줄을 보지 않는다(:826-827).
   notifyObservers(deps, scene, outcome.kind === 'base' ? null : keyword, reply, result.seen)
+  result.afterObserved?.()
   const replied: ServerEvent = {
     type: 'talk:replied',
     creatureName: creature.name,
     reply,
     ...(result.actor === undefined ? {} : { action: result.actor }),
   }
-  return [...result.changes, replied]
+  const events = [...result.changes, replied, ...(result.trailing ?? [])]
+  const { afterResponse } = result
+  if (afterResponse === undefined) return events
+  // 죽었으면 응답을 먼저 보낸 뒤 사망을 처리한다 — 보낼 이벤트가 남지 않는다.
+  pushThenRun(deps, actorId, events, afterResponse, '대화 주문 처치 응답 송신 실패')
+  return undefined
 }
 
 /** `talk:ask` 핸들러 — 라우터 `CommandHandler`와 같은 모양이다. 라우터를 import하면 순환이라 여기서 적는다. */

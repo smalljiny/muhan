@@ -20,6 +20,14 @@ import { PEEK_STEAL_LOCAL_REJECT } from './interpretPeekStealCommand.js'
 import { SHOP_LOCAL_REJECT } from './interpretShopCommand.js'
 import { TALK_LOCAL_REJECT } from './interpretTalkCommand.js'
 import { TURN_COOLDOWN_LOCAL_REJECT } from './interpretTurnCooldownSkillCommand.js'
+import { ALIAS_TEXT, FINGER_TEXT, TITLE_DESCRIPTION_TEXT } from 'shared/protocol'
+import { BANK_LOCAL_REJECT, BANK_VAULT_LOCAL_REJECT } from './interpretBankCommand.js'
+import { DOOR_LOCAL_REJECT } from './interpretDoorCommand.js'
+import { APPRAISE_NOT_CARRIED, INFO_LOCAL_REJECT } from './interpretInfoCommand.js'
+import { ITEM_USE_LOCAL_REJECT } from './interpretItemUseCommand.js'
+import { TEACH_LOCAL_REJECT } from './interpretTeachCommand.js'
+import { TRADE_LOCAL_REJECT } from './interpretTradeCommand.js'
+import { WHO_LOCAL_REJECT } from './interpretWhoCommand.js'
 
 const REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(ITEM_LOCAL_REJECT))
 const EQUIP_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(EQUIP_LOCAL_REJECT))
@@ -41,6 +49,32 @@ const PREFIX_VERB_REJECT_MESSAGES: ReadonlySet<string> = new Set([
   BOARD_TEXT.deleteUsage,
   MEMO_TEXT.usage,
   RENAME_REMEMBER_TEXT.renameUsage,
+])
+/** 다글자 동사의 거부 문구 — 빠진 출처는 interpretCommandLine.rejectSources.test.ts가 잡는다. */
+const OTHER_REJECT_MESSAGES: ReadonlySet<string> = new Set([
+  ...Object.values(BANK_LOCAL_REJECT),
+  ...Object.values(BANK_VAULT_LOCAL_REJECT),
+  ...Object.values(DOOR_LOCAL_REJECT),
+  ...Object.values(INFO_LOCAL_REJECT),
+  ...Object.values(ITEM_USE_LOCAL_REJECT),
+  ...Object.values(TEACH_LOCAL_REJECT),
+  ...Object.values(TRADE_LOCAL_REJECT),
+  ...Object.values(WHO_LOCAL_REJECT),
+  APPRAISE_NOT_CARRIED,
+  // interpretTurnCooldownSkillCommand의 비공개 상수 TARGET_NOT_FOUND.
+  '그런 괴물은 존재하지 않습니다.',
+  // 공유 문구 표는 서버 응답 문구도 담아 해석기가 쓰는 항목만 넣는다.
+  ALIAS_TEXT.lineTooLong,
+  ALIAS_TEXT.nameTooLong,
+  ALIAS_TEXT.notFound,
+  ALIAS_TEXT.reservedName,
+  BOARD_TEXT.outOfRange,
+  FINGER_TEXT.noSuchUser,
+  MEMO_TEXT.noSuchUser,
+  RENAME_REMEMBER_TEXT.noSuchObject,
+  RENAME_REMEMBER_TEXT.rememberUsage,
+  TITLE_DESCRIPTION_TEXT.descriptionTooLong,
+  TITLE_DESCRIPTION_TEXT.titleTooLong,
 ])
 
 const WEAR_NOT_CARRIED_PREFIX = '당신은 '
@@ -130,6 +164,7 @@ function assertWellFormed(line: string): void {
         CORE_VERB_REJECT_MESSAGES.has(result.message) ||
         MOVEMENT_REJECT_MESSAGES.has(result.message) ||
         GROUP_REJECT_MESSAGES.has(result.message) ||
+        OTHER_REJECT_MESSAGES.has(result.message) ||
         PREFIX_VERB_REJECT_MESSAGES.has(result.message) ||
         isWearNotCarriedMessage(result.message),
     ).toBe(true)
