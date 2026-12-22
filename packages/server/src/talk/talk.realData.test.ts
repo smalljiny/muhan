@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { loadWorldFile } from 'shared'
+import { loadWorldFile, talkObservedEventSchema, talkRepliedEventSchema } from 'shared'
 import { ORENCH } from '../items/flags.js'
 import type { RawObjectTemplate } from '../items/objectTemplate.js'
 import { defaultCreatureRng, fromTemplate, type CreatureSource } from '../world/creatureFactory.js'
@@ -79,6 +79,34 @@ describe('대화 항목', () => {
 
   it('사회 행동 항목은 전체에서도 23개이고 모두 적재 스키마를 통과했다', () => {
     expect(allEntries.filter((entry) => entry.action?.kind === 'social')).toHaveLength(23)
+  })
+})
+
+describe('와이어 스키마', () => {
+  // 이름이 빈 레벨 0 자리는 지목할 수 없다.
+  const named = monsters.filter((m) => m.name !== '')
+  const lines = named.flatMap((m) => [
+    { name: m.name, keyword: null, text: m.talk ?? '' },
+    ...(corpus.get(talkFileKey(m)) ?? []).map((e) => ({
+      name: m.name,
+      keyword: e.key,
+      text: e.response,
+    })),
+  ])
+
+  it('이름이 있는 모든 몬스터의 기본 문구와 응답이 본인·관찰자 이벤트로 나갈 수 있다', () => {
+    const failed = lines.filter(({ name, keyword, text }) => {
+      const body = { creatureName: name, reply: { kind: 'said', text } }
+      const actor = { characterId: 'c-1', name: '철수' }
+      const replied = { type: 'talk:replied', ...body }
+      const observed = { type: 'talk:observed', actor, keyword, ...body }
+      return !(
+        talkRepliedEventSchema.safeParse(replied).success &&
+        talkObservedEventSchema.safeParse(observed).success
+      )
+    })
+    expect(lines.length).toBeGreaterThan(1600)
+    expect(failed).toEqual([])
   })
 })
 

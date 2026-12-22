@@ -18,7 +18,7 @@ import { talkKeywordSchema } from './talkCommands.js'
  * - 주기 거부(`giveRefused`)는 본인만 본다(원본 문구).
  * - `keyword`는 물어본 말이고, null이면 기본 대화다.
  * - `said.text`·`creatureName`은 원본 데이터 그대로다. 색 코드·백스페이스가 든 원문이 있어 금지 문자를 막지
- *   않고, 표시할 때 지운다.
+ *   않고, 표시할 때 푼다.
  *
  * 상태 이벤트라 correlationId를 싣지 않는다 — 판정 거부는 error{rule_rejected, 원문}이 상관 키를 반향한다.
  */

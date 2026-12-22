@@ -153,8 +153,10 @@ function loadTalk(talkDir) {
     .filter(({ bytes }) => /[\uAC00-\uD7A3]/.test(LENIENT.decode(bytes)))
     // UTF-8 바이트 순서는 코드 포인트 순서와 같다
     .sort((a, b) => Buffer.compare(Buffer.from(a.key), Buffer.from(b.key)));
-  const files = {};
-  for (const { key, bytes } of sources) files[key] = loadEntries(bytes, key, stats);
+  // fromEntries는 `__proto__` 같은 이름도 자기 키로 만든다.
+  const files = Object.fromEntries(
+    sources.map(({ key, bytes }) => [key, loadEntries(bytes, key, stats)]),
+  );
   return { files, stats };
 }
 

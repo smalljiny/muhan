@@ -4,10 +4,9 @@
 // - 문구는 서버 거부 문구와 같은 원문 표(TALK_TEXT)에서, 사회 행동 줄은 SOCIAL_ACTION_PHRASES에서 가져온다.
 // - 원본은 줄마다 `\n`으로 바꾸지만 대화 이벤트는 EventLog pre-wrap 대상이 아니라 한 행에 공백 하나로 잇는다.
 // - 몬스터가 행위자라 `{행이}`에 `님`이 없고 조사는 원문 고정 `이`다. 토큰 규칙은 describeSocialEvent.ts와 같다.
-// - 서버는 몬스터 이름·대사·물건 이름을 원문 그대로 보낸다. 색 코드와 제어 문자는 여기서 지운다.
+// - 서버는 몬스터 이름·대사·물건 이름을 원문 그대로 보낸다. 색 코드와 제어 문자는 legacyText.ts로 푼다.
 import {
   SOCIAL_ACTION_GROUP,
-  stripForbiddenChatChars,
   TALK_TEXT,
   type ServerEvent,
   type TalkActorAction,
@@ -16,18 +15,10 @@ import {
   type TalkSeenAction,
   type TalkSeenReply,
 } from 'shared/protocol'
+import { cleanLegacyText } from './legacyText'
 import { SOCIAL_ACTION_PHRASES } from './socialActionPhrases'
 
 type SocialAction = Extract<TalkActorAction | TalkSeenAction, { kind: 'social' }>
-
-const ESC = '\u001B'
-/** ANSI 제어열(CSI) — 색(`m`)과 원본 이름에 섞인 커서 저장·복원(`s`·`u`). */
-const CSI_RE = new RegExp(`${ESC}\\[[0-9;]*[A-Za-z]`, 'g')
-
-/** 원문 글에서 제어열을 통째로 지운 뒤 남은 제어·서식 문자를 지운다. 순서를 바꾸면 `[31m` 찌꺼기가 남는다. */
-function cleanText(text: string): string {
-  return stripForbiddenChatChars(text.replace(CSI_RE, ''))
-}
 
 const GIVE_REFUSED: Readonly<
   Record<Extract<TalkActorAction, { kind: 'giveRefused' }>['reason'], (creature: string) => string>
@@ -66,7 +57,7 @@ function socialLine(creature: string, action: SocialAction, view: SocialView): s
 function replyLine(creature: string, reply: TalkSeenReply, says: (text: string) => string): string {
   switch (reply.kind) {
     case 'said':
-      return says(cleanText(reply.text))
+      return says(cleanLegacyText(reply.text))
     case 'stare':
       return TALK_TEXT.stares(creature)
     case 'shrug':
@@ -79,7 +70,7 @@ function actionToYou(creature: string, action: TalkActorAction): string {
     case 'attack':
       return TALK_TEXT.attacksYou(creature)
     case 'given':
-      return TALK_TEXT.givesYou(creature, cleanText(action.itemName))
+      return TALK_TEXT.givesYou(creature, cleanLegacyText(action.itemName))
     case 'giveRefused':
       return GIVE_REFUSED[action.reason](creature)
     case 'social':
@@ -91,7 +82,7 @@ function actionToYou(creature: string, action: TalkActorAction): string {
 
 /** 본인 행. 그릴 줄이 없으면(`silent`) null이다. */
 function describeReplied({ creatureName, reply, action }: TalkRepliedEvent): string | null {
-  const creature = cleanText(creatureName)
+  const creature = cleanLegacyText(creatureName)
   const actionLines = action === undefined ? [] : [actionToYou(creature, action)]
   const says = (text: string): string => TALK_TEXT.saysToYou(creature, text)
   const replyLines = reply.kind === 'silent' ? [] : [replyLine(creature, reply, says)]
@@ -104,7 +95,7 @@ function seenAction(creature: string, actor: string, action: TalkSeenAction): st
     case 'attack':
       return TALK_TEXT.attacks(creature, actor)
     case 'given':
-      return TALK_TEXT.gives(creature, actor, cleanText(action.itemName))
+      return TALK_TEXT.gives(creature, actor, cleanLegacyText(action.itemName))
     case 'social':
       return socialLine(
         creature,
@@ -118,7 +109,7 @@ function seenAction(creature: string, actor: string, action: TalkSeenAction): st
 
 function describeObserved(event: TalkObservedEvent): string {
   const { keyword, reply, action } = event
-  const creature = cleanText(event.creatureName)
+  const creature = cleanLegacyText(event.creatureName)
   const actor = event.actor.name
   const opening =
     keyword === null

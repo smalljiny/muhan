@@ -225,7 +225,7 @@ describe('describeTalkEvent — 원문 제어 문자', () => {
   const creatureName = `${RED}포${RESET}졸\u0008`
   const reply = {
     kind: 'said',
-    text: `'${RED}용사\u0008${RESET}'\u009B의 \u001B[1;31m증표`,
+    text: `'${RED}용사\u0007${RESET}'\u009B의 \u001B[1;31m증표`,
   } as const
   const action = { kind: 'given', itemName: `${RED}열쇠${RESET}\u007F` } as const
 
@@ -261,10 +261,11 @@ describe('describeTalkEvent — 원문 제어 문자', () => {
     ).toBe('포졸이 당신을 쿡쿡 찌릅니다.')
   })
 
-  it('색이 아닌 제어열과 양방향 서식 문자도 찌꺼기 없이 지운다', () => {
-    const text = '\u001B[s\u001B[33m노랑 사탕\u001B[m\u001B[u\u202E'
-    expect(describeTalkEvent(replied({ kind: 'said', text }))).toBe(
-      '포졸이(가) 당신에게 "노랑 사탕"라고 이야기합니다.',
+  it('백스페이스로 덮어쓴 이름과 대사를 원본 화면처럼 푼다', () => {
+    const event = { type: 'talk:replied', creatureName: '안개유련\b\b령' } as const
+    const covered = { kind: 'said', text: '날 찾을수 있는 사람이 엇\b\b없지.' } as const
+    expect(describeTalkEvent({ ...event, reply: covered })).toBe(
+      '안개유령이(가) 당신에게 "날 찾을수 있는 사람이 없지."라고 이야기합니다.',
     )
   })
 

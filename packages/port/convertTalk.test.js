@@ -154,6 +154,12 @@ test('파일 키는 NFC이고 코드 포인트 오름차순이다', () => {
   assert.deepEqual(Object.keys(loadTalk(dir).files), ['z-1', '가-2', '나-1', '하-1']);
 });
 
+test('`__proto__`라는 파일 이름도 프로토타입을 바꾸지 않고 자기 키로 싣는다', () => {
+  const { files } = loadTalk(makeDir({ ['__proto__']: '안녕\n반갑네\n' }));
+  assert.deepEqual(Object.keys(files), ['__proto__']);
+  assert.equal(Object.getPrototypeOf(files), Object.prototype);
+});
+
 // --- 가드 ---
 
 test('키 줄은 78바이트까지 받고 79바이트 이상이면 throw한다', () => {
