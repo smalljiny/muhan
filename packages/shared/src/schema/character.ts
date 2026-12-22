@@ -128,7 +128,7 @@ export const characterSchema = z.strictObject({
   // 값이 빠지는 것을 허용하면 소비 지점마다 폴백이 흩어진다. alignment 없는 v5 이하 문서는
   // backfillCharacterV6가 0으로 시딩하고, v7 이하 문서는 backfillCharacterV8이 0으로 되돌린다.
   alignment: z.int().min(ALIGNMENT_MIN).max(ALIGNMENT_MAX),
-  // 생성 시 고른 주력 무기 — 1~5(도/검/봉/창/궁). proficiency[5] 숙련 배열은 E6로 미룬다.
+  // 생성 시 고른 주력 무기 — 1~5(도/검/봉/창/궁). 숙련 누적값은 weaponProficiency에 둔다.
   weapon: z.int().optional(),
   // 상태이상 영속 표현(선택). until은 befuddledUntil/charmedUntil과 동일한 절대-틱 만료
   // 관례다(잔여-틱 아님) — 만료 시점의 절대 틱 값을 저장한다. interval은 주기 피해(poison/
@@ -232,6 +232,11 @@ export const characterSchema = z.strictObject({
   // 완료한 임무 번호(선택) — 원본 `char quests[16]` 비트 128개(mstruct.h:198). 키 부재 = 완료한 임무 없음.
   // 쓰는 쪽이 오름차순·중복 없음을 지키고 여기서는 순서를 검사하지 않는다. backfill·스키마 버전 변경 없음.
   completedQuests: z.array(z.int().min(1).max(128)).max(128).optional(),
+  // 무기 숙련 누적값(선택) — 원본 `long proficiency[5]`. 칸 순서는 도·검·봉·창·궁이다. 키 부재 = 아직 오른 적 없음이고,
+  // 시작값은 server `weaponProficiencyOf`가 `weapon`으로 계산한다. backfill·스키마 버전 변경 없음.
+  weaponProficiency: z
+    .tuple([z.int().min(0), z.int().min(0), z.int().min(0), z.int().min(0), z.int().min(0)])
+    .optional(),
 })
 
 export type Character = z.infer<typeof characterSchema>

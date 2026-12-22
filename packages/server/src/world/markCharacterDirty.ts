@@ -48,6 +48,7 @@ import { characterPatchSchema } from '../repo/characterSchemas.js'
  *  - 줄임말 배열 필드 `aliases`(`{name, body}[]`): 값이 있으면 배열 + **각 엔트리 객체**를 새 참조로
  *    복사한다(엔트리 원소가 string이라 1단 spread로 충분하다). 키 부재는 키를 만들지 않는다.
  *  - 완료한 임무 번호 배열 필드 `completedQuests`(number[]): 값이 있으면 1단 복사한다. 키 부재는 키를 만들지 않는다.
+ *  - 무기 숙련 튜플 필드 `weaponProficiency`(튜플[5]): `completedQuests`와 같다.
  *  - `deletedAt`(Date)은 **참조를 그대로 둔다** — soft-delete 시각이라 라이브 경로가 in-place로
  *    변이하지 않고(삭제 시 새 Date를 대입한다) 매 flush마다 Date를 재생성할 이유가 없다.
  *
@@ -208,6 +209,9 @@ function snapshotCharacter(character: Character): CharacterSnapshot {
   // 완료한 임무 번호 — 배열 새 참조. undefined는 키를 만들지 않는다.
   if (character.completedQuests !== undefined)
     snapshot.completedQuests = [...character.completedQuests]
+  // 무기 숙련 — 튜플 새 참조. undefined는 키를 만들지 않는다.
+  if (character.weaponProficiency !== undefined)
+    snapshot.weaponProficiency = [...character.weaponProficiency]
   return snapshot
 }
 

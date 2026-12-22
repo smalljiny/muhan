@@ -1,0 +1,2027 @@
+{
+  "fn": "profic",
+  "oracle": {
+    "method": "manual",
+    "source": "player.c:1120-1196",
+    "generatedAt": "2026-12-23T00:00:00.000Z",
+    "seed": null
+  },
+  "cases": [
+    {
+      "input": {
+        "class": 1,
+        "value": 0
+      },
+      "expected": 0
+    },
+    {
+      "input": {
+        "class": 1,
+        "value": 3071
+      },
+      "expected": 9
+    },
+    {
+      "input": {
+        "class": 1,
+        "value": 3072
+      },
+      "expected": 10
+    },
+    {
+      "input": {
+        "class": 1,
+        "value": 4095
+      },
+      "expected": 19
+    },
+    {
+      "input": {
+        "class": 1,
+        "value": 4096
+      },
+      "expected": 20
+    },
+    {
+      "input": {
+        "class": 1,
+        "value": 5075
+      },
+      "expected": 29
+    },
+    {
+      "input": {
+        "class": 1,
+        "value": 5076
+      },
+      "expected": 30
+    },
+    {
+      "input": {
+        "class": 1,
+        "value": 7639
+      },
+      "expected": 39
+    },
+    {
+      "input": {
+        "class": 1,
+        "value": 7640
+      },
+      "expected": 40
+    },
+    {
+      "input": {
+        "class": 1,
+        "value": 63999
+      },
+      "expected": 49
+    },
+    {
+      "input": {
+        "class": 1,
+        "value": 64000
+      },
+      "expected": 50
+    },
+    {
+      "input": {
+        "class": 1,
+        "value": 124855
+      },
+      "expected": 59
+    },
+    {
+      "input": {
+        "class": 1,
+        "value": 124856
+      },
+      "expected": 60
+    },
+    {
+      "input": {
+        "class": 1,
+        "value": 667999
+      },
+      "expected": 69
+    },
+    {
+      "input": {
+        "class": 1,
+        "value": 668000
+      },
+      "expected": 70
+    },
+    {
+      "input": {
+        "class": 1,
+        "value": 1073951
+      },
+      "expected": 79
+    },
+    {
+      "input": {
+        "class": 1,
+        "value": 1073952
+      },
+      "expected": 80
+    },
+    {
+      "input": {
+        "class": 1,
+        "value": 2779999
+      },
+      "expected": 89
+    },
+    {
+      "input": {
+        "class": 1,
+        "value": 2780000
+      },
+      "expected": 90
+    },
+    {
+      "input": {
+        "class": 1,
+        "value": 3939231
+      },
+      "expected": 99
+    },
+    {
+      "input": {
+        "class": 1,
+        "value": 3939232
+      },
+      "expected": 100
+    },
+    {
+      "input": {
+        "class": 1,
+        "value": 499999999
+      },
+      "expected": 109
+    },
+    {
+      "input": {
+        "class": 1,
+        "value": 500000000
+      },
+      "expected": 110
+    },
+    {
+      "input": {
+        "class": 1,
+        "value": 500000001
+      },
+      "expected": 110
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 0
+      },
+      "expected": 0
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 1535
+      },
+      "expected": 9
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 1536
+      },
+      "expected": 10
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 2047
+      },
+      "expected": 19
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 2048
+      },
+      "expected": 20
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 2879
+      },
+      "expected": 29
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 2880
+      },
+      "expected": 30
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 3819
+      },
+      "expected": 39
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 3820
+      },
+      "expected": 40
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 31999
+      },
+      "expected": 49
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 32000
+      },
+      "expected": 50
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 62427
+      },
+      "expected": 59
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 62428
+      },
+      "expected": 60
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 333999
+      },
+      "expected": 69
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 334000
+      },
+      "expected": 70
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 536975
+      },
+      "expected": 79
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 536976
+      },
+      "expected": 80
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 1389999
+      },
+      "expected": 89
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 1390000
+      },
+      "expected": 90
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 1869615
+      },
+      "expected": 99
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 1869616
+      },
+      "expected": 100
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 499999999
+      },
+      "expected": 109
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 500000000
+      },
+      "expected": 110
+    },
+    {
+      "input": {
+        "class": 2,
+        "value": 500000001
+      },
+      "expected": 110
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 0
+      },
+      "expected": 0
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 3071
+      },
+      "expected": 9
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 3072
+      },
+      "expected": 10
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 4095
+      },
+      "expected": 19
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 4096
+      },
+      "expected": 20
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 5075
+      },
+      "expected": 29
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 5076
+      },
+      "expected": 30
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 7639
+      },
+      "expected": 39
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 7640
+      },
+      "expected": 40
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 63999
+      },
+      "expected": 49
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 64000
+      },
+      "expected": 50
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 124855
+      },
+      "expected": 59
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 124856
+      },
+      "expected": 60
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 667999
+      },
+      "expected": 69
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 668000
+      },
+      "expected": 70
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 1073951
+      },
+      "expected": 79
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 1073952
+      },
+      "expected": 80
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 2779999
+      },
+      "expected": 89
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 2780000
+      },
+      "expected": 90
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 3939231
+      },
+      "expected": 99
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 3939232
+      },
+      "expected": 100
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 499999999
+      },
+      "expected": 109
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 500000000
+      },
+      "expected": 110
+    },
+    {
+      "input": {
+        "class": 3,
+        "value": 500000001
+      },
+      "expected": 110
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 0
+      },
+      "expected": 0
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 767
+      },
+      "expected": 9
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 768
+      },
+      "expected": 10
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 1023
+      },
+      "expected": 19
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 1024
+      },
+      "expected": 20
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 1439
+      },
+      "expected": 29
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 1440
+      },
+      "expected": 30
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 1909
+      },
+      "expected": 39
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 1910
+      },
+      "expected": 40
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 15999
+      },
+      "expected": 49
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 16000
+      },
+      "expected": 50
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 31213
+      },
+      "expected": 59
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 31214
+      },
+      "expected": 60
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 166999
+      },
+      "expected": 69
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 167000
+      },
+      "expected": 70
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 268487
+      },
+      "expected": 79
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 268488
+      },
+      "expected": 80
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 694999
+      },
+      "expected": 89
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 695000
+      },
+      "expected": 90
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 934807
+      },
+      "expected": 99
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 934808
+      },
+      "expected": 100
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 499999999
+      },
+      "expected": 109
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 500000000
+      },
+      "expected": 110
+    },
+    {
+      "input": {
+        "class": 4,
+        "value": 500000001
+      },
+      "expected": 110
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 0
+      },
+      "expected": 0
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 5375
+      },
+      "expected": 9
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 5376
+      },
+      "expected": 10
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 7167
+      },
+      "expected": 19
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 7168
+      },
+      "expected": 20
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 10079
+      },
+      "expected": 29
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 10080
+      },
+      "expected": 30
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 13369
+      },
+      "expected": 39
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 13370
+      },
+      "expected": 40
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 111999
+      },
+      "expected": 49
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 112000
+      },
+      "expected": 50
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 218497
+      },
+      "expected": 59
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 218498
+      },
+      "expected": 60
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 1168999
+      },
+      "expected": 69
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 1169000
+      },
+      "expected": 70
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 1879415
+      },
+      "expected": 79
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 1879416
+      },
+      "expected": 80
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 4864999
+      },
+      "expected": 89
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 4865000
+      },
+      "expected": 90
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 6543655
+      },
+      "expected": 99
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 6543656
+      },
+      "expected": 100
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 499999999
+      },
+      "expected": 109
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 500000000
+      },
+      "expected": 110
+    },
+    {
+      "input": {
+        "class": 5,
+        "value": 500000001
+      },
+      "expected": 110
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 0
+      },
+      "expected": 0
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 3071
+      },
+      "expected": 9
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 3072
+      },
+      "expected": 10
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 4095
+      },
+      "expected": 19
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 4096
+      },
+      "expected": 20
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 5075
+      },
+      "expected": 29
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 5076
+      },
+      "expected": 30
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 7639
+      },
+      "expected": 39
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 7640
+      },
+      "expected": 40
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 63999
+      },
+      "expected": 49
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 64000
+      },
+      "expected": 50
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 124855
+      },
+      "expected": 59
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 124856
+      },
+      "expected": 60
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 667999
+      },
+      "expected": 69
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 668000
+      },
+      "expected": 70
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 1073951
+      },
+      "expected": 79
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 1073952
+      },
+      "expected": 80
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 2779999
+      },
+      "expected": 89
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 2780000
+      },
+      "expected": 90
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 3939231
+      },
+      "expected": 99
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 3939232
+      },
+      "expected": 100
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 499999999
+      },
+      "expected": 109
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 500000000
+      },
+      "expected": 110
+    },
+    {
+      "input": {
+        "class": 6,
+        "value": 500000001
+      },
+      "expected": 110
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 0
+      },
+      "expected": 0
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 2303
+      },
+      "expected": 9
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 2304
+      },
+      "expected": 10
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 3071
+      },
+      "expected": 19
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 3072
+      },
+      "expected": 20
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 4319
+      },
+      "expected": 29
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 4320
+      },
+      "expected": 30
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 5729
+      },
+      "expected": 39
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 5730
+      },
+      "expected": 40
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 47999
+      },
+      "expected": 49
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 48000
+      },
+      "expected": 50
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 93641
+      },
+      "expected": 59
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 93642
+      },
+      "expected": 60
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 500999
+      },
+      "expected": 69
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 501000
+      },
+      "expected": 70
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 805463
+      },
+      "expected": 79
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 805464
+      },
+      "expected": 80
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 2084999
+      },
+      "expected": 89
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 2085000
+      },
+      "expected": 90
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 2804423
+      },
+      "expected": 99
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 2804424
+      },
+      "expected": 100
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 499999999
+      },
+      "expected": 109
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 500000000
+      },
+      "expected": 110
+    },
+    {
+      "input": {
+        "class": 7,
+        "value": 500000001
+      },
+      "expected": 110
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 0
+      },
+      "expected": 0
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 2303
+      },
+      "expected": 9
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 2304
+      },
+      "expected": 10
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 3071
+      },
+      "expected": 19
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 3072
+      },
+      "expected": 20
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 4319
+      },
+      "expected": 29
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 4320
+      },
+      "expected": 30
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 5729
+      },
+      "expected": 39
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 5730
+      },
+      "expected": 40
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 47999
+      },
+      "expected": 49
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 48000
+      },
+      "expected": 50
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 93641
+      },
+      "expected": 59
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 93642
+      },
+      "expected": 60
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 500999
+      },
+      "expected": 69
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 501000
+      },
+      "expected": 70
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 805463
+      },
+      "expected": 79
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 805464
+      },
+      "expected": 80
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 2084999
+      },
+      "expected": 89
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 2085000
+      },
+      "expected": 90
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 2804423
+      },
+      "expected": 99
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 2804424
+      },
+      "expected": 100
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 499999999
+      },
+      "expected": 109
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 500000000
+      },
+      "expected": 110
+    },
+    {
+      "input": {
+        "class": 8,
+        "value": 500000001
+      },
+      "expected": 110
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 0
+      },
+      "expected": 0
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 767
+      },
+      "expected": 9
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 768
+      },
+      "expected": 10
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 1023
+      },
+      "expected": 19
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 1024
+      },
+      "expected": 20
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 1439
+      },
+      "expected": 29
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 1440
+      },
+      "expected": 30
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 1909
+      },
+      "expected": 39
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 1910
+      },
+      "expected": 40
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 15999
+      },
+      "expected": 49
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 16000
+      },
+      "expected": 50
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 31213
+      },
+      "expected": 59
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 31214
+      },
+      "expected": 60
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 166999
+      },
+      "expected": 69
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 167000
+      },
+      "expected": 70
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 268487
+      },
+      "expected": 79
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 268488
+      },
+      "expected": 80
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 694999
+      },
+      "expected": 89
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 695000
+      },
+      "expected": 90
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 934807
+      },
+      "expected": 99
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 934808
+      },
+      "expected": 100
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 499999999
+      },
+      "expected": 109
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 500000000
+      },
+      "expected": 110
+    },
+    {
+      "input": {
+        "class": 9,
+        "value": 500000001
+      },
+      "expected": 110
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 0
+      },
+      "expected": 0
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 767
+      },
+      "expected": 9
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 768
+      },
+      "expected": 10
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 1023
+      },
+      "expected": 19
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 1024
+      },
+      "expected": 20
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 1439
+      },
+      "expected": 29
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 1440
+      },
+      "expected": 30
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 1909
+      },
+      "expected": 39
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 1910
+      },
+      "expected": 40
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 15999
+      },
+      "expected": 49
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 16000
+      },
+      "expected": 50
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 31213
+      },
+      "expected": 59
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 31214
+      },
+      "expected": 60
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 166999
+      },
+      "expected": 69
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 167000
+      },
+      "expected": 70
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 268487
+      },
+      "expected": 79
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 268488
+      },
+      "expected": 80
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 694999
+      },
+      "expected": 89
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 695000
+      },
+      "expected": 90
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 934807
+      },
+      "expected": 99
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 934808
+      },
+      "expected": 100
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 499999999
+      },
+      "expected": 109
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 500000000
+      },
+      "expected": 110
+    },
+    {
+      "input": {
+        "class": 10,
+        "value": 500000001
+      },
+      "expected": 110
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 0
+      },
+      "expected": 0
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 767
+      },
+      "expected": 9
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 768
+      },
+      "expected": 10
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 1023
+      },
+      "expected": 19
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 1024
+      },
+      "expected": 20
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 1439
+      },
+      "expected": 29
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 1440
+      },
+      "expected": 30
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 1909
+      },
+      "expected": 39
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 1910
+      },
+      "expected": 40
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 15999
+      },
+      "expected": 49
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 16000
+      },
+      "expected": 50
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 31213
+      },
+      "expected": 59
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 31214
+      },
+      "expected": 60
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 166999
+      },
+      "expected": 69
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 167000
+      },
+      "expected": 70
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 268487
+      },
+      "expected": 79
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 268488
+      },
+      "expected": 80
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 694999
+      },
+      "expected": 89
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 695000
+      },
+      "expected": 90
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 934807
+      },
+      "expected": 99
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 934808
+      },
+      "expected": 100
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 499999999
+      },
+      "expected": 109
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 500000000
+      },
+      "expected": 110
+    },
+    {
+      "input": {
+        "class": 11,
+        "value": 500000001
+      },
+      "expected": 110
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 0
+      },
+      "expected": 0
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 767
+      },
+      "expected": 9
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 768
+      },
+      "expected": 10
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 1023
+      },
+      "expected": 19
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 1024
+      },
+      "expected": 20
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 1439
+      },
+      "expected": 29
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 1440
+      },
+      "expected": 30
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 1909
+      },
+      "expected": 39
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 1910
+      },
+      "expected": 40
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 15999
+      },
+      "expected": 49
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 16000
+      },
+      "expected": 50
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 31213
+      },
+      "expected": 59
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 31214
+      },
+      "expected": 60
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 166999
+      },
+      "expected": 69
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 167000
+      },
+      "expected": 70
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 268487
+      },
+      "expected": 79
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 268488
+      },
+      "expected": 80
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 694999
+      },
+      "expected": 89
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 695000
+      },
+      "expected": 90
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 934807
+      },
+      "expected": 99
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 934808
+      },
+      "expected": 100
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 499999999
+      },
+      "expected": 109
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 500000000
+      },
+      "expected": 110
+    },
+    {
+      "input": {
+        "class": 12,
+        "value": 500000001
+      },
+      "expected": 110
+    }
+  ]
+}
