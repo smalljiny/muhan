@@ -221,6 +221,8 @@ db.characters.updateMany({ nameKey: { $exists: true } }, { $unset: { nameKey: ''
 
 `weaponProficiency`를 모르는 옛 빌드는 strict 스키마 때문에 이 필드가 있는 문서를 거부한다. 옛 빌드로 내리기 전에 서버를 멈추고 아래를 실행한 뒤 옛 빌드를 올린다.
 
+`$unset` 전에 `characters` 컬렉션을 백업한다(예: `mongodump --db=<DB 이름> --collection=characters`). 쌓은 숙련은 지우면 되살릴 수 없다.
+
 ```js
 db.characters.updateMany({}, { $unset: { weaponProficiency: '' } })
 ```
