@@ -373,31 +373,32 @@ develop 병합은 Story 경계에서 작업 트리가 깨끗할 때만 `git merg
   Refs #405
   ```
 
-### [ ] Story 5: 몬스터 대화의 두 주문
+### [x] Story 5: 몬스터 대화의 두 주문
 
 - **Type**: tdd
 - **Goal**: 대화 시전 31종을 모두 실행한다. 축지법은 응답 줄을 보낸 뒤 옮긴다(G4, 스펙 §3.7, D14·D16). `talk.ts`는 고치지 않는다.
 - **Tasks**:
-  - [ ] T5.1 — Update the talk spell guards and inert representatives
+  - [x] T5.1 — Update the talk spell guards and inert representatives
     - P-T T9~T11과 대표 주문 교체 표의 Story 5 행. 적대 플레이어에게 두 주문이 `castRefused`이고 도력이 그대로인 케이스를 더한다.
     - `talkCast.property.test.ts` :154는 "`afterResponse`는 HP < 1이거나 저항하지 않은 축지법일 때만 있다"로 바꾼다(C5).
-  - [ ] T5.2 — Write failing talk cast tests for both spells
+  - [x] T5.2 — Write failing talk cast tests for both spells
     - 새 `talkCast.teleport.test.ts`: 성공이면 본인·관찰자 행동과 `afterResponse`가 있고 부르기 전에는 이동하지 않는다. 부르면 이동하고 `sendToCharacter`로 `world:room`을 보낸다. 저항이면 본인 행동만 `resisted: true`, 도력 20 차감, 사과 없음, 이동 없음. 후보가 없으면 도력 그대로 `error{internal}`만 있고 사과가 없다. 시전자 레벨은 몬스터 레벨이다.
     - 저주해소는 대화한 플레이어의 저주와 공포를 푼다. 침묵·실명이어도 걸린다.
     - 같은 파일에 `createTalkHandler`를 통한 순서 케이스: 관찰자 `talk:observed` → 본인 `talk:replied` → 이동 → `world:room`.
-  - [ ] T5.3 — Add both spells to TALK_CAST_SPELLS and the teleport run in talkCast.ts
+  - [x] T5.3 — Add both spells to TALK_CAST_SPELLS and the teleport run in talkCast.ts
     - `monsterCast.ts` 집합의 지원 묶음(:32-37)에 두 줄. `unported` 갈래는 남긴다(D16).
     - `runSupport`가 효과로 갈래를 나눈다. 후보 검사는 `runBranch` 앞에서 끝내고 바로 돌아간다. 도력이 그대로라 사과 판정(`shouldApologize`)까지 가면 사과가 나가기 때문이다.
     - 파일이 400줄에 가까우면 축지법 갈래를 새 `talkCastTeleport.ts`로 뺀다.
-  - [ ] T5.4 — Verify talk.ts and the special death path stay unchanged
+  - [x] T5.4 — Verify talk.ts and the special death path stay unchanged
     - 사망 처리의 `afterResponse` 케이스와 동결 명령으로 확인한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/talk src/ws/handlers/talkCast.teleport.test.ts src/ws/handlers/talkCast.buffDebuff.test.ts src/ws/handlers/talkCast.property.test.ts src/ws/handlers/talk.cast.test.ts` → exit 0, 실패 0
-  - [ ] `grep -cE 'SPELL_NO\.(STELEP|SREMOV)' packages/server/src/talk/monsterCast.ts` → 2
-  - [ ] `git diff --exit-code "$MB" -- packages/server/src/ws/handlers/talk.ts` → exit 0, 출력 없음 (`talk.ts` 불변)
-  - [ ] 기존 사망 처리 `afterResponse` 케이스를 포함한 `talk.cast.test.ts`가 통과 (사망 경로 불변)
-  - [ ] P-V의 knip grep → 출력 0줄·exit 1
-  - [ ] P-F 동결 명령 exit 0, P-V 다섯 명령 exit 0
+  - [x] `pnpm --filter server exec vitest run src/talk src/ws/handlers/talkCast.teleport.test.ts src/ws/handlers/talkCast.buffDebuff.test.ts src/ws/handlers/talkCast.property.test.ts src/ws/handlers/talk.cast.test.ts` → exit 0, 실패 0
+  - [x] `grep -cE 'SPELL_NO\.(STELEP|SREMOV)' packages/server/src/talk/monsterCast.ts` → 2
+  - [x] `git diff --exit-code "$MB" -- packages/server/src/ws/handlers/talk.ts` → exit 0, 출력 없음 (`talk.ts` 불변)
+  - [x] 기존 사망 처리 `afterResponse` 케이스를 포함한 `talk.cast.test.ts`가 통과 (사망 경로 불변)
+  - [x] P-V의 knip grep → 출력 0줄·exit 1
+  - [x] P-F 동결 명령 exit 0, P-V 다섯 명령 exit 0
+- **Done**: 9a508ecd66b44af2e7371e620e5588a483e10057
 - **Commit**: `feat(server): 몬스터가 대화로 축지법과 저주해소를 건다`
 
   ```
