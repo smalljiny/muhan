@@ -564,33 +564,34 @@ grep -c "PROTOCOL_VERSION = $N" docs/specs/transport-protocol.md
   Refs #37
   ```
 
-### [ ] Story 7: 입력란 결혼·이혼·사랑말과 결과 표시
+### [x] Story 7: 입력란 결혼·이혼·사랑말과 결과 표시
 
 - **Type**: tdd
 - **Goal**: 입력란 동사 셋을 와이어 명령으로 바꾸고 결과·통지·사랑말·기혼자 줄을 원문으로 그린다(G5 표시, G6, §3.7, D15).
 - **Tasks**:
-  - [ ] T7.1 — Interpret 결혼, 이혼, and 사랑말 in the command line
+  - [x] T7.1 — Interpret 결혼, 이혼, and 사랑말 in the command line
     - 새 `packages/client/src/commandLine/interpretMarriageCommand.ts`: `interpretMarriageCommand`(두 handler)·`interpretMarriageSay`(`chatHeadOf` 원문)·`MARRIAGE_LOCAL_REJECT`(`notFound`는 `MARRIAGE_TEXT.notFound`, `tooLong`은 "너무 깁니다.").
     - `packages/client/src/commandLine/interpretCommandLine.ts` import 1, `HANDLERS` 2행, `m_send` 분기 1줄(P-G 자리).
     - 새 테스트 `packages/client/src/commandLine/interpretMarriageCommand.test.ts`: 스펙 §3.7 표의 여섯 행, 서수가 붙은 대상은 첫 인자만, 대상 40·41자, 본문 `CHAT_TEXT_MAX`와 + 1, `이혼`은 인자를 무시, 본문의 안쪽 공백 보존.
-  - [ ] T7.2 — Extend command line properties for the new verbs
+  - [x] T7.2 — Extend command line properties for the new verbs
     - `packages/client/src/commandLine/interpretCommandLine.property.test.ts` 3줄(G9).
     - 새 테스트 `packages/client/src/commandLine/interpretMarriageCommand.property.test.ts`: 임의 인자와 동사(`결혼`·`이혼`·`사랑말`)의 결과는 로컬 거부이거나 `clientCommandSchema`를 통과한다. 새 동사로 풀리는 접두를 전수로 고정한다: `결` → `marriage:marry{target:''}`, `사랑` → `marriage:say`. 한 글자 `사`·`이`는 이 토픽 명령이 아니다(원본 표에서 `사`와 `이야기`가 먼저다).
-  - [ ] T7.3 — Render marriage events with the oracle text
+  - [x] T7.3 — Render marriage events with the oracle text
     - 새 `packages/client/src/components/describeMarriageEvent.ts`: 결과 7·통지 4·사랑말 2를 `MARRIAGE_TEXT`로 그린다. 이름 null은 `누군가`.
     - `packages/client/src/components/describeEvent.ts` import 1 + 분기 2줄.
     - 새 테스트 `packages/client/src/components/describeMarriageEvent.test.ts`: kind 전수 문구, 가려진 이름, 다른 이벤트는 `undefined`, `describeEvent`를 거쳐도 같은 문구.
-  - [ ] T7.4 — Show the spouse line right after the look header
+  - [x] T7.4 — Show the spouse line right after the look header
     - `packages/client/src/components/describeLookEvent.ts`: `describeCreature`의 첫 줄(:126) 바로 뒤에 `spouse`가 있으면 `MARRIAGE_TEXT.spouseLine(he, event.spouse)`.
     - 새 테스트 `packages/client/src/components/describeLookEvent.marriage.test.ts`: 거울·사람 갈래에서 둘째 줄, `그`/`그녀`, `spouse`가 없으면 기존 줄과 같음.
-  - [ ] T7.5 — Verify the oracle verb table and existing interpretation stay unchanged
+  - [x] T7.5 — Verify the oracle verb table and existing interpretation stay unchanged
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0, 통과 수가 기준선 이상
-  - [ ] `pnpm knip | grep -iE 'marriage'` 출력 0·exit 1
-  - [ ] 원문 단일 출처: `grep -nE "습니다" packages/client/src/components/describeMarriageEvent.ts` 출력 0·exit 1
-  - [ ] T7.5 검증: `git diff --exit-code "$MB" -- packages/client/src/commandLine/oracleVerbTable.ts packages/client/src/commandLine/tokenizeCommandLine.ts packages/client/src/commandLine/resolveVerb.ts packages/client/src/commandLine/interpretCommandLine.test.ts packages/client/src/components/describeLookEvent.test.ts` exit 0
-  - [ ] P-A: `describeLookEvent.ts` 1, 그 밖의 이 Story 파일 삭제 0
-  - [ ] P-L(Story 7 행)·P-F·P-G·P-T(G9만)·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0, 통과 수가 기준선 이상
+  - [x] `pnpm knip | grep -iE 'marriage'` 출력 0·exit 1
+  - [x] 원문 단일 출처: `grep -nE "습니다" packages/client/src/components/describeMarriageEvent.ts` 출력 0·exit 1
+  - [x] T7.5 검증: `git diff --exit-code "$MB" -- packages/client/src/commandLine/oracleVerbTable.ts packages/client/src/commandLine/tokenizeCommandLine.ts packages/client/src/commandLine/resolveVerb.ts packages/client/src/commandLine/interpretCommandLine.test.ts packages/client/src/components/describeLookEvent.test.ts` exit 0
+  - [x] P-A: `describeLookEvent.ts` 1, 그 밖의 이 Story 파일 삭제 0
+  - [x] P-L(Story 7 행)·P-F·P-G·P-T(G9만)·P-X 통과
+- **Done**: 4d174af7974a6020580a5a97a1acd62d86d5280c
 - **Commit**: `feat(client): 입력란 결혼·이혼·사랑말을 보내고 결과를 원문으로 그린다`
   ```
   결혼과 사랑말은 빈 인자도 보내 서버가 원본 순서로 판정하게 하고, 상한을

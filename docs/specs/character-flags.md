@@ -178,6 +178,7 @@ boolean 6개(`dmInvisible`·`chaos`·`familyRecall`·`noTells`·`noBroadcast`·`
 - **패거리 해체 검사 미이식** — 오라클은 로그인 때 해체된 패거리의 PFAMIL을 지운다(player.c:75). 패거리 목록(`fmboss_str`)이 포트에 없어 이식하지 않는다. 패거리 명령 이슈가 다룬다.
 - **은신은 절대 틱 기준이며 로그인 때 오프라인 경과만큼 보정된다** — 오라클 `init_ply`는 모든 `lasttime[]`을 오프라인 시간만큼 뒤로 밀어 은신 잔여 시간이 로그아웃을 건너 이어진다. 포트의 `hidden.until`은 buffs·statusEffects와 같이 절대 틱(epoch 초)이고, hydrate가 `delta = now - lastSeenTick > 0`일 때 세 필드를 함께 `delta`만큼 민다([live-world-foundation.md](live-world-foundation.md) §오프라인 타이머 보정). 월드 틱이 epoch 초로 시작하므로 재시작을 건너서도 `until`의 기준이 유지된다([runtime-foundation.md](runtime-foundation.md)). `hidden: null`은 그대로 두며, 크래시·시계 역행 같은 남은 차이는 같은 절이 담당한다.
 - **PFMBOS(57)·PRDFML(56)은 범위 밖** — 두목 여부는 패거리 목록에서 파생되고 가입 대기는 패거리 명령에 속한다.
+- **PMARRI(60)·PRDMAR(61)·PRDDIV(40)는 합성하지 않는다(#37)** — 기혼(PMARRI)은 `spouseName`이 문자열인지로 판정하고(`marriage/marriageRules.ts` `isMarried`), 청혼(PRDMAR)과 이혼 신청(PRDDIV)은 저장하지 않는 메모리 원장이 맡는다([marriage.md](marriage.md)).
 - **프로토콜 노출은 은신뿐** — 은신 명령과 이벤트만 와이어에 노출한다([transport-protocol.md](transport-protocol.md)). 나머지 성격 플래그는 노출하지 않는다.
 - **순수 만료는 관찰자 목록에 늦게 반영된다** — 해제 지점 명령 없이 `hidden.until`이 지나면 PHIDDN은 내려가지만 전이 델타는 없다. 관찰자 목록 복귀는 해제 지점 명령의 `revealed` 또는 다음 `world:room`에서 일어난다.
 - **sneak·MBLOCK 미이식** — 위 §은신 라이브 작성자와 해제 지점을 따른다.

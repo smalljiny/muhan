@@ -254,7 +254,7 @@ group:notice   { notice: { kind, … } }                           // 본인 명
 
 ## 범위 밖
 
-- 패거리와 결혼(#37 토픽 4의 나머지).
+- 패거리(#37 토픽 4의 나머지)와 결혼([`marriage.md`](marriage.md)).
 - DM 명령 `*cfollow`·`*group`, DM 순간이동의 그룹 게이트(`dm1.c:42-50`).
 - 몬스터 추종(MDMFOL), 적대 몬스터 추격(MFOLLO), 함정.
 - 그룹 경험치·전리품 분배. 원본에 없다. 몬스터 경험치의 그룹킬 보너스는 기여자 기준이다([`combat.md`](combat.md)).
