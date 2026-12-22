@@ -12,6 +12,7 @@ import {
   createLiveCharacterRegistry,
   type LiveCharacter,
 } from '../../world/liveCharacterRegistry.js'
+import { createCombatRegistry } from '../../combat/combatRegistry.js'
 import { HIDDEN_FLAGS, makeItem, makeRoomViewSources } from '../../world/roomFixtures.testutil.js'
 import type { ActorContext } from '../actorContext.js'
 import type { SendToRoom } from '../roomBroadcast.js'
@@ -128,6 +129,8 @@ export function makeDeps(options: {
     resolveRoom: (_id: string) => options.room,
     now: () => NOW,
     markCharacterDirty,
+    markCharacterDirtyRelocating: vi.fn(),
+    combatRegistry: createCombatRegistry(),
     markObjectDirty,
     newObjectId,
     ...makeRoomViewSources(),

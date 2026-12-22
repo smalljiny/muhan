@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest'
+import { QUEST_TEXT, questCompletedEventSchema, serverEventSchema } from './index.js'
+
+/** 임무 완료 이벤트와 원문 문구(quest-completion-rewards 스펙 §1.1.1·§3.5). 기대값은 원문 글자 그대로다. */
+
+const SOURCES = ['get', 'getAll', 'trade', 'talk'] as const
+const EVENT = { type: 'quest:completed', source: 'get', experience: 120 }
+
+const accepts = (event: unknown): boolean => questCompletedEventSchema.safeParse(event).success
+
+describe('questCompletedEventSchema', () => {
+  it.each(SOURCES)('source %s를 받고 serverEventSchema도 통과한다', (source) => {
+    const event = { ...EVENT, source }
+    expect(accepts(event)).toBe(true)
+    expect(serverEventSchema.parse(event)).toEqual(event)
+  })
+
+  it('경험치 0을 받는다', () => {
+    expect(accepts({ ...EVENT, experience: 0 })).toBe(true)
+  })
+
+  it.each([
+    ['모르는 source', { ...EVENT, source: 'kill' }],
+    ['source 누락', { type: 'quest:completed', experience: 120 }],
+    ['경험치 누락', { type: 'quest:completed', source: 'get' }],
+    ['음수 경험치', { ...EVENT, experience: -1 }],
+    ['소수 경험치', { ...EVENT, experience: 1.5 }],
+    ['여분 키', { ...EVENT, questnum: 2 }],
+    ['상관 키', { ...EVENT, correlationId: 'q1' }],
+  ])('%s를 거부한다', (_label, event) => {
+    expect(accepts(event)).toBe(false)
+    expect(serverEventSchema.safeParse(event).success).toBe(false)
+  })
+})
+
+describe('QUEST_TEXT', () => {
+  it.each([
+    [
+      'get',
+      [
+        '임무를 완수하였습니다. 버리지 마십시요!.', // command2.c:796
+        '버리면 다시는 주울 수가 없습니다.', // command2.c:797
+        '당신은 경험치 120를 받았습니다.', // command2.c:800
+      ],
+    ],
+    [
+      'getAll',
+      [
+        '임무를 완수하였습니다! 버리지 마십시요!.', // command2.c:972
+        '버리면 다시 주울 수 없습니다.', // command2.c:973
+        '당신은 경험치 120 을 받았습니다.', // command2.c:977
+      ],
+    ],
+    [
+      'trade',
+      [
+        '임무를 완수했습니다! 버리지 마십시요!', // command10.c:778
+        '당신은 버리면 그걸 다시 주울 수 없습니다.', // command10.c:779
+        '당신은 경험치 120 를 얻었습니다.', // command10.c:782
+      ],
+    ],
+    [
+      'talk',
+      [
+        '임무 달성!  그것을 버리지 마십시요.', // command8.c:995 — `!` 뒤 공백 둘
+        '당신은 경험치 120를 얻었습니다.', // command8.c:998
+      ],
+    ],
+  ] as const)('%s 완료 문장이 원문과 같다', (source, lines) => {
+    expect(QUEST_TEXT[source](120)).toEqual(lines)
+  })
+})

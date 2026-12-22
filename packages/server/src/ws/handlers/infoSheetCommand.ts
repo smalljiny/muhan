@@ -21,6 +21,7 @@ import {
 } from '../../info/statusSheet.js'
 import { carryState, purchaseInvCount } from '../../items/carryState.js'
 import { mprofic } from '../../magic/mprofic.js'
+import { questProgress } from '../../quest/quests.js'
 import { F_ISSET, PBLIND, PCHAOS } from '../../world/hexFlags.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { InfoHandlerDeps } from '../infoDeps.js'
@@ -153,6 +154,7 @@ export function buildInfoSheetResult(sources: InfoSheetSources): InfoSheetResult
     realmProficiency: [realm(1), realm(2), realm(3), realm(4)],
     spells: knownSpellNames(character.spells),
     effects: activeEffectsFromFlags(flags),
+    questProgress: questProgress(character),
     ...titleField(character),
   }
 }

@@ -71,8 +71,8 @@ export const TALK_TEXT = {
   // command8.c:1008 — 원문 고정 조사 `는`
   nothingToGive: (creature: string) =>
     `${creature}는 당신에게 줄 물건을 아무것도 가지고 있지 않습니다.`,
-  // 포트 전용 — 임무 아이템 주기는 임무 체계가 생길 때까지 거부한다(D11).
-  questItem: '아직 받을 수 없는 물건입니다.',
+  // command8.c:988-992 — 이미 완료한 임무의 물건
+  questItem: '당신은 그것을 가질 수 없습니다. 당신은 이미 이 임무를 달성했습니다.',
   // command8.c:957
   castRefused: (creature: string) =>
     `${creature}이(가) 당신에게 어떤 주문을 거는것을 거부했습니다.`,

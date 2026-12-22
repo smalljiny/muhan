@@ -294,6 +294,7 @@ describe('createTalkHandler — 축지법의 순서(D14)', () => {
       now: () => NOW,
       releaseStealth: h.releaseStealth,
       markObjectDirty: vi.fn(),
+      markCharacterDirtyRelocating: vi.fn(),
       newObjectId: () => '650000000000000000000001',
       objectTemplates: new Map(),
       corpus: new Map([[talkFileKey(h.creature), [{ key: '이동', response: '가거라', action }]]]),

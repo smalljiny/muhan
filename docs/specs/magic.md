@@ -553,7 +553,7 @@ combat `createCombatTick`의 `castSpell?` 의존에 `crtSpell`을 주입한다. 
 - 이름 조회: [name-matching.md](name-matching.md)(`spellByName` 규칙 본체 — 완전일치 우선·모호 거부)
 - 확장 계층: [magic-progression.md](magic-progression.md)(E6b-2 #85 — spell store·학습·성장·타이머·비-offensive effect·몬스터 self-heal)
 - 플레이어 시전 와이어: [transport-protocol.md](transport-protocol.md)(`progress:cast`·`magic:cast`·`magic:observed`·`magic:received`·`magic:debuffObserved`·`magic:pvpReceived`·`magic:pvpObserved`·`magic:debuffReceived`·`magic:buffReceived`·`magic:buffObserved`·`world:unveiled`)
-- 완료: #122(공격 주문 라이브 시전) · #228(회복·치유 8종 라이브 시전, 프로토콜 v15) · #232(완치 일일 제한, Character 스키마 v7) · #234(지원 시전 HP 0 대상 거부) · #230(디버프 6종 몬스터 대상 라이브 시전, 프로토콜 v22) · #229(플레이어 버프 시전 14종·투명 해제·투명 가시성 필터, 프로토콜 v24) · #405(축지법·저주해소, 프로토콜 v77)
+- 완료: #122(공격 주문 라이브 시전) · #228(회복·치유 8종 라이브 시전, 프로토콜 v15) · #232(완치 일일 제한, Character 스키마 v7) · #234(지원 시전 HP 0 대상 거부) · #230(디버프 6종 몬스터 대상 라이브 시전, 프로토콜 v22) · #229(플레이어 버프 시전 14종·투명 해제·투명 가시성 필터, 프로토콜 v24) · #405(축지법·저주해소, 프로토콜 v78)
 - 후속: #106(라이브 command 라우팅, 몬스터 자기 치유 일일 제한) · DM 투명 방 표시 게이트(#206 트랙, 광원·실명 몫은 #129 완료)
 
 ## Decisions

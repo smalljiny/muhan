@@ -47,6 +47,7 @@ describe('assembleTalkDeps', () => {
     expect(deps.currentHour).toBe(castDeps.currentHour)
     expect(deps.spellWorld).toBe(castDeps.spellWorld)
     expect(deps.markObjectDirty).toBe(itemDeps.markObjectDirty)
+    expect(deps.markCharacterDirtyRelocating).toBe(itemDeps.markCharacterDirtyRelocating)
     expect(deps.newObjectId).toBe(itemDeps.newObjectId)
     expect(deps.objectTemplates).toBe(templates)
     expect(deps.corpus).toBe(corpus)
@@ -79,6 +80,7 @@ describe('assembleTalkDeps', () => {
         'currentHour',
         'spellWorld',
         'markObjectDirty',
+        'markCharacterDirtyRelocating',
         'newObjectId',
         'objectTemplates',
         'corpus',

@@ -65,6 +65,7 @@ const INFO: InfoSheetResult = {
   realmProficiency: [5, 10, 0, 25],
   spells: ['물대포', '회복'],
   effects: ['bless', 'protect'],
+  questProgress: 0,
 }
 
 const HEALTH_LINES = [

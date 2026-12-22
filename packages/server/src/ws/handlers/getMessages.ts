@@ -8,7 +8,7 @@ import type { GetOutcome } from '../../items/get.js'
 /** `resolveGet`의 성공 outcome. */
 type SuccessOutcome = Extract<GetOutcome, { kind: 'money' | 'object' }>
 
-/** `resolveGet`의 거부 outcome(성공 `money`·`object`를 뺀 8종). */
+/** `resolveGet`의 거부 outcome(성공 `money`·`object`를 뺀 9종). */
 export type GetRejectOutcome = Exclude<GetOutcome, SuccessOutcome>
 
 /**
@@ -28,6 +28,8 @@ const REJECT_MESSAGES: Record<GetRejectOutcome['kind'], string> = {
   'not-yet': '아직 주울 수 없는 물건입니다.',
   overflow: '당신은 더이상 가질 수 없습니다.',
   'too-heavy': '당신은 더이상 가질 수 없습니다.',
+  // command2.c:779-782 — 마침표 둘은 원본 서식의 결과다.
+  'quest-done': '당신은 그것을 주울수 없습니다. 이미 당신은 임무를 완수하였습니다..',
 }
 
 /** 거부 outcome → 사람용 문구. guarded는 몬스터 이름을 앞에 붙인다. */

@@ -55,6 +55,7 @@ const info = {
   realmProficiency: [0, 0, 0, 0],
   spells: [],
   effects: [],
+  questProgress: 0,
 }
 
 const ORIGINAL_EFFECT_ORDER = [

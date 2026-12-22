@@ -15,7 +15,7 @@ import { MISC } from './taxonomy.js'
  * 4. `not-wanted` — 일치 칸이 없거나 닳은 아이템(:733-744).
  * 5. `no-reward` — 짝 칸이 0. 내놓은 아이템만 사라진다(:746-755).
  * 6. `reward-missing` — 짝 칸 템플릿이 없음(:756). 원본은 무응답이고 포트는 핸들러가 오류로 답한다(D7).
- * 7. `quest-reward` — 보상이 임무 아이템(:758-761 자리). 임무 체계가 없어 거부한다(D3).
+ * 7. `quest-reward` — 보상이 이미 완료한 임무의 아이템(:758-761). 처음이면 통과하고 기록·보상은 핸들러가 한다.
  * 8. `reward` — 통과. `template`은 인덱스의 참조 그대로다(:762-772).
  *
  * 원본 목록 구성은 쓰기 색인과 읽기 색인이 달라 빈칸·중복이 있으면 초기화하지 않은 값을 읽는다. 포트는
@@ -36,6 +36,8 @@ export interface TradeInput {
   readonly creature: Pick<CreatureInstance, 'flags' | 'carry'>
   readonly object: NamedObject & Pick<ObjectInstance, 'flags' | 'shotscur' | 'shotsmax'>
   readonly templates: ObjectTemplateIndex
+  /** 이미 완료한 임무 번호인가 — `questnum > 0`인 보상에만 묻는다. */
+  readonly isQuestDone: (questnum: number) => boolean
 }
 
 /** 교환 판정 결과 — 거부·오류 6종과 성공 2종(`no-reward`·`reward`)의 판별 유니온. */
@@ -109,6 +111,6 @@ export function judgeTrade(input: TradeInput): TradeOutcome {
 
   const template = templates.get(rewardObjnum)
   if (template === undefined) return { kind: 'reward-missing', rewardObjnum }
-  if (template.questnum > 0) return { kind: 'quest-reward' }
+  if (template.questnum > 0 && input.isQuestDone(template.questnum)) return { kind: 'quest-reward' }
   return { kind: 'reward', template }
 }

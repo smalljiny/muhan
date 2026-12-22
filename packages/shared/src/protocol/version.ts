@@ -120,7 +120,10 @@
  * family:composing·result·notice·listing, chat:notice kind familyJoined·familyLeft, info:result who familyName. 판별 union
  * variant·공지 kind·strict 새 키로 구버전이 거부한다. 병합 직전 develop 값(75) + 1이며, 앞서면 develop + 1로 다시 매긴다(D11).
  *
- * 77 — recall-and-uncurse-spells: 지원 주문 효과 kind 둘(uncurse·teleport{resisted}). 판별 union variant 추가로 구버전이
- * 거부한다. 병합 직전 develop 값(76) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ * 77 — quest-completion-rewards: 이벤트 quest:completed와 info:result{action:'info'}의 필수 questProgress. 판별 union
+ * variant·strict 새 키로 구버전이 거부한다. 병합 직전 develop 값(76) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 78 — recall-and-uncurse-spells: 지원 주문 효과 kind 둘(uncurse·teleport{resisted}). 판별 union variant 추가로 구버전이
+ * 거부한다. 병합 직전 develop 값(77) + 1이며, 앞서면 develop + 1로 다시 매긴다.
  */
-export const PROTOCOL_VERSION = 77
+export const PROTOCOL_VERSION = 78

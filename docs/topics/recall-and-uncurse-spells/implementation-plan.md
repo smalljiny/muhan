@@ -435,29 +435,30 @@ develop 병합은 Story 경계에서 작업 트리가 깨끗할 때만 `git merg
   Refs #405
   ```
 
-### [ ] Story 7: 기준 문서
+### [x] Story 7: 기준 문서
 
 - **Type**: config
 - **Goal**: 기준 문서 여섯이 구현과 맞는다(G6, 스펙 §3.10).
 - **Tasks**:
-  - [ ] T7.1 — Update monster-talk.md for the 31 executed spells
+  - [x] T7.1 — Update monster-talk.md for the 31 executed spells
     - 알려진 차이의 두 주문 행과 범위 밖 첫 항목 삭제(:266·:285), D24·D31(:314·:321)의 29종 서술, 실데이터 분류 표, 갈래 표, 이동이 응답 뒤라는 송신 순서.
-  - [ ] T7.2 — Update magic.md and magic-progression.md
+  - [x] T7.2 — Update magic.md and magic-progression.md
     - `magic.md`: 지원 주문 표 두 행, "지원 8종"(:263), 아이템 분류 48종·미이식 8종(:440) → 50·6, 범위 밖(:470), 축지법 이동 순서와 스펙 §3.9의 차이 표. `magic-progression.md` :183·:220에 두 주문이 연결됐다는 한 줄.
-  - [ ] T7.3 — Update items-equipment.md and movement-rooms.md
+  - [x] T7.3 — Update items-equipment.md and movement-rooms.md
     - `items-equipment.md` :128 미이식 6종, 저주를 푸는 방법. `movement-rooms.md`에 RNOTEL과 목적지 규칙.
-  - [ ] T7.4 — Update transport-protocol.md with the new bump rows
+  - [x] T7.4 — Update transport-protocol.md with the new bump rows
     - P-B 문서 규칙. 상단 새 직전 행, 이력 끝(:908 뒤)에 새 줄.
-  - [ ] T7.5 — Preserve every earlier bump row and the #396 sentences
+  - [x] T7.5 — Preserve every earlier bump row and the #396 sentences
 - **Completion Criteria**:
-  - [ ] P-B 문서 검사 네 줄이 모두 exit 0
-  - [ ] `removed docs/specs/transport-protocol.md | wc -l` → 2 (번호 줄과 맨 앞 단어가 바뀐 직전 행만. 이전 bump 이력 보존)
-  - [ ] `grep -nE '29종|지원 8종|48종|미이식 8종' docs/specs/monster-talk.md docs/specs/magic.md docs/specs/items-equipment.md` → 출력 0줄·exit 1
-  - [ ] `grep -cF 'RNOTEL' docs/specs/movement-rooms.md` → 1 이상
-  - [ ] `removed docs/specs/monster-talk.md docs/specs/items-equipment.md | grep -F '#396'` → 출력 0줄·exit 1 (#396 문장 보존)
-  - [ ] 스펙 §3.9의 차이 7행이 `magic.md` 또는 `monster-talk.md`에 모두 있다(행마다 옮긴 위치를 로컬 기록에 적는다)
-  - [ ] `git diff --cached --name-only -- packages` → 출력 0줄
-  - [ ] P-F 동결 명령 exit 0, P-V 다섯 명령 exit 0 (문서를 읽는 테스트 포함)
+  - [x] P-B 문서 검사 네 줄이 모두 exit 0
+  - [x] `removed docs/specs/transport-protocol.md | wc -l` → 2 (번호 줄과 맨 앞 단어가 바뀐 직전 행만. 이전 bump 이력 보존)
+  - [x] `grep -nE '29종|지원 8종|48종|미이식 8종' docs/specs/monster-talk.md docs/specs/magic.md docs/specs/items-equipment.md` → 출력 0줄·exit 1
+  - [x] `grep -cF 'RNOTEL' docs/specs/movement-rooms.md` → 1 이상
+  - [x] `removed docs/specs/monster-talk.md docs/specs/items-equipment.md | grep -F '#396'` → 출력 0줄·exit 1 (#396 문장 보존)
+  - [x] 스펙 §3.9의 차이 7행이 `magic.md` 또는 `monster-talk.md`에 모두 있다(행마다 옮긴 위치를 로컬 기록에 적는다)
+  - [x] `git diff --cached --name-only -- packages` → 출력 0줄
+  - [x] P-F 동결 명령 exit 0, P-V 다섯 명령 exit 0 (문서를 읽는 테스트 포함)
+- **Done**: cdb554a9d8534d69f39e03ecd2541945b162b56f
 - **Commit**: `docs(specs): 축지법과 저주해소를 기준 문서에 옮긴다`
 
   ```

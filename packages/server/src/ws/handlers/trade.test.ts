@@ -134,8 +134,11 @@ const REJECT_ROWS: readonly RejectRow[] = [
     message: TRADE_TEXT.notWanted(TRADER_NAME),
   },
   {
-    name: 'T12 자리 임무 보상 // command10.c:758-761',
-    options: { creatures: [trader({ carry: carryFor(QUEST_REWARD) })] },
+    name: 'T12 자리 이미 완료한 임무 보상 // command10.c:758-761',
+    options: {
+      creatures: [trader({ carry: carryFor(QUEST_REWARD) })],
+      character: { completedQuests: [5] },
+    },
     message: TRADE_TEXT.questReward,
   },
 ]
