@@ -144,34 +144,35 @@
   Refs #206
   ```
 
-### [ ] Story 3: 향상 판정·적용 규칙과 서버 핸들러·등록
+### [x] Story 3: 향상 판정·적용 규칙과 서버 핸들러·등록
 - **Type**: tdd
 - **Goal**: 순수 규칙 `judgeStatUpgrade`·`applyStatUpgrade`가 U1~U12 순서·비용·증가량을 원문대로 재현하고, 핸들러가 확정·공지·응답을 내며 라이브 서버에 등록된다(G1·G2·G3 서버, D5·D6·D10·D11·D13·D16).
 - **Tasks**:
-  - [ ] T3.1 — Write the origin-line table tests for judgeStatUpgrade and applyStatUpgrade
+  - [x] T3.1 — Write the origin-line table tests for judgeStatUpgrade and applyStatUpgrade
     - `packages/server/src/progression/statUpgrade.test.ts`: 스펙 §3.10 대조 표 U1~U12 행을 `it.each`로(행 이름에 원본 줄 번호), §3.10 경계 전부(units 경계 1e8+1e6−1·1e8+1e6, 금화 정확히 units·1e6, 유효 최대치 1999·2000·잠력격발 +100, 능력치 44·45·기공집결 +3, 경험치 1e8+2e6). 거부는 `mrand` 호출 0회, U6 굴림 `mrand(0,3)` units회 순서대로, U11 `mrand(0,1)` 1회
     - `packages/server/src/progression/statUpgrade.property.test.ts`: units 1~3000·임의 굴림열 → 증가량 ∈ [3·units−1, 6·units−1], 적용 뒤 경험치 ∈ [1e8, 1e8+1e6), 금화 = 전 − units·1e6, 바뀐 키는 `experience`·`gold`·가산분 하나·현재치 하나뿐(나머지 참조 동일), 입력 불변
-  - [ ] T3.2 — Implement progression/statUpgrade.ts with constants and pure rules
+  - [x] T3.2 — Implement progression/statUpgrade.ts with constants and pure rules
     - 스펙 §3.4. `units = Math.trunc((experience − 1e8) / 1e6)`, U5·U7은 `resolveEffectiveHpMax/MpMax(char, now) >= 2000 && level < 128`, U10은 `effectiveStatsAt(char, now)[index] > 44`, 체력 구입 뒤 현재치 = 새 유효 최대치(D6), U13 미이식(D9). < 170줄
-  - [ ] T3.3 — Write handler tests for rejection, success order, and marking
+  - [x] T3.3 — Write handler tests for rejection, success order, and marking
     - `packages/server/src/ws/handlers/statUpgrade.test.ts`: 거부 → `error{rule_rejected, 원문, correlationId}` 1건, register·마킹·공지·굴림 0회. 라이브 미등록 → `error{internal}`. 성공 → 본인 `[chat:notice{statUpgrade,name}, progress:statUpgraded, character:stats]`, `announce` 1회(본인 id 제외), 등록 전투상태가 있으면 `applyVitals` 입력
     - `packages/server/src/ws/handlers/statUpgrade.property.test.ts`: 거부면 register·마킹 0회, 통과면 각 1회이고 마킹 문서 = register 문서
     - `packages/server/src/ws/handlers/statUpgrade.markOrder.test.ts`(실 `DirtyTracker`): 재조립 → register → `markCharacterDirty` 1회 → 공지
-  - [ ] T3.4 — Implement createStatUpgradeHandler and StatUpgradeHandlerDeps
+  - [x] T3.4 — Implement createStatUpgradeHandler and StatUpgradeHandlerDeps
     - `packages/server/src/ws/handlers/statUpgrade.ts`, 스펙 §3.5 단계 0~6, 확정은 `commitRefreshedCharacter`(동결 파일, 호출만). < 140줄
-  - [ ] T3.5 — Add assembleStatUpgradeDeps and register the handler in the router
+  - [x] T3.5 — Add assembleStatUpgradeDeps and register the handler in the router
     - 새 `packages/server/src/ws/statUpgradeDeps.ts`(`trainDeps` 참조 + `createWorldAnnouncer(castDeps)` + `mrand: defaultCombatRng`, `memoDeps.ts` 선례, < 40줄)
     - `router.ts` import 2줄·선택 묶음 `statUpgrade?` 주석 1 + 1줄·등록 3줄(메모 자리 뒤), `commandRegistryDeps.ts` import 1줄·`statUpgrade:` 1줄
     - 새 `packages/server/src/ws/router.statUpgrade.test.ts`: 묶음이 있을 때만 `progress:statUpgrade` 등록
-  - [ ] T3.6 — Add the live-world integration test over a real socket
+  - [x] T3.6 — Add the live-world integration test over a real socket
     - 새 `packages/server/src/ws/statUpgradeLiveWorld.integration.test.ts`(`classChangeLiveWorld.integration.test.ts` 선례, 하네스 testutil 동결): 스펙 §3.10 ①~④ 순서 그대로 — ① 초인 A(경험치 103,000,000·금화 10,000,000) `strength` → 능력치 +1, 경험치 101,000,000·금화 9,000,000, B 공지 1건 ② `hp` → 잔여 경험치 100,000,000, `hpMax > 800` ③ 연결 종료 뒤 저장 문서 `hpMaxBonus`·`stats`·`experience`·`gold` 확인, 재접속 `hpMax` = 800 + `hpMaxBonus` ④ 무적 B `{}` → "초인만이 가능합니다.". 굴림은 주입하지 않고 굴림 비의존 불변식으로 단언(R1-2)
 - **Completion Criteria**:
-  - [ ] T3.1·T3.3 새 테스트가 구현 전 실패, 후 통과: `pnpm --filter server exec vitest run src/progression/statUpgrade.test.ts src/progression/statUpgrade.property.test.ts src/ws/handlers/statUpgrade.test.ts src/ws/handlers/statUpgrade.property.test.ts src/ws/handlers/statUpgrade.markOrder.test.ts src/ws/router.statUpgrade.test.ts` exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/statUpgradeLiveWorld.integration.test.ts` exit 0
-  - [ ] 대조 표 테스트 행 이름에 U1~U12의 원본 줄 번호(`:951`·`:956`·`:961`·`:968`·`:973`·`:978`·`:993`·`:998`·`:1012`·`:1017`·`:1021`·`:1094`)가 모두 있다: 각 번호마다 `grep -c '<번호>' packages/server/src/progression/statUpgrade.test.ts` ≥ 1
-  - [ ] `pnpm --filter server test` 통과, 새 파일 커버리지 80% 이상, P-T 밖 기존 테스트 수정 0(P-X)
-  - [ ] 줄 수: `router.ts` ≤ B+7, `commandRegistryDeps.ts` ≤ B+2, 새 파일 각 < 400줄(P-L), 두 기존 파일 삭제 0(P-A)
-  - [ ] `liveWorldWiring.ts`·`worldNotice.ts`·`commitRefreshedCharacter.ts`·`train.ts`·`combat/` 포함 P-F 동결 diff 0, P-G 출력 0
+  - [x] T3.1·T3.3 새 테스트가 구현 전 실패, 후 통과: `pnpm --filter server exec vitest run src/progression/statUpgrade.test.ts src/progression/statUpgrade.property.test.ts src/ws/handlers/statUpgrade.test.ts src/ws/handlers/statUpgrade.property.test.ts src/ws/handlers/statUpgrade.markOrder.test.ts src/ws/router.statUpgrade.test.ts` exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/statUpgradeLiveWorld.integration.test.ts` exit 0
+  - [x] 대조 표 테스트 행 이름에 U1~U12의 원본 줄 번호(`:951`·`:956`·`:961`·`:968`·`:973`·`:978`·`:993`·`:998`·`:1012`·`:1017`·`:1021`·`:1094`)가 모두 있다: 각 번호마다 `grep -c '<번호>' packages/server/src/progression/statUpgrade.test.ts` ≥ 1
+  - [x] `pnpm --filter server test` 통과, 새 파일 커버리지 80% 이상, P-T 밖 기존 테스트 수정 0(P-X)
+  - [x] 줄 수: `router.ts` ≤ B+7, `commandRegistryDeps.ts` ≤ B+2, 새 파일 각 < 400줄(P-L), 두 기존 파일 삭제 0(P-A)
+  - [x] `liveWorldWiring.ts`·`worldNotice.ts`·`commitRefreshedCharacter.ts`·`train.ts`·`combat/` 포함 P-F 동결 diff 0, P-G 출력 0
+- **Done**: cbf50d3326280563cbf29b48cd59b9d248b51948
 - **Commit**: `feat(server): 향상 판정·적용 규칙과 핸들러를 더해 라우터에 등록한다`
   ```
   judgeStatUpgrade·applyStatUpgrade가 원본 buy_states의 판정 순서·비용·
