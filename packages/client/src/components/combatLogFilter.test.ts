@@ -137,6 +137,8 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   // 향상(stat-upgrade-purchase) — 본인 성장 결과라 비전투다.
   'progress:statUpgraded': false,
   'finger:result': false,
+  'vote:composing': false,
+  'vote:recorded': false,
   'item:bounced': false,
   'item:consumed': false,
   'item:given': false,
@@ -630,6 +632,13 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
     presence: { kind: 'online' },
     mail: { kind: 'none' },
   },
+  'vote:composing': {
+    type: 'vote:composing',
+    revision: 1,
+    questions: ['1. 첫 문항', '2. 둘째 문항'],
+    alreadyVoted: false,
+  },
+  'vote:recorded': { type: 'vote:recorded' },
   'item:bounced': { type: 'item:bounced', action: 'hold', itemName: '횃불' },
   'item:consumed': { type: 'item:consumed', action: 'drink', itemName: '회복약' },
   'item:given': {

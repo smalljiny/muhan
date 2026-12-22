@@ -33,6 +33,7 @@
 | `moon_set` (기억) — 아홉 동사 밖, #346 | `global.c:436` | `command8.c:1105-1147` | 0 / 1+ (첫 인자만) | 인자 없음은 로컬 거부 "무엇에 이곳의 위치를 기억시키실껀가요? <물건> [#] <이름> 기억", 서수 1~99 밖은 "그런 물건은 없어요.", 그 밖은 `item:remember{target, ordinal?}`(기준은 [`growth-personal-commands.md`](growth-personal-commands.md)) |
 | `memo` (메모) — 아홉 동사 밖, #346 | `global.c:437` | `command12.c:84-149` | 2+ (원문 재해석) | 인자 2개 미만은 로컬 거부 "누구에게 어떤 메모를 남기시려고요?", 이름 금지 문자를 지운 받는 사람이 비면 "그런 사용자는 없습니다.". 그 밖은 원문 줄의 첫 공백 뒤를 채팅 정규화·80바이트 절단해 `memo:write{recipient, text}`(빈 본문도 송신, 기준은 [`growth-personal-commands.md`](growth-personal-commands.md)) |
 | `pfinger` (사용자정보) — 아홉 동사 밖, #347 | `global.c:364` | `command11.c:394-468` | 0 / 1+ (첫 인자만) | 인자 없음도 `finger:lookup{name: ''}`(거부 문구는 서버), 이름 금지 문자를 지운 이름이 비거나 40자를 넘으면 로컬 거부 "그런 사용자는 없습니다.", 그 밖은 `finger:lookup{name}`(기준은 [`user-finger.md`](user-finger.md)) |
+| `vote` (투표) — 아홉 동사 밖, #347 | `global.c:363` | `command11.c:184-388` | 무시 | `vote:open`. 이어지는 바꾸기 확인·문항 선택은 composer `vote` 갈래가 묻는다(기준은 [`vote-ballot.md`](vote-ballot.md)) |
 | `attack` (공격·공·쳐·때려) | `global.c:285-288` | `command5.c:36-87` | 0 | reject `attackMissingTarget` |
 | | | | 1+ (첫 인자만) | 서수 1~99 → `combat:attack{target, ordinal?}`, 밖 → reject `attackNotFound` |
 | `cast` (주문) | `global.c:307` | `magic1.c:23-115` | 0 | reject `castMissingSpell` |
@@ -150,13 +151,12 @@
 
 | 배정 | handler (동사) |
 |---|---|
-| #347 안내·공동체 | `vote`(투표) |
 | #37 E7 — post-office-mail | `postsend`(편지보내기), `postread`(편지받기), `postdelete`(편지삭제) |
 | #37 E7 — family-marriage-follow | `family`·`out_family`·`fm_out`·`family_talk`·`family_who`·`family_member`·`family_news`·`list_family`·`boss_family`(패거리 계열·가입허가), `call_war`(선전포고), `marriage`(결혼), `divorce`(이혼), `invite`(초대), `m_send`(사랑말) |
 | DM·빌더 명령 트랙 | `*`로 시작하는 `dm_*` 계열 전부, `notepad`, `list_act`, `list_enm`, `list_charm` |
 
 목록은 병행 토픽이 병합되면 줄어든다(예: post-office-mail이 `post*` 세 handler를 더한다). 진행 대조는 #206에서 한다.
-#347 가운데 `help`(도움말·?)·`welcome`(환영)은 [`help-welcome.md`](help-welcome.md)가 `info:query` action으로, `pfinger`(사용자정보)는 [`user-finger.md`](user-finger.md)가 `finger:lookup` 명령으로, `talk`(대화)는 [`monster-talk.md`](monster-talk.md)가 `talk:ask` 명령으로 더했고(주문 행동은 후속), `vote`(투표)가 남는다.
+#347 가운데 `help`(도움말·?)·`welcome`(환영)은 [`help-welcome.md`](help-welcome.md)가 `info:query` action으로, `pfinger`(사용자정보)는 [`user-finger.md`](user-finger.md)가 `finger:lookup` 명령으로, `talk`(대화)는 [`monster-talk.md`](monster-talk.md)가 `talk:ask` 명령으로 더했고(주문 행동은 후속), `vote`(투표)는 [`vote-ballot.md`](vote-ballot.md)가 `vote:open`·`vote:cast` 명령으로 더했다.
 
 ## 관련 문서
 

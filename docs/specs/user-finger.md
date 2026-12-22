@@ -169,7 +169,8 @@
 
 - DM 투명 명령, DM 전용 `*사용자정보`(`dm_finger`) — DM·빌더 명령 트랙.
 - 편지 읽음 표시, 투명 노출 정책 변경, link-dead 구분 표시.
-- `투표`(vote)·`대화`(talk) — #347의 남은 갈래.
+- `투표`(vote) — [`vote-ballot.md`](vote-ballot.md)가 다룬다.
+- `대화`(talk) — [`monster-talk.md`](monster-talk.md)가 다룬다.
 
 ## 관련 문서
 

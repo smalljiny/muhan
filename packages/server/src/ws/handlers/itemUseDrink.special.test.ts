@@ -60,18 +60,44 @@ const characterOf = (h: ItemUseHarness) => {
 const statSum = (stats: readonly number[]) => stats.reduce((a, b) => a + b, 0)
 
 describe('item:drink — 특수 물약 공통', () => {
-  it.each([1, 3])(
-    'pdice %i(주안과·노안과)는 효과 없이 소비·통지만 한다(D6 — 나이 필드 없음)',
-    (pdice) => {
-      const { h, events } = drinkSpecial(pdice, { others: [observer()] })
+  it.each<[string, number, number | undefined, number]>([
+    ['주안과 하루 감소(magic1.c:545)', 1, 172_800, 86_400],
+    ['주안과 하루 미만은 0(:543-544)', 1, 86_399, 0],
+    ['주안과 키 없음은 0', 1, undefined, 0],
+    ['노안과 키 없음에서 하루 증가(:552)', 3, undefined, 86_400],
+    ['노안과 기존 누적에 하루 증가(:552)', 3, 100, 86_500],
+    ['노안과 상한 포화(32비트)', 3, 2_147_483_646, 2_147_483_647],
+  ])('%s — pdice %i, 누적 %s초 → %i초, 소비·통지', (_label, pdice, before, after) => {
+    const character = before === undefined ? {} : { playedSeconds: before }
+    const { h, events } = drinkSpecial(pdice, { character, others: [observer()] })
 
-      expect(typesOf(events)).toEqual(['item:consumed', 'inventory:removed'])
-      expect(events[0]).toEqual({ type: 'item:consumed', action: 'drink', itemName: '신비약' })
-      expect(h.marks).toEqual([['objectDeleted', 'sp-1']])
-      const observed = h.sendToCharacter.mock.calls.filter(([, e]) => e.type === 'item:observed')
-      expect(observed).toHaveLength(1)
-    },
-  )
+    expect(characterOf(h).playedSeconds).toBe(after)
+    expect(typesOf(events)).toEqual(['character:stats', 'item:consumed', 'inventory:removed'])
+    expect(events[1]).toEqual({ type: 'item:consumed', action: 'drink', itemName: '신비약' })
+    expect(h.marks).toEqual([
+      ['character', actor.characterId],
+      ['objectDeleted', 'sp-1'],
+    ])
+    const observed = h.sendToCharacter.mock.calls.filter(([, e]) => e.type === 'item:observed')
+    expect(observed).toHaveLength(1)
+  })
+
+  it.each([1, 3])('pdice %i: 확정 시점에 라이브가 없으면 error만 내고 소비하지 않는다', (pdice) => {
+    const h = setupItemUse({ inventory: [special(pdice)], others: [observer()] })
+    // 확정 단계의 재조회만 실패시킨다(pdice 2·4 케이스와 같은 방식).
+    vi.mocked(h.liveRegistry.get).mockRestore()
+    const realGet = h.liveRegistry.get.bind(h.liveRegistry)
+    vi.spyOn(h.liveRegistry, 'get').mockImplementation((id) =>
+      new Error().stack?.includes('commitCharacterDoc') === true ? undefined : realGet(id),
+    )
+
+    const events = eventsOf(h.drink(drinkCommand({ objectId: 'sp-1' }), actor))
+
+    expect(events).toEqual([liveMissingError('d1')])
+    expect(h.marks).toEqual([])
+    const observed = h.sendToCharacter.mock.calls.filter(([, e]) => e.type === 'item:observed')
+    expect(observed).toEqual([])
+  })
 
   it.each([1, 2, 3, 4])(
     'pdice %i는 충전과 무관하게 즉시 파괴한다 — 충전 2여도 inventory:removed(:592-598)',
@@ -88,7 +114,7 @@ describe('item:drink — 특수 물약 공통', () => {
   it('특수 분기는 6~17단계를 타지 않는다 — 주문·충전 없음, 은신 중이어도 은신을 풀지 않는다', () => {
     const { h, events } = drinkSpecial(1, { character: { hidden: { until: 10_000 } } })
 
-    expect(typesOf(events)).toEqual(['item:consumed', 'inventory:removed'])
+    expect(typesOf(events)).toEqual(['character:stats', 'item:consumed', 'inventory:removed'])
     expect(h.releaseStealth).not.toHaveBeenCalled()
     expect(h.rngSpy).not.toHaveBeenCalled()
   })

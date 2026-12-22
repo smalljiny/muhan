@@ -7,7 +7,7 @@
       "ignoreDependencies": ["prettier"]
     },
     "packages/server": {
-      "entry": ["src/index.ts"],
+      "entry": ["src/index.ts", "src/ops/*Main.ts"],
       "project": ["src/**/*.ts"]
     },
     "packages/client": {

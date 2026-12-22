@@ -601,6 +601,7 @@ describe('createMarkCharacterDirty', () => {
         'noBroadcast',
         'noCheer',
         'noTells',
+        'playedSeconds',
         'race',
         'realm',
         'schemaVersion',

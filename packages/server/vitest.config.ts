@@ -21,6 +21,7 @@ export default defineConfig({
       // 연결 코드로 취급해 제외한다(seam은 통합 테스트가 FAKE verifier로 관통 검증).
       exclude: [
         'src/index.ts',
+        'src/ops/voteAgendaMain.ts',
         'src/auth/firebaseVerifier.ts',
         '**/*.test.ts',
         'src/**/*.testutil.ts',

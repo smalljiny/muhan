@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 72`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 73`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(71 → 72, 프로토콜 v72)는 #37 추종·그룹의 명령 `group:follow`·`group:lose`·`group:list`·`group:say`와 이벤트 `group:followed`·`group:lost`·`group:members`·`group:said`·`group:notice` 신설이다(`protocol/groupCommands.ts`·`protocol/groupEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(71) + 1이며 상세는 [`follow-group.md`](follow-group.md)가 소유한다.
+- 직전 bump(72 → 73, 프로토콜 v73)는 #347 `투표`의 명령 `vote:open`·`vote:cast`와 이벤트 `vote:composing`·`vote:recorded` 신설이다(`protocol/voteCommands.ts`·`protocol/voteEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(72) + 1이며 상세는 [`vote-ballot.md`](vote-ballot.md)가 소유한다.
+- 그 전 bump(71 → 72, 프로토콜 v72)는 #37 추종·그룹의 명령 `group:follow`·`group:lose`·`group:list`·`group:say`와 이벤트 `group:followed`·`group:lost`·`group:members`·`group:said`·`group:notice` 신설이다(`protocol/groupCommands.ts`·`protocol/groupEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(71) + 1이며 상세는 [`follow-group.md`](follow-group.md)가 소유한다.
 - 그 전 bump(70 → 71, 프로토콜 v71)는 #347 `대화`의 명령 `talk:ask`와 이벤트 `talk:replied`·`talk:observed` 신설이다(`protocol/talkCommands.ts`·`protocol/talkEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(70) + 1이며 상세는 [`monster-talk.md`](monster-talk.md)가 소유한다.
 - 그 전 bump(69 → 70, 프로토콜 v70)는 #343 `교환`의 명령 `item:trade`와 이벤트 `item:traded`·`item:tradeObserved` 신설이다(`protocol/tradeCommands.ts`·`protocol/tradeEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(69) + 1이며 상세는 [`item-trade.md`](item-trade.md)가 소유한다.
 - 그 전 bump(68 → 69, 프로토콜 v69)는 #347 `사용자정보`의 명령 `finger:lookup`과 이벤트 `finger:result` 신설이다(`protocol/fingerCommands.ts`·`protocol/fingerEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(68) + 1이며 상세는 [`user-finger.md`](user-finger.md)가 소유한다.
@@ -898,6 +899,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 69→70: #343 `item:trade` 명령, `item:traded`·`item:tradeObserved` 이벤트 신설(`tradeCommands.ts`·`tradeEvents.ts`)
   - 70→71: #347 `talk:ask` 명령, `talk:replied`·`talk:observed` 이벤트 신설(`talkCommands.ts`·`talkEvents.ts`)
   - 71→72: #37 `group:*` 명령 넷, 이벤트 다섯 신설(`groupCommands.ts`·`groupEvents.ts`)
+  - 72→73: #347 `vote:open`·`vote:cast` 명령, `vote:composing`·`vote:recorded` 이벤트 신설(`voteCommands.ts`·`voteEvents.ts`)
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.

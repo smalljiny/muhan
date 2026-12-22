@@ -53,6 +53,7 @@ const MULTILINE_EVENT_TYPES: ReadonlySet<ServerEvent['type']> = new Set([
   // 가려진 방(obscured)의 실명·어둠 두 줄(describeEvent).
   'world:room',
   'finger:result',
+  'vote:composing',
   'group:members',
   // 대장을 바꾼 두 줄(describeGroupEvent).
   'group:followed',

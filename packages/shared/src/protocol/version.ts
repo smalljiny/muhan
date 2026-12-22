@@ -105,5 +105,8 @@
  * 72 — follow-group-commands: 추종·그룹 명령 group:follow·group:lose·group:list·group:say와 이벤트 group:followed·
  * group:lost·group:members·group:said·group:notice. 판별 union variant 아홉 추가로 구버전이 거부한다. 병합 직전
  * develop 값(71) + 1이며, 앞서면 develop + 1로 다시 매긴다(D13).
+ *
+ * 73 — vote-booth-ballot: 투표 명령 vote:open·vote:cast와 이벤트 vote:composing·vote:recorded. 판별 union variant 넷
+ * 추가로 구버전이 거부한다. 병합 직전 develop 값(72) + 1이며, 앞서면 develop + 1로 다시 매긴다(D18).
  */
-export const PROTOCOL_VERSION = 72
+export const PROTOCOL_VERSION = 73

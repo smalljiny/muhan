@@ -77,6 +77,9 @@ export const RNOPOT = 31
  */
 export const RPMEXT = 32
 
+/** 투표소 방 — RELECT bit 34(mtype.h:335). 투표 명령의 진입 게이트(command11.c:202-205). 기준 월드에서 방 1999 하나다. */
+export const RELECT = 34
+
 /** 대장간 방 — RFORGE bit 35(mtype.h:336 "무기 제련소"). 제련·무기만들기의 진입 게이트(command7.c:683·887). */
 export const RFORGE = 35
 

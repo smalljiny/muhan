@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { SPELL_CATALOG } from '../magic/catalog.js'
 import { aliasEntrySchema, ALIAS_MAX_COUNT } from '../protocol/aliasCommands.js'
 import { storedDescriptionSchema, storedTitleSchema } from '../protocol/titleDescriptionCommands.js'
+import { PLAYED_SECONDS_MAX } from '../progression/playTime.js'
 
 /**
  * buffs 엔트리 하나의 형태 — 주문번호별 만료 타이머. until은 statusEffects와 동일한 절대-틱
@@ -222,6 +223,9 @@ export const characterSchema = z.strictObject({
   // 마지막 접속 벽시계(선택, epoch ms) — 원본 사용자정보가 읽은 플레이어 파일 st_ctime(마지막 save_ply 시각) 대응.
   // 스냅샷마다 찍는다(lastSeenTick과 같은 소유 규칙). 키 부재 = 기록 없음. backfill·스키마 버전 변경 없음.
   lastSeenAtMs: z.int().min(0).optional(),
+  // 누적 접속 시간(선택, 초) — 오라클 lasttime[LT_HOURS].interval. 접속 중 벽시계 초를 20초마다 더하고 세션 종료에서
+  // 정산한다. 나이 = 18 + floor(값/86400). 키 부재 = 0. backfill·스키마 버전 변경 없음.
+  playedSeconds: z.int().min(0).max(PLAYED_SECONDS_MAX).optional(),
 })
 
 export type Character = z.infer<typeof characterSchema>

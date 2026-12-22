@@ -45,6 +45,7 @@ import { assembleStealth, assembleCombatCommands } from './combatCommandDeps.js'
 import type { GetHandlerDeps } from './handlers/get.js'
 import { assembleItemCommandDeps, type ItemCommandDeps } from './itemCommandDeps.js'
 import { systemWallClockMs } from './infoDeps.js'
+import { createPlayTimeLedger } from './playTimeWiring.js'
 import type { InventoryHandlerDeps } from './handlers/inventory.js'
 import type { LiveWorldBinding } from './liveWorldBinding.js'
 import type { SessionLifecyclePort } from './sessionLifecyclePort.js'
@@ -158,6 +159,8 @@ export interface LiveWorldWiring {
   readonly memoStore?: LiveWorldWiringBundle['memoStore']
   /** 사용자정보 저장소(`fingerStore`) — 묶음 값 그대로(없으면 사용자정보 명령 미등록). */
   readonly fingerStore?: LiveWorldWiringBundle['fingerStore']
+  /** 투표 저장소(`voteStore`) — 묶음 값 그대로(없으면 투표 명령 미등록). */
+  readonly voteStore?: LiveWorldWiringBundle['voteStore']
   /**
    * combat:upDmg 연결용 잠력격발 의존(#249). 굴림 seam만 새로 1회 만들고, 만료 정리 루틴은 아래 `upDmgExpiry`와
    * **같은 참조**(D21), 나머지(레지스트리·마킹·by-character 방 리졸버·이름 리졸버·방 송신기·시계·logger)는 기존
@@ -381,6 +384,14 @@ export function createLiveWorldWiring(
     now: bundle.now,
   }
 
+  // 누적 접속 시간 원장 — **1회** 생성해 슬롯 처리기와 세션 종료 정산이 공유한다(#3, 갈리면 남은 초가 빠진다).
+  const playTime = createPlayTimeLedger({
+    liveRegistry: bundle.liveRegistry,
+    combatRegistry,
+    markCharacterDirty,
+    wallNowMs: bundle.wallNowMs ?? systemWallClockMs,
+    logger: bundle.logger,
+  })
   // 세션 종료 수명 어댑터 — release는 진입 코어의 것을 그대로 주입해 같은 레지스트리/방을 정리한다(#3).
   // combatRegistry도 같은 인스턴스를 주어 종료 시 전투로 깎인 hp·mp가 캐릭터 문서로 되쓰인다.
   const lifecyclePort = createLiveSessionLifecycleAdapter({
@@ -388,6 +399,7 @@ export function createLiveWorldWiring(
     release: (characterId) => entry.release(characterId),
     markCharacterDirty,
     combatRegistry,
+    settlePlayTime: playTime.settle,
   })
 
   // 연마 의존 — 신규 원재료 없이 기존 seam의 조합이다(레지스트리·by-character 방 리졸버·스냅샷 헬퍼·묶음 시계).
@@ -537,6 +549,8 @@ export function createLiveWorldWiring(
     resolveRoomById,
     revival: { ...roomViewSources, presence },
   })
+  // 접속 시간 누적 처리기 — 위 수명 어댑터와 같은 원장이다.
+  bundle.bindPlayTime?.(() => playTime.tick())
 
   return {
     liveWorldBinding,
@@ -555,6 +569,7 @@ export function createLiveWorldWiring(
     boardStore: bundle.boardStore,
     memoStore: bundle.memoStore,
     fingerStore: bundle.fingerStore,
+    voteStore: bundle.voteStore,
     upDmgDeps,
     optionsDeps,
     getDeps: itemDeps,

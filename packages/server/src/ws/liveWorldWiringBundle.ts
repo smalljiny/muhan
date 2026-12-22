@@ -14,6 +14,8 @@ import type { MailStore } from '../mail/mailStore.js'
 import type { BoardStore } from '../board/boardStore.js'
 import type { MemoStore } from '../memo/memoStore.js'
 import type { FingerStore } from '../finger/fingerStore.js'
+import type { VoteStore } from '../repo/voteRepository.js'
+import type { PlayTimeHandler } from '../world/playTimeBinding.js'
 
 /**
  * 라이브 월드 부트 원재료 계약 — index.ts boot가 조립하는 `LiveWorldWiringBundle`과 그 logger seam.
@@ -102,6 +104,8 @@ export interface LiveWorldWiringBundle {
   readonly memoStore?: MemoStore
   /** 사용자정보 저장소 — 캐릭터 프로필·최근 편지 시각 조회 묶음(user-finger-lookup D6). 없으면 명령 미등록. */
   readonly fingerStore?: FingerStore
+  /** 투표 저장소 — 안건 읽기와 투표 읽기·쓰기(vote-booth-ballot §3.3). 없으면 투표 명령 미등록. */
+  readonly voteStore?: VoteStore
   /** 변경 엔티티 side registry 기록 — 이동 write-behind·종료 정리가 소비한다(실 flush는 저장 스케줄러). */
   readonly markDirty: (collection: string, id: string, snapshot: unknown) => void
   /**
@@ -183,4 +187,8 @@ export interface LiveWorldWiringBundle {
    * 플레이어 화면이 다음 이동 전까지 갱신되지 않는다).
    */
   readonly bindRoomChanged?: (handler: OnRoomChanged) => void
+  /** 누적 접속 시간 지연 바인딩 슬롯의 `bind`(선택) — 계약은 `world/playTimeBinding.ts`. 없으면 누적·정산이 없다. */
+  readonly bindPlayTime?: (handler: PlayTimeHandler) => void
+  /** 누적 접속 시간 벽시계(epoch ms, 테스트 seam). 기본은 `systemWallClockMs`다. */
+  readonly wallNowMs?: () => number
 }

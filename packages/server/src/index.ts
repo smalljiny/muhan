@@ -16,6 +16,7 @@ import { MemoRepository } from './repo/memoRepository.js'
 import { createMailStore } from './mail/mailStore.js'
 import { createMemoStore } from './memo/memoStore.js'
 import { createFingerStore } from './finger/fingerStore.js'
+import { VoteRepository } from './repo/voteRepository.js'
 import { SaveEngine } from './save/saveEngine.js'
 import type { SaveLogger } from './save/logger.js'
 import { loadObjectTemplates } from './items/objectTemplate.js'
@@ -31,6 +32,7 @@ import { defaultCombatRng } from './combat/dice.js'
 import { createCombatTickBinding } from './world/combatTickBinding.js'
 import { createHealthPulseBinding } from './world/healthPulseBinding.js'
 import { createUpDmgExpiryBinding } from './world/upDmgExpiryBinding.js'
+import { createPlayTimeBinding } from './world/playTimeBinding.js'
 import { createCreatureRemovedBinding } from './world/creatureRemovedBinding.js'
 import { createRoomChangedBinding } from './world/roomChangedBinding.js'
 import { createLiveCharacterRegistry } from './world/liveCharacterRegistry.js'
@@ -67,9 +69,11 @@ async function boot(): Promise<void> {
   const mails = new MailRepository(conn.db)
   const boards = new BoardRepository(conn.db)
   const memos = new MemoRepository(conn.db)
+  const votes = new VoteRepository(conn.db)
   await Promise.all([objects.init(), characters.init(), accounts.init(), bank.init(), mails.init()])
   await boards.init()
   await memos.init()
+  await votes.init()
 
   // 기준 방 번들을 인메모리 그래프로 로드한다(부팅 스코프에 보관). 템플릿·리스폰은 E4 범위.
   // 부활 방(1008)이 없으면 throw해 boot().catch fail-fast로 부팅을 중단한다(D9).
@@ -130,6 +134,9 @@ async function boot(): Promise<void> {
   // `bind`는 라이브 월드 묶음에 싣는다. `world:room` 재전송 핸들러는 createLiveWorldWiring이 공유 방 송신기로 꽂는다
   // (바인딩 전 구간은 세션이 없어 받을 점유자가 없다 — roomChangedBinding.ts 헤더).
   const roomChangedBinding = createRoomChangedBinding()
+  // 누적 접속 시간 지연 바인딩 슬롯 — **1회** 만든다. `slot`은 아래 슬롯 등록부에서 맨 뒤에, `bind`는 라이브 월드
+  // 묶음에 싣는다(바인딩 전 구간은 세션이 없어 no-op이 안전하다 — playTimeBinding.ts 헤더).
+  const playTimeBinding = createPlayTimeBinding()
   // 월드 확률 seam — mrand 하나(`defaultCombatRng`, Math.random 균등 정수)로 **1회** 만든다. 같은 creatureRng
   // 인스턴스를 worldRuntime(perm·random 스폰 금화)과 라이브 월드 묶음(MSUMMO 소환 금화)에 함께 싣는다.
   // 소지품 굴림기도 같은 mrand와 기준 object 템플릿으로 **1회** 만들어, 같은 인스턴스를 worldRuntime(perm·
@@ -193,12 +200,15 @@ async function boot(): Promise<void> {
     bindCreatureRemoved: (handler) => creatureRemovedBinding.bind(handler),
     // 위 슬롯의 bind — wiring이 presence 방송기·라운드 통지기와 같은 방 송신기로 조립한 방 뷰 재전송 핸들러를 1회 꽂는다.
     bindRoomChanged: (handler) => roomChangedBinding.bind(handler),
+    // 위 슬롯의 bind — wiring이 세션 종료 정산과 같은 원장으로 조립한 접속 시간 누적 처리기를 1회 꽂는다.
+    bindPlayTime: (handler) => playTimeBinding.bind(handler),
     // 우편 저장소 — 편지 컬렉션과 받는 사람 이름 조회(캐릭터 저장소)를 한 묶음으로 싣는다(post-office-mail D8).
     mailStore: createMailStore(mails, characters),
     // 게시판 저장소 — 게시물 컬렉션과 번호 카운터를 그대로 싣는다(room-bulletin-boards D11).
     boardStore: boards,
     memoStore: createMemoStore(memos, characters),
     fingerStore: createFingerStore(characters, mails),
+    voteStore: votes,
     logger: {
       warn: (context, message) => app.log.warn(context, message),
       error: (context, message) => app.log.error(context, message),
@@ -249,6 +259,7 @@ async function boot(): Promise<void> {
     upDmgExpiry: upDmgExpiryBinding.slot,
     runtime: worldRuntime.slots,
     healthPulse: healthPulseBinding.slot,
+    playTime: playTimeBinding.slot,
   })
   worldClock.start()
 

@@ -1,0 +1,214 @@
+# 투표 — 투표소의 안건 투표 (vote-ballot)
+
+입력란 `투표`를 원본 `vote`·`vote_cmnd`(`legacy/muhan/src/command11.c:184-388`)의 판정 순서·문구대로 처리하는 기준 문서(#347 일부). 투표소에서 21세 이상인 캐릭터가 운영자가 올린 안건의 문항마다 a~g 중 하나를 고르고, 그 선택을 캐릭터마다 한 건씩 저장한다. 안건 등록·마감·집계는 게임 밖 운영 명령 `ops:vote`가 한다.
+
+## 개요
+
+1. `투표` → `vote:open`. 서버가 나이·투표소·안건을 판정하고 모든 문항을 `vote:composing`으로 보낸다.
+2. 입력란의 composer `vote` 갈래가 문항마다 한 줄씩 받는다. 서버는 대화 상태를 갖지 않는다.
+3. 마지막 문항 뒤 `vote:cast` 하나로 확정한다. 서버가 다시 판정하고 저장한 뒤 `vote:recorded`를 보낸다.
+
+나이는 누적 접속 시간에서 얻는다([`play-time-age.md`](play-time-age.md)).
+
+### 모듈
+
+| 파일 | 패키지 | 역할 |
+|---|---|---|
+| `protocol/voteCommands.ts`·`protocol/voteEvents.ts` | shared | 문구 표 `VOTE_TEXT`, 한도 상수, 명령·이벤트 스키마 |
+| `repo/voteRepository.ts` | server | 안건·투표 저장소 `VoteRepository`, 게임 서버가 쓰는 면 `VoteStore` |
+| `vote/voteRules.ts` | server | 순수 판정 `judgeVoteGate`·`judgeAgenda`·`judgeCast` |
+| `vote/voteService.ts` | server | 흐름 `openVote`·`castVote` — 결과를 돌려주기만 하고 송신은 핸들러가 한다 |
+| `ws/handlers/vote.ts`·`ws/voteDeps.ts` | server | 핸들러, deps·전용 레인 조립 `assembleVoteDeps` |
+| `vote/agendaText.ts` | server | 안건 파일 해석 `parseAgendaText` |
+| `ops/voteAgendaCli.ts`·`ops/voteAgendaMain.ts`·`ops/opsEnv.ts` | server | 운영 명령 본체, 진입점, 운영용 env |
+| `commandLine/interpretVoteCommand.ts` | client | 입력란 해석 |
+| `commandLine/composerVote.ts` | client | composer `vote` 갈래 |
+| `components/describeVoteEvent.ts` | client | 이벤트 로그 문구 |
+
+## 원본 판정 표
+
+줄 번호는 `command11.c`를 `iconv -f euc-kr -t utf-8 -c`로 읽은 실제 줄이다. 판정은 위에서 아래 순서다.
+
+| # | 원본 | 판정·동작 | 원문 | 이식 |
+|---|---|---|---|---|
+| V1 | :197-201 | 나이 21 미만이고 직업이 무적(9) 미만 | "당신은 투표할 나이가 아닙니다." | 그대로 |
+| V2 | :202-205 | 방에 `RELECT`(34) 없음 | "투표소가 아닙니다." | 그대로. 무적 이상도 본다 |
+| V3 | :207-212 | 안건 파일 `ISSUE` 없음 | "투표할 안건이 없네요." | 안건 문서 없음 |
+| V4 | :214-218 | 안건 파일이 비었음 | "현재 투표할 안건이 없습니다." | 안건 마감(`open: false`) |
+| V5 | :221-223 | 첫 줄에서 문항 수와 둘째 낱말을 읽음 | — | 운영 해석기 |
+| V6 | :224-241 | 직업 제한(주석 처리된 코드) | — | 하지 않음 |
+| V7 | :242 | 문항 수 `MIN(79, number)` | — | 그대로 |
+| C0a | :266-287 | 투표한 적 없음 → 1번 문항 | "당신의 선택은? : " | 그대로 |
+| C0b | :288-296 | 이미 투표함 | "당신은 이미 투표를 했습니다." "당신의 선택을 바꾸시겠습니까? (y/n): " | 그대로 |
+| C1a | :297-317 | `y`·`Y` → 기존 투표를 지우고 1번 문항 | — | 지우지 않음(D15) |
+| C1b | :318-323 | 그 밖 | "중단합니다." | 그대로 |
+| C2a | :326-331 | 첫 글자가 a~g 아님 | "잘못된 선택입니다. 중단합니다." | 그대로 |
+| C2b·C2c | :332-370 | 대문자로 모으고 다음 문항 | — | 그대로 |
+| C3 | :374-387 | 선택 문자열을 저장 | "투표를 하였습니다." | 그대로 |
+
+기준 월드에서 `RELECT` 방은 1999 `투표소` 하나다. 방을 찾지 못하면 투표소가 아니다.
+
+## 저장
+
+| 컬렉션 | 문서 | 인덱스 |
+|---|---|---|
+| `voteAgendas` | `{_id: 'current', schemaVersion: 1, revision, open, questions, updatedAt}` — 0건 또는 1건. `questions`는 1~79개, 각 1~500자 | 없음 |
+| `voteBallots` | `{_id: <characterId>, schemaVersion: 1, revision, choices, castAt}` — 캐릭터마다 0건 또는 1건. `choices`는 `/^[A-G]{1,79}$/`이고 글자 하나가 문항 하나다 | `{revision: 1}` |
+
+- 쓰기는 SaveEngine 밖 즉시 쓰기다. 투표는 캐릭터 문서를 바꾸지 않으므로 마킹이 없다.
+- 읽기·쓰기 모두 서버 전용 strict 스키마로 검증하고, 필터에는 검증한 값만 넣는다. 와이어 스키마를 재사용하지 않는다.
+- 서버는 안건을 캐시하지 않는다. 운영 명령의 변경이 다음 `투표`에 바로 보인다.
+- **revision**: 교체할 때마다 1 오르고, 교체는 다른 revision의 투표를 지운다. 두 쓰기는 트랜잭션이 아니지만 "이미 투표"와 집계가 현재 revision만 세므로 남은 옛 투표는 결과를 바꾸지 않는다.
+- 안건이 없던 상태에서 등록하면 남아 있던 투표를 모두 지운 뒤 revision 1로 시작한다.
+- 삭제된 캐릭터의 투표는 지우지 않고 집계에 넣는다. 원본도 `vote/` 파일이 남았다.
+
+## 서버 흐름
+
+두 명령은 같은 앞단을 거친다.
+
+1. **동기**: 라이브 없음 → `error{internal}`. V1 → V2 거부. 통과하면 캐릭터별 투표 레인(진행 1 + 대기 4)에 넣고, 가득 차면 `busy` 거부.
+2. **레인 차례**: 라이브가 없으면(세션 종료) 아무것도 보내지 않는다. 안건을 읽어 V3 → V4를 판정한다.
+
+이어지는 일은 명령마다 다르다.
+
+| 명령 | 이어지는 단계 |
+|---|---|
+| `vote:open` | 투표를 읽어 revision이 같으면 `alreadyVoted: true`로 `vote:composing`을 보낸다 |
+| `vote:cast` | revision이나 선택 길이가 안건과 다르면 "투표 안건이 바뀌었습니다. 다시 투표하세요."로 거부한다. 같으면 투표 문서를 통째로 덮어쓰고 `vote:recorded`를 보낸다 |
+
+나이·투표소는 레인에 넣기 전에만 본다. 확정도 이 앞단을 다시 거치므로 문항을 받은 뒤 투표소를 떠나면 거부된다.
+
+저장소 오류는 error 로그와 `error{internal}`로 답한다. 로그에는 `characterId`·`type`만 싣고 투표 내용은 싣지 않는다. 거부는 명령 `id`를 반향하고 두 이벤트에는 `correlationId`가 없다. 라이브 월드 묶음의 `voteStore?`가 없으면 명령을 등록하지 않아 `unknown_type`이다.
+
+## 와이어
+
+| 종류 | 이름 | 필드 |
+|---|---|---|
+| 명령 | `vote:open` | `id?` |
+| 명령 | `vote:cast` | `revision`(1 이상), `choices`(`/^[A-G]{1,79}$/`), `id?` |
+| 이벤트 | `vote:composing` | `revision`, `questions`(1~79개, 각 1~500자, 길이만 검증), `alreadyVoted` |
+| 이벤트 | `vote:recorded` | 없음 |
+
+`VOTE_TEXT`에는 원문 문구와 포트 문구 셋(`agendaChanged`, `busy` "투표를 처리하고 있습니다. 잠시 후 다시 하세요.", `internal` "투표를 처리할 수 없습니다")이 있다. 두 프롬프트는 원문의 끝 공백까지 갖는다. 프로토콜 번호는 [`transport-protocol.md`](transport-protocol.md)가 소유한다.
+
+## 입력란·composer·표시
+
+`투표`는 인자를 모두 버리고 `vote:open`을 보낸다. 로컬 거부가 없다.
+
+| 단계 | 입력 줄 | 결과 |
+|---|---|---|
+| 바꾸기 확인(`alreadyVoted: true`에서 시작) | 첫 글자 `y`·`Y` | 1번 문항으로. 기존 투표는 그대로 |
+| | 그 밖(빈 줄·앞 공백 포함) | "중단합니다."로 끝남 |
+| 문항 선택(`alreadyVoted: false`에서 시작) | 첫 글자가 a~g(대소문자 무관) | 대문자로 모으고 다음 문항으로. 마지막이면 `vote:cast` 송신 |
+| | 그 밖(빈 줄·앞 공백·전각 포함) | "잘못된 선택입니다. 중단합니다."로 끝남 |
+
+- 자리표시는 원문 프롬프트이고, 힌트는 지금 묻는 문항이다. 중단 문구는 배너로 나온다.
+- 이벤트 로그에는 `vote:composing`이 1번 문항 또는 "당신은 이미 투표를 했습니다."로, `vote:recorded`가 "투표를 하였습니다."로 나온다.
+- 이벤트는 비전투 로그이고, 본인 명령의 성공 결과라 일시 오류를 해제한다.
+- 연결·세션이 바뀔 때의 초기화 같은 공통 규칙은 [`mail.md`](mail.md) §composer 계약을 따른다.
+
+## 운영 명령 — `ops:vote`
+
+개발은 `pnpm --filter server ops:vote <하위 명령>`, 운영은 `node --env-file=<env 파일> packages/server/dist/ops/voteAgendaMain.js <하위 명령>`이다. env는 `MONGODB_URI`·`MONGODB_DB_NAME`만 읽는다. 서버가 떠 있는 동안 실행해도 된다.
+
+| 하위 명령 | 동작 | 종료 코드 |
+|---|---|---|
+| `set <파일> --yes` | 안건을 등록·교체하고 진행 상태로 둔다. 이전 투표를 지운다 | 0 |
+| `show` | 현재 안건을 찍는다. 없으면 `안건 없음` | 0 |
+| `close`·`open` | 마감·재개. 투표는 그대로 둔다 | 0, 안건이 없으면 1 |
+| `tally` | 현재 revision의 투표를 문항별 A~G로 센다 | 0, 안건이 없으면 1 |
+| `remove --yes` | 안건과 모든 투표를 지운다 | 0 |
+| `set <파일>`·`remove`(`--yes` 없음) | 지워질 투표 수를 보여 주고 쓰지 않는다 | 1 |
+| 그 밖(남는 인자 포함) | 사용법 | 1 |
+
+- 연결하면 하위 명령보다 먼저 stderr에 `대상 DB: <이름> (<호스트>)`를 찍는다. 자격 증명은 찍지 않는다.
+- env가 잘못되면 필드 이름만, DB 오류면 접속 문자열을 가린 메시지를 stderr에 찍고 2로 끝난다.
+- `tally`는 선택 길이가 문항 수와 다른 투표를 세지 않고 건수만 따로 찍는다.
+- 원본처럼 운영자는 DB에서 개인의 선택을 볼 수 있다. `tally`는 개수만 찍는다.
+
+### 안건 파일
+
+원본 `ISSUE` 형식의 UTF-8 텍스트다. 첫 줄이 문항 수, 둘째 줄부터 한 줄에 문항 하나이고 선택지는 문항 줄 안에 적는다.
+
+```
+2
+새 사냥터를 열까요? a) 연다 b) 미룬다
+다음 행사는? a) 무술대회 b) 보물찾기 c) 없음
+```
+
+| 입력 | 결과 |
+|---|---|
+| 첫 줄이 숫자로 시작하지 않음, 0 이하, 문항 없음 | 오류 |
+| 쓰는 문항이 비었거나 500자 초과, 제어 문자(탭 제외) 포함 | 오류 |
+| UTF-8이 아님 | 읽기 오류 |
+| 첫 줄의 둘째 낱말(직업 이름) | 무시 + 경고 |
+| 문항 수가 79 초과 | 79문항까지 + 경고 |
+| 줄이 문항 수보다 적음 / 많음 | 적은 쪽에 맞춤 + 경고 |
+
+파일 끝의 빈 줄은 버리고, 문항 앞뒤 공백은 보존한다.
+
+### 운영 명령을 더할 때
+
+`packages/server/src/ops/`에 로직 `<이름>Cli.ts`와 연결만 하는 진입점 `<이름>Main.ts`를 두고, `package.json`에 `ops:<도메인>`을 더한다. env는 `opsEnv.ts`를 쓴다. 진입점은 커버리지에서 빼고 `knip.json`의 `src/ops/*Main.ts`가 entry로 잡는다.
+
+## 원본과의 알려진 차이
+
+- `y` 뒤 중단해도 기존 투표가 남는다. 원본은 `y`에서 바로 지웠다.
+- 문항을 받은 사이 안건이 바뀌면 확정을 거부한다.
+- 2번부터의 문항은 스크롤이 아니라 입력란 힌트에만 보인다. 힌트는 연속 공백을 접는다.
+- 원본 파일 입출력의 결함(머리 줄을 문항으로 찍기, 줄바꿈 없는 마지막 문항 누락, 문항 수 0 이하에서 한 문항 저장, 자르지 않는 덮어쓰기)은 재현하지 않는다.
+- 투표는 계정이 아니라 캐릭터마다 한 건이다. 원본도 같다.
+
+## 제약
+
+- `remove` 뒤 `set`은 revision을 1부터 다시 센다. 삭제 전 revision 1의 문항을 열어 둔 사람이 확정하고 문항 수까지 같으면 새 안건의 투표로 저장될 수 있다. `remove` 대신 `set`으로 교체하면 피한다.
+- 등록을 동시에 두 번 실행하면 같은 revision이 나올 수 있다. 운영자는 한 번에 하나만 실행한다.
+
+## 결정
+
+| 결정 | 근거 |
+|---|---|
+| D2 원본 판정·문구를 순서대로 옮기고 파일 형식 결함은 재현하지 않는다 | #347 완료 기준. 결함은 문서 저장에서 생기지 않는다 |
+| D7 무적 이상은 나이를 보지 않고, 투표소는 모든 직업이 본다 | 원본 :198·:202 |
+| D8 안건은 고정 `_id` 문서 하나다 | 원본 `ISSUE` 파일 하나에 대응한다. 500자는 원본 줄 버퍼 1024바이트에 맞춘 값이다 |
+| D9 투표는 `_id`가 캐릭터 id인 문서 하나이고 즉시 쓴다 | 원본 `vote/<이름>_v`에 대응한다. "이미 투표" 조회가 `_id` 한 번이고 이름 재사용과 무관하다. 캐릭터 문서와 묶을 원자성이 없다 |
+| D10 안건 교체는 revision을 올리고 옛 투표를 지우며, 다른 revision의 확정은 거부한다 | 다른 안건의 선택을 받으면 문항과 선택의 대응이 깨진다 |
+| D11 안건 없음과 마감을 나눈다 | 마감은 투표를 보존해 집계할 수 있다 |
+| D12 운영은 게임 밖 명령으로 하고, 지우는 명령은 `--yes`가 없으면 미리 보기만 한다 | 원본에도 게임 안 명령이 없다. 서버 패키지 안에 두어 저장소·스키마를 그대로 쓴다 |
+| D13 안건 입력은 원본 `ISSUE` 형식이다 | 원본 운영 절차를 그대로 쓰고, 조용히 이상하게 동작하던 입력은 오류·경고로 바꾼다 |
+| D14 여러 단계 입력은 composer가 맡고 서버는 확정 하나만 받는다 | 우편·대장간 선례. 끊겨도 반쪽 투표가 없다 |
+| D15 `y`만으로 기존 투표를 지우지 않는다 | 잘못 누르거나 끊기면 투표가 조용히 사라진다 |
+| D16 확정 때 나이·투표소·안건을 다시 본다 | 원본은 입력 중 이동할 수 없었지만 포트는 버튼으로 움직일 수 있다 |
+| D17 열기와 확정이 투표 전용 레인 하나를 나눠 쓴다 | 한 캐릭터의 순서를 지키고 연타가 DB 조회를 쌓지 않는다 |
+| D20 1번 문항은 로그, 나머지는 힌트로 보인다 | composer 결과에 로그 줄이 없고, 갈래 공통 구조를 넓히지 않는다 |
+| D22 직업 제한을 옮기지 않는다 | 원본에서 실행되지 않는 코드다 |
+| D26 삭제된 캐릭터의 투표를 집계에 넣는다 | 원본과 같다 |
+
+## 테스트 위치
+
+| 파일 | 고정하는 것 |
+|---|---|
+| `packages/shared/src/protocol/voteCommands.test.ts`·`voteEvents.test.ts` | 스키마 경계, 원문 문구 |
+| `packages/server/src/vote/voteRules.test.ts` | 원본 조건식 대조 |
+| `packages/server/src/ws/handlers/vote.test.ts`·`vote.lane.test.ts`·`ws/router.vote.test.ts` | 판정 갈래, 레인 포화·저장소 오류·라이브 없음, 묶음이 있을 때만 등록 |
+| `packages/server/src/repo/voteRepository.test.ts` | 실 Mongo: 교체·마감·삭제·덮어쓰기·경계 스키마 |
+| `packages/server/src/vote/agendaText.test.ts`·`.property.test.ts` | 안건 파일 표, 왕복, 던지지 않음 |
+| `packages/server/src/ops/voteAgendaCli.test.ts`·`opsEnv.test.ts` | 하위 명령의 출력·종료 코드, 값 비노출 |
+| `packages/server/src/world/roomFlags.relect.data.test.ts` | 실데이터의 투표소 방 |
+| `packages/server/src/ws/voteLiveWorld.integration.test.ts` | 실소켓·실 Mongo: 열기 → 확정 → 다시 열기 → 안건 교체 |
+| `packages/client/src/commandLine/composerVote.test.ts`·`.property.test.ts`·`interpretVoteCommand.test.ts`·`interpretCommandLine.vote.property.test.ts` | composer 갈래, 입력란 해석 |
+| `packages/client/src/components/describeVoteEvent.test.ts`·`EventLog.vote.test.tsx`·`packages/client/src/App.vote.test.tsx` | 문구, 공백 보존, 화면 배선 |
+
+## 범위 밖
+
+- 게임 안 안건 등록·집계·결과 공지 명령, 투표 미리 보기.
+- `대화`(talk) — [`monster-talk.md`](monster-talk.md)가 다룬다.
+
+## 관련 문서
+
+- [`play-time-age.md`](play-time-age.md) — 나이와 누적 접속 시간
+- [`mail.md`](mail.md) — composer 계약
+- [`persistence.md`](persistence.md) — 저장소 목록·부팅 순서
+- [`smithy-forge.md`](smithy-forge.md) — 무상태 확정 선례
+- [`command-line-verbs.md`](command-line-verbs.md) — 남는 passthrough 동사
+- [`user-finger.md`](user-finger.md)·[`help-welcome.md`](help-welcome.md) — #347의 앞 갈래

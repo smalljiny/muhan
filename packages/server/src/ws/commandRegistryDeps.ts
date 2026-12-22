@@ -13,6 +13,7 @@ import { assembleForgeDeps } from './forgeDeps.js'
 import { assembleRenameRememberDeps } from './renameRememberDeps.js'
 import { assembleMemoDeps } from './memoDeps.js'
 import { assembleFingerDeps } from './fingerDeps.js'
+import { assembleVoteDeps } from './voteDeps.js'
 import { assembleStatUpgradeDeps } from './statUpgradeDeps.js'
 import { assembleTeachDeps } from './teachDeps.js'
 import { assembleSocialChatDeps } from './chatChannelDeps.js'
@@ -56,6 +57,7 @@ export type CommandDepsWiring = Pick<
   | 'boardStore'
   | 'memoStore'
   | 'fingerStore'
+  | 'voteStore'
 >
 
 /**
@@ -124,6 +126,7 @@ export function buildGameCommandDeps(
     memo: assembleMemoDeps(wiring.castDeps, wiring.memoStore),
     statUpgrade: assembleStatUpgradeDeps(wiring.trainDeps, wiring.castDeps),
     finger: assembleFingerDeps(wiring.castDeps, wiring.fingerStore),
+    vote: assembleVoteDeps(wiring.castDeps, wiring.voteStore, wiring.resolveRoomById),
     info: assembleInfoDeps(
       wiring.castDeps,
       wiring.moveDeps.tryMoveDeps.currentHour,

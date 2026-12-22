@@ -10,6 +10,8 @@ export interface WorldSlotSources {
   readonly runtime: readonly WorldTickSlot[]
   /** 플레이어 health-pulse(재생·DoT) — 지연 바인딩 슬롯. */
   readonly healthPulse: WorldTickSlot
+  /** 누적 접속 시간(playedSeconds) — 지연 바인딩 슬롯. */
+  readonly playTime: WorldTickSlot
 }
 
 /** 슬롯 등록 seam — `WorldClock.register`의 반환값(해제 함수)은 쓰지 않는다. */
@@ -28,10 +30,12 @@ export interface WorldSlotRegistrar {
  * 처리기가 전투상태를 먼저 재조립해야 같은 틱 몬스터 자동 반격(등록 전투상태를 그대로 읽는다)이 PUPDMG 없이
  * 판정된다. health-pulse 뒤에 두면 반격이 낡은 PUPDMG(다중공격 굴림·맨손 +5)를 읽는다. 재생·DoT(health-pulse)도
  * 만료 뒤에 돈다. 순서는 `registerWorldSlots.test.ts`가 고정한다.
+ * 누적 접속 시간은 다른 슬롯이 읽지 않아 맨 뒤에 둔다.
  */
 export function registerWorldSlots(clock: WorldSlotRegistrar, sources: WorldSlotSources): void {
   clock.register(sources.gameTime)
   clock.register(sources.upDmgExpiry)
   for (const slot of sources.runtime) clock.register(slot)
   clock.register(sources.healthPulse)
+  clock.register(sources.playTime)
 }

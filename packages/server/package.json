@@ -9,7 +9,8 @@
     "build": "tsc -p tsconfig.build.json",
     "type-check": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run --coverage"
+    "test": "vitest run --coverage",
+    "ops:vote": "tsx --env-file-if-exists=../../.secrets/dev/.env src/ops/voteAgendaMain.ts"
   },
   "dependencies": {
     "@fastify/websocket": "catalog:",
