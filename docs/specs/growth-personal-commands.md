@@ -166,7 +166,7 @@ item:renameObserved { actor } · item:rememberObserved { actor }        // 같�
 
 ## 메모
 
-다른 캐릭터(자기 자신 포함)에게 한 줄 쪽지를 남기고, 받는 사람이 다음에 접속할 때 한 번 보여 준 뒤 지운다(원본 `memo` `command12.c:84-149`, 전달 `init_ply` `player.c:243-248`). 메모 한 건은 `memos` 컬렉션의 문서 하나이고 SaveEngine 밖에서 즉시 쓴다. 캐릭터 저장 스키마와 우편(`mails`)은 바꾸지 않는다.
+다른 캐릭터(자기 자신 포함)에게 한 줄 글을 남기고, 받는 사람이 다음에 접속할 때 한 번 보여 준 뒤 지운다(원본 `memo` `command12.c:84-149`, 전달 `init_ply` `player.c:243-248`). 메모 한 건은 `memos` 컬렉션의 문서 하나이고 SaveEngine 밖에서 즉시 쓴다. 캐릭터 저장 스키마와 우편(`mails`)은 바꾸지 않는다.
 
 ### 메모 구성 요소
 
