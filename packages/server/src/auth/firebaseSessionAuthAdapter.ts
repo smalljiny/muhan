@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Character, CharacterSummary } from 'shared'
 import type { AccountRepository } from '../repo/accountRepository.js'
 import type { CharacterRepository } from '../repo/characterRepository.js'
+import { DuplicateCharacterNameError } from '../repo/types.js'
 import {
   seedVitals,
   seedSpellStore,
@@ -13,7 +14,7 @@ import type {
   CreateCharacterInput,
   SessionAuthPort,
 } from './sessionAuthPort.js'
-import { OwnershipError } from './sessionAuthPort.js'
+import { CharacterNameTakenError, OwnershipError } from './sessionAuthPort.js'
 import { START_ROOM, STARTING_GOLD } from './characterStartDefaults.js'
 import { applyRaceModifiers } from './raceModifiers.js'
 import type { SessionCookieVerifier } from './sessionCookieVerifier.js'
@@ -82,6 +83,10 @@ export class FirebaseSessionAuthAdapter implements SessionAuthPort {
     return docs.map((doc) => this.toSummary(doc))
   }
 
+  isCharacterNameTaken(name: string): Promise<boolean> {
+    return this.characters.isNameTaken(name)
+  }
+
   async createCharacter(accountId: string, dto: CreateCharacterInput): Promise<CharacterSummary> {
     // 종족 보정을 포인트바이 raw 스탯에 적용한 값을 저장한다(종족 수학은 server E5 코드 담당, 재클램프 없음).
     const doc: Character = {
@@ -113,7 +118,12 @@ export class FirebaseSessionAuthAdapter implements SessionAuthPort {
       alignment: 0,
       chaos: dto.alignment === 2,
     }
-    await this.characters.insert(doc)
+    try {
+      await this.characters.insert(doc)
+    } catch (error) {
+      if (error instanceof DuplicateCharacterNameError) throw new CharacterNameTakenError(dto.name)
+      throw error
+    }
     return this.toSummary(doc)
   }
 

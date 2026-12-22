@@ -149,12 +149,12 @@ Story 경계마다 `git fetch origin` 뒤 `git log --oneline HEAD..origin/develo
 
 ## Story List
 
-### [ ] Story 1: 저장소의 접은 이름 유일성
+### [x] Story 1: 저장소의 접은 이름 유일성
 
 - **Type**: tdd
 - **Goal**: 접은 이름이 같은 캐릭터의 삽입을 동시 요청까지 포함해 거부하고, 기존 문서와 겹침은 그대로 둔다(G1~G3, 스펙 §3.2·§3.3, D1~D4·D7).
 - **Tasks**:
-  - [ ] T1.1 — Write failing repository tests for folded name uniqueness
+  - [x] T1.1 — Write failing repository tests for folded name uniqueness
     - 새 `packages/server/src/repo/characterRepository.nameKey.test.ts`(`createMongoTestDb`, 전용 DB 이름).
     - `Kim`이 있으면 `kim`·`KIM` 삽입이 `DuplicateCharacterNameError`다. 상대가 새 문서, 키 없는 문서, 삭제된 문서인 경우를 각각 본다. `isNameTaken`도 같은 표로 보고, 없는 이름은 거짓이다.
     - `Kim`과 `kim`을 `Promise.allSettled`로 넣으면 하나만 성공하고 문서도 하나다.
@@ -162,24 +162,25 @@ Story 경계마다 `git fetch origin` 뒤 `git log --oneline HEAD..origin/develo
     - 키 없는 `Kim`·`kim`이 있는 컬렉션에서 `init()`이 성공하고, 두 문서의 원시 값이 그대로이며 `findById`로 읽힌다. `init()`을 두 번 불러도 성공한다. 이 케이스는 인덱스가 없는 컬렉션에서 시작한다.
     - 전각 `Ｋim`과 `Kim`은 순서와 무관하게 함께 만들어진다. 먼저 있는 쪽이 키 없는 문서여도 같다. 한글 이름은 완전히 같을 때만 거부된다.
     - `findById`·`findByAccount` 결과에 `nameKey`가 없고, `updateById`·`softDelete` 뒤에도 원시 문서에 남는다. `_id` 중복은 이름 오류로 바뀌지 않는다. `insertIfAbsent`도 키를 기록한다.
-  - [ ] T1.2 — Move foldAscii into util and re-export it from whoList
+  - [x] T1.2 — Move foldAscii into util and re-export it from whoList
     - 새 `packages/server/src/util/foldAscii.ts`. `whoList.ts`는 import해 쓰고 재-export한다. 다른 import 경로는 고치지 않는다.
-  - [ ] T1.3 — Store nameKey and enforce it on insert
+  - [x] T1.3 — Store nameKey and enforce it on insert
     - `repo/types.ts`에 `DuplicateCharacterNameError`.
     - `init()`은 기존 `{name:1}` unique와 `{accountId:1}`을 먼저 만들고 부분 unique `{nameKey:1}`, `name_ci` 순서로 잇는다.
     - 기존 문서 조회는 비공개 메서드 하나로 두고 `insert`와 `isNameTaken`이 함께 쓴다. 필터는 `{name, nameKey: {$exists: false}}`, 콜레이션은 `name_ci`와 같은 값이고, 후보를 `foldAscii`로 다시 비교한다.
     - `insert`는 code 11000이고 `keyPattern`에 `name`이나 `nameKey`가 있을 때만 오류를 바꾼다. `insertIfAbsent`는 `$setOnInsert`에 키만 더하고 오류는 그대로 던진다.
     - `parseCharacterDoc`은 backfill 전에 새 객체로 `nameKey`를 뺀다. 입력 문서를 바꾸지 않는다.
-  - [ ] T1.4 — Update the existing tests that seed case twins or compare raw documents
+  - [x] T1.4 — Update the existing tests that seed case twins or compare raw documents
     - G1~G5만 고친다. 원시 삽입에는 "이 변경 전에 만든 캐릭터"라는 주석을 단다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/repo/characterRepository.nameKey.test.ts src/repo/characterRepository.test.ts src/repo/characterRepository.finger.test.ts src/repo/characterRepository.findActiveByName.test.ts src/family/familyStore.test.ts src/auth/firebaseSessionAuthAdapter.test.ts` exit 0이고 건너뛴 테스트가 없다
-  - [ ] 정의 하나: `grep -rln 'function foldAscii' packages/server/src --include='*.ts'` 출력이 `packages/server/src/util/foldAscii.ts` 한 줄, exit 0
-  - [ ] 키는 저장소 안에만 있다: `grep -rlw 'nameKey' packages/server/src --include='*.ts' --exclude='*.test.ts'` 출력이 `packages/server/src/repo/characterRepository.ts` 한 줄, exit 0
-  - [ ] 조회 단언 보존: `removed packages/server/src/repo/characterRepository.finger.test.ts packages/server/src/repo/characterRepository.findActiveByName.test.ts packages/server/src/family/familyStore.test.ts | grep -F 'expect('` 출력 0줄, exit 1
-  - [ ] 개발 시드 보존: `git diff --exit-code "$MB" -- packages/server/src/auth/devSeedCharacter.integration.test.ts` exit 0이고 그 테스트가 통과한다
-  - [ ] P-L·P-F·P-T(G1~G5만) 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/repo/characterRepository.nameKey.test.ts src/repo/characterRepository.test.ts src/repo/characterRepository.finger.test.ts src/repo/characterRepository.findActiveByName.test.ts src/family/familyStore.test.ts src/auth/firebaseSessionAuthAdapter.test.ts` exit 0이고 건너뛴 테스트가 없다
+  - [x] 정의 하나: `grep -rln 'function foldAscii' packages/server/src --include='*.ts'` 출력이 `packages/server/src/util/foldAscii.ts` 한 줄, exit 0
+  - [x] 키는 저장소 안에만 있다: `grep -rlw 'nameKey' packages/server/src --include='*.ts' --exclude='*.test.ts'` 출력이 `packages/server/src/repo/characterRepository.ts` 한 줄, exit 0
+  - [x] 조회 단언 보존: `removed packages/server/src/repo/characterRepository.finger.test.ts packages/server/src/repo/characterRepository.findActiveByName.test.ts packages/server/src/family/familyStore.test.ts | grep -F 'expect('` 출력 0줄, exit 1
+  - [x] 개발 시드 보존: `git diff --exit-code "$MB" -- packages/server/src/auth/devSeedCharacter.integration.test.ts` exit 0이고 그 테스트가 통과한다
+  - [x] P-L·P-F·P-T(G1~G5만) 통과
+- **Done**: eb527d96b1ba96921fc149dd73c5f8f20eb46bf7
 - **Commit**: `feat(server): 대소문자만 다른 캐릭터 이름을 저장소에서 막는다`
   ```
   새 캐릭터에 영문을 소문자로 접은 이름을 함께 저장하고 유일 인덱스를 건다.

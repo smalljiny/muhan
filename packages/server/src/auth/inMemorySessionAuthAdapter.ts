@@ -4,7 +4,8 @@ import type {
   CreateCharacterInput,
   SessionAuthPort,
 } from './sessionAuthPort.js'
-import { OwnershipError } from './sessionAuthPort.js'
+import { CharacterNameTakenError, OwnershipError } from './sessionAuthPort.js'
+import { foldAscii } from '../util/foldAscii.js'
 
 /**
  * SessionAuthPort의 인메모리 실 구현.
@@ -63,7 +64,19 @@ export class InMemorySessionAuthAdapter implements SessionAuthPort {
     return Promise.resolve(list.map((c) => ({ ...c })))
   }
 
+  isCharacterNameTaken(name: string): Promise<boolean> {
+    return Promise.resolve(this.hasName(name))
+  }
+
+  private hasName(name: string): boolean {
+    const wanted = foldAscii(name)
+    return [...this.charactersByAccount.values()].some((list) =>
+      list.some((c) => foldAscii(c.name) === wanted),
+    )
+  }
+
   createCharacter(accountId: string, dto: CreateCharacterInput): Promise<CharacterSummary> {
+    if (this.hasName(dto.name)) return Promise.reject(new CharacterNameTakenError(dto.name))
     // 인메모리 어댑터는 CharacterSummary만 저장하고 스탯·gender·weapon·alignment를 영속하지 않는다
     // (요약엔 이 필드가 없다). 전체 DTO를 받되 요약에 필요한 name·class·race만 변환한다 — 종족 보정 수학은
     // Character 문서를 조립하는 firebase 어댑터가 담당한다.
