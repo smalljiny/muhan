@@ -4,7 +4,7 @@ import { VoteRepository } from '../repo/voteRepository.js'
 import { parseOpsEnv } from './opsEnv.js'
 import { dbErrorLine, EXIT_FAILURE, runVoteAgendaCli } from './voteAgendaCli.js'
 
-// `ops:vote` 진입점 — 연결만 하고 분기는 voteAgendaCli.ts에 둔다(커버리지 제외).
+// `ops:vote` 진입점 — 연결과 대상 DB 표시(자격 증명 없이)만 하고 분기는 voteAgendaCli.ts에 둔다(커버리지 제외).
 const out = (line: string): void => void process.stdout.write(`${line}\n`)
 const err = (line: string): void => void process.stderr.write(`${line}\n`)
 
@@ -21,6 +21,7 @@ async function main(): Promise<number> {
   }
   try {
     const conn = await connectMongo(parsed.env.MONGODB_URI, parsed.env.MONGODB_DB_NAME)
+    err(`대상 DB: ${conn.db.databaseName} (${conn.client.options.hosts.join(', ')})`)
     try {
       const repo = new VoteRepository(conn.db)
       await repo.init()

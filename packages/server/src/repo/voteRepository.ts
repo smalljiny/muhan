@@ -128,7 +128,7 @@ export class VoteRepository implements VoteStore {
    * 판정·집계가 revision으로 거른다(D10).
    *
    * 한계: 안건이 없으면 revision이 1부터 다시 시작하므로, 삭제 뒤 새로 등록하면 삭제 전 revision 1과
-   * 구분되지 않는다. 등록을 동시에 두 번 돌리면 같은 revision이 나올 수 있다 — 운영자는 한 번에 하나만 실행한다.
+   * 구분되지 않는다. 그래서 안건이 없던 상태의 투표(삭제와 겹친 확정이 남긴 것)는 등록 전에 모두 지운다. 등록을 동시에 두 번 돌리면 같은 revision이 나올 수 있다 — 운영자는 한 번에 하나만 실행한다.
    */
   async replaceAgenda(
     questions: readonly string[],
@@ -142,9 +142,10 @@ export class VoteRepository implements VoteStore {
       questions,
       updatedAt: this.now(),
     })
+    const orphans = current === null ? (await this.ballots.deleteMany({})).deletedCount : 0
     await this.agendas.replaceOne({ _id: AGENDA_ID }, doc, { upsert: true })
     const { deletedCount } = await this.ballots.deleteMany({ revision: { $ne: doc.revision } })
-    return { revision: doc.revision, removedBallots: deletedCount }
+    return { revision: doc.revision, removedBallots: orphans + deletedCount }
   }
 
   /** 진행·마감을 바꾼다. 투표는 그대로 둔다(D11). 안건이 없으면 false. */

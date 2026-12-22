@@ -118,6 +118,16 @@ describe('VoteRepository (integration)', () => {
       expect(await repo.readBallot('char-b')).not.toBeNull()
     })
 
+    it('안건이 없을 때 남아 있던 투표는 새 revision과 같아도 지운다', async () => {
+      await repo.replaceAgenda(['옛 문항'])
+      await repo.removeAgenda()
+      // 삭제와 겹친 확정이 남긴 투표.
+      await repo.writeBallot('char-a', 1, 'A')
+
+      expect(await repo.replaceAgenda(['새 문항'])).toEqual({ revision: 1, removedBallots: 1 })
+      expect(await repo.countBallots()).toBe(0)
+    })
+
     it('문항 수·길이 상한까지 저장한다', async () => {
       const questions = Array.from({ length: VOTE_QUESTION_MAX }, () =>
         '가'.repeat(VOTE_QUESTION_TEXT_MAX),
