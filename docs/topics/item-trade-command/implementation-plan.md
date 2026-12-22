@@ -73,34 +73,35 @@
 
 ## Story List
 
-### [ ] Story 1: 교환 와이어 명령·이벤트·문구 표와 프로토콜 번호
+### [x] Story 1: 교환 와이어 명령·이벤트·문구 표와 프로토콜 번호
 - **Type**: tdd
 - **Goal**: `item:trade`·`item:traded`·`item:tradeObserved`와 원문 문구 표 `TRADE_TEXT`를 공유 프로토콜에 더하고 `PROTOCOL_VERSION`을 69로 올리며, 공유 union 확장으로 깨지는 클라이언트 전수 분류 행을 함께 더한다(G1·G3 와이어, D4·D8·D11·D14).
 - **Tasks**:
-  - [ ] T1.1 — Write failing schema and text tests for the trade wire
+  - [x] T1.1 — Write failing schema and text tests for the trade wire
     - 새 `packages/shared/src/protocol/tradeCommands.test.ts`: `item:trade{target, trader}` 통과, `ordinal`·`traderOrdinal` 1·99 통과·0·100 거부, 이름 0자·33자 거부·32자 통과, `id` 통과, 여분 키(`objectId` 등) 거부(strict), `target`·`trader` 누락 거부
     - 새 `packages/shared/src/protocol/tradeEvents.test.ts`: `item:traded{traderName, itemName, rewardName}` — `rewardName` null·문자열 통과, 빈 이름 거부, 여분 키 거부. `item:tradeObserved{actor, traderName, itemName}` — `actor` occupantRef 형태, 여분 키 거부
     - 새 `packages/shared/src/protocol/tradeWire.test.ts`: `clientCommandSchema`·`serverEventSchema`(또는 해당 union) 경유 파싱, `TRADE_TEXT` 원문 대조 — 스펙 §3.3 표의 모든 키(`noArgs`·`usage`·`notHere`·`notTrader(m)`·`notCarried`·`named`·`noStock(m)`·`notWanted(m)`·`questReward`·`thanksNoReward(m,i)`·`nothingToGive`·`thanks(m,i)`·`repay(r)`·`gives(m,r)`·`observed(a,m,i)`)를 원문 문자열로 단언(조사 병기 `과(와)`·`은(는)`·`이(가)`, 고정 조사 `가`·`를`·`로`, `"갖고있지"`·`"하고싶습니다"`·`"줄게"` 띄어쓰기, 큰따옴표 포함)
-  - [ ] T1.2 — Create tradeCommands.ts with itemTradeCommandSchema and TRADE_TEXT
+  - [x] T1.2 — Create tradeCommands.ts with itemTradeCommandSchema and TRADE_TEXT
     - `packages/shared/src/protocol/tradeCommands.ts`(< 90줄). 명령 형태는 `item:give`와 같은 두 지목 형태(이름 1..32자, 서수 1..99, `id?`). `TRADE_TEXT`는 앞뒤 `\n`만 뺀 원문, 인자 있는 키는 함수
-  - [ ] T1.3 — Create tradeEvents.ts with the traded and tradeObserved schemas
+  - [x] T1.3 — Create tradeEvents.ts with the traded and tradeObserved schemas
     - `packages/shared/src/protocol/tradeEvents.ts`(< 60줄). 이름 필드는 `z.string().min(1)`(이름 금지 문자 refine 없음), `rewardName: z.string().min(1).nullable()`, `actor`는 `incinerateEvents.ts` 선례대로 occupantRef 형태. correlationId 없음
-  - [ ] T1.4 — Register the schemas after the incinerate entries in commands, events, index
+  - [x] T1.4 — Register the schemas after the incinerate entries in commands, events, index
     - 스펙 §3.8 자리: `commands.ts` import(:23 뒤) 1줄·union(:567 뒤) 주석 1 + 1줄, `events.ts` import(:40 뒤) 1줄·union(:634 뒤) 주석 1 + 2줄, `index.ts` `} from './incinerateEvents.js'`(:222) 뒤 export 블록 둘
-  - [ ] T1.5 — Bump PROTOCOL_VERSION to 69 with a history paragraph
+  - [x] T1.5 — Bump PROTOCOL_VERSION to 69 with a history paragraph
     - `version.ts` 이력 주석 69 문단(`item:trade`·`item:traded`·`item:tradeObserved`, 판별 union variant 셋) + 상수. `version.test.ts` 테스트 이름·단언 2줄, `index.test.ts` :97 단언 1줄
-  - [ ] T1.6 — Add client classification rows for the two new events
+  - [x] T1.6 — Add client classification rows for the two new events
     - `packages/client/src/transport/errorLifetime.ts` `CLEARS_TRANSIENT_ERROR`: `'item:incinerateObserved': false,`(:80) 뒤 주석 1 + `'item:traded': true`·`'item:tradeObserved': false`
     - `packages/client/src/components/combatLogFilter.ts` `COMBAT_LOG_TYPES`: `'item:incinerateObserved': false,`(:152) 뒤 주석 1 + 두 키 `false`
     - P-T의 클라이언트 전수 표 테스트 4곳(`combatLogFilter.test.ts` EXPECTED·FIXTURES, `streamChannel.test.ts` EXPECTED, `errorLifetime.test.ts` 두 목록)에 P-T 자리대로 행 추가. `streamChannel.ts`는 바꾸지 않는다(희소 표 기본값 `game`)
 - **Completion Criteria**:
-  - [ ] T1.1 새 테스트가 T1.2~T1.4 전에 실패하고 후에 통과한다: `pnpm --filter shared exec vitest run src/protocol/tradeCommands.test.ts src/protocol/tradeEvents.test.ts src/protocol/tradeWire.test.ts` exit 0
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/version.test.ts src/protocol/index.test.ts` exit 0, `grep -n '69' packages/shared/src/protocol/version.test.ts`가 이름 줄과 단언 줄 2줄을 출력한다
-  - [ ] `pnpm --filter client exec vitest run src/transport/errorLifetime.test.ts src/components/combatLogFilter.test.ts src/components/streamChannel.test.ts` exit 0
-  - [ ] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과(클라이언트 전수 `Record` 누락 없음), P-T 밖 기존 테스트 수정 0(P-X)
-  - [ ] 삭제 수: `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1, 그 밖에 이 Story가 바꾼 기존 파일 0(P-A)
-  - [ ] 줄 수: `commands.ts` ≤ B+3, `events.ts` ≤ B+4, `index.ts` ≤ B+16, `version.ts` ≤ B+4, `version.test.ts`·`index.test.ts` = B, `combatLogFilter.ts`·`errorLifetime.ts` ≤ B+3, `combatLogFilter.test.ts` ≤ B+16, `streamChannel.test.ts`·`errorLifetime.test.ts` ≤ B+2, 새 파일 상한(P-L)
-  - [ ] `streamChannel.ts`·`wsClient.ts` 포함 P-F 동결 diff 0, P-G 출력 0
+  - [x] T1.1 새 테스트가 T1.2~T1.4 전에 실패하고 후에 통과한다: `pnpm --filter shared exec vitest run src/protocol/tradeCommands.test.ts src/protocol/tradeEvents.test.ts src/protocol/tradeWire.test.ts` exit 0
+  - [x] `pnpm --filter shared exec vitest run src/protocol/version.test.ts src/protocol/index.test.ts` exit 0, `grep -n '69' packages/shared/src/protocol/version.test.ts`가 이름 줄과 단언 줄 2줄을 출력한다
+  - [x] `pnpm --filter client exec vitest run src/transport/errorLifetime.test.ts src/components/combatLogFilter.test.ts src/components/streamChannel.test.ts` exit 0
+  - [x] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과(클라이언트 전수 `Record` 누락 없음), P-T 밖 기존 테스트 수정 0(P-X)
+  - [x] 삭제 수: `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1, 그 밖에 이 Story가 바꾼 기존 파일 0(P-A)
+  - [x] 줄 수: `commands.ts` ≤ B+3, `events.ts` ≤ B+4, `index.ts` ≤ B+16, `version.ts` ≤ B+4, `version.test.ts`·`index.test.ts` = B, `combatLogFilter.ts`·`errorLifetime.ts` ≤ B+3, `combatLogFilter.test.ts` ≤ B+16, `streamChannel.test.ts`·`errorLifetime.test.ts` ≤ B+2, 새 파일 상한(P-L)
+  - [x] `streamChannel.ts`·`wsClient.ts` 포함 P-F 동결 diff 0, P-G 출력 0
+- **Done**: e3ad04d8358eaf3e2543f3c8ce441b1fd95eb49b
 - **Commit**: `feat(shared): 교환 명령·이벤트와 원문 문구 표를 와이어에 더한다`
   ```
   item:trade(아이템·몬스터 두 지목), item:traded(보상 이름 null이면
