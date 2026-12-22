@@ -46,6 +46,7 @@ describe('assembleTalkDeps', () => {
     expect(deps.resolveSightTraits).toBe(castDeps.resolveSightTraits)
     expect(deps.currentHour).toBe(castDeps.currentHour)
     expect(deps.markObjectDirty).toBe(itemDeps.markObjectDirty)
+    expect(deps.markCharacterDirtyRelocating).toBe(itemDeps.markCharacterDirtyRelocating)
     expect(deps.newObjectId).toBe(itemDeps.newObjectId)
     expect(deps.objectTemplates).toBe(templates)
     expect(deps.corpus).toBe(corpus)
@@ -77,6 +78,7 @@ describe('assembleTalkDeps', () => {
         'resolveSightTraits',
         'currentHour',
         'markObjectDirty',
+        'markCharacterDirtyRelocating',
         'newObjectId',
         'objectTemplates',
         'corpus',

@@ -145,6 +145,8 @@ interface GiveRow {
   readonly carrier?: Partial<CarrierState>
   /** `mrand(1,100)` 굴림 값. 없으면 굴림이 없어야 한다. */
   readonly rolls?: readonly number[]
+  /** 이미 완료한 임무 번호. */
+  readonly done?: readonly number[]
   readonly expected: GiveOutcome['kind']
 }
 
@@ -195,39 +197,57 @@ const GIVE_ROWS: readonly GiveRow[] = [
     expected: 'full',
   },
   {
-    name: 'G5가 G6보다 먼저 — 임무 아이템도 한도 거부 // command8.c:982-992',
+    name: 'G5가 G6보다 먼저 — 완료한 임무 아이템도 한도 거부 // command8.c:982-992',
     template: QUEST_KEY,
     carrier: { invCount: 151 },
+    done: [6],
     expected: 'full',
   },
   {
-    name: 'G6 임무 아이템(questnum 6) 거부 // command8.c:988-1001',
+    name: 'G6 완료한 임무 아이템(questnum 6) 거부 // command8.c:988-992',
     template: QUEST_KEY,
+    done: [6],
     expected: 'quest-item',
   },
   {
-    name: 'G6 경계 questnum 1 거부 // command8.c:988-1001',
+    name: 'G6 완료하지 않은 임무 아이템 통과 // command8.c:993-1003',
+    template: QUEST_KEY,
+    done: [5, 7],
+    expected: 'give',
+  },
+  {
+    name: 'G6 경계 questnum 1 완료면 거부 // command8.c:988-992',
     template: { ...KEY, questnum: 1 },
+    done: [1],
     expected: 'quest-item',
   },
 ]
 
 describe('judgeGive — 원본 줄 번호 대조', () => {
-  it.each(GIVE_ROWS)('$name', ({ template, carrier: state, rolls = [], expected }) => {
+  const isQuestDone = (): boolean => false
+
+  it.each(GIVE_ROWS)('$name', ({ template, carrier: state, rolls = [], done = [], expected }) => {
     const mrand = createScriptedMrand(rolls)
-    expect(judgeGive({ template, carrier: carrier(state), rng: mrand.rng }).kind).toBe(expected)
+    const outcome = judgeGive({
+      template,
+      carrier: carrier(state),
+      rng: mrand.rng,
+      isQuestDone: (questnum) => done.includes(questnum),
+    })
+    expect(outcome.kind).toBe(expected)
     expect(mrand.remaining()).toBe(0)
   })
 
   it('G7 정상 — ORENCH가 없으면 굴리지 않고 템플릿 값 그대로 준다 // command8.c:1002', () => {
     const { rng } = createScriptedMrand([])
-    const outcome = judgeGive({ template: KEY, carrier: carrier(), rng })
+    const outcome = judgeGive({ template: KEY, carrier: carrier(), rng, isQuestDone })
     expect(outcome).toEqual({ kind: 'give', item: instantiateObjectTemplate(KEY, 'talk:867') })
   })
 
   it('G4 ORENCH — 한 번 굴려 인챈트한 아이템을 준다 // command8.c:979-980', () => {
     const mrand = createScriptedMrand([99])
-    const outcome = judgeGive({ template: RANDOM_KEY, carrier: carrier(), rng: mrand.rng })
+    const { rng } = mrand
+    const outcome = judgeGive({ template: RANDOM_KEY, carrier: carrier(), rng, isQuestDone })
     expect(outcome).toEqual({
       kind: 'give',
       item: {

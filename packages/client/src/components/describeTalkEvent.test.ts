@@ -108,7 +108,7 @@ const REPLIED_CASES: readonly Case[] = [
     'giveRefused questItem',
     replied(SAID, { kind: 'giveRefused', reason: 'questItem' }),
     [SAYS_TO_YOU, TALK_TEXT.questItem],
-    '포졸이(가) 당신에게 "어서 오게"라고 이야기합니다. 아직 받을 수 없는 물건입니다.',
+    '포졸이(가) 당신에게 "어서 오게"라고 이야기합니다. 당신은 그것을 가질 수 없습니다. 당신은 이미 이 임무를 달성했습니다.',
   ],
   [
     'social 대상(본인)',

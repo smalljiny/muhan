@@ -3,14 +3,17 @@ import { loadTalkCorpus, type TalkEntriesByFile } from '../talk/talkCorpus.js'
 import type { CastHandlerDeps } from './handlers/combatHandlerDeps.js'
 import type { TradeItemDeps } from './tradeDeps.js'
 
-/** 대화의 주기가 쓰는 아이템 명령 seam — 새 문서 upsert와 `_id` 생성기. 지우는 아이템이 없어 툼스톤은 싣지 않는다. */
-export type TalkItemDeps = Pick<TradeItemDeps, 'markObjectDirty' | 'newObjectId'>
+/** 주기가 쓰는 아이템 명령 seam — 새 문서 upsert, 임무 완료 캐릭터, `_id` 생성기. 지우는 아이템이 없어 툼스톤은 없다. */
+export type TalkItemDeps = Pick<
+  TradeItemDeps,
+  'markObjectDirty' | 'markCharacterDirtyRelocating' | 'newObjectId'
+>
 
 /**
  * 대화 명령(`talk:ask`) 의존 묶음 — 시전 deps와 아이템 명령 묶음의 부분집합에 아이템 템플릿 인덱스와 대화 말뭉치를
  * 더한다(`tradeDeps.ts` 선례, monster-keyword-talk D14).
  *
- * 캐릭터 저장 표시는 은신 해제 헬퍼와 주문 대상 반영기 안에서 일어난다(D12, monster-talk-cast D11).
+ * 캐릭터 저장 표시는 은신 해제 헬퍼, 주문 대상 반영기, 임무 완료 확정에서 일어난다(D12, monster-talk-cast D11).
  * 라우터 모듈을 import하지 않는다(순환 방지).
  */
 export type TalkHandlerDeps = Pick<
@@ -72,6 +75,7 @@ export function assembleTalkDeps(
     resolveSightTraits: castDeps.resolveSightTraits,
     currentHour: castDeps.currentHour,
     markObjectDirty: itemDeps.markObjectDirty,
+    markCharacterDirtyRelocating: itemDeps.markCharacterDirtyRelocating,
     newObjectId: itemDeps.newObjectId,
     objectTemplates,
     corpus,

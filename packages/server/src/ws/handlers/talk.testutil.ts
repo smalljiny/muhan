@@ -116,6 +116,12 @@ export function setupTalk(options: TalkSetupOptions = {}) {
     calls.push(`objectDirty:${doc._id}`)
     base.deps.markObjectDirty(doc)
   })
+  const markCharacterDirtyRelocating = vi.fn<TalkHandlerDeps['markCharacterDirtyRelocating']>(
+    (id, character) => {
+      calls.push(`characterRelocating:${id}`)
+      base.deps.markCharacterDirtyRelocating(id, character)
+    },
+  )
   const rng = vi.fn<TalkHandlerDeps['rng']>(() => options.roll ?? 1)
   const logError = vi.fn<TalkHandlerDeps['logger']['error']>()
   const deps: TalkHandlerDeps = {
@@ -129,6 +135,7 @@ export function setupTalk(options: TalkSetupOptions = {}) {
     rng,
     logger: { error: logError },
     markObjectDirty,
+    markCharacterDirtyRelocating,
     newObjectId: base.deps.newObjectId,
     objectTemplates: options.templates ?? TEMPLATES,
     corpus: options.corpus ?? new Map([[MOB_FILE, ENTRIES]]),

@@ -224,6 +224,7 @@ F=docs/specs/transport-protocol.md
 | C9 | §3.4 언급 없음 | 변환에 실패한 임무 물건과 같은 번호의 다른 물건은 그 회차에 "무거움"으로 건너뛴다 | 순수 판정이 변환보다 앞선다. 기록되지 않으므로 다시 주우면 된다 |
 | C10 | G5·§3.9: 위조품 테스트의 `findTradeSlot([objnum], …)` 단언(:65)을 중복으로 보고 지운다 | 그 단언은 남기고 `slice(0, 5)` 단언을 지운다 | 중복이 아니다. 원하는 아이템 22종 가운데 `slice(0, 5)`는 앞 5종만 보며, 이 테스트가 지키려는 별칭 없는 832 지룡의 이빨·863 용사의 증표는 거기 없다 |
 | C11 | G5: 몬스터 소지품을 펼쳐도 결과가 같다고 봄 | 종류가 템플릿과 다른 물건의 기대값을 용의 팔찌 1개에서 4개로 고친다 | 방 3511 천룡의 소지품에 방 3419 쓰레기통의 것과 같은 type 5 용의 팔찌가 3개 있다. 자기 칸과 일치하지 않는 물건은 여전히 0건이다 |
+| C12 | P-T: `describeTalkEvent.test.ts:108-110`은 상수 참조라 고치지 않는다 | :111의 거부 문구만 원문으로 바꾼다 | :111은 옛 문구를 문자열로 적었다. D10의 문구 교체 때문에 깨지며 구현으로는 풀 수 없다 |
 
 ## Story List
 
@@ -347,30 +348,31 @@ F=docs/specs/transport-protocol.md
   Refs #396
   ```
 
-### [ ] Story 4: 교환 임무 보상과 실데이터 검사 정리
+### [x] Story 4: 교환 임무 보상과 실데이터 검사 정리
 
 - **Type**: tdd
 - **Goal**: 임무 보상 교환을 열어 네 교환처의 보상을 한 번씩 받게 하고, #395 리뷰가 남긴 실데이터 검사를 정리한다(G2의 Q3, G5, 스펙 §3.4).
 - **Tasks**:
-  - [ ] T4.1 — Write failing tests for quest rewards in trade
+  - [x] T4.1 — Write failing tests for quest rewards in trade
     - 새 `packages/server/src/ws/handlers/trade.quest.test.ts`: 이벤트 순서 `inventory:removed` → `inventory:added` → `item:traded` → `quest:completed` → `character:stats`, 호출 순서 register → 보상 → 캐릭터 → 내놓은 물건 삭제, 완료했으면 거부하고 내놓은 물건·상태·표시 불변, 전투 중 체력 유지, 보상 변환 실패면 기록 없음, 관찰자 통지 불변.
     - 새 `items/trade.quest.realData.test.ts`: 방 292·5013·5028·6182의 네 교환처가 미완료면 보상 334·606·607·585를 내고 완료면 `quest-reward`. 606으로 11번을 완료하면 607도 거부.
-  - [ ] T4.2 — Pass quest completion state into judgeTrade
+  - [x] T4.2 — Pass quest completion state into judgeTrade
     - `items/trade.ts`: `TradeInput`에 `isQuestDone`, :112를 `questnum > 0`이고 완료했을 때만 거부로 바꾼다. 음수 번호는 임무가 아니다. 주석 :18을 고친다.
-  - [ ] T4.3 — Commit the quest completion in the trade handler
+  - [x] T4.3 — Commit the quest completion in the trade handler
     - `handlers/trade.ts`: 임무 보상일 때만 공용 단계를 쓴다. 일반 교환은 캐릭터를 저장 표시하지 않는다. 주석 :38-39를 "임무 보상일 때만"으로 고친다.
     - `tradeDeps.ts`: `combatRegistry`(시전 의존)와 `markCharacterDirtyRelocating`(아이템 의존)을 참조로 싣고 주석을 고친다. `TradeItemDeps`를 넓혀도 `TalkItemDeps`의 `Pick` 목록은 이 Story에서 바꾸지 않는다.
     - `tradeCommands.ts` `questReward`를 `당신은 이미 임무를 완수했습니다.`로 바꾼다. G15~G21을 고친다.
-  - [ ] T4.4 — Flatten monster inventories in the trade real-data test
+  - [x] T4.4 — Flatten monster inventories in the trade real-data test
     - `trade.realData.test.ts` :29가 `room.creatures[].inventory`도 펼치게 하고, 위조품 테스트의 `slice(0, 5)` 단언을 지운다(C10). :52의 기대값 `['용의 팔찌']`가 달라지면 기대값을 바로 고치지 말고, 새로 잡힌 물건을 확인해 보고한다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/trade.quest.test.ts src/items/trade.quest.realData.test.ts src/items/trade.realData.test.ts src/ws/tradeDeps.test.ts` exit 0
-  - [ ] `grep -cF '당신은 이미 임무를 완수했습니다.' packages/shared/src/protocol/tradeCommands.ts` 출력 1, exit 0
-  - [ ] `grep -rn '아직 교환할 수 없는 물건입니다' packages --include='*.ts' --include='*.tsx'` 출력 0줄, exit 1
-  - [ ] G5(C10): `grep -cF 'findTradeSlot([objnum], forged' packages/server/src/items/trade.realData.test.ts` 출력 1, `grep -nF 'slice(0, 5), forged' packages/server/src/items/trade.realData.test.ts` 출력 0줄, exit 1. `grep -cF '.inventory' packages/server/src/items/trade.realData.test.ts` 출력 1 이상
-  - [ ] 일반 교환 보존: `trade.property.test.ts`의 `expectConserved` 본문이 바뀌지 않고(`removed packages/server/src/ws/handlers/trade.property.test.ts | grep -F 'expect('` 출력 0줄, exit 1) 통과한다
-  - [ ] P-L·P-F·P-T(G15~G22만) 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/trade.quest.test.ts src/items/trade.quest.realData.test.ts src/items/trade.realData.test.ts src/ws/tradeDeps.test.ts` exit 0
+  - [x] `grep -cF '당신은 이미 임무를 완수했습니다.' packages/shared/src/protocol/tradeCommands.ts` 출력 1, exit 0
+  - [x] `grep -rn '아직 교환할 수 없는 물건입니다' packages --include='*.ts' --include='*.tsx'` 출력 0줄, exit 1
+  - [x] G5(C10): `grep -cF 'findTradeSlot([objnum], forged' packages/server/src/items/trade.realData.test.ts` 출력 1, `grep -nF 'slice(0, 5), forged' packages/server/src/items/trade.realData.test.ts` 출력 0줄, exit 1. `grep -cF '.inventory' packages/server/src/items/trade.realData.test.ts` 출력 1 이상
+  - [x] 일반 교환 보존: `trade.property.test.ts`의 `expectConserved` 본문이 바뀌지 않고(`removed packages/server/src/ws/handlers/trade.property.test.ts | grep -F 'expect('` 출력 0줄, exit 1) 통과한다
+  - [x] P-L·P-F·P-T(G15~G22만) 통과
+- **Done**: caeee6d725fd6034bdd0ca39b9c080fd5ef5bd70
 - **Commit**: `feat(server): 임무 보상 교환을 열고 완료를 기록한다`
   ```
   교역 몬스터의 임무 보상을 원본대로 한 번만 받게 한다. 보상, 캐릭터,
