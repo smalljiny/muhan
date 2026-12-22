@@ -202,6 +202,21 @@ describe('withFamilyEntry 접속 공지', () => {
     expect(s.sent).toEqual([])
   })
 
+  it('소속 행이 없는 틈에 읽었어도 탈퇴가 되돌려지면 거울이 켜진 채 공지를 받는다', async () => {
+    const s = setup({ memberships: [] })
+    const original = s.store.findMembership
+    vi.spyOn(s.store, 'findMembership').mockImplementationOnce(async (characterId) => {
+      const row = await original(characterId)
+      s.memberships.set('n', membershipOf('n'))
+      return row
+    })
+    s.place(live())
+    await settle()
+
+    expect(s.liveRegistry.get('n')?.character.family).toEqual({ id: 1 })
+    expect(s.sent).toEqual([SHOWN])
+  })
+
   it('공지를 읽지 못하면 공지 실패만 한 번 기록하고 배치는 그대로다', async () => {
     const s = setup()
     const err = new Error('db down')
