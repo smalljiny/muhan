@@ -25,10 +25,11 @@
   | `packages/shared/src/protocol/version.ts` | 1 | `PROTOCOL_VERSION = 66` 줄 |
   | `packages/shared/src/protocol/version.test.ts` | 2 | 테스트 이름 줄 + 단언 줄 |
   | `packages/shared/src/protocol/index.test.ts` | 1 | :97 번호 단언 |
-  | `docs/specs/transport-protocol.md` | 1 | 기존 "직전 bump" 행의 맨 앞 단어 → "그 전 bump" |
-  | `docs/specs/growth-personal-commands.md` | 3 | 머리글 :3 문단, §후속 자리 표 5행, §후속 자리 도입 문장(:645 "#346의 나머지 동사는 아래 갈래로 나눠…" — 이식 완료로 낡은 문장, hub 결정) |
+  | `docs/specs/transport-protocol.md` | 3 | 기존 "직전 bump" 행의 맨 앞 단어 → "그 전 bump", `version.ts` 문단의 `PROTOCOL_VERSION = 66`과 `chat:notice` kind 목록(구현으로 틀어진 사실, 계획 정정) |
+  | `docs/specs/growth-personal-commands.md` | 4 | 머리글 :3 문단, §후속 자리 표 5행, §후속 자리 도입 문장(:645 "#346의 나머지 동사는 아래 갈래로 나눠…" — 이식 완료로 낡은 문장, hub 결정), 같은 절의 "향상과 칭호·묘사는 … 동시에 진행하지 않거나" 조언(이식 완료로 낡은 문장, 계획 정정) |
   | `docs/specs/command-line-verbs.md` | 1 | 남는 passthrough 표의 #346 행 삭제 |
-  | `docs/specs/progression.md`·`docs/specs/stats-core.md` | 각 1 | "800/600 고정" 문장에 가산분 1구 |
+  | `docs/specs/up-damage.md` 1·`docs/specs/social-chat.md` 4 | 1·4 | "향상 명령이 포트에 없다", "능력치 향상 공지는 범위 밖"과 거르지 않는 공지 나열 셋(구현으로 틀어진 사실, 계획 정정) |
+  | `docs/specs/progression.md`·`docs/specs/stats-core.md` | 1·2 | "800/600 고정" 문장에 가산분 1구, stats-core 유효 최대치 소비처 나열(계획 정정) |
 - **P-F 동결**: 스펙 §3.8 동결 파일은 MB 대비 diff 0이다. 먼저 경로 존재를 확인한다(없는 경로는 diff가 조용히 통과하므로).
   ```bash
   for p in packages/server/src/repo/characterBackfill.ts packages/server/src/repo/characterSchemas.ts \
@@ -184,23 +185,24 @@
   Refs #206
   ```
 
-### [ ] Story 4: 입력란 `향상`과 축하 문구 표시
+### [x] Story 4: 입력란 `향상`과 축하 문구 표시
 - **Type**: tdd
 - **Goal**: 입력란 `<단어> 향상`이 로컬 거부 없이 `progress:statUpgrade`를 보내고, `progress:statUpgraded`가 축하 문구로 보인다(G3, D14).
 - **Tasks**:
-  - [ ] T4.1 — Write failing input-line tests for interpretStatUpgradeCommand
+  - [x] T4.1 — Write failing input-line tests for interpretStatUpgradeCommand
     - `packages/client/src/commandLine/interpretStatUpgradeCommand.test.ts`: 일곱 단어 각각 → 열거, 그 밖 단어(`체`·`힘센`) → `unknown`, 인자 없음 → target 키 없음, 둘째 인자 무시, `향` 한 글자는 `향로`(move)로 풀림
     - `packages/client/src/commandLine/interpretStatUpgradeCommand.property.test.ts`: 동사가 `향상`인 임의 줄(유니코드·공백·금지 문자, `!` 시작 제외) → `clientCommandSchema` 통과 `progress:statUpgrade`, passthrough·로컬 거부 없음
-  - [ ] T4.2 — Implement interpretStatUpgradeCommand and add the buy_states HANDLERS row
+  - [x] T4.2 — Implement interpretStatUpgradeCommand and add the buy_states HANDLERS row
     - 새 `interpretStatUpgradeCommand.ts`(< 40줄), `interpretCommandLine.ts` import 1줄·`['change_class', …]` 뒤 `['buy_states', …]` 1행
-  - [ ] T4.3 — Add describeStatUpgradeEvent and wire it into describeEvent
+  - [x] T4.3 — Add describeStatUpgradeEvent and wire it into describeEvent
     - 새 `packages/client/src/components/describeStatUpgradeEvent.ts`(< 30줄)·`describeStatUpgradeEvent.test.ts`(문구가 `STAT_UPGRADE_TEXT.congrats` 원문에서 앞 줄바꿈을 뺀 값)
     - `describeEvent.ts` import 1줄·`memoText` 분기 뒤 2줄
 - **Completion Criteria**:
-  - [ ] T4.1·T4.3 새 테스트가 구현 전 실패, 후 통과: `pnpm --filter client exec vitest run src/commandLine/interpretStatUpgradeCommand.test.ts src/commandLine/interpretStatUpgradeCommand.property.test.ts src/components/describeStatUpgradeEvent.test.ts` exit 0
-  - [ ] `pnpm --filter client test` 통과, P-T 밖 기존 테스트 수정 0(P-X)
-  - [ ] 줄 수: `interpretCommandLine.ts` ≤ B+2, `describeEvent.ts` ≤ B+3, 두 파일 삭제 0(P-A, P-M 재측정 B 기준)
-  - [ ] `oracleVerbTable.ts`·`tokenizeCommandLine.ts`·`resolveVerb.ts`·`streamChannel.ts`·`EventLog.tsx`·`App.tsx`·`wsClient.ts` 포함 P-F 동결 diff 0, P-G 출력 0
+  - [x] T4.1·T4.3 새 테스트가 구현 전 실패, 후 통과: `pnpm --filter client exec vitest run src/commandLine/interpretStatUpgradeCommand.test.ts src/commandLine/interpretStatUpgradeCommand.property.test.ts src/components/describeStatUpgradeEvent.test.ts` exit 0
+  - [x] `pnpm --filter client test` 통과, P-T 밖 기존 테스트 수정 0(P-X)
+  - [x] 줄 수: `interpretCommandLine.ts` ≤ B+2, `describeEvent.ts` ≤ B+3, 두 파일 삭제 0(P-A, P-M 재측정 B 기준)
+  - [x] `oracleVerbTable.ts`·`tokenizeCommandLine.ts`·`resolveVerb.ts`·`streamChannel.ts`·`EventLog.tsx`·`App.tsx`·`wsClient.ts` 포함 P-F 동결 diff 0, P-G 출력 0
+- **Done**: c912a1916752bf55d73ac0db6facfd9a26b2b182
 - **Commit**: `feat(client): 입력란 향상을 와이어 명령으로 보내고 축하 문구를 표시한다`
   ```
   buy_states 동사가 첫 인자 단어를 열거(일곱 단어·unknown)로 바꿔
@@ -228,7 +230,7 @@
   - [ ] `grep -n 'buy_states' docs/specs/command-line-verbs.md`가 남는 passthrough 표 행을 출력하지 않는다(#346 행 삭제 확인)
   - [ ] `grep -c 'hpMaxBonus' docs/specs/persistence.md` ≥ 1, `grep -c 'statUpgrade' docs/specs/social-chat.md` ≥ 1, `grep -c '향상' docs/glossary.md` ≥ 1
   - [ ] P-B 세 줄 검사 통과
-  - [ ] 삭제 수: `transport-protocol.md` 1, `growth-personal-commands.md` 3, `command-line-verbs.md` 1, `progression.md`·`stats-core.md` 각 1, `persistence.md`·`social-chat.md`·`glossary.md` 0(P-A)
+  - [ ] 삭제 수: `transport-protocol.md` 3, `growth-personal-commands.md` 4, `command-line-verbs.md` 1, `progression.md`·`up-damage.md` 각 1, `stats-core.md` 2, `social-chat.md` 4, `persistence.md`·`glossary.md` 0(P-A)
   - [ ] 줄 수: `growth-personal-commands.md` ≤ B+110, `transport-protocol.md` ≤ B+3, `command-line-verbs.md`·`persistence.md`·`social-chat.md` ≤ B+2, `progression.md`·`stats-core.md`·`glossary.md` ≤ B+1(P-L)
   - [ ] `docs/specs/save-policy.md` diff 0(P-F), `pnpm build`·`pnpm type-check`·`pnpm lint`·`pnpm test` 통과
 - **Commit**: `docs(specs): 향상 절을 더하고 #346 여덟 동사 이식 완료를 기록한다`

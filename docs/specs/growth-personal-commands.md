@@ -1,6 +1,6 @@
 # 성장·개인 설정 명령 (growth-personal-commands)
 
-이슈 #346 "성장·개인 설정 명령" 여덟 동사(향상·직업전환·명명·칭호·칭호삭제·묘사·메모·기억)의 기준 문서다. 지금은 **명명**(원본 `chg_name`, `legacy/muhan/src/command8.c:1021-1103`)과 **기억**(원본 `moon_set`, `command8.c:1105-1147`)이 이식돼 있고, 나머지 여섯 동사는 [§후속 자리](#후속-자리)의 갈래로 나눠 후속 토픽이 이 문서에 절을 더한다.
+이슈 #346 "성장·개인 설정 명령" 여덟 동사(향상·직업전환·명명·칭호·칭호삭제·묘사·메모·기억)의 기준 문서다. 여덟 동사가 모두 이식돼 있다. §구성 요소부터 §결정까지와 §테스트 위치는 **명명**(원본 `chg_name`, `legacy/muhan/src/command8.c:1021-1103`)과 **기억**(원본 `moon_set`, `command8.c:1105-1147`)을 다룬다. 나머지는 [§메모](#메모)·[§직업전환](#직업전환)·[§칭호·묘사](#칭호묘사)·[§향상](#향상)이고, 범위 밖으로 남긴 일은 [§후속 자리](#후속-자리)에 있다.
 
 명명·기억은 캐릭터가 아니라 **미착용 소지품 물건 하나**를 바꾼다. 명명은 OCNAME(43)이 켜진 물건의 이름을 바꾸고 OCNAME을 끄고 ONAMED(47)를 켠다. 기억은 값(`value`)이 1001인 물건(실데이터에서는 초인의 돌 640)에 지금 방의 번호·이름을 새겨 기존 `마셔`의 초인의 돌 이동(`itemUseSpecialPotion.ts`)이 그 방으로 옮기게 한다. 바뀌는 필드는 모두 소유 문서 v2(`objectSchemaV2`)에 있어 캐릭터·물건 저장 스키마를 바꾸지 않는다.
 
@@ -640,18 +640,126 @@ db.characters.updateMany(
 | `packages/client/src/commandLine/interpretTitleDescriptionCommand.test.ts`·`.property.test.ts` | 판정 순서·폭 경계, `bad_payload` 없음(property) |
 | `packages/client/src/components/describeTitleDescriptionEvent.test.ts`·`describeWhoEvent.title.test.ts`·`describeStatusSheet.title.test.ts` | 다섯 문구, 칭호 열과 잘라내기 |
 
+## 향상
+
+초인(CARETAKER, 직업 10)이 경험치 1억 초과분과 금화로 최대 체력·도력을 영구히 올리거나 능력치 다섯 중 하나를 1 올린다(원본 `buy_states`, `legacy/muhan/src/command11.c:942-1105`). 산 최대치는 캐릭터 문서의 선택 필드 `hpMaxBonus`·`mpMaxBonus`에 쌓이고, 산 능력치는 기존 `stats`에 들어간다.
+
+### 향상 구성 요소
+
+| 구성 요소 | 위치 |
+|---|---|
+| 명령·대상 열거·단어 표 `STAT_UPGRADE_WORDS`·원문 문구 표 `STAT_UPGRADE_TEXT` | `packages/shared/src/protocol/statUpgradeCommands.ts` |
+| 이벤트 `progress:statUpgraded` | `packages/shared/src/protocol/statUpgradeEvents.ts` |
+| 공지 kind `statUpgrade` | `packages/shared/src/protocol/chatEvents.ts` |
+| 초인 최대치 가산 `resolveHpMax`·`resolveMpMax` | `packages/shared/src/progression/maxResolvers.ts` |
+| 순수 규칙 `judgeStatUpgrade`·`applyStatUpgrade`와 비용·상한 상수 | `packages/server/src/progression/statUpgrade.ts` |
+| 핸들러·deps 조립 | `packages/server/src/ws/handlers/statUpgrade.ts`·`packages/server/src/ws/statUpgradeDeps.ts` |
+| 입력란 | `packages/client/src/commandLine/interpretStatUpgradeCommand.ts` |
+| 표시(축하·공지) | `packages/client/src/components/describeStatUpgradeEvent.ts`·`describeSocialEvent.ts` |
+
+### 향상 원본 판정 표
+
+위에서 아래 순서로 판정한다. `amt = (경험치 − 100,000,000) / 1,000,000`(0 쪽 절단)이고 포트 이름은 `units`다.
+
+| # | 줄(`command11.c`) | 판정·동작 | 문구 |
+|---|---|---|---|
+| U1 | :951-954 | 초인이 아님 — 인자 판정보다 먼저 | "초인만이 가능합니다." |
+| U2 | :956-959 | 인자 없음 | `"체력" 과 "도력" 중 어느 것을 올리시려고요?`(안쪽 큰따옴표가 원문이다) |
+| U3 | :961-966 | `amt < 1` | "당신의 경험치로는 능력치 향상을 할 수 없습니다." |
+| U4 | :968-971 | 금화 < `amt` × 1,000,000 — 능력치·모르는 단어에도 적용 | "당신이 가진 돈으로는 능력치 향상을 할 수 없습니다." |
+| U5 | :973-977 | `체력`, 최대 체력 ≥ 2000이고 레벨 < 128 | "더이상은 체력을 올릴수 없습니다." |
+| U6 | :978-989 | 경험치·금화 −`amt` × 1,000,000, 최대 체력 +(2·`amt` − 1 + Σ(`mrand(0,3)` + 1)), 체력을 최대치로 채움 | — |
+| U7·U8 | :992-1008 | `도력` — U5·U6과 대칭 | "더이상은 도력을 올릴수 없습니다." |
+| U9 | :1012-1015 | 능력치 단어, 1억 초과 경험치 < 2,000,000 | "당신의 경험치로는 능력치를 올릴수 없습니다." |
+| U10 | :1016-1019 | 그 능력치 > 44 | "더이상 올릴수 없는 능력치입니다." |
+| U11 | :1020-1025 | 경험치 −2,000,000, 금화 −1,000,000, 능력치 +1, `mrand(0,1)`이 1이면 최대 체력 +4, 0이면 최대 도력 +3. 현재치는 그대로 | — |
+| U12 | :1096-1099 | 그 밖의 단어 | "어떤 능력치를 올리시려고요?" |
+| U13 | :1100-1102 | 주사위 4·4·4(셋째 값은 잠력격발 중이 아닐 때만) | — (옮기지 않는다) |
+| U14 | :1103 | 전 서버 공지 | `### <이름>님의 능력치가 향상이 되었습니다!` |
+| U15 | :1104 | 본인 | "축하합니다! 당신의 능력치가 올랐습니다!" |
+
+U9~U11의 줄 번호는 `힘` 갈래다. `민첩`·`맷집`·`지식`·`신앙심`(:1028-1093)도 판정·비용·문구가 같다. 단어는 정확히 일치해야 한다. 체력·도력은 1억 초과분을 백만 단위로 전부 쓰고 양을 고르는 인자가 없다. 전투·대기·방·은신 판정과 확인 대화가 없고 은신을 풀지 않는다.
+
+### 향상 와이어
+
+```text
+progress:statUpgrade  { target?, id? }   // target = hp·mp·strength·dexterity·constitution·intelligence·piety·unknown. 키 부재 = 인자 없음
+progress:statUpgraded {}                 // 본인 성공
+chat:notice { notice: { kind: 'statUpgrade', name } }
+```
+
+- 거부는 `error{rule_rejected, 원문, correlationId: id}` 1건이다. 라이브 미등록은 `error{internal}`이다.
+- 클라이언트 분류: `CLEARS_TRANSIENT_ERROR` true, `COMBAT_LOG_TYPES` false, 채널 `game`. 공지는 다른 `chat:notice`와 같은 채널을 탄다.
+
+### 향상 서버 흐름
+
+1. 입력은 등록 전투상태가 있으면 그 체력·도력을 얹은 문서, 없으면 라이브 문서다.
+2. `judgeStatUpgrade`가 거부하면 굴림·상태·마킹 없이 끝난다. 최대치 상한(U5·U7)은 잠력격발 +100을 포함한 유효 최대치, 능력치 상한(U10)은 자기 강화 기술을 포함한 유효 능력치로 본다.
+3. `applyStatUpgrade`가 새 문서를 만든다. 증가는 가산분과 base `stats`에 쓰고, 체력·도력을 사면 그 현재치를 새 유효 최대치로 채운다. 굴림은 부팅 전투 RNG(`defaultCombatRng`)다.
+4. `commitRefreshedCharacter`로 확정한다(재조립 → register → 마킹 1회). 재조립이 던지면 문서는 그대로다.
+5. 본인을 뺀 접속자에게 공지하고, 본인에게 공지 → `progress:statUpgraded` → `character:stats` 순으로 답한다.
+
+### 향상 저장
+
+`hpMaxBonus`·`mpMaxBonus`는 0 이상 정수인 선택 필드이고 키 부재는 0과 같다. 상한은 두지 않는다(원본의 2000 절단은 주석 처리돼 있다). `resolveHpMax`·`resolveMpMax`의 초인 갈래만 800·600에 더하고 다른 직업은 읽지 않는다. 최대치를 쓰는 곳은 모두 이 resolver를 거치므로 재생·부활·치유·건강 표시가 그대로 따른다.
+
+### 향상 입력란·표시
+
+입력란은 첫 인자만 대상으로 바꾸고(모르는 단어는 `unknown`) 로컬 거부를 두지 않는다. 원본이 직업(U1)을 인자 유무(U2)보다 먼저 보므로 인자가 없어도 서버로 보낸다. `향` 한 글자는 앞 항목 `향로`(이동)로 풀린다.
+
+### 향상 알려진 차이
+
+| 차이 | 원본 | 포트 |
+|---|---|---|
+| 최대치 저장 | `hpmax`·`mpmax`에 직접 더한다 | 초인 기본 최대치 + 가산분 필드. 초인은 레벨 127 고정이라 값은 같다 |
+| 레벨 경로 | `up_level`이 4의 배수 레벨에서 가산분을 지운다 | 초인은 수련·직업전환이 막혀 그 경로가 없다 |
+| 주사위 U13 | 4·4·4를 대입한다. 승급이 이미 4·4·4로 만들어 값은 그대로다(`command7.c:628-630`) | 저장 필드가 없어 옮기지 않는다. 포트 초인의 맨손 주사위는 `class_stats`의 5·5·5이고, 이 차이는 향상과 무관한 기존 차이다([`up-damage.md`](up-damage.md) 비목표) |
+| 공지 | `broadcast_all` 한 번이 본인을 포함한다 | 본인 제외 공지 + 본인 응답의 첫 이벤트. 순서는 같다 |
+| 굴림 횟수 | 32비트 경험치라 최대 2,047회 | `units`회이고 상한이 없다. 현실 값에서 수천 회다 |
+| 줄바꿈·색 | 공지·축하 앞 줄바꿈 | 버린다 |
+
+**되돌림 절차** — 되돌린 빌드의 strict `characterSchema`는 모르는 키를 거부한다. 배포 **전에** 지운다. 산 최대치는 사라지고 산 능력치는 남는다.
+
+```js
+db.characters.updateMany(
+  { $or: [{ hpMaxBonus: { $exists: true } }, { mpMaxBonus: { $exists: true } }] },
+  { $unset: { hpMaxBonus: '', mpMaxBonus: '' } },
+)
+```
+
+### 향상 결정
+
+| 항목 | 결정 | 근거 |
+|---|---|---|
+| 저장 | 선택 필드 둘, `schemaVersion` 8 유지, backfill 없음 | 기존 문서가 모두 통과하고 키 부재가 0과 같다 |
+| 가산 위치 | resolver의 초인 갈래 한 곳 | 원본 가산분은 초인에게만 생긴다. 소비처를 바꾸지 않는다 |
+| 대상 열거 | 모르는 단어를 `unknown`으로 서버에 보낸다 | 경험치·금화(U3·U4)가 모르는 단어(U12)보다 먼저다. 자유 텍스트가 와이어에 없다 |
+| 영속 | [`save-policy.md`](save-policy.md) 마킹 순서 표에 행을 두지 않는다 | 수련·직업전환과 같은 캐릭터 한 문서 경로다 |
+
+### 향상 테스트 위치
+
+| 파일 | 고정하는 것 |
+|---|---|
+| `packages/shared/src/protocol/statUpgradeCommands.test.ts`·`statUpgradeEvents.test.ts`·`chatNotice.statUpgrade.test.ts` | strict, 열거·단어 표, 원문 문구 |
+| `packages/shared/src/schema/character.statUpgrade.test.ts`·`packages/shared/src/progression/maxResolvers.statUpgrade.test.ts` | 선택 필드 경계, 초인만 가산(property) |
+| `packages/server/src/progression/statUpgrade.test.ts`·`.property.test.ts` | U1~U12 대조 표와 경계, 증가량 범위·바뀐 필드 한정(property) |
+| `packages/server/src/ws/handlers/statUpgrade.test.ts`·`.property.test.ts`·`.markOrder.test.ts` | 응답·거부·확정 횟수, 재조립 → 마킹 → 공지 순서 |
+| `packages/server/src/ws/router.statUpgrade.test.ts`·`statUpgradeLiveWorld.integration.test.ts` | 조건부 등록, 실소켓 구입·공지·저장·재접속 |
+| `packages/client/src/commandLine/interpretStatUpgradeCommand.test.ts`·`.property.test.ts` | 단어 변환, `bad_payload` 없음(property) |
+| `packages/client/src/components/describeStatUpgradeEvent.test.ts`·`describeSocialEvent.statUpgrade.test.ts` | 축하·공지 문구 |
+
 ## 후속 자리
 
-#346의 나머지 동사는 아래 갈래로 나눠 후속 토픽이 이 문서에 절을 더한다.
+#346의 여덟 동사는 모두 이식됐다. 명명·기억 뒤의 갈래와 기준 절은 아래 표와 같고, 그 아래는 범위 밖으로 남긴 일이다.
 
 | 순서 권장 | 토픽(안) | 동사 | 먼저 정할 점 |
 |---|---|---|---|
 | 2 | `class-change-command` | 직업전환 | 이식됨 — [§직업전환](#직업전환)이 기준이다 |
 | 3 | `title-description-commands` | 칭호, 칭호삭제, 묘사 | 이식됨 — [§칭호·묘사](#칭호묘사)가 기준이다 |
 | 4 | `offline-memo-notes` | 메모 | 이식됨 — [§메모](#메모)가 기준이다 |
-| 5 | `caretaker-stat-boost` | 향상 | ① 최대 체력·도력 영구 가산을 담을 필드 — 선택 필드로 두고 `computeHpMax`·`computeMpMax` 소비처가 더하게 할지, `schemaVersion`을 올려 backfill할지(범위가 가장 크다). ② 능력치 상한 44와 무작위 체력 4/도력 3. ③ 주사위 4·4·4(`command11.c:1100-1102`). ④ 전 서버 공지(`:1103`)를 `chat:notice` 새 kind로 |
+| 5 | `stat-upgrade-purchase` | 향상 | 이식됨 — [§향상](#향상)이 기준이다 |
 
-- 향상과 칭호·묘사는 둘 다 `packages/shared/src/schema/character.ts`에 필드를 더하므로 동시에 진행하지 않거나 삽입 자리를 미리 나눈다. 직업전환·메모는 캐릭터 스키마를 바꾸지 않는다.
+- 향상과 칭호·묘사는 `packages/shared/src/schema/character.ts`에 선택 필드를 더했다. 직업전환·메모는 캐릭터 스키마를 바꾸지 않는다.
 - **ONAMED 소비처**: 원본에서 ONAMED를 읽는 곳은 `교환`(`trade`, `command10.c:709-712` "교역할 수 있는 물건이 아닙니다.")뿐이다. 교환은 아직 포트에 없다(#343 남는 passthrough). 교환을 이식할 때 ONAMED 물건 거부를 넣는다.
 - 초인의 돌 생성(`update_moonstone`, `update.c:728-748`)과 이름 정렬 재삽입, DM 투명 `(*)` 표지는 범위 밖이다.
 - **묘사보기·칭호 색**: 방 목록의 사람별 묘사 줄은 묘사보기(PDSCRP) 설정과 방 표시 묶음(`roomViewShape`) 변경이 필요하고, 칭호 색은 색 설정(PANSIC·PBRIGH)이 필요하다. 둘 다 설정 표를 이식할 때 다룬다.

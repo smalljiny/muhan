@@ -41,6 +41,7 @@
 | 대상을 지목해 몬스터·사람에게 쓰는 클래스별 전투 기술 네 개(원본 명령어 `기습`·`교란`·`맹공`·`차기`) | 기습·교란·맹공·차기(묶어 부를 때 직업 전투 기술) | 기술 키 `backstab`·`circle`·`bash`·`kick`, 대기 슬롯 `nextAttackAt`·`nextKickAt`, 와이어 `skill:melee` | 근접 공격(일반 `공격`)·자기 강화 기술. 교란·맹공의 혼동은 주문 혼동과 같은 필드를 쓴다 |
 | 몬스터 한 마리를 지목해 쓰고 대기 슬롯 LT_TURNS 하나를 함께 쓰는 클래스별 기술 네 개(원본 명령어 `혈도봉쇄`·`독살포`·`방혼술`·`흡성대법`) | 대기 공유 기술(혈도봉쇄·독살포·방혼술·흡성대법) | 기술 키 `magic_stop`·`poison_mon`·`turn`·`absorb`, 대기 슬롯 `nextTurnAt`, 와이어 `skill:turnCooldown` | 직업 전투 기술(사람 대상·`nextAttackAt`/`nextKickAt`)·주문. 한 기술을 쓰면 네 기술 모두 기다린다 |
 | 영속 능력치(base)에 활성 자기 강화 기술의 가산을 더해 읽는 시점에 파생한 능력치 | 유효 능력치 | `effectiveStatsAt`, `effectiveStat`, `effectiveStrength` | 현재 능력치, 최종 능력치. 영속 `stats`는 base이고 유효 능력치를 저장하지 않는다 |
+| 초인이 1억 초과 경험치와 금화로 최대 체력·최대 도력·능력치 하나를 영구히 올리는 일(원본 명령어 `향상`) | 향상 | `statUpgrade`, `buy_states`, 와이어 `progress:statUpgrade`, 가산분 필드 `hpMaxBonus`·`mpMaxBonus` | 수련(레벨을 올리는 일), 자기 강화 기술(시간제) |
 | 이 체력 이하로 몬스터에게 맞으면 자동으로 도망하게 하는 임계값(원본 설정 키 `도망수치`, PWIMPY 임계값) | 도망수치 | `wimpy.threshold`, 비트 `PWIMPY`, 오라클 `WIMPYVALUE` (wimpy threshold) | — |
 | 몬스터 근접에 맞은 뒤 도망수치·공포(PFEARS) 판정으로 명령 없이 일어나는 도망 | 자동 도주 | `autoFlee`, `AutoFleeSeam`, `createAutoFlee` (auto-flee) | — |
 | 편지를 보내고 받는 방(원본 `RPOSTO`, 기준 월드 방 1040) | 우체국 | `RPOSTO`(방 플래그 10), `mail:*` 명령의 게이트 | 우편소, 포스트 오피스 |
