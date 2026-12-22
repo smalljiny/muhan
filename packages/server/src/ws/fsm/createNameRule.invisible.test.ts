@@ -28,6 +28,7 @@ describe('보이지 않는 문자가 든 캐릭터 이름', () => {
     ['점자 빈칸', '가\u2800'],
     ['변이 선택자', '가\uFE0F'],
     ['태그 문자', '\u{E0041}가'],
+    ['짝 없는 서로게이트', '가\uDB40'],
   ])('%s: 생성과 화자 이름 모두 거부한다', (_name, name) => {
     expect(createKind(name)).toBe('reject')
     expect(speakerNameAccepted(name)).toBe(false)

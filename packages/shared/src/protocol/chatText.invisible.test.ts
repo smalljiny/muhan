@@ -89,13 +89,31 @@ describe('이모지 결합 본문', () => {
   })
 })
 
+describe('짝 없는 서로게이트', () => {
+  it.each([
+    ['상위', '\uDB40'],
+    ['하위', '\uDC41'],
+  ])('%s 반쪽은 이름에서 금지하고 지운다', (_name, half) => {
+    expect(containsForbiddenNameChars(`가${half}람`)).toBe(true)
+    expect(stripForbiddenNameChars(`가${half}람`)).toBe('가람')
+    expect(containsForbiddenChatChars(half)).toBe(false)
+  })
+
+  it('사이의 금지 문자를 지워도 붙어서 새 금지 문자가 되지 않는다', () => {
+    expect(stripForbiddenNameChars('가\uDB40\u200E\uDC41')).toBe('가')
+  })
+
+  it('짝이 맞는 이모지는 이름에서 남긴다', () => {
+    expect(stripForbiddenNameChars('가\u{1F600}')).toBe('가\u{1F600}')
+  })
+})
+
 describe('유니코드 속성 드리프트', () => {
   // 실패하면 실행 엔진의 유니코드 버전이 바뀐 것이다 — chatText.ts의 DEFAULT_IGNORABLE_CLASS를 갱신한다.
-  it('이름 금지 집합은 DI·제어문자·줄·문단 구분자·점자 빈칸과 정확히 같다', () => {
-    const expected = /[\p{Default_Ignorable_Code_Point}\p{Cc}\u2028\u2029\u2800]/u
+  it('이름 금지 집합은 DI·제어문자·줄·문단 구분자·점자 빈칸·짝 없는 서로게이트와 정확히 같다', () => {
+    const expected = /[\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cs}\u2028\u2029\u2800]/u
     const mismatches: string[] = []
     for (let cp = 0; cp <= 0x10ffff; cp += 1) {
-      if (cp >= 0xd800 && cp <= 0xdfff) continue
       const ch = String.fromCodePoint(cp)
       if (containsForbiddenNameChars(ch) !== expected.test(ch)) mismatches.push(label(ch))
     }
@@ -107,6 +125,7 @@ describe('이름 금지 집합 property', () => {
   const piece = fc.oneof(
     fc.constantFrom(...NEW_NAME_FORBIDDEN),
     fc.constantFrom('\n', '\u202E', '\u200B', '\u200C', '\u200D', '\u2028', '\u3000', ' ', '가'),
+    fc.constantFrom('\uDB40', '\uDC41'),
     fc.string({ unit: 'binary', maxLength: 4 }),
   )
   const anyString = fc.array(piece, { maxLength: 12 }).map((parts) => parts.join(''))

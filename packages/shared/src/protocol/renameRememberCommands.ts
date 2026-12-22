@@ -39,7 +39,7 @@ export const RENAME_REMEMBER_TEXT = {
   rememberObservedGlowTail: '초인의 돌이 갑자기 밝은 빛을 내다 다시 투명해 집니다.',
 } as const
 
-/** 명명 — 미착용 소지품 하나의 이름을 바꾼다. 빈 이름은 받는다(D6, 서버가 판정 뒤 응답 없이 끝낸다). */
+/** 명명 — 미착용 소지품 하나의 이름을 바꾼다. 빈 이름은 받고(D6, 서버가 판정 뒤 응답 없이 끝낸다) 공백만 있는 이름은 받지 않는다. */
 export const itemRenameCommandSchema = z.strictObject({
   type: z.literal('item:rename'),
   ...targetOrdinalPayloadSchema.shape,
@@ -48,7 +48,8 @@ export const itemRenameCommandSchema = z.strictObject({
   name: z
     .string()
     .max(ITEM_RENAME_MAX_BYTES, { abort: true })
-    .refine((n) => legacyByteWidth(n) <= ITEM_RENAME_MAX_BYTES && !containsForbiddenNameChars(n)),
+    .refine((n) => legacyByteWidth(n) <= ITEM_RENAME_MAX_BYTES && !containsForbiddenNameChars(n))
+    .refine((n) => n === '' || n.trim() !== ''),
   id: z.string().optional(),
 })
 

@@ -6,14 +6,14 @@ import { ITEM_RENAME_MAX_BYTES, itemRenameCommandSchema } from './renameRemember
 
 /**
  * 명명 이름 수락 규칙(스펙 D5·D7): 와이어는 원본 바이트 폭 79 안이고 이름 금지 문자가 없는 이름만,
- * 그리고 그런 이름은 모두 받는다.
+ * 그리고 그런 이름은 모두 받는다. 단, 공백만 있는 이름은 받지 않는다(name-invisible-char-hardening D7).
  */
 
 const accepts = (name: string) =>
   itemRenameCommandSchema.safeParse({ type: 'item:rename', target: '검', name }).success
 
 const expected = (name: string) =>
-  legacyByteWidth(name) <= ITEM_RENAME_MAX_BYTES && !containsForbiddenNameChars(name)
+  legacyByteWidth(name) <= ITEM_RENAME_MAX_BYTES && !containsForbiddenNameChars(name) && (name === '' || name.trim() !== '')
 
 // 금지 문자·한글·ASCII가 섞이도록 고른 문자 집합
 const CHARS = ['a', ' ', '7', '(', '{', '가', '힣', '\u200c', '\u200d', '\u200e', '\n', '\u3164']

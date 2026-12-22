@@ -6,7 +6,8 @@
  * U+FEFF 폭 0 서식 문자, U+115F·U+1160·U+3164·U+FFA0 한글 채움 문자). `\p{Cf}` 전체를 막지는 않는다.
  * ZWNJ(U+200C)·ZWJ(U+200D)와 변이 선택자·태그 같은 그 밖의 Default_Ignorable 문자는 결합 이모지·문자
  * 결합에 쓰이므로 본문에서는 허용하되, 이것과 점자 빈칸(U+2800)·공백만 남은 본문은 빈 본문으로 본다.
- * 이름 금지 집합은 본문 금지 집합에 ZWNJ·ZWJ, Default_Ignorable 전체, 점자 빈칸을 더한 것이다.
+ * 이름 금지 집합은 본문 금지 집합에 ZWNJ·ZWJ, Default_Ignorable 전체, 점자 빈칸, 짝 없는 서로게이트를
+ * 더한 것이다.
  *
  * 서버 채팅 핸들러가 전달 전에 본문을 한 줄로 정규화하고, 아웃바운드 계약(chat:said.text)이
  * 같은 집합으로 금지 문자 부재를 단언한다. 리터럴 제어문자 대신 `\p{Cc}`·`\p{Bidi_Control}`과
@@ -41,7 +42,9 @@ const INVISIBLE_CLASS = `${DEFAULT_IGNORABLE_CLASS}${BRAILLE_BLANK}${JOINER_CLAS
 const FORBIDDEN_CHAT_RE = new RegExp(`[${FORBIDDEN_CHAT_CLASS}]`, 'u')
 // 지우기 전용(replace만 쓴다 — test()와 섞지 않아 lastIndex 문제가 없다).
 const FORBIDDEN_CHAT_GLOBAL_RE = new RegExp(`[${FORBIDDEN_CHAT_CLASS}]`, 'gu')
-const FORBIDDEN_NAME_RE = new RegExp(`[${INVISIBLE_CLASS}${FORBIDDEN_CHAT_CLASS}]`, 'u')
+// `\p{Cs}`(u 플래그에서는 짝 없는 서로게이트만) — 남겨 두면 사이의 금지 문자를 지울 때 두 반쪽이 붙어
+// U+E0041 같은 새 금지 문자가 된다.
+const FORBIDDEN_NAME_RE = new RegExp(`[${INVISIBLE_CLASS}${FORBIDDEN_CHAT_CLASS}\\p{Cs}]`, 'u')
 // 공백과 보이지 않는 문자만 남은 본문 — 보이는 글자가 없으므로 빈 본문으로 본다.
 const BLANK_BODY_RE = new RegExp(`^[\\s${INVISIBLE_CLASS}]*$`, 'u')
 

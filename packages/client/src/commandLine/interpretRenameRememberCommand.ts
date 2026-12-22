@@ -58,7 +58,7 @@ export function parseRenameLine(line: string): RenameLine {
 
 /**
  * 명명 — 인자 수(:1036-1040) 다음 원문 재해석 서수가 와이어 범위 밖이면 "그런 물건은 없어요."다. 이름은
- * 금지 문자를 지운 뒤 바이트 폭 79 안으로 자르고(D5·D7), 비어도 보낸다(D6).
+ * 금지 문자를 지운 뒤 바이트 폭 79 안으로 자르고(D5·D7), 비어도 보낸다(D6). 자른 뒤 공백만 남으면 빈 이름이다.
  */
 export function interpretRenameCommand(
   parsed: ParsedCommandLine,
@@ -69,7 +69,8 @@ export function interpretRenameCommand(
   const { ordinal, rawName } = parseRenameLine(line)
   const target = toNameForm(truncateTarget(targetArg.word), ordinal)
   if (!target) return reject(RENAME_REMEMBER_TEXT.noSuchObject)
-  const name = truncateLegacyBytes(stripForbiddenNameChars(rawName), ITEM_RENAME_MAX_BYTES)
+  const cut = truncateLegacyBytes(stripForbiddenNameChars(rawName), ITEM_RENAME_MAX_BYTES)
+  const name = cut.trim() === '' ? '' : cut
   return command({ type: 'item:rename', ...target, name })
 }
 

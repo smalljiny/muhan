@@ -113,50 +113,51 @@
 
 ## Story List
 
-### [ ] Story 1: 이름 금지 집합 확장·본문 빈 판정 확장·줄임말 저장 스키마 분리
+### [x] Story 1: 이름 금지 집합 확장·본문 빈 판정 확장·줄임말 저장 스키마 분리
 - **Type**: tdd
 - **Goal**: 이름 금지 집합에 DI 전체(열거)와 U+2800을 더하고 본문 빈 판정을 넓히되, 줄임말 캐릭터 문서 저장은 이름 구조·길이만 보게 해 기존 문서 로드를 지킨다(G1·G2·G4).
 - **Tasks**:
-  - [ ] T1.1 — Record merge-base, line baseline, and add new test files with git add -N
+  - [x] T1.1 — Record merge-base, line baseline, and add new test files with git add -N
     - P-0·P-L. `<LOCAL>/line-baseline.txt` 작성
-  - [ ] T1.2 — Write chatText.invisible.test.ts code point table and drift tests (RED)
+  - [x] T1.2 — Write chatText.invisible.test.ts code point table and drift tests (RED)
     - 새 `packages/shared/src/protocol/chatText.invisible.test.ts`, 스펙 §3.10 "코드 포인트 표" 전부: 대표 문자 20개(U+034F … U+2800) `it.each` — `containsForbiddenNameChars` 앞·가운데·뒤 true, `stripForbiddenNameChars` 제거, `containsForbiddenChatChars` false, `normalizeChatText` 단독 `''`·`가`와 함께면 문자 보존
     - 비 ASCII 공백 U+3000·U+00A0·U+2007·U+202F: 이름 false, 본문 단독 `''`
     - 이모지 결합 보존: `❤️`(U+2764 U+FE0F), `👨‍👩‍👧`, 잉글랜드 깃발(U+1F3F4 + 태그 + U+E007F)
     - 드리프트: U+0000–U+10FFFF(서로게이트 제외) 전수로 "열거 DI 클래스 일치 ⇔ `/\p{Default_Ignorable_Code_Point}/u` 일치". 열거 클래스는 export하지 않으므로 테스트는 "`containsForbiddenNameChars(ch)` ⇔ (DI ∨ `\p{Cc}` ∨ U+2028·U+2029 ∨ U+2800)"로 단언한다
     - property: `containsForbiddenChatChars(s) ⇒ containsForbiddenNameChars(s)`, `stripForbiddenNameChars` 결과에 금지 문자 없음·멱등(새 코드 포인트를 섞은 arbitrary)
-  - [ ] T1.3 — Write aliasCommands.stored.test.ts storage vs define tests (RED)
+  - [x] T1.3 — Write aliasCommands.stored.test.ts storage vs define tests (RED)
     - 새 `packages/shared/src/protocol/aliasCommands.stored.test.ts`: `characterSchema`가 이름 `a\uFE0F` 줄임말을 가진 문서를 받고 `aliasDefineCommandSchema`는 같은 이름을 거부. 공백·`#`·`~!`·15바이트 이름은 저장에서도 거부
     - `aliasDeleteCommandSchema`는 `a\uFE0F`를 거부(기존 `NO_FORBIDDEN_NAME_CHARS` 유지, 스펙 D9)
-  - [ ] T1.4 — Write createNameRule.invisible.test.ts and worldNames.forbidden.test.ts
+  - [x] T1.4 — Write createNameRule.invisible.test.ts and worldNames.forbidden.test.ts
     - 새 `packages/server/src/ws/fsm/createNameRule.invisible.test.ts`: `가\u2800`·`가\uFE0F`·`\u{E0041}가` 생성 거부 + `chat:said.speakerName` 거부(교차 일치, `createNameRule.cross.test.ts` 선례), `가\u3000나`는 둘 다 통과
     - 새 `packages/server/src/world/worldNames.forbidden.test.ts`: `data/world` 생물·물건 이름과 개발 시드 이름에 이름 금지 문자 0건(월드 적재는 `worldRuntime.test.ts`·`spawn.test.ts`의 `data/world` 읽기 선례를 따른다). 지금 0건을 고정하는 가드라 RED가 아니어도 된다
-  - [ ] T1.5 — Extend chatText.ts name set and blank-body regex with enumerated DI
+  - [x] T1.5 — Extend chatText.ts name set and blank-body regex with enumerated DI
     - `DEFAULT_IGNORABLE_CLASS`(17개 범위 이스케이프 열거, 주석에 "Unicode 17.0 DerivedCoreProperties `Default_Ignorable_Code_Point`"·드리프트 테스트로 갱신), `BRAILLE_BLANK = '\\u2800'`
     - `FORBIDDEN_NAME_RE` = `[\p{Cc}${REMOVABLE_CLASS}${JOINER_CLASS}${DEFAULT_IGNORABLE_CLASS}${BRAILLE_BLANK}]`(u), `BLANK_BODY_RE` = `^[\s${JOINER_CLASS}${DEFAULT_IGNORABLE_CLASS}${BRAILLE_BLANK}]*$`
     - `REMOVABLE_RE`·`FORBIDDEN_CHAT_RE`·`FORBIDDEN_CHAT_GLOBAL_RE`·`CONTROL_RUN_RE` 불변. `FORBIDDEN_NAME_GLOBAL_RE`는 `FORBIDDEN_NAME_RE` 파생이라 별도 갱신 없음. 함수 시그니처·export 불변, 머리 주석·함수 문서 주석 갱신
-  - [ ] T1.6 — Split stored alias name schema from wire name schema in aliasCommands.ts
+  - [x] T1.6 — Split stored alias name schema from wire name schema in aliasCommands.ts
     - 내부 `storedAliasNameSchema`(1자 이상·폭 14·공백·`#` 없음·`~!` 아님), `aliasNameSchema = storedAliasNameSchema.refine(...NO_FORBIDDEN_NAME_CHARS)`
     - `aliasEntrySchema = { name: storedAliasNameSchema, body: aliasBodySchema }`(export 이름 유지), `aliasDefineCommandSchema = aliasEntrySchema.extend({ name: aliasNameSchema, type, id })`
     - `aliasDeleteCommandSchema`는 그대로(`NO_FORBIDDEN_NAME_CHARS` 유지). :15 D18 주석 갱신
-  - [ ] T1.7 — Update createNameSchema header comment in sessionDeciders.ts
+  - [x] T1.7 — Update createNameSchema header comment in sessionDeciders.ts
     - :141 한 줄만(집합 설명에 "Default_Ignorable 전체·점자 빈칸")
-  - [ ] T1.8 — Move chatText.test.ts bottom import into the top import block
+  - [x] T1.8 — Move chatText.test.ts bottom import into the top import block
     - :199 삭제, :3–7 블록에 `stripForbiddenNameChars,` 1줄 추가. 단언 수정 없음
-  - [ ] T1.9 — Run tests and P-L/P-A/P-F/P-G checks
+  - [x] T1.9 — Run tests and P-L/P-A/P-F/P-G checks
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/chatText.invisible.test.ts src/protocol/aliasCommands.stored.test.ts`가 통과하고, T1.5·T1.6 적용 전 실행에서 실패했다(RED 기록을 Story 보고서에 남김)
-  - [ ] `pnpm --filter server exec vitest run src/ws/fsm/createNameRule.invisible.test.ts src/world/worldNames.forbidden.test.ts` 통과
-  - [ ] `pnpm --filter shared test`·`pnpm --filter server test`·`pnpm --filter client test` 통과(P-X: 목록 밖 기존 테스트 실패 시 커밋 없이 멈춤)
-  - [ ] 기존 `chatText.test.ts`·`aliasCommands.test.ts`·`aliasEvents.test.ts`·`aliasWire.test.ts`·`packages/shared/src/schema/character.aliases.test.ts` 단언 무수정 통과(`git diff "$MB" -- <파일>`에서 `chatText.test.ts`만 import 이동 2줄, 나머지는 출력 없음)
-  - [ ] `git diff --exit-code "$MB" -- packages/shared/src/schema/character.ts` 출력 없이 exit 0
-  - [ ] P-F 동결 경로 전체 `git diff --exit-code "$MB" -- …` exit 0
-  - [ ] P-A: `git diff --numstat "$MB"` 삭제 열 > 0인 파일이 `chatText.ts`(≤11)·`aliasCommands.ts`(≤6)·`sessionDeciders.ts`(≤1)·`chatText.test.ts`(=1)뿐
-  - [ ] P-L: `chatText.ts` ≤ B+24, `aliasCommands.ts` ≤ B+10, `sessionDeciders.ts` ≤ B+1, `chatText.test.ts` ≤ B
-  - [ ] `added packages/shared/src/protocol/chatText.ts | grep -E 'Default_Ignorable_Code_Point\}'`가 주석 줄만 낸다(정규식 본문에 `\p{Default_Ignorable_Code_Point}` 속성 이스케이프 없음 — D2): `added packages/shared/src/protocol/chatText.ts | grep -E "new RegExp.*Default_Ignorable"` 출력 0, exit 1
-  - [ ] `added packages/shared/src/protocol/chatText.ts | grep -E 'REMOVABLE_CLASS =|FORBIDDEN_CHAT_CLASS =|CONTROL_RUN_RE ='` 출력 0, exit 1(본문 집합 불변)
-  - [ ] `pnpm type-check`와 `pnpm lint` 통과(루트 스크립트 이름 `type-check`·`lint`)
-  - [ ] P-G 공통 grep 출력 0, exit 1
+  - [x] `pnpm --filter shared exec vitest run src/protocol/chatText.invisible.test.ts src/protocol/aliasCommands.stored.test.ts`가 통과하고, T1.5·T1.6 적용 전 실행에서 실패했다(RED 기록을 Story 보고서에 남김)
+  - [x] `pnpm --filter server exec vitest run src/ws/fsm/createNameRule.invisible.test.ts src/world/worldNames.forbidden.test.ts` 통과
+  - [x] `pnpm --filter shared test`·`pnpm --filter server test`·`pnpm --filter client test` 통과(P-X: 목록 밖 기존 테스트 실패 시 커밋 없이 멈춤)
+  - [x] 기존 `chatText.test.ts`·`aliasCommands.test.ts`·`aliasEvents.test.ts`·`aliasWire.test.ts`·`packages/shared/src/schema/character.aliases.test.ts` 단언 무수정 통과(`git diff "$MB" -- <파일>`에서 `chatText.test.ts`만 import 이동 2줄, 나머지는 출력 없음)
+  - [x] `git diff --exit-code "$MB" -- packages/shared/src/schema/character.ts` 출력 없이 exit 0
+  - [x] P-F 동결 경로 전체 `git diff --exit-code "$MB" -- …` exit 0
+  - [x] P-A: `git diff --numstat "$MB"` 삭제 열 > 0인 파일이 `chatText.ts`(≤11)·`aliasCommands.ts`(≤6)·`sessionDeciders.ts`(≤1)·`chatText.test.ts`(=1)뿐
+  - [x] P-L: `chatText.ts` ≤ B+24, `aliasCommands.ts` ≤ B+10, `sessionDeciders.ts` ≤ B+1, `chatText.test.ts` ≤ B
+  - [x] `added packages/shared/src/protocol/chatText.ts | grep -E 'Default_Ignorable_Code_Point\}'`가 주석 줄만 낸다(정규식 본문에 `\p{Default_Ignorable_Code_Point}` 속성 이스케이프 없음 — D2): `added packages/shared/src/protocol/chatText.ts | grep -E "new RegExp.*Default_Ignorable"` 출력 0, exit 1
+  - [x] `added packages/shared/src/protocol/chatText.ts | grep -E 'REMOVABLE_CLASS =|FORBIDDEN_CHAT_CLASS =|CONTROL_RUN_RE ='` 출력 0, exit 1(본문 집합 불변)
+  - [x] `pnpm type-check`와 `pnpm lint` 통과(루트 스크립트 이름 `type-check`·`lint`)
+  - [x] P-G 공통 grep 출력 0, exit 1
+- **Done**: c5abcc6a449fe329eb3c627346bb9428305cf0a2
 - **Commit**: `feat(shared): 이름 금지 집합에 보이지 않는 문자와 점자 빈칸을 더한다`
   ```
   이름 금지 집합에 Default_Ignorable_Code_Point 전체(17개 범위 열거)와
@@ -214,6 +215,9 @@
   명명 입력란은 이름 금지 문자를 지우고 79바이트로 자른 뒤 공백만 남으면
   빈 이름으로 보내 조용히 끝나게 한다. item:rename 와이어는 빈 이름이나
   공백 아닌 글자가 있는 이름만 받는다.
+
+  이름 금지 집합에 짝 없는 서로게이트도 더한다. 두 반쪽 사이의 금지 문자만
+  지우면 붙어서 새 금지 문자가 되어 입력란 줄이 bad_payload가 됐다.
 
   이름 계열 입력란 줄(명명·칭호·묘사·줄임말·우편·메모)이 새 금지 문자를
   섞어도 와이어 스키마를 통과하는지 property로 확인하고, 빈 채팅 본문과
@@ -279,3 +283,5 @@
 2. P-T에 `renameRememberCommands.property.test.ts`·`interpretRenameRememberCommand.property.test.ts` 두 파일을 더한다. 둘 다 G3 이전 규칙을 참조 모델로 적은 기존 property 테스트라, 공백만 이름을 생성하면 G3 구현과 결정적으로 어긋난다(스펙 §3.8의 "옛 규칙을 문자 그대로 고정한 단언" 예외에 해당한다고 판단). 각 참조 모델 1줄(주석 포함 ≤2줄) 수정으로 한정하고 PR 본문에 적는다.
 3. 드리프트 테스트는 열거 상수가 export되지 않으므로(새 export 없음, D6) `containsForbiddenNameChars` 판정과 "DI ∨ `\p{Cc}` ∨ U+2028·U+2029 ∨ U+2800"의 일치로 단언한다. 같은 성질(열거 DI = 속성 DI)을 공개 함수로 확인한다.
 4. G4(줄임말 저장 분리)를 G1과 같은 Story 1에 둔다. 스펙 §1.3이 G4를 G1의 안전 조건으로 보므로, 각 Story 커밋이 캐릭터 문서 로드를 깨지 않게 하려는 것이다. 기준 문서 갱신은 버전 bump와 함께 Story 3에 모은다.
+5. (구현 중) 이름 금지 집합에 짝 없는 서로게이트(`\p{Cs}`)를 더한다. `\uDB40\u200E\uDC41`에서 U+200E만 지우면 두 반쪽이 붙어 U+E0041이 되고, 명명·칭호·묘사·우편·메모 줄이 `bad_payload`를 만들어 G5가 깨진다. 단일 출처 `chatText.ts` 한 곳이라 동결 파일은 바뀌지 않는다. Story 2에서 처리한다.
+6. (구현 중) `worldNames.forbidden.test.ts`는 "0건" 대신 "제어문자를 뺀 0건 + 제어문자가 든 기존 생물 이름 두 개 고정"으로 단언한다. `data/world` 원본 이름에 U+0008·ANSI 색 코드가 이미 있고 `data`는 동결이다.

@@ -27,7 +27,8 @@ function referenceRename(line: string): { ordinal: number; rawName: string } {
 }
 
 function normalizeName(raw: string): string {
-  return truncateLegacyBytes(stripForbiddenNameChars(raw), ITEM_RENAME_MAX_BYTES)
+  const cut = truncateLegacyBytes(stripForbiddenNameChars(raw), ITEM_RENAME_MAX_BYTES)
+  return cut.trim() === '' ? '' : cut
 }
 
 // 물건 단어 — 한글·ASCII·임의 유니코드·`#` 서수 붙은 단어.
