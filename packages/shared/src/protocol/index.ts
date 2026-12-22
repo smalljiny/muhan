@@ -417,6 +417,19 @@ export {
   type GroupMemberView,
   type GroupNotice,
 } from './groupEvents.js'
+export { MARRIAGE_TEXT } from './marriageText.js'
+export {
+  marriageMarryCommandSchema,
+  marriageDivorceCommandSchema,
+  marriageSayCommandSchema,
+} from './marriageCommands.js'
+export {
+  marriageResultEventSchema,
+  marriageNoticeEventSchema,
+  marriageSaidEventSchema,
+  type MarriageResult,
+  type MarriageNotice,
+} from './marriageEvents.js'
 export {
   BOARD_TITLE_MAX_BYTES,
   BOARD_LINE_MAX_BYTES,

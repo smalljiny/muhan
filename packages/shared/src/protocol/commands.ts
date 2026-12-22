@@ -18,6 +18,7 @@ import * as aliasCommands from './aliasCommands.js'
 import { worldPeekCommandSchema, worldStealCommandSchema } from './peekStealCommands.js'
 import * as mailCommands from './mailCommands.js'
 import * as groupCommands from './groupCommands.js'
+import * as marriageCommands from './marriageCommands.js'
 import * as boardCommands from './boardCommands.js'
 import * as classChangeCommands from './classChangeCommands.js'
 import * as titleDescriptionCommands from './titleDescriptionCommands.js'
@@ -764,6 +765,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   groupCommands.groupLoseCommandSchema,
   groupCommands.groupListCommandSchema,
   groupCommands.groupSayCommandSchema,
+  ...marriageCommands.MARRIAGE_COMMAND_SCHEMAS, // 결혼·이혼·사랑말(marriage-commands §3.5)
   // 게시판 목록·쓰기 시작·확정·읽기·글삭제(room-bulletin-boards G5) — 규칙은 boardCommands.ts 머리말이 담당한다.
   boardCommands.boardListCommandSchema,
   boardCommands.boardComposeCommandSchema,

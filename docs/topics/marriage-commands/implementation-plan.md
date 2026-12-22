@@ -365,19 +365,19 @@ grep -c "PROTOCOL_VERSION = $N" docs/specs/transport-protocol.md
   Refs #37
   ```
 
-### [ ] Story 2: 청혼·이혼 신청 원장과 결혼·이혼·사랑말 순수 판정
+### [x] Story 2: 청혼·이혼 신청 원장과 결혼·이혼·사랑말 순수 판정
 
 - **Type**: tdd
 - **Goal**: 프로세스 메모리 원장과 M1~M13·V1~V7·S1~S3 순수 판정을 원본 순서대로 만든다(G2~G4 판정, §3.3·§3.4, D2·D3·D6).
 - **Tasks**:
-  - [ ] T2.1 — Implement createMarriageLedger for proposals and divorce requests
+  - [x] T2.1 — Implement createMarriageLedger for proposals and divorce requests
     - 새 `packages/server/src/marriage/marriageLedger.ts`: 스펙 §3.3 인터페이스 그대로. 키는 캐릭터 id. 세션 종료 훅을 두지 않는다.
     - 새 테스트 `packages/server/src/marriage/marriageLedger.test.ts`: 청혼·재청혼 덮어쓰기·취소 반환값, 이혼 신청·취소 반환값, `clear`가 둘 다 지움, 다른 id에 영향 없음, 원장 두 개가 서로 독립.
-  - [ ] T2.2 — Implement isMarried, judgeMarry, judgeDivorce, and judgeMarriageSay
+  - [x] T2.2 — Implement isMarried, judgeMarry, judgeDivorce, and judgeMarriageSay
     - 새 `packages/server/src/marriage/marriageRules.ts`: 문구 없이 판별 union 결과만 돌려준다. `isMarried`는 `spouseName: string`으로 좁히는 타입 가드다.
     - `judgeMarry` 입력은 방 flags, 행위자·대상의 `{ id, age, male, married, flags }`, 행위자·대상의 청혼 상대 id, `target` 빈 여부. 가시성은 `isFoundByWhois`를 쓴다.
     - `judgeDivorce` 입력은 행위자 기혼·청혼·이혼 신청 여부와 배우자 상태 `live(내 이름과 일치) | live(불일치) | absent(unknown | exists | gone)`. `absent(unknown)`이면 `lookup` 결과를 돌려 핸들러가 조회하게 한다. 불일치와 `gone`은 V4다(D6).
-  - [ ] T2.3 — Pin the oracle line table for M1-M13, V1-V7, and S1-S3
+  - [x] T2.3 — Pin the oracle line table for M1-M13, V1-V7, and S1-S3
     - 새 테스트 `packages/server/src/marriage/marriageRules.test.ts`: `it.each`로 행마다 한 케이스, 행 이름에 `M1 command11.c:1129`처럼 번호와 줄을 적는다. 각 행의 입력은 앞선 판정을 모두 통과한다.
 
       | 묶음 | 행과 원본 줄 |
@@ -388,15 +388,16 @@ grep -c "PROTOCOL_VERSION = $N" docs/specs/transport-protocol.md
 
     - 겹친 조건의 우선순위: M3이 M4·M5보다 먼저, V1이 V2보다 먼저, V3이 V4보다 먼저, S2가 S3보다 먼저.
     - 경계: 나이 `7 * 86400 - 1`초와 `7 * 86400`초(본인·대상), 자기 자신 지목(남 M7, 여 M8), 성별 키 부재 = 여성, M6의 네 조건(대상 없음·PDMINV·본인 실명·투명)과 PDINVI 예외.
-  - [ ] T2.4 — Add property tests for marriage and divorce judgments
+  - [x] T2.4 — Add property tests for marriage and divorce judgments
     - 새 테스트 `packages/server/src/marriage/marriageRules.property.test.ts`: 성혼이 나오면 이성·둘 다 25세 이상·둘 다 미혼·행위자 청혼 대기 없음. V7이 나오면 상대가 이혼 신청 상태이고 배우자 이름이 서로 일치. 같은 입력은 같은 결과(입력 불변).
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0, 통과 수가 기준선 이상
-  - [ ] 줄 대조 검증: `grep -oE '(M(1[0-3]|[1-9])|V[1-7]|S[1-3]) command11\.c:[0-9]+' packages/server/src/marriage/marriageRules.test.ts | cut -d' ' -f1 | sort -u | wc -l`이 23
-  - [ ] 순수성 검증: `grep -rnE "Math\.random|Date\.now|from '\.\./ws/" packages/server/src/marriage --include='*.ts'` 출력 0·exit 1
-  - [ ] 문구 부재 검증: `grep -nE "습니다|시려고요" packages/server/src/marriage/marriageRules.ts packages/server/src/marriage/marriageLedger.ts` 출력 0·exit 1
-  - [ ] P-A: 이 Story는 기존 파일을 바꾸지 않는다
-  - [ ] P-L·P-F·P-T(기존 테스트 변경 없음)·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0, 통과 수가 기준선 이상
+  - [x] 줄 대조 검증: `grep -oE '(M(1[0-3]|[1-9])|V[1-7]|S[1-3]) command11\.c:[0-9]+' packages/server/src/marriage/marriageRules.test.ts | cut -d' ' -f1 | sort -u | wc -l`이 23
+  - [x] 순수성 검증: `grep -rnE "Math\.random|Date\.now|from '\.\./ws/" packages/server/src/marriage --include='*.ts'` 출력 0·exit 1
+  - [x] 문구 부재 검증: `grep -nE "습니다|시려고요" packages/server/src/marriage/marriageRules.ts packages/server/src/marriage/marriageLedger.ts` 출력 0·exit 1
+  - [x] P-A: 이 Story는 기존 파일을 바꾸지 않는다
+  - [x] P-L·P-F·P-T(기존 테스트 변경 없음)·P-X 통과
+- **Done**: dc901a4651f94031396eeabe99f50c6e96380ff1
 - **Commit**: `feat(server): 결혼·이혼·사랑말 순수 판정과 청혼 원장을 더한다`
   ```
   command11.c의 결혼 13단계, 이혼 7단계, 사랑말 판정을 원본 순서 그대로
