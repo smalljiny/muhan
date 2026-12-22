@@ -276,6 +276,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'family:result': true,
   'family:notice': false,
   'family:listing': true,
+  'family:said': false,
+  'family:newsShown': true,
   // 결혼·이혼 결과는 본인 요청의 성공이고, 통지·사랑말은 상대의 행동으로도 온다.
   'marriage:result': true,
   'marriage:notice': false,

@@ -9,7 +9,7 @@
 **범위 밖**(다른 토픽·후속):
 
 - 방 게시판(`써`·`글삭제`·`게시판`, `읽어`·`봐`의 게시판 분기) — 3b, [`bulletin-boards.md`](bulletin-boards.md). composer 갈래와 저장소 주입 seam을 이 문서의 계약대로 재사용한다.
-- 패거리 공지(`패거리공지`, 접속 때 패거리 공지) — 토픽 4. 패거리 번호·두목 판정이 필요하다.
+- 패거리 공지(`패거리공지`, 접속 때 패거리 공지) — [`family-guild.md`](family-guild.md)가 맡는다.
 - 사용자정보(`pfinger`)의 편지 줄 — `MailStore`가 아니라 `FingerStore`가 `MailRepository.latestSentAt`을 쓴다([`user-finger.md`](user-finger.md)).
 - DM 메모장(`*메모`)·DM 우편 열람(`dm_view`) — DM·빌더 명령 트랙.
 - 접속 중인 받는 사람에게 실시간 알림, 편지 개별 삭제·읽음 표시·답장, 캐릭터 삭제 때 우편함 정리, 편집기 UI(여러 줄 텍스트 영역·미리보기·초안 보존, #62).

@@ -20,6 +20,7 @@ type FamilyStoreReads = Pick<
   | 'listMembershipsOf'
   | 'findMembershipsIn'
   | 'countMemberships'
+  | 'readNews'
 >
 
 /** 패거리 저장소에서 쓰는 조건부 쓰기. */
@@ -31,6 +32,8 @@ export type FamilyStoreWrites = Pick<
   | 'demoteMember'
   | 'removeMember'
   | 'restoreMember'
+  | 'appendNews'
+  | 'clearNews'
 >
 
 export type FamilyStoreFamilies = FamilyStoreReads & FamilyStoreWrites
@@ -109,6 +112,9 @@ export function createFamilyStore(
     removeMember: (characterId, familyId) => families.removeMember(characterId, familyId),
     restoreMember: (characterId, familyId, since) =>
       families.restoreMember(characterId, familyId, since),
+    readNews: (familyId) => families.readNews(familyId),
+    appendNews: (familyId, lines, now) => families.appendNews(familyId, lines, now),
+    clearNews: (familyId) => families.clearNews(familyId),
     findActiveCharacter: (name) => characters.findActiveByName(name),
     listRoster: async (familyId) =>
       (await readMembers(familyId)).map((doc) => ({ name: doc.name, class: doc.class })),

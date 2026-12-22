@@ -167,6 +167,8 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'family:result': false,
   'family:notice': false,
   'family:listing': false,
+  'family:said': false,
+  'family:newsShown': false,
   'marriage:result': false,
   'marriage:notice': false,
   'marriage:said': false,
@@ -706,6 +708,13 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
   'family:result': { type: 'family:result', result: { kind: 'applicationCancelled' } },
   'family:notice': { type: 'family:notice', notice: { kind: 'expelled' } },
   'family:listing': { type: 'family:listing', view: { kind: 'all', families: [] } },
+  'family:said': {
+    type: 'family:said',
+    speakerCharacterId: 'c2',
+    speakerName: '철수',
+    text: '안녕',
+  },
+  'family:newsShown': { type: 'family:newsShown', lines: ['모여라'] },
   'marriage:result': { type: 'marriage:result', result: { kind: 'proposed', name: '철수' } },
   'marriage:notice': {
     type: 'marriage:notice',

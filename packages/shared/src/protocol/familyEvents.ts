@@ -1,7 +1,11 @@
 import { z } from 'zod'
 import { containsForbiddenNameChars } from './chatText.js'
+import { containsForbiddenChatChars } from './chatText.js'
+import { familyNewsLineSchema } from './familyCommands.js'
 import { familyNameSchema } from './familyText.js'
+import { FAMILY_NEWS_MAX_LINES } from './familyText.js'
 import { CHARACTER_NAME_MAX } from './payloads.js'
+import { CHAT_TEXT_MAX } from './payloads.js'
 
 /**
  * 패거리 이벤트 와이어(family-guild-membership 스펙 §3.6). 모두 상태 이벤트라 correlationId를
@@ -41,6 +45,8 @@ export const familyComposingEventSchema = z.discriminatedUnion('step', [
     families: z.array(joinEntrySchema),
   }),
   z.strictObject({ type: z.literal('family:composing'), step: z.literal('leave') }),
+  // 공지 줄 입력 시작 — post.c:313-323
+  z.strictObject({ type: z.literal('family:composing'), step: z.literal('news') }),
 ])
 
 const resultSchema = z.discriminatedUnion('kind', [
@@ -54,6 +60,10 @@ const resultSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('left'), gold: goldSchema }),
   // 두목이 추방함 — command12.c:197·221
   z.strictObject({ kind: z.literal('expelled'), name: nameSchema }),
+  // 공지를 남김 — post.c:364
+  z.strictObject({ kind: z.literal('newsWritten') }),
+  // 두목이 공지를 지움 — post.c:330
+  z.strictObject({ kind: z.literal('newsDeleted') }),
 ])
 export type FamilyResult = z.infer<typeof resultSchema>
 
@@ -108,10 +118,30 @@ export const familyListingEventSchema = z.strictObject({
   view: viewSchema,
 })
 
+/** 패거리말 — 화자를 포함한 같은 패거리원 전원. 원본이 이름을 `%s`로 찍어 가리지 않는다(command11.c:764). */
+export const familySaidEventSchema = z.strictObject({
+  type: z.literal('family:said'),
+  speakerCharacterId: z.string().min(1),
+  speakerName: nameSchema,
+  text: z
+    .string()
+    .min(1)
+    .max(CHAT_TEXT_MAX)
+    .refine((text) => !containsForbiddenChatChars(text), '패거리말 본문에 금지 문자가 있다'),
+})
+
+/** 공지 전체 — 읽기 결과와 접속 공지. 머리줄은 표시하는 쪽이 그린다. */
+export const familyNewsShownEventSchema = z.strictObject({
+  type: z.literal('family:newsShown'),
+  lines: z.array(familyNewsLineSchema).min(1).max(FAMILY_NEWS_MAX_LINES),
+})
+
 /** serverEventSchema가 펼쳐 등록하는 패거리 이벤트 묶음. */
 export const FAMILY_EVENT_SCHEMAS = [
   familyComposingEventSchema,
   familyResultEventSchema,
   familyNoticeEventSchema,
   familyListingEventSchema,
+  familySaidEventSchema,
+  familyNewsShownEventSchema,
 ] as const

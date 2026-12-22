@@ -84,7 +84,7 @@ describe('App 채널 표시 필터', () => {
     renderWithStream()
 
     const boxes = within(channelGroup()).getAllByRole('checkbox')
-    expect(boxes).toHaveLength(10)
+    expect(boxes).toHaveLength(11)
     for (const box of boxes) expect(box).toBeChecked()
     for (const text of STREAM_TEXTS) expect(eventLog()).toHaveTextContent(text)
   })

@@ -64,7 +64,7 @@ export function useFamilyLiveWorld(
     apps = []
     stops = []
     await Promise.all(
-      ['characters', 'families', 'familyMembers'].map((name) =>
+      ['characters', 'families', 'familyMembers', 'familyNews'].map((name) =>
         mongo.db.collection(name).deleteMany({}),
       ),
     )

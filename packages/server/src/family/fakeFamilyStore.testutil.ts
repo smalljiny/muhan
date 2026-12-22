@@ -1,4 +1,4 @@
-import type { Character } from 'shared'
+import { FAMILY_NEWS_MAX_LINES, type Character } from 'shared'
 import { foldAscii } from '../info/whoList.js'
 import type { Family, FamilyMembership, FamilyMembershipStatus } from '../repo/familyRepository.js'
 import {
@@ -30,6 +30,8 @@ const WRITE_METHODS: Readonly<Record<FamilyStoreWriteMethod, true>> = {
   demoteMember: true,
   removeMember: true,
   restoreMember: true,
+  appendNews: true,
+  clearNews: true,
 }
 
 type FamilyStoreCall = {
@@ -41,6 +43,8 @@ export interface FakeFamilyStoreOptions {
   readonly families?: readonly Family[]
   readonly memberships?: readonly FamilyMembership[]
   readonly characters?: readonly Character[]
+  /** 패거리 번호별 공지 줄. */
+  readonly news?: Readonly<Record<number, readonly string[]>>
   /**
    * 조건부 쓰기를 반영하기 직전에 await한다. 이 안에서 라이브 상태를 바꾸면 "쓰기를 기다리는 동안 바뀐"
    * 상황이 되고, 던지면 그 쓰기가 반영되지 않은 채 같은 오류로 reject된다.
@@ -56,6 +60,7 @@ export interface FakeFamilyStore {
   readonly families: Map<number, Family>
   readonly memberships: Map<string, FamilyMembership>
   readonly characters: Map<string, Character>
+  readonly news: Map<number, readonly string[]>
 }
 
 const FIXTURE_TIME = new Date(Date.UTC(2026, 11, 22))
@@ -77,6 +82,7 @@ export function makeFamily(overrides: Partial<Family> = {}): Family {
 function memoryFamilies(
   families: ReadonlyMap<number, Family>,
   memberships: Map<string, FamilyMembership>,
+  news: Map<number, readonly string[]>,
 ): FamilyStoreFamilies {
   const rowsOf = (familyId: number) =>
     [...memberships.values()].filter((row) => row.familyId === familyId)
@@ -137,6 +143,17 @@ function memoryFamilies(
       Promise.resolve(remove(characterId, familyId, 'member')),
     restoreMember: (characterId, familyId, since) =>
       Promise.resolve(insert({ characterId, familyId, status: 'member', since })),
+    readNews: (familyId) => Promise.resolve(news.get(familyId) ?? []),
+    appendNews: (familyId, lines) => {
+      const next = [...(news.get(familyId) ?? []), ...lines]
+      if (next.length > FAMILY_NEWS_MAX_LINES) return Promise.resolve(false)
+      news.set(familyId, next)
+      return Promise.resolve(true)
+    },
+    clearNews: (familyId) => {
+      news.delete(familyId)
+      return Promise.resolve()
+    },
   }
 }
 
@@ -163,10 +180,13 @@ export function createFakeFamilyStore(options: FakeFamilyStoreOptions = {}): Fak
   const families = new Map((options.families ?? []).map((family) => [family.id, family]))
   const memberships = new Map((options.memberships ?? []).map((row) => [row.characterId, row]))
   const characters = new Map((options.characters ?? []).map((doc) => [doc._id, doc]))
+  const news = new Map(
+    Object.entries(options.news ?? {}).map(([familyId, lines]) => [Number(familyId), lines]),
+  )
   const calls: FamilyStoreCall[] = []
 
   const { directory, ...methods } = createFamilyStore(
-    memoryFamilies(families, memberships),
+    memoryFamilies(families, memberships, news),
     memoryCharacters(characters),
   )
   const recorded = Object.fromEntries(
@@ -180,5 +200,5 @@ export function createFakeFamilyStore(options: FakeFamilyStoreOptions = {}): Fak
     ]),
   ) as unknown as Omit<FamilyStore, 'directory'>
 
-  return { store: { ...recorded, directory }, calls, families, memberships, characters }
+  return { store: { ...recorded, directory }, calls, families, memberships, characters, news }
 }

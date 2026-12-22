@@ -33,7 +33,7 @@ describe.each([
       joinWith({ boss: null, bossOnline: false }),
     ],
     invalid: [
-      composing({ step: 'news' }),
+      composing({ step: 'talk' }),
       composing({ step: 'join' }),
       composing({ step: 'leave', families: [] }),
       joinWith({ extra: 1 }),

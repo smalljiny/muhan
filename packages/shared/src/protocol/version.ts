@@ -122,5 +122,8 @@
  *
  * 77 — quest-completion-rewards: 이벤트 quest:completed와 info:result{action:'info'}의 필수 questProgress. 판별 union
  * variant·strict 새 키로 구버전이 거부한다. 병합 직전 develop 값(76) + 1이며, 앞서면 develop + 1로 다시 매긴다.
+ *
+ * 78 — family-talk-news: 명령 family:say·family:news·family:newsWrite, 이벤트 family:said·family:newsShown 신설,
+ * family:composing step과 family:result kind 추가. 병합 직전 develop 값 + 1이다.
  */
-export const PROTOCOL_VERSION = 77
+export const PROTOCOL_VERSION = 78
