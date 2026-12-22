@@ -94,24 +94,24 @@ PR #417(#396)과 코드·데이터 파일이 겹치지 않는다. 기준 문서 
   Refs #388
   ```
 
-### [ ] Story 2: 월드 데이터 재생성과 이벤트 회귀
+### [x] Story 2: 월드 데이터 재생성과 이벤트 회귀
 
 - **Type**: tdd
 - **Goal**: 정리된 데이터를 커밋하고 생물 707·746이 실린 두 이벤트가 전달됨을 고정한다(스펙 G1~G4).
 - **Tasks**:
-  - [ ] T2.1 — Write failing tests before regenerating the data
+  - [x] T2.1 — Write failing tests before regenerating the data
     - `packages/server/src/ws/worldCreatureNameEvents.integration.test.ts`(신규): `creatures.json`에서 707·746 이름을 읽는다. `it.each`로 둘을 각각 방에 두고 `chat:action`을 보내 행위자와 관찰자가 `chat:acted`를 받는지 본다(`socialActionLiveWorld.integration.test.ts`의 도우미와 구성을 따른다). 같은 이름을 `creatureKillerName`으로 넘긴 `notifyPlayerDeath`의 `chat:notice`가 `chatNoticeEventSchema`를 통과하는지 본다(`playerDeathNotice.creatureKiller.test.ts` 구성)
     - `worldNames.forbidden.test.ts`: 기존 두 이름을 고정한 단언을 `[]`로 바꾸고 제어 문자를 빼고 보던 앞 단언(:52-56)도 이름을 그대로 검사하게 한다. 두 주석과 테스트 이름을 함께 고친다. `CONTROL_CHARS`는 지운다
     - 재생성 전에 실행해 새 테스트와 바꾼 단언이 제어 문자 때문에 실패하는지 확인한다
-  - [ ] T2.2 — Regenerate `data/world`
+  - [x] T2.2 — Regenerate `data/world`
     - `node packages/port/convertWorld.js legacy/muhan data/world`(`--pretty` 없이)
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0, P-F 통과
-  - [ ] `pnpm --filter server exec vitest run src/ws/worldCreatureNameEvents.integration.test.ts src/world/worldNames.forbidden.test.ts` exit 0
-  - [ ] `grep -lE '\\(b|u00[01])' data/world/creatures.json data/world/objects.json data/world/rooms.json` 출력 0줄, exit 1
-  - [ ] 다시 변환해도 같다: P-0의 `diff -rq` 출력이 `Only in data/world: events.json` 한 줄
-  - [ ] `git diff --name-only HEAD -- data/world | wc -l` 출력 145
-  - [ ] 제어 문자가 없던 값은 그대로다: 아래 명령의 출력이 `changed 460 bad 0`, exit 0
+  - [x] P-V 다섯 명령이 모두 exit 0, P-F 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/worldCreatureNameEvents.integration.test.ts src/world/worldNames.forbidden.test.ts` exit 0
+  - [x] `grep -lE '\\(b|u00[01])' data/world/creatures.json data/world/objects.json data/world/rooms.json` 출력 0줄, exit 1
+  - [x] 다시 변환해도 같다: P-0의 `diff -rq` 출력이 `Only in data/world: events.json` 한 줄
+  - [x] `git diff --name-only HEAD -- data/world | wc -l` 출력 145
+  - [x] 제어 문자가 없던 값은 그대로다: 아래 명령의 출력이 `changed 460 bad 0`, exit 0
     ```bash
     node -e '
     const { execFileSync } = require("child_process"), fs = require("fs")
@@ -128,6 +128,7 @@ PR #417(#396)과 코드·데이터 파일이 겹치지 않는다. 기준 문서 
     }
     console.log("changed", changed, "bad", bad); process.exit(bad ? 1 : 0)' "$MB"
     ```
+- **Done**: 370028659b1b00f1320c38595d0c638bf59e0274
 - **Commit**: `fix(world): 월드 데이터를 다시 만들어 이름과 글의 제어 문자를 없앤다`
   ```
   생물 안개유령·말하는 나무가 실린 동작과 사망 공지가 이름 규칙에 걸려
