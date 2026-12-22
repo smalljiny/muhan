@@ -513,38 +513,39 @@ COMMIT_MSG
   Refs #206
   ```
 
-### [ ] Story 6: 투표 판정·흐름과 서버 등록
+### [x] Story 6: 투표 판정·흐름과 서버 등록
 
 - **Type**: tdd
 - **Goal**: 투표소 방 상수, 순수 판정(`judgeVoteGate`·`judgeAgenda`·`judgeCast`), 열기·확정 흐름, 핸들러·전용 레인을 만들고 라이브 월드 묶음 → 라우터 → 부팅까지 연결해 `vote:open`·`vote:cast`가 원본 판정 순서·문구대로 응답한다(G1, §3.5, D2·D6·D7·D10·D11·D14·D16·D17·D24).
 - **Tasks**:
-  - [ ] T6.1 — Add RELECT room flag constant for the voting booth
+  - [x] T6.1 — Add RELECT room flag constant for the voting booth
     - `roomFlags.ts` 78 뒤 JSDoc(mtype.h:335, command11.c:202-205, 기준 월드 1999 하나) + `export const RELECT = 34`.
     - 새 `world/roomFlags.relect.data.test.ts`: 기준 월드(`loadWorldGraph`)에서 RELECT 방이 정확히 `[1999]`.
-  - [ ] T6.2 — Implement judgeVoteGate, judgeAgenda and judgeCast
+  - [x] T6.2 — Implement judgeVoteGate, judgeAgenda and judgeCast
     - 새 `packages/server/src/vote/voteRules.ts`(< 90줄): 스펙 §3.5.1 그대로. `INVINCIBLE`(`combat/constants.ts`), `RELECT`, `hasFlag`(`world/door.ts`, 인자 `number[]` — 방 플래그 타입에 맞춰 넘긴다), `ageFromPlayedSeconds`·`VOTING_AGE`(shared).
     - 새 `vote/voteRules.test.ts`(원본 줄 번호를 이름에): T1~T5 판정 부분(20세/21세 경계 `3×86400 − 1`·`3×86400`, class 8·9·12, V1이 V2보다 먼저, 방 플래그 `undefined` → `notBooth`), `judgeAgenda` null·closed·open, `judgeCast` revision 불일치·길이 불일치·일치.
-  - [ ] T6.3 — Implement openVote and castVote service flows
+  - [x] T6.3 — Implement openVote and castVote service flows
     - 새 `packages/server/src/vote/voteService.ts`(< 140줄): 스펙 §3.5.2 2단계·§3.5.3 2단계. 라이브 재조회(없으면 송신 0) → `readAgenda` → `judgeAgenda` → (열기) `readBallot`·`alreadyVoted` → `vote:composing` / (확정) `judgeCast` → `writeBallot` → `vote:recorded`. 거부는 `sendToCharacter`로 `error{rule_rejected, 원문, correlationId}`, 성공 이벤트에는 `correlationId` 없음.
-  - [ ] T6.4 — Create vote handlers with a dedicated lane and assembleVoteDeps
+  - [x] T6.4 — Create vote handlers with a dedicated lane and assembleVoteDeps
     - 새 `ws/handlers/vote.ts`(< 110줄, `ws/handlers/finger.ts` 구조): `createVoteOpenHandler`·`createVoteCastHandler` — 동기 라이브 없음 `error{internal, VOTE_TEXT.internal}`, `judgeVoteGate` 거부 원문, 통과 시 레인 투입 후 `undefined`, 포화 `error{rule_rejected, VOTE_TEXT.busy}`. 저장소 오류 → `logger.error({ err, characterId, type })` + `error{internal}`(쓰기 실패면 `vote:recorded` 없음).
     - 새 `ws/voteDeps.ts`(< 50줄): `assembleVoteDeps(castDeps, store, resolveRoomById)` — `store` 없으면 `undefined`, 있으면 `createBankLane` 새 인스턴스(진행 1 + 대기 4)를 열기·확정이 공유.
     - 새 테스트 `ws/handlers/vote.test.ts`(+ 필요 시 `vote.lane.test.ts`, 각 400줄 미만): 스펙 §3.11 T1~T9·T14~T22 표(T1 저장소 호출 0, T15 덮어쓰기, T16 `y` 뒤 중단은 클라이언트 몫이라 서버는 삭제 호출 0을 저장소 스파이로 확인, T17 열기 뒤 방 이동 → 확정 `notBooth`·쓰기 0, T18 열기 rev 2 → `replaceAgenda` → 확정 rev 2 `agendaChanged`, T19 길이 불일치, T20 6번째 `busy`, T21 reject → internal·로그 키 `characterId`·`type`만, T22 레인 차례 라이브 없음 → 송신 0), 79문항 안건에 79자 확정 성공(T23 서버 쪽), 거부 `id` 반향.
-  - [ ] T6.5 — Wire voteStore through bundle, wiring, registry deps, router, boot
+  - [x] T6.5 — Wire voteStore through bundle, wiring, registry deps, router, boot
     - `liveWorldWiringBundle.ts` `VoteStore` import + 104 뒤 JSDoc + `readonly voteStore?: VoteStore`. `liveWorldWiring.ts` 157 뒤 출력 타입 필드, 554 뒤 `voteStore: bundle.voteStore,`. `commandRegistryDeps.ts` 14 뒤 import, 55 뒤 `| 'voteStore'`, 122 뒤 `vote: assembleVoteDeps(wiring.castDeps, wiring.voteStore, wiring.resolveRoomById),`. `router.ts` import + 198 뒤 `readonly vote?: VoteHandlerDeps` + 383 뒤 `if (deps?.vote !== undefined) { registry.set('vote:open', …); registry.set('vote:cast', …) }`. `index.ts` 18 뒤 `VoteRepository` import, 69 뒤 `const votes = new VoteRepository(conn.db)`, 72 뒤 `await votes.init()`, 201 뒤 `voteStore: votes,`.
     - `mongoSocketHarness.testutil.ts`: `VoteStore` import, 끝 선택 인자 `vote?: { readonly store: VoteStore }`와 spread.
     - 새 `ws/router.vote.test.ts`(`router.finger.test.ts` 선례): `voteStore` 없으면 두 타입 미등록(`unknown_type`), 있으면 두 타입 등록과 같은 레인 공유.
-  - [ ] T6.6 — Add real socket and Mongo integration test for voting
+  - [x] T6.6 — Add real socket and Mongo integration test for voting
     - 새 `ws/voteLiveWorld.integration.test.ts`(`fingerLiveWorld.integration.test.ts` 하네스): 스펙 §3.11 실소켓 1~5 — ① 안건(rev 1, 2문항) 등록, `playedSeconds: 259200` 캐릭터를 방 1999에서 `vote:open` → `vote:composing`, `vote:cast{1,'AB'}` → `vote:recorded`, DB 문서 `{_id, revision: 1, choices: 'AB'}` ② 다시 열기 → `alreadyVoted: true` ③ `replaceAgenda` 뒤 옛 revision 확정 → `agendaChanged`, 새 열기 → `alreadyVoted: false` ④ `playedSeconds` 없는 class 0 → 나이 원문, 방 1에서 21세 → 투표소 원문 ⑤ `vote` 인자 없는 조립 → `error{unknown_type}`. (누적 시나리오 6은 Story 2의 `playTimeLiveWorld.integration.test.ts`가 맡는다.)
 - **Completion Criteria**:
-  - [ ] P-V 명령 전부 exit 0, 새 knip·deps 경고 0줄(Story 4의 `$L/knip-pending.txt` 줄도 사라졌다)
-  - [ ] `grep -cE "registry\.set\('vote:(open|cast)'" packages/server/src/ws/router.ts` 출력 2, `grep -nE 'await votes\.init\(\)' packages/server/src/index.ts` 한 줄, `grep -nE 'voteStore: votes' packages/server/src/index.ts` 한 줄
-  - [ ] D15·D21 보존 검증: P-N 다섯째 줄 출력 0, exit 1
-  - [ ] D22 보존 검증: P-N 여섯째 줄 출력 0, exit 1
-  - [ ] 기준 월드 RELECT 방 검증: `pnpm --filter server exec vitest run src/world/roomFlags.relect.data.test.ts` exit 0
-  - [ ] info 계열 동결 검증(D1): `git diff --exit-code "$MB" -- packages/server/src/ws/handlers/infoCommand.ts packages/server/src/info/whoList.ts packages/client/src/components/describeStatusSheet.ts` exit 0
-  - [ ] P-A: 이 Story가 바꾼 기존 파일 삭제 0, 이전 Story 값 유지
-  - [ ] P-L·P-F·P-N·P-T(기존 테스트 변경 없음, `mongoSocketHarness.testutil.ts` 추가만)·P-X 통과
+  - [x] P-V 명령 전부 exit 0, 새 knip·deps 경고 0줄(Story 4의 `$L/knip-pending.txt` 줄도 사라졌다)
+  - [x] `grep -cE "registry\.set\('vote:(open|cast)'" packages/server/src/ws/router.ts` 출력 2, `grep -nE 'await votes\.init\(\)' packages/server/src/index.ts` 한 줄, `grep -nE 'voteStore: votes' packages/server/src/index.ts` 한 줄
+  - [x] D15·D21 보존 검증: P-N 다섯째 줄 출력 0, exit 1
+  - [x] D22 보존 검증: P-N 여섯째 줄 출력 0, exit 1
+  - [x] 기준 월드 RELECT 방 검증: `pnpm --filter server exec vitest run src/world/roomFlags.relect.data.test.ts` exit 0
+  - [x] info 계열 동결 검증(D1): `git diff --exit-code "$MB" -- packages/server/src/ws/handlers/infoCommand.ts packages/server/src/info/whoList.ts packages/client/src/components/describeStatusSheet.ts` exit 0
+  - [x] P-A: 이 Story가 바꾼 기존 파일 삭제 0, 이전 Story 값 유지
+  - [x] P-L·P-F·P-N·P-T(기존 테스트 변경 없음, `mongoSocketHarness.testutil.ts` 추가만)·P-X 통과
+- **Done**: ea958ca14bd406547626701bbbff42bc356135d1
 - **Commit**: `feat(server): 투표소 투표 명령의 원본 판정과 저장 흐름을 연결한다`
   ```
   나이(18 + 누적 일수 21세 미만, 무적 이상 제외) → 투표소 방 → 안건

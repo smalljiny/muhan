@@ -21,6 +21,7 @@ import { interpretEquipCommand } from './interpretEquipCommand.js'
 import { interpretGiveCommand } from './interpretGiveCommand.js'
 import { interpretInfoCommand } from './interpretInfoCommand.js'
 import { interpretHelpCommand } from './interpretHelpCommand.js'
+import { interpretVoteCommand } from './interpretVoteCommand.js'
 import { interpretItemCommand } from './interpretItemCommand.js'
 import { interpretIncinerateCommand } from './interpretIncinerateCommand.js'
 import { interpretTradeCommand } from './interpretTradeCommand.js'
@@ -90,6 +91,7 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['info', (parsed) => interpretInfoCommand('info', parsed)],
   ['help', (parsed) => interpretHelpCommand('help', parsed)],
   ['welcome', (parsed) => interpretHelpCommand('welcome', parsed)],
+  ['vote', () => interpretVoteCommand()],
   ['bank', (parsed) => interpretBankCommand('bank', parsed)],
   ['deposit', (parsed) => interpretBankCommand('deposit', parsed)],
   ['withdraw', (parsed) => interpretBankCommand('withdraw', parsed)],
