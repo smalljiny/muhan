@@ -27,6 +27,13 @@
 | `lose` (내보내) — 아홉 동사 밖, #37 | `global.c:280` | `command4.c:728-808` | 0 / 1+ (첫 인자만) | 인자 없음은 `group:lose`(내 대장을 떠난다), 있으면 `group:lose{target, ordinal?}`. 서수 1~99 밖은 "그 사람은 당신을 따라다니고 있지 않습니다."로 로컬 거부(기준은 [`follow-group.md`](follow-group.md) §입력란 해석) |
 | `group` (그룹·무리) — 아홉 동사 밖, #37 | `global.c:281-282` | `command4.c:817-871` | 무시 | `group:list`(기준은 [`follow-group.md`](follow-group.md)) |
 | `gtalk` (그룹말·무리말·=) — 아홉 동사 밖, #37 | `global.c:328-330` | `command10.c:244-318` | 동사 앞 원문 | `group:say{text}`. 빈 본문도 보내 서버가 원본 순서(그룹 없음 → 빈 본문)로 거부하고, 상한 초과만 로컬 거부한다(기준은 [`follow-group.md`](follow-group.md) §입력란 해석) |
+| `family` (패거리가입) — 아홉 동사 밖, #37 | `global.c:442` | `command11.c:494-583` | 무시 | `family:joinOpen`. 이어지는 패거리 이름과 확인은 composer `family` 갈래가 묻고 `family:apply{name}`을 보낸다(기준은 [`family-guild.md`](family-guild.md)) |
+| `boss_family` (가입허가) — 아홉 동사 밖, #37 | `global.c:443` | `command11.c:585-648` | 0 / 1+ (첫 인자만, 서수 무시) | `family:approve{target}`. 인자 없음도 빈 대상으로 보내 서버가 원본 순서(두목 → 인자 없음)로 판정하고, 이름 상한 초과만 "현재 이용중이 아닙니다."로 로컬 거부한다(기준은 [`family-guild.md`](family-guild.md)) |
+| `out_family` (패거리탈퇴) — 아홉 동사 밖, #37 | `global.c:444` | `command11.c:650-727` | 무시 | `family:leaveOpen`. 이어지는 확인은 composer `family` 갈래가 묻고 `family:leave`를 보낸다(기준은 [`family-guild.md`](family-guild.md)) |
+| `fm_out` (패거리추방) — 아홉 동사 밖, #37 | `global.c:445` | `command12.c:151-235` | 0 / 1+ (첫 인자만, 서수 무시) | `family:expel{target}`. 인자 없음도 빈 대상으로 보내고, 이름 상한 초과만 "그런 사용자는 없습니다."로 로컬 거부한다(기준은 [`family-guild.md`](family-guild.md)) |
+| `family_who` (패거리누구) — 아홉 동사 밖, #37 | `global.c:440` | `command11.c:773-845` | 0 / 1 / 2+ | 인자가 정확히 하나면 `family:who{target}`(이름 상한 초과는 `가입허가`와 같은 로컬 거부), 그 밖은 `family:who`(기준은 [`family-guild.md`](family-guild.md)) |
+| `family_member` (패거리원) — 아홉 동사 밖, #37 | `global.c:446` | `command12.c:301-335` | 무시 | `family:members`(기준은 [`family-guild.md`](family-guild.md)) |
+| `list_family` (모든패거리) — 아홉 동사 밖, #37 | `global.c:449` | `command11.c:847-867` | 무시 | `family:list`(기준은 [`family-guild.md`](family-guild.md)) |
 | `marriage` (결혼) — 아홉 동사 밖, #37 | `global.c:433` | `command11.c:1112-1228` | 0 / 1+ (첫 인자만, 서수 무시) | `marriage:marry{target}`. 인자 없음도 빈 대상으로 보내 서버가 원본 순서(결혼식장 → 나이 → 신청 취소 → 기혼 → 인자 없음)로 판정하고, 이름 상한 초과만 "그런 사람을 찾을 수가 없군요."로 로컬 거부한다(기준은 [`marriage.md`](marriage.md)) |
 | `divorce` (이혼) — 아홉 동사 밖, #37 | `global.c:435` | `command11.c:1279-1339` | 무시 | `marriage:divorce`(기준은 [`marriage.md`](marriage.md)) |
 | `m_send` (사랑말) — 아홉 동사 밖, #37 | `global.c:434` | `command11.c:1235-1274` | 동사 앞 원문 | `marriage:say{text}`. 빈 본문도 보내 서버가 원본 순서(미혼 → 배우자 부재 → 빈 본문)로 거부하고, 상한 초과만 로컬 거부한다(기준은 [`marriage.md`](marriage.md)) |
@@ -155,7 +162,7 @@
 | 배정 | handler (동사) |
 |---|---|
 | #37 E7 — post-office-mail | `postsend`(편지보내기), `postread`(편지받기), `postdelete`(편지삭제) |
-| #37 E7 — family-marriage-follow | `family`·`out_family`·`fm_out`·`family_talk`·`family_who`·`family_member`·`family_news`·`list_family`·`boss_family`(패거리 계열·가입허가), `call_war`(선전포고), `invite`(초대) |
+| #37 E7 — family-marriage-follow | `family_talk`·`family_news`(패거리 계열), `call_war`(선전포고), `invite`(초대) |
 | DM·빌더 명령 트랙 | `*`로 시작하는 `dm_*` 계열 전부, `notepad`, `list_act`, `list_enm`, `list_charm` |
 
 목록은 병행 토픽이 병합되면 줄어든다(예: post-office-mail이 `post*` 세 handler를 더한다). 진행 대조는 #206에서 한다.

@@ -271,6 +271,11 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'group:members': true,
   'group:said': false,
   'group:notice': false,
+  // 패거리 대화 단계·결과·목록은 본인 요청의 성공이고, 통지는 남의 행동으로 온다.
+  'family:composing': true,
+  'family:result': true,
+  'family:notice': false,
+  'family:listing': true,
   // 결혼·이혼 결과는 본인 요청의 성공이고, 통지·사랑말은 상대의 행동으로도 온다.
   'marriage:result': true,
   'marriage:notice': false,

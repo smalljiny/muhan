@@ -22,6 +22,7 @@ export default defineConfig({
       exclude: [
         'src/index.ts',
         'src/ops/voteAgendaMain.ts',
+        'src/ops/familyMain.ts',
         'src/auth/firebaseVerifier.ts',
         '**/*.test.ts',
         'src/**/*.testutil.ts',

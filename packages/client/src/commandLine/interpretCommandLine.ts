@@ -30,6 +30,7 @@ import { interpretForgeCommand } from './interpretForgeCommand.js'
 import { interpretItemUseCommand } from './interpretItemUseCommand.js'
 import { interpretMailCommand } from './interpretMailCommand.js'
 import { interpretGroupCommand, interpretGroupSay } from './interpretGroupCommand.js'
+import { interpretFamilyCommand, isFamilyHandler } from './interpretFamilyCommand.js'
 import { interpretMarriageCommand, interpretMarriageSay } from './interpretMarriageCommand.js'
 import { interpretBoardCommand } from './interpretBoardCommand.js'
 import { interpretMeleeSkillCommand } from './interpretMeleeSkillCommand.js'
@@ -178,6 +179,7 @@ export function interpretCommandLine(line: string): CommandLineInterpretation {
     return interpretSayCommand(isSpeech(line) ? line.trim() : chatHeadOf(line))
   if (titleDescription.isTitleDescriptionHandler(handlerName))
     return titleDescription.interpretTitleDescription(handlerName, parsed, line)
+  if (isFamilyHandler(handlerName)) return interpretFamilyCommand(handlerName, parsed)
   if (entry?.handler === 'action') return interpretSocialVerb(entry.verb, parsed, chatHeadOf(line))
   if (handlerName === 'ply_aliases') return interpretAliasCommand(parsed, chatHeadOf(line))
   if (handlerName === 'gtalk') return interpretGroupSay(chatHeadOf(line))

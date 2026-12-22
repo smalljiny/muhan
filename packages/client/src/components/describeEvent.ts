@@ -173,6 +173,7 @@ import { describeItemEvent } from './describeItemEvent'
 import { describeGiveEvent } from './describeGiveEvent'
 import { describeMailEvent } from './describeMailEvent'
 import { describeGroupEvent } from './describeGroupEvent'
+import { describeFamilyEvent } from './describeFamilyEvent'
 import { describeMarriageEvent } from './describeMarriageEvent'
 import { describeBoardEvent } from './describeBoardEvent'
 import { describeMerchantEvent } from './describeMerchantEvent'
@@ -307,6 +308,8 @@ export function describeEvent(
   if (mailText !== undefined) return mailText
   const groupText = describeGroupEvent(event)
   if (groupText !== undefined) return groupText
+  const familyText = describeFamilyEvent(event)
+  if (familyText !== undefined) return familyText
   const marriageText = describeMarriageEvent(event)
   if (marriageText !== undefined) return marriageText
   const boardText = describeBoardEvent(event)

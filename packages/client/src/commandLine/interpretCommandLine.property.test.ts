@@ -10,6 +10,7 @@ import { CHAT_LOCAL_REJECT } from './interpretChatCommand.js'
 import { interpretCommandLine } from './interpretCommandLine.js'
 import { CORE_VERB_LOCAL_REJECT } from './interpretCoreVerbCommand.js'
 import { EQUIP_LOCAL_REJECT } from './interpretEquipCommand.js'
+import { FAMILY_LOCAL_REJECT } from './interpretFamilyCommand.js'
 import { GROUP_LOCAL_REJECT } from './interpretGroupCommand.js'
 import { MARRIAGE_LOCAL_REJECT } from './interpretMarriageCommand.js'
 import { GIVE_LOCAL_REJECT } from './interpretGiveCommand.js'
@@ -57,6 +58,7 @@ const OTHER_REJECT_MESSAGES: ReadonlySet<string> = new Set([
   ...Object.values(BANK_LOCAL_REJECT),
   ...Object.values(BANK_VAULT_LOCAL_REJECT),
   ...Object.values(DOOR_LOCAL_REJECT),
+  ...Object.values(FAMILY_LOCAL_REJECT),
   ...Object.values(INFO_LOCAL_REJECT),
   ...Object.values(ITEM_USE_LOCAL_REJECT),
   ...Object.values(TEACH_LOCAL_REJECT),

@@ -203,6 +203,11 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'group:members': false,
   'group:said': false,
   'group:notice': false,
+  // 패거리 대화 단계·결과·통지·목록은 전투가 아니라 이벤트 로그에 남는다.
+  'family:composing': false,
+  'family:result': false,
+  'family:notice': false,
+  'family:listing': false,
   // 결혼 결과·통지·사랑말은 전투가 아니라 이벤트 로그에 남는다.
   'marriage:result': false,
   'marriage:notice': false,

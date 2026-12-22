@@ -28,6 +28,7 @@ import { assembleSearchTrackDeps } from './searchTrackDeps.js'
 import { assemblePeekStealDeps } from './peekStealDeps.js'
 import { assembleMailDeps } from './mailDeps.js'
 import { assembleGroupDeps } from './groupDeps.js'
+import { assembleFamilyDeps } from './familyDeps.js'
 import { assembleMarriageDeps } from './marriageDeps.js'
 import { assembleBoardDeps } from './boardDeps.js'
 import { createWorldAnnouncer } from './worldNotice.js'
@@ -59,6 +60,7 @@ export type CommandDepsWiring = Pick<
   | 'memoStore'
   | 'fingerStore'
   | 'voteStore'
+  | 'familyStore'
 >
 
 /**
@@ -134,6 +136,7 @@ export function buildGameCommandDeps(
       wiring.resolveRoomById,
       undefined, // 벽시계는 기본값
       board,
+      wiring.familyStore?.directory,
     ),
     inventory: wiring.inventoryDeps,
     flee: wiring.fleeDeps,
@@ -157,6 +160,7 @@ export function buildGameCommandDeps(
       wiring.followRegistry,
       resolveConnection,
     ),
+    family: assembleFamilyDeps(wiring, resolveConnection),
     marriage: assembleMarriageDeps(
       wiring.castDeps,
       wiring.attackDeps.combatRegistry,

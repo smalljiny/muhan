@@ -162,6 +162,11 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'group:members': false,
   'group:said': false,
   'group:notice': false,
+  // 패거리 대화 단계·결과·통지·목록은 전투가 아니다.
+  'family:composing': false,
+  'family:result': false,
+  'family:notice': false,
+  'family:listing': false,
   'marriage:result': false,
   'marriage:notice': false,
   'marriage:said': false,
@@ -696,6 +701,10 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
     text: '안녕',
   },
   'group:notice': { type: 'group:notice', notice: { kind: 'followStarted', name: '철수' } },
+  'family:composing': { type: 'family:composing', step: 'leave' },
+  'family:result': { type: 'family:result', result: { kind: 'applicationCancelled' } },
+  'family:notice': { type: 'family:notice', notice: { kind: 'expelled' } },
+  'family:listing': { type: 'family:listing', view: { kind: 'all', families: [] } },
   'marriage:result': { type: 'marriage:result', result: { kind: 'proposed', name: '철수' } },
   'marriage:notice': {
     type: 'marriage:notice',

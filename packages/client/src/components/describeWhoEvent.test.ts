@@ -19,6 +19,7 @@ const HONG: WhoPlayer = {
   class: 2,
   race: 5,
   familyId: null,
+  familyName: null,
 }
 // 운영자(11)·용신족(2)·레벨 100 → 칭호 "도우미", 패거리 3, (*) 표시
 const MERLIN: WhoPlayer = {
@@ -28,9 +29,10 @@ const MERLIN: WhoPlayer = {
   class: 11,
   race: 2,
   familyId: 3,
+  familyName: '낭인',
 }
-// 검사(4)·난장이족(1)·레벨 30 → 칭호 "무인", 패거리 12345는 4바이트로 잘린다
-const ABC: WhoPlayer = { name: 'abc', marked: false, level: 30, class: 4, race: 1, familyId: 12345 }
+// 검사(4)·난장이족(1)·레벨 30 → 칭호 "무인", 패거리 이름은 4바이트로 잘린다
+const ABC: WhoPlayer = { name: 'abc', marked: false, level: 30, class: 4, race: 1, familyId: 12345, familyName: '회용사의회의실' }
 
 function who(layout: WhoResult['layout'], players: WhoPlayer[]): WhoResult {
   return { type: 'info:result', action: 'who', layout, players }
@@ -48,8 +50,8 @@ describe('describeWho 상세(wide, c5:422-487)', () => {
         WIDE_HEADER,
         WIDE_RULE,
         '홍길동           [ 05 ] 권법 인간족   [중립] 초보',
-        'Merlin       (*) [100 ] 운영 용신족   [3   ] 도우미',
-        'abc              [ 30 ] 검사 난장이족 [1234] 무인',
+        'Merlin       (*) [100 ] 운영 용신족   [낭인] 도우미',
+        'abc              [ 30 ] 검사 난장이족 [회용] 무인',
         '',
         '총 3명의 사용자가 무한대전을 이용하고 있습니다.',
       ].join('\n'),
@@ -64,6 +66,7 @@ describe('describeWho 상세(wide, c5:422-487)', () => {
       class: 99,
       race: 99,
       familyId: null,
+      familyName: null,
     }
 
     expect(describeWho(who('wide', [stranger, HONG]))).toBe(

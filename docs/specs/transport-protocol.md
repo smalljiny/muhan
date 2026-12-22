@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 75`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 76`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(74 → 75, 프로토콜 v75)는 #37 결혼의 명령 `marriage:marry`·`marriage:divorce`·`marriage:say`와 이벤트 `marriage:result`·`marriage:notice`·`marriage:said` 신설, `chat:notice` kind `married`·`divorced` 추가, 봐 결과(`info:result`)의 선택 키 `spouse` 추가다(`protocol/marriageCommands.ts`·`protocol/marriageEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(74) + 1이며 상세는 [`marriage.md`](marriage.md)가 소유한다.
+- 직전 bump(75 → 76, 프로토콜 v76)는 #37 패거리의 명령 `family:joinOpen`·`family:apply`·`family:approve`·`family:leaveOpen`·`family:leave`·`family:expel`·`family:who`·`family:members`·`family:list`와 이벤트 `family:composing`·`family:result`·`family:notice`·`family:listing` 신설, `chat:notice` kind `familyJoined`·`familyLeft`와 `info:result` 누구 접속자 `familyName` 추가다(`protocol/familyCommands.ts`·`protocol/familyEvents.ts`·`protocol/chatEvents.ts`·`protocol/infoEvents.ts`). 판별 union variant·공지 kind·`strictObject` 새 키로 구버전이 거부해 올렸고, 번호는 병합 직전 develop(75) + 1이며 상세는 [`family-guild.md`](family-guild.md)가 소유한다.
+- 그 전 bump(74 → 75, 프로토콜 v75)는 #37 결혼의 명령 `marriage:marry`·`marriage:divorce`·`marriage:say`와 이벤트 `marriage:result`·`marriage:notice`·`marriage:said` 신설, `chat:notice` kind `married`·`divorced` 추가, 봐 결과(`info:result`)의 선택 키 `spouse` 추가다(`protocol/marriageCommands.ts`·`protocol/marriageEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(74) + 1이며 상세는 [`marriage.md`](marriage.md)가 소유한다.
 - 그 전 bump(73 → 74, 프로토콜 v74)는 #401 대화 주문 행동의 `talk:replied` action variant `cast`·`castRefused`·`castApology`와 `talk:observed` action variant `cast` 추가다(`protocol/talkEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(73) + 1이며 상세는 [`monster-talk.md`](monster-talk.md)가 소유한다.
 - 그 전 bump(72 → 73, 프로토콜 v73)는 #347 `투표`의 명령 `vote:open`·`vote:cast`와 이벤트 `vote:composing`·`vote:recorded` 신설이다(`protocol/voteCommands.ts`·`protocol/voteEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(72) + 1이며 상세는 [`vote-ballot.md`](vote-ballot.md)가 소유한다.
 - 그 전 bump(71 → 72, 프로토콜 v72)는 #37 추종·그룹의 명령 `group:follow`·`group:lose`·`group:list`·`group:say`와 이벤트 `group:followed`·`group:lost`·`group:members`·`group:said`·`group:notice` 신설이다(`protocol/groupCommands.ts`·`protocol/groupEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(71) + 1이며 상세는 [`follow-group.md`](follow-group.md)가 소유한다.
@@ -134,7 +135,7 @@
 - `{ type: 'chat:reply', text: string(min 1, max 512), id?: string }` — 대답(#37, v47, 원본 `resend`). 연결 단위로 기억한 마지막 이야기 상대에게 답한다(`findWhoTarget` 완전 일치). 기록·대상이 없으면 `누구에게 말을 전하시려구요?`이고, 나머지 판정·응답은 `chat:tell`과 같다.
 - `{ type: 'chat:ignore', target?: string(min 1, max 40), id?: string }` — 듣기거부(#37, v47, 원본 `ignore`). 연결 단위 목록이라 접속이 끝나면 사라진다. `target`이 없으면 `chat:ignoreList` 1개로 목록을 돌려주고, 있으면 목록에 있으면 빼고(`removed`) 없으면 접속 중인 캐릭터를 찾아 앞에 넣는다(`added`). 접속 중이 아니거나 DM 투명이면 `그 사용자는 접속중이 아닙니다.`로 거부한다. 세션 연결이 없으면 `error{internal}`이다. 목록 크기 상한은 두지 않는다.
 - `{ type: 'chat:action', action: 40개 동사 enum, target?: string(min 1, max 64), ordinal?: int(≥ 1), text?: string(min 1, max 512), id?: string }` — 감정표현(#37, v49, 원본 `action`). `chat:emote`(E3-4)는 v49에서 삭제했다. `target`은 서버가 방에서 해석할 질의이고 `text`는 동사 앞 원문(부사 원문)이다. 침묵(PSILNC)이면 `error{rule_rejected, 한마디도 할수 없습니다!}`다.
-- 결과는 시점별 `chat:acted`(`actor`·`target`·`observer`, 투명 행위자·대상은 이름 null)이고, 전 서버 공지는 `chat:notice{notice: kind 판별 union}`(`arrived`·`departed`·`died`·`levelUp`·`prestige`·`statUpgrade`·`married`·`divorced`)다. 둘 다 상태 이벤트라 `correlationId`를 싣지 않는다. 판정·와이어 상세는 [`social-chat.md`](social-chat.md)가 담당한다.
+- 결과는 시점별 `chat:acted`(`actor`·`target`·`observer`, 투명 행위자·대상은 이름 null)이고, 전 서버 공지는 `chat:notice{notice: kind 판별 union}`(`arrived`·`departed`·`died`·`levelUp`·`prestige`·`statUpgrade`·`married`·`divorced`·`familyJoined`·`familyLeft`)다. 둘 다 상태 이벤트라 `correlationId`를 싣지 않는다. 판정·와이어 상세는 [`social-chat.md`](social-chat.md)가 담당한다.
   - 감정표현은 `ChannelPort`를 거치지 않고 핸들러가 방 점유자마다 `sendToRoom`으로 보낸다. 시전 의존(`deps.cast`)이 있을 때만 등록되며, 옛 `chat:emote` 프레임은 레지스트리에 없어 `unknown_type`으로 거부된다.
 - `{ type: 'world:move', direction: string(min 1, max 32), id?: string }` — 이동.
   - `direction`은 방 그래프 출구 **이름**과 정확히 일치해야 하는 문자열이다. 상한 32는 입력 위생용이다(어떤 출구 이름도 이 안에 든다).
@@ -353,7 +354,7 @@
   - compare 무기: `{ action: 'compare', item: string(min 1), kind: 'weapon', minLevel: int | null, perClass: { fighter, assassinThief, paladinRanger, others: int } | null }`
   - status: `{ action: 'status', name: string(min 1), cells: int(0..15), tier: 'cyan'|'green'|'yellow'|'magenta'|'red' }`
   - time: `{ action: 'time', gameHour: int(0..23), realTimeMs: int(min 0) }`
-  - who: `{ action: 'who', layout: 'wide'|'compact', players: [{ name: string(min 1), marked: boolean, level: int(min 1), class: int, race: int, familyId: int(min 1) | null }] }` (v39). 표시 문자열 없이 정수 코드만 싣고 클라이언트가 shared 카탈로그로 그린다.
+  - who: `{ action: 'who', layout: 'wide'|'compact', players: [{ name: string(min 1), marked: boolean, level: int(min 1), class: int, race: int, familyId: int(min 1) | null, familyName: string | null }] }` (v39, `familyName`은 v76). 직업·종족은 정수 코드만 싣고 클라이언트가 shared 카탈로그로 그린다. 패거리는 운영자가 정한 이름이라 카탈로그에 없어 이름을 싣는다.
   - whois: `{ action: 'whois', name: string(min 1), gender: 'male'|'female', level: int(min 1), class: int, race: int }` (v39)
   - health·info: `protocol/infoSheetEvents.ts`의 `healthResultSchema`·`infoSheetResultSchema`(v56) — 값만 싣고 문구는 클라이언트가 원본 printf 형식으로 그린다. 필드는 [`info-commands.md`](info-commands.md) §건강·점수·§정보가 기준이다.
   - who 접속자·whois·health·info는 선택 키 `title?`(고른 칭호 원문, 없으면 키 없음, #346)을 싣는다. 건강·봐 자신·사람의 `description`은 캐릭터 묘사 저장값이다.
@@ -904,6 +905,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 72→73: #347 `vote:open`·`vote:cast` 명령, `vote:composing`·`vote:recorded` 이벤트 신설(`voteCommands.ts`·`voteEvents.ts`)
   - 73→74: #401 `talk:replied` action variant `cast`·`castRefused`·`castApology`, `talk:observed` action variant `cast` 추가(`talkEvents.ts`)
   - 74→75: #37 `marriage:*` 명령 셋, 이벤트 셋 신설(`marriageCommands.ts`·`marriageEvents.ts`), `chat:notice` kind 둘과 봐 `spouse` 키 추가
+  - 75→76: #37 `family:*` 명령 아홉·이벤트 넷 신설(`familyCommands.ts`·`familyEvents.ts`), `chat:notice` kind 둘과 누구 `familyName` 키 추가
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.

@@ -1,0 +1,171 @@
+import { z } from 'zod'
+import { legacyByteWidth } from '../naming/legacyByteWidth.js'
+import { containsForbiddenNameChars } from './chatText.js'
+
+/** 패거리 번호 범위. 0은 원본에서 무소속이라 쓰지 않는다(D6). */
+export const FAMILY_ID_MIN = 1
+export const FAMILY_ID_MAX = 15
+
+/** 패거리 이름의 EUC-KR 바이트 상한 — 원본 15바이트 배열에서 끝 NUL을 뺀 값(`global.c:74-76`). */
+export const FAMILY_NAME_MAX_BYTES = 14
+
+/** 해체된 패거리의 두목 칸 표시(`command11.c:548`). */
+export const FAMILY_DISSOLVED_BOSS = '*해체*'
+
+/** 가입보조금 표 값 1의 냥 금액(`command11.c:629`). */
+export const FAMILY_SUBSIDY_UNIT = 10_000
+
+/** 탈퇴비 = 가입보조금 × 이 값(`command11.c:709`). */
+export const FAMILY_LEAVE_FEE_MULTIPLIER = 2
+
+/** 가입보조금 표 값 상한 — 운영 입력 실수 방지용이며 원본에는 없다(D8). */
+export const FAMILY_SUBSIDY_UNITS_MAX = 10_000
+
+/** 패거리 이름. 원본이 `%s`로 읽어 공백을 담을 수 없고, 해체 표시와 같은 이름은 쓰지 않는다. */
+export const familyNameSchema = z
+  .string()
+  .min(1)
+  .refine((name) => legacyByteWidth(name) <= FAMILY_NAME_MAX_BYTES, {
+    message: `패거리 이름은 ${FAMILY_NAME_MAX_BYTES}바이트 이하여야 한다`,
+  })
+  .refine((name) => !/\s/u.test(name), { message: '패거리 이름에 공백을 쓸 수 없다' })
+  .refine((name) => !containsForbiddenNameChars(name), {
+    message: '패거리 이름에 금지 문자를 쓸 수 없다',
+  })
+  .refine((name) => name !== FAMILY_DISSOLVED_BOSS, {
+    message: '해체 표시는 패거리 이름으로 쓸 수 없다',
+  })
+
+/**
+ * 패거리 원문 문구(family-guild-membership 스펙 §1.1.2~§1.1.6, iconv -f euc-kr). 앞뒤 줄바꿈만 버리고
+ * 띄어쓰기와 끝 공백은 원문 그대로 둔다. 줄바꿈과 `%-20s` 같은 칸 맞춤은 표시하는 쪽이 한다.
+ *
+ * 거부 문구는 서버가, 결과·통지 문구는 클라이언트가 이 표에서 가져온다(단일 출처).
+ * 인자 이름: `n`은 캐릭터 이름, `f`는 패거리 이름이다.
+ */
+export const FAMILY_TEXT = {
+  // command11.c:506 (J1)
+  joinAlreadyMember: '당신은 이미 패거리에 가입이 되어있습니다.',
+  // command11.c:512 (J2)
+  joinAlreadyApplied: '당신은 이미 가입신청을 해두고 있습니다.',
+  // command11.c:537 (J3), :858 (F1) 같은 문구
+  listHeader: '다음과 같은 패거리가 있습니다.',
+  // command11.c:538 (J3), :859 (F1) 같은 열 머리
+  nameColumn: '패거리이름',
+  // command11.c:538 (J3) — 모든패거리의 `두목이름`과 띄어쓰기가 다르다
+  joinBossColumn: '두목 이름',
+  // command11.c:542 (J3)
+  joinAskWhich: '당신은 어떤 패거리에 가입을 원하십니까? ',
+  // command11.c:543 (J3)
+  joinAskName: '패거리의 이름을 입력해 주십시요.  ',
+  // command11.c:549 (J4)
+  joinDissolved: '해체된 패거리입니다.',
+  // command11.c:555 (J5)
+  joinBossOffline: (n: string) => `패거리의 두목인 ${n}님이 현재 이용중이 아닙니다.`,
+  // command11.c:560 (J6)
+  joinConfirm: (f: string) => `${f}에 가입을 하시겠습니까? (예/아니오) `,
+  // command11.c:564 (J7)
+  joinNoSuchFamily: '잘못된 선택입니다.',
+  // command11.c:569 (J8)
+  joinDeclined: '가입 신청을 취소합니다.',
+  // command11.c:576 (J9, 두목)
+  applicationReceived: (n: string) => `>>> ${n}님이 당신의 패거리에 가입하기를 원합니다.`,
+  // command11.c:578 (J9, 본인 첫 줄)
+  applied: '가입 신청을 하였습니다. ',
+  // command11.c:579 (J9, 본인 둘째 줄)
+  appliedWait: '패거리 두목의 허가를 기다리십시요.',
+
+  // command11.c:603 (A1)
+  approveNotBoss: '패거리의 두목만이 가능합니다.',
+  // command11.c:607 (A2)
+  approveNoTarget: '누구의 가입을 허가 하시겠습니까?',
+  // command11.c:617 (A3), :798 (W2) 같은 문구
+  targetNotOnline: '현재 이용중이 아닙니다.',
+  // command11.c:623 (A4)
+  approveNotApplicant: '당신의 패거리에 가입신청을 한 사람이 아닙니다.',
+  // command11.c:630 (A5)
+  approveShortOfGold: '당신의 자금사정으로는 패거리원을 받을수 없습니다.',
+  // command11.c:640 (A6, 두목 첫 줄)
+  approved: (n: string) => `${n}님의 패거리 가입을 허가하였습니다.`,
+  // command11.c:641 (A6, 두목 둘째 줄)
+  approvedGift: (n: string) => `${n}님에게 가입축하금을 지급하였습니다.`,
+  // command11.c:642 (A6, 전체)
+  joinedNotice: (n: string, f: string) => `### ${n}님이 ${f}에 가입을 하였습니다.`,
+  // command11.c:644 (A6, 대상 첫 줄)
+  joinApproved: '당신은 당신의 패거리로부터 가입축하금을 받았습니다.',
+  // command11.c:645 (A6, 대상 둘째 줄), :719 (L7 본인 둘째 줄) 같은 문구
+  goldNow: (gold: number) => `당신은 이제 ${gold}냥을 갖고 있습니다.`,
+
+  // command11.c:681 (L1)
+  leaveBossCannot: '패거리의 두목은 탈퇴를 할수 없습니다.',
+  // command11.c:686 (L2)
+  applicationCancelled: '패거리 가입신청을 취소합니다.',
+  // command11.c:693 (L3)
+  leaveNotMember: '당신은 어떤 패거리에도 가입이 되어 있지 않습니다.',
+  // command11.c:700 (L4)
+  leaveConfirm: '당신은 지금 현재의 패거리를 탈퇴하실 생각입니까? (예/아니오) ',
+  // command11.c:704 (L5), :711 (L6 둘째 줄) 같은 문구
+  leaveDeclined: '패거리를 탈퇴하지 않았습니다.',
+  // command11.c:710 (L6 첫 줄)
+  leaveShortOfGold: '당신이 가진 돈으로는 패거리탈퇴비를 낼수 없습니다.',
+  // command11.c:715 (L7, 본인 첫 줄)
+  left: '당신은 패거리에서 탈퇴를 하였습니다.',
+  // command11.c:716 (L7, 전체)
+  leftNotice: (n: string, f: string) => `### ${n}님이 ${f}에서 탈퇴를 하였습니다.`,
+
+  // command12.c:170 (X1)
+  expelNotBoss: '패거리의 두목만이 사용가능한 명령입니다.',
+  // command12.c:174 (X2)
+  expelNoTarget: '누구를 패거리에서 쫓아내시려고요?',
+  // command12.c:180 (X3)
+  expelSelf: '자기 자신을 추방하려고요?',
+  // command12.c:185 (X4, :190 같은 문구)
+  expelNoSuchUser: '그런 사용자는 없습니다.',
+  // command12.c:204 (X5, :210), :226 (X6, :231) 같은 문구
+  expelNotMember: '그 사람은 당신의 패거리원이 아닙니다.',
+  // command12.c:197 (X5), :221 (X6) 두목 — 같은 문구
+  expelledMember: (n: string) => `${n}님을 패거리에서 추방하였습니다.`,
+  // command12.c:222 (X6, 대상)
+  expelled: '당신은 패거리에서 추방되었습니다.',
+
+  // command11.c:789 (W1)
+  whoBlind: '당신은 눈이 멀어 있습니다!',
+  // command11.c:802 (W2)
+  whoisNone: (n: string) => `${n}님은 어떤 패거리에도 소속되어 있지 않습니다.`,
+  // command11.c:807 (W2)
+  whoisApplicant: (n: string, f: string) => `${n}님은 [${f}] 패거리에 가입을 신청중입니다.`,
+  // command11.c:810 (W2)
+  whoisMember: (n: string, f: string) => `${n}님은 [${f}] 패거리에 속해있습니다.`,
+  // command11.c:815 (W3)
+  whoNone: '당신은 어떤 패거리에도 소속되어 있지 않습니다.',
+  // command11.c:820 (W4) — 뒤에 빈 줄이 온다
+  whoApplicantHeader: (f: string) => `당신은 [${f}] 패거리에 가입을 신청중입니다.`,
+  // command11.c:823 (W4) — 뒤에 빈 줄이 온다
+  whoMemberHeader: (f: string) => `당신은 [${f}] 패거리에 소속되어 있습니다.`,
+  // command11.c:831 (W5) — 이름 `%-14s` 앞
+  whoMemberPrefix: '   ',
+  // command11.c:835 (W5) — 이름 `%-14s` 앞
+  whoApplicantPrefix: '(-)',
+  // command11.c:843 (W5)
+  whoTotal: (count: number) => `총 ${count}명의 패거리원들이 이용중입니다.`,
+
+  // command12.c:312 (M1)
+  rosterNotMember: '당신은 패거리에 가입되어 있지 않습니다.',
+  // command12.c:326 (M2)
+  rosterHeader: (f: string) => `당신은 [${f}] 패거리에 가입되어 있습니다.`,
+  // command12.c:333 (M2)
+  rosterTotal: (count: number) => `총 ${count}명의 사람들이 가입되어 있습니다.`,
+
+  // command11.c:859 (F1)
+  listBossColumn: '두목이름',
+  // command11.c:860 (F1)
+  listDivider: '--------------------------------------------',
+  // command11.c:864 (F1) — 해체한 패거리도 센다
+  listTotal: (count: number) => `총 ${count} 개의 패거리가 활동중에 있습니다.`,
+
+  // command5.c:476 (WH) — 누구 목록 패거리 열. 원문의 끝 공백은 열 구분이라 표시하는 쪽이 넣는다
+  neutralTag: '[중립]',
+
+  // 원문 아님(포트 문구, C1) — 패거리 레인이 가득 찼을 때
+  busy: '패거리 일을 보고 있습니다. 잠시 후 다시 하세요.',
+} as const

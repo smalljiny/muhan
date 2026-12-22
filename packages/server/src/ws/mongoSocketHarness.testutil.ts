@@ -12,6 +12,7 @@ import type { BoardStore } from '../board/boardStore.js'
 import type { MemoStore } from '../memo/memoStore.js'
 import type { FingerStore } from '../finger/fingerStore.js'
 import type { VoteStore } from '../repo/voteRepository.js'
+import type { FamilyStore } from '../family/familyStore.js'
 import type { PlayTimeHandler } from '../world/playTimeBinding.js'
 import { WorldRepository } from '../repo/worldRepository.js'
 import { ObjectRepository, type ObjectRepositoryLogger } from '../repo/objectRepository.js'
@@ -131,6 +132,7 @@ export function buildMongoSocketApp(
     readonly bindPlayTime: (handler: PlayTimeHandler) => void
   },
   vote?: { readonly store: VoteStore },
+  family?: { readonly store: FamilyStore },
 ): MongoSocketApp {
   const worldGraph = new Map<number, RoomNode>(rooms.map((room) => [room.roomId, room]))
   const clock = new FakeClock()
@@ -171,6 +173,7 @@ export function buildMongoSocketApp(
     ...(finger === undefined ? {} : { fingerStore: finger.store }),
     ...playTime,
     ...(vote === undefined ? {} : { voteStore: vote.store }),
+    ...(family === undefined ? {} : { familyStore: family.store }),
   }
 
   const sessionAuth = new InMemorySessionAuthAdapter({

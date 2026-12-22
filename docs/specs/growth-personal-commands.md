@@ -354,7 +354,7 @@ memo:delivered { memos: { sender, sentAt, text }[] }    // 1~40건, 남긴 순. 
 | K5 | command7.c:1164 | `class = new_class` | 〃 |
 | K6 | command7.c:1165-1167 | `exp_to_lev(experience)`보다 높은 동안 `down_level` — 직업을 바꾼 **뒤** 내리므로 새 직업의 `class_stats`·`level_cycle`을 쓴다 | `expToLevel`·`downLevel` 반복 |
 | K7 | command7.c:1168 | 본인 | "당신의 직업이 전환되었습니다." |
-| K8 | command7.c:1169-1172 | PFAMIL이면 패거리 명단 갱신(`edit_member`) | 패거리 미이식이라 생략(§후속 자리) |
+| K8 | command7.c:1169-1172 | PFAMIL이면 패거리 명단 갱신(`edit_member`) | 갱신하지 않는다. 명부가 읽을 때마다 현재 직업을 쓴다([`family-guild.md`](family-guild.md)) |
 
 - 레벨·금화·성향·은신·전투·대기 검사가 없고 은신을 풀지 않는다. 방 관찰자 통지·전 서버 공지도 없다. 금화를 쓰지 않는다.
 - 강등(`down_level`, `player.c:820-848`)은 레벨당 `level--`, PUPDMG(잠력격발)를 끄고(`player.c:826-831`), 강등 전 레벨이 4의 배수면 `level_cycle[새 직업]`의 능력치 하나를 1 뺀다(`player.c:838-846`). 포트 `downLevel`이 같은 규칙이고 현재 체력·도력은 새 최대치로 클램프한다(풀회복이 아니다).
@@ -445,7 +445,7 @@ deps `ClassChangeHandlerDeps`는 `liveRegistry`·`resolveRoom`·`combatRegistry`
 | 최대 체력·도력 | 저장값. 강등 때 새 직업 증가분을 빼고, 강등이 없으면 옛 직업 최대치가 다음 레벨업까지 남는다 | `class`·`level` 닫힌 식이라 그 자리에서 새 직업 식이 된다. 원본도 다음 레벨업에서 같은 식으로 맞추므로 도착점이 같다 |
 | 강등 회복 | `down_level`이 체력·도력을 최대치로 채운다 | `downLevel`은 새 최대치로 클램프만 한다. 강등이 없어도 새 최대치로 클램프한다 |
 | 미뤄진 강등 | 사망이 `down_level`로 레벨을 맞춰 두므로 `level == exp_to_lev(exp)` | 사망이 레벨을 유지해 `expToLevel(exp) = level-1`일 수 있다. 전환이 원본 식(`while level > n`)을 그대로 써 그 1레벨도 함께 내려간다 |
-| 패거리 명단 | PFAMIL이면 `edit_member`로 직업 갱신 | 패거리 미이식이라 생략 |
+| 패거리 명단 | PFAMIL이면 `edit_member`로 직업 갱신 | 갱신하지 않는다. 명부가 읽을 때마다 현재 직업을 쓴다 |
 | 확인 질문 줄 | 두 줄 + 프롬프트 `": "` | 이벤트 로그 한 행(두 문장을 공백으로 잇고 `": "`는 입력란 자리표시) |
 | 색 | 실명 거부가 빨간색 | 색 없음 |
 
@@ -465,7 +465,7 @@ deps `ClassChangeHandlerDeps`는 `liveRegistry`·`resolveRoom`·`combatRegistry`
 | 착용 물건 | 그대로 둔다. 다시 검사하거나 벗기지 않는다 | 원본이 검사하지 않고 포트도 착용 시점에만 본다 |
 | 와이어 파일 | 명령·이벤트를 새 파일 두 개에 둔다 | `commands.ts`·`events.ts`가 800줄 상한에 가깝다 |
 | 확인 판정·문구 | `line.startsWith('예')`, 취소 문구의 마침표 없음·"수련하는곳에서는" 띄어쓰기 등 원문 그대로 | 완료 기준이 원본 판정·문구다 |
-| 패거리 명단 | 옮기지 않는다 | 패거리가 이식되지 않았다(§후속 자리) |
+| 패거리 명단 | 옮기지 않는다 | 명부가 읽을 때마다 캐릭터 문서의 직업을 써서 갱신할 것이 없다([`family-guild.md`](family-guild.md)) |
 
 ### 테스트 위치
 
@@ -766,7 +766,7 @@ db.characters.updateMany(
 - **ONAMED 소비처**: 원본에서 ONAMED를 읽는 곳은 `교환`(`trade`, `command10.c:709-712` "교역할 수 있는 물건이 아닙니다.")뿐이다. 포트의 교환도 같은 문구로 거부한다([`item-trade.md`](item-trade.md)).
 - 초인의 돌 생성(`update_moonstone`, `update.c:728-748`)과 이름 정렬 재삽입, DM 투명 `(*)` 표지는 범위 밖이다.
 - **묘사보기·칭호 색**: 방 목록의 사람별 묘사 줄은 묘사보기(PDSCRP) 설정과 방 표시 묶음(`roomViewShape`) 변경이 필요하고, 칭호 색은 색 설정(PANSIC·PBRIGH)이 필요하다. 둘 다 설정 표를 이식할 때 다룬다.
-- **패거리 명단(직업전환 K8)**: 직업전환은 원본의 패거리 명단 갱신(`edit_member`, `command7.c:1169-1172`)을 옮기지 않았다. 패거리 토픽(family-marriage-follow)이 명단을 만들 때 직업을 라이브 문서에서 읽으면 따로 갱신할 필요가 없다.
+- **패거리 명단(직업전환 K8)**: 해소됐다. 명부(`familyStore.listRoster`)가 읽을 때마다 캐릭터 문서의 직업을 쓰므로 직업전환이 명단을 갱신하지 않아도 원본 `edit_member`(`command7.c:1169-1172`)와 결과가 같다([`family-guild.md`](family-guild.md)).
 
 ## 테스트 위치
 

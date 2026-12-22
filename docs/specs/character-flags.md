@@ -154,12 +154,13 @@ raw `flags` hex 필드를 두지 않는 규약대로, 성격 플래그도 플래
 | `setDmInvisible(c, on)` | `dmInvisible: on` | — | DM 명령(오라클 dm1.c:652·dm2.c:681)에서만 호출하고 호출처가 DM 등급을 먼저 검사한다. seam은 등급을 보지 않는다 |
 | `setChaos(c, on)` | `chaos: on` | — | 오라클 경로(물약 magic1.c:548)에서만 켠다. 다른 경로에서 켜면 본인 동의 없이 PvP 대상이 된다. 생성 인터뷰 경로(command1.c:302-316)는 신규 문서 리터럴에 `chaos: 선택 === 2`를 직접 싣는다(기존 `Character`가 없어 seam을 거치지 않는다) |
 | `setWimpy(c, threshold \| null)` | `wimpy: { threshold }` 또는 `null` | `threshold` 2 이상 정수 | 호출처는 설정·해제 핸들러(`ws/handlers/options.ts`, #198)다. 오라클 해석(1·생략 → 10, 16비트 잘림, 최소 2)은 `character/wimpyThreshold.ts` `resolveWimpyThreshold`가 하고, 해제는 `null`을 넘긴다 |
-| `setFamily(c, id \| null)` | `family: { id }` 또는 `null` | `id` 1 이상 정수 | 오라클 경로(패거리 가입 command11.c:636)에서만 켠다. 다른 경로에서 켜면 본인 동의 없이 PvP 대상이 된다 |
+| `setFamily(c, id \| null)` | `family: { id }` 또는 `null` | `id` 1 이상 정수 | 가입허가(command11.c:636)와, 소속 문서가 패거리원인 사람의 소속 정리(운영자가 지정한 두목 포함)에서만 켠다. 다른 경로에서 켜면 본인 동의 없이 PvP 대상이 된다 |
 | `setFamilyRecall(c, on)` | `familyRecall: on` | — | 호출처는 설정·해제 핸들러(`ws/handlers/options.ts`)다. 켜기 자격(`family != null`)은 호출자 책임이고 seam은 보지 않는다. 끄기는 `false` 대입이다 |
 | `setChannelRefusal(c, field, on)` | `[field]: on` (`field`는 `noTells`·`noBroadcast`·`noCheer`) | — | 호출처는 설정·해제 핸들러(`ws/handlers/options.ts`)다. 설정은 현재 값을 뒤집어(`character[field] !== true`) 넘기는 토글이고, 해제는 `false`를 넘긴다. 끄기는 키를 지우지 않고 `false` 대입이다 |
 
 - 범위 밖 입력에는 `RangeError`를 던진다. 호출자 버그를 저장 전에 드러내기 위해서다(flush 단계의 스키마 거부는 로그만 남아 원인 추적이 어렵다).
 - **끄기는 명시값 대입이다.** `null`/`false`를 대입하고 키를 지우지 않는다. 저장 flush는 `$set`만 쓰고 `$unset` 경로가 없어, 키를 지우면 저장된 값이 남는다.
+- **`family` 필드는 소속 문서(`familyMembers`)를 비춘 사본, 곧 거울이다.** `family` 거울을 켜고 끄는 경로는 패거리 명령(가입허가·탈퇴·추방)과 소속 정리(새 접속, 본인 소속을 보는 패거리 명령의 시작)뿐이다([`family-guild.md`](family-guild.md)).
 
 ### 스냅샷 복사 규칙
 
@@ -175,9 +176,9 @@ boolean 6개(`dmInvisible`·`chaos`·`familyRecall`·`noTells`·`noBroadcast`·`
 
 ### 성격 플래그의 알려진 차이(known-divergence)
 
-- **패거리 해체 검사 미이식** — 오라클은 로그인 때 해체된 패거리의 PFAMIL을 지운다(player.c:75). 패거리 목록(`fmboss_str`)이 포트에 없어 이식하지 않는다. 패거리 명령 이슈가 다룬다.
+- **패거리 해체 검사는 접속 정리가 맡는다** — 소속 문서와 패거리 표로 `family` 거울을 다시 맞춘다. 원본의 로그인 검사(player.c:75)에 해당한다([`family-guild.md`](family-guild.md)).
 - **은신은 절대 틱 기준이며 로그인 때 오프라인 경과만큼 보정된다** — 오라클 `init_ply`는 모든 `lasttime[]`을 오프라인 시간만큼 뒤로 밀어 은신 잔여 시간이 로그아웃을 건너 이어진다. 포트의 `hidden.until`은 buffs·statusEffects와 같이 절대 틱(epoch 초)이고, hydrate가 `delta = now - lastSeenTick > 0`일 때 세 필드를 함께 `delta`만큼 민다([live-world-foundation.md](live-world-foundation.md) §오프라인 타이머 보정). 월드 틱이 epoch 초로 시작하므로 재시작을 건너서도 `until`의 기준이 유지된다([runtime-foundation.md](runtime-foundation.md)). `hidden: null`은 그대로 두며, 크래시·시계 역행 같은 남은 차이는 같은 절이 담당한다.
-- **PFMBOS(57)·PRDFML(56)은 범위 밖** — 두목 여부는 패거리 목록에서 파생되고 가입 대기는 패거리 명령에 속한다.
+- **PFMBOS(57)·PRDFML(56)은 합성하지 않는다** — 두목은 패거리 표의 두목 이름과 비교해 계산하고, 가입 대기는 소속 문서의 `status: 'applicant'`가 나타낸다([`family-guild.md`](family-guild.md)).
 - **PMARRI(60)·PRDMAR(61)·PRDDIV(40)는 합성하지 않는다(#37)** — 기혼(PMARRI)은 `spouseName`이 문자열인지로 판정하고(`marriage/marriageRules.ts` `isMarried`), 청혼(PRDMAR)과 이혼 신청(PRDDIV)은 저장하지 않는 메모리 원장이 맡는다([marriage.md](marriage.md)).
 - **프로토콜 노출은 은신뿐** — 은신 명령과 이벤트만 와이어에 노출한다([transport-protocol.md](transport-protocol.md)). 나머지 성격 플래그는 노출하지 않는다.
 - **순수 만료는 관찰자 목록에 늦게 반영된다** — 해제 지점 명령 없이 `hidden.until`이 지나면 PHIDDN은 내려가지만 전이 델타는 없다. 관찰자 목록 복귀는 해제 지점 명령의 `revealed` 또는 다음 `world:room`에서 일어난다.

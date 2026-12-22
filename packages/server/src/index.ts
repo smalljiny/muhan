@@ -17,6 +17,8 @@ import { createMailStore } from './mail/mailStore.js'
 import { createMemoStore } from './memo/memoStore.js'
 import { createFingerStore } from './finger/fingerStore.js'
 import { VoteRepository } from './repo/voteRepository.js'
+import { FamilyRepository } from './repo/familyRepository.js'
+import { createFamilyStore } from './family/familyStore.js'
 import { SaveEngine } from './save/saveEngine.js'
 import type { SaveLogger } from './save/logger.js'
 import { loadObjectTemplates } from './items/objectTemplate.js'
@@ -70,10 +72,13 @@ async function boot(): Promise<void> {
   const boards = new BoardRepository(conn.db)
   const memos = new MemoRepository(conn.db)
   const votes = new VoteRepository(conn.db)
+  const families = new FamilyRepository(conn.db)
   await Promise.all([objects.init(), characters.init(), accounts.init(), bank.init(), mails.init()])
   await boards.init()
   await memos.init()
   await votes.init()
+  await families.init()
+  const familyStore = createFamilyStore(families, characters)
 
   // 기준 방 번들을 인메모리 그래프로 로드한다(부팅 스코프에 보관). 템플릿·리스폰은 E4 범위.
   // 부활 방(1008)이 없으면 throw해 boot().catch fail-fast로 부팅을 중단한다(D9).
@@ -209,6 +214,7 @@ async function boot(): Promise<void> {
     memoStore: createMemoStore(memos, characters),
     fingerStore: createFingerStore(characters, mails),
     voteStore: votes,
+    familyStore,
     logger: {
       warn: (context, message) => app.log.warn(context, message),
       error: (context, message) => app.log.error(context, message),
@@ -262,6 +268,7 @@ async function boot(): Promise<void> {
     playTime: playTimeBinding.slot,
   })
   worldClock.start()
+  familyStore.directory.start((err) => app.log.warn({ err }, '패거리 표 갱신 실패'))
 
   // graceful shutdown — SaveEngine.shutdown()으로 잔여 dirty를 flush·drain한 뒤 DB 연결을 닫는다.
   // 캐시된 Promise로 idempotent 보장: SIGTERM 중복 도착이나 shutdown 진행 중 재수신 시 같은
@@ -282,6 +289,7 @@ async function boot(): Promise<void> {
       try {
         app.wsShutdown.markShuttingDown()
         worldClock.stop()
+        familyStore.directory.stop()
         app.wsShutdown.converge()
         await app.close()
         // 2차 일괄 종료 — 1차 스냅샷 이후 app.close 대기 중 큐잉 프레임이 enterWorld로 등록한 late 바인딩을
