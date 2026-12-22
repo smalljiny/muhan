@@ -342,22 +342,23 @@ grep -nE 'PROTOCOL_VERSION = [0-9]+' docs/specs/transport-protocol.md
   Refs #206
   ```
 
-### [ ] Story 7: 부팅 연결과 실소켓·실 Mongo 통합
+### [x] Story 7: 부팅 연결과 실소켓·실 Mongo 통합
 - **Type**: tdd
 - **Goal**: 부팅이 `MemoRepository`를 만들고 `init()`한 뒤 `memoStore`를 묶음에 싣고, 실소켓·실 Mongo 위에서 쓰기 → 즉시 영속 → 다음 접속 전달 → 삭제를 끝까지 검증한다(G1·G2·G3).
 - **Tasks**:
-  - [ ] T7.1 — Create MemoRepository in index.ts boot and attach memoStore
+  - [x] T7.1 — Create MemoRepository in index.ts boot and attach memoStore
     - import 2줄(`MemoRepository`·`createMemoStore`), `const memos = new MemoRepository(conn.db)`(`:65` 뒤), `await memos.init()`(`:67` 뒤 — 기존 `Promise.all` 줄은 바꾸지 않는다), 묶음 `memoStore: createMemoStore(memos, characters),`(`:194` 뒤). 합계 +5.
-  - [ ] T7.2 — Add an optional memo argument to buildMongoSocketApp
+  - [x] T7.2 — Add an optional memo argument to buildMongoSocketApp
     - `MemoStore` 타입 import 1줄, 마지막 인자 `objectTemplates?` 뒤에 `memo?: { readonly store: MemoStore }`(주석 포함 2줄 이하), 묶음에 `...(memo === undefined ? {} : { memoStore: memo.store }),` 1줄. `createMongoRepos`·`MongoRepos`는 바꾸지 않는다 — 통합 테스트가 `new MemoRepository(repos.db)`를 직접 만들고 `init()`한다.
-  - [ ] T7.3 — Add memoLiveWorld integration test on real socket and Mongo
+  - [x] T7.3 — Add memoLiveWorld integration test on real socket and Mongo
     - 우편 저장소(`createMailStore(repos.mails, repos.characters)`)도 함께 켜 메모 → 편지 순서를 본다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/memoLiveWorld.integration.test.ts` 통과. 포함 시나리오: A가 접속하지 않은 B에게 남김 → A가 `memo:written` 수신, SaveEngine `shutdown` 전에 `memos`에 문서 1건; B 앞으로 편지도 1통 있는 상태에서 B 접속 → `session:entered` 뒤 `memo:delivered`(메모 1건, 보낸 사람 A 이름·본문 일치)가 `mail:waiting`보다 먼저 → `memos`에서 그 문서가 지워짐(`waitFor`) → B 재접속 때 `memo:delivered` 없음; 접속 중인 B에게 남기면 B에게 `memo:*` 이벤트 없음(다음 명령 응답까지 확인)·문서 1건; 없는 이름 → "그런 사용자는 없습니다.", 받는 사람 이름 폭 + 1 + 본문 폭이 81바이트(본문 80바이트 이하) → "메모의 내용이 너무 깁니다."이고 문서 0건.
-  - [ ] `pnpm --filter server test`·`pnpm -r type-check`·`pnpm -r lint` 통과(P-S 적용).
-  - [ ] P-L: `index.ts` ≤ 311, `mongoSocketHarness.testutil.ts` ≤ 293.
-  - [ ] P-A: `ALLOW_RE`·DR 검사, `git diff --numstat "$MB" -- packages/server/src/index.ts packages/server/src/ws/mongoSocketHarness.testutil.ts | awk '$2 != 0'` 출력 0.
-  - [ ] P-F 출력 0·exit 0, P-W 두 출력 일치.
+  - [x] `pnpm --filter server exec vitest run src/ws/memoLiveWorld.integration.test.ts` 통과. 포함 시나리오: A가 접속하지 않은 B에게 남김 → A가 `memo:written` 수신, SaveEngine `shutdown` 전에 `memos`에 문서 1건; B 앞으로 편지도 1통 있는 상태에서 B 접속 → `session:entered` 뒤 `memo:delivered`(메모 1건, 보낸 사람 A 이름·본문 일치)가 `mail:waiting`보다 먼저 → `memos`에서 그 문서가 지워짐(`waitFor`) → B 재접속 때 `memo:delivered` 없음; 접속 중인 B에게 남기면 B에게 `memo:*` 이벤트 없음(다음 명령 응답까지 확인)·문서 1건; 없는 이름 → "그런 사용자는 없습니다.", 받는 사람 이름 폭 + 1 + 본문 폭이 81바이트(본문 80바이트 이하) → "메모의 내용이 너무 깁니다."이고 문서 0건.
+  - [x] `pnpm --filter server test`·`pnpm -r type-check`·`pnpm -r lint` 통과(P-S 적용).
+  - [x] P-L: `index.ts` ≤ 311, `mongoSocketHarness.testutil.ts` ≤ 293.
+  - [x] P-A: `ALLOW_RE`·DR 검사, `git diff --numstat "$MB" -- packages/server/src/index.ts packages/server/src/ws/mongoSocketHarness.testutil.ts | awk '$2 != 0'` 출력 0.
+  - [x] P-F 출력 0·exit 0, P-W 두 출력 일치.
+- **Done**: 6db52702150260f0ec6dce08586e3e9e3e0d715c
 - **Commit**: `feat(server): 부팅에서 메모 저장소를 연결하고 실소켓 흐름을 검증한다`
   ```
   부팅이 memos 저장소를 만들어 인덱스를 보장하고 이름 조회와 묶어 라이브

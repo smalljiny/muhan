@@ -36,6 +36,7 @@ import { interpretShopCommand } from './interpretShopCommand.js'
 import { interpretSkillCommand } from './interpretSkillCommand.js'
 import { interpretTeachCommand } from './interpretTeachCommand.js'
 import * as renameRemember from './interpretRenameRememberCommand.js'
+import { interpretMemoCommand } from './interpretMemoCommand.js'
 import { interpretSocialVerb } from './interpretSocialAction.js'
 import { resolveVerbEntry } from './resolveVerb.js'
 import { isSpeech, tokenizeCommandLine, type ParsedCommandLine } from './tokenizeCommandLine.js'
@@ -161,6 +162,7 @@ export function interpretCommandLine(line: string): CommandLineInterpretation {
   if (entry?.handler === 'action') return interpretSocialVerb(entry.verb, parsed, chatHeadOf(line))
   if (handlerName === 'ply_aliases') return interpretAliasCommand(parsed, chatHeadOf(line))
   if (handlerName === 'chg_name') return renameRemember.interpretRenameCommand(parsed, line)
+  if (handlerName === 'memo') return interpretMemoCommand(parsed, chatHeadOf(line))
   if (isChatHandler(handlerName)) return interpretChatCommand(handlerName, chatHeadOf(line))
   const handler = handlerName === null ? undefined : HANDLERS.get(handlerName)
   return handler ? handler(parsed) : PASSTHROUGH
