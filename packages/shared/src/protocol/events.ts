@@ -56,6 +56,7 @@ import * as classChangeEvents from './classChangeEvents.js'
 import * as titleDescriptionEvents from './titleDescriptionEvents.js'
 import * as aliasEvents from './aliasEvents.js'
 import * as mailEvents from './mailEvents.js'
+import * as groupEvents from './groupEvents.js'
 import * as boardEvents from './boardEvents.js'
 import * as forgeEvents from './forgeEvents.js'
 import * as renameRememberEvents from './renameRememberEvents.js'
@@ -743,6 +744,12 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   mailEvents.mailLettersEventSchema,
   mailEvents.mailDeletedEventSchema,
   mailEvents.mailWaitingEventSchema,
+  // 추종 결과·그룹 목록·그룹말·통지(follow-group-commands §3.4) — 규칙은 groupEvents.ts 머리말이 담당한다.
+  groupEvents.groupFollowedEventSchema,
+  groupEvents.groupLostEventSchema,
+  groupEvents.groupMembersEventSchema,
+  groupEvents.groupSaidEventSchema,
+  groupEvents.groupNoticeEventSchema,
   // 게시판 목록·쓰기 허락·등록·글·삭제·관찰 통지(room-bulletin-boards G5) — 규칙은 boardEvents.ts 머리말이 담당한다.
   boardEvents.boardListingEventSchema,
   boardEvents.boardComposingEventSchema,

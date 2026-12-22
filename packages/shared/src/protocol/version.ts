@@ -98,5 +98,9 @@
  *
  * 70 — item-trade-command: 교환 명령 item:trade와 이벤트 item:traded·item:tradeObserved. 판별 union variant 셋
  * 추가로 구버전이 거부한다. 병합 직전 develop 값(69) + 1이며, 앞서면 develop + 1로 다시 매긴다(D11).
+ *
+ * 71 — follow-group-commands: 추종·그룹 명령 group:follow·group:lose·group:list·group:say와 이벤트 group:followed·
+ * group:lost·group:members·group:said·group:notice. 판별 union variant 아홉 추가로 구버전이 거부한다. 병합 직전
+ * develop 값(70) + 1이며, 앞서면 develop + 1로 다시 매긴다(D13).
  */
-export const PROTOCOL_VERSION = 70
+export const PROTOCOL_VERSION = 71
