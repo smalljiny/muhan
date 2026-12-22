@@ -21,7 +21,7 @@ type FamilyFlow = () => Promise<ServerEvent | undefined>
 
 const INTERNAL_MESSAGE = '패거리 일을 처리할 수 없습니다'
 
-function internalError(command: FamilyCommand): ServerEvent {
+export function internalError(command: FamilyCommand): ServerEvent {
   return makeErrorEvent('internal', INTERNAL_MESSAGE, command.id)
 }
 

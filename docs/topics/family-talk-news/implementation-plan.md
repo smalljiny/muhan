@@ -217,40 +217,41 @@ F=docs/specs/transport-protocol.md
 
 ## Story List
 
-### [ ] Story 1: 패거리말·공지 와이어와 클라이언트 이벤트 처리
+### [x] Story 1: 패거리말·공지 와이어와 클라이언트 이벤트 처리
 
 - **Type**: tdd
 - **Goal**: 명령 셋, 이벤트 둘, variant 셋, 문구와 상한을 와이어에 더하고 클라이언트가 새 이벤트를 채널·표시·composer에서 바르게 다룬다(스펙 §3.4·§3.5, §3.6의 composer와 표시, D6·D9·D11).
 - **Tasks**:
-  - [ ] T1.1 — Write failing shared tests for talk and news wire shapes
+  - [x] T1.1 — Write failing shared tests for talk and news wire shapes
     - 새 `packages/shared/src/protocol/familyTalkNews.test.ts`: 상수 79·40·100. `family:say`는 빈 문자열과 `CHAT_TEXT_MAX`를 통과시키고 하나 넘으면 거부. `family:news`는 action 넷만 통과. `family:newsWrite`는 0줄·40줄·빈 줄·79바이트를 통과시키고 41줄·80바이트·제어문자를 거부. `family:newsShown`은 1줄·100줄을 통과시키고 0줄·101줄을 거부. `family:said`는 빈 본문·빈 화자 id·금지 문자를 거부. `composing{step:'news'}`와 결과 kind 둘을 통과. 여분 키는 모두 거부.
     - G1~G5를 고친다. `newsHeader`의 앞 공백 22칸은 리터럴로 적는다.
-  - [ ] T1.2 — Add family talk and news texts, commands, and events
+  - [x] T1.2 — Add family talk and news texts, commands, and events
     - `familyText.ts`: 상수 셋과 키 14개. 각 키에 원본 줄 번호를 적고 `newsFull`·`newsTooLong`은 포트 문구라고 적는다.
     - 줄 스키마 `familyNewsLineSchema`는 `familyCommands.ts`에 두고 `familyEvents.ts`가 import한다. 규칙은 `mailLineSchema`와 같다(빈 줄 허용, 바이트 폭, 금지 문자).
     - `family:said`의 화자 이름은 `nameSchema`(:19-23), 본문은 `group:said`(`groupEvents.ts:29-30`)와 같은 규칙이다.
-  - [ ] T1.3 — Bump the protocol version and add its history paragraph
+  - [x] T1.3 — Bump the protocol version and add its history paragraph
     - `version.ts` 값을 `PV`로 바꾸고 단락을 더한다("family-talk-news: 명령 family:say·family:news·family:newsWrite, 이벤트 family:said·family:newsShown 신설, family:composing step과 family:result kind 추가. 병합 직전 develop 값 + 1이다.").
-  - [ ] T1.4 — Write failing client tests for channel, display, and composer
+  - [x] T1.4 — Write failing client tests for channel, display, and composer
     - 새 `packages/client/src/components/streamChannel.family.test.ts`: `family:said`는 `family` 채널, 본인 화자면 채널을 꺼도 남고 남이면 사라짐, `family:newsShown`은 `game`.
     - 새 `packages/client/src/components/describeFamilyEvent.news.test.ts`: `가람>>> 안녕`, 공지 표시가 머리줄·빈 줄·본문 순서이고 본문의 빈 줄과 앞 공백 유지, `composing{news}`가 `패거리 공지:`, 결과 둘의 문구.
     - 새 `packages/client/src/commandLine/composerFamilyNews.test.ts`: 시작 상태, 자리표시 `->`, 힌트 `패거리 공지를 쓰는 중 (0/40줄)`, `.`과 `.끝`이 모은 줄을 보내고 끝남, 0줄도 보냄, 빈 줄 보존, 금지 문자 제거, 79바이트 글자 경계 절단, 40줄 뒤 줄은 버리고 안내, `예`를 쳐도 `family:leave`를 보내지 않음, 다른 시작 이벤트가 덮음.
-  - [ ] T1.5 — Classify, describe, and compose the new family events
+  - [x] T1.5 — Classify, describe, and compose the new family events
     - `streamChannel.ts`·`combatLogFilter.ts`·`errorLifetime.ts`·`EventLog.tsx`는 P-G대로 더한다. 채널 라벨은 `패거리말`이고 `그룹말` 뒤, `사랑말` 앞이다.
     - `describeFamilyEvent.ts`: 결과 kind 둘, 이벤트 둘, `composing`은 단계별로 나눈다.
     - 새 `packages/client/src/commandLine/composerFamilyNews.ts`: `news` 상태(`kind: 'family'`, `step: 'news'`, `lines`)와 줄 처리·자리표시·힌트. `composerFamily.ts`는 상태 합집합에 더하고 시작·줄·자리표시·힌트를 위임한다. 시작 함수의 삼항은 단계별 `switch`로 바꾼다. `composer.ts`와 `composerMail.ts`는 고치지 않는다.
     - G6~G12를 고친다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/familyTalkNews.test.ts src/protocol/familyText.test.ts src/protocol/familyWire.test.ts` exit 0
-  - [ ] `pnpm --filter client exec vitest run src/components/streamChannel.family.test.ts src/components/describeFamilyEvent.news.test.ts src/commandLine/composerFamilyNews.test.ts` exit 0
-  - [ ] `grep -cE "^export const PROTOCOL_VERSION = ${PV}$" packages/shared/src/protocol/version.ts` 출력 1, exit 0
-  - [ ] `grep -c "toBe(${PV})" packages/shared/src/protocol/version.test.ts`와 `grep -c "toBe(${PV})" packages/shared/src/protocol/index.test.ts`가 각각 1
-  - [ ] 버전 이력 보존: `removed packages/shared/src/protocol/version.ts` 출력이 이전 값 줄(`-export const PROTOCOL_VERSION = <BASE_PV>`) 하나뿐
-  - [ ] 전수 표 두 곳: `added packages/client/src/components/combatLogFilter.test.ts | grep -c 'family:said'`가 2 이상, 같은 명령의 `family:newsShown`도 2 이상
-  - [ ] 가입·탈퇴 composer 보존: `git diff --exit-code "$MB" -- packages/client/src/commandLine/composerFamily.test.ts packages/client/src/commandLine/composer.test.ts` exit 0이고 두 테스트가 통과한다
-  - [ ] e2e 라벨: `grep -c '패거리말' packages/client/e2e/channelFilter.spec.ts` 출력 1 이상, `grep -n '10개' packages/client/e2e/channelFilter.spec.ts` 출력 0줄, exit 1
-  - [ ] P-A·P-L·P-F·P-T(G1~G12만) 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter shared exec vitest run src/protocol/familyTalkNews.test.ts src/protocol/familyText.test.ts src/protocol/familyWire.test.ts` exit 0
+  - [x] `pnpm --filter client exec vitest run src/components/streamChannel.family.test.ts src/components/describeFamilyEvent.news.test.ts src/commandLine/composerFamilyNews.test.ts` exit 0
+  - [x] `grep -cE "^export const PROTOCOL_VERSION = ${PV}$" packages/shared/src/protocol/version.ts` 출력 1, exit 0
+  - [x] `grep -c "toBe(${PV})" packages/shared/src/protocol/version.test.ts`와 `grep -c "toBe(${PV})" packages/shared/src/protocol/index.test.ts`가 각각 1
+  - [x] 버전 이력 보존: `removed packages/shared/src/protocol/version.ts` 출력이 이전 값 줄(`-export const PROTOCOL_VERSION = <BASE_PV>`) 하나뿐
+  - [x] 전수 표 두 곳: `added packages/client/src/components/combatLogFilter.test.ts | grep -c 'family:said'`가 2 이상, 같은 명령의 `family:newsShown`도 2 이상
+  - [x] 가입·탈퇴 composer 보존: `git diff --exit-code "$MB" -- packages/client/src/commandLine/composerFamily.test.ts packages/client/src/commandLine/composer.test.ts` exit 0이고 두 테스트가 통과한다
+  - [x] e2e 라벨: `grep -c '패거리말' packages/client/e2e/channelFilter.spec.ts` 출력 1 이상, `grep -n '10개' packages/client/e2e/channelFilter.spec.ts` 출력 0줄, exit 1
+  - [x] P-A·P-L·P-F·P-T(G1~G12만) 통과
+- **Done**: 2942fa3a5efc5616961ed2e961d5a4c5199ea5bb
 - **Commit**: `feat(shared): 패거리말과 패거리공지 와이어와 표시를 더한다`
   ```
   명령 셋과 이벤트 둘, 공지 쓰기 단계와 결과를 더하고 프로토콜 버전을 올린다.

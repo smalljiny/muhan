@@ -31,6 +31,7 @@ const COMMANDS: readonly ClientCommand[] = [
   { type: 'family:who' },
   { type: 'family:members' },
   { type: 'family:list' },
+  { type: 'family:say', text: '안녕' },
 ]
 
 describe('createCommandRegistry — family:*', () => {
@@ -44,7 +45,7 @@ describe('createCommandRegistry — family:*', () => {
   it('패거리 묶음이 있으면 조회 명령 셋이 그 묶음으로 처리된다', async () => {
     const h = setupFamily()
     const registry = createCommandRegistry(channelPort, { family: h.deps })
-    for (const command of COMMANDS.slice(6)) {
+    for (const command of COMMANDS.slice(6, 9)) {
       expect(dispatch(registry, command, actor, permission)).toMatchObject({
         outcome: 'handled',
         events: [],
