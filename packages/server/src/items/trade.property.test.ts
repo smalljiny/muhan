@@ -144,7 +144,7 @@ describe('judgeTrade — 입력 불변', () => {
           const before = structuredClone({ creature, object, templates })
           const refs = [creature.carry, object.keys, object.contains, ...templates.values()]
 
-          const outcome = judgeTrade({ creature, object, templates })
+          const outcome = judgeTrade({ creature, object, templates, isQuestDone: () => false })
 
           expect({ creature, object, templates }).toEqual(before)
           const after = [creature.carry, object.keys, object.contains, ...templates.values()]

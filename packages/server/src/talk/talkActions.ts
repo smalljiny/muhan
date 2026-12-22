@@ -75,6 +75,8 @@ export interface GiveInput {
   readonly template: ObjectTemplate | undefined
   readonly carrier: CarrierState
   readonly rng: WorldMrand
+  /** 이미 완료한 임무 번호인가. */
+  readonly isQuestDone: (questnum: number) => boolean
 }
 
 /** 주기 판정 결과. `item`은 아직 누구의 소유도 아닌 새 인스턴스다. */
@@ -90,15 +92,15 @@ export type GiveOutcome =
  * 1. `no-template` — 템플릿이 없음(:977-978·1007-1008).
  * 2. ORENCH 아이템이면 인챈트를 한 번 굴린다(:979-980). 뒤 판정에서 거부돼도 굴림은 이미 일어난다.
  * 3. `full` — 무게·개수 한도 초과(:982-986).
- * 4. `quest-item` — 임무 아이템(:988-1001 자리). 임무 체계가 없어 거부한다(D11).
+ * 4. `quest-item` — 이미 완료한 임무의 아이템(:988-992). 처음이면 통과하고 완료 확정은 핸들러가 한다.
  * 5. `give` — 통과(:1002).
  */
-export function judgeGive({ template, carrier, rng }: GiveInput): GiveOutcome {
+export function judgeGive({ template, carrier, rng, isQuestDone }: GiveInput): GiveOutcome {
   if (template === undefined) return { kind: 'no-template' }
 
   const created = instantiateObjectTemplate(template, `talk:${String(template.objnum)}`)
   const item = needsRandEnchant(created.flags) ? applyRandEnchant(created, rng) : created
   if (!canCarry(carrier, toWeightNode(item), 'give')) return { kind: 'full' }
-  if (item.questnum > 0) return { kind: 'quest-item' }
+  if (item.questnum > 0 && isQuestDone(item.questnum)) return { kind: 'quest-item' }
   return { kind: 'give', item }
 }

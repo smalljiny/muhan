@@ -214,6 +214,7 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'marriage:result': false,
   'marriage:notice': false,
   'marriage:said': false,
+  'quest:completed': false,
   // 게시판 목록·쓰기 허락·등록·글·삭제·관찰 통지는 전투가 아니라 이벤트 로그에 남는다.
   'board:listing': false,
   'board:composing': false,

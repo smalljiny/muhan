@@ -195,7 +195,7 @@ familyNews    { _id: int(1..15) 패거리 번호, lines: string[], updatedAt: Da
 
 ## 와이어
 
-모두 strict 스키마다. 번호 이력은 [`transport-protocol.md`](transport-protocol.md)에 있다(v76, 패거리말·공지는 v77).
+모두 strict 스키마다. 번호 이력은 [`transport-protocol.md`](transport-protocol.md)에 있다(v76, 패거리말·공지는 v78).
 
 ```text
 family:joinOpen   { id? }

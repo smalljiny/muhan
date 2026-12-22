@@ -41,26 +41,28 @@ const scenarioArb = fc
     invCount: fc.oneof(fc.integer({ min: 0, max: 149 }), fc.integer({ min: 149, max: 152 })),
     slack: fc.oneof(fc.integer({ min: -2, max: 2 }), fc.integer({ min: -50, max: 200 })),
     roll: fc.integer({ min: 1, max: 100 }),
+    done: fc.subarray([1, 2]),
   })
-  .map(({ template, context, invCount, slack, roll }) => {
+  .map(({ template, context, invCount, slack, roll, done }) => {
     const weightCarried = Math.max(0, maxWeight(context) - (template?.weight ?? 0) - slack)
-    return { template, carrier: { weightCarried, invCount, context }, roll }
+    return { template, carrier: { weightCarried, invCount, context }, roll, done }
   })
 
-/** 원본 판정 순서의 직역(command8.c:977-1008, 임무 갈래는 D11 거부). */
+/** 원본 판정 순서의 직역(command8.c:977-1008). */
 function referenceKind(
   template: ObjectTemplate | undefined,
   { weightCarried, invCount, context }: CarrierState,
+  done: readonly number[],
 ): GiveOutcome['kind'] {
   if (template === undefined) return 'no-template'
   if (weightCarried + template.weight > maxWeight(context) || invCount > 150) return 'full'
-  return template.questnum > 0 ? 'quest-item' : 'give'
+  return template.questnum > 0 && done.includes(template.questnum) ? 'quest-item' : 'give'
 }
 
 describe('judgeGive — property', () => {
   it('첫 실패 갈래가 참조 구현과 같고, 입력 불변이며, ORENCH일 때만 한 번 굴린다', () => {
     fc.assert(
-      fc.property(scenarioArb, ({ template, carrier, roll }) => {
+      fc.property(scenarioArb, ({ template, carrier, roll, done }) => {
         const before = structuredClone({ template, carrier })
         const calls: [number, number][] = []
         const rng = (min: number, max: number): number => {
@@ -68,9 +70,14 @@ describe('judgeGive — property', () => {
           return roll
         }
 
-        const outcome = judgeGive({ template, carrier, rng })
+        const outcome = judgeGive({
+          template,
+          carrier,
+          rng,
+          isQuestDone: (questnum) => done.includes(questnum),
+        })
 
-        expect(outcome.kind).toBe(referenceKind(template, carrier))
+        expect(outcome.kind).toBe(referenceKind(template, carrier, done))
         expect({ template, carrier }).toEqual(before)
         const rolls = template !== undefined && F_ISSET(template.flags, ORENCH)
         expect(calls).toEqual(rolls ? [[1, 100]] : [])

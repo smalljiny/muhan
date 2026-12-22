@@ -159,7 +159,12 @@ describe('createTalkHandler — 주기 거부(G3·G5·G6)', () => {
       keyword: '열쇠',
       reason: 'full',
     },
-    { name: 'G6 임무 아이템 // command8.c:988-1000', keyword: '비급', reason: 'questItem' },
+    {
+      name: 'G6 완료한 임무 아이템 // command8.c:988-992',
+      options: { character: { completedQuests: [6] } },
+      keyword: '비급',
+      reason: 'questItem',
+    },
   ]
 
   it.each(rows)('$name — 본인만 거부를 보고 상태가 그대로다', ({ options, keyword, reason }) => {

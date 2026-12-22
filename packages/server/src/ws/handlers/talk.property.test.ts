@@ -63,7 +63,9 @@ const successArb: Arbitrary<GiveScenario> = giveArb.map((s) => ({
 /** 주기를 한 번 돌려 보존 법칙을 단언하고, 받았는지를 돌려준다. */
 function expectConserved({ inventory, templates, objectId }: GiveScenario): boolean {
   const corpus = new Map([[MOB_FILE, [entry('열쇠', { kind: 'give', objectId })]]])
-  const h = setupTalk({ inventory, templates, corpus })
+  // 5번 임무는 이미 완료했다 — 임무 물건은 거부 갈래로 들어간다.
+  const character = { completedQuests: [5] }
+  const h = setupTalk({ character, inventory, templates, corpus })
   const before = h.registry.get(ACTOR_ID)
   const events = h.fire(ask('열쇠'))
   const after = h.registry.get(ACTOR_ID)

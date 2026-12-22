@@ -1,4 +1,11 @@
-import type { Character, ClientCommand, ItemInstance, RoomNode } from 'shared'
+import type {
+  Character,
+  ClientCommand,
+  ItemInstance,
+  OwnedObject,
+  RoomNode,
+  ServerEvent,
+} from 'shared'
 import type { RoomViewSources } from '../../world/roomView.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { CommandHandler } from '../router.js'
@@ -9,6 +16,7 @@ import type { EntryLogger } from '../../world/liveCharacterEntry.js'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { pickupMoney } from '../../economy/moneyService.js'
 import { resolveGet } from '../../items/get.js'
+import { isQuestCompleted } from '../../quest/quests.js'
 import { MONEY } from '../../items/taxonomy.js'
 import { carryState } from '../../items/carryState.js'
 import { toOwnedObject } from '../../items/toOwnedObject.js'
@@ -19,9 +27,15 @@ import { characterStatsEvent } from '../characterStatsEvent.js'
 import { BAD_PAYLOAD_MESSAGE, makeErrorEvent } from '../serverEvent.js'
 import { safeLogError } from '../isolate.js'
 import type { SendToRoom } from '../roomBroadcast.js'
+import type { RefreshCombatStateDeps } from '../refreshCombatState.js'
 import { toRoomTargetSelector } from '../targetSelector.js'
 import type { ReleaseStealth } from '../stealthRelease.js'
 import { roomViewFor, sendItemObservers } from './itemObservers.js'
+import {
+  commitQuestCompletion,
+  prepareQuestCompletion,
+  questCompletedEvents,
+} from './questCommit.js'
 import { getRejectMessage } from './getMessages.js'
 import { handleGetAll } from './getAll.js'
 import { resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
@@ -33,16 +47,18 @@ import { resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
  * 일반 아이템은 인벤 삽입)만 쓴다. `resolveRoom`은 by-character 방 리졸버(방 위치 단일 출처는
  * `character.currentRoom`)다. `now`는 관찰자 P-flag 합성 시점이다(`worldClock.currentTick()` 도메인).
  * `markCharacterDirty`(금화)·`markObjectDirty`(일반 아이템 소유 문서)는 write-behind 영속화 seam이다.
+ * `combatRegistry`·`markCharacterDirtyRelocating`은 임무 물건의 완료 확정(`questCommit.ts`)만 쓴다.
  * `newObjectId`는 새 소유 문서 `_id`(Mongo ObjectId 16진 문자열) 생성기다 — 테스트가 결정적 시퀀스를 넣는다.
  * `resolveCharacterName`·`resolveActorFlags`·`sendToRoom`은 wiring이 world:room 생산자·presence 방송기에 준 것과
  * **같은 인스턴스**다(#3). `sendToRoom`은 수신자별 실패를 삼키지만, 핸들러는 그래도 하위 단계별로 격리한다.
  * `logger`는 그 격리 로그용이다.
  */
-export interface GetHandlerDeps extends RoomViewSources {
+export interface GetHandlerDeps extends RoomViewSources, RefreshCombatStateDeps {
   readonly liveRegistry: Pick<LiveCharacterRegistry, 'get' | 'register'>
   readonly resolveRoom: (characterId: string) => RoomNode | undefined
   readonly now: () => number
   readonly markCharacterDirty: MarkCharacterDirty
+  readonly markCharacterDirtyRelocating: MarkCharacterDirty
   readonly markObjectDirty: MarkObjectDirty
   readonly newObjectId: () => string
   readonly sendToRoom: SendToRoom
@@ -76,7 +92,7 @@ function sendToObservers(
  * 관찰자 전송 → 본인 반환. 가산을 먼저 해 만약 던지더라도 방 아이템이 사라지지 않게 한다(D12 게이트가
  * 이미 범위를 보장한다). `register`는 던지지 않는 Map 대입이라 제거 뒤에 두어도 아이템만 사라지는 경로가 없다.
  * 본인 반환의 `character:stats`는 가산 **이후** 문서에서 만든다 — 패널 금화의 단일 출처라 `item:gotGold.gold`와
- * 같은 값이어야 한다.
+ * 같은 값이어야 한다. 임무 금화면 가산한 문서에 완료를 얹어 공용 단계로 함께 확정한다(D7).
  */
 function pickUpMoney(
   deps: GetHandlerDeps,
@@ -92,6 +108,25 @@ function pickUpMoney(
     value: item.value,
   })
   const character: Character = { ...live.character, gold: goldAfter }
+  const gotGold: ServerEvent = {
+    type: 'item:gotGold',
+    name: item.name,
+    amount: item.value,
+    gold: goldAfter,
+  }
+  if (item.questnum > 0) {
+    const quest = prepareQuestCompletion(deps, character, [item.questnum], now)
+    const { inventory } = live
+    room.items.splice(index, 1)
+    commitQuestCompletion(
+      deps,
+      { live, character: quest.character, inventory, addedDocs: [], deletedIds: [] },
+      now,
+    )
+    sendToObservers(deps, room, character._id, item)
+    const completed = questCompletedEvents('get', quest.experiences)
+    return [gotGold, ...completed, quest.stats, roomViewFor(deps, room, character._id)]
+  }
   // 상태를 바꾸기 전에 응답 스탯을 만든다 — 파생(resolveHpMax 등)이 던져도 방·레지스트리가 바뀌지 않게 한다.
   const statsEvent = characterStatsEvent(character, now)
   room.items.splice(index, 1)
@@ -99,11 +134,28 @@ function pickUpMoney(
   deps.markCharacterDirty(character._id, character)
 
   sendToObservers(deps, room, character._id, item)
-  return [
-    { type: 'item:gotGold', name: item.name, amount: item.value, gold: goldAfter },
-    statsEvent,
-    roomViewFor(deps, room, character._id),
-  ]
+  return [gotGold, statsEvent, roomViewFor(deps, room, character._id)]
+}
+
+/** 주운 물건의 소유 문서를 만든다. 변환에 실패하면 로그를 남기고 undefined다. 상태를 바꾸지 않는다. */
+function prepareDoc(
+  deps: GetHandlerDeps,
+  characterId: string,
+  room: RoomNode,
+  item: ItemInstance,
+): OwnedObject | undefined {
+  const converted = toOwnedObject(item, characterId, deps.newObjectId())
+  if (converted.ok) return converted.doc
+  safeLogError(deps.logger)(
+    {
+      err: converted.error,
+      actorId: characterId,
+      roomId: room.roomId,
+      itemInstanceId: item.instanceId,
+    },
+    '줍기 소유 문서 변환 실패',
+  )
+  return undefined
 }
 
 /**
@@ -118,7 +170,9 @@ function pickUpMoney(
  *    → `markObjectDirty(doc)` 1회. 이 세 단계는 던지지 않는다.
  * 3. 관찰자 `item:observed` → `world:room`, 본인 반환 `[item:got, inventory:added, world:room]`.
  *
- * 캐릭터 문서는 바뀌지 않으므로 `markCharacterDirty`는 부르지 않는다.
+ * 일반 물건이면 캐릭터 문서는 바뀌지 않으므로 캐릭터를 표시하지 않는다. 임무 물건이면 완료 문서를 1의 준비에서
+ * 만들고, 등록·표시를 공용 단계(`questCommit.ts`)로 하며, `inventory:added` 뒤에 `quest:completed`·`character:stats`를
+ * 싣는다.
  */
 function pickUpObject(
   deps: GetHandlerDeps,
@@ -126,34 +180,41 @@ function pickUpObject(
   room: RoomNode,
   index: number,
   item: ItemInstance,
+  now: number,
   correlationId: string | undefined,
 ): HandlerResult {
   const characterId = live.character._id
-  const converted = toOwnedObject(item, characterId, deps.newObjectId())
-  if (!converted.ok) {
-    safeLogError(deps.logger)(
-      {
-        err: converted.error,
-        actorId: characterId,
-        roomId: room.roomId,
-        itemInstanceId: item.instanceId,
-      },
-      '줍기 소유 문서 변환 실패',
-    )
+  const doc = prepareDoc(deps, characterId, room, item)
+  if (doc === undefined) {
     return makeErrorEvent('internal', '주운 아이템을 소지품으로 옮길 수 없습니다', correlationId)
   }
-  const { doc } = converted
+  const { inventory, index: insertedAt } = insertByInventoryOrder(live.inventory, doc)
+  const quest =
+    item.questnum > 0
+      ? prepareQuestCompletion(deps, live.character, [item.questnum], now)
+      : undefined
 
   // 상태 변경은 여기서부터다 — 위 준비가 모두 성공한 뒤에만 도달한다.
   room.items.splice(index, 1)
-  const { inventory, index: insertedAt } = insertByInventoryOrder(live.inventory, doc)
-  deps.liveRegistry.register({ ...live, inventory })
-  deps.markObjectDirty(doc)
+  if (quest === undefined) {
+    deps.liveRegistry.register({ ...live, inventory })
+    deps.markObjectDirty(doc)
+  } else {
+    const { character } = quest
+    commitQuestCompletion(
+      deps,
+      { live, character, inventory, addedDocs: [doc], deletedIds: [] },
+      now,
+    )
+  }
 
   sendToObservers(deps, room, characterId, item)
   return [
     { type: 'item:got', itemName: item.name },
     { type: 'inventory:added', item: toInventoryItemView(doc), index: insertedAt },
+    ...(quest === undefined
+      ? []
+      : [...questCompletedEvents('get', quest.experiences), quest.stats]),
     roomViewFor(deps, room, characterId),
   ]
 }
@@ -173,7 +234,9 @@ function pickUpObject(
  * ## 결정 요약
  * - #222 D7 MONEY는 무게·개수를 보지 않는다(#196 D5 유지) — MONEY는 인벤에 들어가지 않는다.
  *   일반 아이템만 `carryState(live, flags)`로 산출한 소지 상태로 무게·개수를 판정한다.
- * - #222 D5 퀘스트 아이템(`questnum > 0`)·D10 `type > 14`는 `not-yet`으로 거부한다(포트 전용).
+ * - #222 D10 `type > 14`는 `not-yet`으로 거부한다(포트 전용).
+ * - #396 임무 물건(`questnum > 0`)은 처음이면 줍고 완료 기록·보상을 함께 확정한다(#222 D5 대체). 이미 완료했으면
+ *   `quest-done`으로 거부한다.
  * - #222 D6 일반 아이템은 OTEMPP·OPERMT·OHIDDN 플래그 전이만 한다(`toOwnedObject`) — 방 영구 아이템
  *   재생성은 다루지 않는다. 주운 MONEY는 사라진다.
  * - #224 `모두` 줍기(`all: true`)는 지목 접기를 건너뛰고 은신 해제·flags 합성을 공유한 뒤 `handleGetAll`
@@ -195,7 +258,8 @@ function pickUpObject(
  *
  * ## 전송 순서 (spec §3.5 소켓별 순서 계약)
  * - 본인: 핸들러 **반환**으로 금화 `[item:gotGold, character:stats, world:room]`, 일반 아이템
- *   `[item:got, inventory:added, world:room]`(요청 소켓으로 나간다).
+ *   `[item:got, inventory:added, world:room]`(요청 소켓으로 나간다). 임무 물건이면 `world:room` 앞에
+ *   `quest:completed`가 들어가고, 스탯이 없던 일반 아이템에는 `character:stats`가 더해진다.
  * - 관찰자: `sendToRoom`(본인 제외)으로 `item:observed` → `world:room`.
  * 순서는 소켓마다 보장하며, 본인과 관찰자 사이의 상대 순서는 계약하지 않는다(attack 핸들러 선례).
  * 모두 상태 이벤트라 correlationId를 싣지 않는다.
@@ -248,6 +312,7 @@ export function createGetHandler(deps: GetHandlerDeps): CommandHandler {
       observerClass: current.character.class,
       gold: current.character.gold,
       carrier: carryState(current, flags),
+      isQuestDone: (questnum) => isQuestCompleted(current.character, questnum),
     })
     if (outcome.kind !== 'money' && outcome.kind !== 'object') {
       return makeErrorEvent('rule_rejected', getRejectMessage(outcome), command.id)
@@ -262,6 +327,6 @@ export function createGetHandler(deps: GetHandlerDeps): CommandHandler {
 
     // (8) 성공 분기 — 상태 변경·마킹·관찰자 전송·본인 반환.
     if (outcome.kind === 'money') return pickUpMoney(deps, current, room, index, outcome.item, now)
-    return pickUpObject(deps, current, room, index, outcome.item, command.id)
+    return pickUpObject(deps, current, room, index, outcome.item, now, command.id)
   }
 }

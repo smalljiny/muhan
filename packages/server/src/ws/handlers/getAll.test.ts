@@ -190,15 +190,17 @@ describe('handleGetAll — 일부 실패 안내', () => {
     expect(h.events.at(-1)).toEqual(rejection(HEAVY_MESSAGE))
   })
 
-  it('포트 not-yet(퀘스트)은 안내 없이 건너뛴다', () => {
+  it('이미 완료한 임무 물건은 바닥에 두고 너무 무거워 안내를 붙인다', () => {
     const quest = makeItem('i-q', '편지', NO_FLAGS, [], { type: 1, questnum: 2 })
-    const h = run([quest, sword()])
+    const h = run([quest, sword()], ALL, { character: { completedQuests: [2] } })
 
     expect(h.events.map((event) => event.type)).toEqual([
       'item:gotAll',
       'inventory:added',
       'world:room',
+      'error',
     ])
+    expect(h.events.at(-1)).toEqual(rejection(HEAVY_MESSAGE))
     expect(h.room.items).toEqual([quest])
   })
 })
@@ -215,11 +217,7 @@ describe('handleGetAll — 전체 거부(상태 불변)', () => {
   it.each<[string, () => ItemInstance[], string]>([
     ['바닥이 비어 있음', () => [], EMPTY_MESSAGE],
     ['제외 대상뿐', () => [makeItem('i-scene', '분수', flagsHex(OSCENE))], EMPTY_MESSAGE],
-    [
-      'not-yet뿐',
-      () => [makeItem('i-q', '편지', NO_FLAGS, [], { type: 1, questnum: 2 })],
-      EMPTY_MESSAGE,
-    ],
+    ['not-yet뿐', () => [makeItem('i-b', '게시물', NO_FLAGS, [], { type: 15 })], EMPTY_MESSAGE],
     ['무게 실패뿐', () => [rock()], HEAVY_MESSAGE],
   ])('%s → error 하나', (_label, makeFloor, message) => {
     const floor = makeFloor()

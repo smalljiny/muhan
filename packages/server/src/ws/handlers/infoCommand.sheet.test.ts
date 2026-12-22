@@ -228,6 +228,7 @@ describe('정보 info — 결과', () => {
       realmProficiency: [0, 0, 0, 0],
       spells: [],
       effects: [],
+      questProgress: 0,
     })
   })
 

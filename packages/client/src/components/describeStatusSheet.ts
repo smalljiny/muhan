@@ -57,9 +57,15 @@ export const ACTIVE_EFFECT_LABELS: Readonly<Record<ActiveEffect, string>> = Obje
   earthShield: '지방호', // command4.c:368
 })
 
-// 빈 목록 문구(:342·:370)와 임무 줄 — 임무 체계가 없어 0 갈래로 고정한다(D5, :379).
+// 빈 목록 문구(:342·:370)
 const NONE_TEXT = '없음.'
-const QUEST_LINE = '당신은 현재 달성한 임무가 없습니다.'
+
+// 임무 줄 — 1번부터 이어서 완료한 개수(:377-380)
+function questLine(progress: number): string {
+  return progress === 0
+    ? '당신은 현재 달성한 임무가 없습니다.' // :379
+    : `당신은 현재 임무 ${progress}까지 달성하였습니다.` // :380
+}
 
 // `%-Nd`·ASCII `%-Ns`
 function left(value: number | string, width: number): string {
@@ -121,6 +127,6 @@ export function describeInfoSheet(event: InfoSheetResult): string {
     '', // 프롬프트(:305)를 빼고 info_2 첫 줄바꿈(:336)과 합친 빈 줄 하나
     `주문: ${listText(event.spells)}`, // :336-352
     `당신의 현주문: ${listText(effects)}`, // :354-375
-    QUEST_LINE,
+    questLine(event.questProgress), // :377-380
   ].join('\n')
 }

@@ -98,6 +98,8 @@ function runScenario(s: Scenario) {
     inventory: s.inventory,
     creatures: [creature],
     templates: s.templates,
+    // 5번을 이미 완료한 인물 — 임무 보상이 섞여도 거부라 일반 교환의 보존 법칙만 본다.
+    character: { completedQuests: [5] },
   })
   const before = h.registry.get(ACTOR_ID)
   const command: ClientCommand = {

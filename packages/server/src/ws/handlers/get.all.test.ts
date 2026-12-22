@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { ClientCommand, ItemInstance, RoomNode } from 'shared'
+import { createCombatRegistry } from '../../combat/combatRegistry.js'
 import { createLiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { makeItem, makeRoom, makeRoomViewSources } from '../../world/roomFixtures.testutil.js'
@@ -43,6 +44,8 @@ function setup() {
     resolveRoom: () => room,
     now: () => 100,
     markCharacterDirty: vi.fn(),
+    markCharacterDirtyRelocating: vi.fn(),
+    combatRegistry: createCombatRegistry(),
     markObjectDirty: vi.fn(),
     newObjectId: () => '650000000000000000000001',
     ...makeRoomViewSources(),

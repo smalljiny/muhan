@@ -229,6 +229,9 @@ export const characterSchema = z.strictObject({
   // 배우자 이름(선택) — 원본 key[2]의 "m"+이름에서 이름만 둔다. 문자열이면 기혼(PMARRI)이다.
   // null·키 부재 = 미혼. backfill·스키마 버전 변경 없음.
   spouseName: z.string().min(1).max(CHARACTER_NAME_MAX).nullable().optional(),
+  // 완료한 임무 번호(선택) — 원본 `char quests[16]` 비트 128개(mstruct.h:198). 키 부재 = 완료한 임무 없음.
+  // 쓰는 쪽이 오름차순·중복 없음을 지키고 여기서는 순서를 검사하지 않는다. backfill·스키마 버전 변경 없음.
+  completedQuests: z.array(z.int().min(1).max(128)).max(128).optional(),
 })
 
 export type Character = z.infer<typeof characterSchema>

@@ -65,6 +65,9 @@ const reward = (objnum: number): TradeOutcome => {
   return { kind: 'reward', template }
 }
 
+/** 완료한 임무가 없는 사람. */
+const isQuestDone = (): boolean => false
+
 /** `carry` 키 자체가 없는 교역 몬스터. */
 function traderWithoutCarry(): CreatureInstance {
   const { carry, ...rest } = trader()
@@ -76,6 +79,8 @@ interface Row {
   readonly name: string
   readonly creature?: CreatureInstance
   readonly object?: ObjectInstance
+  /** 이미 완료한 임무 번호 — 없으면 아무것도 완료하지 않았다. */
+  readonly done?: number
   readonly expected: TradeOutcome
 }
 
@@ -198,13 +203,21 @@ const ROWS: readonly Row[] = [
     expected: { kind: 'reward-missing', rewardObjnum: -7 },
   },
   {
-    name: 'T12 자리 보상 questnum 5 // command10.c:758-761',
+    name: 'T12 자리 보상 questnum 5, 이미 완료 // command10.c:758-761',
     creature: trader([A, 0, 0, 0, 0, Q, 0, 0, 0, 0]),
+    done: 5,
     expected: { kind: 'quest-reward' },
+  },
+  {
+    name: 'T12 자리 보상 questnum 5, 미완료 // command10.c:758-761',
+    creature: trader([A, 0, 0, 0, 0, Q, 0, 0, 0, 0]),
+    done: 4,
+    expected: reward(Q),
   },
   {
     name: 'T12 자리 음수 questnum은 임무로 보지 않음(포트 관례) // command10.c:758-761',
     creature: trader([A, 0, 0, 0, 0, NEG, 0, 0, 0, 0]),
+    done: -1,
     expected: reward(NEG),
   },
   {
@@ -225,12 +238,18 @@ const ROWS: readonly Row[] = [
 ]
 
 describe('judgeTrade — 원본 줄 번호 대조 표', () => {
-  it.each(ROWS)('$name', ({ creature = trader(), object = offered(), expected }) => {
-    expect(judgeTrade({ creature, object, templates })).toEqual(expected)
+  it.each(ROWS)('$name', ({ creature = trader(), object = offered(), done, expected }) => {
+    const outcome = judgeTrade({
+      creature,
+      object,
+      templates,
+      isQuestDone: (questnum) => questnum === done,
+    })
+    expect(outcome).toEqual(expected)
   })
 
   it('보상 템플릿은 인덱스의 참조 그대로다', () => {
-    const outcome = judgeTrade({ creature: trader(), object: offered(), templates })
+    const outcome = judgeTrade({ creature: trader(), object: offered(), templates, isQuestDone })
     expect(outcome.kind === 'reward' && outcome.template).toBe(templates.get(R1))
   })
 })
@@ -239,25 +258,26 @@ describe('judgeTrade — 판정 순서', () => {
   it('MTRADE 없음이 ONAMED보다 먼저다', () => {
     const creature = trader([], { flags: NO_FLAGS })
     const object = offered({ flags: flagsHex(ONAMED) })
-    expect(judgeTrade({ creature, object, templates })).toEqual({ kind: 'not-trader' })
+    expect(judgeTrade({ creature, object, templates, isQuestDone })).toEqual({ kind: 'not-trader' })
   })
 
   it('ONAMED가 빈 판매 목록보다 먼저다', () => {
     const creature = trader(Array<number>(10).fill(0))
     const object = offered({ flags: flagsHex(ONAMED) })
-    expect(judgeTrade({ creature, object, templates })).toEqual({ kind: 'named' })
+    expect(judgeTrade({ creature, object, templates, isQuestDone })).toEqual({ kind: 'named' })
   })
 
   it('빈 판매 목록이 닳음보다 먼저다', () => {
     const creature = trader([])
     const object = offered({ shotscur: 0 })
-    expect(judgeTrade({ creature, object, templates })).toEqual({ kind: 'no-stock' })
+    expect(judgeTrade({ creature, object, templates, isQuestDone })).toEqual({ kind: 'no-stock' })
   })
 
   it.each([0, MISSING, Q])('닳음이 짝 칸 %i 판정보다 먼저다', (pair) => {
     const creature = trader([A, 0, 0, 0, 0, pair, 0, 0, 0, 0])
     const object = offered({ shotscur: 10 })
-    expect(judgeTrade({ creature, object, templates })).toEqual({ kind: 'not-wanted' })
+    const outcome = judgeTrade({ creature, object, templates, isQuestDone: () => true })
+    expect(outcome).toEqual({ kind: 'not-wanted' })
   })
 })
 
@@ -269,19 +289,23 @@ describe('judgeTrade — carry 경계', () => {
     wanted.forEach((objnum, slot) => {
       const template = templates.get(objnum)
       const object = offered({ name: template?.name, keys: [...(template?.keys ?? [])] })
-      expect(judgeTrade({ creature, object, templates })).toEqual(reward(rewards[slot] ?? 0))
+      const outcome = judgeTrade({ creature, object, templates, isQuestDone })
+      expect(outcome).toEqual(reward(rewards[slot] ?? 0))
     })
   })
 
   it('길이 10 미만이면 누락된 짝 칸을 0으로 본다', () => {
-    expect(judgeTrade({ creature: trader([A]), object: offered(), templates })).toEqual({
+    const creature = trader([A])
+    expect(judgeTrade({ creature, object: offered(), templates, isQuestDone })).toEqual({
       kind: 'no-reward',
     })
   })
 
   it('원하는 칸은 있으나 모든 템플릿이 없으면 not-wanted다', () => {
     const creature = trader([MISSING, 0, 0, 0, 0, R1, 0, 0, 0, 0])
-    expect(judgeTrade({ creature, object: offered(), templates })).toEqual({ kind: 'not-wanted' })
+    expect(judgeTrade({ creature, object: offered(), templates, isQuestDone })).toEqual({
+      kind: 'not-wanted',
+    })
   })
 })
 

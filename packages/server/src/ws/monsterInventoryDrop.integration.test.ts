@@ -25,7 +25,6 @@ import { CONTAINER, MONEY } from '../items/taxonomy.js'
 import { pickupTransition } from '../items/flagTransitions.js'
 import type { ObjectTemplate } from '../items/objectTemplate.js'
 import { makeObjectTemplate, makeTemplateIndex } from '../items/objectFixtures.testutil.js'
-import { getRejectMessage } from './handlers/getMessages.js'
 import { createLiveWorldWiring, type LiveWorldWiringBundle } from './liveWorldWiring.js'
 import { createCommandRegistry, dispatch } from './router.js'
 import { createNoopChannelAdapter } from './noopChannelAdapter.js'
@@ -289,7 +288,14 @@ function itemIds(room: RoomNode): string[] {
 
 /** 일반 아이템 줍기가 성공했을 때 본인이 받는 이벤트 순서. */
 const PICKUP_EVENTS = ['item:got', 'inventory:added', 'world:room']
-const NOT_YET = getRejectMessage({ kind: 'not-yet' })
+/** 임무 물건을 처음 주웠을 때 본인이 받는 이벤트 순서. */
+const QUEST_PICKUP_EVENTS = [
+  'item:got',
+  'inventory:added',
+  'quest:completed',
+  'character:stats',
+  'world:room',
+]
 
 // ── 내장 일반 아이템 ──────────────────────────────────────────────────────────────────────────
 
@@ -495,7 +501,7 @@ describe('MONEY·퀘스트·MTRADE — 기존 줍기·드롭 규칙을 그대로
     expect(w.inventory()).toHaveLength(0)
   })
 
-  it('내장 퀘스트 아이템은 not-yet으로 거부되고 바닥에 남는다', async () => {
+  it('내장 임무 물건은 주워지고 완료를 기록한다', async () => {
     const keeper = rawMonster('계석치무', {
       inventory: [rawItem('타버린 두루마기', { questnum: 1, weight: 1 })],
     })
@@ -506,14 +512,13 @@ describe('MONEY·퀘스트·MTRADE — 기존 줍기·드롭 규칙을 그대로
 
     const events = w.get('타버린', 'q1')
 
-    expect(events).toEqual([
-      { type: 'error', code: 'rule_rejected', message: NOT_YET, correlationId: 'q1' },
-    ])
-    expect(itemIds(w.room)).toContain(`${dead.instanceId}:i0`)
-    expect(w.inventory()).toHaveLength(0)
+    expect(events.map((e) => e.type)).toEqual(QUEST_PICKUP_EVENTS)
+    expect(itemIds(w.room)).not.toContain(`${dead.instanceId}:i0`)
+    expect(ownedNamed(w, '타버린 두루마기').questnum).toBe(1)
+    expect(w.bundle.liveRegistry.get(CHAR)?.character.completedQuests).toEqual([1])
   })
 
-  it('스폰 퀘스트 아이템도 not-yet으로 거부되고 바닥에 남는다', async () => {
+  it('스폰 임무 물건도 주워지고 완료를 기록한다', async () => {
     const w = buildWorld({
       rooms: [rawRoom({ permMon: [{ interval: 100, ltime: 0, misc: 920 }] })],
       spawnTemplates: [spawnTemplate(920, '파수꾼', 507)],
@@ -533,11 +538,10 @@ describe('MONEY·퀘스트·MTRADE — 기존 줍기·드롭 규칙을 그대로
 
     const events = w.get('봉인서', 'q1')
 
-    expect(events).toEqual([
-      { type: 'error', code: 'rule_rejected', message: NOT_YET, correlationId: 'q1' },
-    ])
-    expect(itemIds(w.room)).toContain(`${dead.instanceId}:i0`)
-    expect(w.inventory()).toHaveLength(0)
+    expect(events.map((e) => e.type)).toEqual(QUEST_PICKUP_EVENTS)
+    expect(itemIds(w.room)).not.toContain(`${dead.instanceId}:i0`)
+    expect(ownedNamed(w, '봉인서').questnum).toBe(2)
+    expect(w.bundle.liveRegistry.get(CHAR)?.character.completedQuests).toEqual([2])
   })
 
   it('MTRADE 몬스터는 소지품을 떨어뜨리지 않고 금화만 떨어뜨린다', async () => {

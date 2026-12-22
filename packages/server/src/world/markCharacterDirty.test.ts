@@ -579,6 +579,7 @@ describe('createMarkCharacterDirty', () => {
         'buffs',
         'chaos',
         'class',
+        'completedQuests',
         'currentRoom',
         'dailyUses',
         'deletedAt',

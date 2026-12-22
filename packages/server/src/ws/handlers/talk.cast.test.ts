@@ -91,6 +91,7 @@ function setupCastTalk(options: CastTalkOptions = {}) {
     now: () => NOW,
     releaseStealth: h.releaseStealth,
     markObjectDirty: vi.fn(),
+    markCharacterDirtyRelocating: vi.fn(),
     newObjectId: () => '650000000000000000000001',
     objectTemplates: new Map(),
     corpus: new Map([[talkFileKey(creature), ENTRIES]]),

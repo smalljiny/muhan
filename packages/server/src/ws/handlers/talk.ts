@@ -14,6 +14,7 @@ import { registerEnemy } from '../../combat/enmity.js'
 import { carryState } from '../../items/carryState.js'
 import { purchaseTransition } from '../../items/flagTransitions.js'
 import { toOwnedObject } from '../../items/toOwnedObject.js'
+import { isQuestCompleted } from '../../quest/quests.js'
 import { judgeTalk, type TalkOutcome } from '../../talk/judgeTalk.js'
 import { judgeGive, planSocial, type GiveOutcome, type SocialPlan } from '../../talk/talkActions.js'
 import { findTalkEntries } from '../../talk/talkCorpus.js'
@@ -27,6 +28,11 @@ import { actorObservedForFlags } from '../observerBroadcast.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import type { TalkHandlerDeps } from '../talkDeps.js'
 import { insertAllWithEvents, resolveLiveScope, type HandlerResult } from './itemHandlerCommon.js'
+import {
+  commitQuestCompletion,
+  prepareQuestCompletion,
+  questCompletedEvents,
+} from './questCommit.js'
 
 /**
  * `talk:ask{target, ordinal?, keyword?, id?}` — 같은 방 몬스터와 이야기한다(오라클 `talk`·`talk_action`,
@@ -40,9 +46,9 @@ import { insertAllWithEvents, resolveLiveScope, type HandlerResult } from './ite
  * 4. 기본 대화·으쓱의 `hostile`이면 적으로 등록한다(:840-841·:866-867).
  * 5. 키워드가 일치하면 응답 뒤 행동을 한다(:883-1010). 주문 행동은 실행기(`talkCast.ts`)가 원본 case 3 순서로 실행한다.
  * 6. 주기 성공이면 새 소유 문서를 검증한 뒤 한 동기 블록에서 소지품에 넣고 한 번 저장 표시한다(D12).
- *    검증에 실패하면 로그 + `error{internal}`이고 소지품은 그대로다.
+ *    검증에 실패하면 로그 + `error{internal}`이고 소지품은 그대로다. 임무 물건이면 완료도 함께 확정한다(`questCommit.ts`).
  * 7. 관찰자 `talk:observed` — 본인 제외, 투명 행위자를 못 보는 관찰자는 건너뜀, `silent`는 보내지 않는다.
- * 8. 본인 반환 `[inventory:added(주기 성공일 때), talk:replied]`.
+ * 8. 본인 반환 `[inventory:added(주기 성공일 때), talk:replied]`. 임무 물건이면 `quest:completed`·`character:stats`가 뒤따른다.
  *
  * 침묵·실명·전투·대기 판정이 없다. 적대는 등록만 하고 공격은 다음 전투 틱이 한다.
  */
@@ -122,11 +128,12 @@ function socialize({ creature, live, flags }: TalkScene, action: SocialAction): 
 
 /** 주기(:970-1009) — 거부는 본인만 본다. 소유 문서 검증에 실패하면 로그를 남기고 undefined다. */
 function give(deps: TalkHandlerDeps, scene: TalkScene, objectId: number): ActionResult | undefined {
-  const { actorId, live, room, creature, flags } = scene
+  const { actorId, live, room, creature, flags, now } = scene
   const outcome = judgeGive({
     template: deps.objectTemplates.get(objectId),
     carrier: carryState(live, flags),
     rng: deps.rng,
+    isQuestDone: (questnum) => isQuestCompleted(live.character, questnum),
   })
   if (outcome.kind !== 'give') {
     return { changes: [], actor: { kind: 'giveRefused', reason: GIVE_REFUSALS[outcome.kind] } }
@@ -143,10 +150,18 @@ function give(deps: TalkHandlerDeps, scene: TalkScene, objectId: number): Action
 
   const { doc } = converted
   const { inventory, added } = insertAllWithEvents(live.inventory, [doc])
-  deps.liveRegistry.register({ ...live, inventory })
-  deps.markObjectDirty(doc)
   const given = { kind: 'given' as const, itemName: doc.name }
-  return { changes: added, actor: given, seen: given }
+  const result = { changes: added, actor: given, seen: given }
+  if (item.questnum <= 0) {
+    deps.liveRegistry.register({ ...live, inventory })
+    deps.markObjectDirty(doc)
+    return result
+  }
+  // 준비가 던지면 라이브와 저장 표시는 그대로다.
+  const quest = prepareQuestCompletion(deps, live.character, [item.questnum], now)
+  const { character, experiences, stats } = quest
+  commitQuestCompletion(deps, { live, character, inventory, addedDocs: [doc], deletedIds: [] }, now)
+  return { ...result, trailing: [...questCompletedEvents('talk', experiences), stats] }
 }
 
 /** 주문(:928-968) — 실행기 결과를 행동 결과로 바꾼다. 소지품은 바뀌지 않는다. */
