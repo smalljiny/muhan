@@ -36,13 +36,22 @@ describe('assembleTalkDeps', () => {
     expect(deps.releaseStealth).toBe(castDeps.releaseStealth)
     expect(deps.rng).toBe(castDeps.rng)
     expect(deps.logger).toBe(castDeps.logger)
+    expect(deps.combatRegistry).toBe(castDeps.combatRegistry)
+    expect(deps.markCharacterDirty).toBe(castDeps.markCharacterDirty)
+    expect(deps.sendToCharacter).toBe(castDeps.sendToCharacter)
+    expect(deps.fireCreatureDeath).toBe(castDeps.fireCreatureDeath)
+    expect(deps.firePlayerDeath).toBe(castDeps.firePlayerDeath)
+    expect(deps.presence).toBe(castDeps.presence)
+    expect(deps.pvp).toBe(castDeps.pvp)
+    expect(deps.resolveSightTraits).toBe(castDeps.resolveSightTraits)
+    expect(deps.currentHour).toBe(castDeps.currentHour)
     expect(deps.markObjectDirty).toBe(itemDeps.markObjectDirty)
     expect(deps.newObjectId).toBe(itemDeps.newObjectId)
     expect(deps.objectTemplates).toBe(templates)
     expect(deps.corpus).toBe(corpus)
   })
 
-  it('정해진 필드만 싣는다(캐릭터 마킹·아이템 툼스톤 없음)', () => {
+  it('정해진 필드만 싣는다(아이템 툼스톤 없음)', () => {
     const { castDeps, itemDeps } = makeWiring()
 
     const deps = assembleTalkDeps(castDeps, itemDeps, new Map(), new Map())
@@ -58,6 +67,15 @@ describe('assembleTalkDeps', () => {
         'releaseStealth',
         'rng',
         'logger',
+        'combatRegistry',
+        'markCharacterDirty',
+        'sendToCharacter',
+        'fireCreatureDeath',
+        'firePlayerDeath',
+        'presence',
+        'pvp',
+        'resolveSightTraits',
+        'currentHour',
         'markObjectDirty',
         'newObjectId',
         'objectTemplates',

@@ -51,7 +51,7 @@ export function spellNoOf(name: string): number {
 }
 
 /** 습득 비트 hex(32자) — 준 이름의 주문만 세운다. */
-function spellBits(...names: readonly string[]): string {
+export function spellBits(...names: readonly string[]): string {
   return names.reduce((hex, name) => F_SET(hex, spellNoOf(name)), '0'.repeat(32))
 }
 

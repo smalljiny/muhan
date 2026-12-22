@@ -409,14 +409,14 @@ COMMIT_MSG
   Refs #401
   ```
 
-### [ ] Story 5: 몬스터 시전자로 주문 코어를 실행하는 대화 주문 실행기
+### [x] Story 5: 몬스터 시전자로 주문 코어를 실행하는 대화 주문 실행기
 
 - **Type**: tdd
 - **Goal**: 계획 결과(`execute`)를 갈래별 기존 코어와 대상 반영기로 실행하고, 시전 전후 몬스터 MP로 사과를 판정해 본인·관찰자 action과 뒤따를 이벤트·지연 사망 통지를 돌려준다(Goal 1~4, §3.2·§3.3, D1·D9·D10·D11·D12, Q6·Q8).
 - **Tasks**:
-  - [ ] T5.1 — Export assignVictimState and writeBackVictimDoc from debuffAtPlayer.ts
+  - [x] T5.1 — Export assignVictimState and writeBackVictimDoc from debuffAtPlayer.ts
     - 244·266행 `function` 앞에 `export`만(Q6, P-A 2). 본문·JSDoc 불변.
-  - [ ] T5.2 — Implement executeTalkCast with per-branch core calls and reflectors
+  - [x] T5.2 — Implement executeTalkCast with per-branch core calls and reflectors
     - 새 `packages/server/src/ws/handlers/talkCast.ts`(≤ 350줄, `router.ts` import 금지). 내보내기:
       - `TalkCastDeps = Pick<CastHandlerDeps, 'liveRegistry' | 'combatRegistry' | 'markCharacterDirty' | 'sendToCharacter' | 'sendToRoom' | 'resolveCharacterName' | 'resolveActorFlags' | 'resolveSightTraits' | 'currentHour' | 'rng' | 'logger' | 'fireCreatureDeath' | 'firePlayerDeath' | 'presence' | 'pvp'>`.
       - `TalkCastScene = { actorId, live: LiveCharacter(은신 해제 뒤), room, creature, flags(Story 2 재합성 값), now }`.
@@ -429,18 +429,19 @@ COMMIT_MSG
       - 디버프(혼동·공포): `refreshCombatState(deps, live, now)` 없으면 로그를 남기고 `actor`·`seen` 없이 `trailing: [makeErrorEvent('internal', …)]`만 둔다. MP 불변, 사과 판정 없음. 있으면 `castDebuff(caster, rule, toCombatant(victimState), { rng, delivery: 'cast', targetExperience: live.character.experience })` → `applied`면 Q6 순서(`applyDebuffToPlayer` → `writeBackVictimDoc`(격리) → `assignVictimState`) → `cast{debuff{effect}}`, 문서가 바뀌었으면(공포) `trailing: [character:stats]`. `failed`·`resisted`는 출력 없음. 혼동의 몬스터 MINVIS 해제는 하지 않는다(D9).
       - 공격: `refreshCombatState` 없으면 디버프와 같은 내부 오류 처리. 있으면 Q8대로 `castContextOf({ rng, room, now, fireCreatureDeath, firePlayerDeath: 기록 클로저, ledger: createDamageLedger() }, 'cast')`와 `castOffensiveAt(caster, creature.instanceId, toCombatant(victimState), spellNo, osp, ctx)`. `hit`·생존 → `writeBackVitals(deps, actorId, victimState)` → `cast{offensive{damage: dmg, died:false}}`, `trailing: [character:stats]`. `hit`·사망 → `cast{offensive{damage, died:true}}`, `afterResponse` = Q8 `notifyPlayerDeath` 클로저(`creatureKillerName: creature.name`, label `'talk-cast'`). `failed`·`mageOnly` → 출력 없음(MP 차감 여부는 코어가 정함). 적대 등록·전투 시작·RNOKIL 검사 없음(D12).
     - 새 `talkCast.testutil.ts`(< 250줄): 행위자·관찰자 방, 전투상태 등록, 몬스터 픽스처(`makeCreature` + `spells` 비트·class·mp), `rng`(기본 `(lo) => lo` — spell_fail 통과·최소 굴림), 송신 기록, `firePlayerDeath` spy.
-  - [ ] T5.3 — Cover each branch, apology and death ordering with executor tests
+  - [x] T5.3 — Cover each branch, apology and death ordering with executor tests
     - 새 테스트 `talkCast.support.test.ts`: 해독(중독 대상) → PPOISN 해제·마킹 1·`character:stats` 송신·`cast{support{cure}}`·MP −6; 원기회복 ASSASSIN 시전자 → `spell_fail` 굴림 1회 소비 후 성공; 회복 class 0 → `castApology`·MP 불변·반영기 미호출; 대상 투명 + MDINVI 없음 → 사과; 적 목록 → `castRefused`·MP 불변·`seen` 없음.
     - 새 테스트 `talkCast.buffDebuff.test.ts`: 성현진 → 대상 `buffs` 기록·마킹·stats 없음·`cast{buff{bless}}`; 은둔법 → `concealed` 1회, 이미 투명이면 0회; 발광 → MP 차감, 몬스터 `flags` 불변(D10), 대상 문서 불변, `cast{light}`; 혼동 → 대상 `nextAttackAt = nextCastAt = now + min(9, dur)`, 문서 불변, `trailing` 없음, `addCasterCharm` false; 공포 → PFEARS·만료 시각 문서·마킹·`trailing: [character:stats]`; 공포 `spell_fail` 실패(굴림 조작) → MP 차감됨·출력 없음·사과 없음; 실명 → `castApology`; 한글 한 글자 이름 혼동 → 사과; 미이식(축지법) → 빈 결과·MP 불변.
     - 새 테스트 `talkCast.offensive.test.ts`: 뇌전 명중 생존 → 대상 HP 감소·마킹·`trailing: [character:stats]`·`cast{offensive{damage, died:false}}`·관찰 `offensive{died:false}`; 몬스터 `enemies`·`flags`(MINVIS 포함) 불변(D9·D12); 권풍술 마나 부족 → 출력·사과 모두 없음(D7); 동설주 class 0 → MP 차감·출력 없음·사과 없음; 대상 HP 1 사망 → `afterResponse` 정의, 호출 전에는 `firePlayerDeath` 0회, 호출 뒤 1회이고 넷째 인자가 그 몬스터, `chat:notice` 처치자 `{kind:'creature', name}`; 대상 전투상태 미등록 → 내부 오류·MP 불변.
     - 새 테스트 `talkCast.property.test.ts`(fast-check): 임의 29종·몬스터 MP·class·습득 비트·대상 가시성·적 목록에서 ① `actor.kind === 'castApology'` ⇔ (MP 불변 ∧ 면제 아님 ∧ `refused` 아님 ∧ `unported`·`none` 아님) ② `seen`이 있으면 `actor.kind === 'cast'`이고 대상·몬스터 중 하나 이상이 바뀌었거나 발광이다 ③ 몬스터 `mpcur`는 늘지 않는다 ④ 몬스터 `enemies`·`flags`는 그대로다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] 코어 재사용 검증: `added packages/server/src/ws/handlers/talkCast.ts | grep -cE 'castSupport\(|castBuff\(|castDebuff\(|castOffensiveAt\('` 출력 4 이상이고, `git diff --exit-code "$MB" -- packages/server/src/magic` exit 0
-  - [ ] 사망 지연 검증: `talkCast.offensive.test.ts`의 사망 케이스에 "`afterResponse` 호출 전 `firePlayerDeath` 0회" 단언이 있고 `pnpm --filter server exec vitest run src/ws/handlers/talkCast.offensive.test.ts` exit 0
-  - [ ] PvP 디버프 회귀 보존 검증: `removed packages/server/src/ws/handlers/debuffAtPlayer.ts` 출력이 244·266행 두 줄뿐이고 `pnpm --filter server exec vitest run src/ws/handlers/castDebuff` exit 0
-  - [ ] P-A: `debuffAtPlayer.ts` 2, 그 밖 삭제 0
-  - [ ] P-L(`talkCast.ts` ≤ 350, testutil < 250)·P-F·P-T(기존 테스트 변경 없음)·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] 코어 재사용 검증: `added packages/server/src/ws/handlers/talkCast.ts | grep -cE 'castSupport\(|castBuff\(|castDebuff\(|castOffensiveAt\('` 출력 4 이상이고, `git diff --exit-code "$MB" -- packages/server/src/magic` exit 0
+  - [x] 사망 지연 검증: `talkCast.offensive.test.ts`의 사망 케이스에 "`afterResponse` 호출 전 `firePlayerDeath` 0회" 단언이 있고 `pnpm --filter server exec vitest run src/ws/handlers/talkCast.offensive.test.ts` exit 0
+  - [x] PvP 디버프 회귀 보존 검증: `removed packages/server/src/ws/handlers/debuffAtPlayer.ts` 출력이 244·266행 두 줄뿐이고 `pnpm --filter server exec vitest run src/ws/handlers/castDebuff` exit 0
+  - [x] P-A: `debuffAtPlayer.ts` 2, 그 밖 삭제 0
+  - [x] P-L(`talkCast.ts` ≤ 350, testutil < 250)·P-F·P-T(기존 테스트 변경 없음)·P-X 통과
+- **Done**: 5d12ea3a08fb70757cd66fc0825ce66ccfe8506b
 - **Commit**: `feat(server): 몬스터 시전자로 주문 코어를 실행하는 대화 주문 실행기를 더한다`
   ```
   몬스터를 시전자로 세워 지원·버프·발광·디버프·공격 주문 코어를 그대로

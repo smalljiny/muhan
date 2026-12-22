@@ -119,7 +119,6 @@ describe('createTalkHandler — 사회 행동(A2, command8.c:910-927)', () => {
 
 describe('createTalkHandler — 행동 없는 응답', () => {
   it.each([
-    { name: 'A3 CAST // command8.c:928-968', keyword: '치료' },
     { name: 'G2 action null // command8.c:975-976', keyword: '안녕' },
   ])('$name — 응답 줄만이고 몬스터가 그대로다', ({ keyword }) => {
     const creature = mob({ mpcur: 20, mpmax: 20 })
