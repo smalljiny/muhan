@@ -114,7 +114,7 @@ git diff --exit-code "$MB" -- \
 - `<V>` = `git show origin/develop:packages/shared/src/protocol/version.ts`의 `PROTOCOL_VERSION` 값 + 1(계획 작성 시점 64 → **65**). S1에서 정하고, 완료 기준의 `<V>`는 그 숫자로 바꿔 실행한다.
 - 숫자는 `version.ts`(값·이력 주석)·`version.test.ts`·`index.test.ts`·`docs/specs/transport-protocol.md`에만 둔다. 새 테스트 파일·커밋 메시지에 번호를 쓰지 않는다.
 - `version.ts` 이력 주석은 기존 마지막 항목(64) 뒤, `*/` 앞에 ` *` 빈 줄 1 + 항목 2줄을 더한다: `<V> — offline-memo-notes: 메모 명령 memo:write와 이벤트 memo:written·memo:delivered. 판별 union variant 추가로 구버전이 거부한다. 병합 직전 develop 값(<V-1>) + 1이며, 앞서면 develop + 1로 다시 매긴다(D12).`
-- **재번호**(P-D에서 develop의 값이 `<V>` 이상이 된 경우): 새 `<V>` = develop 값 + 1. ① `version.ts` 값과 이 토픽 이력 항목의 번호·"develop 값(…)"을 고치고, 이력 항목은 develop의 마지막 항목 뒤에 둔다. ② `version.test.ts`의 테스트 이름과 단언, `index.test.ts` 단언. ③ `transport-protocol.md` `:31` 값. ④ `transport-protocol.md` 상단 bump 행: develop이 가져온 "직전 bump" 행은 **맨 앞 단어 "직전"만 "그 전"으로** 바꾸고(나머지 글자 그대로), 이 토픽의 "직전 bump(<V-1> → <V>, 프로토콜 v<V>)" 행을 그 위에 새로 둔다. 기존 행을 덮어쓰지 않는다. S9 전이면 ③④는 S9에서 한다.
+- **재번호**(P-D에서 develop의 값이 `<V>` 이상이 된 경우): 새 `<V>` = develop 값 + 1. ① `version.ts` 값과 이 토픽 이력 항목의 번호·"develop 값(…)"을 고치고, 이력 항목은 develop의 마지막 항목 뒤에 둔다. ② `version.test.ts`의 테스트 이름과 단언, `index.test.ts` 단언. ③ `transport-protocol.md` `:31` 값. ④ `transport-protocol.md` 상단 bump 행: develop이 가져온 "직전 bump" 행은 **맨 앞 단어 "직전"만 "그 전"으로** 바꾸고(나머지 글자 그대로), 이 토픽의 "직전 bump(<V-1> → <V>, 프로토콜 v<V>)" 행을 그 위에 새로 둔다. 기존 행을 덮어쓰지 않는다. S9 전이면 ③④는 S9에서 한다. ⑤ (계획 정정) 같은 문서 아래쪽 "지금까지의 변경 이력" 목록의 이 토픽 줄(`<V-1>→<V>`)도 고치고 develop의 마지막 줄 뒤에 둔다.
 
 ### P-B bump 행 세 줄 검사 (S9 이후, 재번호 뒤마다)
 
@@ -370,20 +370,21 @@ grep -nE 'PROTOCOL_VERSION = [0-9]+' docs/specs/transport-protocol.md
   Refs #206
   ```
 
-### [ ] Story 8: 메모 입력란 해석
+### [x] Story 8: 메모 입력란 해석
 - **Type**: tdd
 - **Goal**: `<사람> <내용> 메모` 원문 줄에서 받는 사람과 대소문자를 지킨 본문을 읽어 `memo:write`로 보내고, W1과 빈 이름은 로컬에서 거부한다(G4, D5·D17, 스펙 §3.6).
 - **Tasks**:
-  - [ ] T8.1 — Create commandLine/interpretMemoCommand.ts
+  - [x] T8.1 — Create commandLine/interpretMemoCommand.ts
     - `interpretMemoCommand(parsed, head)`: `parsed.args.length < 2` → `reject(MEMO_TEXT.usage)`; 받는 사람 = `parsed.args[0].word`에서 이름 금지 문자를 지우고 `MEMO_RECIPIENT_MAX`(UTF-16) 안에서 코드 포인트 단위로 자른 값(우편 `toRecipient`와 같은 규칙을 이 파일 안에 둔다 — `interpretMailCommand.ts`는 바꾸지 않는다), 빈 문자열이면 `reject(MEMO_TEXT.noSuchUser)`; 본문 원문 = `head`의 첫 `' '` 뒤 공백을 건너뛴 나머지; `text = truncateLegacyBytes(normalizeChatText(본문 원문), MEMO_LINE_MAX_BYTES)`(비어도 송신); `command({type: 'memo:write', recipient, text})`.
-  - [ ] T8.2 — Route the memo handler from interpretCommandLine
+  - [x] T8.2 — Route the memo handler from interpretCommandLine
     - import 1줄을 `:38` 뒤, `if (handlerName === 'memo') return interpretMemoCommand(parsed, chatHeadOf(line))`를 `:163`(`chg_name`) 뒤.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/interpretMemoCommand.test.ts src/commandLine/interpretMemoCommand.property.test.ts` 통과. 포함 케이스(`interpretCommandLine` 경유 포함): `메모`·`철수 메모` → "누구에게 어떤 메모를 남기시려고요?", 이름이 금지 문자뿐 → "그런 사용자는 없습니다.", `철수#2 안녕 메모` → 받는 사람 `철수`·본문 `안녕`, `Bob Hello World 메모` → 본문 `Hello World`(대소문자 보존), `철수   안녕   하세요 메모` → 본문 앞 공백 없이 `안녕   하세요`, 본문 제어문자 → 공백 하나, 한글 41자 본문 → 80바이트로 잘림; property — 임의 줄에서 던지지 않고, 송신 명령이면 `text`가 `memoTextSchema`를, 명령 전체가 `clientCommandSchema`를 통과.
-  - [ ] `pnpm --filter client test`·`pnpm -r type-check`·`pnpm -r lint` 통과(P-S 적용).
-  - [ ] P-L: `interpretCommandLine.ts` ≤ 169, `interpretMemoCommand.ts` < 90.
-  - [ ] P-A: `ALLOW_RE`·DR 검사, `git diff --numstat "$MB" -- packages/client/src/commandLine/interpretCommandLine.ts | awk '$2 != 0'` 출력 0.
-  - [ ] P-F 출력 0·exit 0(특히 `oracleVerbTable.ts`·`composer.ts`·`interpretMailCommand.ts`), P-W 두 출력 일치·`console.` 추가 없음.
+  - [x] `pnpm --filter client exec vitest run src/commandLine/interpretMemoCommand.test.ts src/commandLine/interpretMemoCommand.property.test.ts` 통과. 포함 케이스(`interpretCommandLine` 경유 포함): `메모`·`철수 메모` → "누구에게 어떤 메모를 남기시려고요?", 이름이 금지 문자뿐 → "그런 사용자는 없습니다.", `철수#2 안녕 메모` → 받는 사람 `철수`·본문 `안녕`, `Bob Hello World 메모` → 본문 `Hello World`(대소문자 보존), `철수   안녕   하세요 메모` → 본문 앞 공백 없이 `안녕   하세요`, 본문 제어문자 → 공백 하나, 한글 41자 본문 → 80바이트로 잘림; property — 임의 줄에서 던지지 않고, 송신 명령이면 `text`가 `memoTextSchema`를, 명령 전체가 `clientCommandSchema`를 통과.
+  - [x] `pnpm --filter client test`·`pnpm -r type-check`·`pnpm -r lint` 통과(P-S 적용).
+  - [x] P-L: `interpretCommandLine.ts` ≤ 169, `interpretMemoCommand.ts` < 90.
+  - [x] P-A: `ALLOW_RE`·DR 검사, `git diff --numstat "$MB" -- packages/client/src/commandLine/interpretCommandLine.ts | awk '$2 != 0'` 출력 0.
+  - [x] P-F 출력 0·exit 0(특히 `oracleVerbTable.ts`·`composer.ts`·`interpretMailCommand.ts`), P-W 두 출력 일치·`console.` 추가 없음.
+- **Done**: 82c84db252fe8f7edce88ba43afdb3e2e5d6c5b9
 - **Commit**: `feat(client): 메모 입력란 해석을 연결한다`
   ```
   원문 줄에서 받는 사람과 대소문자를 지킨 본문을 읽어 채팅 정규화 뒤

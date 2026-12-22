@@ -26,6 +26,7 @@
 | `newforge` (무기만들기) — 아홉 동사 밖, #345 | `global.c:374` | `command7.c:871-1103` | 무시 | `forge:open{variant:'newforge'}`(기준은 [`smithy-forge.md`](smithy-forge.md)) |
 | `chg_name` (명명) — 아홉 동사 밖, #346 | `global.c:384` | `command8.c:1021-1103` | 2+ (원문 재해석) | 인자 2개 미만은 로컬 거부 "어떤 물건을 무슨 이름으로 바꾸고 싶으세요? <물건> [#] <이름> 명명". 원문 줄의 둘째 단어 숫자를 서수로 읽고(1~99 밖은 "그런 물건은 없어요.") 나머지를 이름 금지 문자 제거·79바이트 절단해 `item:rename{target, ordinal?, name}`(빈 이름도 송신, 기준은 [`growth-personal-commands.md`](growth-personal-commands.md)) |
 | `moon_set` (기억) — 아홉 동사 밖, #346 | `global.c:436` | `command8.c:1105-1147` | 0 / 1+ (첫 인자만) | 인자 없음은 로컬 거부 "무엇에 이곳의 위치를 기억시키실껀가요? <물건> [#] <이름> 기억", 서수 1~99 밖은 "그런 물건은 없어요.", 그 밖은 `item:remember{target, ordinal?}`(기준은 [`growth-personal-commands.md`](growth-personal-commands.md)) |
+| `memo` (메모) — 아홉 동사 밖, #346 | `global.c:437` | `command12.c:84-149` | 2+ (원문 재해석) | 인자 2개 미만은 로컬 거부 "누구에게 어떤 메모를 남기시려고요?", 이름 금지 문자를 지운 받는 사람이 비면 "그런 사용자는 없습니다.". 그 밖은 원문 줄의 첫 공백 뒤를 채팅 정규화·80바이트 절단해 `memo:write{recipient, text}`(빈 본문도 송신, 기준은 [`growth-personal-commands.md`](growth-personal-commands.md)) |
 | `attack` (공격·공·쳐·때려) | `global.c:285-288` | `command5.c:36-87` | 0 | reject `attackMissingTarget` |
 | | | | 1+ (첫 인자만) | 서수 1~99 → `combat:attack{target, ordinal?}`, 밖 → reject `attackNotFound` |
 | `cast` (주문) | `global.c:307` | `magic1.c:23-115` | 0 | reject `castMissingSpell` |
@@ -140,7 +141,7 @@
 | 배정 | handler (동사) |
 |---|---|
 | #343 물건 명령 | `trade`(교환) |
-| #346 성장·개인 설정 | `buy_states`(향상), `set_title`(칭호), `clear_title`(칭호삭제), `description`(묘사), `memo`(메모) |
+| #346 성장·개인 설정 | `buy_states`(향상), `set_title`(칭호), `clear_title`(칭호삭제), `description`(묘사) |
 | #347 안내·공동체 | `talk`(대화), `vote`(투표), `welcome`(환영), `help`(도움말·?), `pfinger`(사용자정보) |
 | #37 E7 — post-office-mail | `postsend`(편지보내기), `postread`(편지받기), `postdelete`(편지삭제) |
 | #37 E7 — family-marriage-follow | `family`·`out_family`·`fm_out`·`family_talk`·`family_who`·`family_member`·`family_news`·`list_family`·`boss_family`(패거리 계열·가입허가), `call_war`(선전포고), `marriage`(결혼), `divorce`(이혼), `invite`(초대), `m_send`(사랑말), `follow`(따라), `lose`(내보내), `group`(그룹·무리), `gtalk`(그룹말·무리말·=) |
