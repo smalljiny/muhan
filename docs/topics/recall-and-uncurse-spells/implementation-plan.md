@@ -333,35 +333,36 @@ develop 병합은 Story 경계에서 작업 트리가 깨끗할 때만 `git merg
   Refs #405
   ```
 
-### [ ] Story 4: 축지법 시전과 아이템
+### [x] Story 4: 축지법 시전과 아이템
 
 - **Type**: tdd
 - **Goal**: 축지법을 자신과 같은 방 플레이어에게 시전하고 아이템 여섯(143·145·165·504·602·603)으로도 쓴다. 저항, 도착 방 화면, 물약 통지 방까지 맞춘다(G1, G3, G5, 스펙 §3.4·§3.7, D7·D9·D13·D15).
 - **Tasks**:
-  - [ ] T4.1 — Move shared execution steps into supportSpellSteps.ts without behavior change
+  - [x] T4.1 — Move shared execution steps into supportSpellSteps.ts without behavior change
     - `executeSupportSpell.ts`의 deps·입력·결과 타입, `writeCasterVitals`(일일 카운터 함수 둘 포함), `finishCaster`, `notifySupport`를 새 `ws/handlers/supportSpellSteps.ts`로 옮긴다. 외부에서 import하던 타입은 `executeSupportSpell.ts`가 다시 내보낸다. `executeSupportSpell.test.ts`가 수정 없이 통과한 뒤 다음으로 간다.
-  - [ ] T4.2 — Update the table guards and swap unwired representatives to SRECAL
+  - [x] T4.2 — Update the table guards and swap unwired representatives to SRECAL
     - P-T T5~T8의 Story 4 값, 대표 주문 교체 표의 Story 4 행. 축지법 행별 값 테스트는 스펙 §3.2와 T1·T2·T8 문구를 리터럴로 고정한다.
-  - [ ] T4.3 — Write failing executeTeleport tests for order, resist and failure
+  - [x] T4.3 — Write failing executeTeleport tests for order, resist and failure
     - 새 `executeTeleport.test.ts`. 케이스는 앞 게이트를 모두 통과하는 입력으로 만든다.
     - 성공(타인): `magic:received` → `magic:observed` → 재배치 → 대상 `world:room` 순서, 응답 `[magic:cast, character:stats]`. 성공(자기): 응답 끝에 `world:room`.
     - 저항: 도력 20 차감, 시전자·대상만 통지, 관찰 통지·이동 없음, `succeeded: false`, 대기시간 없음.
     - `spell_fail`: 도력만 줄고 이동 없음. 후보 없음: 도력 그대로 `error{internal}`. 목적지 레벨은 대상이 아니라 시전자로 거른다. 전투 중이던 사람의 HP·MP가 이동 뒤에도 그대로다.
-  - [ ] T4.4 — Add the STELEP row, the effect kind and the executeTeleport branch
+  - [x] T4.4 — Add the STELEP row, the effect kind and the executeTeleport branch
     - `supportSpells.ts` 한 행(통지는 self·other 모두 `cast`), `castSupport.ts`는 `{ kind: 'teleport', resisted: false }`를 돌려준다. `executeSupportSpell`은 효과가 `teleport`면 첫머리에서 `executeTeleport`로 넘긴다.
     - 실행 순서는 스펙 §3.4. 대상 라이브 엔트리가 없으면 도력을 쓰기 전에 `error{internal}`이다. 저항 플래그는 대상의 현재 문서에서 합성한다.
     - `itemSpell.ts`에서 `STELEP`을 뺀다.
-  - [ ] T4.5 — Write failing item tests for consumption and the potion notice room
+  - [x] T4.5 — Write failing item tests for consumption and the potion notice room
     - 새 `itemUseTeleport.test.ts`: 축지혼서와 힘의 지팡이 성공 소비, 저항한 두루마리는 남음, 막대 타인 시전, 축지법 물약의 "먹었습니다" 관찰 통지가 도착 방으로만 감, 소비 뒤에도 `currentRoom`이 도착 방, 회복 물약은 지금처럼 같은 방.
-  - [ ] T4.6 — Send the potion notice to the room resolved after the effect
+  - [x] T4.6 — Send the potion notice to the room resolved after the effect
     - `itemUseDrink.ts` `finishDrink` 호출(:172-175)이 넘기는 방을 `deps.resolveRoom(캐릭터 id)`로 다시 읽는다. 못 찾으면 원래 방을 쓴다. 특수 물약 경로(:98-111)는 그대로 둔다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/executeTeleport.test.ts src/ws/handlers/executeSupportSpell.test.ts src/ws/handlers/itemUseTeleport.test.ts src/ws/handlers/itemUseDrink.test.ts src/ws/handlers/itemUseRead.test.ts src/ws/handlers/itemUseZap.test.ts src/ws/handlers/itemUseCommon.test.ts` → exit 0, 실패 0
-  - [ ] `pnpm --filter server exec vitest run src/magic src/items/itemSpell.test.ts src/items/itemSpell.realData.test.ts src/ws/castGates.test.ts src/ws/debuffCastGates.test.ts src/ws/buffCastGates.test.ts src/ws/handlers/cast.gates.test.ts src/ws/handlers/cast.test.ts` → exit 0, 실패 0
-  - [ ] T4.1 직후 `pnpm --filter server exec vitest run src/ws/handlers/executeSupportSpell.test.ts src/ws/handlers/castSupport.test.ts` → exit 0이고, 그 시점에 두 테스트 파일이 직전 커밋과 같다(`git diff --exit-code HEAD -- <두 파일>` exit 0)
-  - [ ] `grep -nE 'SPELL_NO\.(STELEP|SREMOV)' packages/server/src/items/itemSpell.ts` → 출력 0줄·exit 1
-  - [ ] `wc -l < packages/server/src/ws/handlers/executeTeleport.ts`와 `supportSpellSteps.ts` → 각각 400 미만
-  - [ ] P-F 동결 명령 exit 0, P-V 다섯 명령 exit 0 (`deps:check`가 두 실행기 사이의 순환이 없음을 확인)
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/executeTeleport.test.ts src/ws/handlers/executeSupportSpell.test.ts src/ws/handlers/itemUseTeleport.test.ts src/ws/handlers/itemUseDrink.test.ts src/ws/handlers/itemUseRead.test.ts src/ws/handlers/itemUseZap.test.ts src/ws/handlers/itemUseCommon.test.ts` → exit 0, 실패 0
+  - [x] `pnpm --filter server exec vitest run src/magic src/items/itemSpell.test.ts src/items/itemSpell.realData.test.ts src/ws/castGates.test.ts src/ws/debuffCastGates.test.ts src/ws/buffCastGates.test.ts src/ws/handlers/cast.gates.test.ts src/ws/handlers/cast.test.ts` → exit 0, 실패 0
+  - [x] T4.1 직후 `pnpm --filter server exec vitest run src/ws/handlers/executeSupportSpell.test.ts src/ws/handlers/castSupport.test.ts` → exit 0이고, 그 시점에 두 테스트 파일이 직전 커밋과 같다(`git diff --exit-code HEAD -- <두 파일>` exit 0)
+  - [x] `grep -nE 'SPELL_NO\.(STELEP|SREMOV)' packages/server/src/items/itemSpell.ts` → 출력 0줄·exit 1
+  - [x] `wc -l < packages/server/src/ws/handlers/executeTeleport.ts`와 `supportSpellSteps.ts` → 각각 400 미만
+  - [x] P-F 동결 명령 exit 0, P-V 다섯 명령 exit 0 (`deps:check`가 두 실행기 사이의 순환이 없음을 확인)
+- **Done**: eb2669128d482a0614265ec7efcae51651f4d17b
 - **Commit**: `feat(server): 축지법 주문을 시전과 아이템에서 쓴다`
 
   ```

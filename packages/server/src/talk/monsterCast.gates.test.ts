@@ -112,8 +112,8 @@ const SPELLS = [...TALK_CAST_SPELLS].map((spellNo) => {
 })
 
 describe('planTalkCast — 마나·습득 게이트', () => {
-  it('검사할 주문이 29종이다', () => {
-    expect(SPELLS).toHaveLength(29)
+  it('검사할 주문이 31종이다', () => {
+    expect(SPELLS).toHaveLength(31)
   })
 
   it.each(SPELLS)('$name: 마나 경계와 습득', ({ spellNo, name, cost }) => {
@@ -145,8 +145,8 @@ describe('planTalkCast — 플레이어 시전 게이트 패리티', () => {
   const classes = Array.from({ length: DM + 1 }, (_, cls) => cls)
   const nonOffensive = SPELLS.filter(({ spellNo }) => ospellOf(spellNo) === undefined)
 
-  it('비공격 주문은 22종이고 실명을 포함한다', () => {
-    expect(nonOffensive).toHaveLength(22)
+  it('비공격 주문은 24종이고 실명을 포함한다', () => {
+    expect(nonOffensive).toHaveLength(24)
     expect(nonOffensive.map(({ spellNo }) => spellNo)).toContain(SPELL_NO.SBLIND)
   })
 

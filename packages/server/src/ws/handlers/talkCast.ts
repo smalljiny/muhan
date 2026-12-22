@@ -19,7 +19,7 @@ import { castContextOf } from '../../magic/castContext.js'
 import { castDebuff } from '../../magic/castDebuff.js'
 import { toCaster, type Caster } from '../../magic/caster.js'
 import { castOffensiveAt, type CastOffensiveResult } from '../../magic/castOffensive.js'
-import { castSupport } from '../../magic/castSupport.js'
+import { castSupport, type SupportCastResult } from '../../magic/castSupport.js'
 import type { DebuffOutcome } from '../../magic/debuffEffects.js'
 import { applyDebuffToPlayer } from '../../magic/debuffPlayerEffects.js'
 import type { DebuffCastRule } from '../../magic/debuffSpells.js'
@@ -27,16 +27,19 @@ import { isBuffActive } from '../../magic/spellDuration.js'
 import type { SupportSpell } from '../../magic/supportSpells.js'
 import { planTalkCast, shouldApologize, type TalkCastBranch } from '../../talk/monsterCast.js'
 import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
+import { isTeleportResisted, pickTeleportRoom, teleportCandidates } from '../../world/teleport.js'
 import { applyBuffEffect } from '../applyBuffEffect.js'
 import { applySupportEffect } from '../applySupportEffect.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { isolateCall, safeLogError, type SafeLogError } from '../isolate.js'
 import { notifyPlayerDeath, type PlayerDeathTarget } from '../playerDeathNotice.js'
 import { refreshCombatState } from '../refreshCombatState.js'
+import { destinationMissingError } from '../relocateByTeleport.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { TARGET_STATE_MISSING_MESSAGE, writeBackVitals } from './attackCommon.js'
 import type { CastHandlerDeps } from './combatHandlerDeps.js'
 import { assignVictimState, writeBackVictimDoc } from './debuffAtPlayer.js'
+import { deferTeleport } from './talkCastTeleport.js'
 
 /**
  * 대화 주문 행동 실행기 — 키워드 응답 뒤 몬스터가 대화한 플레이어에게 주문을 건다(원본 `talk_action` case 3,
@@ -47,7 +50,8 @@ import { assignVictimState, writeBackVictimDoc } from './debuffAtPlayer.js'
  * - 몬스터에서 바뀌는 것은 MP뿐이다. 투명 해제(D9)·발광 플래그(D10)·적대 등록(D12)은 하지 않는다.
  * - spell_fail 실패·마법사 전용 차단은 원본이 시전자에게만 알려 아무도 보지 못한다. 출력하지 않는다.
  * - 관찰자 결과에는 수치를 싣지 않는다. 관찰자 통지와 본인 응답 송신은 호출자(대화 핸들러)가 한다.
- * - 플레이어가 죽으면 사망 처리를 `afterResponse`로 미룬다. 호출자가 응답을 먼저 보낸 뒤 부른다.
+ * - 플레이어가 죽으면 사망 처리를, 축지법이 성공하면 이동을 `afterResponse`로 미룬다. 호출자가 응답을 먼저 보낸 뒤
+ *   부른다.
  */
 
 /** 실행기가 읽는 seam — 실행 코어·대상 반영기·사망 통지. */
@@ -94,7 +98,7 @@ export interface TalkCastOutcome {
   readonly trailing: readonly ServerEvent[]
   /** 관찰자 통지를 보낸 뒤 부를 은둔법 concealed 방송 — 먼저 나가면 관찰자가 사라진 사람의 대화를 받는다. */
   readonly afterObserved?: () => void
-  /** 응답을 보낸 뒤 부를 사망 처리. */
+  /** 응답을 보낸 뒤 부를 사망 처리 또는 축지법 이동(D14). */
   readonly afterResponse?: () => void
 }
 
@@ -129,18 +133,54 @@ function castOutcome(
   }
 }
 
-/** 지원 5종 — 플레이어가 대상이라 자기 시전이 아니다. 반영기가 마킹과 stats 송신까지 한다. */
-function runSupport(
-  { deps, scene, caster, spellName }: CastRun,
+/** 지원 주문 실행 코어 — 플레이어가 대상이라 자기 시전이 아니다. */
+function castSupportAtPlayer(
+  { deps, scene, caster }: CastRun,
   spell: SupportSpell,
-): TalkCastOutcome {
-  const { actorId, creature, room, now } = scene
+): SupportCastResult {
+  const { creature, room } = scene
   const ctx = { rng: deps.rng, room, delivery: 'cast' as const }
-  const result = castSupport(caster, bonusOf(creature.piety), spell, ctx, false)
+  return castSupport(caster, bonusOf(creature.piety), spell, ctx, false)
+}
+
+/** 축지법을 뺀 지원 6종. 반영기가 마킹과 stats 송신까지 한다. */
+function runSupport(run: CastRun, spell: SupportSpell): TalkCastOutcome {
+  const { deps, scene, spellName } = run
+  const { actorId, creature, now } = scene
+  const result = castSupportAtPlayer(run, spell)
   if (result.kind === 'failed') return NO_OUTPUT
   const { effect } = result
   if (!applySupportEffect(deps, actorId, effect, now, creature.instanceId)) return NO_OUTPUT
   return castOutcome(spellName, { kind: 'support', effect }, { kind: 'support' })
+}
+
+/**
+ * 축지법 — 목적지와 저항은 몬스터 레벨로 본다(D5). 갈 방이 없으면 도력을 쓰기 전에 내부 오류로 끝낸다(D3). 저항은
+ * 본인에게만 알리고(D7), 성공하면 이동을 응답 뒤로 미룬다(D14).
+ */
+function runTeleport(run: CastRun, spell: SupportSpell): TalkCastOutcome {
+  const { deps, scene, spellName } = run
+  const { actorId, live, creature, room, flags } = scene
+  const { level: casterLevel, name: creatureName } = creature
+  const candidates = teleportCandidates(deps.spellWorld.rooms(), casterLevel)
+  if (candidates.length === 0) return { trailing: [destinationMissingError()] }
+  const cast = castSupportAtPlayer(run, spell)
+  if (cast.kind === 'failed') return NO_OUTPUT
+
+  const targetLevel = live.character.level
+  if (isTeleportResisted({ casterLevel, targetLevel, targetFlags: flags })) {
+    const effect = { kind: 'teleport' as const, resisted: true }
+    return {
+      actor: { kind: 'cast', spellName, result: { kind: 'support', effect } },
+      trailing: [],
+    }
+  }
+  const destination = pickTeleportRoom(candidates, deps.rng)
+  if (destination === undefined) return { trailing: [destinationMissingError()] }
+  return {
+    ...castOutcome(spellName, { kind: 'support', effect: cast.effect }, { kind: 'support' }),
+    afterResponse: deferTeleport(deps, { actorId, creatureName, source: room, destination }),
+  }
 }
 
 /**
@@ -342,6 +382,11 @@ export function executeTalkCast(
   if (plan.kind === 'refused') return { actor: { kind: 'castRefused' }, trailing: [] }
 
   const run = { deps, scene, caster, spellName, logError: safeLogError(deps.logger) }
+  if (plan.kind === 'execute' && plan.branch.kind === 'support') {
+    // 후보 방이 없으면 도력이 그대로라 사과 판정까지 가지 않고 끝낸다.
+    const { spell } = plan.branch
+    if (spell.effect.kind === 'teleport') return runTeleport(run, spell)
+  }
   const outcome = plan.kind === 'blocked' ? NO_OUTPUT : runBranch(run, plan.branch)
   if (outcome === undefined) return stateMissing(run)
   return shouldApologize(plan.spellNo, mpBefore, creature.mpcur)

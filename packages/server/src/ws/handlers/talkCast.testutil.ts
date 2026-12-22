@@ -5,6 +5,7 @@ import {
   talkRepliedEventSchema,
   type Character,
   type CreatureInstance,
+  type RoomNode,
 } from 'shared'
 import { composeCharacterFlags } from '../../character/flags.js'
 import { assemblePlayerCombatState } from '../../combat/assemblePlayerCombatState.js'
@@ -36,6 +37,8 @@ export const PLAYER_ID = 'char-1'
 export const OBSERVER_ID = 'char-2'
 export const MONSTER_NAME = '아미타불'
 export const REVIVE_ROOM_ID = 1008
+/** 축지법 도착 방 번호. */
+export const DESTINATION_ID = 700
 export const MONSTER_MP = 100
 export const PLAYER_HP = 60
 
@@ -85,6 +88,8 @@ export interface TalkCastSetupOptions {
   readonly rng?: CombatRng
   /** false면 플레이어 전투상태를 등록하지 않는다. */
   readonly inCombatRegistry?: boolean
+  /** 축지법 후보 방. 기본은 도착 방 하나다. */
+  readonly rooms?: readonly RoomNode[]
 }
 
 /** 한 번의 시전 결과와 관측 지점. */
@@ -104,7 +109,9 @@ export function setupTalkCast(options: TalkCastSetupOptions) {
     base.combatRegistry.register(assemblePlayerCombatState({ character, inventory: [] }, flags))
   }
   const firePlayerDeath = vi.fn<TalkCastDeps['firePlayerDeath']>(base.deps.firePlayerDeath)
-  const deps: TalkCastDeps = { ...base.deps, firePlayerDeath, spellWorld: makeSpellWorld() }
+  const rooms = options.rooms ?? [makeRoom({ roomId: DESTINATION_ID, name: '도착방' })]
+  const spellWorld = makeSpellWorld(rooms)
+  const deps: TalkCastDeps = { ...base.deps, firePlayerDeath, spellWorld }
 
   const liveOf = (): LiveCharacter => {
     const live = base.liveRegistry.get(PLAYER_ID)
@@ -135,6 +142,8 @@ export function setupTalkCast(options: TalkCastSetupOptions) {
     creature,
     rng,
     firePlayerDeath,
+    spellWorld,
+    rooms,
     cast,
     liveOf,
     characterOf: (): Character => liveOf().character,

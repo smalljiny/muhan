@@ -7,8 +7,7 @@ import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import { isTeleportResisted, pickTeleportRoom, teleportCandidates } from '../../world/teleport.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import { isolateCall, safeLogError } from '../isolate.js'
-import { relocateByTeleport } from '../relocateByTeleport.js'
-import { makeErrorEvent } from '../serverEvent.js'
+import { destinationMissingError, relocateByTeleport } from '../relocateByTeleport.js'
 import { liveMissingError } from '../writeBackCaster.js'
 import { buildSupportCastEvent } from './castEvents.js'
 import {
@@ -155,9 +154,4 @@ function finishMoved(
     () => deps.sendToCharacter(moverId, roomView),
   )
   return { succeeded: true, events, notice }
-}
-
-/** 시전자 레벨로 갈 수 있는 방이 하나도 없다 — 기준 월드에서는 생기지 않는 데이터 오류다. */
-function destinationMissingError(correlationId: string | undefined): ServerEvent {
-  return makeErrorEvent('internal', '이동할 방을 찾을 수 없습니다', correlationId)
 }

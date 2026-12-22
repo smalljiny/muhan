@@ -4,6 +4,7 @@ import type { MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import { projectRoomView, type RoomViewSources } from '../world/roomView.js'
 import { relocateOccupant } from '../world/tryMove.js'
 import type { SpellWorldDeps } from './handlers/combatHandlerDeps.js'
+import { makeErrorEvent } from './serverEvent.js'
 
 /** 공간이동 재배치 의존 — 시전 deps의 부분집합이다. */
 export interface TeleportRelocateDeps extends RoomViewSources {
@@ -43,4 +44,9 @@ export function relocateByTeleport(
   deps.markCharacterDirty(moverId, arrived)
 
   return { type: 'world:room', ...projectRoomView(destination, deps, moverId) }
+}
+
+/** 시전자 레벨로 갈 수 있는 방이 하나도 없다 — 기준 월드에서는 생기지 않는 데이터 오류다. 시전·대화 실행기가 함께 쓴다. */
+export function destinationMissingError(correlationId?: string): ServerEvent {
+  return makeErrorEvent('internal', '이동할 방을 찾을 수 없습니다', correlationId)
 }

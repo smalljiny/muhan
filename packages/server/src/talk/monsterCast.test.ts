@@ -75,7 +75,7 @@ const ORACLE_ROWS: readonly PlanRow[] = [
       branch: { kind: 'offensive', spellNo: SPELL_NO.SLGHTN, osp: ospellOf(SPELL_NO.SLGHTN) },
     },
   },
-  ...['해독', '수호진', '발광', '혼동'].map((spell) => ({
+  ...['해독', '수호진', '발광', '혼동', '축지법', '저주해소'].map((spell) => ({
     name: `비공격(${spell}) + 적대 → refused // command8.c:956-959`,
     spell,
     input: HOSTILE,
@@ -123,14 +123,29 @@ const ORACLE_ROWS: readonly PlanRow[] = [
     },
   },
   {
-    name: '축지법 → unported(D5) // command8.c:960-961',
+    name: '축지법 → execute // command8.c:960-961',
     spell: '축지법',
-    expected: { kind: 'unported', spellNo: SPELL_NO.STELEP },
+    expected: {
+      kind: 'execute',
+      spellNo: SPELL_NO.STELEP,
+      spellName: '축지법',
+      branch: { kind: 'support', spell: SUPPORT_SPELLS.get(SPELL_NO.STELEP) },
+    },
   },
   {
-    name: '저주해소 → unported(D5) // command8.c:960-961',
+    name: '저주해소 → execute // command8.c:960-961',
     spell: '저주해소',
-    expected: { kind: 'unported', spellNo: SPELL_NO.SREMOV },
+    expected: {
+      kind: 'execute',
+      spellNo: SPELL_NO.SREMOV,
+      spellName: '저주해소',
+      branch: { kind: 'support', spell: SUPPORT_SPELLS.get(SPELL_NO.SREMOV) },
+    },
+  },
+  {
+    name: '귀환 → unported(D5, D16) // command8.c:960-961',
+    spell: '귀환',
+    expected: { kind: 'unported', spellNo: SPELL_NO.SRECAL },
   },
 ]
 
@@ -277,16 +292,16 @@ describe('shouldApologize — command8.c:964-967', () => {
 })
 
 describe('TALK_CAST_SPELLS', () => {
-  it('실데이터 31종에서 축지법·저주해소를 뺀 29종이다', () => {
+  it('실데이터 31종 전부다', () => {
     const names = [...TALK_CAST_SPELLS].map((spellNo) => spellByNo(spellNo)?.koreanName).sort()
     const expected = [
       ...['지동술', '권풍술', '뇌전', '화풍술', '동설주', '파천풍', '태양안'],
-      ...['회복', '원기회복', '해독', '치료', '개안술'],
+      ...['회복', '원기회복', '해독', '치료', '개안술', '축지법', '저주해소'],
       ...['혼동', '실명', '공포'],
       ...['발광', '수호진', '성현진', '은둔법', '은둔감지술', '주문감지술', '부양술'],
       ...['방열진', '비상술', '보마진', '선악감지', '방한진', '수생술', '지방호'],
     ]
-    expect(expected).toHaveLength(29)
+    expect(expected).toHaveLength(31)
     expect(names).toEqual(expected.sort())
   })
 })

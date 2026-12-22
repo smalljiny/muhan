@@ -46,7 +46,7 @@ vi.mock('../../character/flags.js', async (importOriginal) => {
 const SEER_ID = 'char-3'
 const INVISIBLE = { [String(SPELL_NO.SINVIS)]: { until: NOW + 100 } }
 const DETECTING = { [String(SPELL_NO.SDINVI)]: { until: NOW + 100 } }
-const SPELLS = ['해독', '회복', '뇌전', '공포', '은둔법', '성현진', '축지법', '동설주'] as const
+const SPELLS = ['해독', '회복', '뇌전', '공포', '은둔법', '성현진', '귀환', '동설주'] as const
 type SpellName = (typeof SPELLS)[number]
 
 /** 주문 이름이 곧 키워드인 말뭉치. */
@@ -230,7 +230,7 @@ describe('createTalkHandler — 효과가 없는 주문은 관찰자에게 행�
   it.each<{ name: string; spell: SpellName; creature?: Partial<CreatureInstance>; kind?: string }>([
     { name: '사과(직업 게이트)', spell: '회복', kind: 'castApology' },
     { name: '거부(적대)', spell: '해독', creature: { enemies: [PLAYER_ID] }, kind: 'castRefused' },
-    { name: '무출력(미이식)', spell: '축지법' },
+    { name: '무출력(미이식)', spell: '귀환' },
     { name: '무출력(마법사 전용)', spell: '동설주' },
   ])('$name', ({ spell, creature, kind }) => {
     const h = setupCastTalk({ creature })
