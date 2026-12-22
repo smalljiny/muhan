@@ -150,13 +150,13 @@
 
 | 배정 | handler (동사) |
 |---|---|
-| #347 안내·공동체 | `talk`(대화), `vote`(투표), `welcome`(환영), `help`(도움말·?) |
+| #347 안내·공동체 | `vote`(투표) |
 | #37 E7 — post-office-mail | `postsend`(편지보내기), `postread`(편지받기), `postdelete`(편지삭제) |
 | #37 E7 — family-marriage-follow | `family`·`out_family`·`fm_out`·`family_talk`·`family_who`·`family_member`·`family_news`·`list_family`·`boss_family`(패거리 계열·가입허가), `call_war`(선전포고), `marriage`(결혼), `divorce`(이혼), `invite`(초대), `m_send`(사랑말) |
 | DM·빌더 명령 트랙 | `*`로 시작하는 `dm_*` 계열 전부, `notepad`, `list_act`, `list_enm`, `list_charm` |
 
 목록은 병행 토픽이 병합되면 줄어든다(예: post-office-mail이 `post*` 세 handler를 더한다). 진행 대조는 #206에서 한다.
-#347 가운데 `help`(도움말·?)·`welcome`(환영)은 [`help-welcome.md`](help-welcome.md)가 `info:query` action으로, `pfinger`(사용자정보)는 [`user-finger.md`](user-finger.md)가 `finger:lookup` 명령으로 더했고, `talk`(대화)·`vote`(투표)가 남는다.
+#347 가운데 `help`(도움말·?)·`welcome`(환영)은 [`help-welcome.md`](help-welcome.md)가 `info:query` action으로, `pfinger`(사용자정보)는 [`user-finger.md`](user-finger.md)가 `finger:lookup` 명령으로, `talk`(대화)는 [`monster-talk.md`](monster-talk.md)가 `talk:ask` 명령으로 더했고(주문 행동은 후속), `vote`(투표)가 남는다.
 
 ## 관련 문서
 

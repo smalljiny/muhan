@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { CHAT_TEXT_MAX, targetOrdinalPayloadSchema } from './payloads.js'
 
 /**
- * 추종·그룹 명령 와이어(follow-group-commands 스펙 §3.4, v71). commands.ts가 상한에 가까워 따로 두고
+ * 추종·그룹 명령 와이어(follow-group-commands 스펙 §3.4, v72). commands.ts가 상한에 가까워 따로 두고
  * clientCommandSchema에는 variant 이름만 나열해 등록한다(mailCommands.ts 선례).
  * 원본: 따라 command4.c:626-716, 내보내 :728-805, 그룹 :817-872, 그룹말 command10.c:244-318.
  *

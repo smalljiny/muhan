@@ -3,7 +3,7 @@ import { containsForbiddenChatChars, containsForbiddenNameChars } from './chatTe
 import { CHARACTER_NAME_MAX, CHAT_TEXT_MAX } from './payloads.js'
 
 /**
- * 추종·그룹 이벤트 와이어(follow-group-commands 스펙 §3.4, v71). 모두 상태 이벤트라 correlationId를
+ * 추종·그룹 이벤트 와이어(follow-group-commands 스펙 §3.4, v72). 모두 상태 이벤트라 correlationId를
  * 받지 않는다(strict). 문구는 클라이언트가 `GROUP_TEXT`로 그린다.
  *
  * - `group:followed` — 따라 결과(본인). 옛 대장을 떠난 것과 새 대장을 따른 것을 함께 싣는다.

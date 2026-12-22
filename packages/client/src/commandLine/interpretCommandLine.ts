@@ -24,6 +24,7 @@ import { interpretHelpCommand } from './interpretHelpCommand.js'
 import { interpretItemCommand } from './interpretItemCommand.js'
 import { interpretIncinerateCommand } from './interpretIncinerateCommand.js'
 import { interpretTradeCommand } from './interpretTradeCommand.js'
+import { interpretTalkCommand } from './interpretTalkCommand.js'
 import { interpretForgeCommand } from './interpretForgeCommand.js'
 import { interpretItemUseCommand } from './interpretItemUseCommand.js'
 import { interpretMailCommand } from './interpretMailCommand.js'
@@ -61,6 +62,7 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['equipment', (parsed) => interpretEquipCommand('equipment', parsed)],
   ['burn', interpretIncinerateCommand],
   ['trade', interpretTradeCommand],
+  ['talk', interpretTalkCommand],
   ['forge', () => interpretForgeCommand('forge')],
   ['newforge', () => interpretForgeCommand('newforge')],
   ['drink', (parsed) => interpretItemUseCommand('drink', parsed)],

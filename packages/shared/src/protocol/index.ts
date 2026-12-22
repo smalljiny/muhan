@@ -227,6 +227,17 @@ export {
   type ItemTradedEvent,
   type ItemTradeObservedEvent,
 } from './tradeEvents.js'
+export { talkAskCommandSchema, TALK_TEXT, type TalkAskCommand } from './talkCommands.js'
+export {
+  talkRepliedEventSchema,
+  talkObservedEventSchema,
+  type TalkReply,
+  type TalkSeenReply,
+  type TalkActorAction,
+  type TalkSeenAction,
+  type TalkRepliedEvent,
+  type TalkObservedEvent,
+} from './talkEvents.js'
 export {
   forgeVariantSchema,
   forgeOpenCommandSchema,

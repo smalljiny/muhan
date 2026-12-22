@@ -2,6 +2,7 @@
 // 스키마를 통과하며, 로컬 거부 문구는 원본 문구 표 안에 있다.
 import fc from 'fast-check'
 import { clientCommandSchema } from 'shared/protocol'
+import { BOARD_TEXT, MEMO_TEXT, RENAME_REMEMBER_TEXT } from 'shared/protocol'
 import { describe, expect, it } from 'vitest'
 import { ITEM_LOCAL_REJECT } from './interpretItemCommand.js'
 import { ACCOUNT_LOCAL_REJECT } from './interpretAccountCommand.js'
@@ -10,9 +11,15 @@ import { interpretCommandLine } from './interpretCommandLine.js'
 import { CORE_VERB_LOCAL_REJECT } from './interpretCoreVerbCommand.js'
 import { EQUIP_LOCAL_REJECT } from './interpretEquipCommand.js'
 import { GROUP_LOCAL_REJECT } from './interpretGroupCommand.js'
+import { GIVE_LOCAL_REJECT } from './interpretGiveCommand.js'
+import { INCINERATE_LOCAL_REJECT } from './interpretIncinerateCommand.js'
+import { MELEE_LOCAL_REJECT } from './interpretMeleeSkillCommand.js'
 import { MERCHANT_LOCAL_REJECT } from './interpretMerchantCommand.js'
 import { MOVEMENT_LOCAL_REJECT } from './interpretMovementCommand.js'
+import { PEEK_STEAL_LOCAL_REJECT } from './interpretPeekStealCommand.js'
 import { SHOP_LOCAL_REJECT } from './interpretShopCommand.js'
+import { TALK_LOCAL_REJECT } from './interpretTalkCommand.js'
+import { TURN_COOLDOWN_LOCAL_REJECT } from './interpretTurnCooldownSkillCommand.js'
 
 const REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(ITEM_LOCAL_REJECT))
 const EQUIP_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(EQUIP_LOCAL_REJECT))
@@ -23,6 +30,18 @@ const CHAT_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(CHAT_LOC
 const CORE_VERB_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(CORE_VERB_LOCAL_REJECT))
 const MOVEMENT_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(MOVEMENT_LOCAL_REJECT))
 const GROUP_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(GROUP_LOCAL_REJECT))
+/** 접두 한 글자만으로도 인자 없음 거부에 닿는 나머지 동사의 문구. */
+const PREFIX_VERB_REJECT_MESSAGES: ReadonlySet<string> = new Set([
+  ...Object.values(GIVE_LOCAL_REJECT),
+  ...Object.values(INCINERATE_LOCAL_REJECT),
+  ...Object.values(MELEE_LOCAL_REJECT).flatMap((texts) => Object.values(texts)),
+  ...Object.values(PEEK_STEAL_LOCAL_REJECT),
+  ...Object.values(TALK_LOCAL_REJECT),
+  ...Object.values(TURN_COOLDOWN_LOCAL_REJECT),
+  BOARD_TEXT.deleteUsage,
+  MEMO_TEXT.usage,
+  RENAME_REMEMBER_TEXT.renameUsage,
+])
 
 const WEAR_NOT_CARRIED_PREFIX = '당신은 '
 const WEAR_NOT_CARRIED_SUFFIX = '을(를) 가지고 있지 않습니다.'
@@ -111,6 +130,7 @@ function assertWellFormed(line: string): void {
         CORE_VERB_REJECT_MESSAGES.has(result.message) ||
         MOVEMENT_REJECT_MESSAGES.has(result.message) ||
         GROUP_REJECT_MESSAGES.has(result.message) ||
+        PREFIX_VERB_REJECT_MESSAGES.has(result.message) ||
         isWearNotCarriedMessage(result.message),
     ).toBe(true)
   }
@@ -128,6 +148,11 @@ describe('interpretCommandLine properties', () => {
 
   it('never throws and yields schema-valid commands for chat-like sentences', () => {
     fc.assert(fc.property(chatSentence, assertWellFormed), { numRuns: 1000 })
+  })
+
+  // 임의 문자열이 드물게 뽑는 한 글자 접두를 전수로 고정한다 — 새 동사의 문구가 빠지면 늘 여기서 드러난다.
+  it('한글 한 글자 입력은 모두 허용 판정을 통과한다', () => {
+    for (let code = 0xac00; code <= 0xd7a3; code++) assertWellFormed(String.fromCharCode(code))
   })
 
   it.each<[string, string]>([
