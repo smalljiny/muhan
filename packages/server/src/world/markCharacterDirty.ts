@@ -213,15 +213,18 @@ function snapshotCharacter(character: Character): CharacterSnapshot {
  * 반환 함수는 호출 시점의 전체 문서 스냅샷을 떠서 `markDirty('characters', id, snapshot)`으로 넘긴다.
  * 호출처는 스냅샷 복사를 직접 하지 않는다 — distinct 참조 책임은 이 헬퍼가 단독으로 담당한다.
  * `now`(월드 틱)를 주면 스냅샷마다 `lastSeenTick: now()`를 싣는다(파일 상단 D4 절 참조).
+ * `wallNowMs`(벽시계 epoch ms)를 주면 같은 규칙으로 `lastSeenAtMs`를 싣는다(사용자정보 "마지막 접속시간").
  */
 export function createMarkCharacterDirty(
   markDirty: RawMarkDirty,
   now?: () => number,
+  wallNowMs?: () => number,
 ): MarkCharacterDirty {
   return (id: string, character: Character): void => {
     const snapshot = snapshotCharacter(character)
     // 갓 만든 스냅샷 로컬에만 대입한다 — 라이브 객체는 변이하지 않는다.
     if (now !== undefined) snapshot.lastSeenTick = now()
+    if (wallNowMs !== undefined) snapshot.lastSeenAtMs = wallNowMs()
     markDirty(CHARACTERS_COLLECTION, id, snapshot)
   }
 }

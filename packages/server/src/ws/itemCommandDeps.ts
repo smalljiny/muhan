@@ -3,6 +3,7 @@ import type { MarkObjectDeleted, RawMarkDirty } from '../save/markObjectDeleted.
 import { createMarkObjectDirty, type MarkObjectDirty } from '../save/markObjectDirty.js'
 import { createMarkCharacterDirty, type MarkCharacterDirty } from '../world/markCharacterDirty.js'
 import type { GetHandlerDeps } from './handlers/get.js'
+import { systemWallClockMs } from './infoDeps.js'
 import type { RefreshCombatStateDeps } from './refreshCombatState.js'
 
 /**
@@ -87,7 +88,11 @@ export function assembleItemCommandDeps(
     logger: bundle.logger,
     markObjectDirty: createMarkObjectDirty(bundle.markDirty),
     markObjectDirtyRelocating: createMarkObjectDirty(bundle.markDirtyRelocating),
-    markCharacterDirtyRelocating: createMarkCharacterDirty(bundle.markDirtyRelocating, bundle.now),
+    markCharacterDirtyRelocating: createMarkCharacterDirty(
+      bundle.markDirtyRelocating,
+      bundle.now,
+      systemWallClockMs,
+    ),
     newObjectId,
   }
 }
