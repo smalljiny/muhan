@@ -72,7 +72,7 @@ info:result { action: 'status',  name, cells: int(0..15), tier: 'cyan'|'green'|'
 info:result { action: 'time',    gameHour: int(0..23), realTimeMs: int(≥0) }
 info:result { action: 'look', kind: 'room',     view: RoomView }
 info:result { action: 'look', kind: 'item',     name, description, goodGlow, evilGlow, contents|null, weaponClass|null, condition|null }
-info:result { action: 'look', kind: 'creature', subject, name, mirror, male, description, glow|null, wound|null, angry, fighting|null, consider|null, equipment[] }
+info:result { action: 'look', kind: 'creature', subject, name, mirror, male, description, glow|null, wound|null, angry, fighting|null, consider|null, equipment[], spouse? }
 info:observed { actor: string, mirror: bool, target: string|null }   // mirror면 target null, 아니면 null = 투명 대상(누군가)
 info:result { action: 'who',     layout: 'wide'|'compact', players: [{ name, marked: boolean, level: int≥1, class: int, race: int, familyId: int≥1|null }] }
 info:result { action: 'whois',   name, gender: 'male'|'female', level: int≥1, class: int, race: int }
@@ -255,6 +255,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 - 광채: 몬스터·자신은 PKNOWA이고 성향 ≠ 0이면 음수 red·양수 blue. 사람은 PKNOWA이고 `−100 ≤ 성향 < 101`이면 blue — 원본 안쪽 `< −100` 갈래에 도달하지 않는 쿼크를 보존한다(스펙 D7).
 - 몬스터 `description`은 인스턴스 값(`CreatureInstance.description`), 사람·자신은 캐릭터 묘사 저장값(L-D4). `male`은 몬스터 MMALES, 사람·자신은 `gender === 1`.
 - 몬스터 `angry`는 `enemies`에 관찰자가 있음, `fighting`은 `enemies[0]`이 관찰자면 `{you}`, 이름이 해석되면 `{name}`, 아니면 null. 장비는 사람·자신만 `wornInSlotOrder`(몬스터는 포트에 착용 슬롯이 없어 빈 배열).
+- 자신·사람이 기혼이면 creature 결과에 선택 키 `spouse`(배우자 이름)를 싣고, 클라이언트가 첫 줄 바로 뒤에 `{그|그녀}는 {spouse}님과 결혼한 기혼자입니다.`를 그린다(c2:178·240). 미혼과 몬스터는 키가 없다([`marriage.md`](marriage.md)).
 
 ## 표시
 
@@ -365,7 +366,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 | L-D1 `(xN)` 묶음 | 방 패널과 봐 방 결과 모두 몬스터를 개체마다 한 줄로 둔다 | 방 패널은 개체마다 `공격` 버튼과 `instanceId`를 단다. 같은 방이 두 모양으로 보이지 않게 한다 |
 | L-D2 방 목록 문구 | 방 목록은 이름, 원본 묘사는 `봐 <몬스터>` | 묘사 문장은 버튼 행 라벨로 길다([`world-view.md`](world-view.md)) |
 | L-D3 지도 두루마리 | 일반 아이템 묘사로 처리(`special` 4 게시판은 게시판 목록으로 간다, [`bulletin-boards.md`](bulletin-boards.md)) | 지도 파일은 이식되지 않았다 |
-| L-D4 사람 묘사·결혼 | 사람·자신 `description`은 캐릭터 묘사 저장값, PMARRI 문구 없음 | 묘사는 #346이 이식했다([`growth-personal-commands.md`](growth-personal-commands.md) §칭호·묘사). 결혼 상태는 없다 |
+| L-D4 사람 묘사·결혼 | 사람·자신 `description`은 캐릭터 묘사 저장값, 기혼자는 PMARRI 문구를 그린다 | 묘사는 #346이 이식했다([`growth-personal-commands.md`](growth-personal-commands.md) §칭호·묘사). 결혼 상태는 #37이 `spouseName`으로 더했다([`marriage.md`](marriage.md)) |
 | L-D5 몬스터 묘사 | `CreatureInstance.description` 선택 필드, 팩토리가 늘 채운다 | 인라인 리터럴 픽스처가 많다(`keys`·`carry` 선례) |
 | L-D6 프로토콜 | 봐 계약 추가로 `PROTOCOL_VERSION`을 38로 올린다(#296이 먼저 37을 써서 병합 때 한 번 더 올렸다). 병렬 토픽과 겹치면 나중에 병합하는 쪽이 한 번 더 올린다 | 명령·이벤트 variant가 늘어난다(상위 D4) |
 | L-D7 사람 정렬 쿼크 | 사람 광채·부상 조건을 원본 그대로 | 오라클 이식 원칙 |

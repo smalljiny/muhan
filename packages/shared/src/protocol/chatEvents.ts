@@ -204,5 +204,16 @@ export const chatNoticeEventSchema = z.strictObject({
       name: characterNameSchema('chat:notice.name'),
       family: familyNameSchema,
     }),
+    // 결혼·이혼 성립(marriage-commands §3.5) — command11.c:1214·:1335-1336
+    z.strictObject({
+      kind: z.literal('married'),
+      first: characterNameSchema('chat:notice.first'),
+      second: characterNameSchema('chat:notice.second'),
+    }),
+    z.strictObject({
+      kind: z.literal('divorced'),
+      first: characterNameSchema('chat:notice.first'),
+      second: characterNameSchema('chat:notice.second'),
+    }),
   ]),
 })

@@ -417,6 +417,19 @@ export {
   type GroupMemberView,
   type GroupNotice,
 } from './groupEvents.js'
+export { MARRIAGE_TEXT } from './marriageText.js'
+export {
+  marriageMarryCommandSchema,
+  marriageDivorceCommandSchema,
+  marriageSayCommandSchema,
+} from './marriageCommands.js'
+export {
+  marriageResultEventSchema,
+  marriageNoticeEventSchema,
+  marriageSaidEventSchema,
+  type MarriageResult,
+  type MarriageNotice,
+} from './marriageEvents.js'
 export {
   FAMILY_TEXT,
   FAMILY_ID_MIN,

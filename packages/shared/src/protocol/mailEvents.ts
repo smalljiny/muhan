@@ -40,3 +40,12 @@ export const mailLettersEventSchema = z.strictObject({
 export const mailDeletedEventSchema = z.strictObject({ type: z.literal('mail:deleted') })
 
 export const mailWaitingEventSchema = z.strictObject({ type: z.literal('mail:waiting') })
+
+/** 서버 이벤트 union에 펼쳐 넣는 우편 이벤트 묶음 — 쓰기 허락·보냄·편지 목록·지움·편지 알림. */
+export const MAIL_EVENT_SCHEMAS = [
+  mailComposingEventSchema,
+  mailSentEventSchema,
+  mailLettersEventSchema,
+  mailDeletedEventSchema,
+  mailWaitingEventSchema,
+] as const

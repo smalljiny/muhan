@@ -607,6 +607,7 @@ describe('createMarkCharacterDirty', () => {
         'schemaVersion',
         'selfBuffs',
         'spells',
+        'spouseName',
         'stats',
         'status',
         'statusEffects',

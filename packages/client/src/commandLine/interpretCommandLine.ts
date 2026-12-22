@@ -31,6 +31,7 @@ import { interpretItemUseCommand } from './interpretItemUseCommand.js'
 import { interpretMailCommand } from './interpretMailCommand.js'
 import { interpretGroupCommand, interpretGroupSay } from './interpretGroupCommand.js'
 import { interpretFamilyCommand, isFamilyHandler } from './interpretFamilyCommand.js'
+import { interpretMarriageCommand, interpretMarriageSay } from './interpretMarriageCommand.js'
 import { interpretBoardCommand } from './interpretBoardCommand.js'
 import { interpretMeleeSkillCommand } from './interpretMeleeSkillCommand.js'
 import { interpretTurnCooldownSkillCommand } from './interpretTurnCooldownSkillCommand.js'
@@ -143,6 +144,8 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['follow', (parsed) => interpretGroupCommand('follow', parsed)],
   ['lose', (parsed) => interpretGroupCommand('lose', parsed)],
   ['group', (parsed) => interpretGroupCommand('group', parsed)],
+  ['marriage', (parsed) => interpretMarriageCommand('marriage', parsed)],
+  ['divorce', (parsed) => interpretMarriageCommand('divorce', parsed)],
   ['postsend', (parsed) => interpretMailCommand('postsend', parsed)],
   ['postread', (parsed) => interpretMailCommand('postread', parsed)],
   ['postdelete', (parsed) => interpretMailCommand('postdelete', parsed)],
@@ -180,6 +183,7 @@ export function interpretCommandLine(line: string): CommandLineInterpretation {
   if (entry?.handler === 'action') return interpretSocialVerb(entry.verb, parsed, chatHeadOf(line))
   if (handlerName === 'ply_aliases') return interpretAliasCommand(parsed, chatHeadOf(line))
   if (handlerName === 'gtalk') return interpretGroupSay(chatHeadOf(line))
+  if (handlerName === 'm_send') return interpretMarriageSay(chatHeadOf(line))
   if (handlerName === 'chg_name') return renameRemember.interpretRenameCommand(parsed, line)
   if (handlerName === 'memo') return interpretMemoCommand(parsed, chatHeadOf(line))
   if (handlerName === 'pfinger') return interpretFingerCommand(parsed)

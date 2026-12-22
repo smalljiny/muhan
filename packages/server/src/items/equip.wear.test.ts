@@ -5,7 +5,10 @@ import { NO_FLAGS } from '../world/roomFixtures.testutil.js'
 import { FIGHTER } from '../combat/constants.js'
 import { ARMOR, BODY, HEAD, FINGER3, LEGS } from './taxonomy.js'
 import { MALE, HUMAN, OGOODO } from './flags.js'
+import { OMARRI } from './flags.js'
 import type { WearActor } from './wear.js'
+import { makeCharacter } from '../world/characterFixtures.testutil.js'
+import { toWearActor } from './wearActor.js'
 import { makeObjectInstance } from './objectFixtures.testutil.js'
 import { resolveWear, WEAR_COMMAND_REJECT_CODES, type WearInput } from './equip.js'
 
@@ -159,6 +162,15 @@ describe('resolveWear — 게이트 결과 전달', () => {
     const result = resolveWear(input({ inventory: [good], actor: { ...actor(), alignment: -100 } }))
 
     expect(result).toMatchObject({ kind: 'bounced', code: 'alignment', target: good })
+  })
+
+  it('결혼 전용 방어구는 기혼 캐릭터만 입는다(command3.c:105)', () => {
+    const inventory = [armor({ flags: F_SET(NO_FLAGS, OMARRI) })]
+    const wearAs = (spouseName: string | null) =>
+      resolveWear(input({ inventory, actor: toWearActor(makeCharacter({ spouseName })) }))
+
+    expect(wearAs('춘향').kind).toBe('equipped')
+    expect(wearAs(null)).toMatchObject({ kind: 'rejected', code: 'married-only' })
   })
 })
 

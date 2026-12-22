@@ -11,7 +11,7 @@ import { enterAsSeedCharacter, HANDSHAKE_TIMEOUT, loginWithDevCookie } from './s
 // 이전 세션이 유예 중이라 `재접속됨`으로 들어가도 화면 구성은 같다.
 // 단언은 web-first assertion(자동 재시도)으로 기다린다 — 고정 sleep 금지.
 
-const CHANNEL_LABELS = ['말', '표현', '감정표현', '외침', '이야기', '그룹말', '잡담', '환호', '공지']
+const CHANNEL_LABELS = ['말', '표현', '감정표현', '외침', '이야기', '그룹말', '사랑말', '잡담', '환호', '공지']
 
 test.beforeEach(async ({ page }) => {
   await loginWithDevCookie(page)
@@ -25,7 +25,7 @@ test('채널 표시: 말을 꺼도 본인 발화는 보이고, 끈 상태와 켠
   const eventRows = page.getByRole('list', { name: '이벤트 로그' }).getByRole('listitem')
   const helloRow = eventRows.filter({ hasText: 'system:hello' })
 
-  await test.step('진입 → 체크박스 9개가 모두 체크로 보인다', async () => {
+  await test.step('진입 → 체크박스 10개가 모두 체크로 보인다', async () => {
     await enterAsSeedCharacter(page)
     await expect(group).toBeVisible()
     await expect(group.getByRole('checkbox')).toHaveCount(CHANNEL_LABELS.length)
