@@ -323,20 +323,21 @@ COMMIT_MSG
   Refs #401
   ```
 
-### [ ] Story 2: 대화 은신 해제 뒤 행위자 플래그 재합성 (LOW 1)
+### [x] Story 2: 대화 은신 해제 뒤 행위자 플래그 재합성 (LOW 1)
 
 - **Type**: tdd
 - **Goal**: `releaseStealth`가 새 엔트리를 돌려주면 `composeCharacterFlags(live.character, now)`를 다시 불러 장면 플래그를 은신 해제 뒤 값으로 둔다(Goal 6, D14, cast.ts `casterFlags` 선례).
 - **Tasks**:
-  - [ ] T2.1 — Recompose actor flags after releaseStealth in the talk handler
+  - [x] T2.1 — Recompose actor flags after releaseStealth in the talk handler
     - `talk.ts` 211행을 `const now = deps.now()` + `const flags = composeCharacterFlags(scope.live.character, now)`로, 218·219행을 `const released = deps.releaseStealth(actorId)` / `const live = released ?? scope.live` / `const sceneFlags = released === undefined ? flags : composeCharacterFlags(live.character, now)` / `const scene: TalkScene = { actorId, live, room, creature, flags: sceneFlags }`로 바꾼다. 몬스터 해석(213행)은 해제 전 플래그를 그대로 쓴다(원본 :816-824 순서). `deps.now()`는 핸들러에서 1회만 부른다.
     - 새 테스트 `talk.stealthFlags.test.ts`: `vi.mock('../../character/flags.js', …)`로 실제 `composeCharacterFlags`를 감싼 spy를 둔다. (a) 숨은 행위자(PHIDDN)이고 `releaseStealth`가 새 엔트리를 돌려주면 합성이 2회이고 둘째 인자가 해제된 문서다, (b) `releaseStealth`가 undefined면 1회다, (c) 두 경우 모두 `deps.now` 호출 1회, (d) 사회 행동 응답 이벤트가 기존과 같다(행동 회귀).
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] `grep -c 'composeCharacterFlags(' packages/server/src/ws/handlers/talk.ts` 출력 2
-  - [ ] 대화 핸들러 회귀 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/handlers/talk.test.ts packages/server/src/ws/handlers/talk.actions.test.ts packages/server/src/ws/handlers/talk.property.test.ts` exit 0이고 세 테스트가 통과
-  - [ ] P-A: `talk.ts` ≤3(211·218·219), 그 밖 삭제 0
-  - [ ] P-L(`talk.ts` +3 이하)·P-F·P-T(기존 테스트 변경 없음)·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] `grep -c 'composeCharacterFlags(' packages/server/src/ws/handlers/talk.ts` 출력 2
+  - [x] 대화 핸들러 회귀 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/handlers/talk.test.ts packages/server/src/ws/handlers/talk.actions.test.ts packages/server/src/ws/handlers/talk.property.test.ts` exit 0이고 세 테스트가 통과
+  - [x] P-A: `talk.ts` ≤3(211·218·219), 그 밖 삭제 0
+  - [x] P-L(`talk.ts` +3 이하)·P-F·P-T(기존 테스트 변경 없음)·P-X 통과
+- **Done**: e0ba67eaf5db3c7f751593ca51b6f7790847847f
 - **Commit**: `fix(server): 대화 은신 해제 뒤 행위자 플래그를 다시 합성한다`
   ```
   대화 처리 중 은신을 풀면 해제된 문서로 플래그를 다시 합성해 이후
