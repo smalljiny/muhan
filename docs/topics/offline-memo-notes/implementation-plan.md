@@ -218,23 +218,24 @@ grep -nE 'PROTOCOL_VERSION = [0-9]+' docs/specs/transport-protocol.md
   Refs #206
   ```
 
-### [ ] Story 3: 메모 저장소와 저장소 묶음
+### [x] Story 3: 메모 저장소와 저장소 묶음
 - **Type**: tdd
 - **Goal**: 메모 한 건 = `memos` 문서 하나를 즉시 await로 쓰고 받는 사람별로 세고·남긴 순으로 읽고·보낸 `_id`만 지우는 저장소와, 이를 이름 조회와 묶는 `MemoStore`를 만든다(G3, D3·D4·D14).
 - **Tasks**:
-  - [ ] T3.1 — Create repo/memoRepository.ts following MailRepository conventions
+  - [x] T3.1 — Create repo/memoRepository.ts following MailRepository conventions
     - 경계 스키마 `memoDocSchema`(서버 전용, strict): `_id` 1자 이상, `schemaVersion: 1`, `recipientId`·`senderId` 1자 이상, `senderName` 1~`CHARACTER_NAME_MAX`자, `sentAt: z.date()`, `text` 1~80바이트(`.max(80, {abort: true})` 뒤 `legacyByteWidth` refine). 금지 문자를 검사하지 않는다(#338).
     - `MemoRepository(db, newId = ObjectId hex)`: `init()`(`{recipientId:1, sentAt:1, _id:1}`), `insertMemo(input)`(검증 뒤 `insertOne`), `countForRecipient(recipientId)`, `listForRecipient(recipientId)`(`sort({sentAt:1, _id:1})`, `limit(MEMO_READ_LIMIT)`, 읽을 때도 `memoDocSchema.parse`), `deleteDelivered(recipientId, ids)`(`deleteMany({recipientId, _id: {$in: ids}})`).
     - 필터 값 검증: `recipientId`는 비지 않은 문자열, `ids`는 비지 않은 문자열 배열(1~`MEMO_READ_LIMIT`개). 검증 실패는 throw다.
-  - [ ] T3.2 — Create memo/memoStore.ts with MemoStore and createMemoStore
+  - [x] T3.2 — Create memo/memoStore.ts with MemoStore and createMemoStore
     - `MemoStore`: `findActiveByName`·`insertMemo`·`countForRecipient`·`listForRecipient`·`deleteDelivered`. `createMemoStore(memos, characters)`는 인자를 그대로 넘긴다(`mailStore.ts` 선례, import는 타입만).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/repo/memoRepository.test.ts src/memo/memoStore.test.ts` 통과. `memoRepository.test.ts`(실 Mongo, `mongoTestDb.testutil.ts`) 포함 케이스: `init` 뒤 인덱스 키가 `{recipientId:1, sentAt:1, _id:1}`, `insertMemo`가 81바이트·빈 본문·여분 키·41자 `senderName`을 throw로 거부하고 금지 문자 본문은 통과, 같은 받는 사람의 메모가 `sentAt`·`_id` 오름차순이고 45건 중 40건만 읽힘, `countForRecipient` 값, `deleteDelivered`가 목록의 `_id`만 지우고 다른 받는 사람 앞 문서는 같은 `_id` 목록을 줘도 남음, `recipientId`에 `{ $ne: '' }` 객체·빈 문자열을 주면 throw하고 컬렉션 불변, `ids` 빈 배열·41개 throw. `memoStore.test.ts`: 다섯 메서드가 인자를 그대로 넘기고 결과를 그대로 돌려줌.
-  - [ ] `pnpm --filter server test`·`pnpm -r type-check`·`pnpm -r lint` 통과(P-S 적용).
-  - [ ] `added packages/server/src/repo/memoRepository.ts packages/server/src/memo/memoStore.ts | grep -E '(markDirty|saveNow|markCharacterDirty|DirtyTracker|SaveEngine)'` — 출력 0, exit 1.
-  - [ ] 이 Story는 기존 파일을 바꾸지 않는다: 커밋 직전 `git diff --name-only --diff-filter=M HEAD -- packages docs/specs` 출력 0.
-  - [ ] P-L: `memoRepository.ts` < 140, `memoStore.ts` < 60.
-  - [ ] P-A `ALLOW_RE`·DR 검사, P-F 출력 0·exit 0, P-W 두 출력 일치·`console.` 추가 없음.
+  - [x] `pnpm --filter server exec vitest run src/repo/memoRepository.test.ts src/memo/memoStore.test.ts` 통과. `memoRepository.test.ts`(실 Mongo, `mongoTestDb.testutil.ts`) 포함 케이스: `init` 뒤 인덱스 키가 `{recipientId:1, sentAt:1, _id:1}`, `insertMemo`가 81바이트·빈 본문·여분 키·41자 `senderName`을 throw로 거부하고 금지 문자 본문은 통과, 같은 받는 사람의 메모가 `sentAt`·`_id` 오름차순이고 45건 중 40건만 읽힘, `countForRecipient` 값, `deleteDelivered`가 목록의 `_id`만 지우고 다른 받는 사람 앞 문서는 같은 `_id` 목록을 줘도 남음, `recipientId`에 `{ $ne: '' }` 객체·빈 문자열을 주면 throw하고 컬렉션 불변, `ids` 빈 배열·41개 throw. `memoStore.test.ts`: 다섯 메서드가 인자를 그대로 넘기고 결과를 그대로 돌려줌.
+  - [x] `pnpm --filter server test`·`pnpm -r type-check`·`pnpm -r lint` 통과(P-S 적용).
+  - [x] `added packages/server/src/repo/memoRepository.ts packages/server/src/memo/memoStore.ts | grep -E '(markDirty|saveNow|markCharacterDirty|DirtyTracker|SaveEngine)'` — 출력 0, exit 1.
+  - [x] 이 Story는 기존 파일을 바꾸지 않는다: 커밋 직전 `git diff --name-only --diff-filter=M HEAD -- packages docs/specs` 출력 0.
+  - [x] P-L: `memoRepository.ts` < 140, `memoStore.ts` < 60.
+  - [x] P-A `ALLOW_RE`·DR 검사, P-F 출력 0·exit 0, P-W 두 출력 일치·`console.` 추가 없음.
+- **Done**: d0039f81528601cdc5ba8d327cfed5a89ca21324
 - **Commit**: `feat(server): 메모 컬렉션 저장소와 이름 조회 묶음을 더한다`
   ```
   메모 한 건을 memos 문서 하나로 즉시 쓰고, 받는 사람별 개수·남긴 순
