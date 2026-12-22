@@ -60,6 +60,17 @@ function describeJoin(families: readonly FamilyJoinEntry[]): string {
   )
 }
 
+function describeComposing(event: Extract<ServerEvent, { type: 'family:composing' }>): string {
+  switch (event.step) {
+    case 'join':
+      return describeJoin(event.families)
+    case 'leave':
+      return FAMILY_TEXT.leaveConfirm
+    case 'news':
+      return FAMILY_TEXT.newsAsk
+  }
+}
+
 function describeResult(result: FamilyResult): string {
   switch (result.kind) {
     case 'applied':
@@ -72,6 +83,10 @@ function describeResult(result: FamilyResult): string {
       return joinLines(FAMILY_TEXT.left, FAMILY_TEXT.goldNow(result.gold))
     case 'expelled':
       return FAMILY_TEXT.expelledMember(result.name)
+    case 'newsWritten':
+      return FAMILY_TEXT.newsWritten
+    case 'newsDeleted':
+      return FAMILY_TEXT.newsDeleted
   }
 }
 
@@ -143,13 +158,17 @@ function describeListing(view: FamilyListingView): string {
 export function describeFamilyEvent(event: ServerEvent): string | undefined {
   switch (event.type) {
     case 'family:composing':
-      return event.step === 'join' ? describeJoin(event.families) : FAMILY_TEXT.leaveConfirm
+      return describeComposing(event)
     case 'family:result':
       return describeResult(event.result)
     case 'family:notice':
       return describeNotice(event.notice)
     case 'family:listing':
       return describeListing(event.view)
+    case 'family:said':
+      return FAMILY_TEXT.said(event.speakerName, event.text)
+    case 'family:newsShown':
+      return joinLines(FAMILY_TEXT.newsHeader, '', ...event.lines)
     default:
       return undefined
   }

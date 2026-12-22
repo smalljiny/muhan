@@ -10,6 +10,7 @@ it.each<ServerEvent>([
   { type: 'family:result', result: { kind: 'applied', family: '낭인' } },
   { type: 'family:notice', notice: { kind: 'joinApproved', gold: 1 } },
   { type: 'family:listing', view: { kind: 'all', families: [] } },
+  { type: 'family:newsShown', lines: ['  앞 공백', '', '끝'] },
 ])('$type 행은 공백을 보존한다', (event) => {
   render(<EventLog events={[{ seq: 0, event }]} />)
   const code = screen.getByRole('listitem').querySelector('code')

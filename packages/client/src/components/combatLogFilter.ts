@@ -208,6 +208,8 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'family:result': false,
   'family:notice': false,
   'family:listing': false,
+  'family:said': false,
+  'family:newsShown': false,
   // 결혼 결과·통지·사랑말은 전투가 아니라 이벤트 로그에 남는다.
   'marriage:result': false,
   'marriage:notice': false,

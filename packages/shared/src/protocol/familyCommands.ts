@@ -1,6 +1,10 @@
 import { z } from 'zod'
+import { legacyByteWidth } from '../naming/legacyByteWidth.js'
+import { containsForbiddenChatChars } from './chatText.js'
 import { familyNameSchema } from './familyText.js'
+import { FAMILY_NEWS_LINE_MAX_BYTES, FAMILY_NEWS_WRITE_MAX_LINES } from './familyText.js'
 import { CHARACTER_NAME_MAX } from './payloads.js'
+import { CHAT_TEXT_MAX } from './payloads.js'
 
 /**
  * 패거리 명령 와이어(family-guild-membership 스펙 §3.6). commands.ts가 상한에 가까워 따로 두고
@@ -70,6 +74,38 @@ export const familyListCommandSchema = z.strictObject({
   ...correlationShape,
 })
 
+// 빈 본문을 받는다 — 소속(W1)·침묵(W2)이 빈 말(W3)보다 먼저라 서버가 순서대로 판정한다(command11.c:743-758).
+export const familySayCommandSchema = z.strictObject({
+  type: z.literal('family:say'),
+  text: z.string().max(CHAT_TEXT_MAX),
+  ...correlationShape,
+})
+
+// invalid를 받는다 — 소속(N1)이 잘못된 옵션(N5)보다 먼저다(post.c:299·:333).
+export const familyNewsCommandSchema = z.strictObject({
+  type: z.literal('family:news'),
+  action: z.enum(['read', 'write', 'delete', 'invalid']),
+  ...correlationShape,
+})
+
+/** 공지 한 줄 — 빈 줄 허용, 원본 바이트 폭 79 이하, 본문 금지 문자 없음(mailLineSchema와 같은 규칙). */
+export const familyNewsLineSchema = z
+  .string()
+  // UTF-16 길이는 바이트 폭을 넘지 않으므로 큰 입력을 refine 전에 싸게 거른다.
+  .max(FAMILY_NEWS_LINE_MAX_BYTES, { abort: true })
+  .refine(
+    (line) => legacyByteWidth(line) <= FAMILY_NEWS_LINE_MAX_BYTES,
+    `공지 줄이 ${FAMILY_NEWS_LINE_MAX_BYTES}바이트를 넘는다`,
+  )
+  .refine((line) => !containsForbiddenChatChars(line), '공지 줄에 금지 문자가 있다')
+
+/** 공지 쓰기 확정 — 모은 줄을 한 번에 싣는다. 줄이 없어도 보낸다(post.c:362-366). */
+export const familyNewsWriteCommandSchema = z.strictObject({
+  type: z.literal('family:newsWrite'),
+  lines: z.array(familyNewsLineSchema).max(FAMILY_NEWS_WRITE_MAX_LINES),
+  ...correlationShape,
+})
+
 /** clientCommandSchema가 펼쳐 등록하는 패거리 명령 묶음. */
 export const FAMILY_COMMAND_SCHEMAS = [
   familyJoinOpenCommandSchema,
@@ -81,4 +117,7 @@ export const FAMILY_COMMAND_SCHEMAS = [
   familyWhoCommandSchema,
   familyMembersCommandSchema,
   familyListCommandSchema,
+  familySayCommandSchema,
+  familyNewsCommandSchema,
+  familyNewsWriteCommandSchema,
 ] as const
