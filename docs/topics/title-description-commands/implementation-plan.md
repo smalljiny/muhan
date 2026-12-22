@@ -350,11 +350,11 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 5: 칭호·칭호삭제·묘사 명령 핸들러를 추가한다
+### [x] Story 5: 칭호·칭호삭제·묘사 명령 핸들러를 추가한다
 - **Type**: tdd
 - **Goal**: `createTitleDescriptionHandler(deps: OptionsHandlerDeps)`가 네 명령 타입을 한 팩토리에서 가르고, 스펙 §3.5 표대로 응답·거부·확정(register → `markCharacterDirty` 1회, 보기·거부는 0회)을 하며, 그 순서를 실 `DirtyTracker` 테스트와 property로 고정한다.
 - **Tasks**:
-  - [ ] T5.1 — Write failing handler tests for four command types
+  - [x] T5.1 — Write failing handler tests for four command types
     - 새 `packages/server/src/ws/handlers/titleDescription.test.ts`(P-R 규약, `handlers/aliases.test.ts` 모양, deps는 `createLiveCharacterRegistry` + `markCharacterDirty: vi.fn()`)
     - T1 // alias.c:329-334: `showTitle` → `[character:title{change:'current', name, class, level, title: null}]`(칭호 없음) / 칭호 원문(있음), register·마킹 0회
     - T3·T4 // alias.c:339-345: `setTitle{title:'{빨무한}검객'}` → register 1회·마킹 1회(같은 문서 참조), `[character:title{change:'set', …, title:'{빨무한}검객'}]`, `name`·`class`·`level`은 라이브 문서 값
@@ -364,19 +364,20 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
     - 저장 문서에 금지 문자가 든 칭호가 있으면 `showTitle`의 `title`은 지운 값(송출 정규화), 지운 뒤 공백뿐이면 `null`
     - 라이브 없음 → `error{internal}`(id 반향), register·마킹 0회
     - 관찰자 통지·방 송신 없음: 응답 이벤트가 정확히 1건
-  - [ ] T5.2 — Implement createTitleDescriptionHandler with OptionsHandlerDeps
+  - [x] T5.2 — Implement createTitleDescriptionHandler with OptionsHandlerDeps
     - 새 `packages/server/src/ws/handlers/titleDescription.ts`(< 140): `OptionsHandlerDeps`는 `./options.js`에서 `import type`만(동결). 한 팩토리가 `command.type`으로 narrow한다. `makeErrorEvent`(`../serverEvent.js`)로 거부·내부 오류를 만든다. `now`·`rng`·방·은신·전투 레지스트리를 쓰지 않는다(D12)
-  - [ ] T5.3 — Add mark-order test with real DirtyTracker
+  - [x] T5.3 — Add mark-order test with real DirtyTracker
     - 새 `packages/server/src/ws/handlers/titleDescription.markOrder.test.ts`(실 `DirtyTracker`, `renameRememberMarkOrder.test.ts` 모양): `setTitle`·`clearTitle`(성공)·`setDescription`에서 `register` → `markCharacterDirty`를 `invocationCallOrder`로 단언, 캐릭터 키 1개·objects 키 0개, 마킹 문서가 register 문서와 같은 참조. `showTitle`·`clearTitle` 거부는 키 0개
-  - [ ] T5.4 — Add fast-check property for side effects and changed field
+  - [x] T5.4 — Add fast-check property for side effects and changed field
     - 새 `packages/server/src/ws/handlers/titleDescription.property.test.ts`: 임의 캐릭터(칭호·묘사 유무·금지 문자 포함 저장값)·네 명령(와이어 스키마 통과값)에 대해 `showTitle`·거부는 register·마킹 0회, 그 밖은 각각 1회이고 마킹 문서가 register 문서와 같으며, 바뀐 필드는 `title` 또는 `description` 하나뿐(나머지 키는 참조까지 같다), 응답 이벤트가 모두 `serverEventSchema` 통과
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/titleDescription.test.ts src/ws/handlers/titleDescription.markOrder.test.ts src/ws/handlers/titleDescription.property.test.ts src/ws/handlers/aliases.test.ts` 통과
-  - [ ] `git diff "$MB" -- packages/server/src/ws/handlers/titleDescription.test.ts | grep -cE '^\+[^+].*// (alias\.c:(329|339|359|364)|command12\.c:481)'`가 5 이상
-  - [ ] `git diff "$MB" -- packages/server/src/ws/handlers/titleDescription.ts | grep -nE '^\+[^+].*(markObjectDirty|releaseStealth|sendToRoom|announce|rng|combatRegistry)'`가 출력 0, exit 1
-  - [ ] `git diff "$MB" -- packages/server/src/ws/handlers/titleDescription.markOrder.test.ts | grep -cE '^\+[^+].*invocationCallOrder'`가 1 이상
-  - [ ] P-N 출력 없음(`titleDescription.ts` < 140, 테스트 < 300·< 150·< 200), P-F exit 0(`options.ts`·`aliases.ts`·`markCharacterDirty.ts` 포함), P-T 허용 목록 안
-  - [ ] P-Q 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/titleDescription.test.ts src/ws/handlers/titleDescription.markOrder.test.ts src/ws/handlers/titleDescription.property.test.ts src/ws/handlers/aliases.test.ts` 통과
+  - [x] `git diff "$MB" -- packages/server/src/ws/handlers/titleDescription.test.ts | grep -cE '^\+[^+].*// (alias\.c:(329|339|359|364)|command12\.c:481)'`가 5 이상
+  - [x] `git diff "$MB" -- packages/server/src/ws/handlers/titleDescription.ts | grep -nE '^\+[^+].*(markObjectDirty|releaseStealth|sendToRoom|announce|rng|combatRegistry)'`가 출력 0, exit 1
+  - [x] `git diff "$MB" -- packages/server/src/ws/handlers/titleDescription.markOrder.test.ts | grep -cE '^\+[^+].*invocationCallOrder'`가 1 이상
+  - [x] P-N 출력 없음(`titleDescription.ts` < 140, 테스트 < 300·< 150·< 200), P-F exit 0(`options.ts`·`aliases.ts`·`markCharacterDirty.ts` 포함), P-T 허용 목록 안
+  - [x] P-Q 통과
+- **Done**: c40fef35653f521f1898220ccb73963788ddbc91
 - **Commit**: `feat(server): 칭호·칭호삭제·묘사 명령 핸들러를 더한다`
   ```
   설정·줄임말과 같은 의존 묶음을 받는 핸들러 하나가 칭호 보기·설정·삭제와

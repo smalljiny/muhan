@@ -29,7 +29,7 @@ export const activeEffectSchema = z.enum([
   'earthShield',
 ])
 
-/** 건강(점수) 결과 — 묘사(description)는 영속 필드가 생길 때까지 빈 문자열이다(D6). */
+/** 건강(점수) 결과 — 묘사(description)는 캐릭터 저장값(끝 공백 포함)이고 없으면 빈 문자열이다. */
 export const healthResultSchema = z.strictObject({
   type: z.literal('info:result'),
   action: z.literal('health'),
