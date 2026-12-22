@@ -174,42 +174,43 @@
   Refs #384
   ```
 
-### [ ] Story 2: 명명 공백 이름 경로와 입력란→와이어 property
+### [x] Story 2: 명명 공백 이름 경로와 입력란→와이어 property
 - **Type**: tdd
 - **Goal**: 명명 입력란이 금지 문자를 지우고 79바이트로 자른 뒤 공백만 남으면 `name: ''`로 보내고, 와이어 `item:rename.name`은 `''` 또는 공백 아닌 글자가 있는 이름만 받는다(G3). 이름 계열 입력란 줄 전체가 `bad_payload`를 만들지 않음을 property로 고정한다(G5).
 - **Tasks**:
-  - [ ] T2.1 — Write renameRememberCommands.blank.test.ts wire tests (RED)
+  - [x] T2.1 — Write renameRememberCommands.blank.test.ts wire tests (RED)
     - 새 `packages/shared/src/protocol/renameRememberCommands.blank.test.ts`: `{name:' '}`·`{name:'\u3000'}`·`{name:'\u2800'}` 거부, `''`·`'가 '` 통과
-  - [ ] T2.2 — Write interpretRenameBlank.test.ts input field tests (RED)
+  - [x] T2.2 — Write interpretRenameBlank.test.ts input field tests (RED)
     - 새 `packages/client/src/commandLine/interpretRenameBlank.test.ts`: `검 \u200E  명명`·`검 \u3000 명명`·`검 \u2800 명명`·`검 \uFE0F 명명` → `name: ''`, `\u200E` + 공백 80 + `가`(자른 뒤 판정) → `''`, `검 새 이름 명명` → `'새 이름'`
-  - [ ] T2.3 — Write nameInvisibleChars.property.test.ts input-to-wire property
+  - [x] T2.3 — Write nameInvisibleChars.property.test.ts input-to-wire property
     - 새 `packages/client/src/commandLine/nameInvisibleChars.property.test.ts`(각 500회): 글자 풀 한글·ASCII·공백·탭·`#`·숫자 + U+2800·U+FE0F·U+E0041·U+034F·U+3000·U+200E·U+200D·U+0007·짝 없는 서로게이트, `fc.fullUnicodeString`
     - 명명·칭호·묘사·줄임말 정의/삭제·우편·메모 줄을 `interpretCommandLine`에 넣어 명령이면 `clientCommandSchema.safeParse` 성공
     - 명명 결과 `name`은 `''`이거나 `trim() !== ''`이고 `containsForbiddenNameChars` false
-  - [ ] T2.4 — Write nameInvisibleLiveWorld.integration.test.ts live socket tests
+  - [x] T2.4 — Write nameInvisibleLiveWorld.integration.test.ts live socket tests
     - 새 `packages/server/src/ws/nameInvisibleLiveWorld.integration.test.ts`(`renameRememberLiveWorld.integration.test.ts` 선례, `mongoSocketHarness.testutil.ts`·`wsTestClient.testutil.ts` 무수정)
     - ① 같은 방 A·B, A `chat:message{text:'\u2800\uFE0F'}` 뒤 `chat:message{text:'안녕'}` → B의 첫 `chat:said.text`가 `'안녕'`
     - ② A 원시 프레임 `item:rename{name:' '}` → `error{bad_payload}`, 저장 문서 물건 이름 불변. 이어 `item:rename{name:''}` → 응답 없음·이름 불변
-  - [ ] T2.5 — Add blank-name refine to itemRenameCommandSchema
+  - [x] T2.5 — Add blank-name refine to itemRenameCommandSchema
     - :51 refine에 `&& (n === '' || n.trim() !== '')`, :42 주석에 "공백만 있는 이름은 받지 않는다"
-  - [ ] T2.6 — Send empty name when the cut rename name is blank
+  - [x] T2.6 — Send empty name when the cut rename name is blank
     - :72 → `const cut = truncateLegacyBytes(stripForbiddenNameChars(rawName), ITEM_RENAME_MAX_BYTES)` + `const name = cut.trim() === '' ? '' : cut`. :61 문서 주석 갱신. 앞·안쪽·끝 공백은 보이는 글자가 있으면 보존
-  - [ ] T2.7 — Update two rename property reference models for blank names (P-T)
+  - [x] T2.7 — Update two rename property reference models for blank names (P-T)
     - `renameRememberCommands.property.test.ts:16` `expected`에 `&& (name === '' || name.trim() !== '')`
     - `interpretRenameRememberCommand.property.test.ts:30` `normalizeName`: 자른 결과가 `trim() === ''`이면 `''`
     - 두 파일과 사유를 PR 본문 기록용으로 Story 보고서에 적는다
-  - [ ] T2.8 — Run tests and P-L/P-A/P-F/P-G checks
+  - [x] T2.8 — Run tests and P-L/P-A/P-F/P-G checks
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/renameRememberCommands.blank.test.ts`와 `pnpm --filter client exec vitest run src/commandLine/interpretRenameBlank.test.ts`가 통과하고, T2.5·T2.6 적용 전 실패했다(RED 기록)
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/nameInvisibleChars.property.test.ts` 통과
-  - [ ] `pnpm --filter server exec vitest run src/ws/nameInvisibleLiveWorld.integration.test.ts` 통과
-  - [ ] `pnpm --filter shared test`·`pnpm --filter client test`·`pnpm --filter server test` 통과. 기존 `interpretRenameRememberCommand.test.ts` 무수정 통과(`git diff --exit-code "$MB" -- packages/client/src/commandLine/interpretRenameRememberCommand.test.ts` exit 0). P-X 적용
-  - [ ] P-T 밖 기존 테스트 무수정: `git diff --numstat "$MB" -- 'packages/**/*.test.ts'`에서 새 파일이 아닌 항목이 `chatText.test.ts`·`renameRememberCommands.property.test.ts`(삭제 ≤2)·`interpretRenameRememberCommand.property.test.ts`(삭제 ≤1)뿐
-  - [ ] `git diff --exit-code "$MB" -- packages/shared/src/schema/character.ts` 출력 없이 exit 0, P-F 전체 exit 0(`packages/server/src/items`·`ws/handlers`·`mongoSocketHarness.testutil.ts`·`wsTestClient.testutil.ts` 포함)
-  - [ ] P-A: 이번 Story에서 삭제 열 > 0으로 새로 생긴 파일이 `renameRememberCommands.ts`(≤2)·`interpretRenameRememberCommand.ts`(≤3)·두 property 테스트뿐
-  - [ ] P-L: `renameRememberCommands.ts` ≤ B+3, `interpretRenameRememberCommand.ts` ≤ B+4
-  - [ ] `added packages/client/src/commandLine/interpretRenameRememberCommand.ts | grep -E "trim\(\) === ''"` 1줄 이상 출력
-  - [ ] typecheck·lint 통과, P-G 공통 grep 출력 0, exit 1
+  - [x] `pnpm --filter shared exec vitest run src/protocol/renameRememberCommands.blank.test.ts`와 `pnpm --filter client exec vitest run src/commandLine/interpretRenameBlank.test.ts`가 통과하고, T2.5·T2.6 적용 전 실패했다(RED 기록)
+  - [x] `pnpm --filter client exec vitest run src/commandLine/nameInvisibleChars.property.test.ts` 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/nameInvisibleLiveWorld.integration.test.ts` 통과
+  - [x] `pnpm --filter shared test`·`pnpm --filter client test`·`pnpm --filter server test` 통과. 기존 `interpretRenameRememberCommand.test.ts` 무수정 통과(`git diff --exit-code "$MB" -- packages/client/src/commandLine/interpretRenameRememberCommand.test.ts` exit 0). P-X 적용
+  - [x] P-T 밖 기존 테스트 무수정: `git diff --numstat "$MB" -- 'packages/**/*.test.ts'`에서 새 파일이 아닌 항목이 `chatText.test.ts`·`renameRememberCommands.property.test.ts`(삭제 ≤2)·`interpretRenameRememberCommand.property.test.ts`(삭제 ≤1)뿐
+  - [x] `git diff --exit-code "$MB" -- packages/shared/src/schema/character.ts` 출력 없이 exit 0, P-F 전체 exit 0(`packages/server/src/items`·`ws/handlers`·`mongoSocketHarness.testutil.ts`·`wsTestClient.testutil.ts` 포함)
+  - [x] P-A: 이번 Story에서 삭제 열 > 0으로 새로 생긴 파일이 `renameRememberCommands.ts`(≤2)·`interpretRenameRememberCommand.ts`(≤3)·두 property 테스트뿐
+  - [x] P-L: `renameRememberCommands.ts` ≤ B+3, `interpretRenameRememberCommand.ts` ≤ B+4
+  - [x] `added packages/client/src/commandLine/interpretRenameRememberCommand.ts | grep -E "trim\(\) === ''"` 1줄 이상 출력
+  - [x] typecheck·lint 통과, P-G 공통 grep 출력 0, exit 1
+- **Done**: 3c9373213e5eb95ee7d9417f92beed07ac5af59c
 - **Commit**: `fix(client): 공백만 남는 물건 이름을 빈 이름으로 보낸다`
   ```
   명명 입력란은 이름 금지 문자를 지우고 79바이트로 자른 뒤 공백만 남으면
@@ -285,3 +286,4 @@
 4. G4(줄임말 저장 분리)를 G1과 같은 Story 1에 둔다. 스펙 §1.3이 G4를 G1의 안전 조건으로 보므로, 각 Story 커밋이 캐릭터 문서 로드를 깨지 않게 하려는 것이다. 기준 문서 갱신은 버전 bump와 함께 Story 3에 모은다.
 5. (구현 중) 이름 금지 집합에 짝 없는 서로게이트(`\p{Cs}`)를 더한다. `\uDB40\u200E\uDC41`에서 U+200E만 지우면 두 반쪽이 붙어 U+E0041이 되고, 명명·칭호·묘사·우편·메모 줄이 `bad_payload`를 만들어 G5가 깨진다. 단일 출처 `chatText.ts` 한 곳이라 동결 파일은 바뀌지 않는다. Story 2에서 처리한다.
 6. (구현 중) `worldNames.forbidden.test.ts`는 "0건" 대신 "제어문자를 뺀 0건 + 제어문자가 든 기존 생물 이름 두 개 고정"으로 단언한다. `data/world` 원본 이름에 U+0008·ANSI 색 코드가 이미 있고 `data`는 동결이다.
+7. (구현 중) 기준 문서 정정 3줄을 더한다: `command-aliases.md:66`(저장 엔트리 검증 설명), `transport-protocol.md:161`(`item:rename` 공백 이름 거부), `command-line-verbs.md:27`(공백만 남으면 빈 이름). 삭제 상한은 각각 2·5·1이 된다.

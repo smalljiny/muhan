@@ -63,7 +63,7 @@
 
 - `characterSchema.aliases`는 `aliasEntrySchema` 배열(최대 50)의 선택 필드다. 키 부재는 빈 목록이다. 모두 지우면 `[]`를 대입한다(`$set`만 쓰는 flush).
 - backfill·`schemaVersion` 변경은 없다. 기존 문서는 그대로 읽힌다.
-- 엔트리 검증이 와이어와 같으므로 저장 단계에서도 이름 14바이트·금지 문자, 본문 256자·금지 문자를 거부한다.
+- 저장 단계는 `alias:table`과 같은 엔트리 검증을 쓴다. 이름은 구조·길이(14바이트, 공백·`#` 없음, `~!` 아님)만 보고, 본문은 256자 초과와 본문 금지 문자를 거부한다. 이름 금지 문자는 `alias:define`·`alias:delete`가 거부한다.
 - `snapshotCharacter`는 값이 있으면 배열과 각 엔트리를 새 참조로 복사한다. 핸들러는 늘 새 배열로 바꾸지만 복사 계약은 쓰기 방식과 무관하게 지킨다.
 - 확정은 라이브 `register` → `markCharacterDirty` 1회다([`save-policy.md`](save-policy.md)). 원본은 정의·삭제마다 별도 파일 `PLAYERPATH/alias/<이름>`을 즉시 다시 썼다.
 - 캐릭터 soft-delete는 문서째 남지만 같은 이름 새 캐릭터는 새 문서라 빈 목록으로 시작한다(원본 자살 때 파일을 `suic/`로 옮기던 것과 같은 결과).
@@ -191,7 +191,7 @@ SOV 예시: `줄` → 목록, `공 $1 때려 줄` → 이름 `공`·본문 `$1 �
 | D14 저장 정책 | 라이브 `register` → `markCharacterDirty` 1회, write-behind. 선택 필드, backfill·`schemaVersion` 없음 | options 핸들러 선례. 다른 캐릭터 변경과 같은 내구성이다 |
 | D15 목록 표시 | "줄임말:" + 항목마다 `"  " + padLegacy(name, 14) + ": " + body` | 원본 `"  %-14s: %s\n"`(:170) |
 | D16 칭호 분리 | 칭호는 `aliases`와 별개 캐릭터 필드 `title`로 이식됐다(#346, [`growth-personal-commands.md`](growth-personal-commands.md) §칭호·묘사) | 원본이 같은 파일에 둔 것은 저장 편의일 뿐 판정이 독립이다 |
-| D18 문자 위생 | 이름에 이름 금지 문자, 본문에 본문 금지 문자를 스키마가 거부한다 | 펼친 조각이 채팅 본문이 될 수 있다. 저장 단계에서 막으면 표시·전파 경로가 깨끗한 값만 본다 |
+| D18 문자 위생 | 이름 금지 문자는 정의·삭제 명령 스키마가 거부하고, 저장과 `alias:table`은 이름의 구조·길이만 본다. 본문 금지 문자는 명령과 저장이 모두 거부한다 | 펼친 조각이 채팅 본문이 될 수 있어 본문은 저장에서도 막는다. 이름까지 저장에서 막으면 이름 금지 집합을 넓힐 때 기존 캐릭터 문서가 로드되지 않는다(#338). 줄임말 이름은 본인에게만 보인다 |
 | D19 `~!` 거부 | 원본 문구로 계속 거부한다 | 포트 저장에는 파일 구분자가 없지만 원본 사용자에게 보이는 규칙이고 비용이 없다 |
 | D20 서버 deps | 기존 `OptionsHandlerDeps`(`liveRegistry`·`markCharacterDirty`)를 받아 `deps.options` 블록에 등록한다 | 필요한 seam이 같다. 와이어링 파일을 건드리지 않는다 |
 | 핸들러 형태 | 팩토리 `createAliasHandler` 하나가 `type`으로 세 갈래를 나누고 같은 인스턴스를 세 type에 등록한다 | 채팅 핸들러가 두 type을 공유하는 선례가 있다 |
