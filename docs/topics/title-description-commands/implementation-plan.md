@@ -316,11 +316,11 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 4: 칭호·묘사 적용과 송출 정규화 순수 규칙을 추가한다
+### [x] Story 4: 칭호·묘사 적용과 송출 정규화 순수 규칙을 추가한다
 - **Type**: tdd
 - **Goal**: 새 server `character/titleDescription.ts`가 `setTitle`·`clearTitle`·`setDescription`·`emittedTitle`·`emittedDescription`·`titleField`를 스펙 §3.4·§3.5대로 두고, 입력 문서를 바꾸지 않는 새 `Character`를 돌려준다.
 - **Tasks**:
-  - [ ] T4.1 — Write failing tests for title and description pure rules
+  - [x] T4.1 — Write failing tests for title and description pure rules
     - 새 `packages/server/src/character/titleDescription.test.ts`(P-R 규약, 픽스처는 `world/characterFixtures.testutil.ts` `makeCharacter` — 수정하지 않는다)
     - T3 // alias.c:339-342: `setTitle(char, '  {빨무한 대전 ')` → `title`이 앞·안쪽·끝 공백까지 그대로
     - X1 // alias.c:359-363: 키 부재·`''` → `{ ok: false, reason: 'not-set' }`
@@ -330,14 +330,15 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
     - `emittedTitle`: 키 부재·`''` → `undefined`, `'{빨무한}검객'` → 그대로, 금지 문자가 든 저장값 → 지운 값, 지운 뒤 공백뿐 → `undefined`. `emittedDescription`: 키 부재 → `''`, 금지 문자 지움, `'웃으며 '` 그대로
     - `titleField`: 칭호 없음 → `{}`(키 없음 — `Object.keys` 길이 0), 있음 → `{ title }`
     - 입력 문서 불변(깊은 비교), 바뀐 필드 밖은 참조까지 같다
-  - [ ] T4.2 — Implement titleDescription.ts pure rules and emit helpers
+  - [x] T4.2 — Implement titleDescription.ts pure rules and emit helpers
     - 새 `packages/server/src/character/titleDescription.ts`(< 90): `stripForbiddenNameChars`는 `shared`에서 import만. `clearTitle` 반환형은 `{ ok: true; character } | { ok: false; reason: 'not-set' }`
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/character/titleDescription.test.ts` 통과
-  - [ ] `git diff "$MB" -- packages/server/src/character/titleDescription.test.ts | grep -cE '^\+[^+].*// (alias\.c:(339|359|364)|command12\.c:(480|492))'`가 5 이상
-  - [ ] `git diff "$MB" -- packages/server/src/character/titleDescription.ts | grep -nE '^\+[^+].*delete '`가 출력 0, exit 1(키 삭제 없음, D2)
-  - [ ] P-N 출력 없음(`titleDescription.ts` < 90, 테스트 < 200), P-F exit 0(`chatText.ts` 포함), P-T 허용 목록 안
-  - [ ] P-Q 통과
+  - [x] `pnpm --filter server exec vitest run src/character/titleDescription.test.ts` 통과
+  - [x] `git diff "$MB" -- packages/server/src/character/titleDescription.test.ts | grep -cE '^\+[^+].*// (alias\.c:(339|359|364)|command12\.c:(480|492))'`가 5 이상
+  - [x] `git diff "$MB" -- packages/server/src/character/titleDescription.ts | grep -nE '^\+[^+].*delete '`가 출력 0, exit 1(키 삭제 없음, D2)
+  - [x] P-N 출력 없음(`titleDescription.ts` < 90, 테스트 < 200), P-F exit 0(`chatText.ts` 포함), P-T 허용 목록 안
+  - [x] P-Q 통과
+- **Done**: c6a4acd6c50031568cf81e57d2ba8fdd116a464a
 - **Commit**: `feat(server): 칭호·묘사 적용과 송출 정규화 순수 규칙을 더한다`
   ```
   칭호를 원문 그대로 저장하고, 칭호가 없으면 삭제를 거부하며, 지우기는 빈
