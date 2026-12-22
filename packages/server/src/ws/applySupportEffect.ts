@@ -23,7 +23,7 @@ type Vitals = Readonly<Pick<Character, 'hpCurrent' | 'mpCurrent'>>
 
 /**
  * 효과 반영 뒤 HP·MP — 상한은 문서의 class·level에서 파생하고, `now`에 활성인 잠력격발이면 기본 +100인
- * 유효 최대치다(D14, #249). cure는 자원을 바꾸지 않는다.
+ * 유효 최대치다(D14, #249). cure·uncurse·teleport는 자원을 바꾸지 않는다.
  * 가산 뒤 상한으로 자르는 것은 오라클(`hpcur += n; if (hpcur > hpmax) hpcur = hpmax`)과 같다. 기준 HP가 이미
  * 상한을 넘는 경우(강등 직후 등)에는 회복이 HP를 상한까지 낮춘다. `base`가 등록 전투상태여도 두 값만 복사한다.
  */
@@ -46,6 +46,8 @@ function nextVitals(
         mpCurrent: effect.manaRestored ? resolveEffectiveMpMax(character, now) : mpCurrent,
       }
     case 'cure':
+    case 'uncurse':
+    case 'teleport':
       return { hpCurrent, mpCurrent }
   }
 }

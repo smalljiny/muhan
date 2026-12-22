@@ -8,6 +8,7 @@ import { TALK_TEXT, type TalkActorAction, type TalkSeenAction } from 'shared/pro
 import { describeBuffObserved, describeBuffReceived } from './buffMessages'
 import { DEBUFF_OBSERVED_TEXT, describeSupportEffect } from './describeEvent'
 import { DEBUFF_RECEIVED_TEXT } from './describePvpMagicEvent'
+import { teleportResistedReceivedText } from './teleportMessages'
 
 type ActorCastAction = Extract<TalkActorAction, { kind: 'cast' | 'castRefused' | 'castApology' }>
 type ActorCast = Extract<TalkActorAction, { kind: 'cast' }>
@@ -21,6 +22,8 @@ function lightLine(creature: string): string | null {
 function castToYou(creature: string, { spellName, result }: ActorCast): string | null {
   switch (result.kind) {
     case 'support':
+      if (result.effect.kind === 'teleport' && result.effect.resisted)
+        return teleportResistedReceivedText(`${creature}이(가)`)
       return `${creature}이(가) 당신에게 ${spellName} 주문을 걸었습니다. ${describeSupportEffect(result.effect)}`
     case 'buff':
       return describeBuffReceived(result.effect, { name: creature })
