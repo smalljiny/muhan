@@ -67,6 +67,7 @@ import type { MailHandlerDeps } from './mailDeps.js'
 import { createFollowHandler, createLoseHandler } from './handlers/follow.js'
 import { createGroupListHandler, createGroupSayHandler } from './handlers/groupTalk.js'
 import type { GroupHandlerDeps } from './groupDeps.js'
+import { withFollowers } from './followMovement.js'
 import { createBoardHandler } from './handlers/board.js'
 import type { BoardHandlerDeps } from './boardDeps.js'
 import { createMerchantHandler } from './handlers/merchantCommand.js'
@@ -279,8 +280,9 @@ export function createCommandRegistry(
     registry.set('chat:ignore', createIgnoreHandler(deps.social))
   }
   if (deps?.move !== undefined) {
-    registry.set('world:move', createMoveHandler(deps.move))
-    registry.set('world:go', createGoHandler(deps.move))
+    const led = (h: CommandHandler) => (deps.group === undefined ? h : withFollowers(h, deps.group))
+    registry.set('world:move', led(createMoveHandler(deps.move)))
+    registry.set('world:go', led(createGoHandler(deps.move)))
   }
   if (deps?.train !== undefined) {
     registry.set('progress:train', createTrainHandler(deps.train))

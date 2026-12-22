@@ -374,27 +374,28 @@ COMMIT_MSG
   Refs #37
   ```
 
-### [ ] Story 4: 그룹 목록과 그룹말 핸들러
+### [x] Story 4: 그룹 목록과 그룹말 핸들러
 
 - **Type**: tdd
 - **Goal**: `group:list`·`group:say`를 원본 순서·문구로 처리하고 라우터에 등록한다(G3, §3.5 list·say, D9·D10·D11).
 - **Tasks**:
-  - [ ] T4.1 — Implement createGroupListHandler with combat-state hp and mp
+  - [x] T4.1 — Implement createGroupListHandler with combat-state hp and mp
     - 새 `packages/server/src/ws/handlers/groupTalk.ts`(< 220줄): `judgeGroupList(groupOf(self), …)` → `none`이면 `error{rule_rejected, groupNone}`, 아니면 `group:members`. hp·mp는 `combatRegistry.get(id)`의 `hpCurrent`·`mpCurrent`, 없으면 문서 값. `invisible`은 그 사람 합성 flags의 PINVIS, 대장 `name`은 대장 PDMINV이고 관찰자 class < DM이면 null. 은신을 풀지 않는다.
     - 새 테스트 `groupTalk.list.test.ts`: R1~R4(혼자·대장·따르는 사람·전원 PDMINV), 최근 순, 다른 방 그룹원 포함, 전투상태 우선·없으면 문서, `invisible` 플래그, DM 관찰자에게 PDMINV 대장 이름 노출, 대장의 대장·사슬 아래쪽 미포함.
-  - [ ] T4.2 — Implement createGroupSayHandler with per-recipient masking
+  - [x] T4.2 — Implement createGroupSayHandler with per-recipient masking
     - 같은 파일: `planGroupSay` → `none`·`empty`·`silenced` 거부(`gtalkNone`·`gtalkEmpty`·`gtalkSilenced`). `deliver`면 화자 제외 수신자마다 `sendToCharacter(id, group:said)`(수신자 시점 `isInvisibleTo` 가림, 수신자마다 `isolateCall`), 반환은 `[...refusals → group:notice{refusing}, group:said(화자 본인, 가리지 않음)]`. 본문 `normalizeChatText`. 은신 미해제, 도청 미이식.
     - 새 테스트 `groupTalk.say.test.ts`: G1~G6 순서(그룹 없음이 빈 본문보다 먼저), 거부 그룹원·거부 대장 미수신 + `refusing{leader:false|true}`, 화자 class ≥ CARETAKER면 거부자 0, PDMINV 그룹원뿐이면 전달 전 거부, 다른 방 수신, 듣기거부 목록(`ignore`) 무시, 송신 하나가 던져도 나머지 전달.
-  - [ ] T4.3 — Register group:list and group:say in the router group block
+  - [x] T4.3 — Register group:list and group:say in the router group block
     - `router.ts`: import 1(`createGroupListHandler`·`createGroupSayHandler`), Story 3 `group` 블록 안에 `registry.set` 2줄 삽입.
     - `router.group.test.ts`(Story 3에서 만든 새 파일)에 넷 모두 등록 케이스를 더한다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] `grep -cE "registry\.set\('group:(follow|lose|list|say)'" packages/server/src/ws/router.ts` 출력 4
-  - [ ] D9 검증: `grep -c 'refusing' packages/server/src/ws/handlers/groupTalk.say.test.ts` 출력 1 이상이고 테스트 통과
-  - [ ] 은신 미해제 검증: `added packages/server/src/ws/handlers/groupTalk.ts | grep -E 'releaseStealth'` exit 1, 출력 없음
-  - [ ] P-A: 이 Story 기존 파일(`router.ts`) 삭제 0
-  - [ ] P-L(`router.ts` 누적 +11 이하)·P-F·P-T(기존 테스트 변경 없음)·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] `grep -cE "registry\.set\('group:(follow|lose|list|say)'" packages/server/src/ws/router.ts` 출력 4
+  - [x] D9 검증: `grep -c 'refusing' packages/server/src/ws/handlers/groupTalk.say.test.ts` 출력 1 이상이고 테스트 통과
+  - [x] 은신 미해제 검증: `added packages/server/src/ws/handlers/groupTalk.ts | grep -E 'releaseStealth'` exit 1, 출력 없음
+  - [x] P-A: 이 Story 기존 파일(`router.ts`) 삭제 0
+  - [x] P-L(`router.ts` 누적 +11 이하)·P-F·P-T(기존 테스트 변경 없음)·P-X 통과
+- **Done**: a91fb0e21f0cd9641f59dc4730f2e40bb835543e
 - **Commit**: `feat(server): 그룹 목록과 그룹말 명령을 원본 순서대로 연결한다`
   ```
   그룹 목록은 대장과 최근 순 그룹원의 체력·도력을 전투상태 기준으로

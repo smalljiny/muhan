@@ -18,6 +18,7 @@ import {
   type RoomPlayerResolver,
 } from '../../world/roomTargetResolvers.js'
 import type { GroupHandlerDeps } from '../groupDeps.js'
+import { createConnectionContext, type ConnectionContext } from '../connection.js'
 import { createRoomBroadcast } from '../roomBroadcast.js'
 import type { CommandHandler } from '../router.js'
 import { normalizeHandlerEvents } from '../router.js'
@@ -43,6 +44,25 @@ export const FOLLOWING = [
   [SELF, 'a'],
   ['b', 'a'],
 ] as const
+
+/** 인증하고 캐릭터에 묶인 연결. */
+export const connectionOf = (id: string): ConnectionContext => ({
+  ...createConnectionContext(),
+  account: { accountId: `acct-${id}` },
+  boundCharacterId: id,
+})
+
+/** `AWAY` 방에 도착한 화면. */
+export const arrivedEvent = (name: string): ServerEvent => ({
+  type: 'world:room',
+  roomId: AWAY,
+  name,
+  longDesc: '',
+  exits: [],
+  occupants: [],
+  items: [],
+  creatures: [],
+})
 
 /** 투명(PINVIS)·투명 감지(PDINVI) 버프가 켜진 캐릭터 조각. */
 export const INVISIBLE = { buffs: { [String(SPELL_NO.SINVIS)]: { until: NOW + 100 } } }
