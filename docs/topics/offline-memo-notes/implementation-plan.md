@@ -184,26 +184,27 @@ grep -nE 'PROTOCOL_VERSION = [0-9]+' docs/specs/transport-protocol.md
   Refs #206
   ```
 
-### [ ] Story 2: 메모 이벤트 표시
+### [x] Story 2: 메모 이벤트 표시
 - **Type**: tdd
 - **Goal**: `memo:written`을 원문 한 줄로, `memo:delivered`를 원본 파일 형식(서울 시각 `ctime` 머리줄 + `>>>>> ` 본문줄)으로 그리고 줄바꿈을 보존한다(G4, D11).
 - **Tasks**:
-  - [ ] T2.1 — Export formatCtime from describeMailEvent.ts
+  - [x] T2.1 — Export formatCtime from describeMailEvent.ts
     - `:24` `function formatCtime` → `export function formatCtime` 한 줄만 바꾼다(복제하지 않는다).
-  - [ ] T2.2 — Create describeMemoEvent.ts for written and delivered events
+  - [x] T2.2 — Create describeMemoEvent.ts for written and delivered events
     - `memo:written` → `MEMO_TEXT.written`. `memo:delivered` → 메모마다 `${formatCtime(sentAt)}${header}` / `${MEMO_TEXT.bodyPrefix}${text}` 두 줄, 메모 사이 줄바꿈 하나(빈 줄 없음). 그 밖 → `undefined`.
     - `header`는 `MEMO_TEXT.header`의 `{sender}`를 바꾼 값이다. 치환은 함수 인자(`replace('{sender}', () => sender)`)로 해 보낸 사람 이름 안의 `$&`·`$1` 같은 치환 패턴이 해석되지 않게 한다.
     - 색(ANSI 노란색)을 넣지 않는다(D11).
-  - [ ] T2.3 — Delegate from describeEvent.ts and preserve newlines in EventLog
+  - [x] T2.3 — Delegate from describeEvent.ts and preserve newlines in EventLog
     - `describeEvent.ts`: import 1줄을 `:163` 뒤, 위임 2줄을 `:264`(renameRemember) 뒤. `EventLog.tsx`: `MULTILINE_EVENT_TYPES`의 `'mail:letters'`(`:49`) 뒤에 `'memo:delivered'`.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/components/describeMemoEvent.test.ts src/components/describeMailEvent.test.ts` 통과. `describeMemoEvent.test.ts` 포함 케이스: `memo:written` → "메모를 남겼습니다.", 1건 → `"<ctime> 에 [철수] 님이 남기신 메모 : \n>>>>> 안녕"`(머리줄 끝 공백 포함, 정확 비교), 2건 → 네 줄이 `\n` 하나로 이어지고 빈 줄 없음, 빈 본문 → 본문줄 `">>>>> "`, 보낸 사람 이름에 `$&`가 있어도 그대로 나옴, `sentAt` 0 → 머리줄이 `Thu Jan  1 09:00:00 1970`로 시작(서울 시각), 다른 이벤트 → `undefined`.
-  - [ ] `pnpm --filter client test`·`pnpm -r type-check`·`pnpm -r lint` 통과(P-S 적용).
-  - [ ] `added packages/client/src/components/describeMemoEvent.ts | grep -E '(\\x1b|\\u001b|yellow|YELLOW)'` — 출력 0, exit 1.
-  - [ ] `added packages/client/src/components/EventLog.tsx | grep -cE "'memo:delivered'"` 출력 1(T2.3 여러 줄 보존). `describeEvent`를 거친 `memo:written`·`memo:delivered` 위임 결과(문구·줄바꿈 유지)를 describeEvent 경유 테스트 1건 이상으로 확인한다.
-  - [ ] P-L: `describeEvent.ts` ≤ 733, `describeMailEvent.ts` = 55, `EventLog.tsx` ≤ 103, `describeMemoEvent.ts` < 50.
-  - [ ] P-A: `ALLOW_RE` 검사 출력 0·exit 1, DR 검사 출력 0, `git diff --numstat "$MB" -- packages/client/src/components/describeEvent.ts packages/client/src/components/EventLog.tsx | awk '$2 != 0'` 출력 0, `describeMailEvent.ts` 삭제 열 1.
-  - [ ] P-F 출력 0·exit 0, P-W 두 출력 일치·`console.` 추가 없음.
+  - [x] `pnpm --filter client exec vitest run src/components/describeMemoEvent.test.ts src/components/describeMailEvent.test.ts` 통과. `describeMemoEvent.test.ts` 포함 케이스: `memo:written` → "메모를 남겼습니다.", 1건 → `"<ctime> 에 [철수] 님이 남기신 메모 : \n>>>>> 안녕"`(머리줄 끝 공백 포함, 정확 비교), 2건 → 네 줄이 `\n` 하나로 이어지고 빈 줄 없음, 빈 본문 → 본문줄 `">>>>> "`, 보낸 사람 이름에 `$&`가 있어도 그대로 나옴, `sentAt` 0 → 머리줄이 `Thu Jan  1 09:00:00 1970`로 시작(서울 시각), 다른 이벤트 → `undefined`.
+  - [x] `pnpm --filter client test`·`pnpm -r type-check`·`pnpm -r lint` 통과(P-S 적용).
+  - [x] `added packages/client/src/components/describeMemoEvent.ts | grep -E '(\\x1b|\\u001b|yellow|YELLOW)'` — 출력 0, exit 1.
+  - [x] `added packages/client/src/components/EventLog.tsx | grep -cE "'memo:delivered'"` 출력 1(T2.3 여러 줄 보존). `describeEvent`를 거친 `memo:written`·`memo:delivered` 위임 결과(문구·줄바꿈 유지)를 describeEvent 경유 테스트 1건 이상으로 확인한다.
+  - [x] P-L: `describeEvent.ts` ≤ 733, `describeMailEvent.ts` = 55, `EventLog.tsx` ≤ 103, `describeMemoEvent.ts` < 50.
+  - [x] P-A: `ALLOW_RE` 검사 출력 0·exit 1, DR 검사 출력 0, `git diff --numstat "$MB" -- packages/client/src/components/describeEvent.ts packages/client/src/components/EventLog.tsx | awk '$2 != 0'` 출력 0, `describeMailEvent.ts` 삭제 열 1.
+  - [x] P-F 출력 0·exit 0, P-W 두 출력 일치·`console.` 추가 없음.
+- **Done**: 90bf28838d9296a49c1d2b96194860095ffb8b7a
 - **Commit**: `feat(client): 메모 결과와 접속 전달을 원본 파일 형식으로 그린다`
   ```
   memo:written은 원문 한 줄로, memo:delivered는 메모마다 서울 시각 ctime
