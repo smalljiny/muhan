@@ -102,7 +102,12 @@ describe('CharacterRepository.findFingerProfileByName (integration)', () => {
     { stored: ['KIM'], input: 'kim', expected: null },
     { stored: ['철수'], input: '철', expected: null },
   ])('저장 $stored에서 $input 조회 → $expected', async ({ stored, input, expected }) => {
-    for (const name of stored) await repo.insert(makeCharacter({ _id: `c-${name}`, name }))
+    // 이 변경 전에 만든 캐릭터 — 대소문자만 다른 이름은 이제 insert로 함께 만들 수 없다.
+    for (const name of stored) {
+      await db
+        .collection<{ _id: string }>('characters')
+        .insertOne(makeCharacter({ _id: `c-${name}`, name }))
+    }
 
     const active = await repo.findActiveByName(input)
     expect(active).toStrictEqual(

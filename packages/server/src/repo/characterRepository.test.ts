@@ -516,7 +516,7 @@ describe('CharacterRepository (integration)', () => {
 
       expect(inserted).toBe(false)
       const raw = await db.collection<RawCharacterDoc>('characters').findOne({ _id: 'seed-2' })
-      expect(raw).toEqual(existing)
+      expect(raw).toEqual({ ...existing, nameKey: '기존' })
     })
 
     it('다른 _id가 같은 name을 가지면 E11000(code 11000)으로 reject하고 새 문서를 만들지 않는다', async () => {
