@@ -241,7 +241,7 @@ upDmg: z
 
 - **비목표**
   - DM 상태 표시 `"Up-dmg, "`(`dm2.c:366`)와 상태창·스탯 패널의 잠력격발 표시. `character:stats`의 hpMax·mpMax 증가만 범위 안이다.
-  - 능력치 향상(`command11.c:1100-1102`)·backstab·bash·kick(`command7.c:484`, `command8.c:639·1286`)의 자기 주사위 소비: 명령이 포트에 없다.
+  - backstab·bash·kick(`command7.c:484`, `command8.c:639·1286`)의 자기 주사위 소비: 뒤에 이식됐고 [`class-skills.md`](class-skills.md)가 기준이다.
   - 초인 주사위 값 차이(원본 pdice 4, 포트 `class_stats` 5).
   - `compute_ac` 호출(효과 없음).
   - 만료 감지 주기를 원본 20초에 맞추는 일.

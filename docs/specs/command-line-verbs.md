@@ -39,6 +39,7 @@
 | `set_title` (칭호) — 아홉 동사 밖, #346 | `global.c:371` | `alias.c:322-351` | 원문 줄 | 인자 없음 → `character:showTitle`, 동사 앞 폭 78 초과 → reject "칭호가 너무 깁니다.", 보이는 글자 없음 → `character:showTitle`, 그 밖 → `character:setTitle{title}`(기준은 [`growth-personal-commands.md`](growth-personal-commands.md)) |
 | `clear_title` (칭호삭제) — 아홉 동사 밖, #346 | `global.c:372` | `alias.c:353-370` | 무시(원문 줄) | `character:clearTitle`(기준은 [`growth-personal-commands.md`](growth-personal-commands.md)) |
 | `description` (묘사) — 아홉 동사 밖, #346 | `global.c:350` | `command12.c:463-498` | 원문 줄 | 동사만 → `character:setDescription{description: ''}`, 줄 전체 폭 31 초과 → reject "묘사가 너무 깁니다.", 보이는 글자 없음 → 지우기(동사만과 같다), 그 밖 → `character:setDescription{description}`(기준은 [`growth-personal-commands.md`](growth-personal-commands.md)) |
+| `buy_states` (향상) — 아홉 동사 밖, #346 | `global.c:432` | `command11.c:942-1105` | 0 / 1+ (첫 인자만) | 인자 없음 → `progress:statUpgrade`(target 키 없음), `체력`·`도력`·`힘`·`민첩`·`맷집`·`지식`·`신앙심` → 그 대상, 그 밖 → `unknown`. 로컬 거부 없음(기준은 [`growth-personal-commands.md`](growth-personal-commands.md)) |
 | `flee` (도망·도) | `global.c:305-306` | `command7.c:19` | 무시 | `combat:flee` |
 | `hide` (숨어·숨겨) | `global.c:292-293` | `command5.c:741-835` | 0 | `world:hide` |
 | | | | 1+ | passthrough |
@@ -144,7 +145,6 @@
 | 배정 | handler (동사) |
 |---|---|
 | #343 물건 명령 | `trade`(교환) |
-| #346 성장·개인 설정 | `buy_states`(향상) |
 | #347 안내·공동체 | `talk`(대화), `vote`(투표), `welcome`(환영), `help`(도움말·?), `pfinger`(사용자정보) |
 | #37 E7 — post-office-mail | `postsend`(편지보내기), `postread`(편지받기), `postdelete`(편지삭제) |
 | #37 E7 — family-marriage-follow | `family`·`out_family`·`fm_out`·`family_talk`·`family_who`·`family_member`·`family_news`·`list_family`·`boss_family`(패거리 계열·가입허가), `call_war`(선전포고), `marriage`(결혼), `divorce`(이혼), `invite`(초대), `m_send`(사랑말), `follow`(따라), `lose`(내보내), `group`(그룹·무리), `gtalk`(그룹말·무리말·=) |

@@ -54,7 +54,7 @@ export { neededExp, expToLevel } from './progression/expCurve.js'
 export { neededExpForDisplay } from './progression/expCurve.js'
 
 // HP/MP 최대치 compute-on-read 래퍼(stats-core 닫힌 식 + 초인 오버라이드 단일 소비 지점, D2)와
-// 현재치 불변식 클램프 헬퍼. 최대치는 저장하지 않고 class·level로 읽을 때마다 파생한다.
+// 현재치 불변식 클램프 헬퍼. 최대치는 저장하지 않고 class·level(초인은 가산분도)로 읽을 때마다 파생한다.
 // Story 4·5·7·8(레벨업·강등·재생·승급)이 이 세 함수를 공유 소비한다.
 // resolveEffectiveHpMax/MpMax는 활성 잠력격발(+100)을 반영한 유효 최대치다.
 export {

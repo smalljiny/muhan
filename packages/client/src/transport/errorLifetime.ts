@@ -90,6 +90,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   // 메모(offline-memo-notes) — 남김은 본인 조작 결과, 접속 때 전달은 통지라 해제하지 않는다(mail:waiting 선례).
   'memo:written': true,
   'memo:delivered': false,
+  // 향상(stat-upgrade-purchase) — 본인 명령의 성공 결과라 해제한다(progress:classChanged 선례).
+  'progress:statUpgraded': true,
   'item:bounced': true,
   // 아이템 사용 소비 결과(v28, #205) — 요청 소켓에만 돌아가는 본인 조작 결과다(item:bounced 선례).
   'item:consumed': true,

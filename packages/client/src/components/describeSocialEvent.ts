@@ -77,6 +77,8 @@ function describeNotice(notice: Notice): string {
         : `### ${notice.name}님이 ${notice.level}레벨로 올랐습니다!`
     case 'prestige':
       return `### ${notice.name}님께서 초인이 되셨습니다!!`
+    case 'statUpgrade':
+      return `### ${notice.name}님의 능력치가 향상이 되었습니다!`
   }
 }
 

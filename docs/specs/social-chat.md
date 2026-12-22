@@ -83,6 +83,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 | `died` | `name`, `killer`(`null` \| `{kind:'creature', name}` \| `{kind:'player', name: string \| null}`) | `### 애석하게도 <이름>님이 죽었습니다.` / `… <이름>님이 <처치자>에게 죽었습니다.` | `creature.c:499-506`, `broadcast_all` |
 | `levelUp` | `name`, `level`, `levelsGained`(≥ 1) | `### <이름>님이 <레벨>레벨로 올랐습니다!` / `… <레벨>레벨로 <n>단계 올랐습니다!` | `command7.c:640-660`, `broadcast_all` |
 | `prestige` | `name` | `### <이름>님께서 초인이 되셨습니다!!` | `command7.c:617-634`, `broadcast_all` |
+| `statUpgrade` | `name` | `### <이름>님의 능력치가 향상이 되었습니다!` | `command11.c:1103`, `broadcast_all` |
 
 처치자는 원본 `%1m`이라 플레이어여도 "님"이 없고, 수신자에게 가려지면 `누군가`다. 공지 주인공(입장자·퇴장자·사망자·레벨 상승자) 이름은 가리지 않는다(원본 `%s`).
 
@@ -95,9 +96,10 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 | 사망(라운드) | `ws/combatRoundNotifier.ts` 5단계, 사망자마다 부활 알림 앞(`death-notice` 격리 단계) | 사망한 방이 RSUVIV(대련장)가 아님. 처치자는 `report.creature` | 라이브 접속자 전원(사망자·`noBroadcast` 포함) |
 | 사망(그 밖) | `ws/playerDeathNotice.ts`의 `notifyPlayerDeath`, 사망 seam 뒤 부활 알림 앞 | RSUVIV가 아님. `killerId`가 있으면 플레이어 처치자(PvP 근접·주문), 없으면 `killer: null`(DoT·등반 낙상) | 라이브 접속자 전원 |
 | 레벨·초인 | `ws/handlers/train.ts`가 성공 결과를 확정한 뒤 `deps.announce` | `prestige === 'caretaker'`면 `prestige`, 아니면 `levelsGained >= 1`이면 `levelUp`, 나머지는 없음 | 라이브 접속자 전원 중 수련자 본인 제외, 본인은 응답 끝에서 받는다 |
+| 향상 | `ws/handlers/statUpgrade.ts`가 구입 결과를 확정한 뒤 `deps.announce` | 구입 성공 | 라이브 접속자 전원 중 본인 제외, 본인은 응답 첫 이벤트로 받는다 |
 
 - fan-out은 `ws/worldNotice.ts`의 `broadcastWorldNotice`다. `liveRegistry.list()`를 돌며 `noBroadcast` 필터(`refuseNoBroadcast`)와 `exclude`를 적용하고 수신자마다 `isolateCall`로 예외를 격리한다. 던지지 않는다.
-- 입장·퇴장은 잡담듣기 거부(`noBroadcast`)를 따르고(원본 `broadcast`의 PNOBRD), 사망·레벨·초인은 거르지 않는다(원본 `broadcast_all`).
+- 입장·퇴장은 잡담듣기 거부(`noBroadcast`)를 따르고(원본 `broadcast`의 PNOBRD), 사망·레벨·초인·향상은 거르지 않는다(원본 `broadcast_all`).
 - **입장 공지가 입장자 본인에게 가지 않는 이유**: FSM은 `place`를 `session:entered` emit보다 앞에서 부른다. 본인에게 보내면 본인 소켓의 첫 프레임이 `chat:notice`가 되어 진입 이벤트 순서(`session:* → world:room → inventory:snapshot → character:stats`) 계약이 깨진다.
 - **수련 공지는 본인을 응답 배열 끝에 붙인다**: 응답은 `progress:trained → character:stats → chat:notice`다. 핸들러 안에서 `sendToCharacter`로 본인에게 직접 보내면 반환 응답보다 먼저 도착해 순서가 뒤집힌다. `announce(notice, actorId)`는 수련자 본인을 뺀 접속자에게 보낸다.
 - **rebind 무공지**: link-dead 유예 안 재연결은 엔트리가 남아 있어 새 배치가 아니고 월드를 떠난 적도 없다. 입장·퇴장 공지가 모두 없다.
@@ -143,7 +145,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 | D8 | 은신 해제 → 침묵 거부 → 해석 → 송신. 대상 해석 실패는 거부가 아니다 | action.c:58-63 |
 | D9 | 상한 초과 대상 단어는 대상 생략, 상한 초과 본문은 로컬 거부 | 서버 결과가 같거나(대상) 절단이 의도와 다른 말을 남에게 전하기 때문(본문) |
 | D10 | 공지는 `chat:notice` 하나에 `kind` 판별 union, 문구는 클라이언트가 그린다 | 공지마다 이벤트를 두면 분류표·문서가 공지 수만큼 는다. 토픽 4가 kind를 더한다 |
-| D11 | 입장·퇴장은 `noBroadcast`를 따르고 사망·레벨·초인은 거르지 않는다 | 원본 `broadcast`·`broadcast_all` |
+| D11 | 입장·퇴장은 `noBroadcast`를 따르고 사망·레벨·초인·향상은 거르지 않는다 | 원본 `broadcast`·`broadcast_all` |
 | D12 | 입장 = 새 배치, 퇴장 = 종결(`shutdown` 제외), rebind 무공지, evict는 퇴장 → 입장 | 원본은 접속 = 월드 진입이고 유예가 없다. 유예 안 재연결은 월드를 떠난 적이 없다 |
 | D13 | 입장·퇴장 훅은 `withWorldNotices(wiring)` 한 지점 | `liveWorldWiring.ts`·`sessionFsm.ts` 등을 바꾸지 않는다 |
 | D14 | 사망 공지는 통지 지점 두 곳에서 부활 알림 앞에 보낸다. RSUVIV 방은 공지 안 한다 | 사망 seam은 전송하지 않는다. 원본은 공지를 부활 이동보다 먼저 낸다 |
@@ -177,9 +179,9 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 - **퇴장자 본인 제외**: 떠나는 사람은 자기 퇴장 공지를 받지 않는다(원본 `FD_CLR` 선행과 같다).
 - **수련 공지 위치**: 수련자 본인은 별도 송신이 아니라 응답 배열 끝에서 받는다.
 - **PvP 처치자 가림이 사실상 일어나지 않음**: 공격이 투명을 먼저 풀기 때문이다.
-- **DM 투명 캐릭터의 사망·수련 공지**: 입장·퇴장은 DM 투명(`dmInvisible`)을 공지하지 않지만 사망·레벨·초인 공지는 거르지 않는다. 원본 `broadcast_all` 경로를 그대로 따른 것이며(D19), 투명 노출 정책은 #332·#325가 DM 투명 명령과 함께 정한다.
+- **DM 투명 캐릭터의 사망·수련 공지**: 입장·퇴장은 DM 투명(`dmInvisible`)을 공지하지 않지만 사망·레벨·초인·향상 공지는 거르지 않는다. 원본 `broadcast_all` 경로를 그대로 따른 것이며(D19), 투명 노출 정책은 #332·#325가 DM 투명 명령과 함께 정한다.
 - **사망 공지 범위**: 사망자 본인과 잡담듣기 거부자도 받는다(원본 `broadcast_all`). 대련장(RSUVIV) 사망은 공지하지 않는다.
-- **범위 밖**: 자살 신청·패거리·결혼·이혼·문주 사망·능력치 향상·DM 공지·서버 종료·낮밤·월드 이벤트 공지, 감정표현 문구 결함 수정, 감정표현 UI(#62), 채널별 스트림은 social-chat-ui.md, `감정표현 도움` 목록.
+- **범위 밖**: 자살 신청·패거리·결혼·이혼·문주 사망·DM 공지·서버 종료·낮밤·월드 이벤트 공지, 감정표현 문구 결함 수정, 감정표현 UI(#62), 채널별 스트림은 social-chat-ui.md, `감정표현 도움` 목록.
 
 ## 관련 문서
 

@@ -84,5 +84,9 @@
  *
  * 66 — offline-memo-notes: 메모 명령 memo:write와 이벤트 memo:written·memo:delivered. 판별 union variant 추가로
  * 구버전이 거부한다. 병합 직전 develop 값(65) + 1이며, 앞서면 develop + 1로 다시 매긴다(D12).
+ *
+ * 67 — stat-upgrade-purchase: 향상 명령 progress:statUpgrade와 이벤트 progress:statUpgraded, chat:notice kind
+ * statUpgrade. 판별 union variant와 공지 kind 추가로 구버전이 거부한다. 병합 직전 develop 값(66) + 1이며, 앞서면
+ * develop + 1로 다시 매긴다(D12).
  */
-export const PROTOCOL_VERSION = 66
+export const PROTOCOL_VERSION = 67
