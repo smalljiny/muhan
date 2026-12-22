@@ -6,6 +6,7 @@ import {
   type FakeFamilyStoreOptions,
 } from '../family/fakeFamilyStore.testutil.js'
 import type { FamilyStore } from '../family/familyStore.js'
+import type { FamilyMembership } from '../repo/familyRepository.js'
 import { makeCharacter } from '../world/characterFixtures.testutil.js'
 import { createLiveCharacterRegistry, type LiveCharacter } from '../world/liveCharacterRegistry.js'
 import { withFamilyEntry } from './familyEntryWiring.js'
@@ -173,6 +174,31 @@ describe('withFamilyEntry 접속 공지', () => {
     s.liveRegistry.register(live({ family }))
     await release()
 
+    expect(s.sent).toEqual([])
+  })
+
+  // 거울이 이미 꺼져 있으면 추방·허가 되돌리기가 거울에 흔적을 남기지 않는다(null → null).
+  it.each<[string, FamilyMembership[]]>([
+    ['추방되면', []],
+    ['허가가 되돌려지면', [membershipOf('n', 'applicant')]],
+  ])('거울이 꺼진 채 접속해 정리하는 동안 %s 거울도 공지도 없다', async (_name, rows) => {
+    const s = setup()
+    const original = s.store.getFamily
+    let open = (): void => undefined
+    const gate = new Promise<void>((resolve) => (open = resolve))
+    vi.spyOn(s.store, 'getFamily').mockImplementationOnce(async (id) => {
+      await gate
+      return original(id)
+    })
+    s.place(live({ family: null }))
+    await settle()
+    s.memberships.delete('n')
+    for (const row of rows) s.memberships.set(row.characterId, row)
+    open()
+    await settle()
+
+    expect(s.liveRegistry.get('n')?.character.family).toBeNull()
+    expect(s.newsReads()).toEqual([])
     expect(s.sent).toEqual([])
   })
 

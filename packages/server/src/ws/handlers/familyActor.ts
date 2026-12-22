@@ -94,7 +94,9 @@ export interface ReconciledActor {
  * 소속 문서로 캐릭터 거울을 다시 맞춘다 — 읽기 → 해체된 소속 행 삭제 → 라이브 재조회 → 적용. 재조회부터
  * 적용까지는 같은 동기 구간이다. 그 사이 나갔거나 `isCurrent`가 거짓이면 적용하지 않고 `undefined`다.
  *
- * 다른 레인(허가·추방)이 읽는 동안 거울을 바꿨으면 읽은 행이 낡았을 수 있어 다시 읽는다.
+ * 다른 레인(허가·추방)이 읽는 동안 거울을 바꿨으면 읽은 행이 낡았을 수 있어 다시 읽는다. 꺼진 거울에는
+ * 추방·되돌리기가 흔적을 남기지 않으므로, 꺼진 거울을 켰을 때도 다시 읽어 확인한다. 켠 뒤의 추방은 거울을
+ * 끄므로 남는 틈이 없다.
  */
 export async function reconcileActor(
   deps: MirrorDeps & Pick<FamilyHandlerDeps, 'store'>,
@@ -112,13 +114,15 @@ export async function reconcileActor(
       else await store.cancelApplication(characterId, membership.familyId)
     }
     const latest = current()
-    if (latest !== undefined && mirrorId(latest) === mirrorId(live)) {
-      return {
-        live: applyMirror(deps, latest, mirror?.id ?? null),
-        standing: familyStanding(latest.character, membership, family),
-      }
+    if (latest === undefined || mirrorId(latest) !== mirrorId(live)) {
+      live = latest
+      continue
     }
-    live = latest
+    const applied = applyMirror(deps, latest, mirror?.id ?? null)
+    if (mirrorId(latest) !== null || mirrorId(applied) === null) {
+      return { live: applied, standing: familyStanding(latest.character, membership, family) }
+    }
+    live = applied
   }
   return undefined
 }
