@@ -149,6 +149,22 @@
 | D16 전용 레인을 쓴다 | 연타가 DB 조회를 무한히 쌓지 않는다 |
 | D17 입력란이 이름을 정리해 정상 줄은 `bad_payload`를 만들지 않는다 | 메모·사용자검색 선례 |
 
+## 테스트 위치
+
+| 파일 | 고정하는 것 |
+|---|---|
+| `packages/shared/src/protocol/fingerCommands.test.ts`·`fingerEvents.test.ts` | 스키마 경계, 원문 문구, `presence`·`mail` 판별 |
+| `packages/shared/src/schema/character.lastSeenAtMs.test.ts` | 저장 필드의 경계와 선택성 |
+| `packages/server/src/finger/fingerRules.test.ts`·`fingerStore.test.ts` | 원본 조건식과의 전수 대조, 표시 시각 선택, 저장소 위임 |
+| `packages/server/src/ws/handlers/finger.test.ts`·`finger.lane.test.ts`·`ws/router.finger.test.ts` | 판정 갈래, 레인 포화·저장소 오류·라이브 없음, 묶음이 있을 때만 등록 |
+| `packages/server/src/repo/characterRepository.finger.test.ts` | 실 Mongo: 프로필 조회의 후보·삭제 제외·구버전 문서 |
+| `packages/server/src/repo/mailRepository.latestSentAt.test.ts` | 실 Mongo: 가장 최근 편지 시각 |
+| `packages/server/src/world/markCharacterDirty.test.ts`·`ws/lastSeenAtStamp.test.ts` | 스냅샷 스탬프와 프로덕션 조립의 시계 연결 |
+| `packages/server/src/world/liveCharacterEntry.lastSeenAtMs.test.ts` | hydrate가 직전 접속 시각을 라이브에 그대로 남김(F9 위장의 전제) |
+| `packages/server/src/ws/fingerLiveWorld.integration.test.ts` | 실소켓·실 Mongo: 접속 → 종료 → 편지 → 구버전 문서 조회 |
+| `packages/client/src/commandLine/interpretFingerCommand.test.ts`·`.property.test.ts` | 로컬 거부, 이름 정리, 정상 줄이 명령 스키마를 통과함 |
+| `packages/client/src/components/describeFingerEvent.test.ts`·`legacyPad.start.test.ts`·`EventLog.finger.test.tsx` | 줄 조립, 오른쪽 맞춤, 공백·줄바꿈 보존 |
+
 ## 범위 밖
 
 - DM 투명 명령, DM 전용 `*사용자정보`(`dm_finger`) — DM·빌더 명령 트랙.
