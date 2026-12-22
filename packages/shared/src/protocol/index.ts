@@ -285,6 +285,12 @@ export {
   type StatUpgradeCommand,
 } from './statUpgradeCommands.js'
 export { statUpgradedEventSchema, type StatUpgradedEvent } from './statUpgradeEvents.js'
+export {
+  FINGER_TEXT,
+  fingerLookupCommandSchema,
+  type FingerLookupCommand,
+} from './fingerCommands.js'
+export { fingerResultEventSchema, type FingerResultEvent } from './fingerEvents.js'
 export { stripForbiddenNameChars } from './chatText.js'
 export { appraiseTraitSchema, appraiseResultSchema } from './appraiseEvents.js'
 export type { AppraiseTrait, AppraiseResult } from './appraiseEvents.js'

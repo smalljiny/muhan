@@ -167,6 +167,8 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   'memo:delivered': false,
   // 향상(stat-upgrade-purchase) — 본인 성장 결과라 비전투다.
   'progress:statUpgraded': false,
+  // 사용자정보(user-finger-lookup) — 본인 조회 결과라 비전투다.
+  'finger:result': false,
   'item:bounced': false,
   // 아이템 사용 소비 결과(v28, #205) — 주문 효과는 magic:cast로 따로 오고, 소비 문구는 비전투 본인 조작 결과다.
   'item:consumed': false,

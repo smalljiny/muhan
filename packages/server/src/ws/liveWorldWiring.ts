@@ -44,6 +44,7 @@ import type { UpDmgHandlerDeps } from './handlers/upDmg.js'
 import { assembleStealth, assembleCombatCommands } from './combatCommandDeps.js'
 import type { GetHandlerDeps } from './handlers/get.js'
 import { assembleItemCommandDeps, type ItemCommandDeps } from './itemCommandDeps.js'
+import { systemWallClockMs } from './infoDeps.js'
 import type { InventoryHandlerDeps } from './handlers/inventory.js'
 import type { LiveWorldBinding } from './liveWorldBinding.js'
 import type { SessionLifecyclePort } from './sessionLifecyclePort.js'
@@ -152,6 +153,8 @@ export interface LiveWorldWiring {
   readonly boardStore?: LiveWorldWiringBundle['boardStore']
   /** 메모 저장소(`memoStore`) — 묶음 값 그대로(없으면 메모 명령 미등록, D14). */
   readonly memoStore?: LiveWorldWiringBundle['memoStore']
+  /** 사용자정보 저장소(`fingerStore`) — 묶음 값 그대로(없으면 사용자정보 명령 미등록). */
+  readonly fingerStore?: LiveWorldWiringBundle['fingerStore']
   /**
    * combat:upDmg 연결용 잠력격발 의존(#249). 굴림 seam만 새로 1회 만들고, 만료 정리 루틴은 아래 `upDmgExpiry`와
    * **같은 참조**(D21), 나머지(레지스트리·마킹·by-character 방 리졸버·이름 리졸버·방 송신기·시계·logger)는 기존
@@ -234,7 +237,11 @@ export function createLiveWorldWiring(
 
   // characters 스냅샷 seam — 1회 생성해 moveDeps·lifecyclePort가 같은 인스턴스를 공유한다(계약 단일화).
   // 묶음의 단일 `now`를 넘겨 스냅샷마다 lastSeenTick을 찍는다(#3, D4 — 별도 시계를 만들지 않는다).
-  const markCharacterDirty = createMarkCharacterDirty(bundle.markDirty, bundle.now)
+  const markCharacterDirty = createMarkCharacterDirty(
+    bundle.markDirty,
+    bundle.now,
+    systemWallClockMs,
+  )
 
   // objects 라우트 툼스톤 마킹 seam — 같은 이유로 **1회** 생성한다(#3). 삭제 호출처가 늘어도
   // (버림·소모품 등) 같은 인스턴스를 나눠 쓴다. 꼬리 이동 seam(`markDirtyRelocating`)으로 조립해
@@ -544,6 +551,7 @@ export function createLiveWorldWiring(
     mailStore: bundle.mailStore,
     boardStore: bundle.boardStore,
     memoStore: bundle.memoStore,
+    fingerStore: bundle.fingerStore,
     upDmgDeps,
     optionsDeps,
     getDeps: itemDeps,

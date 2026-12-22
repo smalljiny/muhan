@@ -39,6 +39,7 @@ import { interpretSkillCommand } from './interpretSkillCommand.js'
 import { interpretTeachCommand } from './interpretTeachCommand.js'
 import * as renameRemember from './interpretRenameRememberCommand.js'
 import { interpretMemoCommand } from './interpretMemoCommand.js'
+import { interpretFingerCommand } from './interpretFingerCommand.js'
 import { interpretStatUpgradeCommand } from './interpretStatUpgradeCommand.js'
 import { interpretSocialVerb } from './interpretSocialAction.js'
 import { resolveVerbEntry } from './resolveVerb.js'
@@ -170,6 +171,7 @@ export function interpretCommandLine(line: string): CommandLineInterpretation {
   if (handlerName === 'ply_aliases') return interpretAliasCommand(parsed, chatHeadOf(line))
   if (handlerName === 'chg_name') return renameRemember.interpretRenameCommand(parsed, line)
   if (handlerName === 'memo') return interpretMemoCommand(parsed, chatHeadOf(line))
+  if (handlerName === 'pfinger') return interpretFingerCommand(parsed)
   if (isChatHandler(handlerName)) return interpretChatCommand(handlerName, chatHeadOf(line))
   const handler = handlerName === null ? undefined : HANDLERS.get(handlerName)
   return handler ? handler(parsed) : PASSTHROUGH

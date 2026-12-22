@@ -28,3 +28,8 @@ export function truncLegacy(text: string, width: number): string {
   }
   return result
 }
+
+/** 원문 `%Ns`처럼 왼쪽을 공백으로 채워 오른쪽에 맞춘다. 넘치면 자르지 않는다. */
+export function padLegacyStart(text: string, width: number): string {
+  return ' '.repeat(Math.max(0, width - legacyWidth(text))) + text
+}

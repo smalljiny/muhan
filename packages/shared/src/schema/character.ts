@@ -219,6 +219,9 @@ export const characterSchema = z.strictObject({
   mpMaxBonus: z.int().min(0).optional(),
   // 마지막 접속 틱(선택) — 오라클 lasttime[LT_HOURS].ltime. 스냅샷마다 찍고 hydrate 보정에 쓴다.
   lastSeenTick: z.int().min(0).optional(),
+  // 마지막 접속 벽시계(선택, epoch ms) — 원본 사용자정보가 읽은 플레이어 파일 st_ctime(마지막 save_ply 시각) 대응.
+  // 스냅샷마다 찍는다(lastSeenTick과 같은 소유 규칙). 키 부재 = 기록 없음. backfill·스키마 버전 변경 없음.
+  lastSeenAtMs: z.int().min(0).optional(),
 })
 
 export type Character = z.infer<typeof characterSchema>

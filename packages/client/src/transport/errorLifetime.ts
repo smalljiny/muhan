@@ -95,6 +95,8 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'memo:delivered': false,
   // 향상(stat-upgrade-purchase) — 본인 명령의 성공 결과라 해제한다(progress:classChanged 선례).
   'progress:statUpgraded': true,
+  // 사용자정보(user-finger-lookup) — 본인 명령의 성공 결과라 해제한다(progress:statUpgraded 선례).
+  'finger:result': true,
   'item:bounced': true,
   // 아이템 사용 소비 결과(v28, #205) — 요청 소켓에만 돌아가는 본인 조작 결과다(item:bounced 선례).
   'item:consumed': true,

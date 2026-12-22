@@ -61,6 +61,7 @@ import * as forgeEvents from './forgeEvents.js'
 import * as renameRememberEvents from './renameRememberEvents.js'
 import * as memoEvents from './memoEvents.js'
 import * as statUpgradeEvents from './statUpgradeEvents.js'
+import * as fingerEvents from './fingerEvents.js'
 import {
   pvpAttackedEventSchema,
   pvpObservedEventSchema,
@@ -650,6 +651,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   memoEvents.memoDeliveredEventSchema,
   // 향상 성공(stat-upgrade-purchase §3.3) — 뜻은 statUpgradeEvents.ts 머리말.
   statUpgradeEvents.statUpgradedEventSchema,
+  // 사용자정보 결과(user-finger-lookup §3.6) — 뜻은 fingerEvents.ts 머리말.
+  fingerEvents.fingerResultEventSchema,
   itemBouncedEventSchema,
   // 아이템 사용 소비 결과(v28, #205) — 본인 전용. 형태 결정은 itemUseEvents.ts 머리말이 담당한다.
   itemConsumedEventSchema,

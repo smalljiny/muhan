@@ -57,6 +57,7 @@ const EXPECTED: Readonly<Record<Exclude<EventType, 'chat:said'>, StreamChannel>>
   'combat:pvpReceived': 'game',
   'combat:pvpObserved': 'game',
   'debug:echo:result': 'game',
+  'finger:result': 'game',
   'forge:composing': 'game',
   'forge:made': 'game',
   'forge:observed': 'game',

@@ -133,6 +133,7 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'memo:delivered': false,
   // 향상(stat-upgrade-purchase) — 본인 성장 결과라 비전투다.
   'progress:statUpgraded': false,
+  'finger:result': false,
   'item:bounced': false,
   'item:consumed': false,
   'item:given': false,
@@ -600,6 +601,14 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
     memos: [{ sender: '철수', sentAt: 0, text: '안녕' }],
   },
   'progress:statUpgraded': { type: 'progress:statUpgraded' },
+  'finger:result': {
+    type: 'finger:result',
+    name: '철수',
+    race: 1,
+    class: 4,
+    presence: { kind: 'online' },
+    mail: { kind: 'none' },
+  },
   'item:bounced': { type: 'item:bounced', action: 'hold', itemName: '횃불' },
   'item:consumed': { type: 'item:consumed', action: 'drink', itemName: '회복약' },
   'item:given': {

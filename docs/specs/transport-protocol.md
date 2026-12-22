@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 69`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 70`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(68 → 69, 프로토콜 v69)는 #343 `교환`의 명령 `item:trade`와 이벤트 `item:traded`·`item:tradeObserved` 신설이다(`protocol/tradeCommands.ts`·`protocol/tradeEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(68) + 1이며 상세는 [`item-trade.md`](item-trade.md)가 소유한다.
+- 직전 bump(69 → 70, 프로토콜 v70)는 #343 `교환`의 명령 `item:trade`와 이벤트 `item:traded`·`item:tradeObserved` 신설이다(`protocol/tradeCommands.ts`·`protocol/tradeEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(69) + 1이며 상세는 [`item-trade.md`](item-trade.md)가 소유한다.
+- 그 전 bump(68 → 69, 프로토콜 v69)는 #347 `사용자정보`의 명령 `finger:lookup`과 이벤트 `finger:result` 신설이다(`protocol/fingerCommands.ts`·`protocol/fingerEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(68) + 1이며 상세는 [`user-finger.md`](user-finger.md)가 소유한다.
 - 그 전 bump(67 → 68, 프로토콜 v68)는 #304·#378·#384의 이름 위생 강화다(`protocol/chatText.ts`·`protocol/aliasCommands.ts`·`protocol/renameRememberCommands.ts`). 이름 금지 집합이 넓어져 이름을 싣는 이벤트·명령의 refine이 좁아지고, `item:rename`은 공백만 있는 이름을 거부하며, `alias:table`의 이름은 금지 문자 검사가 빠져 넓어진다. 필드 형태는 그대로지만 구버전이 보낸 이름을 신버전이 거부하거나 신버전의 `alias:table`을 구버전 클라이언트가 거부할 수 있어 올렸고, 번호는 병합 직전 develop(67) + 1이다. 집합은 아래 `chat:said`의 이름 금지 문자 규칙이, 명명·줄임말 규칙은 [`growth-personal-commands.md`](growth-personal-commands.md)·[`command-aliases.md`](command-aliases.md)가 소유한다.
 - 그 전 bump(66 → 67, 프로토콜 v67)는 #346 `향상`의 명령 `progress:statUpgrade`와 이벤트 `progress:statUpgraded` 신설, `chat:notice` kind `statUpgrade` 추가다(`protocol/statUpgradeCommands.ts`·`protocol/statUpgradeEvents.ts`·`protocol/chatEvents.ts`). 판별 union variant와 공지 kind를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(66) + 1이며 상세는 [`growth-personal-commands.md`](growth-personal-commands.md)가 소유한다.
 - 그 전 bump(65 → 66, 프로토콜 v66)는 #346 `메모`의 명령 `memo:write`와 이벤트 `memo:written`·`memo:delivered` 신설이다(`protocol/memoCommands.ts`·`protocol/memoEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(65) + 1이며 상세는 [`growth-personal-commands.md`](growth-personal-commands.md)가 소유한다.
@@ -891,7 +892,8 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 65→66: #346 `memo:write` 명령, `memo:written`·`memo:delivered` 이벤트 신설(`memoCommands.ts`·`memoEvents.ts`)
   - 66→67: #346 `progress:statUpgrade` 명령, `progress:statUpgraded` 이벤트 신설, `chat:notice` kind `statUpgrade` 추가(`statUpgradeCommands.ts`·`statUpgradeEvents.ts`·`chatEvents.ts`)
   - 67→68: #304·#378·#384 이름 금지 집합 확장(Default_Ignorable 전체·`U+2800`·짝 없는 서로게이트), `item:rename` 공백만 있는 이름 거부, `alias:table` 이름의 금지 문자 검사 제거
-  - 68→69: #343 `item:trade` 명령, `item:traded`·`item:tradeObserved` 이벤트 신설(`tradeCommands.ts`·`tradeEvents.ts`)
+  - 68→69: #347 `finger:lookup` 명령, `finger:result` 이벤트 신설(`fingerCommands.ts`·`fingerEvents.ts`)
+  - 69→70: #343 `item:trade` 명령, `item:traded`·`item:tradeObserved` 이벤트 신설(`tradeCommands.ts`·`tradeEvents.ts`)
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.

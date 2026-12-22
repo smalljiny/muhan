@@ -15,6 +15,7 @@ import { BoardRepository } from './repo/boardRepository.js'
 import { MemoRepository } from './repo/memoRepository.js'
 import { createMailStore } from './mail/mailStore.js'
 import { createMemoStore } from './memo/memoStore.js'
+import { createFingerStore } from './finger/fingerStore.js'
 import { SaveEngine } from './save/saveEngine.js'
 import type { SaveLogger } from './save/logger.js'
 import { loadObjectTemplates } from './items/objectTemplate.js'
@@ -197,6 +198,7 @@ async function boot(): Promise<void> {
     // 게시판 저장소 — 게시물 컬렉션과 번호 카운터를 그대로 싣는다(room-bulletin-boards D11).
     boardStore: boards,
     memoStore: createMemoStore(memos, characters),
+    fingerStore: createFingerStore(characters, mails),
     logger: {
       warn: (context, message) => app.log.warn(context, message),
       error: (context, message) => app.log.error(context, message),

@@ -75,7 +75,7 @@
 
 ## 와이어
 
-메시지 형태는 이 절이 기준이고, 번호 이력은 [`transport-protocol.md`](transport-protocol.md)에 있다. 이 토픽이 `PROTOCOL_VERSION`을 68 → 69로 올렸다(D11).
+메시지 형태는 이 절이 기준이고, 번호 이력은 [`transport-protocol.md`](transport-protocol.md)에 있다. 이 토픽이 `PROTOCOL_VERSION`을 69 → 70로 올렸다(D11).
 
 ```
 item:trade         { target: string(1..32), ordinal?: int(1..99), trader: string(1..32), traderOrdinal?: int(1..99), id?: string }
