@@ -8,11 +8,13 @@ import type { SafeLogError } from './isolate.js'
 import { sendRevivalNotice, type RevivalNoticeDeps } from './revivalNotice.js'
 import type { SendToRoom } from './roomBroadcast.js'
 import { sendDeathNotice } from './worldNotice.js'
+import type { DeathNoticeKiller } from './worldNotice.js'
 
 /**
- * 플레이어 사망 통지 헬퍼 — 사망 seam(killer 없음)을 부르고 사망 공지(D14) → 부활 이동 알림 → death 스냅샷 →
+ * 플레이어 사망 통지 헬퍼 — 사망 seam(처치자는 호출자의 클로저가 정한다)을 부르고 사망 공지(D14) → 부활 이동 알림 → death 스냅샷 →
  * 사망한 방 `world:room` → 부활 문서 `character:stats` 순으로 보낸다. health-pulse(DoT 사망)·등반 낙상 사망·PvP
  * 사망이 공유한다. 대련장(RSUVIV) 사망은 공지하지 않는다.
+ * 대화 주문 사망(몬스터 처치자)도 공유한다.
  *
  * 영속 마킹은 사망 seam이 부활 문서에 대해 이미 하므로 여기서 하지 않는다. 다섯 전송은 각각 격리한다
  * (앞 전송이 실패해도 뒤 전송은 나간다).
@@ -40,8 +42,17 @@ export interface PlayerDeathTarget {
   /** 사망한 방(부활 알림의 출발 방). */
   readonly room: RoomNode
   readonly now: number
-  /** PvP 처치자 — 있으면 사망 공지 처치자가 플레이어(수신자별 가림), 없으면 자기 사망(DoT·낙상). */
+  /** PvP 처치자 — 있으면 처치자가 플레이어(수신자별 가림), 없고 `creatureKillerName`이 있으면 몬스터, 둘 다 없으면 자기 사망. */
   readonly killerId?: string
+  /** 몬스터 처치자 이름 — `killerId`가 없을 때만 읽는다. */
+  readonly creatureKillerName?: string
+}
+
+/** 사망 공지 처치자 — 플레이어가 몬스터보다 앞서고, 둘 다 없으면 null(자기 사망). */
+function deathNoticeKiller(target: PlayerDeathTarget): DeathNoticeKiller {
+  const { killerId, creatureKillerName: name } = target
+  if (killerId !== undefined) return { kind: 'player', characterId: killerId }
+  return name === undefined ? null : { kind: 'creature', name }
 }
 
 /**
@@ -82,14 +93,13 @@ export function notifyPlayerDeath(
       logError({ err, characterId: id, step }, `${label} 통지 실패(${step})`)
     }
   }
-  const { killerId } = target
   isolate('death-notice', () =>
     sendDeathNotice(
       { ...noticeDeps, liveRegistry: deps.liveRegistry, logError },
       {
         deadName: revived.character.name,
         room,
-        killer: killerId === undefined ? null : { kind: 'player', characterId: killerId },
+        killer: deathNoticeKiller(target),
       },
     ),
   )

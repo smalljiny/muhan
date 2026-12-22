@@ -10,7 +10,7 @@ export type TalkItemDeps = Pick<TradeItemDeps, 'markObjectDirty' | 'newObjectId'
  * 대화 명령(`talk:ask`) 의존 묶음 — 시전 deps와 아이템 명령 묶음의 부분집합에 아이템 템플릿 인덱스와 대화 말뭉치를
  * 더한다(`tradeDeps.ts` 선례, monster-keyword-talk D14).
  *
- * 캐릭터 저장 표시는 은신 해제 헬퍼(`releaseStealth`) 안에서만 일어나 따로 싣지 않는다(D12).
+ * 캐릭터 저장 표시는 은신 해제 헬퍼와 주문 대상 반영기 안에서 일어난다(D12, monster-talk-cast D11).
  * 라우터 모듈을 import하지 않는다(순환 방지).
  */
 export type TalkHandlerDeps = Pick<
@@ -24,6 +24,15 @@ export type TalkHandlerDeps = Pick<
   | 'releaseStealth'
   | 'rng'
   | 'logger'
+  | 'combatRegistry'
+  | 'markCharacterDirty'
+  | 'sendToCharacter'
+  | 'fireCreatureDeath'
+  | 'firePlayerDeath'
+  | 'presence'
+  | 'pvp'
+  | 'resolveSightTraits'
+  | 'currentHour'
 > &
   TalkItemDeps & {
     /** 주기 아이템 생성의 출처 — 부팅 때 한 번 로드한 인스턴스. */
@@ -53,6 +62,15 @@ export function assembleTalkDeps(
     releaseStealth: castDeps.releaseStealth,
     rng: castDeps.rng,
     logger: castDeps.logger,
+    combatRegistry: castDeps.combatRegistry,
+    markCharacterDirty: castDeps.markCharacterDirty,
+    sendToCharacter: castDeps.sendToCharacter,
+    fireCreatureDeath: castDeps.fireCreatureDeath,
+    firePlayerDeath: castDeps.firePlayerDeath,
+    presence: castDeps.presence,
+    pvp: castDeps.pvp,
+    resolveSightTraits: castDeps.resolveSightTraits,
+    currentHour: castDeps.currentHour,
     markObjectDirty: itemDeps.markObjectDirty,
     newObjectId: itemDeps.newObjectId,
     objectTemplates,

@@ -282,10 +282,10 @@ describe('대화 명령 → 본인·관찰자 이벤트·write-behind (실 소�
     )
     expect(liveIds()).toEqual([itemId])
 
-    // ⑦ 주문 행동 — 응답 줄까지만.
+    // ⑦ 주문 행동 — 적대 플레이어에게 비공격 주문은 거부한다.
     ask(a, '포졸', '치료')
     const cure = said('치료 응답')
-    await expectNext(replied('포졸', cure), observed('포졸', '치료', cure))
+    await expectNext(replied('포졸', cure, { kind: 'castRefused' }), observed('포졸', '치료', cure))
 
     // ⑧ 문구 없는 적대 몬스터.
     ask(a, '도깨비')

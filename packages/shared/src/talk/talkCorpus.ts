@@ -13,7 +13,7 @@ export const TALK_KEY_MAX = 20
 /** 응답 최대 글자 수. 원본 `fgets(…, 1024)` 버퍼 크기다. */
 export const TALK_RESPONSE_MAX = 1024
 
-const SPELL_NAME_MAX = 20
+export const SPELL_NAME_MAX = 20
 const FILE_NAME_MAX = 80
 const ENTRIES_PER_FILE_MAX = 64
 

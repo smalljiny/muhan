@@ -40,8 +40,12 @@ export type SocialPlan =
       readonly modifier: SocialActionVerb | undefined
     }
 
+/** 몬스터 시야 판정 입력 — 몬스터 flags, 합성한 플레이어 flags, 플레이어 class. */
+export type CreatureSightInput = Pick<SocialInput, 'creatureFlags' | 'playerFlags' | 'playerClass'>
+
 /** 몬스터가 플레이어를 찾을 수 있는가 — `find_crt`의 운영진 투명(creature.c:40-43)·투명(:44-46) 조건. */
-function canCreatureSee({ creatureFlags, playerFlags, playerClass }: SocialInput): boolean {
+export function canCreatureSee(input: CreatureSightInput): boolean {
+  const { creatureFlags, playerFlags, playerClass } = input
   if (playerClass >= CARETAKER && F_ISSET(playerFlags, PDMINV)) return false
   return !F_ISSET(playerFlags, PINVIS) || F_ISSET(creatureFlags, MDINVI)
 }

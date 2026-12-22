@@ -109,8 +109,11 @@
  * 73 — vote-booth-ballot: 투표 명령 vote:open·vote:cast와 이벤트 vote:composing·vote:recorded. 판별 union variant 넷
  * 추가로 구버전이 거부한다. 병합 직전 develop 값(72) + 1이며, 앞서면 develop + 1로 다시 매긴다(D18).
  *
- * 74 — family-guild-membership: 패거리 명령 family:joinOpen·apply·approve·leaveOpen·leave·expel·who·members·list와 이벤트
+ * 74 — monster-talk-cast: 대화 이벤트 talk:replied·talk:observed의 action variant(cast·castRefused·castApology,
+ * 관찰 cast) 추가로 구버전이 거부한다. 병합 직전 develop 값(73) + 1이며, 앞서면 develop + 1로 다시 매긴다(D6).
+ *
+ * 75 — family-guild-membership: 패거리 명령 family:joinOpen·apply·approve·leaveOpen·leave·expel·who·members·list와 이벤트
  * family:composing·result·notice·listing, chat:notice kind familyJoined·familyLeft, info:result who familyName. 판별 union
- * variant·공지 kind·strict 새 키로 구버전이 거부한다. 병합 직전 develop 값(73) + 1이며, 앞서면 develop + 1로 다시 매긴다(D11).
+ * variant·공지 kind·strict 새 키로 구버전이 거부한다. 병합 직전 develop 값(74) + 1이며, 앞서면 develop + 1로 다시 매긴다(D11).
  */
-export const PROTOCOL_VERSION = 74
+export const PROTOCOL_VERSION = 75

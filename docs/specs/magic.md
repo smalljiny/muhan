@@ -180,6 +180,8 @@ MMAGIC 몬스터의 시전 seam으로, combat `CastSpellSeam` 시그니처 `(cas
 3. **시전 게이트**: `evaluateGate`(mana → knowledge, `requiredClasses` 없음)만 평가한다. 실패는 곧 `'none'`(오라클 `return 0`과 동치). tier5 공격주문 4종(SICEBL·STHUND·SEQUAK·SFLFIL)의 도술사 전용 검사("도술사만 쓸 수 있는 마법", magic1.c:900)는 게이트가 아니라 `offensiveSpell`이 주사위 직후에 한다(아래 §공통 시전 코어). 비-MAGE·비-INVINCIBLE 몬스터(88종이 오탑재)는 마나·`spell_fail`·주사위를 소비한 뒤 피해 없이 `'none'`(근접 진행)으로 끝난다.
 4. **공통 코어 위임**: 게이트 통과 시 `castOffensiveAt`이 마나 소비 → `spell_fail`(클래스 필터 없음, magic1.c:1086-1091 — MAGE·CLERIC 몬스터도 실패 가능) → `offensiveSpell`을 수행한다. `failed`·`mage-only`는 마나 소비를 유지한 채 `'none'`이고, `hit`이면 `'cast'`다.
 
+몬스터 시전 경로는 전투 AI `crtSpell`과 대화 주문 행동 `ws/handlers/talkCast.ts` 둘이다. 대화 경로는 같은 코어를 `toCaster(creature)`로 부르며 상세는 [`monster-talk.md`](monster-talk.md) §주문 행동이 소유한다.
+
 ### 공통 시전 코어 (`castOffensive`)
 
 몬스터(`crtSpell`)와 플레이어(`progress:cast` 핸들러)가 같은 코어를 쓴다(#122). 호출자가 `evaluateGate`(mana·knowledge)를 먼저 끝내고 코어는 게이트를 다시 검사하지 않는다. CAST는 `delivery: 'cast'`(`gated=true`)로, 아이템 경로(#205)는 `scroll`·`potion`·`wand`로 이 코어를 거치며 비CAST는 마나를 차감하지 않는다(아래 2단계).
