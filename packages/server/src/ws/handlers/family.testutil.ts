@@ -5,6 +5,7 @@ import {
   createFakeFamilyStore,
   type FakeFamilyStoreOptions,
 } from '../../family/fakeFamilyStore.testutil.js'
+import type { FamilyStore } from '../../family/familyStore.js'
 import type { FamilyMembership, FamilyMembershipStatus } from '../../repo/familyRepository.js'
 import { makeCharacter } from '../../world/characterFixtures.testutil.js'
 import { createLiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
@@ -12,6 +13,7 @@ import { assembleFamilyDeps, type FamilyHandlerDeps } from '../familyDeps.js'
 import { registerFamilyHandlers } from '../familyRegistration.js'
 import type { HandlerRegistry } from '../router.js'
 import { connectionOf, NOW, SELF, type Person, type Sent } from './follow.testutil.js'
+import { settle } from './mail.testutil.js'
 
 /**
  * 패거리 핸들러 테스트 공용 하네스(test-only) — 메모리 저장소와 실 라이브 레지스트리·실 직렬 레인을 쓴다.
@@ -41,6 +43,8 @@ export interface FamilySetupOptions extends FakeFamilyStoreOptions {
   readonly others?: readonly Person[]
   /** 라이브에 있지만 연결이 끊긴 사람. */
   readonly linkDead?: readonly string[]
+  /** 메모리 저장소 대신 쓸 저장소 — 실 Mongo 통합이 넘긴다. 주면 `memberships` 같은 가짜 상태는 쓰이지 않는다. */
+  readonly store?: FamilyStore
 }
 
 export interface FamilyMark {
@@ -49,7 +53,7 @@ export interface FamilyMark {
 }
 
 export function setupFamily(options: FamilySetupOptions = {}) {
-  const { self, others = [], linkDead = [], ...storeOptions } = options
+  const { self, others = [], linkDead = [], store, ...storeOptions } = options
   const liveRegistry = createLiveCharacterRegistry()
   const people = [
     ...(self === null ? [] : [{ name: SELF_NAME, ...self, _id: SELF }]),
@@ -57,6 +61,7 @@ export function setupFamily(options: FamilySetupOptions = {}) {
   ].map((person) => makeCharacter(person))
   for (const character of people) liveRegistry.register({ character, inventory: [] })
   const fake = createFakeFamilyStore({ characters: people, ...storeOptions })
+  const familyStore = store ?? fake.store
 
   const sent: Sent[] = []
   const marks: FamilyMark[] = []
@@ -79,7 +84,7 @@ export function setupFamily(options: FamilySetupOptions = {}) {
         logger: { error: logError },
       },
       itemDeps: { markCharacterDirtyRelocating: mark('relocating') },
-      familyStore: fake.store,
+      familyStore,
     },
     (id) => (liveRegistry.has(id) && !linkDead.includes(id) ? connectionOf(id) : undefined),
   )
@@ -90,6 +95,7 @@ export function setupFamily(options: FamilySetupOptions = {}) {
 
   return {
     ...fake,
+    store: familyStore,
     deps,
     liveRegistry,
     sent,
@@ -111,6 +117,17 @@ export function setupFamily(options: FamilySetupOptions = {}) {
   }
 }
 
+/** 본인이 명령을 차례로 넣고 모두 끝까지 돌린다. */
+export async function playFamily(
+  options: FamilySetupOptions,
+  ...commands: readonly ClientCommand[]
+) {
+  const h = setupFamily(options)
+  for (const command of commands) expect(h.run(command)).toEqual([])
+  await settle()
+  return h
+}
+
 /** 저장소 메서드 하나가 `release` 전까지 풀리지 않게 한다. 값은 부른 시점의 것이다. */
 export function holdOnce(
   store: ReturnType<typeof setupFamily>['store'],
@@ -125,4 +142,25 @@ export function holdOnce(
     return value
   }) as never)
   return release
+}
+
+/** 저장소 쓰기 하나가 반영된 뒤, 흐름이 이어지기 전에 `work`를 끼운다. */
+export function afterWrite(
+  store: ReturnType<typeof setupFamily>['store'],
+  method: 'promoteApplicant' | 'demoteMember' | 'removeMember',
+  work: () => void | Promise<void>,
+): void {
+  const original: (id: string, familyId: number, at: Date) => Promise<boolean> = store[method]
+  vi.spyOn(store, method).mockImplementationOnce(async (id: string, familyId: number, at: Date) => {
+    const written = await original(id, familyId, at)
+    await work()
+    return written
+  })
+}
+
+/** 첫 송신만 던지게 한다. 그 뒤 송신은 원래대로 간다. */
+export function failFirstSend({ deps }: ReturnType<typeof setupFamily>): void {
+  vi.spyOn(deps, 'sendToCharacter').mockImplementationOnce(() => {
+    throw new Error('send boom')
+  })
 }

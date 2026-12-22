@@ -159,16 +159,21 @@ export type LeaveDecision =
       readonly goldAfter: number
     }
 
-/** 패거리탈퇴 확정 판정(L1~L3·L6·L7). 행을 지운 뒤 다시 읽은 소지금으로 재판정할 때도 쓴다. */
+/** 탈퇴비를 낸 뒤의 소지금. 모자라면 null(L6). 행을 지운 뒤 다시 읽은 소지금으로 재판정할 때도 쓴다. */
+export function settleLeaveFee({ subsidyUnits }: Family, gold: number): number | null {
+  // L6 command11.c:709, L7 command11.c:718 — 탈퇴비는 아무에게도 가지 않는다.
+  const fee = subsidyUnits * FAMILY_SUBSIDY_UNIT * FAMILY_LEAVE_FEE_MULTIPLIER
+  return gold < fee ? null : gold - fee
+}
+
+/** 패거리탈퇴 확정 판정(L1~L3·L6·L7). */
 export function judgeLeave({ actor, gold }: LeaveInput): LeaveDecision {
   const opened = judgeLeaveOpen(actor)
   if (opened.kind !== 'ask') return opened
   const { family, joinedAt } = opened
-  // L6 command11.c:709
-  const fee = family.subsidyUnits * FAMILY_SUBSIDY_UNIT * FAMILY_LEAVE_FEE_MULTIPLIER
-  if (gold < fee) return { kind: 'leaveShortOfGold' }
-  // L7 command11.c:718 — 탈퇴비는 아무에게도 가지 않는다.
-  return { kind: 'leave', family, joinedAt, goldAfter: gold - fee }
+  const goldAfter = settleLeaveFee(family, gold)
+  if (goldAfter === null) return { kind: 'leaveShortOfGold' }
+  return { kind: 'leave', family, joinedAt, goldAfter }
 }
 
 export interface ExpelInput {

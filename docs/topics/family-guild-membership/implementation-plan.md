@@ -565,25 +565,26 @@ COMMIT_MSG
   Refs #37
   ```
 
-### [ ] Story 7: 패거리가입 신청과 가입허가
+### [x] Story 7: 패거리가입 신청과 가입허가
 
 - **Type**: tdd
 - **Goal**: `family:joinOpen`·`family:apply`·`family:approve`를 원본 순서로 처리하고, 허가의 await 뒤 재판정과 보상 쓰기로 보조금 이전을 한 번만 반영한다(G3 가입·허가, §3.5, D8·D12·D14).
 - **Tasks**:
-  - [ ] T7.1 — Implement joinOpen and apply handlers in familyJoin.ts
+  - [x] T7.1 — Implement joinOpen and apply handlers in familyJoin.ts
     - 새 `packages/server/src/ws/handlers/familyJoin.ts`(< 340줄): `joinOpen` — 정리 → J1(거울 있음)·J2(신청 행) → `listFamilies()` + 두목 접속 여부(라이브 레지스트리 `findWhoTarget`, 가시성 안 봄) → `family:composing{step:'join', families}`. `apply{name}` — 정리 → J1·J2 → 이름 완전 일치 없음 J7 → 해체 J4 → 두목 미접속 J5 → `insertApplicant`(실패 = J2) → 두목에게 `family:notice{applicationReceived, name}`, 본인 `family:result{applied, family}`. 레인 키는 `'0'`(이름으로 번호를 알기 전)이고 신청 쓰기는 조건부라 경쟁이 안전하다.
     - 새 테스트 `familyJoin.test.ts`: J1~J9 행(원본 줄 주석), J9 두목 이탈 결함 비재현(J6 뒤 두목이 나가면 `apply`가 J5로 거부 — 스펙 §3.9), 같은 캐릭터 동시 `apply` 두 번 → 하나만 `applied`, 나머지 J2, 거부 시 상태 불변·`id` 반향.
-  - [ ] T7.2 — Implement approve with post-await re-judgement and compensation
+  - [x] T7.2 — Implement approve with post-await re-judgement and compensation
     - 같은 파일 `approve{target}`: 정리 → A1 → A2(빈 대상) → `findWhoTarget` + `isFoundByWhois`(본인 실명 포함) 실패 A3 → 대상 소속 행이 내 패거리 `applicant`가 아님 A4 → 두목 소지금 < 보조금 A5 → `promoteApplicant`(실패 = A4) → **같은 동기 구간에서** 라이브 재조회: 두목·대상이 레지스트리에 없으면 `demoteMember` 후 A3, 두목 소지금 < 보조금이면 `demoteMember` 후 A5 → 두목 gold −, 대상 gold +, 대상 거울 켜기(`setFamily`) → `markCharacterDirty(대상)` → `markCharacterDirtyRelocating(두목)`(더하는 쪽 먼저, `giveGold.ts:164` 선례) → 두목 `family:result{approved, name}`, 대상 `family:notice{joinApproved, gold}`, 전 서버 `chat:notice{familyJoined}`(`broadcastWorldNotice(…, { refuseNoBroadcast: false })`, exclude 없음 — 원본 `broadcast_all`). 레인 키 = 두목 패거리 번호.
     - `familyRegistration.ts`에 `family:joinOpen`·`family:apply`·`family:approve` 3행.
     - 새 테스트 `familyJoin.approve.test.ts`: A1~A6 행, 보조금 0, 가짜 저장소 `beforeWrite` 훅으로 (a) `promoteApplicant` 대기 중 두목 소지금을 줄이면 `demoteMember` 1회·A5·금액 불변, (b) 대기 중 대상이 레지스트리에서 빠지면 `demoteMember`·A3, (c) 같은 신청자 동시 허가 두 번 → 보조금 이전 1회, 마킹 순서(대상 → 두목 relocating), 잡담듣기 거부 캐릭터도 공지 수신, 은신 미해제.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] 등록 검증: `grep -cE "'family:(joinOpen|apply|approve|who|members|list)'" packages/server/src/ws/familyRegistration.ts` 출력 6
-  - [ ] 보상 쓰기 검증: `grep -c 'demoteMember' packages/server/src/ws/handlers/familyJoin.approve.test.ts` 출력 2 이상이고 테스트 통과
-  - [ ] 은신 미해제 검증: `added packages/server/src/ws/handlers/familyJoin.ts | grep -E 'releaseStealth'` exit 1, 출력 없음
-  - [ ] P-A: 이 Story는 기존 파일을 바꾸지 않는다(새 파일과 Story 6의 새 파일만)
-  - [ ] P-L·P-F·P-G(기존 테스트 변경 없음)·P-T·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] 등록 검증: `grep -cE "'family:(joinOpen|apply|approve|who|members|list)'" packages/server/src/ws/familyRegistration.ts` 출력 6
+  - [x] 보상 쓰기 검증: `grep -c 'demoteMember' packages/server/src/ws/handlers/familyJoin.approve.test.ts` 출력 2 이상이고 테스트 통과
+  - [x] 은신 미해제 검증: `added packages/server/src/ws/handlers/familyJoin.ts | grep -E 'releaseStealth'` exit 1, 출력 없음
+  - [x] P-A: 이 Story는 기존 파일을 바꾸지 않는다(새 파일과 Story 6의 새 파일만)
+  - [x] P-L·P-F·P-G(기존 테스트 변경 없음)·P-T·P-X 통과
+- **Done**: c60d09ccae69d01b83f8e1202ac15e35491397a5
 - **Commit**: `feat(server): 패거리가입 신청과 가입허가를 원본 순서대로 처리한다`
   ```
   패거리가입은 목록과 두목 접속 여부를 보내고 확정 때 모든 선행 판정을

@@ -1,11 +1,14 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { FAMILY_TEXT, type ClientCommand, type ServerEvent } from 'shared'
 import { makeFamily } from '../../family/fakeFamilyStore.testutil.js'
 import {
+  afterWrite,
   BLINDED,
+  failFirstSend,
   holdOnce,
   membershipOf,
   NOW_DATE,
+  playFamily,
   setupFamily,
   type FamilySetupOptions,
 } from './family.testutil.js'
@@ -54,21 +57,8 @@ async function runToEnd(h: Harness, command = approve()): Promise<void> {
   await settle()
 }
 
-async function play(options: FamilySetupOptions, command = approve()): Promise<Harness> {
-  const h = setupFamily(options)
-  await runToEnd(h, command)
-  return h
-}
-
-/** 신청 행을 올리는 쓰기가 끝나고 허가 흐름이 이어지기 전에 `work`를 끼운다. */
-function afterPromote(h: Harness, work: () => void | Promise<void>): void {
-  const original = h.store.promoteApplicant
-  vi.spyOn(h.store, 'promoteApplicant').mockImplementationOnce(async (...args) => {
-    const promoted = await original(...args)
-    await work()
-    return promoted
-  })
-}
+const play = (options: FamilySetupOptions, command = approve()): Promise<Harness> =>
+  playFamily(options, command)
 
 const demotions = (h: Harness) => h.calls.filter(({ method }) => method === 'demoteMember')
 
@@ -218,12 +208,7 @@ describe('family:approve — 허가', () => {
 
   it('본인에게 보내다 던져도 대상 통지와 전 서버 공지를 보낸다', async () => {
     const h = setupFamily(READY)
-    const send = h.deps.sendToCharacter
-    vi.spyOn(h.deps, 'sendToCharacter')
-      .mockImplementationOnce(() => {
-        throw new Error('send boom')
-      })
-      .mockImplementation(send)
+    failFirstSend(h)
     await runToEnd(h)
 
     expect(h.eventsTo('a')).toEqual([JOINED, gift(100_500), stats(100_500)])
@@ -281,7 +266,7 @@ describe('family:approve — 행을 올리는 동안 바뀐 상태', () => {
 
   it('대상 쪽 정리가 거울을 먼저 켰어도 보조금을 반영하고 한 번 더 마킹한다', async () => {
     const h = setupFamily(READY)
-    afterPromote(h, async () => {
+    afterWrite(h.store, 'promoteApplicant', async () => {
       h.run(MEMBERS, 'a')
       await settle()
       expect(h.mirrorOf('a')).toEqual({ id: 1 })
@@ -324,18 +309,13 @@ describe('family:approve — 행을 올리는 동안 바뀐 상태', () => {
   it('대상 쪽 정리가 올린 행을 읽은 채 되돌리기와 겹쳐도 거울은 꺼진다', async () => {
     const h = setupFamily(READY)
     let release = (): void => undefined
-    afterPromote(h, async () => {
+    afterWrite(h.store, 'promoteApplicant', async () => {
       h.patchLive(SELF, { gold: 0 })
       release = holdOnce(h.store, 'getFamily')
       h.run(MEMBERS, 'a')
       await settle()
     })
-    const demote = h.store.demoteMember
-    vi.spyOn(h.store, 'demoteMember').mockImplementationOnce(async (...args) => {
-      const demoted = await demote(...args)
-      release()
-      return demoted
-    })
+    afterWrite(h.store, 'demoteMember', () => release())
     await runToEnd(h)
     await settle()
 
@@ -356,6 +336,7 @@ describe('family:approve — 행을 올리는 동안 바뀐 상태', () => {
     expect(h.sent).toEqual([{ to: SELF, event: ruleError(FAMILY_TEXT.approveShortOfGold) }])
     expect(h.memberships.has('a')).toBe(false)
     expect([h.mirrorOf('a'), h.goldOf('a'), h.marks]).toEqual([null, 500, []])
+    expect(h.logError).toHaveBeenCalledTimes(1)
   })
 
   it('되돌리기 쓰기가 던지면 내부 오류로 답하고 금화를 옮기지 않는다', async () => {
@@ -372,6 +353,7 @@ describe('family:approve — 행을 올리는 동안 바뀐 상태', () => {
       expect.objectContaining({ type: 'error', code: 'internal', correlationId: 'm1' }),
     ])
     expect([h.goldOf(), h.goldOf('a'), h.marks]).toEqual([0, 500, []])
-    expect(h.logError).toHaveBeenCalledTimes(1)
+    // 손으로 복구할 원래 행을 남긴다.
+    expect(h.logError).toHaveBeenCalledWith(expect.objectContaining(APPLICATION), expect.anything())
   })
 })

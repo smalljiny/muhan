@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { FAMILY_TEXT, type ClientCommand, type ServerEvent } from 'shared'
 import { makeFamily } from '../../family/fakeFamilyStore.testutil.js'
-import {
-  membershipOf,
-  NOW_DATE,
-  SELF_NAME,
-  setupFamily,
-  type FamilySetupOptions,
-} from './family.testutil.js'
+import { membershipOf, NOW_DATE, playFamily, SELF_NAME, setupFamily } from './family.testutil.js'
 import { INVISIBLE, SELF } from './follow.testutil.js'
 import { ruleError, settle } from './mail.testutil.js'
 
@@ -23,14 +17,6 @@ const BOSS = { _id: 'boss', name: '가람' }
 const WITH_BOSS = { families: [makeFamily()], others: [BOSS] }
 const APPLIED: ServerEvent = { type: 'family:result', result: { kind: 'applied', family: '낭인' } }
 
-/** 명령을 차례로 넣고 모두 끝까지 돌린다. */
-async function play(options: FamilySetupOptions, ...commands: readonly ClientCommand[]) {
-  const h = setupFamily(options)
-  for (const command of commands) expect(h.run(command)).toEqual([])
-  await settle()
-  return h
-}
-
 describe.each([
   ['family:joinOpen', OPEN],
   ['family:apply', apply()],
@@ -42,7 +28,7 @@ describe.each([
     ['J2 신청자', 'applicant', FAMILY_TEXT.joinAlreadyApplied],
   ] as const)('%s이면 거부하고 소속 행을 그대로 둔다', async (_name, status, message) => {
     const row = membershipOf(SELF, status)
-    const h = await play({ ...WITH_BOSS, memberships: [row] }, command)
+    const h = await playFamily({ ...WITH_BOSS, memberships: [row] }, command)
 
     expect(h.sent).toEqual([{ to: SELF, event: ruleError(message) }])
     expect(h.memberships.get(SELF)).toEqual(row)
@@ -51,7 +37,7 @@ describe.each([
 
 describe('family:joinOpen', () => {
   it('J3(:536) 해체한 패거리까지 번호 순서로 두목 접속 여부와 함께 보낸다', async () => {
-    const h = await play(
+    const h = await playFamily(
       {
         families: [
           makeFamily({ id: 3, name: '타이', bossName: '나간이' }),
@@ -94,14 +80,14 @@ describe('family:apply', () => {
       FAMILY_TEXT.joinBossOffline('가람'),
     ],
   ])('%s이면 거부하고 신청 행을 만들지 않는다', async (_name, name, options, message) => {
-    const h = await play(options, apply(name))
+    const h = await playFamily(options, apply(name))
 
     expect(h.sent).toEqual([{ to: SELF, event: ruleError(message) }])
     expect(h.memberships.size).toBe(0)
   })
 
   it('J9(:575) 신청 행을 넣고 투명한 두목과 본인에게 원본 순서로 알린다', async () => {
-    const h = await play({ ...WITH_BOSS, others: [{ ...BOSS, ...INVISIBLE }] }, apply())
+    const h = await playFamily({ ...WITH_BOSS, others: [{ ...BOSS, ...INVISIBLE }] }, apply())
 
     expect(h.memberships.get(SELF)).toEqual({
       ...membershipOf(SELF, 'applicant'),
@@ -120,7 +106,7 @@ describe('family:apply', () => {
   })
 
   it('목록을 본 뒤 두목이 나가면 확정에서 J5로 거부한다 — 원본 :575 역참조 결함을 옮기지 않는다', async () => {
-    const h = await play(WITH_BOSS, OPEN)
+    const h = await playFamily(WITH_BOSS, OPEN)
     h.liveRegistry.remove('boss')
     h.run(apply())
     await settle()
@@ -130,7 +116,7 @@ describe('family:apply', () => {
   })
 
   it('같은 캐릭터가 동시에 두 번 신청하면 하나만 받고 나머지는 J2다', async () => {
-    const h = await play(WITH_BOSS, apply(), apply())
+    const h = await playFamily(WITH_BOSS, apply(), apply())
 
     expect(h.eventsTo()).toEqual([APPLIED, ruleError(FAMILY_TEXT.joinAlreadyApplied)])
     expect(h.eventsTo('boss')).toHaveLength(1)

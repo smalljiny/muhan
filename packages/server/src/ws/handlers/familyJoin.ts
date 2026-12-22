@@ -14,11 +14,12 @@ import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { ActorContext } from '../actorContext.js'
 import { characterStatsEvent } from '../characterStatsEvent.js'
 import type { FamilyHandlerDeps } from '../familyDeps.js'
-import { commitCharacter, findOnline, reconcileActor, type ReconciledActor } from './familyActor.js'
+import { commitCharacter, findOnline, type ReconciledActor } from './familyActor.js'
 import {
   announceFamily,
   sendIsolated,
   submitReconciled,
+  undoMembershipWrite,
   type FamilyCommand,
 } from './familyCommand.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
@@ -165,9 +166,11 @@ async function runApprove(
   }
   const outcome = commitApproval(deps, family, bossId, targetId)
   if (outcome.kind !== 'approved') {
-    await store.demoteMember(targetId, family.id, appliedAt)
-    // 올린 행을 읽은 대상 쪽 정리가 거울을 켰을 수 있어 되돌린 행으로 다시 맞춘다.
-    await reconcileActor(deps, targetId)
+    await undoMembershipWrite(
+      deps,
+      { characterId: targetId, familyId: family.id, status: 'applicant', since: appliedAt },
+      () => store.demoteMember(targetId, family.id, appliedAt),
+    )
     return ruleRejected(FAMILY_TEXT[outcome.kind], command.id)
   }
   announceApproval(deps, family, outcome.boss, outcome.joined)
