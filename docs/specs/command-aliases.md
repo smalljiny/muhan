@@ -190,7 +190,7 @@ SOV 예시: `줄` → 목록, `공 $1 때려 줄` → 이름 `공`·본문 `$1 �
 | D13 감정표현·채팅 순서 | 줄임말 검사 → 조각마다 원문 줄로 `interpretCommandLine` | 원본 순서와 같고, 채팅·감정표현의 원문 규칙이 그대로 적용된다 |
 | D14 저장 정책 | 라이브 `register` → `markCharacterDirty` 1회, write-behind. 선택 필드, backfill·`schemaVersion` 없음 | options 핸들러 선례. 다른 캐릭터 변경과 같은 내구성이다 |
 | D15 목록 표시 | "줄임말:" + 항목마다 `"  " + padLegacy(name, 14) + ": " + body` | 원본 `"  %-14s: %s\n"`(:170) |
-| D16 칭호 분리 | 칭호는 이식하지 않는다. 이식하면 `aliases`와 별개 필드다 | 원본이 같은 파일에 둔 것은 저장 편의일 뿐 판정이 독립이다 |
+| D16 칭호 분리 | 칭호는 `aliases`와 별개 캐릭터 필드 `title`로 이식됐다(#346, [`growth-personal-commands.md`](growth-personal-commands.md) §칭호·묘사) | 원본이 같은 파일에 둔 것은 저장 편의일 뿐 판정이 독립이다 |
 | D18 문자 위생 | 이름에 이름 금지 문자, 본문에 본문 금지 문자를 스키마가 거부한다 | 펼친 조각이 채팅 본문이 될 수 있다. 저장 단계에서 막으면 표시·전파 경로가 깨끗한 값만 본다 |
 | D19 `~!` 거부 | 원본 문구로 계속 거부한다 | 포트 저장에는 파일 구분자가 없지만 원본 사용자에게 보이는 규칙이고 비용이 없다 |
 | D20 서버 deps | 기존 `OptionsHandlerDeps`(`liveRegistry`·`markCharacterDirty`)를 받아 `deps.options` 블록에 등록한다 | 필요한 seam이 같다. 와이어링 파일을 건드리지 않는다 |

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { playerTitleTextSchema } from './titleDescriptionCommands.js'
 
 /**
  * 건강(health)·정보(info) 결과 이벤트(status-health-info-commands 스펙 §3.2). 원본 `health`(command4.c:30)와
@@ -28,7 +29,7 @@ export const activeEffectSchema = z.enum([
   'earthShield',
 ])
 
-/** 건강(점수) 결과 — 묘사(description)는 영속 필드가 생길 때까지 빈 문자열이다(D6). */
+/** 건강(점수) 결과 — 묘사(description)는 캐릭터 저장값(끝 공백 포함)이고 없으면 빈 문자열이다. */
 export const healthResultSchema = z.strictObject({
   type: z.literal('info:result'),
   action: z.literal('health'),
@@ -51,6 +52,7 @@ export const healthResultSchema = z.strictObject({
   expValue: z.int().min(0),
   gold: z.int().min(0),
   description: z.string(),
+  title: playerTitleTextSchema.optional(),
 })
 
 /** 정보 결과 — 원본 info·info_2 두 쪽을 한 결과로 싣는다(페이지 넘김 없음, D4). */
@@ -86,6 +88,7 @@ export const infoSheetResultSchema = z.strictObject({
   realmProficiency: z.tuple([z.int().min(0), z.int().min(0), z.int().min(0), z.int().min(0)]),
   spells: z.array(z.string().min(1)).max(56), // 서버가 정렬한 이름
   effects: z.array(activeEffectSchema).max(14), // 원본 순서, 중복 없음
+  title: playerTitleTextSchema.optional(),
 })
 
 export type ActiveEffect = z.infer<typeof activeEffectSchema>

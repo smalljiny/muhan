@@ -36,6 +36,8 @@ const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'progress:taught',
   'progress:classChangeComposing',
   'progress:classChanged',
+  'character:title',
+  'character:described',
   'combat:attacked',
   'combat:pvpAttacked',
   'item:gotGold',

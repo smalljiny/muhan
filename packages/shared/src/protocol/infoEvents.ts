@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { roomViewSchema } from './roomView.js'
 import { healthResultSchema, infoSheetResultSchema } from './infoSheetEvents.js'
 import { appraiseResultSchema } from './appraiseEvents.js'
+import { playerTitleTextSchema } from './titleDescriptionCommands.js'
 import { helpResultSchema, welcomeResultSchema } from './helpDocs.js'
 
 /**
@@ -167,6 +168,7 @@ const whoPlayerSchema = z.strictObject({
   class: z.int(),
   race: z.int(),
   familyId: z.int().min(1).nullable(),
+  title: playerTitleTextSchema.optional(),
 })
 
 // 누구 결과 — layout은 상세 목록(wide) 또는 2열 압축(compact), players는 라이브 진입 순이다.
@@ -186,6 +188,7 @@ const whoisResultSchema = z.strictObject({
   level: z.int().min(1),
   class: z.int(),
   race: z.int(),
+  title: playerTitleTextSchema.optional(),
 })
 
 export const infoResultEventSchema = z.discriminatedUnion('action', [

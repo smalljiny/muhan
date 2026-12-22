@@ -184,7 +184,8 @@ info:result { action: 'help'|'welcome', lines: string[≤200] }   // 상세는 h
 | `defense` | `100 - computeAc(buildStatContext(live, flags))` | c4:92·288 |
 | `expLabel`·`expValue` (건강) | `healthExpGauge`: 초인(class 10) → `advance`, `max(0, experience − 100000000)` / 그 밖 → `goal`, `max(0, neededExpForDisplay(level) − experience)` | c4:80-102 |
 | `expRemaining` (정보) | `max(0, neededExpForDisplay(level) − experience)` — 초인도 같은 식 | c4:246-249·282-285 |
-| `description` (건강) | `''` — 묘사 영속 필드가 없다(H-D6) | c4:106 |
+| `description` (건강) | 캐릭터 묘사 저장값(송출 정규화, 없으면 `''`, H-D6) — [`growth-personal-commands.md`](growth-personal-commands.md) §칭호·묘사 | c4:106 |
+| `title` (건강·정보) | 고른 칭호 원문(없으면 키 없음) — 그리기는 `displayTitle` | c4:51·262 |
 | `chaos`·`alignmentBand` | `PCHAOS`, `alignmentBand(alignment)`: `< −100` evil, `< 101` neutral, 그 밖 good | c4:251-256·266 |
 | `stats` | 다섯 칸 `effectiveStatFromFlags`(자기 강화 기술 가산 포함) | c4:278-281 |
 | `weight`·`itemCount` | `carryState(live, flags).weightCarried`, 착용 수 + `purchaseInvCount(inventory)`(200 상한) | c4:258-260·288 |
@@ -252,7 +253,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 - `computeConsider(o, t) = clamp(trunc(o/4) − trunc(t/4), −4, 4)`(creature.c:676-678). 자신은 0, 사람은 null.
 - `isMirrorName(crt, ply) = ply.startsWith(crt)`(c2:168 `strncmp`). 자신은 늘 거울이다.
 - 광채: 몬스터·자신은 PKNOWA이고 성향 ≠ 0이면 음수 red·양수 blue. 사람은 PKNOWA이고 `−100 ≤ 성향 < 101`이면 blue — 원본 안쪽 `< −100` 갈래에 도달하지 않는 쿼크를 보존한다(스펙 D7).
-- 몬스터 `description`은 인스턴스 값(`CreatureInstance.description`), 사람·자신은 빈 문자열(스펙 D4). `male`은 몬스터 MMALES, 사람·자신은 `gender === 1`.
+- 몬스터 `description`은 인스턴스 값(`CreatureInstance.description`), 사람·자신은 캐릭터 묘사 저장값(L-D4). `male`은 몬스터 MMALES, 사람·자신은 `gender === 1`.
 - 몬스터 `angry`는 `enemies`에 관찰자가 있음, `fighting`은 `enemies[0]`이 관찰자면 `{you}`, 이름이 해석되면 `{name}`, 아니면 null. 장비는 사람·자신만 `wornInSlotOrder`(몬스터는 포트에 착용 슬롯이 없어 빈 배열).
 
 ## 표시
@@ -303,7 +304,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 - **꼬리말**(c5:486-487): 행 뒤 빈 줄 하나와, 보이는 수가 1이 아니면 `총 {n}명의 사용자가 무한대전을 이용하고 있습니다.`, 1이면 `당신 혼자서 외로이 무한대전을 이용하고 있습니다.`. 빈 목록은 머리줄·구분선·빈 줄·꼬리말이다.
 - **사용자검색**(c5:527-536): 머리줄 `%-18s  %-4s [레벨] %-4s %-20s  %-10s`(사용자·성별·직업·칭호·종족), 구분선 `-`×76, 행 `{이름 %-18s}  {' 남'|' 여' %-4s} [ {레벨 %02d} ] {직업 %-4.4s} {칭호 %-20s}  {종족 %-10s}`. 나이 열은 없다(W4).
 
-원본 ANSI 색, 전쟁 중 패거리 줄(c5:489-491), 사용자 지정 칭호(`ply_titles`), 마지막 명령 열은 재현하지 않는다.
+원본 ANSI 색, 전쟁 중 패거리 줄(c5:489-491), 마지막 명령 열은 재현하지 않는다. 사용자 지정 칭호(`ply_titles`)는 선택 키 `title`로 싣고 상세 목록만 35바이트에서 자른다([`growth-personal-commands.md`](growth-personal-commands.md) §칭호·묘사).
 
 ### 문구 — 건강·정보 (`describeStatusSheet`)
 
@@ -320,7 +321,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 
 효과 라벨은 원문(c4:355-368) 순서·문구이고 `은둔감지`·`주문감지`는 카탈로그 이름과 다르다.
 
-원본과의 차이: 페이지 넘김 프롬프트(c4:305)·중단 경로와 접속시간 줄(c4:270-276)이 없다(H-D4·H-D5). 임무 줄은 늘 0 갈래, 무기 숙련은 늘 0%, 묘사는 빈 문자열(`당신은 서 있습니다.`), 칭호는 늘 직업·레벨 칭호다. 최면은 전투상태라 재접속하면 꺼진다.
+원본과의 차이: 페이지 넘김 프롬프트(c4:305)·중단 경로와 접속시간 줄(c4:270-276)이 없다(H-D4·H-D5). 임무 줄은 늘 0 갈래, 무기 숙련은 늘 0%, 묘사와 고른 칭호는 저장값을 싣는다([`growth-personal-commands.md`](growth-personal-commands.md) §칭호·묘사). 최면은 전투상태라 재접속하면 꺼진다.
 
 ### 이벤트 로그 (`EventLog`)
 
@@ -364,7 +365,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 | L-D1 `(xN)` 묶음 | 방 패널과 봐 방 결과 모두 몬스터를 개체마다 한 줄로 둔다 | 방 패널은 개체마다 `공격` 버튼과 `instanceId`를 단다. 같은 방이 두 모양으로 보이지 않게 한다 |
 | L-D2 방 목록 문구 | 방 목록은 이름, 원본 묘사는 `봐 <몬스터>` | 묘사 문장은 버튼 행 라벨로 길다([`world-view.md`](world-view.md)) |
 | L-D3 지도 두루마리 | 일반 아이템 묘사로 처리(`special` 4 게시판은 게시판 목록으로 간다, [`bulletin-boards.md`](bulletin-boards.md)) | 지도 파일은 이식되지 않았다 |
-| L-D4 사람 묘사·결혼 | 사람 `description`은 빈 문자열, PMARRI 문구 없음 | 포트 캐릭터에 묘사·결혼 상태가 없다 |
+| L-D4 사람 묘사·결혼 | 사람·자신 `description`은 캐릭터 묘사 저장값, PMARRI 문구 없음 | 묘사는 #346이 이식했다([`growth-personal-commands.md`](growth-personal-commands.md) §칭호·묘사). 결혼 상태는 없다 |
 | L-D5 몬스터 묘사 | `CreatureInstance.description` 선택 필드, 팩토리가 늘 채운다 | 인라인 리터럴 픽스처가 많다(`keys`·`carry` 선례) |
 | L-D6 프로토콜 | 봐 계약 추가로 `PROTOCOL_VERSION`을 38로 올린다(#296이 먼저 37을 써서 병합 때 한 번 더 올렸다). 병렬 토픽과 겹치면 나중에 병합하는 쪽이 한 번 더 올린다 | 명령·이벤트 variant가 늘어난다(상위 D4) |
 | L-D7 사람 정렬 쿼크 | 사람 광채·부상 조건을 원본 그대로 | 오라클 이식 원칙 |
@@ -386,7 +387,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 | H-D3 주문 목록 | 서버가 EUC-KR 바이트 순으로 정렬한 이름 배열 | 정렬이 원본 판정(`qsort strcmp`)이고 주문 카탈로그는 protocol 배럴 밖이다 |
 | H-D4 페이지 넘김 | 결과 1건을 로그 한 행으로, 프롬프트 줄과 `.` 중단 경로 없음 | 웹 로그는 스크롤된다. 엔터 대기 상태를 만들지 않는다 |
 | H-D5 스키마에 없는 값 | 캐릭터 스키마 불변. 무기 숙련은 전투와 같은 0, 접속시간 줄은 그리지 않고 임무 줄은 0 갈래 고정 | 출처가 없는 값을 지어내지 않는다(W4 선례). 체계가 생기면 필드·번호를 더한다 |
-| H-D6 묘사 | 건강 결과에 `description`을 두고 `''`를 싣는다 | 묘사 영속 필드·명령(#346)이 번호 없이 서버만 바꾼다. 봐 L-D4와 같은 상태다 |
+| H-D6 묘사 | 건강 결과의 `description`에 캐릭터 묘사 저장값을 싣는다 | #346이 서버만 바꿔 채웠다([`growth-personal-commands.md`](growth-personal-commands.md) §칭호·묘사). 봐 L-D4와 같다 |
 | H-D7 최면 출처 | `InfoHandlerDeps.combatRegistry`(시전 deps 같은 인스턴스)의 `charmedUntil` | 플레이어 매혹은 합성 flags가 아니라 전투상태에 있다. 만료 규칙은 `isPlayerCharmRefused`와 같다 |
 | H-D8 값 출처·목표치 식 | 최대치·방어력·무게·개수·능력치·주술 숙련은 기존 모듈을 재사용하고 새 식은 `neededExpForDisplay`(`<`)·`alignmentBand`·`healthExpGauge`뿐 | 상태 패널·전투와 같은 수가 나와야 한다. 원본 health·info와 수련의 비교가 달라 함수를 따로 둔다 |
 | H-D9 실명 원문 위치 | `info/statusSheet.ts`의 `HEALTH_MESSAGES` | `info/messages.ts`는 병행 토픽 충돌 지점이다(L-P6) |

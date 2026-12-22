@@ -154,6 +154,7 @@ import { describeBuffCast, describeBuffObserved, describeBuffReceived } from './
 import { describeChatEvent } from './describeChatEvent'
 import { describeAccountEvent } from './describeAccountEvent'
 import { describeClassChangeEvent } from './describeClassChangeEvent'
+import { describeTitleDescriptionEvent } from './describeTitleDescriptionEvent'
 import { describeAliasEvent } from './describeAliasEvent'
 import { describeBankEvent } from './describeBankEvent'
 import { describeDoorEvent } from './describeDoorEvent'
@@ -247,6 +248,8 @@ export function describeEvent(
   }
   const classChangeText = describeClassChangeEvent(event)
   if (classChangeText !== undefined) return classChangeText
+  const titleDescriptionText = describeTitleDescriptionEvent(event)
+  if (titleDescriptionText !== undefined) return titleDescriptionText
   const combatEventText = describeCombatEvent(event, selfCharacterId)
   if (combatEventText !== undefined) return combatEventText
   const itemUseText = describeItemUseEvent(event)

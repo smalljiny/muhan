@@ -26,6 +26,7 @@ import type { LiveCharacter } from '../../world/liveCharacterRegistry.js'
 import type { InfoHandlerDeps } from '../infoDeps.js'
 import type { HandlerResult } from './itemHandlerCommon.js'
 import { ruleRejected } from './itemUseCommon.js'
+import { emittedDescription, titleField } from '../../character/titleDescription.js'
 
 /**
  * 정보 명령 건강(health, command4.c:30-108)·정보(info, command4.c:234-384) — status-health-info-commands 스펙 §3.3.
@@ -88,7 +89,7 @@ function gatherSheetSources(
   }
 }
 
-/** 모은 값으로 건강 결과를 만든다(순수). 묘사는 영속 필드가 생길 때까지 빈 문자열이다(D5·D6). */
+/** 모은 값으로 건강 결과를 만든다(순수). 묘사는 저장값을 송출 정규화해 싣는다(title-description-commands). */
 export function buildHealthResult(sources: StatusSheetSources): HealthResult {
   const { character, flags } = sources
   const gauge = healthExpGauge(character.class, character.level, character.experience)
@@ -108,7 +109,8 @@ export function buildHealthResult(sources: StatusSheetSources): HealthResult {
     expLabel: gauge.label,
     expValue: gauge.value,
     gold: character.gold,
-    description: '',
+    description: emittedDescription(character),
+    ...titleField(character),
   }
 }
 
@@ -151,6 +153,7 @@ export function buildInfoSheetResult(sources: InfoSheetSources): InfoSheetResult
     realmProficiency: [realm(1), realm(2), realm(3), realm(4)],
     spells: knownSpellNames(character.spells),
     effects: activeEffectsFromFlags(flags),
+    ...titleField(character),
   }
 }
 

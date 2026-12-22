@@ -128,6 +128,9 @@ const COMBAT_LOG_TYPES: Readonly<Record<ServerEvent['type'], boolean>> = {
   // 직업전환 확인 질문·결과 — 비전투 성장 문구다(progress:trained 선례).
   'progress:classChangeComposing': false,
   'progress:classChanged': false,
+  // 칭호·묘사 결과 — 비전투 개인 설정 문구다(character:options 선례).
+  'character:title': false,
+  'character:described': false,
   'item:gotGold': false,
   'item:observed': false,
   'item:got': false,
