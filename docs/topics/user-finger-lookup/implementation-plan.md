@@ -265,36 +265,37 @@ develop 병합이 필요하면 Story 경계(작업 트리 깨끗)에서만 `git 
   Refs #206
   ```
 
-### [ ] Story 3: 사용자정보 원본 판정·조회 흐름과 서버 등록
+### [x] Story 3: 사용자정보 원본 판정·조회 흐름과 서버 등록
 
 - **Type**: tdd
 - **Goal**: 순수 판정(`fingerRules`), 조회 흐름(`fingerService`), 핸들러·deps·레인을 만들고 라이브 월드 묶음 → 라우터 → 부팅 조립까지 연결해 `finger:lookup`이 원본 판정 순서·문구대로 응답한다(G1, §3.4·§3.5, D1·D3·D5·D7~D11·D16).
 - **Tasks**:
-  - [ ] T3.1 — Implement judgeFingerOnline, judgeFingerOffline, resolveLastSeenAt
+  - [x] T3.1 — Implement judgeFingerOnline, judgeFingerOffline, resolveLastSeenAt
     - 새 `packages/server/src/finger/fingerRules.ts`(< 90줄): 스펙 §3.4 그대로. `SUB_DM`·`DM`은 `combat/constants.ts`. `resolveLastSeenAt` 하한 상수 `1_765_000_000`(D5)을 이름 붙은 상수로 둔다.
     - 새 테스트 `finger/fingerRules.test.ts`: T3~T5·T7~T12 행(원본 줄 번호를 이름에), 전수 대조 — 원본 C 조건식을 그대로 옮긴 오라클과 관찰자 class 0~12 × 대상 class 0~12 × `dmInvisible`(없음·false·true) 507조합(online), 169조합(offline) 비교. `resolveLastSeenAt` 경계: `lastSeenAtMs` 0·있음, 없고 `lastSeenTick` 1_764_999_999·1_765_000_000·그 이상, 둘 다 없음 → `null`.
-  - [ ] T3.2 — Implement lookupFinger service following spec section 3.5 step 2
+  - [x] T3.2 — Implement lookupFinger service following spec section 3.5 step 2
     - 새 `packages/server/src/finger/fingerService.ts`(< 110줄): 관찰자 라이브 재확인(없으면 송신 0) → `findWhoTarget(liveRegistry.list(), name, e => e.character.name)` → 못 찾으면 `store.findProfileByName` → `null`이면 `noSuchUser` → 찾았는데 `_id`가 레지스트리에 있으면 접속 갈래(D10) → 접속: `forbidden`/`disguise`(`mail: null`, 편지 조회 없음)/`show` → 비접속: `forbidden`/`show` → 편지 줄 `latestMailAt` → `sendToCharacter`로 `finger:result`. 거부는 `error{rule_rejected, 원문}` + 명령 `id` 반향.
     - 결과의 `name`·`race`·`class`는 접속 갈래는 라이브 캐릭터, 비접속 갈래는 프로필에서 읽는다.
-  - [ ] T3.3 — Create finger handler with dedicated lane and assembleFingerDeps
+  - [x] T3.3 — Create finger handler with dedicated lane and assembleFingerDeps
     - 새 `ws/handlers/finger.ts`(< 80줄, `ws/handlers/memo.ts` 구조): 동기 — 라이브 없음 `error{internal, FINGER_TEXT.internal}`, `name === ''` → `error{rule_rejected, FINGER_TEXT.needName}`(레인 미사용), 그 밖 레인 투입 후 `undefined`, 포화 → `error{rule_rejected, FINGER_TEXT.busy}`. 저장소 오류 → `logger.error({ err, characterId, type })`(조회 이름 미포함) + `error{internal, FINGER_TEXT.internal}`.
     - 새 `ws/fingerDeps.ts`(< 50줄): `assembleFingerDeps(castDeps, store)` — `store`가 없으면 `undefined`, 있으면 `createBankLane` 새 인스턴스(진행 1 + 대기 4)와 `liveRegistry`·`sendToCharacter`·`logger`를 시전 deps 참조 그대로.
     - 새 테스트 `ws/handlers/finger.test.ts`(400줄 넘으면 `finger.lane.test.ts`로 나눈다): 스펙 §3.10 T1~T16 표(T1 저장소 호출 0, T7 편지 조회 0, T15 `kim`→`Kim` online, T16 비접속 조회 대기 중 대상 레지스트리 등록 → online 판정), 레인 포화(진행 1 + 대기 4 뒤 6번째 `busy`), 레인 차례에 관찰자 라이브 없음 → 송신 0, 저장소 reject → `error{internal}` + 로그 컨텍스트에 조회 이름 없음, 거부 `id` 반향, 결과 이벤트에 `correlationId` 없음.
-  - [ ] T3.4 — Wire fingerStore through bundle, wiring, registry deps, router, boot
+  - [x] T3.4 — Wire fingerStore through bundle, wiring, registry deps, router, boot
     - `liveWorldWiringBundle.ts` `memoStore?`(101) 뒤 JSDoc + `readonly fingerStore?: FingerStore`. `liveWorldWiring.ts` 154 뒤 패스스루 필드, 546 뒤 `fingerStore: bundle.fingerStore`. `commandRegistryDeps.ts` import + Pick `'fingerStore'` + `finger: assembleFingerDeps(wiring.castDeps, wiring.fingerStore)`(117 뒤). `router.ts` import + 선택 묶음 `finger?: FingerHandlerDeps` + `if (deps?.finger !== undefined) registry.set('finger:lookup', createFingerHandler(deps.finger))`(memo·statUpgrade 등록 뒤). `index.ts` import + `fingerStore: createFingerStore(characters, mails)`(199 뒤).
     - `mongoSocketHarness.testutil.ts`: `buildMongoSocketApp` 마지막 인자 `finger?: { readonly store: FingerStore }`와 묶음 spread 1줄(memo 선례).
     - 새 테스트 `ws/router.finger.test.ts`(`router.memo.test.ts` 선례): 묶음에 `fingerStore`가 없으면 `finger`가 `undefined`이고 `finger:lookup` 미등록, 있으면 참조 그대로 등록.
-  - [ ] T3.5 — Add real socket and Mongo integration test for finger lookup
+  - [x] T3.5 — Add real socket and Mongo integration test for finger lookup
     - 새 `ws/fingerLiveWorld.integration.test.ts`(`memoLiveWorld.integration.test.ts` 하네스): ① A·B 접속 → A `finger:lookup{name: B}` → `presence.online`, `mail.none` ② B가 `session:quit`로 종료(link-dead 유예가 아닌 레지스트리 해제 — D10) → 하네스 저장 flush 대기 → A 조회 → `offline`, `lastSeenAt`이 종료 직전·직후 `Date.now()` 사이 ③ A가 B에게 편지를 보낸 뒤 조회 → `arrived.at` = 저장된 편지 `sentAt.getTime()` ④ `lastSeenAtMs` 없이 `lastSeenTick: 1_765_000_123`만 있는 문서 직접 삽입 → `lastSeenAt` = `1_765_000_123_000` ⑤ `finger` 인자 없는 조립 → `error{unknown_type}`.
 - **Completion Criteria**:
-  - [ ] `pnpm type-check`, `pnpm lint`, `pnpm test` 모두 exit 0
-  - [ ] 전수 대조 테스트가 507개·169개 조합을 실제로 돈다(테스트 안에서 조합 수를 `expect(count).toBe(507)`·`toBe(169)`로 단언)
-  - [ ] `grep -nE "registry\.set\('finger:lookup'" packages/server/src/ws/router.ts` 한 줄, `grep -nE 'createFingerStore\(characters, mails\)' packages/server/src/index.ts` 한 줄
-  - [ ] D4 보존 검증: P-G 넷째 줄(`saveNow|peekPending`) 출력 0, exit 1
-  - [ ] D14 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/handlers/infoCommand.ts packages/server/src/ws/handlers/infoWhoCommand.ts` exit 0
-  - [ ] 조회 이름 로그 금지 검증: P-G Story 3 추가 검사 출력 0, exit 1
-  - [ ] P-A: 이 Story가 바꾼 기존 파일 삭제 0(`liveWorldWiring.ts`는 Story 1의 1을 넘지 않음)
-  - [ ] P-L·P-F·P-T(이 Story에서 기존 테스트 파일 변경 없음)·P-X 통과
+  - [x] `pnpm type-check`, `pnpm lint`, `pnpm test` 모두 exit 0
+  - [x] 전수 대조 테스트가 507개·169개 조합을 실제로 돈다(테스트 안에서 조합 수를 `expect(count).toBe(507)`·`toBe(169)`로 단언)
+  - [x] `grep -nE "registry\.set\('finger:lookup'" packages/server/src/ws/router.ts` 한 줄, `grep -nE 'createFingerStore\(characters, mails\)' packages/server/src/index.ts` 한 줄
+  - [x] D4 보존 검증: P-G 넷째 줄(`saveNow|peekPending`) 출력 0, exit 1
+  - [x] D14 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/handlers/infoCommand.ts packages/server/src/ws/handlers/infoWhoCommand.ts` exit 0
+  - [x] 조회 이름 로그 금지 검증: P-G Story 3 추가 검사 출력 0, exit 1
+  - [x] P-A: 이 Story가 바꾼 기존 파일 삭제 0(`liveWorldWiring.ts`는 Story 1의 1을 넘지 않음)
+  - [x] P-L·P-F·P-T(이 Story에서 기존 테스트 파일 변경 없음)·P-X 통과
+- **Done**: 6b6885d29549c2776b827835e0a7e9167b79a3c8
 - **Commit**: `feat(server): 사용자정보 명령의 원본 판정과 조회 흐름을 연결한다`
   ```
   접속 중이면 라이브 레지스트리, 아니면 캐릭터 저장소에서 대상을 찾아

@@ -164,6 +164,7 @@ import { describeForgeEvent } from './describeForgeEvent'
 import { describeRenameRememberEvent } from './describeRenameRememberEvent'
 import { describeMemoEvent } from './describeMemoEvent'
 import { describeStatUpgradeEvent } from './describeStatUpgradeEvent'
+import { describeFingerEvent } from './describeFingerEvent'
 import { describeInfoEvent } from './describeInfoEvent'
 import { describeItemEvent } from './describeItemEvent'
 import { describeGiveEvent } from './describeGiveEvent'
@@ -271,6 +272,8 @@ export function describeEvent(
   if (memoText !== undefined) return memoText
   const statUpgradeText = describeStatUpgradeEvent(event)
   if (statUpgradeText !== undefined) return statUpgradeText
+  const fingerText = describeFingerEvent(event)
+  if (fingerText !== undefined) return fingerText
   const doorText = describeDoorEvent(event)
   if (doorText !== undefined) return doorText
   const shopText = describeShopEvent(event)
