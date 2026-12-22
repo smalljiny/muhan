@@ -228,12 +228,12 @@ Story 경계마다 `git fetch origin` 뒤 `git log --oneline HEAD..origin/develo
   Refs #409
   ```
 
-### [ ] Story 3: 겹친 이름 점검 명령
+### [x] Story 3: 겹친 이름 점검 명령
 
 - **Type**: tdd
 - **Goal**: `ops:names check`로 기존 겹침을 DB에 쓰지 않고 보여 준다(G5, 스펙 §3.5, D5).
 - **Tasks**:
-  - [ ] T3.1 — Write failing tests for the overlap query and the CLI
+  - [x] T3.1 — Write failing tests for the overlap query and the CLI
     - 새 `packages/server/src/ops/nameCheckCli.test.ts`(실 Mongo). 겹친 캐릭터는 원시로 넣는다.
     - 겹침 없음이면 `겹치는 이름이 없습니다.`와 종료 코드 0이다.
     - 겹침 있음이면 묶음이 접은 이름 순서로 나오고 끝줄이 `겹치는 이름 <n>묶음, 캐릭터 <m>명`이며 종료 코드 0이다. 삭제된 캐릭터에는 삭제 표시가 있고, `status`가 없는 옛 문서는 삭제가 아니다. 겹치지 않은 이름과 계정 id는 나오지 않는다.
@@ -241,21 +241,22 @@ Story 경계마다 `git fetch origin` 뒤 `git log --oneline HEAD..origin/develo
     - 줄바꿈이 든 이름은 `\n`으로 드러나고 출력 줄이 늘지 않는다.
     - 인자 없음, 모르는 하위 명령, 남는 인자는 사용법과 종료 코드 1이고 조회하지 않는다. DB 오류는 종료 코드 2이고 접속 문자열을 가린다.
     - 실행 전후의 문서 전체와 인덱스 목록이 같다. 인덱스를 만들지 않은 컬렉션에서도 본다.
-  - [ ] T3.2 — Add the read-only overlap query and CLI body
+  - [x] T3.2 — Add the read-only overlap query and CLI body
     - `characterRepository.ts`의 `listNameOverlaps()`: `_id`·`name`·`status`만 읽어 `foldAscii`로 묶고 위 순서로 정렬한다. 비교는 `<`·`>`로 하고 `localeCompare`를 쓰지 않는다.
     - 새 `packages/server/src/ops/nameCheckCli.ts`: `familyCli.ts`처럼 의존과 출력을 주입받고 종료 코드를 돌려준다.
-  - [ ] T3.3 — Wire the entry point, script, and coverage exclusion
+  - [x] T3.3 — Wire the entry point, script, and coverage exclusion
     - 새 `packages/server/src/ops/nameCheckMain.ts`: `familyMain.ts`와 같은 구성에서 `init()`만 뺀다.
     - `packages/server/package.json`에 `ops:names`, `vitest.config.ts` 커버리지 제외에 한 줄. `knip.json`은 `src/ops/*Main.ts`를 이미 진입점으로 보므로 고치지 않는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ops/nameCheckCli.test.ts` exit 0이고 건너뛴 테스트가 없다
-  - [ ] 묶음 안 순서(`name` 코드 유닛 오름차순, 같으면 `_id` 오름차순) 테스트가 위 실행에 들어 있고, `grep -nF 'localeCompare(' packages/server/src/ops/nameCheckCli.ts packages/server/src/repo/characterRepository.ts` 출력 0줄, exit 1
-  - [ ] 인덱스를 만들지 않는다: `grep -nE '^[^/*]*\.(init|createIndex)\(' packages/server/src/ops/nameCheckMain.ts packages/server/src/ops/nameCheckCli.ts` 출력 0줄, exit 1
-  - [ ] 빌드 산출물 실행: `pnpm build` 뒤 `env -i PATH="$PATH" node packages/server/dist/ops/nameCheckMain.js check`가 exit 2이고 stderr에 `MONGODB_URI`가 있다
-  - [ ] `grep -c '"ops:names"' packages/server/package.json`과 `grep -c 'src/ops/nameCheckMain.ts' packages/server/vitest.config.ts`가 각각 1
-  - [ ] `pnpm knip | grep -E 'nameCheck|foldAscii|CharacterNameTaken|DuplicateCharacterName'` 출력 0줄, exit 1. 나오면 쓰지 않는 export를 지운다
-  - [ ] P-L·P-F·P-T(이 Story에서 고치는 기존 테스트 없음) 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ops/nameCheckCli.test.ts` exit 0이고 건너뛴 테스트가 없다
+  - [x] 묶음 안 순서(`name` 코드 유닛 오름차순, 같으면 `_id` 오름차순) 테스트가 위 실행에 들어 있고, `grep -nF 'localeCompare(' packages/server/src/ops/nameCheckCli.ts packages/server/src/repo/characterRepository.ts` 출력 0줄, exit 1
+  - [x] 인덱스를 만들지 않는다: `grep -nE '^[^/*]*\.(init|createIndex)\(' packages/server/src/ops/nameCheckMain.ts packages/server/src/ops/nameCheckCli.ts` 출력 0줄, exit 1
+  - [x] 빌드 산출물 실행: `pnpm build` 뒤 `env -i PATH="$PATH" node packages/server/dist/ops/nameCheckMain.js check`가 exit 2이고 stderr에 `MONGODB_URI`가 있다
+  - [x] `grep -c '"ops:names"' packages/server/package.json`과 `grep -c 'src/ops/nameCheckMain.ts' packages/server/vitest.config.ts`가 각각 1
+  - [x] `pnpm knip | grep -E 'nameCheck|foldAscii|CharacterNameTaken|DuplicateCharacterName'` 출력 0줄, exit 1. 나오면 쓰지 않는 export를 지운다
+  - [x] P-L·P-F·P-T(이 Story에서 고치는 기존 테스트 없음) 통과
+- **Done**: 8ce851b8c89dcd926a5f28ee3b977c2bc292388b
 - **Commit**: `feat(server): 대소문자만 다른 기존 이름을 찾는 명령을 더한다`
   ```
   ops:names check가 영문 대소문자만 다른 캐릭터를 묶어 이름, id, 삭제 여부를

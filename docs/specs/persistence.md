@@ -28,7 +28,7 @@
 | 필드 | 타입 | 비고 |
 |------|------|------|
 | `_id` | `string().min(1)` | 합성 ID |
-| `name` | `string().min(1).max(CHARACTER_NAME_MAX)` | unique 인덱스 대상. 상한 40(`CHARACTER_NAME_MAX`, `schema/character.ts`, schema 배럴로 노출)은 생성 이름 검증(`sessionFsm` `createNameSchema`)과 같은 값이고, 와이어 `chat:said.speakerName` 상한(`protocol/payloads.ts`의 같은 이름 상수)과의 일치는 `events.chat.test.ts` 교차 테스트가 강제한다(#237). 상한을 넘는 기존 문서는 읽기에서 거부된다. 이름 금지 문자 refine(`containsForbiddenNameChars`)은 영속 스키마에 걸지 않는다(#296 — `protocol/`·`schema/` 상호 import 금지 관례, 저장 데이터 점검 전에 읽기 거부를 늘리지 않음). 새 이름은 생성 경로(`createNameSchema`)가 막는다. 운영 배포 전에 기존 캐릭터 이름을 이름 금지 문자 규칙으로 다시 점검해야 한다(후속 후보) |
+| `name` | `string().min(1).max(CHARACTER_NAME_MAX)` | unique 인덱스 대상. 새 캐릭터는 영문 대소문자만 달라도 겹친 것으로 본다(저장 전용 `nameKey`, 아래 「캐릭터 이름의 유일성」). 상한 40(`CHARACTER_NAME_MAX`, `schema/character.ts`, schema 배럴로 노출)은 생성 이름 검증(`sessionFsm` `createNameSchema`)과 같은 값이고, 와이어 `chat:said.speakerName` 상한(`protocol/payloads.ts`의 같은 이름 상수)과의 일치는 `events.chat.test.ts` 교차 테스트가 강제한다(#237). 상한을 넘는 기존 문서는 읽기에서 거부된다. 이름 금지 문자 refine(`containsForbiddenNameChars`)은 영속 스키마에 걸지 않는다(#296 — `protocol/`·`schema/` 상호 import 금지 관례, 저장 데이터 점검 전에 읽기 거부를 늘리지 않음). 새 이름은 생성 경로(`createNameSchema`)가 막는다. 운영 배포 전에 기존 캐릭터 이름을 이름 금지 문자 규칙으로 다시 점검해야 한다(후속 후보) |
 | `class` | `int()` | |
 | `race` | `int()` | |
 | `stats` | `tuple([int, int, int, int, int])` | 능력치 5종 고정 튜플(오라클 순서 유지) |
@@ -169,7 +169,7 @@
   - **부분 갱신 계약(`updateById`)** — 대상 문서가 v1일 수도 v2일 수도 있어 **두 버전이 같은 의미·같은 제약으로 공유하는 필드만** 받는다: `owner`·`slot`·`equipped`·`type`·`value`·`shotscur`. 패치는 v1·v2 각각의 `pick(...).partial()` strict 스키마를 **둘 다** 통과해야 한다(값 범위의 교집합 — 예: `value`는 0 이상). 그래야 v1 문서는 갱신 뒤에도 v1으로, v2 문서는 v2로 읽힌다. `schemaVersion`·`contains`·이름·스탯 같은 v2 전용 필드나 v1 범위 밖 값(`value -1` 등)은 ZodError로 거부하고 아무것도 쓰지 않는다(두 strict 스키마 어디서도 읽히지 않는 문서가 생기는 것을 막는다). 은행 owner 재지정 같은 기존 사용은 그대로 동작하고, v2 전용 변경은 완전한 문서 `upsert`로만 한다.
   - **`upsert(doc)`**(신규) — 완전한 v2 문서를 `replaceOne({_id}, doc, {upsert: true})`로 쓴다. 쓰기 전에 v2 검증을 하므로 실패하면 아무것도 쓰지 않는다. v1 문서도 v2로 교체된다. objects 저장 라우트의 문서 스냅샷 경로다.
   - **`deleteIfExists(id)`**(신규) — 문서가 없어도 성공하는 멱등 삭제다. objects 저장 라우트의 툼스톤 경로이며, 줍고 flush 전에 소비한 아이템처럼 영속된 적 없는 문서의 삭제도 오류 없이 끝나야 하기 때문이다. **`deleteById`는 `IRepository` 계약대로 유지**한다(0건이면 `DocumentNotFoundError`). 인터페이스 계약을 바꾸지 않고 멱등 삭제가 필요한 저장 라우트만 새 메서드를 쓴다.
-- **`CharacterRepository`**(`characterRepository.ts`) — `IRepository<Character>` 구현. 생성자가 `Db`와 `ObjectRepository`(인벤토리 하이드레이션용)를 함께 주입받는다. `init()`은 `{name:1}` unique 인덱스를 만든다(원작의 FS 초성 샤딩을 대체). `hydrateInventory(characterId)`는 `objects.findByOwner({type:'character', id: characterId})`로 인벤토리 뷰를 파생한다. `insertIfAbsent(doc)`는 `characterSchema.parse` 뒤 `updateOne({_id}, {$setOnInsert: _id를 뺀 나머지}, {upsert: true})`로 없을 때만 삽입하고 새로 넣었으면 `true`를 돌려준다. 같은 `_id` 문서가 있으면 아무 필드도 바꾸지 않고, 다른 `_id`가 같은 `name`을 가지면 E11000을 그대로 전파한다(dev 시드의 멱등 삽입, [transport-shell.md](transport-shell.md) §G4). `updateById`의 부분 검증 스키마는 **자기 모듈이 아니라 `characterSchemas.ts`**에서 가져온다(아래).
+- **`CharacterRepository`**(`characterRepository.ts`) — `IRepository<Character>` 구현. 생성자가 `Db`와 `ObjectRepository`(인벤토리 하이드레이션용)를 함께 주입받는다. `init()`은 `{name:1}` unique 인덱스를 만들고(원작의 FS 초성 샤딩을 대체), 이름 유일성에 쓰는 인덱스 둘을 더 만든다(아래 「캐릭터 이름의 유일성」). `hydrateInventory(characterId)`는 `objects.findByOwner({type:'character', id: characterId})`로 인벤토리 뷰를 파생한다. `insertIfAbsent(doc)`는 `characterSchema.parse` 뒤 `updateOne({_id}, {$setOnInsert: _id를 뺀 나머지와 nameKey}, {upsert: true})`로 없을 때만 삽입하고 새로 넣었으면 `true`를 돌려준다. 같은 `_id` 문서가 있으면 아무 필드도 바꾸지 않고, 다른 `_id`가 같은 `name`이나 같은 `nameKey`를 가지면 E11000을 그대로 전파한다(dev 시드의 멱등 삽입, [transport-shell.md](transport-shell.md) §G4). `updateById`의 부분 검증 스키마는 **자기 모듈이 아니라 `characterSchemas.ts`**에서 가져온다(아래).
 - **`characterSchemas.ts`** — `characterPatchSchema`의 단일 출처이며, 의존이 0인 모듈이다. 이 스키마는 `characterSchema`에서 `status.removeDefault()`한 뒤 `.partial()`한 것이다.
   - 소비자가 둘이라 저장소 구현 모듈에서 분리했다. 영속 경로(`CharacterRepository.updateById`)와 재접속 hydrate의 pending overlay가 **같은 인스턴스**로 검증해야 한다([save-policy.md](save-policy.md) §미영속 스냅샷 조회). 그런데 후자는 `world/` 계층에 있다.
   - 저장소 구현에 두면 `world/`가 `repo/` 구현에 런타임 의존하게 된다. 그러면 이것이 이 서버에서 유일한 계층 역전 엣지가 된다(`world/`·`ws/`는 저장소를 구조적 타입으로만 받는다). 이 모듈은 `repo/types.ts`와 같은 지위다.
@@ -186,6 +186,35 @@
 - **`WorldRepository`**(`worldRepository.ts`) — `IRepository<T>`를 **구현하지 않는다**. roomState에는 `_id`가 없고 `roomId`(숫자)가 자연키라 문자열 `_id` 계약과 맞지 않기 때문이다. 저장 문서 타입은 `RoomStateDoc = RoomState & { _id: number }`다. 메서드는 세 개다: `findByRoomId(roomId)`, `upsert(state)`(`updateOne({_id: roomId}, {$set}, {upsert:true})`), `deleteByRoomId(roomId)`(0건 매칭 시 `DocumentNotFoundError`). `WorldRepository`에는 자체 `init()`이 없다(자연키라 unique 인덱스가 필요 없음). 그래서 `index.ts` 부팅 연결에도 포함되지 않는다.
 
 인덱스 수명주기는 각 repository가 자기 컬렉션의 `init()`으로 관리한다(`createIndex`는 멱등).
+
+### 캐릭터 이름의 유일성 (`characterRepository.ts`)
+
+새 캐릭터의 이름은 삭제된 캐릭터를 포함한 모든 캐릭터와 ASCII 대소문자를 접어 비교해도 유일하다. 원본은 한글 이름만 받고 이름을 정규화해 저장하므로 이런 겹침이 없다(`command1.c:81-87`). 포트는 영문 이름을 허용하고 입력한 대소문자를 그대로 저장한다.
+
+`insert`와 `insertIfAbsent`는 문서에 저장 전용 필드 `nameKey = foldAscii(name)`를 함께 넣는다. 이 필드가 생기기 전에 만든 문서(아래 "기존 문서")에는 키가 없고, 채워 넣지도 않는다.
+
+| 인덱스 | 옵션 | 역할 |
+|---|---|---|
+| `{name:1}` | unique | 완전히 같은 이름을 막는다. 기존 문서와 새 문서 모두에 걸린다 |
+| `{nameKey:1}` | unique, `partialFilterExpression: {nameKey: {$exists: true}}` | 새 문서끼리 접은 이름의 유일성을 지킨다. 기존 문서는 인덱스에 들지 않으므로 이미 겹친 이름이 있어도 만들어진다 |
+| `{name:1}`(이름 `name_ci`) | `collation: {locale:'en', strength:2}`, unique 아님 | 기존 문서를 대소문자 구분 없이 찾는다 |
+
+- **`insert(doc)`**: 접은 이름이 같은 기존 문서가 있으면 `DuplicateCharacterNameError`를 던지고, 없으면 `nameKey`를 넣어 삽입한다. `name`이나 `nameKey` 인덱스의 중복 키 오류도 같은 오류로 바꾼다. `_id` 중복과 다른 오류는 그대로 던진다. 콜레이션은 전각 문자처럼 ASCII 밖의 차이도 접으므로 조회 결과를 `foldAscii`로 다시 비교한다.
+- **동시 생성**: 새 이름끼리는 `nameKey` 인덱스가 하나만 통과시킨다. 기존 문서는 새로 생기지 않으므로 조회와 삽입 사이에 결과가 바뀌지 않는다. 옛 빌드가 같은 DB에 동시에 쓰지 않는다는 전제가 있다.
+- **`insertIfAbsent(doc)`**: 키만 기록하고 기존 문서는 조회하지 않는다. 개발 시드 전용이고 시드 이름에는 영문이 없다.
+- **`isNameTaken(name)`**: 접은 이름이 같은 문서가 있는지 돌려준다. 미리 알리는 용도이고 최종 판정은 `insert`가 한다.
+- **`listNameOverlaps()`**: 접은 이름이 같은 캐릭터 묶음을 돌려준다. 읽기만 한다. `ops:names check`([`account-character.md`](account-character.md))가 쓴다.
+- **읽기**: `nameKey`는 `characterSchema`에 없다. `parseCharacterDoc`이 strict parse 전에 빼므로 라이브 객체와 저장 스냅샷에 나타나지 않는다. `updateById`는 `$set`이라 문서의 키를 지우지 않고, 삭제해도 키가 남아 이름이 계속 막힌다. `schemaVersion`은 올리지 않았다.
+
+콜레이션 unique 인덱스 하나로 막지 않은 까닭은 둘이다. 기존 겹침이 하나라도 있으면 인덱스를 만들지 못해 서버가 뜨지 않고, ASCII 밖의 차이까지 접어 문제가 없는 이름도 막는다.
+
+**되돌리기**: `nameKey`를 모르는 옛 빌드는 strict 스키마 때문에 이 필드가 있는 문서를 거부한다. 옛 빌드로 내리기 전에 서버를 멈추고 아래를 실행한다.
+
+```js
+db.characters.updateMany({ nameKey: { $exists: true } }, { $unset: { nameKey: '' } })
+```
+
+실행하지 않으면 새 빌드에서 캐릭터를 만든 계정이 캐릭터 목록을 읽지 못한다. 인덱스는 남겨도 된다. 다시 올릴 때 할 일은 없다. 키가 없는 문서는 기존 문서로 다뤄진다.
 
 ### 부팅 월드 로드 (`packages/server/src/world/worldGraph.ts`)
 
