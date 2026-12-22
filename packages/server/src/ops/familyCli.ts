@@ -232,7 +232,13 @@ async function createFamily(
   }
   const bossId = await requireBossId(bossName, family.id, deps)
 
-  const overwrite = previous === null ? [] : ['해체된 패거리를 덮어씁니다']
+  const overwrite =
+    previous === null
+      ? []
+      : [
+          '해체된 패거리를 덮어씁니다',
+          '접속 중인 옛 소속원은 다음 접속이나 패거리 명령 때까지 새 패거리 소속으로 보인다',
+        ]
   if (!yes) return preview(deps, [familyLine(family), ...overwrite], '만듭니다')
 
   // 해체와 겹쳐 뒤늦게 들어온 행이 새 패거리 소속이 되지 않게 남은 행부터 지운다.
@@ -259,6 +265,8 @@ async function changeBoss(
   // 소속 행을 먼저 넣는다 — 넣지 못하면 두목을 바꾸지 않는다.
   await enrollBoss(bossId, bossName, family.id, now, deps)
   await deps.repo.setBoss(family.id, bossName, now)
+  // 그 사이 게임 안 탈퇴·추방·허가 되돌리기가 행을 바꿨을 수 있어 한 번 더 넣는다.
+  await enrollBoss(bossId, bossName, family.id, now, deps)
   printLines(deps.out, [change, '바꿨습니다'])
   return EXIT_OK
 }

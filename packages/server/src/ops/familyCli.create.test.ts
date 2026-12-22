@@ -132,6 +132,7 @@ describe('runFamilyCli 창설·두목 지정 (integration)', () => {
         out: [
           '1. 낭인 — 두목 가람, 보조금 3만 냥',
           '해체된 패거리를 덮어씁니다',
+          '접속 중인 옛 소속원은 다음 접속이나 패거리 명령 때까지 새 패거리 소속으로 보인다',
           '미리 보기 — --yes를 붙이면 만듭니다',
         ],
         err: [],
@@ -230,6 +231,20 @@ describe('runFamilyCli 창설·두목 지정 (integration)', () => {
 
       expect((await cli.run(['boss', '1', '나래', '--yes'], raced)).code).toBe(1)
       expect(await cli.repo.getFamily(1)).toEqual(makeFamily())
+    })
+
+    it('두목을 바꾸는 사이 새 두목의 소속 행이 지워졌으면 다시 넣는다', async () => {
+      const raced = new FamilyRepository(cli.db)
+      await cli.repo.putFamily(makeFamily())
+      await cli.repo.upsertBossMembership('c-narae', 1, SINCE)
+      vi.spyOn(raced, 'setBoss').mockImplementationOnce(async (...args) => {
+        await cli.repo.removeMember('c-narae', 1)
+        return cli.repo.setBoss(...args)
+      })
+
+      expect((await cli.run(['boss', '1', '나래', '--yes'], raced)).code).toBe(0)
+      expect((await cli.repo.getFamily(1))?.bossName).toBe('나래')
+      expect((await cli.repo.findMembership('c-narae'))?.status).toBe('member')
     })
   })
 })
