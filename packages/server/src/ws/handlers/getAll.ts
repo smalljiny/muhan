@@ -1,4 +1,11 @@
-import type { ClientCommand, ItemInstance, OwnedObject, RoomNode, ServerEvent } from 'shared'
+import type {
+  Character,
+  ClientCommand,
+  ItemInstance,
+  OwnedObject,
+  RoomNode,
+  ServerEvent,
+} from 'shared'
 import type { LiveCharacter, LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
 import type { MarkObjectDirty } from '../../save/markObjectDirty.js'
@@ -6,6 +13,8 @@ import { planGetAll, type GetAllOutcome } from '../../items/all.js'
 import { carryState } from '../../items/carryState.js'
 import { MONEY } from '../../items/taxonomy.js'
 import { toOwnedObject } from '../../items/toOwnedObject.js'
+import { isQuestCompleted } from '../../quest/quests.js'
+import type { RefreshCombatStateDeps } from '../refreshCombatState.js'
 import { makeErrorEvent } from '../serverEvent.js'
 import { safeLogError } from '../isolate.js'
 import { getRejectMessage } from './getMessages.js'
@@ -16,6 +25,12 @@ import {
   settleAllGold,
   type HandlerResult,
 } from './itemHandlerCommon.js'
+import {
+  commitQuestCompletion,
+  prepareQuestCompletion,
+  questCompletedEvents,
+  type PreparedQuestCompletion,
+} from './questCommit.js'
 
 /**
  * `모두` 줍기 — `item:get{all:true, target?}`(오라클 `get_all_rom`, command2.c:909-1030, 스펙 §3.2·§3.3 `모두`).
@@ -37,6 +52,11 @@ import {
  * 본인 반환: `item:gotAll{items(바닥 순서, 금화 이름 포함), gold(새 소지금|null)}` → `inventory:added`×N(삽입 순서,
  * 그 시점 `index`) → (금화) `character:stats` → `world:room` → (무게·개수 실패가 있었으면) `error{rule_rejected,
  * "가지고 있는것이 너무 무거워…"}`.
+ *
+ * ## 임무 물건이 섞인 회차
+ * 변환까지 성공해 실제로 줍는 항목의 번호만 완료로 기록한다. 금화를 더한 문서에 완료를 얹어 한 문서로 만들고 3의
+ * 등록·마킹을 공용 단계(`questCommit.ts`, 캐릭터는 꼬리 이동 1회)로 한다. 본인 반환은 완료마다 `quest:completed`가 맨
+ * 앞에 오고, `character:stats`는 금화 유무와 관계없이 한 번이다.
  */
 
 /** 오라클 문구(command2.c:1003·1015). */
@@ -47,12 +67,14 @@ const HEAVY_MESSAGE = '가지고 있는것이 너무 무거워 더이상 가질 
  * `모두` 줍기가 쓰는 deps — `GetHandlerDeps`의 부분집합을 구조적으로 적는다. get.ts를 import하면(타입이라도)
  * get.ts ↔ getAll.ts 순환이 생긴다.
  */
-export type GetAllDeps = ItemObserverDeps & {
-  readonly liveRegistry: Pick<LiveCharacterRegistry, 'register'>
-  readonly markCharacterDirty: MarkCharacterDirty
-  readonly markObjectDirty: MarkObjectDirty
-  readonly newObjectId: () => string
-}
+export type GetAllDeps = ItemObserverDeps &
+  RefreshCombatStateDeps & {
+    readonly liveRegistry: Pick<LiveCharacterRegistry, 'register'>
+    readonly markCharacterDirty: MarkCharacterDirty
+    readonly markCharacterDirtyRelocating: MarkCharacterDirty
+    readonly markObjectDirty: MarkObjectDirty
+    readonly newObjectId: () => string
+  }
 
 type GetCommand = Extract<ClientCommand, { type: 'item:get' }>
 type TakenOutcome = Extract<GetAllOutcome, { kind: 'taken' }>
@@ -94,6 +116,18 @@ function preparePicked(
   })
 }
 
+/** 실제로 줍는 임무 물건의 완료를 준비한다. 임무 물건이 없는 회차면 undefined다. 상태를 바꾸지 않는다. */
+function prepareQuests(
+  deps: GetAllDeps,
+  character: Character,
+  picked: readonly Picked[],
+  now: number,
+): PreparedQuestCompletion | undefined {
+  const questnums = picked.flatMap(({ item }) => (item.questnum > 0 ? [item.questnum] : []))
+  if (questnums.length === 0) return undefined
+  return prepareQuestCompletion(deps, character, questnums, now)
+}
+
 /** 상태 변경·마킹·통지 — 준비가 끝난 `picked`(1개 이상)로만 부른다. */
 function commitGetAll(
   deps: GetAllDeps,
@@ -106,15 +140,25 @@ function commitGetAll(
   const docs = picked.flatMap((entry) => (entry.doc === undefined ? [] : [entry.doc]))
   const hasMoney = picked.some((entry) => entry.doc === undefined)
   // 상태를 바꾸기 전에 응답 스탯을 만든다 — 파생이 던져도 방·레지스트리가 바뀌지 않게 한다(pickUpMoney 선례).
-  const { character, gold, stats } = settleAllGold(live, hasMoney ? outcome.gold : undefined, now)
+  const settled = settleAllGold(live, hasMoney ? outcome.gold : undefined, now)
+  const quest = prepareQuests(deps, settled.character, picked, now)
+  const { character } = quest ?? settled
   const { inventory, added } = insertAllWithEvents(live.inventory, docs)
 
   // 상태 변경은 여기서부터다. 방 바닥은 한 번 훑어 제자리에서 줄인다(라이브 가변 carve-out, 헤더 참조).
   const taken = new Set<ItemInstance>(picked.map((entry) => entry.item))
   retainInPlace(room.items, (item) => !taken.has(item))
-  deps.liveRegistry.register({ ...live, character, inventory })
-  for (const doc of docs) deps.markObjectDirty(doc)
-  if (hasMoney) deps.markCharacterDirty(character._id, character)
+  if (quest !== undefined) {
+    commitQuestCompletion(
+      deps,
+      { live, character, inventory, addedDocs: docs, deletedIds: [] },
+      now,
+    )
+  } else {
+    deps.liveRegistry.register({ ...live, character, inventory })
+    for (const doc of docs) deps.markObjectDirty(doc)
+    if (hasMoney) deps.markCharacterDirty(character._id, character)
+  }
 
   const itemNames = picked.map((entry) => entry.item.name)
   sendItemObservers(
@@ -125,9 +169,10 @@ function commitGetAll(
     { roomView: true },
   )
   return [
-    { type: 'item:gotAll', items: itemNames, gold },
+    ...(quest === undefined ? [] : questCompletedEvents('getAll', quest.experiences)),
+    { type: 'item:gotAll', items: itemNames, gold: settled.gold },
     ...added,
-    ...stats,
+    ...(quest === undefined ? settled.stats : [quest.stats]),
     roomViewFor(deps, room, character._id),
   ]
 }
@@ -150,6 +195,7 @@ export function handleGetAll(
     gold: live.character.gold,
     carrier: carryState(live, flags),
     filter: command.target,
+    isQuestDone: (questnum) => isQuestCompleted(live.character, questnum),
   })
   if (outcome.kind !== 'taken') {
     return makeErrorEvent('rule_rejected', rejectMessage(outcome), command.id)

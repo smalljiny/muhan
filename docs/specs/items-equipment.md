@@ -156,7 +156,7 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 
 ### 줍기 (`items/get.ts`, `ws/handlers/get.ts`, #196·#222)
 
-`item:get{target?, ordinal?, instanceId?, all?, id?}`(`target`·`instanceId`·`all` 중 정확히 하나의 형태)가 방 바닥의 금화(MONEY, type 10, #196)와 일반 아이템(#222)을 줍는다. 이 절은 단건 줍기이고 `all`(`모두`·`모든X`, #224)은 §`모두`가 다룬다. 판정은 순수 게이트 `resolveGet`이 하고(상태를 바꾸지 않는다), 핸들러가 결과를 보고 상태 변경·전송을 한다. 오라클 `get`(`command2.c:694-816`)의 1개 줍기 분기를 따른다. 결과는 거부 8종(`stone`·`guarded`·`blind`·`not-found`·`not-takeable`·`not-yet`·`overflow`·`too-heavy`)과 성공 2종(`money{item}`·`object{item}`)이다.
+`item:get{target?, ordinal?, instanceId?, all?, id?}`(`target`·`instanceId`·`all` 중 정확히 하나의 형태)가 방 바닥의 금화(MONEY, type 10, #196)와 일반 아이템(#222)을 줍는다. 이 절은 단건 줍기이고 `all`(`모두`·`모든X`, #224)은 §`모두`가 다룬다. 판정은 순수 게이트 `resolveGet`이 하고(상태를 바꾸지 않는다), 핸들러가 결과를 보고 상태 변경·전송을 한다. 오라클 `get`(`command2.c:694-816`)의 1개 줍기 분기를 따른다. 결과는 거부 9종(`stone`·`guarded`·`blind`·`not-found`·`not-takeable`·`not-yet`·`overflow`·`too-heavy`·`quest-done`)과 성공 2종(`money{item}`·`object{item}`)이다.
 
 **게이트 표** — 앞 게이트가 이긴다. 모든 게이트는 상태 변경 전에 판정한다. 거부는 핸들러가 상태 변경·영속 마킹·성공 이벤트 없이 `error{code: rule_rejected, message, correlationId: id}`로 답한다.
 
@@ -172,9 +172,10 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 | 6b | MONEY 통과 | `money{item}` | 성공(#196 그대로, 무게·개수 미적용) |
 | 7 | 비-MONEY: `type > 14`(게시판 엔트리 등, 저장 스키마 범위 밖) | `not-yet` (포트 전용, #222 D10) | 아직 주울 수 없는 물건입니다. |
 | 8 | 비-MONEY: `canCarry(carrier, toWeightNode(item), 'get')`가 false | `too-heavy` | 당신은 더이상 가질 수 없습니다. |
-| 9 | 비-MONEY: `questnum > 0` | `not-yet` (포트 전용, #222 D5) | 아직 주울 수 없는 물건입니다. |
+| 9 | 비-MONEY: `questnum > 0`이고 이미 완료한 임무(778-787) | `quest-done` ([`quests.md`](quests.md)) | 당신은 그것을 주울수 없습니다. 이미 당신은 임무를 완수하였습니다.. |
 | 10 | 통과 | `object{item}` | 성공 |
 
+- MONEY도 `questnum > 0`이고 이미 완료한 임무면 6a행보다 먼저 `quest-done`으로 거부한다([`quests.md`](quests.md) D7).
 - 6a·6b행(MONEY 분기)은 무게 게이트 앞에서 갈린다 — #196의 "MONEY 무게·개수 미적용"을 유지하기 위해서다(#222 D7). 7~10행은 비-MONEY 분기이고 금액(value)을 보지 않는다.
 - 8행 무게·개수는 오라클 `command2.c:772-776`을 따른다. `canCarry`는 개수 150과 무게 `maxWeight`(`20 + 유효 힘×10`, 바바리안은 `((level+3)/4)×10` 추가) 상한을 둘 다 strict `>`로 판정하고, 줍는 아이템의 OWTLES 내용물은 `weightOf`가 뺀다. 소지 상태 `carryState(live, flags)`는 줍기 **전** 값이라 오라클 그대로 151번째까지 들어간다. 유효 힘은 활성 기공집결의 +3을 포함한다(`buildStatContext`가 flags의 PPOWER 비트로 합성, [class-skills.md](class-skills.md)).
   - `weightCarried` = 미착용 비-OWTLES 아이템의 `weightOf` 합 + 착용 아이템 전부의 `weightOf` 합(`weight_ply`: 착용품은 OWTLES여도 센다).
@@ -187,12 +188,12 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 - **id 지목 경로** — `GetInput.selector`는 이름(`{kind:'name', query, ordinal?}`)과 개체 id(`{kind:'instance', instanceId}`) 중 하나다. 판정 순서는 ① 돌 → ② 경비 → ③ 실명 → ④ 대상 해석이고, 4행의 대상 해석만 갈린다(이름은 `resolveRoomItem`, id는 `resolveRoomItemById`의 완전 일치). 5행 이후 판정은 두 경로가 같다. 1~3행이 대상 해석 앞이므로 경비·실명 상태에서는 방에 없는 id도 `guarded`·`blind`로 거부된다. id 경로의 돌 판정은 사용자가 친 서수가 없어 서수 1 기준이다. 스키마가 막는 지목 조합이 핸들러에 오면 라우터와 같은 문구의 `bad_payload`로 끊는다.
 - 관찰자 flags는 핸들러가 `composeCharacterFlags`로 1회 합성해 돌·대상 해석·실명 판정에 같은 스냅샷을 쓴다.
 
-**금화 성공 경로(#196)** — (1) `pickupMoney`로 `gold`를 가산하고(D14), (2) `room.items`에서 그 인스턴스를 참조 동일성으로 제거하고, (3) 새 `character`로 라이브 레지스트리에 재등록하고, (4) `markCharacterDirty`를 1회 부른다. 가산을 먼저 해서 던지더라도 방 아이템이 사라지지 않게 한다. 이어서 같은 방 다른 점유자에게 `item:observed` → `world:room`(단 줍는 사람이 투명(PINVIS)이면 은둔감지(PDINVI)가 없는 점유자에게 `item:observed`는 보내지 않고 `world:room`만 보낸다, #259), 본인에게 `item:gotGold` → `character:stats` → `world:room`을 보낸다(계약은 [transport-protocol.md](transport-protocol.md)). 금화 드롭이 이제 템플릿 0의 속성을 싣지만 줍기 판정·가산·이벤트는 그대로다.
+**금화 성공 경로(#196)** — (1) `pickupMoney`로 `gold`를 가산하고(D14), (2) `room.items`에서 그 인스턴스를 참조 동일성으로 제거하고, (3) 새 `character`로 라이브 레지스트리에 재등록하고, (4) `markCharacterDirty`를 1회 부른다. 가산을 먼저 해서 던지더라도 방 아이템이 사라지지 않게 한다. 이어서 같은 방 다른 점유자에게 `item:observed` → `world:room`(단 줍는 사람이 투명(PINVIS)이면 은둔감지(PDINVI)가 없는 점유자에게 `item:observed`는 보내지 않고 `world:room`만 보낸다, #259), 본인에게 `item:gotGold` → `character:stats` → `world:room`을 보낸다(계약은 [transport-protocol.md](transport-protocol.md)). 금화 드롭이 이제 템플릿 0의 속성을 싣지만 줍기 판정·가산·이벤트는 그대로다. 임무 금화면 [`quests.md`](quests.md) §확정 단계를 따르고 `character:stats` 앞에 `quest:completed`가 온다.
 
 **일반 아이템 성공 경로(#222)** — 실패할 수 있는 준비를 모두 끝낸 뒤에만 상태를 바꾼다.
 1. 새 `_id`(Mongo ObjectId 16진 문자열)를 만들고 `toOwnedObject`로 소유 문서(v2)를 만든 뒤 `objectSchema`로 검증한다. 최상위 게이트를 통과해도 내용물이 저장 스키마 밖(`type > 14` 등)이면 변환이 실패한다 — 이때는 로그를 남기고 `error{internal}`로 끝내며 방·인벤·마킹·전송은 그대로다.
-2. `room.items`에서 참조로 제거 → 라이브 인벤의 순서 위치에 삽입(`insertByInventoryOrder`, 새 배열과 삽입 위치 `index`) → `markObjectDirty(doc)` 1회. 이 세 단계는 던지지 않는다. 캐릭터 문서는 바뀌지 않아 `markCharacterDirty`는 부르지 않는다.
-3. 관찰자에게 `item:observed` → `world:room`(`sendToRoom`, 본인 제외. 줍는 사람이 투명(PINVIS)이면 은둔감지(PDINVI)가 없는 관찰자에게 `item:observed`는 생략한다, #259), 본인에게 핸들러 반환 `[item:got, inventory:added, world:room]`. `inventory:added.index`는 2단계 `insertByInventoryOrder`가 돌려준 삽입 위치다(핸들러 안에서는 방 위치와 구분해 `insertedAt`으로 받는다).
+2. `room.items`에서 참조로 제거 → 라이브 인벤의 순서 위치에 삽입(`insertByInventoryOrder`, 새 배열과 삽입 위치 `index`) → `markObjectDirty(doc)` 1회. 이 세 단계는 던지지 않는다. 캐릭터 문서는 바뀌지 않아 `markCharacterDirty`는 부르지 않는다. 임무 아이템이면 완료를 함께 확정하면서 캐릭터도 꼬리 이동으로 마킹한다([`quests.md`](quests.md) §확정 단계).
+3. 관찰자에게 `item:observed` → `world:room`(`sendToRoom`, 본인 제외. 줍는 사람이 투명(PINVIS)이면 은둔감지(PDINVI)가 없는 관찰자에게 `item:observed`는 생략한다, #259), 본인에게 핸들러 반환 `[item:got, inventory:added, world:room]`(임무 아이템이면 `world:room` 앞에 `quest:completed`, `character:stats`). `inventory:added.index`는 2단계 `insertByInventoryOrder`가 돌려준 삽입 위치다(핸들러 안에서는 방 위치와 구분해 `insertedAt`으로 받는다).
 
 **소유 문서 변환과 인벤 순서(`toOwnedObject`·`insertByInventoryOrder`)** — 변환은 오라클 `get` 성공 처리 순서대로 최상위 플래그를 바꾼다: (1) OTEMPP면 OPERM2·OTEMPP 해제, (2) OPERMT면 OPERM2 설정·OPERMT 해제(`get_perm_obj`의 플래그 부분), (3) OHIDDN 해제. 결과 문서는 `owner = {type:'character', id}`, `slot: null`, `equipped: false`, `objnum` 없음, `schemaVersion: 2`이고 속성은 필드를 하나씩 골라 복사한다(`instanceId` 같은 런타임 필드가 새지 않는다). `contains`는 재귀 변환하되 **내용물의 플래그는 바꾸지 않는다**(오라클은 최상위에만 적용). 라이브 인벤과 진입 정렬은 모두 `compareInventoryOrder`(이름 `compareEucKr` → `adjustment` → `_id` UTF-8 바이트)이고, 줍기는 끝에 붙이지 않고 그 순서 위치에 삽입한다. 그래서 오라클 `add_obj_crt` 이름 정렬과 같은 서수가 되고 재접속 전후로 순서·서수가 같다(남는 차이는 [name-matching.md](name-matching.md) §서수 기준 순서). "획득 순서"는 보장하지 않는다.
 
@@ -203,7 +204,7 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 
 **알려진 차이 (known-divergence)** — 아래 `#196` 표지는 금화 줍기 토픽의 결정 번호이고 `#222` 표지는 일반 아이템 줍기 토픽의 결정 번호다.
 - **#222 D4 인벤 순서** — 오라클의 이름·adjustment 정렬 삽입(`add_obj_crt`, `player.c:857-899`)을 따르고, (이름, adjustment)가 같으면 `_id` 바이트 순으로 결정적으로 놓는다.
-- **#222 D5 퀘스트 아이템** — `questnum > 0`이면 `not-yet`으로 거부한다(9행). 캐릭터에 퀘스트 비트(`quests`)와 `quest_exp` 표가 없어, 퀘스트 시스템 없이 줍게 하면 완수 판정("이미 당신은 임무를 완수하였습니다.")·경험치 지급을 빠뜨린다.
+- **#222 D5 퀘스트 아이템 (#396으로 대체됨)** — 지금은 처음 주우면 완료를 기록하고 보상을 주며, 이미 완료한 임무면 `quest-done`으로 거부한다. 기준은 [`quests.md`](quests.md)이다. 대체되기 전 결정은 이렇다: `questnum > 0`이면 `not-yet`으로 거부한다(9행). 캐릭터에 퀘스트 비트(`quests`)와 `quest_exp` 표가 없어, 퀘스트 시스템 없이 줍게 하면 완수 판정("이미 당신은 임무를 완수하였습니다.")·경험치 지급을 빠뜨린다.
 - **#222 D6 영구 아이템 재생성** — `get_perm_obj`의 플래그 전이만 하고 방 슬롯 재생성 시각은 다루지 않는다. 방 바닥은 비영속이라 재부팅하면 `rooms.json`의 영구 아이템이 다시 나타난다(오라클의 주기적 재생성에 가깝다).
 - **#222 D8 소지품 묶음** — 서버가 묶음을 만들지 않고 클라이언트가 이웃한 같은 이름을 묶는다. adjustment가 와이어에 없어 이름이 같고 adjustment가 다른 아이템도 묶인다(adjustment는 PDMAGI 관찰자 전용 정보).
 - **#222 D14 소지품 OINVIS** — 스냅샷과 소지품 표시는 OINVIS를 거르지 않는다. 오라클 `inventory`는 PDINVI가 없으면 OINVIS를 숨긴다(`command2.c:1209-1239`). 스냅샷은 상태 동기화라 관찰자 플래그로 거르면 PDINVI가 바뀔 때마다 재전송이 필요하다(대상 17개).
@@ -213,7 +214,7 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 - **#196 D7 OPERMT·OTEMPP** — 금화는 사라지므로 플래그 해제가 관측 불가다. 일반 아이템은 소유 문서 변환에서 전이한다. 영구 아이템 재생성은 위 #222 D6이다.
 - **PHIDDN 해제(#247)** — 줍기는 인자 검증 뒤·대상 해석 전에 `releaseStealth`로 줍는 사람의 은신을 푼다(`command2.c:712`). 대상 판정이 거부돼도 풀리고, 지목이 없어 `bad_payload`로 끊기면 풀지 않는다. OHIDDN(아이템)은 소유 문서 변환에서 해제한다.
 - **#196 D9 방 바닥 비영속** — 방 바닥을 저장하지 않는다(`roomStateSchema`에 items 없음). 처치 드롭은 재부팅 시 사라진다. 주운 일반 아이템은 소유 문서로 저장된다.
-- **#196 D13 연결되는 MONEY 경로** — (1) 방 바닥 MONEY(`rooms.json` `items`), (2) 라이브 몬스터 인벤 드롭, (3) 몬스터 `gold`에서 만드는 금화 드롭 세 경로로 한정한다. 내장 몬스터의 초기 소지품은 이제 라이브 인스턴스로 바뀌어(#225) 처치하면 (2) 경로로 떨어진다. 몬스터 소지품의 줍기 결과는 새 규칙 없이 기존 판정을 따른다 — 일반 아이템은 소유 문서가 되고(최상위 `flags`만 `pickupTransition`을 거치며 `adjustment`·`pdice`·`value`·OENCHA와 중첩 내용물은 유지), MONEY(내장 최상위 6개, `carry` 46슬롯)는 금화에 더해지고, 퀘스트 아이템(내장 1개, `carry` 34슬롯)은 `not-yet`으로 거부돼 바닥에 남는다.
+- **#196 D13 연결되는 MONEY 경로** — (1) 방 바닥 MONEY(`rooms.json` `items`), (2) 라이브 몬스터 인벤 드롭, (3) 몬스터 `gold`에서 만드는 금화 드롭 세 경로로 한정한다. 내장 몬스터의 초기 소지품은 이제 라이브 인스턴스로 바뀌어(#225) 처치하면 (2) 경로로 떨어진다. 몬스터 소지품의 줍기 결과는 새 규칙 없이 기존 판정을 따른다 — 일반 아이템은 소유 문서가 되고(최상위 `flags`만 `pickupTransition`을 거치며 `adjustment`·`pdice`·`value`·OENCHA와 중첩 내용물은 유지), MONEY(내장 최상위 6개, `carry` 46슬롯)는 금화에 더해지고, 임무 아이템(`carry` 34슬롯)은 떨어지면 처음에는 완료와 함께 줍고 이미 완료했으면 바닥에 남는다. 내장 1개(계석치무)는 교역 몬스터라 떨어지지 않는다([`quests.md`](quests.md)).
 - **#224 단일 넣기 컨테이너 중첩(D5)** — 원본은 문구만 내고 넣는 return 누락 버그이고, 포트는 `모두` 경로처럼 거부한다. 거부(8행)가 OCNDES 소멸(9행)보다 앞이라 OCONTN 아이템은 OCNDES 컨테이너에도 들어가지 못한다(원본은 소멸시킨다).
 - **#224 OCNDES 소멸 알림(D10)** — 원본 `모두` 넣기는 소멸을 `full++`로 세어 "더이상 물건을 넣을 수 없습니다."를 내고, 전부 소멸이면 "…아무것도 갖고 있지 않습니다."를 낸다. 포트는 소멸을 실패로 세지 않고 결과 이벤트 `item:put.destroyed`로 알린다. 단일 넣기의 관찰 문구도 원본(1419 "…에 넣습니다")과 달리 관찰 페이로드에 소멸 여부가 없어 일반 넣기 관찰 문구를 쓴다.
 - **#224 `모두` 넣기 전부 실패 문구** — 원본 `drop_all_obj`는 넣은 물건이 하나도 없으면(`last_obj == NULL`) `full > 0`이어도 "당신은 그것 안에 넣을 물건을 아무것도 갖고 있지 않습니다."를 내고 바로 끝낸다(`command2.c:1657-1661`이 1664-1665의 "%I안에 더이상 물건을 넣을 수 없습니다."보다 앞). 포트는 넣거나 없앤 것이 없을 때 OCONTN·용량 실패가 하나라도 있으면 `all-failed`("`<컨테이너 이름>`안에 더이상 물건을 넣을 수 없습니다.")를 내고, 실패가 없을 때만 `empty`를 낸다(`allContainer.ts` `planPutAll`).
@@ -221,7 +222,7 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 - **#224 금화 무게·개수** — 원본 `모두` 줍기·`모두` 꺼내기·단일 꺼내기는 MONEY에도 무게·150개를 본다(954·1084·866). 포트는 #196 D5대로 금화에 무게·개수를 보지 않는다. 금화 overflow(#196 D12)는 단일이면 거부하고 `모두`면 안내 없이 건너뛴다.
 - **#224 버린 아이템의 방 위치** — 원본처럼 `room.items`의 (이름, adjustment) 순서 자리에 넣는다(`insertFloorItem`).
 - **#224 바닥 영속** — 원본은 OPERMT 컨테이너에서 꺼내거나(881·1138 `모두`) 넣은 뒤(1432 단일은 RBANK 방 한정·1676 `모두`) 방을 저장한다(`resave_rom`). 포트는 방 바닥이 비영속이라(#196 D9) 저장하지 않는다.
-- **#224 퀘스트 아이템** — 포트는 퀘스트 아이템을 주울 수 없어(#222 D5) 소지품에 생기지 않지만 시드·관리자 경로로 생길 수 있어 버리기·넣기 게이트는 그대로 둔다.
+- **#224 임무 아이템** — 줍기·교환·대화로 얻은 임무 아이템([`quests.md`](quests.md))이 소지품에 있으므로 버리기·넣기 게이트가 막는다.
 - **#224 `모든X` 대상 제외** — 원본은 순회 중인 항목에만 자격 검사(`모두` 줍기 936-938, `모두` 꺼내기 1067-1069, `모두` 넣기 1606-1607)를 걸고 `find_obj`가 돌려준 다음 매치 아이템에는 보지 않는다. 그래서 장면물·줍기 불가·숨은 아이템(줍기·꺼내기)이나 컨테이너 자신(넣기, OCONTN 실패로 세어진다)을 고를 수 있다. 포트는 제외를 먼저 하고 이름으로 거르므로 제외 아이템은 이름 필터로도 고르지 않는다.
 - **#224 `모두` 개수 누적** — 원본은 시작 때 `count_inv`로 한 번 세고 성공마다 `cnt++`만 한다(923·970 등). 포트는 컨테이너를 줍거나 꺼내면 `1 + shotscur`를 더해 150개 경계에서 원본보다 엄격하다(단일 줍기의 소지 개수 규칙과 맞춘다). 변환 실패(스키마 밖 내용물) 항목도 판정 누적에는 들어가 있어 뒤 항목이 무게·개수 실패로 건너뛰어질 수 있다(상태 변경 전에 준비를 끝내 원자성은 지킨다).
 - **#224 `모두` 꺼내기 무게 게이트** — 원본 `get_all_obj`의 무게 게이트는 컨테이너 위치와 무관하고(1084) 이미 소지 무게에 든 컨테이너 내용물을 다시 더해 본다. 포트도 그대로 따르므로 위치별로 판정하는 단일 꺼내기(866-870)와 다르다.
@@ -230,7 +231,7 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 - **#224 `모두` 버리기 전체 거부** — 사전 검사(`check_event_obj`)는 DM 예외가 없고 가시성·이름 필터와 무관하다. 보이지 않는 OINVIS 소지품이나 필터에 걸리지 않는 아이템 때문에도 전체가 거부될 수 있다(오라클 그대로).
 - **#224 방 바닥 아이템 개수 상한 없음 (parity)** — 버리기·`모두` 버리기·`냥` 버리기는 방 바닥 아이템 수를 보지 않는다. 오라클 `drop`도 `add_obj_rom`(1335·`모두` 1544) 앞에 개수 검사가 없다. 한 사람이 반복해 버려 `room.items`를 키우는 속도는 인바운드 메시지 유량 게이트([ws-rate-limit.md](ws-rate-limit.md))만 제한한다. `냥` 버리기는 소지금이 남아 있는 한 바닥 금화 아이템을 새로 만든다.
 - **#224 관찰 통지의 OINVIS 아이템 이름 (parity)** — `item:observed.itemNames`는 OINVIS 아이템 이름도 그대로 싣는다(관찰자의 PDINVI를 보지 않는다). 오라클 방 문구는 `%1i`가 `obj_str`(`misc.c:193`)을 거치는데 `obj_str`은 OINVIS를 가리지 않는다. 행위자 투명(PINVIS)에 따른 관찰 생략(#259)은 이와 별개다.
-- **#224 단일 꺼내기의 내용물 자격 (parity)** — 단일 꺼내기는 내용물의 OSCENE·ONOTAK·OHIDDN·`questnum`을 보지 않고 OINVIS 가시성(PDINVI)만 본다. 오라클 `get` 2인자 분기(818-893)도 `find_obj`(`object.c:134-147`, OINVIS만 거른다)로 찾은 뒤 무게·개수만 보고 꺼낸다. 단일 줍기의 `not-takeable`·퀘스트 `not-yet`(#222 D5)과 `모두` 꺼내기의 대상 제외(1067-1069)는 꺼내기 단일 경로에 없다.
+- **#224 단일 꺼내기의 내용물 자격 (parity)** — 단일 꺼내기는 내용물의 OSCENE·ONOTAK·OHIDDN·`questnum`을 보지 않고 OINVIS 가시성(PDINVI)만 본다. 오라클 `get` 2인자 분기(818-893)도 `find_obj`(`object.c:134-147`, OINVIS만 거른다)로 찾은 뒤 무게·개수만 보고 꺼낸다. 단일 줍기의 `not-takeable`·임무 `quest-done`([`quests.md`](quests.md) D2)과 `모두` 꺼내기의 대상 제외(1067-1069)는 꺼내기 단일 경로에 없다.
 
 **소지품 조회·이벤트** — `inventory:list`는 PBLIND면 "당신은 눈이 멀어서 아무것도 볼 수가 없습니다!"로 거부하고, 아니면 `inventory:snapshot{reason:'list'}`로 답한다. 스냅샷은 착용품을 포함한 라이브 인벤 전체의 `{id, name, equipped, slot}` 투영이다. 진입 스냅샷(`reason:'entry'`)은 실명과 무관하게 이름을 그대로 싣고 이벤트 로그에는 쓰지 않는다(#222 D12). 클라이언트 `describeEvent`는 `reason:'list'`에서 **착용품을 먼저 거른 뒤** 이웃한 같은 이름을 "이름 N개"로 묶어 쉼표로 나열한다(`소지품: A, B 2개.`, 비었으면 `소지품: 없음.`). 계약은 [transport-protocol.md](transport-protocol.md)다.
 
@@ -300,7 +301,7 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 
 **`모두`** — `item:get{all}`·`item:drop{all}`·`item:put{all}`·`item:take{all}`. `all`과 함께 온 `target`은 `모든X`의 X(이름 필터)이고 단일 지목과 같은 접두 이름 규칙(`matchesTargetName`)으로 거른다. 대상을 먼저 고정한 뒤 순서대로 개별 판정하며, 앞 성공이 바꾼 소지 상태·소지금·컨테이너 `shotscur`로 매번 다시 본다. 개별 실패는 건너뛰고 계속한다. 성공분은 상태 변경 전에 변환을 모두 끝낸 뒤 한 번에 등록·마킹·통지하고, 결과 이벤트는 이름 목록 하나로 보낸다.
 
-- **`모두` 줍기 (`planGetAll`, `get_all_rom` 909-1030)** — 사전 게이트 `stone`·`guarded`·`blind`는 단일 줍기와 같은 문구이고(718-744, 돌 서수는 1) 걸리면 전체 거부다. 대상은 바닥 순서에서 OSCENE·ONOTAK·OHIDDN을 빼고 OINVIS는 PDINVI 관찰자만 남긴다(935-937). 개별 판정은 단일 줍기 6~10행(`judgeFloorItem`)이다. 일반 성공은 개수 +1(+OCONTN이면 `shotscur`)·무게 +`weightOf`(OWTLES면 0)를 누적하고, 금화는 소지금만 늘린다. 결과가 없으면 `empty`(여기에는 아무것도 없습니다.), 무게·개수 실패만 있으면 `all-failed`(가지고 있는것이 너무 무거워 더이상 가질 수가 없습니다.)다.
+- **`모두` 줍기 (`planGetAll`, `get_all_rom` 909-1030)** — 사전 게이트 `stone`·`guarded`·`blind`는 단일 줍기와 같은 문구이고(718-744, 돌 서수는 1) 걸리면 전체 거부다. 대상은 바닥 순서에서 OSCENE·ONOTAK·OHIDDN을 빼고 OINVIS는 PDINVI 관찰자만 남긴다(935-937). 개별 판정은 단일 줍기 6~10행(`judgeFloorItem`)이다. 일반 성공은 개수 +1(+OCONTN이면 `shotscur`)·무게 +`weightOf`(OWTLES면 0)를 누적하고, 금화는 소지금만 늘린다. 결과가 없으면 `empty`(여기에는 아무것도 없습니다.), 무게·개수 실패나 이미 완료한 임무만 있으면 `all-failed`(가지고 있는것이 너무 무거워 더이상 가질 수가 없습니다.)다. 같은 회차에서 앞서 고른 임무 번호도 완료한 것으로 본다([`quests.md`](quests.md) D8·D13).
 - **`모두` 버리기 (`planDropAll`, `drop_all_rom` 1492-1574)** — 먼저 `check_event_obj`(`object.c:13-36`)로 미착용 소지품과 내용물 한 단계에 OEVENT 또는 `questnum`이 하나라도 있으면 `event-locked`(임무 아이템이 있어 모두 버릴 수 없습니다., 1511)로 전체 거부한다. 가시성·이름 필터·class와 무관하고 DM 예외가 없다(D12). 대상은 미착용 소지품 순서에서 OINVIS(PDINVI 아님)를 빼고 이름 필터를 건 것이다(1517). class < DM이면 `questnum`·ONEWEV를 안내 없이 건너뛴다(1531-1532, 실제로는 ONEWEV만 걸린다). 대상이 없으면 `empty`(당신은 아무것도 가지고 있지 않습니다., 1561)다.
 - **`모두` 넣기 (`planPutAll`, `drop_all_obj` 1584-1683)** — 컨테이너 게이트는 단일 넣기 1·2행과 같다. 대상은 미착용 소지품 순서에서 컨테이너 자신과 OINVIS(PDINVI 아님)를 빼고 이름 필터를 건 것이다(1606-1607). 아래 행이 앞 행을 이긴다: `questnum > 0` && class < DM → 안내 없이 건너뜀(1621), ONEWEV → 계급과 무관하게 안내 없이 건너뜀(1622), OCONTN → `failed`(중첩 금지, 1623), 컨테이너가 OCNDES → `destroyed`(용량을 보지 않고 `shotscur`도 늘리지 않는다, 1627-1634), 누적 `shotscur >= shotsmax` → `failed`(1636-1639), 그 밖 → `put`(누적 +1, 1640). 넣거나 없앤 것이 없을 때 `failed`가 있으면 `all-failed`(`<컨테이너 이름>`안에 더이상 물건을 넣을 수 없습니다., 1665), 없으면 `empty`(당신은 그것 안에 넣을 물건을 아무것도 갖고 있지 않습니다., 1660)다.
 - **`모두` 꺼내기 (`planTakeAll`, `get_all_obj` 1040-1144)** — 컨테이너 게이트는 단일 꺼내기 1·2행과 같다. 대상은 내용물 순서에서 OSCENE·ONOTAK·OHIDDN을 빼고 OINVIS(PDINVI 아님)를 뺀 것이다(1067-1069). 금화는 가산이 안전한 정수 밖이면 안내 없이 건너뛰고 아니면 소지금만 늘린다(무게·개수를 보지 않는다). 일반 아이템은 `canCarry(…, 'get')` 실패면 건너뛰고 안내 대상으로 센다(1084-1087). 이 무게 게이트는 컨테이너 위치와 무관하다(1084) — 소지·착용 컨테이너 내용물은 이미 소지 무게에 들어 있는데 게이트가 그 무게를 다시 더해 보므로 같은 내용물에도 단일 꺼내기(위치별 판정)보다 엄격할 수 있다. 성공 누적은 개수 +1(+OCONTN이면 `shotscur`)이고 무게는 실제로 늘어나는 만큼만 더한다(방 바닥·OWTLES 소지 컨테이너면 +`weightOf`, 그 밖은 0). 꺼낸 것이 없으면 무게·개수 실패가 있을 때 `all-failed`(가지고 있는 물건이 너무 무거워 들 수가 없습니다., 1129), 없으면 `empty`(그 안에는 아무것도 없습니다., 1124)다.
@@ -309,7 +310,7 @@ v2 인스턴스는 자기기술이라 결합이 템플릿 인덱스를 조회하
 
 | 경로 | 안내하는 실패 | 문구 | 안내 없이 건너뜀 |
 |------|---------------|------|------------------|
-| `모두` 줍기 | 무게·150개 | 가지고 있는것이 너무 무거워 더이상 가질 수가 없습니다. | 포트 `not-yet`(퀘스트·type>14), 금화 overflow |
+| `모두` 줍기 | 무게·150개, 이미 완료한 임무([`quests.md`](quests.md) D8) | 가지고 있는것이 너무 무거워 더이상 가질 수가 없습니다. | 포트 `not-yet`(type>14), 금화 overflow |
 | `모두` 꺼내기 | 무게·150개 | 가지고 있는 물건이 너무 무거워 들 수가 없습니다. | 금화 overflow |
 | `모두` 버리기 | — | — | 퀘스트·ONEWEV(class < DM) |
 | `모두` 넣기 | OCONTN·용량 | `<컨테이너 이름>`안에 더이상 물건을 넣을 수 없습니다. | 퀘스트(class < DM)·ONEWEV, OCNDES 소멸(결과 이벤트 `destroyed`로만 알린다) |
@@ -341,7 +342,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 | 넣기(OCNDES 포함) | `inventory:removed` → `item:put{items, containerName, destroyed}` | `item:observed{put}` |
 | 꺼내기(일반) | `item:taken{gold:null}` → `inventory:added` | `item:observed{take}` |
 | 꺼내기(금화) | `item:taken{gold}` → `character:stats` | `item:observed{take}` |
-| `모두` 줍기 | `item:gotAll` → `inventory:added`×N → (금화) `character:stats` → `world:room` → (실패 안내) `error` | `item:observed{get, itemNames}` → `world:room` |
+| `모두` 줍기 | (임무 아이템마다) `quest:completed` → `item:gotAll` → `inventory:added`×N → (금화나 임무 아이템) `character:stats` 1회 → `world:room` → (실패 안내) `error` | `item:observed{get, itemNames}` → `world:room` |
 | `모두` 버리기 | `inventory:removed{ids}` → `item:dropped{all:true}` → `world:room`(제물 방이면 `character:stats`) | `item:observed{drop, itemNames}` → `world:room`(제물 방이면 `item:observed`만) |
 | `모두` 넣기 | `inventory:removed{ids}` → `item:put` → (실패 안내) `error` | 컨테이너에 실제로 들어간 이름이 있을 때만 `item:observed{put, itemNames}` |
 | `모두` 꺼내기 | `item:taken` → `inventory:added`×N → (금화) `character:stats` → (실패 안내) `error` | 꺼낸 일반 아이템 이름이 있을 때만 `item:observed{take, itemNames}` |

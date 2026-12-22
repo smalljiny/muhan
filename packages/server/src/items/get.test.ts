@@ -85,6 +85,7 @@ function baseInput(room: RoomNode, overrides: Partial<GetInput> = {}): GetInput 
     observerClass: 0,
     gold: 0,
     carrier: ROOMY_CARRIER,
+    isQuestDone: () => false,
     ...overrides,
   }
 }
@@ -325,10 +326,12 @@ describe('resolveGet — 6행 이후 비-MONEY 분기', () => {
     expect(resolveGet(baseInput(room))).toEqual({ kind: 'not-yet' })
   })
 
-  it('questnum 1 아이템은 not-yet(D5)', () => {
-    const room = makeRoom({ items: [makeCoin('i-quest', { type: 5, questnum: 1 })] })
+  it('questnum 1 아이템은 처음이면 object, 이미 완료했으면 quest-done', () => {
+    const quest = makeCoin('i-quest', { type: 5, questnum: 1 })
+    const room = makeRoom({ items: [quest] })
 
-    expect(resolveGet(baseInput(room))).toEqual({ kind: 'not-yet' })
+    expect(resolveGet(baseInput(room))).toEqual({ kind: 'object', item: quest })
+    expect(resolveGet(baseInput(room, { isQuestDone: () => true }))).toEqual({ kind: 'quest-done' })
   })
 })
 

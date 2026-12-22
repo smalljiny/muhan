@@ -126,7 +126,7 @@ MONEY 아이템(objnum 0 "동전", type 10)의 이동을 gold↔디스크립터 
 - **재고 소싱(D5)** — 방 상점은 오라클처럼 `rom_num+1` 창고 방의 라이브 바닥 물건을 쓴다(상점 명령 핸들러가 해석, [`shop-commands.md`](shop-commands.md)). buy는 해석된 `shopItem`을, purchase는 해석된 템플릿을 파라미터로 받는다. 몬스터 상점은 몬스터의 판매 목록 `carry`를 `merchantStock`이 아이템 템플릿 인덱스로 해석한다(해석 실패 칸은 매진, [`shop-commands.md`](shop-commands.md)).
 - **gold 상한 값 보류(Open Q#3)** — service-layer·min0-only. 수치 상한은 발명하지 않으며 `bankTransactionService` Open Q3와 함께 확정한다.
 - **라이브 command 라우팅** — 방 상점 명령 5종(품목·사·팔아·가치·수리)은 #203이, 몬스터 상점 구입·선택(`purchase`)은 #277이 연결했다([`shop-commands.md`](shop-commands.md)). `양도` 명령은 아직 연결하지 않았고 담당 이슈가 없다. 이 시스템은 순수 서비스·seam만 제공한다.
-- **교환(`trade`, Open Q#4)** — 이 문서의 범위가 아니다. [`item-trade.md`](item-trade.md)가 이식했고, 임무 보상 갈래만 남아 있다.
+- **교환(`trade`, Open Q#4)** — 이 문서의 범위가 아니다. [`item-trade.md`](item-trade.md)가 이식했고, 임무 보상 갈래는 [`quests.md`](quests.md)가 기준이다.
 
 ## 관련 문서
 

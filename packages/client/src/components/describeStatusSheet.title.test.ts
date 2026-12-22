@@ -55,6 +55,7 @@ const INFO: InfoSheetResult = {
   realmProficiency: [5, 10, 0, 25],
   spells: [],
   effects: [],
+  questProgress: 0,
 }
 
 const TITLE_CASES: readonly (readonly [string, string | undefined, string])[] = [

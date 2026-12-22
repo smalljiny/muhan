@@ -203,7 +203,7 @@ pending은 save 계층이 검증 없이 보관한 원시 스냅샷(`unknown`)이
   - 마킹 seam은 셋이다. `markObjectDirty(doc)`는 `objectSchema.parse` 출력(중첩 `contains`까지 새로 만든 값)을 스냅샷으로 넘긴다 — 라이브 인벤 객체를 그대로 넘기면 write 시점 상태가 영속되고 같은 키 재마킹이 같은 객체를 별칭하기 때문이다. `markObjectDeleted(id)`는 툼스톤을 `markDirtyRelocating`으로 마킹한다. `markObjectDirtyRelocating(doc)`(아이템 명령 묶음 전용)은 `markObjectDirty`와 같은 검증·새 스냅샷을 `markDirtyRelocating`으로 마킹한다(내용물이 빠지는 컨테이너, 아래 #224 D8). 셋 다 `_id` 형태 가드(비어 있지 않은 문자열)를 먼저 걸지만, 원시 `SaveEngine.markDirty('objects', …)` 직접 호출은 여전히 열려 있다. 캐릭터 쪽에는 꼬리 이동 seam `markCharacterDirtyRelocating`이 있다. 아이템 명령 묶음(`assembleItemCommandDeps`)이 `createMarkCharacterDirty(markDirtyRelocating, now)`로 조립하고, 상점·몬스터 상점 deps가 참조 그대로 받는다(금화가 빠지는 캐릭터, #278).
 
 **아이템 명령의 objects 마킹(#224 D8)**: 버리기·넣기·꺼내기(`모두` 포함)도 같은 통합 라우트를 쓴다. 한 명령 안 호출 순서는 **더하는 쪽 먼저, 지우는 쪽 나중**이다. 중단되면 아이템이 사라지기보다 남는 쪽(복제 위험)을 택한 순서다. seam은 쪽에 따라 고른다.
-- **더하는 쪽**(아이템이 새로 생기는 곳) — 꺼내 새로 생긴 문서와 아이템이 들어간 소지·착용 컨테이너는 `markObjectDirty`(upsert, 일반 `markDirty`), 금화·경험치 보상은 `markCharacterDirty`. 상점 팔아·제물의 금화 가산도 더하는 쪽이라 일반 `markCharacterDirty`다.
+- **더하는 쪽**(아이템이 새로 생기는 곳) — 꺼내 새로 생긴 문서와 아이템이 들어간 소지·착용 컨테이너는 `markObjectDirty`(upsert, 일반 `markDirty`), 금화·경험치 보상은 `markCharacterDirty`(임무 완료 보상은 예외로 꼬리 이동이다, #396). 상점 팔아·제물의 금화 가산도 더하는 쪽이라 일반 `markCharacterDirty`다.
 - **빠지는 쪽**(아이템이 없어지는 곳) — 소지품에서 빠지는 문서는 `markObjectDeleted`(툼스톤), 내용물이 빠지는 소지·착용 컨테이너는 `markObjectDirtyRelocating`(upsert), 상점 사·수리 성공의 금화 차감 캐릭터는 `markCharacterDirtyRelocating`. 셋 다 꼬리 이동 seam(`markDirtyRelocating`)이다.
 
 빠지는 쪽까지 일반 seam이면 순서가 깨진다. 일반 `markDirty`의 코얼레싱은 같은 flush에 이미 대기 중인 키의 **최초 삽입 자리**를 유지하므로, 내용물이 든 바닥 컨테이너를 주워(컨테이너 upsert 대기) 같은 flush 안에 꺼내면 "빈 컨테이너 → 새 문서(금화면 캐릭터)" 순으로 쓰이고 그 사이 중단 시 꺼낸 아이템이 어느 문서에도 없다. 꼬리 이동은 빠지는 쪽을 호출 시점, 곧 같은 명령의 더하는 쪽 뒤로 옮긴다(`ws/itemCommandDeps.ts`, 회귀 테스트 `ws/itemCommandMarkOrder.test.ts`).
@@ -227,7 +227,7 @@ pending은 save 계층이 검증 없이 보관한 원시 스냅샷(`unknown`)이
 | 소지·착용 컨테이너에 넣기 | `markObjectDirty(컨테이너)` → `markObjectDeleted(아이템)` |
 | 바닥 컨테이너에 넣기·OCNDES 소멸 | `markObjectDeleted(아이템)`(바닥 컨테이너는 비영속, OCNDES 컨테이너는 그대로다) |
 | 컨테이너에서 꺼내기 | `markObjectDirty(새 문서)` → (소유 컨테이너면) `markObjectDirtyRelocating(컨테이너)`. 금화는 `markCharacterDirty`가 새 문서 자리다 |
-| `모두` 줍기·`모두` 꺼내기 | 새 문서마다 `markObjectDirty`(삽입 순서) → (금화) `markCharacterDirty` → (꺼내기의 소유 컨테이너) `markObjectDirtyRelocating(컨테이너)` 1회 |
+| `모두` 줍기·`모두` 꺼내기 | 새 문서마다 `markObjectDirty`(삽입 순서) → (금화) `markCharacterDirty` → (꺼내기의 소유 컨테이너) `markObjectDirtyRelocating(컨테이너)` 1회. 임무 아이템을 줍는 회차는 아래 #396 행 |
 | `모두` 버리기·`모두` 넣기 | `모두` 버리기는 `markObjectDeleted`×N(제물 방은 `markCharacterDirty` 먼저). `모두` 넣기는 (들어간 것이 있으면) `markObjectDirty(컨테이너)` 1회 → `markObjectDeleted`×(넣음+소멸) |
 | 착용·무장·쥐기(`모두` 착용 포함) | 착용 상태가 바뀐 문서마다 `markObjectDirty`(`모두` 착용은 소지품 순서) |
 | 벗기(`모두` 포함) | 벗은 문서마다 `markObjectDirty`(`모두` 벗기는 슬롯 순서) |
@@ -242,8 +242,10 @@ pending은 save 계층이 검증 없이 보관한 원시 스냅샷(`unknown`)이
 | 상점 수리 성공·파손(#278) | 성공은 `markObjectDirty(물건)` → `markCharacterDirtyRelocating`(금화 차감, 꼬리 이동). 파손은 `markObjectDeleted(물건)`만(금화 불변) |
 | 줘 — 물건(#343) | `markObjectDirty(owner 교체 문서)` 1회. 캐릭터 마킹·툼스톤 없음(문서 한 건 write라 중간 상태가 없다, [item-give.md](item-give.md) D7) |
 | 줘 — 금화(#343) | 사람: `markCharacterDirty(받는 쪽)` → `markCharacterDirtyRelocating(주는 쪽, 꼬리 이동)`. 몬스터: 주는 쪽 `markCharacterDirtyRelocating`만(몬스터 금화는 비영속). 받는 쪽 은행 fence 보류는 잔여 위험([item-give.md](item-give.md) §마킹 순서) |
-| 교환(#343) | `markObjectDirty(보상)` → `markObjectDeleted(내놓은 아이템)`. 보상이 없으면 툼스톤만. 캐릭터 마킹 없음(소지품은 `object.owner`에서 파생). 같은 flush의 연쇄 교환은 위 보장 범위의 잔여 위험([item-trade.md](item-trade.md) §마킹 순서) |
+| 교환(#343) | `markObjectDirty(보상)` → `markObjectDeleted(내놓은 아이템)`. 보상이 없으면 툼스톤만. 캐릭터 마킹 없음(소지품은 `object.owner`에서 파생). 임무 보상이면(#396) `markObjectDirty(보상)` → `markCharacterDirtyRelocating`(완료 기록, 꼬리 이동) → `markObjectDeleted(내놓은 아이템)`이다([quests.md](quests.md) D5). 같은 flush의 연쇄 교환은 위 보장 범위의 잔여 위험([item-trade.md](item-trade.md) §마킹 순서) |
 | 대화 — 주기(#347) | `markObjectDirty(새 문서)` 1회. 캐릭터 마킹·툼스톤 없음(더하는 아이템 한 건뿐이라 중간 상태가 없다, [monster-talk.md](monster-talk.md) §서버 흐름) |
+| 대화 — 임무 아이템 주기(#396) | `markObjectDirty(새 문서)` → `markCharacterDirtyRelocating`(완료 기록, 꼬리 이동). 캐릭터만 저장된 채 중단되면 아이템을 다시 얻을 수 없어 아이템이 먼저다([quests.md](quests.md) D5) |
+| 임무 아이템 줍기 — 단일·`모두`(#396) | `markObjectDirty(새 문서마다)` → `markCharacterDirtyRelocating` 1회(완료 기록과 금화 가산, 꼬리 이동). 임무 금화 하나만 주우면 캐릭터 마킹만 있다([quests.md](quests.md) D5) |
 | 플레이어 사망 장비 처리(#226) | `markCharacterDirty`(부활 문서) → 소지품으로 내린 문서마다 `markObjectDirty` → (바닥 투입이 성공했을 때만) 바닥으로 간 문서마다 `markObjectDeleted`. 지우는 쪽이 나중이고, 문서 단위로 격리한다. 투입이 던졌는데 툼스톤을 쓰면 아이템이 바닥에도 저장소에도 없어지므로 건너뛴다(다음 로그인에 소지품으로 돌아온다). 바닥 아이템은 비영속이다 |
 
 **착용 계열 마킹(#201, 입어·벗어·무장·쥐어)** — 아이템이 소지품 안에서 같은 문서의 `equipped`·`slot`만 바꾸므로 더하는 쪽·지우는 쪽 쌍이 없어 위 D8의 순서 제약이 걸리지 않는다. 바뀐 문서마다 `markObjectDirty`(일반 seam, upsert)만 부르고 한 명령이 문서를 옮기지 않는다. 캐릭터 문서는 바뀌지 않아 장비 처리는 `markCharacterDirty`를 부르지 않는다(은신 해제 헬퍼가 같은 명령에서 남기는 캐릭터 마킹은 장비 처리와 별개다). 소각·무장·쥐기 튕김은 소지품에서 문서가 빠지므로 `markObjectDeleted`(툼스톤, 꼬리 이동)다. 저장 전에 문서마다 `objectSchema`·유효 슬롯을 검사해 하나라도 실패하면 마킹 없이 `error{internal}`로 끝난다. 착용 상태(`equipped`·`slot`)는 objects 문서에 영속되고 저장 뒤 새 앱으로 재접속하면 그대로 유지된다. 마킹·순서 기준은 [`items-equipment.md`](items-equipment.md) §착용·벗기·무장·쥐기·장비 명령이다.

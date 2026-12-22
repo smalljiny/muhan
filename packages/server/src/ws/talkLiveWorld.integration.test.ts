@@ -163,7 +163,14 @@ describe('대화 명령 → 본인·관찰자 이벤트·write-behind (실 소�
     ])
     for (const p of [PA, PB]) {
       await repos.characters.insert(
-        makeCharacter({ _id: p.id, name: p.name, accountId: p.accountId, currentRoom: ROOM }),
+        makeCharacter({
+          _id: p.id,
+          name: p.name,
+          accountId: p.accountId,
+          currentRoom: ROOM,
+          // A는 5번 임무를 이미 완료했다 — 포졸의 임무 물건 주기가 거부된다.
+          ...(p === PA ? { completedQuests: [5] } : {}),
+        }),
       )
     }
     // 재접속 grace를 스키마 최소값(1ms)으로 낮춰 close 뒤 엔트리가 곧 해제되게 한다(형제 스위트 관례).

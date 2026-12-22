@@ -119,5 +119,8 @@
  * 76 — family-guild-membership: 패거리 명령 family:joinOpen·apply·approve·leaveOpen·leave·expel·who·members·list와 이벤트
  * family:composing·result·notice·listing, chat:notice kind familyJoined·familyLeft, info:result who familyName. 판별 union
  * variant·공지 kind·strict 새 키로 구버전이 거부한다. 병합 직전 develop 값(75) + 1이며, 앞서면 develop + 1로 다시 매긴다(D11).
+ *
+ * 77 — quest-completion-rewards: 이벤트 quest:completed와 info:result{action:'info'}의 필수 questProgress. 판별 union
+ * variant·strict 새 키로 구버전이 거부한다. 병합 직전 develop 값(76) + 1이며, 앞서면 develop + 1로 다시 매긴다.
  */
-export const PROTOCOL_VERSION = 76
+export const PROTOCOL_VERSION = 77

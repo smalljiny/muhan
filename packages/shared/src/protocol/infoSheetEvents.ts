@@ -88,6 +88,7 @@ export const infoSheetResultSchema = z.strictObject({
   realmProficiency: z.tuple([z.int().min(0), z.int().min(0), z.int().min(0), z.int().min(0)]),
   spells: z.array(z.string().min(1)).max(56), // 서버가 정렬한 이름
   effects: z.array(activeEffectSchema).max(14), // 원본 순서, 중복 없음
+  questProgress: z.int().min(0).max(128), // 1번부터 이어서 완료한 임무 수(command4.c:377-380)
   title: playerTitleTextSchema.optional(),
 })
 

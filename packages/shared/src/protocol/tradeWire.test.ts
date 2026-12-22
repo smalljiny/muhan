@@ -43,7 +43,7 @@ describe('TRADE_TEXT — command10.c:664-790 원문', () => {
     expect(TRADE_TEXT.notHere).toBe('그것은 여기 없습니다.')
     expect(TRADE_TEXT.notCarried).toBe('당신은 그런 물건을 갖고 있지 않습니다.')
     expect(TRADE_TEXT.named).toBe('교역할 수 있는 물건이 아닙니다.')
-    expect(TRADE_TEXT.questReward).toBe('아직 교환할 수 없는 물건입니다.')
+    expect(TRADE_TEXT.questReward).toBe('당신은 이미 임무를 완수했습니다.')
     expect(TRADE_TEXT.nothingToGive).toBe('그런데 당신에게 줄게 없는데.."라고 말합니다.')
   })
 

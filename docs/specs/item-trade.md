@@ -1,6 +1,6 @@
 # 교환 — 몬스터와 아이템 물물교환 (item-trade)
 
-입력란 `<아이템> <몬스터> 교환`을 원본 `trade`(`legacy/muhan/src/command10.c:664-790`)의 판정 순서·문구대로 처리하는 기준 문서(#343의 마지막 갈래). 같은 방의 교역 몬스터(MTRADE)에게 미착용 소지 아이템 하나를 내고, 몬스터 `carry` 원하는 칸 i와 짝인 보상 칸 i+5의 템플릿으로 새 아이템을 받는다. 보상이 임무 아이템인 교환은 임무 체계가 없어 거부한다(D3). `줘`는 [`item-give.md`](item-give.md), `태워`·`소각`·`감정`은 [`item-burn-appraise.md`](item-burn-appraise.md)가 기준이다.
+입력란 `<아이템> <몬스터> 교환`을 원본 `trade`(`legacy/muhan/src/command10.c:664-790`)의 판정 순서·문구대로 처리하는 기준 문서(#343의 마지막 갈래). 같은 방의 교역 몬스터(MTRADE)에게 미착용 소지 아이템 하나를 내고, 몬스터 `carry` 원하는 칸 i와 짝인 보상 칸 i+5의 템플릿으로 새 아이템을 받는다. 보상이 임무 아이템이면 처음 한 번만 주고 완료를 기록한다([`quests.md`](quests.md)). `줘`는 [`item-give.md`](item-give.md), `태워`·`소각`·`감정`은 [`item-burn-appraise.md`](item-burn-appraise.md)가 기준이다.
 
 ## 개요
 
@@ -42,7 +42,7 @@
 
 ## 순수 판정(`items/trade.ts`)
 
-`judgeTrade({ creature, object, templates })`는 T4 → T6 → T7 → T8·T9 → T10 → T11 → T12 순서로 다음 가운데 하나를 낸다: `not-trader`, `named`, `no-stock`, `not-wanted`, `no-reward`, `reward-missing{rewardObjnum}`, `quest-reward`, `reward{template}`. 입력을 바꾸지 않고 굴림과 시계를 쓰지 않는다. 가시성은 핸들러의 해석기가 이미 처리해 관찰자 플래그를 받지 않는다.
+`judgeTrade({ creature, object, templates, isQuestDone })`는 T4 → T6 → T7 → T8·T9 → T10 → T11 → T12 순서로 다음 가운데 하나를 낸다: `not-trader`, `named`, `no-stock`, `not-wanted`, `no-reward`, `reward-missing{rewardObjnum}`, `quest-reward`(이미 완료한 임무일 때만), `reward{template}`. 입력을 바꾸지 않고 굴림과 시계를 쓰지 않는다. 가시성은 핸들러의 해석기가 이미 처리해 관찰자 플래그를 받지 않는다.
 
 - **일치 칸**: `findTradeSlot`은 칸 0..4를 순서대로 보아 양수이고 템플릿이 있으며 이름과 첫 별칭(`keys[0] ?? ''`)이 같은 첫 칸 i를 돌려준다. 보상은 칸 i+5다(D5). 기준이 템플릿 번호가 아니므로 이름과 첫 별칭이 같은 다른 템플릿의 아이템도 받는다. 템플릿의 첫 별칭이 비었으면 종류(`type`)도 같아야 한다. 포트가 더한 위조 방지다(D18).
 - **닳음**: `isWornOut`은 `shotscur <= Math.trunc(shotsmax / 10) && type !== MISC`다. 충전이 0/0인 MISC 밖 아이템도 닳은 것으로 본다.
@@ -60,15 +60,15 @@
 | 3 | `resolveUnwornTarget(inventory, {kind:'name', query, ordinal?}, flags)` 없음 → `notCarried` | :701-707 |
 | 4 | `judgeTrade` → `named`·`noStock`·`notWanted`·`questReward` 거부. `reward-missing`은 로그 1건 + `error{internal}` | :709-761 |
 | 5 | 보상이면 `instantiateObjectTemplate` → `toOwnedObject`로 새 소유 문서를 만들어 검증. 실패하면 로그 1건 + `error{internal}`, 상태 불변 | :756·:765 |
-| 6 | 한 동기 블록: `register`(소지품 교체) → `markObjectDirty(보상)` → `markObjectDeleted(내놓은 _id)` | :747·:762·:765 |
+| 6 | 한 동기 블록: `register`(소지품 교체) → `markObjectDirty(보상)` → `markObjectDeleted(내놓은 _id)`. 임무 보상이면 보상과 툼스톤 사이에 캐릭터를 꼬리 이동으로 마킹하고 마지막에 전투상태를 재조립한다([`quests.md`](quests.md) §확정 단계) | :747·:762·:765 |
 | 7 | 관찰자 `item:tradeObserved` — 본인 제외, 투명 행위자를 못 보는 관찰자는 건너뜀. 전송은 격리하고 행위자 이름이 해석되지 않으면 생략 | :753·:771 |
-| 8 | 본인 `[inventory:removed, inventory:added(보상 있을 때만), item:traded]` | :750-752·:767-770 |
+| 8 | 본인 `[inventory:removed, inventory:added(보상 있을 때만), item:traded]`. 임무 보상이면 뒤에 `quest:completed`, `character:stats` | :750-752·:767-770 |
 
 `world:room`은 보내지 않는다. 바닥과 몬스터 목록이 바뀌지 않기 때문이다. 내놓은 아이템이 컨테이너면 내장된 내용물도 툼스톤 한 건으로 함께 사라진다.
 
 ## 마킹 순서
 
-[`save-policy.md`](save-policy.md)의 "더하는 쪽 먼저"를 따른다(D6): `markObjectDirty(보상)` → `markObjectDeleted(내놓은 아이템)`. 보상이 없으면 툼스톤 1건이다. 소지품은 `object.owner`에서 파생돼 캐릭터 문서는 바뀌지 않으므로 마킹하지 않는다.
+[`save-policy.md`](save-policy.md)의 "더하는 쪽 먼저"를 따른다(D6): `markObjectDirty(보상)` → `markObjectDeleted(내놓은 아이템)`. 보상이 없으면 툼스톤 1건이다. 소지품은 `object.owner`에서 파생돼 일반 교환은 캐릭터 문서가 바뀌지 않으므로 마킹하지 않는다. 임무 보상만 보상과 툼스톤 사이에 캐릭터를 꼬리 이동으로 마킹한다([`quests.md`](quests.md) §확정 단계).
 
 - **명령 하나 안**: 두 write 사이에 중단되면 내놓은 아이템과 보상이 모두 남는다(복제 창). 소실 창은 없다. 앞 명령이 같은 키를 대기시켜도 툼스톤은 꼬리로 간다.
 - **같은 flush의 연쇄 교환(잔여 위험)**: X를 내고 R을 받은 뒤 곧바로 R을 내고 S를 받으면 R의 upsert가 툼스톤으로 바뀌어 꼬리로 가므로 순서가 `X 툼스톤 → S → R 툼스톤`이 된다. X 툼스톤 뒤에 중단되면 X·R·S가 모두 없다. 실데이터에서는 마을 장로 → 국왕, 계석치무 → 허준, 소녀 → 할아범, 켈러 → 손 → 새러 하딩 교환이 이 모양이다. 상점 팔아 → 사와 같은 종류로, `save-policy.md` 보장 범위가 받아들인 위험이다. `ws/handlers/tradeMarkOrder.test.ts`가 이 경계를 고정한다.
@@ -97,7 +97,7 @@ item:tradeObserved { actor: OccupantRef, traderName: string(1..), itemName: stri
 | `named` | 교역할 수 있는 물건이 아닙니다. | :710 |
 | `noStock(m)` | ${m}은(는) 교역할 물건을 갖고있지 않습니다. | :729 |
 | `notWanted(m)` | ${m}이(가) "난 그런거 필요없어요!"라고 말합니다. | :744 |
-| `questReward` | 아직 교환할 수 없는 물건입니다. | 포트 전용(D3) |
+| `questReward` | 당신은 이미 임무를 완수했습니다. | :758-761, 이미 완료한 임무일 때만([`quests.md`](quests.md)) |
 | `thanksNoReward(m, i)` | ${m}이(가) "고맙습니다! ${i}이(가) 필요했는데 잘됐군요. | :750 |
 | `nothingToGive` | 그런데 당신에게 줄게 없는데.."라고 말합니다. | :752 |
 | `thanks(m, i)` | ${m}가 "고맙습니다. 절 위해 ${i}를 찾아주시다니.. | :767 |
@@ -136,7 +136,7 @@ item:tradeObserved { actor: OccupantRef, traderName: string(1..), itemName: stri
 | T4 디버그 줄 | 몬스터 flag 값을 플레이어에게 출력(:697) | 출력하지 않는다 |
 | 원하는 칸 목록 구성 | 쓰기 색인과 읽기 색인이 달라, 빈칸이나 중복 뒤에 새 번호의 칸이 있으면 초기화하지 않은 값을 읽는다 | 칸 i 일치 → 보상 칸 i+5. 배치된 몬스터에서는 결과가 같다 |
 | T11 보상 템플릿 없음 | 무응답 | 로그 + `error{internal}`, 상태 불변. 배치된 몬스터에서는 도달하지 않는다 |
-| T12~T14 임무 보상 | 완수면 거부, 아니면 비트·경험치·숙련 | `questReward` 문구로 거부, 상태 불변(D3) |
+| T12~T14 임무 보상 | 완수면 거부, 아니면 비트·경험치·숙련 | 같다. 완수면 `questReward` 문구로 거부하고 상태를 바꾸지 않는다. 숙련은 마법 영역만 올린다([`quests.md`](quests.md) D4) |
 | 임무 판정 부호 | `questnum != 0` | `> 0`. 음수 템플릿은 0건이다 |
 | 일치 조건 | 이름과 첫 별칭 | 별칭이 빈 원하는 아이템은 종류(`type`)도 같아야 한다(D18). 월드에 놓인 정품의 결과는 같다 |
 | 첫 별칭 비교 | `key[0]` 원문 | 위생 처리한 `keys[0] ?? ''` |
@@ -148,7 +148,7 @@ item:tradeObserved { actor: OccupantRef, traderName: string(1..), itemName: stri
 
 ## 범위 밖
 
-- **임무 체계**: 캐릭터 임무 비트, `quest_exp` 표, `add_prof`(무기 숙련·마법 영역 저장), 줍기 임무 갈래([`items-equipment.md`](items-equipment.md) #222 D5), 대화 행동 4, 정보 화면 임무 줄. 별도 후속 이슈로 다룬다. 그때까지 선녀·제갈공명·동탁·루이스 도지슨의 임무 보상 교환은 거부된다.
+- **임무 체계**: 캐릭터 임무 비트, `quest_exp` 표, `add_prof`(무기 숙련·마법 영역 저장), 줍기 임무 갈래([`items-equipment.md`](items-equipment.md) #222 D5), 대화 행동 4, 정보 화면 임무 줄. #396이 이식했고 기준은 [`quests.md`](quests.md)이다. 선녀·제갈공명·동탁·루이스 도지슨의 임무 보상은 번호마다 한 번 받는다. 몬스터 처치 임무와 무기 숙련만 남았다.
 - 몬스터 소지품에 내놓은 아이템 넣기(원본도 하지 않는다), 교환 횟수 제한·재고, UI 버튼·id 지목.
 - 월드 데이터의 누락 보상 템플릿(410 `해골 병사`의 749, 494 `Jahred the Chairman`의 384) 수정. 두 몬스터 모두 배치되지 않았다.
 
@@ -156,23 +156,23 @@ item:tradeObserved { actor: OccupantRef, traderName: string(1..), itemName: stri
 
 | 항목 | 결정 | 근거 |
 |---|---|---|
-| D3 임무 보상 | 임무 필드를 더하지 않고 `questnum > 0` 보상은 포트 전용 문구로 거부 | 교환만 비트를 쓰면 줍기와 갈라지고 숙련을 저장할 곳이 없다. 그냥 주면 한 번만 주는 아이템을 무한히 얻는다 |
+| D3 임무 보상(#396의 [`quests.md`](quests.md)로 대체됨) | 임무 필드를 더하지 않고 `questnum > 0` 보상은 포트 전용 문구로 거부 | 교환만 비트를 쓰면 줍기와 갈라지고 숙련을 저장할 곳이 없다. 그냥 주면 한 번만 주는 아이템을 무한히 얻는다 |
 | D4 문구 | 원문 그대로, `%j`만 병기, 사람 이름에 `님` | 몬스터 상점·줘와 같은 규칙 |
 | D5 일치 칸 | 칸 i 일치 → 보상 칸 i+5 | 원본의 의도를 정의된 동작으로 옮겼다 |
 | D6 영속 순서 | `register` → 보상 upsert → 내놓은 툼스톤. 보상 검증은 register 전 | 중단 시 복제 쪽이 소실보다 덜 해롭다 |
 | D7 T11 | 로그 + `error{internal}` | 무응답은 요청에 응답이 없는 상태를 만든다 |
 | D8 와이어 | 결과는 한 이벤트의 `rewardName` null 여부로 가르고 관찰은 따로 | 태워·몬스터 상점 선례 |
-| D9 deps | 캐릭터 마킹·은신 해제·rng를 싣지 않는다 | 원본에 해당 동작이 없다 |
+| D9 deps | 은신 해제·rng를 싣지 않는다. 캐릭터 마킹과 전투상태 레지스트리는 임무 보상의 완료 확정만 쓴다(#396) | 원본에 해당 동작이 없다 |
 | D10 은신·무게·개수 | 판정하지 않는다 | 원본 `trade`·`add_obj_crt`에 없다 |
 | D11 와이어 번호 | 병합 직전 develop 값 + 1. 앞서면 다시 매긴다 | 줘·태워와 같은 규칙 |
 | D12 입력란 | 인자 부족과 서수 밖만 로컬 거부, 몬스터 먼저 | 원본 T3이 T5보다 먼저다 |
 | D13 관찰 | 본인을 뺀 방 사람에게 `item:tradeObserved`, 투명 행위자를 못 보는 관찰자는 건너뛴다. `world:room`은 보내지 않는다 | 원본 `broadcast_rom(fd, …)`과 태워 선례. 바닥과 몬스터 목록이 바뀌지 않는다 |
 | D16 골든 fixture | 두지 않는다 | 새 수식이 없다 |
-| D18 위조 방지 | 별칭이 빈 원하는 아이템은 종류도 본다 | 대장간([`smithy-forge.md`](smithy-forge.md))은 무기 이름을 플레이어가 정하고 ONAMED를 켜지 않는다. 별칭이 빈 `지룡의 이빨`·`용사의 증표`는 이름만 맞춘 무기로 교환할 수 있었다. 원본에도 있는 허점이지만 재현하지 않는다. 대장간 무기는 type 0~4, 두 아이템은 5다. 별칭이 있는 아이템은 위조할 수 없고, 3419번 방 쓰레기통의 `용의 팔찌`처럼 종류가 템플릿과 다른 정품이 있어 종류를 보지 않는다 |
+| D18 위조 방지 | 별칭이 빈 원하는 아이템은 종류도 본다 | 대장간([`smithy-forge.md`](smithy-forge.md))은 무기 이름을 플레이어가 정하고 ONAMED를 켜지 않는다. 별칭이 빈 `지룡의 이빨`·`용사의 증표`는 이름만 맞춘 무기로 교환할 수 있었다. 원본에도 있는 허점이지만 재현하지 않는다. 대장간 무기는 type 0~4, 두 아이템은 5다. 별칭이 있는 아이템은 위조할 수 없고, 3419번 방 쓰레기통과 3511번 방 천룡 소지품의 `용의 팔찌`처럼 종류가 템플릿과 다른 정품이 있어 종류를 보지 않는다 |
 
 ## 테스트
 
-- 판정: `items/trade.test.ts`(원본 줄 번호 대조 표), `items/trade.property.test.ts`(원본 직역과 비교, 입력 불변), `items/trade.realData.test.ts`(대장간 위조품 거부, 방에 놓인 정품 일치)
+- 판정: `items/trade.test.ts`(원본 줄 번호 대조 표), `items/trade.property.test.ts`(원본 직역과 비교, 입력 불변), `items/trade.realData.test.ts`(대장간 위조품 거부, 방과 몬스터 소지품에 놓인 정품 일치). 위조품 검사는 원하는 아이템 22종을 하나씩 칸에 넣고 본다. 교역 칸이 다섯이라 여러 종을 한 번에 넣으면 앞 다섯 종만 검사되고, 지키려는 `지룡의 이빨`(832)·`용사의 증표`(863)가 빠진다
 - 핸들러: `ws/handlers/trade.test.ts`, `trade.property.test.ts`(소지품 보존), `tradeMarkOrder.test.ts`(실 `DirtyTracker`)
 - 조립·통합: `ws/tradeDeps.test.ts`, `ws/router.trade.test.ts`, `ws/tradeLiveWorld.integration.test.ts`(실소켓·실 Mongo, 저장·재접속)
 - 와이어·클라이언트: `protocol/tradeCommands.test.ts`·`tradeEvents.test.ts`·`tradeWire.test.ts`, `interpretTradeCommand.test.ts`·`.property.test.ts`, `describeTradeEvent.test.ts`
