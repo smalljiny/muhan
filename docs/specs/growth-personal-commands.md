@@ -332,6 +332,160 @@ deps `ClassChangeHandlerDeps`는 `liveRegistry`·`resolveRoom`·`combatRegistry`
 | `packages/client/src/commandLine/composerClassChange.test.ts`·`.property.test.ts`·`composer.test.ts` | `예` 시작 확정·취소, 표 구조 |
 | `packages/client/src/components/describeClassChangeEvent.test.ts` | 두 문구 원문 |
 
+## 칭호·묘사
+
+칭호는 직업·레벨로 정해지는 칭호(`lev_title`)를 사용자가 고른 문자열로 덮어쓴다(원본 `set_title` `alias.c:322-351`, `clear_title` `alias.c:353-370`). 묘사는 "당신은 ○○서 있습니다."의 ○○ 자리에 들어가는 짧은 문구다(원본 `description` `command12.c:463-498`). 원본은 칭호를 줄임말 파일의 둘째 구획에, 묘사를 캐릭터 구조체에 두었다. 포트는 둘 다 캐릭터 문서의 선택 필드로 두고, 원본이 칭호·묘사를 그리던 화면(누구·사용자검색·건강·정보·봐)에 싣는다.
+
+### 구성 요소
+
+| 구성 요소 | 위치 |
+|---|---|
+| 상한 `TITLE_MAX_BYTES`(78)·`DESCRIPTION_LINE_MAX_BYTES`(31)·`DESCRIPTION_MAX_BYTES`(28)·`DESCRIPTION_STORE_MAX_BYTES`(79), 원문 문구 표 `TITLE_DESCRIPTION_TEXT`, 와이어 문자열 `playerTitleTextSchema`, 저장 스키마 `storedTitleSchema`·`storedDescriptionSchema`, 명령 스키마 넷 | `packages/shared/src/protocol/titleDescriptionCommands.ts` |
+| 이벤트 스키마 `titleEventSchema`·`describedEventSchema` | `packages/shared/src/protocol/titleDescriptionEvents.ts` |
+| 칭호 그리기 `TITLE_COLOR_MARKS`·`TITLE_CUT_BYTES`(35)·`renderPlayerTitle`·`displayTitle` | `packages/shared/src/naming/playerTitle.ts` |
+| 저장 필드 `title`·`description` | `packages/shared/src/schema/character.ts` |
+| 순수 적용·송출 정규화 `setTitle`·`clearTitle`·`setDescription`·`emittedTitle`·`emittedDescription`·`titleField` | `packages/server/src/character/titleDescription.ts` |
+| 핸들러 `createTitleDescriptionHandler` — 네 타입을 한 팩토리가 가른다 | `packages/server/src/ws/handlers/titleDescription.ts` |
+| 등록 | `router.ts` — 설정 명령의 `options` 묶음이 있을 때 네 타입 등록(새 deps 필드 없음) |
+| 표시 채우기 | `infoWhoCommand.ts`(누구·사용자검색)·`infoSheetCommand.ts`(건강·정보)·`infoLook.ts`(봐 자신·사람) |
+| 입력란 `isTitleDescriptionHandler`·`interpretTitleDescription(handler, parsed, line)` | `packages/client/src/commandLine/interpretTitleDescriptionCommand.ts` |
+| 표시 `describeTitleDescriptionEvent`, 칭호 열 | `packages/client/src/components/describeTitleDescriptionEvent.ts`, `describeWhoEvent.ts`·`describeStatusSheet.ts` |
+
+### 원본 판정 표
+
+입력은 SOV `<칭호> 칭호`·`칭호삭제`·`<묘사> 묘사`다. 원본은 소문자화 전 원문 줄(`fullstr`)에서 마지막 공백 앞을 값으로 쓴다.
+
+칭호(`set_title`)·칭호삭제(`clear_title`)
+
+| # | 원본 | 판정·동작 | 원문 / 포트 |
+|---|---|---|---|
+| T1 | alias.c:329-334 | 동사만이면 지금 칭호를 35바이트에서 잘라 보여 준다 | "당신은 %s %s입니다." (칭호, 이름) |
+| T2 | alias.c:335-337 | 동사 앞 원문이 78바이트를 넘으면 거부 | "칭호가 너무 깁니다." — 입력란 로컬 거부 |
+| T3 | alias.c:339-342 | 동사 앞 원문을 앞·안쪽·끝 공백까지 그대로 저장 | `setTitle` |
+| T4 | alias.c:343-345 | 새 칭호를 35바이트에서 자른 확인 문구 | "당신은 이제부터 %s %s입니다." |
+| T5 | alias.c:349 | `paste_command`로 원문 줄 복원 | 포트는 줄을 고치지 않아 대응이 없다 |
+| X1 | alias.c:359-363 | 칭호가 없으면 거부 | "칭호가 설정되어 있지 않습니다." — 서버 거부 |
+| X2 | alias.c:364-366 | 칭호를 지운다. 인자를 읽지 않는다 | `clearTitle`(`''` 대입) |
+| X3 | alias.c:368 | 직업·레벨 칭호로 돌아간 문구, 자르지 않는다 | T4와 같은 틀 |
+
+칭호 그리기(`title_ply`·`ansi_title`)
+
+| # | 원본 | 판정·동작 |
+|---|---|---|
+| R1 | player.c:954-956 | 고른 칭호가 있으면 직업과 무관하게 덮어쓴다(운영자·관리자도) |
+| R2 | player.c:958-961 | 없으면 직업·레벨 칭호(`levelTitle`)이고 자르지 않는다 |
+| R3 | alias.c:406-412 | `{` 다음 글자가 `빨 노 파 하 보 녹 흰`이면 두 글자를 먹는다(색 설정이 꺼진 결과) |
+| R4 | alias.c:413-417 | 그 밖의 `{`는 그대로 내고 폭에 세지 않는다 |
+| R5 | alias.c:419-424 | `}`는 내지 않는다 |
+| R6 | alias.c:426-429 | 잘라내기 자리에서는 센 폭 35에서 멈추고 2바이트 글자를 반쪽으로 내지 않는다 |
+
+묘사(`description`)
+
+| # | 원본 | 판정·동작 | 원문 / 포트 |
+|---|---|---|---|
+| D1 | command12.c:472-479 | 줄 전체 길이를 먼저 잰 뒤 마지막 공백에서 동사를 뗀다 | 입력란 |
+| D2 | command12.c:480-485 | 동사만이면 묘사를 지운다 — 길이 판정보다 먼저 | "당신은 서 있습니다." |
+| D3 | command12.c:487-490 | **동사를 포함한 줄 전체**가 31바이트를 넘으면 거부 | "묘사가 너무 깁니다." — 입력란 로컬 거부 |
+| D4 | command12.c:492-495 | 동사 앞 원문 뒤에 공백 하나를 붙여 저장 | `setDescription` |
+| D5 | command12.c:496 | 저장값(끝 공백 포함) 바로 뒤에 `서`가 붙는다 | "당신은 이제부터 %s서 있습니다." |
+
+- 세 명령 모두 실명·전투·직업·레벨 검사, 방 관찰자 통지가 없다.
+
+### 표시 자리
+
+| 자리 | 원본 | 값 | 잘라내기 |
+|---|---|---|---|
+| 누구 상세 행 끝(압축에는 칭호 열이 없다) | command5.c:479-481 | 칭호 | 35바이트 |
+| 사용자검색 `%-20s` | command5.c:527-535 | 칭호 | 없음 |
+| 건강 첫 줄 | command4.c:50-51 | 칭호 | 없음 |
+| 정보 `[칭  호]` | command4.c:262 | 칭호 | 없음 |
+| 칭호 보기·설정 확인 / 칭호삭제 확인 | alias.c:331·344 / alias.c:368 | 칭호 | 35바이트 / 없음 |
+| 봐(사람·자신) | command2.c:189-192·250-253 | 묘사 | — |
+| 건강 마지막 줄 | command4.c:106 | 묘사 | — |
+
+### 저장 필드와 와이어
+
+캐릭터 문서 선택 필드 `title`(원본 바이트 폭 ≤ 78)·`description`(≤ 79, 끝 공백 포함)이다. 키 부재와 `''`는 없음이고, 지우기는 키 삭제가 아니라 `''` 대입이다(flush가 `$set`만 쓴다). 저장 스키마는 **길이만** 본다 — 금지 집합을 넓혀도 기존 문서 로드가 깨지지 않게 한다(#338). backfill과 `schemaVersion` 변경이 없다.
+
+```text
+character:showTitle { id? } · character:setTitle { title, id? } · character:clearTitle { id? }
+character:setDescription { description, id? }          // '' = 지우기, 그 밖은 몸통(서버가 붙일 공백은 넣지 않는다)
+character:title { change: 'current' | 'set' | 'cleared', name, class, level, title: string | null }
+character:described { description }                    // 저장값, '' = 지워짐
+info:result 누구 접속자·사용자검색·건강·정보의 title?   // 고른 칭호 원문(색 코드 포함), 없으면 키 없음
+```
+
+- `playerTitleTextSchema`는 폭 ≤ 78, 이름 금지 문자 없음, 공백 아닌 글자 하나 이상이다. 묘사 몸통은 `''` 또는 같은 규칙의 폭 ≤ 28이다. 28은 줄 상한 31에서 가장 짧은 동사 `묘`(2)와 공백(1)을 뺀 값이다.
+- 결과는 본인에게만 1건 가는 상태 이벤트라 `correlationId`가 없다. 거부는 `error{rule_rejected, 원문, correlationId: id}` 1건이다.
+- 클라이언트 분류: `CLEARS_TRANSIENT_ERROR`는 두 이벤트 true, `COMBAT_LOG_TYPES`는 둘 다 false, 채널 분류는 `game`이다. 프로토콜 번호는 [`transport-protocol.md`](transport-protocol.md)가 소유한다.
+
+### 서버 흐름
+
+deps는 설정 명령의 `OptionsHandlerDeps`(`liveRegistry`·`markCharacterDirty`) 그대로다. 라이브가 없으면 `error{internal}`이다.
+
+| 명령 | 동작 | 원본 |
+|---|---|---|
+| `showTitle` | `character:title{change:'current'}`. register·마킹 없음 | alias.c:329-334 |
+| `setTitle` | 새 문서 register → `markCharacterDirty` 1회 → `change:'set'` | alias.c:339-345 |
+| `clearTitle` | 칭호가 없으면 거부(확정 없음). 있으면 `''` 대입 → register → 마킹 1회 → `change:'cleared'` | alias.c:359-368 |
+| `setDescription` | `''`는 지우기, 그 밖은 몸통 + `' '` → register → 마킹 1회 → `character:described`. 값이 같아도 확정한다 | command12.c:480-496 |
+
+**송출 정규화** — 저장값에는 금지 문자가 있을 수 있으므로 이벤트를 만들 때 `emittedTitle`·`emittedDescription`이 한 번 더 지운다. 지운 뒤 공백뿐인 칭호는 없는 것으로 본다. 정보 결과는 `titleField`로 펼쳐 칭호가 없으면 `title` 키를 만들지 않는다. 몬스터 묘사는 바뀌지 않는다.
+
+### 입력란과 표시
+
+`interpretCommandLine`이 세 동사를 원문 줄과 함께 넘긴다. composer는 쓰지 않는다.
+
+- **칭호**: 인자 없음 → 보기. 동사 앞 원문 폭 > 78 → 로컬 거부. 금지 문자를 지운 뒤 공백뿐 → 보기. 그 밖 → 공백까지 그대로 설정.
+- **칭호삭제**: 인자와 무관하게 `clearTitle`.
+- **묘사**: 줄에 공백 없음 → 지우기. 줄 전체 폭 > 31 → 로컬 거부. 금지 문자를 지운 뒤 공백뿐 → 지우기. 그 밖 → 몸통 설정.
+
+폭은 금지 문자를 지우기 **전**에 잰다. 어떤 줄도 와이어 검증에서 `bad_payload`가 되지 않는다(property로 고정). 문구의 단일 출처는 `TITLE_DESCRIPTION_TEXT`이고 칭호는 늘 `displayTitle(title, class, level, cut)`로 그린다.
+
+### 원본과의 알려진 차이
+
+| 차이 | 원본 | 포트 |
+|---|---|---|
+| 저장 | 칭호는 줄임말 파일을 즉시 다시 쓰고 묘사는 구조체 주기 저장 | 둘 다 캐릭터 문서 write-behind |
+| 문자 | 검사 없음 | 입력란이 이름 금지 문자를 지우고 와이어가 다시 막는다. 색 코드·괄호는 막지 않는다 |
+| 금지 문자만 남는 입력 | 그대로 저장 | 칭호는 보기, 묘사는 지우기로 처리한다 |
+| 색 | 보는 사람의 색 설정에 따라 ANSI 색 | 색 설정이 이식되지 않아 늘 코드를 지운다. 저장은 원문이다 |
+| 방 목록 묘사 | 묘사보기(PDSCRP)를 켠 사람에게 점유자마다 묘사 줄(원본 기본은 미설정) | 묘사보기가 이식되지 않아 이름만 싣는다 |
+| DM `*상태` | 접속 중인 사람의 칭호 표시(`dm2.c:291`) | DM 상태 명령이 없다 |
+
+**되돌림 절차** — 되돌린 빌드의 strict `characterSchema`는 모르는 키를 거부한다. 배포 **전에** 지운다.
+
+```js
+db.characters.updateMany(
+  { $or: [{ title: { $exists: true } }, { description: { $exists: true } }] },
+  { $unset: { title: '', description: '' } },
+)
+```
+
+### 칭호·묘사 결정
+
+| 항목 | 결정 | 근거 |
+|---|---|---|
+| 필드 | 줄임말 배열에 섞지 않고 별개 선택 필드로 둔다 | 원본이 같은 파일에 둔 것은 저장 편의일 뿐이다([`command-aliases.md`](command-aliases.md) D16) |
+| 금지 집합 | 칭호·묘사 모두 본문 집합보다 좁은 이름 집합 | 칭호는 이름 바로 곁에 찍혀 사칭 경로가 된다 |
+| 끝 공백 | 묘사 저장값에 원본처럼 공백 하나를 붙인다 | 봐·건강의 `${description}서 있습니다.` 표시를 바꾸지 않는다 |
+| 이벤트 | 칭호 보기·설정·삭제를 이벤트 하나의 `change`로 가른다 | 세 문구가 같은 값을 쓴다 |
+| 표시 값 | 서버는 칭호 원문만 싣고 클라이언트가 그린다 | 키 부재가 직업·레벨 칭호라 기존 결과가 그대로다 |
+
+### 칭호·묘사 테스트 위치
+
+| 파일 | 고정하는 것 |
+|---|---|
+| `packages/shared/src/protocol/titleDescriptionCommands.test.ts`·`.property.test.ts`·`titleDescriptionEvents.test.ts` | 폭 경계, strict, 원문 문구, 와이어 값이 저장 스키마도 통과함(property) |
+| `packages/shared/src/schema/character.titleDescription.test.ts` | 선택 필드, 길이만 검사 |
+| `packages/shared/src/naming/playerTitle.test.ts`·`.property.test.ts` | R1~R6 대조 표, 접두·폭 상한(property) |
+| `packages/server/src/character/titleDescription.test.ts` | 적용·송출 정규화, 입력 문서 불변 |
+| `packages/server/src/ws/handlers/titleDescription.test.ts`·`.property.test.ts`·`.markOrder.test.ts` | 응답·거부·확정 횟수, 바뀐 필드 한정(property), register → 마킹 순서 |
+| `packages/server/src/ws/handlers/infoCommand.titleDescription.test.ts` | 누구·사용자검색·건강·정보·봐의 칭호·묘사 값과 키 부재 |
+| `packages/server/src/ws/router.titleDescription.test.ts`·`titleDescriptionLiveWorld.integration.test.ts` | 조건부 등록, 실소켓 설정·조회·저장·재접속·삭제 |
+| `packages/client/src/commandLine/interpretTitleDescriptionCommand.test.ts`·`.property.test.ts` | 판정 순서·폭 경계, `bad_payload` 없음(property) |
+| `packages/client/src/components/describeTitleDescriptionEvent.test.ts`·`describeWhoEvent.title.test.ts`·`describeStatusSheet.title.test.ts` | 다섯 문구, 칭호 열과 잘라내기 |
+
 ## 후속 자리
 
 #346의 나머지 동사는 아래 갈래로 나눠 후속 토픽이 이 문서에 절을 더한다.
@@ -339,13 +493,14 @@ deps `ClassChangeHandlerDeps`는 `liveRegistry`·`resolveRoom`·`combatRegistry`
 | 순서 권장 | 토픽(안) | 동사 | 먼저 정할 점 |
 |---|---|---|---|
 | 2 | `class-change-command` | 직업전환 | 이식됨 — [§직업전환](#직업전환)이 기준이다 |
-| 3 | `title-description-commands` | 칭호, 칭호삭제, 묘사 | ① 캐릭터 선택 필드 `title`·`description`(키 부재 = 없음)으로 두고 `schemaVersion`을 올리지 않을지. ② 칭호 색 코드(`alias.c:373-447`)를 색으로 그릴지 지울지, 누구 목록의 35바이트 절단. ③ 길이: 칭호 78바이트(`alias.c:336`), 묘사는 동사 포함 31바이트(`command12.c:487`)에 끝 공백 하나. ④ 저장 스키마는 길이·구조만, 금지 문자는 와이어 단계에서. ⑤ 칭호 표시 필드를 누구·사용자검색·건강·정보 이벤트에 더하는 와이어 변경 |
+| 3 | `title-description-commands` | 칭호, 칭호삭제, 묘사 | 이식됨 — [§칭호·묘사](#칭호묘사)가 기준이다 |
 | 4 | `player-memo-notes` | 메모 | ① 받는 사람이 접속 중이 아니어도 쌓이므로 우편처럼 새 컬렉션에 즉시 단일 문서 쓰기로 둘지. ② 받는 사람 존재 판정을 캐릭터 저장소 이름 조회로. ③ 다음 입장 때 한 번 보이고 지우기(`player.c:243-248`) — 입장 흐름 어디서 보낼지. ④ 같은 파일의 접속 시도 기록(`misc.c:603-630`)은 이식하지 않을지. ⑤ 80바이트 상한(`command12.c:110`)과 시각 머리줄 |
 | 5 | `caretaker-stat-boost` | 향상 | ① 최대 체력·도력 영구 가산을 담을 필드 — 선택 필드로 두고 `computeHpMax`·`computeMpMax` 소비처가 더하게 할지, `schemaVersion`을 올려 backfill할지(범위가 가장 크다). ② 능력치 상한 44와 무작위 체력 4/도력 3. ③ 주사위 4·4·4(`command11.c:1100-1102`). ④ 전 서버 공지(`:1103`)를 `chat:notice` 새 kind로 |
 
 - 향상과 칭호·묘사는 둘 다 `packages/shared/src/schema/character.ts`에 필드를 더하므로 동시에 진행하지 않거나 삽입 자리를 미리 나눈다. 직업전환·메모는 캐릭터 스키마를 바꾸지 않는다.
 - **ONAMED 소비처**: 원본에서 ONAMED를 읽는 곳은 `교환`(`trade`, `command10.c:709-712` "교역할 수 있는 물건이 아닙니다.")뿐이다. 교환은 아직 포트에 없다(#343 남는 passthrough). 교환을 이식할 때 ONAMED 물건 거부를 넣는다.
 - 초인의 돌 생성(`update_moonstone`, `update.c:728-748`)과 이름 정렬 재삽입, DM 투명 `(*)` 표지는 범위 밖이다.
+- **묘사보기·칭호 색**: 방 목록의 사람별 묘사 줄은 묘사보기(PDSCRP) 설정과 방 표시 묶음(`roomViewShape`) 변경이 필요하고, 칭호 색은 색 설정(PANSIC·PBRIGH)이 필요하다. 둘 다 설정 표를 이식할 때 다룬다.
 - **패거리 명단(직업전환 K8)**: 직업전환은 원본의 패거리 명단 갱신(`edit_member`, `command7.c:1169-1172`)을 옮기지 않았다. 패거리 토픽(family-marriage-follow)이 명단을 만들 때 직업을 라이브 문서에서 읽으면 따로 갱신할 필요가 없다.
 
 ## 테스트 위치

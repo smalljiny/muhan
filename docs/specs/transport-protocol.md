@@ -28,9 +28,10 @@
 
 **`ServerEventPayload<T>`** — 서버 이벤트에서 판별자 `type`만 뺀 페이로드 타입이다(`events.ts`, 배럴 노출). 판별자 제외 페이로드는 손으로 `Omit<Extract<ServerEvent, …>, 'type'>`를 쓰지 않고 이 별칭으로 쓴다. 분배 조건부 타입이라 `T`가 복수 리터럴 유니온이면 각 이벤트 페이로드의 유니온이 되고, 공통 필드만 남는 타입으로 뭉개지지 않는다. 도메인 이름(server `RoomView`, client `RoomState`)은 유지하며 정의 우변에서만 별칭을 쓴다. 판별자를 유지하는 `Extract<ServerEvent, { type: … }>` 형태(타입가드 등)는 이 별칭의 대상이 아니다. 별칭 도입 전후의 타입 동등성을 고정하는 테스트(`events.payload.test.ts`·`roomView.test.ts`·`liveWorldEntry.test.ts`·`wsClient.types.test.ts`)만 비교 기준으로 수기 표현을 쓴다.
 
-**`version.ts`** — `PROTOCOL_VERSION = 64`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
+**`version.ts`** — `PROTOCOL_VERSION = 65`. 계약이 하위 비호환으로 바뀔 때마다 1씩 단조 증가시키는 정수다. semver는 쓰지 않는다. 와이어 호환성만 판단하면 되므로 정수 동등 비교가 더 단순하기 때문이다. 핸드셰이크가 이 값을 실어 보내, client와 server가 같은 계약 세대를 쓰는지 대조한다.
 
-- 직전 bump(63 → 64, 프로토콜 v64)는 #346 `직업전환`의 명령 `progress:classChangeOpen`·`progress:classChange`와 이벤트 `progress:classChangeComposing`·`progress:classChanged` 신설이다(`protocol/classChangeCommands.ts`·`protocol/classChangeEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(63) + 1이며 상세는 [`growth-personal-commands.md`](growth-personal-commands.md)가 소유한다.
+- 직전 bump(64 → 65, 프로토콜 v65)는 #346 `칭호`·`칭호삭제`·`묘사`의 명령 `character:showTitle`·`character:setTitle`·`character:clearTitle`·`character:setDescription`과 이벤트 `character:title`·`character:described` 신설, `info:result` 누구 접속자·사용자검색·건강·정보의 선택 키 `title` 추가다(`protocol/titleDescriptionCommands.ts`·`protocol/titleDescriptionEvents.ts`). 판별 union variant와 `strictObject` 새 키로 구버전이 거부해 올렸고, 번호는 병합 직전 develop(64) + 1이며 상세는 [`growth-personal-commands.md`](growth-personal-commands.md)가 소유한다.
+- 그 전 bump(63 → 64, 프로토콜 v64)는 #346 `직업전환`의 명령 `progress:classChangeOpen`·`progress:classChange`와 이벤트 `progress:classChangeComposing`·`progress:classChanged` 신설이다(`protocol/classChangeCommands.ts`·`protocol/classChangeEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(63) + 1이며 상세는 [`growth-personal-commands.md`](growth-personal-commands.md)가 소유한다.
 - 그 전 bump(62 → 63, 프로토콜 v63)는 #346 `명명`·`기억`의 명령 `item:rename`·`item:remember`와 이벤트 `item:renamed`·`item:renameObserved`·`item:remembered`·`item:rememberObserved` 신설이다(`protocol/renameRememberCommands.ts`·`protocol/renameRememberEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(62) + 1이며 상세는 [`growth-personal-commands.md`](growth-personal-commands.md)가 소유한다.
 - 그 전 bump(61 → 62, 프로토콜 v62)는 #344 `엿봐`·`훔쳐`의 명령 `world:peek`·`world:steal`과 이벤트 `world:peeked`·`world:peekNoticed`·`world:peekObserved`·`world:stole`·`world:stealNoticed`·`world:stealObserved` 신설이다(`protocol/peekStealCommands.ts`·`protocol/peekStealEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(61) + 1이며 상세는 [`thief-search-skills.md`](thief-search-skills.md)가 소유한다.
 - 그 전 bump(60 → 61, 프로토콜 v61)는 #345 `제련`·`무기만들기`의 명령 `forge:open`·`forge:make`와 이벤트 `forge:composing`·`forge:made`·`forge:observed` 신설이다(`protocol/forgeCommands.ts`·`protocol/forgeEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(60) + 1이며 상세는 [`smithy-forge.md`](smithy-forge.md)가 소유한다.
@@ -134,6 +135,7 @@
   - `id`는 선택적인 상관 키다. 성공 통지 `progress:trained`는 상태 이벤트라 상관 키를 싣지 않는다. 거부하면 `error` 이벤트가 이 `id`를 `correlationId`로 돌려준다.
   - 기준은 [`progression.md`](progression.md)다.
 - `{ type: 'progress:classChangeOpen', id?: string }` · `{ type: 'progress:classChange', id?: string }` — 직업전환(#346). 둘 다 인자가 없고 새 직업은 서버가 지금 방에서 정한다. 거부는 `error{rule_rejected}`(`correlationId` = `id`), 열기 성공은 `progress:classChangeComposing`, 확정 성공은 `progress:classChanged` → `character:stats`다. 기준은 [`growth-personal-commands.md`](growth-personal-commands.md)다.
+- `{ type: 'character:showTitle', id?: string }` · `{ type: 'character:setTitle', title: string, id?: string }` · `{ type: 'character:clearTitle', id?: string }` · `{ type: 'character:setDescription', description: string, id?: string }` — 칭호·칭호삭제·묘사(#346). `title`은 원본 바이트 폭 78 이하, `description`은 `''`(지우기) 또는 폭 28 이하이고 이름 금지 문자를 막는다. 칭호 셋의 성공은 `character:title`, 묘사는 `character:described`, 칭호가 없는 삭제는 `error{rule_rejected}`(`correlationId` = `id`)다. 기준은 [`growth-personal-commands.md`](growth-personal-commands.md)다.
 - `{ type: 'progress:study', target: string(min 1, max 32), ordinal?: int(min 1, max 99), id?: string }` — 비법서 연마(#120).
   - `progress:train`과 달리 **대상 인자가 있다**. 오라클이 소지품에서 이름으로 책을 지목하기 때문이다. `target`은 아이템 이름이나 별칭(`keys`)과 대조할 문자열이고, 상한 32는 입력 위생용이다(어떤 아이템 이름도 이 안에 든다).
   - `ordinal`은 같은 이름의 아이템 중 몇 번째인지를 나타낸다(`비법서 2 연마`). 아이템 id는 와이어로 받지 않는다. 클라가 남의 아이템 id를 지목할 여지 자체를 없애기 위해서다. 대상 해석은 서버가 행위자 인벤 스코프 안에서만 한다.
@@ -344,6 +346,7 @@
   - who: `{ action: 'who', layout: 'wide'|'compact', players: [{ name: string(min 1), marked: boolean, level: int(min 1), class: int, race: int, familyId: int(min 1) | null }] }` (v39). 표시 문자열 없이 정수 코드만 싣고 클라이언트가 shared 카탈로그로 그린다.
   - whois: `{ action: 'whois', name: string(min 1), gender: 'male'|'female', level: int(min 1), class: int, race: int }` (v39)
   - health·info: `protocol/infoSheetEvents.ts`의 `healthResultSchema`·`infoSheetResultSchema`(v56) — 값만 싣고 문구는 클라이언트가 원본 printf 형식으로 그린다. 필드는 [`info-commands.md`](info-commands.md) §건강·점수·§정보가 기준이다.
+  - who 접속자·whois·health·info는 선택 키 `title?`(고른 칭호 원문, 없으면 키 없음, #346)을 싣는다. 건강·봐 자신·사람의 `description`은 캐릭터 묘사 저장값이다.
   - compare는 strictObject 하나에 `refine` 둘을 건다(판별 유니온 멤버는 같은 `action` 값을 둘 수 없다): armor면 `perClass` 키가 없고, weapon이면 `perClass` 키가 반드시 있으며(객체 또는 `null`), `perClass`가 객체면 `minLevel`은 `null`이다.
   - transient 오류를 **해제하고**(`CLEARS_TRANSIENT_ERROR` 값 `true`, `shop:list` 선례) `correlationId`를 싣지 않으며 전투 로그 대상이 아니다.
   - **봐(look, v38)**: `action: 'look'` 멤버는 `kind`로 다시 가르는 **중첩 판별 유니온**이다(Zod 4는 판별 유니온을 다른 판별 유니온의 멤버로 둘 수 있다). 세 멤버 모두 `strictObject`다.
@@ -380,6 +383,7 @@
   - `stats`는 `characterSchema.stats`와 같은 5-튜플이며, numeric 하한도 `characterSchema`를 그대로 따른다. 클라 `wsClient`가 인바운드 프레임을 이 스키마로 `safeParse`하므로, 형식상의 일치가 아니라 실제 입력 검증 지점이다.
   - 기준은 [`progression.md`](progression.md)다.
 - `{ type: 'progress:classChangeComposing' }` · `{ type: 'progress:classChanged' }` — 직업전환(#346) 본인 상태 이벤트. 필드가 없고 `correlationId`를 싣지 않으며, 결과 수치는 뒤이은 `character:stats`가 싣는다. 기준은 [`growth-personal-commands.md`](growth-personal-commands.md)다.
+- `{ type: 'character:title', change: 'current'|'set'|'cleared', name: string(min 1), class: int, level: int(min 1), title: string | null }` · `{ type: 'character:described', description: string }` — 칭호·묘사(#346) 본인 상태 이벤트. 본인에게만 1건 가고 `correlationId`를 싣지 않는다. `title`이 `null`이면 클라이언트가 직업·레벨 칭호를 그린다. 기준은 [`growth-personal-commands.md`](growth-personal-commands.md)다.
 
 - `{ type: 'progress:studied', spellNo: int(0..127), spellName: string(min 1), spells: [int(0..255) × 16], consumedObjectId: string(min 1) }` — 비법서 연마 성공 통지(#120). `study()`가 확정한 지식 상태를 본인에게 1회 보낸다.
   - `progress:trained` 선례를 따라 **`correlationId`를 싣지 않는다**(상태 이벤트).
@@ -879,6 +883,7 @@ E3 하드닝(#54)은 자원 한도 필드 3개(`WS_MAX_CONNECTIONS`·`WS_MAX_CON
   - 61→62: #344 `world:peek`·`world:steal` 명령, `world:peeked`·`world:peekNoticed`·`world:peekObserved`·`world:stole`·`world:stealNoticed`·`world:stealObserved` 이벤트 신설(`peekStealCommands.ts`·`peekStealEvents.ts`)
   - 62→63: #346 `item:rename`·`item:remember` 명령, `item:renamed`·`item:renameObserved`·`item:remembered`·`item:rememberObserved` 이벤트 신설(`renameRememberCommands.ts`·`renameRememberEvents.ts`)
   - 63→64: #346 `progress:classChangeOpen`·`progress:classChange` 명령, `progress:classChangeComposing`·`progress:classChanged` 이벤트 신설(`classChangeCommands.ts`·`classChangeEvents.ts`)
+  - 64→65: #346 `character:showTitle`·`character:setTitle`·`character:clearTitle`·`character:setDescription` 명령, `character:title`·`character:described` 이벤트 신설, `info:result` who 접속자·whois·health·info에 선택 키 `title` 추가(`titleDescriptionCommands.ts`·`titleDescriptionEvents.ts`)
 
   *언제* 올리는가(호환 불가 변경의 기준과 문서화)는 프로토콜이 커질 때 따로 정한다. 지금까지의 실제 관행은 "`strictObject` variant에 필드가 늘거나(optional 포함 — 구버전 클라가 모르는 키를 거부한다) variant가 신설되면 올린다"이다.
 - **한글 자유 텍스트 파서 없음** — E3-4가 자유채팅 입력을 `ChannelPort`로 넘기는 seam을 더했다([`freechat-permission-seam.md`](freechat-permission-seam.md)). 라이브 월드 foundation이 실제 방 채널 어댑터를 연결해, 같은 방 안 전파는 동작한다([`live-world-foundation.md`](live-world-foundation.md)). 나머지는 다른 토픽이 맡는다.

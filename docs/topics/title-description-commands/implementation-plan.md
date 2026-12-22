@@ -506,29 +506,30 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 9: 칭호·묘사 확인 문구와 칭호 열을 표시한다
+### [x] Story 9: 칭호·묘사 확인 문구와 칭호 열을 표시한다
 - **Type**: tdd
 - **Goal**: 두 이벤트가 스펙 §3.7 다섯 문구로 그려지고, 누구 상세·사용자검색·건강·정보의 칭호 열이 `displayTitle(event.title, …)`로 바뀌며(누구 상세만 35바이트 절단), 칭호가 없는 결과의 기존 출력은 그대로다.
 - **Tasks**:
-  - [ ] T9.1 — Write failing literal tests for describeTitleDescriptionEvent
+  - [x] T9.1 — Write failing literal tests for describeTitleDescriptionEvent
     - 새 `packages/client/src/components/describeTitleDescriptionEvent.test.ts`(P-R 규약): T1 `change:'current'`·칭호 없음(검사 4·레벨 5) → `당신은 <levelTitle(4,5)> 철수입니다.` // alias.c:331, 칭호 40바이트 → 35바이트로 자른 칭호 // alias.c:331·:426-429, T4 `change:'set'` → `당신은 이제부터 <35바이트 절단> 철수입니다.` // alias.c:344, X3 `change:'cleared'` → `당신은 이제부터 <levelTitle> 철수입니다.`(자르지 않음) // alias.c:368, D2 `described{''}` → `당신은 서 있습니다.` // command12.c:482, D5 `described{'웃으며 '}` → `당신은 이제부터 웃으며 서 있습니다.` // command12.c:496, 색 코드 칭호 `{빨무한}검객` → `무한검객`, 그 밖 이벤트 → `undefined`
     - `describeEvent` 경유 결과가 같다
-  - [ ] T9.2 — Write failing title-column tests in new who and status sheet files
+  - [x] T9.2 — Write failing title-column tests in new who and status sheet files
     - 새 `packages/client/src/components/describeWhoEvent.title.test.ts`: P1 // command5.c:479-481 상세 행 끝이 `displayTitle(title, class, level, true)`(40바이트 칭호 → 35바이트), 칭호 없는 행은 기존과 같은 `levelTitle`, 압축 누구는 칭호가 있어도 출력이 칭호 없을 때와 같다 // command5.c:390-414, P2 // command5.c:534 사용자검색 칭호 열이 자르지 않은 칭호를 `padLegacy(…, 20)`로 채움
     - 새 `packages/client/src/components/describeStatusSheet.title.test.ts`: P3 // command4.c:51 건강 첫 줄 `철수 : <칭호> (레벨 5)`, P4 // command4.c:262 정보 `[칭  호] <칭호>`(둘 다 자르지 않음), V2 // command4.c:106 건강 마지막 줄 ` 당신은 웃으며 서 있습니다.`, 칭호 없음 → 기존 출력과 같다
-  - [ ] T9.3 — Implement describeTitleDescriptionEvent and delegate from describeEvent
+  - [x] T9.3 — Implement describeTitleDescriptionEvent and delegate from describeEvent
     - 새 `packages/client/src/components/describeTitleDescriptionEvent.ts`(< 50, `describeClassChangeEvent.ts` 모양, 문구는 `TITLE_DESCRIPTION_TEXT`, 칭호는 `displayTitle`)
     - `describeEvent.ts`: `import { describeClassChangeEvent } from './describeClassChangeEvent'` 줄 바로 뒤 import 1줄, `  if (classChangeText !== undefined) return classChangeText` 줄 바로 뒤 2줄(`const titleDescriptionText = describeTitleDescriptionEvent(event)` / `if (titleDescriptionText !== undefined) return titleDescriptionText`)
-  - [ ] T9.4 — Replace levelTitle calls with displayTitle in who and status sheet
+  - [x] T9.4 — Replace levelTitle calls with displayTitle in who and status sheet
     - `describeWhoEvent.ts`: 15행 import의 `levelTitle` → `displayTitle`, 62행 `    levelTitle(player.class, player.level)` → `    displayTitle(player.title, player.class, player.level, true)`, 119행의 `levelTitle(event.class, event.level)` → `displayTitle(event.title, event.class, event.level, false)`. `compactCell`은 고치지 않는다
     - `describeStatusSheet.ts`: 9행 import의 `levelTitle` → `displayTitle`, 87행·102행의 `levelTitle(event.class, event.level)` → `displayTitle(event.title, event.class, event.level, false)`. 90행 묘사 줄은 고치지 않는다
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/components/describeTitleDescriptionEvent.test.ts src/components/describeWhoEvent.title.test.ts src/components/describeStatusSheet.title.test.ts src/components/describeWhoEvent.test.ts src/components/describeStatusSheet.test.ts src/components/describeLookEvent.test.ts` 통과(기존 세 파일은 수정 없이 통과)
-  - [ ] `git diff "$MB" -- packages/client/src/components/describeTitleDescriptionEvent.test.ts | grep -cE '^\+[^+].*// (alias\.c:(331|344|368)|command12\.c:(482|496))'`가 5 이상
-  - [ ] `git diff "$MB" -- packages/client/src/components/describeWhoEvent.ts packages/client/src/components/describeStatusSheet.ts | grep -nE '^\+[^+].*levelTitle'`가 출력 0, exit 1
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/client/src/components/describeEvent.ts` 첫째 열 3·둘째 열 0, `describeWhoEvent.ts` 둘째 열 3, `describeStatusSheet.ts` 둘째 열 3
-  - [ ] P-L·P-N 출력 없음(`describeEvent.ts` ≤ B+3, `describeWhoEvent.ts` ≤ B+3, `describeStatusSheet.ts` ≤ B+3, 새 파일 < 50·< 120·< 150·< 150), P-F exit 0(`EventLog.tsx`·`describeLookEvent.ts`·`legacyPad.ts`·`App.tsx` 포함), P-T 허용 목록 안
-  - [ ] P-Q 통과
+  - [x] `pnpm --filter client exec vitest run src/components/describeTitleDescriptionEvent.test.ts src/components/describeWhoEvent.title.test.ts src/components/describeStatusSheet.title.test.ts src/components/describeWhoEvent.test.ts src/components/describeStatusSheet.test.ts src/components/describeLookEvent.test.ts` 통과(기존 세 파일은 수정 없이 통과)
+  - [x] `git diff "$MB" -- packages/client/src/components/describeTitleDescriptionEvent.test.ts | grep -cE '^\+[^+].*// (alias\.c:(331|344|368)|command12\.c:(482|496))'`가 5 이상
+  - [x] `git diff "$MB" -- packages/client/src/components/describeWhoEvent.ts packages/client/src/components/describeStatusSheet.ts | grep -nE '^\+[^+].*levelTitle'`가 출력 0, exit 1
+  - [x] P-A: `git diff --numstat "$MB" -- packages/client/src/components/describeEvent.ts` 첫째 열 3·둘째 열 0, `describeWhoEvent.ts` 둘째 열 3, `describeStatusSheet.ts` 둘째 열 3
+  - [x] P-L·P-N 출력 없음(`describeEvent.ts` ≤ B+3, `describeWhoEvent.ts` ≤ B+3, `describeStatusSheet.ts` ≤ B+3, 새 파일 < 50·< 120·< 150·< 150), P-F exit 0(`EventLog.tsx`·`describeLookEvent.ts`·`legacyPad.ts`·`App.tsx` 포함), P-T 허용 목록 안
+  - [x] P-Q 통과
+- **Done**: 7a45e2f500d89e4867253523592e7b995c7e9aec
 - **Commit**: `feat(client): 칭호·묘사 확인 문구와 칭호 열을 그린다`
   ```
   칭호 보기·설정·삭제와 묘사 결과를 원문 다섯 문구로 그리고, 칭호 보기·설정
