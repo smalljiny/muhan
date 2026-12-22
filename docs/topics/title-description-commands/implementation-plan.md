@@ -462,11 +462,11 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 8: 입력란 칭호·칭호삭제·묘사를 원문 줄 규칙대로 보낸다
+### [x] Story 8: 입력란 칭호·칭호삭제·묘사를 원문 줄 규칙대로 보낸다
 - **Type**: tdd
 - **Goal**: `interpretCommandLine`이 `set_title`·`clear_title`·`description` handler를 원문 줄과 함께 새 `interpretTitleDescription`에 넘기고(D15), 스펙 §3.6 판정 표대로 보기·설정·삭제·묘사 명령 또는 로컬 거부를 만들며, 어떤 줄도 `bad_payload`가 되지 않음(G5)을 property로 고정한다.
 - **Tasks**:
-  - [ ] T8.1 — Write failing tests for the three verbs in the input line
+  - [x] T8.1 — Write failing tests for the three verbs in the input line
     - 새 `packages/client/src/commandLine/interpretTitleDescriptionCommand.test.ts`(P-R 규약, `interpretCommandLine` 진입점 경유)
     - T1 // alias.c:329-334: `칭호`·`칭`(접두) → `character:showTitle{}`
     - T2 // alias.c:335-337: `<한글 39자> 칭호`(동사 앞 78바이트) → `setTitle`, `<한글 39자>a 칭호`(79) → 로컬 거부 `칭호가 너무 깁니다.`, 금지 문자를 지우기 전 폭으로 잰다(금지 문자 포함 79바이트 → 거부)
@@ -479,20 +479,21 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
     - 포트 차이: 금지 문자만·공백만 묘사 몸통 → `setDescription{''}`
     - 말하기로 풀리는 줄(`웃으며 묘사.`·끝 공백)은 이 해석에 오지 않는다(`chat:` 명령)
     - 기존 동사 해석이 그대로다: `설정`·`줄임말`·`명명` 줄 결과 불변 표본 3행
-  - [ ] T8.2 — Implement interpretTitleDescriptionCommand.ts
+  - [x] T8.2 — Implement interpretTitleDescriptionCommand.ts
     - 새 `packages/client/src/commandLine/interpretTitleDescriptionCommand.ts`(< 120): `isTitleDescriptionHandler(name: string | null)`(타입 가드), `interpretTitleDescription(handler, parsed, line)` — 스펙 §3.6 두 표의 순서대로. `TITLE_MAX_BYTES`·`DESCRIPTION_LINE_MAX_BYTES`·`TITLE_DESCRIPTION_TEXT`·`legacyByteWidth`·`stripForbiddenNameChars`는 `shared/protocol`에서 import. `command`·`reject`는 `./types.js`. composer를 쓰지 않는다(D19)
-  - [ ] T8.3 — Add raw-line branch before the action branch in interpretCommandLine
+  - [x] T8.3 — Add raw-line branch before the action branch in interpretCommandLine
     - `interpretCommandLine.ts`: `import { interpretCoreVerbCommand } from './interpretCoreVerbCommand.js'` 줄 바로 뒤 `import * as titleDescription from './interpretTitleDescriptionCommand.js'` 1줄, `    return interpretSayCommand(isSpeech(line) ? line.trim() : chatHeadOf(line))` 줄 바로 뒤(`  if (entry?.handler === 'action')` 앞) 2줄 `  if (titleDescription.isTitleDescriptionHandler(handlerName))` / `    return titleDescription.interpretTitleDescription(handlerName, parsed, line)`. `HANDLERS` 행은 더하지 않는다(D15)
-  - [ ] T8.4 — Add fast-check property that no line yields bad_payload
+  - [x] T8.4 — Add fast-check property that no line yields bad_payload
     - 새 `packages/client/src/commandLine/interpretTitleDescriptionCommand.property.test.ts`: 임의 앞부분(임의 유니코드·이름 금지 문자·공백 섞음) + ` ` + 동사(`칭호`·`칭`·`칭호삭제`·`칭호삭`·`묘사`·`묘`) 줄, 동사만 있는 줄에 대해 결과가 `reject`이거나 `clientCommandSchema.safeParse` 성공인 `command`다(말하기 끝 글자로 끝나는 줄은 생성기에서 뺀다)
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/interpretTitleDescriptionCommand.test.ts src/commandLine/interpretTitleDescriptionCommand.property.test.ts` 통과
-  - [ ] 기존 입력란 테스트가 수정 없이 통과(`pnpm --filter client exec vitest run src/commandLine`), P-T 출력이 허용 목록 안
-  - [ ] `git diff "$MB" -- packages/client/src/commandLine/interpretTitleDescriptionCommand.test.ts | grep -cE '^\+[^+].*// (alias\.c:(329|335|339|353)|command12\.c:(480|487|492))'`가 7 이상
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/client/src/commandLine/interpretCommandLine.ts` 첫째 열 3·둘째 열 0
-  - [ ] `git diff "$MB" -- packages/client/src/commandLine/interpretCommandLine.ts | grep -nE "^\+[^+].*\['(set_title|clear_title|description)'"`가 출력 0, exit 1(`HANDLERS` 행 없음)
-  - [ ] P-L·P-N 출력 없음(`interpretCommandLine.ts` ≤ B+3, 새 파일 < 120·< 300·< 150), P-F exit 0(`oracleVerbTable.ts`·`tokenizeCommandLine.ts`·`resolveVerb.ts`·`composer*.ts`·`useComposer.ts`·`interpretRenameRememberCommand.ts` 포함)
-  - [ ] P-Q 통과
+  - [x] `pnpm --filter client exec vitest run src/commandLine/interpretTitleDescriptionCommand.test.ts src/commandLine/interpretTitleDescriptionCommand.property.test.ts` 통과
+  - [x] 기존 입력란 테스트가 수정 없이 통과(`pnpm --filter client exec vitest run src/commandLine`), P-T 출력이 허용 목록 안
+  - [x] `git diff "$MB" -- packages/client/src/commandLine/interpretTitleDescriptionCommand.test.ts | grep -cE '^\+[^+].*// (alias\.c:(329|335|339|353)|command12\.c:(480|487|492))'`가 7 이상
+  - [x] P-A: `git diff --numstat "$MB" -- packages/client/src/commandLine/interpretCommandLine.ts` 첫째 열 3·둘째 열 0
+  - [x] `git diff "$MB" -- packages/client/src/commandLine/interpretCommandLine.ts | grep -nE "^\+[^+].*\['(set_title|clear_title|description)'"`가 출력 0, exit 1(`HANDLERS` 행 없음)
+  - [x] P-L·P-N 출력 없음(`interpretCommandLine.ts` ≤ B+3, 새 파일 < 120·< 300·< 150), P-F exit 0(`oracleVerbTable.ts`·`tokenizeCommandLine.ts`·`resolveVerb.ts`·`composer*.ts`·`useComposer.ts`·`interpretRenameRememberCommand.ts` 포함)
+  - [x] P-Q 통과
+- **Done**: af804778026264220947a128af587ec217f34797
 - **Commit**: `feat(client): 입력란 칭호·칭호삭제·묘사를 원문 규칙대로 보낸다`
   ```
   세 동사를 원문 줄을 받는 분기로 해석한다. 칭호는 인자가 없으면 보기,
