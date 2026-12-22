@@ -53,6 +53,7 @@ const MULTILINE_EVENT_TYPES: ReadonlySet<ServerEvent['type']> = new Set([
   // 가려진 방(obscured)의 실명·어둠 두 줄(describeEvent).
   'world:room',
   'finger:result',
+  'group:members',
 ])
 // 체력 막대 색 단계별 글자색 — 원본 display_status의 ANSI 색(creature.c:906-916)에 대응한다(계획 P5).
 const HP_BAR_TIER_COLOR: Readonly<Record<HpBarTier, string>> = {

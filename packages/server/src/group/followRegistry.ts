@@ -16,7 +16,7 @@ export interface FollowGroup {
 }
 
 /** `release`가 끊은 관계. 접속 종료 통지 대상이 된다. */
-export interface ReleasedFollow {
+interface ReleasedFollow {
   readonly leaderId?: string
   readonly followerIds: readonly string[]
 }

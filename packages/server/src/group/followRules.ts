@@ -149,7 +149,7 @@ export interface GroupSayInput {
   readonly leader: GroupSayPerson
 }
 
-export interface GroupSayRefusal {
+interface GroupSayRefusal {
   readonly name: string
   /** 대장이면 문구에 `님`이 붙는다(G6). */
   readonly leader: boolean

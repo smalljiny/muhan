@@ -439,29 +439,30 @@ COMMIT_MSG
   Refs #37
   ```
 
-### [ ] Story 6: 귀환 그룹 게이트와 추종·그룹 실소켓 통합
+### [x] Story 6: 귀환 그룹 게이트와 추종·그룹 실소켓 통합
 
 - **Type**: tdd
 - **Goal**: 귀환 3단계 그룹 게이트 "먼저 그룹에서 나오세요."를 넣고, 따라 → 이동 → 그룹 → 그룹말 → 귀환 → 접속 종료를 실소켓으로 관통한다(G4 귀환, §3.8, §3.12 실소켓, D16).
 - **Tasks**:
-  - [ ] T6.1 — Add the inGroup stage to judgeRecall and RECALL_MESSAGES
+  - [x] T6.1 — Add the inGroup stage to judgeRecall and RECALL_MESSAGES
     - `world/recall.ts`: 10-12행 주석을 "3. 그룹(대장이 있거나 따르는 사람이 있음, PDMINV 포함)이면 `inGroup`"으로 교체, `RECALL_MESSAGES`에 `inGroup: '먼저 그룹에서 나오세요.',`(command1.c:794 주석), `RecallInput`에 `readonly inGroup?: boolean` + JSDoc, `judgeRecall` 순서 전투 → 광장 → 그룹 → 박탈(60행 JSDoc 교체).
     - `world/recall.test.ts` G8 1줄 삽입만. 새 테스트 `world/recall.group.test.ts`: 전투 + 그룹 → 전투, 광장 + 그룹 → 광장, 그룹 → `inGroup`, `inGroup` 미지정 → 기존 결과.
-  - [ ] T6.2 — Pass group membership from the recall handler via optional followRegistry
+  - [x] T6.2 — Pass group membership from the recall handler via optional followRegistry
     - `movementCommandDeps.ts`: `RecallHandlerDeps`에 `readonly followRegistry?: Pick<FollowRegistry, 'groupOf'>` + JSDoc, `assembleRecallDeps`에 셋째 선택 인자(시그니처·본문 삽입만, P-A 0) — 있을 때만 키를 싣는다.
     - `handlers/recall.ts`: 84행 뒤 `inGroup: deps.followRegistry?.groupOf(characterId) !== undefined,` 삽입, 39·79행 주석 교체.
     - `commandRegistryDeps.ts` 140행 셋째 인자 `wiring.followRegistry`.
     - 새 테스트 `ws/recall.group.test.ts`: 핸들러 — 대장·따르는 사람·PDMINV 따르는 사람만 있는 대장 → `error{rule_rejected, '먼저 그룹에서 나오세요.'}` + `id` 반향 + 상태 불변, 저장소 없음 → 기존 동작. `assembleRecallDeps` — 셋째 인자 있으면 `followRegistry` 참조 그대로, 없으면 키 없음(`'followRegistry' in deps` false).
-  - [ ] T6.3 — Add real-socket integration for follow, move, group, say, recall, quit
+  - [x] T6.3 — Add real-socket integration for follow, move, group, say, recall, quit
     - 새 `packages/server/src/ws/followGroupLiveWorld.integration.test.ts`(스펙 §3.12 실소켓 ①~⑥): 방 두 개(출구 북)에 A·B·C. ① B `group:follow{A}` → B `group:followed`, A `followStarted`, C `followObserved` ② A `world:move 북` → A 새 방 `world:room`이 B 도착 presence보다 먼저, B 새 방 `world:room`, C 남음 ③ B `group:list` → 대장 A·그룹원 B ④ A `group:say{안녕}` → A·B `group:said`, C 미수신 ⑤ A `world:recall` → `error{rule_rejected, '먼저 그룹에서 나오세요.'}` ⑥ A `session:quit` → B가 `group:notice{leaderLeft}`를 퇴장 `chat:notice`보다 먼저 받고, B `group:list` → `error{rule_rejected, groupNone}`.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] `grep -cE "inGroup: '먼저 그룹에서 나오세요\.'" packages/server/src/world/recall.ts` 출력 1
-  - [ ] 귀환 deps 키 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/movementCommandDeps.test.ts packages/server/src/ws/handlers/recall.test.ts packages/server/src/ws/router.recall.test.ts` exit 0이고 세 테스트 통과
-  - [ ] G8 삽입 전용 검증: `removed packages/server/src/world/recall.test.ts` exit 1, 출력 없음, `added packages/server/src/world/recall.test.ts | wc -l` 출력 1
-  - [ ] 실소켓 통합 검증: `pnpm --filter server exec vitest run src/ws/followGroupLiveWorld.integration.test.ts` exit 0, ⑥에 `leaderLeft` 수신 인덱스 < 퇴장 공지 수신 인덱스 단언이 있다
-  - [ ] P-A: `world/recall.ts` ≤4(10-12·60), `handlers/recall.ts` ≤2(39·79), `commandRegistryDeps.ts` 1(140), `movementCommandDeps.ts`·`world/recall.test.ts` 0
-  - [ ] P-L(Story 6 행)·P-F·P-T(G8만)·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] `grep -cE "inGroup: '먼저 그룹에서 나오세요\.'" packages/server/src/world/recall.ts` 출력 1
+  - [x] 귀환 deps 키 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/movementCommandDeps.test.ts packages/server/src/ws/handlers/recall.test.ts packages/server/src/ws/router.recall.test.ts` exit 0이고 세 테스트 통과
+  - [x] G8 삽입 전용 검증: `removed packages/server/src/world/recall.test.ts` exit 1, 출력 없음, `added packages/server/src/world/recall.test.ts | wc -l` 출력 1
+  - [x] 실소켓 통합 검증: `pnpm --filter server exec vitest run src/ws/followGroupLiveWorld.integration.test.ts` exit 0, ⑥에 `leaderLeft` 수신 인덱스 < 퇴장 공지 수신 인덱스 단언이 있다
+  - [x] P-A: `world/recall.ts` ≤4(10-12·60), `handlers/recall.ts` ≤2(39·79), `commandRegistryDeps.ts` 1(140), `movementCommandDeps.ts`·`world/recall.test.ts` 0
+  - [x] P-L(Story 6 행)·P-F·P-T(G8만)·P-X 통과
+- **Done**: fb8a77c5bd0a6eca430ef9153573ccadcfb2a755
 - **Commit**: `feat(server): 귀환에 그룹 게이트를 더하고 추종·그룹 흐름을 실소켓으로 검증한다`
   ```
   귀환 판정에 원본 3단계 그룹 게이트를 넣어 대장이 있거나 따르는 사람이
