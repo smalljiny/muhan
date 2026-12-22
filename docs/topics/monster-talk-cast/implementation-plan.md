@@ -452,32 +452,33 @@ COMMIT_MSG
   Refs #401
   ```
 
-### [ ] Story 6: 대화 핸들러 주문 행동 연결과 실데이터·실소켓 검증
+### [x] Story 6: 대화 핸들러 주문 행동 연결과 실데이터·실소켓 검증
 
 - **Type**: tdd
 - **Goal**: `talk:ask`의 `cast` 행동이 실행기를 불러 본인·관찰자 이벤트와 사망 지연 통지를 순서대로 내고, 실데이터 54건 분류와 실소켓 흐름으로 확인한다(Goal 1~4, §3.1·§3.8·§3.11, D16 일부).
 - **Tasks**:
-  - [ ] T6.1 — Extend TalkHandlerDeps and assembleTalkDeps with cast executor seams
+  - [x] T6.1 — Extend TalkHandlerDeps and assembleTalkDeps with cast executor seams
     - `talkDeps.ts`: Pick 목록 `| 'logger'`(:26) 뒤 9키 삽입(`combatRegistry`·`markCharacterDirty`·`sendToCharacter`·`fireCreatureDeath`·`firePlayerDeath`·`presence`·`pvp`·`resolveSightTraits`·`currentHour`), 조립 본문 :55 뒤 9필드 `castDeps.<key>` 참조 그대로 삽입, 13행 JSDoc을 "캐릭터 저장 표시는 은신 해제 헬퍼와 주문 대상 반영기 안에서 일어난다(D12, monster-talk-cast D11)."로 교체. `TalkHandlerDeps`가 `TalkCastDeps`에 할당 가능해야 한다.
     - `talkDeps.test.ts` G2, `talk.testutil.ts` G5.
-  - [ ] T6.2 — Route the cast action through executeTalkCast in the talk handler
+  - [x] T6.2 — Route the cast action through executeTalkCast in the talk handler
     - `talk.ts`: import 1(:19 뒤 `executeTalkCast`), `ActionResult`에 `readonly trailing?: readonly ServerEvent[]`·`readonly afterResponse?: () => void` 삽입, 160행을 `case 'cast': return castAction(deps, scene, action.spell)`로 교체(`castAction`은 `TalkCastOutcome` → `ActionResult` 변환, `changes: []`), 207행 반환형 `HandlerResult | undefined`, 236행을 `const events = [...result.changes, replied, ...(result.trailing ?? [])]` + `afterResponse`가 있으면 `pushThenRun(deps, actorId, events, result.afterResponse, '대화 주문 처치 응답 송신 실패')` 후 `undefined`, 없으면 `events` 반환. 39행 머리 주석 5단계를 "주문 행동은 실행기(`talkCast.ts`)가 원본 case 3 순서로 실행한다"로 교체. `notifyObservers`는 그대로 `result.seen`을 싣는다(거부·사과·무출력이면 행동 없는 관찰 이벤트).
     - `talk.actions.test.ts` G3, `talkLiveWorld.integration.test.ts` G4.
     - 새 테스트 `talk.cast.test.ts`(핸들러 수준): 갈래별 반환 순서(지원: stats는 송신 기록에 먼저, 반환 `[talk:replied]`; 공격 생존: `[talk:replied, character:stats]`; 공포: `[talk:replied, character:stats]`; 사망: 반환 undefined, 송신 기록에서 `talk:replied`가 `chat:notice`보다 앞), 관찰자 `talk:observed.action`이 효과 있을 때만 `cast`, 거부·사과는 관찰자 action 없음, MTALKS 없는 몬스터에 주문 키워드 → 기본 대화·주문 없음, `silent` 응답 몬스터에는 주문을 실행하지 않는다(원본 :826-868에서 키워드 응답이 아님).
-  - [ ] T6.3 — Classify all 54 CAST entries of the real talk corpus
+  - [x] T6.3 — Classify all 54 CAST entries of the real talk corpus
     - 새 테스트 `packages/server/src/talk/talkCast.realData.test.ts`(테스트에서만 `ws/` import): `loadTalkCorpus()`에서 action `cast` 54건을 시전 몬스터(템플릿 302·457·460·488·611은 `fromTemplate`, 타이는 `loadWorldGraph()`의 방 1057 인스턴스)로 실행한다. 대상은 고정 플레이어(class 4, 이름 `철수`, 투명·적대 아님, 중독 아님), `rng`는 `(lo) => lo`. 단언: 서로 다른 주문 31종, 파일별 수(문주-99 23·타이-5 22·아미타불-25 4·떠돌이_검객-60 2·묘봉-71 2·포도대장-70 1), 54건 분류 집계 공격 명중 5·마법사 전용 4·직업 게이트 사과 7·지원 성공 2·버프 26·발광 2·디버프 4·미이식 4, 배치 몬스터만(문주 제외 31건) 4·3·5·1·13·1·2·2, `TALK_CAST_SPELLS`가 31종에서 축지법·저주해소를 뺀 집합과 같다, 31종 모두 `SPELL_CATALOG` 완전 일치, 실행 결과 이벤트가 `talkRepliedEventSchema`·`talkObservedEventSchema`를 통과.
-  - [ ] T6.4 — Add real-socket integration for support, apology, damage, refusal and death
+  - [x] T6.4 — Add real-socket integration for support, apology, damage, refusal and death
     - 새 `packages/server/src/ws/talkCast.integration.test.ts`(`buildMongoSocketApp`, `talkLiveWorld.integration.test.ts` 선례 — `talkCorpus.js`를 `vi.mock`으로 합성 말뭉치, 하네스 동결): 몬스터 '아미타불'(class 0, 모든 주문 습득, mp 9999)·'검객'(class 0, 뇌전 습득, mp 100, MDINVI 없음, MINVIS 없음 — 지목 가능)·'포졸'(적대 픽스처). A가 말하고 B가 본다. ① A 중독 상태로 '아미타불' "독치료"(해독) → A `character:stats`(중독 해제) → `talk:replied{cast{support{cure}}}`, B `talk:observed{cast{support}}` ② "치료"(class 게이트) → A `castApology`, B 관찰 action 없음 ③ '검객' "이놈"(뇌전) → A `talk:replied{offensive{died:false}}` → `character:stats`, B `offensive{died:false}` ④ A 투명(은둔법 버프) → '검객' 사과(MDINVI 없음) ⑤ '포졸' "덤벼" 뒤 "치료" → `castRefused` ⑥ A HP 1로 '검객' "이놈" → B `talk:observed{died:true}`, A 프레임 순서 `talk:replied{died:true}` → `chat:notice{died, killer:{kind:'creature', name:'검객'}}` → 부활 `world:room`, B도 `chat:notice`를 받는다 ⑦ 저장 — 종료 뒤 A 문서의 HP가 부활 값이다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] 주문 행동 연결 검증: `grep -c '후속 토픽 몫' packages/server/src/ws/handlers/talk.ts` 출력 0, exit 1
-  - [ ] 실데이터 분류 검증: `pnpm --filter server exec vitest run src/talk/talkCast.realData.test.ts` exit 0
-  - [ ] 실소켓 검증: `pnpm --filter server exec vitest run src/ws/talkCast.integration.test.ts src/ws/talkLiveWorld.integration.test.ts` exit 0, ⑥에 `talk:replied` 수신 인덱스 < `chat:notice` 수신 인덱스 단언이 있다
-  - [ ] 조립 호출 불변 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/commandRegistryDeps.ts packages/server/src/ws/router.ts packages/server/src/ws/router.talk.test.ts` exit 0(G16·G18)
-  - [ ] 자원 집계 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/talk/talk.realData.test.ts data/talk` exit 0이고 테스트 통과(G12)
-  - [ ] knip 검증: P-V knip 명령이 출력 없음, exit 1
-  - [ ] P-A: `talk.ts` 누적 ≤7(Story 2 셋 + 39·160·207·236), `talkDeps.ts` 1(13), `talkDeps.test.ts` 1(45), `talk.actions.test.ts` 1(122), `talkLiveWorld.integration.test.ts` 2(285·288), 그 밖 이 Story 기존 파일 삭제 0
-  - [ ] P-L(Story 6 행)·P-F·P-G·P-T(G2~G5만)·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] 주문 행동 연결 검증: `grep -c '후속 토픽 몫' packages/server/src/ws/handlers/talk.ts` 출력 0, exit 1
+  - [x] 실데이터 분류 검증: `pnpm --filter server exec vitest run src/talk/talkCast.realData.test.ts` exit 0
+  - [x] 실소켓 검증: `pnpm --filter server exec vitest run src/ws/talkCast.integration.test.ts src/ws/talkLiveWorld.integration.test.ts` exit 0, ⑥에 `talk:replied` 수신 인덱스 < `chat:notice` 수신 인덱스 단언이 있다
+  - [x] 조립 호출 불변 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/commandRegistryDeps.ts packages/server/src/ws/router.ts packages/server/src/ws/router.talk.test.ts` exit 0(G16·G18)
+  - [x] 자원 집계 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/talk/talk.realData.test.ts data/talk` exit 0이고 테스트 통과(G12)
+  - [x] knip 검증: P-V knip 명령이 출력 없음, exit 1
+  - [x] P-A: `talk.ts` 누적 ≤7(Story 2 셋 + 39·160·207·236), `talkDeps.ts` 1(13), `talkDeps.test.ts` 1(45), `talk.actions.test.ts` 1(122), `talkLiveWorld.integration.test.ts` 2(285·288), 그 밖 이 Story 기존 파일 삭제 0
+  - [x] P-L(Story 6 행)·P-F·P-G·P-T(G2~G5만)·P-X 통과
+- **Done**: c30b8947f7cc17cc0dcc776614fbdb56d84aea4d
 - **Commit**: `feat(server): 대화 주문 행동을 연결하고 실데이터·실소켓으로 검증한다`
   ```
   대화 응답의 주문 행동이 실행기를 불러 결과를 본인 응답과 관찰자 통지의
