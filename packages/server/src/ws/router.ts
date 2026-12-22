@@ -55,6 +55,7 @@ import { createRenameRememberHandler } from './handlers/renameRemember.js'
 import type { RenameRememberHandlerDeps } from './renameRememberDeps.js'
 import { createMemoHandler } from './handlers/memo.js'
 import type { MemoHandlerDeps } from './memoDeps.js'
+import { createStatUpgradeHandler, type StatUpgradeHandlerDeps } from './handlers/statUpgrade.js'
 import { createBankHandler } from './handlers/bankCommand.js'
 import type { BankHandlerDeps } from './bankDeps.js'
 import { createMailHandler } from './handlers/mail.js'
@@ -185,6 +186,8 @@ export interface GameCommandDeps {
   readonly renameRemember?: RenameRememberHandlerDeps
   /** 메모 명령 묶음(#346) — 메모(memo:write)가 쓴다. 묶음에 메모 저장소가 있을 때만 실린다. */
   readonly memo?: MemoHandlerDeps
+  /** 향상 명령 묶음(#346) — 향상(progress:statUpgrade)이 쓴다. */
+  readonly statUpgrade?: StatUpgradeHandlerDeps
   /** 은행 명령 묶음 — 잔액·입금·출금·보관물·받아(item:bank 하나에 action으로 가른다)가 쓴다. 은행 입력이 있을 때만 실린다. */
   readonly bank?: BankHandlerDeps
   /** 몬스터 상점 명령 묶음(#277) — 선택·구입(item:merchant 하나에 action으로 가른다)이 쓴다. */
@@ -360,6 +363,9 @@ export function createCommandRegistry(
   }
   if (deps?.memo !== undefined) {
     registry.set('memo:write', createMemoHandler(deps.memo))
+  }
+  if (deps?.statUpgrade !== undefined) {
+    registry.set('progress:statUpgrade', createStatUpgradeHandler(deps.statUpgrade))
   }
   if (deps?.bank !== undefined) {
     registry.set('item:bank', createBankHandler(deps.bank))

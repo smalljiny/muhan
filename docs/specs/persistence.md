@@ -53,6 +53,8 @@
 | `aliases` | `array(strictObject({ name, body })).max(50)`, optional(엔트리는 와이어 `aliasEntrySchema` — 이름은 원본 바이트 폭 14·공백과 `#` 없음·`~!` 아님만 보고 이름 금지 문자는 검사하지 않는다, 본문 256자·금지 문자 없음) | 줄임말 목록(원본 `alias/<이름>` 파일). 정의 순서를 유지한다. 키 부재=빈 목록, 모두 지우면 `[]` 대입. backfill·`schemaVersion` bump가 없다. 되돌릴 때는 필드를 먼저 `$unset`한다([command-aliases.md](command-aliases.md)) |
 | `title` | `string`(원본 바이트 폭 ≤ 78), optional | 고른 칭호 원문(원본 `alias/<이름>` 파일의 칭호 구획, 색 코드·공백 포함). 키 부재·`''`=직업·레벨 칭호이고 지우기는 `''` 대입이다. 길이만 보고 금지 문자는 검사하지 않는다. backfill·`schemaVersion` bump가 없다. 되돌릴 때는 필드를 먼저 `$unset`한다([growth-personal-commands.md](growth-personal-commands.md)) |
 | `description` | `string`(원본 바이트 폭 ≤ 79), optional | 묘사(원본 `creature.description[80]`). 끝 공백까지 원본 저장값 그대로다. 키 부재·`''`=없음. 나머지 규칙은 `title`과 같다([growth-personal-commands.md](growth-personal-commands.md)) |
+| `hpMaxBonus` | `int().min(0)`, optional | 향상으로 산 최대 체력 영구 가산분. 초인의 기본 최대치 800에만 더하고 다른 직업은 읽지 않는다. 키 부재=0, 상한 없음. backfill·`schemaVersion` bump가 없다. 되돌릴 때는 필드를 먼저 `$unset`한다([growth-personal-commands.md](growth-personal-commands.md)) |
+| `mpMaxBonus` | `int().min(0)`, optional | 향상으로 산 최대 도력 영구 가산분(기본 최대치 600). 나머지 규칙은 `hpMaxBonus`와 같다([growth-personal-commands.md](growth-personal-commands.md)) |
 | `dmInvisible` | `boolean().optional()` | DM 투명(PDMINV). 선택 필드, `false`=꺼짐([character-flags.md](character-flags.md)) |
 | `chaos` | `boolean().optional()` | 혼돈(PCHAOS). 선택 필드, `false`=꺼짐([character-flags.md](character-flags.md)) |
 | `wimpy` | `strictObject({ threshold: int().min(2) }).nullable().optional()` | 자동 도주 임계값(PWIMPY). 선택 필드, `null`=꺼짐([character-flags.md](character-flags.md)) |

@@ -189,5 +189,9 @@ export const chatNoticeEventSchema = z.strictObject({
       kind: z.literal('prestige'),
       name: characterNameSchema('chat:notice.name'),
     }),
+    z.strictObject({
+      kind: z.literal('statUpgrade'),
+      name: characterNameSchema('chat:notice.name'),
+    }),
   ]),
 })

@@ -38,6 +38,7 @@ import { interpretSkillCommand } from './interpretSkillCommand.js'
 import { interpretTeachCommand } from './interpretTeachCommand.js'
 import * as renameRemember from './interpretRenameRememberCommand.js'
 import { interpretMemoCommand } from './interpretMemoCommand.js'
+import { interpretStatUpgradeCommand } from './interpretStatUpgradeCommand.js'
 import { interpretSocialVerb } from './interpretSocialAction.js'
 import { resolveVerbEntry } from './resolveVerb.js'
 import { isSpeech, tokenizeCommandLine, type ParsedCommandLine } from './tokenizeCommandLine.js'
@@ -114,6 +115,7 @@ const HANDLERS: ReadonlyMap<string, CommandLineHandler> = new Map<string, Comman
   ['study', (parsed) => interpretCoreVerbCommand('study', parsed)],
   ['train', (parsed) => interpretCoreVerbCommand('train', parsed)],
   ['change_class', (parsed) => interpretCoreVerbCommand('change_class', parsed)],
+  ['buy_states', (parsed) => interpretStatUpgradeCommand(parsed)],
   ['flee', (parsed) => interpretCoreVerbCommand('flee', parsed)],
   ['hide', (parsed) => interpretCoreVerbCommand('hide', parsed)],
   ['search', (parsed) => interpretSearchTrackCommand('search', parsed)],

@@ -213,6 +213,10 @@ export const characterSchema = z.strictObject({
   // 묘사(선택) — 원본 `creature.description[80]`. 끝 공백까지 원본 저장값 그대로다. 키 부재·'' = 없음.
   title: storedTitleSchema.optional(),
   description: storedDescriptionSchema.optional(),
+  // 최대 체력·도력 영구 가산분(선택) — 원본 향상(buy_states)이 저장 hpmax·mpmax에 더한 양. 초인 기본 최대치(800·600)에 더한다.
+  // 키 부재 = 0. 줄어드는 경로가 없어 $set만으로 충분하다. backfill·스키마 버전 변경 없음.
+  hpMaxBonus: z.int().min(0).optional(),
+  mpMaxBonus: z.int().min(0).optional(),
   // 마지막 접속 틱(선택) — 오라클 lasttime[LT_HOURS].ltime. 스냅샷마다 찍고 hydrate 보정에 쓴다.
   lastSeenTick: z.int().min(0).optional(),
 })

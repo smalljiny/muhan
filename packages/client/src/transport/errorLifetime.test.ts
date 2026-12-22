@@ -60,6 +60,7 @@ const CLEARING_TYPES: ReadonlyArray<ServerEvent['type']> = [
   'item:renamed',
   'item:remembered',
   'memo:written',
+  'progress:statUpgraded',
   'item:bounced',
   'item:consumed',
   'item:given',
