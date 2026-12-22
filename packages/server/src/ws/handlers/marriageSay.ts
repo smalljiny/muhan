@@ -12,6 +12,9 @@ import { findLiveSpouse } from './marriageSpouse.js'
 /**
  * 사랑말(`marriage:say`) 핸들러 — 원본 `m_send`(command11.c:1235-1274). 배우자에게만 가는 통로라 원본처럼 침묵과
  * 듣기 거부를 보지 않는다(D7). 배우자를 찾을 때도 가시성을 보지 않고, 이름만 받는 쪽 시점으로 가린다(`%M`).
+ *
+ * 한쪽 문서만 저장되고 서버가 죽으면 상대는 이미 배우자가 아닐 수 있다. 상대는 이 말을 거부할 수단이 없으므로,
+ * 서로 배우자가 아니면 접속하지 않은 것으로 본다.
  */
 export function createMarriageSayHandler(deps: MarriageHandlerDeps): CommandHandler {
   return (command: ClientCommand, actor: ActorContext): HandlerResult | undefined => {
@@ -22,7 +25,8 @@ export function createMarriageSayHandler(deps: MarriageHandlerDeps): CommandHand
     const { character } = scope.live
 
     const married = isMarried(character)
-    const spouse = findLiveSpouse(deps, character)
+    const found = findLiveSpouse(deps, character)
+    const spouse = found?.character.spouseName === character.name ? found : undefined
     const text = normalizeChatText(command.text)
     const verdict = judgeMarriageSay({ married, spouseLive: spouse !== undefined, text })
     if (verdict.kind === 'rejected') {

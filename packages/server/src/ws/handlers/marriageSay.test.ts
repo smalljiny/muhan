@@ -55,6 +55,18 @@ describe('createMarriageSayHandler — 거부', () => {
       message: MARRIAGE_TEXT.spouseAway,
     },
     {
+      name: '한쪽만 저장돼 상대가 미혼이면 배우자가 없는 것으로 본다',
+      options: { bride: { spouseName: null } },
+      text: TEXT,
+      message: MARRIAGE_TEXT.spouseAway,
+    },
+    {
+      name: '한쪽만 저장돼 상대가 재혼했으면 배우자가 없는 것으로 본다',
+      options: { bride: { spouseName: '연적' } },
+      text: TEXT,
+      message: MARRIAGE_TEXT.spouseAway,
+    },
+    {
       name: 'S3 본문이 없다 // command11.c:1260',
       options: {},
       text: '',

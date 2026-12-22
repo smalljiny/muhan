@@ -5,7 +5,7 @@ import {
   type ClientCommand,
   type ServerEvent,
 } from 'shared'
-import { findWhoTarget } from '../../info/whoList.js'
+import { foldAscii } from '../../info/whoList.js'
 import { MALE } from '../../items/flags.js'
 import {
   isMarried,
@@ -43,6 +43,20 @@ function personFrom(character: Character, now: number): MarriagePerson {
     married: isMarried(character),
     flags,
   }
+}
+
+/**
+ * 이름으로 대상을 찾는다. 입력란이 이름을 소문자로 바꿔 보내므로 ASCII 대소문자를 접어 비교하되, 접은 이름이 같은
+ * 사람이 둘 이상이면 누구인지 알 수 없어 찾지 못한 것으로 본다. 첫 사람을 고르면 `Kim`에게 청혼하려다 `kim`의
+ * 청혼을 받아들여 남과 성혼할 수 있다.
+ */
+function findMarryTarget(
+  entries: readonly LiveCharacter[],
+  name: string,
+): LiveCharacter | undefined {
+  const wanted = foldAscii(name)
+  const matches = entries.filter((entry) => foldAscii(entry.character.name) === wanted)
+  return matches.length === 1 ? matches[0] : undefined
 }
 
 function marryTargetOf(
@@ -100,8 +114,7 @@ export function createMarryHandler(deps: MarriageHandlerDeps): CommandHandler {
 
     // 명령당 시각 1회 — 두 사람의 flags를 같은 시각으로 합성한다.
     const now = deps.now()
-    const entries = deps.liveRegistry.list()
-    const target = findWhoTarget(entries, command.target, (entry) => entry.character.name)
+    const target = findMarryTarget(deps.liveRegistry.list(), command.target)
     const verdict = judgeMarry({
       roomFlags: room.flags,
       actor: personFrom(live.character, now),

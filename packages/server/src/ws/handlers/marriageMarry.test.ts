@@ -311,3 +311,28 @@ describe('createMarryHandler — 성혼(M12)', () => {
     expect(seen).toEqual([[BRIDE_NAME, GROOM_NAME, undefined]])
   })
 })
+
+describe('createMarryHandler — 대소문자만 다른 이름', () => {
+  const LOWER: Person = { _id: 'lower', name: 'kim', gender: FEMALE }
+  const UPPER: Person = { _id: 'upper', name: 'Kim', gender: FEMALE }
+
+  // 입력란은 이름을 소문자로 바꿔 보내므로 어느 쪽을 가리켰는지 서버가 알 수 없다.
+  it.each(['kim', 'Kim'])(
+    '둘이 함께 접속해 있으면 청혼해 둔 쪽과도 성혼하지 않는다(%s)',
+    (target) => {
+      const h = run({ others: [LOWER, UPPER], proposals: [[LOWER._id, GROOM]] }, target)
+
+      expect(h.events).toEqual(rejected(MARRIAGE_TEXT.notFound))
+      expect(h.sent).toEqual([])
+      expect(h.spouseOf(GROOM)).toBe(h.spouseOf('upper'))
+      expect(h.markCharacterDirty).not.toHaveBeenCalled()
+      expect(h.ledger.proposalOf(LOWER._id)).toBe(GROOM)
+    },
+  )
+
+  it('한 사람만 접속해 있으면 대소문자를 가리지 않고 찾는다', () => {
+    const h = run({ others: [UPPER] }, 'kim')
+
+    expect(h.events).toEqual([result({ kind: 'proposed', name: 'Kim' })])
+  })
+})
