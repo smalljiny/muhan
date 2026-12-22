@@ -449,25 +449,26 @@ COMMIT_MSG
   Refs #37
   ```
 
-### [ ] Story 4: 가입·허가·탈퇴·추방·조회 순수 판정과 소속 정리
+### [x] Story 4: 가입·허가·탈퇴·추방·조회 순수 판정과 소속 정리
 
 - **Type**: tdd
 - **Goal**: 원본 판정 순서를 문자열 없는 순수 함수로 옮기고, 소속 행·패거리 문서로 거울과 두목을 계산하는 `reconcileFamily`를 만든다(G2·G3·G4 판정, §3.4·§3.5, D4·D8·D9).
 - **Tasks**:
-  - [ ] T4.1 — Implement reconcileFamily returning mirror, isBoss, and dropMembership
+  - [x] T4.1 — Implement reconcileFamily returning mirror, isBoss, and dropMembership
     - 새 `packages/server/src/family/familyReconcile.ts`(< 80줄): 스펙 §3.4 표 네 행 그대로. `isBoss` = 결과 거울이 켜졌고 `family.bossName === character.name`. 입력 불변, `familyRecall` 미참조.
     - 새 테스트 `familyReconcile.test.ts`: 표 네 행(`// player.c:69-82`), 두목 이름 대소문자 다름 → 두목 아님(`strcmp`), 해체 문서의 두목 → 거울 null·두목 아님, 거울이 다른 번호를 가리키던 캐릭터 → 소속 행 번호로 교정.
     - 새 테스트 `familyReconcile.property.test.ts`(fast-check): 정리 멱등(결과 거울로 다시 넣어도 같은 결과), 거울은 소속 행 `member` + 해체 아닌 문서일 때만 켜짐, `isBoss`이면 거울이 켜짐, `dropMembership`이면 거울 null.
-  - [ ] T4.2 — Implement judge functions for join, approve, leave, expel, who, roster
+  - [x] T4.2 — Implement judge functions for join, approve, leave, expel, who, roster
     - 새 `packages/server/src/family/familyRules.ts`(< 300줄): `judgeJoinOpen`·`judgeApply`·`judgeApprove`·`judgeLeave`·`judgeExpel`·`judgeFamilyWho`·`judgeRoster`. 반환은 `kind` 판별 union(거부 kind는 J1·J2·J4·J5·J7, A1~A5, L1·L3·L6, X1~X6, W1~W3, M1에 1:1, 통과는 필요한 값 — 보조금 냥 `subsidyUnits × FAMILY_SUBSIDY_UNIT`, 탈퇴비 `× 2`). 판정 순서는 스펙 §3.5 표 그대로(예: A1 두목 아님이 A2 빈 대상보다 먼저, L2 신청 취소는 확인 질문 전). 가시성(`isFoundByWhois`)·접속 여부는 입력 불리언으로 받는다(호출자가 계산). rng·시계·문자열 미사용.
     - 새 테스트 `familyRules.test.ts`: 원본 줄 번호 대조 표 — J1~J9(`command11.c:505-580`)·A1~A6(`:602-647`)·L1~L7(`:680-724`)·X1~X6(`command12.c:169-231`)·W1~W5(`command11.c:788-843`)·M1~M2(`command12.c:311-335`)·F1(`command11.c:847-865`) 행마다 한 케이스(`it.each`, 행 이름에 `// <파일>:<줄>`). 각 케이스는 검증 대상보다 앞선 판정을 모두 통과하는 입력으로 만든다(다층 가드 원칙, `.harness/rules/testing.md`). 금액 경계(소지금 = 보조금 → 통과, 보조금 − 1 → A5, 소지금 = 탈퇴비 → 통과).
     - 새 테스트 `familyRules.property.test.ts`: 허가 보조금 보존(두목 감소분 = 대상 증가분 = `subsidyUnits × 10000`), 탈퇴 뒤 소지금 = 이전 − `subsidyUnits × 20000` ≥ 0, 거부 결과는 금액을 싣지 않는다, 임의 입력에서 던지지 않는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] 원본 대조 검증: `grep -cE '// (command11|command12)\.c:' packages/server/src/family/familyRules.test.ts` 출력 37 이상(J9·A6·L7·X6·W5·M2·F1 행 합)
-  - [ ] 순수성 검증: `added packages/server/src/family/familyRules.ts packages/server/src/family/familyReconcile.ts | grep -E "FAMILY_TEXT|Date\.now|Math\.random|from '\.\./ws/"` exit 1, 출력 없음
-  - [ ] P-A: 이 Story는 기존 파일을 바꾸지 않는다
-  - [ ] P-L·P-F·P-G(기존 테스트 변경 없음)·P-T·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] 원본 대조 검증: `grep -cE '// (command11|command12)\.c:' packages/server/src/family/familyRules.test.ts` 출력 37 이상(J9·A6·L7·X6·W5·M2·F1 행 합)
+  - [x] 순수성 검증: `added packages/server/src/family/familyRules.ts packages/server/src/family/familyReconcile.ts | grep -E "FAMILY_TEXT|Date\.now|Math\.random|from '\.\./ws/"` exit 1, 출력 없음
+  - [x] P-A: 이 Story는 기존 파일을 바꾸지 않는다
+  - [x] P-L·P-F·P-G(기존 테스트 변경 없음)·P-T·P-X 통과
+- **Done**: 83c1f487dbe32a604519bcca5cc084f011578cd1
 - **Commit**: `feat(server): 패거리 명령 판정과 소속 정리를 순수 함수로 옮긴다`
   ```
   패거리가입·가입허가·패거리탈퇴·패거리추방·패거리누구·패거리원의 원본

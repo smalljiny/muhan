@@ -271,6 +271,11 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'group:members': true,
   'group:said': false,
   'group:notice': false,
+  // 패거리 대화 단계·결과·목록은 본인 요청의 성공이고, 통지는 남의 행동으로 온다.
+  'family:composing': true,
+  'family:result': true,
+  'family:notice': false,
+  'family:listing': true,
   // 게시판 목록·쓰기 허락·등록·글·삭제는 본인 요청의 성공이고, 관찰 통지는 타인 행동 통지다.
   'board:listing': true,
   'board:composing': true,

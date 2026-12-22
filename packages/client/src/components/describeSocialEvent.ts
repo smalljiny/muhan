@@ -12,6 +12,7 @@
 // 문자열은 React 텍스트 노드로만 렌더되므로 여기서 이스케이프하지 않는다.
 
 import { SOCIAL_ACTION_GROUP, classLabel, type ServerEvent } from 'shared/protocol'
+import { FAMILY_TEXT } from 'shared/protocol'
 import { SOCIAL_ACTION_PHRASES, type PhraseLines } from './socialActionPhrases'
 
 type ActedEvent = Extract<ServerEvent, { type: 'chat:acted' }>
@@ -79,6 +80,10 @@ function describeNotice(notice: Notice): string {
       return `### ${notice.name}님께서 초인이 되셨습니다!!`
     case 'statUpgrade':
       return `### ${notice.name}님의 능력치가 향상이 되었습니다!`
+    case 'familyJoined':
+      return FAMILY_TEXT.joinedNotice(notice.name, notice.family)
+    case 'familyLeft':
+      return FAMILY_TEXT.leftNotice(notice.name, notice.family)
   }
 }
 

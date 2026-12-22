@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { CHARACTER_NAME_MAX, CHAT_TARGET_MAX, CHAT_TEXT_MAX } from './payloads.js'
 import { containsForbiddenChatChars, containsForbiddenNameChars } from './chatText.js'
+import { familyNameSchema } from './familyText.js'
 import { socialActionSchema } from './socialActions.js'
 
 /**
@@ -192,6 +193,16 @@ export const chatNoticeEventSchema = z.strictObject({
     z.strictObject({
       kind: z.literal('statUpgrade'),
       name: characterNameSchema('chat:notice.name'),
+    }),
+    z.strictObject({
+      kind: z.literal('familyJoined'),
+      name: characterNameSchema('chat:notice.name'),
+      family: familyNameSchema,
+    }),
+    z.strictObject({
+      kind: z.literal('familyLeft'),
+      name: characterNameSchema('chat:notice.name'),
+      family: familyNameSchema,
     }),
   ]),
 })
