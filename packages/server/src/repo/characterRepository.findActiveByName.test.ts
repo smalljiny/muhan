@@ -79,8 +79,10 @@ describe('CharacterRepository.findActiveByName (integration)', () => {
   })
 
   it('Kim·kim 둘 다 있으면 kim 입력은 Kim을 고른다(원본 규칙 우선)', async () => {
-    await repo.insert(makeCharacter({ _id: 'c-kim', name: 'kim', accountId: 'acc-2' }))
-    await repo.insert(makeCharacter({ _id: 'c-Kim', name: 'Kim' }))
+    // 이 변경 전에 만든 캐릭터 — 대소문자만 다른 이름은 이제 insert로 함께 만들 수 없다.
+    const raw = db.collection<{ _id: string }>('characters')
+    await raw.insertOne(makeCharacter({ _id: 'c-kim', name: 'kim', accountId: 'acc-2' }))
+    await raw.insertOne(makeCharacter({ _id: 'c-Kim', name: 'Kim' }))
     expect(await repo.findActiveByName('kim')).toEqual({ _id: 'c-Kim', name: 'Kim' })
   })
 

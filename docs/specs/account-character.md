@@ -54,6 +54,7 @@ accounts 컬렉션(`_id`=firebase uid) 저장소. 생성자 주입(`Db`), insert
 E2-1 저장소에 계정 조회·soft-delete를 더한다:
 
 - `findByAccount(accountId)` — `find({ accountId, status: { $ne: 'deleted' } })`. graveyard 캐릭터를 목록에서 배제한다(재로그인 차단 불변식). name unique 인덱스는 보존.
+- 이름 유일성 — 새 캐릭터는 영문 대소문자만 다른 이름과도 겹칠 수 없다. 저장 필드 `nameKey`, 인덱스, `insert`·`isNameTaken`·`listNameOverlaps`의 규칙과 되돌리기 절차는 [`persistence.md`](persistence.md) 「캐릭터 이름의 유일성」이 기준이다.
 - `init() += createIndex({ accountId: 1 })`(non-unique — 한 계정이 여러 캐릭터 소유). 기존 name unique 인덱스 생성은 보존.
 - `softDelete(id)` — `updateById(id, { status: 'deleted', deletedAt })`. 물리 `deleteById` 미사용. `findById`는 여전히 문서를 돌려줘 감사·복원 여지를 남긴다(하드 삭제와 구별). matchedCount===0이면 `DocumentNotFoundError`.
 - patch 검증 스키마는 `status.removeDefault()`를 벗겨 파생한다(accountRepository와 동일 이유) — status를 뺀 부분 패치가 무덤 문서를 `active`로 부활시키는 silent write를 막는다.
@@ -91,6 +92,33 @@ E3-2의 `ConnectionState` 핸들러 맵에 `delete` 상태를 더하고, create 
 
 - **54pt 포인트바이** — 단일 구조화 문자열(공백 구분 5정수, 순서 str·dex·con·int·piety = characterSchema.stats 튜플 순서)을 한 프롬프트로 받는다(5개 서브 프롬프트 아님). 검증: 5값·각 3~18·합 ≤54. 위반 시 현재 단계 유지(재응답). decimal-only 토큰만 허용(`1e1`·`0x10`·`+5` 스머글링 차단).
 - **종족 보정·확정** — confirm에서 point-buy 검증 **후** 종족 보정을 더한다(`applyRaceModifiers`). **no-clamp** — 보정 후 3~18 재검사 없이 저장한다(as-shipped 동작이며 원작 구현 결함일 수 있다. clamp는 #80의 read-time bonus가 맡는다). 세이브: 종족 보정 stats·gold=500·초기 방·accountId·gender·weapon·chaos(악 선택이면 true)·alignment 0. 파생 HP/MP·up_level은 #80로 defer.
+
+#### 쓸 수 없는 이름
+
+이미 있는 이름은 영문 대소문자만 달라도 쓸 수 없다. 삭제된 캐릭터의 이름도 마찬가지다. 거부하는 시점은 둘이고 문구는 `이미 있는 이름입니다. 영문 대소문자만 다른 이름도 쓸 수 없습니다.`로 같다(포트 문구).
+
+| 시점 | 처리 |
+|---|---|
+| 이름 단계 | 형식 검증을 통과한 이름을 `isCharacterNameTaken`으로 확인한다. 이미 있으면 `error{rule_rejected}`를 보내고 이름 단계에 머문다. 진행 데드라인은 다시 걸지 않는다 |
+| 확정 | `createCharacter`가 `CharacterNameTakenError`를 던지면 입력을 비우고 이름 단계로 돌아가 `session:prompt{create:name}`, `error{rule_rejected}` 순서로 보낸다. 클라이언트는 `session:prompt`를 받으면 일시 오류를 지우므로 오류가 뒤에 와야 보인다 |
+
+- 최종 판정은 확정이 한다. 이름 단계의 확인은 8단계를 마치기 전에 알리려는 것이고, 그 뒤에 다른 사람이 같은 이름을 먼저 만들 수 있다.
+- 조회나 생성의 다른 오류는 `error{internal}`이 된다. 기다리는 사이 소켓이 닫히면 아무것도 보내지 않고 진행도 바꾸지 않는다.
+- ASCII `A-Z`만 접는다. 입력란의 소문자 변환과 이름 조회가 같은 범위다. 이름은 입력한 대소문자로 저장한다.
+- 삭제된 이름을 따로 구분하지 않고 같은 문구로 알린다.
+- `InMemorySessionAuthAdapter`도 모든 계정의 이름을 접어 비교한다. 다만 삭제하면 목록에서 사라지므로 그 이름은 다시 쓸 수 있다.
+
+### 겹친 이름 점검 — `ops:names`
+
+이 제약이 생기기 전에 만든 캐릭터는 이름이 겹친 채 남아 있을 수 있다. 그 캐릭터들은 그대로 접속하고 플레이한다. 배우자와 두목 기록이 이름을 문자열로 가리켜 일괄 변경이 다른 데이터를 깨뜨리므로 자동으로 고치지 않는다. 점검 명령은 보여 주기만 하고 처리는 운영자가 정한다.
+
+개발은 `pnpm --filter server ops:names check`, 운영은 `node --env-file=<env 파일> packages/server/dist/ops/nameCheckMain.js check`이다. env는 `MONGODB_URI`·`MONGODB_DB_NAME`만 읽는다. DB에 쓰지 않고 인덱스도 만들지 않으므로 서버가 떠 있거나 배포하기 전에도 돌릴 수 있다.
+
+- 접은 이름이 같은 캐릭터가 둘 이상인 묶음만 접은 이름 순서로 낸다. 묶음 안은 이름의 코드 유닛 순서이고, 이름이 같으면 id 순서다.
+- 캐릭터마다 이름(JSON 문자열), id, 삭제 여부를 보인다. 계정 id는 내지 않는다.
+- 끝줄은 `겹치는 이름 <n>묶음, 캐릭터 <m>명`이다. 없으면 `겹치는 이름이 없습니다.`이다.
+- 종료 코드는 점검을 마치면 0(겹침 유무와 무관), 사용법 오류 1, env·DB 오류 2다.
+- 겹친 이름이 있으면 접은 이름이 같은 새 캐릭터는 어떤 대소문자로도 만들 수 없다.
 
 ### 선택·진입·재개
 

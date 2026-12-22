@@ -243,6 +243,7 @@ describe('characterSelect StateHandler.handleInput (2층)', () => {
       sessionAuth: {
         validateSessionCookie: () => Promise.resolve(null),
         listCharacters: () => Promise.resolve([]),
+        isCharacterNameTaken: () => Promise.reject(boom),
         createCharacter: () => Promise.reject(boom),
         assertOwnership: () => Promise.reject(boom),
         deleteCharacter: () => Promise.reject(boom),

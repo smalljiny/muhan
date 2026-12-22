@@ -55,7 +55,10 @@ describe('FamilyStore 계약', () => {
 
   const real = async (seed: Seed): Promise<FamilyStore> => {
     for (const family of seed.families ?? []) await families.putFamily(family)
-    for (const character of seed.characters ?? []) await characters.insert(character)
+    // 이 변경 전에 만든 캐릭터 — 대소문자만 다른 이름은 이제 insert로 함께 만들 수 없다.
+    for (const character of seed.characters ?? []) {
+      await harness.db.collection<{ _id: string }>('characters').insertOne(character)
+    }
     const rows = (seed.memberships ?? []).map(({ characterId, ...rest }) => ({
       _id: characterId,
       ...rest,

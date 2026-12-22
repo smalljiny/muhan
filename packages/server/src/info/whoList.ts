@@ -12,6 +12,7 @@
  * 두지만 사용자검색에는 예외가 없다. 은신(PHIDDN)은 두 명령 모두 보지 않는다.
  */
 import { SUB_DM } from '../combat/constants.js'
+import { foldAscii } from '../util/foldAscii.js'
 import { F_ISSET, PBLIND, PDINVI, PDMINV, PINVIS } from '../world/hexFlags.js'
 
 /** 누구 가시성 판정의 관찰자 — 본인 비교용 id, 운영자 예외용 class, 합성 P-flag. */
@@ -76,10 +77,7 @@ export function whoLayout(total: number, long: boolean): WhoLayout {
   return total > COMPACT_THRESHOLD && !long ? 'compact' : 'wide'
 }
 
-/** ASCII A-Z만 소문자로 접는다(P4). `toLowerCase`는 ASCII 밖 문자도 바꾸므로 쓰지 않는다. */
-export function foldAscii(text: string): string {
-  return text.replace(/[A-Z]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 32))
-}
+export { foldAscii }
 
 /**
  * 이름이 ASCII 대소문자를 무시하고 완전히 같은 첫 엔트리를 찾는다(player.c:1291 find_who).

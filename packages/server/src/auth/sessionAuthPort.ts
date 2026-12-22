@@ -9,7 +9,7 @@ import type { CharacterSummary } from 'shared'
  * 실 firebase 세션 쿠키 검증 어댑터와 accountId↔character의 Mongo 영구화가 이 포트를
  * 구현한다 — 여기(E3)에는 실 firebase·Mongo 구현을 두지 않고 인메모리 어댑터로만 만족한다.
  *
- * async 시그니처: 네 메서드가 모두 `Promise`를 반환한다. E5의 실 어댑터는 네트워크·DB I/O로
+ * async 시그니처: 모든 메서드가 `Promise`를 반환한다. E5의 실 어댑터는 네트워크·DB I/O로
  * async가 필수이므로, 인메모리 stub 단계에서 미리 포트를 async로 확정해 호출부(어댑터·FSM·플러그인)를
  * await로 정렬했다 — 실 어댑터 교체 시 시그니처 변경 없이 구현만 바꾸면 된다. 인메모리 구현은 즉시
  * resolve하는 Promise를 돌려주지만, 셸은 소켓 프레임을 per-connection 큐로 직렬화해 await 도중 *프레임 대
@@ -54,10 +54,17 @@ export interface SessionAuthPort {
   listCharacters(accountId: string): Promise<CharacterSummary[]>
 
   /**
+   * ASCII 대소문자를 접어 같은 이름의 캐릭터가 이미 있는지. 미리 알리는 용도이고 최종 판정은
+   * createCharacter가 한다 — 확인한 뒤에도 다른 연결이 그 이름을 먼저 만들 수 있다.
+   */
+  isCharacterNameTaken(name: string): Promise<boolean>
+
+  /**
    * account에 최소 필드 dto로 캐릭터를 생성하고 그 요약을 반환한다.
    * 입력 검증(이름 비어있지 않음·클래스/종족 정수)은 호출자 계약이다 — 어댑터는 유효 DTO를
    * 가정한다. Story 5의 create 상태 핸들러가 Zod로 검증한 뒤 호출한다. 클래스/종족 코드의
    * 범위·유효성 제약은 코드 테이블이 확정되는 E5로 보류한다(E3엔 테이블이 없어 강제하지 않는다).
+   * 이미 있는 이름이면 CharacterNameTakenError로 reject한다.
    */
   createCharacter(accountId: string, dto: CreateCharacterInput): Promise<CharacterSummary>
 
@@ -86,5 +93,13 @@ export class OwnershipError extends Error {
   constructor(accountId: string, characterId: string) {
     super(`캐릭터 소유권이 없습니다: account=${accountId} character=${characterId}`)
     this.name = 'OwnershipError'
+  }
+}
+
+/** 쓸 수 없는 이름으로 생성하려 할 때 createCharacter가 던지는 계약 에러. */
+export class CharacterNameTakenError extends Error {
+  constructor(name: string) {
+    super(`이미 있는 캐릭터 이름입니다: ${name}`)
+    this.name = 'CharacterNameTakenError'
   }
 }
