@@ -22,6 +22,10 @@ export type {
 } from './worldGraph.js'
 // 방 출구를 기본 6방향 vs 명명/대각으로 분리하는 파생 순수 함수.
 export { getDirectionHints } from './worldGraph.js'
+// 몬스터 키워드 대화 자원(data/talk/talk.json) 경계 스키마 + z.infer 파생 타입.
+export { talkCorpusSchema, talkEntrySchema, talkActionSchema } from './talk/talkCorpus.js'
+export { TALK_RESPONSE_MAX } from './talk/talkCorpus.js'
+export type { TalkAction, TalkEntry, TalkCorpus } from './talk/talkCorpus.js'
 
 // 영속 스키마 + z.infer 파생 도메인 타입(캐릭터·아이템·은행·방 상태).
 export * from './schema/index.js'

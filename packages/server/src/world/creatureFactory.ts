@@ -58,6 +58,8 @@ export type CreatureSource = Pick<
   // 묘사(info-look-target D5) — creatures.json / rooms.json monsters[]에 존재한다. CreatureInstance에서
   // optional이라 Pick 결과도 optional이며, materialize가 없으면 빈 문자열로 정규화한다.
   | 'description'
+  // 기본 대화 문구(monster-keyword-talk D15) — `description`과 같은 선택 필드다.
+  | 'talk'
 >
 
 /**
@@ -182,6 +184,8 @@ function materialize(
     // 묘사(info-look-target D5) — 소스에서 옮긴다(콘텐츠 불변). 소스에 없으면 빈 문자열로 정규화한다
     // (팩토리가 항상 채운다 — `봐` 핸들러가 undefined를 따로 처리하지 않도록).
     description: src.description ?? '',
+    // 기본 대화 문구(monster-keyword-talk D15) — 소스에서 옮기고, 없으면 빈 문자열로 정규화한다.
+    talk: src.talk ?? '',
     flags: src.flags,
     enemies: [],
     // inventory는 라이브 가변 배열(scavenge 회수분·Story 5 드롭 출처). embedded는 방 파일 소지품을

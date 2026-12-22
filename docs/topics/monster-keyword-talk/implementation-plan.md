@@ -229,28 +229,29 @@ F=docs/specs/transport-protocol.md
 
 ## Story List
 
-### [ ] Story 1: 대화 파일 변환기와 talk.json 자원
+### [x] Story 1: 대화 파일 변환기와 talk.json 자원
 
 - **Type**: tdd
 - **Goal**: `packages/port/convertTalk.js`가 한글 내용 대화 파일 61개를 원본 적재 결과와 같은 항목·순서로 `data/talk/talk.json`에 결정적으로 옮기고, 커밋본이 재생성 결과와 바이트 단위로 같다(G1, §3.2, D2·D4·D5).
 - **Tasks**:
-  - [ ] T1.1 — Write convertTalk tests with synthetic fixtures for byte loader and key split
+  - [x] T1.1 — Write convertTalk tests with synthetic fixtures for byte loader and key split
     - 새 `packages/port/convertTalk.test.js`(`node:test`, < 400줄, `convertHelp.test.js` 구조): 임시 디렉터리 픽스처로 — 유령 항목(마지막 응답 줄이 LF로 끝남 → 한 바이트 더 잘린 덧항목을 버림), 빈 키(파일 끝 빈 줄·`[아니]`·`  `) 버림, 키 분해 표(`누가?`→`누가`, `[아니]`→빈 키, `예 attack`→`action null`, `사랑 ACTION 뽀뽀 PLAYER `→`{kind:'social', verb:'뽀뽀', targetPlayer:true}`, `안녕 ACTION 울어 `→`targetPlayer:false`, `치료 CAST 회복`→`{kind:'cast', spell:'회복'}`, `GIVE 0`·`GIVE abc`→`null`, `GIVE 867`→`{kind:'give', objectId:867}`, 5단어 이상 키 줄은 4단어까지만), 한글 음절 없는 파일 제외, 파일 키 코드 포인트 오름차순, 가드 4종 throw(키 줄 79바이트 이상, 응답 줄 1023바이트 이상, LF로 끝나지 않음, CR 포함), 예외 목록 밖 잘못된 EUC-KR 바이트 throw.
     - 실데이터: 파일 61, 항목 393, 종류별 `null` 294·`attack` 8·`social` 23·`cast` 54·`give` 14, 버린 유령 49·빈 키 22(변환기가 내보내는 진단 카운트 또는 내부 함수로 확인), 응답·키에 U+FFFD 없음, `아파트_수위_아저씨-127` 6행에서만 바이트 1개 삭제, 출력이 `JSON.stringify(value, null, 2) + '\n'`, 최상위 키 순서 `generatedFrom`·`encoding`·`files`, 결정성(두 번 변환 동일), 커밋본 `data/talk/talk.json`과 같음.
-  - [ ] T1.2 — Implement convertTalk.js mirroring fgets loop and talk_crt_act split
+  - [x] T1.2 — Implement convertTalk.js mirroring fgets loop and talk_crt_act split
     - 새 `packages/port/convertTalk.js`(CommonJS, 의존성 없음, < 200줄): 스펙 §3.2 표 그대로 — 대상 선택(관대 디코드에 한글 음절 1개 이상, 파일 이름 NFC), 바이트 단위 `while(!feof)`·`fgets(80)`·`fgets(1024)` 흉내(유령 표시 후 버림), 가드 throw, `talk_crt_act` 바이트 분해(단어 문자 = 바이트 > 127 또는 영숫자 또는 `-`, 최대 4단어, 대소문자 구분), 행동 매핑, EUC-KR fatal 디코드 + `KNOWN_BAD_BYTES = [{ file: '아파트_수위_아저씨-127', line: 6 }]`, 출력 형식. 사용: `node packages/port/convertTalk.js [talkDir] [outFile]`, 기본 `legacy/muhan/objmon/talk` → `data/talk/talk.json`. `module.exports = { convertTalk }` + `require.main === module` CLI(`convertHelp.js` 선례).
     - 변환기는 `creatures.json`을 읽지 않는다(D4).
-  - [ ] T1.3 — Generate and commit data/talk/talk.json
+  - [x] T1.3 — Generate and commit data/talk/talk.json
     - `node packages/port/convertTalk.js` 실행 → `git add -N data/talk/talk.json`.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter @muhan/port test` exit 0, `pnpm type-check`·`pnpm lint`·`pnpm test` exit 0
-  - [ ] 집계: `node -e "const t=require('./data/talk/talk.json');const e=Object.values(t.files).flat();const k=x=>e.filter(y=>(y.action===null?null:y.action.kind)===x).length;console.log(Object.keys(t.files).length,e.length,k(null),k('attack'),k('social'),k('cast'),k('give'))"` 출력이 `61 393 294 8 23 54 14`
-  - [ ] U+FFFD·빈 키 없음: `node -e "const t=require('./data/talk/talk.json');const e=Object.values(t.files).flat();console.log(e.filter(y=>y.key===''||(y.key+y.response).includes('\uFFFD')).length)"` 출력 `0`
-  - [ ] 결정성·커밋본 일치: `node packages/port/convertTalk.js && git diff --exit-code -- data/talk/talk.json` exit 0
-  - [ ] port 격리 보존 검증: P-V 금지 패턴 다섯째 줄 출력 0, exit 1, 그리고 P-F의 `packages/port/` 기존 파일 14개 `git diff --exit-code "$MB" -- <path>` 모두 exit 0
-  - [ ] `wc -l packages/port/convertTalk.js` 200 미만, `wc -l packages/port/convertTalk.test.js` 400 미만
-  - [ ] `data/world/` 보존 검증: `git diff --exit-code "$MB" -- data/world` exit 0
-  - [ ] P-L·P-A(이 Story 기존 파일 변경 없음)·P-F·P-T(기존 테스트 변경 없음)·P-V·P-X 통과
+  - [x] `pnpm --filter @muhan/port test` exit 0, `pnpm type-check`·`pnpm lint`·`pnpm test` exit 0
+  - [x] 집계: `node -e "const t=require('./data/talk/talk.json');const e=Object.values(t.files).flat();const k=x=>e.filter(y=>(y.action===null?null:y.action.kind)===x).length;console.log(Object.keys(t.files).length,e.length,k(null),k('attack'),k('social'),k('cast'),k('give'))"` 출력이 `61 393 294 8 23 54 14`
+  - [x] U+FFFD·빈 키 없음: `node -e "const t=require('./data/talk/talk.json');const e=Object.values(t.files).flat();console.log(e.filter(y=>y.key===''||(y.key+y.response).includes('\uFFFD')).length)"` 출력 `0`
+  - [x] 결정성·커밋본 일치: `node packages/port/convertTalk.js && git diff --exit-code -- data/talk/talk.json` exit 0
+  - [x] port 격리 보존 검증: P-V 금지 패턴 다섯째 줄 출력 0, exit 1, 그리고 P-F의 `packages/port/` 기존 파일 14개 `git diff --exit-code "$MB" -- <path>` 모두 exit 0
+  - [x] `wc -l packages/port/convertTalk.js` 200 미만, `wc -l packages/port/convertTalk.test.js` 400 미만
+  - [x] `data/world/` 보존 검증: `git diff --exit-code "$MB" -- data/world` exit 0
+  - [x] P-L·P-A(이 Story 기존 파일 변경 없음)·P-F·P-T(기존 테스트 변경 없음)·P-V·P-X 통과
+- **Done**: 5c24dfd34fba24234d2608a2946d8c33ea98b716
 - **Commit**: `feat(port): 몬스터 키워드 대화 파일을 talk.json으로 옮기는 변환기를 더한다`
   ```
   한글 내용 대화 파일 61개를 원본 적재 루프와 키 분해 규칙대로 바이트
