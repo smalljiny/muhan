@@ -17,7 +17,7 @@ export const TRADE_LOCAL_REJECT = {
   notCarried: TRADE_TEXT.notCarried,
 } as const
 
-/** 교환 동사의 인자를 `item:trade` 또는 원본 거부 문구로 푼다. 원본 순서대로 몬스터를 물건보다 먼저 본다. */
+/** 교환 동사의 인자를 `item:trade` 또는 원본 거부 문구로 푼다. 원본 순서대로 몬스터를 아이템보다 먼저 본다. */
 export function interpretTradeCommand(parsed: ParsedCommandLine): CommandLineInterpretation {
   const [itemArg, traderArg] = parsed.args
   if (!itemArg) return reject(TRADE_LOCAL_REJECT.noArgs)

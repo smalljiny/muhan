@@ -6,7 +6,7 @@ import { targetOrdinalPayloadSchema } from './payloads.js'
  * clientCommandSchema에는 union 등록만 더한다(giveCommands.ts 선례). 원본은 command10.c trade(:664-790)다.
  *
  * 지목 규칙
- * - 물건(`target`·`ordinal`) — 미착용 소지품 이름 접두와 서수. 형태·상한은 기존 지목 필드
+ * - 아이템(`target`·`ordinal`) — 미착용 소지품 이름 접두와 서수. 형태·상한은 기존 지목 필드
  *   (targetOrdinalPayloadSchema: 1..COMMAND_TARGET_MAX자, 서수 1..99·생략 = 1)를 그대로 쓴다.
  * - 몬스터(`trader`·`traderOrdinal`) — 같은 출처의 이름·서수. 같은 방 몬스터만 찾는다.
  *

@@ -10,7 +10,7 @@ import { occupantRefShape } from './occupantRef.js'
  * - 같은 방 관찰자(본인 제외)에게 `item:tradeObserved` 1건씩. 투명 행위자를 못 보는 관찰자는 건너뛴다.
  *
  * 형태
- * - `itemName`은 내놓은 물건, `rewardName`은 받은 물건의 표시 이름이다. null이면 몬스터가 줄 것이 없었다.
+ * - `itemName`은 내놓은 아이템, `rewardName`은 받은 아이템의 표시 이름이다. null이면 몬스터가 줄 것이 없었다.
  * - 관찰자 `actor`는 item:observed 선례대로 occupantRefShape다. 보상은 관찰자에게 알리지 않는다(원본 문구).
  *
  * 상태 이벤트라 correlationId를 싣지 않는다 — 판정 거부는 error{rule_rejected, 원문}이 상관 키를 반향한다.

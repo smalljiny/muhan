@@ -6,6 +6,7 @@ import { ownedDocArb } from './itemArbitraries.testutil.js'
 import { makeObjectTemplate, makeTemplateIndex } from './objectFixtures.testutil.js'
 import type { ObjectTemplateIndex } from './objectTemplate.js'
 import { ONAMED } from './renameRemember.js'
+import { ARMOR } from './taxonomy.js'
 import { findTradeSlot, judgeTrade } from './trade.js'
 
 /**
@@ -45,9 +46,10 @@ const anyCarryArb = fc.option(fc.array(fc.integer({ min: -2, max: 9 }), { maxLen
   nil: undefined,
 })
 
+/** 템플릿과 같은 종류의 아이템 — 종류가 같으면 포트의 일치 조건은 원본과 같다. */
 const offeredArb = fc
   .tuple(ownedDocArb, nameArb, keysArb)
-  .map(([doc, name, keys]) => ({ ...doc, name, keys }))
+  .map(([doc, name, keys]) => ({ ...doc, name, keys, type: ARMOR }))
 
 /** 거의 모든 입력 — 앞쪽 거부 갈래에 몰린다. */
 const anyScenarioArb = fc.record({
@@ -74,6 +76,7 @@ const matchingScenarioArb = fc
       ...doc,
       name: wanted.name,
       keys: [...wanted.keys],
+      type: wanted.type,
       flags: F_CLR(doc.flags, ONAMED),
       shotscur: 100,
       shotsmax: 100,

@@ -4,6 +4,7 @@ import type { ClientCommand, ObjectInstance } from 'shared'
 import { ownedDocArb } from '../../items/itemArbitraries.testutil.js'
 import { makeObjectTemplate, makeTemplateIndex } from '../../items/objectFixtures.testutil.js'
 import type { ObjectTemplateIndex } from '../../items/objectTemplate.js'
+import { ARMOR } from '../../items/taxonomy.js'
 import { NO_FLAGS } from '../../world/roomFixtures.testutil.js'
 import { ACTOR_ID } from './itemHandler.testutil.js'
 import { NEW_OBJECT_ID, setupTrade, trader, TRADER_NAME } from './trade.testutil.js'
@@ -40,6 +41,7 @@ const inventoryArb: Arbitrary<ObjectInstance[]> = fc.uniqueArray(
       ...doc,
       name,
       keys: [],
+      type: ARMOR,
       owner: { type: 'character', id: ACTOR_ID },
       // 절반은 미착용·플래그 없음·새것으로 두어 앞쪽 거부를 지나게 한다(성공은 successArb가 강제한다).
       ...(plain
@@ -71,6 +73,7 @@ const successArb: Arbitrary<Scenario> = fc
         ...doc,
         name: '산삼',
         keys: [],
+        type: ARMOR,
         equipped: false,
         slot: null,
         flags: NO_FLAGS,

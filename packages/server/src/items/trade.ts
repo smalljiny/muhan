@@ -28,13 +28,13 @@ const WANTED_SLOTS = 5
 /** 닳음 문턱의 분모 — `shotsmax/10`(:743). */
 const WORN_DIVISOR = 10
 
-/** 일치 판정에 쓰는 이름·별칭. */
-type NamedObject = Pick<ObjectInstance, 'name'> & { readonly keys: readonly string[] }
+/** 일치 판정에 쓰는 이름·별칭·종류. */
+type NamedObject = Pick<ObjectInstance, 'name' | 'type'> & { readonly keys: readonly string[] }
 
 /** `judgeTrade` 입력 — 몬스터와 내놓을 아이템은 핸들러가 이미 찾았다. */
 export interface TradeInput {
   readonly creature: Pick<CreatureInstance, 'flags' | 'carry'>
-  readonly object: NamedObject & Pick<ObjectInstance, 'flags' | 'type' | 'shotscur' | 'shotsmax'>
+  readonly object: NamedObject & Pick<ObjectInstance, 'flags' | 'shotscur' | 'shotsmax'>
   readonly templates: ObjectTemplateIndex
 }
 
@@ -59,9 +59,16 @@ export function isWornOut(object: Pick<ObjectInstance, 'type' | 'shotscur' | 'sh
   return object.shotscur <= Math.trunc(object.shotsmax / WORN_DIVISOR) && object.type !== MISC
 }
 
-/** 이름과 첫 별칭이 모두 같은가(:737). 템플릿 번호는 보지 않는다. */
+/**
+ * 이름과 첫 별칭이 모두 같은가(:737). 템플릿 번호는 보지 않는다. 종류(type) 비교는 포트가 더했다 — 대장간
+ * 무기는 이름을 플레이어가 정하고 별칭이 비어, 별칭 없는 원하는 아이템과 이름만 맞춘 위조품이 통과한다.
+ */
 function isSameKind(object: NamedObject, template: NamedObject): boolean {
-  return object.name === template.name && (object.keys[0] ?? '') === (template.keys[0] ?? '')
+  return (
+    object.name === template.name &&
+    (object.keys[0] ?? '') === (template.keys[0] ?? '') &&
+    object.type === template.type
+  )
 }
 
 /**
