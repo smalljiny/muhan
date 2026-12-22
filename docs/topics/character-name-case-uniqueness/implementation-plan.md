@@ -190,34 +190,35 @@ Story 경계마다 `git fetch origin` 뒤 `git log --oneline HEAD..origin/develo
   Refs #409
   ```
 
-### [ ] Story 2: 생성 대화의 이름 거부
+### [x] Story 2: 생성 대화의 이름 거부
 
 - **Type**: tdd
 - **Goal**: 쓸 수 없는 이름을 이름 단계에서 알리고, 확정 때 경합에서 지면 이름 단계로 돌려보낸다(G4, 스펙 §3.4, D8~D10).
 - **Tasks**:
-  - [ ] T2.1 — Write failing adapter contract tests
+  - [x] T2.1 — Write failing adapter contract tests
     - 새 `packages/server/src/auth/characterNameTaken.contract.test.ts`: 두 어댑터를 같은 표로 돌린다. 다른 계정의 `Kim`이 있을 때 `isCharacterNameTaken`은 `kim`·`KIM`에 참, `Lee`에 거짓이다. `createCharacter('kim')`은 `CharacterNameTakenError`이고 목록이 늘지 않는다. 이름은 입력한 대소문자로 저장된다.
     - 실 어댑터만: 삭제된 이름도 참이다. 저장소의 다른 오류는 바꾸지 않고 던진다.
-  - [ ] T2.2 — Add the name contract to the port and both adapters
+  - [x] T2.2 — Add the name contract to the port and both adapters
     - `sessionAuthPort.ts`: `isCharacterNameTaken(name)`과 `CharacterNameTakenError`. 안내용 조회이고 최종 판정은 `createCharacter`라고 적는다.
     - `firebaseSessionAuthAdapter.ts`: `insert` 호출만 감싸 `DuplicateCharacterNameError`를 바꾼다. 문서 리터럴은 건드리지 않는다.
     - `inMemorySessionAuthAdapter.ts`: 모든 계정의 목록을 `foldAscii`로 비교한다.
     - G6·G7의 가짜 객체에 한 줄씩 더한다.
-  - [ ] T2.3 — Write failing FSM tests for both rejection points
+  - [x] T2.3 — Write failing FSM tests for both rejection points
     - 새 `packages/server/src/ws/fsm/sessionFsm.nameTaken.test.ts`.
     - 이름 단계: 겹치면 이벤트가 `error{rule_rejected}` 하나이고 진행이 `name`에 머물며 데드라인을 다시 걸지 않는다. 이어서 다른 이름을 넣으면 `gender`로 간다. 형식 거부는 조회 없이 `session_state`다. 다른 단계는 조회하지 않는다.
     - 확정: 충돌하면 `session:prompt{create:name}` 다음 `error{rule_rejected}` 순서이고, 진행이 `{step:'name', collected:{}}`이며 `enterWorld`를 부르지 않는다.
     - 두 곳 모두 기다리는 사이 닫히면 이벤트·진행 변경·데드라인 재설정이 없고 `create`를 돌려준다. 조회와 생성의 다른 오류는 그대로 전파된다.
-  - [ ] T2.4 — Check the name step and recover from a confirm conflict
+  - [x] T2.4 — Check the name step and recover from a confirm conflict
     - `sessionFsm.ts`: 문구 상수는 하나이고 스펙 §3.4의 문장 그대로다. 두 처리를 작은 함수로 빼 `createHandler.handleInput`을 50줄 미만으로 유지한다.
     - `try`는 `createCharacter` 호출만 감싼다. 뒤의 `hydrate` 오류는 지금처럼 전파된다. 되돌릴 때는 `advanceCreate`를 쓴다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/auth/characterNameTaken.contract.test.ts src/ws/fsm/sessionFsm.nameTaken.test.ts src/ws/fsm/sessionFsm.test.ts src/ws/frameSerialization.regression.test.ts src/ws/sessionAuthFlow.integration.test.ts` exit 0이고 건너뛴 테스트가 없다
-  - [ ] 문구 하나: `grep -cF '이미 있는 이름입니다. 영문 대소문자만 다른 이름도 쓸 수 없습니다.' packages/server/src/ws/fsm/sessionFsm.ts` 출력 1, exit 0
-  - [ ] 기존 FSM 테스트 보존: `git diff --numstat "$MB" -- packages/server/src/ws/fsm/sessionFsm.test.ts`가 추가 1·삭제 0, 같은 명령의 `packages/server/src/ws/frameSerialization.regression.test.ts`가 추가 4·삭제 0
-  - [ ] 생성 문서 리터럴 보존: `removed packages/server/src/auth/firebaseSessionAuthAdapter.ts | grep -E 'dto\.|seed|START'` 출력 0줄, exit 1
-  - [ ] P-L·P-F·P-T(이 Story는 G6·G7만) 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/auth/characterNameTaken.contract.test.ts src/ws/fsm/sessionFsm.nameTaken.test.ts src/ws/fsm/sessionFsm.test.ts src/ws/frameSerialization.regression.test.ts src/ws/sessionAuthFlow.integration.test.ts` exit 0이고 건너뛴 테스트가 없다
+  - [x] 문구 하나: `grep -cF '이미 있는 이름입니다. 영문 대소문자만 다른 이름도 쓸 수 없습니다.' packages/server/src/ws/fsm/sessionFsm.ts` 출력 1, exit 0
+  - [x] 기존 FSM 테스트 보존: `git diff --numstat "$MB" -- packages/server/src/ws/fsm/sessionFsm.test.ts`가 추가 1·삭제 0, 같은 명령의 `packages/server/src/ws/frameSerialization.regression.test.ts`가 추가 4·삭제 0
+  - [x] 생성 문서 리터럴 보존: `removed packages/server/src/auth/firebaseSessionAuthAdapter.ts | grep -E 'dto\.|seed|START'` 출력 0줄, exit 1
+  - [x] P-L·P-F·P-T(이 Story는 G6·G7만) 통과
+- **Done**: a9f47c7a495d266ed054ad332161b05c79040d74
 - **Commit**: `feat(server): 쓸 수 없는 캐릭터 이름을 이름 단계에서 알린다`
   ```
   이름을 넣으면 이미 있는 이름인지 바로 확인해 이유를 알리고 다시 입력받는다.

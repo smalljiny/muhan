@@ -43,6 +43,8 @@ function isDuplicateNameError(error: unknown): boolean {
   return 'name' in keyPattern || 'nameKey' in keyPattern
 }
 
+const compareCodeUnits = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+
 /** 사용자정보 조회 프로필의 경계 스키마 — 아래 조회의 프로젝션과 같은 키를 고른다. */
 const FINGER_PROFILE_KEYS = {
   _id: true,
@@ -204,6 +206,28 @@ export class CharacterRepository implements IRepository<Character> {
     return candidates.some((candidate) => foldAscii(candidate.name) === wanted)
   }
 
+  /** 접은 이름이 같은 캐릭터 묶음(삭제 포함). 접은 이름, 이름, `_id` 순의 코드 유닛 오름차순이다. */
+  async listNameOverlaps() {
+    const docs = await this.collection
+      .find()
+      .project<Pick<Character, '_id' | 'name'> & { status?: string }>({ name: 1, status: 1 })
+      .toArray()
+    const groups = new Map<string, typeof docs>()
+    for (const doc of docs) {
+      const folded = foldAscii(doc.name)
+      groups.set(folded, [...(groups.get(folded) ?? []), doc])
+    }
+    return [...groups]
+      .filter(([, characters]) => characters.length > 1)
+      .sort(([a], [b]) => compareCodeUnits(a, b))
+      .map(([folded, characters]) => ({
+        folded,
+        characters: characters.sort(
+          (a, b) => compareCodeUnits(a.name, b.name) || compareCodeUnits(a._id, b._id),
+        ),
+      }))
+  }
+
   /**
    * 접은 이름이 같은 캐릭터가 있으면 DuplicateCharacterNameError를 던진다. 조회와 삽입 사이의 경합은
    * nameKey 인덱스가 막는다 — 키 없는 문서는 새로 생기지 않으므로 조회 결과가 그 사이에 바뀌지 않는다.
@@ -224,7 +248,7 @@ export class CharacterRepository implements IRepository<Character> {
   /**
    * 없을 때만 삽입 — 부팅 시 멱등 시딩 용도다. 같은 `_id` 문서가 이미 있으면 기존 문서는 바꾸지 않는다.
    * 새로 삽입했으면 true, 기존 문서가 있어 건너뛰었으면 false를 반환한다.
-   * 다른 `_id`가 같은 name을 가지면 E11000을 잡지 않고 전파해 호출자(부팅)를 실패시킨다.
+   * 다른 `_id`가 같은 name이나 nameKey를 가지면 E11000을 잡지 않고 전파해 호출자(부팅)를 실패시킨다.
    */
   async insertIfAbsent(doc: Character): Promise<boolean> {
     const validated = characterSchema.parse(doc)

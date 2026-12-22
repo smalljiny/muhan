@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "test": "vitest run --coverage",
     "ops:vote": "tsx --env-file-if-exists=../../.secrets/dev/.env src/ops/voteAgendaMain.ts",
-    "ops:family": "tsx --env-file-if-exists=../../.secrets/dev/.env src/ops/familyMain.ts"
+    "ops:family": "tsx --env-file-if-exists=../../.secrets/dev/.env src/ops/familyMain.ts",
+    "ops:names": "tsx --env-file-if-exists=../../.secrets/dev/.env src/ops/nameCheckMain.ts"
   },
   "dependencies": {
     "@fastify/websocket": "catalog:",
