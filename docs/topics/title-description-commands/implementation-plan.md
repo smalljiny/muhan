@@ -390,11 +390,11 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 6: 누구·사용자검색·건강·정보·봐 결과에 칭호·묘사를 싣는다
+### [x] Story 6: 누구·사용자검색·건강·정보·봐 결과에 칭호·묘사를 싣는다
 - **Type**: tdd
 - **Goal**: 서버 결과 조립(`runWho`·`runWhois`·`buildHealthResult`·`buildInfoSheetResult`·봐 `selfResult`·`playerResult`)이 `titleField`·`emittedDescription`으로 칭호·묘사를 싣고(스펙 §3.5 표시 채우기), 칭호·묘사가 없는 캐릭터의 기존 결과는 그대로 둔다.
 - **Tasks**:
-  - [ ] T6.1 — Write failing display-fill tests in a new info test file
+  - [x] T6.1 — Write failing display-fill tests in a new info test file
     - 새 `packages/server/src/ws/handlers/infoCommand.titleDescription.test.ts`(P-R 규약, 기존 `infoCommand.who.test.ts`·`infoCommand.sheet.test.ts`·`infoLook.test.ts`의 픽스처 조립 방식을 따라 이 파일 안에 만든다 — 기존 테스트·testutil은 고치지 않는다)
     - P1 // command5.c:479-481: 누구 상세에 칭호 있는 사람 → `players[i].title` 원문, 없는 사람 → 키 없음. 압축(`compact`)도 같은 키를 싣는다(표시만 클라이언트가 뺀다)
     - P2 // command5.c:534: 사용자검색 → `title` / 키 없음
@@ -402,18 +402,19 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
     - V2 // command4.c:106: 건강 `description` = 저장값(`'웃으며 '`), 없으면 `''`
     - V1 // command2.c:189-192·250-253: 봐 자신·사람 → `description: '웃으며 '`, 없으면 `''`. 몬스터 갈래는 그대로 `creature.description ?? ''`
     - 금지 문자가 든 저장 칭호 → 지운 값, 지운 뒤 공백뿐 → 키 없음
-  - [ ] T6.2 — Fill title and description in info result builders
+  - [x] T6.2 — Fill title and description in info result builders
     - `infoWhoCommand.ts`: `import { ruleRejected } from './itemUseCommon.js'` 줄 바로 뒤 `import { titleField } from '../../character/titleDescription.js'` 1줄, `runWho`의 `      familyId: character.family?.id ?? null,` 줄 바로 뒤 `      ...titleField(character),`, `runWhois`의 `    race: character.race,` 줄 바로 뒤 `    ...titleField(character),`
     - `infoSheetCommand.ts`: `import { ruleRejected } from './itemUseCommon.js'` 줄 바로 뒤 import 1줄(`emittedDescription`·`titleField`), 111행 `    description: '',` → `    description: emittedDescription(character),` + 바로 뒤 `    ...titleField(character),`, `buildInfoSheetResult` 반환 객체 마지막 키 줄 바로 뒤 `    ...titleField(character),`, 91행 JSDoc의 "묘사는 영속 필드가 생길 때까지 빈 문자열이다(D5·D6)" 문장을 "묘사는 캐릭터 저장값을 송출 정규화해 싣는다(title-description-commands)" 취지로 수정(1줄)
     - `infoLook.ts`: `import { ruleRejected } from './itemUseCommon.js'` 줄 바로 뒤 `import { emittedDescription } from '../../character/titleDescription.js'` 1줄, `selfResult`·`playerResult`의 `    description: '',` 두 줄을 `    description: emittedDescription(character),`로 수정, 230행 JSDoc "사람 묘사는 빈 문자열이다(스펙 D4)."를 저장 묘사를 싣는다는 문장으로 수정(1줄)
     - `infoSheetEvents.ts` 31행 주석 `/** 건강(점수) 결과 — 묘사(description)는 영속 필드가 생길 때까지 빈 문자열이다(D6). */`을 "묘사는 캐릭터 저장값(끝 공백 포함)이다" 취지 1줄로 수정
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/infoCommand.titleDescription.test.ts src/ws/handlers/infoCommand.who.test.ts src/ws/handlers/infoCommand.sheet.test.ts src/ws/handlers/infoLook.test.ts src/ws/handlers/infoLook.board.test.ts` 통과(기존 세 파일은 수정 없이 통과 — 칭호·묘사 없는 결과 불변)
-  - [ ] `git diff "$MB" -- packages/server/src/ws/handlers/infoCommand.titleDescription.test.ts | grep -cE '^\+[^+].*// command(5\.c:(479|534)|4\.c:(51|106|262)|2\.c:(189|250))'`가 6 이상
-  - [ ] `git diff "$MB" -- packages/server/src/ws/handlers/infoLook.ts | grep -nE "^\+[^+].*creature\.description"`가 출력 0, exit 1(몬스터 갈래 불변)
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/server/src/ws/handlers/infoWhoCommand.ts` 둘째 열 0, `infoSheetCommand.ts` 2, `infoLook.ts` 3, `packages/shared/src/protocol/infoSheetEvents.ts` 1
-  - [ ] P-L 출력 없음(`infoWhoCommand.ts` ≤ B+4, `infoSheetCommand.ts` ≤ B+4, `infoLook.ts` ≤ B+2, `infoSheetEvents.ts` ≤ B+4), P-N 출력 없음(새 테스트 < 300), P-F exit 0(`infoCommand.ts`·`infoDeps.ts`·`packages/server/src/info` 포함), P-T 허용 목록 안(기존 info 테스트 diff 0)
-  - [ ] P-Q 통과
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/infoCommand.titleDescription.test.ts src/ws/handlers/infoCommand.who.test.ts src/ws/handlers/infoCommand.sheet.test.ts src/ws/handlers/infoLook.test.ts src/ws/handlers/infoLook.board.test.ts` 통과(기존 세 파일은 수정 없이 통과 — 칭호·묘사 없는 결과 불변)
+  - [x] `git diff "$MB" -- packages/server/src/ws/handlers/infoCommand.titleDescription.test.ts | grep -cE '^\+[^+].*// command(5\.c:(479|534)|4\.c:(51|106|262)|2\.c:(189|250))'`가 6 이상
+  - [x] `git diff "$MB" -- packages/server/src/ws/handlers/infoLook.ts | grep -nE "^\+[^+].*creature\.description"`가 출력 0, exit 1(몬스터 갈래 불변)
+  - [x] P-A: `git diff --numstat "$MB" -- packages/server/src/ws/handlers/infoWhoCommand.ts` 둘째 열 0, `infoSheetCommand.ts` 2, `infoLook.ts` 3, `packages/shared/src/protocol/infoSheetEvents.ts` 1
+  - [x] P-L 출력 없음(`infoWhoCommand.ts` ≤ B+4, `infoSheetCommand.ts` ≤ B+4, `infoLook.ts` ≤ B+2, `infoSheetEvents.ts` ≤ B+4), P-N 출력 없음(새 테스트 < 300), P-F exit 0(`infoCommand.ts`·`infoDeps.ts`·`packages/server/src/info` 포함), P-T 허용 목록 안(기존 info 테스트 diff 0)
+  - [x] P-Q 통과
+- **Done**: a2ad0525dc0ac15ac3d70d41a0003a8790b10313
 - **Commit**: `feat(server): 누구·사용자검색·건강·정보·봐 결과에 칭호·묘사를 싣는다`
   ```
   누구 접속자·사용자검색·건강·정보 결과에 고른 칭호 원문을 선택 키로 싣고,
@@ -437,7 +438,7 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   - [ ] T7.3 — Add live-socket integration test for set, show, persist and clear
     - 새 `packages/server/src/ws/titleDescriptionLiveWorld.integration.test.ts`(`aliasLiveWorld.integration.test.ts` 모양, `mongoSocketHarness.testutil.ts`·`wsTestClient.testutil.ts` 인자 변경 없음)
     - ① A가 `character:setTitle{title:'{빨무한}검객'}` → `character:title{change:'set'}`, `character:setDescription{description:'웃으며'}` → `character:described{description:'웃으며 '}`
-    - ② 같은 방 B의 `info:query{action:'whois', target: A}` → `title: '{빨무한}검객'`, B의 봐 A(기존 사람 지목 형태) → `description: '웃으며 '`. A의 소켓은 B 조작에 아무 프레임도 받지 않는다(관찰자 통지 없음)
+    - ② 같은 방 B의 `info:query{action:'whois', target: A}` → `title: '{빨무한}검객'`, B의 봐 A(기존 사람 지목 형태) → `description: '웃으며 '`. A의 소켓은 B 조작에 기존 봐 통지 `info:observed` 1건 말고는 아무 프레임도 받지 않는다(칭호·묘사 통지 없음)
     - ③ A의 `info:query{action:'health'}` → `title`·`description: '웃으며 '`
     - ④ A 연결을 닫고 flush 뒤 저장 문서의 `title === '{빨무한}검객'`·`description === '웃으며 '`, `schemaVersion === 8` → 재접속 → `character:showTitle` → `change:'current'`·같은 칭호
     - ⑤ `character:clearTitle` → `change:'cleared'`·`title: null`, 다시 → `error{rule_rejected, '칭호가 설정되어 있지 않습니다.'}`
