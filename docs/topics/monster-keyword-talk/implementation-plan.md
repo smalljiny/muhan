@@ -303,36 +303,37 @@ F=docs/specs/transport-protocol.md
   Refs #206
   ```
 
-### [ ] Story 3: 대화 와이어 명령·이벤트와 프로토콜 번호
+### [x] Story 3: 대화 와이어 명령·이벤트와 프로토콜 번호
 
 - **Type**: tdd
 - **Goal**: `talk:ask` 명령·`talk:replied`·`talk:observed` 이벤트·원문 표 `TALK_TEXT`를 공유 프로토콜에 더하고 PROTOCOL을 71로 올리며, 클라이언트 이벤트 전수 표와 `transport-protocol.md` 번호 행을 맞춘다(G5 와이어, §3.6, D13).
 - **Tasks**:
-  - [ ] T3.1 — Create talkCommands.ts with talk:ask schema and TALK_TEXT
+  - [x] T3.1 — Create talkCommands.ts with talk:ask schema and TALK_TEXT
     - 새 `packages/shared/src/protocol/talkCommands.ts`(< 110줄): `talkAskCommandSchema = z.strictObject({ type: z.literal('talk:ask'), target: string(1..32), ordinal?: int(1..99), keyword?: string(1..32), id? })`(`id`는 교환 명령 정의와 같게), `TALK_TEXT`(스펙 §3.6 표 15개 키, 항목마다 원본 줄 번호 주석, 조사 병기 — `givesYou`는 마침표 없음, `nothingToGive`는 고정 조사 `는`, `questItem` = "아직 받을 수 없는 물건입니다.").
     - 새 테스트 `talkCommands.test.ts`: 경계(0·33자, 서수 0·100), strict, `keyword` 없음 통과, `TALK_TEXT` 값이 스펙 표와 문자 단위로 같음(표 테스트, 키 집합 정확 일치).
-  - [ ] T3.2 — Create talkEvents.ts with replied and observed strict schemas
+  - [x] T3.2 — Create talkEvents.ts with replied and observed strict schemas
     - 새 `packages/shared/src/protocol/talkEvents.ts`(< 120줄): 스펙 §3.6 형태 — `TalkReply`(`said{text ≤ TALK_RESPONSE_MAX}`·`stare`·`shrug`·`silent`), `TalkSeenReply`(silent 없음), `TalkActorAction`(`attack`·`social{verb, perspective, modifier? 1..20}`·`given{itemName}`·`giveRefused{reason: noTemplate|full|questItem}`), `TalkSeenAction`(`attack`·`social{verb, targeted, modifier?}`·`given{itemName}`), `talkRepliedEventSchema{creatureName, reply, action?}`, `talkObservedEventSchema{actor: occupantRef, creatureName, keyword: string|null, reply, action?}`. 이름은 `z.string().min(1)`. `TALK_RESPONSE_MAX`는 `../talk/talkCorpus.js`에서 import.
     - 새 테스트 `talkEvents.test.ts`: 갈래 조합 통과, `talk:observed`의 `silent` 거부, `giveRefused` 관찰 갈래 거부, 여분 키·`modifier` 21자·`text` 1025자 거부.
-  - [ ] T3.3 — Register talk schemas in unions and re-export from protocol index
+  - [x] T3.3 — Register talk schemas in unions and re-export from protocol index
     - `commands.ts` 24행 뒤 import, 571행 뒤 주석 1 + `talkAskCommandSchema,`. `events.ts` 41행 뒤 `import * as talkEvents from './talkEvents.js'`, 639행 뒤 주석 1 + 두 스키마. `protocol/index.ts` 229행 뒤 export 블록 둘.
     - 새 테스트 `talkWire.test.ts`(`tradeWire.test.ts` 선례): `clientCommandSchema`·`serverEventSchema`가 새 타입을 파싱한다(기존 union 테스트는 고치지 않는다).
-  - [ ] T3.4 — Bump PROTOCOL_VERSION to 71 with history paragraph and spec rows
+  - [x] T3.4 — Bump PROTOCOL_VERSION to 71 with history paragraph and spec rows
     - `version.ts` 100행 뒤 ` *` + 71 단락("71 — monster-keyword-talk: 대화 명령 talk:ask와 이벤트 talk:replied·talk:observed. 판별 union variant 셋 추가로 구버전이 거부한다. 병합 직전 develop 값(70) + 1이며, 앞서면 develop + 1로 다시 매긴다(D13)."), 102행 값 71. `version.test.ts` 5·6행, `index.test.ts:97`.
     - `docs/specs/transport-protocol.md`: 31행 값 71. 33행 `- 직전 bump(69 → 70 …`의 맨 앞 단어만 `그 전`으로 바꾸고 그 위에 "- 직전 bump(70 → 71, 프로토콜 v71)는 #347 `대화`의 명령 `talk:ask`와 이벤트 `talk:replied`·`talk:observed` 신설이다(`protocol/talkCommands.ts`·`protocol/talkEvents.ts`). 판별 union variant를 더하면 구버전이 거부해 올렸고, 번호는 병합 직전 develop(70) + 1이며 상세는 [`monster-talk.md`](monster-talk.md)가 소유한다." 896행 뒤 `  - 70→71: #347 \`talk:ask\` 명령, \`talk:replied\`·\`talk:observed\` 이벤트 신설(\`talkCommands.ts\`·\`talkEvents.ts\`)`.
-  - [ ] T3.5 — Classify talk events in client exhaustive event tables
+  - [x] T3.5 — Classify talk events in client exhaustive event tables
     - `combatLogFilter.ts` 155행 뒤 주석 1 + 두 행 `false`. `errorLifetime.ts` 83행 뒤 주석 1 + `'talk:replied': true`·`'talk:observed': false`. `streamChannel.ts`는 고치지 않는다.
     - 테스트(P-T 허용 목록 행 그대로): `combatLogFilter.test.ts` EXPECTED 2행·FIXTURES 두 객체(`talk:replied{creatureName:'포졸', reply:{kind:'said', text:'안녕'}}`, `talk:observed{actor, creatureName:'포졸', keyword:null, reply:{kind:'stare'}}`), `streamChannel.test.ts` 2행, `errorLifetime.test.ts` 두 목록 각 1행.
 - **Completion Criteria**:
-  - [ ] `pnpm type-check`, `pnpm lint`, `pnpm test` 모두 exit 0
-  - [ ] P-B 값 검사 4줄(`N=71`)과 상단 bump 세 줄 검사 모두 기대대로
-  - [ ] 버전 이력 보존 검증: `removed 'packages/shared/src/protocol/version.ts'` 출력이 `-export const PROTOCOL_VERSION = 70` 한 줄뿐
-  - [ ] 변경 이력 보존 검증: `removed 'docs/specs/transport-protocol.md'` 출력이 31행 값 줄과 33행 직전 행 두 줄뿐
-  - [ ] `git diff --exit-code "$MB" -- packages/client/src/components/streamChannel.ts` exit 0
-  - [ ] 아직 서버 미등록: `grep -rn "'talk:ask'" packages/server/src --include='*.ts'` exit 1, 출력 없음
-  - [ ] `wc -l packages/shared/src/protocol/events.ts packages/shared/src/protocol/commands.ts` 각각 800 미만
-  - [ ] P-A: `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1, `transport-protocol.md` 2, 그 밖 삭제 0
-  - [ ] P-L·P-F·P-G·P-T(이 Story 행)·P-V·P-X 통과
+  - [x] `pnpm type-check`, `pnpm lint`, `pnpm test` 모두 exit 0
+  - [x] P-B 값 검사 4줄(`N=71`)과 상단 bump 세 줄 검사 모두 기대대로
+  - [x] 버전 이력 보존 검증: `removed 'packages/shared/src/protocol/version.ts'` 출력이 `-export const PROTOCOL_VERSION = 70` 한 줄뿐
+  - [x] 변경 이력 보존 검증: `removed 'docs/specs/transport-protocol.md'` 출력이 31행 값 줄과 33행 직전 행 두 줄뿐
+  - [x] `git diff --exit-code "$MB" -- packages/client/src/components/streamChannel.ts` exit 0
+  - [x] 아직 서버 미등록: `grep -rn "'talk:ask'" packages/server/src --include='*.ts'` exit 1, 출력 없음
+  - [x] `wc -l packages/shared/src/protocol/events.ts packages/shared/src/protocol/commands.ts` 각각 800 미만
+  - [x] P-A: `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1, `transport-protocol.md` 2, 그 밖 삭제 0
+  - [x] P-L·P-F·P-G·P-T(이 Story 행)·P-V·P-X 통과
+- **Done**: 6a4fc7e364215be2a7c2479d145eb88dcf81b1b9
 - **Commit**: `feat(shared): 몬스터 대화 명령과 응답·관찰 이벤트를 와이어에 더한다`
   ```
   talk:ask 명령과 talk:replied·talk:observed 이벤트, 원문 문구 표
