@@ -125,7 +125,7 @@ flags(hex string) 위에서 `world/hexFlags.js`의 `F_ISSET`으로 비트를 판
 | kind | 조건 | 명령 8단계 |
 |------|------|-----------|
 | `none` | `magicpower < 1` | 거부하지 않는다. 마셔 6단계·읽어/zap 11단계가 원본 문구로 거부한다 |
-| `unported` | 미이식 8종(`UNPORTED_ITEM_SPELLS`: 축지법·빙의·귀환·소환·추적·저주해소·천리안·전송), 또는 시전 게이트 ⑥ 표(`magic/spellFamily.ts` `spellFamilyOf`)에 없는 주문 | `SPELL_NOT_WIRED_MESSAGE`("아직 쓸 수 없는 주문입니다.")로 거부, 소비 없음 |
+| `unported` | 미이식 6종(`UNPORTED_ITEM_SPELLS`: 빙의·귀환·소환·추적·천리안·전송), 또는 시전 게이트 ⑥ 표(`magic/spellFamily.ts` `spellFamilyOf`)에 없는 주문 | `SPELL_NOT_WIRED_MESSAGE`("아직 쓸 수 없는 주문입니다.")로 거부, 소비 없음 |
 | `offensive`·`support`·`buff`·`debuff` | 계열 표 행과 `spellNo`를 함께 싣는다 | 실행기·사전 게이트 입력이다 |
 
 `shotscur` 감소·파괴는 이 함수가 하지 않는다. 오라클 drink/readscroll/zap은 주문 함수가 성공(`if(n)`)일 때만 소비하므로(magic1.c:647·476·802) 소비는 명령 핸들러가 실행기의 `succeeded`를 받아 반영한다(§소비 아이템 사용 명령).
@@ -442,7 +442,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 
 단일 착용과 다른 세 지점: (1) shots·AC 초과를 소각하지 않고 건너뛴다, (2) AC 임계가 `> 150`(단일은 `> 151`), (3) 성향을 튕기지 않고 건너뛰며 OSIZE에 INVINCIBLE 예외가 없다(단일은 `class < INVINCIBLE`일 때만 거부). 입은 게 없으면 `nothing-to-wear`다. 입은 것이 있으면 문서 전부를 한 번에 반영하고(재조립 1회, 문서마다 `markObjectDirty`를 소지품 순서로) 본인 `item:equipped{wear, items: 소지품 순서 이름, wearflag: null}`, 관찰자 `item:observed{wear, wearflag: null}` 1회를 보낸다. `모두` 무장·쥐기는 없다 — 오라클 `ready`·`hold`에 `모두` 분기가 없어(D10) 둘은 `모두`를 이름으로 다룬다. `모든X` 필터도 없어 와이어가 `all`과 `target`을 함께 받지 않는다.
 
-**`모두` 벗기 (`planRemoveAll`, `remove_all` 564-597)** — 슬롯 0~19 순서로 OCURSE가 아닌 착용품을 전부 벗긴다. 저주품은 안내 없이 남고, 벗긴 게 없으면(저주품만 입은 경우 포함) `nothing-worn`이다(D8). 가시성 게이트가 없다. 단일 벗기는 OCURSE면 `cursed`로 거부한다. 입기·무장·쥐기는 저주를 보지 않는다. 데이터(`objects.json`)에 OCURSE 템플릿이 지금 0개라 저주 아이템은 시드·관리자 경로로만 생긴다.
+**`모두` 벗기 (`planRemoveAll`, `remove_all` 564-597)** — 슬롯 0~19 순서로 OCURSE가 아닌 착용품을 전부 벗긴다. 저주품은 안내 없이 남고, 벗긴 게 없으면(저주품만 입은 경우 포함) `nothing-worn`이다(D8). 가시성 게이트가 없다. 단일 벗기는 OCURSE면 `cursed`로 거부한다. 입기·무장·쥐기는 저주를 보지 않는다. 데이터(`objects.json`)에 OCURSE 템플릿이 지금 0개라 저주 아이템은 시드·관리자 경로로만 생긴다. 저주는 저주해소 주문(시전·아이템·몬스터 대화)이 푼다. 착용한 저주품의 OCURSE만 꺼서 개체에 저장하고, 들고만 있는 물건은 그대로다(#405, [magic.md](magic.md) §저주해소·축지법).
 
 **유효 슬롯 범위** — 저장 스키마는 `wearflag`·`slot` 범위를 강제하지 않고 `resolveSlot`은 범위 밖 번호를 그대로 만들 수 있어, 세 지점에서 따로 막는다. (1) 단일 착용은 `wearGate` 라우팅에서 `wearflag`가 1..MAXWEAR 밖이거나 WIELD·HELD이면 `not-wearable`로 거부한다. (2) `모두` 착용은 같은 판정을 맨 앞 규칙으로 두어 안내 없이 건너뛴다. (3) 모든 착용 상태 변경은 저장 전에 착용 문서가 `0 <= slot < MAXWEAR`이고 탈착 문서가 `slot === null`인지 확인한다. 점유 슬롯도 `isSlotted` 착용품에서만 만들어(범위 밖 slot 문서는 `ready[]`에 자리가 없다) 착용품이 서로 겹치지 않는다.
 

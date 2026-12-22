@@ -180,7 +180,7 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
     - `SFHEAL`(완치): `toFull:true`.
     - `SRESTO`(restore): `dice(2,10,0)`, 그리고 `rng(1,100)<60`이면 마나 완전 회복.
     - `SRVIGO`(room_vigor): `rng(1,6)+pietyBonus` + RPMEXT, AOE로 보고.
-  - seam: `STELEP`(teleport)·`SRECAL`(recall)·`SSUMMO`(summon)·`SENCHA`(enchant)·`STRANO`(object_send)·`STRACK`(track)·`SLOCAT`(locate_player)·`SREMOV`(remove_curse). room/item/world write가 필요해서 `{ kind:'seam', effect }` 라벨만 보고하고 실제 write는 미룬다.
+  - seam: `STELEP`(teleport)·`SRECAL`(recall)·`SSUMMO`(summon)·`SENCHA`(enchant)·`STRANO`(object_send)·`STRACK`(track)·`SLOCAT`(locate_player)·`SREMOV`(remove_curse). room/item/world write가 필요해서 `{ kind:'seam', effect }` 라벨만 보고하고 실제 write는 미룬다. `STELEP`·`SREMOV`는 이 핸들러를 거치지 않고 지원 주문 경로에서 실행한다(#405, [magic.md](magic.md) §저주해소·축지법).
 - **cure 3주문**(`Character`→`Character`): `SCUREP`→`clearPoison`, `SRMDIS`→`clearDisease`, `SRMBLD`→`clearBlind`(`combat/statusEffects.ts`). `statusEffects` 필드를 해제한다. `rm_blindness`는 카탈로그에 따로 등록되지 않아 `SRMBLD`(rm_blind)로 합쳐졌다.
 
 회복량 계산은 마나를 소비하지 않는다(마나는 시전 게이트 `gate.ts` S4가 소비한다). 마나 완전 회복(`SRESTO`)은 별도 effect(`restoredMana`)로 보고한다.
@@ -189,7 +189,7 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 
 **플레이어 버프 시전 소비처(#229)**: 위 타이머 10주문과 저항 버프 4주문(G5)의 라이브 writer는 `magic/castBuff.ts`의 `castBuff(caster, rule, target, ctx)`와 `ws/applyBuffEffect.ts`다([magic.md](magic.md) §버프 주문 경로). `castBuff`가 `registerResistBuffs`·`registerTimedBuffs`를 담은 디스패치 하나에서 효과 핸들러를 꺼내 `grantBuff`로 `buffs[spellNo] = {until}`을 쓴 새 `Character`를 돌려주고, `applyBuffEffect`가 대상 라이브 문서의 `buffs`만 옮겨 쓴 뒤 전투상태를 다시 조립한다. 지속시간은 `computeBuffDur`·`computeSpecialBuffDur` 그대로이고 특수 3종의 A6 §11 복원값도 유지한다. 몬스터 전투 AI(`crtSpell`)는 이 디스패치를 쓰지 않고, 대화 주문 행동(`ws/handlers/talkCast.ts`)은 쓴다([monster-talk.md](monster-talk.md) §주문 행동).
 - **이미 있는 소비처**: 수호진의 AC(`combat/buildStatContext.ts`), 방열·방한·수생·지방호의 위험 방 DoT(`combat/dot.ts`)와 방열·방한의 브레스 반감(`combat/specialAttack.ts`), 투명의 선공 면제(`combat/aggro.ts`)·경비 통과(`world/moveGates.ts`·`world/flee.ts`), 은둔감지의 몬스터·아이템 지목(`world/roomTargetResolvers.ts`)과 투명 출구 도망(`world/flee.ts`)이 `composeCharacterFlags`가 합성한 P-flag를 읽는다. 투명(PINVIS)은 이에 더해 방 점유자·presence·플레이어 지목·관찰자 통지의 필터가 읽고, 은둔감지(PDINVI)는 투명 점유자와 MINVIS 몬스터·OINVIS 아이템·XINVIS 출구의 표시를 연다([movement-rooms.md](movement-rooms.md) §방 표시 가시성 필터).
-- **상태만 쓰는 비트**: 성현진 PBLESS(오라클 `compute_thaco` 보정도 as-shipped에서 무효), 주문감지 PDMAGI, 선악감지 PKNOWA, 부양 PLEVIT, 비행 PFLYSP, 보마진 PRMAGI는 소비처가 없다. 발광 PLIGHT는 방 표시 광원·실명 게이트(#129, [world-view.md](world-view.md) §광원·실명 게이트)가 빛으로 읽는다. 비행·부양은 이동 게이트(#199), 보마진은 플레이어 대상 주문(PvP #248)이 연결될 때 읽는다. 주문감지·선악감지의 표시는 후속 이슈다.
+- **상태만 쓰는 비트**: 성현진 PBLESS(오라클 `compute_thaco` 보정도 as-shipped에서 무효), 주문감지 PDMAGI, 선악감지 PKNOWA, 부양 PLEVIT, 비행 PFLYSP는 소비처가 없다. 보마진 PRMAGI는 사람 대상 공격 주문의 감산([magic.md](magic.md) §공격 주문의 사람 대상)과 축지법 저항([movement-rooms.md](movement-rooms.md) §공간이동 목적지)이 읽는다. 발광 PLIGHT는 방 표시 광원·실명 게이트(#129, [world-view.md](world-view.md) §광원·실명 게이트)가 빛으로 읽는다. 비행·부양은 이동 게이트(#199)가 연결될 때 읽는다. 주문감지·선악감지의 표시는 후속 이슈다.
 - **`mendHeal` selfCast(D12)**: `InstantEffectRequest.selfCast`(선택, 미지정 = `true`)가 `false`일 때만 원기회복의 INVINCIBLE 보너스(`2*L4` + 굴림 1회)를 뺀다. 오라클 mend는 자기 시전에만 `class>=INVINCIBLE` 항이 붙기 때문이다. 몬스터 자기치유(`crtSpell.ts`)는 미지정이라 동작이 바뀌지 않는다. 플레이어 경로는 항상 명시해 넘긴다.
 - **회복 컨텍스트 `HealContext`(P6)**: 회복식(`vigorHeal`·`mendHeal`·`restoreHeal`·`roomVigorHeal`)이 읽는 것은 `ctx.rng`와 `ctx.room.flags`(RPMEXT)뿐이라 요청의 `ctx`를 `HealContext = Pick<CastContext, 'rng' | 'room'>`으로 좁혔다. 플레이어 시전은 `{ rng, room }`만 넘기면 되고, 전체 `CastContext`를 가진 몬스터 소비처는 그대로 대입된다. `InstantEffectRequest.target`도 선택 필드로 완화됐다(P2) — 회복 핸들러는 읽지 않는다.
 
@@ -233,10 +233,10 @@ study와 teach가 읽는 PBLIND·PSILNC는 **`characterSchema.statusEffects`에 
 
 이 계층은 **순수 로직 + seam**만 이식한다. 다음은 명시적으로 후속 토픽이 담당한다.
 
-- **라이브 command 라우팅**: `study`는 **연결이 끝났다**(#120, `progress:study`). `cast`는 **공격 주문 연결이 끝났다**(#122, `progress:cast` — [magic.md](magic.md) §플레이어 시전). 회복·치유 8종(해독·개안술=영구 실명 해제 포함)의 플레이어 시전은 **#228 완료**다(위 §G7 플레이어 시전 소비처). 디버프 6종은 **#230 완료**, 버프 14종은 **#229 완료**다(위 §G7 플레이어 버프 시전 소비처). 이동·아이템 계열 즉발 주문의 플레이어 시전은 연결되지 않았다. `teach`는 **연결이 끝났다**(#119, `progress:teach` — 위 §`progress:teach` 라이브 연결). 아이템 사용(`read`/`drink`/`zap`/`use`)은 **#205 완료**다([items-equipment.md](items-equipment.md) §소비 아이템 사용 명령).
+- **라이브 command 라우팅**: `study`는 **연결이 끝났다**(#120, `progress:study`). `cast`는 **공격 주문 연결이 끝났다**(#122, `progress:cast` — [magic.md](magic.md) §플레이어 시전). 회복·치유 8종(해독·개안술=영구 실명 해제 포함)의 플레이어 시전은 **#228 완료**다(위 §G7 플레이어 시전 소비처). 디버프 6종은 **#230 완료**, 버프 14종은 **#229 완료**다(위 §G7 플레이어 버프 시전 소비처). 축지법·저주해소는 **#405 완료**다. 빙의·귀환·소환·추적·천리안·전송 주문의 플레이어 시전은 연결되지 않았다. `teach`는 **연결이 끝났다**(#119, `progress:teach` — 위 §`progress:teach` 라이브 연결). 아이템 사용(`read`/`drink`/`zap`/`use`)은 **#205 완료**다([items-equipment.md](items-equipment.md) §소비 아이템 사용 명령).
 - **production boot 연결**(effect와 crtSpell을 라이브 tick에 조립) → 연결 완료(`world/creatureTick.ts`·`ws/liveWorldWiring.ts`의 castSpell).
 - **몬스터 마나 재생**(`mpcur += MAX(1, mpmax/6)`, A6 §9) → 연결 완료(`world/autonomic.ts:95-98`, `creatureTick`이 매 tick `runAutonomic`으로 hp와 함께 재생한다). 플레이어 마나 재생은 이미 이식됐다(#81 `progression.md`).
-- **아이템(scroll/potion/wand) delivery** → **#205 완료**([magic.md](magic.md) §아이템 경로 (delivery) 분기). 이 계층의 effect 순수 함수는 `delivery`를 받아 비CAST 분기(회복량·지속시간·손실량)를 낸다. 미이식 주문 8종은 연결되지 않았다.
+- **아이템(scroll/potion/wand) delivery** → **#205 완료**([magic.md](magic.md) §아이템 경로 (delivery) 분기). 이 계층의 effect 순수 함수는 `delivery`를 받아 비CAST 분기(회복량·지속시간·손실량)를 낸다. 미이식 주문 6종은 연결되지 않았다.
 - **self-heal 마나 검사·소비**(D7) → 담당 이슈 미등록. **SFHEAL 일일 제한** → #106(D8).
 - **realm 성장 write 위치**: `realmGrowthAmount`는 순수 성장량 스칼라만 반환한다. 플레이어 시전의 write는 `applyRealmGrowth`와 핸들러의 저장 마킹이 담당한다(#122, D13). 몬스터 시전자의 `caster.realm[]` in-place write와 `markDirty` 연결은 이 계층에서 하지 않는다(담당 이슈 미등록). full-스냅샷 dirtyTracker의 last-write-wins와 충돌할 수 있는 부분은 연결할 때 조정한다.
 - **PvP 마법 사망과 숙련 손실**(`realm[n-5] -= profloss/(9-n)`) → 사망 처리 토픽이 담당한다. 이 계층의 realm 성장은 증가(+) write만 다룬다.

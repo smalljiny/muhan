@@ -408,23 +408,24 @@ develop 병합은 Story 경계에서 작업 트리가 깨끗할 때만 `git merg
   Refs #405
   ```
 
-### [ ] Story 6: 실소켓 통합 테스트
+### [x] Story 6: 실소켓 통합 테스트
 
 - **Type**: tdd
 - **Goal**: 실제 소켓과 저장소로 타인 이동과 저주 해제가 끝까지 이어지는지 확인한다(G1·G2, 스펙 §3.10). 프로덕션 코드는 바꾸지 않는다.
 - **Tasks**:
-  - [ ] T6.1 — Add a live socket test for casting teleport on another player
+  - [x] T6.1 — Add a live socket test for casting teleport on another player
     - 새 `ws/teleportUncurseLiveWorld.integration.test.ts`. `mongoSocketHarness.testutil.ts`를 쓰는 기존 통합 테스트의 조립을 따른다(MB 실측). A가 B에게 축지법 → B가 도착 방 `world:room`을 받고, flush 뒤 저장된 `currentRoom`이 도착 방이다. 후보가 하나인 월드를 심어 결과를 고정한다.
-  - [ ] T6.2 — Add a live socket test for uncurse surviving a reconnect
+  - [x] T6.2 — Add a live socket test for uncurse surviving a reconnect
     - 저주 착용품을 심은 캐릭터: 벗기 거부 → 저주해소 → 벗기 성공 → 다시 접속해도 저장된 물건에 OCURSE가 없다.
-  - [ ] T6.3 — Prove each scenario can fail by breaking its precondition once
+  - [x] T6.3 — Prove each scenario can fail by breaking its precondition once
     - 구현이 이미 있어 처음부터 통과한다. 시전 명령을 뺀 채 한 번 돌려 의도한 단언에서 실패하는 것을 보고 로컬 기록에 남긴 뒤 되돌린다.
     - 결함이 드러나면 이 Story에서 고치지 않고 P-X로 보고한다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter server exec vitest run src/ws/teleportUncurseLiveWorld.integration.test.ts` → exit 0, 실패 0, 건너뜀 0
-  - [ ] 로컬 기록에 두 시나리오의 실패 출력(시전 제거 시)이 한 건씩 있다
-  - [ ] `git diff --cached --name-only -- packages` → 새 통합 테스트 파일 한 줄뿐
-  - [ ] P-F 동결 명령 exit 0, P-V 다섯 명령 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/teleportUncurseLiveWorld.integration.test.ts` → exit 0, 실패 0, 건너뜀 0
+  - [x] 로컬 기록에 두 시나리오의 실패 출력(시전 제거 시)이 한 건씩 있다
+  - [x] `git diff --cached --name-only -- packages` → 새 통합 테스트 파일 한 줄뿐
+  - [x] P-F 동결 명령 exit 0, P-V 다섯 명령 exit 0
+- **Done**: bf436468d2021d8ba88ce574a7d6af6b8c17611a
 - **Commit**: `test(server): 축지법과 저주해소를 실소켓으로 확인한다`
 
   ```
