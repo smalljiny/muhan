@@ -253,7 +253,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 - `computeConsider(o, t) = clamp(trunc(o/4) − trunc(t/4), −4, 4)`(creature.c:676-678). 자신은 0, 사람은 null.
 - `isMirrorName(crt, ply) = ply.startsWith(crt)`(c2:168 `strncmp`). 자신은 늘 거울이다.
 - 광채: 몬스터·자신은 PKNOWA이고 성향 ≠ 0이면 음수 red·양수 blue. 사람은 PKNOWA이고 `−100 ≤ 성향 < 101`이면 blue — 원본 안쪽 `< −100` 갈래에 도달하지 않는 쿼크를 보존한다(스펙 D7).
-- 몬스터 `description`은 인스턴스 값(`CreatureInstance.description`), 사람·자신은 빈 문자열(스펙 D4). `male`은 몬스터 MMALES, 사람·자신은 `gender === 1`.
+- 몬스터 `description`은 인스턴스 값(`CreatureInstance.description`), 사람·자신은 캐릭터 묘사 저장값(L-D4). `male`은 몬스터 MMALES, 사람·자신은 `gender === 1`.
 - 몬스터 `angry`는 `enemies`에 관찰자가 있음, `fighting`은 `enemies[0]`이 관찰자면 `{you}`, 이름이 해석되면 `{name}`, 아니면 null. 장비는 사람·자신만 `wornInSlotOrder`(몬스터는 포트에 착용 슬롯이 없어 빈 배열).
 
 ## 표시

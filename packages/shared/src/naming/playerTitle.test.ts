@@ -22,21 +22,21 @@ describe('상수', () => {
 })
 
 describe('renderPlayerTitle — 색 표지·괄호', () => {
-  it.each([...'빨노파하보녹흰'])('R3 alias.c:402-414 {%s는 두 글자를 지운다', (mark) => {
-    expect(renderPlayerTitle(`{${mark}무한`, false)).toBe('무한') // alias.c:402-414
-    expect(renderPlayerTitle(`{${mark}무한`, true)).toBe('무한') // alias.c:402-414
+  it.each([...'빨노파하보녹흰'])('R3 alias.c:406-412 {%s는 두 글자를 지운다', (mark) => {
+    expect(renderPlayerTitle(`{${mark}무한`, false)).toBe('무한') // alias.c:406-412
+    expect(renderPlayerTitle(`{${mark}무한`, true)).toBe('무한') // alias.c:406-412
   })
 
   it.each([
-    ['R3 alias.c:402-414 도움말 예시', '{빨무한{파대전 {노만세~~}', '무한대전 만세~~'], // alias.c:402-414
-    ['R3 alias.c:402-414 괄호 없는 색 글자', '빨간 노을', '빨간 노을'], // alias.c:402-414
-    ['R4 alias.c:415-419 모르는 표지', '{x', '{x'], // alias.c:415-419
-    ['R4 alias.c:415-419 표에 없는 한글', '{검객', '{검객'], // alias.c:415-419
-    ['R4 alias.c:415-419 끝의 {', '{', '{'], // alias.c:415-419
-    ['R4 alias.c:415-419 {{빨', '{{빨a', '{a'], // alias.c:415-419
-    ['R4 alias.c:415-419 {}', '{}빨', '{빨'], // alias.c:415-419
-    ['R5 alias.c:421-425 닫는 괄호', '검}객}', '검객'], // alias.c:421-425
-    ['R5 alias.c:421-425 색 표지와 닫는 괄호만', '{빨}', ''], // alias.c:421-425
+    ['R3 alias.c:406-412 도움말 예시', '{빨무한{파대전 {노만세~~}', '무한대전 만세~~'], // alias.c:406-412
+    ['R3 alias.c:406-412 괄호 없는 색 글자', '빨간 노을', '빨간 노을'], // alias.c:406-412
+    ['R4 alias.c:413-417 모르는 표지', '{x', '{x'], // alias.c:413-417
+    ['R4 alias.c:413-417 표에 없는 한글', '{검객', '{검객'], // alias.c:413-417
+    ['R4 alias.c:413-417 끝의 {', '{', '{'], // alias.c:413-417
+    ['R4 alias.c:413-417 {{빨', '{{빨a', '{a'], // alias.c:413-417
+    ['R4 alias.c:413-417 {}', '{}빨', '{빨'], // alias.c:413-417
+    ['R5 alias.c:419-424 닫는 괄호', '검}객}', '검객'], // alias.c:419-424
+    ['R5 alias.c:419-424 색 표지와 닫는 괄호만', '{빨}', ''], // alias.c:419-424
     ['빈 문자열', '', ''],
   ])('%s: %o → %o', (_row, raw, expected) => {
     expect(renderPlayerTitle(raw, false)).toBe(expected)
