@@ -67,24 +67,25 @@ PR #417(#396)과 코드·데이터 파일이 겹치지 않는다. 기준 문서 
 
 ## Story List
 
-### [ ] Story 1: 변환기의 원본 글 정리
+### [x] Story 1: 변환기의 원본 글 정리
 
 - **Type**: tdd
 - **Goal**: 변환기가 읽는 모든 문자열에서 백스페이스를 풀고 제어 문자를 지운다(스펙 §3.1·§3.2).
 - **Tasks**:
-  - [ ] T1.1 — Write failing tests in `packages/port/legacyText.test.js` (node:test)
+  - [x] T1.1 — Write failing tests in `packages/port/legacyText.test.js` (node:test)
     - 이름 표(스펙 §1.1.2)와 특이한 모양(§1.1.3)의 입력·결과
     - `가\b\ba` → `a `(반쪽은 공백), `\b` → 공백 한 칸, 줄바꿈 보존과 줄마다 첫 칸에서 멈춤, U+0010·U+001E 제거, `[31m`만 있는 글은 그대로, U+FFFD 보존
     - 임시 폴더에 변환한 `rooms.json`·`creatures.json`·`objects.json`의 모든 문자열에 줄바꿈 밖의 `\p{Cc}`가 없다. 생물 707·746, 물건 520·562·820, 방 3315·3615의 이름이 표와 같다
-  - [ ] T1.2 — Implement `cleanLegacyText` in `packages/port/legacyText.js`
+  - [x] T1.2 — Implement `cleanLegacyText` in `packages/port/legacyText.js`
     - 스펙 §3.2의 다섯 단계. ESC가 든 정규식은 `new RegExp`로 만든다(리터럴은 `no-control-regex`에 걸린다)
-  - [ ] T1.3 — Apply it in `cstr` (`templates.js`, `parseRoom.js`) and `readDesc` (`parseRoom.js`)
+  - [x] T1.3 — Apply it in `cstr` (`templates.js`, `parseRoom.js`) and `readDesc` (`parseRoom.js`)
     - `readKeys` 머리 주석의 "정규화·치환은 하지 않는다"를 제어 문자 정리 뒤 trim한다는 설명으로 고친다. U+FFFD 보존 문장은 남긴다
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0, P-F 통과
-  - [ ] `node --test packages/port/legacyText.test.js` exit 0, `fail 0`
-  - [ ] `grep -c 'cleanLegacyText(' packages/port/templates.js packages/port/parseRoom.js` 출력이 각각 1과 2, exit 0
-  - [ ] 데이터 불변: `git diff --name-only HEAD -- data` 출력 0줄, exit 0
+  - [x] P-V 다섯 명령이 모두 exit 0, P-F 통과
+  - [x] `node --test packages/port/legacyText.test.js` exit 0, `fail 0`
+  - [x] `grep -c 'cleanLegacyText(' packages/port/templates.js packages/port/parseRoom.js` 출력이 각각 1과 2, exit 0
+  - [x] 데이터 불변: `git diff --name-only HEAD -- data` 출력 0줄, exit 0
+- **Done**: d1bb37d75ce4106108c5bf240e056a866408e54a
 - **Commit**: `feat(port): 원본 글의 백스페이스와 제어 문자를 화면에 보이던 글자로 푼다`
   ```
   원본 제작자가 줄 편집으로 남긴 백스페이스를 단말처럼 칸 단위로 덮어쓴다.

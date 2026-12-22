@@ -6,7 +6,7 @@ import { DEV_SEED_CHARACTER } from '../auth/devSeedSessionAuth.js'
 /**
  * 월드 데이터·개발 시드 이름 가드(name-invisible-char-hardening 스펙 §3.10·D10).
  * 생물 이름은 chat:acted.target·chat:notice.killer의 본문 금지 문자 규칙을 탄다. 이 가드는 더 넓은 이름 금지 집합으로 본다.
- * 제어문자를 뺀 이름 금지 문자가 0건인 상태를 고정한다. 템플릿 적재가 거르는 게시판 물건도 보도록 원본 번들을 읽는다.
+ * 제어문자를 포함한 이름 금지 문자가 0건인 상태를 고정한다. 템플릿 적재가 거르는 게시판 물건도 보도록 원본 번들을 읽는다.
  */
 interface Named {
   readonly name: string
@@ -44,21 +44,19 @@ const SOURCES: readonly (readonly [string, readonly string[]])[] = [
   ],
 ]
 
-// 원본 데이터 이름에는 백스페이스·ANSI 색 코드 같은 제어문자가 이미 들어 있다. 이 가드는 제어문자를 뺀
-// 나머지 이름 금지 문자를 보고, 아웃바운드 이름 규칙을 타는 생물의 제어문자 이름은 아래에서 목록으로 고정한다.
-const CONTROL_CHARS = /\p{Cc}/gu
-
+// 원본 이름에 든 백스페이스·ANSI 색 코드 같은 제어문자는 변환기가 푼다. 이 가드는 이름을 그대로 검사해
+// 정리되지 않은 이름이 데이터에 다시 들어오면 실패하고, 아웃바운드 이름 규칙을 타는 생물은 아래에서 한 번 더 본다.
 describe('월드·개발 시드 이름', () => {
-  it.each(SOURCES)('%s 이름에 제어문자 말고는 이름 금지 문자가 없다', (_source, names) => {
+  it.each(SOURCES)('%s 이름에 이름 금지 문자가 없다', (_source, names) => {
     expect(names.length).toBeGreaterThan(0)
-    const bad = names.filter((n) => containsForbiddenNameChars(n.replace(CONTROL_CHARS, '')))
+    const bad = names.filter((n) => containsForbiddenNameChars(n))
     expect(bad).toEqual([])
   })
 
-  it('이름 금지 문자가 든 생물은 백스페이스가 든 기존 두 이름뿐이다', () => {
+  it('템플릿과 방에 놓인 생물을 합쳐도 이름 금지 문자가 든 이름이 없다', () => {
     const creatureNames = [...CREATURE_TEMPLATE_NAMES, ...PLACED_CREATURE_NAMES]
     const bad = new Set(creatureNames.filter((n) => containsForbiddenNameChars(n)))
-    expect([...bad].sort()).toEqual(['말하 \b는 나무', '안개유련\b\b령'])
+    expect([...bad].sort()).toEqual([])
   })
 
   it('개발 시드 이름에는 이름 금지 문자가 없다', () => {
