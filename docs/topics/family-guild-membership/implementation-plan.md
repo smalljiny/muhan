@@ -662,36 +662,37 @@ COMMIT_MSG
   Refs #37
   ```
 
-### [ ] Story 10: 입력란 패거리 일곱 동사·대화 단계·결과 표시
+### [x] Story 10: 입력란 패거리 일곱 동사·대화 단계·결과 표시
 
 - **Type**: tdd
 - **Goal**: 입력란 일곱 동사가 와이어 명령을 보내고(정상 줄은 `bad_payload` 없음), composer `family` 갈래가 가입 이름·확인과 탈퇴 확인을 받으며, 결과·통지·목록을 원문 형식으로 그린다(G5, §3.7, D12).
 - **Tasks**:
-  - [ ] T10.1 — Add interpretFamilyCommand and isFamilyHandler with local rejects
+  - [x] T10.1 — Add interpretFamilyCommand and isFamilyHandler with local rejects
     - 새 `packages/client/src/commandLine/interpretFamilyCommand.ts`(< 110줄): `isFamilyHandler(name)` — `family`·`boss_family`·`out_family`·`fm_out`·`family_who`·`family_member`·`list_family`. 스펙 §3.7 표: `family` → `family:joinOpen`, `boss_family` → `family:approve{target: 첫 인자 단어 | ''}`, `out_family` → `family:leaveOpen`, `fm_out` → `family:expel{target | ''}`, `family_who` → 인자 정확히 1개면 `family:who{target}`, 0개·2개 이상이면 `family:who`, `family_member`·`list_family` → 인자 무시. 대상 40자 초과는 로컬 거부 `FAMILY_LOCAL_REJECT`(`approve` → A3 문구, `expel` → X4 문구, `who` → A3 문구 — C7). 서수는 버린다(원본 `str[1]`).
     - `interpretCommandLine.ts`: import 1(:32 뒤), :177 뒤 `if (isFamilyHandler(handlerName)) return interpretFamilyCommand(handlerName, parsed)`.
     - `interpretCommandLine.property.test.ts` G15 삽입 3줄.
     - 새 테스트 `interpretFamilyCommand.test.ts`: 일곱 동사 × 인자 0·1·2개, 40·41자 대상, 서수 무시. 새 테스트 `interpretFamilyCommand.property.test.ts`: 동사가 일곱 중 하나인 임의 줄은 passthrough가 아니고 명령이면 `clientCommandSchema` 통과, 거부면 문구가 `FAMILY_LOCAL_REJECT` 값 안, 접두 `패`·`패거`·`패거리`·`가입`·`가입허`·`모든`·`모든패` 각각 기대 handler.
-  - [ ] T10.2 — Add composerFamily join and leave branches to composer tables
+  - [x] T10.2 — Add composerFamily join and leave branches to composer tables
     - 새 `packages/client/src/commandLine/composerFamily.ts`(< 200줄): `startFamilyComposer(event)` — `step:'join'`이면 `{ kind:'family', step:'joinName', families }`, `step:'leave'`이면 `{ kind:'family', step:'leaveConfirm' }`. `joinName` 줄: 스냅샷 완전 일치 없음 → notice J7, 해체(`boss === null`) → notice J4, 두목 미접속 → notice J5(두목 이름 보간), 모두 idle. 그 밖 → `joinConfirm`(J6 질문을 prompt로). `joinConfirm` 줄: `예`면 send `family:apply{name}` + idle, 아니면 notice J8 + idle. `leaveConfirm`: `예`면 send `family:leave`, 아니면 notice L5. `prompt`·`hint`는 원문 질문.
     - `composer.ts`: P-L 삽입 자리대로(:42·:63 교체). `composer.test.ts` G8 두 줄 교체.
     - 새 테스트 `composerFamily.test.ts`: 세 단계 모든 갈래, `예` 외 입력(`네`·빈 줄·` 예 `는 원본 `strcmp`처럼 취소), 새 시작 이벤트가 진행 중 갈래를 덮음, 확정 송신 때 idle.
-  - [ ] T10.3 — Render family events with describeFamilyEvent and multiline rows
+  - [x] T10.3 — Render family events with describeFamilyEvent and multiline rows
     - 새 `packages/client/src/components/describeFamilyEvent.ts`(< 260줄): `family:composing{join}`(J3 머리·`%-20s  %-20s` 열 머리·행·질문 두 줄, 해체는 두목 칸 `*해체*`), `{leave}`(L4 질문), `family:result` 다섯 kind(A6 두목 두 줄, J9 본인 두 줄, L2, L7 두 줄 `%ld`, X5 두목), `family:notice` 세 kind(J9 두목 `>>> `, A6 대상 두 줄, X6 대상), `family:listing` 넷(W4 머리 + 빈 줄 + W5 `   %-14s`/`(-)%-14s` 세 명마다 줄바꿈 + 끝 줄, W2 두 문구, M2 머리 + `[%-4.4s]  %-15s  ` 세 명마다 + 끝 줄(직업 `classLabel` 앞 4바이트), F1 머리·열 머리 `%-14s %-14s `·`-`×44·행·빈 줄·끝 줄(해체 포함 개수)). 폭은 `padLegacy`·`truncLegacy`(EUC-KR 바이트). 문구는 모두 `FAMILY_TEXT`.
     - `describeEvent.ts`: import 1(:175 뒤), :308 뒤 2줄. `EventLog.tsx`: :59 뒤 주석 1 + `family:composing`·`family:result`·`family:listing`·`family:notice` 4행(G9).
     - 새 테스트 `describeFamilyEvent.test.ts`: 모든 이벤트·kind 문구가 `FAMILY_TEXT`와 같음, 폭(한글·ASCII·초과 미절단), 세 명 줄바꿈(0·1·3·4명), 해체 두목 칸. 새 테스트 `EventLog.family.test.tsx`: 네 type 행의 `code` 요소 `style.whiteSpace === 'pre-wrap'`.
-  - [ ] T10.4 — Add Playwright path for interactive join with offline boss
+  - [x] T10.4 — Add Playwright path for interactive join with offline boss
     - 새 `packages/client/e2e/family.spec.ts`(< 150줄): `resetStack()` 뒤 compose mongo에 `families` 문서 1건(`_id: 1, name: '낭인', bossName: '부재두목', subsidyUnits: 1, dissolved: false, createdAt/updatedAt: new Date()`)을 `runCompose(['exec','-T','mongo','mongosh', …])`로 넣는다(`seedObject.ts` 선례, 스크립트는 고정 상수만). 시드 캐릭터로 접속 → 입력란 `모든패거리` → 목록 행 `낭인` 보임 → `패거리가입` → 목록·질문 보임 → `낭인` → 로컬 문구 `패거리의 두목인 부재두목님이 현재 이용중이 아닙니다.` → 입력란 자리표시가 비어 idle. 시드 캐릭터 하나로는 두목 접속 경로를 만들 수 없어 J5 경로를 고른다(실 가입 경로는 Story 9 실소켓 통합이 맡는다).
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] 해석 진입 검증: `grep -c 'isFamilyHandler(handlerName)' packages/client/src/commandLine/interpretCommandLine.ts` 출력 1
-  - [ ] 동사 표·토크나이저 보존 검증: `git diff --exit-code "$MB" -- packages/client/src/commandLine/oracleVerbTable.ts packages/client/src/commandLine/tokenizeCommandLine.ts packages/client/src/commandLine/resolveVerb.ts packages/client/src/components/legacyPad.ts packages/client/src/commandLine/composerVote.ts` exit 0
-  - [ ] 거부 문구 집합 검증: `grep -c 'FAMILY_LOCAL_REJECT' packages/client/src/commandLine/interpretCommandLine.property.test.ts` 출력 2 이상이고 `pnpm --filter client exec vitest run src/commandLine/interpretCommandLine.property.test.ts` exit 0
-  - [ ] `wc -l < packages/client/src/components/describeEvent.ts` 출력 800 미만
-  - [ ] e2e 검증: `grep -c '부재두목님이 현재 이용중이 아닙니다' packages/client/e2e/family.spec.ts` 출력 1, Docker가 있으면 `pnpm --filter client exec playwright test e2e/family.spec.ts` exit 0(없으면 CI e2e job 결과를 기록)
-  - [ ] knip 검증: P-V knip 명령이 출력 없음, exit 1
-  - [ ] P-A: `composer.ts` 2(:42·:63), `composer.test.ts` 2(:286·:287), 그 밖 이 Story 기존 파일 삭제 0
-  - [ ] P-L(Story 10 행)·P-F·P-G(G8·G9·G15만)·P-T·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] 해석 진입 검증: `grep -c 'isFamilyHandler(handlerName)' packages/client/src/commandLine/interpretCommandLine.ts` 출력 1
+  - [x] 동사 표·토크나이저 보존 검증: `git diff --exit-code "$MB" -- packages/client/src/commandLine/oracleVerbTable.ts packages/client/src/commandLine/tokenizeCommandLine.ts packages/client/src/commandLine/resolveVerb.ts packages/client/src/components/legacyPad.ts packages/client/src/commandLine/composerVote.ts` exit 0
+  - [x] 거부 문구 집합 검증: `grep -c 'FAMILY_LOCAL_REJECT' packages/client/src/commandLine/interpretCommandLine.property.test.ts` 출력 2 이상이고 `pnpm --filter client exec vitest run src/commandLine/interpretCommandLine.property.test.ts` exit 0
+  - [x] `wc -l < packages/client/src/components/describeEvent.ts` 출력 800 미만
+  - [x] e2e 검증: `grep -c '부재두목님이 현재 이용중이 아닙니다' packages/client/e2e/family.spec.ts` 출력 1, Docker가 있으면 `pnpm --filter client exec playwright test e2e/family.spec.ts` exit 0(없으면 CI e2e job 결과를 기록)
+  - [x] knip 검증: P-V knip 명령이 출력 없음, exit 1
+  - [x] P-A: `composer.ts` 2(:42·:63), `composer.test.ts` 2(:286·:287), 그 밖 이 Story 기존 파일 삭제 0
+  - [x] P-L(Story 10 행)·P-F·P-G(G8·G9·G15만)·P-T·P-X 통과
+- **Done**: db35c2b58da18f2e9dae29044c6d825af3dbb05c
 - **Commit**: `feat(client): 입력란 패거리 일곱 동사와 가입·탈퇴 대화 단계를 연결한다`
   ```
   패거리가입·가입허가·패거리탈퇴·패거리추방·패거리누구·패거리원·

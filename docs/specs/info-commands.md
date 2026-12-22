@@ -74,7 +74,7 @@ info:result { action: 'look', kind: 'room',     view: RoomView }
 info:result { action: 'look', kind: 'item',     name, description, goodGlow, evilGlow, contents|null, weaponClass|null, condition|null }
 info:result { action: 'look', kind: 'creature', subject, name, mirror, male, description, glow|null, wound|null, angry, fighting|null, consider|null, equipment[], spouse? }
 info:observed { actor: string, mirror: bool, target: string|null }   // mirror면 target null, 아니면 null = 투명 대상(누군가)
-info:result { action: 'who',     layout: 'wide'|'compact', players: [{ name, marked: boolean, level: int≥1, class: int, race: int, familyId: int≥1|null }] }
+info:result { action: 'who',     layout: 'wide'|'compact', players: [{ name, marked: boolean, level: int≥1, class: int, race: int, familyId: int≥1|null, familyName: string|null }] }
 info:result { action: 'whois',   name, gender: 'male'|'female', level: int≥1, class: int, race: int }
 info:result { action: 'health', name, level, class, markers{hidden,poisoned,charmed,silenced,diseased}, hpCurrent, hpMax, mpCurrent, mpMax, defense, expLabel: 'goal'|'advance', expValue, gold, description }
 info:result { action: 'info', name, level, class, race, chaos, alignmentBand, stats[5], hp·mp, experience, expRemaining, gold, defense, weight, itemCount, weaponProficiency[5], realmProficiency[4], spells: string[≤56], effects[≤14] }
@@ -146,6 +146,7 @@ info:result { action: 'help'|'welcome', lines: string[≤200] }   // 상세는 h
 - 접속자 집합은 라이브 레지스트리 전체(link-dead 포함, W2)이고 순서는 레지스트리 삽입 순(진입 순, W3)이다.
 - `marked`(`(*)`)는 대상이 PDMINV 또는 PINVIS면 켠다(c5:441-442). 보이는 행에만 붙는다.
 - 각 항목은 `name`·`level`·`class`·`race`와 `familyId`(`character.family?.id ?? null`)를 싣는다.
+- `familyName`은 패거리 표 캐시(`family/familyDirectory.ts`)에서 찾은 이름이다. 해체한 패거리도 이름을 싣고, 소속이 없거나 표에 없는 번호면 null이다([`family-guild.md`](family-guild.md)).
 
 ### 사용자검색 (whois, command5.c:503)
 
@@ -300,7 +301,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 
 결과 한 건을 줄 배열을 `\n`으로 이은 한 행으로 그린다(W7). 열 폭은 EUC-KR 바이트(`legacyWidth`, 한글 2바이트)로 세고, 직업 `%-4.4s`는 `truncLegacy`로 4바이트까지 자른 뒤 `padLegacy`로 채운다 — "권법가"→"권법", "운영자"→"운영". 폭을 넘기는 글자는 반쪽으로 자르지 않고 통째로 버린다(W6). 원본 줄 끝 공백(`]  `·`%-32s` 채움)은 지우지 않는다. 직업·종족·칭호는 shared 카탈로그(`classLabel`·`raceLabel`·`levelTitle`)로 고르고, 범위 밖 코드는 직업·종족 `?`, 칭호 빈 문자열이다. 칭호 단계는 `min(7, trunc((trunc((level+3)/4)−1)/3))`(player.c:947)다.
 
-- **상세**(`wide`, c5:422-487): 머리줄 `%-13s     레벨  %-4s %-8s %-6s %-32s`(사용자·직업·종족·패거리·칭호), 구분선 `-`×70, 행 `{이름 %-13s}{(*)|공백3} [{레벨} ] {직업 %-4.4s} {종족 %-8s} {패거리} {칭호}`. 레벨은 100 미만이면 앞에 공백 하나와 `%02d`(`[ 05 ]`), 이상이면 `[100 ]`. 패거리는 `familyId`가 null이면 `[중립]`, 아니면 id 숫자를 `%-4.4s`로 채운 `[3   ]`(W5).
+- **상세**(`wide`, c5:422-487): 머리줄 `%-13s     레벨  %-4s %-8s %-6s %-32s`(사용자·직업·종족·패거리·칭호), 구분선 `-`×70, 행 `{이름 %-13s}{(*)|공백3} [{레벨} ] {직업 %-4.4s} {종족 %-8s} {패거리} {칭호}`. 레벨은 100 미만이면 앞에 공백 하나와 `%02d`(`[ 05 ]`), 이상이면 `[100 ]`. 패거리는 `familyName` 앞 4바이트를 `[%-4.4s]`로 그리고, null이면 `[중립]`이다(W5).
 - **압축**(`compact`, c5:390-414): 머리줄 `%-14s    [레벨 직업]  %-14s    [레벨 직업]`(두 자리 모두 `사용자`), 구분선 `-`×60, 칸 `{이름 %-14s}{(*)|공백3} [{레벨}  {직업 %-4.4s}]  `을 두 칸마다 한 줄로 묶는다. 홀수면 마지막 줄에 한 칸만 둔다.
 - **꼬리말**(c5:486-487): 행 뒤 빈 줄 하나와, 보이는 수가 1이 아니면 `총 {n}명의 사용자가 무한대전을 이용하고 있습니다.`, 1이면 `당신 혼자서 외로이 무한대전을 이용하고 있습니다.`. 빈 목록은 머리줄·구분선·빈 줄·꼬리말이다.
 - **사용자검색**(c5:527-536): 머리줄 `%-18s  %-4s [레벨] %-4s %-20s  %-10s`(사용자·성별·직업·칭호·종족), 구분선 `-`×76, 행 `{이름 %-18s}  {' 남'|' 여' %-4s} [ {레벨 %02d} ] {직업 %-4.4s} {칭호 %-20s}  {종족 %-10s}`. 나이 열은 없다(W4).
@@ -350,7 +351,7 @@ ASCII A-Z만 소문자로 접은 뒤 완전 일치하는 첫 엔트리(삽입 �
 | W2 접속자 집합 | 라이브 레지스트리 전체, link-dead 포함 | 스펙 D2. link-dead 캐릭터는 grace 동안 방 점유자로 남아 보이고 지목된다 |
 | W3 정렬 | 레지스트리 삽입 순(진입 순) | 스펙 D3. 원본 fd 슬롯 순의 가장 가까운 근사다 |
 | W4 나이 열 | 싣지 않고 머리줄·행에서 뺀다 | 스펙 D4. 누적 접속 시간 필드는 [`play-time-age.md`](play-time-age.md)에 있고 표시는 후속이다 |
-| W5 패거리 열 | `familyId` 숫자, 없으면 `[중립]` | 스펙 D5. 원본 패거리 이름 표가 원본 데이터에 없다. 이름 카탈로그는 패거리 토픽(E7 #37)이 채운다 |
+| W5 패거리 열 | 해소 | 패거리 표가 생겨 원본처럼 이름을 그린다([`family-guild.md`](family-guild.md)) |
 | W6 바이트 자르기의 반쪽 글자 | `truncLegacy`는 폭을 넘기는 글자를 통째로 버리고 `padLegacy`가 채운다 | 계획 P6. 원본 `%-4.4s`는 EUC-KR 2바이트 글자 중간을 자를 수 있지만 깨진 바이트는 웹에서 그릴 수 없다 |
 | W7 문구 생성 위치·행 조립 | 서버는 정수 코드만, 클라이언트가 shared 카탈로그로 그려 줄 배열을 `\n`으로 이은 한 행으로 만든다 | 스펙 D6, 계획 P7. "문구는 클라이언트" 원칙과 이벤트 한 건 = 로그 한 행(P4) |
 | W8 사용자검색 거부 판정 | 빈 target 검사를 먼저 하고, 이름 없음·대상 PDMINV·관찰자 PBLIND·숨김은 같은 문구 하나로 거부 | 계획 P3. 원본 c5:512가 인자 검사를 먼저 하고 c5:520-521의 네 조건은 같은 문구다 |

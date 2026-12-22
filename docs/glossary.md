@@ -52,6 +52,10 @@
 | 다른 플레이어가 따라다니는 사람(원본 명령어 `따라`의 대상). 그룹은 대장 한 명과 따르는 사람들이다 | 대장 | `following`(원본 구조체), `leaderOf`, `leaderId` | 리더, 그룹장 |
 | 대장이 방을 옮기면 같은 명령으로 함께 움직이는 플레이어 | 따르는 사람 | `first_fol`(원본 구조체), `followersOf` | 추종자, 팔로워(관계나 기능을 부를 때는 '추종'을 쓴다) |
 | 그룹 사람끼리만 듣는 말(원본 명령어 `그룹말`·`무리말`·`=`) | 그룹말 | `gtalk`, 와이어 `group:say`·`group:said` | 그룹 채팅, 파티 채팅 |
+| 패거리에 정식으로 속한 플레이어. 가입 허가를 기다리는 사람은 신청자라고 부른다 | 패거리원 | `familyMembers` 문서의 `status: 'member'`, 비트 `PFAMIL`, 와이어 `family:members` | 길드원, 문파원 |
+| 가입을 허가하고 패거리원을 추방하는 패거리의 우두머리 | 두목 | `families` 문서의 `bossName`과 이름이 같은 캐릭터, 비트 `PFMBOS`, `isBoss` | 길드장, 보스(보스 몬스터와 섞인다) |
+| 두목이 가입을 허가할 때 새 패거리원에게 자기 돈으로 주는 냥. 원본 출력 문구의 '가입축하금'은 문구를 인용할 때만 쓴다 | 가입보조금 | `subsidyUnits` × 10000, `settleSubsidy` | 가입비, 지원금 |
+| 패거리에서 스스로 나갈 때 없어지는 냥. 가입보조금의 두 배다 | 탈퇴비 | `settleLeaveFee`, `FAMILY_LEAVE_FEE_MULTIPLIER` | 위약금, 벌금 |
 | 성별이 다른 두 플레이어가 결혼식장에서 서로 신청해 부부가 되는 일과 이를 끝내는 일(원본 명령어 `결혼`·`이혼`) | 결혼, 이혼. 먼저 신청하는 쪽의 행동은 청혼 | `marriage`·`divorce`, 비트 `PMARRI`, 와이어 `marriage:marry`·`marriage:divorce` | 혼인. 이혼대법(`charm`)은 이혼과 관계없는 주문이다 |
 | 결혼한 상대 플레이어 | 배우자 | `spouseName`, 봐 결과의 `spouse` | 짝, 파트너 |
 | 배우자에게만 가는 말(원본 명령어 `사랑말`) | 사랑말 | `m_send`, 와이어 `marriage:say`·`marriage:said` | 부부 채팅 |
