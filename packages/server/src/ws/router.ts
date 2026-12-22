@@ -51,6 +51,8 @@ import { createIncinerateHandler } from './handlers/incinerate.js'
 import type { IncinerateHandlerDeps } from './incinerateDeps.js'
 import { createTradeHandler } from './handlers/trade.js'
 import type { TradeHandlerDeps } from './tradeDeps.js'
+import { createTalkHandler } from './handlers/talk.js'
+import type { TalkHandlerDeps } from './talkDeps.js'
 import { createForgeHandler } from './handlers/forge.js'
 import type { ForgeHandlerDeps } from './forgeDeps.js'
 import { createRenameRememberHandler } from './handlers/renameRemember.js'
@@ -186,6 +188,8 @@ export interface GameCommandDeps {
   readonly incinerate?: IncinerateHandlerDeps
   /** 교환 명령 묶음(#343) — 교환(item:trade)이 쓴다. */
   readonly trade?: TradeHandlerDeps
+  /** 대화 명령 묶음(#347) — 대화(talk:ask)가 쓴다. */
+  readonly talk?: TalkHandlerDeps
   /** 대장간 명령 묶음(#345) — 제련·무기만들기(forge:open·forge:make 두 타입에 한 핸들러)가 쓴다. */
   readonly forge?: ForgeHandlerDeps
   /** 명명·기억 명령 묶음(#346) — 명명(item:rename)·기억(item:remember) 두 타입에 한 핸들러가 쓴다. */
@@ -361,6 +365,9 @@ export function createCommandRegistry(
   }
   if (deps?.trade !== undefined) {
     registry.set('item:trade', createTradeHandler(deps.trade))
+  }
+  if (deps?.talk !== undefined) {
+    registry.set('talk:ask', createTalkHandler(deps.talk))
   }
   if (deps?.forge !== undefined) {
     const forge = createForgeHandler(deps.forge)

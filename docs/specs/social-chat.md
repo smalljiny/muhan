@@ -188,6 +188,7 @@ E7은 네 토픽으로 나뉜다. 이 문서가 받는 범위는 2번이다.
 - [`freechat-permission-seam.md`](freechat-permission-seam.md) — 방 채팅 seam. 감정표현 허용 목록 제약이 이 문서로 해결됐다.
 - [`transport-protocol.md`](transport-protocol.md) — 프로토콜 번호·이력.
 - [`mail.md`](mail.md) — 같은 에픽의 세 번째 토픽(우체국 우편). 접속 알림 배치 기준이 이 문서의 입장 공지와 같다.
+- [`monster-talk.md`](monster-talk.md) — 몬스터가 행위자인 사회 행동. 이 문서의 동사·문구 표를 쓴다.
 - [`bulletin-boards.md`](bulletin-boards.md) — 세 번째 토픽의 뒤쪽(방 게시판). 방 관찰자 통지가 이 문서의 투명 행위자 규칙을 따른다.
 - [`combat.md`](combat.md)·[`items-equipment.md`](items-equipment.md) — 사망 공지, [`progression.md`](progression.md) — 수련 공지, [`session-lifecycle.md`](session-lifecycle.md) — 입장·퇴장 공지, [`character-flags.md`](character-flags.md) — 수신 거부 필드.
 - 원본: `legacy/muhan/src/global.c:251,390-428`, `action.c:15-276`, `player.c:87-90,326-329`, `creature.c:29-60,499-506`, `command7.c:606-660`, `io.c:895-940,1002-1043`, `command4.c:491,516-523`.

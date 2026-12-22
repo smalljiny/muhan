@@ -8,6 +8,7 @@ import { assembleBankDeps, type BankWiringInputs } from './bankDeps.js'
 import { assembleMerchantDeps } from './merchantDeps.js'
 import { assembleIncinerateDeps } from './incinerateDeps.js'
 import { assembleTradeDeps } from './tradeDeps.js'
+import { assembleTalkDeps } from './talkDeps.js'
 import { assembleForgeDeps } from './forgeDeps.js'
 import { assembleRenameRememberDeps } from './renameRememberDeps.js'
 import { assembleMemoDeps } from './memoDeps.js'
@@ -115,6 +116,7 @@ export function buildGameCommandDeps(
     merchant: assembleMerchantDeps(wiring.castDeps, wiring.itemDeps, wiring.objectTemplates),
     incinerate: assembleIncinerateDeps(wiring.castDeps, wiring.itemDeps),
     trade: assembleTradeDeps(wiring.castDeps, wiring.itemDeps, wiring.objectTemplates),
+    talk: assembleTalkDeps(wiring.castDeps, wiring.itemDeps, wiring.objectTemplates),
     forge: assembleForgeDeps(wiring.castDeps, wiring.itemDeps, wiring.objectTemplates),
     renameRemember: assembleRenameRememberDeps(wiring.itemDeps),
     memo: assembleMemoDeps(wiring.castDeps, wiring.memoStore),

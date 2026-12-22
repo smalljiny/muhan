@@ -82,6 +82,8 @@ const EXPECTED: Readonly<Record<Exclude<EventType, 'chat:said'>, StreamChannel>>
   'item:incinerateObserved': 'game',
   'item:traded': 'game',
   'item:tradeObserved': 'game',
+  'talk:replied': 'game',
+  'talk:observed': 'game',
   'item:renamed': 'game',
   'item:renameObserved': 'game',
   'item:remembered': 'game',

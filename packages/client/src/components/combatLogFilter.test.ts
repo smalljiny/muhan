@@ -119,6 +119,9 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'item:incinerateObserved': false,
   'item:traded': false,
   'item:tradeObserved': false,
+  // 대화(monster-keyword-talk) — 본인 결과·관찰자 통지 모두 비전투 대화 문구다.
+  'talk:replied': false,
+  'talk:observed': false,
   // 대장간(smithy-forge-commands) — 허락·결과·관찰 모두 비전투 물건 제작 문구다.
   'forge:composing': false,
   'forge:made': false,
@@ -581,6 +584,18 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
     actor: { characterId: 'c2', name: '개발전사' },
     traderName: '허준',
     itemName: '산삼',
+  },
+  'talk:replied': {
+    type: 'talk:replied',
+    creatureName: '포졸',
+    reply: { kind: 'said', text: '안녕' },
+  },
+  'talk:observed': {
+    type: 'talk:observed',
+    actor: { characterId: 'c2', name: '개발전사' },
+    creatureName: '포졸',
+    keyword: null,
+    reply: { kind: 'stare' },
   },
   'forge:composing': { type: 'forge:composing', variant: 'forge', classBarred: false },
   'forge:made': { type: 'forge:made' },

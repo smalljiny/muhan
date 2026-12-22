@@ -98,5 +98,8 @@
  *
  * 70 — item-trade-command: 교환 명령 item:trade와 이벤트 item:traded·item:tradeObserved. 판별 union variant 셋
  * 추가로 구버전이 거부한다. 병합 직전 develop 값(69) + 1이며, 앞서면 develop + 1로 다시 매긴다(D11).
+ *
+ * 71 — monster-keyword-talk: 대화 명령 talk:ask와 이벤트 talk:replied·talk:observed. 판별 union variant 셋
+ * 추가로 구버전이 거부한다. 병합 직전 develop 값(70) + 1이며, 앞서면 develop + 1로 다시 매긴다(D13).
  */
-export const PROTOCOL_VERSION = 70
+export const PROTOCOL_VERSION = 71
