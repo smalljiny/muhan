@@ -409,35 +409,36 @@ COMMIT_MSG
   Refs #37
   ```
 
-### [ ] Story 3: 운영 CLI ops:family와 운영 CLI 공용 출력 분리
+### [x] Story 3: 운영 CLI ops:family와 운영 CLI 공용 출력 분리
 
 - **Type**: tdd
 - **Goal**: `ops:family` 여섯 하위 명령(`list`·`show`·`create`·`boss`·`subsidy`·`dissolve`, 파괴적 명령은 `--yes` 없으면 미리 보기)을 만들고, 투표 CLI의 공용 출력(`EXIT_FAILURE`·`dbErrorLine`)을 `ops/opsOutput.ts`로 옮긴다(G1 운영, §3.8, D7·D8·D17).
 - **Tasks**:
-  - [ ] T3.1 — Extract EXIT_FAILURE, errorMessage, and dbErrorLine into opsOutput.ts
+  - [x] T3.1 — Extract EXIT_FAILURE, errorMessage, and dbErrorLine into opsOutput.ts
     - 새 `packages/server/src/ops/opsOutput.ts`(< 40줄): `EXIT_FAILURE = 2`, `CONNECTION_STRING_PATTERN`, `errorMessage`, `dbErrorLine`(본문은 `voteAgendaCli.ts:47-63`을 그대로 옮긴다).
     - `voteAgendaCli.ts`: P-A 표대로 :30·:47-64 삭제, 머리 import 1줄 + `export { dbErrorLine, EXIT_FAILURE }` 1줄. `voteAgendaMain.ts`·`voteAgendaCli.test.ts`는 바꾸지 않는다(재노출로 그대로 import된다).
     - 새 테스트 `opsOutput.test.ts`(투표 테스트의 단언을 옮기지 않고 새로 쓴다): `mongodb://user:pw@host/db`·`mongodb+srv://…` 가림, 스킴만 따옴표로 묶은 `"mongodb://"`는 가리지 않음, 줄바꿈·연속 공백 한 칸, `Error` 아닌 값, `EXIT_FAILURE === 2`.
-  - [ ] T3.2 — Implement runFamilyCli with six subcommands and preview mode
+  - [x] T3.2 — Implement runFamilyCli with six subcommands and preview mode
     - 새 `packages/server/src/ops/familyCli.ts`(< 380줄): `voteAgendaCli.ts` 모양. deps `{ repo: Pick<FamilyRepository, …>, characters: Pick<CharacterRepository, 'findActiveByName'>, now, out, err }`. 종료 코드 0 성공, 1 사용법·상태·미리 보기, 2 DB(`opsOutput`). 사용법 문구는 스펙 §3.8 블록 그대로.
     - 검증: 번호 1~15 정수(`/^\d+$/`), 이름 `familyNameSchema`, 보조금 0~10000 정수, 두목은 `findActiveByName` 결과의 `name`이 입력과 **완전 일치**할 때만(대소문자 후보로 다른 이름이 잡히면 거부).
     - `list`: 번호·이름·두목·보조금·해체·인원(member)·신청(applicant). `show <번호>`: 문서 + 명부(`listMembershipsOf`. 각 행은 소속 행 id(= 캐릭터 id)·상태·가입 시각만 보인다. CLI는 캐릭터 문서를 읽지 않아 deps에 `findById`를 두지 않는다).
     - `create <번호> <이름> <두목> <보조금> [--yes]`: 쓰는 중(해체 아님) 번호 거부, 다른 번호가 같은 이름이면 거부, 해체된 번호는 미리 보기에 "해체된 패거리를 덮어씁니다", 두목이 다른 패거리 소속·신청이면 거부(그쪽 정리 안내), `--yes`면 `putFamily` + `upsertBossMembership`.
     - `boss <번호> <두목> [--yes]`: 같은 두목 규칙, 해체된 번호 거부, 옛 두목 행은 그대로(패거리원으로 남는다). `subsidy <번호> <보조금> [--yes]`. `dissolve <번호> [--yes]`: 미리 보기에 지울 행 수와 "접속 중인 소속원은 다음 접속이나 패거리 명령 때 풀린다".
     - 캐릭터 문서를 쓰지 않는다(D3): deps에 쓰기 메서드를 받지 않는다.
-  - [ ] T3.3 — Add familyMain.ts entry, ops:family script, and coverage exclusion
+  - [x] T3.3 — Add familyMain.ts entry, ops:family script, and coverage exclusion
     - 새 `packages/server/src/ops/familyMain.ts`(< 60줄): `voteAgendaMain.ts` 모양 — `parseOpsEnv` → `connectMongo` → 대상 DB 표시(stderr) → `FamilyRepository.init()` → `CharacterRepository(conn.db, new ObjectRepository(conn.db, new Map(), { warn }))`(이름 조회만 쓴다) → `runFamilyCli` → `conn.close()`. env 실패·DB 실패는 `EXIT_FAILURE`.
     - `packages/server/package.json` :13 뒤 `"ops:family": "tsx --env-file-if-exists=../../.secrets/dev/.env src/ops/familyMain.ts"`(:13 끝 쉼표 — P-A 1).
     - `packages/server/vitest.config.ts` :24 뒤 `'src/ops/familyMain.ts',`(C6).
     - 새 테스트 `familyCli.test.ts`(실 Mongo `FamilyRepository` + `CharacterRepository` 시드): 사용법·알 수 없는 하위 명령·남는 인자 1, `list`·`show` 출력, `subsidy`·`dissolve` 미리 보기 1·`--yes` 0, 해체 후 소속 행 0, DB 오류(닫힌 연결) → 2와 가린 접속 문자열. 새 테스트 `familyCli.create.test.ts`: `create`·`boss`의 검증(번호 0·16·`1a`, 이름 15바이트, 보조금 10001, 두목 없음·삭제·대소문자만 다름), 쓰는 중 번호 거부, 해체 번호 덮어쓰기, 다른 패거리 소속 두목 거부, 같은 패거리 신청자 두목 승격, 캐릭터 컬렉션 문서가 실행 전후 같음(`find().toArray()` 비교).
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] 투표 CLI 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ops/voteAgendaMain.ts packages/server/src/ops/voteAgendaCli.test.ts packages/server/src/ops/opsEnv.ts` exit 0이고 `pnpm --filter server exec vitest run src/ops` exit 0
-  - [ ] 줄 수 검증: `wc -l < packages/server/src/ops/voteAgendaCli.ts` 출력 207 이하
-  - [ ] 스크립트 검증: `grep -c '"ops:family": "tsx --env-file-if-exists=../../.secrets/dev/.env src/ops/familyMain.ts"' packages/server/package.json` 출력 1
-  - [ ] 캐릭터 문서 미변경 검증: `familyCli.create.test.ts`에 캐릭터 컬렉션 전후 비교 단언이 있고 통과
-  - [ ] P-A: `voteAgendaCli.ts` 19(:30, :47-64), `package.json` 1(:13), `vitest.config.ts` 0, 그 밖 이 Story 기존 파일 삭제 0
-  - [ ] P-L(Story 3 행)·P-F·P-G·P-T·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] 투표 CLI 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ops/voteAgendaMain.ts packages/server/src/ops/voteAgendaCli.test.ts packages/server/src/ops/opsEnv.ts` exit 0이고 `pnpm --filter server exec vitest run src/ops` exit 0
+  - [x] 줄 수 검증: `wc -l < packages/server/src/ops/voteAgendaCli.ts` 출력 207 이하
+  - [x] 스크립트 검증: `grep -c '"ops:family": "tsx --env-file-if-exists=../../.secrets/dev/.env src/ops/familyMain.ts"' packages/server/package.json` 출력 1
+  - [x] 캐릭터 문서 미변경 검증: `familyCli.create.test.ts`에 캐릭터 컬렉션 전후 비교 단언이 있고 통과
+  - [x] P-A: `voteAgendaCli.ts` 19(:30, :47-64), `package.json` 1(:13), `vitest.config.ts` 0, 그 밖 이 Story 기존 파일 삭제 0
+  - [x] P-L(Story 3 행)·P-F·P-G·P-T·P-X 통과
+- **Done**: 50651be2e22a45c9beac0b169e792dc1d1b6d2f3
 - **Commit**: `feat(server): 패거리 운영 CLI를 더하고 운영 CLI 공용 출력을 분리한다`
   ```
   운영자가 패거리를 만들고 두목·가입보조금을 정하고 해체하는 ops:family
