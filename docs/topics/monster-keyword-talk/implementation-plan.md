@@ -379,33 +379,34 @@ F=docs/specs/transport-protocol.md
   Refs #206
   ```
 
-### [ ] Story 5: 대화 명령 처리와 서버 등록
+### [x] Story 5: 대화 명령 처리와 서버 등록
 
 - **Type**: tdd
 - **Goal**: `createTalkHandler`·`assembleTalkDeps`를 만들고 라우터·명령 deps 조립에 연결해 `talk:ask`가 K2~K8·A1·A2·G3~G7 순서대로 적대 등록·사회 행동·아이템 생성(마킹 1회)을 하고 본인·관찰자에게 이벤트를 보낸다(G2~G4 집행, §3.7, D6·D8·D12·D14·D17).
 - **Tasks**:
-  - [ ] T5.1 — Create assembleTalkDeps with startup corpus default
+  - [x] T5.1 — Create assembleTalkDeps with startup corpus default
     - 새 `packages/server/src/ws/talkDeps.ts`(< 80줄): `TalkHandlerDeps = Pick<CastHandlerDeps, 'liveRegistry' | 'resolveRoom' | 'now' | 'sendToRoom' | 'resolveCharacterName' | 'resolveActorFlags' | 'releaseStealth' | 'rng' | 'logger'> & Pick<TradeItemDeps, 'markObjectDirty' | 'newObjectId'> & { objectTemplates, corpus }`, `assembleTalkDeps(castDeps, itemDeps, objectTemplates, corpus = loadTalkCorpus())` — 참조 그대로 싣는다(`tradeDeps.ts` 선례, 동결 파일은 type import만).
     - 새 테스트 `ws/talkDeps.test.ts`: 키 집합 정확 일치, 참조 동일성, 넷째 인자 주입 시 그 말뭉치, 생략 시 실자원(`size` 61).
-  - [ ] T5.2 — Implement createTalkHandler following spec section 3.7 steps
+  - [x] T5.2 — Implement createTalkHandler following spec section 3.7 steps
     - 새 `packages/server/src/ws/handlers/talk.ts`(< 260줄): 단계 0(narrow → `resolveLiveScope` → 행위자 flags 1회) → 1(`resolveRoomCreature` 없음 → `error{rule_rejected, notHere, id}`) → 2(`releaseStealth(actorId)`) → 3(`judgeTalk`) → 4(`base`·`shrug` hostile → `registerEnemy`) → 5(`reply` 행동: `attack` → `registerEnemy`, `social` → `planSocial`, `give` → 템플릿 조회 + `judgeGive`, `cast`·`null` → 없음) → 6(주기 성공: `toOwnedObject({...item, contains: []}, actorId, newObjectId(), purchaseTransition)` 실패면 로그 + `error{internal}` 상태 불변, 성공이면 한 동기 블록 `register({...live, inventory})` → `markObjectDirty(doc)`) → 7(관찰자 `talk:observed`, `silent` 제외, `actorObservedFor` 격리 전송, 본인 제외) → 8(본인 `[inventory:added?, talk:replied]`). 사회 행동 원근·관찰 갈래·GIVE 거부의 본인 전용 표시는 스펙 §3.7 그대로. `world:room`은 보내지 않는다.
     - 새 테스트 `ws/handlers/talk.test.ts`(+ 필요하면 `talk.actions.test.ts`·`talk.testutil.ts`, 각 < 400줄): 스펙 §3.11 대조 표 전 행 — K2(몬스터 없음·같은 이름 사람만·MINVIS + PDINVI 없음 → `notHere`, 은신 유지), K3(`revealed` 1건, 캐릭터 dirty), K4a·K4b·K4c(두 번 대화해도 `enemies`에 1회), K5(`silent` 1건, 관찰 0, 적대 없음), K7·K8, A1, A2 세 갈래·MNOCIR(action 필드 없음), A3(CAST 응답 줄만, 몬스터 `mpcur` 불변), G2(`action null` → 응답 줄만), G3·G5·G6(`giveRefused`, 소지품 참조 동일·register 0·마킹 0, 관찰자에게 행동 없음), G7(`[inventory:added, talk:replied{given}]`, 관찰 `given`, `markObjectDirty` 1회), 투명 행위자를 못 보는 관찰자는 이벤트 0, 라이브 없음 → `error{internal}`, 문서 변환 실패 → 로그 + `error{internal}`·상태 불변.
     - 새 `ws/handlers/talk.property.test.ts`: 임의 소지품·템플릿·무게에 대해 거부면 소지품 참조 동일·register 0·마킹 0, 성공이면 새 소지품 = 이전 + 1건·다른 항목 참조 동일·`_id` 중복 없음·`markObjectDirty` 1회·캐릭터 마킹 0(은신 해제 제외). 임의 횟수 대화 뒤 `enemies`에 행위자 최대 1회.
-  - [ ] T5.3 — Register talk:ask in router and build talk deps in registry assembly
+  - [x] T5.3 — Register talk:ask in router and build talk deps in registry assembly
     - `router.ts` 53행 뒤 import 2줄(`createTalkHandler`·`TalkHandlerDeps`), 188행 뒤 주석 1 + `readonly talk?: TalkHandlerDeps`, 364행 뒤 `if (deps?.talk !== undefined) { registry.set('talk:ask', createTalkHandler(deps.talk)) }`(3줄).
     - `commandRegistryDeps.ts` 10행 뒤 `import { assembleTalkDeps } from './talkDeps.js'`, 117행 뒤 `talk: assembleTalkDeps(wiring.castDeps, wiring.itemDeps, wiring.objectTemplates),`(묶음 있는 갈래 반환 객체 안).
     - 새 테스트 `ws/router.talk.test.ts`(`router.trade.test.ts` 선례): 묶음이 있을 때만 `talk:ask` 등록, 없으면 `unknown_type`.
-  - [ ] T5.4 — Add real socket integration test with synthetic corpus via loader mock
+  - [x] T5.4 — Add real socket integration test with synthetic corpus via loader mock
     - 새 `ws/talkLiveWorld.integration.test.ts`(< 400줄, `tradeLiveWorld.integration.test.ts` 선례, `buildMongoSocketApp`의 `rooms`·`objectTemplates` 인자): `vi.mock('../talk/talkCorpus.js', …)`로 `loadTalkCorpus`만 합성 말뭉치를 돌려주게 한다(`포졸-57`: `안녕` 응답만, `덤벼 ATTACK`, `사랑 ACTION 뽀뽀 PLAYER`, `열쇠 GIVE R`, `비급 GIVE Q(questnum 5)`, `치료 CAST 회복`). 방에 MTALKS '포졸'(레벨 57), MTALKS 없는 '행인'(talk 문구 있음), MTLKAG '도깨비'(talk `''`). 스펙 §3.11 시나리오 ①~⑨ 그대로(⑨: A 연결 종료 후 objects 컬렉션의 R 문서 owner = A, 재접속 소지품에 R).
 - **Completion Criteria**:
-  - [ ] `pnpm type-check`, `pnpm lint`, `pnpm test` 모두 exit 0
-  - [ ] `grep -nF "registry.set('talk:ask'" packages/server/src/ws/router.ts` 한 줄, `grep -nF 'talk: assembleTalkDeps(wiring.castDeps, wiring.itemDeps, wiring.objectTemplates),' packages/server/src/ws/commandRegistryDeps.ts` 한 줄
-  - [ ] 묶음 없는 갈래 보존 검증: 기존 `commandRegistryDeps.test.ts`가 수정 없이 통과(`git diff --exit-code "$MB" -- packages/server/src/ws/commandRegistryDeps.test.ts` exit 0)
-  - [ ] 하네스·동결 seam 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/mongoSocketHarness.testutil.ts packages/server/src/ws/stealthRelease.ts packages/server/src/ws/observerBroadcast.ts packages/server/src/combat/enmity.ts` exit 0
-  - [ ] 마킹 원자성 검증: P-V 금지 패턴 넷째 줄 출력 0, exit 1, 그리고 `grep -c 'markObjectDirty' packages/server/src/ws/handlers/talk.ts` 1
-  - [ ] `wc -l packages/server/src/ws/handlers/talk.ts` 260 미만, `wc -l packages/server/src/ws/talkDeps.ts` 80 미만
-  - [ ] P-A: 이 Story가 바꾼 기존 파일(`router.ts`·`commandRegistryDeps.ts`) 삭제 0
-  - [ ] P-L·P-F·P-G·P-T(이 Story에서 기존 테스트 변경 없음)·P-V·P-X 통과
+  - [x] `pnpm type-check`, `pnpm lint`, `pnpm test` 모두 exit 0
+  - [x] `grep -nF "registry.set('talk:ask'" packages/server/src/ws/router.ts` 한 줄, `grep -nF 'talk: assembleTalkDeps(wiring.castDeps, wiring.itemDeps, wiring.objectTemplates),' packages/server/src/ws/commandRegistryDeps.ts` 한 줄
+  - [x] 묶음 없는 갈래 보존 검증: 기존 `commandRegistryDeps.test.ts`가 수정 없이 통과(`git diff --exit-code "$MB" -- packages/server/src/ws/commandRegistryDeps.test.ts` exit 0)
+  - [x] 하네스·동결 seam 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/mongoSocketHarness.testutil.ts packages/server/src/ws/stealthRelease.ts packages/server/src/ws/observerBroadcast.ts packages/server/src/combat/enmity.ts` exit 0
+  - [x] 마킹 원자성 검증: P-V 금지 패턴 넷째 줄 출력 0, exit 1, 그리고 `grep -c 'markObjectDirty' packages/server/src/ws/handlers/talk.ts` 1
+  - [x] `wc -l packages/server/src/ws/handlers/talk.ts` 260 미만, `wc -l packages/server/src/ws/talkDeps.ts` 80 미만
+  - [x] P-A: 이 Story가 바꾼 기존 파일(`router.ts`·`commandRegistryDeps.ts`) 삭제 0
+  - [x] P-L·P-F·P-G·P-T(이 Story에서 기존 테스트 변경 없음)·P-V·P-X 통과
+- **Done**: 3de93d10b9d21b4b5c4244e4a41208e9f70d6bcf
 - **Commit**: `feat(server): 몬스터 대화 명령을 처리하고 본인·관찰자에게 결과를 보낸다`
   ```
   같은 방 몬스터를 찾아 은신을 풀고 기본 대화·키워드 응답을 원본 순서로
