@@ -221,7 +221,7 @@ describe('describeInfoEvent 위임', () => {
       type: 'info:result',
       action: 'who',
       layout: 'wide',
-      players: [{ name: '홍길동', marked: false, level: 5, class: 2, race: 5, familyId: null }],
+      players: [{ name: '홍길동', marked: false, level: 5, class: 2, race: 5, familyId: null, familyName: null }],
     } as const satisfies ServerEvent
 
     expect(describeInfoEvent(event)).toBe(describeWho(event))

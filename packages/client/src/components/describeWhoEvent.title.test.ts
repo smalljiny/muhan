@@ -21,6 +21,7 @@ const HONG: WhoPlayer = {
   class: 2,
   race: 5,
   familyId: null,
+  familyName: null,
 }
 const WIDE_ROW_HEAD = '홍길동           [ 05 ] 권법 인간족   [중립] '
 

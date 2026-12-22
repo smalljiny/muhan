@@ -595,27 +595,28 @@ COMMIT_MSG
   Refs #37
   ```
 
-### [ ] Story 8: 패거리탈퇴·패거리추방과 Mongo 경쟁 통합
+### [x] Story 8: 패거리탈퇴·패거리추방과 Mongo 경쟁 통합
 
 - **Type**: tdd
 - **Goal**: `family:leaveOpen`·`family:leave`·`family:expel`을 원본 순서로 처리하고(탈퇴비 소멸, 오프라인 추방은 소속 행만), 실 Mongo 위에서 레인·보상 쓰기·동시 가입을 검증한다(G3 탈퇴·추방, §3.5, D3·D10·D14).
 - **Tasks**:
-  - [ ] T8.1 — Implement leaveOpen, leave, and expel handlers in familyLeave.ts
+  - [x] T8.1 — Implement leaveOpen, leave, and expel handlers in familyLeave.ts
     - 새 `packages/server/src/ws/handlers/familyLeave.ts`(< 330줄): `leaveOpen` — 정리 → L1 → 신청 행이면 `cancelApplication` 후 `family:result{applicationCancelled}`(L2, 확인 없음) → L3 → `family:composing{step:'leave'}`. `leave` — 정리 → L1·L2·L3 → L6(소지금 < 탈퇴비, 문구 두 줄) → `removeMember` → 라이브 재조회: 소지금이 모자라면 `restoreMember`(원래 `since`) 후 L6 → gold − 탈퇴비(누구에게도 가지 않음), 거울 끄기, `markCharacterDirty` → 본인 `family:result{left, gold}`, 전 서버 `chat:notice{familyLeft}`. `expel{target}` — 정리 → X1 → X2 → 접속자(`findWhoTarget`, 가시성 안 봄, 유예 중 포함)가 본인이면 X3 → 접속자가 아니면 `findActiveCharacter` 없음 X4 → 대상 소속 행이 내 패거리 `member`가 아님 X5·X6 문구 → `removeMember` → 접속 중이면 같은 동기 구간에서 거울 끄기·dirty·대상 `family:notice{expelled}` → 두목 `family:result{expelled, name}`. 오프라인이면 캐릭터 문서를 쓰지 않는다. 전체 방송 없음. 레인 키 = 행위자 패거리 번호.
     - `familyRegistration.ts`에 3행(합 9).
     - 새 테스트 `familyLeave.test.ts`: L1~L7 행, 탈퇴비 경계, `restoreMember` 보상(가짜 저장소 `beforeWrite`로 소지금 감소), `familyRecall` 유지(원본 PFRTUN 유지, 기존 D7). 새 테스트 `familyLeave.expel.test.ts`: X1~X6 행, 신청자 추방 불가(X5·X6 문구), 투명 대상도 찾음, 오프라인 추방 → 캐릭터 저장소 쓰기 0·`markCharacterDirty` 0, 영문 이름 대소문자(`findActiveByName` 규칙).
-  - [ ] T8.2 — Add Mongo lane integration for compensation and concurrent joins
+  - [x] T8.2 — Add Mongo lane integration for compensation and concurrent joins
     - 새 `packages/server/src/ws/familyLane.integration.test.ts`(실 Mongo `FamilyRepository` + 실 `createFamilyStore` + 메모리 라이브 레지스트리, `beforeEach` 두 컬렉션·`characters` 비움): (a) 같은 신청자에 두 두목 명령이 아니라 같은 두목의 허가 두 번을 연달아 제출 → 레인 직렬로 두 번째 A4, DB 행 `member` 1개, (b) 서로 다른 두 캐릭터가 같은 패거리에 동시 `apply` → 둘 다 `applicant`, (c) 같은 캐릭터의 두 패거리 동시 `apply` → 하나만, (d) 허가 중 두목 소지금 고갈 → DB 행이 `applicant`로 돌아옴(`demoteMember`), (e) 탈퇴 중 소지금 고갈 → DB 행 `member` 복원·`since` 동일.
-  - [ ] T8.3 — Add real-socket integration for offline expel and reconnect cleanup
+  - [x] T8.3 — Add real-socket integration for offline expel and reconnect cleanup
     - 새 `packages/server/src/ws/familyExpelLiveWorld.integration.test.ts`(`buildMongoSocketApp`의 `family` 인자, 방 3301 `RFAMIL`(special 1)과 인접 방): 저장소에 패거리 1(두목 B) 시드, C의 소속 행 `member` + 캐릭터 문서 `family: {id:1}` → B 접속, C 오프라인 → B `family:expel{target:'C'}` → `family:result{expelled}`, C 캐릭터 문서 `family` 그대로(D10) → C 접속 → 접속 정리로 거울이 꺼지고(`liveRegistry`의 C `family === null`), C의 `world:move`로 3301 진입이 거부된다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] 등록 검증: `grep -cE "registry\.set\('family:" packages/server/src/ws/familyRegistration.ts` 출력 9
-  - [ ] Mongo 경쟁 검증: `pnpm --filter server exec vitest run src/ws/familyLane.integration.test.ts` exit 0이고 (a)~(e) 다섯 케이스가 있다
-  - [ ] 오프라인 추방 검증: `pnpm --filter server exec vitest run src/ws/familyExpelLiveWorld.integration.test.ts` exit 0
-  - [ ] 오프라인 캐릭터 미변경 검증: `added packages/server/src/ws/handlers/familyLeave.ts | grep -E 'characterRepo|updateById'` exit 1, 출력 없음
-  - [ ] P-A: 이 Story는 기존 파일을 바꾸지 않는다
-  - [ ] P-L·P-F·P-G(기존 테스트 변경 없음)·P-T·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] 등록 검증: `grep -cE "registry\.set\('family:" packages/server/src/ws/familyRegistration.ts` 출력 9
+  - [x] Mongo 경쟁 검증: `pnpm --filter server exec vitest run src/ws/familyLane.integration.test.ts` exit 0이고 (a)~(e) 다섯 케이스가 있다
+  - [x] 오프라인 추방 검증: `pnpm --filter server exec vitest run src/ws/familyExpelLiveWorld.integration.test.ts` exit 0
+  - [x] 오프라인 캐릭터 미변경 검증: `added packages/server/src/ws/handlers/familyLeave.ts | grep -E 'characterRepo|updateById'` exit 1, 출력 없음
+  - [x] P-A: 이 Story는 기존 파일을 바꾸지 않는다
+  - [x] P-L·P-F·P-G(기존 테스트 변경 없음)·P-T·P-X 통과
+- **Done**: 8ffcb3b2a8ffc17b31e4fb152867f156f977b951
 - **Commit**: `feat(server): 패거리탈퇴와 패거리추방을 원본 순서대로 처리한다`
   ```
   패거리탈퇴는 확인 뒤 탈퇴비를 없애고 소속을 지우며, 소지금이 어긋나면

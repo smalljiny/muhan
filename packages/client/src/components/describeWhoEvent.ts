@@ -4,8 +4,8 @@
 // - 누구 압축(compact, c5:390-414): 머리줄 `%-14s    [레벨 직업]` 두 번, 구분선 `-`×60, 칸
 //   `%-14s%s ` + `[%s%02d ` + ` %-4.4s]  `을 두 칸마다 한 줄로 묶는다.
 // - 누구 상세(wide, c5:422-487): 머리줄 `%-13s     레벨  %-4s %-8s %-6s %-32s`, 구분선 `-`×70, 행
-//   `%-13s%s ` + `[%s%02d ] ` + `%-4.4s ` + `%-8s ` + 패거리 + 칭호. 패거리는 원본 이름 표가 없어 id 숫자를
-//   `[%-4.4s] `로, 없으면 `[중립] `으로 그린다(스펙 D5).
+//   `%-13s%s ` + `[%s%02d ] ` + `%-4.4s ` + `%-8s ` + 패거리 + 칭호. 패거리는 이름 앞 4바이트를
+//   `[%-4.4s] `로, 이름이 없으면 `[중립] `으로 그린다(family-guild-membership 스펙 D18).
 // - 꼬리말(c5:486-487): 행 뒤 빈 줄 하나와 `총 %d명의 …` 또는 혼자 문구.
 // - 사용자검색(c5:527-536): 머리줄·구분선 `-`×76·행 한 줄. 나이 열은 포트에 누적 접속 시간이 없어 뺀다(스펙 D4).
 //
@@ -44,8 +44,8 @@ function levelField(level: number): string {
   return `${level >= 100 ? '' : ' '}${pad2(level)}`
 }
 
-function familyField(familyId: number | null): string {
-  return familyId === null ? '[중립]' : `[${fixedWidth(String(familyId), 4)}]`
+function familyField({ familyName }: WhoPlayer): string {
+  return familyName === null ? '[중립]' : `[${fixedWidth(familyName, 4)}]`
 }
 
 function markField(player: WhoPlayer): string {
@@ -58,7 +58,7 @@ function wideRow(player: WhoPlayer): string {
     `[${levelField(player.level)} ] ` +
     `${fixedWidth(classLabel(player.class), 4)} ` +
     `${padLegacy(raceLabel(player.race), 8)} ` +
-    `${familyField(player.familyId)} ` +
+    `${familyField(player)} ` +
     displayTitle(player.title, player.class, player.level, true)
   )
 }

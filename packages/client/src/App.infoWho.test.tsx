@@ -48,7 +48,7 @@ describe('App 누구·사용자검색', () => {
       type: 'info:result',
       action: 'who',
       layout: 'wide',
-      players: [{ name: '홍길동', marked: false, level: 5, class: 2, race: 5, familyId: null }],
+      players: [{ name: '홍길동', marked: false, level: 5, class: 2, race: 5, familyId: null, familyName: null }],
     })
 
     const code = logRowCode(

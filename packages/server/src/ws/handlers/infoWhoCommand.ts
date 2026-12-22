@@ -58,6 +58,7 @@ export function runWho(
       class: character.class,
       race: character.race,
       familyId: character.family?.id ?? null,
+      familyName: deps.familyDirectory?.get(character.family?.id)?.name ?? null,
       ...titleField(character),
     })
   }

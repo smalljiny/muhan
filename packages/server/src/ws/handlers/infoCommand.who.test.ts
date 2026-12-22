@@ -64,9 +64,9 @@ describe('누구 who — 결과', () => {
         action: 'who',
         layout: 'wide',
         players: [
-          { name: '무한도사', marked: false, level: 7, class: 4, race: 1, familyId: null },
-          { name: 'Alice', marked: false, level: 12, class: 2, race: 3, familyId: 3 },
-          { name: '홍길동', marked: false, level: 5, class: 6, race: 2, familyId: null },
+          { name: '무한도사', marked: false, level: 7, class: 4, race: 1, familyId: null, familyName: null },
+          { name: 'Alice', marked: false, level: 12, class: 2, race: 3, familyId: 3, familyName: null },
+          { name: '홍길동', marked: false, level: 5, class: 6, race: 2, familyId: null, familyName: null },
         ],
       },
     ])

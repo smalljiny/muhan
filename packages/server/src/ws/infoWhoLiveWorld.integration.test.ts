@@ -152,8 +152,8 @@ describe('정보 명령 라이브 월드 — 누구·사용자검색', () => {
         action: 'who',
         layout: 'wide',
         players: [
-          { name: '조회자', marked: false, level: 7, class: 4, race: 1, familyId: null },
-          { name: 'Alice', marked: false, level: 12, class: 2, race: 3, familyId: 3 },
+          { name: '조회자', marked: false, level: 7, class: 4, race: 1, familyId: null, familyName: null },
+          { name: 'Alice', marked: false, level: 12, class: 2, race: 3, familyId: 3, familyName: null },
         ],
       },
     ])

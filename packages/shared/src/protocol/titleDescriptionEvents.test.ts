@@ -65,7 +65,7 @@ describe('info:result 선택 키 title', () => {
   const who = { ...self, race: 1 }
   const vitals = { hpCurrent: 1, hpMax: 1, mpCurrent: 0, mpMax: 0, gold: 0, defense: 0 }
   const info = (action: string, rest: object) => ({ type: 'info:result', action, ...rest })
-  const players = (extra: object) => [{ ...who, marked: false, familyId: null, ...extra }]
+  const players = (extra: object) => [{ ...who, marked: false, familyId: null, familyName: null, ...extra }]
   const markers = {
     hidden: false,
     poisoned: false,

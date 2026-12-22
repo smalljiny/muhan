@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { roomViewSchema } from './roomView.js'
 import { healthResultSchema, infoSheetResultSchema } from './infoSheetEvents.js'
 import { appraiseResultSchema } from './appraiseEvents.js'
+import { familyNameSchema } from './familyText.js'
 import { playerTitleTextSchema } from './titleDescriptionCommands.js'
 import { helpResultSchema, welcomeResultSchema } from './helpDocs.js'
 
@@ -160,7 +161,8 @@ const lookResultSchema = z.discriminatedUnion('kind', [
 ])
 
 // 누구 결과의 접속자 한 명(info-who-list 스펙 §3.3) — 직업·종족·칭호 문구는 클라이언트가 정수 코드로 그린다.
-// marked는 대상이 PDMINV 또는 PINVIS라 (*)를 붙이는지다. familyId 0("패거리 없음")은 null이다.
+// marked는 대상이 PDMINV 또는 PINVIS라 (*)를 붙이는지다. familyId 0("패거리 없음")은 null이고,
+// familyName은 번호를 표에서 찾지 못할 때도 null이다.
 const whoPlayerSchema = z.strictObject({
   name: z.string().min(1),
   marked: z.boolean(),
@@ -168,6 +170,7 @@ const whoPlayerSchema = z.strictObject({
   class: z.int(),
   race: z.int(),
   familyId: z.int().min(1).nullable(),
+  familyName: familyNameSchema.nullable(),
   title: playerTitleTextSchema.optional(),
 })
 

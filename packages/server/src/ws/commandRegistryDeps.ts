@@ -135,6 +135,7 @@ export function buildGameCommandDeps(
       wiring.resolveRoomById,
       undefined, // 벽시계는 기본값
       board,
+      wiring.familyStore?.directory,
     ),
     inventory: wiring.inventoryDeps,
     flee: wiring.fleeDeps,
