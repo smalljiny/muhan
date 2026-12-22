@@ -164,6 +164,154 @@ item:renameObserved { actor } · item:rememberObserved { actor }        // 같�
 | 관찰자 | 본인 제외, 투명 행위자를 못 보는 관찰자 건너뜀, 이름 미해석 생략, 전송 격리. 은신 행위자도 통지한다 | 원본 `broadcast_rom`은 은신을 보지 않는다 |
 | composer | 쓰지 않는다 | 두 명령 모두 한 줄 입력이다 |
 
+## 메모
+
+다른 캐릭터(자기 자신 포함)에게 한 줄 글을 남기고, 받는 사람이 다음에 접속할 때 한 번 보여 준 뒤 지운다(원본 `memo` `command12.c:84-149`, 전달 `init_ply` `player.c:243-248`). 메모 한 건은 `memos` 컬렉션의 문서 하나이고 SaveEngine 밖에서 즉시 쓴다. 캐릭터 저장 스키마와 우편(`mails`)은 바꾸지 않는다.
+
+### 메모 구성 요소
+
+| 구성 요소 | 위치 |
+|---|---|
+| 명령·상한·문구, 길이 판정 `memoExceedsLimit` | `packages/shared/src/protocol/memoCommands.ts` |
+| 이벤트 | `packages/shared/src/protocol/memoEvents.ts` |
+| 저장소 `MemoRepository` | `packages/server/src/repo/memoRepository.ts` |
+| 저장소 묶음 `MemoStore`(메모 저장소 + `findActiveByName`) | `packages/server/src/memo/memoStore.ts` |
+| 남기기 규칙 `writeMemo`, 송출 정규화 `toMemoView` | `packages/server/src/memo/memoService.ts` |
+| 명령 deps·메모 전용 레인 | `packages/server/src/ws/memoDeps.ts` |
+| 핸들러 | `packages/server/src/ws/handlers/memo.ts` |
+| 접속 전달 `deliverMemos` | `packages/server/src/ws/memoNoticeWiring.ts`(호출은 `mailNoticeWiring.ts`의 `withMailNotice`) |
+| 송신 여부 반환 `createSendToCharacter` | `packages/server/src/ws/roomChannelPortAssembly.ts` |
+| 입력란 | `packages/client/src/commandLine/interpretMemoCommand.ts` |
+| 표시 | `packages/client/src/components/describeMemoEvent.ts` |
+
+`memoStore`는 라이브 월드 묶음(`LiveWorldWiringBundle`)의 선택 필드다. 없으면 `memo:write`를 등록하지 않고 접속 전달도 하지 않는다.
+
+### 메모 원본 판정 표
+
+| # | 줄(`command12.c`) | 판정·동작 | 문구 | 포트 |
+|---|---|---|---|---|
+| W1 | :96-99 | 인자 2개 미만 | "누구에게 어떤 메모를 남기시려고요?" | 입력란 로컬 거부 |
+| W2 | :101 | 받는 사람 이름의 첫 바이트를 대문자로 | — | `findActiveByName`의 후보 규칙([`mail.md`](mail.md)) |
+| W3 | :102-107 | 받는 사람 없음 | "그런 사용자는 없습니다." | 서버(빈 이름만 입력란) |
+| W4 | :110-114 | 동사 앞 원문 전체(이름 포함)가 80바이트 초과 | "메모의 내용이 너무 깁니다." | 서버 — 이름 폭 + 1 + 본문 폭 > 80 |
+| W5 | :116-121 | 파일 열기 실패면 문구 없이 끝 | — | 저장소 오류 → `error{internal}` |
+| W6 | :122-128 | 첫 공백 뒤를 본문으로 읽는다 | — | 입력란 |
+| W7 | :129-133 | 빈 본문 | "무슨 말을 남기시려고요?" | 서버 |
+| W8 | :135-141 | 머리줄 — 시각 + 남긴 사람 | " 에 [이름] 님이 남기신 메모 : " | 클라이언트 표시 |
+| W9 | :142-145 | 본문줄 | ">>>>> " + 본문 | 클라이언트 표시 |
+| W10 | :147 | 본인 응답 | "메모를 남겼습니다." | `memo:written` |
+| R3 | `player.c:243-248` | 접속 때 파일을 통째로 보여 주고 지운다. 편지 알림(`:251-253`)보다 먼저다 | — | `memo:delivered` |
+
+직업·레벨·은신·전투·대기·방 검사가 없다. 받는 사람이 접속 중이어도 쌓이기만 하고 실시간 알림이 없다.
+
+### 메모 와이어
+
+```text
+memo:write     { recipient, text, id? }                 // 이름 1~64자·이름 금지 문자 없음, 본문 원본 바이트 폭 0~80·본문 금지 문자 없음
+memo:written   {}                                       // 본인 결과
+memo:delivered { memos: { sender, sentAt, text }[] }    // 1~40건, 남긴 순. sentAt = epoch ms
+```
+
+- 거부는 `error{rule_rejected, 문구, correlationId: id}` 1건이다. 두 이벤트는 상관 키 없는 상태 이벤트다.
+- 빈 본문도 스키마를 통과한다. 그래야 W3·W4 뒤에 W7 문구가 나온다.
+- 클라이언트 분류: `CLEARS_TRANSIENT_ERROR`는 `memo:written` true·`memo:delivered` false, `COMBAT_LOG_TYPES`는 둘 다 false, 채널은 둘 다 `game`이다.
+
+### 메모 서버 흐름
+
+**남기기** — 핸들러는 라이브가 없으면 `error{internal}`, 레인이 차면 "메모를 남기고 있습니다. 잠시 후 다시 하세요."를 동기로 답하고, 나머지는 캐릭터별 직렬 레인에서 돈다. 결과와 거부는 정착 시점에 본인에게 보낸다.
+
+1. 레인 차례에 라이브가 없으면(세션 종료) 아무것도 하지 않는다.
+2. 받는 사람 조회(W3) → 길이(W4) → `normalizeChatText` 뒤 빈 본문(W7) → 받는 사람 앞 메모가 20건 이상이면 "그 사람에게 남긴 메모가 너무 많습니다."
+3. `insertMemo`를 await한 뒤 `memo:written`(W10). 거부면 쓰기는 0회다.
+
+저장소 오류는 로그와 `error{internal, '메모를 처리할 수 없습니다'}`다. 로그에 본문과 받는 사람을 싣지 않는다.
+
+**전달** — `withMailNotice`가 새 배치(link-dead 재연결 제외)마다 "메모 전달 → 편지 알림"을 한 사슬로 돌린다. 배치 판정과 세대는 [`mail.md`](mail.md) §편지 알림과 같다.
+
+1. `listForRecipient`로 남긴 순 최대 40건을 읽는다. 0건이면 끝이다.
+2. 같은 배치가 아니거나 레지스트리에 없으면 보내지도 지우지도 않는다.
+3. `memo:delivered` 한 건으로 보낸다. 송신이 던지거나 `sendToCharacter`가 `true`를 돌려주지 않으면(바인딩·소켓 없음은 `false`) 지우지 않는다. link-dead 유예 동안에는 라이브 엔트리가 남아 2의 판정만으로 끊긴 연결을 가르지 못하기 때문이다.
+4. 보낸 `_id`만 지운다. 조회 뒤 들어온 메모는 남는다.
+
+오류는 로그만 남기고 편지 알림을 막지 않는다. 아래 [알려진 한계](#메모-알려진-한계)를 빼면 전달은 최소 한 번이다. 송신 뒤 삭제 전에 프로세스가 죽거나 곧바로 다시 접속하면 같은 메모가 한 번 더 보일 수 있다. 남은 메모는 다음 새 배치 때 전달한다.
+
+### 메모 저장
+
+| 컬렉션 | 문서 | 인덱스 | 쓰기 |
+|---|---|---|---|
+| `memos` | `{_id: string, schemaVersion: 1, recipientId, senderId, senderName, sentAt: Date, text: string}` | `{recipientId:1, sentAt:1, _id:1}` | `insertOne`·`deleteMany({recipientId, _id: {$in: ids}})`, 즉시 await |
+
+- 경계 스키마는 구조와 길이(본문 1~80바이트, 이름 1~40자)만 보고 금지 문자는 보지 않는다(#338). 송출 때 `toMemoView`가 다시 정규화한다.
+- 필터에는 서버가 만든 `recipientId`와 `_id` 목록만 넣는다.
+- 상한: 쓰기 20건(`MEMO_INBOX_MAX`, 근사 — 서로 다른 보낸이가 동시에 남기면 넘을 수 있다), 읽기 40건(`MEMO_READ_LIMIT`), 본문 80바이트(`MEMO_LINE_MAX_BYTES`).
+- 삭제된 캐릭터 앞 메모는 정리하지 않는다.
+
+### 메모 입력란·표시
+
+`interpretCommandLine`이 `handlerName === 'memo'`일 때 동사 앞 원문(`chatHeadOf`)과 함께 부른다. 본문의 대소문자가 소문자화된 토큰에는 없기 때문이다.
+
+| 순서 | 판정 | 결과 |
+|---|---|---|
+| 1 | 인자 2개 미만 | 로컬 거부(W1) |
+| 2 | 받는 사람 = 첫 인자에서 서수를 버리고 이름 금지 문자를 지운 뒤 64자로 자른 값. 비면 | 로컬 거부 "그런 사용자는 없습니다." |
+| 3 | 본문 = 원문의 첫 공백 뒤를 `normalizeChatText`로 정규화하고 80바이트로 자른 값 | `memo:write{recipient, text}`(빈 본문도 보낸다) |
+
+- 80바이트 절단은 W4 판정을 바꾸지 않는다. 이름이 1바이트 이상이라 잘린 본문은 반드시 80바이트를 넘어 거부된다.
+- 본문은 원본처럼 줄의 첫 공백 뒤다. `철수#안녕 하세요 메모`의 본문은 `하세요`, `2 철수 안녕 메모`의 본문은 `철수 안녕`이다.
+- 표시는 메모마다 머리줄(W8, `Asia/Seoul` `ctime`)과 본문줄(W9) 두 줄이고 메모 사이에 빈 줄이 없다. `EventLog`가 `memo:delivered`의 줄바꿈을 보존한다.
+
+### 메모 알려진 차이
+
+| 차이 | 원본 | 포트 |
+|---|---|---|
+| 저장 단위 | 받는 사람 이름 파일에 덧붙임 | 문서 하나, 받는 사람 `_id` 참조. 이름이 경로에 닿지 않는다 |
+| 빈 본문 거부 | 파일을 먼저 만들고 닫지 않는다 | 판정을 마친 뒤 삽입한다 |
+| 상한 | 없음 | 받는 사람당 20건(근사), 읽기 40건 |
+| 길이 판정 | 이름 뒤 연속 공백·서수·앞 공백까지 센다 | 이름 폭 + 1 + 정규화한 본문 폭 |
+| 앞 공백 줄 | 본문에 받는 사람 이름이 들어간다 | 줄을 trim하므로 들어가지 않는다 |
+| 본문 문자 | 원문 그대로(제어문자·ANSI 포함) | `normalizeChatText` |
+| 전달 경쟁 | 보여 주기와 지우기 사이에 덧붙은 메모 유실 | 보낸 `_id`만 지운다. 드물게 중복 |
+| 색 | 노란색 | 없음 |
+| 접속 실패 기록 | `log_fl`(`misc.c:602-630`)이 같은 파일에 쓴다 | 옮기지 않는다 |
+| 시각 | 서버 현지 `ctime` | UTC 저장, `Asia/Seoul`로 그린다 |
+
+### 메모 알려진 한계
+
+- **버려진 송신**: `sendToCharacter`의 `true`는 소켓에 넘겼다는 뜻이다. 소켓이 열려 있지 않거나(닫히는 중인 CLOSING 등) 송신 버퍼가 `WS_MAX_BUFFERED_BYTES`를 넘어 `plugin.ts`의 `safeSend`가 이벤트를 버리면 호출부는 알 수 없고, 그 메모는 보이지 않은 채 지워진다. 전송 중 오류도 같다. 버려진 송신을 막으려면 `safeSend`가 결과를 돌려줘야 하고, 비동기 전송 오류까지 막으려면 전송 완료를 확인한 뒤 지워야 한다.
+- **읽지 못하는 문서**: 경계 스키마에 맞지 않는 `memos` 문서가 한 건이라도 있으면 그 받는 사람의 전달 전체가 실패하고, 사용자가 비울 방법이 없다. 쓰기 전에 같은 스키마로 검증하므로 지금은 생기지 않지만, 스키마 버전이나 상한을 바꿀 때는 기존 문서를 옮기거나 지운다.
+
+### 메모 결정
+
+| 항목 | 결정 | 근거 |
+|---|---|---|
+| 범위(D1·D8·D9) | 남기기와 접속 때 전달만 옮긴다. 실시간 알림·읽기·개별 삭제·접속 실패 기록은 없다 | 원본 메모 기능의 전부다. 포트 인증에는 캐릭터 암호 흐름이 없다 |
+| 판정 순서·원본 결함(D2·D10) | 원본 순서와 문구를 지키고, 빈 파일·기술자 누수·무응답은 재현하지 않는다 | 파일 I/O 결함은 문서 단위 저장이 없앤다 |
+| 저장 모델(D3) | 새 `memos` 컬렉션, `mails`와 공유하지 않는다 | `편지삭제`가 메모까지 지우고, 우편 스키마를 바꿔야 한다 |
+| 상한(D4) | 20건·40건·80바이트 | 원본은 디스크를 끝없이 채울 수 있었다. 숫자는 우편과 맞춘다 |
+| 길이 판정(D5) | 서버가 판정하고 입력란은 자르기만 한다 | "없는 사람 + 긴 본문"이 원본처럼 W3으로 끝나야 한다 |
+| 정규화(D6) | 입력란·서버·송출이 `normalizeChatText`를 쓰고 저장은 구조·길이만 본다 | 한 줄 본문이라 채팅과 같은 규칙이 맞다 |
+| 전달(D7) | 보낸 `_id`만 지우고, 소켓에 넘기지 못했으면 남긴다 | 드문 중복이 유실보다 낫다 |
+| 색(D11) | 옮기지 않는다 | 이벤트 로그에 행별 색 갈래가 없다 |
+| 와이어(D12·D13) | 새 `memo:` 이름과 새 파일 두 개. 번호는 [`transport-protocol.md`](transport-protocol.md)가 소유한다 | `commands.ts`·`events.ts`가 800줄 상한에 가깝다 |
+| 주입(D14) | `MemoStore`에 이름 조회를 함께 두고 묶음의 선택 필드로 넘긴다 | 필드 하나로 등록과 미등록이 갈린다 |
+| 알림 사슬(D15) | `withMailNotice` 한 곳에서 메모 → 편지 순서로 돌린다 | 따로 감싸면 저장소 응답 순서에 따라 편지 알림이 먼저 올 수 있다 |
+| 문서 위치(D16) | 이 문서에 절을 두고 `mail.md`에는 한 줄만 둔다 | 명령 범위가 #346이다 |
+| 입력란(D17) | 진입점 분기로 원문을 넘긴다 | 본문 대소문자 보존 |
+| 레인(D18) | 메모 전용 직렬 레인 | 같은 보낸이의 상한 판정·삽입 경쟁을 없애고, 우편 대기열 포화와 떼어 둔다 |
+
+### 메모 테스트 위치
+
+| 파일 | 고정하는 것 |
+|---|---|
+| `packages/shared/src/protocol/memoCommands.test.ts`·`.property.test.ts`·`memoEvents.test.ts` | 스키마 경계, 원문 문구, 80바이트 절단이 W4 판정을 바꾸지 않음(property) |
+| `packages/server/src/repo/memoRepository.test.ts` | 실 Mongo: 인덱스, 검증, 정렬·한도, 목록의 `_id`만 삭제 |
+| `packages/server/src/memo/memoService.test.ts`·`.property.test.ts`·`memoStore.test.ts` | 판정 순서, 상한 19/20건, 거부면 삽입 0회(property), 송출 정규화 |
+| `packages/server/src/ws/memoDeps.test.ts`·`handlers/memo.test.ts`·`router.memo.test.ts` | 조립, 레인 포화·저장소 오류·라이브 없음, 묶음이 있을 때만 등록 |
+| `packages/server/src/ws/memoNoticeWiring.test.ts`·`mailNoticeWiring.test.ts` | 보낸 뒤 삭제, 끊긴 소켓이면 남김, 메모 → 편지 순서, 실패 격리 |
+| `packages/server/src/ws/memoLiveWorld.integration.test.ts` | 실소켓·실 Mongo: 남기기 → 접속 전달 → 삭제 → 재접속 때 없음, 접속 중 대상, 거부 |
+| `packages/client/src/commandLine/interpretMemoCommand.test.ts`·`.property.test.ts` | 로컬 거부, 원문 본문 읽기, 정규화·절단 |
+| `packages/client/src/components/describeMemoEvent.test.ts`·`EventLog.memo.test.tsx` | 머리줄·본문줄 원문, 서울 시각, 줄바꿈 보존 |
+
 ## 직업전환
 
 수련장(RTRAIN) 방에서 그 방의 직업으로 바꾸고 경험치 100,000을 빼며, 줄어든 경험치에 맞게 레벨을 내린다(원본 `change_class` `command7.c:1111-1148`, 확정 `chg_class_main` `:1149-1174`, 예/아니오 대화 `change_class_ok` `:1175-1196`). 바뀌는 필드(`class`·`experience`·`level`·`stats`·`hpCurrent`·`mpCurrent`·`upDmg`)는 모두 캐릭터 스키마에 있어 저장 스키마를 바꾸지 않는다. 원본의 줄 입력 확인(PREADI)은 우편·게시판·대장간과 같은 composer 갈래가 맡고, 서버는 대화 상태 없이 확정 명령 때 게이트를 다시 본다.
@@ -500,7 +648,7 @@ db.characters.updateMany(
 |---|---|---|---|
 | 2 | `class-change-command` | 직업전환 | 이식됨 — [§직업전환](#직업전환)이 기준이다 |
 | 3 | `title-description-commands` | 칭호, 칭호삭제, 묘사 | 이식됨 — [§칭호·묘사](#칭호묘사)가 기준이다 |
-| 4 | `player-memo-notes` | 메모 | ① 받는 사람이 접속 중이 아니어도 쌓이므로 우편처럼 새 컬렉션에 즉시 단일 문서 쓰기로 둘지. ② 받는 사람 존재 판정을 캐릭터 저장소 이름 조회로. ③ 다음 입장 때 한 번 보이고 지우기(`player.c:243-248`) — 입장 흐름 어디서 보낼지. ④ 같은 파일의 접속 시도 기록(`misc.c:603-630`)은 이식하지 않을지. ⑤ 80바이트 상한(`command12.c:110`)과 시각 머리줄 |
+| 4 | `offline-memo-notes` | 메모 | 이식됨 — [§메모](#메모)가 기준이다 |
 | 5 | `caretaker-stat-boost` | 향상 | ① 최대 체력·도력 영구 가산을 담을 필드 — 선택 필드로 두고 `computeHpMax`·`computeMpMax` 소비처가 더하게 할지, `schemaVersion`을 올려 backfill할지(범위가 가장 크다). ② 능력치 상한 44와 무작위 체력 4/도력 3. ③ 주사위 4·4·4(`command11.c:1100-1102`). ④ 전 서버 공지(`:1103`)를 `chat:notice` 새 kind로 |
 
 - 향상과 칭호·묘사는 둘 다 `packages/shared/src/schema/character.ts`에 필드를 더하므로 동시에 진행하지 않거나 삽입 자리를 미리 나눈다. 직업전환·메모는 캐릭터 스키마를 바꾸지 않는다.

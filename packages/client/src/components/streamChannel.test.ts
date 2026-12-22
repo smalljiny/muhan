@@ -102,6 +102,8 @@ const EXPECTED: Readonly<Record<Exclude<EventType, 'chat:said'>, StreamChannel>>
   'mail:letters': 'game',
   'mail:deleted': 'game',
   'mail:waiting': 'game',
+  'memo:written': 'game',
+  'memo:delivered': 'game',
   'merchant:list': 'game',
   'merchant:result': 'game',
   'merchant:observed': 'game',

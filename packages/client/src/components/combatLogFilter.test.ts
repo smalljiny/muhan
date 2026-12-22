@@ -126,6 +126,9 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'item:renameObserved': false,
   'item:remembered': false,
   'item:rememberObserved': false,
+  // 메모(offline-memo-notes) — 본인 결과·접속 때 전달 모두 비전투 개인 통지다.
+  'memo:written': false,
+  'memo:delivered': false,
   'item:bounced': false,
   'item:consumed': false,
   'item:given': false,
@@ -579,6 +582,11 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
   'item:rememberObserved': {
     type: 'item:rememberObserved',
     actor: { characterId: 'c2', name: '개발전사' },
+  },
+  'memo:written': { type: 'memo:written' },
+  'memo:delivered': {
+    type: 'memo:delivered',
+    memos: [{ sender: '철수', sentAt: 0, text: '안녕' }],
   },
   'item:bounced': { type: 'item:bounced', action: 'hold', itemName: '횃불' },
   'item:consumed': { type: 'item:consumed', action: 'drink', itemName: '회복약' },

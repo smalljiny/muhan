@@ -258,6 +258,17 @@ export {
   type ItemRememberedEvent,
   type ItemRememberObservedEvent,
 } from './renameRememberEvents.js'
+export {
+  MEMO_LINE_MAX_BYTES,
+  MEMO_INBOX_MAX,
+  MEMO_READ_LIMIT,
+  MEMO_RECIPIENT_MAX,
+  MEMO_TEXT,
+  memoTextSchema,
+  memoWriteCommandSchema,
+  memoExceedsLimit,
+} from './memoCommands.js'
+export { memoViewSchema, type MemoView } from './memoEvents.js'
 export { stripForbiddenNameChars } from './chatText.js'
 export { appraiseTraitSchema, appraiseResultSchema } from './appraiseEvents.js'
 export type { AppraiseTrait, AppraiseResult } from './appraiseEvents.js'

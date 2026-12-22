@@ -21,7 +21,7 @@ const SEOUL_CTIME_FORMAT = new Intl.DateTimeFormat('en-US', {
 })
 
 /** epoch ms를 서울 시각 ctime 형식(끝 줄바꿈 없음)으로 쓴다. */
-function formatCtime(epochMs: number): string {
+export function formatCtime(epochMs: number): string {
   const parts = new Map<string, string>()
   for (const part of SEOUL_CTIME_FORMAT.formatToParts(epochMs)) parts.set(part.type, part.value)
   const get = (type: Intl.DateTimeFormatPartTypes): string => parts.get(type) ?? ''
