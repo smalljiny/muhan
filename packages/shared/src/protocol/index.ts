@@ -418,6 +418,17 @@ export {
   type GroupNotice,
 } from './groupEvents.js'
 export {
+  FAMILY_TEXT,
+  FAMILY_ID_MIN,
+  FAMILY_ID_MAX,
+  FAMILY_NAME_MAX_BYTES,
+  FAMILY_DISSOLVED_BOSS,
+  FAMILY_SUBSIDY_UNIT,
+  FAMILY_LEAVE_FEE_MULTIPLIER,
+  FAMILY_SUBSIDY_UNITS_MAX,
+  familyNameSchema,
+} from './familyText.js'
+export {
   BOARD_TITLE_MAX_BYTES,
   BOARD_LINE_MAX_BYTES,
   BOARD_MAX_LINES,
