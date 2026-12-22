@@ -29,7 +29,7 @@ import {
 } from './talkCast.testutil.js'
 
 /**
- * talk:ask 핸들러 — 주문 행동의 응답·관찰자·사망 통지 순서(monster-talk-cast 스펙 §3.1, 계획 Q8). 실행기 갈래의
+ * talk:ask 핸들러 — 주문 행동의 응답·관찰자·사망 통지 순서(docs/specs/monster-talk.md §주문 행동). 실행기 갈래의
  * 세부 결과는 `talkCast.*.test.ts`가 본다.
  *
  * `resolveActorFlags`는 라이브 문서를 그때그때 읽는다 — 항상 빈 값을 주는 스텁은 은둔법이 방금 켠 투명으로
@@ -178,7 +178,7 @@ describe('createTalkHandler — 주문 행동의 응답 순서(A3, command8.c:92
   })
 })
 
-describe('createTalkHandler — 주문으로 죽음(계획 Q8)', () => {
+describe('createTalkHandler — 주문으로 죽음', () => {
   function kill() {
     const h = setupCastTalk({ character: { hpCurrent: 1 } })
     return { h, returned: h.ask('뇌전') }
@@ -259,7 +259,7 @@ describe('createTalkHandler — 키워드 응답이 아니면 주문을 걸지 �
   })
 })
 
-describe('createTalkHandler — 투명과 관찰자 통지(계획 정정 12)', () => {
+describe('createTalkHandler — 투명과 관찰자 통지', () => {
   it('은둔법 — 감지 없는 관찰자도 대화를 본 뒤에 concealed를 받는다', () => {
     const h = setupCastTalk()
     const action = cast('은둔법', { kind: 'buff', effect: 'invisibility' })

@@ -157,7 +157,7 @@ describe('executeTalkCast — 디버프', () => {
 
   it.each([
     ['class 0', 0],
-    // 원본은 SUB_DM 이상 시전자의 실명을 실행하지만 그런 대화 몬스터가 없고 와이어에도 실명이 없다(§3.3).
+    // 원본은 SUB_DM 이상 시전자의 실명을 실행하지만 그런 대화 몬스터가 없고 와이어에도 실명이 없다.
     ['SUB_DM', SUB_DM],
   ])('실명은 %s 몬스터도 사과한다', (_name, cls) => {
     const h = setupTalkCast({ creature: monster(['실명'], { class: cls }) })

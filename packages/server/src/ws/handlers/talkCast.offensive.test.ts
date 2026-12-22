@@ -15,7 +15,7 @@ import {
   setupTalkCast,
 } from './talkCast.testutil.js'
 
-/** 대화 주문 실행기 — 공격 주문의 피해·무출력·지연 사망(monster-talk-cast §3.3, D7·D9·D12, Q8). */
+/** 대화 주문 실행기 — 공격 주문의 피해·무출력·지연 사망(monster-talk-cast §3.3, D7·D9·D12). */
 
 vi.mock('../../character/flags.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../character/flags.js')>()

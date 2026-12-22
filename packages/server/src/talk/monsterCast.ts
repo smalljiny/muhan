@@ -16,7 +16,7 @@ import { canCreatureSee } from './talkActions.js'
 
 /**
  * 키워드 응답 뒤 몬스터 주문 행동의 순수 계획 — 원본 `talk_action` case 3(command8.c:928-968)의 판정 순서를
- * 옮긴다(monster-talk-cast §1.1.2·§3.2~§3.5). 상태를 바꾸지 않는다 — MP 차감·효과·전송은 실행기 몫이다.
+ * 옮긴다(docs/specs/monster-talk.md §주문 행동). 상태를 바꾸지 않는다 — MP 차감·효과·전송은 실행기 몫이다.
  */
 
 /** 대화 주문 행동으로 실행하는 29종 — 실데이터 31종에서 미이식 축지법·저주해소를 뺀다(D2·D5). */
@@ -144,7 +144,7 @@ function minNameBytes(branch: TalkCastBranch): number {
   return 0
 }
 
-/** 몬스터가 대화한 플레이어를 주문 대상으로 찾는가(§3.4). 발광은 대상 인자를 읽지 않는다(magic2.c:284-326). */
+/** 몬스터가 대화한 플레이어를 주문 대상으로 찾는가. 발광은 대상 인자를 읽지 않는다(magic2.c:284-326). */
 function findsTarget(input: TalkCastInput, branch: TalkCastBranch): boolean {
   if (branch.kind === 'light') return true
   const { creature, playerFlags, playerClass, playerName } = input
@@ -197,7 +197,7 @@ function passesBuffGates(caster: Caster, rule: BuffCastRule): boolean {
   })
 }
 
-/** 갈래별 시전 게이트(§1.1.3). 공격의 마법사 전용 검사는 MP 차감 뒤라 코어 몫이다. */
+/** 갈래별 시전 게이트. 공격의 마법사 전용 검사는 MP 차감 뒤라 코어 몫이다. */
 function passesGates(caster: Caster, branch: TalkCastBranch): boolean {
   switch (branch.kind) {
     case 'offensive':
@@ -219,7 +219,7 @@ function passesGates(caster: Caster, branch: TalkCastBranch): boolean {
  * 몬스터 주문 행동을 계획한다(순수). 앞 판정이 이긴다.
  *
  * 1. 이름 조회(command8.c:938-948) → 2. 미이식(D5) → 3. 비공격의 적대 거부(:956-959, 공격은 검사하지 않는다
- *    :950-955) → 4. 대상(§3.4) → 5. 시전 게이트 → 6. 실행(:960-961).
+ *    :950-955) → 4. 대상 → 5. 시전 게이트 → 6. 실행(:960-961).
  */
 export function planTalkCast(input: TalkCastInput): TalkCastPlan {
   const { creature, caster, playerId } = input

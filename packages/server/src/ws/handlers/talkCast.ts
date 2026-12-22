@@ -47,7 +47,7 @@ import { assignVictimState, writeBackVictimDoc } from './debuffAtPlayer.js'
  * - 몬스터에서 바뀌는 것은 MP뿐이다. 투명 해제(D9)·발광 플래그(D10)·적대 등록(D12)은 하지 않는다.
  * - spell_fail 실패·마법사 전용 차단은 원본이 시전자에게만 알려 아무도 보지 못한다. 출력하지 않는다.
  * - 관찰자 결과에는 수치를 싣지 않는다. 관찰자 통지와 본인 응답 송신은 호출자(대화 핸들러)가 한다.
- * - 플레이어가 죽으면 사망 처리를 `afterResponse`로 미룬다. 호출자가 응답을 먼저 보낸 뒤 부른다(Q8).
+ * - 플레이어가 죽으면 사망 처리를 `afterResponse`로 미룬다. 호출자가 응답을 먼저 보낸 뒤 부른다.
  */
 
 /** 실행기가 읽는 seam — 실행 코어·대상 반영기·사망 통지. */
@@ -206,7 +206,7 @@ function reflectDebuff(
  * 혼동·공포. 플레이어 전투상태가 없으면 undefined다.
  *
  * 실명은 게이트가 SUB_DM 미만 몬스터를 막는다. 그 이상 직업의 대화 몬스터는 없고 와이어에도 실명이 없어, 코어를
- * 부르지 않고 게이트에 막힌 것처럼 사과로 끝낸다(§3.3 "항상 사과").
+ * 부르지 않고 게이트에 막힌 것처럼 사과로 끝낸다.
  */
 function runDebuff(run: CastRun, rule: DebuffCastRule): TalkCastOutcome | undefined {
   const { deps, scene, caster, spellName } = run
@@ -225,7 +225,7 @@ function runDebuff(run: CastRun, rule: DebuffCastRule): TalkCastOutcome | undefi
   return castOutcome(spellName, { kind: 'debuff', effect }, { kind: 'debuff', effect }, trailing)
 }
 
-/** 공격 주문 실행 코어 — 일회용 원장을 넘기고, 사망 seam 자리에는 기록만 하는 클로저를 넘긴다(Q8). */
+/** 공격 주문 실행 코어 — 일회용 원장을 넘기고, 사망 seam 자리에는 기록만 하는 클로저를 넘겨 응답 뒤로 미룬다. */
 function castAtPlayer(
   { deps, scene, caster }: CastRun,
   victimState: PlayerCombatState,

@@ -11,7 +11,7 @@ import { sendDeathNotice } from './worldNotice.js'
 import type { DeathNoticeKiller } from './worldNotice.js'
 
 /**
- * 플레이어 사망 통지 헬퍼 — 사망 seam(killer 없음)을 부르고 사망 공지(D14) → 부활 이동 알림 → death 스냅샷 →
+ * 플레이어 사망 통지 헬퍼 — 사망 seam(처치자는 호출자의 클로저가 정한다)을 부르고 사망 공지(D14) → 부활 이동 알림 → death 스냅샷 →
  * 사망한 방 `world:room` → 부활 문서 `character:stats` 순으로 보낸다. health-pulse(DoT 사망)·등반 낙상 사망·PvP
  * 사망이 공유한다. 대련장(RSUVIV) 사망은 공지하지 않는다.
  * 대화 주문 사망(몬스터 처치자)도 공유한다.
