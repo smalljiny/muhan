@@ -95,40 +95,41 @@ git diff "$MB" -- packages/client/src | grep -E '^\+[^+]' | grep -E 'sessionStor
 
 ## Story List
 
-### [ ] Story 1: 채널 분류·필터 순수 모듈 streamChannel
+### [x] Story 1: 채널 분류·필터 순수 모듈 streamChannel
 - **Type**: tdd
 - **Goal**: 모든 `ServerEvent`를 채널 9개 중 하나로 분류하고 본인 발화를 판별해 이벤트 배열을 거르는 순수 함수 모듈을 만든다(G1).
 - **Tasks**:
-  - [ ] T1.0 — Record merge-base sha and run frozen check F before changes
+  - [x] T1.0 — Record merge-base sha and run frozen check F before changes
     - P1로 `$MB`를 구하고 P3을 실행해 출발 상태가 깨끗한지 본다.
-  - [ ] T1.1 — Write streamChannel.test.ts with EXPECTED table and entry-point tests
+  - [x] T1.1 — Write streamChannel.test.ts with EXPECTED table and entry-point tests
     - `EXPECTED: Readonly<Record<Exclude<EventType, 'chat:said'>, StreamChannel>>`에 스펙 §3.2 표대로 132행(채팅 5행 + `game` 127행)을 네임스페이스 묶음 순서로 적는다. 행 수를 숫자로 단언하지 않는다(병행 토픽 행 추가 때 깨지지 않게, 전수성은 `Record` 타입이 보장).
     - 표 머리 주석: "새 타입을 더하면 이 표에 행을 더한다. 사람이 보낸 채팅이면 `streamChannel.ts` `CHAT_TYPE_CHANNEL`에도 넣는다."
     - `it.each`로 각 타입 `streamChannelOfType(type) === EXPECTED[type]`.
     - `SAID_EXPECTED: Record<ChatSaid['channel'], ChatStreamChannel>` 5행 — 갈래마다 `serverEventSchema.safeParse(...).success === true`인 `chat:said` 픽스처로 `streamChannelOf`를 본다(`combatLogFilter.test.ts` FIXTURES 선례).
     - 채팅 6타입 와이어 유효 픽스처로 `streamChannelOf(event) === streamChannelOfType(type)`(`chat:said` 제외 5타입) 일치.
     - `CHAT_STREAM_CHANNELS`: 8개, id 중복 없음, 순서·라벨이 말·표현·감정표현·외침·이야기·잡담·환호·공지.
-  - [ ] T1.2 — Add isSelfAuthored and filterEventStream cases to streamChannel.test.ts
+  - [x] T1.2 — Add isSelfAuthored and filterEventStream cases to streamChannel.test.ts
     - `isSelfAuthored`: say/broadcast 본인·타인·`selfCharacterId` null·화자 null(투명, 두 필드 함께 null), `chat:tellSent` 참, `chat:told` 거짓, `chat:acted` actor 참·target/observer 거짓, `game` 타입 거짓.
     - `filterEventStream`: 빈 `hidden`이면 입력과 같은 참조(`toBe`), `game` 줄 보존, 끈 채널의 타인 줄 제거·본인 줄 보존, 순서 보존, `Object.freeze` 입력으로 불변 확인.
-  - [ ] T1.3 — Run the tests and confirm they fail before streamChannel.ts exists (RED)
-  - [ ] T1.4 — Implement streamChannel.ts to pass the unit tests (GREEN)
+  - [x] T1.3 — Run the tests and confirm they fail before streamChannel.ts exists (RED)
+  - [x] T1.4 — Implement streamChannel.ts to pass the unit tests (GREEN)
     - 스펙 §3.3 시그니처. `type ChatSaid = Extract<ServerEvent, { type: 'chat:said' }>`를 파일 안에 둔다(shared가 `chat:said` 이벤트 타입을 따로 내보내지 않고 shared는 동결).
     - `SAID_CHANNEL: Readonly<Record<ChatSaid['channel'], ChatStreamChannel>>`(전수), `CHAT_TYPE_CHANNEL`은 `Partial` 희소 표 5항목(`chat:yellEchoed`→yell, `chat:tellSent`·`chat:told`→tell, `chat:acted`→action, `chat:notice`→notice), 없으면 `'game'`.
     - import는 `shared/protocol` 타입과 `import type { LoggedEvent } from '../transport/wsClient'`만.
-  - [ ] T1.5 — Add streamChannel.property.test.ts with fast-check properties 1-5
+  - [x] T1.5 — Add streamChannel.property.test.ts with fast-check properties 1-5
     - 생성기: 채팅 6타입(모든 `chat:said` 채널·`acted` 시점) + `game` 대표 타입 몇 개의 와이어 유효 이벤트, `seq` 단조 증가 배열, 임의 `hidden ⊆` 채팅 채널 8개, `selfCharacterId ∈ {null, 생성된 화자 id 중 하나, 무관 id}`.
     - 성질: (1) 결과는 입력의 부분 수열이고 항목 참조가 같다 (2) `game`·본인 항목은 모두 남는다 (3) 빠짐 ⇔ 채널 ∈ `hidden` ∧ 본인 아님 (4) `hidden = ∅`이면 결과 `===` 입력 (5) `hidden₁ ⊆ hidden₂`면 `filter(hidden₂)` ⊆ `filter(hidden₁)`, 한 채널을 껐다 켜면 원래 결과와 같다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/components/streamChannel.test.ts src/components/streamChannel.property.test.ts` exit 0
-  - [ ] `pnpm --filter client type-check` exit 0, `pnpm --filter client lint` exit 0
-  - [ ] `grep -cE "^  ('[a-z]+:[A-Za-z:]+'|'?error'?): '(say|pose|action|yell|tell|broadcast|cheer|notice|game)',$" packages/client/src/components/streamChannel.test.ts` 출력 `132`(P6 병합 뒤 `132 + k`)
-  - [ ] `grep -cE "^  ('[a-z]+:[A-Za-z:]+'|'?error'?): 'game',$" packages/client/src/components/streamChannel.test.ts` 출력 `127`(P6 병합 뒤 `127 + k`)
-  - [ ] `grep -nE "from '\.\./transport/wsClient'" packages/client/src/components/streamChannel.ts | grep -v 'import type'` 출력 0, exit 1(런타임 순환 없음)
-  - [ ] `wc -l < packages/client/src/components/streamChannel.ts` 출력 < 150, 두 테스트 파일 각각 < 400
-  - [ ] T1.3에서 실패(RED)를 확인한 기록이 Story 보고서에 있다
-  - [ ] P3 동결 검사 F 통과(첫 명령 출력 0·exit 0, 둘째 출력 0)
-  - [ ] P4 추가 줄 검사 A 두 명령 모두 출력 0, exit 1
+  - [x] `pnpm --filter client exec vitest run src/components/streamChannel.test.ts src/components/streamChannel.property.test.ts` exit 0
+  - [x] `pnpm --filter client type-check` exit 0, `pnpm --filter client lint` exit 0
+  - [x] `grep -cE "^  ('[a-z]+:[A-Za-z:]+'|'?error'?): '(say|pose|action|yell|tell|broadcast|cheer|notice|game)',$" packages/client/src/components/streamChannel.test.ts` 출력 `132`(P6 병합 뒤 `132 + k`)
+  - [x] `grep -cE "^  ('[a-z]+:[A-Za-z:]+'|'?error'?): 'game',$" packages/client/src/components/streamChannel.test.ts` 출력 `127`(P6 병합 뒤 `127 + k`)
+  - [x] `grep -nE "from '\.\./transport/wsClient'" packages/client/src/components/streamChannel.ts | grep -v 'import type'` 출력 0, exit 1(런타임 순환 없음)
+  - [x] `wc -l < packages/client/src/components/streamChannel.ts` 출력 < 150, 두 테스트 파일 각각 < 400
+  - [x] T1.3에서 실패(RED)를 확인한 기록이 Story 보고서에 있다
+  - [x] P3 동결 검사 F 통과(첫 명령 출력 0·exit 0, 둘째 출력 0)
+  - [x] P4 추가 줄 검사 A 두 명령 모두 출력 0, exit 1
+- **Done**: c3943dfebe23ba4951b8e2283f939a78363d0d43
 - **Commit**: `feat(client): 서버 이벤트를 채팅 채널로 분류하는 모듈을 추가한다`
   ```
   streamChannel.ts가 ServerEvent를 채팅 채널 8개(말·표현·감정표현·외침·
