@@ -78,6 +78,9 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   // 태워·소각(item-burn-appraise) — 본인 결과는 요청 소켓의 조작 결과, 관찰자 통지는 남의 행동이다.
   'item:incinerated': true,
   'item:incinerateObserved': false,
+  // 교환(item-trade-command) — 본인 결과는 요청 소켓의 조작 결과, 관찰자 통지는 남의 행동이다.
+  'item:traded': true,
+  'item:tradeObserved': false,
   // 대장간(smithy-forge-commands) — 허락·결과는 요청 소켓의 조작 결과, 관찰자 통지는 남의 행동이다.
   'forge:composing': true,
   'forge:made': true,

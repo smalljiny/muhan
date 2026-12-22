@@ -117,6 +117,8 @@ const EXPECTED: Readonly<Record<EventType, boolean>> = {
   'item:burned': false,
   'item:incinerated': false,
   'item:incinerateObserved': false,
+  'item:traded': false,
+  'item:tradeObserved': false,
   // 대장간(smithy-forge-commands) — 허락·결과·관찰 모두 비전투 물건 제작 문구다.
   'forge:composing': false,
   'forge:made': false,
@@ -572,6 +574,13 @@ const FIXTURES: { readonly [K in EventType]: Extract<ServerEvent, { type: K }> }
     actor: { characterId: 'c2', name: '개발전사' },
     itemName: '사과',
     jackpot: true,
+  },
+  'item:traded': { type: 'item:traded', traderName: '허준', itemName: '산삼', rewardName: null },
+  'item:tradeObserved': {
+    type: 'item:tradeObserved',
+    actor: { characterId: 'c2', name: '개발전사' },
+    traderName: '허준',
+    itemName: '산삼',
   },
   'forge:composing': { type: 'forge:composing', variant: 'forge', classBarred: false },
   'forge:made': { type: 'forge:made' },

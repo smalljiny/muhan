@@ -21,6 +21,7 @@ import * as boardCommands from './boardCommands.js'
 import * as classChangeCommands from './classChangeCommands.js'
 import * as titleDescriptionCommands from './titleDescriptionCommands.js'
 import { itemIncinerateCommandSchema } from './incinerateCommands.js'
+import { itemTradeCommandSchema } from './tradeCommands.js'
 import { bankCommandSchema } from './bankCommands.js'
 import { prepareCommandSchema, pushCommandSchema, recallCommandSchema } from './movementCommands.js'
 import { goCommandSchema } from './movementCommands.js'
@@ -566,6 +567,8 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
   }),
   // 태워·소각 명령(item-burn-appraise §3.2) — 지목 규칙은 incinerateCommands.ts 머리말.
   itemIncinerateCommandSchema,
+  // 교환 명령(item-trade-command §3.3) — 지목 규칙은 tradeCommands.ts 머리말.
+  itemTradeCommandSchema,
   // 대장간 대화 시작·확정(smithy-forge-commands §3.2) — 대화·확정 규칙은 forgeCommands.ts 머리말.
   forgeOpenCommandSchema,
   forgeMakeCommandSchema,

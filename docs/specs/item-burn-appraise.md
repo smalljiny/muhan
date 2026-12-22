@@ -1,6 +1,6 @@
 # 태워·소각·감정 — 물건 소각과 도둑 감정 (item-burn-appraise)
 
-입력란 `<물건> [n] 태워`·`<물건> [n] 소각`과 `<물건> [n] 감정`을 원본 `burn`(`legacy/muhan/src/command2.c:1692-1754`)과 `info_obj`(`legacy/muhan/src/command3.c:958-1045`)의 판정 순서·문구대로 처리하는 기준 문서(#343 일부). 태워는 본인 미착용 소지품 하나를 없애고 금화 4냥·경험치 1(행운이면 금화 +100000·경험치 +10 추가)을 주며 2초 대기를 건다. 감정은 도둑(또는 class ≥ INVINCIBLE)이 자기 미착용 소지품 하나의 이름·사용회수·종류·타격치/방어력·특성을 본다. `줘`는 [`item-give.md`](item-give.md), `교환`은 범위 밖이다(§범위 밖).
+입력란 `<물건> [n] 태워`·`<물건> [n] 소각`과 `<물건> [n] 감정`을 원본 `burn`(`legacy/muhan/src/command2.c:1692-1754`)과 `info_obj`(`legacy/muhan/src/command3.c:958-1045`)의 판정 순서·문구대로 처리하는 기준 문서(#343 일부). 태워는 본인 미착용 소지품 하나를 없애고 금화 4냥·경험치 1(행운이면 금화 +100000·경험치 +10 추가)을 주며 2초 대기를 건다. 감정은 도둑(또는 class ≥ INVINCIBLE)이 자기 미착용 소지품 하나의 이름·사용회수·종류·타격치/방어력·특성을 본다. `줘`는 [`item-give.md`](item-give.md), `교환`은 [`item-trade.md`](item-trade.md)가 기준이다.
 
 ## 개요
 
@@ -177,7 +177,7 @@ info:result { action: 'appraise', item, shotscur: int,
 
 ## 범위 밖
 
-- `줘`는 [`item-give.md`](item-give.md), `교환`(trade)은 후속 토픽이다(캐릭터 임무 비트 스키마 결정 필요).
+- `줘`는 [`item-give.md`](item-give.md), `교환`(trade)은 [`item-trade.md`](item-trade.md).
 - UI 버튼·id 지목 — 세 동사는 입력란 전용이다.
 - 기존 `item:burned`·`item:observed` 정리, 원본 쿼크 보정(내용물 미검사, `shotscur ≤ 0` 소각 허용, 시각 창 행운 확률), 대기 영속, DM 투명·`(*)` 표지.
 

@@ -22,6 +22,7 @@
 | `give` (줘) — 아홉 동사 밖, #343 | `global.c:318` | `command8.c:28-193` | 2+ (둘째까지) | 첫 인자가 냥이면 `item:giveGold{amount, recipient, recipientOrdinal?}`, 아니면 `item:give{target, ordinal?, recipient, recipientOrdinal?}`. 인자 부족·금액·서수 범위는 로컬 거부(기준은 [`item-give.md`](item-give.md) §입력란 해석) |
 | `burn` (태워·소각) — 아홉 동사 밖, #343 | `global.c:369-370` | `command2.c:1692-1754` | 0 / 1+ (첫 인자만) | 인자 없음은 로컬 거부 "무엇을 태우시려구요?", 서수 1~99 밖은 "당신은 그런것을 갖고 있지 않습니다.", 그 밖은 `item:incinerate{target, ordinal?}`(기준은 [`item-burn-appraise.md`](item-burn-appraise.md) §입력란 해석) |
 | `info_obj` (감정) — 아홉 동사 밖, #343 | `global.c:385` | `command3.c:958-1045` | 0 / 1+ (첫 인자만) | 인자 없음도 `info:query{action:'appraise', target:''}`(직업 검사가 먼저), 서수 1~99 밖만 로컬 거부 "당신은 그런것을 갖고 있지 않습니다." (기준은 [`item-burn-appraise.md`](item-burn-appraise.md)) |
+| `trade` (교환) — 아홉 동사 밖, #343 | `global.c:360` | `command10.c:664-790` | 2+ (둘째까지) | `item:trade{target, ordinal?, trader, traderOrdinal?}`. 인자 0개는 "누구와 교환하시려구요?", 1개는 사용법, 서수 1~99 밖은 몬스터·아이템 순으로 로컬 거부(기준은 [`item-trade.md`](item-trade.md) §입력란 해석) |
 | `forge` (제련) — 아홉 동사 밖, #345 | `global.c:373` | `command7.c:669-861` | 무시 | `forge:open{variant:'forge'}`. 이어지는 종류·재료·담금질·이름·확인은 composer `forge` 갈래가 묻는다(기준은 [`smithy-forge.md`](smithy-forge.md)) |
 | `newforge` (무기만들기) — 아홉 동사 밖, #345 | `global.c:374` | `command7.c:871-1103` | 무시 | `forge:open{variant:'newforge'}`(기준은 [`smithy-forge.md`](smithy-forge.md)) |
 | `chg_name` (명명) — 아홉 동사 밖, #346 | `global.c:384` | `command8.c:1021-1103` | 2+ (원문 재해석) | 인자 2개 미만은 로컬 거부 "어떤 물건을 무슨 이름으로 바꾸고 싶으세요? <물건> [#] <이름> 명명". 원문 줄의 둘째 단어 숫자를 서수로 읽고(1~99 밖은 "그런 물건은 없어요.") 나머지를 이름 금지 문자 제거·79바이트 절단해 `item:rename{target, ordinal?, name}`(공백만 남으면 빈 이름, 빈 이름도 송신, 기준은 [`growth-personal-commands.md`](growth-personal-commands.md)) |
@@ -145,7 +146,6 @@
 
 | 배정 | handler (동사) |
 |---|---|
-| #343 물건 명령 | `trade`(교환) |
 | #347 안내·공동체 | `talk`(대화), `vote`(투표), `welcome`(환영), `help`(도움말·?) |
 | #37 E7 — post-office-mail | `postsend`(편지보내기), `postread`(편지받기), `postdelete`(편지삭제) |
 | #37 E7 — family-marriage-follow | `family`·`out_family`·`fm_out`·`family_talk`·`family_who`·`family_member`·`family_news`·`list_family`·`boss_family`(패거리 계열·가입허가), `call_war`(선전포고), `marriage`(결혼), `divorce`(이혼), `invite`(초대), `m_send`(사랑말), `follow`(따라), `lose`(내보내), `group`(그룹·무리), `gtalk`(그룹말·무리말·=) |

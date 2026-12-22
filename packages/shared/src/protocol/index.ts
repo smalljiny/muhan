@@ -220,6 +220,13 @@ export {
   type ItemIncineratedEvent,
   type ItemIncinerateObservedEvent,
 } from './incinerateEvents.js'
+export { itemTradeCommandSchema, TRADE_TEXT, type ItemTradeCommand } from './tradeCommands.js'
+export {
+  itemTradedEventSchema,
+  itemTradeObservedEventSchema,
+  type ItemTradedEvent,
+  type ItemTradeObservedEvent,
+} from './tradeEvents.js'
 export {
   forgeVariantSchema,
   forgeOpenCommandSchema,

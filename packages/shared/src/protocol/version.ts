@@ -95,5 +95,8 @@
  *
  * 69 — user-finger-lookup: 사용자정보 명령 finger:lookup과 이벤트 finger:result. 판별 union variant 추가로 구버전이
  * 거부한다. 병합 직전 develop 값(68) + 1이며, 앞서면 develop + 1로 다시 매긴다(D15).
+ *
+ * 70 — item-trade-command: 교환 명령 item:trade와 이벤트 item:traded·item:tradeObserved. 판별 union variant 셋
+ * 추가로 구버전이 거부한다. 병합 직전 develop 값(69) + 1이며, 앞서면 develop + 1로 다시 매긴다(D11).
  */
-export const PROTOCOL_VERSION = 69
+export const PROTOCOL_VERSION = 70
