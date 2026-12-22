@@ -1,5 +1,7 @@
 import {
+  SECONDS_PER_AGE_YEAR,
   activeSelfBuffs,
+  addPlayedSeconds,
   effectiveStatsAt,
   type Character,
   type ObjectInstance,
@@ -24,9 +26,9 @@ import { roomViewFor } from './itemObservers.js'
  *
  * | pdice | 원본 | 포트 |
  * |---|---|---|
- * | 1 주안과 | 누적 플레이 시간 -1일 | 효과 없음(D6 — 나이 필드 없음) |
+ * | 1 주안과 | 누적 플레이 시간 -1일 | 누적 접속 시간 −1일(하한 0, `addPlayedSeconds`) |
  * | 2 성향과 | PCHAOS 토글 | `chaos` 토글 |
- * | 3 노안과 | 누적 플레이 시간 +1일 | 효과 없음(D6) |
+ * | 3 노안과 | 누적 플레이 시간 +1일 | 누적 접속 시간 +1일(상한 포화, `addPlayedSeconds`) |
  * | 4 약병 | 능력치 합이 상한+3 이하면 다섯 능력치 +1 | 같음(OQ2 — 유효 능력치 합·활성 기술 상한 가산) |
  * | 5 초인의 돌 | 아이템 `value` 방으로 이동(레벨 제한) | 같음(OQ3 — 이동 수단은 아래) |
  * | 6 | PPOISN 설정 | 데이터 0개라 이식하지 않는다(D6, 실데이터 테스트가 고정) |
@@ -90,9 +92,21 @@ export function applySpecialPotion(
   const { live, room, object } = input
   const none: SpecialEffect = { ok: true, events: [], room }
   switch (object.pdice) {
+    case 1:
+      // :542-545 — 누적 접속 시간 하루 감소(하한 0).
+      return commitCharacter(deps, input, (c) => ({
+        ...c,
+        playedSeconds: addPlayedSeconds(c.playedSeconds, -SECONDS_PER_AGE_YEAR),
+      }))
     case 2:
       // :547-550 — PCHAOS 토글.
       return commitCharacter(deps, input, (c) => setChaos(c, !c.chaos))
+    case 3:
+      // :551-553 — 누적 접속 시간 하루 증가(상한 포화).
+      return commitCharacter(deps, input, (c) => ({
+        ...c,
+        playedSeconds: addPlayedSeconds(c.playedSeconds, SECONDS_PER_AGE_YEAR),
+      }))
     case 4: {
       const raised = raisedStats(live.character, input.now)
       if (raised === undefined) return none
@@ -101,7 +115,7 @@ export function applySpecialPotion(
     case 5:
       return relocateByStone(deps, input) ?? none
     default:
-      // pdice 1·3(나이)은 효과 없이 소비·통지만 한다(D6). pdice 6은 데이터에 없다.
+      // pdice 6은 데이터에 없다.
       return none
   }
 }
