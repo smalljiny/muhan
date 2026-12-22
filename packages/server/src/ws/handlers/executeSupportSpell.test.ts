@@ -26,6 +26,7 @@ import {
   type SupportExecutionInput,
   type SupportNotice,
 } from './executeSupportSpell.js'
+import { makeSpellWorld } from './spellWorld.testutil.js'
 
 /**
  * executeSupportSpell — ws 지원 시전 경로의 "게이트 뒤 실행부"(등록 → 실행 → 시전자 반영 → 대상 반영 → 통지)를
@@ -156,7 +157,11 @@ function itemInput(
 }
 
 /** 실행기 deps — 하네스 deps에 벽시계(아이템 경로 일일 카운터 차감용)를 얹는다. */
-const depsOf = (h: CastHarness) => ({ ...h.deps, wallClockSec: (): number => WALL_NOW })
+const depsOf = (h: CastHarness) => ({
+  ...h.deps,
+  wallClockSec: (): number => WALL_NOW,
+  spellWorld: makeSpellWorld(),
+})
 
 const SELF: ResolvedSupportTarget = { kind: 'self' }
 const typesOf = (events: readonly ServerEvent[]) => events.map((e) => e.type)

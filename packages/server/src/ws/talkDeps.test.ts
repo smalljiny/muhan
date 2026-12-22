@@ -45,6 +45,7 @@ describe('assembleTalkDeps', () => {
     expect(deps.pvp).toBe(castDeps.pvp)
     expect(deps.resolveSightTraits).toBe(castDeps.resolveSightTraits)
     expect(deps.currentHour).toBe(castDeps.currentHour)
+    expect(deps.spellWorld).toBe(castDeps.spellWorld)
     expect(deps.markObjectDirty).toBe(itemDeps.markObjectDirty)
     expect(deps.newObjectId).toBe(itemDeps.newObjectId)
     expect(deps.objectTemplates).toBe(templates)
@@ -76,6 +77,7 @@ describe('assembleTalkDeps', () => {
         'pvp',
         'resolveSightTraits',
         'currentHour',
+        'spellWorld',
         'markObjectDirty',
         'newObjectId',
         'objectTemplates',

@@ -25,6 +25,7 @@ import {
   setupItemHandler,
   type ItemHandlerSetupOptions,
 } from './itemHandler.testutil.js'
+import { makeSpellWorld } from './spellWorld.testutil.js'
 import { createTalkHandler } from './talk.js'
 
 /**
@@ -146,6 +147,7 @@ export function setupTalk(options: TalkSetupOptions = {}) {
     },
     resolveSightTraits: base.deps.resolveSightTraits,
     currentHour: base.deps.currentHour,
+    spellWorld: makeSpellWorld(),
   }
   const fire = (
     command: ClientCommand = ask(),

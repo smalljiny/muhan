@@ -213,36 +213,37 @@ develop 병합은 Story 경계에서 작업 트리가 깨끗할 때만 `git merg
 
 ## Story List
 
-### [ ] Story 1: 와이어 효과 두 종류와 프로토콜 번호, 클라이언트 문구
+### [x] Story 1: 와이어 효과 두 종류와 프로토콜 번호, 클라이언트 문구
 
 - **Type**: tdd
 - **Goal**: `uncurse`와 `teleport{resisted}`를 와이어 효과에 더하고 PROTOCOL을 올리며, 클라이언트가 두 효과와 저항을 표시한다(G5, 스펙 §3.6). 서버가 보내는 값은 아직 없다.
 - **Tasks**:
-  - [ ] T1.1 — Write failing wire tests for the two new support effect kinds
+  - [x] T1.1 — Write failing wire tests for the two new support effect kinds
     - `events.magic.test.ts`(T2). 통과: `uncurse`·`teleport{resisted:false}` × self·player, `teleport{resisted:true}` × player, `magic:received`에 세 효과.
     - 거부: 두 kind × room, `resisted:true` × self, `resisted` 누락, `uncurse`에 남는 필드.
     - 기존 `EFFECTS` 표는 room과 곱하므로 새 kind를 넣지 않고 별도 표로 쓴다. `talk:replied`의 support 결과가 두 kind를 받는 케이스도 둔다.
-  - [ ] T1.2 — Add uncurse and teleport kinds and the restored refine to magicEvents.ts
+  - [x] T1.2 — Add uncurse and teleport kinds and the restored refine to magicEvents.ts
     - `supportEffectSchema`(:62-71)의 `cure` 뒤에 strict 객체 둘. restored(:179-189)에 기존 refine을 두고 하나를 더한다.
-  - [ ] T1.3 — Bump PROTOCOL_VERSION and its two test assertions
+  - [x] T1.3 — Bump PROTOCOL_VERSION and its two test assertions
     - `version.ts` 마지막 단락 뒤(`*/` 앞)에 빈 주석 줄과 `NEXT — recall-and-uncurse-spells: …` 단락. 병합 시점 develop + 1 규칙을 적는다. T1 가드 세 줄.
-  - [ ] T1.4 — Keep vitals unchanged for the new kinds in applySupportEffect.ts
+  - [x] T1.4 — Keep vitals unchanged for the new kinds in applySupportEffect.ts
     - `nextVitals`의 `case 'cure'`(:48)에 두 kind를 같은 갈래로 더한다(C1). 다른 반영은 넣지 않는다.
-  - [ ] T1.5 — Write failing client tests for effect, resist and potion messages
+  - [x] T1.5 — Write failing client tests for effect, resist and potion messages
     - 새 `teleportMessages.test.ts`: 스펙 §3.6 표 전부. 저항한 `magic:cast`에 "주문을 … 걸었습니다" 앞부분이 없음, `magic:received` 저항의 시전자 이름과 `actor: null`(`누군가가`), 대화의 저항 줄, 저주해소 물약 `notice: 'item'` 문구, 저항한 두루마리(`delivery: 'scroll'`)도 저항 문구.
-  - [ ] T1.6 — Add teleportMessages.ts and wire it into the three describers
+  - [x] T1.6 — Add teleportMessages.ts and wire it into the three describers
     - 새 `teleportMessages.ts`: 이미 조사까지 붙은 주어나 이름을 받는 순수 함수 둘. `describeEvent.ts`를 import하지 않는다(순환 방지).
     - `describeEvent.ts`: restored(:523)와 `describeMagicReceived`(:665)의 첫머리에서 저항을 가른다. `describeSupportEffect`(:691)에 갈래 둘.
     - `itemUseMessages.ts` `supportItemText`(:73-87): `uncurse`는 R4 물약 문구, `teleport`는 `undefined`(기본 문구를 쓴다).
     - `describeTalkCast.ts` :23-24: 저항이면 `{몬스터}이(가) 공간이동술을 …` 한 줄만 낸다.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/events.magic.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` → exit 0, 실패 0
-  - [ ] `pnpm --filter client exec vitest run src/components/teleportMessages.test.ts src/components/describeEvent.test.ts src/components/describeEvent.itemUse.test.ts src/components/describeTalkCast.test.ts` → exit 0, 실패 0
-  - [ ] P-B 값 검사 세 줄이 모두 exit 0
-  - [ ] `removed packages/shared/src/protocol/version.ts | wc -l` → 1 (값 줄만 바뀌고 이력 단락은 보존)
-  - [ ] `git diff --exit-code "$MB" -- packages/client/src/components/describeEvent.test.ts` → exit 0, 출력 없음
-  - [ ] `wc -l < packages/client/src/components/describeEvent.ts` → 800 이하
-  - [ ] P-F 동결 명령 exit 0, P-V 다섯 명령 exit 0
+  - [x] `pnpm --filter shared exec vitest run src/protocol/events.magic.test.ts src/protocol/version.test.ts src/protocol/index.test.ts` → exit 0, 실패 0
+  - [x] `pnpm --filter client exec vitest run src/components/teleportMessages.test.ts src/components/describeEvent.test.ts src/components/describeEvent.itemUse.test.ts src/components/describeTalkCast.test.ts` → exit 0, 실패 0
+  - [x] P-B 값 검사 세 줄이 모두 exit 0
+  - [x] `removed packages/shared/src/protocol/version.ts | wc -l` → 1 (값 줄만 바뀌고 이력 단락은 보존)
+  - [x] `git diff --exit-code "$MB" -- packages/client/src/components/describeEvent.test.ts` → exit 0, 출력 없음
+  - [x] `wc -l < packages/client/src/components/describeEvent.ts` → 800 이하
+  - [x] P-F 동결 명령 exit 0, P-V 다섯 명령 exit 0
+- **Done**: 507386d0032a59034f46b766119728303186e807
 - **Commit**: `feat(shared): 저주 해제와 공간이동 효과를 프로토콜에 더한다`
 
   ```

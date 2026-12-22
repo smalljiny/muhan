@@ -10,6 +10,7 @@ import { NOW, actor, receivedBy, run } from './attack.testutil.js'
 import { castCommand } from '../castFixtures.testutil.js'
 import { WALL_NOW, castSetupFor, type CastHarness, type CastSetupOptions } from './cast.testutil.js'
 import { createCastHandler } from './cast.js'
+import { makeSpellWorld } from './spellWorld.testutil.js'
 import { MAGE_COOLDOWN, OSP, SPELL_NAME, caster as baseCaster } from './castHandler.testutil.js'
 import { skipWorldNotices } from '../worldNotice.testutil.js'
 
@@ -93,7 +94,12 @@ const castAtVictim = (id = 'req-1') => castCommand(SPELL_NAME, { target: VICTIM_
  */
 function handlerWithDeathSpy(h: CastHarness) {
   const firePvpDeath = vi.fn(h.deps.firePvpDeath)
-  const handler = createCastHandler({ ...h.deps, firePvpDeath, wallClockSec: () => WALL_NOW })
+  const handler = createCastHandler({
+    ...h.deps,
+    firePvpDeath,
+    wallClockSec: () => WALL_NOW,
+    spellWorld: makeSpellWorld(),
+  })
   return { handler, firePvpDeath }
 }
 

@@ -16,6 +16,7 @@ import { createPresenceBroadcaster } from '../presenceBroadcaster.js'
 import { normalizeHandlerEvents } from '../router.js'
 import type { TalkHandlerDeps } from '../talkDeps.js'
 import { NOW, receivedBy } from './attack.testutil.js'
+import { makeSpellWorld } from './spellWorld.testutil.js'
 import { createTalkHandler } from './talk.js'
 import {
   monster,
@@ -94,6 +95,7 @@ function setupCastTalk(options: CastTalkOptions = {}) {
     newObjectId: () => '650000000000000000000001',
     objectTemplates: new Map(),
     corpus: new Map([[talkFileKey(creature), ENTRIES]]),
+    spellWorld: makeSpellWorld([h.room]),
   }
   const handler = createTalkHandler(deps)
   /** 핸들러의 반환 그대로 — 사망 갈래만 undefined다. */
