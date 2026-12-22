@@ -25,6 +25,7 @@ import { assembleSelfBuffDeps } from './selfBuffDeps.js'
 import { assembleSearchTrackDeps } from './searchTrackDeps.js'
 import { assemblePeekStealDeps } from './peekStealDeps.js'
 import { assembleMailDeps } from './mailDeps.js'
+import { assembleGroupDeps } from './groupDeps.js'
 import { assembleBoardDeps } from './boardDeps.js'
 import { createWorldAnnouncer } from './worldNotice.js'
 
@@ -50,6 +51,7 @@ export type CommandDepsWiring = Pick<
   | 'resolveRoomById'
   | 'objectTemplates'
   | 'mailStore'
+  | 'followRegistry'
   | 'boardStore'
   | 'memoStore'
   | 'fingerStore'
@@ -143,6 +145,12 @@ export function buildGameCommandDeps(
     quit: assembleQuitDeps(wiring.moveDeps, wiring.attackDeps),
     save: assembleSaveDeps(wiring.moveDeps, wiring.attackDeps),
     mail: assembleMailDeps(wiring.castDeps, wiring.mailStore),
+    group: assembleGroupDeps(
+      wiring.castDeps,
+      wiring.attackDeps.combatRegistry,
+      wiring.followRegistry,
+      resolveConnection,
+    ),
     board,
   }
 }

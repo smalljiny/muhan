@@ -303,26 +303,27 @@ COMMIT_MSG
   Refs #37
   ```
 
-### [ ] Story 2: 라이브 추종 저장소와 따라·내보내·그룹·그룹말 순수 판정
+### [x] Story 2: 라이브 추종 저장소와 따라·내보내·그룹·그룹말 순수 판정
 
 - **Type**: tdd
 - **Goal**: 원본 `following`·`first_fol`을 옮긴 라이브 전용 `FollowRegistry`와 F1~F10·L1~L8·R1~R4·G1~G6 순수 판정을 만든다(G1·G3 판정, §3.2·§3.3, D1·D3·D8·D9·D10).
 - **Tasks**:
-  - [ ] T2.1 — Implement createFollowRegistry with leader and follower maps
+  - [x] T2.1 — Implement createFollowRegistry with leader and follower maps
     - 새 `packages/server/src/group/followRegistry.ts`(< 150줄): 스펙 §3.2 인터페이스 그대로(`leaderOf`·`followersOf`·`groupOf`·`follow`·`unfollow`·`release`). `follow`는 옛 대장 목록에서 빼고 새 대장 목록 맨 앞에 넣는다(같은 대장이면 맨 앞으로). `follower === leader`는 던진다. 반환 배열은 복사본. 2-순환 방지는 하지 않는다(판정 몫).
     - 새 테스트 `followRegistry.test.ts`: 최근 순, 갈아타기, 같은 대장 재등록, `unfollow` 반환값, `groupOf`(대장·따르는 사람·혼자 → undefined), `release`(양방향, 반환 `{leaderId, followerIds}`), 반환 배열 변경이 저장소에 영향 없음, 3-순환(A→B, B→C, C→A) 등록 허용(테스트 이름에 `3-순환`).
     - 새 테스트 `followRegistry.property.test.ts`: 스펙 §3.12 저장소 불변식 다섯(임의 `follow`·`unfollow`·`release` 연산 열, 자기 추종 연산은 생성기에서 뺀다).
-  - [ ] T2.2 — Implement pure rules for follow, lose, group list, and group say
+  - [x] T2.2 — Implement pure rules for follow, lose, group list, and group say
     - 새 `packages/server/src/group/followRules.ts`(< 220줄): 스펙 §3.3 시그니처와 반환 union 그대로. `planGroupSay` 순서 G1 → G2(`normalizeChatText` 뒤 빈 본문) → G3(PSILNC) → G5(대장 제외 그룹원 중 PDMINV 아닌 사람 0이면 `none`) → 수신자(그룹원 목록 순서, 그다음 대장; 화자 늘 포함). 거부자 판정은 화자가 아닌 사람이 `noTells`이고 화자 class < `CARETAKER`이고 그 사람이 PDMINV가 아닐 때(D9). `resolveFollowerByName`은 `matchTarget`(접두·서수)을 목록 순서로, 관찰자 PDINVI가 없으면 투명한 사람을 뺀다. rng·시계 미사용, 입력 불변.
     - 새 테스트 `followRules.test.ts`: 스펙 §3.12 원본 줄 번호 대조 표 F2~F10·L1~L8·R1~R4·G1~G6 행(`it.each`, 행 이름에 `// command4.c:<줄>`·`// command10.c:<줄>`), 대명사 남·여·미설정(F6), 서수 1·99, 이름 32자.
     - 새 테스트 `followRules.property.test.ts`: 스펙 §3.12 그룹말 수신자 성질 셋(수신자 ∪ 거부자 = 그룹(화자 포함, PDMINV 거부 제외)이고 서로소, 화자는 늘 수신자, 운영진 화자면 거부자 0).
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] `git diff --name-only --diff-filter=A "$MB" -- packages/server/src/group`이 `followRegistry.ts`·`followRules.ts`와 테스트 넷, 여섯 줄을 낸다
-  - [ ] 순수성 검증: `added packages/server/src/group | grep -E 'Math\.random|Date\.now\(\)|/ws/'` exit 1, 출력 없음
-  - [ ] 3-순환 허용 검증: `grep -c '3-순환' packages/server/src/group/followRegistry.test.ts` 출력 1 이상이고 그 테스트가 통과
-  - [ ] P-A: 이 Story는 기존 파일을 바꾸지 않는다(`git diff --numstat "$MB"`의 기존 파일 행이 Story 1 기대값 그대로)
-  - [ ] P-L·P-F·P-T(기존 테스트 변경 없음)·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] `git diff --name-only --diff-filter=A "$MB" -- packages/server/src/group`이 `followRegistry.ts`·`followRules.ts`와 테스트 넷, 여섯 줄을 낸다
+  - [x] 순수성 검증: `added packages/server/src/group | grep -E 'Math\.random|Date\.now\(\)|/ws/'` exit 1, 출력 없음
+  - [x] 3-순환 허용 검증: `grep -c '3-순환' packages/server/src/group/followRegistry.test.ts` 출력 1 이상이고 그 테스트가 통과
+  - [x] P-A: 이 Story는 기존 파일을 바꾸지 않는다(`git diff --numstat "$MB"`의 기존 파일 행이 Story 1 기대값 그대로)
+  - [x] P-L·P-F·P-T(기존 테스트 변경 없음)·P-X 통과
+- **Done**: 461f8b03bce84082023c18fd5c12ef5e45aad541
 - **Commit**: `feat(server): 라이브 추종 저장소와 따라·내보내·그룹말 순수 판정을 더한다`
   ```
   원본 following·first_fol 포인터를 캐릭터 id 두 Map으로 옮긴 라이브 전용
