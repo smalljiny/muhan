@@ -21,6 +21,15 @@ export const FAMILY_LEAVE_FEE_MULTIPLIER = 2
 /** 가입보조금 표 값 상한 — 운영 입력 실수 방지용이며 원본에는 없다(D8). */
 export const FAMILY_SUBSIDY_UNITS_MAX = 10_000
 
+/** 패거리공지 한 줄의 원본 바이트 폭 상한(`post.c:380` strncpy 79). */
+export const FAMILY_NEWS_LINE_MAX_BYTES = 79
+
+/** 한 번에 덧붙이는 공지 줄 수 상한 — 원본에는 없다(family-talk-news 스펙 D6). */
+export const FAMILY_NEWS_WRITE_MAX_LINES = 40
+
+/** 패거리 하나의 공지 전체 줄 수 상한 — 원본에는 없다(family-talk-news 스펙 D6). */
+export const FAMILY_NEWS_MAX_LINES = 100
+
 /** 패거리 이름. 원본이 `%s`로 읽어 공백을 담을 수 없고, 해체 표시와 같은 이름은 쓰지 않는다. */
 export const familyNameSchema = z
   .string()
@@ -168,4 +177,34 @@ export const FAMILY_TEXT = {
 
   // 원문 아님(포트 문구, C1) — 패거리 레인이 가득 찼을 때
   busy: '패거리 일을 보고 있습니다. 잠시 후 다시 하세요.',
+
+  // command11.c:744 (패거리말 W1)
+  sayNotMember: '당신은 패거리에 속해있지 않습니다.',
+  // command11.c:748 (W2)
+  saySilenced: '입이 막혀 말이 나오질 않습니다.',
+  // command11.c:756 (W3)
+  sayEmpty: '패거리원들에게 무슨 말을 하시려고요?',
+  // command11.c:764 (W4) — `t`는 본문이다
+  said: (n: string, t: string) => `${n}>>> ${t}`,
+
+  // post.c:316 (패거리공지 N2)
+  newsAsk: '패거리 공지:',
+  // post.c:316 (N2), :388 (N9) 같은 문구
+  newsLinePrompt: '->',
+  // post.c:326 (N3)
+  newsNotBoss: '삭제는 두목만 가능합니다.',
+  // post.c:330 (N4)
+  newsDeleted: '공지 내용을 지웠습니다.',
+  // post.c:334 (N5)
+  newsBadOption: '잘못된 옵션입니다.',
+  // post.c:343 (N7)
+  newsNone: '패거리의 공지사항이 없습니다.',
+  // post.c:364 (N8)
+  newsWritten: '공지를 남겼습니다.',
+  // post.c:371 — 뒤에 빈 줄이 온다. 저장하지 않고 표시할 때 그린다
+  newsHeader: '                      === 패거리 공지 ===',
+  // 원문 아님(포트 문구, D6) — 전체 줄 수 상한
+  newsFull: '패거리 공지가 가득 찼습니다. 두목이 지워야 더 쓸 수 있습니다.',
+  // 원문 아님(포트 문구, D6) — 한 번에 쓰는 줄 수 상한
+  newsTooLong: '공지가 너무 깁니다. 줄 처음에 [.]을 치면 남깁니다.',
 } as const

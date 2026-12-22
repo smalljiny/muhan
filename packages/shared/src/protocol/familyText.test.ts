@@ -63,6 +63,19 @@ const FIXED: readonly [source: string, key: TextKey, expected: string][] = [
   ['// command11.c:860', 'listDivider', '-'.repeat(44)],
   ['// command5.c:476', 'neutralTag', '[중립]'],
   ['포트 문구(C1)', 'busy', '패거리 일을 보고 있습니다. 잠시 후 다시 하세요.'],
+  ['// command11.c:744', 'sayNotMember', '당신은 패거리에 속해있지 않습니다.'],
+  ['// command11.c:748', 'saySilenced', '입이 막혀 말이 나오질 않습니다.'],
+  ['// command11.c:756', 'sayEmpty', '패거리원들에게 무슨 말을 하시려고요?'],
+  ['// post.c:316', 'newsAsk', '패거리 공지:'],
+  ['// post.c:316·388', 'newsLinePrompt', '->'],
+  ['// post.c:326', 'newsNotBoss', '삭제는 두목만 가능합니다.'],
+  ['// post.c:330', 'newsDeleted', '공지 내용을 지웠습니다.'],
+  ['// post.c:334', 'newsBadOption', '잘못된 옵션입니다.'],
+  ['// post.c:343', 'newsNone', '패거리의 공지사항이 없습니다.'],
+  ['// post.c:364', 'newsWritten', '공지를 남겼습니다.'],
+  ['// post.c:371', 'newsHeader', '                      === 패거리 공지 ==='],
+  ['포트 문구(D6)', 'newsFull', '패거리 공지가 가득 찼습니다. 두목이 지워야 더 쓸 수 있습니다.'],
+  ['포트 문구(D6)', 'newsTooLong', '공지가 너무 깁니다. 줄 처음에 [.]을 치면 남깁니다.'],
 ]
 
 const FORMATTED: readonly [source: string, key: TextKey, actual: string, expected: string][] = [
@@ -174,6 +187,7 @@ const FORMATTED: readonly [source: string, key: TextKey, actual: string, expecte
     FAMILY_TEXT.listTotal(3),
     '총 3 개의 패거리가 활동중에 있습니다.',
   ],
+  ['// command11.c:764', 'said', FAMILY_TEXT.said('가람', '안녕'), '가람>>> 안녕'],
 ]
 
 describe('FAMILY_TEXT', () => {

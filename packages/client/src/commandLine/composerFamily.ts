@@ -5,6 +5,11 @@
 // - 목록은 시작 때의 스냅샷이다. 확정 명령을 받은 서버가 모든 판정을 다시 한다.
 import { FAMILY_TEXT, type FamilyJoinEntry, type ServerEvent } from 'shared/protocol'
 import type { ComposerBranch, ComposerEffect, ComposerStep } from './composer.js'
+import {
+  familyNewsStep,
+  startFamilyNewsComposer,
+  type FamilyNewsComposerState,
+} from './composerFamilyNews.js'
 
 type FamilyComposingEvent = Extract<ServerEvent, { type: 'family:composing' }>
 
@@ -16,14 +21,20 @@ export type FamilyComposerState =
     }
   | { readonly kind: 'family'; readonly step: 'joinConfirm'; readonly name: string }
   | { readonly kind: 'family'; readonly step: 'leaveConfirm' }
+  | FamilyNewsComposerState
 
 const YES = '예'
 
-/** 패거리 갈래 시작 상태 — 가입은 이름부터, 탈퇴는 확인부터 묻는다. */
+/** 패거리 갈래 시작 상태 — 가입은 이름부터, 탈퇴는 확인부터 묻고, 공지는 줄을 모은다. */
 export function startFamilyComposer(event: FamilyComposingEvent): FamilyComposerState {
-  return event.step === 'join'
-    ? { kind: 'family', step: 'joinName', families: event.families }
-    : { kind: 'family', step: 'leaveConfirm' }
+  switch (event.step) {
+    case 'join':
+      return { kind: 'family', step: 'joinName', families: event.families }
+    case 'leave':
+      return { kind: 'family', step: 'leaveConfirm' }
+    case 'news':
+      return startFamilyNewsComposer()
+  }
 }
 
 /** 보내든 그만두든 effect 하나를 내고 idle로 끝난다. */
@@ -58,6 +69,8 @@ function onFamilyLine(state: FamilyComposerState, line: string): ComposerStep {
     case 'leaveConfirm':
       if (line !== YES) return stop(FAMILY_TEXT.leaveDeclined)
       return finish({ kind: 'send', command: { type: 'family:leave' } })
+    case 'news':
+      return familyNewsStep.onLine(state, line)
   }
 }
 
@@ -69,6 +82,8 @@ function familyPrompt(state: FamilyComposerState): string {
       return FAMILY_TEXT.joinConfirm(state.name)
     case 'leaveConfirm':
       return FAMILY_TEXT.leaveConfirm
+    case 'news':
+      return familyNewsStep.prompt(state)
   }
 }
 
@@ -76,5 +91,8 @@ export const familyComposerBranch: ComposerBranch<FamilyComposerState> = {
   onLine: onFamilyLine,
   prompt: familyPrompt,
   // 자리표시는 글자를 치면 사라지므로 확인 질문은 힌트로도 남긴다.
-  hint: (state) => (state.step === 'joinName' ? FAMILY_TEXT.joinAskWhich : familyPrompt(state)),
+  hint: (state) => {
+    if (state.step === 'news') return familyNewsStep.hint(state)
+    return state.step === 'joinName' ? FAMILY_TEXT.joinAskWhich : familyPrompt(state)
+  },
 }

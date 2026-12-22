@@ -6,7 +6,19 @@ import { ChannelFilter } from './ChannelFilter'
 import { CHAT_STREAM_CHANNELS } from './streamChannel'
 import type { ChatStreamChannel } from './streamChannel'
 
-const LABELS = ['말', '표현', '감정표현', '외침', '이야기', '그룹말', '사랑말', '잡담', '환호', '공지']
+const LABELS = [
+  '말',
+  '표현',
+  '감정표현',
+  '외침',
+  '이야기',
+  '그룹말',
+  '패거리말',
+  '사랑말',
+  '잡담',
+  '환호',
+  '공지',
+]
 
 function renderFilter(hiddenIds: readonly ChatStreamChannel[] = []) {
   const user = userEvent.setup()

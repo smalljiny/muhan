@@ -23,6 +23,9 @@ const COMMANDS = [
   { type: 'family:who' },
   { type: 'family:members' },
   { type: 'family:list' },
+  { type: 'family:say', text: '' },
+  { type: 'family:news', action: 'read' },
+  { type: 'family:newsWrite', lines: ['모여라'] },
 ]
 
 const EVENTS = [
@@ -30,6 +33,8 @@ const EVENTS = [
   { type: 'family:result', result: { kind: 'applicationCancelled' } },
   { type: 'family:notice', notice: { kind: 'expelled' } },
   { type: 'family:listing', view: { kind: 'all', families: [] } },
+  { type: 'family:said', speakerCharacterId: 'c1', speakerName: '가람', text: '안녕' },
+  { type: 'family:newsShown', lines: ['모여라'] },
 ]
 
 describe.each([
