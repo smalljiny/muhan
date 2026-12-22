@@ -213,28 +213,29 @@ git diff "$MB" -- packages/client/src | grep -E '^\+[^+]' | grep -E 'sessionStor
   Refs #62
   ```
 
-### [ ] Story 4: 채널 표시 체크박스 묶음 ChannelFilter
+### [x] Story 4: 채널 표시 체크박스 묶음 ChannelFilter
 - **Type**: tdd
 - **Goal**: `<fieldset><legend>채널 표시</legend>`에 채팅 채널 8개 체크박스를 그리고 클릭·Space로 `onToggle(id)`를 부르는 순수 컴포넌트를 만든다(G2, D9).
 - **Tasks**:
-  - [ ] T4.0 — Record merge-base sha and run frozen check F
-  - [ ] T4.1 — Write ChannelFilter.test.tsx for group name, labels, state and toggle
+  - [x] T4.0 — Record merge-base sha and run frozen check F
+  - [x] T4.1 — Write ChannelFilter.test.tsx for group name, labels, state and toggle
     - `getByRole('group', { name: '채널 표시' })`, 그 안 체크박스 8개가 라벨 이름(말·표현·감정표현·외침·이야기·잡담·환호·공지)으로 순서대로 찾아짐.
     - 체크 상태 = `!hidden.has(id)`, `disabled` 없음.
     - 클릭과 포커스 뒤 Space(`userEvent.keyboard(' ')`)로 `onToggle(id)` 1회.
     - `role="tablist"`·`aria-pressed`·`aria-live` 없음.
-  - [ ] T4.2 — Run the tests and confirm they fail (RED)
-  - [ ] T4.3 — Implement ChannelFilter.tsx with native checkboxes in labels (GREEN)
+  - [x] T4.2 — Run the tests and confirm they fail (RED)
+  - [x] T4.3 — Implement ChannelFilter.tsx with native checkboxes in labels (GREEN)
     - props `hidden: ReadonlySet<ChatStreamChannel>`·`onToggle: (id: ChatStreamChannel) => void`. 목록은 `CHAT_STREAM_CHANNELS`.
     - 스타일은 모듈 상수(`display: 'flex', flexWrap: 'wrap', gap`) 인라인.
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/components/ChannelFilter.test.tsx` exit 0
-  - [ ] `pnpm --filter client type-check` exit 0, `pnpm --filter client lint` exit 0
-  - [ ] `grep -nE 'tablist|aria-pressed|aria-live|disabled' packages/client/src/components/ChannelFilter.tsx` 출력 0, exit 1
-  - [ ] `wc -l < packages/client/src/components/ChannelFilter.tsx` 출력 < 100, 테스트 < 400
-  - [ ] T4.2에서 실패(RED)를 확인한 기록이 Story 보고서에 있다
-  - [ ] P3 동결 검사 F 통과
-  - [ ] P4 추가 줄 검사 A 두 명령 모두 출력 0, exit 1
+  - [x] `pnpm --filter client exec vitest run src/components/ChannelFilter.test.tsx` exit 0
+  - [x] `pnpm --filter client type-check` exit 0, `pnpm --filter client lint` exit 0
+  - [x] `grep -nE 'tablist|aria-pressed|aria-live|disabled' packages/client/src/components/ChannelFilter.tsx` 출력 0, exit 1
+  - [x] `wc -l < packages/client/src/components/ChannelFilter.tsx` 출력 < 100, 테스트 < 400
+  - [x] T4.2에서 실패(RED)를 확인한 기록이 Story 보고서에 있다
+  - [x] P3 동결 검사 F 통과
+  - [x] P4 추가 줄 검사 A 두 명령 모두 출력 0, exit 1
+- **Done**: f4d437545bed1f594fb849eb3e9e9fa310f7dad8
 - **Commit**: `feat(client): 채널 표시 체크박스 묶음 컴포넌트를 추가한다`
   ```
   ChannelFilter가 fieldset/legend "채널 표시" 아래 채팅 채널 8개를 네이티브
