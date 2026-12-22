@@ -173,6 +173,7 @@ import { describeItemEvent } from './describeItemEvent'
 import { describeGiveEvent } from './describeGiveEvent'
 import { describeMailEvent } from './describeMailEvent'
 import { describeGroupEvent } from './describeGroupEvent'
+import { describeFamilyEvent } from './describeFamilyEvent'
 import { describeBoardEvent } from './describeBoardEvent'
 import { describeMerchantEvent } from './describeMerchantEvent'
 import { describeMovementEvent } from './describeMovementEvent'
@@ -306,6 +307,8 @@ export function describeEvent(
   if (mailText !== undefined) return mailText
   const groupText = describeGroupEvent(event)
   if (groupText !== undefined) return groupText
+  const familyText = describeFamilyEvent(event)
+  if (familyText !== undefined) return familyText
   const boardText = describeBoardEvent(event)
   if (boardText !== undefined) return boardText
   if (event.type === 'inventory:snapshot') {

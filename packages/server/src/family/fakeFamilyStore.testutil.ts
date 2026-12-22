@@ -18,9 +18,9 @@ import {
  */
 
 /** 표 캐시를 뺀 저장소 메서드 이름. */
-export type FamilyStoreMethod = Exclude<keyof FamilyStore, 'directory'>
+type FamilyStoreMethod = Exclude<keyof FamilyStore, 'directory'>
 
-export type FamilyStoreWriteMethod = keyof FamilyStoreWrites
+type FamilyStoreWriteMethod = keyof FamilyStoreWrites
 
 /** 계약에 쓰기가 늘면 여기서 컴파일이 막힌다 — 훅을 건너뛰는 쓰기가 생기지 않게 한다. */
 const WRITE_METHODS: Readonly<Record<FamilyStoreWriteMethod, true>> = {
@@ -32,7 +32,7 @@ const WRITE_METHODS: Readonly<Record<FamilyStoreWriteMethod, true>> = {
   restoreMember: true,
 }
 
-export interface FamilyStoreCall {
+type FamilyStoreCall = {
   readonly method: FamilyStoreMethod
   readonly args: readonly unknown[]
 }

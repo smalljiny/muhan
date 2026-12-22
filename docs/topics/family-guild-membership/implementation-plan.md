@@ -627,30 +627,31 @@ COMMIT_MSG
   Refs #37
   ```
 
-### [ ] Story 9: 누구 목록 패거리 이름과 전체 흐름 실소켓 통합
+### [x] Story 9: 누구 목록 패거리 이름과 전체 흐름 실소켓 통합
 
 - **Type**: tdd
 - **Goal**: 누구 목록 접속자에 `familyName`을 싣고 클라이언트 패거리 열이 이름 앞 4바이트를 그리게 한 뒤, 가입부터 탈퇴까지 실소켓으로 관통한다(G4 WH, §3.5 끝 절, §3.11 실소켓, D18).
 - **Tasks**:
-  - [ ] T9.1 — Add familyName to info:result who players and infoDeps directory
+  - [x] T9.1 — Add familyName to info:result who players and infoDeps directory
     - `infoEvents.ts`: import 1(`familyNameSchema`), :170 뒤 `familyName: familyNameSchema.nullable(),`, :163 주석 교체.
     - `infoDeps.ts`: import type 1, :43 뒤 JSDoc 1 + `readonly familyDirectory?: Pick<FamilyDirectory, 'get'>`, :57 뒤 6번째 인자 `familyDirectory?: Pick<FamilyDirectory, 'get'>,`, :74 뒤 조건부 펼침(G11).
     - `infoWhoCommand.ts` :60 뒤 `familyName: deps.familyDirectory?.get(character.family?.id)?.name ?? null,`(해체 문서도 이름을 싣는다).
     - `commandRegistryDeps.ts` `info` 인자 `board,`(:135) 뒤 `wiring.familyStore?.directory,` 1줄 삽입.
     - G10 픽스처 8파일 교체(P-A 표대로).
     - 새 테스트 `infoCommand.whoFamily.test.ts`: 디렉터리에 있음 → 이름, 캐시 없음 → `null`, 해체 문서 → 이름, 거울 없음 → `null`(`familyId`도 null).
-  - [ ] T9.2 — Render family column as first four bytes of family name
+  - [x] T9.2 — Render family column as first four bytes of family name
     - `describeWhoEvent.ts`: `familyField(player)` = `familyName`이 있으면 `[${fixedWidth(familyName, 4)}]`(EUC-KR 바이트, `truncLegacy`), 없으면 `[중립]`. :7-8 머리 주석 교체.
     - 새 테스트 `describeWhoEvent.family.test.ts`: 한글 이름(2글자 = 4바이트, 3글자 → 2글자로 절단), ASCII `abcdef` → `abcd`, 한글 홀수 바이트 경계(`a사악` → `a사 `), `familyId` 있고 `familyName` null → `[중립]`.
-  - [ ] T9.3 — Add real-socket integration for join, roster, who, gate, and leave
+  - [x] T9.3 — Add real-socket integration for join, roster, who, gate, and leave
     - 새 `packages/server/src/ws/familyLiveWorld.integration.test.ts`(< 380줄, 스펙 §3.11): 저장소에 패거리 1(`낭인`, 두목 B, 보조금 10) 시드 + B 소속 행 → A·B·C 접속 → A `family:joinOpen` → `family:composing{join}` → A `family:apply{name:'낭인'}` → B `family:notice{applicationReceived}`, A `family:result{applied}` → B `family:approve{target: A}` → A `family:notice{joinApproved, gold: 이전 + 100000}`, A·B·C 전원 `chat:notice{familyJoined}` → A `family:who`(online 목록에 A·B), `family:members`(roster: B, A 순), `info:query who`(A·B 행 `familyName: '낭인'`) → A가 3301(`RFAMIL`)로 이동 성공 → A `family:leaveOpen`·`family:leave` → 소지금 − 200000, 전원 `chat:notice{familyLeft}`, A 거울 null.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] 실소켓 통합 검증: `pnpm --filter server exec vitest run src/ws/familyLiveWorld.integration.test.ts` exit 0
-  - [ ] info deps 키 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/infoDeps.test.ts packages/server/src/ws/infoDeps.board.test.ts` exit 0이고 두 테스트 통과
-  - [ ] 패거리 열 검증: `grep -c 'familyName' packages/client/src/components/describeWhoEvent.ts` 출력 1 이상, `grep -c 'String(familyId)' packages/client/src/components/describeWhoEvent.ts` 출력 0·exit 1
-  - [ ] P-A: `infoEvents.ts` ≤1, `infoEvents.test.ts` ≤2, `titleDescriptionEvents.test.ts` 1, `infoCommand.who.test.ts` 3, `infoWhoLiveWorld.integration.test.ts` 2, `describeWhoEvent.ts` ≤5, `describeWhoEvent.test.ts` ≤4, `describeInfoEvent.test.ts` 1, `App.infoWho.test.tsx` 1, `describeWhoEvent.title.test.ts`·`infoDeps.ts`·`infoWhoCommand.ts`·`commandRegistryDeps.ts` 0
-  - [ ] P-L(Story 9 행)·P-F·P-G(G10만)·P-T·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] 실소켓 통합 검증: `pnpm --filter server exec vitest run src/ws/familyLiveWorld.integration.test.ts` exit 0
+  - [x] info deps 키 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/infoDeps.test.ts packages/server/src/ws/infoDeps.board.test.ts` exit 0이고 두 테스트 통과
+  - [x] 패거리 열 검증: `grep -c 'familyName' packages/client/src/components/describeWhoEvent.ts` 출력 1 이상, `grep -c 'String(familyId)' packages/client/src/components/describeWhoEvent.ts` 출력 0·exit 1
+  - [x] P-A: `infoEvents.ts` ≤1, `infoEvents.test.ts` ≤2, `titleDescriptionEvents.test.ts` 1, `infoCommand.who.test.ts` 3, `infoWhoLiveWorld.integration.test.ts` 2, `describeWhoEvent.ts` ≤5, `describeWhoEvent.test.ts` ≤4, `describeInfoEvent.test.ts` 1, `App.infoWho.test.tsx` 1, `describeWhoEvent.title.test.ts`·`infoDeps.ts`·`infoWhoCommand.ts`·`commandRegistryDeps.ts` 0
+  - [x] P-L(Story 9 행)·P-F·P-G(G10만)·P-T·P-X 통과
+- **Done**: 595396dcc18b7e93e5660249b2d96de366e3db09
 - **Commit**: `feat(server): 누구 목록 패거리 열에 패거리 이름을 싣는다`
   ```
   누구 목록 접속자에 패거리 표 캐시의 이름을 싣고, 클라이언트 패거리 열이

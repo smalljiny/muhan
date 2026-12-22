@@ -38,7 +38,7 @@ export type FamilyStoreFamilies = FamilyStoreReads & FamilyStoreWrites
 export type FamilyStoreCharacters = Pick<CharacterRepository, 'findActiveByName' | 'findById'>
 
 /** 명부 한 줄 — 읽는 시점의 캐릭터 이름과 직업. */
-export interface FamilyRosterMember {
+interface FamilyRosterMember {
   readonly name: string
   readonly class: number
 }
