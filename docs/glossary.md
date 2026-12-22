@@ -101,6 +101,7 @@
 | 표현 | 자유 문장을 방 전체에 알리는 채팅 명령(원본 `emote`). 정해진 동사가 없고 말·외침과 같은 방 채널을 탄다. "감정표현"과 섞어 쓰지 않는다 | `pose`, `chat:message{channel:'pose'}` |
 | 줄임말 | 명령 묶음에 붙인 짧은 이름. 입력란에 그 이름을 동사로 치면 본문의 `$*`(동사 앞 전체)·`$1`~`$16`(그 번째 단어)을 바꾼 뒤 `;`로 나눈 조각을 차례로 실행한다. 동사 `줄임말`·`줄`로 정의·목록·삭제한다. 원본 `ply_aliases`·`alias_cmd` | `alias`, 와이어 `alias:list`·`alias:define`·`alias:delete`·`alias:table`, 조각 `segment` |
 | 전 서버 공지 | 입장·퇴장·사망·레벨 상승·초인 승급을 접속자 전체에게 알리는 `### …` 줄. 잡담(`broadcast`)과 달리 사용자가 보내지 않고 서버가 보낸다. 입장·퇴장은 잡담듣기 거부자를 빼고 나머지는 거르지 않는다 | `chat:notice`, kind `arrived`·`departed`·`died`·`levelUp`·`prestige` |
+| 채널 표시 필터 | 이벤트 로그에 보일 채팅 채널을 고르는 웹 클라이언트 설정. 화면 이름은 `채널 표시`다. 받은 줄을 숨길 뿐이라 다시 켜면 돌아오고 브라우저에 저장된다. 듣기 거부(서버 수신 거부, 받지 않음)와 다르다 | `streamChannel`, `useChannelFilter`, `ChannelFilter` |
 
 ## 서버 상태 용어
 
