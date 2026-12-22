@@ -283,34 +283,35 @@ COMMIT_MSG
 
 ## Story List
 
-### [ ] Story 1: 대화 이벤트의 주문 행동 variant와 클라이언트 문구, PROTOCOL 74
+### [x] Story 1: 대화 이벤트의 주문 행동 variant와 클라이언트 문구, PROTOCOL 74
 
 - **Type**: tdd
 - **Goal**: `talk:replied`·`talk:observed`의 action union에 주문 variant(`cast`·`castRefused`·`castApology` / 관찰 `cast`)를 더해 PROTOCOL을 74로 올리고, 클라이언트가 원문 문구로 그린다(Goal 3·5, §3.6·§3.7, D6·D8).
 - **Tasks**:
-  - [ ] T1.1 — Add cast result schemas and action variants to talkEvents.ts
+  - [x] T1.1 — Add cast result schemas and action variants to talkEvents.ts
     - `magicEvents.ts:62` `supportEffectSchema`에 `export`만, shared `talk/talkCorpus.ts:16` `SPELL_NAME_MAX`에 `export`만(P-A 각 1).
     - `talkEvents.ts` :41 뒤: `talkCastResultSchema` = 판별 union `support{effect: supportEffectSchema}` · `buff{effect: buffEffectKindSchema.exclude(['light'])}` · `light{}` · `debuff{effect: debuffEffectKindSchema.extract(['befuddle', 'fear'])}` · `offensive{damage: z.int().min(0), died: z.boolean()}`. `talkSeenCastResultSchema` = `support{}` · `buff{effect}` · `light{}` · `debuff{effect}` · `offensive{died}`(수치 없음, Q5). 모두 `z.strictObject`. `spellName`은 `z.string().min(1).max(SPELL_NAME_MAX)`.
     - actor union :56 뒤 `castRefused{}`·`castApology{}`·`cast{spellName, result}`, seen union :67 뒤 `cast{spellName, result: seen}`. 파일 머리 JSDoc에 "주문 행동: 거부·사과·무출력은 관찰자에게 보내지 않는다" 단락을 **삽입**(기존 줄 불변).
     - 새 테스트 `talkEvents.cast.test.ts`: result kind 다섯 각각 정상(본인·관찰자), `light`·`support` 관찰자 여분 키 거부, 관찰자 `offensive.damage` 거부, `buff.effect: 'light'` 거부, `debuff.effect: 'blind'` 거부, `damage` 음수·소수 거부, `spellName` 빈 문자열·21자 거부, `castRefused`·`castApology` 여분 키 거부, 관찰자 `castRefused`·`castApology` 거부, 자원 형태 `{kind:'cast', spell}` 거부(G1과 같은 결론을 새 파일에서도 확인).
-  - [ ] T1.2 — Add castRefused and castApology to TALK_TEXT and bump PROTOCOL to 74
+  - [x] T1.2 — Add castRefused and castApology to TALK_TEXT and bump PROTOCOL to 74
     - `talkCommands.ts` :75 뒤: `// command8.c:957` `castRefused: (creature: string) => \`${creature}이(가) 당신에게 어떤 주문을 거는것을 거부했습니다.\``, `// command8.c:966` `castApology: (creature: string) => \`${creature}이(가) 지금은 당신에게 주문을 걸어줄 수 없다고 사과합니다.\``(원문 띄어쓰기 "거는것을" 그대로, `%j`는 `이(가)` 병기).
     - `version.ts`: 110행 뒤 ` *` + 74 단락("74 — monster-talk-cast: 대화 이벤트 talk:replied·talk:observed의 action variant(cast·castRefused·castApology, 관찰 cast) 추가로 구버전이 거부한다. 병합 직전 develop 값(73) + 1이며, 앞서면 develop + 1로 다시 매긴다(D6).") 삽입, 112행 값 74. `version.test.ts` 5·6행, `index.test.ts:97`(G6).
-  - [ ] T1.3 — Render cast variants with describeTalkCast and delegate from describeTalkEvent
+  - [x] T1.3 — Render cast variants with describeTalkCast and delegate from describeTalkEvent
     - `describeEvent.ts` :595 `DEBUFF_OBSERVED_TEXT`·:685 `describeSupportEffect`, `describePvpMagicEvent.ts` :20 `DEBUFF_RECEIVED_TEXT`에 `export`만(P-A 2·1). `buffMessages.ts`는 이미 export된 `describeBuffReceived`·`describeBuffObserved`를 쓴다(동결).
     - 새 `packages/client/src/components/describeTalkCast.ts`(≤ 200줄): `describeTalkCastToYou(creature, action)`와 `describeTalkCastSeen(creature, actor, action)`. 사람 이름은 `${actor}님`(TALK_TEXT 규칙). 본인 줄: 거부·사과 = `TALK_TEXT.castRefused/castApology(creature)`, 지원 = `${creature}이(가) 당신에게 ${spellName} 주문을 걸었습니다.` + `describeSupportEffect(effect)`(공백 하나), 버프 = `describeBuffReceived(effect, { name: creature })`(null이면 원시 JSON), 발광 = `describeBuffObserved('light', creature, { kind: 'self' })`, 디버프 = `DEBUFF_RECEIVED_TEXT[effect].applied(\`${creature}이(가)\`)`, 공격 = `${creature}이(가) ${spellName} 주술로 당신에게 ${damage}만큼의 피해를 주었습니다.`(magic1.c:1250, 사망 줄은 뒤이은 사망 통지가 그린다). 관찰자 줄: 지원·공격 = `${creature}이(가) ${spellName} 주문을 ${actor}님에게 외웁니다.`, 공격 `died`면 `${creature}이(가) ${actor}님을 죽여버렸습니다.`를 잇는다, 버프 = `describeBuffObserved(effect, creature, { kind: 'player', name: \`${actor}님\` })`, 발광 = 본인과 같은 줄, 디버프 = `DEBUFF_OBSERVED_TEXT[effect].applied(creature, \`${actor}님\`)`. 주문별 묘사 줄은 넣지 않는다(magic.md D9).
     - `describeTalkEvent.ts`: import 1(:19 뒤), `actionToYou`의 `case 'social'` 블록 뒤 `case 'cast': case 'castRefused': case 'castApology': return describeTalkCastToYou(creature, action)`, `seenAction`의 `case 'social'` 블록 뒤 `case 'cast': return describeTalkCastSeen(creature, actor, action)`(G7).
     - 새 테스트 `describeTalkCast.test.ts`: variant·result kind별 본인·관찰자 문구 전수(지원 heal·cure 셋, 버프 13종은 `it.each`로 `describeBuffReceived` 결과와 같음, 발광, 디버프 둘, 공격 생존·사망), 거부·사과 원문 문자 단위 대조, `describeTalkEvent`가 응답 줄 뒤에 공백 하나로 주문 줄을 잇는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] P-B 값 일치 검사 중 `version.ts`·`version.test.ts`·`index.test.ts` 세 줄이 각각 1을 출력한다
-  - [ ] 버전 이력 보존 검증: `removed packages/shared/src/protocol/version.ts` 출력이 `-export const PROTOCOL_VERSION = 73` 한 줄뿐(71·72·73 단락 삭제 없음)
-  - [ ] 이벤트 타입 불변 검증: `git diff --exit-code "$MB" -- packages/shared/src/protocol/events.ts packages/client/src/components/combatLogFilter.ts packages/client/src/transport/errorLifetime.ts packages/client/src/components/streamChannel.ts` exit 0
-  - [ ] 자원 형태 거부 보존 검증: `git diff --exit-code "$MB" -- packages/shared/src/protocol/talkEvents.test.ts` exit 0이고 그 테스트가 통과(G1)
-  - [ ] 800줄 근접 파일 검증: `wc -l < packages/client/src/components/describeEvent.ts` 출력이 B(754)와 같다
-  - [ ] 서버는 아직 주문을 실행하지 않는다: `grep -c "case 'cast': // 주문 행동은 후속 토픽 몫이다" packages/server/src/ws/handlers/talk.ts` 출력 1
-  - [ ] P-A: `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1, `magicEvents.ts` 1, shared `talkCorpus.ts` 1, `describeEvent.ts` 2, `describePvpMagicEvent.ts` 1, 그 밖 삭제 0
-  - [ ] P-L(Story 1 행)·P-F·P-G·P-T(G6·G7만)·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] P-B 값 일치 검사 중 `version.ts`·`version.test.ts`·`index.test.ts` 세 줄이 각각 1을 출력한다
+  - [x] 버전 이력 보존 검증: `removed packages/shared/src/protocol/version.ts` 출력이 `-export const PROTOCOL_VERSION = 73` 한 줄뿐(71·72·73 단락 삭제 없음)
+  - [x] 이벤트 타입 불변 검증: `git diff --exit-code "$MB" -- packages/shared/src/protocol/events.ts packages/client/src/components/combatLogFilter.ts packages/client/src/transport/errorLifetime.ts packages/client/src/components/streamChannel.ts` exit 0
+  - [x] 자원 형태 거부 보존 검증: `git diff --exit-code "$MB" -- packages/shared/src/protocol/talkEvents.test.ts` exit 0이고 그 테스트가 통과(G1)
+  - [x] 800줄 근접 파일 검증: `wc -l < packages/client/src/components/describeEvent.ts` 출력이 B(754)와 같다
+  - [x] 서버는 아직 주문을 실행하지 않는다: `grep -c "case 'cast': // 주문 행동은 후속 토픽 몫이다" packages/server/src/ws/handlers/talk.ts` 출력 1
+  - [x] P-A: `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1, `magicEvents.ts` 1, shared `talkCorpus.ts` 1, `describeEvent.ts` 2, `describePvpMagicEvent.ts` 1, 그 밖 삭제 0
+  - [x] P-L(Story 1 행)·P-F·P-G·P-T(G6·G7만)·P-X 통과
+- **Done**: 867bc307faa8aa060b7de91db017fd07381e9e17
 - **Commit**: `feat(shared): 대화 이벤트에 몬스터 주문 행동 variant를 더하고 문구를 그린다`
   ```
   talk:replied에 주문 결과·거부·사과, talk:observed에 주문 결과 variant를

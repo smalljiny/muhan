@@ -31,7 +31,7 @@ import { insertAllWithEvents, resolveLiveScope, type HandlerResult } from './ite
  * `legacy/muhan/src/command8.c:798-1010`, monster-keyword-talk 스펙 §3.7).
  *
  * ## 처리 순서(스펙 §3.7 표 0~8)
- * 0. narrow → `resolveLiveScope`(라이브·방 없으면 `error{internal}`) → 행위자 flags 1회 합성.
+ * 0. narrow → `resolveLiveScope`(라이브·방 없으면 `error{internal}`) → 행위자 flags 합성(은신을 풀면 다시 합성).
  * 1. `resolveRoomCreature` 없음 → `notHere`(:816-822). 사람은 찾지 않는다. 은신도 풀지 않는다.
  * 2. `releaseStealth`(:824) — 이후 단계는 해제된 엔트리를 쓴다.
  * 3. `judgeTalk`(:826-868).
@@ -65,7 +65,7 @@ interface TalkScene {
   readonly live: LiveCharacter
   readonly room: RoomNode
   readonly creature: CreatureInstance
-  /** 명령 시각에 합성한 행위자 flags. */
+  /** 은신 해제 뒤의 행위자 flags. */
   readonly flags: string
 }
 
@@ -208,7 +208,8 @@ function talk(deps: TalkHandlerDeps, command: TalkCommand, actorId: string): Han
   const scope = resolveLiveScope(deps, actorId, command.id)
   if (!scope.ok) return scope.error
   const { room } = scope
-  const flags = composeCharacterFlags(scope.live.character, deps.now())
+  const now = deps.now()
+  const flags = composeCharacterFlags(scope.live.character, now)
 
   const creature = resolveRoomCreature(room, command.target, flags, command.ordinal)
   if (creature === undefined) {
@@ -216,7 +217,8 @@ function talk(deps: TalkHandlerDeps, command: TalkCommand, actorId: string): Han
   }
 
   const live = deps.releaseStealth(actorId) ?? scope.live
-  const scene: TalkScene = { actorId, live, room, creature, flags }
+  const sceneFlags = live === scope.live ? flags : composeCharacterFlags(live.character, now)
+  const scene: TalkScene = { actorId, live, room, creature, flags: sceneFlags }
   const keyword = command.keyword ?? null
   const entries = findTalkEntries(deps.corpus, creature)
   const outcome = judgeTalk({ creature, keyword, entries })
