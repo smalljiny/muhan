@@ -129,6 +129,15 @@ export class MailRepository {
     return doc !== null
   }
 
+  /** 가장 최근 편지의 보낸 시각(epoch ms). 없으면 null. init()의 인덱스를 역방향으로 읽는다. */
+  async latestSentAt(recipientId: string): Promise<number | null> {
+    const doc = await this.collection.findOne(this.filterFor(recipientId), {
+      sort: { sentAt: -1, _id: -1 },
+      projection: { sentAt: 1 },
+    })
+    return doc === null ? null : doc.sentAt.getTime()
+  }
+
   /** 받는 사람의 편지 수. */
   async countForRecipient(recipientId: string): Promise<number> {
     return this.collection.countDocuments(this.filterFor(recipientId))

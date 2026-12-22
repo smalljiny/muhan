@@ -20,6 +20,16 @@ import {
 
 const COLLECTION_NAME = 'characters'
 
+/** 사용자정보 조회 프로필의 경계 스키마 — 아래 조회의 프로젝션과 같은 키를 고른다. */
+const FINGER_PROFILE_KEYS = {
+  _id: true,
+  name: true,
+  class: true,
+  race: true,
+  lastSeenAtMs: true,
+  lastSeenTick: true,
+} as const
+const fingerProfileSchema = characterSchema.pick(FINGER_PROFILE_KEYS)
 
 /**
  * 캐릭터 영속 저장소.
@@ -103,18 +113,30 @@ export class CharacterRepository implements IRepository<Character> {
    * 찾는다(알려진 차이). 후보는 서버가 만든 문자열이고 기존 name unique 인덱스를 쓴다.
    */
   async findActiveByName(name: string): Promise<{ _id: string; name: string } | null> {
+    const hit = await this.findByNameCandidates(name, { _id: true, name: true })
+    return hit === null ? null : { _id: hit._id, name: hit.name }
+  }
+
+  /** 사용자정보 조회 프로필 — 이름 규칙은 findActiveByName과 같다. 저장에 없는 선택 키는 만들지 않는다. */
+  async findFingerProfileByName(name: string): Promise<z.infer<typeof fingerProfileSchema> | null> {
+    const hit = await this.findByNameCandidates(name, FINGER_PROFILE_KEYS)
+    return hit === null ? null : fingerProfileSchema.parse(hit)
+  }
+
+  /** 이름 후보 중 앞 순위로 맞는 삭제되지 않은 문서(후보 규칙은 findActiveByName 주석 참조). */
+  private async findByNameCandidates(name: string, projection: Readonly<Record<string, true>>) {
     const raw = z.string().min(1).parse(name)
     const lower = raw.replace(/[A-Z]/g, (ch) => ch.toLowerCase())
     const upFirst = lower.replace(/^[a-z]/, (ch) => ch.toUpperCase())
     const candidates = [...new Set([upFirst, raw, lower])]
     const docs = await this.collection
       .find({ name: { $in: candidates }, status: { $ne: 'deleted' } } as Filter<Character>, {
-        projection: { _id: 1, name: 1 },
+        projection,
       })
       .toArray()
     for (const candidate of candidates) {
       const hit = docs.find((doc) => doc.name === candidate)
-      if (hit !== undefined) return { _id: hit._id, name: hit.name }
+      if (hit !== undefined) return hit
     }
     return null
   }

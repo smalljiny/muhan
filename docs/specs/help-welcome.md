@@ -1,6 +1,6 @@
 # 도움말·환영 — 원본 도움말 문서 열람 (help-welcome)
 
-입력란 `도움말`·`<주제> 도움말`과 `환영`을 원본 `help`(`legacy/muhan/src/command4.c:118-203`)·`welcome`(`command4.c:212-225`)의 판정 순서·문구대로 처리하는 기준 문서(#347 일부). 원본 도움말 디렉터리 `legacy/muhan/help/`를 UTF-8 자원 `data/help/help.json`으로 옮겨 두고, 서버가 그 자원에서 문서 한 편을 골라 줄 배열로 돌려준다. `사용자정보`(pfinger)·`투표`(vote)·`대화`(talk)는 데이터·저장 계층이 달라 후속 토픽이다(§범위 밖).
+입력란 `도움말`·`<주제> 도움말`과 `환영`을 원본 `help`(`legacy/muhan/src/command4.c:118-203`)·`welcome`(`command4.c:212-225`)의 판정 순서·문구대로 처리하는 기준 문서(#347 일부). 원본 도움말 디렉터리 `legacy/muhan/help/`를 UTF-8 자원 `data/help/help.json`으로 옮겨 두고, 서버가 그 자원에서 문서 한 편을 골라 줄 배열로 돌려준다. `사용자정보`(pfinger)는 저장 계층이 달라 [`user-finger.md`](user-finger.md)가 다루고, `투표`(vote)·`대화`(talk)는 후속 토픽이다(§범위 밖).
 
 ## 개요
 
@@ -174,7 +174,7 @@ info:result { action: 'welcome', lines: string[≤200] (각 ≤200자) }
 
 ## 범위 밖
 
-- `사용자정보`(pfinger) — 비접속 캐릭터 조회와 우편 최근 도착 시각. 벽시계 마지막 접속 시각 필드 신설 여부가 선행 결정이다([`mail.md`](mail.md)가 편지 줄을 예약).
+- `사용자정보`(pfinger) — 비접속 캐릭터 조회와 우편 최근 도착 시각. [`user-finger.md`](user-finger.md)가 다룬다.
 - `투표`(vote) — 안건·표 문서와 여러 단계 입력. 원본 데이터에 안건이 없고 나이 판정의 누적 접속 시간 출처가 없다.
 - `대화`(talk) — 몬스터 키워드 대화 파일 변환과 `talk_action`의 서버 쪽 명령 실행.
 - DM 도움말 `*도움말`·`*dmhelp` 명령 자체, 접속 때 `news`·`DM_news`·`dialin` 표시.
@@ -187,5 +187,5 @@ info:result { action: 'welcome', lines: string[≤200] (각 ≤200자) }
 - [`transport-protocol.md`](transport-protocol.md) — `PROTOCOL_VERSION`과 와이어 계약 목록
 - [`item-burn-appraise.md`](item-burn-appraise.md) — 정보 action을 별도 기준 문서가 소유하는 선례
 - [`magic.md`](magic.md) — `SPELL_CATALOG`
-- [`mail.md`](mail.md) — 사용자정보 편지 줄 예약
+- [`user-finger.md`](user-finger.md) — #347 `사용자정보`
 - 원본: `legacy/muhan/src/command4.c:118-225`, `misc.c:332-446`, `command1.c:505-545·838-850`, `global.c:203-631`, `mtype.h:45-47`

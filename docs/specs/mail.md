@@ -10,7 +10,7 @@
 
 - 방 게시판(`써`·`글삭제`·`게시판`, `읽어`·`봐`의 게시판 분기) — 3b, [`bulletin-boards.md`](bulletin-boards.md). composer 갈래와 저장소 주입 seam을 이 문서의 계약대로 재사용한다.
 - 패거리 공지(`패거리공지`, 접속 때 패거리 공지) — 토픽 4. 패거리 번호·두목 판정이 필요하다.
-- 사용자정보(`pfinger`)의 편지 줄 — `pfinger` 이식 때 `MailStore`에 "가장 최근 편지 시각" 조회를 더한다.
+- 사용자정보(`pfinger`)의 편지 줄 — `MailStore`가 아니라 `FingerStore`가 `MailRepository.latestSentAt`을 쓴다([`user-finger.md`](user-finger.md)).
 - DM 메모장(`*메모`)·DM 우편 열람(`dm_view`) — DM·빌더 명령 트랙.
 - 접속 중인 받는 사람에게 실시간 알림, 편지 개별 삭제·읽음 표시·답장, 캐릭터 삭제 때 우편함 정리, 편집기 UI(여러 줄 텍스트 영역·미리보기·초안 보존, #62).
 - 원본 우편 데이터 변환 — 저장소에 데이터가 없다(`legacy/muhan/post/`에는 `DM_pad`와 `README`뿐). 새 컬렉션은 빈 상태로 시작한다.
@@ -22,6 +22,7 @@
 | shared | `protocol/mailCommands.ts`·`protocol/mailEvents.ts` | 상한 상수, 원문 문구 표 `MAIL_TEXT`, 줄·받는 사람 스키마, 명령 4종, 이벤트 5종 |
 | shared | `protocol/chatText.ts` | `stripForbiddenChatChars` — 앞뒤 공백을 보존하고 금지 문자만 지운다 |
 | server repo | `repo/mailRepository.ts` | 편지 문서 경계 스키마, `init`·`insertLetter`·`listForRecipient`·`hasLetters`·`countForRecipient`·`deleteAllForRecipient` |
+| server repo | `repo/mailRepository.ts` | `latestSentAt` — 받는 사람 앞 가장 최근 편지의 보낸 시각. 우편 명령이 아니라 사용자정보가 쓴다([`user-finger.md`](user-finger.md)) |
 | server repo | `repo/characterRepository.ts` | `findActiveByName` |
 | server domain | `mail/mailStore.ts` | `MailStore` 계약과 `createMailStore(mails, characters)` — 우편 저장소와 이름 조회를 한 묶음으로 둔다 |
 | server domain | `mail/mailGates.ts` | 순수 동기 게이트(우체국·받는 사람 인자) |

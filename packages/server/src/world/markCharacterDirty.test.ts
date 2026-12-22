@@ -539,6 +539,33 @@ describe('createMarkCharacterDirty', () => {
     })
   })
 
+  describe('lastSeenAtMs 벽시계 스탬프(셋째 인자)', () => {
+    it('호출 시점 벽시계를 스냅샷에만 싣고 라이브 객체는 바꾸지 않는다', () => {
+      const markDirty = vi.fn<RawMarkDirty>()
+      const wallNow = vi.fn(() => 2_000).mockReturnValueOnce(1_000)
+      const mark = createMarkCharacterDirty(markDirty, () => 7, wallNow)
+      const fresh = makeCharacter()
+      const stamped = makeCharacter({ lastSeenAtMs: 5 })
+
+      mark('char-1', fresh)
+      mark('char-1', stamped)
+
+      const snapshots = markDirty.mock.calls.map((call) => call[2] as Character)
+      expect(snapshots.map((s) => s.lastSeenAtMs)).toEqual([1_000, 2_000])
+      expect(snapshots.map((s) => s.lastSeenTick)).toEqual([7, 7])
+      expect('lastSeenAtMs' in fresh).toBe(false)
+      expect(stamped.lastSeenAtMs).toBe(5)
+      expect(characterPatchSchema.safeParse(snapshots[0]).success).toBe(true)
+      expect(characterPatchSchema.safeParse({ lastSeenAtMs: -1 }).success).toBe(false)
+    })
+
+    it('미주입이면 스냅샷에 lastSeenAtMs 키가 없다', () => {
+      const h = harness()
+      h.markCharacterDirty('char-1', makeCharacter())
+      expect('lastSeenAtMs' in h.snapshot()).toBe(false)
+    })
+  })
+
   describe('스키마 드리프트 가드', () => {
     it('characterSchema 키 인벤토리가 스냅샷 복사 목록과 동기화돼 있다', () => {
       // snapshotCharacter는 얕은 spread + stats/spells/realm/buffs/statusEffects/dailyUses 명시 복사다.
@@ -565,6 +592,7 @@ describe('createMarkCharacterDirty', () => {
         'hidden',
         'hpCurrent',
         'hpMaxBonus',
+        'lastSeenAtMs',
         'lastSeenTick',
         'level',
         'mpCurrent',
