@@ -30,7 +30,7 @@ describe('spellFamilyOf', () => {
   })
 
   it('네 표 어디에도 없는 주문은 undefined다', () => {
-    expect(spellFamilyOf(SPELL_NO.STELEP)).toBeUndefined()
+    expect(spellFamilyOf(SPELL_NO.SRECAL)).toBeUndefined()
   })
 
   it('범위 밖 주문번호(-1·56)는 undefined다', () => {
@@ -38,10 +38,10 @@ describe('spellFamilyOf', () => {
     expect(spellFamilyOf(56)).toBeUndefined()
   })
 
-  it('주문 0~55 가운데 48종이 네 계열 중 하나로 분류된다', () => {
+  it('주문 0~55 가운데 50종이 네 계열 중 하나로 분류된다', () => {
     const classified = Array.from({ length: 56 }, (_, n) => spellFamilyOf(n)).filter(
       (f) => f !== undefined,
     )
-    expect(classified).toHaveLength(48)
+    expect(classified).toHaveLength(50)
   })
 })

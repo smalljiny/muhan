@@ -13,6 +13,7 @@ import { NOW, actor, callsOfType, run } from './attack.testutil.js'
 import { castCommand, expectWireValid, knownSpells, nameOf } from '../castFixtures.testutil.js'
 import { castSetupFor, WALL_NOW, type CastHarness, type CastSetupOptions } from './cast.testutil.js'
 import { createCastHandler } from './cast.js'
+import { makeSpellWorld } from './spellWorld.testutil.js'
 
 /**
  * 버프 시전 경로 — `cast.ts`가 게이트 ⑥의 `kind: 'buff'`로 `castBuff.ts`에 넘긴 뒤의 게이트 ⑧·대상 해석·실행·
@@ -112,7 +113,12 @@ function castSetup(
     sendToRoom: base.deps.sendToRoom,
     logger: base.logger,
   })
-  const deps = { ...base.deps, presence, wallClockSec: (): number => WALL_NOW }
+  const deps = {
+    ...base.deps,
+    presence,
+    wallClockSec: (): number => WALL_NOW,
+    spellWorld: makeSpellWorld(),
+  }
   return { h: { ...base, deps, handler: createCastHandler(deps) }, calls }
 }
 

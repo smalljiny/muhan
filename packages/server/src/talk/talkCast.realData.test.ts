@@ -115,9 +115,8 @@ describe('대화 주문 행동 실데이터', () => {
     expect(spellNames.filter((name) => !catalog.has(name))).toEqual([])
   })
 
-  it('실행하는 주문 집합은 31종에서 축지법·저주해소를 뺀 것과 같다', () => {
-    const ported = spellNames.filter((name) => name !== '축지법' && name !== '저주해소')
-    const spellNos = SPELL_CATALOG.filter(({ koreanName }) => ported.includes(koreanName)).map(
+  it('실행하는 주문 집합은 말뭉치의 31종과 같다', () => {
+    const spellNos = SPELL_CATALOG.filter(({ koreanName }) => spellNames.includes(koreanName)).map(
       ({ spellNo }) => spellNo,
     )
     expect(new Set(spellNos)).toEqual(new Set(TALK_CAST_SPELLS))
@@ -130,11 +129,10 @@ describe('대화 주문 행동 실행 결과', () => {
       offensive: 5,
       manaOnly: 4,
       castApology: 7,
-      support: 2,
+      support: 6,
       buff: 26,
       light: 2,
       debuff: 4,
-      nothing: 4,
     })
   })
 
@@ -145,11 +143,10 @@ describe('대화 주문 행동 실행 결과', () => {
       offensive: 4,
       manaOnly: 3,
       castApology: 5,
-      support: 1,
+      support: 3,
       buff: 13,
       light: 1,
       debuff: 2,
-      nothing: 2,
     })
   })
 
@@ -157,10 +154,9 @@ describe('대화 주문 행동 실행 결과', () => {
     { category: 'offensive', spells: ['지동술', '권풍술', '뇌전', '화풍술'] },
     { category: 'manaOnly', spells: ['동설주', '파천풍', '태양안'] },
     { category: 'castApology', spells: ['회복', '치료', '개안술', '실명'] },
-    { category: 'support', spells: ['해독', '원기회복'] },
+    { category: 'support', spells: ['해독', '원기회복', '축지법', '저주해소'] },
     { category: 'light', spells: ['발광'] },
     { category: 'debuff', spells: ['혼동', '공포'] },
-    { category: 'nothing', spells: ['축지법', '저주해소'] },
   ])('$category 분류의 주문은 $spells다', ({ category, spells }) => {
     const hits = results.filter((result) => result.category === category)
     expect(new Set(hits.map(({ spell }) => spell))).toEqual(new Set(spells))

@@ -28,6 +28,7 @@ import { createUseHandler } from './itemUse.js'
 import { createDrinkHandler } from './itemUseDrink.js'
 import { createReadHandler } from './itemUseRead.js'
 import { createZapHandler } from './itemUseZap.js'
+import { makeSpellWorld } from './spellWorld.testutil.js'
 import { createWearHandler } from './wear.js'
 import { createWieldHandler } from './wield.js'
 
@@ -147,6 +148,7 @@ export function setupItemUse(options: ItemUseSetupOptions = {}): ItemUseHarness 
   const itemDeps: ItemUseDeps = {
     ...h.deps,
     wallClockSec: () => WALL_NOW,
+    spellWorld: { ...makeSpellWorld([...rooms.values()]), relocate, markObjectDirty },
     markObjectDirty,
     markObjectDeleted,
     relocate,

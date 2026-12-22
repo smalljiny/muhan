@@ -24,7 +24,7 @@ vi.mock('../../character/flags.js', async (importOriginal) => {
 const TALK_SPELL_NAMES = SPELL_CATALOG.filter(({ spellNo }) => TALK_CAST_SPELLS.has(spellNo)).map(
   ({ koreanName }) => koreanName,
 )
-const INERT_NAMES = ['축지법', '저주해소', '없는주문']
+const INERT_NAMES = ['귀환', '없는주문']
 
 const scenarioArb = fc.record({
   spellName: fc.oneof(
@@ -106,6 +106,13 @@ function expectReflected(
   }
 }
 
+/** 저항하지 않은 축지법인가 — 이동을 응답 뒤로 미루는 유일한 지원 주문이다(D14). */
+function isTeleported(actor: TalkActorAction | undefined): boolean {
+  if (actor?.kind !== 'cast' || actor.result.kind !== 'support') return false
+  const { effect } = actor.result
+  return effect.kind === 'teleport' && !effect.resisted
+}
+
 describe('executeTalkCast — property', () => {
   it('도력이 그대로이고 면제·거부·미실행이 아닐 때만 사과한다', () => {
     fc.assert(
@@ -146,12 +153,14 @@ describe('executeTalkCast — property', () => {
     )
   })
 
-  it('사망 seam은 afterResponse 전에 부르지 않는다', () => {
+  it('사망 seam은 afterResponse 전에 부르지 않고, afterResponse는 HP < 1이거나 저항하지 않은 축지법일 때만 있다', () => {
     fc.assert(
       fc.property(scenarioArb, (scenario) => {
         const { h, outcome } = run(scenario)
         expect(h.firePlayerDeath).not.toHaveBeenCalled()
-        expect(outcome.afterResponse !== undefined).toBe(h.stateOf().hpCurrent < 1)
+        expect(outcome.afterResponse !== undefined).toBe(
+          h.stateOf().hpCurrent < 1 || isTeleported(outcome.actor),
+        )
       }),
     )
   })

@@ -64,6 +64,7 @@
 // - heal·restore: `체력이 <amount>만큼 회복되었습니다.` restore가 manaRestored면 뒤에 `도력이 모두 회복되었습니다.`
 // - fullHeal: `체력이 모두 회복되었습니다.`
 // - cure: poison `독이 해독되었습니다.` / disease `병이 치료되었습니다.` / blind `눈이 다시 보입니다.`
+// - teleport·uncurse: 원문 대상 문구의 효과 부분. 축지법 저항이면 앞부분 없이 teleportMessages.ts의 저항 문구만 쓴다.
 // magic:received(타인이 나에게 건 지원 주문)는 `<actor>이(가) 당신에게 <spell> 주문을 걸었습니다. <E>`로 쓴다.
 // actor가 null(시전자가 투명, #229 D20)이면 주어를 `누군가가`로 쓴다.
 // magic:observed(같은 방 다른 플레이어의 시전 관찰)는 target.kind로 가른다.
@@ -189,6 +190,7 @@ import { describeTeachEvent } from './describeTeachEvent'
 import { formatNameList } from './groupAdjacentNames'
 import { describeItemDeliveryCast, describeItemUseEvent } from './itemUseMessages'
 import { obscuredRoomLines } from './obscuredRoomText'
+import { teleportResistedCastText, teleportResistedReceivedText } from './teleportMessages'
 
 type CombatRoundEvent = Extract<ServerEvent, { type: 'combat:round' }>
 type CombatAttackedEvent = Extract<ServerEvent, { type: 'combat:attacked' }>
@@ -524,6 +526,12 @@ function describeMagicCast(event: MagicCastEvent): string | null {
     case 'mage-only':
       return '도술사만이 쓸 수 있는 마법입니다.'
     case 'restored':
+      if (
+        event.effect.kind === 'teleport' &&
+        event.effect.resisted &&
+        event.target.kind === 'player'
+      )
+        return teleportResistedCastText(event.target.name)
       return joinSentences([
         `당신은 ${event.spellName} 주문을 ${describeSupportTarget(event.target)} 걸었습니다.`,
         describeSupportEffect(event.effect),
@@ -666,6 +674,8 @@ function describeDebuffObserved(event: DebuffObservedEvent): string {
 }
 
 function describeMagicReceived(event: MagicReceivedEvent): string {
+  if (event.effect.kind === 'teleport' && event.effect.resisted)
+    return teleportResistedReceivedText(actorSubject(event.actor))
   return joinSentences([
     `${actorSubject(event.actor)} 당신에게 ${event.spellName} 주문을 걸었습니다.`,
     describeSupportEffect(event.effect),
@@ -704,6 +714,10 @@ export function describeSupportEffect(effect: SupportEffect): string {
       ])
     case 'cure':
       return CURE_TEXT[effect.status]
+    case 'teleport':
+      return '몸이 안개에 휩싸이며 어디론가로 이동됩니다.' // magic4.c:354
+    case 'uncurse':
+      return '몸에서 저주가 물러가는 것이 느껴집니다.' // magic6.c:290
   }
 }
 

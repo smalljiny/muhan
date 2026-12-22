@@ -182,7 +182,7 @@ describe('executeTalkCast — 디버프', () => {
 })
 
 describe('executeTalkCast — 실행하지 않는 주문', () => {
-  it.each(['축지법', '저주해소'])('미이식 %s는 행동도 사과도 없다 // D5', (spell) => {
+  it.each(['귀환'])('미이식 %s은 행동도 사과도 없다 // D5', (spell) => {
     const h = setupTalkCast({ creature: monster([spell]) })
     expect(h.cast(spell)).toEqual(NO_OUTPUT)
     expect(h.creature.mpcur).toBe(100)

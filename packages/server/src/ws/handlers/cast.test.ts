@@ -476,7 +476,7 @@ describe('createCastHandler — 은신 해제', () => {
   it('⑥ 미지원 주문 거부는 ⑤ 통과 뒤라 은신을 푼다', () => {
     const h = castSetup({ character: hiddenCaster() })
 
-    const events = run(h.handler, castCommand(nameOf(SPELL_NO.STELEP)))
+    const events = run(h.handler, castCommand(nameOf(SPELL_NO.SRECAL)))
 
     expect(events).toEqual([expect.objectContaining({ message: '아직 쓸 수 없는 주문입니다.' })])
     expectReleased(h)

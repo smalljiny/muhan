@@ -36,6 +36,8 @@ E4-1a 런타임 뼈대(1Hz `WorldClock`·타이머 주입 확장 지점(seam)·g
 | `judgePrepare`·`prepareInterval`·`clearsPrepareOnArrival` | `packages/server/src/world/trapPrepare.ts` | 경계 판정(이미 경계 → 대기)·대기 간격·도착 해제 함정 번호 규칙(순수) |
 | `clearPrepareOnArrival`·`setTrapPrepare` | `packages/server/src/character/trapPrepare.ts` | 캐릭터 문서 `trapPrepare`의 불변 갱신 |
 | `createRecallHandler`·`createPrepareHandler`·`createPushHandler` | `packages/server/src/ws/handlers/recall.ts`·`prepare.ts`·`push.ts` | `world:recall`·`world:prepare`·`world:push` 핸들러(조립은 `ws/movementCommandDeps.ts`) |
+| `teleportCandidates`·`pickTeleportRoom`·`isTeleportResisted` | `packages/server/src/world/teleport.ts` | 축지법의 목적지 후보·추첨·저항 판정(순수) |
+| `relocateByTeleport` | `packages/server/src/ws/relocateByTeleport.ts` | 축지법 재배치 → 위치 저장 → 도착 방 화면 |
 | `notifyRecallObserved`·`notifyPrepareObserved` | `packages/server/src/ws/handlers/movementObservers.ts` | 귀환·경계 관찰자 통지(PDMINV·투명 판정) |
 
 ### 그래프 타입 (`shared/worldGraph.ts`)
@@ -282,6 +284,20 @@ gate 1(출구 존재)과 `XNOSEE` 이름 탐색 제외는 `tryMove`가 담당한
 - **도망 통과** — `ws/handlers/flee.ts` `persistChange`가 `currentRoom`을 반영한 같은 문서에 적용한다. 되돌아옴(`bounced`)은 부르지 않는다.
 
 귀환·초인의 돌·사망 부활 재배치는 원본처럼 끄지 않는다. 함정 발동 굴림은 없다(§제약사항). PPREPA는 `composeCharacterFlags`에 합성하지 않는다 — 읽는 소비자가 없다.
+
+### 공간이동 목적지 (`world/teleport.ts`·`ws/relocateByTeleport.ts`)
+
+축지법(`magic4.c:262-386`)이 고르는 방이다. 시전 순서와 통지는 [`magic.md`](magic.md) §저주해소·축지법이 갖는다. 다음을 모두 만족하는 방에서 균등하게 한 번 뽑는다(`:306-317`).
+
+- 번호가 1~8999이고 월드에 있다.
+- `RNOTEL`(12, `world/roomFlags.ts`)이 없다.
+- `lolevel` ≤ 시전자 레벨이고, `hilevel`이 0이거나 시전자 레벨 ≤ `hilevel`이다.
+
+다른 사람을 옮길 때도 레벨은 **시전자** 것이고, 몬스터가 대화로 걸면 몬스터 레벨이다. 출발 방의 플래그, 정원, 대련장, 출구 유무는 보지 않으며 출발 방이 다시 뽑힐 수 있다. 패거리·기혼 전용 방은 기준 데이터에서 모두 `RNOTEL`이라 후보에 없다. 후보가 없으면 상태를 바꾸기 전에 `error{internal}`이다.
+
+**저항** — 다른 사람을 옮길 때 대상이 보마진(PRMAGI)이고, 시전자 레벨이 128 미만이며, `(⌊(시전자 레벨+3)/4⌋ − ⌊(대상 레벨+3)/4⌋) × 10 < 50`이면 옮기지 못한다(`:341`).
+
+재배치는 귀환과 같은 `relocateOccupant`의 출구 없는 문맥이다. 이동 게이트를 타지 않고, 라이브 엔트리를 다시 읽어 `currentRoom`만 바꾼 새 문서를 저장 표시한다. 경계(`trapPrepare`)는 끄지 않는다.
 
 ### 가·들어가 (`world:go`)
 

@@ -12,7 +12,7 @@ import { spellFail } from './spellFail.js'
 import type { SupportSpell } from './supportSpells.js'
 
 /**
- * castSupport — 플레이어 지원 주문(회복·치유 8종)의 순수 실행(스펙 §3.2).
+ * castSupport — 플레이어 지원 주문(회복·치유 8종과 저주해소·축지법)의 순수 실행(스펙 §3.2).
  *
  * 순서는 오라클 주문 함수와 같다.
  *   1. `caster.mpCurrent -= manaCost` — 실행에 들어서면 spell_fail 실패여도 차감한다(D8). 도력반은 0이다.
@@ -22,7 +22,9 @@ import type { SupportSpell } from './supportSpells.js'
  *      아이템 경로는 물약 면제·`itemFailClasses`를 따른다(D10, `rollsFail`).
  *      INVINCIBLE·class 0 등 chance 테이블 밖 클래스는 spellFail이 굴림 없이 성공으로 판정한다.
  *   3. 효과를 굴린다. 회복 계열은 instantEffects의 report 디스패치를 그대로 거친다. 해제 계열은 굴림 없이
- *      표의 status를 돌려준다. 대상 반영(hp·mp·statusEffects write)은 소비처(applySupportEffect)가 맡는다.
+ *      표의 status를 돌려준다. 저주해소와 축지법도 굴림 없이 `uncurse`·`teleport`를 돌려준다. 축지법의 저항과
+ *      목적지는 실행기가 판정하므로 여기서는 늘 `resisted: false`다.
+ *      대상 반영(hp·mp·statusEffects write)은 소비처(applySupportEffect)가 맡는다.
  *
  * selfCast는 원기회복의 INVINCIBLE 보너스 적용 여부를 가른다(D12). 요청에 항상 명시해 넘긴다 — 미지정은
  * 몬스터 자기치유 호환을 위해 true로 읽히므로, 타인 시전이 실수로 보너스를 받지 않게 한다.
@@ -91,6 +93,12 @@ export function castSupport(
 
   if (spell.effect.kind === 'cure') {
     return { kind: 'restored', effect: { kind: 'cure', status: spell.effect.status } }
+  }
+  if (spell.effect.kind === 'uncurse') {
+    return { kind: 'restored', effect: { kind: 'uncurse' } }
+  }
+  if (spell.effect.kind === 'teleport') {
+    return { kind: 'restored', effect: { kind: 'teleport', resisted: false } }
   }
 
   // 회복 계열 — report 디스패치로 굴린다. 표와 디스패치가 어긋나면 프로그래밍 오류로 던진다.

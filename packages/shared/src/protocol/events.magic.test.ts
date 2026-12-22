@@ -199,6 +199,38 @@ describe('serverEventSchema (주문 시전 이벤트)', () => {
         }
         expect(serverEventSchema.safeParse({ ...full, spellName: '' }).success).toBe(false)
       })
+
+      const PLAYER = { kind: 'player', name: '테스토스' }
+
+      it.each([
+        ['uncurse × self', { kind: 'uncurse' }, { kind: 'self' }],
+        ['uncurse × player', { kind: 'uncurse' }, PLAYER],
+        ['teleport 성공 × self', { kind: 'teleport', resisted: false }, { kind: 'self' }],
+        ['teleport 성공 × player', { kind: 'teleport', resisted: false }, PLAYER],
+        ['teleport 저항 × player', { kind: 'teleport', resisted: true }, PLAYER],
+      ])('%s를 그대로 싣고 통과한다', (_label, effect, target) => {
+        const payload = restored(effect, target)
+        expect(serverEventSchema.parse(payload)).toEqual(payload)
+      })
+
+      // 허용하지 않는 조합은 issue 경로까지 확인한다 — 미지 kind 거부와 구분한다.
+      it.each([
+        ['uncurse × room', { kind: 'uncurse' }, { kind: 'room' }],
+        ['teleport 성공 × room', { kind: 'teleport', resisted: false }, { kind: 'room' }],
+        ['teleport 저항 × room', { kind: 'teleport', resisted: true }, { kind: 'room' }],
+        ['teleport 저항 × self', { kind: 'teleport', resisted: true }, { kind: 'self' }],
+      ])('%s 조합을 거부한다', (_label, effect, target) => {
+        const result = serverEventSchema.safeParse(restored(effect, target))
+        expect(result.error?.issues.map((issue) => issue.path)).toEqual([['target']])
+      })
+
+      it.each([
+        ['resisted 누락', { kind: 'teleport' }, 'invalid_type'],
+        ['uncurse에 남는 필드', { kind: 'uncurse', resisted: false }, 'unrecognized_keys'],
+      ])('%s — 거부한다', (_label, effect, code) => {
+        const result = serverEventSchema.safeParse(restored(effect, PLAYER))
+        expect(result.error?.issues.map((issue) => issue.code)).toEqual([code])
+      })
     })
   })
 
@@ -216,6 +248,9 @@ describe('serverEventSchema (주문 시전 이벤트)', () => {
       ['fullHeal', { kind: 'fullHeal' }],
       ['restore', { kind: 'restore', amount: 9, manaRestored: false }],
       ['cure', { kind: 'cure', status: 'blind' }],
+      ['uncurse', { kind: 'uncurse' }],
+      ['teleport 성공', { kind: 'teleport', resisted: false }],
+      ['teleport 저항', { kind: 'teleport', resisted: true }],
     ])('effect %s를 그대로 싣고 통과한다', (_label, effect) => {
       const payload = { ...validReceived, effect }
       expect(serverEventSchema.parse(payload)).toEqual(payload)
@@ -256,6 +291,22 @@ describe('serverEventSchema (주문 시전 이벤트)', () => {
         serverEventSchema.safeParse({ ...validReceived, effect: { kind: 'cure', status: 'x' } })
           .success,
       ).toBe(false)
+    })
+  })
+
+  describe('talk:replied 지원 주문 결과', () => {
+    it.each([
+      ['uncurse', { kind: 'uncurse' }],
+      ['teleport 성공', { kind: 'teleport', resisted: false }],
+      ['teleport 저항', { kind: 'teleport', resisted: true }],
+    ])('effect %s를 그대로 싣고 통과한다', (_label, effect) => {
+      const payload = {
+        type: 'talk:replied',
+        creatureName: '포졸',
+        reply: { kind: 'said', text: '안녕' },
+        action: { kind: 'cast', spellName: '축지법', result: { kind: 'support', effect } },
+      }
+      expect(serverEventSchema.parse(payload)).toEqual(payload)
     })
   })
 
@@ -430,9 +481,9 @@ describe('serverEventSchema (주문 시전 이벤트)', () => {
   })
 
   describe('SupportEffect·SupportTarget (지원 주문 공용 타입)', () => {
-    it('효과는 kind 판별 유니언 4종, 대상은 self·player·room 3종이다', () => {
+    it('효과는 kind 판별 유니언 6종, 대상은 self·player·room 3종이다', () => {
       expectTypeOf<SupportEffect['kind']>().toEqualTypeOf<
-        'heal' | 'fullHeal' | 'restore' | 'cure'
+        'heal' | 'fullHeal' | 'restore' | 'cure' | 'uncurse' | 'teleport'
       >()
       expectTypeOf<Extract<SupportEffect, { kind: 'cure' }>['status']>().toEqualTypeOf<
         'poison' | 'disease' | 'blind'

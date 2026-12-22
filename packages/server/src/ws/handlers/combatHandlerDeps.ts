@@ -2,6 +2,8 @@ import type { RoomNode, ServerEvent } from 'shared'
 import type { RoomViewSources } from '../../world/roomView.js'
 import type { LiveCharacterRegistry } from '../../world/liveCharacterRegistry.js'
 import type { MarkCharacterDirty } from '../../world/markCharacterDirty.js'
+import type { RelocateDeps } from '../../world/tryMove.js'
+import type { MarkObjectDirty } from '../../save/markObjectDirty.js'
 import type { EntryLogger } from '../../world/liveCharacterEntry.js'
 import type {
   RoomCreatureByIdResolver,
@@ -92,8 +94,18 @@ export interface AttackHandlerDeps extends DeathSeams, RoomViewSources {
   readonly pvp: PvpAttackDeps
 }
 
+/** 주문이 월드를 바꿀 때 쓰는 묶음(축지법·저주해소) — wiring이 가진 기존 인스턴스의 참조만 싣는다(#3). */
+export interface SpellWorldDeps {
+  /** 방 재배치 방송·훅 — 이동 묶음의 `tryMoveDeps`와 같은 참조다. */
+  readonly relocate: RelocateDeps
+  /** 월드 그래프의 방 전부 — 부를 때마다 새로 순회한다. */
+  readonly rooms: () => Iterable<RoomNode>
+  /** 바뀐 물건 문서 저장 표시 — 아이템 명령 묶음의 `markObjectDirty`와 같은 참조다. */
+  readonly markObjectDirty: MarkObjectDirty
+}
+
 /**
- * cast 핸들러 의존성 seam — attack 핸들러와 **같은 seam 집합**에 벽시계 하나를 더한다(스펙 §3.3 조립:
+ * cast 핸들러 의존성 seam — attack 핸들러와 **같은 seam 집합**에 벽시계와 주문 월드 묶음을 더한다(스펙 §3.3 조립:
  * `castWiring`이 `attackDeps`의 사망 seam·원장·오프너 수집기·전투 레지스트리·방 송신기·리졸버를 그대로
  * 재사용한다). 공통 부분을 교차 타입으로 두어 두 핸들러의 seam 계약이 갈라지지 않게 한다. 각 seam의
  * 불변식(같은 인스턴스 공유·던지지 않는 송신기 등)은 `AttackHandlerDeps` JSDoc이 단일 출처다.
@@ -104,4 +116,6 @@ export type CastHandlerDeps = AttackHandlerDeps & {
    * `now`를 쓴다. 두 시계를 섞지 않는다(D8).
    */
   readonly wallClockSec: () => number
+  /** 주문의 이동·방 목록·물건 저장 표시 묶음. */
+  readonly spellWorld: SpellWorldDeps
 }

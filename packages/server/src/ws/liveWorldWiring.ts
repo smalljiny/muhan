@@ -486,6 +486,12 @@ export function createLiveWorldWiring(
     ledgers,
     openerAwards: openerAwardCollector,
     sendToCharacter,
+    // 주문의 이동·물건 저장 표시 — 이동 묶음·아이템 묶음과 같은 참조다(#3).
+    spellWorld: {
+      relocate: tryMoveDeps,
+      rooms: () => bundle.worldGraph.values(),
+      markObjectDirty: itemDeps.markObjectDirty,
+    },
   })
 
   // 소지품 조회 의존 — 읽기 전용이라 레지스트리 조회와 실명 판정 시계만 싣는다.

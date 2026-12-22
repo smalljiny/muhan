@@ -148,7 +148,7 @@ fan-out 대상 결정은 `createRoomChannelAdapter`(발화자 현재 방의 occu
 
 **dirty-before-release가 순서 계약이다.** release가 엔트리를 제거하면 `currentRoom`을 더 이상 읽을 수 없다. `release` 내부의 `occupants.delete` → `onRoomLeft` 순서도 계약이며(leave-hook은 빈 방을 전제로 비활성화한다) `tryMove`의 순서를 미러한다.
 
-이 `markDirty`는 이동 핸들러의 write-through와 중복이 아니다. **한 번도 이동하지 않고 종료한 경로에서는 유일한 영속 경로**이며, 특히 hydrate가 orphan `currentRoom`을 폴백으로 교정한 경우 그 교정은 이 지점에서만 영속된다. 향후 비-이동 `currentRoom` 변이(recall·teleport·respawn)가 자기-markDirty를 빠뜨려도 여기서 최종 값이 잡힌다.
+이 `markDirty`는 이동 핸들러의 write-through와 중복이 아니다. **한 번도 이동하지 않고 종료한 경로에서는 유일한 영속 경로**이며, 특히 hydrate가 orphan `currentRoom`을 폴백으로 교정한 경우 그 교정은 이 지점에서만 영속된다. 비-이동 `currentRoom` 변이(귀환·축지법·부활)는 스스로 markDirty하며, 앞으로 생길 변이가 자기-markDirty를 빠뜨려도 여기서 최종 값이 잡힌다.
 
 종료 사유(`evictedByNewLogin`·`graceExpired`·`idleTimeout`·`shutdown`)는 읽지 않는다 — 네 경우 모두 "위치를 저장하고 점유를 푼다"는 동일 후처리를 요구한다. 미등록 characterId는 no-op으로 흡수해 중복 종료 통지를 안전하게 흘린다.
 

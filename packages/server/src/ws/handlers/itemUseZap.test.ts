@@ -103,14 +103,14 @@ describe('item:zap — 게이트 순서(부수효과 없는 거부)', () => {
 
   it('5단계: 충전이 1 미만이면 "모두 써버렸습니다."(:721) — 미이식 주문보다 먼저다', () => {
     const h = setupItemUse({
-      inventory: [makeWand({ shotscur: 0, magicpower: SPELL_NO.STELEP + 1 })],
+      inventory: [makeWand({ shotscur: 0, magicpower: SPELL_NO.SRECAL + 1 })],
     })
 
     expectZapRejected(h, run(h), '모두 써버렸습니다.')
   })
 
   it('8단계: 미이식 주문 막대는 성향 위반이어도 튕기지 않고 거부한다(D5)', () => {
-    const wand = makeWand({ magicpower: SPELL_NO.STELEP + 1, flags: F_SET(NO_FLAGS, OGOODO) })
+    const wand = makeWand({ magicpower: SPELL_NO.SRECAL + 1, flags: F_SET(NO_FLAGS, OGOODO) })
     const h = setupItemUse({ inventory: [wand], character: { alignment: -200, ...hidden } })
 
     expectZapRejected(h, run(h), SPELL_NOT_WIRED_MESSAGE)

@@ -136,9 +136,7 @@ export function clearSilence(character: Character): Character {
 }
 
 /**
- * fear 필드를 해제한 새 Character를 반환한다(clearBlind 대칭, 입력 불변).
- *
- * 시전 경로 미연결 — 플레이어 대상 디버프 해제도 본 토픽 범위 밖이다.
+ * fear 필드를 해제한 새 Character를 반환한다(clearBlind 대칭, 입력 불변). 저주해소가 쓴다(magic6.c:262).
  */
 export function clearFear(character: Character): Character {
   if (character.statusEffects === undefined) return character

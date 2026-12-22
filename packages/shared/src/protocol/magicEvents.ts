@@ -58,6 +58,8 @@ const deliveryField = { delivery: itemDeliverySchema.optional() }
  * - fullHeal: 완치. HP를 최대로 채운다.
  * - restore: 도력반. amount는 HP 회복 굴림값, manaRestored는 도력이 모두 찼는지다(오라클의 "아무 반응 없음" 분기는 false).
  * - cure: 해독·치료·개안술. status는 해제한 상태 이상이다.
+ * - uncurse: 저주해소. 착용 장비의 저주를 푼다.
+ * - teleport: 축지법. resisted는 대상이 저항해 옮기지 못했는지다.
  */
 export const supportEffectSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('heal'), amount: z.int().min(0) }),
@@ -68,6 +70,8 @@ export const supportEffectSchema = z.discriminatedUnion('kind', [
     manaRestored: z.boolean(),
   }),
   z.strictObject({ kind: z.literal('cure'), status: z.enum(['poison', 'disease', 'blind']) }),
+  z.strictObject({ kind: z.literal('uncurse') }),
+  z.strictObject({ kind: z.literal('teleport'), resisted: z.boolean() }),
 ])
 
 /**
@@ -98,6 +102,22 @@ const supportTargetSchema = z.discriminatedUnion('kind', [
   playerTargetSchema,
   z.strictObject({ kind: z.literal('room') }),
 ])
+
+/** 저주해소·축지법은 방 전체 대상이 없고, 축지법 저항은 다른 플레이어를 대상으로 할 때만 있다. */
+function isSupportEffectTargetAllowed(event: {
+  readonly effect: z.infer<typeof supportEffectSchema>
+  readonly target: { readonly kind: 'self' | 'player' | 'room' }
+}): boolean {
+  const { effect, target } = event
+  if (effect.kind === 'teleport' && effect.resisted) return target.kind === 'player'
+  if (effect.kind === 'teleport' || effect.kind === 'uncurse') return target.kind !== 'room'
+  return true
+}
+
+const SUPPORT_EFFECT_TARGET = {
+  path: ['target'],
+  message: 'uncurse·teleport는 room 대상을, teleport 저항은 player가 아닌 대상을 허용하지 않는다',
+}
 
 /**
  * 버프 효과 종류(#229) — magic:cast buffed·magic:buffReceived·magic:buffObserved가 같이 쓴다. 클라이언트는 이 값으로
@@ -186,7 +206,8 @@ export const magicCastEventSchema = z.discriminatedUnion('outcome', [
       ...deliveryField,
       notice: wireSupportNoticeSchema.optional(),
     })
-    .refine(hasNoticeOnlyWithDelivery, NOTICE_NEEDS_DELIVERY),
+    .refine(hasNoticeOnlyWithDelivery, NOTICE_NEEDS_DELIVERY)
+    .refine(isSupportEffectTargetAllowed, SUPPORT_EFFECT_TARGET),
   // - debuffed: 디버프 주문이 몬스터 대상에 걸렸거나(resisted:false) 대상이 반탄했다(resisted:true).
   //   반탄은 공포(MPERMT 면역)·이혼대법(레벨·MNOCHA)에만 있어 그 밖 effect의 resisted:true는 거부한다.
   //   백치술 손실량은 싣지 않는다 — 오라클은 손실량을 대상에게만 출력한다(magic7.c:508-517).

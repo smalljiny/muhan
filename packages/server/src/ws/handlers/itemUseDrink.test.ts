@@ -104,7 +104,7 @@ describe('item:drink — 게이트 순서(부수효과 없는 거부)', () => {
 
   it('8단계: 미이식 주문 물약은 소비·은신 해제·튕김 없이 거부한다(D5) — 성향 위반이어도 튕기지 않는다', () => {
     const potion = makePotion({
-      magicpower: SPELL_NO.STELEP + 1,
+      magicpower: SPELL_NO.SRECAL + 1,
       flags: F_SET(NO_FLAGS, OGOODO),
     })
     const h = setupItemUse({ inventory: [potion], character: { alignment: -200, ...hidden } })

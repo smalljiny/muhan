@@ -19,7 +19,7 @@ import { canCreatureSee } from './talkActions.js'
  * 옮긴다(docs/specs/monster-talk.md §주문 행동). 상태를 바꾸지 않는다 — MP 차감·효과·전송은 실행기 몫이다.
  */
 
-/** 대화 주문 행동으로 실행하는 29종 — 실데이터 31종에서 미이식 축지법·저주해소를 뺀다(D2·D5). */
+/** 대화 주문 행동으로 실행하는 31종 — 실데이터의 주문 전부다(D2). */
 export const TALK_CAST_SPELLS: ReadonlySet<number> = new Set([
   // 공격 7종
   SPELL_NO.SRUMBL,
@@ -29,12 +29,14 @@ export const TALK_CAST_SPELLS: ReadonlySet<number> = new Set([
   SPELL_NO.SICEBL,
   SPELL_NO.STHUND,
   SPELL_NO.SFLFIL,
-  // 지원 5종
+  // 지원 7종
   SPELL_NO.SVIGOR,
   SPELL_NO.SMENDW,
   SPELL_NO.SCUREP,
   SPELL_NO.SRMDIS,
   SPELL_NO.SRMBLD,
+  SPELL_NO.STELEP,
+  SPELL_NO.SREMOV,
   // 디버프 3종
   SPELL_NO.SBEFUD,
   SPELL_NO.SBLIND,

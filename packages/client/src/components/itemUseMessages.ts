@@ -83,6 +83,10 @@ function supportItemText(spellName: string, effect: SupportEffect): string | und
       return effect.manaRestored
         ? '온몸에 진동이 일어나면서 도력이 충만합니다.'
         : '도력 회복에 실패했습니다!!'
+    case 'uncurse':
+      return oracle('물건안에 담겨있던 성스러운 기운이 당신의', '저주를 풀어줍니다.') // magic6.c:257
+    case 'teleport':
+      return undefined
   }
 }
 

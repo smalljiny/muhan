@@ -36,6 +36,7 @@ export type TalkHandlerDeps = Pick<
   | 'pvp'
   | 'resolveSightTraits'
   | 'currentHour'
+  | 'spellWorld'
 > &
   TalkItemDeps & {
     /** 주기 아이템 생성의 출처 — 부팅 때 한 번 로드한 인스턴스. */
@@ -74,6 +75,7 @@ export function assembleTalkDeps(
     pvp: castDeps.pvp,
     resolveSightTraits: castDeps.resolveSightTraits,
     currentHour: castDeps.currentHour,
+    spellWorld: castDeps.spellWorld,
     markObjectDirty: itemDeps.markObjectDirty,
     markCharacterDirtyRelocating: itemDeps.markCharacterDirtyRelocating,
     newObjectId: itemDeps.newObjectId,

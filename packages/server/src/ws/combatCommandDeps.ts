@@ -1,7 +1,11 @@
 import { defaultCombatRng } from '../combat/dice.js'
 import { resolveRoomCreature, resolveRoomCreatureById } from '../world/roomTargetResolvers.js'
 import type { RoomViewSources } from '../world/roomView.js'
-import type { AttackHandlerDeps, CastHandlerDeps } from './handlers/combatHandlerDeps.js'
+import type {
+  AttackHandlerDeps,
+  CastHandlerDeps,
+  SpellWorldDeps,
+} from './handlers/combatHandlerDeps.js'
 import type { FleeHandlerDeps } from './handlers/flee.js'
 import type { MoveBaseDeps } from './handlers/move.js'
 import { createHideWiring, type HideWiring, type HideWiringParts } from './hideWiring.js'
@@ -25,6 +29,7 @@ interface CombatParts extends Pick<
   readonly deathSeams: DeathSeams
   readonly moveDeps: MoveBaseDeps
   readonly hide: HideWiring
+  readonly spellWorld: SpellWorldDeps
 }
 
 /** 전투 명령 의존성 — 시전은 공격에서, 도망은 이동과 공격에서 파생한다. */
@@ -79,7 +84,7 @@ export function assembleCombatCommands(shared: SharedParts, parts: CombatParts):
   }
   // PvP 사망 통지 의존 — 위 공격 의존과 기본 이동 묶음의 참조만 싣는다(pvp-gate-opening §3.7, D14).
   const attackDeps: AttackHandlerDeps = { ...base, pvp: createPvpAttackDeps(base, moveDeps) }
-  const castDeps = createCastDeps(attackDeps)
+  const castDeps = createCastDeps(attackDeps, parts.spellWorld)
   const fleeDeps = createFleeDeps(moveDeps, attackDeps)
   return { attackDeps, castDeps, fleeDeps }
 }

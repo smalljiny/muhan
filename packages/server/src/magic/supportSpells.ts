@@ -5,7 +5,7 @@ import type { GateFailure } from './gate.js'
 import { allItems, type ItemNoticeTable } from './itemNotice.js'
 
 /**
- * supportSpells — 플레이어가 시전하는 회복·치유 8종의 시전 규칙 표(스펙 §3.2).
+ * supportSpells — 플레이어가 시전하는 회복·치유 8종과 저주해소·축지법의 시전 규칙 표(스펙 §3.2).
  *
  * 오라클은 주문 함수마다 게이트 순서·클래스 조건·spell_fail 적용 범위·거부 문구가 다르다(D7·D9).
  * 이 표는 그 차이를 데이터로 고정하고, 게이트 판정·대상 해석·실행 계층이 이 표만 읽게 한다.
@@ -13,7 +13,8 @@ import { allItems, type ItemNoticeTable } from './itemNotice.js'
  *
  * 오라클 위치: vigor magic2.c:22-166, curepoison magic2.c:176-275, mend magic2.c:463-607,
  * restore magic3.c:548-661, heal magic5.c:252-353, rm_disease magic7.c:532-625,
- * room_vigor magic8.c:15-74, rm_blind magic8.c:80-172.
+ * room_vigor magic8.c:15-74, rm_blind magic8.c:80-172, remove_curse magic6.c:216-308,
+ * teleport magic4.c:262-386.
  */
 
 /** 시전 게이트 단계 — 마나·클래스·습득(S_ISSET). 공용 게이트 실패 사유와 같은 집합이다. */
@@ -33,6 +34,8 @@ type SupportEffectKind =
   | { readonly kind: 'fullHeal' }
   | { readonly kind: 'restore' }
   | { readonly kind: 'cure'; readonly status: CureStatus }
+  | { readonly kind: 'uncurse' }
+  | { readonly kind: 'teleport' }
 
 /** 주문별 거부 문구. `gateOrder`에 있는 단계의 문구는 반드시 채운다. */
 interface SupportSpellMessages {
@@ -140,7 +143,8 @@ const HEAL_NOTICE: SupportItemNotice = {
   other: ALL_CAST,
 }
 /**
- * 치료·개안술 — 자기 대상은 CAST·SCROLL·WAND 시전 문구, POTION 아이템 문구(magic7.c:571-580, magic8.c:118-127).
+ * 치료·개안술·저주해소 — 자기 대상은 CAST·SCROLL·WAND 시전 문구, POTION 아이템 문구(magic7.c:571-580, magic8.c:118-127,
+ * magic6.c:250-257).
  * 원본 물약 갈래 조건 `how == POTION & F_ISSET(...)`은 비트 AND라(magic7.c:577, magic8.c:124) `1 & 0x02`·`1 & 0x04`가
  * 항상 0이다 — 상태와 무관하게 기본(else) 문구만 나오므로 `byPoison` 같은 상태 갈래를 두지 않는다.
  */
@@ -315,6 +319,41 @@ const ROWS: readonly SupportSpell[] = [
       class: '당신은 그 주술을 사용할 능력이 없습니다.',
       noTarget: '그런 사람은 존재하지 않습니다.',
       selfForbidden: '자신에게 외울수 없습니다.',
+    },
+  },
+  // 저주해소 — magic6.c:228-236 게이트(클래스 검사 없음), :237-241 spell_fail(경로 무관), :280 대상 없음.
+  {
+    spellNo: SPELL_NO.SREMOV,
+    manaCost: 18,
+    gateOrder: ['mana', 'knowledge'],
+    failClasses: 'all',
+    potionFailExempt: false,
+    itemPreGates: [],
+    itemNotice: CURE_NOTICE,
+    targeting: 'single',
+    effect: { kind: 'uncurse' },
+    messages: {
+      mana: MANA_SHORT,
+      knowledge: NOT_LEARNED_INCANTATION,
+      noTarget: '그런 사람이 존재하지 않습니다.',
+    },
+  },
+  // 축지법 — magic4.c:278-286 게이트(클래스 검사 없음), :287-291 spell_fail(경로 무관), :336-339 대상 없음.
+  // 자기 시전의 방 통지(:300)가 경로를 보지 않아 모든 경로가 시전 문구다(D9).
+  {
+    spellNo: SPELL_NO.STELEP,
+    manaCost: 20,
+    gateOrder: ['mana', 'knowledge'],
+    failClasses: 'all',
+    potionFailExempt: false,
+    itemPreGates: [],
+    itemNotice: { self: ALL_CAST, other: ALL_CAST },
+    targeting: 'single',
+    effect: { kind: 'teleport' },
+    messages: {
+      mana: MANA_SHORT,
+      knowledge: '당신은 아직 그런 주술을 터득하지 못했습니다.',
+      noTarget: '그런 사람이 존재하지 않습니다.',
     },
   },
 ]
