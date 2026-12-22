@@ -1,0 +1,76 @@
+import { z } from 'zod'
+import { containsForbiddenChatChars } from './chatText.js'
+import { COMMAND_TARGET_MAX, targetOrdinalPayloadSchema } from './payloads.js'
+
+/**
+ * 물어볼 말. 플레이어가 쓴 글이 방 관찰자에게 그대로 보이므로 채팅 본문과 같은 금지 문자를 막는다.
+ * 입력란은 보내기 전에 이 문자를 지운다.
+ */
+export const talkKeywordSchema = z
+  .string()
+  .min(1)
+  .max(COMMAND_TARGET_MAX)
+  .refine((text) => !containsForbiddenChatChars(text), 'keyword에 금지 문자가 있다')
+
+/**
+ * 대화 명령(`talk:ask`, monster-keyword-talk 스펙 §3.6). commands.ts가 상한에 가까워 따로 두고
+ * clientCommandSchema에는 union 등록만 더한다(tradeCommands.ts 선례). 원본은 command8.c talk(:798-869)이다.
+ *
+ * - `target`·`ordinal` — 같은 방 몬스터의 이름 접두와 서수. 형태·상한은 기존 지목 필드
+ *   (targetOrdinalPayloadSchema: 1..COMMAND_TARGET_MAX자, 서수 1..99·생략 = 1)를 그대로 쓴다.
+ * - `keyword` — 물어볼 말. 없으면 기본 대화다(원본 `cmnd->num == 2`).
+ *
+ * id는 상관 키(선택) — 결과는 상관 키 없는 상태 이벤트(talk:replied)이고 거부만 error가 이 id를
+ * correlationId로 반향한다.
+ */
+export const talkAskCommandSchema = z.strictObject({
+  type: z.literal('talk:ask'),
+  ...targetOrdinalPayloadSchema.shape,
+  keyword: talkKeywordSchema.optional(),
+  id: z.string().optional(),
+})
+
+export type TalkAskCommand = z.infer<typeof talkAskCommandSchema>
+
+/**
+ * 원문 문구(`command8.c`, iconv -f euc-kr) — 서버는 거부 문구를, 클라이언트는 결과·관찰 문구를 가져온다.
+ * 앞뒤 줄바꿈만 버리고 띄어쓰기는 원문대로 둔다. 원본이 받침을 보고 고르던 조사(`%j`)는 병기하고, 원본이
+ * 고정한 조사(이·는)는 그대로 둔다. 사람 이름에는 `님`이 붙는다(원본 `%M`).
+ */
+export const TALK_TEXT = {
+  // command8.c:812
+  noArgs: '누구에게 이야기하시려구요?',
+  // command8.c:820
+  notHere: '그런 것은 여기 없습니다.',
+  // command8.c:827
+  talksWith: (actor: string, creature: string) => `${actor}님이 ${creature}과(와) 이야기를 합니다.`,
+  // command8.c:832·:856
+  saysTo: (creature: string, actor: string, text: string) =>
+    `${creature}이(가) ${actor}님에게 "${text}"라고 이야기합니다.`,
+  // command8.c:834·:858
+  saysToYou: (creature: string, text: string) =>
+    `${creature}이(가) 당신에게 "${text}"라고 이야기합니다.`,
+  // command8.c:839 — 방 전체 방송이라 관찰자도 "당신을"로 본다(원문 그대로, D7).
+  stares: (creature: string) => `${creature}은(는) 단지 당신을 멍하니 바라봅니다.`,
+  // command8.c:849
+  asks: (actor: string, creature: string, keyword: string) =>
+    `${actor}님이 ${creature}에게 "${keyword}"에 관해 물어봅니다.`,
+  // command8.c:865
+  shrugs: (creature: string) => `${creature}이(가) 어깨를 으쓱 거립니다.`,
+  // command8.c:906
+  attacks: (creature: string, actor: string) => `${creature}이(가) ${actor}님을 공격합니다.`,
+  // command8.c:907
+  attacksYou: (creature: string) => `${creature}이(가) 당신을 공격합니다.`,
+  // command8.c:1003 — 원문에 마침표가 없다.
+  givesYou: (creature: string, item: string) => `${creature}이(가) 당신에게 ${item}을(를) 줍니다`,
+  // command8.c:1005
+  gives: (creature: string, actor: string, item: string) =>
+    `${creature}이(가) ${actor}님에게 ${item}을(를) 줍니다.`,
+  // command8.c:984
+  cannotCarry: '당신은 더이상 가질 수 없습니다.',
+  // command8.c:1008 — 원문 고정 조사 `는`
+  nothingToGive: (creature: string) =>
+    `${creature}는 당신에게 줄 물건을 아무것도 가지고 있지 않습니다.`,
+  // 포트 전용 — 임무 아이템 주기는 임무 체계가 생길 때까지 거부한다(D11).
+  questItem: '아직 받을 수 없는 물건입니다.',
+} as const

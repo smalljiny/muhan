@@ -262,35 +262,36 @@ F=docs/specs/transport-protocol.md
   Refs #206
   ```
 
-### [ ] Story 2: 대화 자원 경계 스키마·서버 로더와 몬스터 기본 대화 필드
+### [x] Story 2: 대화 자원 경계 스키마·서버 로더와 몬스터 기본 대화 필드
 
 - **Type**: tdd
 - **Goal**: 자원 경계 스키마를 shared에 두고 서버 로더가 `talk.json`을 검증해 이름-레벨 키로 찾게 하며, 몬스터 인스턴스에 기본 대화 문구 `talk`와 비트 `MTALKS`·`MTLKAG`를 싣고 실데이터 전수 테스트로 매칭 수를 고정한다(G1 소비, G2 준비, §3.3·§3.4, D4·D6·D9·D15).
 - **Tasks**:
-  - [ ] T2.1 — Create talkCorpus schema in shared with action union and limits
+  - [x] T2.1 — Create talkCorpus schema in shared with action union and limits
     - 새 `packages/shared/src/talk/talkCorpus.ts`(< 120줄): `TALK_RESPONSE_MAX = 1024`, `TALK_KEY_MAX = 20`, `talkActionSchema`(판별 union `attack`·`social{verb: socialActionSchema, targetPlayer}`·`cast{spell 1..20}`·`give{objectId int > 0}`), `talkEntrySchema`(strict), `talkCorpusSchema`(strict, `files: record(string 1..80, array(entry).max(64))`), `z.infer` 타입 `TalkAction`·`TalkEntry`·`TalkCorpus`. `socialActionSchema`는 `../protocol/socialActions.js`에서 import(동결 파일 import만).
     - `packages/shared/src/index.ts` 24행 뒤 export 블록.
     - 새 테스트 `packages/shared/src/talk/talkCorpus.test.ts`: 갈래별 통과, strict 여분 키 거부, `SOCIAL_ACTION_VERBS` 밖 행동 거부, 키 21자·응답 1025자·항목 65개 거부, `objectId` 0·음수·소수 거부, `action: null` 통과.
-  - [ ] T2.2 — Add server loadTalkCorpus, talkFileKey and findTalkEntries
+  - [x] T2.2 — Add server loadTalkCorpus, talkFileKey and findTalkEntries
     - 새 `packages/server/src/talk/talkCorpus.ts`(< 120줄): `DEFAULT_TALK_PATH = resolve(HERE, '../../../../data/talk/talk.json')`, `loadTalkCorpus(path = DEFAULT_TALK_PATH): ReadonlyMap<string, readonly TalkEntry[]>`(`readFileSync` → `JSON.parse` → `talkCorpusSchema.parse` → Map, 실패 throw), `talkFileKey(creature) = name.replaceAll(' ', '_') + '-' + String(level)`, `findTalkEntries(corpus, creature)`.
     - 새 테스트 `packages/server/src/talk/talkCorpus.test.ts`: 임시 파일로 정상 적재, 파일 없음·JSON 오류·스키마 위반 throw, `talkFileKey`(공백 여러 개, 레벨 0·127), 없는 키 `undefined`.
-  - [ ] T2.3 — Add optional talk field to CreatureInstance and copy it in factory and spawn
+  - [x] T2.3 — Add optional talk field to CreatureInstance and copy it in factory and spawn
     - `packages/shared/src/worldGraph.ts` 204행 뒤 JSDoc(원본 `char talk[80]`, 선택 필드 이유 — `description` 선례) + `talk?: string`.
     - `creatureFactory.ts` Pick 60행 뒤 주석 + `| 'talk'`, materialize 184행 뒤 주석 + `talk: src.talk ?? '',`. `spawn.ts` 75행 뒤 주석 + `talk: c.talk,`.
     - 새 테스트 `packages/server/src/world/creatureFactory.talk.test.ts`(embedded·template 모두 소스 값 복사, 소스에 없으면 `''`)와 `packages/server/src/world/spawn.talk.test.ts`(`buildSpawnTemplateIndex`가 `talk`를 옮기고 `fromTemplate` 인스턴스에 실림 — `spawn.description.test.ts` 선례).
-  - [ ] T2.4 — Add MTALKS and MTLKAG bit constants
+  - [x] T2.4 — Add MTALKS and MTLKAG bit constants
     - `hexFlags.ts` 56행 뒤 JSDoc(`mtype.h` 줄 번호) + `export const MTALKS = 23`, JSDoc + `export const MTLKAG = 26`.
-  - [ ] T2.5 — Add real-data talk corpus test against world monsters and objects
+  - [x] T2.5 — Add real-data talk corpus test against world monsters and objects
     - 새 `packages/server/src/talk/talk.realData.test.ts`(< 400줄): `loadTalkCorpus()` 성공, `creatures.json` 템플릿과 `rooms.json` 방 내장 몬스터의 `talkFileKey` 집합과 매칭 → 맞는 파일 57, 그중 MTALKS 몬스터가 있는 도달 가능 파일 56, 맞지 않는 파일 이름이 정확히 [`1`, `마도승-80`, `화무결-80`, `파수병-68`], MTALKS 없는 맞는 파일이 정확히 [`아파트_수위_아저씨-127`]. 도달 가능 항목 356·종류별 258·7·23·54·14. 모든 `give.objectId`가 `objects.json`에 있고 `questnum > 0`인 것이 정확히 {337, 346}, 그 템플릿 중 ORENCH 0. `social` 항목 23개가 모두 스키마를 통과(적재 성공으로 보장, 개수 단언).
     - 인스턴스 `talk` 값: `loadWorldGraph`의 모든 방 내장 몬스터 인스턴스 `talk`가 `rooms.json` 원천 값(없으면 `''`)과 같고, `loadSpawnTemplates()` + `fromTemplate` 인스턴스가 `creatures.json` 값과 같다(전수).
 - **Completion Criteria**:
-  - [ ] `pnpm type-check`, `pnpm lint`, `pnpm test` 모두 exit 0
-  - [ ] `grep -nE "^export const (MTALKS = 23|MTLKAG = 26)$" packages/server/src/world/hexFlags.ts` 두 줄
-  - [ ] `grep -nF "talk: src.talk ?? ''," packages/server/src/world/creatureFactory.ts` 한 줄, `grep -nF 'talk: c.talk,' packages/server/src/world/spawn.ts` 한 줄
-  - [ ] 기존 몬스터 픽스처 보존 검증: 이 Story에서 기존 테스트 파일 변경 0(P-T 확인 명령 출력 없음)이고 `pnpm test` 통과
-  - [ ] 기존 `description` 매핑 보존 검증: `removed 'packages/server/src/world/creatureFactory.ts' 'packages/server/src/world/spawn.ts' 'packages/shared/src/worldGraph.ts' 'packages/shared/src/index.ts' 'packages/server/src/world/hexFlags.ts'` 출력 0, exit 1
-  - [ ] `talk.realData.test.ts`가 57·56·356 단언을 포함한다: `grep -cE 'toBe\((57|56|356)\)' packages/server/src/talk/talk.realData.test.ts` 3 이상
-  - [ ] P-L(해당 행)·P-A(삭제 0)·P-F·P-G·P-T·P-V·P-X 통과
+  - [x] `pnpm type-check`, `pnpm lint`, `pnpm test` 모두 exit 0
+  - [x] `grep -nE "^export const (MTALKS = 23|MTLKAG = 26)$" packages/server/src/world/hexFlags.ts` 두 줄
+  - [x] `grep -nF "talk: src.talk ?? ''," packages/server/src/world/creatureFactory.ts` 한 줄, `grep -nF 'talk: c.talk,' packages/server/src/world/spawn.ts` 한 줄
+  - [x] 기존 몬스터 픽스처 보존 검증: 이 Story에서 기존 테스트 파일 변경 0(P-T 확인 명령 출력 없음)이고 `pnpm test` 통과
+  - [x] 기존 `description` 매핑 보존 검증: `removed 'packages/server/src/world/creatureFactory.ts' 'packages/server/src/world/spawn.ts' 'packages/shared/src/worldGraph.ts' 'packages/shared/src/index.ts' 'packages/server/src/world/hexFlags.ts'` 출력 0, exit 1
+  - [x] `talk.realData.test.ts`가 57·56·356 단언을 포함한다: `grep -cE 'toBe\((57|56|356)\)' packages/server/src/talk/talk.realData.test.ts` 3 이상
+  - [x] P-L(해당 행)·P-A(삭제 0)·P-F·P-G·P-T·P-V·P-X 통과
+- **Done**: e8e1391ec01c5e156a3c984c59955f60d421417f
 - **Commit**: `feat(server): 대화 자원을 검증해 읽고 몬스터 기본 대화 문구를 싣는다`
   ```
   대화 자원 경계 스키마를 공유 패키지에 두고, 서버 로더가 자원을 검증해
