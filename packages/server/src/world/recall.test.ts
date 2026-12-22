@@ -16,6 +16,7 @@ describe('RECALL 상수', () => {
     expect(RECALL_MESSAGES).toEqual({
       fighting: '당신은 싸우고 있는 중입니다!!',
       atPlaza: '당신은 이미 광장에 와 있습니다!',
+      inGroup: '먼저 그룹에서 나오세요.',
     })
   })
 })

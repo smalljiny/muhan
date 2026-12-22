@@ -139,7 +139,7 @@ export function buildGameCommandDeps(
     meleeSkill: wiring.attackDeps,
     turnCooldownSkill: wiring.attackDeps,
     options: wiring.optionsDeps,
-    recall: assembleRecallDeps(wiring.moveDeps, wiring.attackDeps),
+    recall: assembleRecallDeps(wiring.moveDeps, wiring.attackDeps, wiring.followRegistry),
     prepare: assemblePrepareDeps(wiring.moveDeps, wiring.attackDeps),
     push: assemblePushDeps(wiring.moveDeps, wiring.itemDeps),
     quit: assembleQuitDeps(wiring.moveDeps, wiring.attackDeps),

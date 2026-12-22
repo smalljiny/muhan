@@ -406,28 +406,29 @@ COMMIT_MSG
   Refs #37
   ```
 
-### [ ] Story 5: 따르는 사람 이동 래퍼 withFollowers
+### [x] Story 5: 따르는 사람 이동 래퍼 withFollowers
 
 - **Type**: tdd
 - **Goal**: 대장의 `world:move`·`world:go`가 방을 바꾸면 출발 방에 남아 접속 중인 따르는 사람마다 같은 명령을 그 사람의 행위로 재귀 실행하고, 연쇄가 반드시 끝나게 한다(G2, §3.6, D3·D4·D5·D6).
 - **Tasks**:
-  - [ ] T5.1 — Implement withFollowers wrapping move and go handlers
+  - [x] T5.1 — Implement withFollowers wrapping move and go handlers
     - 새 `packages/server/src/ws/followMovement.ts`(< 150줄): 스펙 §3.6 1~7단계. deps `Pick<GroupHandlerDeps, 'followRegistry' | 'liveRegistry' | 'resolveConnection' | 'sendToCharacter' | 'logger'>`. "이동함" = 결과에 `world:room`이 있고 엔트리 `currentRoom`이 출발 방과 다름. 아니면 결과를 **같은 참조로** 반환. 따르는 사람이 없어도 같은 참조로 반환. 이동했고 따르는 사람이 있으면 대장 이벤트를 순서대로 `sendToCharacter(leader, …)`로 먼저 보내고, 목록 순서로 처리 표시 집합(명령 1회당 1개, 재귀 호출이 공유)·라이브 엔트리·출발 방·`resolveConnection` 조건을 보고 `buildActorContext(connection)`로 감싼 핸들러를 `id`를 뺀 같은 명령으로 실행, 결과를 그 사람에게 보낸다. 사람마다 `isolateCall` + 로그 1건. `undefined` 반환. `router.ts`는 `import type`만.
     - 새 테스트 `followMovement.test.ts`(가짜 inner): 따르는 사람 0 → 같은 참조·inner 1회, 대장 거부·XCLIMB 부상(같은 방)·낙상 사망(`undefined`) → 따르는 사람 정지, 최근 순 실행, 다른 방·라이브 없음·link-dead(연결 없음) 건너뜀, 따르는 사람 실패 → 그 사람만 상관 id 없는 `error{rule_rejected}`·관계 유지·대장 알림 없음, 사슬 A←B←C → C까지 이동, **3-순환 A→B→C→A에서 A 이동 → B·C 각 1회, A 재처리 없음, inner 호출 3회**, 따르는 사람 inner가 던져도 다음 사람 계속 + 로그 1건, 대장 이벤트 송신이 따르는 사람 이벤트보다 먼저, 따르는 사람 명령에 `id` 없음.
     - 새 테스트 `followMovement.property.test.ts`: 스펙 §3.12 이동 연쇄 성질 ①~④(임의 추종 그래프 — 3-순환 포함 — × 임의 통과/거부 표; 가짜 inner는 통과면 엔트리 `currentRoom`을 바꾸고 `world:room`을 낸다).
-  - [ ] T5.2 — Wrap world:move and world:go in the router when group deps exist
+  - [x] T5.2 — Wrap world:move and world:go in the router when group deps exist
     - `router.ts`: import 1(`withFollowers`), 276행 뒤 감싸기 함수 1줄(`deps.group`이 있으면 `withFollowers(h, deps.group)`, 없으면 `h`, 100자 이하), 277·278행을 감싸기 호출로 교체(P-A 2). 도망·귀환·순간이동은 감싸지 않는다.
     - 새 테스트 `router.followMovement.test.ts`: `group` 없으면 이동 결과가 감싸지 않은 핸들러와 같음, 있으면 따르는 사람이 움직임, `combat:flee`·`world:recall`은 따르는 사람을 데려가지 않음.
-  - [ ] T5.3 — Add real-socket integration for follower chain and cycle termination
+  - [x] T5.3 — Add real-socket integration for follower chain and cycle termination
     - 새 `packages/server/src/ws/followMovementLiveWorld.integration.test.ts`(`buildMongoSocketApp` — 하네스 동결, `tradeLiveWorld.integration.test.ts` 선례): 방 두 개(출구 북). ① 사슬: B `group:follow{A}`, C `group:follow{B}` → A `world:move 북` → A의 새 방 `world:room`이 B의 도착 presence보다 먼저, B·C가 각각 새 방 `world:room` 1건, 셋 모두 새 방. ② 순환: A `group:follow{C}`, B `group:follow{A}`, C `group:follow{B}`(3-순환) → A 이동 → 셋 모두 새 방에 정확히 1번 도착(각자 `world:room` 1건), 소켓이 응답을 계속 받는다(뒤이은 `debug:echo` 응답 수신). ③ 따르는 사람만 게이트 거부(레벨 제한 방) → 그 사람만 `error{rule_rejected}`, 관계 유지(`group:list`로 확인).
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] 연쇄 종료 검증: `followMovement.property.test.ts`에 "핸들러 호출 횟수 ≤ 출발 방 점유자 수"와 "같은 캐릭터 처리 ≤ 1회" 단언이 있고 통과
-  - [ ] 순환 실소켓 검증: `pnpm --filter server exec vitest run src/ws/followMovementLiveWorld.integration.test.ts` exit 0
-  - [ ] 이동 판정 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/handlers/move.ts packages/server/src/ws/handlers/go.ts packages/server/src/world/tryMove.ts packages/server/src/ws/moveWiring.ts` exit 0
-  - [ ] 이동 회귀 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/moveFallLiveWorld.integration.test.ts packages/server/src/ws/router.go.test.ts` exit 0이고 두 테스트가 통과
-  - [ ] P-A: `router.ts` 2(277·278), 그 밖 이 Story 기존 파일 삭제 0
-  - [ ] P-L(`router.ts` 누적 +14 이하)·P-F·P-T·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] 연쇄 종료 검증: `followMovement.property.test.ts`에 "핸들러 호출 횟수 ≤ 출발 방 점유자 수"와 "같은 캐릭터 처리 ≤ 1회" 단언이 있고 통과
+  - [x] 순환 실소켓 검증: `pnpm --filter server exec vitest run src/ws/followMovementLiveWorld.integration.test.ts` exit 0
+  - [x] 이동 판정 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/handlers/move.ts packages/server/src/ws/handlers/go.ts packages/server/src/world/tryMove.ts packages/server/src/ws/moveWiring.ts` exit 0
+  - [x] 이동 회귀 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/moveFallLiveWorld.integration.test.ts packages/server/src/ws/router.go.test.ts` exit 0이고 두 테스트가 통과
+  - [x] P-A: `router.ts` 2(277·278), 그 밖 이 Story 기존 파일 삭제 0
+  - [x] P-L(`router.ts` 누적 +14 이하)·P-F·P-T·P-X 통과
+- **Done**: 182c43b56a21baf724b4752f737bbd9349cc9599
 - **Commit**: `feat(server): 대장이 움직이면 같은 방의 따르는 사람이 같은 명령으로 따라온다`
   ```
   방향 이동과 가 명령을 감싸, 대장이 방을 바꾸면 출발 방에 남아 접속
