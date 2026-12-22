@@ -14,6 +14,7 @@ import type { MailStore } from '../mail/mailStore.js'
 import type { BoardStore } from '../board/boardStore.js'
 import type { MemoStore } from '../memo/memoStore.js'
 import type { FingerStore } from '../finger/fingerStore.js'
+import type { VoteStore } from '../repo/voteRepository.js'
 import type { PlayTimeHandler } from '../world/playTimeBinding.js'
 
 /**
@@ -103,6 +104,8 @@ export interface LiveWorldWiringBundle {
   readonly memoStore?: MemoStore
   /** 사용자정보 저장소 — 캐릭터 프로필·최근 편지 시각 조회 묶음(user-finger-lookup D6). 없으면 명령 미등록. */
   readonly fingerStore?: FingerStore
+  /** 투표 저장소 — 안건 읽기와 투표 읽기·쓰기(vote-booth-ballot §3.3). 없으면 투표 명령 미등록. */
+  readonly voteStore?: VoteStore
   /** 변경 엔티티 side registry 기록 — 이동 write-behind·종료 정리가 소비한다(실 flush는 저장 스케줄러). */
   readonly markDirty: (collection: string, id: string, snapshot: unknown) => void
   /**

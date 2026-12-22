@@ -477,29 +477,30 @@ COMMIT_MSG
   Refs #206
   ```
 
-### [ ] Story 5: 안건 운영 CLI `ops:vote`
+### [x] Story 5: 안건 운영 CLI `ops:vote`
 
 - **Type**: tdd
 - **Goal**: 저장소의 첫 운영 CLI로 안건 등록·교체·마감·재개·삭제·조회·집계를 하는 `ops:vote`를 만들고, 패키지 스크립트·커버리지 제외·knip 진입점을 반영한다(G3 운영, §3.4, D12·D25).
 - **Tasks**:
-  - [ ] T5.1 — Add parseOpsEnv picking only the Mongo keys from EnvSchema
+  - [x] T5.1 — Add parseOpsEnv picking only the Mongo keys from EnvSchema
     - 새 `packages/server/src/ops/opsEnv.ts`(< 40줄): `EnvSchema.pick({ MONGODB_URI: true, MONGODB_DB_NAME: true })` 파싱. 실패는 `{ok: false, fields: string[]}`(필드 이름만)로 돌려준다.
     - 새 `ops/opsEnv.test.ts`: `WS_ALLOWED_ORIGINS` 없이 통과, `MONGODB_DB_NAME` 기본값, `MONGODB_URI` 없음 → 실패이고 결과 직렬화에 입력 값(예: 비밀 문자열)이 없다.
-  - [ ] T5.2 — Implement runVoteAgendaCli subcommands with injected output
+  - [x] T5.2 — Implement runVoteAgendaCli subcommands with injected output
     - 새 `packages/server/src/ops/voteAgendaCli.ts`(< 250줄): `runVoteAgendaCli(argv, { repo, readFile, out, err }): Promise<number>`(종료 코드 반환). 하위 명령 표(스펙 §3.4) 전부: `set <파일> --yes`(해석 → `replaceAgenda` → 등록 줄 + 경고 줄들, 0), `set <파일>`(미리 보기 — 문항 목록과 `countBallots()`, 1, 쓰기 0), `show`, `close`/`open`(안건 없음 1), `tally`(집계 형식, 형식이 맞지 않는 투표 줄, 안건 없음 1), `remove --yes`/`remove`(미리 보기 1), 그 밖 사용법(stderr, 1), 해석 오류(stderr, 1), DB 오류 `DB 오류: <메시지>`(stderr, 2). 출력은 `out(line)`·`err(line)`만 쓴다.
     - 새 `ops/voteAgendaCli.test.ts`(실 Mongo + 가짜 `readFile`·출력 수집, 400줄 넘으면 `voteAgendaCli.tally.test.ts`로 나눈다): 하위 명령 표 행마다 출력 줄·종료 코드, `--yes` 없는 `set`·`remove`의 쓰기 0, `tally` 스펙 예시 형식(`안건 revision 3 (진행 중) — 투표 12명`, 문항 줄, `   A 7  B 5 …`)과 길이 불일치 투표 제외 줄, 사용법, repo reject → 2.
-  - [ ] T5.3 — Add voteAgendaMain entry and register the ops:vote script
+  - [x] T5.3 — Add voteAgendaMain entry and register the ops:vote script
     - 새 `packages/server/src/ops/voteAgendaMain.ts`(< 40줄): `parseOpsEnv(process.env)`(실패 → 필드 이름만 stderr, `process.exitCode = 2`) → `connectMongo` → `new VoteRepository(db)`·`init()` → `runVoteAgendaCli(process.argv.slice(2), { repo, readFile: (p) => readFile(p, 'utf8'), out: (l) => process.stdout.write(l + '\n'), err: … })` → `finally` 연결 닫기 → `process.exitCode`.
     - `packages/server/package.json` 12행 뒤 `"ops:vote": "tsx --env-file-if-exists=../../.secrets/dev/.env src/ops/voteAgendaMain.ts"`. `vitest.config.ts` 23 뒤 `'src/ops/voteAgendaMain.ts',`. `knip.json` `packages/server` `entry`에 `"src/ops/*Main.ts"`.
 - **Completion Criteria**:
-  - [ ] P-V 명령 전부 exit 0, 새 knip·deps 경고 0줄(`src/ops/` 줄 없음)
-  - [ ] 빌드 산출물 검증: `pnpm --filter server build` 뒤 `test -f packages/server/dist/ops/voteAgendaMain.js` exit 0
-  - [ ] env 오류 경로 검증: `env -i PATH="$PATH" node packages/server/dist/ops/voteAgendaMain.js show; echo "exit=$?"` 출력 마지막 줄이 `exit=2`이고 stderr에 `MONGODB_URI`가 보인다
-  - [ ] 사용법 경로 검증(Mongo 실행 중일 때): `pnpm --filter server ops:vote nope; echo "exit=$?"`의 마지막 줄 `exit=1`. Mongo가 없는 환경이면 이 항목은 `voteAgendaCli.test.ts`의 사용법 케이스 통과로 갈음하고 `$L/story5-notes.txt`에 기록한다
-  - [ ] `grep -nE '"ops:vote": "tsx --env-file-if-exists=\.\./\.\./\.secrets/dev/\.env src/ops/voteAgendaMain\.ts"' packages/server/package.json` 한 줄, `grep -n "src/ops/voteAgendaMain.ts" packages/server/vitest.config.ts` 한 줄, `grep -n 'src/ops/\*Main.ts' knip.json` 한 줄
-  - [ ] env 스키마 동결 검증: `git diff --exit-code "$MB" -- packages/server/src/config/env.ts packages/server/src/db/connection.ts` exit 0
-  - [ ] P-A: `package.json` 1, `knip.json` 1, 이전 Story 값 유지, 그 밖 삭제 0
-  - [ ] P-L·P-F·P-N(`console.`·`process.exit(` 없음)·P-T(기존 테스트 변경 없음)·P-X 통과
+  - [x] P-V 명령 전부 exit 0, 새 knip·deps 경고 0줄(`src/ops/` 줄 없음)
+  - [x] 빌드 산출물 검증: `pnpm --filter server build` 뒤 `test -f packages/server/dist/ops/voteAgendaMain.js` exit 0
+  - [x] env 오류 경로 검증: `env -i PATH="$PATH" node packages/server/dist/ops/voteAgendaMain.js show; echo "exit=$?"` 출력 마지막 줄이 `exit=2`이고 stderr에 `MONGODB_URI`가 보인다
+  - [x] 사용법 경로 검증(Mongo 실행 중일 때): `pnpm --filter server ops:vote nope; echo "exit=$?"`의 마지막 줄 `exit=1`. Mongo가 없는 환경이면 이 항목은 `voteAgendaCli.test.ts`의 사용법 케이스 통과로 갈음하고 `$L/story5-notes.txt`에 기록한다
+  - [x] `grep -nE '"ops:vote": "tsx --env-file-if-exists=\.\./\.\./\.secrets/dev/\.env src/ops/voteAgendaMain\.ts"' packages/server/package.json` 한 줄, `grep -n "src/ops/voteAgendaMain.ts" packages/server/vitest.config.ts` 한 줄, `grep -n 'src/ops/\*Main.ts' knip.json` 한 줄
+  - [x] env 스키마 동결 검증: `git diff --exit-code "$MB" -- packages/server/src/config/env.ts packages/server/src/db/connection.ts` exit 0
+  - [x] P-A: `package.json` 1, `knip.json` 1, 이전 Story 값 유지, 그 밖 삭제 0
+  - [x] P-L·P-F·P-N(`console.`·`process.exit(` 없음)·P-T(기존 테스트 변경 없음)·P-X 통과
+- **Done**: 1656d07a027299ebb577da369562afe872dc0e41
 - **Commit**: `feat(server): 안건 등록·마감·집계 운영 명령을 더한다`
   ```
   서버 패키지에 운영 CLI ops:vote를 둔다. 원본 ISSUE 형식 파일로 안건을
