@@ -33,6 +33,17 @@ export const SELF = 'self'
 export const HERE = 1
 export const AWAY = 2
 
+/** 본인이 대장이고 목록은 최근 순으로 b, a다. */
+export const LEADING = [
+  ['a', SELF],
+  ['b', SELF],
+] as const
+/** 대장은 a이고 목록은 최근 순으로 b, 본인이다. */
+export const FOLLOWING = [
+  [SELF, 'a'],
+  ['b', 'a'],
+] as const
+
 /** 투명(PINVIS)·투명 감지(PDINVI) 버프가 켜진 캐릭터 조각. */
 export const INVISIBLE = { buffs: { [String(SPELL_NO.SINVIS)]: { until: NOW + 100 } } }
 export const DETECTS = { buffs: { [String(SPELL_NO.SDINVI)]: { until: NOW + 100 } } }

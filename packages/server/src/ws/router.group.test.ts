@@ -49,6 +49,27 @@ describe('createCommandRegistry — group:*', () => {
     })
     expect(followRegistry.leaderOf(SELF)).toBeUndefined()
   })
+
+  it('묶음이 있으면 그룹·그룹말도 등록된다', () => {
+    const { deps, sent } = setupFollow({
+      others: [{ _id: 'a', name: '검객' }],
+      follows: [['a', SELF]],
+    })
+    const registry = createCommandRegistry(channelPort, { group: deps })
+    const send = (command: ClientCommand) => dispatch(registry, command, ACTOR, permission)
+
+    expect(send({ type: 'group:list' })).toMatchObject({
+      outcome: 'handled',
+      events: [
+        { type: 'group:members', leader: { name: '무한도사' }, members: [{ name: '검객' }] },
+      ],
+    })
+    expect(send({ type: 'group:say', text: '안녕' })).toMatchObject({
+      outcome: 'handled',
+      events: [{ type: 'group:said', speakerCharacterId: SELF, text: '안녕' }],
+    })
+    expect(sent.map(({ to, event }) => [to, event.type])).toEqual([['a', 'group:said']])
+  })
 })
 
 describe('buildGameCommandDeps — group', () => {

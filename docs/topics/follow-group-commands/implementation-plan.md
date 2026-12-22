@@ -334,35 +334,36 @@ COMMIT_MSG
   Refs #37
   ```
 
-### [ ] Story 3: 따라·내보내 핸들러와 접속 종료 추종 정리, 서버 등록
+### [x] Story 3: 따라·내보내 핸들러와 접속 종료 추종 정리, 서버 등록
 
 - **Type**: tdd
 - **Goal**: `group:follow`·`group:lose` 핸들러와 deps 조립, 저장소를 소유하는 세션 종료 래퍼 `withFollowGroups`를 만들고 plugin → 묶음 → 명령 deps → 라우터로 연결한다(G1·G4 세션 종료, §3.5 follow·lose, §3.7, D2·D7·D8).
 - **Tasks**:
-  - [ ] T3.1 — Create assembleGroupDeps and GroupHandlerDeps
+  - [x] T3.1 — Create assembleGroupDeps and GroupHandlerDeps
     - 새 `packages/server/src/ws/groupDeps.ts`(< 70줄): 스펙 §3.5 `GroupHandlerDeps` 타입, `assembleGroupDeps(castDeps, combatRegistry, followRegistry | undefined, resolveConnection)` — `followRegistry`가 없으면 `undefined`, 있으면 받은 인스턴스를 참조 그대로 싣는다.
     - 새 테스트 `groupDeps.test.ts`: 모든 필드 참조 동일(`toBe`), 키 집합 정확 일치, 저장소 없으면 `undefined`.
-  - [ ] T3.2 — Implement createFollowHandler and createLoseHandler
+  - [x] T3.2 — Implement createFollowHandler and createLoseHandler
     - 새 `packages/server/src/ws/handlers/follow.ts`(< 250줄): 스펙 §3.5 `group:follow` 0~7단계, `group:lose` 0~4단계. 0단계 narrow → `now` 1회 → 라이브 엔트리·방(없으면 `error{internal}`) → 행위자 flags 1회 합성. 거부는 `error{rule_rejected, GROUP_TEXT 원문, correlationId: id}` 1건이고 상태·통지 없음. 통지 이름 가림은 수신자 시점(`isInvisibleTo`), 방 관찰자 `followObserved`는 수신자별 가림으로 본인·대장 제외. `group:followed` 이름은 가리지 않는다. L8 방 통지는 보내지 않는다. 송신은 `isolateCall`로 격리. `CommandHandler` 타입은 `import type`.
     - 새 테스트 `follow.follow.test.ts`·`follow.lose.test.ts`: 스펙 §3.12 F2~F10·L1~L8 행(핸들러 수준 — 은신 해제 호출 횟수, 송신 대상·순서·이벤트, 거부 시 상태 불변), PDMINV 본인이면 대장·방 통지 0, 투명 대상 + 관찰자 PDINVI 없음 → `followNotHere`, 가린 이름은 `name: null`, 라이브 미등록 `error{internal}`, `id` 반향, L7·L8에서 방 송신 0건.
-  - [ ] T3.3 — Create withFollowGroups owning the registry and session-end cleanup
+  - [x] T3.3 — Create withFollowGroups owning the registry and session-end cleanup
     - 새 `packages/server/src/ws/followGroupWiring.ts`(< 120줄): 스펙 §3.7. `createFollowRegistry()` 1회, `{ ...wiring, followRegistry, lifecyclePort: { onSessionEnd } }`. `onSessionEnd`: ① 내부 호출 **전**에 떠나는 사람 이름·PDMINV, 따르는 사람 목록·대장을 읽고 `release(id)` → ② 내부 `onSessionEnd` → ③ `finally`에서 사유가 `shutdown`이 아니면 따르는 사람마다 `group:notice{leaderLeft, name}`(대장 PDMINV여도), 대장이 있고 떠나는 사람이 PDMINV가 아니면 대장에게 `group:notice{followerLeft, name}`. 송신 격리. 내부 예외는 그대로 전파.
     - 새 테스트 `followGroupWiring.test.ts`(세션 종료 정리 순서): (a) 같은 저장소 참조가 묶음 필드로 나온다, (b) 통지가 내부 `onSessionEnd` 호출 **뒤**에 나간다(호출 순서 기록 배열로 단언), (c) `withWorldNotices(withFollowGroups(w))` 조립에서 추종 통지가 퇴장 공지(`chat:notice`)보다 **먼저** 수신자에게 간다, (d) 내부가 던져도 통지하고 예외를 전파한다, (e) `shutdown`은 관계를 정리하고 통지 0, (f) `quit`·`graceExpired`·`idleTimeout`·`evictedByNewLogin` 각각 정리 + 통지, (g) 대장 종료 / 따르는 사람 종료 / PDMINV 종료(대장 통지 없음), (h) `onSessionEnd`가 불리지 않으면(rebind) 관계가 남는다, (i) 송신 하나가 던져도 나머지 통지가 나간다.
-  - [ ] T3.4 — Wire followRegistry through plugin, wiring type, command deps, router
+  - [x] T3.4 — Wire followRegistry through plugin, wiring type, command deps, router
     - `liveWorldWiring.ts`: `FollowRegistry` 타입 import 1, `mailStore?`(:151) 뒤 JSDoc 1 + `readonly followRegistry?: FollowRegistry`(타입만, 조립 본문 불변).
     - `plugin.ts`: import 1(:36 뒤), 346·352행 교체(P-A).
     - `commandRegistryDeps.ts`: import 1(:27 뒤), Pick `'followRegistry'`(:52 뒤), `mail:`(:145) 뒤 `group: assembleGroupDeps(wiring.castDeps, wiring.attackDeps.combatRegistry, wiring.followRegistry, resolveConnection),`(prettier 6줄).
     - `router.ts`: import 2(:66 뒤 — `GroupHandlerDeps` 타입, `createFollowHandler`·`createLoseHandler`), 필드 `mail?`(:226) 뒤 JSDoc 1 + `readonly group?: GroupHandlerDeps`, `mail` 등록 블록(:438) 뒤 `if (deps?.group !== undefined) { … 'group:follow' … 'group:lose' … }`.
     - 새 테스트 `router.group.test.ts`: 묶음이 없으면 `group:*` 넷 미등록(`unknown_type`), 있으면 `group:follow`·`group:lose`가 등록되고 같은 deps 참조로 동작.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0
-  - [ ] `grep -cE "registry\.set\('group:(follow|lose)'" packages/server/src/ws/router.ts` 출력 2
-  - [ ] `grep -cE 'withWorldNotices\(withFollowGroups\(createLiveWorldWiring' packages/server/src/ws/plugin.ts` 출력 1
-  - [ ] 세션 종료 정리 순서 검증: `followGroupWiring.test.ts`에 (b)·(c)·(d) 케이스가 있고 `pnpm --filter server exec vitest run src/ws/followGroupWiring.test.ts` exit 0
-  - [ ] 퇴장 공지 회귀 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/worldNoticeWiring.ts packages/server/src/ws/worldNoticeWiring.test.ts packages/server/src/ws/pluginLiveWorld.test.ts` exit 0이고 테스트 통과
-  - [ ] L8 비재현 검증: `added packages/server/src/ws/handlers/follow.ts | grep -E '못따라 오도록 하였습니다'` exit 1, 출력 없음(방 문구를 만들지 않는다)
-  - [ ] P-A: `plugin.ts` 2, 그 밖 이 Story 기존 파일 삭제 0
-  - [ ] P-L(`router.ts` +8 이하, `commandRegistryDeps.ts` +8 이하, `liveWorldWiring.ts` +3 이하, `plugin.ts` +1 이하)·P-F·P-G·P-T(기존 테스트 변경 없음)·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0
+  - [x] `grep -cE "registry\.set\('group:(follow|lose)'" packages/server/src/ws/router.ts` 출력 2
+  - [x] `grep -cE 'withWorldNotices\(withFollowGroups\(createLiveWorldWiring' packages/server/src/ws/plugin.ts` 출력 1
+  - [x] 세션 종료 정리 순서 검증: `followGroupWiring.test.ts`에 (b)·(c)·(d) 케이스가 있고 `pnpm --filter server exec vitest run src/ws/followGroupWiring.test.ts` exit 0
+  - [x] 퇴장 공지 회귀 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/worldNoticeWiring.ts packages/server/src/ws/worldNoticeWiring.test.ts packages/server/src/ws/pluginLiveWorld.test.ts` exit 0이고 테스트 통과
+  - [x] L8 비재현 검증: `added packages/server/src/ws/handlers/follow.ts | grep -E '못따라 오도록 하였습니다'` exit 1, 출력 없음(방 문구를 만들지 않는다)
+  - [x] P-A: `plugin.ts` 2, 그 밖 이 Story 기존 파일 삭제 0
+  - [x] P-L(`router.ts` +8 이하, `commandRegistryDeps.ts` +8 이하, `liveWorldWiring.ts` +3 이하, `plugin.ts` +1 이하)·P-F·P-G·P-T(기존 테스트 변경 없음)·P-X 통과
+- **Done**: 2637596339e49696f8aa55635ac98762761bf7b7
 - **Commit**: `feat(server): 따라·내보내 명령과 접속 종료 추종 정리를 연결한다`
   ```
   따라·내보내를 원본 판정 순서와 문구대로 처리하는 핸들러를 더한다.

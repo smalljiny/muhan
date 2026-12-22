@@ -65,6 +65,7 @@ import type { BankHandlerDeps } from './bankDeps.js'
 import { createMailHandler } from './handlers/mail.js'
 import type { MailHandlerDeps } from './mailDeps.js'
 import { createFollowHandler, createLoseHandler } from './handlers/follow.js'
+import { createGroupListHandler, createGroupSayHandler } from './handlers/groupTalk.js'
 import type { GroupHandlerDeps } from './groupDeps.js'
 import { createBoardHandler } from './handlers/board.js'
 import type { BoardHandlerDeps } from './boardDeps.js'
@@ -226,7 +227,7 @@ export interface GameCommandDeps {
   readonly save?: SaveHandlerDeps
   /** 우편 명령 묶음 — 편지보내기 시작·확정·받기·삭제(mail:*)가 쓴다. 우편 저장소가 있을 때만 실린다(D8). */
   readonly mail?: MailHandlerDeps
-  /** 추종·그룹 명령 묶음 — 따라·내보내(group:*)가 쓴다. 추종 저장소가 있을 때만 실린다(follow-group-commands D2). */
+  /** 추종·그룹 명령 묶음 — 따라·내보내·그룹·그룹말(group:*)이 쓴다. 추종 저장소가 있을 때만 실린다(follow-group-commands D2). */
   readonly group?: GroupHandlerDeps
   /** 게시판 명령 묶음 — 목록·쓰기 시작·확정·읽기·글삭제(board:*)가 쓴다. 게시판 저장소가 있을 때만 실린다(D11). */
   readonly board?: BoardHandlerDeps
@@ -443,6 +444,8 @@ export function createCommandRegistry(
   if (deps?.group !== undefined) {
     registry.set('group:follow', createFollowHandler(deps.group))
     registry.set('group:lose', createLoseHandler(deps.group))
+    registry.set('group:list', createGroupListHandler(deps.group))
+    registry.set('group:say', createGroupSayHandler(deps.group))
   }
   if (deps?.board !== undefined) {
     const boardHandler = createBoardHandler(deps.board)
