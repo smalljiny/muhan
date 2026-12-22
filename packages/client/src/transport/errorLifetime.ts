@@ -265,6 +265,12 @@ export const CLEARS_TRANSIENT_ERROR: Readonly<Record<ServerEvent['type'], boolea
   'mail:letters': true,
   'mail:deleted': true,
   'mail:waiting': false,
+  // 따라·내보내 결과와 그룹 목록은 본인 요청의 성공이고, 그룹말·통지는 남의 행동으로도 온다.
+  'group:followed': true,
+  'group:lost': true,
+  'group:members': true,
+  'group:said': false,
+  'group:notice': false,
   // 게시판 목록·쓰기 허락·등록·글·삭제는 본인 요청의 성공이고, 관찰 통지는 타인 행동 통지다.
   'board:listing': true,
   'board:composing': true,

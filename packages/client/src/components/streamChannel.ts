@@ -1,4 +1,4 @@
-// 채널 분류·필터 — 이벤트 로그 줄을 채팅 채널 8개와 게임 줄로 나누고 끈 채널을 거르는 순수 함수
+// 채널 분류·필터 — 이벤트 로그 줄을 채팅 채널 9개와 게임 줄로 나누고 끈 채널을 거르는 순수 함수
 // (chat-channel-stream-filter 스펙 §3.2·§3.3).
 // - 채팅 채널은 사람이 보낸 채팅과 서버 공지뿐이다. 명령 결과·방 상태·전투 등 그 밖은 'game'이고 늘 보인다(D3).
 // - 타입 표는 희소 표 + 기본값 'game'이라 새 이벤트 타입이 이 파일을 건드리지 않는다. 분류 누락은
@@ -16,6 +16,7 @@ export const CHAT_STREAM_CHANNELS = [
   { id: 'action', label: '감정표현' },
   { id: 'yell', label: '외침' },
   { id: 'tell', label: '이야기' },
+  { id: 'group', label: '그룹말' },
   { id: 'broadcast', label: '잡담' },
   { id: 'cheer', label: '환호' },
   { id: 'notice', label: '공지' },
@@ -44,6 +45,7 @@ const CHAT_TYPE_CHANNEL: Readonly<Partial<Record<TypeOnlyEventType, ChatStreamCh
   'chat:yellEchoed': 'yell',
   'chat:tellSent': 'tell',
   'chat:told': 'tell',
+  'group:said': 'group',
   'chat:acted': 'action',
   'chat:notice': 'notice',
 }
@@ -68,6 +70,8 @@ export function isSelfAuthored(event: ServerEvent, selfCharacterId: string | nul
       return selfCharacterId !== null && event.speakerCharacterId === selfCharacterId
     case 'chat:tellSent':
       return true
+    case 'group:said':
+      return selfCharacterId !== null && event.speakerCharacterId === selfCharacterId
     case 'chat:acted':
       return event.perspective === 'actor'
     default:

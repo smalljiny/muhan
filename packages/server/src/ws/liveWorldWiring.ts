@@ -50,6 +50,7 @@ import type { InventoryHandlerDeps } from './handlers/inventory.js'
 import type { LiveWorldBinding } from './liveWorldBinding.js'
 import type { SessionLifecyclePort } from './sessionLifecyclePort.js'
 import type { LiveWorldWiringBundle } from './liveWorldWiringBundle.js'
+import type { FollowRegistry } from '../group/followRegistry.js'
 
 /**
  * 라이브 월드 조립 팩토리(Story 7) — index.ts가 넘기는 라이브 월드 의존 묶음을 진입 seam(liveWorldBinding)·
@@ -150,6 +151,8 @@ export interface LiveWorldWiring {
   readonly objectTemplates: ObjectTemplateIndex
   /** 우편 저장소(`mailStore`) — 묶음 값 그대로(없으면 우편 명령 미등록, D8). */
   readonly mailStore?: LiveWorldWiringBundle['mailStore']
+  /** 라이브 추종 저장소 — `withFollowGroups`가 1회 만들어 싣는다(없으면 추종·그룹 명령 미등록, D2). */
+  readonly followRegistry?: FollowRegistry
   /** 게시판 저장소(`boardStore`) — 묶음 값 그대로(없으면 게시판 명령 미등록, D11). */
   readonly boardStore?: LiveWorldWiringBundle['boardStore']
   /** 메모 저장소(`memoStore`) — 묶음 값 그대로(없으면 메모 명령 미등록, D14). */

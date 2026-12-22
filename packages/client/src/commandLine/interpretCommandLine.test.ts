@@ -43,7 +43,10 @@ describe('interpretCommandLine', () => {
     // 표에서 따라(follow)가 따(picklock)보다 앞이라 접두 일치만 보면 `따`가 follow로 갔을 것이다.
     expect(resolveVerb('따라')).toBe('follow')
     expect(resolveVerb('따')).toBe('picklock')
-    expect(interpretCommandLine('무한도사 따라')).toStrictEqual({ kind: 'passthrough' })
+    expect(interpretCommandLine('무한도사 따라')).toStrictEqual({
+      kind: 'command',
+      command: { type: 'group:follow', target: '무한도사' },
+    })
     expect(interpretCommandLine('문 따')).toStrictEqual({
       kind: 'command',
       command: { type: 'world:door', action: 'pick', exit: '문' },

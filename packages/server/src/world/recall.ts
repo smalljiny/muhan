@@ -7,9 +7,8 @@ import { INVINCIBLE } from '../combat/constants.js'
  * 오라클 단계와 포트 대응:
  *   1. 전투 중이면 "당신은 싸우고 있는 중입니다!!" — `fighting`.
  *   2. 이미 광장(1001)이면 "당신은 이미 광장에 와 있습니다!" — `atPlaza`.
- *   3. 그룹 게이트(`command1.c:787-796`) — **두지 않는다**(D3). 포트에 그룹(`따라`·`그룹`) 상태가 없어 원본의
- *      판정 입력 자체가 없다. 항상 거짓인 술어를 두면 그룹 토픽이 이 자리를 놓쳐도 테스트가 통과하므로 자리만
- *      주석으로 남긴다. 그룹을 이식하는 토픽이 이 단계를 더한다.
+ *   3. 그룹(대장이 있거나 따르는 사람이 있음, PDMINV 포함 — `command1.c:787-796`)이면 "먼저 그룹에서 나오세요." —
+ *      `inGroup`.
  *   4. `level > 20 && class < INVINCIBLE`이면 도력(mp)을 0으로 빼앗는다 — `drainMp`.
  *   5~10. 사라짐 통지·재배치·나타남 통지·방 표시 — 핸들러(`ws/handlers/recall.ts`)가 맡는다.
  *
@@ -35,6 +34,7 @@ export function recallDestination(c: Pick<Character, 'familyRecall' | 'family'>)
 export const RECALL_MESSAGES = {
   fighting: '당신은 싸우고 있는 중입니다!!',
   atPlaza: '당신은 이미 광장에 와 있습니다!',
+  inGroup: '먼저 그룹에서 나오세요.', // command1.c:794
 } as const
 
 /** 도력 박탈 하한 — 이 레벨을 **넘으면** 빼앗긴다(원본 `level > 20`). */
@@ -47,6 +47,8 @@ export interface RecallInput {
   readonly roomId: number
   readonly level: number
   readonly classId: number
+  /** 대장이 있거나 따르는 사람이 있는지(`FollowRegistry.groupOf`). 없으면 false다. */
+  readonly inGroup?: boolean
 }
 
 export type RecallJudgement =
@@ -57,11 +59,14 @@ export type RecallJudgement =
     }
   | { readonly ok: true; readonly drainMp: boolean }
 
-/** 원본 순서대로 판정한다 — 전투 → 광장 → 박탈 여부. */
+/** 원본 순서대로 판정한다 — 전투 → 광장 → 그룹 → 박탈 여부. */
 export function judgeRecall(input: RecallInput): RecallJudgement {
   if (input.fighting) return { ok: false, reason: 'fighting', message: RECALL_MESSAGES.fighting }
   if (input.roomId === RECALL_ROOM_ID) {
     return { ok: false, reason: 'atPlaza', message: RECALL_MESSAGES.atPlaza }
+  }
+  if (input.inGroup === true) {
+    return { ok: false, reason: 'inGroup', message: RECALL_MESSAGES.inGroup }
   }
   return { ok: true, drainMp: input.level > DRAIN_LEVEL_FLOOR && input.classId < INVINCIBLE }
 }
