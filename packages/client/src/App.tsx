@@ -8,6 +8,7 @@ import { useCommandQueue } from './commandLine/useCommandQueue'
 import { useComposer } from './commandLine/useComposer'
 import { ActionBar } from './components/ActionBar'
 import { CastForm } from './components/CastForm'
+import { ChannelFilter } from './components/ChannelFilter'
 import { CharacterList } from './components/CharacterList'
 import { CombatLog } from './components/CombatLog'
 import { isCombatLogEvent } from './components/combatLogFilter'
@@ -21,6 +22,8 @@ import { SayInput } from './components/SayInput'
 import { SessionErrorBanner } from './components/SessionErrorBanner'
 import { SessionPrompt } from './components/SessionPrompt'
 import { StatsPanel } from './components/StatsPanel'
+import { filterEventStream } from './components/streamChannel'
+import { useChannelFilter } from './components/useChannelFilter'
 import {
   WsClient,
   type CastTarget,
@@ -152,12 +155,19 @@ export function App({ socketFactory }: AppProps = {}) {
     [client],
   )
   const dismissError = useCallback(() => client.dismissError(), [client])
+  // 이벤트 로그에서 끈 채팅 채널 — 서버와 무관한 이 브라우저의 표시 설정이다.
+  const channelFilter = useChannelFilter()
 
   // 같은 events 버퍼를 전투 로그 대상(isCombatLogEvent)과 나머지로 나눠 두 패널에 중복 없이 넘긴다.
   // 훅 규칙상 조건 분기·renderPhase 밖 최상위에서 계산하고, 버퍼 참조가 바뀔 때만 다시 나눈다.
   const { combatEvents, otherEvents } = useMemo(
     () => splitCombatEvents(snapshot.events),
     [snapshot.events],
+  )
+  // 끈 채널은 이벤트 로그에 그릴 때만 거른다 — composer와 전투 로그는 거르지 않은 이벤트를 받는다.
+  const visibleOtherEvents = useMemo(
+    () => filterEventStream(otherEvents, channelFilter.hidden, snapshot.session.characterId),
+    [otherEvents, channelFilter.hidden, snapshot.session.characterId],
   )
 
   const { phase, characterList, activePrompt, lastError } = snapshot.session
@@ -243,7 +253,9 @@ export function App({ socketFactory }: AppProps = {}) {
             <SayInput onSay={say} disabled={controlsDisabled} />
             {/* 전투·주문 이벤트는 전투 로그에, 그 밖의 이벤트는 이벤트 로그에 나눠 그린다(중복 없음). */}
             <CombatLog events={combatEvents} selfCharacterId={snapshot.session.characterId} />
-            <EventLog events={otherEvents} selfCharacterId={snapshot.session.characterId} />
+            {/* 이벤트 로그 바로 위 — 로컬 표시 설정이라 미연결이어도 막지 않는다. */}
+            <ChannelFilter hidden={channelFilter.hidden} onToggle={channelFilter.toggle} />
+            <EventLog events={visibleOtherEvents} selfCharacterId={snapshot.session.characterId} />
             {/* composer 활성 중 줄은 별칭 확장·대기열·명령 해석을 거치지 않고 composer로 간다(빈 줄 포함). */}
             <CommandInput
               onSubmit={composer.active ? composer.submitLine : submitCommandLine}
