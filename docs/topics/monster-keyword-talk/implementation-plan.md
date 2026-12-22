@@ -345,28 +345,29 @@ F=docs/specs/transport-protocol.md
   Refs #206
   ```
 
-### [ ] Story 4: 대화 원본 판정과 공격·행동·주기 계획
+### [x] Story 4: 대화 원본 판정과 공격·행동·주기 계획
 
 - **Type**: tdd
 - **Goal**: 순수 함수 `judgeTalk`·`matchKeyword`(K4~K8)와 `planSocial`·`judgeGive`(A2·G3~G6)를 원본 줄 번호 대조 표와 property로 고정한다(G2·G3·G4 판정, §3.5, D5·D7·D10·D11).
 - **Tasks**:
-  - [ ] T4.1 — Implement judgeTalk and matchKeyword with oracle line table tests
+  - [x] T4.1 — Implement judgeTalk and matchKeyword with oracle line table tests
     - 새 `packages/server/src/talk/judgeTalk.ts`(< 150줄): 스펙 §3.5 결과 union(`base{text|null, hostile}`·`silent`·`reply{entry}`·`shrug{hostile}`). `keyword === null` 또는 `!MTALKS` → `base`(text = `creature.talk ?? ''`가 비면 `null`, hostile = MTLKAG), entries 없음·빈 배열 → `silent`(MTLKAG 무시), 첫 `key === keyword` → `reply`, 그 밖 → `shrug{hostile: MTLKAG}`. 입력을 바꾸지 않는다.
     - 새 테스트 `talk/judgeTalk.test.ts`(`it.each`, 행 이름에 `// command8.c:<줄>`): K4a·K4b·K4c·K5(키 없음·빈 배열·MTLKAG여도 적대 없음)·K7(첫 일치, 같은 키 두 항목 중 첫째, `누가?` 키 파일에 `누가` 입력은 일치)·K8(불일치, `누가?` 입력, MTLKAG 적대).
     - 새 `talk/judgeTalk.property.test.ts`: `matchKeyword`가 참조 구현(`entries.find(e => e.key === k)`)과 같고, 항목 키에 없는 문자열이면 `undefined`. 입력 배열 불변.
-  - [ ] T4.2 — Implement planSocial with monster visibility of the player
+  - [x] T4.2 — Implement planSocial with monster visibility of the player
     - 새 `packages/server/src/talk/talkActions.ts`(< 180줄) `planSocial({ creatureFlags, verb, targetPlayer, playerFlags, playerClass })`: MNOCIR(44) → `none`, `targetPlayer`이고 보임 → `targeted{verb}`, `targetPlayer`인데 못 봄 → `untargeted{verb, modifier: verb}`, 대상 없음 → `untargeted{verb}`(modifier 없음). 보임 = `!(PINVIS && !MDINVI) && !(playerClass >= CARETAKER && PDMINV)`(`creature.c:41-47`).
     - 테스트 `talk/talkActions.test.ts` A2 행(`// action.c:<줄>`): 대상 보임, PINVIS + MDINVI 없음, PINVIS + MDINVI, CARETAKER·SUB_DM·DM + PDMINV, class 9 + PDMINV(보임), 대상 없음, MNOCIR.
-  - [ ] T4.3 — Implement judgeGive in G3 to G6 order with rng seam
+  - [x] T4.3 — Implement judgeGive in G3 to G6 order with rng seam
     - `judgeGive({ template, carrier, rng })`: 템플릿 없음 → `no-template`(G3), `instantiateObjectTemplate` → `needsRandEnchant`면 `applyRandEnchant(props, rng)`(G4), `canCarry(carrier, toWeightNode(item), 'give')` 실패 → `full`(G5), `questnum > 0` → `quest-item`(G6), 아니면 `give{item}`. objectId ≤ 0은 변환기가 `null`로 만들어 이 함수에 오지 않는다(G2 — 핸들러 테스트가 본다).
     - 테스트 G 행: G3, G4(ORENCH 템플릿 + 고정 rng, ORENCH 없으면 rng 호출 0), G5(개수 150 통과·151 `full`, 무게 `=` 통과·`+1` `full`), G6(`questnum` 6), 정상.
     - 새 `talk/talkActions.property.test.ts`: 임의 소지 상태·템플릿에 대해 결과가 위 순서의 첫 실패 갈래와 같고(참조 구현), 입력 템플릿·carrier 불변, ORENCH 없는 템플릿이면 rng 호출 0.
 - **Completion Criteria**:
-  - [ ] `pnpm type-check`, `pnpm lint`, `pnpm test` 모두 exit 0
-  - [ ] 원본 줄 번호 표 존재: `grep -cE '// command8\.c:' packages/server/src/talk/judgeTalk.test.ts` 8 이상, `grep -cE '// (command8|action)\.c:' packages/server/src/talk/talkActions.test.ts` 10 이상
-  - [ ] 순수성 검증: P-V 금지 패턴 셋째·넷째 줄 출력 0, exit 1
-  - [ ] `wc -l packages/server/src/talk/judgeTalk.ts` 150 미만, `wc -l packages/server/src/talk/talkActions.ts` 180 미만
-  - [ ] P-L·P-A(기존 파일 변경 없음)·P-F·P-T(기존 테스트 변경 없음)·P-V·P-X 통과
+  - [x] `pnpm type-check`, `pnpm lint`, `pnpm test` 모두 exit 0
+  - [x] 원본 줄 번호 표 존재: `grep -cE '// command8\.c:' packages/server/src/talk/judgeTalk.test.ts` 8 이상, `grep -cE '// (command8|action)\.c:' packages/server/src/talk/talkActions.test.ts` 10 이상
+  - [x] 순수성 검증: P-V 금지 패턴 셋째·넷째 줄 출력 0, exit 1
+  - [x] `wc -l packages/server/src/talk/judgeTalk.ts` 150 미만, `wc -l packages/server/src/talk/talkActions.ts` 180 미만
+  - [x] P-L·P-A(기존 파일 변경 없음)·P-F·P-T(기존 테스트 변경 없음)·P-V·P-X 통과
+- **Done**: 013475af5516b93fea98d3880d14fda35c56340b
 - **Commit**: `feat(server): 몬스터 대화의 원본 판정과 행동·주기 계획을 더한다`
   ```
   기본 대화·무응답·키워드 응답·으쓱 갈래를 원본 판정 순서대로 고르고,
