@@ -176,32 +176,33 @@ git diff "$MB" -- packages/client/src | grep -E '^\+[^+]' | grep -E 'sessionStor
   Refs #62
   ```
 
-### [ ] Story 3: 채널 표시 상태 훅 useChannelFilter와 테스트 저장소 초기화
+### [x] Story 3: 채널 표시 상태 훅 useChannelFilter와 테스트 저장소 초기화
 - **Type**: tdd
 - **Goal**: 저장소에서 초기값을 읽고 토글마다 새 `ReadonlySet`을 만들어 저장하는 React 훅을 만들고, 테스트 사이 `localStorage` 누수를 막는다(G3).
 - **Tasks**:
-  - [ ] T3.0 — Record merge-base sha and measure B for test/setup.ts
+  - [x] T3.0 — Record merge-base sha and measure B for test/setup.ts
     - `git show "$MB":packages/client/src/test/setup.ts | wc -l` → B(확인값 11).
-  - [ ] T3.1 — Add localStorage.clear() after cleanup() in test/setup.ts
+  - [x] T3.1 — Add localStorage.clear() after cleanup() in test/setup.ts
     - `cleanup()`(:10) 바로 뒤 주석 1줄 + `localStorage.clear()` 1줄. 다른 줄은 바꾸지 않는다.
-  - [ ] T3.2 — Write useChannelFilter.test.tsx with renderHook cases
+  - [x] T3.2 — Write useChannelFilter.test.tsx with renderHook cases
     - 주입 저장소에 저장된 값으로 초기 복원(lazy init — `getItem` 1회).
     - `toggle(id)`가 새 Set 참조를 만들고 `setItem`을 호출, 같은 id 두 번 토글이면 원래 구성.
     - 저장소 미주입이면 `window.localStorage` 사용(jsdom), `window.localStorage` 접근이 던지면(getter를 `vi.spyOn`으로 throw) 메모리로만 동작하고 예외가 새지 않음.
-  - [ ] T3.3 — Run the tests and confirm they fail (RED)
-  - [ ] T3.4 — Implement useChannelFilter.ts with storage seam (GREEN)
+  - [x] T3.3 — Run the tests and confirm they fail (RED)
+  - [x] T3.4 — Implement useChannelFilter.ts with storage seam (GREEN)
     - 반환 `{ hidden: ReadonlySet<ChatStreamChannel>, toggle: (id) => void }`. `toggle`은 `useCallback`으로 참조 안정.
     - 기본 저장소는 `window.localStorage`를 try로 얻고, 실패하면 `null`(저장 없음).
 - **Completion Criteria**:
-  - [ ] `pnpm --filter client exec vitest run src/components/useChannelFilter.test.tsx src/components/channelFilterStorage.test.ts` exit 0
-  - [ ] `pnpm --filter client test` exit 0(setup 변경 뒤 기존 테스트 전체 회귀 없음)
-  - [ ] `pnpm --filter client type-check` exit 0, `pnpm --filter client lint` exit 0
-  - [ ] `wc -l < packages/client/src/test/setup.ts` 출력 ≤ B + 2(기본 13)
-  - [ ] `git diff --numstat "$MB" -- packages/client/src/test/setup.ts` 삭제 열 `0`(추가 전용)
-  - [ ] `wc -l < packages/client/src/components/useChannelFilter.ts` 출력 < 100, 테스트 < 400
-  - [ ] T3.3에서 실패(RED)를 확인한 기록이 Story 보고서에 있다
-  - [ ] P3 동결 검사 F 통과
-  - [ ] P4 추가 줄 검사 A 두 명령 모두 출력 0, exit 1
+  - [x] `pnpm --filter client exec vitest run src/components/useChannelFilter.test.tsx src/components/channelFilterStorage.test.ts` exit 0
+  - [x] `pnpm --filter client test` exit 0(setup 변경 뒤 기존 테스트 전체 회귀 없음)
+  - [x] `pnpm --filter client type-check` exit 0, `pnpm --filter client lint` exit 0
+  - [x] `wc -l < packages/client/src/test/setup.ts` 출력 ≤ B + 2(기본 13)
+  - [x] `git diff --numstat "$MB" -- packages/client/src/test/setup.ts` 삭제 열 `0`(추가 전용)
+  - [x] `wc -l < packages/client/src/components/useChannelFilter.ts` 출력 < 100, 테스트 < 400
+  - [x] T3.3에서 실패(RED)를 확인한 기록이 Story 보고서에 있다
+  - [x] P3 동결 검사 F 통과
+  - [x] P4 추가 줄 검사 A 두 명령 모두 출력 0, exit 1
+- **Done**: ac93be01232233fb498b4a1d9a6670211d725a07
 - **Commit**: `feat(client): 채널 표시 상태를 보존하는 useChannelFilter 훅을 추가한다`
   ```
   훅이 저장소에서 끈 채널 목록을 한 번 읽어 초기값으로 쓰고, 토글마다 새
