@@ -531,28 +531,29 @@ grep -c "PROTOCOL_VERSION = $N" docs/specs/transport-protocol.md
   Refs #37
   ```
 
-### [ ] Story 6: 착용 게이트·봐 배우자 연결과 실소켓·Mongo 통합
+### [x] Story 6: 착용 게이트·봐 배우자 연결과 실소켓·Mongo 통합
 
 - **Type**: tdd
 - **Goal**: 기혼 상태를 착용 게이트와 봐 결과에 연결하고, 청혼부터 재접속·이혼까지 실소켓과 실 Mongo로 고정한다(G1 저장, G5, §3.4 소비처, §3.10, D9·D10).
 - **Tasks**:
-  - [ ] T6.1 — Read real marital status in toWearActor
+  - [x] T6.1 — Read real marital status in toWearActor
     - `packages/server/src/items/wearActor.ts`: Pick에 `'spouseName'`, `married: isMarried(character)`, 머리 주석. `packages/server/src/items/wearActor.test.ts` G10, `packages/server/src/items/equip.wear.test.ts` 기혼 OMARRI 1케이스(G11).
-  - [ ] T6.2 — Emit the spouse key for married self and player looks
+  - [x] T6.2 — Emit the spouse key for married self and player looks
     - `packages/server/src/ws/handlers/infoLook.ts`: 도우미 `spouseOf(character)`와 `selfResult`·`playerResult` 끝 펼침 1줄씩. 몬스터 갈래는 그대로.
     - 새 테스트 `packages/server/src/ws/handlers/infoLook.marriage.test.ts`: 기혼 자신·기혼 사람은 `spouse`, 미혼·`null`·몬스터는 `'spouse' in result === false`.
-  - [ ] T6.3 — Add the live world marriage integration test on real Mongo
+  - [x] T6.3 — Add the live world marriage integration test on real Mongo
     - 새 테스트 `packages/server/src/ws/marriageLiveWorld.integration.test.ts`: `buildMongoSocketApp`에 mail 인자(`createMailStore`)를 넘긴다. 하네스는 고치지 않는다. 시드는 스펙 §3.10(A 남·B 여 `playedSeconds` 604800, C 남 0초 `noBroadcast`, D 여 0초, 방 3299, A·D 소지품에 물건 559).
     - 흐름: D `A 결혼` → `tooYoung` → A `B 결혼` → B `proposalReceived` → B `A 결혼` → A `proposalAccepted`, A·B·C·D 모두 `married` 공지 한 번 → B가 A를 봐 → `spouse` → A 사랑말 → B만 `received` → A 결혼반지 착용 성공, D는 `married-only` 거부 → A 접속 종료·flush 뒤 Mongo 문서의 `spouseName` 확인 → A 재접속 뒤 유지 → A `이혼` → B `divorceReceived` → B `이혼` → 두 문서 `spouseName: null`, D는 `divorced`를 받고 C는 받지 않음 → 착용 중인 반지는 그대로.
-  - [ ] T6.4 — Add the missing-spouse divorce integration test
+  - [x] T6.4 — Add the missing-spouse divorce integration test
     - 새 테스트 `packages/server/src/ws/marriageDivorceGone.integration.test.ts`: 삭제된 배우자 → `spouseGone`과 저장 문서 `spouseName: null`. 존재하는 오프라인 배우자 → `spouseOffline` 거부와 양쪽 문서 불변.
-  - [ ] T6.5 — Verify wear gate body and monster look stay unchanged
+  - [x] T6.5 — Verify wear gate body and monster look stay unchanged
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0(실 Mongo 통합 둘 포함, skip 0), 통과 수가 기준선 이상
-  - [ ] 고정값 제거: `grep -n 'married: false' packages/server/src/items/wearActor.ts` 출력 0·exit 1
-  - [ ] T6.5 검증: `git diff --exit-code "$MB" -- packages/server/src/items/wear.ts packages/server/src/items/equipAll.ts packages/server/src/ws/handlers/infoLook.test.ts` exit 0, `infoLook.marriage.test.ts`의 몬스터 케이스 통과
-  - [ ] P-A: `wearActor.ts` ≤ 3, `wearActor.test.ts` ≤ 3, `equip.wear.test.ts`·`infoLook.ts` 0
-  - [ ] P-L(Story 6 행)·P-F·P-T(G10·G11만)·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0(실 Mongo 통합 둘 포함, skip 0), 통과 수가 기준선 이상
+  - [x] 고정값 제거: `grep -n 'married: false' packages/server/src/items/wearActor.ts` 출력 0·exit 1
+  - [x] T6.5 검증: `git diff --exit-code "$MB" -- packages/server/src/items/wear.ts packages/server/src/items/equipAll.ts packages/server/src/ws/handlers/infoLook.test.ts` exit 0, `infoLook.marriage.test.ts`의 몬스터 케이스 통과
+  - [x] P-A: `wearActor.ts` ≤ 3, `wearActor.test.ts` ≤ 3, `equip.wear.test.ts`·`infoLook.ts` 0
+  - [x] P-L(Story 6 행)·P-F·P-T(G10·G11만)·P-X 통과
+- **Done**: 2373e8454a2fc589f9d59ace5a214e6af62604da
 - **Commit**: `feat(server): 기혼 상태를 착용 게이트와 봐 결과에 연결한다`
   ```
   결혼 전용 방어구 게이트가 늘 미혼으로 보던 값을 배우자 이름으로

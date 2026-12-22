@@ -11,6 +11,7 @@ import { interpretCommandLine } from './interpretCommandLine.js'
 import { CORE_VERB_LOCAL_REJECT } from './interpretCoreVerbCommand.js'
 import { EQUIP_LOCAL_REJECT } from './interpretEquipCommand.js'
 import { GROUP_LOCAL_REJECT } from './interpretGroupCommand.js'
+import { MARRIAGE_LOCAL_REJECT } from './interpretMarriageCommand.js'
 import { GIVE_LOCAL_REJECT } from './interpretGiveCommand.js'
 import { INCINERATE_LOCAL_REJECT } from './interpretIncinerateCommand.js'
 import { MELEE_LOCAL_REJECT } from './interpretMeleeSkillCommand.js'
@@ -30,6 +31,7 @@ const CHAT_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(CHAT_LOC
 const CORE_VERB_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(CORE_VERB_LOCAL_REJECT))
 const MOVEMENT_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(MOVEMENT_LOCAL_REJECT))
 const GROUP_REJECT_MESSAGES: ReadonlySet<string> = new Set(Object.values(GROUP_LOCAL_REJECT))
+const MARRIAGE_MESSAGES: ReadonlySet<string> = new Set(Object.values(MARRIAGE_LOCAL_REJECT))
 /** 접두 한 글자만으로도 인자 없음 거부에 닿는 나머지 동사의 문구. */
 const PREFIX_VERB_REJECT_MESSAGES: ReadonlySet<string> = new Set([
   ...Object.values(GIVE_LOCAL_REJECT),
@@ -130,6 +132,7 @@ function assertWellFormed(line: string): void {
         CORE_VERB_REJECT_MESSAGES.has(result.message) ||
         MOVEMENT_REJECT_MESSAGES.has(result.message) ||
         GROUP_REJECT_MESSAGES.has(result.message) ||
+        MARRIAGE_MESSAGES.has(result.message) ||
         PREFIX_VERB_REJECT_MESSAGES.has(result.message) ||
         isWearNotCarriedMessage(result.message),
     ).toBe(true)
