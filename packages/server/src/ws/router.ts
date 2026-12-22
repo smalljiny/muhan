@@ -71,6 +71,8 @@ import type { MailHandlerDeps } from './mailDeps.js'
 import { createFollowHandler, createLoseHandler } from './handlers/follow.js'
 import { createGroupListHandler, createGroupSayHandler } from './handlers/groupTalk.js'
 import type { GroupHandlerDeps } from './groupDeps.js'
+import { registerMarriageHandlers } from './marriageRegistration.js'
+import type { MarriageHandlerDeps } from './marriageDeps.js'
 import { withFollowers } from './followMovement.js'
 import { createBoardHandler } from './handlers/board.js'
 import type { BoardHandlerDeps } from './boardDeps.js'
@@ -238,6 +240,8 @@ export interface GameCommandDeps {
   readonly mail?: MailHandlerDeps
   /** 추종·그룹 명령 묶음 — 따라·내보내·그룹·그룹말(group:*)이 쓴다. 추종 저장소가 있을 때만 실린다(follow-group-commands D2). */
   readonly group?: GroupHandlerDeps
+  /** 결혼 명령 묶음 — 결혼·이혼·사랑말(marriage:*)이 쓴다. 우편 저장소가 있을 때만 실린다(marriage-commands D11). */
+  readonly marriage?: MarriageHandlerDeps
   /** 게시판 명령 묶음 — 목록·쓰기 시작·확정·읽기·글삭제(board:*)가 쓴다. 게시판 저장소가 있을 때만 실린다(D11). */
   readonly board?: BoardHandlerDeps
 }
@@ -464,6 +468,7 @@ export function createCommandRegistry(
     registry.set('group:list', createGroupListHandler(deps.group))
     registry.set('group:say', createGroupSayHandler(deps.group))
   }
+  if (deps !== undefined) registerMarriageHandlers(registry, deps.marriage)
   if (deps?.board !== undefined) {
     const boardHandler = createBoardHandler(deps.board)
     registry.set('board:list', boardHandler)

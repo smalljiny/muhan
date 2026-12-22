@@ -28,6 +28,7 @@ import { assembleSearchTrackDeps } from './searchTrackDeps.js'
 import { assemblePeekStealDeps } from './peekStealDeps.js'
 import { assembleMailDeps } from './mailDeps.js'
 import { assembleGroupDeps } from './groupDeps.js'
+import { assembleMarriageDeps } from './marriageDeps.js'
 import { assembleBoardDeps } from './boardDeps.js'
 import { createWorldAnnouncer } from './worldNotice.js'
 
@@ -155,6 +156,11 @@ export function buildGameCommandDeps(
       wiring.attackDeps.combatRegistry,
       wiring.followRegistry,
       resolveConnection,
+    ),
+    marriage: assembleMarriageDeps(
+      wiring.castDeps,
+      wiring.attackDeps.combatRegistry,
+      wiring.mailStore,
     ),
     board,
   }

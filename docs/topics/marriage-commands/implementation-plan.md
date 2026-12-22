@@ -407,46 +407,47 @@ grep -c "PROTOCOL_VERSION = $N" docs/specs/transport-protocol.md
   Refs #37
   ```
 
-### [ ] Story 3: 결혼 와이어와 클라이언트 전수 분류·사랑말 채널
+### [x] Story 3: 결혼 와이어와 클라이언트 전수 분류·사랑말 채널
 
 - **Type**: tdd
 - **Goal**: 문구 표·명령 3·이벤트 3·공지 kind 2·봐 `spouse` 키를 더하고 PROTOCOL을 `N`으로 올리며, 클라이언트 전수 표와 채널 `사랑말`을 맞춘다(G4 채널, §3.5·§3.6·§3.7 채널, D10·D12·D13·D14).
 - **Tasks**:
-  - [ ] T3.1 — Create marriageText.ts with the oracle message table
+  - [x] T3.1 — Create marriageText.ts with the oracle message table
     - 새 `packages/shared/src/protocol/marriageText.ts`: 스펙 §3.6 키 전부(마지막 착용 거부 행 제외). 항목마다 원본 줄 번호 주석. 원문 띄어쓰기를 그대로 둔다.
     - 새 테스트 `packages/shared/src/protocol/marriageText.test.ts`: 키 집합 정확 일치, 문구를 스펙 표와 문자 단위로 대조(행 이름에 줄 번호).
-  - [ ] T3.2 — Create marriageCommands.ts with three schemas and a tuple
+  - [x] T3.2 — Create marriageCommands.ts with three schemas and a tuple
     - 새 `packages/shared/src/protocol/marriageCommands.ts`: `marriage:marry{target 0..CHARACTER_NAME_MAX, id?}`·`marriage:divorce{id?}`·`marriage:say{text 0..CHAT_TEXT_MAX, id?}`, `MARRIAGE_COMMAND_SCHEMAS`(`as const`).
     - 새 테스트 `packages/shared/src/protocol/marriageCommands.test.ts`: 빈 문자열 통과, 상한과 상한 + 1, 여분 키 거부.
-  - [ ] T3.3 — Create marriageEvents.ts with three schemas and a tuple
+  - [x] T3.3 — Create marriageEvents.ts with three schemas and a tuple
     - 새 `packages/shared/src/protocol/marriageEvents.ts`: `marriageNameSchema`(길이 + `containsForbiddenNameChars` refine, export — C9), 본문 스키마(1..`CHAT_TEXT_MAX` + `containsForbiddenChatChars` refine), `marriage:result` kind 7, `marriage:notice` kind 4, `marriage:said`, `MARRIAGE_EVENT_SCHEMAS`(`as const`). correlationId는 없다.
     - 새 테스트 `packages/shared/src/protocol/marriageEvents.test.ts`: kind 11개 각각의 정상·여분 키, 이름이 없는 kind에 `name`을 실으면 거부, `marriage:said.name` null 허용, 금지 문자 거부.
-  - [ ] T3.4 — Register marriage schemas in unions and apply the events.ts budget rule
+  - [x] T3.4 — Register marriage schemas in unions and apply the events.ts budget rule
     - `packages/shared/src/protocol/commands.ts`·`events.ts`(P-G 자리): import 1줄과 `...marriageCommands.MARRIAGE_COMMAND_SCHEMAS, // …`·`...marriageEvents.MARRIAGE_EVENT_SCHEMAS, // …` 1줄. P-E 판정 결과를 적용한다.
     - `packages/shared/src/protocol/index.ts`: 문구·명령·이벤트 export 블록 셋.
     - 새 테스트 `packages/shared/src/protocol/marriageWire.test.ts`: 명령 셋·이벤트 셋·`chat:notice` 새 kind 둘이 union을 통과한다. `spouse`가 있는 봐·없는 봐가 모두 통과한다. 우편 이벤트 다섯과 게시판 이벤트 여섯의 `type`이 union에 남아 있다(대체 회귀 가드).
-  - [ ] T3.5 — Add married and divorced notice kinds and the look spouse key
+  - [x] T3.5 — Add married and divorced notice kinds and the look spouse key
     - `packages/shared/src/protocol/chatEvents.ts`: `married{first, second}`·`divorced{first, second}`(`characterNameSchema('chat:notice.first')` 형태).
     - `packages/shared/src/protocol/infoEvents.ts`: 생물 결과 `equipment` 뒤 `spouse: marriageNameSchema.optional(),`.
     - `packages/client/src/components/describeSocialEvent.ts`: case 둘을 `MARRIAGE_TEXT.marriedNotice`·`divorcedNotice`로 그린다(이 case가 없으면 컴파일되지 않는다, G15). 새 테스트 `packages/client/src/components/describeSocialEvent.marriage.test.ts`.
-  - [ ] T3.6 — Bump PROTOCOL_VERSION to develop + 1
+  - [x] T3.6 — Bump PROTOCOL_VERSION to develop + 1
     - `packages/shared/src/protocol/version.ts` 이력 끝에 빈 주석 줄과 문단("N — marriage-commands: 명령 `marriage:marry`·`marriage:divorce`·`marriage:say`, 이벤트 `marriage:result`·`marriage:notice`·`marriage:said`, `chat:notice` kind 둘, 봐 선택 키 `spouse`. 병합 직전 develop + 1.")을 더하고 값을 바꾼다. G7 세 줄을 고친다.
-  - [ ] T3.7 — Classify marriage events in client tables and add the 사랑말 channel
+  - [x] T3.7 — Classify marriage events in client tables and add the 사랑말 channel
     - `packages/client/src/components/combatLogFilter.ts` 3행 `false`. `packages/client/src/transport/errorLifetime.ts` `marriage:result` true, 나머지 false.
     - `packages/client/src/components/streamChannel.ts`: 1행 주석 "10개", `{ id: 'marriage', label: '사랑말' }`, `'marriage:said': 'marriage'`, `case 'marriage:said': return event.direction === 'sent'`.
     - 기존 테스트는 G1~G7만 고친다. 새 테스트 `packages/client/src/components/streamChannel.marriage.test.ts`: `marriage:said` → `marriage`, 나머지 둘 → `game`, 보낸 줄만 본인 작성, 채널을 끄면 받은 사랑말만 빠지고 보낸 줄·게임 줄은 남음, 새 채널이 없는 옛 숨김 집합에서는 보임.
-  - [ ] T3.8 — Verify existing look fixtures and union members stay valid
+  - [x] T3.8 — Verify existing look fixtures and union members stay valid
     - G13 테스트를 고치지 않고 통과시킨다. 우편·게시판 union 구성원은 T3.4 테스트로 확인한다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0, 통과 수가 기준선 이상
-  - [ ] P-B 값 일치 검사의 `version.ts`·`version.test.ts`·`index.test.ts` 세 줄이 각각 1을 출력
-  - [ ] 버전 이력 보존: `removed packages/shared/src/protocol/version.ts`가 옛 값 줄 하나만 출력
-  - [ ] `events.ts` 예산: `wc -l < packages/shared/src/protocol/events.ts`가 800 이하이고 `$L/events-budget.txt`의 갈래와 P-E 표의 줄 수가 일치
-  - [ ] 채널 수: `grep -c "id: '" packages/client/src/components/streamChannel.ts` 출력 10, `grep -cE 'toHaveLength\(10\)' packages/client/src/App.channelFilter.test.tsx` 출력 1
-  - [ ] e2e 라벨: `grep -c "'그룹말', '사랑말', '잡담'" packages/client/e2e/channelFilter.spec.ts` 출력 1, `grep -c '9개' packages/client/e2e/channelFilter.spec.ts` 출력 0·exit 1
-  - [ ] T3.8 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/handlers/infoLook.test.ts packages/server/src/ws/handlers/infoLook.board.test.ts` exit 0, `marriageWire.test.ts`의 우편·게시판 구성원 테스트 통과
-  - [ ] 서버 미등록: `grep -rnE "'marriage:(marry|divorce|say)'" packages/server/src --include='*.ts'` 출력 0·exit 1
-  - [ ] P-A(Story 3 행)·P-L(Story 3 행)·P-F·P-G·P-E·P-T(G1~G7만)·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0, 통과 수가 기준선 이상
+  - [x] P-B 값 일치 검사의 `version.ts`·`version.test.ts`·`index.test.ts` 세 줄이 각각 1을 출력
+  - [x] 버전 이력 보존: `removed packages/shared/src/protocol/version.ts`가 옛 값 줄 하나만 출력
+  - [x] `events.ts` 예산: `wc -l < packages/shared/src/protocol/events.ts`가 800 이하이고 `$L/events-budget.txt`의 갈래와 P-E 표의 줄 수가 일치
+  - [x] 채널 수: `grep -c "id: '" packages/client/src/components/streamChannel.ts` 출력 10, `grep -cE 'toHaveLength\(10\)' packages/client/src/App.channelFilter.test.tsx` 출력 1
+  - [x] e2e 라벨: `grep -c "'그룹말', '사랑말', '잡담'" packages/client/e2e/channelFilter.spec.ts` 출력 1, `grep -c '9개' packages/client/e2e/channelFilter.spec.ts` 출력 0·exit 1
+  - [x] T3.8 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/handlers/infoLook.test.ts packages/server/src/ws/handlers/infoLook.board.test.ts` exit 0, `marriageWire.test.ts`의 우편·게시판 구성원 테스트 통과
+  - [x] 서버 미등록: `grep -rnE "'marriage:(marry|divorce|say)'" packages/server/src --include='*.ts'` 출력 0·exit 1
+  - [x] P-A(Story 3 행)·P-L(Story 3 행)·P-F·P-G·P-E·P-T(G1~G7만)·P-X 통과
+- **Done**: 81b5dc3f6c14cfc30911b4b139f055ec3debc2c0
 - **Commit**: `feat(shared): 결혼·이혼·사랑말 명령과 이벤트를 와이어에 더한다`
   ```
   명령 셋과 결과·통지·사랑말 이벤트 셋, 원문 문구 표를 더하고 전 서버
