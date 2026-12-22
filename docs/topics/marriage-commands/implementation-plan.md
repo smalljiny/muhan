@@ -332,29 +332,30 @@ grep -c "PROTOCOL_VERSION = $N" docs/specs/transport-protocol.md
 
 ## Story List
 
-### [ ] Story 1: 배우자 저장 필드와 결혼 나이·결혼식장 상수
+### [x] Story 1: 배우자 저장 필드와 결혼 나이·결혼식장 상수
 
 - **Type**: tdd
 - **Goal**: 캐릭터 선택 필드 `spouseName`과 상수 `MARRIAGE_AGE`·`RMARRI`를 더한다(G1, §3.2, D1).
 - **Tasks**:
-  - [ ] T1.1 — Add optional nullable spouseName to characterSchema
+  - [x] T1.1 — Add optional nullable spouseName to characterSchema
     - `packages/shared/src/schema/character.ts` `playedSeconds` 뒤 주석 2줄(원본 `key[2]`, `null`·키 부재 = 미혼)과 `spouseName: z.string().min(1).max(CHARACTER_NAME_MAX).nullable().optional(),`.
     - 새 테스트 `packages/shared/src/schema/character.spouseName.test.ts`: 키 부재·`null`·1자·40자 통과, 빈 문자열·41자·숫자 거부, 키가 없는 문서를 parse해도 키가 생기지 않음.
-  - [ ] T1.2 — Add spouseName to the characterSchema EXPECTED_KEYS guard
+  - [x] T1.2 — Add spouseName to the characterSchema EXPECTED_KEYS guard
     - `packages/server/src/world/markCharacterDirty.test.ts` `'spells',` 뒤 `'spouseName',`(정렬 순서 유지). 먼저 스키마만 바꿔 이 가드가 실패하는 것을 확인한다.
-  - [ ] T1.3 — Add MARRIAGE_AGE and RMARRI constants
+  - [x] T1.3 — Add MARRIAGE_AGE and RMARRI constants
     - `packages/shared/src/progression/playTime.ts` `VOTING_AGE` 뒤 `/** 결혼 최소 나이(command11.c:1134·1169). */`와 `export const MARRIAGE_AGE = 25`. 배럴은 `export *`라 고치지 않는다.
     - `packages/server/src/world/roomFlags.ts` 끝에 주석(`mtype.h:342`, 기준 월드 3299 `예식장`)과 `export const RMARRI = 41`.
     - 새 테스트 `packages/shared/src/progression/playTime.marriageAge.test.ts`: `ageFromPlayedSeconds(7 * 86400 - 1) < MARRIAGE_AGE`, `ageFromPlayedSeconds(7 * 86400) === MARRIAGE_AGE`.
-  - [ ] T1.4 — Verify snapshot code and persistence schemas need no change
+  - [x] T1.4 — Verify snapshot code and persistence schemas need no change
     - `packages/server/src/world/markCharacterDirty.ts`·`packages/server/src/repo/`·`packages/server/src/ws/reconnectRevert.testutil.ts` 불변.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령 모두 exit 0, 통과 수가 기준선 이상
-  - [ ] `grep -c "'spouseName'" packages/server/src/world/markCharacterDirty.test.ts` 출력 1
-  - [ ] `grep -cE '^export const MARRIAGE_AGE = 25$' packages/shared/src/progression/playTime.ts`와 `grep -cE '^export const RMARRI = 41$' packages/server/src/world/roomFlags.ts`가 각각 1을 출력
-  - [ ] T1.4 검증: `git diff --exit-code "$MB" -- packages/server/src/world/markCharacterDirty.ts packages/server/src/repo packages/server/src/ws/reconnectRevert.testutil.ts` exit 0
-  - [ ] P-A: 이 Story의 기존 파일은 모두 삭제 0
-  - [ ] P-L(Story 1 행)·P-F·P-G·P-T(G8만)·P-X 통과
+  - [x] P-V 다섯 명령 모두 exit 0, 통과 수가 기준선 이상
+  - [x] `grep -c "'spouseName'" packages/server/src/world/markCharacterDirty.test.ts` 출력 1
+  - [x] `grep -cE '^export const MARRIAGE_AGE = 25$' packages/shared/src/progression/playTime.ts`와 `grep -cE '^export const RMARRI = 41$' packages/server/src/world/roomFlags.ts`가 각각 1을 출력
+  - [x] T1.4 검증: `git diff --exit-code "$MB" -- packages/server/src/world/markCharacterDirty.ts packages/server/src/repo packages/server/src/ws/reconnectRevert.testutil.ts` exit 0
+  - [x] P-A: 이 Story의 기존 파일은 모두 삭제 0
+  - [x] P-L(Story 1 행)·P-F·P-G·P-T(G8만)·P-X 통과
+- **Done**: 407816f82c914d2ad9d491762b01d8d4bc9ccbf8
 - **Commit**: `feat(shared): 캐릭터에 배우자 이름 필드와 결혼 나이 상수를 더한다`
   ```
   원본 key[2]와 PMARRI를 캐릭터 선택 필드 spouseName 하나로 옮긴다. 키
