@@ -182,37 +182,38 @@ develop 병합이 필요하면 Story 경계(작업 트리 깨끗)에서만 `git 
 
 ## Story List
 
-### [ ] Story 1: 마지막 접속 벽시계 필드·스냅샷 스탬프와 사용자정보 조회 저장소
+### [x] Story 1: 마지막 접속 벽시계 필드·스냅샷 스탬프와 사용자정보 조회 저장소
 
 - **Type**: tdd
 - **Goal**: 캐릭터 스냅샷마다 벽시계 `lastSeenAtMs`를 찍어 저장하고, 이름으로 조회 프로필을 찾는 캐릭터 저장소 메서드와 가장 최근 편지 시각 조회, 둘을 묶은 `FingerStore`를 만든다(G2, §3.2·§3.3, D2~D4·D6).
 - **Tasks**:
-  - [ ] T1.1 — Add optional lastSeenAtMs field to characterSchema after lastSeenTick
+  - [x] T1.1 — Add optional lastSeenAtMs field to characterSchema after lastSeenTick
     - `packages/shared/src/schema/character.ts` 221행 뒤에 스펙 §3.2 주석 2줄 + `lastSeenAtMs: z.int().min(0).optional(),`(+3). `schemaVersion` 8 유지.
     - 새 테스트 `packages/shared/src/schema/character.lastSeenAtMs.test.ts`: 키 부재 통과(키가 생기지 않음), 0·양의 정수 통과, 음수·소수·문자열·`NaN` 거부, `characterPatchSchema`(서버 `repo/characterSchemas.ts`는 `partial()` 파생)에서도 같은 범위 — 서버 쪽 검증은 Story 1의 서버 테스트 파일에서 한다.
-  - [ ] T1.2 — Stamp lastSeenAtMs in createMarkCharacterDirty via optional wallNowMs
+  - [x] T1.2 — Stamp lastSeenAtMs in createMarkCharacterDirty via optional wallNowMs
     - `packages/server/src/world/markCharacterDirty.ts`: 219행 뒤 `wallNowMs?: () => number,` 삽입, 224행 뒤 `if (wallNowMs !== undefined) snapshot.lastSeenAtMs = wallNowMs()` 삽입, JSDoc에 한 줄 추가. 기존 줄 삭제 0.
     - `markCharacterDirty.test.ts`: `EXPECTED_KEYS`에 `'lastSeenAtMs'`(567행 뒤), 스탬프 describe 뒤 새 describe — 주입 시 스냅샷마다 호출 시점 값, 라이브 객체에 키를 만들지 않음, 라이브 기존 값 유지·스냅샷만 덮음, 미주입이면 키 없음, `now`와 함께 주입하면 두 키가 모두 실림, 스탬프된 스냅샷이 `characterPatchSchema` 통과.
-  - [ ] T1.3 — Pass systemWallClockMs to the two production createMarkCharacterDirty calls
+  - [x] T1.3 — Pass systemWallClockMs to the two production createMarkCharacterDirty calls
     - `ws/liveWorldWiring.ts:237`과 `ws/itemCommandDeps.ts:90`에 셋째 인자 `systemWallClockMs`(`./infoDeps.js`에서 import). 두 파일 모두 바꾼 줄만 prettier 형식.
     - 새 테스트 `packages/server/src/ws/lastSeenAtStamp.test.ts`: `createLiveWorldWiring`의 `markCharacterDirty`·`lifecyclePort.onSessionEnd` 스냅샷과 `assembleItemCommandDeps(...).markCharacterDirtyRelocating` 스냅샷이 `lastSeenAtMs`를 싣고 값이 호출 전후 `Date.now()` 사이(경계 포함)다. 기존 `liveWorldWiring.test.ts`·`itemCommandDeps.test.ts`는 고치지 않는다.
-  - [ ] T1.4 — Extract name-candidate lookup and add findFingerProfileByName
+  - [x] T1.4 — Extract name-candidate lookup and add findFingerProfileByName
     - `repo/characterRepository.ts`: 후보 [첫 ASCII 대문자화, 원문, ASCII 소문자화] 생성·`$in` 조회·우선순위 선택을 비공개 `findByNameCandidates(name, projection)`로 옮기고 `findActiveByName`이 쓴다(반환은 바이트 단위로 같다). 새 `findFingerProfileByName(name)`은 프로젝션 `{_id, name, class, race, lastSeenAtMs, lastSeenTick}`을 쓰고 결과를 `characterSchema.pick({_id, name, class, race, lastSeenAtMs, lastSeenTick})` 경계 스키마로 검증한다. 반환 타입은 저장소 파일 안에서 `z.infer`로 정의한다(`finger/`를 import하지 않는다).
     - 새 실 Mongo 테스트 `packages/server/src/repo/characterRepository.finger.test.ts`(기존 `characterRepository.test.ts` 설정 선례): 후보 우선순위(`Kim`·`kim` 공존), 삭제 캐릭터 제외, 반환 키 집합이 정확히 6개 이하(없는 선택 키는 키 부재), `lastSeenAtMs` 없는 구버전 문서, 빈 이름 거부, `findActiveByName` 회귀 없음(같은 입력에 대해 `{_id, name}` 결과가 리팩터 전과 같은 표).
-  - [ ] T1.5 — Add MailRepository.latestSentAt using the existing index in reverse
+  - [x] T1.5 — Add MailRepository.latestSentAt using the existing index in reverse
     - `repo/mailRepository.ts` `hasLetters`(125-130) 뒤: `this.filterFor(recipientId)`로 검증 후 `findOne(filter, { sort: { sentAt: -1, _id: -1 }, projection: { sentAt: 1 } })`, 없으면 `null`, 있으면 `sentAt.getTime()`. 새 인덱스 없음.
     - 새 실 Mongo 테스트 `packages/server/src/repo/mailRepository.latestSentAt.test.ts`: 빈 우편함 `null`, 셋 중 가장 큰 `sentAt`, 같은 `sentAt` 두 통이면 `_id` 큰 쪽의 시각, 다른 받는 사람 편지 무시, 빈 `recipientId` 거부, `explain`의 승자 계획이 `{recipientId:1, sentAt:1, _id:1}` 인덱스 스캔(`IXSCAN`)이다.
-  - [ ] T1.6 — Create FingerStore bundling profile and latest mail lookups
+  - [x] T1.6 — Create FingerStore bundling profile and latest mail lookups
     - 새 `packages/server/src/finger/fingerStore.ts`(< 50줄): 스펙 §3.3의 `FingerProfile`·`FingerStore` 인터페이스와 `createFingerStore(characters, mails)` — `findProfileByName` → `findFingerProfileByName`, `latestMailAt` → `latestSentAt` 위임. 생성자 인자는 두 저장소의 필요한 메서드만 `Pick`한 타입.
     - 새 테스트 `finger/fingerStore.test.ts`: 위임·반환 그대로, 저장소 reject 전파.
 - **Completion Criteria**:
-  - [ ] `pnpm type-check`, `pnpm lint`, `pnpm test` 모두 exit 0
-  - [ ] T1.1~T1.6의 새 테스트 파일이 모두 존재하고 통과한다(`git diff --name-only --diff-filter=A "$MB"`에 6개 새 테스트·`fingerStore.ts`가 보인다)
-  - [ ] P-A: `markCharacterDirty.ts`·`markCharacterDirty.test.ts`·`mailRepository.ts`·`character.ts` 삭제 0, `liveWorldWiring.ts`·`itemCommandDeps.ts` 삭제 1, `characterRepository.ts` 삭제 2~14이고 모두 MB 기준 106-119행 범위, 그 밖 파일 삭제 0
-  - [ ] `findActiveByName` 동작 보존 검증: 기존 `characterRepository.test.ts`가 수정 없이 통과(`git diff --exit-code "$MB" -- packages/server/src/repo/characterRepository.test.ts` exit 0)
-  - [ ] 스냅샷 스탬프 미주입 조립 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/liveWorldWiring.test.ts packages/server/src/ws/itemCommandDeps.test.ts packages/server/src/ws/handlers/trainHandler.testutil.ts` exit 0이고 테스트가 통과
-  - [ ] `added 'packages/server/src/ws/liveWorldWiring.ts' 'packages/server/src/ws/itemCommandDeps.ts' | grep -cE 'systemWallClockMs'` 출력이 4(각 파일 import 1 + 호출 인자 1)
-  - [ ] P-L(해당 행)·P-F·P-G·P-T(이 Story 행만)·P-X 통과
+  - [x] `pnpm type-check`, `pnpm lint`, `pnpm test` 모두 exit 0
+  - [x] T1.1~T1.6의 새 테스트 파일이 모두 존재하고 통과한다(`git diff --name-only --diff-filter=A "$MB"`에 6개 새 테스트·`fingerStore.ts`가 보인다)
+  - [x] P-A: `markCharacterDirty.ts`·`markCharacterDirty.test.ts`·`mailRepository.ts`·`character.ts` 삭제 0, `liveWorldWiring.ts`·`itemCommandDeps.ts` 삭제 1, `characterRepository.ts` 삭제 2~14이고 모두 MB 기준 106-119행 범위, 그 밖 파일 삭제 0
+  - [x] `findActiveByName` 동작 보존 검증: 기존 `characterRepository.test.ts`가 수정 없이 통과(`git diff --exit-code "$MB" -- packages/server/src/repo/characterRepository.test.ts` exit 0)
+  - [x] 스냅샷 스탬프 미주입 조립 보존 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/liveWorldWiring.test.ts packages/server/src/ws/itemCommandDeps.test.ts packages/server/src/ws/handlers/trainHandler.testutil.ts` exit 0이고 테스트가 통과
+  - [x] `added 'packages/server/src/ws/liveWorldWiring.ts' 'packages/server/src/ws/itemCommandDeps.ts' | grep -cE 'systemWallClockMs'` 출력이 4(각 파일 import 1 + 호출 인자 1)
+  - [x] P-L(해당 행)·P-F·P-G·P-T(이 Story 행만)·P-X 통과
+- **Done**: 9fe7d44c80af5eaf72c0f294d46537b3e553433a
 - **Commit**: `feat(server): 마지막 접속 벽시계 시각을 저장하고 사용자정보 조회 저장소를 더한다`
   ```
   캐릭터 스냅샷마다 벽시계 epoch ms를 선택 필드 lastSeenAtMs로 찍는다.
