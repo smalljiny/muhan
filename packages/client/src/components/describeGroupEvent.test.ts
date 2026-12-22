@@ -28,7 +28,7 @@ const ROWS: readonly Row[] = [
   [
     '대장을 바꾼다 — 떠난 문구가 먼저다',
     { type: 'group:followed', previousLeader: '영희', leader: '철수' },
-    `${GROUP_TEXT.stoppedFollowing('영희')} ${GROUP_TEXT.nowFollowing('철수')}`,
+    `${GROUP_TEXT.stoppedFollowing('영희')}\n${GROUP_TEXT.nowFollowing('철수')}`,
   ],
   [
     '인자 없는 내보내',

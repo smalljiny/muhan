@@ -54,6 +54,8 @@ const MULTILINE_EVENT_TYPES: ReadonlySet<ServerEvent['type']> = new Set([
   'world:room',
   'finger:result',
   'group:members',
+  // 대장을 바꾼 두 줄(describeGroupEvent).
+  'group:followed',
 ])
 // 체력 막대 색 단계별 글자색 — 원본 display_status의 ANSI 색(creature.c:906-916)에 대응한다(계획 P5).
 const HP_BAR_TIER_COLOR: Readonly<Record<HpBarTier, string>> = {

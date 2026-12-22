@@ -4,7 +4,7 @@ import { judgeRecall, recallDestination, RECALL_MESSAGES, RECALL_ROOM_ID } from 
 
 /**
  * 귀환 순수 판정 — 오라클 `command1.c` 귀환 단계 1(전투)·2(광장)·4(도력 박탈 조건) 순서를 고정한다.
- * 그룹 게이트(단계 3)는 두지 않는다(D3).
+ * 그룹 게이트(단계 3)는 `recall.group.test.ts`가 맡는다.
  */
 
 const OTHER_ROOM = 1002

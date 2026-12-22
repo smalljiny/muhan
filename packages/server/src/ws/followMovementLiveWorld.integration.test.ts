@@ -29,7 +29,7 @@ const rooms = () => [
     name: '광장',
     exits: [makeExitTo('북', NORTH), makeExitTo('남', HIGH)],
   }),
-  makeRoom({ roomId: NORTH, name: '북쪽 길' }),
+  makeRoom({ roomId: NORTH, name: '북쪽 길', exits: [makeExitTo('남', START)] }),
   makeRoom({ roomId: HIGH, name: '고수의 방', lolevel: HIGH_LEVEL }),
 ]
 
@@ -38,7 +38,7 @@ describe('따르는 사람 이동 (실 소켓 · 실 Mongo)', () => {
 
   /** 세 사람이 출발 방에 들어온 뒤 `[따르는 사람, 대장]` 순서대로 따라간다. */
   async function start(follows: ReadonlyArray<readonly [Person, Person]>) {
-    const { of, roomsNow } = await enterAll(rooms())
+    const { of, roomsNow, drop, rejoin } = await enterAll(rooms())
     for (const [follower, leader] of follows) {
       send(of(follower), { type: 'group:follow', target: leader.name })
       expect(await framesUntilEcho(of(follower))).toContainEqual({
@@ -58,6 +58,8 @@ describe('따르는 사람 이동 (실 소켓 · 실 Mongo)', () => {
         return { a, b: await framesUntilEcho(of(PB)), c: await framesUntilEcho(of(PC)) }
       },
       roomsNow,
+      drop,
+      rejoin,
     }
   }
 
@@ -113,5 +115,28 @@ describe('따르는 사람 이동 (실 소켓 · 실 Mongo)', () => {
     expect(await framesUntilEcho(h.of(PB))).toMatchObject([
       { type: 'group:members', leader: { name: PA.name }, members: [{ name: PB.name }] },
     ])
+  })
+
+  it('소켓이 끊긴 사람은 남고, 유예 안에 돌아오면 관계가 그대로라 다시 따라온다', async () => {
+    const h = await start([[PB, PA]])
+    const moveLeader = async (direction: string) => {
+      send(h.of(PA), { type: 'world:move', direction })
+      await framesUntilEcho(h.of(PA))
+    }
+
+    await h.drop(PB)
+    await moveLeader('북')
+    expect(h.roomsNow()).toEqual([NORTH, START, START])
+
+    expect(await h.rejoin(PB)).toBe('session:resumed')
+    await framesUntilEcho(h.of(PB))
+    send(h.of(PB), { type: 'group:list' })
+    expect(await framesUntilEcho(h.of(PB))).toMatchObject([
+      { type: 'group:members', leader: { name: PA.name }, members: [{ name: PB.name }] },
+    ])
+
+    await moveLeader('남')
+    await moveLeader('북')
+    expect(h.roomsNow()).toEqual([NORTH, NORTH, START])
   })
 })

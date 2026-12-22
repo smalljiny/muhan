@@ -23,6 +23,13 @@ describe('EventLog group rows', () => {
     expect(code?.textContent?.split('\n')).toHaveLength(3)
   })
 
+  it('shows leaving the old leader and following the new one on two lines', () => {
+    const code = renderCode({ type: 'group:followed', previousLeader: '영희', leader: '철수' })
+
+    expect(code?.style.whiteSpace).toBe('pre-wrap')
+    expect(code?.textContent?.split('\n')).toHaveLength(2)
+  })
+
   it('does not preserve whitespace for group talk', () => {
     const code = renderCode({
       type: 'group:said',

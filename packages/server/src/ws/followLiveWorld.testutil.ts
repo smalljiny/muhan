@@ -15,7 +15,7 @@ import {
   type MongoSocketApp,
 } from './mongoSocketHarness.testutil.js'
 import { useLiveWorldTestEnv } from './multiAccountLiveWorld.testutil.js'
-import type { MessageReader } from './wsTestClient.testutil.js'
+import { waitFor, type MessageReader } from './wsTestClient.testutil.js'
 
 /**
  * 추종·그룹 실소켓 테스트 공용 — 실 소켓·실 Mongo 하네스에 여러 사람을 들여보내고 `debug:echo`를 표지로 프레임을 모은다.
@@ -107,11 +107,14 @@ export function useFollowLiveWorld(dbName: string, people: readonly Person[], st
     apps.push(app)
     const url = await listen(app)
     const joined = new Map<Person, Joined>()
-    for (const person of people) {
+    /** 새 소켓으로 들어와 그 사람의 연결로 삼고, 첫 진입 프레임의 종류를 돌려준다. */
+    const enter = async (person: Person): Promise<ServerEvent['type']> => {
       const client = connect(url, `${person.id}-cookie`)
-      const { reader } = await enterWorld(client, person.id)
+      const { reader, entered } = await enterWorld(client, person.id)
       joined.set(person, { client, reader })
+      return entered.type
     }
+    for (const person of people) await enter(person)
     for (const j of joined.values()) await framesUntilEcho(j)
     return {
       of: (person: Person): Joined => {
@@ -119,6 +122,13 @@ export function useFollowLiveWorld(dbName: string, people: readonly Person[], st
         if (j === undefined) throw new Error(`진입하지 않았다: ${person.name}`)
         return j
       },
+      /** 소켓을 끊고 서버가 재접속 유예에 들 때까지 기다린다. */
+      drop: async (person: Person): Promise<void> => {
+        joined.get(person)?.client.terminate()
+        await waitFor(() => app.app.wsSessionRegistry.get(person.id)?.link === 'link-dead')
+      },
+      /** 유예 안에 새 소켓으로 다시 들어온다. */
+      rejoin: enter,
       /** 지금 있는 방, `people` 순서대로. */
       roomsNow: () => people.map(({ id }) => app.liveRegistry.get(id)?.character.currentRoom),
     }
