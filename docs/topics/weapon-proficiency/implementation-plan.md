@@ -221,24 +221,25 @@ pnpm deps:check
   Refs #396
   ```
 
-### [ ] Story 4: 기습·맹공 성장과 임무 몫
+### [x] Story 4: 기습·맹공 성장과 임무 몫
 
 - **Type**: tdd
 - **Goal**: 공통 타격을 거치지 않는 두 기술과 임무 완료도 원본처럼 무기 숙련을 올린다(G3·G5, 스펙 §3.4, D8).
 - **Tasks**:
-  - [ ] T4.1 — Write failing tests for backstab and bash growth
+  - [x] T4.1 — Write failing tests for backstab and bash growth
     - 새 `packages/server/src/ws/handlers/meleeSkillCreature.weaponGrowth.test.ts`: 기습·맹공이 맞으면 `strike.damage.ledger`로 계산한 양을 한 번 통지하고 사망 seam보다 먼저다. 빗맞음·맨손·성장량 0·교란·차기는 통지하지 않는다. 대기 공유 기술도 통지하지 않는다.
-  - [ ] T4.2 — Notify growth before strikeCreature for backstab and bash
+  - [x] T4.2 — Notify growth before strikeCreature for backstab and bash
     - `executeCreatureMeleeSkill`에서 `strikeCreature` 앞에 둔다. `strikeCreature` 안에는 넣지 않는다. 머리 주석의 "숙련은 옮기지 않는다(D11)"를 고친다.
-  - [ ] T4.3 — Write failing tests for the quest share of weapon proficiency
+  - [x] T4.3 — Write failing tests for the quest share of weapon proficiency
     - 새 `packages/server/src/quest/quests.weaponShare.test.ts`: 필드 없는 `weapon: 3` 문서는 셋째 칸이 `1024 + 몫`이고 나머지는 몫이다. 필드가 있으면 그 값에 더한다. 두 임무를 이어 완료하면 두 몫이 쌓인다. 입력을 바꾸지 않는다. G3·G4를 고친다.
-  - [ ] T4.4 — Add the weapon share to completeQuest
+  - [x] T4.4 — Add the weapon share to completeQuest
     - `addProficiencyShare`를 쓰고 "그 몫은 버리고" 주석을 고친다. 완료 뒤 전투상태는 기존 재조립 경로가 새 값을 싣는다.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/handlers/meleeSkillCreature.weaponGrowth.test.ts src/quest/quests.weaponShare.test.ts src/quest/quests.test.ts src/ws/handlers/questCommit.test.ts` exit 0
-  - [ ] 기존 단언 보존: `removed "$S/quest/quests.test.ts" "$S/ws/handlers/questCommit.test.ts"` 출력 0줄, exit 1
-  - [ ] P-L·P-F·P-T(G1~G4만) 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/handlers/meleeSkillCreature.weaponGrowth.test.ts src/quest/quests.weaponShare.test.ts src/quest/quests.test.ts src/ws/handlers/questCommit.test.ts` exit 0
+  - [x] 기존 단언 보존: `removed "$S/quest/quests.test.ts" "$S/ws/handlers/questCommit.test.ts"` 출력 0줄, exit 1
+  - [x] P-L·P-F·P-T(G1~G4만) 통과
+- **Done**: df653f07a6c4ae4ad903d20776abb8fb9d8e4cb1
 - **Commit**: `feat(server): 기습과 맹공, 임무 보상으로 무기 숙련을 올린다`
   ```
   기습과 맹공은 공통 타격을 거치지 않아 따로 성장을 알린다. 임무 완료는 마법

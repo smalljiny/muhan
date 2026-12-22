@@ -112,7 +112,7 @@ flags(hex string) 위에서 `world/hexFlags.js`의 `F_ISSET`으로 비트를 판
 - `weaponAdjustment` = `findWieldedPair`가 고른 착용 무기의 `template.adjustment`(슬롯 번호로 판정 — HELD 무기 오인 방지, WIELD 미착용이면 0).
 
 **WIELD 판정을 복제하지 않는다(#121).** 슬롯 좌표 `WIELD_SLOT`은 원산지인 `taxonomy.ts`가 담당하고(wearflag는 1-based, `ObjectInstance.slot`은 0-based라 −1 파생), 선택 자체는 `findWieldedPair(equipped)`가 단독 담당한다. 이유는 명중 보정(`weaponAdjustment`)과 무기 피해 서술자(`combat/assemblePlayerCombatState`의 `WeaponDamage`)가 **서로 다른 모듈에서 만들어지면서 같은 아이템을 설명해야** 하기 때문이다. 각자 판정을 복제하면 그 일치가 두 구현의 우연한 동형성에 기대게 되고, 한쪽에 조건이 하나 붙는 날(부서진 무기 제외 등) 조용히 갈린다 — 두 모듈 각자는 자기 안에서 일관되므로 어느 테스트도 그 갈라짐을 잡지 못한다. 후보가 여럿이면 입력 순서상 첫 매치이며 `pairObjects`가 인벤 순서를 보존한다.
-- `weaponProficiency`는 명시 입력 인자를 그대로 변환 결과에 싣는다(Character.proficiency[5] 어댑터는 E6 보류).
+- `weaponProficiency`는 명시 입력 인자를 그대로 변환 결과에 싣는다. 캐릭터의 숙련 환산값은 `buildStatContext`가 넣는다([combat.md](combat.md) §무기 숙련).
 
 ### rand_enchant (`enchant.ts`)
 
@@ -602,7 +602,7 @@ OCNDES로 전부 사라진 `모두` 넣기는 상태가 바뀌었으므로 결�
 - **연결 보류(Non-goal)** — **연결됨**: 인벤토리 로딩(세션 진입 시 로드, 저장 대기 중인 objects 반영), 소지품 이름 해석, `progress:study`의 객체 파괴(write-behind 삭제), 처치 드롭의 룸 배치, 금화 줍기(#196), 일반 아이템 단건 줍기·소지품 조회·인벤 스냅샷·objects write-back(#222), 버리기·`냥` 버리기·넣기·꺼내기·`모두` 4종(줍기·버리기·넣기·꺼내기)·제거 델타 `inventory:removed`(#224), 입어·벗어·무장·쥐어·장비 명령과 착용 outcome(equipped·burned·bounced)의 실 소지품 반영, 탈착 시점 저주 판정, 소지품 갱신 델타 `inventory:updated`(#201), 물약·두루마리·막대 사용 명령 4종(마셔·읽어·zap·사용)과 소비 `shotscur` 감소·파괴(effect 성공 결합, #205), 플레이어 사망 장비 낙하(#226, 위 §플레이어 사망 장비 처리), `사용 <열쇠>`의 문 풀기 위임과 열쇠 `use_output`(#272). **여전히 보류**: 몬스터 초기 소지품 생성(#225), 퀘스트 아이템 줍기(#222 D5), 웹 입력창의 `inventory:list` 텍스트 입력(#206 — `item:get` 송신과 넣기·꺼내기·`냥`·`모두` 입력은 #264로 연결됐다. 웹 클라이언트 송신 경로는 방 패널 `주워` 버튼, 소지품 패널 `버려`·`벗어` 버튼과 종류별 사용 버튼(물약 `마셔`·두루마리 `읽어`·막대 `사용`, `InventoryItemView.useVerb`로 고르고 대상 없이 보낸다), 명령 입력란이다), `rand_enchant` per-instance 적용·저장(아이템을 템플릿에서 만드는 경로, #225 — 오라클 호출자가 `load_obj` 직후뿐이라 착용 경로는 부르지 않는다). 은행 조회의 pending objects 반영도 은행 서비스가 연결되지 않아 범위 밖이다.
 - **두 마킹 사이 중단의 복제 창 (수용 위험, D8)** — 아이템 명령은 더하는 쪽을 먼저 쓰므로 두 write 사이에 프로세스가 죽으면 같은 아이템이 양쪽에 남을 수 있다(예: 꺼낸 새 문서는 저장되고 컨테이너는 옛 내용물 그대로). 사라지는 쪽보다 덜 해로워 받아들인 대가이고 원자성·보상 트랜잭션은 없다([save-policy.md](save-policy.md)).
 - **재구현 금지 경계**: stats-core는 소비만(computeAc/computeThaco 재구현 금지), magic은 seam 호출만(spell effect 본체 재구현 금지 — magic #84 담당), enchant는 rng 주입(Math.random 직접 호출 금지).
-- **E6 보류 필드 → 명시 입력**: 결혼 상태·수치 성향·무기 숙련(proficiency[5])·ONEWEV 소유자 일치는 순수 함수의 명시 입력 인자로 받는다. 착용 경로의 Character→입력 어댑터는 연결됐다(#201) — `wearActor.ts`의 `toWearActor`가 캐릭터 문서를 착용 주체로 바꾸고(결혼 상태는 `spouseName`으로 판정한다. 착용할 때만 보므로 이혼해도 입은 것은 벗기지 않는다, [marriage.md](marriage.md)), `isBoundOwner`가 ONEWEV 소유자 일치(`keys[2] === name`)를 판정한다. 무기 숙련 어댑터(`equipStats.ts`의 `weaponProficiency`)는 여전히 보류다.
+- **E6 보류 필드 → 명시 입력**: 결혼 상태·수치 성향·무기 숙련(proficiency[5])·ONEWEV 소유자 일치는 순수 함수의 명시 입력 인자로 받는다. 착용 경로의 Character→입력 어댑터는 연결됐다(#201) — `wearActor.ts`의 `toWearActor`가 캐릭터 문서를 착용 주체로 바꾸고(결혼 상태는 `spouseName`으로 판정한다. 착용할 때만 보므로 이혼해도 입은 것은 벗기지 않는다, [marriage.md](marriage.md)), `isBoundOwner`가 ONEWEV 소유자 일치(`keys[2] === name`)를 판정한다. 무기 숙련은 `buildStatContext`가 환산값을 `projectEquipStats`에 넘긴다([combat.md](combat.md) §무기 숙련).
 - **경제·은행 범위 밖**: 금화·상점·전당포·수리·소지한도는 [economy.md](economy.md), 은행 물품 보관은 [bank-items.md](bank-items.md)에서 이식(#87). 같은 방 사람에게 물건·금화 주기(`줘`)는 [item-give.md](item-give.md). 몬스터와 물물교환(`교환`)은 [item-trade.md](item-trade.md).
 
 ## 관련 문서
