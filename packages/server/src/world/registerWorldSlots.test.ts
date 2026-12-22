@@ -15,6 +15,7 @@ function sources(): WorldSlotSources {
     upDmgExpiry: slot('upDmgExpiry'),
     runtime: [slot('creatureTick'), slot('randomSpawn')],
     healthPulse: slot('healthPulse'),
+    playTime: slot('playTime'),
   }
 }
 
@@ -25,13 +26,14 @@ function registeredNames(src: WorldSlotSources): string[] {
 }
 
 describe('registerWorldSlots', () => {
-  it('gameTime → upDmgExpiry → runtime 슬롯(순서 유지) → healthPulse 순으로 등록한다', () => {
+  it('gameTime → upDmgExpiry → runtime 슬롯(순서 유지) → healthPulse → playTime 순으로 등록한다', () => {
     expect(registeredNames(sources())).toEqual([
       'gameTime',
       'upDmgExpiry',
       'creatureTick',
       'randomSpawn',
       'healthPulse',
+      'playTime',
     ])
   })
 
@@ -54,7 +56,8 @@ describe('registerWorldSlots', () => {
 
     registerWorldSlots({ register: (s) => registered.push(s) }, src)
 
-    expect(registered).toEqual([src.gameTime, src.upDmgExpiry, ...src.runtime, src.healthPulse])
+    const { gameTime, upDmgExpiry, runtime, healthPulse, playTime } = src
+    expect(registered).toEqual([gameTime, upDmgExpiry, ...runtime, healthPulse, playTime])
     expect(registered[1]).toBe(src.upDmgExpiry)
   })
 })

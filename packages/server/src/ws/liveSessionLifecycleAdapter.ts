@@ -109,11 +109,14 @@ export interface LiveSessionLifecycleAdapterDeps {
    * 레지스트리를 읽어 항상 건너뛰고, 종료된 세션의 hp가 저장되지 않는다.
    */
   readonly combatRegistry: Pick<CombatRegistry, 'get'>
+  /** 누적 접속 시간 정산(선택) — 기준점이 있으면 남은 초를 더한 문서. 없으면 정산하지 않는다(테스트 조립). */
+  readonly settlePlayTime?: (characterId: string, character: Character) => Character
 }
 
 /**
  * 라이브 세션 수명 어댑터를 만든다. onSessionEnd는 전투상태 hp·mp를 문서에 되쓰고 markCharacterDirty로
  * 표시한 뒤 release로 점유·라이브 엔트리·전투상태를 함께 정리한다. 미등록 characterId는 no-op이다.
+ * 되쓰기와 등록 사이에 `settlePlayTime`으로 남은 접속 시간을 정산한다(원본 `uninit_ply`, player.c:325).
  */
 export function createLiveSessionLifecycleAdapter(
   deps: LiveSessionLifecycleAdapterDeps,
@@ -126,8 +129,11 @@ export function createLiveSessionLifecycleAdapter(
       // (1) 전투상태 되쓰기 — markCharacterDirty **앞**이다(파일 상단 "전투상태 되쓰기는 ... 앞이다").
       //     전투를 한 번도 하지 않은 세션은 등록 상태가 없어 문서를 그대로 쓴다.
       const combat = deps.combatRegistry.get(ctx.characterId)
-      const character: Character =
+      const vitals: Character =
         combat === undefined ? live.character : applyVitals(live.character, combat)
+
+      // (1.5) 누적 접속 시간 정산 — 등록 앞이라 라이브와 종료 스냅샷이 같은 값을 갖는다.
+      const character = deps.settlePlayTime?.(ctx.characterId, vitals) ?? vitals
 
       // (2) 라이브 엔트리도 갱신한다 — markDirty에만 실으면 라이브 hp가 낡은 채 남는다. evict 경로가
       //     그 차이를 드러낸다: 새 세션은 `hydrate` → 형제 evict(`onSessionEnd`) → `place` 순으로

@@ -314,33 +314,34 @@ COMMIT_MSG
 
 ## Story List
 
-### [ ] Story 1: 누적 접속 시간 필드·나이 함수와 주안과·노안과
+### [x] Story 1: 누적 접속 시간 필드·나이 함수와 주안과·노안과
 
 - **Type**: tdd
 - **Goal**: 캐릭터 선택 필드 `playedSeconds`와 나이·누적 순수 함수를 shared에 더하고, 특수 물약 pdice 1(주안과)·3(노안과)이 누적 시간을 하루 줄이고 늘리게 한다(G2 필드·G5, §3.2.1·§3.8, D3·D19).
 - **Tasks**:
-  - [ ] T1.1 — Add playTime pure module with age and saturating add functions
+  - [x] T1.1 — Add playTime pure module with age and saturating add functions
     - 새 `packages/shared/src/progression/playTime.ts`(< 50줄, schema를 import하지 않는다): `AGE_BASE_YEARS = 18`, `SECONDS_PER_AGE_YEAR = 86_400`, `PLAYED_SECONDS_MAX = 2_147_483_647`, `VOTING_AGE = 21`(각각 원본 줄 주석), `ageFromPlayedSeconds(seconds)` = `18 + floor(max(0, s ?? 0) / 86400)`, `addPlayedSeconds(current, delta)` = `current ?? 0`에 `delta`를 더해 `[0, MAX]`로 자른 정수.
     - 새 `playTime.test.ts`: `ageFromPlayedSeconds` 0·86399·86400·259199·259200·MAX·`undefined`·음수(0 취급) 표, `addPlayedSeconds` 86399 − 86400 = 0(원본 magic1.c:543-545), 172800 − 86400 = 86400, MAX − 1 + 86400 = MAX, `undefined` + 86400 = 86400.
     - 새 `playTime.property.test.ts`(fast-check, `docs/specs/property-testing.md` 비-vacuity 카운터): 임의 정수 `s`·`d`에 결과가 `[0, MAX]` 정수, `age`가 `s`에 단조 비감소, `0 ≤ s ≤ MAX`에서 `age(s) = 18 + floor(s/86400)`.
-  - [ ] T1.2 — Add optional playedSeconds to characterSchema and the shared barrel
+  - [x] T1.2 — Add optional playedSeconds to characterSchema and the shared barrel
     - `character.ts` 4행 뒤 `import { PLAYED_SECONDS_MAX } from '../progression/playTime.js'`, 224행 뒤 스펙 §3.2.1 주석 2줄 + `playedSeconds: z.int().min(0).max(PLAYED_SECONDS_MAX).optional(),`. `schemaVersion` 8 유지.
     - `packages/shared/src/index.ts` 105행 뒤 빈 줄 + 주석 + `export { AGE_BASE_YEARS, SECONDS_PER_AGE_YEAR, PLAYED_SECONDS_MAX, VOTING_AGE, ageFromPlayedSeconds, addPlayedSeconds } from './progression/playTime.js'`(prettier가 나누면 그 형태).
     - 새 `packages/shared/src/schema/character.playedSeconds.test.ts`: 키 부재 통과(키가 생기지 않음), 0·MAX 통과, −1·MAX + 1·소수·문자열 거부(issue path `['playedSeconds']`).
     - `markCharacterDirty.test.ts` 603행 뒤 `'playedSeconds',`.
-  - [ ] T1.3 — Apply pdice 1 and 3 special potions to playedSeconds via commitCharacter
+  - [x] T1.3 — Apply pdice 1 and 3 special potions to playedSeconds via commitCharacter
     - `itemUseSpecialPotion.ts`: shared import에 `addPlayedSeconds`·`SECONDS_PER_AGE_YEAR`, `case 1`(:542-545 주석, `addPlayedSeconds(c.playedSeconds, -SECONDS_PER_AGE_YEAR)`)·`case 3`(:551-553, `+SECONDS_PER_AGE_YEAR`)을 `commitCharacter(deps, input, (c) => ({ ...c, playedSeconds: … }))`로. 머리 표 27·29행을 "누적 접속 시간 −1일(하한 0, `addPlayedSeconds`)"·"+1일(상한 포화)"로, 104행 주석을 "pdice 6은 데이터에 없다"로. 새 문구 없음.
     - `itemUseDrink.special.test.ts` 63-75 교체: pdice 1 — 172800 → 86400, 86399 → 0, 키 없음 → 0; pdice 3 — 키 없음 → 86400, MAX − 1 → MAX. 각각 반환 `['character:stats','item:consumed','inventory:removed']`, 마킹 `[['character', id], ['objectDeleted','sp-1']]`, 관찰 `item:observed` 1건. 라이브 없음 → `liveMissingError` 반환·소비 0(기존 pdice 2·4 라이브 없음 케이스와 같은 방식). 91행 기대 열을 `['character:stats', 'item:consumed', 'inventory:removed']`로.
     - 새 `packages/server/src/ws/handlers/itemUseSpecialPotion.ageData.test.ts`: 기준 템플릿에서 558 `주안과`가 pdice 1·950 `노안과`가 pdice 3인 OSPECI 물약임을 단언(기존 `realData.test.ts`는 동결).
 - **Completion Criteria**:
-  - [ ] P-V 명령 전부 exit 0, 새 knip·deps 경고 0줄
-  - [ ] `node -e` 없이 확인: `grep -nE "playedSeconds: z\.int\(\)\.min\(0\)\.max\(PLAYED_SECONDS_MAX\)\.optional\(\)," packages/shared/src/schema/character.ts` 한 줄, `grep -n 'schemaVersion' packages/shared/src/schema/character.ts`의 기존 줄이 MB와 같다(`git diff -U0 "$MB" -- packages/shared/src/schema/character.ts | grep -cE '^-[^-]'` 출력 0)
-  - [ ] `EXPECTED_KEYS` 보존·갱신 검증: `git diff -U0 "$MB" -- packages/server/src/world/markCharacterDirty.test.ts | grep -E '^[-+][^-+]'` 출력이 `+        'playedSeconds',` 한 줄뿐
-  - [ ] `snapshotCharacter` 동결 검증: `git diff --exit-code "$MB" -- packages/server/src/world/markCharacterDirty.ts` exit 0
-  - [ ] 실데이터 동결 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/handlers/itemUseSpecialPotion.realData.test.ts` exit 0
-  - [ ] `grep -cE 'case (1|3):' packages/server/src/ws/handlers/itemUseSpecialPotion.ts` 출력 2
-  - [ ] P-A: `itemUseSpecialPotion.ts` 삭제 3, `itemUseDrink.special.test.ts` 삭제 14, 그 밖 삭제 0
-  - [ ] P-L(이 Story 행)·P-F·P-N·P-T(이 Story 행만)·P-X 통과
+  - [x] P-V 명령 전부 exit 0, 새 knip·deps 경고 0줄
+  - [x] `node -e` 없이 확인: `grep -nE "playedSeconds: z\.int\(\)\.min\(0\)\.max\(PLAYED_SECONDS_MAX\)\.optional\(\)," packages/shared/src/schema/character.ts` 한 줄, `grep -n 'schemaVersion' packages/shared/src/schema/character.ts`의 기존 줄이 MB와 같다(`git diff -U0 "$MB" -- packages/shared/src/schema/character.ts | grep -cE '^-[^-]'` 출력 0)
+  - [x] `EXPECTED_KEYS` 보존·갱신 검증: `git diff -U0 "$MB" -- packages/server/src/world/markCharacterDirty.test.ts | grep -E '^[-+][^-+]'` 출력이 `+        'playedSeconds',` 한 줄뿐
+  - [x] `snapshotCharacter` 동결 검증: `git diff --exit-code "$MB" -- packages/server/src/world/markCharacterDirty.ts` exit 0
+  - [x] 실데이터 동결 검증: `git diff --exit-code "$MB" -- packages/server/src/ws/handlers/itemUseSpecialPotion.realData.test.ts` exit 0
+  - [x] `grep -cE 'case (1|3):' packages/server/src/ws/handlers/itemUseSpecialPotion.ts` 출력 2
+  - [x] P-A: `itemUseSpecialPotion.ts` 삭제 3, `itemUseDrink.special.test.ts` 삭제 14, 그 밖 삭제 0
+  - [x] P-L(이 Story 행)·P-F·P-N·P-T(이 Story 행만)·P-X 통과
+- **Done**: e43e8f98cc21c0d71bc2151f4d1795f5f54615f7
 - **Commit**: `feat(shared): 누적 접속 시간 필드와 나이 함수를 더하고 주안과·노안과에 잇는다`
   ```
   캐릭터 선택 필드 playedSeconds(초, 정수, 0 이상 32비트 상한)와 나이

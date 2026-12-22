@@ -11,6 +11,7 @@ import type { MailStore } from '../mail/mailStore.js'
 import type { BoardStore } from '../board/boardStore.js'
 import type { MemoStore } from '../memo/memoStore.js'
 import type { FingerStore } from '../finger/fingerStore.js'
+import type { PlayTimeHandler } from '../world/playTimeBinding.js'
 import { WorldRepository } from '../repo/worldRepository.js'
 import { ObjectRepository, type ObjectRepositoryLogger } from '../repo/objectRepository.js'
 import type { ObjectTemplateIndex } from '../items/objectTemplate.js'
@@ -123,6 +124,11 @@ export function buildMongoSocketApp(
   objectTemplates?: ObjectTemplateIndex,
   memo?: { readonly store: MemoStore },
   finger?: { readonly store: FingerStore },
+  // 누적 접속 시간 seam — 가짜 벽시계와 처리기 포획.
+  playTime?: {
+    readonly wallNowMs: () => number
+    readonly bindPlayTime: (handler: PlayTimeHandler) => void
+  },
 ): MongoSocketApp {
   const worldGraph = new Map<number, RoomNode>(rooms.map((room) => [room.roomId, room]))
   const clock = new FakeClock()
@@ -161,6 +167,7 @@ export function buildMongoSocketApp(
     ...(objectTemplates === undefined ? {} : { objectTemplates }),
     ...(memo === undefined ? {} : { memoStore: memo.store }),
     ...(finger === undefined ? {} : { fingerStore: finger.store }),
+    ...playTime,
   }
 
   const sessionAuth = new InMemorySessionAuthAdapter({
