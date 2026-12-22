@@ -143,30 +143,31 @@
   Refs #206
   ```
 
-### [ ] Story 3: 교환 핸들러·deps와 라우터 등록
+### [x] Story 3: 교환 핸들러·deps와 라우터 등록
 - **Type**: tdd
 - **Goal**: `createTradeHandler`가 §3.5 단계 0~8을 따라 거부·내놓기만·보상 교환을 처리하고 "더하는 쪽 먼저" 마킹 순서로 소지품을 바꾸며, 라이브 서버에 등록된다(G1·G2·G3 서버, D6·D7·D9·D10·D13).
 - **Tasks**:
-  - [ ] T3.1 — Write handler tests for rejection order, responses, and marking
+  - [x] T3.1 — Write handler tests for rejection order, responses, and marking
     - 새 `packages/server/src/ws/handlers/trade.test.ts`: §3.10 대조 표 T3~T13 행을 응답·마킹으로 단언. T3(몬스터 없음 / 같은 이름 사람만 / MINVIS + PDINVI 없음) → `notHere`, T4는 아이템이 없어도 `notTrader`(T5보다 먼저, 디버그 줄 없음), T5(착용 중만 일치 / OINVIS + PDINVI 없음) → `notCarried`, 거부 → `error{rule_rejected, 원문, correlationId: id}` 1건·register 0·마킹 0, 라이브 미등록 → `error{internal}`, T11 → `error{internal}`·로그 1건·상태 0, `toOwnedObject` 실패 → `error{internal}`·상태 불변. T10 → `[inventory:removed, item:traded{rewardName:null}]` + 관찰 1건, T13 → `[inventory:removed, inventory:added{item,index}, item:traded{rewardName}]` + 관찰 `item:tradeObserved{itemName: 내놓은}`. 투명 행위자를 못 보는 관찰자 건너뜀, `world:room` 미전송
     - 경계: 서수 1·99, 같은 아이템 두 개 중 서수 2 지목, 보상 삽입 위치(`insertByInventoryOrder`), 내용물 있는 컨테이너를 내놓으면 툼스톤 1건
     - 새 `packages/server/src/ws/handlers/trade.property.test.ts`: 거부면 소지품 참조 동일·register 0·마킹 0, 성공이면 새 소지품 = 이전 − 내놓은 1건 + (보상 0|1건), 다른 항목 참조 동일, `_id` 중복 없음, 보상 `_id` = `newObjectId` 값, `markObjectDirty(보상)` 최대 1회가 `markObjectDeleted(내놓은)` 1회보다 앞, 캐릭터 마킹 0회, `markObjectDirty` 문서 = register된 소지품의 보상 문서
     - 새 `packages/server/src/ws/handlers/tradeMarkOrder.test.ts`(실 `DirtyTracker`): 앞 명령이 같은 키를 대기시켜도 보상 upsert → 내놓은 툼스톤 순서(꼬리 이동), T10은 툼스톤 1건
-  - [ ] T3.2 — Implement createTradeHandler and TradeHandlerDeps
+  - [x] T3.2 — Implement createTradeHandler and TradeHandlerDeps
     - 새 `packages/server/src/ws/handlers/trade.ts`(< 200줄), 스펙 §3.4 타입·§3.5 단계. 동결 해석기는 실제 시그니처대로 호출한다 — `resolveRoomCreature(room, trader, flags, traderOrdinal)`(`observerFlags` 셋째, `ordinal` 넷째), `resolveUnwornTarget(inventory, { kind: 'name', query: target, ordinal }, flags)`. 2단계는 `isTrader`를 먼저 부른다. 거부 사유 → `TRADE_TEXT` 문구는 `Record`로 전수 강제. 보상 생성은 `instantiateObjectTemplate` → `toOwnedObject({...item, contains: []}, 행위자, newObjectId(), purchaseTransition)`, 소지품 갱신은 `insertByInventoryOrder(withoutObject(inv, 내놓은), 보상)`를 한 동기 블록에서 register → `markObjectDirty` → `markObjectDeleted`. 관찰은 `actorObservedFor`로 거른다. 은신 해제·대기·무게·개수 판정 없음
-  - [ ] T3.3 — Add assembleTradeDeps and register the handler in the router
+  - [x] T3.3 — Add assembleTradeDeps and register the handler in the router
     - 새 `packages/server/src/ws/tradeDeps.ts`(< 60줄): `assembleTradeDeps(castDeps, itemDeps, objectTemplates)`가 인스턴스를 참조 그대로 싣는다(`assembleMerchantDeps` 선례). 새 `packages/server/src/ws/tradeDeps.test.ts`(참조 동일 단언)
     - `router.ts`: import `IncinerateHandlerDeps`(:51) 뒤 2줄, 필드 `incinerate?`(:181-182) 뒤 주석 1 + `trade?` 1줄, 등록 `incinerate` 블록(:351-353) 뒤 3줄. `commandRegistryDeps.ts`: import(:9 뒤) 1줄, `incinerate:`(:113) 뒤 `trade:` 1줄(`wiring.objectTemplates` 사용)
     - 새 `packages/server/src/ws/router.trade.test.ts`: 묶음이 있을 때만 `item:trade` 등록
-  - [ ] T3.4 — Add the live-world integration test over a real socket
+  - [x] T3.4 — Add the live-world integration test over a real socket
     - 새 `packages/server/src/ws/tradeLiveWorld.integration.test.ts`(`buildMongoSocketApp`의 `rooms`·`objectTemplates` 인자, 하네스 testutil 동결, `forgeLiveWorld.integration.test.ts` 선례): 스펙 §3.10 ①~⑤ 순서 그대로 — '허준'(원하는 A·B, 보상 R·0), '선녀'(원하는 C → 보상 Q, `questnum` 5), MTRADE 없는 '문지기'. ① A가 아이템 A 교환 → 세 이벤트, B가 `item:tradeObserved` 1건 ② 아이템 B → `rewardName: null` ③ C를 '선녀'에게 → `questReward`, 소지품 불변 ④ '문지기' → `notTrader` ⑤ 연결 종료 뒤 objects 컬렉션: 내놓은 A·B 문서 없음, R 문서 owner = A, C 문서 그대로, 재접속 소지품 동일
 - **Completion Criteria**:
-  - [ ] T3.1 새 테스트가 T3.2 전에 실패하고 후에 통과한다: `pnpm --filter server exec vitest run src/ws/handlers/trade.test.ts src/ws/handlers/trade.property.test.ts src/ws/handlers/tradeMarkOrder.test.ts src/ws/tradeDeps.test.ts src/ws/router.trade.test.ts` exit 0
-  - [ ] `pnpm --filter server exec vitest run src/ws/tradeLiveWorld.integration.test.ts` exit 0
-  - [ ] `added -- packages/server/src/ws/handlers/trade.ts | grep -nE "type: 'world:room'"` 출력 0, exit 1
-  - [ ] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과, 새 파일 커버리지 80% 이상, P-T 밖 기존 테스트 수정 0(P-X)
-  - [ ] 줄 수: `router.ts` ≤ B+7, `commandRegistryDeps.ts` ≤ B+2, 두 파일 삭제 0(P-A), 새 파일 상한(P-L)
-  - [ ] `liveWorldWiring.ts`·`itemCommandDeps.ts`·`merchantDeps.ts`·`roomTargetResolvers.ts`·`drop.ts`·`objectTemplate.ts`·`toOwnedObject.ts`·`inventoryOrder.ts`·`itemHandlerCommon.ts`·`observerBroadcast.ts`·`mongoSocketHarness.testutil.ts`·`repo/`·`save/` 포함 P-F 동결 diff 0, P-G 출력 0
+  - [x] T3.1 새 테스트가 T3.2 전에 실패하고 후에 통과한다: `pnpm --filter server exec vitest run src/ws/handlers/trade.test.ts src/ws/handlers/trade.property.test.ts src/ws/handlers/tradeMarkOrder.test.ts src/ws/tradeDeps.test.ts src/ws/router.trade.test.ts` exit 0
+  - [x] `pnpm --filter server exec vitest run src/ws/tradeLiveWorld.integration.test.ts` exit 0
+  - [x] `added -- packages/server/src/ws/handlers/trade.ts | grep -nE "type: 'world:room'"` 출력 0, exit 1
+  - [x] `pnpm type-check`·`pnpm lint`·`pnpm test` 통과, 새 파일 커버리지 80% 이상, P-T 밖 기존 테스트 수정 0(P-X)
+  - [x] 줄 수: `router.ts` ≤ B+7, `commandRegistryDeps.ts` ≤ B+2, 두 파일 삭제 0(P-A), 새 파일 상한(P-L)
+  - [x] `liveWorldWiring.ts`·`itemCommandDeps.ts`·`merchantDeps.ts`·`roomTargetResolvers.ts`·`drop.ts`·`objectTemplate.ts`·`toOwnedObject.ts`·`inventoryOrder.ts`·`itemHandlerCommon.ts`·`observerBroadcast.ts`·`mongoSocketHarness.testutil.ts`·`repo/`·`save/` 포함 P-F 동결 diff 0, P-G 출력 0
+- **Done**: 4cd32a2d090f99a671ef88662e50fce909fe6a78
 - **Commit**: `feat(server): 교환 핸들러와 deps를 더해 라우터에 등록한다`
   ```
   교환 핸들러가 몬스터 지목·교역 몬스터·아이템 지목을 원본 순서로 해석하고
