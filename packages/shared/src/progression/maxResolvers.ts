@@ -10,6 +10,7 @@ import { isUpDmgActive, UP_DMG_VITAL_BONUS } from './upDmg.js'
  * 최대치는 **저장하지 않고 compute-on-read**한다 — Character의 `class`·`level`만으로
  * 읽을 때마다 파생한다. 능력치는 HP/MP 닫힌 식에 불필요하므로 컨텍스트 더미로 채운다.
  * 레벨업·강등·재생·승급(Story 4·5·7·8)이 이 함수와 `clampVital`을 공유 소비한다.
+ * 초인만 고정값(800·600)에 향상으로 산 영구 가산분(`hpMaxBonus`·`mpMaxBonus`, 키 부재 = 0)을 더한다.
  */
 
 /** CARETAKER(초인) 클래스 인덱스(mtype.h 기준). 닫힌 식을 오버라이드하는 유일한 클래스다. */
@@ -47,8 +48,8 @@ function closedFormContext(characterClass: number, level: number): EffectiveStat
  *
  * `class`·`level`만 필요하므로 구조적 subset으로 받는다 — 전체 Character도 할당 가능하다.
  */
-export function resolveHpMax(char: Pick<Character, 'class' | 'level'>): number {
-  if (char.class === CARETAKER) return CARETAKER_HP_MAX
+export function resolveHpMax(char: Pick<Character, 'class' | 'level' | 'hpMaxBonus'>): number {
+  if (char.class === CARETAKER) return CARETAKER_HP_MAX + (char.hpMaxBonus ?? 0)
   return computeHpMax(closedFormContext(char.class, char.level))
 }
 
@@ -57,8 +58,8 @@ export function resolveHpMax(char: Pick<Character, 'class' | 'level'>): number {
  * 그 외 모든 클래스는 `computeMpMax` 닫힌 식에 위임한다. INVINCIBLE(class 9)은 오버라이드가
  * 아니라 닫힌 식을 그대로 따른다.
  */
-export function resolveMpMax(char: Pick<Character, 'class' | 'level'>): number {
-  if (char.class === CARETAKER) return CARETAKER_MP_MAX
+export function resolveMpMax(char: Pick<Character, 'class' | 'level' | 'mpMaxBonus'>): number {
+  if (char.class === CARETAKER) return CARETAKER_MP_MAX + (char.mpMaxBonus ?? 0)
   return computeMpMax(closedFormContext(char.class, char.level))
 }
 
@@ -68,7 +69,7 @@ export function resolveMpMax(char: Pick<Character, 'class' | 'level'>): number {
  * 상한, 부활 풀회복, 치유 상한, 스탯 통지가 쓴다. 연마·승급·backfill은 `resolveHpMax`를 그대로 쓴다.
  */
 export function resolveEffectiveHpMax(
-  char: Pick<Character, 'class' | 'level' | 'upDmg'>,
+  char: Pick<Character, 'class' | 'level' | 'upDmg' | 'hpMaxBonus'>,
   now: number,
 ): number {
   return resolveHpMax(char) + (isUpDmgActive(char, now) ? UP_DMG_VITAL_BONUS : 0)
@@ -76,7 +77,7 @@ export function resolveEffectiveHpMax(
 
 /** 잠력격발을 반영한 MP 유효 최대치. `resolveEffectiveHpMax`와 대칭이다(오라클 `mpmax += 100`). */
 export function resolveEffectiveMpMax(
-  char: Pick<Character, 'class' | 'level' | 'upDmg'>,
+  char: Pick<Character, 'class' | 'level' | 'upDmg' | 'mpMaxBonus'>,
   now: number,
 ): number {
   return resolveMpMax(char) + (isUpDmgActive(char, now) ? UP_DMG_VITAL_BONUS : 0)
