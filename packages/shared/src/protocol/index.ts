@@ -401,3 +401,9 @@ export {
   setDescriptionCommandSchema,
 } from './titleDescriptionCommands.js'
 export { titleEventSchema, describedEventSchema } from './titleDescriptionEvents.js'
+export {
+  TITLE_CUT_BYTES,
+  TITLE_COLOR_MARKS,
+  displayTitle,
+  renderPlayerTitle,
+} from '../naming/playerTitle.js'

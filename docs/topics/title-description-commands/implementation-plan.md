@@ -250,25 +250,26 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
   Refs #206
   ```
 
-### [ ] Story 2: 캐릭터 문서에 칭호·묘사 선택 필드를 추가한다
+### [x] Story 2: 캐릭터 문서에 칭호·묘사 선택 필드를 추가한다
 - **Type**: tdd
 - **Goal**: `characterSchema`에 `title`·`description` 선택 필드를 `aliases` 바로 뒤에 더해(D2·D3, `schemaVersion` 8 유지) 키 부재·`''`·상한 경계 문서가 파싱되고 금지 문자가 든 저장값도 로드되게 하며, 스냅샷 키 인벤토리 가드를 함께 갱신한다.
 - **Tasks**:
-  - [ ] T2.1 — Write failing schema tests for optional title and description
+  - [x] T2.1 — Write failing schema tests for optional title and description
     - 새 `packages/shared/src/schema/character.titleDescription.test.ts`(`character.aliases.test.ts` 모양): 키 부재·`''` 통과, 칭호 폭 78 통과·79 거부, 묘사 폭 79(끝 공백 포함) 통과·80 거부, 금지 문자가 든 칭호·묘사 **통과**(#338 — 저장은 길이만), `schemaVersion: 8` 문서 그대로 파싱, `characterPatchSchema` 파생이 두 키를 선택으로 받는다(`packages/server`가 아니라 shared 범위에서 `characterSchema.partial()`로 확인)
-  - [ ] T2.2 — Add title and description fields after aliases in character.ts
+  - [x] T2.2 — Add title and description fields after aliases in character.ts
     - `character.ts`: `import { aliasEntrySchema, ALIAS_MAX_COUNT } from '../protocol/aliasCommands.js'` 줄 바로 뒤 `import { storedDescriptionSchema, storedTitleSchema } from '../protocol/titleDescriptionCommands.js'` 1줄
     - `  aliases: z.array(aliasEntrySchema).max(ALIAS_MAX_COUNT).optional(),` 줄 바로 뒤 주석 2줄(스펙 §3.2 두 주석 — 칭호: 원본 `alias/<이름>` 칭호 구획, 키 부재·`''` = 직업·레벨 칭호, 지우기는 `''` 대입 / 묘사: 원본 `creature.description[80]`, 끝 공백까지 원본 저장값) + `  title: storedTitleSchema.optional(),`·`  description: storedDescriptionSchema.optional(),`
     - backfill·`CURRENT_CHARACTER_SCHEMA_VERSION`·`characterSchemas.ts`·`markCharacterDirty.ts`는 고치지 않는다(P-F)
-  - [ ] T2.3 — Add two keys to the snapshot key inventory guard
+  - [x] T2.3 — Add two keys to the snapshot key inventory guard
     - `packages/server/src/world/markCharacterDirty.test.ts` `스키마 드리프트 가드`의 `EXPECTED_KEYS`: `        'deletedAt',` 줄 바로 뒤 `        'description',`, `        'statusEffects',` 줄 바로 뒤 `        'title',`(정렬 순서 유지, 다른 줄은 고치지 않는다). 두 필드는 문자열(스칼라)이라 `snapshotCharacter` 복사 목록은 고치지 않는다 — 가드 주석의 "스칼라면 이 기대 목록만 갱신하라" 지시대로다(P-T 계획 추가)
 - **Completion Criteria**:
-  - [ ] `pnpm --filter shared exec vitest run src/schema/character.titleDescription.test.ts src/schema/character.test.ts src/schema/character.aliases.test.ts` 통과
-  - [ ] `pnpm --filter server exec vitest run src/world/markCharacterDirty.test.ts src/world/markCharacterDirty.aliases.test.ts` 통과
-  - [ ] `grep -nE 'CURRENT_CHARACTER_SCHEMA_VERSION = 8' packages/server/src/repo/characterBackfill.ts` 출력 1줄(`schemaVersion` 8 유지)
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/shared/src/schema/character.ts packages/server/src/world/markCharacterDirty.test.ts` 두 행 모두 둘째 열 0, 첫째 열 5·2
-  - [ ] P-L 출력 없음(`character.ts` ≤ B+6, `markCharacterDirty.test.ts` ≤ B+2), P-N 출력 없음(새 테스트 < 150), P-F exit 0(`characterBackfill.ts`·`characterSchemas.ts`·`markCharacterDirty.ts`·`liveCharacterEntry.ts` 포함), P-T 허용 목록 안
-  - [ ] P-Q 통과
+  - [x] `pnpm --filter shared exec vitest run src/schema/character.titleDescription.test.ts src/schema/character.test.ts src/schema/character.aliases.test.ts` 통과
+  - [x] `pnpm --filter server exec vitest run src/world/markCharacterDirty.test.ts src/world/markCharacterDirty.aliases.test.ts` 통과
+  - [x] `grep -nE 'CURRENT_CHARACTER_SCHEMA_VERSION = 8' packages/server/src/repo/characterBackfill.ts` 출력 1줄(`schemaVersion` 8 유지)
+  - [x] P-A: `git diff --numstat "$MB" -- packages/shared/src/schema/character.ts packages/server/src/world/markCharacterDirty.test.ts` 두 행 모두 둘째 열 0, 첫째 열 5·2
+  - [x] P-L 출력 없음(`character.ts` ≤ B+6, `markCharacterDirty.test.ts` ≤ B+2), P-N 출력 없음(새 테스트 < 150), P-F exit 0(`characterBackfill.ts`·`characterSchemas.ts`·`markCharacterDirty.ts`·`liveCharacterEntry.ts` 포함), P-T 허용 목록 안
+  - [x] P-Q 통과
+- **Done**: 5ffcba495225ba68962be933d01f9e39a72fdbe9
 - **Commit**: `feat(shared): 캐릭터 문서에 칭호·묘사 선택 필드를 더한다`
   ```
   캐릭터 문서에 선택 필드 title·description을 줄임말 뒤에 둔다. 키 부재와
