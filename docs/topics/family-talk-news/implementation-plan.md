@@ -360,25 +360,26 @@ F=docs/specs/transport-protocol.md
   Refs #37
   ```
 
-### [ ] Story 5: 입력란의 패거리말과 패거리공지
+### [x] Story 5: 입력란의 패거리말과 패거리공지
 
 - **Type**: tdd
 - **Goal**: `<말> 패거리말`·`<말> ]`·`패거리공지`·`a 패거리공지`·`d 패거리공지`를 와이어 명령으로 바꾼다(G4, 스펙 §3.6, D8).
 - **Tasks**:
-  - [ ] T5.1 — Write failing tests for the two family verbs
+  - [x] T5.1 — Write failing tests for the two family verbs
     - 새 `packages/client/src/commandLine/interpretFamilyTalkNews.test.ts`: `안녕 하세요 패거리말`과 `안녕 하세요 ]`가 같은 명령, 본문의 대문자와 중간 공백 유지, `패거리말`과 `]` 단독은 빈 본문을 보냄, `CHAT_TEXT_MAX`는 보내고 하나 넘으면 `너무 깁니다.`. `패거리공지`는 read, `a`·`A`·`abc`는 write, `d`는 delete, `x`는 invalid, `a b 패거리공지`는 read.
     - 새 `interpretFamilyTalkNews.property.test.ts`: 상한 안의 임의 본문과 임의 인자에서 만든 명령이 `clientCommandSchema`를 통과한다.
-  - [ ] T5.2 — Interpret family_talk and family_news
+  - [x] T5.2 — Interpret family_talk and family_news
     - `interpretFamilyCommand.ts`: `interpretFamilySay`는 사랑말(`interpretMarriageCommand.ts:46-49`)처럼 `chatHeadOf`를 쓰고 길이만 로컬에서 거른다. 거부 문구는 `CHAT_LOCAL_REJECT.tooLong`을 직접 쓰고 `FAMILY_LOCAL_REJECT`는 바꾸지 않는다.
     - `FAMILY_HANDLERS`에 `family_news`를 더하고 인자가 정확히 하나일 때만 첫 글자로 나눈다.
     - `interpretCommandLine.ts`: `m_send`(:186) 뒤에 `family_talk` 1줄과 import.
 - **Completion Criteria**:
-  - [ ] P-V 다섯 명령이 모두 exit 0
-  - [ ] `pnpm --filter client exec vitest run src/commandLine/interpretFamilyTalkNews.test.ts src/commandLine/interpretFamilyTalkNews.property.test.ts` exit 0
-  - [ ] 기존 동사 보존: `git diff --exit-code "$MB" -- packages/client/src/commandLine/interpretFamilyCommand.test.ts packages/client/src/commandLine/interpretFamilyCommand.property.test.ts packages/client/src/commandLine/interpretCommandLine.test.ts` exit 0이고 세 테스트가 통과한다
-  - [ ] `grep -cF "'family_talk'" packages/client/src/commandLine/interpretCommandLine.ts` 출력 1, exit 0
-  - [ ] `pnpm knip | grep -E 'familyTalk|familyNews|composerFamilyNews|FAMILY_NEWS|interpretFamilySay|toNewsView'` 출력 0줄, exit 1. 나오면 쓰지 않는 export를 지운다
-  - [ ] P-L·P-F·P-T(이 Story에서 고치는 기존 테스트 없음) 통과
+  - [x] P-V 다섯 명령이 모두 exit 0
+  - [x] `pnpm --filter client exec vitest run src/commandLine/interpretFamilyTalkNews.test.ts src/commandLine/interpretFamilyTalkNews.property.test.ts` exit 0
+  - [x] 기존 동사 보존: `git diff --exit-code "$MB" -- packages/client/src/commandLine/interpretFamilyCommand.test.ts packages/client/src/commandLine/interpretFamilyCommand.property.test.ts packages/client/src/commandLine/interpretCommandLine.test.ts` exit 0이고 세 테스트가 통과한다
+  - [x] `grep -cF "'family_talk'" packages/client/src/commandLine/interpretCommandLine.ts` 출력 1, exit 0
+  - [x] `pnpm knip | grep -E 'familyTalk|familyNews|composerFamilyNews|FAMILY_NEWS|interpretFamilySay|toNewsView'` 출력 0줄, exit 1. 나오면 쓰지 않는 export를 지운다
+  - [x] P-L·P-F·P-T(이 Story에서 고치는 기존 테스트 없음) 통과
+- **Done**: 7e3ad05f281d9594e0b978e8e1e030e030afc40b
 - **Commit**: `feat(client): 입력란에서 패거리말과 패거리공지를 쓴다`
   ```
   패거리말과 ]로 패거리원에게 말하고, 패거리공지로 공지를 읽고 a와 d로 쓰고

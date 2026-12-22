@@ -154,7 +154,7 @@
 - **편지받기** (`postread`, post.c:131): 자기 파일(`POSTPATH/<내이름>`)을 `view_file`로 통째로 보여 준다. 없으면 "받은 편지가 없습니다".
 - **편지삭제** (`postdelete`, post.c:171): 자기 파일을 `unlink`한다. **편지 하나가 아니라 우편함 전체를 지운다.**
 - **DM 메모장** (`notepad`, post.c:198): CARETAKER 이상 전용이다. `POSTPATH/DM_pad`에 append(`a` 옵션), 삭제(`d`), 열람을 한다. 관리자들이 함께 쓰는 메모다.
-- **패거리 공지** (`family_news`, post.c:287): PFAMIL이 필요하다. `PLAYERPATH/family/family_news_<번호>`에 두목(PFMBOS)만 append하거나 지울 수 있고, 멤버는 읽기만 한다. `#ifdef CHECKFAMILY` 안에서 두목 여부를 다시 판정한다(§6.5).
+- **패거리 공지** (`family_news`, post.c:287): PFAMIL이 필요하다. `PLAYERPATH/family/family_news_<번호>`에 패거리원이면 누구나 append하고, 지우기만 두목(PFMBOS)이 한다(post.c:313-332). `#ifdef CHECKFAMILY` 안에서 두목 여부를 다시 판정한다(§6.5).
 
 **우편의 기능(우체국 방 한정, 대상별 우편함, 헤더+날짜, DM 메모, 패거리 공지)은 콘텐츠**다. 평면 파일 append, 우편함 통째 삭제, atime>ctime 읽음 판정, 원자적이지 않은 동시 쓰기 결함은 구현 방식이다. 신규 스택은 편지를 **메시지 단위 문서**(sender·recipient·body·sentAt·readAt)로 분리해 동시성 결함을 없애고, "우체국 방에서만 열람"하는 제약은 유지한다. pfinger의 편지 도착 알림(§8.1)도 readAt 필드로 대응시킨다.
 

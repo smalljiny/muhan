@@ -56,6 +56,8 @@
 | 가입을 허가하고 패거리원을 추방하는 패거리의 우두머리 | 두목 | `families` 문서의 `bossName`과 이름이 같은 캐릭터, 비트 `PFMBOS`, `isBoss` | 길드장, 보스(보스 몬스터와 섞인다) |
 | 두목이 가입을 허가할 때 새 패거리원에게 자기 돈으로 주는 냥. 원본 출력 문구의 '가입축하금'은 문구를 인용할 때만 쓴다 | 가입보조금 | `subsidyUnits` × 10000, `settleSubsidy` | 가입비, 지원금 |
 | 패거리에서 스스로 나갈 때 없어지는 냥. 가입보조금의 두 배다 | 탈퇴비 | `settleLeaveFee`, `FAMILY_LEAVE_FEE_MULTIPLIER` | 위약금, 벌금 |
+| 같은 패거리의 접속 중인 패거리원 모두가 듣는 말(원본 명령어 `패거리말`·`]`) | 패거리말 | `family_talk`, 와이어 `family:say`·`family:said` | 길드 채팅, 문파 채팅 |
+| 패거리원끼리 읽고 덧붙이는 글. 두목만 지운다(원본 명령어 `패거리공지`) | 패거리 공지 | `familyNews` 컬렉션의 문서, `family_news`, 와이어 `family:news`·`family:newsWrite`·`family:newsShown` | 길드 공지. 전 서버에 알리는 공지(`chat:notice`)와 다르다 |
 | 성별이 다른 두 플레이어가 결혼식장에서 서로 신청해 부부가 되는 일과 이를 끝내는 일(원본 명령어 `결혼`·`이혼`) | 결혼, 이혼. 먼저 신청하는 쪽의 행동은 청혼 | `marriage`·`divorce`, 비트 `PMARRI`, 와이어 `marriage:marry`·`marriage:divorce` | 혼인. 이혼대법(`charm`)은 이혼과 관계없는 주문이다 |
 | 결혼한 상대 플레이어 | 배우자 | `spouseName`, 봐 결과의 `spouse` | 짝, 파트너 |
 | 배우자에게만 가는 말(원본 명령어 `사랑말`) | 사랑말 | `m_send`, 와이어 `marriage:say`·`marriage:said` | 부부 채팅 |
