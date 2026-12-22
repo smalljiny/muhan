@@ -187,55 +187,56 @@ git diff "$MB" -- . ':(exclude)packages/shared/src/protocol/version.ts' ':(exclu
 
 ## Story List
 
-### [ ] Story 1: 칭호·묘사 와이어 명령·이벤트와 원문 문구 표를 추가하고 프로토콜 번호를 올린다
+### [x] Story 1: 칭호·묘사 와이어 명령·이벤트와 원문 문구 표를 추가하고 프로토콜 번호를 올린다
 - **Type**: tdd
 - **Goal**: 새 `titleDescriptionCommands.ts`(상한 상수·원문 문구·문자열 스키마·저장 스키마·명령 넷)와 `titleDescriptionEvents.ts`(이벤트 둘)를 두고, 기존 결과 이벤트 넷에 `title?`을 더하고, union·export·`PROTOCOL_VERSION`(BASE_V + 1)을 등록하며, 클라이언트의 `Record<ServerEvent['type'], …>` 분류 표 두 개와 그 테스트를 같은 커밋에서 갱신해 type-check를 통과시킨다.
 - **Tasks**:
-  - [ ] T1.0 — Record merge-base line baselines in line-baseline.txt
+  - [x] T1.0 — Record merge-base line baselines in line-baseline.txt
     - P-0으로 MB를 계산하고 P-L 표의 경로(`streamChannel.test.ts`는 `git cat-file -e "$MB":packages/client/src/components/streamChannel.test.ts`가 exit 0일 때만)를 `git show "$MB":<경로> | wc -l`로 실측해 `<경로> <B> <N>`으로 기록한다(첫 편집 전)
     - `streamChannel.test.ts`가 MB에 있으면 이 Story의 T1.7에서 P-M 3단계의 2행을 함께 더한다(type-check가 그 표의 키 누락을 막는다)
-  - [ ] T1.1 — Write failing tests for title and description command schemas
+  - [x] T1.1 — Write failing tests for title and description command schemas
     - 새 `packages/shared/src/protocol/titleDescriptionCommands.test.ts`(P-R 규약)
     - 상수: `TITLE_MAX_BYTES === 78`, `DESCRIPTION_LINE_MAX_BYTES === 31`, `DESCRIPTION_MAX_BYTES === 28`, `DESCRIPTION_STORE_MAX_BYTES === 79`
     - `playerTitleTextSchema`: 폭 78(한글 39자) 통과·폭 79(한글 39자 + ASCII 1) 거부, UTF-16 79자 ASCII 거부, 공백만·`''` 거부, 이름 금지 문자(제어문자·ZWJ·한글 채움 문자) 거부, `{빨무한}검객`·앞·끝 공백이 있는 값 통과
     - 명령 넷: `character:showTitle{}`·`{id}`, `character:setTitle{title}`, `character:clearTitle{}`, `character:setDescription{description:''}`·`{description:'웃으며'}` 통과, 여분 키(`name`·`raw`) 거부(strict), 묘사 몸통 폭 28 통과·29 거부, 공백만 몸통 거부, 금지 문자 몸통 거부, 정상 프레임이 `clientCommandSchema.safeParse` 성공
     - 저장 스키마: `storedTitleSchema` 폭 78 통과·79 거부, `storedDescriptionSchema` 폭 79 통과·80 거부, 금지 문자가 든 값은 **통과**(D3, #338)
     - `TITLE_DESCRIPTION_TEXT` 원문 단언: `titleTooLong` `칭호가 너무 깁니다.` // alias.c:335-337, `titleNotSet` `칭호가 설정되어 있지 않습니다.` // alias.c:359-363, `descriptionTooLong` `묘사가 너무 깁니다.` // command12.c:487-490, `descriptionCleared` `당신은 서 있습니다.` // command12.c:480-485, `titleCurrent('검객', '철수')` → `당신은 검객 철수입니다.` // alias.c:331, `titleChanged('검객', '철수')` → `당신은 이제부터 검객 철수입니다.` // alias.c:344, 같은 틀이 칭호삭제 확인에 쓰인다 // alias.c:368, `descriptionSet('웃으며 ')` → `당신은 이제부터 웃으며 서 있습니다.` // command12.c:496
-  - [ ] T1.2 — Implement titleDescriptionCommands.ts with limits, text and schemas
+  - [x] T1.2 — Implement titleDescriptionCommands.ts with limits, text and schemas
     - 새 `packages/shared/src/protocol/titleDescriptionCommands.ts`(< 120): 상한 상수 넷, `TITLE_DESCRIPTION_TEXT`(고정 문구 4 + 틀 함수 3, as const), `playerTitleTextSchema`(스펙 §3.3 — `max(78, { abort: true })` + 폭 ≤ 78 + `!containsForbiddenNameChars` + `trim() !== ''`), 묘사 몸통 스키마(`''` 또는 폭 ≤ 28 + 금지 문자 없음 + 공백 아닌 글자 하나 이상), `storedTitleSchema`·`storedDescriptionSchema`(스펙 §3.2의 길이만 보는 두 식), `showTitleCommandSchema`·`setTitleCommandSchema`·`clearTitleCommandSchema`·`setDescriptionCommandSchema`(모두 `z.strictObject`, `id: commandIdSchema.optional()`)
     - import는 `./payloads.js`·`./chatText.js`·`../naming/legacyByteWidth.js`(동결 파일은 import만). 머리말: 와이어·입력란은 이름 금지 문자를 막고 저장 스키마는 길이만 본다(D3·D4), 묘사 몸통에는 끝 공백이 없고 서버가 붙인다(D6), 거부는 `error{rule_rejected}`이고 결과는 상관 키 없는 상태 이벤트다. 번호 표기 없음
-  - [ ] T1.3 — Add fast-check property that wire values satisfy store schemas
+  - [x] T1.3 — Add fast-check property that wire values satisfy store schemas
     - 새 `packages/shared/src/protocol/titleDescriptionCommands.property.test.ts`: 임의 문자열(한글·ASCII·금지 문자·공백 섞음)에 대해 `playerTitleTextSchema` 통과값은 폭 ≤ 78·금지 문자 없음·`trim() !== ''`이고 `storedTitleSchema`도 통과한다. 묘사 몸통 스키마 통과값 `b`에 대해 `b === '' ? '' : b + ' '`가 `storedDescriptionSchema`를 통과한다(와이어 ⊂ 저장)
-  - [ ] T1.4 — Write failing tests and implement titleDescriptionEvents.ts
+  - [x] T1.4 — Write failing tests and implement titleDescriptionEvents.ts
     - 새 `packages/shared/src/protocol/titleDescriptionEvents.test.ts`: `character:title` `change` 세 값 통과·다른 값 거부, `title: null`·`'{빨무한}검객'` 통과·금지 문자 거부, `correlationId`·여분 키 거부, `character:described{description:''}`·`{description:'웃으며 '}` 통과, 견본이 `serverEventSchema.safeParse` 성공
     - 새 `packages/shared/src/protocol/titleDescriptionEvents.ts`(< 60): `titleEventSchema`(`{ type, change: enum, name: string(min 1), class: int, level: int(min 1), title: playerTitleTextSchema.nullable() }`), `describedEventSchema`(`{ type, description: z.string() }`, D10 — 좁히지 않는다). 머리말에 응답 모양(본인 1건, 관찰자 통지 없음, D12)
-  - [ ] T1.5 — Add optional title key to four info result schemas
+  - [x] T1.5 — Add optional title key to four info result schemas
     - `infoEvents.ts`: `import { appraiseResultSchema } from './appraiseEvents.js'` 줄 바로 뒤에 `import { playerTitleTextSchema } from './titleDescriptionCommands.js'` 1줄, `whoPlayerSchema`의 `  familyId: z.int().min(1).nullable(),` 줄 바로 뒤 `  title: playerTitleTextSchema.optional(),`, `whoisResultSchema`의 `  race: z.int(),` 줄(`whoisResultSchema` 블록 안) 바로 뒤 같은 1행
     - `infoSheetEvents.ts`: `import { z } from 'zod'` 바로 뒤 import 1줄, `healthResultSchema`의 `  description: z.string(),` 바로 뒤와 `infoSheetResultSchema`의 `  effects: z.array(activeEffectSchema).max(14), // 원본 순서, 중복 없음` 바로 뒤에 같은 `title` 1행씩. 31행 주석은 이 Story에서 고치지 않는다(Story 6)
-  - [ ] T1.6 — Register schemas in protocol barrels and bump PROTOCOL_VERSION
+  - [x] T1.6 — Register schemas in protocol barrels and bump PROTOCOL_VERSION
     - `commands.ts`: `import * as classChangeCommands from './classChangeCommands.js'` 줄 바로 뒤 `import * as titleDescriptionCommands from './titleDescriptionCommands.js'` 1줄, union 끝 `  classChangeCommands.classChangeCommandSchema,` 줄 바로 뒤 주석 1줄(`// 칭호 보기·설정·삭제와 묘사(title-description-commands §3.3) — 규칙은 titleDescriptionCommands.ts 머리말이 담당한다.`) + 4줄
     - `events.ts`: `import * as classChangeEvents from './classChangeEvents.js'` 줄 바로 뒤 1줄, union 끝 `  classChangeEvents.classChangedEventSchema,` 줄 바로 뒤 주석 1줄 + 2줄
     - `index.ts`: 파일 끝 `} from './classChangeEvents.js'` 줄 바로 뒤에 명령 export 블록(상수 넷·`TITLE_DESCRIPTION_TEXT`·`playerTitleTextSchema`·저장 스키마 둘·명령 스키마 넷)과 이벤트 export 블록. Story 3의 `playerTitle` 블록까지 세 블록 합이 24줄 이하가 되게 쓴다(타입 export는 넣지 않는다 — 타입은 `Extract<ClientCommand|ServerEvent, …>`로 얻는다)
     - `version.ts`: 81행 상수 수정, 77-79행 `64 — class-change-command:` 항목(병합 뒤면 develop의 마지막 항목) 뒤 ` *` 1줄 + 3줄 이내 이력(`NN — title-description-commands: 칭호·묘사 명령 character:showTitle·character:setTitle·character:clearTitle·character:setDescription과 이벤트 character:title·character:described, info:result 누구 접속자·사용자검색·건강·정보의 선택 키 title. 판별 union variant 추가와 strictObject 새 키로 구버전이 거부한다. 병합 직전 develop 값(BASE_V) + 1이며, 앞서면 develop + 1로 다시 매긴다(D16).`)
     - `version.test.ts` 5·6행, `index.test.ts` 97행 번호 수정
-  - [ ] T1.7 — Add two event rows to client classification tables and tests
+  - [x] T1.7 — Add two event rows to client classification tables and tests
     - `errorLifetime.ts` `CLEARS_TRANSIENT_ERROR`: `  'progress:classChanged': true,`(48행) 바로 뒤 주석 1줄(`// 칭호·묘사 결과 — 요청 소켓에만 돌아가는 본인 조작 결과다(character:options 선례).`) + `'character:title': true`·`'character:described': true`
     - `combatLogFilter.ts` `COMBAT_LOG_TYPES`: `  'progress:classChanged': false,`(130행) 바로 뒤 주석 1줄 + 2행 모두 false
     - `errorLifetime.test.ts`: `CLEARING_TYPES`의 `  'progress:classChanged',`(38행) 바로 뒤 2행
     - `combatLogFilter.test.ts`: `EXPECTED`의 `  'progress:classChanged': false,`(100행) 바로 뒤 2행, `FIXTURES`의 `  'progress:classChanged': { type: 'progress:classChanged' },`(495행) 바로 뒤 견본 2개(`character:title`은 `change: 'current'`·`title: null`, P-L 산정 9줄)
     - (T1.0에서 MB에 있었을 때만) `streamChannel.test.ts` `EXPECTED`에 P-M 3단계 2행
 - **Completion Criteria**:
-  - [ ] `docs/_local/topics/title-description-commands/line-baseline.txt`가 P-L 표의 경로(조건부 행 제외 28개, MB에 있으면 29개)를 담고, `git status --porcelain docs/_local` 출력이 비어 있다(git-ignored)
-  - [ ] `pnpm --filter shared exec vitest run src/protocol/titleDescriptionCommands.test.ts src/protocol/titleDescriptionCommands.property.test.ts src/protocol/titleDescriptionEvents.test.ts src/protocol/version.test.ts src/protocol/index.test.ts src/protocol/infoEvents.test.ts` 통과
-  - [ ] `pnpm --filter client exec vitest run src/transport/errorLifetime.test.ts src/components/combatLogFilter.test.ts` 통과(키 집합 비교·FIXTURES 스키마 통과 포함)
-  - [ ] `grep -nE 'PROTOCOL_VERSION = ' packages/shared/src/protocol/version.ts`의 값이 P-V의 BASE_V + 1
-  - [ ] `git diff "$MB" -- packages/shared/src/protocol/titleDescriptionCommands.test.ts | grep -cE '^\+[^+].*// (alias\.c:(331|335|344|359|368)|command12\.c:(480|487|496))'`가 8 이상
-  - [ ] `git diff "$MB" -- packages/shared/src/protocol/titleDescriptionCommands.ts | grep -cE '^\+[^+].*(칭호가 너무 깁니다\.|칭호가 설정되어 있지 않습니다\.|묘사가 너무 깁니다\.|당신은 서 있습니다\.)'`가 4 이상
-  - [ ] P-A: `git diff --numstat "$MB" -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts packages/shared/src/protocol/index.ts packages/shared/src/protocol/infoEvents.ts packages/shared/src/protocol/infoSheetEvents.ts packages/client/src/transport/errorLifetime.ts packages/client/src/components/combatLogFilter.ts packages/client/src/transport/errorLifetime.test.ts packages/client/src/components/combatLogFilter.test.ts`의 모든 행 둘째 열 0, `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1
-  - [ ] P-L 상한 검사 출력 없음(`commands.ts` ≤ B+6, `events.ts` ≤ B+4, `combatLogFilter.test.ts` ≤ B+11 포함), P-N 출력 없음(`titleDescriptionCommands.ts` < 120, `titleDescriptionEvents.ts` < 60)
-  - [ ] P-F exit 0, P-T 허용 목록 안
-  - [ ] P-G 번호 표기 검사 출력 0, exit 1
-  - [ ] P-Q 통과
+  - [x] `docs/_local/topics/title-description-commands/line-baseline.txt`가 P-L 표의 경로(조건부 행 제외 28개, MB에 있으면 29개)를 담고, `git status --porcelain docs/_local` 출력이 비어 있다(git-ignored)
+  - [x] `pnpm --filter shared exec vitest run src/protocol/titleDescriptionCommands.test.ts src/protocol/titleDescriptionCommands.property.test.ts src/protocol/titleDescriptionEvents.test.ts src/protocol/version.test.ts src/protocol/index.test.ts src/protocol/infoEvents.test.ts` 통과
+  - [x] `pnpm --filter client exec vitest run src/transport/errorLifetime.test.ts src/components/combatLogFilter.test.ts` 통과(키 집합 비교·FIXTURES 스키마 통과 포함)
+  - [x] `grep -nE 'PROTOCOL_VERSION = ' packages/shared/src/protocol/version.ts`의 값이 P-V의 BASE_V + 1
+  - [x] `git diff "$MB" -- packages/shared/src/protocol/titleDescriptionCommands.test.ts | grep -cE '^\+[^+].*// (alias\.c:(331|335|344|359|368)|command12\.c:(480|487|496))'`가 8 이상
+  - [x] `git diff "$MB" -- packages/shared/src/protocol/titleDescriptionCommands.ts | grep -cE '^\+[^+].*(칭호가 너무 깁니다\.|칭호가 설정되어 있지 않습니다\.|묘사가 너무 깁니다\.|당신은 서 있습니다\.)'`가 4 이상
+  - [x] P-A: `git diff --numstat "$MB" -- packages/shared/src/protocol/commands.ts packages/shared/src/protocol/events.ts packages/shared/src/protocol/index.ts packages/shared/src/protocol/infoEvents.ts packages/shared/src/protocol/infoSheetEvents.ts packages/client/src/transport/errorLifetime.ts packages/client/src/components/combatLogFilter.ts packages/client/src/transport/errorLifetime.test.ts packages/client/src/components/combatLogFilter.test.ts`의 모든 행 둘째 열 0, `version.ts` 1, `version.test.ts` 2, `index.test.ts` 1
+  - [x] P-L 상한 검사 출력 없음(`commands.ts` ≤ B+6, `events.ts` ≤ B+4, `combatLogFilter.test.ts` ≤ B+11 포함), P-N 출력 없음(`titleDescriptionCommands.ts` < 120, `titleDescriptionEvents.ts` < 60)
+  - [x] P-F exit 0, P-T 허용 목록 안
+  - [x] P-G 번호 표기 검사 출력 0, exit 1
+  - [x] P-Q 통과
+- **Done**: 4de97fd612fcda0cfae771d5c46fb4925d4a95d9
 - **Commit**: `feat(shared): 칭호·묘사 와이어 명령과 이벤트를 더한다`
   ```
   칭호 보기·설정·삭제와 묘사 명령 넷, 본인 상태 이벤트 둘, 원문 문구 표와
